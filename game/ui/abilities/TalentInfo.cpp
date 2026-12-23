@@ -23,59 +23,40 @@
 #include "game/network/Types.h"
 #include "game/ui/tooltips/Tooltip.h"
 
-// STATIC: 0x00C21008
 WOWGUID CGTalentInfo_Inspect::m_inspectTarget;
 
-// STATIC: 0x00C20FF4
 uint32_t CGTalentInfo::m_activeTalentGroup;
 
-// STATIC: 0x00C21004
 uint32_t CGTalentInfo_Inspect::m_activeTalentGroup;
 
-// STATIC: 0x00C20FF8
 uint32_t CGTalentInfo::m_numTalentGroups;
 
-// STATIC: 0x00C21000
 int32_t CGTalentInfo::m_petTalentTab;
 
-// STATIC: 0x00C21018
 TSFixedArray<TalentTabInfo*> CGTalentInfo::m_tabs;
 
-// STATIC: 0x00C21024
 TSFixedArray<TalentTabInfo*> CGTalentInfo::m_petTabs;
 
-// STATIC: 0x00C21030
 CGTalentGroup_C CGTalentInfo::m_talentGroups[MAX_TALENT_GROUPS];
 
-// STATIC: 0x00C210D8
 CGTalentGroup_C CGTalentInfo::m_petTalentGroup;
 
-// STATIC: 0x00C20FF0
 int32_t CGTalentInfo::m_tabsInitialized;
 
-// STATIC: 0x00C20FFC
 int32_t CGTalentInfo::m_unspentTalentPoints;
 
-// STATIC: 0x00C21010
 uint32_t CGTalentInfo_Inspect::m_numTalentGroups;
 
-// STATIC: 0x00C21014
 int32_t CGTalentInfo_Inspect::m_unspentTalentPoints;
 
-// STATIC: 0x00C2112C
 TSFixedArray<TalentTabInfo*> CGTalentInfo_Inspect::m_tabs;
 
-// STATIC: 0x00C21138
 CGTalentGroup_C CGTalentInfo_Inspect::m_talentGroups[MAX_TALENT_GROUPS];
 
-// VERIFY: 05fa25fb auto
-// OFFSET: 0x005C57C0
 void CGTalentInfo_Inspect::EnterWorld() {
     CGTalentInfo_Inspect::m_inspectTarget = WOWGUID{ 0 };
 }
 
-// VERIFY: 1636395f manual
-// OFFSET: 0x005C5BE0
 int32_t CGTalentInfo::SumPreviewPointsSpent(int32_t pet) {
     int32_t total = 0;
 
@@ -100,8 +81,6 @@ int32_t CGTalentInfo::SumPreviewPointsSpent(int32_t pet) {
     return total;
 }
 
-// VERIFY: b993cffb manual
-// OFFSET: 0x005C70D0
 void CGTalentInfo::RecalculatePreviewPoints(int32_t pet) {
     if (pet) {
         if (CGTalentInfo::m_petTalentTab && CGTalentInfo::m_petTabs.m_count) {
@@ -114,14 +93,10 @@ void CGTalentInfo::RecalculatePreviewPoints(int32_t pet) {
     }
 }
 
-// VERIFY: 9d9e1595 auto
-// OFFSET: 0x005C57A0
 uint32_t CGTalentInfo::GetActiveTalentGroup(int32_t pet) {
     return pet == 0 ? CGTalentInfo::m_activeTalentGroup : 0;
 }
 
-// VERIFY: 34afe472 auto
-// OFFSET: 0x005C5B30
 TalentGroupTab_C* CGTalentGroup_C::GetTabFromID(int32_t tabId) {
     for (uint32_t i = 0; i < this->m_tabs.m_count; i++) {
         if (this->m_tabs.m_data[i].m_tabId == tabId) {
@@ -132,8 +107,6 @@ TalentGroupTab_C* CGTalentGroup_C::GetTabFromID(int32_t tabId) {
     return nullptr;
 }
 
-// VERIFY: 624e530c manual
-// OFFSET: 0x005C5F70
 uint32_t CGTalentInfo::GetUnspentTalentPoints(uint32_t index, int32_t pet) {
     uint32_t count;
 
@@ -159,8 +132,6 @@ uint32_t CGTalentInfo::GetUnspentTalentPoints(uint32_t index, int32_t pet) {
     return group ? group->m_unspentPoints : 0;
 }
 
-// VERIFY: 73a4e27f auto
-// OFFSET: 0x005C5FC0
 CGTalentGroup_C* CGTalentInfo::GetTalentGroup(uint32_t index, int32_t pet) {
     uint32_t count;
 
@@ -181,8 +152,6 @@ CGTalentGroup_C* CGTalentInfo::GetTalentGroup(uint32_t index, int32_t pet) {
     return pet ? &CGTalentInfo::m_petTalentGroup : &CGTalentInfo::m_talentGroups[index];
 }
 
-// VERIFY: 02243f68 manual
-// OFFSET: 0x005C60C0
 int32_t TalentInfoIsSpellKnown(int32_t spellId, BOOL isInspect, BOOL isPet) {
     if (isInspect) {
         return isPet == 0;
@@ -205,8 +174,6 @@ int32_t TalentInfoIsSpellKnown(int32_t spellId, BOOL isInspect, BOOL isPet) {
     return unit->IsSpellKnown(spellId) || unit->IsSpellSuperceded(spellId);
 }
 
-// VERIFY: 7cbaa1c1 auto
-// OFFSET: 0x005C5750
 static int TierCompare(const void* a, const void* b) {
     TalentGroupTier_C* tier1 = *static_cast<TalentGroupTier_C* const*>(a);
     TalentGroupTier_C* tier2 = *static_cast<TalentGroupTier_C* const*>(b);
@@ -214,22 +181,16 @@ static int TierCompare(const void* a, const void* b) {
     return tier1->m_tier - tier2->m_tier;
 }
 
-// VERIFY: 2584c2bc auto
-// OFFSET: 0x005C5770
 uint32_t CGTalentGroup_C::GetGlyph(uint32_t index) {
     // Out-of-range slots return the slot count.
     return index < NUM_GLYPH_SLOTS ? this->m_glyphs[index] : NUM_GLYPH_SLOTS;
 }
 
-// VERIFY: 577e032d auto
-// OFFSET: 0x005C5790
 void CGTalentInfo::LeaveWorld() {
     CGTalentInfo::m_tabsInitialized = 0;
     CGTalentInfo::m_petTalentTab = 0;
 }
 
-// VERIFY: 0d3d49d3 auto
-// OFFSET: 0x005C57D0
 uint32_t TalentInfoGetScriptGroupIndex(lua_State* L, int32_t index) {
     if (lua_isnumber(L, index)) {
         return lua_tointeger(L, index) - 1;
@@ -238,8 +199,6 @@ uint32_t TalentInfoGetScriptGroupIndex(lua_State* L, int32_t index) {
     return CGTalentInfo::m_activeTalentGroup;
 }
 
-// VERIFY: 09a769af manual
-// OFFSET: 0x005C5A20
 BOOL CGTalentInfo::IsTalentAvailableForPet(CGUnit_C* pet, const TalentRec* talent) {
     if (!pet || !talent) {
         return 0;
@@ -274,8 +233,6 @@ BOOL CGTalentInfo::IsTalentAvailableForPet(CGUnit_C* pet, const TalentRec* talen
     return category < 0 || (talent->m_categoryMask[word] & (1 << bit)) != 0;
 }
 
-// VERIFY: 6d864da3 manual
-// OFFSET: 0x005C5AC0
 TalentGroupTier_C* TalentGroupTab_C::FindTier(int32_t tier) {
     int32_t low = 0;
     int32_t high = this->m_tiers.m_count - 1;
@@ -298,14 +255,10 @@ TalentGroupTier_C* TalentGroupTab_C::FindTier(int32_t tier) {
     return nullptr;
 }
 
-// VERIFY: af668ec5 auto
-// OFFSET: 0x005C5B00
 TalentGroupTab_C* CGTalentGroup_C::GetTab(uint32_t index) {
     return index < this->m_tabs.m_count ? &this->m_tabs.m_data[index] : nullptr;
 }
 
-// VERIFY: 70c6be1a auto
-// OFFSET: 0x005C5B70
 TalentGroupTab_C* CGTalentGroup_C::GetTabFromTalentID(int32_t talentId) {
     TalentRec* talent = g_talentDB.GetRecord(talentId);
 
@@ -316,8 +269,6 @@ TalentGroupTab_C* CGTalentGroup_C::GetTabFromTalentID(int32_t talentId) {
     return this->GetTabFromID(talent->m_tabID);
 }
 
-// VERIFY: 9f0c24f3 auto
-// OFFSET: 0x005C5C60
 TalentTabInfo* CGTalentInfo::GetTab(uint32_t index, int32_t inspect, int32_t pet) {
     if (inspect) {
         if (!pet && index < CGTalentInfo_Inspect::m_tabs.m_count) {
@@ -334,8 +285,6 @@ TalentTabInfo* CGTalentInfo::GetTab(uint32_t index, int32_t inspect, int32_t pet
     return nullptr;
 }
 
-// VERIFY: 9f151dec manual
-// OFFSET: 0x005C6010
 int32_t CGTalentInfo::GetPreviewPointsSpent(uint32_t group, int32_t pet) {
     CGTalentGroup_C* talentGroup = CGTalentInfo::GetTalentGroup(group, pet);
 
@@ -352,8 +301,6 @@ int32_t CGTalentInfo::GetPreviewPointsSpent(uint32_t group, int32_t pet) {
     return total;
 }
 
-// VERIFY: ccdc02e4 manual
-// OFFSET: 0x005C6080
 CGTalentGroup_C* TalentInfoGetTalentGroup(uint32_t index, int32_t inspect, int32_t pet) {
     if (!inspect) {
         return CGTalentInfo::GetTalentGroup(index, pet);
@@ -366,8 +313,6 @@ CGTalentGroup_C* TalentInfoGetTalentGroup(uint32_t index, int32_t inspect, int32
     return &CGTalentInfo_Inspect::m_talentGroups[index];
 }
 
-// VERIFY: f000d43c manual
-// OFFSET: 0x005C64D0
 static void BuildTabInfo(CGPlayer_C* player, TSFixedArray<TalentTabInfo*>* tabs, int32_t family) {
     if (!tabs) {
         return;
@@ -472,7 +417,7 @@ static void BuildTabInfo(CGPlayer_C* player, TSFixedArray<TalentTabInfo*>* tabs,
             continue;
         }
 
-        STORM_ASSERT(g_talentTabDB.GetRecord(talent->m_tabID)); // 12213: "g_talentTabDB.GetRecord(rec->m_tabID)"
+        STORM_ASSERT(g_talentTabDB.GetRecord(talent->m_tabID));
         info = nullptr;
         lastTabId = tabId;
 
@@ -487,8 +432,6 @@ static void BuildTabInfo(CGPlayer_C* player, TSFixedArray<TalentTabInfo*>* tabs,
     }
 }
 
-// VERIFY: 7e295b15 manual
-// OFFSET: 0x005C6880
 void CGTalentInfo::ResetTabInfo(int32_t pet) {
     if (pet) {
         for (uint32_t i = 0; i < CGTalentInfo::m_petTabs.m_count; i++) {
@@ -513,8 +456,6 @@ void CGTalentInfo::ResetTabInfo(int32_t pet) {
     }
 }
 
-// VERIFY: 4ade9896 manual
-// OFFSET: 0x005C6980
 void CGTalentInfo_Inspect::ResetTabInfo() {
     for (uint32_t i = 0; i < CGTalentInfo_Inspect::m_tabs.m_count; i++) {
         if (CGTalentInfo_Inspect::m_tabs.m_data[i]) {
@@ -527,8 +468,6 @@ void CGTalentInfo_Inspect::ResetTabInfo() {
     CGTalentInfo_Inspect::m_tabs.Clear();
 }
 
-// VERIFY: 8281146a manual
-// OFFSET: 0x005C6F20
 void CGTalentGroup_C::ResetPreviewTalentPoints(uint32_t tabIndex) {
     if (tabIndex >= this->m_tabs.m_count) {
         return;
@@ -545,8 +484,6 @@ void CGTalentGroup_C::ResetPreviewTalentPoints(uint32_t tabIndex) {
     this->m_tabs.m_data[tabIndex].m_previewPointsSpent = 0;
 }
 
-// VERIFY: a371eed5 manual
-// OFFSET: 0x005C6FB0
 void CGTalentGroup_C::ResetAllPreviewTalentPoints() {
     for (TalentGroupItem_C* item = this->m_items.m_fulllist.Head(); item; item = this->m_items.Next(item)) {
         item->m_previewRank = item->m_rank;
@@ -557,8 +494,6 @@ void CGTalentGroup_C::ResetAllPreviewTalentPoints() {
     }
 }
 
-// VERIFY: 7ec3d912 manual
-// OFFSET: 0x005C7010
 void CGTalentInfo::ResetPreviewTalentPoints(uint32_t group, uint32_t tab, int32_t pet) {
     CGTalentGroup_C* talentGroup = CGTalentInfo::GetTalentGroup(group, pet);
 
@@ -567,8 +502,6 @@ void CGTalentInfo::ResetPreviewTalentPoints(uint32_t group, uint32_t tab, int32_
     }
 }
 
-// VERIFY: 4a3205f0 auto
-// OFFSET: 0x005C7070
 void CGTalentInfo::ResetGroupPreviewTalentPoints(uint32_t group, int32_t pet) {
     CGTalentGroup_C* talentGroup = CGTalentInfo::GetTalentGroup(group, pet);
 
@@ -577,15 +510,11 @@ void CGTalentInfo::ResetGroupPreviewTalentPoints(uint32_t group, int32_t pet) {
     }
 }
 
-// VERIFY: 45900bce auto
-// OFFSET: 0x005C73B0
 TalentGroupItem_C* CGTalentGroup_C::GetTalentItem(int32_t talentId) {
     HASHKEY_NONE key;
     return this->m_items.Ptr(talentId, key);
 }
 
-// VERIFY: be725aca manual
-// OFFSET: 0x005C73D0
 int32_t CGTalentGroup_C::ValidatePreviewTalentPoints(uint32_t tabIndex, const TalentRec* talent, int32_t points, int32_t* delta, int32_t pet) {
     *delta = 0;
 
@@ -706,8 +635,6 @@ int32_t CGTalentGroup_C::ValidatePreviewTalentPoints(uint32_t tabIndex, const Ta
     return 1;
 }
 
-// VERIFY: ed5f15fd auto
-// OFFSET: 0x005C76E0
 BOOL CGTalentGroup_C::CanAddPreviewTalentPoints(const TalentRec* talent, int32_t points, int32_t* delta, int32_t pet) {
     *delta = 0;
 
@@ -737,8 +664,6 @@ BOOL CGTalentGroup_C::CanAddPreviewTalentPoints(const TalentRec* talent, int32_t
     return this->ValidatePreviewTalentPoints(i, talent, points, delta, pet);
 }
 
-// VERIFY: b579a45c manual
-// OFFSET: 0x005C7750
 TalentGroupItem_C* CGTalentInfo::GetTalentItem(uint32_t group, int32_t talentId, int32_t pet) {
     CGTalentGroup_C* talentGroup = CGTalentInfo::GetTalentGroup(group, pet);
 
@@ -749,8 +674,6 @@ TalentGroupItem_C* CGTalentInfo::GetTalentItem(uint32_t group, int32_t talentId,
     return talentGroup->GetTalentItem(talentId);
 }
 
-// VERIFY: bd3e004d manual
-// OFFSET: 0x005C77B0
 TalentGroupItem_C* TalentInfoGetTalentItem(uint32_t group, int32_t talentId, int32_t inspect, int32_t pet) {
     if (!inspect) {
         return CGTalentInfo::GetTalentItem(group, talentId, pet);
@@ -765,28 +688,20 @@ TalentGroupItem_C* TalentInfoGetTalentItem(uint32_t group, int32_t talentId, int
     return talentGroup->GetTalentItem(talentId);
 }
 
-// INLINED
 TalentGroupItem_C::TalentGroupItem_C() : m_talentId(0), m_rank(-1), m_previewRank(-1) {
 }
 
-// VERIFY: ebac1df8 auto
-// OFFSET: 0x005C8DE0
 TalentGroupTier_C::TalentGroupTier_C() : m_tier(-1) {
     this->m_items.Clear();
 }
 
-// VERIFY: e3c846a1 manual
-// OFFSET: 0x005C8E10
 TalentGroupTier_C::~TalentGroupTier_C() {
     this->m_items.Clear();
 }
 
-// INLINED
 TalentGroupTab_C::TalentGroupTab_C() : m_tabId(0), m_pointsSpent(0), m_previewPointsSpent(0) {
 }
 
-// VERIFY: 6fcfa30a manual
-// OFFSET: 0x005C8F90
 TalentGroupTab_C::~TalentGroupTab_C() {
     for (uint32_t i = 0; i < this->m_tiers.m_count; i++) {
         if (this->m_tiers.m_data[i]) {
@@ -797,8 +712,6 @@ TalentGroupTab_C::~TalentGroupTab_C() {
     this->m_tiers.Clear();
 }
 
-// VERIFY: ecdccebe manual
-// OFFSET: 0x005C9230
 int32_t TalentGroupTab_C::AddItem(const TalentRec* talent, TalentGroupItem_C* item) {
     if (!talent || !item) {
         return 0;
@@ -831,8 +744,6 @@ int32_t TalentGroupTab_C::AddItem(const TalentRec* talent, TalentGroupItem_C* it
     return 1;
 }
 
-// VERIFY: 7b121db1 manual
-// OFFSET: 0x005C9310
 void CGTalentGroup_C::AddTalentItem(int32_t talentId, int32_t rank) {
     if (rank < 0) {
         return;
@@ -870,8 +781,6 @@ void CGTalentGroup_C::AddTalentItem(int32_t talentId, int32_t rank) {
     }
 }
 
-// VERIFY: 45a90b6c manual
-// OFFSET: 0x005C9450
 void CGTalentGroup_C::AddPreviewTalentPoints(uint32_t tabIndex, const TalentRec* talent, int32_t points, int32_t pet) {
     int32_t delta;
 
@@ -893,8 +802,6 @@ void CGTalentGroup_C::AddPreviewTalentPoints(uint32_t tabIndex, const TalentRec*
     this->m_tabs.m_data[tabIndex].m_previewPointsSpent += delta;
 }
 
-// VERIFY: 709c5981 manual
-// OFFSET: 0x005C94F0
 void CGTalentInfo::AddPreviewTalentPoints(uint32_t group, uint32_t tab, uint32_t talentIndex, int32_t points, int32_t pet) {
     CGTalentGroup_C* talentGroup = CGTalentInfo::GetTalentGroup(group, pet);
 
@@ -913,8 +820,6 @@ void CGTalentInfo::AddPreviewTalentPoints(uint32_t group, uint32_t tab, uint32_t
     }
 }
 
-// VERIFY: cf0844b0 auto
-// OFFSET: 0x005C9740
 static void ReadTalentGroups(CDataStore* msg, uint32_t* activeGroup, int32_t* unspent, CGTalentGroup_C* groups, uint32_t count, uint32_t* numGroups) {
     if (activeGroup) {
         *activeGroup = 0;
@@ -985,8 +890,6 @@ static void ReadTalentGroups(CDataStore* msg, uint32_t* activeGroup, int32_t* un
     }
 }
 
-// VERIFY: 8694975f auto
-// OFFSET: 0x005C98A0
 static void ReadPetTalents(CDataStore* msg, CGTalentGroup_C* group) {
     if (!msg || !group) {
         return;
@@ -1007,8 +910,6 @@ static void ReadPetTalents(CDataStore* msg, CGTalentGroup_C* group) {
     }
 }
 
-// VERIFY: 4b149495 manual
-// OFFSET: 0x005C9910
 void CGTalentGroup_C::Reset() {
     this->m_items.Clear();
     this->m_tabs.Clear();
@@ -1019,8 +920,6 @@ void CGTalentGroup_C::Reset() {
     }
 }
 
-// VERIFY: 26ee2dd9 manual
-// OFFSET: 0x005C9960
 void CGTalentGroup_C::UpdateTabs(const TSFixedArray<TalentTabInfo*>* tabs) {
     uint32_t count = tabs->m_count;
     this->m_tabs.SetCount(count);
@@ -1047,8 +946,6 @@ void CGTalentGroup_C::UpdateTabs(const TSFixedArray<TalentTabInfo*>* tabs) {
     }
 }
 
-// VERIFY: 0108b1fc manual
-// OFFSET: 0x005C9A30
 void CGTalentInfo::ResetTalentGroups(int32_t pet) {
     if (pet) {
         CGTalentInfo::m_petTalentGroup.Reset();
@@ -1064,8 +961,6 @@ void CGTalentInfo::ResetTalentGroups(int32_t pet) {
     CGTalentInfo::m_unspentTalentPoints = 0;
 }
 
-// VERIFY: b1d0ceef manual
-// OFFSET: 0x005C9AD0
 void CGTalentInfo_Inspect::Reset() {
     for (uint32_t i = 0; i < MAX_TALENT_GROUPS; i++) {
         CGTalentInfo_Inspect::m_talentGroups[i].Reset();
@@ -1076,20 +971,14 @@ void CGTalentInfo_Inspect::Reset() {
     CGTalentInfo_Inspect::m_unspentTalentPoints = 0;
 }
 
-// VERIFY: e22bac27 manual
-// OFFSET: 0x005C9BB0
 CGTalentGroup_C::CGTalentGroup_C() {
     this->Reset();
 }
 
-// VERIFY: 4ce05bcd manual
-// OFFSET: 0x005C9C10
 CGTalentGroup_C::~CGTalentGroup_C() {
     this->Reset();
 }
 
-// VERIFY: fbf3b704 manual
-// OFFSET: 0x005C9CA0
 static void UpdateTalentGroups(const TSFixedArray<TalentTabInfo*>* tabs, CGTalentGroup_C* groups, uint32_t count, uint32_t activeGroup, uint32_t numGroups, int32_t unspent) {
     if (!numGroups) {
         return;
@@ -1134,8 +1023,6 @@ static void UpdateTalentGroups(const TSFixedArray<TalentTabInfo*>* tabs, CGTalen
     }
 }
 
-// VERIFY: 0219faf4 manual
-// OFFSET: 0x005C9D50
 void CGTalentInfo::EnterWorld() {
     if (CGTalentInfo::m_tabsInitialized) {
         return;
@@ -1147,8 +1034,6 @@ void CGTalentInfo::EnterWorld() {
     UpdateTalentGroups(&CGTalentInfo::m_tabs, CGTalentInfo::m_talentGroups, 2, CGTalentInfo::m_activeTalentGroup, CGTalentInfo::m_numTalentGroups, CGTalentInfo::m_unspentTalentPoints);
 }
 
-// VERIFY: 62894563 auto
-// OFFSET: 0x005C9DC0
 void CGTalentInfo::ShutdownGame() {
     CGTalentInfo::ResetTabInfo(0);
     CGTalentInfo::ResetTabInfo(1);
@@ -1156,8 +1041,6 @@ void CGTalentInfo::ShutdownGame() {
     CGTalentInfo::m_petTalentGroup.Reset();
 }
 
-// VERIFY: 3c64c384 auto
-// OFFSET: 0x005C9DF0
 void CGTalentInfo::UpdatePetTabInfo(int32_t family) {
     if (family) {
         if (CGTalentInfo::m_petTalentTab != family) {
@@ -1172,8 +1055,6 @@ void CGTalentInfo::UpdatePetTabInfo(int32_t family) {
     CGTalentInfo::m_petTalentTab = family;
 }
 
-// VERIFY: fd8c0d16 manual
-// OFFSET: 0x005C9E50
 void CGTalentInfo::UpdateTalentData(CDataStore* msg) {
     if (!msg) {
         return;
@@ -1197,8 +1078,6 @@ void CGTalentInfo::UpdateTalentData(CDataStore* msg) {
     }
 }
 
-// VERIFY: f51325dc auto
-// OFFSET: 0x005C9F10
 void CGTalentInfo::UpdatePetTalentData(CDataStore* msg) {
     if (!msg) {
         return;
@@ -1214,15 +1093,11 @@ void CGTalentInfo::UpdatePetTalentData(CDataStore* msg) {
     FrameScript_SignalEvent(SCRIPT_EVENT_PET_TALENT_UPDATE, nullptr);
 }
 
-// VERIFY: 8688bf1f auto
-// OFFSET: 0x005C9F60
 void CGTalentInfo_Inspect::ShutdownGame() {
     CGTalentInfo_Inspect::ResetTabInfo();
     CGTalentInfo_Inspect::Reset();
 }
 
-// VERIFY: a8bdf404 manual
-// OFFSET: 0x005C9F70
 void CGTalentInfo_Inspect::SetInspectTarget(const WOWGUID& guid) {
     CGTalentInfo_Inspect::ResetTabInfo();
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
@@ -1234,8 +1109,6 @@ void CGTalentInfo_Inspect::SetInspectTarget(const WOWGUID& guid) {
     }
 }
 
-// VERIFY: 7870c364 auto
-// OFFSET: 0x005C9FF0
 void CGTalentInfo_Inspect::UpdateTalentData(CDataStore* msg) {
     if (!msg) {
         return;
@@ -1249,11 +1122,8 @@ void CGTalentInfo_Inspect::UpdateTalentData(CDataStore* msg) {
     }
 }
 
-// STATIC: 0x00AD05E8
 static int32_t s_activateTalentGroupSpells[MAX_TALENT_GROUPS] = { 63645, 63644 };
 
-// VERIFY: 29096ec7 manual
-// OFFSET: 0x005C5CC0
 static int32_t Script_GetNumTalentTabs(lua_State* L) {
     int32_t inspect = StringToBOOL(L, 1, 0);
     int32_t pet = StringToBOOL(L, 2, 0);
@@ -1274,8 +1144,6 @@ static int32_t Script_GetNumTalentTabs(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b59980be manual
-// OFFSET: 0x005C5D40
 static int32_t Script_GetNumTalents(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetNumTalents(tabIndex[, isInspect[, isPet]])");
@@ -1290,8 +1158,6 @@ static int32_t Script_GetNumTalents(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a4b3fa55 manual
-// OFFSET: 0x005C5DF0
 static int32_t Script_GetNumTalentGroups(lua_State* L) {
     int32_t inspect = StringToBOOL(L, 1, 0);
     int32_t pet = StringToBOOL(L, 2, 0);
@@ -1309,8 +1175,6 @@ static int32_t Script_GetNumTalentGroups(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ede92045 manual
-// OFFSET: 0x005C5E70
 static int32_t Script_SetActiveTalentGroup(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetActiveTalentGroup(groupIndex)");
@@ -1326,8 +1190,6 @@ static int32_t Script_SetActiveTalentGroup(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2d682fac manual
-// OFFSET: 0x005C6150
 static int32_t Script_GetTalentTabInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTalentTabInfo(tabIndex[, isInspect[, isPet[, groupIndex]]])");
@@ -1374,8 +1236,6 @@ static int32_t Script_GetTalentTabInfo(lua_State* L) {
     return 5;
 }
 
-// VERIFY: bf0a4c25 manual
-// OFFSET: 0x005C6310
 static int32_t Script_GetUnspentTalentPoints(lua_State* L) {
     int32_t inspect = StringToBOOL(L, 1, 0);
     int32_t pet = StringToBOOL(L, 2, 0);
@@ -1384,8 +1244,6 @@ static int32_t Script_GetUnspentTalentPoints(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2177362a manual
-// OFFSET: 0x005C6420
 static int32_t Script_GetGroupPreviewTalentPointsSpent(lua_State* L) {
     int32_t pet = StringToBOOL(L, 1, 0);
     uint32_t group = TalentInfoGetScriptGroupIndex(L, 2);
@@ -1393,8 +1251,6 @@ static int32_t Script_GetGroupPreviewTalentPointsSpent(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 45eacd6e manual
-// OFFSET: 0x005C6A10
 static int32_t Script_LearnPreviewTalents(lua_State* L) {
     int32_t pet = StringToBOOL(L, 1, 0);
     CGTalentGroup_C* group = CGTalentInfo::GetTalentGroup(CGTalentInfo::GetActiveTalentGroup(pet), pet);
@@ -1459,8 +1315,6 @@ static int32_t Script_LearnPreviewTalents(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2c893b81 manual
-// OFFSET: 0x005C7130
 static int32_t Script_ResetPreviewTalentPoints(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ResetPreviewTalentPoints(tabIndex[, isPet[, groupIndex]])");
@@ -1481,8 +1335,6 @@ static int32_t Script_ResetPreviewTalentPoints(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 50931f10 auto
-// OFFSET: 0x005C7200
 static int32_t Script_ResetGroupPreviewTalentPoints(lua_State* L) {
     int32_t pet = StringToBOOL(L, 1, 0);
     uint32_t group = TalentInfoGetScriptGroupIndex(L, 2);
@@ -1497,8 +1349,6 @@ static int32_t Script_ResetGroupPreviewTalentPoints(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1ba1dad4 manual
-// OFFSET: 0x005C7800
 static int32_t Script_GetTalentInfo(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetTalentInfo(tabIndex, talentIndex[, isInspect[, isPet[, groupIndex]]])");
@@ -1622,8 +1472,6 @@ static int32_t Script_GetTalentInfo(lua_State* L) {
     return 10;
 }
 
-// VERIFY: 6dac478d manual
-// OFFSET: 0x005C7ED0
 static int32_t Script_GetTalentPrereqs(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetTalentPrereqs(tabIndex, talentIndex[, isInspect[, isPet[, groupIndex]]])");
@@ -1685,8 +1533,6 @@ static int32_t Script_GetTalentPrereqs(lua_State* L) {
     return 4 * count;
 }
 
-// VERIFY: 47fcce66 auto
-// OFFSET: 0x005C7CE0
 static int32_t Script_GetTalentLink(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetTalentLink(tabIndex, talentIndex[, isInspect[, isPet[, groupIndex[, isPreview]]]])");
@@ -1724,8 +1570,6 @@ static int32_t Script_GetTalentLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 141c8756 manual
-// OFFSET: 0x005C80E0
 static int32_t Script_LearnTalent(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: LearnTalent(tabIndex, talentIndex[, isPet])");
@@ -1783,8 +1627,6 @@ static int32_t Script_LearnTalent(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d7959687 manual
-// OFFSET: 0x005C9590
 static int32_t Script_AddPreviewTalentPoints(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: AddPreviewTalentPoints(tabIndex, talentIndex, points[, isPet[, groupIndex]])");
@@ -1807,8 +1649,6 @@ static int32_t Script_AddPreviewTalentPoints(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3e3b2c80 auto
-// OFFSET: 0x005C5810
 static int32_t Script_GetActiveTalentGroup(lua_State* L) {
     int32_t inspect = StringToBOOL(L, 1, 0);
     int32_t pet = StringToBOOL(L, 2, 0);
@@ -1824,8 +1664,6 @@ static int32_t Script_GetActiveTalentGroup(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8eb75c42 auto
-// OFFSET: 0x005C63B0
 static int32_t Script_GetPreviewTalentPointsSpent(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetPreviewTalentPointsSpent(tabIndex[, isPet[, groupIndex]])");
@@ -1843,7 +1681,6 @@ static int32_t Script_GetPreviewTalentPointsSpent(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00AD05F0
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetNumTalentTabs", &Script_GetNumTalentTabs },
     { "GetTalentTabInfo", &Script_GetTalentTabInfo },
@@ -1864,16 +1701,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "LearnPreviewTalents", &Script_LearnPreviewTalents },
 };
 
-// VERIFY: c3db1349 auto
-// OFFSET: 0x005C5880
 void TalentInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 3367c21b auto
-// OFFSET: 0x005C58B0
 void TalentInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

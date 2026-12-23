@@ -7,8 +7,6 @@ gtOCTRegenHPRec::gtOCTRegenHPRec() {
 gtOCTRegenHPRec::~gtOCTRegenHPRec() {
 }
 
-// VERIFY: 9f30403d auto
-// OFFSET: 0x008B0020
 const char* gtOCTRegenHPRec::GetFilename() {
     return "DBFilesClient\\gtOCTRegenHP.dbc";
 }

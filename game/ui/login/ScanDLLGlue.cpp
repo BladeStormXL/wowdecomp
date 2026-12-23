@@ -10,41 +10,28 @@
 #include "game/ui/login/Types.h"
 #include "game/network/warden/CheckExecutableSignature.h"
 
-// STATIC: 0x00B6B268
 char CGlueMgr::m_scandllHackName[512];
 
-// STATIC: 0x00B6B468
 static volatile long s_downloadComplete;
 
-// STATIC: 0x00B6B46C
 volatile long CGlueMgr::m_scandllStatus;
 
-// STATIC: 0x00B6B470
 const char* CGlueMgr::m_scandllResult;
 
-// STATIC: 0x00B6B474
 uint8_t CGlueMgr::m_scandllOkayToLogIn;
 
-// STATIC: 0x00B6B475
 uint8_t CGlueMgr::m_scandllShouldBlockPlaying;
 
-// STATIC: 0x00B6B478
 static CDataStore* s_versionData;
 
-// STATIC: 0x00B6B47C
 static char* s_dllURL;
 
-// STATIC: 0x00B6B480
 static char* s_localVersion;
 
-// STATIC: 0x00B6B484
 SThread CGlueMgr::m_scandllThread;
 
-// STATIC: 0x009F6628
 static ScanDLLThreadParams s_scanThreadParams = { ".\\Scan.dll", &CGlueMgr::m_scandllStatus, &CGlueMgr::m_scandllResult, CGlueMgr::m_scandllHackName, sizeof(CGlueMgr::m_scandllHackName), &CGlueMgr::m_scandllOkayToLogIn, &CGlueMgr::m_scandllShouldBlockPlaying };
 
-// VERIFY: aa3b6cbd manual
-// OFFSET: 0x004E5860
 void CGlueMgr::ScanDLLContinueAnyway() {
     if (CGlueMgr::m_scandllShouldBlockPlaying) {
         return;
@@ -55,14 +42,10 @@ void CGlueMgr::ScanDLLContinueAnyway() {
     }
 }
 
-// VERIFY: 25435ec1 manual
-// OFFSET: 0x004E5880
 bool CGlueMgr::IsScanDLLFinished() {
     return CGlueMgr::m_scandllOkayToLogIn;
 }
 
-// VERIFY: 69834dc2 auto
-// OFFSET: 0x004E58D0
 static uint32_t STORMAPI ScanThreadProc(void* param) {
     ScanDLLThreadParams* params = static_cast<ScanDLLThreadParams*>(param);
 
@@ -82,8 +65,6 @@ static uint32_t STORMAPI ScanThreadProc(void* param) {
     return 0;
 }
 
-// VERIFY: 335f1670 auto
-// OFFSET: 0x004E5940
 void CGlueMgr::ScanDLLFinished() {
     CGlueMgr::m_idleState = IDLE_NONE;
     CGlueMgr::m_showedDisconnect = 0;
@@ -99,11 +80,9 @@ void CGlueMgr::ScanDLLFinished() {
     FrameScript_SignalEvent(GLUE_EVENT_SCANDLL_FINISHED, "%s%s%d", CGlueMgr::m_scandllResult, CGlueMgr::m_scandllHackName, CGlueMgr::m_scandllShouldBlockPlaying != 0);
 }
 
-// VERIFY: 64e52444 auto
-// OFFSET: 0x004E59C0
 static bool DownloadDllCallback(void* param, const char* data, uint32_t size, bool done, HTTPError::ErrorCode error) {
     HOSFILE file = static_cast<HOSFILE>(param);
-    STORM_ASSERT(file != HOSFILE_INVALID); // 3.0: "file != HOSFILE_INVALID"
+    STORM_ASSERT(file != HOSFILE_INVALID);
 
     if (data && size) {
         uint32_t written;
@@ -129,10 +108,8 @@ static bool DownloadDllCallback(void* param, const char* data, uint32_t size, bo
     return true;
 }
 
-// VERIFY: 03f9f8cf manual
-// OFFSET: 0x004E5A50
 static bool VersionDownloadCallback(void* userData, const char* data, uint32_t size, bool done, HTTPError::ErrorCode error) {
-    STORM_ASSERT(userData); // 3.0: "userData"
+    STORM_ASSERT(userData);
     CDataStore* msg = static_cast<CDataStore*>(userData);
     bool failed = true;
 
@@ -251,11 +228,9 @@ static bool VersionDownloadCallback(void* userData, const char* data, uint32_t s
     return true;
 }
 
-// VERIFY: 451fb6dc manual
-// OFFSET: 0x004E5CB0
 void CGlueMgr::ScanDLLStart(const char* versionURL, const char* dllURL) {
-    STORM_ASSERT(versionURL); // 3.0: "versionURL"
-    STORM_ASSERT(dllURL); // 3.0: "dllURL"
+    STORM_ASSERT(versionURL);
+    STORM_ASSERT(dllURL);
 
     if (CGlueMgr::m_scandllStatus || s_downloadComplete) {
         return;

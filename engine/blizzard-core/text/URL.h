@@ -24,13 +24,13 @@ class DownloadCallback {
     };
 
     struct ByteRange {
-        /* 0000 */ int64_t m_start;
-        /* 0008 */ int64_t m_end;
+        int64_t m_start;
+        int64_t m_end;
     };
 
     struct Cookie {
-        /* 0000 */ const char* m_name;
-        /* 0004 */ const char* m_value;
+        const char* m_name;
+        const char* m_value;
     };
 
     virtual ~DownloadCallback();
@@ -62,19 +62,19 @@ class HttpRequest {
         STATE_REQUEST_COMPLETE = 2, // INTERNET_STATUS_REQUEST_COMPLETE
     };
 
-    /* 0000 */ void* m_session;
-    /* 0004 */ void* m_connect;
-    /* 0008 */ void* m_request;
-    /* 000C */ void* m_connectEvent;
-    /* 0010 */ void* m_requestEvent;
-    /* 0014 */ void* m_completeEvent;
-    /* 0018 */ void* m_dataEvent;
-    /* 001C */ int32_t m_state; // STATE
-    /* 0020 */ bool m_done;
-    /* 0021 */ bool m_connected;
-    /* 0024 */ uint32_t m_error;
-    /* 0028 */ DownloadCallback::Status m_status;
-    /* 002C */ DownloadCallback* m_callback;
+    void* m_session;
+    void* m_connect;
+    void* m_request;
+    void* m_connectEvent;
+    void* m_requestEvent;
+    void* m_completeEvent;
+    void* m_dataEvent;
+    int32_t m_state; // STATE
+    bool m_done;
+    bool m_connected;
+    uint32_t m_error;
+    DownloadCallback::Status m_status;
+    DownloadCallback* m_callback;
 
     HttpRequest();
     ~HttpRequest();

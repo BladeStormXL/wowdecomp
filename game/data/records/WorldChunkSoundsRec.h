@@ -9,16 +9,16 @@ class SFileImpl;
 
 class WorldChunkSoundsRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_chunkX;
-    /* 0008 */ int32_t m_chunkY;
-    /* 000C */ int32_t m_subchunkX;
-    /* 0010 */ int32_t m_subchunkY;
-    /* 0014 */ int32_t m_zoneIntroMusicID;
-    /* 0018 */ int32_t m_zoneMusicID;
-    /* 001C */ int32_t m_soundAmbienceID;
-    /* 0020 */ int32_t m_soundProviderPreferencesID;
-    /* 0024 */ int32_t m_generatedID;
+    int32_t m_id;
+    int32_t m_chunkX;
+    int32_t m_chunkY;
+    int32_t m_subchunkX;
+    int32_t m_subchunkY;
+    int32_t m_zoneIntroMusicID;
+    int32_t m_zoneMusicID;
+    int32_t m_soundAmbienceID;
+    int32_t m_soundProviderPreferencesID;
+    int32_t m_generatedID;
 
     WorldChunkSoundsRec();
     ~WorldChunkSoundsRec();

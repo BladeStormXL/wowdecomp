@@ -126,10 +126,8 @@
 #include "game/entities/game-objects/types/CGGameObject_C_Type_Trap.h"
 #include "game/entities/game-objects/types/CGGameObject_C_Type_TrapDoor.h"
 
-// STATIC: 0x00A335E8
 static const uint32_t s_oneShotAnims[NUM_ONE_SHOT_ANIMS] = { 0xFFFFFFFF, ANIMSTATE_SPAWN, ANIMSTATE_CUSTOM0, ANIMSTATE_CUSTOM1, ANIMSTATE_CUSTOM2, ANIMSTATE_CUSTOM3, ANIMSTATE_DESPAWN };
 
-// STATIC: 0x00ADA974
 static uint32_t s_buildingDamageColor = 0xFFFF8400;
 
 // The state of a destructible building, from the flags of its object. The flags come from a packet and have room for
@@ -139,14 +137,10 @@ static uint32_t DestructibleStateOf(uint32_t flags) {
     return state < NUM_DESTRUCTIBLE_STATES ? state : static_cast<uint32_t>(DESTRUCTIBLE_STATE_INTACT);
 }
 
-// STATIC: 0x00ADA938
 const uint32_t CGGameObject_C_TypeAnimated::s_stateAnimSequence[NUM_GAMEOBJ_ANIMSTATES] = { ANIM_GAMEOBJ_SPAWN, ANIM_GAMEOBJ_CLOSED, ANIM_GAMEOBJ_OPEN, ANIM_GAMEOBJ_OPENED, ANIM_GAMEOBJ_CLOSE, ANIM_GAMEOBJ_DESTROY, ANIM_GAMEOBJ_DESTROYED, ANIM_GAMEOBJ_REBUILD, ANIM_GAMEOBJ_CUSTOM0, ANIM_GAMEOBJ_CUSTOM1, ANIM_GAMEOBJ_CUSTOM2, ANIM_GAMEOBJ_CUSTOM3, ANIM_GAMEOBJ_DESPAWN };
 
-// STATIC: 0x00ADA978
 const char* const CGGameObject_C_TypeAnimated::s_statusString[NUM_GAMEOBJ_ANIMSTATES] = { "Spawn", "Closed", "Opening", "Open", "Closing", "Destroying", "Destroyed", "Rebuilding", "Custom0", "Custom1", "Custom2", "Custom3", "Despawn" };
 
-// VERIFY: 82a5bb1b manual
-// OFFSET: 0x00712AE0
 static void GameObjectStatsCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     CGGameObject_C* gameObj = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(guid, TYPE_GAMEOBJECT, __FILE__, __LINE__));
     STORM_ASSERT(gameObj);
@@ -158,19 +152,15 @@ static void GameObjectStatsCallback(int32_t id, const WOWGUID& guid, void* param
     }
 }
 
-// VERIFY: fb01868b manual
-// OFFSET: 0x0070CAC0
 void CGGameObject_C::AnimEventCallback(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param) {
     CGGameObject_C* object = (CGGameObject_C*)ClntObjMgrObjectPtr(WOWGUID{ param }, TYPE_GAMEOBJECT, __FILE__, __LINE__);
 
     if (object) {
-        STORM_ASSERT(object->GetBaseObject()); // 12213: "m_baseObj"
+        STORM_ASSERT(object->GetBaseObject());
         object->GetBaseObject()->HandleAnimEvent(eventId, data, *position, time);
     }
 }
 
-// VERIFY: bca2a2a9 manual
-// OFFSET: 0x0070CB60
 int32_t CGGameObject_C::OnAnimProgressChanged(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGGameObject_C* gameObj = (CGGameObject_C*)ClntObjMgrObjectPtr(guid, TYPE_GAMEOBJECT, __FILE__, __LINE__);
     STORM_ASSERT(gameObj);
@@ -182,8 +172,6 @@ int32_t CGGameObject_C::OnAnimProgressChanged(WOWGUID guid, uint32_t fieldOffset
     return 1;
 }
 
-// VERIFY: 52bb7f99 manual
-// OFFSET: 0x0070ED00
 int32_t CGGameObject_C::OnFlagsChanged(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGGameObject_C* gameObj = (CGGameObject_C*)ClntObjMgrObjectPtr(guid, TYPE_GAMEOBJECT, __FILE__, __LINE__);
     STORM_ASSERT(gameObj);
@@ -195,8 +183,6 @@ int32_t CGGameObject_C::OnFlagsChanged(WOWGUID guid, uint32_t fieldOffset, uint3
     return 1;
 }
 
-// VERIFY: cd8cb98e manual
-// OFFSET: 0x00710BE0
 void CGGameObject_C_Type_DestructibleBuilding::PostInitWithStats() {
     CGGameObject_C* owner = this->m_owner;
     this->m_states[DESTRUCTIBLE_STATE_INTACT].m_displayId = owner->m_stats->m_displayID;
@@ -312,8 +298,6 @@ void CGGameObject_C_Type_DestructibleBuilding::PostInitWithStats() {
     }
 }
 
-// VERIFY: e11279e9 manual
-// OFFSET: 0x00711050
 int32_t CGGameObject_C::OnStateChanged(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGGameObject_C* gameObj = (CGGameObject_C*)ClntObjMgrObjectPtr(guid, TYPE_GAMEOBJECT, __FILE__, __LINE__);
     STORM_ASSERT(gameObj);
@@ -331,8 +315,6 @@ int32_t CGGameObject_C::OnStateChanged(WOWGUID guid, uint32_t fieldOffset, uint3
     return 1;
 }
 
-// VERIFY: 39a16e63 manual
-// OFFSET: 0x0070BE30
 int32_t Packet_SMSG_GAMEOBJECT_PAGETEXT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
@@ -346,8 +328,6 @@ int32_t Packet_SMSG_GAMEOBJECT_PAGETEXT(void* param, NETMESSAGE msgId, uint32_t 
     return 1;
 }
 
-// VERIFY: 77bd799e manual
-// OFFSET: 0x00711210
 void CGGameObject_C::CheckForPassiveHighlight() {
     CGPlayer_C* player;
 
@@ -368,8 +348,6 @@ void CGGameObject_C::CheckForPassiveHighlight() {
     }
 }
 
-// VERIFY: 84ec4568 manual
-// OFFSET: 0x00712B40
 static int32_t OnUpdateDynamicFlags(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGGameObject_C* gameObj = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(guid, TYPE_GAMEOBJECT, __FILE__, __LINE__));
     STORM_ASSERT(gameObj);
@@ -381,8 +359,6 @@ static int32_t OnUpdateDynamicFlags(WOWGUID guid, uint32_t fieldOffset, uint32_t
     return 1;
 }
 
-// VERIFY: de6b9de5 manual
-// OFFSET: 0x00713DA0
 void ApplyGameObjectArtKit(CM2Model* model, int32_t artKit) {
     GameObjectArtKitRec* rec = g_gameObjectArtKitDB.GetRecord(artKit);
 
@@ -418,8 +394,6 @@ void ApplyGameObjectArtKit(CM2Model* model, int32_t artKit) {
     }
 }
 
-// VERIFY: 6bcc74fd manual
-// OFFSET: 0x00713ED0
 static int32_t OnUpdateArtKit(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGGameObject_C* gameObj = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(guid, TYPE_GAMEOBJECT, __FILE__, __LINE__));
     STORM_ASSERT(gameObj);
@@ -431,8 +405,6 @@ static int32_t OnUpdateArtKit(WOWGUID guid, uint32_t fieldOffset, uint32_t field
     return 1;
 }
 
-// VERIFY: 4d2fc566 auto
-// OFFSET: 0x0070D040
 void CGGameObject_C::UpdateDisplay(uint32_t time) {
     this->m_baseObj->UpdateDisplay(time);
 
@@ -441,8 +413,6 @@ void CGGameObject_C::UpdateDisplay(uint32_t time) {
     }
 }
 
-// VERIFY: 948c52a8 auto
-// OFFSET: 0x007140A0
 void CGGameObject_C::Initialize() {
     ClientServices::SetMessageHandler(SMSG_PAGE_TEXT, Packet_SMSG_GAMEOBJECT_PAGETEXT, nullptr);
     ClientServices::SetMessageHandler(SMSG_GAME_OBJECT_CUSTOM_ANIM, Packet_SMSG_GAMEOBJECT_CUSTOM_ANIM, nullptr);
@@ -454,8 +424,6 @@ void CGGameObject_C::Initialize() {
     ClntObjMgrSetTypeMirrorHandler(ID_GAMEOBJECT, offsetof(CGGameObjectData, m_dynamicFlags), sizeof(uint16_t), OnUpdateDynamicFlags, nullptr, HANDLER_PRIORITY_NORMAL, 0);
 }
 
-// VERIFY: 0add9943 auto
-// OFFSET: 0x00714150
 void CGGameObject_C::Shutdown() {
     ClientServices::ClearMessageHandler(SMSG_PAGE_TEXT);
     ClientServices::ClearMessageHandler(SMSG_GAME_OBJECT_CUSTOM_ANIM);
@@ -467,8 +435,6 @@ void CGGameObject_C::Shutdown() {
     ClntObjMgrUnsetTypeMirrorHandler(ID_GAMEOBJECT, offsetof(CGGameObjectData, m_dynamicFlags), OnUpdateDynamicFlags, nullptr);
 }
 
-// VERIFY: e9485d9b manual
-// OFFSET: 0x0070CB10
 void CGGameObject_C::SequenceCallback(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     CGGameObject_C* object = (CGGameObject_C*)ClntObjMgrObjectPtr(WOWGUID{ param }, TYPE_GAMEOBJECT, __FILE__, __LINE__);
 
@@ -477,68 +443,50 @@ void CGGameObject_C::SequenceCallback(CM2Model* model, uint32_t boneId, uint32_t
     }
 
     if (interrupted) {
-        STORM_ASSERT(object->m_baseObj); // 12213: "m_baseObj"
+        STORM_ASSERT(object->m_baseObj);
         object->m_baseObj->HandleAnimInterrupted();
     } else {
-        STORM_ASSERT(object->m_baseObj); // 12213: "m_baseObj"
+        STORM_ASSERT(object->m_baseObj);
         object->m_baseObj->HandleAnimFinished();
     }
 }
 
-// VERIFY: 6d6cb557 manual
-// OFFSET: 0x0070BA40
 void CGGameObject_C::AddToolTipInfo(CGTooltip* tooltip) {
     if (this->m_baseObj) {
         this->m_baseObj->AddToolTipInfo(tooltip);
     }
 }
 
-// VERIFY: 5a089c89 auto
-// OFFSET: 0x00712EB0
 int32_t CGGameObject_C::AddPassenger(CPassenger* passenger, int32_t reason) {
     this->m_baseObj->AddPassenger(passenger, reason);
     return 1;
 }
 
-// VERIFY: d2a54236 auto
-// OFFSET: 0x0070B930
 int32_t CGGameObject_C::Animate(float elapsed) {
     return this->m_baseObj->Animate(elapsed) != 0;
 }
 
-// VERIFY: 297d76f4 auto
-// OFFSET: 0x0070BA00
 bool CGGameObject_C::CanUse() const {
     return this->m_baseObj->CanUse();
 }
 
-// VERIFY: 6c3c1365 auto
-// OFFSET: 0x0070BA10
 BOOL CGGameObject_C::CanUseNow() const {
     STORM_ASSERT(m_baseObj && m_baseObj->CanUse());
     return this->m_baseObj->CanUseNow(nullptr, nullptr, nullptr);
 }
 
-// VERIFY: fc3ac502 manual
-// OFFSET: 0x0070BA30
 int32_t CGGameObject_C::CheckRange() const {
     return this->m_baseObj->CheckRange();
 }
 
-// VERIFY: e2291194 manual
-// OFFSET: 0x0070BAC0
 void CGGameObject_C::CloseInteraction() {
     this->m_baseObj->CloseInteraction();
 }
 
-// VERIFY: c0263fe5 auto
-// OFFSET: 0x0070B9A0
 float CGGameObject_C::GetBaseAlpha() const {
     return this->m_baseObj->GetBaseAlpha();
 }
 
-// VERIFY: f4df747d auto
-// OFFSET: 0x0070BA90
 const char* CGGameObject_C::GetCloseText() const {
     if (this->m_stats) {
         return this->m_stats->m_closeText;
@@ -547,8 +495,6 @@ const char* CGGameObject_C::GetCloseText() const {
     return nullptr;
 }
 
-// VERIFY: a6a6a215 auto
-// OFFSET: 0x0070CEC0
 void CGGameObject_C::GetCursorFile(char* buffer, uint32_t size) const {
     if (!this->m_stats) {
         return;
@@ -561,8 +507,6 @@ void CGGameObject_C::GetCursorFile(char* buffer, uint32_t size) const {
     }
 }
 
-// VERIFY: ee92213d manual
-// OFFSET: 0x0070BAD0
 float CGGameObject_C::GetInteractDistanceSquared() const {
     if (!this->m_baseObj) {
         return 0.0f;
@@ -573,19 +517,14 @@ float CGGameObject_C::GetInteractDistanceSquared() const {
     return type->GetInteractDistance() * distance;
 }
 
-// VERIFY: e456868d manual
-// OFFSET: 0x00712EE0
 C44Matrix CGGameObject_C::GetMatrix() const {
     return this->m_matrix;
 }
 
-// INLINED
 inline uint32_t CGGameObject_C::GetDisplayID() const {
     return this->m_gameObject->m_displayID;
 }
 
-// VERIFY: 728f32b7 manual
-// OFFSET: 0x0070EE30
 const char* CGGameObject_C::GetModelFileNameInternal() const {
     STORM_ASSERT(GetDisplayID());
     int32_t displayID = this->GetDisplayID();
@@ -599,8 +538,6 @@ const char* CGGameObject_C::GetModelFileNameInternal() const {
     return nullptr;
 }
 
-// VERIFY: 29c8c641 auto
-// OFFSET: 0x0070EE80
 int32_t CGGameObject_C::GetModelFileName(const char** name) const {
     switch (this->m_gameObject->m_typeID) {
         case TYPE_TRANSPORT:
@@ -619,8 +556,6 @@ int32_t CGGameObject_C::GetModelFileName(const char** name) const {
     }
 }
 
-// VERIFY: c19341d5 auto
-// OFFSET: 0x0070CDF0
 const char* CGGameObject_C::GetObjectName() const {
     if (this->m_stats) {
         return this->m_stats->m_name[0];
@@ -629,8 +564,6 @@ const char* CGGameObject_C::GetObjectName() const {
     return "";
 }
 
-// VERIFY: 69157b14 auto
-// OFFSET: 0x0070BA70
 const char* CGGameObject_C::GetOpenText() const {
     if (this->m_stats) {
         return this->m_stats->m_castBarCaption;
@@ -639,8 +572,6 @@ const char* CGGameObject_C::GetOpenText() const {
     return nullptr;
 }
 
-// VERIFY: 15b3b472 auto
-// OFFSET: 0x0070B9B0
 uint32_t CGGameObject_C::GetPropertyValue(uint32_t propertyIndex) const {
     if (this->m_stats && propertyIndex < GameObjectStats::NUM_PROP_VALUES) {
         return this->m_stats->m_propValue[propertyIndex];
@@ -649,15 +580,11 @@ uint32_t CGGameObject_C::GetPropertyValue(uint32_t propertyIndex) const {
     return 0;
 }
 
-// VERIFY: 44b076db auto
-// OFFSET: 0x00712D50
 C3Vector CGGameObject_C::GetRawPosition() const {
     C3Vector position = this->m_baseObj ? this->m_baseObj->GetRawPosition() : this->m_passenger.m_position;
     return position;
 }
 
-// VERIFY: 9ad4d30c manual
-// OFFSET: 0x00712E40
 ShipPath* CGGameObject_C::GetShipPath() const {
     if (this->m_baseObj) {
         return this->m_baseObj->GetShipPath();
@@ -666,8 +593,6 @@ ShipPath* CGGameObject_C::GetShipPath() const {
     return nullptr;
 }
 
-// VERIFY: f6bd5400 manual
-// OFFSET: 0x00712F00
 float CGGameObject_C::GetSpeed() const {
     if (this->m_baseObj) {
         return this->m_baseObj->GetSpeed();
@@ -676,32 +601,22 @@ float CGGameObject_C::GetSpeed() const {
     return -1.0f;
 }
 
-// VERIFY: e90da76c auto
-// OFFSET: 0x00706560
 uint64_t CGGameObject_C::GetTransportGUID() const {
     return this->m_passenger.GetTransportGUID().m_guid;
 }
 
-// VERIFY: 551dd805 manual
-// OFFSET: 0x00712E80
 BOOL CGGameObject_C::IsHighlightSuppressed() const {
     return this->m_baseObj->IsHighlightSuppressed();
 }
 
-// VERIFY: 4bfff0e2 manual
-// OFFSET: 0x00712E90
 BOOL CGGameObject_C::IsPointInside(const C3Vector& point) const {
     return this->m_baseObj->IsPointInside(point);
 }
 
-// VERIFY: de769fdd auto
-// OFFSET: 0x0070F7B0
 BOOL CGGameObject_C::IsQuestGiver() const {
     return this->m_gameObject->m_typeID == TYPE_QUESTGIVER;
 }
 
-// VERIFY: 142300a5 auto
-// OFFSET: 0x00712E60
 BOOL CGGameObject_C::IsSolidSelectable() const {
     if (this->m_hasWorldBounds) {
         return 1;
@@ -714,14 +629,10 @@ BOOL CGGameObject_C::IsSolidSelectable() const {
     return 0;
 }
 
-// VERIFY: 1492bbb3 auto
-// OFFSET: 0x00712F20
 bool CGGameObject_C::IsTransport() const {
     return (this->m_gameObject->m_flags & CGGameObjectData::FLAG_TRANSPORT) != 0;
 }
 
-// VERIFY: da4967fc manual
-// OFFSET: 0x0070EF90
 bool CGGameObject_C::IsValidOpenAction(LOCK_ACTION action) const {
     if (action == LOCK_ACTION_UNKNOWN_4) {
         return this->m_displayState == GAMEOBJECT_DISPLAY_STATE_DESTROYED;
@@ -752,8 +663,6 @@ bool CGGameObject_C::IsValidOpenAction(LOCK_ACTION action) const {
     return true;
 }
 
-// VERIFY: d9a403af manual
-// OFFSET: 0x0070BDE0
 void CGGameObject_C::PlayCustomAnim(uint32_t anim) {
     uint32_t pending = anim + ONE_SHOT_ANIM_CUSTOM0;
 
@@ -765,8 +674,6 @@ void CGGameObject_C::PlayCustomAnim(uint32_t anim) {
     }
 }
 
-// VERIFY: 5ceaabac auto
-// OFFSET: 0x0070F810
 void CGGameObject_C::ResetDisplayState() {
     int32_t state = this->m_gameObject->m_state;
     int32_t oldState = this->m_displayState;
@@ -780,8 +687,6 @@ void CGGameObject_C::ResetDisplayState() {
     }
 }
 
-// VERIFY: fdc6ecb0 auto
-// OFFSET: 0x0070F7D0
 void CGGameObject_C::SetDisplayState(int32_t state) {
     int32_t oldState = this->m_displayState;
 
@@ -794,33 +699,23 @@ void CGGameObject_C::SetDisplayState(int32_t state) {
     }
 }
 
-// VERIFY: eb7fb820 auto
-// OFFSET: 0x0070D010
 void CGGameObject_C::SetPathProgress(float progress) {
     this->m_gameObject->m_pathProgress = (int32_t)(float)(progress * 65535.0f);
 }
 
-// VERIFY: 562579c7 auto
-// OFFSET: 0x0070B9E0
 BOOL CGGameObject_C::ShouldFadeIn() const {
     return this->m_baseObj->ShouldFadeIn();
 }
 
-// VERIFY: 9a0a90f2 manual
-// OFFSET: 0x0070B960
 void CGGameObject_C::ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden) {
     CGObject_C::ShouldRender(flags, render, hidden);
     this->m_baseObj->ShouldRender(flags, render, hidden);
 }
 
-// VERIFY: 981f9d46 manual
-// OFFSET: 0x0070BAB0
 void CGGameObject_C::StartInteraction() {
     this->m_baseObj->StartInteraction();
 }
 
-// VERIFY: ac212d62 auto
-// OFFSET: 0x0070F550
 BOOL CGGameObject_C::IsCollidable(int32_t flags) const {
     if ((flags & WORLD_QUERY_IGNORE_DOORS) && this->m_gameObject->m_typeID == TYPE_DOOR) {
         return 0;
@@ -829,8 +724,6 @@ BOOL CGGameObject_C::IsCollidable(int32_t flags) const {
     return this->m_hasWorldBounds;
 }
 
-// VERIFY: 08d3c981 auto
-// OFFSET: 0x0070CF30
 void CGGameObject_C::UpdateInteractIconAttach() {
     if (!this->m_interactIcon) {
         return;
@@ -865,53 +758,38 @@ void CGGameObject_C::UpdateInteractIconAttach() {
     this->ObjectNameVisibilityChanged();
 }
 
-// INLINED
 CGGameObject_C_TypeBase::CGGameObject_C_TypeBase(CGGameObject_C* owner) {
     this->m_owner = owner;
     this->m_useErrorType = ERR_USE_LOCKED;
     this->m_interactDistance = MAX_LOOT_DISTANCE;
 }
 
-// INLINED
 CGGameObject_C_TypeBase::~CGGameObject_C_TypeBase() {
 }
 
-// VERIFY: e4285ce5 auto
-// OFFSET: 0x0070BDD0
 float CGGameObject_C_TypeBase::GetInteractDistance() const {
     return this->m_interactDistance;
 }
 
-// VERIFY: 5624b8db manual
-// OFFSET: 0x0070C2E0
 C3Vector CGGameObject_C_TypeBase::GetRawPosition() const {
     return this->m_owner->m_passenger.m_position;
 }
 
-// INLINED
 CGGameObject_C_Type_Null::CGGameObject_C_Type_Null(CGGameObject_C* owner) : CGGameObject_C_TypeBase(owner) {
 }
 
-// VERIFY: cb78c258 auto
-// OFFSET: 0x0070C340
 const char* CGGameObject_C_Type_Null::DebugStatus() {
     return "Unknown Object Type";
 }
 
-// VERIFY: f43bc69d manual
-// OFFSET: 0x007124B0
 CGGameObject_C_TypeAnimated::CGGameObject_C_TypeAnimated(CGGameObject_C* owner) : CGGameObject_C_TypeBase(owner), m_animState(-1), m_pendingAnimState(-1), m_nextAnimTime(-1) {
     this->ResetAnimState();
 }
 
-// VERIFY: b69c4cb1 manual
-// OFFSET: 0x00713D10
 CGGameObject_C_TypeAnimated::~CGGameObject_C_TypeAnimated() {
     SI2::StopSound(&this->m_sound, 0, -1.0f, 1);
 }
 
-// VERIFY: 50f95140 auto
-// OFFSET: 0x0070C480
 void CGGameObject_C_TypeAnimated::ActivateOneShotAnim(uint32_t anim) {
     if (!this->m_owner->m_worldModel->HasSequence(s_stateAnimSequence[anim])) {
         return;
@@ -924,22 +802,16 @@ void CGGameObject_C_TypeAnimated::ActivateOneShotAnim(uint32_t anim) {
     }
 }
 
-// VERIFY: 893eef11 auto
-// OFFSET: 0x0070B260
 const char* CGGameObject_C_TypeAnimated::DebugStatus() {
     STORM_ASSERT(m_animState < ARRSIZE(s_statusString));
 
     return s_statusString[this->m_animState];
 }
 
-// VERIFY: bf8c5652 auto
-// OFFSET: 0x0070C350
 void CGGameObject_C_TypeAnimated::Disable() {
     SI2::StopSound(&this->m_sound, 0, -1.0f, 1);
 }
 
-// VERIFY: 176bb2cb auto
-// OFFSET: 0x0070C3C0
 int32_t CGGameObject_C_TypeAnimated::Animate(float elapsed) {
     CGGameObject_C* owner = this->m_owner;
 
@@ -956,8 +828,6 @@ int32_t CGGameObject_C_TypeAnimated::Animate(float elapsed) {
     return 1;
 }
 
-// VERIFY: 0af705ec auto
-// OFFSET: 0x0070D160
 void CGGameObject_C_TypeAnimated::OnUpdateFlags(uint32_t changed) {
     if (!(changed & CGGameObjectData::FLAG_KEEP_ANIMATION_TIME)) {
         return;
@@ -988,8 +858,6 @@ void CGGameObject_C_TypeAnimated::OnUpdateFlags(uint32_t changed) {
     }
 }
 
-// VERIFY: 366e7076 manual
-// OFFSET: 0x0070C370
 void CGGameObject_C_TypeAnimated::PostInit(bool reenable) {
     if (!reenable) {
         return;
@@ -1005,8 +873,6 @@ void CGGameObject_C_TypeAnimated::PostInit(bool reenable) {
     }
 }
 
-// VERIFY: 0e70b882 auto
-// OFFSET: 0x0070FCE0
 void CGGameObject_C_TypeAnimated::PostReenable() {
     CM2Model* model = this->m_owner->m_worldModel;
 
@@ -1015,8 +881,6 @@ void CGGameObject_C_TypeAnimated::PostReenable() {
     }
 }
 
-// VERIFY: 21d999bd auto
-// OFFSET: 0x0070D600
 void CGGameObject_C_TypeAnimated::ResetAnimState() {
     CGGameObject_C* owner = this->m_owner;
     int32_t state = -1;
@@ -1044,21 +908,15 @@ void CGGameObject_C_TypeAnimated::ResetAnimState() {
     this->UpdateAnimState(state);
 }
 
-// VERIFY: 0978367d manual
-// OFFSET: 0x00712510
 bool CGGameObject_C_TypeAnimated::ShouldFadeIn() const {
     return this->m_animState != ANIMSTATE_SPAWN;
 }
 
-// VERIFY: 1c670d12 auto
-// OFFSET: 0x0070B230
 void CGGameObject_C_TypeAnimated::UpdateDisplay(uint32_t time) {
     C3Vector position = this->GetPosition();
     SI2::Set3DPosition(&this->m_sound, &position);
 }
 
-// VERIFY: 2da8644c auto
-// OFFSET: 0x0070D690
 void CGGameObject_C_TypeAnimated::UpdateState(int32_t oldState, int32_t newState) {
     if (this->m_owner->m_modelFlags & OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_POST_REENABLE_PENDING) {
         return;
@@ -1112,8 +970,6 @@ void CGGameObject_C_TypeAnimated::UpdateState(int32_t oldState, int32_t newState
     }
 }
 
-// VERIFY: c1ad28de manual
-// OFFSET: 0x00712030
 bool CGGameObject_C_Type_FishingNode::CanUse() const {
     CGObject_C* player = ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__);
 
@@ -1124,61 +980,42 @@ bool CGGameObject_C_Type_FishingNode::CanUse() const {
     return false;
 }
 
-// VERIFY: f61c006c auto
-// OFFSET: 0x0070B910
 int32_t CGGameObject_C_Type_GuildBank::CanChangeCursor() const {
     return this->CanUseNow(nullptr, nullptr, nullptr) ? BUY_CURSOR : BUY_ERROR_CURSOR;
 }
 
-// VERIFY: 1e1b3af8 auto
-// OFFSET: 0x0070C540
 void CGGameObject_C_Type_TransportBase::Reenable() {
     this->m_currentState = -1;
     this->m_worldObjectReady = 0;
 }
 
-// VERIFY: ed8aebb4 auto
-// OFFSET: 0x007126A0
 C3Vector CGGameObject_C_Type_TransportBase::GetRawPosition() const {
     return this->m_position;
 }
 
-// VERIFY: 3677cf38 auto
-// OFFSET: 0x007126C0
 float CGGameObject_C_Type_TransportBase::GetSpeed() const {
     return this->m_speed;
 }
 
-// VERIFY: 83fbb5b1 auto
-// OFFSET: 0x00959D00
 uint32_t CGGameObject_C_Type_TransportBase::GetTransportUpdateTime() const {
     return this->m_transportUpdateTime;
 }
 
-// VERIFY: db902dce auto
-// OFFSET: 0x00711CD0
 void CGGameObject_C_Type_MapObjTransport::AddPassenger(CPassenger* passenger, int32_t reason) {
     CGGameObject_C_Type_TransportBase::AddPassenger(passenger, reason);
 }
 
-// VERIFY: a94a9743 manual
-// OFFSET: 0x007141D0
 CGGameObject_C_Type_MapObjTransport::CGGameObject_C_Type_MapObjTransport(CGGameObject_C* owner) : CGGameObject_C_Type_TransportBase(owner), m_currentLeg(0) {
 }
 
-// VERIFY: d75d2da1 auto
-// OFFSET: 0x00714230
 ShipPath* CGGameObject_C_Type_MapObjTransport::GetShipPath() const {
     return (ShipPath*)&this->m_shipPath;
 }
 
-// INLINED
 CGGameObject_C_Type_WorldObj::CGGameObject_C_Type_WorldObj(CGGameObject_C* owner) : CGGameObject_C_TypeBase(owner) {
     this->m_objectId = nullptr;
 }
 
-// VERIFY: 1c0f2dcf auto
-// OFFSET: 0x0070B290
 void CGGameObject_C_Type_WorldObj::DestroyWorldObj() {
     if (this->m_objectId) {
         CWorld::ObjectDestroy(this->m_objectId);
@@ -1186,8 +1023,6 @@ void CGGameObject_C_Type_WorldObj::DestroyWorldObj() {
     }
 }
 
-// VERIFY: fb2d9d67 auto
-// OFFSET: 0x0070B2B0
 void CGGameObject_C_Type_WorldObj::SequenceFinishedHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     if (interrupted) {
         return;
@@ -1224,8 +1059,6 @@ void CGGameObject_C_Type_WorldObj::SequenceFinishedHandler(CM2Model* model, uint
     model->SetBoneSequence(M2_KEY_BONE_NONE, next, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
 }
 
-// VERIFY: 5f0fe2c4 manual
-// OFFSET: 0x007128D0
 CGGameObject_C_Type_DestructibleBuilding::CGGameObject_C_Type_DestructibleBuilding(CGGameObject_C* owner) : CGGameObject_C_Type_WorldObj(owner) {
     memset(this->m_states, 0, sizeof(this->m_states));
     this->m_baseZ = 0.0f;
@@ -1241,27 +1074,21 @@ CGGameObject_C_Type_DestructibleBuilding::CGGameObject_C_Type_DestructibleBuildi
     this->m_previousState = -1;
 }
 
-// VERIFY: 3e8f3f39 auto
-// OFFSET: 0x0070B870
 void CGGameObject_C_Type_DestructibleBuilding::AmbientSequenceFinishedHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     if (!interrupted && sequenceId != ANIM_GAMEOBJ_CUSTOM1) {
         model->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_GAMEOBJ_CUSTOM1, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
     }
 }
 
-// VERIFY: 73f5d046 manual
-// OFFSET: 0x0070CA40
 void CGGameObject_C_Type_DestructibleBuilding::AnimEventCallback(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param) {
     CGGameObject_C* object = (CGGameObject_C*)ClntObjMgrObjectPtr(WOWGUID{ param }, TYPE_GAMEOBJECT, __FILE__, __LINE__);
 
     if (object) {
-        STORM_ASSERT(object->GetBaseObject()); // 12213: "m_baseObj"
+        STORM_ASSERT(object->GetBaseObject());
         object->GetBaseObject()->HandleAnimEvent(eventId, data, *position, time);
     }
 }
 
-// VERIFY: 2e2a861c auto
-// OFFSET: 0x0070B6A0
 void CGGameObject_C_Type_DestructibleBuilding::PostReenable() {
     if (!this->m_objectId) {
         return;
@@ -1275,8 +1102,6 @@ void CGGameObject_C_Type_DestructibleBuilding::PostReenable() {
     }
 }
 
-// VERIFY: d518c5b7 auto
-// OFFSET: 0x0070B6E0
 void CGGameObject_C_Type_DestructibleBuilding::Disable() {
     if (!this->m_objectId) {
         return;
@@ -1290,8 +1115,6 @@ void CGGameObject_C_Type_DestructibleBuilding::Disable() {
     }
 }
 
-// VERIFY: 7ce2b97a auto
-// OFFSET: 0x0070B720
 uint16_t CGGameObject_C_Type_DestructibleBuilding::GetImpactEffectDoodadSet(int32_t state) const {
     if (this->m_modelData) {
         switch (state >> 1) {
@@ -1309,8 +1132,6 @@ uint16_t CGGameObject_C_Type_DestructibleBuilding::GetImpactEffectDoodadSet(int3
     return 0;
 }
 
-// VERIFY: b79cc54a auto
-// OFFSET: 0x0070B760
 uint16_t CGGameObject_C_Type_DestructibleBuilding::GetDestructionDoodadSet(int32_t state) const {
     if (this->m_modelData) {
         switch (state >> 1) {
@@ -1328,8 +1149,6 @@ uint16_t CGGameObject_C_Type_DestructibleBuilding::GetDestructionDoodadSet(int32
     return 0;
 }
 
-// VERIFY: 8496e81e auto
-// OFFSET: 0x0070B7A0
 uint16_t CGGameObject_C_Type_DestructibleBuilding::GetAmbientDoodadSet(int32_t state) const {
     if (!this->m_modelData) {
         return 0;
@@ -1353,16 +1172,12 @@ uint16_t CGGameObject_C_Type_DestructibleBuilding::GetAmbientDoodadSet(int32_t s
     }
 }
 
-// VERIFY: ed94b365 auto
-// OFFSET: 0x0070B800
 void CGGameObject_C_Type_DestructibleBuilding::DestructSequenceFinishedHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     if (!interrupted && sequenceId) {
         model->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_GAMEOBJ_STAND, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
     }
 }
 
-// VERIFY: 850a3d5b auto
-// OFFSET: 0x0070B830
 void CGGameObject_C_Type_DestructibleBuilding::ImpactEffectSequenceFinishedHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     if (interrupted) {
         return;
@@ -1375,8 +1190,6 @@ void CGGameObject_C_Type_DestructibleBuilding::ImpactEffectSequenceFinishedHandl
     }
 }
 
-// VERIFY: d0d0873a auto
-// OFFSET: 0x0070B8B0
 void CGGameObject_C_Type_DestructibleBuilding::MovedDoodadSequenceHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     if (interrupted) {
         return;
@@ -1389,8 +1202,6 @@ void CGGameObject_C_Type_DestructibleBuilding::MovedDoodadSequenceHandler(CM2Mod
     }
 }
 
-// VERIFY: fa4d5319 manual
-// OFFSET: 0x0070CA90
 BOOL CGGameObject_C_Type_DestructibleBuilding::IsHighlightSuppressed() const {
     if (this->m_modelData && this->m_modelData->m_doNotHighlight) {
         return 1;
@@ -1405,8 +1216,6 @@ BOOL CGGameObject_C_Type_DestructibleBuilding::IsHighlightSuppressed() const {
     return 1;
 }
 
-// VERIFY: 6612f5da manual
-// OFFSET: 0x0070C550
 float CGGameObject_C_Type_TransportBase::UpdateCurrentVelocity(uint32_t elapsed, const C3Vector& position, C3Vector* direction) {
     float dx = position.x - this->m_position.x;
     float dy = position.y - this->m_position.y;
@@ -1430,8 +1239,6 @@ float CGGameObject_C_Type_TransportBase::UpdateCurrentVelocity(uint32_t elapsed,
     return distance;
 }
 
-// VERIFY: 1b4606a4 manual
-// OFFSET: 0x0070BEF0
 int32_t Packet_SMSG_GAMEOBJECT_DESPAWN_ANIM(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
@@ -1451,8 +1258,6 @@ int32_t Packet_SMSG_GAMEOBJECT_DESPAWN_ANIM(void* param, NETMESSAGE msgId, uint3
     return 1;
 }
 
-// VERIFY: 222a19b6 auto
-// OFFSET: 0x0070B390
 void CGGameObject_C_Type_MapObjTransport::UpdateObjectEffectState(uint32_t anim) {
     CObjectEffectManager* manager = this->m_owner->m_effectManager;
 
@@ -1495,8 +1300,6 @@ void CGGameObject_C_Type_MapObjTransport::UpdateObjectEffectState(uint32_t anim)
     }
 }
 
-// VERIFY: c5cf4c85 auto
-// OFFSET: 0x0070D080
 void CGGameObject_C::ShowLootEffect() {
     if (this->m_lootEffect) {
         return;
@@ -1524,8 +1327,6 @@ void CGGameObject_C::ShowLootEffect() {
     effect->SetWorldTransform(matrix);
 }
 
-// VERIFY: e08bcb80 auto
-// OFFSET: 0x0070BB10
 void CGGameObject_C::UpdateObjectEffectAnimationStates(uint32_t anim) {
     if (!this->m_effectManager) {
         return;
@@ -1570,14 +1371,10 @@ void CGGameObject_C::UpdateObjectEffectAnimationStates(uint32_t anim) {
     this->m_effectAnimState = state;
 }
 
-// VERIFY: 8e612f17 auto
-// OFFSET: 0x00712700
 CGGameObject_C_Type_FishingNode::CGGameObject_C_Type_FishingNode(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
     this->m_interactDistance = MAX_OBJ_INTEREST_RADIUS;
 }
 
-// VERIFY: 2b1b955c manual
-// OFFSET: [0x00712980, 0x00713D70]
 CGGameObject_C_Type_DestructibleBuilding::~CGGameObject_C_Type_DestructibleBuilding() {
     if (this->m_proxy.m_uniqueId) {
         World::FindOrCreateDestructibleProxy(&this->m_proxy);
@@ -1605,23 +1402,15 @@ CGGameObject_C_Type_DestructibleBuilding::~CGGameObject_C_Type_DestructibleBuild
     SI2::StopSound(&this->m_sound, 0, -1.0f, 1);
 }
 
-// VERIFY: b2424cfc auto
-// OFFSET: 0x00712AC0
 CGGameObject_C_Type_GuildBank::CGGameObject_C_Type_GuildBank(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
 }
 
-// VERIFY: a72bb2d6 auto
-// OFFSET: 0x00712790
 CGGameObject_C_Type_MeetingStone::CGGameObject_C_Type_MeetingStone(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
 }
 
-// VERIFY: 9c1d06e1 auto
-// OFFSET: 0x00712730
 CGGameObject_C_Type_Ritual::CGGameObject_C_Type_Ritual(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
 }
 
-// VERIFY: 39f3e875 auto
-// OFFSET: 0x007130A0
 void CGGameObject_C::Disable() {
     CGObject_C::Disable();
 
@@ -1649,8 +1438,6 @@ void CGGameObject_C::Disable() {
     this->m_nameDesc = nullptr;
 }
 
-// VERIFY: f0999c9b manual
-// OFFSET: 0x00713250
 CGGameObject_C_Type_TransportBase::CGGameObject_C_Type_TransportBase(CGGameObject_C* owner) : CGGameObject_C_Type_WorldObj(owner) {
     this->m_position = C3Vector(0.0f, 0.0f, 0.0f);
     this->m_pathTime = 0;
@@ -1661,8 +1448,6 @@ CGGameObject_C_Type_TransportBase::CGGameObject_C_Type_TransportBase(CGGameObjec
     this->m_position = owner->m_passenger.GetPosition(owner->m_passenger.m_position);
 }
 
-// VERIFY: f74bd918 auto
-// OFFSET: 0x0070B330
 void CGGameObject_C_Type_TransportBase::PostInitWithStats() {
     this->CreateWorldObj();
 
@@ -1671,22 +1456,16 @@ void CGGameObject_C_Type_TransportBase::PostInitWithStats() {
     }
 }
 
-// VERIFY: f102a3a9 auto
-// OFFSET: 0x00710190
 void CGGameObject_C_Type_MapObjTransport::PostReenable() {
     this->CGGameObject_C_Type_TransportBase::PostReenable();
 
     this->InitializeMovement();
 }
 
-// VERIFY: 6e818bac manual
-// OFFSET: 0x0070C2B0
 C3Vector CGGameObject_C_TypeBase::GetPosition() const {
     return this->m_owner->m_passenger.GetPosition(this->m_owner->m_passenger.m_position);
 }
 
-// VERIFY: 109c062c manual
-// OFFSET: [0x00712B80, 0x00713F20]
 CGGameObject_C::~CGGameObject_C() {
     if (!this->m_stats) {
         g_gameObjectDBCache.CancelCallback(this->m_obj->m_entryID, &GameObjectStatsCallback, this);
@@ -1714,8 +1493,6 @@ CGGameObject_C::~CGGameObject_C() {
     }
 }
 
-// VERIFY: 9c20623b manual
-// OFFSET: 0x00712CF0
 C3Vector CGGameObject_C::GetPosition() const {
     if (this->m_baseObj) {
         return this->m_baseObj->GetPosition();
@@ -1724,8 +1501,6 @@ C3Vector CGGameObject_C::GetPosition() const {
     return this->m_passenger.GetPosition(this->m_passenger.m_position);
 }
 
-// VERIFY: ca51d521 manual
-// OFFSET: 0x0070BE90
 int32_t Packet_SMSG_GAMEOBJECT_CUSTOM_ANIM(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     uint32_t anim;
@@ -1741,207 +1516,133 @@ int32_t Packet_SMSG_GAMEOBJECT_CUSTOM_ANIM(void* param, NETMESSAGE msgId, uint32
     return 1;
 }
 
-// VERIFY: 0f64befc auto
-// OFFSET: 0x008A1420
 bool CGGameObject_C_TypeBase::CanBeSolid() const {
     return true;
 }
 
-// VERIFY: c3a2df23 auto
-// OFFSET: 0x008A1420
 bool CGGameObject_C_TypeBase::ShouldFadeIn() const {
     return true;
 }
 
-// VERIFY: 3f057594 auto
-// OFFSET: 0x0070BDB0
 bool CGGameObject_C_TypeBase::CanHighlight() const {
     return this->CanUse();
 }
 
-// VERIFY: 092326ba auto
-// OFFSET: 0x008E5250
 BOOL CGGameObject_C_TypeBase::IsHighlightSuppressed() const {
     return 0;
 }
 
-// VERIFY: 8ee24f6a auto
-// OFFSET: 0x00632050
 void CGGameObject_C_TypeBase::OnUpdateFlags(uint32_t changed) {
 }
 
-// VERIFY: 296b109d auto
-// OFFSET: 0x005EEB70
 void CGGameObject_C_TypeBase::OnUpdateAnimProgress() {
 }
 
-// VERIFY: 6b1c2c32 auto
-// OFFSET: 0x00653A10
 void CGGameObject_C_TypeBase::UpdateState(int32_t oldState, int32_t newState) {
 }
 
-// VERIFY: 6dd7e229 auto
-// OFFSET: 0x00959DE0
 int32_t CGGameObject_C_TypeBase::Animate(float elapsed) {
     return 1;
 }
 
-// VERIFY: 13be4357 auto
-// OFFSET: 0x0047ADD0
 void CGGameObject_C_TypeBase::ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden) {
 }
 
-// VERIFY: 849dbeae auto
-// OFFSET: 0x004D5FF0
 float CGGameObject_C_TypeBase::GetBaseAlpha() const {
     return 1.0f;
 }
 
-// VERIFY: c27bdd8e auto
-// OFFSET: 0x006B1B80
 void CGGameObject_C_TypeBase::HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector& position, uint32_t time) {
 }
 
-// VERIFY: 9e8df6c3 auto
-// OFFSET: 0x008C8DE0
 int32_t CGGameObject_C_TypeBase::HandleAnimInterrupted() {
     return 1;
 }
 
-// VERIFY: d522ab25 auto
-// OFFSET: 0x005EEB70
 void CGGameObject_C_TypeBase::HandleAnimFinished() {
 }
 
-// VERIFY: 4d2d7931 auto
-// OFFSET: 0x00632050
 void CGGameObject_C_TypeBase::ActivateOneShotAnim(uint32_t anim) {
 }
 
-// VERIFY: a3b01406 auto
-// OFFSET: 0x0070B220
 const char* CGGameObject_C_TypeBase::DebugStatus() {
     return "";
 }
 
-// VERIFY: 9dd812d6 auto
-// OFFSET: 0x006F1700
 float CGGameObject_C_TypeBase::GetSpeed() const {
     return -1.0f;
 }
 
-// VERIFY: 4c00802d auto
-// OFFSET: 0x00653A10
 void CGGameObject_C_TypeBase::AddPassenger(CPassenger* passenger, int32_t reason) {
 }
 
-// VERIFY: 8d4e2b06 auto
-// OFFSET: 0x004899F0
 BOOL CGGameObject_C_TypeBase::IsPointInside(const C3Vector& point) const {
     return 0;
 }
 
-// VERIFY: d47c3162 auto
-// OFFSET: 0x008E5250
 CMapBaseObj* CGGameObject_C_TypeBase::GetMapObjectTransportID() const {
     return nullptr;
 }
 
-// VERIFY: 980ed0eb auto
-// OFFSET: 0x00632050
 void CGGameObject_C_TypeBase::PostInit(bool reenable) {
 }
 
-// VERIFY: 8b5d6ada auto
-// OFFSET: 0x005EEB70
 void CGGameObject_C_TypeBase::PostInitWithStats() {
 }
 
-// VERIFY: d0d1bd54 auto
-// OFFSET: 0x005EEB70
 void CGGameObject_C_TypeBase::Reenable() {
 }
 
-// VERIFY: 97ab290a auto
-// OFFSET: 0x005EEB70
 void CGGameObject_C_TypeBase::Disable() {
 }
 
-// VERIFY: 8e070758 auto
-// OFFSET: 0x005EEB70
 void CGGameObject_C_TypeBase::PostReenable() {
 }
 
-// VERIFY: 247ea7ab auto
-// OFFSET: 0x008E5250
 ShipPath* CGGameObject_C_TypeBase::GetShipPath() const {
     return nullptr;
 }
 
-// VERIFY: 06edc0db auto
-// OFFSET: 0x00653A10
 void CGGameObject_C_TypeBase::UpdateMovement(uint32_t time, uint32_t elapsed) {
 }
 
-// VERIFY: a4cd3ea3 auto
-// OFFSET: 0x00632050
 void CGGameObject_C_TypeBase::UpdateDisplay(uint32_t time) {
 }
 
-// VERIFY: 9289b4b5 auto
-// OFFSET: 0x005EEB70
 void CGGameObject_C_TypeBase::UpdateDisabled() {
 }
 
-// VERIFY: 9690f15d auto
-// OFFSET: 0x005EEB70
 void CGGameObject_C_TypeBase::StartInteraction() {
 }
 
-// VERIFY: abeac73c auto
-// OFFSET: 0x005EEB70
 void CGGameObject_C_TypeBase::CloseInteraction() {
 }
 
-// VERIFY: c9a9e833 auto
-// OFFSET: 0x00632050
 void CGGameObject_C_TypeBase::AddToolTipInfo(CGTooltip* tooltip) {
 }
 
-// VERIFY: 7648e923 auto
-// OFFSET: 0x0070BDC0
 uint32_t CGGameObject_C_TypeBase::GetSequenceTimeFromRealTime(uint32_t time) const {
     return time;
 }
 
-// VERIFY: 0abdada4 auto
-// OFFSET: 0x008E5250
 uint32_t CGGameObject_C_TypeBase::GetTransportUpdateTime() const {
     return 0;
 }
 
-// VERIFY: b57f809b auto
-// OFFSET: 0x00427A90
 bool CGGameObject_C_Type_Null::CanUse() const {
     return false;
 }
 
-// VERIFY: 1a45ca41 auto
-// OFFSET: 0x0070FCD0
 void CGGameObject_C_TypeAnimated::UpdateDisabled() {
     this->ResetAnimState();
 }
 
-// VERIFY: 8cc82559 auto
-// OFFSET: 0x0070CBA0
 void CGGameObject_C::SetStorage(uint32_t* storage, uint32_t* saved) {
     this->CGObject_C::SetStorage(storage, saved);
     this->m_gameObject = reinterpret_cast<CGGameObjectData*>(storage + OBJECT_END);
     this->m_gameObjectMirror = saved + CGObject::TotalFieldsSaved();
 }
 
-// VERIFY: dfb71ec2 manual
-// OFFSET: 0x00714250
 CGGameObject_C::CGGameObject_C(uint32_t time, const CClientObjCreate& create) : CGObject_C(time, create), m_passenger(create.move.status.transportGuid, create.move.status.transportPosition, this->m_obj->m_guid), m_baseObj(nullptr), m_stats(nullptr) {
     this->m_worldBounds.b = C3Vector(0.0f, 0.0f, 0.0f);
     this->m_worldBounds.t = C3Vector(0.0f, 0.0f, 0.0f);
@@ -2068,8 +1769,6 @@ CGGameObject_C::CGGameObject_C(uint32_t time, const CClientObjCreate& create) : 
     this->m_effectAnimState = OBJECT_EFFECT_STATE_INVALID;
 }
 
-// VERIFY: cd300a2b auto
-// OFFSET: 0x00712F30
 void CGGameObject_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reenable) {
     this->m_passenger.PostInit(create.move.status.position);
     this->CGObject_C::PostInit(time, create, reenable);
@@ -2107,76 +1806,52 @@ void CGGameObject_C::PostInit(uint32_t time, const CClientObjCreate& create, boo
     }
 }
 
-// VERIFY: 1254baa1 auto
-// OFFSET: 0x004268C0
 bool CGGameObject_C_Type_Null::CanUseNow(GAME_ERROR_TYPE* error, float* distance) const {
     return false;
 }
 
-// VERIFY: d1466c05 manual
-// OFFSET: 0x0070D900
 CGGameObject_C_Type_WorldObj::~CGGameObject_C_Type_WorldObj() {
     this->CGGameObject_C_Type_WorldObj::DestroyWorldObj();
 }
 
-// VERIFY: 155035c0 auto
-// OFFSET: 0x00427A90
 bool CGGameObject_C_Type_WorldObj::CanBeSolid() const {
     return false;
 }
 
-// VERIFY: 4e81b6bf auto
-// OFFSET: 0x00427A90
 bool CGGameObject_C_Type_WorldObj::CanHighlight() const {
     return false;
 }
 
-// VERIFY: 9ea49663 auto
-// OFFSET: 0x00427A90
 bool CGGameObject_C_Type_WorldObj::CanUse() const {
     return false;
 }
 
-// VERIFY: 3f8abdcd auto
-// OFFSET: 0x0095CB40
 CMapBaseObj* CGGameObject_C_Type_WorldObj::GetMapObjectTransportID() const {
     return this->m_objectId;
 }
 
-// VERIFY: f4c8758a manual
-// OFFSET: 0x0070B270
 void CGGameObject_C_Type_WorldObj::PostInitWithStats() {
     this->CreateWorldObj();
 }
 
-// VERIFY: dbdf67a5 manual
-// OFFSET: 0x0070B280
 void CGGameObject_C_Type_WorldObj::Disable() {
     this->DestroyWorldObj();
 }
 
-// VERIFY: ed9fece3 manual
-// OFFSET: 0x0070B270
 void CGGameObject_C_Type_WorldObj::PostReenable() {
     this->CreateWorldObj();
 }
 
-// VERIFY: 209f54dd manual
-// OFFSET: 0x00712610
 CGGameObject_C_Type_TransportBase::~CGGameObject_C_Type_TransportBase() {
     if (this->m_objectId) {
         MovementRemoveTransport(this->m_owner);
     }
 }
 
-// VERIFY: 1e87d942 auto
-// OFFSET: 0x007126A0
 C3Vector CGGameObject_C_Type_TransportBase::GetPosition() const {
     return this->m_position;
 }
 
-// VERIFY: d5e93300 auto
-// OFFSET: 0x0070B360
 BOOL CGGameObject_C_Type_TransportBase::IsPointInside(const C3Vector& point) const {
     if (!this->m_objectId) {
         return 1;
@@ -2185,8 +1860,6 @@ BOOL CGGameObject_C_Type_TransportBase::IsPointInside(const C3Vector& point) con
     return World::ObjectTestConvexVolume(this->m_objectId, point);
 }
 
-// VERIFY: ff1b15c0 auto
-// OFFSET: 0x0070B330
 void CGGameObject_C_Type_TransportBase::PostReenable() {
     this->CreateWorldObj();
 
@@ -2195,8 +1868,6 @@ void CGGameObject_C_Type_TransportBase::PostReenable() {
     }
 }
 
-// VERIFY: 68c80836 manual
-// OFFSET: 0x007101C0
 void CGGameObject_C_Type_MapObjTransport::UpdateState(int32_t oldState, int32_t newState) {
     uint32_t allowStoppingPropertyIndex = CGameObjectDef::GetPropNum(this->m_owner->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_ALLOW_STOPPING);
     const GameObjectStats* allowStoppingStats = this->m_owner->m_stats;
@@ -2215,8 +1886,6 @@ void CGGameObject_C_Type_MapObjTransport::UpdateState(int32_t oldState, int32_t 
     this->m_shipPath.WaitAtNextPausePoint(this->m_pathTime, closed);
 }
 
-// VERIFY: 70dac489 manual
-// OFFSET: 0x0070DDD0
 void CGGameObject_C_Type_DestructibleBuilding::PostInit(bool reenable) {
     GameObjectDisplayInfoRec* display = g_gameObjectDisplayInfoDB.GetRecord(this->m_owner->m_gameObject->m_displayID);
 
@@ -2264,8 +1933,6 @@ void CGGameObject_C_Type_DestructibleBuilding::PostInit(bool reenable) {
     }
 }
 
-// VERIFY: 508fc5c2 manual
-// OFFSET: 0x0070DF30
 bool CGGameObject_C_Type_DestructibleBuilding::CanHighlight() const {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -2276,8 +1943,6 @@ bool CGGameObject_C_Type_DestructibleBuilding::CanHighlight() const {
     return this->m_modelData && !this->m_modelData->m_doNotHighlight;
 }
 
-// VERIFY: aad75636 manual
-// OFFSET: 0x0070DFA0
 void CGGameObject_C_Type_DestructibleBuilding::UpdateDestructibleState() {
     int32_t current = DESTRUCTIBLE_STATE_INTACT;
 
@@ -2478,8 +2143,6 @@ void CGGameObject_C_Type_DestructibleBuilding::UpdateDestructibleState() {
     }
 }
 
-// VERIFY: 934c0c45 auto
-// OFFSET: 0x0070E6A0
 void CGGameObject_C_Type_DestructibleBuilding::OnUpdateFlags(uint32_t changed) {
     if (!this->m_modelData || !(changed & CGGameObjectData::FLAG_DESTRUCTIBLE_DATA_MASK)) {
         return;
@@ -2499,8 +2162,6 @@ void CGGameObject_C_Type_DestructibleBuilding::OnUpdateFlags(uint32_t changed) {
     this->UpdateDestructibleState();
 }
 
-// VERIFY: 8250b3e2 manual
-// OFFSET: 0x0070E750
 void CGGameObject_C_Type_DestructibleBuilding::UpdateDisplay(uint32_t time) {
     if (this->m_loadPending) {
         this->m_loadPending = 0;
@@ -2631,24 +2292,16 @@ void CGGameObject_C_Type_DestructibleBuilding::UpdateDisplay(uint32_t time) {
     }
 }
 
-// VERIFY: 3805df66 auto
-// OFFSET: 0x0070EC80
 void CGGameObject_C_Type_DestructibleBuilding::HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector& position, uint32_t time) {
     GameObject_C_ProcessAnimEvent(eventId, this->m_owner->m_gameObject->m_displayID, data, position, &this->m_sound);
 }
 
-// VERIFY: 427d6342 auto
-// OFFSET: 0x005EEB70
 void CGGameObject_C_Type_DestructibleBuilding::CreateWorldObj() {
 }
 
-// VERIFY: 3411ab45 auto
-// OFFSET: 0x005EEB70
 void CGGameObject_C_Type_DestructibleBuilding::DestroyWorldObj() {
 }
 
-// VERIFY: 273ab916 manual
-// OFFSET: 0x0070ECB0
 bool CGGameObject_C_Type_GuildBank::Use() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2660,8 +2313,6 @@ bool CGGameObject_C_Type_GuildBank::Use() {
     return true;
 }
 
-// VERIFY: 1f9c8c22 manual
-// OFFSET: 0x0070C9F0
 void CGGameObject_C_Type_GuildBank::StartInteraction() {
     CGGameObject_C* owner = this->m_owner;
 
@@ -2673,14 +2324,10 @@ void CGGameObject_C_Type_GuildBank::StartInteraction() {
     }
 }
 
-// VERIFY: cf09afa2 auto
-// OFFSET: 0x004F58A0
 CAaBox CGGameObject_C::GetWorldBounds() const {
     return this->m_worldBounds;
 }
 
-// VERIFY: 218fceeb manual
-// OFFSET: 0x0070CBE0
 void CGGameObject_C::UpdateWorldObject(int32_t skipEntityUpdate) {
     this->m_matrix.Identity();
     this->m_matrix.Translate(this->GetPosition());
@@ -2714,8 +2361,6 @@ void CGGameObject_C::UpdateWorldObject(int32_t skipEntityUpdate) {
     }
 }
 
-// VERIFY: 68b8aeae auto
-// OFFSET: 0x00712DB0
 float CGGameObject_C::GetFacing() const {
     if (this->m_baseObj) {
         return this->m_baseObj->GetFacing();
@@ -2724,8 +2369,6 @@ float CGGameObject_C::GetFacing() const {
     return this->m_passenger.GetFacing(this->m_passenger.GetRawFacingFromRotation());
 }
 
-// VERIFY: e7d3bbca manual
-// OFFSET: 0x00712DF0
 float CGGameObject_C::GetRawFacing() const {
     if (this->m_baseObj) {
         return this->m_baseObj->GetRawFacing();
@@ -2734,14 +2377,10 @@ float CGGameObject_C::GetRawFacing() const {
     return this->m_passenger.GetRawFacingFromRotation();
 }
 
-// VERIFY: c3c2da56 auto
-// OFFSET: 0x00712E20
 C4Quaternion CGGameObject_C::GetRotation() const {
     return this->m_passenger.GetRotation();
 }
 
-// VERIFY: 7b5a289f manual
-// OFFSET: 0x00713F50
 void CGGameObject_C::ModelLoaded(CM2Model* model) {
     STORM_ASSERT(model == GetModel());
 
@@ -2781,21 +2420,15 @@ void CGGameObject_C::ModelLoaded(CM2Model* model) {
     model->m_runtimeFlags |= M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES;
 }
 
-// VERIFY: e5a829d0 manual
-// OFFSET: 0x0070C330
 float CGGameObject_C_TypeBase::GetRawFacing() const {
     return this->m_owner->m_passenger.GetRawFacingFromRotation();
 }
 
-// VERIFY: 4dbf2cb2 auto
-// OFFSET: 0x0070C310
 float CGGameObject_C_TypeBase::GetFacing() const {
     CPassenger& passenger = this->m_owner->m_passenger;
     return passenger.GetFacing(passenger.GetRawFacingFromRotation());
 }
 
-// VERIFY: 901f38d6 auto
-// OFFSET: 0x0070C430
 int32_t CGGameObject_C_TypeAnimated::HandleAnimInterrupted() {
     int32_t state = this->m_pendingAnimState;
 
@@ -2808,8 +2441,6 @@ int32_t CGGameObject_C_TypeAnimated::HandleAnimInterrupted() {
     return 0;
 }
 
-// VERIFY: 4f1c02d7 auto
-// OFFSET: 0x0070EF30
 LockRec* CGGameObject_C::GetLockRec() const {
     if (!this->m_stats) {
         return nullptr;
@@ -2819,8 +2450,6 @@ LockRec* CGGameObject_C::GetLockRec() const {
     return lockId ? g_lockDB.GetRecord(lockId) : nullptr;
 }
 
-// VERIFY: eef7dd91 manual
-// OFFSET: 0x0070F010
 bool CGGameObject_C::IsValidTargetForSpell(const WOWGUID& item, int32_t spellId) const {
     LockRec* lock = this->GetLockRec();
 
@@ -2877,8 +2506,6 @@ bool CGGameObject_C::IsValidTargetForSpell(const WOWGUID& item, int32_t spellId)
     return false;
 }
 
-// VERIFY: 81b3c5cd auto
-// OFFSET: 0x0070CE10
 int32_t CGGameObject_C::CanChangeCursor() const {
     if (!this->m_baseObj->CanUse()) {
         return NO_CURSOR;
@@ -2900,8 +2527,6 @@ int32_t CGGameObject_C::CanChangeCursor() const {
     return mode ? mode : NUM_CURSOR_MODES;
 }
 
-// VERIFY: 9f6a62fd manual
-// OFFSET: 0x00711AB0
 void CGGameObject_C_Type_TransportBase::AddPassenger(CPassenger* passenger, int32_t reason) {
     STORM_ASSERT(passenger);
 
@@ -2917,20 +2542,14 @@ void CGGameObject_C_Type_TransportBase::AddPassenger(CPassenger* passenger, int3
     }
 }
 
-// VERIFY: 2c95d1e2 auto
-// OFFSET: 0x007102C0
 int32_t CGGameObject_C::GetPageTextLanguage() const {
     return this->GetPropertyValue(CGameObjectDef::GetPropNum(this->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_TEXTLANGUAGE));
 }
 
-// VERIFY: 1c117624 auto
-// OFFSET: 0x00710300
 int32_t CGGameObject_C::GetPageTextMaterial() const {
     return this->GetPropertyValue(CGameObjectDef::GetPropNum(this->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_TEXTMATERIAL));
 }
 
-// VERIFY: b1bd3768 auto
-// OFFSET: 0x0070ED50
 void CGGameObject_C::Reenable() {
     CGObject_C::Reenable();
 
@@ -2950,8 +2569,6 @@ void CGGameObject_C::Reenable() {
     }
 }
 
-// VERIFY: d9d6f845 manual
-// OFFSET: 0x0070EDD0
 UNIT_REACTION CGGameObject_C::ObjectReaction(const CGUnit_C* unit) const {
     CGUnit_C* creator = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_gameObject->m_createdBy, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -2966,14 +2583,10 @@ UNIT_REACTION CGGameObject_C::ObjectReaction(const CGUnit_C* unit) const {
     return UNIT_REACTION_NEUTRAL;
 }
 
-// VERIFY: 7fd3c3af auto
-// OFFSET: 0x0070F850
 bool CGGameObject_C::IsTracked() const {
     return CGMinimapFrame::s_trackingInfo && CGMinimapFrame::s_trackingInfo->m_type == TRACKING_TYPE::TRACKING_TYPE_GAMEOBJECT && CGMinimapFrame::s_trackingInfo->m_npcFlags == static_cast<uint32_t>(this->m_gameObject->m_typeID);
 }
 
-// VERIFY: a1c0c530 auto
-// OFFSET: 0x0070F880
 void CGGameObject_C::AddWorldDamageText(int32_t amount) {
     if (amount && g_combatDamageCVar->m_intValue && this->m_gameObject->m_typeID == TYPE_DESTRUCTIBLE_BUILDING) {
         char text[32];
@@ -2982,8 +2595,6 @@ void CGGameObject_C::AddWorldDamageText(int32_t amount) {
     }
 }
 
-// VERIFY: 879b3c82 auto
-// OFFSET: 0x0070F8E0
 void CGGameObject_C::AddWorldHealingText(int32_t amount, const SpellRec* spell) {
     if (amount && g_combatHealingCVar->m_intValue && this->m_gameObject->m_typeID == TYPE_DESTRUCTIBLE_BUILDING) {
         char text[32];
@@ -2992,8 +2603,6 @@ void CGGameObject_C::AddWorldHealingText(int32_t amount, const SpellRec* spell) 
     }
 }
 
-// VERIFY: c0bf3ae0 manual
-// OFFSET: 0x00712400
 void CGGameObject_C::LoadBaseObject(GameObjectStats_C* stats) {
     this->m_stats = stats;
     this->m_baseObj->PostInitWithStats();
@@ -3009,8 +2618,6 @@ void CGGameObject_C::LoadBaseObject(GameObjectStats_C* stats) {
     this->CheckForPassiveHighlight();
 }
 
-// VERIFY: ac5cb052 manual
-// OFFSET: 0x0070D510
 void CGGameObject_C_TypeAnimated::UpdateAnimState(uint32_t newState) {
     STORM_ASSERT(newState < ARRSIZE(s_stateAnimSequence));
 
@@ -3049,8 +2656,6 @@ void CGGameObject_C_TypeAnimated::UpdateAnimState(uint32_t newState) {
     }
 }
 
-// VERIFY: a9620568 auto
-// OFFSET: 0x00711B50
 void CGGameObject_C_Type_MapObjTransport::PostInitWithStats() {
     this->CGGameObject_C_Type_TransportBase::PostInitWithStats();
 
@@ -3080,8 +2685,6 @@ void CGGameObject_C_Type_MapObjTransport::PostInitWithStats() {
     }
 }
 
-// VERIFY: 6ae2280a manual
-// OFFSET: 0x0070D1E0
 void CGGameObject_C_TypeAnimated::SetSequence(CM2Model* model) {
     float speed = 1.0f;
     uint32_t sequence = CGGameObject_C_TypeAnimated::s_stateAnimSequence[this->m_animState];
@@ -3194,16 +2797,12 @@ effects:
     }
 }
 
-// VERIFY: 52c14f17 manual
-// OFFSET: 0x00710410
 bool CGGameObject_C::IsCreatorOnlyUse() const {
     uint32_t creatorOnlyPropertyIndex = CGameObjectDef::GetPropNum(this->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_ONLYCREATORUSE);
     const GameObjectStats* creatorOnlyStats = this->m_stats;
     return creatorOnlyStats && creatorOnlyPropertyIndex < GameObjectStats::NUM_PROP_VALUES && creatorOnlyStats->m_propValue[creatorOnlyPropertyIndex];
 }
 
-// VERIFY: 78a5991c manual
-// OFFSET: 0x007112A0
 bool CGGameObject_C_TypeBase::CanUse() const {
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -3255,14 +2854,10 @@ bool CGGameObject_C_TypeBase::CanUse() const {
     return true;
 }
 
-// VERIFY: e3ea0361 auto
-// OFFSET: 0x0070D7B0
 void CGGameObject_C_TypeAnimated::HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector& position, uint32_t time) {
     GameObject_C_ProcessAnimEvent(eventId, this->m_owner->m_gameObject->m_displayID, data, position, &this->m_sound);
 }
 
-// VERIFY: c5be7d0b manual
-// OFFSET: 0x007110B0
 CMapEntity* CGGameObject_C::CreateWorldObject(uint64_t guid, BOOL waitLoad, uint32_t doodadSetCount, const int16_t* doodadSets) {
     const char* name = this->GetModelFileNameInternal();
 
@@ -3280,8 +2875,6 @@ CMapEntity* CGGameObject_C::CreateWorldObject(uint64_t guid, BOOL waitLoad, uint
     return static_cast<CMapEntity*>(object);
 }
 
-// VERIFY: b54abd63 auto
-// OFFSET: 0x00711A10
 void CGGameObject_C_Type_WorldObj::CreateWorldObj() {
     STORM_ASSERT(!m_objectId);
 
@@ -3306,8 +2899,6 @@ void CGGameObject_C_Type_WorldObj::CreateWorldObj() {
     }
 }
 
-// VERIFY: 6459dfad auto
-// OFFSET: 0x0070FFD0
 void CGGameObject_C_Type_TransportBase::Disable() {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
     uint32_t time = OsGetAsyncTimeMs();
@@ -3344,8 +2935,6 @@ void CGGameObject_C_Type_TransportBase::Disable() {
     this->DestroyWorldObj();
 }
 
-// VERIFY: 3191030f auto
-// OFFSET: 0x007100D0
 void CGGameObject_C_Type_MapObjTransport::InitializeMovement() {
     uint32_t time = OsGetAsyncTimeMs();
     CGGameObject_C* owner = this->m_owner;
@@ -3367,8 +2956,6 @@ void CGGameObject_C_Type_MapObjTransport::InitializeMovement() {
     this->UpdateMovement(time, 0);
 }
 
-// VERIFY: c0432d12 manual
-// OFFSET: 0x0070D7E0
 void CGGameObject_C_TypeAnimated::HandleAnimFinished() {
     int32_t state = this->m_animState;
     int32_t pending = this->m_pendingAnimState;
@@ -3411,8 +2998,6 @@ void CGGameObject_C_TypeAnimated::HandleAnimFinished() {
     }
 }
 
-// VERIFY: 96d91adb auto
-// OFFSET: 0x0070BF70
 static void GameObject_C_PlayAnimatedSound(uint32_t displayId, int32_t index, const C3Vector& position, SI2SoundHandle* sound) {
     if (index == -1) {
         return;
@@ -3446,8 +3031,6 @@ static void GameObject_C_PlayAnimatedSound(uint32_t displayId, int32_t index, co
     SI2::PlaySoundKit(soundKitId, &position, sound, &properties, 0, nullptr, 1, 0);
 }
 
-// VERIFY: cfabb88c auto
-// OFFSET: 0x0070C050
 void GameObject_C_ProcessAnimEvent(uint32_t eventId, uint32_t displayId, uint32_t data, const C3Vector& position, SI2SoundHandle* sound) {
     switch (eventId) {
         case M2_EVENT_ID::GameObjectSound_GO0:
@@ -3524,8 +3107,6 @@ void GameObject_C_ProcessAnimEvent(uint32_t eventId, uint32_t displayId, uint32_
     }
 }
 
-// VERIFY: 03222568 manual
-// OFFSET: 0x007134A0
 void CGGameObject_C_Type_MapObjTransport::UpdateMovement(uint32_t time, uint32_t elapsed) {
     C3Vector position(0.0f, 0.0f, 0.0f);
     int32_t mapId = -1;
@@ -3610,14 +3191,10 @@ void CGGameObject_C_Type_MapObjTransport::UpdateMovement(uint32_t time, uint32_t
     World::SetLoadProgressCallback(nullptr, nullptr);
 }
 
-// VERIFY: 901b1381 auto
-// OFFSET: 0x00714240
 uint32_t CGGameObject_C_Type_MapObjTransport::GetSequenceTimeFromRealTime(uint32_t time) const {
     return this->m_shipPath.GetPathTime(time);
 }
 
-// VERIFY: 83b573d2 manual
-// OFFSET: 0x007132E0
 void CGGameObject_C_Type_TransportBase::MovePassengers(int32_t* foundCameraTarget) {
     STORM_ASSERT(foundCameraTarget);
     *foundCameraTarget = 0;
@@ -3661,8 +3238,6 @@ void CGGameObject_C_Type_TransportBase::MovePassengers(int32_t* foundCameraTarge
     }
 }
 
-// VERIFY: 142d2a6b manual
-// OFFSET: 0x0070EC10
 C3Vector CGGameObject_C_Type_DestructibleBuilding::GetNamePosition() const {
     uint32_t state = DestructibleStateOf(this->m_owner->m_gameObject->m_flags);
     CAaBox extents;
@@ -3677,8 +3252,6 @@ C3Vector CGGameObject_C_Type_DestructibleBuilding::GetNamePosition() const {
     return position;
 }
 
-// VERIFY: da097b7f auto
-// OFFSET: 0x0070EEF0
 uint32_t CGGameObject_C::GetProperty(int32_t propertyId) const {
     uint32_t propertyIndex = CGameObjectDef::GetPropNum(this->m_gameObject->m_typeID, propertyId);
 
@@ -3689,8 +3262,6 @@ uint32_t CGGameObject_C::GetProperty(int32_t propertyId) const {
     return 0;
 }
 
-// VERIFY: 9dd592e6 manual
-// OFFSET: 0x0070F160
 bool CGGameObject_C::IsLocked(int32_t* spellId, int32_t* skillValue, int32_t* requiredSkill, CGItem_C** key, uint32_t* entry) const {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -3848,8 +3419,6 @@ bool CGGameObject_C::IsLocked(int32_t* spellId, int32_t* skillValue, int32_t* re
     return locked;
 }
 
-// VERIFY: a7ddafb5 manual
-// OFFSET: 0x0070F580
 BOOL CGGameObject_C::CanHighlight() const {
     if (!this->m_baseObj->CanHighlight()) {
         return 0;
@@ -3876,14 +3445,10 @@ BOOL CGGameObject_C::CanHighlight() const {
     return 0;
 }
 
-// VERIFY: cf65be3a auto
-// OFFSET: 0x0070F630
 int32_t CGGameObject_C::FloatingTooltip() const {
     return this->GetPropertyValue(CGameObjectDef::GetPropNum(this->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_FLOATINGTOOLTIP)) != 0;
 }
 
-// VERIFY: 3b7ec338 manual
-// OFFSET: 0x0070F680
 void CGGameObject_C::UseObject() {
     GAME_ERROR_TYPE error;
     float distance;
@@ -3915,8 +3480,6 @@ void CGGameObject_C::UseObject() {
     }
 }
 
-// VERIFY: 3d05c647 auto
-// OFFSET: 0x0070F940
 C3Vector CGGameObject_C::GetNamePosition() const {
     // The type field may have changed since the object was made: what it was made as decides.
     if (this->m_gameObject->m_typeID == TYPE_DESTRUCTIBLE_BUILDING) {
@@ -3930,8 +3493,6 @@ C3Vector CGGameObject_C::GetNamePosition() const {
     return position;
 }
 
-// VERIFY: 114aa488 auto
-// OFFSET: 0x0070F9B0
 int32_t CGGameObject_C_TypeBase::CanChangeCursor() const {
     bool canUse = this->CanUseNow(nullptr, nullptr, nullptr);
     LockRec* lock = this->m_owner->GetLockRec();
@@ -3955,8 +3516,6 @@ int32_t CGGameObject_C_TypeBase::CanChangeCursor() const {
     return canUse ? INTERACT_CURSOR : INTERACT_ERROR_CURSOR;
 }
 
-// VERIFY: 7a1f42bf manual
-// OFFSET: 0x0070FA70
 int32_t CGGameObject_C_TypeBase::CheckRange() const {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -4022,8 +3581,6 @@ int32_t CGGameObject_C_TypeBase::CheckRange() const {
     return box.ContainsPointExclusive(local);
 }
 
-// VERIFY: ab880379 auto
-// OFFSET: 0x0070FD10
 void CGGameObject_C_TypeAnimated::OnUpdateAnimProgress() {
     CGGameObject_C* owner = this->m_owner;
 
@@ -4032,20 +3589,14 @@ void CGGameObject_C_TypeAnimated::OnUpdateAnimProgress() {
     }
 }
 
-// VERIFY: 3078ec2b auto
-// OFFSET: 0x00710280
 int32_t CGGameObject_C::GetPageTextID(void (*callback)(int32_t, const WOWGUID&, void*, bool)) const {
     return this->GetPropertyValue(CGameObjectDef::GetPropNum(this->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_TEXTID));
 }
 
-// VERIFY: 78d5d80c auto
-// OFFSET: 0x00710340
 bool CGGameObject_C::IsUsableInCombat() const {
     return !this->GetPropertyValue(CGameObjectDef::GetPropNum(this->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_NOTINCOMBAT));
 }
 
-// VERIFY: 1e16ed95 auto
-// OFFSET: 0x00710390
 bool CGGameObject_C::IsUsableMounted() const {
     int8_t type = this->m_gameObject->m_typeID;
 
@@ -4060,8 +3611,6 @@ bool CGGameObject_C::IsUsableMounted() const {
     return this->GetProperty(CGameObjectDef::PROPERTY_ID::PROP_ALLOWMOUNTED) != 0;
 }
 
-// VERIFY: b8153735 auto
-// OFFSET: 0x007103C0
 bool CGGameObject_C::IsUsableWhileImmune() const {
     int8_t type = this->m_gameObject->m_typeID;
 
@@ -4072,8 +3621,6 @@ bool CGGameObject_C::IsUsableWhileImmune() const {
     return !this->GetPropertyValue(CGameObjectDef::GetPropNum(type, CGameObjectDef::PROPERTY_ID::PROP_NODAMAGEIMMUNE));
 }
 
-// VERIFY: 2c6373c2 auto
-// OFFSET: 0x007108D0
 void CGGameObject_C_Type_MeetingStone::AddToolTipInfo(CGTooltip* tip) {
     STORM_ASSERT(tip);
 
@@ -4085,8 +3632,6 @@ void CGGameObject_C_Type_MeetingStone::AddToolTipInfo(CGTooltip* tip) {
     }
 }
 
-// VERIFY: 76e49e4b manual
-// OFFSET: 0x00711140
 void CGGameObject_C::OnRightClick() {
     if (!this->m_baseObj->CanUse()) {
         return;
@@ -4102,8 +3647,6 @@ void CGGameObject_C::OnRightClick() {
     this->UseObject();
 }
 
-// VERIFY: 14267f07 manual
-// OFFSET: 0x007111A0
 void CGGameObject_C::RefreshInteractIcon() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -4120,8 +3663,6 @@ void CGGameObject_C::RefreshInteractIcon() {
     }
 }
 
-// VERIFY: 4f272c71 manual
-// OFFSET: 0x00711470
 bool CGGameObject_C_TypeBase::CanUseNow(GAME_ERROR_TYPE* error, float* distance, const char** errorText) const {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -4218,8 +3759,6 @@ bool CGGameObject_C_TypeBase::CanUseNow(GAME_ERROR_TYPE* error, float* distance,
     return result;
 }
 
-// VERIFY: b1cd0162 manual
-// OFFSET: 0x007116C0
 bool CGGameObject_C_TypeBase::Use() {
     STORM_ASSERT(CanUseNow());
 
@@ -4314,8 +3853,6 @@ bool CGGameObject_C_TypeBase::Use() {
     return true;
 }
 
-// VERIFY: dd557bea manual
-// OFFSET: 0x00712080
 bool CGGameObject_C_Type_Ritual::CanUseNow(GAME_ERROR_TYPE* error, float* distance, const char** errorText) const {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -4344,8 +3881,6 @@ bool CGGameObject_C_Type_Ritual::CanUseNow(GAME_ERROR_TYPE* error, float* distan
     return CGGameObject_C_TypeBase::CanUseNow(error, distance, errorText);
 }
 
-// VERIFY: 27f027c7 auto
-// OFFSET: 0x007121E0
 int32_t CGGameObject_C_Type_MeetingStone::CheckUseRange(uint32_t level) const {
     CGGameObject_C* owner = this->m_owner;
 
@@ -4357,8 +3892,6 @@ int32_t CGGameObject_C_Type_MeetingStone::CheckUseRange(uint32_t level) const {
     return level <= owner->GetPropertyValue(CGameObjectDef::GetPropNum(owner->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_MAXLEVEL));
 }
 
-// VERIFY: 3fa35c2b manual
-// OFFSET: 0x00712270
 bool CGGameObject_C_Type_MeetingStone::Use() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -4415,15 +3948,11 @@ bool CGGameObject_C_Type_MeetingStone::Use() {
     return false;
 }
 
-// VERIFY: 0015bde7 auto
-// OFFSET: 0x007124A0
 void CGGameObject_C::UpdateInteractIcon() {
     this->CGObject_C::UpdateInteractIcon();
     this->CheckForPassiveHighlight();
 }
 
-// VERIFY: cf171b41 auto
-// OFFSET: 0x00713130
 void CGGameObject_C::PostReenable() {
     this->m_passenger.Reenable();
     this->CGObject_C::PostReenable();
@@ -4442,42 +3971,28 @@ void CGGameObject_C::PostReenable() {
     }
 }
 
-// VERIFY: 8af14388 auto
-// OFFSET: 0x00712590
 CGGameObject_C_Type_AreaDamage::CGGameObject_C_Type_AreaDamage(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
     this->m_interactDistance = 0.0f;
 }
 
-// VERIFY: 187f1478 auto
-// OFFSET: 0x00712800
 CGGameObject_C_Type_AuraGenerator::CGGameObject_C_Type_AuraGenerator(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
 }
 
-// VERIFY: 8ef8ad10 auto
-// OFFSET: 0x008A1420
 bool CGGameObject_C_Type_AuraGenerator::CanHighlight() const {
     return true;
 }
 
-// VERIFY: bccffcb0 auto
-// OFFSET: 0x00427A90
 bool CGGameObject_C_Type_AuraGenerator::CanUse() const {
     return false;
 }
 
-// VERIFY: 7687419a manual
-// OFFSET: 0x0070C7F0
 CGGameObject_C_Type_BarberChair::CGGameObject_C_Type_BarberChair(CGGameObject_C* owner) : CGGameObject_C_Type_Chair(owner) {
 }
 
-// VERIFY: 4885b81c auto
-// OFFSET: 0x008C8DE0
 uint32_t CGGameObject_C_Type_BarberChair::GetNumSlots() const {
     return 1;
 }
 
-// VERIFY: 69c29ea6 manual
-// OFFSET: 0x00711EB0
 bool CGGameObject_C_Type_BarberChair::CanUseNow(GAME_ERROR_TYPE* error, float* distance, const char** errorText) const {
     if (!CGGameObject_C_Type_Chair::CanUseNow(error, distance, errorText)) {
         return false;
@@ -4496,30 +4011,20 @@ bool CGGameObject_C_Type_BarberChair::CanUseNow(GAME_ERROR_TYPE* error, float* d
     return false;
 }
 
-// VERIFY: 3617d329 manual
-// OFFSET: 0x0070C4E0
 CGGameObject_C_Type_Binder::CGGameObject_C_Type_Binder(CGGameObject_C* owner) : CGGameObject_C_TypeBase(owner) {
     this->m_interactDistance = MAX_BIND_DISTANCE;
 }
 
-// VERIFY: e5e16a0a auto
-// OFFSET: 0x00712560
 CGGameObject_C_Type_Button::CGGameObject_C_Type_Button(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
     this->m_useErrorType = ERR_BUTTON_LOCKED;
 }
 
-// VERIFY: 36380efb manual
-// OFFSET: 0x0070C9A0
 CGGameObject_C_Type_Camera::CGGameObject_C_Type_Camera(CGGameObject_C* owner) : CGGameObject_C_TypeBase(owner) {
 }
 
-// VERIFY: 09194bd4 auto
-// OFFSET: 0x007127E0
 CGGameObject_C_Type_CapturePoint::CGGameObject_C_Type_CapturePoint(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
 }
 
-// VERIFY: 19850204 auto
-// OFFSET: 0x0070FF80
 bool CGGameObject_C_Type_CapturePoint::CanHighlight() const {
     uint32_t highlightPropertyIndex = CGameObjectDef::GetPropNum(this->m_owner->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_HIGHLIGHT);
     const GameObjectStats* highlightStats = this->m_owner->m_stats;
@@ -4528,14 +4033,10 @@ bool CGGameObject_C_Type_CapturePoint::CanHighlight() const {
     return highlight != 0;
 }
 
-// VERIFY: c0c21cab auto
-// OFFSET: 0x00427A90
 bool CGGameObject_C_Type_CapturePoint::CanUse() const {
     return false;
 }
 
-// VERIFY: 9740d5a5 auto
-// OFFSET: 0x00710940
 void CGGameObject_C_Type_CapturePoint::PostInitWithStats() {
     uint32_t radiusPropertyIndex = CGameObjectDef::GetPropNum(this->m_owner->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_RADIUS);
     const GameObjectStats* radiusStats = this->m_owner->m_stats;
@@ -4547,8 +4048,6 @@ void CGGameObject_C_Type_CapturePoint::PostInitWithStats() {
     g_capturePointUIManager.AddCapturePoint(this->m_owner, worldState, radius);
 }
 
-// VERIFY: f1c33a5b auto
-// OFFSET: 0x00710940
 void CGGameObject_C_Type_CapturePoint::Reenable() {
     uint32_t radiusPropertyIndex = CGameObjectDef::GetPropNum(this->m_owner->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_RADIUS);
     const GameObjectStats* radiusStats = this->m_owner->m_stats;
@@ -4560,20 +4059,14 @@ void CGGameObject_C_Type_CapturePoint::Reenable() {
     g_capturePointUIManager.AddCapturePoint(this->m_owner, worldState, radius);
 }
 
-// VERIFY: 9bb61b0e auto
-// OFFSET: 0x0070CA30
 void CGGameObject_C_Type_CapturePoint::Disable() {
     g_capturePointUIManager.RemoveCapturePoint(this->m_owner);
 }
 
-// VERIFY: a7465a7c manual
-// OFFSET: 0x0070C6A0
 CGGameObject_C_Type_Chair::CGGameObject_C_Type_Chair(CGGameObject_C* owner) : CGGameObject_C_TypeBase(owner) {
     this->m_interactDistance = MAX_SITCHAIRUSE_DISTANCE;
 }
 
-// VERIFY: b2eee098 auto
-// OFFSET: 0x00710240
 uint32_t CGGameObject_C_Type_Chair::GetNumSlots() const {
     uint32_t slotsPropertyIndex = CGameObjectDef::GetPropNum(this->m_owner->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_CHAIRSLOTS);
     const GameObjectStats* slotsStats = this->m_owner->m_stats;
@@ -4582,8 +4075,6 @@ uint32_t CGGameObject_C_Type_Chair::GetNumSlots() const {
     return slots;
 }
 
-// VERIFY: 9df5628b auto
-// OFFSET: 0x0070C700
 void CGGameObject_C_Type_Chair::PostInitWithStats() {
     uint32_t count = this->GetNumSlots();
 
@@ -4599,8 +4090,6 @@ void CGGameObject_C_Type_Chair::PostInitWithStats() {
     }
 }
 
-// VERIFY: 131cf891 manual
-// OFFSET: 0x00711CE0
 bool CGGameObject_C_Type_Chair::CanUse() const {
     if (!CGGameObject_C_TypeBase::CanUse()) {
         return false;
@@ -4631,8 +4120,6 @@ bool CGGameObject_C_Type_Chair::CanUse() const {
     return true;
 }
 
-// VERIFY: c5c874e1 manual
-// OFFSET: 0x00711DB0
 bool CGGameObject_C_Type_Chair::CanUseNow(GAME_ERROR_TYPE* error, float* distance, const char** errorText) const {
     if (!CGGameObject_C_TypeBase::CanUseNow(error, distance, errorText)) {
         return false;
@@ -4669,32 +4156,22 @@ bool CGGameObject_C_Type_Chair::CanUseNow(GAME_ERROR_TYPE* error, float* distanc
     return false;
 }
 
-// VERIFY: b502d255 auto
-// OFFSET: 0x00712770
 CGGameObject_C_Type_Chest::CGGameObject_C_Type_Chest(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
 }
 
-// VERIFY: c0423e81 auto
-// OFFSET: 0x00712520
 CGGameObject_C_Type_Door::CGGameObject_C_Type_Door(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
     this->m_useErrorType = ERR_DOOR_LOCKED;
 }
 
-// VERIFY: cfff901d auto
-// OFFSET: 0x00712550
 bool CGGameObject_C_Type_Door::CanBeSolid() const {
     return this->m_animState == ANIMSTATE_CLOSED;
 }
 
-// VERIFY: e34ee88e auto
-// OFFSET: 0x0070D8D0
 void CGGameObject_C_Type_Door::UpdateAnimState(uint32_t newState) {
     CGGameObject_C_TypeAnimated::UpdateAnimState(newState);
     this->m_owner->m_hasWorldBounds = this->m_animState == ANIMSTATE_CLOSED;
 }
 
-// VERIFY: c1cac2f1 auto
-// OFFSET: 0x0070FD50
 bool CGGameObject_C_Type_Door::CheckPropState() const {
     uint32_t autoClosePropertyIndex = CGameObjectDef::GetPropNum(this->m_owner->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_AUTOCLOSE);
     const GameObjectStats* autoCloseStats = this->m_owner->m_stats;
@@ -4715,8 +4192,6 @@ bool CGGameObject_C_Type_Door::CheckPropState() const {
     return this->m_animState != ANIMSTATE_OPEN;
 }
 
-// VERIFY: 4dfa3075 manual
-// OFFSET: 0x007119D0
 bool CGGameObject_C_Type_Door::CanUseNow(GAME_ERROR_TYPE* error, float* distance) const {
     if (this->CheckPropState()) {
         return CGGameObject_C_TypeBase::CanUseNow(error, distance, nullptr);
@@ -4729,30 +4204,20 @@ bool CGGameObject_C_Type_Door::CanUseNow(GAME_ERROR_TYPE* error, float* distance
     return false;
 }
 
-// VERIFY: e4f6b7de auto
-// OFFSET: 0x00712800
 CGGameObject_C_Type_DuelArbiter::CGGameObject_C_Type_DuelArbiter(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
 }
 
-// VERIFY: 5fa615a6 auto
-// OFFSET: 0x008A1420
 bool CGGameObject_C_Type_DuelArbiter::CanHighlight() const {
     return true;
 }
 
-// VERIFY: 75661770 auto
-// OFFSET: 0x00427A90
 bool CGGameObject_C_Type_DuelArbiter::CanUse() const {
     return false;
 }
 
-// VERIFY: 4a56a128 manual
-// OFFSET: 0x00712820
 CGGameObject_C_Type_DungeonDifficulty::CGGameObject_C_Type_DungeonDifficulty(CGGameObject_C* owner) : CGGameObject_C_TypeBase(owner) {
 }
 
-// VERIFY: dc085aed auto
-// OFFSET: 0x0070DD50
 float CGGameObject_C_Type_DungeonDifficulty::GetBaseAlpha() const {
     if (this->m_owner->m_gameObject->m_dynamicFlags & CGGameObjectData::DYNFLAG_UNKNOWN_1) {
         return 1.0f;
@@ -4761,20 +4226,14 @@ float CGGameObject_C_Type_DungeonDifficulty::GetBaseAlpha() const {
     return 0.5f;
 }
 
-// VERIFY: b07a95ae manual
-// OFFSET: 0x00712870
 CGGameObject_C_Type_DungeonDifficulty::~CGGameObject_C_Type_DungeonDifficulty() {
     SI2::StopSound(&this->m_sound, 0, -1.0f, 1);
 }
 
-// VERIFY: 826c3847 auto
-// OFFSET: 0x00427A90
 bool CGGameObject_C_Type_DungeonDifficulty::CanUse() const {
     return false;
 }
 
-// VERIFY: bbfb1f20 auto
-// OFFSET: 0x0070DD70
 void CGGameObject_C_Type_DungeonDifficulty::HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector& position, uint32_t time) {
     int32_t render = 0;
     int32_t hidden = 0;
@@ -4785,20 +4244,14 @@ void CGGameObject_C_Type_DungeonDifficulty::HandleAnimEvent(uint32_t eventId, ui
     }
 }
 
-// VERIFY: 2227204f manual
-// OFFSET: 0x007109D0
 int32_t CGGameObject_C_Type_DungeonDifficulty::GetMapID() const {
     return this->m_owner->GetPropertyValue(CGameObjectDef::GetPropNum(this->m_owner->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_MAPID));
 }
 
-// VERIFY: e3596c37 manual
-// OFFSET: 0x00710A10
 int32_t CGGameObject_C_Type_DungeonDifficulty::GetDifficulty() const {
     return this->m_owner->GetPropertyValue(CGameObjectDef::GetPropNum(this->m_owner->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_DIFFICULTY));
 }
 
-// VERIFY: 53a12509 manual
-// OFFSET: 0x00710A50
 void CGGameObject_C_Type_DungeonDifficulty::UpdateDisplay(uint32_t time) {
     int32_t hidden = 1;
     MapRec* map = nullptr;
@@ -4840,42 +4293,28 @@ void CGGameObject_C_Type_DungeonDifficulty::UpdateDisplay(uint32_t time) {
     }
 }
 
-// VERIFY: af84b3b1 auto
-// OFFSET: 0x00712800
 CGGameObject_C_Type_FishingHole::CGGameObject_C_Type_FishingHole(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
 }
 
-// VERIFY: 0d205ca6 auto
-// OFFSET: 0x008A1420
 bool CGGameObject_C_Type_FishingHole::CanHighlight() const {
     return true;
 }
 
-// VERIFY: c724583f auto
-// OFFSET: 0x00427A90
 bool CGGameObject_C_Type_FishingHole::CanUse() const {
     return false;
 }
 
-// VERIFY: ed3a83b2 auto
-// OFFSET: 0x007127B0
 CGGameObject_C_Type_FlagDrop::CGGameObject_C_Type_FlagDrop(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
     this->m_interactDistance = 5.5555553f;
 }
 
-// VERIFY: d317c3cc auto
-// OFFSET: 0x007127B0
 CGGameObject_C_Type_FlagStand::CGGameObject_C_Type_FlagStand(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
     this->m_interactDistance = 5.5555553f;
 }
 
-// VERIFY: 9d36ee11 auto
-// OFFSET: 0x007125F0
 CGGameObject_C_Type_Generic::CGGameObject_C_Type_Generic(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
 }
 
-// VERIFY: b7241514 auto
-// OFFSET: 0x0070FF80
 bool CGGameObject_C_Type_Generic::CanHighlight() const {
     uint32_t highlightPropertyIndex = CGameObjectDef::GetPropNum(this->m_owner->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_HIGHLIGHT);
     const GameObjectStats* highlightStats = this->m_owner->m_stats;
@@ -4884,24 +4323,16 @@ bool CGGameObject_C_Type_Generic::CanHighlight() const {
     return highlight != 0;
 }
 
-// VERIFY: ebc1408d auto
-// OFFSET: 0x00427A90
 bool CGGameObject_C_Type_Generic::CanUse() const {
     return false;
 }
 
-// VERIFY: 50582468 auto
-// OFFSET: 0x00712770
 CGGameObject_C_Type_Goober::CGGameObject_C_Type_Goober(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
 }
 
-// VERIFY: c799badb auto
-// OFFSET: 0x00712750
 CGGameObject_C_Type_Mailbox::CGGameObject_C_Type_Mailbox(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
 }
 
-// VERIFY: a63603e7 manual
-// OFFSET: 0x0070C9F0
 void CGGameObject_C_Type_Mailbox::StartInteraction() {
     CGGameObject_C* owner = this->m_owner;
 
@@ -4913,14 +4344,10 @@ void CGGameObject_C_Type_Mailbox::StartInteraction() {
     }
 }
 
-// VERIFY: a618df81 auto
-// OFFSET: 0x0070B680
 int32_t CGGameObject_C_Type_Mailbox::CanChangeCursor() const {
     return this->CanUseNow(nullptr, nullptr, nullptr) ? MAIL_CURSOR : MAIL_ERROR_CURSOR;
 }
 
-// VERIFY: 617bd209 auto
-// OFFSET: 0x0070C9D0
 bool CGGameObject_C_Type_Mailbox::Use() {
     STORM_ASSERT(m_owner);
 
@@ -4929,25 +4356,17 @@ bool CGGameObject_C_Type_Mailbox::Use() {
     return true;
 }
 
-// VERIFY: 2514ef83 manual
-// OFFSET: 0x0070C510
 CGGameObject_C_Type_MapObj::CGGameObject_C_Type_MapObj(CGGameObject_C* owner) : CGGameObject_C_Type_WorldObj(owner) {
 }
 
-// VERIFY: 7d676a1b auto
-// OFFSET: 0x007127B0
 CGGameObject_C_Type_MiniGame::CGGameObject_C_Type_MiniGame(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
     this->m_interactDistance = 5.5555553f;
 }
 
-// VERIFY: 369810f6 auto
-// OFFSET: 0x007125C0
 CGGameObject_C_Type_QuestGiver::CGGameObject_C_Type_QuestGiver(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
     this->m_interactDistance = MAX_SHOP_DISTANCE;
 }
 
-// VERIFY: 8178ce5d auto
-// OFFSET: 0x0070FDE0
 int32_t CGGameObject_C_Type_QuestGiver::CanChangeCursor() const {
     int32_t cursor = this->m_owner->GetQuestGiverCursor(!this->CanUseNow(nullptr, nullptr, nullptr));
 
@@ -4958,8 +4377,6 @@ int32_t CGGameObject_C_Type_QuestGiver::CanChangeCursor() const {
     return cursor;
 }
 
-// VERIFY: 7cce95da auto
-// OFFSET: 0x0070FF20
 void CGGameObject_C_Type_QuestGiver::CloseInteraction() {
     uint32_t customAnimPropertyIndex = CGameObjectDef::GetPropNum(this->m_owner->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_CUSTOMANIM);
     const GameObjectStats* customAnimStats = this->m_owner->m_stats;
@@ -4974,8 +4391,6 @@ void CGGameObject_C_Type_QuestGiver::CloseInteraction() {
     }
 }
 
-// VERIFY: 86ad0112 manual
-// OFFSET: 0x0070FE10
 void CGGameObject_C_Type_QuestGiver::StartInteraction() {
     uint32_t customAnimPropertyIndex = CGameObjectDef::GetPropNum(this->m_owner->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_CUSTOMANIM);
     const GameObjectStats* customAnimStats = this->m_owner->m_stats;
@@ -5007,54 +4422,36 @@ void CGGameObject_C_Type_QuestGiver::StartInteraction() {
     }
 }
 
-// VERIFY: ecf05f17 auto
-// OFFSET: 0x00712770
 CGGameObject_C_Type_SpellCaster::CGGameObject_C_Type_SpellCaster(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
 }
 
-// VERIFY: a7ebf79f auto
-// OFFSET: 0x00712800
 CGGameObject_C_Type_SpellFocus::CGGameObject_C_Type_SpellFocus(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
 }
 
-// VERIFY: 45c10771 auto
-// OFFSET: 0x008A1420
 bool CGGameObject_C_Type_SpellFocus::CanHighlight() const {
     return true;
 }
 
-// VERIFY: 1ca88b2c auto
-// OFFSET: 0x00427A90
 bool CGGameObject_C_Type_SpellFocus::CanUse() const {
     return false;
 }
 
-// VERIFY: ec789ebc auto
-// OFFSET: 0x007126D0
 CGGameObject_C_Type_Text::CGGameObject_C_Type_Text(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
     this->m_interactDistance = MAX_SHOP_DISTANCE;
 }
 
-// VERIFY: 6f615625 auto
-// OFFSET: 0x0070B570
 void CGGameObject_C_Type_Text::CloseInteraction() {
     this->UpdateAnimState(ANIMSTATE_CLOSING);
 }
 
-// VERIFY: 47a10015 auto
-// OFFSET: 0x0070B560
 void CGGameObject_C_Type_Text::StartInteraction() {
     this->UpdateAnimState(ANIMSTATE_OPENING);
 }
 
-// VERIFY: 829ac8b8 auto
-// OFFSET: 0x0070B540
 int32_t CGGameObject_C_Type_Text::CanChangeCursor() const {
     return this->CanUseNow(nullptr, nullptr, nullptr) ? INSPECT_CURSOR : INSPECT_ERROR_CURSOR;
 }
 
-// VERIFY: 990b081a auto
-// OFFSET: 0x0070C850
 bool CGGameObject_C_Type_Text::Use() {
     STORM_ASSERT(m_owner);
 
@@ -5064,8 +4461,6 @@ bool CGGameObject_C_Type_Text::Use() {
     return true;
 }
 
-// VERIFY: 58b1a195 manual
-// OFFSET: 0x0070C880
 void CGGameObject_C_Type_Text::PostInitWithStats() {
     if (CGItemText::m_itemGUID == this->m_owner->m_obj->m_guid) {
         WOWGUID guid = this->m_owner->m_obj->m_guid;
@@ -5073,11 +4468,8 @@ void CGGameObject_C_Type_Text::PostInitWithStats() {
     }
 }
 
-// STATIC: 0x00ADA96C
 static float s_progressBias = 0.5f;
 
-// VERIFY: 0bbb79ee manual
-// OFFSET: 0x0070C8C0
 static int32_t FindTransportAnimationIndex(int32_t transportId) {
     int32_t high = g_transportAnimationDB.GetNumRecords();
     int32_t low = 0;
@@ -5106,8 +4498,6 @@ static int32_t FindTransportAnimationIndex(int32_t transportId) {
     return -1;
 }
 
-// VERIFY: 8c4056b2 manual
-// OFFSET: 0x0070C930
 static int32_t FindTransportRotationIndex(int32_t transportId) {
     int32_t high = g_transportRotationDB.GetNumRecords();
     int32_t low = 0;
@@ -5136,8 +4526,6 @@ static int32_t FindTransportRotationIndex(int32_t transportId) {
     return -1;
 }
 
-// VERIFY: e9e508da manual
-// OFFSET: 0x00713820
 CGGameObject_C_Type_Transport::CGGameObject_C_Type_Transport(CGGameObject_C* owner) : CGGameObject_C_Type_TransportBase(owner), m_posKeys(nullptr), m_numPosKeys(0), m_currentFrame(0), m_rotKeys(nullptr), m_rotationCount(0), m_currentRotation(0), m_lastSequence(ANIM_COUNT), m_stateChangeSequenceTime(0) {
     int32_t index = FindTransportAnimationIndex(owner->m_obj->m_entryID);
 
@@ -5178,8 +4566,6 @@ CGGameObject_C_Type_Transport::CGGameObject_C_Type_Transport(CGGameObject_C* own
     this->InitializeMovement();
 }
 
-// VERIFY: 9cb18f7c auto
-// OFFSET: 0x00710640
 uint32_t CGGameObject_C_Type_Transport::GetSequenceTimeFromRealTime(int32_t state, uint32_t time) const {
     uint32_t count = this->m_numPosKeys;
 
@@ -5218,21 +4604,15 @@ uint32_t CGGameObject_C_Type_Transport::GetSequenceTimeFromRealTime(int32_t stat
     return result;
 }
 
-// VERIFY: 4acdedb5 auto
-// OFFSET: 0x00713990
 uint32_t CGGameObject_C_Type_Transport::GetSequenceTimeFromRealTime(uint32_t time) const {
     return this->GetSequenceTimeFromRealTime(this->m_owner->m_gameObject->m_state, time);
 }
 
-// VERIFY: 15b1af82 manual
-// OFFSET: 0x00712010
 void CGGameObject_C_Type_Transport::Reenable() {
     CGGameObject_C_Type_TransportBase::Reenable();
     this->InitializeMovement();
 }
 
-// VERIFY: 9abb4c2a auto
-// OFFSET: 0x0070B5C0
 void CGGameObject_C_Type_Transport::PostInitWithStats() {
     this->CGGameObject_C_Type_TransportBase::PostInitWithStats();
 
@@ -5242,8 +4622,6 @@ void CGGameObject_C_Type_Transport::PostInitWithStats() {
     }
 }
 
-// VERIFY: 1347bf69 auto
-// OFFSET: 0x0070B630
 void CGGameObject_C_Type_Transport::PostReenable() {
     this->m_lastSequence = ANIM_COUNT;
     this->CGGameObject_C_Type_TransportBase::PostReenable();
@@ -5253,8 +4631,6 @@ void CGGameObject_C_Type_Transport::PostReenable() {
     }
 }
 
-// VERIFY: 8835b6bb manual
-// OFFSET: 0x00711F20
 void CGGameObject_C_Type_Transport::InitializeMovement() {
     CGGameObject_C* owner = this->m_owner;
     this->m_currentState = owner->m_gameObject->m_state;
@@ -5282,8 +4658,6 @@ void CGGameObject_C_Type_Transport::InitializeMovement() {
     matrix.d2 = this->m_position.z;
 }
 
-// VERIFY: 89bf86e6 auto
-// OFFSET: 0x00710570
 uint32_t CGGameObject_C_Type_Transport::GetStateDuration(int32_t state) {
     uint32_t count = this->m_numPosKeys;
 
@@ -5304,8 +4678,6 @@ uint32_t CGGameObject_C_Type_Transport::GetStateDuration(int32_t state) {
     return period;
 }
 
-// VERIFY: 5df80093 manual
-// OFFSET: 0x007105D0
 void CGGameObject_C_Type_Transport::InitializeStateChangeTime(uint32_t time) {
     CGGameObjectData* gameObject = this->m_owner->m_gameObject;
 
@@ -5315,13 +4687,10 @@ void CGGameObject_C_Type_Transport::InitializeStateChangeTime(uint32_t time) {
     }
 }
 
-// INLINED
 inline bool CGGameObject_C_Type_Transport::Is2State() const {
     return this->m_owner->m_gameObject->m_level != 0;
 }
 
-// VERIFY: 823a6baf manual
-// OFFSET: 0x0070DA40
 uint32_t CGGameObject_C_Type_Transport::ResetStateChange(uint32_t time) {
     STORM_ASSERT(Is2State() && m_numPosKeys);
 
@@ -5340,8 +4709,6 @@ uint32_t CGGameObject_C_Type_Transport::ResetStateChange(uint32_t time) {
     return period;
 }
 
-// VERIFY: 0fdff1cd manual
-// OFFSET: 0x0070DAA0
 C3Vector CGGameObject_C_Type_Transport::GetMovement(uint32_t time) {
     if (this->m_numPosKeys <= 1) {
         return C3Vector(0.0f, 0.0f, 0.0f);
@@ -5397,8 +4764,6 @@ C3Vector CGGameObject_C_Type_Transport::GetMovement(uint32_t time) {
     return result;
 }
 
-// VERIFY: 06adb4af manual
-// OFFSET: 0x0070DC10
 C4Quaternion CGGameObject_C_Type_Transport::GetRotation(uint32_t time) {
     uint32_t count = this->m_rotationCount;
 
@@ -5440,8 +4805,6 @@ C4Quaternion CGGameObject_C_Type_Transport::GetRotation(uint32_t time) {
     return rotation * this->m_owner->m_gameObject->m_parentRotation;
 }
 
-// VERIFY: 007eb5fe auto
-// OFFSET: 0x007106D0
 void CGGameObject_C_Type_Transport::Interpolate(uint32_t time, C3Vector* position, C4Quaternion* rotation) {
     STORM_ASSERT(position);
     STORM_ASSERT(rotation);
@@ -5465,8 +4828,6 @@ void CGGameObject_C_Type_Transport::Interpolate(uint32_t time, C3Vector* positio
     *rotation = this->GetRotation(sequenceTime);
 }
 
-// VERIFY: 6f1084da manual
-// OFFSET: 0x0070C650
 C44Matrix& CGGameObject_C_Type_Transport::UpdateOwnerMatrix() {
     C44Matrix& matrix = this->m_owner->m_matrix;
     matrix = this->m_owner->GetRotation();
@@ -5476,8 +4837,6 @@ C44Matrix& CGGameObject_C_Type_Transport::UpdateOwnerMatrix() {
     return matrix;
 }
 
-// VERIFY: 181b2f3a manual
-// OFFSET: 0x007139E0
 void CGGameObject_C_Type_Transport::UpdateMovement(uint32_t time, uint32_t elapsed) {
     if (!this->m_worldObjectReady && this->m_objectId && World::ObjectIsLoaded(this->m_objectId)) {
         this->m_worldObjectReady = 1;
@@ -5572,8 +4931,6 @@ void CGGameObject_C_Type_Transport::UpdateMovement(uint32_t time, uint32_t elaps
     }
 }
 
-// VERIFY: 728231f0 auto
-// OFFSET: 0x00710780
 float CGGameObject_C_Type_Transport::GetStateProgress(uint32_t time, int32_t state) {
     uint32_t sequenceTime = this->GetSequenceTimeFromRealTime(state, time);
     int32_t current = this->m_currentState;
@@ -5591,8 +4948,6 @@ float CGGameObject_C_Type_Transport::GetStateProgress(uint32_t time, int32_t sta
     return elapsed / static_cast<float>(duration);
 }
 
-// VERIFY: 476dc037 manual
-// OFFSET: 0x00710820
 void CGGameObject_C_Type_Transport::UpdateState(int32_t oldState, int32_t newState) {
     CGGameObject_C* owner = this->m_owner;
 
@@ -5614,13 +4969,9 @@ void CGGameObject_C_Type_Transport::UpdateState(int32_t oldState, int32_t newSta
     }
 }
 
-// VERIFY: b8eb507b auto
-// OFFSET: 0x00712770
 CGGameObject_C_Type_Trap::CGGameObject_C_Type_Trap(CGGameObject_C* owner) : CGGameObject_C_TypeAnimated(owner) {
 }
 
-// VERIFY: 6e6904ff manual
-// OFFSET: 0x0070D980
 void CGGameObject_C_Type_TrapDoor::PostInitWithStats() {
     this->CGGameObject_C_Type_TransportBase::PostInitWithStats();
 
@@ -5641,8 +4992,6 @@ void CGGameObject_C_Type_TrapDoor::PostInitWithStats() {
     }
 }
 
-// VERIFY: 58fe01f9 auto
-// OFFSET: 0x00710460
 void CGGameObject_C_Type_TrapDoor::UpdateState(int32_t oldState, int32_t newState) {
     if (!this->m_objectId) {
         return;
@@ -5678,13 +5027,9 @@ void CGGameObject_C_Type_TrapDoor::UpdateState(int32_t oldState, int32_t newStat
     World::ObjectEnableCollision(this->m_objectId, 0);
 }
 
-// VERIFY: 84b1b349 auto
-// OFFSET: 0x00713790
 CGGameObject_C_Type_TrapDoor::CGGameObject_C_Type_TrapDoor(CGGameObject_C* owner) : CGGameObject_C_Type_TransportBase(owner) {
 }
 
-// VERIFY: 7c534dd2 auto
-// OFFSET: 0x0070B580
 void CGGameObject_C_Type_TrapDoor::PostReenable() {
     this->CGGameObject_C_Type_TransportBase::PostReenable();
 
@@ -5693,8 +5038,6 @@ void CGGameObject_C_Type_TrapDoor::PostReenable() {
     }
 }
 
-// VERIFY: 70c8e6d1 auto
-// OFFSET: 0x007137B0
 void CGGameObject_C_Type_TrapDoor::UpdateMovement(uint32_t time, uint32_t elapsed) {
     if (!this->m_objectId) {
         return;

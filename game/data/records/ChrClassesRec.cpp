@@ -8,14 +8,10 @@ ChrClassesRec::ChrClassesRec() {
 ChrClassesRec::~ChrClassesRec() {
 }
 
-// VERIFY: a849b38c auto
-// OFFSET: 0x008ABAA0
 const char* ChrClassesRec::GetFilename() {
     return "DBFilesClient\\ChrClasses.dbc";
 }
 
-// VERIFY: 73ba26d1 auto
-// OFFSET: 0x008ABAB0
 bool ChrClassesRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t temppetNameTokenIndices[1];
     uint32_t tempname_langIndices[16];

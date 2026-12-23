@@ -15,7 +15,7 @@ namespace Manifests {
 
 class ManifestItem {
     public:
-    /* 0004 */ std::string m_name;
+    std::string m_name;
 
     virtual bool HandleTag(const char* tag, const char* value);
     virtual ~ManifestItem();
@@ -23,8 +23,8 @@ class ManifestItem {
 
 class TransportItem : public ManifestItem {
     public:
-    /* 0020 */ int32_t m_md5Size;
-    /* 0024 */ int32_t m_splitSize;
+    int32_t m_md5Size;
+    int32_t m_splitSize;
 
     bool HandleTag(const char* tag, const char* value) override;
 };
@@ -33,23 +33,23 @@ class TimeslotItem : public ManifestItem {
     public:
     static Blizzard::Time::Timestamp ParseTimestamp(const char* time);
 
-    /* 0020 */ Blizzard::Time::Timestamp m_startTime;
-    /* 0028 */ Blizzard::Time::Timestamp m_endTime;
-    /* 0030 */ int32_t m_usage;
+    Blizzard::Time::Timestamp m_startTime;
+    Blizzard::Time::Timestamp m_endTime;
+    int32_t m_usage;
 
     bool HandleTag(const char* tag, const char* value) override;
 };
 
 class ServerPathItem : public ManifestItem {
     public:
-    /* 0020 */ std::string m_path;
+    std::string m_path;
 
     bool HandleTag(const char* tag, const char* value) override;
 };
 
 class ParameterItem : public ManifestItem {
     public:
-    /* 0020 */ std::string m_value;
+    std::string m_value;
 
     bool HandleTag(const char* tag, const char* value) override;
     ~ParameterItem() override;
@@ -60,17 +60,17 @@ class ParameterItem : public ManifestItem {
 class ServerItem : public ManifestItem {
     public:
     struct UsageSlot {
-        /* 0000 */ Blizzard::Time::Timestamp m_time;
-        /* 0008 */ int32_t m_usage;
+        Blizzard::Time::Timestamp m_time;
+        int32_t m_usage;
     };
 
-    /* 0020 */ std::string m_location;
-    /* 003C */ std::vector<std::string> m_timeslotIds;
-    /* 004C */ std::vector<UsageSlot> m_usageSlots;
-    /* 005C */ int32_t m_uses;
-    /* 0060 */ int32_t m_canDeactivate;
-    /* 0064 */ int32_t m_maxRetry;
-    /* 0068 */ bool m_active;
+    std::string m_location;
+    std::vector<std::string> m_timeslotIds;
+    std::vector<UsageSlot> m_usageSlots;
+    int32_t m_uses;
+    int32_t m_canDeactivate;
+    int32_t m_maxRetry;
+    bool m_active;
 
     bool HandleTag(const char* tag, const char* value) override;
     ~ServerItem() override;
@@ -83,15 +83,15 @@ class ServerItem : public ManifestItem {
 
 class FileItem : public ManifestItem {
     public:
-    /* 0020 */ std::string m_fileName;
-    /* 003C */ std::string m_path;
-    /* 0058 */ std::string m_localPath;
-    /* 0074 */ std::string m_transportItem;
-    /* 0090 */ int64_t m_size;
-    /* 0098 */ TransportItem* m_transport;
-    /* 009C */ int32_t m_flags;
-    /* 00A0 */ std::string m_fileVersion;
-    /* 00BC */ std::vector<std::string> m_validServers;
+    std::string m_fileName;
+    std::string m_path;
+    std::string m_localPath;
+    std::string m_transportItem;
+    int64_t m_size;
+    TransportItem* m_transport;
+    int32_t m_flags;
+    std::string m_fileVersion;
+    std::vector<std::string> m_validServers;
 
     bool HandleTag(const char* tag, const char* value) override;
     ~FileItem() override;
@@ -123,14 +123,14 @@ class ManifestInfo {
     static void SetServerPathItem(std::string name, std::string path);
     static void SetTransportItem(std::string name, const Manifests::TransportItem& item);
 
-    /* 0000 */ int32_t m_version;
-    /* 0004 */ std::map<std::string, Manifests::ServerItem> m_servers;
-    /* 0010 */ std::map<std::string, Manifests::TimeslotItem> m_timeslots;
-    /* 001C */ std::map<std::string, Manifests::ServerPathItem> m_serverPaths;
-    /* 0028 */ std::map<std::string, Manifests::ParameterItem> m_parameters;
-    /* 0034 */ std::map<std::string, Manifests::TransportItem> m_transports;
-    /* 0040 */ std::map<std::string, Manifests::FileItem> m_files;
-    /* 004C */ uint32_t unused_004C;
+    int32_t m_version;
+    std::map<std::string, Manifests::ServerItem> m_servers;
+    std::map<std::string, Manifests::TimeslotItem> m_timeslots;
+    std::map<std::string, Manifests::ServerPathItem> m_serverPaths;
+    std::map<std::string, Manifests::ParameterItem> m_parameters;
+    std::map<std::string, Manifests::TransportItem> m_transports;
+    std::map<std::string, Manifests::FileItem> m_files;
+    uint32_t unused_004C;
 
     ManifestInfo();
     ~ManifestInfo();
@@ -145,11 +145,11 @@ class ManifestInfo {
 class FileManifest {
     public:
     struct MANIFEST_ITEM {
-        /* 0000 */ std::string m_path;
-        /* 001C */ std::string m_absolutePath;
-        /* 0038 */ std::string m_fileVersion;
-        /* 0058 */ int64_t m_size;
-        /* 0060 */ int32_t m_flags;
+        std::string m_path;
+        std::string m_absolutePath;
+        std::string m_fileVersion;
+        int64_t m_size;
+        int32_t m_flags;
     };
 
     static int32_t GetBGPreloadSleep();
@@ -167,8 +167,8 @@ class FileManifest {
 class SourceManifest {
     public:
     struct MANIFEST_ITEM {
-        /* 0000 */ std::string m_name;
-        /* 001C */ std::string m_path;
+        std::string m_name;
+        std::string m_path;
     };
 
     static bool Initialize(const char* path);
@@ -179,27 +179,27 @@ class SourceManifest {
 };
 
 struct URL_INFO {
-    /* 0000 */ std::string m_url;
-    /* 0020 */ int64_t m_start;
-    /* 0028 */ int64_t m_end;
-    /* 0030 */ int32_t m_size;
+    std::string m_url;
+    int64_t m_start;
+    int64_t m_end;
+    int32_t m_size;
 
     URL_INFO(std::string url, int64_t start, int64_t end, int32_t size);
 };
 
 class TransportHttpCallback : public Blizzard::URL::DownloadCallback {
     public:
-    /* 0004 */ std::string m_cookieName;
-    /* 0020 */ std::string m_cookieValue;
-    /* 003C */ std::string m_data;
-    /* 0058 */ int64_t m_received;
-    /* 0060 */ int64_t m_rangeStart;
-    /* 0068 */ int64_t m_rangeEnd;
-    /* 0070 */ uint32_t m_timeout;
-    /* 0074 */ void* m_event;
-    /* 0078 */ bool m_stop;
-    /* 007C */ Blizzard::URL::DownloadCallback::Status m_status;
-    /* 0080 */ bool m_success;
+    std::string m_cookieName;
+    std::string m_cookieValue;
+    std::string m_data;
+    int64_t m_received;
+    int64_t m_rangeStart;
+    int64_t m_rangeEnd;
+    uint32_t m_timeout;
+    void* m_event;
+    bool m_stop;
+    Blizzard::URL::DownloadCallback::Status m_status;
+    bool m_success;
 
     ~TransportHttpCallback() override;
     int32_t GetTimeout() override;
@@ -219,17 +219,17 @@ class TransportHttpCallback : public Blizzard::URL::DownloadCallback {
 class Transport {
     public:
     struct THROTTLE {
-        /* 0000 */ Blizzard::Time::Timestamp m_start;
-        /* 0008 */ int64_t m_bytes;
+        Blizzard::Time::Timestamp m_start;
+        int64_t m_bytes;
 
         void Wait();
     };
 
     struct TRANSPORT_ITEM {
-        /* 0000 */ std::string m_name;
-        /* 001C */ int32_t m_md5Size;
-        /* 0020 */ int32_t m_splitSize;
-        /* 0024 */ std::vector<std::string> m_servers;
+        std::string m_name;
+        int32_t m_md5Size;
+        int32_t m_splitSize;
+        std::vector<std::string> m_servers;
     };
 
     static int32_t AdjustRange(int64_t* start, int64_t* end, int32_t md5Size, int64_t fileSize);
@@ -257,11 +257,11 @@ namespace System_Streaming {
 
 class HttpCallback : public Blizzard::URL::DownloadCallback {
     public:
-    /* 0004 */ std::string m_data;
-    /* 0020 */ uint32_t m_received;
-    /* 0024 */ Blizzard::URL::DownloadCallback::Status m_status;
-    /* 0028 */ uint32_t m_timeout;
-    /* 002C */ void* m_event;
+    std::string m_data;
+    uint32_t m_received;
+    Blizzard::URL::DownloadCallback::Status m_status;
+    uint32_t m_timeout;
+    void* m_event;
 
     ~HttpCallback() override;
     int32_t GetTimeout() override;

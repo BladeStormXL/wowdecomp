@@ -89,20 +89,14 @@
 #include "game/world/shadows/ProjectTex.h"
 #include "game/data/records/TerrainTypeRec.h"
 
-// VERIFY: bffb685d manual
-// OFFSET: 0x007BFE40
 void* CMapArea::AllocAsyncLoadBuffer(int32_t fileSize) {
     return SMemAlloc(fileSize, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: 6c2669fd manual
-// OFFSET: 0x007BFE60
 void CMapArea::FreeAsyncLoadBuffer(void* buffer, int32_t size) {
     SMemFree(buffer, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: 8cfa8101 manual
-// OFFSET: 0x007C00A0
 void CMap::FreeArea(CMapArea* area) {
     STORM_ASSERT(area);
 
@@ -115,8 +109,6 @@ void CMap::FreeArea(CMapArea* area) {
     ObjectFree(*CMap::areaHeap, area->memHandle);
 }
 
-// VERIFY: 53440967 manual
-// OFFSET: 0x007C0110
 void CMap::FreeAreaMed(CMapAreaMed* areaMed) {
     STORM_ASSERT(areaMed);
 
@@ -125,8 +117,6 @@ void CMap::FreeAreaMed(CMapAreaMed* areaMed) {
     ObjectFree(*CMap::areaMedHeap, areaMed->memHandle);
 }
 
-// VERIFY: 27b1c9a8 manual
-// OFFSET: 0x007C0180
 void CMap::FreeChunk(CMapChunk* chunk) {
     STORM_ASSERT(chunk);
 
@@ -142,8 +132,6 @@ void CMap::FreeChunk(CMapChunk* chunk) {
     ObjectFree(*CMap::chunkHeap, chunk->memHandle);
 }
 
-// VERIFY: d1b91d2a auto
-// OFFSET: 0x007C01F0
 CMapDoodadDef* CMap::AllocDoodadDef() {
     uint32_t memHandle;
     void* object = nullptr;
@@ -158,8 +146,6 @@ CMapDoodadDef* CMap::AllocDoodadDef() {
     return doodadDef;
 }
 
-// VERIFY: ef01a812 manual
-// OFFSET: 0x007C0240
 void CMap::FreeDoodadDef(CMapDoodadDef* doodadDef) {
     STORM_ASSERT(doodadDef);
 
@@ -175,8 +161,6 @@ void CMap::FreeDoodadDef(CMapDoodadDef* doodadDef) {
     ObjectFree(*heap, doodadDef->memHandle);
 }
 
-// VERIFY: d7c82155 manual
-// OFFSET: 0x007C02D0
 void CMap::FreeEntity(CMapEntity* entity) {
     STORM_ASSERT(entity);
 
@@ -188,8 +172,6 @@ void CMap::FreeEntity(CMapEntity* entity) {
     ObjectFree(*CMap::entityHeap, entity->memHandle);
 }
 
-// VERIFY: 56cb0afe auto
-// OFFSET: 0x007C0340
 void CMap::FreeLight(CMapLight* light) {
     STORM_ASSERT(light);
     STORM_ASSERT(light->m_parentLinkList.Head() == NULL);
@@ -198,8 +180,6 @@ void CMap::FreeLight(CMapLight* light) {
     ObjectFree(*CMap::lightHeap, light->memHandle);
 }
 
-// VERIFY: eeef95f1 manual
-// OFFSET: 0x007C0370
 void CMap::FreeMapObjDefGroup(CMapObjDefGroup* mapObjDefGroup) {
     STORM_ASSERT(mapObjDefGroup);
     STORM_ASSERT(mapObjDefGroup->GetRefCount() == 0);
@@ -214,8 +194,6 @@ void CMap::FreeMapObjDefGroup(CMapObjDefGroup* mapObjDefGroup) {
     ObjectFree(*CMap::mapObjDefGroupHeap, mapObjDefGroup->memHandle);
 }
 
-// VERIFY: fe23a5b5 auto
-// OFFSET: 0x007C03E0
 CMapObjDef* CMap::AllocMapObjDef() {
     uint32_t memHandle;
     void* object = nullptr;
@@ -230,8 +208,6 @@ CMapObjDef* CMap::AllocMapObjDef() {
     return mapObjDef;
 }
 
-// VERIFY: eb574028 manual
-// OFFSET: 0x007C0430
 void CMap::FreeMapObjDef(CMapObjDef* mapObjDef) {
     STORM_ASSERT(mapObjDef);
 
@@ -246,8 +222,6 @@ void CMap::FreeMapObjDef(CMapObjDef* mapObjDef) {
     ObjectFree(*heap, mapObjDef->memHandle);
 }
 
-// VERIFY: 37cad926 manual
-// OFFSET: 0x007C04A0
 void CMap::FreeChunkLiquid(CChunkLiquid* chunkLiquid) {
     STORM_ASSERT(chunkLiquid);
 
@@ -256,8 +230,6 @@ void CMap::FreeChunkLiquid(CChunkLiquid* chunkLiquid) {
     ObjectFree(*CMap::chunkLiquidHeap, chunkLiquid->objectIndex);
 }
 
-// VERIFY: 03529b4c manual
-// OFFSET: 0x007C0500
 CMapRenderChunk* CMap::AllocRenderChunk() {
     CMapRenderChunk* renderChunk = CMap::s_mapRenderChunkFreeList.Head();
 
@@ -273,8 +245,6 @@ CMapRenderChunk* CMap::AllocRenderChunk() {
     return renderChunk;
 }
 
-// VERIFY: 8d425b50 manual
-// OFFSET: 0x007C0610
 void CMap::FreeRenderChunk(CMapRenderChunk* renderChunk) {
     STORM_ASSERT(renderChunk);
 
@@ -283,8 +253,6 @@ void CMap::FreeRenderChunk(CMapRenderChunk* renderChunk) {
     CMap::s_mapRenderChunkFreeList.LinkToHead(renderChunk);
 }
 
-// VERIFY: d11dd1c9 auto
-// OFFSET: 0x007C0670
 CMapEntity* CMap::AllocEntity(int32_t linkToHead) {
     uint32_t memHandle;
     void* object = nullptr;
@@ -309,8 +277,6 @@ CMapEntity* CMap::AllocEntity(int32_t linkToHead) {
     return entity;
 }
 
-// VERIFY: 3adb704b manual
-// OFFSET: 0x007C0750
 CMapBaseObjLink* CMap::AllocBaseObjLink(CMapBaseObj* owner) {
     STORM_ASSERT(owner);
 
@@ -333,8 +299,6 @@ CMapBaseObjLink* CMap::AllocBaseObjLink(CMapBaseObj* owner) {
     return link;
 }
 
-// VERIFY: a8354093 auto
-// OFFSET: 0x007C07C0
 CMapArea* CMap::AllocArea() {
     uint32_t memHandle;
     void* object = nullptr;
@@ -351,8 +315,6 @@ CMapArea* CMap::AllocArea() {
     return area;
 }
 
-// VERIFY: 2acaa66b auto
-// OFFSET: 0x007C0830
 CMapChunk* CMap::AllocMapChunk() {
     uint32_t memHandle;
     void* object = nullptr;
@@ -369,8 +331,6 @@ CMapChunk* CMap::AllocMapChunk() {
     return chunk;
 }
 
-// VERIFY: 430261e3 auto
-// OFFSET: 0x007C08A0
 CMapLight* CMap::AllocLight() {
     uint32_t memHandle;
     void* object = nullptr;
@@ -387,8 +347,6 @@ CMapLight* CMap::AllocLight() {
     return light;
 }
 
-// VERIFY: 7128fd21 auto
-// OFFSET: 0x007C0910
 CMapObjDefGroup* CMap::AllocMapObjDefGroup() {
     uint32_t memHandle;
     void* object = nullptr;
@@ -405,8 +363,6 @@ CMapObjDefGroup* CMap::AllocMapObjDefGroup() {
     return group;
 }
 
-// VERIFY: ecff775f auto
-// OFFSET: 0x007C0980
 CChunkLiquid* CMap::AllocChunkLiquid() {
     uint32_t memHandle;
     void* object = nullptr;
@@ -423,8 +379,6 @@ CChunkLiquid* CMap::AllocChunkLiquid() {
     return liquid;
 }
 
-// VERIFY: c9309208 manual
-// OFFSET: 0x007C09F0
 void CMap::FreeBaseObjLink(CMapBaseObjLink* link) {
     STORM_ASSERT(link);
 

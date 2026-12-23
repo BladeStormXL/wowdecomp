@@ -26,17 +26,17 @@ enum OBJECT_UPDATE_FLAGS : uint32_t {
 };
 
 struct CClientObjCreate {
-    /* 0000 */ CClientMoveUpdate move;
-    /* 02A8 */ uint32_t updateFlags;
-    /* 02AC */ uint32_t lowGuid;
-    /* 02B0 */ uint32_t highGuid;
-    /* 02B4 */ uint32_t unknown_02B4;
-    /* 02B8 */ WOWGUID attackTarget;
-    /* 02C0 */ uint32_t transportTime;
-    /* 02C4 */ uint32_t vehicleId;
-    /* 02C8 */ float vehicleOrientation;
-    /* 02CC */ uint32_t unknown_02CC;
-    /* 02D0 */ uint64_t packedRotation;
+    CClientMoveUpdate move;
+    uint32_t updateFlags;
+    uint32_t lowGuid;
+    uint32_t highGuid;
+    uint32_t unknown_02B4;
+    WOWGUID attackTarget;
+    uint32_t transportTime;
+    uint32_t vehicleId;
+    float vehicleOrientation;
+    uint32_t unknown_02CC;
+    uint64_t packedRotation;
 
     static void Skip(CDataStore* msg);
 

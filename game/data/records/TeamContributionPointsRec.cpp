@@ -7,8 +7,6 @@ TeamContributionPointsRec::TeamContributionPointsRec() {
 TeamContributionPointsRec::~TeamContributionPointsRec() {
 }
 
-// VERIFY: 93076cbe auto
-// OFFSET: 0x008BA190
 const char* TeamContributionPointsRec::GetFilename() {
     return "DBFilesClient\\TeamContributionPoints.dbc";
 }

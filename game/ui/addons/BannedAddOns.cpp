@@ -6,25 +6,18 @@
 #include "game/app/Client.h"
 #include "game/data/db/DBClient.h"
 
-// STATIC: 0x00A1D648
 static const uint8_t s_emptyMd5[16] = { 0xD4, 0x1D, 0x8C, 0xD9, 0x8F, 0x00, 0xB2, 0x04, 0xE9, 0x80, 0x09, 0x98, 0xEC, 0xF8, 0x42, 0x7E };
 
-// STATIC: 0x00C243E4
 static int32_t s_bannedAddOnCount;
 
-// STATIC: 0x00C243E8
 static TSHashTable<_BANNEDADDON, HASHKEY_NONE> s_bannedAddOns;
 
-// VERIFY: a077583e manual
-// OFFSET: 0x005F3410
 static void CopyMd5(uint8_t* dest, const uint8_t* source) {
     for (int32_t i = 0; i < 16; i++) {
         dest[i] = source[i];
     }
 }
 
-// VERIFY: 4af0142f auto
-// OFFSET: 0x005F34B0
 BannedAddOnCache::BannedAddOnCache() {
     this->m_id = 0;
     this->m_lastModified = 0;
@@ -32,8 +25,6 @@ BannedAddOnCache::BannedAddOnCache() {
     memcpy(this->m_versionMd5, s_emptyMd5, sizeof(this->m_versionMd5));
 }
 
-// VERIFY: 3f30b207 auto
-// OFFSET: 0x005F3510
 BannedAddOnCache& BannedAddOnCache::operator=(const BannedAddOnCache& source) {
     this->m_id = source.m_id;
     memcpy(this->m_nameMd5, source.m_nameMd5, sizeof(this->m_nameMd5));
@@ -44,8 +35,6 @@ BannedAddOnCache& BannedAddOnCache::operator=(const BannedAddOnCache& source) {
     return *this;
 }
 
-// VERIFY: 7e868c2d auto
-// OFFSET: 0x005F3560
 static HOSFILE OpenCacheFile(const char* directory, const char* name, int32_t write) {
     if (!name) {
         return HOSFILE_INVALID;
@@ -73,8 +62,6 @@ static HOSFILE OpenCacheFile(const char* directory, const char* name, int32_t wr
     return OsCreateFile(path, OS_GENERIC_READ, 0, OS_OPEN_EXISTING, OS_FILE_ATTRIBUTE_NORMAL, OS_FILE_TYPE_ANY);
 }
 
-// VERIFY: 2a160efa auto
-// OFFSET: 0x005F3630
 static int32_t DeleteCacheFile(const char* directory, const char* name) {
     if (!name) {
         return 0;
@@ -93,20 +80,14 @@ static int32_t DeleteCacheFile(const char* directory, const char* name) {
     return OsDeleteFile(path);
 }
 
-// VERIFY: f9298e8e auto
-// OFFSET: 0x005F36D0
 static bool ReadCacheRecord(HOSFILE file, BannedAddOnCache* record, uint32_t* bytes) {
     return file != HOSFILE_INVALID && OsReadFile(file, &record->m_id, sizeof(record->m_id), bytes) && OsReadFile(file, record->m_nameMd5, sizeof(record->m_nameMd5), bytes) && OsReadFile(file, record->m_versionMd5, sizeof(record->m_versionMd5), bytes) && OsReadFile(file, &record->m_lastModified, sizeof(record->m_lastModified), bytes) && OsReadFile(file, &record->m_flags, sizeof(record->m_flags), bytes);
 }
 
-// VERIFY: 3f13756e auto
-// OFFSET: 0x005F3750
 static bool WriteCacheRecord(HOSFILE file, const BannedAddOnCache* record, uint32_t* bytes) {
     return file != HOSFILE_INVALID && OsWriteFile(file, &record->m_id, sizeof(record->m_id), bytes) && OsWriteFile(file, record->m_nameMd5, sizeof(record->m_nameMd5), bytes) && OsWriteFile(file, record->m_versionMd5, sizeof(record->m_versionMd5), bytes) && OsWriteFile(file, &record->m_lastModified, sizeof(record->m_lastModified), bytes) && OsWriteFile(file, &record->m_flags, sizeof(record->m_flags), bytes);
 }
 
-// VERIFY: 064159a5 manual
-// OFFSET: 0x005F3820
 static int32_t SaveCache() {
     char directory[260];
 
@@ -149,8 +130,6 @@ static int32_t SaveCache() {
     return 1;
 }
 
-// VERIFY: 8b69e7ae auto
-// OFFSET: 0x005F3940
 int32_t SaveBannedAddOns() {
     if (!s_bannedAddOnCount) {
         return 0;
@@ -159,8 +138,6 @@ int32_t SaveBannedAddOns() {
     return SaveCache();
 }
 
-// VERIFY: a78036c1 manual
-// OFFSET: 0x005F3960
 int32_t GetLatestBannedAddOnTimestamp() {
     int32_t latest = 0;
 
@@ -173,8 +150,6 @@ int32_t GetLatestBannedAddOnTimestamp() {
     return latest;
 }
 
-// VERIFY: 36153782 manual
-// OFFSET: 0x005F3B10
 BannedAddOnCache* FindBannedAddOn(const char* name, const char* version) {
     if (!name) {
         name = "";
@@ -206,21 +181,15 @@ BannedAddOnCache* FindBannedAddOn(const char* name, const char* version) {
     return nullptr;
 }
 
-// VERIFY: 362d92d8 manual
-// OFFSET: 0x005F3D90
 bool IsBannedAddOn(const char* name, const char* version) {
     return FindBannedAddOn(name, version) != nullptr;
 }
 
-// VERIFY: b9ccbec7 auto
-// OFFSET: 0x005F3EB0
 void DestroyBannedAddOns() {
     s_bannedAddOns.InternalClear(0);
     s_bannedAddOnCount = 0;
 }
 
-// VERIFY: 8cb64958 manual
-// OFFSET: 0x005F44E0
 static _BANNEDADDON* GetBannedAddOn(int32_t id, const int32_t* lastModified, int32_t* updated) {
     if (!id) {
         if (updated) {
@@ -252,8 +221,6 @@ static _BANNEDADDON* GetBannedAddOn(int32_t id, const int32_t* lastModified, int
     return entry;
 }
 
-// VERIFY: 4426e36a auto
-// OFFSET: 0x005F45B0
 static void LoadDatabase() {
     for (int32_t i = 0; i < g_bannedAddOnsDB.GetNumRecords(); i++) {
         BannedAddOnsRec* record = g_bannedAddOnsDB.GetRecordByIndex(i);
@@ -277,8 +244,6 @@ static void LoadDatabase() {
     }
 }
 
-// VERIFY: f8889ed5 manual
-// OFFSET: 0x005F4660
 static int32_t LoadCache() {
     char directory[260];
 
@@ -329,16 +294,12 @@ static int32_t LoadCache() {
     return 1;
 }
 
-// VERIFY: 62709344 auto
-// OFFSET: 0x005F48D0
 int32_t LoadBannedAddOns() {
     LoadDatabase();
 
     return LoadCache();
 }
 
-// VERIFY: 66bc1b4c manual
-// OFFSET: 0x005F48E0
 BannedAddOnCache* RegisterBannedAddOn(int32_t id, const int32_t* lastModified, int32_t* updated) {
     _BANNEDADDON* entry = GetBannedAddOn(id, lastModified, updated);
 

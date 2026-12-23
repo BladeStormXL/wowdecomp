@@ -3,18 +3,12 @@
 #include <cmath>
 #include "engine/math/geometry/C4Plane.h"
 
-// VERIFY: d86786f4 manual
-// OFFSET: 0x005EEB70
 PolyClipper::~PolyClipper() {
 }
 
-// VERIFY: 63910cce manual
-// OFFSET: 0x005EEB70
 PCResultsIterator::~PCResultsIterator() {
 }
 
-// VERIFY: 08641a2d auto
-// OFFSET: 0x007D91F0
 void* PolyClipper::PCDataProxy::GetData(void* (*lerp)(const void*, const void*, float)) const {
     if (!this->m_data) {
         this->m_data = lerp(this->m_a->GetData(lerp), this->m_b->GetData(lerp), this->m_t);
@@ -23,8 +17,6 @@ void* PolyClipper::PCDataProxy::GetData(void* (*lerp)(const void*, const void*, 
     return this->m_data;
 }
 
-// VERIFY: 743585db auto
-// OFFSET: 0x007D9230
 void PolyClipper::AddVertex(const C3Vector& pos, const void* data) {
     STORM_ASSERT(m_vtxCnt<MAX_VTX_BUFFER_SIZE);
 
@@ -34,8 +26,6 @@ void PolyClipper::AddVertex(const C3Vector& pos, const void* data) {
     this->m_vtxCnt++;
 }
 
-// VERIFY: a6a78c30 manual
-// OFFSET: 0x007D9270
 void PolyClipper::Begin() {
     STORM_ASSERT(m_edgeCnt==0);
 
@@ -60,8 +50,6 @@ void PolyClipper::Begin() {
     }
 }
 
-// VERIFY: 888a3b56 manual
-// OFFSET: 0x007D92F0
 void PolyClipper::End() {
     for (this->m_firstEdge = 0; this->m_firstEdge < this->m_edgeCnt; this->m_firstEdge++) {
         if (!this->m_edges[this->m_firstEdge].m_clipped) {
@@ -70,8 +58,6 @@ void PolyClipper::End() {
     }
 }
 
-// VERIFY: fd988e42 auto
-// OFFSET: 0x007D9330
 PCResultsIterator::PCResultsIterator(const PolyClipper* clipper, void* (*lerp)(const void*, const void*, float)) {
     this->m_lerp = lerp;
     this->m_clipper = clipper;
@@ -87,8 +73,6 @@ PCResultsIterator::PCResultsIterator(const PolyClipper* clipper, void* (*lerp)(c
     }
 }
 
-// VERIFY: 0b9a461b manual
-// OFFSET: 0x007D9390
 void PCResultsIterator::GetVertex(C3Vector& pos, const void*& data) const {
     STORM_ASSERT(!m_finished);
 
@@ -105,8 +89,6 @@ void PCResultsIterator::GetVertex(C3Vector& pos, const void*& data) const {
     }
 }
 
-// VERIFY: 199acb5f auto
-// OFFSET: 0x007D9400
 void PCResultsIterator::Next() {
     if (this->m_back == this->m_front) {
         this->m_finished = true;
@@ -119,14 +101,10 @@ void PCResultsIterator::Next() {
     }
 }
 
-// VERIFY: 793edddc auto
-// OFFSET: 0x007D9460
 bool PCResultsIterator::HasFinished() const {
     return this->m_finished;
 }
 
-// VERIFY: 7c554726 manual
-// OFFSET: 0x007D9470
 int32_t PolyClipper::Clip(const C4Plane& plane, int32_t side) {
     this->m_stamp++;
 
@@ -223,14 +201,10 @@ int32_t PolyClipper::Clip(const C4Plane& plane, int32_t side) {
     return 2;
 }
 
-// VERIFY: cf2152f0 auto
-// OFFSET: 0x007D9720
 PCResultsIterator PolyClipper::GetResults(void* (*lerp)(const void*, const void*, float)) const {
     return PCResultsIterator(this, lerp);
 }
 
-// VERIFY: 3a0cd1a8 manual
-// OFFSET: 0x007D9740
 PolyClipper::PolyClipper() {
     this->m_vtxCnt = 0;
     this->m_edgeCnt = 0;

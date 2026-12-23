@@ -273,10 +273,10 @@ class CGameObjectDef {
     };
 
     struct ObjectInfo {
-        /* 0000 */ const char* name;
-        /* 0004 */ int32_t numProperties;
-        /* 0008 */ const PROPERTY_ID* propertyInfo;
-        /* 000C */ const ValueInfo** valueInfo;
+        const char* name;
+        int32_t numProperties;
+        const PROPERTY_ID* propertyInfo;
+        const ValueInfo** valueInfo;
     };
 
     static const ObjectInfo s_objectInfo[NUM_GAMEOBJECT_TYPE];

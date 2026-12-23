@@ -7,8 +7,6 @@ CreatureMovementInfoRec::CreatureMovementInfoRec() {
 CreatureMovementInfoRec::~CreatureMovementInfoRec() {
 }
 
-// VERIFY: 841623ee auto
-// OFFSET: 0x008ADBA0
 const char* CreatureMovementInfoRec::GetFilename() {
     return "DBFilesClient\\CreatureMovementInfo.dbc";
 }

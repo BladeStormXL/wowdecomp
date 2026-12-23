@@ -8,48 +8,35 @@
 #include "engine/blizzard-core/threads/Thread.h"
 #include "engine/blizzard-core/threads/ThreadLocalStorage.h"
 
-// STATIC: 0x00B33C58
 bool System_Thread::s_initialized;
 
-// STATIC: 0x00B33718
 Blizzard::Lock::Mutex System_Thread::s_mutex;
 
-// STATIC: 0x00B33930
 Blizzard::Lock::Mutex System_Thread::s_registryMutex;
 
-// STATIC: 0x00B3832C
 Blizzard::Thread::TLSSlot System_Thread::s_threadRecordTLS;
 
-// STATIC: 0x00B3831C
 Blizzard::Thread::TLSSlot System_Thread::s_stackTraceEntryPointTLS;
 
-// STATIC: 0x00B33710
 Blizzard::Thread::ThreadRecord* System_Thread::s_mainThread;
 
-// STATIC: 0x00B3394C
 std::set<Blizzard::Thread::ThreadRecord*, std::less<Blizzard::Thread::ThreadRecord*>, Blizzard::Memory::AllocSTL_raw<Blizzard::Thread::ThreadRecord*>>* System_Thread::s_ThreadRegistry;
 
-// STATIC: 0x00B38020
 int32_t System_Thread::s_DefaultStackSize;
 
-// STATIC: 0x00B33958
 System_Thread::ExternalTLSRecord System_Thread::s_externalTLS[32];
 
-// STATIC: 0x00B382B0
 int32_t System_Thread::s_externalTLSCount;
 
-// OFFSET: 0x004284E0
 bool Blizzard::Thread::Sleep(uint32_t milliseconds) {
     ::Sleep(milliseconds);
     return true;
 }
 
-// OFFSET: 0x00428CA0
 bool Blizzard::Thread::IsRunning(ThreadRecord* thread) {
     return thread->m_state >= 0;
 }
 
-// OFFSET: 0x00428CB0
 bool System_Thread::SetPriorityLevel(Blizzard::Thread::ThreadRecord* thread, int32_t level) {
     switch (level) {
         case 0:
@@ -71,7 +58,6 @@ bool System_Thread::SetPriorityLevel(Blizzard::Thread::ThreadRecord* thread, int
     }
 }
 
-// OFFSET: 0x00428D80
 bool System_Thread::GetPriorityLevel(Blizzard::Thread::ThreadRecord* thread, int32_t* level) {
     switch (GetThreadPriority(thread->m_handle)) {
         case THREAD_PRIORITY_IDLE:
@@ -93,7 +79,6 @@ bool System_Thread::GetPriorityLevel(Blizzard::Thread::ThreadRecord* thread, int
     return false;
 }
 
-// OFFSET: 0x00428E20
 void System_Thread::ShutdownThreadLocalStorage() {
     if (!s_initialized) {
         return;
@@ -125,7 +110,6 @@ void System_Thread::ShutdownThreadLocalStorage() {
     Blizzard::Lock::MutexLeave(s_mutex);
 }
 
-// OFFSET: 0x0042E7A0
 void System_Thread::RunExternalTLSDestructors(HANDLE thread) {
     Blizzard::Lock::ScopedMutex lock(s_mutex);
 
@@ -144,7 +128,6 @@ void System_Thread::RunExternalTLSDestructors(HANDLE thread) {
     }
 }
 
-// OFFSET: 0x00448260
 void System_Thread::AddToRegistry(Blizzard::Thread::ThreadRecord* thread) {
     Blizzard::Lock::ScopedMutex lock(s_registryMutex);
 
@@ -155,7 +138,6 @@ void System_Thread::AddToRegistry(Blizzard::Thread::ThreadRecord* thread) {
     s_ThreadRegistry->insert(thread);
 }
 
-// OFFSET: 0x00449D70
 Blizzard::Thread::ThreadRecord* System_Thread::NewThread(uint32_t (*function)(void*), void* param, const char* name) {
     if (!name) {
         name = "";
@@ -174,7 +156,6 @@ Blizzard::Thread::ThreadRecord* System_Thread::NewThread(uint32_t (*function)(vo
     return thread;
 }
 
-// OFFSET: 0x00449DF0
 void System_Thread::RemoveFromRegistry(Blizzard::Thread::ThreadRecord* thread) {
     Blizzard::Lock::ScopedMutex lock(s_registryMutex);
     s_ThreadRegistry->erase(thread);
@@ -185,7 +166,6 @@ void System_Thread::RemoveFromRegistry(Blizzard::Thread::ThreadRecord* thread) {
     }
 }
 
-// OFFSET: 0x0044B6E0
 void System_Thread::InitMainThread() {
     s_mainThread = NewThread(nullptr, nullptr, nullptr);
     InternalSetLocalStorage(&s_threadRecordTLS, s_mainThread);
@@ -193,7 +173,6 @@ void System_Thread::InitMainThread() {
     s_mainThread->m_refCount.m_value = 1;
 }
 
-// OFFSET: 0x0044CCE0
 void System_Thread::InitThreadSystem() {
     if (s_initialized) {
         return;
@@ -207,20 +186,17 @@ void System_Thread::InitThreadSystem() {
     InitMainThread();
 }
 
-// OFFSET: 0x0044CD30
 void System_Thread::SetStackTraceEntryPoint(void* entryPoint) {
     InitThreadSystem();
     InternalSetLocalStorage(&s_stackTraceEntryPointTLS, entryPoint);
 }
 
-// OFFSET: 0x0044CD90
 Blizzard::Thread::ThreadRecord* System_Thread::GetThreadRecord() {
     InitThreadSystem();
 
     return static_cast<Blizzard::Thread::ThreadRecord*>(TlsGetValue(~s_threadRecordTLS.m_key));
 }
 
-// OFFSET: 0x0044CDF0
 bool System_Thread::AllocateTLSSlot(Blizzard::Thread::TLSSlot* slot, Blizzard::Thread::TLSDestructor destructor) {
     InitThreadSystem();
     Blizzard::Lock::ScopedMutex lock(s_mutex);
@@ -228,7 +204,6 @@ bool System_Thread::AllocateTLSSlot(Blizzard::Thread::TLSSlot* slot, Blizzard::T
     return slot->m_key || AllocateLocalStorage(slot, destructor);
 }
 
-// OFFSET: 0x0044CEC0
 void System_Thread::InitStackTraceEntryPoint() {
     void* entryPoint;
 
@@ -237,7 +212,6 @@ void System_Thread::InitStackTraceEntryPoint() {
     }
 }
 
-// OFFSET: 0x0044CF50
 uint32_t System_Thread::ExternalTLSWatcher(void* param) {
     ExternalTLSRecord* record = static_cast<ExternalTLSRecord*>(param);
 
@@ -262,7 +236,6 @@ uint32_t System_Thread::ExternalTLSWatcher(void* param) {
     return 0;
 }
 
-// OFFSET: 0x0044DEE0
 uint32_t __stdcall System_Thread::ThreadStarter(void* param) {
     Blizzard::Thread::ThreadRecord* thread = static_cast<Blizzard::Thread::ThreadRecord*>(param);
 
@@ -282,7 +255,6 @@ uint32_t __stdcall System_Thread::ThreadStarter(void* param) {
     return result;
 }
 
-// OFFSET: 0x00450AC0
 bool Blizzard::Thread::Create(uint32_t (*function)(void*), void* param, ThreadRecord** thread, const char* name, int32_t flags, int32_t stackSize) {
     System_Thread::InitThreadSystem();
     ThreadRecord* record = System_Thread::NewThread(function, param, name);
@@ -304,7 +276,6 @@ bool Blizzard::Thread::Create(uint32_t (*function)(void*), void* param, ThreadRe
     return true;
 }
 
-// OFFSET: 0x00450BF0
 void System_Thread::RegisterExternalTLSDestructor(void* value, Blizzard::Thread::TLSDestructor destructor) {
     uint32_t threadId = GetCurrentThreadId();
     Blizzard::Lock::ScopedMutex lock(s_mutex);
@@ -350,7 +321,6 @@ void System_Thread::RegisterExternalTLSDestructor(void* value, Blizzard::Thread:
     }
 }
 
-// OFFSET: 0x00451C40
 void System_Thread::InternalSetLocalStorage(const Blizzard::Thread::TLSSlot* slot, const void* value) {
     TlsSetValue(~slot->m_key, const_cast<void*>(value));
 

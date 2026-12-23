@@ -20,13 +20,10 @@
         c -= a; c -= b; c ^= (b >> 15); \
     }
 
-// STATIC: 0x00A39538
 static const uint32_t s_hashtable[16] = { 0x486E26EE, 0xDCAA16B3, 0xE1918EEF, 0x202DAFDB, 0x341C7DC7, 0x1C365303, 0x40EF2D37, 0x65FD5E49, 0xD6057177, 0x904ECE93, 0x1C38024F, 0x98FD323B, 0xE3061AE7, 0xA39B0FA1, 0x9797F25F, 0xE4444563 };
 
-// STATIC: 0x00A395F8
 static const uint32_t offsetsFromUTF8[7] = { 0x00000000, 0x00000000, 0x00003080, 0x000E2080, 0x03C82080, 0xFA082080, 0x82082080 };
 
-// STATIC: 0x00A39618
 static const uint8_t bytesFromUTF8[256] = {
     0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -38,14 +35,10 @@ static const uint8_t bytesFromUTF8[256] = {
     3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6
 };
 
-// STATIC: 0x00CAC16C
 static int32_t s_initialized;
 
-// STATIC: 0x00CAC170
 static double s_realDigit[20][10];
 
-// VERIFY: 6c594f7b auto
-// OFFSET: 0x0076E6E0
 char* SStrChr(const char* string, char search) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -61,8 +54,6 @@ char* SStrChr(const char* string, char search) {
     return nullptr;
 }
 
-// VERIFY: c2203f65 auto
-// OFFSET: 0x0076E720
 char* SStrChrR(const char* string, char search) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -80,20 +71,14 @@ char* SStrChrR(const char* string, char search) {
     return const_cast<char*>(result);
 }
 
-// VERIFY: 8e9003dc auto
-// OFFSET: 0x0076E760
 int32_t STORMAPI SStrCmp(const char* string1, const char* string2, size_t maxchars) {
     return strncmp(string1, string2, maxchars);
 }
 
-// VERIFY: 0278ea41 auto
-// OFFSET: 0x0076E780
 int32_t STORMAPI SStrCmpI(const char* string1, const char* string2, size_t maxchars) {
     return _strnicmp(string1, string2, maxchars);
 }
 
-// VERIFY: 806bfb4a manual
-// OFFSET: 0x0076E7A0
 static int32_t GetNextTextUpper(const char** string, uint32_t* code, uint32_t* upper) {
     int32_t bytes = bytesFromUTF8[static_cast<uint8_t>(**string)];
     *code = 0;
@@ -164,8 +149,6 @@ static int32_t GetNextTextUpper(const char** string, uint32_t* code, uint32_t* u
     return bytes;
 }
 
-// VERIFY: 6bf80111 manual
-// OFFSET: 0x0076E8D0
 static int32_t SStrCmpGetNextTextUpper(const char** string, uint32_t* code, uint32_t* upper) {
     int32_t bytes = bytesFromUTF8[static_cast<uint8_t>(**string)];
     *code = 0;
@@ -240,8 +223,6 @@ static int32_t SStrCmpGetNextTextUpper(const char** string, uint32_t* code, uint
     return bytes;
 }
 
-// VERIFY: 6124f42a manual
-// OFFSET: 0x0076EA40
 int32_t STORMAPI SStrCmpUTF8I(const char* string1, const char* string2, size_t maxchars) {
     while ((*string1 || *string2) && maxchars--) {
         uint32_t code1;
@@ -260,8 +241,6 @@ int32_t STORMAPI SStrCmpUTF8I(const char* string1, const char* string2, size_t m
     return 0;
 }
 
-// VERIFY: 6b766a9b auto
-// OFFSET: 0x0076EAB0
 static uint32_t GetSortChar(uint32_t ch) {
     if (ch >= 0xC0 && ch <= 0xDF) {
         if (ch <= 0xC6) {
@@ -302,8 +281,6 @@ static uint32_t GetSortChar(uint32_t ch) {
     return ch;
 }
 
-// VERIFY: f7b4479a auto
-// OFFSET: 0x0076EB50
 static uint32_t GetNextSortChar(const char* string, int32_t* bytes) {
     uint32_t code;
     uint32_t upper;
@@ -311,8 +288,6 @@ static uint32_t GetNextSortChar(const char* string, int32_t* bytes) {
     return GetSortChar(upper);
 }
 
-// VERIFY: 09b7377b manual
-// OFFSET: 0x0076EB80
 static bool CompareSortChars(uint32_t upper1, uint32_t upper2, const char** string1, const char** string2) {
     if (GetSortChar(upper1) != GetSortChar(upper2)) {
         return false;
@@ -381,8 +356,6 @@ static bool CompareSortChars(uint32_t upper1, uint32_t upper2, const char** stri
     return true;
 }
 
-// VERIFY: bbed3513 manual
-// OFFSET: 0x0076EC80
 int32_t STORMAPI SStrSortUTF8I(const char* string1, const char* string2, size_t maxchars) {
     int32_t result = 0;
 
@@ -407,8 +380,6 @@ int32_t STORMAPI SStrSortUTF8I(const char* string1, const char* string2, size_t 
     return result;
 }
 
-// VERIFY: b3c3de02 manual
-// OFFSET: 0x0076ED20
 size_t STORMAPI SStrCopy(char* dest, const char* source, size_t destsize) {
     if (!dest || !source) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -430,13 +401,11 @@ size_t STORMAPI SStrCopy(char* dest, const char* source, size_t destsize) {
     }
 
     *d = 0;
-    STORM_ASSERT(d >= dest); // 12213: "(d) >= (dest)"
-    STORM_ASSERT(d - dest <= 0x7FFFFFF); // 12213: "((ptrdiff_t)((d)-(dest))) <= 0x7FFFFFF"
+    STORM_ASSERT(d >= dest);
+    STORM_ASSERT(d - dest <= 0x7FFFFFF);
     return d - dest;
 }
 
-// VERIFY: 4cf8cd50 manual
-// OFFSET: 0x0076EDA0
 size_t STORMAPI SStrCopyUTF8(char* dest, const char* source, size_t destsize, size_t maxchars) {
     if (!dest || !source) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -465,13 +434,11 @@ size_t STORMAPI SStrCopyUTF8(char* dest, const char* source, size_t destsize, si
         *last = 0;
     }
 
-    STORM_ASSERT(d >= dest); // 12213: "(d) >= (dest)"
-    STORM_ASSERT(d - dest <= 0x7FFFFFF); // 12213: "((ptrdiff_t)((d)-(dest))) <= 0x7FFFFFF"
+    STORM_ASSERT(d >= dest);
+    STORM_ASSERT(d - dest <= 0x7FFFFFF);
     return d - dest;
 }
 
-// VERIFY: c8b00c92 auto
-// OFFSET: 0x0076EE30
 size_t STORMAPI SStrLen(const char* string) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -484,13 +451,11 @@ size_t STORMAPI SStrLen(const char* string) {
         c++;
     }
 
-    STORM_ASSERT(c >= string); // 12213: "(c) >= (string)"
-    STORM_ASSERT(c - string <= 0x7FFFFFF); // 12213: "((ptrdiff_t)((c)-(string))) <= 0x7FFFFFF"
+    STORM_ASSERT(c >= string);
+    STORM_ASSERT(c - string <= 0x7FFFFFF);
     return c - string;
 }
 
-// VERIFY: 32365d2c auto
-// OFFSET: 0x0076EE60
 size_t STORMAPI SStrLen(const uint16_t* string) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -506,8 +471,6 @@ size_t STORMAPI SStrLen(const uint16_t* string) {
     return curr - string;
 }
 
-// VERIFY: 2dc41369 auto
-// OFFSET: 0x0076EEA0
 size_t STORMAPI SStrLenUTF8(const char* string) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -525,8 +488,6 @@ size_t STORMAPI SStrLenUTF8(const char* string) {
     return length;
 }
 
-// VERIFY: 4492ca41 manual
-// OFFSET: 0x0076EEE0
 size_t STORMAPI SStrLenUTF8(const char* string, size_t maxchars) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -544,8 +505,6 @@ size_t STORMAPI SStrLenUTF8(const char* string, size_t maxchars) {
     return length;
 }
 
-// VERIFY: 4d394932 manual
-// OFFSET: 0x0076EF30
 const char* STORMAPI SStrAdvanceCharsUTF8(const char* string, size_t chars) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -561,8 +520,6 @@ const char* STORMAPI SStrAdvanceCharsUTF8(const char* string, size_t chars) {
     return string;
 }
 
-// VERIFY: 2678bf77 manual
-// OFFSET: 0x0076EF70
 size_t STORMAPI SStrPack(char* dest, const char* source, size_t destsize) {
     if (!dest || !source) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -592,13 +549,11 @@ size_t STORMAPI SStrPack(char* dest, const char* source, size_t destsize) {
     }
 
     *d = 0;
-    STORM_ASSERT(d >= dest); // 12213: "(d) >= (dest)"
-    STORM_ASSERT(d - dest <= 0x7FFFFFF); // 12213: "((ptrdiff_t)((d)-(dest))) <= 0x7FFFFFF"
+    STORM_ASSERT(d >= dest);
+    STORM_ASSERT(d - dest <= 0x7FFFFFF);
     return d - dest;
 }
 
-// VERIFY: 98987d37 manual
-// OFFSET: 0x0076F010
 static size_t ISStrVPrintf(char* dest, size_t maxchars, const char* format, va_list arglist) {
     if (!maxchars) {
         return 0;
@@ -628,8 +583,6 @@ static size_t ISStrVPrintf(char* dest, size_t maxchars, const char* format, va_l
     return result;
 }
 
-// VERIFY: c3018cdb auto
-// OFFSET: 0x0076F070
 size_t SStrPrintf(char* dest, size_t maxchars, const char* format, ...) {
     if (!dest || !format) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -643,8 +596,6 @@ size_t SStrPrintf(char* dest, size_t maxchars, const char* format, ...) {
     return result;
 }
 
-// VERIFY: 190c39be manual
-// OFFSET: 0x0076F0A0
 size_t SStrVPrintf(char* dest, size_t maxchars, const char* format, va_list arglist) {
     if (!dest || !format) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -656,8 +607,6 @@ size_t SStrVPrintf(char* dest, size_t maxchars, const char* format, va_list argl
     return result;
 }
 
-// VERIFY: 79f69ad9 manual
-// OFFSET: 0x0076F0D0
 int32_t STORMAPI SStrToInt(const char* string) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -685,8 +634,6 @@ int32_t STORMAPI SStrToInt(const char* string) {
     return result;
 }
 
-// VERIFY: c5c1fa9e auto
-// OFFSET: 0x0076F140
 uint32_t STORMAPI SStrToUnsigned(const char* string) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -704,8 +651,6 @@ uint32_t STORMAPI SStrToUnsigned(const char* string) {
     return result;
 }
 
-// VERIFY: 0b70bbc1 manual
-// OFFSET: 0x0076F190
 uint32_t STORMAPI SStrToUnsigned(const char** string) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -722,8 +667,6 @@ uint32_t STORMAPI SStrToUnsigned(const char** string) {
     return result;
 }
 
-// VERIFY: cb6da48d manual
-// OFFSET: 0x0076F1E0
 void STORMAPI SStrTokenize(const char** string, char* buffer, size_t bufferchars, const char* whitespace, int32_t* quoted) {
     int32_t inquotes = 0;
 
@@ -783,8 +726,6 @@ void STORMAPI SStrTokenize(const char** string, char* buffer, size_t bufferchars
     }
 }
 
-// VERIFY: a6e9692a auto
-// OFFSET: 0x0076F340
 uint32_t STORMAPI SStrHash(const char* string, uint32_t flags, uint32_t seed) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -820,8 +761,6 @@ uint32_t STORMAPI SStrHash(const char* string, uint32_t flags, uint32_t seed) {
     return result ? result : 1;
 }
 
-// VERIFY: 9e769fd0 manual
-// OFFSET: 0x0076F420
 static uint32_t bjhash(const uint8_t* k, uint32_t length, uint32_t initval) {
     uint32_t a = 0x9E3779B9;
     uint32_t b = 0x9E3779B9;
@@ -868,8 +807,6 @@ static uint32_t bjhash(const uint8_t* k, uint32_t length, uint32_t initval) {
     return c;
 }
 
-// VERIFY: de28bb00 manual
-// OFFSET: 0x0076F640
 uint32_t STORMAPI SStrHashHT(const char* string) {
     uint8_t buffer[1024];
     uint8_t* dest = buffer;
@@ -895,20 +832,14 @@ uint32_t STORMAPI SStrHashHT(const char* string) {
     return bjhash(buffer, length, 0);
 }
 
-// VERIFY: 95c28b4a auto
-// OFFSET: 0x0076F6C0
 void STORMAPI SStrUpper(char* string) {
     _strupr(string);
 }
 
-// VERIFY: 760ebea0 auto
-// OFFSET: 0x0076F6E0
 void STORMAPI SStrLower(char* string) {
     _strlwr(string);
 }
 
-// VERIFY: d9e4e017 auto
-// OFFSET: 0x0076F700
 char* SStrStr(const char* string, const char* search) {
     if (!string || !search) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -926,8 +857,6 @@ char* SStrStr(const char* string, const char* search) {
     return nullptr;
 }
 
-// VERIFY: 648bbc09 auto
-// OFFSET: 0x0076F770
 char* SStrStrI(const char* string, const char* search) {
     if (!string || !search) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -945,8 +874,6 @@ char* SStrStrI(const char* string, const char* search) {
     return nullptr;
 }
 
-// VERIFY: 3228cf7b manual
-// OFFSET: 0x0076F7E0
 const char* SStrStrUTF8I(const char* string, const char* search) {
     if (!string || !search) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -970,8 +897,6 @@ const char* SStrStrUTF8I(const char* string, const char* search) {
     return nullptr;
 }
 
-// VERIFY: 01bc1256 manual
-// OFFSET: 0x0076F860
 char* Int64ToString(int64_t num, char* buf, size_t destsize) {
     char nbuf[32];
 
@@ -1016,8 +941,6 @@ char* Int64ToString(int64_t num, char* buf, size_t destsize) {
     return buf;
 }
 
-// VERIFY: dc3f250d manual
-// OFFSET: 0x0076F970
 static void InitializeFloatDigits() {
     for (int32_t exponent = -1; exponent > -21; exponent--) {
         for (int32_t digit = 0; digit < 10; digit++) {
@@ -1026,8 +949,6 @@ static void InitializeFloatDigits() {
     }
 }
 
-// VERIFY: 6dbcfaba auto
-// OFFSET: 0x0076F9E0
 char* STORMAPI SStrDupA(const char* string, const char* fileName, int32_t lineNumber) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -1040,8 +961,6 @@ char* STORMAPI SStrDupA(const char* string, const char* fileName, int32_t lineNu
     return result;
 }
 
-// VERIFY: f5475b96 auto
-// OFFSET: 0x0076FA40
 void STORMAPI SStrInitialize() {
     InitializeFloatDigits();
     s_initialized = 1;
@@ -1050,8 +969,6 @@ void STORMAPI SStrInitialize() {
 void STORMAPI SStrDestroy() {
 }
 
-// VERIFY: 0bb00853 manual
-// OFFSET: 0x0076FA50
 int64_t STORMAPI SStrToInt64(const char* string) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -1089,15 +1006,12 @@ int64_t STORMAPI SStrToInt64(const char* string) {
     return negative ? -result : result;
 }
 
-// INLINED: [0x0076FB9E->0x0076FBB6]
 static void CheckInitialized() {
     if (!s_initialized) {
         SStrInitialize();
     }
 }
 
-// VERIFY: 5ad58df0 manual
-// OFFSET: 0x0076FB80
 float STORMAPI SStrToFloat(const char* string) {
     if (!string) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);

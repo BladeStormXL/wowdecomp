@@ -8,8 +8,6 @@ HolidayNamesRec::HolidayNamesRec() {
 HolidayNamesRec::~HolidayNamesRec() {
 }
 
-// VERIFY: 97df3946 auto
-// OFFSET: 0x008B00D0
 const char* HolidayNamesRec::GetFilename() {
     return "DBFilesClient\\HolidayNames.dbc";
 }

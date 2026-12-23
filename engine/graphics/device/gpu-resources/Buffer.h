@@ -8,10 +8,10 @@
 
 class VertexBufDesc {
     public:
-    /* 0000 */ CGxVertexAttrib* attribs;
-    /* 0004 */ uint32_t attribCount;
-    /* 0008 */ uint32_t size;
-    /* 000C */ uint32_t mask;
+    CGxVertexAttrib* attribs;
+    uint32_t attribCount;
+    uint32_t size;
+    uint32_t mask;
 };
 
 namespace Buffer {

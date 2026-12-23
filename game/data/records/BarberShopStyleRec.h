@@ -19,14 +19,14 @@ enum BARBER_SHOP_STYLE_TYPE : int32_t {
 
 class BarberShopStyleRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_type; // ENUM BARBER_SHOP_STYLE_TYPE
-    /* 0008 */ const char* m_displayName;
-    /* 000C */ const char* m_description;
-    /* 0010 */ float m_costModifier;
-    /* 0014 */ int32_t m_race;
-    /* 0018 */ int32_t m_sex;
-    /* 001C */ int32_t m_data;
+    int32_t m_id;
+    int32_t m_type; // ENUM BARBER_SHOP_STYLE_TYPE
+    const char* m_displayName;
+    const char* m_description;
+    float m_costModifier;
+    int32_t m_race;
+    int32_t m_sex;
+    int32_t m_data;
 
     BarberShopStyleRec();
     ~BarberShopStyleRec();

@@ -7,8 +7,6 @@ gtNPCManaCostScalerRec::gtNPCManaCostScalerRec() {
 gtNPCManaCostScalerRec::~gtNPCManaCostScalerRec() {
 }
 
-// VERIFY: a51e1e9c auto
-// OFFSET: 0x008B0000
 const char* gtNPCManaCostScalerRec::GetFilename() {
     return "DBFilesClient\\gtNPCManaCostScaler.dbc";
 }

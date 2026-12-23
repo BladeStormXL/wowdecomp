@@ -7,14 +7,10 @@ LoadingScreensRec::LoadingScreensRec() {
 LoadingScreensRec::~LoadingScreensRec() {
 }
 
-// VERIFY: c61accdb auto
-// OFFSET: 0x008B2B10
 const char* LoadingScreensRec::GetFilename() {
     return "DBFilesClient\\LoadingScreens.dbc";
 }
 
-// VERIFY: d86dd03f manual
-// OFFSET: 0x008B2B20
 bool LoadingScreensRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
     uint32_t tempfileNameIndices[1];

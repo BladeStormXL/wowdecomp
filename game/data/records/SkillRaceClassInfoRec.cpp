@@ -7,8 +7,6 @@ SkillRaceClassInfoRec::SkillRaceClassInfoRec() {
 SkillRaceClassInfoRec::~SkillRaceClassInfoRec() {
 }
 
-// VERIFY: a651a663 auto
-// OFFSET: 0x008B6730
 const char* SkillRaceClassInfoRec::GetFilename() {
     return "DBFilesClient\\SkillRaceClassInfo.dbc";
 }

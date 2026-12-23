@@ -7,14 +7,10 @@ FileDataRec::FileDataRec() {
 FileDataRec::~FileDataRec() {
 }
 
-// VERIFY: 9f617f37 auto
-// OFFSET: 0x008AF920
 const char* FileDataRec::GetFilename() {
     return "DBFilesClient\\FileData.dbc";
 }
 
-// VERIFY: 96ff1384 auto
-// OFFSET: 0x008AF930
 bool FileDataRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempfilenameIndices[1];
     uint32_t tempfilepathIndices[1];

@@ -45,22 +45,22 @@ class CBaseManaged {
 
     private:
     friend class CDataMgr; // (inferred)
-    /* 0004 */ TSLink<CBaseManaged> m_link;
-    /* 000C */ DATA_TYPE m_dataTypeId;
+    TSLink<CBaseManaged> m_link;
+    DATA_TYPE m_dataTypeId;
 
     protected:
-    /* 000D */ uint8_t m_flags;
-    /* 0010 */ void (*m_updateFcn)(float, void*, void*);
-    /* 0014 */ void* m_updateData;
+    uint8_t m_flags;
+    void (*m_updateFcn)(float, void*, void*);
+    void* m_updateData;
 
     private:
-    /* 0018 */ float m_updatePriority;
+    float m_updatePriority;
 };
 
 template <class T>
 class TManaged : public CBaseManaged {
     public:
-    /* 001C */ T m_data;
+    T m_data;
 
     TManaged(const T& value);
     virtual void Update(float time);
@@ -79,8 +79,8 @@ class CDataMgr : public CHandleObject {
     private:
     void InsertByPriority(CBaseManaged* data);
 
-    /* 0008 */ TSFixedArray<CBaseManaged*> m_managedArray;
-    /* 0014 */ TSExplicitList<CBaseManaged, offsetof(CBaseManaged, m_link)> m_updateList;
+    TSFixedArray<CBaseManaged*> m_managedArray;
+    TSExplicitList<CBaseManaged, offsetof(CBaseManaged, m_link)> m_updateList;
 
     protected:
     void AddManaged(TManaged<C3Vector>* manage, uint32_t fieldId, uint8_t flags);
@@ -88,14 +88,11 @@ class CDataMgr : public CHandleObject {
     void AddManaged(CBaseManaged* manage, uint32_t fieldId, uint8_t flags, CBaseManaged::DATA_TYPE dataTypeId);
 };
 
-// INLINED
 template <class T>
 inline TManaged<T>::TManaged(const T& value) {
     this->m_data = value;
 }
 
-// VERIFY: 17bd52ca auto
-// OFFSET: [0x004BEB90, 0x004BF580]
 template <class T>
 inline void TManaged<T>::Set_(const T& value) {
     if (value != this->m_data) {
@@ -104,8 +101,6 @@ inline void TManaged<T>::Set_(const T& value) {
     }
 }
 
-// VERIFY: ad64dcf0 auto
-// OFFSET: [0x004BF410, 0x004BF4B0]
 template <class T>
 inline void TManaged<T>::Update(float time) {
     if (this->m_updateFcn) {
@@ -117,8 +112,6 @@ inline void TManaged<T>::Update(float time) {
     this->m_flags &= ~CBaseManaged::REQUIRESUPDATE;
 }
 
-// VERIFY: f9cfcece auto
-// OFFSET: [0x004BF450, 0x004BF5D0]
 template <class T>
 inline void TManaged<T>::Validate(float time) {
     if (this->m_updateFcn) {

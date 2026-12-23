@@ -15,24 +15,17 @@
 #include "game/entities/players/Player.h"
 #include "game/network/client-services/ClientServices.h"
 
-// STATIC: 0x00BEB9A0
 WOWGUID CGBankInfo::m_banker;
 
-// VERIFY: 2510a390 auto
-// OFFSET: 0x0057B8B0
 static int32_t BankUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     FrameScript_SignalEvent(SCRIPT_EVENT_PLAYERBANKBAGSLOTS_CHANGED, nullptr);
     return 1;
 }
 
-// VERIFY: e46cf018 auto
-// OFFSET: 0x0057BA60
 void CGBankInfo::EnterWorld() {
     ClntObjMgrSetObjMirrorHandler(ClntObjMgrGetActivePlayer(), ID_PLAYER, 0x1A, 1, BankUpdateHandler, nullptr, HANDLER_PRIORITY_NORMAL, 0);
 }
 
-// VERIFY: 082418b8 auto
-// OFFSET: 0x0057B8D0
 void CGBankInfo::SetBanker(const WOWGUID& banker) {
     if (banker) {
         CGGameUI::SetInteractTarget(banker);
@@ -46,14 +39,10 @@ void CGBankInfo::SetBanker(const WOWGUID& banker) {
     CGBankInfo::m_banker = WOWGUID();
 }
 
-// VERIFY: adbb2d02 auto
-// OFFSET: 0x0057BA90
 void CGBankInfo::LeaveWorld() {
     ClntObjMgrUnsetObjMirrorHandler(ClntObjMgrGetActivePlayer(), ID_PLAYER, 0x1A, BankUpdateHandler, nullptr);
 }
 
-// VERIFY: 5ee8d6b2 manual
-// OFFSET: 0x0057B940
 static int32_t Script_BankButtonIDToInvSlotID(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: BankButtonIDToInvSlotID(buttonID)");
@@ -73,8 +62,6 @@ static int32_t Script_BankButtonIDToInvSlotID(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3ad30a07 manual
-// OFFSET: 0x0057BAB0
 static int32_t Script_GetNumBankSlots(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     int32_t slots = player ? player->m_player->numBankSlots : 0;
@@ -89,8 +76,6 @@ static int32_t Script_GetNumBankSlots(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 93072092 manual
-// OFFSET: 0x0057BB30
 static int32_t Script_GetBankSlotCost(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     const BankBagSlotPricesRec* rec;
@@ -106,16 +91,12 @@ static int32_t Script_GetBankSlotCost(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0c83382f auto
-// OFFSET: 0x0057B9C0
 static int32_t Script_CloseBankFrame(lua_State* L) {
     WOWGUID none = WOWGUID();
     CGBankInfo::SetBanker(none);
     return 0;
 }
 
-// VERIFY: a2ef1f87 manual
-// OFFSET: 0x0057BA30
 static uint32_t GetBankSlotCost(int32_t slot) {
     BankBagSlotPricesRec* rec = g_bankBagSlotPricesDB.GetRecord(slot);
 
@@ -126,8 +107,6 @@ static uint32_t GetBankSlotCost(int32_t slot) {
     return 0;
 }
 
-// VERIFY: 3176635c manual
-// OFFSET: 0x0057BBC0
 static int32_t Script_PurchaseSlot(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -150,7 +129,6 @@ static int32_t Script_PurchaseSlot(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACEB7C
 static FrameScript_Method s_ScriptFunctions[] = {
     { "BankButtonIDToInvSlotID", &Script_BankButtonIDToInvSlotID },
     { "GetNumBankSlots", &Script_GetNumBankSlots },
@@ -159,16 +137,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "CloseBankFrame", &Script_CloseBankFrame },
 };
 
-// VERIFY: 221cb74e auto
-// OFFSET: 0x0057B9E0
 void BankRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 73ed23b9 auto
-// OFFSET: 0x0057BA10
 void BankUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

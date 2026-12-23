@@ -25,16 +25,12 @@
 #include "engine/ui/animations/CSimpleControlPoint.h"
 #include "engine/math/C2Vector.h"
 
-// STATIC: 0x00AC19D8
 int32_t CSimpleAnim::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00B499F8
 int32_t CSimpleAnim::s_objectType;
 
-// STATIC: 0x00AC138C
 const char* const CSimpleAnim::s_objectTypeName = "Animation";
 
-// INLINED
 int32_t CSimpleAnim::GetObjectType() {
     if (!CSimpleAnim::s_objectType) {
         CSimpleAnim::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -43,21 +39,16 @@ int32_t CSimpleAnim::GetObjectType() {
     return CSimpleAnim::s_objectType;
 }
 
-// INLINED
 CSimpleAnimSCurveSmoother::CSimpleAnimSCurveSmoother() {
     this->m_in = 0.0f;
     this->m_out = 0.0f;
 }
 
-// VERIFY: 3f4699a8 auto
-// OFFSET: 0x00497B40
 void CSimpleAnimSCurveSmoother::SetWeights(float in, float out) {
     this->m_in = in < 0.0f ? 0.0f : (in < 1.0f ? in : 1.0f);
     this->m_out = out < 0.0f ? 0.0f : (out < 1.0f ? out : 1.0f);
 }
 
-// VERIFY: b5774e69 manual
-// OFFSET: 0x00497BA0
 float CSimpleAnimSCurveSmoother::GetSmoothProgress(float progress) {
     if (fabsf(this->m_in) >= 0.001f && fabsf(this->m_out) >= 0.001f) {
         return 0.5f - cosf(progress * PI) * 0.5f;
@@ -74,8 +65,6 @@ float CSimpleAnimSCurveSmoother::GetSmoothProgress(float progress) {
     return progress;
 }
 
-// VERIFY: 4fccd14d auto
-// OFFSET: 0x00497500
 FrameScript_Object::ScriptIx* CSimpleAnim::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
     FrameScript_Object::ScriptIx* script = this->FrameScript_Object::GetScriptByName(name, data);
 
@@ -112,8 +101,6 @@ FrameScript_Object::ScriptIx* CSimpleAnim::GetScriptByName(const char* name, Fra
     return nullptr;
 }
 
-// VERIFY: c5c3a1e6 auto
-// OFFSET: 0x004975F0
 void CSimpleAnim::GetScriptTime(lua_State* L, double* time, uint32_t* calls) {
     this->FrameScript_Object::GetScriptTime(L, this->m_onLoad, time, calls);
     this->FrameScript_Object::GetScriptTime(L, this->m_onPlay, time, calls);
@@ -123,14 +110,10 @@ void CSimpleAnim::GetScriptTime(lua_State* L, double* time, uint32_t* calls) {
     this->FrameScript_Object::GetScriptTime(L, this->m_onUpdate, time, calls);
 }
 
-// VERIFY: 0365b691 auto
-// OFFSET: 0x00497670
 void CSimpleAnim::SetSmoothProgress(float progress) {
     this->m_smoothProgress = progress;
 }
 
-// VERIFY: 64ce95af manual
-// OFFSET: 0x00497680
 void CSimpleAnim::SetMaxFramerate(float framerate) {
     if (framerate > 0.0001f) {
         this->m_maxFramerate = framerate;
@@ -141,8 +124,6 @@ void CSimpleAnim::SetMaxFramerate(float framerate) {
     }
 }
 
-// VERIFY: 59850deb auto
-// OFFSET: 0x004976C0
 bool CSimpleAnim::GetSmoothing(float& in, float& out) {
     if (this->m_smoother) {
         in = this->m_smoother->m_in;
@@ -155,8 +136,6 @@ bool CSimpleAnim::GetSmoothing(float& in, float& out) {
     return false;
 }
 
-// VERIFY: 78802c25 auto
-// OFFSET: 0x00497AC0
 void CSimpleAnim::RunOnUpdateScript(float elapsedSec) {
     STORM_ASSERT(!(m_flags & SIMPLEANIM_FLAG_IS_LOADING));
     if (this->m_onUpdate.m_luaRef) {
@@ -166,8 +145,6 @@ void CSimpleAnim::RunOnUpdateScript(float elapsedSec) {
     }
 }
 
-// VERIFY: 661dd21d manual
-// OFFSET: 0x00497C30
 void CSimpleAnim::LoadXML_Scripts(XMLNode* node, CStatus* status) {
     lua_State* L = FrameScript_GetContext();
 
@@ -223,16 +200,12 @@ void CSimpleAnim::LoadXML_Scripts(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: eb02a39f manual
-// OFFSET: 0x00497E40
 void CSimpleAnim::PostLoadXML(XMLNode* node, CStatus* status) {
     this->m_flags ^= ANIM_FLAGS::SIMPLEANIM_FLAG_IS_LOADING;
 
     this->RunOnLoadScript();
 }
 
-// VERIFY: 25606c0d auto
-// OFFSET: 0x00497E60
 void CSimpleAnim::Pause() {
     this->m_group->Pause();
 
@@ -246,8 +219,6 @@ void CSimpleAnim::Pause() {
     }
 }
 
-// VERIFY: a55e865d manual
-// OFFSET: 0x00497E90
 bool CSimpleAnim::IsDelaying() {
     if (this->m_progressWithDelay <= 0.0f || this->m_progressWithDelay >= 1.0f) {
         return false;
@@ -280,8 +251,6 @@ bool CSimpleAnim::IsDelaying() {
     return total > this->m_elapsed;
 }
 
-// VERIFY: 792cca8f manual
-// OFFSET: 0x00497F30
 void CSimpleAnim::SetSmoothing(float in, float out) {
     if ((in > 0.0f && in <= 1.0f) || (out > 0.0f && out <= 1.0f)) {
         if (!this->m_smoother) {
@@ -295,14 +264,10 @@ void CSimpleAnim::SetSmoothing(float in, float out) {
     }
 }
 
-// VERIFY: 5bb9c1f7 auto
-// OFFSET: 0x00497FE0
 CScriptRegion* CSimpleAnim::GetRegionParent() {
     return this->m_group ? this->m_group->m_region : nullptr;
 }
 
-// VERIFY: 23c1384f manual
-// OFFSET: 0x004985F0
 float CSimpleAnim::UpdateProgress(float elapsedSec) {
     float prevElapsed = this->m_elapsed;
     this->m_elapsed += elapsedSec;
@@ -353,38 +318,26 @@ float CSimpleAnim::UpdateProgress(float elapsedSec) {
     return elapsed - prevElapsed;
 }
 
-// VERIFY: 2d79de85 manual
-// OFFSET: [0x00498C10, 0x00499780]
 CSimpleAnim::~CSimpleAnim() {
     delete this->m_smoother;
 }
 
-// VERIFY: 0e40cb2a auto
-// OFFSET: 0x00498CB0
 bool CSimpleAnim::IsA(int32_t type) {
     return type == CSimpleAnim::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 0489e386 auto
-// OFFSET: 0x00498CE0
 bool CSimpleAnim::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleAnim::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CScriptObject::s_objectTypeName, STORM_MAX_STR);
 }
 
-// VERIFY: 80ff8422 auto
-// OFFSET: 0x00498D30
 const char* CSimpleAnim::GetObjectTypeName() {
     return CSimpleAnim::s_objectTypeName;
 }
 
-// VERIFY: a447b9f3 auto
-// OFFSET: 0x00498D40
 int32_t CSimpleAnim::GetScriptMetaTable() {
     return CSimpleAnim::s_metatable;
 }
 
-// VERIFY: 22da5b2a auto
-// OFFSET: 0x00498D50
 bool CSimpleAnim::OnUpdate(float elapsedSec, float& consumed) {
     consumed = 0.0f;
 
@@ -418,8 +371,6 @@ bool CSimpleAnim::OnUpdate(float elapsedSec, float& consumed) {
     return true;
 }
 
-// VERIFY: a66c18b2 manual
-// OFFSET: 0x00499BB0
 CSimpleAnim::CSimpleAnim(CSimpleAnimGroup* group) {
     this->m_group = nullptr;
     this->unused_002C = 0;
@@ -444,8 +395,6 @@ CSimpleAnim::CSimpleAnim(CSimpleAnimGroup* group) {
     }
 }
 
-// VERIFY: 9f5ca4be auto
-// OFFSET: 0x0049AD80
 bool CSimpleAnim::Play() {
     if (!this->m_group->Play()) {
         return false;
@@ -467,8 +416,6 @@ bool CSimpleAnim::Play() {
     return true;
 }
 
-// VERIFY: f1643e49 manual
-// OFFSET: 0x0049ADC0
 void CSimpleAnim::Stop(bool requested) {
     if (!this->m_playState) {
         return;
@@ -490,8 +437,6 @@ void CSimpleAnim::Stop(bool requested) {
     this->m_group->NotifyAnimStopped(this);
 }
 
-// VERIFY: 08dbcc72 auto
-// OFFSET: 0x0049AE20
 void CSimpleAnim::SetStartDelay(float delay, bool notify) {
     this->m_startDelay = delay;
 
@@ -504,8 +449,6 @@ void CSimpleAnim::SetStartDelay(float delay, bool notify) {
     }
 }
 
-// VERIFY: 5ce1823c auto
-// OFFSET: 0x0049AE60
 void CSimpleAnim::SetEndDelay(float delay, bool notify) {
     this->m_endDelay = delay;
 
@@ -518,8 +461,6 @@ void CSimpleAnim::SetEndDelay(float delay, bool notify) {
     }
 }
 
-// VERIFY: f06d0373 auto
-// OFFSET: 0x0049AEA0
 void CSimpleAnim::SetDuration(float duration, bool notify) {
     this->m_duration = duration;
 
@@ -528,8 +469,6 @@ void CSimpleAnim::SetDuration(float duration, bool notify) {
     }
 }
 
-// VERIFY: ebd63269 auto
-// OFFSET: 0x0049AEC0
 void CSimpleAnim::SetOrder(int32_t order, bool notify, bool wrap) {
     int32_t oldOrder = this->m_order;
 
@@ -544,8 +483,6 @@ void CSimpleAnim::SetOrder(int32_t order, bool notify, bool wrap) {
     }
 }
 
-// VERIFY: e53e8fe4 manual
-// OFFSET: 0x0049B810
 void CSimpleAnim::LoadXML(XMLNode* node, CStatus* status) {
     this->m_flags |= ANIM_FLAGS::SIMPLEANIM_FLAG_IS_LOADING;
 
@@ -652,8 +589,6 @@ void CSimpleAnim::LoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: 47ca2bcf auto
-// OFFSET: 0x0049C6C0
 bool CSimpleAnim::ChangeParent(CSimpleAnimGroup* group) {
     if (!group || this->m_group == group) {
         return false;
@@ -671,32 +606,22 @@ bool CSimpleAnim::ChangeParent(CSimpleAnimGroup* group) {
     return true;
 }
 
-// VERIFY: f0d68712 auto
-// OFFSET: 0x00632050
 void CSimpleAnim::Apply(float progress) {
 }
 
-// VERIFY: 257ae09c auto
-// OFFSET: 0x00632050
 void CSimpleAnim::ApplyInverse(float progress) {
 }
 
-// VERIFY: 3234216c auto
-// OFFSET: 0x004383C0
 CScriptObject* CSimpleAnim::GetScriptObjectParent() {
     return this->m_group;
 }
 
-// STATIC: 0x00AC1AB0
 int32_t CSimpleAlphaAnim::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00B499E0
 int32_t CSimpleAlphaAnim::s_objectType;
 
-// STATIC: 0x00AC13A4
 const char* CSimpleAlphaAnim::s_objectTypeName = "Alpha";
 
-// INLINED
 int32_t CSimpleAlphaAnim::GetObjectType() {
     if (!CSimpleAlphaAnim::s_objectType) {
         CSimpleAlphaAnim::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -705,45 +630,31 @@ int32_t CSimpleAlphaAnim::GetObjectType() {
     return CSimpleAlphaAnim::s_objectType;
 }
 
-// VERIFY: 5e0d6557 auto
-// OFFSET: 0x00499670
 bool CSimpleAlphaAnim::IsA(int32_t type) {
     return type == CSimpleAlphaAnim::s_objectType || type == CSimpleAnim::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: b32b8c67 auto
-// OFFSET: 0x004996A0
 bool CSimpleAlphaAnim::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleAlphaAnim::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CSimpleAnim::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CScriptObject::s_objectTypeName, STORM_MAX_STR);
 }
 
-// VERIFY: 76fd86c5 auto
-// OFFSET: 0x00499700
 const char* CSimpleAlphaAnim::GetObjectTypeName() {
     return CSimpleAlphaAnim::s_objectTypeName;
 }
 
-// VERIFY: c0bf94aa auto
-// OFFSET: 0x00499710
 int32_t CSimpleAlphaAnim::GetScriptMetaTable() {
     return CSimpleAlphaAnim::s_metatable;
 }
 
-// VERIFY: c8bcaede auto
-// OFFSET: 0x00497700
 void CSimpleAlphaAnim::ApplyInverse(float progress) {
     this->Apply(-progress);
 }
 
-// VERIFY: 41369f46 auto
-// OFFSET: 0x004982E0
 void CSimpleAlphaAnim::SetChange(float change) {
     float value = change < -1.0f ? -1.0f : (change >= 1.0f ? 1.0f : change);
     this->m_change = static_cast<int16_t>(value * 255.0f);
 }
 
-// VERIFY: edf73845 manual
-// OFFSET: 0x00498330
 void CSimpleAlphaAnim::Apply(float progress) {
     CScriptRegion* region = this->GetRegionParent();
 
@@ -752,19 +663,13 @@ void CSimpleAlphaAnim::Apply(float progress) {
     }
 }
 
-// VERIFY: 3fbc954e manual
-// OFFSET: 0x004999F0
 CSimpleAlphaAnim::~CSimpleAlphaAnim() {
 }
 
-// VERIFY: dfb32dfa auto
-// OFFSET: 0x00499E80
 CSimpleAlphaAnim::CSimpleAlphaAnim(CSimpleAnimGroup* group) : CSimpleAnim(group) {
     this->m_change = 0;
 }
 
-// VERIFY: 178448cd auto
-// OFFSET: 0x0049C170
 void CSimpleAlphaAnim::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleAnim::LoadXML(node, status);
 
@@ -793,17 +698,12 @@ void CSimpleAlphaAnim::LoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// STATIC: 0x00AC1AB4
 int32_t CSimpleAnimGroup::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00B499DC
 int32_t CSimpleAnimGroup::s_objectType;
 
-// STATIC: 0x00AC13A8
 const char* const CSimpleAnimGroup::s_objectTypeName = "AnimationGroup";
 
-// VERIFY: eed0442b auto
-// OFFSET: 0x004A4F20
 int32_t CSimpleAnimGroup::GetObjectType() {
     if (!CSimpleAnimGroup::s_objectType) {
         CSimpleAnimGroup::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -812,8 +712,6 @@ int32_t CSimpleAnimGroup::GetObjectType() {
     return CSimpleAnimGroup::s_objectType;
 }
 
-// VERIFY: 3587a1ad auto
-// OFFSET: 0x00497770
 void CSimpleAnimGroup::PreLoadXML(XMLNode* node, CStatus* status) {
     this->m_flags |= GROUP_FLAGS::SIMPLEANIMGROUP_FLAG_IS_LOADING;
 
@@ -824,8 +722,6 @@ void CSimpleAnimGroup::PreLoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: 01e00f9f auto
-// OFFSET: 0x004977B0
 void CSimpleAnimGroup::LoadXML_Anim(XMLNode* node, CStatus* status, CSimpleAnim* anim) {
     if (!anim) {
         return;
@@ -842,8 +738,6 @@ void CSimpleAnimGroup::LoadXML_Anim(XMLNode* node, CStatus* status, CSimpleAnim*
     anim->LoadXML(node, status);
 }
 
-// VERIFY: 3cf751ed auto
-// OFFSET: 0x00497800
 FrameScript_Object::ScriptIx* CSimpleAnimGroup::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
     FrameScript_Object::ScriptIx* script = this->FrameScript_Object::GetScriptByName(name, data);
 
@@ -886,8 +780,6 @@ FrameScript_Object::ScriptIx* CSimpleAnimGroup::GetScriptByName(const char* name
     return nullptr;
 }
 
-// VERIFY: 9f97796a manual
-// OFFSET: 0x00497920
 bool CSimpleAnimGroup::IsDone() {
     if (this->m_duration <= 0.0001f) {
         return true;
@@ -904,8 +796,6 @@ bool CSimpleAnimGroup::IsDone() {
     return this->m_progress >= 1.0f;
 }
 
-// VERIFY: 6762d495 auto
-// OFFSET: 0x00497B00
 void CSimpleAnimGroup::RunOnUpdateScript(float elapsedSec) {
     STORM_ASSERT(!(m_flags & SIMPLEANIMGROUP_FLAG_IS_LOADING));
     if (this->m_onUpdate.m_luaRef) {
@@ -915,8 +805,6 @@ void CSimpleAnimGroup::RunOnUpdateScript(float elapsedSec) {
     }
 }
 
-// VERIFY: 8423b91b manual
-// OFFSET: 0x00498370
 void CSimpleAnimGroup::LoadXML_Scripts(XMLNode* node, CStatus* status) {
     lua_State* L = FrameScript_GetContext();
 
@@ -972,16 +860,12 @@ void CSimpleAnimGroup::LoadXML_Scripts(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: 606632db auto
-// OFFSET: 0x00498580
 void CSimpleAnimGroup::Finish() {
     if (!this->IsDone() && this->m_loopState) {
         this->m_flags |= GROUP_FLAGS::FLAG_FINISH_REQUESTED;
     }
 }
 
-// VERIFY: 2facc1a9 manual
-// OFFSET: 0x004985A0
 void CSimpleAnimGroup::SetInitialOffset(const C2Vector& offset) {
     if (offset.y * offset.y + offset.x * offset.x <= 0.00000023841858f) {
         this->m_initialOffset.x = 0.0f;
@@ -991,8 +875,6 @@ void CSimpleAnimGroup::SetInitialOffset(const C2Vector& offset) {
     }
 }
 
-// VERIFY: 0aa25956 manual
-// OFFSET: 0x00498A40
 int32_t CSimpleAnimGroup::GetMaxAnimOrder() {
     if (!this->m_animLists.Count()) {
         return -1;
@@ -1001,8 +883,6 @@ int32_t CSimpleAnimGroup::GetMaxAnimOrder() {
     return this->m_animLists[this->m_animLists.Count() - 1]->Head()->m_anim->m_order;
 }
 
-// VERIFY: 8a3f8fbc manual
-// OFFSET: 0x00498A70
 TSList<SIMPLEANIMNODE, TSGetLink<SIMPLEANIMNODE> >* CSimpleAnimGroup::FindAnimList(int32_t order) {
     if (order == -1) {
         return nullptr;
@@ -1031,8 +911,6 @@ TSList<SIMPLEANIMNODE, TSGetLink<SIMPLEANIMNODE> >* CSimpleAnimGroup::FindAnimLi
     return nullptr;
 }
 
-// VERIFY: 5b9eb9c0 manual
-// OFFSET: 0x00499720
 bool CSimpleAnimGroup::HasAnimOfType(int32_t type) {
     for (CSimpleAnim* anim = this->m_animations.Head(); anim; anim = this->m_animations.Next(anim)) {
         if (anim->IsA(type)) {
@@ -1043,8 +921,6 @@ bool CSimpleAnimGroup::HasAnimOfType(int32_t type) {
     return false;
 }
 
-// VERIFY: 52299f12 manual
-// OFFSET: 0x00499A20
 TSList<SIMPLEANIMNODE, TSGetLink<SIMPLEANIMNODE> >* CSimpleAnimGroup::RegisterAnimList(int32_t order) {
     if (order == -1) {
         return nullptr;
@@ -1101,8 +977,6 @@ TSList<SIMPLEANIMNODE, TSGetLink<SIMPLEANIMNODE> >* CSimpleAnimGroup::RegisterAn
     return this->m_animLists[index];
 }
 
-// VERIFY: 66e7b230 manual
-// OFFSET: 0x00499EB0
 CSimpleAnimGroup::CSimpleAnimGroup(CScriptRegion* owner) {
     this->m_region = nullptr;
     this->m_flags = GROUP_FLAGS::FLAG_NONE;
@@ -1122,38 +996,26 @@ CSimpleAnimGroup::CSimpleAnimGroup(CScriptRegion* owner) {
     this->m_animLists.Clear();
 }
 
-// VERIFY: 256df9c1 auto
-// OFFSET: 0x00499FB0
 CScriptObject* CSimpleAnimGroup::GetScriptObjectParent() {
     return this->m_region;
 }
 
-// VERIFY: 43ebb9ad auto
-// OFFSET: 0x00499FC0
 bool CSimpleAnimGroup::IsA(int32_t type) {
     return type == CSimpleAnimGroup::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 66a44196 auto
-// OFFSET: 0x00499FF0
 bool CSimpleAnimGroup::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleAnimGroup::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CScriptObject::s_objectTypeName, STORM_MAX_STR);
 }
 
-// VERIFY: dc9c3f61 auto
-// OFFSET: 0x0049A040
 const char* CSimpleAnimGroup::GetObjectTypeName() {
     return CSimpleAnimGroup::s_objectTypeName;
 }
 
-// VERIFY: c5ac6209 auto
-// OFFSET: 0x0049A050
 int32_t CSimpleAnimGroup::GetScriptMetaTable() {
     return CSimpleAnimGroup::s_metatable;
 }
 
-// VERIFY: aa705a15 manual
-// OFFSET: 0x0049A060
 void CSimpleAnimGroup::LoadXML(XMLNode* node, CStatus* status) {
     this->m_flags |= GROUP_FLAGS::SIMPLEANIMGROUP_FLAG_IS_LOADING;
 
@@ -1270,8 +1132,6 @@ void CSimpleAnimGroup::LoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: 215d7926 manual
-// OFFSET: 0x0049A580
 bool CSimpleAnimGroup::AddAnimListNode(TSList<SIMPLEANIMNODE, TSGetLink<SIMPLEANIMNODE> >* list, CSimpleAnim* anim) {
     if (!list) {
         return false;
@@ -1287,8 +1147,6 @@ bool CSimpleAnimGroup::AddAnimListNode(TSList<SIMPLEANIMNODE, TSGetLink<SIMPLEAN
     return true;
 }
 
-// VERIFY: 7d4527a6 manual
-// OFFSET: [0x0049A700, 0x0049B0C0]
 CSimpleAnimGroup::~CSimpleAnimGroup() {
     for (uint32_t i = 0; i < this->m_animLists.Count(); i++) {
         this->m_animLists[i]->Clear();
@@ -1299,8 +1157,6 @@ CSimpleAnimGroup::~CSimpleAnimGroup() {
     this->m_animations.Clear();
 }
 
-// VERIFY: 107e34e8 manual
-// OFFSET: 0x0049A8F0
 bool CSimpleAnimGroup::Play() {
     if (!this->m_animations.Head()) {
         return false;
@@ -1369,8 +1225,6 @@ bool CSimpleAnimGroup::Play() {
     return true;
 }
 
-// VERIFY: c6353ca3 manual
-// OFFSET: 0x0049AAB0
 void CSimpleAnimGroup::Pause() {
     if (!this->m_loopState || (this->m_flags & GROUP_FLAGS::FLAG_PAUSED)) {
         return;
@@ -1390,8 +1244,6 @@ void CSimpleAnimGroup::Pause() {
     }
 }
 
-// VERIFY: 2adddbf0 manual
-// OFFSET: 0x0049AB60
 bool CSimpleAnimGroup::NotifyAnimStopped(CSimpleAnim* anim) {
     if (!this->m_loopState || (this->m_flags & GROUP_FLAGS::FLAG_STOPPING)) {
         return false;
@@ -1431,8 +1283,6 @@ bool CSimpleAnimGroup::NotifyAnimStopped(CSimpleAnim* anim) {
     return true;
 }
 
-// VERIFY: 3590efcc manual
-// OFFSET: 0x0049AC80
 void CSimpleAnimGroup::ComputeDuration() {
     this->m_duration = 0.0f;
 
@@ -1453,8 +1303,6 @@ void CSimpleAnimGroup::ComputeDuration() {
     }
 }
 
-// VERIFY: ff60489b auto
-// OFFSET: 0x0049ACF0
 void CSimpleAnimGroup::NotifyAnimAdded(CSimpleAnim* anim) {
     if (!anim) {
         return;
@@ -1465,8 +1313,6 @@ void CSimpleAnimGroup::NotifyAnimAdded(CSimpleAnim* anim) {
     }
 }
 
-// VERIFY: 0fe08e97 auto
-// OFFSET: 0x0049AD30
 void CSimpleAnimGroup::NotifyOrderChanged(CSimpleAnim* anim, int32_t oldOrder) {
     STORM_ASSERT_RECOVERABLE(anim);
 
@@ -1481,8 +1327,6 @@ void CSimpleAnimGroup::NotifyOrderChanged(CSimpleAnim* anim, int32_t oldOrder) {
     }
 }
 
-// VERIFY: 249d80ec manual
-// OFFSET: 0x0049B0F0
 void CSimpleAnimGroup::Stop(bool requested) {
     if (!this->m_loopState || (this->m_flags & GROUP_FLAGS::FLAG_STOPPING)) {
         return;
@@ -1512,8 +1356,6 @@ void CSimpleAnimGroup::Stop(bool requested) {
     this->m_currentOrder = -1;
 }
 
-// VERIFY: ea4a0d4f manual
-// OFFSET: 0x0049B1C0
 void CSimpleAnimGroup::SortAnimations() {
     this->Stop(false);
 
@@ -1578,8 +1420,6 @@ void CSimpleAnimGroup::SortAnimations() {
     }
 }
 
-// VERIFY: bc9ea864 manual
-// OFFSET: 0x0049B470
 void CSimpleAnimGroup::AdvanceLoopState(float elapsedSec, float remaining) {
     int32_t count = this->m_animLists.Count();
     bool reverse = this->m_loopState == ANIM_LOOPSTATE_REVERSE;
@@ -1683,8 +1523,6 @@ void CSimpleAnimGroup::AdvanceLoopState(float elapsedSec, float remaining) {
     }
 }
 
-// VERIFY: e5ae4d1d manual
-// OFFSET: 0x0049B7B0
 bool CSimpleAnimGroup::RemoveAnimListNode(TSList<SIMPLEANIMNODE, TSGetLink<SIMPLEANIMNODE> >* list, CSimpleAnim* anim) {
     if (!list) {
         return false;
@@ -1705,8 +1543,6 @@ bool CSimpleAnimGroup::RemoveAnimListNode(TSList<SIMPLEANIMNODE, TSGetLink<SIMPL
     return false;
 }
 
-// VERIFY: b559c4d7 manual
-// OFFSET: 0x0049C2A0
 void CSimpleAnimGroup::PostLoadXML(XMLNode* node, CStatus* status) {
     this->m_flags ^= GROUP_FLAGS::SIMPLEANIMGROUP_FLAG_IS_LOADING;
 
@@ -1723,8 +1559,6 @@ void CSimpleAnimGroup::PostLoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: 9f86e9ee auto
-// OFFSET: 0x0049C310
 void CSimpleAnimGroup::NotifyAnimRemoved(CSimpleAnim* anim) {
     if (!anim) {
         return;
@@ -1735,8 +1569,6 @@ void CSimpleAnimGroup::NotifyAnimRemoved(CSimpleAnim* anim) {
     }
 }
 
-// VERIFY: 58c2cc26 manual
-// OFFSET: 0x0049C350
 void CSimpleAnimGroup::DoGroupUpdateWork(float elapsedSec) {
     bool reverse = this->m_loopState == ANIM_LOOPSTATE_REVERSE;
 
@@ -1836,8 +1668,6 @@ void CSimpleAnimGroup::DoGroupUpdateWork(float elapsedSec) {
     }
 }
 
-// VERIFY: c8a40b9b auto
-// OFFSET: 0x0049C760
 bool CSimpleAnimGroup::OnUpdate(float elapsedSec) {
     if (this->IsDone() || !this->m_loopState) {
         return true;
@@ -1853,16 +1683,12 @@ bool CSimpleAnimGroup::OnUpdate(float elapsedSec) {
     return false;
 }
 
-// STATIC: 0x00AC1A70
 int32_t CSimpleControlPoint::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00B499E8
 int32_t CSimpleControlPoint::s_objectType;
 
-// STATIC: 0x00AC139C
 const char* CSimpleControlPoint::s_objectTypeName = "ControlPoint";
 
-// INLINED
 int32_t CSimpleControlPoint::GetObjectType() {
     if (!CSimpleControlPoint::s_objectType) {
         CSimpleControlPoint::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -1871,32 +1697,22 @@ int32_t CSimpleControlPoint::GetObjectType() {
     return CSimpleControlPoint::s_objectType;
 }
 
-// VERIFY: 387d7ed2 auto
-// OFFSET: 0x00498740
 bool CSimpleControlPoint::IsA(int32_t type) {
     return type == CSimpleControlPoint::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: c865c60a auto
-// OFFSET: 0x00498770
 bool CSimpleControlPoint::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleControlPoint::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CScriptObject::s_objectTypeName, STORM_MAX_STR);
 }
 
-// VERIFY: 70589995 auto
-// OFFSET: 0x004987C0
 const char* CSimpleControlPoint::GetObjectTypeName() {
     return CSimpleControlPoint::s_objectTypeName;
 }
 
-// VERIFY: 70e114c4 auto
-// OFFSET: 0x004987D0
 int32_t CSimpleControlPoint::GetScriptMetaTable() {
     return CSimpleControlPoint::s_metatable;
 }
 
-// VERIFY: 78d7041d manual
-// OFFSET: 0x004981F0
 void CSimpleControlPoint::SetOffset(const C2Vector& offset) {
     if (offset.y * offset.y + offset.x * offset.x <= 0.00000023841858f) {
         this->m_offset.x = 0.0f;
@@ -1906,8 +1722,6 @@ void CSimpleControlPoint::SetOffset(const C2Vector& offset) {
     }
 }
 
-// VERIFY: 8eedb9e3 auto
-// OFFSET: 0x004987E0
 void CSimpleControlPoint::LoadXML(XMLNode* node, CStatus* status) {
     const char* inherits = node->GetAttributeByName("inherits");
 
@@ -1963,13 +1777,9 @@ void CSimpleControlPoint::LoadXML(XMLNode* node, CStatus* status) {
     this->SetOffset(offset);
 }
 
-// VERIFY: 56324fd9 manual
-// OFFSET: 0x00499020
 CSimpleControlPoint::~CSimpleControlPoint() {
 }
 
-// VERIFY: 5d17df01 manual
-// OFFSET: 0x00499840
 void CSimpleControlPoint::SetOrder(int32_t order, bool notify, bool wrap) {
     int32_t oldOrder = this->m_order;
 
@@ -1984,8 +1794,6 @@ void CSimpleControlPoint::SetOrder(int32_t order, bool notify, bool wrap) {
     }
 }
 
-// VERIFY: b248ed66 manual
-// OFFSET: 0x00499D00
 CSimpleControlPoint::CSimpleControlPoint(CSimplePathAnim* parent) {
     this->m_position = 0.0f;
     this->m_order = -1;
@@ -1996,8 +1804,6 @@ CSimpleControlPoint::CSimpleControlPoint(CSimplePathAnim* parent) {
     }
 }
 
-// VERIFY: f39958e7 auto
-// OFFSET: 0x0049C710
 bool CSimpleControlPoint::ChangeParent(CSimplePathAnim* parent) {
     if (!parent || this->m_parent == parent) {
         return false;
@@ -2015,23 +1821,16 @@ bool CSimpleControlPoint::ChangeParent(CSimplePathAnim* parent) {
     return true;
 }
 
-// VERIFY: 4b4593e0 auto
-// OFFSET: 0x004383C0
 CScriptObject* CSimpleControlPoint::GetScriptObjectParent() {
     return this->m_parent;
 }
 
-// STATIC: 0x00AC1A9C
 int32_t CSimplePathAnim::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00B499E4
 int32_t CSimplePathAnim::s_objectType;
 
-// STATIC: 0x00AC13A0
 const char* CSimplePathAnim::s_objectTypeName = "Path";
 
-// VERIFY: e2f2ece5 auto
-// OFFSET: 0x004A4F00
 int32_t CSimplePathAnim::GetObjectType() {
     if (!CSimplePathAnim::s_objectType) {
         CSimplePathAnim::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -2040,44 +1839,30 @@ int32_t CSimplePathAnim::GetObjectType() {
     return CSimplePathAnim::s_objectType;
 }
 
-// VERIFY: efbd8198 auto
-// OFFSET: 0x00499940
 bool CSimplePathAnim::IsA(int32_t type) {
     return type == CSimplePathAnim::s_objectType || type == CSimpleAnim::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 7c5c147c auto
-// OFFSET: 0x00499970
 bool CSimplePathAnim::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimplePathAnim::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CSimpleAnim::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CScriptObject::s_objectTypeName, STORM_MAX_STR);
 }
 
-// VERIFY: 932c67c7 auto
-// OFFSET: 0x004999D0
 const char* CSimplePathAnim::GetObjectTypeName() {
     return CSimplePathAnim::s_objectTypeName;
 }
 
-// VERIFY: 62e4eeb6 auto
-// OFFSET: 0x004999E0
 int32_t CSimplePathAnim::GetScriptMetaTable() {
     return CSimplePathAnim::s_metatable;
 }
 
-// VERIFY: 89ec7e89 auto
-// OFFSET: 0x00497700
 void CSimplePathAnim::ApplyInverse(float progress) {
     this->Apply(-progress);
 }
 
-// VERIFY: 1089655c auto
-// OFFSET: 0x00498230
 CSimpleControlPoint* CSimplePathAnim::GetControlPoint(uint32_t index) {
     return index < this->m_sortedPoints.Count() ? this->m_sortedPoints[index] : nullptr;
 }
 
-// VERIFY: e18738d7 auto
-// OFFSET: 0x00498260
 int32_t CSimplePathAnim::GetMaxControlPointOrder() {
     if (!this->m_sortedPoints.Count()) {
         return -1;
@@ -2086,8 +1871,6 @@ int32_t CSimplePathAnim::GetMaxControlPointOrder() {
     return this->m_sortedPoints[this->m_sortedPoints.Count() - 1]->m_order;
 }
 
-// VERIFY: 1feb6d37 auto
-// OFFSET: 0x00498280
 int32_t CSimplePathAnim::FindControlPoint(int32_t order) {
     if (order == -1) {
         return -1;
@@ -2114,8 +1897,6 @@ int32_t CSimplePathAnim::FindControlPoint(int32_t order) {
     return -1;
 }
 
-// VERIFY: 956681d1 manual
-// OFFSET: 0x004989B0
 void CSimplePathAnim::UpdateControlPointPositions() {
     uint32_t count = this->m_sortedPoints.Count();
 
@@ -2139,8 +1920,6 @@ void CSimplePathAnim::UpdateControlPointPositions() {
     }
 }
 
-// VERIFY: c544ae9e manual
-// OFFSET: 0x00499090
 void CSimplePathAnim::NotifyOrderChanged(CSimpleControlPoint* point) {
     STORM_ASSERT_RECOVERABLE(point);
 
@@ -2158,8 +1937,6 @@ void CSimplePathAnim::NotifyOrderChanged(CSimpleControlPoint* point) {
     this->UpdateControlPointPositions();
 }
 
-// VERIFY: 02e2d2dd manual
-// OFFSET: 0x00499140
 void CSimplePathAnim::Apply(float progress) {
     uint32_t count = this->m_sortedPoints.Count();
 
@@ -2269,8 +2046,6 @@ void CSimplePathAnim::Apply(float progress) {
     }
 }
 
-// VERIFY: 02d2723f manual
-// OFFSET: 0x00499550
 int32_t CSimplePathAnim::RegisterSplineControlPoint(CSimpleControlPoint* point) {
     int32_t count = this->m_sortedPoints.Count();
 
@@ -2311,21 +2086,15 @@ int32_t CSimplePathAnim::RegisterSplineControlPoint(CSimpleControlPoint* point) 
     return index;
 }
 
-// VERIFY: c9fbb0d2 manual
-// OFFSET: [0x004998A0, 0x00499DB0]
 CSimplePathAnim::~CSimplePathAnim() {
     this->m_sortedPoints.Clear();
     this->m_controlPoints.Clear();
 }
 
-// VERIFY: e8ce9c43 auto
-// OFFSET: 0x00499D50
 CSimplePathAnim::CSimplePathAnim(CSimpleAnimGroup* group) : CSimpleAnim(group) {
     this->m_curve = ANIM_CURVE_NONE;
 }
 
-// VERIFY: 82fe553b manual
-// OFFSET: 0x00499DE0
 void CSimplePathAnim::LoadXML_ControlPoint(XMLNode* node, CStatus* status) {
     void* mem = SMemAlloc(sizeof(CSimpleControlPoint), __FILE__, __LINE__, 0);
 
@@ -2344,8 +2113,6 @@ void CSimplePathAnim::LoadXML_ControlPoint(XMLNode* node, CStatus* status) {
     point->LoadXML(node, status);
 }
 
-// VERIFY: 5973c9b8 manual
-// OFFSET: 0x0049AF20
 void CSimplePathAnim::BuildSpline() {
     this->Stop(false);
 
@@ -2401,8 +2168,6 @@ void CSimplePathAnim::BuildSpline() {
     }
 }
 
-// VERIFY: 22838652 manual
-// OFFSET: 0x0049BF00
 void CSimplePathAnim::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleAnim::LoadXML(node, status);
 
@@ -2435,8 +2200,6 @@ void CSimplePathAnim::LoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: f10c3adc auto
-// OFFSET: 0x0049C040
 void CSimplePathAnim::PostLoadXML(XMLNode* node, CStatus* status) {
     this->m_flags ^= SIMPLEANIM_FLAG_IS_LOADING;
     this->BuildSpline();
@@ -2445,8 +2208,6 @@ void CSimplePathAnim::PostLoadXML(XMLNode* node, CStatus* status) {
     this->RunOnLoadScript();
 }
 
-// VERIFY: 6a79e6ce manual
-// OFFSET: 0x0049C070
 void CSimplePathAnim::NotifyControlPointAdded(CSimpleControlPoint* point) {
     if (!point) {
         return;
@@ -2465,8 +2226,6 @@ void CSimplePathAnim::NotifyControlPointAdded(CSimpleControlPoint* point) {
     }
 }
 
-// VERIFY: 72b6007e auto
-// OFFSET: 0x0049C140
 void CSimplePathAnim::NotifyControlPointRemoved(CSimpleControlPoint* point) {
     if (point && this->FindControlPoint(point->m_order) >= 0) {
         this->BuildSpline();
@@ -2474,16 +2233,12 @@ void CSimplePathAnim::NotifyControlPointRemoved(CSimpleControlPoint* point) {
     }
 }
 
-// STATIC: 0x00AC1A20
 int32_t CSimpleRotationAnim::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00B499F0
 int32_t CSimpleRotationAnim::s_objectType;
 
-// STATIC: 0x00AC1394
 const char* CSimpleRotationAnim::s_objectTypeName = "Rotation";
 
-// INLINED
 int32_t CSimpleRotationAnim::GetObjectType() {
     if (!CSimpleRotationAnim::s_objectType) {
         CSimpleRotationAnim::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -2492,38 +2247,26 @@ int32_t CSimpleRotationAnim::GetObjectType() {
     return CSimpleRotationAnim::s_objectType;
 }
 
-// VERIFY: 1314989f auto
-// OFFSET: 0x00498EC0
 bool CSimpleRotationAnim::IsA(int32_t type) {
     return type == CSimpleRotationAnim::s_objectType || type == CSimpleAnim::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 2bc3e3cb auto
-// OFFSET: 0x00498EF0
 bool CSimpleRotationAnim::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleRotationAnim::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CSimpleAnim::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CScriptObject::s_objectTypeName, STORM_MAX_STR);
 }
 
-// VERIFY: eb41dcd6 auto
-// OFFSET: 0x00498F50
 const char* CSimpleRotationAnim::GetObjectTypeName() {
     return CSimpleRotationAnim::s_objectTypeName;
 }
 
-// VERIFY: 3bdde5e1 auto
-// OFFSET: 0x00498F60
 int32_t CSimpleRotationAnim::GetScriptMetaTable() {
     return CSimpleRotationAnim::s_metatable;
 }
 
-// VERIFY: d7e5fa4a auto
-// OFFSET: 0x00497700
 void CSimpleRotationAnim::ApplyInverse(float progress) {
     this->Apply(-progress);
 }
 
-// VERIFY: 90201cc7 manual
-// OFFSET: 0x00498090
 void CSimpleRotationAnim::Apply(float progress) {
     CScriptRegion* region = this->GetRegionParent();
 
@@ -2532,20 +2275,14 @@ void CSimpleRotationAnim::Apply(float progress) {
     }
 }
 
-// VERIFY: 89166521 manual
-// OFFSET: 0x004997E0
 CSimpleRotationAnim::~CSimpleRotationAnim() {
 }
 
-// VERIFY: a8dd2640 auto
-// OFFSET: 0x00499C80
 CSimpleRotationAnim::CSimpleRotationAnim(CSimpleAnimGroup* group) : CSimpleAnim(group) {
     this->m_origin = FRAMEPOINT_CENTER;
     this->m_radians = 0.0f;
 }
 
-// VERIFY: 502c3f17 manual
-// OFFSET: 0x0049BC10
 void CSimpleRotationAnim::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleAnim::LoadXML(node, status);
 
@@ -2571,16 +2308,12 @@ void CSimpleRotationAnim::LoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// STATIC: 0x00AC1A44
 int32_t CSimpleScaleAnim::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00B499EC
 int32_t CSimpleScaleAnim::s_objectType;
 
-// STATIC: 0x00AC1398
 const char* CSimpleScaleAnim::s_objectTypeName = "Scale";
 
-// INLINED
 int32_t CSimpleScaleAnim::GetObjectType() {
     if (!CSimpleScaleAnim::s_objectType) {
         CSimpleScaleAnim::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -2589,46 +2322,32 @@ int32_t CSimpleScaleAnim::GetObjectType() {
     return CSimpleScaleAnim::s_objectType;
 }
 
-// VERIFY: d7142d24 auto
-// OFFSET: 0x00498F70
 bool CSimpleScaleAnim::IsA(int32_t type) {
     return type == CSimpleScaleAnim::s_objectType || type == CSimpleAnim::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 0caaa318 auto
-// OFFSET: 0x00498FA0
 bool CSimpleScaleAnim::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleScaleAnim::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CSimpleAnim::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CScriptObject::s_objectTypeName, STORM_MAX_STR);
 }
 
-// VERIFY: b62e6600 auto
-// OFFSET: 0x00499000
 const char* CSimpleScaleAnim::GetObjectTypeName() {
     return CSimpleScaleAnim::s_objectTypeName;
 }
 
-// VERIFY: f86ff650 auto
-// OFFSET: 0x00499010
 int32_t CSimpleScaleAnim::GetScriptMetaTable() {
     return CSimpleScaleAnim::s_metatable;
 }
 
-// VERIFY: 8ee7502a manual
-// OFFSET: 0x00497720
 void CSimpleScaleAnim::SetScale(const C2Vector& scale) {
     this->m_scaleChange.x = 1.0f - (scale.x >= 0.001f ? scale.x : 0.001f);
     this->m_scaleChange.y = 1.0f - (scale.y >= 0.001f ? scale.y : 0.001f);
 }
 
-// VERIFY: 34a3e181 auto
-// OFFSET: 0x004980D0
 void CSimpleScaleAnim::GetScale(C2Vector& scale) {
     scale.x = 1.0f - this->m_scaleChange.x;
     scale.y = 1.0f - this->m_scaleChange.y;
 }
 
-// VERIFY: 7583af41 manual
-// OFFSET: 0x004980F0
 void CSimpleScaleAnim::Apply(float progress) {
     CScriptRegion* region = this->GetRegionParent();
 
@@ -2640,8 +2359,6 @@ void CSimpleScaleAnim::Apply(float progress) {
     }
 }
 
-// VERIFY: a3ba9709 manual
-// OFFSET: 0x00498150
 void CSimpleScaleAnim::ApplyInverse(float progress) {
     CScriptRegion* region = this->GetRegionParent();
 
@@ -2658,19 +2375,13 @@ void CSimpleScaleAnim::ApplyInverse(float progress) {
     }
 }
 
-// VERIFY: 8433c62a manual
-// OFFSET: 0x00499810
 CSimpleScaleAnim::~CSimpleScaleAnim() {
 }
 
-// VERIFY: 9e3f32b8 auto
-// OFFSET: 0x00499CC0
 CSimpleScaleAnim::CSimpleScaleAnim(CSimpleAnimGroup* group) : CSimpleAnim(group) {
     this->m_origin = FRAMEPOINT_CENTER;
 }
 
-// VERIFY: 464c163f manual
-// OFFSET: 0x0049BD20
 void CSimpleScaleAnim::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleAnim::LoadXML(node, status);
 
@@ -2710,16 +2421,12 @@ void CSimpleScaleAnim::LoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// STATIC: 0x00AC19EC
 int32_t CSimpleTranslationAnim::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00B499F4
 int32_t CSimpleTranslationAnim::s_objectType;
 
-// STATIC: 0x00AC1390
 const char* CSimpleTranslationAnim::s_objectTypeName = "Translation";
 
-// INLINED
 int32_t CSimpleTranslationAnim::GetObjectType() {
     if (!CSimpleTranslationAnim::s_objectType) {
         CSimpleTranslationAnim::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -2728,38 +2435,26 @@ int32_t CSimpleTranslationAnim::GetObjectType() {
     return CSimpleTranslationAnim::s_objectType;
 }
 
-// VERIFY: 2d763647 auto
-// OFFSET: 0x00498E10
 bool CSimpleTranslationAnim::IsA(int32_t type) {
     return type == CSimpleTranslationAnim::s_objectType || type == CSimpleAnim::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 700dd37a auto
-// OFFSET: 0x00498E40
 bool CSimpleTranslationAnim::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleTranslationAnim::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CSimpleAnim::s_objectTypeName, STORM_MAX_STR) || !SStrCmpI(typeName, CScriptObject::s_objectTypeName, STORM_MAX_STR);
 }
 
-// VERIFY: d1d66ef7 auto
-// OFFSET: 0x00498EA0
 const char* CSimpleTranslationAnim::GetObjectTypeName() {
     return CSimpleTranslationAnim::s_objectTypeName;
 }
 
-// VERIFY: c14e6432 auto
-// OFFSET: 0x00498EB0
 int32_t CSimpleTranslationAnim::GetScriptMetaTable() {
     return CSimpleTranslationAnim::s_metatable;
 }
 
-// VERIFY: c0c727df auto
-// OFFSET: 0x00497700
 void CSimpleTranslationAnim::ApplyInverse(float progress) {
     this->Apply(-progress);
 }
 
-// VERIFY: d5cfbfce manual
-// OFFSET: 0x00497FF0
 void CSimpleTranslationAnim::SetOffset(const C2Vector& offset) {
     if (offset.y * offset.y + offset.x * offset.x <= 0.00000023841858f) {
         this->m_offset.x = 0.0f;
@@ -2769,8 +2464,6 @@ void CSimpleTranslationAnim::SetOffset(const C2Vector& offset) {
     }
 }
 
-// VERIFY: ced18174 manual
-// OFFSET: 0x00498040
 void CSimpleTranslationAnim::Apply(float progress) {
     CScriptRegion* region = this->GetRegionParent();
 
@@ -2782,18 +2475,12 @@ void CSimpleTranslationAnim::Apply(float progress) {
     }
 }
 
-// VERIFY: aedef79e manual
-// OFFSET: 0x004997B0
 CSimpleTranslationAnim::~CSimpleTranslationAnim() {
 }
 
-// VERIFY: cbd07d08 auto
-// OFFSET: 0x00499C50
 CSimpleTranslationAnim::CSimpleTranslationAnim(CSimpleAnimGroup* group) : CSimpleAnim(group) {
 }
 
-// VERIFY: cb4fa63d auto
-// OFFSET: 0x0049BB00
 void CSimpleTranslationAnim::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleAnim::LoadXML(node, status);
 

@@ -24,35 +24,25 @@
 #include "game/ui/framework/GameUI.h"
 #include "game/ui/framework/WorldFrame.h"
 
-// STATIC: 0x00ACE5EC
 static TSList<CGChatBubbleFrame> s_freeChatBubbles;
 
-// STATIC: 0x00ACE5F8
 static TSList<CGChatBubbleFrame> s_chatBubbles;
 
-// STATIC: 0x00BEAFBC
 static uint8_t s_cameraPositionValid;
 
-// STATIC: 0x00BEAFC0
 static C3Vector s_cameraPosition;
 
-// STATIC: 0x00BEAFD4
 CDataAllocator CGChatBubbleFrame::s_chatBubbleHeap(sizeof(CGChatBubbleFrame), 10);
 
-// INLINED
 void CGChatBubbleFrame::operator delete(void* ptr) {
     if (ptr) {
         CGChatBubbleFrame::s_chatBubbleHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// VERIFY: 20523c8e auto
-// OFFSET: 0x005EEB70
 void CGChatBubbleFrame::InitializeGame() {
 }
 
-// VERIFY: 8d8d616f manual
-// OFFSET: 0x0056C240
 void CGChatBubbleFrame::FadeIn() {
     if (this->m_bubbleFlags & BUBBLE_FLAGS::FLAG_FADE_IN_BLOCK_MASK) {
         return;
@@ -63,8 +53,6 @@ void CGChatBubbleFrame::FadeIn() {
     this->m_fadeStart = OsGetAsyncTimeMs() - static_cast<int32_t>(alpha * (1.0f / 255.0f) * 250.0f);
 }
 
-// VERIFY: 2c21f0ea manual
-// OFFSET: 0x0056C2B0
 void CGChatBubbleFrame::FadeOut(bool remove) {
     if (this->m_bubbleFlags & BUBBLE_FLAGS::FLAG_REMOVE_AFTER_FADE) {
         return;
@@ -83,8 +71,6 @@ void CGChatBubbleFrame::FadeOut(bool remove) {
     this->m_fadeStart = OsGetAsyncTimeMs() - static_cast<int32_t>((255.0f - alpha) * (1.0f / 255.0f) * 250.0f);
 }
 
-// VERIFY: 30574dc1 auto
-// OFFSET: 0x0056C1C0
 static int32_t ComputeDuration(const char* text, bool self) {
     int32_t perWord = self ? 500 : 750;
 
@@ -108,8 +94,6 @@ static int32_t ComputeDuration(const char* text, bool self) {
     return duration;
 }
 
-// VERIFY: 5706ad2a manual
-// OFFSET: 0x0056C340
 void CGChatBubbleFrame::Render(CGWorldFrame* worldFrame) {
     if (!ClntObjMgrObjectPtr(this->m_unit, TYPE_UNIT, __FILE__, __LINE__) || !this->m_positionValid) {
         return;
@@ -149,8 +133,6 @@ void CGChatBubbleFrame::Render(CGWorldFrame* worldFrame) {
     }
 }
 
-// VERIFY: aa475361 manual
-// OFFSET: 0x0056C500
 bool CGChatBubbleFrame::Update(CGUnit_C* player, CGUnit_C* unit) {
     if (!player) {
         return false;
@@ -237,8 +219,6 @@ bool CGChatBubbleFrame::Update(CGUnit_C* player, CGUnit_C* unit) {
     return true;
 }
 
-// VERIFY: 1309b080 manual
-// OFFSET: 0x0056C7F0
 void CGChatBubbleFrame::Initialize(const WOWGUID& unit, const char* text, const CImVector& color) {
     char buffer[3000];
     StripHyperlinks(LanguageProcess(text), buffer, sizeof(buffer));
@@ -273,8 +253,6 @@ void CGChatBubbleFrame::Initialize(const WOWGUID& unit, const char* text, const 
     this->FadeIn();
 }
 
-// VERIFY: 42eb0c6b auto
-// OFFSET: 0x0056C7A0
 void CGChatBubbleFrame::OnWorldRender(CGWorldFrame* worldFrame) {
     CGChatBubbleFrame* next;
 
@@ -286,8 +264,6 @@ void CGChatBubbleFrame::OnWorldRender(CGWorldFrame* worldFrame) {
     CLayoutFrame::ResizePending();
 }
 
-// VERIFY: be3c560f manual
-// OFFSET: 0x0056CAD0
 CGChatBubbleFrame::CGChatBubbleFrame(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->m_screenX = 0.0f;
     this->m_screenY = 0.0f;
@@ -328,16 +304,12 @@ CGChatBubbleFrame::CGChatBubbleFrame(CSimpleFrame* parent) : CSimpleFrame(parent
     this->SetPoint(FRAMEPOINT_BOTTOMRIGHT, this->m_fontString, FRAMEPOINT_BOTTOMRIGHT, 0.01f, -0.01f, 1);
 }
 
-// VERIFY: 4a39f013 auto
-// OFFSET: 0x0056CDC0
 void CGChatBubbleFrame::ShutdownGame() {
     s_freeChatBubbles.Clear();
     STORM_ASSERT(s_chatBubbles.IsEmpty());
     s_cameraPositionValid = 0;
 }
 
-// VERIFY: f2dda14b manual
-// OFFSET: 0x0056CDE0
 static void InsertSorted(CGChatBubbleFrame* bubble) {
     for (CGChatBubbleFrame* node = s_chatBubbles.Head(); node; node = s_chatBubbles.Next(node)) {
         if (static_cast<int32_t>(node->m_showTime - bubble->m_showTime) >= 0) {
@@ -349,8 +321,6 @@ static void InsertSorted(CGChatBubbleFrame* bubble) {
     s_chatBubbles.LinkToTail(bubble);
 }
 
-// VERIFY: d9dd76f6 auto
-// OFFSET: 0x0056CEA0
 CGChatBubbleFrame* CGChatBubbleFrame::GetNewChatBubble(CSimpleFrame* parent) {
     CGChatBubbleFrame* bubble = s_freeChatBubbles.Head();
 
@@ -363,15 +333,11 @@ CGChatBubbleFrame* CGChatBubbleFrame::GetNewChatBubble(CSimpleFrame* parent) {
     return bubble;
 }
 
-// VERIFY: ec937cd5 auto
-// OFFSET: 0x0056CE80
 void CGChatBubbleFrame::Remove(CGChatBubbleFrame* bubble) {
     bubble->Hide();
     s_freeChatBubbles.LinkToTail(bubble);
 }
 
-// VERIFY: a296eb99 manual
-// OFFSET: 0x0056CF80
 void CGChatBubbleFrame::ClearAll() {
     CGChatBubbleFrame* next;
 
@@ -387,8 +353,6 @@ void CGChatBubbleFrame::ClearAll() {
     }
 }
 
-// VERIFY: c2f0f81c manual
-// OFFSET: 0x0056D050
 void CGChatBubbleFrame::OnWorldLayerUpdate() {
     if (!s_chatBubbles.Head()) {
         return;
@@ -444,7 +408,5 @@ void CGChatBubbleFrame::OnWorldLayerUpdate() {
     }
 }
 
-// VERIFY: 28f3deba manual
-// OFFSET: [0x0098FFE0, 0x0056CF50]
 CGChatBubbleFrame::~CGChatBubbleFrame() {
 }

@@ -8,8 +8,6 @@ QuestSortRec::QuestSortRec() {
 QuestSortRec::~QuestSortRec() {
 }
 
-// VERIFY: 087755af auto
-// OFFSET: 0x008B52F0
 const char* QuestSortRec::GetFilename() {
     return "DBFilesClient\\QuestSort.dbc";
 }

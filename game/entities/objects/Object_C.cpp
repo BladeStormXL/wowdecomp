@@ -57,7 +57,6 @@
 #include "game/data/records/SpellRec.h"
 #include "engine/graphics/shader-effects/Types.h"
 
-// STATIC: 0x00ADAC98
 CGObject_C::InteractIcon CGObject_C::s_interactIconModelInfo[INTERACTICON_NUMITEMS] = {
     { nullptr, 1.0f, nullptr },
     { nullptr, 1.0f, "Interface\\Buttons\\TalkToMe.mdx" },
@@ -73,7 +72,6 @@ CGObject_C::InteractIcon CGObject_C::s_interactIconModelInfo[INTERACTICON_NUMITE
     { nullptr, 1.0f, "Interface\\Buttons\\TalkToMeBlue.mdx" },
 };
 
-// STATIC: 0x00A34F5C
 const uint32_t CGObject_C::s_questStatusIcons[QUEST_GIVER_STATUS::QUEST_GIVER_NUMITEMS] = {
     INTERACT_ICON_NONE,
     INTERACT_ICON_GREY,
@@ -88,11 +86,8 @@ const uint32_t CGObject_C::s_questStatusIcons[QUEST_GIVER_STATUS::QUEST_GIVER_NU
     INTERACT_ICON_QUESTION_MARK,
 };
 
-// STATIC: 0x00CA12C4
 HTEXTURE CGObject_C::s_selectionTexture;
 
-// VERIFY: fe38de3f manual
-// OFFSET: 0x007435E0
 static void LoadInteractIcons(int32_t load) {
     for (uint32_t i = 0; i < sizeof(CGObject_C::s_interactIconModelInfo) / sizeof(CGObject_C::s_interactIconModelInfo[0]); i++) {
         CGObject_C::InteractIcon& icon = CGObject_C::s_interactIconModelInfo[i];
@@ -106,13 +101,11 @@ static void LoadInteractIcons(int32_t load) {
             icon.model = nullptr;
         } else if (icon.fileName && *icon.fileName) {
             icon.model = World::s_m2Scene->CreateModel(icon.fileName, 0);
-            STORM_ASSERT(CGObject_C::s_interactIconModelInfo[i].model); // 12213: "s_interactIconModelInfo[i].model"
+            STORM_ASSERT(CGObject_C::s_interactIconModelInfo[i].model);
         }
     }
 }
 
-// VERIFY: 22da9b4a manual
-// OFFSET: 0x007440B0
 static int32_t UpdateAllWorldObjectsCallback(WOWGUID guid, void* param) {
     CGObject_C* object = ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -123,8 +116,6 @@ static int32_t UpdateAllWorldObjectsCallback(WOWGUID guid, void* param) {
     return 1;
 }
 
-// VERIFY: 8897bbb7 manual
-// OFFSET: 0x00744100
 static int32_t UpdateAllObjectEffectManagersCallback(CGObject_C* object) {
     if (object->m_effectManager) {
         object->m_effectManager->UpdateAllPlayingEffects();
@@ -133,8 +124,6 @@ static int32_t UpdateAllObjectEffectManagersCallback(CGObject_C* object) {
     return 1;
 }
 
-// VERIFY: 75bf5d26 manual
-// OFFSET: 0x00744E10
 static int32_t ScaleUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGObject_C* object = ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -145,8 +134,6 @@ static int32_t ScaleUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t f
     return 1;
 }
 
-// VERIFY: 76f8c467 auto
-// OFFSET: 0x007442E0
 void CGObject_C::ModelLoaded(CM2Model* model) {
     if (model != this->GetObjectModel()) {
         return;
@@ -163,8 +150,6 @@ void CGObject_C::ModelLoaded(CM2Model* model) {
     }
 }
 
-// VERIFY: f03ef6af manual
-// OFFSET: 0x00743760
 void CGObject_C::AddWorldObject() {
     if (!this->m_worldModel) {
         const char* fileName;
@@ -230,8 +215,6 @@ void CGObject_C::AddWorldObject() {
     }
 }
 
-// VERIFY: 8e991786 manual
-// OFFSET: 0x00745DA0
 void CGObject_C::UpdateInteractIcon() {
     if (this->m_interactIcon) {
         if (this->m_interactIcon->m_attachParent) {
@@ -273,8 +256,6 @@ void CGObject_C::UpdateInteractIcon() {
     this->SetInteractIconVisible(CGGameUI::m_visible);
 }
 
-// VERIFY: 1e9b4846 manual
-// OFFSET: 0x007444E0
 void CGObject_C::UpdateInteractIconScale() {
     if (!this->m_interactIcon || !this->m_interactIcon->m_attachParent || !this->m_worldModel || !this->m_worldModel->IsLoaded(0, 0)) {
         return;
@@ -305,8 +286,6 @@ void CGObject_C::UpdateInteractIconScale() {
     }
 }
 
-// VERIFY: c70eec03 auto
-// OFFSET: 0x00743490
 void CGObject_C::ObjectNameVisibilityChanged() {
     if (!this->m_interactIcon) {
         return;
@@ -319,8 +298,6 @@ void CGObject_C::ObjectNameVisibilityChanged() {
     }
 }
 
-// VERIFY: 5c131dd9 auto
-// OFFSET: 0x00743FF0
 void CGObject_C::PostReenable() {
     this->RefreshInteractIcon();
     this->m_modelFlags &= ~OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_POST_REENABLE_PENDING;
@@ -330,8 +307,6 @@ void CGObject_C::PostReenable() {
     }
 }
 
-// VERIFY: c5f08860 auto
-// OFFSET: 0x00744DB0
 void CGObject_C::Reenable() {
     this->m_modelFlags = (this->m_modelFlags & ~OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_DISABLED)
         | OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_POST_REENABLE_PENDING;
@@ -341,8 +316,6 @@ void CGObject_C::Reenable() {
     this->DoFade(this->GetBaseAlpha(), time);
 }
 
-// VERIFY: 9f30bf9a auto
-// OFFSET: 0x00744D20
 void CGObject_C::Disable() {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
 
@@ -369,8 +342,6 @@ void CGObject_C::Disable() {
     this->m_disableTime = FrameTime::s_curTimeMs;
 }
 
-// VERIFY: 890fb3ed auto
-// OFFSET: 0x00743D50
 void CGObject_C::Fadeout() {
     if (!this->m_worldObject) {
         return;
@@ -389,8 +360,6 @@ void CGObject_C::Fadeout() {
     }
 }
 
-// VERIFY: fce76166 auto
-// OFFSET: 0x00743AF0
 void CGObject_C::UpdateEffectAttachments() {
     if (this->m_worldModel && this->m_worldModel->IsLoaded(0, 0)) {
         CEffect* effect = this->m_effectList;
@@ -407,8 +376,6 @@ void CGObject_C::UpdateEffectAttachments() {
     }
 }
 
-// VERIFY: 8c88711b auto
-// OFFSET: 0x00743EC0
 void CGObject_C::PreAnimate(CGWorldFrame* worldFrame) {
     if (CGGameUI::m_lockedTarget == this->m_obj->m_guid && ClntObjMgrGetActivePlayer() != this->m_obj->m_guid && CGObject_C::s_cvObjectSelectionCircle->m_intValue) {
         worldFrame->m_trackedEffectGuidA = this->m_obj->m_guid;
@@ -435,8 +402,6 @@ void CGObject_C::PreAnimate(CGWorldFrame* worldFrame) {
     }
 }
 
-// VERIFY: e068f442 manual
-// OFFSET: 0x00743680
 void CGObject_C::SetModelFinish(CM2Model* model) {
     CEffect* effect = this->m_effectList;
 
@@ -474,8 +439,6 @@ void CGObject_C::SetModelFinish(CM2Model* model) {
     }
 }
 
-// VERIFY: fcd6a1dd manual
-// OFFSET: 0x007438E0
 void CGObject_C::UpdateWorldObject(int32_t skipEntityUpdate) {
     if (!this->m_worldObject) {
         return;
@@ -508,8 +471,6 @@ void CGObject_C::UpdateWorldObject(int32_t skipEntityUpdate) {
     CMap::ObjectUpdate(this->m_worldObject, mat, box, sphere, vec, skipEntityUpdate, 0xFFFFFFFF);
 }
 
-// VERIFY: 6f30b42a auto
-// OFFSET: 0x00743110
 void CGObject_C::ModelLoadedCallback(CM2Model* model, void* arg) {
     CGObject_C* object = static_cast<CGObject_C*>(arg);
 
@@ -518,8 +479,6 @@ void CGObject_C::ModelLoadedCallback(CM2Model* model, void* arg) {
     }
 }
 
-// VERIFY: 81843143 auto
-// OFFSET: 0x007435A0
 void CGObject_C::LoopEffectHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     CEffect* effect = reinterpret_cast<CEffect*>(static_cast<uintptr_t>(param));
 
@@ -528,30 +487,20 @@ void CGObject_C::LoopEffectHandler(CM2Model* model, uint32_t boneId, uint32_t se
     }
 }
 
-// VERIFY: d408d6ed manual
-// OFFSET: 0x004D5E00
 CGObject_C::CGObject_C() {
     this->m_entity = 0;
 }
 
-// VERIFY: 7adf9979 auto
-// OFFSET: 0x00632050
 void CGObject_C::HandleOutOfRange(OUT_OF_RANGE_TYPE type) {
 }
 
-// VERIFY: 25fd42ac auto
-// OFFSET: 0x008C8DE0
 BOOL CGObject_C::ShouldFadeout() {
     return 1;
 }
 
-// VERIFY: b5a67297 auto
-// OFFSET: 0x00632050
 void CGObject_C::UpdateDisplayInfo(BOOL force) {
 }
 
-// VERIFY: 6b122e4b auto
-// OFFSET: 0x007451B0
 C3Vector CGObject_C::GetNamePosition() const {
     if (this->m_worldModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAME)) {
         return this->m_worldModel->GetAttachmentPosition(MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAME);
@@ -562,56 +511,38 @@ C3Vector CGObject_C::GetNamePosition() const {
     return position;
 }
 
-// VERIFY: 02fb2286 auto
-// OFFSET: 0x008E5250
 const CGBag_C* CGObject_C::GetBag() const {
     return nullptr;
 }
 
-// VERIFY: f85b6c68 auto
-// OFFSET: 0x008E5250
 CGBag_C* CGObject_C::GetBag() {
     return nullptr;
 }
 
-// VERIFY: 0dee944e auto
-// OFFSET: 0x004D5EA0
 C3Vector CGObject_C::GetPosition() const {
     return C3Vector(0.0f, 0.0f, 0.0f);
 }
 
-// VERIFY: e69e03cb auto
-// OFFSET: 0x004D5EC0
 C3Vector CGObject_C::GetRawPosition() const {
     return this->GetPosition();
 }
 
-// VERIFY: f1112526 auto
-// OFFSET: 0x004D5EE0
 float CGObject_C::GetFacing() const {
     return 0.0f;
 }
 
-// VERIFY: 7541f436 auto
-// OFFSET: 0x004D5EF0
 float CGObject_C::GetRawFacing() const {
     return this->GetFacing();
 }
 
-// VERIFY: 363225f4 auto
-// OFFSET: 0x004D5F00
 float CGObject_C::GetScale() const {
     return this->m_obj->m_scale;
 }
 
-// VERIFY: d520d802 auto
-// OFFSET: 0x004D5F10
 uint64_t CGObject_C::GetTransportGUID() const {
     return 0;
 }
 
-// VERIFY: 3905a697 auto
-// OFFSET: 0x004D5F20
 C4Quaternion CGObject_C::GetRotation() const {
     C4Quaternion rotation;
     rotation.x = 0.0f;
@@ -622,8 +553,6 @@ C4Quaternion CGObject_C::GetRotation() const {
     return rotation;
 }
 
-// VERIFY: d685a06a auto
-// OFFSET: 0x00744380
 void CGObject_C::SetFrameOfReference(const C44Matrix* matrix) {
     CM2Model* model = this->m_worldModel;
 
@@ -639,19 +568,13 @@ void CGObject_C::SetFrameOfReference(const C44Matrix* matrix) {
     }
 }
 
-// VERIFY: b70df993 auto
-// OFFSET: 0x008E5250
 BOOL CGObject_C::IsQuestGiver() const {
     return 0;
 }
 
-// VERIFY: 5fa3d028 auto
-// OFFSET: 0x005EEB70
 void CGObject_C::RefreshInteractIcon() {
 }
 
-// VERIFY: 362a375d manual
-// OFFSET: 0x00744460
 void CGObject_C::UpdateInteractIconAttach() {
     if (!this->m_interactIcon || !this->m_worldModel || !this->m_worldModel->IsLoaded(0, 0)) {
         return;
@@ -668,52 +591,34 @@ void CGObject_C::UpdateInteractIconAttach() {
     }
 }
 
-// VERIFY: 5d394d8e auto
-// OFFSET: 0x004899F0
 int32_t CGObject_C::GetModelFileName(const char** name) const {
     return 0;
 }
 
-// VERIFY: a13063c0 auto
-// OFFSET: 0x005EEB70
 void CGObject_C::ScaleChangeUpdate() {
 }
 
-// VERIFY: 93da7744 auto
-// OFFSET: 0x005EEB70
 void CGObject_C::ScaleChangeFinished() {
 }
 
-// VERIFY: 67768697 auto
-// OFFSET: 0x005EEB70
 void CGObject_C::RenderTargetSelection() const {
 }
 
-// VERIFY: adf0f9a2 auto
-// OFFSET: 0x005EEB70
 void CGObject_C::RenderPetTargetSelection() const {
 }
 
-// VERIFY: 2932844c auto
-// OFFSET: 0x005EEB70
 void CGObject_C::Render() {
 }
 
-// VERIFY: edc3c913 auto
-// OFFSET: 0x004D5F70
 int32_t CGObject_C::GetSelectionHighlightColor(CImVector* color) const {
     *reinterpret_cast<uint32_t*>(color) = COLOR_WHITE_ARGB;
     return 1;
 }
 
-// VERIFY: 986e4ed9 auto
-// OFFSET: 0x004D5F90
 float CGObject_C::GetTrueScale() const {
     return this->m_scaleModifier * this->m_scale;
 }
 
-// VERIFY: eb640da9 manual
-// OFFSET: 0x00743E10
 void CGObject_C::ApplyAlpha(uint32_t time) {
     CM2Model* model = this->GetObjectModel();
 
@@ -733,8 +638,6 @@ void CGObject_C::ApplyAlpha(uint32_t time) {
     model->SetFadeAlpha(static_cast<float>(this->m_alphaScale) * this->m_alpha * (1.0f / 65025.0f));
 }
 
-// VERIFY: bf65a937 auto
-// OFFSET: 0x00743330
 int32_t CGObject_C::Animate(float elapsed) {
     CM2Model* model = this->GetObjectModel();
 
@@ -747,74 +650,50 @@ int32_t CGObject_C::Animate(float elapsed) {
     return 1;
 }
 
-// VERIFY: 4939e645 auto
-// OFFSET: 0x00743300
 void CGObject_C::ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden) {
     if (!(flags & MAP_OBJECT_FUNC_VISIBLE)) {
         render = 1;
     }
 }
 
-// VERIFY: 490db0ab auto
-// OFFSET: 0x004D5EF0
 float CGObject_C::GetRenderFacing() const {
     return this->GetFacing();
 }
 
-// VERIFY: 5c1e2d9f auto
-// OFFSET: 0x005EEB70
 void CGObject_C::OnSpecialMountAnim() {
 }
 
-// VERIFY: f815c558 auto
-// OFFSET: 0x008C8DE0
 BOOL CGObject_C::IsSolidSelectable() const {
     return 1;
 }
 
-// VERIFY: 76524fa5 auto
-// OFFSET: 0x00959DE0
 BOOL CGObject_C::IsCollidable(int32_t flags) const {
     return 1;
 }
 
-// VERIFY: b4c0da8d auto
-// OFFSET: 0x008E5250
 BOOL CGObject_C::CanHighlight() const {
     return 0;
 }
 
-// VERIFY: df7e2e8f auto
-// OFFSET: 0x008E5250
 BOOL CGObject_C::CanBeTargetted() const {
     return 0;
 }
 
-// VERIFY: 23761254 auto
-// OFFSET: 0x008E5250
 int32_t CGObject_C::FloatingTooltip() const {
     return 0;
 }
 
-// VERIFY: 6d451c6e auto
-// OFFSET: 0x005EEB70
 void CGObject_C::OnRightClick() {
 }
 
-// VERIFY: 896f70ae auto
-// OFFSET: 0x008E5250
 BOOL CGObject_C::IsHighlightSuppressed() const {
     return 0;
 }
 
-// VERIFY: f51330d1 manual
-// OFFSET: 0x004D5FA0
 C44Matrix CGObject_C::GetMatrix() const {
     return C44Matrix();
 }
 
-// VERIFY: cae05adc auto
-// OFFSET: 0x007434E0
 int32_t CGObject_C::UpdateObjectNameString(int32_t flags, char* buffer, uint32_t bufferSize) {
     STORM_ASSERT(buffer);
     STORM_ASSERT(bufferSize);
@@ -828,8 +707,6 @@ int32_t CGObject_C::UpdateObjectNameString(int32_t flags, char* buffer, uint32_t
     return 1;
 }
 
-// VERIFY: 9000471f auto
-// OFFSET: 0x00743530
 BOOL CGObject_C::ShouldRenderObjectName(uint32_t flags) const {
     if (this->m_interactIcon) {
         return 0;
@@ -838,83 +715,55 @@ BOOL CGObject_C::ShouldRenderObjectName(uint32_t flags) const {
     return (flags & OBJECT_NAME_UNKNOWN_0x800) != 0;
 }
 
-// VERIFY: 0bd02555 auto
-// OFFSET: 0x004D5FE0
 CM2Model* CGObject_C::GetObjectModel() const {
     return this->m_worldModel;
 }
 
-// VERIFY: 6155de17 auto
-// OFFSET: 0x008E5250
 const char* CGObject_C::GetObjectName() const {
     return nullptr;
 }
 
-// VERIFY: 2578a536 auto
-// OFFSET: 0x004899F0
 int32_t CGObject_C::GetPageTextID(void (*callback)(int32_t, const WOWGUID&, void*, bool)) const {
     return 0;
 }
 
-// VERIFY: 98c12193 auto
-// OFFSET: 0x005EEB70
 void CGObject_C::CleanUpVehicleBoneAnimsBeforeObjectModelChange() {
 }
 
-// VERIFY: daa8fb99 auto
-// OFFSET: 0x008C8DE0
 BOOL CGObject_C::ShouldFadeIn() const {
     return 1;
 }
 
-// VERIFY: 671f9670 auto
-// OFFSET: 0x004D5FF0
 float CGObject_C::GetBaseAlpha() const {
     return 1.0f;
 }
 
-// VERIFY: 4236057f auto
-// OFFSET: 0x00427A90
 bool CGObject_C::IsTransport() const {
     return false;
 }
 
-// VERIFY: f7102178 auto
-// OFFSET: 0x004899F0
 BOOL CGObject_C::IsPointInside(const C3Vector& point) const {
     return 0;
 }
 
-// VERIFY: 49a82b24 auto
-// OFFSET: 0x004D6000
 int32_t CGObject_C::AddPassenger(CPassenger* passenger, int32_t reason) {
     return 1;
 }
 
-// VERIFY: 3d0df1fc auto
-// OFFSET: 0x006F1700
 float CGObject_C::GetSpeed() const {
     return -1.0f;
 }
 
-// VERIFY: fb1bf54a auto
-// OFFSET: 0x00743550
 void CGObject_C::PlaySpellVisualKit_PlayAnims(const SpellRec* spell, const SpellVisualKitRec* kit, SPELL_VISUAL_KIT_TYPE type, const C3Vector* position, BOOL playAnim, BOOL harmful, WOWGUID guid, uint32_t effectFadeTime, const SpellVisualRec* visual, uint32_t effectFlags, BOOL hasEffect) {
 }
 
-// VERIFY: 6ea82269 auto
-// OFFSET: 0x00743560
 void CGObject_C::PlaySpellVisualKit_HandleWeapons(const SpellRec* spell, const SpellVisualKitRec* kit, const C3Vector* position, WOWGUID guid, uint32_t fadeTime, uint32_t flags, void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t), BOOL* hasEffect) {
 }
 
-// VERIFY: acfa0e6e auto
-// OFFSET: 0x00743570
 BOOL CGObject_C::PlaySpellVisualKit_DelayLightningEffects(const SpellRec* spell, const SpellVisualKitRec* kit, SPELL_VISUAL_KIT_TYPE type, const C3Vector* position, WOWGUID guid, BOOL playAnim, BOOL harmful, BOOL skipBeamWait, int32_t lightningAttachment, uint32_t unusedFlags, const SpellVisualRec* visual) {
     return FALSE;
 }
 
-// VERIFY: c530e49a auto
-// OFFSET: 0x00743B40
 void CGObject_C::ClearSpellEffect(uint32_t spellId, int32_t all) {
     if (!spellId) {
         return;
@@ -931,8 +780,6 @@ void CGObject_C::ClearSpellEffect(uint32_t spellId, int32_t all) {
     }
 }
 
-// VERIFY: d4b02396 auto
-// OFFSET: 0x00744030
 void CGObject_C::DoFade(float alpha, uint32_t time) {
     uint8_t target = static_cast<int32_t>(alpha * 255.0f);
     uint8_t current = this->m_alpha;
@@ -954,8 +801,6 @@ void CGObject_C::DoFade(float alpha, uint32_t time) {
     }
 }
 
-// VERIFY: b7241e5c auto
-// OFFSET: 0x00744720
 C44Matrix CGObject_C::GetModelMatrix() {
     CM2Model* model = this->GetObjectModel();
 
@@ -967,8 +812,6 @@ C44Matrix CGObject_C::GetModelMatrix() {
     return this->GetMatrix();
 }
 
-// VERIFY: 08a31e06 auto
-// OFFSET: 0x007446C0
 C3Vector CGObject_C::GetModelPosition() {
     CM2Model* model = this->GetObjectModel();
 
@@ -980,8 +823,6 @@ C3Vector CGObject_C::GetModelPosition() {
     return this->GetPosition();
 }
 
-// VERIFY: 44a0be86 manual
-// OFFSET: 0x00744640
 int32_t CGObject_C::GetQuestGiverCursor(int32_t highlighted) {
     switch (this->m_questStatus) {
         case QUEST_GIVER_STATUS::QUEST_GIVER_UNKNOWN_2:
@@ -1008,8 +849,6 @@ int32_t CGObject_C::GetQuestGiverCursor(int32_t highlighted) {
     }
 }
 
-// VERIFY: 02ef1834 auto
-// OFFSET: 0x00743BC0
 void CGObject_C::HideHighlightType(HIGHLIGHTTYPE type) {
     STORM_ASSERT(type < NUM_HIGHLIGHTTYPES);
 
@@ -1031,14 +870,10 @@ void CGObject_C::HideHighlightType(HIGHLIGHTTYPE type) {
     }
 }
 
-// VERIFY: 9da10cdf manual
-// OFFSET: 0x007433D0
 BOOL CGObject_C::IsObjectLocked() {
     return (this->m_modelFlags & OBJECT_MODEL_FLAGS::OBJECT_MODEL_LOCK_COUNT_MASK) != 0;
 }
 
-// VERIFY: b07b7284 auto
-// OFFSET: 0x00743390
 BOOL CGObject_C::IsObjectModelLoaded() {
     if (this->GetObjectModel() && this->GetObjectModel()->IsLoaded(0, 0)) {
         return 1;
@@ -1047,8 +882,6 @@ BOOL CGObject_C::IsObjectModelLoaded() {
     return 0;
 }
 
-// VERIFY: 72e63e2b auto
-// OFFSET: 0x00743450
 BOOL CGObject_C::IsReadyToDraw() {
     if (this->GetObjectModel() && this->GetObjectModel()->IsDrawable(0, 0)) {
         return 1;
@@ -1057,8 +890,6 @@ BOOL CGObject_C::IsReadyToDraw() {
     return 0;
 }
 
-// VERIFY: 35ab56d8 manual
-// OFFSET: 0x00744230
 void CGObject_C::ModelChanged() {
     uint32_t loaded = this->GetObjectModel()->IsLoaded(0, 1);
     CAaBox box = this->GetObjectModel()->GetBoundingBox();
@@ -1080,8 +911,6 @@ void CGObject_C::ModelChanged() {
     }
 }
 
-// VERIFY: d7a17e0d auto
-// OFFSET: 0x007431E0
 void CGObject_C::ReleaseModel() {
     if (!this->m_worldModel) {
         return;
@@ -1094,8 +923,6 @@ void CGObject_C::ReleaseModel() {
     this->m_worldModel = nullptr;
 }
 
-// VERIFY: 2d1503ab auto
-// OFFSET: 0x007443D0
 void CGObject_C::RemoveInteractIcon() {
     if (!this->m_interactIcon) {
         return;
@@ -1109,34 +936,32 @@ void CGObject_C::RemoveInteractIcon() {
     this->m_interactIcon = nullptr;
 }
 
-// VERIFY: a2fd3997 auto
-// OFFSET: 0x00743BA0
 void CGObject_C::SetBlock(int32_t i, uint32_t data) {
 #if defined(WOWDECOMP_ASSERTIONS)
     switch (this->m_obj->m_type) {
         case HEIR_TYPE_OBJECT:
-            STORM_ASSERT(static_cast<uint32_t>(i) < CGObject::TotalFields()); // 12213: "i < CGObject::TotalFields()"
+            STORM_ASSERT(static_cast<uint32_t>(i) < CGObject::TotalFields());
             break;
         case HEIR_TYPE_ITEM:
-            STORM_ASSERT(static_cast<uint32_t>(i) < CGItem::TotalFields()); // 12213: "i < CGItem::TotalFields()"
+            STORM_ASSERT(static_cast<uint32_t>(i) < CGItem::TotalFields());
             break;
         case HEIR_TYPE_CONTAINER:
-            STORM_ASSERT(static_cast<uint32_t>(i) < CGContainer::TotalFields()); // 12213: "i < CGContainer::TotalFields()"
+            STORM_ASSERT(static_cast<uint32_t>(i) < CGContainer::TotalFields());
             break;
         case HEIR_TYPE_UNIT:
-            STORM_ASSERT(static_cast<uint32_t>(i) < CGUnit::TotalFields()); // 12213: "i < CGUnit::TotalFields()"
+            STORM_ASSERT(static_cast<uint32_t>(i) < CGUnit::TotalFields());
             break;
         case HEIR_TYPE_PLAYER:
-            STORM_ASSERT(static_cast<uint32_t>(i) < CGPlayer::TotalFields()); // 12213: "i < CGPlayer::TotalFields()"
+            STORM_ASSERT(static_cast<uint32_t>(i) < CGPlayer::TotalFields());
             break;
         case HEIR_TYPE_GAMEOBJECT:
-            STORM_ASSERT(static_cast<uint32_t>(i) < CGGameObject::TotalFields()); // 12213: "i < CGGameObject::TotalFields()"
+            STORM_ASSERT(static_cast<uint32_t>(i) < CGGameObject::TotalFields());
             break;
         case HEIR_TYPE_DYNAMICOBJECT:
-            STORM_ASSERT(static_cast<uint32_t>(i) < CGDynamicObject::TotalFields()); // 12213: "i < CGDynamicObject::TotalFields()"
+            STORM_ASSERT(static_cast<uint32_t>(i) < CGDynamicObject::TotalFields());
             break;
         case HEIR_TYPE_CORPSE:
-            STORM_ASSERT(static_cast<uint32_t>(i) < CGCorpse::TotalFields()); // 12213: "i < CGCorpse::TotalFields()"
+            STORM_ASSERT(static_cast<uint32_t>(i) < CGCorpse::TotalFields());
             break;
         default:
             break;
@@ -1146,14 +971,10 @@ void CGObject_C::SetBlock(int32_t i, uint32_t data) {
     reinterpret_cast<uint32_t*>(this->m_obj)[i] = data;
 }
 
-// VERIFY: 9a9e12cb auto
-// OFFSET: 0x00743320
 void CGObject_C::SetBoundsDirty() {
     this->m_modelFlags |= OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_BOUNDS_DIRTY;
 }
 
-// VERIFY: a177f7a1 auto
-// OFFSET: 0x00743420
 void CGObject_C::SetDisablePending(int32_t pending) {
     if (pending) {
         this->m_modelFlags |= OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_DISABLE_PENDING;
@@ -1162,8 +983,6 @@ void CGObject_C::SetDisablePending(int32_t pending) {
     }
 }
 
-// VERIFY: 63d58122 manual
-// OFFSET: 0x00745140
 void CGObject_C::SetInteractIconVisible(BOOL visible) {
     CM2Model* icon = this->m_interactIcon;
 
@@ -1187,8 +1006,6 @@ void CGObject_C::SetInteractIconVisible(BOOL visible) {
     }
 }
 
-// VERIFY: 832dec86 auto
-// OFFSET: 0x00743660
 CM2Model* CGObject_C::SetModelStart(CM2Model* model) {
     if (model) {
         model->m_refCount++;
@@ -1199,8 +1016,6 @@ CM2Model* CGObject_C::SetModelStart(CM2Model* model) {
     return previous;
 }
 
-// VERIFY: 49434f02 auto
-// OFFSET: 0x007433E0
 void CGObject_C::SetObjectLocked(int32_t locked) {
     uint32_t count = this->m_modelFlags;
 
@@ -1211,8 +1026,6 @@ void CGObject_C::SetObjectLocked(int32_t locked) {
     }
 }
 
-// VERIFY: 1393f91e manual
-// OFFSET: 0x00744400
 void CGObject_C::SetQuestStatus(uint32_t status) {
     STORM_ASSERT(status < QUEST_GIVER_NUMITEMS);
 
@@ -1236,15 +1049,11 @@ void CGObject_C::SetQuestStatus(uint32_t status) {
     }
 }
 
-// VERIFY: 19f06550 auto
-// OFFSET: 0x00743640
 void CGObject_C::SetStorage(uint32_t* storage, uint32_t* saved) {
     this->m_obj = reinterpret_cast<CGObjectData*>(storage);
     this->m_objMirror = saved;
 }
 
-// VERIFY: 0db698ff auto
-// OFFSET: 0x00743130
 void CGObject_C::SetTypeID(OBJECT_TYPE_ID typeID) {
     this->m_typeId = typeID;
 
@@ -1287,8 +1096,6 @@ void CGObject_C::SetTypeID(OBJECT_TYPE_ID typeID) {
     }
 }
 
-// VERIFY: 18198d8d auto
-// OFFSET: 0x00743C70
 void CGObject_C::ShowHighlightType(HIGHLIGHTTYPE type) {
     STORM_ASSERT(type < NUM_HIGHLIGHTTYPES);
 
@@ -1315,8 +1122,6 @@ void CGObject_C::ShowHighlightType(HIGHLIGHTTYPE type) {
     }
 }
 
-// VERIFY: ce4a803c manual
-// OFFSET: 0x00744AC0
 void CGObject_C::ClearEffectList(int32_t all) {
     if (all) {
         for (CEffect* effect = this->m_effectList; effect; effect = this->m_effectList) {
@@ -1346,8 +1151,6 @@ void CGObject_C::ClearEffectList(int32_t all) {
     }
 }
 
-// VERIFY: 82510f34 manual
-// OFFSET: [0x004D6010, 0x00745F90]
 CGObject_C::~CGObject_C() {
     STORM_ASSERT(this->m_observers == nullptr);
 
@@ -1370,21 +1173,15 @@ CGObject_C::~CGObject_C() {
     this->m_entity = 0;
 }
 
-// VERIFY: a5bf1653 auto
-// OFFSET: 0x007440F0
 int32_t CGObject_C::UpdateAllWorldObjects() {
     return ClntObjMgrEnumVisibleObjects(&UpdateAllWorldObjectsCallback, nullptr);
 }
 
-// VERIFY: 12ea82d2 auto
-// OFFSET: 0x00744140
 int32_t CGObject_C::UpdateAllObjectEffectManagers() {
     ClntObjMgrForEachVisible(&UpdateAllObjectEffectManagersCallback);
     return 1;
 }
 
-// VERIFY: 1f7da9e1 auto
-// OFFSET: 0x007441D0
 void CGObject_C::HandleScaleUpdate(float scale) {
     this->m_scaleChangeTime = FrameTime::s_curTimeMs;
     this->m_scaleChangeStart = scale;
@@ -1398,8 +1195,6 @@ void CGObject_C::HandleScaleUpdate(float scale) {
     }
 }
 
-// VERIFY: 13895fa5 manual
-// OFFSET: 0x00744E50
 void CGObject_C::Shutdown() {
     if (CGObject_C::s_selectionTexture) {
         HandleClose(reinterpret_cast<HOBJECT>(CGObject_C::s_selectionTexture));
@@ -1410,8 +1205,6 @@ void CGObject_C::Shutdown() {
     ClntObjMgrUnsetTypeMirrorHandler(ID_OBJECT, OBJECT_FIELD_SCALE_X * sizeof(uint32_t), &ScaleUpdateHandler, nullptr);
 }
 
-// VERIFY: e0b60d78 manual
-// OFFSET: 0x00745E60
 CGObject_C::CGObject_C(uint32_t time, const CClientObjCreate& create) {
     this->m_scale = 1.0f;
     this->m_scaleModifier = 1.0f;
@@ -1441,8 +1234,6 @@ CGObject_C::CGObject_C(uint32_t time, const CClientObjCreate& create) {
     this->m_scale = this->m_obj->m_scale;
 }
 
-// VERIFY: d6fbb1d4 manual
-// OFFSET: 0x007460C0
 void CGObject_C::Initialize() {
     CGObject_C::s_cvObjectSelectionCircle = CVar::Register("ObjectSelectionCircle", nullptr, CVAR_FLAGS::CVAR_NONE, "1", nullptr, 0, false, nullptr, false);
 
@@ -1456,8 +1247,6 @@ void CGObject_C::Initialize() {
     ClntObjMgrSetTypeMirrorHandler(ID_OBJECT, OBJECT_FIELD_SCALE_X * sizeof(uint32_t), sizeof(float), &ScaleUpdateHandler, nullptr, HANDLER_PRIORITY_NORMAL, 0);
 }
 
-// VERIFY: 64b6f506 auto
-// OFFSET: 0x00744A50
 void CGObject_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reenable) {
     this->m_modelFlags |= OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_POST_INITED;
     this->DoFade(this->GetBaseAlpha(), this->ShouldFadeIn() ? 1000 : 0);
@@ -1469,14 +1258,10 @@ void CGObject_C::PostInit(uint32_t time, const CClientObjCreate& create, bool re
     }
 }
 
-// VERIFY: 2b7b33bd auto
-// OFFSET: 0x007432E0
 const SpellVisualRec* CGObject_C::GetAppropriateSpellVisual(const SpellRec* spell, SpellVisualRec& visual, int32_t visualId, int32_t lowViolenceVisualId) const {
     return GetSpellVisual(spell);
 }
 
-// VERIFY: 52331444 auto
-// OFFSET: 0x00744330
 void CGObject_C::ConnectToLightningThisFrame(uint32_t spellId, int32_t attachment) {
     for (CEffect* effect = this->m_effectList; effect; effect = effect->m_next) {
         if (effect->m_spellId == spellId && (effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_LIGHTNING_ENDPOINT) && effect->m_lightningAttachment == attachment) {
@@ -1485,8 +1270,6 @@ void CGObject_C::ConnectToLightningThisFrame(uint32_t spellId, int32_t attachmen
     }
 }
 
-// VERIFY: abf45c20 manual
-// OFFSET: 0x007450B0
 CGObject_C* CGObject_C::GetFocusObject() {
     CGObject_C* object = ClntObjMgrObjectPtr(CGUnit_C::s_activeMover, TYPE_UNIT, __FILE__, __LINE__);
 
@@ -1512,16 +1295,12 @@ CGObject_C* CGObject_C::GetFocusObject() {
     return target ? target : object;
 }
 
-// VERIFY: bdeb4d6c auto
-// OFFSET: 0x00743230
 void CGObject_C::AuraDecayHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     if (!interrupted) {
         reinterpret_cast<CEffect*>(static_cast<uintptr_t>(param))->MoveToDestroyList();
     }
 }
 
-// VERIFY: 8bec8c39 auto
-// OFFSET: 0x00743250
 void CGObject_C::OnSpellEffectClear(CEffect* effect) {
     if (effect->m_model && effect->m_model->IsLoaded(0, 0) && effect->m_model->HasSequence(ANIM_EFFECT_DECAY)) {
         effect->m_flags &= ~CEffect::EFFECT_FLAGS::EFFECT_AURA_ANIMATION;
@@ -1537,8 +1316,6 @@ void CGObject_C::OnSpellEffectClear(CEffect* effect) {
     effect->MoveToDestroyList();
 }
 
-// VERIFY: 5c5abd1d auto
-// OFFSET: 0x00743580
 void CGObject_C::EffectDecayHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     CEffect* effect = reinterpret_cast<CEffect*>(static_cast<uintptr_t>(param));
 
@@ -1547,8 +1324,6 @@ void CGObject_C::EffectDecayHandler(CM2Model* model, uint32_t boneId, uint32_t s
     }
 }
 
-// VERIFY: 93774946 auto
-// OFFSET: 0x00744920
 void CGObject_C::AuraEffectHoldHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     CEffect* effect = reinterpret_cast<CEffect*>(static_cast<uintptr_t>(param));
 
@@ -1570,8 +1345,6 @@ void CGObject_C::AuraEffectHoldHandler(CM2Model* model, uint32_t boneId, uint32_
     }
 }
 
-// VERIFY: 4c989a64 auto
-// OFFSET: 0x007449C0
 void CGObject_C::AuraEffectHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     CEffect* effect = reinterpret_cast<CEffect*>(static_cast<uintptr_t>(param));
 
@@ -1588,8 +1361,6 @@ void CGObject_C::AuraEffectHandler(CM2Model* model, uint32_t boneId, uint32_t se
     }
 }
 
-// VERIFY: 0fe69e0d auto
-// OFFSET: 0x00744790
 void CGObject_C::PlayEffectName(int32_t attachType, uint32_t expireTime, int32_t spellId, const SpellVisualKitRec* kit, const SpellVisualEffectNameRec* effectName, uint32_t* flags, void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t), const C3Vector* position, WOWGUID target, uint32_t fadeTime, const SpellVisualKitModelAttachRec* attach) {
     CEffect* effect = new (SMemAlloc(sizeof(CEffect), __FILE__, __LINE__, 0)) CEffect();
     effect->m_expireTime = expireTime;
@@ -1614,8 +1385,6 @@ void CGObject_C::PlayEffectName(int32_t attachType, uint32_t expireTime, int32_t
     *flags = (*flags & ~(CEffect::EFFECT_FLAGS::EFFECT_SOUND_LOOPING | CEffect::EFFECT_FLAGS::EFFECT_PLAY_CAMERA_SHAKE | CEffect::EFFECT_FLAGS::EFFECT_SUPPRESS_SOUND)) | CEffect::EFFECT_FLAGS::EFFECT_SUPPRESS_SOUND;
 }
 
-// VERIFY: 3b7cacb6 manual
-// OFFSET: 0x00745230
 void CGObject_C::PlaySpellVisualKit(const PlaySpellVisuaKitData& data) {
     uint32_t flags = CEffect::EFFECT_FLAGS::EFFECT_NONE;
     int32_t spellId = 0;
@@ -1922,8 +1691,6 @@ attachments:
     this->PlaySpellVisualKit_PlayAnims(data.m_spellRec, data.m_impactVisualKit, data.m_kitType, position, playAnim, data.m_harmful, data.m_someGUID, data.m_effectFadeTime, visual, flags, hasEffect);
 }
 
-// VERIFY: 1d3e05cf auto
-// OFFSET: 0x00744870
 void CGObject_C::EffectOnceHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     CEffect* effect = reinterpret_cast<CEffect*>(static_cast<uintptr_t>(param));
 
@@ -1950,8 +1717,6 @@ void CGObject_C::EffectOnceHandler(CM2Model* model, uint32_t boneId, uint32_t se
     effect->MoveToDestroyList();
 }
 
-// VERIFY: 211f8e2d auto
-// OFFSET: 0x00744BD0
 void CGObject_C::ClearEffectKit(int32_t spellId, int32_t kitType, int32_t fadeTime, int32_t matchSpell, int32_t matchFadeTime) {
     SpellRec spell;
 
@@ -2014,8 +1779,6 @@ void CGObject_C::ClearEffectKit(int32_t spellId, int32_t kitType, int32_t fadeTi
     }
 }
 
-// VERIFY: b35e56bd auto
-// OFFSET: 0x00743730
 void CGObject_C::SetModel(CM2Model* model) {
     if (model == this->m_worldModel) {
         return;
@@ -2030,8 +1793,6 @@ void CGObject_C::SetModel(CM2Model* model) {
     this->SetModelFinish(old);
 }
 
-// VERIFY: 51db1246 auto
-// OFFSET: 0x00744150
 void __stdcall CGObject_C::BuildSelectionRotMatrix(C44Matrix* matrix, const C3Vector* position) {
     matrix->Identity();
 
@@ -2040,8 +1801,6 @@ void __stdcall CGObject_C::BuildSelectionRotMatrix(C44Matrix* matrix, const C3Ve
     matrix->RotateAroundZ(-CalculateFacingTo(&camera, position));
 }
 
-// VERIFY: ab1865e5 manual
-// OFFSET: 0x00744EB0
 int32_t CGObject_C::SetCircleRenderStates() {
     CGxTex* texture = TextureGetGxTex(CGObject_C::s_selectionTexture, 0, nullptr);
 

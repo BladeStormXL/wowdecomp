@@ -29,21 +29,21 @@ enum SPELL_MISSILE_FLAGS : int32_t {
 
 class SpellMissileRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ SPELL_MISSILE_FLAGS m_flags;
-    /* 0008 */ float m_defaultPitchMin;
-    /* 000C */ float m_defaultPitchMax;
-    /* 0010 */ float m_defaultSpeedMin;
-    /* 0014 */ float m_defaultSpeedMax;
-    /* 0018 */ float m_randomizeFacingMin;
-    /* 001C */ float m_randomizeFacingMax;
-    /* 0020 */ float m_randomizePitchMin;
-    /* 0024 */ float m_randomizePitchMax;
-    /* 0028 */ float m_randomizeSpeedMin;
-    /* 002C */ float m_randomizeSpeedMax;
-    /* 0030 */ float m_gravity;
-    /* 0034 */ float m_maxDuration;
-    /* 0038 */ float m_collisionRadius;
+    int32_t m_id;
+    SPELL_MISSILE_FLAGS m_flags;
+    float m_defaultPitchMin;
+    float m_defaultPitchMax;
+    float m_defaultSpeedMin;
+    float m_defaultSpeedMax;
+    float m_randomizeFacingMin;
+    float m_randomizeFacingMax;
+    float m_randomizePitchMin;
+    float m_randomizePitchMax;
+    float m_randomizeSpeedMin;
+    float m_randomizeSpeedMax;
+    float m_gravity;
+    float m_maxDuration;
+    float m_collisionRadius;
 
     SpellMissileRec();
     ~SpellMissileRec();

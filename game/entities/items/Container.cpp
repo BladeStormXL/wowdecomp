@@ -3,7 +3,6 @@
 #include "game/entities/items/Item.h"
 #include "game/entities/objects/Object.h"
 
-// STATIC: 0x00AC48B0
 const uint32_t CGContainer::s_mirrorFields[CGContainer::NUM_MIRROR_FIELDS] = {
     CGContainerData::FIELD_ID::CONTAINER_FIELD_SLOT_1,
     CGContainerData::FIELD_ID::CONTAINER_FIELD_SLOT_1 + 1,
@@ -79,8 +78,6 @@ const uint32_t CGContainer::s_mirrorFields[CGContainer::NUM_MIRROR_FIELDS] = {
     CGContainerData::FIELD_ID::CONTAINER_FIELD_SLOT_1 + 71,
 };
 
-// VERIFY: b88982c6 auto
-// OFFSET: 0x004F5210
 uint32_t CGContainer::GetSavedIndexFromDataIndex(uint32_t index, uint32_t count, int32_t unused_local) {
 #if defined(WOWDECOMP_ASSERTIONS)
     // Assertion builds only: the containermirror.h checks, see MirrorCheck.h.
@@ -104,16 +101,12 @@ uint32_t CGContainer::GetSavedIndexFromDataIndex(uint32_t index, uint32_t count,
     return CGContainerData::NUM_FIELDS;
 }
 
-// VERIFY: f16b2571 auto
-// OFFSET: 0x004D4280
 uint32_t CGContainer::DescriptorToMirrorOffset(uint32_t offset, uint32_t size, int32_t local, uint32_t base) {
     int32_t total = CGItem::TotalFieldsSaved();
 
     return (offset & 3) + 4 * (total + CGContainer::GetSavedIndexFromDataIndex((offset - base) >> 2, (size + 3) >> 2, local));
 }
 
-// VERIFY: cb8dbba0 auto
-// OFFSET: 0x004F5200
 int32_t CGContainer::TotalFieldsSaved() {
     return CGItem::TotalFieldsSaved() + sizeof(CGContainer::s_mirrorFields) / sizeof(CGContainer::s_mirrorFields[0]);
 }

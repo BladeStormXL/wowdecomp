@@ -7,14 +7,10 @@ LiquidTypeRec::LiquidTypeRec() {
 LiquidTypeRec::~LiquidTypeRec() {
 }
 
-// VERIFY: 43e47a4a auto
-// OFFSET: 0x008B2710
 const char* LiquidTypeRec::GetFilename() {
     return "DBFilesClient\\LiquidType.dbc";
 }
 
-// VERIFY: 19bc1530 auto
-// OFFSET: 0x008B2720
 bool LiquidTypeRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
     uint32_t temptextureIndices[6];

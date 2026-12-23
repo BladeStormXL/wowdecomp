@@ -44,16 +44,16 @@ enum EGxVertexAttribType : uint32_t {
 
 class CGxVertexAttrib {
     public:
-    /* 0000 */ EGxVertexAttrib m_attrib;
-    /* 0004 */ EGxVertexAttribType m_type;
-    /* 0008 */ uint32_t m_offset;
-    /* 000C */ uint32_t m_bufSize;
+    EGxVertexAttrib m_attrib;
+    EGxVertexAttribType m_type;
+    uint32_t m_offset;
+    uint32_t m_bufSize;
 };
 
 struct CGxMonitorMode {
-    /* 0000 */ C2iVector size;
-    /* 0008 */ uint32_t bpp;
-    /* 000C */ uint32_t refreshRate;
+    C2iVector size;
+    uint32_t bpp;
+    uint32_t refreshRate;
 
     CGxMonitorMode();
 };

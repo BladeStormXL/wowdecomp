@@ -18,7 +18,6 @@
 #include "engine/math/CImVector.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// STATIC: 0x00A43F38
 static const XMLENUMVALUE s_frameStrata[] = {
     { FRAME_STRATA_BACKGROUND, "BACKGROUND" },
     { FRAME_STRATA_LOW, "LOW" },
@@ -30,7 +29,6 @@ static const XMLENUMVALUE s_frameStrata[] = {
     { FRAME_STRATA_TOOLTIP, "TOOLTIP" },
 };
 
-// STATIC: 0x00A43F78
 static const XMLENUMVALUE s_framePoints[] = {
     { FRAMEPOINT_BOTTOM, "BOTTOM" },
     { FRAMEPOINT_BOTTOMLEFT, "BOTTOMLEFT" },
@@ -43,7 +41,6 @@ static const XMLENUMVALUE s_framePoints[] = {
     { FRAMEPOINT_RIGHT, "RIGHT" },
 };
 
-// STATIC: 0x00A43FC0
 static const XMLENUMVALUE s_drawLayers[] = {
     { DRAWLAYER_BACKGROUND, "BACKGROUND" },
     { DRAWLAYER_BACKGROUND_BORDER, "BORDER" },
@@ -52,7 +49,6 @@ static const XMLENUMVALUE s_drawLayers[] = {
     { DRAWLAYER_HIGHLIGHT, "HIGHLIGHT" },
 };
 
-// STATIC: 0x00A43FE8
 static const XMLENUMVALUE s_blendModes[] = {
     { GxBlend_Opaque, "DISABLE" },
     { GxBlend_Alpha, "BLEND" },
@@ -61,7 +57,6 @@ static const XMLENUMVALUE s_blendModes[] = {
     { GxBlend_Mod, "MOD" },
 };
 
-// STATIC: 0x00A44010
 static const XMLENUMVALUE s_justify[] = {
     { TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_JUSTIFY_LEFT, "LEFT" },
     { TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_JUSTIFY_CENTER, "CENTER" },
@@ -71,20 +66,17 @@ static const XMLENUMVALUE s_justify[] = {
     { TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_JUSTIFY_BOTTOM, "BOTTOM" },
 };
 
-// STATIC: 0x00A44040
 static const XMLENUMVALUE s_orientations[] = {
     { ORIENTATION_HORIZONTAL, "HORIZONTAL" },
     { ORIENTATION_VERTICAL, "VERTICAL" },
 };
 
-// STATIC: 0x00A44050
 static const XMLENUMVALUE s_fontFlags[] = {
     { TEXTBLOCK_FONT_OUTLINE, "OUTLINE" },
     { TEXTBLOCK_FONT_THICKOUTLINE, "THICKOUTLINE" },
     { TEXTBLOCK_FONT_MONOCHROME, "MONOCHROME" },
 };
 
-// STATIC: 0x00A44068
 static const SMOOTHWEIGHTS s_smoothWeights[] = {
     { 0.0f, 0.0f, "NONE" },
     { 1.0f, 0.0f, "IN" },
@@ -93,34 +85,27 @@ static const SMOOTHWEIGHTS s_smoothWeights[] = {
     { 1.0f, 1.0f, "OUT_IN" },
 };
 
-// STATIC: 0x00A440A4
 static const XMLENUMVALUE s_loopTypes[] = {
     { ANIM_LOOPTYPE_NONE, "NONE" },
     { ANIM_LOOPTYPE_REPEAT, "REPEAT" },
     { ANIM_LOOPTYPE_BOUNCE, "BOUNCE" },
 };
 
-// STATIC: 0x00A440BC
 static const XMLENUMVALUE s_loopStates[] = {
     { ANIM_LOOPSTATE_NONE, "NONE" },
     { ANIM_LOOPSTATE_FORWARD, "FORWARD" },
     { ANIM_LOOPSTATE_REVERSE, "REVERSE" },
 };
 
-// STATIC: 0x00A440D4
 static const XMLENUMVALUE s_curveTypes[] = {
     { ANIM_CURVE_NONE, "NONE" },
     { ANIM_CURVE_SMOOTH, "SMOOTH" },
 };
 
-// STATIC: 0x00A4421C
 static const uint8_t s_signaturePublicExponent[4] = { 0x01, 0x00, 0x01, 0x00 };
 
-// STATIC: 0x00D3F730
 static char s_fontFlagsString[64];
 
-// VERIFY: d37bc6e0 auto
-// OFFSET: 0x00814E40
 int32_t StringToFrameStrata(const char* string, FRAME_STRATA& strata) {
     for (uint32_t i = 0; i < sizeof(s_frameStrata) / sizeof(s_frameStrata[0]); i++) {
         if (!SStrCmpI(s_frameStrata[i].m_name, string, STORM_MAX_STR)) {
@@ -132,8 +117,6 @@ int32_t StringToFrameStrata(const char* string, FRAME_STRATA& strata) {
     return 0;
 }
 
-// VERIFY: c7635fb9 auto
-// OFFSET: 0x00814E90
 const char* FrameStrataToString(FRAME_STRATA strata) {
     for (uint32_t i = 0; i < sizeof(s_frameStrata) / sizeof(s_frameStrata[0]); i++) {
         if (strata == s_frameStrata[i].m_value) {
@@ -144,8 +127,6 @@ const char* FrameStrataToString(FRAME_STRATA strata) {
     return "UNKNOWN";
 }
 
-// VERIFY: 96ee6114 auto
-// OFFSET: 0x00814ED0
 int32_t StringToFramePoint(const char* string, FRAMEPOINT& point) {
     for (uint32_t i = 0; i < sizeof(s_framePoints) / sizeof(s_framePoints[0]); i++) {
         if (!SStrCmpI(s_framePoints[i].m_name, string, STORM_MAX_STR)) {
@@ -157,8 +138,6 @@ int32_t StringToFramePoint(const char* string, FRAMEPOINT& point) {
     return 0;
 }
 
-// VERIFY: 305511b6 auto
-// OFFSET: 0x00814F20
 const char* FramePointToString(FRAMEPOINT point) {
     for (uint32_t i = 0; i < sizeof(s_framePoints) / sizeof(s_framePoints[0]); i++) {
         if (point == s_framePoints[i].m_value) {
@@ -169,8 +148,6 @@ const char* FramePointToString(FRAMEPOINT point) {
     return "UNKNOWN";
 }
 
-// VERIFY: 8a25e9ea auto
-// OFFSET: 0x00814F60
 int32_t StringToDrawLayer(const char* string, uint32_t& layer) {
     for (uint32_t i = 0; i < sizeof(s_drawLayers) / sizeof(s_drawLayers[0]); i++) {
         if (!SStrCmpI(s_drawLayers[i].m_name, string, STORM_MAX_STR)) {
@@ -182,8 +159,6 @@ int32_t StringToDrawLayer(const char* string, uint32_t& layer) {
     return 0;
 }
 
-// VERIFY: ab06cece auto
-// OFFSET: 0x00814FB0
 const char* DrawLayerToString(uint32_t layer) {
     for (uint32_t i = 0; i < sizeof(s_drawLayers) / sizeof(s_drawLayers[0]); i++) {
         if (layer == s_drawLayers[i].m_value) {
@@ -194,8 +169,6 @@ const char* DrawLayerToString(uint32_t layer) {
     return "UNKNOWN";
 }
 
-// VERIFY: d7a0825b auto
-// OFFSET: 0x00814FF0
 int32_t StringToBlendMode(const char* string, EGxBlend& blend) {
     for (uint32_t i = 0; i < sizeof(s_blendModes) / sizeof(s_blendModes[0]); i++) {
         if (!SStrCmpI(s_blendModes[i].m_name, string, STORM_MAX_STR)) {
@@ -207,8 +180,6 @@ int32_t StringToBlendMode(const char* string, EGxBlend& blend) {
     return 0;
 }
 
-// VERIFY: 06e3b9e5 auto
-// OFFSET: 0x00815040
 const char* BlendModeToString(EGxBlend blend) {
     for (uint32_t i = 0; i < sizeof(s_blendModes) / sizeof(s_blendModes[0]); i++) {
         if (blend == s_blendModes[i].m_value) {
@@ -219,8 +190,6 @@ const char* BlendModeToString(EGxBlend blend) {
     return "UNKNOWN";
 }
 
-// VERIFY: 987b1717 auto
-// OFFSET: 0x00815080
 int32_t StringToJustify(const char* string, uint32_t& justify) {
     for (uint32_t i = 0; i < sizeof(s_justify) / sizeof(s_justify[0]); i++) {
         if (!SStrCmpI(s_justify[i].m_name, string, STORM_MAX_STR)) {
@@ -232,8 +201,6 @@ int32_t StringToJustify(const char* string, uint32_t& justify) {
     return 0;
 }
 
-// VERIFY: f9e9e7b3 auto
-// OFFSET: 0x008150D0
 const char* JustifyToString(uint32_t justify) {
     for (uint32_t i = 0; i < sizeof(s_justify) / sizeof(s_justify[0]); i++) {
         if (justify & s_justify[i].m_value) {
@@ -244,8 +211,6 @@ const char* JustifyToString(uint32_t justify) {
     return "UNKNOWN";
 }
 
-// VERIFY: c9627a19 auto
-// OFFSET: 0x00815110
 int32_t StringToOrientation(const char* string, ORIENTATION& orientation) {
     for (uint32_t i = 0; i < sizeof(s_orientations) / sizeof(s_orientations[0]); i++) {
         if (!SStrCmpI(s_orientations[i].m_name, string, STORM_MAX_STR)) {
@@ -257,8 +222,6 @@ int32_t StringToOrientation(const char* string, ORIENTATION& orientation) {
     return 0;
 }
 
-// VERIFY: 37b9ac8c auto
-// OFFSET: 0x00815160
 const char* OrientationToString(ORIENTATION orientation) {
     for (uint32_t i = 0; i < sizeof(s_orientations) / sizeof(s_orientations[0]); i++) {
         if (orientation == s_orientations[i].m_value) {
@@ -269,8 +232,6 @@ const char* OrientationToString(ORIENTATION orientation) {
     return "UNKNOWN";
 }
 
-// VERIFY: 45fda266 auto
-// OFFSET: 0x008151A0
 uint32_t StringToFontFlags(const char* string) {
     uint32_t flags = 0;
 
@@ -283,8 +244,6 @@ uint32_t StringToFontFlags(const char* string) {
     return flags;
 }
 
-// VERIFY: 9e674fdc auto
-// OFFSET: 0x008151E0
 const char* FontFlagsToString(uint32_t flags) {
     s_fontFlagsString[0] = '\0';
 
@@ -301,8 +260,6 @@ const char* FontFlagsToString(uint32_t flags) {
     return s_fontFlagsString;
 }
 
-// VERIFY: 580b9450 manual
-// OFFSET: 0x00815240
 int32_t StringToSmoothWeights(const char* string, float& in, float& out) {
     for (uint32_t i = 0; i < sizeof(s_smoothWeights) / sizeof(s_smoothWeights[0]); i++) {
         if (!SStrCmpI(s_smoothWeights[i].m_name, string, STORM_MAX_STR)) {
@@ -315,8 +272,6 @@ int32_t StringToSmoothWeights(const char* string, float& in, float& out) {
     return 0;
 }
 
-// VERIFY: bd8cb02c auto
-// OFFSET: 0x008152A0
 int32_t StringToLoopType(const char* string, SimpleAnimLoopType& loop) {
     for (uint32_t i = 0; i < sizeof(s_loopTypes) / sizeof(s_loopTypes[0]); i++) {
         if (!SStrCmpI(s_loopTypes[i].m_name, string, STORM_MAX_STR)) {
@@ -328,8 +283,6 @@ int32_t StringToLoopType(const char* string, SimpleAnimLoopType& loop) {
     return 0;
 }
 
-// VERIFY: bb276483 auto
-// OFFSET: 0x008152F0
 const char* LoopTypeToString(SimpleAnimLoopType loop) {
     for (uint32_t i = 0; i < sizeof(s_loopTypes) / sizeof(s_loopTypes[0]); i++) {
         if (loop == s_loopTypes[i].m_value) {
@@ -340,8 +293,6 @@ const char* LoopTypeToString(SimpleAnimLoopType loop) {
     return "UNKNOWN";
 }
 
-// VERIFY: 0e8c8acf auto
-// OFFSET: 0x00815330
 const char* LoopStateToString(SimpleAnimLoopState state) {
     for (uint32_t i = 0; i < sizeof(s_loopStates) / sizeof(s_loopStates[0]); i++) {
         if (state == s_loopStates[i].m_value) {
@@ -352,8 +303,6 @@ const char* LoopStateToString(SimpleAnimLoopState state) {
     return "UNKNOWN";
 }
 
-// VERIFY: 5a457d8a auto
-// OFFSET: 0x00815370
 int32_t StringToCurveType(const char* string, SimpleAnimCurveType& curve) {
     for (uint32_t i = 0; i < sizeof(s_curveTypes) / sizeof(s_curveTypes[0]); i++) {
         if (!SStrCmpI(s_curveTypes[i].m_name, string, STORM_MAX_STR)) {
@@ -365,8 +314,6 @@ int32_t StringToCurveType(const char* string, SimpleAnimCurveType& curve) {
     return 0;
 }
 
-// VERIFY: 27176859 auto
-// OFFSET: 0x008153C0
 const char* CurveTypeToString(SimpleAnimCurveType curve) {
     for (uint32_t i = 0; i < sizeof(s_curveTypes) / sizeof(s_curveTypes[0]); i++) {
         if (curve == s_curveTypes[i].m_value) {
@@ -377,8 +324,6 @@ const char* CurveTypeToString(SimpleAnimCurveType curve) {
     return "UNKNOWN";
 }
 
-// VERIFY: 89581c53 auto
-// OFFSET: 0x00815400
 static int32_t StringToBOOL(const char* string, int32_t defaultValue) {
     if (!string) {
         return defaultValue;
@@ -419,14 +364,10 @@ static int32_t StringToBOOL(const char* string, int32_t defaultValue) {
     return defaultValue;
 }
 
-// VERIFY: e0b63df6 auto
-// OFFSET: 0x008154E0
 int32_t StringToBOOL(const char* string) {
     return StringToBOOL(string, 0);
 }
 
-// VERIFY: ed82a3ea auto
-// OFFSET: 0x00815500
 int32_t StringToBOOL(lua_State* L, int32_t index, int32_t defaultValue) {
     switch (lua_type(L, index)) {
         case LUA_TNIL:
@@ -446,8 +387,6 @@ int32_t StringToBOOL(lua_State* L, int32_t index, int32_t defaultValue) {
     }
 }
 
-// VERIFY: 41e6d008 auto
-// OFFSET: 0x00815590
 const char* SmoothWeightsToString(float in, float out) {
     for (uint32_t i = 0; i < sizeof(s_smoothWeights) / sizeof(s_smoothWeights[0]); i++) {
         if (fabs(in - s_smoothWeights[i].m_in) < 0.001f && fabs(out - s_smoothWeights[i].m_out) < 0.001f) {
@@ -458,8 +397,6 @@ const char* SmoothWeightsToString(float in, float out) {
     return "UNKNOWN";
 }
 
-// VERIFY: 785739a1 auto
-// OFFSET: 0x00815600
 int32_t LoadXML_Value(XMLNode* node, float& value, CStatus* status) {
     value = 0.0f;
 
@@ -507,8 +444,6 @@ int32_t LoadXML_Value(XMLNode* node, float& value, CStatus* status) {
     return 0;
 }
 
-// VERIFY: 4b656605 auto
-// OFFSET: 0x00815740
 int32_t LoadXML_Dimensions(XMLNode* node, float& x, float& y, CStatus* status) {
     x = 0.0f;
     y = 0.0f;
@@ -572,8 +507,6 @@ int32_t LoadXML_Dimensions(XMLNode* node, float& x, float& y, CStatus* status) {
     return 0;
 }
 
-// VERIFY: 60497307 auto
-// OFFSET: 0x00815910
 int32_t LoadXML_Insets(XMLNode* node, float& left, float& right, float& top, float& bottom, CStatus* status) {
     left = 0.0f;
     right = 0.0f;
@@ -684,8 +617,6 @@ int32_t LoadXML_Insets(XMLNode* node, float& left, float& right, float& top, flo
     return 0;
 }
 
-// VERIFY: e06fe5f5 auto
-// OFFSET: 0x00815C30
 int32_t LoadXML_Color(XMLNode* node, CImVector& color, CStatus* status) {
     float r = 0.0f;
     float g = 0.0f;
@@ -721,8 +652,6 @@ int32_t LoadXML_Color(XMLNode* node, CImVector& color, CStatus* status) {
     return 1;
 }
 
-// VERIFY: 91664f60 auto
-// OFFSET: 0x00815DF0
 int32_t LoadXML_Gradient(XMLNode* node, ORIENTATION& orientation, CImVector& minColor, CImVector& maxColor, CStatus* status) {
     orientation = ORIENTATION_HORIZONTAL;
 
@@ -745,8 +674,6 @@ int32_t LoadXML_Gradient(XMLNode* node, ORIENTATION& orientation, CImVector& min
     return 1;
 }
 
-// VERIFY: 4bd552ef manual
-// OFFSET: 0x00815EB0
 int32_t LoadXML_AnimOrigin(XMLNode* node, FRAMEPOINT& point, C2Vector& offset, CStatus* status) {
     point = FRAMEPOINT_CENTER;
     offset.x = 0.0f;
@@ -769,8 +696,6 @@ int32_t LoadXML_AnimOrigin(XMLNode* node, FRAMEPOINT& point, C2Vector& offset, C
     return 1;
 }
 
-// VERIFY: dea072e9 auto
-// OFFSET: 0x00815F40
 CSimpleTexture* LoadXML_Texture(XMLNode* node, CSimpleFrame* frame, CStatus* status) {
     void* data = CSimpleTexture::Allocate(sizeof(CSimpleTexture));
     CSimpleTexture* texture = data ? new (data) CSimpleTexture(frame, 2, 1) : nullptr;
@@ -782,8 +707,6 @@ CSimpleTexture* LoadXML_Texture(XMLNode* node, CSimpleFrame* frame, CStatus* sta
     return texture;
 }
 
-// VERIFY: 437bdf6e auto
-// OFFSET: 0x00815FA0
 CSimpleFontString* LoadXML_String(XMLNode* node, CSimpleFrame* frame, CStatus* status) {
     void* data = CSimpleFontString::Allocate(sizeof(CSimpleFontString));
     CSimpleFontString* string = data ? new (data) CSimpleFontString(frame, 2, true) : nullptr;
@@ -795,8 +718,6 @@ CSimpleFontString* LoadXML_String(XMLNode* node, CSimpleFrame* frame, CStatus* s
     return string;
 }
 
-// VERIFY: 8282815a manual
-// OFFSET: 0x00816000
 CSimpleAnimGroup* LoadXML_AnimGroup(XMLNode* node, CScriptRegion* region, CStatus* status) {
     CSimpleAnimGroup* group = new CSimpleAnimGroup(region);
 
@@ -807,8 +728,6 @@ CSimpleAnimGroup* LoadXML_AnimGroup(XMLNode* node, CScriptRegion* region, CStatu
     return group;
 }
 
-// VERIFY: 644cec26 auto
-// OFFSET: 0x00816060
 static void ProcessTocForMakeSign(MD5_CTX* md5, const char* text, const char* basePath) {
     const char* current = text;
     char line[1024];
@@ -826,8 +745,6 @@ static void ProcessTocForMakeSign(MD5_CTX* md5, const char* text, const char* ba
     } while (line[0] && *current);
 }
 
-// VERIFY: 0877ed9a manual
-// OFFSET: 0x008160D0
 static void ParseManifestTag(char* tag, int32_t length, MD5_CTX* md5, const char* basePath) {
     char* end = tag + length;
     char* name = tag;
@@ -912,8 +829,6 @@ static void ParseManifestTag(char* tag, int32_t length, MD5_CTX* md5, const char
     ProcessFileForMakeSign(md5, value, basePath);
 }
 
-// VERIFY: 65239f1e auto
-// OFFSET: 0x00816240
 static void ProcessXMLForMakeSign(char* text, uint32_t size, MD5_CTX* md5, const char* basePath) {
     char* end = text + size;
     char* current = text;
@@ -944,8 +859,6 @@ static void ProcessXMLForMakeSign(char* text, uint32_t size, MD5_CTX* md5, const
     }
 }
 
-// VERIFY: 5341ffcf manual
-// OFFSET: 0x008162B0
 int32_t ProcessFileForMakeSign(MD5_CTX* md5, const char* filename, const char* basePath) {
     char path[260];
     SStrPrintf(path, sizeof(path), "%s%s", basePath, filename);
@@ -1030,8 +943,6 @@ int32_t ProcessFileForMakeSign(MD5_CTX* md5, const char* filename, const char* b
     return 1;
 }
 
-// VERIFY: e9b24e51 auto
-// OFFSET: 0x008164D0
 static void CalculateSignatureMD5(const char* tocFile, const char* extraFile, uint8_t* digest) {
     MD5_CTX context;
     MD5Init(&context);
@@ -1048,8 +959,6 @@ static void CalculateSignatureMD5(const char* tocFile, const char* extraFile, ui
     MD5Final(digest, &context);
 }
 
-// VERIFY: 65235038 auto
-// OFFSET: 0x00816550
 static int32_t VerifySignature(const uint8_t* data, uint32_t size, const uint8_t* modulus, const char* name) {
     if (!modulus) {
         return 0;
@@ -1066,8 +975,6 @@ static int32_t VerifySignature(const uint8_t* data, uint32_t size, const uint8_t
     return SSignatureVerifyStream_Finish(token, modulus, s_signaturePublicExponent);
 }
 
-// VERIFY: 29422f35 manual
-// OFFSET: 0x008165E0
 int32_t FrameXML_CheckSignature(const char* tocFile, const char* extraFile, const uint8_t* modulus, uint8_t* digest) {
     char sigFile[260];
     SStrPrintf(sigFile, sizeof(sigFile), "%s.sig", tocFile);

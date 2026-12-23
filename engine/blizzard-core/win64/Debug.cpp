@@ -10,16 +10,12 @@
 #include "engine/blizzard-core/text/String.h"
 #include "engine/blizzard-core/system/Time.h"
 
-// STATIC: 0x00B325BB
 static bool s_continueAfterAssert;
 
-// STATIC: 0x00B332F0
 static Blizzard::Lock::Mutex s_dbgHelpLock;
 
-// STATIC: 0x00B382CC
 static HMODULE s_dbgHelp;
 
-// STATIC: 0x00B382D0
 static bool s_dbgHelpInitialized;
 
 // A fault is only caught in a function called from the __try block, not in the block itself.
@@ -27,7 +23,6 @@ static __declspec(noinline) void RaiseBreakpoint() {
     __debugbreak();
 }
 
-// OFFSET: 0x00427010
 void Blizzard::Debug::Breakpoint() {
     __try {
         RaiseBreakpoint();
@@ -35,7 +30,6 @@ void Blizzard::Debug::Breakpoint() {
     }
 }
 
-// OFFSET: 0x00439880
 void Blizzard::Debug::DefaultCallback(const char* expression, const char* message, const char* fileName, uint32_t lineNumber) {
     char text[2048];
     char path[512];
@@ -68,7 +62,6 @@ void Blizzard::Debug::DefaultCallback(const char* expression, const char* messag
     }
 }
 
-// OFFSET: 0x004321B0
 void System_Debug::ShutdownProc() {
     if (s_dbgHelpInitialized && s_dbgHelp) {
         Blizzard::Lock::MutexEnter(s_dbgHelpLock);

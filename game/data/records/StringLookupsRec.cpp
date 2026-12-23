@@ -7,8 +7,6 @@ StringLookupsRec::StringLookupsRec() {
 StringLookupsRec::~StringLookupsRec() {
 }
 
-// VERIFY: 4d309d1b auto
-// OFFSET: 0x008B98C0
 const char* StringLookupsRec::GetFilename() {
     return "DBFilesClient\\StringLookups.dbc";
 }

@@ -9,10 +9,10 @@ class SFileImpl;
 
 class FactionGroupRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_maskID;
-    /* 0008 */ const char* m_internalName;
-    /* 000C */ const char* m_name_lang;
+    int32_t m_ID;
+    int32_t m_maskID;
+    const char* m_internalName;
+    const char* m_name_lang;
 
     FactionGroupRec();
     ~FactionGroupRec();

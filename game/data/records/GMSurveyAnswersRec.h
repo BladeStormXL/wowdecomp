@@ -9,10 +9,10 @@ class SFileImpl;
 
 class GMSurveyAnswersRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_sortIndex;
-    /* 0008 */ int32_t m_gmsurveyQuestionID;
-    /* 000C */ const char* m_answer;
+    int32_t m_id;
+    int32_t m_sortIndex;
+    int32_t m_gmsurveyQuestionID;
+    const char* m_answer;
 
     GMSurveyAnswersRec();
     ~GMSurveyAnswersRec();

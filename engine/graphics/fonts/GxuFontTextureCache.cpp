@@ -10,11 +10,8 @@
 #include "engine/graphics/textures/Texture.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00C7D328
 static uint16_t s_textureData[256 * 256];
 
-// VERIFY: 7a9fdc75 manual
-// OFFSET: 0x006C8E70
 void TEXTURECACHE::PasteGlyphOutlinedMonochrome(const GLYPHBITMAPDATA& data, uint16_t* dest) {
     const uint8_t* source = static_cast<const uint8_t*>(data.m_data);
     uint32_t thick = this->m_theFace->m_fontFlags & CGxFont::FONT_FLAGS::FONT_THICK_OUTLINE;
@@ -123,8 +120,6 @@ void TEXTURECACHE::PasteGlyphOutlinedMonochrome(const GLYPHBITMAPDATA& data, uin
     }
 }
 
-// VERIFY: 891087d8 manual
-// OFFSET: 0x006C9330
 void TEXTURECACHE::PasteGlyphNonOutlinedMonochrome(const GLYPHBITMAPDATA& data, uint16_t* dest) {
     const uint8_t* source = static_cast<const uint8_t*>(data.m_data);
     uint32_t pitch = data.m_glyphPitch;
@@ -154,8 +149,6 @@ void TEXTURECACHE::PasteGlyphNonOutlinedMonochrome(const GLYPHBITMAPDATA& data, 
     }
 }
 
-// VERIFY: c5efdcbb manual
-// OFFSET: 0x006C9420
 void TEXTURECACHE::PasteGlyphOutlinedAA(const GLYPHBITMAPDATA& data, uint16_t* dest) {
     static const uint8_t s_outlineAlpha[] = { 0, 1, 1, 3, 5, 7, 9, 11, 13, 15 };
 
@@ -304,8 +297,6 @@ void TEXTURECACHE::PasteGlyphOutlinedAA(const GLYPHBITMAPDATA& data, uint16_t* d
     }
 }
 
-// VERIFY: 45fd06c3 manual
-// OFFSET: 0x006C9C70
 void TEXTURECACHE::PasteGlyphNonOutlinedAA(const GLYPHBITMAPDATA& data, uint16_t* dest) {
     const uint8_t* source = static_cast<const uint8_t*>(data.m_data);
     uint32_t pitch = data.m_glyphPitch;
@@ -335,8 +326,6 @@ void TEXTURECACHE::PasteGlyphNonOutlinedAA(const GLYPHBITMAPDATA& data, uint16_t
     }
 }
 
-// VERIFY: d9c18e4c auto
-// OFFSET: 0x006C9D50
 void TEXTURECACHE::UpdateDirty() {
     if (this->m_anyDirtyGlyphs && this->m_texture) {
         CGxTex* gxTex = TextureGetGxTex(this->m_texture, 1, nullptr);
@@ -345,8 +334,6 @@ void TEXTURECACHE::UpdateDirty() {
     }
 }
 
-// VERIFY: 0d8fc085 manual
-// OFFSET: 0x006C9D90
 CHARCODEDESC* TEXTURECACHE::AllocateNewGlyph(GLYPHBITMAPDATA* data) {
     STORM_ASSERT(m_theFace);
     uint32_t count = this->m_textureRows.Count();
@@ -386,14 +373,12 @@ inline void TEXTURECACHE::WriteGlyphToTexture(CHARCODEDESC* glyph) {
 
     STORM_ASSERT(glyph->bitmapData.m_data);
     STORM_ASSERT(glyph->ValidBlockEndPoints());
-    STORM_ASSERT(glyph->bitmapData.m_yStart <= m_theFace->m_cellHeight); // 12213: "glyph->bitmapData.m_yStart <= (int)m_theFace->m_cellHeight"
+    STORM_ASSERT(glyph->bitmapData.m_yStart <= m_theFace->m_cellHeight);
 
     uint16_t* dest = &s_textureData[glyph->glyphStartPixel + ((glyph->rowNumber * this->m_theFace->m_cellHeight) << 8)];
     this->PasteGlyph(glyph->bitmapData, dest);
 }
 
-// VERIFY: 248ca280 manual
-// OFFSET: 0x006C9F50
 void TEXTURECACHE::TextureCallback(EGxTexCommand command, uint32_t w, uint32_t h, uint32_t d, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     STORM_ASSERT(w == 256);
     STORM_ASSERT(h == 256);
@@ -416,8 +401,6 @@ void TEXTURECACHE::TextureCallback(EGxTexCommand command, uint32_t w, uint32_t h
     texels = s_textureData;
 }
 
-// VERIFY: 0f656a97 auto
-// OFFSET: 0x006CA050
 void TEXTURECACHE::CreateTexture(int32_t filter) {
     STORM_ASSERT(!m_texture);
 
@@ -426,8 +409,6 @@ void TEXTURECACHE::CreateTexture(int32_t filter) {
     STORM_ASSERT(m_texture);
 }
 
-// VERIFY: ba005b39 manual
-// OFFSET: 0x006CA130
 void TEXTURECACHE::Initialize(CGxFont* face, uint32_t pixelSize) {
     this->m_theFace = face;
     STORM_ASSERT(pixelSize);
@@ -439,19 +420,16 @@ void TEXTURECACHE::Initialize(CGxFont* face, uint32_t pixelSize) {
     }
 }
 
-// INLINED
 TEXTURECACHE::TEXTURECACHE() {
     this->m_texture = nullptr;
     this->m_theFace = nullptr;
     this->m_anyDirtyGlyphs = 0;
 }
 
-// INLINED
 TEXTURECACHE::~TEXTURECACHE() {
     this->Destroy();
 }
 
-// INLINED
 void TEXTURECACHE::Destroy() {
     if (this->m_texture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->m_texture));

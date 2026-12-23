@@ -1,7 +1,6 @@
 #include <cstdint>
 #include "engine/blizzard-core/mpq/MPQEncrypt.h"
 
-// STATIC: 0x00AB7B90
 const uint32_t System_MPQEncrypt::s_cryptTable[1280] = {
     0x55C636E2, 0x02BE0170, 0x584B71D4, 0x2984F00E, 0xB682C809, 0x91CF876B, 0x775A9C24, 0x597D5CA5,
     0x5A1AFEB2, 0xD3E9CE0D, 0x32CDCDF8, 0xB18201CD, 0x3CCE05CE, 0xA55D13BE, 0xBB0AFE71, 0x9376AB33,
@@ -165,7 +164,6 @@ const uint32_t System_MPQEncrypt::s_cryptTable[1280] = {
     0x1C9FA44A, 0xC406B6D7, 0xEEDCA152, 0x6149809C, 0xB0099EF4, 0xC5F653A5, 0x4C10790D, 0x7303286C,
 };
 
-// STATIC: 0x00AB8F90
 const uint8_t System_MPQEncrypt::s_hashChars[256] = {
     0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
     0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
@@ -185,8 +183,6 @@ const uint8_t System_MPQEncrypt::s_hashChars[256] = {
     0xF0, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE, 0xFF,
 };
 
-// VERIFY: fadeceee manual
-// OFFSET: 0x004266E0
 uint32_t System_MPQEncrypt::Hash(const char* str, uint32_t type) {
     uint32_t seed1 = 0x7FED7FED;
     uint32_t seed2 = 0xEEEEEEEE;
@@ -200,8 +196,6 @@ uint32_t System_MPQEncrypt::Hash(const char* str, uint32_t type) {
     return seed1;
 }
 
-// VERIFY: 63e20e19 manual
-// OFFSET: 0x00426600
 void System_MPQEncrypt::Decrypt(uint32_t* data, uint32_t size, uint32_t key) {
     uint32_t seed = 0xEEEEEEEE;
 
@@ -214,8 +208,6 @@ void System_MPQEncrypt::Decrypt(uint32_t* data, uint32_t size, uint32_t key) {
     }
 }
 
-// VERIFY: fa28dc11 manual
-// OFFSET: 0x00426670
 void System_MPQEncrypt::Encrypt(uint32_t* data, uint32_t size, uint32_t key) {
     uint32_t seed = 0xEEEEEEEE;
 

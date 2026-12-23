@@ -7,8 +7,6 @@
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: 4c7e5407 auto
-// OFFSET: 0x008BFD30
 bool EffectGlow::Valid() {
     bool valid = this->m_cvar->m_intValue != 0;
 
@@ -25,8 +23,6 @@ bool EffectGlow::Valid() {
     return valid;
 }
 
-// VERIFY: 56a0fab0 auto
-// OFFSET: 0x008BFD90
 void EffectGlow::Execute() {
     if (this->m_mode) {
         for (uint32_t i = 0; i < this->m_altPasses.Count(); i++) {
@@ -37,8 +33,6 @@ void EffectGlow::Execute() {
     }
 }
 
-// VERIFY: 61e7eb60 auto
-// OFFSET: 0x008BFDE0
 void EffectGlow::SetParameters(int32_t numParams, const int32_t* params) {
     STORM_ASSERT(numParams == NUM_PARAMS);
 
@@ -54,8 +48,6 @@ void EffectGlow::SetParameters(int32_t numParams, const int32_t* params) {
     static_cast<PassGlowBase*>(this->m_passes[PASS_STAGE::COMBINE_PASS])->m_color = color;
 }
 
-// VERIFY: 46600cfa manual
-// OFFSET: 0x008BFE80
 EffectGlow::EffectGlow() {
     this->m_cvar = CVar::Register("ffxGlow", "full screen glow effect", CVAR_FLAGS::CVAR_ARCHIVE, this->m_defaultEnabled ? "1" : "0", FFX::CVarCallback, 1, false, nullptr, false);
 
@@ -90,8 +82,6 @@ EffectGlow::EffectGlow() {
     this->m_mode = EffectGlow::PASS_SEQUENCE::STANDARD_PASSES;
 }
 
-// VERIFY: ae406627 auto
-// OFFSET: [0x008C01D0, 0x008C0260]
 EffectGlow::~EffectGlow() {
     for (uint32_t i = 0; i < this->m_passes.Count(); i++) {
         delete this->m_passes[i];

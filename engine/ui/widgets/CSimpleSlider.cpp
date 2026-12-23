@@ -21,26 +21,20 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// STATIC: 0x00B2CE88
 int32_t CSimpleSlider::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00DCE4D4
 int32_t CSimpleSlider::s_objectType;
 
-// STATIC: 0x00B2CCF4
 const char* CSimpleSlider::s_objectTypeName = "Slider";
 
-// STATIC: 0x00DCE4D8
 CDataAllocator CSimpleSlider::s_simpleSliderHeap(sizeof(CSimpleSlider), 5);
 
-// INLINED
 void CSimpleSlider::operator delete(void* ptr) {
     if (ptr) {
         CSimpleSlider::s_simpleSliderHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// INLINED
 int32_t CSimpleSlider::GetObjectType() {
     if (!CSimpleSlider::s_objectType) {
         CSimpleSlider::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -49,8 +43,6 @@ int32_t CSimpleSlider::GetObjectType() {
     return CSimpleSlider::s_objectType;
 }
 
-// VERIFY: a3f64b02 auto
-// OFFSET: 0x0096BBB0
 void CSimpleSlider::RunOnMinMaxChangedScript() {
     if (this->m_onMinMaxChanged.m_luaRef) {
         lua_State* L = FrameScript_GetContext();
@@ -60,8 +52,6 @@ void CSimpleSlider::RunOnMinMaxChangedScript() {
     }
 }
 
-// VERIFY: e424afb5 manual
-// OFFSET: 0x0096BC10
 float CSimpleSlider::SnapValueToStep(float value) {
     if (0.0f == this->m_valueStep) {
         return value;
@@ -77,8 +67,6 @@ float CSimpleSlider::SnapValueToStep(float value) {
     return static_cast<float>(static_cast<int32_t>((offset - half) / this->m_valueStep)) * this->m_valueStep + this->m_baseValue;
 }
 
-// VERIFY: c521bada auto
-// OFFSET: 0x0096BCA0
 FrameScript_Object::ScriptIx* CSimpleSlider::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
     FrameScript_Object::ScriptIx* script = CSimpleFrame::GetScriptByName(name, data);
 
@@ -99,16 +87,12 @@ FrameScript_Object::ScriptIx* CSimpleSlider::GetScriptByName(const char* name, F
     return nullptr;
 }
 
-// VERIFY: 3ccee8f8 auto
-// OFFSET: 0x0096BD10
 void CSimpleSlider::GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) {
     FrameScript_Object::GetScriptTime(L, this->m_onValueChanged, time, count);
     FrameScript_Object::GetScriptTime(L, this->m_onMinMaxChanged, time, count);
     CSimpleFrame::GetScriptTime(L, time, count, recurse);
 }
 
-// VERIFY: 71516971 auto
-// OFFSET: 0x0096BD60
 void CSimpleSlider::UnregisterRegion(CSimpleRegion* region) {
     if (region == this->m_thumbTexture) {
         this->m_thumbTexture = nullptr;
@@ -117,8 +101,6 @@ void CSimpleSlider::UnregisterRegion(CSimpleRegion* region) {
     CSimpleFrame::UnregisterRegion(region);
 }
 
-// VERIFY: d0eb7641 auto
-// OFFSET: 0x0096BD90
 void CSimpleSlider::SetThumbTexture(CSimpleTexture* texture, uint32_t layer) {
     if (texture == this->m_thumbTexture) {
         return;
@@ -137,8 +119,6 @@ void CSimpleSlider::SetThumbTexture(CSimpleTexture* texture, uint32_t layer) {
     this->m_thumbTexture = texture;
 }
 
-// VERIFY: 01caecb5 auto
-// OFFSET: 0x0096BDE0
 void CSimpleSlider::SetOrientation(ORIENTATION orientation) {
     this->m_orientation = orientation;
 
@@ -149,29 +129,21 @@ void CSimpleSlider::SetOrientation(ORIENTATION orientation) {
     this->m_changed = 1;
 }
 
-// VERIFY: 1110a436 auto
-// OFFSET: 0x0096BE10
 void CSimpleSlider::OnFrameSizeChanged(const CRect& rect) {
     CSimpleFrame::OnFrameSizeChanged(rect);
     this->m_changed = 1;
 }
 
-// VERIFY: 157f4ca0 auto
-// OFFSET: 0x0096BE30
 void CSimpleSlider::OnLayerHide() {
     this->m_buttonDown = 0;
     CSimpleFrame::OnLayerHide();
 }
 
-// VERIFY: 2d5c1950 auto
-// OFFSET: 0x0096BE40
 int32_t CSimpleSlider::OnLayerMouseUp(const CMouseEvent& evt, const char* btn) {
     this->m_buttonDown = 0;
     return CSimpleFrame::OnLayerMouseUp(evt, btn);
 }
 
-// VERIFY: b10eac73 auto
-// OFFSET: 0x0096BE50
 CSimpleSlider::CSimpleSlider(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->m_changed = 0;
     this->m_rangeSet = 0;
@@ -186,32 +158,22 @@ CSimpleSlider::CSimpleSlider(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->EnableEvent(SIMPLE_EVENT_MOUSE, -1);
 }
 
-// VERIFY: a4db6b4a auto
-// OFFSET: 0x0096BED0
 const char* CSimpleSlider::GetObjectTypeName() {
     return CSimpleSlider::s_objectTypeName;
 }
 
-// VERIFY: b56e9ccb auto
-// OFFSET: 0x0096BEE0
 int32_t CSimpleSlider::GetScriptMetaTable() {
     return CSimpleSlider::s_metatable;
 }
 
-// VERIFY: d8c76476 auto
-// OFFSET: 0x0096BF00
 bool CSimpleSlider::IsA(int32_t type) {
     return type == CSimpleSlider::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 6fe163ff auto
-// OFFSET: 0x0096BF40
 bool CSimpleSlider::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleSlider::s_objectTypeName, STORM_MAX_STR) || CSimpleFrame::IsA(typeName);
 }
 
-// VERIFY: 53cf468c auto
-// OFFSET: [0x0096BEF0, 0x0096BF80, 0x0096C440]
 CSimpleSlider::~CSimpleSlider() {
     if (this->m_thumbTexture) {
         delete this->m_thumbTexture;
@@ -220,8 +182,6 @@ CSimpleSlider::~CSimpleSlider() {
     }
 }
 
-// VERIFY: a1983b83 auto
-// OFFSET: 0x0096BFE0
 int32_t CSimpleSlider::SetThumbTexture(const char* fileName) {
     if (this->m_thumbTexture) {
         this->m_thumbTexture->SetTexture(fileName, 0, 0, CSimpleTexture::s_textureFilterMode, ImageMode_Normal);
@@ -243,8 +203,6 @@ int32_t CSimpleSlider::SetThumbTexture(const char* fileName) {
     return 0;
 }
 
-// VERIFY: cd12c178 manual
-// OFFSET: 0x0096C090
 void CSimpleSlider::SetValue(float value) {
     if (!this->m_rangeSet) {
         return;
@@ -271,8 +229,6 @@ void CSimpleSlider::SetValue(float value) {
     }
 }
 
-// VERIFY: 3106fae6 auto
-// OFFSET: 0x0096C1B0
 void CSimpleSlider::SetValueStep(float step) {
     STORM_ASSERT(step >= 0.0f);
 
@@ -289,8 +245,6 @@ void CSimpleSlider::SetValueStep(float step) {
     }
 }
 
-// VERIFY: e27eccf5 manual
-// OFFSET: 0x0096C210
 void CSimpleSlider::OnLayerUpdate(float elapsedSec) {
     CSimpleFrame::OnLayerUpdate(elapsedSec);
 
@@ -320,8 +274,6 @@ void CSimpleSlider::OnLayerUpdate(float elapsedSec) {
     this->m_changed = 0;
 }
 
-// VERIFY: 0d3f1c40 auto
-// OFFSET: 0x0096C320
 int32_t CSimpleSlider::OnLayerTrackUpdate(const CMouseEvent& evt) {
     if (this->m_buttonDown && this->m_thumbTexture) {
         float length;
@@ -341,8 +293,6 @@ int32_t CSimpleSlider::OnLayerTrackUpdate(const CMouseEvent& evt) {
     return CSimpleFrame::OnLayerTrackUpdate(evt);
 }
 
-// VERIFY: 4a17f296 auto
-// OFFSET: 0x0096C400
 int32_t CSimpleSlider::OnLayerMouseDown(const CMouseEvent& evt, const char* btn) {
     if (!(this->m_frameFlags & CSimpleFrame::FrameFlags::FRAME_DISABLED)) {
         this->m_buttonDown = 1;
@@ -352,8 +302,6 @@ int32_t CSimpleSlider::OnLayerMouseDown(const CMouseEvent& evt, const char* btn)
     return CSimpleFrame::OnLayerMouseDown(evt, btn);
 }
 
-// VERIFY: f2e35f6a auto
-// OFFSET: 0x0096C470
 void CSimpleSlider::SetMinMaxValues(float min, float max) {
     STORM_ASSERT(min <= max);
 
@@ -374,8 +322,6 @@ void CSimpleSlider::SetMinMaxValues(float min, float max) {
     }
 }
 
-// VERIFY: 13a5443a manual
-// OFFSET: 0x0096C500
 void CSimpleSlider::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleFrame::LoadXML(node, status);
 

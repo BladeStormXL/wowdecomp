@@ -9,8 +9,6 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// VERIFY: d9708ab2 manual
-// OFFSET: 0x00971A90
 static int32_t Script_GetThumbTexture(lua_State* L) {
     CSimpleSlider* slider = static_cast<CSimpleSlider*>(FrameScript_GetObjectThis(L, CSimpleSlider::GetObjectType()));
     CSimpleTexture* texture = slider->m_thumbTexture;
@@ -24,8 +22,6 @@ static int32_t Script_GetThumbTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 95befe92 auto
-// OFFSET: 0x00971B10
 static int32_t Script_SetThumbTexture(lua_State* L) {
     CSimpleSlider* slider = static_cast<CSimpleSlider*>(FrameScript_GetObjectThis(L, CSimpleSlider::GetObjectType()));
 
@@ -65,8 +61,6 @@ static int32_t Script_SetThumbTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8247eab8 manual
-// OFFSET: 0x00971C70
 static int32_t Script_GetOrientation(lua_State* L) {
     CSimpleSlider* slider = static_cast<CSimpleSlider*>(FrameScript_GetObjectThis(L, CSimpleSlider::GetObjectType()));
 
@@ -74,8 +68,6 @@ static int32_t Script_GetOrientation(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 09ce52e9 auto
-// OFFSET: 0x00971CC0
 static int32_t Script_SetOrientation(lua_State* L) {
     CSimpleSlider* slider = static_cast<CSimpleSlider*>(FrameScript_GetObjectThis(L, CSimpleSlider::GetObjectType()));
 
@@ -97,8 +89,6 @@ static int32_t Script_SetOrientation(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5045ea87 manual
-// OFFSET: 0x00971D90
 static int32_t Script_GetMinMaxValues(lua_State* L) {
     CSimpleSlider* slider = static_cast<CSimpleSlider*>(FrameScript_GetObjectThis(L, CSimpleSlider::GetObjectType()));
 
@@ -107,8 +97,6 @@ static int32_t Script_GetMinMaxValues(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 729a0b22 auto
-// OFFSET: 0x00971DF0
 static int32_t Script_SetMinMaxValues(lua_State* L) {
     CSimpleSlider* slider = static_cast<CSimpleSlider*>(FrameScript_GetObjectThis(L, CSimpleSlider::GetObjectType()));
     float minValue;
@@ -124,8 +112,6 @@ static int32_t Script_SetMinMaxValues(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 04a380cd manual
-// OFFSET: 0x00971EB0
 static int32_t Script_GetValue(lua_State* L) {
     CSimpleSlider* slider = static_cast<CSimpleSlider*>(FrameScript_GetObjectThis(L, CSimpleSlider::GetObjectType()));
 
@@ -133,8 +119,6 @@ static int32_t Script_GetValue(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4675b583 auto
-// OFFSET: 0x00971F00
 static int32_t Script_SetValue(lua_State* L) {
     CSimpleSlider* slider = static_cast<CSimpleSlider*>(FrameScript_GetObjectThis(L, CSimpleSlider::GetObjectType()));
 
@@ -148,8 +132,6 @@ static int32_t Script_SetValue(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 32981250 manual
-// OFFSET: 0x00971F80
 static int32_t Script_GetValueStep(lua_State* L) {
     CSimpleSlider* slider = static_cast<CSimpleSlider*>(FrameScript_GetObjectThis(L, CSimpleSlider::GetObjectType()));
 
@@ -157,8 +139,6 @@ static int32_t Script_GetValueStep(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c852be13 auto
-// OFFSET: 0x00971FD0
 static int32_t Script_SetValueStep(lua_State* L) {
     CSimpleSlider* slider = static_cast<CSimpleSlider*>(FrameScript_GetObjectThis(L, CSimpleSlider::GetObjectType()));
 
@@ -172,8 +152,6 @@ static int32_t Script_SetValueStep(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 94648508 manual
-// OFFSET: 0x00972050
 static int32_t Script_IsEnabled(lua_State* L) {
     CSimpleSlider* slider = static_cast<CSimpleSlider*>(FrameScript_GetObjectThis(L, CSimpleSlider::GetObjectType()));
 
@@ -186,8 +164,6 @@ static int32_t Script_IsEnabled(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 486a0986 auto
-// OFFSET: 0x009720E0
 static int32_t Script_Enable(lua_State* L) {
     CSimpleSlider* slider = static_cast<CSimpleSlider*>(FrameScript_GetObjectThis(L, CSimpleSlider::GetObjectType()));
 
@@ -200,8 +176,6 @@ static int32_t Script_Enable(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3661396e auto
-// OFFSET: 0x00972150
 static int32_t Script_Disable(lua_State* L) {
     CSimpleSlider* slider = static_cast<CSimpleSlider*>(FrameScript_GetObjectThis(L, CSimpleSlider::GetObjectType()));
 
@@ -214,20 +188,15 @@ static int32_t Script_Disable(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e4dec925 auto
-// OFFSET: 0x00971A60
 void CSimpleSlider::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimpleSlider::s_metatable);
     CSimpleSlider::s_metatable = LUA_NOREF;
 }
 
-// VERIFY: b274e4b5 auto
-// OFFSET: 0x009720C0
 void CSimpleSlider::CreateScriptMetaTable() {
     CSimpleSlider::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleSlider::RegisterScriptMethods);
 }
 
-// STATIC: 0x00B2CE20
 static FrameScript_Method s_ScriptMethods[] = {
     { "GetThumbTexture", &Script_GetThumbTexture },
     { "SetThumbTexture", &Script_SetThumbTexture },
@@ -244,8 +213,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "IsEnabled", &Script_IsEnabled },
 };
 
-// VERIFY: fb907021 auto
-// OFFSET: 0x00971A40
 void CSimpleSlider::RegisterScriptMethods(lua_State* L) {
     CSimpleFrame::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

@@ -8,8 +8,6 @@ ItemPetFoodRec::ItemPetFoodRec() {
 ItemPetFoodRec::~ItemPetFoodRec() {
 }
 
-// VERIFY: f491efd7 auto
-// OFFSET: 0x008B0440
 const char* ItemPetFoodRec::GetFilename() {
     return "DBFilesClient\\ItemPetFood.dbc";
 }

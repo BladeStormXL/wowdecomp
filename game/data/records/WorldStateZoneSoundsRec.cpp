@@ -7,8 +7,6 @@ WorldStateZoneSoundsRec::WorldStateZoneSoundsRec() {
 WorldStateZoneSoundsRec::~WorldStateZoneSoundsRec() {
 }
 
-// VERIFY: 294489af auto
-// OFFSET: 0x008BCF90
 const char* WorldStateZoneSoundsRec::GetFilename() {
     return "DBFilesClient\\WorldStateZoneSounds.dbc";
 }

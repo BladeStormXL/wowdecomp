@@ -8,7 +8,7 @@
 
 class CWOWClientStatus : public CStatus {
     public:
-    /* 0014 */ HSLOG m_log;
+    HSLOG m_log;
 
     virtual ~CWOWClientStatus();
 

@@ -22,9 +22,9 @@ class CSimplePathAnim : public CSimpleAnim {
     static void DestroyScriptMetaTable();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0098 */ TSExplicitList<CSimpleControlPoint, offsetof(CSimpleControlPoint, m_link)> m_controlPoints;
-    /* 00A4 */ TSGrowableArray<CSimpleControlPoint*> m_sortedPoints;
-    /* 00B4 */ int8_t m_curve;
+    TSExplicitList<CSimpleControlPoint, offsetof(CSimpleControlPoint, m_link)> m_controlPoints;
+    TSGrowableArray<CSimpleControlPoint*> m_sortedPoints;
+    int8_t m_curve;
 
     virtual ~CSimplePathAnim();
     virtual int32_t GetScriptMetaTable();

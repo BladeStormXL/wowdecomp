@@ -4,11 +4,8 @@
 
 static const float MAXMINUTES_PER_SECOND = 60.0f;
 
-// STATIC: 0x00D37F98
 CGameTime g_clientGameTime;
 
-// VERIFY: c77f987f auto
-// OFFSET: 0x0076CFF0
 float CGameTime::GameTimeGetDayProgression() {
     uint32_t elapsed;
 
@@ -28,8 +25,6 @@ float CGameTime::GameTimeGetDayProgression() {
     return minutes * (1.0f / 1440.0f);
 }
 
-// VERIFY: c5dfac8a manual
-// OFFSET: 0x0076CFA0
 float CGameTime::GameTimeSetMinutesPerSecond(float minutesPerSecond) {
     float old = this->m_minutesPerSecond;
 
@@ -44,8 +39,6 @@ float CGameTime::GameTimeSetMinutesPerSecond(float minutesPerSecond) {
     return old;
 }
 
-// VERIFY: ad8714a6 auto
-// OFFSET: 0x0076D600
 CGameTime::CGameTime() {
     this->m_minutesPerSecond = 1.0f / 60.0f;
     this->m_gameMinutesThisTick = 0.0f;
@@ -61,8 +54,6 @@ CGameTime::CGameTime() {
     this->m_running = 0;
 }
 
-// VERIFY: d1c1b754 auto
-// OFFSET: 0x004C9850
 bool CGameTime::IsDaytime() {
     CGameTime time;
     time.SetHourAndMinutes(this->GetHourAndMinutes());
@@ -82,8 +73,6 @@ bool CGameTime::IsDaytime() {
     return time.InRange(start, end);
 }
 
-// VERIFY: 7db0b0c3 manual
-// OFFSET: 0x0076D650
 void CGameTime::UpdateTimeStamps(int32_t minutes) {
     HASHKEY_NONE key;
     TIMESTAMPSTRUCT* stamp = this->m_timeStamps.Ptr(minutes, key);
@@ -96,14 +85,12 @@ void CGameTime::UpdateTimeStamps(int32_t minutes) {
 
     while (curr) {
         GAMETIMECBSTRUCT* next = stamp->callbacks.Next(curr);
-        STORM_ASSERT(curr->m_callback); // 12213: "curr->callback"
+        STORM_ASSERT(curr->m_callback);
         curr->m_callback(this, curr->m_param);
         curr = next;
     }
 }
 
-// VERIFY: eef716d6 manual
-// OFFSET: 0x0076D740
 void CGameTime::TickMinute() {
     int32_t minutes = (this->GetHourAndMinutes() + 1) % 1440;
     this->SetHourAndMinutes(minutes);
@@ -119,8 +106,6 @@ void CGameTime::TickMinute() {
     this->m_baseMinuteOfDay = minutes + this->m_gameMinutesThisTick;
 }
 
-// VERIFY: 71f0267b manual
-// OFFSET: 0x0076D810
 void CGameTime::GameTimeSetTime(const WowTime& time, bool tick) {
     WowTime newTime = time;
 
@@ -156,8 +141,6 @@ void CGameTime::GameTimeSetTime(const WowTime& time, bool tick) {
     this->TickMinute();
 }
 
-// VERIFY: b37d545d manual
-// OFFSET: 0x0076D900
 void CGameTime::GameTimeUpdate(float elapsedSeconds) {
     this->m_gameMinutesThisTick = this->m_minutesPerSecond * elapsedSeconds + this->m_gameMinutesThisTick;
     STORM_ASSERT(m_gameMinutesThisTick >= 0.0f);
@@ -179,8 +162,6 @@ void CGameTime::GameTimeUpdate(float elapsedSeconds) {
     }
 }
 
-// VERIFY: 5022ff80 manual
-// OFFSET: 0x0076D9A0
 void CGameTime::GameTimeSync(const WowTime& time, bool force) {
     WowTime biasTime = time;
 
@@ -231,15 +212,11 @@ void CGameTime::GameTimeSync(const WowTime& time, bool force) {
     DebugLog(0x10, "GameTimeSync: delta=%d, differential=%d, HoursAndMinutes=%d", 0, this->m_elapsedMinutes, this->GetHourAndMinutes());
 }
 
-// VERIFY: 580cfeb5 manual
-// OFFSET: 0x0076D1D0
 void __stdcall CGameTime::GameTimeUnregisterCallback(GAMETIMECBSTRUCT* callback) {
     callback->m_link.Unlink();
     delete callback;
 }
 
-// VERIFY: d53477cf manual
-// OFFSET: 0x0076DB30
 GAMETIMECBSTRUCT* CGameTime::GameTimeRegisterCallback(const WowTime* time, void (__stdcall* callback)(CGameTime* time, void* param), void* param) {
     if (!callback) {
         DebugValidate("callback");
@@ -265,8 +242,6 @@ GAMETIMECBSTRUCT* CGameTime::GameTimeRegisterCallback(const WowTime* time, void 
     return node;
 }
 
-// VERIFY: 6e0cf24b manual
-// OFFSET: 0x004C9730
 TIMESTAMPSTRUCT::~TIMESTAMPSTRUCT() {
     this->callbacks.Clear();
 }

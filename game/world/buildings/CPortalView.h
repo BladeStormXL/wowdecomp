@@ -10,17 +10,16 @@ class C3Vector;
 
 class CPortalView {
     public:
-    /* 0000 */ CRect m_rect;
-    /* 0010 */ float m_maxViewDepth;
-    /* 0014 */ C3Vector* m_verts;
-    /* 0018 */ uint32_t m_numVertices;
+    CRect m_rect;
+    float m_maxViewDepth;
+    C3Vector* m_verts;
+    uint32_t m_numVertices;
 
     CPortalView();
     CPortalView(const CRect& rect, float maxViewDepth);
     void Merge(const CPortalView& other);
 };
 
-// INLINED
 inline CPortalView::CPortalView() {
     this->m_rect.minX = FLT_MAX;
     this->m_verts = nullptr;

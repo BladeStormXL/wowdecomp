@@ -7,14 +7,10 @@ SoundProviderPreferencesRec::SoundProviderPreferencesRec() {
 SoundProviderPreferencesRec::~SoundProviderPreferencesRec() {
 }
 
-// VERIFY: 1ecdcb6f auto
-// OFFSET: 0x008B6D10
 const char* SoundProviderPreferencesRec::GetFilename() {
     return "DBFilesClient\\SoundProviderPreferences.dbc";
 }
 
-// VERIFY: 56d29a82 auto
-// OFFSET: 0x008B6D20
 bool SoundProviderPreferencesRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempDescriptionIndices[1];
 

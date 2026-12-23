@@ -34,49 +34,33 @@
 #include "game/ui/description-text/QuestTextParser.h"
 #include "game/ui/tooltips/Tooltip.h"
 
-// STATIC: 0x00A13E08
 static const char s_tradeSkillServiceHeaders[4][64] = { "", "TRADESKILL_SERVICE_STEP", "TRADESKILL_SERVICE_LEARN", "TRADESKILL_SERVICE_PASSIVE" };
 
-// STATIC: 0x00C0E490
 WOWGUID CGClassTrainer::m_trainer;
 
-// STATIC: 0x00C0DC90
 char CGClassTrainer::m_greetingText[2048];
 
-// STATIC: 0x00C0E498
 TRAINER_TYPE CGClassTrainer::m_trainerType;
 
-// STATIC: 0x00C0E49C
 int32_t CGClassTrainer::m_currentSelection;
 
-// STATIC: 0x00C0E4A0
 uint32_t CGClassTrainer::m_numServices;
 
-// STATIC: 0x00C0E4A4
 int32_t CGClassTrainer::m_numSkillLines;
 
-// STATIC: 0x00C0E4A8
 uint32_t CGClassTrainer::m_filteredServices;
 
-// STATIC: 0x00C0E4AC
 uint32_t CGClassTrainer::m_skillLineFilter;
 
-// STATIC: 0x00C0E4B0
 uint32_t CGClassTrainer::m_expandedSkillLines;
 
-// STATIC: 0x00C0E4B4
 TSGrowableArray<TrainerServiceInfo*> CGClassTrainer::m_services;
 
-// STATIC: 0x00C0E4C4
 TSGrowableArray<TrainerSkillLineInfo*> CGClassTrainer::m_skillLines;
 
-// VERIFY: 03233b9e auto
-// OFFSET: 0x005EEB70
 void CGClassTrainer::InitializeGame() {
 }
 
-// VERIFY: a50c2177 auto
-// OFFSET: 0x005940E0
 void CGClassTrainer::SetTrainer(const WOWGUID& trainer, TRAINER_TYPE type) {
     if (trainer == CGClassTrainer::m_trainer) {
         return;
@@ -99,16 +83,12 @@ void CGClassTrainer::SetTrainer(const WOWGUID& trainer, TRAINER_TYPE type) {
     CGClassTrainer::m_trainerType = type;
 }
 
-// VERIFY: c25a1094 auto
-// OFFSET: 0x00593CA0
 void TrainerItemCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         FrameScript_SignalEvent(SCRIPT_EVENT_TRAINER_DESCRIPTION_UPDATE, nullptr);
     }
 }
 
-// VERIFY: d723d8b2 auto
-// OFFSET: 0x00593CC0
 void CGClassTrainer::EnterWorld() {
     CGClassTrainer::m_trainer = WOWGUID{ 0 };
     CGClassTrainer::m_currentSelection = 0;
@@ -116,8 +96,6 @@ void CGClassTrainer::EnterWorld() {
     CGClassTrainer::m_greetingText[0] = '\0';
 }
 
-// VERIFY: a1f9f4bf auto
-// OFFSET: 0x00594170
 int32_t CGClassTrainer::GetSelectionIndex() {
     if (!CGClassTrainer::m_currentSelection) {
         return -1;
@@ -138,8 +116,6 @@ int32_t CGClassTrainer::GetSelectionIndex() {
     return i;
 }
 
-// VERIFY: 0107b6eb manual
-// OFFSET: 0x00594240
 TrainerServiceInfo* CGClassTrainer::GetService(uint32_t index) {
     if (index < CGClassTrainer::m_numServices) {
         return CGClassTrainer::m_services.m_data[index];
@@ -148,8 +124,6 @@ TrainerServiceInfo* CGClassTrainer::GetService(uint32_t index) {
     return nullptr;
 }
 
-// VERIFY: a0d27311 manual
-// OFFSET: 0x00594260
 const char* CGClassTrainer::GetServiceType(uint32_t index) {
     if (index >= CGClassTrainer::m_numServices) {
         return nullptr;
@@ -172,8 +146,6 @@ const char* CGClassTrainer::GetServiceType(uint32_t index) {
     return "unavailable";
 }
 
-// VERIFY: 1710d0ee manual
-// OFFSET: 0x005942B0
 int32_t CGClassTrainer::GetSkillLineIndexFromService(uint32_t index) {
     if (index >= CGClassTrainer::m_numServices) {
         return -1;
@@ -194,8 +166,6 @@ int32_t CGClassTrainer::GetSkillLineIndexFromService(uint32_t index) {
     return -1;
 }
 
-// VERIFY: b36e2c37 manual
-// OFFSET: 0x00594300
 BOOL CGClassTrainer::IsCollapsedHeader(uint32_t index) {
     if (index >= CGClassTrainer::m_numServices) {
         return 0;
@@ -216,8 +186,6 @@ BOOL CGClassTrainer::IsCollapsedHeader(uint32_t index) {
     return 0;
 }
 
-// VERIFY: 53d4c1b1 manual
-// OFFSET: 0x005947D0
 static int32_t QSortServices_General(const void* a, const void* b) {
     const TrainerServiceInfo* serviceA = *static_cast<TrainerServiceInfo* const*>(a);
     const TrainerServiceInfo* serviceB = *static_cast<TrainerServiceInfo* const*>(b);
@@ -277,8 +245,6 @@ static int32_t QSortServices_General(const void* a, const void* b) {
     return result;
 }
 
-// VERIFY: 5cc286cb manual
-// OFFSET: 0x005949A0
 static int32_t QSortServices_Tradeskill(const void* a, const void* b) {
     const TrainerServiceInfo* serviceA = *static_cast<TrainerServiceInfo* const*>(a);
     const TrainerServiceInfo* serviceB = *static_cast<TrainerServiceInfo* const*>(b);
@@ -313,8 +279,6 @@ static int32_t QSortServices_Tradeskill(const void* a, const void* b) {
     return SStrSortUTF8I(spellA.m_name_lang, spellB.m_name_lang, STORM_MAX_STR);
 }
 
-// VERIFY: f786a100 manual
-// OFFSET: 0x00594BA0
 void CGClassTrainer::FilterAndSortServices() {
     CGClassTrainer::m_filteredServices = CGClassTrainer::m_numServices;
     int32_t filter = g_serviceTypeFilterCVar->m_intValue;
@@ -398,8 +362,6 @@ void CGClassTrainer::FilterAndSortServices() {
     }
 }
 
-// VERIFY: c9bb5ec3 manual
-// OFFSET: 0x00596B00
 void CGClassTrainer::RefreshList() {
     if (!CGClassTrainer::m_trainer) {
         return;
@@ -588,8 +550,6 @@ void CGClassTrainer::RefreshList() {
     FrameScript_SignalEvent(SCRIPT_EVENT_TRAINER_UPDATE, nullptr);
 }
 
-// VERIFY: 19f1da85 manual
-// OFFSET: 0x00594DA0
 void CGPlayer_C::TrainerBuySpell(uint32_t index) {
     if (index >= CGClassTrainer::m_numServices) {
         return;
@@ -609,16 +569,12 @@ void CGPlayer_C::TrainerBuySpell(uint32_t index) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: c1d5fe20 auto
-// OFFSET: 0x00594E50
 void CGClassTrainer::BuyService() {
     for (uint32_t i = 0; i < CGClassTrainer::m_filteredServices; i++) {
         CGPlayer_C::TrainerBuySpell(i);
     }
 }
 
-// VERIFY: f21793b5 manual
-// OFFSET: 0x00594E80
 const char* CGClassTrainer::GetServiceName(uint32_t index) {
     if (index >= CGClassTrainer::m_numServices) {
         return nullptr;
@@ -640,8 +596,6 @@ const char* CGClassTrainer::GetServiceName(uint32_t index) {
     return name;
 }
 
-// VERIFY: bba747ef auto
-// OFFSET: 0x00594F60
 const char* CGClassTrainer::GetServiceSubtext(uint32_t index) {
     if (index >= CGClassTrainer::m_numServices) {
         return nullptr;
@@ -656,24 +610,18 @@ const char* CGClassTrainer::GetServiceSubtext(uint32_t index) {
     return subtext;
 }
 
-// VERIFY: 2bfe5774 auto
-// OFFSET: 0x00594FE0
 void CGClassTrainer::SetServiceTypeFilter(int32_t filter) {
     g_serviceTypeFilterCVar->Set(filter, true, false, false, true);
     CGClassTrainer::FilterAndSortServices();
     FrameScript_SignalEvent(SCRIPT_EVENT_TRAINER_UPDATE, nullptr);
 }
 
-// VERIFY: 46387f38 auto
-// OFFSET: 0x00595010
 void CGClassTrainer::SetSkillLineFilter(uint32_t filter) {
     CGClassTrainer::m_skillLineFilter = filter;
     CGClassTrainer::FilterAndSortServices();
     FrameScript_SignalEvent(SCRIPT_EVENT_TRAINER_UPDATE, nullptr);
 }
 
-// VERIFY: a07b4562 manual
-// OFFSET: 0x005963C0
 void CGClassTrainer::ShutdownGame() {
     for (uint32_t i = 0; i < CGClassTrainer::m_services.m_count; i++) {
         delete CGClassTrainer::m_services.m_data[i];
@@ -688,8 +636,6 @@ void CGClassTrainer::ShutdownGame() {
     CGClassTrainer::m_skillLines.m_count = 0;
 }
 
-// VERIFY: 2d160ac6 manual
-// OFFSET: 0x00593CE0
 static int32_t QSortTradeSkillTypes(const void* a, const void* b) {
     int32_t lineA = (*static_cast<TrainerSkillLineInfo* const*>(a))->skillLine;
     int32_t lineB = (*static_cast<TrainerSkillLineInfo* const*>(b))->skillLine;
@@ -701,8 +647,6 @@ static int32_t QSortTradeSkillTypes(const void* a, const void* b) {
     return lineA > lineB ? 1 : -1;
 }
 
-// VERIFY: cc874a7b auto
-// OFFSET: 0x005941B0
 static int32_t QSortSkillLines(const void* a, const void* b) {
     const TrainerSkillLineInfo* infoA = *static_cast<TrainerSkillLineInfo* const*>(a);
     const TrainerSkillLineInfo* infoB = *static_cast<TrainerSkillLineInfo* const*>(b);
@@ -725,8 +669,6 @@ static int32_t QSortSkillLines(const void* a, const void* b) {
     return 0;
 }
 
-// VERIFY: 2b6f7341 manual
-// OFFSET: 0x00594AE0
 static int32_t GetSkillLineFromService(int32_t spellId) {
     SpellRec spell;
 
@@ -752,8 +694,6 @@ static int32_t GetSkillLineFromService(int32_t spellId) {
     return player->GetAbilitySkillLine(effect < 0 ? spell.m_ID : spell.m_effectTriggerSpell[effect]);
 }
 
-// VERIFY: 24a792d1 manual
-// OFFSET: 0x00596450
 void CGClassTrainer::AddServices(uint32_t count, const int32_t* spellIds, const int32_t* moneyCosts, const int32_t* const* pointCosts, const uint8_t* levelReqs, const int32_t* skillReqs, const int32_t* skillRankReqs, const int32_t* stepSpells, const int32_t* const* abilityReqs, const uint8_t* states, const char* greeting) {
     for (uint32_t i = CGClassTrainer::m_services.Count(); i < count; i++) {
         TrainerServiceInfo* info = static_cast<TrainerServiceInfo*>(SMemAlloc(sizeof(TrainerServiceInfo), __FILE__, __LINE__, 0));
@@ -874,29 +814,21 @@ void CGClassTrainer::AddServices(uint32_t count, const int32_t* spellIds, const 
     FrameScript_SignalEvent(SCRIPT_EVENT_TRAINER_SHOW, nullptr);
 }
 
-// VERIFY: 0b0f7a6c auto
-// OFFSET: 0x005947B0
 void CGClassTrainer::LeaveWorld() {
     WOWGUID trainer = { 0 };
     CGClassTrainer::SetTrainer(trainer, TRAINER_TYPE_GENERAL);
 }
 
-// VERIFY: cea75209 auto
-// OFFSET: 0x00593D90
 static int32_t Script_GetTrainerGreetingText(lua_State* L) {
     lua_pushstring(L, CGClassTrainer::m_greetingText);
     return 1;
 }
 
-// VERIFY: 0f2603fe manual
-// OFFSET: 0x00593D10
 static int32_t Script_GetNumTrainerServices(lua_State* L) {
     lua_pushnumber(L, CGClassTrainer::m_filteredServices);
     return 1;
 }
 
-// VERIFY: ea1fc55f auto
-// OFFSET: 0x00593D50
 static int32_t Script_IsTradeskillTrainer(lua_State* L) {
     if (CGClassTrainer::m_trainerType == TRAINER_TYPE_TRADESKILLS) {
         lua_pushnumber(L, 1.0);
@@ -907,8 +839,6 @@ static int32_t Script_IsTradeskillTrainer(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c40929fc manual
-// OFFSET: 0x005943A0
 static int32_t Script_SelectTrainerService(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SelectTrainerService(index)");
@@ -924,8 +854,6 @@ static int32_t Script_SelectTrainerService(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2aa7a31c auto
-// OFFSET: 0x00594480
 static int32_t Script_GetTrainerServiceCost(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTrainerServiceCost(index)");
@@ -953,8 +881,6 @@ static int32_t Script_GetTrainerServiceCost(lua_State* L) {
     return 3;
 }
 
-// VERIFY: bdbc7f4e auto
-// OFFSET: 0x00594530
 static int32_t Script_GetTrainerServiceLevelReq(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTrainerServiceLevelReq(index)");
@@ -976,8 +902,6 @@ static int32_t Script_GetTrainerServiceLevelReq(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 023b70fb auto
-// OFFSET: 0x005945B0
 static int32_t Script_GetTrainerServiceNumAbilityReq(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTrainerServiceAbilityReq(index)");
@@ -1006,8 +930,6 @@ static int32_t Script_GetTrainerServiceNumAbilityReq(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e8d6bc99 auto
-// OFFSET: 0x00595B60
 static int32_t Script_IsTrainerServiceSkillStep(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsTrainerServiceSkillStep(index)");
@@ -1037,8 +959,6 @@ static int32_t Script_IsTrainerServiceSkillStep(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 48b1be31 auto
-// OFFSET: 0x00594650
 static int32_t Script_GetTrainerSkillLines(lua_State* L) {
     uint32_t count = CGClassTrainer::m_numSkillLines;
 
@@ -1051,8 +971,6 @@ static int32_t Script_GetTrainerSkillLines(lua_State* L) {
     return count;
 }
 
-// VERIFY: fedc35c9 auto
-// OFFSET: 0x00593EB0
 static int32_t Script_GetTrainerSkillLineFilter(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTrainerSkillLineFilter(index)");
@@ -1088,8 +1006,6 @@ static int32_t Script_GetTrainerSkillLineFilter(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 57f4fadd manual
-// OFFSET: 0x005952F0
 static int32_t Script_GetTrainerServiceSkillLine(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTrainerServiceSkillLine(index)");
@@ -1138,8 +1054,6 @@ static int32_t Script_GetTrainerServiceSkillLine(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 800b7538 auto
-// OFFSET: 0x00593DB0
 static TRAINER_SERVICE GetServiceTypeFromString(const char* type) {
     if (!type) {
         return NUM_TRAINER_SERVICE_TYPES;
@@ -1156,8 +1070,6 @@ static TRAINER_SERVICE GetServiceTypeFromString(const char* type) {
     return SStrCmpI(type, "used", STORM_MAX_STR) ? NUM_TRAINER_SERVICE_TYPES : TRAINER_SERVICE_USED;
 }
 
-// VERIFY: e17cbd49 auto
-// OFFSET: 0x00593E10
 static int32_t Script_GetTrainerServiceTypeFilter(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetTrainerServiceTypeFilter(\"type\")");
@@ -1180,16 +1092,12 @@ static int32_t Script_GetTrainerServiceTypeFilter(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d3fae411 auto
-// OFFSET: 0x00594370
 static int32_t Script_CloseTrainer(lua_State* L) {
     WOWGUID none = WOWGUID();
     CGClassTrainer::SetTrainer(none, TRAINER_TYPE_GENERAL);
     return 0;
 }
 
-// VERIFY: 400374a9 manual
-// OFFSET: 0x00594430
 static int32_t Script_GetTrainerSelectionIndex(lua_State* L) {
     if (CGClassTrainer::GetSelectionIndex() < 0) {
         lua_pushnil(L);
@@ -1200,8 +1108,6 @@ static int32_t Script_GetTrainerSelectionIndex(lua_State* L) {
     return 1;
 }
 
-// VERIFY: df37d019 manual
-// OFFSET: 0x00595040
 static int32_t Script_OpenTrainer(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1213,8 +1119,6 @@ static int32_t Script_OpenTrainer(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 08dbb36d manual
-// OFFSET: 0x00595090
 static int32_t Script_GetTrainerServiceInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTrainerServiceInfo(index)");
@@ -1235,8 +1139,6 @@ static int32_t Script_GetTrainerServiceInfo(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 287a55ea auto
-// OFFSET: 0x00595150
 static int32_t Script_GetTrainerServiceIcon(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTrainerServiceIcon(index)");
@@ -1278,8 +1180,6 @@ static int32_t Script_GetTrainerServiceIcon(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c73f9ea5 manual
-// OFFSET: 0x00595470
 static int32_t Script_GetTrainerServiceSkillReq(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTrainerServiceSkillReq(index)");
@@ -1331,8 +1231,6 @@ static int32_t Script_GetTrainerServiceSkillReq(lua_State* L) {
     return 3;
 }
 
-// VERIFY: d5f23f70 manual
-// OFFSET: 0x005955E0
 static int32_t Script_GetTrainerServiceAbilityReq(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetTrainerServiceAbilityReq(index)");
@@ -1377,8 +1275,6 @@ static int32_t Script_GetTrainerServiceAbilityReq(lua_State* L) {
     return 2;
 }
 
-// VERIFY: f19026cb manual
-// OFFSET: 0x005957D0
 static int32_t Script_GetTrainerServiceStepReq(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTrainerServiceStepReq(index)");
@@ -1441,8 +1337,6 @@ static int32_t Script_GetTrainerServiceStepReq(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 98de4b57 auto
-// OFFSET: 0x005959D0
 static int32_t Script_GetTrainerServiceDescription(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTrainerServiceDescription(index)");
@@ -1480,8 +1374,6 @@ static int32_t Script_GetTrainerServiceDescription(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7d343579 auto
-// OFFSET: 0x00595C40
 static int32_t Script_GetTrainerServiceStepIncrease(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTrainerServiceStepIncrease(index)");
@@ -1544,8 +1436,6 @@ static int32_t Script_GetTrainerServiceStepIncrease(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f83e44a1 auto
-// OFFSET: 0x00595E60
 static int32_t Script_BuyTrainerService(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: BuyTrainerService(index)");
@@ -1563,8 +1453,6 @@ static int32_t Script_BuyTrainerService(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 71ea3b5a auto
-// OFFSET: 0x00595EC0
 static int32_t Script_SetTrainerServiceTypeFilter(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SetTrainerServiceTypeFilter(\"type\", on/off [, exclusive])");
@@ -1608,8 +1496,6 @@ static int32_t Script_SetTrainerServiceTypeFilter(lua_State* L) {
     return 0;
 }
 
-// VERIFY: cb7d0499 auto
-// OFFSET: 0x00596010
 static int32_t Script_SetTrainerSkillLineFilter(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetTrainerSkillLineFilter(index [, on\\off, exclusive])");
@@ -1651,8 +1537,6 @@ static int32_t Script_SetTrainerSkillLineFilter(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 05a5d0f5 auto
-// OFFSET: 0x00596150
 static int32_t Script_CollapseTrainerSkillLine(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CollapseTrainerSkillLine(index)");
@@ -1679,8 +1563,6 @@ static int32_t Script_CollapseTrainerSkillLine(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9515160f auto
-// OFFSET: 0x005961F0
 static int32_t Script_ExpandTrainerSkillLine(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ExpandTrainerSkillLine(index)");
@@ -1707,8 +1589,6 @@ static int32_t Script_ExpandTrainerSkillLine(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 34d380d3 auto
-// OFFSET: 0x00596290
 static int32_t Script_GetTrainerServiceItemLink(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTrainerServiceItemLink(index)");
@@ -1736,7 +1616,6 @@ static int32_t Script_GetTrainerServiceItemLink(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00ACF3E8
 static FrameScript_Method s_ScriptFunctions[] = {
     { "OpenTrainer", &Script_OpenTrainer },
     { "CloseTrainer", &Script_CloseTrainer },
@@ -1768,16 +1647,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetTrainerServiceItemLink", &Script_GetTrainerServiceItemLink },
 };
 
-// VERIFY: 9493cc0a auto
-// OFFSET: 0x00593F70
 void ClassTrainerRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: b1982bc0 auto
-// OFFSET: 0x00593FA0
 void ClassTrainerUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

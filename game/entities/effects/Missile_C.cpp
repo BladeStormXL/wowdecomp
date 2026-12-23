@@ -41,29 +41,20 @@
 
 static const float MISSILE_HEIGHT_SCAN_RANGE = 20.0f;
 
-// STATIC: 0x00CA0B58
 CMissile* CMissile::s_inFlightMissileList;
 
-// STATIC: 0x00CA0B5C
 CMissile* CMissile::s_missileDestroyList;
 
-// STATIC: 0x00CA0AF8
 static double s_msfNumbers[12];
 
-// STATIC: 0x00ADA828
 static SimpleScriptIO s_msfIO = { 12, 0, s_msfNumbers, 0, 0, 0, nullptr };
 
-// STATIC: 0x00ADA7C0
 static const char* s_msfArgs[] = { "progress", "time", "missileIndex", "missileCount", "distanceToFirePos", "distanceToImpactPos", "startDistance", "totalDistance", "rand1", "rand2", "rand3", "spellID", nullptr };
 
-// STATIC: 0x00ADA7F4
 static const char* s_msfReturns[] = { "transAngle", "transMag", "transRight", "transFront", "transUp", "modelYaw", "modelPitch", "modelRoll", "speedAbs", "speedScalar", "speedOffset", "scale", nullptr };
 
-// STATIC: 0x00CA0B60
 uint32_t* CMissile::s_missileHeap;
 
-// VERIFY: fd41554e auto
-// OFFSET: 0x006FF210
 void CMissile::AdjustAllMissileTrajectoryDurations(uint8_t castID, uint32_t duration) {
     for (CMissile* missile = s_inFlightMissileList; missile; missile = missile->m_next) {
         if (missile->m_castID == castID) {
@@ -72,23 +63,17 @@ void CMissile::AdjustAllMissileTrajectoryDurations(uint8_t castID, uint32_t dura
     }
 }
 
-// VERIFY: 05173280 manual
-// OFFSET: 0x00703BE0
 void CMissile::Destroy() {
     CSimpleScriptManager::UnregisterCallback(CMissile::ScriptManagerCallback);
     delete s_missileHeap;
     s_missileHeap = nullptr;
 }
 
-// VERIFY: 00facf3f manual
-// OFFSET: 0x00703B80
 void CMissile::Initialize() {
     s_missileHeap = new (__FILE__, __LINE__) uint32_t(ObjectAllocAddHeap(sizeof(CMissile), 64, "CMissile", true));
     CSimpleScriptManager::RegisterCallback(CMissile::ScriptManagerCallback);
 }
 
-// VERIFY: ffb5de8d auto
-// OFFSET: 0x006FF2C0
 void CMissile::OnRemoteMissileTrajectoryCollision(const MissileCollisionData& data) {
     for (CMissile* missile = s_inFlightMissileList; missile; missile = missile->m_next) {
         if (missile->m_caster == data.m_casterGuid && missile->m_castID == data.m_castID) {
@@ -97,8 +82,6 @@ void CMissile::OnRemoteMissileTrajectoryCollision(const MissileCollisionData& da
     }
 }
 
-// VERIFY: eb1164f7 auto
-// OFFSET: 0x006FF250
 void CMissile::StartFizzling(WOWGUID caster, uint8_t castID, uint32_t spellID) {
     for (CMissile* missile = s_inFlightMissileList; missile; missile = missile->m_next) {
         if (missile->m_caster == caster && missile->m_castID == castID && missile->m_spellID == spellID && !missile->m_fizzleTime) {
@@ -111,8 +94,6 @@ void CMissile::StartFizzling(WOWGUID caster, uint8_t castID, uint32_t spellID) {
     }
 }
 
-// VERIFY: a6a16617 manual
-// OFFSET: 0x006FF130
 void CMissile::AdjustTrajectoryDuration(uint32_t duration) {
     if (!(this->m_flags & MISSILE_FLAGS::MISSILE_FLAG_BALLISTIC_TRAJECTORY)) {
         return;
@@ -147,8 +128,6 @@ void CMissile::AdjustTrajectoryDuration(uint32_t duration) {
     }
 }
 
-// VERIFY: 4674cb82 manual
-// OFFSET: 0x006FEB20
 void CMissile::ApplyMotionScriptFunctionRotationAndScale(const SimpleScriptIO& io, C44Matrix& matrix) {
     if (0.0 != io.numbers[5]) {
         matrix.RotateAroundZ(io.numbers[5] * DEG_TO_RAD);
@@ -175,8 +154,6 @@ void CMissile::ApplyMotionScriptFunctionRotationAndScale(const SimpleScriptIO& i
     }
 }
 
-// VERIFY: 4f254f8a manual
-// OFFSET: 0x006FF030
 MISS_REASON CMissile::GetHitResult() const {
     if (!(this->m_flags & MISSILE_FLAGS::MISSILE_FLAG_BOUNCING) || (this->m_flags & MISSILE_FLAGS::MISSILE_FLAG_REFLECTED)) {
         return this->m_hitResult;
@@ -189,8 +166,6 @@ MISS_REASON CMissile::GetHitResult() const {
     return this->m_targetHitResults.m_data[this->m_currentTarget];
 }
 
-// VERIFY: 55dc76e0 manual
-// OFFSET: 0x006FF070
 MISS_REASON CMissile::GetMissReason() const {
     if (!(this->m_flags & MISSILE_FLAGS::MISSILE_FLAG_BOUNCING)) {
         return this->m_missReason;
@@ -203,8 +178,6 @@ MISS_REASON CMissile::GetMissReason() const {
     return this->m_targetMissReasons.m_data[this->m_currentTarget];
 }
 
-// VERIFY: 4bf82194 manual
-// OFFSET: 0x006FEFB0
 BOOL CMissile::IsHit() const {
     if (!(this->m_flags & MISSILE_FLAGS::MISSILE_FLAG_BOUNCING) || (this->m_flags & MISSILE_FLAGS::MISSILE_FLAG_REFLECTED)) {
         return this->m_flags & MISSILE_FLAGS::MISSILE_FLAG_HIT;
@@ -213,8 +186,6 @@ BOOL CMissile::IsHit() const {
     return this->m_currentTarget < this->m_targetHitResults.m_count && !this->m_targetHitResults.m_data[this->m_currentTarget];
 }
 
-// VERIFY: 95e36e53 manual
-// OFFSET: 0x006FEFF0
 void CMissile::SetHitResult(MISS_REASON result) {
     if (!(this->m_flags & MISSILE_FLAGS::MISSILE_FLAG_BOUNCING) || (this->m_flags & MISSILE_FLAGS::MISSILE_FLAG_REFLECTED) || this->m_currentTarget >= this->m_targetHitResults.m_count) {
         this->m_hitResult = result;
@@ -223,15 +194,11 @@ void CMissile::SetHitResult(MISS_REASON result) {
     }
 }
 
-// VERIFY: c4a5d905 auto
-// OFFSET: 0x006FEBE0
 void CMissile::SetRemoteCollisionPos(const C3Vector& position) {
     this->m_flags |= MISSILE_FLAGS::MISSILE_FLAG_HAS_REMOTE_COLLISION;
     this->m_remoteCollisionPos = position;
 }
 
-// VERIFY: d87dbd12 manual
-// OFFSET: 0x006FFBB0
 void CMissile::DetermineMissType() {
     if (this->IsHit()) {
         return;
@@ -281,8 +248,6 @@ void CMissile::DetermineMissType() {
     }
 }
 
-// VERIFY: d3123a0c manual
-// OFFSET: 0x006FF320
 C3Vector CMissile::TransformPositionByTransport() {
     if (!this->m_transportGuid) {
         return this->m_impactPos;
@@ -300,8 +265,6 @@ C3Vector CMissile::TransformPositionByTransport() {
     return this->m_worldImpactPos;
 }
 
-// VERIFY: e2196867 manual
-// OFFSET: 0x006FFED0
 void CMissile::UpdateProgress(float distance) {
     C3Vector impact = this->TransformPositionByTransport();
     float dx = impact.x - this->m_launchPos.x;
@@ -339,8 +302,6 @@ void CMissile::UpdateProgress(float distance) {
     this->m_horizontalProgress = horizontalProgress;
 }
 
-// VERIFY: 240015da manual
-// OFFSET: 0x00700550
 int32_t CMissile::ApplyMotionScriptFunctionTranslation(const SimpleScriptIO& io, C44Matrix& matrix) {
     C3Vector impact = this->TransformPositionByTransport();
     C3Vector dir(impact.x - this->m_launchPos.x, impact.y - this->m_launchPos.y, 0.0f);
@@ -389,8 +350,6 @@ int32_t CMissile::ApplyMotionScriptFunctionTranslation(const SimpleScriptIO& io,
     return moved > 0.2f;
 }
 
-// VERIFY: 5d1af25b manual
-// OFFSET: 0x00700350
 int32_t CMissile::CallMotionScriptFunction(SimpleScriptIO& io) {
     io.numberCount = 12;
     io.numbers[0] = this->m_progress;
@@ -450,15 +409,11 @@ int32_t CMissile::CallMotionScriptFunction(SimpleScriptIO& io) {
     return 1;
 }
 
-// VERIFY: f5fcb978 auto
-// OFFSET: 0x006FECA0
 ChaserState::ChaserState(const C3Vector& position, const C3Vector& velocity) {
     this->m_position = position;
     this->m_velocity = velocity;
 }
 
-// VERIFY: 17e0df9b manual
-// OFFSET: 0x006FF4C0
 void ChaserState::ChaserImplementation(const C3Vector& target, float stiffness, float elapsed) {
     float x = stiffness * elapsed;
     float damping = 1.0f / (x + x * x * x * 0.235f + x * x * 0.48f + 1.0f);
@@ -472,8 +427,6 @@ void ChaserState::ChaserImplementation(const C3Vector& target, float stiffness, 
     this->m_velocity = C3Vector((this->m_velocity.x - vx * stiffness) * damping, (this->m_velocity.y - vy * stiffness) * damping, (this->m_velocity.z - stiffness * vz) * damping);
 }
 
-// VERIFY: 1f83aaf4 auto
-// OFFSET: 0x006FEAE0
 static float SmoothStep(float t) {
     if (t < 0.0f) {
         return 0.0f;
@@ -486,8 +439,6 @@ static float SmoothStep(float t) {
     return 1.0f;
 }
 
-// VERIFY: cdfd2d24 auto
-// OFFSET: 0x006FEC10
 C3Vector* CMissile::ResolveTargetPosition(C3Vector* position, WOWGUID* transport) {
     if (!this->m_transportGuid) {
         *transport = WOWGUID();
@@ -503,8 +454,6 @@ C3Vector* CMissile::ResolveTargetPosition(C3Vector* position, WOWGUID* transport
     return position;
 }
 
-// VERIFY: 2f03598a manual
-// OFFSET: 0x006FEDA0
 void CMissile::Link(CMissile** link) {
     if (this->m_prevLink) {
         *this->m_prevLink = this->m_next;
@@ -524,8 +473,6 @@ void CMissile::Link(CMissile** link) {
     }
 }
 
-// VERIFY: 4caf78ff manual
-// OFFSET: 0x006FEE00
 int32_t CMissile::AttachToVictim(CGUnit_C* victim, uint32_t duration) {
     if (!this->m_model || !this->m_model->IsLoaded(0, 0) || !(this->m_model->m_runtimeFlags & M2_FLAGS::M2_WORLD_TRANSFORM_VALID)) {
         return 0;
@@ -564,8 +511,6 @@ int32_t CMissile::AttachToVictim(CGUnit_C* victim, uint32_t duration) {
     return 1;
 }
 
-// VERIFY: 2870c504 manual
-// OFFSET: 0x006FF410
 void CMissile::ClearTargetingEffects() {
     if (!this->m_targetingUnit) {
         return;
@@ -580,16 +525,12 @@ void CMissile::ClearTargetingEffects() {
     this->m_targetingUnit = WOWGUID();
 }
 
-// VERIFY: 4f946d0f auto
-// OFFSET: 0x006FF6C0
 void CMissile::SetReadyToFire(CMissile** list) {
     STORM_ASSERT(m_speed >= 0);
 
     this->Link(list);
 }
 
-// VERIFY: fead66fc manual
-// OFFSET: 0x006FF6D0
 void CMissile::UpdateImpactPos() {
     CGObject_C* target = ClntObjMgrObjectPtr(this->m_targetGuid, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -694,8 +635,6 @@ void CMissile::UpdateImpactPos() {
     this->m_transportGuid = WOWGUID();
 }
 
-// VERIFY: ca267e5d manual
-// OFFSET: 0x006FFCD0
 void CMissile::CalcMissFade() {
     C3Vector impact = this->TransformPositionByTransport();
     float fadeDistance = 0.0f;
@@ -718,8 +657,6 @@ void CMissile::CalcMissFade() {
     }
 }
 
-// VERIFY: f702a9e0 manual
-// OFFSET: 0x006FFD70
 void CMissile::ApplyTargetTransportOffset(CGObject_C* target, C3Vector* position, float elapsed) {
     WOWGUID transport;
 
@@ -756,8 +693,6 @@ void CMissile::ApplyTargetTransportOffset(CGObject_C* target, C3Vector* position
     this->m_lastTransportPos = transportPos;
 }
 
-// VERIFY: 60128e18 manual
-// OFFSET: 0x006FFFC0
 void CMissile::FollowGround(const C3Vector& direction, float distance) {
     if (distance < 0.0f) {
         distance = 0.0f;
@@ -840,8 +775,6 @@ void CMissile::FollowGround(const C3Vector& direction, float distance) {
     }
 }
 
-// VERIFY: c18f5cdc auto
-// OFFSET: 0x006FF470
 C44Matrix CMissile::GetPositionMatrix() const {
     C44Matrix matrix;
     matrix.a0 = 1.0f;
@@ -863,8 +796,6 @@ C44Matrix CMissile::GetPositionMatrix() const {
     return matrix;
 }
 
-// VERIFY: cb224bb9 manual
-// OFFSET: 0x00700700
 void CMissile::BeginWaitingForModelFX(int32_t disableEffects) {
     this->ClearTargetingEffects();
 
@@ -898,8 +829,6 @@ void CMissile::BeginWaitingForModelFX(int32_t disableEffects) {
     }
 }
 
-// VERIFY: 55d630e5 manual
-// OFFSET: 0x00701F50
 CMissile::CMissile() {
     this->m_speed = 0.0f;
     this->m_baseSpeed = 0.0f;
@@ -959,8 +888,6 @@ CMissile::CMissile() {
     this->m_targetPoints.SetCount(0);
 }
 
-// VERIFY: fd33567b manual
-// OFFSET: 0x00702190
 CMissile::~CMissile() {
     this->ClearTargetingEffects();
 
@@ -1000,8 +927,6 @@ CMissile::~CMissile() {
     this->m_targetPoints.SetCount(0);
 }
 
-// VERIFY: 28f4590a auto
-// OFFSET: 0x00702B10
 CMissile* CMissile::NewMissile() {
     uint32_t memHandle;
     CMissile* missile = nullptr;
@@ -1018,8 +943,6 @@ CMissile* CMissile::NewMissile() {
     return missile;
 }
 
-// VERIFY: 02259a6e auto
-// OFFSET: 0x00702B60
 CMissile* CMissile::CopyMissile(const CMissile* source) {
     uint32_t memHandle;
     CMissile* missile = nullptr;
@@ -1076,8 +999,6 @@ CMissile* CMissile::CopyMissile(const CMissile* source) {
     return missile;
 }
 
-// VERIFY: f9a1bf6f auto
-// OFFSET: 0x00703730
 void CMissile::DeleteSelf() {
     if (this->m_missileCollision) {
         this->m_missileCollision->Free();
@@ -1088,8 +1009,6 @@ void CMissile::DeleteSelf() {
     ObjectFree(*heap, this->m_memHandle);
 }
 
-// VERIFY: 878d0027 auto
-// OFFSET: 0x00703770
 void CMissile::RemoveMissiles() {
     while (CMissile::s_inFlightMissileList) {
         CMissile::s_inFlightMissileList->DeleteSelf();
@@ -1100,8 +1019,6 @@ void CMissile::RemoveMissiles() {
     }
 }
 
-// VERIFY: a1f308a5 manual
-// OFFSET: 0x00703810
 int32_t CMissile::WaitForModelFX() {
     if (this->m_model && this->m_model->IsLoaded(0, 0) && (this->m_model->m_runtimeFlags & M2_FLAGS::M2_WORLD_TRANSFORM_VALID)) {
         CM2Model* model = this->m_model;
@@ -1134,8 +1051,6 @@ int32_t CMissile::WaitForModelFX() {
     return 0;
 }
 
-// VERIFY: ae6a2e34 manual
-// OFFSET: 0x00703900
 void CMissile::UpdateAttachments(WOWGUID guid) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -1164,8 +1079,6 @@ void CMissile::UpdateAttachments(WOWGUID guid) {
     }
 }
 
-// VERIFY: 22ec6d31 auto
-// OFFSET: 0x00703A80
 void CMissile::ClearInFlightMissilesWithTarget(WOWGUID target) {
     for (CMissile* missile = CMissile::s_inFlightMissileList; missile; ) {
         CMissile* next = missile->m_next;
@@ -1178,16 +1091,12 @@ void CMissile::ClearInFlightMissilesWithTarget(WOWGUID target) {
     }
 }
 
-// VERIFY: d6890537 auto
-// OFFSET: 0x00703AE0
 void CMissile::ScriptManagerCallback(uint32_t event) {
     if (event == 1) {
         CMissile::RemoveMissiles();
     }
 }
 
-// VERIFY: 9611b505 manual
-// OFFSET: 0x00700880
 void CMissile::InitializeTrajectory() {
     C3Vector impact = this->TransformPositionByTransport();
     C3Vector delta(impact.x - this->m_launchPos.x, impact.y - this->m_launchPos.y, impact.z - this->m_launchPos.z);
@@ -1288,8 +1197,6 @@ void CMissile::InitializeTrajectory() {
     }
 }
 
-// VERIFY: 859a92cc manual
-// OFFSET: 0x00700E20
 void CMissile::HitTargetAreaEffect(const SpellRec* spell, const SpellVisualRec* visual) {
     CGUnit_C* caster = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_caster, TYPE_UNIT, __FILE__, __LINE__));
     SpellVisualKitRec* areaKit = g_spellVisualKitDB.GetRecord(visual->m_impactAreaKit);
@@ -1387,8 +1294,6 @@ void CMissile::HitTargetAreaEffect(const SpellRec* spell, const SpellVisualRec* 
     this->BeginWaitingForModelFX(0);
 }
 
-// VERIFY: 72a88afd manual
-// OFFSET: 0x00701230
 void CMissile::ComputeModelMatrix(C44Matrix* matrix, const C3Vector* position, const C3Vector* direction) {
     matrix->d0 = position->x;
     matrix->d1 = position->y;
@@ -1494,8 +1399,6 @@ void CMissile::ComputeModelMatrix(C44Matrix* matrix, const C3Vector* position, c
     }
 }
 
-// VERIFY: 4d97ff64 manual
-// OFFSET: 0x00702A60
 int32_t CMissile::PossiblyHandleBounce() {
     if (!(this->m_flags & MISSILE_FLAGS::MISSILE_FLAG_BOUNCING)) {
         return 0;
@@ -1523,8 +1426,6 @@ int32_t CMissile::PossiblyHandleBounce() {
     return 1;
 }
 
-// VERIFY: 87fb757a manual
-// OFFSET: 0x00702DB0
 void CMissile::HitTarget(CGUnit_C* target, const SpellRec* spell, const SpellVisualRec* visual) {
     if (target->m_unit->unitFieldHealth > 0) {
         if (!visual || !(visual->m_flags & SPELL_VISUAL_FLAG_NO_WOUND_ANIMATION_ON_IMPACT)) {
@@ -1572,8 +1473,6 @@ void CMissile::HitTarget(CGUnit_C* target, const SpellRec* spell, const SpellVis
     }
 }
 
-// VERIFY: f4431d3e manual
-// OFFSET: 0x00703410
 void CMissile::ReachedTarget(CGUnit_C* target, const C3Vector* direction) {
     this->m_progress = 1.0f;
     this->m_horizontalProgress = 1.0f;
@@ -1622,8 +1521,6 @@ void CMissile::ReachedTarget(CGUnit_C* target, const C3Vector* direction) {
     this->MissedTarget(target, direction);
 }
 
-// VERIFY: ad9ee4a8 manual
-// OFFSET: 0x00703640
 void CMissile::HandleMissileTrajectoryCollision(const C3Vector* direction) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_UPDATE_PROJECTILE_POSITION));
@@ -1640,8 +1537,6 @@ void CMissile::HandleMissileTrajectoryCollision(const C3Vector* direction) {
     this->ReachedTarget(nullptr, direction);
 }
 
-// VERIFY: 95c5a21d manual
-// OFFSET: 0x007015D0
 void CMissile::CalcPosition(int32_t advance) {
     uint32_t now = OsGetAsyncTimeMs();
     float elapsed = advance ? (now - this->m_lastUpdateTime) * TIME_SECONDS_PER_MILLISECOND_FLOAT : 0.0f;
@@ -1856,8 +1751,6 @@ void CMissile::CalcPosition(int32_t advance) {
     }
 }
 
-// VERIFY: fa72d815 manual
-// OFFSET: 0x00702FC0
 void CMissile::MissedTarget(CGUnit_C* target, const C3Vector* direction) {
     if (target) {
         if (!(this->m_flags & MISSILE_FLAGS::MISSILE_FLAG_MISS_FEEDBACK_REPORTED)) {
@@ -1962,8 +1855,6 @@ void CMissile::MissedTarget(CGUnit_C* target, const C3Vector* direction) {
     }
 }
 
-// VERIFY: d0f1a70e manual
-// OFFSET: 0x007022D0
 void CMissile::FireMissiles(const C3Vector* position) {
     if (!this->m_currentTarget) {
         this->m_lastUpdateTime = OsGetAsyncTimeMs();
@@ -2169,8 +2060,6 @@ void CMissile::FireMissiles(const C3Vector* position) {
     }
 }
 
-// VERIFY: fbab6522 auto
-// OFFSET: 0x00703B00
 void CMissile::UpdateStaticLists() {
     PROFILE_COUNTER(missiles)
     for (CMissile* missile = CMissile::s_inFlightMissileList; missile; ) {
@@ -2194,8 +2083,6 @@ void CMissile::UpdateStaticLists() {
     }
 }
 
-// VERIFY: 589857c0 auto
-// OFFSET: 0x006FF0A0
 void CMissile::InstallMotionScriptFunction(int32_t motionId) {
     this->m_motionScriptFunction = CSimpleScriptManager::GetInstance()->FindFunction(motionId);
 

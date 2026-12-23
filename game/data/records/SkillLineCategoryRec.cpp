@@ -8,8 +8,6 @@ SkillLineCategoryRec::SkillLineCategoryRec() {
 SkillLineCategoryRec::~SkillLineCategoryRec() {
 }
 
-// VERIFY: 2d61cea4 auto
-// OFFSET: 0x008B6720
 const char* SkillLineCategoryRec::GetFilename() {
     return "DBFilesClient\\SkillLineCategory.dbc";
 }

@@ -17,44 +17,44 @@ class CGObject_C;
 struct lua_State;
 
 struct BattlefieldScore {
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ uint32_t m_killingBlows;
-    /* 000C */ uint32_t m_honorableKills;
-    /* 0010 */ uint32_t m_deaths;
-    /* 0014 */ uint32_t m_bonusHonor;
-    /* 0018 */ uint32_t m_damageDone;
-    /* 001C */ uint32_t m_healingDone;
-    /* 0020 */ int32_t m_faction;
-    /* 0024 */ int32_t m_stats[9];
+    WOWGUID m_guid;
+    uint32_t m_killingBlows;
+    uint32_t m_honorableKills;
+    uint32_t m_deaths;
+    uint32_t m_bonusHonor;
+    uint32_t m_damageDone;
+    uint32_t m_healingDone;
+    int32_t m_faction;
+    int32_t m_stats[9];
 };
 
 struct BattlefieldScoreSortCriteria {
-    /* 0000 */ int32_t m_column;
-    /* 0004 */ int32_t m_descending;
+    int32_t m_column;
+    int32_t m_descending;
 };
 
 struct WorldPvPQueueStatus {
-    /* 0000 */ int32_t m_queueID;
-    /* 0004 */ int32_t m_areaID;
-    /* 0008 */ int32_t m_status;
-    /* 000C */ int32_t m_expireTime;
+    int32_t m_queueID;
+    int32_t m_areaID;
+    int32_t m_status;
+    int32_t m_expireTime;
 };
 
 struct BattlefieldStatus {
-    /* 0000 */ uint64_t m_queueData;
-    /* 0008 */ uint64_t m_joinedQueueData;
-    /* 0010 */ uint32_t m_bgTypeID;
-    /* 0014 */ uint32_t m_mapID;
-    /* 0018 */ uint32_t m_status;
-    /* 001C */ uint32_t m_minLevel;
-    /* 0020 */ uint32_t m_maxLevel;
-    /* 0024 */ uint32_t m_instanceID;
-    /* 0028 */ uint32_t m_portExpiration;
-    /* 002C */ uint32_t m_estimatedWaitTime;
-    /* 0030 */ uint32_t m_queueStartTime;
-    /* 0034 */ uint32_t m_teamSize;
-    /* 0038 */ int32_t m_rated;
-    /* 003C */ uint32_t unused_003C;
+    uint64_t m_queueData;
+    uint64_t m_joinedQueueData;
+    uint32_t m_bgTypeID;
+    uint32_t m_mapID;
+    uint32_t m_status;
+    uint32_t m_minLevel;
+    uint32_t m_maxLevel;
+    uint32_t m_instanceID;
+    uint32_t m_portExpiration;
+    uint32_t m_estimatedWaitTime;
+    uint32_t m_queueStartTime;
+    uint32_t m_teamSize;
+    int32_t m_rated;
+    uint32_t unused_003C;
 };
 
 class CDataStore;

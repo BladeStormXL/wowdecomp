@@ -16,31 +16,22 @@
 #include "engine/blizzard-core/text/URL.h"
 #include "engine/blizzard-core/system/Using.h"
 
-// STATIC: 0x00AB938C
 static Blizzard::Using::Use s_useFile("Blizzard::File");
 
-// STATIC: 0x00AB909E
 static bool s_transportShouldBlock = true;
 
-// STATIC: 0x00AB91B8
 static double s_throttleScale = 0.0085;
 
-// STATIC: 0x00AB923C
 static uint32_t s_transportTimeout = 10000;
 
-// STATIC: 0x00AB9390
 static std::string s_cookieName;
 
-// STATIC: 0x00AB93AC
 static std::string s_cookieValue;
 
-// STATIC: 0x00B38028
 static int64_t s_throttleBias;
 
-// STATIC: 0x00B38030
 static int64_t s_throttleDebt;
 
-// OFFSET: 0x00427DE0
 int32_t Blizzard::Streaming::Transport::AdjustRange(int64_t* start, int64_t* end, int32_t md5Size, int64_t fileSize) {
     int64_t alignedStart = *start - *start % md5Size;
     int64_t alignedEnd = md5Size + *end - (md5Size + *end) % md5Size - 1;
@@ -59,7 +50,6 @@ int32_t Blizzard::Streaming::Transport::AdjustRange(int64_t* start, int64_t* end
     return static_cast<int32_t>(skip + original - *start);
 }
 
-// OFFSET: 0x0042D650
 void Blizzard::Streaming::TransportHttpCallback::Completed(Blizzard::URL::DownloadCallback::Status status) {
     this->m_status = status;
 
@@ -86,7 +76,6 @@ void Blizzard::Streaming::TransportHttpCallback::Completed(Blizzard::URL::Downlo
     SetEvent(this->m_event);
 }
 
-// OFFSET: 0x00437920
 void Blizzard::Streaming::Transport::THROTTLE::Wait() {
     int64_t delta = s_throttleBias + this->m_start + static_cast<int64_t>(this->m_bytes * s_throttleScale) - Blizzard::Time::GetTimestamp();
     s_throttleDebt += delta;
@@ -108,17 +97,14 @@ void Blizzard::Streaming::Transport::THROTTLE::Wait() {
     } while (s_throttleDebt > 1000000);
 }
 
-// OFFSET: [0x00437AD0, 0x00439C10]
 Blizzard::Streaming::TransportHttpCallback::~TransportHttpCallback() {
     CloseHandle(this->m_event);
 }
 
-// OFFSET: 0x00437B50
 int32_t Blizzard::Streaming::TransportHttpCallback::GetTimeout() {
     return this->m_timeout;
 }
 
-// OFFSET: 0x00437B60
 Blizzard::URL::DownloadCallback::ByteRange Blizzard::Streaming::TransportHttpCallback::GetByteRange() {
     ByteRange range;
     range.m_start = this->m_rangeStart;
@@ -126,28 +112,23 @@ Blizzard::URL::DownloadCallback::ByteRange Blizzard::Streaming::TransportHttpCal
     return range;
 }
 
-// OFFSET: 0x00437B90
 bool Blizzard::Streaming::TransportHttpCallback::ShouldBlock() {
     return s_transportShouldBlock;
 }
 
-// OFFSET: 0x00437BA0
 void Blizzard::Streaming::TransportHttpCallback::SetByteRange(int64_t start, int64_t end) {
     this->m_rangeStart = start;
     this->m_rangeEnd = end;
 }
 
-// OFFSET: 0x00437BC0
 void Blizzard::Streaming::TransportHttpCallback::SetTimeOutValue(uint32_t timeout) {
     this->m_timeout = timeout;
 }
 
-// OFFSET: 0x00437BD0
 bool Blizzard::Streaming::TransportHttpCallback::Stop() {
     return this->m_stop;
 }
 
-// OFFSET: 0x00437BE0
 Blizzard::URL::DownloadCallback::Cookie Blizzard::Streaming::TransportHttpCallback::GetCookie() {
     Cookie cookie;
     cookie.m_name = this->m_cookieName.c_str();
@@ -155,7 +136,6 @@ Blizzard::URL::DownloadCallback::Cookie Blizzard::Streaming::TransportHttpCallba
     return cookie;
 }
 
-// OFFSET: 0x00437C20
 bool Blizzard::Streaming::Transport::ReadFile(Manifests::TransportItem* transport, std::string url, int32_t maxRetry, void* data, int64_t fileSize, int64_t offset, int32_t size) {
     Blizzard::File::StreamRecord* file;
 
@@ -174,7 +154,6 @@ bool Blizzard::Streaming::Transport::ReadFile(Manifests::TransportItem* transpor
     return false;
 }
 
-// OFFSET: 0x00439B20
 Blizzard::Streaming::TransportHttpCallback::TransportHttpCallback(uint32_t size) {
     this->m_cookieName.erase(this->m_cookieName.begin(), this->m_cookieName.end());
     this->m_cookieValue.erase(this->m_cookieValue.begin(), this->m_cookieValue.end());
@@ -189,13 +168,11 @@ Blizzard::Streaming::TransportHttpCallback::TransportHttpCallback(uint32_t size)
     this->m_event = CreateEventA(nullptr, FALSE, FALSE, nullptr);
 }
 
-// OFFSET: 0x0043ABD0
 void Blizzard::Streaming::TransportHttpCallback::SetCookie(const char* name, const char* value) {
     this->m_cookieName.assign(name, strlen(name));
     this->m_cookieValue.assign(value, strlen(value));
 }
 
-// OFFSET: 0x0043AC20
 bool Blizzard::Streaming::TransportHttpCallback::ReceivedData(const void* data, int32_t size) {
     if (this->m_received >= this->m_rangeEnd - this->m_rangeStart + 1) {
         this->m_stop = true;
@@ -218,7 +195,6 @@ bool Blizzard::Streaming::TransportHttpCallback::ReceivedData(const void* data, 
     return true;
 }
 
-// OFFSET: 0x0043D7B0
 Blizzard::Streaming::URL_INFO::URL_INFO(std::string url, int64_t start, int64_t end, int32_t size) {
     this->m_start = start;
     this->m_end = end;
@@ -226,7 +202,6 @@ Blizzard::Streaming::URL_INFO::URL_INFO(std::string url, int64_t start, int64_t 
     this->m_url = url;
 }
 
-// OFFSET: 0x0043D840
 bool Blizzard::Streaming::Transport::MD5_Data(std::string* out, std::string* data, int32_t md5Size, int64_t start, int64_t end) {
     bool result = false;
 
@@ -296,7 +271,6 @@ bool Blizzard::Streaming::Transport::MD5_Data(std::string* out, std::string* dat
     return result;
 }
 
-// OFFSET: 0x00452320
 void Blizzard::Streaming::Transport::GetSplitFileURL(const std::string& url, int64_t start, int64_t end, int32_t skip, int32_t splitSize, int32_t md5Size, int32_t size, std::vector<URL_INFO>* urls) {
     if (md5Size) {
         splitSize += 32 * (splitSize / md5Size);
@@ -353,7 +327,6 @@ void Blizzard::Streaming::Transport::GetSplitFileURL(const std::string& url, int
     }
 }
 
-// OFFSET: 0x00455F10
 bool Blizzard::Streaming::Transport::ReadHttp(Manifests::TransportItem* transport, std::string url, int32_t maxRetry, void* data, int64_t fileSize, int64_t offset, int32_t size) {
     int32_t error = 0;
 
@@ -527,7 +500,6 @@ bool Blizzard::Streaming::Transport::ReadHttp(Manifests::TransportItem* transpor
     return result;
 }
 
-// OFFSET: 0x004592B0
 bool Blizzard::Streaming::Transport::Read(Manifests::TransportItem* transport, std::string url, int32_t maxRetry, void* data, int64_t fileSize, int64_t offset, int32_t size) {
     struct Handler {
         const char* m_prefix;

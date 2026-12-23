@@ -12,10 +12,10 @@ class CGxShader;
 struct SandGrainParticleBuffer;
 
 struct SandGrainParticle {
-    /* 0000 */ C3Vector m_position;
-    /* 000C */ C3Vector m_velocity;
-    /* 0018 */ float m_startTime;
-    /* 001C */ float m_endTime;
+    C3Vector m_position;
+    C3Vector m_velocity;
+    float m_startTime;
+    float m_endTime;
 };
 
 struct SandGrainParticleBuffer {
@@ -23,24 +23,24 @@ struct SandGrainParticleBuffer {
     static const uint32_t s_vertexSize = 32;
     static const uint32_t s_verticesPerParticle = 1;
 
-    /* 0000 */ uint32_t m_particleCount;
-    /* 0004 */ SandGrainParticle m_particles [6144];
+    uint32_t m_particleCount;
+    SandGrainParticle m_particles [6144];
 
     SandGrainParticleBuffer();
 };
 
 class Sand {
     public:
-    /* 0000 */ uint8_t m_useWeatherShaders;
-    /* 0001 */ uint8_t m_fadeOut;
-    /* 0002 */ uint8_t unused_0002[2];
-    /* 0004 */ CAaBox m_bbox;
-    /* 001C */ Mists m_mists;
-    /* 0070 */ PacketList<Packet<SandGrainParticleBuffer>> m_sandGrainPacketList;
-    /* 0090 */ Packet<SandGrainParticleBuffer>* m_sandGrainPacketPtr;
-    /* 0094 */ float m_maxBuildTime;
-    /* 0098 */ CGxShader* m_shader;
-    /* 009C */ float m_particlesPerFrame;
+    uint8_t m_useWeatherShaders;
+    uint8_t m_fadeOut;
+    uint8_t unused_0002[2];
+    CAaBox m_bbox;
+    Mists m_mists;
+    PacketList<Packet<SandGrainParticleBuffer>> m_sandGrainPacketList;
+    Packet<SandGrainParticleBuffer>* m_sandGrainPacketPtr;
+    float m_maxBuildTime;
+    CGxShader* m_shader;
+    float m_particlesPerFrame;
 
     Sand(float width, float height);
     ~Sand();

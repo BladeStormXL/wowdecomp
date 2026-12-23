@@ -13,7 +13,7 @@ class CStatus;
 class XMLNode;
 
 struct SIMPLEFONT : public TSHashObject<SIMPLEFONT, HASHKEY_STRI> {
-    /* 0018 */ CSimpleFont* m_font;
+    CSimpleFont* m_font;
 
     SIMPLEFONT();
     ~SIMPLEFONT();
@@ -34,9 +34,9 @@ class CSimpleFont : public FrameScript_Object, public CSimpleFontStringAttribute
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0058 */ const char* m_name;
-    /* 005C */ uint32_t m_attributeMask;
-    /* 0060 */ TSExplicitList<CSimpleFontable, offsetof(CSimpleFontable, m_fontableLink)> m_fontableList;
+    const char* m_name;
+    uint32_t m_attributeMask;
+    TSExplicitList<CSimpleFontable, offsetof(CSimpleFontable, m_fontableLink)> m_fontableList;
 
     virtual ~CSimpleFont();
     virtual const char* GetName();

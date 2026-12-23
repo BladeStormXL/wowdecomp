@@ -53,7 +53,7 @@ namespace World { struct LiquidQueryResult; }
 
 class CMapObjIndex {
     public:
-    /* 0000 */ int32_t m_objectIndex;
+    int32_t m_objectIndex;
 };
 
 typedef void (*RENDER_CALLBACK)(uint32_t, void*);
@@ -159,23 +159,23 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     static void SetEmissiveColor(CImVector color);
     static void SelectWorldShaders();
 
-    /* 001C */ char wmoName [260];
+    char wmoName [260];
     /// What the root file holds. Never null: empty until the file is read and attached.
     std::unique_ptr<BuildingRoot> root;
     /// The read in progress, while asyncObject is set.
     BuildingRootLoad* load;
-    /* 01A0 */ CImVector argbColor;
-    /* 01A4 */ int32_t unused_01A4;
-    /* 01A8 */ CAaBox bbox;
-    /* 01C0 */ float distToCamera;
-    /* 01C4 */ TSLink<CMapObj> asyncLoadLink;
-    /* 01D4 */ int32_t refCount;
-    /* 01D8 */ float flushTimer;
-    /* 01DC */ CAsyncObject* asyncObject;
-    /* 01E0 */ BOOL isGroupLoaded;
-    /* 01E4 */ uint16_t interiorGroupCount;
-    /* 01E6 */ uint8_t unused_01E6[2];
-    /* 01E8 */ TSExplicitList<CMapObjGroup, offsetof(CMapObjGroup, asyncLoadLink)> m_mapObjGroupList;
+    CImVector argbColor;
+    int32_t unused_01A4;
+    CAaBox bbox;
+    float distToCamera;
+    TSLink<CMapObj> asyncLoadLink;
+    int32_t refCount;
+    float flushTimer;
+    CAsyncObject* asyncObject;
+    BOOL isGroupLoaded;
+    uint16_t interiorGroupCount;
+    uint8_t unused_01E6[2];
+    TSExplicitList<CMapObjGroup, offsetof(CMapObjGroup, asyncLoadLink)> m_mapObjGroupList;
     /// One for each group of the root, made when the root is attached.
     std::vector<CMapObjGroup*> groups;
 

@@ -9,7 +9,7 @@ class SFileImpl;
 
 class TerrainTypeSoundsRec {
     public:
-    /* 0000 */ int32_t m_ID;
+    int32_t m_ID;
 
     TerrainTypeSoundsRec();
     ~TerrainTypeSoundsRec();

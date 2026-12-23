@@ -8,14 +8,10 @@ MapRec::MapRec() {
 MapRec::~MapRec() {
 }
 
-// VERIFY: ed5b3b7c auto
-// OFFSET: 0x008B3AA0
 const char* MapRec::GetFilename() {
     return "DBFilesClient\\Map.dbc";
 }
 
-// VERIFY: 33a8392a auto
-// OFFSET: 0x008B3AB0
 bool MapRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempDirectoryIndices[1];
     uint32_t tempMapName_langIndices[16];

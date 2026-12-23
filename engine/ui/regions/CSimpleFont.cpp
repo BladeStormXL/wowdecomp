@@ -10,32 +10,24 @@
 #include "engine/storm/storm.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 
-// STATIC: 0x00B499B4
 static TSHashTable<SIMPLEFONT, HASHKEY_STRI> s_fontList;
 
-// STATIC: 0x00B499AC
 static int32_t s_fontCount;
 
-// STATIC: 0x00AC18D8
 int32_t CSimpleFont::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00B499B0
 int32_t CSimpleFont::s_objectType;
 
-// STATIC: 0x00AC1330
 const char* CSimpleFont::s_objectTypeName = "Font";
 
-// INLINED
 SIMPLEFONT::SIMPLEFONT() {
     this->m_font = new (SMemAlloc(sizeof(CSimpleFont), __FILE__, __LINE__, 0)) CSimpleFont;
 }
 
-// INLINED
 SIMPLEFONT::~SIMPLEFONT() {
     delete this->m_font;
 }
 
-// INLINED
 int32_t CSimpleFont::GetObjectType() {
     if (!CSimpleFont::s_objectType) {
         CSimpleFont::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -44,38 +36,26 @@ int32_t CSimpleFont::GetObjectType() {
     return CSimpleFont::s_objectType;
 }
 
-// VERIFY: a2632992 auto
-// OFFSET: 0x004965C0
 const char* CSimpleFont::GetName() {
     return this->m_name;
 }
 
-// VERIFY: eddc0268 auto
-// OFFSET: 0x00496610
 bool CSimpleFont::IsA(int32_t type) {
     return type == CSimpleFont::s_objectType;
 }
 
-// VERIFY: c1008cf1 manual
-// OFFSET: 0x00496630
 bool CSimpleFont::IsA(const char* typeName) {
     return SStrCmpI(typeName, CSimpleFont::s_objectTypeName, STORM_MAX_STR) == 0;
 }
 
-// VERIFY: 3d0bc1be auto
-// OFFSET: 0x00496660
 const char* CSimpleFont::GetObjectTypeName() {
     return CSimpleFont::s_objectTypeName;
 }
 
-// VERIFY: 4925c45f auto
-// OFFSET: 0x00496670
 int32_t CSimpleFont::GetScriptMetaTable() {
     return CSimpleFont::s_metatable;
 }
 
-// VERIFY: dd9273cb manual
-// OFFSET: 0x00496F70
 CSimpleFont* CSimpleFont::GetFont(const char* name, int32_t create) {
     SIMPLEFONT* node = s_fontList.Ptr(name);
 
@@ -103,16 +83,12 @@ CSimpleFont* CSimpleFont::GetFont(const char* name, int32_t create) {
     return node->m_font;
 }
 
-// VERIFY: 4e49d100 manual
-// OFFSET: 0x00496870
 CSimpleFont::CSimpleFont() {
     this->m_name = nullptr;
     this->m_attributeMask = 0;
     s_fontCount++;
 }
 
-// VERIFY: afaa75af manual
-// OFFSET: [0x004964D0, 0x00963560, 0x009652B0]
 CSimpleFont::~CSimpleFont() {
     if (this->m_name) {
         this->UnregisterScriptObject(this->m_name);
@@ -129,20 +105,14 @@ CSimpleFont::~CSimpleFont() {
     s_fontCount--;
 }
 
-// VERIFY: 6f8f4fa0 manual
-// OFFSET: 0x004964C0
 void CSimpleFont::Destroy() {
     s_fontList.Clear();
 }
 
-// VERIFY: a26db561 auto
-// OFFSET: 0x00484AB0
 void CSimpleFont::RemoveFontable(CSimpleFontable* fontable) {
     this->m_fontableList.UnlinkNode(fontable);
 }
 
-// VERIFY: 687fcec6 auto
-// OFFSET: 0x004963F0
 void CSimpleFont::UpdateObjects() {
     if (!this->m_flags) {
         return;
@@ -155,8 +125,6 @@ void CSimpleFont::UpdateObjects() {
     this->m_flags &= ~FLAG_COMPLETE_UPDATE;
 }
 
-// VERIFY: de3bab57 manual
-// OFFSET: 0x00496440
 CSimpleFont& CSimpleFont::operator=(const CSimpleFont& source) {
     this->m_attributeMask = source.m_attributeMask;
     static_cast<CSimpleFontStringAttributes&>(*this) = source;
@@ -189,15 +157,11 @@ CSimpleFont& CSimpleFont::operator=(const CSimpleFont& source) {
     return *this;
 }
 
-// VERIFY: 5c6e0d80 auto
-// OFFSET: 0x004965D0
 void CSimpleFont::FontObjectUpdated(CSimpleFontStringAttributes& attributes) {
     attributes.Update(*this, this->m_fontableFlags);
     this->UpdateObjects();
 }
 
-// VERIFY: 4695fb39 manual
-// OFFSET: 0x00497070
 void CSimpleFont::LoadXML(XMLNode* node, CStatus* status) {
     const char* inherits = node->GetAttributeByName("inherits");
 

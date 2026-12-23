@@ -7,8 +7,6 @@ SpellIconRec::SpellIconRec() {
 SpellIconRec::~SpellIconRec() {
 }
 
-// VERIFY: 54966b95 auto
-// OFFSET: 0x008B7DC0
 const char* SpellIconRec::GetFilename() {
     return "DBFilesClient\\SpellIcon.dbc";
 }

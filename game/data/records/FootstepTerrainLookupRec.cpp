@@ -7,8 +7,6 @@ FootstepTerrainLookupRec::FootstepTerrainLookupRec() {
 FootstepTerrainLookupRec::~FootstepTerrainLookupRec() {
 }
 
-// VERIFY: 26ae3b6e auto
-// OFFSET: 0x008AF9F0
 const char* FootstepTerrainLookupRec::GetFilename() {
     return "DBFilesClient\\FootstepTerrainLookup.dbc";
 }

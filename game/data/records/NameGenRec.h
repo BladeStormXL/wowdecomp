@@ -9,10 +9,10 @@ class SFileImpl;
 
 class NameGenRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_raceID;
-    /* 000C */ int32_t m_sex;
+    int32_t m_id;
+    const char* m_name;
+    int32_t m_raceID;
+    int32_t m_sex;
 
     NameGenRec();
     ~NameGenRec();

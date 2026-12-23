@@ -51,43 +51,43 @@ enum SI2_PRIORITY : int32_t {
 
 class SE2SoundKitProperties {
     public:
-    /* 0000 */ SI2_SOUND_GROUP m_group;
-    /* 0004 */ float m_volume;
-    /* 0008 */ float m_volumeScale;
-    /* 000C */ int32_t m_fileIndex;
-    /* 0010 */ float m_fadeInTime;
-    /* 0014 */ float m_fadeOutTime;
-    /* 0018 */ SE2_FILE_SELECT_MODE m_selectMode;
-    /* 001C */ SE2_LOOP_MODE m_loopMode;
-    /* 0020 */ int32_t m_priority; // SE2_PRIORITY or SI2_PRIORITY
-    /* 0024 */ SE2_SUPPRESSOR_MODE m_suppressorMode;
-    /* 0028 */ uint32_t m_decodeBufferSize;
-    /* 002C */ float m_maxDistance;
-    /* 0030 */ SE2_MAX_AUDIBLE_BEHAVIOR m_maxAudibleBehavior;
-    /* 0034 */ float m_muteFadeSpeed;
-    /* 0038 */ bool m_streaming;
-    /* 003C */ int32_t m_reverb;
-    /* 0040 */ int32_t m_noRandomStart;
-    /* 0044 */ int32_t m_blockMusicFiles;
-    /* 0048 */ int32_t m_software;
-    /* 004C */ float m_coneInsideAngle;
-    /* 0050 */ float m_coneOutsideAngle;
-    /* 0054 */ float m_coneOutsideVolume;
-    /* 0058 */ const C3Vector* m_coneOrientation;
-    /* 005C */ int32_t m_checkStreaming;
-    /* 0060 */ BOOL m_useDspChain;
-    /* 0064 */ char m_dspChainName[128];
-    /* 00E4 */ int32_t m_forceLoop;
+    SI2_SOUND_GROUP m_group;
+    float m_volume;
+    float m_volumeScale;
+    int32_t m_fileIndex;
+    float m_fadeInTime;
+    float m_fadeOutTime;
+    SE2_FILE_SELECT_MODE m_selectMode;
+    SE2_LOOP_MODE m_loopMode;
+    int32_t m_priority; // SE2_PRIORITY or SI2_PRIORITY
+    SE2_SUPPRESSOR_MODE m_suppressorMode;
+    uint32_t m_decodeBufferSize;
+    float m_maxDistance;
+    SE2_MAX_AUDIBLE_BEHAVIOR m_maxAudibleBehavior;
+    float m_muteFadeSpeed;
+    bool m_streaming;
+    int32_t m_reverb;
+    int32_t m_noRandomStart;
+    int32_t m_blockMusicFiles;
+    int32_t m_software;
+    float m_coneInsideAngle;
+    float m_coneOutsideAngle;
+    float m_coneOutsideVolume;
+    const C3Vector* m_coneOrientation;
+    int32_t m_checkStreaming;
+    BOOL m_useDspChain;
+    char m_dspChainName[128];
+    int32_t m_forceLoop;
 
     void ResetToDefaults();
 };
 
 class SI2SoundHandle {
     public:
-    /* 0000 */ TSLink<SI2SoundHandle> m_link;
-    /* 0008 */ SESound m_sound;
-    /* 000C */ uint32_t m_advancedId;
-    /* 0010 */ uint32_t unused_0010;
+    TSLink<SI2SoundHandle> m_link;
+    SESound m_sound;
+    uint32_t m_advancedId;
+    uint32_t unused_0010;
 
     SI2SoundHandle();
     ~SI2SoundHandle();
@@ -95,12 +95,12 @@ class SI2SoundHandle {
 
 class SI2SoundUserData : public SESoundUserData {
     public:
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_soundKitId;
-    /* 000C */ SOUNDKITDEF* m_def;
-    /* 0010 */ SI2_SOUND_GROUP m_group;
-    /* 0014 */ uint32_t unused_0014;
-    /* 0018 */ uint32_t m_advancedId;
+    const char* m_name;
+    int32_t m_soundKitId;
+    SOUNDKITDEF* m_def;
+    SI2_SOUND_GROUP m_group;
+    uint32_t unused_0014;
+    uint32_t m_advancedId;
 
     virtual ~SI2SoundUserData();
     virtual void Release();

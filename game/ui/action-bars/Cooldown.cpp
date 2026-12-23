@@ -22,50 +22,36 @@
 #include "engine/ui/script/FrameScript.h"
 #include "engine/ui/script/FrameScript_Object.h"
 
-// STATIC: 0x00C2423C
 int32_t CGCooldown::s_objectType;
 
-// STATIC: 0x00AD13CC
 int32_t CGCooldown::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00AD1398
 const char* CGCooldown::s_objectTypeName = "Cooldown";
 
-// STATIC: 0x00AD139C
 const char* CGCooldown::s_starTextureName = "interface\\cooldown\\star4.blp";
 
-// STATIC: 0x00AD13A0
 const char* CGCooldown::s_edgeTextureName = "interface\\cooldown\\edge.blp";
 
-// STATIC: 0x00AD13D0
 const uint16_t CGCooldown::s_edgeIndices[CGCooldown::NUM_QUAD_INDICES] = { 0, 2, 1, 1, 2, 3 };
 
-// STATIC: 0x00AD13DC
 const uint16_t CGCooldown::s_flashIndices[CGCooldown::NUM_QUAD_INDICES] = { 0, 2, 1, 1, 2, 3 };
 
-// STATIC: 0x00AD13E8
 const uint16_t CGCooldown::s_starIndices[CGCooldown::NUM_STAR_INDICES] = { 0, 9, 1, 1, 9, 2, 2, 9, 3, 3, 9, 4, 4, 9, 5, 5, 9, 6, 6, 9, 7, 7, 9, 8 };
 
-// STATIC: 0x00AD1418
 float CGCooldown::s_flashScale[CGCooldown::NUM_FLASH_KEYS] = { 1.0f, 0.6993007f, 0.5405405f, 0.6289308f, 0.7518797f, 0.625f, 0.8695652f };
 
-// STATIC: 0x00AD1434
 float CGCooldown::s_flashAlpha[CGCooldown::NUM_FLASH_KEYS] = { 0.0f, 0.5f, 1.0f, 0.75f, 0.5f, 0.25f, 0.0f };
 
-// STATIC: 0x00C24254
 float CGCooldown::s_flashRotation[CGCooldown::NUM_FLASH_KEYS] = { 0.0f, -0.1303761f, -0.25918141f, -0.39269909f, -0.51836282f, -0.6518805f, -0.78539819f };
 
-// STATIC: 0x00C24240
 CDataAllocator CGCooldown::s_cooldownHeap(sizeof(CGCooldown), 100);
 
-// INLINED
 void CGCooldown::operator delete(void* ptr) {
     if (ptr) {
         CGCooldown::s_cooldownHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// INLINED
 int32_t CGCooldown::GetObjectType() {
     if (!CGCooldown::s_objectType) {
         CGCooldown::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -74,15 +60,11 @@ int32_t CGCooldown::GetObjectType() {
     return CGCooldown::s_objectType;
 }
 
-// VERIFY: 61bceefd auto
-// OFFSET: 0x0051A380
 CSimpleFrame* CGCooldown::Create(CSimpleFrame* parent) {
     void* data = CGCooldown::Alloc(sizeof(CGCooldown));
     return data ? new (data) CGCooldown(parent) : nullptr;
 }
 
-// VERIFY: 8c34e1ec auto
-// OFFSET: [0x005EB040, 0x005EBE60, 0x005EBEF0]
 CGCooldown::~CGCooldown() {
     if (this->m_starTexture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->m_starTexture));
@@ -96,20 +78,14 @@ CGCooldown::~CGCooldown() {
     this->m_edgeTexture = nullptr;
 }
 
-// VERIFY: 023e496a auto
-// OFFSET: 0x005EB0A0
 const char* CGCooldown::GetObjectTypeName() {
     return CGCooldown::s_objectTypeName;
 }
 
-// VERIFY: ec45d64e auto
-// OFFSET: 0x005EB0B0
 int32_t CGCooldown::GetScriptMetaTable() {
     return CGCooldown::s_metatable;
 }
 
-// VERIFY: 3469766b manual
-// OFFSET: 0x005EB130
 void CGCooldown::AnimateOctants01(uint32_t octant, float t) {
     float cx = (this->m_rect.minX + this->m_rect.maxX) * 0.5f;
     float cy = 0.5f * (this->m_rect.maxY + this->m_rect.minY);
@@ -164,8 +140,6 @@ void CGCooldown::AnimateOctants01(uint32_t octant, float t) {
     }
 }
 
-// VERIFY: 5b558938 manual
-// OFFSET: 0x005EB3A0
 void CGCooldown::AnimateOctants23(uint32_t octant, float t) {
     float cx = (this->m_rect.minX + this->m_rect.maxX) * 0.5f;
     float cy = 0.5f * (this->m_rect.maxY + this->m_rect.minY);
@@ -228,8 +202,6 @@ void CGCooldown::AnimateOctants23(uint32_t octant, float t) {
     }
 }
 
-// VERIFY: 2445640a auto
-// OFFSET: 0x005EB670
 void CGCooldown::AnimateOctants45(uint32_t octant, float t) {
     float cx = (this->m_rect.minX + this->m_rect.maxX) * 0.5f;
     float cy = 0.5f * (this->m_rect.maxY + this->m_rect.minY);
@@ -298,8 +270,6 @@ void CGCooldown::AnimateOctants45(uint32_t octant, float t) {
     }
 }
 
-// VERIFY: 49957598 auto
-// OFFSET: 0x005EB9A0
 void CGCooldown::AnimateOctants67(uint32_t octant, float t) {
     float cx = (this->m_rect.minX + this->m_rect.maxX) * 0.5f;
     float cy = 0.5f * (this->m_rect.maxY + this->m_rect.minY);
@@ -365,8 +335,6 @@ void CGCooldown::AnimateOctants67(uint32_t octant, float t) {
     }
 }
 
-// VERIFY: a9c00058 auto
-// OFFSET: 0x005EB0C0
 void CGCooldown::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleFrame::LoadXML(node, status);
 
@@ -383,8 +351,6 @@ void CGCooldown::LoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: 3aaa4202 auto
-// OFFSET: 0x005EBD20
 void CGCooldown::OnFrameRender(CRenderBatch* batch, uint32_t layer) {
     CSimpleFrame::OnFrameRender(batch, layer);
 
@@ -402,18 +368,14 @@ void CGCooldown::OnFrameRender(CRenderBatch* batch, uint32_t layer) {
     }
 }
 
-// OFFSET: 0x005EBE70
 bool CGCooldown::IsA(int32_t type) {
     return type == CGCooldown::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// OFFSET: 0x005EBEB0
 bool CGCooldown::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CGCooldown::s_objectTypeName, STORM_MAX_STR) || CSimpleFrame::IsA(typeName);
 }
 
-// VERIFY: e5cabff8 manual
-// OFFSET: 0x005EBF20
 void CGCooldown::ResetVerts() {
     for (uint32_t i = 0; i < NUM_STAR_RIM_VERTS; i++) {
         this->m_starVerts[i] = C3Vector(0.0f, 0.0f, 1.0f);
@@ -448,8 +410,6 @@ void CGCooldown::ResetVerts() {
     }
 }
 
-// VERIFY: a663a649 manual
-// OFFSET: 0x005EC1E0
 void CGCooldown::AnimateVerts() {
     if (!this->m_flashing) {
         float elapsed = static_cast<float>(this->m_elapsed);
@@ -577,8 +537,6 @@ void CGCooldown::AnimateVerts() {
     }
 }
 
-// VERIFY: aa78be12 manual
-// OFFSET: 0x005EC790
 void CGCooldown::UpdateColors() {
     CImVector starColor;
     CImVector edgeColor;
@@ -623,22 +581,16 @@ void CGCooldown::UpdateColors() {
     }
 }
 
-// VERIFY: 80dc4a8b auto
-// OFFSET: 0x005EC8C0
 void CGCooldown::UpdateAlpha() {
     CSimpleFrame::UpdateAlpha();
     this->UpdateColors();
 }
 
-// VERIFY: 14ee5c0b auto
-// OFFSET: 0x005EC8D0
 void CGCooldown::OnFrameSizeChanged(const CRect& rect) {
     CSimpleFrame::OnFrameSizeChanged(rect);
     this->ResetVerts();
 }
 
-// VERIFY: 9f3e3bf6 manual
-// OFFSET: 0x005EC8F0
 void CGCooldown::OnLayerUpdate(float elapsedSec) {
     CSimpleFrame::OnLayerUpdate(elapsedSec);
 
@@ -662,8 +614,6 @@ void CGCooldown::OnLayerUpdate(float elapsedSec) {
     this->AnimateVerts();
 }
 
-// VERIFY: 08514143 manual
-// OFFSET: 0x005ECAE0
 CGCooldown::CGCooldown(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->m_starTexture = nullptr;
     this->m_edgeTexture = nullptr;
@@ -675,8 +625,6 @@ CGCooldown::CGCooldown(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->m_drawEdge = 0;
 }
 
-// VERIFY: fcbb1306 manual
-// OFFSET: 0x005ECD70
 void CGCooldown::SetCooldown(uint32_t start, uint32_t duration) {
     this->m_startTime = start;
     this->m_duration = duration;
@@ -698,40 +646,30 @@ void CGCooldown::SetCooldown(uint32_t start, uint32_t duration) {
     this->Show();
 }
 
-// VERIFY: a013e686 manual
-// OFFSET: 0x005EC9A0
 static int32_t Script_SetReverse(lua_State* L) {
     CGCooldown* cooldown = static_cast<CGCooldown*>(FrameScript_GetObjectThis(L, CGCooldown::GetObjectType()));
     cooldown->m_reverse = StringToBOOL(L, 2, 1);
     return 0;
 }
 
-// VERIFY: 6a92da70 manual
-// OFFSET: 0x005EC9F0
 static int32_t Script_GetReverse(lua_State* L) {
     CGCooldown* cooldown = static_cast<CGCooldown*>(FrameScript_GetObjectThis(L, CGCooldown::GetObjectType()));
     lua_pushboolean(L, cooldown->m_reverse);
     return 1;
 }
 
-// VERIFY: 7b0d18d4 manual
-// OFFSET: 0x005ECA30
 static int32_t Script_SetDrawEdge(lua_State* L) {
     CGCooldown* cooldown = static_cast<CGCooldown*>(FrameScript_GetObjectThis(L, CGCooldown::GetObjectType()));
     cooldown->m_drawEdge = StringToBOOL(L, 2, 1);
     return 0;
 }
 
-// VERIFY: 776af0bc manual
-// OFFSET: 0x005ECA80
 static int32_t Script_GetDrawEdge(lua_State* L) {
     CGCooldown* cooldown = static_cast<CGCooldown*>(FrameScript_GetObjectThis(L, CGCooldown::GetObjectType()));
     lua_pushboolean(L, cooldown->m_drawEdge);
     return 1;
 }
 
-// VERIFY: 4ca46386 manual
-// OFFSET: 0x005ECE80
 static int32_t Script_SetCooldown(lua_State* L) {
     CGCooldown* cooldown = static_cast<CGCooldown*>(FrameScript_GetObjectThis(L, CGCooldown::GetObjectType()));
 
@@ -747,20 +685,15 @@ static int32_t Script_SetCooldown(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8c9950ea auto
-// OFFSET: 0x005EBE30
 void CGCooldown::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CGCooldown::s_metatable);
     CGCooldown::s_metatable = LUA_NOREF;
 }
 
-// VERIFY: 61b90397 auto
-// OFFSET: 0x005ECAC0
 void CGCooldown::CreateScriptMetaTable() {
     CGCooldown::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CGCooldown::RegisterScriptMethods);
 }
 
-// STATIC: 0x00AD13A4
 static FrameScript_Method s_ScriptMethods[] = {
     { "SetCooldown", &Script_SetCooldown },
     { "SetReverse", &Script_SetReverse },
@@ -769,8 +702,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "GetDrawEdge", &Script_GetDrawEdge },
 };
 
-// VERIFY: 778d16d5 auto
-// OFFSET: 0x005EBE10
 void CGCooldown::RegisterScriptMethods(lua_State* L) {
     CSimpleFrame::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

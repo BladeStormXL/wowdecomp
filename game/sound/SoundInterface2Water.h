@@ -8,12 +8,12 @@
 #include "game/sound/SoundInterface2.h"
 
 struct SI2WaterSound {
-    /* 0000 */ float m_distanceSq;
-    /* 0004 */ C3Vector m_position;
-    /* 0010 */ int32_t m_soundKitId;
-    /* 0014 */ SI2SoundHandle m_object;
-    /* 0028 */ BOOL m_valid;
-    /* 002C */ int32_t m_moved;
+    float m_distanceSq;
+    C3Vector m_position;
+    int32_t m_soundKitId;
+    SI2SoundHandle m_object;
+    BOOL m_valid;
+    int32_t m_moved;
 };
 
 #endif

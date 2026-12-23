@@ -7,13 +7,11 @@
 #include "game/network/Types.h"
 #include "game/network/client-services/ClientServices.h"
 
-// INLINED
 CMinigame_C::CMinigame_C(MINIGAME_TYPE type, uint64_t guid) {
     this->m_guid = guid;
     this->m_type = type;
 }
 
-// INLINED
 CMinigameTicTacToe_C::CMinigameTicTacToe_C(uint64_t guid) : CMinigame_C(MINIGAME_TICTACTOE, guid) {
     this->m_guid = guid;
     this->m_type = MINIGAME_TICTACTOE;
@@ -25,8 +23,6 @@ CMinigameTicTacToe_C::CMinigameTicTacToe_C(uint64_t guid) : CMinigame_C(MINIGAME
     memset(this->m_board, 0, sizeof(this->m_board));
 }
 
-// VERIFY: 3cfba3e7 manual
-// OFFSET: 0x00847C20
 CMinigame_C* CMinigame_C::CreateMinigame(MINIGAME_TYPE type, uint64_t guid) {
     CMinigame_C* game = nullptr;
 
@@ -39,8 +35,6 @@ CMinigame_C* CMinigame_C::CreateMinigame(MINIGAME_TYPE type, uint64_t guid) {
     return game;
 }
 
-// VERIFY: 34118bc1 auto
-// OFFSET: 0x00847CA0
 void CMinigame_C::UpdateSetup(CDataStore* msg) {
     uint8_t state;
     msg->Get(state);
@@ -54,8 +48,6 @@ void CMinigame_C::UpdateSetup(CDataStore* msg) {
     }
 }
 
-// VERIFY: 287363f9 auto
-// OFFSET: 0x00847D00
 void CMinigameTicTacToe_C::UpdateState(CDataStore* msg) {
     for (uint32_t i = 0; i < TICTACTOE_NUM_SQUARES; i++) {
         msg->Get(this->m_board[i]);
@@ -64,14 +56,10 @@ void CMinigameTicTacToe_C::UpdateState(CDataStore* msg) {
     msg->Get(this->unk_0020);
 }
 
-// VERIFY: 289f88b4 auto
-// OFFSET: 0x00847D40
 bool CMinigameTicTacToe_C::ValidateMoveClient(uint8_t moveType, int32_t param) {
     return CMinigameTicTacToe::ValidateMove(this, moveType, param);
 }
 
-// VERIFY: 05a92019 auto
-// OFFSET: 0x00847D70
 int32_t CMinigameTicTacToe_C::PushStateToLua(lua_State* L) {
     lua_checkstack(L, TICTACTOE_NUM_SQUARES);
 
@@ -82,8 +70,6 @@ int32_t CMinigameTicTacToe_C::PushStateToLua(lua_State* L) {
     return TICTACTOE_NUM_SQUARES;
 }
 
-// VERIFY: 0b7228bf manual
-// OFFSET: 0x00847DC0
 void CMinigame_C::MakeMove(uint8_t moveType, int32_t param) {
     if (!this->ValidateMoveClient(moveType, param)) {
         return;
@@ -98,8 +84,6 @@ void CMinigame_C::MakeMove(uint8_t moveType, int32_t param) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: b53c7de0 auto
-// OFFSET: 0x00847E70
 bool CMinigameTicTacToe::ValidateMove(MiniGameData* data, uint8_t moveType, int32_t param) {
     return static_cast<uint32_t>(param) <= TICTACTOE_NUM_SQUARES && data->m_board[param] == TICTACTOE_SQUARE_EMPTY;
 }

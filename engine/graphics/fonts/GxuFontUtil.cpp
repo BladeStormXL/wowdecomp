@@ -16,8 +16,6 @@
 #include "engine/math/cmath.h"
 #include "engine/math/geometry/CRect.h"
 
-// VERIFY: f6a00a90 manual
-// OFFSET: 0x006C02F0
 static BOOL CanWrapBetween(uint32_t previous, uint32_t next) {
     if (!previous) {
         return 0;
@@ -136,8 +134,6 @@ static BOOL CanWrapBetween(uint32_t previous, uint32_t next) {
     return next - 0xFFA0 <= 0x3C;
 }
 
-// VERIFY: c58bd519 manual
-// OFFSET: 0x006C09A0
 static float GetCharacterWidth(const char* text, uint32_t flags, uint32_t code, CGxFont* face, float fontHeight) {
     if (!code) {
         return 0.0f;
@@ -175,36 +171,26 @@ static float GetCharacterWidth(const char* text, uint32_t flags, uint32_t code, 
     return width;
 }
 
-// VERIFY: 49530e5d manual
-// OFFSET: 0x006C0A60
 void* FreeTypeAlloc(FT_Memory memory, long size) {
     return SMemAlloc(size, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: a40b543e manual
-// OFFSET: 0x006C0A80
 void FreeTypeFree(FT_Memory memory, void* block) {
     if (block) {
         SMemFree(block, __FILE__, __LINE__, 0);
     }
 }
 
-// VERIFY: 326bf207 manual
-// OFFSET: 0x006C0AA0
 void* FreeTypeRealloc(FT_Memory memory, long curSize, long newSize, void* block) {
     STORM_ASSERT(newSize > 0);
 
     return SMemReAlloc(block, newSize, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: 1712a75d manual
-// OFFSET: 0x006C0AC0
 float PixelToScreenHeight(int32_t height) {
     return static_cast<float>(height) / static_cast<float>(g_heightPixels);
 }
 
-// VERIFY: 67cc8801 auto
-// OFFSET: 0x006C0B20
 float ScreenToPixelHeight(int32_t unscaled, float height) {
     if (unscaled) {
         return height;
@@ -214,8 +200,6 @@ float ScreenToPixelHeight(int32_t unscaled, float height) {
     return CMath::fint_n(pixels);
 }
 
-// VERIFY: 65f2554d auto
-// OFFSET: 0x006C0B60
 float ScreenToPixelWidth(int32_t unscaled, float width) {
     if (unscaled) {
         return width;
@@ -225,8 +209,6 @@ float ScreenToPixelWidth(int32_t unscaled, float width) {
     return CMath::fint_n(pixels);
 }
 
-// VERIFY: 5c915574 manual
-// OFFSET: 0x006C0BA0
 bool SetProjection() {
     float minX = g_theGxDevicePtr->m_viewport.x.l;
     float maxX = g_theGxDevicePtr->m_viewport.x.h;
@@ -278,8 +260,6 @@ bool SetProjection() {
     return true;
 }
 
-// VERIFY: 9a3a1eda manual
-// OFFSET: 0x006C0E80
 bool ParseEmbeddedTexture(const char* text, GXUEMBEDDEDTEXTUREINFO* info, float fontPixelHeight, float scale, float fontHeight) {
     CRect window;
     window.minY = 0.0f;
@@ -503,8 +483,6 @@ bool ParseEmbeddedTexture(const char* text, GXUEMBEDDEDTEXTUREINFO* info, float 
     return true;
 }
 
-// VERIFY: c325b096 manual
-// OFFSET: 0x006C1430
 void InternalGetTextExtent(CGxFont* face, const char* text, uint32_t numBytes, float fontHeight, float* extent, uint32_t flags, float shadowWidth, float scale) {
     if (!face || !text || !extent) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -610,8 +588,6 @@ void InternalGetTextExtent(CGxFont* face, const char* text, uint32_t numBytes, f
     }
 }
 
-// VERIFY: 1d8e5e76 manual
-// OFFSET: 0x006C1710
 uint32_t InternalGetMaxCharsWithinWidth(CGxFont* face, const char* text, float fontHeight, float maxWidth, uint32_t numBytes, float* extent, uint32_t flags, float shadowWidth, float scale, uint32_t* bytesInString, float* widthArray) {
     if (!face || !text || !extent) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -748,8 +724,6 @@ uint32_t InternalGetMaxCharsWithinWidth(CGxFont* face, const char* text, float f
     return numChars;
 }
 
-// VERIFY: e9e36daf auto
-// OFFSET: 0x006C1AE0
 static void CalcWrapPointBillboarded(const char* text, uint32_t flags, CGxFont* face, float fontHeight, uint32_t* numBytes, float* width, const char** nextText, float* height, float scale) {
     if (0.0f == fontHeight) {
         *numBytes = 0;
@@ -846,8 +820,6 @@ static void CalcWrapPointBillboarded(const char* text, uint32_t flags, CGxFont* 
     *nextText = text;
 }
 
-// VERIFY: 0161de14 manual
-// OFFSET: 0x006C1D40
 static void CalcWrapPointNonBillboarded(const char* text, CGxFont* face, float fontHeight, float blockWidth, uint32_t* numBytes, float* width, const char** nextText, float shadowWidth, uint32_t flags, bool* wordBreak, float* height, float scale) {
     if (0.0f == fontHeight || (flags & EGxStringFlags::EGxStringFlags_FixedSize)) {
         fontHeight = GxuFontGetOneToOneHeight(face);
@@ -991,8 +963,6 @@ static void CalcWrapPointNonBillboarded(const char* text, CGxFont* face, float f
     *nextText = text;
 }
 
-// VERIFY: 2083e821 auto
-// OFFSET: 0x006C21A0
 void CalcWrapPoint(CGxFont* face, const char* text, float fontHeight, float blockWidth, uint32_t* numBytes, float* width, const char** nextText, float shadowWidth, uint32_t flags, bool* wordBreak, float* height, float scale) {
     if (fontHeight >= 0.0f && blockWidth > 0.0f && text && *text) {
         if (flags & EGxStringFlags::EGxStringFlags_Unscaled) {

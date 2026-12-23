@@ -8,14 +8,10 @@ ChatChannelsRec::ChatChannelsRec() {
 ChatChannelsRec::~ChatChannelsRec() {
 }
 
-// VERIFY: ed5e8df4 auto
-// OFFSET: 0x008AB530
 const char* ChatChannelsRec::GetFilename() {
     return "DBFilesClient\\ChatChannels.dbc";
 }
 
-// VERIFY: b42ab8cc auto
-// OFFSET: 0x008AB540
 bool ChatChannelsRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

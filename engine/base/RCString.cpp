@@ -4,39 +4,29 @@
 #include "engine/base/RCString.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00B4166C
 CStringManager* CStringManager::s_stringManager;
 
-// INLINED
 RCString::RCString() {
     this->Copy(nullptr);
 }
 
-// INLINED
 RCString::~RCString() {
 }
 
-// VERIFY: e6cc38e8 auto
-// OFFSET: 0x0047CCB0
 void RCString::Copy(const RCString& source) {
     this->m_str = source.m_str;
 }
 
-// INLINED
 CStringMemory::CStringMemory() {
     this->AllocateBlock(0);
 }
 
-// VERIFY: 73173e19 manual
-// OFFSET: 0x0047CD50
 CStringMemory::~CStringMemory() {
     for (uint32_t i = 0; i < this->Count(); i++) {
         SMemFree(this->m_data[i], __FILE__, __LINE__, 0);
     }
 }
 
-// VERIFY: 2806e6af manual
-// OFFSET: 0x0047CDA0
 void CStringMemory::AllocateBlock(uint32_t size) {
     if (size < 0x10000) {
         size = 0x10000;
@@ -49,8 +39,6 @@ void CStringMemory::AllocateBlock(uint32_t size) {
     this->m_blockEnd = this->m_cursor + size;
 }
 
-// VERIFY: dc39ef0f auto
-// OFFSET: 0x0047CE40
 char* CStringMemory::New(const char* str) {
     uint32_t bytes = (SStrLen(str) + sizeof(char*) + 4) & ~3;
 
@@ -65,8 +53,6 @@ char* CStringMemory::New(const char* str) {
     return entry;
 }
 
-// VERIFY: b5fb4508 manual
-// OFFSET: 0x0047CE90
 const char* CStringManager::Add(const char* str) {
     STORM_ASSERT(str != NULL);
 
@@ -85,20 +71,15 @@ const char* CStringManager::Add(const char* str) {
     return entry + sizeof(char*);
 }
 
-// VERIFY: 0fc843bc manual
-// OFFSET: 0x0047CF00
 CStringManager::CStringManager() {
     memset(this->m_buckets, 0, sizeof(this->m_buckets));
 }
 
-// VERIFY: f5732b49 manual
-// OFFSET: 0x0047CF40
 void CStringManager::DestroyManager() {
     delete CStringManager::s_stringManager;
     CStringManager::s_stringManager = nullptr;
 }
 
-// INLINED
 CStringManager* CStringManager::Get() {
     if (!CStringManager::s_stringManager) {
         void* mem = SMemAlloc(sizeof(CStringManager), __FILE__, __LINE__, 0);
@@ -108,8 +89,6 @@ CStringManager* CStringManager::Get() {
     return CStringManager::s_stringManager;
 }
 
-// VERIFY: 881a5cd6 manual
-// OFFSET: 0x0047CF80
 void RCString::Copy(const char* source) {
     if (!source) {
         this->m_str = nullptr;

@@ -11,8 +11,6 @@
 #include "game/sound/SoundInterface2.h"
 #include "game/ui/chat/ChatFrame.h"
 
-// VERIFY: 1ef15c2e auto
-// OFFSET: 0x009858B0
 static int32_t Script_PlaySound(lua_State* L) {
     if (lua_isnumber(L, 1)) {
         SI2::PlayUISound(static_cast<int32_t>(lua_tonumber(L, 1)));
@@ -30,8 +28,6 @@ static int32_t Script_PlaySound(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4858a8e8 auto
-// OFFSET: 0x00985950
 static int32_t Script_PlayMusic(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         lua_pushfstring(L, "Usage: PlayMusic(\"musicfile\")");
@@ -43,8 +39,6 @@ static int32_t Script_PlayMusic(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ca4839d7 auto
-// OFFSET: 0x009859B0
 static int32_t Script_PlaySoundFile(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         lua_pushfstring(L, "Usage: PlaySoundFile(\"soundfile\")");
@@ -56,22 +50,16 @@ static int32_t Script_PlaySoundFile(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 006891da auto
-// OFFSET: 0x00985A10
 static int32_t Script_StopMusic(lua_State* L) {
     SI2::StopLuaMusic();
     return 0;
 }
 
-// VERIFY: 07bc13b7 auto
-// OFFSET: 0x00985A20
 static int32_t Script_Sound_ChatSystem_GetNumInputDrivers(lua_State* L) {
     lua_pushnumber(L, SI2::GetNumInputDrivers_Cached(1));
     return 1;
 }
 
-// VERIFY: 28a8ec83 manual
-// OFFSET: 0x00985A50
 static int32_t Script_Sound_ChatSystem_GetInputDriverNameByIndex(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: Sound_ChatSystem_GetInputDriverNameByIndex(InputDriverIndex)");
@@ -86,15 +74,11 @@ static int32_t Script_Sound_ChatSystem_GetInputDriverNameByIndex(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3a2f5e79 auto
-// OFFSET: 0x00985AE0
 static int32_t Script_Sound_ChatSystem_GetNumOutputDrivers(lua_State* L) {
     lua_pushnumber(L, SI2::GetNumOutputDrivers_Cached(1));
     return 1;
 }
 
-// VERIFY: 74c0fb57 manual
-// OFFSET: 0x00985B10
 static int32_t Script_Sound_ChatSystem_GetOutputDriverNameByIndex(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: Sound_ChatSystem_GetOutputDriverNameByIndex(OutputDriverIndex)");
@@ -113,15 +97,11 @@ static int32_t Script_Sound_ChatSystem_GetOutputDriverNameByIndex(lua_State* L) 
     return 1;
 }
 
-// VERIFY: f89b7f68 auto
-// OFFSET: 0x00985BB0
 static int32_t Script_Sound_GameSystem_GetNumInputDrivers(lua_State* L) {
     lua_pushnumber(L, SI2::GetNumInputDrivers(0));
     return 1;
 }
 
-// VERIFY: cbb4519c manual
-// OFFSET: 0x00985BE0
 static int32_t Script_Sound_GameSystem_GetInputDriverNameByIndex(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: Sound_GameSystem_GetInputDriverNameByIndex(InputDriverIndex)");
@@ -136,15 +116,11 @@ static int32_t Script_Sound_GameSystem_GetInputDriverNameByIndex(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a4609b4f auto
-// OFFSET: 0x00985C70
 static int32_t Script_Sound_GameSystem_GetNumOutputDrivers(lua_State* L) {
     lua_pushnumber(L, SI2::GetNumOutputDrivers_Cached(0));
     return 1;
 }
 
-// VERIFY: d5844aa9 manual
-// OFFSET: 0x00985CA0
 static int32_t Script_Sound_GameSystem_GetOutputDriverNameByIndex(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: Sound_GetOutputDriverNameByIndex(OutputDriverIndex)");
@@ -159,8 +135,6 @@ static int32_t Script_Sound_GameSystem_GetOutputDriverNameByIndex(lua_State* L) 
     return 1;
 }
 
-// VERIFY: 423ee834 auto
-// OFFSET: 0x00985D30
 static int32_t Script_Sound_GameSystem_RestartSoundSystem(lua_State* L) {
     SI2::ShutDown(1);
     OsSleep(200);
@@ -186,7 +160,6 @@ static int32_t Script_VoiceChat_RecordLoopbackSound(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00B2D928
 static FrameScript_Method s_ScriptFunctions[] = {
     { "PlaySound", &Script_PlaySound },
     { "PlayMusic", &Script_PlayMusic },
@@ -213,16 +186,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "VoiceChat_ActivatePrimaryCaptureCallback", &Script_VoiceChat_Nothing },
 };
 
-// VERIFY: db289b49 auto
-// OFFSET: 0x00985EA0
 void SI2::RegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: bd7c6065 auto
-// OFFSET: 0x00985ED0
 void SI2::UnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

@@ -88,41 +88,41 @@ enum SLASH_COMMAND_ID {
 };
 
 struct RaidInstanceInfo {
-    /* 0000 */ uint32_t m_mapID;
-    /* 0004 */ uint32_t m_difficulty;
-    /* 0008 */ uint64_t m_instanceID;
-    /* 0010 */ uint32_t m_locked;
-    /* 0014 */ uint32_t m_extended;
-    /* 0018 */ uint32_t m_resetTime;
-    /* 001C */ uint32_t unused_001C;
+    uint32_t m_mapID;
+    uint32_t m_difficulty;
+    uint64_t m_instanceID;
+    uint32_t m_locked;
+    uint32_t m_extended;
+    uint32_t m_resetTime;
+    uint32_t unused_001C;
 };
 
 struct ChatConversation {
-    /* 0000 */ uint8_t m_index;
-    /* 0004 */ uint32_t m_presenceID;
-    /* 0008 */ uint8_t m_inactive;
+    uint8_t m_index;
+    uint32_t m_presenceID;
+    uint8_t m_inactive;
 };
 
 struct PENDINGCHAT {
-    /* 0000 */ TSLink<PENDINGCHAT> link;
-    /* 0008 */ int32_t type;
-    /* 000C */ uint32_t unused_000C;
-    /* 0010 */ WOWGUID senderGuid;
-    /* 0018 */ uint32_t senderUnk;
-    /* 001C */ char* text;
-    /* 0020 */ char* senderName;
-    /* 0024 */ char* targetName;
-    /* 0028 */ uint32_t language;
-    /* 002C */ int32_t queued;
-    /* 0030 */ int32_t unused_0030;
-    /* 0034 */ char channelName[128];
-    /* 00B4 */ uint32_t unused_00B4;
-    /* 00B8 */ WOWGUID targetGuid;
-    /* 00C0 */ char flags[5];
-    /* 00C8 */ int32_t achievementID;
-    /* 00CC */ bool isGM;
-    /* 00D0 */ ChatConversation* conversation;
-    /* 00D4 */ uint32_t unused_00D4;
+    TSLink<PENDINGCHAT> link;
+    int32_t type;
+    uint32_t unused_000C;
+    WOWGUID senderGuid;
+    uint32_t senderUnk;
+    char* text;
+    char* senderName;
+    char* targetName;
+    uint32_t language;
+    int32_t queued;
+    int32_t unused_0030;
+    char channelName[128];
+    uint32_t unused_00B4;
+    WOWGUID targetGuid;
+    char flags[5];
+    int32_t achievementID;
+    bool isGM;
+    ChatConversation* conversation;
+    uint32_t unused_00D4;
 
     PENDINGCHAT() : text(nullptr), senderName(nullptr), conversation(nullptr) {
     }
@@ -131,33 +131,33 @@ struct PENDINGCHAT {
 };
 
 struct THROTTLEDCHAT {
-    /* 0000 */ TSLink<THROTTLEDCHAT> m_link;
-    /* 0008 */ int32_t m_type;
-    /* 000C */ uint32_t m_language;
-    /* 0010 */ char* m_target;
-    /* 0014 */ char* m_text;
+    TSLink<THROTTLEDCHAT> m_link;
+    int32_t m_type;
+    uint32_t m_language;
+    char* m_target;
+    char* m_text;
 
     ~THROTTLEDCHAT();
 };
 
 struct CHATTHROTTLE : public TSHashObject<CHATTHROTTLE, HASHKEY_STR> {
     public:
-    /* 0018 */ uint32_t m_index;
-    /* 001C */ uint32_t m_times[10];
+    uint32_t m_index;
+    uint32_t m_times[10];
 };
 
 struct SPAMCHECK : public TSHashObject<SPAMCHECK, HASHKEY_STR> {
     public:
-    /* 0018 */ bool m_filtered;
-    /* 001C */ char* m_filteredText;
+    bool m_filtered;
+    char* m_filteredText;
 
     ~SPAMCHECK();
 };
 
 struct PROFANITYCHECK : public TSHashObject<PROFANITYCHECK, HASHKEY_STR> {
     public:
-    /* 0018 */ bool m_filtered;
-    /* 001C */ char* m_filteredText;
+    bool m_filtered;
+    char* m_filteredText;
 
     ~PROFANITYCHECK();
 };
@@ -171,9 +171,9 @@ struct PENDINGUSERLIST : public TSLinkedNode<PENDINGUSERLIST> {
         BASE_FLAGS_MASK = 0xF,
     };
 
-    /* 0008 */ WOWGUID guid;
-    /* 0010 */ uint8_t flags;
-    /* 0014 */ uint32_t unused_0014;
+    WOWGUID guid;
+    uint8_t flags;
+    uint32_t unused_0014;
 };
 
 struct ChatChannel {
@@ -184,16 +184,16 @@ struct ChatChannel {
         VOICE_ENABLED = 0x80,
     };
 
-    /* 0000 */ int32_t channelNumber;
-    /* 0004 */ char name[128];
-    /* 0084 */ TSExplicitList<PENDINGUSERLIST, 0> pendingUsers;
-    /* 0090 */ uint8_t flags; // FLAGS
-    /* 0094 */ uint32_t zoneChannelID;
-    /* 0098 */ int32_t instanceID;
-    /* 009C */ int32_t left;
-    /* 00A0 */ int32_t removed; // Left by the player or slot freed; not listed or saved (name inferred).
-    /* 00A4 */ uint8_t hasVoice;
-    /* 00A5 */ uint8_t permanent;
+    int32_t channelNumber;
+    char name[128];
+    TSExplicitList<PENDINGUSERLIST, 0> pendingUsers;
+    uint8_t flags; // FLAGS
+    uint32_t zoneChannelID;
+    int32_t instanceID;
+    int32_t left;
+    int32_t removed; // Left by the player or slot freed; not listed or saved (name inferred).
+    uint8_t hasVoice;
+    uint8_t permanent;
 
     ChatChannel();
     ~ChatChannel();
@@ -227,23 +227,23 @@ struct DisplayChannel {
         WORLD_CHANNEL = 1,
     };
 
-    /* 0000 */ int32_t m_channelIndex;
-    /* 0004 */ HEADER_INDEX m_headerIndex;
-    /* 0008 */ TYPE m_type;
-    /* 000C */ int32_t m_collapsed;
-    /* 0010 */ BOOL m_enabled;
-    /* 0014 */ int32_t m_voiceEnabled;
-    /* 0018 */ FLAGS m_flags;
-    /* 001C */ int32_t m_count;
+    int32_t m_channelIndex;
+    HEADER_INDEX m_headerIndex;
+    TYPE m_type;
+    int32_t m_collapsed;
+    BOOL m_enabled;
+    int32_t m_voiceEnabled;
+    FLAGS m_flags;
+    int32_t m_count;
 };
 
 struct PENDINGTEXTEMOTE {
-    /* 0000 */ TSLink<PENDINGTEXTEMOTE> link;
-    /* 0008 */ WOWGUID guid;
-    /* 0010 */ uint32_t emote;
-    /* 0014 */ char* target;
-    /* 0018 */ int32_t queued;
-    /* 001C */ uint32_t emoteNum;
+    TSLink<PENDINGTEXTEMOTE> link;
+    WOWGUID guid;
+    uint32_t emote;
+    char* target;
+    int32_t queued;
+    uint32_t emoteNum;
 
     PENDINGTEXTEMOTE() : target(nullptr) {
     }
@@ -253,8 +253,8 @@ struct PENDINGTEXTEMOTE {
 
 class HASHKEY_LANGUAGE {
     public:
-    /* 0000 */ uint32_t m_length;
-    /* 0004 */ uint32_t m_unk04;
+    uint32_t m_length;
+    uint32_t m_unk04;
 
     bool operator==(const HASHKEY_LANGUAGE& key) const {
         return this->m_length == key.m_length && this->m_unk04 == key.m_unk04;
@@ -264,12 +264,12 @@ class HASHKEY_LANGUAGE {
 class LanguageWordsRec;
 
 struct WORDLIST : public TSHashObject<WORDLIST, HASHKEY_LANGUAGE> {
-    /* 001C */ TSGrowableArray<const LanguageWordsRec*> m_words;
+    TSGrowableArray<const LanguageWordsRec*> m_words;
 };
 
 struct ZoneChannelDefault {
-    /* 0000 */ int32_t m_channelID;
-    /* 0004 */ int32_t m_addedVersion;
+    int32_t m_channelID;
+    int32_t m_addedVersion;
 };
 
 // FrameXML NUM_CHAT_WINDOWS and MAX_WOW_CHAT_CHANNELS.
@@ -352,29 +352,29 @@ enum CHAT_MESSAGE_GROUP {
 constexpr int32_t CHAT_MESSAGE_GROUP_FIRST_COMBAT_LOG = CHAT_MESSAGE_GROUP_OPENING;
 
 struct ChatMessageGroup {
-    /* 0000 */ const char* m_name;
-    /* 0004 */ bool m_default;
-    /* 0008 */ int32_t m_addedVersion; // chat-cache ADDEDVERSION that introduced the group
+    const char* m_name;
+    bool m_default;
+    int32_t m_addedVersion; // chat-cache ADDEDVERSION that introduced the group
 };
 
 class ChatWindowInfo {
     public:
-    /* 0000 */ char m_name[128];
-    /* 0080 */ uint8_t m_messageGroups[NUM_CHAT_MESSAGE_GROUPS];
-    /* 00B0 */ TSGrowableArray<char*> m_channels;
-    /* 00C0 */ TSGrowableArray<int32_t> m_channelIDs;
-    /* 00D0 */ int32_t m_fontSize; // "SIZE" in chat-cache.txt
-    /* 00D4 */ CImVector m_color;
-    /* 00D8 */ BOOL m_locked; // "LOCKED" in chat-cache.txt
-    /* 00DC */ int32_t m_docked;
-    /* 00E0 */ uint32_t m_shown;
-    /* 00E4 */ BOOL m_uninteractable; // "UNINTERACTABLE" in chat-cache.txt
-    /* 00E8 */ FRAMEPOINT m_anchorPoint;
-    /* 00EC */ float m_xOffsetRatio; // Saved position ratios, not pixel offsets.
-    /* 00F0 */ float m_yOffsetRatio;
-    /* 00F4 */ uint8_t m_hasSavedLayout; // Gates saved position/dimensions; loading either record also sets it.
-    /* 00F8 */ float m_width;
-    /* 00FC */ float m_height;
+    char m_name[128];
+    uint8_t m_messageGroups[NUM_CHAT_MESSAGE_GROUPS];
+    TSGrowableArray<char*> m_channels;
+    TSGrowableArray<int32_t> m_channelIDs;
+    int32_t m_fontSize; // "SIZE" in chat-cache.txt
+    CImVector m_color;
+    BOOL m_locked; // "LOCKED" in chat-cache.txt
+    int32_t m_docked;
+    uint32_t m_shown;
+    BOOL m_uninteractable; // "UNINTERACTABLE" in chat-cache.txt
+    FRAMEPOINT m_anchorPoint;
+    float m_xOffsetRatio; // Saved position ratios, not pixel offsets.
+    float m_yOffsetRatio;
+    uint8_t m_hasSavedLayout; // Gates saved position/dimensions; loading either record also sets it.
+    float m_width;
+    float m_height;
 
     void AddChannel(const char* name, int32_t id);
     void Init();
@@ -383,23 +383,23 @@ class ChatWindowInfo {
 };
 
 struct ChatRecord {
-    /* 0000 */ WOWGUID m_senderGuid;
-    /* 0008 */ uint32_t m_senderUnk;
-    /* 000C */ char m_senderName[48];
-    /* 003C */ char m_description[3000];
-    /* 0BF4 */ char m_text[3000];
-    /* 17AC */ int32_t m_type;
-    /* 17B0 */ uint32_t m_zoneChannelID;
-    /* 17B4 */ uint32_t m_lineID;
-    /* 17B8 */ uint32_t m_time;
-    /* 17BC */ uint32_t unused_17BC;
+    WOWGUID m_senderGuid;
+    uint32_t m_senderUnk;
+    char m_senderName[48];
+    char m_description[3000];
+    char m_text[3000];
+    int32_t m_type;
+    uint32_t m_zoneChannelID;
+    uint32_t m_lineID;
+    uint32_t m_time;
+    uint32_t unused_17BC;
 };
 
 struct ChatColorInfo {
-    /* 0000 */ char m_name[64];
-    /* 0040 */ uint8_t m_color[4];
-    /* 0044 */ int32_t m_addedVersion; // chat-cache version that introduced this color (like ChatMessageGroup)
-    /* 0048 */ uint8_t m_colorNameByClass;
+    char m_name[64];
+    uint8_t m_color[4];
+    int32_t m_addedVersion; // chat-cache version that introduced this color (like ChatMessageGroup)
+    uint8_t m_colorNameByClass;
 };
 
 int32_t Packet_SMSG_LOG_XPGAIN(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);

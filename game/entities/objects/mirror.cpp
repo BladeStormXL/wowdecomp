@@ -2,7 +2,6 @@
 #include <cstring>
 #include "game/entities/manager/ObjectMgrClient.h"
 
-// STATIC: 0xAC5C48
 CGFieldDescriptor OBJECT_DISCRIPTORS[NUM_OBJECT_FIELD_DESCRIPTORS] = {
     { "OBJECT_FIELD_GUID", OBJECT_FIELDS::OBJECT_FIELD_GUID, CGObjectData::FIELD_SIZE::OBJECT_FIELD_GUID_SIZE, CGFieldDescriptor::FIELD_TYPE::TYPE_GUID, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
     { "OBJECT_FIELD_TYPE", OBJECT_FIELDS::OBJECT_FIELD_TYPE, CGFieldDescriptor::SINGLE_WORD, CGFieldDescriptor::FIELD_TYPE::TYPE_INT, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
@@ -11,7 +10,6 @@ CGFieldDescriptor OBJECT_DISCRIPTORS[NUM_OBJECT_FIELD_DESCRIPTORS] = {
     { "OBJECT_FIELD_PADDING", OBJECT_FIELDS::OBJECT_FIELD_PADDING, CGFieldDescriptor::SINGLE_WORD, CGFieldDescriptor::FIELD_TYPE::TYPE_INT, CGFieldDescriptor::FIELD_FLAGS::FLAG_NONE },
 };
 
-// STATIC: 0xAC5CE8
 CGFieldDescriptor ITEM_DESCRIPTORS[NUM_ITEM_FIELD_DESCRIPTORS] = {
     { "ITEM_FIELD_OWNER", CGItemData::FIELD_ID::ITEM_FIELD_OWNER, CGItemData::FIELD_SIZE::ITEM_FIELD_OWNER_SIZE, CGFieldDescriptor::FIELD_TYPE::TYPE_GUID, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
     { "ITEM_FIELD_CONTAINED", CGItemData::FIELD_ID::ITEM_FIELD_CONTAINED, CGItemData::FIELD_SIZE::ITEM_FIELD_CONTAINED_SIZE, CGFieldDescriptor::FIELD_TYPE::TYPE_GUID, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
@@ -53,14 +51,12 @@ CGFieldDescriptor ITEM_DESCRIPTORS[NUM_ITEM_FIELD_DESCRIPTORS] = {
     { "ITEM_FIELD_PAD", CGItemData::FIELD_ID::ITEM_FIELD_PAD, CGFieldDescriptor::SINGLE_WORD, CGFieldDescriptor::FIELD_TYPE::TYPE_INT, CGFieldDescriptor::FIELD_FLAGS::FLAG_NONE },
 };
 
-// STATIC: 0xAC5CAC
 CGFieldDescriptor CONTAINER_DESCRIPTORS[NUM_CONTAINER_FIELD_DESCRIPTORS] = {
     { "CONTAINER_FIELD_NUM_SLOTS", CGContainerData::FIELD_ID::CONTAINER_FIELD_NUM_SLOTS, CGFieldDescriptor::SINGLE_WORD, CGFieldDescriptor::FIELD_TYPE::TYPE_INT, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
     { "CONTAINER_ALIGN_PAD", CGContainerData::FIELD_ID::CONTAINER_ALIGN_PAD, CGFieldDescriptor::SINGLE_WORD, CGFieldDescriptor::FIELD_TYPE::TYPE_BYTES, CGFieldDescriptor::FIELD_FLAGS::FLAG_NONE },
     { "CONTAINER_FIELD_SLOT_1", CGContainerData::FIELD_ID::CONTAINER_FIELD_SLOT_1, CGContainerData::FIELD_SIZE::CONTAINER_FIELD_SLOT_1_SIZE, CGFieldDescriptor::FIELD_TYPE::TYPE_GUID, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
 };
 
-// STATIC: 0xAC5FE0
 CGFieldDescriptor UNIT_DESCRIPTORS[NUM_UNIT_FIELD_DESCRIPTORS] = {
     { "UNIT_FIELD_CHARM", CGUnitData::FIELD_ID::UNIT_FIELD_CHARM, CGUnitData::FIELD_SIZE::UNIT_FIELD_CHARM_SIZE, CGFieldDescriptor::FIELD_TYPE::TYPE_GUID, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
     { "UNIT_FIELD_SUMMON", CGUnitData::FIELD_ID::UNIT_FIELD_SUMMON, CGUnitData::FIELD_SIZE::UNIT_FIELD_SUMMON_SIZE, CGFieldDescriptor::FIELD_TYPE::TYPE_GUID, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
@@ -153,7 +149,6 @@ CGFieldDescriptor UNIT_DESCRIPTORS[NUM_UNIT_FIELD_DESCRIPTORS] = {
     { "UNIT_FIELD_PADDING", CGUnitData::FIELD_ID::UNIT_FIELD_PADDING, CGFieldDescriptor::SINGLE_WORD, CGFieldDescriptor::FIELD_TYPE::TYPE_INT, CGFieldDescriptor::FIELD_FLAGS::FLAG_NONE },
 };
 
-// STATIC: 0xAC66D8
 CGFieldDescriptor PLAYER_DESCRIPTORS[NUM_PLAYER_FIELD_DESCRIPTORS] = {
     { "PLAYER_DUEL_ARBITER", CGPlayerLocalData::FIELD_ID::PLAYER_DUEL_ARBITER, CGPlayerLocalData::FIELD_SIZE::PLAYER_DUEL_ARBITER_SIZE, CGFieldDescriptor::FIELD_TYPE::TYPE_GUID, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
     { "PLAYER_FLAGS", CGPlayerLocalData::FIELD_ID::PLAYER_FLAGS, CGFieldDescriptor::SINGLE_WORD, CGFieldDescriptor::FIELD_TYPE::TYPE_INT, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
@@ -372,7 +367,6 @@ CGFieldDescriptor PLAYER_DESCRIPTORS[NUM_PLAYER_FIELD_DESCRIPTORS] = {
     { "PLAYER_PET_SPELL_POWER", CGPlayerLocalData::FIELD_ID::PLAYER_PET_SPELL_POWER, CGFieldDescriptor::SINGLE_WORD, CGFieldDescriptor::FIELD_TYPE::TYPE_INT, CGFieldDescriptor::FIELD_FLAGS::FLAG_PRIVATE },
 };
 
-// STATIC: 0xAC77A8
 CGFieldDescriptor GAMEOBJECT_DESCRIPTORS[NUM_GAMEOBJECT_FIELD_DESCRIPTORS] = {
     { "OBJECT_FIELD_CREATED_BY", CGGameObjectData::FIELD_ID::OBJECT_FIELD_CREATED_BY, CGGameObjectData::FIELD_SIZE::OBJECT_FIELD_CREATED_BY_SIZE, CGFieldDescriptor::FIELD_TYPE::TYPE_GUID, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
     { "GAMEOBJECT_DISPLAYID", CGGameObjectData::FIELD_ID::GAMEOBJECT_DISPLAYID, CGFieldDescriptor::SINGLE_WORD, CGFieldDescriptor::FIELD_TYPE::TYPE_INT, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
@@ -384,7 +378,6 @@ CGFieldDescriptor GAMEOBJECT_DESCRIPTORS[NUM_GAMEOBJECT_FIELD_DESCRIPTORS] = {
     { "GAMEOBJECT_BYTES_1", CGGameObjectData::FIELD_ID::GAMEOBJECT_BYTES_1, CGFieldDescriptor::SINGLE_WORD, CGFieldDescriptor::FIELD_TYPE::TYPE_BYTES, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
 };
 
-// STATIC: 0xAC7848
 CGFieldDescriptor DYNAMICOBJECT_DESCRIPTORS[NUM_DYNAMICOBJECT_FIELD_DESCRIPTORS] = {
     { "DYNAMICOBJECT_CASTER", CGDynamicObjectData::FIELD_ID::DYNAMICOBJECT_CASTER, CGDynamicObjectData::FIELD_SIZE::DYNAMICOBJECT_CASTER_SIZE, CGFieldDescriptor::FIELD_TYPE::TYPE_GUID, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
     { "DYNAMICOBJECT_BYTES", CGDynamicObjectData::FIELD_ID::DYNAMICOBJECT_BYTES, CGFieldDescriptor::SINGLE_WORD, CGFieldDescriptor::FIELD_TYPE::TYPE_BYTES, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
@@ -393,7 +386,6 @@ CGFieldDescriptor DYNAMICOBJECT_DESCRIPTORS[NUM_DYNAMICOBJECT_FIELD_DESCRIPTORS]
     { "DYNAMICOBJECT_CASTTIME", CGDynamicObjectData::FIELD_ID::DYNAMICOBJECT_CASTTIME, CGFieldDescriptor::SINGLE_WORD, CGFieldDescriptor::FIELD_TYPE::TYPE_INT, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
 };
 
-// STATIC: 0xAC78B0
 CGFieldDescriptor CORPSE_DESCRIPTORS[NUM_CORPSE_FIELD_DESCRIPTORS] = {
     { "CORPSE_FIELD_OWNER", CGCorpseData::FIELD_ID::CORPSE_FIELD_OWNER, CGCorpseData::FIELD_SIZE::CORPSE_FIELD_OWNER_SIZE, CGFieldDescriptor::FIELD_TYPE::TYPE_GUID, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
     { "CORPSE_FIELD_PARTY", CGCorpseData::FIELD_ID::CORPSE_FIELD_PARTY, CGCorpseData::FIELD_SIZE::CORPSE_FIELD_PARTY_SIZE, CGFieldDescriptor::FIELD_TYPE::TYPE_GUID, CGFieldDescriptor::FIELD_FLAGS::FLAG_PUBLIC },
@@ -407,32 +399,22 @@ CGFieldDescriptor CORPSE_DESCRIPTORS[NUM_CORPSE_FIELD_DESCRIPTORS] = {
     { "CORPSE_FIELD_PAD", CGCorpseData::FIELD_ID::CORPSE_FIELD_PAD, CGFieldDescriptor::SINGLE_WORD, CGFieldDescriptor::FIELD_TYPE::TYPE_INT, CGFieldDescriptor::FIELD_FLAGS::FLAG_NONE },
 };
 
-// STATIC: 0x00B6BAC0
 CGFieldDescriptor s_corpseDescriptors[(sizeof(CGObjectData) + sizeof(CGCorpseData)) / sizeof(uint32_t)];
 
-// STATIC: 0x00B6BD90
 CGFieldDescriptor s_dynamicObjectDescriptors[(sizeof(CGObjectData) + sizeof(CGDynamicObjectData)) / sizeof(uint32_t)];
 
-// STATIC: 0x00B6BE80
 CGFieldDescriptor s_gameObjectDescriptors[(sizeof(CGObjectData) + sizeof(CGGameObjectData)) / sizeof(uint32_t)];
 
-// STATIC: 0x00B6BFE8
 CGFieldDescriptor s_playerDescriptors[(sizeof(CGObjectData) + sizeof(CGUnitData) + sizeof(CGPlayerLocalData)) / sizeof(uint32_t)];
 
-// STATIC: 0x00B72780
 CGFieldDescriptor s_unitDescriptors[(sizeof(CGObjectData) + sizeof(CGUnitData)) / sizeof(uint32_t)];
 
-// STATIC: 0x00B73310
 CGFieldDescriptor s_containerDescriptors[(sizeof(CGObjectData) + sizeof(CGItemData) + sizeof(CGContainerData)) / sizeof(uint32_t)];
 
-// STATIC: 0x00B73DD8
 CGFieldDescriptor s_itemDescriptors[(sizeof(CGObjectData) + sizeof(CGItemData)) / sizeof(uint32_t)];
 
-// STATIC: 0x00B742D8
 CGFieldDescriptor s_objectDescriptors[sizeof(CGObjectData) / sizeof(uint32_t)];
 
-// VERIFY: 1619cd13 manual
-// OFFSET: 0x004F56C0
 void CopyAndExpandDescriptors(const CGFieldDescriptor* descriptors, CGFieldDescriptor* expanded, uint32_t count) {
     uint32_t index = 0;
 
@@ -447,8 +429,6 @@ void CopyAndExpandDescriptors(const CGFieldDescriptor* descriptors, CGFieldDescr
     }
 }
 
-// VERIFY: ec13bbe4 auto
-// OFFSET: 0x004F5720
 void MirrorInitialize() {
     CopyAndExpandDescriptors(OBJECT_DISCRIPTORS, s_objectDescriptors, sizeof(OBJECT_DISCRIPTORS) / sizeof(OBJECT_DISCRIPTORS[0]));
     memcpy(s_itemDescriptors, s_objectDescriptors, sizeof(s_objectDescriptors));

@@ -7,22 +7,18 @@
 #include "engine/blizzard-core/text/Path.h"
 
 struct RepairRecord {
-    /* 0000 */ Blizzard::Util::Digest<16> m_md5;
-    /* 0010 */ int64_t m_index;
-    /* 0018 */ uint32_t m_offset;
-    /* 001C */ uint32_t m_size;
+    Blizzard::Util::Digest<16> m_md5;
+    int64_t m_index;
+    uint32_t m_offset;
+    uint32_t m_size;
 };
 
-// STATIC: 0x00B37FF8
 static void* s_reportContext;
 
-// STATIC: 0x00B3800C
 static void (*s_reportCallback)(void* context, uint32_t count, uint32_t repaired, uint32_t size);
 
-// STATIC: 0x00B38360
 Blizzard::Repair::RepairCache Blizzard::Repair::s_repairCache;
 
-// INLINED
 bool Blizzard::Repair::RepairKey::operator<(const RepairKey& other) const {
     if (this->m_md5 == other.m_md5) {
         return this->m_index < other.m_index;
@@ -31,8 +27,6 @@ bool Blizzard::Repair::RepairKey::operator<(const RepairKey& other) const {
     return this->m_md5 < other.m_md5;
 }
 
-// VERIFY: 816b7dc5 manual
-// OFFSET: 0x00440970
 Blizzard::Repair::RepairCache::~RepairCache() {
     if (s_reportCallback && this->m_repairedCount) {
         s_reportCallback(s_reportContext, this->m_entries.size(), this->m_repairedCount, this->m_repairedSize);
@@ -51,8 +45,6 @@ Blizzard::Repair::RepairCache::~RepairCache() {
     }
 }
 
-// VERIFY: 5fdd7411 manual
-// OFFSET: 0x00440B10
 bool Blizzard::Repair::RepairCache::AddEntry(const Blizzard::Util::Digest<16>& md5, int64_t index, uint32_t offset, uint32_t size) {
     RepairKey key;
     key.m_md5 = md5;
@@ -71,8 +63,6 @@ bool Blizzard::Repair::RepairCache::AddEntry(const Blizzard::Util::Digest<16>& m
     return true;
 }
 
-// VERIFY: a63a2d32 manual
-// OFFSET: 0x00440BD0
 bool Blizzard::Repair::RepairCache::Load(Blizzard::File::StreamRecord* file) {
     int64_t offset = 32 * static_cast<int64_t>(this->m_entries.size());
 
@@ -91,8 +81,6 @@ bool Blizzard::Repair::RepairCache::Load(Blizzard::File::StreamRecord* file) {
     return true;
 }
 
-// VERIFY: 8c309560 manual
-// OFFSET: 0x00443EE0
 Blizzard::Repair::RepairCache::RepairCache() {
     char directory[260];
     Blizzard::Process::GetProcessDirectory(directory, sizeof(directory));

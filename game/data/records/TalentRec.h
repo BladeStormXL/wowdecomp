@@ -20,16 +20,16 @@ enum TALENT_FLAGS : int32_t {
 
 class TalentRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_tabID;
-    /* 0008 */ int32_t m_tierID;
-    /* 000C */ int32_t m_columnIndex;
-    /* 0010 */ int32_t m_spellRank [MAX_TALENT_RANKS];
-    /* 0034 */ int32_t m_prereqTalent [MAX_TALENT_PREREQS];
-    /* 0040 */ int32_t m_prereqRank [MAX_TALENT_PREREQS];
-    /* 004C */ int32_t m_flags; // TALENT_FLAGS
-    /* 0050 */ int32_t m_requiredSpellID;
-    /* 0054 */ int32_t m_categoryMask [2];
+    int32_t m_id;
+    int32_t m_tabID;
+    int32_t m_tierID;
+    int32_t m_columnIndex;
+    int32_t m_spellRank [MAX_TALENT_RANKS];
+    int32_t m_prereqTalent [MAX_TALENT_PREREQS];
+    int32_t m_prereqRank [MAX_TALENT_PREREQS];
+    int32_t m_flags; // TALENT_FLAGS
+    int32_t m_requiredSpellID;
+    int32_t m_categoryMask [2];
 
     TalentRec();
     ~TalentRec();

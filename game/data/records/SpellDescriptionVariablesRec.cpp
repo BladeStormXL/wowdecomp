@@ -7,8 +7,6 @@ SpellDescriptionVariablesRec::SpellDescriptionVariablesRec() {
 SpellDescriptionVariablesRec::~SpellDescriptionVariablesRec() {
 }
 
-// VERIFY: 4635fe8b auto
-// OFFSET: 0x008B7A60
 const char* SpellDescriptionVariablesRec::GetFilename() {
     return "DBFilesClient\\SpellDescriptionVariables.dbc";
 }

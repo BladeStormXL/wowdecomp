@@ -13,15 +13,15 @@ class SpellItemEnchantmentRec;
 class SpellRec;
 
 struct SpellVariables {
-    /* 0000 */ char m_name[16];
-    /* 0010 */ char m_text[32];
-    /* 0030 */ float m_value;
-    /* 0034 */ int32_t m_intValue;
+    char m_name[16];
+    char m_text[32];
+    float m_value;
+    int32_t m_intValue;
 };
 
 struct MathFunction {
-    /* 0000 */ const char* m_name;
-    /* 0004 */ int32_t m_argCount;
+    const char* m_name;
+    int32_t m_argCount;
 };
 
 extern TSGrowableArray<SpellVariables> s_spellVariables;

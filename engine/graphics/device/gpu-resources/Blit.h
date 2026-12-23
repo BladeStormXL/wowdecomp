@@ -18,7 +18,7 @@ typedef void (*BLIT_FUNCTION)(const C2iVector& size, const void* in, uint32_t in
 
 class CRgb565 {
     public:
-    /* 0000 */ uint16_t value;
+    uint16_t value;
 
     CRgb565();
 };
@@ -43,14 +43,14 @@ class CArgb1555 {
         eBlueS = 0,
     };
 
-    /* 0000 */ uint16_t value;
+    uint16_t value;
 
     CArgb1555();
 };
 
 class CArgb4444 {
     public:
-    /* 0000 */ uint16_t value;
+    uint16_t value;
 
     CArgb4444();
 };
@@ -63,49 +63,49 @@ struct DxtColorBlock {
 
     class Tables {
         public:
-        /* 0000 */ uint16_t dt135[32];
-        /* 0040 */ uint16_t dt235[32];
-        /* 0080 */ uint16_t dt136[64];
-        /* 0100 */ uint16_t dt236[64];
+        uint16_t dt135[32];
+        uint16_t dt235[32];
+        uint16_t dt136[64];
+        uint16_t dt236[64];
 
         Tables();
     };
 
     static Tables s_tables;
 
-    /* 0000 */ CRgb565 color0;
-    /* 0002 */ CRgb565 color1;
-    /* 0004 */ uint8_t row[4]; // Four rows of four packed 2-bit color-table indices.
+    CRgb565 color0;
+    CRgb565 color1;
+    uint8_t row[4]; // Four rows of four packed 2-bit color-table indices.
 };
 
 struct Dxt1Block {
-    /* 0000 */ DxtColorBlock color;
+    DxtColorBlock color;
 };
 
 class Dxt3AlphaBlock {
     public:
-    /* 0000 */ uint16_t row[4]; // Four rows of four packed 4-bit alpha values.
+    uint16_t row[4]; // Four rows of four packed 4-bit alpha values.
 };
 
 struct Dxt3Block {
-    /* 0000 */ Dxt3AlphaBlock alpha;
-    /* 0008 */ DxtColorBlock color;
+    Dxt3AlphaBlock alpha;
+    DxtColorBlock color;
 };
 
 class Dxt5Block {
     public:
-    /* 0000 */ uint8_t m_alpha[2];
-    /* 0002 */ uint8_t m_alphaIndices[6];
-    /* 0008 */ DxtColorBlock m_color;
+    uint8_t m_alpha[2];
+    uint8_t m_alphaIndices[6];
+    DxtColorBlock m_color;
 };
 
 struct DxtRect {
-    /* 0000 */ uint32_t l;
-    /* 0004 */ uint32_t t;
-    /* 0008 */ uint32_t r;
-    /* 000C */ uint32_t b;
-    /* 0010 */ uint32_t w;
-    /* 0014 */ uint32_t h;
+    uint32_t l;
+    uint32_t t;
+    uint32_t r;
+    uint32_t b;
+    uint32_t w;
+    uint32_t h;
 };
 
 uint8_t Dxt3A4(uint32_t alpha);

@@ -23,13 +23,13 @@ void ARC4PrepareKey(const uint8_t* key, uint32_t length, SARC4Key* state);
 class WowConnection {
     public:
     struct SENDNODE : public TSLinkedNode<WowConnection::SENDNODE> {
-        /* 0008 */ uint8_t* data;
-        /* 000C */ uint32_t size;
-        /* 0010 */ uint32_t offset;
-        /* 0014 */ uint32_t datasize;
-        /* 0018 */ uint8_t header [8];
-        /* 0020 */ uint32_t sendTime;
-        /* 0024 */ uint32_t allocsize;
+        uint8_t* data;
+        uint32_t size;
+        uint32_t offset;
+        uint32_t datasize;
+        uint8_t header [8];
+        uint32_t sendTime;
+        uint32_t allocsize;
 
         SENDNODE(const void* data, int32_t size, uint8_t* buffer, bool raw);
         SENDNODE(const WowConnection::SENDNODE& source, uint8_t* buffer);
@@ -52,64 +52,64 @@ class WowConnection {
     private:
     friend class WowConnectionNet;
 
-    /* 0000 */ ATOMIC32 m_refCount;
-    /* 0004 */ int32_t m_sock;
-    /* 0008 */ int32_t m_oldsock;
-    /* 000C */ uint8_t unused_000C;
-    /* 000D */ uint8_t unused_000D[3];
-    /* 0010 */ WOW_CONN_STATE m_connState;
-    /* 0014 */ WowConnectionResponse* m_response;
-    /* 0018 */ int32_t unused_0018;
-    /* 001C */ uint8_t* m_readBuffer;
-    /* 0020 */ int32_t m_readBytes;
-    /* 0024 */ int32_t m_readBufferSize;
-    /* 0028 */ SCritSect m_outLock;
-    /* 0050 */ int32_t unused_0050;
-    /* 0054 */ int32_t unused_0054;
-    /* 0058 */ int32_t unused_0058;
-    /* 005C */ int32_t unused_005C;
-    /* 0060 */ int32_t unused_0060;
-    /* 0064 */ uint16_t unused_0064;
-    /* 0066 */ uint8_t unused_0066[2];
-    /* 0068 */ void (*m_threadInit)();
-    /* 006C */ uint32_t m_connectAddress;
-    /* 0070 */ uint16_t m_connectPort;
-    /* 0072 */ uint8_t unused_0072[2];
-    /* 0074 */ int32_t m_connectRetryInterval;
-    /* 0078 */ int32_t unused_0078;
-    /* 007C */ int32_t unused_007C;
-    /* 0080 */ NETCONNADDR m_peer;
-    /* 00A0 */ int32_t unused_00A0;
-    /* 00A4 */ SCritSect m_responseLock;
-    /* 00CC */ int32_t m_responseRef;
-    /* 00D0 */ uintptr_t m_responseRefThread;
-    /* 00D4 */ WowConnectionResponse* m_pendingResponse;
-    /* 00D8 */ TSLink<WowConnection> m_netLink;
-    /* 00E0 */ TSList<WowConnection::SENDNODE> m_sendList;
-    /* 00EC */ int32_t m_sendDepth;
-    /* 00F0 */ int32_t m_sendDepthBytes;
-    /* 00F4 */ int32_t m_maxSendDepth;
-    /* 00F8 */ int32_t m_serviceFlags;
-    /* 00FC */ TSList<WowConnection::SENDNODE> m_lagTestRecvList;
-    /* 0108 */ SCritSect m_lock;
+    ATOMIC32 m_refCount;
+    int32_t m_sock;
+    int32_t m_oldsock;
+    uint8_t unused_000C;
+    uint8_t unused_000D[3];
+    WOW_CONN_STATE m_connState;
+    WowConnectionResponse* m_response;
+    int32_t unused_0018;
+    uint8_t* m_readBuffer;
+    int32_t m_readBytes;
+    int32_t m_readBufferSize;
+    SCritSect m_outLock;
+    int32_t unused_0050;
+    int32_t unused_0054;
+    int32_t unused_0058;
+    int32_t unused_005C;
+    int32_t unused_0060;
+    uint16_t unused_0064;
+    uint8_t unused_0066[2];
+    void (*m_threadInit)();
+    uint32_t m_connectAddress;
+    uint16_t m_connectPort;
+    uint8_t unused_0072[2];
+    int32_t m_connectRetryInterval;
+    int32_t unused_0078;
+    int32_t unused_007C;
+    NETCONNADDR m_peer;
+    int32_t unused_00A0;
+    SCritSect m_responseLock;
+    int32_t m_responseRef;
+    uintptr_t m_responseRefThread;
+    WowConnectionResponse* m_pendingResponse;
+    TSLink<WowConnection> m_netLink;
+    TSList<WowConnection::SENDNODE> m_sendList;
+    int32_t m_sendDepth;
+    int32_t m_sendDepthBytes;
+    int32_t m_maxSendDepth;
+    int32_t m_serviceFlags;
+    TSList<WowConnection::SENDNODE> m_lagTestRecvList;
+    SCritSect m_lock;
     friend class WowConnectionNet; // (inferred)
-    /* 0130 */ int32_t m_serviceCount;
+    int32_t m_serviceCount;
 
     public:
-    /* 0134 */ int32_t unused_0134;
-    /* 0138 */ void* m_event;
-    /* 013C */ WOWC_TYPE m_type;
-    /* 0140 */ uint8_t m_notifyWriteReady;
-    /* 0141 */ uint8_t unused_0141[3];
-    /* 0144 */ int32_t unused_0144;
-    /* 0148 */ SARC4Key m_sendKey;
-    /* 024A */ SARC4Key m_receiveKey;
-    /* 034C */ uint8_t m_sendKeyInit [20];
-    /* 0360 */ uint8_t m_receiveKeyInit [20];
-    /* 0374 */ bool m_encrypt;
-    /* 0375 */ uint8_t m_sendEncryptedOpcodeSize; // (inferred)
-    /* 0376 */ uint8_t m_receiveEncryptedOpcodeSize; // (inferred)
-    /* 0377 */ uint8_t unused_0377[1];
+    int32_t unused_0134;
+    void* m_event;
+    WOWC_TYPE m_type;
+    uint8_t m_notifyWriteReady;
+    uint8_t unused_0141[3];
+    int32_t unused_0144;
+    SARC4Key m_sendKey;
+    SARC4Key m_receiveKey;
+    uint8_t m_sendKeyInit [20];
+    uint8_t m_receiveKeyInit [20];
+    bool m_encrypt;
+    uint8_t m_sendEncryptedOpcodeSize; // (inferred)
+    uint8_t m_receiveEncryptedOpcodeSize; // (inferred)
+    uint8_t unused_0377[1];
 
     static void DestroyOsNet();
     static int32_t InitOsNet(bool (*netAddrFilter)(const NETADDR* addr), void (*threadInit)(), int32_t numThreads, bool useEngine);
@@ -179,41 +179,41 @@ class WowConnectionResponse {
 
 class ServerConnection {
     public:
-    /* 0000 */ uint8_t unused_0000[4];
-    /* 0004 */ uint32_t unused_0004;
-    /* 0008 */ uint8_t unused_0008[8];
-    /* 0010 */ uint32_t unused_0010;
-    /* 0014 */ uint32_t unused_0014;
-    /* 0018 */ uint8_t unused_0018[180];
-    /* 00CC */ uint32_t unused_00CC;
-    /* 00D0 */ uint32_t unused_00D0;
-    /* 00D4 */ uint32_t unused_00D4;
-    /* 00D8 */ uint8_t unused_00D8[16];
-    /* 00E8 */ uint32_t unused_00E8;
-    /* 00EC */ uint32_t unused_00EC;
-    /* 00F0 */ uint32_t unused_00F0;
-    /* 00F4 */ uint32_t unused_00F4;
-    /* 00F8 */ uint8_t unused_00F8[596];
-    /* 034C */ uint32_t unused_034C;
-    /* 0350 */ uint32_t unused_0350;
-    /* 0354 */ uint32_t unused_0354;
-    /* 0358 */ uint32_t unused_0358;
-    /* 035C */ uint32_t unused_035C;
-    /* 0360 */ uint32_t unused_0360;
-    /* 0364 */ uint32_t unused_0364;
-    /* 0368 */ uint32_t unused_0368;
-    /* 036C */ uint32_t unused_036C;
-    /* 0370 */ uint32_t unused_0370;
-    /* 0374 */ uint8_t unused_0374;
-    /* 0375 */ uint8_t unused_0375;
+    uint8_t unused_0000[4];
+    uint32_t unused_0004;
+    uint8_t unused_0008[8];
+    uint32_t unused_0010;
+    uint32_t unused_0014;
+    uint8_t unused_0018[180];
+    uint32_t unused_00CC;
+    uint32_t unused_00D0;
+    uint32_t unused_00D4;
+    uint8_t unused_00D8[16];
+    uint32_t unused_00E8;
+    uint32_t unused_00EC;
+    uint32_t unused_00F0;
+    uint32_t unused_00F4;
+    uint8_t unused_00F8[596];
+    uint32_t unused_034C;
+    uint32_t unused_0350;
+    uint32_t unused_0354;
+    uint32_t unused_0358;
+    uint32_t unused_035C;
+    uint32_t unused_0360;
+    uint32_t unused_0364;
+    uint32_t unused_0368;
+    uint32_t unused_036C;
+    uint32_t unused_0370;
+    uint8_t unused_0374;
+    uint8_t unused_0375;
 };
 
 class WoWConnection {
     public:
-    /* 0000 */ uint8_t unused_0000[232];
-    /* 00E8 */ uint32_t unused_00E8;
-    /* 00EC */ uint8_t unused_00EC[24];
-    /* 0104 */ uint32_t unused_0104;
+    uint8_t unused_0000[232];
+    uint32_t unused_00E8;
+    uint8_t unused_00EC[24];
+    uint32_t unused_0104;
 };
 
 #endif

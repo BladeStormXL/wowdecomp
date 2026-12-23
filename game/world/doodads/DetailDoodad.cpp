@@ -38,59 +38,40 @@ static constexpr uint32_t DETAILDOODAD_VS_SHADOWS = 3;
 static constexpr uint32_t DETAILDOODAD_PS_HW_PCF = 2;
 static constexpr uint32_t DETAILDOODAD_PS_SHADOWS = 4;
 
-// STATIC: 0x00D1C4C4
 static uint32_t s_indexBufferSize;
 
-// STATIC: 0x00D1C4C8
 static uint32_t s_vertexBufferSize;
 
-// STATIC: 0x00D1C4DC
 static uint32_t gxBufCount;
 
-// STATIC: 0x00D1C4E8
 static uint32_t unk_D1C4E8;
 
-// STATIC: 0x00D1C504
 TSGrowableArray<CGxBuf*> CDetailDoodad::gxBufFreeList;
 
-// STATIC: 0x00D1C488
 CGxShader* CDetailDoodad::s_pixelShader[8];
 
-// STATIC: 0x00D1C4A8
 CGxShader* CDetailDoodad::s_vertexShader[6];
 
-// STATIC: 0x00D1C4C0
 int32_t CDetailDoodad::s_bPoolsDirty;
 
-// STATIC: 0x00D1C4CC
 uint32_t CDetailDoodad::s_idxBufItems;
 
-// STATIC: 0x00D1C4D0
 uint32_t CDetailDoodad::s_vtxBufItems;
 
-// STATIC: 0x00D1C4D4
 CGxPool* CDetailDoodad::gxIdxPool;
 
-// STATIC: 0x00D1C4D8
 CGxPool* CDetailDoodad::gxVtxPool;
 
-// STATIC: 0x00D1C4E0
 CGxTex* CDetailDoodad::alphaRampTexture;
 
-// STATIC: 0x00D1C4E4
 uint32_t* CDetailDoodad::s_instHeap;
 
-// STATIC: 0x00D1C4F0
 int32_t CDetailDoodad::s_bUseShaders;
 
-// STATIC: 0x00D1C4F4
 TSGrowableArray<CDetailDoodadData*> CDetailDoodad::s_doodadList;
 
-// STATIC: 0x00D1C518
 CDetailDoodad::SShaderConstants CDetailDoodad::s_shaderConstants;
 
-// VERIFY: 1a974b50 auto
-// OFFSET: 0x007B1000
 static void __stdcall BuildInstanceMatrix(C33Matrix& result, C33Matrix& rotation, const C33Matrix& basis, float angle, const C3Vector& axis) {
     float c = cos(angle);
     float s = sin(angle);
@@ -114,8 +95,6 @@ static void __stdcall BuildInstanceMatrix(C33Matrix& result, C33Matrix& rotation
     result.c2 = basis.c2 * rotation.c2;
 }
 
-// VERIFY: 15a97eda manual
-// OFFSET: 0x007B2CA0
 static void AcquireBuffers(uint32_t vertexCount, CGxBuf** vtxBufOut, uint32_t indexCount, CGxBuf** indexBuf) {
     uint32_t count = CDetailDoodad::gxBufFreeList.Count();
 
@@ -135,8 +114,6 @@ static void AcquireBuffers(uint32_t vertexCount, CGxBuf** vtxBufOut, uint32_t in
     }
 }
 
-// VERIFY: c83ff776 auto
-// OFFSET: 0x007B0D40
 BOOL CDetailDoodadInst::HasBatches() {
     for (uint32_t i = 0; i < 4; i++) {
         if (this->batches[i].m_vertexBuf) {
@@ -147,8 +124,6 @@ BOOL CDetailDoodadInst::HasBatches() {
     return 0;
 }
 
-// VERIFY: e98d17d0 auto
-// OFFSET: 0x007B10E0
 void CDetailDoodad::SetupVertexShader(const C44Matrix& world, uint32_t index) {
     uint32_t shadow = CShadowCache::GetShadowValue();
 
@@ -168,8 +143,6 @@ void CDetailDoodad::SetupVertexShader(const C44Matrix& world, uint32_t index) {
     g_theGxDevicePtr->ShaderConstantsSet(GxSh_Vertex, 0, reinterpret_cast<const float*>(&CDetailDoodad::s_shaderConstants), sizeof(CDetailDoodad::s_shaderConstants) / sizeof(C4Vector));
 }
 
-// VERIFY: f3428d3d manual
-// OFFSET: 0x007B11B0
 void CDetailDoodad::CreateAlphaRampTexture(const void*& texels) {
     static CImVector s_rampTexels[8][64];
 
@@ -189,8 +162,6 @@ void CDetailDoodad::CreateAlphaRampTexture(const void*& texels) {
     texels = s_rampTexels;
 }
 
-// VERIFY: e5f01c86 manual
-// OFFSET: 0x007B1270
 void CDetailDoodad::UpdateAlphaRampTexture(EGxTexCommand command, uint32_t width, uint32_t h, uint32_t d, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     switch (command) {
         case GxTex_Latch:
@@ -203,8 +174,6 @@ void CDetailDoodad::UpdateAlphaRampTexture(EGxTexCommand command, uint32_t width
     }
 }
 
-// VERIFY: c5224796 manual
-// OFFSET: 0x007B12B0
 void CDetailDoodadInstBatch::FillIndices() {
     uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(this->m_indexBuf));
     uint32_t index = 0;
@@ -229,8 +198,6 @@ void CDetailDoodadInstBatch::FillIndices() {
     buf->m_hasData = 1;
 }
 
-// VERIFY: 039ae168 manual
-// OFFSET: 0x007B15D0
 void CDetailDoodad::InitializeShaderConstants() {
     memset(&CDetailDoodad::s_shaderConstants, 0, sizeof(CDetailDoodad::s_shaderConstants));
 
@@ -318,8 +285,6 @@ void CDetailDoodad::InitializeShaderConstants() {
     consts.m_fade.w = 0.0f;
 }
 
-// VERIFY: 7ec422be manual
-// INLINED
 inline void CDetailDoodadData::CheckGeometry() {
     this->model->EnsureInitialized();
 
@@ -336,13 +301,10 @@ inline void CDetailDoodadData::CheckGeometry() {
 #endif
 }
 
-// OFFSET: 0x007B1B10
 void CDetailDoodadData::ModelLoadedCallback(CM2Model* model, void* arg) {
     static_cast<CDetailDoodadData*>(arg)->CheckGeometry();
 }
 
-// VERIFY: 69235ba2 manual
-// OFFSET: 0x007B1B50
 void CDetailDoodadInstBatch::FillVertices() {
     CGxBuf* buf = this->m_vertexBuf;
     CGxVertexPNCT* vertex = reinterpret_cast<CGxVertexPNCT*>(g_theGxDevicePtr->BufLock(buf));
@@ -445,8 +407,6 @@ void CDetailDoodadInstBatch::FillVertices() {
     buf->m_hasData = 1;
 }
 
-// VERIFY: a2c3ec0e manual
-// OFFSET: 0x007B1380
 void CDetailDoodad::DestroyModels() {
     for (uint32_t i = 0; i < CDetailDoodad::s_doodadList.Count(); i++) {
         if (CDetailDoodad::s_doodadList[i]) {
@@ -472,8 +432,6 @@ void CDetailDoodad::DestroyModels() {
     }
 }
 
-// VERIFY: 9944e10b manual
-// OFFSET: 0x007B2760
 void CDetailDoodad::Initialize() {
     CDetailDoodad::s_instHeap = new (__FILE__, __LINE__) uint32_t(ObjectAllocAddHeap(sizeof(CDetailDoodadInst), 16, "WDETAILDOODADINST", true));
 
@@ -524,8 +482,6 @@ void CDetailDoodad::Initialize() {
     }
 }
 
-// VERIFY: 2ff521ae auto
-// OFFSET: 0x007B29B0
 void CDetailDoodad::FreeGxBufMat() {
     STORM_ASSERT(gxBufFreeList.Count() == gxBufCount);
 
@@ -558,8 +514,6 @@ void CDetailDoodad::FreeGxBufMat() {
     CDetailDoodad::s_bPoolsDirty = 1;
 }
 
-// VERIFY: 08827cd3 manual
-// OFFSET: 0x007B2A80
 void CDetailDoodad::UpdatePools() {
     if (!CDetailDoodad::s_bPoolsDirty) {
         return;
@@ -601,15 +555,12 @@ void CDetailDoodad::UpdatePools() {
     CDetailDoodad::s_bPoolsDirty = 0;
 }
 
-// INLINED
 inline void CDetailDoodad::SetPixelShader(uint32_t shadow) {
     const uint32_t idx = DETAILDOODAD_PS_SHADOWS * ((CWorld::enables2 & Enables2::Enable_HwPcf) != 0) + shadow;
     STORM_ASSERT(idx < (DETAILDOODAD_PS_HW_PCF * DETAILDOODAD_PS_SHADOWS));
     g_theGxDevicePtr->RsSet(GxRs_PixelShader, CDetailDoodad::s_pixelShader[idx]);
 }
 
-// VERIFY: 564457f1 manual
-// OFFSET: 0x007B2D30
 int32_t CDetailDoodad::InitializeRenderState() {
     GxRsSet(GxRs_Culling, 0);
     GxRsSet(GxRs_BlendingMode, GxBlend_Alpha);
@@ -643,8 +594,6 @@ int32_t CDetailDoodad::InitializeRenderState() {
     return 0;
 }
 
-// VERIFY: 168f79b0 auto
-// OFFSET: 0x007B3050
 int32_t CDetailDoodadData::Load() {
     if (!this->model) {
         STORM_ASSERT(groundEffectDoodad);
@@ -664,16 +613,12 @@ int32_t CDetailDoodadData::Load() {
     return 1;
 }
 
-// VERIFY: 50911cf6 manual
-// OFFSET: 0x007B30D0
 void CDetailDoodadInst::FreeBuffers() {
     for (uint32_t i = 0; i < 4; i++) {
         this->batches[i].FreeBuffers();
     }
 }
 
-// VERIFY: b905f512 manual
-// OFFSET: 0x007B31E0
 void CDetailDoodadInst::AddDoodad(uint32_t id, const C3Vector& position, float rotation, float scale, const C3Vector& normal, uint16_t triIndex, const CImVector& color) {
     CDetailDoodadData* doodadData = CDetailDoodad::s_doodadList[id];
     STORM_ASSERT(doodadData);
@@ -724,8 +669,6 @@ void CDetailDoodadInst::AddDoodad(uint32_t id, const C3Vector& position, float r
     batch.m_indexCount += indexCount;
 }
 
-// VERIFY: 9bfece74 manual
-// OFFSET: 0x007B3390
 void CDetailDoodadInstBatch::Draw() {
     if (!this->m_texture) {
         return;
@@ -763,8 +706,6 @@ void CDetailDoodadInstBatch::Draw() {
     g_theGxDevicePtr->Draw(&batch, 1);
 }
 
-// VERIFY: 84475972 auto
-// OFFSET: 0x007B3480
 void CDetailDoodad::Destroy() {
     CDetailDoodad::DestroyModels();
     CDetailDoodad::FreeGxBufMat();
@@ -794,8 +735,6 @@ void CDetailDoodad::Destroy() {
     }
 }
 
-// VERIFY: d3db66d2 auto
-// OFFSET: 0x007B3530
 int32_t CDetailDoodad::LoadModel(uint32_t id) {
     CDetailDoodadData* data = CDetailDoodad::s_doodadList[id];
 
@@ -811,8 +750,6 @@ int32_t CDetailDoodad::LoadModel(uint32_t id) {
     return data->model->IsLoaded(0, 0);
 }
 
-// VERIFY: f62a81be manual
-// OFFSET: 0x007B3560
 void CDetailDoodadInst::Free() {
     if (this->chunk) {
         this->chunk->detailDoodadInst = nullptr;
@@ -824,8 +761,6 @@ void CDetailDoodadInst::Free() {
     }
 }
 
-// VERIFY: 104e29d5 auto
-// OFFSET: 0x007B36B0
 void CDetailDoodadInst::DrawBatches() {
     for (uint32_t i = 0; i < 4; i++) {
         if (this->batches[i].m_texture) {
@@ -834,7 +769,6 @@ void CDetailDoodadInst::DrawBatches() {
     }
 }
 
-// INLINED
 CDetailDoodadInstBatch::CDetailDoodadInstBatch() {
     this->m_texture = nullptr;
     this->m_vertexCount = 0;
@@ -843,21 +777,15 @@ CDetailDoodadInstBatch::CDetailDoodadInstBatch() {
     this->m_indexBuf = nullptr;
 }
 
-// VERIFY: 9e2e57b8 manual
-// OFFSET: 0x007B36E0
 CDetailDoodadInst::CDetailDoodadInst() {
     this->age = 0;
     this->chunk = nullptr;
 }
 
-// VERIFY: 166795d2 manual
-// OFFSET: 0x007B3780
 CDetailDoodadInst::~CDetailDoodadInst() {
     this->Free();
 }
 
-// VERIFY: dfac07db auto
-// OFFSET: 0x007B3910
 CDetailDoodadInst* CDetailDoodad::AllocInst() {
     uint32_t memHandle;
     void* object = nullptr;
@@ -872,8 +800,6 @@ CDetailDoodadInst* CDetailDoodad::AllocInst() {
     return inst;
 }
 
-// VERIFY: d19634a7 auto
-// OFFSET: 0x007B3960
 void CDetailDoodad::FreeInst(CDetailDoodadInst* inst) {
     STORM_ASSERT(inst);
 

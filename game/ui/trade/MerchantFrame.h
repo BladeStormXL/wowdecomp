@@ -15,19 +15,19 @@ struct lua_State;
 constexpr int32_t MAX_MERCHANT_ITEMS = 150;
 
 struct MerchantItem {
-    /* 0000 */ int32_t m_slot;
-    /* 0004 */ int32_t m_itemID;
-    /* 0008 */ int32_t m_displayID;
-    /* 000C */ int32_t m_maxCount;
-    /* 0010 */ int32_t m_price;
-    /* 0014 */ int32_t m_durability;
-    /* 0018 */ int32_t m_buyCount;
-    /* 001C */ int32_t m_extendedCostID;
+    int32_t m_slot;
+    int32_t m_itemID;
+    int32_t m_displayID;
+    int32_t m_maxCount;
+    int32_t m_price;
+    int32_t m_durability;
+    int32_t m_buyCount;
+    int32_t m_extendedCostID;
 };
 
 struct BuybackEntry {
-    /* 0000 */ uint32_t m_timestamp;
-    /* 0004 */ uint32_t m_slot;
+    uint32_t m_timestamp;
+    uint32_t m_slot;
 };
 
 class CGMerchantInfo {

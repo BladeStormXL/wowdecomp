@@ -17,8 +17,6 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// VERIFY: 87c35ea2 auto
-// OFFSET: 0x0049CAD0
 static int32_t Script_IsProtected(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
 
@@ -37,8 +35,6 @@ static int32_t Script_IsProtected(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 8bcf8745 auto
-// OFFSET: 0x0049CB60
 static int32_t Script_CanChangeProtectedState(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
 
@@ -51,8 +47,6 @@ static int32_t Script_CanChangeProtectedState(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2ca75d21 manual
-// OFFSET: 0x0049CBD0
 static int32_t Script_SetParent(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
 
@@ -115,8 +109,6 @@ static int32_t Script_SetParent(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 693187b6 auto
-// OFFSET: 0x0049CE50
 static int32_t Script_GetRect(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
 
@@ -141,8 +133,6 @@ static int32_t Script_GetRect(lua_State* L) {
     return 4;
 }
 
-// VERIFY: dfe86282 auto
-// OFFSET: 0x0049CF90
 static int32_t Script_GetCenter(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
 
@@ -165,8 +155,6 @@ static int32_t Script_GetCenter(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 199d6222 auto
-// OFFSET: 0x0049D0B0
 static int32_t Script_GetLeft(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
 
@@ -185,8 +173,6 @@ static int32_t Script_GetLeft(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3bdcea8b auto
-// OFFSET: 0x0049D170
 static int32_t Script_GetRight(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
 
@@ -205,8 +191,6 @@ static int32_t Script_GetRight(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ce1e534a auto
-// OFFSET: 0x0049D230
 static int32_t Script_GetTop(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
 
@@ -225,8 +209,6 @@ static int32_t Script_GetTop(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e2374169 auto
-// OFFSET: 0x0049D2F0
 static int32_t Script_GetBottom(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
 
@@ -245,8 +227,6 @@ static int32_t Script_GetBottom(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d8d4d2e0 auto
-// OFFSET: 0x0049D3B0
 static int32_t Script_GetWidth(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
     float width = region->GetWidth();
@@ -267,8 +247,6 @@ static int32_t Script_GetWidth(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0f79f03a manual
-// OFFSET: 0x0049D480
 static int32_t Script_SetWidth(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
 
@@ -289,8 +267,6 @@ static int32_t Script_SetWidth(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a27bf181 auto
-// OFFSET: 0x0049D550
 static int32_t Script_GetHeight(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
     float height = region->GetHeight();
@@ -311,8 +287,6 @@ static int32_t Script_GetHeight(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9529267e manual
-// OFFSET: 0x0049D620
 static int32_t Script_SetHeight(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
 
@@ -333,8 +307,6 @@ static int32_t Script_SetHeight(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 58fe04bd manual
-// OFFSET: 0x0049D6F0
 static int32_t Script_GetSize(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
     int32_t ignoreRect = StringToBOOL(L, 2, 0);
@@ -352,8 +324,6 @@ static int32_t Script_GetSize(lua_State* L) {
     return 2;
 }
 
-// VERIFY: b1bd0e85 manual
-// OFFSET: 0x0049D7A0
 static int32_t Script_SetSize(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
 
@@ -377,8 +347,6 @@ static int32_t Script_SetSize(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 595625de manual
-// OFFSET: 0x0049D8B0
 static int32_t Script_GetNumPoints(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
     int32_t count = 0;
@@ -395,8 +363,6 @@ static int32_t Script_GetNumPoints(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f0ad925e manual
-// OFFSET: 0x0049D950
 static int32_t Script_GetPoint(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
     int32_t index = 0;
@@ -449,8 +415,6 @@ static int32_t Script_GetPoint(lua_State* L) {
     return 5;
 }
 
-// VERIFY: bfe26544 auto
-// OFFSET: 0x0049DB10
 static int32_t Script_SetPoint(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
 
@@ -535,8 +499,6 @@ static int32_t Script_SetPoint(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a2872688 auto
-// OFFSET: 0x0049DE40
 static int32_t Script_SetAllPoints(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
 
@@ -584,8 +546,6 @@ static int32_t Script_SetAllPoints(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a010b1bc auto
-// OFFSET: 0x0049E010
 static int32_t Script_ClearAllPoints(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
 
@@ -602,24 +562,18 @@ static int32_t Script_ClearAllPoints(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 830a3e47 manual
-// OFFSET: 0x0049E070
 static int32_t Script_StopAnimating(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
     region->StopAnimating();
     return 0;
 }
 
-// VERIFY: afda47e5 manual
-// OFFSET: 0x0049E0B0
 static int32_t Script_IsDragging(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
     lua_pushboolean(L, region->IsDragging());
     return 1;
 }
 
-// VERIFY: cad49304 auto
-// OFFSET: 0x0049E100
 static int32_t Script_IsMouseOver(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
     float top = lua_isnumber(L, 2) ? static_cast<float>(lua_tonumber(L, 2)) : 0.0f;
@@ -636,8 +590,6 @@ static int32_t Script_IsMouseOver(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3092723d manual
-// OFFSET: 0x0049E260
 static int32_t Script_GetAnimationGroups(lua_State* L) {
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
     TSExplicitList<CSimpleAnimGroup, offsetof(CSimpleAnimGroup, m_regionLink)>* groups = region->m_animGroups;
@@ -665,8 +617,6 @@ static int32_t Script_GetAnimationGroups(lua_State* L) {
     return count;
 }
 
-// VERIFY: 12c26586 manual
-// OFFSET: 0x0049E350
 static int32_t Script_CreateAnimationGroup(lua_State* L) {
     XMLNode* inheritNode = nullptr;
     CScriptRegion* region = static_cast<CScriptRegion*>(FrameScript_GetObjectThis(L, CScriptRegion::GetObjectType()));
@@ -712,7 +662,6 @@ static int32_t Script_CreateAnimationGroup(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00AC1480
 static FrameScript_Method s_ScriptMethods[] = {
     { "IsProtected", &Script_IsProtected },
     { "CanChangeProtectedState", &Script_CanChangeProtectedState },
@@ -741,8 +690,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "IsMouseOver", &Script_IsMouseOver },
 };
 
-// VERIFY: 7348b001 auto
-// OFFSET: 0x0049CA90
 void CScriptRegion::RegisterScriptMethods(lua_State* L) {
     CScriptObject::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

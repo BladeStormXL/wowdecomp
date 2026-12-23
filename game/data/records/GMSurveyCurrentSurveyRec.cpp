@@ -7,8 +7,6 @@ GMSurveyCurrentSurveyRec::GMSurveyCurrentSurveyRec() {
 GMSurveyCurrentSurveyRec::~GMSurveyCurrentSurveyRec() {
 }
 
-// VERIFY: 18363f31 auto
-// OFFSET: 0x008AFE20
 const char* GMSurveyCurrentSurveyRec::GetFilename() {
     return "DBFilesClient\\GMSurveyCurrentSurvey.dbc";
 }

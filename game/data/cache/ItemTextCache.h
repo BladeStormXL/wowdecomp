@@ -10,7 +10,7 @@ class ItemTextCache_C {
     public:
     static const uint32_t s_cacheVersion = 1;
 
-    /* 0000 */ char m_text[8000];
+    char m_text[8000];
 
     ItemTextCache_C();
     void Pack(CDataStore* msg);

@@ -2,8 +2,6 @@
 #include "engine/storm/storm.h"
 #include "engine/base/CDataStore.h"
 
-// VERIFY: ca1384a9 auto
-// OFFSET: 0x0098D1B0
 void ArenaTeamCache::Pack(CDataStore* msg) {
     STORM_ASSERT(msg);
 
@@ -17,8 +15,6 @@ void ArenaTeamCache::Pack(CDataStore* msg) {
     msg->Put(this->m_borderColor);
 }
 
-// VERIFY: 075319b6 auto
-// OFFSET: 0x0098D220
 void ArenaTeamCache::Unpack(CDataStore* msg) {
     STORM_ASSERT(msg);
 

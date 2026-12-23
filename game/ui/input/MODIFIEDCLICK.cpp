@@ -5,8 +5,6 @@
 #include "game/ui/framework/GameUI.h"
 #include "game/ui/input/UIBindings.h"
 
-// VERIFY: dfca5dad manual
-// OFFSET: 0x0055D6B0
 BOOL MODIFIEDCLICK::IsActive(BINDING_SET set) {
     const char* button = this->m_data[set].m_button;
     uint32_t modifiers = this->m_data[set].m_modifiers;
@@ -32,8 +30,6 @@ BOOL MODIFIEDCLICK::IsActive(BINDING_SET set) {
     return !current || !SStrCmp(current, button, STORM_MAX_STR);
 }
 
-// VERIFY: 19f20e5a manual
-// OFFSET: 0x0055E180
 int32_t MODIFIEDCLICK::SetBinding(BINDING_SET set, const char* binding) {
     const char* button = nullptr;
     uint32_t modifiers = 0;
@@ -64,8 +60,6 @@ int32_t MODIFIEDCLICK::SetBinding(BINDING_SET set, const char* binding) {
     return 1;
 }
 
-// VERIFY: 1da97044 manual
-// OFFSET: 0x0055E230
 void MODIFIEDCLICK::GetBinding(BINDING_SET set, char* binding, int32_t maxLength, uint32_t* flags) {
     uint32_t modifiers = this->m_data[set].m_modifiers;
     const char* button = this->m_data[set].m_button;

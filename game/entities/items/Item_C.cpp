@@ -50,7 +50,6 @@
 #include "game/data/records/ItemGroupSoundsRec.h"
 #include "game/entities/items/Item.h"
 
-// STATIC: 0x00A2D288
 // Equipment slots each inventory type can go into, as a mask of 1 << INVENTORY_SLOTS.
 const uint32_t s_inventoryTypeSlots[INVTYPE_COUNT] = {
     0, // INVTYPE_NON_EQUIP
@@ -84,13 +83,10 @@ const uint32_t s_inventoryTypeSlots[INVTYPE_COUNT] = {
     (1u << INVSLOT_RANGED), // INVTYPE_RELIC
 };
 
-// STATIC: 0x00CA1140
 static TSHashTable<INVENTORYART, HASHKEY_NONE> s_inventoryArt;
 
-// STATIC: 0x00CA1168
 static TSHashTable<ITEMBYNAME, HASHKEY_UTF8I> s_itemByName;
 
-// INLINED
 INVENTORYART::~INVENTORYART() {
     if (this->texture) {
         SMemFree(this->texture, __FILE__, __LINE__, 0);
@@ -98,8 +94,6 @@ INVENTORYART::~INVENTORYART() {
     }
 }
 
-// VERIFY: 1390e3e9 manual
-// OFFSET: 0x00707720
 static int32_t OnUpdateStackCount(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -140,8 +134,6 @@ static int32_t OnUpdateStackCount(WOWGUID guid, uint32_t fieldOffset, uint32_t f
     return 1;
 }
 
-// VERIFY: 8b8a4f8e manual
-// OFFSET: 0x00707880
 static int32_t OnUpdateSpellCharges(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -155,8 +147,6 @@ static int32_t OnUpdateSpellCharges(WOWGUID guid, uint32_t fieldOffset, uint32_t
     return 1;
 }
 
-// VERIFY: ca82e43c manual
-// OFFSET: 0x007078E0
 static void ItemIDChangedCacheCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -177,8 +167,6 @@ static void ItemIDChangedCacheCallback(int32_t id, const WOWGUID& guid, void* pa
     }
 }
 
-// VERIFY: d710e893 manual
-// OFFSET: 0x00707960
 static int32_t OnUpdateItemID(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -200,8 +188,6 @@ static int32_t OnUpdateItemID(WOWGUID guid, uint32_t fieldOffset, uint32_t field
     return 1;
 }
 
-// VERIFY: 8b4c986d manual
-// OFFSET: 0x00707A30
 static int32_t OnUpdateDynamicFlags(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -216,8 +202,6 @@ static int32_t OnUpdateDynamicFlags(WOWGUID guid, uint32_t fieldOffset, uint32_t
     return 1;
 }
 
-// VERIFY: 0a592725 manual
-// OFFSET: 0x00707AE0
 static int32_t OnUpdateDurability(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -259,8 +243,6 @@ static int32_t OnUpdateDurability(WOWGUID guid, uint32_t fieldOffset, uint32_t f
     return 1;
 }
 
-// VERIFY: fa692b57 manual
-// OFFSET: 0x00708BD0
 static int32_t OnUpdateEnchantments(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -271,8 +253,6 @@ static int32_t OnUpdateEnchantments(WOWGUID guid, uint32_t fieldOffset, uint32_t
     return 1;
 }
 
-// VERIFY: d37d5a1a manual
-// OFFSET: 0x007093F0
 void CGItem_C::ConfirmBindOnUse() {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGItem_C::s_bindOnUseItem, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -283,8 +263,6 @@ void CGItem_C::ConfirmBindOnUse() {
     CGItem_C::s_bindOnUseItem = WOWGUID();
 }
 
-// VERIFY: 6840b2f7 auto
-// OFFSET: 0x00709440
 void CGItem_C::Initialize() {
     ClntObjMgrSetTypeMirrorHandler(ID_ITEM, offsetof(CGItemData, m_itemFieldStackCount), sizeof(uint32_t), OnUpdateStackCount, nullptr, HANDLER_PRIORITY_NORMAL, 0);
     ClntObjMgrSetTypeMirrorHandler(ID_ITEM, offsetof(CGItemData, m_itemFieldSpellCharges), sizeof(CGItemData::m_itemFieldSpellCharges), OnUpdateSpellCharges, nullptr, HANDLER_PRIORITY_NORMAL, 0);
@@ -294,8 +272,6 @@ void CGItem_C::Initialize() {
     ClntObjMgrSetTypeMirrorHandler(ID_ITEM, offsetof(CGItemData, m_itemFieldDurability), sizeof(uint32_t), OnUpdateDurability, nullptr, HANDLER_PRIORITY_NORMAL, 0);
 }
 
-// VERIFY: 90fb2c28 auto
-// OFFSET: 0x00709A10
 void CGItem_C::Shutdown() {
     ClntObjMgrUnsetTypeMirrorHandler(ID_ITEM, offsetof(CGItemData, m_itemFieldStackCount), OnUpdateStackCount, nullptr);
     ClntObjMgrUnsetTypeMirrorHandler(ID_ITEM, offsetof(CGItemData, m_itemFieldSpellCharges), OnUpdateSpellCharges, nullptr);
@@ -307,8 +283,6 @@ void CGItem_C::Shutdown() {
     s_itemByName.Clear();
 }
 
-// VERIFY: 546a5abe manual
-// OFFSET: 0x0070AE90
 static void LoadItemCacheCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -325,8 +299,6 @@ static void LoadItemCacheCallback(int32_t id, const WOWGUID& guid, void* param, 
     }
 }
 
-// VERIFY: 9264aaff manual
-// OFFSET: 0x00709840
 CGItem_C::CGItem_C(uint32_t time, const CClientObjCreate& create) : CGObject_C(time, create) {
     this->m_itemFlags = ITEM_CLIENT_FLAGS::ITEM_CLIENT_NONE;
     this->m_expirationTime = 0;
@@ -352,15 +324,12 @@ CGItem_C::CGItem_C(uint32_t time, const CClientObjCreate& create) : CGObject_C(t
     rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
     this->m_virtualItem.m_soundOverrideSubclassID = rec ? rec->m_soundOverrideSubclassID : -1;
 
-    // 12213: "g_itemDBCache.GetRecord(GetEntryID())"
     STORM_ASSERT(g_itemDBCache.GetRecord(GetEntryID(), WOWGUID(), nullptr, nullptr, false));
 
     memset(this->m_enchantmentExpiration, 0, sizeof(this->m_enchantmentExpiration));
     this->m_itemPurchaseData = nullptr;
 }
 
-// VERIFY: 6bc496ea manual
-// OFFSET: [0x0070B120, 0x0070B1F0]
 CGItem_C::~CGItem_C() {
     if (!(this->m_itemFlags & ITEM_CLIENT_FLAGS::ITEM_CLIENT_STATS_INITIALIZED)) {
         g_itemDBCache.CancelCallback(this->m_obj->m_entryID, &LoadItemCacheCallback, this);
@@ -372,8 +341,6 @@ CGItem_C::~CGItem_C() {
     }
 }
 
-// VERIFY: e95d6600 manual
-// OFFSET: 0x0070AF00
 void CGItem_C::RequestItemCacheInfo() {
     WOWGUID guid = this->m_obj->m_guid;
 
@@ -389,20 +356,15 @@ void CGItem_C::RequestItemCacheInfo() {
     }
 }
 
-// OFFSET: 0x0070AFB0
 void CGItem_C::PostReenable() {
     this->RequestItemCacheInfo();
 }
 
-// VERIFY: fffdf723 auto
-// OFFSET: 0x0070AF80
 void CGItem_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reenable) {
     this->CGObject_C::PostInit(time, create, reenable);
     this->RequestItemCacheInfo();
 }
 
-// VERIFY: 5b9cdc6d manual
-// OFFSET: 0x00706CF0
 void CGItem_C::SetItemPurchaseData(ItemPurchaseData* data) {
     if (this->m_itemPurchaseData) {
         delete this->m_itemPurchaseData;
@@ -415,8 +377,6 @@ void CGItem_C::SetItemPurchaseData(ItemPurchaseData* data) {
     }
 }
 
-// VERIFY: 25290e05 auto
-// OFFSET: 0x00706EC0
 uint32_t CGItem_C::GetSpellItemEnchantmentId() const {
     for (uint32_t i = 0; i < CGItemData::NUM_ENCHANTMENTS; i++) {
         uint32_t id = this->m_item->m_itemFieldEnchantment[i].id;
@@ -441,8 +401,6 @@ uint32_t CGItem_C::GetSpellItemEnchantmentId() const {
     return 0;
 }
 
-// VERIFY: 414ca99f auto
-// OFFSET: 0x00706FA0
 BOOL CGItem_C::IsMetal(int32_t materialId) {
     MaterialRec* rec = g_materialDB.GetRecord(materialId);
 
@@ -453,14 +411,10 @@ BOOL CGItem_C::IsMetal(int32_t materialId) {
     return 0;
 }
 
-// VERIFY: 01abc0a5 auto
-// OFFSET: 0x00707060
 void CGItem_C::SetTranslated() {
     this->m_item->m_itemFieldFlags |= ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_TRANSLATED;
 }
 
-// VERIFY: e174df88 auto
-// OFFSET: 0x00707070
 void CGItem_C::UpdateExpirationTime(int32_t timeLeft) {
     if (timeLeft > 0) {
         this->m_expirationTime = timeLeft + static_cast<uint32_t>(time(nullptr));
@@ -469,8 +423,6 @@ void CGItem_C::UpdateExpirationTime(int32_t timeLeft) {
     }
 }
 
-// VERIFY: d4c997df manual
-// OFFSET: 0x007070B0
 uint32_t CGItem_C::GetExpirationTimeLeft() const {
     if (!this->m_expirationTime) {
         return 0;
@@ -481,8 +433,6 @@ uint32_t CGItem_C::GetExpirationTimeLeft() const {
     return left > 0 ? left : 0;
 }
 
-// VERIFY: dc762275 auto
-// OFFSET: 0x007070E0
 void CGItem_C::UpdateEnchantmentTime(int32_t slot, int32_t timeLeft) {
     STORM_ASSERT((slot >= 0) && (slot < NUM_ITEM_ENCHANTMENTS));
 
@@ -498,8 +448,6 @@ void CGItem_C::UpdateEnchantmentTime(int32_t slot, int32_t timeLeft) {
     }
 }
 
-// VERIFY: 3cedd503 auto
-// OFFSET: 0x00707120
 uint32_t CGItem_C::GetEnchantmentTimeLeft(int32_t slot) const {
     STORM_ASSERT((slot >= 0) && (slot < NUM_ITEM_ENCHANTMENTS));
 
@@ -512,8 +460,6 @@ uint32_t CGItem_C::GetEnchantmentTimeLeft(int32_t slot) const {
     return 0;
 }
 
-// VERIFY: 947c950c manual
-// OFFSET: 0x00707150
 int32_t CGItem_C::GetSelectionHighlightColor(CImVector* outPtr) const {
     STORM_ASSERT(outPtr);
 
@@ -527,53 +473,40 @@ int32_t CGItem_C::GetSelectionHighlightColor(CImVector* outPtr) const {
     return 1;
 }
 
-// VERIFY: 3f2f878c auto
-// OFFSET: 0x00707220
 uint32_t CGItem_C::GetClassID() const {
     ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
 
     return rec ? rec->m_classID : 0;
 }
 
-// VERIFY: 955a9609 auto
-// OFFSET: 0x00707250
 uint32_t CGItem_C::GetSubtypeID() const {
     ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
 
     return rec ? rec->m_subclassID : 0;
 }
 
-// VERIFY: 6c114c7d auto
-// OFFSET: 0x00707280
 INVENTORY_TYPES CGItem_C::GetInventoryType() const {
     ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
 
     return rec ? rec->m_inventoryType : INVTYPE_NON_EQUIP;
 }
 
-// VERIFY: b59c1299 auto
-// OFFSET: 0x00707300
 uint32_t CGItem_C::GetDisplayID() const {
     ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
 
     return rec ? rec->m_displayInfoID : 0;
 }
 
-// VERIFY: 8c746859 auto
-// OFFSET: 0x00707330
 SHEATHE_TYPE CGItem_C::GetSheatheType() const {
     ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
 
     return rec ? static_cast<SHEATHE_TYPE>(rec->m_sheatheType) : SHEATHE_NONE;
 }
 
-// INLINED
 bool CGItem_C::IsPetition() {
     return this->GetItemStaticFlags(0) & ITEM_STATIC_FLAGS::ITEM_FLAG_PETITION;
 }
 
-// VERIFY: 6b7047e1 manual
-// OFFSET: 0x007073E0
 bool CGItem_C::HasSoulboundEnchant() {
     if (this->IsPetition()) {
         return false;
@@ -596,8 +529,6 @@ bool CGItem_C::HasSoulboundEnchant() {
     return false;
 }
 
-// VERIFY: a5c81637 auto
-// OFFSET: 0x00707500
 int32_t CGItem_C::GetRandomItemSlot() const {
     ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
     uint32_t inventoryType = rec ? rec->m_inventoryType : INVTYPE_NON_EQUIP;
@@ -649,8 +580,6 @@ int32_t CGItem_C::GetRandomItemSlot() const {
     }
 }
 
-// VERIFY: 7676d8ac manual
-// OFFSET: 0x00708140
 int32_t CGItem_C::GetPrismaticSocketCount() {
     if (this->IsPetition()) {
         return 0;
@@ -677,8 +606,6 @@ int32_t CGItem_C::GetPrismaticSocketCount() {
     return 0;
 }
 
-// VERIFY: 74178378 manual
-// OFFSET: 0x00708200
 void CGItem_C::OnRightClick() {
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -691,8 +618,6 @@ void CGItem_C::OnRightClick() {
     }
 }
 
-// VERIFY: 0f1e7b39 manual
-// OFFSET: 0x007089E0
 void CGItem_C::RequestItemPurchaseData() {
     if (this->m_itemFlags & ITEM_CLIENT_FLAGS::ITEM_CLIENT_PURCHASE_DATA_PENDING) {
         return;
@@ -707,8 +632,6 @@ void CGItem_C::RequestItemPurchaseData() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: afbf928a manual
-// OFFSET: 0x00708AC0
 bool CGItem_C::HasEnchantments() {
     if (!this->IsPetition() && this->m_item->m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::PERMANENT].id) {
         return true;
@@ -723,8 +646,6 @@ bool CGItem_C::HasEnchantments() {
     return !this->IsPetition() && this->m_item->m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::PRISMATIC].id;
 }
 
-// VERIFY: 104e4ba4 auto
-// OFFSET: 0x00706BF0
 int32_t CGItem_C::NumBaseCharges(int32_t itemId) {
     WOWGUID guid = WOWGUID();
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, guid, nullptr, nullptr, false);
@@ -742,8 +663,6 @@ int32_t CGItem_C::NumBaseCharges(int32_t itemId) {
     return 0;
 }
 
-// VERIFY: 85394430 auto
-// OFFSET: 0x00706C50
 void CGItem_C::GetCooldowns(int32_t itemId, uint32_t& cooldown, uint32_t& categoryCooldown, uint32_t& category) {
     cooldown = 0;
     categoryCooldown = 0;
@@ -766,8 +685,6 @@ void CGItem_C::GetCooldowns(int32_t itemId, uint32_t& cooldown, uint32_t& catego
     }
 }
 
-// VERIFY: d25d8e6d manual
-// OFFSET: 0x00706D70
 char* CGItem_C::BuildItemName(char* buffer, uint32_t size, int32_t itemId, int32_t randomPropertiesId) {
     *buffer = '\0';
 
@@ -807,8 +724,6 @@ char* CGItem_C::BuildItemName(char* buffer, uint32_t size, int32_t itemId, int32
     return buffer;
 }
 
-// VERIFY: 0695924e auto
-// OFFSET: 0x00706E60
 int32_t CGItem_C::GetOnUseSlot() const {
     WOWGUID guid = ClntObjMgrGetActivePlayer();
     ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, nullptr, nullptr, false);
@@ -826,8 +741,6 @@ int32_t CGItem_C::GetOnUseSlot() const {
     return -1;
 }
 
-// VERIFY: d7e003d5 auto
-// OFFSET: 0x00706F40
 int32_t CGItem_C::GetUsableSpellCharges() const {
     uint32_t id = this->GetSpellItemEnchantmentId();
 
@@ -846,8 +759,6 @@ int32_t CGItem_C::GetUsableSpellCharges() const {
     return CGItem_C::NumBaseCharges(this->m_obj->m_entryID);
 }
 
-// VERIFY: adcaf162 auto
-// OFFSET: 0x00707180
 int32_t CGItem_C::GetPageTextID(void (*callback)(int32_t, const WOWGUID&, void*, bool)) const {
     WOWGUID guid = this->m_obj->m_guid;
     ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, callback, nullptr, false);
@@ -855,8 +766,6 @@ int32_t CGItem_C::GetPageTextID(void (*callback)(int32_t, const WOWGUID&, void*,
     return stats ? stats->m_pageText : 0;
 }
 
-// VERIFY: b12c7a20 auto
-// OFFSET: 0x007071D0
 const char* CGItem_C::GetObjectName() const {
     WOWGUID guid = WOWGUID();
     ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, nullptr, nullptr, false);
@@ -864,8 +773,6 @@ const char* CGItem_C::GetObjectName() const {
     return stats ? stats->m_name[0] : nullptr;
 }
 
-// VERIFY: ae01919f auto
-// OFFSET: 0x007072B0
 uint32_t CGItem_C::GetBagFamily() const {
     WOWGUID guid = WOWGUID();
     ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, nullptr, nullptr, false);
@@ -873,16 +780,12 @@ uint32_t CGItem_C::GetBagFamily() const {
     return stats ? stats->m_bagFamily : 0;
 }
 
-// VERIFY: bef4c8ce auto
-// OFFSET: 0x00707360
 ItemStats_C* CGItem_C::GetStats() const {
     WOWGUID guid = WOWGUID();
 
     return g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, nullptr, nullptr, false);
 }
 
-// VERIFY: 8b84f216 auto
-// OFFSET: 0x00707390
 uint32_t CGItem_C::GetItemStaticFlags(int32_t index) const {
     STORM_ASSERT(index >= 0 && index < NUM_ITEM_FLAG_FIELDS);
 
@@ -892,8 +795,6 @@ uint32_t CGItem_C::GetItemStaticFlags(int32_t index) const {
     return stats ? stats->m_flags[index] : 0;
 }
 
-// VERIFY: 4418573f auto
-// OFFSET: 0x00707460
 bool CGItem_C::IsZoneBound() const {
     WOWGUID guid = WOWGUID();
     ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, nullptr, nullptr, false);
@@ -901,8 +802,6 @@ bool CGItem_C::IsZoneBound() const {
     return stats && stats->m_area;
 }
 
-// VERIFY: f1daf4fc auto
-// OFFSET: 0x007074B0
 bool CGItem_C::IsInstanceBound() const {
     WOWGUID guid = WOWGUID();
     ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, nullptr, nullptr, false);
@@ -910,24 +809,18 @@ bool CGItem_C::IsInstanceBound() const {
     return stats && stats->m_map;
 }
 
-// VERIFY: b81de831 manual
-// OFFSET: 0x00707C20
 char* CGItem_C::GetFullItemName(char* buffer, uint32_t size) const {
     int32_t randomPropertiesId = ((this->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) != 0) ? 0 : this->m_item->m_itemFieldRandomPropertiesId;
 
     return CGItem_C::BuildItemName(buffer, size, this->m_obj->m_entryID, randomPropertiesId);
 }
 
-// VERIFY: de006961 auto
-// OFFSET: 0x00706D30
 void CGItem_C::SetStorage(uint32_t* storage, uint32_t* saved) {
     this->CGObject_C::SetStorage(storage, saved);
     this->m_item = reinterpret_cast<CGItemData*>(reinterpret_cast<uint8_t*>(storage) + sizeof(CGObjectData));
     this->m_itemMirror = saved + CGObject::TotalFieldsSaved();
 }
 
-// VERIFY: a528b6b7 manual
-// OFFSET: 0x007075A0
 int32_t CGItem_C::GetRandomPropertyPoints() const {
     WOWGUID guid = WOWGUID();
     ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, nullptr, nullptr, false);
@@ -965,14 +858,10 @@ int32_t CGItem_C::GetRandomPropertyPoints() const {
     }
 }
 
-// VERIFY: 6de9acae auto
-// OFFSET: 0x00707DB0
 BOOL CGItem_C::HasOnUseEnchant() const {
     return this->GetSpellItemEnchantmentId() != 0;
 }
 
-// VERIFY: 56fb9e40 manual
-// OFFSET: 0x00707DC0
 int32_t CGItem_C::GetCurrentSpellCharges() {
     if (this->GetSpellItemEnchantmentId()) {
         SpellItemEnchantmentRec* rec = g_spellItemEnchantmentDB.GetRecord(this->GetSpellItemEnchantmentId());
@@ -999,8 +888,6 @@ int32_t CGItem_C::GetCurrentSpellCharges() {
     return 0;
 }
 
-// VERIFY: a124b25b manual
-// OFFSET: 0x00707E60
 BOOL CGItem_C::HasUseEffect() {
     if (this->GetItemStaticFlags(0) & ITEM_STATIC_FLAGS::ITEM_FLAG_PLAYERCAST) {
         return 1;
@@ -1009,8 +896,6 @@ BOOL CGItem_C::HasUseEffect() {
     return this->GetSpellItemEnchantmentId() ? 1 : 0;
 }
 
-// VERIFY: 36aaddde manual
-// OFFSET: 0x00708520
 bool CGItem_C::IsBound() {
     if (this->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_BOUND) {
         return true;
@@ -1019,8 +904,6 @@ bool CGItem_C::IsBound() {
     return this->HasSoulboundEnchant();
 }
 
-// VERIFY: 60e081ae manual
-// OFFSET: 0x00708B40
 bool CGItem_C::IsPermanentlyBoundForTrade() {
     if (!(this->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_BOUND) && !this->HasSoulboundEnchant()) {
         return false;
@@ -1039,8 +922,6 @@ bool CGItem_C::IsPermanentlyBoundForTrade() {
     return true;
 }
 
-// VERIFY: 68c11c7d auto
-// OFFSET: 0x007094E0
 int32_t CGItem_C::GetNumSockets() {
     int32_t sockets = 0;
 
@@ -1064,14 +945,10 @@ int32_t CGItem_C::GetNumSockets() {
     return sockets + this->GetPrismaticSocketCount();
 }
 
-// VERIFY: 134df63d auto
-// OFFSET: 0x00709550
 bool CGItem_C::IsBoundForTrade() {
     return this->IsPermanentlyBoundForTrade() || this->HasSoulboundEnchant();
 }
 
-// VERIFY: 94374eab manual
-// OFFSET: 0x00706B90
 int32_t CGItem_C::GetUseSpell(int32_t itemId) {
     WOWGUID none = { 0 };
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, none, nullptr, nullptr, false);
@@ -1089,8 +966,6 @@ int32_t CGItem_C::GetUseSpell(int32_t itemId) {
     return 0;
 }
 
-// VERIFY: 35a89283 auto
-// OFFSET: 0x00709E20
 void CGItem_C::RemoveNameFromCache(const char* name) {
     ITEMBYNAME* entry = s_itemByName.Ptr(name);
 
@@ -1099,8 +974,6 @@ void CGItem_C::RemoveNameFromCache(const char* name) {
     }
 }
 
-// VERIFY: 22bc7913 auto
-// OFFSET: 0x00707E90
 void CGItem_C::GetSpellCooldownInfo(uint32_t& cooldown, uint32_t& categoryCooldown, uint32_t& category) {
     cooldown = 0;
     categoryCooldown = 0;
@@ -1120,8 +993,6 @@ void CGItem_C::GetSpellCooldownInfo(uint32_t& cooldown, uint32_t& categoryCooldo
     CGItem_C::GetCooldowns(this->m_obj->m_entryID, cooldown, categoryCooldown, category);
 }
 
-// VERIFY: 93d9343c manual
-// OFFSET: 0x0070A850
 static void AddInventoryArtHash(int32_t displayId, const char* texture) {
     if (s_inventoryArt.Ptr(displayId, HASHKEY_NONE())) {
         return;
@@ -1139,8 +1010,6 @@ static void AddInventoryArtHash(int32_t displayId, const char* texture) {
     }
 }
 
-// VERIFY: a1157b4b auto
-// OFFSET: 0x0070A910
 const char* CGItem_C::GetInventoryArt(int32_t displayId) {
     INVENTORYART* art = s_inventoryArt.Ptr(displayId, HASHKEY_NONE());
 
@@ -1177,8 +1046,6 @@ const char* CGItem_C::GetInventoryArt(int32_t displayId) {
     return "INV_Misc_QuestionMark";
 }
 
-// VERIFY: 3c4650e1 auto
-// OFFSET: 0x0070AA00
 const char* CGItem_C::GetInventoryArt() const {
     ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
 
@@ -1201,8 +1068,6 @@ void CGItem_C::GetInventoryArtPath(char* buffer, uint32_t size) const {
     SStrPrintf(buffer, size, "%s%s%s", path, *path ? "\\" : "", this->GetInventoryArt());
 }
 
-// VERIFY: 61c58006 manual
-// OFFSET: 0x00584AC0
 uint32_t CGItem::GetDurability() const {
     if (this->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
         return 0;
@@ -1211,8 +1076,6 @@ uint32_t CGItem::GetDurability() const {
     return this->m_item->m_itemFieldDurability;
 }
 
-// VERIFY: e00bdbda manual
-// OFFSET: 0x00584AE0
 uint32_t CGItem::GetMaxDurability() const {
     if (this->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
         return 0;
@@ -1221,8 +1084,6 @@ uint32_t CGItem::GetMaxDurability() const {
     return this->m_item->m_itemFieldMaxdurability;
 }
 
-// VERIFY: d3247ea5 manual
-// OFFSET: 0x0061DC90
 int32_t CGItem::GetPetitionSignatures() {
     if (this->GetItemStaticFlags(0) & ITEM_STATIC_FLAGS::ITEM_FLAG_PETITION) {
         return this->m_item->m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::PETITION].duration;
@@ -1231,8 +1092,6 @@ int32_t CGItem::GetPetitionSignatures() {
     return 0;
 }
 
-// VERIFY: 5cea77df manual
-// OFFSET: 0x00707650
 int32_t CGItem_C::GetRandomPropertyValue(int32_t slot, int32_t randomPropertiesId, int32_t points) {
     float value = 0.0f;
 
@@ -1248,8 +1107,6 @@ int32_t CGItem_C::GetRandomPropertyValue(int32_t slot, int32_t randomPropertiesI
     return CMath::ftrunc(value);
 }
 
-// VERIFY: bf61ad32 manual
-// OFFSET: 0x00707C60
 int32_t CGItem_C::GetEnchantmentSpell(SPELL_EFFECT effect) {
     SpellRec spell;
     int32_t spellId = 0;
@@ -1306,8 +1163,6 @@ int32_t CGItem_C::GetEnchantmentSpell(SPELL_EFFECT effect) {
     return spellId;
 }
 
-// VERIFY: 24e20657 manual
-// OFFSET: 0x00708540
 int32_t CGItem_C::GetRepairCost() {
     ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, WOWGUID{ 0 }, nullptr, nullptr, false);
 
@@ -1367,8 +1222,6 @@ int32_t CGItem_C::GetRepairCost() {
     return result ? result : 1;
 }
 
-// VERIFY: 84e69779 manual
-// OFFSET: 0x007086B0
 BOOL CGItem_C::IsLocked(const LockRec* lock, int32_t itemLevel, int32_t* spellId, int32_t* skillValue, int32_t* requiredSkill, int32_t* lockIndex, CGItem_C** key, int32_t* entry) {
     BOOL locked = 0;
     SpellRec spell;
@@ -1468,26 +1321,18 @@ BOOL CGItem_C::IsLocked(const LockRec* lock, int32_t itemLevel, int32_t* spellId
     return locked;
 }
 
-// VERIFY: bb164cd0 auto
-// OFFSET: 0x007089B0
 int32_t CGItem_C::GetRandomPropertyValue(int32_t slot) {
     return CGItem_C::GetRandomPropertyValue(slot, this->m_item->m_itemFieldRandomPropertiesId, this->GetRandomPropertyPoints());
 }
 
-// VERIFY: eaccfb41 auto
-// OFFSET: 0x00708C10
 BOOL CGItem_C::CanBeUsed() {
     return this->GetEnchantmentSpell(SPELL_EFFECT_NONE) != 0;
 }
 
-// VERIFY: 2efe0bae auto
-// OFFSET: 0x006081E0
 static int32_t FindItemCallback(const CGItem_C* item, void* param) {
     return item == param;
 }
 
-// VERIFY: cb205c40 manual
-// OFFSET: 0x0060BFE0
 void CGItem_C::SignalEvent(CGItem_C* item, uint32_t event) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -1543,8 +1388,6 @@ void CGItem_C::SignalEvent(CGItem_C* item, uint32_t event) {
     }
 }
 
-// VERIFY: 06278cc4 auto
-// OFFSET: 0x00706FE0
 void CGItem_C::Lock() {
     if (!(this->m_itemFlags & ITEM_CLIENT_FLAGS::ITEM_CLIENT_LOCKED)) {
         this->m_itemFlags |= ITEM_CLIENT_FLAGS::ITEM_CLIENT_LOCKED;
@@ -1553,8 +1396,6 @@ void CGItem_C::Lock() {
     }
 }
 
-// VERIFY: 8c3234ae auto
-// OFFSET: 0x00707020
 void CGItem_C::Unlock() {
     if (this->m_itemFlags & ITEM_CLIENT_FLAGS::ITEM_CLIENT_LOCKED) {
         this->m_itemFlags &= ~ITEM_CLIENT_FLAGS::ITEM_CLIENT_LOCKED;
@@ -1563,14 +1404,10 @@ void CGItem_C::Unlock() {
     }
 }
 
-// STATIC: 0x00CA1128
 WOWGUID CGItem_C::s_bindOnUseTarget;
 
-// STATIC: 0x00CA1138
 WOWGUID CGItem_C::s_bindOnUseItem;
 
-// VERIFY: 92b5a602 manual
-// OFFSET: 0x00708C20
 int32_t CGItem_C::UseItem(WOWGUID* target, int32_t confirmed) {
     if ((this->m_obj->m_type & TYPE_CONTAINER) || (this->m_itemFlags & ITEM_CLIENT_FLAGS::ITEM_CLIENT_LOCKED)) {
         return 0;
@@ -1788,8 +1625,6 @@ int32_t CGItem_C::UseItem(WOWGUID* target, int32_t confirmed) {
     return 0;
 }
 
-// VERIFY: 6c2aeb5c manual
-// OFFSET: 0x0070AA40
 void CGItem_C::PostInitWithStats() {
     this->m_itemFlags |= ITEM_CLIENT_FLAGS::ITEM_CLIENT_STATS_INITIALIZED;
     ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
@@ -1858,8 +1693,6 @@ void CGItem_C::PostInitWithStats() {
     Script_SendUnitSignal(this->m_item->m_itemFieldOwner, SCRIPT_EVENT_UNIT_INVENTORY_CHANGED);
 }
 
-// VERIFY: f72af9bc manual
-// OFFSET: 0x007082B0
 BOOL CGItem_C::CanGoInSlot(int32_t itemId, uint32_t slot, int32_t bypass) {
     WOWGUID none = WOWGUID();
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, none, nullptr, nullptr, false);
@@ -1935,14 +1768,10 @@ BOOL CGItem_C::CanGoInSlot(int32_t itemId, uint32_t slot, int32_t bypass) {
     return 0;
 }
 
-// VERIFY: e12d8511 auto
-// OFFSET: 0x00708500
 BOOL CGItem_C::CanGoInSlot(uint32_t slot, int32_t bypass) {
     return CGItem_C::CanGoInSlot(this->m_obj->m_entryID, slot, bypass);
 }
 
-// VERIFY: f2b21d47 auto
-// OFFSET: 0x00709DE0
 int32_t GetItemIDByName(const char* name) {
     const char* link = SStrStr(name, "item:");
 
@@ -1959,8 +1788,6 @@ int32_t GetItemIDByName(const char* name) {
     return 0;
 }
 
-// VERIFY: 6c2f725a manual
-// OFFSET: 0x00707F50
 void CGItem_C::UpdateEnchantments() {
     if (this->IsPetition()) {
         return;
@@ -1988,8 +1815,6 @@ void CGItem_C::UpdateEnchantments() {
     }
 }
 
-// VERIFY: 43b3d3d7 manual
-// OFFSET: 0x00708040
 int32_t CGItem_C::GetItemEnchantmentVisualID() const {
     ItemDisplayInfoRec displayRec;
     ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
@@ -2014,8 +1839,6 @@ int32_t CGItem_C::GetItemEnchantmentVisualID() const {
     return 0;
 }
 
-// VERIFY: 8be7f81c auto
-// OFFSET: 0x007081B0
 void CGItem_C::UpdateSockets(uint32_t gem1, uint32_t gem2, uint32_t gem3, uint32_t socketBonus) {
     if (gem1) {
         this->m_item->m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::SOCKET_1].id = gem1;
@@ -2036,8 +1859,6 @@ void CGItem_C::UpdateSockets(uint32_t gem1, uint32_t gem2, uint32_t gem3, uint32
     this->UpdateEnchantments();
 }
 
-// VERIFY: ccea7448 auto
-// OFFSET: 0x0070AFC0
 void CGItem_C::Disable() {
     CGObject_C::Disable();
 

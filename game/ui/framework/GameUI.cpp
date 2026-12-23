@@ -219,16 +219,12 @@ static const float MAX_CAMERA_SHIFT_SQUARED = 900.0f;
 static const float TARGET_NEAREST_FRONT_MAX_DISTANCE_SQUARED = 1681.0f;
 static const float TARGET_NEAREST_BACK_MAX_DISTANCE_SQUARED = 100.0f;
 
-// STATIC: 0x00ACC3F8
 CImVector s_deadSelectionColor = CImVector(COLOR_GRAY_127_BGRA);
 
-// STATIC: 0x00AC804C
 const char* g_macroTaint = "";
 
-// STATIC: 0x00AC8088
 static const char* s_readOnlyCVars[6] = { "realmList", "realmName", "decorateAccountName", "realmlistbn", "portal", "serverAlert" };
 
-// STATIC: 0x00AC8AF0
 static UIErrorInfo s_errorInfo[ERR_MAX_VALUE] = {
     { "ERR_INV_FULL", ERRORTEXT_UIERROR, "NONE", VUI_INVENTORYFULL, 0 },
     { "ERR_BANK_FULL", ERRORTEXT_UIERROR, "NONE", VUI_NONE, 0 },
@@ -962,351 +958,239 @@ static UIErrorInfo s_errorInfo[ERR_MAX_VALUE] = {
     { "ERR_BN_BROADCAST_THROTTLE", ERRORTEXT_UIINFO, "NONE", VUI_NONE, 0 },
 };
 
-// STATIC: 0x00AC80A0
 int32_t CGGameUI::m_cursorEquipmentSet = -1;
 
-// STATIC: 0x00AC80A4
 int32_t CGGameUI::m_phaseMask;
 
-// STATIC: 0x00AC80A8
 int32_t CGGameUI::m_visible = 1;
 
-// STATIC: 0x00AC8AE0
 CCapturePointUIManager g_capturePointUIManager;
 
-// STATIC: 0x00AC8A74
 static float s_maxMatchDistance = 10000.0f;
 
-// STATIC: 0x00AC8A78
 static float s_corpseRangeSq = 1600.0f;
 
-// STATIC: 0x00AC8AA0
 static C44Matrix s_corpseMapRotation;
 
-// STATIC: 0x00AC8AD0
 static C3Vector s_corpseMapPosition;
 
-// STATIC: 0x00BD0824
 static int32_t s_corpseQueryTime;
 
-// STATIC: 0x00BCFB88
 static uint32_t s_accountDataPending;
 
-// STATIC: 0x00BD0AC8
 CinematicInfo CGGameUI::m_cinematic;
 
-// STATIC: 0x00BCFB8C
 int32_t CGGameUI::m_hasControl;
 
-// STATIC: 0x00BCFB90
 char CGGameUI::m_lastErrorMessage[3000];
 
-// STATIC: 0x00BD0748
 UICURSORTYPE CGGameUI::m_cursorItemType;
 
-// STATIC: 0x00BD074C
 int32_t CGGameUI::m_cursorHasAction;
 
-// STATIC: 0x00BD0750
 int32_t CGGameUI::m_cursorVirtualSlot;
 
-// STATIC: 0x00BD0754
 int32_t CGGameUI::m_cursorVirtualDisplay;
 
-// STATIC: 0x00BD0758
 int32_t CGGameUI::m_cursorVirtualID;
 
-// STATIC: 0x00BD075C
 uint32_t CGGameUI::m_cursorItemSlot;
 
-// STATIC: 0x00BD0760
 WOWGUID CGGameUI::m_cursorItemContainer;
 
-// STATIC: 0x00BD0768
 WOWGUID CGGameUI::m_cursorItem;
 
-// STATIC: 0x00BD0774
 CGTooltip* CGGameUI::m_gameTooltip;
 
-// STATIC: 0x00BD0C0C
 static TaintEvent s_lastTaintEvent;
 
-// STATIC: 0x00BD0C40
 static TSHashTable<TaintEvent, HASHKEY_STR> s_taintEvents;
 
-// STATIC: 0x00BD0778
 CSimpleFrame* CGGameUI::m_UISimpleParent;
 
-// STATIC: 0x00BD078C
 CSimpleTop* CGGameUI::m_simpleTop;
 
-// STATIC: 0x00BD0790
 uint8_t CGGameUI::m_currentlyReloadingUI;
 
-// STATIC: 0x00BD0791
 uint8_t CGGameUI::m_reloadUIRequested;
 
-// STATIC: 0x00BD0793
 uint8_t CGGameUI::m_loggingIn;
 
-// STATIC: 0x00BD079C
 uint32_t CGGameUI::m_cursorMoney;
 
-// STATIC: 0x00BD07A0
 WOWGUID CGGameUI::m_currentObjectTrack;
 
-// STATIC: 0x00BD07A8
 WOWGUID CGGameUI::m_interactTarget;
 
-// STATIC: 0x00BD0798
 float CGGameUI::m_interactMaxDistSq;
 
-// STATIC: 0x00BD0838
 WOWGUID CGGameUI::m_areaSpiritHealerGUID;
 
-// STATIC: 0x00AC8A64
 float s_duelDistSq = 100.0f;
 
-// STATIC: 0x00AC8A68
 float s_playerInteractDistSq = 123.45678f;
 
-// STATIC: 0x00AC8A6C
 float s_inspectDistSq = 900.0f;
 
-// STATIC: 0x00AC8A70
 float s_followDistSq = 900.0f;
 
-// STATIC: 0x00BD07B0
 WOWGUID CGGameUI::m_lockedTarget;
 
-// STATIC: 0x00BD07B8
 WOWGUID CGGameUI::m_lastTarget;
 
-// STATIC: 0x00BD07C0
 WOWGUID CGGameUI::m_lastEnemyTarget;
 
-// STATIC: 0x00BD07C8
 WOWGUID CGGameUI::m_lastFriendTarget;
 
-// STATIC: 0x00BD07D0
 WOWGUID CGGameUI::m_focusTarget;
 
-// STATIC: 0x00BD07E0
 int32_t CGGameUI::m_cursorSpell;
 
-// STATIC: 0x00BD07E4
 PetAction CGGameUI::m_cursorPetAction;
 
-// STATIC: 0x00BD07E8
 int32_t CGGameUI::m_cursorMacro;
 
-// STATIC: 0x00BD07EC
 int32_t CGGameUI::m_cursorPet;
 
-// STATIC: 0x00BD07F0
 int32_t CGGameUI::m_screenWidth;
 
-// STATIC: 0x00BD07F4
 int32_t CGGameUI::m_screenHeight;
 
-// STATIC: 0x00BD07F8
 float CGGameUI::m_aspect;
 
-// STATIC: 0x00BD07FC
 int32_t CGGameUI::m_inCinematic;
 
-// STATIC: 0x00BD0800
 int32_t CGGameUI::m_inMovie;
 
-// STATIC: 0x00BD0804
 int32_t CGGameUI::m_movieFileDataID;
 
-// STATIC: 0x00BD0808
 int32_t CGGameUI::m_movieVolume;
 
-// STATIC: 0x00BD0828
 WOWGUID CGGameUI::m_corpseGUID;
 
-// STATIC: 0x00BD0848
 uint32_t CGGameUI::m_repopTime;
 
-// STATIC: 0x00BD084C
 uint8_t CGGameUI::m_deadNoRepopTimer;
 
-// STATIC: 0x00BD084D
 uint8_t CGGameUI::m_comboPoints;
 
-// STATIC: 0x00BD0850
 uint32_t CGGameUI::m_corpseReclaimDelay;
 
-// STATIC: 0x00BD0854
 uint32_t CGGameUI::m_instanceBootTime;
 
-// STATIC: 0x00BD0858
 uint32_t CGGameUI::m_instanceLockTime;
 
-// STATIC: 0x00BD085C
 uint32_t CGGameUI::m_instanceLockCompletedMask;
 
-// STATIC: 0x00BD0860
 uint32_t CGGameUI::m_instanceLockExtending;
 
-// STATIC: 0x00BD0864
 uint32_t CGGameUI::m_summonConfirmTime;
 
-// STATIC: 0x00BD086C
 uint32_t CGGameUI::m_billingExpireTime;
 
-// STATIC: 0x00BD0878
 int32_t CGGameUI::m_billingNagCheckTime;
 
-// STATIC: 0x00BD087C
 int32_t CGGameUI::m_billingNagShown;
 
-// STATIC: 0x00BD0880
 int32_t CGGameUI::m_initialized;
 
-// STATIC: 0x00BD0884
 uint32_t CGGameUI::m_uiLastInstanceTime;
 
-// STATIC: 0x00BD0888
 int32_t CGGameUI::m_iMapID;
 
-// STATIC: 0x00BD088C
 int32_t CGGameUI::m_iCurrentMapID;
 
-// STATIC: 0x00BD0894
 uint32_t CGGameUI::m_instanceDifficulty;
 
-// STATIC: 0x00BD0898
 uint32_t CGGameUI::m_dungeonDifficulty;
 
-// STATIC: 0x00BD08A0
 uint32_t CGGameUI::m_lastRegenTime;
 
-// STATIC: 0x00BD08A8
 WOWGUID CGGameUI::m_comboTarget;
 
-// STATIC: 0x00BD08C0
 int32_t CGGameUI::m_threatWarningEnabled;
 
-// STATIC: 0x00BD08C4
 uint16_t CGGameUI::m_accountDataGeneration;
 
-// STATIC: 0x00BD08CC
 int32_t CGGameUI::unused_BD08CC;
 
-// STATIC: 0x00BD0B00
 TotemInfo CGGameUI::m_totems[MAX_TOTEMS];
 
-// STATIC: 0x00BD0B80
 MirrorTimerInfo CGGameUI::m_mirrorTimerInfo[NUM_UNIT_MIRROR_TIMERS];
 
-// STATIC: 0x00BD080C
 int32_t CGGameUI::m_areaID;
 
-// STATIC: 0x00BD0890
 int32_t CGGameUI::m_bOwnsInstance;
 
-// STATIC: 0x00BD0770
 int32_t CGGameUI::m_stackSplit;
 
-// STATIC: 0x00BD0792
 uint8_t CGGameUI::s_inWorld;
 
-// STATIC: 0x00BD08A4
 uint32_t CGGameUI::m_autoStoreItemID;
 
-// STATIC: 0x00BD08B0
 WOWGUID CGGameUI::m_autoStoreItem;
 
-// STATIC: 0x00BD0818
 int32_t CGGameUI::m_corpseMapID;
 
-// STATIC: 0x00BD081C
 int32_t CGGameUI::m_corpseActualMapID;
 
-// STATIC: 0x00BD0820
 int32_t CGGameUI::m_corpseInRange;
 
-// STATIC: 0x00BD0830
 WOWGUID CGGameUI::m_corpseTransportGUID;
 
-// STATIC: 0x00BD0844
 int32_t CGGameUI::m_deathReleaseMapID;
 
-// STATIC: 0x00BD0A58
 C3Vector CGGameUI::m_corpsePos;
 
-// STATIC: 0x00BD0A64
 C3Vector CGGameUI::m_deathReleaseLoc;
 
-// STATIC: 0x00BD077C
 const char* CGGameUI::m_minimapZoneText;
 
-// STATIC: 0x00BD0784
 const char* CGGameUI::m_subZoneText;
 
-// STATIC: 0x00BD0810
 int32_t CGGameUI::m_subzoneID;
 
-// STATIC: 0x00BD0814
 int32_t CGGameUI::m_wmoGroupID;
 
-// STATIC: 0x00BD07D8
 WOWGUID CGGameUI::m_directionalTarget;
 
-// STATIC: 0x00BD08B8
 WOWGUID CGGameUI::m_pendingLevelGranter;
 
-// STATIC: 0x00BD089C
 uint32_t CGGameUI::m_raidDifficulty;
 
-// STATIC: 0x00BD0780
 const char* CGGameUI::m_realZoneText;
 
-// STATIC: 0x00BD0788
 const char* CGGameUI::m_zoneText;
 
-// STATIC: 0x00BD0868
 uint32_t CGGameUI::m_summonConfirmArea;
 
-// STATIC: 0x00BD0870
 WOWGUID CGGameUI::m_summonConfirmGUID;
 
-// STATIC: 0x00BD0840
 int32_t CGGameUI::m_areaSpiritHealerTime;
 
-// STATIC: 0x00BD0A78
 TSHashTable<SAVEDVARIABLE, HASHKEY_STR> CGGameUI::s_savedVariables[2];
 
 struct ItemPushData {
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ uint32_t m_bag;
-    /* 000C */ uint32_t m_slot;
-    /* 0010 */ uint32_t m_received;
-    /* 0014 */ uint32_t m_created;
-    /* 0018 */ uint32_t m_showInChat;
-    /* 001C */ uint32_t m_suffixFactor;
-    /* 0020 */ uint32_t m_randomPropertyId;
-    /* 0024 */ uint32_t m_count;
+    WOWGUID m_guid;
+    uint32_t m_bag;
+    uint32_t m_slot;
+    uint32_t m_received;
+    uint32_t m_created;
+    uint32_t m_showInChat;
+    uint32_t m_suffixFactor;
+    uint32_t m_randomPropertyId;
+    uint32_t m_count;
 };
 
-// VERIFY: 455bddb7 auto
-// OFFSET: 0x00512570
 void CGGameUI::OpenGuildInvite(const char* inviter, const char* guild) {
     FrameScript_SignalEvent(SCRIPT_EVENT_GUILD_INVITE_REQUEST, "%s%s", inviter, guild);
 }
 
-// VERIFY: a784a12c auto
-// OFFSET: 0x005126E0
 void CGGameUI::SetAspect() {
     CGGameUI::m_aspect = Screen::GetAspectRatio();
     CoordinateSetAspectRatio(CGGameUI::m_aspect);
 }
 
-// VERIFY: 6c643fe3 manual
-// OFFSET: 0x00512900
 void OnGxRestartClearWorld() {
     if (CGWorldFrame::GetActive()) {
         CWorldScene::ClearObjectFadeoutList();
@@ -1315,20 +1199,14 @@ void OnGxRestartClearWorld() {
     UpdateAllPortraits();
 }
 
-// VERIFY: ff48c834 auto
-// OFFSET: 0x00512A60
 WOWGUID CGGameUI::GetPartyMember(uint32_t index) {
     return GetPartyMemberGUID(index);
 }
 
-// VERIFY: 3634a2e6 auto
-// OFFSET: 0x00512A70
 WOWGUID CGGameUI::GetPartyMemberPet(uint32_t index) {
     return GetPartyPetGUID(index);
 }
 
-// VERIFY: 62eb235c auto
-// OFFSET: 0x00512A80
 WOWGUID GetRaidMemberGUID(uint32_t index) {
     if (index >= CGRaidInfo::m_numMembers || !CGRaidInfo::m_members[index]) {
         return WOWGUID();
@@ -1337,14 +1215,10 @@ WOWGUID GetRaidMemberGUID(uint32_t index) {
     return CGRaidInfo::m_members[index]->m_guid;
 }
 
-// VERIFY: b87793f3 auto
-// OFFSET: 0x00512C20
 void CGGameUI::SetActiveCorpse(WOWGUID guid) {
     CGGameUI::m_corpseGUID = guid;
 }
 
-// VERIFY: 6ad55878 manual
-// OFFSET: 0x00518CE0
 WOWGUID CGGameUI::GetRaidMemberPet(uint32_t index) {
     if (index >= CGRaidInfo::m_numMembers) {
         return WOWGUID();
@@ -1366,10 +1240,7 @@ WOWGUID CGGameUI::GetRaidMemberPet(uint32_t index) {
     return pet;
 }
 
-// VERIFY: 6d2d5c91 auto
-// OFFSET: 0x00513530
 void CGGameUI::ShowBlockedActionFeedback(FrameScript_Object* object, BLOCKED_ACTION_TYPE type) {
-    // STATIC: 0x00BD0C68
     static int32_t showing;
 
     if (showing) {
@@ -1406,8 +1277,6 @@ void CGGameUI::ShowBlockedActionFeedback(FrameScript_Object* object, BLOCKED_ACT
     showing = 0;
 }
 
-// VERIFY: 3c6e7130 auto
-// OFFSET: 0x005138D0
 uint32_t CGGameUI::GetCurrentDungeonDifficulty() {
     if (CGPartyInfo::m_members[0] && !CGRaidInfo::m_numMembers) {
         return CGPartyInfo::m_dungeonDifficulty;
@@ -1416,8 +1285,6 @@ uint32_t CGGameUI::GetCurrentDungeonDifficulty() {
     return CGGameUI::m_dungeonDifficulty;
 }
 
-// VERIFY: be7e09f1 manual
-// OFFSET: 0x005194E0
 BOOL CGGameUI::CanResetInstance() {
     if (!CGGameUI::m_bOwnsInstance) {
         return 0;
@@ -1446,8 +1313,6 @@ BOOL CGGameUI::CanResetInstance() {
     return 0;
 }
 
-// VERIFY: 6a43ca34 auto
-// OFFSET: 0x005195C0
 void CGGameUI::SetLastInstanceTime(uint32_t time, int32_t mapId, int32_t currentMapId) {
     if (mapId == currentMapId) {
         return;
@@ -1468,22 +1333,20 @@ void CGGameUI::SetLastInstanceTime(uint32_t time, int32_t mapId, int32_t current
 }
 
 struct TargetDirectionData {
-    /* 0000 */ CGWorldFrame* m_worldFrame;
-    /* 0004 */ CGUnit_C* m_unit;
-    /* 0008 */ CGUnit_C* m_origin;
-    /* 000C */ C2Vector m_originPosition;
-    /* 0014 */ C2Vector m_facing;
-    /* 001C */ C3Vector m_originScreen;
-    /* 0028 */ C2Vector m_screenDirection;
-    /* 0030 */ UNIT_TARGET_TYPE m_type;
-    /* 0038 */ WOWGUID m_bestGuid;
-    /* 0040 */ float m_cosHalfAngle;
-    /* 0044 */ int32_t m_bestInCone;
-    /* 0048 */ float m_bestDistance;
+    CGWorldFrame* m_worldFrame;
+    CGUnit_C* m_unit;
+    CGUnit_C* m_origin;
+    C2Vector m_originPosition;
+    C2Vector m_facing;
+    C3Vector m_originScreen;
+    C2Vector m_screenDirection;
+    UNIT_TARGET_TYPE m_type;
+    WOWGUID m_bestGuid;
+    float m_cosHalfAngle;
+    int32_t m_bestInCone;
+    float m_bestDistance;
 };
 
-// VERIFY: 977893b4 manual
-// OFFSET: 0x00518F40
 static int32_t TargetDirectionProc(WOWGUID guid, void* param) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -1567,8 +1430,6 @@ static int32_t TargetDirectionProc(WOWGUID guid, void* param) {
     return 1;
 }
 
-// VERIFY: b87710b1 manual
-// OFFSET: 0x005252D0
 void CGGameUI::TargetDirection(float facing, float angle, UNIT_TARGET_TYPE type) {
     if (lua_tainted) {
         CGGameUI::ShowBlockedActionFeedback(nullptr, BLOCKED_ACTION_FORBIDDEN);
@@ -1646,8 +1507,6 @@ void CGGameUI::TargetDirection(float facing, float angle, UNIT_TARGET_TYPE type)
     }
 }
 
-// VERIFY: 9da22ed9 auto
-// OFFSET: 0x005191C0
 BOOL CGGameUI::CanPerformAction(uint32_t action) {
     if (lua_tainted) {
         switch (action) {
@@ -1711,8 +1570,6 @@ BOOL CGGameUI::CanPerformAction(uint32_t action) {
     return 1;
 }
 
-// VERIFY: a126fb23 manual
-// OFFSET: 0x0052A980
 void CGGameUI::InitializeFrameXML() {
     CGChat::Pause();
 
@@ -1768,7 +1625,7 @@ void CGGameUI::InitializeFrameXML() {
     CGUIBindings::Initialize();
     CGWorldFrame::RegisterFrames();
 
-    STORM_ASSERT_FATAL(GetDataInterfaceVersion() == GetCodeInterfaceVersion()); // 3.0: "GetDataInterfaceVersion() == GetCodeInterfaceVersion()"
+    STORM_ASSERT_FATAL(GetDataInterfaceVersion() == GetCodeInterfaceVersion());
 
     OsCreateDirectory("Logs", 0);
 
@@ -1803,11 +1660,11 @@ void CGGameUI::InitializeFrameXML() {
 
     CGGameUI::m_UISimpleParent = static_cast<CSimpleFrame*>(CScriptObject::GetScriptObjectByName("UIParent", CSimpleFrame::GetObjectType()));
 
-    STORM_ASSERT_FATAL(CGGameUI::m_UISimpleParent); // 3.0: "m_UISimpleParent"
+    STORM_ASSERT_FATAL(CGGameUI::m_UISimpleParent);
 
     CGGameUI::m_gameTooltip = reinterpret_cast<CGTooltip*>(CScriptObject::GetScriptObjectByName("GameTooltip", CGTooltip::GetObjectType()));
 
-    STORM_ASSERT_FATAL(CGGameUI::m_gameTooltip); // 3.0: "m_gameTooltip"
+    STORM_ASSERT_FATAL(CGGameUI::m_gameTooltip);
 
     BugReportRegister();
     LoadAddOns(&status);
@@ -1839,8 +1696,6 @@ void CGGameUI::InitializeFrameXML() {
     CGGameUI::m_currentlyReloadingUI = 0;
 }
 
-// VERIFY: 12c281d2 auto
-// OFFSET: 0x0052B550
 void CGGameUI::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_PVP_CREDIT, CGGameUI::MessageHandler, nullptr);
     ClientServices::SetMessageHandler(MSG_CORPSE_QUERY, CGGameUI::MessageHandler, nullptr);
@@ -1993,15 +1848,13 @@ void CGGameUI::InitializeGame() {
     }
 }
 
-// VERIFY: fa2430a7 manual
-// OFFSET: 0x0052AF40
 int32_t CGGameUI::Idle(const void* data, void* param) {
     PROFILE_ZONE_N("Game UI idle");
 
     lua_State* L = FrameScript_GetContext();
     lua_taintexpected = 0;
 
-    STORM_ASSERT_FATAL(lua_gettop(FrameScript_GetContext()) == 0); // 3.0: "lua_gettop(FrameScript_GetContext()) == 0"
+    STORM_ASSERT_FATAL(lua_gettop(FrameScript_GetContext()) == 0);
 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2100,15 +1953,11 @@ int32_t CGGameUI::Idle(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: eca9ce29 auto
-// OFFSET: 0x00512CA0
 void CGGameUI::GetDeathReleaseLocation(int32_t& mapID, C3Vector& position) {
     mapID = CGGameUI::m_deathReleaseMapID;
     position = CGGameUI::m_deathReleaseLoc;
 }
 
-// VERIFY: 53c66aae manual
-// OFFSET: 0x00512CD0
 int32_t CGGameUI::FilterMouseMotion(CMouseEvent* evt) {
     if (evt->id != EVENT_MOUSE_MOVE_RELATIVE) {
         return 0;
@@ -2118,12 +1967,10 @@ int32_t CGGameUI::FilterMouseMotion(CMouseEvent* evt) {
     return 1;
 }
 
-// VERIFY: a4222caa manual
-// OFFSET: 0x00520F70
 void CGGameUI::UpdateActivePlayer() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    STORM_ASSERT_FATAL(player); // 3.0: "player"
+    STORM_ASSERT_FATAL(player);
 
     if (player->m_unit->unitFieldHealth > 0) {
         FrameScript_SignalEvent(SCRIPT_EVENT_PLAYER_ALIVE, nullptr);
@@ -2133,8 +1980,6 @@ void CGGameUI::UpdateActivePlayer() {
     }
 }
 
-// VERIFY: 874cc04c auto
-// OFFSET: 0x00512D20
 BOOL CGGameUI::IsKeyDown(KEY key) {
     if (key <= KEY_RALT && CGUIBindings::s_bindings->m_keyStateOverride) {
         return ((1 << key) & CGUIBindings::s_bindings->m_heldModifiers) != 0;
@@ -2143,8 +1988,6 @@ BOOL CGGameUI::IsKeyDown(KEY key) {
     return EventIsKeyDown(key);
 }
 
-// VERIFY: 5cf4150f auto
-// OFFSET: 0x00513C30
 CGPartyMemberState* CGPartyMemberStateRepository::GetState(const WOWGUID& guid) {
     if (guid == WOWGUID()) {
         return nullptr;
@@ -2163,8 +2006,6 @@ CGPartyMemberState* CGPartyMemberStateRepository::GetState(const WOWGUID& guid) 
     return state;
 }
 
-// VERIFY: 2883a09c auto
-// OFFSET: 0x00513CB0
 CGPartyPetState* CGPartyMemberStateRepository::FindPetState(const WOWGUID& guid) {
     if (guid == WOWGUID()) {
         return nullptr;
@@ -2183,8 +2024,6 @@ CGPartyPetState* CGPartyMemberStateRepository::FindPetState(const WOWGUID& guid)
     return state;
 }
 
-// VERIFY: c132a45d auto
-// OFFSET: 0x0051FB80
 void CGGameUI::ScaleToScreenSize(int32_t width, int32_t height, BOOL force) {
     if (!force && CGGameUI::m_screenWidth > 0 && CGGameUI::m_screenWidth == width && CGGameUI::m_screenHeight > 0 && CGGameUI::m_screenHeight == height) {
         return;
@@ -2225,8 +2064,6 @@ void CGGameUI::ScaleToScreenSize(int32_t width, int32_t height, BOOL force) {
     }
 }
 
-// VERIFY: 7d99c1aa auto
-// OFFSET: 0x005240E0
 void CGGameUI::HandleDisplaySizeChanged(const CSizeEvent& evt) {
     if (g_useUiScaleCVar->m_intValue) {
         float scale = g_uiScaleCVar->m_floatValue;
@@ -2252,12 +2089,10 @@ void CGGameUI::HandleDisplaySizeChanged(const CSizeEvent& evt) {
     FrameScript_SignalEvent(SCRIPT_EVENT_DISPLAY_SIZE_CHANGED, nullptr);
 }
 
-// VERIFY: 0347ae4f auto
-// OFFSET: 0x00512D60
 void CGGameUI::OnMouseModeRelative() {
     CGWorldFrame* worldFrame = CGWorldFrame::GetActive();
 
-    STORM_ASSERT_FATAL(worldFrame); // 3.0: "worldFrame"
+    STORM_ASSERT_FATAL(worldFrame);
 
     worldFrame->OnMouseModeRelative();
 
@@ -2270,10 +2105,8 @@ void CGGameUI::OnMouseModeRelative() {
     EventSetMouseMode(MOUSE_MODE_RELATIVE, 0);
 }
 
-// VERIFY: 2abcfd33 auto
-// OFFSET: 0x00512DC0
 void CGGameUI::OnMouseModeNormal() {
-    STORM_ASSERT_FATAL(CGWorldFrame::GetActive()); // 3.0: "worldFrame"
+    STORM_ASSERT_FATAL(CGWorldFrame::GetActive());
 
     CGWorldFrame::GetActive()->OnMouseModeNormal();
 
@@ -2290,14 +2123,10 @@ void CGGameUI::OnMouseModeNormal() {
     EventSetMouseMode(MOUSE_MODE_NORMAL, 0);
 }
 
-// VERIFY: 68209d6d auto
-// OFFSET: 0x0051FB60
 void CGGameUI::HandleSpriteTrack(const CObjectTrackEvent& evt) {
     CGGameUI::HandleObjectTrackChange(evt.guid, evt.prevGuid);
 }
 
-// VERIFY: b02d0e37 manual
-// OFFSET: 0x005277B0
 int32_t CGGameUI::OnSpriteRightClick(WOWGUID guid) {
     if (!ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         return 1;
@@ -2314,8 +2143,6 @@ int32_t CGGameUI::OnSpriteRightClick(WOWGUID guid) {
     return 1;
 }
 
-// VERIFY: a9387b84 auto
-// OFFSET: 0x00527830
 int32_t CGGameUI::HandleTerrainClick(const CTerrainClickEvent& evt) {
     if (evt.button == MOUSE_BUTTON_RIGHT || CGGameUI::m_cursorVirtualID) {
         CGGameUI::ClearCursor(1, 1);
@@ -2325,8 +2152,6 @@ int32_t CGGameUI::HandleTerrainClick(const CTerrainClickEvent& evt) {
     return 1;
 }
 
-// VERIFY: cdcd662a auto
-// OFFSET: 0x00527870
 int32_t CGGameUI::HandleSpriteClick(const CSpriteClickEvent& evt) {
     if (CGGameUI::m_cursorVirtualID) {
         CGGameUI::ClearCursor(1, 1);
@@ -2341,8 +2166,6 @@ int32_t CGGameUI::HandleSpriteClick(const CSpriteClickEvent& evt) {
     return 1;
 }
 
-// VERIFY: 3b71543e manual
-// OFFSET: 0x005278C0
 int32_t CGGameUI::HandleWorldClick(const CWorldClickEvent& evt) {
     int32_t noCursorItem = CGGameUI::m_cursorItemType == UICURSOR_EMPTY;
     CGUnit_C* mover = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGUnit_C::s_activeMover, TYPE_PLAYER, __FILE__, __LINE__));
@@ -2380,16 +2203,12 @@ int32_t CGGameUI::HandleWorldClick(const CWorldClickEvent& evt) {
     return 1;
 }
 
-// VERIFY: e196a0f1 auto
-// OFFSET: 0x00513680
 void CGGameUI::GetCursorItem(WOWGUID& item, WOWGUID& container, uint32_t& slot) {
     item = CGGameUI::m_cursorItem;
     container = CGGameUI::m_cursorItemContainer;
     slot = CGGameUI::m_cursorItemSlot;
 }
 
-// VERIFY: 9a21a87d manual
-// OFFSET: 0x00513770
 void CGGameUI::UnlockItem(WOWGUID guid) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -2400,8 +2219,6 @@ void CGGameUI::UnlockItem(WOWGUID guid) {
     CGActionBar::UpdateUsable();
 }
 
-// VERIFY: 7503e0be manual
-// OFFSET: 0x005186A0
 void CGGameUI::ResetCamera(WOWGUID guid) {
     WOWGUID target = guid;
 
@@ -2418,8 +2235,6 @@ void CGGameUI::ResetCamera(WOWGUID guid) {
     CGWorldFrame::GetActive()->SetCameraTarget(object, 0);
 }
 
-// VERIFY: 21eb442b manual
-// OFFSET: 0x00518DC0
 void CGGameUI::SendTarget(WOWGUID guid) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_SET_SELECTION));
@@ -2428,8 +2243,6 @@ void CGGameUI::SendTarget(WOWGUID guid) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 57da3148 manual
-// OFFSET: 0x00519280
 void CGGameUI::ClearCursor(int32_t unlock, int32_t sendEvent) {
     if (CGPlayer_C::IsGiftWrapping()) {
         CGPlayer_C::CancelGiftWrap();
@@ -2542,8 +2355,6 @@ void CGGameUI::ClearCursor(int32_t unlock, int32_t sendEvent) {
     FrameScript_SignalEvent(SCRIPT_EVENT_CURSOR_UPDATE, nullptr);
 }
 
-// VERIFY: efbc912f manual
-// OFFSET: 0x0051F790
 void CGGameUI::HandleObjectTrackChange(WOWGUID guid, WOWGUID prevGuid) {
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2625,8 +2436,6 @@ void CGGameUI::HandleObjectTrackChange(WOWGUID guid, WOWGUID prevGuid) {
     }
 }
 
-// VERIFY: ecd66915 manual
-// OFFSET: 0x005206E0
 void CGGameUI::UpdateCombatMode() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2636,7 +2445,7 @@ void CGGameUI::UpdateCombatMode() {
 
     CGUIBindings* bindings = CGUIBindings::s_bindings;
 
-    STORM_ASSERT_FATAL(bindings); // 3.0: "bindings"
+    STORM_ASSERT_FATAL(bindings);
 
     if ((player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT) || (player->m_combatModeFlags & CGPlayer_C::COMBAT_MODE_FLAGS::COMBAT_MODE_AUTO_COMBAT) || player->CGUnit_C::IsInMelee()) {
         bindings->EnableBindingMode(BINDING_MODE_1, 1);
@@ -2645,20 +2454,14 @@ void CGGameUI::UpdateCombatMode() {
     }
 }
 
-// VERIFY: c5227502 auto
-// OFFSET: 0x00522270
 bool CanTriggerTutorial(uint32_t tutorial) {
     return CGTutorial::m_tutorialShown.m_numBits && !CGTutorial::m_tutorialShown.IsSet(tutorial);
 }
 
-// VERIFY: d61f5660 auto
-// OFFSET: 0x005222B0
 bool IsTutorialFlagged(uint32_t tutorial) {
     return CGTutorial::m_tutorialFlags.m_numBits && CGTutorial::m_tutorialFlags.IsSet(tutorial);
 }
 
-// VERIFY: 9f2b88f1 manual
-// OFFSET: 0x005241B0
 void CGGameUI::ClearTarget(WOWGUID guid, BOOL sendSelection) {
     int32_t noMgr = ClntObjMgrGetCurrent() == nullptr;
 
@@ -2712,8 +2515,6 @@ void CGGameUI::ClearTarget(WOWGUID guid, BOOL sendSelection) {
     }
 }
 
-// VERIFY: e7c59690 manual
-// OFFSET: 0x00524650
 void CGGameUI::DeleteCursorItem() {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGGameUI::m_cursorItem, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -2734,8 +2535,6 @@ void CGGameUI::DeleteCursorItem() {
     }
 }
 
-// VERIFY: a6c2fa83 manual
-// OFFSET: 0x00524B60
 void CGGameUI::AcceptAreaSpiritHeal() {
     CGGameUI::UpdateAreaSpiritHealerDistance();
 
@@ -2750,8 +2549,6 @@ void CGGameUI::AcceptAreaSpiritHeal() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 7e358d82 manual
-// OFFSET: 0x00524BF0
 void CGGameUI::Target(WOWGUID guid) {
     if (!guid) {
         CGGameUI::unused_BD08CC = 0;
@@ -2857,8 +2654,6 @@ void CGGameUI::Target(WOWGUID guid) {
     }
 }
 
-// VERIFY: fbb342ce manual
-// OFFSET: 0x00527360
 int32_t CGGameUI::OnTerrainClick(const CTerrainClickEvent& evt) {
     if (evt.button == MOUSE_BUTTON_LEFT) {
         if (Spell_C_HandleTerrainClick(evt)) {
@@ -2910,8 +2705,6 @@ int32_t CGGameUI::OnTerrainClick(const CTerrainClickEvent& evt) {
     return 1;
 }
 
-// VERIFY: e20bf7fa manual
-// OFFSET: 0x005274F0
 int32_t CGGameUI::OnSpriteLeftClick(WOWGUID guid) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2999,8 +2792,6 @@ npc:
     return 1;
 }
 
-// VERIFY: 26c1a885 manual
-// OFFSET: 0x005216F0
 void CGGameUI::DisplayError(UIErrors error, ...) {
     if (error >= ERR_MAX_VALUE) {
         return;
@@ -3064,8 +2855,6 @@ void CGGameUI::DisplayError(UIErrors error, ...) {
     }
 }
 
-// VERIFY: 7aa17106 auto
-// OFFSET: 0x00513920
 uint8_t CGGameUI::GetComboPoints(WOWGUID target) {
     if (!target) {
         target = CGGameUI::m_lockedTarget;
@@ -3078,8 +2867,6 @@ uint8_t CGGameUI::GetComboPoints(WOWGUID target) {
     return 0;
 }
 
-// VERIFY: 8e70952b auto
-// OFFSET: 0x00512A00
 BOOL CGGameUI::IsPartyMember(const WOWGUID& guid) {
     if (CGPartyInfo::IsMember(guid)) {
         return 1;
@@ -3092,21 +2879,15 @@ BOOL CGGameUI::IsPartyMember(const WOWGUID& guid) {
     return 0;
 }
 
-// VERIFY: 2911c4f3 auto
-// OFFSET: 0x005138A0
 void CGGameUI::ClearInstanceResetMap() {
     CGGameUI::m_uiLastInstanceTime = 0;
     CGGameUI::m_iMapID = 0;
 }
 
-// VERIFY: 0a7b477a auto
-// OFFSET: 0x005138B0
 void UpdateInstanceOwnershipPacket(int32_t owns) {
     CGGameUI::m_bOwnsInstance = owns;
 }
 
-// VERIFY: 82442556 auto
-// OFFSET: 0x00513660
 WOWGUID CGGameUI::GetCursorItem() {
     if (CGGameUI::m_cursorItemType == UICURSOR_ITEM) {
         return CGGameUI::m_cursorItem;
@@ -3115,20 +2896,14 @@ WOWGUID CGGameUI::GetCursorItem() {
     return WOWGUID();
 }
 
-// VERIFY: 6cbd8480 auto
-// OFFSET: 0x005136C0
 int32_t CGGameUI::GetCursorSpell() {
     return CGGameUI::m_cursorSpell;
 }
 
-// VERIFY: 6e14b9f3 auto
-// OFFSET: 0x005136D0
 int32_t CGGameUI::GetCursorVirtualItem() {
     return CGGameUI::m_cursorVirtualID;
 }
 
-// VERIFY: 2871c884 auto
-// OFFSET: 0x00520880
 void CGGameUI::SetCursorMoney(uint32_t amount) {
     if (!CGGameUI::m_hasControl || (!amount && CGGameUI::m_cursorItemType != UICURSOR_MONEY)) {
         return;
@@ -3145,8 +2920,6 @@ void CGGameUI::SetCursorMoney(uint32_t amount) {
     }
 }
 
-// VERIFY: a631ee9a auto
-// OFFSET: 0x005208F0
 void CGGameUI::SetCursorMoney(uint32_t amount, UICURSORTYPE type, int32_t event) {
     if (!CGGameUI::m_hasControl || (!amount && CGGameUI::m_cursorItemType != type)) {
         return;
@@ -3168,8 +2941,6 @@ void CGGameUI::SetCursorMoney(uint32_t amount, UICURSORTYPE type, int32_t event)
     }
 }
 
-// VERIFY: a3eaa352 auto
-// OFFSET: 0x00520960
 void CGGameUI::SetCursorSpell(int32_t spellId) {
     SpellRec spell;
 
@@ -3204,16 +2975,12 @@ void CGGameUI::SetCursorSpell(int32_t spellId) {
     }
 }
 
-// VERIFY: 4a12ec9b auto
-// OFFSET: 0x00520A60
 void CGGameUI::DropCursorSpell() {
     if (CGGameUI::m_cursorItemType == UICURSOR_SPELL) {
         CGGameUI::ClearCursor(1, 1);
     }
 }
 
-// VERIFY: 10992139 auto
-// OFFSET: 0x00520A80
 void CGGameUI::SetCursorPetAction(const PetAction* action) {
     if (!CGGameUI::m_hasControl) {
         return;
@@ -3275,8 +3042,6 @@ void CGGameUI::SetCursorPetAction(const PetAction* action) {
     }
 }
 
-// VERIFY: 9c436377 auto
-// OFFSET: 0x00520BE0
 void CGGameUI::SetCursorMacro(int32_t macroId) {
     char texture[260];
     CGUIMacros::GetFullIconPath(macroId, texture, sizeof(texture));
@@ -3292,8 +3057,6 @@ void CGGameUI::SetCursorMacro(int32_t macroId) {
     }
 }
 
-// VERIFY: bf0575bd manual
-// OFFSET: 0x00520C60
 void CGGameUI::SetCursorPet(int32_t index) {
     CGGameUI::ClearCursor(1, 1);
     StablePetInfo* pet = index >= 0 ? (static_cast<uint32_t>(index) >= CGStableInfo::m_numPets ? nullptr : &CGStableInfo::m_pets[index + 1]) : &CGStableInfo::m_pets[0];
@@ -3319,8 +3082,6 @@ void CGGameUI::SetCursorPet(int32_t index) {
     }
 }
 
-// VERIFY: f5e488ca auto
-// OFFSET: 0x00520D30
 void CGGameUI::SetCursorVirtualItem(int32_t id, int32_t displayId, int32_t slot, UICURSORTYPE type, int32_t stackSplit) {
     if (!CGGameUI::m_hasControl && type != UICURSOR_ACTIONBAR) {
         return;
@@ -3348,8 +3109,6 @@ void CGGameUI::SetCursorVirtualItem(int32_t id, int32_t displayId, int32_t slot,
     FrameScript_SignalEvent(SCRIPT_EVENT_CURSOR_UPDATE, nullptr);
 }
 
-// VERIFY: c7528314 auto
-// OFFSET: 0x00520DC0
 void CGGameUI::SetCursorEquipmentSet(int32_t setId) {
     if (!CGEquipmentManager::GetSetByID(setId)) {
         return;
@@ -3366,8 +3125,6 @@ void CGGameUI::SetCursorEquipmentSet(int32_t setId) {
     CGGameUI::m_cursorHasAction = 1;
 }
 
-// VERIFY: 1e03cef0 auto
-// OFFSET: 0x005844A0
 int32_t CGGameUI::GetCursorVirtualItemOfType(UICURSORTYPE type) {
     if (CGGameUI::m_cursorItemType == type) {
         return CGGameUI::GetCursorVirtualItem();
@@ -3376,15 +3133,11 @@ int32_t CGGameUI::GetCursorVirtualItemOfType(UICURSORTYPE type) {
     return 0;
 }
 
-// VERIFY: 248bafd2 auto
-// OFFSET: 0x00513880
 void CGGameUI::InitClientControlState(const WOWGUID& guid) {
     CGGameUI::m_hasControl = 1;
     CGUnit_C::InitActiveMover(guid);
 }
 
-// VERIFY: 556ea2c6 auto
-// OFFSET: 0x00520FE0
 void CGGameUI::OnClientControlChanged(int32_t control) {
     if (control == CGGameUI::m_hasControl) {
         return;
@@ -3403,8 +3156,6 @@ void CGGameUI::OnClientControlChanged(int32_t control) {
     CGSpellBook::UpdateUsable();
 }
 
-// VERIFY: 9b8cc5da manual
-// OFFSET: 0x00519DF0
 void CGGameUI::UpdateThreatWarningEnabled(int32_t value) {
     if (value == 0) {
         CGGameUI::m_threatWarningEnabled = 0;
@@ -3421,8 +3172,6 @@ void CGGameUI::UpdateThreatWarningEnabled(int32_t value) {
     FrameScript_SignalEvent(SCRIPT_EVENT_UNIT_THREAT_LIST_UPDATE, nullptr);
 }
 
-// VERIFY: 83b33865 manual
-// OFFSET: 0x0051F690
 void CGGameUI::SetDeathReleaseLocation(int32_t mapId, const C3Vector& position) {
     CGGameUI::m_deathReleaseMapID = mapId;
     CGGameUI::m_deathReleaseLoc = position;
@@ -3433,8 +3182,6 @@ void CGGameUI::SetDeathReleaseLocation(int32_t mapId, const C3Vector& position) 
     }
 }
 
-// VERIFY: a4d37f34 auto
-// OFFSET: 0x00512B60
 static void ItemPushItemStatsCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     ItemPushData* data = static_cast<ItemPushData*>(param);
 
@@ -3449,8 +3196,6 @@ static void ItemPushItemStatsCallback(int32_t id, const WOWGUID& guid, void* par
     SMemFree(data, "delete", SLOG_FUNCTION, 0);
 }
 
-// VERIFY: 4d739c00 manual
-// OFFSET: 0x00523900
 void OnItemPushResult(WOWGUID guid, uint8_t bag, uint32_t slot, uint32_t itemId, uint32_t suffixFactor, uint32_t randomPropertyId, uint32_t received, uint32_t created, uint32_t showInChat, uint32_t count) {
     WOWGUID none = WOWGUID();
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, none, nullptr, nullptr, false);
@@ -3561,8 +3306,6 @@ void OnItemPushResult(WOWGUID guid, uint8_t bag, uint32_t slot, uint32_t itemId,
     }
 }
 
-// VERIFY: 322ddfb3 manual
-// OFFSET: 0x00523DB0
 void CGGameUI::SetCorpseLocation(int32_t mapId, const C3Vector& position, int32_t actualMapId, int32_t transport) {
     CGGameUI::m_corpseMapID = mapId;
     CGGameUI::m_corpsePos = position;
@@ -3585,8 +3328,6 @@ void CGGameUI::SetCorpseLocation(int32_t mapId, const C3Vector& position, int32_
     }
 }
 
-// VERIFY: 1555b762 auto
-// OFFSET: 0x005248E0
 void CGGameUI::CheckInstanceDifficultyMessages(uint32_t dungeonDifficulty, uint32_t raidDifficulty) {
     uint32_t raid = CGRaidInfo::m_numMembers ? CGPartyInfo::m_raidDifficulty : CGGameUI::m_raidDifficulty;
 
@@ -3601,8 +3342,6 @@ void CGGameUI::CheckInstanceDifficultyMessages(uint32_t dungeonDifficulty, uint3
     }
 }
 
-// VERIFY: d328e895 auto
-// OFFSET: 0x005249C0
 void CGGameUI::NextCinematic(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     if (interrupted) {
         return;
@@ -3621,8 +3360,6 @@ void CGGameUI::NextCinematic(CM2Model* model, uint32_t boneId, uint32_t sequence
     EnableFadingScreen(0.25f, &CGGameUI::NextCinematicInternal, nullptr);
 }
 
-// VERIFY: ff9849af manual
-// OFFSET: 0x00524A30
 void CGGameUI::UpdateCorpseLocation() {
     C3Vector position = { 0.0f, 0.0f, 0.0f };
     CGGameUI::SetCorpseLocation(-1, position, -1, 0);
@@ -3645,8 +3382,6 @@ void CGGameUI::UpdateCorpseLocation() {
     }
 }
 
-// VERIFY: 75329993 auto
-// OFFSET: 0x00527FE0
 void CGGameUI::BeginCinematicInternal(void* param) {
     LoadingScreenDisable();
     FrameScript_SignalEvent(SCRIPT_EVENT_CINEMATIC_START, nullptr);
@@ -3656,8 +3391,6 @@ void CGGameUI::BeginCinematicInternal(void* param) {
     }
 }
 
-// VERIFY: 694d44fd manual
-// OFFSET: 0x00528010
 void CGGameUI::EnterWorld() {
     if (CGGameUI::s_inWorld) {
         return;
@@ -3668,7 +3401,7 @@ void CGGameUI::EnterWorld() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     CM2Model* model = player ? player->GetObjectModel() : nullptr;
 
-    STORM_ASSERT_FATAL(model); // 3.0: "model"
+    STORM_ASSERT_FATAL(model);
 
     model->IsLoaded(1, 1);
     CCharacterComponent* component = player->m_characterComponent;
@@ -3794,15 +3527,11 @@ void CGGameUI::EnterWorld() {
     VoiceChat::SendSessionEnable();
 }
 
-// VERIFY: 719a57ef auto
-// OFFSET: 0x00512B50
 void CGGameUI::UnitModelUpdate(const WOWGUID& guid, uint32_t flags) {
     UpdateModelForUI(guid, flags);
 }
 
 
-// VERIFY: 6cededd1 auto
-// OFFSET: 0x0051FA50
 int32_t CGGameUI::FilterMouseDown(CMouseEvent* evt) {
     if (evt->id == EVENT_MOUSE_DOWN && evt->button == MOUSE_BUTTON_RIGHT) {
         if (CGGameUI::m_cursorItem || CGGameUI::m_cursorVirtualID || CGGameUI::m_cursorMoney || CGGameUI::m_cursorSpell || CGGameUI::m_cursorPetAction.m_action || CGGameUI::m_cursorMacro || CGGameUI::m_cursorPet || CGPlayer_C::IsGiftWrapping()) {
@@ -3824,8 +3553,6 @@ int32_t CGGameUI::FilterMouseDown(CMouseEvent* evt) {
     return 1;
 }
 
-// VERIFY: 27d36d58 auto
-// OFFSET: 0x0051FB00
 int32_t CGGameUI::HandleMouseDown(const CMouseEvent& evt) {
     if (evt.button != MOUSE_BUTTON_RIGHT) {
         return 0;
@@ -3851,44 +3578,30 @@ int32_t CGGameUI::HandleMouseDown(const CMouseEvent& evt) {
     return 0;
 }
 
-// VERIFY: 0e9c94a1 auto
-// OFFSET: 0x005124D0
 int32_t CGGameUI::SequenceMusicIsPlaying() {
     return CGGameUI::m_inCinematic;
 }
 
-// VERIFY: 1dcf4a5b auto
-// OFFSET: 0x00512560
 void CGGameUI::CancelPartyInvite() {
     FrameScript_SignalEvent(SCRIPT_EVENT_PARTY_INVITE_CANCEL, nullptr);
 }
 
-// VERIFY: 59ada9c1 auto
-// OFFSET: 0x005129F0
 BOOL CGGameUI::IsInParty(const WOWGUID& guid) {
     return CGPartyInfo::IsMember(guid);
 }
 
-// VERIFY: 145d6878 auto
-// OFFSET: 0x00512520
 void CGGameUI::OpenPlayerSkinned(bool freeRepop) {
     FrameScript_SignalEvent(SCRIPT_EVENT_PLAYER_SKINNED, "%d", freeRepop != 0);
 }
 
-// VERIFY: 1e182166 auto
-// OFFSET: 0x00512540
 void SignalEvent_EVENT_PARTY_INVITE_REQUEST(const char* name) {
     FrameScript_SignalEvent(SCRIPT_EVENT_PARTY_INVITE_REQUEST, "%s", name);
 }
 
-// VERIFY: 4e6f4271 auto
-// OFFSET: 0x00513640
 void CGGameUI::ShowBlockedFrameFeedback(CScriptRegion* region) {
     CGGameUI::ShowBlockedActionFeedback(region, BLOCKED_ACTION_BLOCKED_IN_COMBAT);
 }
 
-// VERIFY: 31aed9df auto
-// OFFSET: 0x00513900
 uint32_t CGGameUI::GetCurrentRaidDifficulty() {
     if (!CGRaidInfo::m_numMembers) {
         return CGGameUI::m_raidDifficulty;
@@ -3897,8 +3610,6 @@ uint32_t CGGameUI::GetCurrentRaidDifficulty() {
     return CGPartyInfo::m_raidDifficulty;
 }
 
-// VERIFY: 3cfa6699 auto
-// OFFSET: 0x00513B90
 void CGGameUI::GetInstanceLockInfo(uint32_t* remaining, uint32_t* completedMask, uint32_t* extending) {
     uint32_t time;
 
@@ -3913,8 +3624,6 @@ void CGGameUI::GetInstanceLockInfo(uint32_t* remaining, uint32_t* completedMask,
     }
 }
 
-// VERIFY: 784cb6f5 auto
-// OFFSET: 0x00513BF0
 void CGGameUI::SetSummonRequest(WOWGUID summoner, uint32_t area, uint32_t timeout) {
     CGGameUI::m_summonConfirmGUID = summoner;
     CGGameUI::m_summonConfirmArea = area;
@@ -3922,8 +3631,6 @@ void CGGameUI::SetSummonRequest(WOWGUID summoner, uint32_t area, uint32_t timeou
     FrameScript_SignalEvent(SCRIPT_EVENT_CONFIRM_SUMMON, nullptr);
 }
 
-// VERIFY: ed4947e0 auto
-// OFFSET: 0x00513240
 void CGGameUI::SetUIScale(float scale) {
     float clamped = 0.64f;
 
@@ -3938,8 +3645,6 @@ void CGGameUI::SetUIScale(float scale) {
     }
 }
 
-// VERIFY: 0591e3f7 manual
-// OFFSET: 0x00513CF0
 void CGGameUI::UpdateUnitHighlights() {
     bool show = CGGameUI::m_visible || (g_unitHighlightsCVar && g_unitHighlightsCVar->m_intValue);
 
@@ -3968,8 +3673,6 @@ void CGGameUI::UpdateUnitHighlights() {
     }
 }
 
-// VERIFY: f64f959d auto
-// OFFSET: 0x0051FF20
 void CGGameUI::SetFocusTarget(const WOWGUID& guid) {
     if (guid == CGGameUI::m_focusTarget) {
         return;
@@ -4001,8 +3704,6 @@ void CGGameUI::SetFocusTarget(const WOWGUID& guid) {
     FrameScript_SignalEvent(SCRIPT_EVENT_PLAYER_FOCUS_CHANGED, nullptr);
 }
 
-// VERIFY: 1538eb25 manual
-// OFFSET: 0x005197D0
 void CGGameUI::DestroyTotem(int32_t slot) {
     if (static_cast<uint32_t>(slot) >= MAX_TOTEMS) {
         return;
@@ -4027,8 +3728,6 @@ void CGGameUI::DestroyTotem(int32_t slot) {
     FrameScript_SignalEvent(SCRIPT_EVENT_PLAYER_TOTEM_UPDATE, "%d", slot + 1);
 }
 
-// VERIFY: 1ea800c8 manual
-// OFFSET: 0x00512930
 void LoadSavedVariables(CStatus* status) {
     char path[260];
 
@@ -4048,8 +3747,6 @@ void LoadSavedVariables(CStatus* status) {
     }
 }
 
-// VERIFY: 0408242c auto
-// OFFSET: 0x00513700
 BOOL CGGameUI::IsAutoLooting() {
     if (!CGUIBindings::s_bindings) {
         SErrDisplayAppFatalMessage("", "", 0);
@@ -4064,10 +3761,8 @@ BOOL CGGameUI::IsAutoLooting() {
     return autoLoot;
 }
 
-// VERIFY: 1125ad1e manual
-// OFFSET: 0x00527A30
 void CCapturePointUIManager::AddCapturePoint(CGGameObject_C* object, uint32_t worldState, uint32_t radius) {
-    STORM_ASSERT_FATAL(object); // 3.0: "capturePoint"
+    STORM_ASSERT_FATAL(object);
 
     WOWGUID guid = object->m_obj->m_guid;
     CapturePointUIManagerNode* node = this->m_nodes.NewNode(TSLIST_LINK_BEFORE, 0, 0);
@@ -4076,8 +3771,6 @@ void CCapturePointUIManager::AddCapturePoint(CGGameObject_C* object, uint32_t wo
     node->m_worldState = worldState;
 }
 
-// VERIFY: 4eee8c3d manual
-// OFFSET: 0x005134C0
 void CGGameUI::SetMinimapZoneText(const char* text) {
     if (text && *text) {
         if (CGGameUI::m_minimapZoneText) {
@@ -4096,8 +3789,6 @@ void CGGameUI::SetMinimapZoneText(const char* text) {
     }
 }
 
-// VERIFY: 74691fbb manual
-// OFFSET: 0x00520410
 bool CGGameUI::CanInspect(CGUnit_C* unit) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -4117,8 +3808,6 @@ bool CGGameUI::CanInspect(CGUnit_C* unit) {
     return dx * dx + dz * dz + dy * dy <= s_inspectDistSq;
 }
 
-// VERIFY: 1417860a manual
-// OFFSET: 0x005204C0
 void CGGameUI::NewZoneFeedback(int32_t areaId, int32_t subzoneId, int32_t wmoGroupId, const char* zoneText, const char* subZoneText, const char* realZoneText, int32_t inside) {
     int32_t newArea = CGGameUI::m_areaID != areaId;
     int32_t hadArea = CGGameUI::m_areaID != 0;
@@ -4186,16 +3875,12 @@ void CGGameUI::NewZoneFeedback(int32_t areaId, int32_t subzoneId, int32_t wmoGro
     CGSpellBook::UpdateUsable();
 }
 
-// VERIFY: 7b5b7606 manual
-// OFFSET: 0x0052AED0
 void CGGameUI::RegisterSavedVariable(const char* name, int32_t perCharacter) {
     if (!CGGameUI::s_savedVariables[perCharacter].Ptr(name)) {
         CGGameUI::s_savedVariables[perCharacter].New(name, 0, 0);
     }
 }
 
-// VERIFY: 4ea406ee auto
-// OFFSET: 0x00513E00
 const char* MirrorTimerTypeToken(UNIT_MIRROR_TIMER type) {
     switch (type) {
         case UNIT_MIRROR_TIMER_EXHAUSTION:
@@ -4211,8 +3896,6 @@ const char* MirrorTimerTypeToken(UNIT_MIRROR_TIMER type) {
     return "UNKNOWN";
 }
 
-// VERIFY: 2f4927a7 auto
-// OFFSET: 0x005198A0
 void CGGameUI::TargetTradeItem() {
     if (!CGTradeInfo::m_targetItemID[TRADE_SLOT_NONTRADED]) {
         return;
@@ -4247,8 +3930,6 @@ void CGGameUI::TargetTradeItem() {
     Spell_C_TargetTradeItem();
 }
 
-// VERIFY: 4e87f51f manual
-// OFFSET: 0x005199A0
 const char* GetMirrorTimerLabel(UNIT_MIRROR_TIMER type, int32_t spellId) {
     SpellRec spell;
 
@@ -4261,8 +3942,6 @@ const char* GetMirrorTimerLabel(UNIT_MIRROR_TIMER type, int32_t spellId) {
     return FrameScript_GetText(label, -1, GENDER_NOT_APPLICABLE);
 }
 
-// VERIFY: 901e2c50 auto
-// OFFSET: 0x00512E20
 void CGGameUI::HandleScreenshot(int32_t success) {
     if (!CGGameUI::m_initialized) {
         return;
@@ -4275,8 +3954,6 @@ void CGGameUI::HandleScreenshot(int32_t success) {
     }
 }
 
-// VERIFY: 25157cca manual
-// OFFSET: 0x00512E60
 void CGGameUI::CloseInteraction() {
     WOWGUID target = CGGameUI::m_interactTarget;
 
@@ -4328,8 +4005,6 @@ void CGGameUI::CloseInteraction() {
     }
 }
 
-// VERIFY: 2ebbfda4 manual
-// OFFSET: 0x00518D50
 void CGGameUI::ClearInteractTarget(const WOWGUID& guid, BOOL silent) {
     if (!CGGameUI::m_interactTarget || CGGameUI::m_interactTarget != guid) {
         return;
@@ -4348,8 +4023,6 @@ void CGGameUI::ClearInteractTarget(const WOWGUID& guid, BOOL silent) {
     CGGameUI::CloseInteraction();
 }
 
-// VERIFY: 03e32957 manual
-// OFFSET: 0x00519A50
 int32_t CGGameUI::OnMirrorTimerEvent(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     if (msgId == SMSG_START_MIRROR_TIMER) {
         uint32_t type;
@@ -4416,8 +4089,6 @@ int32_t CGGameUI::OnMirrorTimerEvent(void* param, NETMESSAGE msgId, uint32_t tim
     return 1;
 }
 
-// VERIFY: 692a29c7 auto
-// OFFSET: 0x00519CA0
 AreaTableRec* CGGameUI::GetCurrentSubzoneRec() {
     AreaTableRec* area = g_areaTableDB.GetRecord(CGGameUI::m_subzoneID);
 
@@ -4428,8 +4099,6 @@ AreaTableRec* CGGameUI::GetCurrentSubzoneRec() {
     return g_areaTableDB.GetRecord(CGGameUI::m_areaID);
 }
 
-// VERIFY: 9f28c814 manual
-// OFFSET: 0x0051FCE0
 void CGGameUI::SetInteractTarget(const WOWGUID& guid) {
     bool same = guid == CGGameUI::m_interactTarget;
 
@@ -4470,16 +4139,12 @@ void CGGameUI::SetInteractTarget(const WOWGUID& guid) {
     }
 }
 
-// VERIFY: 6b5f726f auto
-// OFFSET: 0x00523E80
 void CGGameUI::GetCorpseLocation(int32_t& mapID, C3Vector& position, int32_t& actualMapID) {
     mapID = CGGameUI::m_corpseMapID;
     CGGameUI::GetCorpsePosition(position);
     actualMapID = CGGameUI::m_corpseActualMapID;
 }
 
-// VERIFY: 3f7bb5a9 manual
-// OFFSET: 0x00523EB0
 void CGGameUI::SetAreaSpiritHealer(WOWGUID guid) {
     if (CGGameUI::m_areaSpiritHealerGUID == guid) {
         return;
@@ -4504,26 +4169,18 @@ void CGGameUI::SetAreaSpiritHealer(WOWGUID guid) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: fe5eee3d auto
-// OFFSET: 0x00513DF0
 const char* CGGameUI::LastErrorMessage() {
     return CGGameUI::m_lastErrorMessage;
 }
 
-// VERIFY: 70b79013 auto
-// OFFSET: 0x00513A00
 void CGGameUI::SetLastEnchantSpellID(int32_t spellId) {
     CGGameUI::m_lastEnchantSpellID = spellId;
 }
 
-// VERIFY: 129c4ede auto
-// OFFSET: 0x00513A10
 void CGGameUI::SetLastItemSpellTarget(WOWGUID guid) {
     CGGameUI::m_lastItemSpellTarget = guid;
 }
 
-// VERIFY: 86781bd1 auto
-// OFFSET: 0x00513410
 void CGGameUI::ShowSpellMissFeedback(const WOWGUID& guid, MISS_REASON reason) {
     if (static_cast<uint32_t>(reason) > 11) {
         return;
@@ -4539,8 +4196,6 @@ void CGGameUI::ShowSpellMissFeedback(const WOWGUID& guid, MISS_REASON reason) {
     }
 }
 
-// VERIFY: a27dcaba manual
-// OFFSET: 0x00513480
 void CGGameUI::ShowHealingFeedback(const WOWGUID& guid, int32_t amount, bool crit) {
     if (amount) {
         CGGameUI::SignalUnitCombat(guid, "HEAL", amount, GetPhysicalDamageClassMask(), crit ? HIT_INFO_FLAGS::HIT_INFO_FLAG_CRITICAL : HIT_INFO_FLAGS::HIT_INFO_FLAG_NONE);
@@ -4550,8 +4205,6 @@ void CGGameUI::ShowHealingFeedback(const WOWGUID& guid, int32_t amount, bool cri
 void CGGameUI::ShowEnergizeFeedback(const WOWGUID& guid, int32_t powerType, int32_t amount) {
 }
 
-// VERIFY: c776ed02 auto
-// OFFSET: 0x005132C0
 void CGGameUI::SignalUnitCombat(const WOWGUID& guid, const char* action, int32_t amount, uint32_t schoolMask, uint32_t hitInfo) {
     const char* modifier = "";
 
@@ -4579,8 +4232,6 @@ void CGGameUI::SignalUnitCombat(const WOWGUID& guid, const char* action, int32_t
     }
 }
 
-// VERIFY: d84ea422 manual
-// OFFSET: 0x00513990
 TotemInfo* CGGameUI::GetTotemInfo(uint32_t slot) {
     if (slot >= MAX_TOTEMS) {
         return nullptr;
@@ -4589,8 +4240,6 @@ TotemInfo* CGGameUI::GetTotemInfo(uint32_t slot) {
     return &CGGameUI::m_totems[slot];
 }
 
-// VERIFY: c8b72b4a manual
-// OFFSET: 0x005139B0
 TotemInfo* CGGameUI::GetTotemInfo(WOWGUID guid) {
     if (!guid.m_guid) {
         return nullptr;
@@ -4605,8 +4254,6 @@ TotemInfo* CGGameUI::GetTotemInfo(WOWGUID guid) {
     return nullptr;
 }
 
-// VERIFY: 7756ccd4 auto
-// OFFSET: 0x00513E40
 int32_t CGGameUI::MirrorTimerToIndex(const char* timer) {
     if (!SStrCmpI(timer, "EXHAUSTION", STORM_MAX_STR)) {
         return UNIT_MIRROR_TIMER_EXHAUSTION;
@@ -4619,8 +4266,6 @@ int32_t CGGameUI::MirrorTimerToIndex(const char* timer) {
     return (SStrCmpI(timer, "FEIGNDEATH", STORM_MAX_STR) != 0) + UNIT_MIRROR_TIMER_FEIGNDEATH;
 }
 
-// VERIFY: 61c73da2 manual
-// OFFSET: 0x00513F20
 MirrorTimerInfo* CGGameUI::MirrorTimerGetInfo(uint32_t index) {
     if (index > UNIT_MIRROR_TIMER_FEIGNDEATH) {
         return nullptr;
@@ -4629,8 +4274,6 @@ MirrorTimerInfo* CGGameUI::MirrorTimerGetInfo(uint32_t index) {
     return &CGGameUI::m_mirrorTimerInfo[index];
 }
 
-// VERIFY: 90d8260a manual
-// OFFSET: 0x00513F50
 uint32_t TotemInfo::GetSpawnTimeLeft() {
     uint32_t now = OsGetAsyncTimeMs();
     uint32_t end = this->m_duration + this->m_startTime;
@@ -4642,8 +4285,6 @@ uint32_t TotemInfo::GetSpawnTimeLeft() {
     return 0;
 }
 
-// VERIFY: 6fabf948 manual
-// OFFSET: 0x0051F710
 void CGGameUI::CastSpiritHealSpell() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     SpellRec spell;
@@ -4653,41 +4294,30 @@ void CGGameUI::CastSpiritHealSpell() {
     }
 }
 
-// VERIFY: cd2d4923 auto
-// OFFSET: 0x00513380
 void CGGameUI::ShowCombatFeedback(const WOWGUID& guid, int32_t amount, uint32_t schoolMask, uint32_t hitInfo) {
     CGGameUI::SignalUnitCombat(guid, "WOUND", amount, schoolMask, hitInfo);
 }
 
-// STATIC: 0x00BD08D8
 WOWGUID CGGameUI::m_lastItemSpellTarget;
 
-// STATIC: 0x00BD08E0
 int32_t CGGameUI::m_lastEnchantSpellID;
 
 struct NearestUnitData {
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ float m_distanceSq;
-    /* 000C */ int32_t m_inFront;
+    WOWGUID m_guid;
+    float m_distanceSq;
+    int32_t m_inFront;
 };
 
-// STATIC: 0x00BD08C8
 static uint32_t s_nearestIndex;
 
-// STATIC: 0x00BD08CC
 static uint32_t s_nearestSortTime;
 
-// STATIC: 0x00BD08D0
 static uint32_t s_nearestTargetTime;
 
-// STATIC: 0x00BD08D4
 static UNIT_TARGET_TYPE s_nearestType;
 
-// STATIC: 0x00BD0BFC
 static TSGrowableArray<NearestUnitData> s_nearestUnits;
 
-// VERIFY: 0f5d7c71 manual
-// OFFSET: 0x005210D0
 void CGGameUI::CastItemSpell(WOWGUID guid, int32_t confirmed) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -4827,19 +4457,17 @@ void CGGameUI::CastItemSpell(WOWGUID guid, int32_t confirmed) {
 }
 
 struct ClosestObjectMatchData {
-    /* 0000 */ uint32_t m_typeMask;
-    /* 0004 */ UNIT_TARGET_TYPE m_targetType;
-    /* 0008 */ const char* m_name;
-    /* 000C */ int32_t m_nameLength;
-    /* 0010 */ bool m_hasRealm;
-    /* 0014 */ CGUnit_C* m_unit;
-    /* 0018 */ WOWGUID m_bestGuid;
-    /* 0020 */ float m_bestDistance;
-    /* 0024 */ int32_t m_ignoreHostileTotems;
+    uint32_t m_typeMask;
+    UNIT_TARGET_TYPE m_targetType;
+    const char* m_name;
+    int32_t m_nameLength;
+    bool m_hasRealm;
+    CGUnit_C* m_unit;
+    WOWGUID m_bestGuid;
+    float m_bestDistance;
+    int32_t m_ignoreHostileTotems;
 };
 
-// VERIFY: 337f01f7 auto
-// OFFSET: 0x005130D0
 static int32_t FilterClosestMatchCandidate(UNIT_TARGET_TYPE targetType, const WOWGUID& guid, CGUnit_C* unit) {
     switch (targetType) {
         case UNIT_TARGET_ENEMY:
@@ -4871,8 +4499,6 @@ static int32_t FilterClosestMatchCandidate(UNIT_TARGET_TYPE targetType, const WO
     }
 }
 
-// VERIFY: 3d3d6230 auto
-// OFFSET: 0x00513190
 static void UpdateClosestMatch(ClosestObjectMatchData* data, const WOWGUID& guid, const char* name, float distance) {
     if (data->m_bestDistance > distance && name && !SStrCmpUTF8I(name, data->m_name, data->m_nameLength)) {
         data->m_bestGuid = guid;
@@ -4880,8 +4506,6 @@ static void UpdateClosestMatch(ClosestObjectMatchData* data, const WOWGUID& guid
     }
 }
 
-// VERIFY: f9e800e6 manual
-// OFFSET: 0x0051FFE0
 static int32_t ClosestObjectMatchProc(WOWGUID guid, void* param) {
     ClosestObjectMatchData* data = static_cast<ClosestObjectMatchData*>(param);
     CGObject_C* object = ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__);
@@ -4934,8 +4558,6 @@ static int32_t ClosestObjectMatchProc(WOWGUID guid, void* param) {
     return 1;
 }
 
-// VERIFY: 3d96dbfb manual
-// OFFSET: 0x00520190
 WOWGUID CGGameUI::ClosestObjectMatch(const char* name, uint32_t typeMask, UNIT_TARGET_TYPE targetType, int32_t exact, float maxDistance, BOOL ignoreHostileTotems) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -5018,14 +4640,12 @@ WOWGUID CGGameUI::ClosestObjectMatch(const char* name, uint32_t typeMask, UNIT_T
     return data.m_bestGuid;
 }
 
-// VERIFY: 6fb7fcd5 auto
-// OFFSET: 0x005131D0
 static int QSortCompareNearestUnit(const void* a, const void* b) {
     const NearestUnitData* left = static_cast<const NearestUnitData*>(a);
     const NearestUnitData* right = static_cast<const NearestUnitData*>(b);
 
-    STORM_ASSERT_FATAL(left); // 3.0: "a"
-    STORM_ASSERT_FATAL(right); // 3.0: "b"
+    STORM_ASSERT_FATAL(left);
+    STORM_ASSERT_FATAL(right);
 
     if (left->m_inFront != right->m_inFront) {
         return left->m_inFront ? -1 : 1;
@@ -5038,8 +4658,6 @@ static int QSortCompareNearestUnit(const void* a, const void* b) {
     return right->m_distanceSq >= left->m_distanceSq ? -1 : 1;
 }
 
-// VERIFY: 7d0d99e3 manual
-// OFFSET: 0x00518E40
 int32_t UnitMatchesTargetType(CGUnit_C* unit, CGUnit_C* target, UNIT_TARGET_TYPE type) {
     switch (type) {
         case UNIT_TARGET_ENEMY: {
@@ -5080,8 +4698,6 @@ int32_t UnitMatchesTargetType(CGUnit_C* unit, CGUnit_C* target, UNIT_TARGET_TYPE
     }
 }
 
-// VERIFY: d9fd51cd manual
-// OFFSET: 0x00524440
 static int32_t TargetUpdateProc(WOWGUID guid, void* param) {
     CGUnit_C* searcher = static_cast<CGUnit_C*>(param);
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
@@ -5125,8 +4741,6 @@ static int32_t TargetUpdateProc(WOWGUID guid, void* param) {
     return 1;
 }
 
-// VERIFY: 72ff3550 manual
-// OFFSET: 0x00524FC0
 void TargetNearestEnemy(BOOL reverse, UNIT_TARGET_TYPE type) {
     while (true) {
         if (lua_tainted) {
@@ -5240,20 +4854,15 @@ void TargetNearestEnemy(BOOL reverse, UNIT_TARGET_TYPE type) {
     }
 }
 
-// STATIC: 0x00AC8050
 static const char* s_victimStateTokens[NUM_VICTIMSTATES] = { "MISS", "WOUND", "DODGE", "PARRY", "INTERRUPT", "BLOCK", "EVADE", "IMMUNE", "DEFLECT" };
 
-// VERIFY: e98c251d manual
-// OFFSET: 0x005133B0
 void CGGameUI::ShowCombatFeedbackAttackRoundInfo(const ATTACKROUNDINFO* info) {
-    STORM_ASSERT_FATAL(info); // 3.0: "info"
-    STORM_ASSERT_FATAL(info->victimState < NUM_VICTIMSTATES); // 3.0: "info->newVictimState < (sizeof(s_combatEvent) / sizeof(s_combatEvent[0]))"
+    STORM_ASSERT_FATAL(info);
+    STORM_ASSERT_FATAL(info->victimState < NUM_VICTIMSTATES);
 
     CGGameUI::SignalUnitCombat(info->victim, s_victimStateTokens[info->victimState], info->damage, info->schoolMask[0], info->hitInfo);
 }
 
-// VERIFY: 632abec5 auto
-// OFFSET: 0x00524350
 void CGGameUI::BreakTarget(WOWGUID guid) {
     if (guid == CGGameUI::m_lockedTarget) {
         Spell_C_CancelAutoRepeat(true);
@@ -5286,11 +4895,8 @@ void CGGameUI::BreakTarget(WOWGUID guid) {
     }
 }
 
-// STATIC: 0x00BD0BD4
 TSHashTable<CGGameUI::THREATMAP, CHashKeyGUID> CGGameUI::s_threatMap;
 
-// VERIFY: e2bc6d49 manual
-// OFFSET: 0x00519D50
 uint8_t CGGameUI::THREATMAP::ComputeMaxThreatLevel(const WOWGUID& guid) {
     uint8_t level = 0;
 
@@ -5323,8 +4929,6 @@ uint8_t CGGameUI::THREATMAP::ComputeMaxThreatLevel(const WOWGUID& guid) {
     return level;
 }
 
-// VERIFY: a758952f manual
-// OFFSET: 0x00519CF0
 void CGGameUI::THREATMAP::RemoveUnit(const WOWGUID& guid) {
     for (uint32_t i = this->m_units.Count(); i;) {
         i--;
@@ -5336,8 +4940,6 @@ void CGGameUI::THREATMAP::RemoveUnit(const WOWGUID& guid) {
     }
 }
 
-// VERIFY: ef8e6045 manual
-// OFFSET: 0x005256A0
 void CGGameUI::THREATMAP::AddUnit(const WOWGUID& guid) {
     WOWGUID* empty = nullptr;
 
@@ -5360,8 +4962,6 @@ void CGGameUI::THREATMAP::AddUnit(const WOWGUID& guid) {
     *empty = guid;
 }
 
-// VERIFY: 2285dd15 auto
-// OFFSET: 0x0052A1A0
 uint8_t CGUnit_C::GetThreatSituation(const WOWGUID& guid) {
     CGGameUI::THREATMAP* map = CGGameUI::s_threatMap.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid));
 
@@ -5372,8 +4972,6 @@ uint8_t CGUnit_C::GetThreatSituation(const WOWGUID& guid) {
     return 0;
 }
 
-// VERIFY: 88074792 auto
-// OFFSET: 0x0052A160
 void CGGameUI::ThreatMapRemove(const WOWGUID& unit, const WOWGUID& target) {
     CGGameUI::THREATMAP* map = CGGameUI::s_threatMap.Ptr(target.GetLow(), CHashKeyGUID(target.m_guid));
 
@@ -5382,8 +4980,6 @@ void CGGameUI::ThreatMapRemove(const WOWGUID& unit, const WOWGUID& target) {
     }
 }
 
-// VERIFY: c9bac8e5 manual
-// OFFSET: 0x0052B370
 void CGGameUI::ThreatMapAdd(const WOWGUID& unit, const WOWGUID& target) {
     uint32_t hashval = target.GetLow();
     CHashKeyGUID key(target.m_guid);
@@ -5404,8 +5000,6 @@ void CGGameUI::ThreatMapAdd(const WOWGUID& unit, const WOWGUID& target) {
     }
 }
 
-// VERIFY: 2a158b69 auto
-// OFFSET: 0x00512AB0
 void CGGameUI::UnitTooltipUpdate(const WOWGUID& guid) {
     if (CGGameUI::m_gameTooltip && CGGameUI::m_gameTooltip->m_unitGuid == guid && !CGGameUI::m_gameTooltip->m_fading) {
         WOWGUID none = WOWGUID();
@@ -5413,8 +5007,6 @@ void CGGameUI::UnitTooltipUpdate(const WOWGUID& guid) {
     }
 }
 
-// VERIFY: 08e23167 manual
-// OFFSET: 0x00519640
 BOOL CGGameUI::IsDynamicDifficultyMap() {
     MapRec* map = g_mapDB.GetRecord(CGGameUI::m_iCurrentMapID);
 
@@ -5425,8 +5017,6 @@ BOOL CGGameUI::IsDynamicDifficultyMap() {
     return 0;
 }
 
-// VERIFY: f67d3e35 auto
-// OFFSET: 0x00519680
 uint32_t CGGameUI::GetEffectiveRaidDifficulty() {
     MapRec* map = g_mapDB.GetRecord(CGGameUI::m_iCurrentMapID);
 
@@ -5438,8 +5028,6 @@ uint32_t CGGameUI::GetEffectiveRaidDifficulty() {
     return CGRaidInfo::m_numMembers ? CGPartyInfo::m_raidDifficulty : CGGameUI::m_raidDifficulty;
 }
 
-// VERIFY: 60160ac7 manual
-// OFFSET: 0x005196F0
 void CGGameUI::DoPowerRegen() {
     uint32_t now = OsGetAsyncTimeMs();
 
@@ -5473,8 +5061,6 @@ void CGGameUI::DoPowerRegen() {
     }
 }
 
-// VERIFY: 8e843e3a auto
-// OFFSET: 0x00512A30
 BOOL CGGameUI::IsRaidMemberOrPet(const WOWGUID& guid) {
     if (CGPartyInfo::IsMemberOrPet(guid)) {
         return 1;
@@ -5487,20 +5073,14 @@ BOOL CGGameUI::IsRaidMemberOrPet(const WOWGUID& guid) {
     return 0;
 }
 
-// VERIFY: 7f1e37fb auto
-// OFFSET: 0x005124E0
 void CGGameUI::ClearLootSlot(uint8_t slot) {
     CGLootInfo::ClearSlot(slot);
 }
 
-// VERIFY: 5e51540d auto
-// OFFSET: 0x005124F0
 void CGGameUI::LootSlotChanged(uint8_t slot) {
     CGLootInfo::OnLootSlotChanged(slot);
 }
 
-// VERIFY: be6cafb2 auto
-// OFFSET: 0x00526370
 int32_t CGGameUI::StartCinematicCamera() {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
     CinematicCameraRec* record = CGGameUI::m_cinematic.m_camera;
@@ -5549,8 +5129,6 @@ int32_t CGGameUI::StartCinematicCamera() {
     return 1;
 }
 
-// VERIFY: 60912e63 manual
-// OFFSET: 0x005264F0
 void CGGameUI::OpenLoot(CGObject_C* object, int32_t coins, LOOT_ACQUIRE lootAcquire) {
     if (object->m_obj->m_type & TYPE_UNIT) {
         CGGameUI::Target(object->m_obj->m_guid);
@@ -5559,8 +5137,6 @@ void CGGameUI::OpenLoot(CGObject_C* object, int32_t coins, LOOT_ACQUIRE lootAcqu
     CGLootInfo::SetObject(object, coins, lootAcquire);
 }
 
-// VERIFY: f309811b auto
-// OFFSET: 0x00523530
 void CGGameUI::NextCinematicInternal(void* param) {
     CGGameUI::m_cinematic.m_camera = nullptr;
     SI2::StopSound(&CGGameUI::m_cinematic.m_cameraMusic, 1, -1.0f, 1);
@@ -5578,8 +5154,6 @@ void CGGameUI::NextCinematicInternal(void* param) {
     }
 }
 
-// VERIFY: 4b188323 manual
-// OFFSET: 0x00523640
 void CGGameUI::CloseLoot(bool sendRelease, bool interrupted, bool showNoUIError) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     WOWGUID guid = CGLootInfo::m_lootObj;
@@ -5629,8 +5203,6 @@ void CGGameUI::CloseLoot(bool sendRelease, bool interrupted, bool showNoUIError)
     }
 }
 
-// VERIFY: 5fa8caad auto
-// OFFSET: 0x00524600
 void CGGameUI::SetRegenEnabled(BOOL enabled) {
     if (enabled) {
         CGGameUI::m_simpleTop->m_allowProtectedActions = 1;
@@ -5643,8 +5215,6 @@ void CGGameUI::SetRegenEnabled(BOOL enabled) {
     CGGameUI::UpdateCombatMode();
 }
 
-// VERIFY: 4e314fe3 manual
-// OFFSET: 0x00513740
 void CGGameUI::LockItem(WOWGUID guid) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -5655,8 +5225,6 @@ void CGGameUI::LockItem(WOWGUID guid) {
     CGActionBar::UpdateUsable();
 }
 
-// VERIFY: f953bccb manual
-// OFFSET: 0x00520E40
 void CGGameUI::UnlockAllItems() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -5693,15 +5261,11 @@ void CGGameUI::UnlockAllItems() {
     }
 }
 
-// VERIFY: ddd8ee3c auto
-// OFFSET: 0x005A4780
 void CGGameUI::SetPendingItemSound(WOWGUID guid, int32_t itemId) {
     CGGameUI::m_autoStoreItem = guid;
     CGGameUI::m_autoStoreItemID = itemId;
 }
 
-// VERIFY: 984d2d4b auto
-// OFFSET: 0x00513C70
 CGPartyMemberState* CGGameUI::GetPartyMemberStateFromPet(const WOWGUID& petGuid) {
     CGPartyMemberState* state = nullptr;
 
@@ -5720,15 +5284,11 @@ CGPartyMemberState* CGGameUI::GetPartyMemberStateFromPet(const WOWGUID& petGuid)
     return state;
 }
 
-// VERIFY: cc0c5e16 auto
-// OFFSET: 0x005136E0
 void CGGameUI::GetCursorVirtualItem(int32_t& id, int32_t& slot) {
     id = CGGameUI::m_cursorVirtualID;
     slot = CGGameUI::m_cursorVirtualSlot;
 }
 
-// VERIFY: 81869e6f manual
-// OFFSET: 0x005137A0
 // Virtual items are guild bank slots. Every caller passes 0 for unknownSource; any other value
 // makes these virtual item functions do nothing.
 BOOL CGGameUI::VirtualItemIsLocked(int32_t id, uint32_t virtualSlot, int32_t unknownSource) {
@@ -5739,8 +5299,6 @@ BOOL CGGameUI::VirtualItemIsLocked(int32_t id, uint32_t virtualSlot, int32_t unk
     return CGGuildBankInfo::IsLocked(id, virtualSlot);
 }
 
-// VERIFY: 08ac5aa0 auto
-// OFFSET: 0x005137D0
 void CGGameUI::LockVirtualItem(int32_t id, uint32_t virtualSlot, int32_t unknownSource) {
     if (!id || unknownSource) {
         return;
@@ -5750,8 +5308,6 @@ void CGGameUI::LockVirtualItem(int32_t id, uint32_t virtualSlot, int32_t unknown
     FrameScript_SignalEvent(SCRIPT_EVENT_GUILDBANK_ITEM_LOCK_CHANGED, nullptr);
 }
 
-// VERIFY: db216ca5 auto
-// OFFSET: 0x00513800
 void CGGameUI::UnlockVirtualItem(int32_t id, uint32_t virtualSlot, int32_t unknownSource) {
     if (id && !unknownSource) {
         CGGuildBankInfo::Unlock(id, virtualSlot);
@@ -5759,8 +5315,6 @@ void CGGameUI::UnlockVirtualItem(int32_t id, uint32_t virtualSlot, int32_t unkno
     }
 }
 
-// VERIFY: 4e4f1fbc manual
-// OFFSET: 0x00513830
 int32_t CGGameUI::GetVirtualItemCount(int32_t id, uint32_t virtualSlot, int32_t unknownSource) {
     if (!id || unknownSource) {
         return 0;
@@ -5772,8 +5326,6 @@ int32_t CGGameUI::GetVirtualItemCount(int32_t id, uint32_t virtualSlot, int32_t 
     return CGGuildBankInfo::GetGuildBankItem(tab, slot)->m_count;
 }
 
-// VERIFY: 2e88ceb5 manual
-// OFFSET: 0x00520770
 void CGGameUI::SetCursorItem(WOWGUID item, WOWGUID container, uint32_t slot, int32_t unlock, int32_t stackSplit, int32_t playSound) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -5809,8 +5361,6 @@ void CGGameUI::SetCursorItem(WOWGUID item, WOWGUID container, uint32_t slot, int
     FrameScript_SignalEvent(SCRIPT_EVENT_CURSOR_UPDATE, nullptr);
 }
 
-// VERIFY: 632849ec manual
-// OFFSET: 0x005218C0
 void CGGameUI::DisplayNameError(VALIDATE_NAME_RESULT error) {
     switch (error) {
         case NAME_NO_NAME:
@@ -5867,8 +5417,6 @@ void CGGameUI::DisplayNameError(VALIDATE_NAME_RESULT error) {
     }
 }
 
-// VERIFY: 156fa7fc manual
-// OFFSET: 0x00521B00
 void CGGameUI::AcceptLevelGrant() {
     if (!CGGameUI::m_pendingLevelGranter) {
         return;
@@ -5884,28 +5432,19 @@ void CGGameUI::AcceptLevelGrant() {
     CGGameUI::m_pendingLevelGranter = WOWGUID();
 }
 
-// VERIFY: a2914da4 auto
-// OFFSET: 0x00521BE0
 void CGGameUI::UpdateThreatWarningFromCVar() {
     CGGameUI::UpdateThreatWarningEnabled(g_threatWarningCVar->m_intValue);
 }
 
-// VERIFY: 41a190dc manual
-// OFFSET: 0x00521BF0
 void CGGameUI::GetSelectionHighlightColor(const WOWGUID& guid, CImVector* color, int32_t socialColors) {
-    // STATIC: 0x00BD0C94
     static CImVector s_reactionColors[NUM_UNIT_REACTIONS] = { CImVector(COLOR_RED_BGRA), CImVector(COLOR_RED_BGRA), CImVector(0x00, 0x80, 0xFF, 0xFF), CImVector(COLOR_YELLOW_BGRA), CImVector(COLOR_GREEN_BGRA), CImVector(COLOR_GREEN_BGRA), CImVector(COLOR_GREEN_BGRA), CImVector(COLOR_GREEN_BGRA) };
 
-    // STATIC: 0x00BD0C8C
     static CImVector s_playerColors[2] = { CImVector(COLOR_BLUE_BGRA), CImVector(0xFF, 0x60, 0x60, 0xFF) };
 
-    // STATIC: 0x00BD0C88
     static CImVector s_partyColor = CImVector(0xFF, 0xAA, 0xAA, 0xFF);
 
-    // STATIC: 0x00BD0C84
     static CImVector s_partyPvpColor = CImVector(0xAA, 0xFF, 0xAA, 0xFF);
 
-    // STATIC: 0x00BD0C80
     static CImVector s_friendColor = CImVector(0xFF, 0xC8, 0x53, 0xFF);
 
     if (!color) {
@@ -6001,8 +5540,6 @@ void CGGameUI::GetSelectionHighlightColor(const WOWGUID& guid, CImVector* color,
     }
 }
 
-// VERIFY: 8e316898 manual
-// OFFSET: 0x00512B00
 void CGGameUI::UnitNameUpdate(const WOWGUID& guid) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -6014,14 +5551,10 @@ void CGGameUI::UnitNameUpdate(const WOWGUID& guid) {
     Script_SendUnitSignal(guid, SCRIPT_EVENT_UNIT_NAME_UPDATE);
 }
 
-// VERIFY: 20971fef auto
-// OFFSET: 0x005124B0
 int32_t CGGameUI::CameraMusicIsPlaying() {
     return SI2::IsPlaying(&CGGameUI::m_cinematic.m_cameraMusic);
 }
 
-// VERIFY: f5555070 auto
-// OFFSET: 0x005128D0
 void CGGameUI::LoadTrackedState() {
     CVar* var = CVar::Lookup("minimapTrackedInfo");
 
@@ -6033,8 +5566,6 @@ void CGGameUI::LoadTrackedState() {
     CGTutorial::LoadFlaggedTutorials();
 }
 
-// VERIFY: fb0b279f manual
-// OFFSET: 0x00518280
 static void PlaceFrame(CSimpleFrame* frame, int32_t level, FRAMEPOINT point, int32_t x, int32_t y, int32_t width, int32_t height) {
     if (!frame) {
         return;
@@ -6059,8 +5590,6 @@ static void PlaceFrame(CSimpleFrame* frame, int32_t level, FRAMEPOINT point, int
     frame->Resize(1);
 }
 
-// VERIFY: 3a7ac875 auto
-// OFFSET: 0x005183A0
 void LoadPlacedFrames(HOSFILE localFile, HOSFILE cacheFile, void* param) {
     if (localFile == reinterpret_cast<HOSFILE>(-1)) {
         return;
@@ -6071,7 +5600,7 @@ void LoadPlacedFrames(HOSFILE localFile, HOSFILE cacheFile, void* param) {
     uint32_t bytesRead;
     OsReadFile(localFile, buffer, size, &bytesRead);
 
-    STORM_ASSERT_FATAL(bytesRead == size); // 3.0: "bytesRead == fileSize"
+    STORM_ASSERT_FATAL(bytesRead == size);
 
     buffer[size] = '\0';
 
@@ -6116,8 +5645,6 @@ void LoadPlacedFrames(HOSFILE localFile, HOSFILE cacheFile, void* param) {
     PlaceFrame(frame, level, point, x, y, width, height);
 }
 
-// VERIFY: 9402e34c manual
-// OFFSET: 0x00518870
 void CGGameUI::StopMovie() {
     if (!CGGameUI::m_inMovie) {
         return;
@@ -6138,8 +5665,6 @@ void CGGameUI::StopMovie() {
     CGInputControl::GetActive()->EnterWorld();
 }
 
-// VERIFY: 5e67cc6a auto
-// OFFSET: 0x00518BF0
 static void AccountVariablesLoadedCallback(HOSFILE localFile, HOSFILE cacheFile, void* param) {
     uint32_t value = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(param));
     uint32_t flag = value & 0xFFFF;
@@ -6175,8 +5700,6 @@ static void AccountVariablesLoadedCallback(HOSFILE localFile, HOSFILE cacheFile,
     }
 }
 
-// VERIFY: f9923385 auto
-// OFFSET: 0x00518C80
 void LoadAccountVariables() {
     s_accountDataPending = 0x30;
 
@@ -6188,8 +5711,6 @@ void LoadAccountVariables() {
     LoadAccountData(ACCOUNT_DATA_TYPE::ACCOUNT_DATA_CHARACTER_CONFIG, AccountVariablesLoadedCallback, reinterpret_cast<void*>(static_cast<uintptr_t>((CGGameUI::m_accountDataGeneration << 16) | 0x20)));
 }
 
-// VERIFY: b84f77ba manual
-// OFFSET: 0x005284D0
 void CCapturePointUIManager::Update() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     uint32_t time = OsGetAsyncTimeMs();
@@ -6214,17 +5735,15 @@ void CCapturePointUIManager::Update() {
 }
 
 struct AutoMouseOverData {
-    /* 0000 */ CGPlayer_C* m_player;
-    /* 0004 */ CGUnit_C* m_mover;
-    /* 0008 */ C3Vector m_facing;
-    /* 0014 */ uint32_t m_time;
-    /* 0018 */ WOWGUID m_bestGuid;
-    /* 0020 */ float m_bestDot;
-    /* 0024 */ float m_bestDistSq;
+    CGPlayer_C* m_player;
+    CGUnit_C* m_mover;
+    C3Vector m_facing;
+    uint32_t m_time;
+    WOWGUID m_bestGuid;
+    float m_bestDot;
+    float m_bestDistSq;
 };
 
-// VERIFY: 4cd54d7b manual
-// OFFSET: 0x00519E80
 static int32_t AutoMouseOverProc(WOWGUID guid, void* param) {
     CGObject_C* object = ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -6329,8 +5848,6 @@ static int32_t AutoMouseOverProc(WOWGUID guid, void* param) {
     return 1;
 }
 
-// VERIFY: e37a0d1f manual
-// OFFSET: 0x005220B0
 void CGGameUI::AutoMouseOver() {
     if (CGInputControl::GetActive()->m_mouseModeFlags & INPUT_MOUSE_MODE_FLAGS::INPUT_MOUSE_MODE_CURSOR_ON) {
         return;
@@ -6366,8 +5883,6 @@ void CGGameUI::AutoMouseOver() {
     CGGameUI::HandleObjectTrackChange(data.m_bestGuid, WOWGUID());
 }
 
-// VERIFY: 7a62db35 auto
-// OFFSET: 0x00513960
 void CGGameUI::SetPhaseShift(uint32_t phase) {
     if (static_cast<int32_t>(phase) != CGGameUI::m_phaseMask) {
         CGGameUI::m_phaseMask = phase;
@@ -6376,8 +5891,6 @@ void CGGameUI::SetPhaseShift(uint32_t phase) {
     }
 }
 
-// VERIFY: 49d91d34 auto
-// OFFSET: 0x00524B10
 void CGGameUI::UpdateAreaSpiritHealerTime(WOWGUID guid, int32_t time) {
     CGGameUI::UpdateAreaSpiritHealerDistance();
 
@@ -6392,8 +5905,6 @@ void CGGameUI::UpdateAreaSpiritHealerTime(WOWGUID guid, int32_t time) {
     }
 }
 
-// VERIFY: 392ba5c1 manual
-// OFFSET: 0x00526530
 int32_t CGGameUI::MessageHandler(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     switch (msgId) {
         case SMSG_REFER_A_FRIEND_EXPIRED: {
@@ -6783,15 +6294,11 @@ int32_t CGGameUI::MessageHandler(void* param, NETMESSAGE msgId, uint32_t time, C
     }
 }
 
-// VERIFY: 1e36d26d auto
-// OFFSET: 0x00512BD0
 void CGGameUI::SetCorpseMapPosition(const C3Vector& position, const float& facing) {
     s_corpseMapRotation = C44Matrix::RotationAroundZ(facing);
     s_corpseMapPosition = position;
 }
 
-// VERIFY: 4af1a050 manual
-// OFFSET: 0x0051D7C0
 void CGGameUI::StopCinematicInternal(void* param) {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
     FrameScript_SignalEvent(SCRIPT_EVENT_CINEMATIC_STOP, nullptr);
@@ -6836,8 +6343,6 @@ void CGGameUI::StopCinematicInternal(void* param) {
     CGInputControl::GetActive()->EnterWorld();
 }
 
-// VERIFY: 647caecd manual
-// OFFSET: 0x0051F430
 void CGGameUI::GetCorpsePosition(C3Vector& position) {
     if (!CGGameUI::m_corpseTransportGUID) {
         position = CGGameUI::m_corpsePos;
@@ -6869,8 +6374,6 @@ void CGGameUI::GetCorpsePosition(C3Vector& position) {
     position = CGGameUI::m_corpsePos * s_corpseMapRotation;
 }
 
-// VERIFY: 8b0c9714 auto
-// OFFSET: 0x00512C40
 static void UpdateCorpseRange(int32_t inRange) {
     if (inRange == CGGameUI::m_corpseInRange) {
         return;
@@ -6889,8 +6392,6 @@ static void UpdateCorpseRange(int32_t inRange) {
     }
 }
 
-// VERIFY: d4e934e0 manual
-// OFFSET: 0x0051F5C0
 void CGGameUI::UpdateCorpseDistance() {
     BOOL inRange = 0;
 
@@ -6919,8 +6420,6 @@ void CGGameUI::UpdateCorpseDistance() {
     UpdateCorpseRange(inRange);
 }
 
-// VERIFY: 5e07095c manual
-// OFFSET: 0x0051FDE0
 void CGGameUI::UpdateInteractTarget() {
     if (!CGGameUI::m_interactTarget || CGGameUI::m_interactMaxDistSq <= 0.0f) {
         return;
@@ -6970,8 +6469,6 @@ void CGGameUI::UpdateInteractTarget() {
     }
 }
 
-// VERIFY: 75df0be0 manual
-// OFFSET: 0x00523F80
 static int32_t AreaSpiritHealerCheck(WOWGUID guid, void* param) {
     CGUnit_C* player = static_cast<CGUnit_C*>(param);
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
@@ -6983,8 +6480,6 @@ static int32_t AreaSpiritHealerCheck(WOWGUID guid, void* param) {
     return 1;
 }
 
-// VERIFY: 5df5fddf manual
-// OFFSET: 0x00524010
 void CGGameUI::UpdateAreaSpiritHealerDistance() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -7008,16 +6503,12 @@ void CGGameUI::UpdateAreaSpiritHealerDistance() {
     ClntObjMgrEnumVisibleObjects(AreaSpiritHealerCheck, player);
 }
 
-// VERIFY: ae2fc0f2 auto
-// OFFSET: 0x00524720
 void CGGameUI::ShowDungeonDifficultyChanged() {
     char token[64];
     SStrPrintf(token, sizeof(token), "DUNGEON_DIFFICULTY%d", CGGameUI::GetCurrentDungeonDifficulty() + 1);
     CGGameUI::DisplayError(ERR_DUNGEON_DIFFICULTY_CHANGED_S, FrameScript_GetText(token, -1, GENDER_NOT_APPLICABLE));
 }
 
-// VERIFY: 8977cc20 manual
-// OFFSET: 0x00525530
 void CGGameUI::SetDungeonDifficulty(uint32_t difficulty, uint32_t unk, uint32_t inGroup) {
     uint32_t previous = CGGameUI::GetCurrentDungeonDifficulty();
 
@@ -7034,8 +6525,6 @@ void CGGameUI::SetDungeonDifficulty(uint32_t difficulty, uint32_t unk, uint32_t 
     }
 }
 
-// VERIFY: dad7dd6b manual
-// OFFSET: 0x00524780
 void CGGameUI::SendRaidDifficultyMessage() {
     char token[64];
     MapRec* map = g_mapDB.GetRecord(CGGameUI::m_iCurrentMapID);
@@ -7059,8 +6548,6 @@ void CGGameUI::SendRaidDifficultyMessage() {
     }
 }
 
-// VERIFY: 28031d67 manual
-// OFFSET: 0x005255A0
 void CGGameUI::SetRaidDifficulty(uint32_t difficulty, uint32_t unk, uint32_t inGroup) {
     uint32_t previous = CGGameUI::GetCurrentRaidDifficulty();
 
@@ -7089,8 +6576,6 @@ void CGGameUI::SetRaidDifficulty(uint32_t difficulty, uint32_t unk, uint32_t inG
     }
 }
 
-// VERIFY: fc4f2074 manual
-// OFFSET: 0x0057EA60
 void CGGameUI::LoadMinimapTrackingState(const char* state) {
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     uint32_t classMask = player ? 1 << player->m_unit->classId : 0;
@@ -7105,8 +6590,6 @@ void CGGameUI::LoadMinimapTrackingState(const char* state) {
     }
 }
 
-// VERIFY: be336278 manual
-// OFFSET: 0x00529160
 void CGGameUI::ShutdownGame() {
     CGGameUI::Shutdown();
     PortraitShutdown();
@@ -7241,8 +6724,6 @@ void CGGameUI::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_TALENTS_INVOLUNTARILY_RESET);
 }
 
-// VERIFY: d2a102de manual
-// OFFSET: 0x00528AF0
 void CGGameUI::StartCinematic(int32_t cinematic) {
     memset(&CGGameUI::m_cinematic, 0, sizeof(CGGameUI::m_cinematic));
     CGGameUI::m_cinematic.m_sequence = g_cinematicSequencesDB.GetRecord(cinematic);
@@ -7273,8 +6754,6 @@ void CGGameUI::StartCinematic(int32_t cinematic) {
     }
 }
 
-// VERIFY: 3373886b auto
-// OFFSET: 0x005125E0
 static void GetTaintContext(TaintStackFrame* frame, char* buffer, uint32_t size) {
     char name[1024];
 
@@ -7310,8 +6789,6 @@ static void GetTaintContext(TaintStackFrame* frame, char* buffer, uint32_t size)
     }
 }
 
-// VERIFY: b1647a49 manual
-// OFFSET: 0x00518920
 static void PrintTaintEvent(TaintEvent* event) {
     char context[1024];
     char text[4096];
@@ -7359,8 +6836,6 @@ static void PrintTaintEvent(TaintEvent* event) {
     }
 }
 
-// VERIFY: 6ec27ac0 manual
-// OFFSET: 0x0052A650
 void TaintEventCallback(lua_State* L, int32_t event, const char* name, const char* taint) {
     if (taint == g_macroTaint) {
         taint = "MACRO_TAINT";
@@ -7428,8 +6903,6 @@ void TaintEventCallback(lua_State* L, int32_t event, const char* name, const cha
     }
 }
 
-// VERIFY: 559cc5a7 manual
-// OFFSET: 0x00528F00
 void CGGameUI::Shutdown() {
     CGGameUI::m_accountDataGeneration++;
     g_theGxDevicePtr->RemoveTextureRecreationCallback(UpdateAllPortraits);
@@ -7522,8 +6995,6 @@ void CGGameUI::Shutdown() {
     s_taintEvents.InternalClear(0);
 }
 
-// VERIFY: 39aaac88 manual
-// OFFSET: 0x0051A1D0
 BOOL IsInFlyableArea() {
     AreaTableRec* area = g_areaTableDB.GetRecord(CGGameUI::m_subzoneID);
 
@@ -7538,8 +7009,6 @@ BOOL IsInFlyableArea() {
     return 0;
 }
 
-// VERIFY: 1314bc98 manual
-// OFFSET: 0x00527130
 void CGGameUI::SaveSavedVariables() {
     int32_t created = 0;
 
@@ -7590,14 +7059,10 @@ void CGGameUI::SaveSavedVariables() {
     }
 }
 
-// VERIFY: 974f32d5 auto
-// OFFSET: 0x00512D00
 void CGGameUI::HandleFocusChanged(const CFocusEvent& event) {
     CGInputControl::GetActive()->OnFocusChange(event);
 }
 
-// VERIFY: ce78506e manual
-// OFFSET: 0x00517E00
 static void PlacedFrameCallback(HOSFILE file, CSimpleFrame* frame) {
     const char* name = frame->GetName();
 
@@ -7675,8 +7140,6 @@ static void PlacedFrameCallback(HOSFILE file, CSimpleFrame* frame) {
     OsWriteFile(file, line, SStrLen(line), &written);
 }
 
-// VERIFY: 20caca00 auto
-// OFFSET: 0x005234A0
 void SavePlacedFrames(HOSFILE localFile, HOSFILE file, void* param) {
     CSimpleTop* top = static_cast<CSimpleTop*>(param);
 
@@ -7694,8 +7157,6 @@ void SavePlacedFrames(HOSFILE localFile, HOSFILE file, void* param) {
     }
 }
 
-// VERIFY: 07403d53 manual
-// OFFSET: 0x00512890
 void SaveGameCVarsCallback(HOSFILE localFile, HOSFILE file, void* param) {
     if (file == HOSFILE_INVALID) {
         return;
@@ -7710,16 +7171,12 @@ void SaveGameCVarsCallback(HOSFILE localFile, HOSFILE file, void* param) {
     CVar::SaveAll(file, category, CVAR_FLAGS::CVAR_NONE);
 }
 
-// VERIFY: 97aff38f auto
-// OFFSET: 0x00513290
 void CGGameUI::AddErrorMessage(const char* text, int32_t error) {
     if (text && *text) {
         FrameScript_SignalEvent(error ? SCRIPT_EVENT_UI_ERROR_MESSAGE : SCRIPT_EVENT_UI_INFO_MESSAGE, "%s", text);
     }
 }
 
-// VERIFY: bff1074d auto
-// OFFSET: 0x00513A30
 void CGGameUI::SetRepopTimeLeft(uint32_t time) {
     CGGameUI::m_deadNoRepopTimer = 0;
     CGGameUI::m_repopTime = time + OsGetAsyncTimeMs();
@@ -7729,14 +7186,11 @@ void CGGameUI::SetRepopTimeLeft(uint32_t time) {
     }
 }
 
-// OFFSET: 0x00513A60
 void CGGameUI::ClearRepopTime() {
     CGGameUI::m_repopTime = 0;
     CGGameUI::m_deadNoRepopTimer = 1;
 }
 
-// VERIFY: 2007e2dc auto
-// OFFSET: 0x00513A80
 void CGGameUI::SetCorpseReclaimDelay(uint32_t delay) {
     CGGameUI::m_corpseReclaimDelay = delay + OsGetAsyncTimeMs();
 
@@ -7749,8 +7203,6 @@ void CGGameUI::SetCorpseReclaimDelay(uint32_t delay) {
     }
 }
 
-// VERIFY: 4a848115 manual
-// OFFSET: 0x00513DD0
 const char* CGGameUI::GetErrorToken(int32_t error) {
     if (error >= ERR_MAX_VALUE) {
         return "";
@@ -7759,8 +7211,6 @@ const char* CGGameUI::GetErrorToken(int32_t error) {
     return s_errorInfo[error].m_token;
 }
 
-// VERIFY: d1aeabdd auto
-// OFFSET: 0x0051D960
 void CGGameUI::Reload() {
     if (lua_tainted && CGGameUI::m_simpleTop && !CGGameUI::m_simpleTop->unused_1250) {
         CGGameUI::ShowBlockedActionFeedback(nullptr, BLOCKED_ACTION_BLOCKED);
@@ -7770,14 +7220,10 @@ void CGGameUI::Reload() {
     CGGameUI::m_reloadUIRequested = 1;
 }
 
-// VERIFY: cbded0a3 auto
-// OFFSET: 0x005138C0
 uint32_t CGGameUI::GetInstanceDifficulty() {
     return CGGameUI::m_instanceDifficulty;
 }
 
-// VERIFY: bf3170ba manual
-// OFFSET: 0x00513EA0
 void CGGameUI::CancelMirrorTimers() {
     for (int32_t i = 0; i < NUM_UNIT_MIRROR_TIMERS; i++) {
         FrameScript_SignalEvent(SCRIPT_EVENT_MIRROR_TIMER_STOP, "%s", MirrorTimerTypeToken(static_cast<UNIT_MIRROR_TIMER>(i)));
@@ -7792,14 +7238,10 @@ void CGGameUI::CancelMirrorTimers() {
     }
 }
 
-// VERIFY: e460dac0 auto
-// OFFSET: 0x00512500
 void CGGameUI::OpenResurrectRequest(const char* name) {
     FrameScript_SignalEvent(SCRIPT_EVENT_RESURRECT_REQUEST, "%s", name);
 }
 
-// VERIFY: acfac4a8 manual
-// OFFSET: 0x00513AD0
 void CGGameUI::SetInstanceBootTime(uint32_t time) {
     if (static_cast<int32_t>(time) <= 0) {
         CGGameUI::m_instanceBootTime = 0;
@@ -7810,8 +7252,6 @@ void CGGameUI::SetInstanceBootTime(uint32_t time) {
     }
 }
 
-// VERIFY: a656407b manual
-// OFFSET: 0x00513B20
 void CGGameUI::SetInstanceLockTime(uint32_t time, uint32_t completedMask, uint32_t extending) {
     if (static_cast<int32_t>(time) <= 0) {
         CGGameUI::m_instanceLockTime = 0;
@@ -7826,16 +7266,12 @@ void CGGameUI::SetInstanceLockTime(uint32_t time, uint32_t completedMask, uint32
     }
 }
 
-// VERIFY: fde64535 auto
-// OFFSET: 0x00513DA0
 void CGGameUI::InvalidatePlayer(const WOWGUID& guid) {
     CGGuildInfo::InvalidatePlayer(guid);
     CGCalendar::InvalidatePlayer(guid);
     CGAutoCompleteName::RefreshName(guid);
 }
 
-// VERIFY: f161456e auto
-// OFFSET: 0x00513F70
 static void LevelGrantNameQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -7848,8 +7284,6 @@ static void LevelGrantNameQueryCallback(int32_t id, const WOWGUID& guid, void* p
     }
 }
 
-// VERIFY: b8f2e1b9 auto
-// OFFSET: 0x00513FD0
 void CGGameUI::ProposeLevelGrant(WOWGUID guid) {
     if (CGGameUI::m_pendingLevelGranter) {
         return;
@@ -7864,8 +7298,6 @@ void CGGameUI::ProposeLevelGrant(WOWGUID guid) {
     CGGameUI::m_pendingLevelGranter = guid;
 }
 
-// VERIFY: dafed1e7 manual
-// OFFSET: 0x00518700
 static int32_t FindMovieFileDataID(int32_t movieId) {
     if (!g_movieDB.GetRecord(movieId)) {
         return -1;
@@ -7927,15 +7359,11 @@ static int32_t FindMovieFileDataID(int32_t movieId) {
     return best;
 }
 
-// VERIFY: 4a424c3b auto
-// OFFSET: 0x005194C0
 void CGGameUI::ClearClientControls() {
     CGGameUI::ClearCursor(1, 1);
     Spell_C_CancelPlayerSpells();
 }
 
-// VERIFY: 8ef9e4f1 auto
-// OFFSET: 0x00519780
 void CGGameUI::UpdateComboPoints(const WOWGUID& guid, uint32_t points) {
     CGGameUI::m_comboTarget = guid;
     CGGameUI::m_comboPoints = static_cast<uint8_t>(points);
@@ -7943,8 +7371,6 @@ void CGGameUI::UpdateComboPoints(const WOWGUID& guid, uint32_t points) {
     Script_SendUnitSignal(ClntObjMgrGetActivePlayer(), SCRIPT_EVENT_UNIT_COMBO_POINTS);
 }
 
-// VERIFY: 821f1c83 auto
-// OFFSET: 0x0051D710
 static void PlayMovie() {
     FileDataRec* file = g_fileDataDB.GetRecord(CGGameUI::m_movieFileDataID);
 
@@ -7964,8 +7390,6 @@ static void PlayMovie() {
     CGInputControl::GetActive()->EnterWorld();
 }
 
-// VERIFY: 576c585b manual
-// OFFSET: 0x005219E0
 void BroadcastUIError(int32_t error, const char* name) {
     switch (error) {
         case CGPlayer_C::REFER_A_FRIEND_RESULT::RAF_RESULT_UI_NOT_REFERRED_BY:
@@ -8010,8 +7434,6 @@ void BroadcastUIError(int32_t error, const char* name) {
     }
 }
 
-// VERIFY: 27a9f6fb manual
-// OFFSET: 0x00522180
 void CGGameUI::DisplayPvPQueueRemovedError(int32_t reason) {
     if (!reason) {
         CGGameUI::DisplayError(ERR_REMOVE_FROM_PVP_QUEUE_GRANT_LEVEL);
@@ -8022,8 +7444,6 @@ void CGGameUI::DisplayPvPQueueRemovedError(int32_t reason) {
     }
 }
 
-// VERIFY: 2f21eef3 auto
-// OFFSET: 0x005235B0
 void CGGameUI::StartMovie(uint32_t movieId) {
     MovieRec* movie = g_movieDB.GetRecord(movieId);
 
@@ -8049,8 +7469,6 @@ void CGGameUI::StartMovie(uint32_t movieId) {
     }
 }
 
-// VERIFY: 32a7d704 manual
-// OFFSET: 0x005285F0
 void CCapturePointUIManager::DeleteNode(CapturePointUIManagerNode* node) {
     uint32_t worldState = node->m_worldState;
     this->m_nodes.DeleteNode(node);
@@ -8076,8 +7494,6 @@ void CCapturePointUIManager::DeleteNode(CapturePointUIManagerNode* node) {
     FrameScript_SignalEvent(SCRIPT_EVENT_UPDATE_WORLD_STATES, nullptr);
 }
 
-// VERIFY: 1c2e47fb auto
-// OFFSET: 0x00528C30
 void CGGameUI::LeaveWorld() {
     if (!CGGameUI::s_inWorld) {
         return;
@@ -8188,10 +7604,8 @@ void CGGameUI::LeaveWorld() {
     FrameScript_SignalEvent(SCRIPT_EVENT_PLAYER_LEAVING_WORLD, nullptr);
 }
 
-// VERIFY: f11d2535 manual
-// OFFSET: 0x00529550
 void CCapturePointUIManager::RemoveCapturePoint(CGGameObject_C* object) {
-    STORM_ASSERT_FATAL(object); // 3.0: "capturePoint"
+    STORM_ASSERT_FATAL(object);
 
     WOWGUID guid = object->m_obj->m_guid;
 
@@ -8203,136 +7617,97 @@ void CCapturePointUIManager::RemoveCapturePoint(CGGameObject_C* object) {
     }
 }
 
-// STATIC: 0x00BD0CC4
 static CWOWClientStatus* s_loadAddOnStatus;
 
-// STATIC: 0x00BD0CC8
 static int32_t s_loadAddOnDepth;
 
-// STATIC: 0x00AC8074
 static const char* s_instanceTypeTokens[] = { "none", "party", "raid", "pvp", "arena" };
 
-// VERIFY: 2dd9570a auto
-// OFFSET: 0x005109D0
 static int32_t Script_BeginTrade(lua_State* L) {
     Trade_C_BeginTrade();
     return 0;
 }
 
-// VERIFY: 3e32da49 auto
-// OFFSET: 0x005109E0
 static int32_t Script_CancelTrade(lua_State* L) {
     Trade_C_CancelTrade();
     return 0;
 }
 
-// VERIFY: 64da4b3d auto
-// OFFSET: 0x00510A00
 static int32_t Script_ForceQuit(lua_State* L) {
     ClientPostClose(STARTUP_STRING_NONE);
     return 0;
 }
 
-// VERIFY: f79cdb8d auto
-// OFFSET: 0x00510B90
 static int32_t Script_GetTimeToWellRested(lua_State* L) {
     lua_pushnil(L);
     return 1;
 }
 
-// VERIFY: 8710af84 auto
-// OFFSET: 0x00510DC0
 int32_t Script_RestoreVideoResolutionDefaults(lua_State* L) {
     ConsoleDeviceDefaults(OPTION_PAGE_0);
     return 0;
 }
 
-// VERIFY: f8aec6b2 auto
-// OFFSET: 0x00510DD0
 int32_t Script_RestoreVideoEffectsDefaults(lua_State* L) {
     ConsoleDeviceDefaults(OPTION_PAGE_1);
     return 0;
 }
 
-// VERIFY: e74fa653 auto
-// OFFSET: 0x00511830
 static int32_t Script_ResetCPUUsage(lua_State* L) {
     FrameScript_ResetCPUUsage();
     return 0;
 }
 
-// VERIFY: 572cb276 auto
-// OFFSET: 0x00515560
 static int32_t Script_TargetDirectionFinished(lua_State* L) {
     CGGameUI::m_directionalTarget = WOWGUID();
     return 0;
 }
 
-// VERIFY: 0f8c89fc auto
-// OFFSET: 0x00517D20
 static int32_t Script_DeclineLevelGrant(lua_State* L) {
     CGGameUI::m_pendingLevelGranter = WOWGUID();
     return 0;
 }
 
-// VERIFY: 8972f8b9 auto
-// OFFSET: 0x00522F90
 static int32_t Script_NotWhileDeadError(lua_State* L) {
     CGGameUI::DisplayError(ERR_PLAYER_DEAD);
     return 0;
 }
 
-// VERIFY: 1e86b873 auto
-// OFFSET: 0x0050FE80
 static int32_t Script_IsDebugBuild(lua_State* L) {
     lua_pushboolean(L, 0);
     return 1;
 }
 
-// VERIFY: 362d8ac1 auto
-// OFFSET: 0x00510DE0
 static int32_t Script_SetEuropeanNumbers(lua_State* L) {
     SetDecimalConversion(StringToBOOL(L, 1, 1));
     return 0;
 }
 
-// VERIFY: 8c53a6db auto
-// OFFSET: 0x00510E00
 static int32_t Script_GetRealmName(lua_State* L) {
     lua_pushstring(L, ClientServices::GetSelectedRealmName());
     return 1;
 }
 
-// VERIFY: 5e600bbc auto
-// OFFSET: 0x00511510
 static int32_t Script_UpdateAddOnMemoryUsage(lua_State* L) {
     lua_gcupdatesizes(L);
     return 0;
 }
 
-// VERIFY: 94964fee auto
-// OFFSET: 0x00511640
 static int32_t Script_UpdateAddOnCPUUsage(lua_State* L) {
     lua_gcupdatetimes(L);
     return 0;
 }
 
-// VERIFY: 201e323d auto
-// OFFSET: 0x00511A40
 static int32_t Script_ResetDisabledAddOns(lua_State* L) {
     LoadAddOnEnableState(ClientServices::GetCharacterName());
     return 0;
 }
 
-// VERIFY: dd437cf6 auto
-// OFFSET: 0x0051A3B0
 static int32_t Script_ClearCursor(lua_State* L) {
     CGGameUI::ClearCursor(1, 1);
     return 1;
 }
 
-// VERIFY: 82f766f4 auto
-// OFFSET: 0x005101D0
 static int32_t Script_SetWaterDetail(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetWaterDetail(value)");
@@ -8342,36 +7717,26 @@ static int32_t Script_SetWaterDetail(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 218d4185 auto
-// OFFSET: 0x00510200
 static int32_t Script_GetFarclip(lua_State* L) {
     lua_pushnumber(L, CVar::Lookup("farclip")->m_floatValue);
     return 1;
 }
 
-// VERIFY: 7624bb8f auto
-// OFFSET: 0x005102B0
 static int32_t Script_GetTexLodBias(lua_State* L) {
     lua_pushnumber(L, CVar::Lookup("texLodBias")->m_floatValue);
     return 1;
 }
 
-// VERIFY: 92892b19 auto
-// OFFSET: 0x00510360
 static int32_t Script_GetBaseMip(lua_State* L) {
     lua_pushnumber(L, 1.0 - CVar::Lookup("baseMip")->m_floatValue);
     return 1;
 }
 
-// VERIFY: 43339e6b auto
-// OFFSET: 0x00511610
 static int32_t Script_GetScriptCPUUsage(lua_State* L) {
     lua_pushnumber(L, FrameScript_GetScriptCPUUsage());
     return 1;
 }
 
-// VERIFY: 47e47f12 manual
-// OFFSET: 0x00511FB0
 static int32_t Script_IsDesaturateSupported(lua_State* L) {
     if (!CSimpleTexture::GetImageModePixelShader(ImageMode_Desaturate)) {
         return 0;
@@ -8381,22 +7746,16 @@ static int32_t Script_IsDesaturateSupported(lua_State* L) {
     return 1;
 }
 
-// VERIFY: cee80fa8 auto
-// OFFSET: 0x00515570
 static int32_t Script_GetZoneText(lua_State* L) {
     lua_pushstring(L, CGGameUI::m_zoneText ? CGGameUI::m_zoneText : "");
     return 1;
 }
 
-// VERIFY: 74ec3f6a auto
-// OFFSET: 0x005155A0
 static int32_t Script_GetRealZoneText(lua_State* L) {
     lua_pushstring(L, CGGameUI::m_realZoneText ? CGGameUI::m_realZoneText : "");
     return 1;
 }
 
-// VERIFY: 56b17cd5 manual
-// OFFSET: 0x0051AA90
 static int32_t Script_RepopMe(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -8407,8 +7766,6 @@ static int32_t Script_RepopMe(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 89954634 manual
-// OFFSET: 0x0051AAC0
 static int32_t Script_AcceptResurrect(lua_State* L) {
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         CGPlayer_C::AcceptResurrectRequest(1);
@@ -8417,8 +7774,6 @@ static int32_t Script_AcceptResurrect(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9e0bca08 manual
-// OFFSET: 0x0051AAF0
 static int32_t Script_DeclineResurrect(lua_State* L) {
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         CGPlayer_C::AcceptResurrectRequest(0);
@@ -8427,8 +7782,6 @@ static int32_t Script_DeclineResurrect(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8786f8a9 manual
-// OFFSET: 0x0051ABA0
 static int32_t Script_DeclineGroup(lua_State* L) {
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         CGPlayer_C::DeclineGroup();
@@ -8437,8 +7790,6 @@ static int32_t Script_DeclineGroup(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 6ca6b3d8 manual
-// OFFSET: 0x0051ABD0
 static int32_t Script_AcceptGuild(lua_State* L) {
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         CGPlayer_C::AcceptGuild();
@@ -8447,8 +7798,6 @@ static int32_t Script_AcceptGuild(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 12010dbc manual
-// OFFSET: 0x0051AC00
 static int32_t Script_DeclineGuild(lua_State* L) {
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         CGPlayer_C::DeclineGuild();
@@ -8457,8 +7806,6 @@ static int32_t Script_DeclineGuild(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c7f92481 manual
-// OFFSET: 0x0051AC30
 static int32_t Script_AcceptArenaTeam(lua_State* L) {
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         CGPlayer_C::AcceptArenaTeam();
@@ -8467,8 +7814,6 @@ static int32_t Script_AcceptArenaTeam(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ad1300af manual
-// OFFSET: 0x0051AC60
 static int32_t Script_DeclineArenaTeam(lua_State* L) {
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         CGPlayer_C::DeclineArenaTeam();
@@ -8477,8 +7822,6 @@ static int32_t Script_DeclineArenaTeam(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3d89e6f6 auto
-// OFFSET: 0x00522950
 static int32_t Script_DropCursorMoney(lua_State* L) {
     if (CGGameUI::m_cursorMoney && CGGameUI::m_hasControl && CGGameUI::m_cursorItemType == UICURSOR_MONEY) {
         CGGameUI::ClearCursor(1, 1);
@@ -8487,29 +7830,21 @@ static int32_t Script_DropCursorMoney(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b7f1abc8 auto
-// OFFSET: 0x00608560
 static int32_t Script_GetWaterDetail(lua_State* L) {
     lua_pushnumber(L, 0.0);
     return 1;
 }
 
-// VERIFY: c070e858 manual
-// OFFSET: 0x00511C40
 int32_t Script_GetBillingTimeRested(lua_State* L) {
     lua_pushnumber(L, ClientServices::Connection()->m_billingTimeRested);
     return 1;
 }
 
-// VERIFY: d99d63b5 auto
-// OFFSET: 0x005150E0
 static int32_t Script_Screenshot(lua_State* L) {
     ScrnScreenshot(&CGGameUI::HandleScreenshot, reinterpret_cast<uint8_t*>(ClientServices::GetClientStamp()), 88);
     return 0;
 }
 
-// VERIFY: e7e4ff0d auto
-// OFFSET: 0x00515100
 static int32_t Script_CursorHasItem(lua_State* L) {
     if (CGGameUI::m_cursorItemType == UICURSOR_ITEM || CGGameUI::m_cursorItemType == UICURSOR_AMMO) {
         lua_pushnumber(L, 1.0);
@@ -8520,8 +7855,6 @@ static int32_t Script_CursorHasItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e744d727 auto
-// OFFSET: 0x00515140
 static int32_t Script_CursorHasSpell(lua_State* L) {
     if (CGGameUI::m_cursorItemType == UICURSOR_SPELL) {
         lua_pushnumber(L, 1.0);
@@ -8532,8 +7865,6 @@ static int32_t Script_CursorHasSpell(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b1fc85d9 auto
-// OFFSET: 0x00515180
 static int32_t Script_CursorHasMacro(lua_State* L) {
     if (CGGameUI::m_cursorItemType == UICURSOR_MACRO) {
         lua_pushnumber(L, 1.0);
@@ -8544,8 +7875,6 @@ static int32_t Script_CursorHasMacro(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2230e17f auto
-// OFFSET: 0x005151C0
 static int32_t Script_CursorHasMoney(lua_State* L) {
     if (CGGameUI::m_cursorItemType == UICURSOR_MONEY) {
         lua_pushnumber(L, 1.0);
@@ -8556,15 +7885,11 @@ static int32_t Script_CursorHasMoney(lua_State* L) {
     return 1;
 }
 
-// VERIFY: fc971425 auto
-// OFFSET: 0x00515750
 static int32_t Script_GetInstanceDifficulty(lua_State* L) {
     lua_pushnumber(L, CGGameUI::m_instanceDifficulty + 1);
     return 1;
 }
 
-// VERIFY: a8667e56 auto
-// OFFSET: 0x00516760
 static int32_t Script_InCinematic(lua_State* L) {
     if (CGGameUI::m_inCinematic) {
         lua_pushnumber(L, 1.0);
@@ -8575,8 +7900,6 @@ static int32_t Script_InCinematic(lua_State* L) {
     return 1;
 }
 
-// VERIFY: acdd7b2e auto
-// OFFSET: 0x00517D30
 static int32_t Script_IsThreatWarningEnabled(lua_State* L) {
     if (CGGameUI::m_threatWarningEnabled) {
         lua_pushnumber(L, 1.0);
@@ -8587,8 +7910,6 @@ static int32_t Script_IsThreatWarningEnabled(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 99d6c5bc auto
-// OFFSET: 0x00512090
 static int32_t Script_ConsoleAddMessage(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: ConsoleAddMessage(string)");
@@ -8603,8 +7924,6 @@ static int32_t Script_ConsoleAddMessage(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 612c638a auto
-// OFFSET: 0x0050F830
 static int32_t Script_FrameXML_Debug(lua_State* L) {
     int32_t level = FrameXML_GetDebugLevel();
 
@@ -8617,8 +7936,6 @@ static int32_t Script_FrameXML_Debug(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4100f310 auto
-// OFFSET: 0x005144C0
 static int32_t Script_IsLeftShiftKeyDown(lua_State* L) {
     BOOL down = CGGameUI::IsKeyDown(KEY_LSHIFT);
 
@@ -8631,8 +7948,6 @@ static int32_t Script_IsLeftShiftKeyDown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c4e94562 auto
-// OFFSET: 0x00514520
 static int32_t Script_IsRightShiftKeyDown(lua_State* L) {
     BOOL down = CGGameUI::IsKeyDown(KEY_RSHIFT);
 
@@ -8645,8 +7960,6 @@ static int32_t Script_IsRightShiftKeyDown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 898d5169 auto
-// OFFSET: 0x00514610
 static int32_t Script_IsLeftControlKeyDown(lua_State* L) {
     BOOL down = CGGameUI::IsKeyDown(KEY_LCONTROL);
 
@@ -8659,8 +7972,6 @@ static int32_t Script_IsLeftControlKeyDown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 946c00ee auto
-// OFFSET: 0x00514670
 static int32_t Script_IsRightControlKeyDown(lua_State* L) {
     BOOL down = CGGameUI::IsKeyDown(KEY_RCONTROL);
 
@@ -8673,8 +7984,6 @@ static int32_t Script_IsRightControlKeyDown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 81c65012 auto
-// OFFSET: 0x00514760
 static int32_t Script_IsLeftAltKeyDown(lua_State* L) {
     BOOL down = CGGameUI::IsKeyDown(KEY_LALT);
 
@@ -8687,8 +7996,6 @@ static int32_t Script_IsLeftAltKeyDown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5d240461 auto
-// OFFSET: 0x005147C0
 static int32_t Script_IsRightAltKeyDown(lua_State* L) {
     BOOL down = CGGameUI::IsKeyDown(KEY_RALT);
 
@@ -8701,8 +8008,6 @@ static int32_t Script_IsRightAltKeyDown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 94368160 manual
-// OFFSET: 0x00516280
 static int32_t Script_GetCorpseRecoveryDelay(lua_State* L) {
     int32_t remaining;
 
@@ -8714,8 +8019,6 @@ static int32_t Script_GetCorpseRecoveryDelay(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a39caf14 manual
-// OFFSET: 0x005162E0
 static int32_t Script_GetInstanceBootTimeRemaining(lua_State* L) {
     int32_t remaining;
 
@@ -8727,8 +8030,6 @@ static int32_t Script_GetInstanceBootTimeRemaining(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6a68c02d manual
-// OFFSET: 0x005164B0
 static int32_t Script_GetSummonConfirmTimeLeft(lua_State* L) {
     int32_t remaining;
 
@@ -8740,8 +8041,6 @@ static int32_t Script_GetSummonConfirmTimeLeft(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5b2771f3 auto
-// OFFSET: 0x00516580
 static int32_t Script_GetSummonConfirmAreaName(lua_State* L) {
     const AreaTableRec* area = g_areaTableDB.GetRecord(CGGameUI::m_summonConfirmArea);
 
@@ -8754,8 +8053,6 @@ static int32_t Script_GetSummonConfirmAreaName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5b10428b auto
-// OFFSET: 0x005167E0
 static int32_t Script_IsSubZonePVPPOI(lua_State* L) {
     const AreaTableRec* area = g_areaTableDB.GetRecord(CGGameUI::m_subzoneID);
 
@@ -8768,8 +8065,6 @@ static int32_t Script_IsSubZonePVPPOI(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 264561d8 auto
-// OFFSET: 0x00516B90
 static int32_t Script_GetAreaSpiritHealerTime(lua_State* L) {
     int32_t remaining = 0;
 
@@ -8785,8 +8080,6 @@ static int32_t Script_GetAreaSpiritHealerTime(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2ceedaf7 manual
-// OFFSET: 0x0051B6E0
 static int32_t Script_CheckSpiritHealerDist(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -8799,8 +8092,6 @@ static int32_t Script_CheckSpiritHealerDist(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3bf7a0f7 manual
-// OFFSET: 0x0051B740
 static int32_t Script_CheckTalentMasterDist(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -8813,8 +8104,6 @@ static int32_t Script_CheckTalentMasterDist(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 06a05e3b manual
-// OFFSET: 0x0051B7A0
 static int32_t Script_CheckBinderDist(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -8827,8 +8116,6 @@ static int32_t Script_CheckBinderDist(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ffe47e4b manual
-// OFFSET: 0x0051BD00
 static int32_t Script_GetPVPTimer(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     int32_t timer = player ? player->GetPVPToggleTimer() + 1000 : 0;
@@ -8836,8 +8123,6 @@ static int32_t Script_GetPVPTimer(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4d714989 auto
-// OFFSET: 0x0054C810
 int32_t Script_CanHearthAndResurrectFromArea(lua_State* L) {
     const AreaTableRec* area = g_areaTableDB.GetRecord(CGGameUI::m_areaID);
 
@@ -8850,8 +8135,6 @@ int32_t Script_CanHearthAndResurrectFromArea(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3e89a8d8 manual
-// OFFSET: 0x00510AC0
 static int32_t Script_GetNetStats(lua_State* L) {
     float bytesIn;
     float bytesOut;
@@ -8863,8 +8146,6 @@ static int32_t Script_GetNetStats(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 07999454 manual
-// OFFSET: 0x005117C0
 static int32_t Script_GetEventCPUUsage(lua_State* L) {
     double time = 0.0;
     uint32_t count = 0;
@@ -8874,8 +8155,6 @@ static int32_t Script_GetEventCPUUsage(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 63c2507c auto
-// OFFSET: 0x00514BA0
 static int32_t Script_GetMouseButtonName(lua_State* L) {
     if (lua_isnumber(L, 1)) {
         lua_pushstring(L, GetMouseButtonName(IndexToMouseButton(static_cast<uint32_t>(lua_tonumber(L, 1)))));
@@ -8891,8 +8170,6 @@ static int32_t Script_GetMouseButtonName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 35d652a0 manual
-// OFFSET: 0x00515630
 static int32_t Script_ResetInstances(lua_State* L) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_RESET_INSTANCES));
@@ -8901,8 +8178,6 @@ static int32_t Script_ResetInstances(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0785053a auto
-// OFFSET: 0x00515810
 static int32_t Script_GetRaidDifficulty(lua_State* L) {
     uint32_t difficulty = CGPartyInfo::m_raidDifficulty;
 
@@ -8915,8 +8190,6 @@ static int32_t Script_GetRaidDifficulty(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 37009759 manual
-// OFFSET: 0x00515B70
 static int32_t Script_GuildLeave(lua_State* L) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_GUILD_LEAVE));
@@ -8925,8 +8198,6 @@ static int32_t Script_GuildLeave(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bf377447 manual
-// OFFSET: 0x00515BE0
 static int32_t Script_GuildDisband(lua_State* L) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_GUILD_DISBAND));
@@ -8935,8 +8206,6 @@ static int32_t Script_GuildDisband(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e7ba93f8 manual
-// OFFSET: 0x00515C50
 static int32_t Script_GuildInfo(lua_State* L) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_GUILD_INFO));
@@ -8945,8 +8214,6 @@ static int32_t Script_GuildInfo(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c8a56a12 auto
-// OFFSET: 0x00516210
 static int32_t Script_GetReleaseTimeRemaining(lua_State* L) {
     int32_t remaining;
 
@@ -8960,8 +8227,6 @@ static int32_t Script_GetReleaseTimeRemaining(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ec7c8150 manual
-// OFFSET: 0x005166F0
 static int32_t Script_OpeningCinematic(lua_State* L) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_OPENING_CINEMATIC));
@@ -8970,8 +8235,6 @@ static int32_t Script_OpeningCinematic(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5578a0c0 manual
-// OFFSET: 0x00516840
 static int32_t Script_TogglePVP(lua_State* L) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_TOGGLE_PVP));
@@ -8980,8 +8243,6 @@ static int32_t Script_TogglePVP(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1e926a4a auto
-// OFFSET: 0x00516B20
 static int32_t Script_GetBindLocation(lua_State* L) {
     const AreaTableRec* area = g_areaTableDB.GetRecord(CGPlayer_C::GetBindAreaID());
 
@@ -8994,8 +8255,6 @@ static int32_t Script_GetBindLocation(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1ab86e70 manual
-// OFFSET: 0x0051BD60
 static int32_t Script_IsPVPTimerRunning(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -9008,8 +8267,6 @@ static int32_t Script_IsPVPTimerRunning(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7aea54e4 manual
-// OFFSET: 0x0051BFD0
 static int32_t Script_ShowingHelm(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -9022,8 +8279,6 @@ static int32_t Script_ShowingHelm(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b0c5ab4d manual
-// OFFSET: 0x0051C040
 static int32_t Script_ShowingCloak(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -9036,8 +8291,6 @@ static int32_t Script_ShowingCloak(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b6e39278 manual
-// OFFSET: 0x0051D100
 static int32_t Script_GetTaxiBenchmarkMode(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -9050,8 +8303,6 @@ static int32_t Script_GetTaxiBenchmarkMode(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c8a55e32 manual
-// OFFSET: 0x0051D5A0
 static int32_t Script_GetAllowLowLevelRaid(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -9064,8 +8315,6 @@ static int32_t Script_GetAllowLowLevelRaid(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2631915b manual
-// OFFSET: 0x0051CB30
 static int32_t Script_PartialPlayTime(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     int32_t partial;
@@ -9079,8 +8328,6 @@ static int32_t Script_PartialPlayTime(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a028dc32 manual
-// OFFSET: 0x0051CBA0
 static int32_t Script_NoPlayTime(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     int32_t none;
@@ -9094,8 +8341,6 @@ static int32_t Script_NoPlayTime(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 40453f65 manual
-// OFFSET: 0x0051BCA0
 static int32_t Script_GetPVPDesired(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     uint32_t desired = player ? (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_PVP_DESIRED) != 0 : 0;
@@ -9103,8 +8348,6 @@ static int32_t Script_GetPVPDesired(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d93c6665 auto
-// OFFSET: 0x00510230
 static int32_t Script_SetFarclip(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetFarclip(value)");
@@ -9118,8 +8361,6 @@ static int32_t Script_SetFarclip(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 17168813 auto
-// OFFSET: 0x005102E0
 static int32_t Script_SetTexLodBias(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetTexLodBias(value)");
@@ -9133,8 +8374,6 @@ static int32_t Script_SetTexLodBias(lua_State* L) {
     return 0;
 }
 
-// VERIFY: af1c16bf auto
-// OFFSET: 0x00510390
 static int32_t Script_SetBaseMip(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetBaseMip(value)");
@@ -9148,8 +8387,6 @@ static int32_t Script_SetBaseMip(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 26416364 auto
-// OFFSET: 0x00515790
 static int32_t Script_GetDungeonDifficulty(lua_State* L) {
     uint32_t difficulty;
 
@@ -9162,8 +8399,6 @@ static int32_t Script_GetDungeonDifficulty(lua_State* L) {
     return 2;
 }
 
-// VERIFY: d333f20d manual
-// OFFSET: 0x00515880
 static int32_t Script_RequestTimePlayed(lua_State* L) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_REQUEST_PLAYED_TIME));
@@ -9173,8 +8408,6 @@ static int32_t Script_RequestTimePlayed(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 6aaefa51 manual
-// OFFSET: 0x0051AB20
 static int32_t Script_AcceptGroup(lua_State* L) {
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         uint32_t roles = 0;
@@ -9197,8 +8430,6 @@ static int32_t Script_AcceptGroup(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 135c28b3 manual
-// OFFSET: 0x00517B50
 static int32_t Script_SetTaxiBenchmarkMode(lua_State* L) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_SET_TAXI_BENCHMARK_MODE));
@@ -9208,8 +8439,6 @@ static int32_t Script_SetTaxiBenchmarkMode(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 77bfe9c9 auto
-// OFFSET: 0x00517D70
 static int32_t Script_CanMapChangeDifficulty(lua_State* L) {
     int32_t mapId;
 
@@ -9230,8 +8459,6 @@ static int32_t Script_CanMapChangeDifficulty(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3260815c manual
-// OFFSET: 0x005262E0
 static int32_t Script_TargetTotem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: TargetTotem(slot)");
@@ -9255,8 +8482,6 @@ static int32_t Script_TargetTotem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 17f07d34 manual
-// OFFSET: 0x00511720
 static int32_t Script_GetFunctionCPUUsage(lua_State* L) {
     if (lua_type(L, 1) != LUA_TFUNCTION) {
         luaL_error(L, "Usage: GetFunctionCPUUsage(function[, includeSubroutines])");
@@ -9274,8 +8499,6 @@ static int32_t Script_GetFunctionCPUUsage(lua_State* L) {
     return 2;
 }
 
-// VERIFY: a17fd64f manual
-// OFFSET: 0x0051AFB0
 static int32_t Script_GetDamageBonusStat(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     const ChrClassesRec* rec;
@@ -9289,8 +8512,6 @@ static int32_t Script_GetDamageBonusStat(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ca8c83c5 manual
-// OFFSET: 0x0051B800
 static int32_t Script_RetrieveCorpse(lua_State* L) {
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         CGPlayer_C::AcceptResurrectRequest(0);
@@ -9304,8 +8525,6 @@ static int32_t Script_RetrieveCorpse(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 92ce34ec manual
-// OFFSET: 0x005168B0
 static int32_t Script_SetPVP(lua_State* L) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_TOGGLE_PVP));
@@ -9323,8 +8542,6 @@ static int32_t Script_SetPVP(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5cacdc88 manual
-// OFFSET: 0x0051B110
 static int32_t Script_CancelSummon(lua_State* L) {
     WDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_SUMMON_RESPONSE));
@@ -9335,8 +8552,6 @@ static int32_t Script_CancelSummon(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a76967ea manual
-// OFFSET: 0x00522A20
 static int32_t Script_GuildInvite(lua_State* L) {
     const char* target = lua_tolstring(L, 1, nullptr);
 
@@ -9358,8 +8573,6 @@ static int32_t Script_GuildInvite(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e1f01be5 manual
-// OFFSET: 0x00522AF0
 static int32_t Script_GuildUninvite(lua_State* L) {
     const char* target = lua_tolstring(L, 1, nullptr);
 
@@ -9381,8 +8594,6 @@ static int32_t Script_GuildUninvite(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1cc6457e manual
-// OFFSET: 0x00522BC0
 static int32_t Script_GuildPromote(lua_State* L) {
     const char* target = lua_tolstring(L, 1, nullptr);
 
@@ -9404,8 +8615,6 @@ static int32_t Script_GuildPromote(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1cc6e053 manual
-// OFFSET: 0x00522C90
 static int32_t Script_GuildDemote(lua_State* L) {
     const char* target = lua_tolstring(L, 1, nullptr);
 
@@ -9427,8 +8636,6 @@ static int32_t Script_GuildDemote(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 796ea6cf manual
-// OFFSET: 0x00522D60
 static int32_t Script_GuildSetLeader(lua_State* L) {
     const char* target = lua_tolstring(L, 1, nullptr);
 
@@ -9450,8 +8657,6 @@ static int32_t Script_GuildSetLeader(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5c44edc4 auto
-// OFFSET: 0x00516610
 static int32_t Script_RandomRoll(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: RandomRoll(\"max\") or RandomRoll(\"min\", \"max\")");
@@ -9474,8 +8679,6 @@ static int32_t Script_RandomRoll(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 62d98ba4 manual
-// OFFSET: 0x0050FF50
 static int32_t Script_GetCVarInfo(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetCVarInfo(\"cvar\")");
@@ -9510,8 +8713,6 @@ static int32_t Script_GetCVarInfo(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 8bba5f56 manual
-// OFFSET: 0x0051D600
 static int32_t Script_SetAllowLowLevelRaid(lua_State* L) {
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         uint8_t allow = StringToBOOL(L, 1, 1) != 0;
@@ -9530,8 +8731,6 @@ static int32_t Script_SetAllowLowLevelRaid(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c3d049ab manual
-// OFFSET: 0x005148B0
 static int32_t Script_IsMouseButtonDown(lua_State* L) {
     int32_t down;
 
@@ -9552,8 +8751,6 @@ static int32_t Script_IsMouseButtonDown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 00d6780a manual
-// OFFSET: 0x00510E20
 static int32_t Script_GetItemQualityColor(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetItemQualityColor(index)");
@@ -9569,8 +8766,6 @@ static int32_t Script_GetItemQualityColor(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 37c22dd4 auto
-// OFFSET: 0x00511B30
 static int32_t Script_IsAddOnLoaded(lua_State* L) {
     const char* name;
 
@@ -9605,15 +8800,11 @@ static int32_t Script_IsAddOnLoaded(lua_State* L) {
     return 2;
 }
 
-// VERIFY: b380dd1d manual
-// OFFSET: 0x00515A50
 static int32_t Script_GetCursorMoney(lua_State* L) {
     lua_pushnumber(L, CGGameUI::m_cursorMoney);
     return 1;
 }
 
-// VERIFY: 1c08ff80 manual
-// OFFSET: 0x00510040
 static int32_t Script_GetCVar(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetCVar(\"cvar\")");
@@ -9631,8 +8822,6 @@ static int32_t Script_GetCVar(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 968466d6 manual
-// OFFSET: 0x005100C0
 static int32_t Script_GetCVarBool(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetCVarBool(\"cvar\")");
@@ -9650,8 +8839,6 @@ static int32_t Script_GetCVarBool(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b062b828 manual
-// OFFSET: 0x00510150
 static int32_t Script_GetCVarDefault(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetCVarDefault(\"cvar\")");
@@ -9669,8 +8856,6 @@ static int32_t Script_GetCVarDefault(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f62939f8 auto
-// OFFSET: 0x00510A10
 static int32_t Script_GetCursorPosition(lua_State* L) {
     float x = 0.0f;
     float y = 0.0f;
@@ -9685,8 +8870,6 @@ static int32_t Script_GetCursorPosition(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 19aabffe auto
-// OFFSET: 0x00514430
 static int32_t Script_IsModifierKeyDown(lua_State* L) {
     for (int32_t key = KEY_LSHIFT; key <= KEY_RALT; key++) {
         if (CGGameUI::IsKeyDown(static_cast<KEY>(key))) {
@@ -9699,8 +8882,6 @@ static int32_t Script_IsModifierKeyDown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 16fc0e95 auto
-// OFFSET: 0x00514580
 static int32_t Script_IsShiftKeyDown(lua_State* L) {
     if (CGGameUI::IsKeyDown(KEY_LSHIFT) || CGGameUI::IsKeyDown(KEY_RSHIFT)) {
         lua_pushnumber(L, 1.0);
@@ -9711,8 +8892,6 @@ static int32_t Script_IsShiftKeyDown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e03161c3 auto
-// OFFSET: 0x005146D0
 static int32_t Script_IsControlKeyDown(lua_State* L) {
     if (CGGameUI::IsKeyDown(KEY_LCONTROL) || CGGameUI::IsKeyDown(KEY_RCONTROL)) {
         lua_pushnumber(L, 1.0);
@@ -9723,8 +8902,6 @@ static int32_t Script_IsControlKeyDown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5cf9d269 auto
-// OFFSET: 0x00514820
 static int32_t Script_IsAltKeyDown(lua_State* L) {
     if (CGGameUI::IsKeyDown(KEY_LALT) || CGGameUI::IsKeyDown(KEY_RALT)) {
         lua_pushnumber(L, 1.0);
@@ -9735,8 +8912,6 @@ static int32_t Script_IsAltKeyDown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9094ae9a manual
-// OFFSET: 0x00514C10
 static int32_t Script_SetCVar(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SetCVar(\"cvar\", value [, \"scriptCvar\")");
@@ -9776,8 +8951,6 @@ static int32_t Script_SetCVar(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c3cc832c manual
-// OFFSET: 0x00514D40
 static int32_t Script_GetCVarMin(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetCVarMin(\"cvar\")");
@@ -9804,8 +8977,6 @@ static int32_t Script_GetCVarMin(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2b500bc1 manual
-// OFFSET: 0x00514E30
 static int32_t Script_GetCVarMax(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetCVarMax(\"cvar\")");
@@ -9843,8 +9014,6 @@ static int32_t Script_GetCVarMax(lua_State* L) {
     return 1;
 }
 
-// VERIFY: fb7bea1c auto
-// OFFSET: 0x0051AEF0
 static int32_t Script_GetScreenWidth(lua_State* L) {
     float width = NDCToDDCWidth(1.0f);
     float scale = CGGameUI::m_UISimpleParent ? CGGameUI::m_UISimpleParent->m_layoutScale : 1.0f;
@@ -9852,8 +9021,6 @@ static int32_t Script_GetScreenWidth(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 53f1b9fb auto
-// OFFSET: 0x0051AF50
 static int32_t Script_GetScreenHeight(lua_State* L) {
     float height = NDCToDDCHeight(1.0f);
     float scale = CGGameUI::m_UISimpleParent ? CGGameUI::m_UISimpleParent->m_layoutScale : 1.0f;
@@ -9861,8 +9028,6 @@ static int32_t Script_GetScreenHeight(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2ffb3aeb manual
-// OFFSET: 0x00528920
 static int32_t Script_LoadAddOn(lua_State* L) {
     const char* name;
 
@@ -9918,22 +9083,16 @@ static int32_t Script_LoadAddOn(lua_State* L) {
     return 2;
 }
 
-// VERIFY: a3c4eae5 auto
-// OFFSET: 0x005155D0
 static int32_t Script_GetSubZoneText(lua_State* L) {
     lua_pushstring(L, CGGameUI::m_subZoneText ? CGGameUI::m_subZoneText : "");
     return 1;
 }
 
-// VERIFY: 76cc0988 auto
-// OFFSET: 0x00515600
 static int32_t Script_GetMinimapZoneText(lua_State* L) {
     lua_pushstring(L, CGGameUI::m_minimapZoneText ? CGGameUI::m_minimapZoneText : "");
     return 1;
 }
 
-// VERIFY: 198cd81d auto
-// OFFSET: 0x005156A0
 static int32_t Script_IsInInstance(lua_State* L) {
     MapRec* map = g_mapDB.GetRecord(CGGameUI::m_iCurrentMapID);
 
@@ -9956,8 +9115,6 @@ static int32_t Script_IsInInstance(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 46914859 manual
-// OFFSET: 0x00516BF0
 static int32_t Script_GetMouseFocus(lua_State* L) {
     if (!CSimpleTop::s_instance) {
         SErrDisplayAppFatalMessage("", "", 0);
@@ -9974,8 +9131,6 @@ static int32_t Script_GetMouseFocus(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 03727723 manual
-// OFFSET: 0x0051BA50
 static int32_t Script_GetZonePVPInfo(lua_State* L) {
     int32_t flags = -1;
     int32_t subzone = 0;
@@ -10049,8 +9204,6 @@ static int32_t Script_GetZonePVPInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: cfaa1624 auto
-// OFFSET: 0x0050F950
 static int32_t Script_GetMouseButtonClicked(lua_State* L) {
     if (!CSimpleTop::s_instance) {
         SErrDisplayAppFatalMessage("", "", 0);
@@ -10060,8 +9213,6 @@ static int32_t Script_GetMouseButtonClicked(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5a4a2960 manual
-// OFFSET: 0x00517BE0
 static int32_t ToggleInteractModelIcon(WOWGUID guid, void* param) {
     CGObject_C* object = ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -10072,8 +9223,6 @@ static int32_t ToggleInteractModelIcon(WOWGUID guid, void* param) {
     return 1;
 }
 
-// VERIFY: acc56927 auto
-// OFFSET: 0x00517C20
 static int32_t Script_SetUIVisibility(lua_State* L) {
     int32_t visible = StringToBOOL(L, 1, 1);
 
@@ -10086,8 +9235,6 @@ static int32_t Script_SetUIVisibility(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0647bfed auto
-// OFFSET: 0x0051AC90
 static int32_t Script_CancelLogout(lua_State* L) {
     if (lua_tainted && CGGameUI::m_simpleTop && !CGGameUI::m_simpleTop->unused_1250) {
         CGGameUI::ShowBlockedActionFeedback(nullptr, BLOCKED_ACTION_BLOCKED);
@@ -10098,8 +9245,6 @@ static int32_t Script_CancelLogout(lua_State* L) {
     return 0;
 }
 
-// VERIFY: fe990a77 auto
-// OFFSET: 0x00522480
 static int32_t Script_FocusUnit(lua_State* L) {
     WOWGUID guid;
 
@@ -10110,8 +9255,6 @@ static int32_t Script_FocusUnit(lua_State* L) {
     return 0;
 }
 
-// VERIFY: fc534941 auto
-// OFFSET: 0x0050F8F0
 static int32_t Script_SetLayoutMode(lua_State* L) {
     int32_t enabled = 1;
 
@@ -10127,8 +9270,6 @@ static int32_t Script_SetLayoutMode(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 07ccda23 auto
-// OFFSET: 0x00511CC0
 static int32_t Script_InCombatLockdown(lua_State* L) {
     if (!CSimpleTop::s_instance) {
         SErrDisplayAppFatalMessage("", "", 0);
@@ -10143,8 +9284,6 @@ static int32_t Script_InCombatLockdown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5f4164d6 auto
-// OFFSET: 0x0051D520
 static int32_t Script_DestroyTotem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: DestroyTotem(slot)");
@@ -10162,8 +9301,6 @@ static int32_t Script_DestroyTotem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 014257ea manual
-// OFFSET: 0x00515CC0
 static int32_t Script_ArenaTeamInviteByName(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: ArenaTeamInviteByName(team, name)");
@@ -10192,8 +9329,6 @@ static int32_t Script_ArenaTeamInviteByName(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 19afb6de manual
-// OFFSET: 0x00515DD0
 static int32_t Script_ArenaTeamLeave(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ArenaTeamLeave(team)");
@@ -10210,8 +9345,6 @@ static int32_t Script_ArenaTeamLeave(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d7c6b55a manual
-// OFFSET: 0x00515EB0
 static int32_t Script_ArenaTeamUninviteByName(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: ArenaTeamUninviteByName(team, name)");
@@ -10236,8 +9369,6 @@ static int32_t Script_ArenaTeamUninviteByName(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c68517ac manual
-// OFFSET: 0x00515FF0
 static int32_t Script_ArenaTeamSetLeaderByName(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: ArenaTeamSetLeaderByName(team, name)");
@@ -10262,8 +9393,6 @@ static int32_t Script_ArenaTeamSetLeaderByName(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 275e4a2d manual
-// OFFSET: 0x00516130
 static int32_t Script_ArenaTeamDisband(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ArenaTeamDisband(team)");
@@ -10280,8 +9409,6 @@ static int32_t Script_ArenaTeamDisband(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 6acc0cbe manual
-// OFFSET: 0x0051D1B0
 static int32_t Script_IsReferAFriendLinked(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     WOWGUID guid = GetGuidByKeyword(lua_tolstring(L, 1, nullptr));
@@ -10295,8 +9422,6 @@ static int32_t Script_IsReferAFriendLinked(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a6b340a9 manual
-// OFFSET: 0x00511D30
 static int32_t Script_GetSummonFriendCooldown(lua_State* L) {
     uint32_t start = 0;
     uint32_t duration = 0;
@@ -10308,8 +9433,6 @@ static int32_t Script_GetSummonFriendCooldown(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 768dc8b2 manual
-// OFFSET: 0x0051D330
 static int32_t Script_GetTotemInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTotemInfo(slot)");
@@ -10369,8 +9492,6 @@ static int32_t Script_GetTotemInfo(lua_State* L) {
     return 5;
 }
 
-// VERIFY: 277ddc33 auto
-// OFFSET: 0x00511C80
 static int32_t Script_GetExistingLocales(lua_State* L) {
     int32_t count = 0;
 
@@ -10384,8 +9505,6 @@ static int32_t Script_GetExistingLocales(lua_State* L) {
     return count;
 }
 
-// VERIFY: 432ef71b manual
-// OFFSET: 0x0051A8C0
 static int32_t Script_GetInstanceInfo(lua_State* L) {
     int32_t mapId = CGGameUI::m_iCurrentMapID;
     MapRec* map = g_mapDB.GetRecord(mapId);
@@ -10424,8 +9543,6 @@ static int32_t Script_GetInstanceInfo(lua_State* L) {
     return 7;
 }
 
-// VERIFY: 0ee08026 manual
-// OFFSET: 0x0051B8B0
 static int32_t Script_GetRestState(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     ExhaustionRec* rec = player ? g_exhaustionDB.GetRecord(player->m_player->restState) : nullptr;
@@ -10443,8 +9560,6 @@ static int32_t Script_GetRestState(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 20f4f8ae manual
-// OFFSET: 0x0051B960
 static int32_t Script_GetXPExhaustion(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     ExhaustionRec* rested = g_exhaustionDB.GetRecord(EXHAUSTION_RESTED);
@@ -10459,8 +9574,6 @@ static int32_t Script_GetXPExhaustion(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 94225d6a auto
-// OFFSET: 0x00525FC0
 static int32_t Script_ClearTarget(lua_State* L) {
     int32_t hadTarget = CGGameUI::m_lockedTarget != WOWGUID();
     CGGameUI::unused_BD08CC = 0;
@@ -10483,15 +9596,11 @@ static int32_t Script_ClearTarget(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a9e1a777 auto
-// OFFSET: 0x00510450
 static int32_t Script_Quit(lua_State* L) {
     ClientServices::Connection()->CharacterLogout(true, false);
     return 0;
 }
 
-// VERIFY: 3003cf92 auto
-// OFFSET: 0x0052B470
 static int32_t Script_RegisterForSave(lua_State* L) {
     if (lua_tainted) {
         luaL_error(L, "RegisterForSave() is only available to Blizzard scripts");
@@ -10507,8 +9616,6 @@ static int32_t Script_RegisterForSave(lua_State* L) {
     return 0;
 }
 
-// VERIFY: da056905 auto
-// OFFSET: 0x0052B4E0
 static int32_t Script_RegisterForSavePerCharacter(lua_State* L) {
     if (lua_tainted) {
         luaL_error(L, "RegisterForSavePerCharacter() is only available to Blizzard scripts");
@@ -10524,8 +9631,6 @@ static int32_t Script_RegisterForSavePerCharacter(lua_State* L) {
     return 0;
 }
 
-// VERIFY: de3879c5 manual
-// OFFSET: 0x0051CC10
 static int32_t Script_GetMirrorTimerInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetMirrorTimerInfo(\"timer\")");
@@ -10549,22 +9654,16 @@ static int32_t Script_GetMirrorTimerInfo(lua_State* L) {
     return 6;
 }
 
-// VERIFY: facf946d auto
-// OFFSET: 0x00510470
 static int32_t Script_GetFramerate(lua_State* L) {
     lua_pushnumber(L, World::GetFramerate());
     return 1;
 }
 
-// VERIFY: ee32b2a0 auto
-// OFFSET: 0x005165E0
 static int32_t Script_GetNumTitles(lua_State* L) {
     lua_pushnumber(L, g_charTitlesDB.GetMaxID() + 1);
     return 1;
 }
 
-// VERIFY: 289ea831 manual
-// OFFSET: 0x0051B3B0
 static int32_t Script_GetCurrentTitle(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -10577,8 +9676,6 @@ static int32_t Script_GetCurrentTitle(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c9010307 manual
-// OFFSET: 0x00510FC0
 static int32_t Script_GetItemCooldown(lua_State* L) {
     int32_t itemId = 0;
 
@@ -10608,8 +9705,6 @@ static int32_t Script_GetItemCooldown(lua_State* L) {
     return 3;
 }
 
-// VERIFY: e11224b3 manual
-// OFFSET: 0x00516C60
 static int32_t Script_GetItemInfo(lua_State* L) {
     ItemLinkInfo linkInfo;
     linkInfo.Clear();
@@ -10674,8 +9769,6 @@ static int32_t Script_GetItemInfo(lua_State* L) {
     return 11;
 }
 
-// VERIFY: 75f296f7 auto
-// OFFSET: 0x00517100
 static int32_t Script_GetItemSpell(lua_State* L) {
     SpellRec spell;
     int32_t itemId = 0;
@@ -10700,8 +9793,6 @@ static int32_t Script_GetItemSpell(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 025af269 manual
-// OFFSET: 0x00517C60
 static int32_t Script_GetTotemTimeLeft(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTotemTimeLeft(slot)");
@@ -10726,16 +9817,12 @@ static int32_t Script_GetTotemTimeLeft(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4b5496f9 auto
-// OFFSET: 0x00524980
 static int32_t Script_StopCinematic(lua_State* L) {
     SI2::StopSound(&CGGameUI::m_cinematic.m_cameraMusic, 1, -1.0f, 1);
     EnableFadingScreen(0.25f, &CGGameUI::StopCinematicInternal, nullptr);
     return 0;
 }
 
-// VERIFY: 8266a857 manual
-// OFFSET: 0x00525A90
 static int32_t Script_TargetNearest(lua_State* L) {
     if (CGUIMacros::IsActionAllowed(UI_ACTION_TARGET_NEAREST)) {
         TargetNearestEnemy(StringToBOOL(L, 1, 0), UNIT_TARGET_ANY);
@@ -10745,8 +9832,6 @@ static int32_t Script_TargetNearest(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 54ce30e6 manual
-// OFFSET: 0x00525AD0
 static int32_t Script_TargetNearestEnemy(lua_State* L) {
     if (CGUIMacros::IsActionAllowed(UI_ACTION_TARGET_NEAREST)) {
         TargetNearestEnemy(StringToBOOL(L, 1, 0), UNIT_TARGET_ENEMY);
@@ -10756,8 +9841,6 @@ static int32_t Script_TargetNearestEnemy(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 32d545fd manual
-// OFFSET: 0x00525B10
 static int32_t Script_TargetNearestEnemyPlayer(lua_State* L) {
     if (CGUIMacros::IsActionAllowed(UI_ACTION_TARGET_NEAREST)) {
         TargetNearestEnemy(StringToBOOL(L, 1, 0), UNIT_TARGET_ENEMY_PLAYER);
@@ -10767,8 +9850,6 @@ static int32_t Script_TargetNearestEnemyPlayer(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bcf021cd manual
-// OFFSET: 0x00525B50
 static int32_t Script_TargetNearestFriend(lua_State* L) {
     if (CGUIMacros::IsActionAllowed(UI_ACTION_TARGET_NEAREST)) {
         TargetNearestEnemy(StringToBOOL(L, 1, 0), UNIT_TARGET_FRIEND);
@@ -10778,8 +9859,6 @@ static int32_t Script_TargetNearestFriend(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 04298fa1 manual
-// OFFSET: 0x00525B90
 static int32_t Script_TargetNearestFriendPlayer(lua_State* L) {
     if (CGUIMacros::IsActionAllowed(UI_ACTION_TARGET_NEAREST)) {
         TargetNearestEnemy(StringToBOOL(L, 1, 0), UNIT_TARGET_FRIEND_PLAYER);
@@ -10789,22 +9868,16 @@ static int32_t Script_TargetNearestFriendPlayer(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b149bc61 auto
-// OFFSET: 0x00525BD0
 static int32_t Script_TargetNearestPartyMember(lua_State* L) {
     TargetNearestEnemy(StringToBOOL(L, 1, 0), UNIT_TARGET_PARTY_MEMBER);
     return 0;
 }
 
-// VERIFY: 3be6e022 auto
-// OFFSET: 0x00525C00
 static int32_t Script_TargetNearestRaidMember(lua_State* L) {
     TargetNearestEnemy(StringToBOOL(L, 1, 0), UNIT_TARGET_RAID_MEMBER);
     return 0;
 }
 
-// VERIFY: ea127e1f manual
-// OFFSET: 0x00511FE0
 static int32_t Script_GetThreatStatusColor(lua_State* L) {
     uint32_t color = *CGTooltip::GetThreatStateColor(static_cast<uint32_t>(static_cast<int64_t>(lua_tonumber(L, 1) + 1.0)));
     lua_pushnumber(L, ((color >> 16) & 0xFF) * 0.0039215689);
@@ -10813,15 +9886,11 @@ static int32_t Script_GetThreatStatusColor(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 6ef43428 auto
-// OFFSET: 0x00510920
 static int32_t Script_ResetCursor(lua_State* L) {
     CursorResetMode();
     return 0;
 }
 
-// VERIFY: 10d25911 manual
-// OFFSET: 0x00515200
 static int32_t Script_GetCursorInfo(lua_State* L) {
     switch (CGGameUI::m_cursorItemType) {
         case UICURSOR_ITEM: {
@@ -10931,8 +10000,6 @@ static int32_t Script_GetCursorInfo(lua_State* L) {
     }
 }
 
-// VERIFY: dfb090c7 manual
-// OFFSET: 0x0051A680
 static int32_t Script_AutoEquipCursorItem(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -10943,8 +10010,6 @@ static int32_t Script_AutoEquipCursorItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c2688421 manual
-// OFFSET: 0x0051AE80
 static int32_t Script_HasKey(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -10957,8 +10022,6 @@ static int32_t Script_HasKey(lua_State* L) {
     return 1;
 }
 
-// VERIFY: bd9176fa manual
-// OFFSET: 0x0051B410
 static int32_t Script_IsTitleKnown(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsTitleKnown(titleMaskID)");
@@ -10977,8 +10040,6 @@ static int32_t Script_IsTitleKnown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a134affc manual
-// OFFSET: 0x0051B4E0
 static int32_t Script_GetTitleName(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTitleName(titleMaskID)");
@@ -11037,8 +10098,6 @@ static int32_t Script_GetTitleName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 56c60ec4 manual
-// OFFSET: 0x0051B1D0
 static int32_t Script_SitStandOrDescendStart(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -11061,8 +10120,6 @@ static int32_t Script_SitStandOrDescendStart(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f1cdd46e auto
-// OFFSET: 0x005104A0
 static int32_t Script_SetCursor(lua_State* L) {
     struct CursorName {
         CURSORMODE m_mode;
@@ -11100,8 +10157,6 @@ static int32_t Script_SetCursor(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9895988e manual
-// OFFSET: 0x00516970
 static int32_t Script_SetPortraitToTexture(lua_State* L) {
     CSimpleTexture* texture;
 
@@ -11136,15 +10191,11 @@ static int32_t Script_SetPortraitToTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 13b09c22 auto
-// OFFSET: 0x00510430
 static int32_t Script_Logout(lua_State* L) {
     ClientServices::Connection()->CharacterLogout(false, false);
     return 0;
 }
 
-// VERIFY: e8e90aa3 manual
-// OFFSET: 0x0050F890
 static int32_t Script_GetBuildInfo(lua_State* L) {
     lua_pushstring(L, GAME_VERSION);
     lua_pushstring(L, GAME_BUILD_STRING);
@@ -11153,8 +10204,6 @@ static int32_t Script_GetBuildInfo(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 91484fb6 manual
-// OFFSET: 0x0050F990
 static int32_t Script_SetConsoleKey(lua_State* L) {
     KEY key = KEY_LAST;
 
@@ -11308,8 +10357,6 @@ static int32_t Script_SetConsoleKey(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 201e4d4d auto
-// OFFSET: 0x0050FEA0
 static int32_t RegisterCVar(lua_State* L, uint32_t flags) {
     if (!lua_isstring(L, 1)) {
         char function[1024];
@@ -11327,21 +10374,15 @@ static int32_t RegisterCVar(lua_State* L, uint32_t flags) {
     return 0;
 }
 
-// VERIFY: e614a034 auto
-// OFFSET: 0x0050FF30
 static int32_t Script_RegisterCVar(lua_State* L) {
     return RegisterCVar(L, CVAR_FLAGS::CVAR_NONE);
 }
 
-// VERIFY: b5349b75 auto
-// OFFSET: 0x00510410
 static int32_t Script_Stuck(lua_State* L) {
     Spell_C::CastSpell(CGSpellBook::m_stuckSpell, nullptr, WOWGUID(), false);
     return 0;
 }
 
-// VERIFY: cae879bb auto
-// OFFSET: 0x00510930
 static int32_t Script_ReportBug(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: ReportBug(\"description\")");
@@ -11352,8 +10393,6 @@ static int32_t Script_ReportBug(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e60caf0c auto
-// OFFSET: 0x00510980
 static int32_t Script_ReportSuggestion(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: ReportSuggestion(\"description\")");
@@ -11364,15 +10403,11 @@ static int32_t Script_ReportSuggestion(lua_State* L) {
     return 0;
 }
 
-// VERIFY: de9c98bc auto
-// OFFSET: 0x005109F0
 static int32_t Script_ForceLogout(lua_State* L) {
     ClientServices::Connection()->CharacterForceLogout();
     return 0;
 }
 
-// VERIFY: 4f9f11a0 auto
-// OFFSET: 0x00510B30
 static int32_t Script_RunScript(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         return 0;
@@ -11387,29 +10422,21 @@ static int32_t Script_RunScript(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2d6afd0c auto
-// OFFSET: 0x00510B80
 static int32_t Script_ReplaceTradeEnchant(lua_State* L) {
     Spell_C_TargetTradeItem();
     return 0;
 }
 
-// VERIFY: 077a385d auto
-// OFFSET: 0x00510B90
 static int32_t Script_IsLinuxClient(lua_State* L) {
     lua_pushnil(L);
     return 1;
 }
 
-// VERIFY: ec425fdd auto
-// OFFSET: 0x00510BB0
 static int32_t Script_GMRequestPlayerInfo(lua_State* L) {
     luaL_error(L, "Access Denied");
     return 0;
 }
 
-// VERIFY: 518f4cf8 auto
-// OFFSET: 0x00510BD0
 static int32_t Script_GetCoinIcon(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetCoinIcon(amount)");
@@ -11422,8 +10449,6 @@ static int32_t Script_GetCoinIcon(lua_State* L) {
     return 1;
 }
 
-// VERIFY: aa5c7661 auto
-// OFFSET: 0x00510C60
 static int32_t Script_GetCoinText(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetCoinText(amount [,separator])");
@@ -11437,8 +10462,6 @@ static int32_t Script_GetCoinText(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 53695d34 auto
-// OFFSET: 0x00510D00
 static int32_t Script_GetCoinTextureString(lua_State* L) {
     int32_t height = 14;
 
@@ -11457,15 +10480,11 @@ static int32_t Script_GetCoinTextureString(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6d0dd4dd auto
-// OFFSET: 0x00510DB0
 static int32_t Script_ConfirmBindOnUse(lua_State* L) {
     CGItem_C::ConfirmBindOnUse();
     return 0;
 }
 
-// VERIFY: f0fda45e manual
-// OFFSET: 0x00510F20
 static int32_t Script_GetItemFamily(lua_State* L) {
     WOWGUID none = WOWGUID();
     int32_t itemId = 0;
@@ -11486,8 +10505,6 @@ static int32_t Script_GetItemFamily(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5af92263 auto
-// OFFSET: 0x005110D0
 static int32_t Script_IsCurrentItem(lua_State* L) {
     int32_t itemId;
 
@@ -11511,8 +10528,6 @@ static int32_t Script_IsCurrentItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0fed2788 auto
-// OFFSET: 0x00511150
 static int32_t Script_IsEquippableItem(lua_State* L) {
     int32_t itemId = 0;
 
@@ -11534,8 +10549,6 @@ static int32_t Script_IsEquippableItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5a794641 auto
-// OFFSET: 0x00511240
 static int32_t Script_GetAddOnInfo(lua_State* L) {
     const char* name;
 
@@ -11603,8 +10616,6 @@ static int32_t Script_GetAddOnInfo(lua_State* L) {
     return 7;
 }
 
-// VERIFY: 5be77f45 manual
-// OFFSET: 0x00511430
 static int32_t Script_GetAddOnMetadata(lua_State* L) {
     const char* name;
 
@@ -11626,8 +10637,6 @@ static int32_t Script_GetAddOnMetadata(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f959985d manual
-// OFFSET: 0x00511530
 static int32_t Script_GetAddOnMemoryUsage(lua_State* L) {
     const char* name;
 
@@ -11651,8 +10660,6 @@ static int32_t Script_GetAddOnMemoryUsage(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b50f7eb0 auto
-// OFFSET: 0x00511660
 static int32_t Script_GetAddOnCPUUsage(lua_State* L) {
     const char* name;
 
@@ -11676,8 +10683,6 @@ static int32_t Script_GetAddOnCPUUsage(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8458713d auto
-// OFFSET: 0x00511840
 static int32_t Script_EnableAddOn(lua_State* L) {
     const char* name;
 
@@ -11701,8 +10706,6 @@ static int32_t Script_EnableAddOn(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4bf9ac48 auto
-// OFFSET: 0x00511900
 static int32_t Script_EnableAllAddOns(lua_State* L) {
     for (uint32_t i = 0; i < GetNumAddOns(); i++) {
         SetAddOnEnableState(GetAddOnByIndex(i), ClientServices::GetCharacterName(), 2);
@@ -11711,8 +10714,6 @@ static int32_t Script_EnableAllAddOns(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 194605d2 auto
-// OFFSET: 0x00511940
 static int32_t Script_DisableAddOn(lua_State* L) {
     const char* name;
 
@@ -11736,8 +10737,6 @@ static int32_t Script_DisableAddOn(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 740cabb1 auto
-// OFFSET: 0x00511A00
 static int32_t Script_DisableAllAddOns(lua_State* L) {
     for (uint32_t i = 0; i < GetNumAddOns(); i++) {
         SetAddOnEnableState(GetAddOnByIndex(i), ClientServices::GetCharacterName(), 0);
@@ -11746,8 +10745,6 @@ static int32_t Script_DisableAllAddOns(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7468a523 auto
-// OFFSET: 0x00511A60
 static int32_t Script_IsAddOnLoadOnDemand(lua_State* L) {
     const char* name;
 
@@ -11776,26 +10773,19 @@ static int32_t Script_IsAddOnLoadOnDemand(lua_State* L) {
     return 1;
 }
 
-// OFFSET: 0x005EEB70
 static void VoicePushToTalkNoop() {
 }
 
-// VERIFY: 667732d4 auto
-// OFFSET: 0x00511D20
 static int32_t Script_VoicePushToTalkStart(lua_State* L) {
     VoicePushToTalkNoop();
     return 0;
 }
 
-// VERIFY: b5b5a6cb auto
-// OFFSET: 0x00511D20
 static int32_t Script_VoicePushToTalkStop(lua_State* L) {
     VoicePushToTalkNoop();
     return 0;
 }
 
-// VERIFY: abe09c5f auto
-// OFFSET: 0x00511DD0
 static int32_t Script_GetNumDeclensionSets(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetNumDeclensionSets(\"name\", gender)");
@@ -11820,8 +10810,6 @@ static int32_t Script_GetNumDeclensionSets(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 379e1c6d auto
-// OFFSET: 0x00511E80
 static int32_t Script_DeclineName(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: DeclineName(\"name\", gender, declensionSet)");
@@ -11859,22 +10847,16 @@ static int32_t Script_DeclineName(lua_State* L) {
     return NUM_DECLENSIONS;
 }
 
-// VERIFY: 7075ea82 auto
-// OFFSET: 0x00511F90
 static int32_t Script_UploadSettings(lua_State* L) {
     UploadAccountData();
     return 0;
 }
 
-// VERIFY: bc7e64c4 auto
-// OFFSET: 0x00511FA0
 static int32_t Script_DownloadSettings(lua_State* L) {
     DownloadAccountData();
     return 0;
 }
 
-// VERIFY: 6d0a3829 manual
-// OFFSET: 0x00514F60
 static int32_t Script_GetCVarAbsoluteMin(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetCVarAbsoluteMin(\"cvar\")");
@@ -11897,8 +10879,6 @@ static int32_t Script_GetCVarAbsoluteMin(lua_State* L) {
     return 1;
 }
 
-// VERIFY: bb4233ac manual
-// OFFSET: 0x00515010
 static int32_t Script_GetCVarAbsoluteMax(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetCVarAbsoluteMax(\"cvar\")");
@@ -11921,8 +10901,6 @@ static int32_t Script_GetCVarAbsoluteMax(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f1cea7a8 auto
-// OFFSET: 0x00515900
 static void ResurrectNameQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     WOWGUID offerer = CGPlayer_C::s_resurrectOfferer;
     NameCache* name = g_nameDBCache.GetRecord(CGPlayer_C::s_resurrectOfferer.m_guid, offerer, nullptr, nullptr, false);
@@ -11932,8 +10910,6 @@ static void ResurrectNameQueryCallback(int32_t id, const WOWGUID& guid, void* pa
     }
 }
 
-// VERIFY: ff819f0d auto
-// OFFSET: 0x00515950
 static int32_t Script_ResurrectGetOfferer(lua_State* L) {
     WOWGUID offerer = CGPlayer_C::s_resurrectOfferer;
     NameCache* name;
@@ -11947,8 +10923,6 @@ static int32_t Script_ResurrectGetOfferer(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 94ea0fc9 auto
-// OFFSET: 0x005159C0
 static int32_t Script_ResurrectHasSickness(lua_State* L) {
     if (CGPlayer_C::s_resurrectOfferSickness) {
         lua_pushnumber(L, 1.0);
@@ -11959,8 +10933,6 @@ static int32_t Script_ResurrectHasSickness(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 89a5aed4 auto
-// OFFSET: 0x00515A00
 static int32_t Script_ResurrectHasTimer(lua_State* L) {
     if (CGBattlefieldInfo::m_instanceType == MAP_INSTANCE_TYPE::MAP_INSTANCE_TYPE_ARENA_BATTLEFIELD || !CGPlayer_C::s_resurrectOfferUseTimer) {
         lua_pushnil(L);
@@ -11971,8 +10943,6 @@ static int32_t Script_ResurrectHasTimer(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a43735ec manual
-// OFFSET: 0x00515A90
 static int32_t Script_GuildSetMOTD(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GuildSetMOTD(\"message\")");
@@ -11995,8 +10965,6 @@ static int32_t Script_GuildSetMOTD(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 789a94a7 manual
-// OFFSET: 0x00516340
 static int32_t Script_GetInstanceLockTimeRemaining(lua_State* L) {
     int32_t remaining;
     uint32_t completedMask;
@@ -12021,8 +10989,6 @@ static int32_t Script_GetInstanceLockTimeRemaining(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 4d5a4279 auto
-// OFFSET: 0x00516410
 static int32_t Script_GetInstanceLockTimeRemainingEncounter(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetInstanceLockTimeRemainingEncounter(encounterIndex)");
@@ -12042,13 +11008,9 @@ static int32_t Script_GetInstanceLockTimeRemainingEncounter(lua_State* L) {
     return PushDungeonEncounterInfo(L, 0, 0, 0, 0);
 }
 
-// VERIFY: 10a9e962 auto
-// OFFSET: 0x005EEB70
 static void SummonConfirmNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
 }
 
-// VERIFY: 61947521 manual
-// OFFSET: 0x00516510
 static int32_t Script_GetSummonConfirmSummoner(lua_State* L) {
     WOWGUID summoner = CGGameUI::m_summonConfirmGUID;
     NameCache* name = g_nameDBCache.GetRecord(CGGameUI::m_summonConfirmGUID.m_guid, summoner, &SummonConfirmNameCallback, nullptr, false);
@@ -12062,8 +11024,6 @@ static int32_t Script_GetSummonConfirmSummoner(lua_State* L) {
     return 1;
 }
 
-// VERIFY: cb70885d manual
-// OFFSET: 0x005167A0
 static int32_t Script_ReplaceEnchant(lua_State* L) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGGameUI::m_lastItemSpellTarget, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -12074,8 +11034,6 @@ static int32_t Script_ReplaceEnchant(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d4f1a121 manual
-// OFFSET: 0x00516AA0
 static int32_t Script_GetGMTicketCategories(lua_State* L) {
     int32_t count = g_gmTicketCategoryDB.GetNumRecords();
     int32_t results = 2 * count;
@@ -12090,8 +11048,6 @@ static int32_t Script_GetGMTicketCategories(lua_State* L) {
     return results;
 }
 
-// VERIFY: 4ac3e219 manual
-// OFFSET: 0x00516ED0
 static int32_t Script_GetItemUniqueness(lua_State* L) {
     ItemLinkInfo linkInfo;
     linkInfo.Clear();
@@ -12144,8 +11100,6 @@ static int32_t Script_GetItemUniqueness(lua_State* L) {
     return 2;
 }
 
-// VERIFY: e6c83734 auto
-// OFFSET: 0x00517020
 static int32_t Script_GetItemIcon(lua_State* L) {
     int32_t itemId = 0;
 
@@ -12167,8 +11121,6 @@ static int32_t Script_GetItemIcon(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3714ecc3 auto
-// OFFSET: 0x005171F0
 static int32_t Script_IsHelpfulItem(lua_State* L) {
     int32_t itemId = 0;
 
@@ -12191,8 +11143,6 @@ static int32_t Script_IsHelpfulItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c3430e02 auto
-// OFFSET: 0x005172E0
 static int32_t Script_IsHarmfulItem(lua_State* L) {
     int32_t itemId = 0;
 
@@ -12215,8 +11165,6 @@ static int32_t Script_IsHarmfulItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2c64e850 auto
-// OFFSET: 0x005173E0
 static int32_t Script_IsConsumableItem(lua_State* L) {
     int32_t itemId = 0;
 
@@ -12272,8 +11220,6 @@ static int32_t Script_IsConsumableItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8716e6b2 auto
-// OFFSET: 0x00510EF0
 static int32_t GetItemSpell(int32_t itemId) {
     CGItem_C* item = CGActionBar::FindUseEnchantItemPtr(itemId);
 
@@ -12284,8 +11230,6 @@ static int32_t GetItemSpell(int32_t itemId) {
     return CGItem_C::GetUseSpell(itemId);
 }
 
-// VERIFY: bc910484 auto
-// OFFSET: 0x00517530
 static int32_t Script_IsDressableItem(lua_State* L) {
     int32_t itemId = 0;
 
@@ -12353,8 +11297,6 @@ static int32_t Script_IsDressableItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 39dd6870 auto
-// OFFSET: 0x00517890
 static int32_t Script_GetFrameCPUUsage(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE) {
         luaL_error(L, "Usage: GetFrameCPUUsage(frame[, includeChildren])");
@@ -12383,8 +11325,6 @@ static int32_t Script_GetFrameCPUUsage(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 19f55934 manual
-// OFFSET: 0x005179B0
 static int32_t Script_GetAddOnDependencies(lua_State* L) {
     const char* name;
 
@@ -12419,8 +11359,6 @@ static int32_t Script_GetAddOnDependencies(lua_State* L) {
     return dependencies->m_count;
 }
 
-// VERIFY: a9ca381c auto
-// OFFSET: 0x00517AA0
 static int32_t Script_GetMirrorTimerProgress(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetMirrorTimerInfo(\"timer\")");
@@ -12436,14 +11374,12 @@ static int32_t Script_GetMirrorTimerProgress(lua_State* L) {
 
     MirrorTimerInfo* timer = &CGGameUI::m_mirrorTimerInfo[index];
 
-    STORM_ASSERT_FATAL(timer); // 3.0: "mirrorTimer"
+    STORM_ASSERT_FATAL(timer);
 
     lua_pushnumber(L, timer->m_value + timer->m_scale * static_cast<int32_t>(OsGetAsyncTimeMs() - timer->m_startTime));
     return 1;
 }
 
-// VERIFY: b065ae4b manual
-// OFFSET: 0x0051A3D0
 static int32_t Script_EquipCursorItem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: EquipCursorItem(slot)");
@@ -12492,8 +11428,6 @@ static int32_t Script_EquipCursorItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 313f3ea3 auto
-// OFFSET: 0x0051A530
 static int32_t Script_EquipPendingItem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: EquipPendingItem(index)");
@@ -12509,8 +11443,6 @@ static int32_t Script_EquipPendingItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: cd050a1b auto
-// OFFSET: 0x0051A5C0
 static int32_t Script_CancelPendingEquip(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CancelPendingEquip(index)");
@@ -12526,8 +11458,6 @@ static int32_t Script_CancelPendingEquip(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3aaba36e manual
-// OFFSET: 0x0051A650
 static int32_t Script_AttackTarget(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -12538,8 +11468,6 @@ static int32_t Script_AttackTarget(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9a711012 manual
-// OFFSET: 0x0051A6B0
 static int32_t Script_ToggleSheath(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -12550,8 +11478,6 @@ static int32_t Script_ToggleSheath(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2d52f950 auto
-// OFFSET: 0x0051A6E0
 static int32_t Script_InviteUnit(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -12588,8 +11514,6 @@ static int32_t Script_InviteUnit(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7cdc6cc7 manual
-// OFFSET: 0x0051A7A0
 static int32_t Script_UninviteUnit(lua_State* L) {
     if (!ClntObjMgrGetActivePlayerObj()) {
         return 0;
@@ -12618,8 +11542,6 @@ static int32_t Script_UninviteUnit(lua_State* L) {
     return 0;
 }
 
-// VERIFY: dac75fc9 auto
-// OFFSET: 0x0051A880
 static int32_t Script_CanShowResetInstances(lua_State* L) {
     if (CGGameUI::CanResetInstance()) {
         lua_pushnumber(L, 1.0);
@@ -12630,8 +11552,6 @@ static int32_t Script_CanShowResetInstances(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 28670361 manual
-// OFFSET: 0x0051ACD0
 static int32_t Script_HasSoulstone(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -12659,8 +11579,6 @@ static int32_t Script_HasSoulstone(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 85011863 manual
-// OFFSET: 0x0051ADD0
 static int32_t Script_UseSoulstone(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -12690,8 +11608,6 @@ static int32_t Script_UseSoulstone(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 419661cb manual
-// OFFSET: 0x0051B050
 static int32_t Script_ConfirmSummon(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -12714,8 +11630,6 @@ static int32_t Script_ConfirmSummon(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a1b14380 manual
-// OFFSET: 0x0051B240
 static int32_t Script_CheckInteractDistance(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: CheckInteractDistance(\"unit\", distIndex)");
@@ -12741,8 +11655,6 @@ static int32_t Script_CheckInteractDistance(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 07946c65 manual
-// OFFSET: 0x0051B6A0
 static int32_t Script_AcceptXPLoss(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -12753,8 +11665,6 @@ static int32_t Script_AcceptXPLoss(lua_State* L) {
     return 0;
 }
 
-// VERIFY: cab30f22 manual
-// OFFSET: 0x0051BDD0
 static int32_t Script_DropItemOnUnit(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: DropItemOnUnit(\"unit\")");
@@ -12778,7 +11688,7 @@ static int32_t Script_DropItemOnUnit(lua_State* L) {
         CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
         if (unit->IsActivePlayer()) {
-            STORM_ASSERT_FATAL(player); // 3.0: "player"
+            STORM_ASSERT_FATAL(player);
 
             player->AutoEquipCursorItem(0);
         } else if (player && player->CanCooperate(unit)) {
@@ -12797,8 +11707,6 @@ static int32_t Script_DropItemOnUnit(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4d251062 manual
-// OFFSET: 0x0051BF50
 static int32_t Script_ConfirmTalentWipe(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -12809,8 +11717,6 @@ static int32_t Script_ConfirmTalentWipe(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0e25a655 manual
-// OFFSET: 0x0051BF90
 static int32_t Script_ConfirmBinder(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -12821,8 +11727,6 @@ static int32_t Script_ConfirmBinder(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4cd0c782 manual
-// OFFSET: 0x0051C0B0
 static int32_t Script_ShowHelm(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -12839,8 +11743,6 @@ static int32_t Script_ShowHelm(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 35a04815 manual
-// OFFSET: 0x0051C100
 static int32_t Script_ShowCloak(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -12857,8 +11759,6 @@ static int32_t Script_ShowCloak(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 690dd681 manual
-// OFFSET: 0x0051C150
 static int32_t Script_GetItemGem(lua_State* L) {
     int32_t enchantId = 0;
 
@@ -12917,8 +11817,6 @@ static int32_t Script_GetItemGem(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 4ed18199 manual
-// OFFSET: 0x0051C2E0
 static int32_t Script_GetItemCount(lua_State* L) {
     int32_t includeBank = StringToBOOL(L, 2, 0);
     int32_t includeCharges = StringToBOOL(L, 3, 0);
@@ -12976,8 +11874,6 @@ static int32_t Script_GetItemCount(lua_State* L) {
     return 1;
 }
 
-// VERIFY: dab459ea manual
-// OFFSET: 0x0051C450
 static int32_t Script_IsUsableItem(lua_State* L) {
     int32_t itemId = 0;
 
@@ -13051,16 +11947,12 @@ static int32_t Script_IsUsableItem(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 35e2d9c5 auto
-// OFFSET: 0x005176F0
 BOOL CanEquipInSlotCallback(const CGItem_C* item, void* param) {
     WOWGUID none = WOWGUID();
     ItemStats_C* stats = g_itemDBCache.GetRecord(item->m_obj->m_entryID, none, nullptr, nullptr, false);
     return stats && static_cast<int32_t>(stats->m_inventoryType) == *static_cast<int32_t*>(param);
 }
 
-// VERIFY: 50448300 manual
-// OFFSET: 0x00517740
 int32_t FindItemClassTypeCallback(const CGItem_C* item, void* param) {
     const char* type = static_cast<const char*>(param);
     WOWGUID none = WOWGUID();
@@ -13105,8 +11997,6 @@ int32_t FindItemClassTypeCallback(const CGItem_C* item, void* param) {
     return 0;
 }
 
-// VERIFY: 6832b443 manual
-// OFFSET: 0x0051C690
 static int32_t Script_IsEquippedItem(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -13129,8 +12019,6 @@ static int32_t Script_IsEquippedItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 356b32c8 auto
-// OFFSET: 0x0051C740
 static int32_t Script_IsEquippedItemType(lua_State* L) {
     const char* type = lua_tolstring(L, 1, nullptr);
 
@@ -13171,8 +12059,6 @@ static int32_t Script_IsEquippedItemType(lua_State* L) {
     return 1;
 }
 
-// VERIFY: aded2148 manual
-// OFFSET: 0x0051C870
 static int32_t Script_ItemHasRange(lua_State* L) {
     int32_t itemId = 0;
 
@@ -13203,8 +12089,6 @@ static int32_t Script_ItemHasRange(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e5d340e5 manual
-// OFFSET: 0x0051C9C0
 static int32_t Script_IsItemInRange(lua_State* L) {
     int32_t itemId = 0;
 
@@ -13236,8 +12120,6 @@ static int32_t Script_IsItemInRange(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6d6ce396 manual
-// OFFSET: 0x0051CD00
 static int32_t Script_UseItemByName(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -13262,8 +12144,6 @@ static int32_t Script_UseItemByName(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 01569489 manual
-// OFFSET: 0x0051CDB0
 static int32_t Script_EquipItemByName(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -13357,8 +12237,6 @@ static int32_t Script_EquipItemByName(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 27a04bf5 manual
-// OFFSET: 0x0051D0B0
 static int32_t Script_StopAttack(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -13369,8 +12247,6 @@ static int32_t Script_StopAttack(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0930b5b7 manual
-// OFFSET: 0x0051D170
 static int32_t Script_Dismount(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -13381,8 +12257,6 @@ static int32_t Script_Dismount(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a24c6052 manual
-// OFFSET: 0x0051D230
 static int32_t Script_CanGrantLevel(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     WOWGUID guid = GetGuidByKeyword(lua_tolstring(L, 1, nullptr));
@@ -13396,8 +12270,6 @@ static int32_t Script_CanGrantLevel(lua_State* L) {
     return 1;
 }
 
-// VERIFY: cbb4f9f3 manual
-// OFFSET: 0x0051D2B0
 static int32_t Script_CanSummonFriend(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     WOWGUID guid = GetGuidByKeyword(lua_tolstring(L, 1, nullptr));
@@ -13411,15 +12283,11 @@ static int32_t Script_CanSummonFriend(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e80fbb0d auto
-// OFFSET: 0x0051D590
 static int32_t Script_GameMovieFinished(lua_State* L) {
     CGGameUI::StopMovie();
     return 0;
 }
 
-// VERIFY: f280f677 auto
-// OFFSET: 0x005222E0
 static int32_t Script_ReloadUI(lua_State* L) {
     if (lua_tainted && CGGameUI::m_simpleTop && !CGGameUI::m_simpleTop->unused_1250) {
         CGGameUI::ShowBlockedActionFeedback(nullptr, BLOCKED_ACTION_BLOCKED);
@@ -13430,8 +12298,6 @@ static int32_t Script_ReloadUI(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e3dc4253 manual
-// OFFSET: 0x00522320
 static int32_t Script_DeleteCursorItem(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -13473,8 +12339,6 @@ static int32_t Script_DeleteCursorItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1a059359 manual
-// OFFSET: 0x005224C0
 static int32_t Script_FollowUnit(lua_State* L) {
     const char* name = lua_tolstring(L, 1, nullptr);
     WOWGUID guid = CGGameUI::ClosestObjectMatch(name, TYPE_PLAYER, UNIT_TARGET_FRIEND, StringToBOOL(L, 2, 0), FLT_MAX, 0);
@@ -13505,16 +12369,12 @@ static int32_t Script_FollowUnit(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 366c1156 auto
-// OFFSET: 0x005225E0
 static int32_t Script_ClearFocus(lua_State* L) {
     WOWGUID guid = WOWGUID();
     CGGameUI::SetFocusTarget(guid);
     return 0;
 }
 
-// VERIFY: a4660e2b auto
-// OFFSET: 0x00522600
 static int32_t Script_InitiateTrade(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: InitiateTrade(\"unit\")");
@@ -13553,8 +12413,6 @@ static int32_t Script_InitiateTrade(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 945d5573 manual
-// OFFSET: 0x00522710
 static int32_t Script_CanInspect(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: CanInspect(unit [, showError])");
@@ -13594,8 +12452,6 @@ static int32_t Script_CanInspect(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 643ec510 manual
-// OFFSET: 0x00522870
 static int32_t Script_NotifyInspect(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: NotifyInspect(unit)");
@@ -13617,8 +12473,6 @@ static int32_t Script_NotifyInspect(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d3b8f784 auto
-// OFFSET: 0x00522980
 static int32_t Script_PickupPlayerMoney(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: PickupPlayerMoney(amount)");
@@ -13638,14 +12492,10 @@ static int32_t Script_PickupPlayerMoney(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACC600
 static int32_t s_setTitleCount = 10;
 
-// STATIC: 0x00BD0CB8
 static float s_setTitleTime;
 
-// VERIFY: 33bd568d manual
-// OFFSET: 0x00522E30
 static int32_t Script_SetCurrentTitle(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetCurrentTitle(titleMaskID)");
@@ -13684,22 +12534,16 @@ static int32_t Script_SetCurrentTitle(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bfb4760c auto
-// OFFSET: 0x00522F70
 static int32_t Script_BindEnchant(lua_State* L) {
     CGGameUI::CastItemSpell(CGGameUI::m_lastItemSpellTarget, 1);
     return 0;
 }
 
-// VERIFY: d9d9fded auto
-// OFFSET: 0x00522FA0
 static int32_t Script_CancelAreaSpiritHeal(lua_State* L) {
     CGGameUI::CastSpiritHealSpell();
     return 0;
 }
 
-// VERIFY: a8811188 manual
-// OFFSET: 0x00522FB0
 static int32_t Script_PickupItem(lua_State* L) {
     int32_t itemId = 0;
 
@@ -13715,8 +12559,6 @@ static int32_t Script_PickupItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 530f95b1 manual
-// OFFSET: 0x00523090
 static int32_t Script_StartAttack(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     BOOL hasTarget = 0;
@@ -13743,8 +12585,6 @@ static int32_t Script_StartAttack(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f467e068 manual
-// OFFSET: 0x00523160
 static int32_t Script_GrantLevel(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     WOWGUID guid = GetGuidByKeyword(lua_tolstring(L, 1, nullptr));
@@ -13765,8 +12605,6 @@ static int32_t Script_GrantLevel(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bd8e1d89 auto
-// OFFSET: 0x00523210
 static void SummonFriendErrorCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -13780,8 +12618,6 @@ static void SummonFriendErrorCallback(int32_t id, const WOWGUID& guid, void* par
     }
 }
 
-// VERIFY: e5bdfb39 manual
-// OFFSET: 0x00523260
 static int32_t Script_SummonFriend(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     WOWGUID guid = GetGuidByKeyword(lua_tolstring(L, 1, nullptr));
@@ -13819,15 +12655,11 @@ static int32_t Script_SummonFriend(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 336995ce auto
-// OFFSET: 0x00523360
 static int32_t Script_AcceptLevelGrant(lua_State* L) {
     CGGameUI::AcceptLevelGrant();
     return 0;
 }
 
-// VERIFY: 81c40723 auto
-// OFFSET: 0x00523370
 static int32_t Script_EndRefund(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         return 0;
@@ -13847,8 +12679,6 @@ static int32_t Script_EndRefund(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1fe4019a auto
-// OFFSET: 0x005233D0
 static int32_t Script_EndBoundTradeable(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: EndBoundTradeable(\"type\")");
@@ -13875,16 +12705,12 @@ static int32_t Script_EndBoundTradeable(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e1888672 manual
-// OFFSET: 0x005259E0
 static void TargetIfValid(const WOWGUID& guid) {
     if (ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__) || CGPartyInfo::IsMemberOrPet(guid) || CGRaidInfo::IsPlayerOrPetInRaid(guid)) {
         CGGameUI::Target(guid);
     }
 }
 
-// VERIFY: d99aad91 auto
-// OFFSET: 0x00525A30
 static int32_t Script_TargetUnit(lua_State* L) {
     const char* name = lua_tolstring(L, 1, nullptr);
     int32_t exact = StringToBOOL(L, 2, 0);
@@ -13897,8 +12723,6 @@ static int32_t Script_TargetUnit(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a9d8ce70 manual
-// OFFSET: 0x00525C30
 static int32_t Script_TargetDirectionEnemy(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: TargetDirectionEnemy(facing)");
@@ -13915,8 +12739,6 @@ static int32_t Script_TargetDirectionEnemy(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 38ff157a manual
-// OFFSET: 0x00525CD0
 static int32_t Script_TargetDirectionFriend(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: TargetDirectionFriend(facing)");
@@ -13933,8 +12755,6 @@ static int32_t Script_TargetDirectionFriend(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 32ad6284 manual
-// OFFSET: 0x00525D70
 static int32_t Script_TargetLastTarget(lua_State* L) {
     if (CGGameUI::m_lastTarget) {
         TargetIfValid(CGGameUI::m_lastTarget);
@@ -13946,22 +12766,16 @@ static int32_t Script_TargetLastTarget(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 59fcfe50 manual
-// OFFSET: 0x00525DF0
 static int32_t Script_TargetLastEnemy(lua_State* L) {
     TargetIfValid(CGGameUI::m_lastEnemyTarget);
     return 0;
 }
 
-// VERIFY: a06467c2 manual
-// OFFSET: 0x00525E50
 static int32_t Script_TargetLastFriend(lua_State* L) {
     TargetIfValid(CGGameUI::m_lastFriendTarget);
     return 0;
 }
 
-// VERIFY: 1eba8f45 manual
-// OFFSET: 0x00525EB0
 static int32_t Script_AssistUnit(lua_State* L) {
     const char* name = lua_tolstring(L, 1, nullptr);
     int32_t exact = StringToBOOL(L, 2, 0);
@@ -13995,8 +12809,6 @@ static int32_t Script_AssistUnit(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 818e9713 manual
-// OFFSET: 0x00526050
 static int32_t Script_SetDungeonDifficulty(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetDungeonDifficulty(difficulty)");
@@ -14030,8 +12842,6 @@ static int32_t Script_SetDungeonDifficulty(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c4c81cc7 manual
-// OFFSET: 0x005261A0
 static int32_t Script_SetRaidDifficulty(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetRaidDifficulty(difficulty)");
@@ -14059,15 +12869,11 @@ static int32_t Script_SetRaidDifficulty(lua_State* L) {
     return 0;
 }
 
-// VERIFY: acea3d3f auto
-// OFFSET: 0x005262D0
 static int32_t Script_AcceptAreaSpiritHeal(lua_State* L) {
     CGGameUI::AcceptAreaSpiritHeal();
     return 0;
 }
 
-// VERIFY: 1959aa5f auto
-// OFFSET: 0x00527F00
 static int32_t Script_InteractUnit(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: InteractUnit(unitToken[, exactMatch])");
@@ -14097,8 +12903,6 @@ static int32_t Script_InteractUnit(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 18a1aa02 auto
-// OFFSET: 0x008E5250
 static int32_t Script_GetDebugStats(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -14107,8 +12911,6 @@ static int32_t Script_GetDebugStats(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2d906ed2 auto
-// OFFSET: 0x008E5250
 static int32_t Script_GetExtendedItemInfo(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: appears debug-only (inferred from the name and the return-0 stub in the 3.3.5 release build).
@@ -14117,8 +12919,6 @@ static int32_t Script_GetExtendedItemInfo(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a2a81f16 auto
-// OFFSET: 0x008E5250
 static int32_t Script_ResetPerformanceValues(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -14128,8 +12928,6 @@ static int32_t Script_ResetPerformanceValues(lua_State* L) {
     return 0;
 }
 
-// VERIFY: fd2073f6 auto
-// OFFSET: 0x008E5250
 static int32_t Script_ToggleCollision(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -14138,8 +12936,6 @@ static int32_t Script_ToggleCollision(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 6257dd9e auto
-// OFFSET: 0x008E5250
 static int32_t Script_ToggleCollisionDisplay(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -14149,8 +12945,6 @@ static int32_t Script_ToggleCollisionDisplay(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b21b6e35 auto
-// OFFSET: 0x008E5250
 static int32_t Script_TogglePerformanceDisplay(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -14160,8 +12954,6 @@ static int32_t Script_TogglePerformanceDisplay(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8b4eb514 auto
-// OFFSET: 0x008E5250
 static int32_t Script_TogglePerformancePause(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -14170,8 +12962,6 @@ static int32_t Script_TogglePerformancePause(lua_State* L) {
     return 0;
 }
 
-// VERIFY: cfd0fad1 auto
-// OFFSET: 0x008E5250
 static int32_t Script_TogglePerformanceValues(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -14181,8 +12971,6 @@ static int32_t Script_TogglePerformanceValues(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f89e457c auto
-// OFFSET: 0x008E5250
 static int32_t Script_TogglePlayerBounds(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -14192,8 +12980,6 @@ static int32_t Script_TogglePlayerBounds(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e0ce0afb auto
-// OFFSET: 0x008E5250
 static int32_t Script_TogglePortals(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -14203,8 +12989,6 @@ static int32_t Script_TogglePortals(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b6b7441a auto
-// OFFSET: 0x008E5250
 static int32_t Script_ToggleTris(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -14214,7 +12998,6 @@ static int32_t Script_ToggleTris(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00AC80B0
 static FrameScript_Method s_ScriptFunctions[] = {
     { "FrameXML_Debug", &Script_FrameXML_Debug },
     { "GetBuildInfo", &Script_GetBuildInfo },
@@ -14528,8 +13311,6 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "SetAllowLowLevelRaid", &Script_SetAllowLowLevelRaid },
 };
 
-// VERIFY: 2d4b8add manual
-// OFFSET: 0x005120E0
 void LoadScriptFunctions() {
     RegisterSimpleFrameScriptMethods();
     CGTooltip::CreateScriptMetaTable();
@@ -14610,8 +13391,6 @@ void LoadScriptFunctions() {
     BattlenetUI_RegisterScriptFunctions();
 }
 
-// VERIFY: ce499890 manual
-// OFFSET: 0x00512280
 void UnloadScriptFunctions() {
     UnregisterSimpleFrameScriptMethods();
     CGTooltip::DestroyScriptMetaTable();
@@ -14692,287 +13471,192 @@ void UnloadScriptFunctions() {
     BattlenetUI_UnregisterScriptFunctions();
 }
 
-// STATIC: 0x00BD0794
 HSLOG s_taintLog;
 
-// STATIC: 0x00BD08E4
 CVar* g_taintLogCVar;
 
-// STATIC: 0x00BD08E8
 CVar* g_scriptErrorsCVar;
 
-// STATIC: 0x00BD08EC
 CVar* g_scriptProfileCVar;
 
-// STATIC: 0x00BD08F0
 CVar* g_deselectOnClickCVar;
 
-// STATIC: 0x00BD08F4
 CVar* g_cvAutoInteract;
 
-// STATIC: 0x00BD08F8
 CVar* g_autoStandCVar;
 
-// STATIC: 0x00BD08FC
 CVar* g_autoDismountCVar;
 
-// STATIC: 0x00BD0900
 CVar* g_autoDismountFlyingCVar;
 
-// STATIC: 0x00BD0904
 CVar* g_autoUnshiftCVar;
 
-// STATIC: 0x00BD0908
 CVar* g_autoClearAFKCVar;
 
-// STATIC: 0x00BD090C
 CVar* g_blockTradesCVar;
 
-// STATIC: 0x00BD0910
 CVar* g_lootUnderMouseCVar;
 
-// STATIC: 0x00BD0914
 CVar* g_autoLootDefaultCVar;
 
-// STATIC: 0x00BD0918
 CVar* g_assistAttackCVar;
 
-// STATIC: 0x00BD091C
 CVar* s_cvAutoRangedCombat;
 
-// STATIC: 0x00BD0920
 CVar* g_autoSelfCastCVar;
 
-// STATIC: 0x00BD0924
 CVar* g_stopAutoAttackOnTargetChangeCVar;
 
-// STATIC: 0x00BD0928
 CVar* g_showTargetOfTargetCVar;
 
-// STATIC: 0x00BD092C
 CVar* g_targetOfTargetModeCVar;
 
-// STATIC: 0x00BD0930
 CVar* g_showTargetCastbarCVar;
 
-// STATIC: 0x00BD0934
 CVar* g_showVKeyCastbarCVar;
 
-// STATIC: 0x00BD0938
 CVar* g_buffDurationsCVar;
 
-// STATIC: 0x00BD093C
 CVar* g_rotateMinimapCVar;
 
-// STATIC: 0x00BD0940
 CVar* g_minimapZoomCVar;
 
-// STATIC: 0x00BD0944
 CVar* g_minimapInsideZoomCVar;
 
-// STATIC: 0x00BD0948
 CVar* g_minimapPortalMaxCVar;
 
-// STATIC: 0x00BD094C
 CVar* g_screenEdgeFlashCVar;
 
-// STATIC: 0x00BD0950
 CVar* g_showLootSpamCVar;
 
-// STATIC: 0x00BD0954
 CVar* g_displayFreeBagSlotsCVar;
 
-// STATIC: 0x00BD0958
 CVar* g_displayWorldPVPObjectivesCVar;
 
-// STATIC: 0x00BD095C
 CVar* g_profanityFilterCVar;
 
-// STATIC: 0x00BD0960
 CVar* g_spamFilterCVar;
 
-// STATIC: 0x00BD0964
 CVar* g_chatBubblesCVar;
 
-// STATIC: 0x00BD0968
 CVar* g_chatBubblesPartyCVar;
 
-// STATIC: 0x00BD096C
 CVar* g_removeChatDelayCVar;
 
-// STATIC: 0x00BD0970
 CVar* g_guildShowOfflineCVar;
 
-// STATIC: 0x00BD0974
 CVar* g_guildMemberNotifyCVar;
 
-// STATIC: 0x00BD0978
 CVar* g_guildRecruitmentChannelCVar;
 
-// STATIC: 0x00BD097C
 CVar* g_secureAbilityToggleCVar;
 
-// STATIC: 0x00BD0980
 CVar* g_combatDamageCVar;
 
-// STATIC: 0x00BD0984
 CVar* s_cvCombatLogPeriodicSpells;
 
-// STATIC: 0x00BD0988
 CVar* g_petMeleeDamageCVar;
 
-// STATIC: 0x00BD098C
 CVar* g_petSpellDamageCVar;
 
-// STATIC: 0x00BD0990
 CVar* g_combatHealingCVar;
 
-// STATIC: 0x00BD0998
 CVar* s_cvCalendarShowWeeklyHolidays;
 
-// STATIC: 0x00BD099C
 CVar* s_cvCalendarShowDarkmoon;
 
-// STATIC: 0x00BD09A0
 CVar* s_cvCalendarShowBattlegrounds;
 
-// STATIC: 0x00BD09A4
 CVar* s_cvCalendarShowLockouts;
 
-// STATIC: 0x00BD09A8
 CVar* s_cvCalendarShowResets;
 
-// STATIC: 0x00BD09AC
 CVar* unk_BD09AC;
 
-// STATIC: 0x00BD09B0
 CVar* g_useUiScaleCVar;
 
-// STATIC: 0x00BD09B4
 CVar* g_uiScaleCVar;
 
-// STATIC: 0x00BD09B8
 CVar* g_nameplateShowEnemiesCVar;
 
-// STATIC: 0x00BD09BC
 CVar* g_nameplateShowEnemyPetsCVar;
 
-// STATIC: 0x00BD09C0
 CVar* g_nameplateShowEnemyGuardiansCVar;
 
-// STATIC: 0x00BD09C4
 CVar* g_nameplateShowEnemyTotemsCVar;
 
-// STATIC: 0x00BD09C8
 CVar* g_nameplateShowFriendsCVar;
 
-// STATIC: 0x00BD09CC
 CVar* g_nameplateShowFriendlyPetsCVar;
 
-// STATIC: 0x00BD09D0
 CVar* g_nameplateShowFriendlyGuardiansCVar;
 
-// STATIC: 0x00BD09D4
 CVar* g_nameplateShowFriendlyTotemsCVar;
 
-// STATIC: 0x00BD09D8
 CVar* s_cvNameplateAllowOverlap;
 
-// STATIC: 0x00BD09DC
 CVar* g_unitHighlightsCVar;
 
-// STATIC: 0x00BD09E0
 CVar* g_enablePVPNotifyAFKCVar;
 
-// STATIC: 0x00BD09E4
 CVar* g_serviceTypeFilterCVar;
 
-// STATIC: 0x00BD09E8
 CVar* g_autojoinPartyVoiceCVar;
 
-// STATIC: 0x00BD09EC
 CVar* g_autojoinBGVoiceCVar;
 
-// STATIC: 0x00BD09F0
 CVar* g_combatLogRetentionTimeCVar;
 
-// STATIC: 0x00BD09F4
 CVar* g_currencyTokensUnused1CVar;
 
-// STATIC: 0x00BD09F8
 CVar* g_currencyTokensUnused2CVar;
 
-// STATIC: 0x00BD09FC
 CVar* g_currencyTokensBackpack1CVar;
 
-// STATIC: 0x00BD0A00
 CVar* g_currencyTokensBackpack2CVar;
 
-// STATIC: 0x00BD0A04
 CVar* g_predictedHealthCVar;
 
-// STATIC: 0x00BD0A08
 CVar* g_predictedPowerCVar;
 
-// STATIC: 0x00BD0A0C
 CVar* g_threatWarningCVar;
 
-// STATIC: 0x00BD0A10
 CVar* g_threatWorldTextCVar;
 
-// STATIC: 0x00BD0A14
 CVar* s_cvThreatShowNumeric;
 
-// STATIC: 0x00BD0A18
 CVar* s_cvThreatPlaySounds;
 
-// STATIC: 0x00BD0A1C
 CVar* s_cvShowAllSpellRanks;
 
-// STATIC: 0x00BD0A20
 CVar* g_ShowClassColorInNameplateCVar;
 
-// STATIC: 0x00BD0A24
 CVar* g_previewTalentsCVar;
 
-// STATIC: 0x00BD0A28
 CVar* s_cvLfgSelectedRoles;
 
-// STATIC: 0x00BD0A2C
 CVar* s_cvLfdCollapsedHeaders;
 
-// STATIC: 0x00BD0A30
 CVar* s_cvLfdSelectedDungeons;
 
-// STATIC: 0x00BD0A34
 CVar* s_cvQuestLogCollapseFilter;
 
-// STATIC: 0x00BD0A38
 CVar* s_cvAutoFilledMultiCastSlots;
 
-// STATIC: 0x00BD0A3C
 CVar* g_questPOICVar;
 
-// STATIC: 0x00BD0A40
 CVar* g_trackerSortingCVar;
 
-// STATIC: 0x00BD0A44
 CVar* s_cvShowToastFriendRequest;
 
-// STATIC: 0x00BD0A48
 CVar* s_cvShowToastOnline;
 
-// STATIC: 0x00BD0A4C
 CVar* s_cvShowToastOffline;
 
-// STATIC: 0x00BD0A50
 CVar* s_cvShowToastBroadcast;
 
-// STATIC: 0x00BD0A54
 CVar* s_cvShowToastConversation;
 
-// VERIFY: 32517395 auto
-// OFFSET: 0x00512700
 bool AutoInteractStateChangedCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
 
@@ -14983,22 +13667,16 @@ bool AutoInteractStateChangedCallback(CVar* var, const char* oldValue, const cha
     return true;
 }
 
-// VERIFY: 17fa790f auto
-// OFFSET: 0x00512730
 bool GuildShowOfflineCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     CGGuildInfo::SetShowOffline(StringToBOOL(value));
     return true;
 }
 
-// VERIFY: 436e46c1 auto
-// OFFSET: 0x00512750
 bool CVarHandler_guildRecruitmentChannel(CVar* var, const char* oldValue, const char* value, void* arg) {
     CGChat::SetGuildRecruitmentMode(SStrToInt(value), 0);
     return true;
 }
 
-// VERIFY: 16ef0d16 auto
-// OFFSET: 0x00512770
 bool ShowClassColorInNameplateCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (!oldValue || SStrToInt(oldValue) != SStrToInt(value)) {
         CGUnit_C::NamePlateUpdateColor(true);
@@ -15007,8 +13685,6 @@ bool ShowClassColorInNameplateCallback(CVar* var, const char* oldValue, const ch
     return true;
 }
 
-// VERIFY: b50a1249 auto
-// OFFSET: 0x005127A0
 bool SetCalendarFilterCVarCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (CGGameUI::m_initialized) {
         CGCalendar::SetFilter(var, SStrToInt(value));
@@ -15017,8 +13693,6 @@ bool SetCalendarFilterCVarCallback(CVar* var, const char* oldValue, const char* 
     return true;
 }
 
-// VERIFY: c4f24286 auto
-// OFFSET: 0x005127D0
 bool CVarHandler_previewTalents(CVar* var, const char* oldValue, const char* value, void* arg) {
     int32_t spent = CGTalentInfo::SumPreviewPointsSpent(0);
     CGTalentInfo::RecalculatePreviewPoints(0);
@@ -15031,32 +13705,24 @@ bool CVarHandler_previewTalents(CVar* var, const char* oldValue, const char* val
     return true;
 }
 
-// VERIFY: 81db4ba2 auto
-// OFFSET: 0x00512830
 bool CVarHandler_autoCompleteResortNamesOnRecency(CVar* var, const char* oldValue, const char* value, void* arg) {
     CGAutoCompleteName::s_resortNamesOnRecency = SStrToInt(value) != 0;
     CGAutoCompleteName::ResortAll();
     return true;
 }
 
-// VERIFY: e7b82005 auto
-// OFFSET: 0x00512850
 bool CVarHandler_autoCompleteWhenEditingFromCenter(CVar* var, const char* oldValue, const char* value, void* arg) {
     CGAutoCompleteName::s_whenEditingFromCenter = SStrToInt(value) != 0;
     CGAutoCompleteName::ResortAll();
     return true;
 }
 
-// VERIFY: 501bae54 auto
-// OFFSET: 0x00512870
 bool CVarHandler_autoCompleteUseContext(CVar* var, const char* oldValue, const char* value, void* arg) {
     CGAutoCompleteName::s_useContext = SStrToInt(value) != 0;
     CGAutoCompleteName::ResortAll();
     return true;
 }
 
-// VERIFY: e7ca0f30 auto
-// OFFSET: 0x00518B60
 bool CVarHandler_uiScale(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (g_useUiScaleCVar && g_useUiScaleCVar->m_intValue) {
         float scale = SStrToFloat(value);
@@ -15071,8 +13737,6 @@ bool CVarHandler_uiScale(CVar* var, const char* oldValue, const char* value, voi
     return true;
 }
 
-// VERIFY: 0f4b01e7 auto
-// OFFSET: 0x00518BD0
 bool CGGameUI::UnitHighlightsCVarCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (CGGameUI::m_initialized) {
         CGGameUI::UpdateUnitHighlights();
@@ -15081,8 +13745,6 @@ bool CGGameUI::UnitHighlightsCVarCallback(CVar* var, const char* oldValue, const
     return true;
 }
 
-// VERIFY: f785f74f auto
-// OFFSET: 0x005237E0
 bool CVarHandler_useUiScale(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (SStrToInt(value)) {
         float scale = g_uiScaleCVar->m_floatValue;
@@ -15101,8 +13763,6 @@ bool CVarHandler_useUiScale(CVar* var, const char* oldValue, const char* value, 
     return true;
 }
 
-// VERIFY: ef98ea6d auto
-// OFFSET: 0x0052A930
 bool SetTaintLogCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (SStrToInt(value) > 0) {
         if (s_taintLog || SLogCreate("Logs\\taint.log", 0, &s_taintLog)) {
@@ -15115,15 +13775,11 @@ bool SetTaintLogCallback(CVar* var, const char* oldValue, const char* value, voi
     return true;
 }
 
-// VERIFY: acfaf284 auto
-// OFFSET: 0x0051D990
 bool CVarHandler_threatWarning(CVar* var, const char* oldValue, const char* value, void* arg) {
     CGGameUI::UpdateThreatWarningEnabled(SStrToInt(value));
     return true;
 }
 
-// VERIFY: 24146977 auto
-// OFFSET: 0x0051D9B0
 void CGGameUI::RegisterGameCVars() {
     g_deselectOnClickCVar = CVar::Register("deselectOnClick", "Clear the target when clicking on terrain", CVAR_ARCHIVE_SCOPE::CVAR_SCOPE_ACCOUNT, "1", nullptr, CATEGORY_GAME, false, nullptr, false);
     g_cvAutoInteract = CVar::Register("autoInteract", "Toggles auto-move to interact target", CVAR_ARCHIVE_SCOPE::CVAR_SCOPE_ACCOUNT, s_locale == LOCALE_ko_KR ? "1" : "0", AutoInteractStateChangedCallback, CATEGORY_GAME, false, nullptr, false);
@@ -15333,8 +13989,6 @@ void CGGameUI::RegisterGameCVars() {
     CVar::Register("dontShowEquipmentSetsOnItems", "Don't show which equipment sets an item is associated with", CVAR_ARCHIVE_SCOPE::CVAR_SCOPE_ACCOUNT, "0", nullptr, CATEGORY_GAME, false, nullptr, false);
 }
 
-// VERIFY: d0dc1b08 auto
-// OFFSET: 0x005238A0
 void CGGameUI::Initialize() {
     g_uiScaleCVar = CVar::Register("uiScale", "The current UI scale", CVAR_FLAGS::CVAR_NONE, "1.0", CVarHandler_uiScale, 4, false, nullptr, false);
     g_useUiScaleCVar = CVar::Register("useUiScale", "Whether or not the UI scale should be used", CVAR_FLAGS::CVAR_NONE, "0", CVarHandler_useUiScale, 4, false, nullptr, false);

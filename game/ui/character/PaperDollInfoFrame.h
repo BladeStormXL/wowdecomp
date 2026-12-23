@@ -15,12 +15,12 @@ class CGItem_C;
 class ItemStats_C;
 
 struct InspectArenaTeam {
-    /* 0000 */ uint32_t m_teamId;
-    /* 0004 */ uint32_t m_rating;
-    /* 0008 */ uint32_t m_weekGames;
-    /* 000C */ uint32_t m_weekWins;
-    /* 0010 */ uint32_t m_seasonGames;
-    /* 0014 */ uint32_t m_personalRating;
+    uint32_t m_teamId;
+    uint32_t m_rating;
+    uint32_t m_weekGames;
+    uint32_t m_weekWins;
+    uint32_t m_seasonGames;
+    uint32_t m_personalRating;
 };
 
 class CGCharacterInfo {

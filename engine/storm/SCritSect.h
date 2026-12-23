@@ -6,7 +6,7 @@
 
 class CCritSect {
     public:
-    /* 0000 */ CRITICAL_SECTION m_critsect;
+    CRITICAL_SECTION m_critsect;
 
     CCritSect();
     ~CCritSect();

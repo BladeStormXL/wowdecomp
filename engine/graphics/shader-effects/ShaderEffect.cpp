@@ -13,53 +13,36 @@
 #include "engine/math/CImVector.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x00D43008
 BOOL CShaderEffect::s_useAlphaRef;
 
-// STATIC: 0x00D4300C
 float CShaderEffect::s_fogMul;
 
-// STATIC: 0x00D43010
 uint32_t CShaderEffect::s_shadowValue;
 
-// STATIC: 0x00D43014
 uint32_t CShaderEffect::s_usePcfFiltering;
 
-// STATIC: 0x00D43018
 uint32_t CShaderEffect::s_localLightCount;
 
-// STATIC: 0x00D4301C
 int32_t CShaderEffect::s_lightEnabled;
 
-// STATIC: 0x00D43020
 BOOL CShaderEffect::s_enableShaders;
 
-// STATIC: 0x00D43024
 CShaderEffect* CShaderEffect::s_curEffect;
 
-// STATIC: 0x00D43028
 C3Vector CShaderEffect::s_sunDiffuse;
 
-// STATIC: 0x00D43034
 C3Vector CShaderEffect::s_sunAmbient;
 
-// STATIC: 0x00D43040
 C3Vector CShaderEffect::s_sunDir;
 
-// STATIC: 0x00D4304C
 C3Vector CShaderEffect::s_sunSpec;
 
-// STATIC: 0x00D43058
 C4Vector CShaderEffect::s_fogColorAlphaRef;
 
-// STATIC: 0x00D43068
 C4Vector CShaderEffect::s_fogParams;
 
-// STATIC: 0x00D43098
 LocalLights CShaderEffect::s_localLights;
 
-// VERIFY: 9049c785 manual
-// OFFSET: 0x008728C0
 void CShaderEffect::InitFixedFuncPass(const EGxTexOp* colorOps, const EGxTexOp* alphaOps, uint32_t count) {
     this->m_fixedFuncPassCount = count;
 
@@ -69,8 +52,6 @@ void CShaderEffect::InitFixedFuncPass(const EGxTexOp* colorOps, const EGxTexOp* 
     }
 }
 
-// VERIFY: be9bb4f7 manual
-// OFFSET: 0x00872900
 void CShaderEffect::ComputeLocalLights(LocalLights* localLights, uint32_t lightCount, CM2Light** lights, const C3Vector* origin) {
     uint32_t i = 0;
 
@@ -123,8 +104,6 @@ void CShaderEffect::ComputeLocalLights(LocalLights* localLights, uint32_t lightC
     }
 }
 
-// VERIFY: 3d4e9331 auto
-// OFFSET: 0x00872AD0
 void CShaderEffect::SetUsePcfFiltering(uint32_t usePcfFiltering) {
     if (usePcfFiltering) {
         CShaderEffect::s_usePcfFiltering = 1;
@@ -138,8 +117,6 @@ void CShaderEffect::SetUsePcfFiltering(uint32_t usePcfFiltering) {
     CShaderEffect::s_usePcfFiltering = 0;
 }
 
-// VERIFY: b3663650 manual
-// OFFSET: 0x00872B00
 void CShaderEffect::UpdateWorldViewMatrix() {
     if (!CShaderEffect::s_enableShaders) {
         return;
@@ -158,8 +135,6 @@ void CShaderEffect::UpdateWorldViewMatrix() {
     GxShaderConstantsSet(GxSh_Vertex, 31, reinterpret_cast<const float*>(&worldView), 4);
 }
 
-// VERIFY: 3063e016 auto
-// OFFSET: 0x00872C10
 void CShaderEffect::UpdateProjMatrix() {
     if (!CShaderEffect::s_enableShaders) {
         return;
@@ -172,8 +147,6 @@ void CShaderEffect::UpdateProjMatrix() {
     GxShaderConstantsSet(GxSh_Vertex, 2, reinterpret_cast<const float*>(&projection), 4);
 }
 
-// VERIFY: 326b299e auto
-// OFFSET: 0x00872CE0
 void CShaderEffect::InitShaderSystem(BOOL enableShaders, BOOL usePcfFiltering) {
     CShaderEffect::s_enableShaders = enableShaders;
     CShaderEffect::SetUsePcfFiltering(usePcfFiltering);
@@ -181,8 +154,6 @@ void CShaderEffect::InitShaderSystem(BOOL enableShaders, BOOL usePcfFiltering) {
     CShaderEffect::s_useAlphaRef = GxCaps().m_shaderAlphaRef;
 }
 
-// VERIFY: fd7f8aba manual
-// OFFSET: 0x00872D30
 void CShaderEffect::InitEffect(const char* vertexShader, const char* pixelShader) {
     memset(this->m_vertexShaders, 0, sizeof(this->m_vertexShaders));
     memset(this->m_pixelShaders, 0, sizeof(this->m_pixelShaders));
@@ -196,8 +167,6 @@ void CShaderEffect::InitEffect(const char* vertexShader, const char* pixelShader
     g_theGxDevicePtr->ShaderCreate(this->m_pixelShaders, GxSh_Pixel, "Shaders\\Pixel", pixelShader, sizeof(this->m_pixelShaders) / sizeof(this->m_pixelShaders[0]));
 }
 
-// VERIFY: 9b6a2325 manual
-// OFFSET: 0x00872DE0
 uint32_t CShaderEffect::SelectShadowShader() {
     if (!(CShaderEffect::s_fogColorAlphaRef.w > 0.0f) || (GxCaps().m_shaderAlphaRef && !CShaderEffect::s_shadowValue)) {
         return CShaderEffect::s_shadowValue + 4 * CShaderEffect::s_usePcfFiltering;
@@ -206,8 +175,6 @@ uint32_t CShaderEffect::SelectShadowShader() {
     return CShaderEffect::s_shadowValue + 4 * (CShaderEffect::s_usePcfFiltering + 2);
 }
 
-// VERIFY: ae00ba32 manual
-// OFFSET: 0x00872E40
 void CShaderEffect::SetGlobalLighting(CM2Light* light) {
     CShaderEffect::s_sunDir = light->m_dir;
     CShaderEffect::s_sunSpec = light->m_specColor;
@@ -239,8 +206,6 @@ void CShaderEffect::SetGlobalLighting(CM2Light* light) {
     }
 }
 
-// VERIFY: fd36fa66 manual
-// OFFSET: 0x00872F90
 void CShaderEffect::SetCurrent() {
     CShaderEffect::s_curEffect = this;
 
@@ -254,15 +219,13 @@ void CShaderEffect::SetCurrent() {
     }
 }
 
-// VERIFY: 0344992e manual
-// OFFSET: 0x00873060
 void CShaderEffect::SetShaders(uint32_t vsIndex, uint32_t psIndex) {
     BOOL useAlphaRef = 1;
 
     if (CShaderEffect::s_enableShaders) {
         STORM_ASSERT(s_curEffect);
-        STORM_ASSERT(vsIndex < VTX_SHADER_PERM_CNT); // 12213: "vsIndex >= 0 && vsIndex < VTX_SHADER_PERM_CNT"
-        STORM_ASSERT(psIndex < PIX_SHADER_PERM_CNT); // 12213: "psIndex >= 0 && psIndex < PIX_SHADER_PERM_CNT"
+        STORM_ASSERT(vsIndex < VTX_SHADER_PERM_CNT);
+        STORM_ASSERT(psIndex < PIX_SHADER_PERM_CNT);
         g_theGxDevicePtr->RsSet(GxRs_VertexShader, CShaderEffect::s_curEffect->m_vertexShaders[vsIndex]);
         g_theGxDevicePtr->RsSet(GxRs_PixelShader, CShaderEffect::s_curEffect->m_pixelShaders[psIndex]);
         useAlphaRef = (psIndex & 8) == 0;
@@ -283,8 +246,6 @@ void CShaderEffect::SetShaders(uint32_t vsIndex, uint32_t psIndex) {
     }
 }
 
-// VERIFY: f5c47bbc auto
-// OFFSET: 0x00873160
 void CShaderEffect::SetDefaultShaders(uint32_t lightCount) {
     if (!CShaderEffect::s_enableShaders) {
         return;
@@ -298,8 +259,6 @@ void CShaderEffect::SetDefaultShaders(uint32_t lightCount) {
     CShaderEffect::SetShaders(vertexPermute, CShaderEffect::SelectShadowShader());
 }
 
-// VERIFY: 71c6c864 manual
-// OFFSET: 0x008731C0
 void CShaderEffect::SetLightingEnabled(BOOL enabled) {
     CShaderEffect::s_lightEnabled = enabled;
 
@@ -308,8 +267,6 @@ void CShaderEffect::SetLightingEnabled(BOOL enabled) {
     }
 }
 
-// VERIFY: 26a9b9a3 manual
-// OFFSET: 0x00873210
 void CShaderEffect::SetFogParams(float start, float end, float density, const CImVector& color) {
     if (CShaderEffect::s_enableShaders) {
         CShaderEffect::s_fogColorAlphaRef.x = color.r * (1.0f / 255.0f);
@@ -334,8 +291,6 @@ void CShaderEffect::SetFogParams(float start, float end, float density, const CI
     GxRsSet(GxRs_FogColor, *reinterpret_cast<const int32_t*>(&color));
 }
 
-// VERIFY: af8a3952 manual
-// OFFSET: 0x00873390
 void CShaderEffect::SetFogEnabled(BOOL enabled) {
     if (enabled && g_theGxDevicePtr->MasterEnable(GxMasterEnable_Fog)) {
         if (CShaderEffect::s_enableShaders) {
@@ -358,8 +313,6 @@ void CShaderEffect::SetFogEnabled(BOOL enabled) {
     }
 }
 
-// VERIFY: c6b67cc5 manual
-// OFFSET: 0x00873480
 void CShaderEffect::SetTexMtx_Identity(uint32_t stage) {
     if (CShaderEffect::s_enableShaders) {
         float matrix[8] = { 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f };
@@ -372,8 +325,6 @@ void CShaderEffect::SetTexMtx_Identity(uint32_t stage) {
     GxRsSet(static_cast<EGxRenderState>(GxRs_TexGen0 + stage), GxTexGen_Disabled);
 }
 
-// VERIFY: ce1f9620 manual
-// OFFSET: 0x00873550
 void CShaderEffect::SetTexMtx_SphereMap(uint32_t stage) {
     if (CShaderEffect::s_enableShaders) {
         float matrix[8] = { 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f };
@@ -386,8 +337,6 @@ void CShaderEffect::SetTexMtx_SphereMap(uint32_t stage) {
     GxRsSet(static_cast<EGxRenderState>(GxRs_TexGen0 + stage), GxTexGen_SphereMap);
 }
 
-// VERIFY: d55e347c manual
-// OFFSET: 0x00873620
 void CShaderEffect::SetTexMtx(const C44Matrix& matrix, uint32_t stage) {
     if (CShaderEffect::s_enableShaders) {
         float constants[8] = { matrix.a0, matrix.b0, matrix.c0, matrix.d0, matrix.a1, matrix.b1, matrix.c1, matrix.d1 };
@@ -402,8 +351,6 @@ void CShaderEffect::SetTexMtx(const C44Matrix& matrix, uint32_t stage) {
     GxRsSet(static_cast<EGxRenderState>(GxRs_TexGen0 + stage), GxTexGen_Disabled);
 }
 
-// VERIFY: 571cb58b manual
-// OFFSET: 0x00873730
 void CShaderEffect::SetTexMtx_TexGen(EGxTexGen texGen, const C44Matrix& matrix, uint32_t stage) {
     STORM_ASSERT(texGen == GxTexGen_World);
 
@@ -437,8 +384,6 @@ void CShaderEffect::SetTexMtx_TexGen(EGxTexGen texGen, const C44Matrix& matrix, 
     GxRsSet(static_cast<EGxRenderState>(GxRs_TexGen0 + stage), GxTexGen_World);
 }
 
-// VERIFY: f365063d manual
-// OFFSET: 0x00873900
 void CShaderEffect::SetDiffuse(const C4Vector& color) {
     if (CShaderEffect::s_enableShaders) {
         GxShaderConstantsSet(GxSh_Vertex, 28, &color.x, 1);
@@ -459,8 +404,6 @@ void CShaderEffect::SetDiffuse(const C4Vector& color) {
     GxRsSet(GxRs_MatDiffuse, *reinterpret_cast<int32_t*>(&diffuse));
 }
 
-// VERIFY: d0cdacd9 manual
-// OFFSET: 0x00873A50
 void CShaderEffect::SetEmissive(const C4Vector& color) {
     if (CShaderEffect::s_enableShaders) {
         GxShaderConstantsSet(GxSh_Vertex, 29, &color.x, 1);
@@ -481,8 +424,6 @@ void CShaderEffect::SetEmissive(const C4Vector& color) {
     GxRsSet(GxRs_MatEmissive, *reinterpret_cast<int32_t*>(&emissive));
 }
 
-// VERIFY: 7e25358b manual
-// OFFSET: 0x00873BA0
 void CShaderEffect::SetAlphaRef(float alphaRef) {
     CShaderEffect::s_fogColorAlphaRef.w = alphaRef;
 
@@ -495,8 +436,6 @@ void CShaderEffect::SetAlphaRef(float alphaRef) {
     GxRsSet(GxRs_AlphaRef, static_cast<int32_t>(value));
 }
 
-// VERIFY: a90cae3f manual
-// OFFSET: 0x00873C20
 CShaderEffect::~CShaderEffect() {
     if (!CShaderEffect::s_enableShaders) {
         return;
@@ -519,8 +458,6 @@ CShaderEffect::~CShaderEffect() {
     }
 }
 
-// VERIFY: 17775013 manual
-// OFFSET: 0x00873CA0
 void CShaderEffect::SetLocalLighting(CM2Lighting* lighting, BOOL enabled, const C3Vector* origin) {
     CShaderEffect::s_lightEnabled = enabled;
 
@@ -590,20 +527,14 @@ void CShaderEffect::SetLocalLighting(CM2Lighting* lighting, BOOL enabled, const 
     CShadowCache::SetShadowMapGenericInterior(lighting->m_flags & CM2Lighting::INTERIOR);
 }
 
-// VERIFY: fd00dfa0 manual
-// OFFSET: 0x00873EE0
 void CShaderEffect::SetAlphaRefDefault() {
     float alphaRef = CGxDevice::s_alphaRef[g_theGxDevicePtr->m_appRenderStates[GxRs_BlendingMode].mValue.m_data.i[0]] * (1.0f / 255.0f);
     CShaderEffect::SetAlphaRef(alphaRef);
 }
 
-// VERIFY: 47270730 auto
-// OFFSET: 0x00873F30
 CShaderEffect::CShaderEffect() {
 }
 
-// VERIFY: f66fd164 auto
-// OFFSET: 0x007A8A60
 LocalLights::LocalLights() {
     for (uint32_t i = 0; i < 4; i++) {
         this->m_color[i].x = 0.0f;

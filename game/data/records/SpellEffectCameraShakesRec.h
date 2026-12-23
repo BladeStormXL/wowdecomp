@@ -9,8 +9,8 @@ class SFileImpl;
 
 class SpellEffectCameraShakesRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_CameraShake [3];
+    int32_t m_ID;
+    int32_t m_CameraShake [3];
 
     SpellEffectCameraShakesRec();
     ~SpellEffectCameraShakesRec();

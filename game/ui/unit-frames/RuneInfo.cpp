@@ -12,27 +12,19 @@
 #include "game/ui/abilities/SpellBookFrame.h"
 #include "game/ui/framework/Types.h"
 #include "engine/math/cmath.h"
-// STATIC: 0x00C24304
 int32_t CGRuneInfo::m_runes[MAX_RUNE_SLOTS];
 
-// STATIC: 0x00C24324
 int32_t CGRuneInfo::m_baseRunes[MAX_RUNE_SLOTS];
 
-// STATIC: 0x00C24344
 uint32_t CGRuneInfo::m_runeCooldowns[MAX_RUNE_SLOTS];
 
-// STATIC: 0x00C24364
 uint32_t CGRuneInfo::m_runeLastUsed[MAX_RUNE_SLOTS];
 
-// STATIC: 0x00C24384
 uint32_t CGRuneInfo::m_numRunes;
 
-// STATIC: 0x00C24388
 uint32_t CGRuneInfo::m_predictedRunes;
 
 
-// VERIFY: 6c8047e1 auto
-// OFFSET: 0x005EDEF0
 void CGRuneInfo::InitializeGame() {
     for (uint32_t i = 0; i < MAX_RUNE_SLOTS; i++) {
         CGRuneInfo::m_runeLastUsed[i] = 0;
@@ -58,8 +50,6 @@ void CGRuneInfo::InitializeGame() {
     CGRuneInfo::m_baseRunes[5] = RUNE_TYPE_FROST;
 }
 
-// VERIFY: 2b125080 manual
-// OFFSET: 0x005EDFC0
 bool CGRuneInfo::IsRuneIndexValid(int32_t index) {
     if (index > 7) {
         return false;
@@ -72,8 +62,6 @@ bool CGRuneInfo::IsRuneIndexValid(int32_t index) {
     return index < MAX_RUNE_SLOTS;
 }
 
-// VERIFY: afb005fb auto
-// OFFSET: 0x005EDFF0
 int32_t CGRuneInfo::GetRuneTypeByIndex(int32_t index, bool base) {
     if (base) {
         return CGRuneInfo::m_baseRunes[index];
@@ -82,8 +70,6 @@ int32_t CGRuneInfo::GetRuneTypeByIndex(int32_t index, bool base) {
     return CGRuneInfo::m_runes[index];
 }
 
-// VERIFY: e47d74df manual
-// OFFSET: 0x005EE1F0
 uint32_t CGRuneInfo::GetRuneRechargeTime(int32_t rune) {
     STORM_ASSERT(rune >= 0 && rune < 8);
 
@@ -94,8 +80,6 @@ uint32_t CGRuneInfo::GetRuneRechargeTime(int32_t rune) {
     return CGRuneInfo::m_runeCooldowns[rune];
 }
 
-// VERIFY: c02488c7 manual
-// OFFSET: 0x005EE3D0
 int32_t CGRuneInfo::CountPredictedRunesOfType(int32_t type) {
     if (!ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         return 0;
@@ -112,8 +96,6 @@ int32_t CGRuneInfo::CountPredictedRunesOfType(int32_t type) {
     return count;
 }
 
-// VERIFY: e0b2be36 manual
-// OFFSET: 0x005EE5B0
 bool CGRuneInfo::HasRunesForSpell(int32_t spellId, int32_t* needed) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -219,8 +201,6 @@ bool CGRuneInfo::HasRunesForSpell(int32_t spellId, int32_t* needed) {
     return false;
 }
 
-// VERIFY: f7ba20b6 manual
-// OFFSET: 0x005EE7E0
 bool CGRuneInfo::ComputeRuneSpellCooldown(const SpellRec* spell, uint32_t* cooldown) {
     if (!ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         return false;
@@ -309,21 +289,15 @@ bool CGRuneInfo::ComputeRuneSpellCooldown(const SpellRec* spell, uint32_t* coold
     return true;
 }
 
-// VERIFY: 31a366a2 auto
-// OFFSET: 0x005EEB70
 void CGRuneInfo::ShutdownGame() {
 }
 
-// VERIFY: 8a4f7690 auto
-// OFFSET: 0x005EDFA0
 void CGRuneInfo::SetRuneLastUsedTime(int32_t i, uint32_t time) {
     STORM_ASSERT(i >= 0 && i < 8);
 
     CGRuneInfo::m_runeLastUsed[i] = time;
 }
 
-// VERIFY: 89906422 manual
-// OFFSET: 0x005EE110
 uint32_t CGRuneInfo::GetRuneLastUsedTime(int32_t i) {
     STORM_ASSERT(i >= 0 && i < 8);
 
@@ -334,8 +308,6 @@ uint32_t CGRuneInfo::GetRuneLastUsedTime(int32_t i) {
     return CGRuneInfo::m_runeLastUsed[i];
 }
 
-// VERIFY: 0b8f3a32 manual
-// OFFSET: 0x005EE140
 void CGRuneInfo::ComputeRuneRechargeTime(int32_t rune, float progress) {
     STORM_ASSERT(rune >= 0 && rune < 8);
 
@@ -354,14 +326,11 @@ void CGRuneInfo::ComputeRuneRechargeTime(int32_t rune, float progress) {
     }
 }
 
-// INLINED
 void CGRuneInfo::SetRuneRechargeTime(int32_t rune, uint32_t time) {
     STORM_ASSERT(rune >= 0 && rune < 8);
     CGRuneInfo::m_runeCooldowns[rune] = time;
 }
 
-// VERIFY: 4de899c0 auto
-// OFFSET: 0x005EE020
 void CGRuneInfo::ConvertRune(uint8_t index, uint8_t type) {
     STORM_ASSERT(IsRuneIndexValid(index));
 
@@ -375,8 +344,6 @@ void CGRuneInfo::ConvertRune(uint8_t index, uint8_t type) {
     CGSpellBook::UpdateUsable();
 }
 
-// VERIFY: c2cf4661 manual
-// OFFSET: 0x005EE240
 void CGRuneInfo::SetPredictedRunes(uint8_t available, uint8_t used, const uint8_t* cooldowns) {
     if (!ClntObjMgrGetActivePlayerObj()) {
         return;
@@ -413,8 +380,6 @@ void CGRuneInfo::SetPredictedRunes(uint8_t available, uint8_t used, const uint8_
     CGSpellBook::UpdateUsable();
 }
 
-// VERIFY: ff3c5eda auto
-// OFFSET: 0x005EE440
 void CGRuneInfo::ResyncRunes(CDataStore* msg) {
     STORM_ASSERT(msg);
 
@@ -452,8 +417,6 @@ void CGRuneInfo::ResyncRunes(CDataStore* msg) {
     }
 }
 
-// VERIFY: a086b4eb auto
-// OFFSET: 0x005EE520
 void CGRuneInfo::AddRunePower(CDataStore* msg) {
     uint32_t runes;
     msg->Get(runes);
@@ -469,7 +432,5 @@ void CGRuneInfo::AddRunePower(CDataStore* msg) {
     FrameScript_SignalEvent(SCRIPT_EVENT_ACTIONBAR_UPDATE_COOLDOWN, nullptr);
 }
 
-// VERIFY: 59e48eda auto
-// OFFSET: 0x005EEB70
 void CGRuneInfo::LeaveWorld() {
 }

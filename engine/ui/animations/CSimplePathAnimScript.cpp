@@ -12,8 +12,6 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// VERIFY: 572f3afe auto
-// OFFSET: 0x004A6C10
 static int32_t Script_SetCurve(lua_State* L) {
     CSimplePathAnim* path = static_cast<CSimplePathAnim*>(FrameScript_GetObjectThis(L, CSimplePathAnim::GetObjectType()));
 
@@ -35,16 +33,12 @@ static int32_t Script_SetCurve(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5b70adcb manual
-// OFFSET: 0x004A6CD0
 static int32_t Script_GetCurve(lua_State* L) {
     CSimplePathAnim* path = static_cast<CSimplePathAnim*>(FrameScript_GetObjectThis(L, CSimplePathAnim::GetObjectType()));
     lua_pushstring(L, CurveTypeToString(static_cast<SimpleAnimCurveType>(path->m_curve)));
     return 1;
 }
 
-// VERIFY: 5ed6df17 manual
-// OFFSET: 0x004A6D20
 static int32_t Script_GetMaxOrder(lua_State* L) {
     CSimplePathAnim* path = static_cast<CSimplePathAnim*>(FrameScript_GetObjectThis(L, CSimplePathAnim::GetObjectType()));
     int32_t order = path->GetMaxControlPointOrder() + 1;
@@ -52,8 +46,6 @@ static int32_t Script_GetMaxOrder(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 164f44e2 auto
-// OFFSET: 0x004A79D0
 static int32_t Script_GetControlPoints(lua_State* L) {
     CSimplePathAnim* path = static_cast<CSimplePathAnim*>(FrameScript_GetObjectThis(L, CSimplePathAnim::GetObjectType()));
     uint32_t count = path->m_sortedPoints.Count();
@@ -77,8 +69,6 @@ static int32_t Script_GetControlPoints(lua_State* L) {
     return count;
 }
 
-// VERIFY: 51d8de97 manual
-// OFFSET: 0x004A7BF0
 static int32_t Script_CreateControlPoint(lua_State* L) {
     XMLNode* inheritNode = nullptr;
     CSimplePathAnim* path = static_cast<CSimplePathAnim*>(FrameScript_GetObjectThis(L, CSimplePathAnim::GetObjectType()));
@@ -139,20 +129,15 @@ static int32_t Script_CreateControlPoint(lua_State* L) {
     return 1;
 }
 
-// VERIFY: fe85cabc auto
-// OFFSET: 0x004A6D80
 void CSimplePathAnim::CreateScriptMetaTable() {
     CSimplePathAnim::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimplePathAnim::RegisterScriptMethods);
 }
 
-// VERIFY: edb69ae2 auto
-// OFFSET: 0x004A4E20
 void CSimplePathAnim::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimplePathAnim::s_metatable);
     CSimplePathAnim::s_metatable = LUA_NOREF;
 }
 
-// STATIC: 0x00AC1A74
 static FrameScript_Method s_ScriptMethods[] = {
     { "SetCurve", &Script_SetCurve },
     { "GetCurve", &Script_GetCurve },
@@ -161,8 +146,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "GetMaxOrder", &Script_GetMaxOrder },
 };
 
-// VERIFY: 71140725 manual
-// OFFSET: 0x004A4DF0
 void CSimplePathAnim::RegisterScriptMethods(lua_State* L) {
     CSimpleAnim::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

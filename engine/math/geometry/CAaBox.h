@@ -13,8 +13,8 @@ class CAaBox {
     static CAaBox Bounding(const C3Vector* points, uint32_t count);
     static CAaBox Transform(const CAaBox& box, const C44Matrix& m);
 
-    /* 0000 */ C3Vector b;
-    /* 000C */ C3Vector t;
+    C3Vector b;
+    C3Vector t;
 
     CAaBox() = default;
     CAaBox(const C3Vector& b, const C3Vector& t);
@@ -37,7 +37,6 @@ class CAaBox {
 
 CAaBox operator|(const CAaBox& l, const CAaBox& r);
 
-// OFFSET: 0x0078F370
 // The six comparisons at once: which one fails cannot be guessed.
 inline bool CAaBox::Intersects(const CAaBox& box) const {
     static_assert(offsetof(CAaBox, t) == 3 * sizeof(float));

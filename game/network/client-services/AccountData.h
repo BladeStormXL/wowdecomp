@@ -25,21 +25,21 @@ enum ACCOUNT_DATA_TYPE : int32_t {
 typedef void (*ACCOUNTDATALOADFUNC)(HOSFILE localFile, HOSFILE cacheFile, void* param);
 
 struct AccountDataInfo {
-    /* 0000 */ bool initialized;
-    /* 0001 */ bool accountWide;
-    /* 0004 */ const char* localFile;
-    /* 0008 */ const char* cacheFile;
-    /* 000C */ const char* oldFile;
-    /* 0010 */ const char* cvarName;
-    /* 0014 */ bool localOnly;
-    /* 0015 */ bool downloading;
-    /* 0018 */ ACCOUNTDATALOADFUNC loadFunc;
-    /* 001C */ void* loadParam;
-    /* 0020 */ uint32_t saveTimer;
-    /* 0024 */ uint8_t md5[16];
-    /* 0034 */ bool changed;
-    /* 0038 */ int32_t time;
-    /* 003C */ int32_t serverTime;
+    bool initialized;
+    bool accountWide;
+    const char* localFile;
+    const char* cacheFile;
+    const char* oldFile;
+    const char* cvarName;
+    bool localOnly;
+    bool downloading;
+    ACCOUNTDATALOADFUNC loadFunc;
+    void* loadParam;
+    uint32_t saveTimer;
+    uint8_t md5[16];
+    bool changed;
+    int32_t time;
+    int32_t serverTime;
 };
 
 extern CVar* s_cvSynchronizeSettings;

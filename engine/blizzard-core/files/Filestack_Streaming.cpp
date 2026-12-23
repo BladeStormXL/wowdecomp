@@ -16,7 +16,6 @@
 #include "engine/blizzard-core/text/String.h"
 #include "engine/blizzard-core/text/Unicode.h"
 
-// STATIC: 0x00AB9240
 Blizzard::File::Filesystem System_File::Stacked::s_streamstack = {
     &System_File::Stacked::s_streamstack,
     nullptr,
@@ -53,8 +52,6 @@ Blizzard::File::Filesystem System_File::Stacked::s_streamstack = {
     }
 };
 
-// VERIFY: d80e4dd6 manual
-// OFFSET: 0x00427AD0
 int32_t STORMAPI System_File::Stacked::ExistsAt(Blizzard::File::Filesystem* fs, const char* path) {
     FileParms parms;
     parms.m_path = const_cast<char*>(path);
@@ -68,8 +65,6 @@ int32_t STORMAPI System_File::Stacked::ExistsAt(Blizzard::File::Filesystem* fs, 
     return parms.m_info->m_existence;
 }
 
-// VERIFY: c29b39e1 manual
-// OFFSET: 0x00427B30
 Blizzard::File::StreamRecord* STORMAPI System_File::Stacked::OpenAt(Blizzard::File::Filesystem* fs, Blizzard::File::StreamRecord* file, const char* path, int32_t mode) {
     FileParms parms;
     parms.m_stream = file;
@@ -84,8 +79,6 @@ Blizzard::File::StreamRecord* STORMAPI System_File::Stacked::OpenAt(Blizzard::Fi
     return parms.m_stream;
 }
 
-// VERIFY: 71a6dd7e manual
-// OFFSET: 0x00427B90
 bool STORMAPI System_File::Stacked::CloseAt(Blizzard::File::Filesystem* fs, Blizzard::File::StreamRecord* file) {
     FileParms parms;
     parms.m_stream = file;
@@ -98,8 +91,6 @@ bool STORMAPI System_File::Stacked::CloseAt(Blizzard::File::Filesystem* fs, Bliz
     return fs->m_verbs.m_close(fs, &parms);
 }
 
-// VERIFY: 9a01a8e1 manual
-// OFFSET: 0x00427BE0
 bool System_File::Stacked::stream_read(Blizzard::File::Filesystem* fs, FileParms* parms) {
     Blizzard::File::StreamingInfo* streaming = parms->m_stream->m_streaming;
 
@@ -110,8 +101,6 @@ bool System_File::Stacked::stream_read(Blizzard::File::Filesystem* fs, FileParms
     return (*reinterpret_cast<FileFunc*>(reinterpret_cast<uintptr_t>(fs->m_next) + parms->m_verb))(fs->m_next, parms);
 }
 
-// VERIFY: 74024bbf manual
-// OFFSET: 0x0042D5C0
 void System_File::Stacked::PushStreaming() {
     Blizzard::File::Filesystem* fs = static_cast<Blizzard::File::Filesystem*>(malloc(sizeof(Blizzard::File::Filesystem)));
     Blizzard::String::MemCopy(fs, &s_streamstack, sizeof(Blizzard::File::Filesystem));
@@ -120,8 +109,6 @@ void System_File::Stacked::PushStreaming() {
     HoistAll();
 }
 
-// VERIFY: 4816cb8b manual
-// OFFSET: 0x004354C0
 bool STORMAPI System_File::Stacked::CreatePartFile(Blizzard::File::Filesystem* fs, FileParms* parms) {
     char name[260];
     Blizzard::Storage::BuildVariantFileName(name, sizeof(name), parms->m_path, "part");
@@ -145,8 +132,6 @@ bool STORMAPI System_File::Stacked::CreatePartFile(Blizzard::File::Filesystem* f
     return true;
 }
 
-// VERIFY: 78534a15 manual
-// OFFSET: 0x00439AA0
 Blizzard::File::StreamRecord* STORMAPI System_File::Stacked::AllocStreamingRecord(const char* path) {
     uint32_t length = path ? strlen(path) : 0;
 
@@ -159,8 +144,6 @@ Blizzard::File::StreamRecord* STORMAPI System_File::Stacked::AllocStreamingRecor
     return record;
 }
 
-// VERIFY: 03e5c89b manual
-// OFFSET: 0x0043D710
 Blizzard::File::StreamRecord* FileStack_Streaming::InitRecord(Blizzard::File::StreamRecord* record) {
     Blizzard::String::MemCopy(&record->m_streaming->m_info, &record->m_info, sizeof(Blizzard::File::FileInfo));
     record->m_info.m_path = record->m_pathname;
@@ -177,15 +160,11 @@ Blizzard::File::StreamRecord* FileStack_Streaming::InitRecord(Blizzard::File::St
     return record;
 }
 
-// VERIFY: 5c9f211d manual
-// OFFSET: 0x00449CD0
 bool StreamDirWalk::Callback(const Blizzard::File::ProcessDirParms& parms) {
     static_cast<StreamDirWalk*>(parms.m_cookie)->m_files[std::string(parms.m_filename)] = parms.m_isDir;
     return true;
 }
 
-// VERIFY: 206882ea manual
-// OFFSET: 0x00452190
 bool System_File::Stacked::stream_readp(Blizzard::File::Filesystem* fs, FileParms* parms) {
     Blizzard::File::StreamRecord* file = parms->m_stream;
 
@@ -240,8 +219,6 @@ bool System_File::Stacked::stream_readp(Blizzard::File::Filesystem* fs, FileParm
     return result;
 }
 
-// VERIFY: 563da2f5 manual
-// OFFSET: 0x004542B0
 bool StreamDirWalk::Walk(Blizzard::File::Filesystem* fs, System_File::Stacked::FileParms* parms) {
     char buffer[1024];
 
@@ -278,8 +255,6 @@ bool StreamDirWalk::Walk(Blizzard::File::Filesystem* fs, System_File::Stacked::F
     return true;
 }
 
-// VERIFY: ba20daaa manual
-// OFFSET: 0x00454540
 bool System_File::Stacked::stream_exists(Blizzard::File::Filesystem* fs, FileParms* parms) {
     if (!parms->m_path) {
         parms->m_info->m_existence = Blizzard::File::EXISTENCE_NONE;
@@ -301,8 +276,6 @@ bool System_File::Stacked::stream_exists(Blizzard::File::Filesystem* fs, FilePar
     return (*reinterpret_cast<FileFunc*>(reinterpret_cast<uintptr_t>(fs->m_next) + parms->m_verb))(fs->m_next, parms);
 }
 
-// VERIFY: 8fa7cb2e manual
-// OFFSET: 0x00454680
 bool System_File::Stacked::stream_getfileinfo(Blizzard::File::Filesystem* fs, FileParms* parms) {
     if (!parms->m_path) {
         if (parms->m_stream) {
@@ -346,15 +319,11 @@ bool System_File::Stacked::stream_getfileinfo(Blizzard::File::Filesystem* fs, Fi
     return (*reinterpret_cast<FileFunc*>(reinterpret_cast<uintptr_t>(fs->m_next) + parms->m_verb))(fs->m_next, parms);
 }
 
-// VERIFY: 07b05e40 manual
-// OFFSET: 0x004589F0
 bool System_File::Stacked::stream_dirwalk(Blizzard::File::Filesystem* fs, FileParms* parms) {
     StreamDirWalk walk;
     return walk.Walk(fs, parms);
 }
 
-// VERIFY: e830e690 manual
-// OFFSET: 0x00459020
 bool System_File::Stacked::stream_shutdown(Blizzard::File::Filesystem* fs, FileParms* parms) {
     StopStreaming();
 
@@ -365,8 +334,6 @@ bool System_File::Stacked::stream_shutdown(Blizzard::File::Filesystem* fs, FileP
     return (*reinterpret_cast<FileFunc*>(reinterpret_cast<uintptr_t>(fs->m_next) + parms->m_verb))(fs->m_next, parms);
 }
 
-// VERIFY: 23df52d2 manual
-// OFFSET: 0x0045A830
 bool System_File::Stacked::stream_open(Blizzard::File::Filesystem* fs, FileParms* parms) {
     FileStack_Streaming stack;
     Blizzard::File::StreamRecord* file = stack.StreamingOpen(fs, parms);

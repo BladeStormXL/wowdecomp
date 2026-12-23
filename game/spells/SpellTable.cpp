@@ -9,13 +9,10 @@
 #include "game/data/records/SkillCostsDataRec.h"
 #include "game/data/records/SkillRaceClassInfoRec.h"
 
-// STATIC: 0x00D3F60C
 static bool s_skillLineLinkInfoDirty;
 
-// STATIC: 0x00D3F610
 static TSHashTable<RACECLASSINFO, HASHKEY_NONE> s_raceClassInfo;
 
-// STATIC: 0x00D3F638
 static TSHashTable<SKILLCOSTSINFO, HASHKEY_NONE> s_skillCostsInfo;
 
 class SkillLineRecTable : public TSHashTable<SKILLLINEREC, HASHKEY_SKILLLINEREC> {
@@ -24,23 +21,16 @@ class SkillLineRecTable : public TSHashTable<SKILLLINEREC, HASHKEY_SKILLLINEREC>
     SKILLLINEREC* InternalNew(TSExplicitList<SKILLLINEREC>* listptr, size_t extrabytes, uint32_t flags) override;
 };
 
-// STATIC: 0x00D3F660
 static SkillLineRecTable s_skillLineRecs;
 
-// STATIC: 0x00D3F688
 static TSGrowableArray<SkillLineLinkInfo> s_skillLineLinkInfo;
 
-// STATIC: 0x00D3F698
 static CDataAllocator s_skillLineRecAllocator(sizeof(SKILLLINEREC), 0x1000);
 
-// VERIFY: ce9d9398 auto
-// OFFSET: 0x00811C90
 void SkillLineRecTable::InternalDelete(SKILLLINEREC* ptr) {
     s_skillLineRecAllocator.Delete(ptr);
 }
 
-// VERIFY: 4ba0fa22 manual
-// OFFSET: 0x00811CC0
 SKILLLINEREC* SkillLineRecTable::InternalNew(TSExplicitList<SKILLLINEREC>* listptr, size_t extrabytes, uint32_t flags) {
     STORM_ASSERT(extrabytes == 0); // 12213 (CDataAllocator.h:213): the allocator-backed table template
     SKILLLINEREC* rec = s_skillLineRecAllocator.New<SKILLLINEREC>(1);
@@ -48,8 +38,6 @@ SKILLLINEREC* SkillLineRecTable::InternalNew(TSExplicitList<SKILLLINEREC>* listp
     return rec;
 }
 
-// VERIFY: 87b0816a manual
-// OFFSET: 0x00810320
 bool SpellTableMatchRaceClass(int32_t race, int32_t classId, int32_t raceMask, int32_t classMask, int32_t excludeRace, int32_t excludeClass) {
     if (excludeRace) {
         raceMask = ~raceMask;
@@ -62,8 +50,6 @@ bool SpellTableMatchRaceClass(int32_t race, int32_t classId, int32_t raceMask, i
     return (!raceMask || ((1 << (race - 1)) & raceMask)) && (!classMask || ((1 << (classId - 1)) & classMask));
 }
 
-// VERIFY: 57f2bfbe auto
-// OFFSET: 0x00810410
 SkillLineAbilityRec* SpellTableLookupPetAbility(int32_t skillLine, int32_t spellId) {
     for (int32_t i = 0; i < g_skillLineAbilityDB.GetNumRecords(); i++) {
         SkillLineAbilityRec* ability = g_skillLineAbilityDB.GetRecordByIndex(i);
@@ -76,8 +62,6 @@ SkillLineAbilityRec* SpellTableLookupPetAbility(int32_t skillLine, int32_t spell
     return nullptr;
 }
 
-// VERIFY: 96f84caf auto
-// OFFSET: 0x008104A0
 bool SpellTableGetSkillLineLinkInfo(int32_t skillLine, const SkillLineAbilityRec*& ability, uint32_t& count) {
     for (uint32_t i = 0; i < s_skillLineLinkInfo.Count(); i++) {
         if (s_skillLineLinkInfo.m_data[i].m_ability->m_skillLine == skillLine) {
@@ -90,8 +74,6 @@ bool SpellTableGetSkillLineLinkInfo(int32_t skillLine, const SkillLineAbilityRec
     return false;
 }
 
-// VERIFY: c2ad67d0 auto
-// OFFSET: 0x00810ED0
 const SkillRaceClassInfoRec* SpellTableLookupInfo(int32_t race, int32_t classId, int32_t skillId) {
     HASHKEY_NONE key;
     RACECLASSINFO* info = s_raceClassInfo.Ptr(skillId, key);
@@ -111,8 +93,6 @@ const SkillRaceClassInfoRec* SpellTableLookupInfo(int32_t race, int32_t classId,
     return nullptr;
 }
 
-// VERIFY: f2eba80a auto
-// OFFSET: 0x00810F50
 int32_t CGSkillInfo::GetSkillCostField(const SkillRaceClassInfoRec* info, int32_t skillValue) {
     SkillLineRec* skillLine = g_skillLineDB.GetRecord(info->m_skillID);
 
@@ -130,8 +110,6 @@ int32_t CGSkillInfo::GetSkillCostField(const SkillRaceClassInfoRec* info, int32_
     return costs->m_info[skillValue - 1].m_cost[info->m_skillCostIndex];
 }
 
-// VERIFY: 6585c0df manual
-// OFFSET: 0x00811F20
 static bool SpellTableAddSkillLineRec(int32_t race, int32_t classId, const SkillLineAbilityRec* ability) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -153,8 +131,6 @@ static bool SpellTableAddSkillLineRec(int32_t race, int32_t classId, const Skill
     return true;
 }
 
-// VERIFY: d2830bd1 manual
-// OFFSET: 0x00812030
 static void SpellTableBuildSkillLineLinkInfo() {
     SkillLineLinkInfo* link = nullptr;
     bool first = true;
@@ -202,8 +178,6 @@ static void SpellTableBuildSkillLineLinkInfo() {
     s_skillLineLinkInfoDirty = false;
 }
 
-// VERIFY: 60f45dcc manual
-// OFFSET: 0x00812200
 void SpellTableInitialize() {
     RACECLASSINFO* raceClassInfo = nullptr;
     int32_t lastSkill = -1;
@@ -244,8 +218,6 @@ void SpellTableInitialize() {
     s_skillLineLinkInfoDirty = true;
 }
 
-// VERIFY: e0671a08 manual
-// OFFSET: 0x00812410
 SkillLineAbilityRec* SpellTableLookupAbility(int32_t race, int32_t classId, int32_t spellID) {
     if (s_skillLineLinkInfoDirty) {
         SpellTableBuildSkillLineLinkInfo();
@@ -283,8 +255,6 @@ SkillLineAbilityRec* SpellTableLookupAbility(int32_t race, int32_t classId, int3
     return nullptr;
 }
 
-// VERIFY: 5dbfe9bd auto
-// OFFSET: 0x00810460
 int32_t GetSkillTierCost(const SkillRaceClassInfoRec* info, uint32_t step) {
     if (!info->m_skillTierID) {
         return 0;
@@ -299,8 +269,6 @@ int32_t GetSkillTierCost(const SkillRaceClassInfoRec* info, uint32_t step) {
     return tier->m_cost[step];
 }
 
-// VERIFY: e9c3aee4 auto
-// OFFSET: 0x00810920
 void SpellTableDestroy() {
     s_skillLineRecs.Clear();
     s_skillLineLinkInfoDirty = true;

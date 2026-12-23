@@ -7,8 +7,6 @@ NPCSoundsRec::NPCSoundsRec() {
 NPCSoundsRec::~NPCSoundsRec() {
 }
 
-// VERIFY: 061c330c auto
-// OFFSET: 0x008B48E0
 const char* NPCSoundsRec::GetFilename() {
     return "DBFilesClient\\NPCSounds.dbc";
 }

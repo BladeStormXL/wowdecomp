@@ -12,13 +12,13 @@ class PetNameCache {
     static const uint32_t s_cacheVersion = 1;
 
     struct DeclinedNames {
-        /* 0000 */ char m_names[NUM_DECLENSIONS][96];
+        char m_names[NUM_DECLENSIONS][96];
     };
 
-    /* 0000 */ char m_name[80];
-    /* 0050 */ PetNameCache::DeclinedNames* m_declinedNames;
-    /* 0054 */ uint32_t m_petNumber;
-    /* 0058 */ uint32_t m_timestamp;
+    char m_name[80];
+    PetNameCache::DeclinedNames* m_declinedNames;
+    uint32_t m_petNumber;
+    uint32_t m_timestamp;
 
     PetNameCache();
     ~PetNameCache();

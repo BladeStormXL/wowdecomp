@@ -40,32 +40,32 @@ class WorldRenderer;
 
 class ShadowConstants {
     public:
-    /* 0000 */ float constants[256 * 4];
-    /* 1000 */ uint32_t dirtyMax;
-    /* 1004 */ uint32_t dirtyMin;
+    float constants[256 * 4];
+    uint32_t dirtyMax;
+    uint32_t dirtyMin;
 };
 
 class CGxStateBom {
     public:
-    /* 0000 */ union {
+    union {
         int32_t i[3];
         uint32_t u[3];
         float f[3];
         void* p;
     } m_data;
-    /* 000C */ int32_t m_filler;
+    int32_t m_filler;
 };
 
 struct CGxPushedRenderState {
-    /* 0000 */ EGxRenderState mWhich;
-    /* 0004 */ CGxStateBom mValue;
-    /* 0014 */ uint32_t mStackDepth;
+    EGxRenderState mWhich;
+    CGxStateBom mValue;
+    uint32_t mStackDepth;
 };
 
 struct CGxAppRenderState {
-    /* 0000 */ CGxStateBom mValue;
-    /* 0010 */ uint32_t mStackDepth;
-    /* 0014 */ BOOL mDirty;
+    CGxStateBom mValue;
+    uint32_t mStackDepth;
+    BOOL mDirty;
 };
 
 typedef void (__fastcall* GxDeviceCallback)();
@@ -73,9 +73,9 @@ typedef void (__fastcall* GxDeviceCallback)();
 class CGxDevice {
     public:
     struct TextureTarget {
-        /* 0000 */ CGxTex* m_texture;
-        /* 0004 */ uint32_t m_plane;
-        /* 0008 */ void* m_apiSpecific;
+        CGxTex* m_texture;
+        uint32_t m_plane;
+        void* m_apiSpecific;
     };
 
     /// A rectangle of DeviceCopyDepth, in texels.
@@ -89,85 +89,85 @@ class CGxDevice {
     };
 
     private:
-    /* 0004 */ TSGrowableArray<CGxPushedRenderState> m_pushedStates;
-    /* 0014 */ TSGrowableArray<uint32_t> m_stackOffsets;
+    TSGrowableArray<CGxPushedRenderState> m_pushedStates;
+    TSGrowableArray<uint32_t> m_stackOffsets;
 
     public:
-    /* 0024 */ TSGrowableArray<EGxRenderState> m_dirtyStates;
-    /* 0034 */ EGxPrim m_primType;
-    /* 0038 */ BOOL m_indexLocked;
-    /* 003C */ int32_t m_vertexLocked;
-    /* 0040 */ BOOL m_inBeginEnd;
-    /* 0044 */ C3Vector m_primVertex;
-    /* 0050 */ C2Vector m_primTexCoord [8];
-    /* 0090 */ C3Vector m_primNormal;
-    /* 009C */ CImVector m_primColor;
-    /* 00A0 */ TSGrowableArray<C3Vector> m_primVertexArray;
-    /* 00B0 */ TSGrowableArray<C2Vector> m_primTexCoordArray [8];
-    /* 0130 */ TSGrowableArray<C3Vector> m_primNormalArray;
-    /* 0140 */ TSGrowableArray<CImVector> m_primColorArray;
-    /* 0150 */ TSGrowableArray<uint16_t> m_primIndexArray;
-    /* 0160 */ uint32_t m_primMask;
-    /* 0164 */ CRect m_defWindowRect;
-    /* 0174 */ CRect m_curWindowRect;
-    /* 0194 */ TSGrowableArray<GxDeviceCallback> m_textureRecreationCallbacks;
-    /* 01BC */ CGxFormat m_format;
-    /* 0214 */ CGxCaps m_caps;
-    /* 0350 */ uint32_t m_baseMipLevel;
-    /* 0354 */ CGxGammaRamp m_gammaRamp;
-    /* 0954 */ CGxGammaRamp m_systemGammaRamp;
-    /* 0F54 */ GxWindowProc m_windowProc;
-    /* 0F58 */ int32_t m_context;
-    /* 0F5C */ int32_t m_intF5C;
-    /* 0F60 */ int32_t m_windowVisible;
-    /* 0F64 */ int32_t m_windowFocus;
-    /* 0F68 */ int32_t m_frameCount;
-    /* 0F6C */ int32_t m_viewportDirty;
-    /* 0F70 */ CBoundingBox m_viewport;
-    /* 0F88 */ C44Matrix m_projection;
-    /* 0FC8 */ C44Matrix m_projNative;
-    /* 1008 */ CGxMatrixStack m_xforms [GxXforms_Last];
-    /* 1C10 */ CGxMatrixStack m_texGen [8];
-    /* 24D0 */ uint32_t m_clipPlaneMask;
-    /* 24D4 */ C4Plane m_clipPlane [6];
-    /* 2534 */ int32_t m_scissorRectDirty;
-    /* 2538 */ CRect m_scissorRect;
-    /* 2548 */ CGxApiLight m_lights [4];
-    /* 2668 */ TSHashTable<CGxShader, HASHKEY_STRI> m_shaderList [6];
-    /* 2758 */ uint32_t m_appMasterEnables;
-    /* 275C */ uint32_t m_hwMasterEnables;
-    /* 2760 */ TSList<CGxPool> m_poolList;
-    /* 276C */ TSList<CGxBuf> m_bufList;
-    /* 2778 */ CGxBuf* m_bufLocked [2];
-    /* 2780 */ CGxPool* m_vertexPool;
-    /* 2784 */ CGxPool* m_indexPool;
-    /* 2788 */ CGxBuf* m_streamBufs [2];
-    /* 2790 */ CGxVertexAttrib m_primVertexFormatAttrib [14];
-    /* 2870 */ CGxBuf* m_primVertexFormatBuf [14];
-    /* 28A8 */ uint32_t m_primVertexMask;
-    /* 28AC */ uint32_t m_primVertexDirty;
-    /* 28B0 */ EGxVertexBufferFormat m_primVertexFormat;
-    /* 28B4 */ CGxBuf* m_primVertexBuf;
-    /* 28B8 */ uint32_t m_primVertexSize;
-    /* 28BC */ CGxBuf* m_primIndexBuf;
-    /* 28C0 */ int32_t m_primIndexDirty;
-    /* 28C4 */ EmergencyMem m_emergencyMem [2];
-    /* 28EC */ TSFixedArray<CGxAppRenderState> m_appRenderStates;
-    /* 28F8 */ TSFixedArray<CGxStateBom> m_hwRenderStates;
-    /* 2904 */ TSExplicitList<CGxTex, offsetof(CGxTex, m_link)> m_textures;
-    /* 2910 */ CGxDevice::TextureTarget m_textureTarget [2];
-    /* 2928 */ TSExplicitList<CGxQuery, offsetof(CGxQuery, m_link)> m_queryList;
-    /* 2934 */ int32_t m_scrShotClick;
-    /* 2938 */ uint32_t m_scrShotWidth;
-    /* 293C */ uint32_t m_scrShotHeight;
-    /* 2940 */ TSGrowableArray<CImVector> m_scrShotPixels;
-    /* 2950 */ int32_t m_cursorVisible;
-    /* 2954 */ int32_t m_hwCursor;
-    /* 2958 */ uint32_t m_cursorHotspotX;
-    /* 295C */ uint32_t m_cursorHotspotY;
-    /* 2960 */ uint32_t m_cursor [1024];
-    /* 3960 */ CGxTex* m_cursorTexture;
-    /* 3964 */ float m_cursorDepth;
+    TSGrowableArray<EGxRenderState> m_dirtyStates;
+    EGxPrim m_primType;
+    BOOL m_indexLocked;
+    int32_t m_vertexLocked;
+    BOOL m_inBeginEnd;
+    C3Vector m_primVertex;
+    C2Vector m_primTexCoord [8];
+    C3Vector m_primNormal;
+    CImVector m_primColor;
+    TSGrowableArray<C3Vector> m_primVertexArray;
+    TSGrowableArray<C2Vector> m_primTexCoordArray [8];
+    TSGrowableArray<C3Vector> m_primNormalArray;
+    TSGrowableArray<CImVector> m_primColorArray;
+    TSGrowableArray<uint16_t> m_primIndexArray;
+    uint32_t m_primMask;
+    CRect m_defWindowRect;
+    CRect m_curWindowRect;
+    TSGrowableArray<GxDeviceCallback> m_textureRecreationCallbacks;
+    CGxFormat m_format;
+    CGxCaps m_caps;
+    uint32_t m_baseMipLevel;
+    CGxGammaRamp m_gammaRamp;
+    CGxGammaRamp m_systemGammaRamp;
+    GxWindowProc m_windowProc;
+    int32_t m_context;
+    int32_t m_intF5C;
+    int32_t m_windowVisible;
+    int32_t m_windowFocus;
+    int32_t m_frameCount;
+    int32_t m_viewportDirty;
+    CBoundingBox m_viewport;
+    C44Matrix m_projection;
+    C44Matrix m_projNative;
+    CGxMatrixStack m_xforms [GxXforms_Last];
+    CGxMatrixStack m_texGen [8];
+    uint32_t m_clipPlaneMask;
+    C4Plane m_clipPlane [6];
+    int32_t m_scissorRectDirty;
+    CRect m_scissorRect;
+    CGxApiLight m_lights [4];
+    TSHashTable<CGxShader, HASHKEY_STRI> m_shaderList [6];
+    uint32_t m_appMasterEnables;
+    uint32_t m_hwMasterEnables;
+    TSList<CGxPool> m_poolList;
+    TSList<CGxBuf> m_bufList;
+    CGxBuf* m_bufLocked [2];
+    CGxPool* m_vertexPool;
+    CGxPool* m_indexPool;
+    CGxBuf* m_streamBufs [2];
+    CGxVertexAttrib m_primVertexFormatAttrib [14];
+    CGxBuf* m_primVertexFormatBuf [14];
+    uint32_t m_primVertexMask;
+    uint32_t m_primVertexDirty;
+    EGxVertexBufferFormat m_primVertexFormat;
+    CGxBuf* m_primVertexBuf;
+    uint32_t m_primVertexSize;
+    CGxBuf* m_primIndexBuf;
+    int32_t m_primIndexDirty;
+    EmergencyMem m_emergencyMem [2];
+    TSFixedArray<CGxAppRenderState> m_appRenderStates;
+    TSFixedArray<CGxStateBom> m_hwRenderStates;
+    TSExplicitList<CGxTex, offsetof(CGxTex, m_link)> m_textures;
+    CGxDevice::TextureTarget m_textureTarget [2];
+    TSExplicitList<CGxQuery, offsetof(CGxQuery, m_link)> m_queryList;
+    int32_t m_scrShotClick;
+    uint32_t m_scrShotWidth;
+    uint32_t m_scrShotHeight;
+    TSGrowableArray<CImVector> m_scrShotPixels;
+    int32_t m_cursorVisible;
+    int32_t m_hwCursor;
+    uint32_t m_cursorHotspotX;
+    uint32_t m_cursorHotspotY;
+    uint32_t m_cursor [1024];
+    CGxTex* m_cursorTexture;
+    float m_cursorDepth;
     /// The card has little memory left: what the picture does without is not kept in it.
     bool m_videoMemoryIsShort = false;
 

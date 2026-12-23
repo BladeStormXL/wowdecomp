@@ -9,11 +9,11 @@ class SFileImpl;
 
 class SpellMissileMotionRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ const char* m_scriptBody;
-    /* 000C */ int32_t m_flags;
-    /* 0010 */ int32_t m_missileCount;
+    int32_t m_id;
+    const char* m_name;
+    const char* m_scriptBody;
+    int32_t m_flags;
+    int32_t m_missileCount;
 
     SpellMissileMotionRec();
     ~SpellMissileMotionRec();

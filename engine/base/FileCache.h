@@ -6,10 +6,10 @@
 #include "engine/storm/stpl.h"
 
 struct PrefetchNode : TSHashObject<PrefetchNode, HASHKEY_STRI> {
-    /* 0018 */ void* buffer;
-    /* 001C */ uint32_t size;
-    /* 0020 */ SOVERLAPPED overlapped;
-    /* 0028 */ int32_t refCount;
+    void* buffer;
+    uint32_t size;
+    SOVERLAPPED overlapped;
+    int32_t refCount;
 
     PrefetchNode();
     ~PrefetchNode();

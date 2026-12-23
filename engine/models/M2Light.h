@@ -14,21 +14,21 @@ class CM2Scene;
 
 class CM2Light {
     public:
-    /* 0000 */ CM2Scene* m_scene;
-    /* 0004 */ uint32_t m_stamp;
-    /* 0008 */ M2LIGHTTYPE m_type;
-    /* 000C */ C3Vector m_pos;
-    /* 0018 */ C3Vector m_viewPos;
-    /* 0024 */ C3Vector m_dir;
-    /* 0030 */ C3Vector m_ambColor;
-    /* 003C */ C3Vector m_dirColor;
-    /* 0048 */ C3Vector m_specColor;
-    /* 0054 */ float m_constantAttenuation;
-    /* 0058 */ float m_linearAttenuation;
-    /* 005C */ float m_quadraticAttenuation;
-    /* 0060 */ uint32_t m_visible;
-    /* 0064 */ CM2Light** m_lightPrev;
-    /* 0068 */ CM2Light* m_lightNext;
+    CM2Scene* m_scene;
+    uint32_t m_stamp;
+    M2LIGHTTYPE m_type;
+    C3Vector m_pos;
+    C3Vector m_viewPos;
+    C3Vector m_dir;
+    C3Vector m_ambColor;
+    C3Vector m_dirColor;
+    C3Vector m_specColor;
+    float m_constantAttenuation;
+    float m_linearAttenuation;
+    float m_quadraticAttenuation;
+    uint32_t m_visible;
+    CM2Light** m_lightPrev;
+    CM2Light* m_lightNext;
 
     CM2Light();
     ~CM2Light();
@@ -55,27 +55,27 @@ class CM2Lighting {
         LIQUID_SIDES_MASK = 0x60,
     };
 
-    /* 0000 */ CM2Scene* m_scene;
-    /* 0004 */ CAaSphere m_sphere4;
-    /* 0014 */ uint32_t m_flags;
-    /* 0018 */ C3Vector m_redDirectionSum; // Direction sums weighted by R/G/B; view space when a scene is present.
-    /* 0024 */ C3Vector m_greenDirectionSum;
-    /* 0030 */ C3Vector m_blueDirectionSum;
-    /* 003C */ C3Vector m_luminanceDirectionSum; // Direction weighted by 0.212671 R + 0.71516 G + 0.072169 B.
-    /* 0048 */ C3Vector m_diffuseColorSum; // Sum of the input diffuse colors before directional reduction.
-    /* 0054 */ C3Vector m_sunAmbient;
-    /* 0060 */ C3Vector m_sunDiffuse;
-    /* 006C */ C3Vector m_sunSpecular;
-    /* 0078 */ C3Vector m_sunDir;
-    /* 0084 */ CM2Light* m_lights [4];
-    /* 0094 */ float m_lightDist [4];
-    /* 00A4 */ uint32_t m_lightCount;
-    /* 00A8 */ float m_fogStart;
-    /* 00AC */ float m_fogEnd;
-    /* 00B0 */ float m_fogScale;
-    /* 00B4 */ float m_fogDensity;
-    /* 00B8 */ C3Vector m_fogColor;
-    /* 00C4 */ C4Plane m_liquidPlane; // CameraSpace transforms this split plane when both liquid-side bits are set.
+    CM2Scene* m_scene;
+    CAaSphere m_sphere4;
+    uint32_t m_flags;
+    C3Vector m_redDirectionSum; // Direction sums weighted by R/G/B; view space when a scene is present.
+    C3Vector m_greenDirectionSum;
+    C3Vector m_blueDirectionSum;
+    C3Vector m_luminanceDirectionSum; // Direction weighted by 0.212671 R + 0.71516 G + 0.072169 B.
+    C3Vector m_diffuseColorSum; // Sum of the input diffuse colors before directional reduction.
+    C3Vector m_sunAmbient;
+    C3Vector m_sunDiffuse;
+    C3Vector m_sunSpecular;
+    C3Vector m_sunDir;
+    CM2Light* m_lights [4];
+    float m_lightDist [4];
+    uint32_t m_lightCount;
+    float m_fogStart;
+    float m_fogEnd;
+    float m_fogScale;
+    float m_fogDensity;
+    C3Vector m_fogColor;
+    C4Plane m_liquidPlane; // CameraSpace transforms this split plane when both liquid-side bits are set.
 
     CM2Lighting();
     CM2Lighting(const CAaSphere& sphere);

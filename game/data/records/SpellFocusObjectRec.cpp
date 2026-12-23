@@ -8,8 +8,6 @@ SpellFocusObjectRec::SpellFocusObjectRec() {
 SpellFocusObjectRec::~SpellFocusObjectRec() {
 }
 
-// VERIFY: 9619ad76 auto
-// OFFSET: 0x008B7DB0
 const char* SpellFocusObjectRec::GetFilename() {
     return "DBFilesClient\\SpellFocusObject.dbc";
 }

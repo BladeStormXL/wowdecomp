@@ -7,8 +7,6 @@ LightSkyboxRec::LightSkyboxRec() {
 LightSkyboxRec::~LightSkyboxRec() {
 }
 
-// VERIFY: ab286ab1 auto
-// OFFSET: 0x008BDFC0
 const char* LightSkyboxRec::GetFilename() {
     return "DBFilesClient\\LightSkybox.dbc";
 }

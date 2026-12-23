@@ -17,18 +17,18 @@ typedef HOSFILE__* HOSFILE;
 #define HOSFILE_INVALID reinterpret_cast<HOSFILE>(static_cast<intptr_t>(-1))
 
 struct OS_FILE_DATA {
-    /* 0000 */ uint32_t size;
-    /* 0004 */ uint32_t flags;
-    /* 0008 */ char fileName[260];
+    uint32_t size;
+    uint32_t flags;
+    char fileName[260];
 };
 
 typedef int32_t (*OsFileListCallback)(OS_FILE_DATA& data, void* param);
 
 struct OsFileList_Internal {
-    /* 0000 */ OsFileListCallback m_callback;
-    /* 0004 */ void* m_param;
-    /* 0008 */ int32_t m_includeHidden;
-    /* 000C */ const char* m_pattern;
+    OsFileListCallback m_callback;
+    void* m_param;
+    int32_t m_includeHidden;
+    const char* m_pattern;
 
     static bool Callback(const Blizzard::File::ProcessDirParms& parms);
 };

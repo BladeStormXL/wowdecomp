@@ -7,8 +7,6 @@ SpellCategoryRec::SpellCategoryRec() {
 SpellCategoryRec::~SpellCategoryRec() {
 }
 
-// VERIFY: 5bcf5223 auto
-// OFFSET: 0x008B7340
 const char* SpellCategoryRec::GetFilename() {
     return "DBFilesClient\\SpellCategory.dbc";
 }

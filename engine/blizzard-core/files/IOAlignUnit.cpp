@@ -7,13 +7,10 @@
 #include "engine/blizzard-core/files/File.h"
 #include "engine/storm/storm.h"
 
-// INLINED
 bool IOAlignUnit::CacheBlock::operator<(const CacheBlock& other) const {
     return this->m_offset < other.m_offset;
 }
 
-// VERIFY: ba556dcf manual
-// OFFSET: 0x00430650
 IOAlignUnit::IOAlignUnit(int64_t base, uint32_t blockSize, uint32_t blockCount, bool largeTransfers, bool exactSize, uint32_t bufferAlign, bool skipCleanOnWrite, int64_t size, bool ownsMemory, IOUnit* next) : IOUnitWithIdentifier<'alig'>(next, ownsMemory) {
     this->m_largeTransfers = largeTransfers;
     this->m_bufferAlign = bufferAlign;
@@ -40,16 +37,12 @@ IOAlignUnit::IOAlignUnit(int64_t base, uint32_t blockSize, uint32_t blockCount, 
     }
 }
 
-// VERIFY: ac983fc0 auto
-// OFFSET: 0x00434CA0
 IOAlignUnit::~IOAlignUnit() {
     if (this->m_blocks != &this->m_block) {
         delete[] this->m_blocks;
     }
 }
 
-// VERIFY: 8f878c27 manual
-// OFFSET: 0x0042B3C0
 void IOAlignUnit::AllocateBuffer() {
     if (this->m_buffer) {
         return;
@@ -66,8 +59,6 @@ void IOAlignUnit::AllocateBuffer() {
     }
 }
 
-// VERIFY: 1821d547 manual
-// OFFSET: 0x0042B450
 void IOAlignUnit::MoveToBack(uint32_t index) {
     uint32_t count = this->m_blockCount;
 
@@ -80,8 +71,6 @@ void IOAlignUnit::MoveToBack(uint32_t index) {
     this->m_blocks[count - 1] = block;
 }
 
-// VERIFY: 50927b95 manual
-// OFFSET: 0x0042B4D0
 bool IOAlignUnit::CleanCacheEntry(uint32_t index) {
     CacheBlock* block = &this->m_blocks[index];
 
@@ -107,8 +96,6 @@ bool IOAlignUnit::CleanCacheEntry(uint32_t index) {
     return result;
 }
 
-// VERIFY: a1f0cb23 manual
-// OFFSET: 0x004308C0
 uint8_t* IOAlignUnit::GetCachedBlock(int64_t offset, bool dirty) {
     this->AllocateBuffer();
 
@@ -158,8 +145,6 @@ uint8_t* IOAlignUnit::GetCachedBlock(int64_t offset, bool dirty) {
     return this->m_blocks[0].m_data;
 }
 
-// VERIFY: 54c96425 manual
-// OFFSET: 0x004408B0
 bool IOAlignUnit::CleanCache() {
     if (!this->m_buffer) {
         return true;
@@ -179,8 +164,6 @@ bool IOAlignUnit::CleanCache() {
     return result;
 }
 
-// VERIFY: 6efd4aeb manual
-// OFFSET: 0x00457A00
 bool IOAlignUnit::Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead) {
     uint32_t dummy;
 
@@ -277,8 +260,6 @@ bool IOAlignUnit::Read(void* buffer, int64_t offset, uint32_t count, uint32_t* b
     return true;
 }
 
-// VERIFY: 99286d46 manual
-// OFFSET: 0x004437D0
 bool IOAlignUnit::Write(const void* buffer, int64_t offset, uint32_t count) {
     if (offset < this->m_base) {
         return false;
@@ -352,8 +333,6 @@ bool IOAlignUnit::Write(const void* buffer, int64_t offset, uint32_t count) {
     return true;
 }
 
-// VERIFY: 0b965076 manual
-// OFFSET: 0x00443A90
 bool IOAlignUnit::Flush() {
     bool result = this->CleanCache();
 
@@ -364,15 +343,11 @@ bool IOAlignUnit::Flush() {
     return result;
 }
 
-// VERIFY: b5bcb124 auto
-// OFFSET: 0x00426320
 bool IOAlignUnit::GetFileSize(int64_t* size) {
     *size = this->m_size;
     return true;
 }
 
-// VERIFY: 71918a65 manual
-// OFFSET: 0x004307A0
 bool IOAlignUnit::SetFileSize(int64_t size) {
     if (this->m_buffer && size < this->m_size) {
         int64_t blockStart = this->m_base + (size - this->m_base - 1) / this->m_blockSize * this->m_blockSize;
@@ -397,16 +372,12 @@ bool IOAlignUnit::SetFileSize(int64_t size) {
     return this->m_next->SetFileSize(size);
 }
 
-// VERIFY: 3d18d170 manual
-// OFFSET: 0x004437A0
 bool IOAlignUnit::Close() {
     bool result = this->CleanCache();
     SMemFree(this->m_buffer, __FILE__, __LINE__, 0);
     return result;
 }
 
-// VERIFY: c897ffe8 manual
-// OFFSET: 0x00434B90
 IOAlignUnit* IOAlignUnit::Create(IOUnitContainer* container, int64_t base, uint32_t blockSize, uint32_t blockCount, bool largeTransfers, bool exactSize, uint32_t bufferAlign, bool skipCleanOnWrite, IOUnit* next) {
     if (!next) {
         return nullptr;
@@ -433,8 +404,6 @@ IOAlignUnit* IOAlignUnit::Create(IOUnitContainer* container, int64_t base, uint3
     return new (memory) IOAlignUnit(base, blockSize, blockCount, largeTransfers, exactSize, bufferAlign, skipCleanOnWrite, size, ownsMemory, next);
 }
 
-// VERIFY: 5e8cfd60 auto
-// OFFSET: 0x00434C60
 IOAlignUnit* IOAlignUnit::Create(IOUnitContainer* container, int64_t base, uint32_t blockSize, uint32_t blockCount, bool largeTransfers, bool exactSize, uint32_t bufferAlign, IOUnit* next) {
     return IOAlignUnit::Create(container, base, blockSize, blockCount, largeTransfers, exactSize, bufferAlign, true, next);
 }

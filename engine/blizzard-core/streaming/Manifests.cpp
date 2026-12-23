@@ -13,26 +13,18 @@
 #include "engine/blizzard-core/text/String.h"
 #include "engine/blizzard-core/system/Time.h"
 
-// STATIC: 0x00AB90A4
 const char* Blizzard::Streaming::s_httpPrefix = "http://";
 
-// STATIC: 0x00AB90A8
 const char* Blizzard::Streaming::s_filePrefix = "file://";
 
-// STATIC: 0x00B38170
 Blizzard::Streaming::ManifestInfo* Blizzard::Streaming::ManifestInfo::s_instance;
 
-// STATIC: 0x00B38660
 static Blizzard::Streaming::Manifests::ServerItem s_serverItem;
 
-// VERIFY: 87b3943b auto
-// OFFSET: 0x004268C0
 bool Blizzard::Streaming::Manifests::ManifestItem::HandleTag(const char* tag, const char* value) {
     return false;
 }
 
-// VERIFY: 1e529c00 manual
-// OFFSET: 0x00427D60
 bool Blizzard::Streaming::SplitLine(char* line, char** value, char** tag, int32_t* length) {
     if (!*line) {
         return false;
@@ -66,8 +58,6 @@ bool Blizzard::Streaming::SplitLine(char* line, char** value, char** tag, int32_
     return true;
 }
 
-// VERIFY: 81de1fcb manual
-// OFFSET: 0x00427EC0
 bool STORMAPI Blizzard::Streaming::ManifestInfo::GetItemTag(char* line, char** value, char** tag, int32_t* length) {
     if (!*line) {
         return false;
@@ -101,8 +91,6 @@ bool STORMAPI Blizzard::Streaming::ManifestInfo::GetItemTag(char* line, char** v
     return false;
 }
 
-// VERIFY: 94f35d35 manual
-// OFFSET: 0x0042D6B0
 bool Blizzard::Streaming::Manifests::TransportItem::HandleTag(const char* tag, const char* value) {
     if (!tag) {
         return false;
@@ -121,8 +109,6 @@ bool Blizzard::Streaming::Manifests::TransportItem::HandleTag(const char* tag, c
     return true;
 }
 
-// VERIFY: abc1338a auto
-// OFFSET: 0x0042D730
 Blizzard::Time::Timestamp Blizzard::Streaming::Manifests::TimeslotItem::ParseTimestamp(const char* time) {
     Blizzard::Time::TimeRec rec;
     memset(&rec.second, 0, 16);
@@ -140,8 +126,6 @@ Blizzard::Time::Timestamp Blizzard::Streaming::Manifests::TimeslotItem::ParseTim
     return Blizzard::Time::MakeTime(rec);
 }
 
-// VERIFY: f94ee91f auto
-// OFFSET: 0x0042D7A0
 char* STORMAPI Blizzard::Streaming::TrimLine(char* line) {
     char* start = line;
 
@@ -171,8 +155,6 @@ char* STORMAPI Blizzard::Streaming::TrimLine(char* line) {
     return start;
 }
 
-// VERIFY: 3ee26353 manual
-// OFFSET: 0x00432720
 bool Blizzard::Streaming::Manifests::TimeslotItem::HandleTag(const char* tag, const char* value) {
     if (!tag) {
         return false;
@@ -196,23 +178,15 @@ bool Blizzard::Streaming::Manifests::TimeslotItem::HandleTag(const char* tag, co
     return true;
 }
 
-// VERIFY: 573566f6 manual
-// OFFSET: 0x00437A80
 Blizzard::Streaming::Manifests::ManifestItem::~ManifestItem() {
 }
 
-// VERIFY: af315f8d manual
-// OFFSET: [0x00437D20, 0x00437DA0]
 Blizzard::Streaming::Manifests::ParameterItem::~ParameterItem() {
 }
 
-// VERIFY: 2f850873 manual
-// OFFSET: 0x00437D70
 Blizzard::Streaming::Manifests::ParameterItem::ParameterItem() {
 }
 
-// VERIFY: 42880ac2 manual
-// OFFSET: 0x00437DD0
 int32_t Blizzard::Streaming::Manifests::ServerItem::GetUsage(Blizzard::Time::Timestamp time) {
     int32_t usage = 0;
 
@@ -227,8 +201,6 @@ int32_t Blizzard::Streaming::Manifests::ServerItem::GetUsage(Blizzard::Time::Tim
     return usage;
 }
 
-// VERIFY: 07f11350 manual
-// OFFSET: 0x0043ACA0
 bool Blizzard::Streaming::FileManifest::SplitItem(char* line, MANIFEST_ITEM* item) {
     char* field = line;
 
@@ -304,8 +276,6 @@ bool Blizzard::Streaming::FileManifest::SplitItem(char* line, MANIFEST_ITEM* ite
     return true;
 }
 
-// VERIFY: afa848ba manual
-// OFFSET: 0x0043AE10
 bool Blizzard::Streaming::SourceManifest::SplitItem(char* line, MANIFEST_ITEM* item) {
     char* field = line;
 
@@ -342,8 +312,6 @@ bool Blizzard::Streaming::SourceManifest::SplitItem(char* line, MANIFEST_ITEM* i
     return true;
 }
 
-// VERIFY: d2867546 manual
-// OFFSET: 0x0043DBF0
 bool Blizzard::Streaming::Manifests::ServerPathItem::HandleTag(const char* tag, const char* value) {
     if (!tag || _stricmp(tag, "path")) {
         return false;
@@ -353,8 +321,6 @@ bool Blizzard::Streaming::Manifests::ServerPathItem::HandleTag(const char* tag, 
     return true;
 }
 
-// VERIFY: d5f9f625 manual
-// OFFSET: 0x0043DCC0
 bool Blizzard::Streaming::Manifests::ParameterItem::HandleTag(const char* tag, const char* value) {
     if (!tag || _stricmp(tag, "value")) {
         return false;
@@ -364,8 +330,6 @@ bool Blizzard::Streaming::Manifests::ParameterItem::HandleTag(const char* tag, c
     return true;
 }
 
-// VERIFY: 0df0b1e2 auto
-// OFFSET: 0x0043DD90
 bool Blizzard::Streaming::FileManifest::SplitServerItem(char* line, std::string& base, std::string& path) {
     if (!*line) {
         return false;
@@ -404,29 +368,19 @@ bool Blizzard::Streaming::FileManifest::SplitServerItem(char* line, std::string&
     return true;
 }
 
-// VERIFY: 737c5b41 manual
-// OFFSET: 0x0043D6E0
 std::string Blizzard::Streaming::Manifests::FileItem::GetRemotePath() {
     return this->m_path + this->m_fileName;
 }
 
-// VERIFY: b28e420e manual
-// OFFSET: [0x00444000, 0x00447580]
 Blizzard::Streaming::Manifests::ServerItem::~ServerItem() {
 }
 
-// VERIFY: 07f9cb91 manual
-// OFFSET: 0x004440A0
 Blizzard::Streaming::Manifests::FileItem::FileItem() {
 }
 
-// VERIFY: 6b2adeb3 manual
-// OFFSET: [0x00444130, 0x00444250]
 Blizzard::Streaming::Manifests::FileItem::~FileItem() {
 }
 
-// VERIFY: 50d349cb manual
-// OFFSET: 0x004474D0
 Blizzard::Streaming::Manifests::ServerItem::ServerItem() {
     UsageSlot slot;
     slot.m_time = TimeslotItem::ParseTimestamp("0:00");
@@ -439,8 +393,6 @@ Blizzard::Streaming::Manifests::ServerItem::ServerItem() {
     this->m_active = true;
 }
 
-// VERIFY: ae616726 manual
-// OFFSET: 0x004475B0
 void Blizzard::Streaming::Manifests::ServerItem::InsertUsageSlot(UsageSlot& slot, Blizzard::Time::Timestamp end) {
     UsageSlot* endSlot = nullptr;
     std::vector<UsageSlot>::iterator it = this->m_usageSlots.begin();
@@ -482,8 +434,6 @@ void Blizzard::Streaming::Manifests::ServerItem::InsertUsageSlot(UsageSlot& slot
     }
 }
 
-// VERIFY: 2407f93f manual
-// OFFSET: 0x00447750
 void Blizzard::Streaming::Manifests::ServerItem::InsertTimeslot(TimeslotItem* timeslot) {
     UsageSlot slot;
 
@@ -505,8 +455,6 @@ void Blizzard::Streaming::Manifests::ServerItem::InsertTimeslot(TimeslotItem* ti
     }
 }
 
-// VERIFY: 836a47f6 manual
-// OFFSET: 0x00447810
 bool Blizzard::Streaming::ManifestInfo::FinalizeManifestItems() {
     bool result = true;
 
@@ -561,8 +509,6 @@ bool Blizzard::Streaming::ManifestInfo::FinalizeManifestItems() {
     return result;
 }
 
-// VERIFY: c742dab3 manual
-// OFFSET: 0x0044C630
 bool Blizzard::Streaming::Transport::SplitItem(char* line, TRANSPORT_ITEM* item) {
     char* field = line;
 
@@ -624,8 +570,6 @@ bool Blizzard::Streaming::Transport::SplitItem(char* line, TRANSPORT_ITEM* item)
     return true;
 }
 
-// VERIFY: d05cb762 manual
-// OFFSET: 0x0044C790
 bool Blizzard::Streaming::Manifests::FileItem::HandleTag(const char* tag, const char* value) {
     if (tag) {
         if (!_stricmp(tag, "name")) {
@@ -667,8 +611,6 @@ bool Blizzard::Streaming::Manifests::FileItem::HandleTag(const char* tag, const 
     return false;
 }
 
-// VERIFY: e76cbe2c manual
-// OFFSET: 0x0044C9F0
 bool Blizzard::Streaming::Manifests::ServerItem::HandleTag(const char* tag, const char* value) {
     if (tag) {
         if (!_stricmp(tag, "location")) {
@@ -695,8 +637,6 @@ bool Blizzard::Streaming::Manifests::ServerItem::HandleTag(const char* tag, cons
     return false;
 }
 
-// VERIFY: 0d42f349 manual
-// OFFSET: 0x004500B0
 Blizzard::Streaming::Manifests::ManifestItem* Blizzard::Streaming::ManifestInfo::HandleBaseTag(const char* tag, const char* value) {
     if (tag) {
         if (!_stricmp(tag, "file")) {
@@ -761,8 +701,6 @@ Blizzard::Streaming::Manifests::ManifestItem* Blizzard::Streaming::ManifestInfo:
     return nullptr;
 }
 
-// VERIFY: bab63d86 manual
-// OFFSET: 0x00450580
 std::string Blizzard::Streaming::ManifestInfo::GetRandomServerLocation(const std::vector<std::string>& validServers) {
     std::string names[5];
     int32_t weights[5];
@@ -821,20 +759,14 @@ std::string Blizzard::Streaming::ManifestInfo::GetRandomServerLocation(const std
     return std::string("", 0);
 }
 
-// VERIFY: cf7fb8cc manual
-// OFFSET: 0x00451EE0
 Blizzard::Streaming::ManifestInfo::ManifestInfo() {
     this->m_version = 0;
     srand(static_cast<uint32_t>(time(nullptr)));
 }
 
-// VERIFY: fb6c09d1 manual
-// OFFSET: 0x00452040
 Blizzard::Streaming::ManifestInfo::~ManifestInfo() {
 }
 
-// VERIFY: 3a1f4459 manual
-// OFFSET: 0x004525A0
 Blizzard::Streaming::ManifestInfo* Blizzard::Streaming::ManifestInfo::Get() {
     if (!s_instance) {
         s_instance = new ManifestInfo();
@@ -843,8 +775,6 @@ Blizzard::Streaming::ManifestInfo* Blizzard::Streaming::ManifestInfo::Get() {
     return s_instance;
 }
 
-// VERIFY: a7aefdb8 manual
-// OFFSET: 0x00452610
 std::string Blizzard::Streaming::ManifestInfo::GetParameter(std::string name) {
     std::map<std::string, Manifests::ParameterItem>::iterator it = Get()->m_parameters.find(name);
 
@@ -855,8 +785,6 @@ std::string Blizzard::Streaming::ManifestInfo::GetParameter(std::string name) {
     return std::string(it->second.m_value);
 }
 
-// VERIFY: 6be6b41c manual
-// OFFSET: 0x004526F0
 void Blizzard::Streaming::ManifestInfo::SetParameter(std::string name, std::string value) {
     std::string parameterName = name;
     std::string parameterValue = value;
@@ -866,8 +794,6 @@ void Blizzard::Streaming::ManifestInfo::SetParameter(std::string name, std::stri
     parameter.m_value = parameterValue;
 }
 
-// VERIFY: 2d8ac238 manual
-// OFFSET: 0x00452810
 void Blizzard::Streaming::ManifestInfo::SetParameter(std::string name, int32_t value) {
     char text[16];
     Blizzard::String::Format(text, sizeof(text), "%d", value);
@@ -880,8 +806,6 @@ void Blizzard::Streaming::ManifestInfo::SetParameter(std::string name, int32_t v
     parameter.m_value = parameterValue;
 }
 
-// VERIFY: ba9688a6 manual
-// OFFSET: 0x00452970
 void Blizzard::Streaming::ManifestInfo::SetServerPathItem(std::string name, std::string path) {
     std::string serverPathName = name;
     std::string serverPathPath = path;
@@ -891,14 +815,10 @@ void Blizzard::Streaming::ManifestInfo::SetServerPathItem(std::string name, std:
     serverPath.m_path = serverPathPath;
 }
 
-// VERIFY: 93bd2e83 manual
-// OFFSET: 0x00452A90
 void Blizzard::Streaming::ManifestInfo::SetTransportItem(std::string name, const Manifests::TransportItem& item) {
     Get()->m_transports[name] = item;
 }
 
-// VERIFY: d6041b06 manual
-// OFFSET: 0x00452B10
 void Blizzard::Streaming::ManifestInfo::SetFileItem(std::string name, const Manifests::FileItem& item) {
     Get()->m_files[name] = item;
 
@@ -911,14 +831,10 @@ void Blizzard::Streaming::ManifestInfo::SetFileItem(std::string name, const Mani
     }
 }
 
-// VERIFY: dc677d5a manual
-// OFFSET: 0x00452C30
 void Blizzard::Streaming::ManifestInfo::SetServerItem(std::string name, const Manifests::ServerItem& item) {
     Get()->m_servers[name] = item;
 }
 
-// VERIFY: 6485535f manual
-// OFFSET: 0x00452C90
 Blizzard::Streaming::Manifests::FileItem* Blizzard::Streaming::ManifestInfo::GetFileItem(const std::string& name) {
     std::map<std::string, Manifests::FileItem>::iterator it = Get()->m_files.find(name);
 
@@ -929,8 +845,6 @@ Blizzard::Streaming::Manifests::FileItem* Blizzard::Streaming::ManifestInfo::Get
     return &it->second;
 }
 
-// VERIFY: dee498ff manual
-// OFFSET: 0x00452D00
 Blizzard::Streaming::Manifests::TransportItem* Blizzard::Streaming::ManifestInfo::GetTransportItem(const std::string& name) {
     std::map<std::string, Manifests::FileItem>::iterator it = Get()->m_files.find(name);
 
@@ -941,8 +855,6 @@ Blizzard::Streaming::Manifests::TransportItem* Blizzard::Streaming::ManifestInfo
     return it->second.m_transport;
 }
 
-// VERIFY: c8b57a76 manual
-// OFFSET: 0x00452D70
 std::string Blizzard::Streaming::ManifestInfo::GetRemotePath(const std::string& name) {
     Manifests::FileItem* file = GetFileItem(name);
 
@@ -954,8 +866,6 @@ std::string Blizzard::Streaming::ManifestInfo::GetRemotePath(const std::string& 
     return location + file->GetRemotePath();
 }
 
-// VERIFY: 1ffd4246 manual
-// OFFSET: 0x00452E50
 std::vector<std::string> Blizzard::Streaming::ManifestInfo::GetFileList(const char* path) {
     std::vector<std::string> files;
 
@@ -1036,8 +946,6 @@ std::vector<std::string> Blizzard::Streaming::ManifestInfo::GetFileList(const ch
     return files;
 }
 
-// VERIFY: 0c387579 manual
-// OFFSET: 0x00453150
 void Blizzard::Streaming::ManifestInfo::DeactivateServer(std::string url, const std::string& name) {
     if (!GetFileItem(name)) {
         return;
@@ -1053,8 +961,6 @@ void Blizzard::Streaming::ManifestInfo::DeactivateServer(std::string url, const 
     }
 }
 
-// VERIFY: ca248d72 manual
-// OFFSET: 0x00453280
 int32_t Blizzard::Streaming::ManifestInfo::GetServerItemMaxRetry(std::string url, const std::string& name) {
     if (!GetFileItem(name)) {
         return 5;
@@ -1072,8 +978,6 @@ int32_t Blizzard::Streaming::ManifestInfo::GetServerItemMaxRetry(std::string url
     return 5;
 }
 
-// VERIFY: 362b874e manual
-// OFFSET: 0x004533E0
 int32_t Blizzard::Streaming::FileManifest::GetBGPreloadSleep() {
     std::string value = ManifestInfo::GetParameter(std::string("bgpreloadsleep"));
 
@@ -1090,8 +994,6 @@ int32_t Blizzard::Streaming::FileManifest::GetBGPreloadSleep() {
     return sleep;
 }
 
-// VERIFY: d8f4bc70 manual
-// OFFSET: 0x00453480
 bool Blizzard::Streaming::FileManifest::GetIsStreamingTrial() {
     std::string value = ManifestInfo::GetParameter(std::string("istrial"));
 
@@ -1102,8 +1004,6 @@ bool Blizzard::Streaming::FileManifest::GetIsStreamingTrial() {
     return atol(value.c_str()) != 0;
 }
 
-// VERIFY: c87346ca manual
-// OFFSET: 0x00453510
 bool Blizzard::Streaming::FileManifest::SetSpeedTest(int32_t speedTest) {
     if (!speedTest) {
         return true;
@@ -1123,20 +1023,14 @@ bool Blizzard::Streaming::FileManifest::SetSpeedTest(int32_t speedTest) {
     return true;
 }
 
-// VERIFY: e96edca9 auto
-// OFFSET: 0x004536B0
 std::vector<std::string> Blizzard::Streaming::FileManifest::GetFileList(const char* path) {
     return ManifestInfo::GetFileList(path);
 }
 
-// VERIFY: 26fb72b5 manual
-// OFFSET: 0x004536E0
 void Blizzard::Streaming::FileManifest::SetDefaultBgPreloadSleep(int32_t sleep) {
     ManifestInfo::SetParameter(std::string("bgpreloadsleep"), sleep);
 }
 
-// VERIFY: 18f21e75 manual
-// OFFSET: 0x00455D40
 bool Blizzard::Streaming::Transport::ReadDirectFileFromBuffer(char* buffer, int32_t size) {
     char* line = buffer;
 
@@ -1182,8 +1076,6 @@ bool Blizzard::Streaming::Transport::ReadDirectFileFromBuffer(char* buffer, int3
     return true;
 }
 
-// VERIFY: 8cb841ed manual
-// OFFSET: 0x0045AD60
 bool Blizzard::Streaming::SourceManifest::Initialize(const char* path) {
     if (!path || !*path) {
         return true;
@@ -1196,8 +1088,6 @@ bool Blizzard::Streaming::SourceManifest::Initialize(const char* path) {
     return ReadDirectFile(path);
 }
 
-// VERIFY: e18b8494 auto
-// OFFSET: 0x00456720
 bool Blizzard::Streaming::ManifestInfo::ReadDirectFile(const char* path) {
     void* data;
     uint32_t size;
@@ -1217,8 +1107,6 @@ bool Blizzard::Streaming::ManifestInfo::ReadDirectFile(const char* path) {
     return result;
 }
 
-// VERIFY: 78da1596 auto
-// OFFSET: 0x00456980
 bool Blizzard::Streaming::FileManifest::ReadDirectFile(const char* path) {
     void* data;
     uint32_t size;
@@ -1238,8 +1126,6 @@ bool Blizzard::Streaming::FileManifest::ReadDirectFile(const char* path) {
     return result;
 }
 
-// VERIFY: 4ef7dc5c manual
-// OFFSET: 0x00456A00
 bool Blizzard::Streaming::SourceManifest::ReadDirectFileFromBuffer(char* buffer, int32_t size) {
     std::string base;
     std::string path;
@@ -1321,8 +1207,6 @@ bool Blizzard::Streaming::SourceManifest::ReadDirectFileFromBuffer(char* buffer,
     return true;
 }
 
-// VERIFY: 4525f827 auto
-// OFFSET: 0x00459240
 bool Blizzard::Streaming::Transport::ReadDirectFile(const char* path) {
     void* data;
     uint32_t size;
@@ -1338,8 +1222,6 @@ bool Blizzard::Streaming::Transport::ReadDirectFile(const char* path) {
     return result;
 }
 
-// VERIFY: c1052c97 auto
-// OFFSET: 0x004595F0
 bool Blizzard::Streaming::SourceManifest::ReadDirectFile(const char* path) {
     void* data;
     uint32_t size;
@@ -1355,8 +1237,6 @@ bool Blizzard::Streaming::SourceManifest::ReadDirectFile(const char* path) {
     return result;
 }
 
-// VERIFY: a956c6ba manual
-// OFFSET: 0x0045D1E0
 bool Blizzard::Streaming::FileManifest::ReadDirectFileFromBuffer(char* buffer, int32_t size) {
     char* line = buffer;
 
@@ -1459,8 +1339,6 @@ bool Blizzard::Streaming::FileManifest::ReadDirectFileFromBuffer(char* buffer, i
     return true;
 }
 
-// VERIFY: 1d033fdf manual
-// OFFSET: 0x00461290
 bool Blizzard::Streaming::ManifestInfo::ReadDirectFileFromBuffer(char* buffer, int32_t size) {
     Manifests::ManifestItem* item = nullptr;
     char* line = buffer;
@@ -1516,8 +1394,6 @@ bool Blizzard::Streaming::ManifestInfo::ReadDirectFileFromBuffer(char* buffer, i
     return true;
 }
 
-// VERIFY: 85a3a88a manual
-// OFFSET: 0x00461620
 bool Blizzard::Streaming::ManifestInfo::Initialize(const char* path) {
     ManifestInfo* info = Get();
 
@@ -1540,20 +1416,14 @@ bool Blizzard::Streaming::ManifestInfo::Initialize(const char* path) {
     return info->FinalizeManifestItems() & result;
 }
 
-// VERIFY: b443e1e7 manual
-// OFFSET: 0x004383C0
 int32_t System_Streaming::HttpCallback::GetTimeout() {
     return this->m_timeout;
 }
 
-// VERIFY: 71266dc6 manual
-// OFFSET: 0x004383D0
 void System_Streaming::HttpCallback::SetTimeOutValue(uint32_t timeout) {
     this->m_timeout = timeout;
 }
 
-// VERIFY: dba30a86 manual
-// OFFSET: 0x0043B060
 bool System_Streaming::HttpCallback::ReceivedData(const void* data, int32_t size) {
     if (size > 0) {
         this->m_data.append(static_cast<const char*>(data), size);
@@ -1563,8 +1433,6 @@ bool System_Streaming::HttpCallback::ReceivedData(const void* data, int32_t size
     return true;
 }
 
-// VERIFY: 3cf1ff27 auto
-// OFFSET: 0x008A1420
 bool System_Streaming::HttpCallback::ShouldBlock() {
     return true;
 }

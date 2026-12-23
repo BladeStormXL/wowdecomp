@@ -5,11 +5,8 @@
 #include "engine/blizzard-core/memory/TempBuffer.h"
 #include "engine/blizzard-core/text/String.h"
 
-// STATIC: 0x00AB909D
 bool Blizzard::Debug::g_ErrorStackEnabled = true;
 
-// VERIFY: f68d3fb4 manual
-// OFFSET: 0x00427070
 bool Blizzard::Debug::ErrorStackRecord::FindCategoryCode(int32_t category, int32_t code) {
     bool found = false;
 
@@ -22,8 +19,6 @@ bool Blizzard::Debug::ErrorStackRecord::FindCategoryCode(int32_t category, int32
     return found;
 }
 
-// VERIFY: af269794 manual
-// OFFSET: 0x004270A0
 bool Blizzard::Debug::ErrorStackRecord::FindCategory(int32_t category) {
     bool found = false;
 
@@ -36,14 +31,10 @@ bool Blizzard::Debug::ErrorStackRecord::FindCategory(int32_t category) {
     return found;
 }
 
-// VERIFY: 40137964 manual
-// OFFSET: 0x004270D0
 const char* Blizzard::Debug::ErrorStackAsText(ErrorStackRecord* stack) {
     return stack ? stack->m_flattened : "";
 }
 
-// VERIFY: e94d9434 manual
-// OFFSET: 0x00432210
 Blizzard::Debug::ErrorStackRecord* Blizzard::Debug::AddErrorToStack(ErrorStackRecord* stack, int32_t errCode, const char* errStr, int32_t category) {
     if (!g_ErrorStackEnabled) {
         return nullptr;
@@ -107,8 +98,6 @@ Blizzard::Debug::ErrorStackRecord* Blizzard::Debug::AddErrorToStack(ErrorStackRe
     return head;
 }
 
-// VERIFY: dd8d9593 manual
-// OFFSET: 0x004324E0
 void Blizzard::Debug::FreeErrorStack(ErrorStackRecord* stack) {
     while (stack) {
         ErrorStackRecord* prev = stack->m_prev;

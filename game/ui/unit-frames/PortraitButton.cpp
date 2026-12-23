@@ -33,43 +33,30 @@
 #include "engine/graphics/shader-effects/Types.h"
 #include "game/app/DebugFeatures.h"
 
-// STATIC: 0x00C5CDF0
 static HTEXTURE s_alphaTex;
 
 static constexpr uint32_t PORTRAIT_SIZE_SMALL = 64;
 
-// STATIC: 0x00C5CDF4
 static CGxTex* s_gxAlphaTex;
 
-// STATIC: 0x00C5CDFC
 static int32_t s_rtAlphaSupported;
 
-// STATIC: 0x00C5CE00
 static PORTRAITCACHE* s_playerPortraitCache;
 
-// STATIC: 0x00C5CE04
 static PORTRAITCACHE* s_unitPortraitCache;
 
-// STATIC: 0x00C5CE08
 static TSHashTable<PLAYERPORTRAIT, CHashKeyGUID> s_playerPortraits;
 
-// STATIC: 0x00C5CE30
 static TSHashTable<UNITPORTRAIT, HASHKEY_NONE> s_unitPortraits;
 
-// STATIC: 0x00C5CE58
 static TSHashTable<ITEMPORTRAIT, HASHKEY_STR> s_itemPortraits;
 
-// STATIC: 0x00C5CE80
 static TSGrowableArray<HTEXTURE> s_freePortraitTextures;
 
-// STATIC: 0x00AD28E4
 static TSList<DIRTYFACE, TSGetLink<DIRTYFACE>> s_pendingPortraits;
 
-// STATIC: 0x00AD28F0
 static TSList<DIRTYFACE, TSGetLink<DIRTYFACE>> s_freePortraits;
 
-// VERIFY: 9cb5c23b auto
-// OFFSET: 0x00616DC0
 int32_t RTAlphaSupported() {
     int32_t supported = 0;
     GxSceneClear(GxBufferBit_Color | GxBufferBit_Depth, CImVector());
@@ -93,8 +80,6 @@ int32_t RTAlphaSupported() {
     return supported;
 }
 
-// VERIFY: 22491e4b manual
-// OFFSET: 0x00617070
 void __fastcall UpdateAllPortraits() {
     s_rtAlphaSupported = RTAlphaSupported();
 
@@ -109,10 +94,8 @@ void __fastcall UpdateAllPortraits() {
     Script_SendUniqueSignalToAllUnits(SCRIPT_EVENT_UNIT_PORTRAIT_UPDATE);
 }
 
-// VERIFY: 8d2cec8a manual
-// OFFSET: 0x00618010
 void PortraitInitialize() {
-    STORM_ASSERT(s_alphaTex == nullptr); // 12213: "s_alphaTex==__null"
+    STORM_ASSERT(s_alphaTex == nullptr);
 
     CStatus status;
 
@@ -133,8 +116,6 @@ void PortraitInitialize() {
 #endif
 }
 
-// VERIFY: 59c574b9 auto
-// OFFSET: 0x00616B40
 static BOOL IsPortraitDrawable(CGUnit_C* unit) {
     if (unit->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING) {
         return 0;
@@ -151,8 +132,6 @@ static BOOL IsPortraitDrawable(CGUnit_C* unit) {
     return unit->m_worldModel->IsDrawable(0, 1);
 }
 
-// VERIFY: 66b97025 manual
-// OFFSET: 0x00616E80
 void UpdatePendingPortraits() {
     if (!g_theGxDevicePtr || !g_theGxDevicePtr->CapsIsWindowVisible(-1) || !g_theGxDevicePtr || !g_theGxDevicePtr->CapsHasContext(-1)) {
         return;
@@ -191,8 +170,6 @@ void UpdatePendingPortraits() {
     }
 }
 
-// VERIFY: e142378a auto
-// OFFSET: 0x00618110
 void UpdateModelForUI(const WOWGUID& guid, uint32_t flags) {
     if (flags & UI_MODEL_UPDATE_PORTRAIT) {
         PLAYERPORTRAIT* portrait = s_playerPortraits.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid));
@@ -211,29 +188,23 @@ void UpdateModelForUI(const WOWGUID& guid, uint32_t flags) {
     }
 }
 
-// STATIC: 0x00AD6628
 const char* s_sexNames[3] = { "Male", "Female", "NOSEX" };
 
-// INLINED
 PORTRAITCACHE::PORTRAITCACHE() : m_dirty(1), m_texture(nullptr), m_prev(nullptr), m_next(nullptr) {
 }
 
-// INLINED
 PORTRAITCACHE::~PORTRAITCACHE() {
     if (this->m_texture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->m_texture));
     }
 }
 
-// INLINED
 ITEMPORTRAIT::~ITEMPORTRAIT() {
     if (this->texture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->texture));
     }
 }
 
-// VERIFY: 3458775d auto
-// OFFSET: 0x00616950
 static void PortraitCacheTouch(PORTRAITCACHE** head, PORTRAITCACHE* entry) {
     if (entry == *head) {
         return;
@@ -257,8 +228,6 @@ static void PortraitCacheTouch(PORTRAITCACHE** head, PORTRAITCACHE* entry) {
     *head = entry;
 }
 
-// VERIFY: 1bb6cff0 auto
-// OFFSET: 0x00616B90
 static void TextureUpdate(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     if (command != GxTex_Latch || !userArg) {
         return;
@@ -268,8 +237,6 @@ static void TextureUpdate(EGxTexCommand command, uint32_t width, uint32_t height
     texels = static_cast<TSGrowableArray<CImVector>*>(userArg)->m_data;
 }
 
-// VERIFY: ff723d81 auto
-// OFFSET: 0x00616BC0
 static void PortraitLightingCallback(CM2Model* model, CM2Lighting* lighting, void* arg) {
     C3Vector ambient(0.45f, 0.45f, 0.45f);
     lighting->AddAmbient(ambient);
@@ -278,8 +245,6 @@ static void PortraitLightingCallback(CM2Model* model, CM2Lighting* lighting, voi
     lighting->AddDiffuse(diffuse, direction);
 }
 
-// VERIFY: 2cd9b1ae auto
-// OFFSET: 0x00616F90
 static void PortraitCachePurge(PORTRAITCACHE** head, uint32_t maxEntries, BOOL force) {
     uint32_t index = 1;
     PORTRAITCACHE* next;
@@ -320,8 +285,6 @@ static void PortraitCachePurge(PORTRAITCACHE** head, uint32_t maxEntries, BOOL f
     }
 }
 
-// VERIFY: b77b6e91 manual
-// OFFSET: 0x00617100
 static int32_t QueuePortraitUpdate(CGUnit_C* unit, uint32_t flags) {
     if (g_theGxDevicePtr && g_theGxDevicePtr->CapsIsWindowVisible(-1) && g_theGxDevicePtr && g_theGxDevicePtr->CapsHasContext(-1) && IsPortraitDrawable(unit)) {
         return 0;
@@ -340,8 +303,6 @@ static int32_t QueuePortraitUpdate(CGUnit_C* unit, uint32_t flags) {
     return 1;
 }
 
-// VERIFY: 0ce6a9ac manual
-// OFFSET: 0x006176A0
 static TSFixedArray<uint8_t>* GetAlphaMask(uint32_t size) {
     static TSFixedArray<uint8_t> s_alphaMasks[2];
     TSFixedArray<uint8_t>* mask = &s_alphaMasks[size == 64];
@@ -386,8 +347,8 @@ static TSFixedArray<uint8_t>* GetAlphaMask(uint32_t size) {
     }
 
     if (image.Open(blpName, 1)) {
-        STORM_ASSERT(image.Width(0) == size); // 12213: "image.Width() == size"
-        STORM_ASSERT(image.Height(0) == size); // 12213: "image.Height() == size"
+        STORM_ASSERT(image.Width(0) == size);
+        STORM_ASSERT(image.Height(0) == size);
 
         uint8_t* pixels;
         uint32_t stride;
@@ -414,8 +375,6 @@ static TSFixedArray<uint8_t>* GetAlphaMask(uint32_t size) {
     return mask;
 }
 
-// VERIFY: 06d7ef51 manual
-// OFFSET: 0x00617A10
 static int32_t AddPendingPortraitFlags(CGUnit_C* unit, uint32_t flags) {
     for (DIRTYFACE* request = s_pendingPortraits.Head(); request; request = s_pendingPortraits.Next(request)) {
         if (request->m_guid == unit->m_obj->m_guid) {
@@ -427,8 +386,6 @@ static int32_t AddPendingPortraitFlags(CGUnit_C* unit, uint32_t flags) {
     return 0;
 }
 
-// VERIFY: b5510c04 auto
-// OFFSET: 0x00618180
 void SetPortraitTexture(CSimpleTexture* texture, uint32_t race, uint32_t sex, WOWGUID guid) {
     if (guid) {
         PLAYERPORTRAIT* portrait = s_playerPortraits.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid));
@@ -440,7 +397,7 @@ void SetPortraitTexture(CSimpleTexture* texture, uint32_t race, uint32_t sex, WO
     }
 
     STORM_ASSERT(race != 0);
-    STORM_ASSERT(race <= static_cast<uint32_t>(g_chrRacesDB.GetMaxID())); // 12213: "race <= (uint)g_chrRacesDB.GetMaxID()"
+    STORM_ASSERT(race <= static_cast<uint32_t>(g_chrRacesDB.GetMaxID()));
     STORM_ASSERT(sex < UNITSEX_LAST);
 
     ChrRacesRec* raceRec = g_chrRacesDB.GetRecord(race);
@@ -449,8 +406,6 @@ void SetPortraitTexture(CSimpleTexture* texture, uint32_t race, uint32_t sex, WO
     texture->SetTexture(fileName, 0, 0, CSimpleTexture::s_textureFilterMode, ImageMode_Normal);
 }
 
-// VERIFY: 84c2bbbc auto
-// OFFSET: 0x00618230
 void SetPortraitTexture(CSimpleTexture* texture, uint32_t displayId, CGPartyPetState* petState) {
     UNITPORTRAIT* portrait = s_unitPortraits.Ptr(displayId, HASHKEY_NONE());
 
@@ -481,8 +436,6 @@ void SetPortraitTexture(CSimpleTexture* texture, uint32_t displayId, CGPartyPetS
     texture->SetTexture("Interface\\CharacterFrame\\TemporaryPortrait-Pet", 0, 0, CSimpleTexture::s_textureFilterMode, ImageMode_Normal);
 }
 
-// VERIFY: 1ca97177 manual
-// OFFSET: 0x00619330
 void SetPortraitTexture(CSimpleTexture* texture, const char* fileName) {
     if (!fileName || !*fileName) {
         return;
@@ -501,8 +454,8 @@ void SetPortraitTexture(CSimpleTexture* texture, const char* fileName) {
     SStrPrintf(blpName, sizeof(blpName), "%s.blp", fileName);
 
     if (texFile.Open(blpName, 1)) {
-        STORM_ASSERT(texFile.Width(0) == PORTRAIT_SIZE_SMALL); // 12213: "texFile.Width() == PORTRAIT_SIZE_SMALL"
-        STORM_ASSERT(texFile.Height(0) == PORTRAIT_SIZE_SMALL); // 12213: "texFile.Height() == PORTRAIT_SIZE_SMALL"
+        STORM_ASSERT(texFile.Width(0) == PORTRAIT_SIZE_SMALL);
+        STORM_ASSERT(texFile.Height(0) == PORTRAIT_SIZE_SMALL);
 
         if (!hash->texels.Count()) {
             hash->texels.SetCount(4096);
@@ -536,8 +489,6 @@ void SetPortraitTexture(CSimpleTexture* texture, const char* fileName) {
     texFile.Close();
 }
 
-// VERIFY: f3347f07 manual
-// OFFSET: 0x00619580
 void RenderPortraitTexture(CSimpleTexture* texture, CGUnit_C* unit) {
     if (!texture || !unit || AddPendingPortraitFlags(unit, UI_MODEL_UPDATE_PORTRAIT)) {
         return;
@@ -845,8 +796,6 @@ void RenderPortraitTexture(CSimpleTexture* texture, CGUnit_C* unit) {
     }
 }
 
-// VERIFY: 5cc131b0 manual
-// OFFSET: 0x00617A60
 int32_t ReadyModelForUI(CGUnit_C* unit, uint32_t flags) {
     if (!unit || AddPendingPortraitFlags(unit, flags)) {
         return 0;
@@ -855,8 +804,6 @@ int32_t ReadyModelForUI(CGUnit_C* unit, uint32_t flags) {
     return QueuePortraitUpdate(unit, flags) == 0;
 }
 
-// VERIFY: 7490c1d9 auto
-// OFFSET: 0x00617860
 void PortraitShutdown() {
     s_gxAlphaTex = nullptr;
     HandleClose(reinterpret_cast<HOBJECT>(s_alphaTex));

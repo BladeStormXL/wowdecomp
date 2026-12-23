@@ -9,11 +9,11 @@ class SFileImpl;
 
 class DungeonMapChunkRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_mapID;
-    /* 0008 */ int32_t m_wmogroupID;
-    /* 000C */ int32_t m_dungeonMapID;
-    /* 0010 */ float m_minZ;
+    int32_t m_id;
+    int32_t m_mapID;
+    int32_t m_wmogroupID;
+    int32_t m_dungeonMapID;
+    float m_minZ;
 
     DungeonMapChunkRec();
     ~DungeonMapChunkRec();

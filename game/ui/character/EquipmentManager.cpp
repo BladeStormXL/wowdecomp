@@ -29,25 +29,18 @@
 #include "game/entities/items/VisibleItem_C.h"
 #include "game/ui/macros/UIMacros.h"
 
-// STATIC: 0x00C1E95C
 uint32_t* CGEquipmentManager::s_equipmentSetHeap;
 
-// STATIC: 0x00C1E954
 uint8_t CGEquipmentManager::m_lastCanUseEquipmentSetsValue;
 
-// STATIC: 0x00C1E955
 uint8_t CGEquipmentManager::m_loaded;
 
-// STATIC: 0x00C1E956
 uint8_t CGEquipmentManager::m_swapPending;
 
-// STATIC: 0x00C1E958
 int32_t CGEquipmentManager::m_pendingSetID;
 
-// STATIC: 0x00C1E908
 int32_t CGEquipmentManager::m_ignoredSlots[EQUIPPED_LAST + 1];
 
-// STATIC: 0x00ACFC00
 TSList<EQUIPMENT_SET_NODE> CGEquipmentManager::s_equipmentSets;
 
 #if defined(WOWDECOMP_ASSERTIONS)
@@ -63,16 +56,12 @@ static uint32_t GetCount() {
 }
 #endif
 
-// VERIFY: 36e16d6a auto
-// OFFSET: 0x005AD690
 void CGEquipmentManager::EnterWorld() {
     CGEquipmentManager::m_swapPending = 0;
     CGEquipmentManager::m_lastCanUseEquipmentSetsValue = 0;
     CGEquipmentManager::m_pendingSetID = 0;
 }
 
-// VERIFY: 6b01312b auto
-// OFFSET: 0x005AD6B0
 BOOL CGEquipmentManager::CanUseEquipmentSets(bool updateActionBar) {
     uint8_t canUse = 0;
 
@@ -95,8 +84,6 @@ BOOL CGEquipmentManager::CanUseEquipmentSets(bool updateActionBar) {
     return canUse;
 }
 
-// VERIFY: 0a86e270 manual
-// OFFSET: 0x005AD9B0
 static EQUIPMENT_SET* AllocSet(uint32_t* heap) {
     uint32_t handle;
     void* object = nullptr;
@@ -110,8 +97,6 @@ static EQUIPMENT_SET* AllocSet(uint32_t* heap) {
     return set;
 }
 
-// VERIFY: 53f31e14 manual
-// OFFSET: 0x005AF7E0
 void CGEquipmentManager::CreateEquipmentSet(const char* name, const char* icon) {
     int32_t count = 0;
 
@@ -137,8 +122,6 @@ void CGEquipmentManager::CreateEquipmentSet(const char* name, const char* icon) 
     set->m_isNew = 1;
 }
 
-// VERIFY: beee0c68 auto
-// OFFSET: 0x005AF8E0
 void CGEquipmentManager::SaveSetByName(const char* name, const char* icon) {
     EQUIPMENT_SET* set = CGEquipmentManager::GetSetByName(name);
 
@@ -147,8 +130,6 @@ void CGEquipmentManager::SaveSetByName(const char* name, const char* icon) {
     }
 }
 
-// VERIFY: ca2761b6 manual
-// OFFSET: 0x005AFBB0
 void CGEquipmentManager::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_LOAD_EQUIPMENT_SET, Packet_SMSG_EQUIPMENT_SET_LIST, nullptr);
     ClientServices::SetMessageHandler(SMSG_EQUIPMENT_SET_ID, Packet_SMSG_EQUIPMENT_SET_SAVED, nullptr);
@@ -159,8 +140,6 @@ void CGEquipmentManager::InitializeGame() {
     }
 }
 
-// VERIFY: 88b53d9b manual
-// OFFSET: 0x005AE260
 bool CGEquipmentManager::DeleteEquipmentSet(EQUIPMENT_SET* set) {
     CGActionBar::RemoveEquipmentSet(set->m_id);
     WOWGUID guid = set->m_guid;
@@ -184,8 +163,6 @@ bool CGEquipmentManager::DeleteEquipmentSet(EQUIPMENT_SET* set) {
     return true;
 }
 
-// VERIFY: ecc66233 manual
-// OFFSET: 0x005AE380
 int32_t CGEquipmentManager::GetSetList(char* buffer, uint32_t size, const WOWGUID* item) {
     uint32_t remaining = size - 1;
     char* out = buffer;
@@ -220,8 +197,6 @@ int32_t CGEquipmentManager::GetSetList(char* buffer, uint32_t size, const WOWGUI
     return buffer != out;
 }
 
-// VERIFY: 0f4dee2b manual
-// OFFSET: 0x005AE490
 bool CGEquipmentManager::HasSet(const char* name) {
     for (EQUIPMENT_SET_NODE* node = CGEquipmentManager::s_equipmentSets.Head(); node; node = CGEquipmentManager::s_equipmentSets.Next(node)) {
         if (!SStrCmp(node->m_set->m_name, name, STORM_MAX_STR)) {
@@ -232,8 +207,6 @@ bool CGEquipmentManager::HasSet(const char* name) {
     return false;
 }
 
-// VERIFY: 2ad55b3a manual
-// OFFSET: 0x005AE530
 int32_t CGEquipmentManager::GetNextFreeSetID() {
     int32_t id = 0;
     EQUIPMENT_SET_NODE* node = CGEquipmentManager::s_equipmentSets.Head();
@@ -253,8 +226,6 @@ int32_t CGEquipmentManager::GetNextFreeSetID() {
     return id;
 }
 
-// VERIFY: 4e7bfb93 manual
-// OFFSET: 0x005AE580
 EQUIPMENT_SET* CGEquipmentManager::GetSetByIndex(int32_t index) {
     int32_t i = 0;
 
@@ -269,8 +240,6 @@ EQUIPMENT_SET* CGEquipmentManager::GetSetByIndex(int32_t index) {
     return nullptr;
 }
 
-// VERIFY: b88be2b9 manual
-// OFFSET: 0x005AE5C0
 const EQUIPMENT_SET* CGEquipmentManager::GetSetByID(int32_t id) {
     for (EQUIPMENT_SET_NODE* node = CGEquipmentManager::s_equipmentSets.Head(); node; node = CGEquipmentManager::s_equipmentSets.Next(node)) {
         if (node->m_set->m_id == id) {
@@ -281,15 +250,12 @@ const EQUIPMENT_SET* CGEquipmentManager::GetSetByID(int32_t id) {
     return nullptr;
 }
 
-// INLINED
 EQUIPMENT_SET::EQUIPMENT_SET() {
     this->m_guid = WOWGUID{ 0 };
     memset(this->m_items, 0, sizeof(this->m_items));
     this->m_isNew = 0;
 }
 
-// VERIFY: 10e1d2c8 manual
-// OFFSET: 0x005AE600
 EQUIPMENT_SET* CGEquipmentManager::GetSetByName(const char* name) {
     if (!name) {
         return nullptr;
@@ -304,8 +270,6 @@ EQUIPMENT_SET* CGEquipmentManager::GetSetByName(const char* name) {
     return nullptr;
 }
 
-// VERIFY: b9b5fb9b manual
-// OFFSET: 0x005AF400
 bool CGEquipmentManager::ModifyEquipmentSet(EQUIPMENT_SET* set, const char* name) {
     if (!set || CGEquipmentManager::HasSet(name)) {
         return false;
@@ -317,8 +281,6 @@ bool CGEquipmentManager::ModifyEquipmentSet(EQUIPMENT_SET* set, const char* name
     return true;
 }
 
-// VERIFY: 8259e939 manual
-// OFFSET: 0x005AF460
 bool CGEquipmentManager::CanCreateSet() {
     int32_t count = 0;
 
@@ -329,8 +291,6 @@ bool CGEquipmentManager::CanCreateSet() {
     return count < MAX_EQUIPMENT_SETS_PER_PLAYER;
 }
 
-// VERIFY: 816e8bf2 manual
-// OFFSET: 0x005AF490
 int32_t Packet_SMSG_EQUIPMENT_SET_LIST(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t count = 0;
     msg->Get(count);
@@ -386,16 +346,12 @@ int32_t Packet_SMSG_EQUIPMENT_SET_LIST(void* param, NETMESSAGE msgId, uint32_t t
     return 1;
 }
 
-// VERIFY: aa7448be auto
-// OFFSET: 0x005AD700
 void CGEquipmentManager::ClearIgnoredSlots() {
     for (uint32_t i = EQUIPPED_FIRST; i <= EQUIPPED_LAST; i++) {
         CGEquipmentManager::m_ignoredSlots[i] = 0;
     }
 }
 
-// VERIFY: 8428bb36 manual
-// OFFSET: 0x005AD940
 int32_t CGEquipmentManager::SetContainsLockedItems(const EQUIPMENT_SET* set) {
     if (!set) {
         return 0;
@@ -414,8 +370,6 @@ int32_t CGEquipmentManager::SetContainsLockedItems(const EQUIPMENT_SET* set) {
     return 0;
 }
 
-// VERIFY: 82f5bbb0 manual
-// OFFSET: 0x005AE040
 int32_t CGEquipmentManager::SetUsesLockedSlots(const EQUIPMENT_SET* set) {
     if (!set) {
         return 0;
@@ -442,8 +396,6 @@ int32_t CGEquipmentManager::SetUsesLockedSlots(const EQUIPMENT_SET* set) {
     return 0;
 }
 
-// VERIFY: c926fac3 manual
-// OFFSET: 0x005AE660
 void CGEquipmentManager::EquipSet(int32_t id) {
     const EQUIPMENT_SET* set = CGEquipmentManager::GetSetByID(id);
 
@@ -452,8 +404,6 @@ void CGEquipmentManager::EquipSet(int32_t id) {
     }
 }
 
-// VERIFY: 5bdd1316 manual
-// OFFSET: 0x005AE6B0
 void CGEquipmentManager::GetFullIconPath(int32_t id, char* buffer, uint32_t size) {
     const EQUIPMENT_SET* set = CGEquipmentManager::GetSetByID(id);
 
@@ -473,8 +423,6 @@ void CGEquipmentManager::GetFullIconPath(int32_t id, char* buffer, uint32_t size
     SStrPrintf(buffer, size, "%s%s%s", path, *path ? "\\" : "", icon);
 }
 
-// VERIFY: 7e1e9f40 manual
-// OFFSET: 0x005AE760
 static void OnEquipmentSetSaved(int32_t id, WOWGUID guid) {
     EQUIPMENT_SET* set = const_cast<EQUIPMENT_SET*>(CGEquipmentManager::GetSetByID(id));
 
@@ -498,8 +446,6 @@ static void OnEquipmentSetSaved(int32_t id, WOWGUID guid) {
     ObjectFree(*CGEquipmentManager::s_equipmentSetHeap, set->m_handle);
 }
 
-// VERIFY: 591dc89b auto
-// OFFSET: 0x005AF6C0
 int32_t Packet_SMSG_EQUIPMENT_SET_SAVED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     int32_t id = 0;
     msg->Get(reinterpret_cast<uint32_t&>(id));
@@ -509,8 +455,6 @@ int32_t Packet_SMSG_EQUIPMENT_SET_SAVED(void* param, NETMESSAGE msgId, uint32_t 
     return 1;
 }
 
-// VERIFY: f8a867f0 manual
-// OFFSET: 0x005AF710
 int32_t Packet_SMSG_EQUIPMENT_SET_USE_RESULT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGEquipmentManager::m_swapPending = 0;
     uint8_t result = 0;
@@ -533,8 +477,6 @@ int32_t Packet_SMSG_EQUIPMENT_SET_USE_RESULT(void* param, NETMESSAGE msgId, uint
     return 1;
 }
 
-// VERIFY: 12a136d2 manual
-// OFFSET: 0x005ADA20
 bool CGEquipmentManager::UseEquipmentSet(const EQUIPMENT_SET* set) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -647,8 +589,6 @@ bool CGEquipmentManager::UseEquipmentSet(const EQUIPMENT_SET* set) {
     return true;
 }
 
-// VERIFY: 2e59ab5d manual
-// OFFSET: 0x005ADE50
 void CGEquipmentManager::SaveSet(EQUIPMENT_SET* set, const char* name, const char* icon) {
     if (set->m_isNew) {
         return;
@@ -695,8 +635,6 @@ void CGEquipmentManager::SaveSet(EQUIPMENT_SET* set, const char* name, const cha
     FrameScript_SignalEvent(SCRIPT_EVENT_EQUIPMENT_SETS_CHANGED, nullptr);
 }
 
-// VERIFY: 04c7f51f manual
-// OFFSET: 0x005AE1B0
 void CGEquipmentManager::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_LOAD_EQUIPMENT_SET);
     ClientServices::ClearMessageHandler(SMSG_EQUIPMENT_SET_ID);
@@ -715,8 +653,6 @@ void CGEquipmentManager::ShutdownGame() {
     CGEquipmentManager::s_equipmentSetHeap = nullptr;
 }
 
-// VERIFY: 53148363 manual
-// OFFSET: 0x005AD770
 static int32_t Script_EquipmentManagerIgnoreSlotForSave(lua_State* L) {
     uint32_t slot = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
 
@@ -729,8 +665,6 @@ static int32_t Script_EquipmentManagerIgnoreSlotForSave(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7ab2e1ba manual
-// OFFSET: 0x005AD830
 static int32_t Script_EquipmentManagerUnignoreSlotForSave(lua_State* L) {
     uint32_t slot = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
 
@@ -743,8 +677,6 @@ static int32_t Script_EquipmentManagerUnignoreSlotForSave(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8b0d091f manual
-// OFFSET: 0x005AD7C0
 static int32_t Script_EquipmentManagerIsSlotIgnoredForSave(lua_State* L) {
     uint32_t slot = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
 
@@ -757,22 +689,16 @@ static int32_t Script_EquipmentManagerIsSlotIgnoredForSave(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9e4abd85 manual
-// OFFSET: 0x005AD880
 static int32_t Script_CanUseEquipmentSets(lua_State* L) {
     lua_pushnumber(L, CGEquipmentManager::CanUseEquipmentSets(true));
     return 1;
 }
 
-// VERIFY: c64c67de auto
-// OFFSET: 0x005AD820
 static int32_t Script_EquipmentManagerClearIgnoredSlotsForSave(lua_State* L) {
     CGEquipmentManager::ClearIgnoredSlots();
     return 0;
 }
 
-// VERIFY: 6bd6b519 auto
-// OFFSET: 0x005AE800
 static int32_t Script_DeleteEquipmentSet(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: DeleteEquipmentSet(\"setName\")");
@@ -792,8 +718,6 @@ static int32_t Script_DeleteEquipmentSet(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c7766f46 manual
-// OFFSET: 0x005AE860
 static int32_t Script_GetEquipmentSetLocations(lua_State* L) {
     if (!lua_isstring(L, 1) || (lua_type(L, 2) > LUA_TNIL && lua_type(L, 2) != LUA_TTABLE)) {
         luaL_error(L, "Usage: GetEquipmentSetLocations(\"setName\" [, returnTable])");
@@ -1011,8 +935,6 @@ static int32_t Script_GetEquipmentSetLocations(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c5f296f6 manual
-// OFFSET: 0x005AEF90
 static int32_t Script_GetEquipmentSetItemIDs(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetEquipmentSetItemIDs(\"setName\" [, returnTable])");
@@ -1055,8 +977,6 @@ static int32_t Script_GetEquipmentSetItemIDs(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 82bfbd36 manual
-// OFFSET: 0x005AF0D0
 static int32_t Script_GetNumEquipmentSets(lua_State* L) {
     int32_t count = 0;
 
@@ -1068,11 +988,8 @@ static int32_t Script_GetNumEquipmentSets(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00ACFB74
 static const char* s_equipmentSetIconPath = "Interface\\Icons\\";
 
-// VERIFY: 4c8d1592 manual
-// OFFSET: 0x005AF120
 static int32_t Script_GetEquipmentSetInfo(lua_State* L) {
     int32_t index = static_cast<int32_t>(lua_tonumber(L, 1));
 
@@ -1095,8 +1012,6 @@ static int32_t Script_GetEquipmentSetInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 43db9cf0 auto
-// OFFSET: 0x005AF1D0
 static int32_t Script_GetEquipmentSetInfoByName(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetEquipmentSetInfoByName(\"setName\")");
@@ -1120,8 +1035,6 @@ static int32_t Script_GetEquipmentSetInfoByName(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 6bce95fb auto
-// OFFSET: 0x005AF250
 static int32_t Script_PickupEquipmentSetByName(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: PickupEquipmentSetByName(\"setName\")");
@@ -1145,8 +1058,6 @@ static int32_t Script_PickupEquipmentSetByName(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 178e5e18 auto
-// OFFSET: 0x005AF2C0
 static int32_t Script_PickupEquipmentSet(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: PickupEquipmentSet(setIndex)");
@@ -1162,8 +1073,6 @@ static int32_t Script_PickupEquipmentSet(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 78933462 auto
-// OFFSET: 0x005AF320
 static int32_t Script_EquipmentSetContainsLockedItems(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: EquipmentSetContainsLockedItems(\"setName\")");
@@ -1180,8 +1089,6 @@ static int32_t Script_EquipmentSetContainsLockedItems(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 14344e5d auto
-// OFFSET: 0x005AF380
 static int32_t Script_UseEquipmentSet(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UseEquipmentSet(\"setName\")");
@@ -1203,8 +1110,6 @@ static int32_t Script_UseEquipmentSet(lua_State* L) {
     return 1;
 }
 
-// VERIFY: bc671bf0 auto
-// OFFSET: 0x005AF910
 static int32_t Script_RenameEquipmentSet(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: RenameEquipmentSet(\"oldName\", \"newName\")");
@@ -1229,8 +1134,6 @@ static int32_t Script_RenameEquipmentSet(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e2bb42ab manual
-// OFFSET: 0x005AF9C0
 static int32_t Script_SaveEquipmentSet(lua_State* L) {
     if (!CGEquipmentManager::m_loaded) {
         return 0;
@@ -1303,7 +1206,6 @@ static int32_t Script_SaveEquipmentSet(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACFB78
 static FrameScript_Method s_ScriptFunctions[] = {
     { "SaveEquipmentSet", &Script_SaveEquipmentSet },
     { "DeleteEquipmentSet", &Script_DeleteEquipmentSet },
@@ -1324,16 +1226,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "CanUseEquipmentSets", &Script_CanUseEquipmentSets },
 };
 
-// VERIFY: 2ca3f5dd auto
-// OFFSET: 0x005AD8F0
 void EquipmentManagerRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 9c68a83a auto
-// OFFSET: 0x005AD920
 void EquipmentManagerUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

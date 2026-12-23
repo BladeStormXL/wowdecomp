@@ -8,10 +8,10 @@ class C2Vector;
 
 class CRect {
     public:
-    /* 0000 */ float minY;
-    /* 0004 */ float minX;
-    /* 0008 */ float maxY;
-    /* 000C */ float maxX;
+    float minY;
+    float minX;
+    float maxY;
+    float maxX;
 
     bool ContainsPoint(const C2Vector& point) const;
     bool IsPointInside(const C2Vector& point) const;

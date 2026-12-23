@@ -8,8 +8,6 @@ TotemCategoryRec::TotemCategoryRec() {
 TotemCategoryRec::~TotemCategoryRec() {
 }
 
-// VERIFY: 1dd9a07d auto
-// OFFSET: 0x008BA2C0
 const char* TotemCategoryRec::GetFilename() {
     return "DBFilesClient\\TotemCategory.dbc";
 }

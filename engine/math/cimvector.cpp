@@ -3,8 +3,6 @@
 #include "engine/math/cmath.h"
 #include "engine/math/CImVector.h"
 
-// VERIFY: 29546a0f manual
-// OFFSET: 0x0048BD20
 void CImVector::Set(float a, float r, float g, float b) {
     this->a = static_cast<uint8_t>(static_cast<int32_t>(a * 255.0f + 0.5f));
     this->r = static_cast<uint8_t>(static_cast<int32_t>(r * 255.0f + 0.5f));
@@ -12,8 +10,6 @@ void CImVector::Set(float a, float r, float g, float b) {
     this->b = static_cast<uint8_t>(static_cast<int32_t>(b * 255.0f + 0.5f));
 }
 
-// VERIFY: abf2e53e auto
-// OFFSET: 0x006ACC50
 void CImVector::InterpColor(int32_t t, const CImVector* src) {
     uint32_t& value = *reinterpret_cast<uint32_t*>(this);
 
@@ -29,8 +25,6 @@ void CImVector::InterpColor(int32_t t, const CImVector* src) {
     value = (value & 0xFF000000) | (r << 16) | (g << 8) | b;
 }
 
-// VERIFY: 5249a0a5 manual
-// OFFSET: 0x009851A0
 CImVector& CImVector::operator=(const C3Vector& color) {
     this->a = 0xFF;
     this->r = static_cast<uint8_t>(CMath::ftol_round_0_255_(color.x * 255.0f));
@@ -39,8 +33,6 @@ CImVector& CImVector::operator=(const C3Vector& color) {
     return *this;
 }
 
-// VERIFY: 6899672e manual
-// OFFSET: 0x0057E480
 void CImVector::InterpColorRGB(uint32_t t, const CImVector* src) {
     uint8_t r = this->r + ((t * (src->r - this->r)) >> 8);
     uint8_t g = this->g + ((t * (src->g - this->g)) >> 8);

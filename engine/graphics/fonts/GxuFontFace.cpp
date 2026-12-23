@@ -7,19 +7,16 @@
 // 12213 RTTI declares TSHashObject first; CHandleObject is still laid out at 0
 // as the polymorphic base.
 struct FACEDATA : public TSHashObject<FACEDATA, HASHKEY_STRI>, public CHandleObject {
-    /* 0020 */ void* m_data;
-    /* 0024 */ FT_Face m_face;
-    /* 0028 */ HOBJECT selfReference;
+    void* m_data;
+    FT_Face m_face;
+    HOBJECT selfReference;
 
     FACEDATA();
     virtual ~FACEDATA();
 };
 
-// STATIC: 0x00C7D2FC
 static TSHashTable<FACEDATA, HASHKEY_STRI> s_faceHash;
 
-// VERIFY: e0237d01 auto
-// OFFSET: 0x006C8080
 FT_Face FontFaceGetFace(HFACE handle) {
     if (!handle) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -31,8 +28,6 @@ FT_Face FontFaceGetFace(HFACE handle) {
     return dataPtr->m_face;
 }
 
-// VERIFY: 5082eae0 auto
-// OFFSET: 0x006C80A0
 void FontFaceCloseHandle(HFACE handle) {
     if (!handle) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -53,8 +48,6 @@ void FontFaceCloseHandle(HFACE handle) {
     }
 }
 
-// VERIFY: c0728d10 auto
-// OFFSET: 0x006C80E0
 const char* FontFaceGetFontName(HFACE handle) {
     if (!handle) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -64,15 +57,11 @@ const char* FontFaceGetFontName(HFACE handle) {
     return reinterpret_cast<FACEDATA*>(handle)->m_key.m_str;
 }
 
-// VERIFY: 63774048 manual
-// OFFSET: 0x006C8190
 FACEDATA::FACEDATA() {
     this->m_data = nullptr;
     this->m_face = nullptr;
 }
 
-// VERIFY: 263b0e27 manual
-// OFFSET: 0x006C81C0
 FACEDATA::~FACEDATA() {
     STORM_ASSERT(!selfReference);
 
@@ -85,8 +74,6 @@ FACEDATA::~FACEDATA() {
     }
 }
 
-// VERIFY: 45a8d799 auto
-// OFFSET: 0x006C8AE0
 HFACE FontFaceGetHandle(const char* fileName, FT_Library library) {
     if (!library || !fileName || !*fileName) {
         return nullptr;

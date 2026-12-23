@@ -33,9 +33,9 @@ class CSimpleCheckbox : public CSimpleButton {
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 02F8 */ int32_t m_checked;
-    /* 02FC */ CSimpleTexture* m_checkedTexture;
-    /* 0300 */ CSimpleTexture* m_disabledCheckedTexture;
+    int32_t m_checked;
+    CSimpleTexture* m_checkedTexture;
+    CSimpleTexture* m_disabledCheckedTexture;
 
     virtual ~CSimpleCheckbox();
     virtual int32_t GetScriptMetaTable();

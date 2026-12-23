@@ -9,9 +9,9 @@ class SFileImpl;
 
 class NamesProfanityRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_Name;
-    /* 0008 */ int32_t m_language;
+    int32_t m_ID;
+    const char* m_Name;
+    int32_t m_language;
 
     NamesProfanityRec();
     ~NamesProfanityRec();

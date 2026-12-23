@@ -14,7 +14,7 @@ enum WORLD_STATE_ID : int32_t {
 };
 
 struct WORLDSTATE : public TSHashObject<WORLDSTATE, HASHKEY_NONE> {
-    /* 0018 */ int32_t m_value;
+    int32_t m_value;
 };
 
 int32_t GetWorldState(int32_t id);
@@ -23,8 +23,8 @@ bool WorldStateParseText(const char* text, char* buffer, uint32_t size);
 class CGWorldStateInfo {
     public:
     struct WorldStateUIData {
-        /* 0000 */ int32_t m_id;
-        /* 0004 */ int32_t m_state; // WORLD_STATE_UI_TYPE
+        int32_t m_id;
+        int32_t m_state; // WORLD_STATE_UI_TYPE
     };
 
     static int32_t m_mapID;

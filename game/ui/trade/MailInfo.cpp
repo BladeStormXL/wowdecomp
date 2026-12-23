@@ -43,71 +43,48 @@
 #include "game/ui/trade/MailInfo.h"
 #include "engine/base/BitField.h"
 
-// STATIC: 0x00BEB038
 SendMailItem CGMailInfo::m_sendItems[CGMailInfo::NUM_SEND_ITEM_SLOTS];
 
-// STATIC: 0x00BEB1B8
 uint8_t CGMailInfo::m_lockSendItems;
 
-// STATIC: 0x00BEB1C4
 uint32_t CGMailInfo::m_sendPending;
 
-// STATIC: 0x00BEAFE8
 MailSenderInfo s_recentSenders[CGMailInfo::NUM_RECENT_SENDERS];
 
-// STATIC: 0x00BEB1BC
 uint32_t CGMailInfo::m_sendMoney;
 
-// STATIC: 0x00BEB1C0
 uint32_t CGMailInfo::m_sendCOD;
 
-// STATIC: 0x00ACE60C
 float CGMailInfo::m_nextMailTime = -1.0f;
 
-// STATIC: 0x00BEB1D8
 uint32_t CGMailInfo::m_numInboxItems;
 
-// STATIC: 0x00BEB1DC
 uint32_t CGMailInfo::m_totalInboxItems;
 
-// STATIC: 0x00BEB1CC
 int32_t CGMailInfo::m_selectedStationery;
 
-// STATIC: 0x00BEB1D0
 int32_t CGMailInfo::m_selectedPackage;
 
-// STATIC: 0x00BEB030
 WOWGUID CGMailInfo::m_object;
 
-// STATIC: 0x00BEB1E0
 uint32_t CGMailInfo::m_nextUpdateTime;
 
-// STATIC: 0x00BEB1E4
 int32_t CGMailInfo::m_commandPending;
 
-// STATIC: 0x00BEB1B9
 uint8_t CGMailInfo::m_sendMailShowing;
 
-// STATIC: 0x00BEB1C8
 uint32_t CGMailInfo::m_numStationeries;
 
-// STATIC: 0x00BEB1D4
 uint32_t CGMailInfo::m_pendingStationeryCallbacks;
 
-// STATIC: 0x00BEB1E8
 int32_t CGMailInfo::m_doPendingQuery;
 
-// STATIC: 0x00BEB1EC
 MailboxMessageInfo* CGMailInfo::m_autoLooting;
 
-// STATIC: 0x00BEB1F0
 TSFixedArray<StationeryInfo*> CGMailInfo::m_stationeries;
 
-// STATIC: 0x00BEB1FC
 TSGrowableArray<MailboxMessageInfo*> CGMailInfo::m_inbox;
 
-// VERIFY: fa7338a8 manual
-// OFFSET: 0x0056D420
 MailAttachmentInfo* GetFirstAttachment(MailboxMessageInfo* message) {
     if (!message) {
         return nullptr;
@@ -122,8 +99,6 @@ MailAttachmentInfo* GetFirstAttachment(MailboxMessageInfo* message) {
     return nullptr;
 }
 
-// VERIFY: 6432b78c manual
-// OFFSET: 0x0056D900
 MailboxMessageInfo* CGMailInfo::GetInboxItem(uint32_t index) {
     if (index < CGMailInfo::m_numInboxItems) {
         return CGMailInfo::m_inbox.m_data[index];
@@ -132,8 +107,6 @@ MailboxMessageInfo* CGMailInfo::GetInboxItem(uint32_t index) {
     return nullptr;
 }
 
-// VERIFY: c7954363 auto
-// OFFSET: 0x0056D920
 MailAttachmentInfo* GetAttachment(MailboxMessageInfo* message, uint32_t index) {
     if (!message) {
         return nullptr;
@@ -150,8 +123,6 @@ MailAttachmentInfo* GetAttachment(MailboxMessageInfo* message, uint32_t index) {
     return nullptr;
 }
 
-// VERIFY: 9ca7c17c auto
-// OFFSET: 0x0056D240
 int32_t GetNumAttachments(const MailboxMessageInfo* message) {
     int32_t count = 0;
 
@@ -164,8 +135,6 @@ int32_t GetNumAttachments(const MailboxMessageInfo* message) {
     return count;
 }
 
-// VERIFY: 2da6a651 auto
-// OFFSET: 0x0056D460
 static void SenderNameQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         Script_SendUniqueSignal(SCRIPT_EVENT_MAIL_INBOX_UPDATE);
@@ -173,24 +142,18 @@ static void SenderNameQueryCallback(int32_t id, const WOWGUID& guid, void* param
     }
 }
 
-// VERIFY: c452b11e auto
-// OFFSET: 0x0056D490
 void SendItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         Script_SendUniqueSignal(SCRIPT_EVENT_MAIL_SEND_INFO_UPDATE);
     }
 }
 
-// VERIFY: f98716b7 auto
-// OFFSET: 0x0056D4B0
 void InboxItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         Script_SendUniqueSignal(SCRIPT_EVENT_MAIL_INBOX_UPDATE);
     }
 }
 
-// VERIFY: f71662b9 auto
-// OFFSET: 0x0056D8A0
 void CGMailInfo::ClearSendItem(uint32_t index) {
     if (index < CGMailInfo::MAX_SEND_ITEMS) {
         CGMailInfo::m_sendItems[index].m_guid = WOWGUID();
@@ -199,8 +162,6 @@ void CGMailInfo::ClearSendItem(uint32_t index) {
     }
 }
 
-// VERIFY: 5374e882 manual
-// OFFSET: 0x0056D8E0
 static StationeryInfo* GetStationery(uint32_t index) {
     if (index < CGMailInfo::m_numStationeries) {
         return CGMailInfo::m_stationeries.m_data[index];
@@ -209,8 +170,6 @@ static StationeryInfo* GetStationery(uint32_t index) {
     return nullptr;
 }
 
-// VERIFY: 2d3051f3 manual
-// OFFSET: 0x005717B0
 int32_t Packet_SMSG_SEND_MAIL_RESULT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t itemGuid = 0;
     uint32_t inventoryError = BAG_INTERNAL_BAG_ERROR;
@@ -355,8 +314,6 @@ int32_t Packet_SMSG_SEND_MAIL_RESULT(void* param, NETMESSAGE msgId, uint32_t tim
     return 1;
 }
 
-// VERIFY: ef1a9c14 auto
-// OFFSET: 0x00571A10
 int32_t Packet_SMSG_RECEIVED_MAIL(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     float delay;
     msg->Get(delay);
@@ -364,8 +321,6 @@ int32_t Packet_SMSG_RECEIVED_MAIL(void* param, NETMESSAGE msgId, uint32_t time, 
     return 1;
 }
 
-// VERIFY: 1e01e093 manual
-// OFFSET: 0x00571C50
 int32_t Packet_SMSG_MAIL_LIST_RESULT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t total = 0;
     msg->Get(total);
@@ -533,8 +488,6 @@ int32_t Packet_SMSG_MAIL_LIST_RESULT(void* param, NETMESSAGE msgId, uint32_t tim
     return 1;
 }
 
-// VERIFY: c5353046 manual
-// OFFSET: 0x00572210
 void CGMailInfo::InitializeGame() {
     uint32_t numStationeries = g_stationeryDB.GetNumRecords();
     CGMailInfo::m_stationeries.SetCount(numStationeries);
@@ -564,8 +517,6 @@ void CGMailInfo::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_SHOW_MAILBOX, Packet_SMSG_SHOW_MAILBOX, nullptr);
 }
 
-// VERIFY: db3b04f4 manual
-// OFFSET: 0x0056DE00
 void CGMailInfo::UpdateRecentSenders() {
     bool changed = false;
 
@@ -609,8 +560,6 @@ void CGMailInfo::UpdateRecentSenders() {
     }
 }
 
-// VERIFY: 2350f8eb auto
-// OFFSET: 0x0056DED0
 void CGMailInfo::UpdatePendingMail(float elapsed) {
     for (int32_t i = 0; i < CGMailInfo::NUM_RECENT_SENDERS; i++) {
         MailSenderInfo& sender = s_recentSenders[i];
@@ -635,8 +584,6 @@ void CGMailInfo::UpdatePendingMail(float elapsed) {
     }
 }
 
-// VERIFY: 97451513 auto
-// OFFSET: 0x0056DBC0
 int32_t Packet_SMSG_SHOW_MAILBOX(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID mailbox;
     msg->Get(mailbox.m_guid);
@@ -648,8 +595,6 @@ int32_t Packet_SMSG_SHOW_MAILBOX(void* param, NETMESSAGE msgId, uint32_t time, C
     return 1;
 }
 
-// VERIFY: e5afbe78 auto
-// OFFSET: 0x0056DC20
 void CGMailInfo::SetMailCopied(uint32_t messageID) {
     for (uint32_t i = 0; i < CGMailInfo::m_numInboxItems; i++) {
         MailboxMessageInfo* message = CGMailInfo::m_inbox.m_data[i];
@@ -662,8 +607,6 @@ void CGMailInfo::SetMailCopied(uint32_t messageID) {
     }
 }
 
-// VERIFY: 2639c853 manual
-// OFFSET: 0x0056DC70
 void CGMailInfo::RemoveMail(uint32_t messageID) {
     uint32_t i = 0;
 
@@ -686,8 +629,6 @@ void CGMailInfo::RemoveMail(uint32_t messageID) {
     FrameScript_SignalEvent(SCRIPT_EVENT_MAIL_INBOX_UPDATE, nullptr);
 }
 
-// VERIFY: 4eaaa3df manual
-// OFFSET: 0x0056DD00
 static int32_t QSortStationery(const void* a, const void* b) {
     const StationeryInfo* infoA = *static_cast<StationeryInfo* const*>(a);
     const StationeryInfo* infoB = *static_cast<StationeryInfo* const*>(b);
@@ -726,8 +667,6 @@ static int32_t QSortStationery(const void* a, const void* b) {
     return SStrSortUTF8I(statsA->GetName(0), statsB->GetName(0), STORM_MAX_STR);
 }
 
-// VERIFY: 770972ed manual
-// OFFSET: 0x0056F4E0
 static void InboxAuctionItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     uint32_t* mailID = static_cast<uint32_t*>(param);
     STORM_ASSERT(mailID);
@@ -740,8 +679,6 @@ static void InboxAuctionItemQueryCallback(int32_t id, const WOWGUID& guid, void*
     delete mailID;
 }
 
-// VERIFY: 5312eb4e manual
-// OFFSET: 0x0056F520
 void CGMailInfo::ParseInboxSubject(MailboxMessageInfo* message) {
     if (message->m_messageType == MAIL_MESSAGE_TYPE_AUCTION) {
         int32_t itemID = SStrToInt(message->m_invoiceSubject);
@@ -857,8 +794,6 @@ void CGMailInfo::ParseInboxSubject(MailboxMessageInfo* message) {
     }
 }
 
-// VERIFY: 3d99ffcd manual
-// OFFSET: 0x0056F770
 void CGMailInfo::RemoveMoney(uint32_t messageID) {
     uint32_t i = 0;
 
@@ -890,8 +825,6 @@ void CGMailInfo::RemoveMoney(uint32_t messageID) {
     FrameScript_SignalEvent(SCRIPT_EVENT_MAIL_INBOX_UPDATE, nullptr);
 }
 
-// VERIFY: 9c3016d2 manual
-// OFFSET: 0x0056F8D0
 void CGMailInfo::RemoveItem(uint32_t messageID, uint32_t itemGuid) {
     uint32_t i = 0;
 
@@ -943,8 +876,6 @@ void CGMailInfo::RemoveItem(uint32_t messageID, uint32_t itemGuid) {
     FrameScript_SignalEvent(SCRIPT_EVENT_MAIL_INBOX_UPDATE, nullptr);
 }
 
-// VERIFY: 42c0f17a manual
-// OFFSET: 0x0056FA70
 bool CGMailInfo::CanComplain(uint32_t index) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -956,8 +887,6 @@ bool CGMailInfo::CanComplain(uint32_t index) {
     return message && message->m_messageType == MAIL_MESSAGE_TYPE_NORMAL && !(message->m_flags & MailboxMessageInfo::FLAGS::RETURNED) && message->m_stationery != CGMailInfo::GM_STATIONERY_ID && message->m_sender != player->m_obj->m_guid && !FriendList::s_friendList->IsFriend(message->m_sender);
 }
 
-// VERIFY: 56c85263 auto
-// OFFSET: 0x0056FAF0
 void CGMailInfo::Complain(uint32_t index) {
     if (CGMailInfo::m_commandPending || !CGChat::m_complaintsSystemStatus) {
         return;
@@ -998,8 +927,6 @@ void CGMailInfo::Complain(uint32_t index) {
     ClientServices::Send2(&query);
 }
 
-// VERIFY: 77c88115 manual
-// OFFSET: 0x0056FC80
 void CGMailInfo::UpdateStationeryList() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -1024,8 +951,6 @@ void CGMailInfo::UpdateStationeryList() {
     qsort(CGMailInfo::m_stationeries.m_data, CGMailInfo::m_stationeries.m_count, sizeof(StationeryInfo*), QSortStationery);
 }
 
-// VERIFY: 79517299 manual
-// OFFSET: 0x0056FDA0
 int32_t CGMailInfo::SetSendMoney(uint32_t money) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1039,8 +964,6 @@ int32_t CGMailInfo::SetSendMoney(uint32_t money) {
     return 0;
 }
 
-// VERIFY: e2b77feb manual
-// OFFSET: 0x0056FE30
 void CGMailInfo::MarkAsRead(uint32_t index) {
     if (index >= CGMailInfo::m_numInboxItems || (CGMailInfo::m_inbox.m_data[index]->m_flags & MailboxMessageInfo::FLAGS::READ)) {
         return;
@@ -1074,8 +997,6 @@ void CGMailInfo::MarkAsRead(uint32_t index) {
     CGMailInfo::m_doPendingQuery = 1;
 }
 
-// VERIFY: 4741646d manual
-// OFFSET: 0x0056FF70
 void CGMailInfo::QueryNextMailTime() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(MSG_QUERY_NEXT_MAIL_TIME));
@@ -1085,8 +1006,6 @@ void CGMailInfo::QueryNextMailTime() {
     CGMailInfo::m_doPendingQuery = 0;
 }
 
-// VERIFY: db821221 manual
-// OFFSET: 0x0056FFF0
 bool CGMailInfo::AddItemToOutgoingMail(uint32_t index, WOWGUID item, WOWGUID container, uint8_t slot) {
     CGItem_C* object = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -1177,8 +1096,6 @@ bool CGMailInfo::AddItemToOutgoingMail(uint32_t index, WOWGUID item, WOWGUID con
     return true;
 }
 
-// VERIFY: 1854094b manual
-// OFFSET: 0x00570270
 void CGMailInfo::ProcessAutoLootAttachments(MailboxMessageInfo* message) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1221,8 +1138,6 @@ void CGMailInfo::ProcessAutoLootAttachments(MailboxMessageInfo* message) {
     }
 }
 
-// VERIFY: 6524167f manual
-// OFFSET: 0x00570410
 void CGMailInfo::AutoLoot(uint32_t index) {
     STORM_ASSERT(!m_autoLooting);
 
@@ -1248,8 +1163,6 @@ void CGMailInfo::AutoLoot(uint32_t index) {
     CGMailInfo::ProcessAutoLootAttachments(message);
 }
 
-// VERIFY: 368dc0f5 manual
-// OFFSET: 0x005704D0
 void CGMailInfo::ReceivedMail(float delay) {
     if (CGMailInfo::m_object) {
         CGMailInfo::m_doPendingQuery = 1;
@@ -1268,18 +1181,14 @@ void CGMailInfo::ReceivedMail(float delay) {
     }
 }
 
-// VERIFY: a66c7d69 auto
-// OFFSET: 0x00571520
 void StationeryItemCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
-    STORM_ASSERT(CGMailInfo::m_pendingStationeryCallbacks); // 12213: "m_pendingStationeryCallbacks"
+    STORM_ASSERT(CGMailInfo::m_pendingStationeryCallbacks);
 
     if (!--CGMailInfo::m_pendingStationeryCallbacks) {
         CGMailInfo::UpdateStationeryList();
     }
 }
 
-// VERIFY: 917228b6 auto
-// OFFSET: 0x00571530
 void CGMailInfo::EnterWorld() {
     CGMailInfo::m_object = WOWGUID{ 0 };
     memset(CGMailInfo::m_sendItems, 0, sizeof(CGMailInfo::m_sendItems));
@@ -1312,8 +1221,6 @@ void CGMailInfo::EnterWorld() {
     CGMailInfo::m_autoLooting = 0;
 }
 
-// VERIFY: a233ad46 auto
-// OFFSET: 0x0056D290
 void CGMailInfo::SetSendItem(uint32_t index, WOWGUID item, WOWGUID container, uint8_t slot) {
     if (index >= CGMailInfo::MAX_SEND_ITEMS) {
         return;
@@ -1332,8 +1239,6 @@ void CGMailInfo::SetSendItem(uint32_t index, WOWGUID item, WOWGUID container, ui
     CGMailInfo::m_sendItems[index].m_slot = slot;
 }
 
-// VERIFY: 84774f72 auto
-// OFFSET: 0x0056D320
 void CGMailInfo::GetSendItem(uint32_t index, WOWGUID& item, WOWGUID& container, uint8_t& slot) {
     if (index >= CGMailInfo::NUM_SEND_ITEM_SLOTS) {
         item = WOWGUID();
@@ -1346,8 +1251,6 @@ void CGMailInfo::GetSendItem(uint32_t index, WOWGUID& item, WOWGUID& container, 
     }
 }
 
-// VERIFY: 0362ced0 manual
-// OFFSET: 0x0056D390
 WOWGUID CGMailInfo::GetSendItemGuid(uint32_t index) {
     if (index >= CGMailInfo::NUM_SEND_ITEM_SLOTS) {
         return WOWGUID();
@@ -1356,8 +1259,6 @@ WOWGUID CGMailInfo::GetSendItemGuid(uint32_t index) {
     return CGMailInfo::m_sendItems[index].m_guid;
 }
 
-// VERIFY: f68c3d1a auto
-// OFFSET: 0x0056D3C0
 uint32_t CGMailInfo::GetNumSendItems() {
     uint32_t count = 0;
 
@@ -1370,8 +1271,6 @@ uint32_t CGMailInfo::GetNumSendItems() {
     return count;
 }
 
-// VERIFY: b8f834cd manual
-// OFFSET: 0x00753A10
 bool CGMailInfo::IsSendItem(WOWGUID item) {
     if (!item) {
         return false;
@@ -1386,8 +1285,6 @@ bool CGMailInfo::IsSendItem(WOWGUID item) {
     return false;
 }
 
-// VERIFY: 35113822 auto
-// OFFSET: 0x0056D960
 const char* GetSenderName(int32_t entry, int32_t type, WOWGUID guid, int32_t stationery) {
     switch (type) {
         case MAIL_MESSAGE_TYPE_NORMAL:
@@ -1436,8 +1333,6 @@ const char* GetSenderName(int32_t entry, int32_t type, WOWGUID guid, int32_t sta
     return nullptr;
 }
 
-// VERIFY: 07864fcc manual
-// OFFSET: 0x0056DAA0
 void CGMailInfo::ParseInboxSubject(uint32_t messageID) {
     for (uint32_t i = 0; i < CGMailInfo::m_numInboxItems; i++) {
         MailboxMessageInfo* message = CGMailInfo::m_inbox.m_data[i];
@@ -1449,8 +1344,6 @@ void CGMailInfo::ParseInboxSubject(uint32_t messageID) {
     }
 }
 
-// VERIFY: 4c61a80a manual
-// OFFSET: 0x0056DAF0
 int32_t Packet_MSG_QUERY_NEXT_MAIL_TIME(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     msg->Get(CGMailInfo::m_nextMailTime);
     uint32_t count = msg->heldCount<uint32_t>(1);
@@ -1481,8 +1374,6 @@ int32_t Packet_MSG_QUERY_NEXT_MAIL_TIME(void* param, NETMESSAGE msgId, uint32_t 
     return 1;
 }
 
-// VERIFY: 7438366f manual
-// OFFSET: 0x00571630
 void CGMailInfo::ShutdownGame() {
     uint32_t count = CGMailInfo::m_stationeries.m_count;
 
@@ -1505,8 +1396,6 @@ void CGMailInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_SHOW_MAILBOX);
 }
 
-// VERIFY: ffc9f0e4 auto
-// OFFSET: 0x00571730
 void CGMailInfo::CloseMail(bool leavingWorld) {
     CGMailInfo::ClearSendMail(false);
 
@@ -1527,8 +1416,6 @@ void CGMailInfo::CloseMail(bool leavingWorld) {
     }
 }
 
-// VERIFY: 6fccb8fb manual
-// OFFSET: 0x00571BE0
 void CGMailInfo::LeaveWorld() {
     CGMailInfo::CloseMail(true);
 
@@ -1537,28 +1424,20 @@ void CGMailInfo::LeaveWorld() {
     }
 }
 
-// STATIC: 0x00BEB210
 static char s_stationeryTexture[CGMailInfo::TEXTURE_PATH_BUFFER_SIZE];
 
-// STATIC: 0x00BEB318
 static char s_packageTexture[CGMailInfo::TEXTURE_PATH_BUFFER_SIZE];
 
-// VERIFY: 27fef505 manual
-// OFFSET: 0x0056D5D0
 static int32_t Script_GetSendMailMoney(lua_State* L) {
     lua_pushnumber(L, CGMailInfo::m_sendMoney);
     return 1;
 }
 
-// VERIFY: 8948f687 manual
-// OFFSET: 0x0056D690
 static int32_t Script_GetSendMailCOD(lua_State* L) {
     lua_pushnumber(L, CGMailInfo::m_sendCOD);
     return 1;
 }
 
-// VERIFY: 8c50aec0 manual
-// OFFSET: 0x0056F350
 static int32_t Script_HasNewMail(lua_State* L) {
     if (fabsf(CGMailInfo::m_nextMailTime) >= 2.3841858e-7f) {
         lua_pushnil(L);
@@ -1569,16 +1448,12 @@ static int32_t Script_HasNewMail(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d43f229a manual
-// OFFSET: 0x0056D6D0
 static int32_t Script_GetInboxNumItems(lua_State* L) {
     lua_pushnumber(L, CGMailInfo::m_numInboxItems);
     lua_pushnumber(L, CGMailInfo::m_totalInboxItems);
     return CGMailInfo::NUM_INBOX_COUNT_RESULTS;
 }
 
-// VERIFY: 54d478fd auto
-// OFFSET: 0x0056E170
 static int32_t Script_GetSelectedStationeryTexture(lua_State* L) {
     const StationeryRec* rec;
 
@@ -1591,8 +1466,6 @@ static int32_t Script_GetSelectedStationeryTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c09e3381 auto
-// OFFSET: 0x0056E310
 static int32_t Script_SelectPackage(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SelectPackage(index)");
@@ -1611,8 +1484,6 @@ static int32_t Script_SelectPackage(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 699c569f manual
-// OFFSET: 0x0056E440
 static int32_t Script_CheckInbox(lua_State* L) {
     if (CGMailInfo::m_commandPending) {
         return 0;
@@ -1641,8 +1512,6 @@ static int32_t Script_CheckInbox(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e89f0c93 auto
-// OFFSET: 0x0056EDF0
 static int32_t Script_TakeInboxMoney(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: TakeInboxMoney(index)");
@@ -1674,8 +1543,6 @@ static int32_t Script_TakeInboxMoney(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0820303b auto
-// OFFSET: 0x0056EEF0
 static int32_t Script_TakeInboxTextItem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: TakeInboxTextItem(index)");
@@ -1707,8 +1574,6 @@ static int32_t Script_TakeInboxTextItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0438c98b manual
-// OFFSET: 0x0056E0E0
 static int32_t Script_SelectStationery(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SelectStationery(index)");
@@ -1726,8 +1591,6 @@ static int32_t Script_SelectStationery(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 437ff54e manual
-// OFFSET: 0x0056DF80
 static int32_t Script_GetStationeryInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetStationeryInfo(index)");
@@ -1759,8 +1622,6 @@ static int32_t Script_GetStationeryInfo(lua_State* L) {
     return CGMailInfo::NUM_STATIONERY_INFO_RESULTS;
 }
 
-// VERIFY: b60ccfe5 auto
-// OFFSET: 0x0056D570
 static int32_t Script_SetSendMailShowing(lua_State* L) {
     if (lua_type(L, 1) != LUA_TBOOLEAN) {
         luaL_error(L, "Usage: SetSendMailShowing(bool)");
@@ -1771,8 +1632,6 @@ static int32_t Script_SetSendMailShowing(lua_State* L) {
     return 0;
 }
 
-// VERIFY: fddd3d55 auto
-// OFFSET: 0x0056E210
 static int32_t Script_GetPackageInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetPackageInfo(index)");
@@ -1800,15 +1659,11 @@ static int32_t Script_GetPackageInfo(lua_State* L) {
     return CGMailInfo::NUM_PACKAGE_INFO_RESULTS;
 }
 
-// VERIFY: 4291f14f auto
-// OFFSET: 0x0056E1E0
 static int32_t Script_GetNumPackages(lua_State* L) {
     lua_pushnumber(L, g_packageDB.GetNumRecords());
     return 1;
 }
 
-// VERIFY: 12b74c11 auto
-// OFFSET: 0x00571B00
 static int32_t Script_GetSendMailPrice(lua_State* L) {
     uint32_t price = CGMailInfo::POSTAGE_PER_ITEM;
     uint32_t itemPrice = CGMailInfo::POSTAGE_PER_ITEM * CGMailInfo::GetNumSendItems();
@@ -1847,16 +1702,11 @@ static int32_t Script_GetSendMailPrice(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00ACE610
-// VERIFY: 73554391 auto
-// OFFSET: 0x0056D5C0
 static int32_t Script_ClearSendMail(lua_State* L) {
     CGMailInfo::ClearSendMail(true);
     return 0;
 }
 
-// VERIFY: 0dd80945 auto
-// OFFSET: 0x0056D610
 static int32_t Script_SetSendMailCOD(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetSendMailCOD(amount)");
@@ -1873,8 +1723,6 @@ static int32_t Script_SetSendMailCOD(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c2469762 manual
-// OFFSET: 0x0056E3A0
 static int32_t Script_GetSendMailItemLink(lua_State* L) {
     uint32_t index;
 
@@ -1904,11 +1752,8 @@ static int32_t Script_GetSendMailItemLink(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00BEB420
 static char s_headerTexture[CGMailInfo::TEXTURE_PATH_BUFFER_SIZE];
 
-// VERIFY: 4a59927a manual
-// OFFSET: 0x0056E520
 static int32_t Script_GetInboxHeaderInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetInboxHeaderInfo(index)");
@@ -2042,8 +1887,6 @@ static int32_t Script_GetInboxHeaderInfo(lua_State* L) {
     return CGMailInfo::NUM_INBOX_HEADER_INFO_RESULTS;
 }
 
-// VERIFY: 0bc89b80 manual
-// OFFSET: 0x0056E9B0
 static int32_t Script_GetInboxInvoiceInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetInboxInvoiceInfo(index)");
@@ -2112,8 +1955,6 @@ static int32_t Script_GetInboxInvoiceInfo(lua_State* L) {
     return CGMailInfo::NUM_INBOX_INVOICE_INFO_RESULTS;
 }
 
-// VERIFY: 5d367394 auto
-// OFFSET: 0x0056ECA0
 static int32_t Script_GetInboxItemLink(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetInboxItemLink(messageIndex, attachIndex)");
@@ -2150,8 +1991,6 @@ static int32_t Script_GetInboxItemLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9102324a auto
-// OFFSET: 0x0056F000
 static int32_t Script_ReturnInboxItem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ReturnInboxItem(index)");
@@ -2192,8 +2031,6 @@ static int32_t Script_ReturnInboxItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4de0ffc3 auto
-// OFFSET: 0x0056F140
 static int32_t Script_DeleteInboxItem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: DeleteInboxItem(index)");
@@ -2238,8 +2075,6 @@ static int32_t Script_DeleteInboxItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bbafceb6 auto
-// OFFSET: 0x0056F280
 static int32_t Script_InboxItemCanDelete(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: InboxItemCanDelete(index)");
@@ -2258,8 +2093,6 @@ static int32_t Script_InboxItemCanDelete(lua_State* L) {
     return 1;
 }
 
-// VERIFY: bde1d865 auto
-// OFFSET: 0x0056F3A0
 static int32_t Script_GetLatestThreeSenders(lua_State* L) {
     int32_t count = 0;
 
@@ -2275,8 +2108,6 @@ static int32_t Script_GetLatestThreeSenders(lua_State* L) {
     return count;
 }
 
-// VERIFY: f93ff448 manual
-// OFFSET: 0x0056F410
 static int32_t Script_RespondMailLockSendItem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: RespondMailLockSendItem(slot, keepItem)");
@@ -2312,8 +2143,6 @@ static int32_t Script_RespondMailLockSendItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4f7f7cdf manual
-// OFFSET: 0x00570550
 static int32_t Script_ClickSendMailItemButton(lua_State* L) {
     uint32_t index = lua_isnumber(L, 1) ? static_cast<int32_t>(lua_tonumber(L, 1) - 1.0) : -1;
 
@@ -2361,8 +2190,6 @@ static int32_t Script_ClickSendMailItemButton(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f77670df auto
-// OFFSET: 0x005706C0
 static int32_t Script_SetSendMailMoney(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetSendMailMoney(amount)");
@@ -2378,8 +2205,6 @@ static int32_t Script_SetSendMailMoney(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 987d2cb2 manual
-// OFFSET: 0x00570750
 static int32_t Script_GetSendMailItem(lua_State* L) {
     uint32_t index;
 
@@ -2425,8 +2250,6 @@ static int32_t Script_GetSendMailItem(lua_State* L) {
     return CGMailInfo::NUM_SEND_MAIL_ITEM_RESULTS;
 }
 
-// VERIFY: 6c063b68 auto
-// OFFSET: 0x00570910
 static int32_t Script_SendMail(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SendMail(target, subject, body)");
@@ -2520,8 +2343,6 @@ static int32_t Script_SendMail(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a7b3383e manual
-// OFFSET: 0x00570BD0
 static int32_t Script_GetInboxText(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetInboxText(index)");
@@ -2611,8 +2432,6 @@ static int32_t Script_GetInboxText(lua_State* L) {
     return CGMailInfo::NUM_INBOX_TEXT_RESULTS;
 }
 
-// VERIFY: af16e1e0 manual
-// OFFSET: 0x00570F10
 static int32_t Script_GetInboxItem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetInboxItem(messageIndex, attachIndex)");
@@ -2674,8 +2493,6 @@ static int32_t Script_GetInboxItem(lua_State* L) {
     return CGMailInfo::NUM_INBOX_ITEM_RESULTS;
 }
 
-// VERIFY: 46d21530 auto
-// OFFSET: 0x005711C0
 static int32_t Script_TakeInboxItem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: TakeInboxItem(messageIndex, attachIndex)");
@@ -2729,8 +2546,6 @@ static int32_t Script_TakeInboxItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d282c11a auto
-// OFFSET: 0x00571350
 static int32_t Script_ComplainInboxItem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ComplainInboxItem(index)");
@@ -2741,8 +2556,6 @@ static int32_t Script_ComplainInboxItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: cf2ffa69 auto
-// OFFSET: 0x005713C0
 static int32_t Script_CanComplainInboxItem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: InboxItemCanComplain(index)");
@@ -2758,8 +2571,6 @@ static int32_t Script_CanComplainInboxItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e42e96ea auto
-// OFFSET: 0x00571450
 static int32_t Script_AutoLootMailItem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: AutoLootMailItem(index)");
@@ -2773,8 +2584,6 @@ static int32_t Script_AutoLootMailItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3ad96506 auto
-// OFFSET: 0x00571A40
 static int32_t Script_CloseMail(lua_State* L) {
     CGMailInfo::ClearSendMail(false);
 
@@ -2792,8 +2601,6 @@ static int32_t Script_CloseMail(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0b1d4227 auto
-// OFFSET: 0x00571AB0
 static int32_t Script_GetNumStationeries(lua_State* L) {
     if (!CGMailInfo::m_pendingStationeryCallbacks) {
         CGMailInfo::UpdateStationeryList();
@@ -2844,24 +2651,18 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "RespondMailLockSendItem", &Script_RespondMailLockSendItem },
 };
 
-// VERIFY: d763d4b6 auto
-// OFFSET: 0x0056D730
 void MailInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 6a19438b auto
-// OFFSET: 0x0056D760
 void MailInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);
     }
 }
 
-// VERIFY: 587c3b2c manual
-// OFFSET: 0x0056D4D0
 void CGMailInfo::ClearSendMail(bool signal) {
     for (uint32_t i = 0; i < CGMailInfo::NUM_SEND_ITEM_SLOTS; i++) {
         if (CGMailInfo::m_sendItems[i].m_guid) {
@@ -2884,8 +2685,6 @@ void CGMailInfo::ClearSendMail(bool signal) {
     }
 }
 
-// VERIFY: 41ce70d8 auto
-// OFFSET: 0x0056DA60
 void CGPlayer_C::TalkToMailbox(WOWGUID guid) {
     CGGameUI::SetInteractTarget(guid);
     CGMailInfo::m_object = guid;

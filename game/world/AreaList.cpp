@@ -12,32 +12,22 @@
 #include "game/world/World.h"
 #include "game/network/client-services/ClientServices.h"
 
-// STATIC: 0x00ADF318
 static int32_t s_lastAreaID = -1;
 
-// STATIC: 0x00ADF31C
 static int32_t s_lastSubAreaID = -1;
 
-// STATIC: 0x00ADF320
 static int32_t s_lastMapID = -1;
 
-// STATIC: 0x00ADF324
 static int32_t s_lastWMOID = -1;
 
-// STATIC: 0x00ADF328
 static int32_t s_lastWMOHash = -1;
 
-// STATIC: 0x00ADF32C
 static int32_t s_lastWMOGroupNum = -1;
 
-// STATIC: 0x00ADF330
 static int32_t s_wmoGroupID = -1;
 
-// STATIC: 0x00CD85EC
 static int32_t s_inMapObj;
 
-// VERIFY: 47f43aed auto
-// OFFSET: 0x0078ED80
 int32_t AreaListGetName(uint32_t areaId, char* buffer, uint32_t size, int32_t includeParent) {
     if (!buffer || !size) {
         return 0;
@@ -61,8 +51,6 @@ int32_t AreaListGetName(uint32_t areaId, char* buffer, uint32_t size, int32_t in
     return 1;
 }
 
-// VERIFY: 374cc580 manual
-// OFFSET: 0x0078EE30
 static void AreaListSendZoneUpdate(int32_t zoneId) {
     if (!zoneId) {
         return;
@@ -75,8 +63,6 @@ static void AreaListSendZoneUpdate(int32_t zoneId) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 0b647302 manual
-// OFFSET: 0x0078E9A0
 void AreaListUpdateSounds(const AreaTableRec* zone, const AreaTableRec* area, const WMOAreaTableRec* rootRec, const WMOAreaTableRec* groupRec, int32_t inside) {
     int32_t introSound;
     int32_t zoneMusic;
@@ -131,8 +117,6 @@ void AreaListUpdateSounds(const AreaTableRec* zone, const AreaTableRec* area, co
     SI2::SetPlayerInside(inside != 0);
 }
 
-// VERIFY: 2d5d59f9 manual
-// OFFSET: 0x0078EC70
 static bool AreaListUpdateCurrentZone(CMapEntity* entity, const char** zoneName, const char** subzoneName, int32_t wmoId, int32_t wmoHash, int32_t wmoGroupNum, int32_t areaId, const AreaTableRec* zone, const AreaTableRec* area) {
     const char* wmoSubzoneName = nullptr;
     const char* wmoZoneName = nullptr;
@@ -167,8 +151,6 @@ static bool AreaListUpdateCurrentZone(CMapEntity* entity, const char** zoneName,
     return true;
 }
 
-// VERIFY: d03ecf6d manual
-// OFFSET: 0x0078EEB0
 static bool AreaListUpdateReverbForLocation(int32_t mapId, int32_t areaId, int32_t zoneId) {
     if (!s_inMapObj && zoneId == s_lastAreaID && areaId == s_lastSubAreaID && mapId == s_lastMapID) {
         return false;
@@ -196,8 +178,6 @@ static bool AreaListUpdateReverbForLocation(int32_t mapId, int32_t areaId, int32
     return true;
 }
 
-// VERIFY: 64227ed1 manual
-// OFFSET: 0x0078F020
 void AreaListRegisterLocation(int32_t mapId, CMapEntity* entity) {
     if (!entity) {
         return;
@@ -263,8 +243,6 @@ void AreaListRegisterLocation(int32_t mapId, CMapEntity* entity) {
     CGGameUI::NewZoneFeedback(zone->m_ID, subzoneId, s_wmoGroupID, zoneText, subZoneText, realZoneText, World::QueryObjectInside(entity));
 }
 
-// VERIFY: cc53ae16 auto
-// OFFSET: 0x0078E960
 void AreaListShutdown() {
     s_lastAreaID = -1;
     s_lastSubAreaID = -1;
@@ -276,8 +254,6 @@ void AreaListShutdown() {
     s_wmoGroupID = -1;
 }
 
-// VERIFY: f319121e manual
-// OFFSET: 0x0078F1F0
 bool AreaListZoneHasBreathParticles(CMapEntity* entity) {
     AreaTableRec* area;
 

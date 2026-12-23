@@ -10,8 +10,8 @@ class SFileImpl;
 
 class SoundAmbienceRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_ambienceID [NUM_AMBIENCES];
+    int32_t m_id;
+    int32_t m_ambienceID [NUM_AMBIENCES];
 
     SoundAmbienceRec();
     ~SoundAmbienceRec();

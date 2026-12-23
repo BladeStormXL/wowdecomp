@@ -12,10 +12,10 @@ class CGUnit_C;
 class ObjectMgr;
 
 union CGObjectUnion {
-    /* 0000 */ CGObject_C* m_obj;
-    /* 0000 */ CGUnit_C* m_unit;
-    /* 0000 */ CGPlayer_C* m_player;
-    /* 0000 */ CGGameObject_C* m_gameObject;
+    CGObject_C* m_obj;
+    CGUnit_C* m_unit;
+    CGPlayer_C* m_player;
+    CGGameObject_C* m_gameObject;
 };
 
 enum TypeID {
@@ -31,11 +31,11 @@ enum TypeID {
 };
 
 struct WowTlsBlock {
-    /* 0000 */ uint32_t m_tlsStart;
-    /* 0004 */ uint32_t m_unused04;
-    /* 0008 */ ObjectMgr* m_pObjMgr;
-    /* 000C */ uint32_t unknown_000C;
-    /* 0010 */ WOWGUID m_loginCharacterGuid;
+    uint32_t m_tlsStart;
+    uint32_t m_unused04;
+    ObjectMgr* m_pObjMgr;
+    uint32_t unknown_000C;
+    WOWGUID m_loginCharacterGuid;
 };
 
 #endif

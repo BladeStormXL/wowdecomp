@@ -9,13 +9,13 @@ class SFileImpl;
 
 class WorldMapTransformsRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_mapID;
-    /* 0008 */ float m_regionMin [2];
-    /* 0010 */ float m_regionMax [2];
-    /* 0018 */ int32_t m_newMapID;
-    /* 001C */ float m_regionOffset [2];
-    /* 0024 */ int32_t m_newDungeonMapID;
+    int32_t m_id;
+    int32_t m_mapID;
+    float m_regionMin [2];
+    float m_regionMax [2];
+    int32_t m_newMapID;
+    float m_regionOffset [2];
+    int32_t m_newDungeonMapID;
 
     WorldMapTransformsRec();
     ~WorldMapTransformsRec();

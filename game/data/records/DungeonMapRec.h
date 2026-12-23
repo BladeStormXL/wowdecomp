@@ -10,12 +10,12 @@ class SFileImpl;
 
 class DungeonMapRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_mapID;
-    /* 0008 */ int32_t m_floorIndex;
-    /* 000C */ CRange m_boundsX;
-    /* 0014 */ CRange m_boundsY;
-    /* 001C */ int32_t m_parentWorldMapID;
+    int32_t m_id;
+    int32_t m_mapID;
+    int32_t m_floorIndex;
+    CRange m_boundsX;
+    CRange m_boundsY;
+    int32_t m_parentWorldMapID;
 
     DungeonMapRec();
     ~DungeonMapRec();

@@ -7,8 +7,8 @@
 
 class BigBuffer {
     public:
-    /* 0000 */ mutable TSGrowableArray<uint32_t> m_data;
-    /* 0010 */ uint32_t m_offset;
+    mutable TSGrowableArray<uint32_t> m_data;
+    uint32_t m_offset;
 
     BigBuffer();
     uint32_t& operator[](uint32_t index);
@@ -30,8 +30,8 @@ class BigStack {
         SIZE = 16,
     };
 
-    /* 0000 */ BigBuffer m_buffer[SIZE];
-    /* 0140 */ uint32_t m_used;
+    BigBuffer m_buffer[SIZE];
+    uint32_t m_used;
 
     BigStack();
     ~BigStack();
@@ -43,9 +43,9 @@ class BigStack {
 
 class BigData {
     public:
-    /* 0000 */ BigBuffer m_primary;
-    /* 0014 */ mutable BigStack m_stack;
-    /* 0158 */ mutable TSGrowableArray<uint8_t> m_output;
+    BigBuffer m_primary;
+    mutable BigStack m_stack;
+    mutable TSGrowableArray<uint8_t> m_output;
 
     TSGrowableArray<uint8_t>& Output() const;
     BigBuffer& Primary();
@@ -53,33 +53,27 @@ class BigData {
     BigStack& Stack() const;
 };
 
-// INLINED
 inline BigBuffer::BigBuffer() {
     this->m_offset = 0;
 }
 
-// INLINED
 inline uint32_t& BigBuffer::operator[](uint32_t index) {
     this->GrowToFit(index);
     return this->m_data[index + this->m_offset];
 }
 
-// INLINED
 inline void BigBuffer::Clear() {
     this->m_data.SetCount(this->m_offset);
 }
 
-// INLINED
 inline uint32_t BigBuffer::Count() const {
     return this->m_data.Count() - this->m_offset;
 }
 
-// INLINED
 inline int32_t BigBuffer::IsUsed(uint32_t index) const {
     return index + this->m_offset < this->m_data.Count();
 }
 
-// INLINED
 inline void BigBuffer::SetOffset(uint32_t offset) {
     this->m_offset = offset;
 
@@ -88,7 +82,6 @@ inline void BigBuffer::SetOffset(uint32_t offset) {
     }
 }
 
-// INLINED
 inline BigBuffer& BigStack::Alloc(uint32_t* count) {
     STORM_ASSERT(m_used < SIZE);
 
@@ -99,19 +92,16 @@ inline BigBuffer& BigStack::Alloc(uint32_t* count) {
     return this->m_buffer[this->m_used++];
 }
 
-// INLINED
 inline void BigStack::Free(uint32_t count) {
     STORM_ASSERT(count <= m_used);
 
     this->m_used -= count;
 }
 
-// INLINED
 inline BigBuffer& BigStack::MakeDistinct(BigBuffer& orig, int32_t required) {
     return required ? this->Alloc(nullptr) : orig;
 }
 
-// INLINED
 inline void BigStack::UnmakeDistinct(BigBuffer& orig, BigBuffer& distinct) {
     if (&orig != &distinct) {
         orig = distinct;
@@ -119,22 +109,18 @@ inline void BigStack::UnmakeDistinct(BigBuffer& orig, BigBuffer& distinct) {
     }
 }
 
-// INLINED
 inline TSGrowableArray<uint8_t>& BigData::Output() const {
     return this->m_output;
 }
 
-// INLINED
 inline BigBuffer& BigData::Primary() {
     return this->m_primary;
 }
 
-// INLINED
 inline const BigBuffer& BigData::Primary() const {
     return this->m_primary;
 }
 
-// INLINED
 inline BigStack& BigData::Stack() const {
     return this->m_stack;
 }

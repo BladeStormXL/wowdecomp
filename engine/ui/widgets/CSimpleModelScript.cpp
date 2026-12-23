@@ -14,18 +14,13 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// STATIC: 0x00B2CBD0
 int32_t CSimpleModel::s_metatable = LUA_NOREF;
 
-// VERIFY: 454a72eb auto
-// OFFSET: 0x009603F0
 void CSimpleModel::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimpleModel::s_metatable);
     CSimpleModel::s_metatable = LUA_NOREF;
 }
 
-// VERIFY: 1d94299e manual
-// OFFSET: 0x00960420
 int32_t FrameScript_GetColor(lua_State* L, int32_t index, CImVector& color) {
     float r = lua_tonumber(L, index);
     r = r < 0.0f ? 0.0f : (r >= 1.0f ? 1.0f : r);
@@ -53,8 +48,6 @@ int32_t FrameScript_GetColor(lua_State* L, int32_t index, CImVector& color) {
     return index;
 }
 
-// VERIFY: 51dc23ed manual
-// OFFSET: 0x0061BE50
 int32_t FrameScript_GetColorNoAlpha(lua_State* L, int32_t index, CImVector& color) {
     float r = lua_tonumber(L, index);
     r = r < 0.0f ? 0.0f : (r >= 1.0f ? 1.0f : r);
@@ -72,8 +65,6 @@ int32_t FrameScript_GetColorNoAlpha(lua_State* L, int32_t index, CImVector& colo
     return index;
 }
 
-// VERIFY: e336fe44 auto
-// OFFSET: 0x00960530
 static int32_t Script_SetModel(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -94,8 +85,6 @@ static int32_t Script_SetModel(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ae4a40ed manual
-// OFFSET: 0x009605D0
 static int32_t Script_GetModel(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -106,8 +95,6 @@ static int32_t Script_GetModel(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 02a372b2 manual
-// OFFSET: 0x00960620
 static int32_t Script_ClearModel(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -115,8 +102,6 @@ static int32_t Script_ClearModel(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5cd4123f manual
-// OFFSET: 0x00960660
 static int32_t Script_SetPosition(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
     float x = lua_tonumber(L, 2);
@@ -130,8 +115,6 @@ static int32_t Script_SetPosition(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 65d26da8 auto
-// OFFSET: 0x009606E0
 static int32_t Script_SetFacing(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -145,8 +128,6 @@ static int32_t Script_SetFacing(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 6e31f619 auto
-// OFFSET: 0x00960760
 static int32_t Script_SetModelScale(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -160,8 +141,6 @@ static int32_t Script_SetModelScale(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ffa3052c manual
-// OFFSET: 0x009607E0
 static int32_t Script_SetSequence(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -183,8 +162,6 @@ static int32_t Script_SetSequence(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7bf0ef7a manual
-// OFFSET: 0x009608B0
 static int32_t Script_SetSequenceTime(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -200,8 +177,6 @@ static int32_t Script_SetSequenceTime(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e4a5936c manual
-// OFFSET: 0x00960970
 static int32_t Script_SetCamera(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -215,8 +190,6 @@ static int32_t Script_SetCamera(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3a823233 manual
-// OFFSET: 0x00960A10
 int32_t CSimpleModel::SetLightHelper(lua_State* L, int32_t index, CM2Light* light) {
     if (!lua_isnumber(L, index)) {
         return 0;
@@ -284,8 +257,6 @@ int32_t CSimpleModel::SetLightHelper(lua_State* L, int32_t index, CM2Light* ligh
     return 1;
 }
 
-// VERIFY: f6c994a8 auto
-// OFFSET: 0x00960D20
 static int32_t Script_SetLight(lua_State* L) {
     const char* name = "model";
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
@@ -309,8 +280,6 @@ static int32_t Script_SetLight(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2fc58ab2 manual
-// OFFSET: 0x00960DD0
 static int32_t Script_GetLight(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
     CM2Light* light = &model->m_light;
@@ -370,8 +339,6 @@ static int32_t Script_GetLight(lua_State* L) {
     return count + 1;
 }
 
-// VERIFY: 977eb3ba manual
-// OFFSET: 0x00960FC0
 static int32_t Script_GetPosition(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
     float y = model->m_position.y;
@@ -384,8 +351,6 @@ static int32_t Script_GetPosition(lua_State* L) {
     return 3;
 }
 
-// VERIFY: dce02567 manual
-// OFFSET: 0x00961040
 static int32_t Script_GetFacing(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -393,8 +358,6 @@ static int32_t Script_GetFacing(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a77a5170 manual
-// OFFSET: 0x00961090
 static int32_t Script_GetModelScale(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -402,8 +365,6 @@ static int32_t Script_GetModelScale(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d55ea3ef manual
-// OFFSET: 0x009610E0
 static int32_t Script_AdvanceTime(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -411,8 +372,6 @@ static int32_t Script_AdvanceTime(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ff5597e0 auto
-// OFFSET: 0x00961120
 static int32_t Script_ReplaceIconTexture(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -426,8 +385,6 @@ static int32_t Script_ReplaceIconTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 20d26a7b manual
-// OFFSET: 0x009611A0
 static int32_t Script_SetFogColor(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
     CImVector color;
@@ -439,8 +396,6 @@ static int32_t Script_SetFogColor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 71bef8e1 manual
-// OFFSET: 0x00961200
 static int32_t Script_GetFogColor(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
     CImVector color = model->m_fogColor;
@@ -453,8 +408,6 @@ static int32_t Script_GetFogColor(lua_State* L) {
     return 4;
 }
 
-// VERIFY: ae801d20 auto
-// OFFSET: 0x009612D0
 static int32_t Script_SetFogNear(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -468,8 +421,6 @@ static int32_t Script_SetFogNear(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5bca5b94 manual
-// OFFSET: 0x00961350
 static int32_t Script_GetFogNear(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -477,8 +428,6 @@ static int32_t Script_GetFogNear(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 210e6aec auto
-// OFFSET: 0x009613A0
 static int32_t Script_SetFogFar(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -492,8 +441,6 @@ static int32_t Script_SetFogFar(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a181e0ec manual
-// OFFSET: 0x00961420
 static int32_t Script_GetFogFar(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -501,8 +448,6 @@ static int32_t Script_GetFogFar(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a99f07c5 manual
-// OFFSET: 0x00961470
 static int32_t Script_ClearFog(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -510,8 +455,6 @@ static int32_t Script_ClearFog(lua_State* L) {
     return 0;
 }
 
-// VERIFY: afcbfafd manual
-// OFFSET: 0x009614B0
 static int32_t Script_SetGlow(lua_State* L) {
     CSimpleModel* model = static_cast<CSimpleModel*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -525,13 +468,10 @@ static int32_t Script_SetGlow(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7cc86a8e auto
-// OFFSET: 0x00961540
 void CSimpleModel::CreateScriptMetaTable() {
     CSimpleModel::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleModel::RegisterScriptMethods);
 }
 
-// STATIC: 0x00B2CB10
 static FrameScript_Method s_ScriptMethods[] = {
     { "SetModel", &Script_SetModel },
     { "GetModel", &Script_GetModel },
@@ -559,8 +499,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "SetGlow", &Script_SetGlow },
 };
 
-// VERIFY: 89102caf auto
-// OFFSET: 0x009603D0
 void CSimpleModel::RegisterScriptMethods(lua_State* L) {
     CSimpleFrame::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

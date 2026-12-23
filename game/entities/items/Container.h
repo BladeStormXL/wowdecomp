@@ -22,8 +22,8 @@ class CGContainer {
         return GetDataSize() / sizeof(uint32_t);
     }
 
-    /* 0000 */ CGContainerData* m_container;
-    /* 0004 */ void* m_containerMirror;
+    CGContainerData* m_container;
+    void* m_containerMirror;
 };
 
 class CGContainerData {
@@ -43,12 +43,11 @@ class CGContainerData {
 
 
     static const int32_t NUM_FIELDS = 74;
-    /* 0000 */ uint32_t m_numSlots;
-    /* 0004 */ uint8_t m_pad [4];
-    /* 0008 */ WOWGUID m_slots [36];
+    uint32_t m_numSlots;
+    uint8_t m_pad [4];
+    WOWGUID m_slots [36];
 };
 
-// INLINED
 inline uint32_t CGContainer::GetDataSize() {
     return sizeof(CGObjectData) + sizeof(CGItemData) + sizeof(CGContainerData);
 }

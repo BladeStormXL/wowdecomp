@@ -11,16 +11,16 @@ struct CGxPool;
 
 class PassFogCombine : public FFX::Pass {
     public:
-    /* 0030 */ uint32_t m_useRect;
-    /* 0034 */ CGxShader* m_pixelShaders[2];
-    /* 003C */ CGxPool* m_vertexPool;
-    /* 0040 */ CGxBuf* m_vertexBuf;
-    /* 0044 */ CGxPool* m_indexPool;
-    /* 0048 */ CGxBuf* m_indexBuf;
-    /* 004C */ uint32_t m_lastWidth;
-    /* 0050 */ uint32_t m_lastHeight;
-    /* 0054 */ float m_density;
-    /* 0058 */ float m_fadeTime;
+    uint32_t m_useRect;
+    CGxShader* m_pixelShaders[2];
+    CGxPool* m_vertexPool;
+    CGxBuf* m_vertexBuf;
+    CGxPool* m_indexPool;
+    CGxBuf* m_indexBuf;
+    uint32_t m_lastWidth;
+    uint32_t m_lastHeight;
+    float m_density;
+    float m_fadeTime;
 
     ~PassFogCombine() override;
     bool Valid() override;

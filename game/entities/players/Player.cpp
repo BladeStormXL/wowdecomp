@@ -2,7 +2,6 @@
 #include "game/entities/objects/MirrorCheck.h"
 #include "game/entities/units/Unit.h"
 
-// STATIC: 0x00AC4BC8
 const uint32_t CGPlayer::s_mirrorFields[CGPlayer::NUM_REMOTE_MIRROR_FIELDS] = {
     CGPlayerLocalData::FIELD_ID::PLAYER_FLAGS,
     CGPlayerLocalData::FIELD_ID::PLAYER_GUILDID,
@@ -179,7 +178,6 @@ const uint32_t CGPlayer::s_mirrorFields[CGPlayer::NUM_REMOTE_MIRROR_FIELDS] = {
     CGPlayerLocalData::FIELD_ID::PLAYER_FAKE_INEBRIATION,
 };
 
-// STATIC: 0x00AC4E80
 const uint32_t CGPlayer::s_localMirrorFields[CGPlayer::NUM_LOCAL_MIRROR_FIELDS] = {
     CGPlayerLocalData::FIELD_ID::PLAYER_FIELD_INV_SLOT_HEAD,
     CGPlayerLocalData::FIELD_ID::PLAYER_FIELD_INV_SLOT_HEAD + 1,
@@ -1053,16 +1051,12 @@ const uint32_t CGPlayer::s_localMirrorFields[CGPlayer::NUM_LOCAL_MIRROR_FIELDS] 
     CGPlayerLocalData::FIELD_ID::PLAYER_END,
 };
 
-// VERIFY: e6ab9c71 auto
-// OFFSET: 0x004D4200
 uint32_t CGPlayer::DescriptorToMirrorOffset(uint32_t offset, uint32_t size, int32_t local, uint32_t base) {
     int32_t total = CGUnit::TotalFieldsSaved();
 
     return (offset & 3) + 4 * (total + CGPlayer::GetSavedIndexFromDataIndex((offset - base) >> 2, (size + 3) >> 2, local));
 }
 
-// VERIFY: f6210798 auto
-// OFFSET: 0x004F5550
 uint32_t CGPlayer::GetSavedIndexFromDataIndex(uint32_t index, uint32_t count, int32_t local) {
 #if defined(WOWDECOMP_ASSERTIONS)
     // Assertion builds only: the playermirror.h checks, see MirrorCheck.h. 12213 checks the local list the same way.
@@ -1098,8 +1092,6 @@ uint32_t CGPlayer::GetSavedIndexFromDataIndex(uint32_t index, uint32_t count, in
     return CGPlayer::MIRROR_INDEX_NOT_FOUND;
 }
 
-// VERIFY: 25fe9486 manual
-// OFFSET: 0x004F7290
 float CGPlayer::GetDrunknessTurnValue() {
     int32_t drunk = this->m_player->inebriation;
     int32_t fakeDrunk = this->m_player->playerFakeInebriation;
@@ -1112,8 +1104,6 @@ float CGPlayer::GetDrunknessTurnValue() {
     return static_cast<uint8_t>(value) * 0.01f;
 }
 
-// VERIFY: ce82abd2 manual
-// OFFSET: 0x00546100
 BOOL CGPlayer::HasZoneExplored(int32_t zone) {
     if (static_cast<uint32_t>(zone / 8) >= sizeof(this->m_player->m_playerExploredZones1)) {
         return 1;
@@ -1122,26 +1112,18 @@ BOOL CGPlayer::HasZoneExplored(int32_t zone) {
     return this->m_player->m_playerExploredZones1[zone / 8] & (1 << (zone % 8));
 }
 
-// VERIFY: 89fd3c87 auto
-// OFFSET: 0x004F5530
 int32_t CGPlayer::TotalFieldsSaved() {
     return CGUnit::TotalFieldsSaved() + (CGPlayer::NUM_REMOTE_MIRROR_FIELDS + CGPlayer::NUM_LOCAL_MIRROR_FIELDS);
 }
 
-// VERIFY: f3b17437 auto
-// OFFSET: 0x004F5540
 int32_t CGPlayer::TotalRemoteFieldsSaved() {
     return CGUnit::TotalFieldsSaved() + sizeof(CGPlayer::s_mirrorFields) / sizeof(CGPlayer::s_mirrorFields[0]);
 }
 
-// VERIFY: cea78c41 auto
-// OFFSET: 0x004FFD80
 bool CGPlayer::IsDrunk() {
     return this->m_player->inebriation || this->m_player->playerFakeInebriation;
 }
 
-// VERIFY: 343c96d1 manual
-// OFFSET: 0x00584B00
 uint32_t CGPlayer::GetBuybackPrice(uint32_t slot) {
     if (slot < 12) {
         return this->m_player->m_playerFieldBuybackPrice1[slot];
@@ -1150,20 +1132,14 @@ uint32_t CGPlayer::GetBuybackPrice(uint32_t slot) {
     return 0;
 }
 
-// VERIFY: feec4401 manual
-// OFFSET: 0x0061DCB0
 bool CGPlayer::HasPvpMedal(uint32_t medal) {
     return (this->m_player->m_playerFieldPvpMedals & (1 << (medal - 1))) != 0;
 }
 
-// VERIFY: 28e0d613 manual
-// OFFSET: 0x004F72E0
 bool CGPlayer::HasAuraVision(uint8_t vision) {
     return (this->m_player->m_auraVision & (1 << (vision - 1))) != 0;
 }
 
-// VERIFY: d70d997f manual
-// OFFSET: 0x005E0870
 PlayerQuestLogEntry* CGPlayer::GetQuestLogEntry(uint32_t slot) {
     if (slot > MAX_QUESTLOG_QUESTS) {
         return nullptr;

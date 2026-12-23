@@ -11,8 +11,8 @@ struct GXUEMBEDDEDTEXTUREINFO;
 
 class CSimpleEmbeddedTexture {
     public:
-    /* 0000 */ CSimpleTexture* m_texture;
-    /* 0004 */ TSLink<CSimpleEmbeddedTexture> m_link;
+    CSimpleTexture* m_texture;
+    TSLink<CSimpleEmbeddedTexture> m_link;
 
     CSimpleEmbeddedTexture();
     ~CSimpleEmbeddedTexture();

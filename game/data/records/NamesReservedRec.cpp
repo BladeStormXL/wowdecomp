@@ -7,8 +7,6 @@ NamesReservedRec::NamesReservedRec() {
 NamesReservedRec::~NamesReservedRec() {
 }
 
-// VERIFY: f5e3e3c2 auto
-// OFFSET: 0x008BCC00
 const char* NamesReservedRec::GetFilename() {
     return "DBFilesClient\\NamesReserved.dbc";
 }

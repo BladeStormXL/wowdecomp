@@ -9,18 +9,18 @@
 class CDataAllocator {
     public:
     struct Block {
-        /* 0000 */ Block* m_next;
+        Block* m_next;
     };
 
     struct Data {
-        /* 0000 */ Data* m_next;
+        Data* m_next;
     };
 
-    /* 0000 */ uint32_t m_bytesPerData;
-    /* 0004 */ uint32_t m_dataPerBlock;
-    /* 0008 */ uint32_t m_dataUsed;
-    /* 000C */ Block* m_blockList;
-    /* 0010 */ Data* m_dataList;
+    uint32_t m_bytesPerData;
+    uint32_t m_dataPerBlock;
+    uint32_t m_dataUsed;
+    Block* m_blockList;
+    Data* m_dataList;
 
     CDataAllocator(uint32_t bytesPerData, uint32_t dataPerBlock);
     ~CDataAllocator();
@@ -39,16 +39,12 @@ class CDataAllocator {
     void Delete(T* object);
 };
 
-// VERIFY: 6cf1bf27 manual
-// OFFSET: [0x007D4920, 0x007E55F0, 0x007E6C60]
 template <class T>
 T* CDataAllocator::New(int32_t zero) {
     void* data = this->GetData(zero, typeid(T).name(), SLOG_OBJECT);
     return data ? new (data) T : nullptr;
 }
 
-// VERIFY: c1fae0dd auto
-// OFFSET: [0x007E4C60, 0x007FC010]
 template <class T>
 void CDataAllocator::Delete(T* object) {
     object->~T();

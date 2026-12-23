@@ -8,14 +8,10 @@ SpellItemEnchantmentRec::SpellItemEnchantmentRec() {
 SpellItemEnchantmentRec::~SpellItemEnchantmentRec() {
 }
 
-// VERIFY: 1078e6d6 auto
-// OFFSET: 0x008B7DD0
 const char* SpellItemEnchantmentRec::GetFilename() {
     return "DBFilesClient\\SpellItemEnchantment.dbc";
 }
 
-// VERIFY: cd45cc42 auto
-// OFFSET: 0x008B7DE0
 bool SpellItemEnchantmentRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

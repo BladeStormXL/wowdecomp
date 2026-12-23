@@ -78,32 +78,32 @@ class CreatureStats_C;
 class UnitBloodLevelsRec;
 
 struct AnimSlot {
-    /* 0000 */ uint32_t m_animId;
-    /* 0004 */ uint32_t m_variation;
-    /* 0008 */ uint32_t m_time;
-    /* 000C */ float m_speed;
-    /* 0010 */ uint32_t unknown_0010;
-    /* 0014 */ uint32_t unknown_0014;
-    /* 0018 */ uint32_t unknown_0018;
-    /* 001C */ uint32_t unknown_001C;
+    uint32_t m_animId;
+    uint32_t m_variation;
+    uint32_t m_time;
+    float m_speed;
+    uint32_t unknown_0010;
+    uint32_t unknown_0014;
+    uint32_t unknown_0018;
+    uint32_t unknown_001C;
 };
 
 class CSmoothAngle {
     public:
-    /* 0000 */ float m_value;
-    /* 0004 */ float m_velocity;
+    float m_value;
+    float m_velocity;
 
     void Chase(const float* target, float rate, float elapsed);
 };
 
 struct QUESTGIVEREMOTENODE {
-    /* 0000 */ uint32_t delay;
-    /* 0004 */ int32_t emoteID;
+    uint32_t delay;
+    int32_t emoteID;
 };
 
 struct QUESTGIVEREMOTEQUEUE {
-    /* 0000 */ uint32_t m_count;
-    /* 0004 */ QUESTGIVEREMOTENODE* m_nodes;
+    uint32_t m_count;
+    QUESTGIVEREMOTENODE* m_nodes;
 };
 
 struct DelayedSpellVisualKit {
@@ -124,19 +124,19 @@ struct DelayedSpellVisualKit {
         PLAY_ANIM_OR_HARMFUL = 0x6,
     };
 
-    /* 0000 */ int32_t m_spellId;
-    /* 0004 */ int32_t m_kitId;
-    /* 0008 */ SPELL_VISUAL_KIT_TYPE m_kitType;
-    /* 000C */ C3Vector m_position;
-    /* 0018 */ WOWGUID m_targetGuid;
-    /* 0020 */ int32_t m_lightningAttachment;
-    /* 0024 */ uint32_t m_flags;
-    /* 0028 */ ACTIVATION_TYPE m_activationType;
-    /* 002C */ int32_t m_activationTime; // Scheduled playback time or beam-wait expiry.
+    int32_t m_spellId;
+    int32_t m_kitId;
+    SPELL_VISUAL_KIT_TYPE m_kitType;
+    C3Vector m_position;
+    WOWGUID m_targetGuid;
+    int32_t m_lightningAttachment;
+    uint32_t m_flags;
+    ACTIVATION_TYPE m_activationType;
+    int32_t m_activationTime; // Scheduled playback time or beam-wait expiry.
 };
 
 struct UnitThreatHandle {
-    /* 0000 */ uint32_t m_memHandle;
+    uint32_t m_memHandle;
 };
 
 struct UnitThreat : public UnitThreatHandle, public TSHashObject<UnitThreat, CHashKeyGUID> {
@@ -149,28 +149,28 @@ struct UnitThreat : public UnitThreatHandle, public TSHashObject<UnitThreat, CHa
         THREAT_STATUS_TANKING_SECURE = 4,
     };
 
-    /* 0028 */ uint8_t m_status; // THREAT_STATUS
-    /* 0029 */ uint8_t m_percent;
-    /* 002A */ uint8_t unknown_002A[2];
-    /* 002C */ int32_t m_threat;
+    uint8_t m_status; // THREAT_STATUS
+    uint8_t m_percent;
+    uint8_t unknown_002A[2];
+    int32_t m_threat;
 };
 
 class UnitThreatHeap {
     public:
-    /* 0000 */ uint32_t m_heapId;
+    uint32_t m_heapId;
 
     UnitThreat* New();
 };
 
 class CGUnitVirtualItem {
     public:
-    /* 0000 */ uint8_t m_classID;
-    /* 0001 */ uint8_t m_subclassID;
-    /* 0002 */ uint8_t m_soundOverrideSubclassID;
-    /* 0003 */ uint8_t m_material;
-    /* 0004 */ uint8_t m_inventoryType;
-    /* 0005 */ uint8_t m_sheatheType;
-    /* 0006 */ uint8_t m_pad [2];
+    uint8_t m_classID;
+    uint8_t m_subclassID;
+    uint8_t m_soundOverrideSubclassID;
+    uint8_t m_material;
+    uint8_t m_inventoryType;
+    uint8_t m_sheatheType;
+    uint8_t m_pad [2];
 };
 
 class UnitBloodRec;
@@ -325,156 +325,156 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     static void MountAnimEndCallback(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param);
     static void AnimEventCallback(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param);
 
-    /* 0784 */ float m_swimDepth;
-    /* 0788 */ CMovement_C m_movementData;
-    /* 08D0 */ float m_smoothFacing;
-    /* 08D4 */ float m_smoothSwimPitch;
-    /* 08D8 */ float m_smoothSwimRoll;
-    /* 08DC */ float m_smoothFacingTarget;
-    /* 08E0 */ int32_t unknown_08E0;
-    /* 08E4 */ float unknown_08E4 [3];
-    /* 08F0 */ int32_t m_splashSoundKitId;
-    /* 08F4 */ SI2SoundHandle m_npcInteractSound;
-    /* 0908 */ SI2SoundHandle m_npcSound;
-    /* 091C */ SI2SoundHandle m_aiSound;
-    /* 0930 */ uint32_t m_reactionSoundPriority;
-    /* 0934 */ SI2SoundHandle m_reactionSound;
-    /* 0948 */ uint32_t m_floodsafeTurnPitch [4];
-    /* 0958 */ OBJECT_EFFECT_STATE m_animEffectStates [3];
-    /* 0964 */ const CreatureStats_C* m_stats;
-    /* 0968 */ const CreatureDisplayInfoRec* m_displayInfo;
-    /* 096C */ const CreatureDisplayInfoExtraRec* m_displayInfoExtra;
-    /* 0970 */ const CreatureModelDataRec* m_modelData;
-    /* 0974 */ const CreatureSoundDataRec* m_soundData;
-    /* 0978 */ const CreatureSoundDataRec* m_soundDataOverride;
-    /* 097C */ const UnitBloodLevelsRec* m_bloodRec;
-    /* 0980 */ CEffect* m_fishingLineEffect;
-    /* 0984 */ CEffect* m_auraEffects;
-    /* 0988 */ CMissile* unk_0988;
-    /* 098C */ CM2Model* m_mountModel;
-    /* 0990 */ float m_mountScale;
-    /* 0994 */ uint8_t m_skipMountAlpha;
-    /* 0998 */ uint32_t m_virtualItemDisplayId [NUM_VIRTUAL_MONSTER_SLOTS];
-    /* 09A4 */ CGUnitVirtualItem m_virtualItem [NUM_VIRTUAL_MONSTER_SLOTS];
-    /* 09BC */ uint32_t m_nextBreathCheckTime;
-    /* 09C0 */ int32_t m_mountDisplayId;
-    /* 09C4 */ const MountTransitionObject* m_mountTransitionObject;
-    /* 09C8 */ CEffect* m_mountTransitionEffect;
-    /* 09CC */ uint32_t m_mountTransitionSpellId;
-    /* 09D0 */ uint32_t m_critterDisplayCreatureId;
-    /* 09D4 */ int32_t m_displayId;
-    /* 09D8 */ C3Vector m_groundNormal;
-    /* 09E4 */ uint32_t m_targetChangeTime;
-    /* 09E8 */ uint32_t m_lastMissileTime;
-    /* 09EC */ CMissile* m_missileList;
-    /* 09F0 */ CMissile* m_pendingMissiles;
-    /* 09F4 */ uint8_t m_shapeshiftSuppressed;
-    /* 09F8 */ UNITSTANDSTATE m_animStandState;
-    /* 09FC */ QUESTGIVEREMOTENODE m_emoteQueue [4];
-    /* 0A1C */ uint32_t m_nextBloodPoolTime;
-    /* 0A20 */ CCombatClient m_combat;
-    /* 0A2C */ uint32_t m_stopAttackSent;
-    /* 0A30 */ uint32_t m_clientFlags; // UNIT_CLIENT_FLAGS
-    /* 0A34 */ uint32_t m_clientFlags2; // UNIT_CLIENT_FLAGS2
-    /* 0A38 */ uint32_t m_animFlags; // UNIT_ANIM_FLAGS
-    /* 0A3C */ int32_t m_footprintTextureId;
-    /* 0A40 */ int32_t m_terrainTypeId;
-    /* 0A44 */ float m_footprintLength;
-    /* 0A48 */ float m_footprintWidth;
-    /* 0A4C */ float m_footprintParticleScale;
-    /* 0A50 */ float m_lastSentFacing;
-    /* 0A54 */ float m_lastSentPitch;
-    /* 0A58 */ uint32_t m_nextRippleTime;
-    /* 0A5C */ uint8_t m_castCount;
-    /* 0A60 */ int32_t m_castSpellId;
-    /* 0A64 */ int32_t m_castSchoolImmunities;
-    /* 0A68 */ int32_t m_castImmunities; // Mechanic mask, 1 << SPELL_MECHANIC
-    /* 0A6C */ uint32_t m_castingSpellId;
-    /* 0A70 */ WOWGUID m_castingObject;
-    /* 0A78 */ uint32_t m_castStartTime;
-    /* 0A7C */ uint32_t m_castEndTime;
-    /* 0A80 */ uint32_t m_channelSpellId;
-    /* 0A84 */ uint32_t m_channelStartTime;
-    /* 0A88 */ uint32_t m_channelEndTime;
-    /* 0A8C */ uint32_t m_pendingModelAuraSpellId;
-    /* 0A90 */ uint32_t m_scriptRegistration;
-    /* 0A94 */ float m_renderFacing;
-    /* 0A98 */ float m_facingVelocity;
-    /* 0A9C */ float m_facingBlend;
-    /* 0AA0 */ CSmoothAngle m_smoothTarget;
-    /* 0AA8 */ float m_turnDelta [NUM_SAVED_FACING_DELTAS];
-    /* 0AB8 */ float m_scriptedFacing;
-    /* 0ABC */ uint32_t m_lastTurnTimeMs;
-    /* 0AC0 */ uint32_t m_lootableTime;
-    /* 0AC4 */ SI2SoundHandle m_loopSound;
-    /* 0AD8 */ int32_t m_mountFootprintTextureId;
-    /* 0ADC */ float m_mountFootprintLength;
-    /* 0AE0 */ float m_mountFootprintWidth;
-    /* 0AE4 */ uint32_t unknown_0AE4 [3];
-    /* 0AF0 */ C3Vector m_animEventPosition;
-    /* 0AFC */ CEffect* m_procEffects;
-    /* 0B00 */ uint32_t unknown_0B00 [3];
-    /* 0B0C */ float m_selectionRadius;
-    /* 0B10 */ uint32_t m_flashStartTime;
-    /* 0B14 */ CImVector m_flashColor;
-    /* 0B18 */ uint32_t m_flashDelay;
-    /* 0B1C */ uint32_t m_flashDuration;
-    /* 0B20 */ uint8_t m_proceduralFadeAlpha;
-    /* 0B21 */ uint8_t unknown_0B21 [3];
-    /* 0B24 */ uint32_t m_proceduralFadeType;
-    /* 0B28 */ uint32_t m_proceduralFadeStart;
-    /* 0B2C */ uint32_t m_proceduralFadeDuration;
-    /* 0B30 */ uint32_t m_proceduralFadeEndAlpha;
-    /* 0B34 */ uint32_t m_pendingWeaponTrailColor;
-    /* 0B38 */ uint32_t m_pendingWeaponTrailDuration;
-    /* 0B3C */ float m_modelScale;
-    /* 0B40 */ CM2Model* m_rangedWeaponModel;
-    /* 0B44 */ CM2Model* m_ammoModel;
-    /* 0B48 */ uint32_t m_ammoDisplayId;
-    /* 0B4C */ CCharacterComponent* m_characterComponent;
-    /* 0B50 */ WTOBJECT* m_weaponTrails [2];
-    /* 0B58 */ WEAPONMODE m_previousSheatheState;
-    /* 0B5C */ WEAPONMODE m_sheatheState;
-    /* 0B60 */ TSGrowableArray<WOWGUID> m_chainSpellTargets;
-    /* 0B70 */ C3Vector m_chainSpellLocation;
-    /* 0B7C */ int32_t m_mountAnimBehaviorId;
-    /* 0B80 */ int32_t m_animTier;
-    /* 0B84 */ int32_t m_splitBone;
-    /* 0B88 */ int32_t m_meleeAttackAnimId;
-    /* 0B8C */ int32_t m_pendingAnimId;
-    /* 0B90 */ int32_t m_awaitingEndAnimId;
-    /* 0B94 */ int32_t unknown_0B94;
-    /* 0B98 */ ATTACKROUNDINFO m_lastAttackRound;
-    /* 0C38 */ CGNamePlateFrame* m_namePlateFrame;
-    /* 0C3C */ CGChatBubbleFrame* m_chatBubble;
-    /* 0C40 */ WOWGUID m_masterLooter;
-    /* 0C48 */ WOWGUID m_looter;
-    /* 0C50 */ TSCGrowableArray<AuraData, 16> m_auraData;
-    /* 0DD4 */ TSCGrowableArray<SortedAuraInfo, 16> m_sortedAuras [2];
-    /* 0EDC */ TSCGrowableArray<uint32_t, 16> m_handItemSpellIds;
-    /* 0F20 */ uint8_t m_auraEffectMask [(TOTAL_AURAS + 7) / 8]; // One bit per SPELL_AURA present
-    /* 0F48 */ TSGrowableArray<DelayedSpellVisualKit> m_delayedSpellVisualKits;
-    /* 0F58 */ uint32_t m_lightningSequence;
-    /* 0F5C */ CVehicle_C* m_vehicle;
-    /* 0F60 */ CVehiclePassenger_C* m_vehiclePassenger;
-    /* 0F64 */ CVehicleCamera_C* m_vehicleCamera;
-    /* 0F68 */ int32_t m_missileTrajectorySpell;
-    /* 0F6C */ uint32_t m_missileTrajectoryCastId;
-    /* 0F70 */ uint32_t m_missileTrajectoryStart;
-    /* 0F74 */ uint32_t m_missileTrajectoryEnd;
-    /* 0F78 */ uint8_t m_missileTrajectoryReleased;
-    /* 0F7C */ uint32_t m_wheelMask;
-    /* 0F80 */ float m_wheelAngles [NUM_WHEEL_KEY_BONES];
-    /* 0FA0 */ uint32_t m_lastWheelUpdateTime;
-    /* 0FA4 */ int32_t m_specialIdleAnim;
-    /* 0FA8 */ CM2Model* m_precastMissileModel;
-    /* 0FAC */ uint8_t m_precastCastCount;
-    /* 0FB0 */ int32_t m_predictedHealth;
-    /* 0FB4 */ int32_t m_predictedPower [NUM_POWER_TYPES];
-    /* 0FD0 */ uint32_t m_powerRegenRemainder;
-    /* 0FD4 */ uint32_t m_manaRegenInterruptTime;
-    /* 0FD8 */ WOWGUID m_highestThreatGuid;
-    /* 0FE0 */ TSHashTable<UnitThreat, CHashKeyGUID> m_threats;
+    float m_swimDepth;
+    CMovement_C m_movementData;
+    float m_smoothFacing;
+    float m_smoothSwimPitch;
+    float m_smoothSwimRoll;
+    float m_smoothFacingTarget;
+    int32_t unknown_08E0;
+    float unknown_08E4 [3];
+    int32_t m_splashSoundKitId;
+    SI2SoundHandle m_npcInteractSound;
+    SI2SoundHandle m_npcSound;
+    SI2SoundHandle m_aiSound;
+    uint32_t m_reactionSoundPriority;
+    SI2SoundHandle m_reactionSound;
+    uint32_t m_floodsafeTurnPitch [4];
+    OBJECT_EFFECT_STATE m_animEffectStates [3];
+    const CreatureStats_C* m_stats;
+    const CreatureDisplayInfoRec* m_displayInfo;
+    const CreatureDisplayInfoExtraRec* m_displayInfoExtra;
+    const CreatureModelDataRec* m_modelData;
+    const CreatureSoundDataRec* m_soundData;
+    const CreatureSoundDataRec* m_soundDataOverride;
+    const UnitBloodLevelsRec* m_bloodRec;
+    CEffect* m_fishingLineEffect;
+    CEffect* m_auraEffects;
+    CMissile* unk_0988;
+    CM2Model* m_mountModel;
+    float m_mountScale;
+    uint8_t m_skipMountAlpha;
+    uint32_t m_virtualItemDisplayId [NUM_VIRTUAL_MONSTER_SLOTS];
+    CGUnitVirtualItem m_virtualItem [NUM_VIRTUAL_MONSTER_SLOTS];
+    uint32_t m_nextBreathCheckTime;
+    int32_t m_mountDisplayId;
+    const MountTransitionObject* m_mountTransitionObject;
+    CEffect* m_mountTransitionEffect;
+    uint32_t m_mountTransitionSpellId;
+    uint32_t m_critterDisplayCreatureId;
+    int32_t m_displayId;
+    C3Vector m_groundNormal;
+    uint32_t m_targetChangeTime;
+    uint32_t m_lastMissileTime;
+    CMissile* m_missileList;
+    CMissile* m_pendingMissiles;
+    uint8_t m_shapeshiftSuppressed;
+    UNITSTANDSTATE m_animStandState;
+    QUESTGIVEREMOTENODE m_emoteQueue [4];
+    uint32_t m_nextBloodPoolTime;
+    CCombatClient m_combat;
+    uint32_t m_stopAttackSent;
+    uint32_t m_clientFlags; // UNIT_CLIENT_FLAGS
+    uint32_t m_clientFlags2; // UNIT_CLIENT_FLAGS2
+    uint32_t m_animFlags; // UNIT_ANIM_FLAGS
+    int32_t m_footprintTextureId;
+    int32_t m_terrainTypeId;
+    float m_footprintLength;
+    float m_footprintWidth;
+    float m_footprintParticleScale;
+    float m_lastSentFacing;
+    float m_lastSentPitch;
+    uint32_t m_nextRippleTime;
+    uint8_t m_castCount;
+    int32_t m_castSpellId;
+    int32_t m_castSchoolImmunities;
+    int32_t m_castImmunities; // Mechanic mask, 1 << SPELL_MECHANIC
+    uint32_t m_castingSpellId;
+    WOWGUID m_castingObject;
+    uint32_t m_castStartTime;
+    uint32_t m_castEndTime;
+    uint32_t m_channelSpellId;
+    uint32_t m_channelStartTime;
+    uint32_t m_channelEndTime;
+    uint32_t m_pendingModelAuraSpellId;
+    uint32_t m_scriptRegistration;
+    float m_renderFacing;
+    float m_facingVelocity;
+    float m_facingBlend;
+    CSmoothAngle m_smoothTarget;
+    float m_turnDelta [NUM_SAVED_FACING_DELTAS];
+    float m_scriptedFacing;
+    uint32_t m_lastTurnTimeMs;
+    uint32_t m_lootableTime;
+    SI2SoundHandle m_loopSound;
+    int32_t m_mountFootprintTextureId;
+    float m_mountFootprintLength;
+    float m_mountFootprintWidth;
+    uint32_t unknown_0AE4 [3];
+    C3Vector m_animEventPosition;
+    CEffect* m_procEffects;
+    uint32_t unknown_0B00 [3];
+    float m_selectionRadius;
+    uint32_t m_flashStartTime;
+    CImVector m_flashColor;
+    uint32_t m_flashDelay;
+    uint32_t m_flashDuration;
+    uint8_t m_proceduralFadeAlpha;
+    uint8_t unknown_0B21 [3];
+    uint32_t m_proceduralFadeType;
+    uint32_t m_proceduralFadeStart;
+    uint32_t m_proceduralFadeDuration;
+    uint32_t m_proceduralFadeEndAlpha;
+    uint32_t m_pendingWeaponTrailColor;
+    uint32_t m_pendingWeaponTrailDuration;
+    float m_modelScale;
+    CM2Model* m_rangedWeaponModel;
+    CM2Model* m_ammoModel;
+    uint32_t m_ammoDisplayId;
+    CCharacterComponent* m_characterComponent;
+    WTOBJECT* m_weaponTrails [2];
+    WEAPONMODE m_previousSheatheState;
+    WEAPONMODE m_sheatheState;
+    TSGrowableArray<WOWGUID> m_chainSpellTargets;
+    C3Vector m_chainSpellLocation;
+    int32_t m_mountAnimBehaviorId;
+    int32_t m_animTier;
+    int32_t m_splitBone;
+    int32_t m_meleeAttackAnimId;
+    int32_t m_pendingAnimId;
+    int32_t m_awaitingEndAnimId;
+    int32_t unknown_0B94;
+    ATTACKROUNDINFO m_lastAttackRound;
+    CGNamePlateFrame* m_namePlateFrame;
+    CGChatBubbleFrame* m_chatBubble;
+    WOWGUID m_masterLooter;
+    WOWGUID m_looter;
+    TSCGrowableArray<AuraData, 16> m_auraData;
+    TSCGrowableArray<SortedAuraInfo, 16> m_sortedAuras [2];
+    TSCGrowableArray<uint32_t, 16> m_handItemSpellIds;
+    uint8_t m_auraEffectMask [(TOTAL_AURAS + 7) / 8]; // One bit per SPELL_AURA present
+    TSGrowableArray<DelayedSpellVisualKit> m_delayedSpellVisualKits;
+    uint32_t m_lightningSequence;
+    CVehicle_C* m_vehicle;
+    CVehiclePassenger_C* m_vehiclePassenger;
+    CVehicleCamera_C* m_vehicleCamera;
+    int32_t m_missileTrajectorySpell;
+    uint32_t m_missileTrajectoryCastId;
+    uint32_t m_missileTrajectoryStart;
+    uint32_t m_missileTrajectoryEnd;
+    uint8_t m_missileTrajectoryReleased;
+    uint32_t m_wheelMask;
+    float m_wheelAngles [NUM_WHEEL_KEY_BONES];
+    uint32_t m_lastWheelUpdateTime;
+    int32_t m_specialIdleAnim;
+    CM2Model* m_precastMissileModel;
+    uint8_t m_precastCastCount;
+    int32_t m_predictedHealth;
+    int32_t m_predictedPower [NUM_POWER_TYPES];
+    uint32_t m_powerRegenRemainder;
+    uint32_t m_manaRegenInterruptTime;
+    WOWGUID m_highestThreatGuid;
+    TSHashTable<UnitThreat, CHashKeyGUID> m_threats;
 
     virtual void GetAFKText(char* buffer, uint32_t size) const;
     virtual void GetDNDText(char* buffer, uint32_t size) const;
@@ -507,17 +507,14 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     BOOL IsHighlightSuppressed() const override;
     CM2Model* GetObjectModel() const override;
 
-    // INLINED
     bool IsVehicle() const {
         return this->GetVehicleRec() != nullptr;
     }
 
-    // INLINED
     CM2Model* GetCharacterModel() const {
         return this->m_worldModel;
     }
 
-    // INLINED
     const WOWGUID& GetGUID() const {
         return this->m_obj->m_guid;
     }
@@ -1246,23 +1243,23 @@ namespace AnimationData {
 
 class CAnimKitManager {
     public:
-    /* 0000 */ uint32_t unknown_0000;
-    /* 0004 */ uint8_t unknown_0004[2944];
-    /* 0B84 */ uint32_t unknown_0B84;
+    uint32_t unknown_0000;
+    uint8_t unknown_0004[2944];
+    uint32_t unknown_0B84;
 };
 
 struct ClickToMoveActionInfo {
-    /* 0000 */ uint8_t m_enabled;
-    /* 0001 */ uint8_t unknown_0001[3];
-    /* 0004 */ float m_stopDistanceSq;
-    /* 0008 */ uint8_t m_detectStuck;
-    /* 0009 */ uint8_t m_ignoreInteractRange;
-    /* 000A */ uint8_t unknown_000A[2];
+    uint8_t m_enabled;
+    uint8_t unknown_0001[3];
+    float m_stopDistanceSq;
+    uint8_t m_detectStuck;
+    uint8_t m_ignoreInteractRange;
+    uint8_t unknown_000A[2];
 };
 
 class ClickToMove {
     public:
-    /* 0000 */ uint32_t unknown_0000;
+    uint32_t unknown_0000;
 };
 
 void NameQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success);

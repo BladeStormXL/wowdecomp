@@ -7,8 +7,6 @@ MovieVariationRec::MovieVariationRec() {
 MovieVariationRec::~MovieVariationRec() {
 }
 
-// VERIFY: 7dbd6c65 auto
-// OFFSET: 0x008B4800
 const char* MovieVariationRec::GetFilename() {
     return "DBFilesClient\\MovieVariation.dbc";
 }

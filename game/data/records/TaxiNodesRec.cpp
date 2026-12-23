@@ -8,14 +8,10 @@ TaxiNodesRec::TaxiNodesRec() {
 TaxiNodesRec::~TaxiNodesRec() {
 }
 
-// VERIFY: 337d981c auto
-// OFFSET: 0x008B9E30
 const char* TaxiNodesRec::GetFilename() {
     return "DBFilesClient\\TaxiNodes.dbc";
 }
 
-// VERIFY: 5bd04236 auto
-// OFFSET: 0x008B9E40
 bool TaxiNodesRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempName_langIndices[16];
     uint32_t tempName_flag;

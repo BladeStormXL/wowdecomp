@@ -44,7 +44,6 @@
 #include "engine/ui/xml/LoadXML.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 
-// STATIC: 0x00ADB758
 static const char* s_combatLogEventNames[COMBAT_LOG_EVENT::NUM_COMBAT_LOG_EVENTS] = {
     "ENVIRONMENTAL_DAMAGE",
     "SWING_DAMAGE",
@@ -98,7 +97,6 @@ static const char* s_combatLogEventNames[COMBAT_LOG_EVENT::NUM_COMBAT_LOG_EVENTS
     "UNIT_DISSIPATES"
 };
 
-// STATIC: 0x00ADB820
 static const char* s_combatTextTypes[COMBAT_TEXT_TYPE::NUM_COMBAT_TEXT_TYPES] = {
     "INTERRUPT",
     "DAMAGE_CRIT",
@@ -150,55 +148,39 @@ static const char* s_combatTextTypes[COMBAT_TEXT_TYPE::NUM_COMBAT_TEXT_TYPES] = 
     "ARENA_POINTS_GAINED"
 };
 
-// STATIC: 0x00ADB93C
 static const uint32_t s_mechanicTextColor = 0xFFFFDE00;
 
-// STATIC: 0x00ADB944
 static TSList<InvalidatedName, TSGetLink<InvalidatedName> > s_invalidatedNames;
 
-// STATIC: 0x00ADB950
 static TSList<PendingCombatLogData, TSGetLink<PendingCombatLogData> > s_pendingData;
 
-// STATIC: 0x00ADB95C
 static TSList<PendingCombatLogData, TSGetLink<PendingCombatLogData> > s_freePendingData;
 
-// STATIC: 0x00ADB968
 TSList<CombatLogFilter, TSGetLink<CombatLogFilter> > s_filters;
 
-// STATIC: 0x00ADB974
 TSList<CombatLogEntry, TSGetLink<CombatLogEntry> > s_entries;
 
-// STATIC: 0x00ADB980
 static TSList<CombatLogEntry, TSGetLink<CombatLogEntry> > s_freeEntries;
 
-// STATIC: 0x00CA1380
 WOWGUID s_combatTextActiveUnit;
 
-// STATIC: 0x00CA1388
 static uint32_t s_startTimeMs;
 
-// STATIC: 0x00CA138C
 static uint32_t s_startTime;
 
-// STATIC: 0x00CA1390
 CombatLogEntry* s_currentEntry;
 
-// STATIC: 0x00CA1394
 CombatLogEntry* s_pendingCombatLogEntry;
 
-// STATIC: 0x00ADBFAC
 const char* g_spellMissStrings[MISS_REASON::MISS_NUMMISSTYPES] = { "NONE", "MISS", "RESIST", "DODGE", "PARRY", "BLOCK", "EVADE", "IMMUNE", "IMMUNE", "DEFLECT", "ABSORB", "REFLECT" };
 
-// STATIC: 0x00AD671C
 static const char* s_environmentalDamageTypes[ENVIRONMENTAL_DAMAGE_TYPE::NUM_ENVIRONMENTAL_DAMAGE_TYPES] = { "FATIGUE", "DROWNING", "FALLING", "LAVA", "SLIME", "FIRE" };
 
-// INLINED
 inline CombatLogEntry::CombatLogEntry() {
     this->m_infoFlags = COMBAT_LOG_INFO_FLAGS::COMBAT_LOG_INFO_FLAG_NONE;
     this->Clear();
 }
 
-// INLINED
 inline CombatLogEntry::~CombatLogEntry() {
     if (this->m_infoFlags & COMBAT_LOG_INFO_FLAGS::COMBAT_LOG_INFO_FLAG_FAIL_REASON) {
         SMemFree(this->m_info.m_text, __FILE__, __LINE__, 0);
@@ -207,24 +189,18 @@ inline CombatLogEntry::~CombatLogEntry() {
     this->CancelPendingCallbacks();
 }
 
-// INLINED
 inline InvalidatedName::InvalidatedName() : m_name(nullptr) {
 }
 
-// INLINED
 inline InvalidatedName::~InvalidatedName() {
     SMemFree(this->m_name, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: e107c6e5 manual
-// OFFSET: 0x0074D1E0
 void CombatLogEntry::SetFailReason(const char* reason) {
     this->m_infoFlags |= COMBAT_LOG_INFO_FLAGS::COMBAT_LOG_INFO_FLAG_FAIL_REASON;
     this->m_info.m_text = SStrDupA(reason, __FILE__, __LINE__);
 }
 
-// VERIFY: 77d0900b auto
-// OFFSET: 0x0074D210
 void __stdcall CheckToSanitizeUnitLowGuid(WOWGUID* guid) {
     uint64_t type = guid->GetType();
 
@@ -237,58 +213,40 @@ void __stdcall CheckToSanitizeUnitLowGuid(WOWGUID* guid) {
     }
 }
 
-// VERIFY: 178bd755 auto
-// OFFSET: 0x0074D430
 BOOL IsCombatTextActiveUnit(WOWGUID guid) {
     return s_combatTextActiveUnit == guid;
 }
 
-// VERIFY: 4b539030 auto
-// OFFSET: 0x0074D460
 void SendToCombatText(COMBAT_TEXT_TYPE type, const char* text, int32_t amount) {
     FrameScript_SignalEvent(SCRIPT_EVENT_COMBAT_TEXT_UPDATE, "%s%s%d", s_combatTextTypes[type], text, amount);
 }
 
-// VERIFY: ec53185e auto
-// OFFSET: 0x0074D490
 void SendToCombatText(COMBAT_TEXT_TYPE type, const char* text, int32_t amount, int32_t overflow) {
     FrameScript_SignalEvent(SCRIPT_EVENT_COMBAT_TEXT_UPDATE, "%s%s%d%d", s_combatTextTypes[type], text, amount, overflow);
 }
 
-// VERIFY: 41c0dd5e auto
-// OFFSET: 0x0074D4C0
 void SendToCombatText(COMBAT_TEXT_TYPE type, int32_t amount, int32_t overflow) {
     FrameScript_SignalEvent(SCRIPT_EVENT_COMBAT_TEXT_UPDATE, "%s%d%d", s_combatTextTypes[type], amount, overflow);
 }
 
-// VERIFY: 832fb9f0 auto
-// OFFSET: 0x0074D4F0
 void SendToCombatText(COMBAT_TEXT_TYPE type, int32_t amount) {
     FrameScript_SignalEvent(SCRIPT_EVENT_COMBAT_TEXT_UPDATE, "%s%d", s_combatTextTypes[type], amount);
 }
 
-// VERIFY: 4c54569b auto
-// OFFSET: 0x0074D520
 void SendToCombatText(COMBAT_TEXT_TYPE type, const char* text) {
     FrameScript_SignalEvent(SCRIPT_EVENT_COMBAT_TEXT_UPDATE, "%s%s", s_combatTextTypes[type], text);
 }
 
-// VERIFY: 8f0453d6 auto
-// OFFSET: 0x0074D550
 void SendToCombatText(COMBAT_TEXT_TYPE type) {
     FrameScript_SignalEvent(SCRIPT_EVENT_COMBAT_TEXT_UPDATE, "%s", s_combatTextTypes[type]);
 }
 
-// VERIFY: 197967e0 auto
-// OFFSET: 0x0074D700
 void UnitCombatLogProcGo(const WOWGUID& casterGuid, const SpellRec* spell) {
     if (s_combatTextActiveUnit == casterGuid && (spell->m_attributesExF & SPELL_ATTR6::SPELL_ATTR6_FLOATING_COMBAT_TEXT_ON_CAST)) {
         FrameScript_SignalEvent(SCRIPT_EVENT_COMBAT_TEXT_UPDATE, "%s%s", s_combatTextTypes[COMBAT_TEXT_TYPE::COMBAT_TEXT_SPELL_CAST], spell->m_name_lang);
     }
 }
 
-// VERIFY: ab3c05fe manual
-// OFFSET: 0x0074D920
 void CombatLogEntry::Clear() {
     this->m_event = COMBAT_LOG_EVENT::COMBAT_LOG_EVENT_NONE;
     this->m_pendingMask = 0;
@@ -310,8 +268,6 @@ void CombatLogEntry::Clear() {
     this->m_infoFlags = COMBAT_LOG_INFO_FLAGS::COMBAT_LOG_INFO_FLAG_NONE;
 }
 
-// VERIFY: 10cdb977 manual
-// OFFSET: 0x0074D980
 void CombatLogEntry::SetMissInfo(int32_t missType, int32_t amount) {
     // The kind of miss names a text when the entry is shown: one without a text is logged as no kind.
     if (static_cast<uint32_t>(missType) >= MISS_REASON::MISS_NUMMISSTYPES) {
@@ -337,8 +293,6 @@ void CombatLogEntry::SetMissInfo(int32_t missType, int32_t amount) {
     }
 }
 
-// VERIFY: 4abe76e4 manual
-// OFFSET: 0x0074E050
 bool CombatLogFilter::SetFilterData(const char* events, const WOWGUID& sourceGuid, uint32_t sourceFlags, const WOWGUID& destGuid, uint32_t destFlags, int32_t spellId, const char* spellName) {
     if (events) {
         if (this->m_events.m_numBits) {
@@ -392,8 +346,6 @@ bool CombatLogFilter::SetFilterData(const char* events, const WOWGUID& sourceGui
     return true;
 }
 
-// VERIFY: 23038301 manual
-// OFFSET: 0x0074F350
 PendingCombatLogData* GetPendingCombatLogData(CombatLogEntry* entry, const WOWGUID& guid, uint32_t mask) {
     PendingCombatLogData* data = s_freePendingData.Head();
 
@@ -409,8 +361,6 @@ PendingCombatLogData* GetPendingCombatLogData(CombatLogEntry* entry, const WOWGU
     return data;
 }
 
-// VERIFY: 106263c5 manual
-// OFFSET: 0x0074F400
 void UnitCombatLogInvalidateName(const char* name) {
     InvalidatedName* node = s_invalidatedNames.NewNode(TSLIST_LINK_BEFORE, 0, 0);
     node->m_name = SStrDupA(name, __FILE__, __LINE__);
@@ -426,8 +376,6 @@ void UnitCombatLogInvalidateName(const char* name) {
     }
 }
 
-// VERIFY: aa58db07 manual
-// OFFSET: 0x0074D0D0
 char* GUIDToHexString(WOWGUID guid, char* buffer) {
     buffer[0] = '0';
     buffer[1] = 'x';
@@ -445,8 +393,6 @@ char* GUIDToHexString(WOWGUID guid, char* buffer) {
     return buffer;
 }
 
-// VERIFY: b288c8ef auto
-// OFFSET: 0x00756BD0
 void UnitCombatClientInitialize() {
     ClientServices::SetMessageHandler(SMSG_ATTACK_START, Packet_Group_29, nullptr);
     ClientServices::SetMessageHandler(SMSG_ATTACK_STOP, Packet_Group_29, nullptr);
@@ -477,8 +423,6 @@ void UnitCombatClientInitialize() {
     s_combatTextActiveUnit = WOWGUID{ 0 };
 }
 
-// VERIFY: 0526cc02 manual
-// OFFSET: 0x00750270
 void CombatLogEntry::CancelPendingCallbacks() {
     PendingCombatLogData* data = s_pendingData.Head();
 
@@ -510,8 +454,6 @@ void CombatLogEntry::CancelPendingCallbacks() {
     }
 }
 
-// VERIFY: 65a90c44 manual
-// OFFSET: 0x00750390
 void RecycleCombatLogEntry(CombatLogEntry* entry) {
     if (s_pendingCombatLogEntry == entry) {
         s_pendingCombatLogEntry = s_entries.Next(entry);
@@ -525,8 +467,6 @@ void RecycleCombatLogEntry(CombatLogEntry* entry) {
     s_freeEntries.LinkToTail(entry);
 }
 
-// VERIFY: 40633cfb manual
-// OFFSET: 0x0074F720
 const char* CombatLogEntry::ResolveName(PendingCombatLogData* data, const char** realm, bool pending) {
     void (*callback)(int32_t id, const WOWGUID& guid, void* param, bool success) = pending ? &CombatLogEntry::PendingCombatLogResolved : nullptr;
     const char* name = nullptr;
@@ -607,8 +547,6 @@ const char* CombatLogEntry::ResolveName(PendingCombatLogData* data, const char**
     return text;
 }
 
-// VERIFY: d93fe918 manual
-// OFFSET: 0x0074FD40
 const char* CombatLogEntry::GetObjectName(const WOWGUID& guid, uint32_t mask, const char** realm) {
     PendingCombatLogData* data = GetPendingCombatLogData(this, guid, mask);
 
@@ -644,8 +582,6 @@ const char* CombatLogEntry::GetObjectName(const WOWGUID& guid, uint32_t mask, co
     return this->ResolveName(data, realm, true);
 }
 
-// VERIFY: 3635c9ab auto
-// OFFSET: 0x0074FE90
 void CombatLogEntry::PendingCombatLogResolved(int32_t id, const WOWGUID& guid, void* param, bool success) {
     PendingCombatLogData* data = static_cast<PendingCombatLogData*>(param);
     CombatLogEntry* entry = data->m_entry;
@@ -683,8 +619,6 @@ void CombatLogEntry::PendingCombatLogResolved(int32_t id, const WOWGUID& guid, v
     s_freePendingData.LinkToTail(data);
 }
 
-// VERIFY: 96d6a275 manual
-// OFFSET: 0x0074DCB0
 uint32_t GetCombatLogFlags(const WOWGUID& guid) {
     if (!guid.m_guid) {
         return COMBATLOG_OBJECT::COMBATLOG_OBJECT_NONE;
@@ -808,8 +742,6 @@ uint32_t GetCombatLogFlags(const WOWGUID& guid) {
     return flags;
 }
 
-// VERIFY: e1ed1d33 auto
-// OFFSET: 0x00750400
 CombatLogEntry* GetCombatLogEntry(const WOWGUID& source, const WOWGUID& dest, int32_t event, const SpellRec* spell) {
     CombatLogEntry* entry = s_freeEntries.Head();
 
@@ -847,8 +779,6 @@ CombatLogEntry* GetCombatLogEntry(const WOWGUID& source, const WOWGUID& dest, in
     return entry;
 }
 
-// VERIFY: c707d13e manual
-// OFFSET: 0x0074F6C0
 bool CombatLogEntry::MatchesFilter() {
     CombatLogFilter* filter = s_filters.Head();
 
@@ -865,8 +795,6 @@ bool CombatLogEntry::MatchesFilter() {
     return false;
 }
 
-// VERIFY: c77149c7 manual
-// OFFSET: 0x0074F910
 void SendCombatLogEvents() {
     char text[4096];
     bool logging = CGChat::IsChatLogging(CGChat::LOG_TYPE::COMBAT_LOG) != 0;
@@ -914,8 +842,6 @@ void SendCombatLogEvents() {
     lua_settop(L, -2);
 }
 
-// VERIFY: fbd407d2 auto
-// OFFSET: 0x0074FF20
 void QueueCombatLogEntry(CombatLogEntry* entry, uint32_t timeOffset) {
     entry->m_timestamp = FrameTime::s_curTimeMs - timeOffset;
     s_entries.LinkToTail(entry);
@@ -933,14 +859,10 @@ void QueueCombatLogEntry(CombatLogEntry* entry, uint32_t timeOffset) {
     }
 }
 
-// VERIFY: ebb52f1a auto
-// OFFSET: 0x00754FD0
 bool ShouldShowFeedback(const ATTACKROUNDINFO& info) {
     return !info.meleeSpellId || info.victimState == VS_WOUND;
 }
 
-// VERIFY: 9b0ab217 manual
-// OFFSET: 0x007512B0
 void UnitCombatLog(const ATTACKROUNDINFO& info) {
     if (info.hitInfo & HIT_INFO_FLAGS::HIT_INFO_FLAG_RAGE_GAIN) {
         CGUnit_C* attacker = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(info.attacker, TYPE_UNIT, __FILE__, __LINE__));
@@ -1081,8 +1003,6 @@ void UnitCombatLog(const ATTACKROUNDINFO& info) {
     QueueCombatLogEntry(entry, 0);
 }
 
-// VERIFY: a0eac561 manual
-// OFFSET: 0x00750C90
 int32_t Packet_SMSG_PARTYKILLLOG(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint64_t value = 0;
     msg->Get(value);
@@ -1095,8 +1015,6 @@ int32_t Packet_SMSG_PARTYKILLLOG(void* param, NETMESSAGE msgId, uint32_t time, C
     return 1;
 }
 
-// VERIFY: 7cbd4790 manual
-// OFFSET: 0x00750D40
 int32_t Packet_SMSG_PROCRESIST(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint64_t value = 0;
     msg->Get(value);
@@ -1126,8 +1044,6 @@ int32_t Packet_SMSG_PROCRESIST(void* param, NETMESSAGE msgId, uint32_t time, CDa
     return 1;
 }
 
-// VERIFY: 46a3d6bd auto
-// OFFSET: 0x00750EA0
 int32_t Packet_SMSG_DISPEL_FAILED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint64_t value = 0;
     msg->Get(value);
@@ -1157,8 +1073,6 @@ int32_t Packet_SMSG_DISPEL_FAILED(void* param, NETMESSAGE msgId, uint32_t time, 
     return 1;
 }
 
-// VERIFY: dc01d408 auto
-// OFFSET: 0x00752210
 void UnitCombatLogInstakill(const WOWGUID& casterGuid, const WOWGUID& targetGuid, int32_t spellId) {
     SpellRec spell;
 
@@ -1168,8 +1082,6 @@ void UnitCombatLogInstakill(const WOWGUID& casterGuid, const WOWGUID& targetGuid
     }
 }
 
-// VERIFY: 80058a0f auto
-// OFFSET: 0x00752860
 void UnitCombatLogAuraDose(CGUnit_C* unit, const AuraData* aura, int32_t spellId, int32_t oldDoses, int32_t newDoses, uint8_t auraType) {
     SpellRec spell;
 
@@ -1185,8 +1097,6 @@ void UnitCombatLogAuraDose(CGUnit_C* unit, const AuraData* aura, int32_t spellId
     }
 }
 
-// VERIFY: 7035a324 manual
-// OFFSET: 0x00752C90
 void UnitCombatLogDamageShield(const WOWGUID& victimGuid, const WOWGUID& casterGuid, int32_t spellId, int32_t damage, uint32_t overkill, uint32_t schoolMask) {
     SpellRec spell;
 
@@ -1214,8 +1124,6 @@ void UnitCombatLogDamageShield(const WOWGUID& victimGuid, const WOWGUID& casterG
     }
 }
 
-// VERIFY: 40adbf60 auto
-// OFFSET: 0x0074D120
 WOWGUID StringToGuid(const char* string) {
     uint64_t value = 0;
 
@@ -1243,8 +1151,6 @@ WOWGUID StringToGuid(const char* string) {
     return WOWGUID{ value };
 }
 
-// VERIFY: 7da56105 manual
-// OFFSET: 0x0074E290
 int32_t CombatLogEntry::PushEvent(lua_State* L) {
     char name[305];
     char guid[20];
@@ -1465,8 +1371,6 @@ int32_t CombatLogEntry::PushEvent(lua_State* L) {
     return count;
 }
 
-// VERIFY: c56cea32 auto
-// OFFSET: 0x00750210
 void CombatLogEntry::SetExecuteItem(int32_t itemId) {
     this->m_infoFlags |= COMBAT_LOG_INFO_FLAGS::COMBAT_LOG_INFO_FLAG_ITEM;
     this->m_info.m_values[0] = itemId;
@@ -1476,8 +1380,6 @@ void CombatLogEntry::SetExecuteItem(int32_t itemId) {
     this->m_info.m_names[1] = this->ResolveName(data, nullptr, true);
 }
 
-// VERIFY: ed94944b manual
-// OFFSET: 0x00750500
 void CombatLog::QueueMissedSpellText(const WOWGUID& source, const WOWGUID& dest, int32_t event, const SpellRec* spell, int32_t missType, int32_t amount, uint32_t timeOffset) {
     CombatLogEntry* entry = GetCombatLogEntry(source, dest, event, spell);
     entry->SetMissInfo(missType, amount);
@@ -1533,8 +1435,6 @@ void CombatLog::QueueMissedSpellText(const WOWGUID& source, const WOWGUID& dest,
     QueueCombatLogEntry(entry, timeOffset);
 }
 
-// VERIFY: 66f75cea auto
-// OFFSET: 0x00751050
 int32_t Packet_SMSG_ENCHANTMENTLOG(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     SmartGUID target;
     SmartGUID caster;
@@ -1558,8 +1458,6 @@ int32_t Packet_SMSG_ENCHANTMENTLOG(void* param, NETMESSAGE msgId, uint32_t time,
     return 1;
 }
 
-// VERIFY: c50eda39 auto
-// OFFSET: 0x00751AD0
 void UnitCombatLogSpellFail(const WOWGUID& caster, int32_t spellId, const char* reason) {
     if (!reason || !*reason) {
         return;
@@ -1575,8 +1473,6 @@ void UnitCombatLogSpellFail(const WOWGUID& caster, int32_t spellId, const char* 
     }
 }
 
-// VERIFY: 94b0219d auto
-// OFFSET: 0x00751B80
 void UnitCombatLogSpellMissed(const WOWGUID& casterGuid, const WOWGUID& targetGuid, int32_t spellId, MISS_REASON missType, bool damageShield, bool periodic, int32_t timeOffset) {
     if (!missType) {
         return;
@@ -1599,8 +1495,6 @@ void UnitCombatLogSpellMissed(const WOWGUID& casterGuid, const WOWGUID& targetGu
     }
 }
 
-// VERIFY: d5382c97 manual
-// OFFSET: 0x007522A0
 void CombatLog::AddSpellCastEntry(const WOWGUID& source, const WOWGUID& dest, int32_t spellId) {
     SpellRec spell;
 
@@ -1611,8 +1505,6 @@ void CombatLog::AddSpellCastEntry(const WOWGUID& source, const WOWGUID& dest, in
     }
 }
 
-// VERIFY: 5431f565 auto
-// OFFSET: 0x00752340
 void CombatLog::AddSpellResurrectEntry(const WOWGUID& source, const WOWGUID& dest, int32_t spellId) {
     SpellRec spell;
 
@@ -1622,8 +1514,6 @@ void CombatLog::AddSpellResurrectEntry(const WOWGUID& source, const WOWGUID& des
     }
 }
 
-// VERIFY: 397ad275 auto
-// OFFSET: 0x007523D0
 void UnitCombatLogInterrupt(const WOWGUID& casterGuid, const WOWGUID& targetGuid, int32_t spellId, int32_t interruptedSpellId) {
     SpellRec spell;
     SpellRec interrupted;
@@ -1646,8 +1536,6 @@ void UnitCombatLogInterrupt(const WOWGUID& casterGuid, const WOWGUID& targetGuid
     }
 }
 
-// VERIFY: 130013bd auto
-// OFFSET: 0x00752520
 void CombatLog::AddSpellDamageEntry(const WOWGUID& source, const WOWGUID& dest, int32_t spellId, int32_t damage, uint32_t timeOffset) {
     SpellRec spell;
 
@@ -1663,8 +1551,6 @@ void CombatLog::AddSpellDamageEntry(const WOWGUID& source, const WOWGUID& dest, 
     }
 }
 
-// VERIFY: 5dd1e7d2 auto
-// OFFSET: 0x007525E0
 void CombatLog::AddSpellExecuteEntry(const WOWGUID& source, const WOWGUID& dest, int32_t itemId, int32_t spellId) {
     SpellRec spell;
 
@@ -1675,8 +1561,6 @@ void CombatLog::AddSpellExecuteEntry(const WOWGUID& source, const WOWGUID& dest,
     }
 }
 
-// VERIFY: 52db4556 auto
-// OFFSET: 0x00752680
 void CombatLog::AddSpellEnergizeEntry(const WOWGUID& source, const WOWGUID& dest, int32_t spellId) {
     SpellRec spell;
 
@@ -1686,8 +1570,6 @@ void CombatLog::AddSpellEnergizeEntry(const WOWGUID& source, const WOWGUID& dest
     }
 }
 
-// VERIFY: 8c0f6497 manual
-// OFFSET: 0x006D3220
 int32_t CombatLog::HandleSpellLogExecute(CDataStore* msg, int32_t timeOffset) {
     SmartGUID caster;
     *msg >> caster;
@@ -1815,8 +1697,6 @@ int32_t CombatLog::HandleSpellLogExecute(CDataStore* msg, int32_t timeOffset) {
     return 1;
 }
 
-// VERIFY: ae480a8e manual
-// OFFSET: 0x00751F70
 void UnitCombatLogHeal(const WOWGUID& casterGuid, const WOWGUID& targetGuid, int32_t spellId, int32_t amount, int32_t overheal, int32_t absorbed, bool crit, bool periodic, uint32_t timeOffset) {
     if (!amount && !overheal && !absorbed) {
         return;
@@ -1835,8 +1715,6 @@ void UnitCombatLogHeal(const WOWGUID& casterGuid, const WOWGUID& targetGuid, int
     }
 }
 
-// VERIFY: 9de2c0e0 manual
-// OFFSET: 0x00752040
 void UnitCombatLogEnergize(const WOWGUID& casterGuid, const WOWGUID& targetGuid, int32_t spellId, int32_t powerType, int32_t amount, bool periodic, uint32_t timeOffset) {
     if (!amount) {
         return;
@@ -1855,8 +1733,6 @@ void UnitCombatLogEnergize(const WOWGUID& casterGuid, const WOWGUID& targetGuid,
     }
 }
 
-// VERIFY: 013ab8d4 manual
-// OFFSET: 0x00752710
 void UnitCombatLogAuraAddedOrRemoved(CGUnit_C* unit, AuraData* aura, const SpellRec* spell, uint8_t harmful, int32_t added) {
     if (unit->m_unit->unitFieldHealth <= 0 && !added) {
         return;
@@ -1892,8 +1768,6 @@ void UnitCombatLogAuraAddedOrRemoved(CGUnit_C* unit, AuraData* aura, const Spell
     }
 }
 
-// VERIFY: db86f760 manual
-// OFFSET: 0x006D3090
 int32_t CombatLog::HandleSpellLogMiss(CDataStore* msg, int32_t timeOffset) {
     uint32_t spellId = 0;
     msg->Get(spellId);
@@ -1938,8 +1812,6 @@ int32_t CombatLog::HandleSpellLogMiss(CDataStore* msg, int32_t timeOffset) {
     return 1;
 }
 
-// VERIFY: b28f2a2e manual
-// OFFSET: 0x006D3C30
 int32_t CombatLog::HandleSpellHealLog(CDataStore* msg, int32_t timeOffset) {
     SmartGUID target;
     SmartGUID caster;
@@ -1981,8 +1853,6 @@ int32_t CombatLog::HandleSpellHealLog(CDataStore* msg, int32_t timeOffset) {
     return 1;
 }
 
-// VERIFY: c6dd3152 manual
-// OFFSET: 0x006D3DF0
 int32_t CombatLog::HandleSpellLogEnergizeLog(CDataStore* msg, int32_t timeOffset) {
     SmartGUID target;
     SmartGUID caster;
@@ -2008,8 +1878,6 @@ int32_t CombatLog::HandleSpellLogEnergizeLog(CDataStore* msg, int32_t timeOffset
     return 1;
 }
 
-// VERIFY: 4b332cb3 manual
-// OFFSET: 0x00750860
 void SendHealEvent(int32_t event, const WOWGUID& source, const WOWGUID& dest, const SpellRec* spell, int32_t amount, int32_t overheal, int32_t absorbed, bool crit, uint32_t timeOffset) {
     CombatLogEntry* entry = GetCombatLogEntry(source, dest, event, spell);
     entry->m_infoFlags |= COMBAT_LOG_INFO_FLAGS::COMBAT_LOG_INFO_FLAG_HEAL;
@@ -2052,8 +1920,6 @@ void SendHealEvent(int32_t event, const WOWGUID& source, const WOWGUID& dest, co
     }
 }
 
-// VERIFY: f15c546c manual
-// OFFSET: 0x00750A90
 void SendEnergizeEvent(int32_t event, const WOWGUID& source, const WOWGUID& dest, const SpellRec* spell, int32_t powerType, int32_t amount, uint32_t timeOffset) {
     int32_t value = amount / Spell_C_GetPowerDisplayMod(static_cast<POWER_TYPE>(powerType));
     CombatLogEntry* entry = GetCombatLogEntry(source, dest, event, spell);
@@ -2067,8 +1933,6 @@ void SendEnergizeEvent(int32_t event, const WOWGUID& source, const WOWGUID& dest
     }
 }
 
-// VERIFY: a94001c7 manual
-// OFFSET: 0x00750B60
 void AddPowerDrainEntry(int32_t event, const WOWGUID& source, const WOWGUID& dest, const SpellRec* spell, int32_t amount, int32_t powerType, int32_t extra, uint32_t timeOffset) {
     uint32_t mod = Spell_C_GetPowerDisplayMod(static_cast<POWER_TYPE>(powerType));
     int32_t value = amount / mod;
@@ -2089,8 +1953,6 @@ void AddPowerDrainEntry(int32_t event, const WOWGUID& source, const WOWGUID& des
     }
 }
 
-// VERIFY: d355aaa8 manual
-// OFFSET: 0x00752100
 void UnitCombatLogPowerDrain(const WOWGUID& casterGuid, const WOWGUID& targetGuid, int32_t spellId, uint32_t powerType, uint32_t amount, float multiplier, bool periodic, uint32_t timeOffset) {
     if (!amount) {
         return;
@@ -2116,8 +1978,6 @@ void UnitCombatLogPowerDrain(const WOWGUID& casterGuid, const WOWGUID& targetGui
     }
 }
 
-// VERIFY: 048b1785 auto
-// OFFSET: 0x0074D3D0
 bool SpellHasOpenLockEffect(const SpellRec* spell) {
     for (uint32_t i = 0; i < NUM_SPELL_EFFECTS; i++) {
         if (spell->m_effect[i] == SPELL_EFFECT_OPEN_LOCK) {
@@ -2128,8 +1988,6 @@ bool SpellHasOpenLockEffect(const SpellRec* spell) {
     return false;
 }
 
-// VERIFY: f32a38df auto
-// OFFSET: 0x0074D3F0
 bool SpellIsHiddenInCombatLog(const SpellRec* spell) {
     if ((spell->m_attributes & (SPELL_ATTR0::SPELL_ATTR0_DO_NOT_DISPLAY_SPELLBOOK_AURA_ICON_COMBAT_LOG | SPELL_ATTR0::SPELL_ATTR0_DO_NOT_LOG)) || !*spell->m_name_lang) {
         return true;
@@ -2144,8 +2002,6 @@ bool SpellIsHiddenInCombatLog(const SpellRec* spell) {
     return (spell->m_attributesExD & SPELL_ATTR4::SPELL_ATTR4_NO_CAST_LOG) != 0;
 }
 
-// VERIFY: 6e0bb93c auto
-// OFFSET: 0x0074DA00
 static bool ShouldShowMechanicText(WOWGUID guid, const SpellRec* spell) {
     if (!(spell->m_attributesExF & SPELL_ATTR6::SPELL_ATTR6_SHOW_MECHANIC_AS_COMBAT_TEXT)) {
         return false;
@@ -2172,8 +2028,6 @@ static bool ShouldShowMechanicText(WOWGUID guid, const SpellRec* spell) {
     return other && other->m_intValue;
 }
 
-// VERIFY: 9c33925c manual
-// OFFSET: 0x0074DA70
 void DisplayMechanicEffect(const WOWGUID* unitGuid, const WOWGUID* sourceGuid, const SpellRec* spell, const SpellMechanicRec* mechanic) {
     if (!ShouldShowMechanicText(*sourceGuid, spell)) {
         return;
@@ -2199,8 +2053,6 @@ void DisplayMechanicEffect(const WOWGUID* unitGuid, const WOWGUID* sourceGuid, c
     }
 }
 
-// VERIFY: 0a6910f9 manual
-// OFFSET: 0x0074DB80
 void UnitCombatLogSpellMechanic(const WOWGUID& guid, const AuraData* aura, const SpellRec* spell) {
     if (SpellIsHiddenInCombatLog(spell)) {
         return;
@@ -2261,8 +2113,6 @@ void UnitCombatLogSpellMechanic(const WOWGUID& guid, const AuraData* aura, const
     }
 }
 
-// VERIFY: ecea9cd0 manual
-// OFFSET: 0x00751920
 void UnitCombatLogCastStart(const WOWGUID& caster, const WOWGUID& target, int32_t spellId) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(caster, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -2279,8 +2129,6 @@ void UnitCombatLogCastStart(const WOWGUID& caster, const WOWGUID& target, int32_
     }
 }
 
-// VERIFY: d9765cf5 manual
-// OFFSET: 0x007519E0
 void UnitCombatLogCastGo(const WOWGUID& caster, const WOWGUID& target, int32_t spellId) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(caster, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -2304,8 +2152,6 @@ void UnitCombatLogCastGo(const WOWGUID& caster, const WOWGUID& target, int32_t s
     }
 }
 
-// VERIFY: 5bc10808 auto
-// OFFSET: 0x00752930
 void CombatLog::AddAuraReplacedEntry(const WOWGUID& source, const WOWGUID& dest, int32_t spellId, int32_t replacedSpellId, uint8_t harmful, bool stolen, uint32_t timeOffset) {
     SpellRec spell;
     SpellRec replaced;
@@ -2329,8 +2175,6 @@ void CombatLog::AddAuraReplacedEntry(const WOWGUID& source, const WOWGUID& dest,
     }
 }
 
-// VERIFY: c935fa27 auto
-// OFFSET: 0x00752A40
 void CombatLog::AddSpellRemoveEntry(const WOWGUID& source, const WOWGUID& dest, int32_t dispelSpellId, int32_t spellId, uint8_t harmful) {
     SpellRec dispel;
     SpellRec spell;
@@ -2361,8 +2205,6 @@ void CombatLog::AddSpellRemoveEntry(const WOWGUID& source, const WOWGUID& dest, 
     }
 }
 
-// VERIFY: 6403f90e auto
-// OFFSET: 0x00752BA0
 void UnitCombatLogAuraRefreshed(CGUnit_C* unit, const AuraData* aura, int32_t spellId, uint8_t auraType) {
     SpellRec spell;
 
@@ -2380,8 +2222,6 @@ void UnitCombatLogAuraRefreshed(CGUnit_C* unit, const AuraData* aura, int32_t sp
     UnitCombatLogSpellMechanic(unitGuid, aura, &spell);
 }
 
-// VERIFY: 9d679be0 manual
-// OFFSET: 0x00750660
 void SendDamageEvent(int32_t event, const WOWGUID& source, const WOWGUID& dest, const SpellRec* spell, int32_t damage, int32_t overkill, uint32_t school, int32_t resisted, int32_t blocked, int32_t absorbed, bool crit, bool glancing, bool crushing, uint32_t timeOffset) {
     if (event != COMBAT_LOG_EVENT::COMBAT_LOG_EVENT_SWING_DAMAGE) {
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(dest, TYPE_UNIT, __FILE__, __LINE__));
@@ -2421,8 +2261,6 @@ void SendDamageEvent(int32_t event, const WOWGUID& source, const WOWGUID& dest, 
     }
 }
 
-// VERIFY: d14d7c4f manual
-// OFFSET: 0x00751C40
 void UnitCombatLogSpellDamage(const WOWGUID& source, const WOWGUID& dest, int32_t spellId, int32_t damage, int32_t overkill, uint32_t school, int32_t absorbed, int32_t resisted, int32_t blocked, uint32_t hitInfo, bool periodic, uint32_t timeOffset) {
     SpellRec spell;
 
@@ -2480,8 +2318,6 @@ void UnitCombatLogSpellDamage(const WOWGUID& source, const WOWGUID& dest, int32_
     }
 }
 
-// VERIFY: 9129ea05 manual
-// OFFSET: 0x00752DE0
 void UnitCombatLogSplitDamage(const WOWGUID& source, const WOWGUID& dest, int32_t spellId, int32_t damage, int32_t overkill, uint32_t school, int32_t absorbed, int32_t resisted, int32_t blocked, uint32_t hitInfo, uint32_t timeOffset) {
     SpellRec spell;
 
@@ -2496,8 +2332,6 @@ void UnitCombatLogSplitDamage(const WOWGUID& source, const WOWGUID& dest, int32_
     }
 }
 
-// VERIFY: 06a9b4e3 auto
-// OFFSET: 0x006CE2B0
 int32_t CombatLog::HandleSpellRemoveLog(NETMESSAGE msgId, CDataStore* msg, int32_t timeOffset) {
     uint32_t dispelSpellId = 0;
     uint8_t unused = 0;
@@ -2527,8 +2361,6 @@ int32_t CombatLog::HandleSpellRemoveLog(NETMESSAGE msgId, CDataStore* msg, int32
     return 1;
 }
 
-// VERIFY: f5db08bc manual
-// OFFSET: 0x006D3840
 int32_t CombatLog::HandleSpellNonMeleeDamageLog(CDataStore* msg, int32_t timeOffset) {
     SmartGUID target;
     SmartGUID caster;
@@ -2635,8 +2467,6 @@ int32_t CombatLog::HandleSpellNonMeleeDamageLog(CDataStore* msg, int32_t timeOff
     return 1;
 }
 
-// VERIFY: f255adaa manual
-// OFFSET: 0x007531F0
 int32_t CombatLog::HandlePeriodicAuraLog(CDataStore* msg, int32_t timeOffset) {
     SmartGUID target;
     SmartGUID caster;
@@ -2767,14 +2597,10 @@ int32_t CombatLog::HandlePeriodicAuraLog(CDataStore* msg, int32_t timeOffset) {
     return 1;
 }
 
-// VERIFY: 150dd800 auto
-// OFFSET: 0x00753710
 int32_t Packet_SMSG_PERIODICAURALOG(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     return CombatLog::HandlePeriodicAuraLog(msg, 0);
 }
 
-// VERIFY: c5d9ed0a manual
-// OFFSET: 0x00752ED0
 void UnitCombatLogUnitDead(CGUnit_C* unit) {
     int32_t event = COMBAT_LOG_EVENT::COMBAT_LOG_EVENT_UNIT_DIED;
     WOWGUID none = WOWGUID();
@@ -2800,8 +2626,6 @@ void UnitCombatLogUnitDead(CGUnit_C* unit) {
     QueueCombatLogEntry(entry, 0);
 }
 
-// VERIFY: a10e0f3b manual
-// OFFSET: 0x0074D1A0
 static bool CombatLogFlagsMatch(uint32_t filterFlags, uint32_t flags) {
     uint32_t matched = filterFlags & flags;
 
@@ -2816,8 +2640,6 @@ static bool CombatLogFlagsMatch(uint32_t filterFlags, uint32_t flags) {
     return (matched & COMBATLOG_OBJECT::COMBATLOG_OBJECT_TYPE_MASK) != 0;
 }
 
-// VERIFY: e3b2fb68 manual
-// OFFSET: 0x0074E1A0
 bool CombatLogFilter::MatchesFilter(int32_t event, const WOWGUID& sourceGuid, uint32_t sourceFlags, const WOWGUID& destGuid, uint32_t destFlags, int32_t spellId, const char* spellName) {
     uint32_t index = static_cast<uint32_t>(event);
 
@@ -2853,7 +2675,6 @@ bool CombatLogFilter::MatchesFilter(int32_t event, const WOWGUID& sourceGuid, ui
     return !name || (spellName && !SStrCmpUTF8I(spellName, name, STORM_MAX_STR));
 }
 
-// OFFSET: 0x00753980
 static void UnitCombatLogShutdown() {
     s_entries.Clear();
     s_freeEntries.Clear();
@@ -2871,8 +2692,6 @@ static void UnitCombatLogShutdown() {
     ClientServices::ClearMessageHandler(SMSG_DESTRUCTIBLE_BUILDING_DAMAGE);
 }
 
-// VERIFY: 5d930252 auto
-// OFFSET: 0x00754F60
 void UnitCombatClientShutdown() {
     ClientServices::ClearMessageHandler(SMSG_ATTACK_START);
     ClientServices::ClearMessageHandler(SMSG_ATTACK_STOP);
@@ -2887,8 +2706,6 @@ void UnitCombatClientShutdown() {
     UnitCombatLogShutdown();
 }
 
-// VERIFY: 5e3c090e manual
-// OFFSET: 0x0074D280
 static void PackHex(char*& cursor, uint32_t& remaining, uint32_t value) {
     if (remaining > 1) {
         *cursor++ = ',';
@@ -2930,8 +2747,6 @@ static void PackHex(char*& cursor, uint32_t& remaining, uint32_t value) {
     remaining -= digits;
 }
 
-// VERIFY: 9e0977cb manual
-// OFFSET: 0x0074D310
 static void PackString(char*& cursor, uint32_t& remaining, const char* string) {
     if (remaining > 1) {
         *cursor++ = ',';
@@ -2944,8 +2759,6 @@ static void PackString(char*& cursor, uint32_t& remaining, const char* string) {
     }
 }
 
-// VERIFY: aa86aa1a manual
-// OFFSET: 0x0074D350
 static void PackQuotedString(char*& cursor, uint32_t& remaining, const char* string) {
     if (remaining > 1) {
         *cursor++ = ',';
@@ -2972,7 +2785,6 @@ static void PackQuotedString(char*& cursor, uint32_t& remaining, const char* str
     }
 }
 
-// INLINED
 static inline void PackInt(char*& cursor, uint32_t& remaining, int32_t value) {
     if (remaining > 1) {
         *cursor++ = ',';
@@ -2987,7 +2799,6 @@ static inline void PackInt(char*& cursor, uint32_t& remaining, int32_t value) {
     }
 }
 
-// INLINED
 static inline void PackUnit(char*& cursor, uint32_t& remaining, const WOWGUID& guid, const char* name, const char* realm, uint32_t flags) {
     if (remaining > 1) {
         *cursor++ = ',';
@@ -3013,8 +2824,6 @@ static inline void PackUnit(char*& cursor, uint32_t& remaining, const WOWGUID& g
     PackHex(cursor, remaining, flags);
 }
 
-// VERIFY: 18bf57c5 manual
-// OFFSET: 0x0074E880
 void CombatLogEntry::PackEvent(char* buffer, uint32_t size) {
     char* cursor = buffer;
     uint32_t remaining = size;
@@ -3162,8 +2971,6 @@ void CombatLogEntry::PackEvent(char* buffer, uint32_t size) {
     *cursor = '\0';
 }
 
-// VERIFY: 8242155b manual
-// OFFSET: 0x00751150
 void UnitCombatLog(const WOWGUID& guid, uint32_t type, int32_t damage, int32_t absorbed, int32_t resisted) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -3203,8 +3010,6 @@ void UnitCombatLog(const WOWGUID& guid, uint32_t type, int32_t damage, int32_t a
     }
 }
 
-// VERIFY: b02c1457 manual
-// OFFSET: 0x00753000
 void UnitCombatLogBuildingDamage(const WOWGUID& caster, const WOWGUID& owner, const WOWGUID& building, int32_t damage, int32_t spellId) {
     SpellRec spell;
 
@@ -3232,8 +3037,6 @@ void UnitCombatLogBuildingDamage(const WOWGUID& caster, const WOWGUID& owner, co
     }
 }
 
-// VERIFY: 50749369 auto
-// OFFSET: 0x00753100
 void UnitCombatLogBuildingHeal(const WOWGUID& caster, const WOWGUID& owner, const WOWGUID& building, int32_t amount, int32_t spellId) {
     SpellRec spell;
 
@@ -3258,8 +3061,6 @@ void UnitCombatLogBuildingHeal(const WOWGUID& caster, const WOWGUID& owner, cons
     }
 }
 
-// VERIFY: e38662ad auto
-// OFFSET: 0x00753730
 int32_t Packet_SMSG_DESTRUCTIBLE_BUILDING_DAMAGE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     SmartGUID building;
     SmartGUID caster;
@@ -3289,15 +3090,11 @@ int32_t Packet_SMSG_DESTRUCTIBLE_BUILDING_DAMAGE(void* param, NETMESSAGE msgId, 
 
 extern TSList<CombatLogFilter, TSGetLink<CombatLogFilter> > s_filters;
 
-// VERIFY: c4228015 auto
-// OFFSET: 0x0074FA60
 static int32_t Script_CombatLogResetFilter(lua_State* L) {
     s_filters.Clear();
     return 0;
 }
 
-// VERIFY: 1077789b auto
-// OFFSET: 0x0074D9E0
 static int32_t Script_CombatLogGetRetentionTime(lua_State* L) {
     lua_pushinteger(L, g_combatLogRetentionTimeCVar->m_intValue);
     return 1;
@@ -3305,8 +3102,6 @@ static int32_t Script_CombatLogGetRetentionTime(lua_State* L) {
 
 extern TSList<CombatLogEntry, TSGetLink<CombatLogEntry> > s_entries;
 
-// VERIFY: 4a9a1496 manual
-// OFFSET: 0x00751120
 static int32_t Script_CombatLogClearEntries(lua_State* L) {
     CombatLogEntry* entry = s_entries.Head();
 
@@ -3319,8 +3114,6 @@ static int32_t Script_CombatLogClearEntries(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 07fafbfd auto
-// OFFSET: 0x0074D5B0
 static int32_t Script_CombatLogSetRetentionTime(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CombatLogSetRetentionTime(seconds)");
@@ -3331,8 +3124,6 @@ static int32_t Script_CombatLogSetRetentionTime(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7694814a manual
-// OFFSET: 0x0074D600
 static int32_t Script_CombatLog_Object_IsA(lua_State* L) {
     uint32_t flags = static_cast<uint32_t>(lua_tonumber(L, 1));
     flags &= static_cast<uint32_t>(lua_tonumber(L, 2));
@@ -3346,8 +3137,6 @@ static int32_t Script_CombatLog_Object_IsA(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 805a8dd8 manual
-// OFFSET: 0x0074FF70
 static int32_t Script_CombatLogAddFilter(lua_State* L) {
     WOWGUID sourceGuid = WOWGUID();
     WOWGUID destGuid = WOWGUID();
@@ -3412,8 +3201,6 @@ static int32_t Script_CombatLogAddFilter(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8ce6508e manual
-// OFFSET: 0x0074FA70
 static int32_t Script_CombatLogGetNumEntries(lua_State* L) {
     int32_t all = StringToBOOL(L, 1, 0);
     int32_t count = 0;
@@ -3428,15 +3215,11 @@ static int32_t Script_CombatLogGetNumEntries(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6389f30d auto
-// OFFSET: 0x0074D580
 static int32_t Script_CombatTextSetActiveUnit(lua_State* L) {
     s_combatTextActiveUnit = GetGuidByKeyword(lua_tolstring(L, 1, nullptr));
     return 0;
 }
 
-// VERIFY: efba33b0 manual
-// OFFSET: 0x0074FAE0
 static int32_t Script_CombatLogSetCurrentEntry(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CombatLogSetCurrentEntry(index [,ignoreFilter])");
@@ -3474,8 +3257,6 @@ static int32_t Script_CombatLogSetCurrentEntry(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f196b68a manual
-// OFFSET: 0x0074F2B0
 static int32_t Script_CombatLogGetCurrentEntry(lua_State* L) {
     if (!s_currentEntry) {
         return 0;
@@ -3484,8 +3265,6 @@ static int32_t Script_CombatLogGetCurrentEntry(lua_State* L) {
     return s_currentEntry->PushEvent(L);
 }
 
-// VERIFY: 10c18f67 manual
-// OFFSET: 0x0074FC20
 static int32_t Script_CombatLogAdvanceEntry(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CombatLogAdvanceEntry(count [,ignoreFilter])");
@@ -3535,7 +3314,6 @@ static int32_t Script_CombatLogAdvanceEntry(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00ADB8E0
 static FrameScript_Method s_ScriptFunctions[] = {
     { "CombatLogResetFilter", &Script_CombatLogResetFilter },
     { "CombatLogAddFilter", &Script_CombatLogAddFilter },
@@ -3550,16 +3328,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "CombatTextSetActiveUnit", &Script_CombatTextSetActiveUnit },
 };
 
-// VERIFY: 0abd2d5c auto
-// OFFSET: 0x0074D6B0
 void UnitCombatLogRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 0a1f56dd auto
-// OFFSET: 0x0074D6E0
 void UnitCombatLogUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

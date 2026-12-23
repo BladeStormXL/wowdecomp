@@ -3,7 +3,6 @@
 #include "game/network/connection/WowConnectionNet.h"
 #include "engine/storm/storm.h"
 
-// OFFSET: 0x004697E0
 void WowConnectionNet::PlatformChangeState(WowConnection* conn, WOW_CONN_STATE oldState) {
     long networkEvents = 0;
 
@@ -23,7 +22,7 @@ void WowConnectionNet::PlatformChangeState(WowConnection* conn, WOW_CONN_STATE o
 
     // 3.0 checks the event only for the three states above.
     if (networkEvents) {
-        STORM_ASSERT(conn->m_event != ((HANDLE)0)); // 3.0: "conn->m_event != ((HANDLE)0)"
+        STORM_ASSERT(conn->m_event != ((HANDLE)0));
     }
 
     if (conn->m_event && conn->m_sock >= 0) {
@@ -33,7 +32,6 @@ void WowConnectionNet::PlatformChangeState(WowConnection* conn, WOW_CONN_STATE o
     SetEvent(this->m_event);
 }
 
-// OFFSET: 0x00469860
 void WowConnectionNet::PlatformRun() {
     this->m_networkStarted = true;
 
@@ -58,7 +56,7 @@ void WowConnectionNet::PlatformRun() {
                 continue;
             }
 
-            STORM_ASSERT(conn->m_event); // 3.0: "conn->m_event"
+            STORM_ASSERT(conn->m_event);
             HANDLE event = conn->m_event;
 
             switch (conn->GetState()) {
@@ -105,7 +103,7 @@ void WowConnectionNet::PlatformRun() {
 
             for (DWORD i = 1; i < count; i++) {
                 WowConnection* conn = socks[i];
-                STORM_ASSERT(conn); // 3.0: "conn"
+                STORM_ASSERT(conn);
 
                 WSANETWORKEVENTS networkEvents;
                 WSAEnumNetworkEvents(conn->m_sock, handles[i], &networkEvents);
@@ -138,13 +136,12 @@ void WowConnectionNet::PlatformRun() {
         }
 
         for (DWORD i = 1; i < count; i++) {
-            STORM_ASSERT(socks[i]); // 3.0: "socks[i]"
+            STORM_ASSERT(socks[i]);
             socks[i]->Release();
         }
     } while (!this->m_stop);
 }
 
-// OFFSET: 0x004696E0
 void WowConnectionNet::PlatformInit(bool useEngine) {
     WSADATA data;
 
@@ -153,7 +150,6 @@ void WowConnectionNet::PlatformInit(bool useEngine) {
     }
 }
 
-// OFFSET: 0x00469740
 void WowConnectionNet::PlatformDestruct(WowConnection* conn) {
     if (conn->m_event) {
         WSACloseEvent(conn->m_event);
@@ -161,35 +157,30 @@ void WowConnectionNet::PlatformDestruct(WowConnection* conn) {
     }
 }
 
-// OFFSET: 0x00469770
 void WowConnectionNet::PlatformWorkerReady() {
     SetEvent(this->m_event);
 }
 
-// OFFSET: 0x00469780
 void WowConnectionNet::PlatformAdd(WowConnection* conn) {
     if (!conn->m_event) {
         conn->m_event = WSACreateEvent();
-        STORM_ASSERT(conn->m_event != ((HANDLE)0)); // 3.0: "conn->m_event != ((HANDLE)0)"
+        STORM_ASSERT(conn->m_event != ((HANDLE)0));
     }
 
     BOOL noDelay = TRUE;
     int32_t ret = setsockopt(conn->m_sock, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&noDelay), sizeof(noDelay));
-    STORM_ASSERT(ret == 0); // 3.0: "ret == 0"
+    STORM_ASSERT(ret == 0);
 
     SetEvent(this->m_event);
 }
 
-// OFFSET: 0x004697D0
 void WowConnectionNet::PlatformRemove(WowConnection* conn) {
     SetEvent(this->m_event);
 }
 
-// OFFSET: 0x005EEB70
 void WowConnectionNet::PlatformStop() {
 }
 
-// OFFSET: 0x00469730
 void WowConnectionNet::PlatformDestroy() {
     WSACleanup();
 }

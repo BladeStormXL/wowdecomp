@@ -8,8 +8,6 @@
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/World.h"
 
-// VERIFY: 7c5384b3 manual
-// OFFSET: 0x007EAE70
 static void GetBandTimeRange(const int32_t* times, int32_t count, int32_t time, int32_t& index, float& t, int32_t& next) {
     next = 0;
     t = 0.0f;
@@ -44,8 +42,6 @@ static void GetBandTimeRange(const int32_t* times, int32_t count, int32_t time, 
     } while (index < count);
 }
 
-// VERIFY: ba90e0db manual
-// OFFSET: 0x007EB070
 CImVector InterpolateIntBand(const LightIntBandRec& rec, int32_t time) {
     CImVector color;
 
@@ -70,8 +66,6 @@ CImVector InterpolateIntBand(const LightIntBandRec& rec, int32_t time) {
     return color;
 }
 
-// VERIFY: d2967a23 manual
-// OFFSET: 0x007EAF60
 static void TransformMapCoord(LightRec* rec, bool transform) {
     if ((rec->m_gameCoords[0] != 0.0f || rec->m_gameCoords[1] != 0.0f || rec->m_gameCoords[2] != 0.0f) && transform) {
         rec->m_gameCoords[0] *= 1.0f / 36.0f;
@@ -96,8 +90,6 @@ static void TransformMapCoord(LightRec* rec, bool transform) {
     }
 }
 
-// VERIFY: c7d146ee auto
-// OFFSET: 0x007EB010
 static void TransformLights(bool transform) {
     for (int32_t i = 0; i < g_lightDB.GetNumRecords(); i++) {
         LightRec* rec = g_lightDB.GetRecordByIndex(i);
@@ -105,14 +97,10 @@ static void TransformLights(bool transform) {
     }
 }
 
-// VERIFY: ae55f679 auto
-// OFFSET: 0x007EB060
 void InitLights(bool transform) {
     TransformLights(transform);
 }
 
-// VERIFY: 95c2a7e6 auto
-// OFFSET: 0x007EAEF0
 float DayNight::InterpFloatBand(const LightFloatBandRec* rec, int32_t now, int32_t bandIndex) {
     if (!rec->m_num) {
         return 0.0f;

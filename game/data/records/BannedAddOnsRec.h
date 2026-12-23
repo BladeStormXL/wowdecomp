@@ -15,11 +15,11 @@ enum BANNED_ADDON_FLAGS : int32_t {
 
 class BannedAddOnsRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_nameMd5 [4];
-    /* 0014 */ int32_t m_versionMd5 [4];
-    /* 0024 */ int32_t m_lastModified;
-    /* 0028 */ int32_t m_flags; // BANNED_ADDON_FLAGS
+    int32_t m_id;
+    int32_t m_nameMd5 [4];
+    int32_t m_versionMd5 [4];
+    int32_t m_lastModified;
+    int32_t m_flags; // BANNED_ADDON_FLAGS
 
     BannedAddOnsRec();
     ~BannedAddOnsRec();

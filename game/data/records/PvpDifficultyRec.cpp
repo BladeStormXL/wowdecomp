@@ -7,8 +7,6 @@ PvpDifficultyRec::PvpDifficultyRec() {
 PvpDifficultyRec::~PvpDifficultyRec() {
 }
 
-// VERIFY: c1e53e13 auto
-// OFFSET: 0x008B51F0
 const char* PvpDifficultyRec::GetFilename() {
     return "DBFilesClient\\PvpDifficulty.dbc";
 }

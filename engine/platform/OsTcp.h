@@ -5,16 +5,16 @@
 #include "engine/storm/Types.h"
 
 union NETADDR {
-    /* 0000 */ uint8_t data[16];
+    uint8_t data[16];
 };
 
 struct NETCONNADDR {
-    /* 0000 */ NETADDR peerAddr;
-    /* 0010 */ NETADDR selfAddr;
+    NETADDR peerAddr;
+    NETADDR selfAddr;
 };
 
 struct HNETCONN__ {
-    /* 0000 */ int32_t unused;
+    int32_t unused;
 };
 
 typedef HNETCONN__* HNETCONN;

@@ -19,8 +19,6 @@
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "engine/graphics/device/gpu-resources/CGxVertexPC.h"
 
-// VERIFY: 3763adce auto
-// OFFSET: 0x007C06E0
 CMapAreaLow::CMapAreaLow() {
     this->sphere.r = 0.0f;
     this->index.x = 0;
@@ -34,8 +32,6 @@ CMapAreaLow::CMapAreaLow() {
     this->holes = nullptr;
 }
 
-// VERIFY: 0b659a65 auto
-// OFFSET: 0x007CC2C0
 CMapLowDetail::CMapLowDetail() {
     this->m_data = nullptr;
     this->m_mapObjNames = nullptr;
@@ -48,17 +44,16 @@ CMapLowDetail::CMapLowDetail() {
 
 #if defined(WOWDECOMP_ASSERTIONS)
 CMapLowDetail::~CMapLowDetail() {
-    STORM_ASSERT(m_data == nullptr); // 12213: "m_data == __null"
+    STORM_ASSERT(m_data == nullptr);
 
     for (uint32_t i = 0; i < MAP_AREA_COUNT; i++) {
-        STORM_ASSERT(m_areaTable[i] == nullptr); // 12213: "m_areaTable[i] == __null"
+        STORM_ASSERT(m_areaTable[i] == nullptr);
     }
 
     STORM_ASSERT(m_mapObjDefList.Count() == 0);
 }
 #endif
 
-// OFFSET: 0x007CBFE0
 void CMapLowDetail::Purge() {
     for (uint32_t i = 0; i < 4096; i++) {
         CMapAreaLow* areaLow = this->m_areaTable[i];
@@ -73,8 +68,6 @@ void CMapLowDetail::Purge() {
     }
 }
 
-// VERIFY: 3b80ddc7 manual
-// OFFSET: 0x007CC0B0
 void CMapLowDetail::CullHorizonAreas(const C3Vector* pos) {
     float y = -(pos->y - 17066.666f);
     float x = -(pos->x - 17066.666f) * OO_COORD_TO_CHUNK;
@@ -129,8 +122,6 @@ void CMapLowDetail::CullHorizonAreas(const C3Vector* pos) {
     }
 }
 
-// VERIFY: ba76c774 manual
-// OFFSET: 0x007CC310
 void CMapLowDetail::Load(const char* mapPath, const char* mapName) {
     char fileName[256];
     SFileImpl* file;
@@ -149,7 +140,7 @@ void CMapLowDetail::Load(const char* mapPath, const char* mapName) {
     SFileCloseFile(file);
 
     auto* iffChunk = reinterpret_cast<const SIffChunk*>(this->m_data);
-    STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MVER); // 12213: "iffChunk->token == 'MVER'"
+    STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MVER);
 #if defined(WOWDECOMP_ASSERTIONS)
     const auto* adtVersion = reinterpret_cast<const uint32_t*>(this->m_data + 8);
 #endif
@@ -163,13 +154,13 @@ void CMapLowDetail::Load(const char* mapPath, const char* mapName) {
         this->m_mapObjNames = data;
         data += iffChunk->size;
         iffChunk = reinterpret_cast<const SIffChunk*>(data);
-        STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MWID); // 12213: "iffChunk->token == 'MWID'"
+        STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MWID);
         data += 8;
         this->m_mapObjNameOffsets = reinterpret_cast<const uint32_t*>(data);
 
         data += iffChunk->size;
         iffChunk = reinterpret_cast<const SIffChunk*>(data);
-        STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MODF); // 12213: "iffChunk->token == 'MODF'"
+        STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MODF);
         data += 8;
         this->m_mapObjDefs = reinterpret_cast<SMMapObjDef*>(data);
         this->m_mapObjDefCount = iffChunk->size >> 6;
@@ -178,7 +169,7 @@ void CMapLowDetail::Load(const char* mapPath, const char* mapName) {
         data += 8;
     }
 
-    STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MAOF); // 12213: "iffChunk->token == 'MAOF'"
+    STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MAOF);
     this->m_areaOffsets = reinterpret_cast<const uint32_t*>(data);
 
     uint32_t index = 0;
@@ -188,7 +179,7 @@ void CMapLowDetail::Load(const char* mapPath, const char* mapName) {
             if (this->m_areaOffsets[index]) {
                 const char* mare = this->m_data + this->m_areaOffsets[index];
                 iffChunk = reinterpret_cast<const SIffChunk*>(mare);
-                STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MARE); // 12213: "iffChunk->token == 'MARE'"
+                STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MARE);
                 CMapAreaLow* mapAreaLow = CMap::AllocAreaLow();
                 STORM_ASSERT(mapAreaLow);
                 this->m_areaTable[index] = mapAreaLow;
@@ -285,8 +276,6 @@ void CMapLowDetail::Load(const char* mapPath, const char* mapName) {
     }
 }
 
-// VERIFY: f803b515 manual
-// OFFSET: 0x007CC770
 void CMapLowDetail::Unload() {
     for (uint32_t i = 0; i < 4096; i++) {
         if (this->m_areaTable[i]) {

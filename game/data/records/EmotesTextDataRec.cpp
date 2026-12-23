@@ -8,14 +8,10 @@ EmotesTextDataRec::EmotesTextDataRec() {
 EmotesTextDataRec::~EmotesTextDataRec() {
 }
 
-// VERIFY: 7ca9d324 auto
-// OFFSET: 0x008AEDD0
 const char* EmotesTextDataRec::GetFilename() {
     return "DBFilesClient\\EmotesTextData.dbc";
 }
 
-// VERIFY: 6b2d837d auto
-// OFFSET: 0x008B1A60
 bool EmotesTextDataRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t temptext_langIndices[16];
     uint32_t temptext_flag;

@@ -24,26 +24,18 @@
 #include "game/data/names/NameCache.h"
 #include "game/entities/units/Unit_C.h"
 
-// STATIC: 0x00A15ABC
 static const ARENA_TEAM_SIZE s_arenaBracketTypes[MAX_ARENA_TEAMS] = { ARENA_TEAM_SIZE::TWO_VS_TWO, ARENA_TEAM_SIZE::THREE_VS_THREE, ARENA_TEAM_SIZE::FIVE_VS_FIVE };
 
-// STATIC: 0x00ACF834
 int32_t CGArenaTeamInfo::m_showOffline = 1;
-// STATIC: 0x00C0F840
 ArenaTeam CGArenaTeamInfo::m_arenaTeams[MAX_ARENA_TEAMS];
 
 
-// STATIC: 0x00C0F7F0
 uint32_t CGArenaTeamInfo::m_nextAllowedQuery[MAX_ARENA_TEAMS];
 
-// STATIC: 0x00C0F7FC
 ArenaTeamSort CGArenaTeamInfo::m_sortOrder[CGArenaTeamInfo::SORT_COLUMN::NUM_COLUMNS];
 
-// STATIC: 0x00C0F838
 WOWGUID CGArenaTeamInfo::m_selectedMember;
 
-// VERIFY: 3896de59 manual
-// OFFSET: 0x005A1F00
 ArenaTeam* CGArenaTeamInfo::GetArenaTeam(uint32_t index) {
     if (index >= MAX_ARENA_TEAMS) {
         return nullptr;
@@ -52,8 +44,6 @@ ArenaTeam* CGArenaTeamInfo::GetArenaTeam(uint32_t index) {
     return &CGArenaTeamInfo::m_arenaTeams[index];
 }
 
-// VERIFY: 4c036d81 auto
-// OFFSET: 0x005A28E0
 void CGArenaTeamInfo::UpdateRoster(uint32_t index, int32_t reset) {
     if (index >= MAX_ARENA_TEAMS) {
         return;
@@ -67,8 +57,6 @@ void CGArenaTeamInfo::UpdateRoster(uint32_t index, int32_t reset) {
     }
 }
 
-// VERIFY: 7c92b868 auto
-// OFFSET: 0x005A2B80
 ArenaTeamMemberInfo* CGArenaTeamInfo::SelectMember(uint32_t team, uint32_t index) {
     if (team >= MAX_ARENA_TEAMS || index >= CGArenaTeamInfo::m_arenaTeams[team].m_numMembers) {
         CGArenaTeamInfo::m_selectedMember = WOWGUID();
@@ -80,8 +68,6 @@ ArenaTeamMemberInfo* CGArenaTeamInfo::SelectMember(uint32_t team, uint32_t index
     return member;
 }
 
-// VERIFY: 3ead1611 manual
-// OFFSET: 0x005A2BD0
 static int32_t QSortRoster(const void* a, const void* b) {
     const ArenaTeamMemberInfo* member1 = *static_cast<ArenaTeamMemberInfo* const*>(a);
     const ArenaTeamMemberInfo* member2 = *static_cast<ArenaTeamMemberInfo* const*>(b);
@@ -178,8 +164,6 @@ static int32_t QSortRoster(const void* a, const void* b) {
     return 0;
 }
 
-// VERIFY: 6e5ba8e8 auto
-// OFFSET: 0x005A2D50
 int32_t Packet_SMSG_ARENA_TEAM_STATS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t teamId;
     msg->Get(teamId);
@@ -202,8 +186,6 @@ int32_t Packet_SMSG_ARENA_TEAM_STATS(void* param, NETMESSAGE msgId, uint32_t tim
     return 1;
 }
 
-// VERIFY: a2576927 manual
-// OFFSET: 0x005A3D60
 void ArenaTeam::FreeMemberArray() {
     this->m_teamId = 0;
 
@@ -224,8 +206,6 @@ void ArenaTeam::FreeMemberArray() {
     this->m_rank = 0;
 }
 
-// VERIFY: 8e8debc9 manual
-// OFFSET: 0x005A3E10
 int32_t Packet_SMSG_ARENA_TEAM_ROSTER(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t teamId;
     msg->Get(teamId);
@@ -295,8 +275,6 @@ int32_t Packet_SMSG_ARENA_TEAM_ROSTER(void* param, NETMESSAGE msgId, uint32_t ti
     return 1;
 }
 
-// VERIFY: d32a70e0 auto
-// OFFSET: 0x005A40E0
 void CGArenaTeamInfo::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_ARENA_TEAM_ROSTER, Packet_SMSG_ARENA_TEAM_ROSTER, nullptr);
     ClientServices::SetMessageHandler(SMSG_ARENA_TEAM_STATS, Packet_SMSG_ARENA_TEAM_STATS, nullptr);
@@ -322,8 +300,6 @@ void CGArenaTeamInfo::InitializeGame() {
     }
 }
 
-// VERIFY: 04a71da4 manual
-// OFFSET: 0x005A37B0
 bool CGArenaTeamInfo::CheckPersonalAndTeamRating(uint32_t rating, int32_t bracket) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -356,8 +332,6 @@ bool CGArenaTeamInfo::CheckPersonalAndTeamRating(uint32_t rating, int32_t bracke
     return false;
 }
 
-// VERIFY: ce2b2810 manual
-// OFFSET: 0x005A2E10
 void CGArenaTeamInfo::SetRosterShowOffline(BOOL showOffline) {
     if (showOffline == CGArenaTeamInfo::m_showOffline) {
         return;
@@ -376,8 +350,6 @@ void CGArenaTeamInfo::SetRosterShowOffline(BOOL showOffline) {
     }
 }
 
-// VERIFY: 639eb906 manual
-// OFFSET: 0x005A2E80
 void CGArenaTeamInfo::SortRoster(int32_t column) {
     for (uint32_t i = 0; i < CGArenaTeamInfo::SORT_COLUMN::NUM_COLUMNS; i++) {
         if (CGArenaTeamInfo::m_sortOrder[i].m_column != column) {
@@ -410,8 +382,6 @@ void CGArenaTeamInfo::SortRoster(int32_t column) {
     }
 }
 
-// VERIFY: 38e6d51d manual
-// OFFSET: 0x005A2F40
 int32_t CGArenaTeamInfo::GetSelectedMemberIndex(uint32_t team) {
     if (team >= MAX_ARENA_TEAMS || !CGArenaTeamInfo::m_selectedMember) {
         return -1;
@@ -433,8 +403,6 @@ int32_t CGArenaTeamInfo::GetSelectedMemberIndex(uint32_t team) {
     return index;
 }
 
-// VERIFY: 3cf409c5 manual
-// OFFSET: 0x005A3600
 void CGArenaTeamInfo::QueryRoster(uint32_t index) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -462,8 +430,6 @@ void CGArenaTeamInfo::QueryRoster(uint32_t index) {
     CGArenaTeamInfo::m_nextAllowedQuery[index] = now + 10000;
 }
 
-// VERIFY: 45de7426 manual
-// OFFSET: 0x005A3700
 void CGArenaTeamInfo::UpdateTeams(int32_t signal) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -494,14 +460,10 @@ void CGArenaTeamInfo::UpdateTeams(int32_t signal) {
     }
 }
 
-// VERIFY: de2c9b7d auto
-// OFFSET: 0x005A3DC0
 void CGArenaTeamInfo::EnterWorld() {
     CGArenaTeamInfo::UpdateTeams(0);
 }
 
-// VERIFY: 05e453ae auto
-// OFFSET: 0x005A3DD0
 void CGArenaTeamInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_ARENA_TEAM_ROSTER);
     ClientServices::ClearMessageHandler(SMSG_ARENA_TEAM_STATS);
@@ -511,8 +473,6 @@ void CGArenaTeamInfo::ShutdownGame() {
     }
 }
 
-// VERIFY: 1f34a576 auto
-// OFFSET: 0x005A2A00
 static int32_t Script_GetArenaTeamRosterShowOffline(lua_State* L) {
     if (CGArenaTeamInfo::m_showOffline) {
         lua_pushnumber(L, 1.0);
@@ -523,8 +483,6 @@ static int32_t Script_GetArenaTeamRosterShowOffline(lua_State* L) {
     return 1;
 }
 
-// VERIFY: cb1155eb manual
-// OFFSET: 0x005A2930
 static int32_t Script_GetNumArenaTeamMembers(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetNumArenaTeamMembers(team [,showOffline])");
@@ -547,8 +505,6 @@ static int32_t Script_GetNumArenaTeamMembers(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 79e3ee3a manual
-// OFFSET: 0x005A3260
 static int32_t Script_GetArenaTeamGdfInfo(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetArenaTeamGdfInfo(team, index)");
@@ -570,16 +526,12 @@ static int32_t Script_GetArenaTeamGdfInfo(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 8b9583ab auto
-// OFFSET: 0x005A28C0
 static void ArenaTeamCacheCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         FrameScript_SignalEvent(SCRIPT_EVENT_ARENA_TEAM_UPDATE, nullptr);
     }
 }
 
-// VERIFY: fab9558e manual
-// OFFSET: 0x005A3860
 static int32_t Script_GetArenaTeam(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetArenaTeam(team)");
@@ -632,22 +584,16 @@ static int32_t Script_GetArenaTeam(lua_State* L) {
     return 22;
 }
 
-// VERIFY: 9361dbb0 auto
-// OFFSET: 0x005A2A40
 static int32_t Script_GetCurrentArenaSeason(lua_State* L) {
     lua_pushnumber(L, GetWorldState(WORLD_STATE_ARENA_SEASON));
     return 1;
 }
 
-// VERIFY: aaf2ec2e auto
-// OFFSET: 0x005A2A70
 static int32_t Script_GetPreviousArenaSeason(lua_State* L) {
     lua_pushnumber(L, GetWorldState(3901));
     return 1;
 }
 
-// VERIFY: e6e83a08 manual
-// OFFSET: 0x005A2FC0
 static int32_t Script_GetArenaTeamRosterInfo(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetArenaTeamRosterInfo(team, index)");
@@ -704,8 +650,6 @@ static int32_t Script_GetArenaTeamRosterInfo(lua_State* L) {
     return 10;
 }
 
-// VERIFY: 93646446 manual
-// OFFSET: 0x005A3370
 static int32_t Script_SetArenaTeamRosterSelection(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SetArenaTeamRosterSelection(team, index)");
@@ -718,8 +662,6 @@ static int32_t Script_SetArenaTeamRosterSelection(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 35145502 auto
-// OFFSET: 0x005A3410
 static int32_t Script_GetArenaTeamRosterSelection(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetArenaTeamRosterSelection(team)");
@@ -731,8 +673,6 @@ static int32_t Script_GetArenaTeamRosterSelection(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2ae54b7c manual
-// OFFSET: 0x005A3490
 static int32_t Script_SortArenaTeamRoster(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usgae: SortArenaTeamRoster(\"type\")");
@@ -780,21 +720,15 @@ static int32_t Script_SortArenaTeamRoster(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c5ef8996 auto
-// OFFSET: 0x005A35E0
 static int32_t Script_SetArenaTeamRosterShowOffline(lua_State* L) {
     CGArenaTeamInfo::SetRosterShowOffline(StringToBOOL(L, 1, 1));
     return 0;
 }
 
-// VERIFY: 5053c75c auto
-// OFFSET: 0x008E5250
 static int32_t Script_CloseArenaTeamRoster(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1e8f2585 auto
-// OFFSET: 0x005A3CF0
 static int32_t Script_ArenaTeamRoster(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ArenaTeamRoster(team)");
@@ -806,7 +740,6 @@ static int32_t Script_ArenaTeamRoster(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACF838
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetArenaTeam", &Script_GetArenaTeam },
     { "GetNumArenaTeamMembers", &Script_GetNumArenaTeamMembers },
@@ -823,16 +756,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetPreviousArenaSeason", &Script_GetPreviousArenaSeason },
 };
 
-// VERIFY: 2e34f30b auto
-// OFFSET: 0x005A2AA0
 void ArenaTeamInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 066ee713 auto
-// OFFSET: 0x005A2AD0
 void ArenaTeamInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

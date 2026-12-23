@@ -19,8 +19,8 @@ enum COMPRESSION_TYPE : uint8_t {
 };
 
 struct CompressionAlgorithm {
-    /* 0000 */ uint8_t m_type; // COMPRESSION_TYPE
-    /* 0001 */ uint8_t m_level;
+    uint8_t m_type; // COMPRESSION_TYPE
+    uint8_t m_level;
 };
 
 enum AuthResult {

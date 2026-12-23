@@ -6,7 +6,6 @@
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00D4159C
 static OsTimeManager* s_OsTimeMgr;
 
 OsTimeManager::TimingMethod OsTimeManager::Calibrate() {
@@ -32,17 +31,14 @@ OsTimeManager::TimingMethod OsTimeManager::Calibrate() {
     return SystemMethod2;
 }
 
-// OFFSET: 0x0086AD50
 uint32_t OsTimeGetTestError() {
     return s_OsTimeMgr->timingTestError;
 }
 
-// OFFSET: 0x0086AD60
 OsTimeManager::TimingMethod OsTimeGetTimingMethod() {
     return s_OsTimeMgr->activeMethod;
 }
 
-// OFFSET: 0x0086AD70
 const char* GetTimingMethodName(OsTimeManager::TimingMethod method) {
     switch (method) {
         case OsTimeManager::TimingMethodNotSet:
@@ -62,7 +58,6 @@ const char* GetTimingMethodName(OsTimeManager::TimingMethod method) {
     }
 }
 
-// OFFSET: 0x0086ADC0
 uint64_t OsTimeManager::Snapshot() {
     switch (this->activeMethod) {
         case SystemMethod1:
@@ -82,12 +77,10 @@ uint64_t OsTimeManager::Snapshot() {
     return static_cast<int64_t>(static_cast<double>(ticks) * this->scaleToMs + this->timeBegin);
 }
 
-// OFFSET: 0x0086AE20
 uint32_t OsGetAsyncTimeMs() {
     return static_cast<uint32_t>(s_OsTimeMgr->Snapshot());
 }
 
-// OFFSET: 0x0086AE30
 uint64_t OsGetAsyncTimeClocks() {
     switch (s_OsTimeMgr->activeMethod) {
         case OsTimeManager::SystemMethod1:
@@ -106,7 +99,6 @@ uint64_t OsGetAsyncTimeClocks() {
     return GetTickCount();
 }
 
-// OFFSET: 0x0086AE70
 int64_t OsGetAsyncClocksPerSecond() {
     switch (s_OsTimeMgr->activeMethod) {
         case OsTimeManager::SystemMethod1:
@@ -124,8 +116,8 @@ int64_t OsGetAsyncClocksPerSecond() {
 
 // INLINED (name inferred): a separate function in 3.0 (W32/TimeManager.cpp:112), folded into the constructor by 3.3.5.
 void OsTimeManager::SetTimingMethod(OsTimeManager::TimingMethod method) {
-    STORM_ASSERT(this->activeMethod == TimingMethodNotSet); // 3.0: "activeMethod == TimingMethodNotSet"
-    STORM_ASSERT(method >= TimingMethod_FirstActual && method <= TimingMethod_Last); // 3.0: "method >= TimingMethod_FirstActual && method <= TimingMethod_Last"
+    STORM_ASSERT(this->activeMethod == TimingMethodNotSet);
+    STORM_ASSERT(method >= TimingMethod_FirstActual && method <= TimingMethod_Last);
 
     this->activeMethod = method;
 
@@ -148,9 +140,8 @@ void OsTimeManager::SetTimingMethod(OsTimeManager::TimingMethod method) {
     this->timeBegin = 0.0;
 }
 
-// OFFSET: 0x0086AEA0
 OsTimeManager::OsTimeManager(OsTimeManager::TimingMethod desiredMethod) {
-    STORM_ASSERT(desiredMethod >= TimingMethod_First && desiredMethod <= TimingMethod_Last); // 3.0: "desiredMethod >= TimingMethod_First && desiredMethod <= TimingMethod_Last"
+    STORM_ASSERT(desiredMethod >= TimingMethod_First && desiredMethod <= TimingMethod_Last);
 
     this->activeMethod = TimingMethodNotSet;
 
@@ -166,13 +157,11 @@ OsTimeManager::OsTimeManager(OsTimeManager::TimingMethod desiredMethod) {
     this->SetTimingMethod(calibrated);
 }
 
-// OFFSET: 0x0086AF20
 void OsTimeManagerCreate(OsTimeManager::TimingMethod method) {
-    STORM_ASSERT(!s_OsTimeMgr); // 3.0: "!s_OsTimeMgr"
+    STORM_ASSERT(!s_OsTimeMgr);
     s_OsTimeMgr = new (SMemAlloc(sizeof(OsTimeManager), __FILE__, __LINE__, SMEM_FLAG_ZEROMEMORY)) OsTimeManager(method);
 }
 
-// OFFSET: 0x0086AF60
 void OsTimeManagerDestroy() {
     if (s_OsTimeMgr) {
         delete s_OsTimeMgr;
@@ -180,7 +169,6 @@ void OsTimeManagerDestroy() {
     }
 }
 
-// OFFSET: 0x0086B280
 void OsSleep(uint32_t milliseconds) {
     Sleep(milliseconds);
 }

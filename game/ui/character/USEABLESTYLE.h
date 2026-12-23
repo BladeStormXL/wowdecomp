@@ -8,13 +8,13 @@
 class BarberShopStyleRec;
 
 struct STYLEREC : public TSLinkedNode<STYLEREC> {
-    /* 0008 */ const BarberShopStyleRec* m_rec;
+    const BarberShopStyleRec* m_rec;
 };
 
 struct USEABLESTYLE : public TSHashObject<USEABLESTYLE, HASHKEY_NONE> {
     public:
-    /* 0018 */ TSList<STYLEREC, TSGetLink<STYLEREC>> m_styles;
-    /* 0024 */ uint32_t unused_0024[3];
+    TSList<STYLEREC, TSGetLink<STYLEREC>> m_styles;
+    uint32_t unused_0024[3];
 
     ~USEABLESTYLE();
 };

@@ -29,26 +29,26 @@ class CMapObjDefMapObjDefGroupLink;
 
 class CMapAreaTexture {
     public:
-    /* 0000 */ char* m_texName;
-    /* 0004 */ HTEXTURE m_texture;
+    char* m_texName;
+    HTEXTURE m_texture;
 };
 
 class CMapChunkDoodadDefLink {
     public:
-    /* 0000 */ uint32_t m_objectIndex;
-    /* 0004 */ CMapDoodadDef* m_owner;
-    /* 0008 */ CMapChunk* m_ref;
-    /* 000C */ TSLink<CMapChunkDoodadDefLink> m_refLink;
-    /* 0014 */ TSLink<CMapChunkDoodadDefLink> m_ownerLink;
+    uint32_t m_objectIndex;
+    CMapDoodadDef* m_owner;
+    CMapChunk* m_ref;
+    TSLink<CMapChunkDoodadDefLink> m_refLink;
+    TSLink<CMapChunkDoodadDefLink> m_ownerLink;
 };
 
 class CMapObjDefMapObjDefGroupLink {
     public:
-    /* 0000 */ uint32_t m_objectIndex;
-    /* 0004 */ CMapObjDefGroup* m_owner;
-    /* 0008 */ CMapObjDef* m_ref;
-    /* 000C */ TSLink<CMapObjDefMapObjDefGroupLink> m_refLink;
-    /* 0014 */ TSLink<CMapObjDefMapObjDefGroupLink> m_ownerLink;
+    uint32_t m_objectIndex;
+    CMapObjDefGroup* m_owner;
+    CMapObjDef* m_ref;
+    TSLink<CMapObjDefMapObjDefGroupLink> m_refLink;
+    TSLink<CMapObjDefMapObjDefGroupLink> m_ownerLink;
 };
 
 // CWorld::enables. The names come from the 0.5.3 symbols (CWorld::Enables), except where a bit's meaning changed by
@@ -224,9 +224,9 @@ struct SIffChunk {
         TOKEN_MWMO = 0x4D574D4F, // 'MWMO'
     };
 
-    /* 0000 */ uint32_t token; // TOKEN
-    /* 0004 */ uint32_t size;
-    /* 0008 */ void* data;
+    uint32_t token; // TOKEN
+    uint32_t size;
+    void* data;
 };
 
 struct SMLayer {
@@ -247,10 +247,10 @@ struct SMLayer {
         ANIMATION_SPEED_SHIFT = 3,
     };
 
-    /* 0000 */ uint32_t textureId;
-    /* 0004 */ uint32_t flags;
-    /* 0008 */ uint32_t offsetInMCAL;
-    /* 000C */ uint32_t effectId; // GroundEffectTexture ID; remains 32-bit in 3.3.5.
+    uint32_t textureId;
+    uint32_t flags;
+    uint32_t offsetInMCAL;
+    uint32_t effectId; // GroundEffectTexture ID; remains 32-bit in 3.3.5.
 };
 
 typedef float DepthCoordTable[256];

@@ -7,8 +7,6 @@ VehicleUIIndicatorRec::VehicleUIIndicatorRec() {
 VehicleUIIndicatorRec::~VehicleUIIndicatorRec() {
 }
 
-// VERIFY: 576f72d8 auto
-// OFFSET: 0x008A8350
 const char* VehicleUIIndicatorRec::GetFilename() {
     return "DBFilesClient\\VehicleUIIndicator.dbc";
 }

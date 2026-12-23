@@ -3,8 +3,6 @@
 #include "engine/services/Types.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: 0827e897 auto
-// OFFSET: 0x006AB5C0
 static uint32_t GetBitDepth(uint32_t format) {
     switch (format) {
         case PIXEL_DXT1:
@@ -30,8 +28,6 @@ static uint32_t GetBitDepth(uint32_t format) {
     }
 }
 
-// VERIFY: d9c6552e auto
-// OFFSET: 0x006AB620
 uint32_t CalcLevelSize(uint32_t level, uint32_t width, uint32_t height, uint32_t fourCC) {
     uint32_t levelWidth = width >> level ? width >> level : 1;
     uint32_t levelHeight = height >> level ? height >> level : 1;
@@ -56,8 +52,6 @@ uint32_t CalcLevelSize(uint32_t level, uint32_t width, uint32_t height, uint32_t
     return static_cast<uint32_t>((static_cast<uint64_t>(levelHeight) * levelWidth * GetBitDepth(fourCC)) >> 3);
 }
 
-// VERIFY: 2fcca72c auto
-// OFFSET: 0x006AB6C0
 static uint32_t CalcLevelOffset(uint32_t level, uint32_t width, uint32_t height, uint32_t fourCC) {
     uint32_t offset = 0;
 
@@ -68,8 +62,6 @@ static uint32_t CalcLevelOffset(uint32_t level, uint32_t width, uint32_t height,
     return offset;
 }
 
-// VERIFY: 0476dbda manual
-// OFFSET: 0x006AB700
 uint32_t CalcLevelCount(uint32_t width, uint32_t height) {
     uint32_t levels = 1;
 
@@ -86,8 +78,6 @@ uint32_t CalcLevelCount(uint32_t width, uint32_t height) {
     return levels;
 }
 
-// VERIFY: 83096a95 auto
-// OFFSET: 0x006AB760
 MipBits* MippedImgAllocA(uint32_t format, uint32_t width, uint32_t height, const char* fileName, int32_t lineNumber) {
     uint32_t levelCount = CalcLevelCount(width, height);
     MipBits* images = static_cast<MipBits*>(SMemAlloc(CalcLevelOffset(levelCount, width, height, format) + levelCount * sizeof(MipBits) + 16, fileName, lineNumber, 0));
@@ -102,15 +92,11 @@ MipBits* MippedImgAllocA(uint32_t format, uint32_t width, uint32_t height, const
     return images;
 }
 
-// VERIFY: d52a4d8d auto
-// OFFSET: 0x006AB7E0
 uint32_t MippedImgCalcSize(uint32_t format, uint32_t width, uint32_t height) {
     uint32_t levelCount = CalcLevelCount(width, height);
     return CalcLevelOffset(levelCount, width, height, format) + levelCount * sizeof(MipBits);
 }
 
-// VERIFY: 311166eb manual
-// OFFSET: 0x006AB810
 void MippedImgSet(uint32_t format, uint32_t width, uint32_t height, MipBits* bits) {
     uint32_t levelCount = CalcLevelCount(width, height);
     STORM_ASSERT(bits);
@@ -127,8 +113,6 @@ void MippedImgSet(uint32_t format, uint32_t width, uint32_t height, MipBits* bit
 #endif
 }
 
-// VERIFY: aa44b82f manual
-// OFFSET: 0x006AB860
 void FullShrink(C4Pixel* dest, uint32_t destWidth, uint32_t destHeight, const C4Pixel* source, uint32_t sourceWidth, uint32_t sourceHeight) {
     uint32_t xScale = sourceWidth / destWidth;
     uint32_t yScale = sourceHeight / destHeight;

@@ -10,7 +10,6 @@
 #include "engine/blizzard-core/util/SHA1.h"
 #include "game/app/Client.h"
 
-// STATIC: 0x00B24D00
 static Grunt::Command<Grunt::ClientLink> s_authCmds[] = {
     { Grunt::CMD_AUTH_LOGON_CHALLENGE, {}, "ClientLink::CMD_AUTH_LOGON_CHALLENGE", &Grunt::ClientLink::CmdAuthLogonChallenge },
     { Grunt::CMD_AUTH_LOGON_PROOF, {}, "ClientLink::CMD_AUTH_LOGON_PROOF", &Grunt::ClientLink::CmdAuthLogonProof },
@@ -21,16 +20,12 @@ static Grunt::Command<Grunt::ClientLink> s_authCmds[] = {
     { Grunt::CMD_XFER_DATA, {}, "ClientLink::CMD_XFER_DATA", &Grunt::ClientLink::CmdXferData },
 };
 
-// STATIC: 0x00D45CD0
 static char s_accountNameUnDecorated[1280];
 
-// STATIC: 0x00A94A9C
 static const uint8_t s_serverAuthKey[16] = { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10 };
 
-// STATIC: 0x00B24CA0
 static const char* s_linkTypeNames[] = { "Grunt", "Battlenet" };
 
-// STATIC: 0x00B24D70
 static Grunt::Command<Grunt::ServerLink> s_serverCmds[] = {
     { 0x00, {}, "ServerLink::CMD_GRUNT_AUTH_CHALLENGE", &Grunt::ServerLink::CmdGruntAuthChallenge },
     { 0x02, {}, "ServerLink::CMD_GRUNT_AUTH_VERIFY", &Grunt::ServerLink::CmdGruntAuthVerify },
@@ -45,7 +40,6 @@ static Grunt::Command<Grunt::ServerLink> s_serverCmds[] = {
     { 0x46, {}, "ServerLink::CMD_GRUNT_SUNKEN_ONLINE", &Grunt::ServerLink::CmdGruntSunkenOnline },
 };
 
-// STATIC: 0x00B24E48
 static Grunt::ServerLink::Feature s_serverFeatures[] = {
     { 0x00030001, 14 },
     { 0x00030002, 14 },
@@ -56,13 +50,11 @@ static Grunt::ServerLink::Feature s_serverFeatures[] = {
     { 0x00040001, 1 },
 };
 
-// INLINED
 Grunt::Pending::Pending(uint32_t timeout) {
     this->m_timeout = timeout;
     this->unused_0008 = 0;
 }
 
-// INLINED
 void Grunt::Timer::Shutdown() {
     if (!this->m_thread.Valid()) {
         return;
@@ -77,8 +69,6 @@ void Grunt::Timer::Shutdown() {
     this->m_lock.Leave();
 }
 
-// VERIFY: 93be7f01 auto
-// OFFSET: 0x008CBA40
 void Grunt::ClientLink::Send(CDataStore& msg) {
     this->m_lock.Enter();
 
@@ -92,8 +82,6 @@ void Grunt::ClientLink::Send(CDataStore& msg) {
     this->m_lock.Leave();
 }
 
-// VERIFY: c3ecd7d1 auto
-// OFFSET: 0x008CBA90
 void Grunt::ClientLink::Shutdown() {
     this->m_lock.Enter();
 
@@ -107,8 +95,6 @@ void Grunt::ClientLink::Shutdown() {
     this->m_lock.Leave();
 }
 
-// VERIFY: 08907387 auto
-// OFFSET: 0x008CBAE0
 void Grunt::ClientLink::Disconnect() {
     this->m_lock.Enter();
 
@@ -119,16 +105,12 @@ void Grunt::ClientLink::Disconnect() {
     this->m_lock.Leave();
 }
 
-// VERIFY: a80ac601 auto
-// OFFSET: 0x008CBB10
 void Grunt::ClientLink::SetState(int32_t state) {
     this->m_lock.Enter();
     this->m_state = state;
     this->m_lock.Leave();
 }
 
-// VERIFY: 32e7119e manual
-// OFFSET: 0x008CBB40
 void Grunt::ClientLink::Connect(const char* address) {
     if (this->m_state) {
         return;
@@ -146,8 +128,6 @@ void Grunt::ClientLink::Connect(const char* address) {
     }
 }
 
-// VERIFY: 8c632a8e auto
-// OFFSET: 0x008CCCB0
 void Grunt::ClientLink::WCConnected(WowConnection* connection, WowConnection* inbound, uint32_t timeStamp, const NETCONNADDR* addr) {
     this->m_lock.Enter();
     this->SetState(ClientLink::CLIENT_STATE::STATE_CONNECTED);
@@ -160,8 +140,6 @@ void Grunt::ClientLink::WCConnected(WowConnection* connection, WowConnection* in
     }
 }
 
-// VERIFY: 1c69ff99 manual
-// OFFSET: 0x008CCD40
 void Grunt::ClientLink::WCDisconnected(WowConnection* connection, uint32_t timeStamp, const NETCONNADDR* addr) {
     this->m_lock.Enter();
     this->Shutdown();
@@ -173,8 +151,6 @@ void Grunt::ClientLink::WCDisconnected(WowConnection* connection, uint32_t timeS
     }
 }
 
-// VERIFY: bc4a5436 manual
-// OFFSET: 0x008CCDA0
 void Grunt::ClientLink::WCCantConnect(WowConnection* connection, uint32_t timeStamp, const NETCONNADDR* addr) {
     this->m_lock.Enter();
     this->Shutdown();
@@ -186,8 +162,6 @@ void Grunt::ClientLink::WCCantConnect(WowConnection* connection, uint32_t timeSt
     }
 }
 
-// VERIFY: 5fb5257a auto
-// OFFSET: 0x008CCE00
 void Grunt::ClientLink::PackLogon(CDataStore& msg, const Grunt::ClientLink::Logon& logon) {
     uint32_t start = msg.m_size;
 
@@ -207,14 +181,12 @@ void Grunt::ClientLink::PackLogon(CDataStore& msg, const Grunt::ClientLink::Logo
     msg.Put(length);
     msg.PutData(this->m_accountName, length);
 
-    STORM_ASSERT(start != static_cast<uint32_t>(-1)); // 12213: "m_pos != (unsigned)-1"
+    STORM_ASSERT(start != static_cast<uint32_t>(-1));
     uint16_t size = static_cast<uint16_t>(msg.m_size - start - 2);
-    STORM_ASSERT(start != static_cast<uint32_t>(-1)); // 12213: "m_pos != (unsigned)-1"
+    STORM_ASSERT(start != static_cast<uint32_t>(-1));
     msg.Set(start, size);
 }
 
-// VERIFY: abfd5c66 manual
-// OFFSET: 0x008CD7E0
 void Grunt::ClientLink::LogonNewSession(const Grunt::ClientLink::Logon& logon) {
     this->SetState(ClientLink::CLIENT_STATE::STATE_AUTH_CHALLENGE_PENDING);
 
@@ -245,8 +217,6 @@ void Grunt::ClientLink::LogonNewSession(const Grunt::ClientLink::Logon& logon) {
     memset(password, 0, SStrLen(password));
 }
 
-// VERIFY: 902b90a7 manual
-// OFFSET: 0x008CD9F0
 void Grunt::ClientLink::LogonStoredSession(const Grunt::ClientLink::Logon& logon) {
     this->SetState(ClientLink::CLIENT_STATE::STATE_AUTH_CHALLENGE_PENDING);
 
@@ -262,8 +232,6 @@ void Grunt::ClientLink::LogonStoredSession(const Grunt::ClientLink::Logon& logon
     this->Send(msg);
 }
 
-// VERIFY: 09a17985 manual
-// OFFSET: 0x008CDB90
 void Grunt::ClientLink::SendSurveyData(uint16_t size, uint8_t* data) {
     CDataStoreCache<1024> msg;
     msg.Put(static_cast<uint8_t>(CMD_SURVEY_RESULT));
@@ -275,8 +243,6 @@ void Grunt::ClientLink::SendSurveyData(uint16_t size, uint8_t* data) {
     this->Send(msg);
 }
 
-// VERIFY: d759d347 manual
-// OFFSET: 0x008CDD00
 void Grunt::ClientLink::SendSurveyFailed() {
     CDataStoreCache<1024> msg;
     msg.Put(static_cast<uint8_t>(CMD_SURVEY_RESULT));
@@ -287,8 +253,6 @@ void Grunt::ClientLink::SendSurveyFailed() {
     this->Send(msg);
 }
 
-// VERIFY: 01aad7f9 auto
-// OFFSET: 0x008CE5C0
 void Grunt::Timer::Insert(Grunt::Timer::Event& event) {
     this->m_lock.Enter();
 
@@ -306,13 +270,9 @@ void Grunt::Timer::Insert(Grunt::Timer::Event& event) {
     this->m_lock.Leave();
 }
 
-// VERIFY: 2b47cb0c manual
-// OFFSET: 0x008CE6D0
 Grunt::Pending::~Pending() {
 }
 
-// VERIFY: 5ce0f696 manual
-// OFFSET: 0x008CED90
 int32_t Grunt::Timer::Pump() {
     this->m_lock.Enter();
 
@@ -339,14 +299,10 @@ int32_t Grunt::Timer::Pump() {
     return 100;
 }
 
-// VERIFY: c0fe3e15 manual
-// OFFSET: 0x008CEE20
 Grunt::Timer::~Timer() {
     this->Shutdown();
 }
 
-// VERIFY: 374cd430 manual
-// OFFSET: 0x008CEF70
 void Grunt::Pending::CheckExpired(bool all) {
     uint32_t now = OsGetAsyncTimeMs();
 
@@ -380,8 +336,6 @@ void Grunt::Pending::CheckExpired(bool all) {
     }
 }
 
-// VERIFY: 06b75110 manual
-// OFFSET: 0x008CEEC0
 Grunt::Pending::Data* Grunt::Pending::Remove(uint32_t id) {
     this->m_lock.Enter();
 
@@ -399,8 +353,6 @@ Grunt::Pending::Data* Grunt::Pending::Remove(uint32_t id) {
     return nullptr;
 }
 
-// VERIFY: a73f2c4e manual
-// OFFSET: 0x008CF600
 void Grunt::ClientLink::Call() {
     this->CheckExpired(false);
 
@@ -415,15 +367,11 @@ void Grunt::ClientLink::Call() {
     this->m_lock.Leave();
 }
 
-// VERIFY: 10d55201 manual
-// OFFSET: [0x008CF680, 0x008CF910]
 Grunt::ClientLink::~ClientLink() {
     this->m_timer.Shutdown();
     this->Shutdown();
 }
 
-// VERIFY: 8e029f02 auto
-// OFFSET: 0x008CF770
 uint32_t STORMAPI Grunt::Timer::ThreadProc(void* param) {
     Grunt::Timer* timer = static_cast<Grunt::Timer*>(param);
     uint32_t timeout;
@@ -435,14 +383,10 @@ uint32_t STORMAPI Grunt::Timer::ThreadProc(void* param) {
     return 1;
 }
 
-// VERIFY: 44245c80 manual
-// OFFSET: 0x008CF7A0
 Grunt::Timer::Timer() : m_event(0, 0) {
     SThread::Create(Grunt::Timer::ThreadProc, this, this->m_thread, const_cast<char*>("GruntTimerEvt"), 0);
 }
 
-// VERIFY: ec01e82e manual
-// OFFSET: 0x008CF800
 Grunt::ClientLink::ClientLink(Grunt::ClientResponse& clientResponse) : Grunt::Pending(18000), m_serverId(0), m_accountFlags(0), m_surveyId(0), m_localAddress(0), m_connection(nullptr), m_clientResponse(&clientResponse) {
     this->SetState(ClientLink::CLIENT_STATE::STATE_DISCONNECTED);
 
@@ -458,14 +402,10 @@ void Grunt::ClientLink::WCMessageReady(WowConnection* connection, uint32_t timeS
 void Grunt::ClientLink::Expired(Grunt::Pending::Data& data) {
 }
 
-// VERIFY: 54a85476 auto
-// OFFSET: 0x008CBBF0
 bool CanReadNumBytes(CDataStore& msg, uint32_t bytes) {
     return msg.m_read <= msg.m_size && msg.m_size - msg.m_read >= bytes;
 }
 
-// VERIFY: 58b79446 auto
-// OFFSET: 0x008CC250
 int32_t Grunt::ClientLink::CmdRealmList(CDataStore& msg) {
     if (msg.m_read > msg.m_size || msg.m_size - msg.m_read < 2) {
         return 0;
@@ -542,8 +482,6 @@ int32_t Grunt::ClientLink::CmdRealmList(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: 41cff6c4 manual
-// OFFSET: 0x008CC3E0
 int32_t Grunt::ClientLink::CmdAuthLogonChallenge(CDataStore& msg) {
     if (msg.m_read > msg.m_size || msg.m_size - msg.m_read < 2) {
         return 0;
@@ -689,8 +627,6 @@ int32_t Grunt::ClientLink::CmdAuthLogonChallenge(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: c4dc2df1 manual
-// OFFSET: 0x008CC7A0
 int32_t Grunt::ClientLink::CmdAuthLogonProof(CDataStore& msg) {
     if (msg.m_read >= msg.m_size) {
         return 0;
@@ -765,10 +701,8 @@ int32_t Grunt::ClientLink::CmdAuthLogonProof(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: ea70b617 manual
-// OFFSET: 0x008CD710
 void Grunt::ClientLink::WCDataReady(WowConnection* connection, uint32_t timeStamp, uint8_t* data, int32_t length) {
-    STORM_ASSERT(this->m_connection == connection); // 12213: "m_conn == conn"
+    STORM_ASSERT(this->m_connection == connection);
 
     this->m_datastore.PutArray(data, length);
     this->m_datastore.Finalize();
@@ -782,21 +716,19 @@ void Grunt::ClientLink::WCDataReady(WowConnection* connection, uint32_t timeStam
         void* rest;
         this->m_datastore.GetDataInSitu(rest, remaining);
         STORM_ASSERT(this->m_datastore.IsFinal());
-        STORM_ASSERT(!this->m_datastore.IsReadOnly()); // 12213: "!IsReadOnly()"
+        STORM_ASSERT(!this->m_datastore.IsReadOnly());
         this->m_datastore.m_read = -1;
         this->m_datastore.Reset();
         this->m_datastore.PutData(rest, remaining);
     } else {
         STORM_ASSERT(this->m_datastore.IsFinal());
-        STORM_ASSERT(!this->m_datastore.IsReadOnly()); // 12213: "!IsReadOnly()"
+        STORM_ASSERT(!this->m_datastore.IsReadOnly());
         this->m_datastore.m_read = -1;
         this->m_datastore.Reset();
         this->Disconnect();
     }
 }
 
-// VERIFY: 8e4d36ef manual
-// OFFSET: 0x008CE0F0
 void Grunt::ClientLink::GetRealmList() {
     if (this->m_state != ClientLink::CLIENT_STATE::STATE_ONLINE) {
         return;
@@ -809,10 +741,8 @@ void Grunt::ClientLink::GetRealmList() {
     this->Send(msg);
 }
 
-// VERIFY: 58cb67ed manual
-// OFFSET: 0x008CE720
 void Grunt::ClientLink::ProveVersion(const uint8_t* versionChecksum) {
-    STORM_ASSERT(this->m_state == STATE_LOGON_VERSION_PROOF_PENDING || this->m_state == STATE_RECONNECT_VERSION_PROOF_PENDING); // 12213: "m_state == STATE_CONNECT_VERSION || m_state == STATE_RECONNECT_VERSION"
+    STORM_ASSERT(this->m_state == STATE_LOGON_VERSION_PROOF_PENDING || this->m_state == STATE_RECONNECT_VERSION_PROOF_PENDING);
 
     CDataStoreCache<1024> msg;
     Grunt::CdKey cdKeys;
@@ -942,8 +872,6 @@ void Grunt::ClientLink::ProveVersion(const uint8_t* versionChecksum) {
     this->Send(msg);
 }
 
-// VERIFY: 53c21c45 manual
-// OFFSET: 0x008CC980
 int32_t Grunt::ClientLink::CmdAuthReconnectChallenge(CDataStore& msg) {
     if (msg.m_read > msg.m_size || msg.m_size - msg.m_read < 17) {
         return 0;
@@ -972,8 +900,6 @@ int32_t Grunt::ClientLink::CmdAuthReconnectChallenge(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: 39d99ecd auto
-// OFFSET: 0x008CCA50
 int32_t Grunt::ClientLink::CmdAuthReconnectProof(CDataStore& msg) {
     if (msg.m_read >= msg.m_size) {
         return 0;
@@ -1008,8 +934,6 @@ int32_t Grunt::ClientLink::CmdAuthReconnectProof(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: 3cf29e43 manual
-// OFFSET: 0x008CCB40
 int32_t Grunt::ClientLink::CmdXferInitiate(CDataStore& msg) {
     if (msg.m_read >= msg.m_size) {
         return 0;
@@ -1044,8 +968,6 @@ int32_t Grunt::ClientLink::CmdXferInitiate(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: 296d35b8 auto
-// OFFSET: 0x008CCC20
 int32_t Grunt::ClientLink::CmdXferData(CDataStore& msg) {
     if (msg.m_read > msg.m_size || msg.m_size - msg.m_read < 2) {
         return 0;
@@ -1069,8 +991,6 @@ int32_t Grunt::ClientLink::CmdXferData(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: e707dad6 manual
-// OFFSET: 0x008CDE60
 void Grunt::ClientLink::FileStatus(bool accept, uint64_t offset) {
     CDataStoreCache<1024> msg;
 
@@ -1089,8 +1009,6 @@ void Grunt::ClientLink::FileStatus(bool accept, uint64_t offset) {
     this->Send(msg);
 }
 
-// VERIFY: 37b6a6bc manual
-// OFFSET: 0x008CDFC0
 void Grunt::ClientLink::FileComplete() {
     CDataStoreCache<1024> msg;
     msg.Put(static_cast<uint8_t>(CMD_XFER_CANCEL));
@@ -1098,13 +1016,10 @@ void Grunt::ClientLink::FileComplete() {
     this->Send(msg);
 }
 
-// INLINED
 const char* Grunt::ServerLink::GetLinkTypeName() const {
     return this->m_linkType <= Grunt::SERVER_LINK_TYPE::SERVER_LINK_BATTLENET ? s_linkTypeNames[this->m_linkType] : "None";
 }
 
-// VERIFY: 24f16393 manual
-// OFFSET: 0x008CBC10
 int32_t Grunt::ServerLink::CmdGruntKick(CDataStore& msg) {
     if (!CanReadNumBytes(msg, 9)) {
         return 0;
@@ -1127,8 +1042,6 @@ int32_t Grunt::ServerLink::CmdGruntKick(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: 29da684a auto
-// OFFSET: 0x008CBCC0
 int32_t Grunt::ServerLink::CmdGruntPcWarning(CDataStore& msg) {
     if (!CanReadNumBytes(msg, 16)) {
         return 0;
@@ -1144,8 +1057,6 @@ int32_t Grunt::ServerLink::CmdGruntPcWarning(CDataStore& msg) {
     return msg.m_read > msg.m_size ? 1 : 2;
 }
 
-// VERIFY: b8f17b92 manual
-// OFFSET: 0x008CBD20
 int32_t Grunt::ServerLink::CmdGruntAuthVerify(CDataStore& msg) {
     if (!CanReadNumBytes(msg, 1)) {
         return 0;
@@ -1177,8 +1088,6 @@ int32_t Grunt::ServerLink::CmdGruntAuthVerify(CDataStore& msg) {
     return msg.m_read > msg.m_size ? 1 : 2;
 }
 
-// VERIFY: 6aee0c06 auto
-// OFFSET: 0x008CBE00
 int32_t Grunt::ServerLink::CmdGruntConnPong(CDataStore& msg) {
     if (!CanReadNumBytes(msg, 4)) {
         return 0;
@@ -1196,8 +1105,6 @@ int32_t Grunt::ServerLink::CmdGruntConnPong(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: 164b8020 auto
-// OFFSET: 0x008CBE60
 void Grunt::ServerLink::Send(CDataStore& msg) {
     this->m_lock.Enter();
 
@@ -1211,8 +1118,6 @@ void Grunt::ServerLink::Send(CDataStore& msg) {
     this->m_lock.Leave();
 }
 
-// VERIFY: abbc873f auto
-// OFFSET: 0x008CBEB0
 void Grunt::ServerLink::SendConnected(CDataStore& msg) {
     this->m_lock.Enter();
 
@@ -1226,8 +1131,6 @@ void Grunt::ServerLink::SendConnected(CDataStore& msg) {
     this->m_lock.Leave();
 }
 
-// VERIFY: f8a6c108 manual
-// OFFSET: 0x008CBF10
 int32_t Grunt::ServerLink::CmdGruntSunkenUpdate(CDataStore& msg) {
     if (!CanReadNumBytes(msg, 8)) {
         return 0;
@@ -1246,8 +1149,6 @@ int32_t Grunt::ServerLink::CmdGruntSunkenUpdate(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: b22aebf4 manual
-// OFFSET: 0x008CBFB0
 int32_t Grunt::ServerLink::CmdGruntSunkenOnline(CDataStore& msg) {
     if (!CanReadNumBytes(msg, 5)) {
         return 0;
@@ -1264,8 +1165,6 @@ int32_t Grunt::ServerLink::CmdGruntSunkenOnline(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: d262d027 manual
-// OFFSET: 0x008CC040
 void Grunt::ServerLink::SendStrings(uint32_t id, uint32_t locale) {
     CDataStore strings;
     this->m_response->GetStrings(id, locale, &strings);
@@ -1306,8 +1205,6 @@ void Grunt::ServerLink::SendStrings(uint32_t id, uint32_t locale) {
     this->SendConnected(msg);
 }
 
-// VERIFY: 4be2a9ee manual
-// OFFSET: 0x008CD320
 int32_t Grunt::ServerLink::CmdGruntAuthChallenge(CDataStore& msg) {
     if (!CanReadNumBytes(msg, 16)) {
         return 0;
@@ -1349,8 +1246,6 @@ int32_t Grunt::ServerLink::CmdGruntAuthChallenge(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: 060a37cc auto
-// OFFSET: 0x008CD4C0
 int32_t Grunt::ServerLink::CmdGruntConnPing(CDataStore& msg) {
     if (!CanReadNumBytes(msg, 4)) {
         return 0;
@@ -1372,8 +1267,6 @@ int32_t Grunt::ServerLink::CmdGruntConnPing(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: 351f5624 auto
-// OFFSET: 0x008CD570
 int32_t Grunt::ServerLink::CmdGruntStrings(CDataStore& msg) {
     if (!CanReadNumBytes(msg, 4)) {
         return 0;
@@ -1400,8 +1293,6 @@ int32_t Grunt::ServerLink::CmdGruntStrings(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: 63c32cc9 manual
-// OFFSET: 0x008CD610
 void Grunt::ServerLink::SendFeatures() {
     CDataStoreCache<8192> msg;
     msg.Put(static_cast<uint8_t>(0x45));
@@ -1410,8 +1301,6 @@ void Grunt::ServerLink::SendFeatures() {
     this->SendConnected(msg);
 }
 
-// VERIFY: c9b8bda2 manual
-// OFFSET: 0x008CE200
 int32_t Grunt::ServerLink::CmdGruntHello(CDataStore& msg) {
     if (!CanReadNumBytes(msg, 4)) {
         return 0;
@@ -1520,8 +1409,6 @@ int32_t Grunt::ServerLink::CmdGruntHello(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: 49c5c356 manual
-// OFFSET: 0x008CF100
 int32_t Grunt::ServerLink::CmdGruntProveSession(CDataStore& msg) {
     if (!CanReadNumBytes(msg, 5)) {
         return 0;
@@ -1655,8 +1542,6 @@ int32_t Grunt::ServerLink::CmdGruntProveSession(CDataStore& msg) {
     return 2;
 }
 
-// VERIFY: cf6cc05b manual
-// OFFSET: 0x008CF940
 void Grunt::ServerLink::PutFeatures(CDataStore& msg) {
     msg.Put(static_cast<uint16_t>(sizeof(s_serverFeatures) / sizeof(s_serverFeatures[0])));
 

@@ -14,8 +14,8 @@ class PassFogSeed : public FFX::Pass {
 
     static void __fastcall DeviceRestoredCallback();
 
-    /* 0030 */ uint32_t m_row;
-    /* 0034 */ uint32_t m_color;
+    uint32_t m_row;
+    uint32_t m_color;
 
     ~PassFogSeed() override;
     bool Valid() override;

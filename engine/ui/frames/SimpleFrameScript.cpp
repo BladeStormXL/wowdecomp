@@ -37,8 +37,6 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "game/ui/character-select/CSimpleModelFFX.h"
 
-// VERIFY: 98c4dac9 auto
-// OFFSET: 0x0081B720
 static int32_t Script_GetText(lua_State* L) {
     const char* token = lua_tolstring(L, 1, nullptr);
     int32_t ordinal = -1;
@@ -60,8 +58,6 @@ static int32_t Script_GetText(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5d8fa6da auto
-// OFFSET: 0x0081B7B0
 static int32_t Script_CreateFont(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: CreateFont(\"name\")");
@@ -74,8 +70,6 @@ static int32_t Script_CreateFont(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9415d77e auto
-// OFFSET: 0x0081B820
 static int32_t Script_GetCurrentKeyBoardFocus(lua_State* L) {
     CSimpleEditBox* focus = CSimpleEditBox::GetCurrentFocus();
 
@@ -88,8 +82,6 @@ static int32_t Script_GetCurrentKeyBoardFocus(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e9ec2bb1 manual
-// OFFSET: 0x0081B9C0
 static int32_t Script_EnumerateFrames(lua_State* L) {
     CSimpleFrame* frame;
 
@@ -122,8 +114,6 @@ static int32_t Script_EnumerateFrames(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f2be837e manual
-// OFFSET: 0x0081BAB0
 static int32_t Script_GetNumFrames(lua_State* L) {
     uint32_t count = 0;
 
@@ -135,8 +125,6 @@ static int32_t Script_GetNumFrames(lua_State* L) {
     return 1;
 }
 
-// VERIFY: afd92dee manual
-// OFFSET: 0x0081BB20
 static int32_t Script_CreateFrame(lua_State* L) {
     if (!lua_isstring(L, 1) || (lua_type(L, 3) != LUA_TNONE && lua_type(L, 3) != LUA_TNIL && lua_type(L, 3) != LUA_TTABLE)) {
         luaL_error(L, "Usage: CreateFrame(\"frameType\" [, \"name\"] [, parent] [, \"template\"] [, id])");
@@ -229,8 +217,6 @@ static int32_t Script_CreateFrame(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6e83215b manual
-// OFFSET: 0x0081BE70
 static int32_t Script_GetFramesRegisteredForEvent(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetFramesRegisteredForEvent(\"event\")");
@@ -258,7 +244,6 @@ static int32_t Script_GetFramesRegisteredForEvent(lua_State* L) {
     return count;
 }
 
-// STATIC: 0x00AF5848
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetText", &Script_GetText },
     { "GetNumFrames", &Script_GetNumFrames },
@@ -269,8 +254,6 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetCurrentKeyBoardFocus", &Script_GetCurrentKeyBoardFocus },
 };
 
-// VERIFY: 95d66d5a auto
-// OFFSET: 0x0081B870
 void RegisterSimpleFrameScriptMethods() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
@@ -304,8 +287,6 @@ void RegisterSimpleFrameScriptMethods() {
     CSimpleMovieFrame::CreateScriptMetaTable();
 }
 
-// VERIFY: 10a8f5da manual
-// OFFSET: 0x0081B920
 void UnregisterSimpleFrameScriptMethods() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

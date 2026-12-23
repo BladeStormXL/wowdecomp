@@ -7,8 +7,6 @@ MaterialRec::MaterialRec() {
 MaterialRec::~MaterialRec() {
 }
 
-// VERIFY: 75774c25 auto
-// OFFSET: 0x008B47D0
 const char* MaterialRec::GetFilename() {
     return "DBFilesClient\\Material.dbc";
 }

@@ -38,7 +38,6 @@
 #include "game/network/connection/WDataStore.h"
 #include "game/network/client-services/ClientServices.h"
 
-// STATIC: 0x00DD2008
 static thread_local ObjectMgr* s_curMgr;
 
 // Port: counts the objects taken out of m_visibleObjects, for ClntObjMgrForEachVisible.
@@ -47,28 +46,20 @@ static uint32_t s_visibleUnlinks;
 static thread_local uint32_t s_localPlayerUpdates;
 #endif
 
-// STATIC: 0x00B4B014
 static ObjectMgr* s_savMgr;
 
-// STATIC: 0x00B4B020
 static CFieldObserverTable s_typeObservers[NUM_CLIENT_OBJECT_TYPES];
 
-// STATIC: 0x00B4AFF4
 static uint32_t s_objHeapIds[NUM_CLIENT_OBJECT_TYPES];
 
-// STATIC: 0x00B4B018
 static int32_t s_heapsAllocated;
 
-// STATIC: 0x00AC3CC4
 static const char* s_objNames[NUM_CLIENT_OBJECT_TYPES] = { "CGObject_C", "CGItem_C", "CGContainer_C", "CGUnit_C", "CGPlayer_C", "CGGameObject_C", "CGDynamicObject_C", "CGCorpse_C" };
 
-// STATIC: 0x00AC3CE4
 static const uint32_t s_objHeapSize[NUM_CLIENT_OBJECT_TYPES] = { 0, 512, 32, 64, 64, 64, 32, 32 };
 
-// STATIC: 0x00AC3D04
 static const uint32_t s_objDwordCount[NUM_CLIENT_OBJECT_TYPES] = { OBJECT_FIELDS::OBJECT_END, OBJECT_FIELDS::OBJECT_END + CGItemData::FIELD_ID::ITEM_END, OBJECT_FIELDS::OBJECT_END + CGItemData::FIELD_ID::ITEM_END + CGContainerData::FIELD_ID::CONTAINER_END, OBJECT_FIELDS::OBJECT_END + CGUnitData::FIELD_ID::UNIT_END, OBJECT_FIELDS::OBJECT_END + CGUnitData::FIELD_ID::UNIT_END + CGPlayerLocalData::FIELD_ID::PLAYER_END, OBJECT_FIELDS::OBJECT_END + CGGameObjectData::FIELD_ID::GAMEOBJECT_END, OBJECT_FIELDS::OBJECT_END + CGDynamicObjectData::FIELD_ID::DYNAMICOBJECT_END, OBJECT_FIELDS::OBJECT_END + CGCorpseData::FIELD_ID::CORPSE_END, };
 
-// STATIC: 0x00B6A160
 uint32_t s_objTotalSize[NUM_CLIENT_OBJECT_TYPES] = {
     sizeof(CGObject_C) + sizeof(CGObjectData) + CGObject::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGItem_C) + sizeof(CGObjectData) + sizeof(CGItemData) + CGItem::TotalFieldsSaved() * sizeof(uint32_t),
@@ -80,8 +71,6 @@ uint32_t s_objTotalSize[NUM_CLIENT_OBJECT_TYPES] = {
     sizeof(CGCorpse_C) + sizeof(CGObjectData) + sizeof(CGCorpseData) + CGCorpse::TotalFieldsSaved() * sizeof(uint32_t),
 };
 
-// VERIFY: d0d1c29f manual
-// OFFSET: 0x004D3BF0
 static uint32_t GetObjectTypeFieldByteOffset(OBJECT_TYPE_ID typeId) {
     switch (typeId) {
         case ID_ITEM:
@@ -106,8 +95,6 @@ static uint32_t GetObjectTypeFieldByteOffset(OBJECT_TYPE_ID typeId) {
     }
 }
 
-// VERIFY: 846bf934 auto
-// OFFSET: 0x004D44F0
 static uint32_t TypeDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, uint32_t dataOffset, uint32_t size) {
     switch (typeId) {
         case ID_ITEM: {
@@ -257,8 +244,6 @@ static FieldObserverTarget ObserverTarget(CGObject_C* object, WOWGUID guid, uint
     return target;
 }
 
-// VERIFY: d1ddc062 manual
-// OFFSET: 0x004D36C0
 void NetClient::PushObjMgr(ClntObjMgr* mgr) {
     STORM_ASSERT(s_savMgr == NULL);
 
@@ -274,8 +259,6 @@ void NetClient::PushObjMgr(ClntObjMgr* mgr) {
     }
 }
 
-// VERIFY: a15d9aa7 manual
-// OFFSET: 0x004D3700
 void NetClient::PopObjMgr() {
     if (s_savMgr) {
         s_curMgr = s_savMgr;
@@ -283,15 +266,11 @@ void NetClient::PopObjMgr() {
     }
 }
 
-// VERIFY: f58d5266 manual
-// OFFSET: 0x004D3750
 int32_t ClntObjMgrIsValid(uint32_t flags) {
     ObjectMgr* mgr = s_curMgr;
     return mgr && SMemIsValidPointer(mgr, sizeof(ObjectMgr), flags);
 }
 
-// VERIFY: 1c37b7e9 manual
-// OFFSET: 0x004D3790
 WOWGUID ClntObjMgrGetActivePlayer() {
     ObjectMgr* mgr = s_curMgr;
 
@@ -302,8 +281,6 @@ WOWGUID ClntObjMgrGetActivePlayer() {
     return mgr->m_playerGuid;
 }
 
-// VERIFY: 60136c4f manual
-// OFFSET: 0x004D4DB0
 CGObject_C* ClntObjMgrObjectPtr(WOWGUID guid, OBJECT_TYPE mask, const char* fileName, int32_t lineNumber) {
     // Port: s_curMgr belongs to each thread, so a loop of the jobs would find no object, with no error.
     JOBS_ASSERT_SERIAL();
@@ -322,8 +299,6 @@ CGObject_C* ClntObjMgrObjectPtr(WOWGUID guid, OBJECT_TYPE mask, const char* file
     return object;
 }
 
-// VERIFY: a72ee853 manual
-// OFFSET: 0x004D4B30
 int32_t ClntObjMgrEnumVisibleObjects(OBJECTENUMFUNC func, void* param) {
     for (CGObject_C* object = s_curMgr->m_visibleObjects.Head(); object; object = s_curMgr->m_visibleObjects.Next(object)) {
         if (!func(object->m_key.m_guid, param)) {
@@ -359,14 +334,10 @@ void ClntObjMgrCheckVisible(CGObject_C* object) {
 }
 #endif
 
-// VERIFY: 96f2f630 manual
-// OFFSET: 0x004D3730
 ObjectMgr* ClntObjMgrGetCurrent() {
     return s_curMgr;
 }
 
-// VERIFY: 4f92f8c6 manual
-// OFFSET: 0x004D37E0
 uint32_t ClntObjMgrGetMapID() {
     ObjectMgr* mgr = s_curMgr;
 
@@ -377,8 +348,6 @@ uint32_t ClntObjMgrGetMapID() {
     return mgr->m_mapId;
 }
 
-// VERIFY: bc9aab23 manual
-// OFFSET: 0x004D3810
 CMovementGlobals* ClntObjMgrGetMovementGlobals() {
     ObjectMgr* mgr = s_curMgr;
 
@@ -389,14 +358,10 @@ CMovementGlobals* ClntObjMgrGetMovementGlobals() {
     return mgr->m_movement;
 }
 
-// VERIFY: 05ff89f3 manual
-// OFFSET: 0x004D37C0
 uint32_t ClntObjMgrGetPlayerType() {
     return s_curMgr->m_type;
 }
 
-// VERIFY: de0acdd8 manual
-// OFFSET: 0x004D4CA0
 void ClntObjMgrHideObject(WOWGUID guid) {
     ObjectMgr* mgr = s_curMgr;
     CGObject_C* object = mgr->m_objects.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid));
@@ -407,15 +372,11 @@ void ClntObjMgrHideObject(WOWGUID guid) {
     }
 }
 
-// VERIFY: 614fb018 manual
-// OFFSET: 0x004D6BC0
 void ClntObjMgrLinkInNewObject(CGObject_C* object) {
     WOWGUID guid = object->m_obj->m_guid;
     s_curMgr->m_objects.Insert(object, guid.GetLow(), CHashKeyGUID(guid.m_guid));
 }
 
-// VERIFY: be60d36c manual
-// OFFSET: 0x004D4D60
 void ClntObjMgrLockObject(WOWGUID guid) {
     CGObject_C* object = s_curMgr->m_objects.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid));
 
@@ -424,8 +385,6 @@ void ClntObjMgrLockObject(WOWGUID guid) {
     }
 }
 
-// VERIFY: 2f5bfe78 manual
-// OFFSET: 0x004D3840
 void ClntObjMgrSetMovementGlobals(CMovementGlobals* globals) {
     ObjectMgr* mgr = s_curMgr;
 
@@ -434,8 +393,6 @@ void ClntObjMgrSetMovementGlobals(CMovementGlobals* globals) {
     }
 }
 
-// VERIFY: ba2b5330 manual
-// OFFSET: 0x004D5BA0
 void ClntObjMgrSetTypeMirrorHandler(OBJECT_TYPE_ID type, uint32_t fieldOffset, uint32_t fieldSize, MIRRORHANDLERFUNC function, void* param, HANDLER_PRIORITY priority, int32_t alwaysFire) {
     STORM_ASSERT(type < NUM_CLIENT_OBJECT_TYPES);
 
@@ -443,8 +400,6 @@ void ClntObjMgrSetTypeMirrorHandler(OBJECT_TYPE_ID type, uint32_t fieldOffset, u
     AddFieldObserver(&s_typeObservers[type], type, false, fieldOffset, fieldSize, savedOffset, function, param, priority, alwaysFire);
 }
 
-// VERIFY: df93f0c4 manual
-// OFFSET: 0x004D4D00
 void ClntObjMgrShowObject(WOWGUID guid) {
     ObjectMgr* mgr = s_curMgr;
     CGObject_C* object = mgr->m_objects.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid));
@@ -454,14 +409,10 @@ void ClntObjMgrShowObject(WOWGUID guid) {
     }
 }
 
-// VERIFY: 4c96b67b auto
-// OFFSET: 0x004D5C40
 void ClntObjMgrUnsetTypeMirrorHandler(OBJECT_TYPE_ID typeId, uint32_t fieldOffset, MIRRORHANDLERFUNC function, void* param) {
     s_typeObservers[typeId].Remove((fieldOffset + GetObjectTypeFieldByteOffset(typeId)) >> 2, function, param);
 }
 
-// VERIFY: 6db3c6e7 auto
-// OFFSET: 0x004D3DF0
 static uint32_t GetNumDwordBlocks(uint32_t type, WOWGUID guid) {
     switch (type) {
         case HEIR_TYPE_OBJECT: {
@@ -510,8 +461,6 @@ static bool IsFieldDirty(const uint32_t* masks, uint32_t field) {
     return (masks[field >> 5] & (1 << (field & 0x1F))) != 0;
 }
 
-// VERIFY: 09b26427 manual
-// OFFSET: 0x004D3F10
 static int32_t ExtractDirtyMasks(CDataStore* msg, uint8_t* blockCount, uint32_t* masks) {
     uint8_t count;
     msg->Get(count);
@@ -534,8 +483,6 @@ static int32_t ExtractDirtyMasks(CDataStore* msg, uint8_t* blockCount, uint32_t*
     return 1;
 }
 
-// VERIFY: 3918bd3a manual
-// OFFSET: 0x004D3F80
 static int32_t SkipPartialObjectUpdate(CDataStore* msg) {
     uint32_t masks[MAX_DIRTY_MASK_BLOCKS];
     uint8_t blockCount;
@@ -554,8 +501,6 @@ static int32_t SkipPartialObjectUpdate(CDataStore* msg) {
     return 1;
 }
 
-// VERIFY: 3b1806d2 auto
-// OFFSET: 0x004D3FF0
 static void InitObject(CGObject_C* object, const CClientObjCreate& create, uint32_t time) {
     switch (object->m_typeId) {
         case ID_ITEM: {
@@ -600,8 +545,6 @@ static void InitObject(CGObject_C* object, const CClientObjCreate& create, uint3
     }
 }
 
-// VERIFY: d78e827e manual
-// OFFSET: 0x004D4090
 static void DestroyRemovedObject(CGObject_C* object) {
     int32_t activePlayer = object->m_obj->m_guid == ClntObjMgrGetActivePlayer();
     // Port: the object is still whole. Extensions that know its entity are told now.
@@ -636,8 +579,6 @@ static void DestroyRemovedObject(CGObject_C* object) {
     }
 }
 
-// VERIFY: e9d855a0 auto
-// OFFSET: 0x004D41C0
 static void SkipSetOfObjects(CDataStore* msg) {
     uint32_t count = msg->heldCount<uint32_t>(1);
 
@@ -647,8 +588,6 @@ static void SkipSetOfObjects(CDataStore* msg) {
     }
 }
 
-// VERIFY: 5fd9f216 auto
-// OFFSET: 0x004D43F0
 static uint32_t ObjDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, int32_t local, uint32_t offset, uint32_t size) {
     switch (typeId) {
         case ID_CONTAINER: {
@@ -707,8 +646,6 @@ static uint32_t ObjDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, int32_t local
     return (offset & 3) + 4 * CGObject::GetSavedIndexFromDataIndex(offset >> 2, (size + 3) >> 2, local);
 }
 
-// VERIFY: 839b7b55 manual
-// OFFSET: 0x004D45B0
 static void SetupObjectStorage(CGObject_C* object, OBJECT_TYPE_ID typeId, WOWGUID guid) {
     uint8_t* base = reinterpret_cast<uint8_t*>(object);
 
@@ -787,8 +724,6 @@ static void SetupObjectStorage(CGObject_C* object, OBJECT_TYPE_ID typeId, WOWGUI
     }
 }
 
-// VERIFY: addd8a0a manual
-// OFFSET: 0x004D48C0
 static void ExpireOldObjects(uint32_t expireTime, OBJECT_TYPE_ID typeId) {
     CGObject_C* object = s_curMgr->m_lazyCleanupFifo[typeId - 1].Head();
 
@@ -799,8 +734,6 @@ static void ExpireOldObjects(uint32_t expireTime, OBJECT_TYPE_ID typeId) {
     }
 }
 
-// VERIFY: 30ceb511 manual
-// OFFSET: 0x004D4930
 CGObject_C* ClntObjMgrAllocObject(OBJECT_TYPE_ID type, WOWGUID guid) {
     STORM_ASSERT(type > 0);
     STORM_ASSERT(type < NUM_CLIENT_OBJECT_TYPES);
@@ -822,8 +755,6 @@ CGObject_C* ClntObjMgrAllocObject(OBJECT_TYPE_ID type, WOWGUID guid) {
     return object;
 }
 
-// VERIFY: 9065c202 manual
-// OFFSET: 0x004D49E0
 static int32_t CCommand_ObjUsage(const char* command, const char* arguments) {
     ObjectMgr* mgr = s_curMgr;
     uint32_t visible = 0;
@@ -866,8 +797,6 @@ static int32_t CCommand_ObjUsage(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: 8485585f auto
-// OFFSET: 0x004D4AC0
 void ClntObjMgrInitializeShared() {
     if (!s_heapsAllocated) {
         for (uint32_t i = ID_ITEM; i < NUM_CLIENT_OBJECT_TYPES; i++) {
@@ -881,8 +810,6 @@ void ClntObjMgrInitializeShared() {
     ConsoleCommandRegister("ObjUsage", CCommand_ObjUsage, CATEGORY_GAME, nullptr);
 }
 
-// VERIFY: 5cf2342e manual
-// OFFSET: 0x004D53C0
 static int32_t FillInPartialObjectData(CGObject_C* obj, WOWGUID guid, CDataStore* msg, bool skipMirrorUpdate, bool zeroFillAbsent) {
     STORM_ASSERT(obj);
     STORM_ASSERT(msg);
@@ -934,8 +861,6 @@ static int32_t FillInPartialObjectData(CGObject_C* obj, WOWGUID guid, CDataStore
     return 1;
 }
 
-// VERIFY: 3cbc372a manual
-// OFFSET: 0x004D5550
 static int32_t CallMirrorHandlers(CDataStore* msg, bool postInit, WOWGUID guid) {
     if (!postInit) {
         SmartGUID smartGuid;
@@ -969,15 +894,11 @@ static int32_t CallMirrorHandlers(CDataStore* msg, bool postInit, WOWGUID guid) 
     return 1;
 }
 
-// VERIFY: 249bc521 manual
-// OFFSET: 0x004D5770
 static void ClearMirrorLists(CGObject_C* object) {
     delete object->m_observers;
     object->m_observers = nullptr;
 }
 
-// VERIFY: 3d049fb8 manual
-// OFFSET: 0x004D5950
 static void DestroyAllObjects() {
     CGObject_C* object;
 
@@ -1004,8 +925,6 @@ static void DestroyAllObjects() {
     s_curMgr->m_realmConnection->ResetHandler(SMSG_DESTROY_OBJECT);
 }
 
-// VERIFY: 29ffe840 manual
-// OFFSET: 0x004D5A80
 void ClntObjMgrSetObjMirrorHandler(WOWGUID guid, OBJECT_TYPE_ID typeId, uint32_t fieldOffset, uint32_t fieldSize, MIRRORHANDLERFUNC function, void* param, HANDLER_PRIORITY priority, int32_t alwaysFire) {
     ObjectMgr* mgr = s_curMgr;
     CGObject_C* object = mgr->m_objects.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid));
@@ -1031,20 +950,16 @@ void ClntObjMgrSetObjMirrorHandler(WOWGUID guid, OBJECT_TYPE_ID typeId, uint32_t
     AddFieldObserver(object->m_observers, typeId, local, fieldOffset, fieldSize, savedOffset, function, param, priority, alwaysFire);
 }
 
-// VERIFY: a922342a manual
-// OFFSET: 0x004D5B40
 void ClntObjMgrUnsetObjMirrorHandler(WOWGUID guid, OBJECT_TYPE_ID typeId, uint32_t fieldOffset, MIRRORHANDLERFUNC function, void* param) {
     CGObject_C* object = s_curMgr->m_objects.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid));
 
     if (object && object->m_observers) {
         // 12213 checks object->IsA(typeId) here through the Object.h type-id IsA.
-        STORM_ASSERT(typeId < NUM_OBJECT_TYPES); // 12213: "identity < NUM_OBJECT_TYPES"
+        STORM_ASSERT(typeId < NUM_OBJECT_TYPES);
         object->m_observers->Remove((fieldOffset + GetObjectTypeFieldByteOffset(typeId)) >> 2, function, param);
     }
 }
 
-// VERIFY: 8be6328a manual
-// OFFSET: 0x004D5C80
 void ClntObjMgrDestroyShared() {
     for (CFieldObserverTable& observers : s_typeObservers) {
         observers.Clear();
@@ -1053,8 +968,6 @@ void ClntObjMgrDestroyShared() {
     ConsoleCommandUnregister("ObjUsage");
 }
 
-// VERIFY: 9c3645a6 manual
-// OFFSET: 0x004D6170
 ObjectMgr::ObjectMgr(uint32_t type) {
     this->m_type = type;
     this->m_playerGuid = WOWGUID();
@@ -1063,8 +976,6 @@ ObjectMgr::ObjectMgr(uint32_t type) {
     this->m_movement = nullptr;
 }
 
-// VERIFY: 64bc6bb1 manual
-// OFFSET: 0x004D6290
 ObjectMgr::~ObjectMgr() {
     if (this->m_realmConnection) {
         this->m_realmConnection->SetObjectManager(nullptr);
@@ -1075,8 +986,6 @@ ObjectMgr::~ObjectMgr() {
     }
 }
 
-// VERIFY: 10156365 manual
-// OFFSET: 0x004D63B0
 static int32_t PostInitObject(uint32_t time, CDataStore* msg, bool reenable) {
     SmartGUID guid;
     *msg >> guid;
@@ -1159,8 +1068,6 @@ static int32_t PostInitObject(uint32_t time, CDataStore* msg, bool reenable) {
     return SkipPartialObjectUpdate(msg);
 }
 
-// VERIFY: 8ac7551f manual
-// OFFSET: 0x004D6750
 void ClntObjMgrDestroy() {
     if (!s_curMgr) {
         return;
@@ -1171,15 +1078,12 @@ void ClntObjMgrDestroy() {
     DestroyAllObjects();
     STORM_ASSERT(Ecs::ObjectCount() == 0);
 
-    // 12213: "s_curMgr->m_movement == __null"
     STORM_ASSERT(s_curMgr->m_movement == nullptr);
     ObjectMgr* mgr = s_curMgr;
     s_curMgr = nullptr;
     delete mgr;
 }
 
-// VERIFY: 362ba495 manual
-// OFFSET: 0x004D6AE0
 static CGObject_C* GetUpdateObject(WOWGUID guid, int32_t* reenabled) {
     STORM_ASSERT(s_curMgr);
 
@@ -1214,8 +1118,6 @@ static CGObject_C* GetUpdateObject(WOWGUID guid, int32_t* reenabled) {
     return object;
 }
 
-// VERIFY: ebf77040 auto
-// OFFSET: 0x004D6F10
 void ClntObjMgrReenableObject(WOWGUID guid) {
     int32_t reenabled;
     CGObject_C* object = GetUpdateObject(guid, &reenabled);
@@ -1225,8 +1127,6 @@ void ClntObjMgrReenableObject(WOWGUID guid) {
     }
 }
 
-// VERIFY: 3154e6f8 manual
-// OFFSET: 0x004D6C00
 static int32_t CreateObject(CDataStore* msg, uint32_t time) {
     STORM_ASSERT(msg);
 
@@ -1297,8 +1197,6 @@ static int32_t CreateObject(CDataStore* msg, uint32_t time) {
     return 1;
 }
 
-// VERIFY: 09701ca8 auto
-// OFFSET: 0x004D6DA0
 static void PostMovementUpdate(CDataStore* msg) {
     SmartGUID guid;
     *msg >> guid;
@@ -1329,8 +1227,6 @@ static void PostMovementUpdate(CDataStore* msg) {
     }
 }
 
-// VERIFY: fdb8eb0f auto
-// OFFSET: 0x004D6E80
 static int32_t PartialUpdateFromFullUpdate(CDataStore* msg) {
     SmartGUID guid;
     *msg >> guid;
@@ -1360,8 +1256,6 @@ static int32_t PartialUpdateFromFullUpdate(CDataStore* msg) {
     return 1;
 }
 
-// VERIFY: 70f27e51 auto
-// OFFSET: 0x004D6F40
 static void UpdateInRangeObjects(CDataStore* msg) {
     uint32_t count;
     msg->Get(count);
@@ -1385,8 +1279,6 @@ static void UpdateInRangeObjects(CDataStore* msg) {
     }
 }
 
-// VERIFY: 9ca63081 manual
-// OFFSET: 0x004D6FC0
 static void ObjDelete(CGObject_C* object) {
     ClearMirrorLists(object);
 
@@ -1418,8 +1310,6 @@ enum OBJECT_UPDATE_TYPE : uint8_t {
     UPDATE_IN_RANGE = 5,
 };
 
-// VERIFY: 1ddf9f77 auto
-// OFFSET: 0x004D7050
 static int32_t ObjectUpdateFirstPass(uint32_t index, CDataStore* msg, uint32_t time, uint32_t count) {
     for (; index < count; index++) {
         if (msg->failed()) {
@@ -1469,8 +1359,6 @@ static int32_t ObjectUpdateFirstPass(uint32_t index, CDataStore* msg, uint32_t t
     return 1;
 }
 
-// VERIFY: df5394bc manual
-// OFFSET: 0x004D7100
 static int32_t ObjectUpdateSecondPass(CDataStore* msg, uint32_t time, uint32_t count) {
     for (uint32_t i = 0; i < count && !msg->failed(); i++) {
         OBJECT_UPDATE_TYPE type;
@@ -1517,8 +1405,6 @@ static int32_t ObjectUpdateSecondPass(CDataStore* msg, uint32_t time, uint32_t c
     return 1;
 }
 
-// VERIFY: 3bda6338 manual
-// OFFSET: 0x004D7230
 static void UpdateOutOfRangeObjects(CDataStore* msg) {
     uint32_t count;
     msg->Get(count);
@@ -1578,8 +1464,6 @@ static void UpdateOutOfRangeObjects(CDataStore* msg) {
     CVehiclePassenger_C::ExecutePendingRescueTransitions();
 }
 
-// VERIFY: 1da078ed manual
-// OFFSET: 0x004D73A0
 static int32_t Packet_SMSG_UPDATE_OBJECT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t count;
     msg->Get(count);
@@ -1618,8 +1502,6 @@ static int32_t Packet_SMSG_UPDATE_OBJECT(void* param, NETMESSAGE msgId, uint32_t
 // The most a packed update may unpack to.
 static const uint32_t MAX_UNPACKED_UPDATE = 16 * 1024 * 1024;
 
-// VERIFY: d5d28268 manual
-// OFFSET: 0x004D74D0
 static int32_t Packet_SMSG_COMPRESSED_UPDATE_OBJECT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t origSize;
     msg->Get(origSize);
@@ -1638,8 +1520,6 @@ static int32_t Packet_SMSG_COMPRESSED_UPDATE_OBJECT(void* param, NETMESSAGE msgI
     return Packet_SMSG_UPDATE_OBJECT(nullptr, SMSG_UPDATE_OBJECT, time, &data);
 }
 
-// VERIFY: 2f490dee manual
-// OFFSET: 0x004D7610
 static int32_t Packet_SMSG_DESTROY_OBJECT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
@@ -1670,8 +1550,6 @@ static int32_t Packet_SMSG_DESTROY_OBJECT(void* param, NETMESSAGE msgId, uint32_
     return 1;
 }
 
-// VERIFY: ed7998e3 manual
-// OFFSET: 0x004D76E0
 void ClntObjMgrInitialize() {
     STORM_ASSERT(s_curMgr);
 
@@ -1680,8 +1558,6 @@ void ClntObjMgrInitialize() {
     s_curMgr->m_realmConnection->SetMessageHandler(SMSG_DESTROY_OBJECT, Packet_SMSG_DESTROY_OBJECT, nullptr);
 }
 
-// VERIFY: c3e30362 manual
-// OFFSET: 0x004D7750
 void ClntObjMgrInitializeStd(uint32_t mapId) {
     CGGameUI::SetLastInstanceTime(static_cast<int32_t>(time(nullptr)), CGGameUI::m_iCurrentMapID, mapId);
 
@@ -1697,8 +1573,6 @@ void ClntObjMgrInitializeStd(uint32_t mapId) {
     s_curMgr->m_mapId = mapId;
 }
 
-// VERIFY: 35db2401 manual
-// OFFSET: 0x004D77E0
 void ClntObjMgrUnlockObject(WOWGUID guid, const char* fileName, int32_t lineNumber) {
     CGObject_C* object = s_curMgr->m_objects.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid));
 
@@ -1723,8 +1597,6 @@ void ClntObjMgrUnlockObject(WOWGUID guid, const char* fileName, int32_t lineNumb
     }
 }
 
-// VERIFY: 7a5ce34e manual
-// OFFSET: 0x004038F0
 CGPlayer_C* ClntObjMgrGetActivePlayerObj() {
     return static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 }

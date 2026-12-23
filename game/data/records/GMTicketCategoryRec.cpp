@@ -8,8 +8,6 @@ GMTicketCategoryRec::GMTicketCategoryRec() {
 GMTicketCategoryRec::~GMTicketCategoryRec() {
 }
 
-// VERIFY: cf165486 auto
-// OFFSET: 0x008AFEA0
 const char* GMTicketCategoryRec::GetFilename() {
     return "DBFilesClient\\GMTicketCategory.dbc";
 }

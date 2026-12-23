@@ -20,7 +20,7 @@ class CSimpleAlphaAnim : public CSimpleAnim {
     static void DestroyScriptMetaTable();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0098 */ int16_t m_change;
+    int16_t m_change;
 
     virtual ~CSimpleAlphaAnim();
     virtual int32_t GetScriptMetaTable();

@@ -108,10 +108,10 @@ enum ARCHIVE_INDEX : int32_t {
 };
 
 struct ARCHIVEINFO {
-    /* 0000 */ const char* m_name;
-    /* 0004 */ ARCHIVE_TYPE m_type;
-    /* 0008 */ int32_t m_availabilityMask; // tested against CheckDataFilesExist() + 1
-    /* 000C */ bool m_opened;
+    const char* m_name;
+    ARCHIVE_TYPE m_type;
+    int32_t m_availabilityMask; // tested against CheckDataFilesExist() + 1
+    bool m_opened;
 };
 
 // Client and account expansion level (GlobalStrings EXPANSION_NAME0..2; CGlueMgr reports them as
@@ -200,18 +200,18 @@ int32_t STORMAPI WowLogHeader(char* buffer, uint32_t bufferchars);
 void ZoneDebugDestroy();
 
 struct ARCHIVELISTPARAMS {
-    /* 0000 */ const char* m_prefix;
-    /* 0004 */ uint32_t m_prefixLength;
-    /* 0008 */ int32_t (*m_callback)(const char* fileName, void* param);
-    /* 000C */ void* m_param;
+    const char* m_prefix;
+    uint32_t m_prefixLength;
+    int32_t (*m_callback)(const char* fileName, void* param);
+    void* m_param;
 };
 
 struct AdditionalCheckInterface {
-    /* 0000 */ void* (*m_memAlloc)(uint32_t bytes);
-    /* 0004 */ void (*m_memFree)(void* ptr);
-    /* 0008 */ void* (*m_loadLibrary)(const char* fileName);
-    /* 000C */ void* (*m_getLibraryEntryPoint)(void* module, const char* name);
-    /* 0010 */ void (*m_freeLibrary)(void* module);
+    void* (*m_memAlloc)(uint32_t bytes);
+    void (*m_memFree)(void* ptr);
+    void* (*m_loadLibrary)(const char* fileName);
+    void* (*m_getLibraryEntryPoint)(void* module, const char* name);
+    void (*m_freeLibrary)(void* module);
 };
 
 extern uint8_t s_botCheckEnabled;

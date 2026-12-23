@@ -12,28 +12,20 @@
 #include "game/ui/login/CGlueMgr.h"
 #include "game/network/login/HMAC.h"
 
-// STATIC: 0x00AD2ED0
 static TSList<NETCLIENTNODE> s_clientList;
 
-// STATIC: 0x00C5D624
 static HPROPCONTEXT s_propContext;
 
-// STATIC: 0x00C5D628
 static uint32_t s_stats[6];
 
 NetClient::UNKNOWN_MESSAGE_HANDLER NetClient::s_unknownMessageHandler;
 
-// STATIC: 0x00C5D640
 static uint32_t s_initializeTime;
 
-// STATIC: 0x00C5D644
 static uint32_t s_idleStats[4];
 
-// STATIC: 0x00C5D654
 uint32_t NetClient::s_clientCount;
 
-// VERIFY: 44b868cd manual
-// OFFSET: 0x006321B0
 static bool __stdcall ComputeProofOfWork(const SHA1_CONTEXT* context, uint32_t difficulty, uint64_t* proof) {
     uint64_t nonce = 0;
 
@@ -77,8 +69,6 @@ static bool __stdcall ComputeProofOfWork(const SHA1_CONTEXT* context, uint32_t d
     return true;
 }
 
-// VERIFY: 0b11eb2d auto
-// OFFSET: 0x00633330
 void NetClient::WCMessageReady(WowConnection* conn, uint32_t timeStamp, CDataStore* msg) {
     uint32_t size = msg->m_size;
     void* data;
@@ -122,14 +112,10 @@ void NetClient::WCMessageReady(WowConnection* conn, uint32_t timeStamp, CDataSto
     }
 }
 
-// VERIFY: 74c166be manual
-// OFFSET: 0x00633440
 NETEVENTQUEUE::NETEVENTQUEUE(NetClient* client) {
     this->m_client = client;
 }
 
-// VERIFY: eb4e833d manual
-// OFFSET: 0x006334F0
 void NETEVENTQUEUE::Poll() {
     this->m_critSect.Enter();
 
@@ -194,16 +180,12 @@ void NETEVENTQUEUE::Poll() {
     }
 }
 
-// VERIFY: dd90b2c3 auto
-// OFFSET: 0x00631D10
 static void InitializePropContext() {
     if (PropGetSelectedContext() != s_propContext) {
         PropSelectContext(s_propContext);
     }
 }
 
-// VERIFY: 8093d1d7 manual
-// OFFSET: 0x00631D30
 int32_t NetClient::Initialize() {
     STORM_ASSERT(m_netState == NS_UNINITIALIZED);
 
@@ -231,8 +213,6 @@ int32_t NetClient::Initialize() {
     return 1;
 }
 
-// VERIFY: 22bd59ed auto
-// OFFSET: 0x00631E10
 int32_t NetClient::ConnectInternal(const char* host, uint16_t port) {
     if (this->m_netState != NS_INITIALIZED) {
         SErrDisplayAppFatal("Expected (m_netState == NS_INITIALIZED), got %d", this->m_netState);
@@ -251,38 +231,28 @@ int32_t NetClient::ConnectInternal(const char* host, uint16_t port) {
     return 1;
 }
 
-// VERIFY: 0454197e auto
-// OFFSET: 0x00631F70
 void NetClient::SetLoginData(LoginData* loginData) {
     memcpy(&this->m_loginData, loginData, sizeof(this->m_loginData));
 }
 
-// VERIFY: 10a620f0 auto
-// OFFSET: 0x00631F90
 uint8_t* NetClient::GetSessionKey() {
     return this->m_loginData.m_sessionKey;
 }
 
-// VERIFY: f1080d7c auto
-// OFFSET: 0x00631FA0
 void NetClient::SetMessageHandler(NETMESSAGE msgId, MESSAGE_HANDLER handler, void* param) {
-    STORM_ASSERT(static_cast<uint32_t>(msgId) < NUM_MSG_TYPES); // 12213: "msgId < NUM_MSG_TYPES"
+    STORM_ASSERT(static_cast<uint32_t>(msgId) < NUM_MSG_TYPES);
     STORM_ASSERT(handler);
-    STORM_ASSERT(m_handlers[msgId] == nullptr); // 12213: "m_handlers[msgId] == __null"
+    STORM_ASSERT(m_handlers[msgId] == nullptr);
     this->m_handlers[msgId] = handler;
     this->m_handlerParams[msgId] = param;
 }
 
-// VERIFY: acb4d340 auto
-// OFFSET: 0x00631FC0
 void NetClient::ResetHandler(NETMESSAGE msgId) {
-    STORM_ASSERT(static_cast<uint32_t>(msgId) < NUM_MSG_TYPES); // 12213: "msgId < NUM_MSG_TYPES"
+    STORM_ASSERT(static_cast<uint32_t>(msgId) < NUM_MSG_TYPES);
     this->m_handlers[msgId] = nullptr;
     this->m_handlerParams[msgId] = nullptr;
 }
 
-// VERIFY: 59f00590 auto
-// OFFSET: 0x00631FE0
 int32_t NetClient::ProcessMessage(uint32_t timeReceived, CDataStore* msg, int32_t unused4) {
     s_stats[4]++;
 
@@ -309,8 +279,6 @@ int32_t NetClient::ProcessMessage(uint32_t timeReceived, CDataStore* msg, int32_
 void NetClient::ValidateMessageId(uint32_t msgId) {
 }
 
-// VERIFY: eb4bad4d auto
-// OFFSET: 0x00632060
 void NetClient::WCConnected(WowConnection* conn, WowConnection* inbound, uint32_t timeStamp, const NETCONNADDR* addr) {
     if (conn != this->m_serverConnection) {
         return;
@@ -328,8 +296,6 @@ void NetClient::WCConnected(WowConnection* conn, WowConnection* inbound, uint32_
     this->m_netEventQueue->AddEvent(EVENT_ID_NET_CONNECT, conn, this, nullptr, 0);
 }
 
-// VERIFY: d632b494 manual
-// OFFSET: 0x006320D0
 void NetClient::GetNetStats(float& bandwidthIn, float& bandwidthOut, uint32_t& latency) {
     this->m_pingLock.Enter();
 
@@ -360,14 +326,10 @@ void NetClient::GetNetStats(float& bandwidthIn, float& bandwidthOut, uint32_t& l
     this->m_pingLock.Leave();
 }
 
-// VERIFY: 2549c452 auto
-// OFFSET: 0x006321A0
 void NetClient::PollEventQueue() {
     this->m_netEventQueue->Poll();
 }
 
-// VERIFY: 1eecebd5 auto
-// OFFSET: 0x006323C0
 int32_t NetClient::Connect(const char* hostName) {
     STORM_ASSERT(hostName);
 
@@ -392,8 +354,6 @@ int32_t NetClient::Connect(const char* hostName) {
     return this->ConnectInternal(host, port);
 }
 
-// VERIFY: f0345188 manual
-// OFFSET: 0x00632460
 int32_t NetClient::HandleData(uint32_t timeReceived, void* data, int32_t size) {
     if (this->m_objMgr) {
         NetClient::PushObjMgr(this->m_objMgr);
@@ -411,8 +371,6 @@ int32_t NetClient::HandleData(uint32_t timeReceived, void* data, int32_t size) {
     return 1;
 }
 
-// VERIFY: 72928567 auto
-// OFFSET: 0x00632510
 int32_t NetClient::HandleConnect() {
     if (this->m_objMgr) {
         NetClient::PushObjMgr(this->m_objMgr);
@@ -424,8 +382,6 @@ int32_t NetClient::HandleConnect() {
     return 1;
 }
 
-// VERIFY: df419859 auto
-// OFFSET: 0x00632540
 int32_t NetClient::HandleDisconnect() {
     if (this->m_objMgr) {
         NetClient::PushObjMgr(this->m_objMgr);
@@ -440,8 +396,6 @@ int32_t NetClient::HandleDisconnect() {
     return 1;
 }
 
-// VERIFY: 251c34c2 auto
-// OFFSET: 0x00632590
 int32_t NetClient::HandleCantConnect() {
     if (this->m_objMgr) {
         NetClient::PushObjMgr(this->m_objMgr);
@@ -454,8 +408,6 @@ int32_t NetClient::HandleCantConnect() {
     return 1;
 }
 
-// VERIFY: 5652082f auto
-// OFFSET: 0x006325C0
 void NetClient::HandlePong(WowConnection* connection, CDataStore* msg) {
     if (connection != this->m_serverConnection || this->m_suspended) {
         connection->Disconnect();
@@ -488,16 +440,12 @@ void NetClient::HandlePong(WowConnection* connection, CDataStore* msg) {
     this->m_pingLock.Leave();
 }
 
-// VERIFY: 1421ef4d manual
-// OFFSET: 0x00632690
 void NetClient::EnableEncryption(WowConnection* connection, const uint8_t* seed, uint8_t seedLength) {
     connection->SetEncryptionKey(this->m_loginData.m_sessionKey, sizeof(this->m_loginData.m_sessionKey), 1, seed, seedLength);
     connection->SetEncryptedOpcodeSizes(4, 2);
     connection->SetEncryption(true);
 }
 
-// VERIFY: 08d8deb0 auto
-// OFFSET: 0x006326D0
 void NetClient::WCDisconnected(WowConnection* conn, uint32_t timeStamp, const NETCONNADDR* addr) {
     this->m_pingLock.Enter();
     OsGetAsyncTimeMs();
@@ -514,8 +462,6 @@ void NetClient::WCDisconnected(WowConnection* conn, uint32_t timeStamp, const NE
     }
 }
 
-// VERIFY: 4a65a25e manual
-// OFFSET: 0x00632730
 void NetClient::HandleAuthChallenge(WowConnection* connection, CDataStore* msg) {
     AuthenticationChallenge* challenge = static_cast<AuthenticationChallenge*>(SMemAlloc(sizeof(AuthenticationChallenge), __FILE__, __LINE__, 0));
 
@@ -581,8 +527,6 @@ void NetClient::HandleAuthChallenge(WowConnection* connection, CDataStore* msg) 
     }
 }
 
-// VERIFY: 1f76bddf manual
-// OFFSET: 0x00632A40
 NetClient::NetClient() {
     this->m_netState = NS_UNINITIALIZED;
     this->m_netEventQueue = nullptr;
@@ -602,8 +546,6 @@ NetClient::NetClient() {
     node->client = this;
 }
 
-// VERIFY: 3e4c9045 manual
-// OFFSET: 0x00632B50
 void NetClient::Send(CDataStore* msg) {
     if (this->m_netState != NS_CONNECTED) {
         return;
@@ -636,8 +578,6 @@ void NetClient::Send(CDataStore* msg) {
     }
 }
 
-// VERIFY: 30fc936b manual
-// OFFSET: 0x00632C10
 void NetClient::WCCantConnect(WowConnection* conn, uint32_t timeStamp, const NETCONNADDR* addr) {
     if (conn == this->m_newConnection) {
         CDataStore msg;
@@ -652,8 +592,6 @@ void NetClient::WCCantConnect(WowConnection* conn, uint32_t timeStamp, const NET
     }
 }
 
-// VERIFY: af338d14 manual
-// OFFSET: 0x00632CD0
 void NetClient::Ping() {
     if (!this->m_serverConnection->IsEncrypted()) {
         return;
@@ -679,8 +617,6 @@ void NetClient::Ping() {
     this->Send(&msg);
 }
 
-// VERIFY: 55fb6d51 auto
-// OFFSET: 0x00632DB0
 void NetClient::HandleIdle() {
     s_idleStats[0] = s_stats[0];
     s_idleStats[1] = s_stats[3];
@@ -692,8 +628,6 @@ void NetClient::HandleIdle() {
     }
 }
 
-// VERIFY: 4b27bdaa manual
-// OFFSET: 0x00631EA0
 void NetClient::Disconnect() {
     if (this->m_newConnection) {
         this->m_newConnection->SetResponse(nullptr, false);
@@ -716,8 +650,6 @@ void NetClient::Disconnect() {
     this->m_netState = NS_INITIALIZED;
 }
 
-// VERIFY: 7891283c manual
-// OFFSET: 0x006322A0
 void NetClient::Destroy() {
     if (this->m_netState == NS_UNINITIALIZED) {
         return;
@@ -745,8 +677,6 @@ void NetClient::Destroy() {
     }
 }
 
-// VERIFY: a5e5149c manual
-// OFFSET: [0x006331B0, 0x00633300]
 NetClient::~NetClient() {
     this->Destroy();
 
@@ -758,16 +688,12 @@ NetClient::~NetClient() {
     }
 }
 
-// VERIFY: 4136bd3d auto
-// OFFSET: 0x00633630
 void NETEVENTQUEUE::Clear() {
     this->m_critSect.Enter();
     this->m_eventQueue.Clear();
     this->m_critSect.Leave();
 }
 
-// VERIFY: 796de75c manual
-// OFFSET: 0x00633650
 void NETEVENTQUEUE::AddEvent(EVENTID eventId, void* conn, NetClient* client, const void* data, uint32_t bytes) {
     this->m_critSect.Enter();
 
@@ -789,14 +715,10 @@ void NETEVENTQUEUE::AddEvent(EVENTID eventId, void* conn, NetClient* client, con
     this->m_critSect.Leave();
 }
 
-// VERIFY: 4d2c7b3d manual
-// OFFSET: 0x00633730
 NETEVENTQUEUE::~NETEVENTQUEUE() {
     this->Clear();
 }
 
-// VERIFY: 75864678 auto
-// OFFSET: 0x00633020
 void NetClient::HandleSuspendComms(WowConnection* connection, CDataStore* msg) {
     if (connection != this->m_serverConnection || this->m_suspended || !this->m_newConnection) {
         connection->Disconnect();
@@ -819,8 +741,6 @@ void NetClient::HandleSuspendComms(WowConnection* connection, CDataStore* msg) {
     this->m_suspended = 1;
 }
 
-// VERIFY: 5dad1904 manual
-// OFFSET: 0x00633250
 void NetClient::HandleResumeComms(WowConnection* connection, CDataStore* msg) {
     if (connection == this->m_newConnection) {
         WowConnection* old = this->m_serverConnection;
@@ -846,8 +766,6 @@ void NetClient::HandleResumeComms(WowConnection* connection, CDataStore* msg) {
     }
 }
 
-// VERIFY: 4e75a52e auto
-// OFFSET: 0x00632390
 int32_t NetClient::DelayedDelete() {
     if (!this->m_netState) {
         return 0;
@@ -858,13 +776,9 @@ int32_t NetClient::DelayedDelete() {
     return 1;
 }
 
-// VERIFY: 1be3a11a manual
-// OFFSET: 0x00632970
 NetClient::HELDMESSAGE::~HELDMESSAGE() {
 }
 
-// VERIFY: e0527e61 manual
-// OFFSET: 0x00632E00
 void NetClient::HandleRedirectClient(WowConnection* connection, CDataStore* msg) {
     uint32_t address = 0;
     uint16_t port = 0;

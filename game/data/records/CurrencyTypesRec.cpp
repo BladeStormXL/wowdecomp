@@ -7,8 +7,6 @@ CurrencyTypesRec::CurrencyTypesRec() {
 CurrencyTypesRec::~CurrencyTypesRec() {
 }
 
-// VERIFY: d8e8249d auto
-// OFFSET: 0x008AE2E0
 const char* CurrencyTypesRec::GetFilename() {
     return "DBFilesClient\\CurrencyTypes.dbc";
 }

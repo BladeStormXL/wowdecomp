@@ -14,7 +14,6 @@
 #include "engine/math/C44Matrix.h"
 #include "engine/math/geometry/CRect.h"
 
-// INLINED
 inline void CDataMgr::AddManaged(CBaseManaged* manage, uint32_t fieldId, uint8_t flags, CBaseManaged::DATA_TYPE dataTypeId) {
     STORM_ASSERT(manage);
     STORM_ASSERT(fieldId < m_managedArray.Count());
@@ -29,8 +28,6 @@ inline void CDataMgr::AddManaged(CBaseManaged* manage, uint32_t fieldId, uint8_t
     }
 }
 
-// VERIFY: d430685f manual
-// OFFSET: 0x004C1180
 static void GetManagedValue(HDATAMGR mgr, uint32_t fieldId, float* value, CBaseManaged::DATA_TYPE dataTypeId) {
     STORM_ASSERT(mgr);
     CDataMgr* mgrPtr = reinterpret_cast<CDataMgr*>(mgr);
@@ -51,8 +48,6 @@ static void GetManagedValue(HDATAMGR mgr, uint32_t fieldId, float* value, CBaseM
     *value = static_cast<TManaged<float>*>(data)->m_data;
 }
 
-// VERIFY: c7e90e1f auto
-// OFFSET: 0x004C11F0
 float DataMgrGetFloat(HDATAMGR mgr, uint32_t fieldId) {
     float value = 0.0f;
     GetManagedValue(mgr, fieldId, &value, CBaseManaged::DATA_TYPE::FLOAT);
@@ -60,8 +55,6 @@ float DataMgrGetFloat(HDATAMGR mgr, uint32_t fieldId) {
     return value;
 }
 
-// VERIFY: ecbbb5cc manual
-// OFFSET: 0x004C1220
 static void GetManagedValue(HDATAMGR mgr, uint32_t fieldId, C3Vector* value, CBaseManaged::DATA_TYPE dataTypeId) {
     STORM_ASSERT(mgr);
     CDataMgr* mgrPtr = reinterpret_cast<CDataMgr*>(mgr);
@@ -82,14 +75,10 @@ static void GetManagedValue(HDATAMGR mgr, uint32_t fieldId, C3Vector* value, CBa
     *value = static_cast<TManaged<C3Vector>*>(data)->m_data;
 }
 
-// VERIFY: 15f73a5e auto
-// OFFSET: 0x004C1290
 void DataMgrGetCoord(HDATAMGR mgr, uint32_t fieldId, C3Vector* value) {
     GetManagedValue(mgr, fieldId, value, CBaseManaged::DATA_TYPE::VECTOR3);
 }
 
-// VERIFY: 6e02d0ab manual
-// OFFSET: 0x004C12B0
 void DataMgrSetCoord(HDATAMGR mgr, uint32_t fieldId, const C3Vector& value, uint32_t keepMask) {
     C3Vector current(0.0f, 0.0f, 0.0f);
     GetManagedValue(mgr, fieldId, &current, CBaseManaged::DATA_TYPE::VECTOR3);
@@ -109,8 +98,6 @@ void DataMgrSetCoord(HDATAMGR mgr, uint32_t fieldId, const C3Vector& value, uint
     data->Set_(newValue);
 }
 
-// VERIFY: ef5a2ea9 manual
-// OFFSET: 0x004C1360
 void DataMgrSetFloat(HDATAMGR mgr, uint32_t fieldId, float val) {
     STORM_ASSERT_FLOAT(CMath::finite_(val), val); // 12213 DataMgr.cpp:258; parameter name from it.
     STORM_ASSERT(mgr);
@@ -126,8 +113,6 @@ void DataMgrSetFloat(HDATAMGR mgr, uint32_t fieldId, float val) {
     data->Set_(val);
 }
 
-// VERIFY: 8e9f0604 manual
-// OFFSET: 0x004C13B0
 void CDataMgr::InsertByPriority(CBaseManaged* data) {
     for (CBaseManaged* node = this->m_updateList.Head(); node; node = this->m_updateList.Next(node)) {
         if (node->m_updatePriority <= data->m_updatePriority) {
@@ -139,14 +124,10 @@ void CDataMgr::InsertByPriority(CBaseManaged* data) {
     this->m_updateList.LinkToTail(data);
 }
 
-// VERIFY: e2e5042b auto
-// OFFSET: 0x004C14B0
 void CDataMgr::AddManaged(TManaged<C3Vector>* manage, uint32_t fieldId, uint8_t flags) {
     this->AddManaged(manage, fieldId, flags, CBaseManaged::DATA_TYPE::VECTOR3);
 }
 
-// VERIFY: 0e9ed7c7 auto
-// OFFSET: 0x004C14E0
 void CDataMgr::AddManaged(TManaged<float>* manage, uint32_t fieldId, uint8_t flags) {
     this->AddManaged(manage, fieldId, flags, CBaseManaged::DATA_TYPE::FLOAT);
 }

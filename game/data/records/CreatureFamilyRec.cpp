@@ -8,14 +8,10 @@ CreatureFamilyRec::CreatureFamilyRec() {
 CreatureFamilyRec::~CreatureFamilyRec() {
 }
 
-// VERIFY: ce46b941 auto
-// OFFSET: 0x008AD420
 const char* CreatureFamilyRec::GetFilename() {
     return "DBFilesClient\\CreatureFamily.dbc";
 }
 
-// VERIFY: d61c294d auto
-// OFFSET: 0x008AD430
 bool CreatureFamilyRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

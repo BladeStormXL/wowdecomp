@@ -5,14 +5,10 @@
 #include "engine/storm/crypto/SSignature.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: 95b95c12 auto
-// OFFSET: 0x00770C90
 uint32_t SSignatureVerifyStream_GetSignatureLength(SSignatureData* token) {
     return token->magicBufferSize;
 }
 
-// VERIFY: e0416eee auto
-// OFFSET: 0x00770CA0
 void SSignatureVerifyStream_ProvideData(SSignatureData* token, const uint8_t* data, uint32_t size) {
     STORM_ASSERT(token);
 
@@ -43,8 +39,6 @@ void SSignatureVerifyStream_ProvideData(SSignatureData* token, const uint8_t* da
     }
 }
 
-// VERIFY: 4d755db1 manual
-// OFFSET: 0x00770D50
 void SSignatureVerifyStream_Begin(SSignatureData** token, uint32_t modulusSize, uint32_t pubExponentSize) {
     *token = static_cast<SSignatureData*>(SMemAlloc(sizeof(SSignatureData), __FILE__, __LINE__, 0));
     (*token)->modulusSize = modulusSize;
@@ -55,8 +49,6 @@ void SSignatureVerifyStream_Begin(SSignatureData** token, uint32_t modulusSize, 
     (*token)->sha.Initialize();
 }
 
-// VERIFY: 877d78b4 manual
-// OFFSET: 0x00770DB0
 int32_t SSignatureVerifyStream_Finish(SSignatureData* token, const uint8_t* modulus, const uint8_t* pubExponent) {
     STORM_ASSERT(token);
 

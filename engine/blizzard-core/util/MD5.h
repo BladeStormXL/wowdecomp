@@ -8,9 +8,9 @@ namespace Util {
 
 class MD5 {
     public:
-    /* 0000 */ uint32_t m_count[2];
-    /* 0008 */ uint32_t m_state[4];
-    /* 0018 */ uint8_t m_buffer[64];
+    uint32_t m_count[2];
+    uint32_t m_state[4];
+    uint8_t m_buffer[64];
 
     MD5();
     void Finish(uint8_t* digest);

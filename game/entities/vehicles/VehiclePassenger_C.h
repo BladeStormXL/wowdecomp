@@ -61,10 +61,10 @@ enum VEHICLE_PASSENGER_FLAGS : uint32_t {
 };
 
 struct VehiclePassengerRescueTransition {
-    /* 0000 */ WOWGUID m_passengerGuid;
-    /* 0008 */ WOWGUID m_vehicleGuid;
-    /* 0010 */ uint8_t m_seat;
-    /* 0011 */ uint8_t m_instant;
+    WOWGUID m_passengerGuid;
+    WOWGUID m_vehicleGuid;
+    uint8_t m_seat;
+    uint8_t m_instant;
 };
 
 class CVehiclePassenger_C {
@@ -112,47 +112,47 @@ class CVehiclePassenger_C {
     void BeginTransition(WOWGUID vehicleGuid, uint8_t seat, uint8_t instant);
     void SetState(TRANSITION_STATE state, CGUnit_C* vehicle, uint8_t seat, VehicleSeatRec* seatRec, uint32_t time, WOWGUID vehicleGuid);
 
-    /* 0000 */ uint32_t m_memHandle;
-    /* 0004 */ CVehiclePassenger_C* m_prev;
-    /* 0008 */ CVehiclePassenger_C* m_next;
-    /* 000C */ CGUnit_C* m_unit;
-    /* 0010 */ uint32_t m_flags; // VEHICLE_PASSENGER_FLAGS
-    /* 0014 */ TRANSITION_STATE m_state;
-    /* 0018 */ uint32_t m_prevState;
-    /* 001C */ uint32_t unknown_001C;
-    /* 0020 */ WOWGUID m_vehicleGuid;
-    /* 0028 */ WOWGUID m_transitionVehicleGuid;
-    /* 0030 */ uint8_t m_seat;
-    /* 0031 */ uint8_t m_transitionSeat;
-    /* 0032 */ uint8_t unknown_0032 [2];
-    /* 0034 */ uint32_t m_startTime;
-    /* 0038 */ uint32_t m_endTime;
-    /* 003C */ uint32_t unknown_003C;
-    /* 0040 */ WOWGUID m_startRelativeGuid;
-    /* 0048 */ float m_facingBlend;
-    /* 004C */ uint32_t m_stopMovementTime;
-    /* 0050 */ VehicleRec* m_vehicleRec;
-    /* 0054 */ VehicleSeatRec* m_seatRec;
-    /* 0058 */ WOWGUID m_rootVehicleGuid;
-    /* 0060 */ CDataStore* m_vehicleAnimDeferredSpline;
-    /* 0064 */ uint32_t m_transitionAnimTimeout;
-    /* 0068 */ WOWGUID m_transitionAnimVehicleGuid;
-    /* 0070 */ WOWGUID m_boneAnimGuid;
-    /* 0078 */ WOWGUID m_transitionAnimGuid;
-    /* 0080 */ uint8_t m_transitionAnimSeat;
-    /* 0084 */ C3Vector m_startModelPosition;
-    /* 0090 */ C3Vector m_startModelOffset;
-    /* 009C */ C3Vector m_startPosition;
-    /* 00A8 */ C3Vector m_startOffset;
-    /* 00B4 */ float m_startFacing;
-    /* 00B8 */ float m_startTargetFacing;
-    /* 00BC */ float m_smoothFacing;
-    /* 00C0 */ float m_targetFacing;
-    /* 00C4 */ float m_arcGravity;
-    /* 00C8 */ float m_arcScale;
-    /* 00CC */ C3Vector m_seatOffset;
-    /* 00D8 */ float m_lockedWorldFacing;
-    /* 00DC */ uint32_t unknown_00DC;
+    uint32_t m_memHandle;
+    CVehiclePassenger_C* m_prev;
+    CVehiclePassenger_C* m_next;
+    CGUnit_C* m_unit;
+    uint32_t m_flags; // VEHICLE_PASSENGER_FLAGS
+    TRANSITION_STATE m_state;
+    uint32_t m_prevState;
+    uint32_t unknown_001C;
+    WOWGUID m_vehicleGuid;
+    WOWGUID m_transitionVehicleGuid;
+    uint8_t m_seat;
+    uint8_t m_transitionSeat;
+    uint8_t unknown_0032 [2];
+    uint32_t m_startTime;
+    uint32_t m_endTime;
+    uint32_t unknown_003C;
+    WOWGUID m_startRelativeGuid;
+    float m_facingBlend;
+    uint32_t m_stopMovementTime;
+    VehicleRec* m_vehicleRec;
+    VehicleSeatRec* m_seatRec;
+    WOWGUID m_rootVehicleGuid;
+    CDataStore* m_vehicleAnimDeferredSpline;
+    uint32_t m_transitionAnimTimeout;
+    WOWGUID m_transitionAnimVehicleGuid;
+    WOWGUID m_boneAnimGuid;
+    WOWGUID m_transitionAnimGuid;
+    uint8_t m_transitionAnimSeat;
+    C3Vector m_startModelPosition;
+    C3Vector m_startModelOffset;
+    C3Vector m_startPosition;
+    C3Vector m_startOffset;
+    float m_startFacing;
+    float m_startTargetFacing;
+    float m_smoothFacing;
+    float m_targetFacing;
+    float m_arcGravity;
+    float m_arcScale;
+    C3Vector m_seatOffset;
+    float m_lockedWorldFacing;
+    uint32_t unknown_00DC;
 
     CVehiclePassenger_C();
     void ClearFlag8();

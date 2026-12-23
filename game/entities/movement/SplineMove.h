@@ -14,32 +14,32 @@
 
 #pragma pack(push, 4)
 union CMoveSplineFaceData {
-    /* 0000 */ float m_point[3];
-    /* 0000 */ WOWGUID m_target;
-    /* 0000 */ float m_angle;
+    float m_point[3];
+    WOWGUID m_target;
+    float m_angle;
 };
 #pragma pack(pop)
 
 class CMoveSpline {
     public:
-    /* 0000 */ TSLink<void> unknown_0000;
-    /* 0008 */ uint32_t unknown_0008;
-    /* 000C */ uint32_t unknown_000C;
-    /* 0010 */ CMoveSplineFaceData face;
-    /* 001C */ uint32_t unknown_001C;
-    /* 0020 */ uint32_t flags; // SplineFlags
-    /* 0024 */ uint32_t timePassed;
-    /* 0028 */ uint32_t start;
-    /* 002C */ uint32_t duration;
-    /* 0030 */ uint32_t id;
-    /* 0034 */ C3Spline_CatmullRom spline;
-    /* 01F8 */ C3Vector finalDestination;
-    /* 0204 */ float durationMod;
-    /* 0208 */ float durationModNext;
-    /* 020C */ float verticalAcceleration;
-    /* 0210 */ uint32_t effectStartTime;
-    /* 0214 */ TSLink<void> unknown_0214;
-    /* 021C */ uint32_t unknown_021C;
+    TSLink<void> unknown_0000;
+    uint32_t unknown_0008;
+    uint32_t unknown_000C;
+    CMoveSplineFaceData face;
+    uint32_t unknown_001C;
+    uint32_t flags; // SplineFlags
+    uint32_t timePassed;
+    uint32_t start;
+    uint32_t duration;
+    uint32_t id;
+    C3Spline_CatmullRom spline;
+    C3Vector finalDestination;
+    float durationMod;
+    float durationModNext;
+    float verticalAcceleration;
+    uint32_t effectStartTime;
+    TSLink<void> unknown_0214;
+    uint32_t unknown_021C;
 
     static void Skip(CDataStore* msg);
 
@@ -53,8 +53,6 @@ inline constexpr uint32_t MIN_SPLINE_POINTS = 3;
 // 12213 asserts from this header in CMoveSpline::Skip (line 110) and in the
 // spline read (line 135), so these are inline; 3.3.5 keeps out-of-line copies
 // wherever they were emitted.
-// VERIFY: 18cf53cd auto
-// OFFSET: 0x004F4A50
 inline void CMoveSpline::Skip(CDataStore* msg) {
     uint32_t flags = SPLINEFLAG_NONE;
     msg->Get(flags);
@@ -84,21 +82,15 @@ inline void CMoveSpline::Skip(CDataStore* msg) {
     msg->GetDataInSitu(data, 12 * count + 13);
 }
 
-// VERIFY: 7eee1825 manual
-// OFFSET: 0x004D4EA0
 inline CMoveSpline::CMoveSpline() {
     this->finalDestination.x = 0.0f;
     this->finalDestination.y = 0.0f;
     this->finalDestination.z = 0.0f;
 }
 
-// VERIFY: daf8f9b2 auto
-// OFFSET: 0x004D4F00
 inline CMoveSpline::~CMoveSpline() {
 }
 
-// VERIFY: b4bbdade auto
-// OFFSET: 0x00401190
 inline CDataStore& operator>>(CDataStore& msg, C3Vector& vector) {
     msg.Get(vector.x);
     msg.Get(vector.y);
@@ -106,8 +98,6 @@ inline CDataStore& operator>>(CDataStore& msg, C3Vector& vector) {
     return msg;
 }
 
-// VERIFY: 4e0fa75c manual
-// OFFSET: 0x004F4AE0
 inline CDataStore& operator>>(CDataStore& msg, C3Spline_CatmullRom& spline) {
     uint32_t numPoints = 0;
     msg.Get(numPoints);
@@ -138,8 +128,6 @@ inline CDataStore& operator>>(CDataStore& msg, C3Spline_CatmullRom& spline) {
     return msg;
 }
 
-// VERIFY: f14e9e22 manual
-// OFFSET: 0x004F4B50
 inline CDataStore& operator>>(CDataStore& msg, CMoveSpline& spline) {
     msg.Get(spline.flags);
 
@@ -169,8 +157,6 @@ inline CDataStore& operator>>(CDataStore& msg, CMoveSpline& spline) {
     return msg;
 }
 
-// VERIFY: d9fccc9a manual
-// OFFSET: 0x006F1240
 inline CMoveSpline& CMoveSpline::CopyFrom(const CMoveSpline& source) {
     this->unknown_0008 = source.unknown_0008;
     this->face = source.face;

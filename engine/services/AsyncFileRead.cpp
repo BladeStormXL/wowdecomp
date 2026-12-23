@@ -11,109 +11,77 @@
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00AC3438
 static const char* const s_asyncQueueNames[3] = { "Disk Queue", "Net Geometry Queue", "Net Texture Queue" };
 
-// STATIC: 0x00AC3444
 static uint32_t s_handlerTimeout = 100;
 
-// STATIC: 0x00AC3448
 static TSList<CAsyncQueue, TSGetLink<CAsyncQueue> > s_asyncQueueList;
 
-// STATIC: 0x00AC3454
 static TSList<CAsyncThread, TSGetLink<CAsyncThread> > s_asyncThreadList;
 
 namespace AsyncFileRead {
-    // STATIC: 0x00AC3460
     static TSExplicitList<CAsyncObject, offsetof(CAsyncObject, link)> s_asyncFileReadFreeList;
 }
 
-// STATIC: 0x00AC346C
 static TSExplicitList<CAsyncObject, offsetof(CAsyncObject, link)> s_asyncFileReadPostList;
 
-// STATIC: 0x00B4A1EC
 static int32_t s_userQueueLock;
 
-// STATIC: 0x00B4A1F0
 static void (*s_ingameStartCallback)();
 
-// STATIC: 0x00B4A1F4
 static void (*s_ingameProgressCallback)(float, int32_t);
 
-// STATIC: 0x00B4A1F8
 static int32_t s_progressCount;
 
-// STATIC: 0x00B4A1FC
 static void* s_asyncProgressCallbackParams;
 
-// STATIC: 0x00B4A200
 static void (*s_asyncProgressCallback)(float, void*);
 
-// STATIC: 0x00B4A204
 static CAsyncObject* s_asyncWaitObject;
 
-// STATIC: 0x00B4A208
 static HPROPCONTEXT s_propContext;
 
-// STATIC: 0x00B4A20C
 static CAsyncQueue* s_asyncQueues[3];
 
-// STATIC: 0x00B4A218
 static uint32_t s_threadSleep;
 
 namespace AsyncFileRead {
-    // STATIC: 0x00B4A21C
     static SEvent s_shutdownEvent(1, 0);
 }
 
-// STATIC: 0x00B4A220
 static TSGrowableArray<void (*)()> s_asyncPollHandlers;
 
-// STATIC: 0x00B4A230
 static TSGrowableArray<int32_t (*)()> s_asyncStatusHandlers;
 
-// STATIC: 0x00B4A240
 static SCritSect g_queueLock;
 
 /// Raised each time a file that was read, and parsed when it asks for it, is ready for the main thread.
 static Signal s_fileRead;
 
-// VERIFY: 5a8ab5a9 auto
-// OFFSET: 0x004B50A0
 BOOL CAsyncObject::IsPending() const {
     return !this->isCurrent && !this->isRead && !this->isProcessed;
 }
 
-// VERIFY: 6305e7e3 auto
-// OFFSET: 0x004B9910
 void AsyncFileReadSetProgressCallback(void (*callback)(float, void*), void* param) {
     s_asyncProgressCallback = callback;
     s_asyncProgressCallbackParams = param;
 }
 
-// VERIFY: fe99c992 auto
-// OFFSET: 0x004B9930
 void AsyncFileReadIngameProgressCallback(void (*startCallback)(), void (*progressCallback)(float, int32_t)) {
     s_ingameStartCallback = startCallback;
     s_ingameProgressCallback = progressCallback;
 }
 
-// VERIFY: 08e4e19e auto
-// OFFSET: 0x004B9950
 void AsyncFile::EnterQueueLock() {
     s_userQueueLock = 1;
     g_queueLock.Enter();
 }
 
-// VERIFY: ee2b2778 auto
-// OFFSET: 0x004B9970
 void AsyncFile::LeaveQueueLock() {
     g_queueLock.Leave();
     s_userQueueLock = 0;
 }
 
-// VERIFY: ca9687a9 manual
-// OFFSET: 0x004B9AB0
 static void AsyncFileReadUnloadPostList() {
     CAsyncObject* object;
 
@@ -126,8 +94,6 @@ static void AsyncFileReadUnloadPostList() {
     }
 }
 
-// VERIFY: acd49bbd manual
-// OFFSET: 0x004B9B20
 int32_t AsyncFileReadPollHandler(const void* data, void* param) {
     PROFILE_ZONE_N("Async file callbacks");
     uint32_t start = OsGetAsyncTimeMs();
@@ -171,8 +137,6 @@ int32_t AsyncFileReadPollHandler(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: 132a0c31 manual
-// OFFSET: 0x004B9C60
 void AsyncFileReadAddPollHandler(void (*handler)()) {
     for (uint32_t i = 0; i < s_asyncPollHandlers.Count(); i++) {
         if (s_asyncPollHandlers[i] == handler) {
@@ -183,8 +147,6 @@ void AsyncFileReadAddPollHandler(void (*handler)()) {
     s_asyncPollHandlers.New(handler);
 }
 
-// VERIFY: e6dbc58a manual
-// OFFSET: 0x004B9D20
 void AsyncFileReadAddStatusHandler(int32_t (*handler)()) {
     for (uint32_t i = 0; i < s_asyncStatusHandlers.Count(); i++) {
         if (s_asyncStatusHandlers[i] == handler) {
@@ -221,14 +183,10 @@ void AsyncFileReadDestroyObject(CAsyncObject* object) {
     g_queueLock.Leave();
 }
 
-// VERIFY: 37b4ae03 auto
-// OFFSET: 0x004B9E90
 static void DefaultAsyncObjectCleanupCallback(CAsyncObject* object) {
     AsyncFileReadDestroyObject(object);
 }
 
-// VERIFY: 3f12de16 manual
-// OFFSET: 0x004B9EA0
 int32_t AsyncFile::Cancel(CAsyncObject* object, void (*callback)(CAsyncObject*)) {
     g_queueLock.Enter();
 
@@ -249,10 +207,7 @@ int32_t AsyncFile::Cancel(CAsyncObject* object, void (*callback)(CAsyncObject*))
     return 1;
 }
 
-// VERIFY: 8a117547 manual
-// OFFSET: 0x004B9F40
 static int32_t NetQueuePromoteLocalFiles(const void* data, void* param) {
-    // STATIC: 0x00B4A268
     static uint32_t s_lastPromoteTime;
 
     STORM_ASSERT(SFile::IsStreamingMode());
@@ -318,7 +273,7 @@ void AsyncFileReadWait(CAsyncObject* object) {
 
     s_waiting++;
     g_queueLock.Enter();
-    STORM_ASSERT(s_asyncWaitObject == nullptr); // 12213: "s_asyncWaitObject == __null"
+    STORM_ASSERT(s_asyncWaitObject == nullptr);
     s_asyncWaitObject = object;
 
     if (!object->isCurrent && !object->isRead) {
@@ -358,8 +313,6 @@ void AsyncFileReadWait(CAsyncObject* object) {
     s_waiting--;
 }
 
-// VERIFY: 82068864 manual
-// OFFSET: 0x004BA170
 CAsyncObject* AsyncFileReadAllocObject() {
     g_queueLock.Enter();
 
@@ -392,8 +345,6 @@ CAsyncObject* AsyncFileReadAllocObject() {
     return object;
 }
 
-// VERIFY: d372c124 manual
-// OFFSET: 0x004BA310
 CAsyncQueue::~CAsyncQueue() {
 }
 
@@ -422,8 +373,6 @@ void AsyncFileReadLinkObject(CAsyncObject* object, int32_t urgent) {
     object->m_char25 = 0;
 }
 
-// VERIFY: c818c689 manual
-// OFFSET: 0x004BA530
 static void AsyncFileReadLinkStaleObject(CAsyncObject* object, int32_t urgent) {
     object->link.Unlink();
 
@@ -539,14 +488,10 @@ static uint32_t STORMAPI AsyncFileReadThread(void* param) {
     return 0;
 }
 
-// VERIFY: 1d3b9267 manual
-// OFFSET: 0x004BA8E0
 static CAsyncQueue* AsyncFileReadCreateQueue() {
     return s_asyncQueueList.NewNode(TSLIST_LINK_BEFORE, 0, 0);
 }
 
-// VERIFY: 3de6d82d auto
-// OFFSET: 0x004BA980
 static void AsyncFileReadCreateThread(CAsyncQueue* queue, const char* name) {
     CAsyncThread* thread = s_asyncThreadList.NewNode(TSLIST_LINK_BEFORE, 0, 0);
     thread->queue = queue;
@@ -554,8 +499,6 @@ static void AsyncFileReadCreateThread(CAsyncQueue* queue, const char* name) {
     SThread::Create(AsyncFileReadThread, thread, thread->thread, const_cast<char*>(name), 0);
 }
 
-// VERIFY: e94485f6 auto
-// OFFSET: 0x004BAA40
 void AsyncFileReadInitialize(uint32_t threadSleep, uint32_t handlerTimeout) {
     s_threadSleep = threadSleep;
     s_handlerTimeout = handlerTimeout;
@@ -641,8 +584,6 @@ void AsyncFileReadObject(CAsyncObject* object, int32_t urgent) {
     }
 }
 
-// VERIFY: 2f496060 auto
-// OFFSET: 0x004BAC20
 void AsyncFileReadIncreasePriority(CAsyncObject* object) {
     STORM_ASSERT(s_userQueueLock);
     object->queuedFrame = g_theGxDevicePtr->m_frameCount;
@@ -666,7 +607,7 @@ void AsyncFileReadDestroy() {
 
 #if defined(WOWDECOMP_ASSERTIONS)
     for (CAsyncQueue* queue = s_asyncQueueList.Head(); !s_asyncQueueList.IsEnd(queue); queue = s_asyncQueueList.RawNext(queue)) {
-        STORM_ASSERT(queue->readList.Head() == nullptr); // 12213: "queue->readList.Head() == __null"
+        STORM_ASSERT(queue->readList.Head() == nullptr);
     }
 #endif
 
@@ -677,7 +618,7 @@ void AsyncFileReadDestroy() {
 
 #if defined(WOWDECOMP_ASSERTIONS)
     for (CAsyncThread* thread = s_asyncThreadList.Head(); !s_asyncThreadList.IsEnd(thread); thread = s_asyncThreadList.RawNext(thread)) {
-        STORM_ASSERT(thread->currentObject == nullptr); // 12213: "thread->currentObject == __null"
+        STORM_ASSERT(thread->currentObject == nullptr);
     }
 #endif
 
@@ -696,8 +637,6 @@ void AsyncFileReadDestroy() {
     EventUnregisterEx(EVENT_ID_POLL, AsyncFileReadPollHandler, nullptr, 0xFFFFFFFF);
 }
 
-// VERIFY: e7566958 auto
-// OFFSET: 0x004BAD80
 bool AsyncFileReadIsReading() {
     g_queueLock.Enter();
 

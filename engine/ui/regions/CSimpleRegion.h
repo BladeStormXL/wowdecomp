@@ -17,20 +17,20 @@ class CSimpleFrame;
 
 class CSimpleRegion : public CScriptRegion {
     public:
-    /* 00A0 */ uint32_t m_alphaCount;
-    /* 00A4 */ uint8_t m_alphas[4];
-    /* 00A8 */ uint32_t m_colorCount;
-    /* 00AC */ CImVector m_colors[4];
-    /* 00BC */ TSLink<CSimpleRegion> m_regionLink;
-    /* 00C4 */ TSLink<CSimpleRegion> m_layerLink;
-    /* 00CC */ uint8_t m_drawLayer : 4;
-    /* 00CC */ uint8_t m_shown : 1;
-    /* 00CC */ uint8_t m_visible : 1;
-    /* 00CC */ uint8_t m_animating : 1;
-    /* 00CC */ uint8_t m_animAlpha : 1;
-    /* 00CD */ uint8_t m_animSavedAlpha;
-    /* 00CE */ uint8_t unused_00CE[2];
-    /* 00D0 */ uint32_t unused_00D0;
+    uint32_t m_alphaCount;
+    uint8_t m_alphas[4];
+    uint32_t m_colorCount;
+    CImVector m_colors[4];
+    TSLink<CSimpleRegion> m_regionLink;
+    TSLink<CSimpleRegion> m_layerLink;
+    uint8_t m_drawLayer : 4;
+    uint8_t m_shown : 1;
+    uint8_t m_visible : 1;
+    uint8_t m_animating : 1;
+    uint8_t m_animAlpha : 1;
+    uint8_t m_animSavedAlpha;
+    uint8_t unused_00CE[2];
+    uint32_t unused_00D0;
 
     virtual ~CSimpleRegion();
     virtual void SetParent(CSimpleFrame* parent);

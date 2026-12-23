@@ -10,7 +10,6 @@
 #define MD5_I(x, y, z) ((y) ^ ((x) | ~(z)))
 #define MD5_STEP(f, a, b, c, d, k, s, ti) t = a + f(b, c, d) + x[k] + (ti); a = MD5_ROTATE_LEFT(t, s) + b
 
-// STATIC: 0x009E54A0
 const uint8_t Blizzard::Util::s_hexDigits[256] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -30,10 +29,8 @@ const uint8_t Blizzard::Util::s_hexDigits[256] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 };
 
-// STATIC: 0x00A505D8
 static const uint8_t s_padding[64] = { 0x80 };
 
-// INLINED
 Blizzard::Util::MD5::MD5() {
     this->m_count[0] = 0;
     this->m_count[1] = 0;
@@ -43,8 +40,6 @@ Blizzard::Util::MD5::MD5() {
     this->m_state[3] = 0x10325476;
 }
 
-// VERIFY: 488235a5 manual
-// OFFSET: 0x0042B280
 void Blizzard::Util::MD5::Finish(uint8_t* digest) {
     uint8_t length[8];
 
@@ -60,8 +55,6 @@ void Blizzard::Util::MD5::Finish(uint8_t* digest) {
     }
 }
 
-// VERIFY: cf6eed7b manual
-// OFFSET: 0x004250D0
 void Blizzard::Util::MD5::Process(const uint8_t* block) {
     uint32_t a = this->m_state[0];
     uint32_t b = this->m_state[1];
@@ -152,8 +145,6 @@ void Blizzard::Util::MD5::Process(const uint8_t* block) {
     this->m_state[3] += d;
 }
 
-// VERIFY: d4e30e4c manual
-// OFFSET: 0x0042B150
 void Blizzard::Util::MD5::Process(const void* data, uint32_t size) {
     const uint8_t* p = static_cast<const uint8_t*>(data);
     uint32_t left = size;
@@ -193,8 +184,6 @@ void Blizzard::Util::MD5::Process(const void* data, uint32_t size) {
     }
 }
 
-// VERIFY: c43394ea manual
-// OFFSET: 0x0042B320
 void Blizzard::Util::HashString(uint8_t* digest, const char* str) {
     MD5 md5;
     md5.Process(str, str ? static_cast<uint32_t>(strlen(str)) : 0);

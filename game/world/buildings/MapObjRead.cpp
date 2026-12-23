@@ -25,10 +25,8 @@
  * load goes with the file object, once the threads have let go of it.
  */
 
-// STATIC: 0x00ADFC4C
 TSList<CMapObj, TSGetExplicitLink<CMapObj> > CMapObj::s_asyncLoadQueue = TSExplicitList<CMapObj, offsetof(CMapObj, asyncLoadLink)>();
 
-// STATIC: 0x00ADFC58
 TSList<CMapObjGroup, TSGetExplicitLink<CMapObjGroup> > CMapObj::s_loadedGroups = TSExplicitList<CMapObjGroup, offsetof(CMapObjGroup, asyncLoadLink)>();
 
 struct BuildingRootLoad {
@@ -111,8 +109,6 @@ void CMapObjGroup::CancelLoad() {
     }
 }
 
-// VERIFY: 4e3ee2fd auto
-// OFFSET: 0x007D7710
 void CMapObj::CreateMaterial(uint16_t materialId) {
     STORM_ASSERT(materialId < this->root->materials.size());
 
@@ -166,8 +162,6 @@ void CMapObj::CreateMaterial(uint16_t materialId) {
     }
 }
 
-// VERIFY: 03cc8920 manual
-// OFFSET: 0x007D78C0
 CMapObjGroup* CMapObj::AttenTransVerts(CMapObjGroup* group) {
     group->runtimeFlags |= CMapObjGroup::RUNTIME_FLAGS::TRANS_VERTEX_ATTENUATION_HANDLED;
 
@@ -253,19 +247,17 @@ void CMapObj::AttachRoot(std::unique_ptr<BuildingRoot> read) {
     this->argbColor = this->root->ambientColor;
     this->bbox = this->root->bounds;
 
-    STORM_ASSERT(this->groups.empty()); // 12213: "groupPtrList.Count() == 0"
+    STORM_ASSERT(this->groups.empty());
     this->groups.resize(this->root->groups.size());
 
     for (CMapObjGroup*& group : this->groups) {
         group = CMap::AllocMapObjGroup();
-        STORM_ASSERT(group); // 12213: "groupPtrList[n]"
+        STORM_ASSERT(group);
     }
 
     this->isGroupLoaded = 1;
 }
 
-// VERIFY: aea1ef5e manual
-// OFFSET: 0x007D8050
 void CMapObj::PostloadCallback(void* arg) {
     CMapObj* mapObj = static_cast<CMapObj*>(arg);
 
@@ -286,8 +278,6 @@ void CMapObj::PostloadCallback(void* arg) {
     mapObj->AttachRoot(std::move(load->root));
 }
 
-// VERIFY: 737e6a62 manual
-// OFFSET: 0x007D80C0
 bool CMapObj::Read(char* fileName) {
     SStrCopy(this->wmoName, fileName, STORM_MAX_STR);
 
@@ -322,8 +312,6 @@ bool CMapObj::Read(char* fileName) {
     return true;
 }
 
-// VERIFY: a3a005c2 manual
-// OFFSET: 0x007D81C0
 void CMapObjGroup::HandleAntiportal() {
     const BuildingGroup& group = *this->data;
 
@@ -365,8 +353,6 @@ void CMapObjGroup::HandleAntiportal() {
  * Makes the group of a file that was read. A file that was refused gives a loaded group that holds nothing, so that
  * what waits for it goes on.
  */
-// VERIFY: 579978be manual
-// OFFSET: 0x007D82E0
 void CMapObjGroup::Attach(std::unique_ptr<BuildingGroup> read) {
     CMapObj* mapObj = this->parent;
     STORM_ASSERT(mapObj);
@@ -396,7 +382,7 @@ void CMapObjGroup::Attach(std::unique_ptr<BuildingGroup> read) {
     } else {
         int32_t liquidType = this->GetLiquidType(group.groupLiquid == 15 ? 0 : group.groupLiquid + 1);
         this->liquidType = liquidType;
-        STORM_ASSERT(!liquidType || !(group.flags & BuildingGroup::F_HAS_LIQUID)); // 12213: "!liquidType || !(smoGroup->flags&SMOGroup::LIQUIDSURFACE)"
+        STORM_ASSERT(!liquidType || !(group.flags & BuildingGroup::F_HAS_LIQUID));
     }
 
     if (!group.nodes.empty()) {
@@ -478,8 +464,6 @@ void CMapObjGroup::Attach(std::unique_ptr<BuildingGroup> read) {
     }
 }
 
-// VERIFY: 2026a068 auto
-// OFFSET: 0x007D8570
 void CMapObjGroup::AsyncPostloadCallback(void* arg) {
     CMapObjGroup* mapObjGroup = static_cast<CMapObjGroup*>(arg);
     STORM_ASSERT(mapObjGroup);
@@ -501,13 +485,11 @@ void CMapObjGroup::AsyncPostloadCallback(void* arg) {
     mapObjGroup->Attach(std::move(load->group));
 }
 
-// VERIFY: 1fdd96d9 manual
-// OFFSET: 0x007D85E0
 void CMapObj::ReadGroup(uint32_t index) {
     CMapObjGroup* group = this->groups[index];
     STORM_ASSERT(group);
-    STORM_ASSERT(group->load == nullptr); // 12213: "group->rawData == __null"
-    STORM_ASSERT(group->asyncObject == nullptr); // 12213: "group->asyncObject == __null"
+    STORM_ASSERT(group->load == nullptr);
+    STORM_ASSERT(group->asyncObject == nullptr);
 
     char fileName[sizeof(this->wmoName) + 16];
     strcpy(fileName, this->wmoName);

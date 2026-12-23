@@ -7,18 +7,18 @@
 #include "game/data/records/VideoHardwareRec.h"
 
 struct CpuHardware {
-    /* 0000 */ uint32_t farclipIdx;
-    /* 0004 */ uint32_t animatingDoodadIdx;
-    /* 0008 */ uint32_t waterLODIdx;
-    /* 000C */ uint32_t particleDensityIdx;
-    /* 0010 */ uint32_t smallCullDistIdx;
-    /* 0014 */ uint32_t unitDrawDistIdx;
+    uint32_t farclipIdx;
+    uint32_t animatingDoodadIdx;
+    uint32_t waterLODIdx;
+    uint32_t particleDensityIdx;
+    uint32_t smallCullDistIdx;
+    uint32_t unitDrawDistIdx;
 };
 
 struct SoundHardware {
-    /* 0000 */ uint32_t numChannels;
-    /* 0004 */ bool fivePointOne;
-    /* 0005 */ uint8_t unused_0005[3];
+    uint32_t numChannels;
+    bool fivePointOne;
+    uint8_t unused_0005[3];
 };
 
 extern WowClientDB<VideoHardwareRec> g_videoHardwareDB;

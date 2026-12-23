@@ -62,25 +62,25 @@ class CSimpleFontString : public CSimpleRegion, public CSimpleFontable {
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 00E8 */ HTEXTFONT m_fontHandle;
-    /* 00EC */ float m_fontHeight;
-    /* 00F0 */ uint16_t m_textMaxSize;
-    /* 00F2 */ uint16_t m_textCurSize;
-    /* 00F4 */ char* m_text;
-    /* 00F8 */ float m_spacing;
-    /* 00FC */ HTEXTBLOCK m_string;
-    /* 0100 */ float m_cachedWidth; // Scaled text width; GetStringWidth divides by layout scale. Zero invalidates the cache.
-    /* 0104 */ float m_cachedHeight; // Scaled text height; GetStringHeight divides by layout scale. Zero invalidates the cache.
-    /* 0108 */ CImVector m_shadowColor;
-    /* 010C */ C2Vector m_shadowOffset;
-    /* 0114 */ C2Vector m_justificationOffset;
-    /* 011C */ int16_t m_alphaGradientStart;
-    /* 011E */ int16_t m_alphaGradientLength;
-    /* 0120 */ uint32_t m_styleFlags;
-    /* 0124 */ uint32_t m_settableStyleFlags;
-    /* 0128 */ uint32_t m_maxLines; // MAX_LINES_BITS
-    /* 012C */ C3Vector m_animPosition;
-    /* 0138 */ TSExplicitList<CSimpleEmbeddedTexture, offsetof(CSimpleEmbeddedTexture, m_link)> m_textures;
+    HTEXTFONT m_fontHandle;
+    float m_fontHeight;
+    uint16_t m_textMaxSize;
+    uint16_t m_textCurSize;
+    char* m_text;
+    float m_spacing;
+    HTEXTBLOCK m_string;
+    float m_cachedWidth; // Scaled text width; GetStringWidth divides by layout scale. Zero invalidates the cache.
+    float m_cachedHeight; // Scaled text height; GetStringHeight divides by layout scale. Zero invalidates the cache.
+    CImVector m_shadowColor;
+    C2Vector m_shadowOffset;
+    C2Vector m_justificationOffset;
+    int16_t m_alphaGradientStart;
+    int16_t m_alphaGradientLength;
+    uint32_t m_styleFlags;
+    uint32_t m_settableStyleFlags;
+    uint32_t m_maxLines; // MAX_LINES_BITS
+    C3Vector m_animPosition;
+    TSExplicitList<CSimpleEmbeddedTexture, offsetof(CSimpleEmbeddedTexture, m_link)> m_textures;
 
     virtual ~CSimpleFontString();
     virtual int32_t GetScriptMetaTable();

@@ -8,14 +8,10 @@ MapDifficultyRec::MapDifficultyRec() {
 MapDifficultyRec::~MapDifficultyRec() {
 }
 
-// VERIFY: e7571b06 auto
-// OFFSET: 0x008B4490
 const char* MapDifficultyRec::GetFilename() {
     return "DBFilesClient\\MapDifficulty.dbc";
 }
 
-// VERIFY: ba57036a auto
-// OFFSET: 0x008B44A0
 bool MapDifficultyRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempmessage_langIndices[16];
     uint32_t tempmessage_flag;

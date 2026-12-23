@@ -2,8 +2,6 @@
 #include "engine/platform/Path.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: 191ce23a manual
-// OFFSET: 0x0086BC30
 uint32_t OsPathGetRootChars(const char* path) {
     uint32_t length = SStrLen(path);
 
@@ -34,14 +32,10 @@ uint32_t OsPathGetRootChars(const char* path) {
     return length;
 }
 
-// VERIFY: 1756afaa auto
-// OFFSET: 0x0086BCA0
 uint32_t GetExecutablePathUTF8(char* path, uint32_t size) {
     return GetModuleFileNameUTF8(nullptr, path, size);
 }
 
-// VERIFY: b2787fd1 auto
-// OFFSET: 0x0086BCC0
 char* IOsPathFindExtension(char* path, int32_t offset) {
     char* extension = nullptr;
 
@@ -68,20 +62,14 @@ char* IOsPathFindExtension(char* path, int32_t offset) {
     }
 }
 
-// VERIFY: 0e83d15a auto
-// OFFSET: 0x0086BD60
 char* OsPathFindExtensionWithoutDot(char* path) {
     return IOsPathFindExtension(path, 1);
 }
 
-// VERIFY: 57238f7e auto
-// OFFSET: 0x0086BD80
 void OsBuildFontFilePath(const char* fontName, char* path, uint32_t size) {
     SStrPrintf(path, size, "%s\\%s", "Fonts", fontName);
 }
 
-// VERIFY: 8de68232 manual
-// OFFSET: 0x0086BE50
 void OsPathStripFilename(char* path) {
     char* filename = path;
 
@@ -102,8 +90,6 @@ void OsPathStripFilename(char* path) {
     }
 }
 
-// VERIFY: 6ea4d387 auto
-// OFFSET: 0x0086BEA0
 void OsGetExePath(char* path, uint32_t size) {
     GetModuleFileNameUTF8(nullptr, path, size);
     OsPathStripFilename(path);

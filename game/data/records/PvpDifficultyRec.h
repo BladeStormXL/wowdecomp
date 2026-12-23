@@ -9,12 +9,12 @@ class SFileImpl;
 
 class PvpDifficultyRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_mapID;
-    /* 0008 */ int32_t m_rangeIndex;
-    /* 000C */ int32_t m_minLevel;
-    /* 0010 */ int32_t m_maxLevel;
-    /* 0014 */ int32_t m_difficulty;
+    int32_t m_id;
+    int32_t m_mapID;
+    int32_t m_rangeIndex;
+    int32_t m_minLevel;
+    int32_t m_maxLevel;
+    int32_t m_difficulty;
 
     PvpDifficultyRec();
     ~PvpDifficultyRec();

@@ -7,7 +7,7 @@
 
 class CHandleObject {
     public:
-    /* 0004 */ int32_t m_refcount;
+    int32_t m_refcount;
 
     virtual ~CHandleObject();
     virtual const char* GetObjectName();

@@ -29,15 +29,15 @@ enum FONT_ATTRIBUTE_PRESENT_FLAGS : uint32_t {
 
 class CSimpleFontStringAttributes {
     public:
-    /* 0000 */ uint32_t m_flags;
-    /* 0004 */ RCString m_font;
-    /* 0010 */ float m_fontHeight;
-    /* 0014 */ uint32_t m_fontFlags;
-    /* 0018 */ float m_spacing;
-    /* 001C */ uint32_t m_styleFlags;
-    /* 0020 */ CImVector m_color;
-    /* 0024 */ CImVector m_shadowColor;
-    /* 0028 */ C2Vector m_shadowOffset;
+    uint32_t m_flags;
+    RCString m_font;
+    float m_fontHeight;
+    uint32_t m_fontFlags;
+    float m_spacing;
+    uint32_t m_styleFlags;
+    CImVector m_color;
+    CImVector m_shadowColor;
+    C2Vector m_shadowOffset;
 
     CSimpleFontStringAttributes();
     CSimpleFontStringAttributes& operator=(const CSimpleFontStringAttributes& source);

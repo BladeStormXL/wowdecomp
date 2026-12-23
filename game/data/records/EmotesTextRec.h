@@ -18,10 +18,10 @@ enum EMOTES_TEXT_SLOT : uint32_t {
 
 class EmotesTextRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_emoteID;
-    /* 000C */ int32_t m_emoteText [NUM_EMOTES_TEXT_SLOTS];
+    int32_t m_ID;
+    const char* m_name;
+    int32_t m_emoteID;
+    int32_t m_emoteText [NUM_EMOTES_TEXT_SLOTS];
 
     EmotesTextRec();
     ~EmotesTextRec();

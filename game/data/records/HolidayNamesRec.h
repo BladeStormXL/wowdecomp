@@ -9,8 +9,8 @@ class SFileImpl;
 
 class HolidayNamesRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
+    int32_t m_id;
+    const char* m_name;
 
     HolidayNamesRec();
     ~HolidayNamesRec();

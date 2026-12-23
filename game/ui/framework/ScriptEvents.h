@@ -11,17 +11,17 @@ class VehicleSeatRec;
 struct lua_State;
 
 struct UniqueSignal {
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ int32_t m_signal;
-    /* 000C */ uint32_t unused_000C;
+    WOWGUID m_guid;
+    int32_t m_signal;
+    uint32_t unused_000C;
 };
 
 struct ScriptAuraInfo {
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ int32_t m_index;
-    /* 000C */ const char* m_name;
-    /* 0010 */ const char* m_rank;
-    /* 0014 */ uint8_t m_filter;
+    WOWGUID m_guid;
+    int32_t m_index;
+    const char* m_name;
+    const char* m_rank;
+    uint8_t m_filter;
 };
 
 extern const char* g_scriptEvents[NUM_SCRIPT_EVENTS];

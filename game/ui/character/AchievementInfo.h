@@ -20,37 +20,37 @@ enum CRITERIA_PROGRESS_FLAGS : uint32_t {
 };
 
 struct CLIENT_ACHIEVEMENT_CRITERIA : public TSLinkedNode<CLIENT_ACHIEVEMENT_CRITERIA> {
-    /* 0008 */ int32_t m_id;
-    /* 000C */ uint32_t unused_000C;
-    /* 0010 */ uint64_t m_counter;
-    /* 0018 */ uint32_t m_flags; // CRITERIA_PROGRESS_FLAGS
-    /* 001C */ WowTime m_date;
-    /* 003C */ uint32_t unused_003C;
-    /* 0040 */ WOWGUID m_player;
-    /* 0048 */ uint32_t m_timer1;
-    /* 004C */ uint32_t m_timer2;
+    int32_t m_id;
+    uint32_t unused_000C;
+    uint64_t m_counter;
+    uint32_t m_flags; // CRITERIA_PROGRESS_FLAGS
+    WowTime m_date;
+    uint32_t unused_003C;
+    WOWGUID m_player;
+    uint32_t m_timer1;
+    uint32_t m_timer2;
 };
 
 struct CLIENT_ACHIEVEMENTS : public TSLinkedNode<CLIENT_ACHIEVEMENTS> {
-    /* 0008 */ int32_t m_id;
-    /* 000C */ WowTime m_date;
+    int32_t m_id;
+    WowTime m_date;
 };
 
 struct COMPLETED_QUESTS : public TSLinkedNode<COMPLETED_QUESTS> {
-    /* 0008 */ int32_t m_questId;
+    int32_t m_questId;
 };
 
 struct SPECIFIC_CRITERIA : public TSLinkedNode<SPECIFIC_CRITERIA> {
-    /* 0008 */ Achievement_CriteriaRec* m_criteria;
+    Achievement_CriteriaRec* m_criteria;
 };
 
 struct ACHIEVEMENTCRITERIALIST : public TSHashObject<ACHIEVEMENTCRITERIALIST, HASHKEY_NONE> {
-    /* 0018 */ TSList<SPECIFIC_CRITERIA, TSGetLink<SPECIFIC_CRITERIA>> m_criteria;
+    TSList<SPECIFIC_CRITERIA, TSGetLink<SPECIFIC_CRITERIA>> m_criteria;
 };
 
 struct ACHIEVEMENT : public TSHashObject<ACHIEVEMENT, HASHKEY_NONE> {
-    /* 0018 */ AchievementRec* m_rec;
-    /* 001C */ TSList<SPECIFIC_CRITERIA, TSGetLink<SPECIFIC_CRITERIA>> m_criteria;
+    AchievementRec* m_rec;
+    TSList<SPECIFIC_CRITERIA, TSGetLink<SPECIFIC_CRITERIA>> m_criteria;
 };
 
 int32_t Packet_SMSG_ACHIEVEMENT_EARNED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);

@@ -9,13 +9,13 @@ class SFileImpl;
 
 class DungeonEncounterRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_mapID;
-    /* 0008 */ int32_t m_difficulty;
-    /* 000C */ int32_t m_orderIndex;
-    /* 0010 */ int32_t m_bit;
-    /* 0014 */ const char* m_name;
-    /* 0018 */ int32_t m_spellIconID;
+    int32_t m_id;
+    int32_t m_mapID;
+    int32_t m_difficulty;
+    int32_t m_orderIndex;
+    int32_t m_bit;
+    const char* m_name;
+    int32_t m_spellIconID;
 
     DungeonEncounterRec();
     ~DungeonEncounterRec();

@@ -8,14 +8,10 @@ CurrencyCategoryRec::CurrencyCategoryRec() {
 CurrencyCategoryRec::~CurrencyCategoryRec() {
 }
 
-// VERIFY: e1d5d580 auto
-// OFFSET: 0x008AE2F0
 const char* CurrencyCategoryRec::GetFilename() {
     return "DBFilesClient\\CurrencyCategory.dbc";
 }
 
-// VERIFY: 778283c3 auto
-// OFFSET: 0x008B1030
 bool CurrencyCategoryRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

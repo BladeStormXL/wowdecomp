@@ -20,11 +20,11 @@ enum LIGHT_ID : int32_t {
 
 class LightRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_continentID;
-    /* 0008 */ float m_gameCoords [3];
-    /* 0014 */ CRange m_gameFalloff;
-    /* 001C */ int32_t m_lightParamsID [NUM_LIGHT_PARAMS];
+    int32_t m_id;
+    int32_t m_continentID;
+    float m_gameCoords [3];
+    CRange m_gameFalloff;
+    int32_t m_lightParamsID [NUM_LIGHT_PARAMS];
 
     LightRec();
     ~LightRec();

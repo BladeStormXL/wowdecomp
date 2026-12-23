@@ -13,8 +13,6 @@
 #include "game/sound/SoundInterface2.h"
 #include "game/ui/framework/GameUI.h"
 
-// VERIFY: 416b0558 auto
-// OFFSET: 0x004D0BC0
 static bool EnableReverbHandler(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (SStrToInt(value)) {
         SE2::EnableReverb(1);
@@ -27,8 +25,6 @@ static bool EnableReverbHandler(CVar* var, const char* oldValue, const char* val
     return true;
 }
 
-// VERIFY: 5dc4640a manual
-// OFFSET: 0x004D0CB0
 static bool VoiceChatInputDriverIndexHandler(CVar* var, const char* oldValue, const char* value, void* arg) {
     int32_t index = SStrToInt(value);
     char name[256];
@@ -42,8 +38,6 @@ static bool VoiceChatInputDriverIndexHandler(CVar* var, const char* oldValue, co
     return true;
 }
 
-// VERIFY: e67c8f37 manual
-// OFFSET: 0x004D0D40
 static bool VoiceChatOutputDriverIndexHandler(CVar* var, const char* oldValue, const char* value, void* arg) {
     int32_t index = SStrToInt(value);
     char name[256];
@@ -57,8 +51,6 @@ static bool VoiceChatOutputDriverIndexHandler(CVar* var, const char* oldValue, c
     return true;
 }
 
-// VERIFY: 82450cd2 manual
-// OFFSET: 0x004D0DD0
 static bool OutputDriverIndexHandler(CVar* var, const char* oldValue, const char* value, void* arg) {
     int32_t index = SStrToInt(value);
     char name[256];
@@ -72,37 +64,27 @@ static bool OutputDriverIndexHandler(CVar* var, const char* oldValue, const char
     return true;
 }
 
-// VERIFY: 65821b05 auto
-// OFFSET: 0x004D0E60
 static bool MasterVolumeHandler(CVar* var, const char* oldValue, const char* value, void* arg) {
     SE2::SetMasterVolume(SStrToFloat(value));
     return true;
 }
 
-// VERIFY: 1f180752 auto
-// OFFSET: 0x004D0E80
 static bool SFXVolumeHandler(CVar* var, const char* oldValue, const char* value, void* arg) {
     SE2::SetChannelGroupVolume(SI2::s_channelGroupNames[SI2_SOUND_GROUP_SFX], SStrToFloat(value));
     return true;
 }
 
-// VERIFY: 8c1f3d6b auto
-// OFFSET: 0x004D0EB0
 static bool MusicVolumeHandler(CVar* var, const char* oldValue, const char* value, void* arg) {
     SE2::SetChannelGroupVolume("MUSIC", SStrToFloat(value));
     SE2::SetChannelGroupVolume("SCRIPTMUSIC", SStrToFloat(value));
     return true;
 }
 
-// VERIFY: de0d919f auto
-// OFFSET: 0x004D0EF0
 static bool AmbienceVolumeHandler(CVar* var, const char* oldValue, const char* value, void* arg) {
     SE2::SetChannelGroupVolume("AMBIENCE", SStrToFloat(value));
     return true;
 }
 
-// VERIFY: 8140baa9 auto
-// OFFSET: 0x004D0F20
 static bool ChaosModeHandler(CVar* var, const char* oldValue, const char* value, void* arg) {
     ConsolePrintf("CHAOS!!");
     ConsolePrintf("Modes:");
@@ -139,8 +121,6 @@ static bool ChaosModeHandler(CVar* var, const char* oldValue, const char* value,
     return true;
 }
 
-// VERIFY: 9f0ddfd9 auto
-// OFFSET: 0x004D1050
 void SI2::RegisterSoundEngineCVars() {
     // The voice chat variables stay: the interface reads and writes them, and a missing one is a Lua error.
     CVar::Register("StartTalkingDelay", "", CVAR_FLAGS::CVAR_NONE, "0.0", nullptr, 5, false, nullptr, false);
@@ -171,8 +151,6 @@ void SI2::RegisterSoundEngineCVars() {
     CVar::Register("Sound_EnableMixMode2", "test", CVAR_FLAGS::CVAR_NONE, "0", nullptr, 7, false, nullptr, false);
 }
 
-// VERIFY: 3f7da3da auto
-// OFFSET: 0x004D13E0
 static bool EnableAllSoundHandler(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (SStrToInt(value)) {
         static CVar* s_enableSFX = CVar::Lookup("Sound_EnableSFX");
@@ -191,8 +169,6 @@ static bool EnableAllSoundHandler(CVar* var, const char* oldValue, const char* v
     return true;
 }
 
-// VERIFY: d8927d35 manual
-// OFFSET: 0x004D14E0
 static bool EnableSFXHandler(CVar* var, const char* oldValue, const char* value, void* arg) {
     CVar* enableAllSound = CVar::Lookup("Sound_EnableAllSound");
 
@@ -203,8 +179,6 @@ static bool EnableSFXHandler(CVar* var, const char* oldValue, const char* value,
     return true;
 }
 
-// VERIFY: 34387ca8 manual
-// OFFSET: 0x004D1530
 static bool EnableAmbienceHandler(CVar* var, const char* oldValue, const char* value, void* arg) {
     CVar* enableAllSound = CVar::Lookup("Sound_EnableAllSound");
 
@@ -220,8 +194,6 @@ static bool EnableAmbienceHandler(CVar* var, const char* oldValue, const char* v
     return true;
 }
 
-// VERIFY: c5c182ec auto
-// OFFSET: 0x004D1590
 static bool EnableMusicHandler(CVar* var, const char* oldValue, const char* value, void* arg) {
     CVar* enableAllSound = CVar::Lookup("Sound_EnableAllSound");
 
@@ -239,8 +211,6 @@ static bool EnableMusicHandler(CVar* var, const char* oldValue, const char* valu
     return true;
 }
 
-// VERIFY: 7b1b9794 auto
-// OFFSET: 0x004D1600
 void SI2::RegisterCVars() {
     CVar::Register("ChatMusicVolume", "music volume (0.0 to 1.0)", CVAR_FLAGS::CVAR_NONE, "0.3", nullptr, 7, false, nullptr, false);
     CVar::Register("ChatSoundVolume", "sound volume (0.0 to 1.0)", CVAR_FLAGS::CVAR_NONE, "0.4", nullptr, 7, false, nullptr, false);

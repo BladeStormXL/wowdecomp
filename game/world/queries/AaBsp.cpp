@@ -7,14 +7,10 @@
 #include "game/world/map/Types.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00CDD7A0
 CAaBspDigestCache* g_BspDigestCache;
 
-// STATIC: 0x00CDF7BC
 int32_t CAaBspDigestCache::s_digestReplaceIndex;
 
-// VERIFY: d3f1a428 auto
-// OFFSET: 0x0079ADC0
 void CAaBsp::Set(const CAaBspNode* nodeList, uint32_t nNodes, const uint16_t* faceIndices, const uint32_t* faceIndices32, uint32_t nFaceIndices, const CAaBox& box) {
     STORM_ASSERT(nodeList);
     STORM_ASSERT(faceIndices || faceIndices32);
@@ -29,8 +25,6 @@ void CAaBsp::Set(const CAaBspNode* nodeList, uint32_t nNodes, const uint16_t* fa
     this->aaBox = box;
 }
 
-// VERIFY: 0794718c auto
-// OFFSET: 0x0079AE10
 void CAaBspDigestCache::RemoveEntry(const CAaBspNode* node) {
     uint32_t bucket = ((reinterpret_cast<uintptr_t>(node) >> 5) ^ node->nFaces) & 0x7F;
 
@@ -42,8 +36,6 @@ void CAaBspDigestCache::RemoveEntry(const CAaBspNode* node) {
     }
 }
 
-// VERIFY: b71147d6 manual
-// OFFSET: 0x0079AE80
 void CAaBspDigestCache::GenerateDigest(CAaBspNodeDigest* digest, const CAaBsp& bsp, const CAaBspNode* node, const BuildingGroup& group) {
     uint16_t slots[1024];
     uint32_t hash[1024];
@@ -98,8 +90,6 @@ void CAaBspDigestCache::GenerateDigest(CAaBspNodeDigest* digest, const CAaBsp& b
     }
 }
 
-// VERIFY: f0141529 auto
-// OFFSET: 0x0079B070
 CAaBsp::CAaBsp() {
     this->unused_0064 = 0;
     this->rootNode = nullptr;
@@ -124,8 +114,6 @@ CAaBsp::CAaBsp() {
     this->avgNodeFaces = 0;
 }
 
-// VERIFY: d4f35ea3 manual
-// OFFSET: 0x0079B0D0
 void CAaBsp::Free() {
     if (g_BspDigestCache) {
         for (uint32_t i = 0; i < this->nNodes; i++) {
@@ -150,22 +138,16 @@ void CAaBsp::Free() {
     }
 }
 
-// VERIFY: 9ace68d7 manual
-// OFFSET: 0x0079B160
 CAaBspDigestCache::CAaBspDigestCache() {
     memset(this->m_nodes, 0, sizeof(this->m_nodes));
     memset(this->m_digests, 0, sizeof(this->m_digests));
 }
 
-// VERIFY: e8af2097 manual
-// OFFSET: 0x0079B1C0
 void CAaBspDigestCache::Reset() {
     memset(this->m_nodes, 0, sizeof(this->m_nodes));
     memset(this->m_digests, 0, sizeof(this->m_digests));
 }
 
-// VERIFY: e236ae07 manual
-// OFFSET: 0x0079B1F0
 CAaBspNodeDigest* CAaBspDigestCache::GetDigest(const CAaBsp& bsp, const CAaBspNode* node, const BuildingGroup& group) {
     uint32_t bucket = ((reinterpret_cast<uintptr_t>(node) >> 5) ^ node->nFaces) & 0x7F;
     int32_t freecol = -1;
@@ -205,14 +187,10 @@ CAaBspNodeDigest* CAaBspDigestCache::GetDigest(const CAaBsp& bsp, const CAaBspNo
     return digest->m_status != CAaBspNodeDigest::STATUS_OK ? nullptr : digest;
 }
 
-// VERIFY: d2b6bd78 auto
-// OFFSET: 0x0079B2B0
 CAaBsp::~CAaBsp() {
     this->Free();
 }
 
-// VERIFY: cd56c434 auto
-// OFFSET: 0x0079B2C0
 void CAaBsp::Clear() {
     this->Free();
     this->rootNode = nullptr;

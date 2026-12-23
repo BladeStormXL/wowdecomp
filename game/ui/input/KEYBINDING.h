@@ -10,8 +10,8 @@ class HASHKEY_STRI;
 struct KEYBINDING;
 
 struct KEYBINDINGDATA {
-    /* 0000 */ int32_t m_index;
-    /* 0004 */ RCString m_command;
+    int32_t m_index;
+    RCString m_command;
 };
 
 struct KEYBINDING : public TSHashObject<KEYBINDING, HASHKEY_STRI> {
@@ -22,8 +22,8 @@ struct KEYBINDING : public TSHashObject<KEYBINDING, HASHKEY_STRI> {
         DEFAULT = 0x1,
     };
 
-    /* 0018 */ uint32_t flags; // FLAGS
-    /* 001C */ KEYBINDINGDATA data [4];
+    uint32_t flags; // FLAGS
+    KEYBINDINGDATA data [4];
 
     KEYBINDING();
     KEYBINDING& operator=(const KEYBINDING& source);

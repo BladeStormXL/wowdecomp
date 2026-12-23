@@ -20,9 +20,8 @@ void* OsTlsGetValue(uint32_t index) {
     return TlsGetValue(index);
 }
 
-// OFFSET: 0x0086D6E0
 int32_t OsTlsSetValue(uint32_t index, void* value) {
     int32_t set = TlsSetValue(index, value);
-    STORM_ASSERT(set); // 3.0: "set"
+    STORM_ASSERT(set);
     return set;
 }

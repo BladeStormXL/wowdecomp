@@ -4,8 +4,6 @@
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/textures/Texture.h"
 
-// VERIFY: f0206923 auto
-// OFFSET: 0x008C1B40
 PassGauss4::PassGauss4(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend) : FFX::Pass(inputs, count, output, blend) {
     this->m_shaderIndex = FFX::SHADER_TEXCOORD::NORMALIZED_COORDS;
 
@@ -16,8 +14,6 @@ PassGauss4::PassGauss4(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxB
     g_theGxDevicePtr->ShaderCreate(this->m_shaders, GxSh_Pixel, "Shaders\\Pixel", "FFXGauss4", sizeof(this->m_shaders) / sizeof(this->m_shaders[0]));
 }
 
-// VERIFY: 1148e3de manual
-// OFFSET: [0x008C1BB0, 0x008C1BF0]
 PassGauss4::~PassGauss4() {
     for (uint32_t i = 0; i < sizeof(this->m_shaders) / sizeof(this->m_shaders[0]); i++) {
         if (this->m_shaders[i]) {
@@ -31,8 +27,6 @@ bool PassGauss4::Valid() {
     return (shader ? shader->Valid() : 0) != 0;
 }
 
-// VERIFY: e4ef82d7 manual
-// OFFSET: 0x008C1C20
 void PassGauss4::Execute() {
     C2Vector horizontal[4];
     horizontal[0].x = -2.5f;

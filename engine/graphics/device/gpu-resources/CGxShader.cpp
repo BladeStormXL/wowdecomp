@@ -2,12 +2,9 @@
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/gpu-resources/CGxShader.h"
 
-// INLINED
 CGxShader::CGxShader() : refCount(0), apiSpecific(nullptr), target(0), unused_0028(0), valid(0), loaded(0), unused_0034(0), patched(0) {
 }
 
-// VERIFY: 089de908 manual
-// OFFSET: 0x00689A50
 int32_t CGxShader::Valid() {
     if (!this->loaded) {
         g_theGxDevicePtr->IShaderCreate(this);
@@ -16,8 +13,6 @@ int32_t CGxShader::Valid() {
     return this->valid;
 }
 
-// VERIFY: 0031218a manual
-// OFFSET: 0x00689A70
 void CGxShader::Load(SFileImpl* file) {
     SFileReadFile(file, &this->unk_003C, 4, nullptr, nullptr, 0);
     SFileReadFile(file, &this->unk_0040, 4, nullptr, nullptr, 0);
@@ -33,7 +28,5 @@ void CGxShader::Load(SFileImpl* file) {
     SFileReadFile(file, padding, ((codeSize + 3) & ~3u) - codeSize, nullptr, nullptr, 0);
 }
 
-// VERIFY: 73c2698b auto
-// OFFSET: 0x00689B60
 CGxShader::~CGxShader() {
 }

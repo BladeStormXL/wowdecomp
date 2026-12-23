@@ -23,9 +23,9 @@ enum LIQUID_MATERIAL_ID : int32_t {
 
 class LiquidMaterialRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_lvf;
-    /* 0008 */ int32_t m_flags; // LIQUID_MATERIAL_FLAGS
+    int32_t m_id;
+    int32_t m_lvf;
+    int32_t m_flags; // LIQUID_MATERIAL_FLAGS
 
     LiquidMaterialRec();
     ~LiquidMaterialRec();

@@ -27,34 +27,24 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "third-party/divx-decoder/DivxDecoder.h"
 
-// STATIC: 0x00B2CD48
 int32_t CSimpleMovieFrame::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00DCE3D8
 int32_t CSimpleMovieFrame::s_objectType;
 
-// STATIC: 0x00B2CAEC
 const char* CSimpleMovieFrame::s_objectTypeName = "MovieFrame";
 
-// STATIC: 0x00DCE3DC
 CSimpleMovieFrame* CSimpleMovieFrame::s_currentMovieFrame;
 
-// STATIC: 0x00DCE3E0
 int32_t CSimpleMovieFrame::s_decoderCount;
 
-// STATIC: 0x00DCE3E4
 CDataAllocator CSimpleMovieFrame::s_simpleMovieHeap(sizeof(CSimpleMovieFrame), 5);
 
-// STATIC: 0x00A9E8B8
 static uint32_t s_textureCount[NUM_MOVIE_LAYOUTS] = { 6, 2, 3, 4, 6, 2 };
 
-// STATIC: 0x00A9E8D0
 static uint32_t s_frameWidth[NUM_MOVIE_LAYOUTS] = { 800, 1024, 800, 1024, 800, 1024 };
 
-// STATIC: 0x00A9E8E8
 static uint32_t s_frameHeight[NUM_MOVIE_LAYOUTS] = { 384, 512, 512, 576, 384, 512 };
 
-// STATIC: 0x00A9E900
 static MOVIETEXTURERECT s_textureRects[NUM_MOVIE_LAYOUTS][6] = {
     {
         { 0.0f, 0.64f, 0.11f, -0.33f },
@@ -106,7 +96,6 @@ static MOVIETEXTURERECT s_textureRects[NUM_MOVIE_LAYOUTS][6] = {
     },
 };
 
-// STATIC: 0x00A9EB40
 static MOVIETEXTUREINFO s_textureInfo[NUM_MOVIE_LAYOUTS][6] = {
     {
         { 512, 256, 0, 3200 },
@@ -158,7 +147,6 @@ static MOVIETEXTUREINFO s_textureInfo[NUM_MOVIE_LAYOUTS][6] = {
     },
 };
 
-// STATIC: 0x00A9ED80
 static MOVIEUPDATERECT s_updateRects[NUM_MOVIE_LAYOUTS][6] = {
     {
         { 0, 6, 512, 256 },
@@ -210,40 +198,32 @@ static MOVIEUPDATERECT s_updateRects[NUM_MOVIE_LAYOUTS][6] = {
     },
 };
 
-// STATIC: 0x00A9EFC0
 static uint32_t s_frameOffset[NUM_MOVIE_LAYOUTS] = { 0x4B00, 0x18000, 0x19000, 0, 0x10680, 0x26000 };
 
-// STATIC: 0x00A24188
 static uint16_t s_indices[4] = { 0, 1, 2, 3 };
 
-// VERIFY: 6f6bd4ac auto
-// OFFSET: 0x0095DB20
 static void MovieSoundFinished(SESound* sound, void* param) {
     if (!sound->IsPlaying() && param) {
         static_cast<CSimpleMovieFrame*>(param)->m_finished = 1;
     }
 }
 
-// VERIFY: c631b86b auto
-// OFFSET: 0x0095DB50
 static void MovieTextureUpdate(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     if (command == GxTex_Latch) {
         MOVIETEXTUREDATA* data = static_cast<MOVIETEXTUREDATA*>(userArg);
-        STORM_ASSERT(width == data->m_info->m_width); // 3.0: "w == data->data[0]"
-        STORM_ASSERT(height == data->m_info->m_height); // 3.0: "h == data->data[1]"
+        STORM_ASSERT(width == data->m_info->m_width);
+        STORM_ASSERT(height == data->m_info->m_height);
         texels = data->m_buffer + data->m_info->m_offset;
         texelStrideInBytes = data->m_info->m_stride;
     }
 }
 
-// INLINED
 void CSimpleMovieFrame::operator delete(void* ptr) {
     if (ptr) {
         CSimpleMovieFrame::s_simpleMovieHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// INLINED
 int32_t CSimpleMovieFrame::GetObjectType() {
     if (!CSimpleMovieFrame::s_objectType) {
         CSimpleMovieFrame::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -252,8 +232,6 @@ int32_t CSimpleMovieFrame::GetObjectType() {
     return CSimpleMovieFrame::s_objectType;
 }
 
-// VERIFY: 885d2767 auto
-// OFFSET: 0x0095DAE0
 void CSimpleMovieFrame::RunOnMovieShowSubtitleScript(const char* text) {
     if (this->m_onMovieShowSubtitle.m_luaRef) {
         lua_State* L = FrameScript_GetContext();
@@ -262,8 +240,6 @@ void CSimpleMovieFrame::RunOnMovieShowSubtitleScript(const char* text) {
     }
 }
 
-// VERIFY: e2201570 auto
-// OFFSET: 0x0095DB80
 FrameScript_Object::ScriptIx* CSimpleMovieFrame::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
     FrameScript_Object::ScriptIx* script = CSimpleFrame::GetScriptByName(name, data);
 
@@ -287,8 +263,6 @@ FrameScript_Object::ScriptIx* CSimpleMovieFrame::GetScriptByName(const char* nam
     return nullptr;
 }
 
-// VERIFY: 177022f6 auto
-// OFFSET: 0x0095DC10
 void CSimpleMovieFrame::GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) {
     FrameScript_Object::GetScriptTime(L, this->m_onMovieFinished, time, count);
     FrameScript_Object::GetScriptTime(L, this->m_onMovieShowSubtitle, time, count);
@@ -296,8 +270,6 @@ void CSimpleMovieFrame::GetScriptTime(lua_State* L, double* time, uint32_t* coun
     CSimpleFrame::GetScriptTime(L, time, count, recurse);
 }
 
-// VERIFY: be393b5d manual
-// OFFSET: 0x0095DC80
 int32_t CSimpleMovieFrame::ParseAVIFile(const char* fileName) {
     int32_t result = 0;
     SFileImpl* file = nullptr;
@@ -348,8 +320,8 @@ int32_t CSimpleMovieFrame::ParseAVIFile(const char* fileName) {
                 }
             }
 
-            STORM_ASSERT(hdrl_data); // 3.0: "hdrl_data"
-            STORM_ASSERT(idx1_data && idx1_size); // 3.0: "idx1_data && idx1_size"
+            STORM_ASSERT(hdrl_data);
+            STORM_ASSERT(idx1_data && idx1_size);
 
             int32_t streamIndex = 0;
             int32_t videoStream = -1;
@@ -439,8 +411,6 @@ int32_t CSimpleMovieFrame::ParseAVIFile(const char* fileName) {
     return result;
 }
 
-// VERIFY: db81495e manual
-// OFFSET: 0x0095E090
 void CSimpleMovieFrame::CloseVideo() {
     if (this->m_decoder) {
         UnInitializeDivxDecoder(this->m_decoder);
@@ -466,8 +436,6 @@ void CSimpleMovieFrame::CloseVideo() {
     }
 }
 
-// VERIFY: 8fc9b180 auto
-// OFFSET: 0x0095E130
 void CSimpleMovieFrame::AudioDeviceChanged_ShutDown() {
     if (CSimpleMovieFrame::s_currentMovieFrame) {
         CSimpleMovieFrame::s_currentMovieFrame->m_audioRestart = 1;
@@ -476,8 +444,6 @@ void CSimpleMovieFrame::AudioDeviceChanged_ShutDown() {
     }
 }
 
-// VERIFY: 7f50dcb6 manual
-// OFFSET: 0x0095E170
 void CSimpleMovieFrame::CloseAudio() {
     CSimpleMovieFrame::s_currentMovieFrame = nullptr;
     this->m_sound.Stop(1, -1.0f);
@@ -488,8 +454,6 @@ void CSimpleMovieFrame::CloseAudio() {
     }
 }
 
-// VERIFY: 90a9a30a manual
-// OFFSET: 0x0095E1C0
 bool CSimpleMovieFrame::DecodeFrame(bool render) {
     uint32_t size = *reinterpret_cast<uint32_t*>(this->m_videoPos);
     this->m_videoPos += 4;
@@ -515,8 +479,6 @@ bool CSimpleMovieFrame::DecodeFrame(bool render) {
     return true;
 }
 
-// VERIFY: df56a904 manual
-// OFFSET: 0x0095E350
 int32_t CSimpleMovieFrame::OpenVideo(const char* fileName) {
     int32_t result = 0;
 
@@ -585,8 +547,6 @@ int32_t CSimpleMovieFrame::OpenVideo(const char* fileName) {
     return result;
 }
 
-// VERIFY: 47b77bfc auto
-// OFFSET: 0x0095E600
 int32_t CSimpleMovieFrame::OpenAudio(const char* fileName, int32_t volume, uint32_t position) {
     CSimpleMovieFrame::s_currentMovieFrame = this;
 
@@ -612,8 +572,6 @@ int32_t CSimpleMovieFrame::OpenAudio(const char* fileName, int32_t volume, uint3
     return 1;
 }
 
-// VERIFY: 6961ca44 auto
-// OFFSET: 0x0095E6A0
 void CSimpleMovieFrame::AudioDeviceChanged_Restart() {
     if (CSimpleMovieFrame::s_currentMovieFrame && CSimpleMovieFrame::s_currentMovieFrame->m_audioRestart) {
         CSimpleMovieFrame::s_currentMovieFrame->OpenAudio(CSimpleMovieFrame::s_currentMovieFrame->m_filename, CSimpleMovieFrame::s_currentMovieFrame->m_volume, CSimpleMovieFrame::s_currentMovieFrame->m_elapsedMs);
@@ -621,8 +579,6 @@ void CSimpleMovieFrame::AudioDeviceChanged_Restart() {
     }
 }
 
-// VERIFY: 74016685 auto
-// OFFSET: 0x0095E6E0
 CSimpleMovieFrame::CSimpleMovieFrame(CSimpleFrame* parent) : CSimpleFrame(parent), m_isPlaying(0), m_finished(0), m_subtitlesEnabled(0), m_audioRestart(0), m_volume(100), m_decoder(0), m_frameBuffer(nullptr), m_videoData(nullptr), m_audioData(nullptr) {
     this->m_fps = 0.0f;
     this->m_size.x = 0;
@@ -634,32 +590,22 @@ CSimpleMovieFrame::CSimpleMovieFrame(CSimpleFrame* parent) : CSimpleFrame(parent
     }
 }
 
-// VERIFY: b35f404b auto
-// OFFSET: 0x0095E7D0
 const char* CSimpleMovieFrame::GetObjectTypeName() {
     return CSimpleMovieFrame::s_objectTypeName;
 }
 
-// VERIFY: 8e847d4e auto
-// OFFSET: 0x0095E7E0
 int32_t CSimpleMovieFrame::GetScriptMetaTable() {
     return CSimpleMovieFrame::s_metatable;
 }
 
-// VERIFY: e8219013 auto
-// OFFSET: 0x0095E800
 bool CSimpleMovieFrame::IsA(int32_t type) {
     return type == CSimpleMovieFrame::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 68c5960a auto
-// OFFSET: 0x0095E840
 bool CSimpleMovieFrame::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleMovieFrame::s_objectTypeName, STORM_MAX_STR) || CSimpleFrame::IsA(typeName);
 }
 
-// VERIFY: 9b40a6ef manual
-// OFFSET: 0x0095E880
 int32_t CSimpleMovieFrame::OpenCaptions(const char* fileName) {
     char path[260];
     SStrPrintf(path, sizeof(path), "%s.sbt", fileName);
@@ -707,8 +653,6 @@ int32_t CSimpleMovieFrame::OpenCaptions(const char* fileName) {
     return 1;
 }
 
-// VERIFY: 87eb9e47 manual
-// OFFSET: 0x0095EA90
 void CSimpleMovieFrame::CloseCaptions() {
     if (this->m_currentCaption >= 0) {
         if (this->m_onMovieHideSubtitle.m_luaRef) {
@@ -725,8 +669,6 @@ void CSimpleMovieFrame::CloseCaptions() {
     this->m_captions.Clear();
 }
 
-// VERIFY: 26d17828 auto
-// OFFSET: 0x0095EB30
 int32_t CSimpleMovieFrame::StartMovie(const char* fileName, int32_t volume) {
     if (!this->ParseAVIFile(fileName) || !this->OpenVideo(fileName)) {
         return 0;
@@ -740,8 +682,6 @@ int32_t CSimpleMovieFrame::StartMovie(const char* fileName, int32_t volume) {
     return 1;
 }
 
-// VERIFY: cd05ebab auto
-// OFFSET: 0x0095EBA0
 void CSimpleMovieFrame::StopMovie() {
     if (!this->m_isPlaying) {
         return;
@@ -758,8 +698,6 @@ void CSimpleMovieFrame::StopMovie() {
     }
 }
 
-// VERIFY: e507cb91 manual
-// OFFSET: 0x0095EBF0
 bool CSimpleMovieFrame::UpdateTiming() {
     int32_t playing = this->m_sound.IsPlaying();
 
@@ -845,8 +783,6 @@ bool CSimpleMovieFrame::UpdateTiming() {
     return true;
 }
 
-// VERIFY: f304956c auto
-// OFFSET: [0x0095E7F0, 0x0095EE40, 0x0095F310]
 CSimpleMovieFrame::~CSimpleMovieFrame() {
     if (this->m_isPlaying) {
         this->CloseVideo();
@@ -857,8 +793,6 @@ CSimpleMovieFrame::~CSimpleMovieFrame() {
     }
 }
 
-// VERIFY: 12d84d1a manual
-// OFFSET: 0x0095EED0
 void CSimpleMovieFrame::Render() {
     float aspect = CoordinateGetAspectCompensation();
 
@@ -884,10 +818,8 @@ void CSimpleMovieFrame::Render() {
     GxXformSetView(view);
     GxXformSetProjection(projection);
 
-    // STATIC: 0x00DCE418
     static C3Vector s_normal(0.0f, 0.0f, 1.0f);
 
-    // STATIC: 0x00DCE3F8
     static C2Vector s_texCoords[4] = { C2Vector(0.0f, 0.0f), C2Vector(1.0f, 0.0f), C2Vector(0.0f, 1.0f), C2Vector(1.0f, 1.0f) };
 
     g_theGxDevicePtr->RsPush();
@@ -917,8 +849,6 @@ void CSimpleMovieFrame::Render() {
     GxXformSetViewport(minX, maxX, minY, maxY, minZ, maxZ);
 }
 
-// VERIFY: 953adff9 auto
-// OFFSET: 0x0095F2E0
 void CSimpleMovieFrame::RenderMovie(void* param) {
     CSimpleMovieFrame* movieFrame = static_cast<CSimpleMovieFrame*>(param);
 
@@ -928,8 +858,6 @@ void CSimpleMovieFrame::RenderMovie(void* param) {
     }
 }
 
-// VERIFY: fa8ad1a0 auto
-// OFFSET: 0x0095F340
 void CSimpleMovieFrame::OnFrameRender(CRenderBatch* batch, uint32_t layer) {
     CSimpleFrame::OnFrameRender(batch, layer);
 

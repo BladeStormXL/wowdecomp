@@ -5,7 +5,7 @@
 #include "engine/storm/stpl.h"
 
 struct WNDREC : TSLinkedNode<WNDREC> {
-    /* 0008 */ HWND window;
+    HWND window;
 };
 
 #endif

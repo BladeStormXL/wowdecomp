@@ -8,14 +8,10 @@ WMOAreaTableRec::WMOAreaTableRec() {
 WMOAreaTableRec::~WMOAreaTableRec() {
 }
 
-// VERIFY: ec555e47 auto
-// OFFSET: 0x008BD8B0
 const char* WMOAreaTableRec::GetFilename() {
     return "DBFilesClient\\WMOAreaTable.dbc";
 }
 
-// VERIFY: 5dc2c161 auto
-// OFFSET: 0x008BD8C0
 bool WMOAreaTableRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempAreaName_langIndices[16];
     uint32_t tempAreaName_flag;

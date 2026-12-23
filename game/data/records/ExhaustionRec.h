@@ -21,13 +21,13 @@ enum EXHAUSTION_ID : int32_t {
 
 class ExhaustionRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_xp;
-    /* 0008 */ float m_factor;
-    /* 000C */ float m_outdoorHours;
-    /* 0010 */ float m_innHours;
-    /* 0014 */ const char* m_name;
-    /* 0018 */ float m_threshold;
+    int32_t m_id;
+    int32_t m_xp;
+    float m_factor;
+    float m_outdoorHours;
+    float m_innHours;
+    const char* m_name;
+    float m_threshold;
 
     ExhaustionRec();
     ~ExhaustionRec();

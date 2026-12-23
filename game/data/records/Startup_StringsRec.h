@@ -22,9 +22,9 @@ enum STARTUP_STRING_ID : int32_t {
 
 class Startup_StringsRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ const char* m_message;
+    int32_t m_id;
+    const char* m_name;
+    const char* m_message;
 
     Startup_StringsRec();
     ~Startup_StringsRec();

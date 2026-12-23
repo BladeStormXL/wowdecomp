@@ -10,19 +10,18 @@
 struct EvtThread;
 
 struct EvtThread : public TSLinkedNode<EvtThread> {
-    /* 0008 */ uint32_t m_threadSlot;
-    /* 000C */ uint32_t m_threadCount;
-    /* 0010 */ uint32_t m_weightTotal;
-    /* 0014 */ uint32_t m_weightAvg;
-    /* 0018 */ uint32_t m_contextCount;
-    /* 001C */ uint32_t m_rebalance;
-    /* 0020 */ SEvent m_wakeEvent;
-    /* 0024 */ EvtContextQueue m_contextQueue;
+    uint32_t m_threadSlot;
+    uint32_t m_threadCount;
+    uint32_t m_weightTotal;
+    uint32_t m_weightAvg;
+    uint32_t m_contextCount;
+    uint32_t m_rebalance;
+    SEvent m_wakeEvent;
+    EvtContextQueue m_contextQueue;
 
     EvtThread();
 };
 
-// INLINED
 inline EvtThread::EvtThread() : m_wakeEvent(0, 0) {
 }
 

@@ -9,10 +9,10 @@
 struct CGxString;
 
 struct SYSMESSAGE {
-    /* 0000 */ uint32_t m_time;
-    /* 0004 */ char m_text[256];
-    /* 0104 */ CGxString* m_string;
-    /* 0108 */ CImVector m_color;
+    uint32_t m_time;
+    char m_text[256];
+    CGxString* m_string;
+    CImVector m_color;
 };
 
 class WowSysMessageOutput {

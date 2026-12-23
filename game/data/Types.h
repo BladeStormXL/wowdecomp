@@ -58,12 +58,12 @@ class CAaBspNode {
     };
 
     // Axis values select x/y/z; Flag_NoChild is a child-index sentinel.
-    /* 0000 */ uint16_t flags;
-    /* 0002 */ uint16_t negChild;
-    /* 0004 */ uint16_t posChild;
-    /* 0006 */ uint16_t nFaces;
-    /* 0008 */ uint32_t faceStart;
-    /* 000C */ float planeDist;
+    uint16_t flags;
+    uint16_t negChild;
+    uint16_t posChild;
+    uint16_t nFaces;
+    uint32_t faceStart;
+    float planeDist;
 };
 
 #endif

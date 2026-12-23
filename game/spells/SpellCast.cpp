@@ -6,8 +6,6 @@
 #include "game/entities/movement/Movement_C.h"
 #include "game/entities/objects/WGUID.h"
 
-// VERIFY: 2ee73875 auto
-// OFFSET: 0x009AB770
 PendingSpellCastData::PendingSpellCastData() {
     this->m_castItem = WOWGUID{ 0 };
     this->unused_0010 = 0;
@@ -39,8 +37,6 @@ PendingSpellCastData::PendingSpellCastData() {
     this->m_glyphSlot = 0;
 }
 
-// VERIFY: 33b96970 manual
-// OFFSET: 0x009AB810
 C3Vector PendingSpellCastData::GetDestLocation() const {
     if (!this->m_destTarget.m_guid) {
         return this->m_destPos;
@@ -51,8 +47,6 @@ C3Vector PendingSpellCastData::GetDestLocation() const {
     return this->m_destPos * matrix;
 }
 
-// VERIFY: 42f238a6 auto
-// OFFSET: 0x009AB8B0
 void PendingSpellCastData::WriteTargetInfo(const PendingSpellCastData* data, CDataStore* msg) {
     msg->Put(data->m_targetFlags);
 
@@ -91,8 +85,6 @@ void PendingSpellCastData::WriteTargetInfo(const PendingSpellCastData* data, CDa
     }
 }
 
-// VERIFY: 8b44a52e manual
-// OFFSET: 0x009AB9C0
 void SpellGetCastTargets(PendingSpellCastData* data, CDataStore* msg) {
     msg->Get(data->m_targetFlags);
     SmartGUID guid;

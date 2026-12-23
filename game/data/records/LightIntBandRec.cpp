@@ -7,8 +7,6 @@ LightIntBandRec::LightIntBandRec() {
 LightIntBandRec::~LightIntBandRec() {
 }
 
-// VERIFY: bf18bcf3 auto
-// OFFSET: 0x008BE100
 const char* LightIntBandRec::GetFilename() {
     return "DBFilesClient\\LightIntBand.dbc";
 }

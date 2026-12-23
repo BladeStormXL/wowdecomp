@@ -3,7 +3,6 @@
 #include "engine/base/ObjectAlloc.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00B38CF0
 // Buffer heap sizes; names from the 12213 InternalFetchWrite assertion.
 static const uint32_t SMALL_BUFFER_SIZE = 0x300;
 static const uint32_t LARGE_BUFFER_SIZE = 0x4000;
@@ -11,31 +10,22 @@ static const uint32_t SUPER_BUFFER_SIZE = 0x40040;
 
 static WDataStoreHeap* s_smallBufferHeap;
 
-// STATIC: 0x00B38CF4
 static WDataStoreHeap* s_largeBufferHeap;
 
-// STATIC: 0x00B38CF8
 static WDataStoreHeap* s_superBufferHeap;
 
-// STATIC: 0x00B38CFC
 static bool s_initialized;
 
-// VERIFY: 4532c277 manual
-// OFFSET: 0x00403EC0
 WDataStore::WDataStore() {
     this->InternalInitialize(this->m_data, this->m_base, this->m_alloc);
 }
 
-// VERIFY: 439c74d3 manual
-// OFFSET: [0x00403F10, 0x00403F60]
 WDataStore::~WDataStore() {
     if (this->m_alloc != -1) {
         this->InternalDestroy(this->m_data, this->m_base, this->m_alloc);
     }
 }
 
-// VERIFY: a4003730 auto
-// OFFSET: 0x00465F50
 void WDataStore::InternalInitialize(uint8_t*& data, uint32_t& base, uint32_t& alloc) {
     this->m_bufferObj = nullptr;
     alloc = 0;
@@ -44,8 +34,6 @@ void WDataStore::InternalInitialize(uint8_t*& data, uint32_t& base, uint32_t& al
     this->m_chunkSize = 256;
 }
 
-// VERIFY: 192df1ac manual
-// OFFSET: 0x00465F80
 uint8_t* WDataStore::GetHeaderSpace(uint32_t bytes) {
     if (!this->m_bufferObj || bytes > sizeof(this->m_bufferObj->unk_0004)) {
         return nullptr;
@@ -54,13 +42,10 @@ uint8_t* WDataStore::GetHeaderSpace(uint32_t bytes) {
     return reinterpret_cast<uint8_t*>(this->m_bufferObj + 1) - bytes;
 }
 
-// VERIFY: 456591c0 auto
-// OFFSET: 0x00465FB0
 void WDataStoreHeap::Delete(WDATASTOREBUFFER* buffer) {
     ObjectFree(this->m_heapId, buffer->m_memHandle);
 }
 
-// OFFSET: 0x00466140
 void WDataStore::StaticDestroy() {
     delete s_smallBufferHeap;
     delete s_largeBufferHeap;
@@ -68,8 +53,6 @@ void WDataStore::StaticDestroy() {
     s_initialized = false;
 }
 
-// VERIFY: c0b008bd manual
-// OFFSET: 0x00466050
 void WDataStore::StaticInitialize() {
     if (s_initialized) {
         return;
@@ -81,8 +64,6 @@ void WDataStore::StaticInitialize() {
     s_initialized = true;
 }
 
-// VERIFY: 6f638a32 manual
-// OFFSET: 0x00466190
 void WDataStore::InternalDestroy(uint8_t*& data, uint32_t& base, uint32_t& alloc) {
     if (this->m_bufferObj) {
         if (alloc == SMALL_BUFFER_SIZE) {
@@ -104,8 +85,6 @@ void WDataStore::InternalDestroy(uint8_t*& data, uint32_t& base, uint32_t& alloc
     alloc = 0;
 }
 
-// VERIFY: fbc07a26 manual
-// OFFSET: 0x00466230
 void WDataStore::FreeBuffer(void* buffer, uint32_t size) {
     WDATASTOREBUFFER* header = static_cast<WDATASTOREBUFFER*>(buffer) - 1;
 
@@ -120,8 +99,6 @@ void WDataStore::FreeBuffer(void* buffer, uint32_t size) {
     }
 }
 
-// VERIFY: a9ab9cff manual
-// OFFSET: 0x004662B0
 WDATASTOREBUFFER* WDataStoreHeap::New() {
     uint32_t memHandle;
     WDATASTOREBUFFER* buffer = nullptr;
@@ -134,8 +111,6 @@ WDATASTOREBUFFER* WDataStoreHeap::New() {
     return nullptr;
 }
 
-// VERIFY: f375d837 manual
-// OFFSET: 0x004662F0
 int32_t WDataStore::InternalFetchWrite(uint32_t pos, uint32_t bytes, uint8_t*& data, uint32_t& base, uint32_t& alloc, const char* fileName, int32_t lineNumber) {
     if (!s_initialized) {
         WDataStore::StaticInitialize();
@@ -215,8 +190,6 @@ int32_t WDataStore::InternalFetchWrite(uint32_t pos, uint32_t bytes, uint8_t*& d
     return 1;
 }
 
-// VERIFY: 507026fb manual
-// OFFSET: 0x00466510
 void* WDataStore::AllocBuffer(uint32_t size) {
     if (size <= SMALL_BUFFER_SIZE) {
         return s_smallBufferHeap->New() + 1;

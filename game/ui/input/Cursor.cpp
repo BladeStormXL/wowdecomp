@@ -20,7 +20,6 @@ enum CURSORITEMTYPE : uint32_t {
     // NUM_CURSOR_ITEM_TYPES = 4,
 };
 
-// STATIC: 0x00AD2808
 static const char* s_cursorNames[NUM_CURSOR_IMAGES] = {
     nullptr,
     "Point",
@@ -78,35 +77,24 @@ static const char* s_cursorNames[NUM_CURSOR_IMAGES] = {
     nullptr,
 };
 
-// STATIC: 0x00C25CD0
 static char s_cursorFile[260];
 
-// STATIC: 0x00C25DD4
 static uint32_t s_cursorItemMipsHeight;
 
-// STATIC: 0x00C25DD8
 static uint32_t s_cursorItemMipsWidth;
 
-// STATIC: 0x00C25DDC
 static MipBits* s_cursorItemMips;
 
-// STATIC: 0x00C25DE0
 static CURSORITEMTYPE s_cursorItemType;
 
-// STATIC: 0x00C25DE4
 static CURSORMODE s_cursorResetMode;
 
-// STATIC: 0x00C25DE8
 static uint32_t s_cursorItem[1024];
 
-// STATIC: 0x00C26DE8
 static CURSORMODE s_cursorMode;
 
-// STATIC: 0x00C26DF0
 static uint32_t s_cursorImages[NUM_CURSOR_IMAGES][1024];
 
-// VERIFY: dd7c01bd auto
-// OFFSET: 0x006167E0
 void CursorDropItem() {
     if (s_cursorItemType) {
         s_cursorItemType = CURSOR_EMPTY;
@@ -114,20 +102,14 @@ void CursorDropItem() {
     }
 }
 
-// VERIFY: be139389 auto
-// OFFSET: 0x00616260
 CURSORMODE CursorGetResetMode() {
     return s_cursorResetMode;
 }
 
-// VERIFY: 2ca86d65 auto
-// OFFSET: 0x00616270
 void CursorSetResetMode(CURSORMODE mode) {
     s_cursorResetMode = mode;
 }
 
-// VERIFY: 510ad1f1 manual
-// OFFSET: 0x006160B0
 int32_t CopyCursorImage(uint32_t* image, MipBits* mipImages, uint32_t width, uint32_t height) {
     if (mipImages) {
         if (width == 32) {
@@ -162,8 +144,6 @@ int32_t CopyCursorImage(uint32_t* image, MipBits* mipImages, uint32_t width, uin
     return 0;
 }
 
-// VERIFY: ffd92c97 manual
-// OFFSET: 0x006162C0
 void UpdateCursor() {
     uint32_t* pixels = g_theGxDevicePtr->CursorLock();
 
@@ -188,8 +168,6 @@ void UpdateCursor() {
     g_theGxDevicePtr->CursorUnlock(0, 0);
 }
 
-// VERIFY: 448b2353 auto
-// OFFSET: 0x006163B0
 void CursorInitialize() {
     s_cursorMode = POINT_CURSOR;
     s_cursorResetMode = POINT_CURSOR;
@@ -226,8 +204,6 @@ void CursorInitialize() {
     UpdateCursor();
 }
 
-// VERIFY: 80dc5ddb auto
-// OFFSET: 0x00616280
 CURSORMODE CursorGetModeFromName(const char* name) {
     for (uint32_t i = POINT_CURSOR; i < NUM_CURSOR_MODES; i++) {
         if (!SStrCmpI(name, s_cursorNames[i], STORM_MAX_STR)) {
@@ -238,8 +214,6 @@ CURSORMODE CursorGetModeFromName(const char* name) {
     return NO_CURSOR;
 }
 
-// VERIFY: c3ebf462 auto
-// OFFSET: 0x00616800
 void CursorSetMode(CURSORMODE mode) {
     if (mode != NUM_CURSOR_MODES && s_cursorMode != mode) {
         s_cursorMode = mode;
@@ -248,8 +222,6 @@ void CursorSetMode(CURSORMODE mode) {
     }
 }
 
-// VERIFY: de091fd1 auto
-// OFFSET: 0x00616720
 void CursorGrabVirtualItem(int32_t displayId) {
     if (s_cursorItemMips) {
         TextureFreeMippedImg(s_cursorItemMips);
@@ -276,8 +248,6 @@ void CursorGrabVirtualItem(int32_t displayId) {
     CursorReleaseItemMips();
 }
 
-// VERIFY: ed01e032 manual
-// OFFSET: 0x00616830
 int32_t CursorSetFromName(const char* name) {
     int32_t result = !SStrCmpI(s_cursorFile, name, STORM_MAX_STR);
     BOOL changed = !result || s_cursorMode != NUM_CURSOR_MODES;
@@ -310,8 +280,6 @@ int32_t CursorSetFromName(const char* name) {
     return result;
 }
 
-// VERIFY: 0107efc6 auto
-// OFFSET: 0x00616920
 void CursorResetMode() {
     if (s_cursorResetMode != NUM_CURSOR_MODES && s_cursorMode != s_cursorResetMode) {
         s_cursorMode = s_cursorResetMode;
@@ -320,8 +288,6 @@ void CursorResetMode() {
     }
 }
 
-// VERIFY: 27d3e602 manual
-// OFFSET: 0x006164B0
 void CursorReleaseItemMips() {
     MipBits* mips = s_cursorItemMips;
 
@@ -342,8 +308,6 @@ void CursorReleaseItemMips() {
     UpdateCursor();
 }
 
-// VERIFY: b444a3d5 manual
-// OFFSET: 0x00616630
 void CursorSetHeldItem(WOWGUID item) {
     if (s_cursorItemMips) {
         TextureFreeMippedImg(s_cursorItemMips);
@@ -373,8 +337,6 @@ void CursorSetHeldItem(WOWGUID item) {
     CursorReleaseItemMips();
 }
 
-// VERIFY: 22c5ea5f auto
-// OFFSET: 0x00616510
 void CursorGrabMoney(uint32_t amount) {
     if (s_cursorItemMips) {
         TextureFreeMippedImg(s_cursorItemMips);
@@ -391,8 +353,6 @@ void CursorGrabMoney(uint32_t amount) {
     CursorReleaseItemMips();
 }
 
-// VERIFY: 9fa05f0a auto
-// OFFSET: 0x006165B0
 void CursorGrabSpell(const char* texture) {
     if (s_cursorItemMips) {
         TextureFreeMippedImg(s_cursorItemMips);
@@ -410,8 +370,6 @@ void CursorGrabSpell(const char* texture) {
     CursorReleaseItemMips();
 }
 
-// VERIFY: 10223bc1 auto
-// OFFSET: 0x00616220
 void CursorDestroy() {
     if (!s_cursorItemMips) {
         return;

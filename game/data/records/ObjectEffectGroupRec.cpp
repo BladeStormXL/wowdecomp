@@ -7,8 +7,6 @@ ObjectEffectGroupRec::ObjectEffectGroupRec() {
 ObjectEffectGroupRec::~ObjectEffectGroupRec() {
 }
 
-// VERIFY: 2bce8cb4 auto
-// OFFSET: 0x008BD6F0
 const char* ObjectEffectGroupRec::GetFilename() {
     return "DBFilesClient\\ObjectEffectGroup.dbc";
 }

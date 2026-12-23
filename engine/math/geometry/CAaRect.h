@@ -6,10 +6,10 @@
 
 class CAaRect {
     public:
-    /* 0000 */ float minX;
-    /* 0004 */ float minY;
-    /* 0008 */ float maxX;
-    /* 000C */ float maxY;
+    float minX;
+    float minY;
+    float maxX;
+    float maxY;
 };
 
 #endif

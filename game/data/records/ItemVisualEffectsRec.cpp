@@ -7,8 +7,6 @@ ItemVisualEffectsRec::ItemVisualEffectsRec() {
 ItemVisualEffectsRec::~ItemVisualEffectsRec() {
 }
 
-// VERIFY: dd60d961 auto
-// OFFSET: 0x008B1930
 const char* ItemVisualEffectsRec::GetFilename() {
     return "DBFilesClient\\ItemVisualEffects.dbc";
 }

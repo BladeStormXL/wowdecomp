@@ -35,7 +35,7 @@ constexpr uint64_t WOWGUID_TYPE_UNKNOWN_1FD = 0x1FD0000000000000ull;
 constexpr uint64_t WOWGUID_TYPE_GUILD = 0x1FF0000000000000ull;
 
 struct WOWGUID {
-    /* 0000 */ uint64_t m_guid;
+    uint64_t m_guid;
 
     explicit operator bool() const {
         return this->m_guid != 0;

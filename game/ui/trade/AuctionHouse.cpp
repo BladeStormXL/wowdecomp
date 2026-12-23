@@ -30,143 +30,98 @@
 #include "game/network/Types.h"
 
 struct AuctionFindItemsParam {
-    /* 0000 */ int32_t m_itemId;
-    /* 0004 */ uint32_t m_total;
-    /* 0008 */ uint32_t m_wanted;
-    /* 000C */ bool m_collect;
+    int32_t m_itemId;
+    uint32_t m_total;
+    uint32_t m_wanted;
+    bool m_collect;
 };
 
-// STATIC: 0x00A394BC
 static const CGAuctionHouse::RUN_TIME s_depositRunTimes[CGAuctionHouse::RUN_TIME::NUM_RUN_TIMES] = { CGAuctionHouse::RUN_TIME::RUN_TIME_SHORT, CGAuctionHouse::RUN_TIME::RUN_TIME_DEFAULT, CGAuctionHouse::RUN_TIME::RUN_TIME_LONG };
 
-// STATIC: 0x00C0E740
 uint32_t CGAuctionHouse::m_multisellRemaining;
 
-// STATIC: 0x00C0E748
 WOWGUID CGAuctionHouse::m_multisellAuctioneer;
 
-// STATIC: 0x00C0E750
 uint32_t CGAuctionHouse::m_multisellBid;
 
-// STATIC: 0x00C0E754
 uint32_t CGAuctionHouse::m_multisellBuyout;
 
-// STATIC: 0x00C0E758
 CGAuctionHouse::RUN_TIME CGAuctionHouse::m_multisellDuration;
 
-// STATIC: 0x00C0E75C
 uint32_t CGAuctionHouse::m_multisellStackSize;
 
-// STATIC: 0x00C0E760
 uint32_t CGAuctionHouse::m_multisellTotal;
 
-// STATIC: 0x00C0E764
 uint32_t CGAuctionHouse::m_numSellItems;
 
-// STATIC: 0x00C0E768
 AuctionSellItem CGAuctionHouse::m_sellItems[CGAuctionHouse::MAX_SELL_ITEMS];
 
-// STATIC: 0x00C0F434
 int32_t CGAuctionHouse::m_havePendingSell;
 
-// STATIC: 0x00C0F3F5
 uint8_t CGAuctionHouse::m_auctionsTabShowing;
 
-// STATIC: 0x00C0F3F0
 int32_t CGAuctionHouse::m_auctionHouseID;
 
-// STATIC: 0x00C0F3E8
 WOWGUID CGAuctionHouse::m_auctioneer;
 
-// STATIC: 0x00C0F408
 uint32_t CGAuctionHouse::m_numTotalItems;
 
-// STATIC: 0x00C0F410
 uint32_t CGAuctionHouse::m_numTotalBid;
 
-// STATIC: 0x00C0F440
 TSGrowableArray<AuctionItemInfo> CGAuctionHouse::m_browseList;
 
-// STATIC: 0x00C0F450
 TSGrowableArray<AuctionItemInfo> CGAuctionHouse::m_ownerList;
 
-// STATIC: 0x00C0F460
 TSGrowableArray<AuctionItemInfo> CGAuctionHouse::m_bidderList;
 
-// STATIC: 0x00ACF628
 int32_t CGAuctionHouse::m_desiredDelayTime = CGAuctionHouse::DEFAULT_QUERY_DELAY_MS;
 
-// STATIC: 0x00ACF62C
 int32_t CGAuctionHouse::m_selectedBrowseItem = -1;
 
-// STATIC: 0x00ACF630
 int32_t CGAuctionHouse::m_selectedOwnedItem = -1;
 
-// STATIC: 0x00ACF634
 int32_t CGAuctionHouse::m_selectedBidItem = -1;
 
-// STATIC: 0x00C0E728
 uint32_t CGAuctionHouse::m_lastQueryTime[CGAuctionHouse::LIST_TYPE::NUM_LIST_TYPES];
 
-// STATIC: 0x00C0E734
 int32_t CGAuctionHouse::m_queryPending[CGAuctionHouse::LIST_TYPE::NUM_LIST_TYPES];
 
-// STATIC: 0x00C0F3F4
 uint8_t CGAuctionHouse::m_sellItemSlot;
 
-// STATIC: 0x00C0F3F8
 WOWGUID CGAuctionHouse::m_sellItem;
 
-// STATIC: 0x00C0F400
 WOWGUID CGAuctionHouse::m_sellItemContainer;
 
-// STATIC: 0x00C0F40C
 uint32_t CGAuctionHouse::m_numTotalOwned;
 
-// STATIC: 0x00C0F41C
 int32_t CGAuctionHouse::m_canGetOwnerList;
 
-// STATIC: 0x00C0F420
 int32_t CGAuctionHouse::m_canGetBidderList;
 
-// STATIC: 0x00C0F424
 int32_t CGAuctionHouse::m_pendingBrowseItems;
 
-// STATIC: 0x00C0F428
 int32_t CGAuctionHouse::m_pendingOwnedItems;
 
-// STATIC: 0x00C0F42C
 int32_t CGAuctionHouse::m_pendingSoldItems;
 
-// STATIC: 0x00C0F430
 int32_t CGAuctionHouse::m_pendingBidItems;
 
-// STATIC: 0x00C0F438
 int32_t CGAuctionHouse::m_lastBidderPage;
 
-// STATIC: 0x00C0F43C
 uint32_t CGAuctionHouse::m_lastBidAmount;
 
-// STATIC: 0x00C0E578
 AuctionSortCriteria CGAuctionHouse::m_bidSortCriteria[CGAuctionHouse::MAX_SORT_CRITERIA];
 
-// STATIC: 0x00C0E608
 AuctionSortCriteria CGAuctionHouse::m_ownedSortCriteria[CGAuctionHouse::MAX_SORT_CRITERIA];
 
-// STATIC: 0x00C0E698
 AuctionSortCriteria CGAuctionHouse::m_listSortCriteria[CGAuctionHouse::MAX_SORT_CRITERIA];
 
-// STATIC: 0x00C0F414
 int32_t CGAuctionHouse::m_numOutbidItems;
 
-// STATIC: 0x00C0F418
 uint32_t CGAuctionHouse::m_lastGetAllTime;
 
-// STATIC: 0x00C0F470
 TSGrowableArray<OutbidItemInfo*> CGAuctionHouse::m_outbidItems;
 
-// VERIFY: de3c2741 manual
-// OFFSET: 0x0059B280
 AuctionItemInfo* GetListAuction(uint32_t index) {
     if (index >= CGAuctionHouse::m_browseList.m_count) {
         return nullptr;
@@ -175,8 +130,6 @@ AuctionItemInfo* GetListAuction(uint32_t index) {
     return &CGAuctionHouse::m_browseList.m_data[index];
 }
 
-// VERIFY: 0061e252 manual
-// OFFSET: 0x0059B2A0
 AuctionItemInfo* GetOwnerAuction(uint32_t index) {
     if (index >= CGAuctionHouse::m_ownerList.m_count) {
         return nullptr;
@@ -185,8 +138,6 @@ AuctionItemInfo* GetOwnerAuction(uint32_t index) {
     return &CGAuctionHouse::m_ownerList.m_data[index];
 }
 
-// VERIFY: 3bbf2e96 manual
-// OFFSET: 0x0059B2C0
 AuctionItemInfo* GetBidderAuction(uint32_t index) {
     if (index >= CGAuctionHouse::m_bidderList.m_count) {
         return nullptr;
@@ -195,8 +146,6 @@ AuctionItemInfo* GetBidderAuction(uint32_t index) {
     return &CGAuctionHouse::m_bidderList.m_data[index];
 }
 
-// VERIFY: 1c82549b auto
-// OFFSET: 0x0059DFB0
 void CGAuctionHouse::EnterWorld() {
     if (CGAuctionHouse::m_sellItem) {
         CGGameUI::UnlockItem(CGAuctionHouse::m_sellItem);
@@ -231,24 +180,18 @@ void CGAuctionHouse::EnterWorld() {
     CGAuctionHouse::m_selectedBidItem = -1;
 }
 
-// VERIFY: d859c970 auto
-// OFFSET: 0x0059A280
 void CGAuctionHouse::SetSellItem(WOWGUID item, WOWGUID container, uint8_t slot) {
     CGAuctionHouse::m_sellItem = item;
     CGAuctionHouse::m_sellItemContainer = container;
     CGAuctionHouse::m_sellItemSlot = slot;
 }
 
-// VERIFY: ece8da77 auto
-// OFFSET: 0x0059A2B0
 void CGAuctionHouse::GetSellItem(WOWGUID* item, WOWGUID* container, uint8_t* slot) {
     *item = CGAuctionHouse::m_sellItem;
     *container = CGAuctionHouse::m_sellItemContainer;
     *slot = CGAuctionHouse::m_sellItemSlot;
 }
 
-// VERIFY: dc362496 manual
-// OFFSET: 0x0059A2F0
 bool CGAuctionHouse::CanSendQuery(int32_t type) {
     if (type >= CGAuctionHouse::LIST_TYPE::NUM_LIST_TYPES || CGAuctionHouse::m_queryPending[type] > 0) {
         return false;
@@ -257,52 +200,38 @@ bool CGAuctionHouse::CanSendQuery(int32_t type) {
     return !CGAuctionHouse::m_lastQueryTime[type] || static_cast<int32_t>(OsGetAsyncTimeMs() - CGAuctionHouse::m_lastQueryTime[type] - CGAuctionHouse::m_desiredDelayTime) >= 0;
 }
 
-// VERIFY: 82557b75 manual
-// OFFSET: 0x0059A340
 AuctionSortCriteria* CGAuctionHouse::GetBrowseSortCriteria(uint32_t index) {
     return index < CGAuctionHouse::MAX_SORT_CRITERIA ? &CGAuctionHouse::m_listSortCriteria[index] : nullptr;
 }
 
-// VERIFY: 68838e6e manual
-// OFFSET: 0x0059A360
 AuctionSortCriteria* CGAuctionHouse::GetBidSortCriteria(uint32_t index) {
     return index < CGAuctionHouse::MAX_SORT_CRITERIA ? &CGAuctionHouse::m_bidSortCriteria[index] : nullptr;
 }
 
-// VERIFY: 8a8f2619 auto
-// OFFSET: 0x0059A380
 void Signal_EVENT_AUCTION_ITEM_LIST_UPDATE(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         FrameScript_SignalEvent(SCRIPT_EVENT_AUCTION_ITEM_LIST_UPDATE, nullptr);
     }
 }
 
-// VERIFY: 9651bd90 auto
-// OFFSET: 0x0059A3A0
 void Signal_EVENT_AUCTION_OWNED_LIST_UPDATE(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         FrameScript_SignalEvent(SCRIPT_EVENT_AUCTION_OWNED_LIST_UPDATE, nullptr);
     }
 }
 
-// VERIFY: 43469796 auto
-// OFFSET: 0x0059A3C0
 void Signal_EVENT_AUCTION_BIDDER_LIST_UPDATE(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         FrameScript_SignalEvent(SCRIPT_EVENT_AUCTION_BIDDER_LIST_UPDATE, nullptr);
     }
 }
 
-// VERIFY: b21805db auto
-// OFFSET: 0x0059A3E0
 void AuctionSellItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         FrameScript_SignalEvent(SCRIPT_EVENT_NEW_AUCTION_UPDATE, nullptr);
     }
 }
 
-// VERIFY: fa1bd128 manual
-// OFFSET: 0x0059A400
 static void AucNotifyCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     AuctionNotifyInfo* info = static_cast<AuctionNotifyInfo*>(param);
 
@@ -315,8 +244,6 @@ static void AucNotifyCallback(int32_t id, const WOWGUID& guid, void* param, bool
     delete info;
 }
 
-// VERIFY: 944a7872 manual
-// OFFSET: 0x0059A4A0
 static int32_t ParseAuctionMailSubject(const char* subject, uint32_t* itemId, uint32_t* randomPropertyId, uint32_t* action, uint32_t* auctionId) {
     *itemId = 0;
     *randomPropertyId = 0;
@@ -357,8 +284,6 @@ static int32_t ParseAuctionMailSubject(const char* subject, uint32_t* itemId, ui
     return fields + 1;
 }
 
-// VERIFY: dd44ff0f auto
-// OFFSET: 0x0059A560
 void CGAuctionHouse::ClearSellItem() {
     if (CGAuctionHouse::m_sellItem) {
         CGGameUI::UnlockItem(CGAuctionHouse::m_sellItem);
@@ -369,16 +294,12 @@ void CGAuctionHouse::ClearSellItem() {
     }
 }
 
-// VERIFY: 1e8210f6 auto
-// OFFSET: 0x0059A5B0
 void CGAuctionHouse::ClearBrowseSortCriteria() {
     for (uint32_t i = 0; i < CGAuctionHouse::MAX_SORT_CRITERIA; i++) {
         CGAuctionHouse::m_listSortCriteria[i].m_valid = 0;
     }
 }
 
-// VERIFY: cb1e4eed manual
-// OFFSET: 0x0059A5E0
 void CGAuctionHouse::SetBrowseSortCriteria(int32_t column, bool reverse) {
     uint32_t index = 0;
 
@@ -399,16 +320,12 @@ void CGAuctionHouse::SetBrowseSortCriteria(int32_t column, bool reverse) {
     CGAuctionHouse::m_listSortCriteria[0].m_valid = 1;
 }
 
-// VERIFY: c8c4b7b4 auto
-// OFFSET: 0x0059A660
 void CGAuctionHouse::ClearOwnedSortCriteria() {
     for (uint32_t i = 0; i < CGAuctionHouse::MAX_SORT_CRITERIA; i++) {
         CGAuctionHouse::m_ownedSortCriteria[i].m_valid = 0;
     }
 }
 
-// VERIFY: 33383a3f manual
-// OFFSET: 0x0059A690
 void CGAuctionHouse::SetOwnedSortCriteria(int32_t column, bool reverse) {
     uint32_t index = 0;
 
@@ -429,16 +346,12 @@ void CGAuctionHouse::SetOwnedSortCriteria(int32_t column, bool reverse) {
     CGAuctionHouse::m_ownedSortCriteria[0].m_valid = 1;
 }
 
-// VERIFY: 7719865d auto
-// OFFSET: 0x0059A710
 void CGAuctionHouse::ClearBidSortCriteria() {
     for (uint32_t i = 0; i < CGAuctionHouse::MAX_SORT_CRITERIA; i++) {
         CGAuctionHouse::m_bidSortCriteria[i].m_valid = 0;
     }
 }
 
-// VERIFY: dcb842e3 manual
-// OFFSET: 0x0059A740
 void CGAuctionHouse::SetBidSortCriteria(int32_t column, bool reverse) {
     uint32_t index = 0;
 
@@ -459,8 +372,6 @@ void CGAuctionHouse::SetBidSortCriteria(int32_t column, bool reverse) {
     CGAuctionHouse::m_bidSortCriteria[0].m_valid = 1;
 }
 
-// VERIFY: 2152aa2c auto
-// OFFSET: 0x0059A7C0
 const char* CGAuctionHouse::SortTypeToName(int32_t column) {
     switch (column) {
         case AuctionSortCriteria::COLUMN::LEVEL:
@@ -501,8 +412,6 @@ const char* CGAuctionHouse::SortTypeToName(int32_t column) {
     }
 }
 
-// VERIFY: 19c49428 auto
-// OFFSET: 0x0059A850
 bool AuctionSortToColumnIndex(const char* name, AuctionSortCriteria::COLUMN* column) {
     if (!SStrCmpI(name, "quality", STORM_MAX_STR)) {
         *column = AuctionSortCriteria::COLUMN::QUALITY;
@@ -562,8 +471,6 @@ bool AuctionSortToColumnIndex(const char* name, AuctionSortCriteria::COLUMN* col
     return false;
 }
 
-// VERIFY: f11c9771 auto
-// OFFSET: 0x0059A9D0
 bool CGAuctionHouse::TableNameToType(const char* name, CGAuctionHouse::LIST_TYPE* type) {
     if (!SStrCmpI(name, "list", STORM_MAX_STR)) {
         *type = CGAuctionHouse::LIST_TYPE::BROWSE_LIST;
@@ -583,8 +490,6 @@ bool CGAuctionHouse::TableNameToType(const char* name, CGAuctionHouse::LIST_TYPE
     return false;
 }
 
-// VERIFY: 7e97e9c2 manual
-// OFFSET: 0x0059AA50
 bool CGAuctionHouse::IsItemForSell(WOWGUID item) {
     if (!CGAuctionHouse::m_havePendingSell) {
         return false;
@@ -599,24 +504,18 @@ bool CGAuctionHouse::IsItemForSell(WOWGUID item) {
     return false;
 }
 
-// VERIFY: 46ea6541 auto
-// OFFSET: 0x0059AAA0
 void CGAuctionHouse::LockAllSellItems() {
     for (uint32_t i = 0; i < CGAuctionHouse::m_numSellItems; i++) {
         CGGameUI::LockItem(CGAuctionHouse::m_sellItems[i].m_guid);
     }
 }
 
-// VERIFY: 97e0b16f auto
-// OFFSET: 0x0059AAE0
 void CGAuctionHouse::UnlockAllSellItems() {
     for (uint32_t i = 0; i < CGAuctionHouse::m_numSellItems; i++) {
         CGGameUI::UnlockItem(CGAuctionHouse::m_sellItems[i].m_guid);
     }
 }
 
-// VERIFY: 675ef94f manual
-// OFFSET: 0x0059AB20
 void CGAuctionHouse::OnMultisellFailure(bool silent) {
     CGAuctionHouse::m_havePendingSell = 0;
     CGAuctionHouse::UnlockAllSellItems();
@@ -627,8 +526,6 @@ void CGAuctionHouse::OnMultisellFailure(bool silent) {
     }
 }
 
-// VERIFY: 48084941 manual
-// OFFSET: 0x0059B2E0
 void CGAuctionHouse::SetSelectedBrowseItem(uint32_t index) {
     if (index >= CGAuctionHouse::m_browseList.Count()) {
         CGAuctionHouse::m_selectedBrowseItem = -1;
@@ -637,8 +534,6 @@ void CGAuctionHouse::SetSelectedBrowseItem(uint32_t index) {
     }
 }
 
-// VERIFY: 12498d60 manual
-// OFFSET: 0x0059B320
 void CGAuctionHouse::SetSelectedOwnedItem(uint32_t index) {
     if (index >= CGAuctionHouse::m_ownerList.Count()) {
         CGAuctionHouse::m_selectedOwnedItem = -1;
@@ -647,8 +542,6 @@ void CGAuctionHouse::SetSelectedOwnedItem(uint32_t index) {
     }
 }
 
-// VERIFY: 34a62e17 manual
-// OFFSET: 0x0059B360
 void CGAuctionHouse::SetSelectedBidItem(uint32_t index) {
     if (index >= CGAuctionHouse::m_bidderList.Count()) {
         CGAuctionHouse::m_selectedBidItem = -1;
@@ -657,8 +550,6 @@ void CGAuctionHouse::SetSelectedBidItem(uint32_t index) {
     }
 }
 
-// VERIFY: a196d1d9 manual
-// OFFSET: 0x0059B3A0
 int32_t CGAuctionHouse::GetSelectedBrowseIndex() {
     if (CGAuctionHouse::m_selectedBrowseItem < 0) {
         return -1;
@@ -673,8 +564,6 @@ int32_t CGAuctionHouse::GetSelectedBrowseIndex() {
     return -1;
 }
 
-// VERIFY: 8ecf791e manual
-// OFFSET: 0x0059B3E0
 int32_t CGAuctionHouse::GetSelectedOwnedIndex() {
     if (CGAuctionHouse::m_selectedOwnedItem < 0) {
         return -1;
@@ -689,8 +578,6 @@ int32_t CGAuctionHouse::GetSelectedOwnedIndex() {
     return -1;
 }
 
-// VERIFY: 6c009016 manual
-// OFFSET: 0x0059B420
 int32_t CGAuctionHouse::GetSelectedBidIndex() {
     if (CGAuctionHouse::m_selectedBidItem < 0) {
         return -1;
@@ -705,8 +592,6 @@ int32_t CGAuctionHouse::GetSelectedBidIndex() {
     return -1;
 }
 
-// VERIFY: cad54c03 manual
-// OFFSET: 0x0059B460
 static int32_t CheckSortCriteria(AuctionSortCriteria::COLUMN column, const AuctionItemInfo* a, const AuctionItemInfo* b) {
     switch (column) {
         case AuctionSortCriteria::COLUMN::LEVEL: {
@@ -881,8 +766,6 @@ static int32_t CheckSortCriteria(AuctionSortCriteria::COLUMN column, const Aucti
     }
 }
 
-// VERIFY: a6bde7a8 manual
-// OFFSET: 0x0059B890
 int32_t AuctionListComparer(const void* a, const void* b) {
     for (uint32_t i = 0; i < CGAuctionHouse::MAX_SORT_CRITERIA; i++) {
         int32_t result = CheckSortCriteria(CGAuctionHouse::m_listSortCriteria[i].m_column, static_cast<const AuctionItemInfo*>(a), static_cast<const AuctionItemInfo*>(b));
@@ -895,8 +778,6 @@ int32_t AuctionListComparer(const void* a, const void* b) {
     return 0;
 }
 
-// VERIFY: 8d1b1c27 manual
-// OFFSET: 0x0059B8E0
 int32_t CompareFunction(const void* a, const void* b) {
     for (uint32_t i = 0; i < CGAuctionHouse::MAX_SORT_CRITERIA; i++) {
         int32_t result = CheckSortCriteria(CGAuctionHouse::m_ownedSortCriteria[i].m_column, static_cast<const AuctionItemInfo*>(a), static_cast<const AuctionItemInfo*>(b));
@@ -909,8 +790,6 @@ int32_t CompareFunction(const void* a, const void* b) {
     return 0;
 }
 
-// VERIFY: 7f1b65b0 manual
-// OFFSET: 0x0059B930
 int32_t AuctionBidderListComparer(const void* a, const void* b) {
     for (uint32_t i = 0; i < CGAuctionHouse::MAX_SORT_CRITERIA; i++) {
         int32_t result = CheckSortCriteria(CGAuctionHouse::m_bidSortCriteria[i].m_column, static_cast<const AuctionItemInfo*>(a), static_cast<const AuctionItemInfo*>(b));
@@ -923,22 +802,16 @@ int32_t AuctionBidderListComparer(const void* a, const void* b) {
     return 0;
 }
 
-// VERIFY: 27279a9d auto
-// OFFSET: 0x0059B980
 void CGAuctionHouse::ApplyBrowseSort() {
     qsort(CGAuctionHouse::m_browseList.m_data, CGAuctionHouse::m_browseList.Count(), sizeof(AuctionItemInfo), AuctionListComparer);
     FrameScript_SignalEvent(SCRIPT_EVENT_AUCTION_ITEM_LIST_UPDATE, nullptr);
 }
 
-// VERIFY: bf9a3158 auto
-// OFFSET: 0x0059B9E0
 void CGAuctionHouse::ApplyBidderSort() {
     qsort(CGAuctionHouse::m_bidderList.m_data, CGAuctionHouse::m_bidderList.Count(), sizeof(AuctionItemInfo), AuctionBidderListComparer);
     FrameScript_SignalEvent(SCRIPT_EVENT_AUCTION_BIDDER_LIST_UPDATE, nullptr);
 }
 
-// VERIFY: 3f8a8a99 manual
-// OFFSET: 0x0059BA10
 void CGAuctionHouse::ClearOutbidID(int32_t auctionID) {
     for (uint32_t i = 0; i < static_cast<uint32_t>(CGAuctionHouse::m_numOutbidItems); i++) {
         if (CGAuctionHouse::m_outbidItems.m_data[i]->m_auctionID == auctionID) {
@@ -953,8 +826,6 @@ void CGAuctionHouse::ClearOutbidID(int32_t auctionID) {
     }
 }
 
-// VERIFY: cd43ef56 manual
-// OFFSET: 0x0059BA80
 void CGAuctionHouse::SellNextItem() {
     if (!CGAuctionHouse::m_multisellRemaining) {
         CGAuctionHouse::m_havePendingSell = 0;
@@ -1009,8 +880,6 @@ void CGAuctionHouse::SellNextItem() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 39c2f087 auto
-// OFFSET: 0x0059CB70
 void AuctionListItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (CGAuctionHouse::m_pendingBrowseItems) {
         CGAuctionHouse::m_pendingBrowseItems--;
@@ -1023,8 +892,6 @@ void AuctionListItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, 
     CGAuctionHouse::ApplyBrowseSort();
 }
 
-// VERIFY: 9033446b auto
-// OFFSET: 0x0059CBB0
 void AuctionOwnedItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (CGAuctionHouse::m_pendingOwnedItems) {
         CGAuctionHouse::m_pendingOwnedItems--;
@@ -1040,8 +907,6 @@ void AuctionOwnedItemQueryCallback(int32_t id, const WOWGUID& guid, void* param,
     }
 }
 
-// VERIFY: f2909fa8 auto
-// OFFSET: 0x0059CBE0
 void AuctionOwnedSoldItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (CGAuctionHouse::m_pendingSoldItems) {
         CGAuctionHouse::m_pendingSoldItems--;
@@ -1053,8 +918,6 @@ void AuctionOwnedSoldItemQueryCallback(int32_t id, const WOWGUID& guid, void* pa
     }
 }
 
-// VERIFY: 857effd2 auto
-// OFFSET: 0x0059CC10
 void AuctionBidItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (CGAuctionHouse::m_pendingBidItems) {
         CGAuctionHouse::m_pendingBidItems--;
@@ -1067,8 +930,6 @@ void AuctionBidItemQueryCallback(int32_t id, const WOWGUID& guid, void* param, b
     CGAuctionHouse::ApplyBidderSort();
 }
 
-// VERIFY: 45fce788 manual
-// OFFSET: 0x0059CC50
 void CGAuctionHouse::GetOwnerList() {
     if (!CGAuctionHouse::m_canGetOwnerList || !CGAuctionHouse::CanSendQuery(CGAuctionHouse::LIST_TYPE::OWNER_LIST)) {
         return;
@@ -1097,8 +958,6 @@ void CGAuctionHouse::GetOwnerList() {
     CGAuctionHouse::m_canGetOwnerList = 0;
 }
 
-// VERIFY: 8157fca2 manual
-// OFFSET: 0x0059CD90
 void RequestListPendingSales() {
     if (!CGAuctionHouse::CanSendQuery(CGAuctionHouse::LIST_TYPE::OWNER_LIST)) {
         return;
@@ -1117,8 +976,6 @@ void RequestListPendingSales() {
     CGAuctionHouse::m_lastQueryTime[CGAuctionHouse::LIST_TYPE::OWNER_LIST] = OsGetAsyncTimeMs();
 }
 
-// VERIFY: 07dc7173 manual
-// OFFSET: 0x0059CE50
 void BidderListItems(int32_t page) {
     if (!CGAuctionHouse::m_canGetBidderList) {
         return;
@@ -1154,8 +1011,6 @@ void BidderListItems(int32_t page) {
     CGAuctionHouse::m_lastBidderPage = page;
 }
 
-// VERIFY: 997708e3 auto
-// OFFSET: 0x0059CF90
 void CGAuctionHouse::SortBrowseList(int32_t column) {
     if (CGAuctionHouse::m_listSortCriteria[0].m_column == column && CGAuctionHouse::m_listSortCriteria[0].m_valid) {
         CGAuctionHouse::SetBrowseSortCriteria(column, !CGAuctionHouse::m_listSortCriteria[0].m_reverse);
@@ -1166,8 +1021,6 @@ void CGAuctionHouse::SortBrowseList(int32_t column) {
     CGAuctionHouse::ApplyBrowseSort();
 }
 
-// VERIFY: 6aacb4e0 auto
-// OFFSET: 0x0059CFF0
 void CGAuctionHouse::SortOwnedList(int32_t column) {
     if (CGAuctionHouse::m_ownedSortCriteria[0].m_column == column && CGAuctionHouse::m_ownedSortCriteria[0].m_valid) {
         CGAuctionHouse::SetOwnedSortCriteria(column, !CGAuctionHouse::m_ownedSortCriteria[0].m_reverse);
@@ -1179,8 +1032,6 @@ void CGAuctionHouse::SortOwnedList(int32_t column) {
     FrameScript_SignalEvent(SCRIPT_EVENT_AUCTION_OWNED_LIST_UPDATE, nullptr);
 }
 
-// VERIFY: 4d902f57 auto
-// OFFSET: 0x0059D050
 void CGAuctionHouse::SortBidderList(int32_t column) {
     if (CGAuctionHouse::m_bidSortCriteria[0].m_column == column && CGAuctionHouse::m_bidSortCriteria[0].m_valid) {
         CGAuctionHouse::SetBidSortCriteria(column, !CGAuctionHouse::m_bidSortCriteria[0].m_reverse);
@@ -1191,8 +1042,6 @@ void CGAuctionHouse::SortBidderList(int32_t column) {
     CGAuctionHouse::ApplyBidderSort();
 }
 
-// VERIFY: a9ee9c34 manual
-// OFFSET: 0x0059D0B0
 bool CGAuctionHouse::IsSellItemValid(CGItem_C* item, BOOL showError) {
     UIErrors error;
     WOWGUID none = WOWGUID();
@@ -1235,8 +1084,6 @@ bool CGAuctionHouse::IsSellItemValid(CGItem_C* item, BOOL showError) {
     return false;
 }
 
-// VERIFY: d1664376 manual
-// OFFSET: 0x0059E160
 int32_t Packet_SMSG_AUCTION_LIST_RESULT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     if (--CGAuctionHouse::m_queryPending[CGAuctionHouse::LIST_TYPE::BROWSE_LIST] < 0) {
         CGAuctionHouse::m_queryPending[CGAuctionHouse::LIST_TYPE::BROWSE_LIST] = 0;
@@ -1304,8 +1151,6 @@ int32_t Packet_SMSG_AUCTION_LIST_RESULT(void* param, NETMESSAGE msgId, uint32_t 
     return 1;
 }
 
-// VERIFY: 143f6b55 manual
-// OFFSET: 0x0059E480
 int32_t Packet_SMSG_AUCTION_OWNER_LIST_RESULT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     if (--CGAuctionHouse::m_queryPending[CGAuctionHouse::LIST_TYPE::OWNER_LIST] < 0) {
         CGAuctionHouse::m_queryPending[CGAuctionHouse::LIST_TYPE::OWNER_LIST] = 0;
@@ -1393,8 +1238,6 @@ int32_t Packet_SMSG_AUCTION_OWNER_LIST_RESULT(void* param, NETMESSAGE msgId, uin
     return 1;
 }
 
-// VERIFY: 2b014930 manual
-// OFFSET: 0x0059E880
 int32_t Packet_SMSG_AUCTION_LIST_PENDING_SALES(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     if (--CGAuctionHouse::m_queryPending[CGAuctionHouse::LIST_TYPE::OWNER_LIST] < 0) {
         CGAuctionHouse::m_queryPending[CGAuctionHouse::LIST_TYPE::OWNER_LIST] = 0;
@@ -1504,8 +1347,6 @@ int32_t Packet_SMSG_AUCTION_LIST_PENDING_SALES(void* param, NETMESSAGE msgId, ui
     return 1;
 }
 
-// VERIFY: 6dc0db61 manual
-// OFFSET: 0x0059ECD0
 int32_t Packet_SMSG_AUCTION_BIDDER_LIST_RESULT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     if (--CGAuctionHouse::m_queryPending[CGAuctionHouse::LIST_TYPE::BIDDER_LIST] < 0) {
         CGAuctionHouse::m_queryPending[CGAuctionHouse::LIST_TYPE::BIDDER_LIST] = 0;
@@ -1577,8 +1418,6 @@ int32_t Packet_SMSG_AUCTION_BIDDER_LIST_RESULT(void* param, NETMESSAGE msgId, ui
     return 1;
 }
 
-// VERIFY: db534163 manual
-// OFFSET: 0x0059F000
 void CGAuctionHouse::SetAuctioneer(WOWGUID auctioneer, int32_t auctionHouseID) {
     CGGameUI::SetInteractTarget(auctioneer);
     CGAuctionHouse::m_auctionHouseID = auctionHouseID;
@@ -1603,8 +1442,6 @@ void CGAuctionHouse::SetAuctioneer(WOWGUID auctioneer, int32_t auctionHouseID) {
     FrameScript_SignalEvent(SCRIPT_EVENT_AUCTION_HOUSE_SHOW, nullptr);
 }
 
-// VERIFY: eaf143bf manual
-// OFFSET: 0x0059F150
 void CGAuctionHouse::CloseAuctionHouse() {
     if (!CGAuctionHouse::m_auctioneer) {
         return;
@@ -1627,8 +1464,6 @@ void CGAuctionHouse::CloseAuctionHouse() {
     CGAuctionHouse::ClearSellItem();
 }
 
-// VERIFY: 3f70f54a manual
-// OFFSET: 0x0059F240
 void CGAuctionHouse::AddOutbidID(int32_t auctionHouseID, int32_t auctionID) {
     uint32_t capacity = CGAuctionHouse::m_outbidItems.Count();
 
@@ -1645,8 +1480,6 @@ void CGAuctionHouse::AddOutbidID(int32_t auctionHouseID, int32_t auctionID) {
     CGAuctionHouse::m_numOutbidItems++;
 }
 
-// VERIFY: b6d03a91 manual
-// OFFSET: 0x0059F2F0
 void CGAuctionHouse::AuctionItemExpired(int32_t auctionID) {
     for (uint32_t i = 0; i < CGAuctionHouse::m_browseList.Count(); i++) {
         if (CGAuctionHouse::m_browseList.m_data[i].m_auctionID == static_cast<uint32_t>(auctionID)) {
@@ -1696,8 +1529,6 @@ void CGAuctionHouse::AuctionItemExpired(int32_t auctionID) {
     }
 }
 
-// VERIFY: 033f8959 auto
-// OFFSET: 0x0059F5A0
 static int32_t FindSellItemsCallback(const CGItem_C* item, void* param) {
     AuctionFindItemsParam* find = static_cast<AuctionFindItemsParam*>(param);
 
@@ -1725,8 +1556,6 @@ static int32_t FindSellItemsCallback(const CGItem_C* item, void* param) {
     return 0;
 }
 
-// VERIFY: 26ac0b42 manual
-// OFFSET: 0x0059F640
 int32_t FindItemForAuction(WOWGUID item, uint32_t count) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -1752,8 +1581,6 @@ int32_t FindItemForAuction(WOWGUID item, uint32_t count) {
     return player->m_bag.FindItem(FindSellItemsCallback, &find, container, slot, BAG_SEARCH_FLAGS::BAG_SEARCH_BAG_SLOTS | BAG_SEARCH_FLAGS::BAG_SEARCH_BACKPACK | BAG_SEARCH_FLAGS::BAG_SEARCH_KEYRING) ? CGAuctionHouse::m_numSellItems : 0;
 }
 
-// VERIFY: f69c4580 manual
-// OFFSET: 0x0059F6E0
 int32_t FindSellableItems(int32_t itemId) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -1773,8 +1600,6 @@ int32_t FindSellableItems(int32_t itemId) {
     return find.m_total;
 }
 
-// VERIFY: 32cfa04f auto
-// OFFSET: 0x0059FF40
 int32_t Packet_MSG_AUCTION_HELLO(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID auctioneer;
     uint32_t auctionHouseID;
@@ -1793,8 +1618,6 @@ int32_t Packet_MSG_AUCTION_HELLO(void* param, NETMESSAGE msgId, uint32_t time, C
     return 1;
 }
 
-// VERIFY: 7f72240d manual
-// OFFSET: 0x0059FFB0
 int32_t Packet_SMSG_AUCTION_COMMAND_RESULT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t inventoryError = BAG_INTERNAL_BAG_ERROR;
     uint32_t auctionID;
@@ -1942,8 +1765,6 @@ int32_t Packet_SMSG_AUCTION_COMMAND_RESULT(void* param, NETMESSAGE msgId, uint32
     }
 }
 
-// VERIFY: ed9ac24c manual
-// OFFSET: 0x005A0480
 int32_t CGAuctionHouse::OnBidderNotification(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t auctionHouseID;
     uint32_t auctionID;
@@ -2029,8 +1850,6 @@ int32_t CGAuctionHouse::OnBidderNotification(void* param, NETMESSAGE msgId, uint
     return 1;
 }
 
-// VERIFY: 664618d2 manual
-// OFFSET: 0x005A0790
 int32_t CGAuctionHouse::OnOwnerNotification(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t auctionID;
     uint32_t bid;
@@ -2115,8 +1934,6 @@ int32_t CGAuctionHouse::OnOwnerNotification(void* param, NETMESSAGE msgId, uint3
     return 1;
 }
 
-// VERIFY: bb5f4e66 manual
-// OFFSET: 0x005A0AC0
 int32_t CGAuctionHouse::OnAuctionRemovedNotification(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t auctionID;
     uint32_t itemID;
@@ -2145,8 +1962,6 @@ int32_t CGAuctionHouse::OnAuctionRemovedNotification(void* param, NETMESSAGE msg
     return 1;
 }
 
-// VERIFY: 85fd82d7 manual
-// OFFSET: 0x005A0BA0
 void CGAuctionHouse::InitializeGame() {
     ClientServices::SetMessageHandler(MSG_AUCTION_HELLO, Packet_MSG_AUCTION_HELLO, nullptr);
     ClientServices::SetMessageHandler(SMSG_AUCTION_COMMAND_RESULT, Packet_SMSG_AUCTION_COMMAND_RESULT, nullptr);
@@ -2214,8 +2029,6 @@ void CGAuctionHouse::InitializeGame() {
     CGAuctionHouse::SetBidSortCriteria(AuctionSortCriteria::COLUMN::DURATION, false);
 }
 
-// VERIFY: 93924a65 manual
-// OFFSET: 0x0059E090
 void CGAuctionHouse::ShutdownGame() {
     ClientServices::ClearMessageHandler(MSG_AUCTION_HELLO);
     ClientServices::ClearMessageHandler(SMSG_AUCTION_COMMAND_RESULT);
@@ -2235,8 +2048,6 @@ void CGAuctionHouse::ShutdownGame() {
     CGAuctionHouse::m_numOutbidItems = 0;
 }
 
-// VERIFY: c943a21b manual
-// OFFSET: 0x0076DDE0
 uint32_t CalculateAuctionDeposit(uint32_t depositRate, uint32_t sellPrice, uint32_t runTime) {
     for (uint32_t i = 0; i < CGAuctionHouse::RUN_TIME::NUM_RUN_TIMES; i++) {
         if (runTime == s_depositRunTimes[i]) {
@@ -2248,7 +2059,6 @@ uint32_t CalculateAuctionDeposit(uint32_t depositRate, uint32_t sellPrice, uint3
     return CGAuctionHouse::MIN_DEPOSIT;
 }
 
-// STATIC: 0x00A14F70
 static const AuctionItemClass s_auctionClasses[CGAuctionHouse::NUM_CLASS_FILTERS] = {
     { ITEM_CLASS::ITEM_CLASS_WEAPON, 1 },
     { ITEM_CLASS::ITEM_CLASS_ARMOR, 1 },
@@ -2264,7 +2074,6 @@ static const AuctionItemClass s_auctionClasses[CGAuctionHouse::NUM_CLASS_FILTERS
     { ITEM_CLASS::ITEM_CLASS_QUEST, 0 },
 };
 
-// STATIC: 0x00A14FD0
 static const AuctionInvType s_auctionInvTypes[CGAuctionHouse::NUM_INVENTORY_FILTERS] = {
     { INVTYPE_HEAD, "INVTYPE_HEAD", 1, 0 },
     { INVTYPE_NECK, "INVTYPE_NECK", 1, 1 },
@@ -2282,8 +2091,6 @@ static const AuctionInvType s_auctionInvTypes[CGAuctionHouse::NUM_INVENTORY_FILT
     { INVTYPE_HOLDABLE, "INVTYPE_HOLDABLE", 1, 1 },
 };
 
-// VERIFY: 95a282d9 auto
-// OFFSET: 0x0059B0B0
 static int32_t Script_SetAuctionsTabShowing(lua_State* L) {
     if (lua_type(L, 1) != LUA_TBOOLEAN) {
         luaL_error(L, "Usage: SetAuctionsTabShowing(bool)");
@@ -2294,8 +2101,6 @@ static int32_t Script_SetAuctionsTabShowing(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1477dadf auto
-// OFFSET: 0x0059BC90
 static int32_t Script_GetAuctionHouseDepositRate(lua_State* L) {
     const AuctionHouseRec* rec = g_auctionHouseDB.GetRecord(CGAuctionHouse::m_auctionHouseID);
 
@@ -2308,8 +2113,6 @@ static int32_t Script_GetAuctionHouseDepositRate(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d9ff6315 auto
-// OFFSET: 0x0059C420
 static int32_t Script_GetAuctionItemClasses(lua_State* L) {
     int32_t count = 0;
 
@@ -2325,8 +2128,6 @@ static int32_t Script_GetAuctionItemClasses(lua_State* L) {
     return count;
 }
 
-// VERIFY: f1905a55 manual
-// OFFSET: 0x0059C480
 static int32_t Script_GetAuctionItemSubClasses(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetAuctionItemSubClasses(index)");
@@ -2354,8 +2155,6 @@ static int32_t Script_GetAuctionItemSubClasses(lua_State* L) {
     return count;
 }
 
-// VERIFY: 5c03f091 manual
-// OFFSET: 0x0059C590
 static int32_t Script_GetAuctionInvTypes(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetAuctionInvTypes(classIndex, subClassIndex)");
@@ -2412,8 +2211,6 @@ static int32_t Script_GetAuctionInvTypes(lua_State* L) {
     return 2 * CGAuctionHouse::NUM_INVENTORY_FILTERS;
 }
 
-// VERIFY: a694c251 auto
-// OFFSET: 0x0059C9F0
 static int32_t Script_CanCancelAuction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CanCancelAuction(index)");
@@ -2436,8 +2233,6 @@ static int32_t Script_CanCancelAuction(lua_State* L) {
     return 1;
 }
 
-// VERIFY: afaf3777 manual
-// OFFSET: 0x0059DDF0
 static int32_t Script_CancelAuction(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetSelectedAuctionItem(index)");
@@ -2484,8 +2279,6 @@ static int32_t Script_CancelAuction(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c9d2ca3b auto
-// OFFSET: 0x0059C1A0
 static int32_t Script_GetNumAuctionItems(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetNumAuctionItems(\"type\")");
@@ -2512,14 +2305,10 @@ static int32_t Script_GetNumAuctionItems(lua_State* L) {
     return 2;
 }
 
-// STATIC: 0x00A15238
 static const uint32_t s_timeLeftThresholds[CGAuctionHouse::NUM_TIME_LEFT_THRESHOLDS] = { 1800000, 7200000, 43200000 };
 
-// STATIC: 0x00A15248
 static const CGAuctionHouse::RUN_TIME AUCTION_RUN_TIMES[CGAuctionHouse::RUN_TIME::NUM_RUN_TIMES] = { CGAuctionHouse::RUN_TIME::RUN_TIME_SHORT, CGAuctionHouse::RUN_TIME::RUN_TIME_DEFAULT, CGAuctionHouse::RUN_TIME::RUN_TIME_LONG };
 
-// VERIFY: ae094fc9 manual
-// OFFSET: 0x0059AB90
 static int32_t Script_IsAuctionSortReversed(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: IsAuctionSortReversed(\"type\", \"sort\")");
@@ -2568,8 +2357,6 @@ static int32_t Script_IsAuctionSortReversed(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 7b782a18 manual
-// OFFSET: 0x0059AD40
 static int32_t Script_GetAuctionSort(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetAuctionSort(\"type\", \"index\")");
@@ -2607,8 +2394,6 @@ static int32_t Script_GetAuctionSort(lua_State* L) {
     return 2;
 }
 
-// VERIFY: a7708e62 auto
-// OFFSET: 0x0059AE70
 static int32_t Script_SortAuctionClearSort(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SortAuctionClearSort(\"type\")");
@@ -2628,8 +2413,6 @@ static int32_t Script_SortAuctionClearSort(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bf332834 auto
-// OFFSET: 0x0059AF10
 static int32_t Script_SortAuctionSetSort(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: SortAuctionAddSort(\"type\", \"sort\", \"reverse\")");
@@ -2656,8 +2439,6 @@ static int32_t Script_SortAuctionSetSort(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c7c95ee4 manual
-// OFFSET: 0x0059B040
 static int32_t Script_CancelSell(lua_State* L) {
     if (CGAuctionHouse::m_havePendingSell) {
         CGAuctionHouse::OnMultisellFailure(false);
@@ -2666,8 +2447,6 @@ static int32_t Script_CancelSell(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 048eae8f manual
-// OFFSET: 0x0059BCF0
 static int32_t Script_QueryAuctionItems(lua_State* L) {
     WOWGUID auctioneer = CGAuctionHouse::m_auctioneer;
 
@@ -2795,8 +2574,6 @@ static int32_t Script_QueryAuctionItems(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 33aafb9b manual
-// OFFSET: 0x0059C2D0
 static int32_t Script_GetAuctionItemLink(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetAuctionItemLink(\"type\", index)");
@@ -2836,8 +2613,6 @@ static int32_t Script_GetAuctionItemLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d702b148 auto
-// OFFSET: 0x0059C740
 static int32_t Script_CanSendAuctionQuery(lua_State* L) {
     CGAuctionHouse::LIST_TYPE type = CGAuctionHouse::LIST_TYPE::BROWSE_LIST;
 
@@ -2860,8 +2635,6 @@ static int32_t Script_CanSendAuctionQuery(lua_State* L) {
     return 2;
 }
 
-// VERIFY: ec7c594c manual
-// OFFSET: 0x0059C830
 static int32_t Script_SetSelectedAuctionItem(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SetSelectedAuctionItem(\"type\", index)");
@@ -2882,8 +2655,6 @@ static int32_t Script_SetSelectedAuctionItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f95e702d auto
-// OFFSET: 0x0059C920
 static int32_t Script_GetSelectedAuctionItem(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetSelectedAuctionItem(\"type\")");
@@ -2905,8 +2676,6 @@ static int32_t Script_GetSelectedAuctionItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7cc1108f auto
-// OFFSET: 0x0059CAB0
 static int32_t Script_SortAuctionApplySort(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SortAuctionApplySort(\"type\")");
@@ -2927,8 +2696,6 @@ static int32_t Script_SortAuctionApplySort(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3de5ed5e auto
-// OFFSET: 0x0059D270
 static int32_t Script_CalculateAuctionDeposit(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CalculateAuctionDeposit(runTime)");
@@ -2959,8 +2726,6 @@ static int32_t Script_CalculateAuctionDeposit(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a2920350 manual
-// OFFSET: 0x0059D410
 static int32_t Script_ClickAuctionSellItemButton(lua_State* L) {
     WOWGUID item;
     WOWGUID container;
@@ -2990,8 +2755,6 @@ static int32_t Script_ClickAuctionSellItemButton(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a837f6c9 manual
-// OFFSET: 0x0059D4F0
 static int32_t Script_GetOwnerAuctionItems(lua_State* L) {
     if (CGAuctionHouse::m_auctioneer && CGAuctionHouse::m_canGetOwnerList && CGAuctionHouse::CanSendQuery(CGAuctionHouse::LIST_TYPE::OWNER_LIST)) {
         CGAuctionHouse::GetOwnerList();
@@ -3000,8 +2763,6 @@ static int32_t Script_GetOwnerAuctionItems(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 34540ddd manual
-// OFFSET: 0x0059D540
 static int32_t Script_GetBidderAuctionItems(lua_State* L) {
     if (CGAuctionHouse::m_auctioneer && CGAuctionHouse::m_canGetBidderList && CGAuctionHouse::CanSendQuery(CGAuctionHouse::LIST_TYPE::BIDDER_LIST)) {
         int32_t page = 0;
@@ -3016,8 +2777,6 @@ static int32_t Script_GetBidderAuctionItems(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d3a6eff0 manual
-// OFFSET: 0x0059D5E0
 static int32_t Script_GetAuctionItemInfo(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetAuctionItemInfo(\"type\", index)");
@@ -3121,8 +2880,6 @@ static int32_t Script_GetAuctionItemInfo(lua_State* L) {
     return CGAuctionHouse::NUM_ITEM_INFO_RESULTS;
 }
 
-// VERIFY: e2337546 manual
-// OFFSET: 0x0059DA40
 static int32_t Script_PlaceAuctionBid(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: PlaceAuctionBid(\"type\", index, bid)");
@@ -3210,8 +2967,6 @@ static int32_t Script_PlaceAuctionBid(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bd9b02e3 auto
-// OFFSET: 0x0059DD00
 static int32_t Script_SortAuctionItems(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2)) {
         luaL_error(L, "Usage: SortAuctionItems(\"type\", \"sort\")");
@@ -3237,15 +2992,11 @@ static int32_t Script_SortAuctionItems(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 312c5739 auto
-// OFFSET: 0x0059F750
 static int32_t Script_CloseAuctionHouse(lua_State* L) {
     CGAuctionHouse::CloseAuctionHouse();
     return 0;
 }
 
-// VERIFY: 2f0e242d manual
-// OFFSET: 0x0059F760
 static int32_t Script_GetAuctionSellItemInfo(lua_State* L) {
     WOWGUID sellItem = CGAuctionHouse::m_sellItem;
     CGItem_C* item;
@@ -3291,8 +3042,6 @@ static int32_t Script_GetAuctionSellItemInfo(lua_State* L) {
     return CGAuctionHouse::NUM_SELL_ITEM_INFO_RESULTS;
 }
 
-// VERIFY: 6bd4bdb4 auto
-// OFFSET: 0x0059F990
 static int32_t Script_StartAuction(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: StartAuction(minBid, buyoutPrice, runTime, count)");
@@ -3396,8 +3145,6 @@ static int32_t Script_StartAuction(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2139eff4 manual
-// OFFSET: 0x0059FD60
 static int32_t Script_GetAuctionItemTimeLeft(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetAuctionItemTimeLeft(\"type\", index)");
@@ -3454,7 +3201,6 @@ static int32_t Script_GetAuctionItemTimeLeft(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00ACF638
 static FrameScript_Method s_ScriptFunctions[] = {
     { "CloseAuctionHouse", &Script_CloseAuctionHouse },
     { "GetAuctionHouseDepositRate", &Script_GetAuctionHouseDepositRate },
@@ -3488,16 +3234,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "SetAuctionsTabShowing", &Script_SetAuctionsTabShowing },
 };
 
-// VERIFY: 1cd28449 auto
-// OFFSET: 0x0059B100
 void AuctionHouseRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 1534eb2e auto
-// OFFSET: 0x0059B130
 void AuctionHouseUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

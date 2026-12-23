@@ -9,7 +9,6 @@
 #include "third-party/jpeg/jmemnobs.h"
 #include "third-party/jpeg/jmemsrc.h"
 
-// STATIC: 0x009EE118
 static const int32_t s_luminanceTables[11][64] = {
     {
         20, 16, 25, 39, 50, 46, 62, 68,
@@ -123,7 +122,6 @@ static const int32_t s_luminanceTables[11][64] = {
     },
 };
 
-// STATIC: 0x009EEC18
 static const int32_t s_chrominanceTables[11][64] = {
     {
         21, 25, 32, 38, 54, 68, 68, 68,
@@ -237,7 +235,6 @@ static const int32_t s_chrominanceTables[11][64] = {
     },
 };
 
-// STATIC: 0x00AC1BA8
 static const uint8_t s_sourceBits156[764] = {
     0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
     0x00, 0x04, 0x00, 0x08, 0x00, 0x00, 0x00, 0x05, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x10,
@@ -289,7 +286,6 @@ static const uint8_t s_sourceBits156[764] = {
     0x00, 0x00, 0x00, 0x10, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 };
 
-// STATIC: 0x00AC1EA8
 static const uint8_t s_checkBits156[764] = {
     0x01, 0x80, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08,
     0x20, 0x00, 0x00, 0x40, 0x08, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x00, 0x00,
@@ -341,7 +337,6 @@ static const uint8_t s_checkBits156[764] = {
     0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00,
 };
 
-// STATIC: 0x00AC21A8
 static const uint8_t s_invCheckBits156[764] = {
     0x63, 0x46, 0x2B, 0xC0, 0xFF, 0x69, 0xC0, 0x4E, 0xAF, 0x7A, 0x48, 0x63, 0x52, 0xD5, 0xFF, 0x3E,
     0x26, 0x21, 0xB8, 0xEC, 0xD5, 0xC7, 0x08, 0x65, 0xBE, 0xB5, 0x8A, 0x78, 0x29, 0xF4, 0xB2, 0xEA,
@@ -393,7 +388,6 @@ static const uint8_t s_invCheckBits156[764] = {
     0xA7, 0x6F, 0x00, 0x08, 0x90, 0x48, 0x0B, 0xB5, 0x04, 0x00, 0x00, 0x00,
 };
 
-// STATIC: 0x00AC24A8
 static const uint8_t s_sourceBits176[968] = {
     0x00, 0x20, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x01, 0x00, 0x20,
     0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x12, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -458,7 +452,6 @@ static const uint8_t s_sourceBits176[968] = {
     0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00,
 };
 
-// STATIC: 0x00AC2870
 static const uint8_t s_checkBits176[968] = {
     0x01, 0x00, 0x00, 0x00, 0x00, 0x04, 0x80, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x20, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00,
@@ -523,7 +516,6 @@ static const uint8_t s_checkBits176[968] = {
     0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80,
 };
 
-// STATIC: 0x00AC2C38
 static const uint8_t s_invCheckBits176[968] = {
     0x83, 0x4E, 0x66, 0x20, 0xB9, 0xD4, 0x95, 0x03, 0x21, 0x58, 0xE0, 0x5E, 0x32, 0xDB, 0x64, 0x76,
     0xC6, 0x9F, 0xFE, 0xD6, 0x53, 0x75, 0x12, 0x08, 0xB9, 0x99, 0xFA, 0x85, 0x67, 0xD9, 0x9E, 0xED,
@@ -588,7 +580,6 @@ static const uint8_t s_invCheckBits176[968] = {
     0x06, 0x4D, 0x8E, 0xB5, 0x90, 0x6E, 0x7E, 0x57,
 };
 
-// STATIC: 0x00AC3000
 static float s_weights8x8[64] = {
     0.5f, 1.5f, 0.75f, 1.25f, 0.25f, 1.75f, 0.5f, 1.5f,
     1.5f, 0.25f, 1.75f, 0.5f, 1.5f, 0.75f, 1.25f, 0.5f,
@@ -600,7 +591,6 @@ static float s_weights8x8[64] = {
     1.25f, 0.5f, 1.5f, 0.25f, 1.75f, 0.5f, 1.5f, 0.5f,
 };
 
-// STATIC: 0x00AC3100
 static float s_weights5x5[25] = {
     0.5f, 1.5f, 0.75f, 1.25f, 0.5f, 1.5f, 0.25f, 1.75f,
     0.5f, 1.5f, 0.75f, 1.25f, 0.5f, 1.5f, 1.0f, 1.25f,
@@ -608,89 +598,63 @@ static float s_weights5x5[25] = {
     1.75f,
 };
 
-// STATIC: 0x00AC3168
 static float s_weights4x5[20] = {
     0.5f, 1.5f, 0.75f, 1.25f, 1.5f, 0.25f, 1.75f, 0.5f,
     0.75f, 1.25f, 0.5f, 1.5f, 1.25f, 0.5f, 1.5f, 0.75f,
     0.5f, 1.5f, 0.75f, 1.25f,
 };
 
-// STATIC: 0x00AC31B8
 static float s_weights4x4[16] = {
     0.5f, 1.75f, 0.75f, 1.25f, 1.5f, 0.25f, 1.25f, 0.5f,
     0.75f, 1.5f, 0.5f, 1.5f, 1.25f, 0.5f, 1.5f, 0.75f,
 };
 
-// STATIC: 0x009EDD40
 static const char* const s_addonMessages[] = { nullptr };
 
-// STATIC: 0x00AC3164
 static uint32_t s_blockWidth = 8;
 
-// STATIC: 0x00AC31F8
 static uint32_t s_blockHeight = 8;
 
-// STATIC: 0x00AC31FC
 static uint32_t s_blockArea = 64;
 
-// STATIC: 0x00AC3200
 static float s_step = 1.5f;
 
-// STATIC: 0x00AC3204
 static int32_t s_reverseScan = 1;
 
-// STATIC: 0x00B49A30
 static IWRect s_rects[32];
 
-// STATIC: 0x00B49B30
 static uint32_t s_rectCount;
 
-// STATIC: 0x00B49B38
 static void* s_writerState[33];
 
-// STATIC: 0x00B49BBC
 static int32_t s_initialized;
 
-// STATIC: 0x00B49BC0
 static IWLdpcEncoder s_encoder;
 
-// STATIC: 0x00B49C4C
 static int32_t s_flags;
 
-// STATIC: 0x00B49C50
 static void* (*s_alloc)(size_t bytes);
 
-// STATIC: 0x00B49C54
 static void (*s_free)(void* ptr);
 
-// STATIC: 0x00B49C58
 static IWRect s_defaultRect;
 
-// STATIC: 0x00B49C60
 static float* s_weights;
 
-// STATIC: 0x00B49C64
 static void* s_scratch;
 
-// STATIC: 0x00B49C68
 static uint32_t s_scratchSize;
 
-// VERIFY: 459c1ce4 auto
-// OFFSET: 0x004A9C90
 static void ImageWriterSetFlags(int32_t flags) {
     s_flags = flags;
 }
 
-// VERIFY: ec531b1a auto
-// OFFSET: 0x004A9CA0
 static void IWFree(void* ptr) {
     if (s_free) {
         s_free(ptr);
     }
 }
 
-// VERIFY: 843f199c auto
-// OFFSET: 0x004A9CC0
 static void* IWAlloc(size_t bytes) {
     if (s_alloc) {
         return s_alloc(bytes);
@@ -699,42 +663,30 @@ static void* IWAlloc(size_t bytes) {
     return nullptr;
 }
 
-// VERIFY: 06b6992e auto
-// OFFSET: 0x008D1CB0
 static void* IWDefaultAlloc(size_t bytes) {
     return malloc(bytes);
 }
 
-// VERIFY: 3c67528e auto
-// OFFSET: 0x004A9CE0
 static void IWDefaultFree(void* ptr) {
     free(ptr);
 }
 
-// VERIFY: ce4c2ae8 manual
-// OFFSET: 0x004A9CF0
 static void IWSetAllocator(void* (*allocFunc)(size_t bytes)) {
     s_alloc = allocFunc;
     jpeg_set_malloc(IWAlloc);
 }
 
-// VERIFY: 2a7e079b manual
-// OFFSET: 0x004A9D10
 static void IWSetDeallocator(void (*freeFunc)(void* ptr)) {
     s_free = freeFunc;
     jpeg_set_free(IWFree);
 }
 
-// VERIFY: 6bd490a9 auto
-// OFFSET: 0x004AADC0
 int32_t IWBitMatrix::ResetScratch() {
     s_scratch = nullptr;
     s_scratchSize = 0;
     return 1;
 }
 
-// VERIFY: 76cc4352 auto
-// OFFSET: 0x004AADE0
 void IWBitMatrix::FreeScratch() {
     if (s_scratch) {
         IWFree(s_scratch);
@@ -744,8 +696,6 @@ void IWBitMatrix::FreeScratch() {
     s_scratchSize = 0;
 }
 
-// VERIFY: b445715a auto
-// OFFSET: 0x004AAE10
 IWBitMatrix::IWBitMatrix() {
     this->m_columns = 0;
     this->m_rows = 0;
@@ -755,16 +705,12 @@ IWBitMatrix::IWBitMatrix() {
     this->m_static = 0;
 }
 
-// VERIFY: f176d5b8 auto
-// OFFSET: 0x004AAE30
 IWBitMatrix::~IWBitMatrix() {
     if (this->m_data && !this->m_static) {
         IWFree(const_cast<uint8_t*>(this->m_data));
     }
 }
 
-// VERIFY: 53d58839 auto
-// OFFSET: 0x004AAE50
 int32_t IWBitMatrix::Initialize(uint32_t size, const char* name, const uint8_t* data) {
     if (this->m_name == name && this->m_data == data && this->m_rows == size && this->m_static) {
         return 1;
@@ -805,8 +751,6 @@ int32_t IWBitMatrix::Initialize(uint32_t size, const char* name, const uint8_t* 
     return 1;
 }
 
-// VERIFY: 50cf74bf auto
-// OFFSET: 0x004AAF00
 IWEncoder::IWEncoder() {
     this->m_data = nullptr;
     this->m_dataSize = 0;
@@ -819,13 +763,9 @@ IWEncoder::IWEncoder() {
     this->m_checkBitCount = 0;
 }
 
-// VERIFY: 69c77d76 auto
-// OFFSET: 0x004AAF30
 IWEncoder::~IWEncoder() {
 }
 
-// VERIFY: ba2aa804 auto
-// OFFSET: 0x004AAF40
 void IWEncoder::Reset() {
     if (this->m_encoded) {
         IWFree(this->m_encoded);
@@ -833,8 +773,6 @@ void IWEncoder::Reset() {
     }
 }
 
-// VERIFY: 24c0beb1 auto
-// OFFSET: 0x004A9480
 IWLdpcEncoder::IWLdpcEncoder() {
     this->m_codeword = nullptr;
     this->m_sourceBits = nullptr;
@@ -842,13 +780,9 @@ IWLdpcEncoder::IWLdpcEncoder() {
     this->m_bitNodes = nullptr;
 }
 
-// VERIFY: c17a9396 auto
-// OFFSET: 0x004A94D0
 IWLdpcEncoder::~IWLdpcEncoder() {
 }
 
-// VERIFY: ec87f952 manual
-// OFFSET: 0x004A9500
 void IWLdpcEncoder::Reset() {
     if (this->m_checkNodes) {
         IWFree(this->m_checkNodes);
@@ -874,15 +808,11 @@ void IWLdpcEncoder::Reset() {
     IWEncoder::Reset();
 }
 
-// VERIFY: cc63dada auto
-// OFFSET: 0x004A9580
 uint32_t IWLdpcEncoder::GetEncodedSize(uint32_t size) {
     uint32_t copies = this->m_repeat + 1;
     return (copies * this->m_codeBits * ((copies * (this->m_codeBits + 16 * size) - 1) / (this->m_codeBits * copies)) + 7) >> 3;
 }
 
-// VERIFY: f3bf8994 manual
-// OFFSET: 0x004A95C0
 uint32_t IWLdpcEncoder::Encode(const uint8_t* data, uint32_t size) {
     uint32_t sourceIndex = 0;
     uint32_t outputBit = 0;
@@ -966,8 +896,6 @@ uint32_t IWLdpcEncoder::Encode(const uint8_t* data, uint32_t size) {
     return this->m_encodedSize;
 }
 
-// VERIFY: 98704482 manual
-// OFFSET: 0x004A98F0
 int32_t IWLdpcEncoder::BuildGraph() {
     this->m_checkNodes = static_cast<IWCheckNode*>(IWAlloc(sizeof(IWCheckNode) * this->m_checkNodeCount));
     this->m_bitNodes = static_cast<IWBitNode*>(IWAlloc(sizeof(IWBitNode) * this->m_codeBits));
@@ -1030,8 +958,6 @@ int32_t IWLdpcEncoder::BuildGraph() {
     return 1;
 }
 
-// VERIFY: d8370961 auto
-// OFFSET: 0x004A9C00
 int32_t IWLdpcEncoder::Initialize(uint32_t codeBits, uint32_t repeat) {
     if (codeBits & 1) {
         return 0;
@@ -1069,8 +995,6 @@ int32_t IWLdpcEncoder::Initialize(uint32_t codeBits, uint32_t repeat) {
     return 1;
 }
 
-// VERIFY: 238227b5 manual
-// OFFSET: 0x004AA1D0
 static int32_t SelectWeights() {
     switch (s_blockWidth) {
         case 8:
@@ -1108,8 +1032,6 @@ static int32_t SelectWeights() {
     return 1;
 }
 
-// VERIFY: 4c6ffd2d auto
-// OFFSET: 0x004AA250
 static int32_t SetBlockSize(uint32_t width, uint32_t height, float step) {
     s_step = step;
     s_blockWidth = width;
@@ -1118,8 +1040,6 @@ static int32_t SetBlockSize(uint32_t width, uint32_t height, float step) {
     return SelectWeights();
 }
 
-// VERIFY: 808c685c auto
-// OFFSET: 0x004AA280
 static float AdjustBlock(int32_t top, uint32_t width, uint8_t* pixels, uint32_t bytesPerPixel, float ratio, int32_t left) {
     float error[3] = { 0.0f, 0.0f, 0.0f };
     float sum = 0.0f;
@@ -1182,8 +1102,6 @@ static float AdjustBlock(int32_t top, uint32_t width, uint8_t* pixels, uint32_t 
     return sum / s_blockArea;
 }
 
-// VERIFY: 39898f7b manual
-// OFFSET: 0x004AA580
 static int32_t ValidateRects(IWRect** rects, uint32_t* count, uint32_t byteCount, uint32_t width, uint32_t height, bool checkCapacity) {
     s_defaultRect.x = static_cast<int16_t>(-static_cast<int32_t>(width >> 1));
     s_defaultRect.width = static_cast<int16_t>(width);
@@ -1229,8 +1147,6 @@ static int32_t ValidateRects(IWRect** rects, uint32_t* count, uint32_t byteCount
     return 1;
 }
 
-// VERIFY: 135ac80e manual
-// OFFSET: 0x004AA760
 static int32_t EmbedBits(IWEmbedParams* params) {
     if (!params) {
         return 0;
@@ -1321,8 +1237,6 @@ static int32_t EmbedBits(IWEmbedParams* params) {
     return 1;
 }
 
-// VERIFY: 9352c7fa manual
-// OFFSET: 0x004A9D30
 static int32_t WriteJpegFile(IWJpegParams* params) {
     if (!params->m_pixels) {
         return 0;
@@ -1478,8 +1392,6 @@ static int32_t WriteJpegFile(IWJpegParams* params) {
     return 1;
 }
 
-// VERIFY: 5d0e03e9 manual
-// OFFSET: 0x004A8FE0
 static int32_t ComputeLayout(uint32_t height, uint32_t width, uint32_t dataSize) {
     if (width == 800 && height == 600) {
         s_rects[0].x = -384;
@@ -1604,8 +1516,6 @@ static int32_t ComputeLayout(uint32_t height, uint32_t width, uint32_t dataSize)
     return SetBlockSize(4, 5, 2.5f) != 0;
 }
 
-// VERIFY: 4789acb6 auto
-// OFFSET: 0x004A8E80
 int32_t ImageWriterInitialize(uint32_t dataSize, void* (*allocFunc)(size_t bytes), void (*freeFunc)(void* ptr), int32_t flags) {
     if (dataSize > 128) {
         return 0;
@@ -1632,8 +1542,6 @@ int32_t ImageWriterInitialize(uint32_t dataSize, void* (*allocFunc)(size_t bytes
     return 1;
 }
 
-// VERIFY: 9efe6ea5 auto
-// OFFSET: 0x004A8F00
 int32_t ImageWriterShutdown() {
     if (s_writerState[0]) {
         IWFree(s_writerState[0]);
@@ -1645,8 +1553,6 @@ int32_t ImageWriterShutdown() {
     return 1;
 }
 
-// VERIFY: a3753407 auto
-// OFFSET: 0x004A8F40
 int32_t ImageWriterWriteJpeg(const char* fileName, const void* pixels, uint32_t width, uint32_t height, uint32_t bytesPerPixel, uint32_t quality) {
     if (!s_initialized || !fileName || !pixels) {
         return 0;
@@ -1673,8 +1579,6 @@ int32_t ImageWriterWriteJpeg(const char* fileName, const void* pixels, uint32_t 
     return WriteJpegFile(&params) != 0;
 }
 
-// VERIFY: dfdf6b42 auto
-// OFFSET: 0x004A93B0
 int32_t ImageWriterEmbedData(const void* pixels, uint32_t width, uint32_t height, uint32_t bytesPerPixel, const uint8_t* data, uint32_t dataSize) {
     if (!s_initialized || !pixels || !data) {
         return 0;

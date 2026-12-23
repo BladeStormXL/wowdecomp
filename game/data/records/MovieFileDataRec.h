@@ -9,8 +9,8 @@ class SFileImpl;
 
 class MovieFileDataRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_resolution;
+    int32_t m_id;
+    int32_t m_resolution;
 
     MovieFileDataRec();
     ~MovieFileDataRec();

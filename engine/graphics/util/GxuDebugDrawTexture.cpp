@@ -377,7 +377,6 @@ void GxuShutdownDebugTextDrawer() {
     s_fontFailed = false;
 }
 
-// TOOL: 4.1 0x00AE69A0
 void GxuShutdownDebugText3DDrawer() {
     s_text3DObjects.SetCount(0);
 }

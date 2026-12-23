@@ -24,18 +24,18 @@ class ChrClassesRec {
         HAS_RELIC_SLOT_BIT_INDEX = 3,
     };
 
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_DamageBonusStat;
-    /* 0008 */ int32_t m_DisplayPower;
-    /* 000C */ const char* m_petNameToken;
-    /* 0010 */ const char* m_name_lang;
-    /* 0014 */ const char* m_nameFemale;
-    /* 0018 */ const char* m_nameMale;
-    /* 001C */ const char* m_filename;
-    /* 0020 */ int32_t m_spellClassSet;
-    /* 0024 */ int32_t m_flags;
-    /* 0028 */ int32_t m_cinematicSequenceID;
-    /* 002C */ int32_t m_requiredExpansion;
+    int32_t m_ID;
+    int32_t m_DamageBonusStat;
+    int32_t m_DisplayPower;
+    const char* m_petNameToken;
+    const char* m_name_lang;
+    const char* m_nameFemale;
+    const char* m_nameMale;
+    const char* m_filename;
+    int32_t m_spellClassSet;
+    int32_t m_flags;
+    int32_t m_cinematicSequenceID;
+    int32_t m_requiredExpansion;
 
     ChrClassesRec();
     ~ChrClassesRec();

@@ -22,8 +22,8 @@ class Arg {
         TYPE_CALLBACK = 8,
     };
 
-    /* 0000 */ Type m_type;
-    /* 0008 */ union {
+    Type m_type;
+    union {
         bool m_bool;
         int64_t m_int;
         uint64_t m_uint;
@@ -54,7 +54,7 @@ class Arg {
 
 class Callback {
     public:
-    /* 0004 */ uint32_t m_refCount;
+    uint32_t m_refCount;
 
     virtual ~Callback();
     virtual void Call(int32_t argc, const Arg* args) const = 0;
@@ -69,8 +69,8 @@ typedef void (*SimpleCallbackFunc)(void* param, int32_t argc, const Arg* args);
 
 class SimpleCallback : public Callback {
     public:
-    /* 0008 */ SimpleCallbackFunc m_func;
-    /* 000C */ void* m_param;
+    SimpleCallbackFunc m_func;
+    void* m_param;
 
     void Call(int32_t argc, const Arg* args) const override;
     void Destroy() const override;

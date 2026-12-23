@@ -14,12 +14,10 @@
 #include "game/network/download/FileDownload.h"
 #include "third-party/zlib/zlib.h"
 
-// STATIC: 0x009F6418
 static const uint8_t s_surveyExponent[4] = {
     0x01, 0x00, 0x01, 0x00,
 };
 
-// STATIC: 0x00AC4430
 static uint8_t s_surveyModulus[256] = {
     0x9D, 0x6B, 0x29, 0x8C, 0x12, 0x0B, 0x73, 0x4D, 0x94, 0x5F, 0x17, 0xB5, 0xB2, 0xC8, 0x21, 0xB2,
     0x52, 0xE8, 0x01, 0x96, 0x39, 0x3D, 0xE2, 0xD5, 0xB8, 0xE3, 0x28, 0x0D, 0x30, 0x49, 0x57, 0x2B,
@@ -39,31 +37,22 @@ static uint8_t s_surveyModulus[256] = {
     0x30, 0xDE, 0x11, 0x6A, 0xAA, 0x2D, 0xB3, 0x8A, 0x2C, 0x47, 0xA7, 0x1E, 0x0D, 0x75, 0x8B, 0x9C,
 };
 
-// STATIC: 0x00B6B248
 uint32_t CGlueMgr::m_surveyTimer;
 
-// STATIC: 0x00B6B24C
 uint8_t CGlueMgr::m_executedSurvey;
 
-// STATIC: 0x00B6B250
 FileDownload* CGlueMgr::m_surveyDownload;
 
-// STATIC: 0x00B6B254
 uint8_t* CGlueMgr::m_surveyData;
 
-// STATIC: 0x00B6B258
 uint16_t CGlueMgr::m_surveyDataSize;
 
-// VERIFY: 01b93246 auto
-// OFFSET: 0x004E4880
 void CGlueMgr::SurveyDownloadFeed(const uint8_t* data, uint32_t size) {
     if (CGlueMgr::m_surveyDownload) {
         CGlueMgr::m_surveyDownload->Proceed(data, size);
     }
 }
 
-// VERIFY: 58660bf2 auto
-// OFFSET: 0x004E48A0
 void CGlueMgr::SurveySendResults() {
     if (CGlueMgr::m_surveyData && CGlueMgr::m_surveyDataSize) {
         DebugLog("Sending survey result\n");
@@ -71,8 +60,6 @@ void CGlueMgr::SurveySendResults() {
     }
 }
 
-// VERIFY: 65419e70 auto
-// OFFSET: 0x004E48E0
 void CGlueMgr::SurveyDownloadStart() {
     if (ClientServices::LoginConnection()->GetLoginServerType() != LOGIN_SERVER_TYPE_GRUNT) {
         return;
@@ -106,8 +93,6 @@ void CGlueMgr::SurveyDownloadStart() {
     ClientServices::FileAccept(accept, offset);
 }
 
-// VERIFY: 13cc02a9 manual
-// OFFSET: 0x004E4A40
 void CGlueMgr::SurveyDownloadCancel() {
     CGlueMgr::m_surveyDownload->StopDownload();
 
@@ -122,8 +107,6 @@ void CGlueMgr::SurveyDownloadCancel() {
     ClientServices::LoginConnection()->Logoff();
 }
 
-// VERIFY: fdd18e3f auto
-// OFFSET: 0x004E4AA0
 void CGlueMgr::SurveyDownloadIdle() {
     FILE_DOWNLOAD_STATUS status = CGlueMgr::m_surveyDownload->GetStatus();
 
@@ -149,8 +132,6 @@ void CGlueMgr::SurveyDownloadIdle() {
     CGlueMgr::m_idleState = IDLE_13;
 }
 
-// VERIFY: 47cdb6c7 manual
-// OFFSET: 0x004E4B30
 bool CGlueMgr::SurveyExecute() {
     char currentDirectory[260];
     OsGetCurrentDirectory(sizeof(currentDirectory), currentDirectory);
@@ -268,8 +249,6 @@ bool CGlueMgr::SurveyExecute() {
     return success;
 }
 
-// VERIFY: d2090c19 manual
-// OFFSET: 0x004E4E80
 void CGlueMgr::SurveyDownloadEnd() {
     CGlueMgr::m_executedSurvey = 0;
 

@@ -11,12 +11,12 @@
 struct lua_State;
 
 struct BattlenetUIFriend {
-    /* 0000 */ uint32_t m_presenceID;
-    /* 0004 */ uint32_t m_program;
-    /* 0008 */ BSN::String<72> m_name;
-    /* 0134 */ BSN::String<40> m_givenName;
-    /* 01E0 */ BSN::String<40> m_surname;
-    /* 028C */ BSN::String<40> m_sortSurname;
+    uint32_t m_presenceID;
+    uint32_t m_program;
+    BSN::String<72> m_name;
+    BSN::String<40> m_givenName;
+    BSN::String<40> m_surname;
+    BSN::String<40> m_sortSurname;
 };
 
 // Battle.net friend invite results with a dedicated UI error (inferred names after that error).
@@ -55,15 +55,15 @@ class BattlenetUI {
     };
 
     struct EventCallback {
-        /* 0000 */ const char* m_event;
-        /* 0004 */ GeneralFunction::SimpleCallbackFunc m_func;
-        /* 0008 */ uint32_t m_handle;
+        const char* m_event;
+        GeneralFunction::SimpleCallbackFunc m_func;
+        uint32_t m_handle;
     };
 
     struct PresenceCallback {
-        /* 0000 */ uint32_t m_field;
-        /* 0004 */ GeneralFunction::SimpleCallbackFunc m_func;
-        /* 0008 */ uint32_t m_handle;
+        uint32_t m_field;
+        GeneralFunction::SimpleCallbackFunc m_func;
+        uint32_t m_handle;
     };
 
     class FriendInviteSentCB : public GeneralFunction::Callback {

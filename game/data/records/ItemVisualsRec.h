@@ -12,8 +12,8 @@ constexpr int32_t NUM_ITEM_VISUAL_SLOTS = 5;
 
 class ItemVisualsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_Slot [NUM_ITEM_VISUAL_SLOTS];
+    int32_t m_ID;
+    int32_t m_Slot [NUM_ITEM_VISUAL_SLOTS];
 
     ItemVisualsRec();
     ~ItemVisualsRec();

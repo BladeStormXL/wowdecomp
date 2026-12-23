@@ -7,14 +7,10 @@ DestructibleModelDataRec::DestructibleModelDataRec() {
 DestructibleModelDataRec::~DestructibleModelDataRec() {
 }
 
-// VERIFY: 0625a40c auto
-// OFFSET: 0x008AE760
 const char* DestructibleModelDataRec::GetFilename() {
     return "DBFilesClient\\DestructibleModelData.dbc";
 }
 
-// VERIFY: 91834956 auto
-// OFFSET: 0x008AE770
 bool DestructibleModelDataRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_id)
         | !SFileReadTyped(file, &this->m_state0ImpactEffectDoodadSet)

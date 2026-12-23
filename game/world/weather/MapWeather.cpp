@@ -51,20 +51,15 @@
 #include "game/world/weather/Mists.h"
 #include "engine/graphics/device/CGxDevice.h"
 
-// STATIC: 0x00ADF1F8
 float s_weatherDensity = 0.66f;
 
-// STATIC: 0x00CD8528
 uint8_t s_weatherTypeForced;
 
-// VERIFY: 63454e2e manual
-// OFFSET: 0x00783B30
 int32_t Weather::TimeToFixed(float seconds) {
     float ticks = seconds * 1024.0f;
     return CMath::fint_(ticks - 0.5f);
 }
 
-// INLINED
 WeatherGridCell::WeatherGridCell() {
     this->m_cellIndex.x = -9999;
     this->m_cellIndex.y = -9999;
@@ -74,8 +69,6 @@ WeatherGridCell::WeatherGridCell() {
     }
 }
 
-// VERIFY: 4502f4fc auto
-// OFFSET: 0x00783BD0
 static float __stdcall GetHeightOrDefault(const C3Vector* position) {
     float height;
 
@@ -86,8 +79,6 @@ static float __stdcall GetHeightOrDefault(const C3Vector* position) {
     return position->z - 200.0f;
 }
 
-// VERIFY: 4e33c407 manual
-// OFFSET: 0x00783C10
 float WeatherGridCell::GetHeight(const C3Vector* position) {
     float x = position->x - this->m_cellIndex.x * 33.333332f;
     float y = position->y - this->m_cellIndex.y * 33.333332f;
@@ -114,8 +105,6 @@ float WeatherGridCell::GetHeight(const C3Vector* position) {
     return *height;
 }
 
-// VERIFY: 46769949 auto
-// OFFSET: 0x00783CE0
 float WeatherGrid::GetSubCellHeight(const C2iVector* cell, float z) {
     WeatherGridCell* gridCell = this->m_cells[cell->y >> 5][cell->x >> 5];
     float* height = &gridCell->m_heights[(cell->y & 0x1F) * 32 + (cell->x & 0x1F)];
@@ -136,8 +125,6 @@ float WeatherGrid::GetSubCellHeight(const C2iVector* cell, float z) {
     return *height;
 }
 
-// VERIFY: bbd3deed manual
-// OFFSET: 0x00783DC0
 CiRect* WeatherGrid::GetCellBounds(CiRect* bounds) {
     bounds->minY = 0xFFFF;
     bounds->maxY = -0xFFFF;
@@ -173,13 +160,9 @@ CiRect* WeatherGrid::GetCellBounds(CiRect* bounds) {
     return bounds;
 }
 
-// VERIFY: b61c5f42 manual
-// OFFSET: 0x00783FB0
 WeatherGridBase::~WeatherGridBase() {
 }
 
-// VERIFY: d6faa539 manual
-// OFFSET: 0x00784AB0
 WeatherGrid::WeatherGrid() {
     this->unused_0004 = 0.0f;
     this->unused_0008 = 0.0f;
@@ -198,8 +181,6 @@ WeatherGrid::WeatherGrid() {
     }
 }
 
-// VERIFY: 6499eaa9 auto
-// OFFSET: [0x00784B80, 0x00786850]
 WeatherGrid::~WeatherGrid() {
     for (uint32_t y = 0; y < 5; y++) {
         for (uint32_t x = 0; x < 5; x++) {
@@ -210,15 +191,11 @@ WeatherGrid::~WeatherGrid() {
     }
 }
 
-// VERIFY: b6c66264 auto
-// OFFSET: 0x00784B60
 void WeatherGrid::GetCellSpacing(float* cellSize, float* cellsPerYard) {
     *cellSize = 1.0416666f;
     *cellsPerYard = 0.96f;
 }
 
-// VERIFY: 8e6d2779 auto
-// OFFSET: 0x00784BE0
 float WeatherGrid::GetHeight(const C3Vector* position) {
     uint32_t x = static_cast<int32_t>(floor(position->x * OO_COORD_TO_CHUNK)) - this->m_minCell.x;
     uint32_t y = static_cast<int32_t>(floor(position->y * OO_COORD_TO_CHUNK)) - this->m_minCell.y;
@@ -230,8 +207,6 @@ float WeatherGrid::GetHeight(const C3Vector* position) {
     return this->m_cells[y][x]->GetHeight(position);
 }
 
-// VERIFY: efebdce6 manual
-// OFFSET: 0x00784C60
 bool WeatherGrid::Raycast(const C3Vector* start, const C3Vector* end, C3Vector* hit) {
     *hit = *start;
     int32_t startX = static_cast<int32_t>(floor(start->x * 0.96f)) - this->m_minSample.x;
@@ -323,8 +298,6 @@ bool WeatherGrid::Raycast(const C3Vector* start, const C3Vector* end, C3Vector* 
     return false;
 }
 
-// VERIFY: 32392fc5 auto
-// OFFSET: 0x00784F20
 void WeatherGrid::UpdateOriginCell(const C3Vector* position) {
     int32_t x = static_cast<int32_t>(floor(position->x * OO_COORD_TO_CHUNK));
     int32_t y = static_cast<int32_t>(floor(position->y * OO_COORD_TO_CHUNK));
@@ -387,8 +360,6 @@ void WeatherGrid::UpdateOriginCell(const C3Vector* position) {
     }
 }
 
-// VERIFY: 9756c64f manual
-// OFFSET: 0x007844F0
 void Snow::SetStormIntensity(float intensity) {
     uint8_t useShaders = this->m_useWeatherShaders;
     this->m_intensity = intensity;
@@ -401,8 +372,6 @@ void Snow::SetStormIntensity(float intensity) {
     this->m_mists.m_spawnRate = mistRate * scale;
 }
 
-// VERIFY: 3630477a manual
-// OFFSET: 0x00784850
 void Weather::SetStormIntensity(float target, float current) {
     uint32_t now = OsGetAsyncTimeMs();
     float delta = current - target;
@@ -457,8 +426,6 @@ void Weather::SetStormIntensity(float target, float current) {
     this->m_densityChanged = 0;
 }
 
-// VERIFY: c46e1162 manual
-// OFFSET: 0x00787780
 Weather::Weather() {
     this->m_targetIntensity = 0.0f;
     this->m_startIntensity = 0.0f;
@@ -511,8 +478,6 @@ Weather::Weather() {
     this->m_precipTexture[0] = '\0';
 }
 
-// VERIFY: 99319c82 manual
-// OFFSET: 0x0078D540
 Weather::~Weather() {
     this->Clear();
 
@@ -523,8 +488,6 @@ Weather::~Weather() {
     this->m_transportDeltas.Clear();
 }
 
-// VERIFY: f3eaf113 auto
-// OFFSET: 0x0078D0B0
 void Weather::Clear() {
     if (this->m_rain) {
         Rain* rain = this->m_rain;
@@ -551,8 +514,6 @@ void Weather::Clear() {
     this->m_sand = nullptr;
 }
 
-// VERIFY: 8429a026 auto
-// OFFSET: 0x0078D130
 void Weather::Reset() {
     if (s_weatherTypeForced) {
         return;
@@ -572,8 +533,6 @@ void Weather::Reset() {
     this->m_densityBlend = 1.0f;
 }
 
-// VERIFY: 2089fdca manual
-// OFFSET: 0x00784A30
 bool Weather::GetActiveEffectBounds(CAaBox* bounds) {
     if (this->m_rain) {
         *bounds = this->m_rain->m_bbox;
@@ -593,7 +552,6 @@ bool Weather::GetActiveEffectBounds(CAaBox* bounds) {
     return false;
 }
 
-// OFFSET: 0x0078CA50
 void Weather::Render() {
     if (!this->m_hasUpdated) {
         return;
@@ -612,8 +570,6 @@ void Weather::Render() {
     }
 }
 
-// VERIFY: 2ffa4bed manual
-// OFFSET: 0x0078D170
 void Weather::Update() {
     this->UpdatePosDeltas();
     WOWGUID activePlayer = ClntObjMgrGetActivePlayer();
@@ -729,8 +685,6 @@ void Weather::Update() {
     this->m_hasUpdated = 1;
 }
 
-// VERIFY: f7fa9fb7 manual
-// OFFSET: 0x00783B60
 uint32_t Weather::GetType() const {
     if (this->m_rain) {
         return WEATHER_EFFECT_RAIN;
@@ -747,8 +701,6 @@ uint32_t Weather::GetType() const {
     return WEATHER_EFFECT_NONE;
 }
 
-// VERIFY: 9b9ae04a manual
-// OFFSET: 0x007846A0
 void Weather::SetType(uint32_t type, float intensity, const WeatherRec* rec, bool immediate, float transitionTime) {
     if (s_weatherTypeForced || type > WEATHER_EFFECT_SAND) {
         return;
@@ -817,8 +769,6 @@ void Weather::SetType(uint32_t type, float intensity, const WeatherRec* rec, boo
     this->m_fogStartTime = now;
 }
 
-// VERIFY: 54aaddcb manual
-// OFFSET: 0x0078C500
 void Weather::UpdatePosDeltas() {
     uint32_t total = 0;
 
@@ -927,8 +877,6 @@ void Weather::UpdatePosDeltas() {
     }
 }
 
-// VERIFY: e5f3f9ba auto
-// OFFSET: 0x00783B90
 void Weather::FillInDefaultPrecipTexturePath(uint32_t type) {
     if (type == WEATHER_EFFECT_RAIN) {
         SStrCopy(this->m_precipTexture, "textures\\Weather\\RainDrop01.blp", STORM_MAX_STR);
@@ -937,11 +885,8 @@ void Weather::FillInDefaultPrecipTexturePath(uint32_t type) {
     }
 }
 
-// STATIC: 0x00CD852C
 CVar* s_useShaders;
 
-// VERIFY: 01bb4d2e auto
-// OFFSET: 0x00784040
 bool CVarHandler_weatherDensity(CVar* var, const char* oldValue, const char* value, void* arg) {
     switch (SStrToInt(value)) {
         case 0: {
@@ -977,21 +922,16 @@ bool CVarHandler_weatherDensity(CVar* var, const char* oldValue, const char* val
     return true;
 }
 
-// STATIC: 0x00ADF220
 static float s_maxWindTilt = 45.0f;
 
-// STATIC: 0x00ADF224
 static float s_maxWindSpeed = 30.0f;
 
-// STATIC: 0x00ADF228
 static float s_rainWindLead = 1.75f; // (inferred name)
 
 const char* const RainParticleBuffer::s_packetName = ".?AU?$Packet@UDrop@Rain@@$0BIAA@$02@@";
 
 const char* const RainPatterParticleBuffer::s_packetName = ".?AU?$Packet@UPatter@Rain@@$0BIAA@$02@@";
 
-// VERIFY: f932ffe5 manual
-// OFFSET: 0x007840B0
 void Rain::SetStormIntensity(float percent) {
     STORM_ASSERT(percent >= 0.0f && percent <= 1.0f);
     uint8_t useShaders = this->m_useWeatherShaders;
@@ -1005,8 +945,6 @@ void Rain::SetStormIntensity(float percent) {
     this->m_mists.m_spawnRate = mistRate * scale;
 }
 
-// VERIFY: 1e7d808e manual
-// OFFSET: 0x00784140
 void __stdcall Rain::GetMotionBlurMatrix(C33Matrix* matrix) {
     C3Vector wind(World::s_weather->m_playerVelocityX, World::s_weather->m_playerVelocityY, World::s_weather->m_playerVelocityZ);
     float lengthSq = wind.y * wind.y + wind.x * wind.x;
@@ -1042,8 +980,6 @@ void __stdcall Rain::GetMotionBlurMatrix(C33Matrix* matrix) {
     matrix->Rotate(angle * DEG_TO_RAD, axis, true);
 }
 
-// VERIFY: 1f283a72 manual
-// OFFSET: 0x00784270
 float Rain::GetWindTiltFactor() {
     if (fabs(World::s_weather->m_playerVelocityZ * World::s_weather->m_playerVelocityZ + World::s_weather->m_playerVelocityY * World::s_weather->m_playerVelocityY + World::s_weather->m_playerVelocityX * World::s_weather->m_playerVelocityX) >= 0.001f) {
         return 0.0f;
@@ -1052,8 +988,6 @@ float Rain::GetWindTiltFactor() {
     return 2.0f;
 }
 
-// VERIFY: 79ce2133 auto
-// OFFSET: 0x007842D0
 void __stdcall Rain::RealizePacket(Packet<RainParticleBuffer>* packet) {
     RainDropVertex* vertices = reinterpret_cast<RainDropVertex*>(g_theGxDevicePtr->BufLock(packet->m_vertexBufHandle));
 
@@ -1089,8 +1023,6 @@ void __stdcall Rain::RealizePacket(Packet<RainParticleBuffer>* packet) {
     GxBufUnlock(packet->m_vertexBufHandle, 0);
 }
 
-// VERIFY: 7ae1056b manual
-// OFFSET: 0x007843E0
 void __stdcall Rain::RealizePacket(Packet<RainPatterParticleBuffer>* packet) {
     CGxVertexPCT0* vertices = reinterpret_cast<CGxVertexPCT0*>(g_theGxDevicePtr->BufLock(packet->m_vertexBufHandle));
 
@@ -1125,8 +1057,6 @@ void __stdcall Rain::RealizePacket(Packet<RainPatterParticleBuffer>* packet) {
     GxBufUnlock(packet->m_vertexBufHandle, 0);
 }
 
-// VERIFY: ed8fe804 manual
-// OFFSET: 0x00785140
 void Rain::InitDrop(RainDropParticle* drop, float time) {
     C3Vector size(this->m_bbox.t.x - this->m_bbox.b.x, this->m_bbox.t.y - this->m_bbox.b.y, this->m_bbox.t.z - this->m_bbox.b.z);
     float randomY = CRandom::ufloat_(g_rndSeed);
@@ -1206,8 +1136,6 @@ void Rain::InitDrop(RainDropParticle* drop, float time) {
     drop->m_impactTime = 0.0f;
 }
 
-// VERIFY: 46e19b2b manual
-// OFFSET: 0x00785640
 void Rain::UpdatePacket(Packet<RainParticleBuffer>* packet, Packet<RainPatterParticleBuffer>* patter, float count) {
     float tickSec = FrameTime::s_tickTimeSec;
     float available = static_cast<float>(6144 - packet->m_currParticle);
@@ -1249,8 +1177,6 @@ void Rain::UpdatePacket(Packet<RainParticleBuffer>* packet, Packet<RainPatterPar
     packet->m_packetBuildTime = packet->m_packetBuildTime + tickSec;
 }
 
-// VERIFY: 253ec7c3 manual
-// OFFSET: 0x00786A90
 int32_t Rain::CountActivePackets() {
     int32_t packets = 0;
 
@@ -1273,8 +1199,6 @@ int32_t Rain::CountActivePackets() {
     return mists + packets;
 }
 
-// VERIFY: 35de1ab3 manual
-// OFFSET: 0x00787CE0
 void Rain::UpdatePackets() {
     if (this->m_fadeOut && this->m_rainDropPacketPtr) {
         this->m_rainDropPacketList.m_activePacketsCount--;
@@ -1361,8 +1285,6 @@ void Rain::UpdatePackets() {
     }
 }
 
-// VERIFY: e7a71254 manual
-// OFFSET: 0x007891B0
 void Rain::RenderPatterPacketsSW() {
     if (!this->m_rainPatterPacketList.m_activePackets.Head()) {
         return;
@@ -1458,8 +1380,6 @@ void Rain::RenderPatterPacketsSW() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: fc199a69 manual
-// OFFSET: 0x007898A0
 void Rain::RenderDropPacketsSW() {
     if (!this->m_rainDropPacketList.m_activePackets.Head()) {
         return;
@@ -1563,8 +1483,6 @@ void Rain::RenderDropPacketsSW() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: b4ae734d manual
-// OFFSET: 0x0078A030
 void Rain::RenderPatterPackets() {
     if (!this->m_rainPatterPacketList.m_activePackets.Head()) {
         return;
@@ -1636,8 +1554,6 @@ void Rain::RenderPatterPackets() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 81f86833 manual
-// OFFSET: 0x0078A640
 void Rain::RenderDropPackets() {
     if (!this->m_rainDropPacketList.m_activePackets.Head()) {
         return;
@@ -1722,8 +1638,6 @@ void Rain::RenderDropPackets() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 4b415121 auto
-// OFFSET: 0x0078AE20
 void Rain::Render() {
     this->UpdatePackets();
 
@@ -1742,8 +1656,6 @@ void Rain::Render() {
     this->m_mists.Render();
 }
 
-// VERIFY: 42550704 manual
-// OFFSET: 0x00789110
 Rain::~Rain() {
     HandleClose(reinterpret_cast<HOBJECT>(this->m_rainDropTex));
     HandleClose(reinterpret_cast<HOBJECT>(this->m_rainDropSplashTex));
@@ -1757,8 +1669,6 @@ Rain::~Rain() {
     }
 }
 
-// VERIFY: 7c030b6b manual
-// OFFSET: 0x0078CA90
 Rain::Rain(float width, float height) : m_bbox(C3Vector(0.0f, 0.0f, 0.0f), C3Vector(0.0f, 0.0f, 0.0f)), m_mists(12.0f, C3Vector(44.0f, 44.0f, 25.0f), "textures\\Weather\\SnowMist01.blp", -1.57f, 0.34906587f, 5.0f, 1.2f, 128) {
     this->m_useWeatherShaders = 1;
     this->m_fadeOut = 0;
@@ -1796,13 +1706,10 @@ Rain::Rain(float width, float height) : m_bbox(C3Vector(0.0f, 0.0f, 0.0f), C3Vec
     }
 }
 
-// VERIFY: 68a2d07d manual
-// OFFSET: 0x007850C0
 RainParticleBuffer::RainParticleBuffer()
     : m_particleCount(6144) {
 }
 
-// INLINED
 RainPatterParticleBuffer::RainPatterParticleBuffer() {
     this->m_particleCount = 6144;
 
@@ -1816,8 +1723,6 @@ RainPatterParticleBuffer::RainPatterParticleBuffer() {
 
 const char* const SnowFlakeParticleBuffer::s_packetName = ".?AU?$Packet@UFlake@Snow@@$0BIAA@$00@@";
 
-// VERIFY: da6ee014 manual
-// OFFSET: 0x00784010
 C3Vector* Weather::GetPosition(C3Vector* position) {
     position->x = this->m_positionX;
     position->y = this->m_positionY;
@@ -1825,14 +1730,10 @@ C3Vector* Weather::GetPosition(C3Vector* position) {
     return position;
 }
 
-// VERIFY: 735159a8 manual
-// OFFSET: 0x00785100
 SnowFlakeParticleBuffer::SnowFlakeParticleBuffer()
     : m_particleCount(6144) {
 }
 
-// VERIFY: d04403c6 manual
-// OFFSET: 0x00785880
 void Snow::InitFlake(SnowFlakeParticle* flake, float time, const C3Vector* origin, const C3Vector* wind) {
     C3Vector size(this->m_bbox.t.x - this->m_bbox.b.x, this->m_bbox.t.y - this->m_bbox.b.y, this->m_bbox.t.z - this->m_bbox.b.z);
     float randomY = CRandom::ufloat_(g_rndSeed);
@@ -1911,8 +1812,6 @@ void Snow::InitFlake(SnowFlakeParticle* flake, float time, const C3Vector* origi
     flake->m_endTime = -0.25f;
 }
 
-// VERIFY: 5d175e0a manual
-// OFFSET: 0x00785D60
 void Snow::UpdatePacket(Packet<SnowFlakeParticleBuffer>* packet, float count, const C3Vector* origin, const C3Vector* wind) {
     float tickSec = FrameTime::s_tickTimeSec;
     float available = static_cast<float>(6144 - packet->m_currParticle);
@@ -1945,8 +1844,6 @@ void Snow::UpdatePacket(Packet<SnowFlakeParticleBuffer>* packet, float count, co
     packet->m_packetBuildTime = packet->m_packetBuildTime + tickSec;
 }
 
-// VERIFY: 2ea6bffd manual
-// OFFSET: 0x00786B10
 int32_t Snow::CountActivePackets() {
     int32_t packets = 0;
 
@@ -1969,8 +1866,6 @@ int32_t Snow::CountActivePackets() {
     return mists + packets;
 }
 
-// VERIFY: 7169f077 manual
-// OFFSET: 0x00788090
 void Snow::UpdatePackets() {
     if (this->m_fadeOut && this->m_snowFlakePacketPtr) {
         this->m_snowFlakePacketList.m_activePacketsCount--;
@@ -2103,8 +1998,6 @@ void Snow::UpdatePackets() {
     }
 }
 
-// VERIFY: 380fceb3 manual
-// OFFSET: 0x0078AE70
 Snow::~Snow() {
     HandleClose(reinterpret_cast<HOBJECT>(this->m_snowFlakeTex));
 
@@ -2113,8 +2006,6 @@ Snow::~Snow() {
     }
 }
 
-// VERIFY: eb52147a manual
-// OFFSET: 0x0078AEE0
 void Snow::RenderPackets() {
     if (!this->m_snowFlakePacketList.m_activePackets.Head()) {
         return;
@@ -2177,8 +2068,6 @@ void Snow::RenderPackets() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 48bcd365 manual
-// OFFSET: 0x0078B370
 void Snow::RenderPacketsSW() {
     if (!this->m_snowFlakePacketList.m_activePackets.Head()) {
         return;
@@ -2294,8 +2183,6 @@ void Snow::RenderPacketsSW() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: d0ca6942 auto
-// OFFSET: 0x0078BA60
 void Snow::Render() {
     this->UpdatePackets();
 
@@ -2312,8 +2199,6 @@ void Snow::Render() {
     this->m_mists.Render();
 }
 
-// VERIFY: 97f25e33 manual
-// OFFSET: 0x0078CD30
 Snow::Snow(float width, float height) : m_bbox(C3Vector(0.0f, 0.0f, 0.0f), C3Vector(0.0f, 0.0f, 0.0f)), m_mists(12.0f, C3Vector(44.0f, 44.0f, 25.0f), "textures\\Weather\\SnowMist01.blp", -1.57f, 0.34906587f, 9.0f, 3.0f, 128) {
     this->m_useWeatherShaders = 1;
     this->m_fadeOut = 0;
@@ -2344,18 +2229,14 @@ Snow::Snow(float width, float height) : m_bbox(C3Vector(0.0f, 0.0f, 0.0f), C3Vec
     }
 }
 
-// STATIC: 0x00ADF22C
 static float s_sandWindLead = 1.75f; // (inferred name)
 
 const char* const SandGrainParticleBuffer::s_packetName = ".?AU?$Packet@UGrain@Sand@@$0BIAA@$00@@";
 
-// VERIFY: 185d2837 auto
-// OFFSET: 0x00783FE0
 CAaBox Sand::GetBoundingBox() const {
     return this->m_bbox;
 }
 
-// OFFSET: 0x0078C3E0
 void Sand::Render() {
     this->UpdatePackets();
 
@@ -2372,8 +2253,6 @@ void Sand::Render() {
     this->m_mists.Render();
 }
 
-// VERIFY: 4118ecdc manual
-// OFFSET: 0x00784580
 void Sand::SetStormIntensity(float intensity) {
     uint8_t useShaders = this->m_useWeatherShaders;
     float rate = useShaders ? 32000.0f : 6000.0f;
@@ -2383,13 +2262,10 @@ void Sand::SetStormIntensity(float intensity) {
     this->m_mists.m_spawnRate = intensity * mistRate;
 }
 
-// INLINED
 SandGrainParticleBuffer::SandGrainParticleBuffer()
     : m_particleCount(6144) {
 }
 
-// VERIFY: 903fb1ef manual
-// OFFSET: 0x00785EA0
 void Sand::InitGrain(SandGrainParticle* grain, float time) {
     C3Vector size(this->m_bbox.t.x - this->m_bbox.b.x, this->m_bbox.t.y - this->m_bbox.b.y, this->m_bbox.t.z - this->m_bbox.b.z);
     float randomZ = CRandom::ufloat_(g_rndSeed);
@@ -2434,8 +2310,6 @@ void Sand::InitGrain(SandGrainParticle* grain, float time) {
     grain->m_endTime = time + CMath::sqrt_(dx * dx + dy * dy + dz * dz) / CMath::sqrt_(grain->m_velocity.z * grain->m_velocity.z + grain->m_velocity.y * grain->m_velocity.y + grain->m_velocity.x * grain->m_velocity.x);
 }
 
-// VERIFY: 2f65fdf5 manual
-// OFFSET: 0x00786210
 void Sand::UpdatePacket(Packet<SandGrainParticleBuffer>* packet, float count) {
     float tickSec = FrameTime::s_tickTimeSec;
     float available = static_cast<float>(6144 - packet->m_currParticle);
@@ -2461,8 +2335,6 @@ void Sand::UpdatePacket(Packet<SandGrainParticleBuffer>* packet, float count) {
     packet->m_packetBuildTime = packet->m_packetBuildTime + tickSec;
 }
 
-// VERIFY: f0ecffd5 manual
-// OFFSET: 0x00786B10
 int32_t Sand::CountActivePackets() {
     int32_t packets = 0;
 
@@ -2485,8 +2357,6 @@ int32_t Sand::CountActivePackets() {
     return mists + packets;
 }
 
-// VERIFY: 4b54c0ca manual
-// OFFSET: 0x00788660
 void Sand::UpdatePackets() {
     if (this->m_fadeOut && this->m_sandGrainPacketPtr) {
         this->m_sandGrainPacketList.m_activePacketsCount--;
@@ -2552,16 +2422,12 @@ void Sand::UpdatePackets() {
     }
 }
 
-// VERIFY: 64b22fde manual
-// OFFSET: 0x0078BAA0
 Sand::~Sand() {
     if (this->m_shader) {
         g_theGxDevicePtr->ShaderDestroy(this->m_shader);
     }
 }
 
-// VERIFY: b7b22b4a manual
-// OFFSET: 0x0078BB00
 void Sand::RenderPackets() {
     if (!this->m_sandGrainPacketList.m_activePackets.Head()) {
         return;
@@ -2658,8 +2524,6 @@ void Sand::RenderPackets() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 7e3f120a manual
-// OFFSET: 0x0078BEE0
 void Sand::RenderPacketsShader() {
     if (!this->m_sandGrainPacketList.m_activePackets.Head()) {
         return;
@@ -2722,8 +2586,6 @@ void Sand::RenderPacketsShader() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: cd8bb19f manual
-// OFFSET: 0x0078CF20
 Sand::Sand(float width, float height) : m_bbox(C3Vector(0.0f, 0.0f, 0.0f), C3Vector(0.0f, 0.0f, 0.0f)), m_mists(12.0f, C3Vector(44.0f, 44.0f, 25.0f), "textures\\Weather\\WeatherMistGrainy01.blp", -1.57f, 0.34906587f, 15.0f, 4.5f, 128) {
     this->m_useWeatherShaders = 1;
     this->m_fadeOut = 0;
@@ -2751,7 +2613,6 @@ Sand::Sand(float width, float height) : m_bbox(C3Vector(0.0f, 0.0f, 0.0f), C3Vec
     }
 }
 
-// INLINED
 Mists::Mist::Mist() {
     this->m_maxHeights = 64;
     this->m_position.x = 0.0f;
@@ -2763,8 +2624,6 @@ Mists::Mist::Mist() {
     this->m_startTick = 0;
 }
 
-// VERIFY: 03b6110f manual
-// OFFSET: 0x00786330
 void Mists::CreateMist(Mist* mist, uint32_t startTick) {
     this->InitMist(mist, startTick);
     int32_t ticks = mist->m_endTick - mist->m_startTick;
@@ -2816,8 +2675,6 @@ void Mists::CreateMist(Mist* mist, uint32_t startTick) {
     }
 }
 
-// VERIFY: 7b333740 manual
-// OFFSET: 0x00786560
 void Mists::InitMist(Mist* mist, uint32_t startTick) {
     mist->m_startTick = startTick;
     float angle = (CRandom::ufloat_(g_rndSeed) - 0.5f) * this->m_angleVariance + this->m_angle;
@@ -2854,8 +2711,6 @@ void Mists::InitMist(Mist* mist, uint32_t startTick) {
     mist->m_endTick = CMath::fint_(life - 0.5f) + mist->m_startTick;
 }
 
-// VERIFY: 58cf251e manual
-// OFFSET: 0x00786E10
 void Mists::Render() {
     CGxTex* texture = TextureGetGxTex(this->m_texture, 0, nullptr);
 
@@ -3041,8 +2896,6 @@ void Mists::Render() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: b91247de manual
-// OFFSET: 0x0078C420
 Mists::Mists(float size, const C3Vector& extents, const char* textureName, float angle, float angleVariance, float speed, float speedVariance, uint32_t count) {
     this->m_extents = extents;
     this->unused_0010.x = 0.0f;
@@ -3063,7 +2916,6 @@ Mists::Mists(float size, const C3Vector& extents, const char* textureName, float
     this->m_texture = TextureCreate(textureName, CGxTexFlags(GxTex_LinearMipLinear, 0, 0, 0, 0, 0, 1, 0, 0, 0), &status, 1);
 }
 
-// INLINED
 Mists::~Mists() {
     HandleClose(reinterpret_cast<HOBJECT>(this->m_texture));
 }

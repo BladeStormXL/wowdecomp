@@ -7,8 +7,6 @@ WorldMapTransformsRec::WorldMapTransformsRec() {
 WorldMapTransformsRec::~WorldMapTransformsRec() {
 }
 
-// VERIFY: 9d3c1a2c auto
-// OFFSET: 0x008BBD90
 const char* WorldMapTransformsRec::GetFilename() {
     return "DBFilesClient\\WorldMapTransforms.dbc";
 }

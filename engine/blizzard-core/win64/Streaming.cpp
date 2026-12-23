@@ -21,73 +21,50 @@
 #include "engine/blizzard-core/text/String.h"
 #include "engine/blizzard-core/threads/Thread.h"
 
-// STATIC: 0x009E6204
 static const int32_t s_queueOrder[6] = { 0, 1, 0, 2, 0, 1 };
 
-// STATIC: 0x009E621C
 static const int32_t s_queueGroupBase[2] = { 0, 4 };
 
-// STATIC: 0x00AB9344
 static bool s_useBackgroundQueues = true;
 
-// STATIC: 0x00AB9346
 static bool s_throttleProgress = true;
 
-// STATIC: 0x00B3252C
 static HANDLE s_throttleEvent;
 
-// STATIC: 0x00B32530
 static CRITICAL_SECTION s_queueLock;
 
-// STATIC: 0x00B32548
 static HANDLE s_threadEvents[2];
 
-// STATIC: 0x00B32550
 static HANDLE s_pauseEvent;
 
-// STATIC: 0x00B32554
 static Blizzard::Streaming::FILE_THREAD_CMD* s_currentCommands[2];
 
-// STATIC: 0x00B3255C
 static std::deque<Blizzard::Streaming::FILE_THREAD_CMD>* s_queues[7];
 
-// STATIC: 0x00B325A0
 static CRITICAL_SECTION s_pauseLock;
 
-// STATIC: 0x00B325B8
 static bool s_paused;
 
-// STATIC: 0x00B325DC
 static HANDLE s_queueEvent;
 
-// STATIC: 0x00B38182
 static volatile bool s_stopThreads;
 
-// STATIC: 0x00B38184
 static volatile int32_t s_threadMask;
 
-// STATIC: 0x00B38188
 static int32_t s_busyMask;
 
-// STATIC: 0x00B38294
 static Blizzard::Streaming::DigestStateMap* s_digestStates;
 
-// STATIC: 0x00B38298
 static Blizzard::Streaming::PathMap* s_paths;
 
-// STATIC: 0x00B3829C
 static int32_t s_commandsTaken;
 
-// STATIC: 0x00B382A0
 static int32_t s_commandsFreed;
 
-// STATIC: 0x00B386D0
 Blizzard::Streaming::DownloadProgress Blizzard::Streaming::s_progress;
 
-// STATIC: 0x00B38A54
 static int32_t s_queueRotation[2];
 
-// OFFSET: 0x00428030
 int32_t Blizzard::Streaming::GetIdleThread() {
     for (int32_t thread = 0; thread < 2; thread++) {
         if (((1 << thread) & s_threadMask) && !((1 << thread) & s_busyMask)) {
@@ -98,7 +75,6 @@ int32_t Blizzard::Streaming::GetIdleThread() {
     return -1;
 }
 
-// OFFSET: 0x00428060
 void Blizzard::Streaming::DownloadProgress::Sample(uint32_t time) {
     if (++this->m_index >= 51) {
         this->m_index = 0;
@@ -109,7 +85,6 @@ void Blizzard::Streaming::DownloadProgress::Sample(uint32_t time) {
     this->m_samples[this->m_index].m_time = time;
 }
 
-// OFFSET: 0x004280C0
 int32_t Blizzard::Streaming::DownloadProgress::GetRate() {
     uint32_t last = this->m_index;
     uint32_t first;
@@ -169,7 +144,6 @@ int32_t Blizzard::Streaming::DownloadProgress::GetRate() {
     return 0;
 }
 
-// OFFSET: 0x0042E020
 void Blizzard::Streaming::HashFileName(Blizzard::Util::Digest<16>* digest, const char* name) {
     char lower[260];
     memset(lower, 0, sizeof(lower));
@@ -199,7 +173,6 @@ void Blizzard::Streaming::HashFileName(Blizzard::Util::Digest<16>* digest, const
     Blizzard::Util::HashString(digest->m_data, lower);
 }
 
-// OFFSET: 0x0042E0B0
 void Blizzard::Streaming::WaitForLoads() {
     for (;;) {
         EnterCriticalSection(&s_queueLock);
@@ -223,7 +196,6 @@ void Blizzard::Streaming::WaitForLoads() {
     }
 }
 
-// OFFSET: 0x00437ED0
 bool Blizzard::Streaming::CancelQueue(int32_t priority) {
     EnterCriticalSection(&s_queueLock);
 
@@ -250,7 +222,6 @@ bool Blizzard::Streaming::CancelQueue(int32_t priority) {
     return true;
 }
 
-// OFFSET: 0x00438120
 bool Blizzard::Streaming::PopCommand(FILE_THREAD_CMD* command, int32_t queue) {
     if (!s_queues[queue]->size()) {
         return false;
@@ -263,7 +234,6 @@ bool Blizzard::Streaming::PopCommand(FILE_THREAD_CMD* command, int32_t queue) {
     return true;
 }
 
-// OFFSET: 0x004381E0
 bool Blizzard::Streaming::SelectQueue(FILE_THREAD_CMD* command, int32_t group, int32_t* queue) {
     if (group >= 1 && !s_useBackgroundQueues) {
         return false;
@@ -283,7 +253,6 @@ bool Blizzard::Streaming::SelectQueue(FILE_THREAD_CMD* command, int32_t group, i
     return false;
 }
 
-// OFFSET: 0x00438260
 int32_t Blizzard::Streaming::GetNextCommand(FILE_THREAD_CMD** command, int32_t thread) {
     FILE_THREAD_CMD* next = new FILE_THREAD_CMD();
     int32_t queue = 7;
@@ -299,7 +268,6 @@ int32_t Blizzard::Streaming::GetNextCommand(FILE_THREAD_CMD** command, int32_t t
     return 7;
 }
 
-// OFFSET: 0x00438360
 void Blizzard::Streaming::DownloadProgress::FireCallback() {
     if (!this->m_enabled) {
         return;
@@ -316,13 +284,11 @@ void Blizzard::Streaming::DownloadProgress::FireCallback() {
     }
 }
 
-// OFFSET: 0x00439E30
 void Blizzard::Streaming::AddDownloaded(int32_t size) {
     s_progress.m_downloaded += size;
     s_progress.FireCallback();
 }
 
-// OFFSET: 0x00439E50
 void Blizzard::Streaming::AddStreamed(int32_t size) {
     s_progress.m_streamed += size;
 
@@ -334,7 +300,6 @@ void Blizzard::Streaming::AddStreamed(int32_t size) {
     }
 }
 
-// OFFSET: 0x0043AF30
 bool Blizzard::Streaming::RemoveCompletion(Completion* completion, int32_t priority) {
     if (!s_queues[priority]->size()) {
         return false;
@@ -358,7 +323,6 @@ bool Blizzard::Streaming::RemoveCompletion(Completion* completion, int32_t prior
     return false;
 }
 
-// OFFSET: 0x00444550
 bool Blizzard::Streaming::QueueLoad(Blizzard::File::StreamRecord* file, int32_t priority, LoadRange* range, Completion* completion) {
     Blizzard::File::Filesystem* fs = System_File::Stacked::s_manager;
 
@@ -385,7 +349,6 @@ bool Blizzard::Streaming::QueueLoad(Blizzard::File::StreamRecord* file, int32_t 
     return Blizzard::Storage::RequestRange(file->m_streaming->m_entry, range->m_blockOffset, range->m_blockSize, 1);
 }
 
-// OFFSET: 0x00444620
 bool Blizzard::Streaming::RequestRanges(Blizzard::File::StreamRecord* file, LoadRange* ranges, int32_t count) {
     int32_t state = 0;
     int32_t requests = 0;
@@ -503,7 +466,6 @@ bool Blizzard::Streaming::RequestRanges(Blizzard::File::StreamRecord* file, Load
     return success;
 }
 
-// OFFSET: 0x00444AA0
 bool Blizzard::Streaming::QueueCompletion(Completion* completion, int32_t priority) {
     if (!s_queues[priority]->size()) {
         completion->m_result = 0;
@@ -527,7 +489,6 @@ bool Blizzard::Streaming::QueueCompletion(Completion* completion, int32_t priori
     return true;
 }
 
-// OFFSET: 0x004480B0
 bool Blizzard::Streaming::MakeLocalAsync(Blizzard::File::StreamRecord* file, int64_t offset, int32_t size, int32_t priority, const char* name) {
     if (!file->m_streaming || !file->m_streaming->m_entry) {
         return false;
@@ -586,7 +547,6 @@ bool Blizzard::Streaming::MakeLocalAsync(Blizzard::File::StreamRecord* file, int
     return true;
 }
 
-// OFFSET: 0x0044F120
 int32_t Blizzard::Streaming::CheckFileRange(const char* path, int64_t offset, int32_t size, const char* name, int32_t flags) {
     Blizzard::Util::Digest<16> digest;
     HashFileName(&digest, name);
@@ -653,7 +613,6 @@ int32_t Blizzard::Streaming::CheckFileRange(const char* path, int64_t offset, in
     return result;
 }
 
-// OFFSET: 0x0044F370
 int32_t Blizzard::Streaming::GetIsLocalAmount(const char* path, int64_t offset, int32_t size, const char* name) {
     Blizzard::Util::Digest<16> digest;
     HashFileName(&digest, name);
@@ -695,7 +654,6 @@ int32_t Blizzard::Streaming::GetIsLocalAmount(const char* path, int64_t offset, 
     return local;
 }
 
-// OFFSET: 0x0044F560
 bool Blizzard::Streaming::MakeLocalBlocking(Blizzard::File::StreamRecord* file, int64_t offset, int32_t size, int32_t priority, const char* name) {
     Blizzard::Util::Digest<16> digest;
     HashFileName(&digest, name);
@@ -787,7 +745,6 @@ bool Blizzard::Streaming::MakeLocalBlocking(Blizzard::File::StreamRecord* file, 
     return success;
 }
 
-// OFFSET: 0x00458A90
 bool System_File::Stacked::stream_flush(Blizzard::File::Filesystem* fs, FileParms* parms) {
     Blizzard::File::StreamRecord* file = parms->m_stream;
 
@@ -826,7 +783,6 @@ bool System_File::Stacked::stream_flush(Blizzard::File::Filesystem* fs, FileParm
     return (*reinterpret_cast<FileFunc*>(reinterpret_cast<uintptr_t>(fs->m_next) + parms->m_verb))(fs->m_next, parms);
 }
 
-// OFFSET: 0x0045A8F0
 bool Blizzard::Streaming::LoadFile(Blizzard::File::Filesystem* fs, Blizzard::File::StreamRecord* file, LoadRange* range) {
     Blizzard::Storage::StorageEntryRef ref(file->m_streaming->m_entry);
     StorageEntry* entry = ref.m_entry;
@@ -920,7 +876,6 @@ bool Blizzard::Streaming::LoadFile(Blizzard::File::Filesystem* fs, Blizzard::Fil
     return result;
 }
 
-// OFFSET: 0x0045B150
 uint32_t Blizzard::Streaming::DownloadThread(void* param) {
     int32_t thread = *static_cast<int32_t*>(param);
     delete static_cast<int32_t*>(param);
@@ -1043,7 +998,6 @@ uint32_t Blizzard::Streaming::DownloadThread(void* param) {
     return 1;
 }
 
-// OFFSET: 0x004616A0
 bool Blizzard::Streaming::InitializeStreaming(const char* manifest, const char* storagePath, const char* variant, const char* dataPath, bool required) {
     if (s_streamingReady) {
         return true;
@@ -1152,7 +1106,6 @@ bool Blizzard::Streaming::InitializeStreaming(const char* manifest, const char* 
     return false;
 }
 
-// OFFSET: 0x004294C0
 char* GetComponentVersionData(uint32_t* size) {
     *size = 0;
 
@@ -1178,7 +1131,6 @@ char* GetComponentVersionData(uint32_t* size) {
     return data;
 }
 
-// OFFSET: 0x0044B570
 std::string Blizzard::Streaming::ResolveFilePath(const std::string& path) {
     if (!s_paths) {
         return std::string();
@@ -1221,7 +1173,6 @@ std::string Blizzard::Streaming::ResolveFilePath(const std::string& path) {
     return std::string((*s_paths)[path]);
 }
 
-// OFFSET: 0x0044EFB0
 bool Blizzard::Streaming::IsStreamedFile(const char* path) {
     if (!Blizzard::Streaming::s_streamingReady || !path) {
         return false;
@@ -1236,7 +1187,6 @@ bool Blizzard::Streaming::IsStreamedFile(const char* path) {
     return Blizzard::Storage::s_storage->find(resolved) != Blizzard::Storage::s_storage->end();
 }
 
-// OFFSET: 0x00457680
 void StopStreaming() {
     if (Blizzard::Streaming::s_streamingReady) {
         Blizzard::Streaming::s_progress.FireCallback();

@@ -43,9 +43,9 @@ enum GAME_ERROR_TYPE : int32_t;
 
 class CGGameObject_C_TypeBase {
     public:
-    /* 0004 */ CGGameObject_C* m_owner;
-    /* 0008 */ uint32_t m_useErrorType;
-    /* 000C */ float m_interactDistance;
+    CGGameObject_C* m_owner;
+    uint32_t m_useErrorType;
+    float m_interactDistance;
 
     virtual ~CGGameObject_C_TypeBase();
     virtual bool CanBeSolid() const;
@@ -139,10 +139,10 @@ class CGGameObject_C_TypeAnimated : public CGGameObject_C_TypeBase {
     protected:
     static const uint32_t s_stateAnimSequence[NUM_GAMEOBJ_ANIMSTATES];
 
-    /* 0010 */ int32_t m_animState;
-    /* 0014 */ int32_t m_pendingAnimState;
-    /* 0018 */ int32_t m_nextAnimTime;
-    /* 001C */ SI2SoundHandle m_sound;
+    int32_t m_animState;
+    int32_t m_pendingAnimState;
+    int32_t m_nextAnimTime;
+    SI2SoundHandle m_sound;
 
     public:
     virtual ~CGGameObject_C_TypeAnimated();
@@ -184,7 +184,7 @@ class CGGameObject_C_Type_WorldObj : public CGGameObject_C_TypeBase {
     static void SequenceFinishedHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param);
 
     protected:
-    /* 0010 */ CMapEntity* m_objectId;
+    CMapEntity* m_objectId;
 
     public:
 
@@ -204,13 +204,13 @@ class CGGameObject_C_Type_WorldObj : public CGGameObject_C_TypeBase {
 
 class CGGameObject_C_Type_TransportBase : public CGGameObject_C_Type_WorldObj {
     public:
-    /* 0014 */ TSExplicitList<CPassenger, offsetof(CPassenger, m_link)> m_passengers;
-    /* 0020 */ C3Vector m_position;
-    /* 002C */ float m_speed;
-    /* 0030 */ uint32_t m_pathTime;
-    /* 0034 */ uint32_t m_worldObjectReady;
-    /* 0038 */ int32_t m_currentState;
-    /* 003C */ uint32_t m_transportUpdateTime;
+    TSExplicitList<CPassenger, offsetof(CPassenger, m_link)> m_passengers;
+    C3Vector m_position;
+    float m_speed;
+    uint32_t m_pathTime;
+    uint32_t m_worldObjectReady;
+    int32_t m_currentState;
+    uint32_t m_transportUpdateTime;
 
     virtual ~CGGameObject_C_Type_TransportBase();
     virtual C3Vector GetPosition() const;
@@ -232,8 +232,8 @@ class CGGameObject_C_Type_TransportBase : public CGGameObject_C_Type_WorldObj {
 
 class CGGameObject_C_Type_MapObjTransport : public CGGameObject_C_Type_TransportBase {
     public:
-    /* 0040 */ ShipPath m_shipPath;
-    /* 0080 */ uint32_t m_currentLeg;
+    ShipPath m_shipPath;
+    uint32_t m_currentLeg;
 
     virtual void UpdateState(int32_t oldState, int32_t newState);
     virtual void AddPassenger(CPassenger* passenger, int32_t reason);
@@ -249,12 +249,12 @@ class CGGameObject_C_Type_MapObjTransport : public CGGameObject_C_Type_Transport
 };
 
 struct DestructibleBuildingState {
-    /* 0000 */ const char* m_modelName;
-    /* 0004 */ int32_t m_displayId;
-    /* 0008 */ CMapEntity* m_object;
-    /* 000C */ uint8_t m_loading;
-    /* 000D */ uint8_t m_animate;
-    /* 000E */ uint8_t unknown_000E[2];
+    const char* m_modelName;
+    int32_t m_displayId;
+    CMapEntity* m_object;
+    uint8_t m_loading;
+    uint8_t m_animate;
+    uint8_t unknown_000E[2];
 };
 
 class CGGameObject_C_Type_DestructibleBuilding : public CGGameObject_C_Type_WorldObj {
@@ -265,20 +265,20 @@ class CGGameObject_C_Type_DestructibleBuilding : public CGGameObject_C_Type_Worl
     static void ImpactEffectSequenceFinishedHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param);
     static void MovedDoodadSequenceHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param);
 
-    /* 0014 */ DestructibleBuildingState m_states [NUM_DESTRUCTIBLE_STATES];
-    /* 0054 */ int32_t m_previousState;
-    /* 0058 */ float m_baseZ;
-    /* 005C */ uint32_t m_animStartTime;
-    /* 0060 */ uint32_t m_animDuration;
-    /* 0064 */ CMapEntity* m_rebuildEffect;
-    /* 0068 */ CMapEntity* m_baseCollision;
-    /* 006C */ float m_sinkDepth;
-    /* 0070 */ float m_previousSinkDepth;
-    /* 0074 */ SI2SoundHandle m_sound;
-    /* 0088 */ CDestructibleProxy m_proxy;
-    /* 00A8 */ const DestructibleModelDataRec* m_modelData;
-    /* 00AC */ uint8_t m_loadPending;
-    /* 00AD */ uint8_t m_animating;
+    DestructibleBuildingState m_states [NUM_DESTRUCTIBLE_STATES];
+    int32_t m_previousState;
+    float m_baseZ;
+    uint32_t m_animStartTime;
+    uint32_t m_animDuration;
+    CMapEntity* m_rebuildEffect;
+    CMapEntity* m_baseCollision;
+    float m_sinkDepth;
+    float m_previousSinkDepth;
+    SI2SoundHandle m_sound;
+    CDestructibleProxy m_proxy;
+    const DestructibleModelDataRec* m_modelData;
+    uint8_t m_loadPending;
+    uint8_t m_animating;
 
     virtual ~CGGameObject_C_Type_DestructibleBuilding();
     virtual bool CanHighlight() const;
@@ -339,26 +339,26 @@ class CGGameObject_C : public CGObject_C, public CGGameObject {
     static void Shutdown();
     bool IsTracked() const;
 
-    /* 00D8 */ CPassenger m_passenger;
-    /* 0198 */ TSLink<CGGameObject_C> m_transportLink;
+    CPassenger m_passenger;
+    TSLink<CGGameObject_C> m_transportLink;
     private:
     static void AnimEventCallback(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param);
     static int32_t OnAnimProgressChanged(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
     static int32_t OnFlagsChanged(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
     static int32_t OnStateChanged(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param);
     static void SequenceCallback(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param);
-    /* 01A0 */ CGGameObject_C_TypeBase* m_baseObj;
+    CGGameObject_C_TypeBase* m_baseObj;
 
     public:
-    /* 01A4 */ const GameObjectStats* m_stats;
-    /* 01A8 */ C44Matrix m_matrix;
-    /* 01E8 */ CAaBox m_worldBounds;
-    /* 0200 */ uint32_t m_transportTimeOffset;
-    /* 0204 */ int32_t m_displayState;
-    /* 0208 */ int32_t m_pendingOneShotAnim;
-    /* 020C */ BOOL m_hasWorldBounds;
-    /* 0210 */ CM2Model* m_lootEffect;
-    /* 0214 */ OBJECT_EFFECT_STATE m_effectAnimState;
+    const GameObjectStats* m_stats;
+    C44Matrix m_matrix;
+    CAaBox m_worldBounds;
+    uint32_t m_transportTimeOffset;
+    int32_t m_displayState;
+    int32_t m_pendingOneShotAnim;
+    BOOL m_hasWorldBounds;
+    CM2Model* m_lootEffect;
+    OBJECT_EFFECT_STATE m_effectAnimState;
 
     virtual C3Vector GetPosition() const;
     virtual C3Vector GetRawPosition() const;
@@ -404,7 +404,6 @@ class CGGameObject_C : public CGObject_C, public CGGameObject {
     void CheckForPassiveHighlight();
     BOOL CanUseNow() const;
 
-    // INLINED
     CGGameObject_C_TypeBase* GetBaseObject() const { // (inferred)
         return this->m_baseObj;
     }

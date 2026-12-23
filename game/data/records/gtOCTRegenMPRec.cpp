@@ -7,8 +7,6 @@ gtOCTRegenMPRec::gtOCTRegenMPRec() {
 gtOCTRegenMPRec::~gtOCTRegenMPRec() {
 }
 
-// VERIFY: 16ec7509 auto
-// OFFSET: 0x008B0030
 const char* gtOCTRegenMPRec::GetFilename() {
     return "DBFilesClient\\gtOCTRegenMP.dbc";
 }

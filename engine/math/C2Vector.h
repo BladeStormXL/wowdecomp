@@ -8,8 +8,8 @@ class C3Vector;
 
 class C2Vector {
     public:
-    /* 0000 */ float x;
-    /* 0004 */ float y;
+    float x;
+    float y;
 
     C2Vector();
     C2Vector(float x, float y);

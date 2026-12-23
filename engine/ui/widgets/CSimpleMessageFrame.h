@@ -19,17 +19,17 @@ class CStatus;
 class XMLNode;
 
 struct MessageData {
-    /* 0000 */ char* text;
-    /* 0004 */ CImVector color;
+    char* text;
+    CImVector color;
 };
 
 class CSimpleMessageFrameLineNode : public TRefCnt {
     public:
-    /* 0008 */ CImVector color;
-    /* 000C */ CSimpleFontString* string;
-    /* 0010 */ float timeLeft;
-    /* 0014 */ float fadeLeft;
-    /* 0018 */ bool isVisible;
+    CImVector color;
+    CSimpleFontString* string;
+    float timeLeft;
+    float fadeLeft;
+    bool isVisible;
 
     virtual ~CSimpleMessageFrameLineNode();
 
@@ -38,9 +38,9 @@ class CSimpleMessageFrameLineNode : public TRefCnt {
 
 class CSimpleMessageFrameLine {
     public:
-    /* 0000 */ float offsetX;
-    /* 0004 */ float offsetY;
-    /* 0008 */ CSimpleMessageFrameLineNode* stringNode;
+    float offsetX;
+    float offsetY;
+    CSimpleMessageFrameLineNode* stringNode;
 
     CSimpleMessageFrameLine();
     CSimpleMessageFrameLine(const CSimpleMessageFrameLine& source);
@@ -64,18 +64,18 @@ class CSimpleMessageFrame : public CSimpleFrame, public CSimpleFontedFrame {
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 02A0 */ uint32_t m_rows;
-    /* 02A4 */ uint32_t m_numVisible;
-    /* 02A8 */ CRect m_messageFrameArea;
-    /* 02B8 */ CRect m_messageFrameInset;
-    /* 02C8 */ int32_t m_textMaxSize;
-    /* 02CC */ CSimpleFontedFrameFont* m_font;
-    /* 02D0 */ int32_t m_fading;
-    /* 02D4 */ float m_timeVisible;
-    /* 02D8 */ float m_fadeDuration;
-    /* 02DC */ SimpleMessageFrameInsertMode m_insertMode;
-    /* 02E0 */ TSGrowableArray<MessageData> m_pendingMessages;
-    /* 02F0 */ TSGrowableArray<CSimpleMessageFrameLine> m_lines;
+    uint32_t m_rows;
+    uint32_t m_numVisible;
+    CRect m_messageFrameArea;
+    CRect m_messageFrameInset;
+    int32_t m_textMaxSize;
+    CSimpleFontedFrameFont* m_font;
+    int32_t m_fading;
+    float m_timeVisible;
+    float m_fadeDuration;
+    SimpleMessageFrameInsertMode m_insertMode;
+    TSGrowableArray<MessageData> m_pendingMessages;
+    TSGrowableArray<CSimpleMessageFrameLine> m_lines;
 
     virtual ~CSimpleMessageFrame();
     virtual int32_t GetScriptMetaTable();

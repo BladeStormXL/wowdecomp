@@ -7,8 +7,6 @@ gtChanceToSpellCritBaseRec::gtChanceToSpellCritBaseRec() {
 gtChanceToSpellCritBaseRec::~gtChanceToSpellCritBaseRec() {
 }
 
-// VERIFY: a9512ef9 auto
-// OFFSET: 0x008AFFF0
 const char* gtChanceToSpellCritBaseRec::GetFilename() {
     return "DBFilesClient\\gtChanceToSpellCritBase.dbc";
 }

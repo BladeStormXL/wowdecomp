@@ -20,9 +20,9 @@ static const uint32_t MAX_OVERRIDE_SPELLS = 10;
 
 class OverrideSpellDataRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_spells [MAX_OVERRIDE_SPELLS];
-    /* 002C */ int32_t m_flags;
+    int32_t m_id;
+    int32_t m_spells [MAX_OVERRIDE_SPELLS];
+    int32_t m_flags;
 
     OverrideSpellDataRec();
     ~OverrideSpellDataRec();

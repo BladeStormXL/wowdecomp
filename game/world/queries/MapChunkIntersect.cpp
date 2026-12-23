@@ -48,15 +48,11 @@
 #include "game/world/lighting/DayNight.h"
 #include "engine/models/M2Light.h"
 
-// STATIC: 0x00A405E8
 static const int32_t s_subVertexTriangles[12] = { 17, 9, 0, 9, 1, 0, 9, 17, 18, 9, 18, 1 };
 
-// STATIC: 0x00A40618
 static const int32_t s_subVertexIndexFlat[5] = { 0, 9, 17, 1, 18 };
 
 
-// VERIFY: 774ebb1a manual
-// OFFSET: 0x007D8730
 int32_t CMapChunk::Intersect(int32_t subX, int32_t subY, const C3Ray& ray, float* t) {
     BOOL hit = 0;
 
@@ -85,10 +81,8 @@ int32_t CMapChunk::Intersect(int32_t subX, int32_t subY, const C3Ray& ray, float
     return hit;
 }
 
-// VERIFY: ba2b9143 manual
-// OFFSET: 0x007D8840
 void CMapChunk::Intersect(CiRect* rect, CAaBox* box, TSGrowableArray<CFacet>* facets) {
-    STORM_ASSERT(s_subVertexIndexFlat[4] == 18); // 12213: "CMap::m_subVertexIndex[2][2] == 18"
+    STORM_ASSERT(s_subVertexIndexFlat[4] == 18);
 
     int32_t base = TERRAIN_CHUNK_VERTEX_ROW_STRIDE * rect->minY + rect->minX;
     float* height = &this->height[base];
@@ -181,10 +175,8 @@ void CMapChunk::Intersect(CiRect* rect, CAaBox* box, TSGrowableArray<CFacet>* fa
     }
 }
 
-// VERIFY: 2452b304 manual
-// OFFSET: 0x007D8E00
 void CMapChunk::Intersect(CiRect* rect, const CFrustum* frustum, TSGrowableArray<CFacet>* facets) {
-    STORM_ASSERT(s_subVertexIndexFlat[4] == 18); // 12213: "CMap::m_subVertexIndex[2][2] == 18"
+    STORM_ASSERT(s_subVertexIndexFlat[4] == 18);
 
     int32_t base = TERRAIN_CHUNK_VERTEX_ROW_STRIDE * rect->minY + rect->minX;
     C3Vector* vertices = &CMapChunk::vertexList[base];

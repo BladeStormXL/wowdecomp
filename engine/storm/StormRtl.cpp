@@ -1,7 +1,5 @@
 #include "engine/storm/storm.h"
 
-// VERIFY: ff119005 auto
-// OFFSET: 0x0076E470
 void StormRtlDestroy() {
     SErrSetLogCallback(nullptr);
     SMemDestroy();
@@ -9,8 +7,6 @@ void StormRtlDestroy() {
     SLogDestroy();
 }
 
-// VERIFY: 398fde50 manual
-// OFFSET: 0x0076E490
 void StormRtlInitialize() {
     SLogInitialize();
     SMemInitialize();

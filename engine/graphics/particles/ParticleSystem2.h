@@ -28,18 +28,18 @@ struct CGxPool;
 
 class CParticle2 {
     public:
-    /* 0000 */ float m_age;
-    /* 0004 */ C3Vector m_position;
-    /* 0010 */ C3Vector m_velocity;
-    /* 001C */ fixed16 m_lifeSeed;
-    /* 001E */ uint16_t m_randomSeed;
+    float m_age;
+    C3Vector m_position;
+    C3Vector m_velocity;
+    fixed16 m_lifeSeed;
+    uint16_t m_randomSeed;
 };
 
 class CParticle2_Model : public CParticle2 {
     public:
-    /* 0020 */ C4Quaternion m_orientation;
-    /* 0030 */ C3Vector m_angularVelocity;
-    /* 003C */ CM2Model* m_model;
+    C4Quaternion m_orientation;
+    C3Vector m_angularVelocity;
+    CM2Model* m_model;
 
     CParticle2_Model();
     CParticle2_Model(const CParticle2_Model& source);
@@ -56,13 +56,13 @@ struct CParticleMat {
         DEFAULT = 7,
     };
 
-    /* 0000 */ uint32_t blendMode;
-    /* 0004 */ uint32_t flags;
+    uint32_t blendMode;
+    uint32_t flags;
 };
 
 struct CSortableParticleRecord {
-    /* 0000 */ float dist;
-    /* 0004 */ CParticle2* p;
+    float dist;
+    CParticle2* p;
 };
 
 class CSortableParticleQueue : public CPriorityQ<CSortableParticleRecord, CSortableParticleRecord> {
@@ -117,15 +117,15 @@ class CParticleEmitter2 {
     };
 
     struct ParticleVertex {
-        /* 0000 */ uint8_t* m_position;
-        /* 0004 */ uint8_t* m_normal;
-        /* 0008 */ uint8_t* m_color;
-        /* 000C */ uint8_t* m_texCoord;
-        /* 0010 */ uint32_t m_positionStride;
-        /* 0014 */ uint32_t m_normalStride;
-        /* 0018 */ uint32_t m_colorStride;
-        /* 001C */ uint32_t m_texCoordStride;
-        /* 0020 */ uint32_t m_count;
+        uint8_t* m_position;
+        uint8_t* m_normal;
+        uint8_t* m_color;
+        uint8_t* m_texCoord;
+        uint32_t m_positionStride;
+        uint32_t m_normalStride;
+        uint32_t m_colorStride;
+        uint32_t m_texCoordStride;
+        uint32_t m_count;
         C3Vector m_normalValue; // The same for all. A static in the original.
     };
 
@@ -137,47 +137,47 @@ class CParticleEmitter2 {
     };
 
     struct SimpleKey {
-        /* 0000 */ CImVector m_color;
-        /* 0004 */ int32_t m_deltaR;
-        /* 0008 */ int32_t m_deltaG;
-        /* 000C */ int32_t m_deltaB;
-        /* 0010 */ int32_t m_deltaA;
-        /* 0014 */ float m_scale;
-        /* 0018 */ float m_deltaScale;
-        /* 001C */ int32_t m_headCell;
-        /* 0020 */ int32_t m_deltaHeadCell;
-        /* 0024 */ int32_t m_tailCell;
-        /* 0028 */ int32_t m_deltaTailCell;
+        CImVector m_color;
+        int32_t m_deltaR;
+        int32_t m_deltaG;
+        int32_t m_deltaB;
+        int32_t m_deltaA;
+        float m_scale;
+        float m_deltaScale;
+        int32_t m_headCell;
+        int32_t m_deltaHeadCell;
+        int32_t m_tailCell;
+        int32_t m_deltaTailCell;
 
         SimpleKey();
     };
 
     struct Params {
-        /* 0000 */ PARTICLE_TYPE particleType;
-        /* 0004 */ float emissionRate;
-        /* 0008 */ float emissionRateVariation;
-        /* 000C */ float life;
-        /* 0010 */ float lifeVariation;
-        /* 0014 */ float tailLength;
-        /* 0018 */ float speed;
-        /* 001C */ float gravity;
-        /* 0020 */ float variation;
-        /* 0024 */ float zsource;
-        /* 0028 */ float initialSpin;
-        /* 002C */ float initialSpinVariation;
-        /* 0030 */ float spin;
-        /* 0034 */ float spinVariation;
-        /* 0038 */ CParticleMat material; // Same blend/flag pair accepted by SetMaterial.
-        /* 0040 */ const M2PartTrack<C3Vector>* colorTrack;
-        /* 0044 */ const M2PartTrack<fixed16>* alphaTrack;
-        /* 0048 */ const M2PartTrack<C2Vector>* scaleTrack;
-        /* 004C */ float scaleVariationX;
-        /* 0050 */ float scaleVariationY;
-        /* 0054 */ const M2PartTrack<uint16_t>* headCellTrack;
-        /* 0058 */ const M2PartTrack<uint16_t>* tailCellTrack;
-        /* 005C */ C3Vector replacementColors [3];
-        /* 0080 */ float simpleMidTime;
-        /* 0084 */ SimpleKey* simpleKeys;
+        PARTICLE_TYPE particleType;
+        float emissionRate;
+        float emissionRateVariation;
+        float life;
+        float lifeVariation;
+        float tailLength;
+        float speed;
+        float gravity;
+        float variation;
+        float zsource;
+        float initialSpin;
+        float initialSpinVariation;
+        float spin;
+        float spinVariation;
+        CParticleMat material; // Same blend/flag pair accepted by SetMaterial.
+        const M2PartTrack<C3Vector>* colorTrack;
+        const M2PartTrack<fixed16>* alphaTrack;
+        const M2PartTrack<C2Vector>* scaleTrack;
+        float scaleVariationX;
+        float scaleVariationY;
+        const M2PartTrack<uint16_t>* headCellTrack;
+        const M2PartTrack<uint16_t>* tailCellTrack;
+        C3Vector replacementColors [3];
+        float simpleMidTime;
+        SimpleKey* simpleKeys;
 
         Params();
     };
@@ -194,72 +194,72 @@ class CParticleEmitter2 {
     static void __stdcall RenderIndices(CGxBuf* buf);
     static void __stdcall RenderParticleVertices(CGxBuf* buf, EGxVertexBufferFormat format, uint32_t vertexCount, uint32_t indexCount);
 
-    /* 0004 */ int32_t m_refCount;
-    /* 0008 */ float m_emitAccumulator;
-    /* 000C */ uint32_t m_textureCellShift;
-    /* 0010 */ float m_textureCellWidth;
-    /* 0014 */ float m_textureCellHeight;
-    /* 0018 */ uint32_t m_priorityPlane;
-    /* 001C */ uint32_t m_renderedParticles;
-    /* 0020 */ PARTICLE_EMITTER_TYPE m_emitterType;
-    /* 0024 */ CRndSeed m_random;
-    /* 002C */ TSGrowableArray<CParticle2> m_particles;
-    /* 003C */ TSGrowableArray<CParticle2_Model> m_particleModels;
-    /* 004C */ TSGrowableArray<uint32_t> m_liveList;
-    /* 005C */ TSGrowableArray<uint32_t> m_freeList;
+    int32_t m_refCount;
+    float m_emitAccumulator;
+    uint32_t m_textureCellShift;
+    float m_textureCellWidth;
+    float m_textureCellHeight;
+    uint32_t m_priorityPlane;
+    uint32_t m_renderedParticles;
+    PARTICLE_EMITTER_TYPE m_emitterType;
+    CRndSeed m_random;
+    TSGrowableArray<CParticle2> m_particles;
+    TSGrowableArray<CParticle2_Model> m_particleModels;
+    TSGrowableArray<uint32_t> m_liveList;
+    TSGrowableArray<uint32_t> m_freeList;
     private:
     static void RecursiveEmitterModelLoaded(CM2Model* model, void* arg);
-    /* 006C */ uint32_t m_childEmitterCount;
-    /* 0070 */ CParticleEmitter2* m_childEmitters [CParticleEmitter2::MAX_CHILD_EMITTERS];
+    uint32_t m_childEmitterCount;
+    CParticleEmitter2* m_childEmitters [CParticleEmitter2::MAX_CHILD_EMITTERS];
     public:
     uint32_t GetChildEmitterCount() const { return this->m_childEmitterCount; } // (inferred)
     CParticleEmitter2* GetChildEmitter(uint32_t index) const { return this->m_childEmitters[index]; } // (inferred)
 
-    /* 0080 */ CM2Model* m_model;
-    /* 0084 */ CM2Scene* m_scene;
-    /* 0088 */ CM2Model* m_childModel;
-    /* 008C */ uint32_t m_vertsPerParticle;
-    /* 0090 */ uint32_t m_indicesPerParticle;
-    /* 0094 */ uint32_t unused_0094;
-    /* 0098 */ CParticleEmitter2::Params m_particle;
-    /* 0120 */ uint32_t m_textureRows;
-    /* 0124 */ uint32_t m_textureCols;
-    /* 0128 */ HTEXTURE m_texture;
-    /* 012C */ uint32_t unused_012C;
-    /* 0130 */ float m_alphaScale;
-    /* 0134 */ uint32_t m_flags;
-    /* 0138 */ uint32_t m_batchFlags;
-    /* 013C */ float m_twinkleFPS;
-    /* 0140 */ float m_twinkleOnOff;
-    /* 0144 */ float m_twinkleScaleBase;
-    /* 0148 */ float m_twinkleScaleSpan;
-    /* 014C */ float m_ivelScale;
-    /* 0150 */ float m_tumbleBaseX;
-    /* 0154 */ float m_tumbleSpanX;
-    /* 0158 */ float m_tumbleBaseY;
-    /* 015C */ float m_tumbleSpanY;
-    /* 0160 */ float m_tumbleBaseZ;
-    /* 0164 */ float m_tumbleSpanZ;
-    /* 0168 */ float m_drag;
-    /* 016C */ float m_windVectorX;
-    /* 0170 */ float m_windVectorY;
-    /* 0174 */ float m_windVectorZ;
-    /* 0178 */ float m_windTime;
-    /* 017C */ float m_followIntercept;
-    /* 0180 */ float m_followSlope;
-    /* 0184 */ C44Matrix m_xform;
-    /* 01C4 */ C3Vector m_viewPos;
-    /* 01D0 */ C3Vector m_parentPosition;
-    /* 01DC */ float m_ivelTimer;
-    /* 01E0 */ C3Vector m_parentVelocity;
-    /* 01EC */ float m_xformScale;
-    /* 01F0 */ uint32_t unused_01F0;
-    /* 01F4 */ C3Vector m_followOffset;
-    /* 0200 */ C3Vector m_burstOffset;
-    /* 020C */ C3Vector m_billboardAxis;
-    /* 0218 */ CAaBox m_worldBounds;
+    CM2Model* m_model;
+    CM2Scene* m_scene;
+    CM2Model* m_childModel;
+    uint32_t m_vertsPerParticle;
+    uint32_t m_indicesPerParticle;
+    uint32_t unused_0094;
+    CParticleEmitter2::Params m_particle;
+    uint32_t m_textureRows;
+    uint32_t m_textureCols;
+    HTEXTURE m_texture;
+    uint32_t unused_012C;
+    float m_alphaScale;
+    uint32_t m_flags;
+    uint32_t m_batchFlags;
+    float m_twinkleFPS;
+    float m_twinkleOnOff;
+    float m_twinkleScaleBase;
+    float m_twinkleScaleSpan;
+    float m_ivelScale;
+    float m_tumbleBaseX;
+    float m_tumbleSpanX;
+    float m_tumbleBaseY;
+    float m_tumbleSpanY;
+    float m_tumbleBaseZ;
+    float m_tumbleSpanZ;
+    float m_drag;
+    float m_windVectorX;
+    float m_windVectorY;
+    float m_windVectorZ;
+    float m_windTime;
+    float m_followIntercept;
+    float m_followSlope;
+    C44Matrix m_xform;
+    C3Vector m_viewPos;
+    C3Vector m_parentPosition;
+    float m_ivelTimer;
+    C3Vector m_parentVelocity;
+    float m_xformScale;
+    uint32_t unused_01F0;
+    C3Vector m_followOffset;
+    C3Vector m_burstOffset;
+    C3Vector m_billboardAxis;
+    CAaBox m_worldBounds;
     private:
-    /* 0230 */ uint32_t m_worldEmitter; // (inferred) Windows only clears this slot.
+    uint32_t m_worldEmitter; // (inferred) Windows only clears this slot.
     float m_viewDist = 0.0f; // Distance to the eye at the last update. A static in the original.
 
     protected:
@@ -383,10 +383,10 @@ class CParticleEmitter2 {
 
 class CPlaneParticleEmitter : public CParticleEmitter2 {
     public:
-    /* 0234 */ float m_width;
-    /* 0238 */ float m_height;
-    /* 023C */ float m_latitude;
-    /* 0240 */ float m_longitude;
+    float m_width;
+    float m_height;
+    float m_latitude;
+    float m_longitude;
 
     CPlaneParticleEmitter();
     CPlaneParticleEmitter(const CPlaneParticleEmitter& rhs, int32_t deep);
@@ -403,11 +403,11 @@ class CPlaneParticleEmitter : public CParticleEmitter2 {
 
 class CSphereParticleEmitter : public CParticleEmitter2 {
     public:
-    /* 0234 */ float m_minRadius;
-    /* 0238 */ float m_maxRadius;
-    /* 023C */ float m_radiusSpan;
-    /* 0240 */ float m_latitude;
-    /* 0244 */ float m_longitude;
+    float m_minRadius;
+    float m_maxRadius;
+    float m_radiusSpan;
+    float m_latitude;
+    float m_longitude;
 
     CSphereParticleEmitter();
     CSphereParticleEmitter(const CSphereParticleEmitter& rhs, int32_t deep);
@@ -424,13 +424,13 @@ class CSphereParticleEmitter : public CParticleEmitter2 {
 
 class CSplineParticleEmitter : public CParticleEmitter2 {
     public:
-    /* 0234 */ float m_requestedEmissionRate; // Requested rate before multiplication by m_end.
-    /* 0238 */ float m_start; // Normalized arc-length start parameter, set by SetWidth.
-    /* 023C */ float m_end; // Normalized arc-length end parameter, set by SetHeight; also scales the requested rate.
-    /* 0240 */ float m_latitude; // Random rotation about the spline tangent is scaled by this angle in radians.
-    /* 0244 */ float m_radius; // Local-space position offset scale along the rotated direction, set by SetLongitude.
-    /* 0248 */ int32_t m_emitAtEnd; // The next particle uses m_end after SetHeight changes it.
-    /* 024C */ C3Spline_Bezier3 m_spline;
+    float m_requestedEmissionRate; // Requested rate before multiplication by m_end.
+    float m_start; // Normalized arc-length start parameter, set by SetWidth.
+    float m_end; // Normalized arc-length end parameter, set by SetHeight; also scales the requested rate.
+    float m_latitude; // Random rotation about the spline tangent is scaled by this angle in radians.
+    float m_radius; // Local-space position offset scale along the rotated direction, set by SetLongitude.
+    int32_t m_emitAtEnd; // The next particle uses m_end after SetHeight changes it.
+    C3Spline_Bezier3 m_spline;
 
     CSplineParticleEmitter();
     CSplineParticleEmitter(const CSplineParticleEmitter& rhs, int32_t deep);

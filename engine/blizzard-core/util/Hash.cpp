@@ -26,8 +26,6 @@
         c ^= b; c -= rot(b, 24); \
     }
 
-// VERIFY: 32afc97a manual
-// OFFSET: 0x00425DA0
 uint32_t Blizzard::Util::Hash32I(const char* str, uint32_t length) {
     uint32_t hash = 2166136261u;
 
@@ -39,8 +37,6 @@ uint32_t Blizzard::Util::Hash32I(const char* str, uint32_t length) {
     return hash;
 }
 
-// VERIFY: 0fd5aa8b manual
-// OFFSET: 0x00425DE0
 void Blizzard::Util::hashlittle2(const void* key, size_t length, uint32_t* pc, uint32_t* pb) {
     uint32_t a;
     uint32_t b;

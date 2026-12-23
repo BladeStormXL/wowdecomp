@@ -28,7 +28,7 @@ namespace Storage {
 
 class StorageEntryRef {
     public:
-    /* 0000 */ Blizzard::Streaming::StorageEntry* m_entry;
+    Blizzard::Streaming::StorageEntry* m_entry;
 
     StorageEntryRef(Blizzard::Streaming::StorageEntry* entry);
 };

@@ -9,14 +9,14 @@ class SFileImpl;
 
 class TalentTabRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_spellIconID;
-    /* 000C */ int32_t m_raceMask;
-    /* 0010 */ int32_t m_classMask;
-    /* 0014 */ int32_t m_categoryEnumID;
-    /* 0018 */ int32_t m_orderIndex;
-    /* 001C */ const char* m_backgroundFile;
+    int32_t m_id;
+    const char* m_name;
+    int32_t m_spellIconID;
+    int32_t m_raceMask;
+    int32_t m_classMask;
+    int32_t m_categoryEnumID;
+    int32_t m_orderIndex;
+    const char* m_backgroundFile;
 
     TalentTabRec();
     ~TalentTabRec();

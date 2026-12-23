@@ -22,20 +22,14 @@
 #include "game/entities/items/Bag_C.h"
 #include "game/entities/items/Item_C.h"
 
-// STATIC: 0x00C1F44C
 int32_t CGCurrencyTypes::m_listSize;
 
-// STATIC: 0x00C1E960
 CurrencyListEntry CGCurrencyTypes::m_list[95];
 
-// STATIC: 0x00C1F248
 CurrencyCategoryInfo CGCurrencyTypes::m_categories[CGCurrencyTypes::MAX_CATEGORIES];
 
-// STATIC: 0x00C1F448
 int32_t CGCurrencyTypes::m_numCategories;
 
-// VERIFY: 74b83f99 auto
-// OFFSET: 0x005AFC40
 int32_t CGCurrencyTypes::CurrencyCategorySortCallback(const void* a, const void* b) {
     const CurrencyCategoryInfo* categoryA = static_cast<const CurrencyCategoryInfo*>(a);
     const CurrencyCategoryInfo* categoryB = static_cast<const CurrencyCategoryInfo*>(b);
@@ -53,8 +47,6 @@ int32_t CGCurrencyTypes::CurrencyCategorySortCallback(const void* a, const void*
     return result;
 }
 
-// VERIFY: a269ad8c manual
-// OFFSET: 0x005AFC80
 CurrencyListEntry* CGCurrencyTypes::GetDisplayListInfo(int32_t index) {
     if (index < 0 || index >= CGCurrencyTypes::m_listSize) {
         return nullptr;
@@ -63,8 +55,6 @@ CurrencyListEntry* CGCurrencyTypes::GetDisplayListInfo(int32_t index) {
     return &CGCurrencyTypes::m_list[index];
 }
 
-// VERIFY: 32676bed manual
-// OFFSET: 0x005AFCB0
 void CGCurrencyTypes::SetCategoryExpand(int32_t index, int32_t expand) {
     if (index < 0 || index >= CGCurrencyTypes::m_listSize || !CGCurrencyTypes::m_list[index].m_isHeader) {
         return;
@@ -78,8 +68,6 @@ void CGCurrencyTypes::SetCategoryExpand(int32_t index, int32_t expand) {
     }
 }
 
-// VERIFY: 7bd12f82 manual
-// OFFSET: 0x005AFD90
 void CGCurrencyTypes::InitializeGame() {
     int32_t numCategories = g_currencyCategoryDB.GetNumRecords();
     CGCurrencyTypes::m_numCategories = g_currencyCategoryDB.GetNumRecords();
@@ -101,8 +89,6 @@ void CGCurrencyTypes::InitializeGame() {
     memset(CGCurrencyTypes::m_list, 0, sizeof(CGCurrencyTypes::m_list));
 }
 
-// VERIFY: cd06e9a4 manual
-// OFFSET: 0x005AFE30
 int32_t CGCurrencyTypes::CategoryHasKnownTypes(int32_t index, uint32_t known1, uint32_t known2, uint32_t unused1, uint32_t unused2) {
     for (int32_t i = 0; i < g_currencyTypesDB.GetNumRecords(); i++) {
         CurrencyTypesRec* rec = g_currencyTypesDB.GetRecordByIndex(i);
@@ -135,8 +121,6 @@ int32_t CGCurrencyTypes::CategoryHasKnownTypes(int32_t index, uint32_t known1, u
     return 0;
 }
 
-// VERIFY: ef8fc97b manual
-// OFFSET: 0x005AFF10
 int32_t CGCurrencyTypes::DisplayListSortCallback(const void* a, const void* b) {
     const CurrencyListEntry* entryA = static_cast<const CurrencyListEntry*>(a);
     const CurrencyListEntry* entryB = static_cast<const CurrencyListEntry*>(b);
@@ -170,8 +154,6 @@ int32_t CGCurrencyTypes::DisplayListSortCallback(const void* a, const void* b) {
     return SStrSortUTF8I(nameA, nameB, STORM_MAX_STR);
 }
 
-// VERIFY: f01a5b7c manual
-// OFFSET: 0x005B0030
 void CGCurrencyTypes::BuildDisplayList() {
     CGCurrencyTypes::m_listSize = 0;
     memset(CGCurrencyTypes::m_list, 0, sizeof(CGCurrencyTypes::m_list));
@@ -270,15 +252,11 @@ void CGCurrencyTypes::BuildDisplayList() {
     }
 }
 
-// VERIFY: b46648dc auto
-// OFFSET: 0x005B0660
 void CGCurrencyTypes::EnterWorld() {
     CGCurrencyTypes::BuildDisplayList();
     FrameScript_SignalEvent(SCRIPT_EVENT_CURRENCY_DISPLAY_UPDATE, nullptr);
 }
 
-// VERIFY: 2c0c3c91 manual
-// OFFSET: 0x005B0340
 CurrencyTypesRec* CGCurrencyTypes::GetBackpackCurrencyInfo(int32_t index) {
     if (index < 0) {
         return nullptr;
@@ -329,13 +307,9 @@ CurrencyTypesRec* CGCurrencyTypes::GetBackpackCurrencyInfo(int32_t index) {
     return nullptr;
 }
 
-// VERIFY: 6cfe7d42 auto
-// OFFSET: 0x005EEB70
 void CGCurrencyTypes::ShutdownGame() {
 }
 
-// VERIFY: 01c6b2ac manual
-// OFFSET: 0x005AFFD0
 CurrencyTypesRec* CGCurrencyTypes::GetCurrencyRec(int32_t index) {
     if (index < 0 || index >= CGCurrencyTypes::m_listSize) {
         return nullptr;
@@ -352,8 +326,6 @@ CurrencyTypesRec* CGCurrencyTypes::GetCurrencyRec(int32_t index) {
     return nullptr;
 }
 
-// VERIFY: a4265f41 manual
-// OFFSET: 0x005B0440
 void CGCurrencyTypes::SetUnused(int32_t index, int32_t unused) {
     if (index < 0 || index >= CGCurrencyTypes::m_listSize || CGCurrencyTypes::m_list[index].m_isHeader) {
         return;
@@ -390,8 +362,6 @@ void CGCurrencyTypes::SetUnused(int32_t index, int32_t unused) {
     }
 }
 
-// VERIFY: 86e21a80 manual
-// OFFSET: 0x005B04F0
 BOOL CGCurrencyTypes::IsCurrencyShown(int32_t index) {
     if (index < 0 || index >= CGCurrencyTypes::m_listSize) {
         return 0;
@@ -416,8 +386,6 @@ BOOL CGCurrencyTypes::IsCurrencyShown(int32_t index) {
     return bit > 0 && (g_currencyTokensUnused1CVar->m_intValue & (1 << (bit - 1))) != 0;
 }
 
-// VERIFY: 6b745ff7 manual
-// OFFSET: 0x005B0590
 void CGCurrencyTypes::SetBackpack(int32_t index, int32_t backpack) {
     if (index < 0 || index >= CGCurrencyTypes::m_listSize || CGCurrencyTypes::m_list[index].m_isHeader) {
         return;
@@ -454,16 +422,12 @@ void CGCurrencyTypes::SetBackpack(int32_t index, int32_t backpack) {
     }
 }
 
-// VERIFY: ceeaf02e auto
-// OFFSET: 0x005B0640
 int32_t SignalKnownCurrencyTypesUpdate(WOWGUID guid, uint32_t offset, uint32_t count, const void* value, void* param) {
     CGCurrencyTypes::BuildDisplayList();
     FrameScript_SignalEvent(SCRIPT_EVENT_KNOWN_CURRENCY_TYPES_UPDATE, nullptr);
     return 1;
 }
 
-// VERIFY: e1912fc6 auto
-// OFFSET: 0x005EEB70
 void CGCurrencyTypes::LeaveWorld() {
 }
 
@@ -480,15 +444,11 @@ enum EXTRA_CURRENCY_TYPE : int32_t {
     EXTRA_CURRENCY_HONOR_POINTS = 2,
 };
 
-// VERIFY: 051f8586 auto
-// OFFSET: 0x005AFD10
 static int32_t Script_GetCurrencyListSize(lua_State* L) {
     lua_pushnumber(L, CGCurrencyTypes::m_listSize);
     return 1;
 }
 
-// VERIFY: 8158a78e manual
-// OFFSET: 0x005B0A90
 static int32_t Script_GetBackpackCurrencyInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetBackpackCurrencyInfo(index)");
@@ -557,8 +517,6 @@ static int32_t Script_GetBackpackCurrencyInfo(lua_State* L) {
     return 5;
 }
 
-// VERIFY: 712f77f4 manual
-// OFFSET: 0x005B0680
 int32_t Script_GetCurrencyListInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetCurrencyListInfo(index)");
@@ -644,8 +602,6 @@ int32_t Script_GetCurrencyListInfo(lua_State* L) {
     return 9;
 }
 
-// VERIFY: 7bc6412b manual
-// OFFSET: 0x005B0940
 static int32_t Script_ExpandCurrencyList(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: ExpandCurrencyList(index,expand)");
@@ -658,8 +614,6 @@ static int32_t Script_ExpandCurrencyList(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2a2053ad manual
-// OFFSET: 0x005B09B0
 static int32_t Script_SetCurrencyUnused(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SetCurrencyUnused(index,unused)");
@@ -672,8 +626,6 @@ static int32_t Script_SetCurrencyUnused(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9f3c79b3 manual
-// OFFSET: 0x005B0A20
 static int32_t Script_SetCurrencyBackpack(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SetCurrencyBackpack(index,backpack)");
@@ -686,7 +638,6 @@ static int32_t Script_SetCurrencyBackpack(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACFC34
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetCurrencyListSize", &Script_GetCurrencyListSize },
     { "GetCurrencyListInfo", &Script_GetCurrencyListInfo },
@@ -696,16 +647,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetBackpackCurrencyInfo", &Script_GetBackpackCurrencyInfo },
 };
 
-// VERIFY: 5ce58e3b auto
-// OFFSET: 0x005AFD40
 void CurrencyTypesRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: b539a1b6 auto
-// OFFSET: 0x005AFD70
 void CurrencyTypesUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

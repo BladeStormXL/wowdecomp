@@ -42,18 +42,18 @@ class CGChatBubbleFrame : public TSLinkedNode<CGChatBubbleFrame>, public CSimple
     static void Remove(CGChatBubbleFrame* bubble);
     static void ShutdownGame();
 
-    /* 02A4 */ CSimpleFontString* m_fontString;
-    /* 02A8 */ uint32_t m_bubbleFlags;
-    /* 02AC */ float m_screenX;
-    /* 02B0 */ float m_screenY;
-    /* 02B4 */ float m_screenDepth;
-    /* 02B8 */ C3Vector m_worldPosition;
-    /* 02C4 */ uint32_t m_showTime;
-    /* 02C8 */ uint32_t m_fadeStart;
-    /* 02CC */ int32_t m_duration;
-    /* 02D0 */ WOWGUID m_unit;
-    /* 02D8 */ float m_height;
-    /* 02DC */ uint8_t m_positionValid;
+    CSimpleFontString* m_fontString;
+    uint32_t m_bubbleFlags;
+    float m_screenX;
+    float m_screenY;
+    float m_screenDepth;
+    C3Vector m_worldPosition;
+    uint32_t m_showTime;
+    uint32_t m_fadeStart;
+    int32_t m_duration;
+    WOWGUID m_unit;
+    float m_height;
+    uint8_t m_positionValid;
 
     ~CGChatBubbleFrame() override;
 

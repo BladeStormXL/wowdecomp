@@ -5,7 +5,7 @@
 
 class CommandLineUTF8 {
     public:
-    /* 0000 */ char* m_commandLine;
+    char* m_commandLine;
 
     CommandLineUTF8();
     ~CommandLineUTF8();

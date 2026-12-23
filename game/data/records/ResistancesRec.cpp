@@ -8,8 +8,6 @@ ResistancesRec::ResistancesRec() {
 ResistancesRec::~ResistancesRec() {
 }
 
-// VERIFY: d302f03f auto
-// OFFSET: 0x008B53B0
 const char* ResistancesRec::GetFilename() {
     return "DBFilesClient\\Resistances.dbc";
 }

@@ -74,17 +74,16 @@ enum CALENDAR_EVENT_TABLE : int32_t {
 };
 
 struct CALENDARHOLIDAYNODE : public TSLinkedNode<CALENDARHOLIDAYNODE> {
-    /* 0008 */ HolidaysRec* m_holiday;
-    /* 000C */ int32_t m_index;
-    /* 0010 */ uint32_t m_startTime;
-    /* 0014 */ uint32_t m_endTime;
-    /* 0018 */ int32_t m_duration;
-    /* 001C */ CALENDAR_EVENT_TABLE m_type;
+    HolidaysRec* m_holiday;
+    int32_t m_index;
+    uint32_t m_startTime;
+    uint32_t m_endTime;
+    int32_t m_duration;
+    CALENDAR_EVENT_TABLE m_type;
 
     CALENDARHOLIDAYNODE();
 };
 
-// INLINED
 inline CALENDARHOLIDAYNODE::CALENDARHOLIDAYNODE() {
     this->m_holiday = nullptr;
     this->m_index = 0;
@@ -95,24 +94,24 @@ inline CALENDARHOLIDAYNODE::CALENDARHOLIDAYNODE() {
 }
 
 struct CALENDARRAIDRESETNODE : public TSLinkedNode<CALENDARRAIDRESETNODE> {
-    /* 0008 */ int32_t m_mapID;
-    /* 000C */ uint32_t m_startTime;
-    /* 0010 */ int32_t m_interval;
+    int32_t m_mapID;
+    uint32_t m_startTime;
+    int32_t m_interval;
 };
 
 struct DYNAMICHOLIDAYHASH : public TSHashObject<DYNAMICHOLIDAYHASH, HASHKEY_NONE> {
-    /* 0018 */ int32_t m_region;
-    /* 001C */ int32_t m_looping;
-    /* 0020 */ int32_t m_priority;
-    /* 0024 */ int32_t m_calendarFilterType;
-    /* 0028 */ int32_t m_date[MAX_HOLIDAY_DATES];
-    /* 0090 */ int32_t m_duration[MAX_HOLIDAY_DURATIONS];
-    /* 00B8 */ int32_t m_calendarFlags[MAX_HOLIDAY_DURATIONS];
-    /* 00E0 */ char m_textureFileName[64];
+    int32_t m_region;
+    int32_t m_looping;
+    int32_t m_priority;
+    int32_t m_calendarFilterType;
+    int32_t m_date[MAX_HOLIDAY_DATES];
+    int32_t m_duration[MAX_HOLIDAY_DURATIONS];
+    int32_t m_calendarFlags[MAX_HOLIDAY_DURATIONS];
+    char m_textureFileName[64];
 };
 
 struct CALENDAREVENTHASH : public TSHashObject<CALENDAREVENTHASH, HASHKEY_NONE> {
-    /* 0018 */ TSGrowableArray<EventListInfo*> m_events;
+    TSGrowableArray<EventListInfo*> m_events;
 
     ~CALENDAREVENTHASH();
 };
@@ -151,22 +150,22 @@ enum CALENDAR_DAY_EVENT_FLAGS : uint32_t {
 };
 
 struct CalendarEventData {
-    /* 0000 */ uint64_t m_eventID;
-    /* 0008 */ char m_title[128];
-    /* 0088 */ uint32_t m_startTime;
-    /* 008C */ uint32_t m_alarmTime;
-    /* 0090 */ uint32_t m_endTime;
-    /* 0094 */ uint32_t m_holidayID;
-    /* 0098 */ uint32_t m_type;
-    /* 009C */ uint32_t m_flags;
-    /* 00A0 */ int32_t m_eventType;
-    /* 00A4 */ int32_t m_textureID;
-    /* 00A8 */ uint8_t m_inviteStatus;
-    /* 00B0 */ uint64_t m_inviteID;
-    /* 00B8 */ WOWGUID m_creatorGUID;
-    /* 00C0 */ GAMETIMECBSTRUCT* m_alarmCallback;
-    /* 00C4 */ uint32_t m_sequenceIndex;
-    /* 00C8 */ uint32_t m_sequenceLength;
+    uint64_t m_eventID;
+    char m_title[128];
+    uint32_t m_startTime;
+    uint32_t m_alarmTime;
+    uint32_t m_endTime;
+    uint32_t m_holidayID;
+    uint32_t m_type;
+    uint32_t m_flags;
+    int32_t m_eventType;
+    int32_t m_textureID;
+    uint8_t m_inviteStatus;
+    uint64_t m_inviteID;
+    WOWGUID m_creatorGUID;
+    GAMETIMECBSTRUCT* m_alarmCallback;
+    uint32_t m_sequenceIndex;
+    uint32_t m_sequenceLength;
 };
 
 class EventListInfo : public CalendarEventData {
@@ -178,17 +177,17 @@ class EventListInfo : public CalendarEventData {
 };
 
 struct CalendarEventSelection {
-    /* 0000 */ uint64_t m_eventID;
-    /* 0008 */ uint32_t m_startTime;
-    /* 000C */ uint32_t m_endTime;
-    /* 0010 */ uint32_t m_holidayID;
-    /* 0014 */ int32_t m_eventType;
+    uint64_t m_eventID;
+    uint32_t m_startTime;
+    uint32_t m_endTime;
+    uint32_t m_holidayID;
+    int32_t m_eventType;
 };
 
 class CalendarEventTables {
     public:
-    /* 0000 */ TSHashTable<CALENDAREVENTHASH, HASHKEY_NONE> m_tables[NUM_CALENDAR_EVENT_TABLES];
-    /* 0140 */ int32_t m_counts[NUM_CALENDAR_EVENT_TABLES];
+    TSHashTable<CALENDAREVENTHASH, HASHKEY_NONE> m_tables[NUM_CALENDAR_EVENT_TABLES];
+    int32_t m_counts[NUM_CALENDAR_EVENT_TABLES];
 
     CalendarEventTables();
     void Clear();
@@ -197,18 +196,17 @@ class CalendarEventTables {
 };
 
 struct PENDINGINVITENODE : public TSLinkedNode<PENDINGINVITENODE> {
-    /* 0008 */ uint64_t m_eventID;
-    /* 0010 */ uint64_t m_inviteID;
-    /* 0018 */ WOWGUID m_inviterGuid;
-    /* 0020 */ uint8_t m_status;
-    /* 0021 */ uint8_t m_rank; // CALENDAR_MODERATOR_STATUS
-    /* 0022 */ uint8_t m_inviteType; // CALENDAR_INVITE_TYPE
-    /* 0023 */ uint8_t m_valid;
+    uint64_t m_eventID;
+    uint64_t m_inviteID;
+    WOWGUID m_inviterGuid;
+    uint8_t m_status;
+    uint8_t m_rank; // CALENDAR_MODERATOR_STATUS
+    uint8_t m_inviteType; // CALENDAR_INVITE_TYPE
+    uint8_t m_valid;
 
     PENDINGINVITENODE();
 };
 
-// INLINED
 inline PENDINGINVITENODE::PENDINGINVITENODE() {
     this->m_eventID = 0;
 }

@@ -7,8 +7,6 @@ DeathThudLookupsRec::DeathThudLookupsRec() {
 DeathThudLookupsRec::~DeathThudLookupsRec() {
 }
 
-// VERIFY: 9abd5533 auto
-// OFFSET: 0x008AE670
 const char* DeathThudLookupsRec::GetFilename() {
     return "DBFilesClient\\DeathThudLookups.dbc";
 }

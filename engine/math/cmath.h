@@ -76,8 +76,6 @@ void ClampInPlace(float& value, float min, float max);
 bool fnotequal(float a, float b);
 int32_t IsNaN(double value);
 
-// VERIFY: 7fd316a4 auto
-// OFFSET: 0x005C59F0
 // INLINED (name inferred): the one out-of-line copy sits among TalentInfo.cpp's functions, though its only callers are
 // PollJoystick and SpanRasterizer::AddSpan, so it's an inline header function. 12213 inlines it into AddSpan in the
 // same branchless form, with no assert.
@@ -92,23 +90,18 @@ inline int32_t Clamp(int32_t value, int32_t min, int32_t max) {
     return value;
 }
 
-// INLINED
 inline bool CMath::fequal_(float a, float b) {
     return ::fequal(a, b);
 }
 
-// INLINED
 inline bool CMath::fequalz_(float a, float b, float z) {
     return ::fequalz(a, b, z) != 0;
 }
 
-// INLINED
 inline bool CMath::fnotequal_(float a, float b) {
     return ::fnotequal(a, b);
 }
 
-// VERIFY: 03d90c2d auto
-// OFFSET: 0x005FFF80
 inline float CMath::cos_(float x) {
     float frac;
     int32_t whole;
@@ -119,7 +112,6 @@ inline float CMath::cos_(float x) {
     return (whole & 1) ? -result : result;
 }
 
-// INLINED
 inline int32_t CMath::fint_(float f) {
     // lrintf() without the call: the same value for every float an int32_t can hold. A NaN and what is out of range give
     // 0x80000000, as the original's fistp does, where the C runtime gives 0.
@@ -162,8 +154,6 @@ inline uint32_t CMath::fuint_(float r) {
     return static_cast<uint32_t>(r);
 }
 
-// VERIFY: 7b233428 manual
-// OFFSET: 0x0048BCF0
 // Asserted at cmath.h:254 in 12213 (MovementShared's spline duration among others); 0.5.3 names it. MSVC converts to
 // unsigned through a 64-bit integer, which also keeps the low bits of a negative input.
 inline uint32_t CMath::fuint_n(float r) {

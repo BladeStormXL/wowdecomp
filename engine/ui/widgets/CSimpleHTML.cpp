@@ -24,26 +24,20 @@
 #include "engine/math/geometry/CRect.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 
-// STATIC: 0x00B2D208
 int32_t CSimpleHTML::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00DCE4EC
 int32_t CSimpleHTML::s_objectType;
 
-// STATIC: 0x00B2CCF8
 const char* CSimpleHTML::s_objectTypeName = "SimpleHTML";
 
-// STATIC: 0x00DCE4F0
 CDataAllocator CSimpleHTML::s_simpleHTMLHeap(sizeof(CSimpleHTML), 5);
 
-// INLINED
 void CSimpleHTML::operator delete(void* ptr) {
     if (ptr) {
         CSimpleHTML::s_simpleHTMLHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// INLINED
 int32_t CSimpleHTML::GetObjectType() {
     if (!CSimpleHTML::s_objectType) {
         CSimpleHTML::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -52,16 +46,12 @@ int32_t CSimpleHTML::GetObjectType() {
     return CSimpleHTML::s_objectType;
 }
 
-// VERIFY: adeee239 auto
-// OFFSET: 0x0096C750
 void CSimpleHTML::FontUpdated(CSimpleFontedFrameFont* font, int32_t flags) {
     if (flags & (FLAG_FONT_UPDATE | FLAG_SPACING_UPDATE)) {
         this->m_hyperlinksDirty = 1;
     }
 }
 
-// VERIFY: d15ae246 manual
-// OFFSET: 0x0096C770
 void CSimpleHTML::SetHyperlinkFormat(const char* format) {
     if (this->m_hyperlinkFormat) {
         SMemFree(this->m_hyperlinkFormat, __FILE__, __LINE__, 0);
@@ -70,8 +60,6 @@ void CSimpleHTML::SetHyperlinkFormat(const char* format) {
     this->m_hyperlinkFormat = SStrDupA(format, __FILE__, __LINE__);
 }
 
-// VERIFY: b1ee01c6 auto
-// OFFSET: 0x0096C7B0
 void CSimpleHTML::OnFrameSizeChanged(const CRect& rect) {
     CSimpleFrame::OnFrameSizeChanged(rect);
 
@@ -80,8 +68,6 @@ void CSimpleHTML::OnFrameSizeChanged(const CRect& rect) {
     }
 }
 
-// VERIFY: 012bb8ae manual
-// OFFSET: 0x0096C820
 CSimpleHTML::CSimpleHTML(CSimpleFrame* parent) : CSimpleHyperlinkedFrame(parent) {
     for (int32_t i = 0; i < NUM_HTML_TEXT_TYPES; i++) {
         void* data = SMemAlloc(sizeof(CSimpleFontedFrameFont), __FILE__, __LINE__, 0);
@@ -94,32 +80,22 @@ CSimpleHTML::CSimpleHTML(CSimpleFrame* parent) : CSimpleHyperlinkedFrame(parent)
     this->m_hyperlinksEnabled = true;
 }
 
-// VERIFY: 0a33d401 auto
-// OFFSET: 0x0096C930
 const char* CSimpleHTML::GetObjectTypeName() {
     return CSimpleHTML::s_objectTypeName;
 }
 
-// VERIFY: 8ccd312e auto
-// OFFSET: 0x0096C940
 int32_t CSimpleHTML::GetScriptMetaTable() {
     return CSimpleHTML::s_metatable;
 }
 
-// VERIFY: 7cbd791b auto
-// OFFSET: 0x0096C960
 bool CSimpleHTML::IsA(int32_t type) {
     return type == CSimpleHTML::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 5016a1a3 auto
-// OFFSET: 0x0096C9A0
 bool CSimpleHTML::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleHTML::s_objectTypeName, STORM_MAX_STR) || CSimpleFrame::IsA(typeName);
 }
 
-// VERIFY: ce60c879 manual
-// OFFSET: 0x0096C9E0
 void CSimpleHTML::ParseIMG(XMLNode* node, CStatus* status) {
     bool floating = false;
     uint32_t justify = 1;
@@ -185,8 +161,6 @@ void CSimpleHTML::ParseIMG(XMLNode* node, CStatus* status) {
     content->m_region = texture;
 }
 
-// VERIFY: bbbb23ac manual
-// OFFSET: 0x0096CC90
 void CSimpleHTML::AddText(const char* text, HTML_TEXT_TYPE type, uint32_t justify) {
     void* data = CSimpleFontString::Allocate(sizeof(CSimpleFontString));
     CSimpleFontString* string = data ? new (data) CSimpleFontString(this, 2, 1) : nullptr;
@@ -219,8 +193,6 @@ void CSimpleHTML::AddText(const char* text, HTML_TEXT_TYPE type, uint32_t justif
     content->m_type = SStrStr(text, "|H") != nullptr ? CONTENTNODE::CONTENT_TYPE::HYPERLINK_TEXT : CONTENTNODE::CONTENT_TYPE::TEXT;
 }
 
-// VERIFY: 31268dcd auto
-// OFFSET: [0x0096C950, 0x0096CF00, 0x0096D6D0]
 CSimpleHTML::~CSimpleHTML() {
     for (int32_t i = 0; i < NUM_HTML_TEXT_TYPES; i++) {
         if (this->m_fonts[i]) {
@@ -246,8 +218,6 @@ CSimpleHTML::~CSimpleHTML() {
     SMemFree(this->m_hyperlinkFormat, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: 684e4381 manual
-// OFFSET: 0x0096D090
 void CSimpleHTML::ClearContent() {
     CONTENTNODE* content = this->m_content.Head();
 
@@ -272,8 +242,6 @@ void CSimpleHTML::ClearContent() {
     }
 }
 
-// VERIFY: 6ff12c29 manual
-// OFFSET: 0x0096D170
 void CSimpleHTML::ParseP(XMLNode* node, HTML_TEXT_TYPE type, CStatus* status) {
     uint32_t justify = 1;
     const char* align = node->GetAttributeByName("align");
@@ -369,8 +337,6 @@ void CSimpleHTML::ParseP(XMLNode* node, HTML_TEXT_TYPE type, CStatus* status) {
     SMemFree(text, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: a10a3e21 manual
-// OFFSET: 0x0096D500
 void CSimpleHTML::RefreshHyperlinks() {
     if (!(this->m_layoutFlags & CLayoutFrame::LayoutFlags::LAYOUT_RECT_VALID)) {
         return;
@@ -409,8 +375,6 @@ void CSimpleHTML::RefreshHyperlinks() {
     }
 }
 
-// VERIFY: 5bea9ccf auto
-// OFFSET: 0x0096D700
 void CSimpleHTML::OnLayerUpdate(float elapsedSec) {
     CSimpleFrame::OnLayerUpdate(elapsedSec);
 
@@ -420,8 +384,6 @@ void CSimpleHTML::OnLayerUpdate(float elapsedSec) {
     }
 }
 
-// VERIFY: 0a739ef6 auto
-// OFFSET: 0x0096D740
 void CSimpleHTML::ParseBODY(XMLNode* node, CStatus* status) {
     for (XMLNode* child = node->m_child; child; child = child->m_next) {
         if (!SStrCmpI(child->m_name.m_str, "H1", STORM_MAX_STR)) {
@@ -443,8 +405,6 @@ void CSimpleHTML::ParseBODY(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: 6e4dfcbd manual
-// OFFSET: 0x0096D890
 bool CSimpleHTML::SetText(const char* text, CStatus* status) {
     static CStatus s_nullStatus;
 
@@ -495,8 +455,6 @@ bool CSimpleHTML::SetText(const char* text, CStatus* status) {
     return parsed;
 }
 
-// VERIFY: d2405739 manual
-// OFFSET: 0x0096DA40
 void CSimpleHTML::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleFrame::LoadXML(node, status);
 

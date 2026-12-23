@@ -7,14 +7,10 @@ WorldMapContinentRec::WorldMapContinentRec() {
 WorldMapContinentRec::~WorldMapContinentRec() {
 }
 
-// VERIFY: c7e85a4c auto
-// OFFSET: 0x008BB9B0
 const char* WorldMapContinentRec::GetFilename() {
     return "DBFilesClient\\WorldMapContinent.dbc";
 }
 
-// VERIFY: b20e2f6c auto
-// OFFSET: 0x008BB9C0
 bool WorldMapContinentRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_ID)
         | !SFileReadTyped(file, &this->m_mapID)

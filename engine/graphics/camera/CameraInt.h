@@ -10,8 +10,8 @@ class CRect;
 
 class CAngle : public TManaged<float> {
     public:
-    /* 0020 */ float m_cos;
-    /* 0024 */ float m_sin;
+    float m_cos;
+    float m_sin;
 
     CAngle(float angle);
     virtual void Set_(const float& angle);
@@ -22,15 +22,15 @@ class CAngle : public TManaged<float> {
 
 class CCamera : public CDataMgr {
     public:
-    /* 0020 */ TManaged<C3Vector> m_position;
-    /* 0048 */ TManaged<C3Vector> m_target;
-    /* 0070 */ TManaged<float> m_distance;
-    /* 0090 */ TManaged<float> m_zFar;
-    /* 00B0 */ TManaged<float> m_zNear;
-    /* 00D0 */ CAngle m_aoa;
-    /* 00F8 */ CAngle m_fov;
-    /* 0120 */ CAngle m_roll;
-    /* 0148 */ CAngle m_rotation;
+    TManaged<C3Vector> m_position;
+    TManaged<C3Vector> m_target;
+    TManaged<float> m_distance;
+    TManaged<float> m_zFar;
+    TManaged<float> m_zNear;
+    CAngle m_aoa;
+    CAngle m_fov;
+    CAngle m_roll;
+    CAngle m_rotation;
 
     CCamera();
     virtual ~CCamera();

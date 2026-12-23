@@ -31,12 +31,12 @@ struct SIMPLEFRAMENODE;
 struct lua_State;
 
 struct FRAMEATTR : public TSHashObject<FRAMEATTR, HASHKEY_STRI> {
-    /* 0018 */ int32_t m_luaRef;
+    int32_t m_luaRef;
 };
 
 class FrameScriptFunctionRef : public XMLNodeData {
     public:
-    /* 0004 */ int32_t m_function;
+    int32_t m_function;
 
     virtual ~FrameScriptFunctionRef();
     virtual void Release();
@@ -92,77 +92,76 @@ class CSimpleFrame : public CScriptRegion {
     bool IsVisible() const { return m_isVisible != 0; }
     bool IsDeleted() const { return m_initialized_state == INITIALIZED_STATE::STATE_DELETED; } // (inferred)
 
-    /* 00A0 */ CSimpleTop* m_simpleTop;
-    /* 00A4 */ CSimpleFrame* m_hoverFrame;
-    /* 00A8 */ CSimpleTitleRegion* m_titleRegion;
+    CSimpleTop* m_simpleTop;
+    CSimpleFrame* m_hoverFrame;
+    CSimpleTitleRegion* m_titleRegion;
     protected:
-    /* 00AC */ INITIALIZED_STATE m_initialized_state;
+    INITIALIZED_STATE m_initialized_state;
     public:
-    /* 00B0 */ int32_t m_id;
-    /* 00B4 */ uint32_t m_frameFlags;
-    /* 00B8 */ float m_frameScale;
-    /* 00BC */ uint8_t m_alpha;
-    /* 00BD */ uint8_t m_parentAlpha;
-    /* 00BE */ uint8_t m_animSavedAlpha;
-    /* 00BF */ uint8_t m_animating : 1;
-    /* 00BF */ uint8_t m_animAlpha : 1;
-    /* 00C0 */ uint32_t unused_00C0;
-    /* 00C4 */ float m_depth;
-    /* 00C8 */ float m_parentDepth;
-    /* 00CC */ uint32_t m_ignoreDepth;
-    /* 00D0 */ uint32_t m_strata;
-    /* 00D4 */ int32_t m_level;
-    /* 00D8 */ uint32_t m_eventmask;
-    /* 00DC */ uint32_t m_isShown;
+    int32_t m_id;
+    uint32_t m_frameFlags;
+    float m_frameScale;
+    uint8_t m_alpha;
+    uint8_t m_parentAlpha;
+    uint8_t m_animSavedAlpha;
+    uint8_t m_animating : 1;
+    uint8_t m_animAlpha : 1;
+    uint32_t unused_00C0;
+    float m_depth;
+    float m_parentDepth;
+    uint32_t m_ignoreDepth;
+    uint32_t m_strata;
+    int32_t m_level;
+    uint32_t m_eventmask;
+    uint32_t m_isShown;
     private:
-    /* 00E0 */ uint32_t m_isVisible;
+    uint32_t m_isVisible;
     public:
-    /* 00E4 */ CRect m_hitRect;
-    /* 00F4 */ CRect m_hitRectInsets;
-    /* 0104 */ CRect m_clampRectInsets;
-    /* 0114 */ uint32_t m_highlightLocked;
-    /* 0118 */ uint32_t m_dragButtons;
-    /* 011C */ uint32_t m_isMouseDown;
-    /* 0120 */ uint32_t m_isMouseDragging;
-    /* 0124 */ uint32_t m_mouseDragButton;
-    /* 0128 */ C2Vector m_mousePosition;
+    CRect m_hitRect;
+    CRect m_hitRectInsets;
+    CRect m_clampRectInsets;
+    uint32_t m_highlightLocked;
+    uint32_t m_dragButtons;
+    uint32_t m_isMouseDown;
+    uint32_t m_isMouseDragging;
+    uint32_t m_mouseDragButton;
+    C2Vector m_mousePosition;
     private:
-    /* 0130 */ uint32_t m_loading;
+    uint32_t m_loading;
 
     public:
-    /* 0134 */ FrameScript_Object::ScriptIx m_onLoad;
-    /* 013C */ FrameScript_Object::ScriptIx m_onSizeChanged;
-    /* 0144 */ FrameScript_Object::ScriptIx m_onUpdate;
-    /* 014C */ FrameScript_Object::ScriptIx m_onShow;
-    /* 0154 */ FrameScript_Object::ScriptIx m_onHide;
-    /* 015C */ FrameScript_Object::ScriptIx m_onCursorEnter;
-    /* 0164 */ FrameScript_Object::ScriptIx m_onCursorExit;
-    /* 016C */ FrameScript_Object::ScriptIx m_onMouseDown;
-    /* 0174 */ FrameScript_Object::ScriptIx m_onMouseUp;
-    /* 017C */ FrameScript_Object::ScriptIx m_onMouseWheel;
-    /* 0184 */ FrameScript_Object::ScriptIx m_onDragStart;
-    /* 018C */ FrameScript_Object::ScriptIx m_onDragStop;
-    /* 0194 */ FrameScript_Object::ScriptIx m_onReceiveDrag;
-    /* 019C */ FrameScript_Object::ScriptIx m_onChar;
-    /* 01A4 */ FrameScript_Object::ScriptIx m_onKeyDown;
-    /* 01AC */ FrameScript_Object::ScriptIx m_onKeyUp;
-    /* 01B4 */ FrameScript_Object::ScriptIx m_onAttributeChanged;
-    /* 01BC */ FrameScript_Object::ScriptIx m_onEnable;
-    /* 01C4 */ FrameScript_Object::ScriptIx m_onDisable;
-    /* 01CC */ TSHashTable<FRAMEATTR, HASHKEY_STRI> m_attributes;
-    /* 01F4 */ uint32_t m_drawLayerEnabled [NUM_SIMPLEFRAME_DRAWLAYERS];
-    /* 0208 */ CBackdropGenerator* m_backdropGenerator;
-    /* 020C */ TSExplicitList<CSimpleRegion, offsetof(CSimpleRegion, m_regionLink)> m_regions;
-    /* 0218 */ TSExplicitList<CSimpleRegion, offsetof(CSimpleRegion, m_layerLink)> m_drawLayers [NUM_SIMPLEFRAME_DRAWLAYERS];
-    /* 0254 */ uint32_t m_batchDirty;
-    /* 0258 */ CRenderBatch* m_renderBatch [NUM_SIMPLEFRAME_DRAWLAYERS];
-    /* 026C */ TSExplicitList<CRenderBatch, offsetof(CRenderBatch, m_renderLink)> m_renderList;
-    /* 0278 */ TSList<SIMPLEFRAMENODE> m_children;
-    /* 0284 */ TSLink<CSimpleFrame> m_framesLink;
-    /* 028C */ TSLink<CSimpleFrame> m_destroyedLink;
-    /* 0294 */ TSLink<CSimpleFrame> m_strataLink;
+    FrameScript_Object::ScriptIx m_onLoad;
+    FrameScript_Object::ScriptIx m_onSizeChanged;
+    FrameScript_Object::ScriptIx m_onUpdate;
+    FrameScript_Object::ScriptIx m_onShow;
+    FrameScript_Object::ScriptIx m_onHide;
+    FrameScript_Object::ScriptIx m_onCursorEnter;
+    FrameScript_Object::ScriptIx m_onCursorExit;
+    FrameScript_Object::ScriptIx m_onMouseDown;
+    FrameScript_Object::ScriptIx m_onMouseUp;
+    FrameScript_Object::ScriptIx m_onMouseWheel;
+    FrameScript_Object::ScriptIx m_onDragStart;
+    FrameScript_Object::ScriptIx m_onDragStop;
+    FrameScript_Object::ScriptIx m_onReceiveDrag;
+    FrameScript_Object::ScriptIx m_onChar;
+    FrameScript_Object::ScriptIx m_onKeyDown;
+    FrameScript_Object::ScriptIx m_onKeyUp;
+    FrameScript_Object::ScriptIx m_onAttributeChanged;
+    FrameScript_Object::ScriptIx m_onEnable;
+    FrameScript_Object::ScriptIx m_onDisable;
+    TSHashTable<FRAMEATTR, HASHKEY_STRI> m_attributes;
+    uint32_t m_drawLayerEnabled [NUM_SIMPLEFRAME_DRAWLAYERS];
+    CBackdropGenerator* m_backdropGenerator;
+    TSExplicitList<CSimpleRegion, offsetof(CSimpleRegion, m_regionLink)> m_regions;
+    TSExplicitList<CSimpleRegion, offsetof(CSimpleRegion, m_layerLink)> m_drawLayers [NUM_SIMPLEFRAME_DRAWLAYERS];
+    uint32_t m_batchDirty;
+    CRenderBatch* m_renderBatch [NUM_SIMPLEFRAME_DRAWLAYERS];
+    TSExplicitList<CRenderBatch, offsetof(CRenderBatch, m_renderLink)> m_renderList;
+    TSList<SIMPLEFRAMENODE> m_children;
+    TSLink<CSimpleFrame> m_framesLink;
+    TSLink<CSimpleFrame> m_destroyedLink;
+    TSLink<CSimpleFrame> m_strataLink;
 
-    // INLINED
     bool IsLoading() const { // (inferred)
         return this->m_loading != 0;
     }
@@ -281,7 +280,6 @@ class CSimpleFrame : public CScriptRegion {
     void UnregisterForEvents(BOOL reregister);
 };
 
-// INLINED
 inline void CSimpleFrame::RunOnCharScript(const char* text) {
     STORM_ASSERT(!m_loading);
 

@@ -9,10 +9,10 @@ class SFileImpl;
 
 class WorldSafeLocsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_continent;
-    /* 0008 */ float m_loc [3];
-    /* 0014 */ const char* m_AreaName_lang;
+    int32_t m_ID;
+    int32_t m_continent;
+    float m_loc [3];
+    const char* m_AreaName_lang;
 
     WorldSafeLocsRec();
     ~WorldSafeLocsRec();

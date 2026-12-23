@@ -9,9 +9,9 @@ class SFileImpl;
 
 class GroundEffectDoodadRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_doodadpath;
-    /* 0008 */ int32_t m_flags;
+    int32_t m_ID;
+    const char* m_doodadpath;
+    int32_t m_flags;
 
     GroundEffectDoodadRec();
     ~GroundEffectDoodadRec();

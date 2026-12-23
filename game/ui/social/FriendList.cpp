@@ -37,29 +37,20 @@
 #include "engine/ui/xml/LoadXML.h"
 #include "game/network/Types.h"
 
-// STATIC: 0x00C79F98
 FriendList* FriendList::s_friendList;
 
-// STATIC: 0x00C79F9C
 WhoSortField FriendList::s_whoSort[NUM_WHO_SORT_TYPES];
 
-// STATIC: 0x00C79FD8
 WhoResult FriendList::s_whoResults[FriendList::MAX_WHO_RESULTS];
 
-// STATIC: 0x00C7BFE0
 uint32_t FriendList::s_numWhoResults;
 
-// STATIC: 0x00C7BFE4
 uint32_t FriendList::s_totalWhoResults;
 
-// STATIC: 0x00C7BFE8
 static CVar* s_whoListLimit;
 
-// STATIC: 0x00C7BFEC
 int32_t FriendList::s_whoToUI;
 
-// VERIFY: a4507187 manual
-// OFFSET: 0x006B3510
 FriendInfo* FriendList::GetFriend(WOWGUID guid) {
     if (!guid) {
         return nullptr;
@@ -74,8 +65,6 @@ FriendInfo* FriendList::GetFriend(WOWGUID guid) {
     return nullptr;
 }
 
-// VERIFY: 5305c965 auto
-// OFFSET: 0x006B34A0
 uint32_t FriendList::GetNumFriends() {
     uint32_t count = 0;
 
@@ -86,7 +75,6 @@ uint32_t FriendList::GetNumFriends() {
     return count;
 }
 
-// INLINED
 FriendInfo::FriendInfo() {
     this->m_connected = 0;
     this->m_name = nullptr;
@@ -94,15 +82,12 @@ FriendInfo::FriendInfo() {
     this->m_guid = WOWGUID();
 }
 
-// INLINED
 FriendInfo::~FriendInfo() {
     if (this->m_name) {
         SMemFree(this->m_name, __FILE__, __LINE__, 0);
     }
 }
 
-// VERIFY: 45a360ac manual
-// OFFSET: 0x006B3190
 FriendList::FriendList() {
     memset(this->m_friends, 0, sizeof(this->m_friends));
     memset(this->m_ignores, 0, sizeof(this->m_ignores));
@@ -116,13 +101,9 @@ FriendList::FriendList() {
     this->m_selectedMute = WOWGUID();
 }
 
-// VERIFY: 2f86035c manual
-// OFFSET: 0x006B3240
 FriendList::~FriendList() {
 }
 
-// VERIFY: c0f3513f manual
-// OFFSET: 0x006B8990
 void FriendList::Initialize() {
     if (FriendList::s_friendList) {
         return;
@@ -147,8 +128,6 @@ void FriendList::Initialize() {
     FriendList::s_totalWhoResults = 0;
 }
 
-// VERIFY: 7186f5af manual
-// OFFSET: 0x006B3F90
 FriendInfo* FriendList::ClearRecruitAFriend(WOWGUID guid) {
     for (uint32_t i = 0; i < FriendList::MAX_FRIENDS; i++) {
         if (this->m_friends[i].m_guid == guid) {
@@ -167,8 +146,6 @@ static void SignalMuteStatus() {
     }
 }
 
-// VERIFY: e2abf0bf manual
-// OFFSET: 0x006B7DD0
 void FriendList::ReadPacket(CDataStore* msg) {
     uint32_t friendIndex = 0;
     uint32_t flags;
@@ -319,15 +296,11 @@ void FriendList::ReadPacket(CDataStore* msg) {
     }
 }
 
-// VERIFY: 5a67a606 auto
-// OFFSET: 0x006B8700
 int32_t Packet_SMSG_CONTACT_LIST(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     FriendList::s_friendList->ReadPacket(msg);
     return 1;
 }
 
-// VERIFY: 40fabbbe auto
-// OFFSET: 0x006B3630
 uint32_t FriendList::GetNumIgnores() {
     uint32_t count = 0;
 
@@ -338,8 +311,6 @@ uint32_t FriendList::GetNumIgnores() {
     return count;
 }
 
-// VERIFY: bbaa58d9 manual
-// OFFSET: 0x006B3750
 void FriendList::AddComplained(WOWGUID guid) {
     uint32_t index;
 
@@ -354,11 +325,9 @@ void FriendList::AddComplained(WOWGUID guid) {
     this->m_complained[0] = guid.m_guid;
 }
 
-// VERIFY: dfd1e135 manual
-// OFFSET: 0x006B3960
 int32_t QSortFriends(const void* a, const void* b) {
-    STORM_ASSERT_FATAL(a); // 3.0: "a"
-    STORM_ASSERT_FATAL(b); // 3.0: "b"
+    STORM_ASSERT_FATAL(a);
+    STORM_ASSERT_FATAL(b);
 
     const FriendInfo* friendA = static_cast<const FriendInfo*>(a);
     const FriendInfo* friendB = static_cast<const FriendInfo*>(b);
@@ -390,11 +359,9 @@ int32_t QSortFriends(const void* a, const void* b) {
     return friendA->m_name ? -1 : 1;
 }
 
-// VERIFY: 5c7fff6f manual
-// OFFSET: 0x006B3A60
 int32_t QSortIgnore(const void* a, const void* b) {
-    STORM_ASSERT_FATAL(a); // 3.0: "a"
-    STORM_ASSERT_FATAL(b); // 3.0: "b"
+    STORM_ASSERT_FATAL(a);
+    STORM_ASSERT_FATAL(b);
 
     WOWGUID guidA = static_cast<const IgnoreInfo*>(a)->m_guid;
     WOWGUID guidB = static_cast<const IgnoreInfo*>(b)->m_guid;
@@ -423,8 +390,6 @@ int32_t QSortIgnore(const void* a, const void* b) {
     return SStrCmp(nameA->FullName(fullNameA, sizeof(fullNameA)), nameB->FullName(fullNameB, sizeof(fullNameB)), STORM_MAX_STR);
 }
 
-// VERIFY: 851ea1b0 manual
-// OFFSET: 0x006B51B0
 void FriendList::Destroy() {
     if (!FriendList::s_friendList) {
         return;
@@ -440,8 +405,6 @@ void FriendList::Destroy() {
     FriendList::s_friendList = nullptr;
 }
 
-// VERIFY: 862d3015 auto
-// OFFSET: 0x006B3700
 bool FriendList::IsComplained(WOWGUID guid) {
     if (!guid) {
         return false;
@@ -456,8 +419,6 @@ bool FriendList::IsComplained(WOWGUID guid) {
     return false;
 }
 
-// VERIFY: 95f270e1 manual
-// OFFSET: 0x006B52E0
 bool FriendList::IsIgnored(WOWGUID guid, bool includeComplained) {
     if (!guid) {
         return false;
@@ -472,11 +433,9 @@ bool FriendList::IsIgnored(WOWGUID guid, bool includeComplained) {
     return includeComplained && CGChat::m_complaintsSystemStatus == 2 && this->IsComplained(guid);
 }
 
-// VERIFY: de50a749 auto
-// OFFSET: 0x006B4C80
 int32_t CompareWhoResults(const void* a, const void* b) {
-    STORM_ASSERT_FATAL(a); // 3.0: "a"
-    STORM_ASSERT_FATAL(b); // 3.0: "b"
+    STORM_ASSERT_FATAL(a);
+    STORM_ASSERT_FATAL(b);
 
     WhoResult left = *static_cast<const WhoResult*>(a);
     WhoResult right = *static_cast<const WhoResult*>(b);
@@ -549,8 +508,6 @@ int32_t CompareWhoResults(const void* a, const void* b) {
     return 0;
 }
 
-// VERIFY: 44b861fd auto
-// OFFSET: 0x006B5030
 static void PrintWho(const char* name, int32_t race, int32_t classId, const char* guild, int32_t level, int32_t zone, int32_t gender) {
     const char* raceName = CGUnit_C::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(race), gender, nullptr);
 
@@ -577,8 +534,6 @@ static void PrintWho(const char* name, int32_t race, int32_t classId, const char
     CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 }
 
-// VERIFY: b37debf7 manual
-// OFFSET: 0x006B5400
 void __stdcall FriendList::AddFriend(const char* name, const char* note) {
     CGTutorial::FlagTutorial(TUTORIAL::TUTORIAL_FRIENDS);
     char noteBuffer[512];
@@ -593,10 +548,8 @@ void __stdcall FriendList::AddFriend(const char* name, const char* note) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 5f2944e4 manual
-// OFFSET: 0x006B5630
 void FriendList::SendWho(const char* filter) {
-    STORM_ASSERT_FATAL(filter); // 3.0: "str"
+    STORM_ASSERT_FATAL(filter);
 
     int32_t minLevel = 0;
     int32_t maxLevel = 100;
@@ -796,8 +749,6 @@ void FriendList::SendWho(const char* filter) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 8063cfa3 auto
-// OFFSET: 0x006B5CA0
 bool __stdcall FriendList::MatchesFilter(CGPlayer_C* player, const char* filter) {
     NameCache* name = g_nameDBCache.GetRecord(player->m_obj->m_guid.m_guid, WOWGUID(), nullptr, nullptr, false);
 
@@ -831,8 +782,6 @@ bool __stdcall FriendList::MatchesFilter(CGPlayer_C* player, const char* filter)
     return guildName && SStrStrUTF8I(guildName, filter);
 }
 
-// VERIFY: 31f81d53 auto
-// OFFSET: 0x006B6FF0
 bool FriendList::AllMatchFilter(CGPlayer_C* player) {
     for (int32_t i = 0; i < this->m_whoStringCount; i++) {
         if (!FriendList::MatchesFilter(player, this->m_whoStrings[i])) {
@@ -843,8 +792,6 @@ bool FriendList::AllMatchFilter(CGPlayer_C* player) {
     return true;
 }
 
-// VERIFY: e1bf8edd manual
-// OFFSET: 0x006B8290
 int32_t FriendList::DoLocalWho() {
     int32_t added = 0;
     CHARACTER_INFO* info = ClientServices::GetCharacterInfo();
@@ -979,10 +926,8 @@ int32_t FriendList::DoLocalWho() {
     return added;
 }
 
-// VERIFY: 17af1591 manual
-// OFFSET: 0x006B8720
 int32_t Packet_SMSG_WHO(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    STORM_ASSERT_FATAL(msg); // 3.0: "msg"
+    STORM_ASSERT_FATAL(msg);
 
     uint32_t count;
     uint32_t total;
@@ -1054,8 +999,6 @@ int32_t Packet_SMSG_WHO(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
     return 1;
 }
 
-// VERIFY: a407c9d6 manual
-// OFFSET: 0x006B5350
 bool FriendList::IsMuted(WOWGUID guid) {
     if (!guid) {
         return false;
@@ -1070,8 +1013,6 @@ bool FriendList::IsMuted(WOWGUID guid) {
     return CGChat::m_complaintsSystemStatus == 2 && this->IsComplained(guid);
 }
 
-// VERIFY: 1c11f1a1 auto
-// OFFSET: 0x006B53B0
 bool FriendList::IsIgnoredOrMuted(WOWGUID guid) {
     if (!guid) {
         return false;
@@ -1084,8 +1025,6 @@ bool FriendList::IsIgnoredOrMuted(WOWGUID guid) {
     return this->IsMuted(guid);
 }
 
-// VERIFY: 5521ae21 manual
-// OFFSET: 0x006B3880
 bool FriendList::GetFriendDeleted(WOWGUID guid) {
     for (uint32_t i = 0; i < FriendList::MAX_FRIENDS; i++) {
         if (this->m_friends[i].m_guid == guid) {
@@ -1096,8 +1035,6 @@ bool FriendList::GetFriendDeleted(WOWGUID guid) {
     return false;
 }
 
-// VERIFY: 97135ee3 manual
-// OFFSET: 0x006B38D0
 void FriendList::SetFriendDeleted(WOWGUID guid, uint8_t deleted) {
     for (uint32_t i = 0; i < FriendList::MAX_FRIENDS; i++) {
         if (this->m_friends[i].m_guid == guid) {
@@ -1107,22 +1044,16 @@ void FriendList::SetFriendDeleted(WOWGUID guid, uint8_t deleted) {
     }
 }
 
-// VERIFY: 736677c9 auto
-// OFFSET: 0x006B3A30
 void FriendList::SortIgnoreList() {
     qsort(this->m_ignores, FriendList::MAX_IGNORES, sizeof(IgnoreInfo), QSortIgnore);
     FrameScript_SignalEvent(SCRIPT_EVENT_IGNORELIST_UPDATE, nullptr);
 }
 
-// VERIFY: 3ccfe601 auto
-// OFFSET: 0x006B3B60
 void FriendList::SortMuteList() {
     qsort(this->m_mutes, FriendList::MAX_MUTES, sizeof(IgnoreInfo), QSortIgnore);
     FrameScript_SignalEvent(SCRIPT_EVENT_MUTELIST_UPDATE, nullptr);
 }
 
-// VERIFY: b1ba3a48 manual
-// OFFSET: 0x006B3B90
 void FriendList::FriendRemoved(WOWGUID guid) {
     for (uint32_t i = 0; i < FriendList::MAX_FRIENDS; i++) {
         FriendInfo* info = &this->m_friends[i];
@@ -1141,8 +1072,6 @@ void FriendList::FriendRemoved(WOWGUID guid) {
     }
 }
 
-// VERIFY: 49427bf9 auto
-// OFFSET: 0x006B3C10
 uint32_t FriendList::GetFriendIndexByGuid(WOWGUID guid) {
     int32_t empty = -1;
     uint32_t index;
@@ -1165,8 +1094,6 @@ uint32_t FriendList::GetFriendIndexByGuid(WOWGUID guid) {
     return empty;
 }
 
-// VERIFY: 880391d6 manual
-// OFFSET: 0x006B3C90
 void FriendList::SetName(WOWGUID guid, const char* name) {
     for (uint32_t i = 0; i < FriendList::MAX_FRIENDS; i++) {
         if (this->m_friends[i].m_guid == guid) {
@@ -1180,8 +1107,6 @@ void FriendList::SetName(WOWGUID guid, const char* name) {
     }
 }
 
-// VERIFY: 3ca076e7 auto
-// OFFSET: 0x006B3D10
 void FriendList::SetConnected(WOWGUID guid, uint8_t connected) {
     for (uint32_t i = 0; i < FriendList::MAX_FRIENDS; i++) {
         if (this->m_friends[i].m_guid == guid) {
@@ -1198,8 +1123,6 @@ void FriendList::SetConnected(WOWGUID guid, uint8_t connected) {
     }
 }
 
-// VERIFY: 9e24e65d manual
-// OFFSET: 0x006B3D90
 void FriendList::DecrementPendingFriendName() {
     uint32_t pending = this->m_pendingFriendNames;
 
@@ -1213,8 +1136,6 @@ void FriendList::DecrementPendingFriendName() {
     }
 }
 
-// VERIFY: eb501484 manual
-// OFFSET: 0x006B3DD0
 void FriendList::DecrementPendingIgnoreName() {
     uint32_t pending = this->m_pendingIgnoreNames;
 
@@ -1227,8 +1148,6 @@ void FriendList::DecrementPendingIgnoreName() {
     }
 }
 
-// VERIFY: 69f932ed manual
-// OFFSET: 0x006B3E10
 void FriendList::DecrementPendingMuteName() {
     uint32_t pending = this->m_pendingMuteNames;
 
@@ -1241,8 +1160,6 @@ void FriendList::DecrementPendingMuteName() {
     }
 }
 
-// VERIFY: 72bf46c4 manual
-// OFFSET: 0x006B3E50
 bool FriendList::GetIgnoreDeleted(WOWGUID guid) {
     for (uint32_t i = 0; i < FriendList::MAX_IGNORES; i++) {
         if (this->m_ignores[i].m_guid == guid) {
@@ -1253,8 +1170,6 @@ bool FriendList::GetIgnoreDeleted(WOWGUID guid) {
     return false;
 }
 
-// VERIFY: 0026cef4 manual
-// OFFSET: 0x006B3EA0
 void FriendList::SetIgnoreDeleted(WOWGUID guid, uint8_t deleted) {
     for (uint32_t i = 0; i < FriendList::MAX_IGNORES; i++) {
         if (this->m_ignores[i].m_guid == guid) {
@@ -1264,8 +1179,6 @@ void FriendList::SetIgnoreDeleted(WOWGUID guid, uint8_t deleted) {
     }
 }
 
-// VERIFY: ec2c3074 manual
-// OFFSET: 0x006B3EF0
 bool FriendList::GetMuteDeleted(WOWGUID guid) {
     for (uint32_t i = 0; i < FriendList::MAX_MUTES; i++) {
         if (this->m_mutes[i].m_guid == guid) {
@@ -1276,8 +1189,6 @@ bool FriendList::GetMuteDeleted(WOWGUID guid) {
     return false;
 }
 
-// VERIFY: f36c792f manual
-// OFFSET: 0x006B3F40
 void FriendList::SetMuteDeleted(WOWGUID guid, uint8_t deleted) {
     for (uint32_t i = 0; i < FriendList::MAX_MUTES; i++) {
         if (this->m_mutes[i].m_guid == guid) {
@@ -1287,8 +1198,6 @@ void FriendList::SetMuteDeleted(WOWGUID guid, uint8_t deleted) {
     }
 }
 
-// VERIFY: 96e1ed5b manual
-// OFFSET: 0x006B54C0
 void __stdcall FriendList::RemoveFriend(WOWGUID guid) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_DEL_FRIEND));
@@ -1297,8 +1206,6 @@ void __stdcall FriendList::RemoveFriend(WOWGUID guid) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 0f7b89ae manual
-// OFFSET: 0x006B60B0
 void __stdcall FriendList::DelIgnore(WOWGUID guid) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_DEL_IGNORE));
@@ -1307,8 +1214,6 @@ void __stdcall FriendList::DelIgnore(WOWGUID guid) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 381eafe3 manual
-// OFFSET: 0x006B6410
 void __stdcall FriendList::DelVoiceIgnore(WOWGUID guid) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_VOICE_DEL_IGNORE));
@@ -1317,8 +1222,6 @@ void __stdcall FriendList::DelVoiceIgnore(WOWGUID guid) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 92b2143c manual
-// OFFSET: 0x006B6490
 void FriendList::IgnoreRemoved(WOWGUID guid) {
     for (uint32_t i = 0; i < FriendList::MAX_IGNORES; i++) {
         if (this->m_ignores[i].m_guid == guid) {
@@ -1340,8 +1243,6 @@ void FriendList::IgnoreRemoved(WOWGUID guid) {
     }
 }
 
-// VERIFY: 130812de manual
-// OFFSET: 0x006B6540
 void FriendList::MuteRemoved(WOWGUID guid) {
     for (uint32_t i = 0; i < FriendList::MAX_MUTES; i++) {
         if (this->m_mutes[i].m_guid == guid) {
@@ -1375,8 +1276,6 @@ void FriendList::MuteRemoved(WOWGUID guid) {
     SignalMuteStatus();
 }
 
-// VERIFY: a1b41c36 auto
-// OFFSET: 0x006B6630
 void FriendListNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     UIErrors error = static_cast<UIErrors>(reinterpret_cast<uintptr_t>(param));
 
@@ -1396,7 +1295,7 @@ void FriendListNameCallback(int32_t id, const WOWGUID& guid, void* param, bool s
     WOWGUID none = WOWGUID();
     NameCache* record = g_nameDBCache.GetRecord(guid.m_guid, none, nullptr, nullptr, false);
 
-    STORM_ASSERT_FATAL(record); // 3.0: "nc"
+    STORM_ASSERT_FATAL(record);
 
     char name[308];
 
@@ -1413,8 +1312,6 @@ void FriendListNameCallback(int32_t id, const WOWGUID& guid, void* param, bool s
     }
 }
 
-// VERIFY: 51072989 auto
-// OFFSET: 0x006B6760
 void FriendListNameCallbackWithSort(int32_t id, const WOWGUID& guid, void* param, bool success) {
     UIErrors error = static_cast<UIErrors>(reinterpret_cast<uintptr_t>(param));
 
@@ -1435,7 +1332,7 @@ void FriendListNameCallbackWithSort(int32_t id, const WOWGUID& guid, void* param
     WOWGUID none = WOWGUID();
     NameCache* record = g_nameDBCache.GetRecord(guid.m_guid, none, nullptr, nullptr, false);
 
-    STORM_ASSERT_FATAL(record); // 3.0: "nc"
+    STORM_ASSERT_FATAL(record);
 
     char name[308];
 
@@ -1453,8 +1350,6 @@ void FriendListNameCallbackWithSort(int32_t id, const WOWGUID& guid, void* param
     }
 }
 
-// VERIFY: c79746f8 auto
-// OFFSET: 0x006B68B0
 void FriendListIgnoreNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     UIErrors error = static_cast<UIErrors>(reinterpret_cast<uintptr_t>(param));
 
@@ -1475,7 +1370,7 @@ void FriendListIgnoreNameCallback(int32_t id, const WOWGUID& guid, void* param, 
     WOWGUID none = WOWGUID();
     NameCache* record = g_nameDBCache.GetRecord(guid.m_guid, none, nullptr, nullptr, false);
 
-    STORM_ASSERT_FATAL(record); // 3.0: "nc"
+    STORM_ASSERT_FATAL(record);
 
     char name[308];
 
@@ -1490,8 +1385,6 @@ void FriendListIgnoreNameCallback(int32_t id, const WOWGUID& guid, void* param, 
     }
 }
 
-// VERIFY: 5e238ee6 auto
-// OFFSET: 0x006B69D0
 void FriendListMuteNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     UIErrors error = static_cast<UIErrors>(reinterpret_cast<uintptr_t>(param));
 
@@ -1512,7 +1405,7 @@ void FriendListMuteNameCallback(int32_t id, const WOWGUID& guid, void* param, bo
     WOWGUID none = WOWGUID();
     NameCache* record = g_nameDBCache.GetRecord(guid.m_guid, none, nullptr, nullptr, false);
 
-    STORM_ASSERT_FATAL(record); // 3.0: "nc"
+    STORM_ASSERT_FATAL(record);
 
     char name[308];
 
@@ -1527,8 +1420,6 @@ void FriendListMuteNameCallback(int32_t id, const WOWGUID& guid, void* param, bo
     }
 }
 
-// VERIFY: 68690c6c manual
-// OFFSET: 0x006B7200
 void FriendList::IgnoreAdded(WOWGUID guid, int32_t lookupName) {
     for (uint32_t i = 0; i < FriendList::MAX_IGNORES; i++) {
         if (!this->m_ignores[i].m_guid) {
@@ -1554,8 +1445,6 @@ void FriendList::IgnoreAdded(WOWGUID guid, int32_t lookupName) {
     SignalMuteStatus();
 }
 
-// VERIFY: 0e14c72a manual
-// OFFSET: 0x006B72E0
 void FriendList::MuteAdded(WOWGUID guid, int32_t lookupName) {
     for (uint32_t i = 0; i < FriendList::MAX_MUTES; i++) {
         if (!this->m_mutes[i].m_guid) {
@@ -1579,8 +1468,6 @@ void FriendList::MuteAdded(WOWGUID guid, int32_t lookupName) {
     SignalMuteStatus();
 }
 
-// VERIFY: 730b124b manual
-// OFFSET: 0x006B73A0
 void FriendList::HandleStatus(FRIEND_RESULT status, WOWGUID guid, CDataStore* msg) {
     UIErrors error = ERR_MAX_VALUE;
     bool friendChange = false;
@@ -1891,8 +1778,6 @@ resolved:
     CGGameUI::DisplayError(error, name, name);
 }
 
-// VERIFY: c080ab2c auto
-// OFFSET: 0x006B86B0
 int32_t Packet_SMSG_FRIEND_STATUS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t status;
     WOWGUID guid;
@@ -1906,8 +1791,6 @@ int32_t Packet_SMSG_FRIEND_STATUS(void* param, NETMESSAGE msgId, uint32_t time, 
     return 1;
 }
 
-// VERIFY: 762d6418 manual
-// OFFSET: 0x006B3920
 bool FriendList::IsFriend(WOWGUID guid) {
     for (uint32_t i = 0; i < FriendList::MAX_FRIENDS; i++) {
         if (this->m_friends[i].m_guid == guid) {
@@ -1918,8 +1801,6 @@ bool FriendList::IsFriend(WOWGUID guid) {
     return false;
 }
 
-// VERIFY: 72aa79dc auto
-// OFFSET: 0x006B3280
 int32_t Packet_SMSG_WHOIS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     char text[256];
     msg->GetString(text, sizeof(text));
@@ -1927,8 +1808,6 @@ int32_t Packet_SMSG_WHOIS(void* param, NETMESSAGE msgId, uint32_t time, CDataSto
     return 1;
 }
 
-// VERIFY: cd698c9b manual
-// OFFSET: 0x006B32C0
 int32_t Packet_SMSG_RWHOIS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t accounts = 0;
     msg->Get(accounts);
@@ -1965,8 +1844,6 @@ int32_t Packet_SMSG_RWHOIS(void* param, NETMESSAGE msgId, uint32_t time, CDataSt
     return 1;
 }
 
-// VERIFY: 775234b1 manual
-// OFFSET: 0x006B3570
 FriendInfo* FriendList::GetFriendInfoByName(const char* name) {
     if (!name) {
         return nullptr;
@@ -1981,8 +1858,6 @@ FriendInfo* FriendList::GetFriendInfoByName(const char* name) {
     return nullptr;
 }
 
-// VERIFY: e93b4d10 manual
-// OFFSET: 0x006B35E0
 int32_t FriendList::GetFriendSelectionIndex() {
     if (!this->m_selectedFriend) {
         return -1;
@@ -1997,8 +1872,6 @@ int32_t FriendList::GetFriendSelectionIndex() {
     return -1;
 }
 
-// VERIFY: 7765f6be auto
-// OFFSET: 0x006B3680
 uint32_t FriendList::GetNumMutes() {
     uint32_t count = 0;
 
@@ -2009,8 +1882,6 @@ uint32_t FriendList::GetNumMutes() {
     return count;
 }
 
-// VERIFY: 7cdd7e91 manual
-// OFFSET: 0x006B36D0
 uint64_t FriendList::GetIgnore(uint32_t index) {
     if (index > FriendList::MAX_IGNORES) {
         return 0;
@@ -2019,8 +1890,6 @@ uint64_t FriendList::GetIgnore(uint32_t index) {
     return this->m_ignores[index].m_guid.m_guid;
 }
 
-// VERIFY: c2df352a manual
-// OFFSET: 0x006B3800
 int32_t FriendList::GetIgnoreSelectionIndex() {
     if (!this->m_selectedIgnore) {
         return -1;
@@ -2035,8 +1904,6 @@ int32_t FriendList::GetIgnoreSelectionIndex() {
     return -1;
 }
 
-// VERIFY: e4ca9a3b manual
-// OFFSET: 0x006B3840
 int32_t FriendList::GetMuteSelectionIndex() {
     if (!this->m_selectedMute) {
         return -1;
@@ -2051,8 +1918,6 @@ int32_t FriendList::GetMuteSelectionIndex() {
     return -1;
 }
 
-// VERIFY: bbb66701 manual
-// OFFSET: 0x006B3FE0
 int32_t CCommand_Whois(const char* command, const char* arguments) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_WHO_IS));
@@ -2062,8 +1927,6 @@ int32_t CCommand_Whois(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: a2847f86 manual
-// OFFSET: 0x006B5220
 void FriendListModuleLoaded() {
     WDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_BOT_DETECTED2));
@@ -2072,8 +1935,6 @@ void FriendListModuleLoaded() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 1f5c9d24 manual
-// OFFSET: 0x006B5540
 void FriendList::SetNotes(WOWGUID guid, const char* notes) {
     uint32_t i;
 
@@ -2099,8 +1960,6 @@ void FriendList::SetNotes(WOWGUID guid, const char* notes) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: c5c51c69 manual
-// OFFSET: 0x006B5DE0
 void FriendList::AddOrDelIgnore(const char* name) {
     for (uint32_t i = 0; i < FriendList::MAX_IGNORES; i++) {
         if (!this->m_ignores[i].m_guid.GetLow()) {
@@ -2135,8 +1994,6 @@ void FriendList::AddOrDelIgnore(const char* name) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: e1657bfc manual
-// OFFSET: 0x006B5F70
 void FriendList::AddIgnore(const char* name) {
     for (uint32_t i = 0; i < FriendList::MAX_IGNORES; i++) {
         if (!this->m_ignores[i].m_guid.GetLow()) {
@@ -2169,8 +2026,6 @@ void FriendList::AddIgnore(const char* name) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 6e20d65d manual
-// OFFSET: 0x006B6130
 void FriendList::AddOrDelVoiceIgnore(const char* name) {
     for (uint32_t i = 0; i < FriendList::MAX_MUTES; i++) {
         if (!this->m_mutes[i].m_guid.GetLow()) {
@@ -2205,8 +2060,6 @@ void FriendList::AddOrDelVoiceIgnore(const char* name) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: fa35cca2 manual
-// OFFSET: 0x006B62C0
 void FriendList::AddVoiceIgnore(const char* name) {
     for (uint32_t i = 0; i < FriendList::MAX_MUTES; i++) {
         if (!this->m_mutes[i].m_guid.GetLow()) {
@@ -2239,8 +2092,6 @@ void FriendList::AddVoiceIgnore(const char* name) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: b6a1d181 manual
-// OFFSET: 0x006B6E10
 void FriendList::AddOrRemoveFriend(const char* name, const char* notes) {
     for (uint32_t i = 0; i < FriendList::MAX_FRIENDS; i++) {
         if (!this->m_friends[i].m_guid.GetLow()) {
@@ -2267,8 +2118,6 @@ void FriendList::AddOrRemoveFriend(const char* name, const char* notes) {
     FriendList::AddFriend(name, notes);
 }
 
-// VERIFY: 24072892 manual
-// OFFSET: 0x006B6F00
 void FriendList::RemoveFriend(const char* name) {
     for (uint32_t i = 0; i < FriendList::MAX_FRIENDS; i++) {
         if (this->m_friends[i].m_name && !SStrCmpUTF8I(this->m_friends[i].m_name, name, STORM_MAX_STR)) {
@@ -2280,8 +2129,6 @@ void FriendList::RemoveFriend(const char* name) {
     CGGameUI::DisplayError(ERR_FRIEND_NOT_FOUND);
 }
 
-// VERIFY: 835f4662 manual
-// OFFSET: 0x006B6F70
 void FriendList::SetFriendNotes(const char* name, const char* notes) {
     for (uint32_t i = 0; i < FriendList::MAX_FRIENDS; i++) {
         if (this->m_friends[i].m_name && !SStrCmpUTF8I(this->m_friends[i].m_name, name, STORM_MAX_STR)) {
@@ -2293,8 +2140,6 @@ void FriendList::SetFriendNotes(const char* name, const char* notes) {
     CGGameUI::DisplayError(ERR_FRIEND_NOT_FOUND);
 }
 
-// VERIFY: e018fa92 manual
-// OFFSET: 0x006B7040
 void FriendList::DelIgnore(const char* name) {
     for (uint32_t i = 0; i < FriendList::MAX_IGNORES; i++) {
         if (!this->m_ignores[i].m_guid.GetLow()) {
@@ -2321,8 +2166,6 @@ void FriendList::DelIgnore(const char* name) {
     CGGameUI::DisplayError(ERR_IGNORE_NOT_FOUND);
 }
 
-// VERIFY: d0866dbb manual
-// OFFSET: 0x006B7120
 void FriendList::DelMute(const char* name) {
     for (uint32_t i = 0; i < FriendList::MAX_MUTES; i++) {
         if (!this->m_mutes[i].m_guid.GetLow()) {
@@ -2349,23 +2192,17 @@ void FriendList::DelMute(const char* name) {
     CGGameUI::DisplayError(ERR_VOICE_IGNORE_NOT_FOUND);
 }
 
-// VERIFY: 294a1c8f auto
-// OFFSET: 0x006B3430
 static int32_t Script_SetWhoToUI(lua_State* L) {
     FriendList::s_whoToUI = StringToBOOL(L, 1, 0);
     return 0;
 }
 
-// VERIFY: 7237b97d manual
-// OFFSET: 0x006B33D0
 static int32_t Script_GetNumWhoResults(lua_State* L) {
     lua_pushnumber(L, FriendList::s_numWhoResults);
     lua_pushnumber(L, FriendList::s_totalWhoResults);
     return 2;
 }
 
-// VERIFY: 36c3cb43 manual
-// OFFSET: 0x006B44F0
 static int32_t Script_ShowFriends(lua_State* L) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_CONTACT_LIST));
@@ -2375,8 +2212,6 @@ static int32_t Script_ShowFriends(lua_State* L) {
     return 0;
 }
 
-// VERIFY: dcb94d85 manual
-// OFFSET: 0x006B4060
 static int32_t Script_GetNumFriends(lua_State* L) {
     FriendList* list = FriendList::s_friendList;
 
@@ -2400,8 +2235,6 @@ static int32_t Script_GetNumFriends(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 1ace5852 manual
-// OFFSET: 0x006B4560
 static int32_t Script_GetNumIgnores(lua_State* L) {
     if (FriendList::s_friendList) {
         lua_pushnumber(L, FriendList::s_friendList->GetNumIgnores());
@@ -2412,8 +2245,6 @@ static int32_t Script_GetNumIgnores(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c8a2e78a manual
-// OFFSET: 0x006B4A80
 static int32_t Script_GetWhoInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetWhoInfo(index)");
@@ -2464,8 +2295,6 @@ static int32_t Script_GetWhoInfo(lua_State* L) {
     return 7;
 }
 
-// VERIFY: 80b26e35 auto
-// OFFSET: 0x006B6AF0
 static int32_t Script_AddFriend(lua_State* L) {
     const char* name = lua_tolstring(L, 1, nullptr);
     const char* note = lua_isstring(L, 2) ? lua_tolstring(L, 2, nullptr) : nullptr;
@@ -2477,8 +2306,6 @@ static int32_t Script_AddFriend(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 13f3e18a auto
-// OFFSET: 0x006B6B50
 static int32_t Script_SendWho(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SendWho(\"filter\")");
@@ -2492,8 +2319,6 @@ static int32_t Script_SendWho(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f205224e manual
-// OFFSET: 0x006B4130
 static int32_t Script_GetFriendInfo(lua_State* L) {
     if (!lua_isnumber(L, 1) && !lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetFriendInfo(index or name)");
@@ -2581,8 +2406,6 @@ static int32_t Script_GetFriendInfo(lua_State* L) {
     return 8;
 }
 
-// VERIFY: 2c82bd60 auto
-// OFFSET: 0x006B4400
 static int32_t Script_SetSelectedFriend(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetSelectedFriend(index)");
@@ -2601,15 +2424,11 @@ static int32_t Script_SetSelectedFriend(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 53f9fa9c auto
-// OFFSET: 0x006B44B0
 static int32_t Script_GetSelectedFriend(lua_State* L) {
     lua_pushnumber(L, FriendList::s_friendList->GetFriendSelectionIndex() + 1);
     return 1;
 }
 
-// VERIFY: 203e91d9 manual
-// OFFSET: 0x006B45C0
 static int32_t Script_GetNumMutes(lua_State* L) {
     if (FriendList::s_friendList) {
         lua_pushnumber(L, FriendList::s_friendList->GetNumMutes());
@@ -2620,8 +2439,6 @@ static int32_t Script_GetNumMutes(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 08bb9bbd manual
-// OFFSET: 0x006B4620
 static int32_t Script_GetIgnoreName(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetIgnoreName(index)");
@@ -2648,8 +2465,6 @@ static int32_t Script_GetIgnoreName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1e56773e manual
-// OFFSET: 0x006B4760
 static int32_t Script_GetMuteName(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetMuteName(index)");
@@ -2676,8 +2491,6 @@ static int32_t Script_GetMuteName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 16fec7e4 manual
-// OFFSET: 0x006B48A0
 static int32_t Script_SetSelectedIgnore(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetSelectedIgnore(index)");
@@ -2696,8 +2509,6 @@ static int32_t Script_SetSelectedIgnore(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b34a47c1 manual
-// OFFSET: 0x006B4950
 static int32_t Script_SetSelectedMute(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetSelectedMute(index)");
@@ -2716,22 +2527,16 @@ static int32_t Script_SetSelectedMute(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3a12ae38 auto
-// OFFSET: 0x006B4A00
 static int32_t Script_GetSelectedIgnore(lua_State* L) {
     lua_pushnumber(L, FriendList::s_friendList->GetIgnoreSelectionIndex() + 1);
     return 1;
 }
 
-// VERIFY: 35124d91 auto
-// OFFSET: 0x006B4A40
 static int32_t Script_GetSelectedMute(lua_State* L) {
     lua_pushnumber(L, FriendList::s_friendList->GetMuteSelectionIndex() + 1);
     return 1;
 }
 
-// VERIFY: 51084fca manual
-// OFFSET: 0x006B4EB0
 static int32_t Script_SortWho(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SortWho(\"type\")");
@@ -2785,8 +2590,6 @@ static int32_t Script_SortWho(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 96e49955 auto
-// OFFSET: 0x006B6BA0
 static int32_t Script_AddOrDelIgnore(lua_State* L) {
     const char* name = lua_tolstring(L, 1, nullptr);
 
@@ -2797,8 +2600,6 @@ static int32_t Script_AddOrDelIgnore(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f2a6c888 auto
-// OFFSET: 0x006B6BD0
 static int32_t Script_AddOrDelMute(lua_State* L) {
     const char* name = lua_tolstring(L, 1, nullptr);
 
@@ -2809,8 +2610,6 @@ static int32_t Script_AddOrDelMute(lua_State* L) {
     return 0;
 }
 
-// VERIFY: dc436884 auto
-// OFFSET: 0x006B6C00
 static int32_t Script_AddIgnore(lua_State* L) {
     const char* name = lua_tolstring(L, 1, nullptr);
 
@@ -2821,8 +2620,6 @@ static int32_t Script_AddIgnore(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4cff1acc auto
-// OFFSET: 0x006B6C30
 static int32_t Script_AddMute(lua_State* L) {
     const char* name = lua_tolstring(L, 1, nullptr);
 
@@ -2833,8 +2630,6 @@ static int32_t Script_AddMute(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d85ae312 auto
-// OFFSET: 0x006B6C60
 static int32_t Script_IsIgnored(lua_State* L) {
     const char* token = lua_tolstring(L, 1, nullptr);
 
@@ -2852,8 +2647,6 @@ static int32_t Script_IsIgnored(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d482f131 auto
-// OFFSET: 0x006B6CF0
 static int32_t Script_IsMuted(lua_State* L) {
     const char* token = lua_tolstring(L, 1, nullptr);
 
@@ -2871,8 +2664,6 @@ static int32_t Script_IsMuted(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 92b6b6bc auto
-// OFFSET: 0x006B6D80
 static int32_t Script_IsIgnoredOrMuted(lua_State* L) {
     const char* token = lua_tolstring(L, 1, nullptr);
 
@@ -2890,8 +2681,6 @@ static int32_t Script_IsIgnoredOrMuted(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 536498da auto
-// OFFSET: 0x006B7B70
 static int32_t Script_AddOrRemoveFriend(lua_State* L) {
     const char* name = lua_tolstring(L, 1, nullptr);
     const char* notes = lua_isstring(L, 2) ? lua_tolstring(L, 2, nullptr) : nullptr;
@@ -2903,8 +2692,6 @@ static int32_t Script_AddOrRemoveFriend(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a9ce0401 auto
-// OFFSET: 0x006B7BD0
 static int32_t Script_RemoveFriend(lua_State* L) {
     if (lua_isnumber(L, 1)) {
         uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
@@ -2934,8 +2721,6 @@ static int32_t Script_RemoveFriend(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1e1e3d93 manual
-// OFFSET: 0x006B7C90
 static int32_t Script_SetFriendNotes(lua_State* L) {
     if (!lua_isstring(L, 2)) {
         luaL_error(L, "Usage: SetFriendNotes([\"name\"] or [index], [\"notes\"])");
@@ -2970,8 +2755,6 @@ static int32_t Script_SetFriendNotes(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f3e43c51 auto
-// OFFSET: 0x006B7D70
 static int32_t Script_DelIgnore(lua_State* L) {
     const char* name = lua_tolstring(L, 1, nullptr);
 
@@ -2982,8 +2765,6 @@ static int32_t Script_DelIgnore(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 37237912 auto
-// OFFSET: 0x006B7DA0
 static int32_t Script_DelMute(lua_State* L) {
     const char* name = lua_tolstring(L, 1, nullptr);
 
@@ -2994,7 +2775,6 @@ static int32_t Script_DelMute(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00AD93D8
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetNumFriends", &Script_GetNumFriends },
     { "GetFriendInfo", &Script_GetFriendInfo },
@@ -3029,16 +2809,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "SortWho", &Script_SortWho },
 };
 
-// VERIFY: 662b6abe auto
-// OFFSET: 0x006B3450
 void FriendList::RegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: d595ed83 auto
-// OFFSET: 0x006B3480
 void FriendList::UnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

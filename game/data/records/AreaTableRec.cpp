@@ -8,14 +8,10 @@ AreaTableRec::AreaTableRec() {
 AreaTableRec::~AreaTableRec() {
 }
 
-// VERIFY: 60cda0ae auto
-// OFFSET: 0x008A9C50
 const char* AreaTableRec::GetFilename() {
     return "DBFilesClient\\AreaTable.dbc";
 }
 
-// VERIFY: 87184e13 auto
-// OFFSET: 0x008A9C60
 bool AreaTableRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempAreaName_langIndices[16];
     uint32_t tempAreaName_flag;

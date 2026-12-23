@@ -5,22 +5,18 @@
 #include "engine/blizzard-core/text/String.h"
 #include "engine/platform/OsFile.h"
 
-// OFFSET: 0x00461B00
 bool OsCloseFile(HOSFILE file) {
     return Blizzard::File::Close(reinterpret_cast<Blizzard::File::StreamRecord*>(file));
 }
 
-// OFFSET: 0x00461B10
 int32_t OsFileExists(const char* fileName) {
     return Blizzard::File::IsFile(fileName);
 }
 
-// OFFSET: 0x00461B30
 int32_t OsDirectoryExists(const char* pathName) {
     return Blizzard::File::IsDirectory(pathName);
 }
 
-// OFFSET: 0x00461B50
 int32_t OsReadFile(HOSFILE file, void* buffer, uint32_t bytesToRead, uint32_t* bytesRead) {
     if (buffer && bytesRead) {
         *bytesRead = bytesToRead;
@@ -31,7 +27,6 @@ int32_t OsReadFile(HOSFILE file, void* buffer, uint32_t bytesToRead, uint32_t* b
     return 0;
 }
 
-// OFFSET: 0x00461B90
 int32_t OsWriteFile(HOSFILE file, const void* buffer, uint32_t bytesToWrite, uint32_t* bytesWritten) {
     if (buffer && bytesWritten) {
         *bytesWritten = bytesToWrite;
@@ -42,13 +37,11 @@ int32_t OsWriteFile(HOSFILE file, const void* buffer, uint32_t bytesToWrite, uin
     return 0;
 }
 
-// OFFSET: 0x00461BD0
 uint64_t OsGetFileSize(HOSFILE file) {
     Blizzard::File::FileInfo* info = Blizzard::File::GetFileInfo(reinterpret_cast<Blizzard::File::StreamRecord*>(file));
     return info ? info->m_size : 0xFFFFFFFF;
 }
 
-// OFFSET: 0x00461C00
 uint32_t OsGetFileAttributes(const char* fileName) {
     if (!fileName) {
         SetLastError(ERROR_INVALID_PARAMETER);
@@ -63,7 +56,6 @@ uint32_t OsGetFileAttributes(const char* fileName) {
     return info.m_attributes;
 }
 
-// OFFSET: 0x00461C40
 int32_t OsSetFileAttributes(const char* fileName, uint32_t attributes) {
     if (!fileName) {
         SetLastError(ERROR_INVALID_PARAMETER);
@@ -73,7 +65,6 @@ int32_t OsSetFileAttributes(const char* fileName, uint32_t attributes) {
     return Blizzard::File::SetAttributes(fileName, attributes);
 }
 
-// OFFSET: 0x00461C70
 int32_t OsMoveFile(const char* existingFileName, const char* newFileName) {
     if (existingFileName && newFileName) {
         return Blizzard::File::Move(existingFileName, newFileName);
@@ -83,7 +74,6 @@ int32_t OsMoveFile(const char* existingFileName, const char* newFileName) {
     return 0;
 }
 
-// OFFSET: 0x00461CA0
 int32_t OsCopyFile(const char* existingFileName, const char* newFileName, int32_t failIfExists) {
     if (existingFileName && newFileName) {
         return Blizzard::File::Copy(existingFileName, newFileName, failIfExists == 0);
@@ -93,7 +83,6 @@ int32_t OsCopyFile(const char* existingFileName, const char* newFileName, int32_
     return 0;
 }
 
-// OFFSET: 0x00461CE0
 int32_t OsDeleteFile(const char* fileName) {
     if (!fileName) {
         SetLastError(ERROR_INVALID_PARAMETER);
@@ -103,7 +92,6 @@ int32_t OsDeleteFile(const char* fileName) {
     return Blizzard::File::Delete(fileName);
 }
 
-// OFFSET: 0x00461D10
 int32_t OsCreateDirectory(const char* pathName, int32_t recursive) {
     if (!pathName) {
         SetLastError(ERROR_INVALID_PARAMETER);
@@ -113,7 +101,6 @@ int32_t OsCreateDirectory(const char* pathName, int32_t recursive) {
     return Blizzard::File::CreateDirectory(pathName, recursive != 0);
 }
 
-// OFFSET: 0x00461D40
 int32_t OsRemoveDirectory(const char* pathName) {
     if (!pathName) {
         SetLastError(ERROR_INVALID_PARAMETER);
@@ -123,7 +110,6 @@ int32_t OsRemoveDirectory(const char* pathName) {
     return Blizzard::File::RemoveDirectory(pathName);
 }
 
-// OFFSET: 0x00461D70
 int32_t OsRemoveDirectoryRecurse(const char* pathName, uint32_t flags) {
     if (!pathName) {
         SetLastError(ERROR_INVALID_PARAMETER);
@@ -133,7 +119,6 @@ int32_t OsRemoveDirectoryRecurse(const char* pathName, uint32_t flags) {
     return Blizzard::File::RemoveDirectoryAndContents(pathName, (flags & 0x1) != 0);
 }
 
-// OFFSET: 0x00461DB0
 bool OsSetCurrentDirectory(const char* path) {
     if (path) {
         return Blizzard::File::SetWorkingDirectory(path) != 0;
@@ -144,7 +129,6 @@ bool OsSetCurrentDirectory(const char* path) {
     return false;
 }
 
-// OFFSET: 0x00461DE0
 int32_t OsGetCurrentDirectory(uint32_t bufferSize, char* buffer) {
     if (!buffer) {
         SetLastError(ERROR_INVALID_PARAMETER);
@@ -154,7 +138,6 @@ int32_t OsGetCurrentDirectory(uint32_t bufferSize, char* buffer) {
     return Blizzard::File::GetWorkingDirectory(buffer, bufferSize);
 }
 
-// OFFSET: 0x00461E10
 bool OsFileList_Internal::Callback(const Blizzard::File::ProcessDirParms& parms) {
     OS_FILE_DATA data;
     Blizzard::String::Copy(data.fileName, parms.m_filename, sizeof(data.fileName));
@@ -195,7 +178,6 @@ bool OsFileList_Internal::Callback(const Blizzard::File::ProcessDirParms& parms)
     return !list->m_callback(data, list->m_param);
 }
 
-// OFFSET: 0x00461EF0
 uint32_t GetFileMode(uint32_t desiredAccess, uint32_t shareMode, uint32_t createDisposition) {
     uint32_t mode = 0;
 
@@ -240,9 +222,7 @@ uint32_t GetFileMode(uint32_t desiredAccess, uint32_t shareMode, uint32_t create
     return mode;
 }
 
-// OFFSET: 0x00461F70
 char* OsFileGetDownloadFolder() {
-    // STATIC: 0x00B38A88
     static char s_downloadfolder[260];
 
     if (!s_downloadfolder[0]) {
@@ -252,7 +232,6 @@ char* OsFileGetDownloadFolder() {
     return s_downloadfolder;
 }
 
-// OFFSET: 0x00461FA0
 HOSFILE OsCreateFile(const char* fileName, uint32_t desiredAccess, uint32_t shareMode, uint32_t createDisposition, uint32_t flagsAndAttributes, uint32_t extendedFileType) {
     if (!fileName || !desiredAccess || createDisposition < CREATE_NEW || createDisposition > TRUNCATE_EXISTING) {
         return reinterpret_cast<HOSFILE>(INVALID_HANDLE_VALUE);
@@ -270,7 +249,6 @@ HOSFILE OsCreateFile(const char* fileName, uint32_t desiredAccess, uint32_t shar
     return reinterpret_cast<HOSFILE>(file);
 }
 
-// OFFSET: 0x00462000
 int32_t OsFileList(const char* dir, const char* pattern, OsFileListCallback callback, void* param, int32_t includeHidden) {
     char relative[260];
     Blizzard::String::Copy(relative, dir, sizeof(relative));

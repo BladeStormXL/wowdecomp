@@ -17,27 +17,27 @@ class XMLNode;
 
 class CM2LightArray {
     public:
-    /* 0000 */ uint32_t m_lightCount;
-    /* 0004 */ CM2Light m_lights [4];
-    /* 01B4 */ uint8_t m_hasCustomLight;
-    /* 01B5 */ uint8_t m_useFrameFog; // GenericLightingCallback applies the model frame fog (name inferred)
-    /* 01B6 */ uint8_t unused_01B6;
-    /* 01B7 */ uint8_t unused_01B7;
-    /* 01B8 */ CSimpleModelFFX* m_modelFrame;
-    /* 01BC */ uint8_t m_ignoreGhostLighting; // GenericLightingCallback skips the ghost light (name inferred)
-    /* 01BD */ uint8_t unused_01BD;
-    /* 01BE */ uint8_t unused_01BE;
-    /* 01BF */ uint8_t unused_01BF;
+    uint32_t m_lightCount;
+    CM2Light m_lights [4];
+    uint8_t m_hasCustomLight;
+    uint8_t m_useFrameFog; // GenericLightingCallback applies the model frame fog (name inferred)
+    uint8_t unused_01B6;
+    uint8_t unused_01B7;
+    CSimpleModelFFX* m_modelFrame;
+    uint8_t m_ignoreGhostLighting; // GenericLightingCallback skips the ghost light (name inferred)
+    uint8_t unused_01BD;
+    uint8_t unused_01BE;
+    uint8_t unused_01BF;
 
     CM2LightArray();
 };
 
 class CSimpleModelFFX : public CSimpleModel {
     public:
-    /* 0368 */ CM2LightArray m_lightArray1 [2];
-    /* 06E8 */ CM2LightArray m_lightArray2 [2];
-    /* 0A68 */ CM2LightArray m_lightArray3 [2];
-    /* 0DE8 */ float m_glow;
+    CM2LightArray m_lightArray1 [2];
+    CM2LightArray m_lightArray2 [2];
+    CM2LightArray m_lightArray3 [2];
+    float m_glow;
 
     static CDataAllocator s_simpleModelFFXHeap;
     static void* Alloc(std::size_t bytes) { // (inferred)

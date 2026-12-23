@@ -7,8 +7,6 @@ ItemRec::ItemRec() {
 ItemRec::~ItemRec() {
 }
 
-// VERIFY: e84cbade auto
-// OFFSET: 0x008B02C0
 const char* ItemRec::GetFilename() {
     return "DBFilesClient\\Item.dbc";
 }

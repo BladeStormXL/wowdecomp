@@ -47,22 +47,22 @@ class CSimpleModel : public CSimpleFrame {
     static void RenderModel(void* arg);
     static int32_t SetLightHelper(lua_State* L, int32_t index, CM2Light* light);
 
-    /* 029C */ CM2Scene* m_scene;
-    /* 02A0 */ CM2Model* m_model;
-    /* 02A4 */ HCAMERA m_camera;
-    /* 02A8 */ uint32_t m_pendingCameraIndex;
-    /* 02AC */ uint32_t m_pendingCameraId;
-    /* 02B0 */ CM2Light m_light;
-    /* 031C */ C3Vector m_position;
-    /* 0328 */ float m_facing;
-    /* 032C */ float m_modelScale;
-    /* 0330 */ uint32_t m_flags;
-    /* 0334 */ CImVector m_fogColor;
-    /* 0338 */ float m_fogNear;
-    /* 033C */ float m_fogFar;
-    /* 0340 */ CAaBox m_bounds;
-    /* 0358 */ FrameScript_Object::ScriptIx m_onUpdateModel;
-    /* 0360 */ FrameScript_Object::ScriptIx m_onAnimFinished;
+    CM2Scene* m_scene;
+    CM2Model* m_model;
+    HCAMERA m_camera;
+    uint32_t m_pendingCameraIndex;
+    uint32_t m_pendingCameraId;
+    CM2Light m_light;
+    C3Vector m_position;
+    float m_facing;
+    float m_modelScale;
+    uint32_t m_flags;
+    CImVector m_fogColor;
+    float m_fogNear;
+    float m_fogFar;
+    CAaBox m_bounds;
+    FrameScript_Object::ScriptIx m_onUpdateModel;
+    FrameScript_Object::ScriptIx m_onAnimFinished;
 
     virtual ~CSimpleModel();
     virtual int32_t GetScriptMetaTable();

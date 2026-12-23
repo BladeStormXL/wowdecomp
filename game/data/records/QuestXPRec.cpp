@@ -7,8 +7,6 @@ QuestXPRec::QuestXPRec() {
 QuestXPRec::~QuestXPRec() {
 }
 
-// VERIFY: 711ec0fc auto
-// OFFSET: 0x008B5300
 const char* QuestXPRec::GetFilename() {
     return "DBFilesClient\\QuestXP.dbc";
 }

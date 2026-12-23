@@ -137,7 +137,7 @@ namespace {
 
 class ForEveryRunOnceWTF {
     public:
-    /* 0000 */ TSGrowableArray<char*> m_files;
+    TSGrowableArray<char*> m_files;
 
     static int32_t AppendFileName(OS_FILE_DATA& data, void* param);
     static int FileNameCompare(const void* a, const void* b);
@@ -147,7 +147,6 @@ class ForEveryRunOnceWTF {
 
 }
 
-// STATIC: 0x009E1BE0
 static const _ARGLIST s_wowArgList[] = {
     { 0, CMD_RES_800x600, "800x600", nullptr },
     { 0, CMD_RES_1024x768, "1024x768", nullptr },
@@ -168,10 +167,8 @@ static const _ARGLIST s_wowArgList[] = {
     { 0x20000, CMD_GX_OVERRIDE, "gxoverride", nullptr },
 };
 
-// STATIC: 0x00AB6164
 static uint32_t s_startArchivePriority = 0x40;
 
-// STATIC: 0x00AB6168
 static ARCHIVEINFO s_archives[NUM_ARCHIVES] = {
     { "alternate.MPQ", ARCHIVE_ALTERNATE, 3, false },
     { "interface.MPQ", ARCHIVE_REQUIRED, 1, false },
@@ -202,132 +199,89 @@ static ARCHIVEINFO s_archives[NUM_ARCHIVES] = {
     { "streaming.MPQ", ARCHIVE_STREAMING, 1, false },
     { "streamingloc.MPQ", ARCHIVE_STREAMING, 1, false },
 };
-// STATIC: 0x00AB6158
 static const char* s_dataDirectories[3] = { "Data\\", "..\\Data\\", "Data\\" };
 
-// STATIC: 0x00AB6350
 WowClientDB<Startup_StringsRec> g_startup_StringsDB;
 
-// STATIC: 0x00AD2FE0
 const char* s_iniLocaleNames[NUM_LOCALES] = { "enUS", "koKR", "frFR", "deDE", "zhCN", "zhTW", "esES", "esMX", "ruRU" };
 
-// STATIC: 0x00AD3004
 uint32_t s_localeIds[NUM_LOCALES] = { 'enUS', 'koKR', 'frFR', 'deDE', 'zhCN', 'zhTW', 'esES', 'esMX', 'ruRU' };
 
-// STATIC: 0x00B2F99C
 int32_t s_region;
 
-// STATIC: 0x00B2F9E1
 uint8_t s_expansionLevel;
 
-// STATIC: 0x00B2FA14
 static uint32_t s_numPatchArchives;
 
-// STATIC: 0x00B2FA18
 static uint32_t s_firstBaseArchive;
 
-// STATIC: 0x00B2FA30
 CRndSeed g_rndSeed(0);
 
-// STATIC: 0x00B2FA38
 static TSGrowableArray<SArchive*> s_archiveHandles;
 #line 253
 
-// STATIC: 0x00B2FE48
 static char s_iniLocale[5];
-// STATIC: 0x00AB6128
 static const EGxTexFilter s_textureFilterModes[] = { GxTex_LinearMipNearest, GxTex_LinearMipLinear, GxTex_Anisotropic, GxTex_Anisotropic, GxTex_Anisotropic, GxTex_Anisotropic };
 
-// STATIC: 0x00AB6140
 static const uint32_t s_textureMaxAnisotropy[] = { 1, 1, 2, 4, 8, 16 };
 
-// STATIC: 0x00B2F050
 static uint32_t s_streamingDiag;
 
-// STATIC: 0x00B2F059
 static char s_streamingError[2051];
 
-// STATIC: 0x00B2F994
 HEVENTCONTEXT g_clientEventContext;
 
-// STATIC: 0x00B2F9A4
 static STARTUP_STRING_ID s_closeErrorStringId;
 
-// STATIC: 0x00B2F9D8
 static uint32_t s_timeTestError;
 
-// STATIC: 0x00B2FA10
 static uint32_t s_unk_B2FA10;
 
-// STATIC: 0x00B2FA48
 static char s_installLocation[1024];
 
-// STATIC: 0x00C5DE90
 bool g_hasIsoLocale[NUM_DB_LOCALES];
 
-// STATIC: 0x00C5DE9C
 WOW_LOCALE s_locale;
 
-// STATIC: 0x00B2F040
 static const char* s_directory;
 
-// STATIC: 0x00B2F044
 static float s_spawnRotation;
 
-// STATIC: 0x00B2F048
 static uint32_t s_zoneID;
 
-// STATIC: 0x00B2F998
 int32_t s_isPvPRealm;
 
-// STATIC: 0x00B2F9A0
 static int32_t s_gameInitialized;
 
-// STATIC: 0x00B2F9A8
 static int32_t s_clientTaxiBenchIsOnTaxi;
 
-// STATIC: 0x00B2F9AC
 static int32_t s_clientTaxiBenchEnabled;
 
-// STATIC: 0x00B2F9B0
 static double s_clientTaxiBenchMinFPS;
 
-// STATIC: 0x00B2F9B8
 static double s_clientTaxiBenchMaxFPS;
 
-// STATIC: 0x00B2F9C0
 static double s_clientTaxiBenchTotalTime;
 
-// STATIC: 0x00B2F9C8
 static uint32_t s_clientTaxiBenchTotalFrames;
 
-// STATIC: 0x00B2F9CC
 static uint32_t s_clientTaxiBenchDelayTime;
 
-// STATIC: 0x00B2F9D0
 static uint64_t s_clientTaxiTimestamp;
 
-// STATIC: 0x00B2F9E0
 uint8_t s_botCheckEnabled;
 
-// STATIC: 0x00B2F9E4
 static uint32_t s_botCheckStartTime;
 
-// STATIC: 0x00B2F9E8
 int32_t s_botCheckDelay;
 
-// STATIC: 0x00B2FA0C
 volatile long s_additionalCheckArmed;
 
-// STATIC: 0x00B2FA1C
 static C3Vector s_spawnPosition;
 
-// STATIC: 0x00B2FE50
 template <>
 CommandManager* StaticSingleton<CommandManager>::m_instance = nullptr;
 
-// VERIFY: 3c887aa5 manual
-// OFFSET: 0x004031C0
 static int32_t ListArchiveFilter(const char* fileName, void* param) {
     ARCHIVELISTPARAMS* params = static_cast<ARCHIVELISTPARAMS*>(param);
 
@@ -338,8 +292,6 @@ static int32_t ListArchiveFilter(const char* fileName, void* param) {
     return params->m_callback(fileName, params->m_param);
 }
 
-// VERIFY: 4bb4cdc6 auto
-// OFFSET: 0x004049F0
 static void ListArchives(const char* prefix, ARCHIVE_INDEX index, int32_t (*callback)(const char* fileName, void* param), void* param) {
     ARCHIVELISTPARAMS params;
     params.m_prefix = prefix;
@@ -358,8 +310,6 @@ static void ListArchives(const char* prefix, ARCHIVE_INDEX index, int32_t (*call
     }
 }
 
-// VERIFY: b482037d manual
-// OFFSET: 0x00401220
 CommandManager::~CommandManager() {
     for (uint32_t i = 0; i < this->m_containerCount; i++) {
         this->m_containers[i]->Uninstall();
@@ -367,8 +317,6 @@ CommandManager::~CommandManager() {
     }
 }
 
-// VERIFY: 8b322739 manual
-// OFFSET: 0x00401280
 int32_t Packet_SMSG_NOTIFICATION(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     char text[4096];
     const char* message = text;
@@ -433,8 +381,6 @@ int32_t Packet_SMSG_NOTIFICATION(void* param, NETMESSAGE msgId, uint32_t time, C
     return 1;
 }
 
-// VERIFY: 004111ad auto
-// OFFSET: 0x00401520
 static void MovementInit() {
     char logFile[260];
 
@@ -451,8 +397,6 @@ static void MovementInit() {
     EventRegisterEx(EVENT_ID_IDLE, MovementIdleMoveUnits, nullptr, 2.0f);
 }
 
-// VERIFY: abdc92c0 auto
-// OFFSET: 0x00401FD0
 static int32_t PollNet(const void* data, void* param) {
     PROFILE_ZONE_N("Net poll");
     Ecs::RunPhase(Ecs::PHASE_BEGIN_FRAME);
@@ -462,16 +406,12 @@ static int32_t PollNet(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: dba6d823 auto
-// OFFSET: 0x004020E0
 static int32_t EnableCallback(const void* data, void* param) {
     const EVENT_DATA_UPDATE* update = static_cast<const EVENT_DATA_UPDATE*>(data);
     FrameTime::Update(update->m_elapsedSec, update->m_time);
     return 1;
 }
 
-// VERIFY: 6ea295ed auto
-// OFFSET: 0x00402530
 static void SetDefaults(OPTION_PAGE page) {
     DefaultSettings* defaults = ConsoleDeviceGetDefaultSettings();
 
@@ -519,8 +459,6 @@ static void SetDefaults(OPTION_PAGE page) {
 void ZoneDebugDestroy() {
 }
 
-// VERIFY: a6d33d4d auto
-// OFFSET: 0x00402910
 static void WowClientDestroy() {
     ValidateNameDestroy();
     DeclinedWordsDestroy();
@@ -548,8 +486,6 @@ static void WowClientDestroy() {
     SysMsgShutdown();
 }
 
-// VERIFY: ebfeeaaf manual
-// OFFSET: 0x004029B0
 static bool IsPTRBuild() {
     bool isPTR = false;
     uint32_t size = 0;
@@ -578,14 +514,10 @@ static bool IsPTRBuild() {
     return isPTR;
 }
 
-// VERIFY: 74297692 auto
-// OFFSET: 0x00402A40
 uint8_t GetClientExpansionLevel() {
     return s_expansionLevel;
 }
 
-// VERIFY: 45dcce86 auto
-// OFFSET: 0x00402B20
 void SetPaths() {
     SFile::DisableSFileCheckDisk();
     SFile::EnableDirectAccess(0);
@@ -604,8 +536,6 @@ void SetPaths() {
     SFile::SetDataPath(s_dataDirectories[0]);
 }
 
-// VERIFY: fb9a1306 auto
-// OFFSET: 0x00402A50
 const char* GetInstallLocationString() {
     if (!SFile::IsTrial()) {
         return nullptr;
@@ -623,8 +553,6 @@ const char* GetInstallLocationString() {
     return s_installLocation;
 }
 
-// VERIFY: 1ebb13ac auto
-// OFFSET: 0x00402AA0
 static bool BuildDataFileName(int32_t directory, char* buffer, uint32_t size, const char* pattern, const char* localeName) {
     if (directory == 2) {
         if (!GetInstallLocationString()) {
@@ -645,8 +573,6 @@ static bool BuildDataFileName(int32_t directory, char* buffer, uint32_t size, co
     return true;
 }
 
-// VERIFY: 4075680a manual
-// OFFSET: 0x00402B90
 bool CheckDataFilesExist() {
     char installPath[1024] = {};
     char dataPath[1024];
@@ -662,8 +588,6 @@ bool CheckDataFilesExist() {
     return OsFileExists(dataPath) || OsFileExists(parentPath);
 }
 
-// VERIFY: 427545c4 manual
-// OFFSET: 0x00402D50
 static void CheckAvailableLocales(char* locale) {
     if (!CheckDataFilesExist()) {
         return;
@@ -689,14 +613,10 @@ static void CheckAvailableLocales(char* locale) {
 
     SStrCopy(locale, g_localeNames[index], STORM_MAX_STR);
 }
-// VERIFY: c92cfd5d auto
-// OFFSET: 0x00403300
 int ForEveryRunOnceWTF::FileNameCompare(const void* a, const void* b) {
     return SStrSortUTF8I(*static_cast<char* const*>(a), *static_cast<char* const*>(b), STORM_MAX_STR);
 }
 
-// VERIFY: f04c040b auto
-// OFFSET: 0x00403340
 static int32_t ClientIdle(const void* data, void* param) {
     PROFILE_ZONE_N("Client idle");
     ClientGameTimeTickHandler(data, param);
@@ -705,15 +625,11 @@ static int32_t ClientIdle(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: bf995614 auto
-// OFFSET: 0x004033C0
 void ClientPostClose(STARTUP_STRING_ID reason) {
     s_closeErrorStringId = reason;
     EventPostClose();
 }
 
-// VERIFY: a5f6adde manual
-// OFFSET: 0x004033E0
 static void LogRealmInfo(char* buffer, uint32_t size) {
     REALM_INFO* realm = ClientServices::GetSelectedRealm();
 
@@ -730,8 +646,6 @@ static void LogRealmInfo(char* buffer, uint32_t size) {
     SStrPack(buffer, "\r\n", size);
 }
 
-// VERIFY: 91ca195e auto
-// OFFSET: 0x00403460
 static void LogObjectInfo(CGObject_C* object, const char* label, char* buffer, uint32_t size) {
     if (!SMemIsValidPointer(object, sizeof(CGObject_C), 0)) {
         return;
@@ -745,8 +659,6 @@ static void LogObjectInfo(CGObject_C* object, const char* label, char* buffer, u
     SStrPack(buffer, line, size);
 }
 
-// VERIFY: bf3a602d auto
-// OFFSET: 0x00403560
 static void SetInstallPath() {
     const char* key = "World of Warcraft";
 
@@ -780,8 +692,6 @@ static void SetInstallPath() {
     }
 }
 
-// VERIFY: 835a84bd manual
-// OFFSET: 0x00403600
 static void LoadMFIL(const char* file) {
     Blizzard::Time::GetElapsedSinceStart(true);
 
@@ -804,8 +714,6 @@ static void LoadMFIL(const char* file) {
     SFile::SetStreamingStatus(s_streamingDiag & 1, (s_streamingDiag >> 1) & 1, (s_streamingDiag >> 2) & 1, (s_streamingDiag >> 3) & 1, GAME_BUILD);
 }
 
-// VERIFY: 4b6c1aaa auto
-// OFFSET: 0x004036B0
 void StartupReport(bool firstRun) {
     uint32_t speedTest;
 
@@ -821,8 +729,6 @@ void StartupReport(bool firstRun) {
     World::SetFrameCntCallback(StartupReportFrameCallback);
 }
 
-// VERIFY: 2b64aabf manual
-// OFFSET: 0x00403B70
 static int32_t LoadNewWorld(const void* data, void* param) {
     // Port: every object is still whole here, and this can be the middle of a packet.
     Ecs::WorldLeave();
@@ -877,8 +783,6 @@ static int32_t LoadNewWorld(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: a5146d91 auto
-// OFFSET: 0x00403D10
 static int32_t Packet_SMSG_NEW_WORLD(void* param, NETMESSAGE msgID, uint32_t time, CDataStore* msg) {
     STORM_ASSERT(msgID == SMSG_NEW_WORLD);
 
@@ -907,8 +811,6 @@ static int32_t Packet_SMSG_NEW_WORLD(void* param, NETMESSAGE msgID, uint32_t tim
     return 1;
 }
 
-// VERIFY: 1eb347a4 auto
-// OFFSET: 0x00403DE0
 static int32_t Packet_SMSG_LOGIN_VERIFY_WORLD(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t zoneID;
     C3Vector position = { 0.0f, 0.0f, 0.0f };
@@ -941,8 +843,6 @@ static int32_t Packet_SMSG_LOGIN_VERIFY_WORLD(void* param, NETMESSAGE msgId, uin
     return 1;
 }
 
-// VERIFY: 2ecb4537 auto
-// OFFSET: 0x00404130
 static void InitializeClient() {
     EventRegister(EVENT_ID_UPDATE, EnableCallback);
     SysMsgInitialize();
@@ -1005,8 +905,6 @@ static void InitializeClient() {
     EventRegister(EVENT_ID_POLL, PollNet);
 }
 
-// VERIFY: 56a0f6b5 auto
-// OFFSET: 0x004047E0
 static int32_t InitializeEngineCallback(const void* data, void* param) {
     STORM_ASSERT(EventIsContextInteractive());
 
@@ -1048,8 +946,6 @@ static int32_t InitializeEngineCallback(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: 12e55922 auto
-// OFFSET: 0x00404930
 static bool OpenArchiveWithRetry(const char* name, int32_t priority, uint32_t slot, const char* locale) {
     for (int32_t directory = 0; directory < 3; directory++) {
         char path[260];
@@ -1078,8 +974,6 @@ static bool OpenArchiveWithRetry(const char* name, int32_t priority, uint32_t sl
     return false;
 }
 
-// VERIFY: 47b56ac0 manual
-// OFFSET: 0x00404AD0
 static void CloseAllArchives() {
 #line 1174
     for (uint32_t i = s_archiveHandles.Count(); i; i--) {
@@ -1089,8 +983,6 @@ static void CloseAllArchives() {
     }
 }
 
-// VERIFY: f3490184 auto
-// OFFSET: 0x00404B00
 static void LogZoneInfo(CGObject_C* object, char* buffer, uint32_t size) {
     C3Vector position = object->GetPosition();
     SStrPack(buffer, "Local Zone: ", size);
@@ -1104,8 +996,6 @@ static void LogZoneInfo(CGObject_C* object, char* buffer, uint32_t size) {
     SStrPack(buffer, "\r\n", size);
 }
 
-// VERIFY: 4c651ee9 manual
-// OFFSET: 0x00404B80
 int32_t STORMAPI WowLogHeader(char* buffer, uint32_t bufferchars) {
     SStrPrintf(buffer, bufferchars, "WoWBuild: %d\r\n", GAME_BUILD);
 
@@ -1194,8 +1084,6 @@ int32_t STORMAPI WowLogHeader(char* buffer, uint32_t bufferchars) {
     return 1;
 }
 
-// VERIFY: 4abe30a5 manual
-// OFFSET: 0x00405540
 void ClientInitializeGame(uint32_t mapId, C3Vector position) {
     if (SFile::IsTrial()) {
         SetClientInitialized(0);
@@ -1291,8 +1179,6 @@ void ClientInitializeGame(uint32_t mapId, C3Vector position) {
     s_gameInitialized = 1;
 }
 
-// VERIFY: a768ccd6 manual
-// OFFSET: 0x00405DD0
 static void OpenArchives() {
     int32_t availability = CheckDataFilesExist() + 1;
 
@@ -1490,8 +1376,6 @@ static void OpenArchives() {
     ClientServices::InitLoginServerCVars(1, locale);
 }
 
-// VERIFY: 18427c91 manual
-// OFFSET: 0x004064A0
 int32_t ForEveryRunOnceWTF::AppendFileName(OS_FILE_DATA& data, void* param) {
     TSGrowableArray<char*>* files = static_cast<TSGrowableArray<char*>*>(param);
     char** slot = files->New();
@@ -1500,8 +1384,6 @@ int32_t ForEveryRunOnceWTF::AppendFileName(OS_FILE_DATA& data, void* param) {
     return 0;
 }
 
-// VERIFY: fedc85e6 manual
-// OFFSET: 0x00406510
 void ClientDestroyGame(int32_t charSelect, int32_t resumeGlue, int32_t loginError) {
     if (!s_gameInitialized) {
         return;
@@ -1584,8 +1466,6 @@ void ClientDestroyGame(int32_t charSelect, int32_t resumeGlue, int32_t loginErro
     }
 }
 
-// VERIFY: e61971e0 auto
-// OFFSET: 0x004066D0
 static int32_t DestroyEngineCallback(const void* data, void* param) {
     STORM_ASSERT(EventIsContextInteractive());
 
@@ -1616,8 +1496,6 @@ static int32_t DestroyEngineCallback(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: 84c3b1d6 manual
-// OFFSET: 0x00406740
 void ForEveryRunOnceWTF::Execute(int32_t (*callback)(const char*)) {
     char basePath[260];
     SFile::GetBasePath(basePath, sizeof(basePath));
@@ -1635,8 +1513,6 @@ void ForEveryRunOnceWTF::Execute(int32_t (*callback)(const char*)) {
     }
 }
 
-// VERIFY: f4d6d325 manual
-// OFFSET: 0x004067F0
 bool InitializeGlobal() {
     SCmdRegisterArgList(s_wowArgList, sizeof(s_wowArgList) / sizeof(s_wowArgList[0]));
     CmdLineProcess();
@@ -1748,8 +1624,6 @@ bool InitializeGlobal() {
     return true;
 }
 
-// VERIFY: 87ba0ad5 manual
-// OFFSET: 0x00406B70
 void BeginCloseGame() {
     SMemSetDebugFlags(0, 8);
     OsIMEDestroy();
@@ -1776,8 +1650,6 @@ void BeginCloseGame() {
     }
 }
 
-// VERIFY: cfa3efeb auto
-// OFFSET: 0x00406C70
 int32_t CommonMain() {
     StormInitialize();
     SErrCatchUnhandledExceptions();
@@ -1833,8 +1705,6 @@ int32_t CommonMain() {
     return 0;
 }
 
-// VERIFY: 8f0a8d05 manual
-// OFFSET: 0x00404A80
 void ListInterfaceArchive(const char* prefix, int32_t (*callback)(const char* fileName, void* param), void* param) {
     if (s_archiveHandles.m_data[s_firstBaseArchive + ARCHIVE_INDEX_INTERFACE]) {
         ListArchives(prefix, ARCHIVE_INDEX_INTERFACE, callback, param);
@@ -1843,8 +1713,6 @@ void ListInterfaceArchive(const char* prefix, int32_t (*callback)(const char* fi
     }
 }
 
-// VERIFY: 94d63d11 auto
-// OFFSET: 0x00401480
 int32_t Packet_SMSG_TRANSFER_PENDING(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t transportEntry = 0;
     uint32_t mapID = 0;
@@ -1872,8 +1740,6 @@ int32_t Packet_SMSG_TRANSFER_PENDING(void* param, NETMESSAGE msgId, uint32_t tim
     return 1;
 }
 
-// VERIFY: 78f957a4 auto
-// OFFSET: 0x00403910
 int32_t Packet_SMSG_TRANSFER_ABORTED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t mapID;
     uint8_t reason;
@@ -1958,8 +1824,6 @@ int32_t Packet_SMSG_TRANSFER_ABORTED(void* param, NETMESSAGE msgId, uint32_t tim
     return 1;
 }
 
-// VERIFY: d7d71bd8 auto
-// OFFSET: 0x004034F0
 int32_t STORMAPI SendErrorLog(uint32_t errorcode, const char* description, const char* filename, int32_t linenumber, const char* errorstring) {
     char path[260];
 
@@ -1972,8 +1836,6 @@ int32_t STORMAPI SendErrorLog(uint32_t errorcode, const char* description, const
     return 1;
 }
 
-// VERIFY: b4bcd439 manual
-// OFFSET: 0x00404EE0
 static void ClientBeginTaxiBenchmarkMode() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -1990,8 +1852,6 @@ static void ClientBeginTaxiBenchmarkMode() {
     s_clientTaxiBenchDelayTime = OsGetAsyncTimeMs() + 5000;
 }
 
-// VERIFY: a664a31a manual
-// OFFSET: 0x00404F60
 static void ClientEndTaxiBenchmarkMode(BOOL silent) {
     if (!s_clientTaxiBenchEnabled) {
         return;
@@ -2020,8 +1880,6 @@ static void ClientEndTaxiBenchmarkMode(BOOL silent) {
     CGChat::AddChatMessage(text, CHAT_MSG_SYSTEM, nullptr, 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, nullptr);
 }
 
-// VERIFY: 79999d66 manual
-// OFFSET: 0x00405130
 void ClientUpdateTaxiBenchmarkMode() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2067,8 +1925,6 @@ void ClientUpdateTaxiBenchmarkMode() {
     }
 }
 
-// VERIFY: ada684ee auto
-// OFFSET: 0x00403FC0
 void CheckAndSendBotDetected() {
     if (!s_botCheckEnabled) {
         return;
@@ -2122,8 +1978,6 @@ void CheckAndSendBotDetected() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: b337a4a2 manual
-// OFFSET: 0x00401390
 int32_t Packet_SMSG_PLAYED_TIME(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     int32_t total;
     int32_t level;
@@ -2155,26 +2009,18 @@ int32_t Packet_SMSG_PLAYED_TIME(void* param, NETMESSAGE msgId, uint32_t time, CD
     return 1;
 }
 
-// VERIFY: 89d97e9f auto
-// OFFSET: 0x004033B0
 void ClientKillTimer(uint32_t id, EVENTHANDLERFUNC handler, const char* name) {
     EventKillTimer(id, handler, name);
 }
 
-// VERIFY: ba8cfe2c manual
-// OFFSET: 0x00402720
 void* Client_MemAlloc(uint32_t bytes) {
     return SMemAlloc(bytes, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: 8c344a50 manual
-// OFFSET: 0x00402740
 void Client_MemFree(void* ptr) {
     SMemFree(ptr, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: af0e97c3 manual
-// OFFSET: 0x00404610
 void SendBotDetected2(uint32_t msgId, uint32_t code) {
     WDataStore msg;
     msg.Put(msgId);
@@ -2183,141 +2029,95 @@ void SendBotDetected2(uint32_t msgId, uint32_t code) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 3ceca495 auto
-// OFFSET: 0x00403370
 uint32_t ClientSetTimer(uint32_t delay, EVENTHANDLERFUNC handler, void* param) {
     return EventSetTimer(delay, handler, param);
 }
 
-// VERIFY: 25a365e6 auto
-// OFFSET: 0x00403380
 uint32_t ClientSetTimer(uint32_t delay, EVENTHANDLERGUIDFUNC handler, uint64_t guid, void* param) {
     return EventSetTimer(delay, handler, guid, param);
 }
 
-// STATIC: 0x00AB6004
 static const char* s_filterNames[] = { "general", "world", "ui", "animation", "models", "objects", "sound", "movement", "network" };
 
-// STATIC: 0x00B2F000
 static CVar* s_M2ForceAdditiveParticleSortVar;
 
-// STATIC: 0x00B2F004
 static CVar* s_M2BatchParticlesVar;
 
-// STATIC: 0x00B2F008
 static CVar* s_M2BatchDoodadsVar;
 
-// STATIC: 0x00B2F00C
 static CVar* s_M2UseThreadsVar;
 
-// STATIC: 0x00B2F010
 static CVar* s_M2UseClipPlanesVar;
 
-// STATIC: 0x00B2F014
 static CVar* s_M2UseZFillVar;
 
-// STATIC: 0x00B2F018
 static CVar* s_M2FasterDebugVar;
 
-// STATIC: 0x00B2F01C
 static CVar* s_M2FasterVar;
 
-// STATIC: 0x00B2F020
 CVar* s_desktopGammaCvar;
 
-// STATIC: 0x00B2F024
 CVar* s_gammaCvar;
 
-// STATIC: 0x00B2F028
 static CVar* s_cvErrorFilter;
 
-// STATIC: 0x00B2F02C
 static CVar* s_cvErrorLevelMax;
 
-// STATIC: 0x00B2F030
 static CVar* s_cvErrorLevelMin;
 
-// STATIC: 0x00B2F034
 static CVar* s_cvShowErrors;
 
-// STATIC: 0x00B2F038
 static CVar* s_cvErrors;
 
-// STATIC: 0x00B2F03C
 static CVar* s_cvMouseSpeed;
 
-// STATIC: 0x00B2F04C
 static CVar* s_cvScreenshotQuality;
 
-// STATIC: 0x00B2F85C
 static CVar* s_cvScreenshotFormat;
 
-// STATIC: 0x00B2F960
 CVar* g_readContestVar;
 
-// STATIC: 0x00B2F964
 CVar* g_readScanningVar;
 
-// STATIC: 0x00B2F968
 CVar* g_readTerminationWithoutNoticeVar;
 
-// STATIC: 0x00B2F96C
 CVar* g_readEULAVar;
 
-// STATIC: 0x00B2F970
 CVar* g_readTOSVar;
 
-// STATIC: 0x00B2F974
 CVar* g_lastCharacterIndexVar;
 
-// STATIC: 0x00B2F978
 CVar* g_checkAddonVersionVar;
 
-// STATIC: 0x00B2F97C
 static CVar* s_cvMovieSubtitle;
 
-// STATIC: 0x00B2F980
 CVar* s_cvExpansionMovie;
 
-// STATIC: 0x00B2F984
 CVar* s_cvMovie;
 
-// STATIC: 0x00B2F988
 CVar* g_accountUsesTokenVar;
 
-// STATIC: 0x00B2F98C
 CVar* g_accountListVar;
 
-// STATIC: 0x00B2F990
 CVar* g_accountNameVar;
 
-// STATIC: 0x00B2F9F8
 CVar* s_cvarUIFaster;
 
-// STATIC: 0x00B2F9FC
 CVar* s_cvTextureCacheSize;
 
-// STATIC: 0x00B2FA00
 CVar* s_cvTextureFilteringMode;
 
-// STATIC: 0x00B2FA04
 static CVar* s_cvAsyncThreadSleep;
 
-// STATIC: 0x00B2FA08
 static CVar* s_cvAsyncHandlerTimeout;
 
-// STATIC: 0x00C5DE88
 char s_localeCode[5];
 
-// VERIFY: 1c2781fc auto
-// OFFSET: 0x004015E0
 static bool MouseSpeedCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     OsInputSetMouseSpeed(SStrToFloat(value));
     return true;
 }
 
-// VERIFY: e32e19ff auto
-// OFFSET: 0x00401600
 static bool ErrorDisplayCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     int32_t enable = SStrToInt(value);
 
@@ -2334,8 +2134,6 @@ static bool ErrorDisplayCallback(CVar* var, const char* oldValue, const char* va
     return true;
 }
 
-// VERIFY: 0b7415e2 auto
-// OFFSET: 0x00401650
 static bool ErrorDisplayShowCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     int32_t show = SStrToInt(value);
 
@@ -2352,8 +2150,6 @@ static bool ErrorDisplayShowCallback(CVar* var, const char* oldValue, const char
     return true;
 }
 
-// VERIFY: c4aceae3 auto
-// OFFSET: 0x004016A0
 static void DisplayErrorLevelStatus() {
     uint32_t minLevel = SysMsgGetMinDisplayLevel();
     uint32_t maxLevel = SysMsgGetMaxDisplayLevel();
@@ -2410,8 +2206,6 @@ static void DisplayErrorLevelStatus() {
     ConsoleWrite(status, DEFAULT_COLOR);
 }
 
-// VERIFY: 1760105a manual
-// OFFSET: 0x004017C0
 static bool ErrorDisplayMinLevelCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t level = SStrToInt(value);
 
@@ -2426,8 +2220,6 @@ static bool ErrorDisplayMinLevelCallback(CVar* var, const char* oldValue, const 
     return true;
 }
 
-// VERIFY: 25f454eb manual
-// OFFSET: 0x00401800
 static bool ErrorDisplayMaxLevelCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t level = SStrToInt(value);
 
@@ -2442,8 +2234,6 @@ static bool ErrorDisplayMaxLevelCallback(CVar* var, const char* oldValue, const 
     return true;
 }
 
-// VERIFY: 63bbf850 manual
-// OFFSET: 0x00401840
 static void PrintFilterMask() {
     uint32_t filter = SysMsgGetFilter();
 
@@ -2464,8 +2254,6 @@ static void PrintFilterMask() {
     ConsolePrintf("Now filtering: %s", names);
 }
 
-// VERIFY: d8b73485 manual
-// OFFSET: 0x004018D0
 static int32_t ErrorDisplaySetFilter(const char* filter) {
     int32_t except = 0;
     uint32_t mask = 0;
@@ -2515,8 +2303,6 @@ static int32_t ErrorDisplaySetFilter(const char* filter) {
     return 1;
 }
 
-// VERIFY: 911d9ddb auto
-// OFFSET: 0x00401A10
 static bool ErrorDisplayFilterCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (!ErrorDisplaySetFilter(value)) {
         return false;
@@ -2527,8 +2313,6 @@ static bool ErrorDisplayFilterCallback(CVar* var, const char* oldValue, const ch
     return true;
 }
 
-// VERIFY: 66dde7ed auto
-// OFFSET: 0x00401A30
 static bool GammaCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     float gamma = SStrToFloat(value);
 
@@ -2545,8 +2329,6 @@ static bool GammaCallback(CVar* var, const char* oldValue, const char* value, vo
     return true;
 }
 
-// VERIFY: 134f8295 manual
-// OFFSET: 0x00401A80
 static bool DesktopGammaCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     // WoWFix335 windowed-mode-gamma-fix: desktopGamma ignored, original applies the desktop ramp when set
     SStrToInt(value);
@@ -2562,22 +2344,16 @@ static bool DesktopGammaCallback(CVar* var, const char* oldValue, const char* va
     return true;
 }
 
-// VERIFY: d329ddc4 auto
-// OFFSET: 0x00401B20
 static bool ScreenshotFormatCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     ScrnSetScreenshotFormat(value);
     return true;
 }
 
-// VERIFY: bcaf1dde auto
-// OFFSET: 0x00401B40
 static bool ScreenshotQualityCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     ScrnSetScreenshotQuality(SStrToInt(value));
     return true;
 }
 
-// VERIFY: 85990911 auto
-// OFFSET: 0x00402100
 static uint32_t GetM2FasterModifierMask(int32_t faster, int32_t debug) {
     uint32_t mask = CM2Cache::CACHE_FLAGS::CACHE_NONE;
 
@@ -2619,8 +2395,6 @@ static uint32_t GetM2FasterModifierMask(int32_t faster, int32_t debug) {
     }
 }
 
-// VERIFY: c044ca58 auto
-// OFFSET: 0x004021C0
 static bool M2FasterChanged(CVar* var, const char* oldValue, const char* value, void* arg) {
     int32_t faster = SStrToInt(value);
 
@@ -2633,16 +2407,12 @@ static bool M2FasterChanged(CVar* var, const char* oldValue, const char* value, 
     return true;
 }
 
-// VERIFY: 7763bcf0 auto
-// OFFSET: 0x00402210
 static bool M2DebugFasterChanged(CVar* var, const char* oldValue, const char* value, void* arg) {
     int32_t faster = s_M2FasterVar ? s_M2FasterVar->m_intValue : 0;
     M2SetGlobalOptFlags(GetM2FasterModifierMask(faster, SStrToInt(value)));
     return true;
 }
 
-// VERIFY: e0971ab1 auto
-// OFFSET: 0x00402250
 bool UIFasterCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t faster = SStrToInt(value);
 
@@ -2686,8 +2456,6 @@ bool ProcessAffinityMaskCallback(CVar* var, const char* oldValue, const char* va
     return true;
 }
 
-// VERIFY: 46b0bbdc auto
-// OFFSET: 0x00402320
 bool TextureCacheSizeCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     int32_t size = SStrToInt(value) << 20;
     int32_t maxSize = TextureCacheGetMaxSize();
@@ -2706,8 +2474,6 @@ bool TextureCacheSizeCallback(CVar* var, const char* oldValue, const char* value
     return true;
 }
 
-// VERIFY: d4af3a76 manual
-// OFFSET: 0x00402410
 static bool BatchDoodadsCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t enable = SStrToInt(value);
     uint32_t flags = M2GetCacheFlags();
@@ -2723,8 +2489,6 @@ static bool BatchDoodadsCallback(CVar* var, const char* oldValue, const char* va
     return true;
 }
 
-// VERIFY: 1553be3a manual
-// OFFSET: 0x00402470
 static bool BatchParticlesCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t enable = SStrToInt(value);
     uint32_t flags = M2GetCacheFlags();
@@ -2740,8 +2504,6 @@ static bool BatchParticlesCallback(CVar* var, const char* oldValue, const char* 
     return true;
 }
 
-// VERIFY: 5cbd54c5 manual
-// OFFSET: 0x004024D0
 static bool ForceAdditiveParticleSortCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t enable = SStrToInt(value);
     uint32_t flags = M2GetCacheFlags();
@@ -2757,20 +2519,14 @@ static bool ForceAdditiveParticleSortCallback(CVar* var, const char* oldValue, c
     return true;
 }
 
-// VERIFY: 138a79f8 auto
-// OFFSET: 0x00402670
 static bool AsyncFileReadThreadSleepCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     return static_cast<uint32_t>(SStrToInt(value)) <= 100;
 }
 
-// VERIFY: 7d364ca0 auto
-// OFFSET: 0x00402690
 static bool AsyncFileReadHandlerTimeoutCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     return static_cast<uint32_t>(SStrToInt(value) - 20) <= 230;
 }
 
-// VERIFY: aabf0f07 manual
-// OFFSET: 0x00403200
 bool TimingMethodCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t method = atol(value);
 
@@ -2797,16 +2553,12 @@ bool TimingMethodCallback(CVar* var, const char* oldValue, const char* value, vo
     return true;
 }
 
-// VERIFY: c28b9e2a auto
-// OFFSET: 0x00403320
 bool LocaleCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     SStrCopy(s_localeCode, value, sizeof(s_localeCode));
 
     return true;
 }
 
-// VERIFY: 9951b118 manual
-// OFFSET: 0x00401B60
 void ClientRegisterConsoleCommands() {
     ConsoleCommandRegister("reloadUI", CCommand_ReloadUI, CATEGORY_GRAPHICS, nullptr);
     ConsoleCommandRegister("perf", CCommand_Perf, CATEGORY_DEBUG, nullptr);
@@ -2856,16 +2608,12 @@ void ClientRegisterConsoleCommands() {
     CVar::Register("accounttype", "Account Type", CVAR_FLAGS::CVAR_NONE, "", nullptr, CATEGORY_GAME, false, nullptr, false);
 }
 
-// VERIFY: dd31cf34 auto
-// OFFSET: 0x004026B0
 void AsyncFileReadRegisterCVars() {
     s_cvAsyncThreadSleep = CVar::Register("asyncThreadSleep", "Engine option: Async read thread sleep", CVAR_FLAGS::CVAR_ARCHIVE, "0", AsyncFileReadThreadSleepCallback, CATEGORY_DEBUG, false, nullptr, false);
     s_cvAsyncHandlerTimeout = CVar::Register("asyncHandlerTimeout", "Engine option: Async read main thread timeout", CVAR_FLAGS::CVAR_ARCHIVE, "100", AsyncFileReadHandlerTimeoutCallback, CATEGORY_DEBUG, false, nullptr, false);
     AsyncFileReadInitialize(s_cvAsyncThreadSleep->m_intValue, s_cvAsyncHandlerTimeout->m_intValue);
 }
 
-// VERIFY: 8ac33977 auto
-// OFFSET: 0x00402760
 uint32_t GetM2CvarFlags() {
     s_M2UseZFillVar = CVar::Register("M2UseZFill", "z-fill transparent objects", CVAR_FLAGS::CVAR_NONE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     s_M2UseClipPlanesVar = CVar::Register("M2UseClipPlanes", "use clip planes for sorting transparent objects", CVAR_FLAGS::CVAR_NONE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
@@ -2901,22 +2649,16 @@ uint32_t GetM2CvarFlags() {
     return flags | CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS;
 }
 
-// VERIFY: 803d6cc2 auto
-// OFFSET: 0x00401B00
 int32_t CCommand_ReloadUI(const char* command, const char* arguments) {
     CGlueMgr::m_reload = 1;
     CGGameUI::Reload();
     return 1;
 }
 
-// VERIFY: d6492c90 auto
-// OFFSET: 0x008C8DE0
 int32_t CCommand_Perf(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: c68202b2 auto
-// OFFSET: 0x004032A0
 int32_t CCommand_TimingInfo(const char* command, const char* arguments) {
     int32_t desired = CVar::LookupRegistered("timingMethod")->m_intValue;
     OsTimeManager::TimingMethod selected = OsTimeGetTimingMethod();

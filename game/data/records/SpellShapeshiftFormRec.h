@@ -33,15 +33,15 @@ enum SPELL_SHAPESHIFT_FORM_FLAGS : int32_t {
 
 class SpellShapeshiftFormRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_bonusActionBar;
-    /* 0008 */ const char* m_name_lang;
-    /* 000C */ int32_t m_flags; // SPELL_SHAPESHIFT_FORM_FLAGS
-    /* 0010 */ int32_t m_creatureType;
-    /* 0014 */ int32_t m_attackIconID;
-    /* 0018 */ int32_t m_combatRoundTime;
-    /* 001C */ int32_t m_creatureDisplayID [NUM_SHAPESHIFT_DISPLAY_IDS];
-    /* 002C */ int32_t m_presetSpellID [NUM_SHAPESHIFT_PRESET_SPELLS];
+    int32_t m_ID;
+    int32_t m_bonusActionBar;
+    const char* m_name_lang;
+    int32_t m_flags; // SPELL_SHAPESHIFT_FORM_FLAGS
+    int32_t m_creatureType;
+    int32_t m_attackIconID;
+    int32_t m_combatRoundTime;
+    int32_t m_creatureDisplayID [NUM_SHAPESHIFT_DISPLAY_IDS];
+    int32_t m_presetSpellID [NUM_SHAPESHIFT_PRESET_SPELLS];
 
     SpellShapeshiftFormRec();
     ~SpellShapeshiftFormRec();

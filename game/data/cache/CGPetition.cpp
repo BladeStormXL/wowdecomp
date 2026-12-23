@@ -2,8 +2,6 @@
 #include "engine/base/CDataStore.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: f4e45cbe manual
-// OFFSET: 0x00599FD0
 CGPetition::CGPetition() {
     this->m_id = 0;
     this->m_ownerGuid = WOWGUID();
@@ -29,8 +27,6 @@ CGPetition::CGPetition() {
     this->m_staticType = STATIC_TYPE_GUILD;
 }
 
-// VERIFY: ac373b5d auto
-// OFFSET: 0x00668600
 CGPetition& CGPetition::operator=(const CGPetition& source) {
     this->m_id = source.m_id;
     this->m_ownerGuid = source.m_ownerGuid;
@@ -58,8 +54,6 @@ CGPetition& CGPetition::operator=(const CGPetition& source) {
     return *this;
 }
 
-// VERIFY: a4660661 auto
-// OFFSET: 0x0098CF70
 void CGPetition::Pack(CDataStore* msg) {
     msg->Put(static_cast<uint32_t>(this->m_id));
     msg->Put(this->m_ownerGuid.m_guid);
@@ -85,8 +79,6 @@ void CGPetition::Pack(CDataStore* msg) {
     msg->Put(this->m_staticType);
 }
 
-// VERIFY: 114de37f auto
-// OFFSET: 0x0098D090
 void CGPetition::Unpack(CDataStore* msg) {
     msg->Get(reinterpret_cast<uint32_t&>(this->m_id));
     msg->Get(this->m_ownerGuid.m_guid);

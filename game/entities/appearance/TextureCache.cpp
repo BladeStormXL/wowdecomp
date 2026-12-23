@@ -12,43 +12,35 @@
 
 class CACHEENTRY : public TSHashObject<CACHEENTRY, HASHKEY_NONE> {
     public:
-    /* 0018 */ CAsyncObject* m_asyncObject;
-    /* 001C */ TCTEXTUREINFO m_info;
-    /* 0024 */ char m_fileName [128];
-    /* 00A4 */ int32_t m_refCount;
-    /* 00A8 */ uint32_t m_memHandle;
-    /* 00AC */ BLPHeader* m_data;
-    /* 00B0 */ uint32_t m_size : 20;
-    /* 00B0 */ uint32_t m_loadFailed : 1;
-    /* 00B0 */ uint32_t m_unused : 11;
+    CAsyncObject* m_asyncObject;
+    TCTEXTUREINFO m_info;
+    char m_fileName [128];
+    int32_t m_refCount;
+    uint32_t m_memHandle;
+    BLPHeader* m_data;
+    uint32_t m_size : 20;
+    uint32_t m_loadFailed : 1;
+    uint32_t m_unused : 11;
 
     CACHEENTRY();
     ~CACHEENTRY();
     int32_t LoadTexture();
 };
 
-// STATIC: 0x00B6BA48
 static HASHKEY_NONE s_cacheKey;
 
-// STATIC: 0x00B6BA4C
 static uint32_t* s_entryHeap;
 
-// STATIC: 0x00B6BA50
 static int32_t s_loadCount;
 
-// STATIC: 0x00B6BA54
 static TSHashTable<CACHEENTRY, HASHKEY_NONE> s_cacheTable;
 
-// VERIFY: dead4cbd manual
-// OFFSET: 0x004F2B40
 static void FreeRequest(CAsyncObject* object) {
     void* buffer = object->buffer;
     AsyncFileReadDestroyObject(object);
     SMemFree(buffer, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: d664e324 manual
-// OFFSET: 0x004F2B70
 static void LoadSuccessCallback(void* param) {
     CACHEENTRY* entry = static_cast<CACHEENTRY*>(param);
 
@@ -64,8 +56,6 @@ static void LoadSuccessCallback(void* param) {
     entry->m_info.mipCount = TextureCalcMipCount(entry->m_info.width, entry->m_info.height);
 }
 
-// VERIFY: ca8c7168 manual
-// OFFSET: 0x004F2BE0
 int32_t CACHEENTRY::LoadTexture() {
     SFileImpl* file = nullptr;
 
@@ -97,8 +87,6 @@ int32_t CACHEENTRY::LoadTexture() {
     return 1;
 }
 
-// VERIFY: 70cae207 manual
-// OFFSET: 0x004F2CE0
 HTEXTURECACHE TextureCacheCopyTexture(HTEXTURECACHE handle) {
     CACHEENTRY* entry = handle;
 
@@ -109,8 +97,6 @@ HTEXTURECACHE TextureCacheCopyTexture(HTEXTURECACHE handle) {
     return entry;
 }
 
-// VERIFY: 7bec2c4f manual
-// OFFSET: 0x004F2D00
 void* TextureCacheGetMip(HTEXTURECACHE handle, uint32_t mipLevel) {
     CACHEENTRY* entry = handle;
 
@@ -121,8 +107,6 @@ void* TextureCacheGetMip(HTEXTURECACHE handle, uint32_t mipLevel) {
     return reinterpret_cast<uint8_t*>(entry->m_data) + entry->m_data->mipOffsets[mipLevel];
 }
 
-// VERIFY: 0bb1b277 manual
-// OFFSET: 0x004F2D40
 BlpPalPixel* TextureCacheGetPal(HTEXTURECACHE handle) {
     CACHEENTRY* entry = handle;
 
@@ -133,22 +117,16 @@ BlpPalPixel* TextureCacheGetPal(HTEXTURECACHE handle) {
     return entry->m_data->m_extended.m_palette;
 }
 
-// VERIFY: 8b89ff06 manual
-// OFFSET: 0x004F2D80
 int32_t TextureCacheHasMips(HTEXTURECACHE handle) {
     CACHEENTRY* entry = handle;
 
     return entry && entry->m_data && !entry->m_loadFailed;
 }
 
-// VERIFY: 195da797 auto
-// OFFSET: 0x004F2DB0
 void TextureCacheResetLoadCount() {
     s_loadCount = 0;
 }
 
-// VERIFY: c060d573 auto
-// OFFSET: 0x004F2DC0
 void TextureCacheComputeLoadProgress(HTEXTURECACHE handle, int64_t& local, int64_t& total) {
     CACHEENTRY* entry = handle;
 
@@ -168,8 +146,6 @@ void TextureCacheComputeLoadProgress(HTEXTURECACHE handle, int64_t& local, int64
     }
 }
 
-// VERIFY: 89bf2f8e manual
-// OFFSET: 0x004F2E20
 void TextureCacheDestroy() {
 #if defined(WOWDECOMP_ASSERTIONS)
     const CACHEENTRY* entry = s_cacheTable.m_fulllist.Head();
@@ -180,8 +156,6 @@ void TextureCacheDestroy() {
     s_entryHeap = nullptr;
 }
 
-// VERIFY: 65c3dd55 auto
-// OFFSET: 0x004F2E50
 int32_t TextureCacheGetInfo(HTEXTURECACHE handle, TCTEXTUREINFO& info, BOOL wait) {
     CACHEENTRY* entry = handle;
 
@@ -219,8 +193,6 @@ int32_t TextureCacheGetInfo(HTEXTURECACHE handle, TCTEXTUREINFO& info, BOOL wait
     return 1;
 }
 
-// VERIFY: 3bb1eceb manual
-// OFFSET: 0x004F2EF0
 CACHEENTRY::~CACHEENTRY() {
     int32_t freeData = 1;
 
@@ -238,8 +210,6 @@ CACHEENTRY::~CACHEENTRY() {
     this->m_fileName[0] = '\0';
 }
 
-// VERIFY: 26c07029 manual
-// OFFSET: 0x004F2F60
 CACHEENTRY::CACHEENTRY() {
     this->m_info.mipCount = 0;
     this->m_info.opaque = 1;
@@ -255,8 +225,6 @@ CACHEENTRY::CACHEENTRY() {
     this->m_data = nullptr;
 }
 
-// VERIFY: 5cf66dc0 manual
-// OFFSET: 0x004F3110
 static CACHEENTRY* TextureCacheAllocEntry() {
     if (!s_entryHeap) {
         s_entryHeap = new (__FILE__, __LINE__) uint32_t(ObjectAllocAddHeap(sizeof(CACHEENTRY), 1024, "TCACHEENTRY", true));
@@ -276,8 +244,6 @@ static CACHEENTRY* TextureCacheAllocEntry() {
     return entry;
 }
 
-// VERIFY: 52f7899b auto
-// OFFSET: 0x004F31A0
 void TextureCacheDestroyTexture(HTEXTURECACHE handle) {
     CACHEENTRY* entry = handle;
 
@@ -293,8 +259,6 @@ void TextureCacheDestroyTexture(HTEXTURECACHE handle) {
     }
 }
 
-// VERIFY: 1e1d17fd auto
-// OFFSET: 0x004F3930
 HTEXTURECACHE TextureCacheCreateTexture(const char* fileName) {
     uint32_t hashval = SStrHash(fileName, 0, 0);
     CACHEENTRY* entry = s_cacheTable.Ptr(hashval, s_cacheKey);

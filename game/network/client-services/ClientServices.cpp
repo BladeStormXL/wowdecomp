@@ -40,7 +40,6 @@
 #include "GameVersion.h"
 #include "game/extensions/Tables.h"
 
-// STATIC: 0x00AD91F0
 static const char* s_errorTokens[] = {
     "RESPONSE_SUCCESS",
     "RESPONSE_FAILURE",
@@ -148,51 +147,34 @@ static const char* s_errorTokens[] = {
     "CHAR_NAME_DECLENSION_DOESNT_MATCH_BASE_NAME",
 };
 
-// STATIC: 0x00C79620
 char ClientServices::s_accountName[1280];
 
-// STATIC: 0x00C79B98
 REALM_INFO ClientServices::m_selectRealmInfo;
 
-// STATIC: 0x00C79CE0
 ClientConnection* g_clientConnection;
 
-// STATIC: 0x00C79CE4
 ClientServices* ClientServices::m_instance;
 
-// STATIC: 0x00C79CE8
 bool ClientServices::s_newLogin;
 
-// STATIC: 0x00C79CE9
 bool ClientServices::m_selectRealmInfoValid;
 
-// STATIC: 0x00C79CEC
 Login* ClientServices::s_loginObj;
 
-// STATIC: 0x00C79E98
 static char s_statusText[256];
 
-// STATIC: 0x00C79CF0
 RealmResponse* ClientServices::s_clientRealmResponse;
 
-// STATIC: 0x00C79CF4
 ClientConnection* ClientServices::s_currentConnection;
 
-// STATIC: 0x00C79D10
 CHARACTER_INFO ClientServices::s_characterInfo;
 
-// STATIC: 0x00C79B20
 static CLIENTCDKEY s_cdKey;
 
-// STATIC: 0x00C79CEA
 static bool s_cdKeyLoaded;
 
-// VERIFY: a1007b9c auto
-// STATIC: 0x00AD93C0
 static const char* s_processorVendors[] = { "Unknown", "intel", "AMD", "PPC" };
 
-// VERIFY: a1007b9c auto
-// OFFSET: 0x006B02C0
 static void LogConnectionStatus(WOWCS_OPS op, int32_t errorCode, int32_t initiating, int32_t result) {
     char opText[32];
     char errorText[32];
@@ -400,8 +382,6 @@ static void LogConnectionStatus(WOWCS_OPS op, int32_t errorCode, int32_t initiat
     }
 }
 
-// VERIFY: 9e19522f manual
-// OFFSET: 0x006B0250
 ClientConnection::ClientConnection(RealmResponse* realmResponse) : RealmConnection(realmResponse) {
     this->m_connected = 0;
     this->m_characterLoggedIn = 0;
@@ -419,8 +399,6 @@ ClientConnection::ClientConnection(RealmResponse* realmResponse) : RealmConnecti
 ClientConnection::~ClientConnection() {
 }
 
-// VERIFY: b1444fa0 auto
-// OFFSET: 0x006B0190
 void ClientServices::LoadCDKey() {
     memset(&s_cdKey, 0, sizeof(s_cdKey));
 
@@ -446,7 +424,6 @@ void ClientServices::LoadCDKey() {
     SFile::CloseArchive(archive);
 }
 
-// OFFSET: 0x006B0850
 void ClientConnection::Cleanup() {
     if (this->m_cleanup) {
         this->m_cleanup();
@@ -454,66 +431,50 @@ void ClientConnection::Cleanup() {
     }
 }
 
-// VERIFY: e82e7a7e auto
-// OFFSET: 0x006B0870
 void ClientConnection::AccountLogin(const char* name, const char* password, int32_t region, int32_t locale) {
-    STORM_ASSERT_FATAL(this->m_statusComplete == 1); // 3.0: "m_statusComplete == 1"
-    STORM_ASSERT_FATAL(name); // 3.0: "name"
-    STORM_ASSERT_FATAL(password); // 3.0: "password"
+    STORM_ASSERT_FATAL(this->m_statusComplete == 1);
+    STORM_ASSERT_FATAL(name);
+    STORM_ASSERT_FATAL(password);
 
     this->Initiate(COP_AUTHENTICATE, CSTATUS_AUTHENTICATING, nullptr);
 }
 
-// VERIFY: 2a92ccc9 auto
-// OFFSET: 0x006B0940
 void ClientConnection::Disconnect() {
     this->NetClient::Disconnect();
     this->m_connected = 0;
     WardenClient_Destroy();
 }
 
-// VERIFY: ddc9b4a6 manual
-// OFFSET: 0x006B0970
 ClientConnection* ClientServices::Connection() {
-    STORM_ASSERT_FATAL(ClientServices::s_currentConnection); // 3.0: "s_currentConnection"
+    STORM_ASSERT_FATAL(ClientServices::s_currentConnection);
 
     return ClientServices::s_currentConnection;
 }
 
-// VERIFY: d41ee95d auto
-// OFFSET: 0x006B0990
 Login* ClientServices::LoginConnection() {
     return ClientServices::s_loginObj;
 }
 
-// VERIFY: 409cba3b auto
-// OFFSET: 0x006B0B50
 void ClientServices::Send2(CDataStore* msg) {
-    STORM_ASSERT_FATAL(ClientServices::s_currentConnection); // 3.0: "s_currentConnection"
+    STORM_ASSERT_FATAL(ClientServices::s_currentConnection);
 
     ClientServices::s_currentConnection->Send(msg);
 }
 
-// VERIFY: 8de1eeef auto
-// OFFSET: 0x006B0B80
 void ClientServices::SetMessageHandler(NETMESSAGE msgId, MESSAGE_HANDLER handler, void* param) {
-    STORM_ASSERT_FATAL(handler); // 3.0: "handler"
+    STORM_ASSERT_FATAL(handler);
 
-    STORM_ASSERT_FATAL(ClientServices::s_currentConnection); // 3.0: "s_currentConnection"
+    STORM_ASSERT_FATAL(ClientServices::s_currentConnection);
 
     ClientServices::s_currentConnection->SetMessageHandler(msgId, handler, param);
 }
 
-// VERIFY: 71af073c auto
-// OFFSET: 0x006B0BC0
 void ClientServices::ClearMessageHandler(NETMESSAGE msgId) {
-    STORM_ASSERT_FATAL(ClientServices::s_currentConnection); // 3.0: "s_currentConnection"
+    STORM_ASSERT_FATAL(ClientServices::s_currentConnection);
 
     ClientServices::s_currentConnection->ResetHandler(msgId);
 }
 
-// VERIFY: 40900e3f auto
-// OFFSET: 0x006B0DC0
 const char* ClientServices::GetSelectedRealmName() {
     if (!ClientServices::s_realmNameVar) {
         ClientServices::s_realmNameVar = CVar::Register("realmName", "Last realm connected to", CVAR_FLAGS::CVAR_NONE, "", nullptr, CATEGORY_NET, false, nullptr, false);
@@ -522,34 +483,24 @@ const char* ClientServices::GetSelectedRealmName() {
     return ClientServices::s_realmNameVar->m_stringValue.m_str;
 }
 
-// VERIFY: efa85be0 auto
-// OFFSET: 0x006B0DF0
 const char* ClientServices::GetServerAlertURL() {
-    STORM_ASSERT_FATAL(ClientServices::s_ServerAlertVar); // 3.0: "s_ServerAlertVar"
+    STORM_ASSERT_FATAL(ClientServices::s_ServerAlertVar);
 
     return ClientServices::s_ServerAlertVar->m_stringValue.m_str;
 }
 
-// VERIFY: 1607691e auto
-// OFFSET: 0x006B0ED0
 REALM_INFO* ClientServices::GetSelectedRealm() {
     return ClientServices::m_selectRealmInfoValid ? &ClientServices::m_selectRealmInfo : nullptr;
 }
 
-// VERIFY: f41bbd12 auto
-// OFFSET: 0x006B1200
 void ClientConnection::Cancel(int32_t errorCode) {
     this->Complete(0, errorCode);
 }
 
-// VERIFY: 625995e6 auto
-// OFFSET: 0x006B0EE0
 void ClientServices::FileData(const uint8_t* data, uint32_t size) {
     CGlueMgr::DownloadFeed(data, size);
 }
 
-// VERIFY: 74020b91 auto
-// OFFSET: 0x006B0F40
 const char* ClientServices::GetErrorToken(int32_t errorCode) {
     if (static_cast<uint32_t>(errorCode - 1) > 0x66) {
         return "";
@@ -558,20 +509,14 @@ const char* ClientServices::GetErrorToken(int32_t errorCode) {
     return s_errorTokens[errorCode];
 }
 
-// VERIFY: c031479f auto
-// OFFSET: 0x006B0F90
 int32_t ClientServices::CharacterValidateName(const char* name) {
     return static_cast<int32_t>(ValidateCharacterNameConst(s_locale, name, true, true, true, true, 0)) + CHAR_NAME_SUCCESS;
 }
 
-// VERIFY: ca1062a6 auto
-// OFFSET: 0x006B0FC0
 int32_t ClientServices::CharacterValidateDeclension(const char* name, const char* declension) {
     return static_cast<int32_t>(ValidateCharacterNameDeclension(s_locale, name, declension)) + CHAR_NAME_SUCCESS;
 }
 
-// VERIFY: ae977242 manual
-// OFFSET: 0x006B1100
 int32_t ClientConnection::PollStatus(WOWCS_OPS& op, const char** text, int32_t& result, int32_t& errorCode) {
     op = this->m_statusOp;
     errorCode = this->m_errorCode;
@@ -600,8 +545,6 @@ int32_t ClientConnection::PollStatus(WOWCS_OPS& op, const char** text, int32_t& 
     return this->m_statusComplete;
 }
 
-// VERIFY: 5b8bbe2b manual
-// OFFSET: 0x006B1BB0
 void ClientServices::Destroy() {
     ClientServices::m_selectRealmInfoValid = false;
 
@@ -636,28 +579,22 @@ void ClientServices::Destroy() {
     }
 }
 
-// VERIFY: fa6032ac auto
-// OFFSET: 0x006B21F0
 void ClientConnection::CharacterForceLogout() {
     this->CharacterLogout(false, true);
 }
 
-// VERIFY: 0e65977c manual
-// OFFSET: 0x006B2200
 void ClientServices::Initialize() {
     if (!g_clientConnection) {
         ClientServices::s_clientRealmResponse = new (__FILE__, __LINE__) ClientRealmResponseAdapter();
         g_clientConnection = new (__FILE__, __LINE__) ClientConnection(ClientServices::s_clientRealmResponse);
 
-        STORM_ASSERT_FATAL(g_clientConnection); // 3.0: "g_clientConnection"
+        STORM_ASSERT_FATAL(g_clientConnection);
     }
 
     ClientServices::s_currentConnection = g_clientConnection;
     ConsoleCommandRegister("logout", ConsoleCommand_Logout, CATEGORY_DEFAULT, nullptr);
 }
 
-// VERIFY: 8f39a885 manual
-// OFFSET: 0x006B22A0
 int32_t SendBugOpcode(uint32_t suggestion, const char* text) {
     if (!text || !*text) {
         return 0;
@@ -801,8 +738,6 @@ int32_t SendBugOpcode(uint32_t suggestion, const char* text) {
     return 1;
 }
 
-// VERIFY: 619198b6 manual
-// OFFSET: 0x006B2A90
 void ClientServices::Logon(const char* username, const char* password) {
     if (ClientServices::s_newLogin) {
         if (ClientServices::s_loginObj) {
@@ -871,11 +806,8 @@ void ClientServices::Logon(const char* username, const char* password) {
     ClientServices::s_loginObj->Logon(realmList, portal);
 }
 
-// STATIC: 0x00C79B40
 static char s_clientStamp[88];
 
-// VERIFY: 7f19facb manual
-// OFFSET: 0x006B1C70
 char* ClientServices::GetClientStamp() {
     const char* account = ClientServices::s_accountName[0] ? ClientServices::s_accountName : nullptr;
     REALM_INFO* realm = ClientServices::m_selectRealmInfoValid ? &ClientServices::m_selectRealmInfo : nullptr;
@@ -920,8 +852,6 @@ char* ClientServices::GetClientStamp() {
     return s_clientStamp;
 }
 
-// VERIFY: 9a7893f1 auto
-// OFFSET: 0x006B1E00
 void ClientServices::LoginServerStatus(LOGIN_STATE state, LOGIN_RESULT result, const char* addressString, const char* stateString, const char* resultString, uint16_t flags) {
     CGlueMgr::SetLoginStateAndResult(state, result, addressString, stateString, resultString, flags);
 
@@ -935,7 +865,7 @@ void ClientServices::LoginServerStatus(LOGIN_STATE state, LOGIN_RESULT result, c
     memcpy(loginData.m_sessionKey, ClientServices::s_loginObj->m_sessionKey, sizeof(loginData.m_sessionKey));
     loginData.m_loginServerType = ClientServices::s_loginObj->GetLoginServerType();
 
-    STORM_ASSERT_FATAL(ClientServices::s_currentConnection); // 3.0: "s_currentConnection"
+    STORM_ASSERT_FATAL(ClientServices::s_currentConnection);
 
     ClientServices::s_currentConnection->SetLoginData(&loginData);
     SStrCopy(ClientServices::s_accountName, loginData.m_account, sizeof(ClientServices::s_accountName));
@@ -944,22 +874,17 @@ void ClientServices::LoginServerStatus(LOGIN_STATE state, LOGIN_RESULT result, c
     CVar::DeleteAccountCVars();
 }
 
-// INLINED
 inline void CommandManager::InternalSend(CDataStore* msg) {
     STORM_ASSERT(this->m_rc);
     this->m_rc->Send(msg);
 }
 
-// VERIFY: c43cea73 manual
-// OFFSET: 0x00406F40
 void ClientServices::SendPacket(CDataStore* msg) {
     StaticSingleton<CommandManager>::Instance()->InternalSend(msg);
 }
 
-// VERIFY: 89403ad4 manual
-// OFFSET: 0x004D9FE0
 LOGIN_SERVER_TYPE ClientServices::GetLoginServerType() {
-    STORM_ASSERT_RECOVERABLE(ClientServices::LoginConnection()); // 12213: "LoginConnection()"
+    STORM_ASSERT_RECOVERABLE(ClientServices::LoginConnection());
 
     if (!ClientServices::LoginConnection()) {
         return LOGIN_SERVER_TYPE_GRUNT;
@@ -968,8 +893,6 @@ LOGIN_SERVER_TYPE ClientServices::GetLoginServerType() {
     return ClientServices::LoginConnection()->GetLoginServerType();
 }
 
-// VERIFY: b4926eb8 manual
-// OFFSET: 0x004DA280
 LoginResponse* ClientServices::CreateLoginResponse() {
     if (!ClientServices::m_instance) {
         ClientServices::m_instance = new (__FILE__, __LINE__) ClientServices;
@@ -978,8 +901,6 @@ LoginResponse* ClientServices::CreateLoginResponse() {
     return ClientServices::m_instance;
 }
 
-// VERIFY: ba3ec0a7 auto
-// OFFSET: 0x006B0810
 void ClientConnection::Initiate(WOWCS_OPS op, int32_t errorCode, void (*cleanup)()) {
     this->m_cleanup = cleanup;
     this->m_statusOp = op;
@@ -988,8 +909,6 @@ void ClientConnection::Initiate(WOWCS_OPS op, int32_t errorCode, void (*cleanup)
     LogConnectionStatus(op, errorCode, 1, 0);
 }
 
-// VERIFY: 32558787 auto
-// OFFSET: 0x006B0E10
 void ClientServices::GetRealmList() {
     ClientConnection* connection = ClientServices::s_currentConnection;
 
@@ -1006,8 +925,6 @@ void ClientServices::GetRealmList() {
     }
 }
 
-// VERIFY: c726c41b auto
-// OFFSET: 0x006B10B0
 void ClientConnection::Complete(int32_t result, int32_t errorCode) {
     this->Cleanup();
 
@@ -1017,8 +934,6 @@ void ClientConnection::Complete(int32_t result, int32_t errorCode) {
     LogConnectionStatus(this->m_statusOp, errorCode, 0, result);
 }
 
-// VERIFY: aafb3f47 auto
-// OFFSET: 0x006B2F20
 bool ClientServices::GetCdKeys(Grunt::CdKey& cdKey) {
     if (!s_cdKeyLoaded) {
         return false;
@@ -1031,10 +946,8 @@ bool ClientServices::GetCdKeys(Grunt::CdKey& cdKey) {
     return true;
 }
 
-// VERIFY: 2d0bcb86 manual
-// OFFSET: 0x006B2F60
 void ClientServices::RealmEnumCallback(uint32_t result) {
-    STORM_ASSERT_FATAL(ClientServices::s_currentConnection); // 3.0: "s_currentConnection"
+    STORM_ASSERT_FATAL(ClientServices::s_currentConnection);
 
     if (result == 1) {
         ClientServices::s_currentConnection->Complete(0, AUTH_SESSION_EXPIRED);
@@ -1069,8 +982,6 @@ void ClientServices::RealmEnumCallback(uint32_t result) {
     }
 }
 
-// VERIFY: a4f8699b auto
-// OFFSET: 0x006B1260
 int32_t ClientConnection::HandleConnect() {
     this->Complete(1, RESPONSE_CONNECTED);
     this->m_connected = 1;
@@ -1079,8 +990,6 @@ int32_t ClientConnection::HandleConnect() {
     return this->NetClient::HandleConnect();
 }
 
-// VERIFY: cd1a7c20 auto
-// OFFSET: 0x006B12D0
 int32_t ClientConnection::HandleDisconnect() {
     this->Cleanup();
 
@@ -1092,8 +1001,6 @@ int32_t ClientConnection::HandleDisconnect() {
     return this->NetClient::HandleDisconnect();
 }
 
-// VERIFY: c357ca6f auto
-// OFFSET: 0x006B1320
 int32_t ClientConnection::HandleCantConnect() {
     this->Complete(0, RESPONSE_FAILED_TO_CONNECT);
     this->m_connected = 0;
@@ -1102,10 +1009,8 @@ int32_t ClientConnection::HandleCantConnect() {
     return this->NetClient::HandleCantConnect();
 }
 
-// VERIFY: e3e4369c manual
-// OFFSET: 0x006B1390
 void ClientConnection::Connect() {
-    STORM_ASSERT_FATAL(this->m_statusComplete == 1); // 3.0: "m_statusComplete == 1"
+    STORM_ASSERT_FATAL(this->m_statusComplete == 1);
 
     CGlueMgr::ResetQueueState();
     this->m_realmConnectPending = 0;
@@ -1118,8 +1023,6 @@ void ClientConnection::Connect() {
     ClientServices::s_loginObj->GetRealmList();
 }
 
-// VERIFY: 3d1c919f manual
-// OFFSET: 0x006B2CF0
 bool ClientServices::SetSelectedRealmInfo(BOOL force) {
     LoginResponse* response = ClientServices::CreateLoginResponse();
 
@@ -1146,8 +1049,6 @@ bool ClientServices::SetSelectedRealmInfo(BOOL force) {
     return false;
 }
 
-// VERIFY: 299e1103 manual
-// OFFSET: 0x006B2E30
 void ClientServices::ConnectToSelectedServer() {
     if (!ClientServices::m_selectRealmInfoValid && !ClientServices::SetSelectedRealmInfo(0)) {
         ClientServices::Connection()->Complete(0, REALM_LIST_REALM_NOT_FOUND);
@@ -1163,18 +1064,14 @@ void ClientServices::ConnectToSelectedServer() {
     ClientServices::Connection()->NetClient::Connect(ClientServices::m_selectRealmInfo.realmAddress);
 }
 
-// VERIFY: eaf9daac auto
-// OFFSET: 0x006B2DF0
 bool ClientServices::SelectRealm(const char* realmName) {
-    STORM_ASSERT_FATAL(ClientServices::s_realmNameVar); // 3.0: "s_realmNameVar"
+    STORM_ASSERT_FATAL(ClientServices::s_realmNameVar);
 
     ClientServices::s_realmNameVar->Set(realmName, true, false, false, true);
 
     return ClientServices::SetSelectedRealmInfo(1);
 }
 
-// VERIFY: 2dcc2486 manual
-// OFFSET: 0x006B2EB0
 REALM_INFO* ClientServices::GetRealmInfoByIndex(uint32_t index) {
     if (index < ClientServices::CreateLoginResponse()->m_realmList.Count()) {
         return &ClientServices::CreateLoginResponse()->m_realmList[index];
@@ -1183,14 +1080,10 @@ REALM_INFO* ClientServices::GetRealmInfoByIndex(uint32_t index) {
     return nullptr;
 }
 
-// VERIFY: 815a18e9 auto
-// OFFSET: 0x006B1460
 void ClientConnection::HandleAuthResult(int32_t result) {
     this->Complete(result == AUTH_OK, result);
 }
 
-// VERIFY: 0d280d76 manual
-// OFFSET: 0x006B14C0
 void ClientConnection::GetCharacterList() {
     this->Initiate(COP_GET_CHARACTERS, CHAR_LIST_RETRIEVING, nullptr);
 
@@ -1201,14 +1094,10 @@ void ClientConnection::GetCharacterList() {
     }
 }
 
-// VERIFY: b7eabfaf auto
-// OFFSET: 0x006B1B70
 void ClientRealmResponseAdapter::AddOnListReceived(RealmConnection* connection) {
     FrameScript_SignalEvent(GLUE_EVENT_ADDON_LIST_UPDATE, nullptr);
 }
 
-// VERIFY: 1ed67c13 manual
-// OFFSET: 0x006B1F80
 void ClientRealmResponseAdapter::HandleAuthResponse(RealmConnection* connection, uint8_t result) {
     ClientConnection* clientConnection = static_cast<ClientConnection*>(connection);
 
@@ -1225,8 +1114,6 @@ void ClientRealmResponseAdapter::HandleAuthResponse(RealmConnection* connection,
     AccountDataInitialize(1);
 }
 
-// VERIFY: d7b1f9d9 manual
-// OFFSET: 0x006B2000
 void ClientRealmResponseAdapter::CharacterListReceived(RealmConnection* connection, const TSFixedArray<CHARACTER_INFO>& characters, int32_t success) {
     ClientConnection* clientConnection = static_cast<ClientConnection*>(connection);
 
@@ -1237,10 +1124,8 @@ void ClientRealmResponseAdapter::CharacterListReceived(RealmConnection* connecti
     }
 }
 
-// VERIFY: a6d3ccfb auto
-// OFFSET: 0x006B1560
 int32_t ClientConnection::EnumerateCharacters(void (*callback)(CHARACTER_INFO& info, void* param), void* param) {
-    STORM_ASSERT_FATAL(callback); // 3.0: "fcn"
+    STORM_ASSERT_FATAL(callback);
 
     int32_t count = this->m_characterList.Count();
 
@@ -1251,8 +1136,6 @@ int32_t ClientConnection::EnumerateCharacters(void (*callback)(CHARACTER_INFO& i
     return count;
 }
 
-// VERIFY: 2ff353bc auto
-// OFFSET: 0x006B0F60
 int32_t ClientServices::ValidDisconnect(const void* connection) {
     if (!connection || !ClientServices::s_currentConnection) {
         SErrDisplayAppFatalMessage("", "", 0);
@@ -1261,48 +1144,34 @@ int32_t ClientServices::ValidDisconnect(const void* connection) {
     return connection == ClientServices::s_currentConnection;
 }
 
-// VERIFY: a5ac59f0 auto
-// OFFSET: 0x006B1010
 const char* ClientServices::GetAccountName() {
     return ClientServices::s_accountName[0] ? ClientServices::s_accountName : nullptr;
 }
 
-// VERIFY: f57b2dcd auto
-// OFFSET: 0x006B0FE0
 void ClientServices::SetAccountName(const char* accountName) {
-    STORM_ASSERT_FATAL(accountName); // 3.0: "accountName"
+    STORM_ASSERT_FATAL(accountName);
 
     SStrCopy(ClientServices::s_accountName, accountName, sizeof(ClientServices::s_accountName));
 }
 
-// VERIFY: 09816eb7 auto
-// OFFSET: 0x006B1020
 void ClientServices::SetCharacterInfo(const CHARACTER_INFO* info) {
-    STORM_ASSERT_FATAL(info); // 3.0: "info"
+    STORM_ASSERT_FATAL(info);
 
     memcpy(&ClientServices::s_characterInfo, info, sizeof(ClientServices::s_characterInfo));
 }
 
-// VERIFY: 68b19d7a auto
-// OFFSET: 0x006B1050
 CHARACTER_INFO* ClientServices::GetCharacterInfo() {
     return &ClientServices::s_characterInfo;
 }
 
-// VERIFY: 9c058f7c auto
-// OFFSET: 0x006B1060
 const char* ClientServices::GetCharacterName() {
     return ClientServices::s_characterInfo.name[0] ? ClientServices::s_characterInfo.name : nullptr;
 }
 
-// VERIFY: f259cd0a auto
-// OFFSET: 0x006B15C0
 void ClientConnection::HandleCharacterCreate(uint8_t result) {
     this->Complete(result == CHAR_CREATE_SUCCESS, result);
 }
 
-// VERIFY: 28ca124a manual
-// OFFSET: 0x006B1620
 void ClientConnection::RequestCharacterCreate(const CHARACTER_CREATE_INFO& info) {
     // What an extension has to tell the server about the character goes before the request.
     ExtensionTables::CharacterCreate();
@@ -1330,8 +1199,6 @@ void ClientConnection::RequestCharacterCreate(const CHARACTER_CREATE_INFO& info)
     this->Send(&msg);
 }
 
-// VERIFY: ac426310 manual
-// OFFSET: 0x006B1790
 void ClientConnection::CharacterLogin(WOWGUID guid, int32_t unknown2) {
     this->Initiate(COP_LOGIN_CHARACTER, CHAR_LOGIN_IN_PROGRESS, nullptr);
 
@@ -1344,14 +1211,10 @@ void ClientConnection::CharacterLogin(WOWGUID guid, int32_t unknown2) {
     this->m_characterLoggedIn = 1;
 }
 
-// VERIFY: 74e67f09 auto
-// OFFSET: 0x006B0930
 int32_t ClientConnection::CharacterLoggingOut() {
     return this->m_loggingOut;
 }
 
-// VERIFY: 10f2b254 auto
-// OFFSET: 0x006B1840
 void ClientConnection::CharacterSetInGame(int32_t state) {
     this->Complete(1, CHAR_LOGIN_SUCCESS);
     this->m_inGame = state;
@@ -1362,14 +1225,10 @@ void ClientConnection::CharacterSetInGame(int32_t state) {
     }
 }
 
-// VERIFY: 4b884dc6 auto
-// OFFSET: 0x006B1A10
 void ClientConnection::HandleCharacterDelete(uint8_t result) {
     this->Complete(result == CHAR_DELETE_SUCCESS, result);
 }
 
-// VERIFY: 5c3a6030 manual
-// OFFSET: 0x006B1A70
 void ClientConnection::RequestCharacterDelete(WOWGUID guid) {
     this->Initiate(COP_DELETE_CHARACTER, CHAR_DELETE_IN_PROGRESS, nullptr);
 
@@ -1385,76 +1244,48 @@ void ClientConnection::RequestCharacterDelete(WOWGUID guid) {
     this->Send(&msg);
 }
 
-// VERIFY: 0fdcb75a auto
-// OFFSET: 0x006B1B80
 void ClientRealmResponseAdapter::GameServerResult(RealmConnection* connection, const char* message1, const char* message2, const char* message3) {
 }
 
-// VERIFY: 13314496 auto
-// OFFSET: 0x006B1B90
 void ClientRealmResponseAdapter::LoginServerResult(LOGIN_STATE state, LOGIN_RESULT result, const char* message1, const char* message2, const char* message3) {
 }
 
-// VERIFY: 851669dd auto
-// OFFSET: 0x00632050
 void ClientRealmResponseAdapter::RealmListReceived(TSFixedArray<REALM_INFO>& realms) {
 }
 
-// VERIFY: af92e680 auto
-// OFFSET: 0x00653A10
 void ClientRealmResponseAdapter::MessageReceived(RealmConnection* connection, uint32_t message) {
 }
 
-// VERIFY: e5acd1b5 auto
-// OFFSET: 0x006B1B90
 void ClientRealmResponseAdapter::OnChatReceived(RealmConnection* connection, WOWGUID guid, const char* text, uint8_t type) {
 }
 
-// VERIFY: 01b28e4e auto
-// OFFSET: 0x006B1B80
 void ClientRealmResponseAdapter::OnAccountOnline(RealmConnection* connection, int32_t unknown2, WOWGUID guid) {
 }
 
-// VERIFY: 93d4ae81 auto
-// OFFSET: 0x006B1BA0
 void ClientRealmResponseAdapter::OnAFKMonitorInfoResponse(RealmConnection* connection, WOWGUID guid, int32_t unknown3, int32_t unknown4, int32_t unknown5, int32_t unknown6) {
 }
 
-// VERIFY: a13283da auto
-// OFFSET: 0x00632050
 void ClientRealmResponseAdapter::HandleConnect(RealmConnection* connection) {
 }
 
-// VERIFY: be0ed1e5 auto
-// OFFSET: 0x00632050
 void ClientRealmResponseAdapter::HandleDisconnect(RealmConnection* connection) {
 }
 
-// VERIFY: bbda4733 auto
-// OFFSET: 0x00632050
 void ClientRealmResponseAdapter::HandleCantConnect(RealmConnection* connection) {
 }
 
-// VERIFY: f198842b auto
-// OFFSET: 0x006B1070
 uint8_t ClientServices::GetCharacterRace() {
     return ClientServices::s_characterInfo.raceID;
 }
 
-// VERIFY: c50dd741 auto
-// OFFSET: 0x006B1080
 uint8_t ClientServices::GetCharacterClass() {
     return ClientServices::s_characterInfo.classID;
 }
 
-// VERIFY: aad17c20 auto
-// OFFSET: 0x006B1090
 uint8_t ClientServices::GetCharacterSex() {
     return ClientServices::s_characterInfo.sexID;
 }
 
-// VERIFY: ecaae621 auto
-// OFFSET: 0x006B0900
 void ClientConnection::HandleLogoutAbortAck() {
     if (this->m_loggingOut) {
         FrameScript_SignalEvent(SCRIPT_EVENT_LOGOUT_CANCEL, nullptr);
@@ -1462,8 +1293,6 @@ void ClientConnection::HandleLogoutAbortAck() {
     }
 }
 
-// VERIFY: 52ab6642 manual
-// OFFSET: 0x006B0F00
 const char* ClientServices::GetLoginServer() {
     if (ClientServices::s_loginObj->GetLoginServerType() == LOGIN_SERVER_TYPE_BATTLENET) {
         return ClientServices::s_realmListBNVar->m_stringValue.m_str;
@@ -1472,8 +1301,6 @@ const char* ClientServices::GetLoginServer() {
     return ClientServices::s_realmListVar->m_stringValue.m_str;
 }
 
-// VERIFY: 3cff0526 manual
-// OFFSET: 0x006B18C0
 void ClientConnection::CharacterAbortLogout() {
     CDataStore netMsg;
     netMsg.Put(static_cast<uint32_t>(CMSG_LOGOUT_CANCEL));
@@ -1482,8 +1309,6 @@ void ClientConnection::CharacterAbortLogout() {
     this->m_loggingOut = 0;
 }
 
-// VERIFY: d41a5153 auto
-// OFFSET: 0x006B2180
 void ClientConnection::HandleLogoutComplete() {
     if (this->m_inGame) {
         this->CharacterSetInGame(0);
@@ -1491,7 +1316,7 @@ void ClientConnection::HandleLogoutComplete() {
 
     this->m_characterLoggedIn = 0;
 
-    STORM_ASSERT_FATAL(ClientServices::s_currentConnection); // 3.0: "s_currentConnection"
+    STORM_ASSERT_FATAL(ClientServices::s_currentConnection);
 
     if (this == ClientServices::s_currentConnection) {
         ClientDestroyGame(1, 1, 0);
@@ -1504,14 +1329,12 @@ void ClientConnection::HandleLogoutComplete() {
     }
 }
 
-// VERIFY: a00d1e9e manual
-// OFFSET: 0x006B3070
 void ClientServices::JoinRealmResult(uint32_t realmId, int32_t address, int32_t port, int32_t unknown4, int32_t error) {
     if (ClientServices::s_loginObj->GetLoginServerType() != LOGIN_SERVER_TYPE_BATTLENET) {
         return;
     }
 
-    STORM_ASSERT_FATAL(ClientServices::s_currentConnection); // 3.0: "s_currentConnection"
+    STORM_ASSERT_FATAL(ClientServices::s_currentConnection);
 
     if (!ClientServices::m_selectRealmInfoValid || !realmId || ClientServices::m_selectRealmInfo.realmId != realmId) {
         ClientServices::s_currentConnection->Complete(0, RESPONSE_FAILED_TO_CONNECT);
@@ -1532,20 +1355,16 @@ void ClientServices::JoinRealmResult(uint32_t realmId, int32_t address, int32_t 
     ClientServices::ConnectToSelectedServer();
 }
 
-// VERIFY: bb0724f1 auto
-// OFFSET: 0x006B10A0
 uint8_t ClientServices::GetCharacterLevel() {
     return ClientServices::s_characterInfo.experienceLevel;
 }
 
-// VERIFY: 4ed26edd manual
-// OFFSET: 0x006B1930
 void ClientConnection::CharacterLogout(bool exitAfterLogout, bool instant) {
     if ((this->m_loggingOut && !instant) || !this->m_inGame) {
         return;
     }
 
-    STORM_ASSERT_FATAL(ClientServices::s_currentConnection); // 3.0: "s_currentConnection"
+    STORM_ASSERT_FATAL(ClientServices::s_currentConnection);
 
     if (this != ClientServices::s_currentConnection) {
         this->CharacterSetInGame(0);
@@ -1565,22 +1384,16 @@ void ClientConnection::CharacterLogout(bool exitAfterLogout, bool instant) {
     this->Send(&netMsg);
 }
 
-// VERIFY: a547ad11 auto
-// OFFSET: 0x006B0F30
 int32_t ClientServices::LaunchURL(const char* url) {
     return OsLaunchURL(url);
 }
 
-// VERIFY: 12c793a8 auto
-// OFFSET: 0x006B0AA0
 void ClientServices::LoginEnterToken(const char* token) {
-    STORM_ASSERT_FATAL(ClientServices::s_loginObj); // 3.0: "s_loginObj"
+    STORM_ASSERT_FATAL(ClientServices::s_loginObj);
 
     ClientServices::s_loginObj->EnterToken(token);
 }
 
-// VERIFY: e448981b manual
-// OFFSET: 0x006B08B0
 void ClientConnection::HandleLogoutResponse(int32_t result, BOOL instant) {
     if (result) {
         CGGameUI::DisplayError(ERR_LOGOUT_FAILED);
@@ -1590,79 +1403,57 @@ void ClientConnection::HandleLogoutResponse(int32_t result, BOOL instant) {
     }
 }
 
-// VERIFY: fb46efae auto
-// OFFSET: 0x006B09A0
 void ClientServices::LoginEnterPIN(int32_t count, uint8_t* digits) {
-    STORM_ASSERT_FATAL(ClientServices::s_loginObj); // 3.0: "s_loginObj"
+    STORM_ASSERT_FATAL(ClientServices::s_loginObj);
 
     ClientServices::s_loginObj->EnterPIN(count, digits);
 }
 
-// VERIFY: 82562748 auto
-// OFFSET: 0x006B09E0
 void ClientServices::LoginEnterMatrix(uint8_t value) {
-    STORM_ASSERT_FATAL(ClientServices::s_loginObj); // 3.0: "s_loginObj"
+    STORM_ASSERT_FATAL(ClientServices::s_loginObj);
 
     ClientServices::s_loginObj->EnterMatrix(value);
 }
 
-// VERIFY: 43f73fd2 manual
-// OFFSET: 0x006B0A10
 void ClientServices::LoginRevertMatrix() {
-    STORM_ASSERT_FATAL(ClientServices::s_loginObj); // 3.0: "s_loginObj"
+    STORM_ASSERT_FATAL(ClientServices::s_loginObj);
 
     ClientServices::s_loginObj->RevertMatrix();
 }
 
-// VERIFY: 46fc579e manual
-// OFFSET: 0x006B0A40
 void ClientServices::LoginCommitMatrix() {
-    STORM_ASSERT_FATAL(ClientServices::s_loginObj); // 3.0: "s_loginObj"
+    STORM_ASSERT_FATAL(ClientServices::s_loginObj);
 
     ClientServices::s_loginObj->CommitMatrix();
 }
 
-// VERIFY: 9c7ee31c manual
-// OFFSET: 0x006B0A70
 void ClientServices::LoginFinalizeMatrix() {
-    STORM_ASSERT_FATAL(ClientServices::s_loginObj); // 3.0: "s_loginObj"
+    STORM_ASSERT_FATAL(ClientServices::s_loginObj);
 
     ClientServices::s_loginObj->FinalizeMatrix();
 }
 
-// VERIFY: 664db17c auto
-// OFFSET: 0x006B0AD0
 void ClientServices::FileAccept(bool accept, uint64_t offset) {
     ClientServices::s_loginObj->FileAccept(accept, offset);
     ClientServices::s_newLogin = true;
 }
 
-// VERIFY: 93a34d92 auto
-// OFFSET: 0x006B0B00
 void ClientServices::StartDownload() {
     ClientServices::s_newLogin = true;
 }
 
-// VERIFY: c07ca7da auto
-// OFFSET: 0x006B0B10
 void ClientServices::SendSurveyData(uint16_t size, uint8_t* data) {
     ClientServices::s_loginObj->SendSurveyData(size, data);
 }
 
-// VERIFY: dd529696 manual
-// OFFSET: 0x006B0B30
 void ClientServices::SendSurveyFailed() {
     ClientServices::s_loginObj->SendSurveyFailed();
 }
 
-// VERIFY: 5b32617c manual
-// OFFSET: 0x006B0B40
 int32_t ClientServices::GetSurveyId() {
     return ClientServices::s_loginObj->GetSurveyId();
 }
 
-// VERIFY: e32f76a9 auto
-// OFFSET: 0x006B2070
 void ClientConnection::HandleCharacterLoginFailed(uint8_t result) {
     if (this->m_inGame) {
         this->CharacterSetInGame(0);
@@ -1670,7 +1461,7 @@ void ClientConnection::HandleCharacterLoginFailed(uint8_t result) {
 
     this->m_characterLoggedIn = 0;
 
-    STORM_ASSERT_FATAL(ClientServices::s_currentConnection); // 3.0: "s_currentConnection"
+    STORM_ASSERT_FATAL(ClientServices::s_currentConnection);
 
     if (this == ClientServices::s_currentConnection) {
         ClientDestroyGame(1, 1, 1);
@@ -1715,26 +1506,18 @@ void ClientConnection::HandleCharacterLoginFailed(uint8_t result) {
     }
 }
 
-// STATIC: 0x00C79CF8
 CVar* ClientServices::s_realmListBNVar;
 
-// STATIC: 0x00C79CFC
 CVar* ClientServices::s_portalVar;
 
-// STATIC: 0x00C79D00
 CVar* ClientServices::s_realmListVar;
 
-// STATIC: 0x00C79D04
 CVar* ClientServices::s_ServerAlertVar;
 
-// STATIC: 0x00C79D08
 CVar* ClientServices::s_realmNameVar;
 
-// STATIC: 0x00C79D0C
 CVar* ClientServices::s_decorateAccountName;
 
-// VERIFY: 1ec86a0b auto
-// OFFSET: 0x006B0BF0
 void ClientServices::InitLoginServerCVars(int32_t overwrite, const char* locale) {
     if (!ClientServices::s_realmListBNVar || !ClientServices::s_realmListVar || overwrite) {
         ClientServices::s_decorateAccountName = CVar::Register("decorateAccountName", "", CVAR_FLAGS::CVAR_NONE, "0", nullptr, CATEGORY_NET, false, nullptr, false);
@@ -1777,10 +1560,8 @@ void ClientServices::InitLoginServerCVars(int32_t overwrite, const char* locale)
     }
 }
 
-// VERIFY: f3d32485 auto
-// OFFSET: 0x006B2030
 int32_t ConsoleCommand_Logout(const char* command, const char* arguments) {
-    STORM_ASSERT_FATAL(ClientServices::s_currentConnection); // 3.0: "s_currentConnection"
+    STORM_ASSERT_FATAL(ClientServices::s_currentConnection);
 
     if (ClientServices::s_currentConnection->m_inGame) {
         ClientServices::s_currentConnection->CharacterLogout(false, true);

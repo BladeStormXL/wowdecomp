@@ -107,16 +107,16 @@ typedef void (*M2SequenceCallback)(CM2Model* model, uint32_t boneId, uint32_t se
 
 class CModelBatch {
     public:
-    /* 0000 */ CM2Model* m_model;
-    /* 0004 */ uint32_t m_batchIndex;
-    /* 0008 */ uint32_t m_count;
+    CM2Model* m_model;
+    uint32_t m_batchIndex;
+    uint32_t m_count;
 };
 
 class CModelBatchList {
     public:
-    /* 0000 */ CModelBatch* m_batches;
-    /* 0004 */ uint32_t m_count;
-    /* 0008 */ uint32_t m_maxCount;
+    CModelBatch* m_batches;
+    uint32_t m_count;
+    uint32_t m_maxCount;
 
     void Add(CM2Model* model, uint32_t batchIndex);
     void Optimize();
@@ -134,61 +134,61 @@ struct M2ModelCallback {
         EVENT = 1,
     };
 
-    /* 0000 */ TYPE m_type; // Selects M2SequenceCallback or M2EventCallback.
-    /* 0004 */ CM2Model* m_model;
-    /* 0008 */ uint32_t m_boneId;
-    /* 000C */ void* m_callback;
-    /* 0010 */ uint32_t m_id;
-    /* 0014 */ uint32_t m_value;
-    /* 0018 */ uint32_t m_args [3]; // Sequence: index/start time in the first two words; event: world-position float bits.
-    /* 0024 */ uint32_t m_time;
-    /* 0028 */ uint64_t m_param;
+    TYPE m_type; // Selects M2SequenceCallback or M2EventCallback.
+    CM2Model* m_model;
+    uint32_t m_boneId;
+    void* m_callback;
+    uint32_t m_id;
+    uint32_t m_value;
+    uint32_t m_args [3]; // Sequence: index/start time in the first two words; event: world-position float bits.
+    uint32_t m_time;
+    uint64_t m_param;
 };
 
 class M2SequenceInfo {
     public:
-    /* 0000 */ uint32_t m_flags;
-    /* 0004 */ uint32_t m_duration;
-    /* 0008 */ float m_moveSpeed;
-    /* 000C */ CAaBox m_bounds;
-    /* 0024 */ C3Vector m_center;
-    /* 0030 */ float m_radius;
-    /* 0034 */ uint32_t m_animId;
-    /* 0038 */ uint32_t m_fallbackMode;
+    uint32_t m_flags;
+    uint32_t m_duration;
+    float m_moveSpeed;
+    CAaBox m_bounds;
+    C3Vector m_center;
+    float m_radius;
+    uint32_t m_animId;
+    uint32_t m_fallbackMode;
 
     void Clear();
 };
 
 class M2BoneSequenceInfo {
     public:
-    /* 0000 */ uint32_t m_sequenceId;
-    /* 0004 */ uint32_t m_variationIndex;
-    /* 0008 */ uint32_t m_time;
-    /* 000C */ float m_speed;
-    /* 0010 */ uint32_t m_startTime;
-    /* 0014 */ uint32_t m_endTime;
-    /* 0018 */ uint32_t m_finished;
-    /* 001C */ uint32_t m_complete;
+    uint32_t m_sequenceId;
+    uint32_t m_variationIndex;
+    uint32_t m_time;
+    float m_speed;
+    uint32_t m_startTime;
+    uint32_t m_endTime;
+    uint32_t m_finished;
+    uint32_t m_complete;
 };
 
 class M2BatchRange {
     public:
-    /* 0000 */ uint32_t m_first;
-    /* 0004 */ uint32_t m_last;
+    uint32_t m_first;
+    uint32_t m_last;
 
     M2BatchRange();
 };
 
 class M2ModelOptGeo {
     public:
-    /* 0000 */ M2Batch* m_batches;
-    /* 0004 */ uint32_t m_batchCount;
-    /* 0008 */ M2SkinSection* m_skinSections;
-    /* 000C */ uint32_t m_skinSectionCount;
-    /* 0010 */ M2BatchRange* m_batchRanges;
-    /* 0014 */ CGxPool* m_indexPool;
-    /* 0018 */ CGxBuf* m_indexBuf;
-    /* 001C */ CShaderEffect** m_effects;
+    M2Batch* m_batches;
+    uint32_t m_batchCount;
+    M2SkinSection* m_skinSections;
+    uint32_t m_skinSectionCount;
+    M2BatchRange* m_batchRanges;
+    CGxPool* m_indexPool;
+    CGxBuf* m_indexBuf;
+    CShaderEffect** m_effects;
 };
 
 class CM2Model {
@@ -213,92 +213,92 @@ class CM2Model {
         HIT_TEST_UNKNOWN_4 = 4, // Set by CGWorldFrame for HIT_TEST_UNKNOWN_8000000; no reader distinguishes it from HIT_TEST_RENDER.
     };
 
-    /* 0000 */ uint32_t m_refCount;
-    /* 0004 */ uint32_t m_creationFlags;
-    /* 0008 */ CM2Model** m_scenePrev;
-    /* 000C */ CM2Model* m_sceneNext;
-    /* 0010 */ uint32_t m_runtimeFlags;
-    /* 0014 */ uint16_t m_animListHead;
-    /* 0016 */ uint16_t unused_0016;
-    /* 0018 */ CM2Model** m_callbackPrev;
-    /* 001C */ CM2Model* m_callbackNext;
-    /* 0020 */ void (*m_loadedCallback)(CM2Model*, void*);
-    /* 0024 */ void* m_loadedArg;
-    /* 0028 */ CM2Scene* m_scene;
-    /* 002C */ CM2Shared* m_shared;
-    /* 0030 */ CM2Model* m_model30;
-    /* 0034 */ CM2ModelCall* m_modelCallList;
-    /* 0038 */ CM2ModelCall** m_modelCallTail;
-    /* 003C */ uint32_t m_frameStamp;
-    /* 0040 */ CM2Model** m_animatePrev;
-    /* 0044 */ CM2Model* m_animateNext;
-    /* 0048 */ CM2Model* m_attachParent;
-    /* 004C */ M2ModelTrack<uint8_t>* m_attachments;
-    /* 0050 */ uint32_t m_attachmentId;
-    /* 0054 */ uint32_t m_attachmentIndex;
-    /* 0058 */ CM2Model* m_attachList;
-    /* 005C */ CM2Model** m_attachPrev;
-    /* 0060 */ CM2Model* m_attachNext;
-    /* 0064 */ uint32_t m_lastAnimTime;
-    /* 0068 */ CM2Model** m_drawPrev;
-    /* 006C */ CM2Model* m_drawNext;
-    /* 0070 */ int32_t* m_loops;
-    /* 0074 */ uint32_t m_loopOrigin;
-    /* 0078 */ M2SequenceCallback m_sequenceCallback;
-    /* 007C */ uint32_t unused_007C;
-    /* 0080 */ uint64_t m_sequenceCallbackParam;
-    /* 0088 */ float m_scaleSq;
-    /* 008C */ uint32_t m_lastEmitterTime;
-    /* 0090 */ uint32_t m_uint90;
-    /* 0094 */ M2ModelBone* m_bones;
-    /* 0098 */ C44Matrix* m_boneMatrices;
-    /* 009C */ uint32_t* m_skinSections;
-    /* 00A0 */ M2ModelColor* m_colors;
-    /* 00A4 */ HTEXTURE* m_textures;
-    /* 00A8 */ M2ModelTrack<float>* m_textureWeights;
-    /* 00AC */ M2ModelTextureTransform* m_textureTransforms;
-    /* 00B0 */ C44Matrix* m_textureMatrices;
-    /* 00B4 */ C44Matrix m_worldTransform;
-    /* 00F4 */ C44Matrix m_matrixF4;
-    /* 0134 */ C44Matrix m_frameOfReferenceMatrix;
-    /* 0174 */ const C44Matrix* m_frameOfReference; // Borrowed frame matrix, shared with attached models and read by emitters.
-    /* 0178 */ float m_fadeAlpha;
-    /* 017C */ float m_baseAlpha;
-    /* 0180 */ float m_diffuseTintR;
-    /* 0184 */ float m_diffuseTintG;
-    /* 0188 */ float m_diffuseTintB;
-    /* 018C */ float m_emissiveTintR;
-    /* 0190 */ float m_emissiveTintG;
-    /* 0194 */ float m_emissiveTintB;
-    /* 0198 */ float m_effectiveAlpha;
-    /* 019C */ float m_alpha;
-    /* 01A0 */ C3Vector m_diffuseColor;
-    /* 01AC */ C3Vector m_emissiveColor;
-    /* 01B8 */ float unk_01B8;
-    /* 01BC */ void (*m_drawCallback)(CM2Model*, const CM2Lighting*, void*);
-    /* 01C0 */ void* m_drawArg;
-    /* 01C4 */ M2EventCallback m_eventCallback;
-    /* 01C8 */ uint64_t m_eventCallbackParam;
-    /* 01D0 */ M2ModelLight* m_lights;
-    /* 01D4 */ CM2Lighting m_lighting;
-    /* 02A8 */ CM2Lighting* m_currentLighting;
-    /* 02AC */ void (*m_lightingCallback)(CM2Model*, CM2Lighting*, void*);
-    /* 02B0 */ void* m_lightingArg;
-    /* 02B4 */ M2ModelCamera* m_cameras;
-    /* 02B8 */ M2ModelRibbon* m_ribbons;
-    /* 02BC */ CRibbonEmitter** m_ribbonEmitters;
-    /* 02C0 */ M2ModelParticle* m_particles;
-    /* 02C4 */ CParticleEmitter2** m_particleEmitters;
-    /* 02C8 */ CM2Model** m_particlePrev;
-    /* 02CC */ CM2Model* m_particleNext;
-    /* 02D0 */ M2ModelOptGeo* m_optGeo;
-    /* 02D4 */ uint32_t m_hitTestMode; // HIT_TEST_MODE
-    /* 02D8 */ CM2Model** m_hitTestPrev;
-    /* 02DC */ CM2Model* m_hitTestNext;
-    /* 02E0 */ void* m_hitTestOwner;
-    /* 02E4 */ uint32_t m_hitTestGroup; // Hit priority; the higher value wins among overlapping hits.
-    /* 02E8 */ uint32_t m_handle;
-    /* 02EC */ float m_emitterDelta; // unused in the original. Seconds the emitters move by this frame.
+    uint32_t m_refCount;
+    uint32_t m_creationFlags;
+    CM2Model** m_scenePrev;
+    CM2Model* m_sceneNext;
+    uint32_t m_runtimeFlags;
+    uint16_t m_animListHead;
+    uint16_t unused_0016;
+    CM2Model** m_callbackPrev;
+    CM2Model* m_callbackNext;
+    void (*m_loadedCallback)(CM2Model*, void*);
+    void* m_loadedArg;
+    CM2Scene* m_scene;
+    CM2Shared* m_shared;
+    CM2Model* m_model30;
+    CM2ModelCall* m_modelCallList;
+    CM2ModelCall** m_modelCallTail;
+    uint32_t m_frameStamp;
+    CM2Model** m_animatePrev;
+    CM2Model* m_animateNext;
+    CM2Model* m_attachParent;
+    M2ModelTrack<uint8_t>* m_attachments;
+    uint32_t m_attachmentId;
+    uint32_t m_attachmentIndex;
+    CM2Model* m_attachList;
+    CM2Model** m_attachPrev;
+    CM2Model* m_attachNext;
+    uint32_t m_lastAnimTime;
+    CM2Model** m_drawPrev;
+    CM2Model* m_drawNext;
+    int32_t* m_loops;
+    uint32_t m_loopOrigin;
+    M2SequenceCallback m_sequenceCallback;
+    uint32_t unused_007C;
+    uint64_t m_sequenceCallbackParam;
+    float m_scaleSq;
+    uint32_t m_lastEmitterTime;
+    uint32_t m_uint90;
+    M2ModelBone* m_bones;
+    C44Matrix* m_boneMatrices;
+    uint32_t* m_skinSections;
+    M2ModelColor* m_colors;
+    HTEXTURE* m_textures;
+    M2ModelTrack<float>* m_textureWeights;
+    M2ModelTextureTransform* m_textureTransforms;
+    C44Matrix* m_textureMatrices;
+    C44Matrix m_worldTransform;
+    C44Matrix m_matrixF4;
+    C44Matrix m_frameOfReferenceMatrix;
+    const C44Matrix* m_frameOfReference; // Borrowed frame matrix, shared with attached models and read by emitters.
+    float m_fadeAlpha;
+    float m_baseAlpha;
+    float m_diffuseTintR;
+    float m_diffuseTintG;
+    float m_diffuseTintB;
+    float m_emissiveTintR;
+    float m_emissiveTintG;
+    float m_emissiveTintB;
+    float m_effectiveAlpha;
+    float m_alpha;
+    C3Vector m_diffuseColor;
+    C3Vector m_emissiveColor;
+    float unk_01B8;
+    void (*m_drawCallback)(CM2Model*, const CM2Lighting*, void*);
+    void* m_drawArg;
+    M2EventCallback m_eventCallback;
+    uint64_t m_eventCallbackParam;
+    M2ModelLight* m_lights;
+    CM2Lighting m_lighting;
+    CM2Lighting* m_currentLighting;
+    void (*m_lightingCallback)(CM2Model*, CM2Lighting*, void*);
+    void* m_lightingArg;
+    M2ModelCamera* m_cameras;
+    M2ModelRibbon* m_ribbons;
+    CRibbonEmitter** m_ribbonEmitters;
+    M2ModelParticle* m_particles;
+    CParticleEmitter2** m_particleEmitters;
+    CM2Model** m_particlePrev;
+    CM2Model* m_particleNext;
+    M2ModelOptGeo* m_optGeo;
+    uint32_t m_hitTestMode; // HIT_TEST_MODE
+    CM2Model** m_hitTestPrev;
+    CM2Model* m_hitTestNext;
+    void* m_hitTestOwner;
+    uint32_t m_hitTestGroup; // Hit priority; the higher value wins among overlapping hits.
+    uint32_t m_handle;
+    float m_emitterDelta; // unused in the original. Seconds the emitters move by this frame.
     /// Where m_boneMatrices was copied for the GPU. All that writes the matrices calls BonesChanged.
     GxBonePlace m_bonePlace;
 #ifdef WOWDECOMP_DEBUG_FEATURES
@@ -464,7 +464,6 @@ class CM2Model {
     BOOL HasLiveRibbons();
     uint32_t IsLoaded(BOOL wait = 0, int32_t attachments = 0);
 
-    // INLINED
     CM2Model* GetParent() const {
         return this->m_attachParent;
     }
@@ -582,8 +581,8 @@ class M2SequenceFallback {
         MODE_KEY_SHIFT = 16,
     };
 
-    /* 0000 */ uint16_t m_id;
-    /* 0002 */ Mode m_mode;
+    uint16_t m_id;
+    Mode m_mode;
 };
 
 struct CM2SequencePlayBack : public TSLinkedNode<CM2SequencePlayBack> {
@@ -597,28 +596,28 @@ struct CM2SequencePlayBack : public TSLinkedNode<CM2SequencePlayBack> {
         CANCELED = 8,
     };
 
-    /* 0008 */ CM2Model* m_model;
-    /* 000C */ uint16_t m_boneIndex;
-    /* 000E */ uint16_t m_flags;
-    /* 0010 */ uint32_t m_time;
-    /* 0014 */ float m_speed;
-    /* 0018 */ M2SequenceFallback m_fallback;
+    CM2Model* m_model;
+    uint16_t m_boneIndex;
+    uint16_t m_flags;
+    uint32_t m_time;
+    float m_speed;
+    M2SequenceFallback m_fallback;
 };
 
 class M2ModelBoneSeq {
     public:
-    /* 0000 */ uint32_t m_currentTime;
-    /* 0004 */ uint16_t m_animIndex;
-    /* 0006 */ uint16_t m_sourceBoneIndex;
-    /* 0008 */ uint16_t m_sequenceIndex;
-    /* 000A */ uint8_t m_finished;
-    /* 000B */ uint8_t m_pickRandomVariation;
-    /* 000C */ uint32_t m_startTime;
-    /* 0010 */ uint32_t m_endTime;
-    /* 0014 */ float m_speed;
-    /* 0018 */ float m_invSpeed;
-    /* 001C */ uint32_t m_startOffset;
-    /* 0020 */ uint32_t m_repeatCount;
+    uint32_t m_currentTime;
+    uint16_t m_animIndex;
+    uint16_t m_sourceBoneIndex;
+    uint16_t m_sequenceIndex;
+    uint8_t m_finished;
+    uint8_t m_pickRandomVariation;
+    uint32_t m_startTime;
+    uint32_t m_endTime;
+    float m_speed;
+    float m_invSpeed;
+    uint32_t m_startOffset;
+    uint32_t m_repeatCount;
 
     M2ModelBoneSeq();
 };
@@ -626,84 +625,84 @@ class M2ModelBoneSeq {
 template <class T>
 class M2ModelTrack {
     public:
-    /* 0000 */ uint32_t m_currentKey;
-    /* 0004 */ uint32_t m_secondaryKey;
-    /* 0008 */ T m_currentValue;
+    uint32_t m_currentKey;
+    uint32_t m_secondaryKey;
+    T m_currentValue;
 
     M2ModelTrack();
 };
 
 class M2ModelBone {
     public:
-    /* 0000 */ M2ModelTrack<C3Vector> translation;
-    /* 0014 */ M2ModelTrack<C4Quaternion> rotation;
-    /* 002C */ M2ModelTrack<C3Vector> scale;
-    /* 0040 */ M2ModelBoneSeq sequence;
-    /* 0064 */ M2ModelBoneSeq secondarySequence;
-    /* 0088 */ C44Matrix* proceduralTransform;
-    /* 008C */ uint32_t flags;
-    /* 0090 */ uint32_t sequenceId;
-    /* 0094 */ uint16_t variationIndex;
-    /* 0096 */ uint16_t activeNext;
-    /* 0098 */ uint16_t* animListPrev;
-    /* 009C */ uint32_t blendEndTime;
-    /* 00A0 */ float invBlendDuration;
-    /* 00A4 */ float blendWeightMax;
-    /* 00A8 */ float blendFactor;
+    M2ModelTrack<C3Vector> translation;
+    M2ModelTrack<C4Quaternion> rotation;
+    M2ModelTrack<C3Vector> scale;
+    M2ModelBoneSeq sequence;
+    M2ModelBoneSeq secondarySequence;
+    C44Matrix* proceduralTransform;
+    uint32_t flags;
+    uint32_t sequenceId;
+    uint16_t variationIndex;
+    uint16_t activeNext;
+    uint16_t* animListPrev;
+    uint32_t blendEndTime;
+    float invBlendDuration;
+    float blendWeightMax;
+    float blendFactor;
 
     M2ModelBone();
 };
 
 class M2ModelCamera {
     public:
-    /* 0000 */ M2ModelTrack<C3Vector> m_positionTrack;
-    /* 0014 */ M2ModelTrack<C3Vector> m_targetTrack;
-    /* 0028 */ M2ModelTrack<float> m_rollTrack;
-    /* 0034 */ HCAMERA m_camera;
+    M2ModelTrack<C3Vector> m_positionTrack;
+    M2ModelTrack<C3Vector> m_targetTrack;
+    M2ModelTrack<float> m_rollTrack;
+    HCAMERA m_camera;
 };
 
 class M2ModelColor {
     public:
-    /* 0000 */ M2ModelTrack<C3Vector> m_colorTrack;
-    /* 0014 */ M2ModelTrack<float> m_alphaTrack;
+    M2ModelTrack<C3Vector> m_colorTrack;
+    M2ModelTrack<float> m_alphaTrack;
 };
 
 class M2ModelParticle {
     public:
-    /* 0000 */ M2ModelTrack<float> m_speedTrack;
-    /* 000C */ M2ModelTrack<float> m_variationTrack;
-    /* 0018 */ M2ModelTrack<float> m_latitudeTrack;
-    /* 0024 */ M2ModelTrack<float> m_longitudeTrack;
-    /* 0030 */ M2ModelTrack<float> m_gravityTrack;
-    /* 003C */ M2ModelTrack<float> m_lifeTrack;
-    /* 0048 */ M2ModelTrack<float> m_emissionRateTrack;
-    /* 0054 */ M2ModelTrack<float> m_widthTrack;
-    /* 0060 */ M2ModelTrack<float> m_lengthTrack;
-    /* 006C */ M2ModelTrack<float> m_zsourceTrack;
-    /* 0078 */ M2ModelTrack<uint8_t> m_visibilityTrack;
-    /* 0084 */ uint8_t m_emitting;
-    /* 0085 */ uint8_t m_active;
-    /* 0086 */ uint8_t m_burstFired;
-    /* 0087 */ uint8_t m_serialUpdate; // unused in the original. This frame's update was left to AnimateST.
+    M2ModelTrack<float> m_speedTrack;
+    M2ModelTrack<float> m_variationTrack;
+    M2ModelTrack<float> m_latitudeTrack;
+    M2ModelTrack<float> m_longitudeTrack;
+    M2ModelTrack<float> m_gravityTrack;
+    M2ModelTrack<float> m_lifeTrack;
+    M2ModelTrack<float> m_emissionRateTrack;
+    M2ModelTrack<float> m_widthTrack;
+    M2ModelTrack<float> m_lengthTrack;
+    M2ModelTrack<float> m_zsourceTrack;
+    M2ModelTrack<uint8_t> m_visibilityTrack;
+    uint8_t m_emitting;
+    uint8_t m_active;
+    uint8_t m_burstFired;
+    uint8_t m_serialUpdate; // unused in the original. This frame's update was left to AnimateST.
 
     M2ModelParticle();
 };
 
 class M2ModelRibbon {
     public:
-    /* 0000 */ M2ModelTrack<C3Vector> m_colorTrack;
-    /* 0014 */ M2ModelTrack<float> m_alphaTrack;
-    /* 0020 */ M2ModelTrack<float> m_heightAboveTrack;
-    /* 002C */ M2ModelTrack<float> m_heightBelowTrack;
-    /* 0038 */ M2ModelTrack<uint16_t> m_textureSlotTrack;
-    /* 0044 */ M2ModelTrack<uint8_t> m_visibilityTrack;
+    M2ModelTrack<C3Vector> m_colorTrack;
+    M2ModelTrack<float> m_alphaTrack;
+    M2ModelTrack<float> m_heightAboveTrack;
+    M2ModelTrack<float> m_heightBelowTrack;
+    M2ModelTrack<uint16_t> m_textureSlotTrack;
+    M2ModelTrack<uint8_t> m_visibilityTrack;
 };
 
 class M2ModelTextureTransform {
     public:
-    /* 0000 */ M2ModelTrack<C3Vector> m_translation;
-    /* 0014 */ M2ModelTrack<C4Quaternion> m_rotation;
-    /* 002C */ M2ModelTrack<C3Vector> m_scaling;
+    M2ModelTrack<C3Vector> m_translation;
+    M2ModelTrack<C4Quaternion> m_rotation;
+    M2ModelTrack<C3Vector> m_scaling;
 };
 
 template <class T, class V>

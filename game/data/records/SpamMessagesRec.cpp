@@ -7,8 +7,6 @@ SpamMessagesRec::SpamMessagesRec() {
 SpamMessagesRec::~SpamMessagesRec() {
 }
 
-// VERIFY: 63561ae2 auto
-// OFFSET: 0x008B7290
 const char* SpamMessagesRec::GetFilename() {
     return "DBFilesClient\\SpamMessages.dbc";
 }

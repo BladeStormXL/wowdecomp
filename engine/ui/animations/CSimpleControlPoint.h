@@ -22,11 +22,11 @@ class CSimpleControlPoint : public CScriptObject {
     static void DestroyScriptMetaTable();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0020 */ TSLink<CSimpleControlPoint> m_link;
-    /* 0028 */ CSimplePathAnim* m_parent;
-    /* 002C */ C2Vector m_offset;
-    /* 0034 */ float m_position;
-    /* 0038 */ int8_t m_order;
+    TSLink<CSimpleControlPoint> m_link;
+    CSimplePathAnim* m_parent;
+    C2Vector m_offset;
+    float m_position;
+    int8_t m_order;
 
     virtual ~CSimpleControlPoint();
     virtual int32_t GetScriptMetaTable();

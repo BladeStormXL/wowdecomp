@@ -6,11 +6,8 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// STATIC: 0x00AC467C
 int32_t CSimpleModelFFX::s_metatable = LUA_NOREF;
 
-// VERIFY: d1322319 auto
-// OFFSET: 0x004E6BE0
 static int32_t Script_ResetLights(lua_State* L) {
     CSimpleModelFFX* model = static_cast<CSimpleModelFFX*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
 
@@ -26,8 +23,6 @@ static int32_t Script_ResetLights(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1e97ca9e manual
-// OFFSET: 0x004E6C60
 static int32_t Script_AddLight(lua_State* L) {
     const char* name = "model";
     CSimpleModelFFX* model = static_cast<CSimpleModelFFX*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
@@ -64,8 +59,6 @@ static int32_t Script_AddLight(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0b9f472d manual
-// OFFSET: 0x004E6D60
 static int32_t Script_AddCharacterLight(lua_State* L) {
     const char* name = "model";
     CSimpleModelFFX* model = static_cast<CSimpleModelFFX*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
@@ -102,8 +95,6 @@ static int32_t Script_AddCharacterLight(lua_State* L) {
     return 0;
 }
 
-// VERIFY: eeab67da manual
-// OFFSET: 0x004E6E60
 static int32_t Script_AddPetLight(lua_State* L) {
     const char* name = "model";
     CSimpleModelFFX* model = static_cast<CSimpleModelFFX*>(FrameScript_GetObjectThis(L, CSimpleModel::GetObjectType()));
@@ -140,13 +131,10 @@ static int32_t Script_AddPetLight(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3674f866 auto
-// OFFSET: 0x004E6F60
 void CSimpleModelFFX::CreateScriptMetaTable() {
     CSimpleModelFFX::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleModelFFX::RegisterScriptMethods);
 }
 
-// STATIC: 0x00AC465C
 static FrameScript_Method s_ScriptMethods[] = {
     { "ResetLights", &Script_ResetLights },
     { "AddLight", &Script_AddLight },
@@ -154,8 +142,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "AddPetLight", &Script_AddPetLight },
 };
 
-// VERIFY: f7905f30 auto
-// OFFSET: 0x004E6BC0
 void CSimpleModelFFX::RegisterScriptMethods(lua_State* L) {
     CSimpleModel::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

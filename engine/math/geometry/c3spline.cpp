@@ -11,14 +11,11 @@
 #include "engine/math/geometry/C3Spline_CatmullRom.h"
 #include "engine/base/CDataStore.h"
 
-// VERIFY: f58fcef3 manual
-// OFFSET: 0x004096D0
 C3Spline::C3Spline() {
     this->pointCount = 0;
     this->cachedSegLengthCount = 0;
 }
 
-// INLINED
 float C3Spline::GetCachedSegLength(uint32_t index) const {
     STORM_ASSERT(index < cachedSegLengthCount);
 
@@ -29,7 +26,6 @@ float C3Spline::GetCachedSegLength(uint32_t index) const {
     return this->cachedSegLength[index];
 }
 
-// INLINED
 void C3Spline::SetCachedSegLength(float length, uint32_t index) const {
     STORM_ASSERT(index < cachedSegLengthCount);
 
@@ -40,8 +36,6 @@ void C3Spline::SetCachedSegLength(float length, uint32_t index) const {
     }
 }
 
-// VERIFY: a8388e46 manual
-// OFFSET: 0x004C36F0
 const C3Vector& C3Spline::Point(uint32_t pointSub) const {
     STORM_ASSERT(pointSub < pointCount);
 
@@ -52,8 +46,6 @@ const C3Vector& C3Spline::Point(uint32_t pointSub) const {
     return this->points[pointSub];
 }
 
-// VERIFY: 6a282ff5 manual
-// OFFSET: 0x004C3720
 float C3Spline::LengthBeforePoint(uint32_t index) {
     float length = 0.0f;
 
@@ -66,8 +58,6 @@ float C3Spline::LengthBeforePoint(uint32_t index) {
     return length;
 }
 
-// VERIFY: 73880b5b auto
-// OFFSET: 0x004C3830
 void C3Spline::SetPoints(const C3Vector* points, uint32_t count) {
     this->ISetPoints(points, count);
 
@@ -77,8 +67,6 @@ void C3Spline::SetPoints(const C3Vector* points, uint32_t count) {
     }
 }
 
-// VERIFY: 6f441caf manual
-// OFFSET: 0x004C3870
 void C3Spline::Pos(float t, C3Vector& pos, EvalType type) {
     if (t <= 0.0f) {
         pos = this->points[0];
@@ -97,8 +85,6 @@ void C3Spline::Pos(float t, C3Vector& pos, EvalType type) {
     }
 }
 
-// VERIFY: 42c46af7 manual
-// OFFSET: 0x004C3920
 void C3Spline::Vel(float t, C3Vector& vel, EvalType type) {
     float clamped;
 
@@ -117,8 +103,6 @@ void C3Spline::Vel(float t, C3Vector& vel, EvalType type) {
     }
 }
 
-// VERIFY: dbee021c manual
-// OFFSET: 0x004C3980
 void C3Spline::Frame(float t, C44Matrix& frame, EvalType type) {
     float clamped;
 
@@ -135,8 +119,6 @@ void C3Spline::Frame(float t, C44Matrix& frame, EvalType type) {
     }
 }
 
-// VERIFY: 551adffe manual
-// OFFSET: 0x004C39D0
 void C3Spline::Evaluate(uint32_t seg, float t, const C44Matrix& basis, C3Vector& pos) {
     const float* row = &basis.a0;
 
@@ -156,8 +138,6 @@ void C3Spline::Evaluate(uint32_t seg, float t, const C44Matrix& basis, C3Vector&
     }
 }
 
-// VERIFY: 791c078d manual
-// OFFSET: 0x004C3A70
 void C3Spline::EvaluateDer1(uint32_t seg, float t, const C44Matrix& basis, C3Vector& vel) {
     const float* row = &basis.a0;
 
@@ -177,8 +157,6 @@ void C3Spline::EvaluateDer1(uint32_t seg, float t, const C44Matrix& basis, C3Vec
     }
 }
 
-// VERIFY: a6dddf58 auto
-// OFFSET: 0x004C3B10
 float C3Spline::SegLength(uint32_t seg, const C44Matrix& basis) {
     float step = 0.05f;
     float length = 0.0f;
@@ -202,8 +180,6 @@ float C3Spline::SegLength(uint32_t seg, const C44Matrix& basis) {
     return length;
 }
 
-// VERIFY: c8ceaa76 manual
-// OFFSET: 0x004C3BD0
 void C3Spline::ArclengthSegT(float t, const C44Matrix& basis, uint32_t segCount, uint32_t& seg, float& segT) const {
     if (segCount <= 1) {
         seg = 0;
@@ -230,8 +206,6 @@ void C3Spline::ArclengthSegT(float t, const C44Matrix& basis, uint32_t segCount,
     segT = (target - before) / this->GetCachedSegLength(seg);
 }
 
-// VERIFY: 735c6cce manual
-// OFFSET: 0x004C3C80
 float C3Spline::ILength(uint32_t segCount) {
     float length = 0.0f;
 
@@ -242,8 +216,6 @@ float C3Spline::ILength(uint32_t segCount) {
     return length;
 }
 
-// VERIFY: 982a9f86 manual
-// OFFSET: 0x004C3D80
 void C3Spline::GetPoints(C3Vector* points, uint32_t count) {
     uint32_t n = count >= this->pointCount ? this->pointCount : count;
 
@@ -260,8 +232,6 @@ void C3Spline::GetPoints(C3Vector* points, uint32_t count) {
     }
 }
 
-// VERIFY: 1e5ef38f manual
-// OFFSET: 0x004C4CD0
 void C3Spline::ISetPoints(const C3Vector* points, uint32_t count) {
     this->pointCount = count;
 
@@ -280,8 +250,6 @@ void C3Spline::ISetPoints(const C3Vector* points, uint32_t count) {
     }
 }
 
-// VERIFY: 9a5cc932 manual
-// OFFSET: 0x006EBE80
 C3Spline& C3Spline::operator=(const C3Spline& source) {
     this->cachedLength = source.cachedLength;
 
@@ -302,23 +270,16 @@ C3Spline& C3Spline::operator=(const C3Spline& source) {
     return *this;
 }
 
-// VERIFY: 2d50a3f0 auto
-// OFFSET: 0x008E5250
 SPLINE_MODE C3Spline::GetSplineMode() {
     return MODE_LINEAR;
 }
 
-// VERIFY: aa7f98b5 auto
-// OFFSET: 0x00946080
 uint32_t C3Spline::IGetPoints(float t, C3Vector* points, uint32_t count) {
     return 0;
 }
 
-// STATIC: 0x00AC3778
 static const C44Matrix s_bezier3Basis(-1.0f, 3.0f, -3.0f, 1.0f, 3.0f, -6.0f, 3.0f, 0.0f, -3.0f, 3.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f);
 
-// VERIFY: dc9fe2ff manual
-// OFFSET: 0x004C3E00
 void C3Spline_Bezier3::ParametricSegT(float t, uint32_t& seg, float& segT) {
     float segCount = static_cast<float>(this->pointCount / 3);
 
@@ -326,23 +287,16 @@ void C3Spline_Bezier3::ParametricSegT(float t, uint32_t& seg, float& segT) {
     segT = (t - 1.0f / segCount * seg) * segCount;
 }
 
-// VERIFY: 52f16011 manual
-// OFFSET: 0x004C3E70
 void C3Spline_Bezier3::EvaluateDer1(uint32_t seg, float t, C3Vector& vel) {
-    // STATIC: 0x00B4A308
     static const C34Matrix s_bezier3Der1 = { -3.0f, 6.0f, -3.0f, 9.0f, -12.0f, 3.0f, -9.0f, 6.0f, 0.0f, 3.0f, 0.0f, 0.0f };
 
     C3Spline::EvaluateDer1(3 * seg, t, C44Matrix(s_bezier3Der1), vel);
 }
 
-// VERIFY: ab3e3930 auto
-// OFFSET: 0x004C3F30
 float C3Spline_Bezier3::ILength() {
     return C3Spline::ILength(this->pointCount / 3);
 }
 
-// VERIFY: acbe268f manual
-// OFFSET: 0x004C3F50
 void C3Spline_Bezier3::IValidateCache() {
     uint32_t segCount = this->pointCount / 3;
 
@@ -351,8 +305,6 @@ void C3Spline_Bezier3::IValidateCache() {
     }
 }
 
-// VERIFY: 6b4b8613 auto
-// OFFSET: 0x004C4880
 void C3Spline_Bezier3::IPosParametric(float t, C3Vector& pos) {
     uint32_t seg;
     float segT;
@@ -361,8 +313,6 @@ void C3Spline_Bezier3::IPosParametric(float t, C3Vector& pos) {
     C3Spline::Evaluate(3 * seg, segT, s_bezier3Basis, pos);
 }
 
-// VERIFY: f36e188f auto
-// OFFSET: 0x004C48D0
 void C3Spline_Bezier3::IPosArclength(float t, C3Vector& pos) {
     uint32_t seg;
     float segT;
@@ -371,8 +321,6 @@ void C3Spline_Bezier3::IPosArclength(float t, C3Vector& pos) {
     C3Spline::Evaluate(3 * seg, segT, s_bezier3Basis, pos);
 }
 
-// VERIFY: a40845ff auto
-// OFFSET: 0x004C4930
 void C3Spline_Bezier3::IVelParametric(float t, C3Vector& vel) {
     uint32_t seg;
     float segT;
@@ -381,8 +329,6 @@ void C3Spline_Bezier3::IVelParametric(float t, C3Vector& vel) {
     this->EvaluateDer1(seg, segT, vel);
 }
 
-// VERIFY: 235feadf auto
-// OFFSET: 0x004C4970
 void C3Spline_Bezier3::IVelArclength(float t, C3Vector& vel) {
     uint32_t seg;
     float segT;
@@ -391,8 +337,6 @@ void C3Spline_Bezier3::IVelArclength(float t, C3Vector& vel) {
     this->EvaluateDer1(seg, segT, vel);
 }
 
-// VERIFY: 72cbfd7e manual
-// OFFSET: 0x004C49C0
 void C3Spline_Bezier3::IFrameArclength(float t, C44Matrix& frame) {
     uint32_t seg;
     float segT;
@@ -428,8 +372,6 @@ void C3Spline_Bezier3::IFrameArclength(float t, C44Matrix& frame) {
     frame.c2 = frame.b1 * frame.a0 - frame.b0 * frame.a1;
 }
 
-// VERIFY: 3eb1cf44 manual
-// OFFSET: 0x004C4D50
 void C3Spline_Bezier3::ISetPoints(const C3Vector* points, uint32_t count) {
     uint32_t segCount = count / 3;
     this->cachedSegLengthCount = segCount;
@@ -443,26 +385,18 @@ void C3Spline_Bezier3::ISetPoints(const C3Vector* points, uint32_t count) {
     C3Spline::ISetPoints(points, nPoints);
 }
 
-// STATIC: 0x00AC37B8
 static const C44Matrix s_catmullRomBasis(-0.5f, 1.0f, -0.5f, 0.0f, 1.5f, -2.5f, 0.0f, 1.0f, -1.5f, 2.0f, 0.5f, 0.0f, 0.5f, -0.5f, 0.0f, 0.0f);
 
-// STATIC: 0x00AC37F8
 static const C34Matrix s_catmullRomDer1 = { -1.5f, 2.0f, -0.5f, 4.5f, -5.0f, 0.0f, -4.5f, 4.0f, 0.5f, 1.5f, -1.0f, 0.0f };
 
-// VERIFY: e9bcea7f auto
-// OFFSET: 0x00409740
 C3Spline_CatmullRom::C3Spline_CatmullRom() {
     this->splineMode = MODE_CATMULLROM;
 }
 
-// VERIFY: 0afb68ad auto
-// OFFSET: 0x00409760
 SPLINE_MODE C3Spline_CatmullRom::GetSplineMode() {
     return this->splineMode;
 }
 
-// VERIFY: f3bb76de manual
-// OFFSET: 0x004C3FD0
 void C3Spline_CatmullRom::Evaluate(uint32_t seg, float t, C3Vector& pos) {
     if (this->splineMode != MODE_LINEAR) {
         C3Spline::Evaluate(seg, t, s_catmullRomBasis, pos);
@@ -477,8 +411,6 @@ void C3Spline_CatmullRom::Evaluate(uint32_t seg, float t, C3Vector& pos) {
     pos = result;
 }
 
-// VERIFY: f0c48125 manual
-// OFFSET: 0x004C40B0
 float C3Spline_CatmullRom::SegLength(uint32_t seg) {
     if (this->splineMode != MODE_LINEAR) {
         return C3Spline::SegLength(seg, s_catmullRomBasis);
@@ -494,8 +426,6 @@ float C3Spline_CatmullRom::SegLength(uint32_t seg) {
     return CMath::sqrt_(dx * dx + dz * dz + dy * dy);
 }
 
-// VERIFY: 6f5dd97e manual
-// OFFSET: 0x004C4140
 void C3Spline_CatmullRom::ParametricSegT(float t, uint32_t& seg, float& segT) {
     float segCount = static_cast<float>(this->pointCount - 3);
 
@@ -503,14 +433,10 @@ void C3Spline_CatmullRom::ParametricSegT(float t, uint32_t& seg, float& segT) {
     segT = (t - 1.0f / segCount * seg) * segCount;
 }
 
-// VERIFY: 90d58011 auto
-// OFFSET: 0x004C41B0
 float C3Spline_CatmullRom::ILength() {
     return C3Spline::ILength(this->pointCount - 3);
 }
 
-// VERIFY: a9242506 manual
-// OFFSET: 0x004C41C0
 void C3Spline_CatmullRom::IValidateCache() {
     uint32_t segCount = this->pointCount - 3;
 
@@ -519,8 +445,6 @@ void C3Spline_CatmullRom::IValidateCache() {
     }
 }
 
-// VERIFY: 093a92f1 auto
-// OFFSET: 0x004C4230
 void C3Spline_CatmullRom::IPosArclength(float t, C3Vector& pos) {
     uint32_t seg;
     float segT;
@@ -529,8 +453,6 @@ void C3Spline_CatmullRom::IPosArclength(float t, C3Vector& pos) {
     this->Evaluate(seg, segT, pos);
 }
 
-// VERIFY: 20c0de0e auto
-// OFFSET: 0x004C4280
 void C3Spline_CatmullRom::IPosParametric(float t, C3Vector& pos) {
     uint32_t seg;
     float segT;
@@ -539,8 +461,6 @@ void C3Spline_CatmullRom::IPosParametric(float t, C3Vector& pos) {
     this->Evaluate(seg, segT, pos);
 }
 
-// VERIFY: 7e41051b auto
-// OFFSET: 0x004C42C0
 void C3Spline_CatmullRom::IVelArclength(float t, C3Vector& vel) {
     float clamped;
 
@@ -559,8 +479,6 @@ void C3Spline_CatmullRom::IVelArclength(float t, C3Vector& vel) {
     C3Spline::EvaluateDer1(seg, segT, C44Matrix(s_catmullRomDer1), vel);
 }
 
-// VERIFY: f98a7b11 auto
-// OFFSET: 0x004C4340
 void C3Spline_CatmullRom::IVelParametric(float t, C3Vector& vel) {
     float clamped;
 
@@ -579,8 +497,6 @@ void C3Spline_CatmullRom::IVelParametric(float t, C3Vector& vel) {
     C3Spline::EvaluateDer1(seg, segT, C44Matrix(s_catmullRomDer1), vel);
 }
 
-// VERIFY: 9b45b540 manual
-// OFFSET: 0x004C43B0
 void C3Spline_CatmullRom::IFrameArclength(float t, C44Matrix& frame) {
     uint32_t seg;
     float segT;
@@ -646,8 +562,6 @@ void C3Spline_CatmullRom::IFrameArclength(float t, C44Matrix& frame) {
     frame.c2 = frame.a0 * frame.b1 - frame.a1 * frame.b0;
 }
 
-// VERIFY: 936d407a manual
-// OFFSET: 0x004C4600
 uint32_t C3Spline_CatmullRom::IGetPoints(float t, C3Vector* points, uint32_t count) {
     uint32_t pointCount = this->pointCount;
     uint32_t seg;
@@ -672,8 +586,6 @@ uint32_t C3Spline_CatmullRom::IGetPoints(float t, C3Vector* points, uint32_t cou
     return remaining;
 }
 
-// VERIFY: ad1247b6 auto
-// OFFSET: 0x004C4DA0
 void C3Spline_CatmullRom::ISetPoints(const C3Vector* pts, uint32_t count) {
     if (count) {
         STORM_ASSERT(count > 3);

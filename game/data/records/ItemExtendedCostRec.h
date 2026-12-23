@@ -12,14 +12,14 @@ static const uint32_t MAX_ITEM_EXTENDED_COST_ITEMS = 5;
 
 class ItemExtendedCostRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_honorPoints;
-    /* 0008 */ int32_t m_arenaPoints;
-    /* 000C */ int32_t m_arenaBracket;
-    /* 0010 */ int32_t m_itemID [MAX_ITEM_EXTENDED_COST_ITEMS];
-    /* 0024 */ int32_t m_itemCount [MAX_ITEM_EXTENDED_COST_ITEMS];
-    /* 0038 */ int32_t m_requiredArenaRating;
-    /* 003C */ int32_t m_itemPurchaseGroup;
+    int32_t m_id;
+    int32_t m_honorPoints;
+    int32_t m_arenaPoints;
+    int32_t m_arenaBracket;
+    int32_t m_itemID [MAX_ITEM_EXTENDED_COST_ITEMS];
+    int32_t m_itemCount [MAX_ITEM_EXTENDED_COST_ITEMS];
+    int32_t m_requiredArenaRating;
+    int32_t m_itemPurchaseGroup;
 
     ItemExtendedCostRec();
     ~ItemExtendedCostRec();

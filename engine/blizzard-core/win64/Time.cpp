@@ -3,43 +3,30 @@
 #include <windows.h>
 #include "engine/blizzard-core/system/Time.h"
 
-// STATIC: 0x009E56C0
 const int32_t System_Time::s_daysBeforeMonth[13] = { 0, 31, 59, 90, 120, 151, 182, 212, 243, 273, 304, 334, 365 };
 
-// STATIC: 0x00AB9350
 uint64_t System_Time::timeScaleCycles = 0xFFFFFFFFFFFFFFFF;
 
-// STATIC: 0x00B325B9
 bool System_Time::s_usePerformanceCounter;
 
-// STATIC: 0x00B33264
 Blizzard::Lock::Atomic System_Time::s_tickLock;
 
-// STATIC: 0x00B33270
 int64_t System_Time::s_absBegin;
 
-// STATIC: 0x00B33278
 uint32_t System_Time::s_lastTickCount;
 
-// STATIC: 0x00B33280
 double System_Time::timeScaleMilliseconds;
 
-// STATIC: 0x00B33288
 Blizzard::Time::Timestamp System_Time::s_gmBegin;
 
-// STATIC: 0x00B33290
 uint64_t System_Time::s_tickCountHigh;
 
-// STATIC: 0x00B33298
 double System_Time::timeScaleNanoseconds;
 
-// STATIC: 0x00B332A0
 double System_Time::timeScaleSeconds;
 
-// STATIC: 0x00B332A8
 double System_Time::timeScaleMicroseconds;
 
-// OFFSET: 0x00428F00
 Blizzard::Time::Timestamp Blizzard::Time::FromFileTime(uint64_t fileTime) {
     if (fileTime <= 0x0077A5D6AA8BF851) {
         return static_cast<Timestamp>(0x8000000000000000);
@@ -52,7 +39,6 @@ Blizzard::Time::Timestamp Blizzard::Time::FromFileTime(uint64_t fileTime) {
     return 0x7FFFFFFFFFFFFFFF;
 }
 
-// OFFSET: 0x00428F60
 double System_Time::MeasureDrift(int64_t frequency, LARGE_INTEGER* counter, DWORD* tickCount) {
     DWORD tick;
     LARGE_INTEGER now;
@@ -71,7 +57,6 @@ double System_Time::MeasureDrift(int64_t frequency, LARGE_INTEGER* counter, DWOR
     return fabs(counterSeconds - tickSeconds * 0.001) / counterSeconds;
 }
 
-// OFFSET: 0x00428FF0
 uint64_t System_Time::GetTickCount64() {
     while (s_tickLock.Increment() != 1) {
         s_tickLock.Decrement();
@@ -90,7 +75,6 @@ uint64_t System_Time::GetTickCount64() {
     return s_tickCountHigh + s_lastTickCount;
 }
 
-// OFFSET: 0x00429070
 void Blizzard::Time::BreakTime(Timestamp time, TimeRec& rec) {
     int32_t nanosecond = static_cast<int32_t>(time % 1000000000);
 
@@ -128,7 +112,6 @@ void Blizzard::Time::BreakTime(Timestamp time, TimeRec& rec) {
     }
 }
 
-// OFFSET: 0x00429170
 Blizzard::Time::Timestamp Blizzard::Time::MakeTime(const TimeRec& rec) {
     SYSTEMTIME systemTime;
     systemTime.wYear = static_cast<WORD>(rec.year);
@@ -156,7 +139,6 @@ Blizzard::Time::Timestamp Blizzard::Time::MakeTime(const TimeRec& rec) {
     return result;
 }
 
-// OFFSET: 0x0042E870
 bool System_Time::CalibrateFrequency(LARGE_INTEGER* frequency) {
     if (!QueryPerformanceFrequency(frequency) || !frequency->QuadPart) {
         return false;
@@ -185,7 +167,6 @@ bool System_Time::CalibrateFrequency(LARGE_INTEGER* frequency) {
     return true;
 }
 
-// OFFSET: 0x004337C0
 bool System_Time::InitFrequency(LARGE_INTEGER* frequency) {
     OSVERSIONINFOA versionInfo;
     versionInfo.dwOSVersionInfoSize = sizeof(versionInfo);
@@ -202,7 +183,6 @@ bool System_Time::InitFrequency(LARGE_INTEGER* frequency) {
     return false;
 }
 
-// OFFSET: 0x00435C80
 bool System_Time::TimeInit() {
     LARGE_INTEGER frequency;
     s_usePerformanceCounter = InitFrequency(&frequency);
@@ -231,7 +211,6 @@ bool System_Time::TimeInit() {
     return true;
 }
 
-// OFFSET: 0x00435D80
 Blizzard::Time::Timestamp Blizzard::Time::GetTimestamp() {
     if (System_Time::timeScaleCycles == 0xFFFFFFFFFFFFFFFF) {
         System_Time::TimeInit();
@@ -249,7 +228,6 @@ Blizzard::Time::Timestamp Blizzard::Time::GetTimestamp() {
     return FromFileTime((static_cast<uint64_t>(fileTime.dwHighDateTime) << 32) | fileTime.dwLowDateTime);
 }
 
-// OFFSET: 0x00435E20
 int64_t Blizzard::Time::Milliseconds() {
     if (System_Time::timeScaleCycles == 0xFFFFFFFFFFFFFFFF) {
         System_Time::TimeInit();

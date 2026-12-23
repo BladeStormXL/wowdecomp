@@ -29,31 +29,31 @@ struct CHARACTER_INFO {
         CUSTOMIZE_RETAIN_MASK = 0xFFEEFFFE,
     };
 
-    /* 0000 */ WOWGUID guid;
-    /* 0008 */ char name [CHARACTER_INFO::NAME_BYTE_CAPACITY];
-    /* 0038 */ uint32_t mapID;
-    /* 003C */ uint32_t zoneID;
-    /* 0040 */ uint32_t guildID;
-    /* 0044 */ C3Vector position;
-    /* 0050 */ uint32_t inventoryItemDisplayID [CHARACTER_INFO::INVENTORY_DISPLAY_SLOT_COUNT];
-    /* 00AC */ uint32_t inventoryItemType [CHARACTER_INFO::INVENTORY_DISPLAY_SLOT_COUNT];
-    /* 0108 */ uint32_t inventoryItemVisualID [CHARACTER_INFO::INVENTORY_DISPLAY_SLOT_COUNT];
-    /* 0164 */ uint32_t petDisplayInfoID;
-    /* 0168 */ uint32_t petExperienceLevel;
-    /* 016C */ uint32_t petCreatureFamilyID;
-    /* 0170 */ uint32_t flags;
-    /* 0174 */ uint32_t customizeFlags;
-    /* 0178 */ uint8_t raceID;
-    /* 0179 */ uint8_t classID;
-    /* 017A */ uint8_t sexID;
-    /* 017B */ uint8_t skinColorID;
-    /* 017C */ uint8_t faceID;
-    /* 017D */ uint8_t hairStyleID;
-    /* 017E */ uint8_t hairColorID;
-    /* 017F */ uint8_t facialHairStyleID;
-    /* 0180 */ uint8_t experienceLevel;
-    /* 0181 */ uint8_t firstLogin;
-    /* 0182 */ uint8_t unused_0182[6];
+    WOWGUID guid;
+    char name [CHARACTER_INFO::NAME_BYTE_CAPACITY];
+    uint32_t mapID;
+    uint32_t zoneID;
+    uint32_t guildID;
+    C3Vector position;
+    uint32_t inventoryItemDisplayID [CHARACTER_INFO::INVENTORY_DISPLAY_SLOT_COUNT];
+    uint32_t inventoryItemType [CHARACTER_INFO::INVENTORY_DISPLAY_SLOT_COUNT];
+    uint32_t inventoryItemVisualID [CHARACTER_INFO::INVENTORY_DISPLAY_SLOT_COUNT];
+    uint32_t petDisplayInfoID;
+    uint32_t petExperienceLevel;
+    uint32_t petCreatureFamilyID;
+    uint32_t flags;
+    uint32_t customizeFlags;
+    uint8_t raceID;
+    uint8_t classID;
+    uint8_t sexID;
+    uint8_t skinColorID;
+    uint8_t faceID;
+    uint8_t hairStyleID;
+    uint8_t hairColorID;
+    uint8_t facialHairStyleID;
+    uint8_t experienceLevel;
+    uint8_t firstLogin;
+    uint8_t unused_0182[6];
 };
 
 class RealmConnection : public NetClient {
@@ -84,7 +84,7 @@ class RealmConnection : public NetClient {
     };
 
     struct REALMCONNECTIONNODE : public TSLinkedNode<RealmConnection::REALMCONNECTIONNODE> {
-        /* 0008 */ RealmConnection* m_connection;
+        RealmConnection* m_connection;
 
         REALMCONNECTIONNODE();
     };
@@ -95,30 +95,30 @@ class RealmConnection : public NetClient {
     static int32_t MessageHandler(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
     static void PollNet(const void* data, void* param);
 
-    /* 2EE0 */ RealmResponse* m_realmResponse;
-    /* 2EE4 */ uint32_t m_restrictHuman;
-    /* 2EE8 */ uint32_t m_restrictDwarf;
-    /* 2EEC */ uint32_t m_restrictGnome;
-    /* 2EF0 */ uint32_t m_restrictNightElf;
-    /* 2EF4 */ uint32_t m_restrictDraenei;
-    /* 2EF8 */ uint32_t m_restrictOrc;
-    /* 2EFC */ uint32_t m_restrictTroll;
-    /* 2F00 */ uint32_t m_restrictTauren;
-    /* 2F04 */ uint32_t m_restrictUndead;
-    /* 2F08 */ uint32_t m_restrictBloodElf;
-    /* 2F0C */ TSFixedArray<CHARACTER_INFO> m_characterList;
-    /* 2F18 */ uint8_t m_authenticated;
-    /* 2F19 */ uint8_t unused_2F19[3];
-    /* 2F1C */ uint32_t m_queuePosition;
-    /* 2F20 */ uint32_t m_freeCharacterMigration;
-    /* 2F24 */ uint32_t m_billingTimeRemaining;
-    /* 2F28 */ uint32_t m_billingTimeRested;
-    /* 2F2C */ uint8_t m_billingFlags;
-    /* 2F2D */ uint8_t m_accountExpansion;
-    /* 2F2E */ uint8_t unused_2F2E[2];
-    /* 2F30 */ uint32_t m_regionId;
-    /* 2F34 */ uint32_t m_battlegroupId;
-    /* 2F38 */ uint32_t m_realmId;
+    RealmResponse* m_realmResponse;
+    uint32_t m_restrictHuman;
+    uint32_t m_restrictDwarf;
+    uint32_t m_restrictGnome;
+    uint32_t m_restrictNightElf;
+    uint32_t m_restrictDraenei;
+    uint32_t m_restrictOrc;
+    uint32_t m_restrictTroll;
+    uint32_t m_restrictTauren;
+    uint32_t m_restrictUndead;
+    uint32_t m_restrictBloodElf;
+    TSFixedArray<CHARACTER_INFO> m_characterList;
+    uint8_t m_authenticated;
+    uint8_t unused_2F19[3];
+    uint32_t m_queuePosition;
+    uint32_t m_freeCharacterMigration;
+    uint32_t m_billingTimeRemaining;
+    uint32_t m_billingTimeRested;
+    uint8_t m_billingFlags;
+    uint8_t m_accountExpansion;
+    uint8_t unused_2F2E[2];
+    uint32_t m_regionId;
+    uint32_t m_battlegroupId;
+    uint32_t m_realmId;
 
     ~RealmConnection() override;
     void HandleAuthChallenge(AuthenticationChallenge* challenge) override;

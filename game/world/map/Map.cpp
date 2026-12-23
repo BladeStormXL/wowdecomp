@@ -93,293 +93,196 @@
 static const int32_t MAXALPHA = 127;
 static const float FOOTPRINT_FADEOUT_RATE = 0.00016666666f;
 
-// STATIC: 0x00CF4938
 TSGrowableArray<CGxVertexPC> CMap::debugVertexArray;
 
-// STATIC: 0x00CF4948
 TSGrowableArray<uint16_t> CMap::debugIndexArray;
 
-// STATIC: 0x00CE04A8
 CMapLight* CMap::s_mapLight;
 
-// STATIC: 0x00ADF800
 float CMap::s_liquidAlphaScale = 0.58333333f;
 
-// STATIC: 0x00ADFBC4
 int32_t s_mapId = -1;
 
-// STATIC: 0x00ADFBCC
 FVBBList CMap::s_vbbList;
 
-// STATIC: 0x00AEED74
 TSExplicitList<CMapRenderChunk, offsetof(CMapRenderChunk, m_renderChunkLink)> CMap::s_mapRenderChunkFreeList;
 
-// STATIC: 0x00AEED80
 TSExplicitList<CMapChunkBuf, offsetof(CMapChunkBuf, m_link)> CMap::s_chunkBufFreeList;
 
-// STATIC: 0x00AEED8C
 TSList<CMapArea, TSGetExplicitLink<CMapArea> > CMap::areaList = TSExplicitList<CMapArea, offsetof(CMapArea, lameAssLink)>();
 
-// STATIC: 0x00AEEDA4
 TSList<CMapChunk, TSGetExplicitLink<CMapChunk> > CMap::chunkList = TSExplicitList<CMapChunk, offsetof(CMapChunk, lameAssLink)>();
 
-// STATIC: 0x00AEEDBC
 TSList<CMapObjDefGroup, TSGetExplicitLink<CMapObjDefGroup> > CMap::mapObjDefGroupList = TSExplicitList<CMapObjDefGroup, offsetof(CMapObjDefGroup, lameAssLink)>();
 
-// STATIC: 0x00AEEDC8
 TSList<CMapEntity, TSGetExplicitLink<CMapEntity> > CMap::entityList = TSExplicitList<CMapEntity, offsetof(CMapEntity, lameAssLink)>();
 
-// STATIC: 0x00AEEDD4
 TSList<CMapLight, TSGetExplicitLink<CMapLight> > CMap::lightList = TSExplicitList<CMapLight, offsetof(CMapLight, lameAssLink)>();
 
-// STATIC: 0x00ADFBEC
 TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> > CMap::areaLinkList = TSExplicitList<CMapBaseObjLink, offsetof(CMapBaseObjLink, refLink)>();
 
-// STATIC: 0x00ADFC28
 TSExplicitList<CMapRenderChunk, offsetof(CMapRenderChunk, m_renderChunkLink)> CMap::mapRenderChunkUpdateList;
 
-// STATIC: 0x00CE049D
 bool CMap::enableSpecularTerrain;
 
-// STATIC: 0x00CE05D0
 char CMap::wdtFilename[256];
 
-// STATIC: 0x00CE06D0
 char CMap::mapName[256];
 
-// STATIC: 0x00CE07D0
 char CMap::mapPath[256];
 
-// STATIC: 0x00CDF7D0
 float CMap::s_depthCoordTable0[256];
 
-// STATIC: 0x00CDFBD0
 float CMap::s_depthCoordTable1[256];
 
-// STATIC: 0x00CDFFF8
 CGxBuf* CMap::lowDetailIndexBuf;
 
-// STATIC: 0x00CDFFFC
 CGxPool* CMap::lowDetailIndexPool;
 
-// STATIC: 0x00CE0000
 CGxShader* CMap::pixelShader_TerrainSM;
 
-// STATIC: 0x00CE0004
 CGxShader* CMap::pixelShader_Terrain0_env;
 
-// STATIC: 0x00CE0008
 CGxShader* CMap::vertexShader_Terrain[128];
 
-// STATIC: 0x00CE0208
 CGxShader* CMap::pixelShader_Terrain3[96];
 
-// STATIC: 0x00CE0388
 CGxShader* CMap::pixelShader_Terrain2[32];
 
-// STATIC: 0x00CE0408
 CGxShader* CMap::pixelShader_Terrain1[32];
 
-// STATIC: 0x00CE0488
 CGxShader* CMap::pixelShader_Terrain0[3];
 
-// STATIC: 0x00CE04A4
 int32_t CMap::uniqueId;
 
-// STATIC: 0x00CE04AC
 int32_t CMap::oldSelectLightParm;
 
-// STATIC: 0x00CE04C4
 uint32_t CMap::s_queryTag;
 
-// STATIC: 0x00CE04C8
 uint32_t CMap::cCount;
 
-// STATIC: 0x00CE08D0
 CMapAreaMed* CMap::areaMedArray[MAP_AREA_COUNT];
 
-// STATIC: 0x00CE48D0
 CMapArea* CMap::m_areaTable[MAP_AREA_COUNT];
 
-// STATIC: 0x00CE88D0
 SMAreaInfo CMap::m_areaInfo[MAP_AREA_COUNT];
 
-// STATIC: 0x00CF08F0
 int32_t CMap::bActive;
 
-// STATIC: 0x00CF08F4
 int32_t CMap::bDungeon;
 
-// STATIC: 0x00CF08F8
 BOOL CMap::s_useSSE;
 
-// STATIC: 0x00CF4928
 TSGrowableArray<uint32_t> CMap::scCollideList;
 
-// STATIC: 0x00D253A4
 int32_t CMap::freeCounts[11];
 
-// STATIC: 0x00D253D0
 int32_t CMap::counts[11];
 
-// STATIC: 0x00D253FC
 uint32_t* CMap::lightHeap;
 
-// STATIC: 0x00D25400
 uint32_t* CMap::cacheLightHeap;
 
-// STATIC: 0x00D25404
 uint32_t* CMap::mapObjGroupHeap;
 
-// STATIC: 0x00D25408
 uint32_t* CMap::mapObjHeap;
 
-// STATIC: 0x00D2540C
 uint32_t* CMap::baseObjLinkHeap;
 
-// STATIC: 0x00D25410
 uint32_t* CMap::areaHeap;
 
-// STATIC: 0x00D25414
 uint32_t* CMap::areaMedHeap;
 
-// STATIC: 0x00D25418
 CMapAreaLowHeap* CMap::areaLowHeap;
 
-// STATIC: 0x00D2541C
 uint32_t* CMap::chunkHeap;
 
-// STATIC: 0x00D25420
 uint32_t* CMap::doodadDefHeap;
 
-// STATIC: 0x00D25424
 uint32_t* CMap::entityHeap;
 
-// STATIC: 0x00CF4958
 static uint32_t s_nextPlayerFootprint;
 
-// STATIC: 0x00CF495C
 static uint32_t s_nextFootprint;
 
-// STATIC: 0x00ADFD04
 static World::FacetData s_footprintFacets;
 
-// STATIC: 0x00CF4960
 static CMapFootprint s_footprints[144][4];
 
-// STATIC: 0x00CFBE60
 static TSGrowableArray<CMapFootprintTexture> s_footprintTextures;
 
-// STATIC: 0x00D25428
 uint32_t* CMap::mapObjDefGroupHeap;
 
-// STATIC: 0x00D2542C
 uint32_t* CMap::mapObjDefHeap;
 
-// STATIC: 0x00D25430
 uint32_t* CMap::chunkLiquidHeap;
 
-// STATIC: 0x00ADFC10
 TSList<CMapDoodadDef, TSGetExplicitLink<CMapDoodadDef> > CMap::doodadDefList = TSExplicitList<CMapDoodadDef, offsetof(CMapDoodadDef, doodadDefLink)>();
 
-// STATIC: 0x00ADFC64
 C3Vector CMap::s_subchunkCoords[5] = { C3Vector(0.0f, 0.0f, 0.0f), C3Vector(0.0f, -SMOLTILE_SIZE, 0.0f), C3Vector(-SMOLTILE_SIZE, -SMOLTILE_SIZE, 0.0f), C3Vector(-SMOLTILE_SIZE, 0.0f, 0.0f), C3Vector(-HALF_SMOLTILE_SIZE, -HALF_SMOLTILE_SIZE, 0.0f) };
 
-// STATIC: 0x00A3FAF0
 uint32_t CMap::s_holeMask[16] = { 0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000, 0x4000, 0x8000 };
 
-// STATIC: 0x00A3FB30
 int32_t CMap::s_fanIndices[8] = { 17, 0, 0, 1, 18, 17, 1, 18 };
 
-// STATIC: 0x00A3FB50
 int32_t CMap::s_subchunkIndices[8] = { 3, 0, 0, 1, 2, 3, 1, 2 };
 
-// STATIC: 0x00A3FB88
 uint16_t CMap::s_2bitSplatMask[8] = { 0x3, 0xC, 0x30, 0xC0, 0x300, 0xC00, 0x3000, 0xC000 };
 
-// STATIC: 0x00A3FB98
 uint32_t CMap::s_2bitSplatShft[8] = { 0, 2, 4, 6, 8, 10, 12, 14 };
 
-// STATIC: 0x00D25434
 TSHashTable<CMapObjDef, HASHKEY_NONE> CMap::mapObjDefHash;
 
-// STATIC: 0x00CE0498
 int32_t CMap::enableChunkBatching;
 
-// STATIC: 0x00ADFBB4
 const DepthCoordTable* const CMap::s_depthCoordTables[DEPTH_TABLE_CNT] = { &CMap::s_depthCoordTable0, &CMap::s_depthCoordTable1 };
 
-// STATIC: 0x00AEEDB0
 TSList<CChunkLiquid, TSGetExplicitLink<CChunkLiquid> > CMap::chunkLiquidList = TSExplicitList<CChunkLiquid, offsetof(CChunkLiquid, link)>();
 
-// STATIC: 0x00ADFC34
 TSList<CChunkLiquid, TSGetExplicitLink<CChunkLiquid> > CMap::mapChunkLiquidUpdateList = TSExplicitList<CChunkLiquid, offsetof(CChunkLiquid, updateLink)>();
 
-// STATIC: 0x00CF0900
 CMapLowDetail CMap::s_lowDetail;
 
-// STATIC: 0x00CF08D0
 SMMapHeader CMap::header;
 
-// STATIC: 0x00CE04CC
 uint32_t CMap::version;
 
-// STATIC: 0x00ADFBC8
 int32_t CMap::bPreload = 1;
 
-// STATIC: 0x00CE0494
 BOOL CMap::s_isStreamingMode;
 
-// STATIC: 0x00CE04A0
 bool CMap::enableSpecular;
 
-// STATIC: 0x00CE04A1
 bool CMap::enablePixelShaders;
 
-// STATIC: 0x00CE04A2
 bool CMap::enableVertexShaders;
 
-// STATIC: 0x00CE049E
 bool CMap::gTerrainPixelShadersValid;
 
-// STATIC: 0x00CE049F
 bool CMap::enableTerrainShaderVertex;
 
-// STATIC: 0x00CE04A3
 HASHKEY_NONE CMap::s_mapObjDefHashKey;
 
-// STATIC: 0x00ADFBF8
 TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> > CMap::doodadDefLinkList = TSExplicitList<CMapBaseObjLink, offsetof(CMapBaseObjLink, refLink)>();
 
-// STATIC: 0x00ADFC04
 TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> > CMap::mapObjDefLinkList = TSExplicitList<CMapBaseObjLink, offsetof(CMapBaseObjLink, refLink)>();
 
-// STATIC: 0x00AF16CC
 TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> > CMap::s_globalLightList = TSExplicitList<CMapBaseObjLink, offsetof(CMapBaseObjLink, refLink)>();
 
-// STATIC: 0x00ADFC1C
 TSList<CMapChunk, TSGetExplicitLink<CMapChunk> > CMap::mapChunkUpdateList = TSExplicitList<CMapChunk, offsetof(CMapChunk, sortListLink)>();
 
-// STATIC: 0x00D2545C
 TSHashTable<CMapDoodadDef, HASHKEY_DWORD> CMap::doodadDefHash;
 
-// STATIC: 0x00AEEDE0
 TSExplicitList<CDestructibleProxy, offsetof(CDestructibleProxy, m_link)> CMap::destructibleProxies;
 
-// STATIC: 0x00CE04BC
 int32_t CMap::mapGetFacetsCount;
 
-// STATIC: 0x00CE04C0
 int32_t CMap::bspRecurseCount;
 
-// STATIC: 0x00ADFC40
 TSList<CDetailDoodadInst, TSGetExplicitLink<CDetailDoodadInst> > CMap::mapDetailDoodadUpdateList = TSExplicitList<CDetailDoodadInst, offsetof(CDetailDoodadInst, link)>();
 
-// STATIC: 0x00CD7768
 WOWGUID s_lastCollisionGUID;
 
-// VERIFY: 738eb1a4 manual
-// OFFSET: 0x0079B440
 CMapArea* CMap::GetLoadedArea(int32_t areaX, int32_t areaY) {
     CMapArea* area = CMap::GetArea(areaX, areaY);
 
@@ -390,8 +293,6 @@ CMapArea* CMap::GetLoadedArea(int32_t areaX, int32_t areaY) {
     return area;
 }
 
-// VERIFY: 7488cd14 manual
-// OFFSET: 0x0079E470
 CGxShader* CMapRenderChunk::GetVertexShader(int32_t pointLights, int32_t layers, int32_t specular, int32_t vertexColor, int32_t chunkSpecular, int32_t shadow) {
     constexpr uint32_t TERRAIN_VS_POINT_LIGHTS = 2;
     constexpr uint32_t TERRAIN_VS_NUM_LAYERS = 4;
@@ -401,17 +302,15 @@ CGxShader* CMapRenderChunk::GetVertexShader(int32_t pointLights, int32_t layers,
     constexpr uint32_t TERRAIN_VS_SHADOWS = 2;
 
     const int32_t layerIndex = layers - 1;
-    STORM_ASSERT(static_cast<uint32_t>(layerIndex) < 4); // 12213: "layers < 4"
+    STORM_ASSERT(static_cast<uint32_t>(layerIndex) < 4);
     const int32_t idx = 64 * pointLights + 16 * layerIndex + 8 * specular + 4 * vertexColor + 2 * chunkSpecular + (shadow != 0);
     STORM_ASSERT(idx < (TERRAIN_VS_POINT_LIGHTS * TERRAIN_VS_NUM_LAYERS * TERRAIN_VS_SPECULAR_COLOR * TERRAIN_VS_VERTEX_COLOR * TERRAIN_VS_ENV_MAP * TERRAIN_VS_SHADOWS));
     return CMap::vertexShader_Terrain[idx];
 }
 
-// VERIFY: e651a57d manual
-// OFFSET: 0x0079E5C0
 CGxShader* CMap::GetTerrainPixelShader(int32_t bigAlpha, int32_t layers, int32_t shadowMode, int32_t specular, int32_t unlitLayers) {
     const int32_t layerIndex = layers - 1;
-    STORM_ASSERT(static_cast<uint32_t>(layerIndex) < 4); // 12213: "layers < 4"
+    STORM_ASSERT(static_cast<uint32_t>(layerIndex) < 4);
 
     switch (shadowMode) {
         case 0:
@@ -433,8 +332,6 @@ CGxShader* CMap::GetTerrainPixelShader(int32_t bigAlpha, int32_t layers, int32_t
     }
 }
 
-// VERIFY: 2fffff6e manual
-// OFFSET: 0x0079E730
 void CMap::ClearChunkDetailDoodads() {
     for (CMapChunk* chunk = CMap::chunkList.Head(); chunk; chunk = CMap::chunkList.Next(chunk)) {
         if (chunk->detailDoodadInst) {
@@ -444,8 +341,6 @@ void CMap::ClearChunkDetailDoodads() {
     }
 }
 
-// VERIFY: 77579752 manual
-// OFFSET: 0x0079E780
 void CMap::ClearAllRenderChunks() {
     for (CMapChunk* chunk = CMap::chunkList.Head(); chunk; chunk = CMap::chunkList.Next(chunk)) {
         if (chunk->m_renderChunk) {
@@ -454,8 +349,6 @@ void CMap::ClearAllRenderChunks() {
     }
 }
 
-// VERIFY: 9b396a3d manual
-// OFFSET: 0x0079EFF0
 void CDestructibleProxy::FindOrCreate(CDestructibleProxy* proxy) {
     if (!proxy->m_uniqueId) {
         CMap::destructibleProxies.LinkToHead(proxy);
@@ -475,8 +368,6 @@ void CDestructibleProxy::FindOrCreate(CDestructibleProxy* proxy) {
     CMap::destructibleProxies.LinkToHead(created);
 }
 
-// VERIFY: ee012d34 manual
-// OFFSET: 0x0079F210
 void CDestructibleProxy::FreeMatching(CDestructibleProxy* proxy) {
     CDestructibleProxy* next;
 
@@ -493,29 +384,27 @@ void CDestructibleProxy::FreeMatching(CDestructibleProxy* proxy) {
     }
 }
 
-// VERIFY: e85ab889 manual
-// OFFSET: 0x0079F320
 void CMap::Destroy() {
     if (CMap::bActive) {
         CMap::Unload();
     }
 
-    STORM_ASSERT(areaList.Head() == nullptr); // 12213: "areaList.Head() == __null"
+    STORM_ASSERT(areaList.Head() == nullptr);
 #if defined(WOWDECOMP_ASSERTIONS)
     for (const CMapAreaMed* areaMed : areaMedArray) {
-        STORM_ASSERT(areaMed == nullptr); // 12213: "areaMedList.Head() == __null"
+        STORM_ASSERT(areaMed == nullptr);
     }
 #endif
-    STORM_ASSERT(chunkList.Head() == nullptr); // 12213: "chunkList.Head() == __null"
-    STORM_ASSERT(entityList.Head() == nullptr); // 12213: "entityList.Head() == __null"
-    STORM_ASSERT(mapObjDefHash.Head() == nullptr); // 12213: "mapObjDefHash.Head() == __null"
-    STORM_ASSERT(mapObjDefGroupList.Head() == nullptr); // 12213: "mapObjDefGroupList.Head() == __null"
-    STORM_ASSERT(doodadDefHash.Head() == nullptr); // 12213: "doodadDefHash.Head() == __null"
-    STORM_ASSERT(chunkLiquidList.Head() == nullptr); // 12213: "chunkLiquidList.Head() == __null"
-    STORM_ASSERT(areaLinkList.Head() == nullptr); // 12213: "areaLinkList.Head() == __null"
-    STORM_ASSERT(doodadDefLinkList.Head() == nullptr); // 12213: "doodadDefLinkList.Head() == __null"
-    STORM_ASSERT(mapObjDefLinkList.Head() == nullptr); // 12213: "mapObjDefLinkList.Head() == __null"
-    STORM_ASSERT(destructibleProxies.Head() == nullptr); // 12213: "destructibleProxies.Head() == __null"
+    STORM_ASSERT(chunkList.Head() == nullptr);
+    STORM_ASSERT(entityList.Head() == nullptr);
+    STORM_ASSERT(mapObjDefHash.Head() == nullptr);
+    STORM_ASSERT(mapObjDefGroupList.Head() == nullptr);
+    STORM_ASSERT(doodadDefHash.Head() == nullptr);
+    STORM_ASSERT(chunkLiquidList.Head() == nullptr);
+    STORM_ASSERT(areaLinkList.Head() == nullptr);
+    STORM_ASSERT(doodadDefLinkList.Head() == nullptr);
+    STORM_ASSERT(mapObjDefLinkList.Head() == nullptr);
+    STORM_ASSERT(destructibleProxies.Head() == nullptr);
 
     WaterRipple::Destroy();
     CMapObj::Destroy();
@@ -636,8 +525,6 @@ void CMap::Destroy() {
     CMap::s_chunkBufFreeList.Clear();
 }
 
-// VERIFY: cd6270d0 manual
-// OFFSET: 0x0079E4F0
 void CMap::InitializePCFShaders() {
     for (uint32_t i = 0; i < sizeof(CMap::pixelShader_Terrain2) / sizeof(CMap::pixelShader_Terrain2[0]); i++) {
         if (CMap::pixelShader_Terrain2[i]) {
@@ -655,8 +542,6 @@ void CMap::InitializePCFShaders() {
     g_theGxDevicePtr->ShaderCreate(CMap::pixelShader_Terrain3, GxSh_Pixel, "Shaders\\Pixel", CShaderEffect::s_usePcfFiltering ? "Terrain3_pcf" : "Terrain3", sizeof(CMap::pixelShader_Terrain3) / sizeof(CMap::pixelShader_Terrain3[0]));
 }
 
-// VERIFY: 98a7e674 manual
-// OFFSET: 0x0079E7C0
 void CMap::Initialize() {
     CMapArea::Initialize();
     CMapChunk::Initialize();
@@ -755,14 +640,11 @@ void CMap::Initialize() {
     CMap::s_useSSE = 1;
 }
 
-// INLINED
 CMapFootprintTexture::CMapFootprintTexture() {
     this->m_texture = nullptr;
     this->m_vertexCount = 0;
 }
 
-// VERIFY: fa585208 manual
-// OFFSET: 0x0079F860
 void CMap::FootprintDestroy() {
     for (uint32_t i = 0; i < 144; i++) {
         for (uint32_t j = 0; j < 4; j++) {
@@ -777,8 +659,6 @@ void CMap::FootprintDestroy() {
     }
 }
 
-// VERIFY: 3f19b093 manual
-// OFFSET: 0x0079FA10
 void CMap::ClearAllFootprints() {
     for (uint32_t i = 0; i < 144; i++) {
         for (uint32_t j = 0; j < 4; j++) {
@@ -788,8 +668,6 @@ void CMap::ClearAllFootprints() {
     }
 }
 
-// VERIFY: bc21f929 manual
-// OFFSET: 0x007A03C0
 void CMap::FootprintInitialize() {
     CStatus status;
 
@@ -811,8 +689,6 @@ void CMap::FootprintInitialize() {
     }
 }
 
-// VERIFY: 7ce5c762 manual
-// OFFSET: 0x0079E4B0
 CGxShader* CMap::GetPixelShader(bool bigAlpha, bool baseLayer, bool specular) {
     if (!bigAlpha) {
         return CMap::pixelShader_Terrain0[0];
@@ -829,8 +705,6 @@ CGxShader* CMap::GetPixelShader(bool bigAlpha, bool baseLayer, bool specular) {
     return CMap::pixelShader_Terrain0[1];
 }
 
-// VERIFY: 6cf7464a auto
-// OFFSET: 0x007BD480
 int32_t CMap::SafeOpen(const char* fileName, SFileImpl** file) {
     int32_t tries = 10;
 
@@ -846,8 +720,6 @@ int32_t CMap::SafeOpen(const char* fileName, SFileImpl** file) {
     return 1;
 }
 
-// VERIFY: 3ace6e8d manual
-// OFFSET: 0x007BD4D0
 int32_t CMap::SafeRead(const char* filename, SFileImpl* file, void* buffer, uint32_t size) {
     STORM_ASSERT(filename);
 
@@ -865,8 +737,6 @@ int32_t CMap::SafeRead(const char* filename, SFileImpl* file, void* buffer, uint
     return 1;
 }
 
-// VERIFY: 69b638d4 auto
-// OFFSET: 0x007BD540
 void CMap::LoadTex() {
     char fileName[256];
     SStrCopy(fileName, CMap::wdtFilename, STORM_MAX_STR);
@@ -876,8 +746,6 @@ void CMap::LoadTex() {
     TextureLoadBlob(fileName);
 }
 
-// VERIFY: 4c68f31b manual
-// OFFSET: 0x007BD8A0
 void CMap::ValidateShaders() {
     CMap::enableVertexShaders = CWorld::enables2 & Enable_VertexShader;
     CMap::enablePixelShaders = (CWorld::enables & Enables::Enable_PixelShaders) != 0;
@@ -912,8 +780,6 @@ void CMap::ValidateShaders() {
     }
 }
 
-// VERIFY: a8f937fc auto
-// OFFSET: 0x007BD9F0
 void CMap::Preload() {
     CMap::PurgeMaps();
     CMapObj::ClearCache(0);
@@ -935,14 +801,10 @@ void CMap::Preload() {
     CShadowCache::s_needsRebuild = 1;
 }
 
-// VERIFY: 4426576e auto
-// OFFSET: 0x007BDD70
 void CMapObj::InitDefGroup(CMapObj* mapObj, CMapObjGroup* mapObjGroup, CMapObjDef* mapObjDef, CMapObjDefGroup* mapObjDefGroup) {
     mapObjDefGroup->flags = static_cast<MapObjFlag>(mapObjDefGroup->flags | MAPOBJ_FLAG_GROUP_INIT);
 }
 
-// VERIFY: 5b940caf manual
-// OFFSET: 0x007BDE50
 void CMap::CreateMapObjDefGroups(CMapObj* mapObj, CMapObjDef* mapObjDef) {
     STORM_ASSERT(mapObj);
     STORM_ASSERT(mapObjDef);
@@ -971,8 +833,6 @@ void CMap::CreateMapObjDefGroups(CMapObj* mapObj, CMapObjDef* mapObjDef) {
     }
 }
 
-// VERIFY: 99e76495 manual
-// OFFSET: 0x007BFCE0
 void CMap::Load(const char* mapName, int32_t zoneID) {
 
     uint32_t length = SStrCopy(CMap::mapPath, "World\\Maps\\", STORM_MAX_STR);
@@ -1034,8 +894,6 @@ void CMap::Load(const char* mapName, int32_t zoneID) {
 #endif
 }
 
-// VERIFY: 512418e2 auto
-// OFFSET: 0x007BFF20
 CMapObj* CMap::AllocMapObj() {
     uint32_t memHandle;
     void* object = nullptr;
@@ -1050,8 +908,6 @@ CMapObj* CMap::AllocMapObj() {
     return mapObj;
 }
 
-// VERIFY: a3468102 manual
-// OFFSET: 0x007BFF70
 void CMap::FreeMapObj(CMapObj* mapObj) {
     STORM_ASSERT(mapObj);
 
@@ -1060,8 +916,6 @@ void CMap::FreeMapObj(CMapObj* mapObj) {
     ObjectFree(*CMap::mapObjHeap, mapObj->m_objectIndex);
 }
 
-// VERIFY: 3e380871 auto
-// OFFSET: 0x007BFFE0
 CMapObjGroup* CMap::AllocMapObjGroup() {
     uint32_t memHandle;
     void* object = nullptr;
@@ -1076,8 +930,6 @@ CMapObjGroup* CMap::AllocMapObjGroup() {
     return mapObjGroup;
 }
 
-// VERIFY: 13962642 manual
-// OFFSET: 0x007C0030
 void CMap::FreeMapObjGroup(CMapObjGroup* group) {
     STORM_ASSERT(group);
 
@@ -1086,8 +938,6 @@ void CMap::FreeMapObjGroup(CMapObjGroup* group) {
     ObjectFree(*CMap::mapObjGroupHeap, group->objectIndex);
 }
 
-// VERIFY: f22f4d25 auto
-// OFFSET: 0x007C0A90
 CMapAreaLow* CMap::AllocAreaLow() {
     uint32_t memHandle;
     void* object = nullptr;
@@ -1102,24 +952,18 @@ CMapAreaLow* CMap::AllocAreaLow() {
     return areaLow;
 }
 
-// VERIFY: 41bd42d1 manual
-// OFFSET: 0x007C0AE0
 void CMapAreaLowHeap::Delete(CMapAreaLow* areaLow) {
     areaLow->horizonLink.Unlink();
     ObjectFree(this->m_heapId, areaLow->objectIndex);
 }
 
-// VERIFY: 51f512f8 auto
-// OFFSET: 0x007C0C60
 void CMap::FreeAreaLow(CMapAreaLow* areaLow) {
     STORM_ASSERT(areaLow);
-    STORM_ASSERT(areaLow->block == NULL); // 12213: "vbb == __null"
+    STORM_ASSERT(areaLow->block == NULL);
 
     CMap::areaLowHeap->Delete(areaLow);
 }
 
-// VERIFY: 9da97e61 auto
-// OFFSET: 0x007C15F0
 void CMap::ClassifyStaticEntityLink(CMapStaticEntity* entity, CMapObjDef* mapObjDef, CMapObjDefGroup* mapObjDefGroup, uint32_t faceInfo, C3Vector* pos) {
     CMapObjGroup* group = mapObjDef->mapObj->GetGroup(mapObjDefGroup->groupNum, 0);
 
@@ -1138,15 +982,12 @@ void CMap::ClassifyStaticEntityLink(CMapStaticEntity* entity, CMapObjDef* mapObj
     }
 }
 
-// VERIFY: d84c44fe manual
-// OFFSET: 0x007C1660
 bool CMap::LinkStaticEntityGetChunk(C3Vector& pos, float* outHeight, CMapChunk** outChunk) {
     *outChunk = nullptr;
 
     float mx = -(pos.y - HALF_WORLD_SIZE);
     float my = -(pos.x - HALF_WORLD_SIZE);
     STORM_ASSERT(mx >= 0.0f && my >= 0.0f);
-    // 12213: "mx < ((64*16)*((150.0f/36.0f)*8)) && my < ((64*16)*((150.0f/36.0f)*8))"
     STORM_ASSERT(mx < 2.0f * HALF_WORLD_SIZE && my < 2.0f * HALF_WORLD_SIZE);
 
     int32_t cellX = CMath::fint_(mx * OO_COORD_TO_SUBCHUNK - 0.5f);
@@ -1169,8 +1010,6 @@ bool CMap::LinkStaticEntityGetChunk(C3Vector& pos, float* outHeight, CMapChunk**
     return CMap::GetHeightTerrain(chunk, pos, cellX, cellY, outHeight);
 }
 
-// VERIFY: abd054b1 manual
-// OFFSET: 0x007C1DC0
 void CMap::LinkIntersectMapObjDefGroup(CMapObjDef* mapObjDef, CMapObjDefGroup* mapObjDefGroup, C3Vector& start, C3Vector& end, MapObjIntersectData* interiorHit, MapObjIntersectData* groundHit) {
     CMapObj* mapObj = mapObjDef->mapObj;
     CMapObjGroup* group = mapObj->GetGroup(mapObjDefGroup->groupNum, 0);
@@ -1221,8 +1060,6 @@ void CMap::LinkIntersectMapObjDefGroup(CMapObjDef* mapObjDef, CMapObjDefGroup* m
     }
 }
 
-// VERIFY: e5163286 manual
-// OFFSET: 0x007C1F20
 void CMap::FreeBaseObjLinksInBounds(CAaBox* box) {
     for (CMapEntity* entity = CMap::entityList.Head(); entity; entity = CMap::entityList.Next(entity)) {
         if (box->t.x >= entity->bbox.b.x && box->t.y >= entity->bbox.b.y && box->t.z >= entity->bbox.b.z && box->b.x <= entity->bbox.t.x && box->b.y <= entity->bbox.t.y && box->b.z <= entity->bbox.t.z) {
@@ -1237,8 +1074,6 @@ void CMap::FreeBaseObjLinksInBounds(CAaBox* box) {
     }
 }
 
-// VERIFY: 86bfa752 auto
-// OFFSET: 0x007C1FF0
 void CMap::LinkObjectToMapObjDefGroup(CMapStaticEntity* object, CMapObjDefGroup* mapObjDefGroup) {
     CMapBaseObjLink* link = CMap::AllocBaseObjLink(object);
     link->ref = mapObjDefGroup;
@@ -1259,8 +1094,6 @@ void CMap::LinkObjectToMapObjDefGroup(CMapStaticEntity* object, CMapObjDefGroup*
     }
 }
 
-// VERIFY: d4db675a auto
-// OFFSET: 0x007C2040
 bool CMap::LinkObjectToMapExterior(CMapStaticEntity* object) {
     bool linked = false;
 
@@ -1316,8 +1149,6 @@ bool CMap::LinkObjectToMapExterior(CMapStaticEntity* object) {
     return linked;
 }
 
-// VERIFY: 4d233b7e manual
-// OFFSET: 0x007C25D0
 bool CMap::LinkIntersectMapObjDef(CMapObjDef* mapObjDef, C3Vector& start, C3Vector& end, C3Vector& mid, MapObjIntersectData* interiorHit, MapObjIntersectData* groundHit) {
     CMapObj* mapObj = mapObjDef->mapObj;
 
@@ -1343,8 +1174,6 @@ bool CMap::LinkIntersectMapObjDef(CMapObjDef* mapObjDef, C3Vector& start, C3Vect
     return true;
 }
 
-// VERIFY: c04d5774 manual
-// OFFSET: 0x007C2700
 bool CMap::LinkIntersectMapObjDefs(C3Vector& start, C3Vector& end, C3Vector& mid, MapObjIntersectData* interiorHit, MapObjIntersectData* groundHit, CMapChunk* chunk) {
     groundHit[0].t = 1.05f;
     groundHit[0].mapObjDef = nullptr;
@@ -1403,8 +1232,6 @@ bool CMap::LinkIntersectMapObjDefs(C3Vector& start, C3Vector& end, C3Vector& mid
     return true;
 }
 
-// VERIFY: fbe3b25a manual
-// OFFSET: 0x007C28F0
 void CMap::LinkStaticEntity(CMapStaticEntity* entity, C3Vector& top, C3Vector& bottom, C3Vector& mid, int32_t& outInterior, int32_t& outHit, MapObjIntersectData* interiorHit, MapObjIntersectData* groundHit) {
     float height = 100000.0f;
     float terrainT = 2.0f;
@@ -1476,8 +1303,6 @@ void CMap::LinkStaticEntity(CMapStaticEntity* entity, C3Vector& top, C3Vector& b
     }
 }
 
-// VERIFY: d35a4a66 manual
-// OFFSET: 0x007C2F80
 void CMap::LinkStaticEntity(CMapStaticEntity* entity) {
     CMapBaseObjLink* link = entity->m_parentLinkList.Head();
 
@@ -1498,15 +1323,12 @@ void CMap::LinkStaticEntity(CMapStaticEntity* entity) {
     }
 }
 
-// INLINED
 void CMap::RemoveAreaFromTable(const CMapArea* area) {
     int32_t index = CMap::GetAreaIndex(area->index.x, area->index.y);
     STORM_ASSERT(CMap::m_areaTable[index] == area);
     CMap::m_areaTable[index] = nullptr;
 }
 
-// VERIFY: 0728f3ec auto
-// OFFSET: 0x009905C0
 const LiquidTypeRec* GetLiquidTypeRecForArea(uint32_t areaId, uint16_t liquidType) {
     if (!liquidType) {
         return nullptr;
@@ -1530,8 +1352,6 @@ const LiquidTypeRec* GetLiquidTypeRecForArea(uint32_t areaId, uint16_t liquidTyp
     return g_liquidTypeDB.GetRecord(liquidType);
 }
 
-// VERIFY: 44408b24 auto
-// OFFSET: 0x00990530
 static int32_t CompareWMOAreaRec(const void* a, const void* b) {
     const WMOAreaTableRec* ra = static_cast<const WMOAreaTableRec*>(a);
     const WMOAreaTableRec* rb = static_cast<const WMOAreaTableRec*>(b);
@@ -1548,8 +1368,6 @@ static int32_t CompareWMOAreaRec(const void* a, const void* b) {
     return result;
 }
 
-// VERIFY: 5bad450c auto
-// OFFSET: 0x00990560
 WMOAreaTableRec* GetWMOAreaRec(int32_t wmoId, int32_t nameSet, int32_t groupId) {
     WMOAreaTableRec key;
     key.m_NameSetID = nameSet;
@@ -1558,14 +1376,10 @@ WMOAreaTableRec* GetWMOAreaRec(int32_t wmoId, int32_t nameSet, int32_t groupId) 
     return static_cast<WMOAreaTableRec*>(bsearch(&key, g_wmoAreaTableDB.GetNumRecords() <= 0 ? nullptr : g_wmoAreaTableDB.m_records, g_wmoAreaTableDB.GetNumRecords(), sizeof(WMOAreaTableRec), CompareWMOAreaRec));
 }
 
-// VERIFY: 10d86f1c auto
-// OFFSET: 0x0077F8B0
 int32_t CMap::QueryFlightBounds(const C3Vector& pos, float* height) {
     return CMap::GetFlightBounds(pos, height, 0);
 }
 
-// VERIFY: 5c4ccdae manual
-// OFFSET: 0x0079FCC0
 void CMap::RenderFootprints() {
     if (!(CWorld::enables & Enables::Enable_Footprints)) {
         return;
@@ -1678,8 +1492,6 @@ void CMap::RenderFootprints() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 7fce3415 manual
-// OFFSET: 0x0079F760
 void CMap::BuildFootprintMatrix(C44Matrix& matrix, const float* size, int32_t left, float facing) {
     if (left) {
         matrix.Scale(C3Vector(-1.0f, 1.0f, 1.0f));
@@ -1696,8 +1508,6 @@ void CMap::BuildFootprintMatrix(C44Matrix& matrix, const float* size, int32_t le
     matrix.RotateAroundZ(-facing);
 }
 
-// VERIFY: a2657405 manual
-// OFFSET: 0x0079FA70
 void CMap::NewFootprint(int32_t textureId, const float* size, const C3Vector* position, float facing, int32_t left, int32_t terrainType, int32_t activePlayer) {
     if (static_cast<uint32_t>(textureId) >= s_footprintTextures.Count()) {
         return;

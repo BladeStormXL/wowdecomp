@@ -324,10 +324,10 @@ class CM2ModelCall;
 
 class CM2ModelCall {
     public:
-    /* 0000 */ EModelModQ m_type;
-    /* 0004 */ CM2ModelCall* m_next;
-    /* 0008 */ uint32_t m_time;
-    /* 000C */ uintptr_t m_args [17]; // TODO
+    EModelModQ m_type;
+    CM2ModelCall* m_next;
+    uint32_t m_time;
+    uintptr_t m_args [17]; // TODO
 
     CM2ModelCall();
 };

@@ -19,14 +19,14 @@ enum EXECMODE : int32_t {
 };
 
 struct CATEGORYINFO {
-    /* 0000 */ CATEGORY m_category;
-    /* 0004 */ char m_name[20];
+    CATEGORY m_category;
+    char m_name[20];
 };
 
 struct CONSOLECOMMAND : public TSHashObject<CONSOLECOMMAND, HASHKEY_CONSTSTRI> {
-    /* 0018 */ COMMANDHANDLER m_handler;
-    /* 001C */ const char* m_helpText;
-    /* 0020 */ CATEGORY m_category;
+    COMMANDHANDLER m_handler;
+    const char* m_helpText;
+    CATEGORY m_category;
 };
 
 extern char g_commandHistory[32][1024];

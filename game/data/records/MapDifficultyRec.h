@@ -28,13 +28,13 @@ constexpr int32_t RAID_DIFFICULTY_HEROIC_OFFSET = 2;
 
 class MapDifficultyRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_mapID;
-    /* 0008 */ int32_t m_difficulty; // MAP_DIFFICULTY
-    /* 000C */ const char* m_message;
-    /* 0010 */ int32_t m_raidDuration;
-    /* 0014 */ int32_t m_maxPlayers;
-    /* 0018 */ const char* m_difficultystring;
+    int32_t m_id;
+    int32_t m_mapID;
+    int32_t m_difficulty; // MAP_DIFFICULTY
+    const char* m_message;
+    int32_t m_raidDuration;
+    int32_t m_maxPlayers;
+    const char* m_difficultystring;
 
     MapDifficultyRec();
     ~MapDifficultyRec();

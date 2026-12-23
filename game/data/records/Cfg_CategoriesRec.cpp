@@ -8,8 +8,6 @@ Cfg_CategoriesRec::Cfg_CategoriesRec() {
 Cfg_CategoriesRec::~Cfg_CategoriesRec() {
 }
 
-// VERIFY: beb8e737 auto
-// OFFSET: 0x008AAAA0
 const char* Cfg_CategoriesRec::GetFilename() {
     return "DBFilesClient\\Cfg_Categories.dbc";
 }

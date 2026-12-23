@@ -9,9 +9,9 @@ class SFileImpl;
 
 class ChatProfanityRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_text;
-    /* 0008 */ int32_t m_language;
+    int32_t m_id;
+    const char* m_text;
+    int32_t m_language;
 
     ChatProfanityRec();
     ~ChatProfanityRec();

@@ -1,8 +1,6 @@
 #include "game/network/battlenet/bsn/Protocol.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: fcec72ef auto
-// OFFSET: 0x00889E50
 uint32_t BSN::Protocol::GetUInt32(const uint8_t*& cursor) {
     uint32_t value = 0;
 
@@ -13,15 +11,12 @@ uint32_t BSN::Protocol::GetUInt32(const uint8_t*& cursor) {
     return value;
 }
 
-// VERIFY: af4a973b auto
-// OFFSET: 0x00889E80
 BSN::Protocol::Protocol::Protocol(const uint8_t* bytecodeData, uint32_t bytecodeSize, const void* const* codeInfoData, uint32_t codeInfoCount) {
     this->bytecodeSize = bytecodeSize;
     this->codeInfoCount = codeInfoCount;
     this->codeInfo = codeInfoData;
     this->bytecode = bytecodeData;
 
-    // 12213: "bytecodeSize >= 5 * sizeof(u32)"
     STORM_ASSERT(bytecodeSize >= 5 * sizeof(uint32_t));
     const uint8_t* bytecode = bytecodeData;
 
@@ -62,8 +57,6 @@ BSN::Protocol::Protocol::Protocol(const uint8_t* bytecodeData, uint32_t bytecode
     }
 }
 
-// VERIFY: 40eb7cef auto
-// OFFSET: 0x00889F80
 const uint8_t* BSN::Protocol::Protocol::TypeInfo(uint32_t t) const {
     STORM_ASSERT(t < typeIdCount);
 
@@ -74,8 +67,6 @@ const uint8_t* BSN::Protocol::Protocol::TypeInfo(uint32_t t) const {
     return &this->bytecode[offset];
 }
 
-// VERIFY: de035afd auto
-// OFFSET: 0x00889FC0
 const uint8_t* BSN::Protocol::Protocol::DumpInfo(uint32_t t) const {
     STORM_ASSERT(t < typeIdCount);
 
@@ -94,8 +85,6 @@ const uint8_t* BSN::Protocol::Protocol::DumpInfo(uint32_t t) const {
     return &this->bytecode[offset];
 }
 
-// VERIFY: 0f8cdc61 auto
-// OFFSET: 0x0088A000
 const char* BSN::Protocol::Protocol::DumpString(const uint8_t* dumpInfo, uint32_t index) const {
     if (!this->dumpInfoSize || !dumpInfo) {
         return "";

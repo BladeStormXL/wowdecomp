@@ -51,115 +51,79 @@
 #include "game/network/Types.h"
 #include "engine/base/CDataStore.h"
 
-// STATIC: 0x00BE8E24
 TSGrowableArray<SpellUsableInfo> s_shapeshiftSpells;
 
-// STATIC: 0x00BE8E54
 TSGrowableArray<SpellUsableInfo> CGSpellBook::m_combatFeedbackSpells;
 
-// STATIC: 0x00BE5D84
 int32_t CGSpellBook::m_autoRangedSpell;
 
-// STATIC: 0x00BE8DA8
 uint32_t CGSpellBook::m_interruptSchoolMask;
 
-// STATIC: 0x00BE8DAC
 uint32_t CGSpellBook::m_interruptSpecialSchoolMask;
 
-// STATIC: 0x00BE8DB0
 uint32_t CGSpellBook::m_silenceSchoolMask;
 
-// STATIC: 0x00BE8DB4
 uint32_t CGSpellBook::m_silenceSpecialSchoolMask;
 
-// STATIC: 0x00BE7D98
 uint32_t s_petSpellList[MAXIMUM_LEARNED_SPELLS];
 
-// STATIC: 0x00BE8DA4
 uint32_t CGSpellBook::m_numPetSpells;
 
-// STATIC: 0x00BE8DB8
 TSBitField<TSFixedArray<uint32_t> > s_knownSpellBits;
 
-// STATIC: 0x00BE8DD8
 TSFixedArray<int32_t> CGSpellBook::m_languageSpells;
 
 // Inferred name: length of the multi-cast totem spell table below.
 static const int32_t NUM_MULTI_CAST_SPELLS = 4;
 
-// STATIC: 0x00ACCCCC
 static int32_t s_multiCastSpells[NUM_MULTI_CAST_SPELLS] = { 66842, 66843, 66844, 36936 };
 
-// STATIC: 0x00BE5D68
 static int32_t s_dispelMask;
 
-// STATIC: 0x00BE5D6C
 static int32_t s_skinningSpells[NUM_SKINNING_TYPES];
 
-// STATIC: 0x00BE5D7C
 static int32_t s_skinPlayerCorpseSpell;
 
-// STATIC: 0x00BE5D80
 static int32_t s_pendingCompanions;
 
-// STATIC: 0x00BE5D88
 uint32_t CGSpellBook::m_knownHighestRankSpells[MAXIMUM_LEARNED_SPELLS];
 
-// STATIC: 0x00BE6D88
 int32_t CGSpellBook::m_knownSpells[MAXIMUM_LEARNED_SPELLS];
 
-// STATIC: 0x00BE7D88
 int32_t CGSpellBook::m_summonFriendSpell;
 
-// STATIC: 0x00BE7D8C
 int32_t CGSpellBook::m_stuckSpell;
 
-// STATIC: 0x00BE7D90
 int32_t CGSpellBook::m_duelSpell;
 
-// STATIC: 0x00BE8D98
 uint32_t s_numSpells;
 
-// STATIC: 0x00BE8D9C
 int32_t CGSpellBook::m_numHighestRankSpells;
 
-// STATIC: 0x00BE8DA0
 uint32_t s_numSkillInfos;
 
-// STATIC: 0x00BE8DC8
 TSGrowableArray<SpellBookSkillInfo*> s_skillInfos;
 
-// STATIC: 0x00BE8DE4
 TSGrowableArray<int32_t> s_trackingSpells;
 
-// STATIC: 0x00BE8DF4
 TSGrowableArray<int32_t> CGSpellBook::m_companions[NUM_COMPANION_TYPES];
 
-// STATIC: 0x00BE8E14
 TSGrowableArray<int32_t> s_openLockSpells;
 
-// STATIC: 0x00BE8E34
 static TSGrowableArray<int32_t> s_dispelTypes;
 
-// STATIC: 0x00BE8E44
 static TSGrowableArray<int32_t> s_summonCreatures;
 
-// STATIC: 0x00BE8EA0
 TSGrowableArray<int32_t> CGSpellBook::m_totemSpells[MAX_TOTEMS];
 
-// STATIC: 0x00BE8E64
 static TSHashTable<SPELLSBYNAME, HASHKEY_UTF8I> s_spellsByName;
 
-// STATIC: 0x00BE8E8C
 TSGrowableArray<int32_t> CGSpellBook::m_unlearnedSpells;
 
-// INLINED
 SPELLSBYNAME::~SPELLSBYNAME() {
     this->m_spells.Clear();
 }
 
-// VERIFY: ee08c995 manual
-// OFFSET: 0x0053CF10
 void CGSpellBook::UpdateUsable() {
     CGActionBar::UpdateUsable();
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -214,8 +178,6 @@ void CGSpellBook::UpdateUsable() {
     FrameScript_SignalEvent(SCRIPT_EVENT_SPELL_UPDATE_USABLE, nullptr);
 }
 
-// VERIFY: bcebf4cf manual
-// OFFSET: 0x0053F1F0
 void CGSpellBook::InitializeGame() {
     s_knownSpellBits.m_numBits = g_spellDB.GetMaxID() + 1;
     s_knownSpellBits.m_array.SetCount(s_knownSpellBits.m_numBits ? ((s_knownSpellBits.m_numBits - 1) >> 5) + 1 : 0);
@@ -225,8 +187,6 @@ void CGSpellBook::InitializeGame() {
     CGSpellBook::m_numPetSpells = 0;
 }
 
-// VERIFY: adefcf10 manual
-// OFFSET: 0x0053B540
 int32_t CGSpellBook::GetSpellProgressionRank(const SpellRec* spell) {
     const char* subtext = spell->m_nameSubtext_lang;
     int32_t rank = 0;
@@ -243,8 +203,6 @@ int32_t CGSpellBook::GetSpellProgressionRank(const SpellRec* spell) {
     return rank;
 }
 
-// VERIFY: 3e93ab26 manual
-// OFFSET: 0x0053EC40
 void CGSpellBook::ClearSpells() {
     if (s_knownSpellBits.m_numBits) {
         memset(s_knownSpellBits.m_array.m_data, 0, sizeof(s_knownSpellBits.m_array.m_data[0]) * s_knownSpellBits.m_array.m_count);
@@ -296,8 +254,6 @@ void CGSpellBook::ClearSpells() {
     }
 }
 
-// VERIFY: f6883164 manual
-// OFFSET: 0x00542030
 void CGSpellBook::AddKnownSpell(int32_t spellId, BOOL notify, int32_t learned) {
     SpellRec spell;
 
@@ -335,7 +291,6 @@ void CGSpellBook::AddKnownSpell(int32_t spellId, BOOL notify, int32_t learned) {
         }
 
         case SPELL_EFFECT_LANGUAGE: {
-            // 12213: "info.m_effectMiscValue[0] < int(m_languageSpells.Count())"
             STORM_ASSERT(spell.m_effectMiscValue[0] < int(CGSpellBook::m_languageSpells.Count()));
             CGSpellBook::m_languageSpells.m_data[spell.m_effectMiscValue[0]] = spellId;
             CGChat::UpdateLanguages();
@@ -722,8 +677,6 @@ void CGSpellBook::AddKnownSpell(int32_t spellId, BOOL notify, int32_t learned) {
     }
 }
 
-// VERIFY: fe19e0f0 auto
-// OFFSET: 0x0053CEC0
 void CGSpellBook::UpdateCompanions() {
     if (s_pendingCompanions) {
         return;
@@ -743,8 +696,6 @@ void CGSpellBook::UpdateCompanions() {
     }
 }
 
-// VERIFY: 3365a24e manual
-// OFFSET: 0x0053CA70
 void CGSpellBook::UpdateSpells(BOOL sortSpells, BOOL sortPetSpells, BOOL updateSchoolMasks) {
     if (sortSpells) {
         qsort(s_skillInfos.m_data, s_numSkillInfos, sizeof(s_skillInfos.m_data[0]), SortSkillInfoByName);
@@ -778,7 +729,7 @@ void CGSpellBook::UpdateSpells(BOOL sortSpells, BOOL sortPetSpells, BOOL updateS
                 if (!g_spellDB.GetRecord(*spell, &current)) {
                     visible++;
                     STORM_ASSERT(m_numHighestRankSpells >= 0 && m_numHighestRankSpells < ARRSIZE(m_knownHighestRankSpells));
-                    STORM_ASSERT(spellOffset + index - 1 < ARRSIZE(m_knownSpells)); // 12213: "spellOffset+index-1 >= 0 && spellOffset+index-1 < ARRSIZE(m_knownSpells)"
+                    STORM_ASSERT(spellOffset + index - 1 < ARRSIZE(m_knownSpells));
                     m_knownHighestRankSpells[m_numHighestRankSpells++] = m_knownSpells[spellOffset + index - 1];
                     break;
                 }
@@ -786,7 +737,7 @@ void CGSpellBook::UpdateSpells(BOOL sortSpells, BOOL sortPetSpells, BOOL updateS
                 if (SStrCmp(current.m_name_lang, previous.m_name_lang, STORM_MAX_STR) || !CGSpellBook::GetSpellProgressionRank(&current)) {
                     visible++;
                     STORM_ASSERT(m_numHighestRankSpells >= 0 && m_numHighestRankSpells < ARRSIZE(m_knownHighestRankSpells));
-                    STORM_ASSERT(spellOffset + index - 1 < ARRSIZE(m_knownSpells)); // 12213: "spellOffset+index-1 >= 0 && spellOffset+index-1 < ARRSIZE(m_knownSpells)"
+                    STORM_ASSERT(spellOffset + index - 1 < ARRSIZE(m_knownSpells));
                     m_knownHighestRankSpells[m_numHighestRankSpells++] = spell[-1];
                     previous = current;
                 }
@@ -843,8 +794,6 @@ void CGSpellBook::UpdateSpells(BOOL sortSpells, BOOL sortPetSpells, BOOL updateS
     FrameScript_SignalEvent(SCRIPT_EVENT_SPELLS_CHANGED, nullptr);
 }
 
-// VERIFY: 5c7e305b manual
-// OFFSET: 0x0053B970
 int32_t GetActionBarPageOffset(const CGPlayer_C* player, const SpellRec* spell) {
     uint8_t classId = player->m_unit->classId;
 
@@ -893,8 +842,6 @@ int32_t GetActionBarPageOffset(const CGPlayer_C* player, const SpellRec* spell) 
     return 12 * (form->m_bonusActionBar + 5);
 }
 
-// VERIFY: aefb1bad auto
-// OFFSET: 0x0053BA40
 int __cdecl SortSkillInfoByName(const void* a, const void* b) {
     int32_t skillA = (*static_cast<SpellBookSkillInfo* const*>(a))->m_skillLine;
 
@@ -918,8 +865,6 @@ int __cdecl SortSkillInfoByName(const void* a, const void* b) {
     return SStrSortUTF8I(recA->m_displayName_lang, recB->m_displayName_lang, STORM_MAX_STR);
 }
 
-// VERIFY: 10561fff manual
-// OFFSET: 0x0053C680
 int __cdecl SortSpellUsableInfo(const void* a, const void* b) {
     SpellRec spellA;
     SpellRec spellB;
@@ -947,8 +892,6 @@ int __cdecl SortSpellUsableInfo(const void* a, const void* b) {
     return spellA.m_stanceBarOrder >= spellB.m_stanceBarOrder ? 1 : -1;
 }
 
-// VERIFY: 19695381 auto
-// OFFSET: 0x0053C7C0
 int __cdecl SortCompanions(const void* a, const void* b) {
     CreatureStats_C* creatureA = nullptr;
     CreatureStats_C* creatureB = nullptr;
@@ -971,8 +914,6 @@ int __cdecl SortCompanions(const void* a, const void* b) {
     return static_cast<int>(creatureB - creatureA);
 }
 
-// VERIFY: d0921763 manual
-// OFFSET: 0x0053C430
 static void MakeSpellVisualEffectNameLocal(int32_t id) {
     if (!id) {
         return;
@@ -1008,8 +949,6 @@ static void MakeSpellVisualEffectNameLocal(int32_t id) {
     }
 }
 
-// VERIFY: a19bd6f1 auto
-// OFFSET: 0x0053C520
 static void MakeSpellVisualKitLocal(int32_t id) {
     if (!id) {
         return;
@@ -1037,8 +976,6 @@ static void MakeSpellVisualKitLocal(int32_t id) {
     MakeSpellVisualEffectNameLocal(kit->m_worldEffect);
 }
 
-// VERIFY: 4e059ff6 auto
-// OFFSET: 0x0053E810
 void CGSpellBook::MakeKnownSpellVisualKitsLocal(int32_t SpellVisualRec::* kit) {
     SpellRec spell;
 
@@ -1061,8 +998,6 @@ void CGSpellBook::MakeKnownSpellVisualKitsLocal(int32_t SpellVisualRec::* kit) {
     }
 }
 
-// VERIFY: 1d27c5ca manual
-// OFFSET: 0x0053E930
 void CGSpellBook::MakeKnownSpellMissilesLocal() {
     SpellRec spell;
 
@@ -1085,7 +1020,6 @@ void CGSpellBook::MakeKnownSpellMissilesLocal() {
     }
 }
 
-// OFFSET: 0x0053EA40
 void CGSpellBook::MakeKnownSpellModelsLocal() {
     MakeKnownSpellMissilesLocal();
     MakeKnownSpellVisualKitsLocal(&SpellVisualRec::m_castKit);
@@ -1102,8 +1036,6 @@ void CGSpellBook::MakeKnownSpellModelsLocal() {
     MakeKnownSpellVisualKitsLocal(&SpellVisualRec::m_stateDoneKit);
 }
 
-// VERIFY: 356de315 auto
-// OFFSET: 0x0053EAA0
 void PrefetchSpellVisuals(int32_t spellId) {
     SpellRec spell;
 
@@ -1141,8 +1073,6 @@ void PrefetchSpellVisuals(int32_t spellId) {
     }
 }
 
-// VERIFY: c8864654 auto
-// OFFSET: 0x0053EBC0
 void CGSpellBook::CompanionCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (s_pendingCompanions <= 0) {
         return;
@@ -1162,8 +1092,6 @@ void CGSpellBook::CompanionCallback(int32_t id, const WOWGUID& guid, void* param
     }
 }
 
-// VERIFY: 7adc0202 auto
-// OFFSET: 0x0053B4E0
 int32_t GetSpellSlot(int32_t spellId, int32_t petSpell) {
     if (!spellId) {
         return -1;
@@ -1188,8 +1116,6 @@ int32_t GetSpellSlot(int32_t spellId, int32_t petSpell) {
     return -1;
 }
 
-// VERIFY: 317d9288 manual
-// OFFSET: 0x0053C5F0
 static uint32_t GetSpellSkillInfoIndex(int32_t spellId) {
     int32_t skillLine = 0;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -1217,8 +1143,6 @@ static uint32_t GetSpellSkillInfoIndex(int32_t spellId) {
     return i;
 }
 
-// VERIFY: 1b7ec0ca manual
-// OFFSET: 0x0053C8B0
 int __cdecl SortSpellsForDisplay(const void* a, const void* b) {
     SpellRec spellA;
     SpellRec spellB;
@@ -1263,8 +1187,6 @@ int __cdecl SortSpellsForDisplay(const void* a, const void* b) {
     return rankA > rankB ? 1 : 0;
 }
 
-// VERIFY: c77f786b manual
-// OFFSET: 0x00541DF0
 void CGSpellBook::AddSpellToNameCache(int32_t spellId, BOOL isPet) {
     SpellRec spell;
 
@@ -1316,15 +1238,11 @@ void CGSpellBook::AddSpellToNameCache(int32_t spellId, BOOL isPet) {
     CGItem_C::RemoveNameFromCache(spell.m_name_lang);
 }
 
-// VERIFY: 766957c7 auto
-// OFFSET: 0x0053B480
 void CGSpellBook::UpdateSelection() {
     CGActionBar::UpdateSelection();
     FrameScript_SignalEvent(SCRIPT_EVENT_CURRENT_SPELL_CAST_CHANGED, nullptr);
 }
 
-// VERIFY: e14c5005 manual
-// OFFSET: 0x0053B410
 int32_t CGSpellBook::GetCompanionType(const SpellRec* spell) {
     if (spell->m_effect[0] == SPELL_EFFECT_SUMMON) {
         return COMPANION_TYPE_CRITTER;
@@ -1338,8 +1256,6 @@ int32_t CGSpellBook::GetCompanionType(const SpellRec* spell) {
     return COMPANION_TYPE_NONE;
 }
 
-// VERIFY: d8053ee4 manual
-// OFFSET: 0x0053BCE0
 int32_t CGSpellBook::GetSkinningSpell(const CGObject_C* object) {
     uint32_t type = object->m_obj->m_type;
 
@@ -1354,8 +1270,6 @@ int32_t CGSpellBook::GetSkinningSpell(const CGObject_C* object) {
     return 0;
 }
 
-// VERIFY: 645ce4bf auto
-// OFFSET: 0x0053D990
 int32_t CGSpellBook::FindCompanionSlotByID(int32_t spellId, int32_t type) {
     if (!spellId) {
         return -1;
@@ -1372,8 +1286,6 @@ int32_t CGSpellBook::FindCompanionSlotByID(int32_t spellId, int32_t type) {
     return -1;
 }
 
-// VERIFY: 67b33918 auto
-// OFFSET: 0x0053B900
 bool HasPetSpell(int32_t spellId) {
     if (static_cast<uint32_t>(spellId) > static_cast<uint32_t>(g_spellDB.GetMaxID())) {
         return false;
@@ -1388,8 +1300,6 @@ bool HasPetSpell(int32_t spellId) {
     return false;
 }
 
-// VERIFY: c806ca2e auto
-// OFFSET: 0x0053F5E0
 int32_t CGSpellBook::FindSpellByName(const char* name, const char* subtext, int32_t* petSpell) {
     if (!name || !*name) {
         return 0;
@@ -1419,14 +1329,10 @@ int32_t CGSpellBook::FindSpellByName(const char* name, const char* subtext, int3
     return node->m_spellId;
 }
 
-// VERIFY: 586da1f3 auto
-// OFFSET: 0x005401D0
 int32_t FindSpellSlotByName(const char* name, const char* subtext, int32_t* petSpell) {
     return GetSpellSlot(CGSpellBook::FindSpellByName(name, subtext, petSpell), *petSpell);
 }
 
-// VERIFY: efee71cd auto
-// OFFSET: 0x00540200
 int32_t GetSpellIdByName(const char* name, int32_t* petSpell) {
     if (!name || !*name) {
         return 0;
@@ -1474,8 +1380,6 @@ int32_t GetSpellIdByName(const char* name, int32_t* petSpell) {
     return CGSpellBook::FindSpellByName(spellName, subtext, petSpell);
 }
 
-// VERIFY: 6dbee0a0 manual
-// OFFSET: 0x00540670
 // Parses either (slot, "bookType") or (name[, subtext|unit]) from the Lua stack. nextArg receives
 // the stack index of the first argument after the spell, e.g. the unit token for IsSpellInRange.
 bool GetSlotFromLua(lua_State* L, uint32_t* slot, int32_t* petSpell, int32_t* nextArg, BOOL allowName) {
@@ -1520,8 +1424,6 @@ bool GetSlotFromLua(lua_State* L, uint32_t* slot, int32_t* petSpell, int32_t* ne
     return false;
 }
 
-// VERIFY: 50e56750 manual
-// OFFSET: 0x0053DC20
 const char* CGSpellBook::GetSpellTexture(int32_t slot, int32_t petSpell) {
     SpellRec spell;
     int32_t spellId = GetSpellIdBySlot(slot, petSpell);
@@ -1551,8 +1453,6 @@ const char* CGSpellBook::GetSpellTexture(int32_t slot, int32_t petSpell) {
     return icon->m_textureFilename;
 }
 
-// VERIFY: aa6df244 manual
-// OFFSET: 0x0053D350
 BOOL CGSpellBook::IsSelectedSlot(int32_t slot, int32_t petSpell) {
     STORM_ASSERT(slot >= 0);
     STORM_ASSERT(slot < MAXIMUM_LEARNED_SPELLS);
@@ -1608,8 +1508,6 @@ int32_t CGSpellBook::GetKnownSlotFromHighestRankSlot(uint32_t slot) {
     return index;
 }
 
-// VERIFY: 6fab80de manual
-// OFFSET: 0x0053B4A0
 int32_t GetSpellIdBySlot(int32_t slot, int32_t petSpell) {
     if (slot < 0) {
         return 0;
@@ -1622,8 +1520,6 @@ int32_t GetSpellIdBySlot(int32_t slot, int32_t petSpell) {
     return static_cast<uint32_t>(slot) < s_numSpells ? CGSpellBook::m_knownSpells[slot] : 0;
 }
 
-// VERIFY: 008f2f37 manual
-// OFFSET: 0x0053B930
 bool HasSpell(int32_t spellId, int32_t petSpell) {
     if (GetSpellSlot(spellId, petSpell) >= 0) {
         return true;
@@ -1636,8 +1532,6 @@ bool HasSpell(int32_t spellId, int32_t petSpell) {
     return false;
 }
 
-// VERIFY: 346d7716 auto
-// OFFSET: 0x0053BAC0
 void CGSpellBook::UpdateCooldowns() {
     CGActionBar::SignalUpdateCooldown();
 
@@ -1648,8 +1542,6 @@ void CGSpellBook::UpdateCooldowns() {
     FrameScript_SignalEvent(SCRIPT_EVENT_SPELL_UPDATE_COOLDOWN, nullptr);
 }
 
-// VERIFY: 47f87173 auto
-// OFFSET: 0x0053BD10
 BOOL CGSpellBook::IsTrackingSpell(int32_t spellId) {
     for (uint32_t i = s_trackingSpells.Count(); i; ) {
         i--;
@@ -1662,15 +1554,11 @@ BOOL CGSpellBook::IsTrackingSpell(int32_t spellId) {
     return 0;
 }
 
-// VERIFY: 5e582599 auto
-// OFFSET: 0x0053B3F0
 void ClearPetSpellInfo() {
     memset(s_petSpellList, 0, sizeof(s_petSpellList));
     CGSpellBook::m_numPetSpells = 0;
 }
 
-// VERIFY: 0870e37a auto
-// OFFSET: 0x0053B440
 void CGSpellBook::SendCompanionUpdate(int32_t type) {
     if (type == COMPANION_TYPE_NONE) {
         FrameScript_SignalEvent(SCRIPT_EVENT_COMPANION_UPDATE, nullptr);
@@ -1679,8 +1567,6 @@ void CGSpellBook::SendCompanionUpdate(int32_t type) {
     }
 }
 
-// VERIFY: 99fbc6c2 auto
-// OFFSET: 0x0053B5A0
 int32_t CGSpellBook::GetSpellRankOrLevel(const SpellRec* spell) {
     int32_t rank = CGSpellBook::GetSpellProgressionRank(spell);
 
@@ -1691,8 +1577,6 @@ int32_t CGSpellBook::GetSpellRankOrLevel(const SpellRec* spell) {
     return rank;
 }
 
-// VERIFY: 97097f8a manual
-// OFFSET: 0x0053BAF0
 void CGSpellBook::PickupSpell(int32_t slot, int32_t petSpell) {
     STORM_ASSERT(slot >= 0);
     STORM_ASSERT(slot < MAXIMUM_LEARNED_SPELLS);
@@ -1731,8 +1615,6 @@ void CGSpellBook::PickupSpell(int32_t slot, int32_t petSpell) {
     }
 }
 
-// VERIFY: e86b1382 auto
-// OFFSET: 0x0053BBC0
 void CGSpellBook::PickupCompanion(int32_t type, uint32_t index) {
     if (!CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_ACTION_MANIPULATION) || index >= CGSpellBook::m_companions[type].m_count) {
         return;
@@ -1750,8 +1632,6 @@ void CGSpellBook::PickupCompanion(int32_t type, uint32_t index) {
     }
 }
 
-// VERIFY: 95549e84 manual
-// OFFSET: 0x0053BC40
 void CGSpellBook::CastSpell(int32_t slot, int32_t petSpell, WOWGUID target) {
     STORM_ASSERT(slot >= 0);
     STORM_ASSERT(slot < MAXIMUM_LEARNED_SPELLS);
@@ -1783,8 +1663,6 @@ void CGSpellBook::CastSpell(int32_t slot, int32_t petSpell, WOWGUID target) {
     CGPetInfo::SendPetAction(action, target, 0);
 }
 
-// VERIFY: cb3b2a4b manual
-// OFFSET: 0x0053BD70
 BOOL CGSpellBook::IsAuraCaster(WOWGUID guid, const WOWGUID* caster) {
     if (!guid.m_guid || !caster || !caster->m_guid) {
         return 0;
@@ -1805,8 +1683,6 @@ BOOL CGSpellBook::IsAuraCaster(WOWGUID guid, const WOWGUID* caster) {
     return guid == pet || guid == *unit->GetOwnerGUID();
 }
 
-// VERIFY: 586419fd auto
-// OFFSET: 0x0053BDF0
 int32_t CGSpellBook::FindRaidDispel(int32_t dispelType) {
     for (uint32_t i = 0; i < s_dispelTypes.m_count; i++) {
         if (s_dispelTypes.m_data[i] == dispelType) {
@@ -1817,8 +1693,6 @@ int32_t CGSpellBook::FindRaidDispel(int32_t dispelType) {
     return 0;
 }
 
-// VERIFY: 53ad8165 auto
-// OFFSET: 0x0053BE30
 bool CGSpellBook::IsUnlearnedSpell(int32_t spellId) {
     for (uint32_t i = 0; i < CGSpellBook::m_unlearnedSpells.m_count; i++) {
         if (CGSpellBook::m_unlearnedSpells.m_data[i] == spellId) {
@@ -1829,14 +1703,10 @@ bool CGSpellBook::IsUnlearnedSpell(int32_t spellId) {
     return false;
 }
 
-// VERIFY: 64002cc0 manual
-// OFFSET: 0x0053C5B0
 bool HasSpell(uint32_t spellId) {
     return spellId <= static_cast<uint32_t>(g_spellDB.GetMaxID()) && s_knownSpellBits.IsSet(spellId);
 }
 
-// VERIFY: 230462f8 manual
-// OFFSET: 0x0053F550
 void CGSpellBook::DelSpellFromNameCache(int32_t spellId, int32_t petSpell) {
     SpellRec spell;
 
@@ -1858,21 +1728,15 @@ void CGSpellBook::DelSpellFromNameCache(int32_t spellId, int32_t petSpell) {
     }
 }
 
-// VERIFY: e855f5ff auto
-// OFFSET: 0x00540650
 int32_t IsValidSpell(const char* name, int32_t* petSpell) {
     return GetSpellSlot(GetSpellIdByName(name, petSpell), *petSpell);
 }
 
-// VERIFY: 5b1aa4c6 auto
-// OFFSET: 0x00542EB0
 void CGSpellBook::ReplaceSpell(int32_t oldSpell, int32_t newSpell) {
     CGSpellBook::DelKnownSpell(oldSpell, 1);
     CGSpellBook::AddKnownSpell(newSpell, 1, oldSpell);
 }
 
-// VERIFY: bd1e6229 auto
-// OFFSET: 0x00542EE0
 void CGSpellBook::AddPetSpell(int32_t spellId) {
     SpellRec spell;
 
@@ -1882,8 +1746,6 @@ void CGSpellBook::AddPetSpell(int32_t spellId) {
     }
 }
 
-// VERIFY: 415a64e8 manual
-// OFFSET: 0x0053D1B0
 void CGSpellBook::UpdateUsablePower() {
     CGActionBar::UpdateUsablePower();
 
@@ -1939,8 +1801,6 @@ void CGSpellBook::UpdateUsablePower() {
     }
 }
 
-// VERIFY: 29941820 manual
-// OFFSET: 0x0053D4B0
 uint32_t CGSpellBook::GetShapeshiftForm(int32_t requireForm) {
     CGUnit_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1964,8 +1824,6 @@ uint32_t CGSpellBook::GetShapeshiftForm(int32_t requireForm) {
     return form;
 }
 
-// VERIFY: cfe23c3b manual
-// OFFSET: 0x0053D580
 BOOL CGSpellBook::CanShowAura(const SpellRec* spell, const WOWGUID* caster, bool helpful) {
     if ((spell->m_attributes & SPELL_ATTR0::SPELL_ATTR0_DO_NOT_DISPLAY_SPELLBOOK_AURA_ICON_COMBAT_LOG) || (spell->m_attributesEx & SPELL_ATTR1::SPELL_ATTR1_NO_AURA_ICON)) {
         return 0;
@@ -2004,8 +1862,6 @@ BOOL CGSpellBook::CanShowAura(const SpellRec* spell, const WOWGUID* caster, bool
     return 0;
 }
 
-// VERIFY: ce8605b3 manual
-// OFFSET: 0x0053D750
 BOOL CGSpellBook::CanApplyAura(const AuraData* aura) {
     if (!aura) {
         STORM_ASSERT_RECOVERABLE(aura);
@@ -2055,8 +1911,6 @@ BOOL CGSpellBook::CanApplyAura(const AuraData* aura) {
     return 0;
 }
 
-// VERIFY: 51d10eb7 manual
-// OFFSET: 0x0053D8A0
 int32_t CGSpellBook::FindRaidBuff(int32_t spellId) {
     if (!HasSpell(static_cast<uint32_t>(spellId)) && !HasPetSpell(spellId)) {
         return 0;
@@ -2079,8 +1933,6 @@ int32_t CGSpellBook::FindRaidBuff(int32_t spellId) {
     return 1;
 }
 
-// VERIFY: 66b38b26 manual
-// OFFSET: 0x0053D9D0
 void CGSpellBook::GetAppropriateSpellRank(uint32_t* spellId, CGUnit_C* caster, CGUnit_C* target) {
     SpellRec spell;
 
@@ -2154,8 +2006,6 @@ void CGSpellBook::GetAppropriateSpellRank(uint32_t* spellId, CGUnit_C* caster, C
     }
 }
 
-// VERIFY: a1eaf271 manual
-// OFFSET: 0x0053D680
 BOOL CGSpellBook::CanStealAura(const CGUnit_C* unit, const AuraData* aura, const SpellRec* spell) {
     if (!s_dispelMask) {
         return 0;
@@ -2184,8 +2034,6 @@ BOOL CGSpellBook::CanStealAura(const CGUnit_C* unit, const AuraData* aura, const
     return (s_dispelMask & (1 << spell->m_dispelType)) != 0;
 }
 
-// VERIFY: 88e8003e auto
-// OFFSET: 0x0053BD40
 BOOL CGSpellBook::IsShapeshiftSpell(int32_t spellId) {
     for (uint32_t i = s_shapeshiftSpells.m_count; i; ) {
         i--;
@@ -2198,8 +2046,6 @@ BOOL CGSpellBook::IsShapeshiftSpell(int32_t spellId) {
     return 0;
 }
 
-// VERIFY: f3047ba9 manual
-// OFFSET: 0x0053FAD0
 void CGSpellBook::DelKnownSpell(int32_t spellId, BOOL notify) {
     // The id may come from a packet: no spell has the id 0, which would match the empty places of the book.
     if (spellId <= 0) {
@@ -2412,8 +2258,6 @@ void CGSpellBook::DelKnownSpell(int32_t spellId, BOOL notify) {
     CGSpellBook::UpdateSpells(removed, 0, 1);
 }
 
-// VERIFY: 1789a24e manual
-// OFFSET: 0x0053F290
 void CGSpellBook::ShutdownGame() {
     for (uint32_t i = 0; i < s_skillInfos.m_count; i++) {
         delete s_skillInfos.m_data[i];
@@ -2431,32 +2275,23 @@ void CGSpellBook::ShutdownGame() {
     s_spellsByName.Clear();
 }
 
-// STATIC: 0x00ACCCC4
 const char* s_companionTypes[NUM_COMPANION_TYPES] = { "CRITTER", "MOUNT" };
 
-// VERIFY: d9335da2 manual
-// OFFSET: 0x0053C0B0
 static int32_t Script_GetNumShapeshiftForms(lua_State* L) {
     lua_pushnumber(L, s_shapeshiftSpells.m_count);
     return 1;
 }
 
-// VERIFY: a27f3d8b auto
-// OFFSET: 0x0053DD10
 static int32_t Script_UpdateSpells(lua_State* L) {
     CGSpellBook::UpdateSpells(0, 0, 0);
     return 0;
 }
 
-// VERIFY: dd465bdc manual
-// OFFSET: 0x0053B5C0
 static int32_t Script_GetNumSpellTabs(lua_State* L) {
     lua_pushnumber(L, s_numSkillInfos);
     return 1;
 }
 
-// VERIFY: 0a46e79d manual
-// OFFSET: 0x0053B6C0
 static int32_t Script_FindSpellBookSlotByID(lua_State* L) {
     int32_t spellId;
 
@@ -2476,8 +2311,6 @@ static int32_t Script_FindSpellBookSlotByID(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6fb2c8d5 auto
-// OFFSET: 0x0053B650
 static int32_t Script_GetKnownSlotFromHighestRankSlot(lua_State* L) {
     uint32_t slot = lua_tointeger(L, 1) - 1;
     int32_t index = CGSpellBook::GetKnownSlotFromHighestRankSlot(slot);
@@ -2486,8 +2319,6 @@ static int32_t Script_GetKnownSlotFromHighestRankSlot(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 809ea20d manual
-// OFFSET: 0x0053BE70
 static int32_t Script_GetSpellTabInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetSpellTabInfo(index)");
@@ -2551,8 +2382,6 @@ static int32_t Script_GetSpellTabInfo(lua_State* L) {
     return 6;
 }
 
-// VERIFY: 18466665 auto
-// OFFSET: 0x0053B600
 static bool GetLuaCompanionType(lua_State* L, int32_t* type) {
     const char* token = lua_tolstring(L, 1, nullptr);
 
@@ -2570,8 +2399,6 @@ static bool GetLuaCompanionType(lua_State* L, int32_t* type) {
     return false;
 }
 
-// VERIFY: 5b1a870f manual
-// OFFSET: 0x0053DD30
 static int32_t Script_HasPetSpells(lua_State* L) {
     if (!CGSpellBook::m_numPetSpells) {
         lua_pushnil(L);
@@ -2592,8 +2419,6 @@ static int32_t Script_HasPetSpells(lua_State* L) {
     return 2;
 }
 
-// VERIFY: f846068d manual
-// OFFSET: 0x0053E2C0
 static int32_t Script_GetCompanionInfo(lua_State* L) {
     int32_t type;
 
@@ -2644,8 +2469,6 @@ static int32_t Script_GetCompanionInfo(lua_State* L) {
     return 5;
 }
 
-// VERIFY: c4c6702d manual
-// OFFSET: 0x005407F0
 static int32_t Script_GetSpellName(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -2667,8 +2490,6 @@ static int32_t Script_GetSpellName(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 867b8465 manual
-// OFFSET: 0x00541340
 static int32_t Script_IsPassiveSpell(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -2688,8 +2509,6 @@ static int32_t Script_IsPassiveSpell(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9622fae9 manual
-// OFFSET: 0x00541420
 static int32_t Script_IsAttackSpell(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -2709,8 +2528,6 @@ static int32_t Script_IsAttackSpell(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1dfe31dc manual
-// OFFSET: 0x005415D0
 static int32_t Script_IsAutoRepeatSpell(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -2730,8 +2547,6 @@ static int32_t Script_IsAutoRepeatSpell(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 450169e3 manual
-// OFFSET: 0x005419F0
 static int32_t Script_IsConsumableSpell(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -2755,8 +2570,6 @@ static int32_t Script_IsConsumableSpell(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 33061c66 auto
-// OFFSET: 0x0053C2A0
 static int32_t Script_GetNumCompanions(lua_State* L) {
     int32_t type;
 
@@ -2769,8 +2582,6 @@ static int32_t Script_GetNumCompanions(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ef9ff06e manual
-// OFFSET: 0x0053C3A0
 static int32_t Script_IsSpellKnown(lua_State* L) {
     int32_t spellId;
 
@@ -2794,8 +2605,6 @@ static int32_t Script_IsSpellKnown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9bf51350 auto
-// OFFSET: 0x00540D70
 static int32_t Script_GetSpellTexture(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -2815,8 +2624,6 @@ static int32_t Script_GetSpellTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 80a729be auto
-// OFFSET: 0x005412C0
 static int32_t Script_IsSelectedSpell(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -2834,8 +2641,6 @@ static int32_t Script_IsSelectedSpell(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0553b4ec manual
-// OFFSET: 0x00541800
 static int32_t Script_IsHelpfulSpell(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -2855,8 +2660,6 @@ static int32_t Script_IsHelpfulSpell(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ae8a4c53 manual
-// OFFSET: 0x005418F0
 static int32_t Script_IsHarmfulSpell(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -2876,8 +2679,6 @@ static int32_t Script_IsHarmfulSpell(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8c2be304 manual
-// OFFSET: 0x00540DF0
 static int32_t Script_GetSpellCount(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -2890,8 +2691,6 @@ static int32_t Script_GetSpellCount(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b125a9fb manual
-// OFFSET: 0x00540E80
 static int32_t Script_GetSpellCooldown(lua_State* L) {
     int32_t petSpell = 0;
     int32_t spellId;
@@ -2924,8 +2723,6 @@ static int32_t Script_GetSpellCooldown(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 8f904716 manual
-// OFFSET: 0x00541010
 static int32_t Script_GetSpellAutocast(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -2952,8 +2749,6 @@ static int32_t Script_GetSpellAutocast(lua_State* L) {
     return 2;
 }
 
-// VERIFY: f7b499fd auto
-// OFFSET: 0x005410E0
 static int32_t Script_ToggleSpellAutocast(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -2965,8 +2760,6 @@ static int32_t Script_ToggleSpellAutocast(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7ac0a6a3 auto
-// OFFSET: 0x00541140
 static int32_t Script_EnableSpellAutocast(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -2978,8 +2771,6 @@ static int32_t Script_EnableSpellAutocast(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e8d81005 auto
-// OFFSET: 0x005411A0
 static int32_t Script_DisableSpellAutocast(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -2991,8 +2782,6 @@ static int32_t Script_DisableSpellAutocast(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 155d2aba auto
-// OFFSET: 0x00541200
 static int32_t Script_PickupSpell(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -3004,8 +2793,6 @@ static int32_t Script_PickupSpell(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 73de6661 auto
-// OFFSET: 0x00541250
 static int32_t Script_CastSpell(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -3023,8 +2810,6 @@ static int32_t Script_CastSpell(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 37a181ff manual
-// OFFSET: 0x00541500
 static int32_t Script_IsCurrentSpell(lua_State* L) {
     int32_t spellId;
 
@@ -3050,8 +2835,6 @@ static int32_t Script_IsCurrentSpell(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6c00b0fc manual
-// OFFSET: 0x00541680
 static int32_t Script_IsUsableSpell(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -3083,8 +2866,6 @@ static int32_t Script_IsUsableSpell(lua_State* L) {
     return 2;
 }
 
-// VERIFY: c550d244 manual
-// OFFSET: 0x00541AF0
 static int32_t Script_SpellHasRange(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -3113,8 +2894,6 @@ static int32_t Script_SpellHasRange(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3ecc20db manual
-// OFFSET: 0x00541C60
 static int32_t Script_IsSpellInRange(lua_State* L) {
     uint32_t slot = 0;
     int32_t petSpell;
@@ -3142,8 +2921,6 @@ static int32_t Script_IsSpellInRange(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9e0e8af9 manual
-// OFFSET: 0x0053C0F0
 static int32_t Script_CastShapeshiftForm(lua_State* L) {
     if (lua_tonumber(L, 1) == 0.0) {
         luaL_error(L, "Usage: CastShapeshiftForm(index)");
@@ -3159,8 +2936,6 @@ static int32_t Script_CastShapeshiftForm(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e1b78d65 manual
-// OFFSET: 0x0053C180
 static int32_t Script_GetShapeshiftFormCooldown(lua_State* L) {
     if (lua_tonumber(L, 1) == 0.0) {
         luaL_error(L, "Usage: GetShapeshiftFormCooldown(index)");
@@ -3186,8 +2961,6 @@ static int32_t Script_GetShapeshiftFormCooldown(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 2cf49f7e auto
-// OFFSET: 0x0053C310
 static int32_t Script_PickupCompanion(lua_State* L) {
     int32_t type;
 
@@ -3200,15 +2973,11 @@ static int32_t Script_PickupCompanion(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a881f31c manual
-// OFFSET: 0x0053DE10
 static int32_t Script_GetShapeshiftForm(lua_State* L) {
     lua_pushnumber(L, CGSpellBook::GetShapeshiftForm(StringToBOOL(L, 1, 0)));
     return 1;
 }
 
-// VERIFY: 0cf3162e manual
-// OFFSET: 0x0053DE60
 static int32_t Script_CancelShapeshiftForm(lua_State* L) {
     CGUnit_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -3219,8 +2988,6 @@ static int32_t Script_CancelShapeshiftForm(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f72ddf21 manual
-// OFFSET: 0x0053DE90
 static int32_t Script_GetShapeshiftFormInfo(lua_State* L) {
     if (lua_tonumber(L, 1) == 0.0) {
         luaL_error(L, "Usage: GetShapeshiftFormInfo(index)");
@@ -3278,8 +3045,6 @@ static int32_t Script_GetShapeshiftFormInfo(lua_State* L) {
     return 4;
 }
 
-// VERIFY: dbc14ce1 manual
-// OFFSET: 0x0053E490
 static int32_t Script_GetCompanionCooldown(lua_State* L) {
     int32_t type;
 
@@ -3308,8 +3073,6 @@ static int32_t Script_GetCompanionCooldown(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 7c5d589b manual
-// OFFSET: 0x0053E5E0
 static int32_t Script_CallCompanion(lua_State* L) {
     int32_t type;
 
@@ -3332,8 +3095,6 @@ static int32_t Script_CallCompanion(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 75ea406b manual
-// OFFSET: 0x0053E6B0
 static int32_t Script_DismissCompanion(lua_State* L) {
     int32_t type;
 
@@ -3355,8 +3116,6 @@ static int32_t Script_DismissCompanion(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d79d2bf4 manual
-// OFFSET: 0x0053E7E0
 static int32_t Script_SummonRandomCritter(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -3367,8 +3126,6 @@ static int32_t Script_SummonRandomCritter(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e3bbfec9 auto
-// OFFSET: 0x0053E060
 static int32_t Script_CastSpellByID(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CastSpellByID(spellID[, target])");
@@ -3441,8 +3198,6 @@ static int32_t Script_CastSpellByID(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c96444c2 manual
-// OFFSET: 0x00540310
 static int32_t Script_CastSpellByName(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: CastSpellByName(name[, target])");
@@ -3539,8 +3294,6 @@ static int32_t Script_CastSpellByName(lua_State* L) {
     return 0;
 }
 
-// VERIFY: cfe51b8e manual
-// OFFSET: 0x005408E0
 static int32_t Script_GetSpellLink(lua_State* L) {
     int32_t spellId;
 
@@ -3577,8 +3330,6 @@ static int32_t Script_GetSpellLink(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 2db217bf manual
-// OFFSET: 0x00540A30
 static int32_t Script_GetSpellInfo(lua_State* L) {
     int32_t petSpell = 0;
     int32_t spellId;
@@ -3667,7 +3418,6 @@ static int32_t Script_GetSpellInfo(lua_State* L) {
     return 9;
 }
 
-// STATIC: 0x00ACCCE0
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetNumSpellTabs", &Script_GetNumSpellTabs },
     { "GetSpellTabInfo", &Script_GetSpellTabInfo },
@@ -3716,16 +3466,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "SummonRandomCritter", &Script_SummonRandomCritter },
 };
 
-// VERIFY: e97b7dd8 auto
-// OFFSET: 0x0053B740
 void SpellBookRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: c614d7c6 auto
-// OFFSET: 0x0053B770
 void SpellBookUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

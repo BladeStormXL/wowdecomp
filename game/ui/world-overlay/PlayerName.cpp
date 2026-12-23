@@ -35,25 +35,18 @@
 #include "engine/console/ConsoleVar.h"
 #include "engine/console/Types.h"
 #include "engine/math/cmath.h"
-// STATIC: 0x00D380A0
 uint32_t s_nameMask;
 
-// STATIC: 0x00D380A4
 static uint32_t s_lastRenderFrame;
 
-// STATIC: 0x00D380A8
 static CGxStringBatch* s_playerNameBatch;
 
-// STATIC: 0x00D380AC
 static CGxFont* s_playerNameFont;
 
-// STATIC: 0x00D380B0
 static HTEXTURE s_playerNameIcons;
 
-// STATIC: 0x00D380B4
 static CDataAllocator s_freePlayerNames(sizeof(PLAYERNAMEDESC), 256);
 
-// STATIC: 0x00AF46AC
 static C3Vector s_iconPositions[4] = {
     C3Vector(-0.5f, 1.0f, 0.0f),
     C3Vector(0.5f, 1.0f, 0.0f),
@@ -61,7 +54,6 @@ static C3Vector s_iconPositions[4] = {
     C3Vector(-0.5f, 0.0f, 0.0f),
 };
 
-// STATIC: 0x00AF46DC
 static C2Vector s_iconTexCoords[4] = {
     C2Vector(0.0f, 0.0f),
     C2Vector(0.25f, 0.0f),
@@ -69,11 +61,8 @@ static C2Vector s_iconTexCoords[4] = {
     C2Vector(0.0f, 0.25f),
 };
 
-// STATIC: 0x00AF46FC
 TSExplicitList<PLAYERNAMEDESC, offsetof(PLAYERNAMEDESC, m_link)> s_playerNames;
 
-// VERIFY: e90bacd6 auto
-// OFFSET: 0x007E53A0
 void PlayerNameShutdown() {
     if (s_playerNameFont) {
         GxuFontDestroyFont(s_playerNameFont);
@@ -91,8 +80,6 @@ void PlayerNameShutdown() {
     }
 }
 
-// VERIFY: 2a265008 manual
-// OFFSET: 0x007E64D0
 void PlayerNameInitialize() {
     PlayerNameShutdown();
 
@@ -108,16 +95,12 @@ void PlayerNameInitialize() {
     s_playerNameIcons = TextureCreate("Interface\\TargetingFrame\\UI-RaidTargetingIcons", CGxTexFlags(GxTex_Linear, 0, 0, 0, 0, 0, 1, 0, 0, 0), &status, 0);
 }
 
-// VERIFY: 6b580d5d auto
-// OFFSET: 0x007E50F0
 void PlayerNameTriggerColorUpdate(PLAYERNAMEDESC* desc) {
     if (desc) {
         desc->m_flags |= PLAYERNAMEDESC::NAME_FLAGS::COLOR_UPDATE;
     }
 }
 
-// VERIFY: 6e7f45e2 manual
-// OFFSET: 0x007E6390
 void PlayerNameUpdateDrawCallback(PLAYERNAMEDESC* desc) {
     if (!desc) {
         return;
@@ -159,28 +142,20 @@ void PlayerNameUpdateDrawCallback(PLAYERNAMEDESC* desc) {
     }
 }
 
-// VERIFY: 6a232d70 auto
-// OFFSET: 0x007E5120
 void PlayerNameUpdateEarly() {
     s_lastRenderFrame++;
 }
 
-// VERIFY: fb153d0c auto
-// OFFSET: 0x007E5130
 void PlayerNameTriggerNameRegenerate(PLAYERNAMEDESC* desc) {
     if (desc) {
         desc->m_flags |= PLAYERNAMEDESC::NAME_FLAGS::NAME_REGENERATE;
     }
 }
 
-// VERIFY: 04249170 auto
-// OFFSET: 0x007E5150
 bool PlayerNameShowing(PLAYERNAMEDESC* desc) {
     return desc && (desc->m_flags & PLAYERNAMEDESC::NAME_FLAGS::SHOWING);
 }
 
-// VERIFY: d71173c9 manual
-// OFFSET: 0x007E5580
 void PlayerNameUpdateLate() {
     for (PLAYERNAMEDESC* desc = s_playerNames.Head(); desc; desc = s_playerNames.Next(desc)) {
         if (desc->m_renderFrame == s_lastRenderFrame || (desc->m_flags & PLAYERNAMEDESC::NAME_FLAGS::OBJECT_NAME)) {
@@ -196,7 +171,6 @@ void PlayerNameUpdateLate() {
     }
 }
 
-// INLINED
 inline PLAYERNAMEDESC::PLAYERNAMEDESC() {
     this->m_string = nullptr;
     this->m_zOffset = 0.0f;
@@ -209,8 +183,6 @@ inline PLAYERNAMEDESC::PLAYERNAMEDESC() {
     this->m_worldText[3] = nullptr;
 }
 
-// VERIFY: 118079b2 manual
-// OFFSET: 0x007E54D0
 PLAYERNAMEDESC::~PLAYERNAMEDESC() {
     if (this->m_string) {
         GxuFontDestroyString(this->m_string);
@@ -223,8 +195,6 @@ PLAYERNAMEDESC::~PLAYERNAMEDESC() {
     }
 }
 
-// VERIFY: 561a729f manual
-// OFFSET: 0x007E5F60
 PLAYERNAMEDESC* PlayerNameCreate(const WOWGUID& guid) {
     if (!guid) {
         return nullptr;
@@ -243,8 +213,6 @@ PLAYERNAMEDESC* PlayerNameCreate(const WOWGUID& guid) {
     return desc;
 }
 
-// VERIFY: c871fae9 manual
-// OFFSET: 0x007E6320
 void PlayerNameDelete(PLAYERNAMEDESC* desc) {
     if (!desc) {
         return;
@@ -266,8 +234,6 @@ void PlayerNameDelete(PLAYERNAMEDESC* desc) {
     s_freePlayerNames.PutData(desc, nullptr, 0);
 }
 
-// VERIFY: f8567035 manual
-// OFFSET: 0x007E5340
 BOOL PLAYERNAMEDESC::ShouldRender(CGObject_C* object, uint32_t raidTarget) {
     int32_t show = 1;
 
@@ -279,8 +245,6 @@ BOOL PLAYERNAMEDESC::ShouldRender(CGObject_C* object, uint32_t raidTarget) {
     return CGGameUI::m_visible && raidTarget < CGRaidInfo::NUM_RAID_ICONS && show;
 }
 
-// VERIFY: 64e128ac manual
-// OFFSET: 0x007E5420
 float PlayerNameComputeScale(CGObject_C* objPtr) {
     STORM_ASSERT(objPtr);
 
@@ -311,8 +275,6 @@ static const uint8_t ICON_ALPHA_MIN = 34;
 static const uint8_t ICON_ALPHA_MAX = 0xFF;
 static const float ICON_FADE_ALPHA_PER_YARD = 55.25f; // (ICON_ALPHA_MAX - ICON_ALPHA_MIN) / (far - near)
 
-// VERIFY: 90af9757 manual
-// OFFSET: 0x007E52A0
 static uint8_t PlayerNameIconAlpha(const C3Vector& position) {
     CGCamera* camera = CGWorldFrame::GetActive()->m_camera;
 
@@ -336,8 +298,6 @@ static uint8_t PlayerNameIconAlpha(const C3Vector& position) {
     return ICON_ALPHA_MIN;
 }
 
-// VERIFY: 64e7e257 manual
-// OFFSET: 0x007E5640
 void PLAYERNAMEDESC::Render() {
     if (!this->m_guid) {
         return;
@@ -486,8 +446,6 @@ void PLAYERNAMEDESC::Render() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 090254ae manual
-// OFFSET: 0x007E6090
 void PLAYERNAMEDESC::RenderIfVisible(CM2Model* model, const CM2Lighting* lighting, void* arg) {
     PLAYERNAMEDESC* desc = static_cast<PLAYERNAMEDESC*>(arg);
 
@@ -502,8 +460,6 @@ void PLAYERNAMEDESC::RenderIfVisible(CM2Model* model, const CM2Lighting* lightin
     }
 }
 
-// VERIFY: c2e11c04 manual
-// OFFSET: 0x007E50A0
 void PLAYERNAMEDESC::DeleteWorldText(uint32_t type) {
     for (int32_t i = 3; i >= 0; i--) {
         if (this->m_worldText[i] && (type == WT_ALL || WorldTextGetType(this->m_worldText[i]) == type)) {
@@ -513,16 +469,12 @@ void PLAYERNAMEDESC::DeleteWorldText(uint32_t type) {
     }
 }
 
-// VERIFY: 047b8567 auto
-// OFFSET: 0x007E5100
 void PlayerNameDeleteText(PLAYERNAMEDESC* desc, uint32_t type) {
     if (desc) {
         desc->DeleteWorldText(type);
     }
 }
 
-// VERIFY: e9a4b925 manual
-// OFFSET: 0x007E5170
 void PLAYERNAMEDESC::UpdateWorldText(uint32_t time) {
     CGObject_C* object = ClntObjMgrObjectPtr(this->m_guid, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -548,8 +500,6 @@ void PLAYERNAMEDESC::UpdateWorldText(uint32_t time) {
     }
 }
 
-// VERIFY: 8aeccf6a manual
-// OFFSET: 0x007E5230
 void PLAYERNAMEDESC::UpdateWorldTextIcons() {
     CGObject_C* object = ClntObjMgrObjectPtr(this->m_guid, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -568,16 +518,12 @@ void PLAYERNAMEDESC::UpdateWorldTextIcons() {
     }
 }
 
-// VERIFY: 9e42a91f manual
-// OFFSET: 0x007E5550
 void PlayerNameTriggerColorUpdateAll() {
     for (PLAYERNAMEDESC* desc = s_playerNames.Head(); desc; desc = s_playerNames.Next(desc)) {
         desc->m_flags |= PLAYERNAMEDESC::NAME_FLAGS::COLOR_UPDATE;
     }
 }
 
-// VERIFY: f804daea manual
-// OFFSET: 0x007E5C30
 void PLAYERNAMEDESC::CreateWorldText(uint32_t type, const char* text, const CImVector* color, const int32_t* pvpRank) {
     uint32_t slot = 0;
 
@@ -648,8 +594,6 @@ void PLAYERNAMEDESC::CreateWorldText(uint32_t type, const char* text, const CImV
     this->m_worldText[slot] = WorldTextCreate(type, position, text, color, pvpRank);
 }
 
-// VERIFY: a695ce6e manual
-// OFFSET: 0x007E5FD0
 PLAYERNAMEDESC* ObjectNameCreate(const WOWGUID& guid) {
     if (!guid || !ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__)) {
         return nullptr;
@@ -663,8 +607,6 @@ PLAYERNAMEDESC* ObjectNameCreate(const WOWGUID& guid) {
     return desc;
 }
 
-// VERIFY: 037184fa auto
-// OFFSET: 0x007E6030
 void PlayerNameCreateText(PLAYERNAMEDESC* desc, uint32_t type, const char* text, const CImVector* color, const int32_t* pvpRank) {
     if (!desc) {
         return;
@@ -677,8 +619,6 @@ void PlayerNameCreateText(PLAYERNAMEDESC* desc, uint32_t type, const char* text,
     }
 }
 
-// VERIFY: 1c9fba67 manual
-// OFFSET: 0x007E6480
 void PlayerNameUpdateWorldText() {
     uint32_t time = OsGetAsyncTimeMs();
 
@@ -688,8 +628,6 @@ void PlayerNameUpdateWorldText() {
     }
 }
 
-// VERIFY: dc49a19d manual
-// OFFSET: 0x007E60E0
 bool ObjectNameShowCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t mask = s_nameMask;
 
@@ -710,8 +648,6 @@ bool ObjectNameShowCallback(CVar* var, const char* oldValue, const char* value, 
     return true;
 }
 
-// VERIFY: b96c6600 auto
-// OFFSET: 0x007E6150
 void PlayerNameRegisterCVars() {
     CVar::Register("UnitNameOwn", nullptr, CVAR_ARCHIVE_SCOPE::CVAR_SCOPE_ACCOUNT, "0", ObjectNameShowCallback, CATEGORY_GAME, false, reinterpret_cast<void*>(OBJECT_NAME_OWN), false);
     CVar::Register("UnitNameNPC", nullptr, CVAR_ARCHIVE_SCOPE::CVAR_SCOPE_ACCOUNT, "0", ObjectNameShowCallback, CATEGORY_GAME, false, reinterpret_cast<void*>(OBJECT_NAME_NPC), false);

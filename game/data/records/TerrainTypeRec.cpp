@@ -7,14 +7,10 @@ TerrainTypeRec::TerrainTypeRec() {
 TerrainTypeRec::~TerrainTypeRec() {
 }
 
-// VERIFY: 0f543dc1 auto
-// OFFSET: 0x008BA1A0
 const char* TerrainTypeRec::GetFilename() {
     return "DBFilesClient\\TerrainType.dbc";
 }
 
-// VERIFY: c0318443 manual
-// OFFSET: 0x008BA1B0
 bool TerrainTypeRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempTerrainDescIndices[1];
 

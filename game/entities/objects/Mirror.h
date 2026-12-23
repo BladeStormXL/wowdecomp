@@ -54,11 +54,11 @@ struct CGFieldDescriptor {
     static const uint32_t SINGLE_WORD = 1;
 
 
-    /* 0000 */ const char* m_name;
-    /* 0004 */ uint32_t m_offset;
-    /* 0008 */ uint32_t m_count;
-    /* 000C */ FIELD_TYPE m_type;
-    /* 0010 */ uint32_t m_flags;
+    const char* m_name;
+    uint32_t m_offset;
+    uint32_t m_count;
+    FIELD_TYPE m_type;
+    uint32_t m_flags;
 };
 
 extern CGFieldDescriptor OBJECT_DISCRIPTORS[NUM_OBJECT_FIELD_DESCRIPTORS];

@@ -9,8 +9,8 @@ class SFileImpl;
 
 class CreatureMovementInfoRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ float m_smoothFacingChaseRate;
+    int32_t m_id;
+    float m_smoothFacingChaseRate;
 
     CreatureMovementInfoRec();
     ~CreatureMovementInfoRec();

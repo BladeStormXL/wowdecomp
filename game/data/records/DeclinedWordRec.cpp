@@ -7,8 +7,6 @@ DeclinedWordRec::DeclinedWordRec() {
 DeclinedWordRec::~DeclinedWordRec() {
 }
 
-// VERIFY: d8469c5c auto
-// OFFSET: 0x008AE680
 const char* DeclinedWordRec::GetFilename() {
     return "DBFilesClient\\DeclinedWord.dbc";
 }

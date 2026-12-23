@@ -14,56 +14,40 @@
 #include "engine/math/geometry/CRect.h"
 #include <cstdint>
 
-// STATIC: 0x00B24A80
 CGxBatch FFX::s_quadBatch = { GxPrim_TriangleStrip, 0, 4, 0, 3 };
 
-// STATIC: 0x00B24A90
 CGxBatch FFX::s_gridBatch = { GxPrim_Triangles, 0, 150, 0, 35 };
 
-// STATIC: 0x00D45768
 bool FFX::s_useRECT;
 
-// STATIC: 0x00D45778
 uint16_t FFX::s_quadIndices[4];
 
-// STATIC: 0x00D45780
 FFX::Effect* FFX::s_effect;
 
-// STATIC: 0x00D45784
 FFX::Tex FFX::s_screen;
 
-// STATIC: 0x00D457A0
 FFX::Tex FFX::s_full[2];
 
-// STATIC: 0x00D457D8
 FFX::Tex FFX::s_half[2];
 
-// STATIC: 0x00D45810
 FFX::Tex FFX::s_quart[2];
 
-// STATIC: 0x00D45848
 C3Vector FFX::s_gridPos[36];
 
-// STATIC: 0x00D459F8
 C2Vector FFX::s_gridTex[36];
 
-// STATIC: 0x00D45B18
 uint16_t FFX::s_gridIndices[150];
 
-// STATIC: 0x00B24AA0
 C44Matrix FFX::s_oldProjMtx;
 
-// STATIC: 0x00B24AE0
 C44Matrix FFX::s_oldViewMtx;
 
-// STATIC: 0x00AD88C0
 static CGxVertexAttrib s_vertexAttribsPCT[] = {
     { GxVA_Position, GxVAT_Float3, 0, 24 },
     { GxVA_Color0, GxVAT_Color, 12, 24 },
     { GxVA_TexCoord0, GxVAT_Float2, 16, 24 }
 };
 
-// STATIC: 0x00AD8940
 static CGxVertexAttrib s_vertexAttribsPCT4[] = {
     { GxVA_Position, GxVAT_Float3, 0, 48 },
     { GxVA_Color0, GxVAT_Color, 12, 48 },
@@ -73,7 +57,6 @@ static CGxVertexAttrib s_vertexAttribsPCT4[] = {
     { GxVA_TexCoord3, GxVAT_Float2, 40, 48 }
 };
 
-// INLINED
 static void ResetTex(FFX::Tex& tex) {
     tex.texture = nullptr;
     tex.texSize.x = 0;
@@ -84,7 +67,6 @@ static void ResetTex(FFX::Tex& tex) {
     tex.texelSize.y = 0.0f;
 }
 
-// INLINED
 static void DestroyTex(FFX::Tex& tex) {
     if (tex.texture) {
         HandleClose(reinterpret_cast<HOBJECT>(tex.texture));
@@ -93,14 +75,10 @@ static void DestroyTex(FFX::Tex& tex) {
     ResetTex(tex);
 }
 
-// VERIFY: a6c53444 auto
-// OFFSET: 0x008C0290
 C44Matrix* FFX::GetOldViewMtx() {
     return &FFX::s_oldViewMtx;
 }
 
-// VERIFY: 2b290dfa manual
-// OFFSET: 0x008C02E0
 void FFX::SetEffect(Effect* effect) {
     Effect* previous = FFX::s_effect;
     FFX::s_effect = effect;
@@ -110,8 +88,6 @@ void FFX::SetEffect(Effect* effect) {
     }
 }
 
-// VERIFY: 800fd8da manual
-// OFFSET: 0x008C0300
 FFX::Pass::Pass(Tex** inputs, uint32_t count, Tex* output, EGxBlend blend) {
     memset(this->m_inputs, 0, sizeof(this->m_inputs));
     this->m_output = nullptr;
@@ -124,8 +100,6 @@ FFX::Pass::Pass(Tex** inputs, uint32_t count, Tex* output, EGxBlend blend) {
     this->m_blend = blend;
 }
 
-// VERIFY: 2d6c87ac manual
-// OFFSET: 0x008C0360
 void FFX::Destroy() {
     DestroyTex(FFX::s_full[0]);
     DestroyTex(FFX::s_full[1]);
@@ -136,8 +110,6 @@ void FFX::Destroy() {
     DestroyTex(FFX::s_screen);
 }
 
-// VERIFY: a8690e52 manual
-// OFFSET: 0x008C0590
 void FFX::SetupGeo_Quad(const C2iVector& dstSize, const C2iVector& srcSize, const C2iVector& srcTexSize, C3Vector* pos, C2Vector* tex) {
     float minX = 0.0f;
     float minY = 0.0f;
@@ -174,8 +146,6 @@ void FFX::SetupGeo_Quad(const C2iVector& dstSize, const C2iVector& srcSize, cons
     tex[3].y = maxV;
 }
 
-// VERIFY: 98721882 manual
-// OFFSET: 0x008C0740
 void FFX::SetupGeo_Grid(const C2iVector& dstSize, const C2iVector& srcSize, const C2iVector& srcTexSize, C3Vector* pos, C2Vector* tex, int32_t count) {
     float minX = 0.0f;
     float minY = 0.0f;
@@ -231,8 +201,6 @@ void FFX::SetupGeo_Grid(const C2iVector& dstSize, const C2iVector& srcSize, cons
     }
 }
 
-// VERIFY: 1f27610b manual
-// OFFSET: 0x008C0C90
 void FFX::SetupVB_PCT4(const C3Vector* pos, CImVector color, const C2Vector* tex, const C2Vector* offsets, const C2Vector& scale) {
     CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(VertexPCT4), 4);
     VertexPCT4* vertex = reinterpret_cast<VertexPCT4*>(GxBufLock(buf));
@@ -253,8 +221,6 @@ void FFX::SetupVB_PCT4(const C3Vector* pos, CImVector color, const C2Vector* tex
     g_theGxDevicePtr->PrimVertexFormat(buf, s_vertexAttribsPCT4, 6);
 }
 
-// VERIFY: 77a070ff manual
-// OFFSET: 0x008C0DE0
 void FFX::SetupVB_PCT(uint32_t count, const C3Vector* pos, const C2Vector* tex, const float* shade) {
     CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPCT0), count);
     CGxVertexPCT0* vertex = reinterpret_cast<CGxVertexPCT0*>(GxBufLock(buf));
@@ -276,16 +242,12 @@ void FFX::SetupVB_PCT(uint32_t count, const C3Vector* pos, const C2Vector* tex, 
     g_theGxDevicePtr->PrimVertexFormat(buf, s_vertexAttribsPCT, 3);
 }
 
-// VERIFY: 40a64451 auto
-// OFFSET: 0x008C0EC0
 void FFX::SetupIB() {
     CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Index, sizeof(uint16_t), 4);
     GxBufData(buf, FFX::s_quadIndices, sizeof(FFX::s_quadIndices), 0);
     g_theGxDevicePtr->PrimIndexPtr(buf);
 }
 
-// VERIFY: d2162e12 manual
-// OFFSET: 0x008C0F00
 void FFX::SetupIB(int32_t cols, int32_t rows) {
     int32_t count = (cols - 1) * (rows - 1) * 6;
     CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Index, sizeof(uint16_t), count);
@@ -316,8 +278,6 @@ void FFX::SetupIB(int32_t cols, int32_t rows) {
     g_theGxDevicePtr->PrimIndexPtr(buf);
 }
 
-// VERIFY: c85eddce auto
-// OFFSET: 0x008C1010
 void FFX::Finish() {
     if (!FFX::s_cvarFFX->m_intValue || !FFX::s_effect || !FFX::s_effect->Valid()) {
         return;
@@ -333,8 +293,6 @@ void FFX::Finish() {
     GxXformSetViewport(0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f);
 }
 
-// VERIFY: 4aebbae1 auto
-// OFFSET: 0x008C10B0
 EGxTexTarget FFX::GetTexTarget() {
     if (!FFX::s_cvarFFXRectangle->m_intValue || g_theGxDevicePtr->Caps().m_texNonPow2) {
         return GxTex_2d;
@@ -347,8 +305,6 @@ EGxTexTarget FFX::GetTexTarget() {
     return g_theGxDevicePtr->Caps().m_texTarget[GxTex_Rectangle] ? GxTex_Rectangle : GxTex_2d;
 }
 
-// VERIFY: c4cf9f53 manual
-// OFFSET: 0x008C1100
 void FFX::CreateTex(Tex& tex, const C2iVector& size, bool bit8, bool renderTarget) {
     EGxTexFormat format;
 
@@ -404,8 +360,6 @@ void FFX::CreateTex(Tex& tex, const C2iVector& size, bool bit8, bool renderTarge
     tex.texelSize.y = 1.0f / tex.texSize.y;
 }
 
-// VERIFY: 3b1c5088 auto
-// OFFSET: 0x008C1270
 bool FFX::Effect::Valid() {
     if (!this->m_passes.Count()) {
         return false;
@@ -424,16 +378,12 @@ bool FFX::Effect::Valid() {
     return valid;
 }
 
-// VERIFY: 5cde7b6f auto
-// OFFSET: 0x008C12C0
 void FFX::Effect::Execute() {
     for (uint32_t i = 0; i < this->m_passes.Count(); i++) {
         this->m_passes[i]->Execute();
     }
 }
 
-// VERIFY: 60f3461e manual
-// OFFSET: 0x008C12F0
 void FFX::Init() {
     FFX::s_cvarFFX = CVar::Register("ffx", "full screen effects", CVAR_FLAGS::CVAR_ARCHIVE, "1", FFX::CVarCallback, 1, false, nullptr, false);
     FFX::s_cvarFFXRectangle = CVar::Register("ffxRectangle", "use rectangle texture for full screen effects", CVAR_FLAGS::CVAR_ARCHIVE, "1", FFX::CVarCallback, 1, false, nullptr, false);
@@ -457,8 +407,6 @@ void FFX::Init() {
     FFX::s_useRECT = FFX::GetTexTarget() == GxTex_Rectangle;
 }
 
-// VERIFY: d90aa2b3 manual
-// OFFSET: 0x008C1520
 void FFX::SetupReset() {
     g_theGxDevicePtr->RsPop();
     GxXformSetView(FFX::s_oldViewMtx);
@@ -468,8 +416,6 @@ void FFX::SetupReset() {
     GxXformSetViewport(0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f);
 }
 
-// VERIFY: 791f22ac auto
-// OFFSET: 0x008C15F0
 void FFX::AllocTex() {
     CRect rect = { 0.0f, 0.0f, 0.0f, 0.0f };
     g_theGxDevicePtr->CapsWindowSize(rect);
@@ -514,8 +460,6 @@ void FFX::AllocTex() {
     FFX::CreateTex(FFX::s_quart[1], size, false, true);
 }
 
-// VERIFY: 7a420d16 auto
-// OFFSET: 0x008C1770
 void FFX::Start() {
     if (!FFX::s_cvarFFX->m_intValue || !FFX::s_effect || !FFX::s_effect->Valid()) {
         return;
@@ -545,15 +489,11 @@ void FFX::Start() {
     GxXformSetViewport(0.0f, scaleX, 0.0f, scaleY, 0.0f, 1.0f);
 }
 
-// VERIFY: 408a281f auto
-// OFFSET: 0x008C1870
 FFX::Effect::Effect() {
     this->m_cvar = nullptr;
     this->m_defaultEnabled = true;
 }
 
-// VERIFY: fe602adb manual
-// OFFSET: 0x008C1890
 void FFX::SetupGx(Tex* target) {
     GxXformProjection(FFX::s_oldProjMtx);
 
@@ -582,37 +522,24 @@ void FFX::SetupGx(Tex* target) {
     GxXformSetViewport(0.0f, static_cast<float>(target->size.x) / target->texSize.x, 0.0f, static_cast<float>(target->size.y) / target->texSize.y, 0.0f, 1.0f);
 }
 
-// VERIFY: f9c900f3 manual
-// OFFSET: 0x007E8080
 FFX::Pass::~Pass() {
 }
 
-// VERIFY: 51a6fc4f manual
-// OFFSET: 0x007EA220
 FFX::Effect::~Effect() {
 }
 
-// VERIFY: ef2a8af8 manual
-// OFFSET: 0x005EEB70
 void FFX::Effect::End() {
 }
 
-// VERIFY: 787a0f92 auto
-// OFFSET: 0x00653A10
 void FFX::Effect::SetParameters(int32_t count, const int32_t* params) {
 }
 
-// STATIC: 0x00D4576C
 CVar* FFX::s_cvarMultisample;
 
-// STATIC: 0x00D45770
 CVar* FFX::s_cvarFFXRectangle;
 
-// STATIC: 0x00D45774
 CVar* FFX::s_cvarFFX;
 
-// VERIFY: d767d877 manual
-// OFFSET: 0x008C02A0
 bool FFX::CVarCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (atol(value)) {
         ConsoleWrite("enabled", DEFAULT_COLOR);

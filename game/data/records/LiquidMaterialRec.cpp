@@ -7,8 +7,6 @@ LiquidMaterialRec::LiquidMaterialRec() {
 LiquidMaterialRec::~LiquidMaterialRec() {
 }
 
-// VERIFY: c7c6fa39 auto
-// OFFSET: 0x008B2A90
 const char* LiquidMaterialRec::GetFilename() {
     return "DBFilesClient\\LiquidMaterial.dbc";
 }

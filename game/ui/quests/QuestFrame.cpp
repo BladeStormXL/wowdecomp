@@ -41,134 +41,90 @@
 #include "game/entities/game-objects/GameObject_C.h"
 #include "game/ui/tooltips/Tooltip.h"
 
-// STATIC: 0x00C0173C
 int32_t CGQuestInfo::m_numRewardFactions;
 
-// STATIC: 0x00ACF160
 static const uint32_t s_rewardFactionMaskBits[QUEST_REPUTATION_REWARDS] = { 0x1, 0x2, 0x4, 0x8, 0x10 };
 
-// STATIC: 0x00C01840
 int32_t CGQuestInfo::m_rewardFactionList[MAX_QUEST_REWARD_FACTIONS];
 
-// STATIC: 0x00C01818
 int32_t CGQuestInfo::m_rewardFactionAmounts[MAX_QUEST_REWARD_FACTIONS];
 
-// STATIC: 0x00C0D658
 QUEST_STATE CGQuestInfo::m_state;
 
-// STATIC: 0x00C0D65C
 int32_t CGQuestInfo::m_currentQuest;
 
-// STATIC: 0x00C0D660
 int32_t CGQuestInfo::m_canComplete;
 
-// STATIC: 0x00C0D6C0
 static char s_questItemTexture[260];
 
-// STATIC: 0x00C0D664
 int32_t CGQuestInfo::m_autoLaunched;
 
-// STATIC: 0x00C0D668
 int32_t CGQuestInfo::m_startQuestCheat;
 
-// STATIC: 0x00C0D66C
 int32_t CGQuestInfo::m_lastChosenItem;
 
-// STATIC: 0x00C0D6AC
 int32_t CGQuestInfo::m_responseSent;
 
-// STATIC: 0x00C0D67C
 float CGQuestInfo::m_rewardHonorMultiplier;
 
-// STATIC: 0x00C0D680
 int32_t CGQuestInfo::m_rewardSpell;
 
-// STATIC: 0x00C0D684
 int32_t CGQuestInfo::m_rewardSpellCast;
 
-// STATIC: 0x00C0D688
 int32_t CGQuestInfo::m_rewardTitle;
 
-// STATIC: 0x00C0D698
 uint32_t CGQuestInfo::m_rewardFactionMask;
 
-// STATIC: 0x00C01728
 int32_t CGQuestInfo::m_rewardFactionIDs[QUEST_REPUTATION_REWARDS];
 
-// STATIC: 0x00C01714
 int32_t CGQuestInfo::m_rewardFactionValues[QUEST_REPUTATION_REWARDS];
 
-// STATIC: 0x00C01700
 int32_t CGQuestInfo::m_rewardFactionOverrides[QUEST_REPUTATION_REWARDS];
 
-// STATIC: 0x00C0D648
 WOWGUID CGQuestInfo::m_npc;
 
-// STATIC: 0x00C0D650
 WOWGUID CGQuestInfo::m_npcInform;
 
-// STATIC: 0x00C0CC48
 char CGQuestInfo::m_greetingText[2048];
 
-// STATIC: 0x00C0D448
 char CGQuestInfo::m_questTitle[512];
 
-// STATIC: 0x00C09D68
 char CGQuestInfo::m_rewardText[3000];
 
-// STATIC: 0x00C0A920
 char CGQuestInfo::m_progressText[3000];
 
-// STATIC: 0x00C0B4D8
 char CGQuestInfo::m_questLogText[3000];
 
-// STATIC: 0x00C0C090
 char CGQuestInfo::m_questText[3000];
 
-// STATIC: 0x00C0D670
 int32_t CGQuestInfo::m_rewardMoney;
 
-// STATIC: 0x00C0D674
 int32_t CGQuestInfo::m_rewardXP;
 
-// STATIC: 0x00C0D690
 int32_t CGQuestInfo::m_rewardTalents;
 
-// STATIC: 0x00C0D69C
 int32_t CGQuestInfo::m_numQuests;
 
-// STATIC: 0x00C0D6A0
 int32_t CGQuestInfo::m_numInProgress;
 
-// STATIC: 0x00C0D678
 uint32_t CGQuestInfo::m_rewardHonor;
 
-// STATIC: 0x00C0D694
 int32_t CGQuestInfo::m_rewardArenaPoints;
 
-// STATIC: 0x00C0D6A4
 int32_t CGQuestInfo::m_requiredMoney;
 
-// STATIC: 0x00C0D6B0
 int32_t CGQuestInfo::m_suggestedGroupNum;
 
-// STATIC: 0x00C0D6B4
 uint32_t CGQuestInfo::m_questFlags;
 
-// STATIC: 0x00C0D6A8
 uint32_t CGQuestInfo::m_pendingQuest;
 
-// STATIC: 0x00C01740
 QuestItemSlot CGQuestInfo::m_questItems[MAX_REQUIRED_ITEMS];
 
-// STATIC: 0x00C01868
 QuestGiverQuest CGQuestInfo::m_inProgressQuests[QUESTGIVER_MAX_QUEST_COUNT];
 
-// STATIC: 0x00C05AE8
 QuestGiverQuest CGQuestInfo::m_availableQuests[QUESTGIVER_MAX_QUEST_COUNT];
 
-// VERIFY: 63c859fb manual
-// OFFSET: 0x0058CA70
 void CGQuestInfo::QuestGiverFinished(BOOL keepOpen, uint32_t questId, BOOL notify) {
     if (!CGQuestInfo::m_npc) {
         return;
@@ -199,8 +155,6 @@ void CGQuestInfo::QuestGiverFinished(BOOL keepOpen, uint32_t questId, BOOL notif
     FrameScript_SignalEvent(SCRIPT_EVENT_QUEST_FINISHED, nullptr);
 }
 
-// VERIFY: fa332c43 manual
-// OFFSET: 0x0058B720
 void CGQuestInfo::ClearState() {
     for (int32_t i = 0; i < QUESTGIVER_MAX_QUEST_COUNT; i++) {
         CGQuestInfo::m_availableQuests[i].m_questID = 0;
@@ -230,8 +184,6 @@ void CGQuestInfo::ClearState() {
     CGQuestInfo::m_questFlags = QUEST_TEMPLATE_FLAGS::QUEST_FLAG_NONE;
 }
 
-// VERIFY: d07a48c9 auto
-// OFFSET: 0x0058B7D0
 void CGQuestInfo::ClearQuestItems() {
     for (int32_t i = 0; i < MAX_REQUIRED_ITEMS; i++) {
         CGQuestInfo::m_questItems[i].m_reward.itemID = 0;
@@ -246,8 +198,6 @@ void CGQuestInfo::ClearQuestItems() {
     }
 }
 
-// VERIFY: 2ce3fb4d manual
-// OFFSET: 0x0058C5A0
 void CGQuestInfo::SetState(WOWGUID npc, WOWGUID inform, QUEST_STATE state, const char* text, int32_t questId, int32_t startCheat) {
     STORM_ASSERT(state < QUEST_STATE_NUM_TYPES);
 
@@ -304,8 +254,6 @@ void CGQuestInfo::SetState(WOWGUID npc, WOWGUID inform, QUEST_STATE state, const
     CGQuestInfo::m_responseSent = 0;
 }
 
-// VERIFY: 2ebdd245 auto
-// OFFSET: 0x0058C720
 void CGQuestInfo::SetLogDescription(const char* text) {
     if (!text || !*text) {
         CGQuestInfo::m_questLogText[0] = 0;
@@ -318,8 +266,6 @@ void CGQuestInfo::SetLogDescription(const char* text) {
     SStrCopy(CGQuestInfo::m_questLogText, buffer, sizeof(CGQuestInfo::m_questLogText));
 }
 
-// VERIFY: 99119eef manual
-// OFFSET: 0x0058DD50
 void CGQuestInfo::AddReward(const char* title, const uint32_t* choiceItems, const uint32_t* choiceDisplays, const uint32_t* choiceCounts, int32_t numChoice, const uint32_t* rewardItems, const uint32_t* rewardDisplays, const uint32_t* rewardCounts, int32_t numReward, int32_t money, int32_t xp, uint32_t honor, float honorMultiplier, int32_t spell, int32_t spellCast, int32_t autoLaunched, int32_t suggestedGroupNum, int32_t rewardTitle, int32_t talents, int32_t arenaPoints, uint32_t factionMask, const uint32_t* factionIDs, const uint32_t* factionValues, const uint32_t* factionOverrides, uint32_t questFlags) {
     STORM_ASSERT(numChoice <= 6);
     STORM_ASSERT(numReward <= 6);
@@ -407,8 +353,6 @@ void CGQuestInfo::AddReward(const char* title, const uint32_t* choiceItems, cons
     }
 }
 
-// VERIFY: c5b8f724 auto
-// OFFSET: 0x0058BB60
 void CGQuestInfo::InitRewRepFields(uint32_t index, int32_t faction, int32_t value, int32_t override) {
     if (index < QUEST_REPUTATION_REWARDS) {
         CGQuestInfo::m_rewardFactionIDs[index] = faction;
@@ -417,14 +361,10 @@ void CGQuestInfo::InitRewRepFields(uint32_t index, int32_t faction, int32_t valu
     }
 }
 
-// VERIFY: 12701ac3 auto
-// OFFSET: 0x0058BB90
 void CGQuestInfo::InitRewRepShowMask(uint32_t mask) {
     CGQuestInfo::m_rewardFactionMask = mask;
 }
 
-// VERIFY: 9b223ab0 manual
-// OFFSET: 0x0058C790
 void ProcessQuestRewardFactions(int32_t factionId, int32_t amount, int32_t upperRank, int32_t lowerRank, int32_t source, int32_t noSpillover) {
     FactionRec* faction = g_factionDB.GetRecord(factionId);
 
@@ -504,8 +444,6 @@ void ProcessQuestRewardFactions(int32_t factionId, int32_t amount, int32_t upper
     }
 }
 
-// VERIFY: e311adfb manual
-// OFFSET: 0x0058D050
 void CGQuestInfo::ProcessQuestLogRewardFactions() {
     CGQuestInfo::m_numRewardFactions = 0;
 
@@ -542,8 +480,6 @@ void CGQuestInfo::ProcessQuestLogRewardFactions() {
     }
 }
 
-// VERIFY: a3658565 auto
-// OFFSET: 0x0058B8F0
 static void QuestItemStatsCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -556,8 +492,6 @@ static void QuestItemStatsCallback(int32_t id, const WOWGUID& guid, void* param,
     }
 }
 
-// VERIFY: 0e16cb6e auto
-// OFFSET: 0x0058B990
 void CGQuestInfo::AddQuest(int32_t questId, const char* title, int32_t level, int32_t flags, int32_t turnIn, int32_t repeatable) {
     STORM_ASSERT(m_state == QUEST_GREETING);
     STORM_ASSERT((m_numQuests + m_numInProgress) < (QUESTGIVER_MAX_QUEST_COUNT));
@@ -579,8 +513,6 @@ void CGQuestInfo::AddQuest(int32_t questId, const char* title, int32_t level, in
     CGQuestInfo::m_numQuests++;
 }
 
-// VERIFY: 199b28f6 auto
-// OFFSET: 0x0058BA00
 void CGQuestInfo::AddQuestInProgress(int32_t questId, const char* title, int32_t level, int32_t flags, int32_t repeatable) {
     STORM_ASSERT(m_state == QUEST_GREETING);
     STORM_ASSERT((m_numQuests + m_numInProgress) < (QUESTGIVER_MAX_QUEST_COUNT - 1));
@@ -602,14 +534,10 @@ void CGQuestInfo::AddQuestInProgress(int32_t questId, const char* title, int32_t
     CGQuestInfo::m_numInProgress++;
 }
 
-// VERIFY: b8734c98 auto
-// OFFSET: 0x0058BA70
 void CGQuestInfo::EndQuestList() {
     FrameScript_SignalEvent(SCRIPT_EVENT_QUEST_GREETING, nullptr);
 }
 
-// VERIFY: 1a14e0c3 manual
-// OFFSET: 0x0058BA80
 void CGQuestInfo::AddItemRequest(const char* title, const uint32_t* itemIds, const uint32_t* itemCounts, const uint32_t* itemDisplays, int32_t numItems, int32_t requiredMoney, BOOL canComplete, int32_t autoLaunched, int32_t suggestedGroupNum, uint32_t questFlags) {
     STORM_ASSERT(numItems <= 6);
 
@@ -643,8 +571,6 @@ void CGQuestInfo::AddItemRequest(const char* title, const uint32_t* itemIds, con
     FrameScript_SignalEvent(SCRIPT_EVENT_QUEST_PROGRESS, nullptr);
 }
 
-// VERIFY: 834f12df auto
-// OFFSET: 0x0058BBA0
 int32_t CGQuestInfo::GetNumQuestChoices() {
     int32_t count = 0;
 
@@ -659,8 +585,6 @@ int32_t CGQuestInfo::GetNumQuestChoices() {
     return count;
 }
 
-// VERIFY: 5df087bb auto
-// OFFSET: 0x0058BBC0
 int32_t CGQuestInfo::GetQuestItemID(const char* type, uint32_t index) {
     if (index > MAX_REQUIRED_ITEMS) {
         return 0;
@@ -681,8 +605,6 @@ int32_t CGQuestInfo::GetQuestItemID(const char* type, uint32_t index) {
     return CGQuestInfo::m_questItems[index].m_required.itemID;
 }
 
-// VERIFY: ed6659d1 manual
-// OFFSET: 0x0058BCB0
 bool CGQuestInfo::IsQuestCompleteAt(uint32_t index) {
     if (index >= CGQuestInfo::m_numInProgress) {
         return false;
@@ -692,8 +614,6 @@ bool CGQuestInfo::IsQuestCompleteAt(uint32_t index) {
     return CGQuestLog::IsQuestCompleteEx(logIndex, 1) || CGQuestLog::HasNoObjectives(logIndex);
 }
 
-// VERIFY: db67485a manual
-// OFFSET: 0x0058CBB0
 BOOL CGQuestInfo::IsCompletable() {
     if (!CGQuestInfo::m_canComplete) {
         return 0;
@@ -720,8 +640,6 @@ BOOL CGQuestInfo::IsCompletable() {
     return 1;
 }
 
-// VERIFY: 11ef127c manual
-// OFFSET: 0x0058CC20
 void CGQuestInfo::QueryQuest(uint32_t index) {
     if (index > CGQuestInfo::m_numQuests || CGQuestInfo::m_responseSent) {
         return;
@@ -740,8 +658,6 @@ void CGQuestInfo::QueryQuest(uint32_t index) {
     CGQuestInfo::m_responseSent = 1;
 }
 
-// VERIFY: bd530fb2 manual
-// OFFSET: 0x0058CCB0
 void CGQuestInfo::CompleteQuest(uint32_t index) {
     if (index > CGQuestInfo::m_numInProgress || CGQuestInfo::m_responseSent) {
         return;
@@ -756,8 +672,6 @@ void CGQuestInfo::CompleteQuest(uint32_t index) {
     CGQuestInfo::m_responseSent = 1;
 }
 
-// VERIFY: 900e22ab manual
-// OFFSET: 0x0058CD20
 void CGQuestInfo::AcceptQuest() {
     if (CGQuestInfo::m_state != QUEST_OFFER) {
         return;
@@ -786,8 +700,6 @@ void CGQuestInfo::AcceptQuest() {
     FrameScript_SignalEvent(SCRIPT_EVENT_QUEST_FINISHED, nullptr);
 }
 
-// VERIFY: 0ea917e1 manual
-// OFFSET: 0x0058CE00
 void CGQuestInfo::DeclineQuest() {
     if (CGQuestInfo::m_responseSent) {
         return;
@@ -825,8 +737,6 @@ void CGQuestInfo::DeclineQuest() {
     CGQuestInfo::m_responseSent = 1;
 }
 
-// VERIFY: 84d8d008 manual
-// OFFSET: 0x0058CF40
 void CGQuestInfo::GiveQuestItems() {
     if (CGQuestInfo::m_state != QUEST_ACCEPTED || CGQuestInfo::m_responseSent) {
         return;
@@ -841,8 +751,6 @@ void CGQuestInfo::GiveQuestItems() {
     CGQuestInfo::m_responseSent = 1;
 }
 
-// VERIFY: 840a6082 manual
-// OFFSET: 0x0058CFA0
 int32_t CGQuestInfo::GetReward(int32_t choice) {
     if (CGQuestInfo::m_state != QUEST_REWARD) {
         return 1;
@@ -868,8 +776,6 @@ int32_t CGQuestInfo::GetReward(int32_t choice) {
     return 1;
 }
 
-// VERIFY: 5dc83631 manual
-// OFFSET: 0x0058D190
 int32_t CGQuestInfo::QuestItemInfo(const char* type, uint32_t index, char* name, uint32_t nameSize, char* texture, uint32_t textureSize, int32_t* count, int32_t* quality, int32_t* usable) {
     *name = 0;
     *texture = 0;
@@ -920,8 +826,6 @@ int32_t CGQuestInfo::QuestItemInfo(const char* type, uint32_t index, char* name,
     return 1;
 }
 
-// VERIFY: 1981b73a auto
-// OFFSET: 0x0058B940
 void CGQuestInfo::EnterWorld() {
     CGQuestInfo::m_npc = WOWGUID{ 0 };
     CGQuestInfo::m_npcInform = WOWGUID{ 0 };
@@ -936,8 +840,6 @@ void CGQuestInfo::EnterWorld() {
     CGQuestInfo::ClearQuestItems();
 }
 
-// VERIFY: 8b9ea6e9 auto
-// OFFSET: 0x0058BC50
 void CGQuestInfo::ConfirmAcceptQuest(int32_t questId, const char* title, const WOWGUID* guid) {
     CGQuestInfo::m_pendingQuest = questId;
     NameCache* nc = g_nameDBCache.GetRecord(guid->m_guid, WOWGUID{ 0 }, nullptr, nullptr, false);
@@ -949,133 +851,95 @@ void CGQuestInfo::ConfirmAcceptQuest(int32_t questId, const char* title, const W
     }
 }
 
-// VERIFY: 5ae7745b auto
-// OFFSET: 0x0058DD30
 void CGQuestInfo::LeaveWorld() {
     CGQuestInfo::QuestGiverFinished(0, CGQuestInfo::m_currentQuest, 1);
 }
 
-// VERIFY: a3ee6735 auto
-// OFFSET: 0x0058C3A0
 static int32_t Script_QuestChooseRewardError(lua_State* L) {
     CGGameUI::DisplayError(ERR_QUEST_MUST_CHOOSE);
     return 0;
 }
 
-// VERIFY: b53b4b57 auto
-// OFFSET: 0x0058BD10
 static int32_t Script_GetTitleText(lua_State* L) {
     lua_pushstring(L, CGQuestInfo::m_questTitle);
     return 1;
 }
 
-// VERIFY: 77b20f8a auto
-// OFFSET: 0x0058BD30
 static int32_t Script_GetGreetingText(lua_State* L) {
     lua_pushstring(L, CGQuestInfo::m_greetingText);
     return 1;
 }
 
-// VERIFY: 65b16336 auto
-// OFFSET: 0x0058BD50
 static int32_t Script_GetQuestText(lua_State* L) {
     lua_pushstring(L, CGQuestInfo::m_questText);
     return 1;
 }
 
-// VERIFY: e376d742 auto
-// OFFSET: 0x0058BD70
 static int32_t Script_GetObjectiveText(lua_State* L) {
     lua_pushstring(L, CGQuestInfo::m_questLogText);
     return 1;
 }
 
-// VERIFY: 72726c6f auto
-// OFFSET: 0x0058BD90
 static int32_t Script_GetProgressText(lua_State* L) {
     lua_pushstring(L, CGQuestInfo::m_progressText);
     return 1;
 }
 
-// VERIFY: 092ea285 auto
-// OFFSET: 0x0058BDB0
 static int32_t Script_GetRewardText(lua_State* L) {
     lua_pushstring(L, CGQuestInfo::m_rewardText);
     return 1;
 }
 
-// VERIFY: 0283a0c5 auto
-// OFFSET: 0x0058C140
 static int32_t Script_GetRewardTalents(lua_State* L) {
     lua_pushinteger(L, CGQuestInfo::m_rewardTalents);
     return 1;
 }
 
-// VERIFY: db1d2e60 auto
-// OFFSET: 0x0058BDD0
 static int32_t Script_GetNumAvailableQuests(lua_State* L) {
     lua_pushnumber(L, CGQuestInfo::GetNumQuests());
     return 1;
 }
 
-// VERIFY: 2f7697ab auto
-// OFFSET: 0x0058BE00
 static int32_t Script_GetNumActiveQuests(lua_State* L) {
     lua_pushnumber(L, CGQuestInfo::GetNumQuestsInProgress());
     return 1;
 }
 
-// VERIFY: 945cd00b auto
-// OFFSET: 0x0058C0B0
 static int32_t Script_GetRewardMoney(lua_State* L) {
     lua_pushnumber(L, CGQuestInfo::m_rewardMoney);
     return 1;
 }
 
-// VERIFY: b0875ab9 auto
-// OFFSET: 0x0058C0E0
 static int32_t Script_GetRewardXP(lua_State* L) {
     lua_pushnumber(L, CGQuestInfo::m_rewardXP);
     return 1;
 }
 
-// VERIFY: c101580c auto
-// OFFSET: 0x0058C110
 static int32_t Script_GetRewardHonor(lua_State* L) {
     lua_pushinteger(L, CGQuestInfo::m_rewardHonor / 10);
     return 1;
 }
 
-// VERIFY: 9f65bb76 auto
-// OFFSET: 0x0058C160
 static int32_t Script_GetQuestMoneyToGet(lua_State* L) {
     lua_pushnumber(L, CGQuestInfo::m_requiredMoney);
     return 1;
 }
 
-// VERIFY: d0de3ef0 auto
-// OFFSET: 0x0058C3B0
 static int32_t Script_GetSuggestedGroupNum(lua_State* L) {
     lua_pushnumber(L, CGQuestInfo::m_suggestedGroupNum);
     return 1;
 }
 
-// VERIFY: f7458957 auto
-// OFFSET: 0x0058C470
 static int32_t Script_GetMaxDailyQuests(lua_State* L) {
     lua_pushnumber(L, MAX_DAILY_QUESTS);
     return 1;
 }
 
-// VERIFY: 6dc26a10 auto
-// OFFSET: 0x0058C4A0
 static int32_t Script_GetRewardArenaPoints(lua_State* L) {
     lua_pushnumber(L, CGQuestInfo::m_rewardArenaPoints);
     return 1;
 }
 
-// VERIFY: 4ceaaf96 auto
-// OFFSET: 0x0058C430
 static int32_t Script_QuestGetAutoAccept(lua_State* L) {
     if (CGQuestInfo::m_questFlags & QUEST_TEMPLATE_FLAGS::QUEST_FLAG_AUTO_ACCEPT) {
         lua_pushnumber(L, 1.0);
@@ -1086,8 +950,6 @@ static int32_t Script_QuestGetAutoAccept(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 87727b0c auto
-// OFFSET: 0x0058C4D0
 static int32_t Script_QuestIsDaily(lua_State* L) {
     if (CGQuestInfo::m_questFlags & QUEST_TEMPLATE_FLAGS::QUEST_FLAG_DAILY) {
         lua_pushnumber(L, 1.0);
@@ -1098,8 +960,6 @@ static int32_t Script_QuestIsDaily(lua_State* L) {
     return 1;
 }
 
-// VERIFY: dfc603b7 auto
-// OFFSET: 0x0058C510
 static int32_t Script_QuestIsWeekly(lua_State* L) {
     if (CGQuestInfo::m_questFlags & QUEST_TEMPLATE_FLAGS::QUEST_FLAG_WEEKLY) {
         lua_pushnumber(L, 1.0);
@@ -1110,8 +970,6 @@ static int32_t Script_QuestIsWeekly(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1f1988d2 auto
-// OFFSET: 0x0058C3E0
 static int32_t Script_QuestFlagsPVP(lua_State* L) {
     if (s_isPvPRealm || !(CGQuestInfo::m_questFlags & QUEST_TEMPLATE_FLAGS::QUEST_FLAG_PVP)) {
         lua_pushnil(L);
@@ -1122,8 +980,6 @@ static int32_t Script_QuestFlagsPVP(lua_State* L) {
     return 1;
 }
 
-// VERIFY: fa6d3013 manual
-// OFFSET: 0x0058C910
 static int32_t Script_ConfirmAcceptQuest(lua_State* L) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_QUEST_CONFIRM_ACCEPT));
@@ -1133,8 +989,6 @@ static int32_t Script_ConfirmAcceptQuest(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b325b2e2 auto
-// OFFSET: 0x0058C190
 static int32_t Script_GetNumQuestRewards(lua_State* L) {
     uint32_t count = 0;
 
@@ -1150,8 +1004,6 @@ static int32_t Script_GetNumQuestRewards(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 60a90bc4 auto
-// OFFSET: 0x0058C1F0
 static int32_t Script_GetNumQuestChoices(lua_State* L) {
     uint32_t count = 0;
 
@@ -1167,8 +1019,6 @@ static int32_t Script_GetNumQuestChoices(lua_State* L) {
     return 1;
 }
 
-// VERIFY: fc39ff45 auto
-// OFFSET: 0x0058C250
 static int32_t Script_GetNumQuestItems(lua_State* L) {
     uint32_t count = 0;
 
@@ -1184,8 +1034,6 @@ static int32_t Script_GetNumQuestItems(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a92581b2 manual
-// OFFSET: 0x0058BE30
 static int32_t Script_GetAvailableTitle(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetAvailableTitle(index)");
@@ -1203,8 +1051,6 @@ static int32_t Script_GetAvailableTitle(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c93c9173 manual
-// OFFSET: 0x0058BF70
 static int32_t Script_GetAvailableLevel(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetGetAvailableLevel(index)");
@@ -1224,8 +1070,6 @@ static int32_t Script_GetAvailableLevel(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 32cdbb3a manual
-// OFFSET: 0x0058C010
 static int32_t Script_GetActiveLevel(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetGetActiveLevel(index)");
@@ -1245,8 +1089,6 @@ static int32_t Script_GetActiveLevel(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 14700cd7 manual
-// OFFSET: 0x0058DB30
 static int32_t Script_GetDailyQuestsCompleted(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     int32_t count = 0;
@@ -1263,8 +1105,6 @@ static int32_t Script_GetDailyQuestsCompleted(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9d00e6aa manual
-// OFFSET: 0x0058BED0
 static int32_t Script_GetActiveTitle(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetActiveTitle(index)");
@@ -1277,8 +1117,6 @@ static int32_t Script_GetActiveTitle(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 812d7ec5 auto
-// OFFSET: 0x0058C2B0
 static int32_t Script_GetQuestItemLink(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetQuestItemLink(\"type\", index)");
@@ -1299,8 +1137,6 @@ static int32_t Script_GetQuestItemLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7b95c5bb manual
-// OFFSET: 0x0058C990
 static int32_t Script_GetQuestBackgroundMaterial(lua_State* L) {
     CGObject_C* object = ClntObjMgrObjectPtr(CGQuestInfo::m_npc, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -1335,15 +1171,11 @@ static int32_t Script_GetQuestBackgroundMaterial(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c025b640 auto
-// OFFSET: 0x0058D350
 static int32_t Script_CloseQuest(lua_State* L) {
     CGQuestInfo::QuestGiverFinished(0, CGQuestInfo::m_currentQuest, 1);
     return 0;
 }
 
-// VERIFY: 2365dae8 manual
-// OFFSET: 0x0058D370
 static int32_t Script_IsAvailableQuestTrivial(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsAvailableQuestTrivial(index)");
@@ -1362,8 +1194,6 @@ static int32_t Script_IsAvailableQuestTrivial(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b509af8b manual
-// OFFSET: 0x0058D420
 static int32_t Script_IsActiveQuestTrivial(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsActiveQuestTrivial(index)");
@@ -1382,8 +1212,6 @@ static int32_t Script_IsActiveQuestTrivial(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8e509d27 manual
-// OFFSET: 0x0058D4D0
 static int32_t Script_SelectAvailableQuest(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SelectAvailableQuest(index)");
@@ -1394,8 +1222,6 @@ static int32_t Script_SelectAvailableQuest(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 22c936ac manual
-// OFFSET: 0x0058D540
 static int32_t Script_SelectActiveQuest(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SelectActiveQuest(index)");
@@ -1406,22 +1232,16 @@ static int32_t Script_SelectActiveQuest(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 6e2b3172 auto
-// OFFSET: 0x0058D5B0
 static int32_t Script_AcceptQuest(lua_State* L) {
     CGQuestInfo::AcceptQuest();
     return 0;
 }
 
-// VERIFY: b68f6b2f auto
-// OFFSET: 0x0058D5C0
 static int32_t Script_DeclineQuest(lua_State* L) {
     CGQuestInfo::DeclineQuest();
     return 0;
 }
 
-// VERIFY: 5c779a9f auto
-// OFFSET: 0x0058D5D0
 static int32_t Script_IsQuestCompletable(lua_State* L) {
     if (CGQuestInfo::IsCompletable()) {
         lua_pushnumber(L, 1.0);
@@ -1432,15 +1252,11 @@ static int32_t Script_IsQuestCompletable(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 31b3cefe auto
-// OFFSET: 0x0058D610
 static int32_t Script_CompleteQuest(lua_State* L) {
     CGQuestInfo::GiveQuestItems();
     return 0;
 }
 
-// VERIFY: 58f9202d auto
-// OFFSET: 0x0058D620
 static int32_t Script_GetQuestReward(lua_State* L) {
     int32_t choice = -1;
 
@@ -1456,8 +1272,6 @@ static int32_t Script_GetQuestReward(lua_State* L) {
     return 0;
 }
 
-// VERIFY: eb5a043c auto
-// OFFSET: 0x0058D670
 static int32_t Script_GetRewardSpell(lua_State* L) {
     int32_t spellId = CGQuestInfo::m_rewardSpell;
 
@@ -1514,8 +1328,6 @@ static int32_t Script_GetRewardSpell(lua_State* L) {
     return 4;
 }
 
-// VERIFY: d5ebff83 manual
-// OFFSET: 0x0058D810
 static int32_t Script_GetRewardTitle(lua_State* L) {
     int32_t titleId = CGQuestInfo::m_rewardTitle;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -1550,8 +1362,6 @@ static int32_t Script_GetRewardTitle(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3968a3dc manual
-// OFFSET: 0x0058D980
 static int32_t Script_GetQuestItemInfo(lua_State* L) {
     char name[256];
     char texture[260];
@@ -1578,8 +1388,6 @@ static int32_t Script_GetQuestItemInfo(lua_State* L) {
     return 5;
 }
 
-// VERIFY: 8aa11698 auto
-// OFFSET: 0x0058DAB0
 static int32_t Script_GetQuestSpellLink(lua_State* L) {
     int32_t spellId = CGQuestInfo::m_rewardSpell;
     SpellRec spell;
@@ -1593,8 +1401,6 @@ static int32_t Script_GetQuestSpellLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: dfd619a6 auto
-// OFFSET: 0x0058DBC0
 static int32_t Script_GetAvailableQuestInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetAvailableQuestInfo(index)");
@@ -1629,7 +1435,6 @@ static int32_t Script_GetAvailableQuestInfo(lua_State* L) {
     return 3;
 }
 
-// STATIC: 0x00ACEFD8
 static FrameScript_Method s_ScriptFunctions[] = {
     { "CloseQuest", &Script_CloseQuest },
     { "GetTitleText", &Script_GetTitleText },
@@ -1680,16 +1485,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "QuestIsWeekly", &Script_QuestIsWeekly },
 };
 
-// VERIFY: 9a990fcd auto
-// OFFSET: 0x0058C550
 void QuestInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: a2311e32 auto
-// OFFSET: 0x0058C580
 void QuestInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

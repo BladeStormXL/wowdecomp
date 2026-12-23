@@ -6,10 +6,10 @@
 
 class CiRect {
     public:
-    /* 0000 */ int32_t minY;
-    /* 0004 */ int32_t minX;
-    /* 0008 */ int32_t maxY;
-    /* 000C */ int32_t maxX;
+    int32_t minY;
+    int32_t minX;
+    int32_t maxY;
+    int32_t maxX;
 
     CiRect();
     CiRect(int32_t minY, int32_t minX, int32_t maxY, int32_t maxX);
@@ -18,7 +18,6 @@ class CiRect {
 
 CiRect operator&(const CiRect& l, const CiRect& r);
 
-// INLINED
 inline CiRect::CiRect() {
     this->minY = 0;
     this->minX = 0;
@@ -26,7 +25,6 @@ inline CiRect::CiRect() {
     this->maxX = 0;
 }
 
-// INLINED
 inline CiRect::CiRect(int32_t minY, int32_t minX, int32_t maxY, int32_t maxX) {
     this->minY = minY;
     this->minX = minX;

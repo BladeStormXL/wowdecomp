@@ -7,14 +7,10 @@ ObjectEffectModifierRec::ObjectEffectModifierRec() {
 ObjectEffectModifierRec::~ObjectEffectModifierRec() {
 }
 
-// VERIFY: 191fc968 auto
-// OFFSET: 0x008BD700
 const char* ObjectEffectModifierRec::GetFilename() {
     return "DBFilesClient\\ObjectEffectModifier.dbc";
 }
 
-// VERIFY: 0b5f1b1d manual
-// OFFSET: 0x008BD710
 bool ObjectEffectModifierRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_id)
         | !SFileReadTyped(file, &this->m_inputType)

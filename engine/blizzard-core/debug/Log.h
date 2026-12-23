@@ -27,27 +27,27 @@ class UsingLog : public Blizzard::Using::Use {
 };
 
 struct Pref {
-    /* 0000 */ const char* m_mode;
-    /* 0004 */ char* (*m_preamble)();
-    /* 0008 */ char* (*m_dayHeader)();
-    /* 000C */ bool m_disabled;
-    /* 000D */ bool m_noTimestamp;
-    /* 000E */ uint8_t unused_000E[2];
-    /* 0010 */ uint32_t m_maxOpenTime;
-    /* 0014 */ uint32_t m_maxIdleTime;
-    /* 0018 */ char* m_directory;
+    const char* m_mode;
+    char* (*m_preamble)();
+    char* (*m_dayHeader)();
+    bool m_disabled;
+    bool m_noTimestamp;
+    uint8_t unused_000E[2];
+    uint32_t m_maxOpenTime;
+    uint32_t m_maxIdleTime;
+    char* m_directory;
 };
 
 struct LogFile {
-    /* 0000 */ const char* m_name;
-    /* 0004 */ const char* m_path;
-    /* 0008 */ FILE* m_file;
-    /* 000C */ int32_t m_logClass;
-    /* 0010 */ uint32_t m_openTime;
-    /* 0014 */ uint32_t m_lastWrite;
-    /* 0018 */ bool m_headerWritten;
-    /* 0019 */ bool m_binary;
-    /* 001A */ uint8_t unused_001A[2];
+    const char* m_name;
+    const char* m_path;
+    FILE* m_file;
+    int32_t m_logClass;
+    uint32_t m_openTime;
+    uint32_t m_lastWrite;
+    bool m_headerWritten;
+    bool m_binary;
+    uint8_t unused_001A[2];
 };
 
 extern bool s_threadRunning;

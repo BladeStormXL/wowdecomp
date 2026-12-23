@@ -7,8 +7,6 @@ WorldChunkSoundsRec::WorldChunkSoundsRec() {
 WorldChunkSoundsRec::~WorldChunkSoundsRec() {
 }
 
-// VERIFY: 5575c9af auto
-// OFFSET: 0x008BD0B0
 const char* WorldChunkSoundsRec::GetFilename() {
     return "DBFilesClient\\WorldChunkSounds.dbc";
 }

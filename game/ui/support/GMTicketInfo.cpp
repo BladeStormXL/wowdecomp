@@ -21,21 +21,15 @@
 #include "game/app/Client.h"
 #include "game/data/db/DBClient.h"
 
-// STATIC: 0x00C1E8D0
 int32_t CGGMTicketInfo::m_ticketID;
 
-// STATIC: 0x00C1E8D4
 int32_t CGGMTicketInfo::m_responseID;
 
-// VERIFY: 681f5140 auto
-// OFFSET: 0x005AC160
 void CGGMTicketInfo::EnterWorld() {
     CGGMTicketInfo::m_ticketID = 0;
     CGGMTicketInfo::m_responseID = 0;
 }
 
-// VERIFY: a180cc26 auto
-// OFFSET: 0x005AD600
 void CGGMTicketInfo::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_GM_TICKET_CREATE, Packet_Group_5, nullptr);
     ClientServices::SetMessageHandler(SMSG_GM_TICKET_UPDATE_TEXT, Packet_Group_5, nullptr);
@@ -47,8 +41,6 @@ void CGGMTicketInfo::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_GM_TICKET_STATUS_UPDATE, Packet_Group_5, nullptr);
 }
 
-// VERIFY: bc332241 auto
-// OFFSET: 0x005AC170
 static BOOL IsTicketTextValid(const char* text) {
     if (SStrLenUTF8(text) > 500) {
         CGGameUI::DisplayError(ERR_TICKET_TEXT_TOO_LONG);
@@ -67,8 +59,6 @@ static BOOL IsTicketTextValid(const char* text) {
     return 1;
 }
 
-// VERIFY: 5d46286a manual
-// OFFSET: 0x005AC8F0
 void CGGMTicketInfo::CreateTicket(const char* text, BOOL needResponse, uint32_t moreHelp) {
     if (moreHelp) {
         if (!CGGMTicketInfo::m_responseID) {
@@ -136,8 +126,6 @@ void CGGMTicketInfo::CreateTicket(const char* text, BOOL needResponse, uint32_t 
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: b82c7923 manual
-// OFFSET: 0x005ACB50
 void SendGMTicketUpdateText(const char* text) {
     if (!CGGMTicketInfo::m_ticketID || CGGMTicketInfo::m_responseID || !IsTicketTextValid(text)) {
         return;
@@ -150,8 +138,6 @@ void SendGMTicketUpdateText(const char* text) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: bbb7574f manual
-// OFFSET: 0x005ACC60
 void SendGMTicketDeleteTicket() {
     if (!CGGMTicketInfo::m_ticketID || CGGMTicketInfo::m_responseID) {
         return;
@@ -163,8 +149,6 @@ void SendGMTicketDeleteTicket() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 3a43cbfe manual
-// OFFSET: 0x005ACCE0
 void SendGMResponseResolve() {
     if (!CGGMTicketInfo::m_responseID) {
         return;
@@ -176,8 +160,6 @@ void SendGMResponseResolve() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: f9216848 manual
-// OFFSET: 0x005ACF30
 void CGGMReportLag::Submit(int32_t type) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -198,8 +180,6 @@ void CGGMReportLag::Submit(int32_t type) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 4c103e06 manual
-// OFFSET: 0x005ACBF0
 void SendGetTicketOpcode() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_GM_TICKET_GET_TICKET));
@@ -207,8 +187,6 @@ void SendGetTicketOpcode() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 96fb670a manual
-// OFFSET: 0x005AD240
 int32_t Packet_Group_5(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     switch (msgId) {
         case SMSG_GM_TICKET_CREATE:
@@ -357,8 +335,6 @@ int32_t Packet_Group_5(void* param, NETMESSAGE msgId, uint32_t time, CDataStore*
     return 1;
 }
 
-// VERIFY: 0cce60c6 auto
-// OFFSET: 0x005AC100
 void CGGMTicketInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_GM_TICKET_CREATE);
     ClientServices::ClearMessageHandler(SMSG_GM_TICKET_UPDATE_TEXT);
@@ -370,12 +346,9 @@ void CGGMTicketInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_GM_TICKET_STATUS_UPDATE);
 }
 
-// VERIFY: db6a0166 auto
-// OFFSET: 0x005EEB70
 void CGGMTicketInfo::LeaveWorld() {
 }
 
-// STATIC: 0x00ACFAC0
 static StaticConstant s_staticConstants[7] = {
     { "STATIC_CONSTANTS", 0 },
     { "Loot", 1 },
@@ -386,8 +359,6 @@ static StaticConstant s_staticConstants[7] = {
     { "Spell", 6 },
 };
 
-// VERIFY: 030dc6aa auto
-// OFFSET: 0x005AC320
 static int32_t Script_RegisterStaticConstants(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE) {
         luaL_error(L, "Usage: RegisterStaticConstants(table)");
@@ -403,8 +374,6 @@ static int32_t Script_RegisterStaticConstants(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 05686244 manual
-// OFFSET: 0x005AD1C0
 static int32_t Script_GetGMStatus(lua_State* L) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_GM_TICKET_GET_SYSTEM_STATUS));
@@ -413,15 +382,11 @@ static int32_t Script_GetGMStatus(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bddd0a67 auto
-// OFFSET: 0x005AD070
 static int32_t Script_GetGMTicket(lua_State* L) {
     SendGetTicketOpcode();
     return 0;
 }
 
-// VERIFY: 61961e35 manual
-// OFFSET: 0x005AC390
 static int32_t Script_GMSurveyAnswerSubmit(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isstring(L, 3)) {
         luaL_error(L, "Usage: GMSurveyAnswerSubmit(question, rank, comment)");
@@ -441,8 +406,6 @@ static int32_t Script_GMSurveyAnswerSubmit(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8792c123 auto
-// OFFSET: 0x005AC480
 static int32_t Script_GMSurveyCommentSubmit(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GMSurveyCommentSubmit(comment)");
@@ -453,8 +416,6 @@ static int32_t Script_GMSurveyCommentSubmit(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e840aec2 manual
-// OFFSET: 0x005AC750
 static int32_t Script_GMSurveyQuestion(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GMSurveyGetQuestion(index)");
@@ -473,8 +434,6 @@ static int32_t Script_GMSurveyQuestion(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f8da87e2 manual
-// OFFSET: 0x005AC7D0
 static int32_t Script_GMSurveyAnswer(lua_State* L) {
     if (!lua_isnumber(L, 1) && !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GMSurveyGetAnswer(questionIndex, answerIndex)");
@@ -494,8 +453,6 @@ static int32_t Script_GMSurveyAnswer(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ea936260 manual
-// OFFSET: 0x005AC870
 static int32_t Script_GMSurveyNumAnswers(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GMSurveyGetNumAnswers(questionIndex)");
@@ -513,8 +470,6 @@ static int32_t Script_GMSurveyNumAnswers(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ebaa1e68 auto
-// OFFSET: 0x005AD020
 static int32_t Script_GMReportLag(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GMReportLag(number)");
@@ -525,8 +480,6 @@ static int32_t Script_GMReportLag(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e36f68e8 auto
-// OFFSET: 0x005AD080
 static int32_t Script_NewGMTicket(lua_State* L) {
     if (!lua_isstring(L, 1) || lua_type(L, 2) != LUA_TBOOLEAN) {
         luaL_error(L, "Usage: NewGMTicket(ticketDescription, needResponse)");
@@ -541,8 +494,6 @@ static int32_t Script_NewGMTicket(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a547b787 auto
-// OFFSET: 0x005AD0F0
 static int32_t Script_UpdateGMTicket(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UpdateGMTicket(ticketDescription)");
@@ -556,15 +507,11 @@ static int32_t Script_UpdateGMTicket(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d47bd341 auto
-// OFFSET: 0x005AD140
 static int32_t Script_DeleteGMTicket(lua_State* L) {
     SendGMTicketDeleteTicket();
     return 0;
 }
 
-// VERIFY: 438ebb53 auto
-// OFFSET: 0x005AD150
 static int32_t Script_GMResponseNeedMoreHelp(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GMResponseNeedMoreHelp(newTicketDescription)");
@@ -578,21 +525,16 @@ static int32_t Script_GMResponseNeedMoreHelp(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5ad04fb9 auto
-// OFFSET: 0x005AD1B0
 static int32_t Script_GMResponseResolve(lua_State* L) {
     SendGMResponseResolve();
     return 0;
 }
 
-// VERIFY: 082cae19 auto
-// OFFSET: 0x005AD230
 static int32_t Script_GMSurveySubmit(lua_State* L) {
     CGGMSurveyInfo::Submit();
     return 0;
 }
 
-// STATIC: 0x00ACFAF8
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetGMTicket", &Script_GetGMTicket },
     { "NewGMTicket", &Script_NewGMTicket },
@@ -611,33 +553,24 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "RegisterStaticConstants", &Script_RegisterStaticConstants },
 };
 
-// VERIFY: 030f1972 auto
-// OFFSET: 0x005AC4D0
 void GMTicketInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 1edba6c1 auto
-// OFFSET: 0x005AC500
 void GMTicketInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);
     }
 }
 
-// STATIC: 0x00C1E8C4
 uint8_t CGGMSurveyInfo::m_surveyAnswers[10];
 
-// STATIC: 0x00C1E8D8
 char* CGGMSurveyInfo::m_surveyAnswerComments[10];
 
-// STATIC: 0x00C1E900
 char* CGGMSurveyInfo::m_surveyComment;
 
-// VERIFY: 520e5a5d manual
-// OFFSET: 0x005AC530
 const char* CGGMSurveyInfo::GetQuestion(uint32_t index) {
     if (index < 1 || index > 10) {
         return nullptr;
@@ -660,8 +593,6 @@ const char* CGGMSurveyInfo::GetQuestion(uint32_t index) {
     return question ? question->m_question : nullptr;
 }
 
-// VERIFY: 5721e142 manual
-// OFFSET: 0x005AC5B0
 const char* CGGMSurveyInfo::GetAnswer(uint32_t index, int32_t answer) {
     if (index < 1 || index > 10) {
         return nullptr;
@@ -691,8 +622,6 @@ const char* CGGMSurveyInfo::GetAnswer(uint32_t index, int32_t answer) {
     return nullptr;
 }
 
-// VERIFY: a6ffe8f6 manual
-// OFFSET: 0x005AC680
 int32_t CGGMSurveyInfo::GetNumAnswers(uint32_t index) {
     if (index < 1 || index > 10) {
         return 0;
@@ -721,8 +650,6 @@ int32_t CGGMSurveyInfo::GetNumAnswers(uint32_t index) {
     return count;
 }
 
-// VERIFY: 1157a9a0 manual
-// OFFSET: 0x005ACD50
 void CGGMSurveyInfo::Submit() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_GM_SURVEY_SUBMIT));
@@ -749,13 +676,9 @@ void CGGMSurveyInfo::Submit() {
     CGGMSurveyInfo::FreeAnswers();
 }
 
-// VERIFY: cd4c7b4d auto
-// OFFSET: 0x005EEB70
 void CGGMSurveyInfo::InitializeGame() {
 }
 
-// VERIFY: 849050ba manual
-// OFFSET: 0x005AC1F0
 void CGGMSurveyInfo::FreeAnswers() {
     for (uint32_t i = 0; i < 10; i++) {
         CGGMSurveyInfo::m_surveyAnswers[i] = 0;
@@ -774,8 +697,6 @@ void CGGMSurveyInfo::FreeAnswers() {
     CGGMSurveyInfo::m_surveyComment = nullptr;
 }
 
-// VERIFY: 281b645f manual
-// OFFSET: 0x005AC260
 void CGGMSurveyInfo::SetAnswer(uint32_t index, uint8_t answer, const char* comment) {
     if (index > 9) {
         return;
@@ -794,8 +715,6 @@ void CGGMSurveyInfo::SetAnswer(uint32_t index, uint8_t answer, const char* comme
     }
 }
 
-// VERIFY: 8239d7e7 manual
-// OFFSET: 0x005AC2D0
 void CGGMSurveyInfo::SetComment(const char* comment) {
     if (CGGMSurveyInfo::m_surveyComment) {
         SMemFree(CGGMSurveyInfo::m_surveyComment, __FILE__, __LINE__, 0);
@@ -808,8 +727,6 @@ void CGGMSurveyInfo::SetComment(const char* comment) {
     }
 }
 
-// VERIFY: df97a125 auto
-// OFFSET: 0x005AC520
 void CGGMSurveyInfo::ShutdownGame() {
     CGGMSurveyInfo::FreeAnswers();
 }

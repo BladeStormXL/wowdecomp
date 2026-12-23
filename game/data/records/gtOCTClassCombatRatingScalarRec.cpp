@@ -7,8 +7,6 @@ gtOCTClassCombatRatingScalarRec::gtOCTClassCombatRatingScalarRec() {
 gtOCTClassCombatRatingScalarRec::~gtOCTClassCombatRatingScalarRec() {
 }
 
-// VERIFY: 5ff0a7d1 auto
-// OFFSET: 0x008B0010
 const char* gtOCTClassCombatRatingScalarRec::GetFilename() {
     return "DBFilesClient\\gtOCTClassCombatRatingScalar.dbc";
 }

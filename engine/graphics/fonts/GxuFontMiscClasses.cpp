@@ -17,23 +17,16 @@
 
 static const double ONEOVERTEXSIZE = (1.0 / 256.0);
 
-// STATIC: 0x00AD9BCC
 TSList<TEXTLINETEXTURE, TSGetLink<TEXTLINETEXTURE> > TEXTLINETEXTURE::s_freeTextLineTextures;
 
-// STATIC: 0x00C7D2D8
 int32_t TEXTLINETEXTURE::s_recycledBytes;
 
-// STATIC: 0x00C7D2DC
 CGxPool* BATCHEDRENDERFONTDESC::s_indexPool;
 
-// STATIC: 0x00C7D2E0
 CGxBuf* BATCHEDRENDERFONTDESC::s_indexBuf;
 
-// STATIC: 0x00C7D2E4
 uint8_t BATCHEDRENDERFONTDESC::s_billboarded;
 
-// VERIFY: 9faecdeb manual
-// OFFSET: 0x006C2C40
 CHARCODEDESC::CHARCODEDESC() {
     this->textureNumber = 0xFFFFFFFF;
     this->rowNumber = 0xFFFFFFFF;
@@ -41,8 +34,6 @@ CHARCODEDESC::CHARCODEDESC() {
     this->glyphEndPixel = 0;
 }
 
-// VERIFY: 600ff1ab manual
-// OFFSET: 0x006C4190
 void GLYPHBITMAPDATA::CopyFrom(GLYPHBITMAPDATA* source) {
     if (this == source) {
         return;
@@ -57,8 +48,6 @@ void GLYPHBITMAPDATA::CopyFrom(GLYPHBITMAPDATA* source) {
     source->m_data = nullptr;
 }
 
-// VERIFY: 1a45e3fa auto
-// OFFSET: 0x006C4340
 GLYPHBITMAPDATA::GLYPHBITMAPDATA() {
     this->m_data = nullptr;
     this->m_dataSize = 0;
@@ -68,8 +57,6 @@ GLYPHBITMAPDATA::GLYPHBITMAPDATA() {
     this->m_textureCoords.maxX = 0.0f;
 }
 
-// VERIFY: f210f239 manual
-// OFFSET: 0x006C4360
 GLYPHBITMAPDATA::~GLYPHBITMAPDATA() {
     if (this->m_data) {
         SMemFree(this->m_data, __FILE__, __LINE__, 0);
@@ -78,8 +65,6 @@ GLYPHBITMAPDATA::~GLYPHBITMAPDATA() {
     this->m_data = nullptr;
 }
 
-// VERIFY: d966ef03 manual
-// OFFSET: 0x006C4380
 void CHARCODEDESC::GenerateTextureCoords(uint32_t rowNumber, uint32_t glyphSide) {
     STORM_ASSERT(glyphSide);
 
@@ -97,8 +82,6 @@ void CHARCODEDESC::GenerateTextureCoords(uint32_t rowNumber, uint32_t glyphSide)
     this->bitmapData.m_textureCoords = coords;
 }
 
-// VERIFY: 132485d8 auto
-// OFFSET: 0x006C4420
 uint32_t CHARCODEDESC::GapToPrevious() {
     STORM_ASSERT(ValidBlockEndPoints());
 
@@ -125,8 +108,6 @@ inline uint32_t CHARCODEDESC::GapToNext() {
     return next->glyphStartPixel - this->glyphEndPixel - 1;
 }
 
-// VERIFY: 6fcf1d8c manual
-// OFFSET: 0x006C4440
 void TEXTLINETEXTURE::WriteGeometry(CGxVertexPCT0* buf, const CImVector& fontColor, const C2Vector& shadowOffset, const CImVector& shadowColor, const C3Vector& viewTranslation, bool hasShadow, bool hasGradient, int32_t vertIndex, int32_t numVerts) const {
     if (!numVerts) {
         return;
@@ -237,15 +218,11 @@ void TEXTLINETEXTURE::WriteGeometry(CGxVertexPCT0* buf, const CImVector& fontCol
     }
 }
 
-// VERIFY: 4249ae07 auto
-// OFFSET: 0x006C47B0
 void BATCHEDRENDERFONTDESC::Initialize() {
     BATCHEDRENDERFONTDESC::s_indexPool = g_theGxDevicePtr->PoolCreate(GxPoolTarget_Index, GxPoolUsage_Static, 6144, GxPoolHintBit_Unk0, "BATCHEDRENDERFONTDESC_idx");
     BATCHEDRENDERFONTDESC::s_indexBuf = GxBufCreate(BATCHEDRENDERFONTDESC::s_indexPool, sizeof(uint16_t), 3072, 0);
 }
 
-// VERIFY: 416d5eb2 manual
-// OFFSET: 0x006C47F0
 void BATCHEDRENDERFONTDESC::InitializeIndexBuff() {
     uint16_t* indices = reinterpret_cast<uint16_t*>(GxBufLock(BATCHEDRENDERFONTDESC::s_indexBuf));
 
@@ -265,8 +242,6 @@ void BATCHEDRENDERFONTDESC::InitializeIndexBuff() {
     GxBufUnlock(BATCHEDRENDERFONTDESC::s_indexBuf, 0);
 }
 
-// VERIFY: 2e596cb8 manual
-// OFFSET: 0x006C4860
 void BATCHEDRENDERFONTDESC::Shutdown() {
     if (BATCHEDRENDERFONTDESC::s_indexBuf) {
         GxBufDestroy(BATCHEDRENDERFONTDESC::s_indexBuf);
@@ -279,8 +254,6 @@ void BATCHEDRENDERFONTDESC::Shutdown() {
     }
 }
 
-// VERIFY: 36c33614 manual
-// OFFSET: 0x006C48D0
 CGxVertexPCT0* BATCHEDRENDERFONTDESC::UnlockVertexPtrAndRender(CGxBuf*& buf, int32_t numVerts) {
     STORM_ASSERT(!( numVerts % 4 ));
 
@@ -307,8 +280,6 @@ CGxVertexPCT0* BATCHEDRENDERFONTDESC::UnlockVertexPtrAndRender(CGxBuf*& buf, int
     return reinterpret_cast<CGxVertexPCT0*>(GxBufLock(buf));
 }
 
-// VERIFY: 7e6d9f88 manual
-// OFFSET: 0x006C4AD0
 void BATCHEDRENDERFONTDESC::RenderBatch() {
     if (!BATCHEDRENDERFONTDESC::s_indexPool) {
         return;
@@ -371,15 +342,11 @@ void BATCHEDRENDERFONTDESC::RenderBatch() {
     GxBufUnlock(buf, 0);
 }
 
-// VERIFY: cb7c9536 manual
-// OFFSET: 0x006C4CD0
 TEXTLINETEXTURE::~TEXTLINETEXTURE() {
     this->m_verts.Clear();
     this->m_colors.Clear();
 }
 
-// VERIFY: c3da7340 manual
-// OFFSET: 0x006C4D80
 TEXTLINETEXTURE* TEXTLINETEXTURE::NewTextLineTexture() {
     TEXTLINETEXTURE* texture = TEXTLINETEXTURE::s_freeTextLineTextures.Head();
 
@@ -393,8 +360,6 @@ TEXTLINETEXTURE* TEXTLINETEXTURE::NewTextLineTexture() {
     return texture;
 }
 
-// VERIFY: be22d63b manual
-// OFFSET: 0x006C4F80
 void TEXTURECACHEROW::EvictGlyph(CHARCODEDESC* desc) {
     uint32_t pixelsNeeded = desc->bitmapData.m_glyphCellWidth;
     STORM_ASSERT(pixelsNeeded);
@@ -440,8 +405,6 @@ void TEXTURECACHEROW::EvictGlyph(CHARCODEDESC* desc) {
     }
 }
 
-// VERIFY: 2ccd62da manual
-// OFFSET: 0x006C5120
 CHARCODEDESC* TEXTURECACHEROW::CreateNewDesc(GLYPHBITMAPDATA* data, uint32_t rowNumber, uint32_t glyphCellHeight) {
     STORM_ASSERT(data);
 
@@ -525,8 +488,6 @@ CHARCODEDESC* TEXTURECACHEROW::CreateNewDesc(GLYPHBITMAPDATA* data, uint32_t row
     return desc;
 }
 
-// VERIFY: 1d5b1e44 manual
-// OFFSET: 0x006C53A0
 void CGxStringBatch::RenderBatch() {
     if (g_fontStatsEnabled) {
         return;
@@ -605,14 +566,10 @@ void CGxStringBatch::RenderBatch() {
     GxXformSetProjection(projection);
 }
 
-// VERIFY: 53b7b02e manual
-// OFFSET: 0x006C5890
 BATCHEDRENDERFONTDESC::~BATCHEDRENDERFONTDESC() {
     this->m_strings.UnlinkAll();
 }
 
-// VERIFY: c7622af2 manual
-// OFFSET: 0x006C5930
 void TEXTLINETEXTURE::Recycle(TEXTLINETEXTURE* ptr) {
     if (TEXTLINETEXTURE::s_recycledBytes > 0x80000) {
         delete ptr;
@@ -625,19 +582,14 @@ void TEXTLINETEXTURE::Recycle(TEXTLINETEXTURE* ptr) {
     TEXTLINETEXTURE::s_freeTextLineTextures.LinkToTail(ptr);
 }
 
-// VERIFY: d6f05cb6 manual
-// OFFSET: 0x006C59B0
 void TEXTLINETEXTURE::Shutdown() {
     TEXTLINETEXTURE::s_recycledBytes = 0;
     TEXTLINETEXTURE::s_freeTextLineTextures.Clear();
 }
 
-// INLINED
 CGxStringBatch::CGxStringBatch() : m_flags(CGxStringBatch::STRING_BATCH_FLAGS::BATCH_NONE) {
 }
 
-// VERIFY: a85538e9 manual
-// OFFSET: 0x006C5E10
 void CGxStringBatch::AddString(CGxString* string) {
     STORM_ASSERT(string);
 
@@ -660,13 +612,11 @@ void CGxStringBatch::AddString(CGxString* string) {
     batchDesc->m_strings.LinkToTail(string);
 }
 
-// INLINED
 TEXTLINETEXTURE::TEXTLINETEXTURE() {
     this->m_verts.m_chunk = 128;
     this->m_colors.m_chunk = 128;
 }
 
-// INLINED
 TEXTURECACHEROW::TEXTURECACHEROW() {
     this->widestFreeSlot = 0;
 }

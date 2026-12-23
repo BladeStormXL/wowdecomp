@@ -27,16 +27,16 @@ class QuestLogLeaderBoardParams;
 struct QuestPOIInfo;
 
 struct QuestLogEntry {
-    /* 0000 */ int32_t m_questId;
-    /* 0004 */ int32_t m_logSlot;
-    /* 0008 */ BOOL m_isHeader;
-    /* 000C */ int32_t m_expired;
+    int32_t m_questId;
+    int32_t m_logSlot;
+    BOOL m_isHeader;
+    int32_t m_expired;
 };
 
 struct QuestWatch {
-    /* 0000 */ int32_t m_questId;
-    /* 0004 */ int32_t m_expireTime;
-    /* 0008 */ float m_distance;
+    int32_t m_questId;
+    int32_t m_expireTime;
+    float m_distance;
 };
 
 void QuestQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
@@ -58,7 +58,7 @@ class CGQuestLog {
     public:
     // 3.3.5 typeid names: CGQuestLog::QUESTPOI and CGQuestLog::QUESTPOIBLOB.
     struct QUESTPOI {
-        /* 0000 */ C2iVector m_position; // Signed POI XY used for map projection.
+        C2iVector m_position; // Signed POI XY used for map projection.
     };
 
     struct QUESTPOIBLOB {
@@ -66,16 +66,16 @@ class CGQuestLog {
             F_WORLD_MAP_AREA_ONLY = 0x4, // Shown on the zone map only when it is m_worldMapAreaId.
         };
 
-        /* 0000 */ TSGrowableArray<QUESTPOI> m_points;
-        /* 0010 */ int32_t m_centerX;
-        /* 0014 */ int32_t m_centerY;
-        /* 0018 */ int32_t m_blobId;
-        /* 001C */ int32_t m_objectiveIndex;
-        /* 0020 */ int32_t m_mapId;
-        /* 0024 */ int32_t m_worldMapAreaId;
-        /* 0028 */ int32_t m_floor;
-        /* 002C */ int32_t m_flags; // FLAGS, from the POI query response
-        /* 0030 */ int32_t m_priority;
+        TSGrowableArray<QUESTPOI> m_points;
+        int32_t m_centerX;
+        int32_t m_centerY;
+        int32_t m_blobId;
+        int32_t m_objectiveIndex;
+        int32_t m_mapId;
+        int32_t m_worldMapAreaId;
+        int32_t m_floor;
+        int32_t m_flags; // FLAGS, from the POI query response
+        int32_t m_priority;
     };
 
     enum TRACKER_SORT_MODE : int32_t {
@@ -157,16 +157,16 @@ class CGQuestLog {
 };
 
 struct QuestPOIInfo {
-    /* 0000 */ int32_t m_questId;
-    /* 0004 */ TSGrowableArray<CGQuestLog::QUESTPOIBLOB> m_blobs;
-    /* 0014 */ int32_t m_iconMapId;
-    /* 0018 */ int32_t m_iconObjectiveIndex;
-    /* 001C */ uint32_t m_iconMapFloor;
-    /* 0020 */ int32_t m_iconX;
-    /* 0024 */ int32_t m_iconY;
-    /* 0028 */ uint8_t m_visible;
-    /* 0029 */ uint8_t unused_0029;
-    /* 002C */ uint32_t m_objectiveMask;
+    int32_t m_questId;
+    TSGrowableArray<CGQuestLog::QUESTPOIBLOB> m_blobs;
+    int32_t m_iconMapId;
+    int32_t m_iconObjectiveIndex;
+    uint32_t m_iconMapFloor;
+    int32_t m_iconX;
+    int32_t m_iconY;
+    uint8_t m_visible;
+    uint8_t unused_0029;
+    uint32_t m_objectiveMask;
 };
 
 void QuestLogRegisterScriptFunctions();

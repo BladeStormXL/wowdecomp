@@ -7,11 +7,8 @@
 #include "engine/math/cmath.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00AA2E4C
 static const uint32_t s_nextAxis[3] = { 1, 2, 0 };
 
-// VERIFY: f3474eed manual
-// OFFSET: [0x009826A0, 0x009827B0]
 template <uint32_t N>
 static void FromRotationMatrixImpl(float trace, C4Quaternion& q, const float* m) {
     if (trace > 0.0f) {
@@ -41,8 +38,6 @@ static void FromRotationMatrixImpl(float trace, C4Quaternion& q, const float* m)
     q[k] = (m[i * N + k] + m[k * N + i]) * s;
 }
 
-// VERIFY: fc606713 manual
-// OFFSET: 0x00982340
 C4Quaternion::C4Quaternion(const C4QuaternionCompressed& compressed) {
     this->x = 0.0f;
     this->y = 0.0f;
@@ -63,8 +58,6 @@ C4Quaternion::C4Quaternion(const C4QuaternionCompressed& compressed) {
     }
 }
 
-// VERIFY: 94bc14f8 manual
-// OFFSET: 0x00982400
 void C4Quaternion::FromAngleAxis(float angle, const C3Vector& axis) {
 #if defined(WOWDECOMP_ASSERTIONS)
     float mag = axis.Mag();
@@ -80,8 +73,6 @@ void C4Quaternion::FromAngleAxis(float angle, const C3Vector& axis) {
     this->z = s * axis.z;
 }
 
-// VERIFY: 53458598 manual
-// OFFSET: 0x00982460
 C4Quaternion C4Quaternion::Slerp(float t, const C4Quaternion& a, const C4Quaternion& b) {
     float cosine = a.z * b.z + a.y * b.y + a.x * b.x + b.w * a.w;
     float sign = 1.0f;
@@ -115,8 +106,6 @@ C4Quaternion C4Quaternion::Slerp(float t, const C4Quaternion& a, const C4Quatern
     return result;
 }
 
-// VERIFY: 1afec70e manual
-// OFFSET: 0x00982570
 void C4Quaternion::NormalizeApprox() {
     float length = this->w * this->w + this->z * this->z + this->y * this->y + this->x * this->x;
     float scale = 1.021435f - (length - 0.95906597f) * 0.532516f;
@@ -135,8 +124,6 @@ void C4Quaternion::NormalizeApprox() {
     this->w = scale * this->w;
 }
 
-// VERIFY: 7bdd0dd3 manual
-// OFFSET: 0x00982630
 C4Quaternion C4Quaternion::Nlerp(float t, const C4Quaternion& a, const C4Quaternion& b) {
     C4Quaternion result;
     result.x = (b.x - a.x) * t + a.x;
@@ -147,21 +134,15 @@ C4Quaternion C4Quaternion::Nlerp(float t, const C4Quaternion& a, const C4Quatern
     return result;
 }
 
-// VERIFY: df043799 manual
-// OFFSET: 0x009828B0
 void C4Quaternion::FromRotationMatrix(const C33Matrix& m) {
     FromRotationMatrixImpl<3>(m.a0 + m.b1 + m.c2, *this, &m.a0);
 }
 
-// VERIFY: e4334e9b manual
-// OFFSET: 0x00982910
 void C4Quaternion::FromRotationMatrix(const C44Matrix& m) {
     C44Matrix transposed = m.Transpose();
     FromRotationMatrixImpl<4>(transposed.c2 + transposed.b1 + transposed.a0, *this, &transposed.a0);
 }
 
-// VERIFY: 326feb29 auto
-// OFFSET: 0x004F4320
 C4Quaternion operator*(const C4Quaternion& l, const C4Quaternion& r) {
     C4Quaternion result;
     result.x = l.w * r.x + r.z * l.y + r.w * l.x - l.z * r.y;
@@ -171,8 +152,6 @@ C4Quaternion operator*(const C4Quaternion& l, const C4Quaternion& r) {
     return result;
 }
 
-// VERIFY: 97be132a auto
-// OFFSET: 0x004F43B0
 C4QuaternionCompressed& C4QuaternionCompressed::operator=(const C4Quaternion& q) {
     int32_t sign = q.w < 0.0f ? -1 : 1;
     int32_t y = (sign * FloatToInt64(q.y * 1048576.0f)) & 0x1FFFFF;

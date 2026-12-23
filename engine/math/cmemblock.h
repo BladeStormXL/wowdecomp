@@ -15,14 +15,14 @@ class CMemBlock : public CEntity {
     bool IsValid() const { return this->mem_ != nullptr; } // (inferred)
 
     private:
-    /* 0004 */ uint8_t* mem_;
-    /* 0008 */ uint32_t size_;
+    uint8_t* mem_;
+    uint32_t size_;
 
     protected:
-    /* 000C */ uint8_t* mem;
+    uint8_t* mem;
 
     private:
-    /* 0010 */ uint32_t size;
+    uint32_t size;
 
     void Free(); // (inferred)
 

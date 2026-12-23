@@ -20,8 +20,8 @@ class PassGlowWave : public PassGlowBase {
 
     static FFX::Tex ffxtexWave;
 
-    /* 0034 */ SHADER_VARIANT m_shaderIndex;
-    /* 0038 */ CGxShader* m_shaders[SHADER_VARIANT::VARIANT_COUNT];
+    SHADER_VARIANT m_shaderIndex;
+    CGxShader* m_shaders[SHADER_VARIANT::VARIANT_COUNT];
 
     ~PassGlowWave() override;
     bool Valid() override;

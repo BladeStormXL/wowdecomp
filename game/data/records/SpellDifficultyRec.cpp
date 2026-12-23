@@ -7,8 +7,6 @@ SpellDifficultyRec::SpellDifficultyRec() {
 SpellDifficultyRec::~SpellDifficultyRec() {
 }
 
-// VERIFY: c498320d auto
-// OFFSET: 0x008B7A70
 const char* SpellDifficultyRec::GetFilename() {
     return "DBFilesClient\\SpellDifficulty.dbc";
 }

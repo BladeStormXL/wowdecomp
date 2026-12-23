@@ -10,7 +10,7 @@ struct CClientObjCreate;
 #pragma pack(push, 4)
 class CCombat {
     public:
-    /* 0000 */ WOWGUID m_attacking;
+    WOWGUID m_attacking;
 
     void SetAttacking(WOWGUID guid);
     void SetClientInitData(const CClientObjCreate& init);
@@ -18,7 +18,7 @@ class CCombat {
 
 class CCombatClient : public CCombat {
     public:
-    /* 0008 */ uint32_t m_attackSent;
+    uint32_t m_attackSent;
 
     void SetAttackSent(WOWGUID guid);
 };

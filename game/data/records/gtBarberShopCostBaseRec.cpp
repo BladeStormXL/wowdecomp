@@ -7,8 +7,6 @@ gtBarberShopCostBaseRec::gtBarberShopCostBaseRec() {
 gtBarberShopCostBaseRec::~gtBarberShopCostBaseRec() {
 }
 
-// VERIFY: f99fb6f7 auto
-// OFFSET: 0x008AFF80
 const char* gtBarberShopCostBaseRec::GetFilename() {
     return "DBFilesClient\\gtBarberShopCostBase.dbc";
 }

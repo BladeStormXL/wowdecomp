@@ -8,14 +8,10 @@ SpellRec::SpellRec() {
 SpellRec::~SpellRec() {
 }
 
-// VERIFY: fb692a85 auto
-// OFFSET: 0x008A65D0
 const char* SpellRec::GetFilename() {
     return "DBFilesClient\\Spell.dbc";
 }
 
-// VERIFY: b010564b auto
-// OFFSET: 0x008A65E0
 bool SpellRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

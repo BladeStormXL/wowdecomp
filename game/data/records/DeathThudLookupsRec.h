@@ -9,11 +9,11 @@ class SFileImpl;
 
 class DeathThudLookupsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_SizeClass;
-    /* 0008 */ int32_t m_TerrainTypeSoundID;
-    /* 000C */ int32_t m_SoundEntryID;
-    /* 0010 */ int32_t m_SoundEntryIDWater;
+    int32_t m_ID;
+    int32_t m_SizeClass;
+    int32_t m_TerrainTypeSoundID;
+    int32_t m_SoundEntryID;
+    int32_t m_SoundEntryIDWater;
 
     DeathThudLookupsRec();
     ~DeathThudLookupsRec();

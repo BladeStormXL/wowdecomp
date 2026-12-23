@@ -4,13 +4,13 @@
 #include <cstdint>
 
 struct ScanDLLThreadParams {
-    /* 0000 */ const char* m_dllName;
-    /* 0004 */ volatile long* m_status;
-    /* 0008 */ const char** m_result;
-    /* 000C */ char* m_hackName;
-    /* 0010 */ uint32_t m_hackNameSize;
-    /* 0014 */ uint8_t* m_okayToLogIn;
-    /* 0018 */ uint8_t* m_shouldBlockPlaying;
+    const char* m_dllName;
+    volatile long* m_status;
+    const char** m_result;
+    char* m_hackName;
+    uint32_t m_hackNameSize;
+    uint8_t* m_okayToLogIn;
+    uint8_t* m_shouldBlockPlaying;
 };
 
 #endif

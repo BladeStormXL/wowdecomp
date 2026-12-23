@@ -22,15 +22,15 @@ class CGRaidMember {
         LEADER = 2,
     };
 
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ uint32_t m_subgroup;
-    /* 000C */ RANK m_rank;
-    /* 0010 */ CGPartyMemberState m_stats;
-    /* 0320 */ BOOL m_readyCheckPending;
-    /* 0324 */ BOOL m_readyCheckReady;
-    /* 0328 */ uint8_t m_assignments;
-    /* 0329 */ uint8_t unused_0329[3];
-    /* 032C */ uint32_t m_groupRole;
+    WOWGUID m_guid;
+    uint32_t m_subgroup;
+    RANK m_rank;
+    CGPartyMemberState m_stats;
+    BOOL m_readyCheckPending;
+    BOOL m_readyCheckReady;
+    uint8_t m_assignments;
+    uint8_t unused_0329[3];
+    uint32_t m_groupRole;
 };
 
 class CGRaidInfo {

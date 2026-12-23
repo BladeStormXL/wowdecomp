@@ -33,13 +33,13 @@ class CSimpleScrollFrame : public CSimpleFrame {
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 029C */ uint32_t m_scrollChildUpdate;
-    /* 02A0 */ CSimpleFrame* m_scrollChild;
-    /* 02A4 */ C2Vector m_scrollRange;
-    /* 02AC */ C2Vector m_scrollOffset;
-    /* 02B4 */ FrameScript_Object::ScriptIx m_onHorizontalScroll;
-    /* 02BC */ FrameScript_Object::ScriptIx m_onVerticalScroll;
-    /* 02C4 */ FrameScript_Object::ScriptIx m_onScrollRangeChanged;
+    uint32_t m_scrollChildUpdate;
+    CSimpleFrame* m_scrollChild;
+    C2Vector m_scrollRange;
+    C2Vector m_scrollOffset;
+    FrameScript_Object::ScriptIx m_onHorizontalScroll;
+    FrameScript_Object::ScriptIx m_onVerticalScroll;
+    FrameScript_Object::ScriptIx m_onScrollRangeChanged;
 
     virtual ~CSimpleScrollFrame();
     virtual int32_t GetScriptMetaTable();

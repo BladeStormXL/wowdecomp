@@ -43,11 +43,8 @@
 #include "game/network/connection/WDataStore.h"
 #include "game/network/Types.h"
 
-// STATIC: 0x00C23540
 WOWGUID CGContainerInfo::m_containers[TOTAL_BAG_SLOTS];
 
-// VERIFY: 2f485abd auto
-// OFFSET: 0x005D9C20
 void CGContainerInfo::EnterWorld() {
     for (uint32_t offset = 0x358; offset <= 0x370; offset += sizeof(WOWGUID)) {
         ClntObjMgrSetObjMirrorHandler(ClntObjMgrGetActivePlayer(), ID_PLAYER, offset, sizeof(WOWGUID), InvUpdateHandler, nullptr, HANDLER_PRIORITY_NORMAL, 0);
@@ -76,8 +73,6 @@ void CGContainerInfo::EnterWorld() {
     CGContainerInfo::UpdateContainers();
 }
 
-// VERIFY: 9a1d25a2 auto
-// OFFSET: 0x005D7110
 void CGContainerInfo::OpenContainer(WOWGUID guid) {
     if (guid == ClntObjMgrGetActivePlayer()) {
         FrameScript_SignalEvent(SCRIPT_EVENT_BAG_OPEN, "%d", 0);
@@ -91,8 +86,6 @@ void CGContainerInfo::OpenContainer(WOWGUID guid) {
     }
 }
 
-// VERIFY: bf060c1c manual
-// OFFSET: 0x005D9D90
 void CGContainerInfo::LeaveWorld() {
     for (uint32_t i = 0; i < TOTAL_BAG_SLOTS; i++) {
         if (!CGContainerInfo::m_containers[i]) {
@@ -133,14 +126,10 @@ void CGContainerInfo::LeaveWorld() {
     }
 }
 
-// VERIFY: bf489b49 auto
-// OFFSET: 0x005D6F10
 void CGContainerInfo::UpdateCooldowns() {
     FrameScript_SignalEvent(SCRIPT_EVENT_BAG_UPDATE_COOLDOWN, nullptr);
 }
 
-// VERIFY: 1e625228 manual
-// OFFSET: 0x005D6F20
 WOWGUID GetBagAtIndex(uint32_t index) {
     if (index <= TOTAL_BAG_SLOTS - 1 && (index < NUM_BAG_SLOTS || CGBankInfo::m_banker)) {
         return CGContainerInfo::m_containers[index];
@@ -149,8 +138,6 @@ WOWGUID GetBagAtIndex(uint32_t index) {
     return WOWGUID();
 }
 
-// VERIFY: 8542c504 manual
-// OFFSET: 0x005D7380
 bool CGContainerInfo::GetLuaBagAndSlot(lua_State* L, CGBag_C** bag, int32_t* slot, int32_t* bank) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -219,8 +206,6 @@ bool CGContainerInfo::GetLuaBagAndSlot(lua_State* L, CGBag_C** bag, int32_t* slo
     return *slot >= 0 && *slot < (*bag)->m_numSlots;
 }
 
-// VERIFY: 15a3090a manual
-// OFFSET: 0x005D7070
 void CGContainerInfo::UpdateContents(WOWGUID guid) {
     CGActionBar::UpdateUsable();
 
@@ -239,8 +224,6 @@ void CGContainerInfo::UpdateContents(WOWGUID guid) {
     }
 }
 
-// VERIFY: 86768ce2 manual
-// OFFSET: 0x005D7320
 void CGContainerInfo::UpdateItem(WOWGUID guid) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
 
@@ -249,8 +232,6 @@ void CGContainerInfo::UpdateItem(WOWGUID guid) {
     }
 }
 
-// VERIFY: dcc6ac8d manual
-// OFFSET: 0x005D9540
 static void TriggerMultiCastBarUpdate(const ItemStats_C* stats) {
     if (!stats) {
         return;
@@ -274,8 +255,6 @@ static void TriggerMultiCastBarUpdate(const ItemStats_C* stats) {
     CGActionBar::UpdateMultiCastBar();
 }
 
-// VERIFY: d0cc9bd0 auto
-// OFFSET: 0x005D95C0
 static void MultiCastBarItemStatsCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         WOWGUID none = WOWGUID();
@@ -283,8 +262,6 @@ static void MultiCastBarItemStatsCallback(int32_t id, const WOWGUID& guid, void*
     }
 }
 
-// VERIFY: 733aa4e0 auto
-// OFFSET: 0x005D9600
 int32_t UpdateContainerContents(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGContainer_C* container = static_cast<CGContainer_C*>(ClntObjMgrObjectPtr(guid, TYPE_CONTAINER, __FILE__, __LINE__));
 
@@ -337,8 +314,6 @@ int32_t UpdateContainerContents(WOWGUID guid, uint32_t fieldOffset, uint32_t fie
     return 1;
 }
 
-// VERIFY: d73cd982 manual
-// OFFSET: 0x005D9790
 int32_t UpdateInvContents(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -394,8 +369,6 @@ int32_t UpdateInvContents(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize
     return 1;
 }
 
-// VERIFY: 6dd08087 manual
-// OFFSET: 0x005D9960
 void CGContainerInfo::UpdateContainers() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -443,8 +416,6 @@ void CGContainerInfo::UpdateContainers() {
     }
 }
 
-// VERIFY: 4c8ee089 manual
-// OFFSET: 0x005D9B40
 int32_t InvUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -478,15 +449,11 @@ int32_t InvUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize,
     return 1;
 }
 
-// VERIFY: ebcdce34 auto
-// OFFSET: 0x005D6FF0
 static int32_t Script_GetMaxArenaCurrency(lua_State* L) {
     lua_pushnumber(L, MAX_ARENA_CURRENCY);
     return 1;
 }
 
-// VERIFY: fb1b77a0 manual
-// OFFSET: 0x005D6F60
 static int32_t Script_ContainerIDToInventoryID(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ContainerIDToInventoryID(containerID)");
@@ -505,8 +472,6 @@ static int32_t Script_ContainerIDToInventoryID(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8c76374f manual
-// OFFSET: 0x005D7590
 static int32_t Script_GetContainerNumFreeSlots(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetContainerFreeSlots(index)");
@@ -552,8 +517,6 @@ static int32_t Script_GetContainerNumFreeSlots(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 59b9b306 manual
-// OFFSET: 0x005D74A0
 static int32_t Script_GetContainerNumSlots(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetContainerNumSlots(index)");
@@ -584,8 +547,6 @@ static int32_t Script_GetContainerNumSlots(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5491be82 auto
-// OFFSET: 0x005D8C70
 static int32_t Script_GetBagName(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetBagName(index)");
@@ -618,8 +579,6 @@ static int32_t Script_GetBagName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 586c8464 manual
-// OFFSET: 0x005D7A90
 static int32_t Script_GetContainerItemInfo(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetContainerItemInfo(index, slot)");
@@ -675,8 +634,6 @@ static int32_t Script_GetContainerItemInfo(lua_State* L) {
     return 7;
 }
 
-// VERIFY: 2cd3f9c3 manual
-// OFFSET: 0x005D7D90
 static int32_t Script_GetContainerItemCooldown(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetContainerItemCooldown(index, slot)");
@@ -705,8 +662,6 @@ static int32_t Script_GetContainerItemCooldown(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 0244abbb manual
-// OFFSET: 0x005D8650
 static int32_t Script_UseContainerItem(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: UseContainerItem(index, slot[, target])");
@@ -853,8 +808,6 @@ static int32_t Script_UseContainerItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 256ccaab manual
-// OFFSET: 0x005D7FF0
 static int32_t Script_PickupContainerItem(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: PickupContainerItem(index, slot)");
@@ -1017,8 +970,6 @@ static int32_t Script_PickupContainerItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 6deefa52 auto
-// OFFSET: 0x005D8BD0
 static int32_t Script_ShowContainerSellCursor(lua_State* L) {
     if (Spell_C_IsTargeting() || CursorGetResetMode() != POINT_CURSOR) {
         return 0;
@@ -1047,8 +998,6 @@ static int32_t Script_ShowContainerSellCursor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 13022947 manual
-// OFFSET: 0x005D7180
 static int32_t Script_SetBagPortraitTexture(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -1081,8 +1030,6 @@ static int32_t Script_SetBagPortraitTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 97522acf manual
-// OFFSET: 0x005D9400
 static int32_t Script_GetContainerItemQuestInfo(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetContainerItemQuestInfo(index, slot)");
@@ -1120,8 +1067,6 @@ static int32_t Script_GetContainerItemQuestInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: d21762d0 manual
-// OFFSET: 0x005D8D80
 static int32_t Script_GetContainerItemPurchaseInfo(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetContainerItemPurchaseInfo(index, slot[, isEquipped])");
@@ -1189,8 +1134,6 @@ static int32_t Script_GetContainerItemPurchaseInfo(lua_State* L) {
     return 5;
 }
 
-// VERIFY: 7da8b539 auto
-// OFFSET: 0x005D7C80
 static int32_t Script_GetContainerItemLink(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetContainerItemLink(index, slot)");
@@ -1215,8 +1158,6 @@ static int32_t Script_GetContainerItemLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c109decd manual
-// OFFSET: 0x005D84F0
 static int32_t Script_SplitContainerItem(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: SplitContainerItem(index, slot, amount)");
@@ -1258,8 +1199,6 @@ static int32_t Script_SplitContainerItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 38975cf9 auto
-// OFFSET: 0x005D8B10
 static int32_t Script_SocketContainerItem(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SocketContainerItem(index, slot)");
@@ -1288,8 +1227,6 @@ static int32_t Script_SocketContainerItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: cc760869 manual
-// OFFSET: 0x005D72A0
 static bool BuildItemIconPath(int32_t itemId, char* buffer, uint32_t size) {
     if (!itemId) {
         return false;
@@ -1305,8 +1242,6 @@ static bool BuildItemIconPath(int32_t itemId, char* buffer, uint32_t size) {
     return true;
 }
 
-// VERIFY: 8bb31b86 manual
-// OFFSET: 0x005D7820
 static int32_t Script_GetContainerFreeSlots(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetContainerFreeSlots(index [, returnTable])");
@@ -1387,8 +1322,6 @@ static int32_t Script_GetContainerFreeSlots(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 11b93c9c manual
-// OFFSET: 0x005D7D00
 static int32_t Script_GetContainerItemID(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetContainerItemID(index, slot)");
@@ -1413,8 +1346,6 @@ static int32_t Script_GetContainerItemID(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c4bf89e8 manual
-// OFFSET: 0x005D7EF0
 static int32_t Script_GetContainerItemDurability(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetContainerItemDurability(index, slot)");
@@ -1447,8 +1378,6 @@ static int32_t Script_GetContainerItemDurability(lua_State* L) {
     return 2;
 }
 
-// VERIFY: bc1a0153 manual
-// OFFSET: 0x005D8F70
 static int32_t Script_GetContainerItemPurchaseItem(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3)) {
         luaL_error(L, "Usage: ContainerItemPurchaseItem(bag, slot, itemIndex[, isEquipped])");
@@ -1535,8 +1464,6 @@ static int32_t Script_GetContainerItemPurchaseItem(lua_State* L) {
     return 3;
 }
 
-// VERIFY: a90b94c4 manual
-// OFFSET: 0x005D91B0
 static int32_t Script_ContainerRefundItemPurchase(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: ContainerRefundItemPurchase(index, slot[, isEquipped])");
@@ -1581,8 +1508,6 @@ static int32_t Script_ContainerRefundItemPurchase(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2ff417f7 manual
-// OFFSET: 0x005D9300
 static int32_t Script_GetContainerItemGems(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetContainerItemGems(bag, slot)");
@@ -1613,7 +1538,6 @@ static int32_t Script_GetContainerItemGems(lua_State* L) {
     return 3;
 }
 
-// STATIC: 0x00AD0D50
 static FrameScript_Method s_ScriptFunctions[] = {
     { "ContainerIDToInventoryID", &Script_ContainerIDToInventoryID },
     { "GetContainerNumSlots", &Script_GetContainerNumSlots },
@@ -1639,16 +1563,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetContainerItemQuestInfo", &Script_GetContainerItemQuestInfo },
 };
 
-// VERIFY: 1248b250 auto
-// OFFSET: 0x005D7020
 void ContainerRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 372ff3b8 auto
-// OFFSET: 0x005D7050
 void ContainerUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

@@ -7,8 +7,6 @@ VehicleUIIndSeatRec::VehicleUIIndSeatRec() {
 VehicleUIIndSeatRec::~VehicleUIIndSeatRec() {
 }
 
-// VERIFY: 1d16e1a0 auto
-// OFFSET: 0x008BB550
 const char* VehicleUIIndSeatRec::GetFilename() {
     return "DBFilesClient\\VehicleUIIndSeat.dbc";
 }

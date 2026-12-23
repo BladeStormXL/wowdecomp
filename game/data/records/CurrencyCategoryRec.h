@@ -15,9 +15,9 @@ enum CURRENCY_CATEGORY_FLAGS : int32_t {
 
 class CurrencyCategoryRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_flags; // CURRENCY_CATEGORY_FLAGS
-    /* 0008 */ const char* m_name;
+    int32_t m_id;
+    int32_t m_flags; // CURRENCY_CATEGORY_FLAGS
+    const char* m_name;
 
     CurrencyCategoryRec();
     ~CurrencyCategoryRec();

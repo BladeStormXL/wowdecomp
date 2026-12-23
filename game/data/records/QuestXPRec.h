@@ -12,8 +12,8 @@ constexpr int32_t NUM_QUEST_XP_DIFFICULTIES = 10;
 
 class QuestXPRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_difficulty [NUM_QUEST_XP_DIFFICULTIES];
+    int32_t m_id;
+    int32_t m_difficulty [NUM_QUEST_XP_DIFFICULTIES];
 
     QuestXPRec();
     ~QuestXPRec();

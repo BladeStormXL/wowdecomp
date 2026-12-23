@@ -27,22 +27,15 @@
 #include "game/ui/model-frames/TabardModelFrame.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x00B2CDB0
 int32_t CSimpleColorSelect::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00DCE51C
 int32_t CSimpleColorSelect::s_objectType;
 
-// STATIC: 0x00B2CD18
 const char* CSimpleColorSelect::s_objectTypeName = "ColorSelect";
 
-// STATIC: 0x00DCE520
 CDataAllocator CSimpleColorSelect::s_simpleColorSelectHeap(sizeof(CSimpleColorSelect), 5);
 
-// VERIFY: 1071f582 manual
-// OFFSET: 0x0096DEC0
 static void ValueTextureUpdate(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
-    // STATIC: 0x00DCE538
     static CImVector s_texels[64];
 
     switch (command) {
@@ -65,14 +58,12 @@ static void ValueTextureUpdate(EGxTexCommand command, uint32_t width, uint32_t h
     }
 }
 
-// INLINED
 void CSimpleColorSelect::operator delete(void* ptr) {
     if (ptr) {
         CSimpleColorSelect::s_simpleColorSelectHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// INLINED
 int32_t CSimpleColorSelect::GetObjectType() {
     if (!CSimpleColorSelect::s_objectType) {
         CSimpleColorSelect::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -81,20 +72,14 @@ int32_t CSimpleColorSelect::GetObjectType() {
     return CSimpleColorSelect::s_objectType;
 }
 
-// VERIFY: 5165e069 auto
-// OFFSET: 0x0096DC30
 const char* CSimpleColorSelect::GetObjectTypeName() {
     return CSimpleColorSelect::s_objectTypeName;
 }
 
-// VERIFY: 2cca8bdf auto
-// OFFSET: 0x0096DC40
 int32_t CSimpleColorSelect::GetScriptMetaTable() {
     return CSimpleColorSelect::s_metatable;
 }
 
-// VERIFY: 46918083 auto
-// OFFSET: 0x0096DC50
 FrameScript_Object::ScriptIx* CSimpleColorSelect::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
     FrameScript_Object::ScriptIx* script = CSimpleFrame::GetScriptByName(name, data);
 
@@ -110,15 +95,11 @@ FrameScript_Object::ScriptIx* CSimpleColorSelect::GetScriptByName(const char* na
     return nullptr;
 }
 
-// VERIFY: 7e8a9662 auto
-// OFFSET: 0x0096DCA0
 void CSimpleColorSelect::GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) {
     FrameScript_Object::GetScriptTime(L, this->m_onColorSelect, time, count);
     CSimpleFrame::GetScriptTime(L, time, count, recurse);
 }
 
-// VERIFY: 3273159f auto
-// OFFSET: 0x0096DCE0
 void CSimpleColorSelect::UnregisterRegion(CSimpleRegion* region) {
     if (region == this->m_wheelTexture) {
         this->m_wheelTexture = nullptr;
@@ -139,29 +120,21 @@ void CSimpleColorSelect::UnregisterRegion(CSimpleRegion* region) {
     CSimpleFrame::UnregisterRegion(region);
 }
 
-// VERIFY: a4825dc5 manual
-// OFFSET: 0x0096DD30
 void CSimpleColorSelect::OnLayerHide() {
     this->m_wheelTracking = false;
     this->m_valueTracking = false;
     CSimpleFrame::OnLayerHide();
 }
 
-// VERIFY: ff010810 manual
-// OFFSET: 0x0096DD50
 int32_t CSimpleColorSelect::OnLayerMouseUp(const CMouseEvent& evt, const char* btn) {
     this->m_wheelTracking = false;
     this->m_valueTracking = false;
     return CSimpleFrame::OnLayerMouseUp(evt, btn);
 }
 
-// VERIFY: 26cba43c auto
-// OFFSET: [0x0096DD70, 0x0096DFE0]
 CSimpleColorSelect::~CSimpleColorSelect() {
 }
 
-// VERIFY: 73ae1417 auto
-// OFFSET: 0x0096DD80
 void CSimpleColorSelect::RunOnColorSelectScript() {
     if (!this->m_onColorSelect.m_luaRef) {
         return;
@@ -178,20 +151,14 @@ void CSimpleColorSelect::RunOnColorSelectScript() {
     this->RunScript(this->m_onColorSelect, 3, nullptr);
 }
 
-// VERIFY: 33027447 auto
-// OFFSET: 0x0096DE40
 bool CSimpleColorSelect::IsA(int32_t type) {
     return type == CSimpleColorSelect::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 6a35e770 auto
-// OFFSET: 0x0096DE80
 bool CSimpleColorSelect::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleColorSelect::s_objectTypeName, STORM_MAX_STR) || CSimpleFrame::IsA(typeName);
 }
 
-// VERIFY: 2fd3ddbf manual
-// OFFSET: 0x0096DF30
 CSimpleColorSelect::CSimpleColorSelect(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->m_wheelTracking = false;
     this->m_valueTracking = false;
@@ -203,8 +170,6 @@ CSimpleColorSelect::CSimpleColorSelect(CSimpleFrame* parent) : CSimpleFrame(pare
     this->EnableEvent(SIMPLE_EVENT_MOUSE, -1);
 }
 
-// VERIFY: 3d990beb auto
-// OFFSET: 0x0096E030
 void CSimpleColorSelect::UpdateValueTexture() {
     if (!this->m_valueTexture) {
         return;
@@ -217,8 +182,6 @@ void CSimpleColorSelect::UpdateValueTexture() {
     GxTexUpdate(this->m_valueTexture->GetGxTex(), 0, 0, 0, 0, 0);
 }
 
-// VERIFY: 83c19f99 manual
-// OFFSET: 0x0096E0B0
 void CSimpleColorSelect::RepositionWheelThumb() {
     if (!this->m_wheelTexture || !this->m_wheelThumbTexture) {
         return;
@@ -236,8 +199,6 @@ void CSimpleColorSelect::RepositionWheelThumb() {
     this->m_wheelThumbTexture->SetPoint(FRAMEPOINT_CENTER, this->m_wheelTexture, FRAMEPOINT_CENTER, -offset.x, -offset.y, 1);
 }
 
-// VERIFY: 0e854627 auto
-// OFFSET: 0x0096E170
 void CSimpleColorSelect::RepositionValueThumb() {
     if (!this->m_valueTexture || !this->m_valueThumbTexture) {
         return;
@@ -247,8 +208,6 @@ void CSimpleColorSelect::RepositionValueThumb() {
     this->m_valueThumbTexture->SetPoint(FRAMEPOINT_CENTER, this->m_valueTexture, FRAMEPOINT_BOTTOM, 0.0f, offsetY, 1);
 }
 
-// VERIFY: 2805e2d6 auto
-// OFFSET: 0x0096E1D0
 int32_t CSimpleColorSelect::OnLayerMouseDown(const CMouseEvent& evt, const char* btn) {
     C2Vector point(evt.x, evt.y);
 
@@ -264,8 +223,6 @@ int32_t CSimpleColorSelect::OnLayerMouseDown(const CMouseEvent& evt, const char*
     return CSimpleFrame::OnLayerMouseDown(evt, btn);
 }
 
-// VERIFY: 73b72b76 auto
-// OFFSET: 0x0096E250
 void CSimpleColorSelect::SetColorWheelThumbTexture(CSimpleTexture* texture) {
     if (texture == this->m_wheelThumbTexture) {
         return;
@@ -284,8 +241,6 @@ void CSimpleColorSelect::SetColorWheelThumbTexture(CSimpleTexture* texture) {
     this->RepositionWheelThumb();
 }
 
-// VERIFY: c247fc29 manual
-// OFFSET: 0x0096E2A0
 void CSimpleColorSelect::SetColorValueTexture(CSimpleTexture* texture) {
     if (texture == this->m_valueTexture) {
         return;
@@ -323,8 +278,6 @@ void CSimpleColorSelect::SetColorValueTexture(CSimpleTexture* texture) {
     this->UpdateValueTexture();
 }
 
-// VERIFY: 7a2afebd auto
-// OFFSET: 0x0096E380
 void CSimpleColorSelect::SetColorValueThumbTexture(CSimpleTexture* texture) {
     if (texture == this->m_valueThumbTexture) {
         return;
@@ -343,8 +296,6 @@ void CSimpleColorSelect::SetColorValueThumbTexture(CSimpleTexture* texture) {
     this->RepositionValueThumb();
 }
 
-// VERIFY: dea5f881 auto
-// OFFSET: 0x0096E3D0
 void CSimpleColorSelect::UpdateColor() {
     this->UpdateValueTexture();
     this->RepositionWheelThumb();
@@ -352,8 +303,6 @@ void CSimpleColorSelect::UpdateColor() {
     this->RunOnColorSelectScript();
 }
 
-// VERIFY: 9302786b manual
-// OFFSET: 0x0096E3F0
 int32_t CSimpleColorSelect::OnLayerTrackUpdate(const CMouseEvent& evt) {
     if (this->m_wheelTracking || this->m_valueTracking) {
         if (this->m_wheelTracking) {
@@ -396,8 +345,6 @@ int32_t CSimpleColorSelect::OnLayerTrackUpdate(const CMouseEvent& evt) {
     return CSimpleFrame::OnLayerTrackUpdate(evt);
 }
 
-// VERIFY: 21d0b3fb auto
-// OFFSET: 0x0096E560
 int32_t CSimpleColorSelect::SetColorWheelThumbTexture(const char* fileName) {
     if (this->m_wheelThumbTexture) {
         this->m_wheelThumbTexture->SetTexture(fileName, 0, 0, CSimpleTexture::s_textureFilterMode, ImageMode_Normal);
@@ -419,8 +366,6 @@ int32_t CSimpleColorSelect::SetColorWheelThumbTexture(const char* fileName) {
     return 1;
 }
 
-// VERIFY: df3359d1 auto
-// OFFSET: 0x0096E610
 int32_t CSimpleColorSelect::SetColorValueThumbTexture(const char* fileName) {
     if (this->m_valueThumbTexture) {
         this->m_valueThumbTexture->SetTexture(fileName, 0, 0, CSimpleTexture::s_textureFilterMode, ImageMode_Normal);
@@ -442,8 +387,6 @@ int32_t CSimpleColorSelect::SetColorValueThumbTexture(const char* fileName) {
     return 1;
 }
 
-// VERIFY: cd3346e3 manual
-// OFFSET: 0x0096E6C0
 void CSimpleColorSelect::SetColorWheelTexture(CSimpleTexture* texture) {
     if (texture == this->m_wheelTexture) {
         return;
@@ -454,7 +397,6 @@ void CSimpleColorSelect::SetColorWheelTexture(CSimpleTexture* texture) {
     }
 
     if (texture) {
-        // STATIC: 0x00DCE63C
         static TSGrowableArray<CImVector> s_wheelTexels;
 
         if (!s_wheelTexels.Count()) {
@@ -491,8 +433,6 @@ void CSimpleColorSelect::SetColorWheelTexture(CSimpleTexture* texture) {
     this->m_wheelTexture = texture;
 }
 
-// VERIFY: b24271d1 manual
-// OFFSET: 0x0096E880
 void CSimpleColorSelect::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleFrame::LoadXML(node, status);
 

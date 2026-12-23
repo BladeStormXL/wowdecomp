@@ -8,8 +8,6 @@ QuestInfoRec::QuestInfoRec() {
 QuestInfoRec::~QuestInfoRec() {
 }
 
-// VERIFY: c32e0167 auto
-// OFFSET: 0x008B52E0
 const char* QuestInfoRec::GetFilename() {
     return "DBFilesClient\\QuestInfo.dbc";
 }

@@ -8,8 +8,6 @@ ItemClassRec::ItemClassRec() {
 ItemClassRec::~ItemClassRec() {
 }
 
-// VERIFY: 3b5cdbbf auto
-// OFFSET: 0x008B02E0
 const char* ItemClassRec::GetFilename() {
     return "DBFilesClient\\ItemClass.dbc";
 }

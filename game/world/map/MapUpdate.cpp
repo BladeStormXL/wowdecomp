@@ -92,7 +92,6 @@
 #include "game/world/buildings/MapObjDef.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
 
-// INLINED (name inferred)
 static void AddAreaToSortList(CMapAreaEntry* entries, int32_t& sortCount, int32_t maxCount, CMapArea* area) {
     STORM_ASSERT(area);
     const C2Vector pos(World::s_currentWorldPos.x, World::s_currentWorldPos.y);
@@ -102,8 +101,6 @@ static void AddAreaToSortList(CMapAreaEntry* entries, int32_t& sortCount, int32_
     STORM_ASSERT(sortCount < maxCount);
 }
 
-// VERIFY: 7a5c5c66 manual
-// OFFSET: 0x007B47F0
 static int32_t CompareAreaEntries(const void* a, const void* b) {
     const CMapAreaEntry* entryA = static_cast<const CMapAreaEntry*>(a);
     const CMapAreaEntry* entryB = static_cast<const CMapAreaEntry*>(b);
@@ -115,27 +112,19 @@ static int32_t CompareAreaEntries(const void* a, const void* b) {
     return entryB->m_dist < entryA->m_dist;
 }
 
-// VERIFY: 9faa97d5 manual
-// OFFSET: 0x007B4960
 CMapArea* CMap::GetAreaAtPosition(const C2Vector* pos) {
     float tx = -(pos->y - HALF_WORLD_SIZE);
     float ty = -(pos->x - HALF_WORLD_SIZE);
-    // 12213: "tx > 0.0f && tx < ((64*16)*((150.0f/36.0f)*8))"
     STORM_ASSERT(tx > 0.0f && tx < 2.0f * HALF_WORLD_SIZE);
-    // 12213: "ty > 0.0f && ty < ((64*16)*((150.0f/36.0f)*8))"
     STORM_ASSERT(ty > 0.0f && ty < 2.0f * HALF_WORLD_SIZE);
 
     return CMap::GetArea(CMath::fint_(tx * 0.001875f - 0.5f), CMath::fint_(ty * 0.001875f - 0.5f));
 }
 
-// VERIFY: 8231832c manual
-// OFFSET: 0x007B49C0
 CMapChunk* CMap::GetChunkAtPosition(const C2Vector* pos) {
     float tx = -(pos->y - HALF_WORLD_SIZE);
     float ty = -(pos->x - HALF_WORLD_SIZE);
-    // 12213: "tx > 0.0f && tx < ((64*16)*((150.0f/36.0f)*8))"
     STORM_ASSERT(tx > 0.0f && tx < 2.0f * HALF_WORLD_SIZE);
-    // 12213: "ty > 0.0f && ty < ((64*16)*((150.0f/36.0f)*8))"
     STORM_ASSERT(ty > 0.0f && ty < 2.0f * HALF_WORLD_SIZE);
 
     int32_t chunkY = CMath::fint_(ty * OO_COORD_TO_CHUNK - 0.5f);
@@ -149,8 +138,6 @@ CMapChunk* CMap::GetChunkAtPosition(const C2Vector* pos) {
     return area->GetChunk(chunkX, chunkY);
 }
 
-// VERIFY: b6f5c768 auto
-// OFFSET: 0x007B4A50
 void CMap::SnapBaseObjToSubChunk(CMapBaseObj* baseObj, const C3Vector* position, float facing) {
     C44Matrix rotation = C44Matrix::RotationAroundZ(facing);
     CAaBox bounds(C3Vector(0.0f, 0.0f, 0.0f), C3Vector(0.0f, 0.0f, 0.0f));
@@ -181,8 +168,6 @@ void CMap::SnapBaseObjToSubChunk(CMapBaseObj* baseObj, const C3Vector* position,
     snapped->y = snapped->y - (y - SMOLTILE_SIZE * cellY);
 }
 
-// VERIFY: f1ab17a0 manual
-// OFFSET: 0x007B4BC0
 void CMap::UpdateBarriers() {
     int32_t mode = CWorldScene::s_barrier.m_mode;
     int32_t minX = CWorld::gbChunkRect.minX >> 4;
@@ -247,8 +232,6 @@ void CMap::UpdateBarriers() {
     }
 }
 
-// VERIFY: 9eee5402 auto
-// OFFSET: 0x007B4DF0
 void CMap::UpdateArea(int32_t addToScene, CMapArea* area, CiRect* chunkRect, int32_t depth) {
     if (chunkRect->minX > CWorld::gbChunkRect.maxX || chunkRect->minY > CWorld::gbChunkRect.maxY || chunkRect->maxX < CWorld::gbChunkRect.minX || chunkRect->maxY < CWorld::gbChunkRect.minY) {
         area->PurgeChunks(chunkRect);
@@ -276,8 +259,6 @@ void CMap::UpdateArea(int32_t addToScene, CMapArea* area, CiRect* chunkRect, int
     }
 }
 
-// VERIFY: 4012bf37 manual
-// OFFSET: 0x007B4FA0
 void CMapDoodadDef::ExtendBounds(CMapDoodadDef* doodadDef, CMapBaseObj* parent) {
     if (parent->GetType() & CMapBaseObj::Type_Chunk) {
         CMapChunk* chunk = static_cast<CMapChunk*>(parent);
@@ -292,8 +273,6 @@ void CMapDoodadDef::ExtendBounds(CMapDoodadDef* doodadDef, CMapBaseObj* parent) 
     }
 }
 
-// VERIFY: a9b440d7 manual
-// OFFSET: 0x007B50B0
 uint32_t CMap::ComputeMapObjLoadProgress(CMapChunk* chunk, float* progress, uint32_t total) {
     CAaBox box;
     box.b.x = 0.0f;
@@ -385,8 +364,6 @@ uint32_t CMap::ComputeMapObjLoadProgress(CMapChunk* chunk, float* progress, uint
     return remaining;
 }
 
-// VERIFY: f7ac6b15 manual
-// OFFSET: 0x007B53B0
 void CMap::ClearChunkSortList() {
     CMapChunk* chunk = CMap::mapChunkUpdateList.Head();
 
@@ -397,8 +374,6 @@ void CMap::ClearChunkSortList() {
     }
 }
 
-// VERIFY: fa65766b manual
-// OFFSET: 0x007B5420
 void CMap::ProcessChunkLiquidUpdateList() {
     CChunkLiquid* liquid = CMap::mapChunkLiquidUpdateList.Head();
 
@@ -414,8 +389,6 @@ void CMap::ProcessChunkLiquidUpdateList() {
     }
 }
 
-// VERIFY: cd78794a manual
-// OFFSET: 0x007B54A0
 void CMap::ProcessDetailDoodadUpdateList() {
     CDetailDoodadInst* inst = CMap::mapDetailDoodadUpdateList.Head();
 
@@ -436,8 +409,6 @@ void CMap::ProcessDetailDoodadUpdateList() {
     }
 }
 
-// VERIFY: 21d0bf10 auto
-// OFFSET: 0x007B5500
 void CMap::ProcessRenderChunkUpdateList() {
     CMapRenderChunk* renderChunk = CMap::mapRenderChunkUpdateList.Head();
 
@@ -457,8 +428,6 @@ void CMap::ProcessRenderChunkUpdateList() {
     }
 }
 
-// VERIFY: a5870e86 manual
-// OFFSET: 0x007B5590
 void CMap::PrepareEntitys(int32_t addToScene) {
     if (!addToScene) {
         return;
@@ -471,16 +440,12 @@ void CMap::PrepareEntitys(int32_t addToScene) {
     }
 }
 
-// VERIFY: 8dd6d44c manual
-// OFFSET: 0x007B55E0
 void CMapDoodadDef::ExtendChunkBounds() {
     for (CMapBaseObjLink* link = this->m_parentLinkList.Head(); link; link = this->m_parentLinkList.Next(link)) {
         CMapDoodadDef::ExtendBounds(this, link->ref);
     }
 }
 
-// VERIFY: c3245130 manual
-// OFFSET: 0x007B5630
 void CMap::PrepareMapDoodadDefs() {
     int32_t streaming = SFile::IsStreamingMode();
     CMapDoodadDef* doodadDef = CMap::doodadDefList.Head();
@@ -512,8 +477,6 @@ void CMap::PrepareMapDoodadDefs() {
     }
 }
 
-// VERIFY: d3ebe146 manual
-// OFFSET: 0x007B5740
 void CMap::UpdateDoodadDefBounds(CMapDoodadDef* doodadDef) {
     STORM_ASSERT(doodadDef);
 
@@ -548,13 +511,10 @@ void CMap::UpdateDoodadDefBounds(CMapDoodadDef* doodadDef) {
     doodadDef->flags = static_cast<MapObjFlag>((doodadDef->flags & ~(MAPOBJ_FLAG_UNPLACED | MAPOBJ_FLAG_INTERIOR | MAPOBJ_FLAG_EXTERIOR)) | MAPOBJ_FLAG_UNPLACED);
     CMap::LinkStaticEntity(doodadDef);
     doodadDef->ExtendChunkBounds();
-    // 12213: "doodadDef->flagExternal"
     STORM_ASSERT(doodadDef->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_EXTERNAL);
     CMap::doodadDefList.LinkToTail(doodadDef);
 }
 
-// VERIFY: 05946402 manual
-// OFFSET: 0x007B5870
 void CMap::UpdateDoodadDefTransform(CMapDoodadDef* doodadDef, const C44Matrix& matrix) {
     doodadDef->position.x = matrix.d0;
     doodadDef->position.y = matrix.d1;
@@ -564,8 +524,6 @@ void CMap::UpdateDoodadDefTransform(CMapDoodadDef* doodadDef, const C44Matrix& m
     CMap::UpdateDoodadDefBounds(doodadDef);
 }
 
-// VERIFY: 153db93c manual
-// OFFSET: 0x007B58C0
 void CMap::UpdateDoodadDef(CMapDoodadDef* doodadDef, const C3Vector* position, float facing) {
     doodadDef->position = *position;
     doodadDef->scale = 1.0f;
@@ -577,8 +535,6 @@ void CMap::UpdateDoodadDef(CMapDoodadDef* doodadDef, const C3Vector* position, f
     CMap::UpdateDoodadDefBounds(doodadDef);
 }
 
-// VERIFY: d6c4755a manual
-// OFFSET: 0x007B5950
 void CMap::PreUpdateAreas(bool addToScene) {
     int32_t maxY = CWorld::gbChunkRect.maxY >> 4;
     int32_t minX = CWorld::gbChunkRect.minX >> 4;
@@ -681,8 +637,6 @@ void CMap::PreUpdateAreas(bool addToScene) {
     }
 }
 
-// VERIFY: 11c34df4 manual
-// OFFSET: 0x007B5D00
 void CMap::PrepareMapObjDef(CMapObjDef* mapObjDef, CMapObj* mapObj) {
     CAaBox aaBox;
     mapObjDef->flags = static_cast<MapObjFlag>(mapObjDef->flags | MAPOBJ_FLAG_PREPARED);
@@ -701,8 +655,6 @@ void CMap::PrepareMapObjDef(CMapObjDef* mapObjDef, CMapObj* mapObj) {
     CMap::CreateMapObjDefGroups(mapObj, mapObjDef);
 }
 
-// VERIFY: 1db2d5f4 manual
-// OFFSET: 0x007B5E80
 uint32_t CMap::ComputeDoodadLoadProgress(CMapChunk* chunk, float* progress, uint32_t total) {
     *progress = 0.0f;
     float scale = 0.0f;
@@ -777,8 +729,6 @@ uint32_t CMap::ComputeDoodadLoadProgress(CMapChunk* chunk, float* progress, uint
     return remaining;
 }
 
-// VERIFY: 61aca6d6 manual
-// OFFSET: 0x007B6110
 void CMap::PrepareMapObjDefs(bool addToScene) {
     int32_t waitLoad = 1;
 
@@ -876,8 +826,6 @@ void CMap::PrepareMapObjDefs(bool addToScene) {
     }
 }
 
-// VERIFY: c20df2dc manual
-// OFFSET: 0x007B64F0
 void CMapObjDef::UpdateMoved(CMapObjDef* mapObjDef) {
     CShadowMaps::OnMapObjDefMove(mapObjDef);
     mapObjDef->flags = static_cast<MapObjFlag>(mapObjDef->flags | MAPOBJ_FLAG_NO_DEPTH_SORT);
@@ -929,8 +877,6 @@ void CMapObjDef::UpdateMoved(CMapObjDef* mapObjDef) {
     }
 }
 
-// VERIFY: 14be0e9a manual
-// OFFSET: 0x007B66E0
 void CMapObjDef::UpdatePos(CMapObjDef* mapObjDef, const C3Vector* position, float facing, float pitch, float roll) {
     mapObjDef->position = *position;
     mapObjDef->mat = C44Matrix();
@@ -944,8 +890,6 @@ void CMapObjDef::UpdatePos(CMapObjDef* mapObjDef, const C3Vector* position, floa
     CMapObjDef::UpdateMoved(mapObjDef);
 }
 
-// VERIFY: a5601f23 manual
-// OFFSET: 0x007B67B0
 void CMapObjDef::UpdateMatrix(CMapObjDef* mapObjDef, const C44Matrix& matrix) {
     mapObjDef->position.x = matrix.d0;
     mapObjDef->position.y = matrix.d1;
@@ -955,8 +899,6 @@ void CMapObjDef::UpdateMatrix(CMapObjDef* mapObjDef, const C44Matrix& matrix) {
     CMapObjDef::UpdateMoved(mapObjDef);
 }
 
-// VERIFY: cfdd9f32 manual
-// OFFSET: 0x007B6800
 void CMapObjDef::LinkDoodadDef(CMapDoodadDef* doodadDef, CMapObjDef* mapObjDef, int32_t testBounds) {
     CMapObj* mapObj = mapObjDef->mapObj;
     STORM_ASSERT(mapObj);
@@ -980,8 +922,6 @@ void CMapObjDef::LinkDoodadDef(CMapDoodadDef* doodadDef, CMapObjDef* mapObjDef, 
     }
 }
 
-// VERIFY: 4eadefc9 manual
-// OFFSET: 0x007B68A0
 int32_t CMapObjDef::MoveDoodadDefs(CMapObjDef* fromMapObjDef, uint16_t doodadSet, CMapObjDef* toMapObjDef, uint16_t targetDoodadSet) {
     STORM_ASSERT(fromMapObjDef != toMapObjDef);
 
@@ -1021,8 +961,6 @@ int32_t CMapObjDef::MoveDoodadDefs(CMapObjDef* fromMapObjDef, uint16_t doodadSet
     return 0;
 }
 
-// VERIFY: 8aef7968 manual
-// OFFSET: 0x007B69C0
 void CMapObjDef::SetDoodadEmittersIgnoresDistance(CMapObjDef* mapObjDef, BOOL ignore, uint16_t doodadSet) {
     for (CMapBaseObjLink* link = mapObjDef->groupLinkList.Head(); link; link = mapObjDef->groupLinkList.Next(link)) {
         CMapObjDefGroup* group = static_cast<CMapObjDefGroup*>(link->owner);
@@ -1059,8 +997,6 @@ void CMapObjDef::SetDoodadEmittersIgnoresDistance(CMapObjDef* mapObjDef, BOOL ig
     }
 }
 
-// VERIFY: 6908aa4f manual
-// OFFSET: 0x007B6B00
 void CMap::PrepareUpdate(bool addToScene) {
     if (CWorld::status.m_chunksChanged) {
         CMap::PurgeMaps();
@@ -1210,8 +1146,6 @@ void CMap::PrepareUpdate(bool addToScene) {
     AsyncFileReadPollHandler(nullptr, nullptr);
 }
 
-// VERIFY: 7dcf5e0d auto
-// OFFSET: 0x007B6ED0
 void CMap::LinkDoodadDefToMapObjDefs(CMapDoodadDef* doodadDef, CMapObjDef* skip) {
     for (CMapObjDef* mapObjDef = CMap::mapObjDefHash.m_fulllist.Head(); mapObjDef; mapObjDef = CMap::mapObjDefHash.m_fulllist.Next(mapObjDef)) {
         if (mapObjDef == skip) {
@@ -1224,8 +1158,6 @@ void CMap::LinkDoodadDefToMapObjDefs(CMapDoodadDef* doodadDef, CMapObjDef* skip)
     }
 }
 
-// VERIFY: 973b4b33 manual
-// OFFSET: 0x007B6F60
 void CMapObjDef::SetDoodadsEnabled(CMapObjDef* mapObjDef, BOOL enable, uint16_t doodadSet) {
     for (CMapBaseObjLink* link = mapObjDef->groupLinkList.Head(); link; link = mapObjDef->groupLinkList.Next(link)) {
         CMapObjDefGroup* group = static_cast<CMapObjDefGroup*>(link->owner);

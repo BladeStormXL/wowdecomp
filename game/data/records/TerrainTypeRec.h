@@ -16,13 +16,13 @@ enum TERRAIN_TYPE_FLAGS : int32_t {
 
 class TerrainTypeRec {
     public:
-    /* 0000 */ int32_t m_TerrainID;
-    /* 0004 */ const char* m_TerrainDesc;
-    /* 0008 */ int32_t m_FootstepSprayRun;
-    /* 000C */ int32_t m_FootstepSprayWalk;
-    /* 0010 */ int32_t m_SoundID;
-    /* 0014 */ int32_t m_flags; // TERRAIN_TYPE_FLAGS
-    /* 0018 */ int32_t m_generatedID;
+    int32_t m_TerrainID;
+    const char* m_TerrainDesc;
+    int32_t m_FootstepSprayRun;
+    int32_t m_FootstepSprayWalk;
+    int32_t m_SoundID;
+    int32_t m_flags; // TERRAIN_TYPE_FLAGS
+    int32_t m_generatedID;
 
     TerrainTypeRec();
     ~TerrainTypeRec();

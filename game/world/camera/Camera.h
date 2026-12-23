@@ -48,29 +48,29 @@ struct CameraView {
 
 class CAMERA_DEFAULTS {
     public:
-    /* 0000 */ const char* m_values [3];
+    const char* m_values [3];
 };
 
 class CAMERA_SMOOTH {
     public:
-    /* 0000 */ uint32_t m_startTimeMs;
-    /* 0004 */ float m_rate;
-    /* 0008 */ float m_target;
-    /* 000C */ float m_startValue;
-    /* 0010 */ float m_param3;
-    /* 0014 */ float m_param4;
+    uint32_t m_startTimeMs;
+    float m_rate;
+    float m_target;
+    float m_startValue;
+    float m_param3;
+    float m_param4;
 };
 
 struct CameraShake : public TSLinkedNode<CameraShake> {
-    /* 0008 */ CGCameraShakeType m_type;
-    /* 000C */ CGCameraDir m_dir;
-    /* 0010 */ float m_amplitude;
-    /* 0014 */ float m_frequency;
-    /* 0018 */ float m_duration;
-    /* 001C */ float m_timeOffset;
-    /* 0020 */ float m_damping;
-    /* 0024 */ C3Vector m_position;
-    /* 0030 */ uint32_t m_startTime;
+    CGCameraShakeType m_type;
+    CGCameraDir m_dir;
+    float m_amplitude;
+    float m_frequency;
+    float m_duration;
+    float m_timeOffset;
+    float m_damping;
+    C3Vector m_position;
+    uint32_t m_startTime;
 };
 
 class CGInputControl;
@@ -206,94 +206,94 @@ class CGCamera : public CSimpleCamera {
     void CommentatorSetViewAndPosition(const C3Vector& position, float facing, float pitch);
     void BarberShopSetView(float distance, float facing, float pitch);
 
-    /* 0048 */ CM2Model* m_model;
-    /* 004C */ uint32_t m_someTime;
-    /* 0050 */ HCAMERA m_modelCameraHandle;
-    /* 0054 */ C34Matrix m_modelMatrix;
-    /* 0084 */ uint32_t unused_0084;
-    /* 0088 */ WOWGUID m_targetGUID;
-    /* 0090 */ WOWGUID m_guid0090;
-    /* 0098 */ uint32_t m_state; // STATE_FLAGS
-    /* 009C */ uint32_t m_flags; // FLAGS
-    /* 00A0 */ WOWGUID m_relativeTo;
-    /* 00A8 */ float m_terrainTilt;
-    /* 00AC */ int32_t m_ignoreFacingRefs;
-    /* 00B0 */ int32_t m_groundTiltRefs;
-    /* 00B4 */ uint32_t m_viewIndex;
-    /* 00B8 */ CameraView m_views [MAX_CAMERA_VIEWS];
-    /* 0118 */ float m_distance;
-    /* 011C */ float m_yaw;
-    /* 0120 */ float m_pitch;
-    /* 0124 */ float m_roll;
-    /* 0128 */ float m_height;
-    /* 012C */ float m_yawOffset;
-    /* 0130 */ float m_targetOffset;
-    /* 0134 */ float m_groundTilt;
-    /* 0138 */ float m_targetFov;
-    /* 013C */ float m_flyingMountHeight;
+    CM2Model* m_model;
+    uint32_t m_someTime;
+    HCAMERA m_modelCameraHandle;
+    C34Matrix m_modelMatrix;
+    uint32_t unused_0084;
+    WOWGUID m_targetGUID;
+    WOWGUID m_guid0090;
+    uint32_t m_state; // STATE_FLAGS
+    uint32_t m_flags; // FLAGS
+    WOWGUID m_relativeTo;
+    float m_terrainTilt;
+    int32_t m_ignoreFacingRefs;
+    int32_t m_groundTiltRefs;
+    uint32_t m_viewIndex;
+    CameraView m_views [MAX_CAMERA_VIEWS];
+    float m_distance;
+    float m_yaw;
+    float m_pitch;
+    float m_roll;
+    float m_height;
+    float m_yawOffset;
+    float m_targetOffset;
+    float m_groundTilt;
+    float m_targetFov;
+    float m_flyingMountHeight;
     private:
-    /* 0140 */ C3Vector m_bobOffset;
+    C3Vector m_bobOffset;
 
     bool IsBobbing() const { return (this->m_state & STATE_FLAGS::STATE_BOBBING) != 0; }
     void BeginBobbingSmooth();
 
     public:
-    /* 014C */ float m_targetHeightNear;
-    /* 0150 */ float m_targetHeightFar;
-    /* 0154 */ float m_targetHeightSwim;
-    /* 0158 */ float m_mountHeight;
-    /* 015C */ uint32_t m_heightChangedTimeMs;
+    float m_targetHeightNear;
+    float m_targetHeightFar;
+    float m_targetHeightSwim;
+    float m_mountHeight;
+    uint32_t m_heightChangedTimeMs;
     private:
-    /* 0160 */ uint32_t m_motionFlags;
-    /* 0164 */ uint32_t m_motionStartTime [NUM_CAMERA_MOTIONS];
-    /* 017C */ uint32_t m_motionStopTime [NUM_CAMERA_MOTIONS];
-    /* 0194 */ uint32_t m_motionEndTime [NUM_CAMERA_MOTIONS];
-    /* 01AC */ float m_motionSpeed [NUM_CAMERA_MOTIONS];
+    uint32_t m_motionFlags;
+    uint32_t m_motionStartTime [NUM_CAMERA_MOTIONS];
+    uint32_t m_motionStopTime [NUM_CAMERA_MOTIONS];
+    uint32_t m_motionEndTime [NUM_CAMERA_MOTIONS];
+    float m_motionSpeed [NUM_CAMERA_MOTIONS];
 
     public:
-    /* 01C4 */ C3Vector m_targetPosition;
-    /* 01D0 */ float unused_01D0;
-    /* 01D4 */ float m_targetFacing;
-    /* 01D8 */ uint32_t m_terrainTiltTime;
-    /* 01DC */ float m_freeLookYaw;
-    /* 01E0 */ CAMERA_SMOOTH m_smoothDistance;
-    /* 01F8 */ CAMERA_SMOOTH m_smoothGroundTilt;
-    /* 0210 */ CAMERA_SMOOTH m_smoothHeight;
-    /* 0228 */ CAMERA_SMOOTH m_smoothPitch;
-    /* 0240 */ CAMERA_SMOOTH m_smoothTargetOffset;
-    /* 0258 */ CAMERA_SMOOTH m_smoothYaw;
-    /* 0270 */ CAMERA_SMOOTH m_smoothFoV;
+    C3Vector m_targetPosition;
+    float unused_01D0;
+    float m_targetFacing;
+    uint32_t m_terrainTiltTime;
+    float m_freeLookYaw;
+    CAMERA_SMOOTH m_smoothDistance;
+    CAMERA_SMOOTH m_smoothGroundTilt;
+    CAMERA_SMOOTH m_smoothHeight;
+    CAMERA_SMOOTH m_smoothPitch;
+    CAMERA_SMOOTH m_smoothTargetOffset;
+    CAMERA_SMOOTH m_smoothYaw;
+    CAMERA_SMOOTH m_smoothFoV;
     private:
-    /* 0288 */ uint32_t m_bobTime;
-    /* 028C */ float m_bobDuration;
-    /* 0290 */ C3Vector m_bobStart;
+    uint32_t m_bobTime;
+    float m_bobDuration;
+    C3Vector m_bobStart;
 
     public:
-    /* 029C */ uint32_t unused_029C;
-    /* 02A0 */ int32_t m_underwater;
-    /* 02A4 */ uint32_t m_wasFlying;
-    /* 02A8 */ CAMERA_SMOOTH m_smoothFlyingHeight;
-    /* 02C0 */ float m_collideExtent;
-    /* 02C4 */ uint32_t m_vehicleZoomEnabled;
-    /* 02C8 */ CRange m_overrideDistanceRange;
-    /* 02D0 */ float m_vehicleExitZoomDistance;
-    /* 02D4 */ uint32_t m_vehicleYawStartTime;
-    /* 02D8 */ uint32_t m_vehicleYawEndTime;
-    /* 02DC */ float m_vehicleYawFrom;
-    /* 02E0 */ float m_vehicleYawTo;
-    /* 02E4 */ float m_vehicleYawOffset;
-    /* 02E8 */ uint32_t m_vehiclePitchStartTime;
-    /* 02EC */ uint32_t m_vehiclePitchEndTime;
-    /* 02F0 */ float m_vehiclePitchFrom;
-    /* 02F4 */ float m_vehiclePitchTo;
-    /* 02F8 */ float m_vehiclePitchOffset;
-    /* 02FC */ uint32_t m_vehicleTrackingStyle;
-    /* 0300 */ TSList<CameraShake> m_cameraShakeList;
-    /* 030C */ uint32_t m_prevViewIndex;
-    /* 0310 */ float m_prevDistance;
-    /* 0314 */ float m_preTelescopeDistance;
-    /* 0318 */ float m_telescopePitchOffset;
-    /* 031C */ CVehicleCamera_C* m_vehicleCamera;
+    uint32_t unused_029C;
+    int32_t m_underwater;
+    uint32_t m_wasFlying;
+    CAMERA_SMOOTH m_smoothFlyingHeight;
+    float m_collideExtent;
+    uint32_t m_vehicleZoomEnabled;
+    CRange m_overrideDistanceRange;
+    float m_vehicleExitZoomDistance;
+    uint32_t m_vehicleYawStartTime;
+    uint32_t m_vehicleYawEndTime;
+    float m_vehicleYawFrom;
+    float m_vehicleYawTo;
+    float m_vehicleYawOffset;
+    uint32_t m_vehiclePitchStartTime;
+    uint32_t m_vehiclePitchEndTime;
+    float m_vehiclePitchFrom;
+    float m_vehiclePitchTo;
+    float m_vehiclePitchOffset;
+    uint32_t m_vehicleTrackingStyle;
+    TSList<CameraShake> m_cameraShakeList;
+    uint32_t m_prevViewIndex;
+    float m_prevDistance;
+    float m_preTelescopeDistance;
+    float m_telescopePitchOffset;
+    CVehicleCamera_C* m_vehicleCamera;
 
     float FOV() const override;
     C3Vector Forward() const override;

@@ -11,12 +11,12 @@ namespace Battlenet {
 class String {
     public:
     struct Block {
-        /* 0000 */ uint32_t m_refCount;
-        /* 0004 */ uint32_t m_capacity;
+        uint32_t m_refCount;
+        uint32_t m_capacity;
     };
 
-    /* 0000 */ Block* m_block;
-    /* 0004 */ const char* m_string;
+    Block* m_block;
+    const char* m_string;
 
     String();
     String(const char* string);
@@ -29,8 +29,8 @@ class String {
 
 class MapKey {
     public:
-    /* 0000 */ uint32_t m_hash;
-    /* 0004 */ String m_value;
+    uint32_t m_hash;
+    String m_value;
 
     MapKey();
     MapKey(const String& value);
@@ -45,16 +45,16 @@ class Map {
     public:
     class Entry {
         public:
-        /* 0000 */ MapKey m_key;
-        /* 000C */ V m_value;
+        MapKey m_key;
+        V m_value;
 
         Entry();
         Entry(const MapKey& key);
     };
 
-    /* 0000 */ Entry* m_entries;
-    /* 0004 */ uint32_t m_used;
-    /* 0008 */ uint32_t m_capacity;
+    Entry* m_entries;
+    uint32_t m_used;
+    uint32_t m_capacity;
 
     Map();
     ~Map();
@@ -69,17 +69,14 @@ class Map {
 };
 }
 
-// INLINED
 template <class V>
 Battlenet::Map<V>::Entry::Entry() {
 }
 
-// INLINED
 template <class V>
 Battlenet::Map<V>::Entry::Entry(const MapKey& key) : m_key(key), m_value() {
 }
 
-// INLINED
 template <class V>
 Battlenet::Map<V>::Map() {
     this->m_entries = nullptr;
@@ -87,14 +84,11 @@ Battlenet::Map<V>::Map() {
     this->m_capacity = 0;
 }
 
-// INLINED
 template <class V>
 Battlenet::Map<V>::~Map() {
     this->Clear();
 }
 
-// VERIFY: 51ae2a94 manual
-// OFFSET: 0x009C06E0
 template <class V>
 void Battlenet::Map<V>::Clear() {
     for (uint32_t i = 0; i < this->m_capacity; i++) {
@@ -112,8 +106,6 @@ void Battlenet::Map<V>::Clear() {
     }
 }
 
-// VERIFY: c3f75e70 manual
-// OFFSET: 0x009C02F0
 template <class V>
 bool Battlenet::Map<V>::Find(const MapKey& key, uint32_t& index) const {
     if (!this->m_capacity) {
@@ -133,8 +125,6 @@ bool Battlenet::Map<V>::Find(const MapKey& key, uint32_t& index) const {
     return false;
 }
 
-// VERIFY: 4da873ed manual
-// OFFSET: 0x009C0420
 template <class V>
 bool Battlenet::Map<V>::Next(uint32_t& iterator, MapKey& key, V& value) const {
     if (iterator >= this->m_capacity) {
@@ -153,8 +143,6 @@ bool Battlenet::Map<V>::Next(uint32_t& iterator, MapKey& key, V& value) const {
     return true;
 }
 
-// VERIFY: 5e206c99 manual
-// OFFSET: 0x009C0390
 template <class V>
 uint32_t Battlenet::Map<V>::Reinsert(const Entry* entries, uint32_t count) {
     uint32_t inserted = 0;
@@ -171,8 +159,6 @@ uint32_t Battlenet::Map<V>::Reinsert(const Entry* entries, uint32_t count) {
     return inserted;
 }
 
-// VERIFY: 1062102e manual
-// OFFSET: 0x009C0860
 template <class V>
 bool Battlenet::Map<V>::Remove(const MapKey& key, V& value) {
     uint32_t index;
@@ -205,8 +191,6 @@ bool Battlenet::Map<V>::Remove(const MapKey& key, V& value) {
     return true;
 }
 
-// VERIFY: 5d6163b0 manual
-// OFFSET: 0x009C0490
 template <class V>
 void Battlenet::Map<V>::Resize(uint32_t capacity) {
     uint32_t oldCapacity = this->m_capacity;
@@ -232,8 +216,6 @@ void Battlenet::Map<V>::Resize(uint32_t capacity) {
     }
 }
 
-// VERIFY: c6cc5a2e auto
-// OFFSET: 0x009C0770
 template <class V>
 bool Battlenet::Map<V>::Shrink() {
     uint32_t capacity = this->m_capacity;
@@ -246,8 +228,6 @@ bool Battlenet::Map<V>::Shrink() {
     return true;
 }
 
-// VERIFY: 1d94e297 manual
-// OFFSET: 0x009C07C0
 template <class V>
 V& Battlenet::Map<V>::operator[](const MapKey& key) {
     uint32_t capacity = this->m_capacity;

@@ -27,10 +27,10 @@ enum PROCESSOR_FEATURE : uint32_t {
 };
 
 struct ProcessorFeatures {
-    /* 0000 */ uint32_t m_vendor; // PROCESSOR_VENDOR
-    /* 0004 */ uint32_t m_features; // PROCESSOR_FEATURE
-    /* 0008 */ uint32_t m_coreCount;
-    /* 000C */ uint32_t m_processorCount;
+    uint32_t m_vendor; // PROCESSOR_VENDOR
+    uint32_t m_features; // PROCESSOR_FEATURE
+    uint32_t m_coreCount;
+    uint32_t m_processorCount;
 };
 
 uint32_t GetProcessorFeatures();
@@ -41,16 +41,16 @@ uint32_t GetProcessorFeatures();
 namespace System_Hardware {
 
 struct CPUIDInfo {
-    /* 0000 */ uint32_t m_vendor[3];
-    /* 000C */ uint32_t m_maxLeaf;
-    /* 0010 */ uint32_t m_leaf1Ebx;
-    /* 0014 */ uint32_t m_leaf1Edx;
-    /* 0018 */ uint32_t m_leaf4Eax;
-    /* 001C */ uint32_t m_maxExtLeaf;
-    /* 0020 */ uint32_t m_ext1Ecx;
-    /* 0024 */ uint32_t m_ext1Edx;
-    /* 0028 */ uint32_t m_ext4Eax;
-    /* 002C */ uint32_t m_ext8Ecx;
+    uint32_t m_vendor[3];
+    uint32_t m_maxLeaf;
+    uint32_t m_leaf1Ebx;
+    uint32_t m_leaf1Edx;
+    uint32_t m_leaf4Eax;
+    uint32_t m_maxExtLeaf;
+    uint32_t m_ext1Ecx;
+    uint32_t m_ext1Edx;
+    uint32_t m_ext4Eax;
+    uint32_t m_ext8Ecx;
 };
 
 extern Blizzard::Hardware::ProcessorFeatures s_processorFeatures;

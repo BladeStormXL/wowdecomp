@@ -61,27 +61,27 @@ class SpellVisualKitRec {
         RAW_ANIMATION_ID_MASK = 0xC,
     };
 
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_startAnimID;
-    /* 0008 */ int32_t m_animID;
-    /* 000C */ int32_t m_headEffect;
-    /* 0010 */ int32_t m_chestEffect;
-    /* 0014 */ int32_t m_baseEffect;
-    /* 0018 */ int32_t m_leftHandEffect;
-    /* 001C */ int32_t m_rightHandEffect;
-    /* 0020 */ int32_t m_breathEffect;
-    /* 0024 */ int32_t m_leftWeaponEffect;
-    /* 0028 */ int32_t m_rightWeaponEffect;
-    /* 002C */ int32_t m_specialEffect [NUM_SPELL_VISUAL_SPECIAL_EFFECTS];
-    /* 0038 */ int32_t m_worldEffect;
-    /* 003C */ int32_t m_soundID;
-    /* 0040 */ int32_t m_shakeID;
-    /* 0044 */ SPELL_VISUAL_CHAR_PROC m_charProc [NUM_SPELL_VISUAL_CHAR_PROCS];
-    /* 0054 */ float m_charParamZero [NUM_SPELL_VISUAL_CHAR_PROCS];
-    /* 0064 */ float m_charParamOne [NUM_SPELL_VISUAL_CHAR_PROCS];
-    /* 0074 */ float m_charParamTwo [NUM_SPELL_VISUAL_CHAR_PROCS];
-    /* 0084 */ float m_charParamThree [NUM_SPELL_VISUAL_CHAR_PROCS];
-    /* 0094 */ KIT_FLAGS m_flags;
+    int32_t m_ID;
+    int32_t m_startAnimID;
+    int32_t m_animID;
+    int32_t m_headEffect;
+    int32_t m_chestEffect;
+    int32_t m_baseEffect;
+    int32_t m_leftHandEffect;
+    int32_t m_rightHandEffect;
+    int32_t m_breathEffect;
+    int32_t m_leftWeaponEffect;
+    int32_t m_rightWeaponEffect;
+    int32_t m_specialEffect [NUM_SPELL_VISUAL_SPECIAL_EFFECTS];
+    int32_t m_worldEffect;
+    int32_t m_soundID;
+    int32_t m_shakeID;
+    SPELL_VISUAL_CHAR_PROC m_charProc [NUM_SPELL_VISUAL_CHAR_PROCS];
+    float m_charParamZero [NUM_SPELL_VISUAL_CHAR_PROCS];
+    float m_charParamOne [NUM_SPELL_VISUAL_CHAR_PROCS];
+    float m_charParamTwo [NUM_SPELL_VISUAL_CHAR_PROCS];
+    float m_charParamThree [NUM_SPELL_VISUAL_CHAR_PROCS];
+    KIT_FLAGS m_flags;
 
     SpellVisualKitRec();
     ~SpellVisualKitRec();

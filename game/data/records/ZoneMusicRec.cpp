@@ -7,14 +7,10 @@ ZoneMusicRec::ZoneMusicRec() {
 ZoneMusicRec::~ZoneMusicRec() {
 }
 
-// VERIFY: 2aba63b3 auto
-// OFFSET: 0x008BCEA0
 const char* ZoneMusicRec::GetFilename() {
     return "DBFilesClient\\ZoneMusic.dbc";
 }
 
-// VERIFY: 9c300d4b manual
-// OFFSET: 0x008BCEB0
 bool ZoneMusicRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempsetNameIndices[1];
 

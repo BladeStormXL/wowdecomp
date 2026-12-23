@@ -43,62 +43,42 @@
 #include "game/ui/framework/ScriptEvents.h"
 #include "engine/ui/frames/CSimpleFrame.h"
 
-// STATIC: 0x00BE8EE0
 uint32_t CGWorldMap::m_numLandmarks;
 
-// STATIC: 0x00BE8EE4
 uint32_t CGWorldMap::m_numOverlays;
 
-// STATIC: 0x00BE8EE8
 CSimpleModel* CGWorldMap::m_playerArrowFrame;
 
-// STATIC: 0x00BE8EEC
 CSimpleModel* CGWorldMap::m_playerMiniArrowFrame;
 
-// STATIC: 0x00BE8EF0
 CSimpleModel* CGWorldMap::m_playerArrowEffectFrame;
 
-// STATIC: 0x00BE8EF4
 CSimpleModel* CGWorldMap::m_playerMiniArrowEffectFrame;
 
-// STATIC: 0x00ACCF04
 int32_t CGWorldMap::m_currentContinent = WORLDMAP_CONTINENT_WORLD;
 
-// STATIC: 0x00ACCF08
 int32_t CGWorldMap::m_currentZone = WORLDMAP_ZONE_NONE;
 
-// STATIC: 0x00ACCF0C
 int32_t CGWorldMap::m_currentDungeonMap = -1;
 
-// STATIC: 0x00ACCF10
 int32_t CGWorldMap::m_currentOrphanZone = -1;
 
-// STATIC: 0x00BE8F08
 TSFixedArray<WorldMapContinentInfo> CGWorldMap::m_continents;
 
-// STATIC: 0x00BE8F14
 TSGrowableArray<WorldMapLandmarkInfo> CGWorldMap::m_landmarks;
 
-// STATIC: 0x00BE8F24
 TSGrowableArray<int32_t> CGWorldMap::m_overlays;
 
-// STATIC: 0x00BE8F34
 TSFixedArray<int32_t> CGWorldMap::m_orphanZones;
 
-// STATIC: 0x00BE8EF8
 static int32_t s_chunkCacheMapID;
 
-// STATIC: 0x00BE8EFC
 static int32_t s_chunkCacheIndex;
 
-// VERIFY: 3e6cfe40 auto
-// OFFSET: 0x00547120
 void CGWorldMap::EnterWorld() {
     ClntObjMgrSetObjMirrorHandler(ClntObjMgrGetActivePlayer(), ID_PLAYER, 0xDF4, 0x200, PlayerExploredZonesUpdateHandler, nullptr, HANDLER_PRIORITY_NORMAL, 0);
 }
 
-// VERIFY: ceb82748 auto
-// OFFSET: 0x005437B0
 static int32_t QSortZones(const void* a, const void* b) {
     WorldMapAreaRec* zoneA = g_worldMapAreaDB.GetRecord(*static_cast<const int32_t*>(a));
     WorldMapAreaRec* zoneB = g_worldMapAreaDB.GetRecord(*static_cast<const int32_t*>(b));
@@ -115,8 +95,6 @@ static int32_t QSortZones(const void* a, const void* b) {
     return 0;
 }
 
-// VERIFY: 0c51c054 manual
-// OFFSET: 0x00547EB0
 void CGWorldMap::InitializeGame() {
     uint32_t numAreas = g_worldMapAreaDB.GetNumRecords();
     uint32_t numContinents = 0;
@@ -308,8 +286,6 @@ void CGWorldMap::InitializeGame() {
     CGWorldMap::m_overlays.SetCount(32);
 }
 
-// VERIFY: fbeb32e6 manual
-// OFFSET: 0x00543770
 int32_t CGWorldMap::GetCurrentAreaID() {
     if (CGWorldMap::m_currentContinent < 0) {
         return CGWorldMap::m_currentOrphanZone;
@@ -324,8 +300,6 @@ int32_t CGWorldMap::GetCurrentAreaID() {
     return continent.zones.m_data[CGWorldMap::m_currentZone];
 }
 
-// VERIFY: 5cdb40ad manual
-// OFFSET: 0x00543740
 uint32_t CGWorldMap::GetNumZones(uint32_t continent) {
     if (continent >= CGWorldMap::m_continents.m_count) {
         return 0;
@@ -334,8 +308,6 @@ uint32_t CGWorldMap::GetNumZones(uint32_t continent) {
     return CGWorldMap::m_continents.m_data[continent].zones.m_count;
 }
 
-// VERIFY: e30bfe4c manual
-// OFFSET: 0x00543860
 int32_t CGWorldMap::GetZoneID(uint32_t continent, uint32_t zone) {
     if (continent >= CGWorldMap::m_continents.m_count) {
         return -1;
@@ -350,8 +322,6 @@ int32_t CGWorldMap::GetZoneID(uint32_t continent, uint32_t zone) {
     return entry.zones.m_data[zone];
 }
 
-// VERIFY: 27a3c40a manual
-// OFFSET: 0x00542F60
 int32_t CGWorldMap::GetCurrentDungeonMap() {
     if (CGWorldMap::m_currentOrphanZone != -1) {
         return CGWorldMap::m_currentDungeonMap;
@@ -360,8 +330,6 @@ int32_t CGWorldMap::GetCurrentDungeonMap() {
     return -1;
 }
 
-// VERIFY: 6023babc manual
-// OFFSET: 0x00543920
 bool CGWorldMap::TransformPosition(int32_t mapID, float x, float y, int32_t* newMapID, float* newX, float* newY, int32_t* dungeonMapID) {
     *newX = x;
     *newY = y;
@@ -385,8 +353,6 @@ bool CGWorldMap::TransformPosition(int32_t mapID, float x, float y, int32_t* new
     return false;
 }
 
-// VERIFY: aaf59810 manual
-// OFFSET: 0x005439E0
 int32_t CGWorldMap::GetDungeonMapFromChunk(int32_t mapID, int32_t wmoGroupID, float z) {
     if (mapID <= 0 || wmoGroupID <= 0) {
         return -1;
@@ -434,8 +400,6 @@ int32_t CGWorldMap::GetDungeonMapFromChunk(int32_t mapID, int32_t wmoGroupID, fl
     return dungeonMap;
 }
 
-// VERIFY: 3875b5c9 manual
-// OFFSET: 0x00544090
 WorldMapContinentRec* CGWorldMap::GetContinentRec(int32_t mapID) {
     for (int32_t i = g_worldMapContinentDB.GetNumRecords() - 1; i >= 0; i--) {
         WorldMapContinentRec* rec = g_worldMapContinentDB.GetRecordByIndex(i);
@@ -448,8 +412,6 @@ WorldMapContinentRec* CGWorldMap::GetContinentRec(int32_t mapID) {
     return nullptr;
 }
 
-// VERIFY: a18ad447 auto
-// OFFSET: 0x005440E0
 bool CGWorldMap::GetContinentPosition(float x, float y, int32_t mapID, float* mapX, float* mapY) {
     WorldMapContinentRec* rec = CGWorldMap::GetContinentRec(mapID);
 
@@ -463,8 +425,6 @@ bool CGWorldMap::GetContinentPosition(float x, float y, int32_t mapID, float* ma
     return true;
 }
 
-// VERIFY: 3cedc975 manual
-// OFFSET: 0x00544140
 bool CGWorldMap::GetWorldPosition(const C3Vector& position, int32_t mapID, float* x, float* y, bool* outland, bool noClamp, int32_t dungeonMapID) {
     *x = 0.0f;
     *y = 0.0f;
@@ -558,8 +518,6 @@ bool CGWorldMap::GetWorldPosition(const C3Vector& position, int32_t mapID, float
     return true;
 }
 
-// VERIFY: c1149227 manual
-// OFFSET: 0x005445F0
 void CGWorldMap::GetPOIPosition(const AreaPOIRec* poi, float* x, float* y) {
     *x = 0.0f;
     *y = 0.0f;
@@ -598,8 +556,6 @@ void CGWorldMap::GetPOIPosition(const AreaPOIRec* poi, float* x, float* y) {
     }
 }
 
-// VERIFY: 0da742b3 manual
-// OFFSET: 0x00546310
 void CGWorldMap::SetMap(uint32_t continent, uint32_t zone, int32_t dungeonMap) {
     if (continent < CGWorldMap::m_continents.m_count) {
         CGWorldMap::m_currentContinent = continent;
@@ -717,8 +673,6 @@ void CGWorldMap::SetMap(uint32_t continent, uint32_t zone, int32_t dungeonMap) {
     FrameScript_SignalEvent(SCRIPT_EVENT_WORLD_MAP_UPDATE, nullptr);
 }
 
-// VERIFY: 6566cbff manual
-// OFFSET: 0x00547170
 void CGWorldMap::SetMapToCurrentZone(int32_t debug) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -893,8 +847,6 @@ void CGWorldMap::SetMapToCurrentZone(int32_t debug) {
     ConsolePrintf("%s\n", text);
 }
 
-// VERIFY: 7155245b manual
-// OFFSET: 0x005446F0
 static void CenterArrowModel(CSimpleModel* model) {
     float x = model->GetWidth() * 0.5f;
     float height = model->GetHeight();
@@ -903,8 +855,6 @@ static void CenterArrowModel(CSimpleModel* model) {
     model->m_position.z = 0.0f;
 }
 
-// VERIFY: d4b2fbc3 auto
-// OFFSET: 0x005448A0
 void CGWorldMap::CreateMiniArrowFrame(CSimpleFrame* parent) {
     if (!parent) {
         return;
@@ -935,8 +885,6 @@ void CGWorldMap::CreateMiniArrowFrame(CSimpleFrame* parent) {
     }
 }
 
-// VERIFY: c2a167a7 manual
-// OFFSET: 0x005449F0
 void CGWorldMap::UpdateArrowFrames() {
     if (CGWorldMap::m_playerArrowFrame && CGWorldMap::m_playerArrowFrame->m_model && CGWorldMap::m_playerArrowFrame->m_model->IsLoaded(0, 0)) {
         CenterArrowModel(CGWorldMap::m_playerArrowFrame);
@@ -979,8 +927,6 @@ void CGWorldMap::UpdateArrowFrames() {
     }
 }
 
-// VERIFY: 5c3545ab auto
-// OFFSET: 0x00546190
 int32_t CGWorldMap::GetNumDungeonLevels() {
     int32_t count = 0;
     uint32_t floors = 0;
@@ -1026,8 +972,6 @@ int32_t CGWorldMap::GetNumDungeonLevels() {
     return count;
 }
 
-// VERIFY: c5c6039c manual
-// OFFSET: 0x00543C60
 const char* CGWorldMap::GetCurrentMapName() {
     int32_t areaID = CGWorldMap::GetCurrentAreaID();
 
@@ -1044,8 +988,6 @@ const char* CGWorldMap::GetCurrentMapName() {
     return area->m_areaName;
 }
 
-// VERIFY: 0ccd3fbd manual
-// OFFSET: 0x00543CD0
 int32_t CGWorldMap::GetCurrentMapHeight() {
     int32_t areaID = CGWorldMap::GetCurrentAreaID();
 
@@ -1096,8 +1038,6 @@ int32_t CGWorldMap::GetCurrentMapHeight() {
     return static_cast<int32_t>(height * 1002.0 / width);
 }
 
-// VERIFY: 611d8509 manual
-// OFFSET: 0x005444F0
 bool CGWorldMap::GetPlayerPosition(WOWGUID guid, float* x, float* y) {
     *x = 0.0f;
     *y = 0.0f;
@@ -1133,8 +1073,6 @@ bool CGWorldMap::GetPlayerPosition(WOWGUID guid, float* x, float* y) {
     return result;
 }
 
-// VERIFY: 560d4ae3 manual
-// OFFSET: 0x00543E50
 int32_t CGWorldMap::GetMapAreaFromPos(float x, float y) {
     int32_t areaID = CGWorldMap::GetCurrentAreaID();
 
@@ -1176,8 +1114,6 @@ int32_t CGWorldMap::GetMapAreaFromPos(float x, float y) {
     return CGWorldMap::m_continents.m_data[CGWorldMap::m_currentContinent].m_zoneMap[static_cast<int32_t>(gridY * 128.0)][static_cast<int32_t>(gridX * 128.0)];
 }
 
-// VERIFY: adfb1fcc manual
-// OFFSET: 0x00544420
 int32_t CGWorldMap::GetMapHighlight(float x, float y) {
     int32_t continent = CGWorldMap::m_currentContinent;
 
@@ -1206,8 +1142,6 @@ int32_t CGWorldMap::GetMapHighlight(float x, float y) {
     return 0;
 }
 
-// VERIFY: 92e61c2c auto
-// OFFSET: 0x005438A0
 const char* CGWorldMap::GetZoneName(uint32_t continent, uint32_t zone) {
     if (continent >= CGWorldMap::m_continents.m_count) {
         return nullptr;
@@ -1229,8 +1163,6 @@ const char* CGWorldMap::GetZoneName(uint32_t continent, uint32_t zone) {
     return areaRec->m_AreaName_lang;
 }
 
-// VERIFY: b5a7a84c auto
-// OFFSET: 0x00544750
 void CGWorldMap::CreateArrowFrame(CSimpleFrame* parent) {
     if (!parent) {
         return;
@@ -1261,8 +1193,6 @@ void CGWorldMap::CreateArrowFrame(CSimpleFrame* parent) {
     }
 }
 
-// VERIFY: 6fd1c7d5 auto
-// OFFSET: 0x0050F490
 void CGWorldMap::RefreshCurrentMap() {
     if (CGWorldMap::m_currentOrphanZone == -1) {
         CGWorldMap::SetMap(CGWorldMap::m_currentContinent, CGWorldMap::m_currentZone, CGWorldMap::m_currentOrphanZone);
@@ -1271,8 +1201,6 @@ void CGWorldMap::RefreshCurrentMap() {
     }
 }
 
-// VERIFY: 3d6efa14 manual
-// OFFSET: 0x00542FB0
 void CGWorldMap::ClearArrowFrames() {
     if (CGWorldMap::m_playerArrowFrame) {
         delete CGWorldMap::m_playerArrowFrame;
@@ -1295,8 +1223,6 @@ void CGWorldMap::ClearArrowFrames() {
     }
 }
 
-// VERIFY: 1acf1385 manual
-// OFFSET: 0x00547A70
 void CGWorldMap::SetDungeonLevel(int32_t level) {
     if (CGWorldMap::m_currentOrphanZone < 0) {
         return;
@@ -1349,8 +1275,6 @@ void CGWorldMap::SetDungeonLevel(int32_t level) {
     }
 }
 
-// VERIFY: f429796e manual
-// OFFSET: 0x00547D20
 void CGWorldMap::ShutdownGame() {
     CGWorldMap::ClearArrowFrames();
 
@@ -1364,8 +1288,6 @@ void CGWorldMap::ShutdownGame() {
     CGWorldMap::m_orphanZones.Clear();
 }
 
-// VERIFY: 51645fdc manual
-// OFFSET: 0x005468F0
 void CGWorldMap::ProcessClick(float x, float y) {
     uint32_t continent = CGWorldMap::m_currentContinent;
 
@@ -1406,8 +1328,6 @@ void CGWorldMap::ProcessClick(float x, float y) {
     }
 }
 
-// VERIFY: a5a7a1db auto
-// OFFSET: 0x005470D0
 int32_t PlayerExploredZonesUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     if (CGWorldMap::m_currentOrphanZone == -1) {
         CGWorldMap::SetMap(CGWorldMap::m_currentContinent, CGWorldMap::m_currentZone, CGWorldMap::m_currentOrphanZone);
@@ -1418,8 +1338,6 @@ int32_t PlayerExploredZonesUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uin
     return 1;
 }
 
-// VERIFY: c0334dbd manual
-// OFFSET: 0x00543920
 bool WorldMapTransformPosition(int32_t mapID, float x, float y, int32_t* outMapID, float* outX, float* outY, int32_t* outDungeonMapID) {
     *outX = x;
     *outY = y;
@@ -1443,28 +1361,20 @@ bool WorldMapTransformPosition(int32_t mapID, float x, float y, int32_t* outMapI
     return false;
 }
 
-// VERIFY: 1e793a0b auto
-// OFFSET: 0x00547150
 void CGWorldMap::LeaveWorld() {
     ClntObjMgrUnsetObjMirrorHandler(ClntObjMgrGetActivePlayer(), ID_PLAYER, 0xDF4, PlayerExploredZonesUpdateHandler, nullptr);
 }
 
-// VERIFY: 6b834e58 manual
-// OFFSET: 0x00543020
 static int32_t Script_GetNumMapLandmarks(lua_State* L) {
     lua_pushnumber(L, CGWorldMap::m_numLandmarks);
     return 1;
 }
 
-// VERIFY: 0322bec4 manual
-// OFFSET: 0x00543060
 static int32_t Script_GetNumMapOverlays(lua_State* L) {
     lua_pushnumber(L, CGWorldMap::m_numOverlays);
     return 1;
 }
 
-// VERIFY: 99889007 auto
-// OFFSET: 0x005430A0
 static int32_t Script_PositionWorldMapArrowFrame(lua_State* L) {
     CSimpleModel* frame = CGWorldMap::m_playerArrowFrame;
     CSimpleModel* effect = CGWorldMap::m_playerArrowEffectFrame;
@@ -1523,8 +1433,6 @@ static int32_t Script_PositionWorldMapArrowFrame(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c4679e14 auto
-// OFFSET: 0x005432C0
 static int32_t Script_PositionMiniWorldMapArrowFrame(lua_State* L) {
     CSimpleModel* frame = CGWorldMap::m_playerMiniArrowFrame;
     CSimpleModel* effect = CGWorldMap::m_playerMiniArrowEffectFrame;
@@ -1583,8 +1491,6 @@ static int32_t Script_PositionMiniWorldMapArrowFrame(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ceb493fb manual
-// OFFSET: 0x00544B20
 static int32_t Script_GetMapContinents(lua_State* L) {
     uint32_t count = CGWorldMap::m_continents.Count();
 
@@ -1596,8 +1502,6 @@ static int32_t Script_GetMapContinents(lua_State* L) {
     return count;
 }
 
-// VERIFY: 0341ee29 manual
-// OFFSET: 0x00544D40
 static int32_t Script_GetCurrentMapContinent(lua_State* L) {
     int32_t dungeonMap = CGWorldMap::m_currentOrphanZone == -1 ? -1 : CGWorldMap::m_currentDungeonMap;
     DungeonMapRec* rec = g_dungeonMapDB.GetRecord(dungeonMap);
@@ -1617,8 +1521,6 @@ static int32_t Script_GetCurrentMapContinent(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b8368e00 manual
-// OFFSET: 0x00544E10
 static int32_t Script_GetCurrentMapAreaID(lua_State* L) {
     int32_t areaID;
 
@@ -1636,8 +1538,6 @@ static int32_t Script_GetCurrentMapAreaID(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0e572815 manual
-// OFFSET: 0x00544E80
 static int32_t Script_GetCurrentMapZone(lua_State* L) {
     if (CGWorldMap::m_currentZone < 0) {
         int32_t areaID = CGWorldMap::m_currentContinent < 0 ? CGWorldMap::m_currentOrphanZone : CGWorldMap::m_continents.m_data[CGWorldMap::m_currentContinent].areaID;
@@ -1669,8 +1569,6 @@ static int32_t Script_GetCurrentMapZone(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8e02e31e auto
-// OFFSET: 0x00544FC0
 static int32_t Script_GetCurrentMapDungeonLevel(lua_State* L) {
     int32_t dungeonMap = CGWorldMap::m_currentOrphanZone == -1 ? -1 : CGWorldMap::m_currentDungeonMap;
     DungeonMapRec* rec = g_dungeonMapDB.GetRecord(dungeonMap);
@@ -1685,8 +1583,6 @@ static int32_t Script_GetCurrentMapDungeonLevel(lua_State* L) {
     return 1;
 }
 
-// VERIFY: cbbb8b2a auto
-// OFFSET: 0x00544C40
 static int32_t Script_DungeonUsesTerrainMap(lua_State* L) {
     WorldMapAreaRec* area = g_worldMapAreaDB.GetRecord(CGWorldMap::m_currentOrphanZone);
 
@@ -1699,8 +1595,6 @@ static int32_t Script_DungeonUsesTerrainMap(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c0808da9 auto
-// OFFSET: 0x005434E0
 static int32_t Script_ShowWorldMapArrowFrame(lua_State* L) {
     CSimpleModel* frame = CGWorldMap::m_playerArrowFrame;
     CSimpleModel* effect = CGWorldMap::m_playerArrowEffectFrame;
@@ -1719,8 +1613,6 @@ static int32_t Script_ShowWorldMapArrowFrame(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 00d9ccc8 auto
-// OFFSET: 0x00543540
 static int32_t Script_ShowMiniWorldMapArrowFrame(lua_State* L) {
     CSimpleModel* frame = CGWorldMap::m_playerMiniArrowFrame;
     CSimpleModel* effect = CGWorldMap::m_playerMiniArrowEffectFrame;
@@ -1739,8 +1631,6 @@ static int32_t Script_ShowMiniWorldMapArrowFrame(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2f43a41e auto
-// OFFSET: 0x00545050
 static int32_t Script_IsZoomOutAvailable(lua_State* L) {
     bool available = true;
     int32_t dungeonMap = CGWorldMap::m_currentOrphanZone == -1 ? -1 : CGWorldMap::m_currentDungeonMap;
@@ -1761,8 +1651,6 @@ static int32_t Script_IsZoomOutAvailable(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 5a3fa27a auto
-// OFFSET: 0x00608560
 static int32_t Script_GetNumMapDebugObjects(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared push-0 stub).
@@ -1772,8 +1660,6 @@ static int32_t Script_GetNumMapDebugObjects(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 550ba9da auto
-// OFFSET: 0x008E5250
 static int32_t Script_HasDebugZoneMap(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -1782,22 +1668,16 @@ static int32_t Script_HasDebugZoneMap(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a5a6186e auto
-// OFFSET: 0x00547C10
 static int32_t Script_SetMapToCurrentZone(lua_State* L) {
     CGWorldMap::SetMapToCurrentZone(0);
     return 0;
 }
 
-// VERIFY: e8555396 auto
-// OFFSET: 0x00546290
 static int32_t Script_GetNumDungeonMapLevels(lua_State* L) {
     lua_pushnumber(L, CGWorldMap::GetNumDungeonLevels());
     return 1;
 }
 
-// VERIFY: 8ff57dd4 manual
-// OFFSET: 0x00544CA0
 static int32_t Script_GetMapInfo(lua_State* L) {
     lua_pushstring(L, CGWorldMap::GetCurrentMapName());
     int32_t height = CGWorldMap::GetCurrentMapHeight();
@@ -1817,8 +1697,6 @@ static int32_t Script_GetMapInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: b153db79 auto
-// OFFSET: 0x00545880
 static int32_t Script_GetPlayerMapPosition(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetPlayerMapPosition(\"player\")");
@@ -1838,8 +1716,6 @@ static int32_t Script_GetPlayerMapPosition(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 8bcfd2ff manual
-// OFFSET: 0x005435A0
 static int32_t Script_GetWintergraspWaitTime(lua_State* L) {
     if (!GetWorldState(3801)) {
         return 0;
@@ -1855,8 +1731,6 @@ static int32_t Script_GetWintergraspWaitTime(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 95089986 manual
-// OFFSET: 0x00545A30
 static int32_t Script_GetMapLandmarkInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetMapLandmarkInfo(index)");
@@ -1927,8 +1801,6 @@ static int32_t Script_GetMapLandmarkInfo(lua_State* L) {
     return 7;
 }
 
-// VERIFY: 7570dd98 manual
-// OFFSET: 0x00545110
 static int32_t Script_UpdateMapHighlight(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: UpdateMapHighlight(x, y)");
@@ -2140,8 +2012,6 @@ static int32_t Script_UpdateMapHighlight(lua_State* L) {
     return 8;
 }
 
-// VERIFY: 29e7c946 auto
-// OFFSET: 0x00544B90
 static int32_t Script_GetMapZones(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetMapZones(continentIndex)");
@@ -2159,8 +2029,6 @@ static int32_t Script_GetMapZones(lua_State* L) {
     return count;
 }
 
-// VERIFY: a9ab4466 manual
-// OFFSET: 0x00545C80
 static int32_t Script_GetMapOverlayInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetMapOverlayInfo(index)");
@@ -2206,8 +2074,6 @@ static int32_t Script_GetMapOverlayInfo(lua_State* L) {
     return 7;
 }
 
-// VERIFY: 2f36de9c auto
-// OFFSET: 0x005469E0
 static int32_t Script_SetMapZoom(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetMapZoom(continentIndex [,zoneIndex])");
@@ -2231,8 +2097,6 @@ static int32_t Script_SetMapZoom(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a3213393 manual
-// OFFSET: 0x00545E60
 static int32_t Script_CreateWorldMapArrowFrame(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE) {
         luaL_error(L, "Usage: CreateWorldMapArrowFrame(parent)");
@@ -2257,8 +2121,6 @@ static int32_t Script_CreateWorldMapArrowFrame(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 04ce3302 auto
-// OFFSET: 0x00545FF0
 static int32_t Script_InitWorldMapPing(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE) {
         luaL_error(L, "Usage: InitWorldMapPing(parent)");
@@ -2296,8 +2158,6 @@ static int32_t Script_InitWorldMapPing(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 17164b20 auto
-// OFFSET: 0x00543600
 static int32_t Script_CanQueueForWintergrasp(lua_State* L) {
     if (GetWorldState(4375)) {
         lua_pushnumber(L, 1.0);
@@ -2308,8 +2168,6 @@ static int32_t Script_CanQueueForWintergrasp(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ef6f67cf auto
-// OFFSET: 0x00545950
 static int32_t Script_GetCorpseMapPosition(lua_State* L) {
     C3Vector position(0.0f, 0.0f, 0.0f);
     int32_t mapID;
@@ -2323,8 +2181,6 @@ static int32_t Script_GetCorpseMapPosition(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 5b5ef994 auto
-// OFFSET: 0x005459C0
 static int32_t Script_GetDeathReleasePosition(lua_State* L) {
     C3Vector position(0.0f, 0.0f, 0.0f);
     int32_t mapID;
@@ -2337,8 +2193,6 @@ static int32_t Script_GetDeathReleasePosition(lua_State* L) {
     return 2;
 }
 
-// VERIFY: f00de7d9 manual
-// OFFSET: 0x00545F20
 static int32_t Script_CreateMiniWorldMapArrowFrame(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE) {
         luaL_error(L, "Usage: CreateMiniWorldMapArrowFrame(parent)");
@@ -2363,15 +2217,11 @@ static int32_t Script_CreateMiniWorldMapArrowFrame(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 34d0d0e9 auto
-// OFFSET: 0x00545FE0
 static int32_t Script_UpdateWorldMapArrowFrames(lua_State* L) {
     CGWorldMap::UpdateArrowFrames();
     return 0;
 }
 
-// VERIFY: ab8c4937 manual
-// OFFSET: 0x00546A90
 static int32_t Script_ZoomOut(lua_State* L) {
     int32_t parent;
 
@@ -2435,8 +2285,6 @@ static int32_t Script_ZoomOut(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f724a42d manual
-// OFFSET: 0x00546C50
 static int32_t Script_SetMapByID(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetMapByID(mapID)");
@@ -2505,8 +2353,6 @@ static int32_t Script_SetMapByID(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8c4a2255 auto
-// OFFSET: 0x00546E80
 static int32_t Script_ProcessMapClick(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: ProcessMapClick(x, y)");
@@ -2519,8 +2365,6 @@ static int32_t Script_ProcessMapClick(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2a928080 auto
-// OFFSET: 0x00546EF0
 static int32_t Script_ClickLandmark(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ClickLandmark(mapLinkID)");
@@ -2546,8 +2390,6 @@ static int32_t Script_ClickLandmark(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f361bf64 auto
-// OFFSET: 0x00547B80
 static int32_t Script_SetDungeonMapLevel(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetDungeonMapLevel(level)");
@@ -2570,8 +2412,6 @@ static int32_t Script_SetDungeonMapLevel(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5c8fe2ff auto
-// OFFSET: 0x008E5250
 static int32_t Script_GetMapDebugObjectInfo(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -2580,8 +2420,6 @@ static int32_t Script_GetMapDebugObjectInfo(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 254a479d auto
-// OFFSET: 0x008E5250
 static int32_t Script_TeleportToDebugObject(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -2590,8 +2428,6 @@ static int32_t Script_TeleportToDebugObject(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0d559bc9 auto
-// OFFSET: 0x008E5250
 static int32_t Script_GetDebugZoneMap(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -2600,7 +2436,6 @@ static int32_t Script_GetDebugZoneMap(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACCF18
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetMapContinents", &Script_GetMapContinents },
     { "GetMapZones", &Script_GetMapZones },
@@ -2645,16 +2480,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
 };
 
 
-// VERIFY: 9f60c73b auto
-// OFFSET: 0x00543650
 void WorldMapRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 554803ad auto
-// OFFSET: 0x00543680
 void WorldMapUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

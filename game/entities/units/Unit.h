@@ -29,9 +29,9 @@ class CGUnit {
     }
     static float __stdcall GetPowerRegenBase(POWER_TYPE powerType, uint8_t inCombat);
 
-    /* 0000 */ CGUnitData* m_unit;
-    /* 0004 */ void* m_unitMirror;
-    /* 0008 */ CMovement_C* m_movement;
+    CGUnitData* m_unit;
+    void* m_unitMirror;
+    CMovement_C* m_movement;
 
     C3Vector GetVelocity() const;
 
@@ -179,98 +179,94 @@ class CGUnitData {
     };
 
 
-    /* 0000 */ WOWGUID unitFieldCharm;
-    /* 0008 */ WOWGUID unitFieldSummon;
-    /* 0010 */ WOWGUID unitFieldCritter;
-    /* 0018 */ WOWGUID unitFieldCharmedby;
-    /* 0020 */ WOWGUID unitFieldSummonedby;
-    /* 0028 */ WOWGUID unitFieldCreatedby;
-    /* 0030 */ WOWGUID unitFieldTarget;
-    /* 0038 */ WOWGUID unitFieldChannelObject;
-    /* 0040 */ uint32_t unitChannelSpell;
-    /* 0044 */ uint8_t raceID;       // UNIT_FIELD_BYTES_0 byte 0: CHARACTER_RACE / ChrRacesRec ID.
-    /* 0045 */ uint8_t classId;      // UNIT_FIELD_BYTES_0 byte 1: CHARACTER_CLASS / ChrClassesRec ID.
-    /* 0046 */ uint8_t sex;          // UNIT_FIELD_BYTES_0 byte 2: UNIT_SEX.
-    /* 0047 */ uint8_t displayPower; // UNIT_FIELD_BYTES_0 byte 3: POWER_TYPE.
-    /* 0048 */ int32_t unitFieldHealth;
-    /* 004C */ uint32_t unitFieldPower [POWER_TYPE::NUM_POWER_TYPES];
-    /* 0068 */ uint32_t unitFieldMaxhealth;
-    /* 006C */ uint32_t unitFieldMaxpower [POWER_TYPE::NUM_POWER_TYPES];
-    /* 0088 */ float unitFieldPowerRegenFlatModifier [POWER_TYPE::NUM_POWER_TYPES];
-    /* 00A4 */ float unitFieldPowerRegenInterruptedFlatModifier [POWER_TYPE::NUM_POWER_TYPES];
-    /* 00C0 */ uint32_t unitFieldLevel;
-    /* 00C4 */ uint32_t unitFieldFactiontemplate;
-    /* 00C8 */ uint32_t unitVirtualItemSlotId [NUM_VIRTUAL_MONSTER_SLOTS];
-    /* 00D4 */ UNIT_FLAGS unitFieldFlags;
-    /* 00D8 */ UNIT_FLAGS2 unitFieldFlags2;
-    /* 00DC */ uint32_t unitFieldAurastate;
-    /* 00E0 */ uint32_t unitFieldBaseattacktime [2];
-    /* 00E8 */ uint32_t unitFieldRangedattacktime;
-    /* 00EC */ float unitFieldBoundingradius;
-    /* 00F0 */ float unitFieldCombatreach;
-    /* 00F4 */ uint32_t unitFieldDisplayid;
-    /* 00F8 */ uint32_t unitFieldNativedisplayid;
-    /* 00FC */ uint32_t unitFieldMountdisplayid;
-    /* 0100 */ float unitFieldMindamage;
-    /* 0104 */ float unitFieldMaxdamage;
-    /* 0108 */ float unitFieldMinoffhanddamage;
-    /* 010C */ float unitFieldMaxoffhanddamage;
-    /* 0110 */ uint8_t standState;        // UNIT_FIELD_BYTES_1 byte 0: UNITSTANDSTATE.
-    /* 0111 */ uint8_t unitBytes1Unknown; // UNIT_FIELD_BYTES_1 byte 1: Trinity PET_TALENTS label; no target consumer established.
-    /* 0112 */ uint8_t visFlags;          // UNIT_FIELD_BYTES_1 byte 2: UNIT_VIS_FLAGS.
-    /* 0113 */ uint8_t animTier;          // UNIT_FIELD_BYTES_1 byte 3: ANIMATION_TIER.
-    /* 0114 */ uint32_t unitFieldPetnumber;
-    /* 0118 */ uint32_t unitFieldPetNameTimestamp;
-    /* 011C */ uint32_t unitFieldPetexperience;
-    /* 0120 */ uint32_t unitFieldPetnextlevelexp;
-    /* 0124 */ uint32_t unitDynamicFlags; // UNIT_DYNAMIC_FLAGS; raw mirror word.
-    /* 0128 */ float unitModCastSpeed;
-    /* 012C */ uint32_t unitCreatedBySpell;
-    /* 0130 */ uint32_t unitNpcFlags; // UNIT_NPC_FLAGS; raw mirror word.
-    /* 0134 */ uint32_t unitNpcEmotestate;
-    /* 0138 */ int32_t unitFieldStat [UNIT_STAT::NUM_UNIT_STATS];
-    /* 014C */ int32_t unitFieldPosstat [UNIT_STAT::NUM_UNIT_STATS];
-    /* 0160 */ int32_t unitFieldNegstat [UNIT_STAT::NUM_UNIT_STATS];
-    /* 0174 */ int32_t unitFieldResistances [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
-    /* 0190 */ int32_t unitFieldResistancebuffmodspositive [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
-    /* 01AC */ int32_t unitFieldResistancebuffmodsnegative [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
-    /* 01C8 */ uint32_t unitFieldBaseMana;
-    /* 01CC */ uint32_t unitFieldBaseHealth;
-    /* 01D0 */ uint8_t sheatheState;   // UNIT_FIELD_BYTES_2 byte 0: WEAPONMODE.
-    /* 01D1 */ uint8_t pvpFlags;       // UNIT_FIELD_BYTES_2 byte 1: UNIT_PVP_FLAGS.
-    /* 01D2 */ uint8_t petFlags;       // UNIT_FIELD_BYTES_2 byte 2: UNIT_PET_FLAGS.
-    /* 01D3 */ uint8_t shapeshiftForm; // UNIT_FIELD_BYTES_2 byte 3: SpellShapeshiftFormRec ID; zero means no form.
-    /* 01D4 */ int32_t unitFieldAttackPower;
-    /* 01D8 */ int16_t unitFieldAttackPowerMods [2];
-    /* 01DC */ float unitFieldAttackPowerMultiplier;
-    /* 01E0 */ int32_t unitFieldRangedAttackPower;
-    /* 01E4 */ int16_t unitFieldRangedAttackPowerMods [2];
-    /* 01E8 */ float unitFieldRangedAttackPowerMultiplier;
-    /* 01EC */ float unitFieldMinrangeddamage;
-    /* 01F0 */ float unitFieldMaxrangeddamage;
-    /* 01F4 */ int32_t unitFieldPowerCostModifier [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
-    /* 0210 */ float unitFieldPowerCostMultiplier [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
-    /* 022C */ float unitFieldMaxhealthmodifier;
-    /* 0230 */ float unitFieldHoverheight;
-    /* 0234 */ uint32_t unitFieldPadding;
+    WOWGUID unitFieldCharm;
+    WOWGUID unitFieldSummon;
+    WOWGUID unitFieldCritter;
+    WOWGUID unitFieldCharmedby;
+    WOWGUID unitFieldSummonedby;
+    WOWGUID unitFieldCreatedby;
+    WOWGUID unitFieldTarget;
+    WOWGUID unitFieldChannelObject;
+    uint32_t unitChannelSpell;
+    uint8_t raceID;       // UNIT_FIELD_BYTES_0 byte 0: CHARACTER_RACE / ChrRacesRec ID.
+    uint8_t classId;      // UNIT_FIELD_BYTES_0 byte 1: CHARACTER_CLASS / ChrClassesRec ID.
+    uint8_t sex;          // UNIT_FIELD_BYTES_0 byte 2: UNIT_SEX.
+    uint8_t displayPower; // UNIT_FIELD_BYTES_0 byte 3: POWER_TYPE.
+    int32_t unitFieldHealth;
+    uint32_t unitFieldPower [POWER_TYPE::NUM_POWER_TYPES];
+    uint32_t unitFieldMaxhealth;
+    uint32_t unitFieldMaxpower [POWER_TYPE::NUM_POWER_TYPES];
+    float unitFieldPowerRegenFlatModifier [POWER_TYPE::NUM_POWER_TYPES];
+    float unitFieldPowerRegenInterruptedFlatModifier [POWER_TYPE::NUM_POWER_TYPES];
+    uint32_t unitFieldLevel;
+    uint32_t unitFieldFactiontemplate;
+    uint32_t unitVirtualItemSlotId [NUM_VIRTUAL_MONSTER_SLOTS];
+    UNIT_FLAGS unitFieldFlags;
+    UNIT_FLAGS2 unitFieldFlags2;
+    uint32_t unitFieldAurastate;
+    uint32_t unitFieldBaseattacktime [2];
+    uint32_t unitFieldRangedattacktime;
+    float unitFieldBoundingradius;
+    float unitFieldCombatreach;
+    uint32_t unitFieldDisplayid;
+    uint32_t unitFieldNativedisplayid;
+    uint32_t unitFieldMountdisplayid;
+    float unitFieldMindamage;
+    float unitFieldMaxdamage;
+    float unitFieldMinoffhanddamage;
+    float unitFieldMaxoffhanddamage;
+    uint8_t standState;        // UNIT_FIELD_BYTES_1 byte 0: UNITSTANDSTATE.
+    uint8_t unitBytes1Unknown; // UNIT_FIELD_BYTES_1 byte 1: Trinity PET_TALENTS label; no target consumer established.
+    uint8_t visFlags;          // UNIT_FIELD_BYTES_1 byte 2: UNIT_VIS_FLAGS.
+    uint8_t animTier;          // UNIT_FIELD_BYTES_1 byte 3: ANIMATION_TIER.
+    uint32_t unitFieldPetnumber;
+    uint32_t unitFieldPetNameTimestamp;
+    uint32_t unitFieldPetexperience;
+    uint32_t unitFieldPetnextlevelexp;
+    uint32_t unitDynamicFlags; // UNIT_DYNAMIC_FLAGS; raw mirror word.
+    float unitModCastSpeed;
+    uint32_t unitCreatedBySpell;
+    uint32_t unitNpcFlags; // UNIT_NPC_FLAGS; raw mirror word.
+    uint32_t unitNpcEmotestate;
+    int32_t unitFieldStat [UNIT_STAT::NUM_UNIT_STATS];
+    int32_t unitFieldPosstat [UNIT_STAT::NUM_UNIT_STATS];
+    int32_t unitFieldNegstat [UNIT_STAT::NUM_UNIT_STATS];
+    int32_t unitFieldResistances [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
+    int32_t unitFieldResistancebuffmodspositive [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
+    int32_t unitFieldResistancebuffmodsnegative [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
+    uint32_t unitFieldBaseMana;
+    uint32_t unitFieldBaseHealth;
+    uint8_t sheatheState;   // UNIT_FIELD_BYTES_2 byte 0: WEAPONMODE.
+    uint8_t pvpFlags;       // UNIT_FIELD_BYTES_2 byte 1: UNIT_PVP_FLAGS.
+    uint8_t petFlags;       // UNIT_FIELD_BYTES_2 byte 2: UNIT_PET_FLAGS.
+    uint8_t shapeshiftForm; // UNIT_FIELD_BYTES_2 byte 3: SpellShapeshiftFormRec ID; zero means no form.
+    int32_t unitFieldAttackPower;
+    int16_t unitFieldAttackPowerMods [2];
+    float unitFieldAttackPowerMultiplier;
+    int32_t unitFieldRangedAttackPower;
+    int16_t unitFieldRangedAttackPowerMods [2];
+    float unitFieldRangedAttackPowerMultiplier;
+    float unitFieldMinrangeddamage;
+    float unitFieldMaxrangeddamage;
+    int32_t unitFieldPowerCostModifier [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
+    float unitFieldPowerCostMultiplier [SPELL_SCHOOL::NUM_SPELL_SCHOOLS];
+    float unitFieldMaxhealthmodifier;
+    float unitFieldHoverheight;
+    uint32_t unitFieldPadding;
 };
 
-// INLINED
 inline uint32_t CGUnit::GetDataSize() {
     return sizeof(CGObjectData) + sizeof(CGUnitData);
 }
 
-// INLINED
 inline BOOL CGUnit::IsSplineMover() const {
     return this->IsOnSpline();
 }
 
-// INLINED
 inline bool CGUnit::IsStunned() const {
     return (this->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) != 0;
 }
 
-// INLINED
 inline uint32_t CGUnit::GetMaxHealth() const {
     return this->m_unit->unitFieldMaxhealth;
 }

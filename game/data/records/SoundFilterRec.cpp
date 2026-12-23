@@ -7,8 +7,6 @@ SoundFilterRec::SoundFilterRec() {
 SoundFilterRec::~SoundFilterRec() {
 }
 
-// VERIFY: 2f1584ef auto
-// OFFSET: 0x008BD7E0
 const char* SoundFilterRec::GetFilename() {
     return "DBFilesClient\\SoundFilter.dbc";
 }

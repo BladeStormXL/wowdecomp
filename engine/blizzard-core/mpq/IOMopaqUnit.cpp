@@ -17,8 +17,6 @@ extern "C" {
 }
 #include "third-party/zlib/zlib.h"
 
-// VERIFY: ca82d7d9 manual
-// OFFSET: 0x00431DB0
 IOMopaqUnit::IOMopaqUnit(System_SFile::ARCHIVEREC* archive, const char* name, bool ownsMemory, IOUnit* next) : IOUnitWithIdentifier<'mpq '>(next, ownsMemory), m_position(0), m_archive(archive), m_name((name ? static_cast<uint32_t>(strlen(name)) : 0) + 1) {
     Blizzard::String::Copy(this->m_name.m_data, name, this->m_name.m_count);
 
@@ -27,13 +25,9 @@ IOMopaqUnit::IOMopaqUnit(System_SFile::ARCHIVEREC* archive, const char* name, bo
     }
 }
 
-// VERIFY: 8c3b48ab auto
-// OFFSET: 0x00435340
 IOMopaqUnit::~IOMopaqUnit() {
 }
 
-// VERIFY: 915c8823 auto
-// OFFSET: 0x00454060
 bool IOMopaqUnit::Close() {
     if (this->m_archive) {
         this->m_archive->RemoveInternalArchiveRef();
@@ -50,15 +44,11 @@ const char* IOMopaqUnit::GetName() {
     return this->m_name.m_data;
 }
 
-// VERIFY: 48195ff4 manual
-// OFFSET: 0x00437640
 IOMpqArchiveUnit::IOMpqArchiveUnit(System_SFile::ARCHIVEREC* archive, const char* name, uint32_t blockIndex, bool ownsMemory, IOUnit* next) : IOMopaqUnit(archive, name, ownsMemory, next) {
     this->m_blockIndex = blockIndex;
     this->m_blockEntry = archive->GetBlockEntry(blockIndex);
 }
 
-// VERIFY: 8184d4ce auto
-// OFFSET: 0x00431EB0
 bool IOMpqArchiveUnit::GetFileSize(int64_t* size) {
     *size = this->m_blockEntry.m_fileSize;
     return true;
@@ -68,70 +58,48 @@ bool IOMpqArchiveUnit::SetFileSize(int64_t size) {
     return false;
 }
 
-// VERIFY: 6f089668 auto
-// OFFSET: 0x00432010
 IOMpqArchiveUnit::~IOMpqArchiveUnit() {
 }
 
-// VERIFY: 31dccac3 manual
-// OFFSET: 0x00431EF0
 const char* IOMpqArchiveUnit::GetPath() {
     return this->GetName();
 }
 
-// VERIFY: 0c8748b4 auto
-// OFFSET: 0x00431ED0
 bool IOMpqArchiveUnit::GetCompressedSize(int64_t* size) {
     *size = this->m_blockEntry.m_compressedSize;
     return true;
 }
 
-// VERIFY: 3f0e5717 auto
-// OFFSET: 0x00431F00
 IOUnit* IOMpqArchiveUnit::GetBaseUnit() {
     return this->m_archive->file;
 }
 
-// VERIFY: 1be0c5bf auto
-// OFFSET: 0x00431F10
 int64_t IOMpqArchiveUnit::GetOffset() {
     return this->m_blockEntry.m_offset;
 }
 
-// VERIFY: e6452137 auto
-// OFFSET: 0x00431F20
 uint64_t IOMpqArchiveUnit::GetFileTime() {
     return this->m_blockEntry.m_fileTime;
 }
 
-// VERIFY: fa7d866e auto
-// OFFSET: 0x00431F30
 uint32_t IOMpqArchiveUnit::GetCrc() {
     return this->m_blockEntry.m_crc;
 }
 
-// VERIFY: 5faa24df auto
-// OFFSET: 0x00431F60
 uint32_t IOMpqArchiveUnit::GetFlags() {
     return this->m_blockEntry.m_flags;
 }
 
-// VERIFY: 22f28fcc auto
-// OFFSET: 0x00431FA0
 bool IOMpqArchiveUnit::MarkDeleted() {
     this->m_blockEntry.m_flags |= System_SFile::MPQ_FILE_DELETE_MARKER;
     this->m_archive->SetBlockEntry(this->m_blockIndex, this->m_blockEntry);
     return true;
 }
 
-// VERIFY: f5430f38 auto
-// OFFSET: 0x00431F70
 bool IOMpqArchiveUnit::IsEncrypted() {
     return (this->m_blockEntry.m_flags & System_SFile::MPQ_FILE_ENCRYPTION_MASK) != 0;
 }
 
-// VERIFY: 41863b5d manual
-// OFFSET: 0x004396E0
 IOMpqArchiveReadUnit* IOMpqArchiveReadUnit::Create(IOUnitContainer* container, System_SFile::ARCHIVEREC* archive, const char* name, uint32_t blockIndex, IOUnit* next) {
     if (!next) {
         return nullptr;
@@ -147,18 +115,13 @@ IOMpqArchiveReadUnit* IOMpqArchiveReadUnit::Create(IOUnitContainer* container, S
     return new (memory) IOMpqArchiveReadUnit(archive, name, blockIndex, ownsMemory, next);
 }
 
-// INLINED
 IOMpqArchiveReadUnit::IOMpqArchiveReadUnit(System_SFile::ARCHIVEREC* archive, const char* name, uint32_t blockIndex, bool ownsMemory, IOUnit* next) : IOMpqArchiveUnit(archive, name, blockIndex, ownsMemory, next) {
 }
 
-// VERIFY: f8df25f8 auto
-// OFFSET: 0x00426880
 bool IOMpqArchiveReadUnit::Write(const void* buffer, int64_t offset, uint32_t count) {
     return false;
 }
 
-// VERIFY: 6194de2c manual
-// OFFSET: 0x00435380
 IOMpqDiskUnit* IOMpqDiskUnit::Create(IOUnitContainer* container, System_SFile::ARCHIVEREC* archive, const char* name, const char* path, IOUnit* next) {
     if (!next) {
         return nullptr;
@@ -174,19 +137,13 @@ IOMpqDiskUnit* IOMpqDiskUnit::Create(IOUnitContainer* container, System_SFile::A
     return new (memory) IOMpqDiskUnit(archive, name, path, ownsMemory, next);
 }
 
-// VERIFY: 27a64d53 manual
-// OFFSET: 0x00432050
 IOMpqDiskUnit::IOMpqDiskUnit(System_SFile::ARCHIVEREC* archive, const char* name, const char* path, bool ownsMemory, IOUnit* next) : IOMopaqUnit(archive, name, ownsMemory, next), m_path((path ? static_cast<uint32_t>(strlen(path)) : 0) + 1) {
     Blizzard::String::Copy(this->m_path.m_data, path, this->m_path.m_count);
 }
 
-// VERIFY: 3682befb auto
-// OFFSET: 0x00432140
 IOMpqDiskUnit::~IOMpqDiskUnit() {
 }
 
-// VERIFY: deabac3d auto
-// OFFSET: 0x00432130
 const char* IOMpqDiskUnit::GetPath() {
     return this->m_path.m_data;
 }
@@ -223,8 +180,6 @@ bool IOMpqDiskUnit::IsEncrypted() {
     return false;
 }
 
-// VERIFY: 36098579 manual
-// OFFSET: 0x004351E0
 IOUnit* IOMopaqSectorReadUnit::Create(IOUnitContainer* container, uint32_t fileSize, uint32_t compressedSize, uint32_t sectorSize, uint32_t flags, uint32_t key, IOUnit* next) {
     if (!next) {
         return nullptr;
@@ -246,8 +201,6 @@ IOUnit* IOMopaqSectorReadUnit::Create(IOUnitContainer* container, uint32_t fileS
     return new (memory) IOMopaqSectorReadUnit(fileSize, compressedSize, sectorCount, sectorSize, flags, key, ownsMemory, next);
 }
 
-// VERIFY: cd8765a0 manual
-// OFFSET: 0x00435290
 IOUnit* IOMopaqSectorReadUnit::CreateSingle(IOUnitContainer* container, uint32_t fileSize, uint32_t compressedSize, uint32_t flags, uint32_t key, IOUnit* next) {
     if (!next) {
         return nullptr;
@@ -267,8 +220,6 @@ IOUnit* IOMopaqSectorReadUnit::CreateSingle(IOUnitContainer* container, uint32_t
     return new (memory) IOMopaqSectorReadUnit(fileSize, compressedSize, flags, key, ownsMemory, next);
 }
 
-// VERIFY: a2649e4d manual
-// OFFSET: 0x00459B90
 bool IOMopaqSectorReadUnit::DecompressBlocks(IOMopaqSectorReadUnit* unit, uint32_t offset, uint32_t size, uint8_t* source, uint32_t first, uint32_t count, uint8_t* dest) {
     uint32_t sector = first;
     bool hasChecksums = unit->m_checksums.m_count != 0;
@@ -335,8 +286,6 @@ bool IOMopaqSectorReadUnit::DecompressBlocks(IOMopaqSectorReadUnit* unit, uint32
     }
 }
 
-// VERIFY: 6ceb9959 auto
-// OFFSET: 0x0045D860
 void IOMopaqSectorReadUnit::DecompressSectors(void* param) {
     SectorJob* job = static_cast<SectorJob*>(param);
     uint32_t sector = job->m_first;
@@ -380,8 +329,6 @@ void IOMopaqSectorReadUnit::DecompressSectors(void* param) {
     job->m_success = true;
 }
 
-// VERIFY: 2652cd24 auto
-// OFFSET: 0x004342F0
 void IOMopaqSectorReadUnit::ReadSectors(SectorJob* job) {
     uint32_t sector = job->m_first;
     uint8_t* scratch = job->m_scratch;
@@ -424,8 +371,6 @@ void IOMopaqSectorReadUnit::ReadSectors(SectorJob* job) {
     job->m_success = true;
 }
 
-// VERIFY: 26ab9193 manual
-// OFFSET: 0x0042BAC0
 bool IOMopaqSectorReadUnit::VerifyBlocks(IOMopaqSectorReadUnit* unit, uint32_t offset, uint32_t size, uint8_t* source, uint32_t first, uint32_t count, uint8_t* dest) {
     bool hasChecksums = unit->m_checksums.m_count != 0;
 
@@ -470,8 +415,6 @@ bool IOMopaqSectorReadUnit::VerifyBlocks(IOMopaqSectorReadUnit* unit, uint32_t o
     }
 }
 
-// VERIFY: 7713b1e2 manual
-// OFFSET: 0x00430EB0
 IOMopaqSectorReadUnit::IOMopaqSectorReadUnit(uint32_t fileSize, uint32_t compressedSize, uint32_t sectorCount, uint32_t sectorSize, uint32_t flags, uint32_t key, bool ownsMemory, IOUnit* next) : IOUnitWithIdentifier<'mpqR'>(next, ownsMemory), m_sectorOffsets(sectorCount + 2), m_checksums(0) {
     this->m_key = key;
     this->m_flags = flags;
@@ -487,8 +430,6 @@ IOMopaqSectorReadUnit::IOMopaqSectorReadUnit(uint32_t fileSize, uint32_t compres
     this->m_sectorOffsets.m_data[1] = compressedSize;
 }
 
-// VERIFY: faed398b manual
-// OFFSET: 0x00430FD0
 IOMopaqSectorReadUnit::IOMopaqSectorReadUnit(uint32_t fileSize, uint32_t compressedSize, uint32_t flags, uint32_t key, bool ownsMemory, IOUnit* next) : IOUnitWithIdentifier<'mpqR'>(next, ownsMemory), m_sectorOffsets(3), m_checksums(0) {
     this->m_sectorSize = fileSize;
     this->m_lastSectorSize = fileSize;
@@ -499,8 +440,6 @@ IOMopaqSectorReadUnit::IOMopaqSectorReadUnit(uint32_t fileSize, uint32_t compres
     this->m_sectorOffsets.m_data[1] = compressedSize;
 }
 
-// VERIFY: 04968570 manual
-// OFFSET: 0x0045D900
 bool IOMopaqSectorReadUnit::Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead) {
     if (!count) {
         return true;
@@ -627,8 +566,6 @@ bool IOMopaqSectorReadUnit::Flush() {
     return true;
 }
 
-// VERIFY: 630ff2f3 auto
-// OFFSET: 0x00426890
 bool IOMopaqSectorReadUnit::GetFileSize(int64_t* size) {
     *size = this->m_fileSize;
     return true;
@@ -638,8 +575,6 @@ bool IOMopaqSectorReadUnit::SetFileSize(int64_t size) {
     return false;
 }
 
-// VERIFY: 47664f0f auto
-// OFFSET: 0x00430F80
 IOMopaqSectorReadUnit::~IOMopaqSectorReadUnit() {
 }
 
@@ -647,8 +582,6 @@ bool IOMopaqSectorReadUnit::Close() {
     return true;
 }
 
-// VERIFY: a824d722 manual
-// OFFSET: 0x0042FB60
 uint32_t IOMopaqSectorReadUnit::CountCompressed(uint32_t first, uint32_t end) {
     uint32_t* offsets = this->m_sectorOffsets.m_data;
     uint32_t previous = offsets[first];
@@ -673,8 +606,6 @@ uint32_t IOMopaqSectorReadUnit::CountCompressed(uint32_t first, uint32_t end) {
     return sector - first;
 }
 
-// VERIFY: fc6c70df manual
-// OFFSET: 0x0042FC60
 uint32_t IOMopaqSectorReadUnit::CountUncompressed(uint32_t first, uint32_t end) {
     uint32_t* offsets = this->m_sectorOffsets.m_data;
     uint32_t previous = offsets[first];
@@ -699,8 +630,6 @@ uint32_t IOMopaqSectorReadUnit::CountUncompressed(uint32_t first, uint32_t end) 
     return sector - first;
 }
 
-// VERIFY: 15ce3f88 manual
-// OFFSET: 0x0045B4E0
 bool IOMopaqSectorReadUnit::DecompressRun(uint32_t first, uint32_t count, uint8_t** dest, uint8_t** scratch, uint32_t* scratchLeft) {
     uint32_t start = this->m_sectorOffsets.m_data[first];
     uint32_t size = this->m_sectorOffsets.m_data[first + count] - start;
@@ -726,8 +655,6 @@ bool IOMopaqSectorReadUnit::DecompressRun(uint32_t first, uint32_t count, uint8_
     return true;
 }
 
-// VERIFY: d7e23bc5 manual
-// OFFSET: 0x00459A00
 bool IOMopaqSectorReadUnit::LoadSectorTable() {
     uint32_t entries = this->m_sectorOffsets.m_count - 1;
     uint32_t tableSize = entries * 4;
@@ -784,8 +711,6 @@ bool IOMopaqSectorReadUnit::LoadSectorTable() {
     return true;
 }
 
-// VERIFY: 78cbfb13 manual
-// OFFSET: 0x0042FBC0
 bool IOMopaqSectorReadUnit::ReadRun(uint32_t first, uint32_t count, uint8_t** dest, uint8_t** scratch, uint32_t* scratchLeft) {
     uint32_t start = this->m_sectorOffsets.m_data[first];
     uint32_t size = this->m_sectorOffsets.m_data[first + count] - start;
@@ -811,8 +736,6 @@ bool IOMopaqSectorReadUnit::ReadRun(uint32_t first, uint32_t count, uint8_t** de
     return true;
 }
 
-// VERIFY: ce01556e manual
-// OFFSET: 0x0042FCC0
 bool IOMopaqSectorReadUnit::VerifyRun(uint32_t first, uint32_t count, uint8_t** dest, uint8_t** scratch, uint32_t* scratchLeft) {
     uint32_t start = this->m_sectorOffsets.m_data[first];
     uint32_t size = this->m_sectorOffsets.m_data[first + count] - start;
@@ -838,8 +761,6 @@ bool IOMopaqSectorReadUnit::VerifyRun(uint32_t first, uint32_t count, uint8_t** 
     return true;
 }
 
-// VERIFY: 41bc2f9a manual
-// OFFSET: 0x004397B0
 IOMpqArchiveWriteUnit* IOMpqArchiveWriteUnit::Create(IOUnitContainer* container, System_SFile::ARCHIVEREC* archive, const char* name, uint32_t blockIndex, IOUnit* next) {
     if (!next) {
         return nullptr;
@@ -855,7 +776,6 @@ IOMpqArchiveWriteUnit* IOMpqArchiveWriteUnit::Create(IOUnitContainer* container,
     return new (memory) IOMpqArchiveWriteUnit(archive, name, blockIndex, ownsMemory, next);
 }
 
-// INLINED
 IOMpqArchiveWriteUnit::IOMpqArchiveWriteUnit(System_SFile::ARCHIVEREC* archive, const char* name, uint32_t blockIndex, bool ownsMemory, IOUnit* next) : IOMpqArchiveUnit(archive, name, blockIndex, ownsMemory, next) {
 }
 
@@ -863,14 +783,10 @@ bool IOMpqArchiveWriteUnit::Read(void* buffer, int64_t offset, uint32_t count, u
     return false;
 }
 
-// VERIFY: b7df5c48 manual
-// OFFSET: 0x004268B0
 void IOMopaqSectorWriteUnit::SetContext(void* context) {
     this->m_context = context;
 }
 
-// VERIFY: f1455b0b manual
-// OFFSET: 0x0042BB70
 bool IOMopaqSectorWriteUnit::GetFileSize(int64_t* size) {
     *size = std::min(this->m_sectorSize * this->m_sectorIndex, this->m_fileSize);
     return true;
@@ -888,8 +804,6 @@ bool IOMopaqSectorWriteUnit::Close() {
     return true;
 }
 
-// VERIFY: 00b11648 manual
-// OFFSET: 0x00443AC0
 IOMopaqSectorWriteUnit::IOMopaqSectorWriteUnit(const std::vector<Blizzard::Mopaq::CompressionAlgorithm>& compression, uint32_t fileSize, uint32_t sectorCount, uint32_t sectorSize, Callback callback, IOMopaqSectorWriteUnit** self, bool ownsMemory, IOUnit* next) : IOUnitWithIdentifier<'mpqW'>(next, ownsMemory), m_checksums(sectorCount), m_sectorOffsets(sectorCount + 2), m_compression(compression) {
     this->m_fileSize = fileSize;
     this->m_hasChecksums = false;
@@ -903,13 +817,9 @@ IOMopaqSectorWriteUnit::IOMopaqSectorWriteUnit(const std::vector<Blizzard::Mopaq
     memset(this->m_checksums.m_data, 0, 4 * sectorCount);
 }
 
-// VERIFY: 8623bfd7 manual
-// OFFSET: [0x00443BF0, 0x00443C60]
 IOMopaqSectorWriteUnit::~IOMopaqSectorWriteUnit() {
 }
 
-// VERIFY: 53dd2286 manual
-// OFFSET: 0x00443C90
 IOMopaqSectorWriteUnit::IOMopaqSectorWriteUnit(const std::vector<Blizzard::Mopaq::CompressionAlgorithm>& compression, uint32_t fileSize, Callback callback, IOMopaqSectorWriteUnit** self, bool ownsMemory, IOUnit* next) : IOUnitWithIdentifier<'mpqW'>(next, ownsMemory), m_checksums(0), m_sectorOffsets(0), m_compression(compression) {
     this->m_fileSize = fileSize;
     this->m_hasChecksums = false;
@@ -920,8 +830,6 @@ IOMopaqSectorWriteUnit::IOMopaqSectorWriteUnit(const std::vector<Blizzard::Mopaq
     *self = this;
 }
 
-// VERIFY: c03708dd manual
-// OFFSET: 0x004460D0
 IOUnit* IOMopaqSectorWriteUnit::Create(IOUnitContainer* container, const std::vector<Blizzard::Mopaq::CompressionAlgorithm>& compression, uint32_t fileSize, uint32_t sectorSize, Callback callback, IOMopaqSectorWriteUnit** self, IOUnit* next) {
     if (!next || !fileSize) {
         return next;
@@ -937,8 +845,6 @@ IOUnit* IOMopaqSectorWriteUnit::Create(IOUnitContainer* container, const std::ve
     return new (memory) IOMopaqSectorWriteUnit(compression, fileSize, (fileSize + sectorSize - 1) / sectorSize, sectorSize, callback, self, ownsMemory, next);
 }
 
-// VERIFY: 68f18f45 manual
-// OFFSET: 0x00446180
 IOUnit* IOMopaqSectorWriteUnit::CreateSingle(IOUnitContainer* container, const std::vector<Blizzard::Mopaq::CompressionAlgorithm>& compression, uint32_t fileSize, Callback callback, IOMopaqSectorWriteUnit** self, IOUnit* next) {
     if (!next) {
         return nullptr;
@@ -958,8 +864,6 @@ IOUnit* IOMopaqSectorWriteUnit::CreateSingle(IOUnitContainer* container, const s
     return new (memory) IOMopaqSectorWriteUnit(compression, fileSize, callback, self, ownsMemory, next);
 }
 
-// VERIFY: 1a1255b6 manual
-// OFFSET: 0x00459CE0
 void IOMopaqSectorWriteUnit::CompressBlock(void* param) {
     CompressJob* job = static_cast<CompressJob*>(param);
     IOMopaqSectorWriteUnit* unit = job->m_unit;
@@ -1009,8 +913,6 @@ void IOMopaqSectorWriteUnit::CompressBlock(void* param) {
     job->m_success = true;
 }
 
-// VERIFY: 46c75536 manual
-// OFFSET: 0x00459E10
 bool IOMopaqSectorWriteUnit::Write(const void* buffer, int64_t offset, uint32_t count) {
     if (!count) {
         return true;

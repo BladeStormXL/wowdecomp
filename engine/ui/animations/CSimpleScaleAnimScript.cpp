@@ -8,8 +8,6 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// VERIFY: 9d6eda69 auto
-// OFFSET: 0x004A6500
 static int32_t Script_SetOrigin(lua_State* L) {
     CSimpleScaleAnim* anim = static_cast<CSimpleScaleAnim*>(FrameScript_GetObjectThis(L, CSimpleScaleAnim::GetObjectType()));
 
@@ -29,8 +27,6 @@ static int32_t Script_SetOrigin(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f0a3017f manual
-// OFFSET: 0x004A65D0
 static int32_t Script_GetOrigin(lua_State* L) {
     CSimpleScaleAnim* anim = static_cast<CSimpleScaleAnim*>(FrameScript_GetObjectThis(L, CSimpleScaleAnim::GetObjectType()));
 
@@ -43,8 +39,6 @@ static int32_t Script_GetOrigin(lua_State* L) {
     return 3;
 }
 
-// VERIFY: dbbc51ea auto
-// OFFSET: 0x004A6650
 static int32_t Script_SetScale(lua_State* L) {
     CSimpleScaleAnim* anim = static_cast<CSimpleScaleAnim*>(FrameScript_GetObjectThis(L, CSimpleScaleAnim::GetObjectType()));
 
@@ -62,8 +56,6 @@ static int32_t Script_SetScale(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e7070fbc manual
-// OFFSET: 0x004A6700
 static int32_t Script_GetScale(lua_State* L) {
     CSimpleScaleAnim* anim = static_cast<CSimpleScaleAnim*>(FrameScript_GetObjectThis(L, CSimpleScaleAnim::GetObjectType()));
 
@@ -75,20 +67,15 @@ static int32_t Script_GetScale(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 044ce984 auto
-// OFFSET: 0x004A6770
 void CSimpleScaleAnim::CreateScriptMetaTable() {
     CSimpleScaleAnim::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleScaleAnim::RegisterScriptMethods);
 }
 
-// VERIFY: 1acf695f auto
-// OFFSET: 0x004A4D70
 void CSimpleScaleAnim::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimpleScaleAnim::s_metatable);
     CSimpleScaleAnim::s_metatable = LUA_NOREF;
 }
 
-// STATIC: 0x00AC1A24
 static FrameScript_Method s_ScriptMethods[] = {
     { "SetOrigin", &Script_SetOrigin },
     { "GetOrigin", &Script_GetOrigin },
@@ -96,8 +83,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "GetScale", &Script_GetScale },
 };
 
-// VERIFY: 16733ad2 manual
-// OFFSET: 0x004A4D40
 void CSimpleScaleAnim::RegisterScriptMethods(lua_State* L) {
     CSimpleAnim::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

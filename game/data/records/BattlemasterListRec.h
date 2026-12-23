@@ -18,15 +18,15 @@ enum BATTLEMASTER_LIST_ID : int32_t {
 
 class BattlemasterListRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_mapID [NUM_BATTLEMASTER_LIST_MAPS];
-    /* 0024 */ int32_t m_instanceType;
-    /* 0028 */ int32_t m_groupsAllowed;
-    /* 002C */ const char* m_name;
-    /* 0030 */ int32_t m_maxGroupSize;
-    /* 0034 */ int32_t m_holidayWorldState;
-    /* 0038 */ int32_t m_minLevel;
-    /* 003C */ int32_t m_maxLevel;
+    int32_t m_id;
+    int32_t m_mapID [NUM_BATTLEMASTER_LIST_MAPS];
+    int32_t m_instanceType;
+    int32_t m_groupsAllowed;
+    const char* m_name;
+    int32_t m_maxGroupSize;
+    int32_t m_holidayWorldState;
+    int32_t m_minLevel;
+    int32_t m_maxLevel;
 
     BattlemasterListRec();
     ~BattlemasterListRec();

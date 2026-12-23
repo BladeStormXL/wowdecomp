@@ -24,13 +24,13 @@ enum SCREEN_EFFECT_ID : int32_t {
 
 class ScreenEffectRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_effect; // SCREEN_EFFECT_TYPE
-    /* 000C */ int32_t m_param [4];
-    /* 001C */ int32_t m_lightParamsID;
-    /* 0020 */ int32_t m_soundAmbienceID;
-    /* 0024 */ int32_t m_zoneMusicID;
+    int32_t m_id;
+    const char* m_name;
+    int32_t m_effect; // SCREEN_EFFECT_TYPE
+    int32_t m_param [4];
+    int32_t m_lightParamsID;
+    int32_t m_soundAmbienceID;
+    int32_t m_zoneMusicID;
 
     ScreenEffectRec();
     ~ScreenEffectRec();

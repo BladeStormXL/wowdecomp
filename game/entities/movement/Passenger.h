@@ -20,23 +20,22 @@ class CPassenger {
         PASSENGER_QUATERNION_FACING = 0x2,
     };
 
-    // INLINED
     int32_t UsesQuat() const {
         return this->m_passengerFlags & PASSENGER_QUATERNION_FACING;
     }
 
-    /* 0000 */ TSLink<void> m_link;
+    TSLink<void> m_link;
     protected:
-    /* 0008 */ WOWGUID m_transportGUID;
+    WOWGUID m_transportGUID;
 
     public:
     const WOWGUID& GetTransportGUID() const { return this->m_transportGUID; } // (inferred)
-    /* 0010 */ C3Vector m_position;
-    /* 001C */ uint32_t unknown_001C;
-    /* 0020 */ float m_facing;
-    /* 0024 */ float m_pitch;
-    /* 0028 */ const WOWGUID* m_ownerGuid;
-    /* 002C */ uint8_t m_passengerFlags;
+    C3Vector m_position;
+    uint32_t unknown_001C;
+    float m_facing;
+    float m_pitch;
+    const WOWGUID* m_ownerGuid;
+    uint8_t m_passengerFlags;
 
     CPassenger(const WOWGUID& transportGuid, const C3Vector& position, const WOWGUID& ownerGuid);
     void PostInit(const C3Vector& position);

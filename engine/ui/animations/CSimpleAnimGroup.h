@@ -13,7 +13,7 @@ class CStatus;
 class XMLNode;
 
 struct SIMPLEANIMNODE : public TSLinkedNode<SIMPLEANIMNODE> {
-    /* 0008 */ CSimpleAnim* m_anim;
+    CSimpleAnim* m_anim;
 };
 
 class CSimpleAnimGroup : public CScriptObject {
@@ -42,31 +42,31 @@ class CSimpleAnimGroup : public CScriptObject {
     static void DestroyScriptMetaTable();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0020 */ TSLink<CSimpleAnimGroup> m_regionLink;
-    /* 0028 */ TSLink<CSimpleAnimGroup> m_playingLink;
-    /* 0030 */ CScriptRegion* m_region;
-    /* 0034 */ TSExplicitList<CSimpleAnim, offsetof(CSimpleAnim, m_link)> m_animations;
-    /* 0040 */ TSGrowableArray<TSList<SIMPLEANIMNODE, TSGetLink<SIMPLEANIMNODE> >*> m_animLists;
-    /* 0050 */ FrameScript_Object::ScriptIx m_onLoad;
-    /* 0058 */ FrameScript_Object::ScriptIx m_onPlay;
-    /* 0060 */ FrameScript_Object::ScriptIx m_onPause;
-    /* 0068 */ FrameScript_Object::ScriptIx m_onStop;
-    /* 0070 */ FrameScript_Object::ScriptIx m_onFinished;
-    /* 0078 */ FrameScript_Object::ScriptIx m_onUpdate;
-    /* 0080 */ FrameScript_Object::ScriptIx m_onLoop;
+    TSLink<CSimpleAnimGroup> m_regionLink;
+    TSLink<CSimpleAnimGroup> m_playingLink;
+    CScriptRegion* m_region;
+    TSExplicitList<CSimpleAnim, offsetof(CSimpleAnim, m_link)> m_animations;
+    TSGrowableArray<TSList<SIMPLEANIMNODE, TSGetLink<SIMPLEANIMNODE> >*> m_animLists;
+    FrameScript_Object::ScriptIx m_onLoad;
+    FrameScript_Object::ScriptIx m_onPlay;
+    FrameScript_Object::ScriptIx m_onPause;
+    FrameScript_Object::ScriptIx m_onStop;
+    FrameScript_Object::ScriptIx m_onFinished;
+    FrameScript_Object::ScriptIx m_onUpdate;
+    FrameScript_Object::ScriptIx m_onLoop;
     private:
-    /* 0088 */ uint16_t m_flags;
+    uint16_t m_flags;
 
     public:
-    /* 008A */ uint8_t unused_008A[2];
-    /* 008C */ int8_t m_loopType;
-    /* 008D */ int8_t m_loopState;
-    /* 008E */ uint8_t unused_008E[2];
-    /* 0090 */ int32_t m_currentOrder;
-    /* 0094 */ float m_elapsed;
-    /* 0098 */ float m_duration;
-    /* 009C */ float m_progress;
-    /* 00A0 */ C2Vector m_initialOffset;
+    uint8_t unused_008A[2];
+    int8_t m_loopType;
+    int8_t m_loopState;
+    uint8_t unused_008E[2];
+    int32_t m_currentOrder;
+    float m_elapsed;
+    float m_duration;
+    float m_progress;
+    C2Vector m_initialOffset;
 
     virtual ~CSimpleAnimGroup();
     virtual int32_t GetScriptMetaTable();
@@ -76,12 +76,10 @@ class CSimpleAnimGroup : public CScriptObject {
     virtual bool IsA(const char* typeName);
     virtual const char* GetObjectTypeName();
 
-    // INLINED
     bool IsPaused() const { // (inferred)
         return (this->m_flags & FLAG_PAUSED) != 0;
     }
 
-    // INLINED
     bool IsFinishRequested() const { // (inferred)
         return (this->m_flags & FLAG_FINISH_REQUESTED) != 0;
     }

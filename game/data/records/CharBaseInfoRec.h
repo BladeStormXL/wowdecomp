@@ -9,9 +9,9 @@ class SFileImpl;
 
 class CharBaseInfoRec {
     public:
-    /* 0000 */ int8_t m_raceID;
-    /* 0001 */ int8_t m_classID;
-    /* 0004 */ int32_t m_generatedID;
+    int8_t m_raceID;
+    int8_t m_classID;
+    int32_t m_generatedID;
 
     CharBaseInfoRec();
     ~CharBaseInfoRec();

@@ -19,23 +19,23 @@ enum LFG_DUNGEON_FLAGS : int32_t {
 
 class LfgDungeonsRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_minLevel;
-    /* 000C */ int32_t m_maxLevel;
-    /* 0010 */ int32_t m_targetLevel;
-    /* 0014 */ int32_t m_targetLevelMin;
-    /* 0018 */ int32_t m_targetLevelMax;
-    /* 001C */ int32_t m_mapID;
-    /* 0020 */ int32_t m_difficulty;
-    /* 0024 */ int32_t m_flags; // LFG_DUNGEON_FLAGS
-    /* 0028 */ int32_t m_typeID;
-    /* 002C */ int32_t m_faction;
-    /* 0030 */ const char* m_textureFilename;
-    /* 0034 */ int32_t m_expansionLevel;
-    /* 0038 */ int32_t m_orderIndex;
-    /* 003C */ int32_t m_groupID;
-    /* 0040 */ const char* m_description;
+    int32_t m_id;
+    const char* m_name;
+    int32_t m_minLevel;
+    int32_t m_maxLevel;
+    int32_t m_targetLevel;
+    int32_t m_targetLevelMin;
+    int32_t m_targetLevelMax;
+    int32_t m_mapID;
+    int32_t m_difficulty;
+    int32_t m_flags; // LFG_DUNGEON_FLAGS
+    int32_t m_typeID;
+    int32_t m_faction;
+    const char* m_textureFilename;
+    int32_t m_expansionLevel;
+    int32_t m_orderIndex;
+    int32_t m_groupID;
+    const char* m_description;
 
     LfgDungeonsRec();
     ~LfgDungeonsRec();

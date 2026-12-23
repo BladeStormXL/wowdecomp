@@ -12,48 +12,34 @@
 #include "game/world/buildings/MapObjGroup.h"
 
 namespace Liquid {
-// STATIC: 0x00D31960
 static CDataAllocator s_meshGeomFactoryAllocator(sizeof(Liquid::CMeshGeomFactory), 4);
 
-// STATIC: 0x00D31974
 static CDataAllocator s_chunkGeomFactoryAllocator(sizeof(Liquid::CChunkGeomFactory), 0x10);
 }
 
-// VERIFY: 90914174 auto
-// OFFSET: 0x007D4360
 void Liquid::CMeshGeomFactory::SetMagma(int32_t magma) {
     this->m_magma = magma;
 }
 
-// VERIFY: d6bbccff auto
-// OFFSET: 0x007D4370
 void Liquid::CMeshGeomFactory::SetTexCoord1ValueX(float value) {
     this->m_texCoord1ValueX = value;
 }
 
-// VERIFY: 443374e2 auto
-// OFFSET: 0x007D43E0
 void Liquid::CMeshGeomFactory::SetDiffuseColor(const CImVector& color) {
     this->m_diffuseColor = color;
 }
 
-// VERIFY: 09b8bb30 auto
-// OFFSET: 0x007D47D0
 void Liquid::ClearGeomFactories() {
     Liquid::s_meshGeomFactoryAllocator.Clear(".?AVCMeshGeomFactory@Liquid@@", SLOG_OBJECT, 1);
     Liquid::s_chunkGeomFactoryAllocator.Clear(".?AVCChunkGeomFactory@Liquid@@", SLOG_OBJECT, 1);
 }
 
-// VERIFY: 32ee76a0 manual
-// OFFSET: 0x007D4380
 void Liquid::CMeshGeomFactory::Purge() {
     if (this->m_mapObjGroup) {
         this->m_mapObjGroup->FreeLiquidVB();
     }
 }
 
-// VERIFY: 2fdfe76c auto
-// OFFSET: 0x007D4390
 void Liquid::CChunkGeomFactory::Purge() {
     if (this->m_buf) {
         CMapChunkLiquidBuf::Free(this->m_buf);
@@ -61,8 +47,6 @@ void Liquid::CChunkGeomFactory::Purge() {
     }
 }
 
-// VERIFY: a71b0035 manual
-// OFFSET: 0x007D43B0
 void Liquid::CMeshGeomFactory::Release() {
     STORM_ASSERT(m_refs);
 
@@ -72,8 +56,6 @@ void Liquid::CMeshGeomFactory::Release() {
     }
 }
 
-// VERIFY: 670828bb manual
-// OFFSET: 0x007D4760
 void Liquid::CChunkGeomFactory::Release() {
     STORM_ASSERT(m_refs);
 
@@ -83,8 +65,6 @@ void Liquid::CChunkGeomFactory::Release() {
     }
 }
 
-// VERIFY: de869a00 manual
-// OFFSET: 0x007D4790
 bool Liquid::CChunkGeomFactory::SetTransform(C44Matrix* transform) {
     if (this->m_transform == *transform) {
         return true;
@@ -96,8 +76,6 @@ bool Liquid::CChunkGeomFactory::SetTransform(C44Matrix* transform) {
     return true;
 }
 
-// VERIFY: 05f0b938 manual
-// OFFSET: 0x007D43F0
 void Liquid::CMeshGeomFactory::GetBuffers(EGxVertexBufferFormat vtxFormat, CGxBuf** vtxBuffer, CGxBuf** idxBuffer, CGxBatch* batch) {
     if (static_cast<uint16_t>(this->m_mapObjGroup->liquidMaterialId) >= static_cast<uint32_t>(this->m_mapObj->MaterialCount())) {
         SErrDisplayAppFatal("Water in chunk \"%s\" of object \"%s\" has no materialId.", this->m_mapObjGroup->groupName, this->m_mapObj->wmoName);
@@ -113,7 +91,7 @@ void Liquid::CMeshGeomFactory::GetBuffers(EGxVertexBufferFormat vtxFormat, CGxBu
 
     *vtxBuffer = this->m_mapObjGroup->liquidVertsBlock->buf;
     *idxBuffer = this->m_mapObjGroup->liquidIndicesBlock->buf;
-    STORM_ASSERT(*vtxBuffer && *idxBuffer); // 12213: "vtxBuffer && idxBuffer"
+    STORM_ASSERT(*vtxBuffer && *idxBuffer);
 
     if (!(*vtxBuffer)->m_hasData || !(*vtxBuffer)->m_valid || !(*idxBuffer)->m_hasData || !(*idxBuffer)->m_valid) {
         char* vtxStream = g_theGxDevicePtr->BufLock(*vtxBuffer);
@@ -188,14 +166,10 @@ void Liquid::CMeshGeomFactory::GetBuffers(EGxVertexBufferFormat vtxFormat, CGxBu
     *batch = *this->m_batch;
 }
 
-// VERIFY: ac0e5a30 manual
-// OFFSET: 0x007D4800
 Liquid::CMeshGeomFactory::~CMeshGeomFactory() {
     this->Liquid::CMeshGeomFactory::Purge();
 }
 
-// VERIFY: 2528fd80 manual
-// OFFSET: 0x007D4850
 Liquid::CChunkGeomFactory::CChunkGeomFactory() {
     this->m_refs = 1;
     this->m_dirty = 1;
@@ -207,13 +181,10 @@ Liquid::CChunkGeomFactory::CChunkGeomFactory() {
     this->m_batch.m_maxIndex = 0;
 }
 
-// VERIFY: ae53ab8b manual
-// OFFSET: 0x007D48C0
 Liquid::CChunkGeomFactory::~CChunkGeomFactory() {
     this->Liquid::CChunkGeomFactory::Purge();
 }
 
-// INLINED
 Liquid::CMeshGeomFactory::CMeshGeomFactory() {
     this->m_refs = 1;
     this->m_mapObj = nullptr;
@@ -225,8 +196,6 @@ Liquid::CMeshGeomFactory::CMeshGeomFactory() {
     this->unused_0024 = 0;
 }
 
-// VERIFY: 634ede17 auto
-// OFFSET: 0x007D49B0
 Liquid::CMeshGeomFactory* Liquid::CMeshGeomFactory::Create(CMapObj* mapObj, CMapObjGroup* mapObjGroup) {
     Liquid::CMeshGeomFactory* factory = Liquid::s_meshGeomFactoryAllocator.New<Liquid::CMeshGeomFactory>(0);
     factory->m_mapObj = mapObj;
@@ -235,8 +204,6 @@ Liquid::CMeshGeomFactory* Liquid::CMeshGeomFactory::Create(CMapObj* mapObj, CMap
     return factory;
 }
 
-// VERIFY: 0b00c5ac manual
-// OFFSET: 0x007D49D0
 Liquid::CChunkGeomFactory* Liquid::CChunkGeomFactory::Create(const TSGrowableArray<CChunkLiquid*>& chunks) {
     void* mem = Liquid::s_chunkGeomFactoryAllocator.GetData(0, ".?AVCChunkGeomFactory@Liquid@@", SLOG_OBJECT);
     Liquid::CChunkGeomFactory* factory = mem ? new (mem) Liquid::CChunkGeomFactory() : nullptr;
@@ -248,8 +215,6 @@ Liquid::CChunkGeomFactory* Liquid::CChunkGeomFactory::Create(const TSGrowableArr
     return factory;
 }
 
-// VERIFY: bb721706 manual
-// OFFSET: 0x007D4AB0
 void Liquid::CChunkGeomFactory::GetBuffers(EGxVertexBufferFormat vtxFormat, CGxBuf** vertexBuf, CGxBuf** indexBuf, CGxBatch* batch) {
     if (this->m_buf && this->m_buf->Valid() && !this->m_dirty) {
         STORM_ASSERT(m_vtxFormat == vtxFormat);
@@ -358,8 +323,6 @@ void Liquid::CChunkGeomFactory::GetBuffers(EGxVertexBufferFormat vtxFormat, CGxB
     this->m_dirty = 0;
 }
 
-// VERIFY: b01df36e auto
-// OFFSET: 0x008813A0
 bool Liquid::CMeshGeomFactory::SetTransform(C44Matrix* transform) {
     return false;
 }

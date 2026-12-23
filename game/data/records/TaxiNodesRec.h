@@ -9,11 +9,11 @@ class SFileImpl;
 
 class TaxiNodesRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_ContinentID;
-    /* 0008 */ float m_pos [3];
-    /* 0014 */ const char* m_Name_lang;
-    /* 0018 */ int32_t m_mountCreatureID [2];
+    int32_t m_ID;
+    int32_t m_ContinentID;
+    float m_pos [3];
+    const char* m_Name_lang;
+    int32_t m_mountCreatureID [2];
 
     TaxiNodesRec();
     ~TaxiNodesRec();

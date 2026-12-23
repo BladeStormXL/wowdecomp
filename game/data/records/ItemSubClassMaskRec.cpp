@@ -8,8 +8,6 @@ ItemSubClassMaskRec::ItemSubClassMaskRec() {
 ItemSubClassMaskRec::~ItemSubClassMaskRec() {
 }
 
-// VERIFY: 18eb1d79 auto
-// OFFSET: 0x008B1020
 const char* ItemSubClassMaskRec::GetFilename() {
     return "DBFilesClient\\ItemSubClassMask.dbc";
 }

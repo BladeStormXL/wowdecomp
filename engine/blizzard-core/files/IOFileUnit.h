@@ -9,7 +9,7 @@ class IOFileUnit : public IOUnitWithIdentifier<'file'> {
     public:
     static IOFileUnit* Create(IOUnitContainer* container, const char* path, int32_t flags);
 
-    /* 0010 */ Blizzard::File::StreamRecord* m_stream;
+    Blizzard::File::StreamRecord* m_stream;
 
     virtual bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead);
     virtual bool Write(const void* buffer, int64_t offset, uint32_t count);
@@ -25,10 +25,10 @@ class IOFileUnit : public IOUnitWithIdentifier<'file'> {
 
 class IOUnbufferedFileUnit : public IOFileUnit {
     public:
-    /* 0014 */ void* m_buffer;
-    /* 0018 */ void* m_alignedBuffer;
-    /* 001C */ uint32_t m_alignMask;
-    /* 0020 */ int64_t m_size;
+    void* m_buffer;
+    void* m_alignedBuffer;
+    uint32_t m_alignMask;
+    int64_t m_size;
 
     virtual bool Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead);
     virtual bool Write(const void* buffer, int64_t offset, uint32_t count);

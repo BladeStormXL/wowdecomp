@@ -10,8 +10,8 @@ class SFileImpl;
 
 class SpellDifficultyRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_difficultySpellID [NUM_MAP_DIFFICULTIES];
+    int32_t m_id;
+    int32_t m_difficultySpellID [NUM_MAP_DIFFICULTIES];
 
     SpellDifficultyRec();
     ~SpellDifficultyRec();

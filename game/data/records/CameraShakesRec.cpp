@@ -7,14 +7,10 @@ CameraShakesRec::CameraShakesRec() {
 CameraShakesRec::~CameraShakesRec() {
 }
 
-// VERIFY: fa1845b9 auto
-// OFFSET: 0x008AAA90
 const char* CameraShakesRec::GetFilename() {
     return "DBFilesClient\\CameraShakes.dbc";
 }
 
-// VERIFY: 6380c6e7 manual
-// OFFSET: 0x008BCFA0
 bool CameraShakesRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_ID)
         | !SFileReadTyped(file, &this->m_shakeType)

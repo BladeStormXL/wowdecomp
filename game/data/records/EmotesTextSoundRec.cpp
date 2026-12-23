@@ -7,8 +7,6 @@ EmotesTextSoundRec::EmotesTextSoundRec() {
 EmotesTextSoundRec::~EmotesTextSoundRec() {
 }
 
-// VERIFY: 4ddeeb20 auto
-// OFFSET: 0x008AEDE0
 const char* EmotesTextSoundRec::GetFilename() {
     return "DBFilesClient\\EmotesTextSound.dbc";
 }

@@ -9,8 +9,8 @@ class SFileImpl;
 
 class QuestSortRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_SortName_lang;
+    int32_t m_ID;
+    const char* m_SortName_lang;
 
     QuestSortRec();
     ~QuestSortRec();

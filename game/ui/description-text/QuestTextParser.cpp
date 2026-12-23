@@ -33,19 +33,14 @@
 #include "game/ui/description-text/MathState.h"
 #include "game/ui/description-text/QuestTextParser.h"
 
-// STATIC: 0x00BEB660
 static int32_t s_lastNumber;
 
-// STATIC: 0x00BEB668
 TSGrowableArray<SpellVariables> s_spellVariables;
 
-// STATIC: 0x00BEB678
 static CFormula s_mathState;
 
 static int32_t SpellParserReplaceText(const SpellRec* spell, char* buffer, uint32_t size, int32_t parsePet, int32_t parseUnit, int32_t spellLevel, int32_t scale, int32_t noModifiers, const char** cursor);
 
-// VERIFY: 1fdd2d49 manual
-// OFFSET: 0x00576CD0
 void GenderConditional(char* buffer, uint32_t size, int32_t gender, const CGUnit_C* unit, const NameCache* name, const char** cursor) {
     while (**cursor == ' ') {
         (*cursor)++;
@@ -127,8 +122,6 @@ void GenderConditional(char* buffer, uint32_t size, int32_t gender, const CGUnit
     *cursor = semicolon;
 }
 
-// VERIFY: 5b10005b manual
-// OFFSET: 0x00576EF0
 static int32_t SpellParserPluralConditional(char* buffer, uint32_t size, int32_t number, const char** cursor) {
     while (**cursor == ' ') {
         (*cursor)++;
@@ -198,8 +191,6 @@ static int32_t SpellParserPluralConditional(char* buffer, uint32_t size, int32_t
     return 1;
 }
 
-// VERIFY: 92c0a490 manual
-// OFFSET: 0x00576FF0
 static void SpellParserSkipParenthesis(const char** cursor, const char* end) {
     int32_t depth = 1;
 
@@ -215,8 +206,6 @@ static void SpellParserSkipParenthesis(const char** cursor, const char* end) {
     }
 }
 
-// VERIFY: 8169d1a5 manual
-// OFFSET: 0x00577030
 static int32_t SpellParserVerifyConditional(const char* text, const char** trueStart, const char** trueEnd, const char** elseText, const char** falseStart, const char** falseEnd) {
     *trueStart = SStrChr(text, '[');
 
@@ -249,8 +238,6 @@ static int32_t SpellParserVerifyConditional(const char* text, const char** trueS
     return *falseEnd != nullptr;
 }
 
-// VERIFY: a4cd88c6 manual
-// OFFSET: 0x00577C40
 static int32_t SpellParserVariable(char* buffer, uint32_t size, const char** cursor, int32_t* lastNumber, const char* end) {
     char name[16];
     int32_t length = end - *cursor;
@@ -273,8 +260,6 @@ static int32_t SpellParserVariable(char* buffer, uint32_t size, const char** cur
     return 0;
 }
 
-// VERIFY: 4b6e8371 manual
-// OFFSET: 0x00577260
 int32_t SpellItemEnchantmentParseText(const SpellItemEnchantmentRec* enchant, char* buffer, uint32_t size, int32_t value) {
     int32_t failed = 0;
     *buffer = '\0';
@@ -314,8 +299,6 @@ int32_t SpellItemEnchantmentParseText(const SpellItemEnchantmentRec* enchant, ch
     return failed == 0;
 }
 
-// VERIFY: ef1f3713 manual
-// OFFSET: 0x005782D0
 void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec* spell, int32_t spellLevel, int32_t scale, int32_t parseUnit, int32_t parsePet, int32_t noModifiers) {
     float value = 0.0f;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -346,7 +329,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
                 float minPoints;
                 float maxPoints;
                 const uint32_t index = op - MATHOP_MIN_POINTS_1;
-                STORM_ASSERT(index < NUM_SPELL_EFFECTS); // 12213: "((index >= 0) && (index < 3))"
+                STORM_ASSERT(index < NUM_SPELL_EFFECTS);
                 Spell_C_GetMinMaxPoints(spell, index, &minPoints, &maxPoints, spellLevel, parsePet, parseUnit, noModifiers);
                 value = scale * minPoints;
                 break;
@@ -358,7 +341,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
                 float minPoints;
                 float maxPoints;
                 const uint32_t index = op - MATHOP_MAX_POINTS_1;
-                STORM_ASSERT(index < NUM_SPELL_EFFECTS); // 12213: "((index >= 0) && (index < 3))"
+                STORM_ASSERT(index < NUM_SPELL_EFFECTS);
                 Spell_C_GetMinMaxPoints(spell, index, &minPoints, &maxPoints, spellLevel, parsePet, parseUnit, noModifiers);
                 value = scale * maxPoints;
                 break;
@@ -372,7 +355,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
             case MATHOP_RADIUS_3_UPPER: {
                 float radius = 0.0f;
                 const uint32_t index = op < MATHOP_RADIUS_1_UPPER ? op - MATHOP_RADIUS_1 : op - MATHOP_RADIUS_1_UPPER;
-                STORM_ASSERT(index < NUM_SPELL_EFFECTS); // 12213: "((index >= 0) && (index < 3))"
+                STORM_ASSERT(index < NUM_SPELL_EFFECTS);
 
                 if (index < NUM_SPELL_EFFECTS) {
                     SpellRadiusRec* rec = g_spellRadiusDB.GetRecord(spell->m_effectRadiusIndex[index]);
@@ -432,7 +415,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
             case MATHOP_CHAIN_TARGETS_3_UPPER: {
                 int32_t targets = 0;
                 const uint32_t index = op < MATHOP_CHAIN_TARGETS_1_UPPER ? op - MATHOP_CHAIN_TARGETS_1 : op - MATHOP_CHAIN_TARGETS_1_UPPER;
-                STORM_ASSERT(index < NUM_SPELL_EFFECTS); // 12213: "((index >= 0) && (index < 3))"
+                STORM_ASSERT(index < NUM_SPELL_EFFECTS);
 
                 if (index < NUM_SPELL_EFFECTS) {
                     targets = spell->m_effectChainTargets[index];
@@ -455,7 +438,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
                     period = SpellRec::HEARTBEAT_PROC_PERIOD_MS;
                 } else {
                     const uint32_t index = op < MATHOP_AURA_PERIOD_1_UPPER ? op - MATHOP_AURA_PERIOD_1 : op - MATHOP_AURA_PERIOD_1_UPPER;
-                    STORM_ASSERT(index < NUM_SPELL_EFFECTS); // 12213: "((index >= 0) && (index < 3))"
+                    STORM_ASSERT(index < NUM_SPELL_EFFECTS);
 
                     if (index < NUM_SPELL_EFFECTS) {
                         period = spell->m_effectAuraPeriod[index];
@@ -490,7 +473,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
             case MATHOP_POINTS_PER_COMBO_2_UPPER:
             case MATHOP_POINTS_PER_COMBO_3_UPPER: {
                 const uint32_t index = op < MATHOP_POINTS_PER_COMBO_1_UPPER ? op - MATHOP_POINTS_PER_COMBO_1 : op - MATHOP_POINTS_PER_COMBO_1_UPPER;
-                STORM_ASSERT(index < NUM_SPELL_EFFECTS); // 12213: "((index >= 0) && (index < 3))"
+                STORM_ASSERT(index < NUM_SPELL_EFFECTS);
 
                 if (index < NUM_SPELL_EFFECTS) {
                     value = spell->m_effectPointsPerCombo[index];
@@ -516,7 +499,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
             case MATHOP_AMPLITUDE_2_UPPER:
             case MATHOP_AMPLITUDE_3_UPPER: {
                 const uint32_t index = op < MATHOP_AMPLITUDE_1_UPPER ? op - MATHOP_AMPLITUDE_1 : op - MATHOP_AMPLITUDE_1_UPPER;
-                STORM_ASSERT(index < NUM_SPELL_EFFECTS); // 12213: "((index >= 0) && (index < 3))"
+                STORM_ASSERT(index < NUM_SPELL_EFFECTS);
 
                 if (index < NUM_SPELL_EFFECTS) {
                     float amplitude = spell->m_effectAmplitude[index];
@@ -539,7 +522,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
             case MATHOP_CHAIN_AMPLITUDE_2_UPPER:
             case MATHOP_CHAIN_AMPLITUDE_3_UPPER: {
                 const uint32_t index = op < MATHOP_CHAIN_AMPLITUDE_1_UPPER ? op - MATHOP_CHAIN_AMPLITUDE_1 : op - MATHOP_CHAIN_AMPLITUDE_1_UPPER;
-                STORM_ASSERT(index < NUM_SPELL_EFFECTS); // 12213: "((index >= 0) && (index < 3))"
+                STORM_ASSERT(index < NUM_SPELL_EFFECTS);
 
                 if (index < NUM_SPELL_EFFECTS) {
                     value = spell->m_effectChainAmplitude[index];
@@ -555,7 +538,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
             case MATHOP_MISC_VALUE_2_UPPER:
             case MATHOP_MISC_VALUE_3_UPPER: {
                 const uint32_t index = op < MATHOP_CHAIN_AMPLITUDE_1_UPPER ? op - MATHOP_CHAIN_AMPLITUDE_1 : op - MATHOP_CHAIN_AMPLITUDE_1_UPPER;
-                STORM_ASSERT(index < NUM_SPELL_EFFECTS); // 12213: "((index >= 0) && (index < 3))"
+                STORM_ASSERT(index < NUM_SPELL_EFFECTS);
 
                 if (index < NUM_SPELL_EFFECTS) {
                     value = static_cast<float>(spell->m_effectMiscValue[index]);
@@ -748,7 +731,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
             case MATHOP_BONUS_COEFFICIENT_2_UPPER:
             case MATHOP_BONUS_COEFFICIENT_3_UPPER: {
                 const uint32_t index = op < MATHOP_BONUS_COEFFICIENT_1_UPPER ? op - MATHOP_BONUS_COEFFICIENT_1 : op - MATHOP_BONUS_COEFFICIENT_1_UPPER;
-                STORM_ASSERT(index < NUM_SPELL_EFFECTS); // 12213: "((index >= 0) && (index < 3))"
+                STORM_ASSERT(index < NUM_SPELL_EFFECTS);
 
                 if (index < NUM_SPELL_EFFECTS) {
                     float coefficient = spell->m_effectBonusCoefficient[index];
@@ -769,8 +752,6 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
     stack->Push(value);
 }
 
-// VERIFY: 1749bc57 manual
-// OFFSET: 0x00578D10
 float CFormula::Evaluate(const SpellRec* spell, int32_t spellLevel, int32_t scale, int32_t parseUnit, int32_t parsePet, int32_t noModifiers) {
     STORM_ASSERT(m_status == STATUS_OK);
 
@@ -785,7 +766,7 @@ float CFormula::Evaluate(const SpellRec* spell, int32_t spellLevel, int32_t scal
         MATHOP op = this->m_ops[i];
 
         if (op == MATHOP_SPELL) {
-            STORM_ASSERT(uint32_t(intArg - this->m_otherSpellIDs) < this->m_otherSpellIDCount);  // 12213: "spellIDIndex < m_otherSpellIDCount"
+            STORM_ASSERT(uint32_t(intArg - this->m_otherSpellIDs) < this->m_otherSpellIDCount);
             if (!g_spellDB.GetRecord(QuestTextParser::Spell_C_SpellGetSpellIDForDifficulty(*intArg++), &loaded)) {
                 this->m_status = STATUS_ERROR;
                 return 0.0f;
@@ -797,12 +778,12 @@ float CFormula::Evaluate(const SpellRec* spell, int32_t spellLevel, int32_t scal
 
         switch (op) {
             case MATHOP_CONSTANT:
-                STORM_ASSERT(uint32_t(constant - this->m_constants) < this->m_constantsCount);  // 12213: "constantIndex < m_constantsCount"
+                STORM_ASSERT(uint32_t(constant - this->m_constants) < this->m_constantsCount);
                 stack.Push(*constant++);
                 break;
 
             case MATHOP_SPELL_VARIABLE:
-                STORM_ASSERT(uint32_t(variable - this->m_variables) < this->m_spellVariablesCount);  // 12213: "spellVariablesIndex < m_spellVariablesCount"
+                STORM_ASSERT(uint32_t(variable - this->m_variables) < this->m_spellVariablesCount);
                 stack.Push(*variable++);
                 break;
 
@@ -847,8 +828,6 @@ float CFormula::Evaluate(const SpellRec* spell, int32_t spellLevel, int32_t scal
     return result;
 }
 
-// VERIFY: f4c9dae8 manual
-// OFFSET: 0x005796C0
 static bool SpellParserGetCondition(const char** cursor) {
     char type = **cursor;
     (*cursor)++;
@@ -883,8 +862,6 @@ static bool SpellParserGetCondition(const char** cursor) {
     return false;
 }
 
-// VERIFY: 6f1a2060 manual
-// OFFSET: 0x005797F0
 static bool SpellParserParseConditional(const char** cursor, const char* end) {
     bool condition = false;
 
@@ -961,8 +938,6 @@ static bool SpellParserParseConditional(const char** cursor, const char* end) {
     return condition;
 }
 
-// VERIFY: 14a2e3a8 auto
-// OFFSET: 0x00579980
 static int32_t SpellParserExpression(const SpellRec* spell, char* buffer, uint32_t size, int32_t parsePet, int32_t parseUnit, int32_t spellLevel, int32_t scale, int32_t noModifiers, int32_t* intValue, float* value, const char** cursor, const char* end) {
     char expression[256];
     char text[32];
@@ -997,8 +972,6 @@ static int32_t SpellParserExpression(const SpellRec* spell, char* buffer, uint32
     return 1;
 }
 
-// VERIFY: cdf229c9 auto
-// OFFSET: 0x00579B30
 static void SpellParserVariableExpression(const SpellRec* spell, const char* name, uint32_t nameLength, int32_t parsePet, int32_t parseUnit, int32_t spellLevel, int32_t scale, int32_t noModifiers, const char** cursor, const char* end) {
     SpellVariables* variable = s_spellVariables.New();
 
@@ -1015,8 +988,6 @@ static void SpellParserVariableExpression(const SpellRec* spell, const char* nam
 
 static int32_t SpellParserParseSubText(const SpellRec* spell, char* buffer, uint32_t size, int32_t parsePet, int32_t parseUnit, int32_t spellLevel, int32_t scale, int32_t noModifiers, const char* text, const char** cursor);
 
-// VERIFY: 2490f157 manual
-// OFFSET: 0x00579BA0
 static int32_t SpellParserConditional(const SpellRec* spell, char* buffer, uint32_t size, int32_t parsePet, int32_t parseUnit, int32_t spellLevel, int32_t scale, int32_t noModifiers, const char** cursor, int32_t variables) {
     char text[1024];
     int32_t failed = 0;
@@ -1086,8 +1057,6 @@ static int32_t SpellParserConditional(const SpellRec* spell, char* buffer, uint3
     return failed == 0;
 }
 
-// VERIFY: ccc450a6 auto
-// OFFSET: 0x00579D60
 static void SpellParserVariables(const SpellRec* spell, int32_t parsePet, int32_t parseUnit, int32_t spellLevel, int32_t scale, int32_t noModifiers, const char** cursor) {
     while (*cursor) {
         if (!**cursor) {
@@ -1127,8 +1096,6 @@ static void SpellParserVariables(const SpellRec* spell, int32_t parsePet, int32_
     }
 }
 
-// VERIFY: efbcd492 manual
-// OFFSET: 0x00579E50
 static int32_t SpellParserReplaceText(const SpellRec* spell, char* buffer, uint32_t size, int32_t parsePet, int32_t parseUnit, int32_t spellLevel, int32_t scale, int32_t noModifiers, const char** cursor) {
     if (**cursor == '{') {
         const char* end = SStrChr(*cursor, '}');
@@ -1592,8 +1559,6 @@ static int32_t SpellParserReplaceText(const SpellRec* spell, char* buffer, uint3
     return 1;
 }
 
-// VERIFY: 93c08fa8 auto
-// OFFSET: 0x0057AAF0
 static int32_t SpellParserParseSubText(const SpellRec* spell, char* buffer, uint32_t size, int32_t parsePet, int32_t parseUnit, int32_t spellLevel, int32_t scale, int32_t noModifiers, const char* text, const char** cursor) {
     int32_t failed = 0;
 
@@ -1624,8 +1589,6 @@ static int32_t SpellParserParseSubText(const SpellRec* spell, char* buffer, uint
     return failed == 0;
 }
 
-// VERIFY: 17c38493 auto
-// OFFSET: 0x0057ABC0
 int32_t SpellParserParseText(const SpellRec* spell, char* buffer, uint32_t size, int32_t parsePet, int32_t parseUnit, int32_t spellLevel, BOOL useAuraDescription, int32_t scale, int32_t noModifiers) {
     STORM_ASSERT(spell);
 
@@ -1654,8 +1617,6 @@ int32_t SpellParserParseText(const SpellRec* spell, char* buffer, uint32_t size,
     return result;
 }
 
-// VERIFY: b9d5f6fa manual
-// OFFSET: 0x00579590
 int32_t QuestParserParseText(const char* text, char* buffer, uint32_t size, const WOWGUID& guid, const char* name, int32_t achievement) {
     STORM_ASSERT(text);
 
@@ -1697,8 +1658,6 @@ int32_t QuestParserParseText(const char* text, char* buffer, uint32_t size, cons
     return !failed;
 }
 
-// VERIFY: 692b064f manual
-// OFFSET: 0x00576E50
 void ParseCountDownTimerText(char* buffer, uint32_t size, int32_t time) {
     int32_t remaining = time - CGWorldStateInfo::GetUITime();
 
@@ -1721,8 +1680,6 @@ void ParseCountDownTimerText(char* buffer, uint32_t size, int32_t time) {
     SStrPack(buffer, text, size);
 }
 
-// VERIFY: 5dfbac31 manual
-// OFFSET: 0x00578F20
 bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record, const char* name, int32_t achievement, WOWGUID guid, const CGUnit_C* unit, const char** cursor) {
     char number[8] = "";
     uint32_t digits = 0;

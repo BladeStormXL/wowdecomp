@@ -7,8 +7,6 @@ SpellRuneCostRec::SpellRuneCostRec() {
 SpellRuneCostRec::~SpellRuneCostRec() {
 }
 
-// VERIFY: 7949af86 auto
-// OFFSET: 0x008B8B90
 const char* SpellRuneCostRec::GetFilename() {
     return "DBFilesClient\\SpellRuneCost.dbc";
 }

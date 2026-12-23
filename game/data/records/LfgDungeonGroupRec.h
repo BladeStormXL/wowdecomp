@@ -9,11 +9,11 @@ class SFileImpl;
 
 class LfgDungeonGroupRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_orderIndex;
-    /* 000C */ int32_t m_parentGroupID;
-    /* 0010 */ int32_t m_typeID;
+    int32_t m_id;
+    const char* m_name;
+    int32_t m_orderIndex;
+    int32_t m_parentGroupID;
+    int32_t m_typeID;
 
     LfgDungeonGroupRec();
     ~LfgDungeonGroupRec();

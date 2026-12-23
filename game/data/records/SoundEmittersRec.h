@@ -9,12 +9,12 @@ class SFileImpl;
 
 class SoundEmittersRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ float m_position [3];
-    /* 0010 */ float m_direction [3];
-    /* 001C */ int32_t m_soundEntryAdvancedID;
-    /* 0020 */ int32_t m_mapID;
-    /* 0024 */ const char* m_name;
+    int32_t m_id;
+    float m_position [3];
+    float m_direction [3];
+    int32_t m_soundEntryAdvancedID;
+    int32_t m_mapID;
+    const char* m_name;
 
     SoundEmittersRec();
     ~SoundEmittersRec();

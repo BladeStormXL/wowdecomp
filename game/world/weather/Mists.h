@@ -11,32 +11,32 @@
 class Mists {
     public:
     struct Mist {
-        /* 0000 */ uint32_t m_maxHeights;
-        /* 0004 */ float m_heights[64];
-        /* 0104 */ int32_t m_heightCount;
-        /* 0108 */ C3Vector m_position;
-        /* 0114 */ C3Vector m_velocity;
-        /* 0120 */ uint32_t m_startTick;
-        /* 0124 */ uint32_t m_endTick;
-        /* 0128 */ float m_acceleration;
+        uint32_t m_maxHeights;
+        float m_heights[64];
+        int32_t m_heightCount;
+        C3Vector m_position;
+        C3Vector m_velocity;
+        uint32_t m_startTick;
+        uint32_t m_endTick;
+        float m_acceleration;
 
         Mist();
     };
 
-    /* 0004 */ C3Vector m_extents;
-    /* 0010 */ C3Vector unused_0010;
-    /* 001C */ float m_size;
-    /* 0020 */ float m_spawnRate;
-    /* 0024 */ float m_angle;
-    /* 0028 */ float m_angleVariance;
-    /* 002C */ float m_spawnAccum;
-    /* 0030 */ float m_fadeTime;
-    /* 0034 */ float m_speed;
-    /* 0038 */ float m_speedVariance;
-    /* 003C */ uint8_t m_fadeOut;
-    /* 003D */ uint8_t m_padding [3];
-    /* 0040 */ HTEXTURE m_texture;
-    /* 0044 */ TSGrowableArray<Mist> m_mists;
+    C3Vector m_extents;
+    C3Vector unused_0010;
+    float m_size;
+    float m_spawnRate;
+    float m_angle;
+    float m_angleVariance;
+    float m_spawnAccum;
+    float m_fadeTime;
+    float m_speed;
+    float m_speedVariance;
+    uint8_t m_fadeOut;
+    uint8_t m_padding [3];
+    HTEXTURE m_texture;
+    TSGrowableArray<Mist> m_mists;
 
     virtual void InitMist(Mist* mist, uint32_t startTick);
 

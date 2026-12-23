@@ -7,27 +7,21 @@
 #include "engine/storm/storm.h"
 #include "engine/math/geometry/CRect.h"
 
-// STATIC: 0x00AC147C
 float CFramePoint::UNDEFINED = std::numeric_limits<float>::infinity();
 
-// STATIC: 0x00B499FC
 CDataAllocator CFramePoint::s_framePointHeap(sizeof(CFramePoint), 0x1000);
 
-// INLINED
 void* CFramePoint::operator new(size_t bytes) noexcept {
     STORM_ASSERT(bytes <= CFramePoint::s_framePointHeap.BytesPerData());
     return CFramePoint::s_framePointHeap.GetData(0, typeid(CFramePoint).name(), SLOG_OBJECT);
 }
 
-// INLINED
 void CFramePoint::operator delete(void* ptr) {
     if (ptr) {
         CFramePoint::s_framePointHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// VERIFY: 494f351d manual
-// OFFSET: 0x0049C7B0
 void CFramePoint::SetRelative(CLayoutFrame* relative, FRAMEPOINT framePoint, float x, float y) {
     this->m_x = x;
     this->m_framePoint = framePoint;
@@ -42,8 +36,6 @@ void CFramePoint::SetRelative(CLayoutFrame* relative, FRAMEPOINT framePoint, flo
     }
 }
 
-// VERIFY: 49ad92da manual
-// OFFSET: 0x0049C7F0
 void CFramePoint::MarkUnused() {
     this->m_framePoint = FRAMEPOINT_NUMPOINTS;
     this->m_x = 0.0f;
@@ -58,8 +50,6 @@ void CFramePoint::MarkUnused() {
     }
 }
 
-// VERIFY: 6d9e350f manual
-// OFFSET: 0x0049C830
 int32_t CFramePoint::GetRelativeRect(CRect& rect) {
     uint32_t busy = this->m_flags & POINT_FLAGS::FLAG_READING_RELATIVE_RECT;
     int32_t result = 0;
@@ -97,8 +87,6 @@ int32_t CFramePoint::GetRelativeRect(CRect& rect) {
     return result;
 }
 
-// VERIFY: 5879b0bd auto
-// OFFSET: 0x0049C900
 float CFramePoint::X(float scale) {
     CRect rect = { 0.0f, 0.0f, 0.0f, 0.0f };
 
@@ -127,8 +115,6 @@ float CFramePoint::X(float scale) {
     }
 }
 
-// VERIFY: 73d76a03 auto
-// OFFSET: 0x0049C9A0
 float CFramePoint::Y(float scale) {
     CRect rect = { 0.0f, 0.0f, 0.0f, 0.0f };
 
@@ -157,10 +143,7 @@ float CFramePoint::Y(float scale) {
     }
 }
 
-// VERIFY: 9e24f527 manual
-// OFFSET: 0x0049CA40
 CFramePoint::CFramePoint(CLayoutFrame* relative, FRAMEPOINT framePoint, float x, float y) {
-    // 12213: "(relative != __null) && (framePoint != FRAMEPOINT_NUMPOINTS)"
     STORM_ASSERT((relative != nullptr) && (framePoint != FRAMEPOINT_NUMPOINTS));
 
     this->m_x = x;

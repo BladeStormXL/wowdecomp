@@ -4,7 +4,6 @@
 #include "engine/storm/storm.h"
 #include "game/network/battlenet/tumor/TumorManager.h"
 
-// OFFSET: 0x008C67B0
 uint32_t BattlenetApplication::Resolve(uint32_t token, const char* hostname) {
     if (!this->m_login || !g_tumorManager) {
         SErrDisplayAppFatalMessage("", "", 0);

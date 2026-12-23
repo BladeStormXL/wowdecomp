@@ -111,21 +111,16 @@
 
 static const float dirLightScaleRate = 3.3333333f;
 
-// STATIC: 0x00ADEEBC
 float CMapStaticEntity::s_characterAmbient = 1.0f;
 
-// STATIC: 0x00AEEDF0
 C3Vector CMapStaticEntity::s_interiorSunDir = C3Vector(-0.30822f, -0.30822f, -0.9f);
 
-// STATIC: 0x00ADF3F0
 int32_t s_entityCanLink = 1;
 
 static const float dirLightScaleAmount = 0.5f;
 
 
 
-// VERIFY: 4c01a51b manual
-// OFFSET: 0x007A0B50
 CMapStaticEntity::CMapStaticEntity() {
     this->sphere.c = C3Vector(0.0f, 0.0f, 0.0f);
     this->sphere.r = 0.0f;
@@ -145,8 +140,6 @@ CMapStaticEntity::CMapStaticEntity() {
     this->culled = CULL_UNTESTED;
 }
 
-// VERIFY: 67998dc9 manual
-// OFFSET: 0x007A0CD0
 void SMOFog::Fogs::Blend(const Fogs& fogs, float t) {
     for (int32_t i = 0; i < NUM_FOGS; i++) {
         this->fog[i].end = (fogs.fog[i].end - this->fog[i].end) * t + this->fog[i].end;
@@ -155,13 +148,9 @@ void SMOFog::Fogs::Blend(const Fogs& fogs, float t) {
     }
 }
 
-// VERIFY: a41b0f80 manual
-// OFFSET: 0x007A0ED0
 FogQueue::FogQueue(const uint32_t* params) : CPriorityQ<FogQ, FogQ>(params) {
 }
 
-// VERIFY: 307e1c8c manual
-// OFFSET: 0x007A0F50
 void FogQueue::Push(float distance, uint32_t fogIndex) {
     this->Grow();
     uint32_t index = this->Used() - 1;
@@ -184,8 +173,6 @@ void FogQueue::Push(float distance, uint32_t fogIndex) {
     (*this)[index].subscript = fogIndex;
 }
 
-// VERIFY: eeb1ad46 manual
-// OFFSET: 0x007A0FE0
 CMapEntity::CMapEntity() {
     this->unused_00A8 = C3Vector(0.0f, 0.0f, 0.0f);
     this->m_func = nullptr;
@@ -205,8 +192,6 @@ CMapEntity::CMapEntity() {
     this->AddType(CMapBaseObj::Type_Entity);
 }
 
-// VERIFY: 515c7062 manual
-// OFFSET: 0x007A1150
 int32_t CMapEntity::QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t* found, TSGrowableArray<uint32_t>** groups, float* distance) {
     if (!CWorldScene::s_viewerMapObjDef) {
         return 0;
@@ -297,8 +282,6 @@ int32_t CMapEntity::QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t*
     return 1;
 }
 
-// VERIFY: c79fbbdc manual
-// OFFSET: 0x007A1BC0
 void CMap::UpdateEntity(CMapEntity* entity) {
     STORM_ASSERT(s_entityCanLink);
     STORM_ASSERT(entity);
@@ -321,7 +304,7 @@ void CMap::UpdateEntity(CMapEntity* entity) {
                 entity->staticFlags &= ~MAP_STATIC_FLAGS::MAP_STATIC_FLAG_LIQUID_SURFACE_CLIP;
             }
 
-            STORM_ASSERT(static_cast<uint32_t>(lqWhich) < 65536); // 12213: "lqWhich < 65536"
+            STORM_ASSERT(static_cast<uint32_t>(lqWhich) < 65536);
             entity->liquidType = static_cast<uint16_t>(lqWhich);
         }
     }
@@ -368,8 +351,6 @@ void CMap::UpdateEntity(CMapEntity* entity) {
     }
 }
 
-// VERIFY: 3d0d7fa9 manual
-// OFFSET: 0x007C1730
 void CMapStaticEntity::SelectLights(CM2Lighting* lighting) {
     if (CWorld::farFog > this->distanceToCamera) {
         if (this->flags & MAPOBJ_FLAG_UNPLACED) {
@@ -443,8 +424,6 @@ void CMapStaticEntity::SelectLights(CM2Lighting* lighting) {
     }
 }
 
-// VERIFY: feea4d8f manual
-// OFFSET: 0x0097E080
 FogQ FogQueue::Pop() {
     FogQ top = (*this)[1];
     FogQ last = (*this)[this->Used() - 1];
@@ -487,8 +466,6 @@ FogQ FogQueue::Pop() {
     return top;
 }
 
-// VERIFY: 5f34315e manual
-// OFFSET: 0x007A1B10
 void CMapEntity::QueryLiquidSounds(TSGrowableArray<World::LiquidQueryResult>& results, uint32_t* distance) {
     if (!(this->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_INSIDE)) {
         return;
@@ -511,8 +488,6 @@ void CMapEntity::QueryLiquidSounds(TSGrowableArray<World::LiquidQueryResult>& re
     }
 }
 
-// VERIFY: 254daf94 manual
-// OFFSET: 0x007A1E90
 void CMapEntity::Tick() {
     int32_t step = static_cast<int32_t>((FrameTime::s_tickTimeSec + FrameTime::s_tickTimeSec) * 255.0f);
 
@@ -620,8 +595,6 @@ void CMapEntity::Tick() {
     }
 }
 
-// VERIFY: 6acda3f1 manual
-// OFFSET: 0x007A13E0
 bool CMapStaticEntity::GetMapObjAndGroup(CMapObjDef*& mapObjDef, CMapObj*& mapObj, CMapObjDefGroup*& mapObjDefGroup, CMapObjGroup*& mapObjGroup, int32_t skipHidden) {
     for (CMapBaseObjLink* link = this->m_parentLinkList.Head(); link; link = this->m_parentLinkList.Next(link)) {
         CMapBaseObj* ref = link->ref;
@@ -650,8 +623,6 @@ bool CMapStaticEntity::GetMapObjAndGroup(CMapObjDef*& mapObjDef, CMapObj*& mapOb
     return false;
 }
 
-// VERIFY: d211d73c auto
-// OFFSET: 0x007A1A30
 bool CMapEntity::UpdateMapObjLiquid() {
     this->staticFlags &= ~MAP_STATIC_FLAGS::MAP_STATIC_FLAG_LIQUID_STATE_MASK;
     CMapObjDef* mapObjDef;
@@ -681,13 +652,11 @@ bool CMapEntity::UpdateMapObjLiquid() {
         this->staticFlags &= ~MAP_STATIC_FLAGS::MAP_STATIC_FLAG_LIQUID_SURFACE_CLIP;
     }
 
-    STORM_ASSERT(static_cast<uint32_t>(lqWhich) < 65536); // 12213: "lqWhich < 65536"
+    STORM_ASSERT(static_cast<uint32_t>(lqWhich) < 65536);
     this->liquidType = static_cast<uint16_t>(lqWhich);
     return true;
 }
 
-// VERIFY: fb6c1e22 manual
-// OFFSET: 0x007A0D60
 bool CMapEntity::QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, uint32_t* faceIndex, C3Vector* pos) {
     CImVector color;
     *reinterpret_cast<uint32_t*>(&color) = 0;
@@ -731,8 +700,6 @@ bool CMapEntity::QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, 
     return result;
 }
 
-// VERIFY: 8dca5fb5 auto
-// OFFSET: 0x007A1500
 int32_t CMapEntity::QueryMapObjZoneName(const char** zoneName) {
     CMapObjDef* mapObjDef;
     CMapObj* mapObj;
@@ -775,8 +742,6 @@ int32_t CMapEntity::QueryMapObjZoneName(const char** zoneName) {
     return 1;
 }
 
-// VERIFY: 384f6f8b auto
-// OFFSET: 0x007A15B0
 int32_t CMapEntity::QueryMapObjSubzoneName(const char** subzoneName, int32_t* areaId) {
     CMapObjDef* mapObjDef;
     CMapObj* mapObj;
@@ -801,8 +766,6 @@ int32_t CMapEntity::QueryMapObjSubzoneName(const char** subzoneName, int32_t* ar
     return 1;
 }
 
-// VERIFY: feac96db manual
-// OFFSET: 0x007A1640
 bool CMapEntity::QueryMapObjAreaTable(WMOAreaTableRec** groupRec, WMOAreaTableRec** rootRec, int32_t* wmoGroupId) {
     for (CMapBaseObjLink* link = this->m_parentLinkList.Head(); link; link = this->m_parentLinkList.Next(link)) {
         CMapBaseObj* ref = link->ref;
@@ -830,8 +793,6 @@ bool CMapEntity::QueryMapObjAreaTable(WMOAreaTableRec** groupRec, WMOAreaTableRe
     return false;
 }
 
-// VERIFY: 0b2f6b2e manual
-// OFFSET: 0x007A18D0
 bool CMapEntity::QueryMapObjIDs(int32_t* wmoId, int32_t* wmoHash, int32_t* groupNum) {
     for (CMapBaseObjLink* link = this->m_parentLinkList.Head(); link; link = this->m_parentLinkList.Next(link)) {
         CMapBaseObj* ref = link->ref;
@@ -858,8 +819,6 @@ bool CMapEntity::QueryMapObjIDs(int32_t* wmoId, int32_t* wmoHash, int32_t* group
     return false;
 }
 
-// VERIFY: 2b02ba04 manual
-// OFFSET: 0x007A1480
 int32_t CMapEntity::QueryInterior() {
     for (CMapBaseObjLink* link = this->m_parentLinkList.Head(); link; link = this->m_parentLinkList.Next(link)) {
         CMapBaseObj* ref = link->ref;
@@ -889,8 +848,6 @@ int32_t CMapEntity::QueryInterior() {
     return 0;
 }
 
-// VERIFY: 4d2de931 manual
-// OFFSET: 0x007A1730
 int32_t CMapEntity::QueryMapObjFileName(const char** fileName) {
     for (CMapBaseObjLink* link = this->m_parentLinkList.Head(); link; link = this->m_parentLinkList.Next(link)) {
         CMapBaseObj* ref = link->ref;
@@ -916,8 +873,6 @@ int32_t CMapEntity::QueryMapObjFileName(const char** fileName) {
     return 0;
 }
 
-// VERIFY: c065df6f manual
-// OFFSET: 0x007A17E0
 bool CMapEntity::QueryMapObjMinimap(CAaBox* box, TSStackArray<MINIMAPQUADINFO>* quads, uint32_t maxQuads, int32_t inside, uint8_t indoorArea) {
     for (CMapBaseObjLink* link = this->m_parentLinkList.Head(); link; link = this->m_parentLinkList.Next(link)) {
         CMapBaseObj* ref = link->ref;
@@ -949,8 +904,6 @@ bool CMapEntity::QueryMapObjMinimap(CAaBox* box, TSStackArray<MINIMAPQUADINFO>* 
     return false;
 }
 
-// VERIFY: b0f36f16 manual
-// OFFSET: 0x007A1980
 bool CMapEntity::QueryMapObjMatrix(C44Matrix* mtx, C44Matrix* invMtx) {
     for (CMapBaseObjLink* link = this->m_parentLinkList.Head(); link; link = this->m_parentLinkList.Next(link)) {
         CMapBaseObj* ref = link->ref;
@@ -995,8 +948,6 @@ bool CMapEntity::QueryMapObjMatrix(C44Matrix* mtx, C44Matrix* invMtx) {
     return false;
 }
 
-// VERIFY: 0284b305 manual
-// OFFSET: [0x007A10A0, 0x007A1120]
 CMapEntity::~CMapEntity() {
     STORM_ASSERT(m_refCount == 0);
 }

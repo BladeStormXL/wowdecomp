@@ -15,14 +15,10 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 
-// STATIC: 0x00C0E570
 WOWGUID CGGuildRegistrar::m_registrar;
 
-// STATIC: 0x00C0E558
 GuildPetitionInfo CGGuildRegistrar::m_petition;
 
-// VERIFY: 36f61f9c auto
-// OFFSET: 0x00599DD0
 void CGGuildRegistrar::EnterWorld() {
     CGGuildRegistrar::m_petition.m_index = 0;
     CGGuildRegistrar::m_petition.m_itemID = 0;
@@ -32,8 +28,6 @@ void CGGuildRegistrar::EnterWorld() {
     CGGuildRegistrar::m_petition.m_requiredSignatures = 0;
 }
 
-// VERIFY: 02414e4e auto
-// OFFSET: 0x00599E00
 void CGGuildRegistrar::SetRegistrar(WOWGUID registrar, const GuildPetitionInfo* petition) {
     CGGameUI::SetInteractTarget(registrar);
     CGGuildRegistrar::m_petition.m_index = 0;
@@ -47,8 +41,6 @@ void CGGuildRegistrar::SetRegistrar(WOWGUID registrar, const GuildPetitionInfo* 
     FrameScript_SignalEvent(SCRIPT_EVENT_GUILD_REGISTRAR_SHOW, nullptr);
 }
 
-// VERIFY: 6f5e7e79 auto
-// OFFSET: 0x00599E90
 void CGGuildRegistrar::CloseRegistrar() {
     if (!CGGuildRegistrar::m_registrar) {
         return;
@@ -59,8 +51,6 @@ void CGGuildRegistrar::CloseRegistrar() {
     FrameScript_SignalEvent(SCRIPT_EVENT_GUILD_REGISTRAR_CLOSED, nullptr);
 }
 
-// VERIFY: 57b4dc65 auto
-// OFFSET: 0x00599ED0
 int32_t CGGuildRegistrar::ValidateAndReportGuildName(const char* name) {
     VALIDATE_NAME_RESULT error = ValidateGuildName(s_locale, name);
 
@@ -72,8 +62,6 @@ int32_t CGGuildRegistrar::ValidateAndReportGuildName(const char* name) {
     return 0;
 }
 
-// VERIFY: e9dccf72 manual
-// OFFSET: 0x0059A050
 void CGGuildRegistrar::BuyGuildCharter(const char* name) {
     if (!name || !*name || !CGGuildRegistrar::m_registrar) {
         return;
@@ -103,15 +91,11 @@ void CGGuildRegistrar::BuyGuildCharter(const char* name) {
     CGPlayer_C::BuyPetition(CGGuildRegistrar::m_registrar, petition);
 }
 
-// VERIFY: 8986a798 manual
-// OFFSET: 0x00599F40
 static int32_t Script_GetGuildCharterCost(lua_State* L) {
     lua_pushnumber(L, CGGuildRegistrar::m_petition.m_cost);
     return 1;
 }
 
-// VERIFY: e1253c79 auto
-// OFFSET: 0x00599F00
 static int32_t Script_CloseGuildRegistrar(lua_State* L) {
     if (CGGuildRegistrar::m_registrar) {
         CGGameUI::ClearInteractTarget(CGGuildRegistrar::m_registrar, 0);
@@ -122,8 +106,6 @@ static int32_t Script_CloseGuildRegistrar(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a9ebbc34 auto
-// OFFSET: 0x0059A130
 static int32_t Script_BuyGuildCharter(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: BuyGuildCharter(guildName)");
@@ -144,8 +126,6 @@ static int32_t Script_BuyGuildCharter(lua_State* L) {
     return 1;
 }
 
-// VERIFY: bf6ed02f manual
-// OFFSET: 0x0059A1C0
 static int32_t Script_TurnInGuildCharter(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -156,8 +136,6 @@ static int32_t Script_TurnInGuildCharter(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e557935d manual
-// OFFSET: 0x0059A1F0
 static int32_t Script_GetTabardInfo(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -175,7 +153,6 @@ static int32_t Script_GetTabardInfo(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACF5FC
 static FrameScript_Method s_ScriptFunctions[] = {
     { "CloseGuildRegistrar", &Script_CloseGuildRegistrar },
     { "GetGuildCharterCost", &Script_GetGuildCharterCost },
@@ -184,16 +161,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetTabardInfo", &Script_GetTabardInfo },
 };
 
-// VERIFY: e5b8e04b auto
-// OFFSET: 0x00599F80
 void GuildRegistrarRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: ab007013 auto
-// OFFSET: 0x00599FB0
 void GuildRegistrarUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

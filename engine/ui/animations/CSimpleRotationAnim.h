@@ -22,9 +22,9 @@ class CSimpleRotationAnim : public CSimpleAnim {
     static void DestroyScriptMetaTable();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0098 */ FRAMEPOINT m_origin;
-    /* 009C */ C2Vector m_originOffset;
-    /* 00A4 */ float m_radians;
+    FRAMEPOINT m_origin;
+    C2Vector m_originOffset;
+    float m_radians;
 
     virtual ~CSimpleRotationAnim();
     virtual int32_t GetScriptMetaTable();

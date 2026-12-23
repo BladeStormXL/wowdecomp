@@ -9,10 +9,10 @@ class SFileImpl;
 
 class LightIntBandRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_num;
-    /* 0008 */ int32_t m_time [16];
-    /* 0048 */ int32_t m_data [16];
+    int32_t m_id;
+    int32_t m_num;
+    int32_t m_time [16];
+    int32_t m_data [16];
 
     LightIntBandRec();
     ~LightIntBandRec();

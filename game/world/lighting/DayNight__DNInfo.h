@@ -15,66 +15,66 @@ class LightParamsRec;
 class LightRec;
 
 struct DNFogInfo {
-    /* 0000 */ CImVector color;
-    /* 0004 */ float start;
-    /* 0008 */ float end;
-    /* 000C */ float density;
+    CImVector color;
+    float start;
+    float end;
+    float density;
 };
 
 struct DNLightInfo {
-    /* 0000 */ C3Vector dir;
-    /* 000C */ CImVector diffuse;
-    /* 0010 */ CImVector ambient;
-    /* 0014 */ CImVector mid0; // Alternate diffuse color for the WMO DAY_NIGHT_MID lighting mode.
-    /* 0018 */ CImVector mid1; // Alternate ambient color for the same lighting mode.
-    /* 001C */ C4Vector desaturatedAmbient; // Ambient R/G/B after HSV adjustment; w is 1 when computed, 0 on construction.
+    C3Vector dir;
+    CImVector diffuse;
+    CImVector ambient;
+    CImVector mid0; // Alternate diffuse color for the WMO DAY_NIGHT_MID lighting mode.
+    CImVector mid1; // Alternate ambient color for the same lighting mode.
+    C4Vector desaturatedAmbient; // Ambient R/G/B after HSV adjustment; w is 1 when computed, 0 on construction.
 
     DNLightInfo();
 };
 
 namespace DayNight {
 struct DNInfo {
-    /* 0000 */ uint32_t timeOfDay;
-    /* 0004 */ float dayProgression;
-    /* 0008 */ float day;
-    /* 000C */ C3Vector playerPos;
-    /* 0018 */ C3Vector cameraPos;
-    /* 0024 */ C3Vector lightRefPos;
-    /* 0030 */ C3Vector cameraDir;
-    /* 003C */ float faceAngle;
-    /* 0040 */ float farClip;
-    /* 0044 */ float timeSec;
-    /* 0048 */ float deltaSec;
-    /* 004C */ float weatherIntensity;
-    /* 0050 */ uint8_t flashBlend;
-    /* 0051 */ CImVector flashColor;
-    /* 0055 */ uint8_t unused_0055 [3];
-    /* 0058 */ uint32_t overrideLightParamsId;
-    /* 005C */ DNOverrideSky* skybox;
-    /* 0060 */ float skyboxWeight;
-    /* 0064 */ DNOverrideSky* blendSkybox [3];
-    /* 0070 */ float blendSkyboxWeight [3];
-    /* 007C */ uint32_t blendSkyboxFlags [3];
-    /* 0088 */ float stormBlend;
-    /* 008C */ DNFogInfo fog;
-    /* 009C */ float interiorFogBlend;
-    /* 00A0 */ DNFogInfo fogInterior;
-    /* 00B0 */ DNFogInfo fogGroup;
-    /* 00C0 */ CMapObjDef* interiorMapObjDef;
-    /* 00C4 */ TSGrowableArray<uint32_t> interiorGroups;
-    /* 00D4 */ CurrentLight bands;
-    /* 0170 */ DNLightInfo light0;
-    /* 019C */ DNLightInfo light1;
-    /* 01C8 */ CImVector shadowColor;
-    /* 01CC */ uint32_t showSky;
-    /* 01D0 */ C2Vector cloudSun;
-    /* 01D8 */ float sunMoonPath;
-    /* 01DC */ float curve0;
-    /* 01E0 */ float curve1;
-    /* 01E4 */ uint32_t nearLightCount;
-    /* 01E8 */ uint32_t unused_01E8;
-    /* 01EC */ LightRec* nearLight [5];
-    /* 0200 */ float nearLightBlend [5];
+    uint32_t timeOfDay;
+    float dayProgression;
+    float day;
+    C3Vector playerPos;
+    C3Vector cameraPos;
+    C3Vector lightRefPos;
+    C3Vector cameraDir;
+    float faceAngle;
+    float farClip;
+    float timeSec;
+    float deltaSec;
+    float weatherIntensity;
+    uint8_t flashBlend;
+    CImVector flashColor;
+    uint8_t unused_0055 [3];
+    uint32_t overrideLightParamsId;
+    DNOverrideSky* skybox;
+    float skyboxWeight;
+    DNOverrideSky* blendSkybox [3];
+    float blendSkyboxWeight [3];
+    uint32_t blendSkyboxFlags [3];
+    float stormBlend;
+    DNFogInfo fog;
+    float interiorFogBlend;
+    DNFogInfo fogInterior;
+    DNFogInfo fogGroup;
+    CMapObjDef* interiorMapObjDef;
+    TSGrowableArray<uint32_t> interiorGroups;
+    CurrentLight bands;
+    DNLightInfo light0;
+    DNLightInfo light1;
+    CImVector shadowColor;
+    uint32_t showSky;
+    C2Vector cloudSun;
+    float sunMoonPath;
+    float curve0;
+    float curve1;
+    uint32_t nearLightCount;
+    uint32_t unused_01E8;
+    LightRec* nearLight [5];
+    float nearLightBlend [5];
 
     DNInfo();
     void AddZoneLight(int32_t lightId, float blend);
@@ -88,7 +88,6 @@ CImVector LoadLightIntBand(int32_t time, const LightParamsRec* params, int32_t b
 void SetFlashColor(CImVector color, float blend);
 }
 
-// INLINED
 inline DNLightInfo::DNLightInfo() {
     this->desaturatedAmbient.x = 0.0f;
     this->desaturatedAmbient.y = 0.0f;

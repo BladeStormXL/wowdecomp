@@ -4,7 +4,6 @@
 #include "engine/storm/storm.h"
 #include "game/network/login/LoginResponse.h"
 
-// STATIC: 0x00AB9548
 const char* g_LoginResultStringNames[41] = {
     "LOGIN_OK",
     "LOGIN_INVALID_CHALLENGE_MESSAGE",
@@ -49,7 +48,6 @@ const char* g_LoginResultStringNames[41] = {
     "LOGIN_ACCOUNT_LOCKED",
 };
 
-// STATIC: 0x00AB95F0
 const char* g_LoginStateStringNames[18] = {
     "LOGIN_STATE_INITIALIZED",
     "LOGIN_STATE_CONNECTING",
@@ -71,11 +69,8 @@ const char* g_LoginStateStringNames[18] = {
     "LOGIN_STATE_SURVEY",
 };
 
-// STATIC: 0x00B38CD4
 uint32_t Login::s_fourCCprogramID;
 
-// VERIFY: 2db99e34 manual
-// OFFSET: 0x00465480
 void LoginResponse::UpdateLoginStatus(LOGIN_STATE state, LOGIN_RESULT result, const char* addressString, uint16_t flags) {
     char stateString[64];
     char resultString[64];
@@ -98,8 +93,6 @@ void LoginResponse::UpdateLoginStatus(LOGIN_STATE state, LOGIN_RESULT result, co
     this->LoginServerStatus(state, result, addressString, stateString, resultString, flags);
 }
 
-// VERIFY: 070438dd auto
-// OFFSET: 0x00465550
 void Login::GetFileStatus(const char* fileName, uint64_t size, const uint8_t* md5) {
     this->m_fileSize = size;
     SStrCopy(this->m_fileName, fileName, sizeof(this->m_fileName));
@@ -107,15 +100,11 @@ void Login::GetFileStatus(const char* fileName, uint64_t size, const uint8_t* md
     this->m_loginResponse->UpdateLoginStatus(LOGIN_STATE_DOWNLOADFILE, LOGIN_OK, nullptr, 0);
 }
 
-// VERIFY: c69b7588 auto
-// OFFSET: 0x00465520
 bool Login::OnlineIdle() {
     this->m_online = true;
     return true;
 }
 
-// VERIFY: e003a93a manual
-// OFFSET: 0x00465620
 void Login::SetLogonCreds(const char* accountName, const char* password) {
     SStrCopy(this->m_username, accountName, sizeof(this->m_username));
 
@@ -127,14 +116,10 @@ void Login::SetLogonCreds(const char* accountName, const char* password) {
     this->m_password = SStrDupA(password, __FILE__, __LINE__);
 }
 
-// VERIFY: 2c47753a auto
-// OFFSET: 0x00465690
 void Login::SetRawAccountName(const char* accountName) {
     SStrCopy(this->m_rawUsername, accountName, sizeof(this->m_rawUsername));
 }
 
-// VERIFY: ff959186 manual
-// OFFSET: [0x004656B0, 0x00465750]
 Login::~Login() {
     if (this->m_password) {
         memset(this->m_password, 0, SStrLen(this->m_password));
@@ -149,20 +134,14 @@ Login::~Login() {
     this->m_loginResponse = nullptr;
 }
 
-// VERIFY: f7743c84 auto
-// OFFSET: 0x00465730
 bool Login::IsReconnect() {
     return this->m_reconnect;
 }
 
-// VERIFY: 6df7e5ac auto
-// OFFSET: 0x00465740
 bool Login::IsLoggedOn() {
     return this->m_loggedOn;
 }
 
-// VERIFY: ff56e317 manual
-// OFFSET: 0x004658D0
 Login::Login() {
     this->m_loginResponse = nullptr;
     this->m_password = nullptr;
@@ -197,8 +176,6 @@ Login::Login() {
     this->unused_10E8 = 0;
 }
 
-// VERIFY: e35c45d9 manual
-// OFFSET: 0x004DA000
 LoginResponse::~LoginResponse() {
 }
 
@@ -209,8 +186,6 @@ bool LoginResponse::GetCdKeys(Grunt::CdKey& cdKey) {
 void LoginResponse::FileData(const uint8_t* data, uint32_t size) {
 }
 
-// VERIFY: 13696e18 auto
-// OFFSET: 0x00465530
 bool Login::GetCdKeys(Grunt::CdKey& cdKey) {
     return this->m_loginResponse->GetCdKeys(cdKey);
 }
@@ -273,8 +248,6 @@ static void SanitizeRealmName(char* name) {
     name[i] = '\0';
 }
 
-// VERIFY: 829265f4 manual
-// OFFSET: 0x00465B20
 void LoginResponse::HandleRealmData(uint32_t result, CDataStore* msg) {
     if (this->m_realmList.m_count) {
         this->m_realmList.Clear();
@@ -360,8 +333,6 @@ void LoginResponse::HandleRealmData(uint32_t result, CDataStore* msg) {
     this->RealmEnumCallback(4);
 }
 
-// VERIFY: 21f14977 auto
-// OFFSET: 0x00465F10
 void Login::RealmListResult(CDataStore* msg) {
     if (!msg || msg->m_read == -1) {
         this->m_loginResponse->HandleRealmData(4, nullptr);
@@ -370,8 +341,6 @@ void Login::RealmListResult(CDataStore* msg) {
     }
 }
 
-// VERIFY: 4f0d773c manual
-// OFFSET: 0x00465600
 void Login::FileData(const uint8_t* data, uint32_t size) {
     this->m_loginResponse->FileData(data, size);
 }

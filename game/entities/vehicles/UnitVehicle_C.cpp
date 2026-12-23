@@ -148,8 +148,6 @@
 #include "game/ui/tooltips/Tooltip.h"
 #include "game/world/map/CMap.h"
 
-// VERIFY: 9da62ce8 auto
-// OFFSET: 0x0074B810
 int32_t CGUnit_C::AddPassenger(CPassenger* passenger, int32_t reason) {
     STORM_ASSERT(!IsDisabled());
     STORM_ASSERT(this->m_vehicle);
@@ -161,8 +159,6 @@ int32_t CGUnit_C::AddPassenger(CPassenger* passenger, int32_t reason) {
     return this->m_vehicle->AddPassenger(passenger);
 }
 
-// VERIFY: 3204fedf manual
-// OFFSET: 0x0074B830
 void CGUnit_C::CleanUpVehicleBoneAnimsBeforeObjectModelChange() {
     CVehicle_C* vehicle = this->m_vehicle;
 
@@ -194,34 +190,24 @@ void CGUnit_C::CleanUpVehicleBoneAnimsBeforeObjectModelChange() {
     vehicle->m_forceFacingGuid = WOWGUID();
 }
 
-// VERIFY: c0baa56a auto
-// OFFSET: 0x0074B840
 BOOL CGUnit_C::VehiclePassengerIsTransitionAllowed(const VehicleSeatRec* seat, BOOL checkSeat) const {
     return (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION) || (checkSeat && seat && (seat->m_flagsB & VEHICLE_SEAT_FLAGS_B::VEHICLE_SEAT_FLAG_B_ALLOW_PASSENGER_TRANSITION));
 }
 
-// VERIFY: f98b8e30 auto
-// OFFSET: 0x0074B880
 void CGUnit_C::VehiclePassengerInitWorldCameraState() {
     CGUnit_C::s_vehiclePassengerCameraActive = 0;
     CGUnit_C::s_vehiclePassengerCameraVehicle = nullptr;
     CGUnit_C::s_vehiclePassengerCameraSeat = nullptr;
 }
 
-// VERIFY: 352da6a6 auto
-// OFFSET: 0x0074B8A0
 void CGUnit_C::VehiclePassengerOnUninit() {
     this->m_vehiclePassenger = nullptr;
 }
 
-// VERIFY: 014f995c auto
-// OFFSET: 0x0074B8B0
 BOOL CGUnit_C::HasVehicleTransport() const {
     return this->m_movementData.GetTransportGUID().IsVehicle() || this->m_movementData.GetTransportGUID().IsPlayer();
 }
 
-// VERIFY: bc21d620 manual
-// OFFSET: 0x0074C650
 CGUnit_C* CGUnit_C::FindRootVehicle(CGUnit_C* stop) {
     CGUnit_C* unit = this;
 
@@ -262,8 +248,6 @@ CGUnit_C* CGUnit_C::FindRootVehicle(CGUnit_C* stop) {
     return nullptr;
 }
 
-// VERIFY: 26588931 manual
-// OFFSET: 0x0074CC40
 CGUnit_C* CGUnit_C::FindRootVehicleOfPassengerChain(CGUnit_C* stop) {
     CGUnit_C* unit = this;
     WOWGUID guid = this->m_vehiclePassenger ? this->m_vehiclePassenger->m_transitionVehicleGuid : WOWGUID();
@@ -299,8 +283,6 @@ CGUnit_C* CGUnit_C::FindRootVehicleOfPassengerChain(CGUnit_C* stop) {
     return unit;
 }
 
-// VERIFY: 9db634f7 manual
-// OFFSET: 0x0074B900
 bool CGUnit_C::IsVehiclePreventingTurning() const {
     if (!this->HasVehicleTransport()) {
         return false;
@@ -316,8 +298,6 @@ bool CGUnit_C::IsVehiclePreventingTurning() const {
     return seat && !(seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_ALLOW_TURNING);
 }
 
-// VERIFY: 08c11781 manual
-// OFFSET: 0x0074BA40
 bool CGUnit_C::IsAlteredFormTransitionPreventingMovement() const {
     if (!this->IsLocalClientControlled()) {
         return false;
@@ -354,8 +334,6 @@ bool CGUnit_C::IsAlteredFormTransitionPreventingMovement() const {
     return false;
 }
 
-// VERIFY: 97008da9 manual
-// OFFSET: 0x0074C550
 void CGUnit_C::ConvertVehicleCameraRelativeFacingToTransportRelativeFacing(float& facing) {
     if (this->m_vehicleCamera) {
         CGObject_C* relativeTo = ClntObjMgrObjectPtr(WOWGUID{ this->m_vehicleCamera->GetRelativeTo() }, TYPE_OBJECT, __FILE__, __LINE__);
@@ -364,8 +342,6 @@ void CGUnit_C::ConvertVehicleCameraRelativeFacingToTransportRelativeFacing(float
     }
 }
 
-// VERIFY: a5b201a2 manual
-// OFFSET: 0x0074C5A0
 void CGUnit_C::UpdateVehicleUISliders(CGUnit_C* unit, const VehicleRec* vehicleRec) {
     int32_t enable = unit && !unit->IsAlteredFormTransitionPreventingMovement();
 
@@ -387,8 +363,6 @@ void CGUnit_C::UpdateVehicleUISliders(CGUnit_C* unit, const VehicleRec* vehicleR
     }
 }
 
-// VERIFY: 021f7c45 manual
-// OFFSET: 0x0074BCB0
 int32_t CGUnit_C::VehiclePassengerShouldWaitForVehicleTransitionAnim(uint64_t transport, uint8_t seat) const {
     if (transport == this->GetTransportGUID() && seat == this->m_movementData.m_transportSeat) {
         return 0;
@@ -452,8 +426,6 @@ int32_t CGUnit_C::VehiclePassengerShouldWaitForVehicleTransitionAnim(uint64_t tr
     return anim <= (ANIM_COUNT - 1) && animVehicle->CanPlayBoneAnim(anim);
 }
 
-// VERIFY: 0d563d24 manual
-// OFFSET: 0x0074BE10
 int32_t CGUnit_C::VehiclePassengerStartWaitingForVehicleTransitionAnim(uint64_t transport, uint8_t seat) {
     WOWGUID transportGuid = { transport };
     int32_t entering = transportGuid.IsVehicle() || transportGuid.IsPlayer();
@@ -529,8 +501,6 @@ int32_t CGUnit_C::VehiclePassengerStartWaitingForVehicleTransitionAnim(uint64_t 
     return 1;
 }
 
-// VERIFY: 65e43ba1 manual
-// OFFSET: 0x0074CD60
 void CGUnit_C::DestroyVehicleCamera() {
     if (!this->m_vehicleCamera) {
         return;
@@ -551,8 +521,6 @@ void CGUnit_C::DestroyVehicleCamera() {
     }
 }
 
-// VERIFY: 404e4e04 auto
-// OFFSET: 0x004F6230
 CGUnit_C* CGUnit_C::GetRootVehicleUnit() {
     if (this->m_vehiclePassenger) {
         return this->m_vehiclePassenger->GetStoredRootVehicleUnit();
@@ -561,8 +529,6 @@ CGUnit_C* CGUnit_C::GetRootVehicleUnit() {
     return this->FindRootVehicle(nullptr);
 }
 
-// VERIFY: 218b4093 auto
-// OFFSET: 0x0074B9C0
 void CGUnit_C::PlayVehicleExitEndAnimation(const VehicleSeatRec* seat, uint32_t anim) {
     if (!seat || !(seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_FORCE_EXIT_END_ANIM) || anim == INVALID_ANIMATION) {
         uint32_t flags = this->m_movement->m_flags;
@@ -586,8 +552,6 @@ void CGUnit_C::PlayVehicleExitEndAnimation(const VehicleSeatRec* seat, uint32_t 
     this->PlayBaseAnimation(anim, ANIM_PLAY_FLAGS::PLAY_NO_BLEND);
 }
 
-// VERIFY: d8cede4e auto
-// OFFSET: 0x0074C4E0
 void CGUnit_C::OnVehicleCameraPossiblyUnneeded() {
     CVehicleCamera_C* camera = this->m_vehicleCamera;
 
@@ -622,8 +586,6 @@ void CGUnit_C::OnVehicleCameraPossiblyUnneeded() {
     this->DestroyVehicleCamera();
 }
 
-// VERIFY: 6c23ff21 auto
-// OFFSET: 0x0074CF30
 void CGUnit_C::VehiclePassengerOnUpdateTransport(WOWGUID transport, uint8_t seat, BOOL deferred) {
     if (!(this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_POST_INIT_COMPLETE) && !deferred) {
         return;
@@ -675,32 +637,22 @@ void CGUnit_C::VehiclePassengerOnUpdateTransport(WOWGUID transport, uint8_t seat
     }
 }
 
-// VERIFY: c6051623 auto
-// OFFSET: 0x0074B9A0
 uint32_t CGUnit_C::IsStrafingDisabled() const {
     return this->m_movementData.m_moveFlags2 & MOVEFLAG2_NO_STRAFE;
 }
 
-// VERIFY: dcad4d49 auto
-// OFFSET: 0x0074B9B0
 void CGUnit_C::SetVehicleExitVoluntary(BOOL enable) {
     this->m_movementData.SetVehicleExitVoluntary(enable);
 }
 
-// VERIFY: 5d120117 auto
-// OFFSET: 0x0074BB20
 void CGUnit_C::OnDismissControlledVehicleLocal(uint32_t eventTime) {
     this->m_movementData.OnDismissControlledVehicleLocal(eventTime);
 }
 
-// VERIFY: 26b35972 auto
-// OFFSET: 0x0074BB30
 void CGUnit_C::OnChangeSeatsOnControlledVehicleLocal(uint32_t eventTime, WOWGUID transport, uint8_t seat) {
     this->m_movementData.OnChangeSeatsOnControlledVehicleLocal(eventTime, transport, seat);
 }
 
-// VERIFY: 561780c9 auto
-// OFFSET: 0x0074BB60
 BOOL CGUnit_C::ShouldUseVehicleSeatExitAnimation(const VehicleSeatRec* rec) const {
     STORM_ASSERT(rec);
 
@@ -709,8 +661,6 @@ BOOL CGUnit_C::ShouldUseVehicleSeatExitAnimation(const VehicleSeatRec* rec) cons
         : VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_USE_EXIT_ANIM_ON_FORCED_EXIT);
 }
 
-// VERIFY: d8212e45 auto
-// OFFSET: 0x0074BB90
 uint32_t CGUnit_C::IsVehicleCurrentlyUnstoppable() const {
     VehicleRec* vehicle = this->m_vehicle ? this->m_vehicle->m_vehicleRec : nullptr;
 
@@ -721,8 +671,6 @@ uint32_t CGUnit_C::IsVehicleCurrentlyUnstoppable() const {
     return vehicle->m_flags & ((this->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) ? VehicleRec::FLAGS::UNSTOPPABLE_SWIMMING_OR_FLYING : VehicleRec::FLAGS::UNSTOPPABLE_GROUND);
 }
 
-// VERIFY: 2533cf6d auto
-// OFFSET: 0x0074BBD0
 void CGUnit_C::SignalPlayerGainsVehicleDataEvent() {
     VehicleRec* vehicleRec = this->m_vehicle ? this->m_vehicle->m_vehicleRec : nullptr;
     WOWGUID guid = this->m_obj->m_guid;
@@ -734,8 +682,6 @@ void CGUnit_C::SignalPlayerGainsVehicleDataEvent() {
     }
 }
 
-// VERIFY: abf1b455 auto
-// OFFSET: 0x0074BC50
 void CGUnit_C::SignalPlayerLosesVehicleDataEvent() {
     WOWGUID guid = this->m_obj->m_guid;
     int32_t count;
@@ -746,8 +692,6 @@ void CGUnit_C::SignalPlayerLosesVehicleDataEvent() {
     }
 }
 
-// VERIFY: a7438679 auto
-// OFFSET: 0x0074C040
 int32_t CGUnit_C::DeferVehicleTransitionSpline(CDataStore* msg, uint64_t transport, uint8_t seat) {
     if (this->m_vehiclePassenger) {
         this->m_vehiclePassenger->DeleteAllDeferredVehicleTransitionAnimSplines();
@@ -775,8 +719,6 @@ int32_t CGUnit_C::DeferVehicleTransitionSpline(CDataStore* msg, uint64_t transpo
     return 1;
 }
 
-// VERIFY: cd9f8160 manual
-// OFFSET: 0x0074C0E0
 void CGUnit_C::VehiclePassengerUpdateWorldCameraState(VehicleRec* vehicleRec, VehicleSeatRec* seatRec, uint32_t startTime, uint32_t endTime) {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
 
@@ -900,8 +842,6 @@ void CGUnit_C::VehiclePassengerUpdateWorldCameraState(VehicleRec* vehicleRec, Ve
     }
 }
 
-// VERIFY: 396eb2a7 auto
-// OFFSET: 0x0074C4A0
 void CGUnit_C::VehiclePassengerUpdateWorldCameraStateInstantly() {
     CVehiclePassenger_C* passenger = this->m_vehiclePassenger;
     VehicleRec* vehicleRec = passenger ? passenger->m_vehicleRec : nullptr;
@@ -913,8 +853,6 @@ void CGUnit_C::VehiclePassengerUpdateWorldCameraStateInstantly() {
     }
 }
 
-// VERIFY: 51ad0765 auto
-// OFFSET: 0x0074C750
 void CGUnit_C::CreateVehicleData(const CClientObjCreate* create, int32_t vehicleId) {
     if (this->m_vehicle) {
         this->m_vehicle->ReceiveVehicleRecIDFromServer(vehicleId);
@@ -928,8 +866,6 @@ void CGUnit_C::CreateVehicleData(const CClientObjCreate* create, int32_t vehicle
     }
 }
 
-// VERIFY: d3f8bddf auto
-// OFFSET: 0x0074C7B0
 void CGUnit_C::DestroyVehicleData(int32_t removePassengers) {
     if (!this->m_vehicle) {
         return;
@@ -943,8 +879,6 @@ void CGUnit_C::DestroyVehicleData(int32_t removePassengers) {
     }
 }
 
-// VERIFY: ab8a24d3 manual
-// OFFSET: 0x0074C7F0
 void CGUnit_C::VehicleExit() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -959,8 +893,6 @@ void CGUnit_C::VehicleExit() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: d32caa20 manual
-// OFFSET: 0x0074C8B0
 void CGUnit_C::VehiclePrevSeat() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     WOWGUID guid = this->m_obj->m_guid;
@@ -980,8 +912,6 @@ void CGUnit_C::VehiclePrevSeat() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 55253920 manual
-// OFFSET: 0x0074C9A0
 void CGUnit_C::VehicleNextSeat() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     WOWGUID guid = this->m_obj->m_guid;
@@ -1001,8 +931,6 @@ void CGUnit_C::VehicleNextSeat() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: a64bdd42 manual
-// OFFSET: 0x0074CA90
 int32_t CGUnit_C::SwitchToVehicleSeat(CGUnit_C* vehicle, int32_t virtualSeat) {
     CVehicle_C* root = vehicle->m_vehicle;
     const CVehicle_C* target;
@@ -1048,8 +976,6 @@ int32_t CGUnit_C::SwitchToVehicleSeat(CGUnit_C* vehicle, int32_t virtualSeat) {
     return 1;
 }
 
-// VERIFY: 29d19ef8 manual
-// OFFSET: 0x0074CCE0
 void CGUnit_C::CheckVehicleExitOnCast() {
     VehicleSeatRec* seat = this->m_vehiclePassenger ? this->m_vehiclePassenger->m_seatRec : nullptr;
 
@@ -1064,8 +990,6 @@ void CGUnit_C::CheckVehicleExitOnCast() {
     }
 }
 
-// VERIFY: 119d11a0 auto
-// OFFSET: 0x0074CDF0
 CVehicleCamera_C* CGUnit_C::CreateVehicleCamera() {
     this->DestroyVehicleCamera();
     this->m_vehicleCamera = CVehicleCamera_C::Create(this, FrameTime::s_curTimeMs);
@@ -1088,8 +1012,6 @@ CVehicleCamera_C* CGUnit_C::CreateVehicleCamera() {
     return this->m_vehicleCamera;
 }
 
-// VERIFY: 7160120e manual
-// OFFSET: 0x0074CE40
 void CGUnit_C::OnVehicleCameraPossiblyNeeded() {
     if (!this->m_vehiclePassenger || !this->m_vehiclePassenger->m_state || this->m_vehicleCamera) {
         return;

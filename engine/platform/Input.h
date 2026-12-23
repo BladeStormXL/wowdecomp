@@ -48,8 +48,8 @@ enum OS_MOUSE_MODE {
 };
 
 struct OSEVENT {
-    /* 0000 */ OSINPUT id;
-    /* 0004 */ int32_t param[4];
+    OSINPUT id;
+    int32_t param[4];
 };
 
 int32_t OsQueueGet(OSINPUT* id, int32_t* param0, int32_t* param1, int32_t* param2, int32_t* param3);

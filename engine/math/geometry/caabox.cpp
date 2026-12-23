@@ -3,20 +3,14 @@
 #include "engine/math/C44Matrix.h"
 #include "engine/math/geometry/CAaBox.h"
 
-// VERIFY: 1bea3dca manual
-// OFFSET: 0x0070BCF0
 bool CAaBox::IsValid() const {
     return this->t.x > this->b.x && this->t.y > this->b.y && this->t.z > this->b.z;
 }
 
-// VERIFY: 040a12ae manual
-// OFFSET: 0x0070BD20
 bool CAaBox::IsEmpty() const {
     return this->t.x <= this->b.x || this->t.y <= this->b.y || this->t.z <= this->b.z;
 }
 
-// VERIFY: 0f1d380e manual
-// OFFSET: 0x007150D0
 CAaBox operator|(const CAaBox& l, const CAaBox& r) {
     C3Vector t = C3Vector::Max(l.t, r.t);
     C3Vector b = C3Vector::Min(l.b, r.b);
@@ -27,34 +21,24 @@ CAaBox operator|(const CAaBox& l, const CAaBox& r) {
     return result;
 }
 
-// VERIFY: 724307ab manual
-// OFFSET: 0x00715130
 CAaBox CAaBox::operator|=(const CAaBox& box) {
     *this = *this | box;
     return *this;
 }
 
-// VERIFY: 417ec50b manual
-// OFFSET: 0x0075B5B0
 bool CAaBox::ContainsPoint(const C3Vector& point) const {
     return this->b.x <= point.x && this->b.y <= point.y && this->b.z <= point.z && this->t.x >= point.x && this->t.y >= point.y && this->t.z >= point.z;
 }
 
-// VERIFY: 77b1dfb8 auto
-// OFFSET: 0x0078F480
 CAaBox::CAaBox(const C3Vector& b, const C3Vector& t) {
     this->b = b;
     this->t = t;
 }
 
-// VERIFY: 4ac67881 manual
-// OFFSET: 0x007AE2B0
 bool CAaBox::IntersectsXY(const CAaBox& box) const {
     return this->t.x >= box.b.x && this->t.y >= box.b.y && this->b.x <= box.t.x && this->b.y <= box.t.y;
 }
 
-// VERIFY: 2895a20e manual
-// OFFSET: 0x00984860
 CAaBox CAaBox::Transform(const CAaBox& box, const C44Matrix& m) {
     CAaBox result;
     result.b.x = m.d0;
@@ -110,8 +94,6 @@ CAaBox CAaBox::Transform(const CAaBox& box, const C44Matrix& m) {
     return result;
 }
 
-// VERIFY: d22b3ba3 manual
-// OFFSET: 0x00984930
 CAaBox CAaBox::Bounding(const C3Vector* vectors, uint32_t count) {
     CAaBox result;
 
@@ -155,8 +137,6 @@ CAaBox CAaBox::Bounding(const C3Vector* vectors, uint32_t count) {
     return result;
 }
 
-// VERIFY: 0a872e55 auto
-// OFFSET: 0x005FECB0
 CAaBox& CAaBox::operator*=(float scale) {
     this->b.x = this->b.x * scale;
     this->b.y = this->b.y * scale;
@@ -167,8 +147,6 @@ CAaBox& CAaBox::operator*=(float scale) {
     return *this;
 }
 
-// VERIFY: f730ab05 auto
-// OFFSET: 0x0070BD70
 void CAaBox::Expand(float amount) {
     this->b.x = this->b.x - amount;
     this->b.y = this->b.y - amount;
@@ -178,28 +156,20 @@ void CAaBox::Expand(float amount) {
     this->t.z = amount + this->t.z;
 }
 
-// VERIFY: 6ac424a6 manual
-// OFFSET: 0x00715080
 void CAaBox::Set(float min, float max) {
     this->b = C3Vector(min, min, min);
     this->t = C3Vector(max, max, max);
 }
 
-// VERIFY: ab29f5db manual
-// OFFSET: 0x006CB930
 bool CAaBox::ContainsPointExclusive(const C3Vector& point) const {
     return this->b.x < point.x && this->b.y < point.y && this->b.z < point.z && this->t.x > point.x && this->t.y > point.y && this->t.z > point.z;
 }
 
-// VERIFY: 230daf18 auto
-// OFFSET: 0x006CB900
 CAaBox::CAaBox(const C3Vector& point) {
     this->b = point;
     this->t = point;
 }
 
-// VERIFY: c685adae auto
-// OFFSET: 0x006FC150
 void CAaBox::Expand(const C3Vector& amount) {
     this->b.x -= amount.x;
     this->b.y -= amount.y;
@@ -209,8 +179,6 @@ void CAaBox::Expand(const C3Vector& amount) {
     this->t.z += amount.z;
 }
 
-// VERIFY: a822e7ee auto
-// OFFSET: 0x004F5DE0
 C3Vector CAaBox::Center() const {
     float y = this->t.y + this->b.y;
     float z = this->t.z + this->b.z;
@@ -221,8 +189,6 @@ C3Vector CAaBox::Center() const {
     return center;
 }
 
-// VERIFY: 1cc9efa2 auto
-// OFFSET: 0x00705630
 void CAaBox::operator+=(const C3Vector& v) {
     this->b.x = v.x + this->b.x;
     this->b.y = this->b.y + v.y;
@@ -232,8 +198,6 @@ void CAaBox::operator+=(const C3Vector& v) {
     this->t.z = this->t.z + v.z;
 }
 
-// VERIFY: dacfd862 auto
-// OFFSET: 0x007BD450
 bool CAaBox::IsInverted() const {
     return this->b.x > this->t.x && this->b.y > this->t.y && this->b.z > this->t.z;
 }

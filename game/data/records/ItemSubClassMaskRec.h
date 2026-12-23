@@ -10,10 +10,10 @@ enum ITEM_CLASS : int32_t;
 
 class ItemSubClassMaskRec {
     public:
-    /* 0000 */ ITEM_CLASS m_classID;
-    /* 0004 */ int32_t m_mask;
-    /* 0008 */ const char* m_name;
-    /* 000C */ int32_t m_generatedID;
+    ITEM_CLASS m_classID;
+    int32_t m_mask;
+    const char* m_name;
+    int32_t m_generatedID;
 
     ItemSubClassMaskRec();
     ~ItemSubClassMaskRec();

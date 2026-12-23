@@ -5,8 +5,6 @@
 #include "engine/graphics/fonts/GxuFontMiscClasses.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: fff26b99 manual
-// OFFSET: 0x006C8C10
 static int32_t FREETYPE_RenderGlyph(FT_Face face, uint32_t code, bool monochrome) {
     FT_UInt index = FT_Get_Char_Index(face, code);
 
@@ -17,8 +15,6 @@ static int32_t FREETYPE_RenderGlyph(FT_Face face, uint32_t code, bool monochrome
     return FT_Render_Glyph(face->glyph, static_cast<FT_Render_Mode>(monochrome)) == FT_Err_Ok;
 }
 
-// VERIFY: d81e8b25 manual
-// OFFSET: 0x006C8C60
 static void CalculateYOffset(uint32_t pixelSize, int32_t baseline, FT_Face face, uint32_t glyphHeight, int32_t* yOffsetPtr, uint32_t* glyphYStart) {
     STORM_ASSERT(yOffsetPtr);
     STORM_ASSERT(glyphYStart);
@@ -53,8 +49,6 @@ static void CalculateYOffset(uint32_t pixelSize, int32_t baseline, FT_Face face,
     }
 }
 
-// VERIFY: 86715750 manual
-// OFFSET: 0x006C8CC0
 bool IGxuFontGlyphRenderGlyph(FT_Face face, uint32_t pixelSize, uint32_t code, uint32_t baseline, GLYPHBITMAPDATA* dataPtr, int32_t monochrome, uint32_t padding) {
     if (!face || !pixelSize || !dataPtr) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);

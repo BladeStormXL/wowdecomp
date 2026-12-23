@@ -7,9 +7,9 @@
 // GxVBF_PNT: 32-byte position/normal/one-UV records in locked vertex buffers.
 // SSE skinning stores four floats at p and n, then overwrites tc[0].
 struct CGxVertexPNT0 {
-    /* 0000 */ C3Vector p;
-    /* 000C */ C3Vector n;
-    /* 0018 */ C2Vector tc[1];
+    C3Vector p;
+    C3Vector n;
+    C2Vector tc[1];
 };
 
 #endif

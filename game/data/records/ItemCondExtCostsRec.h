@@ -9,10 +9,10 @@ class SFileImpl;
 
 class ItemCondExtCostsRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_condExtendedCost;
-    /* 0008 */ int32_t m_itemExtendedCostEntry;
-    /* 000C */ int32_t m_arenaSeason;
+    int32_t m_id;
+    int32_t m_condExtendedCost;
+    int32_t m_itemExtendedCostEntry;
+    int32_t m_arenaSeason;
 
     ItemCondExtCostsRec();
     ~ItemCondExtCostsRec();

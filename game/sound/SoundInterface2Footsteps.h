@@ -6,8 +6,8 @@
 #include "engine/storm/stpl.h"
 
 struct FOOTSTEPSNDCACHE : public TSHashObject<FOOTSTEPSNDCACHE, HASHKEY_NONE> {
-    /* 0018 */ TSGrowableArray<uint32_t> m_sounds;
-    /* 0028 */ TSGrowableArray<uint32_t> m_splashSounds;
+    TSGrowableArray<uint32_t> m_sounds;
+    TSGrowableArray<uint32_t> m_splashSounds;
 
     FOOTSTEPSNDCACHE();
 };

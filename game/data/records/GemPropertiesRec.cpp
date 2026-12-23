@@ -7,8 +7,6 @@ GemPropertiesRec::GemPropertiesRec() {
 GemPropertiesRec::~GemPropertiesRec() {
 }
 
-// VERIFY: 51f3d8a1 auto
-// OFFSET: 0x008AFDE0
 const char* GemPropertiesRec::GetFilename() {
     return "DBFilesClient\\GemProperties.dbc";
 }

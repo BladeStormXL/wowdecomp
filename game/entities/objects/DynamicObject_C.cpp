@@ -15,8 +15,6 @@
 #include "game/ui/framework/WorldFrame.h"
 #include "game/world/camera/Camera.h"
 
-// VERIFY: 711b9f81 manual
-// OFFSET: 0x00704F20
 static void AnimEventCallback(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param) {
     CGDynamicObject_C* object = static_cast<CGDynamicObject_C*>(ClntObjMgrObjectPtr(WOWGUID{ param }, TYPE_DYNAMICOBJECT, __FILE__, __LINE__));
 
@@ -25,8 +23,6 @@ static void AnimEventCallback(CM2Model* model, uint32_t boneId, uint32_t eventId
     }
 }
 
-// VERIFY: e474faa1 manual
-// OFFSET: 0x00704AF0
 static void AnimFinishedCallback(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     if (interrupted) {
         return;
@@ -45,15 +41,11 @@ static void AnimFinishedCallback(CM2Model* model, uint32_t boneId, uint32_t sequ
     }
 }
 
-// VERIFY: 5dd58488 manual
-// OFFSET: 0x007053A0
 CGDynamicObject_C::CGDynamicObject_C(uint32_t time, const CClientObjCreate& create) : CGObject_C(time, create), m_passenger(create.move.status.transportGuid, create.move.status.transportPosition, this->m_obj->m_guid), m_scale(1.0f), m_blizzardVisual(nullptr) {
     this->m_stateFlags &= ~CGDynamicObject_C::STATE_FLAGS::STATE_BITS;
     this->m_passenger.SetRawFacing(create.move.status.transportFacing);
 }
 
-// VERIFY: b6793ae9 manual
-// OFFSET: [0x007054E0, 0x007055E0]
 CGDynamicObject_C::~CGDynamicObject_C() {
     if (this->m_blizzardVisual) {
         SpellVisualsBlizzardStop(&this->m_blizzardVisual);
@@ -62,8 +54,6 @@ CGDynamicObject_C::~CGDynamicObject_C() {
     SI2::StopSound(&this->m_soundKit, 0, 3.0f, 1);
 }
 
-// VERIFY: 2fd08b4c manual
-// OFFSET: 0x00705230
 void CGDynamicObject_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reenable) {
     this->m_passenger.PostInit(create.move.status.position);
 
@@ -99,13 +89,10 @@ void CGDynamicObject_C::PostInit(uint32_t time, const CClientObjCreate& create, 
     }
 }
 
-// OFFSET: 0x00706560
 uint64_t CGDynamicObject_C::GetTransportGUID() const {
     return this->m_passenger.GetTransportGUID().m_guid;
 }
 
-// VERIFY: fe375946 manual
-// OFFSET: 0x00704CC0
 C44Matrix CGDynamicObject_C::GetMatrix() const {
     C44Matrix matrix;
     C3Vector position = this->GetRawPosition();
@@ -125,14 +112,10 @@ C44Matrix CGDynamicObject_C::GetMatrix() const {
     return matrix;
 }
 
-// VERIFY: 35b0255d auto
-// OFFSET: 0x00706500
 C3Vector CGDynamicObject_C::GetRawPosition() const {
     return this->m_passenger.m_position;
 }
 
-// VERIFY: 74221d0d auto
-// OFFSET: 0x007049D0
 void CGDynamicObject_C::ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden) {
     CGObject_C::ShouldRender(flags, render, hidden);
 
@@ -141,45 +124,31 @@ void CGDynamicObject_C::ShouldRender(uint32_t flags, int32_t& render, int32_t& h
     }
 }
 
-// VERIFY: 4e1858a9 auto
-// OFFSET: 0x00706530
 float CGDynamicObject_C::GetFacing() const {
     return this->m_passenger.GetFacing();
 }
 
-// VERIFY: 909c3474 auto
-// OFFSET: 0x007054D0
 float CGDynamicObject_C::GetScale() const {
     return this->m_scale;
 }
 
-// VERIFY: 71b7b31f auto
-// OFFSET: 0x00706550
 float CGDynamicObject_C::GetRawFacing() const {
     return this->m_passenger.GetRawFacing();
 }
 
-// VERIFY: 7501382d manual
-// OFFSET: 0x007064E0
 C3Vector CGDynamicObject_C::GetPosition() const {
     return this->m_passenger.GetPosition(this->m_passenger.m_position);
 }
 
-// VERIFY: 57b1635b auto
-// OFFSET: 0x0070CBA0
 void CGDynamicObject_C::SetStorage(uint32_t* storage, uint32_t* saved) {
     this->CGObject_C::SetStorage(storage, saved);
     this->m_dynamicObject = reinterpret_cast<CGDynamicObjectData*>(storage + OBJECT_END);
     this->m_dynamicObjectMirror = saved + CGObject::TotalFieldsSaved();
 }
 
-// VERIFY: 549672d7 auto
-// OFFSET: 0x005EEB70
 void CGDynamicObject_C::Initialize() {
 }
 
-// VERIFY: ffb0c80d auto
-// OFFSET: 0x00704910
 void CGDynamicObject_C::SetFrameOfReference(const C44Matrix* matrix) {
     CGObject_C::SetFrameOfReference(matrix);
 
@@ -188,8 +157,6 @@ void CGDynamicObject_C::SetFrameOfReference(const C44Matrix* matrix) {
     }
 }
 
-// VERIFY: 3f12c5a4 auto
-// OFFSET: 0x00704940
 void CGDynamicObject_C::Disable() {
     CGObject_C::Disable();
     this->m_passenger.m_link.Unlink();
@@ -201,16 +168,12 @@ void CGDynamicObject_C::Disable() {
     SI2::StopSound(&this->m_soundKit, 0, 3.0f, 1);
 }
 
-// VERIFY: 120cec34 manual
-// OFFSET: 0x00704990
 void CGDynamicObject_C::Reenable() {
     CGObject_C::Reenable();
     int32_t inTransit = Spell_C_IsSpellInTransit(this->m_dynamicObject->m_caster, this->m_dynamicObject->m_spellID, this->m_dynamicObject->m_castTime);
     this->m_stateFlags ^= (this->m_stateFlags ^ (inTransit * 2)) & CGDynamicObject_C::STATE_FLAGS::SPELL_IN_TRANSIT;
 }
 
-// VERIFY: 34c768d1 auto
-// OFFSET: 0x00704A40
 static void DynamicObjectDecayHandler(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     CGDynamicObject_C* object = reinterpret_cast<CGDynamicObject_C*>(static_cast<uintptr_t>(param));
 
@@ -219,8 +182,6 @@ static void DynamicObjectDecayHandler(CM2Model* model, uint32_t boneId, uint32_t
     }
 }
 
-// VERIFY: 254821be auto
-// OFFSET: 0x00704A70
 void CGDynamicObject_C::HandleOutOfRange(OUT_OF_RANGE_TYPE type) {
     if (type != OUT_OF_RANGE_DESTROYED) {
         return;
@@ -235,8 +196,6 @@ void CGDynamicObject_C::HandleOutOfRange(OUT_OF_RANGE_TYPE type) {
     }
 }
 
-// VERIFY: 56897800 auto
-// OFFSET: 0x00704B30
 SpellVisualEffectNameRec* CGDynamicObject_C::GetVisualEffectNameRec(const SpellRec* spell) const {
     if (!spell) {
         SysMsgPrintf(SYSMSG_WARNING, SYSMSG_FILTER_WORLD, "NOSPELLIDFOUND|%d", this->m_dynamicObject->m_spellID);
@@ -270,8 +229,6 @@ SpellVisualEffectNameRec* CGDynamicObject_C::GetVisualEffectNameRec(const SpellR
     return effect;
 }
 
-// VERIFY: 5f42bd79 auto
-// OFFSET: 0x00704C30
 void CGDynamicObject_C::HandleAnimEvent(uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time) {
     SpellEffectCameraShakesRec* shakes = g_spellEffectCameraShakesDB.GetRecord(data);
 
@@ -287,8 +244,6 @@ void CGDynamicObject_C::HandleAnimEvent(uint32_t eventId, uint32_t data, const C
     }
 }
 
-// VERIFY: 2910d78f manual
-// OFFSET: 0x00704D90
 void CGDynamicObject_C::ModelLoaded(CM2Model* model) {
     CGObject_C::ModelLoaded(model);
     this->m_stateFlags ^= (this->GetObjectModel()->HasSequence(ANIM_EFFECT_HOLD) ^ this->m_stateFlags) & CGDynamicObject_C::STATE_FLAGS::HAVE_HOLD_SEQUENCE;
@@ -327,8 +282,6 @@ void CGDynamicObject_C::ModelLoaded(CM2Model* model) {
     }
 }
 
-// VERIFY: 09497bd0 auto
-// OFFSET: 0x00704F60
 void CGDynamicObject_C::ObjectVisKitProc() {
     if (this->m_stateFlags & CGDynamicObject_C::STATE_FLAGS::SPELL_IN_TRANSIT) {
         return;
@@ -372,16 +325,12 @@ void CGDynamicObject_C::ObjectVisKitProc() {
     }
 }
 
-// VERIFY: 5775200f auto
-// OFFSET: 0x007050E0
 void CGDynamicObject_C::PostReenable() {
     this->ObjectVisKitProc();
     this->m_passenger.Reenable();
     CGObject_C::PostReenable();
 }
 
-// VERIFY: dc132a97 manual
-// OFFSET: 0x00705100
 int32_t CGDynamicObject_C::GetModelFileName(const char** name) const {
     SpellRec spell;
 
@@ -401,8 +350,6 @@ int32_t CGDynamicObject_C::GetModelFileName(const char** name) const {
     return *name != nullptr;
 }
 
-// VERIFY: 82c1b18c auto
-// OFFSET: 0x007051B0
 void CGDynamicObject_C::UpdateDisplay(uint32_t time) {
     if (!(this->m_stateFlags & CGDynamicObject_C::STATE_FLAGS::SPELL_IN_TRANSIT) || Spell_C_IsSpellInTransit(this->m_dynamicObject->m_caster, this->m_dynamicObject->m_spellID, this->m_dynamicObject->m_castTime)) {
         return;

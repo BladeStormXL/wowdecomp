@@ -15,7 +15,7 @@ class CScriptObject : public FrameScript_Object {
     static CScriptObject* GetScriptObjectByName(const char* name, int32_t type);
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0014 */ RCString m_name;
+    RCString m_name;
 
     virtual ~CScriptObject();
     virtual const char* GetName();

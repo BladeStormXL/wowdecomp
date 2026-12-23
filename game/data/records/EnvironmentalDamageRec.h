@@ -9,9 +9,9 @@ class SFileImpl;
 
 class EnvironmentalDamageRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_enumID;
-    /* 0008 */ int32_t m_visualkitID;
+    int32_t m_id;
+    int32_t m_enumID;
+    int32_t m_visualkitID;
 
     EnvironmentalDamageRec();
     ~EnvironmentalDamageRec();

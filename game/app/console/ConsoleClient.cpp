@@ -26,40 +26,28 @@
 #include "game/app/console/ConsoleDevice.h"
 #include "game/app/console/ConsoleClient.h"
 
-// STATIC: 0x00ADBAB4
 static RECTF s_rect = { 0.0f, 1.0f, 1.0f, 1.0f };
 
-// STATIC: 0x00ADBAC4
 static KEY s_consoleHotKey = KEY_TILDE;
 
-// STATIC: 0x00ADBAC8
 static int32_t s_historyIndex = -1;
 
-// STATIC: 0x00ADBACC
 float s_fontHeight = 0.02f;
 
-// STATIC: 0x00ADBAD0
 float s_consoleLines = 10.0f;
 
-// STATIC: 0x00ADBAD4
 static RECTF s_hRect = { 0.0f, 0.0f, 1.0f, 1.0f };
 
-// STATIC: 0x00ADBAE4
 uint32_t s_baseTextFlags = 8;
 
-// STATIC: 0x00ADBAE8
 static const char* s_consoleCommandNames[] = { "fontcolor", "bgcolor", "highlightcolor", "fontsize", "font", "consolelines", "clear", "proportionaltext", "spacing", "settings", "default", "closeconsole", "repeat", "AppendLogToFile" };
 
-// STATIC: 0x00ADBB20
 static const char* s_consoleCommandHelp[] = { "[ColorClassName] [Red 0-255] [Green 0-255] [Blue 0-255]", "[alpha 0-255] [Red 0-255] [Green 0-255] [Blue 0-255]", "[alpha 0-255] [Red 0-255] [Green 0-255] [Blue 0-255]", "[15-50] arbitrary font size", "[fontname] make sure to use the .ttf file name", "[number] number of lines to show in the console", "Clears the console buffer", "Toggles fixed-width text characters", "[float] specifies inter-character spacing, in pixels", "Shows current font and console settings", "Resets all the font and console settings", "Closes the Console window", "Repeats a command", "[filename = ConsoleLogs/Log<Timestamp>.txt] [numLines = all]" };
 
-// STATIC: 0x00A38308
 static const COMMANDHANDLER s_consoleCommandHandlers[] = { ConsoleCommand_FontColor, ConsoleCommand_BackGroundColor, ConsoleCommand_HighLightColor, ConsoleCommand_FontSize, ConsoleCommand_Font, ConsoleCommand_BufferSize, ConsoleCommand_ClearConsole, ConsoleCommand_Proportional, ConsoleCommand_CharSpacing, ConsoleCommand_CurrentSettings, ConsoleCommand_DefaultSettings, ConsoleCommand_CloseConsole, ConsoleCommand_RepeatHandler, ConsoleCommand_AppendLogToFile };
 
-// STATIC: 0x00ADBBB0
 TSList<CONSOLELINE, TSGetLink<CONSOLELINE> > s_linelist;
 
-// STATIC: 0x00ADBBBC
 CImVector s_colorArray[NUM_COLORTYPES] = {
     { COLOR_WHITE_BGRA }, // DEFAULT_COLOR
     { COLOR_WHITE_BGRA }, // INPUT_COLOR
@@ -72,58 +60,40 @@ CImVector s_colorArray[NUM_COLORTYPES] = {
     { COLOR_BLACK_ALPHA_192_BGRA }, // BACKGROUND_COLOR
 };
 
-// STATIC: 0x00CA1690
 static float s_caretpixheight;
 
-// STATIC: 0x00CA1694
 static int32_t s_caret;
 
-// STATIC: 0x00CA1698
 static char s_copyText[128];
 
-// STATIC: 0x00CA1718
 static float s_caretpixwidth;
 
-// STATIC: 0x00CA171C
 static CGxString* s_inputString;
 
-// STATIC: 0x00CA1720
 static CONSOLELINE* s_currlineptr;
 
-// STATIC: 0x00CA1724
 static HLAYER s_layerBackground;
 
-// STATIC: 0x00CA1728
 char s_repeatBuffer[64];
 
-// STATIC: 0x00CA1768
 char s_fontName[260];
 
-// STATIC: 0x00CA186C
 uint32_t s_repeatCount;
 
-// STATIC: 0x00CA1870
 static HLAYER s_layerText;
 
-// STATIC: 0x00CA1874
 static CGxStringBatch* s_batch;
 
-// STATIC: 0x00CA1878
 static char s_partial[256];
 
-// STATIC: 0x00CA1978
 int32_t s_active;
 
-// STATIC: 0x00CA197C
 uint32_t s_NumLines;
 
-// STATIC: 0x00CA1980
 static int32_t s_completionMode;
 
-// STATIC: 0x00CA1984
 static const char* s_completedCmd;
 
-// STATIC: 0x00CA198C
 HTEXTFONT s_textFont;
 
 enum CONSOLERESIZESTATE : int32_t {
@@ -132,7 +102,6 @@ enum CONSOLERESIZESTATE : int32_t {
     NUM_CONSOLERESIZESTATES = 2,
 };
 
-// STATIC: 0x00CA1990
 static CONSOLERESIZESTATE s_consoleResizeState;
 
 enum HIGHLIGHTSTATE : int32_t {
@@ -142,35 +111,24 @@ enum HIGHLIGHTSTATE : int32_t {
     NUM_HIGHLIGHTSTATES = 3,
 };
 
-// STATIC: 0x00CA1994
 static HIGHLIGHTSTATE s_highlightState;
 
-// STATIC: 0x00CA1998
 static float s_highlightHStart;
 
-// STATIC: 0x00CA199C
 static float s_highlightHEnd;
 
-// STATIC: 0x00CA19A0
 static uint32_t s_highlightLeftCharIndex;
 
-// STATIC: 0x00CA19A4
 static uint32_t s_highlightRightCharIndex;
 
-// STATIC: 0x00CA19A8
 float s_charSpacing;
 
-// STATIC: 0x00CA19AC
 static const char* s_consoleMessage;
 
-// STATIC: 0x00CA19B0
 float s_consoleHeight = s_consoleLines * s_fontHeight;
 
-// STATIC: 0x00CA19B4
 static SCritSect s_critsect;
 
-// VERIFY: 4d7c6861 auto
-// OFFSET: 0x00763680
 void GenerateNodeString(CONSOLELINE* node) {
     CGxFont* font = TextBlockGetFontPtr(s_textFont);
 
@@ -187,8 +145,6 @@ void GenerateNodeString(CONSOLELINE* node) {
     STORM_ASSERT(node->fontPointer);
 }
 
-// VERIFY: bc0f8159 auto
-// OFFSET: 0x00763730
 static void SetInputString(const char* text) {
     if (s_inputString) {
         GxuFontDestroyString(s_inputString);
@@ -202,8 +158,6 @@ static void SetInputString(const char* text) {
     }
 }
 
-// VERIFY: 23241548 manual
-// OFFSET: 0x007637D0
 static void ReserveInputSpace(CONSOLELINE* line, uint32_t chars) {
     if (line->chars + chars < line->charsalloc) {
         return;
@@ -219,8 +173,6 @@ static void ReserveInputSpace(CONSOLELINE* line, uint32_t chars) {
     line->buffer = buffer;
 }
 
-// VERIFY: 8e2941b8 auto
-// OFFSET: 0x00763830
 static void ResetHighlight() {
     s_highlightState = HS_NONE;
     s_hRect.right = 0.0f;
@@ -229,8 +181,6 @@ static void ResetHighlight() {
     s_hRect.bottom = 0.0f;
 }
 
-// VERIFY: 2bf504c0 manual
-// OFFSET: 0x00763860
 static void UpdateHighlight() {
     CGxFont* font = TextBlockGetFontPtr(s_textFont);
     uint32_t length = SStrLen(s_copyText);
@@ -259,8 +209,6 @@ static void UpdateHighlight() {
     s_highlightRightCharIndex = GxuFontGetMaxCharsWithinWidth(font, s_copyText, s_fontHeight, right, length, &s_hRect.right, 0.0f, 1.0f, s_charSpacing, s_baseTextFlags);
 }
 
-// VERIFY: 28f17469 auto
-// OFFSET: 0x007639A0
 static int32_t OnMouseUp(const void* data, void* param) {
     if (!EventIsKeyDown(s_consoleHotKey) && s_active) {
         s_highlightState = HS_ENDHIGHLIGHT;
@@ -270,8 +218,6 @@ static int32_t OnMouseUp(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: 74333a1f auto
-// OFFSET: 0x007639D0
 static int32_t OnMouseMove(const void* data, void* param) {
     const EVENT_DATA_MOUSE* mouse = static_cast<const EVENT_DATA_MOUSE*>(data);
 
@@ -298,8 +244,6 @@ static int32_t OnMouseMove(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: c2f184c9 auto
-// OFFSET: 0x00763A60
 static void MakeCommandCurrent(CONSOLELINE* line, const char* command) {
     line->inputpos = line->inputstart;
     line->chars = line->inputstart;
@@ -313,8 +257,6 @@ static void MakeCommandCurrent(CONSOLELINE* line, const char* command) {
     line->chars = line->inputpos;
 }
 
-// VERIFY: db580041 manual
-// OFFSET: 0x00763AB0
 static void Backspace(CONSOLELINE* line) {
     if (line->inputpos <= line->inputstart) {
         return;
@@ -331,8 +273,6 @@ static void Backspace(CONSOLELINE* line) {
     SetInputString(reinterpret_cast<const char*>(line->buffer));
 }
 
-// VERIFY: 4bfc942f auto
-// OFFSET: 0x00763B10
 static void Delete(CONSOLELINE* line) {
     if (line->inputpos > line->chars) {
         return;
@@ -343,8 +283,6 @@ static void Delete(CONSOLELINE* line) {
     SetInputString(reinterpret_cast<const char*>(line->buffer));
 }
 
-// VERIFY: d762156a auto
-// OFFSET: 0x00763B40
 static void Up(CONSOLELINE* line) {
     if (s_historyIndex == ConsoleCommandHistoryDepth() - 1) {
         return;
@@ -360,8 +298,6 @@ static void Up(CONSOLELINE* line) {
     }
 }
 
-// VERIFY: e756c19b auto
-// OFFSET: 0x00763B90
 static void Down(CONSOLELINE* line) {
     if (s_historyIndex == -1) {
         return;
@@ -385,8 +321,6 @@ static void Down(CONSOLELINE* line) {
     SetInputString(reinterpret_cast<const char*>(line->buffer));
 }
 
-// VERIFY: e9e50349 auto
-// OFFSET: 0x00763BE0
 static int32_t OnKeyUp(const void* data, void* param) {
     if (static_cast<const EVENT_DATA_KEY*>(data)->key == s_consoleHotKey && IsConsoleEnabled()) {
         return 0;
@@ -395,28 +329,20 @@ static int32_t OnKeyUp(const void* data, void* param) {
     return !s_active;
 }
 
-// VERIFY: aff0c6bd auto
-// OFFSET: 0x00763C20
 const char* GetConsoleMessage() {
     return s_consoleMessage;
 }
 
-// VERIFY: 474f76f9 auto
-// OFFSET: 0x00763C30
 void SetConsoleMessage(const char* message) {
     s_consoleMessage = message;
 }
 
-// VERIFY: e6af0f35 auto
-// OFFSET: 0x00763D60
 static int32_t EventCloseCallback(void* param) {
     EventPostCloseEx(EventGetCurrentContext());
 
     return 0;
 }
 
-// VERIFY: f5ab2b88 manual
-// OFFSET: 0x00763D80
 CONSOLELINE::~CONSOLELINE() {
     if (this->buffer) {
         SMemFree(this->buffer, __FILE__, __LINE__, 0);
@@ -427,8 +353,6 @@ CONSOLELINE::~CONSOLELINE() {
     }
 }
 
-// VERIFY: 6f682d92 manual
-// OFFSET: 0x00763DF0
 static void DrawBackground() {
     C3Vector position[4] = {
         C3Vector(s_rect.left, s_rect.bottom, 0.0f),
@@ -457,8 +381,6 @@ static void DrawBackground() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: cbd1e215 manual
-// OFFSET: 0x00764040
 static void DrawHighLight() {
     C3Vector position[4] = {
         C3Vector(s_hRect.left, s_hRect.bottom, 0.0f),
@@ -482,8 +404,6 @@ static void DrawHighLight() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: dd3a5a44 manual
-// OFFSET: 0x007641A0
 static void DrawCaret(const C3Vector& caretpos) {
     C3Vector position[4] = {
         C3Vector(caretpos.x, caretpos.y, 0.0f),
@@ -512,8 +432,6 @@ static void DrawCaret(const C3Vector& caretpos) {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 265f30fc manual
-// OFFSET: 0x007643F0
 static void PaintBackground(void* param, const RECTF* rect, const RECTF* visible, float elapsedSec) {
     if (s_rect.bottom < 1.0f) {
         DrawBackground();
@@ -524,8 +442,6 @@ static void PaintBackground(void* param, const RECTF* rect, const RECTF* visible
     }
 }
 
-// VERIFY: 15c91155 manual
-// OFFSET: 0x007644B0
 static void EnforceMaxLines() {
     if (s_NumLines <= 256) {
         return;
@@ -543,8 +459,6 @@ static void EnforceMaxLines() {
     s_NumLines--;
 }
 
-// VERIFY: 9d457e81 manual
-// OFFSET: 0x00764520
 static CONSOLELINE* GetInputLine() {
     CONSOLELINE* head = s_linelist.Head();
 
@@ -570,10 +484,7 @@ static CONSOLELINE* GetInputLine() {
     return line;
 }
 
-// VERIFY: c9dc3834 manual
-// OFFSET: 0x007645E0
 static void PaintText(void* param, const RECTF* rect, const RECTF* visible, float elapsedSec) {
-    // STATIC: 0x00CA19F0
     static float carettime;
 
     if (s_rect.bottom >= 1.0f) {
@@ -616,8 +527,6 @@ static void PaintText(void* param, const RECTF* rect, const RECTF* visible, floa
     GxuFontRenderBatch(s_batch);
 }
 
-// VERIFY: c5bd90a0 manual
-// OFFSET: 0x00764790
 static CONSOLELINE* GetLineAtMousePosition(float y) {
     int32_t lineIndex = static_cast<int32_t>((s_consoleHeight - (1.0f - y)) / s_fontHeight);
 
@@ -640,8 +549,6 @@ static CONSOLELINE* GetLineAtMousePosition(float y) {
     return nullptr;
 }
 
-// VERIFY: deafcbfa manual
-// OFFSET: 0x00764800
 static void PasteInInputLine(const char* text) {
     int32_t length = SStrLen(text);
 
@@ -692,8 +599,6 @@ static void PasteInInputLine(const char* text) {
     SetInputString(reinterpret_cast<const char*>(line->buffer));
 }
 
-// VERIFY: d9f1e771 auto
-// OFFSET: 0x00764990
 static int32_t OnChar(const void* data, void* param) {
     if (EventIsKeyDown(s_consoleHotKey) && IsConsoleEnabled()) {
         return 0;
@@ -713,8 +618,6 @@ static int32_t OnChar(const void* data, void* param) {
     return 0;
 }
 
-// VERIFY: 8301bc53 manual
-// OFFSET: 0x00764A10
 static int32_t OnMouseDown(const void* data, void* param) {
     const EVENT_DATA_MOUSE* mouse = static_cast<const EVENT_DATA_MOUSE*>(data);
 
@@ -760,8 +663,6 @@ static int32_t OnMouseDown(const void* data, void* param) {
     return 0;
 }
 
-// VERIFY: 18db0a1d manual
-// OFFSET: 0x00764B90
 static int32_t OnKeyDownRepeat(const void* data, void* param) {
     const EVENT_DATA_KEY* key = static_cast<const EVENT_DATA_KEY*>(data);
 
@@ -882,8 +783,6 @@ static int32_t OnKeyDownRepeat(const void* data, void* param) {
     return 0;
 }
 
-// VERIFY: ed71f29f manual
-// OFFSET: 0x00765270
 void ConsoleWrite(const char* str, COLOR_T color) {
     if (!str || !*str || !ConsoleDeviceExists() || !s_textFont) {
         return;
@@ -914,8 +813,6 @@ void ConsoleWrite(const char* str, COLOR_T color) {
     s_critsect.Leave();
 }
 
-// VERIFY: 7dcf8eb5 auto
-// OFFSET: 0x00765360
 void ConsoleWriteA(const char* format, COLOR_T color, ...) {
     if (!format || !*format || !ConsoleDeviceExists()) {
         return;
@@ -929,8 +826,6 @@ void ConsoleWriteA(const char* format, COLOR_T color, ...) {
     va_end(args);
 }
 
-// VERIFY: da6ae03f auto
-// OFFSET: 0x007653B0
 void ConsolePrintf(const char* format, ...) {
     if (!format || !*format || !ConsoleDeviceExists()) {
         return;
@@ -944,8 +839,6 @@ void ConsolePrintf(const char* format, ...) {
     va_end(args);
 }
 
-// VERIFY: d43d21f6 manual
-// OFFSET: 0x007658A0
 void ConsoleCommandExecute(const char* commandLine, int32_t addToHistory) {
     if (s_execState == EXECMODE::EM_RECORDING || s_execState == EXECMODE::EM_PROMPTOVERWRITE || s_execState == EXECMODE::EM_APPEND) {
         if (!AddLineToExecFile(commandLine)) {
@@ -996,8 +889,6 @@ done:
     }
 }
 
-// VERIFY: f39b7102 manual
-// OFFSET: 0x007659C0
 static int32_t OnIdle(const void* data, void* param) {
     float finalPos = s_active ? 1.0f - s_consoleHeight : 1.0f;
 
@@ -1037,8 +928,6 @@ static int32_t OnIdle(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: d6707bb6 manual
-// OFFSET: 0x00765AF0
 static int32_t OnKeyDown(const void* data, void* param) {
     const EVENT_DATA_KEY* key = static_cast<const EVENT_DATA_KEY*>(data);
 
@@ -1250,8 +1139,6 @@ static int32_t OnKeyDown(const void* data, void* param) {
     return 0;
 }
 
-// VERIFY: 8f2c32a0 auto
-// OFFSET: 0x00765FF0
 static void RegisterHandlers() {
     EventRegisterEx(EVENT_ID_CHAR, OnChar, nullptr, 7.0f);
     EventRegisterEx(EVENT_ID_IDLE, OnIdle, nullptr, 7.0f);
@@ -1263,8 +1150,6 @@ static void RegisterHandlers() {
     EventRegisterEx(EVENT_ID_MOUSEMOVE, OnMouseMove, nullptr, 7.0f);
 }
 
-// VERIFY: 2345be12 auto
-// OFFSET: 0x007660D0
 static void UnregisterHandlers() {
     EventUnregister(EVENT_ID_CHAR, OnChar);
     EventUnregister(EVENT_ID_IDLE, OnIdle);
@@ -1276,8 +1161,6 @@ static void UnregisterHandlers() {
     EventUnregister(EVENT_ID_MOUSEMOVE, OnMouseMove);
 }
 
-// VERIFY: f77e438c auto
-// OFFSET: 0x00766140
 void ConsoleScreenInitialize(const char* title) {
     CRect windowSize;
     g_theGxDevicePtr->CapsWindowSize(windowSize);
@@ -1305,8 +1188,6 @@ void ConsoleScreenInitialize(const char* title) {
     s_batch = GxuFontCreateBatch(false, false);
 }
 
-// VERIFY: ef444a6a auto
-// OFFSET: 0x007662A0
 void ConsoleScreenDestroy() {
     EventSetConfirmCloseCallback(nullptr, nullptr);
     UnregisterHandlers();
@@ -1328,34 +1209,24 @@ void ConsoleScreenDestroy() {
     s_inputString = nullptr;
 }
 
-// VERIFY: 0aea2766 auto
-// OFFSET: 0x00763C40
 void SetConsoleKey(KEY key) {
     s_consoleHotKey = key;
 }
 
-// VERIFY: d98debac auto
-// OFFSET: 0x00763C50
 void ConsolePostClose() {
     EventPostCloseEx(EventGetCurrentContext());
 }
 
-// VERIFY: b605948e auto
-// OFFSET: 0x00763C60
 int32_t ConsoleGetActive() {
     return s_active;
 }
 
-// VERIFY: 7d2e703d auto
-// OFFSET: 0x00763C10
 int32_t ConsoleCommand_CloseConsole(const char* command, const char* arguments) {
     s_active = 0;
 
     return 0;
 }
 
-// VERIFY: a41a9191 manual
-// OFFSET: 0x00763CB0
 int32_t ConsoleCommand_RepeatHandler(const char* command, const char* arguments) {
     if (!arguments || !*arguments) {
         s_repeatCount = 0;
@@ -1386,8 +1257,6 @@ int32_t ConsoleCommand_RepeatHandler(const char* command, const char* arguments)
     return 1;
 }
 
-// VERIFY: cf5901b2 auto
-// OFFSET: 0x00764E80
 int32_t ConsoleCommand_ClearConsole(const char* command, const char* arguments) {
     s_NumLines = 0;
     s_linelist.Clear();
@@ -1395,8 +1264,6 @@ int32_t ConsoleCommand_ClearConsole(const char* command, const char* arguments) 
     return 1;
 }
 
-// VERIFY: 732da556 manual
-// OFFSET: 0x00764EA0
 int32_t ConsoleCommand_Proportional(const char* command, const char* arguments) {
     s_baseTextFlags ^= 0x10;
 
@@ -1407,8 +1274,6 @@ int32_t ConsoleCommand_Proportional(const char* command, const char* arguments) 
     return 1;
 }
 
-// VERIFY: 46e534de manual
-// OFFSET: 0x00764EE0
 int32_t ConsoleCommand_CharSpacing(const char* command, const char* arguments) {
     s_charSpacing = arguments && *arguments ? SStrToFloat(arguments) : 0.0f;
 
@@ -1419,8 +1284,6 @@ int32_t ConsoleCommand_CharSpacing(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: f87a852d manual
-// OFFSET: 0x00764F30
 int32_t ConsoleCommand_DefaultSettings(const char* command, const char* arguments) {
     s_fontHeight = 0.02f;
 
@@ -1452,8 +1315,6 @@ int32_t ConsoleCommand_DefaultSettings(const char* command, const char* argument
     return 1;
 }
 
-// VERIFY: 44dcb448 auto
-// OFFSET: 0x007650A0
 int32_t ConsoleCommand_FontSize(const char* command, const char* arguments) {
     float height = SStrToFloat(arguments) * 0.001f;
 
@@ -1481,8 +1342,6 @@ int32_t ConsoleCommand_FontSize(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: 5658d233 auto
-// OFFSET: 0x00765170
 int32_t ConsoleCommand_Font(const char* command, const char* arguments) {
     char fontName[260] = "Fonts\\";
     SStrPack(fontName, arguments, sizeof(fontName));
@@ -1506,8 +1365,6 @@ int32_t ConsoleCommand_Font(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: a6270597 auto
-// OFFSET: 0x00765400
 int32_t ConsoleCommand_CurrentSettings(const char* command, const char* arguments) {
     char buffer[260];
 
@@ -1523,8 +1380,6 @@ int32_t ConsoleCommand_CurrentSettings(const char* command, const char* argument
     return 1;
 }
 
-// VERIFY: 24dc018f manual
-// OFFSET: 0x007654A0
 int32_t ConsoleCommand_FontColor(const char* command, const char* arguments) {
     char colorClass[64];
     uint32_t red;
@@ -1586,8 +1441,6 @@ int32_t ConsoleCommand_FontColor(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: 9395b76d auto
-// OFFSET: 0x00765670
 int32_t ConsoleCommand_BufferSize(const char* command, const char* arguments) {
     if (!arguments || !*arguments) {
         ConsoleWrite("Please specify how many lines to display", ERROR_COLOR);
@@ -1614,8 +1467,6 @@ int32_t ConsoleCommand_BufferSize(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: 0cba3f9b auto
-// OFFSET: 0x00765700
 int32_t ConsoleCommand_BackGroundColor(const char* command, const char* arguments) {
     uint32_t alpha;
     uint32_t red;
@@ -1646,8 +1497,6 @@ int32_t ConsoleCommand_BackGroundColor(const char* command, const char* argument
     return 1;
 }
 
-// VERIFY: 83ee3329 auto
-// OFFSET: 0x007657C0
 int32_t ConsoleCommand_HighLightColor(const char* command, const char* arguments) {
     uint32_t alpha;
     uint32_t red;
@@ -1678,8 +1527,6 @@ int32_t ConsoleCommand_HighLightColor(const char* command, const char* arguments
     return 1;
 }
 
-// VERIFY: 71965691 auto
-// OFFSET: 0x00765880
 int32_t ConsoleCommand_AppendLogToFile(const char* command, const char* arguments) {
     ConsoleWrite("Access Denied", ERROR_COLOR);
 

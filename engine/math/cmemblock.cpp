@@ -4,8 +4,6 @@
 #include "engine/math/cmemblock.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: ba4475ac manual
-// OFFSET: 0x009844E0
 void CMemBlock::Set32b_(uint32_t* dest, uint32_t value, uint32_t bytes) {
     uint32_t blocks = bytes >> 4;
     uint32_t remaining = (bytes >> 2) - 4 * (bytes >> 4);
@@ -28,8 +26,6 @@ void CMemBlock::Set32b_(uint32_t* dest, uint32_t value, uint32_t bytes) {
     }
 }
 
-// VERIFY: f0c9764e auto
-// OFFSET: 0x00984540
 void CMemBlock::Set32b_(uint8_t* dest, uint8_t value, uint32_t bytes) {
     uint32_t head = static_cast<uint32_t>(-reinterpret_cast<intptr_t>(dest)) & 3;
     uint32_t tail = (bytes - head) & 3;
@@ -62,8 +58,6 @@ void CMemBlock::Set32b_(uint8_t* dest, uint8_t value, uint32_t bytes) {
     }
 }
 
-// VERIFY: 24816e3e auto
-// OFFSET: 0x009845D0
 void CMemBlock::SetM_(uint8_t* dest, uint8_t value, uint32_t bytes) {
     if (bytes >= 16) {
         CMemBlock::Set32b_(dest, value, bytes);
@@ -104,7 +98,6 @@ void CMemBlock::SetM_(uint8_t* dest, uint8_t value, uint32_t bytes) {
     }
 }
 
-// INLINED
 inline void CMemBlock::Free() {
     if (this->mem_) {
         STORM_ASSERT(mem_ <= mem && size_ >= size);
@@ -119,35 +112,27 @@ inline void CMemBlock::Free() {
     }
 }
 
-// VERIFY: e1352d2f manual
-// OFFSET: [0x00984670, 0x00984770]
 CMemBlock::~CMemBlock() {
     this->Free();
 }
 
-// VERIFY: 2b816450 manual
-// OFFSET: 0x009846B0
 void CMemBlock::Constructor_(uint32_t size, uint32_t offset, const char* name, int32_t line) {
     this->Free();
 
     uint8_t* block = size + offset ? static_cast<uint8_t*>(SMemAlloc(size + offset, __FILE__, __LINE__, SMEM_FLAG_ZEROMEMORY)) : reinterpret_cast<uint8_t*>(-1);
 
     this->mem_ = block;
-    STORM_ASSERT(mem_ != nullptr); // 12213: "mem_ != __null"
+    STORM_ASSERT(mem_ != nullptr);
     this->size_ = size + offset;
     this->size = size;
     this->mem = block + offset;
 }
 
-// VERIFY: 65708b0d auto
-// OFFSET: 0x00984730
 CMemBlock::CMemBlock(uint32_t size, uint32_t offset, const char* name, int32_t line) {
     this->mem_ = nullptr;
     this->Constructor_(size, offset, name, line);
 }
 
-// VERIFY: c22b0826 manual
-// OFFSET: 0x009847D0
 bool CMemBlock::Resize(uint32_t size, bool keep) {
     if (size != this->size) {
         uint32_t offset = this->size_ - this->size;
@@ -167,7 +152,7 @@ bool CMemBlock::Resize(uint32_t size, bool keep) {
             memset(this->mem + this->size, 0, size - this->size);
         }
 
-        STORM_ASSERT(mem_ != nullptr); // 12213: "mem_ != __null"
+        STORM_ASSERT(mem_ != nullptr);
         this->size_ = total;
         this->size = size;
     }

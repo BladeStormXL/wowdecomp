@@ -8,14 +8,10 @@ LockTypeRec::LockTypeRec() {
 LockTypeRec::~LockTypeRec() {
 }
 
-// VERIFY: 5d589169 auto
-// OFFSET: 0x008B2D70
 const char* LockTypeRec::GetFilename() {
     return "DBFilesClient\\LockType.dbc";
 }
 
-// VERIFY: edb56d40 auto
-// OFFSET: 0x008B2D80
 bool LockTypeRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

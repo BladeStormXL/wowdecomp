@@ -22,8 +22,6 @@
 #include "game/world/World.h"
 #include "engine/graphics/device/CGxMatrixStack.h"
 
-// VERIFY: 55e33c2a auto
-// OFFSET: 0x007D9780
 static int32_t CompareGroupDistance(const void* a, const void* b) {
     float distA = (*static_cast<CMapObjGroup* const*>(a))->distToCamera;
     float distB = (*static_cast<CMapObjGroup* const*>(b))->distToCamera;
@@ -35,8 +33,6 @@ static int32_t CompareGroupDistance(const void* a, const void* b) {
     return distB > distA;
 }
 
-// VERIFY: 18154d58 auto
-// OFFSET: 0x007D97C0
 static int32_t CompareMapObjDistance(const void* a, const void* b) {
     float distA = (*static_cast<CMapObj* const*>(a))->distToCamera;
     float distB = (*static_cast<CMapObj* const*>(b))->distToCamera;
@@ -48,8 +44,6 @@ static int32_t CompareMapObjDistance(const void* a, const void* b) {
     return distB > distA;
 }
 
-// VERIFY: 43651b8e manual
-// OFFSET: 0x007D9810
 void CMapObj::ProcessAsyncLoadQueue() {
     // Grows with the reads that wait.
     static std::vector<void*> pending;
@@ -72,7 +66,7 @@ void CMapObj::ProcessAsyncLoadQueue() {
 
             if (group->distToCamera < 40000.0f) {
                 CAsyncObject* object = group->asyncObject;
-                STORM_ASSERT(object); // 12213: "asyncObject"
+                STORM_ASSERT(object);
 
                 if (object->isCurrent || object->isRead || object->isProcessed) {
                     continue;
@@ -106,7 +100,7 @@ void CMapObj::ProcessAsyncLoadQueue() {
 
             if (mapObj->distToCamera < 40000.0f) {
                 CAsyncObject* object = mapObj->asyncObject;
-                STORM_ASSERT(object); // 12213: "asyncObject"
+                STORM_ASSERT(object);
 
                 if (object->isCurrent || object->isRead || object->isProcessed) {
                     continue;

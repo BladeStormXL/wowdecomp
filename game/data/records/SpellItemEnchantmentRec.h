@@ -35,20 +35,20 @@ enum ITEM_ENCHANTMENT_FLAGS : int32_t {
 
 class SpellItemEnchantmentRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_charges;
-    /* 0008 */ ITEM_ENCHANTMENT_EFFECT m_effect [NUM_SPELL_ITEM_ENCHANTMENT_EFFECTS];
-    /* 0014 */ int32_t m_effectPointsMin [NUM_SPELL_ITEM_ENCHANTMENT_EFFECTS];
-    /* 0020 */ int32_t m_effectPointsMax [NUM_SPELL_ITEM_ENCHANTMENT_EFFECTS];
-    /* 002C */ int32_t m_effectArg [NUM_SPELL_ITEM_ENCHANTMENT_EFFECTS];
-    /* 0038 */ const char* m_name_lang;
-    /* 003C */ int32_t m_itemVisual;
-    /* 0040 */ ITEM_ENCHANTMENT_FLAGS m_flags;
-    /* 0044 */ int32_t m_srcItemID;
-    /* 0048 */ int32_t m_conditionID;
-    /* 004C */ int32_t m_requiredSkillID;
-    /* 0050 */ int32_t m_requiredSkillRank;
-    /* 0054 */ int32_t m_minLevel;
+    int32_t m_ID;
+    int32_t m_charges;
+    ITEM_ENCHANTMENT_EFFECT m_effect [NUM_SPELL_ITEM_ENCHANTMENT_EFFECTS];
+    int32_t m_effectPointsMin [NUM_SPELL_ITEM_ENCHANTMENT_EFFECTS];
+    int32_t m_effectPointsMax [NUM_SPELL_ITEM_ENCHANTMENT_EFFECTS];
+    int32_t m_effectArg [NUM_SPELL_ITEM_ENCHANTMENT_EFFECTS];
+    const char* m_name_lang;
+    int32_t m_itemVisual;
+    ITEM_ENCHANTMENT_FLAGS m_flags;
+    int32_t m_srcItemID;
+    int32_t m_conditionID;
+    int32_t m_requiredSkillID;
+    int32_t m_requiredSkillRank;
+    int32_t m_minLevel;
 
     SpellItemEnchantmentRec();
     ~SpellItemEnchantmentRec();

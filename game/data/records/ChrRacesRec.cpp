@@ -8,14 +8,10 @@ ChrRacesRec::ChrRacesRec() {
 ChrRacesRec::~ChrRacesRec() {
 }
 
-// VERIFY: 51a19d4e auto
-// OFFSET: 0x008AC3C0
 const char* ChrRacesRec::GetFilename() {
     return "DBFilesClient\\ChrRaces.dbc";
 }
 
-// VERIFY: 6b0033d2 auto
-// OFFSET: 0x008AC3D0
 bool ChrRacesRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempClientPrefixIndices[1];
     uint32_t tempclientFileStringIndices[1];

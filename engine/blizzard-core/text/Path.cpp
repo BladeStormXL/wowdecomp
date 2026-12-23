@@ -3,8 +3,6 @@
 #include "engine/blizzard-core/text/Path.h"
 #include "engine/blizzard-core/text/String.h"
 
-// VERIFY: d8739b6c manual
-// OFFSET: 0x00428500
 const char* Blizzard::String::FindFilename(const char* str) {
     if (!str) {
         return "";
@@ -21,8 +19,6 @@ const char* Blizzard::String::FindFilename(const char* str) {
     return result;
 }
 
-// VERIFY: 033abbf1 manual
-// OFFSET: 0x00428540
 const char* System_String::FindExtension(const char* str, int32_t offset) {
     if (!str) {
         return "";
@@ -45,20 +41,14 @@ const char* System_String::FindExtension(const char* str, int32_t offset) {
     }
 }
 
-// VERIFY: 9e2dd077 auto
-// OFFSET: 0x00428600
 const char* Blizzard::String::FindExtension(const char* str) {
     return System_String::FindExtension(str, 1);
 }
 
-// VERIFY: 74fa00af auto
-// OFFSET: 0x00428620
 const char* Blizzard::String::FindExtensionWithLeadingDot(const char* str) {
     return System_String::FindExtension(str, 0);
 }
 
-// VERIFY: 73d381c7 manual
-// OFFSET: 0x00428640
 char Blizzard::String::FirstPathSeparator(const char* str) {
     if (!str) {
         return '\\';
@@ -73,8 +63,6 @@ char Blizzard::String::FirstPathSeparator(const char* str) {
     return '\\';
 }
 
-// VERIFY: c5079c80 manual
-// OFFSET: 0x0042A9B0
 void Blizzard::String::MakeUnivPath(const char* src, char* dst, int32_t count) {
     if (!dst || count <= 0) {
         return;
@@ -101,8 +89,6 @@ void Blizzard::String::MakeUnivPath(const char* src, char* dst, int32_t count) {
     *dst = '\0';
 }
 
-// VERIFY: 19699d61 manual
-// OFFSET: 0x0042AA00
 void Blizzard::String::MakeBackslashPath(const char* src, char* dst, int32_t count) {
     if (!dst || count <= 0) {
         return;
@@ -129,8 +115,6 @@ void Blizzard::String::MakeBackslashPath(const char* src, char* dst, int32_t cou
     *dst = '\0';
 }
 
-// VERIFY: a5ce1a97 manual
-// OFFSET: 0x0042E420
 char* Blizzard::String::MakeConsistentPath(const char* src, char* dst, int32_t count) {
     if (!dst || count <= 0) {
         return nullptr;
@@ -176,8 +160,6 @@ char* Blizzard::String::MakeConsistentPath(const char* src, char* dst, int32_t c
     return dst;
 }
 
-// VERIFY: b5fe8341 manual
-// OFFSET: 0x0042E4B0
 void Blizzard::String::ForceTrailingSeparator(char* dst, int32_t count, char separator) {
     if (!dst) {
         return;
@@ -210,8 +192,6 @@ void Blizzard::String::ForceTrailingSeparator(char* dst, int32_t count, char sep
     dst[len + 1] = '\0';
 }
 
-// VERIFY: 930b3c91 manual
-// OFFSET: 0x0042E630
 char* Blizzard::String::FindPathSeparatorReverse(char* str, uint32_t maxchars) {
     char* result = nullptr;
 
@@ -226,8 +206,6 @@ char* Blizzard::String::FindPathSeparatorReverse(char* str, uint32_t maxchars) {
     return result;
 }
 
-// VERIFY: 14d0c9be auto
-// OFFSET: 0x00433510
 void Blizzard::String::JoinPath(char* dst, int32_t count, const char* dir, const char* file) {
     if (!dst) {
         return;

@@ -8,14 +8,10 @@ Achievement_CriteriaRec::Achievement_CriteriaRec() {
 Achievement_CriteriaRec::~Achievement_CriteriaRec() {
 }
 
-// VERIFY: 3fed5d5e auto
-// OFFSET: 0x008A8CB0
 const char* Achievement_CriteriaRec::GetFilename() {
     return "DBFilesClient\\Achievement_Criteria.dbc";
 }
 
-// VERIFY: 578704de auto
-// OFFSET: 0x008A8CC0
 bool Achievement_CriteriaRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempdescription_langIndices[16];
     uint32_t tempdescription_flag;

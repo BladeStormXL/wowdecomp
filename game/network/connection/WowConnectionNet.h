@@ -22,37 +22,37 @@ class WowConnectionNet {
 #pragma pack(push, 1)
     private:
     struct WORKER {
-        /* 0000 */ WowConnectionNet* owner;
-        /* 0004 */ SThread thread;
-        /* 0008 */ int32_t index;
-        /* 000C */ WowConnection* serviceConn;
-        /* 0010 */ SEvent event;
-        /* 0014 */ bool quit;
-        /* 0015 */ SCritSect lock;
-        /* 003D */ uint8_t unused_003D[3];
-        /* 0040 */ uint32_t lastTime;
+        WowConnectionNet* owner;
+        SThread thread;
+        int32_t index;
+        WowConnection* serviceConn;
+        SEvent event;
+        bool quit;
+        SCritSect lock;
+        uint8_t unused_003D[3];
+        uint32_t lastTime;
 
         WORKER();
     };
 #pragma pack(pop)
 
-    /* 0000 */ SThread m_thread;
-    /* 0004 */ SEvent m_stopEvent;
-    /* 0008 */ bool m_stop;
-    /* 0009 */ uint8_t unused_0009[3];
-    /* 000C */ int32_t m_numWorkers;
-    /* 0010 */ WowConnectionNet::WORKER m_workers[32];
-    /* 0890 */ SCritSect m_connectionsLock;
-    /* 08B8 */ TSExplicitList<WowConnection, offsetof(WowConnection, m_netLink)> m_connections;
-    /* 08C4 */ SSemaphore m_workerSemaphore;
-    /* 08C8 */ TSList<WowConnection::SENDNODE> unused_08C8;
-    /* 08D4 */ TSList<WowConnection::SENDNODE> unused_08D4;
-    /* 08E0 */ SSemaphore m_serviceSemaphore;
-    /* 08E4 */ void (*m_threadInit)();
-    /* 08E8 */ void* m_event;
-    /* 08EC */ uint8_t unused_08EC;
-    /* 08ED */ bool m_networkStarted;
-    /* 08EE */ uint8_t unused_08EE[2];
+    SThread m_thread;
+    SEvent m_stopEvent;
+    bool m_stop;
+    uint8_t unused_0009[3];
+    int32_t m_numWorkers;
+    WowConnectionNet::WORKER m_workers[32];
+    SCritSect m_connectionsLock;
+    TSExplicitList<WowConnection, offsetof(WowConnection, m_netLink)> m_connections;
+    SSemaphore m_workerSemaphore;
+    TSList<WowConnection::SENDNODE> unused_08C8;
+    TSList<WowConnection::SENDNODE> unused_08D4;
+    SSemaphore m_serviceSemaphore;
+    void (*m_threadInit)();
+    void* m_event;
+    uint8_t unused_08EC;
+    bool m_networkStarted;
+    uint8_t unused_08EE[2];
 
     public:
     WowConnectionNet(int32_t numThreads, void (*threadInit)());

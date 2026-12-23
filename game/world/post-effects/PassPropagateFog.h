@@ -10,10 +10,10 @@ class CGxShader;
 
 class PassPropagateFog : public FFX::Pass {
     public:
-    /* 0030 */ uint32_t m_useRect;
-    /* 0034 */ CGxShader* m_pixelShaders[2];
-    /* 003C */ C2Vector m_params[4];
-    /* 005C */ float unk_005C;
+    uint32_t m_useRect;
+    CGxShader* m_pixelShaders[2];
+    C2Vector m_params[4];
+    float unk_005C;
 
     ~PassPropagateFog() override;
     bool Valid() override;

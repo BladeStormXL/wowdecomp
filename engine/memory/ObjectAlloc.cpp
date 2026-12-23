@@ -5,13 +5,10 @@
 #include "engine/storm/storm.h"
 #include "engine/storm/SLock.h"
 
-// STATIC: 0x00B4AFC0
 static OBJALLOCGLOBALS s_globals;
 
-// STATIC: 0x00B4AFD0
 static SCritSect s_globalsLock;
 
-// INLINED
 CObjectHeap::CObjectHeap() {
     this->m_obj = nullptr;
     this->m_indexStack = nullptr;
@@ -21,7 +18,6 @@ CObjectHeap::CObjectHeap() {
 #endif
 }
 
-// INLINED
 CObjectHeap::CObjectHeap(const CObjectHeap& source) {
     this->m_obj = source.m_obj;
     this->m_indexStack = source.m_indexStack;
@@ -33,16 +29,13 @@ CObjectHeap::CObjectHeap(const CObjectHeap& source) {
 #endif
 }
 
-// INLINED
 CObjectHeap::~CObjectHeap() {
     if (this->m_obj) {
         SMemFree(this->m_obj, __FILE__, __LINE__, 0);
     }
 }
 
-// INLINED
 void CObjectHeap::Delete(uint32_t index, uint32_t objSize, uint32_t count) {
-    // 12213: "m_obj != __null"
     STORM_ASSERT(m_obj != nullptr);
     STORM_ASSERT(m_allocated);
     STORM_ASSERT(m_indexStack);
@@ -52,9 +45,7 @@ void CObjectHeap::Delete(uint32_t index, uint32_t objSize, uint32_t count) {
     }
 }
 
-// INLINED
 void* CObjectHeap::Ptr(uint32_t index, uint32_t objSize, uint32_t count) const {
-    // 12213: "m_obj != __null"
     STORM_ASSERT(m_obj != nullptr);
 
 #if defined(WOWDECOMP_ASSERTIONS)
@@ -70,7 +61,6 @@ void* CObjectHeap::Ptr(uint32_t index, uint32_t objSize, uint32_t count) const {
     return static_cast<char*>(this->m_obj) + index * objSize;
 }
 
-// INLINED
 CObjectHeapList::CObjectHeapList() {
     this->m_objSize = 0;
     this->m_objsPerBlock = 128;
@@ -83,10 +73,7 @@ CObjectHeapList::CObjectHeapList() {
     this->m_freeEmptyHeaps = 1;
 }
 
-// VERIFY: 1ee37614 manual
-// OFFSET: 0x004D2AA0
 bool CObjectHeap::Allocate(uint32_t objSize, uint32_t count, const char* name) {
-    // 12213: "m_obj == __null"
     STORM_ASSERT(m_obj == nullptr);
 
     this->m_obj = SMemAlloc(count * (objSize + sizeof(uint32_t)), name, 0, 0x2000000);
@@ -109,21 +96,16 @@ bool CObjectHeap::Allocate(uint32_t objSize, uint32_t count, const char* name) {
     return this->m_obj != nullptr;
 }
 
-// VERIFY: 763163e1 auto
-// OFFSET: 0x004D2B10
 OBJALLOCGLOBALS* GetObjAllocGlobals() {
     s_globalsLock.Enter();
 
     return &s_globals;
 }
 
-// VERIFY: 3bafdd5f auto
-// OFFSET: 0x004D2B20
 void ReleaseObjAllocGlobals() {
     s_globalsLock.Leave();
 }
 
-// INLINED
 void CObjectHeap::Free() {
     STORM_ASSERT(m_allocated == 0);
 
@@ -134,8 +116,6 @@ void CObjectHeap::Free() {
     this->m_obj = nullptr;
 }
 
-// VERIFY: 7d28d1a5 manual
-// OFFSET: 0x004D2B30
 void CObjectHeapList::FreeEmptyHeaps() {
     uint32_t count = this->m_heaps.Count();
     uint32_t allocated = 0;
@@ -183,8 +163,6 @@ void CObjectHeapList::FreeEmptyHeaps() {
     this->m_hasEmptyHeaps = emptyHeaps != 0;
 }
 
-// VERIFY: a5a75ca6 manual
-// OFFSET: 0x004D2C30
 uint32_t CObjectHeapList::BlocksAllocated() const {
     uint32_t allocated = 0;
 
@@ -195,8 +173,6 @@ uint32_t CObjectHeapList::BlocksAllocated() const {
     return allocated;
 }
 
-// VERIFY: 8e6272eb auto
-// OFFSET: 0x004D2C50
 uint32_t CObjectHeapList::TotalHeaps() const {
     uint32_t heaps = 0;
 
@@ -209,8 +185,6 @@ uint32_t CObjectHeapList::TotalHeaps() const {
     return heaps;
 }
 
-// VERIFY: fdc6e79c auto
-// OFFSET: 0x004D2C80
 uint32_t CObjectHeapList::PercentUsed() const {
     uint32_t capacity = 0;
     uint32_t allocated = 0;
@@ -225,8 +199,6 @@ uint32_t CObjectHeapList::PercentUsed() const {
     return capacity ? 100 * allocated / capacity : 0;
 }
 
-// VERIFY: 6ca854e3 auto
-// OFFSET: 0x004D2CC0
 int32_t CObjectHeap::New(uint32_t objSize, uint32_t count, uint32_t* index, const char* name, void** ptr, bool zero) {
     STORM_ASSERT(index);
 
@@ -252,13 +224,10 @@ int32_t CObjectHeap::New(uint32_t objSize, uint32_t count, uint32_t* index, cons
     return 1;
 }
 
-// INLINED
 void* CObjectHeapList::Ptr(uint32_t index) const {
     return this->m_heaps.m_data[index / this->m_objsPerBlock].Ptr(index % this->m_objsPerBlock, this->m_objSize, this->m_objsPerBlock);
 }
 
-// VERIFY: ec42cc99 auto
-// OFFSET: 0x004D2D40
 void* ObjectPtr(uint32_t heapId, uint32_t memHandle) {
     s_globalsLock.Enter();
 
@@ -270,8 +239,6 @@ void* ObjectPtr(uint32_t heapId, uint32_t memHandle) {
     return ptr;
 }
 
-// VERIFY: 1c705ebd manual
-// OFFSET: 0x004D2F00
 void CObjectHeapList::Delete(uint32_t index) {
     uint32_t heapIndex = index / this->m_objsPerBlock;
     CObjectHeap& heap = this->m_heaps[heapIndex];
@@ -295,8 +262,6 @@ void CObjectHeapList::Delete(uint32_t index) {
     }
 }
 
-// VERIFY: d5d48ee3 manual
-// OFFSET: 0x004D2F90
 static void HeapUse() {
     s_globalsLock.Enter();
 
@@ -320,16 +285,12 @@ static void HeapUse() {
     s_globalsLock.Leave();
 }
 
-// VERIFY: 816bb6c5 auto
-// OFFSET: 0x004D3100
 void ObjectFree(uint32_t heapId, uint32_t memHandle) {
     s_globalsLock.Enter();
     s_globals.objects[heapId].Delete(memHandle);
     s_globalsLock.Leave();
 }
 
-// VERIFY: 862b80b0 manual
-// OFFSET: 0x004D3250
 int32_t CObjectHeapList::New(uint32_t* index, void** ptr, bool zero) {
     CObjectHeap* heap = nullptr;
     uint32_t count = this->m_heaps.Count();
@@ -373,8 +334,6 @@ int32_t CObjectHeapList::New(uint32_t* index, void** ptr, bool zero) {
     return 1;
 }
 
-// VERIFY: 5a8067f9 auto
-// OFFSET: 0x004D3330
 int32_t ObjectAlloc(uint32_t heapId, uint32_t* memHandle, void** objectPtr, bool zero) {
     if (!memHandle) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -407,8 +366,6 @@ int32_t ObjectAlloc(uint32_t heapId, uint32_t* memHandle, void** objectPtr, bool
     return 1;
 }
 
-// VERIFY: 493549ac auto
-// OFFSET: 0x004D3580
 void ObjectAllocDestroy() {
     HeapUse();
 
@@ -417,8 +374,6 @@ void ObjectAllocDestroy() {
     s_globalsLock.Leave();
 }
 
-// VERIFY: 739a3bb6 auto
-// OFFSET: 0x004D3650
 uint32_t ObjectAllocAddHeap(uint32_t objectSize, uint32_t objectsPerBlock, const char* name, bool freeEmptyHeaps) {
     if (!objectSize) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);

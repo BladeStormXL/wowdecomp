@@ -10,7 +10,7 @@ class CDataStore;
 class C3Spline_CatmullRom : public C3Spline {
 
     public:
-    /* 01C0 */ SPLINE_MODE splineMode;
+    SPLINE_MODE splineMode;
 
     C3Spline_CatmullRom();
 

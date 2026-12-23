@@ -17,14 +17,14 @@ struct MODIFIEDCLICK_DATA {
         DEFAULT = 0x1, // The binding came from BINDING_SET_DEFAULT.
     };
 
-    /* 0000 */ uint32_t m_flags; // FLAGS
-    /* 0004 */ uint32_t m_modifiers;
-    /* 0008 */ const char* m_button;
+    uint32_t m_flags; // FLAGS
+    uint32_t m_modifiers;
+    const char* m_button;
 };
 
 struct MODIFIEDCLICK : public TSHashObject<MODIFIEDCLICK, HASHKEY_STRI> {
     public:
-    /* 0018 */ MODIFIEDCLICK_DATA m_data [4];
+    MODIFIEDCLICK_DATA m_data [4];
 
     void GetBinding(BINDING_SET set, char* binding, int32_t maxLength, uint32_t* flags);
     BOOL IsActive(BINDING_SET set);

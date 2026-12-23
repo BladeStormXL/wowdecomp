@@ -9,8 +9,8 @@ class SFileImpl;
 
 class UnitBloodLevelsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_Violencelevel [3];
+    int32_t m_ID;
+    int32_t m_Violencelevel [3];
 
     UnitBloodLevelsRec();
     ~UnitBloodLevelsRec();

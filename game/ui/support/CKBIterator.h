@@ -8,8 +8,8 @@ class XMLNode;
 
 class CKBIterator {
     public:
-    /* 0000 */ XMLNode* m_node;
-    /* 0004 */ int32_t m_index;
+    XMLNode* m_node;
+    int32_t m_index;
 
     void GoToFirst();
     void GoToNext();

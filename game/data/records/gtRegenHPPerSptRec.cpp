@@ -7,8 +7,6 @@ gtRegenHPPerSptRec::gtRegenHPPerSptRec() {
 gtRegenHPPerSptRec::~gtRegenHPPerSptRec() {
 }
 
-// VERIFY: 5b46113a auto
-// OFFSET: 0x008B0040
 const char* gtRegenHPPerSptRec::GetFilename() {
     return "DBFilesClient\\gtRegenHPPerSpt.dbc";
 }

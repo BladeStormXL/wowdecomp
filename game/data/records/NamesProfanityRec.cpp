@@ -7,8 +7,6 @@ NamesProfanityRec::NamesProfanityRec() {
 NamesProfanityRec::~NamesProfanityRec() {
 }
 
-// VERIFY: ebf8a040 auto
-// OFFSET: 0x008BCB50
 const char* NamesProfanityRec::GetFilename() {
     return "DBFilesClient\\NamesProfanity.dbc";
 }

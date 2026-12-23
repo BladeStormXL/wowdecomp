@@ -13,10 +13,10 @@ class StationeryRec {
         DEFAULT = 1,
     };
 
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_itemID;
-    /* 0008 */ const char* m_texture;
-    /* 000C */ int32_t m_flags;
+    int32_t m_id;
+    int32_t m_itemID;
+    const char* m_texture;
+    int32_t m_flags;
 
     StationeryRec();
     ~StationeryRec();

@@ -9,8 +9,8 @@ class SFileImpl;
 
 class GMTicketCategoryRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_category;
+    int32_t m_id;
+    const char* m_category;
 
     GMTicketCategoryRec();
     ~GMTicketCategoryRec();

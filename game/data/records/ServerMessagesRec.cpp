@@ -8,8 +8,6 @@ ServerMessagesRec::ServerMessagesRec() {
 ServerMessagesRec::~ServerMessagesRec() {
 }
 
-// VERIFY: 05d24ae4 auto
-// OFFSET: 0x008B5B60
 const char* ServerMessagesRec::GetFilename() {
     return "DBFilesClient\\ServerMessages.dbc";
 }

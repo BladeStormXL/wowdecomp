@@ -5,9 +5,9 @@
 
 class CDynamicString {
     public:
-    /* 0000 */ int32_t m_length;
-    /* 0004 */ int32_t m_capacity;
-    /* 0008 */ char* m_buffer;
+    int32_t m_length;
+    int32_t m_capacity;
+    char* m_buffer;
 
     CDynamicString();
     ~CDynamicString();

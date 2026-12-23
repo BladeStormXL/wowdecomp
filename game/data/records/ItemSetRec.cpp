@@ -8,14 +8,10 @@ ItemSetRec::ItemSetRec() {
 ItemSetRec::~ItemSetRec() {
 }
 
-// VERIFY: ac07651e auto
-// OFFSET: 0x008B0CE0
 const char* ItemSetRec::GetFilename() {
     return "DBFilesClient\\ItemSet.dbc";
 }
 
-// VERIFY: 32af12ad auto
-// OFFSET: 0x008B0CF0
 bool ItemSetRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

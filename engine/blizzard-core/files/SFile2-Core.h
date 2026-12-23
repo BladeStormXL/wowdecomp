@@ -44,47 +44,47 @@ class ARCHIVEREC;
 }
 
 struct SOVERLAPPED {
-    /* 0000 */ uint32_t Offset;
-    /* 0004 */ SEvent* hEvent;
+    uint32_t Offset;
+    SEvent* hEvent;
 };
 
 class SArchive {
     public:
-    /* 0000 */ SARCHIVE_TYPE m_type;
-    /* 0004 */ System_SFile::ARCHIVEREC* m_archive;
+    SARCHIVE_TYPE m_type;
+    System_SFile::ARCHIVEREC* m_archive;
 };
 
 struct SFileLock {
-    /* 0000 */ Blizzard::Lock::Mutex m_mutex;
-    /* 0018 */ uint32_t unused_0018;
-    /* 001C */ uint8_t unused_001C[16];
+    Blizzard::Lock::Mutex m_mutex;
+    uint32_t unused_0018;
+    uint8_t unused_001C[16];
 
     SFileLock();
     ~SFileLock();
 };
 
 struct SFileStreamingStatus {
-    /* 0000 */ bool m_enabled;
-    /* 0001 */ bool m_initialized;
-    /* 0002 */ bool m_flag2;
-    /* 0003 */ bool m_flag3;
-    /* 0004 */ uint32_t m_build;
+    bool m_enabled;
+    bool m_initialized;
+    bool m_flag2;
+    bool m_flag3;
+    uint32_t m_build;
 };
 
 class SFileImpl {
     public:
-    /* 0000 */ SFILE_TYPE m_type;
-    /* 0004 */ Blizzard::File::StreamRecord* m_stream;
-    /* 0008 */ SArchive* m_archive;
-    /* 000C */ char* m_name;
-    /* 0010 */ void* m_actualName;
-    /* 0014 */ uint32_t m_size;
-    /* 0018 */ uint8_t* m_data;
-    /* 001C */ uint32_t m_position;
-    /* 0020 */ IOMopaqUnit* m_file;
-    /* 0024 */ uint32_t unused_0024;
-    /* 0028 */ uint32_t unused_0028;
-    /* 002C */ SFileLock* m_lock;
+    SFILE_TYPE m_type;
+    Blizzard::File::StreamRecord* m_stream;
+    SArchive* m_archive;
+    char* m_name;
+    void* m_actualName;
+    uint32_t m_size;
+    uint8_t* m_data;
+    uint32_t m_position;
+    IOMopaqUnit* m_file;
+    uint32_t unused_0024;
+    uint32_t unused_0028;
+    SFileLock* m_lock;
 
     SFileImpl(SFILE_TYPE type);
     ~SFileImpl();
@@ -147,20 +147,20 @@ class SFile {
     /** The calling thread asks for names as they are (true), until it says false. Answers what it said before. */
     static bool SetRawNames(bool raw);
 
-    /* 0000 */ uint8_t unused_0000[1];
+    uint8_t unused_0000[1];
 };
 
 namespace System_SFile2 {
 
 struct SFileFatalInfo {
-    /* 0000 */ bool m_fatal;
+    bool m_fatal;
 
     SFileFatalInfo();
 };
 
 struct FileHashEntry {
-    /* 0000 */ std::string m_path;
-    /* 001C */ SFILE_TYPE m_type;
+    std::string m_path;
+    SFILE_TYPE m_type;
 };
 
 struct FileHashCompare {
@@ -173,10 +173,10 @@ typedef std::map<std::string, FileHashEntry, FileHashCompare> FileHash;
 typedef bool (*SOUNDCACHECALLBACK)(const void* data, uint32_t size, Blizzard::Memory::TempBuffer<uint8_t, 0x400000>* buffer);
 
 struct ScanDirCookie {
-    /* 0000 */ uint32_t unused_0000;
-    /* 0004 */ const char* m_root;
-    /* 0008 */ uint32_t m_rootLength;
-    /* 000C */ const char* m_prefix;
+    uint32_t unused_0000;
+    const char* m_root;
+    uint32_t m_rootLength;
+    const char* m_prefix;
 };
 
 extern char s_dataPath[260];

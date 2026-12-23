@@ -22,9 +22,9 @@ class CSimpleScaleAnim : public CSimpleAnim {
     static void DestroyScriptMetaTable();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0098 */ FRAMEPOINT m_origin;
-    /* 009C */ C2Vector m_originOffset;
-    /* 00A4 */ C2Vector m_scaleChange;
+    FRAMEPOINT m_origin;
+    C2Vector m_originOffset;
+    C2Vector m_scaleChange;
 
     virtual ~CSimpleScaleAnim();
     virtual int32_t GetScriptMetaTable();

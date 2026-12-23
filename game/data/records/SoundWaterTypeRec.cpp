@@ -7,8 +7,6 @@ SoundWaterTypeRec::SoundWaterTypeRec() {
 SoundWaterTypeRec::~SoundWaterTypeRec() {
 }
 
-// VERIFY: 2e16a9ad auto
-// OFFSET: 0x008B7280
 const char* SoundWaterTypeRec::GetFilename() {
     return "DBFilesClient\\SoundWaterType.dbc";
 }

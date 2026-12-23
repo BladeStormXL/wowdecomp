@@ -34,39 +34,27 @@
 #include "game/data/records/SpellChainEffectsRec.h"
 #include "game/data/records/SpellVisualRec.h"
 
-// STATIC: 0x00D39750
 static CLightningManager* s_lightningManager;
 
-// STATIC: 0x00AF5090
 static int32_t s_lastUpdateTime = -1;
 
-// STATIC: 0x00AF5094
 static TSList<BlizzardObject> s_blizzardObjects;
 
-// STATIC: 0x00AF50A0
 static TSList<LightningObject> s_lightningObjects;
 
-// STATIC: 0x00D3975C
 static CDataAllocator s_blizzardObjectHeap(sizeof(BlizzardObject), 8);
 
-// STATIC: 0x00D39770
 static CDataAllocator s_shardHeap(sizeof(Shard), 32);
 
-// STATIC: 0x00D39798
 static EclipseState s_eclipse;
 
-// STATIC: 0x00AF50AC
 static TSList<MountTransitionObject> s_mountTransitions;
 
-// STATIC: 0x00D39758
 static TSGrowableArray<TSGrowableArray<const SpellVisualKitModelAttachRec*>*>* s_modelAttachRecByKitRecID;
 
-// INLINED
 LightningObject::LightningObject() : refCount(1) {
 }
 
-// VERIFY: 67173777 auto
-// OFFSET: 0x007FAA40
 C3Vector LightningObject::GetCasterPosition(CGUnit_C* unit, uint32_t attachment, const C3Vector& offset, int32_t raw) {
     CM2Model* model = unit->m_worldModel;
     C3Vector base = unit->m_vehiclePassenger ? unit->GetModelPosition() : unit->GetPosition();
@@ -95,8 +83,6 @@ C3Vector LightningObject::GetCasterPosition(CGUnit_C* unit, uint32_t attachment,
     return position;
 }
 
-// VERIFY: 3636aab1 manual
-// OFFSET: 0x007FABF0
 C3Vector LightningObject::GetImpactPosition(CGUnit_C* unit, uint32_t spellId) {
     CM2Model* model = unit->m_worldModel;
     C3Vector position = unit->m_vehiclePassenger ? unit->GetModelPosition() : unit->GetPosition();
@@ -140,8 +126,6 @@ C3Vector LightningObject::GetImpactPosition(CGUnit_C* unit, uint32_t spellId) {
     return position;
 }
 
-// VERIFY: 9da237e2 manual
-// OFFSET: 0x007FAE90
 bool LightningObject::Tick(uint32_t currentTime) {
     for (uint32_t i = 0; i < this->bolts.Count(); i++) {
         Bolt& bolt = this->bolts[i];
@@ -215,8 +199,6 @@ bool LightningObject::Tick(uint32_t currentTime) {
     return (this->flags & LightningObject::LIGHTNING_FLAGS::FLAG_PERSISTENT) || currentTime < this->endTime;
 }
 
-// VERIFY: a8f49189 manual
-// OFFSET: 0x007FB6E0
 LightningObject::~LightningObject() {
     STORM_ASSERT(s_lightningManager);
 
@@ -241,8 +223,6 @@ LightningObject::~LightningObject() {
     }
 }
 
-// VERIFY: 1522f2db manual
-// OFFSET: 0x007FBB80
 void SpellVisualsShutdownModelAttachLookup() {
     if (!s_modelAttachRecByKitRecID) {
         return;
@@ -260,8 +240,6 @@ void SpellVisualsShutdownModelAttachLookup() {
     s_modelAttachRecByKitRecID = nullptr;
 }
 
-// VERIFY: f470cb1c manual
-// OFFSET: 0x007FBE90
 void SpellVisualsInitializeModelAttachLookup() {
     SpellVisualsShutdownModelAttachLookup();
 
@@ -288,16 +266,12 @@ void SpellVisualsInitializeModelAttachLookup() {
     }
 }
 
-// VERIFY: 95aa500d manual
-// OFFSET: 0x007FC5A0
 void SpellVisualsInitialize() {
     s_lightningManager = new (SMemAlloc(sizeof(CLightningManager), __FILE__, __LINE__, 0)) CLightningManager();
     s_spellEffectLevelVar = CVar::Lookup("spellEffectLevel");
     SpellVisualsInitializeModelAttachLookup();
 }
 
-// VERIFY: 1702458f manual
-// OFFSET: 0x007FC9F0
 void SpellVisualsClear() {
     s_lightningObjects.Clear();
 
@@ -309,8 +283,6 @@ void SpellVisualsClear() {
     }
 }
 
-// VERIFY: 214943a1 auto
-// OFFSET: 0x007FCBC0
 void SpellVisualsShutdown() {
     SpellVisualsClear();
 
@@ -325,40 +297,28 @@ void SpellVisualsShutdown() {
     SpellVisualsShutdownModelAttachLookup();
 }
 
-// VERIFY: 93bdaa30 auto
-// OFFSET: 0x007F9EE0
 void SpellVisualsBlizzardStop(BlizzardObject** object) {
     (*object)->shardRate = 0.0f;
     *object = nullptr;
 }
 
-// VERIFY: b2592837 auto
-// OFFSET: 0x007F9F70
 int32_t SpellVisualsIsMountTransitionFinished(const MountTransitionObject* transition) {
     return (transition->m_flags >> 1) & 1;
 }
 
-// VERIFY: bea8214c auto
-// OFFSET: 0x007F9EC0
 void SpellVisualsRender() {
     s_lightningManager->Render(CGWorldFrame::GetActiveCamera()->m_position);
 }
 
-// VERIFY: 6a5e8212 auto
-// OFFSET: 0x007F9F00
 float SpellVisualsGetMountTransitionHeight(const MountTransitionObject* transition) {
     return transition->m_height;
 }
 
-// VERIFY: 37dce2c2 auto
-// OFFSET: 0x007F9F60
 void SpellVisualsFlagMountTransitionFinished(MountTransitionObject* mountTransObj) {
     STORM_ASSERT(mountTransObj);
     mountTransObj->m_flags |= MountTransitionObject::TRANSITION_FLAGS::TRANSITION_RISE_FINISHED;
 }
 
-// VERIFY: 96ae8133 manual
-// OFFSET: 0x007FA4D0
 void LightningObject::InitializeBolts(CGObject_C* caster, const WOWGUID* targets, uint32_t count, bool reverse, int32_t attachment) {
     uint32_t time = OsGetAsyncTimeMs() + this->chainEffects->m_SegDelay;
     this->endTime = time;
@@ -399,8 +359,6 @@ void LightningObject::InitializeBolts(CGObject_C* caster, const WOWGUID* targets
     }
 }
 
-// VERIFY: 985816b3 auto
-// OFFSET: 0x007FA620
 void SpellVisualsPlayCameraShakeID(int32_t id, const C3Vector* position) {
     SpellEffectCameraShakesRec* rec = g_spellEffectCameraShakesDB.GetRecord(id);
 
@@ -415,15 +373,11 @@ void SpellVisualsPlayCameraShakeID(int32_t id, const C3Vector* position) {
     }
 }
 
-// VERIFY: 3532766c auto
-// OFFSET: 0x007FA680
 void SpellVisualsBlizzardSetFrameOfReference(BlizzardObject* blizard, const C44Matrix* matrix) {
     STORM_ASSERT(blizard);
     blizard->SetFrameOfReference(matrix);
 }
 
-// VERIFY: eeefbc3b manual
-// OFFSET: 0x007FA930
 void SpellVisualsComputeMountTransitionJumpVec(const MountTransitionObject* mountTransObj, C3Vector* jump) {
     STORM_ASSERT(mountTransObj);
     *jump = mountTransObj->m_jumpVector;
@@ -452,8 +406,6 @@ void SpellVisualsComputeMountTransitionJumpVec(const MountTransitionObject* moun
     jump->z = height * jump->z;
 }
 
-// VERIFY: 32467c5c manual
-// OFFSET: 0x007FA9F0
 uint32_t SpellVisualsGetModelAttachRecCount(uint32_t spellVisualKitRecID) {
     STORM_ASSERT(s_modelAttachRecByKitRecID);
 
@@ -464,8 +416,6 @@ uint32_t SpellVisualsGetModelAttachRecCount(uint32_t spellVisualKitRecID) {
     return 0;
 }
 
-// VERIFY: d05aaf9b auto
-// OFFSET: 0x007FBE00
 MountTransitionObject* SpellVisualsStartMountTransition(CGUnit_C* unit) {
     STORM_ASSERT(unit);
 
@@ -487,8 +437,6 @@ MountTransitionObject* SpellVisualsStartMountTransition(CGUnit_C* unit) {
     return transition;
 }
 
-// VERIFY: e8f5ccd3 manual
-// OFFSET: 0x007FC5F0
 void LightningObject::CreateFromSpell(CGObject_C* caster, CEffect* effect, uint32_t chainEffectsId, const WOWGUID* targets, uint32_t count, uint32_t spellId, bool persist, bool reverse, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment) {
     if (!caster || !spellId) {
         return;
@@ -615,8 +563,6 @@ void LightningObject::CreateFromSpell(CGObject_C* caster, CEffect* effect, uint3
     } while (offset < 0x30);
 }
 
-// VERIFY: 65ff87a7 auto
-// OFFSET: 0x007FC950
 void SpellVisualsCreateChainLightning(CGUnit_C* caster, CEffect* effect, uint32_t chainEffectsId, bool persist, bool reverse, uint32_t spellId, const WOWGUID* targets, uint32_t count, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment) {
     if (caster) {
         LightningObject::CreateFromSpell(caster, effect, chainEffectsId, targets, count, spellId, persist, reverse, lightning, maxLightning, location, attachment);
@@ -631,8 +577,6 @@ inline void LightningObject::Release() { // (inferred)
     }
 }
 
-// VERIFY: a30f6eda manual
-// OFFSET: 0x007FC990
 void SpellVisualClearLightning(LightningObject* object) {
     uint32_t time = OsGetAsyncTimeMs();
     object->flags &= ~LightningObject::LIGHTNING_FLAGS::FLAG_PERSISTENT;
@@ -641,16 +585,12 @@ void SpellVisualClearLightning(LightningObject* object) {
     object->Release();
 }
 
-// VERIFY: c6399436 auto
-// OFFSET: 0x007FC9D0
 void SpellVisualsCancelMountTransition(MountTransitionObject* transition) {
     if (transition) {
         s_mountTransitions.DeleteNode(transition);
     }
 }
 
-// VERIFY: 1bb4ee05 auto
-// OFFSET: 0x007FAA20
 const SpellVisualKitModelAttachRec* SpellVisualsGetModelAttachRec(uint32_t spellVisualKitRecID, uint32_t index) {
     STORM_ASSERT(s_modelAttachRecByKitRecID);
     STORM_ASSERT(spellVisualKitRecID < s_modelAttachRecByKitRecID->Count());
@@ -659,8 +599,6 @@ const SpellVisualKitModelAttachRec* SpellVisualsGetModelAttachRec(uint32_t spell
     return (*(*s_modelAttachRecByKitRecID)[spellVisualKitRecID])[index];
 }
 
-// VERIFY: 4bfbe4ed manual
-// OFFSET: 0x007F9E10
 void EclipseState::Update(uint32_t time) {
     if (this->m_start == this->m_end) {
         return;
@@ -682,8 +620,6 @@ void EclipseState::Update(uint32_t time) {
     DayNight::SetFlashColor(this->m_color, blend);
 }
 
-// VERIFY: 21c0a07b manual
-// OFFSET: 0x007FA450
 void SpellVisualsHandleEclipse(const CImVector& color, float fadeRatio, const SpellRec* spell) {
     STORM_ASSERT((fadeRatio >= 0.0f) && (fadeRatio <= 1.0f));
     uint32_t castTime = SpellRec::GetCastTime(spell, 0, 0, 0);
@@ -695,14 +631,10 @@ void SpellVisualsHandleEclipse(const CImVector& color, float fadeRatio, const Sp
     s_eclipse.m_end = now + castTime + 100;
 }
 
-// VERIFY: b5145a50 auto
-// OFFSET: 0x007F9F10
 float SpellVisualsGetMountTransitionAlpha(const MountTransitionObject* transition) {
     return transition->m_alpha;
 }
 
-// VERIFY: 85b7ab4a auto
-// OFFSET: 0x007F9F20
 void SpellVisualsGetMountTransitionPosAndNormal(const MountTransitionObject* mountTransObj, C3Vector* position, C3Vector* up, float* facing) {
     STORM_ASSERT(mountTransObj);
     *position = mountTransObj->m_position;
@@ -710,8 +642,6 @@ void SpellVisualsGetMountTransitionPosAndNormal(const MountTransitionObject* mou
     *facing = mountTransObj->m_facing;
 }
 
-// VERIFY: 84edc23e manual
-// OFFSET: 0x007FCA30
 void SpellVisualsTick() {
     uint32_t time = OsGetAsyncTimeMs();
     LightningObject* lightning = s_lightningObjects.Head();
@@ -763,38 +693,29 @@ void SpellVisualsTick() {
     }
 }
 
-// STATIC: 0x00D397AC
 static uint32_t s_shardEventCount;
 
-// INLINED
 Shard::Shard() : model(nullptr), started(0) {
 }
 
-// INLINED
 Shard::~Shard() {
     if (this->model) {
         this->model->Release();
     }
 }
 
-// VERIFY: 58b50d0a auto
-// OFFSET: 0x007F9D80
 static void ShardAnimEventCallback(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param) {
     if ((++s_shardEventCount & 3) == 0 && eventId == M2_EVENT_ID::PlaySoundKit_SND) {
         SI2::PlaySoundKit(data, position, nullptr, nullptr, 0, nullptr, 1, 0);
     }
 }
 
-// VERIFY: e0f00e7f auto
-// OFFSET: 0x007FC200
 static void ShardSequenceCallback(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param) {
     if (!interrupted) {
         s_shardHeap.Delete(reinterpret_cast<Shard*>(static_cast<uintptr_t>(param)));
     }
 }
 
-// VERIFY: c8180770 manual
-// OFFSET: 0x007FB4B0
 BlizzardObject::BlizzardObject() : entity(nullptr), shardAccum(0.0f), hasFrame(0) {
     this->unused_0128[0] = 0.0f;
     this->unused_0128[1] = 0.0f;
@@ -802,8 +723,6 @@ BlizzardObject::BlizzardObject() : entity(nullptr), shardAccum(0.0f), hasFrame(0
     this->unused_0128[2] = 0.0f;
 }
 
-// VERIFY: 429896ff manual
-// OFFSET: 0x007F9DC0
 C3Vector BlizzardObject::GetWorldPosition() const {
     if (this->hasFrame) {
         return this->position * this->frame;
@@ -812,8 +731,6 @@ C3Vector BlizzardObject::GetWorldPosition() const {
     return this->position;
 }
 
-// VERIFY: d2163b1a manual
-// OFFSET: 0x007FA1B0
 void BlizzardObject::SetFrameOfReference(const C44Matrix* matrix) {
     this->hasFrame = matrix != nullptr;
 
@@ -834,8 +751,6 @@ void BlizzardObject::SetFrameOfReference(const C44Matrix* matrix) {
     CMap::ObjectUpdate(this->entity, transform, box, sphere, sphere.c, 0, 0xFFFFFFFF);
 }
 
-// VERIFY: 46a85d71 manual
-// OFFSET: 0x007FB2D0
 void BlizzardObject::Render(BOOL visible) {
     C3Vector position(0.0f, 0.0f, 0.0f);
 
@@ -894,15 +809,11 @@ void BlizzardObject::Render(BOOL visible) {
     }
 }
 
-// VERIFY: 453b4a0d auto
-// OFFSET: 0x007FB590
 int32_t BlizzardObject::WorldObjectRender(void* param, uint32_t flags, uint64_t param64, uintptr_t param32) {
     static_cast<BlizzardObject*>(param)->Render(flags & MAP_OBJECT_FUNC_VISIBLE);
     return 1;
 }
 
-// VERIFY: 9b4a9523 manual
-// OFFSET: 0x007FB5B0
 void BlizzardObject::Init(const C3Vector* position, const char* modelName, float radius, float rate) {
     this->position = *position;
     this->radius = radius;
@@ -926,8 +837,6 @@ void BlizzardObject::Init(const C3Vector* position, const char* modelName, float
     CMap::ObjectUpdate(this->entity, transform, box, sphere, sphere.c, 0, 0xFFFFFFFF);
 }
 
-// VERIFY: 7bc57b00 manual
-// OFFSET: 0x007FC0F0
 BlizzardObject::~BlizzardObject() {
     Shard* shard;
 
@@ -940,8 +849,6 @@ BlizzardObject::~BlizzardObject() {
     }
 }
 
-// VERIFY: 618bac84 auto
-// OFFSET: 0x007FC220
 bool BlizzardObject::Update() {
     float elapsed = FrameTime::s_tickTimeSec;
 
@@ -997,8 +904,6 @@ bool BlizzardObject::Update() {
     return 0.0f != this->shardRate || this->shards.Head();
 }
 
-// VERIFY: 4afc8cf8 auto
-// OFFSET: 0x007FA6A0
 int32_t MountTransitionObject::UpdateCharacterData() {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_unitGuid, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -1054,8 +959,6 @@ int32_t MountTransitionObject::UpdateCharacterData() {
     return 1;
 }
 
-// VERIFY: ca8128fc manual
-// OFFSET: 0x007FB7F0
 bool MountTransitionObject::Tick() {
     uint32_t now = OsGetAsyncTimeMs();
     float elapsed = static_cast<float>(now - this->m_lastTime) * TIME_SECONDS_PER_MILLISECOND_FLOAT;
@@ -1147,8 +1050,6 @@ bool MountTransitionObject::Tick() {
     return true;
 }
 
-// VERIFY: fda66b46 manual
-// OFFSET: 0x007FBD70
 BlizzardObject* SpellVisualsBlizzardCreate(const C3Vector* position, float radius, int32_t spellId, int32_t density, float rate) {
     SpellVisualKitAreaModelRec* rec = g_spellVisualKitAreaModelDB.GetRecordByIndex(density);
 

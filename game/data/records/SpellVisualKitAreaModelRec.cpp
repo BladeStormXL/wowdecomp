@@ -7,8 +7,6 @@ SpellVisualKitAreaModelRec::SpellVisualKitAreaModelRec() {
 SpellVisualKitAreaModelRec::~SpellVisualKitAreaModelRec() {
 }
 
-// VERIFY: 29e2b380 auto
-// OFFSET: 0x008B93C0
 const char* SpellVisualKitAreaModelRec::GetFilename() {
     return "DBFilesClient\\SpellVisualKitAreaModel.dbc";
 }

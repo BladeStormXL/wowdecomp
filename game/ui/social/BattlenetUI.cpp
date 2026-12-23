@@ -18,7 +18,6 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "engine/platform/Time.h"
 
-// STATIC: 0x00ACC8B0
 BattlenetUI::EventCallback BattlenetUI::s_eventCallbacks[26] = {
     { "BattlenetEvent_NewPresence", BattlenetUI::NewPresenceCB, 0 },
     { "BattlenetEvent_ToonOnline", BattlenetUI::SelfToonOnlineCB, 0 },
@@ -48,7 +47,6 @@ BattlenetUI::EventCallback BattlenetUI::s_eventCallbacks[26] = {
     { "BattlenetEvent_SettingChanged", BattlenetUI::SettingChangedCB, 0 },
 };
 
-// STATIC: 0x00ACC9E8
 BattlenetUI::PresenceCallback BattlenetUI::s_presenceCallbacks[NUM_BN_PRESENCE_FIELDS] = {
     { 0x10002, BattlenetUI::OnlinePresenceChangedCB, 0 },
     { 0x10003, BattlenetUI::OnlineTimeChangedCB, 0 },
@@ -73,55 +71,38 @@ BattlenetUI::PresenceCallback BattlenetUI::s_presenceCallbacks[NUM_BN_PRESENCE_F
     { 0x40001, BattlenetUI::FactionUpdateCB, 0 },
 };
 
-// STATIC: 0x00ACCCB0
 BattlenetUI::FriendInviteSentCB BattlenetUI::s_friendInviteSentCB;
 
-// STATIC: 0x00ACCCB8
 int32_t BattlenetUI::s_broadcastCount = 2;
 
-// STATIC: 0x00BD1B00
 uint32_t BattlenetUI::s_selfRealm;
 
-// STATIC: 0x00BD1B04
 bool BattlenetUI::s_initialized;
 
-// STATIC: 0x00BD1B05
 bool BattlenetUI::m_friendListLoaded;
 
-// STATIC: 0x00BD1B08
 BSN::BSNEncodedObject<Battlenet::Friends::FriendInviteContainer, Protocol>* BattlenetUI::m_friendInvites;
 
-// STATIC: 0x00BD1B0C
 BSN::BSNEncodedObject<Battlenet::Friends::FriendsOfFriendList, Protocol>* BattlenetUI::s_friendsOfFriend;
 
-// STATIC: 0x00BD1B10
 GeneralFunction::Callback* BattlenetUI::s_createConversationCB;
 
-// STATIC: 0x00BD1B14
 GeneralFunction::Callback* BattlenetUI::s_inviteToConversationCB;
 
-// STATIC: 0x00BD1B18
 GeneralFunction::Callback* BattlenetUI::s_friendsOfFriendCB;
 
-// STATIC: 0x00BD1B1C
 uint32_t BattlenetUI::s_selectedFriend;
 
-// STATIC: 0x00BD1B20
 uint32_t BattlenetUI::s_selectedBlock;
 
-// STATIC: 0x00BD1B24
 uint32_t BattlenetUI::s_selectedToonBlock;
 
-// STATIC: 0x00BD1B28
 BSN::Array<BattlenetUIFriend, 100> BattlenetUI::m_friends;
 
-// STATIC: 0x00BE5D0C
 char BattlenetUI::s_programString[16];
 
-// STATIC: 0x00BE5D1C
 float BattlenetUI::s_broadcastTime;
 
-// STATIC: 0x00BE5D20
 char BattlenetUI::s_displayName[72];
 
 // INLINED: the Real ID gate behind the BNFeaturesEnabled script: a Battle.net login on a
@@ -131,8 +112,6 @@ bool BattlenetUI::BNFeaturesEnabled() {
     return login && login->GetLoginServerType() == LOGIN_SERVER_TYPE_BATTLENET && !login->IsTrialAccount() && BattlenetAPI::IsRIDEnabled();
 }
 
-// VERIFY: d9b6deb2 manual
-// OFFSET: 0x00530D00
 char* FilterChatLinks(const char* source, char* dest, uint32_t size) {
     if (!source || !dest || !size) {
         SErrDisplayAppFatalMessage("", "", 0);
@@ -176,8 +155,6 @@ char* FilterChatLinks(const char* source, char* dest, uint32_t size) {
     return dest;
 }
 
-// VERIFY: af1ed3d3 auto
-// OFFSET: 0x00530DC0
 static int32_t CountFormatStrings(const char* format) {
     if (!format) {
         return 0;
@@ -232,8 +209,6 @@ static int32_t CountFormatStrings(const char* format) {
     return count;
 }
 
-// VERIFY: 3d11db98 auto
-// OFFSET: 0x00530E90
 int32_t BattlenetUI::QSortFriendInviteListByTimeCB(const void* a, const void* b) {
     int32_t time1 = static_cast<const Battlenet::Friends::FriendInvite*>(a)->m_time;
     int32_t time2 = static_cast<const Battlenet::Friends::FriendInvite*>(b)->m_time;
@@ -245,8 +220,6 @@ int32_t BattlenetUI::QSortFriendInviteListByTimeCB(const void* a, const void* b)
     return time1 < time2;
 }
 
-// VERIFY: 5e47b873 auto
-// OFFSET: 0x005326D0
 void BattlenetUI::SendScriptEvent(uint32_t event, const char* format, ...) {
     va_list args;
     va_start(args, format);
@@ -256,8 +229,6 @@ void BattlenetUI::SendScriptEvent(uint32_t event, const char* format, ...) {
     }
 }
 
-// VERIFY: 0ddbd7df auto
-// OFFSET: 0x00532700
 int32_t BattlenetUI::FindFriendIndex(uint32_t presenceId) {
     for (uint32_t i = 0; i < BattlenetUI::m_friends.m_count; i++) {
         if (BattlenetUI::m_friends[i].m_presenceID == presenceId) {
@@ -268,8 +239,6 @@ int32_t BattlenetUI::FindFriendIndex(uint32_t presenceId) {
     return -1;
 }
 
-// VERIFY: f5ec582e auto
-// OFFSET: 0x00532750
 BattlenetUIFriend* BattlenetUI::FindFriend(uint32_t presenceId) {
     for (uint32_t i = 0; i < BattlenetUI::m_friends.m_count; i++) {
         BattlenetUIFriend& entry = BattlenetUI::m_friends[i];
@@ -282,8 +251,6 @@ BattlenetUIFriend* BattlenetUI::FindFriend(uint32_t presenceId) {
     return nullptr;
 }
 
-// VERIFY: 9eaa7f3c auto
-// OFFSET: 0x00532800
 int32_t BattlenetUI::QSortDisambiguateFriendListCB(const void* a, const void* b) {
     const BattlenetUIFriend* friend1 = static_cast<const BattlenetUIFriend*>(a);
     const BattlenetUIFriend* friend2 = static_cast<const BattlenetUIFriend*>(b);
@@ -301,8 +268,6 @@ int32_t BattlenetUI::QSortDisambiguateFriendListCB(const void* a, const void* b)
     return result;
 }
 
-// VERIFY: 98854ef8 auto
-// OFFSET: 0x00532850
 void BattlenetUI::SortFriendInviteList() {
     if (!BattlenetUI::m_friendInvites) {
         SErrDisplayAppFatalMessage("", "", 0);
@@ -315,16 +280,12 @@ void BattlenetUI::SortFriendInviteList() {
     }
 }
 
-// VERIFY: 96eab942 auto
-// OFFSET: 0x00532890
 void BattlenetUI_LeaveRealm() {
     BattlenetUI::m_friendListLoaded = false;
     BattlenetUI::m_friends.m_count = 0;
     BattlenetUI::s_selfRealm = 0;
 }
 
-// VERIFY: 1faee593 manual
-// OFFSET: 0x005328B0
 void BattlenetUI::SetDisconnectedFromBattlenet(bool disconnected) {
     BattlenetUI::SendScriptEvent(SCRIPT_EVENT_BN_DISCONNECTED, "%b", disconnected);
 
@@ -339,14 +300,10 @@ void BattlenetUI::SetDisconnectedFromBattlenet(bool disconnected) {
     }
 }
 
-// VERIFY: 9dde2faf auto
-// OFFSET: 0x005328D0
 void BattlenetUI::SetBattlenetConnectionRecovered() {
     BattlenetUI::SendScriptEvent(SCRIPT_EVENT_BN_CONNECTED, nullptr);
 }
 
-// VERIFY: ad919403 manual
-// OFFSET: 0x00533D40
 bool BattlenetUI::AddToFriendList(uint32_t presenceId) {
     if (BattlenetUI::FindFriendIndex(presenceId) >= 0) {
         return true;
@@ -375,8 +332,6 @@ bool BattlenetUI::AddToFriendList(uint32_t presenceId) {
     return true;
 }
 
-// VERIFY: 1797aa8b auto
-// OFFSET: 0x00533F10
 int32_t BattlenetUI::UpdateAutoComplete(uint32_t& presenceId, uint32_t flags, int32_t add, const char* name) {
     if (BattlenetAPI::IsSelf(presenceId)) {
         return CGAutoCompleteName::RemoveFlags(presenceId, 0x7FFFFFFF);
@@ -402,8 +357,6 @@ int32_t BattlenetUI::UpdateAutoComplete(uint32_t& presenceId, uint32_t flags, in
     return result;
 }
 
-// VERIFY: 4e033cce auto
-// OFFSET: 0x00533FA0
 uint32_t BattlenetUI::GetSelfRealmID() {
     if (!BattlenetUI::s_selfRealm) {
         Battlenet::Presence::FieldVal toon = BattlenetAPI::GetPresenceValue(BattlenetAPI::GetPresenceIDForCurrentToon(), BattlenetUI::s_presenceCallbacks[BN_PRESENCE_TOON_NAME].m_field);
@@ -417,8 +370,6 @@ uint32_t BattlenetUI::GetSelfRealmID() {
     return BattlenetUI::s_selfRealm;
 }
 
-// VERIFY: 4a0688b2 manual
-// OFFSET: 0x00533FF0
 int32_t BattlenetUI::QSortFriendListCB(const void* a, const void* b) {
     const BattlenetUIFriend* friend1 = static_cast<const BattlenetUIFriend*>(a);
     const BattlenetUIFriend* friend2 = static_cast<const BattlenetUIFriend*>(b);
@@ -448,8 +399,6 @@ int32_t BattlenetUI::QSortFriendListCB(const void* a, const void* b) {
     return SStrCmpUTF8I(friend1->m_name.m_data, friend2->m_name.m_data, 72);
 }
 
-// VERIFY: bea02848 manual
-// OFFSET: 0x00534090
 void BattlenetUI::DisambiguateFriendList() {
     if (BattlenetUI::m_friends.m_count > 1) {
         qsort(BattlenetUI::m_friends.m_data, BattlenetUI::m_friends.m_count, sizeof(BattlenetUIFriend), BattlenetUI::QSortDisambiguateFriendListCB);
@@ -483,15 +432,11 @@ void BattlenetUI::DisambiguateFriendList() {
     }
 }
 
-// VERIFY: f8478297 auto
-// OFFSET: 0x005342D0
 bool BattlenetUI_IsAvailable() {
     Login* login = ClientServices::LoginConnection();
     return login && login->GetLoginServerType() == LOGIN_SERVER_TYPE_BATTLENET && !login->IsTrialAccount() && BattlenetAPI::IsRIDEnabled() && static_cast<BattlenetLogin*>(login)->IsConnected();
 }
 
-// VERIFY: 9732c054 manual
-// OFFSET: 0x00534320
 void BattlenetUI::Uninit() {
     BattlenetUI::s_initialized = false;
 
@@ -533,8 +478,6 @@ void BattlenetUI::Uninit() {
     }
 }
 
-// VERIFY: 64e9664d manual
-// OFFSET: 0x005346F0
 int32_t BattlenetUI::BNGetFriendInfoHelper(lua_State* L, uint32_t index) {
     if (index >= BattlenetUI::m_friends.m_count) {
         return 0;
@@ -626,8 +569,6 @@ int32_t BattlenetUI::BNGetFriendInfoHelper(lua_State* L, uint32_t index) {
     return 14;
 }
 
-// VERIFY: 51d722d8 manual
-// OFFSET: 0x00534B60
 int32_t BattlenetUI::BNGetToonInfoHelper(lua_State* L, uint32_t presenceId) {
     lua_pushboolean(L, BattlenetAPI::GetFocusedToon(BattlenetAPI::GetAccountPresenceId(presenceId)) == presenceId);
 
@@ -700,8 +641,6 @@ int32_t BattlenetUI::BNGetToonInfoHelper(lua_State* L, uint32_t presenceId) {
     return 14;
 }
 
-// VERIFY: eb18a89b auto
-// OFFSET: 0x00537B90
 void BattlenetUI::SelfToonOnlineCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -712,8 +651,6 @@ void BattlenetUI::SelfToonOnlineCB(void* param, int32_t argc, const GeneralFunct
     DebugLog("BNUI Self Toon Online, ID %u", presenceId);
 }
 
-// VERIFY: 8aafec95 auto
-// OFFSET: 0x00537C00
 void BattlenetUI::SelfToonOfflineCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -723,8 +660,6 @@ void BattlenetUI::SelfToonOfflineCB(void* param, int32_t argc, const GeneralFunc
     DebugLog("BNUI: Self Toon Offline");
 }
 
-// VERIFY: 03c80fe7 auto
-// OFFSET: 0x00537C60
 const char* BattlenetUI::GetNameForPresenceIdHelper(uint32_t presenceId) {
     uint32_t accountId = presenceId;
 
@@ -762,8 +697,6 @@ const char* BattlenetUI::GetNameForPresenceIdHelper(uint32_t presenceId) {
     return BattlenetUI::s_displayName;
 }
 
-// VERIFY: e675c286 manual
-// OFFSET: 0x00537D40
 void BattlenetUI::FriendInviteSentCB::Call(int32_t argc, const GeneralFunction::Arg* args) const {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -785,18 +718,12 @@ void BattlenetUI::FriendInviteSentCB::Call(int32_t argc, const GeneralFunction::
     DebugLog("BNUI: Friend Invite Send Result: %s", result ? "failure" : "success");
 }
 
-// VERIFY: 0926afe1 auto
-// OFFSET: 0x005EEB70
 void BattlenetUI::FriendInviteSentCB::Destroy() const {
 }
 
-// VERIFY: 4c0454a7 auto
-// OFFSET: 0x005EEB70
 void BattlenetUI::IgnoredFieldCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
 }
 
-// VERIFY: 8eee8765 auto
-// OFFSET: 0x00537DF0
 void BattlenetUI::FriendInviteListInitializedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -818,8 +745,6 @@ void BattlenetUI::FriendInviteListInitializedCB(void* param, int32_t argc, const
     DebugLog("BNUI: Friend Invite List Initialized");
 }
 
-// VERIFY: 1fc21d99 auto
-// OFFSET: 0x00537F00
 void BattlenetUI::FriendInviteAddedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -859,8 +784,6 @@ void BattlenetUI::FriendInviteAddedCB(void* param, int32_t argc, const GeneralFu
     DebugLog("BNUI: Friend Invite Added. ID %u", presenceId);
 }
 
-// VERIFY: 7069b0c1 manual
-// OFFSET: 0x00538060
 void BattlenetUI::FriendInviteRemovedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -889,8 +812,6 @@ void BattlenetUI::FriendInviteRemovedCB(void* param, int32_t argc, const General
     DebugLog("BNUI: Friend Invite Removed. index %d, ID %u", index, presenceId);
 }
 
-// VERIFY: 6a08abf9 auto
-// OFFSET: 0x00538160
 void BattlenetUI::FriendInfoChangedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -918,8 +839,6 @@ void BattlenetUI::FriendInfoChangedCB(void* param, int32_t argc, const GeneralFu
     }
 }
 
-// VERIFY: 3e8839d1 auto
-// OFFSET: 0x00538290
 void BattlenetUI::FactionUpdateCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -932,8 +851,6 @@ void BattlenetUI::FactionUpdateCB(void* param, int32_t argc, const GeneralFuncti
     }
 }
 
-// VERIFY: 63f6b0df auto
-// OFFSET: 0x00538320
 void BattlenetUI::NewPresenceCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -967,8 +884,6 @@ void BattlenetUI::NewPresenceCB(void* param, int32_t argc, const GeneralFunction
     }
 }
 
-// VERIFY: 9bb49d4e auto
-// OFFSET: 0x00538460
 void BattlenetUI::ToonNameUpdateCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -991,8 +906,6 @@ void BattlenetUI::ToonNameUpdateCB(void* param, int32_t argc, const GeneralFunct
     }
 }
 
-// VERIFY: bf4a6401 auto
-// OFFSET: 0x00538580
 void BattlenetUI::OnlineTimeChangedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1045,8 +958,6 @@ void BattlenetUI::OnlineTimeChangedCB(void* param, int32_t argc, const GeneralFu
     BattlenetUI::SendScriptEvent(SCRIPT_EVENT_BN_FRIEND_INFO_CHANGED, nullptr);
 }
 
-// VERIFY: a04df2e0 auto
-// OFFSET: 0x00538790
 void BattlenetUI::LastOnlineChangedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1065,8 +976,6 @@ void BattlenetUI::LastOnlineChangedCB(void* param, int32_t argc, const GeneralFu
     }
 }
 
-// VERIFY: 6cd97fa7 manual
-// OFFSET: 0x00538850
 void BattlenetUI::CustomMessageChangedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1134,8 +1043,6 @@ void BattlenetUI::CustomMessageChangedCB(void* param, int32_t argc, const Genera
     }
 }
 
-// VERIFY: 4b72e85c manual
-// OFFSET: 0x00538AB0
 void BattlenetUI::ChatWhisperSentCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1172,8 +1079,6 @@ void BattlenetUI::ChatWhisperSentCB(void* param, int32_t argc, const GeneralFunc
     DebugLog("BNUI: Whisper Sent to %s, ID %u. %s", toon.tag == Battlenet::Presence::FIELDVAL_TOON_NAME ? toon.m_toonName.m_name.m_data : "unknown", presenceId, message);
 }
 
-// VERIFY: 869184a5 manual
-// OFFSET: 0x00538C40
 void BattlenetUI::ChatWhisperReceivedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1210,8 +1115,6 @@ void BattlenetUI::ChatWhisperReceivedCB(void* param, int32_t argc, const General
     DebugLog("BNUI: Whisper Received From %s, ID %u. %s", toon.tag == Battlenet::Presence::FIELDVAL_TOON_NAME ? toon.m_toonName.m_name.m_data : "unknown", presenceId, message);
 }
 
-// VERIFY: 3c7d99a1 manual
-// OFFSET: 0x00538DD0
 void BattlenetUI::ChatChannelJoinedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1267,8 +1170,6 @@ void BattlenetUI::ChatChannelJoinedCB(void* param, int32_t argc, const GeneralFu
     DebugLog("BNUI: Chat Channel Joined. channel %d", channel + 1);
 }
 
-// VERIFY: a5450f66 auto
-// OFFSET: 0x00539020
 void BattlenetUI::ChatChannelLeftCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1289,8 +1190,6 @@ void BattlenetUI::ChatChannelLeftCB(void* param, int32_t argc, const GeneralFunc
     DebugLog("BNUI: Chat Channel Left. Channel %d", channel + 1);
 }
 
-// VERIFY: 169ab59f auto
-// OFFSET: 0x00539100
 void BattlenetUI::ChatChannelClosedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1312,8 +1211,6 @@ void BattlenetUI::ChatChannelClosedCB(void* param, int32_t argc, const GeneralFu
     DebugLog("BNUI: Chat Channel Closed channel, index %d, remaining ID %u", channel + 1, presenceId);
 }
 
-// VERIFY: bbcce2b9 manual
-// OFFSET: 0x005391F0
 void BattlenetUI::ChatChannelMessageReceivedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1343,8 +1240,6 @@ void BattlenetUI::ChatChannelMessageReceivedCB(void* param, int32_t argc, const 
     DebugLog("BNUI: Chat Channel Message Recieved. channel %d, ID %u, msg: %s", channel + 1, presenceId, message);
 }
 
-// VERIFY: 808d4862 auto
-// OFFSET: 0x00539320
 void BattlenetUI::ChatChannelMessageBlockedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1361,8 +1256,6 @@ void BattlenetUI::ChatChannelMessageBlockedCB(void* param, int32_t argc, const G
     DebugLog("BNUI: Chat Channel Message Blocked. channel %d, id %u", channel + 1, presenceId);
 }
 
-// VERIFY: c2ba753f auto
-// OFFSET: 0x005393C0
 void BattlenetUI::ChatChannelMemberJoinedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1386,8 +1279,6 @@ void BattlenetUI::ChatChannelMemberJoinedCB(void* param, int32_t argc, const Gen
     DebugLog("BNUI: Chat Channel Member Joined. channel %d, id %u", channel + 1, presenceId);
 }
 
-// VERIFY: 6d58d1f8 auto
-// OFFSET: 0x005394D0
 void BattlenetUI::ChatChannelMemberLeftCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1409,8 +1300,6 @@ void BattlenetUI::ChatChannelMemberLeftCB(void* param, int32_t argc, const Gener
     DebugLog("BNUI: Chat Channel Member Left. channel %d, id %u", channel + 1, presenceId);
 }
 
-// VERIFY: 6952ac52 auto
-// OFFSET: 0x005395C0
 void BattlenetUI::ChatChannelMemberUpdatedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1427,8 +1316,6 @@ void BattlenetUI::ChatChannelMemberUpdatedCB(void* param, int32_t argc, const Ge
     DebugLog("BNUI: Chat Channel Member Updated. channel %d, id %u", channel + 1, presenceId);
 }
 
-// VERIFY: 15d74ce1 auto
-// OFFSET: 0x00539660
 void BattlenetUI::DisplayError(uint16_t error, uint32_t presenceId) {
     if (!error) {
         return;
@@ -1464,8 +1351,6 @@ void BattlenetUI::DisplayError(uint16_t error, uint32_t presenceId) {
     }
 }
 
-// VERIFY: 74ed918e manual
-// OFFSET: 0x00539770
 void BattlenetUI::FriendsOfFriendCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1488,8 +1373,6 @@ void BattlenetUI::FriendsOfFriendCB(void* param, int32_t argc, const GeneralFunc
     }
 }
 
-// VERIFY: 5ad292f1 auto
-// OFFSET: 0x00539850
 void BattlenetUI::BlockListInitializedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1499,8 +1382,6 @@ void BattlenetUI::BlockListInitializedCB(void* param, int32_t argc, const Genera
     DebugLog("BNUI: Block List Initialized");
 }
 
-// VERIFY: 40fe5192 auto
-// OFFSET: 0x005398B0
 void BattlenetUI::BlockAddedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1511,8 +1392,6 @@ void BattlenetUI::BlockAddedCB(void* param, int32_t argc, const GeneralFunction:
     DebugLog("BNUI: Block Added for ID %u", presenceId);
 }
 
-// VERIFY: ecddaef1 auto
-// OFFSET: 0x00539910
 void BattlenetUI::BlockRemovedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1523,8 +1402,6 @@ void BattlenetUI::BlockRemovedCB(void* param, int32_t argc, const GeneralFunctio
     DebugLog("BNUI: Block Removed for ID %u", presenceId);
 }
 
-// VERIFY: 13cb927d auto
-// OFFSET: 0x00539970
 void BattlenetUI::SystemMessageCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1553,8 +1430,6 @@ void BattlenetUI::SystemMessageCB(void* param, int32_t argc, const GeneralFuncti
     DebugLog("BNUI: SYSTEM MESSAGE RECEIVED: %s %u", type, value);
 }
 
-// VERIFY: 2598718e manual
-// OFFSET: 0x00539A20
 void BattlenetUI::SettingChangedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1565,8 +1440,6 @@ void BattlenetUI::SettingChangedCB(void* param, int32_t argc, const GeneralFunct
     }
 }
 
-// VERIFY: 473b1361 manual
-// OFFSET: 0x00539AD0
 void BattlenetUI::PopulateAutoComplete() {
     uint32_t count = BattlenetUI::m_friends.m_count;
 
@@ -1599,8 +1472,6 @@ void BattlenetUI::PopulateAutoComplete() {
     }
 }
 
-// VERIFY: 63ed8bee manual
-// OFFSET: 0x0053A750
 void BattlenetUI::FriendListInitializedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1633,8 +1504,6 @@ void BattlenetUI::FriendListInitializedCB(void* param, int32_t argc, const Gener
     DebugLog("BNUI: Friend List Initialized. Num friends = %d", BattlenetUI::m_friends.m_count);
 }
 
-// VERIFY: 07dfe513 auto
-// OFFSET: 0x0053A940
 void BattlenetUI::FriendAddedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1668,8 +1537,6 @@ void BattlenetUI::FriendAddedCB(void* param, int32_t argc, const GeneralFunction
     CGChat::AddChatMessage("FRIEND_ADDED", CHAT_MSG_BN_INLINE_TOAST_ALERT, BattlenetUI::GetNameForPresenceIdHelper(presenceId), 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, &conversation);
 }
 
-// VERIFY: dda529af auto
-// OFFSET: 0x0053AA70
 void BattlenetUI::FriendRemovedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1706,8 +1573,6 @@ void BattlenetUI::FriendRemovedCB(void* param, int32_t argc, const GeneralFuncti
     CGChat::AddChatMessage("FRIEND_REMOVED", CHAT_MSG_BN_INLINE_TOAST_ALERT, BattlenetUI::GetNameForPresenceIdHelper(presenceId), 0, nullptr, nullptr, nullptr, WOWGUID(), 0, WOWGUID(), 0, false, &conversation);
 }
 
-// VERIFY: 36078bc2 auto
-// OFFSET: 0x0053ABC0
 void BattlenetUI::OnlinePresenceChangedCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1760,8 +1625,6 @@ void BattlenetUI::OnlinePresenceChangedCB(void* param, int32_t argc, const Gener
     BattlenetUI::SendScriptEvent(SCRIPT_EVENT_BN_FRIEND_INFO_CHANGED, nullptr);
 }
 
-// VERIFY: 5c45d117 auto
-// OFFSET: 0x0053ADC0
 void BattlenetUI::ChatWhisperUndeliverableCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1772,8 +1635,6 @@ void BattlenetUI::ChatWhisperUndeliverableCB(void* param, int32_t argc, const Ge
     BattlenetUI::SendScriptEvent(SCRIPT_EVENT_BN_CHAT_WHISPER_UNDELIVERABLE, "%u", presenceId);
 }
 
-// VERIFY: 0ef6cc1e manual
-// OFFSET: 0x0053AE30
 void BattlenetUI::ChatChannelCreateCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1809,8 +1670,6 @@ void BattlenetUI::ChatChannelCreateCB(void* param, int32_t argc, const GeneralFu
     DebugLog("BNUI: Chat Channel Create Succeeded. channel = %d", channel + 1);
 }
 
-// VERIFY: 70e39278 manual
-// OFFSET: 0x0053AF70
 void BattlenetUI::ChatChannelInviteCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1836,8 +1695,6 @@ void BattlenetUI::ChatChannelInviteCB(void* param, int32_t argc, const GeneralFu
     }
 }
 
-// VERIFY: fa26f5b8 auto
-// OFFSET: 0x0053B0D0
 void BattlenetUI::ChatChannelMessageUndeliverableCB(void* param, int32_t argc, const GeneralFunction::Arg* args) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return;
@@ -1854,8 +1711,6 @@ void BattlenetUI::ChatChannelMessageUndeliverableCB(void* param, int32_t argc, c
     DebugLog("BNUI: Chat Channel Message Undeliverable. channel %d", channel + 1);
 }
 
-// VERIFY: 1081d8e3 manual
-// OFFSET: 0x0053B170
 void BattlenetUI::Init() {
     if (!g_tumorManager) {
         return;
@@ -1899,8 +1754,6 @@ void BattlenetUI::Init() {
     DebugLog("BNUI: Init");
 }
 
-// VERIFY: fa7e6db5 auto
-// OFFSET: 0x0053B370
 void BattlenetUI_EnterRealm() {
     Login* login = ClientServices::LoginConnection();
 
@@ -1917,24 +1770,18 @@ void BattlenetUI_EnterRealm() {
     }
 }
 
-// VERIFY: f2fecb1f auto
-// OFFSET: 0x00530EC0
 static int32_t Script_BNConnected(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
     lua_pushboolean(L, login && login->GetLoginServerType() == LOGIN_SERVER_TYPE_BATTLENET && static_cast<BattlenetLogin*>(login)->IsConnected());
     return 1;
 }
 
-// VERIFY: 512bf591 auto
-// OFFSET: 0x00530F20
 static int32_t Script_IsBNLogin(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
     lua_pushboolean(L, login && login->GetLoginServerType() == LOGIN_SERVER_TYPE_BATTLENET);
     return 1;
 }
 
-// VERIFY: 515f5bba manual
-// OFFSET: 0x005343F0
 static int32_t Script_BNGetInfo(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -1971,8 +1818,6 @@ static int32_t Script_BNGetInfo(lua_State* L) {
     return 5;
 }
 
-// VERIFY: f2a0fb12 manual
-// OFFSET: 0x00534590
 static int32_t Script_BNGetNumFriends(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled() || !BattlenetUI::m_friendListLoaded) {
         lua_pushnumber(L, 0.0);
@@ -2002,8 +1847,6 @@ static int32_t Script_BNGetNumFriends(lua_State* L) {
     return 2;
 }
 
-// VERIFY: ba9e1544 manual
-// OFFSET: 0x005349F0
 static int32_t Script_BNGetNumFriendToons(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         lua_pushnumber(L, 0.0);
@@ -2038,8 +1881,6 @@ static int32_t Script_BNGetNumFriendToons(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6c9894e6 auto
-// OFFSET: 0x00534ED0
 static int32_t Script_BNRemoveFriend(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -2056,8 +1897,6 @@ static int32_t Script_BNRemoveFriend(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 6e07b4a2 auto
-// OFFSET: 0x00534F80
 static int32_t Script_BNSetFriendNote(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -2085,8 +1924,6 @@ static int32_t Script_BNSetFriendNote(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5f5b8f58 manual
-// OFFSET: 0x00535080
 static int32_t Script_BNGetNumFriendInvites(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled() || !BattlenetUI::m_friendInvites) {
         lua_pushnumber(L, 0.0);
@@ -2105,8 +1942,6 @@ static int32_t Script_BNGetNumFriendInvites(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0258b95f manual
-// OFFSET: 0x00535180
 static int32_t Script_BNGetFriendInviteInfo(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -2160,8 +1995,6 @@ static int32_t Script_BNGetFriendInviteInfo(lua_State* L) {
     return 5;
 }
 
-// VERIFY: c1a1acff auto
-// OFFSET: 0x00535380
 static int32_t Script_BNSendFriendInvite(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -2195,8 +2028,6 @@ static int32_t Script_BNSendFriendInvite(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 93bf8940 auto
-// OFFSET: 0x00535490
 static int32_t Script_BNSendFriendInviteByID(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -2230,8 +2061,6 @@ static int32_t Script_BNSendFriendInviteByID(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3fea367a auto
-// OFFSET: 0x005355C0
 static int32_t Script_BNAcceptFriendInvite(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -2246,8 +2075,6 @@ static int32_t Script_BNAcceptFriendInvite(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4a1d39b8 auto
-// OFFSET: 0x00535660
 static int32_t Script_BNDeclineFriendInvite(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -2262,8 +2089,6 @@ static int32_t Script_BNDeclineFriendInvite(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c0f9de03 auto
-// OFFSET: 0x00535700
 static int32_t Script_BNReportFriendInvite(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -2278,8 +2103,6 @@ static int32_t Script_BNReportFriendInvite(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 47c2f002 auto
-// OFFSET: 0x005357A0
 static int32_t Script_BNSetAFK(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -2298,8 +2121,6 @@ static int32_t Script_BNSetAFK(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bf638620 auto
-// OFFSET: 0x00535860
 static int32_t Script_BNSetDND(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -2318,8 +2139,6 @@ static int32_t Script_BNSetDND(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4af5fdd0 manual
-// OFFSET: 0x00535920
 static int32_t Script_BNSetCustomMessage(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -2359,8 +2178,6 @@ static int32_t Script_BNSetCustomMessage(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e1af46d8 manual
-// OFFSET: 0x00535AA0
 static int32_t Script_BNGetCustomMessageTable(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
     uint32_t i = 0;
@@ -2410,8 +2227,6 @@ static int32_t Script_BNGetCustomMessageTable(lua_State* L) {
     return 3;
 }
 
-// VERIFY: d3aaf112 auto
-// OFFSET: 0x00535C60
 static int32_t Script_BNSetFocus(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -2424,8 +2239,6 @@ static int32_t Script_BNSetFocus(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a26abed5 manual
-// OFFSET: 0x00535CE0
 static int32_t Script_BNCreateConversation(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -2467,8 +2280,6 @@ static int32_t Script_BNCreateConversation(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 72a452b9 manual
-// OFFSET: 0x00535EB0
 static int32_t Script_BNInviteToConversation(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -2506,8 +2317,6 @@ static int32_t Script_BNInviteToConversation(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f58e7e6b manual
-// OFFSET: 0x00536030
 static int32_t Script_BNLeaveConversation(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -2531,8 +2340,6 @@ static int32_t Script_BNLeaveConversation(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 626f8a47 auto
-// OFFSET: 0x00536110
 static int32_t Script_BNSendConversationMessage(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -2559,8 +2366,6 @@ static int32_t Script_BNSendConversationMessage(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 84553829 manual
-// OFFSET: 0x00536220
 static int32_t Script_BNGetNumConversationMembers(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         lua_pushnumber(L, 0.0);
@@ -2589,8 +2394,6 @@ static int32_t Script_BNGetNumConversationMembers(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7432c6ae manual
-// OFFSET: 0x00536330
 static int32_t Script_BNGetConversationInfo(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -2611,8 +2414,6 @@ static int32_t Script_BNGetConversationInfo(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3cb99631 manual
-// OFFSET: 0x00536400
 static int32_t Script_BNGetNumBlocked(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         lua_pushnumber(L, 0.0);
@@ -2631,8 +2432,6 @@ static int32_t Script_BNGetNumBlocked(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e9831e9e auto
-// OFFSET: 0x005364E0
 static int32_t Script_BNIsBlocked(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -2650,8 +2449,6 @@ static int32_t Script_BNIsBlocked(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ede7e82b auto
-// OFFSET: 0x005365B0
 static int32_t Script_BNSetBlocked(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -2675,8 +2472,6 @@ static int32_t Script_BNSetBlocked(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a99f894a manual
-// OFFSET: 0x005366A0
 static int32_t Script_BNSetSelectedBlock(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -2703,8 +2498,6 @@ static int32_t Script_BNSetSelectedBlock(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4ec1f3a8 manual
-// OFFSET: 0x00536790
 static int32_t Script_BNGetSelectedBlock(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         lua_pushnumber(L, 0.0);
@@ -2726,8 +2519,6 @@ static int32_t Script_BNGetSelectedBlock(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3d19868a manual
-// OFFSET: 0x00536890
 static int32_t Script_BNGetNumBlockedToons(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         lua_pushnumber(L, 0.0);
@@ -2746,8 +2537,6 @@ static int32_t Script_BNGetNumBlockedToons(lua_State* L) {
     return 1;
 }
 
-// VERIFY: fa351982 manual
-// OFFSET: 0x00536970
 static int32_t Script_BNGetBlockedToonInfo(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -2774,8 +2563,6 @@ static int32_t Script_BNGetBlockedToonInfo(lua_State* L) {
     return 2;
 }
 
-// VERIFY: b9dcb576 auto
-// OFFSET: 0x00536A90
 static int32_t Script_BNIsToonBlocked(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -2793,8 +2580,6 @@ static int32_t Script_BNIsToonBlocked(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a38c9f58 auto
-// OFFSET: 0x00536B60
 static int32_t Script_BNSetToonBlocked(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -2818,8 +2603,6 @@ static int32_t Script_BNSetToonBlocked(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ae48a591 manual
-// OFFSET: 0x00536C50
 static int32_t Script_BNSetSelectedToonBlock(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -2846,8 +2629,6 @@ static int32_t Script_BNSetSelectedToonBlock(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7ac120a9 manual
-// OFFSET: 0x00536D40
 static int32_t Script_BNGetSelectedToonBlock(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         lua_pushnumber(L, 0.0);
@@ -2869,8 +2650,6 @@ static int32_t Script_BNGetSelectedToonBlock(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3d16158e manual
-// OFFSET: 0x00536E40
 static int32_t Script_BNReportPlayer(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -2914,23 +2693,17 @@ static int32_t Script_BNReportPlayer(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 32894792 auto
-// OFFSET: 0x00537010
 static int32_t Script_BNFeaturesEnabledAndConnected(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
     lua_pushboolean(L, login && login->GetLoginServerType() == LOGIN_SERVER_TYPE_BATTLENET && !login->IsTrialAccount() && BattlenetAPI::IsRIDEnabled() && static_cast<BattlenetLogin*>(login)->IsConnected());
     return 1;
 }
 
-// VERIFY: ed1e6ea4 auto
-// OFFSET: 0x00537070
 static int32_t Script_BNFeaturesEnabled(lua_State* L) {
     lua_pushboolean(L, BattlenetUI::BNFeaturesEnabled());
     return 1;
 }
 
-// VERIFY: 3eed4bc9 manual
-// OFFSET: 0x005370D0
 static int32_t Script_BNGetNumFOF(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -2968,8 +2741,6 @@ static int32_t Script_BNGetNumFOF(lua_State* L) {
     return 2;
 }
 
-// VERIFY: c5215d9a manual
-// OFFSET: 0x00537240
 static int32_t Script_BNGetFOFInfo(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -3048,8 +2819,6 @@ static int32_t Script_BNGetFOFInfo(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 27fc51cd manual
-// OFFSET: 0x00537510
 static int32_t Script_BNSetSelectedFriend(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -3079,8 +2848,6 @@ static int32_t Script_BNSetSelectedFriend(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e95ac14a auto
-// OFFSET: 0x00537600
 static int32_t Script_BNGetSelectedFriend(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -3100,8 +2867,6 @@ static int32_t Script_BNGetSelectedFriend(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4582bd29 manual
-// OFFSET: 0x005376C0
 static int32_t Script_BNSetMatureLanguageFilter(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -3124,8 +2889,6 @@ static int32_t Script_BNSetMatureLanguageFilter(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 197ffe0c manual
-// OFFSET: 0x005377C0
 static int32_t Script_BNGetMatureLanguageFilter(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -3143,8 +2906,6 @@ static int32_t Script_BNGetMatureLanguageFilter(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a2d38f77 auto
-// OFFSET: 0x005378A0
 static int32_t Script_BNIsSelf(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -3158,8 +2919,6 @@ static int32_t Script_BNIsSelf(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 216d7baa auto
-// OFFSET: 0x00537950
 static int32_t Script_BNIsFriend(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -3173,8 +2932,6 @@ static int32_t Script_BNIsFriend(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2e29ab78 auto
-// OFFSET: 0x00537A00
 static int32_t Script_BNGetMaxPlayersInConversation(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -3184,8 +2941,6 @@ static int32_t Script_BNGetMaxPlayersInConversation(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ea8efcda manual
-// OFFSET: 0x00539BF0
 static int32_t Script_BNGetFriendInfo(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -3208,8 +2963,6 @@ static int32_t Script_BNGetFriendInfo(lua_State* L) {
     return BattlenetUI::BNGetFriendInfoHelper(L, static_cast<uint32_t>(index - 1));
 }
 
-// VERIFY: 9d2f21a7 auto
-// OFFSET: 0x00539CC0
 static int32_t Script_BNGetFriendInfoByID(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -3228,8 +2981,6 @@ static int32_t Script_BNGetFriendInfoByID(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e2c4f578 manual
-// OFFSET: 0x00539D70
 static int32_t Script_BNGetFriendToonInfo(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -3286,8 +3037,6 @@ static int32_t Script_BNGetFriendToonInfo(lua_State* L) {
     return BattlenetUI::BNGetToonInfoHelper(L, toon);
 }
 
-// VERIFY: 0ae9bf15 auto
-// OFFSET: 0x00539F90
 static int32_t Script_BNGetToonInfo(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -3300,8 +3049,6 @@ static int32_t Script_BNGetToonInfo(lua_State* L) {
     return BattlenetUI::BNGetToonInfoHelper(L, static_cast<uint32_t>(lua_tonumber(L, 1)));
 }
 
-// VERIFY: 06b242a0 auto
-// OFFSET: 0x0053A030
 static int32_t Script_BNSendWhisper(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -3330,8 +3077,6 @@ static int32_t Script_BNSendWhisper(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2daf6f26 manual
-// OFFSET: 0x0053A150
 static int32_t Script_BNGetConversationMemberInfo(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -3369,8 +3114,6 @@ static int32_t Script_BNGetConversationMemberInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 4f7df3a4 manual
-// OFFSET: 0x0053A300
 static int32_t Script_BNListConversation(lua_State* L) {
     Login* login = ClientServices::LoginConnection();
 
@@ -3421,8 +3164,6 @@ static int32_t Script_BNListConversation(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 02e4cc86 manual
-// OFFSET: 0x0053A540
 static int32_t Script_BNGetBlockedInfo(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -3449,8 +3190,6 @@ static int32_t Script_BNGetBlockedInfo(lua_State* L) {
     return 2;
 }
 
-// VERIFY: c59a8d80 auto
-// OFFSET: 0x0053A660
 static int32_t Script_BNRequestFOFInfo(lua_State* L) {
     if (!BattlenetUI::BNFeaturesEnabled()) {
         return 0;
@@ -3469,7 +3208,6 @@ static int32_t Script_BNRequestFOFInfo(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00ACCAE8
 static FrameScript_Method s_ScriptFunctions[] = {
     { "BNGetInfo", &Script_BNGetInfo },
     { "BNGetNumFriends", &Script_BNGetNumFriends },
@@ -3530,15 +3268,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "BNGetMaxPlayersInConversation", &Script_BNGetMaxPlayersInConversation },
 };
 
-// VERIFY: e50e8083 auto
-// OFFSET: 0x00530F60
 void BattlenetUI_RegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// INLINED
 void BattlenetUI_UnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

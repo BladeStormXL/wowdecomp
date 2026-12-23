@@ -23,10 +23,10 @@ struct MipBits;
 
 class CFrameStrata {
     public:
-    /* 0000 */ int32_t batchDirty;
-    /* 0004 */ int32_t levelsDirty;
-    /* 0008 */ uint32_t topLevel;
-    /* 000C */ TSFixedArray<CFrameStrataNode*> levels;
+    int32_t batchDirty;
+    int32_t levelsDirty;
+    uint32_t topLevel;
+    TSFixedArray<CFrameStrataNode*> levels;
 
     CFrameStrata();
     ~CFrameStrata();
@@ -40,17 +40,17 @@ class CFrameStrata {
 
 class FRAMEPRIORITY {
     public:
-    /* 0000 */ CSimpleFrame* frame;
-    /* 0004 */ uint32_t priority;
+    CSimpleFrame* frame;
+    uint32_t priority;
 };
 
 template <class T>
 class CSimpleSortedArray {
     public:
-    /* 0000 */ TSGrowableArray<T> m_array;
-    /* 0010 */ uint32_t m_count;
-    /* 0014 */ uint32_t m_maxcount;
-    /* 0018 */ uint32_t m_iterator;
+    TSGrowableArray<T> m_array;
+    uint32_t m_count;
+    uint32_t m_maxcount;
+    uint32_t m_iterator;
 
     CSimpleSortedArray();
     uint32_t Insert(T element);
@@ -67,30 +67,30 @@ class CSimpleTop : public CLayoutFrame {
     static float RoundToPixelHeight(float ddcHeight);
     static float RoundToPixelWidth(float ddcWidth);
 
-    /* 0074 */ HLAYER m_screenLayer;
-    /* 0078 */ CSimpleFrame* m_mouseFocus;
-    /* 007C */ CSimpleFrame* m_mouseCapture;
-    /* 0080 */ CSimpleFrame* m_keydownCapture [787];
-    /* 0CCC */ TSExplicitList<CSimpleFrame, offsetof(CSimpleFrame, m_framesLink)> m_frames;
-    /* 0CD8 */ TSExplicitList<CSimpleFrame, offsetof(CSimpleFrame, m_destroyedLink)> m_destroyed;
-    /* 0CE4 */ CFrameStrata* m_strata [NUM_FRAME_STRATA];
-    /* 0D08 */ int32_t m_moveResizeEnabled;
-    /* 0D0C */ CSimpleFrame* m_moveResizeFrame;
-    /* 0D10 */ MOVERESIZE_REASON m_moveResizeReason;
-    /* 0D14 */ FRAMEPOINT m_moveResizePoint;
-    /* 0D18 */ C2Vector m_moveResizeLast;
-    /* 0D20 */ CSimpleSortedArray<FRAMEPRIORITY*> m_eventqueue [NUM_SIMPLE_EVENTS][FRAME_STRATA_TOOLTIP + 1];
-    /* 120C */ int32_t m_checkFocus;
-    /* 1210 */ EVENT_DATA_MOUSE m_mousePosition;
-    /* 1234 */ const char* m_mouseButtonName;
-    /* 1238 */ int32_t (*m_mouseButtonCallback)(CMouseEvent* evt);
-    /* 123C */ int32_t (*m_mouseMoveCallback)(CMouseEvent* evt);
-    /* 1240 */ void (*m_displaySizeCallback)(const CSizeEvent& evt);
-    /* 1244 */ void (*m_focusChangedCallback)(const CFocusEvent& evt);
-    /* 1248 */ void (*m_keyDownCallback)(const CKeyEvent& evt);
-    /* 124C */ BOOL m_allowProtectedActions;
-    /* 1250 */ uint32_t unused_1250;
-    /* 1254 */ void (*m_actionBlockedCallback)(CScriptRegion* region);
+    HLAYER m_screenLayer;
+    CSimpleFrame* m_mouseFocus;
+    CSimpleFrame* m_mouseCapture;
+    CSimpleFrame* m_keydownCapture [787];
+    TSExplicitList<CSimpleFrame, offsetof(CSimpleFrame, m_framesLink)> m_frames;
+    TSExplicitList<CSimpleFrame, offsetof(CSimpleFrame, m_destroyedLink)> m_destroyed;
+    CFrameStrata* m_strata [NUM_FRAME_STRATA];
+    int32_t m_moveResizeEnabled;
+    CSimpleFrame* m_moveResizeFrame;
+    MOVERESIZE_REASON m_moveResizeReason;
+    FRAMEPOINT m_moveResizePoint;
+    C2Vector m_moveResizeLast;
+    CSimpleSortedArray<FRAMEPRIORITY*> m_eventqueue [NUM_SIMPLE_EVENTS][FRAME_STRATA_TOOLTIP + 1];
+    int32_t m_checkFocus;
+    EVENT_DATA_MOUSE m_mousePosition;
+    const char* m_mouseButtonName;
+    int32_t (*m_mouseButtonCallback)(CMouseEvent* evt);
+    int32_t (*m_mouseMoveCallback)(CMouseEvent* evt);
+    void (*m_displaySizeCallback)(const CSizeEvent& evt);
+    void (*m_focusChangedCallback)(const CFocusEvent& evt);
+    void (*m_keyDownCallback)(const CKeyEvent& evt);
+    BOOL m_allowProtectedActions;
+    uint32_t unused_1250;
+    void (*m_actionBlockedCallback)(CScriptRegion* region);
 
     virtual ~CSimpleTop();
 
@@ -144,7 +144,6 @@ class CSimpleTop : public CLayoutFrame {
     void EnableEvents();
 };
 
-// INLINED
 template <class T>
 CSimpleSortedArray<T>::CSimpleSortedArray() {
     this->m_count = 0;
@@ -152,8 +151,6 @@ CSimpleSortedArray<T>::CSimpleSortedArray() {
     this->m_iterator = 0;
 }
 
-// VERIFY: 057eea5d manual
-// OFFSET: 0x00495670
 template <class T>
 uint32_t CSimpleSortedArray<T>::Insert(T element) {
     uint32_t priority = element->priority;
@@ -189,8 +186,6 @@ uint32_t CSimpleSortedArray<T>::Insert(T element) {
     return index;
 }
 
-// VERIFY: d5e547e6 manual
-// OFFSET: 0x00495710
 template <class T>
 void CSimpleSortedArray<T>::Remove(uint32_t index) {
     for (uint32_t i = index; i < this->m_count - 1; i++) {

@@ -7,8 +7,6 @@ FootprintTexturesRec::FootprintTexturesRec() {
 FootprintTexturesRec::~FootprintTexturesRec() {
 }
 
-// VERIFY: cff07304 auto
-// OFFSET: 0x008AF9E0
 const char* FootprintTexturesRec::GetFilename() {
     return "DBFilesClient\\FootprintTextures.dbc";
 }

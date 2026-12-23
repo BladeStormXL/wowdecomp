@@ -19,14 +19,14 @@ enum DANCE_MOVE_TYPE : int32_t {
 
 class DanceMovesRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_type; // ENUM DANCE_MOVE_TYPE
-    /* 0008 */ int32_t m_param;
-    /* 000C */ int32_t m_fallback;
-    /* 0010 */ int32_t m_racemask;
-    /* 0014 */ const char* m_internalName;
-    /* 0018 */ const char* m_name;
-    /* 001C */ int32_t m_lockID;
+    int32_t m_id;
+    int32_t m_type; // ENUM DANCE_MOVE_TYPE
+    int32_t m_param;
+    int32_t m_fallback;
+    int32_t m_racemask;
+    const char* m_internalName;
+    const char* m_name;
+    int32_t m_lockID;
 
     DanceMovesRec();
     ~DanceMovesRec();

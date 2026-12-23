@@ -9,11 +9,11 @@ class SFileImpl;
 
 class ZoneIntroMusicTableRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_soundID;
-    /* 000C */ int32_t m_priority;
-    /* 0010 */ int32_t m_minDelayMinutes;
+    int32_t m_id;
+    const char* m_name;
+    int32_t m_soundID;
+    int32_t m_priority;
+    int32_t m_minDelayMinutes;
 
     ZoneIntroMusicTableRec();
     ~ZoneIntroMusicTableRec();

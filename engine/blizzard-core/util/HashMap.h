@@ -12,13 +12,13 @@ template <class K, class V>
 class HashMap {
     public:
     struct Entry {
-        /* 0000 */ K m_key;
-        /* 0008 */ V m_value;
+        K m_key;
+        V m_value;
     };
 
-    /* 0000 */ Entry* m_entries;
-    /* 0004 */ uint32_t m_count;
-    /* 0008 */ uint32_t m_capacity;
+    Entry* m_entries;
+    uint32_t m_count;
+    uint32_t m_capacity;
 
     ~HashMap();
     uint32_t CopyEntries(const Entry* entries, uint32_t count);
@@ -31,7 +31,6 @@ class HashMap {
 }
 }
 
-// INLINED
 template <class K, class V>
 Blizzard::Util::HashMap<K, V>::~HashMap() {
     for (uint32_t i = 0; i < this->m_capacity; i++) {
@@ -50,8 +49,6 @@ Blizzard::Util::HashMap<K, V>::~HashMap() {
     }
 }
 
-// VERIFY: 23f50510 manual
-// OFFSET: 0x00433BA0
 template <class K, class V>
 bool Blizzard::Util::HashMap<K, V>::Find(const K& key, uint32_t* index) {
     if (!this->m_capacity) {
@@ -67,8 +64,6 @@ bool Blizzard::Util::HashMap<K, V>::Find(const K& key, uint32_t* index) {
     return false;
 }
 
-// VERIFY: d994337d manual
-// OFFSET: 0x00435EA0
 template <class K, class V>
 bool Blizzard::Util::HashMap<K, V>::Get(const K& key, V* value) {
     uint32_t index;
@@ -82,8 +77,6 @@ bool Blizzard::Util::HashMap<K, V>::Get(const K& key, V* value) {
     return true;
 }
 
-// VERIFY: caae72cc manual
-// OFFSET: 0x00433EC0
 template <class K, class V>
 uint32_t Blizzard::Util::HashMap<K, V>::CopyEntries(const Entry* entries, uint32_t count) {
     uint32_t copied = 0;
@@ -100,8 +93,6 @@ uint32_t Blizzard::Util::HashMap<K, V>::CopyEntries(const Entry* entries, uint32
     return copied;
 }
 
-// VERIFY: c7fc19cb auto
-// OFFSET: 0x0043A400
 template <class K, class V>
 bool Blizzard::Util::HashMap<K, V>::Insert(const K& key, const V& value) {
     if (this->m_count >= (3 * this->m_capacity) >> 2) {
@@ -121,8 +112,6 @@ bool Blizzard::Util::HashMap<K, V>::Insert(const K& key, const V& value) {
     return true;
 }
 
-// VERIFY: 28591a4c manual
-// OFFSET: 0x004362C0
 template <class K, class V>
 void Blizzard::Util::HashMap<K, V>::Resize(uint32_t capacity) {
     Entry* old = this->m_entries;

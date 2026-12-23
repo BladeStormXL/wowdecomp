@@ -12,9 +12,9 @@ namespace {
 
 class CBitInput {
     public:
-    /* 0000 */ const uint32_t* m_currsource;
-    /* 0004 */ uint32_t m_rack;
-    /* 0008 */ uint32_t m_rackbits;
+    const uint32_t* m_currsource;
+    uint32_t m_rack;
+    uint32_t m_rackbits;
 
     CBitInput(const void* source);
     uint32_t InputBit();
@@ -25,11 +25,11 @@ class CBitInput {
 
 class CBitOutput {
     public:
-    /* 0000 */ uint8_t* m_basedest;
-    /* 0004 */ uint32_t m_bytesleft;
-    /* 0008 */ uint8_t* m_currdest;
-    /* 000C */ uint32_t m_rack;
-    /* 0010 */ uint32_t m_rackbits;
+    uint8_t* m_basedest;
+    uint32_t m_bytesleft;
+    uint8_t* m_currdest;
+    uint32_t m_rack;
+    uint32_t m_rackbits;
 
     CBitOutput(void* dest, uint32_t destsize);
     uint32_t GetTotalBytes();
@@ -40,51 +40,51 @@ class CBitOutput {
 }
 
 struct HUFFNODE : TSLinkedNode<HUFFNODE> {
-    /* 0008 */ int32_t symbol;
-    /* 000C */ uint32_t weight;
-    /* 0010 */ HUFFNODE* parent;
-    /* 0014 */ HUFFNODE* child;
+    int32_t symbol;
+    uint32_t weight;
+    HUFFNODE* parent;
+    HUFFNODE* child;
 };
 
 struct _CACHEREC {
-    /* 0000 */ uint32_t sequence;
-    /* 0004 */ uint32_t bits;
+    uint32_t sequence;
+    uint32_t bits;
     union {
-        /* 0008 */ int32_t symbol;
-        /* 0008 */ HUFFNODE* nodeptr;
+        int32_t symbol;
+        HUFFNODE* nodeptr;
     };
 };
 
 struct _IMAHEADER {
-    /* 0000 */ uint8_t reserved;
-    /* 0001 */ uint8_t roundshift;
+    uint8_t reserved;
+    uint8_t roundshift;
 };
 
 struct _COMPRESSALGORITHM {
-    /* 0000 */ uint32_t id;
-    /* 0004 */ void (*func)(void*, uint32_t*, const void*, uint32_t, uint32_t*, uint32_t);
+    uint32_t id;
+    void (*func)(void*, uint32_t*, const void*, uint32_t, uint32_t*, uint32_t);
 };
 
 struct _DECOMPRESSALGORITHM {
-    /* 0000 */ uint32_t id;
-    /* 0004 */ int32_t (*func)(void*, uint32_t*, const void*, uint32_t);
+    uint32_t id;
+    int32_t (*func)(void*, uint32_t*, const void*, uint32_t);
 };
 
 struct ZLIBBUFFER {
-    /* 0000 */ char* curr;
-    /* 0004 */ uint32_t size;
-    /* 0008 */ char* base;
+    char* curr;
+    uint32_t size;
+    char* base;
 };
 
 class CHuffman {
     public:
-    /* 0000 */ int32_t m_adaptive;
-    /* 0004 */ uint32_t m_changesequence;
-    /* 0008 */ HUFFNODE m_nodebuffer[515];
-    /* 3050 */ TSList<HUFFNODE> m_nodefreelist;
-    /* 305C */ TSList<HUFFNODE> m_nodelist;
-    /* 3068 */ uint32_t m_nodesused;
-    /* 306C */ HUFFNODE* m_symbol[258];
+    int32_t m_adaptive;
+    uint32_t m_changesequence;
+    HUFFNODE m_nodebuffer[515];
+    TSList<HUFFNODE> m_nodefreelist;
+    TSList<HUFFNODE> m_nodelist;
+    uint32_t m_nodesused;
+    HUFFNODE* m_symbol[258];
 
     CHuffman();
     ~CHuffman();
@@ -96,7 +96,7 @@ class CHuffman {
 
 class CHuffmanDecoder : public CHuffman {
     public:
-    /* 3474 */ _CACHEREC m_cache[128];
+    _CACHEREC m_cache[128];
 
     CHuffmanDecoder();
     uint32_t Decompress(void* dest, uint32_t destsize, CBitInput* input);
@@ -109,7 +109,6 @@ class CHuffmanEncoder : public CHuffman {
     void EncodeSymbol(CBitOutput* output, int32_t symbol);
 };
 
-// STATIC: 0x00A3A9F0
 static const uint8_t s_probability[9][258] = {
     {
         0x0A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -284,13 +283,11 @@ static const uint8_t s_probability[9][258] = {
     },
 };
 
-// STATIC: 0x00A3B308
 static const int32_t s_ima_adjtable[32] = {
     -1, 0, -1, 4, -1, 2, -1, 6, -1, 1, -1, 5, -1, 3, -1, 7,
     -1, 1, -1, 5, -1, 3, -1, 7, -1, 2, -1, 4, -1, 6, -1, 8,
 };
 
-// STATIC: 0x00A3B388
 static const uint32_t s_ima_steptable[89] = {
     7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31,
     34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143,
@@ -300,13 +297,10 @@ static const uint32_t s_ima_steptable[89] = {
     15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767,
 };
 
-// STATIC: 0x00CB7464
 static void* s_DecompressBuffer;
 
-// STATIC: 0x00CB746C
 static CCritSect s_decompCrit;
 
-// STATIC: 0x00A3B4EC
 static const _COMPRESSALGORITHM s_compressalgorithm[6] = {
     { MPQ_COMPRESSION_ADPCM_MONO, ImaAdpcmMonoCompress },
     { MPQ_COMPRESSION_ADPCM_STEREO, ImaAdpcmStereoCompress },
@@ -316,7 +310,6 @@ static const _COMPRESSALGORITHM s_compressalgorithm[6] = {
     { MPQ_COMPRESSION_BZIP2, Bzip2Compress },
 };
 
-// STATIC: 0x00A3B51C
 static const _DECOMPRESSALGORITHM s_decompressalgorithm[6] = {
     { MPQ_COMPRESSION_ADPCM_MONO, ImaAdpcmMonoDecompress },
     { MPQ_COMPRESSION_ADPCM_STEREO, ImaAdpcmStereoDecompress },
@@ -328,7 +321,6 @@ static const _DECOMPRESSALGORITHM s_decompressalgorithm[6] = {
 
 namespace {
 
-// INLINED
 CBitInput::CBitInput(const void* source) {
     this->m_currsource = static_cast<const uint32_t*>(source);
     this->m_rack = *this->m_currsource;
@@ -336,7 +328,6 @@ CBitInput::CBitInput(const void* source) {
     this->m_rackbits = 32;
 }
 
-// INLINED
 uint32_t CBitInput::InputBit() {
     uint32_t result = this->m_rack & 1;
     this->m_rack >>= 1;
@@ -349,7 +340,6 @@ uint32_t CBitInput::InputBit() {
     return result;
 }
 
-// INLINED
 uint32_t CBitInput::InputBits(uint32_t count, uint32_t mask) {
     uint32_t result = this->PeekBits(count, mask);
     this->RemoveBits(count);
@@ -357,7 +347,6 @@ uint32_t CBitInput::InputBits(uint32_t count, uint32_t mask) {
     return result;
 }
 
-// INLINED
 uint32_t CBitInput::PeekBits(uint32_t count, uint32_t mask) {
     if (this->m_rackbits <= count) {
         this->m_rack |= *reinterpret_cast<const uint16_t*>(this->m_currsource) << this->m_rackbits;
@@ -368,13 +357,11 @@ uint32_t CBitInput::PeekBits(uint32_t count, uint32_t mask) {
     return mask & this->m_rack;
 }
 
-// INLINED
 void CBitInput::RemoveBits(uint32_t count) {
     this->m_rack >>= count;
     this->m_rackbits -= count;
 }
 
-// INLINED
 CBitOutput::CBitOutput(void* dest, uint32_t destsize) {
     this->m_basedest = static_cast<uint8_t*>(dest);
     this->m_bytesleft = destsize;
@@ -383,13 +370,10 @@ CBitOutput::CBitOutput(void* dest, uint32_t destsize) {
     this->m_rackbits = 0;
 }
 
-// INLINED
 uint32_t CBitOutput::GetTotalBytes() {
     return static_cast<uint32_t>(this->m_currdest - this->m_basedest);
 }
 
-// VERIFY: 0d765a9c manual
-// OFFSET: 0x00777A80
 void CBitOutput::OutputBits(uint32_t value, uint32_t count) {
     this->m_rack |= value << this->m_rackbits;
     this->m_rackbits += count;
@@ -405,8 +389,6 @@ void CBitOutput::OutputBits(uint32_t value, uint32_t count) {
     }
 }
 
-// VERIFY: cd187739 manual
-// OFFSET: 0x00777AD0
 void CBitOutput::Pad() {
     while (this->m_rackbits) {
         if (this->m_bytesleft) {
@@ -419,7 +401,6 @@ void CBitOutput::Pad() {
     }
 }
 
-// INLINED
 void ImaAdpcmCheckOptimization(uint32_t optimization, uint8_t* bitspersample, uint32_t* hint) {
     if (optimization) {
         if (optimization <= 2) {
@@ -439,8 +420,6 @@ void ImaAdpcmCheckOptimization(uint32_t optimization, uint8_t* bitspersample, ui
     *hint = 7;
 }
 
-// VERIFY: cd08f35c manual
-// OFFSET: 0x00777B60
 uint32_t ImaAdpcmCompress(uint8_t* dest, uint32_t destsize, const int16_t* source, uint32_t sourcesize, uint32_t channels, uint8_t bitspersample) {
     uint8_t* basedest = dest;
 
@@ -576,8 +555,6 @@ uint32_t ImaAdpcmCompress(uint8_t* dest, uint32_t destsize, const int16_t* sourc
     return static_cast<uint32_t>(currdest - basedest + 2);
 }
 
-// VERIFY: 60539bcf manual
-// OFFSET: 0x00777DE0
 uint32_t ImaAdpcmDecompress(int16_t* dest, uint32_t destsize, const uint8_t* source, uint32_t sourcesize, uint32_t channels) {
     int16_t* basedest = dest;
     const uint8_t* endsource = source + sourcesize;
@@ -717,8 +694,6 @@ uint32_t ImaAdpcmDecompress(int16_t* dest, uint32_t destsize, const uint8_t* sou
 
 }
 
-// VERIFY: 42257291 manual
-// OFFSET: 0x00777B10
 void CHuffmanEncoder::EncodeSymbol(CBitOutput* output, int32_t symbol) {
     HUFFNODE* node = this->m_symbol[symbol];
     uint32_t value = 0;
@@ -733,8 +708,6 @@ void CHuffmanEncoder::EncodeSymbol(CBitOutput* output, int32_t symbol) {
     output->OutputBits(value, count);
 }
 
-// VERIFY: f509188b manual
-// OFFSET: 0x00777FC0
 static voidpf ZlibAlloc(voidpf opaque, uInt items, uInt size) {
     ZLIBBUFFER* buffer = static_cast<ZLIBBUFFER*>(opaque);
     uint32_t bytes = items * size;
@@ -754,8 +727,6 @@ static voidpf ZlibAlloc(voidpf opaque, uInt items, uInt size) {
     return result;
 }
 
-// VERIFY: 47a3b631 manual
-// OFFSET: 0x00778010
 static void ZlibFree(voidpf opaque, voidpf address) {
     ZLIBBUFFER* buffer = static_cast<ZLIBBUFFER*>(opaque);
 
@@ -764,8 +735,6 @@ static void ZlibFree(voidpf opaque, voidpf address) {
     }
 }
 
-// VERIFY: e5907848 auto
-// OFFSET: 0x00778040
 int32_t STORMAPI zlib_compress(uint8_t* dest, uint32_t* destLen, const uint8_t* source, uint32_t sourceLen, int32_t level) {
     char storage[300000];
     ZLIBBUFFER buffer;
@@ -800,8 +769,6 @@ int32_t STORMAPI zlib_compress(uint8_t* dest, uint32_t* destLen, const uint8_t* 
     return deflateEnd(&stream);
 }
 
-// VERIFY: bb488e5e manual
-// OFFSET: 0x00778110
 void ZlibCompress(void* dest, uint32_t* destsize, const void* source, uint32_t sourcesize, uint32_t* hint, uint32_t optimization) {
     int32_t level;
 
@@ -822,8 +789,6 @@ void ZlibCompress(void* dest, uint32_t* destsize, const void* source, uint32_t s
     *hint = 0;
 }
 
-// VERIFY: 0fa76d03 auto
-// OFFSET: 0x00778180
 int32_t STORMAPI zlib_uncompress(uint8_t* dest, uint32_t* destLen, const uint8_t* source, uint32_t sourceLen) {
     char storage[47000];
     ZLIBBUFFER buffer;
@@ -858,8 +823,6 @@ int32_t STORMAPI zlib_uncompress(uint8_t* dest, uint32_t* destLen, const uint8_t
     return inflateEnd(&stream);
 }
 
-// VERIFY: 356d3f12 auto
-// OFFSET: 0x00778250
 int32_t ZlibDecompress(void* dest, uint32_t* destsize, const void* source, uint32_t sourcesize) {
     uint32_t size = *destsize;
 
@@ -872,8 +835,6 @@ int32_t ZlibDecompress(void* dest, uint32_t* destsize, const void* source, uint3
     return 1;
 }
 
-// VERIFY: c10a7cae manual
-// OFFSET: 0x00778290
 void RLEZeroCompress(void* dest, uint32_t* destsize, const void* source, uint32_t sourcesize, uint32_t* hint, uint32_t optimization) {
     uint8_t* basedest = static_cast<uint8_t*>(dest);
     uint8_t* enddest = basedest + *destsize;
@@ -1012,8 +973,6 @@ void RLEZeroCompress(void* dest, uint32_t* destsize, const void* source, uint32_
     *destsize = static_cast<uint32_t>(currdest - basedest);
 }
 
-// VERIFY: 95b62d68 manual
-// OFFSET: 0x00778500
 int32_t RLEZeroDecompress(void* dest, uint32_t* destsize, const void* source, uint32_t sourcesize) {
     uint8_t* currdest = static_cast<uint8_t*>(dest);
     const uint8_t* curr = static_cast<const uint8_t*>(source);
@@ -1049,8 +1008,6 @@ int32_t RLEZeroDecompress(void* dest, uint32_t* destsize, const void* source, ui
     return 1;
 }
 
-// VERIFY: e72b39e6 auto
-// OFFSET: 0x007785A0
 void Bzip2Compress(void* dest, uint32_t* destsize, const void* source, uint32_t sourcesize, uint32_t* hint, uint32_t optimization) {
     int32_t result = BZ2_bzBuffToBuffCompress(static_cast<char*>(dest), destsize, static_cast<char*>(const_cast<void*>(source)), sourcesize, 9, 0, 0);
 
@@ -1065,44 +1022,32 @@ void Bzip2Compress(void* dest, uint32_t* destsize, const void* source, uint32_t 
     *hint = 0;
 }
 
-// VERIFY: 5ff122e8 auto
-// OFFSET: 0x00778630
 int32_t Bzip2Decompress(void* dest, uint32_t* destsize, const void* source, uint32_t sourcesize) {
     return BZ2_bzBuffToBuffDecompress(static_cast<char*>(dest), destsize, static_cast<char*>(const_cast<void*>(source)), sourcesize, 0, 0) == BZ_OK;
 }
 
-// VERIFY: 1b0eface manual
-// OFFSET: 0x00778660
 void ImaAdpcmMonoCompress(void* dest, uint32_t* destsize, const void* source, uint32_t sourcesize, uint32_t* hint, uint32_t optimization) {
     uint8_t bitspersample;
     ImaAdpcmCheckOptimization(optimization, &bitspersample, hint);
     *destsize = ImaAdpcmCompress(static_cast<uint8_t*>(dest), *destsize, static_cast<const int16_t*>(source), sourcesize, 1, bitspersample);
 }
 
-// VERIFY: 49716049 auto
-// OFFSET: 0x007786D0
 int32_t ImaAdpcmMonoDecompress(void* dest, uint32_t* destsize, const void* source, uint32_t sourcesize) {
     *destsize = ImaAdpcmDecompress(static_cast<int16_t*>(dest), *destsize, static_cast<const uint8_t*>(source), sourcesize, 1);
     return 1;
 }
 
-// VERIFY: da8efbd6 manual
-// OFFSET: 0x00778700
 void ImaAdpcmStereoCompress(void* dest, uint32_t* destsize, const void* source, uint32_t sourcesize, uint32_t* hint, uint32_t optimization) {
     uint8_t bitspersample;
     ImaAdpcmCheckOptimization(optimization, &bitspersample, hint);
     *destsize = ImaAdpcmCompress(static_cast<uint8_t*>(dest), *destsize, static_cast<const int16_t*>(source), sourcesize, 2, bitspersample);
 }
 
-// VERIFY: a08eb470 auto
-// OFFSET: 0x00778770
 int32_t ImaAdpcmStereoDecompress(void* dest, uint32_t* destsize, const void* source, uint32_t sourcesize) {
     *destsize = ImaAdpcmDecompress(static_cast<int16_t*>(dest), *destsize, static_cast<const uint8_t*>(source), sourcesize, 2);
     return 1;
 }
 
-// VERIFY: 13162078 manual
-// OFFSET: 0x007787A0
 int32_t STORMAPI SCompDestroy() {
     if (s_DecompressBuffer) {
         SMemFree(s_DecompressBuffer, __FILE__, __LINE__, 0);
@@ -1112,8 +1057,6 @@ int32_t STORMAPI SCompDestroy() {
     return 1;
 }
 
-// VERIFY: 22534a7e manual
-// OFFSET: 0x007787D0
 HUFFNODE* CHuffman::AllocNode(uint32_t linktype) {
     HUFFNODE* node = this->m_nodefreelist.Head();
 
@@ -1128,8 +1071,6 @@ HUFFNODE* CHuffman::AllocNode(uint32_t linktype) {
     return node;
 }
 
-// VERIFY: 163da683 manual
-// OFFSET: 0x00778830
 void CHuffman::BuildTree(uint8_t hint) {
     HUFFNODE* node;
 
@@ -1210,8 +1151,6 @@ void CHuffman::BuildTree(uint8_t hint) {
     this->m_changesequence = 1;
 }
 
-// VERIFY: 186ab7d5 manual
-// OFFSET: 0x00778C30
 void CHuffman::IncrementWeight(HUFFNODE* node) {
     for (HUFFNODE* curr = node; curr; curr = curr->parent) {
         curr->weight++;
@@ -1249,8 +1188,6 @@ void CHuffman::IncrementWeight(HUFFNODE* node) {
     }
 }
 
-// VERIFY: a9e74d9d manual
-// OFFSET: 0x00778D50
 int32_t CHuffmanDecoder::DecodeSymbol(CBitInput* input) {
     uint32_t cachebits = input->PeekBits(7, 0x7F);
     _CACHEREC* cacheslot = &this->m_cache[cachebits];
@@ -1301,8 +1238,6 @@ int32_t CHuffmanDecoder::DecodeSymbol(CBitInput* input) {
     return currnode->symbol;
 }
 
-// VERIFY: 2e64481f manual
-// OFFSET: 0x00778EC0
 void CHuffman::AddSymbol(int32_t symbol) {
     HUFFNODE* parent = this->m_nodelist.Head();
 
@@ -1322,13 +1257,9 @@ void CHuffman::AddSymbol(int32_t symbol) {
     this->IncrementWeight(newnode);
 }
 
-// VERIFY: c033b55f manual
-// OFFSET: 0x00778F30
 CHuffman::~CHuffman() {
 }
 
-// VERIFY: cc595800 manual
-// OFFSET: 0x00779000
 uint32_t CHuffmanDecoder::Decompress(void* dest, uint32_t destsize, CBitInput* input) {
     if (!destsize) {
         return 0;
@@ -1370,8 +1301,6 @@ uint32_t CHuffmanDecoder::Decompress(void* dest, uint32_t destsize, CBitInput* i
     return static_cast<uint32_t>(currdest - static_cast<uint8_t*>(dest));
 }
 
-// VERIFY: b3e4b8da manual
-// OFFSET: 0x00779110
 uint32_t CHuffmanEncoder::Compress(CBitOutput* output, const void* source, uint32_t sourcesize, uint8_t hint) {
     this->BuildTree(hint);
     this->m_adaptive = hint == 0;
@@ -1405,22 +1334,17 @@ uint32_t CHuffmanEncoder::Compress(CBitOutput* output, const void* source, uint3
     return output->GetTotalBytes();
 }
 
-// VERIFY: b545954c manual
-// OFFSET: 0x007791E0
 CHuffman::CHuffman() {
     this->m_changesequence = 1;
     this->m_nodesused = 0;
 }
 
-// INLINED
 CHuffmanDecoder::CHuffmanDecoder() {
     for (uint32_t i = 0; i < 128; i++) {
         this->m_cache[i].sequence = 0;
     }
 }
 
-// VERIFY: b2762984 manual
-// OFFSET: 0x00779250
 int32_t HuffmanDecompress(void* dest, uint32_t* destsize, const void* source, uint32_t sourcesize) {
     CBitInput input(source);
     CHuffmanDecoder decoder;
@@ -1429,8 +1353,6 @@ int32_t HuffmanDecompress(void* dest, uint32_t* destsize, const void* source, ui
     return 1;
 }
 
-// VERIFY: 143ff329 auto
-// OFFSET: 0x007792D0
 void HuffmanCompress(void* dest, uint32_t* destsize, const void* source, uint32_t sourcesize, uint32_t* hint, uint32_t optimization) {
     CBitOutput output(dest, *destsize);
     CHuffmanEncoder encoder;

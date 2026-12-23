@@ -17,26 +17,20 @@
 #include "engine/storm/storm.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 
-// STATIC: 0x00DCE4A8
 CDataAllocator CSimpleMessageScrollFrame::s_simpleMessageScrollHeap(sizeof(CSimpleMessageScrollFrame), 5);
 
-// STATIC: 0x00B2D060
 int32_t CSimpleMessageScrollFrame::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00DCE4A4
 int32_t CSimpleMessageScrollFrame::s_objectType;
 
-// STATIC: 0x00B2CC64
 const char* CSimpleMessageScrollFrame::s_objectTypeName = "ScrollingMessageFrame";
 
-// INLINED
 void CSimpleMessageScrollFrame::operator delete(void* ptr) {
     if (ptr) {
         CSimpleMessageScrollFrame::s_simpleMessageScrollHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// INLINED
 int32_t CSimpleMessageScrollFrame::GetObjectType() {
     if (!CSimpleMessageScrollFrame::s_objectType) {
         CSimpleMessageScrollFrame::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -45,7 +39,6 @@ int32_t CSimpleMessageScrollFrame::GetObjectType() {
     return CSimpleMessageScrollFrame::s_objectType;
 }
 
-// INLINED
 CSimpleMessageScrollFrameLine::CSimpleMessageScrollFrameLine() {
     this->string = nullptr;
     this->color.b = 0xFF;
@@ -60,15 +53,12 @@ CSimpleMessageScrollFrameLine::CSimpleMessageScrollFrameLine() {
     this->extraData = 0;
 }
 
-// INLINED
 CSimpleMessageScrollFrameLine::~CSimpleMessageScrollFrameLine() {
     if (this->string) {
         SMemFree(this->string, __FILE__, __LINE__, 0);
     }
 }
 
-// VERIFY: 96f08a24 manual
-// OFFSET: 0x00969040
 FrameScript_Object::ScriptIx* CSimpleMessageScrollFrame::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
     FrameScript_Object::ScriptIx* script = CSimpleHyperlinkedFrame::GetScriptByName(name, data);
 
@@ -83,15 +73,11 @@ FrameScript_Object::ScriptIx* CSimpleMessageScrollFrame::GetScriptByName(const c
     return nullptr;
 }
 
-// VERIFY: 7b81b9b4 auto
-// OFFSET: 0x00969080
 void CSimpleMessageScrollFrame::GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) {
     FrameScript_Object::GetScriptTime(L, this->m_onMessageScrollChanged, time, count);
     CSimpleFrame::GetScriptTime(L, time, count, recurse);
 }
 
-// VERIFY: 64524f1c auto
-// OFFSET: 0x009690C0
 int32_t CSimpleMessageScrollFrame::GetCurrentScroll() {
     if (!this->m_numMessages || this->m_currentLine == -1) {
         return 0;
@@ -100,25 +86,18 @@ int32_t CSimpleMessageScrollFrame::GetCurrentScroll() {
     return (this->m_currentLine + this->m_numMessages - this->m_currentScroll) % this->m_numMessages;
 }
 
-// VERIFY: c1dfae24 manual
-// OFFSET: 0x009691F0
 CSimpleFontStringRecord::CSimpleFontStringRecord(CSimpleFrame* frame, uint32_t drawLayer, bool show) : CSimpleFontString(frame, drawLayer, show) {
 }
 
-// INLINED
 void CSimpleFontStringRecord::operator delete(void* ptr) {
     if (ptr) {
         SMemFree(ptr, "delete", SLOG_FUNCTION, 0);
     }
 }
 
-// VERIFY: 81cf3843 manual
-// OFFSET: [0x00969250, 0x00969260, 0x00969270, 0x00969630]
 CSimpleFontStringRecord::~CSimpleFontStringRecord() {
 }
 
-// VERIFY: 662285ce auto
-// OFFSET: 0x00969280
 void CSimpleMessageScrollFrame::SetTimeVisible(float seconds) {
     for (int32_t i = 0; i < this->m_numDisplayed; i++) {
         CSimpleMessageScrollFrameLine* line = this->m_displayNodes[i].line;
@@ -131,8 +110,6 @@ void CSimpleMessageScrollFrame::SetTimeVisible(float seconds) {
     this->m_timeVisible = seconds;
 }
 
-// VERIFY: 2a94563e auto
-// OFFSET: 0x009692C0
 void CSimpleMessageScrollFrame::SetFadeDuration(float duration) {
     for (int32_t i = 0; i < this->m_numDisplayed; i++) {
         CSimpleMessageScrollFrameLine* line = this->m_displayNodes[i].line;
@@ -145,8 +122,6 @@ void CSimpleMessageScrollFrame::SetFadeDuration(float duration) {
     this->m_fadeDuration = duration;
 }
 
-// VERIFY: 2b141796 manual
-// OFFSET: 0x00969300
 int32_t CSimpleMessageScrollFrame::GetNumMessages(int32_t accessID) {
     if (!accessID) {
         return this->m_numMessages;
@@ -156,7 +131,7 @@ int32_t CSimpleMessageScrollFrame::GetNumMessages(int32_t accessID) {
     int32_t index = this->m_currentLine - this->m_numMessages + 1;
 
     for (int32_t i = 0; i < this->m_numMessages; i++, index++) {
-        STORM_ASSERT(static_cast<uint32_t>(i) < static_cast<uint32_t>(this->m_numMessages)); // 12213: "index < (uint)m_numMessages"
+        STORM_ASSERT(static_cast<uint32_t>(i) < static_cast<uint32_t>(this->m_numMessages));
         int32_t line = index < 0 ? index + this->m_maxMessages : index;
 
         if (this->m_lines[line].accessID == accessID) {
@@ -167,8 +142,6 @@ int32_t CSimpleMessageScrollFrame::GetNumMessages(int32_t accessID) {
     return count;
 }
 
-// VERIFY: 45ca47a3 auto
-// OFFSET: 0x00969370
 void CSimpleMessageScrollFrame::UpdateNode(CSimpleMessageScrollFrameDisplayNode* node, CSimpleMessageScrollFrameLine* line, int32_t resetTimers) {
     if (resetTimers || !this->m_atBottom) {
         line->color.a = 0xFF;
@@ -192,8 +165,6 @@ void CSimpleMessageScrollFrame::UpdateNode(CSimpleMessageScrollFrameDisplayNode*
     }
 }
 
-// VERIFY: 7b3c6ac3 manual
-// OFFSET: 0x00969410
 void CSimpleMessageScrollFrame::RefreshMessages() {
     for (int32_t i = this->m_numDisplayed; i; i--) {
         CSimpleMessageScrollFrameDisplayNode& node = this->m_displayNodes[i - 1];
@@ -212,8 +183,6 @@ void CSimpleMessageScrollFrame::RefreshMessages() {
     this->m_hyperlinksDirty = 1;
 }
 
-// VERIFY: 5a33a611 manual
-// OFFSET: 0x00969670
 CSimpleMessageScrollFrameLine* CSimpleMessageScrollFrame::GetMessageInfoByAccessID(uint32_t index, int32_t accessID) {
     if (accessID) {
         int32_t count = this->m_numMessages;
@@ -225,10 +194,10 @@ CSimpleMessageScrollFrameLine* CSimpleMessageScrollFrame::GetMessageInfoByAccess
         int32_t checked = 0;
 
         for (int32_t i = this->m_currentLine - count + 1;; i++) {
-            STORM_ASSERT(static_cast<uint32_t>(checked) < static_cast<uint32_t>(this->m_numMessages)); // 12213: "index < (uint)m_numMessages"
+            STORM_ASSERT(static_cast<uint32_t>(checked) < static_cast<uint32_t>(this->m_numMessages));
             int32_t lineIndex = i < 0 ? i + this->m_maxMessages : i;
             CSimpleMessageScrollFrameLine* line = &this->m_lines[lineIndex];
-            STORM_ASSERT(line->string); // 12213: "line.string"
+            STORM_ASSERT(line->string);
 
             if (line->accessID == accessID && !index--) {
                 return line;
@@ -253,8 +222,6 @@ CSimpleMessageScrollFrameLine* CSimpleMessageScrollFrame::GetMessageInfoByAccess
     return &this->m_lines[lineIndex];
 }
 
-// VERIFY: 9d5f48d4 manual
-// OFFSET: 0x00969720
 CSimpleMessageScrollFrameDisplayNode::CSimpleMessageScrollFrameDisplayNode() {
     this->line = nullptr;
     this->string = new (SMemAlloc(sizeof(CSimpleFontStringRecord), __FILE__, __LINE__, 0)) CSimpleFontStringRecord(nullptr, 1, true);
@@ -273,23 +240,18 @@ CSimpleMessageScrollFrameDisplayNode::CSimpleMessageScrollFrameDisplayNode() {
     }
 }
 
-// INLINED
 CSimpleMessageScrollFrameDisplayNode::CSimpleMessageScrollFrameDisplayNode(const CSimpleMessageScrollFrameDisplayNode& source) {
     this->line = source.line;
     this->string = source.string;
     this->string->m_refcnt++;
 }
 
-// VERIFY: 787c52e6 manual
-// OFFSET: 0x009697B0
 CSimpleMessageScrollFrameDisplayNode::~CSimpleMessageScrollFrameDisplayNode() {
     if (--this->string->m_refcnt == 0) {
         this->string->DeleteSelf();
     }
 }
 
-// VERIFY: 3886d5f4 manual
-// OFFSET: 0x009698E0
 void CSimpleMessageScrollFrame::SetMaxLines(int32_t maxLines) {
     STORM_ASSERT(maxLines > 0);
 
@@ -305,8 +267,6 @@ void CSimpleMessageScrollFrame::SetMaxLines(int32_t maxLines) {
     this->m_currentScroll = 0;
 }
 
-// VERIFY: a3114978 manual
-// OFFSET: 0x00969960
 void CSimpleMessageScrollFrame::Clear() {
     this->m_displayNodes.Clear();
     this->m_numDisplayed = 0;
@@ -318,8 +278,6 @@ void CSimpleMessageScrollFrame::Clear() {
     this->m_currentScroll = 0;
 }
 
-// VERIFY: 756a4320 manual
-// OFFSET: 0x009699C0
 void CSimpleMessageScrollFrame::RefreshHyperlinks() {
     CSimpleHyperlinkButton* button = this->m_hyperlinks.Head();
 
@@ -353,8 +311,6 @@ void CSimpleMessageScrollFrame::RefreshHyperlinks() {
     }
 }
 
-// VERIFY: 8f6eeca2 auto
-// OFFSET: [0x00969C30, 0x00969DD0, 0x0096A480]
 CSimpleMessageScrollFrame::~CSimpleMessageScrollFrame() {
     this->m_lines.Clear();
     this->m_displayNodes.Clear();
@@ -371,32 +327,22 @@ CSimpleMessageScrollFrame::~CSimpleMessageScrollFrame() {
     }
 }
 
-// VERIFY: f536be9b auto
-// OFFSET: 0x00969DB0
 const char* CSimpleMessageScrollFrame::GetObjectTypeName() {
     return CSimpleMessageScrollFrame::s_objectTypeName;
 }
 
-// VERIFY: 8d535b01 auto
-// OFFSET: 0x00969DC0
 int32_t CSimpleMessageScrollFrame::GetScriptMetaTable() {
     return CSimpleMessageScrollFrame::s_metatable;
 }
 
-// VERIFY: f7a01043 auto
-// OFFSET: 0x00969DE0
 bool CSimpleMessageScrollFrame::IsA(int32_t type) {
     return type == CSimpleMessageScrollFrame::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 651a3515 auto
-// OFFSET: 0x00969E20
 bool CSimpleMessageScrollFrame::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleMessageScrollFrame::s_objectTypeName, STORM_MAX_STR) || CSimpleFrame::IsA(typeName);
 }
 
-// VERIFY: a1e39c5a manual
-// OFFSET: 0x00969E60
 void CSimpleMessageScrollFrame::OnLayerUpdate(float elapsedSec) {
     CSimpleFrame::OnLayerUpdate(elapsedSec);
 
@@ -449,8 +395,6 @@ void CSimpleMessageScrollFrame::OnLayerUpdate(float elapsedSec) {
     }
 }
 
-// VERIFY: 7336b7a9 manual
-// OFFSET: 0x00969FA0
 void CSimpleMessageScrollFrame::ScrollMessages(int32_t scroll) {
     if (this->m_currentLine == -1) {
         return;
@@ -570,8 +514,6 @@ void CSimpleMessageScrollFrame::ScrollMessages(int32_t scroll) {
     }
 }
 
-// VERIFY: 04724996 manual
-// OFFSET: 0x0096A2F0
 CSimpleMessageScrollFrame::CSimpleMessageScrollFrame(CSimpleFrame* parent, int32_t maxLines) : CSimpleHyperlinkedFrame(parent) {
     this->m_messageFrameArea.minY = 0.0f;
     this->m_messageFrameArea.minX = 0.0f;
@@ -599,8 +541,6 @@ CSimpleMessageScrollFrame::CSimpleMessageScrollFrame(CSimpleFrame* parent, int32
     this->m_insertMode = INSERT_AT_BOTTOM;
 }
 
-// VERIFY: 5b3fe8fd auto
-// OFFSET: 0x0096A4B0
 void CSimpleMessageScrollFrame::FontUpdated(CSimpleFontedFrameFont* font, int32_t flags) {
     if (flags & (FLAG_FONT_UPDATE | FLAG_SPACING_UPDATE)) {
         for (uint32_t i = 0; i < this->m_displayNodes.Count(); i++) {
@@ -611,8 +551,6 @@ void CSimpleMessageScrollFrame::FontUpdated(CSimpleFontedFrameFont* font, int32_
     }
 }
 
-// VERIFY: aa69ad5d manual
-// OFFSET: 0x0096A510
 void CSimpleMessageScrollFrame::RemoveLinesByAccessID(int32_t accessID) {
     int32_t start = this->m_currentLine - this->m_numMessages + 1;
 
@@ -662,8 +600,6 @@ void CSimpleMessageScrollFrame::RemoveLinesByAccessID(int32_t accessID) {
     }
 }
 
-// VERIFY: 26cf1459 auto
-// OFFSET: 0x0096A6E0
 void CSimpleMessageScrollFrame::UpdateColorByID(int32_t typeID, const CImVector& color) {
     if (!typeID) {
         return;
@@ -680,15 +616,11 @@ void CSimpleMessageScrollFrame::UpdateColorByID(int32_t typeID, const CImVector&
     this->ScrollMessages(this->m_currentScroll);
 }
 
-// VERIFY: 33e97eaa auto
-// OFFSET: 0x0096A740
 void CSimpleMessageScrollFrame::OnScreenSizeChanged() {
     CSimpleFrame::OnScreenSizeChanged();
     this->ScrollMessages(this->m_currentScroll);
 }
 
-// VERIFY: 3f38cf68 manual
-// OFFSET: 0x0096A760
 void CSimpleMessageScrollFrame::UpdateRect() {
     if (!(this->m_layoutFlags & CLayoutFrame::LayoutFlags::LAYOUT_RECT_VALID)) {
         return;
@@ -713,15 +645,11 @@ void CSimpleMessageScrollFrame::UpdateRect() {
     }
 }
 
-// VERIFY: 5d06da76 auto
-// OFFSET: 0x0096A880
 void CSimpleMessageScrollFrame::OnLayerShow() {
     CSimpleFrame::OnLayerShow();
     this->ScrollMessages(this->m_currentScroll);
 }
 
-// VERIFY: c52848e3 auto
-// OFFSET: 0x0096A8A0
 int32_t CSimpleMessageScrollFrame::ScrollUp() {
     if (this->m_currentLine == -1) {
         return 0;
@@ -742,8 +670,6 @@ int32_t CSimpleMessageScrollFrame::ScrollUp() {
     return 1;
 }
 
-// VERIFY: d8fd3b3e auto
-// OFFSET: 0x0096A8E0
 int32_t CSimpleMessageScrollFrame::ScrollDown() {
     if (this->m_currentLine == -1) {
         return 0;
@@ -764,8 +690,6 @@ int32_t CSimpleMessageScrollFrame::ScrollDown() {
     return 1;
 }
 
-// VERIFY: 0d06bfca auto
-// OFFSET: 0x0096A920
 void CSimpleMessageScrollFrame::ScrollToTop() {
     if (this->m_currentLine == -1) {
         return;
@@ -784,8 +708,6 @@ void CSimpleMessageScrollFrame::ScrollToTop() {
     this->ScrollMessages(scroll);
 }
 
-// VERIFY: 679247cd auto
-// OFFSET: 0x0096A950
 void CSimpleMessageScrollFrame::ScrollToBottom() {
     if (this->m_currentLine == -1) {
         return;
@@ -798,8 +720,6 @@ void CSimpleMessageScrollFrame::ScrollToBottom() {
     }
 }
 
-// VERIFY: 0805dce5 auto
-// OFFSET: 0x0096A970
 void CSimpleMessageScrollFrame::SetScrollOffset(int32_t offset) {
     int32_t count = this->m_numMessages;
 
@@ -824,15 +744,11 @@ void CSimpleMessageScrollFrame::SetScrollOffset(int32_t offset) {
     }
 }
 
-// VERIFY: 14e2d433 auto
-// OFFSET: 0x0096A9D0
 void CSimpleMessageScrollFrame::SetInsertMode(SimpleMessageFrameInsertMode mode) {
     this->m_insertMode = mode;
     this->UpdateRect();
 }
 
-// VERIFY: b857c22a manual
-// OFFSET: 0x0096A9F0
 void CSimpleMessageScrollFrame::AddMessage(const char* text, const CImVector& color, int32_t typeID, int32_t addToTop, int32_t accessID, int32_t extraData) {
     if (!text) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -899,15 +815,11 @@ void CSimpleMessageScrollFrame::AddMessage(const char* text, const CImVector& co
     }
 }
 
-// VERIFY: 805c06a6 auto
-// OFFSET: 0x0096AB30
 void CSimpleMessageScrollFrame::OnFrameSizeChanged(const CRect& rect) {
     CSimpleFrame::OnFrameSizeChanged(rect);
     this->UpdateRect();
 }
 
-// VERIFY: ad7c78d5 auto
-// OFFSET: 0x0096AB50
 void CSimpleMessageScrollFrame::PageUp() {
     for (int32_t i = this->m_numDisplayed; i; i--) {
         if (!this->ScrollUp()) {
@@ -918,8 +830,6 @@ void CSimpleMessageScrollFrame::PageUp() {
     this->ScrollDown();
 }
 
-// VERIFY: 48cf9ab4 auto
-// OFFSET: 0x0096ABD0
 void CSimpleMessageScrollFrame::PageDown() {
     for (int32_t i = this->m_numDisplayed; i; i--) {
         if (!this->ScrollDown()) {
@@ -930,8 +840,6 @@ void CSimpleMessageScrollFrame::PageDown() {
     this->ScrollUp();
 }
 
-// VERIFY: 35c70e06 manual
-// OFFSET: 0x0096AC50
 void CSimpleMessageScrollFrame::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleFrame::LoadXML(node, status);
 

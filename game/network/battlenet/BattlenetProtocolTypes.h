@@ -103,8 +103,8 @@ struct FullName {
     static void SetDefault_givenName(BSN::String<32>& value);
     static void SetDefault_surname(BSN::String<32>& value);
 
-    /* 0000 */ BSN::String<32> m_givenName;
-    /* 008C */ BSN::String<32> m_surname;
+    BSN::String<32> m_givenName;
+    BSN::String<32> m_surname;
 };
 }}
 
@@ -117,11 +117,11 @@ struct ArtId {
     static void SetDefault_height(uint16_t& value);
     static void SetDefault_width(uint16_t& value);
 
-    /* 0000 */ uint8_t m_visualFileIndex;
-    /* 0002 */ uint16_t m_top;
-    /* 0004 */ uint16_t m_left;
-    /* 0006 */ uint16_t m_height;
-    /* 0008 */ uint16_t m_width;
+    uint8_t m_visualFileIndex;
+    uint16_t m_top;
+    uint16_t m_left;
+    uint16_t m_height;
+    uint16_t m_width;
 };
 }}
 
@@ -132,9 +132,9 @@ struct LocalizedString {
     static void SetDefault_fileIndex(uint8_t& value);
     static void SetDefault_id(uint16_t& value);
 
-    /* 0000 */ BSN::Optional<uint32_t> m_colorHint;
-    /* 0008 */ uint8_t m_fileIndex;
-    /* 000A */ uint16_t m_id;
+    BSN::Optional<uint32_t> m_colorHint;
+    uint8_t m_fileIndex;
+    uint16_t m_id;
 };
 }}
 
@@ -146,8 +146,8 @@ struct LocaleTableEntry {
     static void SetDefault_locale(BSN::FourCC& value);
     static void SetDefault_stringFileTable(BSN::Array<BSN::FixedBlob<40>, 10>& value);
 
-    /* 0000 */ BSN::FourCC m_locale;
-    /* 0004 */ BSN::Array<BSN::FixedBlob<40>, 10> m_stringFileTable;
+    BSN::FourCC m_locale;
+    BSN::Array<BSN::FixedBlob<40>, 10> m_stringFileTable;
 };
 }}
 
@@ -158,9 +158,9 @@ struct Visual {
     static void SetDefault_tip(BSN::Optional<Battlenet::Attribute::LocalizedString>& value);
     static void SetDefault_art(BSN::Optional<Battlenet::Attribute::ArtId>& value);
 
-    /* 0000 */ BSN::Optional<Battlenet::Attribute::LocalizedString> m_text;
-    /* 0010 */ BSN::Optional<Battlenet::Attribute::LocalizedString> m_tip;
-    /* 0020 */ BSN::Optional<Battlenet::Attribute::ArtId> m_art;
+    BSN::Optional<Battlenet::Attribute::LocalizedString> m_text;
+    BSN::Optional<Battlenet::Attribute::LocalizedString> m_tip;
+    BSN::Optional<Battlenet::Attribute::ArtId> m_art;
 };
 }}
 
@@ -172,8 +172,8 @@ struct Entry {
     static void SetDefault_code(BSN::FourCC& value);
     static void SetDefault_visual(Battlenet::Attribute::Visual& value);
 
-    /* 0000 */ BSN::FourCC m_code;
-    /* 0004 */ Battlenet::Attribute::Visual m_visual;
+    BSN::FourCC m_code;
+    Battlenet::Attribute::Visual m_visual;
 };
 }}
 
@@ -183,8 +183,8 @@ struct DefinitionHandle {
     static void SetDefault_nameSpace(uint32_t& value);
     static void SetDefault_id(uint32_t& value);
 
-    /* 0000 */ uint32_t m_nameSpace;
-    /* 0004 */ uint32_t m_id;
+    uint32_t m_nameSpace;
+    uint32_t m_id;
 };
 }}
 
@@ -194,8 +194,8 @@ struct Address {
     static void SetDefault_scope(Battlenet::Attribute::Scope::Enum& value);
     static void SetDefault_definitionHandle(Battlenet::Attribute::DefinitionHandle& value);
 
-    /* 0000 */ Battlenet::Attribute::Scope::Enum m_scope;
-    /* 0004 */ Battlenet::Attribute::DefinitionHandle m_definitionHandle;
+    Battlenet::Attribute::Scope::Enum m_scope;
+    Battlenet::Attribute::DefinitionHandle m_definitionHandle;
 };
 }}
 
@@ -205,8 +205,8 @@ struct Parent {
     static void SetDefault_address(Battlenet::Attribute::Address& value);
     static void SetDefault_set(BSN::Array<BSN::FourCC, 32>& value);
 
-    /* 0000 */ Battlenet::Attribute::Address m_address;
-    /* 000C */ BSN::Array<BSN::FourCC, 32> m_set;
+    Battlenet::Attribute::Address m_address;
+    BSN::Array<BSN::FourCC, 32> m_set;
 };
 }}
 
@@ -216,15 +216,15 @@ struct NearInstance {
     static void SetDefault_index(uint8_t& value);
     static void SetDefault_baked(bool& value);
 
-    /* 0000 */ uint8_t m_index;
-    /* 0001 */ bool m_baked;
+    uint8_t m_index;
+    bool m_baked;
 };
 }}
 
 namespace Battlenet { namespace Attribute {
 struct NearInstanceList : public BSN::Choice {
     public:
-    /* 0004 */ uint8_t m_value[36];
+    uint8_t m_value[36];
 };
 }}
 
@@ -234,8 +234,8 @@ struct Instance {
     static void SetDefault_definitionHandle(Battlenet::Attribute::DefinitionHandle& value);
     static void SetDefault_data(Battlenet::Attribute::NearInstanceList& value);
 
-    /* 0000 */ Battlenet::Attribute::DefinitionHandle m_definitionHandle;
-    /* 0008 */ Battlenet::Attribute::NearInstanceList m_data;
+    Battlenet::Attribute::DefinitionHandle m_definitionHandle;
+    Battlenet::Attribute::NearInstanceList m_data;
 };
 }}
 
@@ -253,16 +253,16 @@ struct Definition {
     static void SetDefault_defaults(Battlenet::Attribute::NearInstanceList& value);
     static void SetDefault_sortOrder(uint8_t& value);
 
-    /* 0000 */ Battlenet::Attribute::DefinitionHandle m_handle;
-    /* 0008 */ BSN::Array<Battlenet::Attribute::Entry, 32> m_table;
-    /* 060C */ Battlenet::Attribute::Visual m_visual;
-    /* 0638 */ BSN::Array<Battlenet::Attribute::Parent, 4> m_parents;
-    /* 087C */ Battlenet::Attribute::Arbitration::Enum m_arbitration;
-    /* 0880 */ Battlenet::Attribute::Visibility::Enum m_visibility;
-    /* 0884 */ Battlenet::Attribute::Access::Enum m_access;
-    /* 0888 */ uint32_t m_flags;
-    /* 088C */ Battlenet::Attribute::NearInstanceList m_defaults;
-    /* 08B4 */ uint8_t m_sortOrder;
+    Battlenet::Attribute::DefinitionHandle m_handle;
+    BSN::Array<Battlenet::Attribute::Entry, 32> m_table;
+    Battlenet::Attribute::Visual m_visual;
+    BSN::Array<Battlenet::Attribute::Parent, 4> m_parents;
+    Battlenet::Attribute::Arbitration::Enum m_arbitration;
+    Battlenet::Attribute::Visibility::Enum m_visibility;
+    Battlenet::Attribute::Access::Enum m_access;
+    uint32_t m_flags;
+    Battlenet::Attribute::NearInstanceList m_defaults;
+    uint8_t m_sortOrder;
 };
 }}
 
@@ -272,8 +272,8 @@ struct DefinitionLock {
     static void SetDefault_handle(Battlenet::Attribute::DefinitionHandle& value);
     static void SetDefault_lockedScopes(BSN::Optional<BSN::FixedBitArray<16>>& value);
 
-    /* 0000 */ Battlenet::Attribute::DefinitionHandle m_handle;
-    /* 0008 */ BSN::Optional<BSN::FixedBitArray<16>> m_lockedScopes;
+    Battlenet::Attribute::DefinitionHandle m_handle;
+    BSN::Optional<BSN::FixedBitArray<16>> m_lockedScopes;
 };
 }}
 
@@ -290,15 +290,15 @@ struct WorkingSet {
     static void SetDefault_visualFiles(BSN::Array<BSN::FixedBlob<40>, 16>& value);
     static void SetDefault_locales(BSN::Array<Battlenet::Attribute::LocaleTableEntry, 16>& value);
 
-    /* 0000 */ Battlenet::Attribute::LocalizedString m_name;
-    /* 000C */ Battlenet::Attribute::LocalizedString m_description;
-    /* 0018 */ BSN::Optional<Battlenet::Attribute::ArtId> m_thumbnail;
-    /* 0024 */ BSN::Optional<Battlenet::Attribute::ArtId> m_bigMap;
-    /* 0030 */ uint8_t m_maxPlayers;
-    /* 0034 */ Battlenet::Attribute::Scope::Enum m_specialScope;
-    /* 0038 */ BSN::Array<Battlenet::Attribute::Instance, 64> m_instances;
-    /* 0C3C */ BSN::Array<BSN::FixedBlob<40>, 16> m_visualFiles;
-    /* 0EC0 */ BSN::Array<Battlenet::Attribute::LocaleTableEntry, 16> m_locales;
+    Battlenet::Attribute::LocalizedString m_name;
+    Battlenet::Attribute::LocalizedString m_description;
+    BSN::Optional<Battlenet::Attribute::ArtId> m_thumbnail;
+    BSN::Optional<Battlenet::Attribute::ArtId> m_bigMap;
+    uint8_t m_maxPlayers;
+    Battlenet::Attribute::Scope::Enum m_specialScope;
+    BSN::Array<Battlenet::Attribute::Instance, 64> m_instances;
+    BSN::Array<BSN::FixedBlob<40>, 16> m_visualFiles;
+    BSN::Array<Battlenet::Attribute::LocaleTableEntry, 16> m_locales;
 };
 }}
 
@@ -308,8 +308,8 @@ struct RecordAddress {
     static void SetDefault_label(uint32_t& value);
     static void SetDefault_id(uint64_t& value);
 
-    /* 0000 */ uint32_t m_label;
-    /* 0008 */ uint64_t m_id;
+    uint32_t m_label;
+    uint64_t m_id;
 };
 }}
 
@@ -323,10 +323,10 @@ struct Handle {
     static void SetDefault_realm(uint32_t& value);
     static void SetDefault_id(uint64_t& value);
 
-    /* 0000 */ uint8_t m_region;
-    /* 0004 */ BSN::FourCC m_programId;
-    /* 0008 */ uint32_t m_realm;
-    /* 0010 */ uint64_t m_id;
+    uint8_t m_region;
+    BSN::FourCC m_programId;
+    uint32_t m_realm;
+    uint64_t m_id;
 };
 }}
 
@@ -337,9 +337,9 @@ struct InstanceHandle {
     static void SetDefault_serverLabel(uint32_t& value);
     static void SetDefault_serverEpoch(uint32_t& value);
 
-    /* 0000 */ uint32_t m_instanceId;
-    /* 0004 */ uint32_t m_serverLabel;
-    /* 0008 */ uint32_t m_serverEpoch;
+    uint32_t m_instanceId;
+    uint32_t m_serverLabel;
+    uint32_t m_serverEpoch;
 };
 }}
 
@@ -349,8 +349,8 @@ struct Handle {
     static void SetDefault_id(uint32_t& value);
     static void SetDefault_version(uint32_t& value);
 
-    /* 0000 */ uint32_t m_id;
-    /* 0004 */ uint32_t m_version;
+    uint32_t m_id;
+    uint32_t m_version;
 };
 }}
 
@@ -360,8 +360,8 @@ struct LinkEntry {
     static void SetDefault_handle(Battlenet::S2Map::Handle& value);
     static void SetDefault_type(Battlenet::S2Map::LinkEntryType::Enum& value);
 
-    /* 0000 */ Battlenet::S2Map::Handle m_handle;
-    /* 0008 */ Battlenet::S2Map::LinkEntryType::Enum m_type;
+    Battlenet::S2Map::Handle m_handle;
+    Battlenet::S2Map::LinkEntryType::Enum m_type;
 };
 }}
 
@@ -374,9 +374,9 @@ struct Link {
     static void SetDefault_speed(BSN::FourCC& value);
     static void SetDefault_entries(BSN::Array<Battlenet::S2Map::LinkEntry, 10>& value);
 
-    /* 0000 */ uint8_t m_variantIndex;
-    /* 0004 */ BSN::FourCC m_speed;
-    /* 0008 */ BSN::Array<Battlenet::S2Map::LinkEntry, 10> m_entries;
+    uint8_t m_variantIndex;
+    BSN::FourCC m_speed;
+    BSN::Array<Battlenet::S2Map::LinkEntry, 10> m_entries;
 };
 }}
 
@@ -386,8 +386,8 @@ struct Container {
     static void SetDefault_handle(Battlenet::Attribute::DefinitionHandle& value);
     static void SetDefault_orderHint(uint32_t& value);
 
-    /* 0000 */ Battlenet::Attribute::DefinitionHandle m_handle;
-    /* 0008 */ uint32_t m_orderHint;
+    Battlenet::Attribute::DefinitionHandle m_handle;
+    uint32_t m_orderHint;
 };
 }}
 
@@ -403,12 +403,12 @@ struct Definition {
     static void SetDefault_form(Battlenet::Result::Form::Enum& value);
     static void SetDefault_flags(uint8_t& value);
 
-    /* 0000 */ BSN::String<31> m_name;
-    /* 0088 */ Battlenet::Attribute::DefinitionHandle m_handle;
-    /* 0090 */ Battlenet::Attribute::Visual m_visual;
-    /* 00BC */ BSN::Array<Battlenet::Result::Container, 8> m_containers;
-    /* 0120 */ Battlenet::Result::Form::Enum m_form;
-    /* 0124 */ uint8_t m_flags;
+    BSN::String<31> m_name;
+    Battlenet::Attribute::DefinitionHandle m_handle;
+    Battlenet::Attribute::Visual m_visual;
+    BSN::Array<Battlenet::Result::Container, 8> m_containers;
+    Battlenet::Result::Form::Enum m_form;
+    uint8_t m_flags;
 };
 }}
 
@@ -418,8 +418,8 @@ struct MapSize {
     static void SetDefault_horizontal(uint16_t& value);
     static void SetDefault_vertical(uint16_t& value);
 
-    /* 0000 */ uint16_t m_horizontal;
-    /* 0002 */ uint16_t m_vertical;
+    uint16_t m_horizontal;
+    uint16_t m_vertical;
 };
 }}
 
@@ -429,8 +429,8 @@ struct VariantId {
     static void SetDefault_category(uint8_t& value);
     static void SetDefault_mode(uint8_t& value);
 
-    /* 0000 */ uint8_t m_category;
-    /* 0001 */ uint8_t m_mode;
+    uint8_t m_category;
+    uint8_t m_mode;
 };
 }}
 
@@ -447,15 +447,15 @@ struct VariantInfo {
     static void SetDefault_lockedAttributes(BSN::Array<Battlenet::Attribute::DefinitionLock, 64>& value);
     static void SetDefault_maxTeamSize(uint8_t& value);
 
-    /* 0000 */ Battlenet::S2Map::VariantId m_variantId;
-    /* 0004 */ Battlenet::Attribute::LocalizedString m_categoryName;
-    /* 0010 */ Battlenet::Attribute::LocalizedString m_modeName;
-    /* 001C */ BSN::Optional<Battlenet::Attribute::LocalizedString> m_categoryDescription;
-    /* 002C */ BSN::Optional<Battlenet::Attribute::LocalizedString> m_modeDescription;
-    /* 003C */ Battlenet::Attribute::Visual m_visual;
-    /* 0068 */ BSN::Array<Battlenet::Attribute::Instance, 64> m_instances;
-    /* 0C6C */ BSN::Array<Battlenet::Attribute::DefinitionLock, 64> m_lockedAttributes;
-    /* 0F70 */ uint8_t m_maxTeamSize;
+    Battlenet::S2Map::VariantId m_variantId;
+    Battlenet::Attribute::LocalizedString m_categoryName;
+    Battlenet::Attribute::LocalizedString m_modeName;
+    BSN::Optional<Battlenet::Attribute::LocalizedString> m_categoryDescription;
+    BSN::Optional<Battlenet::Attribute::LocalizedString> m_modeDescription;
+    Battlenet::Attribute::Visual m_visual;
+    BSN::Array<Battlenet::Attribute::Instance, 64> m_instances;
+    BSN::Array<Battlenet::Attribute::DefinitionLock, 64> m_lockedAttributes;
+    uint8_t m_maxTeamSize;
 };
 }}
 
@@ -480,20 +480,20 @@ struct BnetHeader {
     static void SetDefault_defaultVariantIndex(uint8_t& value);
     static void SetDefault_variants(BSN::Array<Battlenet::S2Map::VariantInfo, 32>& value);
 
-    /* 0000 */ Battlenet::S2Map::Handle m_handle;
-    /* 0008 */ BSN::String<80> m_name;
-    /* 0154 */ BSN::FixedBlob<40> m_archiveCacheHandle;
-    /* 017C */ uint32_t m_mapNamespace;
-    /* 0180 */ Battlenet::Attribute::WorkingSet m_workingSet;
-    /* 29C4 */ BSN::Array<Battlenet::Attribute::Definition, 64> m_definitions;
-    /* 257C8 */ BSN::Array<Battlenet::S2Map::Handle, 4> m_dependencies;
-    /* 257EC */ BSN::Array<Battlenet::Result::Definition, 512> m_resultDefinitions;
-    /* 4A7F0 */ BSN::Array<Battlenet::Attribute::LocaleTableEntry, 16> m_locales;
-    /* 4C174 */ BSN::Optional<Battlenet::S2Map::MapSize> m_size;
-    /* 4C17C */ BSN::Optional<Battlenet::Attribute::LocalizedString> m_tileset;
-    /* 4C18C */ BSN::Optional<BSN::FourCC> m_label;
-    /* 4C194 */ uint8_t m_defaultVariantIndex;
-    /* 4C198 */ BSN::Array<Battlenet::S2Map::VariantInfo, 32> m_variants;
+    Battlenet::S2Map::Handle m_handle;
+    BSN::String<80> m_name;
+    BSN::FixedBlob<40> m_archiveCacheHandle;
+    uint32_t m_mapNamespace;
+    Battlenet::Attribute::WorkingSet m_workingSet;
+    BSN::Array<Battlenet::Attribute::Definition, 64> m_definitions;
+    BSN::Array<Battlenet::S2Map::Handle, 4> m_dependencies;
+    BSN::Array<Battlenet::Result::Definition, 512> m_resultDefinitions;
+    BSN::Array<Battlenet::Attribute::LocaleTableEntry, 16> m_locales;
+    BSN::Optional<Battlenet::S2Map::MapSize> m_size;
+    BSN::Optional<Battlenet::Attribute::LocalizedString> m_tileset;
+    BSN::Optional<BSN::FourCC> m_label;
+    uint8_t m_defaultVariantIndex;
+    BSN::Array<Battlenet::S2Map::VariantInfo, 32> m_variants;
 };
 }}
 
@@ -502,7 +502,7 @@ struct GameHeader {
     public:
     static void SetDefault_dummy(bool& value);
 
-    /* 0000 */ bool m_dummy;
+    bool m_dummy;
 };
 }}
 
@@ -512,8 +512,8 @@ struct Header {
     static void SetDefault_bnet(Battlenet::S2Map::BnetHeader& value);
     static void SetDefault_game(Battlenet::S2Map::GameHeader& value);
 
-    /* 0000 */ Battlenet::S2Map::BnetHeader m_bnet;
-    /* 6B01C */ Battlenet::S2Map::GameHeader m_game;
+    Battlenet::S2Map::BnetHeader m_bnet;
+    Battlenet::S2Map::GameHeader m_game;
 };
 }}
 
@@ -525,11 +525,11 @@ struct PlayerObjectType : public BSN::Choice {
         static void SetDefault_toonHandle(Battlenet::Toon::Handle& value);
         static void SetDefault_toonProfileAddress(BSN::Optional<Battlenet::Profile::RecordAddress>& value);
 
-        /* 0000 */ Battlenet::Toon::Handle m_toonHandle;
-        /* 0018 */ BSN::Optional<Battlenet::Profile::RecordAddress> m_toonProfileAddress;
+        Battlenet::Toon::Handle m_toonHandle;
+        BSN::Optional<Battlenet::Profile::RecordAddress> m_toonProfileAddress;
     };
 
-    /* 0004 */ uint8_t m_value[48];
+    uint8_t m_value[48];
 };
 }}
 
@@ -539,8 +539,8 @@ struct PlayerObject {
     static void SetDefault_scope(Battlenet::Attribute::Scope::Enum& value);
     static void SetDefault_playerObjectType(Battlenet::Result::PlayerObjectType& value);
 
-    /* 0000 */ Battlenet::Attribute::Scope::Enum m_scope;
-    /* 0004 */ Battlenet::Result::PlayerObjectType m_playerObjectType;
+    Battlenet::Attribute::Scope::Enum m_scope;
+    Battlenet::Result::PlayerObjectType m_playerObjectType;
 };
 }}
 
@@ -549,7 +549,7 @@ struct ParticipantRole {
     public:
     static void SetDefault_resultCode(Battlenet::S2Game::PlayerResultCode::Enum& value);
 
-    /* 0000 */ Battlenet::S2Game::PlayerResultCode::Enum m_resultCode;
+    Battlenet::S2Game::PlayerResultCode::Enum m_resultCode;
 };
 }}}
 
@@ -574,20 +574,20 @@ struct InfoBase {
     static void SetDefault_isLatestVersion(bool& value);
     static void SetDefault_mainLocale(BSN::Optional<BSN::FourCC>& value);
 
-    /* 0000 */ Battlenet::S2Map::Handle m_handle;
-    /* 0008 */ BSN::FixedBlob<40> m_headerCacheHandle;
-    /* 0030 */ int32_t m_uploadTime;
-    /* 0034 */ bool m_isLinked;
-    /* 0035 */ bool m_isLocked;
-    /* 0036 */ bool m_isPrivate;
-    /* 0038 */ uint32_t m_mapSize;
-    /* 003C */ BSN::String<80> m_name;
-    /* 0188 */ Battlenet::Profile::RecordAddress m_profileRecordAddress;
-    /* 0198 */ bool m_isMod;
-    /* 019C */ BSN::Optional<BSN::FourCC> m_label;
-    /* 01A4 */ Battlenet::Toon::FullName m_authorToonName;
-    /* 0220 */ bool m_isLatestVersion;
-    /* 0224 */ BSN::Optional<BSN::FourCC> m_mainLocale;
+    Battlenet::S2Map::Handle m_handle;
+    BSN::FixedBlob<40> m_headerCacheHandle;
+    int32_t m_uploadTime;
+    bool m_isLinked;
+    bool m_isLocked;
+    bool m_isPrivate;
+    uint32_t m_mapSize;
+    BSN::String<80> m_name;
+    Battlenet::Profile::RecordAddress m_profileRecordAddress;
+    bool m_isMod;
+    BSN::Optional<BSN::FourCC> m_label;
+    Battlenet::Toon::FullName m_authorToonName;
+    bool m_isLatestVersion;
+    BSN::Optional<BSN::FourCC> m_mainLocale;
 };
 }}
 
@@ -597,7 +597,7 @@ struct Info : public Battlenet::S2Map::InfoBase {
     static void SetDefault_InfoBase(Battlenet::S2Map::InfoBase& value);
     static void SetDefault_authorRealName(BSN::Optional<Battlenet::Account::FullName>& value);
 
-    /* 0230 */ BSN::Optional<Battlenet::Account::FullName> m_authorRealName;
+    BSN::Optional<Battlenet::Account::FullName> m_authorRealName;
 };
 }}
 
@@ -606,7 +606,7 @@ struct Email {
     public:
     static void SetDefault_hash(BSN::Optional<uint64_t>& value);
 
-    /* 0000 */ BSN::Optional<uint64_t> m_hash;
+    BSN::Optional<uint64_t> m_hash;
 };
 }}}
 
@@ -618,8 +618,8 @@ struct TagIdx {
     static void SetDefault_tag(BSN::FourCC& value);
     static void SetDefault_idx(uint32_t& value);
 
-    /* 0000 */ BSN::FourCC m_tag;
-    /* 0004 */ uint32_t m_idx;
+    BSN::FourCC m_tag;
+    uint32_t m_idx;
 };
 }}}
 
@@ -630,7 +630,7 @@ struct UnlockDefinitionFile {
 
     static void SetDefault_unlockDefinitionFileCacheHandle(BSN::FixedBlob<40>& value);
 
-    /* 0000 */ BSN::FixedBlob<40> m_unlockDefinitionFileCacheHandle;
+    BSN::FixedBlob<40> m_unlockDefinitionFileCacheHandle;
 };
 }}
 
@@ -653,18 +653,18 @@ struct StoredData {
     static void SetDefault_toonHandle(Battlenet::Toon::Handle& value);
     static void SetDefault_accountId(uint32_t& value);
 
-    /* 0000 */ Battlenet::Toon::FullName m_toon;
-    /* 007C */ Battlenet::Account::FullName m_fullName;
-    /* 0194 */ uint8_t m_accountRegion;
-    /* 0195 */ uint8_t m_gameAccountRegion;
-    /* 0198 */ BSN::AsciiString<32> m_gameAccountName;
-    /* 01C0 */ uint64_t m_gameAccountFlags;
-    /* 01C8 */ BSN::FourCC m_program;
-    /* 01CC */ BSN::Optional<BSN::Array<Battlenet::Event::OfflineDataStore::TagIdx, 16>> m_tagidx;
-    /* 0254 */ BSN::Optional<BSN::Array<Battlenet::Toon::UnlockDefinitionFile, 16>> m_unlockablesFiles;
-    /* 04DC */ uint32_t m_lastOnline;
-    /* 04E0 */ Battlenet::Toon::Handle m_toonHandle;
-    /* 04F8 */ uint32_t m_accountId;
+    Battlenet::Toon::FullName m_toon;
+    Battlenet::Account::FullName m_fullName;
+    uint8_t m_accountRegion;
+    uint8_t m_gameAccountRegion;
+    BSN::AsciiString<32> m_gameAccountName;
+    uint64_t m_gameAccountFlags;
+    BSN::FourCC m_program;
+    BSN::Optional<BSN::Array<Battlenet::Event::OfflineDataStore::TagIdx, 16>> m_tagidx;
+    BSN::Optional<BSN::Array<Battlenet::Toon::UnlockDefinitionFile, 16>> m_unlockablesFiles;
+    uint32_t m_lastOnline;
+    Battlenet::Toon::Handle m_toonHandle;
+    uint32_t m_accountId;
 };
 }}}
 
@@ -673,7 +673,7 @@ struct OfflineData {
     public:
     static void SetDefault_info(BSN::Optional<BSN::Array<Battlenet::Event::OfflineDataStore::StoredData, 3>>& value);
 
-    /* 0000 */ BSN::Optional<BSN::Array<Battlenet::Event::OfflineDataStore::StoredData, 3>> m_info;
+    BSN::Optional<BSN::Array<Battlenet::Event::OfflineDataStore::StoredData, 3>> m_info;
 };
 }}}
 
@@ -684,9 +684,9 @@ struct Value {
     static void SetDefault_maxValue(BSN::Optional<uint32_t>& value);
     static void SetDefault_time(int32_t& value);
 
-    /* 0000 */ uint32_t m_value;
-    /* 0004 */ BSN::Optional<uint32_t> m_maxValue;
-    /* 000C */ int32_t m_time;
+    uint32_t m_value;
+    BSN::Optional<uint32_t> m_maxValue;
+    int32_t m_time;
 };
 }}
 
@@ -696,8 +696,8 @@ struct Instance {
     static void SetDefault_handle(Battlenet::Attribute::DefinitionHandle& value);
     static void SetDefault_values(BSN::Array<BSN::Array<Battlenet::Result::Value, 32>, 15>& value);
 
-    /* 0000 */ Battlenet::Attribute::DefinitionHandle m_handle;
-    /* 0008 */ BSN::Array<BSN::Array<Battlenet::Result::Value, 32>, 15> m_values;
+    Battlenet::Attribute::DefinitionHandle m_handle;
+    BSN::Array<BSN::Array<Battlenet::Result::Value, 32>, 15> m_values;
 };
 }}
 
@@ -706,7 +706,7 @@ struct DefinitionListContainer {
     public:
     static void SetDefault_definitionList(BSN::Array<Battlenet::Result::Definition, 512>& value);
 
-    /* 0000 */ BSN::Array<Battlenet::Result::Definition, 512> m_definitionList;
+    BSN::Array<Battlenet::Result::Definition, 512> m_definitionList;
 };
 }}
 
@@ -715,7 +715,7 @@ struct InstanceListContainer {
     public:
     static void SetDefault_instanceList(BSN::Array<Battlenet::Result::Instance, 10>& value);
 
-    /* 0000 */ BSN::Array<Battlenet::Result::Instance, 10> m_instanceList;
+    BSN::Array<Battlenet::Result::Instance, 10> m_instanceList;
 };
 }}
 
@@ -724,14 +724,14 @@ struct PlayerListContainer {
     public:
     static void SetDefault_playerList(BSN::Array<Battlenet::Result::PlayerObject, 16>& value);
 
-    /* 0000 */ BSN::Array<Battlenet::Result::PlayerObject, 16> m_playerList;
+    BSN::Array<Battlenet::Result::PlayerObject, 16> m_playerList;
 };
 }}
 
 namespace Battlenet { namespace S2Game { namespace Summary {
 struct Role : public BSN::Choice {
     public:
-    /* 0004 */ uint8_t m_value[4];
+    uint8_t m_value[4];
 };
 }}}
 
@@ -742,9 +742,9 @@ struct PlayerData {
     static void SetDefault_role(Battlenet::S2Game::Summary::Role& value);
     static void SetDefault_actualRace(BSN::Optional<BSN::FourCC>& value);
 
-    /* 0000 */ Battlenet::Result::PlayerObject m_playerObject;
-    /* 0038 */ Battlenet::S2Game::Summary::Role m_role;
-    /* 0040 */ BSN::Optional<BSN::FourCC> m_actualRace;
+    Battlenet::Result::PlayerObject m_playerObject;
+    Battlenet::S2Game::Summary::Role m_role;
+    BSN::Optional<BSN::FourCC> m_actualRace;
 };
 }}}
 
@@ -764,16 +764,16 @@ struct Data {
     static void SetDefault_endTime(int32_t& value);
     static void SetDefault_resultsCacheHandle(BSN::Optional<BSN::FixedBlob<40>>& value);
 
-    /* 0000 */ Battlenet::S2Map::Link m_mapLink;
-    /* 0084 */ BSN::Optional<BSN::FixedBlob<40>> m_replayCacheHandle;
-    /* 00B0 */ Battlenet::S2Master::InstanceHandle m_instanceHandle;
-    /* 00BC */ BSN::Array<Battlenet::S2Game::Summary::PlayerData, 16> m_playerList;
-    /* 0540 */ BSN::FixedBlob<4> m_seed;
-    /* 0544 */ BSN::Array<Battlenet::Attribute::Definition, 64> m_definitionList;
-    /* 23348 */ Battlenet::Attribute::WorkingSet m_workingSet;
-    /* 25B8C */ int32_t m_simulationTime;
-    /* 25B90 */ int32_t m_endTime;
-    /* 25B94 */ BSN::Optional<BSN::FixedBlob<40>> m_resultsCacheHandle;
+    Battlenet::S2Map::Link m_mapLink;
+    BSN::Optional<BSN::FixedBlob<40>> m_replayCacheHandle;
+    Battlenet::S2Master::InstanceHandle m_instanceHandle;
+    BSN::Array<Battlenet::S2Game::Summary::PlayerData, 16> m_playerList;
+    BSN::FixedBlob<4> m_seed;
+    BSN::Array<Battlenet::Attribute::Definition, 64> m_definitionList;
+    Battlenet::Attribute::WorkingSet m_workingSet;
+    int32_t m_simulationTime;
+    int32_t m_endTime;
+    BSN::Optional<BSN::FixedBlob<40>> m_resultsCacheHandle;
 };
 }}}
 

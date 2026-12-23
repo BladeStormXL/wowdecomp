@@ -25,16 +25,12 @@
 #include "game/ui/group/RaidInfo.h"
 #include "game/world/time/FrameTime.h"
 
-// STATIC: 0x00ADA7B4
 TSExplicitList<PendingLootRoll, offsetof(PendingLootRoll, m_link)> s_pendingLootRolls;
 
-// STATIC: 0x00CA0550
 WOWGUID s_masterList[40];
 
-// STATIC: 0x00CA0690
 static int32_t s_nextLootRollId;
 
-// STATIC: 0x00CA0694
 uint32_t s_numShownLootRolls;
 
 // The rolls that wait for an item or a name, each under a ticket. A query carries the ticket, never the roll: a roll
@@ -70,8 +66,6 @@ static void DestroyRoll(PendingLootRoll* roll) {
     delete roll;
 }
 
-// VERIFY: 291d5e6d auto
-// OFFSET: 0x006FA770
 WOWGUID GetMasterLootCandidate(uint32_t index) {
     if (index >= sizeof(s_masterList) / sizeof(s_masterList[0])) {
         return WOWGUID();
@@ -80,8 +74,6 @@ WOWGUID GetMasterLootCandidate(uint32_t index) {
     return s_masterList[index];
 }
 
-// VERIFY: d35c8b17 manual
-// OFFSET: 0x006FB150
 PendingLootRoll* FindRoll(int32_t id) {
     for (PendingLootRoll* roll = s_pendingLootRolls.Head(); roll; roll = roll->Next()) {
         if (roll->m_id == id) {
@@ -92,8 +84,6 @@ PendingLootRoll* FindRoll(int32_t id) {
     return nullptr;
 }
 
-// VERIFY: e08c1b05 manual
-// OFFSET: 0x006FB180
 void LootRollShowPending() {
     if (s_numShownLootRolls >= 4) {
         return;
@@ -114,8 +104,6 @@ void LootRollShowPending() {
     }
 }
 
-// VERIFY: 4f4e9712 manual
-// OFFSET: 0x006FBC70
 void LootRoll(int32_t id, int32_t rollType, bool confirmed) {
     for (PendingLootRoll* roll = s_pendingLootRolls.Head(); roll; roll = s_pendingLootRolls.Next(roll)) {
         if (roll->m_id != id) {
@@ -162,8 +150,6 @@ void LootRoll(int32_t id, int32_t rollType, bool confirmed) {
     }
 }
 
-// VERIFY: f5032c00 manual
-// OFFSET: 0x006FAF40
 void LootRollDestroy() {
     PendingLootRoll* roll;
 
@@ -173,15 +159,11 @@ void LootRollDestroy() {
     }
 }
 
-// VERIFY: ab7c1274 auto
-// OFFSET: 0x006FAFB0
 void LootRollShutdown() {
     LootRollDestroy();
     s_numShownLootRolls = 0;
 }
 
-// VERIFY: 59202aa4 manual
-// OFFSET: 0x006FAFD0
 void CloseAllLootRolls() {
     PendingLootRoll* roll = s_pendingLootRolls.Head();
 
@@ -209,13 +191,11 @@ void CloseAllLootRolls() {
     s_numShownLootRolls = 0;
 }
 
-// VERIFY: f5e08283 auto
-// OFFSET: 0x006FA690
 int32_t LootRollMasterList(CDataStore* msg) {
     memset(s_masterList, 0, sizeof(s_masterList));
     uint8_t count;
     msg->Get(count);
-    STORM_ASSERT(count <= sizeof(s_masterList) / sizeof(s_masterList[0])); // 12213: "count <= ARRSIZE(s_masterList)"
+    STORM_ASSERT(count <= sizeof(s_masterList) / sizeof(s_masterList[0]));
     bool raid = CGRaidInfo::m_numMembers != 0;
 
     for (uint8_t i = 0; i < count; i++) {
@@ -251,8 +231,6 @@ int32_t LootRollMasterList(CDataStore* msg) {
     return 1;
 }
 
-// VERIFY: 62fad677 manual
-// OFFSET: 0x006FA7A0
 static void LootRollCalculateReasons(PendingLootRoll* roll, const ItemStats_C* stats) {
     roll->unknown_0051 = 0;
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
@@ -277,8 +255,6 @@ static void LootRollCalculateReasons(PendingLootRoll* roll, const ItemStats_C* s
     }
 }
 
-// VERIFY: 8b12827a manual
-// OFFSET: 0x006FA840
 // SMSG_LOOT_ROLL encodes a need roll as 0; a pass is marked by a negative roll number instead.
 static void RolledStatsAndName(const NameCache* name, PendingLootRoll* roll, const ItemStats_C* stats) {
     if (!g_showLootSpamCVar->m_intValue && (roll->m_rollerGuid != ClntObjMgrGetActivePlayer() || !roll->m_autoPass)) {
@@ -328,8 +304,6 @@ static void RolledStatsAndName(const NameCache* name, PendingLootRoll* roll, con
     DestroyRoll(roll);
 }
 
-// VERIFY: c30cf867 manual
-// OFFSET: 0x006FACD0
 static void RolledNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     PendingLootRoll* roll = TakeAwaitedRoll(param);
 
@@ -355,8 +329,6 @@ static void RolledNameCallback(int32_t id, const WOWGUID& guid, void* param, boo
     RolledStatsAndName(name, roll, stats);
 }
 
-// VERIFY: e9349118 manual
-// OFFSET: 0x006FAD80
 static void RolledCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     PendingLootRoll* roll = TakeAwaitedRoll(param);
 
@@ -384,8 +356,6 @@ static void RolledCallback(int32_t id, const WOWGUID& guid, void* param, bool su
     }
 }
 
-// VERIFY: da030717 manual
-// OFFSET: 0x006FAE40
 int32_t LootRollRolled(CDataStore* msg) {
     PendingLootRoll* roll = new (__FILE__, __LINE__) PendingLootRoll;
     msg->Get(roll->m_lootGuid.m_guid);
@@ -416,8 +386,6 @@ int32_t LootRollRolled(CDataStore* msg) {
     return 1;
 }
 
-// VERIFY: 38b54e2e manual
-// OFFSET: 0x006FB100
 static PendingLootRoll* FindRollBySlot(WOWGUID lootGuid, uint32_t slot) {
     for (PendingLootRoll* roll = s_pendingLootRolls.Head(); roll; roll = roll->Next()) {
         if (roll->m_lootGuid == lootGuid && roll->m_slot == slot) {
@@ -428,8 +396,6 @@ static PendingLootRoll* FindRollBySlot(WOWGUID lootGuid, uint32_t slot) {
     return nullptr;
 }
 
-// VERIFY: 6f123543 manual
-// OFFSET: 0x006FB1F0
 static void StartCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     PendingLootRoll* roll = TakeAwaitedRoll(param);
 
@@ -460,8 +426,6 @@ static void StartCallback(int32_t id, const WOWGUID& guid, void* param, bool suc
     }
 }
 
-// VERIFY: 07f063f9 manual
-// OFFSET: 0x006FB2C0
 int32_t LootRollStart(CDataStore* msg) {
     WOWGUID lootGuid;
     msg->Get(lootGuid.m_guid);
@@ -504,8 +468,6 @@ int32_t LootRollStart(CDataStore* msg) {
     return 1;
 }
 
-// VERIFY: be15e21c auto
-// OFFSET: 0x006FB470
 static void AllPassedStats(PendingLootRoll* roll, const ItemStats_C* stats) {
     char text[3000];
     SStrPrintf(text, sizeof(text), FrameScript_GetFormat("LOOT_ROLL_ALL_PASSED", -1, GENDER_NOT_APPLICABLE), CGTooltip::GetItemHyperlinkString(roll->m_itemId, stats->m_quality, 0, roll->m_randomPropertyId, roll->m_randomSuffix));
@@ -522,8 +484,6 @@ static void AllPassedStats(PendingLootRoll* roll, const ItemStats_C* stats) {
     LootRollShowPending();
 }
 
-// VERIFY: dfebe358 manual
-// OFFSET: 0x006FB560
 static void PassedCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     PendingLootRoll* roll = TakeAwaitedRoll(param);
 
@@ -547,8 +507,6 @@ static void PassedCallback(int32_t id, const WOWGUID& guid, void* param, bool su
     AllPassedStats(roll, stats);
 }
 
-// VERIFY: 33641577 auto
-// OFFSET: 0x006FB600
 int32_t LootRollAllPassed(CDataStore* msg) {
     WOWGUID lootGuid;
     uint32_t slot;
@@ -584,8 +542,6 @@ int32_t LootRollAllPassed(CDataStore* msg) {
     return 1;
 }
 
-// VERIFY: 46eb3054 auto
-// OFFSET: 0x006FB700
 static void WonStatsAndName(const NameCache* name, PendingLootRoll* roll, const ItemStats_C* stats) {
     // A kind of roll the client does not know writes no line.
     char text[3000] = "";
@@ -625,8 +581,6 @@ static void WonStatsAndName(const NameCache* name, PendingLootRoll* roll, const 
     LootRollShowPending();
 }
 
-// VERIFY: 0c781528 manual
-// OFFSET: 0x006FB9B0
 static void WonNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     PendingLootRoll* roll = TakeAwaitedRoll(param);
 
@@ -652,8 +606,6 @@ static void WonNameCallback(int32_t id, const WOWGUID& guid, void* param, bool s
     WonStatsAndName(name, roll, stats);
 }
 
-// VERIFY: a0045dcb manual
-// OFFSET: 0x006FBA60
 static void WonCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     PendingLootRoll* roll = TakeAwaitedRoll(param);
 
@@ -681,8 +633,6 @@ static void WonCallback(int32_t id, const WOWGUID& guid, void* param, bool succe
     }
 }
 
-// VERIFY: d2b7d1d9 auto
-// OFFSET: 0x006FBB10
 int32_t LootRollWon(CDataStore* msg) {
     WOWGUID lootGuid;
     uint32_t slot;

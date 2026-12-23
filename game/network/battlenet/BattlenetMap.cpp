@@ -1,13 +1,10 @@
 #include "game/network/battlenet/BattlenetMap.h"
 
-// INLINED
 Battlenet::String::String() {
     this->m_block = nullptr;
     this->m_string = nullptr;
 }
 
-// VERIFY: 25c8cd5e manual
-// OFFSET: 0x009BFF00
 Battlenet::String::String(const char* string) {
     if (!string) {
         this->m_block = nullptr;
@@ -28,7 +25,6 @@ Battlenet::String::String(const char* string) {
     this->m_string = reinterpret_cast<const char*>(block + 1);
 }
 
-// INLINED
 Battlenet::String::String(const String& other) {
     this->m_block = other.m_block;
     this->m_string = other.m_string;
@@ -38,12 +34,10 @@ Battlenet::String::String(const String& other) {
     }
 }
 
-// INLINED
 Battlenet::String::~String() {
     this->Release();
 }
 
-// INLINED
 void Battlenet::String::Release() {
     if (this->m_block) {
         if (this->m_block->m_refCount-- == 1) {
@@ -56,7 +50,6 @@ void Battlenet::String::Release() {
     this->m_string = nullptr;
 }
 
-// INLINED
 Battlenet::String& Battlenet::String::operator=(const String& other) {
     this->Release();
     this->m_block = other.m_block;
@@ -69,18 +62,14 @@ Battlenet::String& Battlenet::String::operator=(const String& other) {
     return *this;
 }
 
-// INLINED
 const char* Battlenet::String::GetString() const {
     return this->m_string ? this->m_string : "";
 }
 
-// INLINED
 Battlenet::MapKey::MapKey() {
     this->m_hash = 0;
 }
 
-// VERIFY: 3ed3a97e manual
-// OFFSET: 0x009C01B0
 Battlenet::MapKey::MapKey(const String& value) {
     const char* string = value.GetString();
     uint32_t hash = 0x811C9DC5;
@@ -98,26 +87,19 @@ Battlenet::MapKey::MapKey(const String& value) {
     }
 }
 
-// VERIFY: 208e50e4 manual
-// OFFSET: 0x009C0210
 Battlenet::MapKey::MapKey(const char* value) : MapKey(String(value)) {
 }
 
-// VERIFY: 3e7e1881 manual
-// OFFSET: 0x009C0260
 Battlenet::MapKey::~MapKey() {
     this->m_hash = 0;
 }
 
-// VERIFY: 84dfa24e manual
-// OFFSET: 0x009C02A0
 Battlenet::MapKey& Battlenet::MapKey::operator=(const MapKey& other) {
     this->m_hash = other.m_hash;
     this->m_value = other.m_value;
     return *this;
 }
 
-// INLINED
 bool Battlenet::MapKey::operator==(const MapKey& other) const {
     return this->m_hash == other.m_hash && !strcmp(this->m_value.m_string, other.m_value.m_string);
 }

@@ -20,10 +20,10 @@ enum ACHIEVEMENT_CATEGORY_ID : int32_t {
 
 class Achievement_CategoryRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_parent;
-    /* 0008 */ const char* m_name;
-    /* 000C */ int32_t m_uiOrder;
+    int32_t m_id;
+    int32_t m_parent;
+    const char* m_name;
+    int32_t m_uiOrder;
 
     Achievement_CategoryRec();
     ~Achievement_CategoryRec();

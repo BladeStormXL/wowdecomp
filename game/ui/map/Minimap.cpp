@@ -67,73 +67,50 @@
 
 static const float MAX_POI_DISTANCE = 694.44446f;
 
-// STATIC: 0x00A41E04
 static const uint32_t s_chunksPerSizeAtZoom[NUM_ZOOMS] = { 14, 12, 10, 8, 6, 4 };
 
-// STATIC: 0x00A41E1C
 static const float s_indoorZoomRadius[6] = { 150.0f, 120.0f, 90.0f, 60.0f, 40.0f, 25.0f };
 
-// STATIC: 0x00AF4E48
 static int32_t s_minimapMapId = -1;
 
-// STATIC: 0x00AF4E4C
 static int32_t s_currentZoom = 3;
 
-// STATIC: 0x00AF4E50
 static int32_t s_indoorZoom = 3;
 
-// STATIC: 0x00AF4E58
 static const char* s_minimapTexturePath = "Textures\\Minimap";
 
-// STATIC: 0x00D39210
 static float s_closestPOIFacing[3];
 
-// STATIC: 0x00D3921C
 static int32_t s_closestPOIs[3];
 
-// STATIC: 0x00D39228
 static int32_t s_poisChanged;
 
-// STATIC: 0x00D39230
 static char s_dynamicPOINames[NUM_DYNAMIC_POIS][64];
 
-// STATIC: 0x00D39434
 static uint8_t s_isIndoors;
 
-// STATIC: 0x00D39444
 static uint32_t s_numPOIs;
 
-// STATIC: 0x00D39448
 static uint32_t s_numDistantPOI;
 
-// STATIC: 0x00D3944C
 static int32_t s_closestPOIsChanged;
 
-// STATIC: 0x00D39454
 static C3Vector s_playerPosition;
 
-// STATIC: 0x00D39490
 static AreaPOIRec s_dynamicPOIs[NUM_DYNAMIC_POIS];
 
-// STATIC: 0x00D395F0
 static TSFixedArray<AreaPOIRec*> s_pois;
 
-// STATIC: 0x00D395FC
 static TSFixedArray<int32_t> s_poiVisible;
 
-// STATIC: 0x00D39608
 static TSFixedArray<int32_t> s_poiOnEdge;
 
-// STATIC: 0x00D39614
 static TSGrowableArray<AreaPOIRec*> s_visiblePOIs;
 
-// STATIC: 0x00D39624
 static TSHashTable<MINIMAPMD5NAME, HASHKEY_STRI> s_md5Names;
 
-// STATIC: 0x00AF4E78
 static C2Vector s_halfTile(266.66666f, 266.66666f);
 
-// STATIC: 0x00AF4F88
 static C2Vector s_tileSize(1066.6666f, 1066.6666f);
 
 // Pending minimap rebuild work.
@@ -145,76 +122,54 @@ enum MINIMAP_UPDATE_FLAGS : uint32_t {
     MINIMAP_UPDATE_TEXTURES_PENDING = 0x2,
 };
 
-// STATIC: 0x00D3922C
 static uint32_t s_updateFlags; // MINIMAP_UPDATE_FLAGS
 
-// STATIC: 0x00D39330
 static char s_mapObjName[260];
 
-// STATIC: 0x00D39438
 static int32_t s_mapObjGroup;
 
-// STATIC: 0x00D3943C
 static int32_t s_mapObjId;
 
-// STATIC: 0x00D39440
 static uint32_t s_worldMapRefreshTime;
 
-// STATIC: 0x00D39450
 static uint8_t s_mapObjIndoorArea;
 
-// STATIC: 0x00D39460
 static CAaBox s_indoorBounds;
 
-// STATIC: 0x00D3947C
 static int32_t s_tileMinX = -1;
 
-// STATIC: 0x00D39480
 static int32_t s_tileMinY = -1;
 
-// STATIC: 0x00D39484
 static int32_t s_tileMaxX = -1;
 
-// STATIC: 0x00D39488
 static int32_t s_tileMaxY = -1;
 
-// STATIC: 0x00D39518
 static C2Vector s_worldMapRefreshPos;
 
-// STATIC: 0x00AF4E54
 static int32_t s_mapObjAreaGroup = -1;
 
-// STATIC: 0x00AF4E5C
 static const char* s_minimapTileFormat = "%s\\map%d_%02d.blp";
 
-// STATIC: 0x00AF4E60
 static const char* s_minimapQuadFormat = "%s_%03d_%02d_%02d.blp";
 
-// STATIC: 0x00AF4E84
 static float s_mapOrigin = 17066.666f;
 
-// STATIC: 0x00AF4E88
 static C44Matrix s_mapObjMatrix;
 
-// STATIC: 0x00AF4EC8
 static C44Matrix s_mapObjInvMatrix;
 
-// STATIC: 0x00AF4F64
 static float s_mapObjRotation = 90.0f;
 
-// STATIC: 0x00A41EF0
 static const C2iVector s_tileOffsets[4] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
 
 
-// VERIFY: 8100c6e5 auto
-// OFFSET: 0x007F3A70
 static void MinimapSetMapObjName(CMapEntity* entity) {
     const char* wmoName = nullptr;
     World::QueryMapObjFileName(entity, &wmoName);
 
     if (wmoName) {
         static const char kWorld[] = "World\\";
-        STORM_ASSERT(SStrCmpI(wmoName, kWorld, STORM_MAX_STR)); // 12213: "SStrCmpI(wmoName, kWorld)"
+        STORM_ASSERT(SStrCmpI(wmoName, kWorld, STORM_MAX_STR));
         wmoName += SStrLen(kWorld);
         SStrCopy(s_mapObjName, wmoName, sizeof(s_mapObjName));
     } else {
@@ -228,8 +183,6 @@ static void MinimapSetMapObjName(CMapEntity* entity) {
     }
 }
 
-// VERIFY: b4f3e5a1 auto
-// OFFSET: 0x007F3AE0
 void MinimapSetZoom(uint32_t zoom) {
     uint8_t indoors = s_isIndoors;
     int32_t* current = indoors ? &s_indoorZoom : &s_currentZoom;
@@ -242,45 +195,33 @@ void MinimapSetZoom(uint32_t zoom) {
     }
 }
 
-// VERIFY: a04b4793 auto
-// OFFSET: 0x007F3B40
 int32_t MinimapGetZoom() {
     return s_isIndoors ? s_indoorZoom : s_currentZoom;
 }
 
-// VERIFY: 07a4c72b auto
-// OFFSET: 0x007F3B60
 int32_t MinimapGetZoomLevels() {
     return 6;
 }
 
-// VERIFY: 9260db0a auto
-// OFFSET: 0x007F3B70
 TSGrowableArray<AreaPOIRec*>* MinimapGetPOI(int32_t* changed) {
     *changed = s_poisChanged;
     s_poisChanged = 0;
     return &s_visiblePOIs;
 }
 
-// VERIFY: 08401ea1 auto
-// OFFSET: 0x007F3B90
 float MinimapGetViewRadius() {
     if (s_isIndoors) {
         return s_indoorZoomRadius[s_indoorZoom];
     }
 
-    STORM_ASSERT(static_cast<uint32_t>(s_currentZoom) < NUM_ZOOMS); // 12213: "s_currentZoom < NUM_ZOOMS"
+    STORM_ASSERT(static_cast<uint32_t>(s_currentZoom) < NUM_ZOOMS);
     return s_chunksPerSizeAtZoom[s_currentZoom] * 0.5f * 33.333332f;
 }
 
-// VERIFY: aba21c39 auto
-// OFFSET: 0x007F3BE0
 AreaPOIRec* MinimapGetGossipPoi() {
     return &s_dynamicPOIs[DYNAMIC_POI_GOSSIP];
 }
 
-// VERIFY: 6880c908 manual
-// OFFSET: 0x007F3C80
 static void MinimapWorldToTileCoords(const C3Vector* position, int32_t* tile) {
     float y = (17066.666f - position->y) * 0.0018750001f;
     float x = 0.0018750001f * (17066.666f - position->x);
@@ -298,8 +239,6 @@ static void MinimapWorldToTileCoords(const C3Vector* position, int32_t* tile) {
     }
 }
 
-// VERIFY: a165470a manual
-// OFFSET: 0x007F3CE0
 static MINIMAPTILE* MinimapFindTile(MINIMAPTILE* tiles, const MINIMAPQUADINFO* quad, int32_t currentGroup, float height) {
     for (uint32_t i = 0; i < MAX_MINIMAP_TILES; i++) {
         MINIMAPTILE* tile = &tiles[i];
@@ -320,8 +259,6 @@ static MINIMAPTILE* MinimapFindTile(MINIMAPTILE* tiles, const MINIMAPQUADINFO* q
     return nullptr;
 }
 
-// VERIFY: 283b17d6 auto
-// OFFSET: 0x007F3E00
 static void SetupMapObjMatrices(CMapEntity* entity) {
     World::QueryMapObjMatrix(entity, &s_mapObjMatrix, &s_mapObjInvMatrix);
     float a0 = s_mapObjMatrix.a0;
@@ -351,8 +288,6 @@ static void SetupMapObjMatrices(CMapEntity* entity) {
     s_mapObjMatrix.RotateAroundZ(s_mapObjRotation * DEG_TO_RAD);
 }
 
-// VERIFY: 1ba06c1a manual
-// OFFSET: 0x007F3F40
 static void SetMemberData(WOWGUID guid, MEMBERINFO* member, CGPlayer_C* player, uint32_t index, bool raid) {
     float dx = s_playerPosition.x;
     float dy = s_playerPosition.y;
@@ -472,8 +407,6 @@ static void SetMemberData(WOWGUID guid, MEMBERINFO* member, CGPlayer_C* player, 
     }
 }
 
-// VERIFY: 9e41d744 manual
-// OFFSET: 0x007F4320
 void MinimapGetPartyMembers(MEMBERINFO* members) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -493,8 +426,6 @@ void MinimapGetPartyMembers(MEMBERINFO* members) {
     }
 }
 
-// VERIFY: 18766529 manual
-// OFFSET: 0x007F4390
 void MinimapGetRaidMembers(MEMBERINFO* members) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -516,8 +447,6 @@ void MinimapGetRaidMembers(MEMBERINFO* members) {
     }
 }
 
-// VERIFY: 10a7b5c4 manual
-// OFFSET: 0x007F44A0
 void UpdatePointsOfInterest() {
     if (s_minimapMapId == -1) {
         return;
@@ -639,8 +568,6 @@ void UpdatePointsOfInterest() {
     }
 }
 
-// VERIFY: 0f410ab6 auto
-// OFFSET: 0x007F4810
 void RefreshWorldStatePOIs(uint32_t state) {
     for (uint32_t i = 0; i < s_numPOIs; i++) {
         AreaPOIRec* poi = s_pois.m_data[i];
@@ -653,8 +580,6 @@ void RefreshWorldStatePOIs(uint32_t state) {
     }
 }
 
-// VERIFY: e9f5e6ef auto
-// OFFSET: 0x007F4870
 void MinimapSetDynamicPOI(int32_t index, int32_t flags, float x, float y, int32_t icon, int32_t importance, const char* name) {
     s_dynamicPOIs[index].m_flags = flags;
     s_dynamicPOIs[index].m_pos[0] = x;
@@ -678,8 +603,6 @@ void MinimapSetDynamicPOI(int32_t index, int32_t flags, float x, float y, int32_
     s_closestPOIsChanged = 1;
 }
 
-// VERIFY: 52931454 auto
-// OFFSET: 0x007F4930
 void DisplayQuestPoint(float x, float y, int32_t importance, const char* name) {
     s_dynamicPOIs[DYNAMIC_POI_QUEST].m_pos[0] = x;
     s_dynamicPOIs[DYNAMIC_POI_QUEST].m_pos[1] = y;
@@ -692,8 +615,6 @@ void DisplayQuestPoint(float x, float y, int32_t importance, const char* name) {
     s_closestPOIsChanged = 1;
 }
 
-// VERIFY: 3a8b6454 auto
-// OFFSET: 0x007F4990
 void MinimapSetCorpsePOI(float x, float y) {
     const char* name = FrameScript_GetText("CORPSE_RED", -1, GENDER_NOT_APPLICABLE);
     s_dynamicPOIs[DYNAMIC_POI_CORPSE].m_pos[0] = x;
@@ -707,8 +628,6 @@ void MinimapSetCorpsePOI(float x, float y) {
     s_closestPOIsChanged = 1;
 }
 
-// VERIFY: 7ee85ac8 auto
-// OFFSET: 0x007F4A00
 void MinimapSetSpiritHealerPOI(float x, float y) {
     const char* name = FrameScript_GetText("SPIRIT_HEALER_RELEASE_RED", -1, GENDER_NOT_APPLICABLE);
     s_dynamicPOIs[DYNAMIC_POI_SPIRIT_HEALER].m_pos[0] = x;
@@ -722,11 +641,9 @@ void MinimapSetSpiritHealerPOI(float x, float y) {
     s_closestPOIsChanged = 1;
 }
 
-// VERIFY: f617bf0f manual
-// OFFSET: 0x007F4B60
 int32_t MinimapBuildPOIDirectionData(TSGrowableArray<POIDIRECTIONDATA>* directionData) {
     if (!s_closestPOIsChanged) {
-        STORM_ASSERT(s_numDistantPOI == directionData->Count()); // 12213: "s_numDistantPOI == directionData.Count()"
+        STORM_ASSERT(s_numDistantPOI == directionData->Count());
         for (uint32_t i = 0; i < s_numDistantPOI; i++) {
             directionData->m_data[i].facing = s_closestPOIFacing[i];
         }
@@ -757,8 +674,6 @@ int32_t MinimapBuildPOIDirectionData(TSGrowableArray<POIDIRECTIONDATA>* directio
     return 1;
 }
 
-// VERIFY: 446a7368 auto
-// OFFSET: 0x007F4E50
 void MinimapShutdown() {
     s_playerPosition.x = FLT_MAX;
     s_playerPosition.z = FLT_MAX;
@@ -775,8 +690,6 @@ void MinimapShutdown() {
     s_md5Names.InternalClear(0);
 }
 
-// VERIFY: 2cc06210 manual
-// OFFSET: 0x007F5070
 static void SetupQuad(MINIMAPTILE* tiles, const MINIMAPQUADINFO* quad, int32_t currentGroup, float height, const char* mapObjName) {
     uint32_t index = 0;
 
@@ -827,8 +740,6 @@ static void SetupQuad(MINIMAPTILE* tiles, const MINIMAPQUADINFO* quad, int32_t c
     }
 }
 
-// VERIFY: 630be33b auto
-// OFFSET: 0x007F5240
 static int32_t MinimapBuildSource(const int32_t* tile, char* buffer, uint32_t size) {
     STORM_ASSERT(buffer);
     STORM_ASSERT(size);
@@ -854,8 +765,6 @@ static int32_t MinimapBuildSource(const int32_t* tile, char* buffer, uint32_t si
     return 1;
 }
 
-// VERIFY: dd828e8c manual
-// OFFSET: 0x007F5760
 static void SetupTextureHandles(const int32_t* tile, int32_t reset, MINIMAPTILE* tiles) {
     tiles[0].m_flags &= ~MINIMAPTILE::FLAGS::IN_USE;
     tiles[1].m_flags &= ~MINIMAPTILE::FLAGS::IN_USE;
@@ -915,8 +824,6 @@ static void SetupTextureHandles(const int32_t* tile, int32_t reset, MINIMAPTILE*
     }
 }
 
-// VERIFY: db65bbd1 manual
-// OFFSET: 0x007F5930
 static int32_t MinimapUpdatePosition(int32_t mapId, const C3Vector* pos, C2Vector* centerPoint, float* radius, MINIMAPTILE* tiles) {
     STORM_ASSERT(radius);
     STORM_ASSERT(centerPoint);
@@ -937,7 +844,7 @@ static int32_t MinimapUpdatePosition(int32_t mapId, const C3Vector* pos, C2Vecto
 
     if (upperLeftArea[0] == endX) {
         if (endX + 1 >= 64) {
-            STORM_ASSERT(upperLeftArea[0]); // 12213: "upperLeftArea.x"
+            STORM_ASSERT(upperLeftArea[0]);
             upperLeftArea[0]--;
         } else {
             endX = endX + 1;
@@ -948,7 +855,7 @@ static int32_t MinimapUpdatePosition(int32_t mapId, const C3Vector* pos, C2Vecto
 
     if (upperLeftArea[1] == endY) {
         if (endY + 1 >= 64) {
-            STORM_ASSERT(upperLeftArea[1]); // 12213: "upperLeftArea.y"
+            STORM_ASSERT(upperLeftArea[1]);
             upperLeftArea[1]--;
         } else {
             endY = endY + 1;
@@ -967,14 +874,14 @@ static int32_t MinimapUpdatePosition(int32_t mapId, const C3Vector* pos, C2Vecto
     C3Vector origin(HALF_WORLD_SIZE - upperLeftArea[1] * MD_AREA_POLY_SIZE, s_mapOrigin - MD_AREA_POLY_SIZE * upperLeftArea[0], 0.0f);
 #if defined(WOWDECOMP_ASSERTIONS)
     constexpr float CLOSEENOUGH = 0.013888889f;
-    STORM_ASSERT((pos->x - CLOSEENOUGH) < origin.x); // 12213: "( pos.x - CLOSEENOUGH ) < boxBoundary.t"
-    STORM_ASSERT((pos->x + CLOSEENOUGH) > origin.x - s_tileSize.x); // 12213: "( pos.x + CLOSEENOUGH ) > boxBoundary.b"
-    STORM_ASSERT((pos->y - CLOSEENOUGH) < origin.y); // 12213: "( pos.y - CLOSEENOUGH ) < boxBoundary.l"
-    STORM_ASSERT((pos->y + CLOSEENOUGH) > origin.y - s_tileSize.y); // 12213: "( pos.y + CLOSEENOUGH ) > boxBoundary.r"
+    STORM_ASSERT((pos->x - CLOSEENOUGH) < origin.x);
+    STORM_ASSERT((pos->x + CLOSEENOUGH) > origin.x - s_tileSize.x);
+    STORM_ASSERT((pos->y - CLOSEENOUGH) < origin.y);
+    STORM_ASSERT((pos->y + CLOSEENOUGH) > origin.y - s_tileSize.y);
 #endif
     C2Vector origin2(origin);
     float inv = 1.0f / s_tileSize.y;
-    STORM_ASSERT(static_cast<uint32_t>(s_currentZoom) < ARRSIZE(s_chunksPerSizeAtZoom)); // 12213: "s_currentZoom < ARRSIZE(s_chunksPerSizeAtZoom)"
+    STORM_ASSERT(static_cast<uint32_t>(s_currentZoom) < ARRSIZE(s_chunksPerSizeAtZoom));
     uint32_t halfTiles = s_chunksPerSizeAtZoom[s_currentZoom] >> 1;
     float centerX = (origin2.y - pos->y) * inv;
     float centerY = (origin2.x - pos->x) / s_tileSize.x;
@@ -985,8 +892,6 @@ static int32_t MinimapUpdatePosition(int32_t mapId, const C3Vector* pos, C2Vecto
     return 1;
 }
 
-// VERIFY: e07bae80 manual
-// OFFSET: 0x007F5BA0
 int32_t MinimapUpdate(CMapEntity* entity, int32_t mapId, const C3Vector* position, C2Vector* center, float* scale, MINIMAPTILE* tiles, MINIMAPINDOOR* indoor, BOOL force) {
     uint8_t reload = s_updateFlags & MINIMAP_UPDATE_RELOAD;
     bool changed = (s_updateFlags & (MINIMAP_UPDATE_RELOAD | MINIMAP_UPDATE_TEXTURES_PENDING)) != 0;
@@ -1217,8 +1122,6 @@ done:
     return changed;
 }
 
-// VERIFY: 0eda32e5 manual
-// OFFSET: 0x007F6540
 static void LoadMD5Names() {
     char path[260];
     SStrPrintf(path, sizeof(path), "%s\\md5translate.trs", s_minimapTexturePath);
@@ -1262,8 +1165,6 @@ static void LoadMD5Names() {
     SFile::Unload(data);
 }
 
-// VERIFY: 885c45ba manual
-// OFFSET: 0x007F6730
 void MinimapInitialize(int32_t mapId) {
     s_numPOIs = 0;
 

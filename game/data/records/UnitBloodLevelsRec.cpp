@@ -7,8 +7,6 @@ UnitBloodLevelsRec::UnitBloodLevelsRec() {
 UnitBloodLevelsRec::~UnitBloodLevelsRec() {
 }
 
-// VERIFY: 22cd7205 auto
-// OFFSET: 0x008BA740
 const char* UnitBloodLevelsRec::GetFilename() {
     return "DBFilesClient\\UnitBloodLevels.dbc";
 }

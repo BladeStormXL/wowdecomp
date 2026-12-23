@@ -23,35 +23,35 @@ namespace FFX {
     };
 
     struct Tex {
-        /* 0000 */ HTEXTURE texture;
-        /* 0004 */ C2iVector texSize;
-        /* 000C */ C2iVector size;
-        /* 0014 */ C2Vector texelSize;
+        HTEXTURE texture;
+        C2iVector texSize;
+        C2iVector size;
+        C2Vector texelSize;
     };
 
     struct VertexPCT2 {
-        /* 0000 */ C3Vector p;
-        /* 000C */ CImVector c;
-        /* 0010 */ C2Vector tc[2];
+        C3Vector p;
+        CImVector c;
+        C2Vector tc[2];
     };
 
     struct VertexPCT3 {
-        /* 0000 */ C3Vector p;
-        /* 000C */ CImVector c;
-        /* 0010 */ C2Vector tc[3];
+        C3Vector p;
+        CImVector c;
+        C2Vector tc[3];
     };
 
     struct VertexPCT4 {
-        /* 0000 */ C3Vector p;
-        /* 000C */ CImVector c;
-        /* 0010 */ C2Vector tc[4];
+        C3Vector p;
+        CImVector c;
+        C2Vector tc[4];
     };
 
     class Pass {
         public:
-        /* 0004 */ Tex* m_inputs[8];
-        /* 0024 */ Tex* m_output;
-        /* 0028 */ EGxBlend m_blend;
+        Tex* m_inputs[8];
+        Tex* m_output;
+        EGxBlend m_blend;
 
         virtual ~Pass();
         virtual bool Valid() = 0;
@@ -62,9 +62,9 @@ namespace FFX {
 
     class Effect {
         public:
-        /* 0004 */ CVar* m_cvar;
-        /* 0008 */ TSGrowableArray<Pass*> m_passes;
-        /* 0018 */ bool m_defaultEnabled;
+        CVar* m_cvar;
+        TSGrowableArray<Pass*> m_passes;
+        bool m_defaultEnabled;
 
         virtual ~Effect();
         virtual bool Valid();

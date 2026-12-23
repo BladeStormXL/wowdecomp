@@ -10,8 +10,6 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// VERIFY: 37637b0d manual
-// OFFSET: 0x00972210
 static int32_t Script_SetScrollChild(lua_State* L) {
     CSimpleScrollFrame* scrollFrame = static_cast<CSimpleScrollFrame*>(FrameScript_GetObjectThis(L, CSimpleScrollFrame::GetObjectType()));
 
@@ -66,8 +64,6 @@ static int32_t Script_SetScrollChild(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 75857c97 manual
-// OFFSET: 0x00972410
 static int32_t Script_GetScrollChild(lua_State* L) {
     CSimpleScrollFrame* scrollFrame = static_cast<CSimpleScrollFrame*>(FrameScript_GetObjectThis(L, CSimpleScrollFrame::GetObjectType()));
     CSimpleFrame* child = scrollFrame->m_scrollChild;
@@ -81,8 +77,6 @@ static int32_t Script_GetScrollChild(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b554b7b2 auto
-// OFFSET: 0x00972490
 static int32_t Script_SetHorizontalScroll(lua_State* L) {
     CSimpleScrollFrame* scrollFrame = static_cast<CSimpleScrollFrame*>(FrameScript_GetObjectThis(L, CSimpleScrollFrame::GetObjectType()));
 
@@ -103,8 +97,6 @@ static int32_t Script_SetHorizontalScroll(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3469e010 auto
-// OFFSET: 0x00972560
 static int32_t Script_SetVerticalScroll(lua_State* L) {
     CSimpleScrollFrame* scrollFrame = static_cast<CSimpleScrollFrame*>(FrameScript_GetObjectThis(L, CSimpleScrollFrame::GetObjectType()));
 
@@ -125,8 +117,6 @@ static int32_t Script_SetVerticalScroll(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 30b3f47c manual
-// OFFSET: 0x00972630
 static int32_t Script_GetHorizontalScroll(lua_State* L) {
     CSimpleScrollFrame* scrollFrame = static_cast<CSimpleScrollFrame*>(FrameScript_GetObjectThis(L, CSimpleScrollFrame::GetObjectType()));
 
@@ -134,8 +124,6 @@ static int32_t Script_GetHorizontalScroll(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e13915c9 manual
-// OFFSET: 0x00972690
 static int32_t Script_GetVerticalScroll(lua_State* L) {
     CSimpleScrollFrame* scrollFrame = static_cast<CSimpleScrollFrame*>(FrameScript_GetObjectThis(L, CSimpleScrollFrame::GetObjectType()));
 
@@ -143,8 +131,6 @@ static int32_t Script_GetVerticalScroll(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c56f5f68 manual
-// OFFSET: 0x009726F0
 static int32_t Script_GetHorizontalScrollRange(lua_State* L) {
     CSimpleScrollFrame* scrollFrame = static_cast<CSimpleScrollFrame*>(FrameScript_GetObjectThis(L, CSimpleScrollFrame::GetObjectType()));
 
@@ -152,8 +138,6 @@ static int32_t Script_GetHorizontalScrollRange(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3492a4da manual
-// OFFSET: 0x00972750
 static int32_t Script_GetVerticalScrollRange(lua_State* L) {
     CSimpleScrollFrame* scrollFrame = static_cast<CSimpleScrollFrame*>(FrameScript_GetObjectThis(L, CSimpleScrollFrame::GetObjectType()));
 
@@ -161,8 +145,6 @@ static int32_t Script_GetVerticalScrollRange(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 02c2e551 manual
-// OFFSET: 0x009727B0
 static int32_t Script_UpdateScrollChildRect(lua_State* L) {
     CSimpleScrollFrame* scrollFrame = static_cast<CSimpleScrollFrame*>(FrameScript_GetObjectThis(L, CSimpleScrollFrame::GetObjectType()));
 
@@ -170,20 +152,15 @@ static int32_t Script_UpdateScrollChildRect(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bef254f0 auto
-// OFFSET: 0x009721E0
 void CSimpleScrollFrame::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimpleScrollFrame::s_metatable);
     CSimpleScrollFrame::s_metatable = LUA_NOREF;
 }
 
-// VERIFY: a912e40f auto
-// OFFSET: 0x009727F0
 void CSimpleScrollFrame::CreateScriptMetaTable() {
     CSimpleScrollFrame::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleScrollFrame::RegisterScriptMethods);
 }
 
-// STATIC: 0x00B2CE90
 static FrameScript_Method s_ScriptMethods[] = {
     { "SetScrollChild", &Script_SetScrollChild },
     { "GetScrollChild", &Script_GetScrollChild },
@@ -196,8 +173,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "UpdateScrollChildRect", &Script_UpdateScrollChildRect },
 };
 
-// VERIFY: 144bac6f auto
-// OFFSET: 0x009721C0
 void CSimpleScrollFrame::RegisterScriptMethods(lua_State* L) {
     CSimpleFrame::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

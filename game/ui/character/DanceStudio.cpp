@@ -19,10 +19,8 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// STATIC: 0x00BEB630
 uint64_t CGDanceStudio::m_learnedDanceMoves;
 
-// STATIC: 0x00BEB638
 static TSHashTable<KNOWNDANCES, HASHKEY_STR> s_knownDances;
 
 // INLINED: drops every known dance entry with this ID.
@@ -40,8 +38,6 @@ static void RemoveKnownDance(uint32_t danceId) {
     }
 }
 
-// VERIFY: 5e35e0a7 manual
-// OFFSET: 0x00576730
 int32_t Packet_SMSG_NOTIFY_DANCE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t flags;
     msg->Get(flags);
@@ -99,8 +95,6 @@ int32_t Packet_SMSG_NOTIFY_DANCE(void* param, NETMESSAGE msgId, uint32_t time, C
     return 1;
 }
 
-// VERIFY: 166fac44 auto
-// OFFSET: 0x00576A90
 void CGDanceStudio::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_PLAY_DANCE, Packet_SMSG_PLAY_DANCE, nullptr);
     ClientServices::SetMessageHandler(SMSG_STOP_DANCE, Packet_SMSG_STOP_DANCE, nullptr);
@@ -108,15 +102,11 @@ void CGDanceStudio::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_LEARNED_DANCE_MOVES, Packet_SMSG_LEARNED_DANCE_MOVES, nullptr);
 }
 
-// VERIFY: 4758a0e1 auto
-// OFFSET: 0x005758A0
 int32_t Packet_SMSG_LEARNED_DANCE_MOVES(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     msg->Get(CGDanceStudio::m_learnedDanceMoves);
     return 1;
 }
 
-// VERIFY: 02b8c154 auto
-// OFFSET: 0x00575F20
 void CGDanceStudio::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_PLAY_DANCE);
     ClientServices::ClearMessageHandler(SMSG_STOP_DANCE);
@@ -125,8 +115,6 @@ void CGDanceStudio::ShutdownGame() {
     s_knownDances.InternalClear(0);
 }
 
-// VERIFY: e4e19b6d manual
-// OFFSET: 0x005757C0
 static bool IsDanceMoveAvailable(const DanceMovesRec* move, uint8_t race) {
     if (!move) {
         return false;
@@ -139,8 +127,6 @@ static bool IsDanceMoveAvailable(const DanceMovesRec* move, uint8_t race) {
     return !move->m_lockID || (CGDanceStudio::m_learnedDanceMoves & (1ull << (move->m_lockID - 1)));
 }
 
-// VERIFY: 86f950dc auto
-// OFFSET: 0x00575850
 int32_t Packet_SMSG_STOP_DANCE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
@@ -153,8 +139,6 @@ int32_t Packet_SMSG_STOP_DANCE(void* param, NETMESSAGE msgId, uint32_t time, CDa
     return 1;
 }
 
-// VERIFY: 6a163f90 manual
-// OFFSET: 0x005758C0
 void CGDanceStudio::PlayDance(DanceCache* record, DANCE_REQUEST* request) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(request->m_guid, TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -193,8 +177,6 @@ void CGDanceStudio::PlayDance(DanceCache* record, DANCE_REQUEST* request) {
     player->StartDance(dance);
 }
 
-// VERIFY: 4f2df949 auto
-// OFFSET: 0x00575A30
 static void DanceSequenceCallBack(int32_t id, const WOWGUID& guid, void* param, bool success) {
     DANCE_REQUEST* request = static_cast<DANCE_REQUEST*>(param);
 
@@ -210,8 +192,6 @@ static void DanceSequenceCallBack(int32_t id, const WOWGUID& guid, void* param, 
     delete request;
 }
 
-// VERIFY: 73009a16 auto
-// OFFSET: 0x00575AB0
 int32_t Packet_SMSG_PLAY_DANCE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     int32_t danceId;
@@ -246,8 +226,6 @@ int32_t Packet_SMSG_PLAY_DANCE(void* param, NETMESSAGE msgId, uint32_t time, CDa
     return 1;
 }
 
-// VERIFY: 570db325 manual
-// OFFSET: 0x00575BE0
 void CGDanceStudio::DisplayDance(DanceCache* record) {
     ConsoleWrite("Dance Loaded:", DEFAULT_COLOR);
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -278,8 +256,6 @@ void CGDanceStudio::DisplayDance(DanceCache* record) {
     }
 }
 
-// VERIFY: 56a6eefa manual
-// OFFSET: 0x00575D10
 static void DanceSequenceLoadCallBack(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         ConsoleWrite("Dance no longer exists", ERROR_COLOR);
@@ -294,8 +270,6 @@ static void DanceSequenceLoadCallBack(int32_t id, const WOWGUID& guid, void* par
     }
 }
 
-// VERIFY: cd5d45ea auto
-// OFFSET: 0x00575D70
 void CGDanceStudio::LoadDance(int32_t danceId) {
     g_danceCache.Invalidate(danceId);
     WOWGUID none = WOWGUID();
@@ -306,8 +280,6 @@ void CGDanceStudio::LoadDance(int32_t danceId) {
     }
 }
 
-// VERIFY: bdf23759 manual
-// OFFSET: 0x00576100
 void PlayDance(const char* name) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -334,19 +306,13 @@ void PlayDance(const char* name) {
     }
 }
 
-// VERIFY: 35bf2d49 manual
-// OFFSET: 0x005761D0
 bool CGDanceStudio::HasDance(const char* name) {
     return s_knownDances.Ptr(name) != nullptr;
 }
 
-// VERIFY: 1b286450 auto
-// OFFSET: 0x005EEB70
 void CGDanceStudio::LeaveWorld() {
 }
 
-// VERIFY: 3ffb6962 auto
-// OFFSET: 0x005761F0
 static int32_t Script_PlayDance(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: PlayDance(\"dance name\")");
@@ -361,21 +327,16 @@ static int32_t Script_PlayDance(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACE834
 static FrameScript_Method s_ScriptFunctions[] = {
     { "PlayDance", &Script_PlayDance },
 };
 
-// VERIFY: 4f09f3b4 auto
-// OFFSET: 0x00575820
 void CGDanceStudio::RegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 5268fde5 auto
-// OFFSET: 0x00575840
 void CGDanceStudio::UnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

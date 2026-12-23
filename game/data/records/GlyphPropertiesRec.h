@@ -9,10 +9,10 @@ class SFileImpl;
 
 class GlyphPropertiesRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_spellID;
-    /* 0008 */ int32_t m_glyphSlotFlags;
-    /* 000C */ int32_t m_spellIconID;
+    int32_t m_id;
+    int32_t m_spellID;
+    int32_t m_glyphSlotFlags;
+    int32_t m_spellIconID;
 
     GlyphPropertiesRec();
     ~GlyphPropertiesRec();

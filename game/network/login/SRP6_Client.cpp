@@ -3,8 +3,6 @@
 #include "game/network/login/BigInteger.h"
 #include "game/network/login/SRP6_Random.h"
 
-// VERIFY: f3ad7c9f auto
-// OFFSET: 0x009A8300
 int32_t SRP6_Client::BeginAuthentication(const char* accountName, const char* password) {
     if (!accountName || !password) {
         return -1;
@@ -26,8 +24,6 @@ int32_t SRP6_Client::BeginAuthentication(const char* accountName, const char* pa
     return 0;
 }
 
-// VERIFY: 5d07ea4e auto
-// OFFSET: 0x009A83E0
 int32_t SRP6_Client::CalculateProof(const uint8_t* largeSafePrime, uint32_t largeSafePrimeLength, const uint8_t* generator, uint32_t generatorLength, const uint8_t* salt, uint32_t saltLength, const uint8_t* serverPublicKey, uint32_t serverPublicKeyLength, SRP6_Random& random) {
     BigInteger N = BigIntegerFromBytes(largeSafePrime, largeSafePrimeLength);
     BigInteger g = BigIntegerFromBytes(generator, generatorLength);
@@ -148,8 +144,6 @@ int32_t SRP6_Client::CalculateProof(const uint8_t* largeSafePrime, uint32_t larg
     return result;
 }
 
-// VERIFY: 0770cf9c manual
-// OFFSET: 0x009A88C0
 int32_t SRP6_Client::VerifyServerProof(const uint8_t* serverProof, uint32_t serverProofLength) {
     if (serverProofLength != 20) {
         return -2;

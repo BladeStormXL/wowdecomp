@@ -6,8 +6,8 @@
 
 class MacroSubstring {
     public:
-    /* 0000 */ const char* m_start;
-    /* 0004 */ const char* m_end;
+    const char* m_start;
+    const char* m_end;
 
     void SetText(const char* start, const char* end, char delimiter, const char** next);
     bool operator==(const char* str);

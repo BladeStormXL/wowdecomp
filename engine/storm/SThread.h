@@ -16,9 +16,9 @@ class SThread : public SSyncObject {
 
 class CInitCritSect {
     public:
-    /* 0000 */ LONG m_spinLock;
-    /* 0004 */ CCritSect* m_critsect;
-    /* 0008 */ uint8_t m_critsectData[sizeof(CCritSect)];
+    LONG m_spinLock;
+    CCritSect* m_critsect;
+    uint8_t m_critsectData[sizeof(CCritSect)];
 
     int32_t Enter();
     void Leave();
@@ -26,11 +26,11 @@ class CInitCritSect {
 
 namespace S_Thread {
     struct SThreadTrack {
-        /* 0000 */ int32_t suspended;
-        /* 0004 */ int32_t live;
-        /* 0008 */ uint32_t threadId;
-        /* 000C */ HANDLE threadH;
-        /* 0010 */ char name[16];
+        int32_t suspended;
+        int32_t live;
+        uint32_t threadId;
+        HANDLE threadH;
+        char name[16];
     };
 
     const int32_t s_maxthreads = 128;

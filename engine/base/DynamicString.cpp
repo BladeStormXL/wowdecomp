@@ -3,24 +3,18 @@
 #include "engine/base/DynamicString.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: 62178965 auto
-// OFFSET: 0x0095D680
 CDynamicString::CDynamicString() {
     this->m_length = 0;
     this->m_capacity = 0;
     this->m_buffer = nullptr;
 }
 
-// VERIFY: a76c270c manual
-// OFFSET: 0x0095D690
 CDynamicString::~CDynamicString() {
     if (this->m_buffer) {
         SMemFree(this->m_buffer, __FILE__, __LINE__, 0);
     }
 }
 
-// VERIFY: ceda3bac manual
-// OFFSET: 0x0095D6B0
 void CDynamicString::Free() {
     this->m_length = 0;
     this->m_capacity = 0;
@@ -32,8 +26,6 @@ void CDynamicString::Free() {
     this->m_buffer = nullptr;
 }
 
-// VERIFY: da84b739 manual
-// OFFSET: 0x0095D6E0
 CDynamicString& CDynamicString::operator=(const char* str) {
     if (!str) {
         this->m_length = 0;
@@ -55,8 +47,6 @@ CDynamicString& CDynamicString::operator=(const char* str) {
     return *this;
 }
 
-// VERIFY: 8f3cd479 manual
-// OFFSET: 0x0095D760
 void CDynamicString::SetCapacity(int32_t capacity) {
     if (capacity < 1) {
         this->Free();
@@ -81,8 +71,6 @@ void CDynamicString::SetCapacity(int32_t capacity) {
     }
 }
 
-// VERIFY: 89e1717a manual
-// OFFSET: 0x0095D820
 void CDynamicString::Grow() {
     this->m_capacity = (3 * this->m_length >> 1) + 16;
 
@@ -94,8 +82,6 @@ void CDynamicString::Grow() {
     }
 }
 
-// VERIFY: 41863780 auto
-// OFFSET: 0x0095D870
 void CDynamicString::operator+=(const char* str) {
     if (str) {
         int32_t length = this->m_length;
@@ -109,8 +95,6 @@ void CDynamicString::operator+=(const char* str) {
     }
 }
 
-// VERIFY: 18192892 auto
-// OFFSET: 0x0095D8B0
 void CDynamicString::operator+=(char c) {
     if (c) {
         this->m_length++;
@@ -124,8 +108,6 @@ void CDynamicString::operator+=(char c) {
     }
 }
 
-// VERIFY: b38238e8 manual
-// OFFSET: 0x0095D8F0
 void CDynamicString::operator+=(int32_t value) {
     if (this->m_length + 15 >= this->m_capacity) {
         this->Grow();
@@ -135,8 +117,6 @@ void CDynamicString::operator+=(int32_t value) {
     this->m_length = static_cast<int32_t>(SStrLen(this->m_buffer));
 }
 
-// VERIFY: 18e56cfd manual
-// OFFSET: 0x0095D930
 void CDynamicString::Append(const char* src, int32_t count) {
     if (src && count > 0) {
         this->m_length += count;

@@ -33,7 +33,6 @@
 #include "game/ui/world-overlay/SmartScreenRect.h"
 #include "game/ui/framework/WorldFrame.h"
 
-// STATIC: 0x00A41618
 struct CRITHEIGHT { // (inferred)
     float startProgress;
     float endProgress;
@@ -47,7 +46,6 @@ static CRITHEIGHT s_critHeights[3] = {
     { 0.2f, 1.0f, 1.0f, 1.0f },
 };
 
-// STATIC: 0x00AF4748
 static WORLDTEXTTYPE s_worldTextTypes[NUM_WORLDTEXTTYPES] = {
     { 2.0f, 150, 760, 1500, 0.018333333f, 0.018333333f, CImVector(COLOR_WHITE_BGRA) },
     { 2.0f, 150, 90, 1500, 0.018333333f, 0.018333333f, CImVector(COLOR_WHITE_BGRA) },
@@ -62,10 +60,8 @@ static WORLDTEXTTYPE s_worldTextTypes[NUM_WORLDTEXTTYPES] = {
     { 2.0f, 150, 760, 1500, 0.018333333f, 0.018333333f, CImVector(0x00, 0x99, 0xFF, 0xFF) },
 };
 
-// STATIC: 0x00AF487C
 static C2Vector s_shadowOffset = C2Vector(0.002f, 0.002f);
 
-// STATIC: 0x00AF4884
 static C3Vector s_iconPositions[4] = {
     C3Vector(0.0f, 1.0f, 0.0f),
     C3Vector(1.0f, 1.0f, 0.0f),
@@ -73,7 +69,6 @@ static C3Vector s_iconPositions[4] = {
     C3Vector(0.0f, 0.0f, 0.0f),
 };
 
-// STATIC: 0x00AF48B4
 static C2Vector s_iconTexCoords[4] = {
     C2Vector(0.0f, 0.0f),
     C2Vector(1.0f, 0.0f),
@@ -81,25 +76,18 @@ static C2Vector s_iconTexCoords[4] = {
     C2Vector(0.0f, 1.0f),
 };
 
-// STATIC: 0x00D380C8
 static CGxStringBatch* s_worldTextBatch;
 
-// STATIC: 0x00D380CC
 static HTEXTFONT s_worldTextFont;
 
-// STATIC: 0x00D380D0
 static HTEXTURE s_pvpRankTextures[15];
 
-// STATIC: 0x00D3810C
 static CDataAllocator s_freeStrings(sizeof(WORLDTEXTSTRING), 30);
 
-// STATIC: 0x00D38120
 static TSGrowableArray<SWorldTextIcon> s_worldTextIcons;
 
-// STATIC: 0x00AF4708
 static const char* s_pvpRankTextureNames[15] = { "Interface\\PvPRankBadges\\PvPRank01.blp", "Interface\\PvPRankBadges\\PvPRank02.blp", "Interface\\PvPRankBadges\\PvPRank03.blp", "Interface\\PvPRankBadges\\PvPRank04.blp", "Interface\\PvPRankBadges\\PvPRank05.blp", "Interface\\PvPRankBadges\\PvPRank06.blp", "Interface\\PvPRankBadges\\PvPRank07.blp", "Interface\\PvPRankBadges\\PvPRank08.blp", "Interface\\PvPRankBadges\\PvPRank09.blp", "Interface\\PvPRankBadges\\PvPRank10.blp", "Interface\\PvPRankBadges\\PvPRank11.blp", "Interface\\PvPRankBadges\\PvPRank12.blp", "Interface\\PvPRankBadges\\PvPRank13.blp", "Interface\\PvPRankBadges\\PvPRank14.blp", "Interface\\PvPRankBadges\\PvPRank15.blp" };
 
-// INLINED
 inline WORLDTEXTSTRING::WORLDTEXTSTRING() {
     this->m_type = NUM_WORLDTEXTTYPES;
     this->halfWidth = 0.0f;
@@ -110,34 +98,24 @@ inline WORLDTEXTSTRING::WORLDTEXTSTRING() {
     this->text[0] = '\0';
 }
 
-// VERIFY: bbed0aa5 manual
-// OFFSET: 0x007E66B0
 WORLDTEXTSTRING::~WORLDTEXTSTRING() {
     if (this->m_string) {
         GxuFontDestroyString(this->m_string);
     }
 }
 
-// VERIFY: 9f87a140 auto
-// OFFSET: 0x0041D190
 uint32_t WorldTextGetType(WORLDTEXTSTRING* text) {
     return text->m_type;
 }
 
-// VERIFY: fa6c65c2 manual
-// OFFSET: 0x007E6590
 float WORLDTEXTSTRING::CalculateAscendOffset(uint32_t elapsed) {
     return static_cast<float>(elapsed) / static_cast<float>(s_worldTextTypes[this->m_type].m_duration) * s_worldTextTypes[this->m_type].m_ascendDistance;
 }
 
-// VERIFY: 42cc95bb auto
-// OFFSET: 0x007E65E0
 float WorldTextGetAscendDistance(uint32_t type) {
     return s_worldTextTypes[type].m_ascendDistance;
 }
 
-// VERIFY: 271233c4 auto
-// OFFSET: 0x007E66F0
 void WORLDTEXTSTRING::RecreateString() {
     STORM_ASSERT(m_type < NUM_WORLDTEXTTYPES);
 
@@ -167,8 +145,6 @@ void WORLDTEXTSTRING::RecreateString() {
     this->halfHeight = 0.5f * textHeight;
 }
 
-// VERIFY: d96a0c47 manual
-// OFFSET: 0x007E6850
 void WORLDTEXTSTRING::CalculateNewColor(uint32_t elapsed) {
     const WORLDTEXTTYPE& type = s_worldTextTypes[this->m_type];
     uint32_t duration = type.m_duration;
@@ -222,8 +198,6 @@ void WORLDTEXTSTRING::CalculateNewColor(uint32_t elapsed) {
     GxuFontAddShadow(this->m_string, shadowColor, s_shadowOffset);
 }
 
-// VERIFY: 9b0c9bfd auto
-// OFFSET: 0x007E6A30
 void WorldTextShutdown() {
     if (s_worldTextFont) {
         HandleClose(reinterpret_cast<HOBJECT>(s_worldTextFont));
@@ -240,15 +214,11 @@ void WorldTextShutdown() {
     }
 }
 
-// VERIFY: 265bbcf3 auto
-// OFFSET: 0x007E6A90
 void WorldTextDelete(WORLDTEXTSTRING* text) {
     text->~WORLDTEXTSTRING();
     s_freeStrings.PutData(text, nullptr, 0);
 }
 
-// VERIFY: 439b797d manual
-// OFFSET: 0x007E6AC0
 static void WorldTextSetupOrthoProjection() {
     CBoundingBox viewport = g_theGxDevicePtr->m_viewport;
     float offsetX = 0.0f;
@@ -276,8 +246,6 @@ static void WorldTextSetupOrthoProjection() {
     g_theGxDevicePtr->XformSetProjection(ortho);
 }
 
-// VERIFY: d685ec68 manual
-// OFFSET: 0x007E6CC0
 void WORLDTEXTSTRING::CalculateTextHeight(uint32_t elapsed) {
     const WORLDTEXTTYPE& type = s_worldTextTypes[this->m_type];
     float progress = static_cast<float>(elapsed) / static_cast<float>(type.m_duration);
@@ -310,8 +278,6 @@ void WORLDTEXTSTRING::CalculateTextHeight(uint32_t elapsed) {
     }
 }
 
-// VERIFY: 9e3ba832 auto
-// OFFSET: 0x007E6DC0
 WORLDTEXTSTRING* WorldTextCreate(uint32_t type, const C3Vector& position, const char* text, const CImVector* color, const int32_t* pvpRank) {
     if (!text || !*text) {
         return nullptr;
@@ -339,8 +305,6 @@ WORLDTEXTSTRING* WorldTextCreate(uint32_t type, const C3Vector& position, const 
     return string;
 }
 
-// VERIFY: cf58c7c8 manual
-// OFFSET: 0x007E70D0
 bool WORLDTEXTSTRING::Update(uint32_t time) {
     if (static_cast<int32_t>(time - s_worldTextTypes[this->m_type].m_duration - this->startTime) >= 0) {
         return false;
@@ -433,8 +397,6 @@ bool WORLDTEXTSTRING::Update(uint32_t time) {
     return true;
 }
 
-// VERIFY: 59b2c99d auto
-// OFFSET: 0x007E7390
 void WORLDTEXTSTRING::AddIcon() {
     if (this->pvpRank < 5) {
         return;
@@ -465,8 +427,6 @@ void WORLDTEXTSTRING::AddIcon() {
     icon->m_color = this->color;
 }
 
-// VERIFY: 3fe5b285 manual
-// OFFSET: 0x007E7450
 bool WorldTextUpdate(WORLDTEXTSTRING* text, uint32_t time) {
     if (!text) {
         return false;
@@ -475,16 +435,12 @@ bool WorldTextUpdate(WORLDTEXTSTRING* text, uint32_t time) {
     return text->Update(time);
 }
 
-// VERIFY: 85045602 auto
-// OFFSET: 0x007E7470
 void WorldTextAddIcon(WORLDTEXTSTRING* text) {
     if (text) {
         text->AddIcon();
     }
 }
 
-// VERIFY: 4635ab7e manual
-// OFFSET: 0x007E7490
 void WorldTextRenderBatch() {
     GxuFontRenderBatch(s_worldTextBatch);
 
@@ -578,8 +534,6 @@ void WorldTextRenderBatch() {
     g_theGxDevicePtr->XformSetProjection(projection);
 }
 
-// VERIFY: 816c5db7 manual
-// OFFSET: 0x007E7BB0
 void WorldTextInitialize() {
     const char* fontName = FrameScript_GetText("DAMAGE_TEXT_FONT", -1, GENDER_NOT_APPLICABLE);
     STORM_ASSERT(fontName && *fontName);

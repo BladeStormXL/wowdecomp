@@ -55,23 +55,16 @@
 #include "engine/math/C44Matrix.h"
 #include "game/app/DebugFeatures.h"
 
-// STATIC: 0x00D25300
 uint8_t CShadowQuery::s_stamp;
 
-// STATIC: 0x00D2538C
 static uint32_t s_maxTexturedBatches;
 
-// STATIC: 0x00D25390
 static uint32_t s_maxUntexturedBatches;
 
-// STATIC: 0x00D25304
 float CShadowQuery::s_cutoffHeight;
 
-// STATIC: 0x00D25320
 ShadowQueryBuffers CShadowQuery::s_bandBuffers[3];
 
-// VERIFY: 827be241 manual
-// OFFSET: 0x007BB670
 void CWorldScene::BuildViewMatrices(const C3Vector& position) {
     C44Matrix view;
     CGxMatrixStack& viewStack = g_theGxDevicePtr->m_xforms[GxXform_View];
@@ -90,8 +83,6 @@ void CWorldScene::BuildViewMatrices(const C3Vector& position) {
     CShadowQuery::s_cutoffHeight = position.z + 2.0f;
 }
 
-// VERIFY: a0192ad6 auto
-// OFFSET: 0x007BD3A0
 void CShadowQuery::Initialize() {
     CShadowCache::SetMatrixCallback(CShadowQuery::MatrixCallback);
     CShadowCache::SetFrustumCallback(CShadowQuery::FrustumCallback);
@@ -107,7 +98,6 @@ void CShadowQuery::Initialize() {
     CShadowCache::Initialize();
 }
 
-// OFFSET: 0x007BA7D0
 void CShadowQuery::FreeBuffers() {
     for (ShadowQueryBuffers* buffers = CShadowQuery::s_bandBuffers; buffers < CShadowQuery::s_bandBuffers + sizeof(CShadowQuery::s_bandBuffers) / sizeof(CShadowQuery::s_bandBuffers[0]); buffers++) {
         if (buffers->m_groups) {
@@ -123,8 +113,6 @@ void CShadowQuery::FreeBuffers() {
     }
 }
 
-// VERIFY: 11a5d7a4 manual
-// OFFSET: 0x007BB3E0
 static void GetViewerPosition(C3Vector* position) {
     *position = DayNight::GetInfo()->cameraPos;
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
@@ -140,8 +128,6 @@ static void GetViewerPosition(C3Vector* position) {
     }
 }
 
-// VERIFY: aa0465cc auto
-// OFFSET: 0x007BB570
 void CShadowQuery::Update() {
     C3Vector direction = CMap::s_mapLight->light.m_dir;
     BOOL useCullFrustum = CWorldScene::frustumPortalView.m_maxViewDepth >= 0.0f || CWorldScene::s_hasPendingExteriorGroups;
@@ -164,8 +150,6 @@ void CShadowQuery::Update() {
     CShadowCache::PostUpdate();
 }
 
-// VERIFY: 7421bb67 manual
-// OFFSET: 0x007BAC10
 void CShadowQuery::MatrixCallback(C3Vector& center, float radius, C44Matrix& matrix, C3Vector& direction, int32_t band) {
     if (radius <= 0.0f) {
         return;
@@ -222,8 +206,6 @@ void CShadowQuery::MatrixCallback(C3Vector& center, float radius, C44Matrix& mat
     matrix.d2 = depth.d2 - (bias + scale * 0.2f);
 }
 
-// VERIFY: de87a831 manual
-// OFFSET: 0x007BAFD0
 void CShadowQuery::FrustumCallback(CFrustum& frustum, C44Matrix& matrix, const C3Vector& direction, CShadowCacheQueryData& data, int32_t band) {
     C3Vector& pos = data.m_pos[band];
     float* bounds = data.m_bounds[band];
@@ -282,8 +264,6 @@ void CShadowQuery::FrustumCallback(CFrustum& frustum, C44Matrix& matrix, const C
     }
 }
 
-// VERIFY: dc5e2519 manual
-// OFFSET: 0x007BA840
 void CShadowQuery::AllocBuffers() {
     for (uint32_t i = 0; i < 3; i++) {
         ShadowQueryBuffers& buffers = CShadowQuery::s_bandBuffers[i];
@@ -311,8 +291,6 @@ void CShadowQuery::AllocBuffers() {
     }
 }
 
-// VERIFY: 3e3dfd04 manual
-// OFFSET: 0x007BD200
 int32_t CShadowQuery::QueryCallback(CShadowCacheQueryData& data, uint32_t frame) {
     CShadowQuery::AllocBuffers();
 
@@ -364,8 +342,6 @@ int32_t CShadowQuery::QueryCallback(CShadowCacheQueryData& data, uint32_t frame)
     return 1;
 }
 
-// VERIFY: 2abab737 manual
-// OFFSET: 0x007BBC50
 int32_t CShadowQuery::RenderCallback(CShadowCacheQueryData& data, int32_t band, CGxTex* target, CGxTex* colorTarget, C3Vector& direction) {
     ShadowQueryBuffers& buffers = CShadowQuery::s_bandBuffers[band];
 
@@ -490,8 +466,6 @@ void CShadowQuery::RenderCasters(CShadowCacheQueryData& data, int32_t band, CGxT
     CShaderEffect::UpdateProjMatrix();
 }
 
-// VERIFY: f464b8c3 manual
-// OFFSET: 0x007BB9D0
 void CShadowQuery::GatherShadowCasters(CShadowCacheQueryData& data, int32_t firstBand, int32_t lastBand) {
     float maxRadius[3];
     float minRadius[3];
@@ -585,8 +559,6 @@ void CShadowQuery::GatherShadowCasters(CShadowCacheQueryData& data, int32_t firs
     }
 }
 
-// VERIFY: 7278bb56 manual
-// OFFSET: 0x007BB830
 void CShadowQuery::Clear(CGxTex* target, CGxTex* depthTarget, float* rect) {
     CGxTex* oldTarget = nullptr;
     g_theGxDevicePtr->DeviceGetRenderTarget(GxBuffers_Color, oldTarget);
@@ -605,8 +577,6 @@ void CShadowQuery::Clear(CGxTex* target, CGxTex* depthTarget, float* rect) {
     GxRenderTargetSet(GxBuffers_Color, oldTarget, 0);
 }
 
-// VERIFY: 89a7afcf auto
-// OFFSET: 0x007BA8F0
 void CShadowQuery::GetSize(CShadowCacheQueryData& data, int32_t band, float* minSize, float* maxSize) {
     *maxSize = 10000.0f;
 
@@ -629,8 +599,6 @@ void CShadowQuery::GetSize(CShadowCacheQueryData& data, int32_t band, float* min
     *minSize = band >= 2 ? 10.0f : 2.0f;
 }
 
-// VERIFY: 69b3a5e2 auto
-// OFFSET: 0x007BABC0
 bool CWorldScene::IsBeyondFadeDistance(const C3Vector& position, uint32_t fadeLevel) {
     float dz = position.z - CWorldScene::s_activeWorldView.z;
     float dy = position.y - CWorldScene::s_activeWorldView.y;
@@ -638,8 +606,6 @@ bool CWorldScene::IsBeyondFadeDistance(const C3Vector& position, uint32_t fadeLe
     return dx * dx + (dy * dy + dz * dz) > CWorldScene::s_fadeDistMinSqr[fadeLevel];
 }
 
-// VERIFY: 18313b4e auto
-// OFFSET: 0x007BB460
 void CShadowQuery::GetChunkRect(const CAaBox& box, CiRect& rect) {
     float minY = -(box.t.x - 17066.666f);
     float minX = -(box.t.y - 17066.666f);
@@ -672,8 +638,6 @@ void CShadowQuery::GetChunkRect(const CAaBox& box, CiRect& rect) {
     rect.maxX = cellMaxX >> 3;
 }
 
-// VERIFY: 9b4413e5 manual
-// OFFSET: 0x007BC890
 void CShadowQuery::QueryMapObjDefsBand(CShadowCacheQueryData& data, int32_t band) {
     float minSize;
     float maxSize;
@@ -775,8 +739,6 @@ void CShadowQuery::QueryMapObjDefsBand(CShadowCacheQueryData& data, int32_t band
     }
 }
 
-// VERIFY: 34693e83 manual
-// OFFSET: 0x007BC490
 void CShadowQuery::QueryMapObjDefs(CShadowCacheQueryData& data, int32_t firstBand, int32_t lastBand) {
     for (CMapObjDef* def = CMap::mapObjDefHash.m_fulllist.Head(); def; def = CMap::mapObjDefHash.Next(def)) {
         CShadowQuery::QueryMapObjDef(def, data, firstBand, lastBand);
@@ -851,8 +813,6 @@ void CShadowQuery::QueryMapObjDef(CMapObjDef* def, CShadowCacheQueryData& data, 
     }
 }
 
-// VERIFY: 896bfb08 manual
-// OFFSET: 0x007BCF20
 void CShadowQuery::QueryTerrainBand(CShadowCacheQueryData& data, int32_t band) {
     float minSize;
     float maxSize;
@@ -911,8 +871,6 @@ void CShadowQuery::QueryTerrainBand(CShadowCacheQueryData& data, int32_t band) {
     }
 }
 
-// VERIFY: ba8a3951 manual
-// OFFSET: 0x007BCC00
 void CShadowQuery::QueryTerrain(CShadowCacheQueryData& data, int32_t firstBand, int32_t lastBand) {
     CiRect rect;
     rect.minY = 0;

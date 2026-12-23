@@ -9,8 +9,6 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// VERIFY: 0a8264fc auto
-// OFFSET: 0x004A6790
 static int32_t Script_SetParent(lua_State* L) {
     CSimpleControlPoint* point = static_cast<CSimpleControlPoint*>(FrameScript_GetObjectThis(L, CSimpleControlPoint::GetObjectType()));
 
@@ -68,8 +66,6 @@ static int32_t Script_SetParent(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a0fd78bf auto
-// OFFSET: 0x004A6980
 static int32_t Script_SetOffset(lua_State* L) {
     CSimpleControlPoint* point = static_cast<CSimpleControlPoint*>(FrameScript_GetObjectThis(L, CSimpleControlPoint::GetObjectType()));
 
@@ -89,8 +85,6 @@ static int32_t Script_SetOffset(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 66dd590a manual
-// OFFSET: 0x004A6A70
 static int32_t Script_GetOffset(lua_State* L) {
     CSimpleControlPoint* point = static_cast<CSimpleControlPoint*>(FrameScript_GetObjectThis(L, CSimpleControlPoint::GetObjectType()));
 
@@ -104,8 +98,6 @@ static int32_t Script_GetOffset(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 6c29894d auto
-// OFFSET: 0x004A6B10
 static int32_t Script_SetOrder(lua_State* L) {
     CSimpleControlPoint* point = static_cast<CSimpleControlPoint*>(FrameScript_GetObjectThis(L, CSimpleControlPoint::GetObjectType()));
 
@@ -119,28 +111,21 @@ static int32_t Script_SetOrder(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0848e1cc manual
-// OFFSET: 0x004A6BA0
 static int32_t Script_GetOrder(lua_State* L) {
     CSimpleControlPoint* point = static_cast<CSimpleControlPoint*>(FrameScript_GetObjectThis(L, CSimpleControlPoint::GetObjectType()));
     lua_pushinteger(L, point->m_order + 1);
     return 1;
 }
 
-// VERIFY: 02dfb2f9 auto
-// OFFSET: 0x004A6BF0
 void CSimpleControlPoint::CreateScriptMetaTable() {
     CSimpleControlPoint::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleControlPoint::RegisterScriptMethods);
 }
 
-// VERIFY: 1011bc7c auto
-// OFFSET: 0x004A4DC0
 void CSimpleControlPoint::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimpleControlPoint::s_metatable);
     CSimpleControlPoint::s_metatable = LUA_NOREF;
 }
 
-// STATIC: 0x00AC1A48
 static FrameScript_Method s_ScriptMethods[] = {
     { "SetParent", &Script_SetParent },
     { "SetOffset", &Script_SetOffset },
@@ -149,8 +134,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "GetOrder", &Script_GetOrder },
 };
 
-// VERIFY: c332bef1 auto
-// OFFSET: 0x004A4DA0
 void CSimpleControlPoint::RegisterScriptMethods(lua_State* L) {
     CScriptObject::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

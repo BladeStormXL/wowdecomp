@@ -7,8 +7,6 @@ SpellRadiusRec::SpellRadiusRec() {
 SpellRadiusRec::~SpellRadiusRec() {
 }
 
-// VERIFY: b498825f auto
-// OFFSET: 0x008B85F0
 const char* SpellRadiusRec::GetFilename() {
     return "DBFilesClient\\SpellRadius.dbc";
 }

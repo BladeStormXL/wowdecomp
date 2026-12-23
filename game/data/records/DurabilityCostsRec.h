@@ -14,9 +14,9 @@ class DurabilityCostsRec {
         NUM_ARMOR_SUBCLASS_COSTS = 8,
     };
 
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_weaponSubClassCost [DurabilityCostsRec::NUM_WEAPON_SUBCLASS_COSTS];
-    /* 0058 */ int32_t m_armorSubClassCost [DurabilityCostsRec::NUM_ARMOR_SUBCLASS_COSTS];
+    int32_t m_id;
+    int32_t m_weaponSubClassCost [DurabilityCostsRec::NUM_WEAPON_SUBCLASS_COSTS];
+    int32_t m_armorSubClassCost [DurabilityCostsRec::NUM_ARMOR_SUBCLASS_COSTS];
 
     DurabilityCostsRec();
     ~DurabilityCostsRec();

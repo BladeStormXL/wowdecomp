@@ -8,14 +8,10 @@ SpellDispelTypeRec::SpellDispelTypeRec() {
 SpellDispelTypeRec::~SpellDispelTypeRec() {
 }
 
-// VERIFY: abfe25a8 auto
-// OFFSET: 0x008B7A80
 const char* SpellDispelTypeRec::GetFilename() {
     return "DBFilesClient\\SpellDispelType.dbc";
 }
 
-// VERIFY: a55a7002 auto
-// OFFSET: 0x008B7A90
 bool SpellDispelTypeRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

@@ -11,7 +11,7 @@ class CM2Scene;
 
 class CM2ModelHeap {
     public:
-    /* 0000 */ uint32_t m_heapId;
+    uint32_t m_heapId;
 
     void Delete(CM2Model* model);
     CM2Model* New();
@@ -35,16 +35,16 @@ class CM2Cache {
         CACHE_OPT_TIER3_MASK = 0xE000,
     };
 
-    /* 0000 */ BOOL m_initialized;
-    /* 0004 */ uint32_t m_flags;
-    /* 0008 */ CM2Shared* m_freeList;
-    /* 000C */ CM2Shared** m_freeTail;
-    /* 0010 */ CM2Shared* m_shared [1021];
+    BOOL m_initialized;
+    uint32_t m_flags;
+    CM2Shared* m_freeList;
+    CM2Shared** m_freeTail;
+    CM2Shared* m_shared [1021];
     // 1004 to 101B: the thread that animated every other model in the original. Jobs takes its place.
-    /* 101C */ char unused_101C [64];
-    /* 105C */ char unused_105C [64];
-    /* 109C */ uint32_t m_updateTime;
-    /* 10A0 */ TSExplicitList<CM2Shared, offsetof(CM2Shared, m_updateLink)> m_sharedUpdateList;
+    char unused_101C [64];
+    char unused_105C [64];
+    uint32_t m_updateTime;
+    TSExplicitList<CM2Shared, offsetof(CM2Shared, m_updateLink)> m_sharedUpdateList;
 
     CM2Cache();
     ~CM2Cache();

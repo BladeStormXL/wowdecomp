@@ -12,36 +12,36 @@
 #include "game/data/db/WowClientDB.h"
 
 struct BackgroundImage {
-    /* 0000 */ const char* m_path;
-    /* 0004 */ bool m_fill;
-    /* 0008 */ float m_x;
-    /* 000C */ float m_y;
-    /* 0010 */ float m_width;
-    /* 0014 */ float m_height;
+    const char* m_path;
+    bool m_fill;
+    float m_x;
+    float m_y;
+    float m_width;
+    float m_height;
 };
 
 struct DYNAMICELEMENTVERT {
-    /* 0000 */ C3Vector m_position;
-    /* 000C */ C2Vector m_texCoord;
-    /* 0014 */ CImVector m_color;
+    C3Vector m_position;
+    C2Vector m_texCoord;
+    CImVector m_color;
 };
 
 template <class T>
 class CLoadingScreenShipInfo {
     public:
     struct LOADINGSCREENTAXIPATHINFO {
-        /* 0000 */ int32_t m_startNodeID;
-        /* 0004 */ int32_t m_endNodeID;
+        int32_t m_startNodeID;
+        int32_t m_endNodeID;
 
         LOADINGSCREENTAXIPATHINFO();
     };
 
     struct PATHINFO {
-        /* 0000 */ TSGrowableArray<uint32_t> m_legs;
+        TSGrowableArray<uint32_t> m_legs;
     };
 
-    /* 0000 */ TSGrowableArray<PATHINFO> m_paths;
-    /* 0010 */ TSGrowableArray<LOADINGSCREENTAXIPATHINFO> m_legs;
+    TSGrowableArray<PATHINFO> m_paths;
+    TSGrowableArray<LOADINGSCREENTAXIPATHINFO> m_legs;
 
     int32_t FindLeg(WowClientDB<T>* nodeDB, uint32_t path, int32_t continentID);
     bool GetLeg(uint32_t path, uint32_t leg, int32_t* startNodeID, int32_t* endNodeID);
@@ -69,15 +69,12 @@ void LoadingScreenWorldCallback(float progress, void* param);
 void LoadingScreenXMLCallback(float progress, void* param);
 void PaintDynamicLoadingBar();
 
-// INLINED
 template <class T>
 CLoadingScreenShipInfo<T>::LOADINGSCREENTAXIPATHINFO::LOADINGSCREENTAXIPATHINFO() {
     this->m_startNodeID = 0;
     this->m_endNodeID = 0;
 }
 
-// VERIFY: dd3ee301 manual
-// OFFSET: 0x0040B0B0
 template <class T>
 void CLoadingScreenShipInfo<T>::Initialize(WowClientDB<T>* nodeDB, uint32_t pathCount) {
     this->m_paths.SetCount(pathCount);
@@ -129,8 +126,6 @@ void CLoadingScreenShipInfo<T>::Initialize(WowClientDB<T>* nodeDB, uint32_t path
     }
 }
 
-// VERIFY: 89cea504 auto
-// OFFSET: 0x00408C80
 template <class T>
 bool CLoadingScreenShipInfo<T>::GetLeg(uint32_t path, uint32_t leg, int32_t* startNodeID, int32_t* endNodeID) {
     if (path >= this->m_paths.Count()) {
@@ -154,8 +149,6 @@ bool CLoadingScreenShipInfo<T>::GetLeg(uint32_t path, uint32_t leg, int32_t* sta
     return true;
 }
 
-// VERIFY: a1285220 auto
-// OFFSET: 0x00408CD0
 template <class T>
 int32_t CLoadingScreenShipInfo<T>::FindLeg(WowClientDB<T>* nodeDB, uint32_t path, int32_t continentID) {
     int32_t count = path < this->m_paths.Count() ? this->m_paths.m_data[path].m_legs.Count() : 0;

@@ -7,8 +7,6 @@ MovieFileDataRec::MovieFileDataRec() {
 MovieFileDataRec::~MovieFileDataRec() {
 }
 
-// VERIFY: 56b5a5dd auto
-// OFFSET: 0x008B47F0
 const char* MovieFileDataRec::GetFilename() {
     return "DBFilesClient\\MovieFileData.dbc";
 }

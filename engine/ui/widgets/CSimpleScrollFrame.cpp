@@ -20,26 +20,20 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// STATIC: 0x00B2CED8
 int32_t CSimpleScrollFrame::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00DCE4BC
 int32_t CSimpleScrollFrame::s_objectType;
 
-// STATIC: 0x00B2CCF0
 const char* CSimpleScrollFrame::s_objectTypeName = "ScrollFrame";
 
-// STATIC: 0x00DCE4C0
 CDataAllocator CSimpleScrollFrame::s_simpleScrollHeap(sizeof(CSimpleScrollFrame), 5);
 
-// INLINED
 void CSimpleScrollFrame::operator delete(void* ptr) {
     if (ptr) {
         CSimpleScrollFrame::s_simpleScrollHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// INLINED
 int32_t CSimpleScrollFrame::GetObjectType() {
     if (!CSimpleScrollFrame::s_objectType) {
         CSimpleScrollFrame::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -48,8 +42,6 @@ int32_t CSimpleScrollFrame::GetObjectType() {
     return CSimpleScrollFrame::s_objectType;
 }
 
-// VERIFY: c99507b4 auto
-// OFFSET: 0x0096AF10
 void CSimpleScrollFrame::RunOnHorizontalScrollScript() {
     if (this->m_onHorizontalScroll.m_luaRef) {
         lua_State* L = FrameScript_GetContext();
@@ -58,8 +50,6 @@ void CSimpleScrollFrame::RunOnHorizontalScrollScript() {
     }
 }
 
-// VERIFY: 53321fee auto
-// OFFSET: 0x0096AF70
 void CSimpleScrollFrame::RunOnVerticalScrollScript() {
     if (this->m_onVerticalScroll.m_luaRef) {
         lua_State* L = FrameScript_GetContext();
@@ -68,8 +58,6 @@ void CSimpleScrollFrame::RunOnVerticalScrollScript() {
     }
 }
 
-// VERIFY: 8c11b6c4 auto
-// OFFSET: 0x0096AFD0
 void CSimpleScrollFrame::RunOnScrollRangeChangedScript() {
     if (this->m_onScrollRangeChanged.m_luaRef) {
         lua_State* L = FrameScript_GetContext();
@@ -79,8 +67,6 @@ void CSimpleScrollFrame::RunOnScrollRangeChangedScript() {
     }
 }
 
-// VERIFY: 19e0f389 auto
-// OFFSET: 0x0096B060
 void CSimpleScrollFrame::UnparentFrame(CSimpleFrame* child) {
     if (child == this->m_scrollChild) {
         this->m_scrollChild = nullptr;
@@ -89,20 +75,14 @@ void CSimpleScrollFrame::UnparentFrame(CSimpleFrame* child) {
     CSimpleFrame::UnparentFrame(child);
 }
 
-// VERIFY: 43378d4d auto
-// OFFSET: 0x0096B090
 const char* CSimpleScrollFrame::GetObjectTypeName() {
     return CSimpleScrollFrame::s_objectTypeName;
 }
 
-// VERIFY: 8fad3c2b auto
-// OFFSET: 0x0096B0A0
 int32_t CSimpleScrollFrame::GetScriptMetaTable() {
     return CSimpleScrollFrame::s_metatable;
 }
 
-// VERIFY: a42c754e auto
-// OFFSET: 0x0096B0B0
 FrameScript_Object::ScriptIx* CSimpleScrollFrame::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
     FrameScript_Object::ScriptIx* script = CSimpleFrame::GetScriptByName(name, data);
 
@@ -128,8 +108,6 @@ FrameScript_Object::ScriptIx* CSimpleScrollFrame::GetScriptByName(const char* na
     return nullptr;
 }
 
-// VERIFY: 2ff8bc0f auto
-// OFFSET: 0x0096B150
 void CSimpleScrollFrame::GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) {
     FrameScript_Object::GetScriptTime(L, this->m_onHorizontalScroll, time, count);
     FrameScript_Object::GetScriptTime(L, this->m_onVerticalScroll, time, count);
@@ -137,8 +115,6 @@ void CSimpleScrollFrame::GetScriptTime(lua_State* L, double* time, uint32_t* cou
     CSimpleFrame::GetScriptTime(L, time, count, recurse);
 }
 
-// VERIFY: 719b6b1e manual
-// OFFSET: 0x0096B1C0
 void CSimpleScrollFrame::UpdateScrollChild() {
     if (this->m_scrollChild) {
         this->m_scrollChild->MarkFramePointsUnused();
@@ -146,32 +122,22 @@ void CSimpleScrollFrame::UpdateScrollChild() {
     }
 }
 
-// VERIFY: 33ffead9 auto
-// OFFSET: 0x0096B210
 void CSimpleScrollFrame::OnFrameSizeChanged(float w, float h) {
     CSimpleFrame::OnFrameSizeChanged(w, h);
     this->m_scrollChildUpdate = 1;
 }
 
-// VERIFY: aa726a49 auto
-// OFFSET: [0x0096B240, 0x0096B340]
 CSimpleScrollFrame::~CSimpleScrollFrame() {
 }
 
-// VERIFY: 9fdd996a auto
-// OFFSET: 0x0096B250
 bool CSimpleScrollFrame::IsA(int32_t type) {
     return type == CSimpleScrollFrame::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 8a8d8651 auto
-// OFFSET: 0x0096B290
 bool CSimpleScrollFrame::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleScrollFrame::s_objectTypeName, STORM_MAX_STR) || CSimpleFrame::IsA(typeName);
 }
 
-// VERIFY: 1b76a67e auto
-// OFFSET: 0x0096B2D0
 CSimpleScrollFrame::CSimpleScrollFrame(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->m_scrollChildUpdate = 0;
     this->m_scrollChild = nullptr;
@@ -181,8 +147,6 @@ CSimpleScrollFrame::CSimpleScrollFrame(CSimpleFrame* parent) : CSimpleFrame(pare
     this->m_scrollOffset.y = 0.0f;
 }
 
-// VERIFY: 5e5e99a4 auto
-// OFFSET: 0x0096B3A0
 void CSimpleScrollFrame::SetScrollChild(CSimpleFrame* child) {
     if (this->m_scrollChild) {
         this->m_scrollChild->SetBeingScrolled(0, 0);
@@ -200,8 +164,6 @@ void CSimpleScrollFrame::SetScrollChild(CSimpleFrame* child) {
     this->m_scrollChildUpdate = 1;
 }
 
-// VERIFY: 502c3b17 auto
-// OFFSET: 0x0096B440
 void CSimpleScrollFrame::SetHorizontalScroll(float offset) {
     if (fabsf(offset - this->m_scrollOffset.x) >= 0.00000095367432f) {
         this->m_scrollOffset.x = offset;
@@ -210,8 +172,6 @@ void CSimpleScrollFrame::SetHorizontalScroll(float offset) {
     }
 }
 
-// VERIFY: 698f3f61 auto
-// OFFSET: 0x0096B480
 void CSimpleScrollFrame::SetVerticalScroll(float offset) {
     if (fabsf(offset - this->m_scrollOffset.y) >= 0.00000095367432f) {
         this->m_scrollOffset.y = offset;
@@ -220,8 +180,6 @@ void CSimpleScrollFrame::SetVerticalScroll(float offset) {
     }
 }
 
-// VERIFY: 3bba74b1 auto
-// OFFSET: 0x0096B4C0
 void CSimpleScrollFrame::UpdateScrollChildRect(float w, float h) {
     if (!this->m_scrollChild) {
         return;
@@ -248,8 +206,6 @@ void CSimpleScrollFrame::UpdateScrollChildRect(float w, float h) {
     }
 }
 
-// VERIFY: a565c63e auto
-// OFFSET: 0x0096B5A0
 void CSimpleScrollFrame::OnLayerUpdate(float elapsedSec) {
     CSimpleFrame::OnLayerUpdate(elapsedSec);
 
@@ -264,8 +220,6 @@ void CSimpleScrollFrame::OnLayerUpdate(float elapsedSec) {
     }
 }
 
-// VERIFY: 75ecd328 manual
-// OFFSET: 0x0096B610
 void CSimpleScrollFrame::RenderScrollChild(void* param) {
     CSimpleScrollFrame* scrollFrame = static_cast<CSimpleScrollFrame*>(param);
     CRect viewRect = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -353,8 +307,6 @@ void CSimpleScrollFrame::RenderScrollChild(void* param) {
     GxXformSetViewport(minX, maxX, minY, maxY, minZ, maxZ);
 }
 
-// VERIFY: be2d653f manual
-// OFFSET: 0x0096B920
 void CSimpleScrollFrame::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleFrame::LoadXML(node, status);
 
@@ -376,8 +328,6 @@ void CSimpleScrollFrame::LoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: b7b001f2 auto
-// OFFSET: 0x0096B9A0
 void CSimpleScrollFrame::OnFrameRender(CRenderBatch* batch, uint32_t layer) {
     CSimpleFrame::OnFrameRender(batch, layer);
 
@@ -386,8 +336,6 @@ void CSimpleScrollFrame::OnFrameRender(CRenderBatch* batch, uint32_t layer) {
     }
 }
 
-// VERIFY: 35a569df manual
-// OFFSET: 0x0096B9D0
 bool CSimpleScrollFrame::GetBoundsRect(CRect& rect) {
     CRect frameRect = { 0.0f, 0.0f, 0.0f, 0.0f };
 

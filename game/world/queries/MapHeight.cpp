@@ -31,7 +31,6 @@
 #include "game/data/records/GroundEffectTextureRec.h"
 #include "engine/graphics/device/Gx.h"
 
-// STATIC: 0x00AEDF58
 static const uint32_t s_flightTriangles[8][3] = {
     { 3, 0, 4 },
     { 0, 1, 4 },
@@ -43,7 +42,6 @@ static const uint32_t s_flightTriangles[8][3] = {
     { 6, 3, 4 },
 };
 
-// STATIC: 0x00AEDFB8
 static const float s_flightVertices[9][2] = {
     { 0.0f, 0.0f },
     { 0.0f, -266.66666f },
@@ -56,8 +54,6 @@ static const float s_flightVertices[9][2] = {
     { -MD_AREA_POLY_SIZE, -MD_AREA_POLY_SIZE },
 };
 
-// VERIFY: de8ab0e3 manual
-// OFFSET: 0x007AD3B0
 bool CMap::GetHeightTerrain(CMapChunk* chunk, C3Vector& pos, int32_t cellX, int32_t cellY, float* outHeight) {
     int32_t col = cellX & MAP_CELL_INDEX_MASK;
     int32_t row = cellY & MAP_CELL_INDEX_MASK;
@@ -115,8 +111,6 @@ bool CMap::GetHeightTerrain(CMapChunk* chunk, C3Vector& pos, int32_t cellX, int3
     return true;
 }
 
-// VERIFY: b2919fa1 manual
-// OFFSET: 0x007AD700
 int32_t CMap::GetFlightBounds(const C3Vector& pos, float* height, int32_t which) {
     if (CMap::bDungeon) {
         return 0;
@@ -182,8 +176,6 @@ int32_t CMap::GetFlightBounds(const C3Vector& pos, float* height, int32_t which)
     return 1;
 }
 
-// VERIFY: aa1eecbc auto
-// OFFSET: 0x007AD940
 void CMap::QueryDoodadDefHitTests(TSList<CMapBaseObjLink, TSGetExplicitLink<CMapBaseObjLink> >* list, const C3Vector& start, const C3Vector& end) {
     for (CMapBaseObjLink* link = list->Head(); link; link = list->Next(link)) {
         CMapDoodadDef* doodadDef = static_cast<CMapDoodadDef*>(link->owner);
@@ -212,8 +204,6 @@ void CMap::QueryDoodadDefHitTests(TSList<CMapBaseObjLink, TSGetExplicitLink<CMap
     }
 }
 
-// VERIFY: 50db1a05 manual
-// OFFSET: 0x007ADA80
 void CMap::VectorIntersectMapObjs(CMapChunk* chunk, const C3Vector& start, const C3Vector& end, float* t) {
     float invHeight = 1.0f / (start.z - end.z);
 
@@ -308,8 +298,6 @@ void CMap::VectorIntersectMapObjs(CMapChunk* chunk, const C3Vector& start, const
     }
 }
 
-// VERIFY: c6ec57f9 manual
-// OFFSET: 0x007ADE10
 bool CMap::QueryHeight(const C3Vector& position, float range, float* height) {
     if (range < 0.01f) {
         return false;

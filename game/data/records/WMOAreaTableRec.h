@@ -28,18 +28,18 @@ enum WMO_GROUP_ID : int32_t {
 // Member names from the 0.5.3 symbols where the column already existed there; columns added later keep inferred names.
 class WMOAreaTableRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_WMOID;
-    /* 0008 */ int32_t m_NameSetID;
-    /* 000C */ int32_t m_WMOGroupID;
-    /* 0010 */ int32_t m_SoundProviderPref;
-    /* 0014 */ int32_t m_SoundProviderPrefUnderwater;
-    /* 0018 */ int32_t m_ambienceID;
-    /* 001C */ int32_t m_ZoneMusic;
-    /* 0020 */ int32_t m_IntroSound;
-    /* 0024 */ int32_t m_Flags; // WMO_AREA_FLAGS
-    /* 0028 */ int32_t m_areaTableID;
-    /* 002C */ const char* m_AreaName_lang; // the current locale's string
+    int32_t m_ID;
+    int32_t m_WMOID;
+    int32_t m_NameSetID;
+    int32_t m_WMOGroupID;
+    int32_t m_SoundProviderPref;
+    int32_t m_SoundProviderPrefUnderwater;
+    int32_t m_ambienceID;
+    int32_t m_ZoneMusic;
+    int32_t m_IntroSound;
+    int32_t m_Flags; // WMO_AREA_FLAGS
+    int32_t m_areaTableID;
+    const char* m_AreaName_lang; // the current locale's string
 
     WMOAreaTableRec();
     ~WMOAreaTableRec();

@@ -12,12 +12,9 @@
 #include "engine/math/cmath.h"
 #include "engine/math/NTempest.h"
 
-// STATIC: 0x00B2D6F4
 static uint32_t s_planeAxes[3][2] = { { 1, 2 }, { 2, 0 }, { 0, 1 } };
 
 
-// VERIFY: 5f23c9f8 manual
-// OFFSET: 0x00982A40
 bool NTempest::HitBoundingBox(const float* origin, const float* dir, const float* minB, const float* maxB, float* t, float* coord) {
     bool inside = true;
     uint8_t quadrant[3];
@@ -83,8 +80,6 @@ bool NTempest::HitBoundingBox(const float* origin, const float* dir, const float
     return true;
 }
 
-// VERIFY: cd40cde7 manual
-// OFFSET: 0x00982C10
 bool NTempest::Intersect2dBoxSphere(const float* minB, const float* maxB, const float* center, float radius, SolidIntersect mode) {
     float r2 = radius * radius;
     float dmin;
@@ -170,8 +165,6 @@ bool NTempest::Intersect2dBoxSphere(const float* minB, const float* maxB, const 
     return false;
 }
 
-// VERIFY: 3ff8cd75 auto
-// OFFSET: 0x00982F30
 bool NTempest::Intersect(const C3Ray& ray, const CAaBox& box, float* t, C3Vector* hit) {
     float tStorage;
     C3Vector lp;
@@ -187,14 +180,10 @@ bool NTempest::Intersect(const C3Ray& ray, const CAaBox& box, float* t, C3Vector
     return HitBoundingBox(&ray.origin.x, &ray.dir.x, &box.b.x, &box.t.x, t, &hit->x);
 }
 
-// VERIFY: 6c4fc904 auto
-// OFFSET: 0x00982F80
 bool NTempest::Intersect2d(const CAaBox& box, const CAaSphere& sphere, SolidIntersect mode) {
     return Intersect2dBoxSphere(&box.b.x, &box.t.x, &sphere.c.x, sphere.r, mode);
 }
 
-// VERIFY: 8023e072 manual
-// OFFSET: 0x00982FB0
 bool NTempest::Intersect(const C3Ray& ray, const C4Plane& plane, float* t, C3Vector* hit, float tolerance) {
     float denom = ray.dir.y * plane.n.y + ray.dir.z * plane.n.z + plane.n.x * ray.dir.x;
 
@@ -234,8 +223,6 @@ bool NTempest::Intersect(const C3Ray& ray, const C4Plane& plane, float* t, C3Vec
     return true;
 }
 
-// VERIFY: 7ccd8e19 manual
-// OFFSET: 0x009830D0
 bool NTempest::Intersect(const C3Vector& point, const C3Vector* verts, uint32_t count, C3Vector::EAxis axis) {
     STORM_ASSERT(axis <= C3Vector::C3AXIS_Z);
 
@@ -263,8 +250,6 @@ bool NTempest::Intersect(const C3Vector& point, const C3Vector* verts, uint32_t 
     return inside;
 }
 
-// VERIFY: 855783c5 auto
-// OFFSET: 0x00983490
 bool NTempest::Intersect(const C3Ray& ray, const C3Vector* verts, const uint16_t* indices, float* t, C2Vector* uv, float tolerance) {
     float minBound = -tolerance;
     float maxBound = tolerance + 1.0f;
@@ -322,8 +307,6 @@ bool NTempest::Intersect(const C3Ray& ray, const C3Vector* verts, const uint16_t
     return true;
 }
 
-// VERIFY: 94d97d2a auto
-// OFFSET: 0x009836B0
 bool NTempest::Intersect(const C3Ray& ray, const C3Vector* verts, const uint32_t* indices, float* t, C2Vector* uv, float tolerance) {
     STORM_ASSERT(verts);
 

@@ -32,12 +32,12 @@ class LightRec;
 // 3.3.5 typeid name: g_areaLights is a TSGrowableArray<LightRef> of 4-byte
 // elements (member name inferred).
 struct LightRef {
-    /* 0000 */ const LightRec* m_rec;
+    const LightRec* m_rec;
 };
 
 struct DNKeyframe {
-    /* 0000 */ float m_time;
-    /* 0004 */ float m_value;
+    float m_time;
+    float m_value;
 };
 
 namespace DayNight {
@@ -48,32 +48,32 @@ struct CurrentLight {
     static const uint32_t NUM_WATER_COLORS = 4;
 
     struct SkyboxBlend {
-        /* 0000 */ uint32_t m_id;
-        /* 0004 */ float m_weight;
+        uint32_t m_id;
+        float m_weight;
     };
 
-    /* 0000 */ CImVector ambient;
-    /* 0004 */ CImVector diffuse;
-    /* 0008 */ CImVector ShadowOpacity;
-    /* 000C */ CImVector skyColors [NUM_SKY_COLORS];
-    /* 0024 */ CImVector sunCloudColors [NUM_SUN_CLOUD_COLORS];
-    /* 0038 */ CImVector waterColors [NUM_WATER_COLORS];
-    /* 0048 */ float FogEnd;
-    /* 004C */ float fogStartMul;
-    /* 0050 */ float fogRate;
-    /* 0054 */ float highlightSky;
-    /* 0058 */ float glow;
-    /* 005C */ float floatBand2;
-    /* 0060 */ float cloudDensity;
-    /* 0064 */ float floatBand4;
-    /* 0068 */ float floatBand5;
-    /* 006C */ float waterShallowAlpha;
-    /* 0070 */ float waterDeepAlpha;
-    /* 0074 */ float oceanShallowAlpha;
-    /* 0078 */ float oceanDeepAlpha;
-    /* 007C */ SkyboxBlend skyboxes [3];
-    /* 0094 */ uint32_t cloudTypeId;
-    /* 0098 */ float cloudWeight;
+    CImVector ambient;
+    CImVector diffuse;
+    CImVector ShadowOpacity;
+    CImVector skyColors [NUM_SKY_COLORS];
+    CImVector sunCloudColors [NUM_SUN_CLOUD_COLORS];
+    CImVector waterColors [NUM_WATER_COLORS];
+    float FogEnd;
+    float fogStartMul;
+    float fogRate;
+    float highlightSky;
+    float glow;
+    float floatBand2;
+    float cloudDensity;
+    float floatBand4;
+    float floatBand5;
+    float waterShallowAlpha;
+    float waterDeepAlpha;
+    float oceanShallowAlpha;
+    float oceanDeepAlpha;
+    SkyboxBlend skyboxes [3];
+    uint32_t cloudTypeId;
+    float cloudWeight;
 
     CurrentLight();
     CurrentLight& operator=(const CurrentLight& source);
@@ -82,10 +82,10 @@ struct CurrentLight {
 
 namespace DayNight {
 struct DNOverrideSky : public TSHashObject<DNOverrideSky, HASHKEY_STRI> {
-    /* 0018 */ CM2Model* m_model;
-    /* 001C */ uint32_t m_animLengthMs;
-    /* 0020 */ uint32_t m_lastTimeOfDay;
-    /* 0024 */ uint32_t m_flags; // LIGHT_SKYBOX_FLAGS
+    CM2Model* m_model;
+    uint32_t m_animLengthMs;
+    uint32_t m_lastTimeOfDay;
+    uint32_t m_flags; // LIGHT_SKYBOX_FLAGS
 
     DNOverrideSky();
 };
@@ -93,34 +93,34 @@ struct DNOverrideSky : public TSHashObject<DNOverrideSky, HASHKEY_STRI> {
 
 namespace DayNight {
 struct DNClouds {
-    /* 0000 */ float m_sharpness;
-    /* 0004 */ float m_densityOverride;
-    /* 0008 */ uint8_t m_density;
-    /* 0009 */ uint8_t m_lod;
-    /* 000A */ uint8_t m_fullUpdate;
-    /* 000B */ uint8_t m_texIndex;
-    /* 000C */ float m_animSpeed;
-    /* 0010 */ uint32_t m_rowsPerUpdate;
-    /* 0014 */ uint32_t m_row;
-    /* 0018 */ EGxTexFormat m_texFormat;
-    /* 001C */ uint32_t m_size;
-    /* 0020 */ uint32_t m_shift;
-    /* 0024 */ uint32_t m_mask;
-    /* 0028 */ uint32_t m_octaves;
-    /* 002C */ uint32_t m_enabled;
-    /* 0030 */ TSFixedArray<CImVector> m_texels;
-    /* 003C */ TSFixedArray<uint8_t> m_densities;
-    /* 0048 */ TSFixedArray<float> m_prevRow;
-    /* 0054 */ TSFixedArray<C3Vector> m_verts;
-    /* 0060 */ TSFixedArray<C2Vector> m_texCoords;
-    /* 006C */ TSFixedArray<CImVector> m_colors;
-    /* 0078 */ TSFixedArray<uint16_t> m_indices;
-    /* 0084 */ uint16_t m_nIndices;
-    /* 0086 */ uint16_t m_nVerts;
-    /* 0088 */ uint16_t m_animFrame;
-    /* 008A */ uint16_t unused_008A;
-    /* 008C */ float m_animTime;
-    /* 0090 */ HTEXTURE m_textures [2];
+    float m_sharpness;
+    float m_densityOverride;
+    uint8_t m_density;
+    uint8_t m_lod;
+    uint8_t m_fullUpdate;
+    uint8_t m_texIndex;
+    float m_animSpeed;
+    uint32_t m_rowsPerUpdate;
+    uint32_t m_row;
+    EGxTexFormat m_texFormat;
+    uint32_t m_size;
+    uint32_t m_shift;
+    uint32_t m_mask;
+    uint32_t m_octaves;
+    uint32_t m_enabled;
+    TSFixedArray<CImVector> m_texels;
+    TSFixedArray<uint8_t> m_densities;
+    TSFixedArray<float> m_prevRow;
+    TSFixedArray<C3Vector> m_verts;
+    TSFixedArray<C2Vector> m_texCoords;
+    TSFixedArray<CImVector> m_colors;
+    TSFixedArray<uint16_t> m_indices;
+    uint16_t m_nIndices;
+    uint16_t m_nVerts;
+    uint16_t m_animFrame;
+    uint16_t unused_008A;
+    float m_animTime;
+    HTEXTURE m_textures [2];
 
     static void __stdcall Collide(const C3Vector& origin, const C3Vector* dir, C3Vector* out);
     static void Update();
@@ -148,21 +148,21 @@ class GlareBase {
     public:
     static int32_t m_masterEnable;
 
-    /* 0004 */ CGxQuery* m_occlusionQuery;
-    /* 0008 */ uint32_t m_enable;
-    /* 000C */ C3Vector m_position;
-    /* 0018 */ CImVector m_color;
-    /* 001C */ HTEXTURE m_texture;
-    /* 0020 */ float m_baseScale;
-    /* 0024 */ float m_scale;
-    /* 0028 */ float m_fadeInRate;
-    /* 002C */ float m_fadeOutRate;
-    /* 0030 */ float m_fade;
-    /* 0034 */ float m_fadeTarget;
-    /* 0038 */ uint32_t m_skipOcclusionOnce;
-    /* 003C */ float unused_003C[8];
-    /* 005C */ uint32_t unused_005C[4];
-    /* 006C */ uint32_t m_occlusionPixels;
+    CGxQuery* m_occlusionQuery;
+    uint32_t m_enable;
+    C3Vector m_position;
+    CImVector m_color;
+    HTEXTURE m_texture;
+    float m_baseScale;
+    float m_scale;
+    float m_fadeInRate;
+    float m_fadeOutRate;
+    float m_fade;
+    float m_fadeTarget;
+    uint32_t m_skipOcclusionOnce;
+    float unused_003C[8];
+    uint32_t unused_005C[4];
+    uint32_t m_occlusionPixels;
 
     virtual void Update(float deltaSec) = 0;
     virtual void Render() = 0;
@@ -170,12 +170,12 @@ class GlareBase {
 };
 
 struct DNGlare : public GlareBase {
-    /* 0070 */ DNKeyframe m_alphaCurve [4];
-    /* 0090 */ CRange m_scaleRange;
-    /* 0098 */ float m_minDot;
-    /* 009C */ CRange m_alphaRange;
-    /* 00A4 */ float m_screenGlow;
-    /* 00A8 */ DayNight::DNPlanet* m_planet;
+    DNKeyframe m_alphaCurve [4];
+    CRange m_scaleRange;
+    float m_minDot;
+    CRange m_alphaRange;
+    float m_screenGlow;
+    DayNight::DNPlanet* m_planet;
 
     virtual void Update(float deltaSec) override;
     virtual void Render() override;
@@ -206,12 +206,12 @@ void Billboard(C44Matrix& matrix, const C3Vector& direction);
 namespace DayNight {
 class DNPlanet {
     public:
-    /* 0000 */ C3Vector m_pos;
-    /* 000C */ CImVector m_color;
-    /* 0010 */ HTEXTURE m_texid;
-    /* 0014 */ float m_scale;
-    /* 0018 */ float m_baseScale;
-    /* 001C */ float m_period;
+    C3Vector m_pos;
+    CImVector m_color;
+    HTEXTURE m_texid;
+    float m_scale;
+    float m_baseScale;
+    float m_period;
 
     void Destroy();
     void GenGeometry(C3Vector* verts, C2Vector* texCoords, CImVector* colors, uint16_t* indices, uint32_t* vertCount, uint32_t* indexCount);
@@ -223,25 +223,25 @@ class DNPlanet {
 
 namespace DayNight {
 struct DNPlanets {
-    /* 0000 */ DayNight::DNPlanet m_sun;
-    /* 0020 */ DayNight::DNPlanet m_moon;
-    /* 0040 */ DayNight::DNPlanet m_moon2;
-    /* 0060 */ uint32_t unused_0060;
-    /* 0064 */ uint32_t unused_0064;
-    /* 0068 */ uint32_t unused_0068;
-    /* 006C */ uint32_t unused_006C;
+    DayNight::DNPlanet m_sun;
+    DayNight::DNPlanet m_moon;
+    DayNight::DNPlanet m_moon2;
+    uint32_t unused_0060;
+    uint32_t unused_0064;
+    uint32_t unused_0068;
+    uint32_t unused_006C;
 };
 }
 
 namespace DayNight {
 struct DNSky {
-    /* 0000 */ TSFixedArray<C3Vector> m_geoVerts;
-    /* 000C */ TSFixedArray<CImVector> m_clrVerts;
-    /* 0018 */ TSFixedArray<uint16_t> m_indices;
-    /* 0024 */ uint32_t m_sphThetaTess;
-    /* 0028 */ uint16_t m_nVerts;
-    /* 002A */ uint16_t m_nIndices;
-    /* 002C */ float m_sphRadius;
+    TSFixedArray<C3Vector> m_geoVerts;
+    TSFixedArray<CImVector> m_clrVerts;
+    TSFixedArray<uint16_t> m_indices;
+    uint32_t m_sphThetaTess;
+    uint16_t m_nVerts;
+    uint16_t m_nIndices;
+    float m_sphRadius;
 
     void Render();
     void GenSphere(float sphRadius);
@@ -252,11 +252,11 @@ struct DNSky {
 namespace DayNight {
 class DNStars {
     public:
-    /* 0000 */ CM2Scene* m_scene;
-    /* 0004 */ CM2Model* m_model;
-    /* 0008 */ CImVector m_color;
-    /* 000C */ C3Vector m_position;
-    /* 0018 */ uint32_t m_lastTimeMs;
+    CM2Scene* m_scene;
+    CM2Model* m_model;
+    CImVector m_color;
+    C3Vector m_position;
+    uint32_t m_lastTimeMs;
 
     void Destroy();
     void Initialize();
@@ -329,23 +329,23 @@ struct SMOFog {
     };
 
     struct Fog {
-        /* 0000 */ float end;
-        /* 0004 */ float startScalar;
-        /* 0008 */ CImVector color;
+        float end;
+        float startScalar;
+        CImVector color;
     };
 
     class Fogs {
         public:
-        /* 0000 */ Fog fog[NUM_FOGS];
+        Fog fog[NUM_FOGS];
 
         void Blend(const Fogs& fogs, float t);
     };
 
-    /* 0000 */ uint32_t flags;
-    /* 0004 */ C3Vector pos;
-    /* 0010 */ float start;
-    /* 0014 */ float end;
-    /* 0018 */ Fogs fogs;
+    uint32_t flags;
+    C3Vector pos;
+    float start;
+    float end;
+    Fogs fogs;
 };
 
 namespace DayNight {
@@ -359,12 +359,12 @@ struct AreaLightOverride {
         FADE_OUT = 2,
     };
 
-    /* 0000 */ uint32_t m_id;
-    /* 0004 */ LightRec* m_light;
-    /* 0008 */ float m_fade;
-    /* 000C */ STATE m_state;
-    /* 0010 */ uint32_t m_lastTime;
-    /* 0014 */ uint32_t m_duration;
+    uint32_t m_id;
+    LightRec* m_light;
+    float m_fade;
+    STATE m_state;
+    uint32_t m_lastTime;
+    uint32_t m_duration;
 };
 
 class LightQE {
@@ -373,8 +373,8 @@ class LightQE {
 
     static bool HasHigherPriority(const LightQE& a, const LightQE& b);
 
-    /* 0000 */ float dist;
-    /* 0004 */ LightRef* subscript;
+    float dist;
+    LightRef* subscript;
 };
 
 class LightQueue : public CPriorityQ<LightQE, LightQE> {
@@ -410,7 +410,6 @@ extern TSHashTable<DNOverrideSky, HASHKEY_STRI> g_overrideSky;
 }
 
 namespace DayNight {
-// INLINED
 inline CImVector InterpColor(const CImVector& a, const CImVector& b, float t) {
     CImVector color = a;
     uint8_t fraction = CMath::ftol_round_0_255_(t * 255.0f);

@@ -7,8 +7,6 @@ TransportRotationRec::TransportRotationRec() {
 TransportRotationRec::~TransportRotationRec() {
 }
 
-// VERIFY: 42085d5b auto
-// OFFSET: 0x008BA720
 const char* TransportRotationRec::GetFilename() {
     return "DBFilesClient\\TransportRotation.dbc";
 }

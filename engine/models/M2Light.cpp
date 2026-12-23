@@ -10,18 +10,13 @@
 #include "engine/math/C44Matrix.h"
 #include "engine/math/CImVector.h"
 
-// STATIC: 0x00AF59D4
 static float s_lightGridScale = 0.05f;
 
-// VERIFY: 45311b80 auto
-// OFFSET: 0x008348D0
 void CM2Light::Initialize(CM2Scene* scene) {
     this->m_scene = scene;
     this->m_stamp = scene ? scene->m_frameStamp - 1 : 0;
 }
 
-// VERIFY: c00e67e1 manual
-// OFFSET: 0x00834900
 void CM2Lighting::Initialize(CM2Scene* scene, const CAaSphere& sphere) {
     memset(this, 0, sizeof(*this));
     this->m_scene = scene;
@@ -29,8 +24,6 @@ void CM2Lighting::Initialize(CM2Scene* scene, const CAaSphere& sphere) {
     this->m_sphere4 = sphere;
 }
 
-// VERIFY: 5a29d87b auto
-// OFFSET: 0x00834940
 void CM2Lighting::SetFog(const C3Vector& color, float start, float end) {
     this->m_fogStart = start;
     this->m_fogEnd = end;
@@ -39,8 +32,6 @@ void CM2Lighting::SetFog(const C3Vector& color, float start, float end) {
     this->m_fogColor = color;
 }
 
-// VERIFY: 23d655f9 auto
-// OFFSET: 0x00834990
 void CM2Lighting::SetFog(const C3Vector& color, float start, float end, float density) {
     this->m_fogStart = start;
     this->m_fogEnd = end;
@@ -49,8 +40,6 @@ void CM2Lighting::SetFog(const C3Vector& color, float start, float end, float de
     this->m_fogColor = color;
 }
 
-// VERIFY: 90fc1f85 auto
-// OFFSET: 0x008349E0
 int32_t CM2Lighting::GetPointLight(uint32_t index, C3Vector& pos, C3Vector& color, C3Vector& attenuation) {
     if (index >= this->m_lightCount) {
         return 0;
@@ -66,8 +55,6 @@ int32_t CM2Lighting::GetPointLight(uint32_t index, C3Vector& pos, C3Vector& colo
     return 1;
 }
 
-// VERIFY: a0e7de7f auto
-// OFFSET: 0x00834A40
 CM2Light::CM2Light() {
     this->m_scene = nullptr;
     this->m_stamp = 0;
@@ -80,13 +67,10 @@ CM2Light::CM2Light() {
     this->m_lightNext = nullptr;
 }
 
-// INLINED
 CM2Light::~CM2Light() {
     this->Unlink();
 }
 
-// VERIFY: 42088760 manual
-// OFFSET: 0x00834AB0
 void CM2Light::Unlink() {
     if (this->m_lightPrev) {
         *this->m_lightPrev = this->m_lightNext;
@@ -100,15 +84,11 @@ void CM2Light::Unlink() {
     this->m_lightPrev = nullptr;
 }
 
-// VERIFY: cc997e91 manual
-// OFFSET: 0x00834AE0
 void CM2Light::SetDirection(const C3Vector& dir) {
     this->m_dir = dir;
     this->m_dir.NormalizeSafe();
 }
 
-// VERIFY: 4eab0c16 manual
-// OFFSET: 0x00834B50
 void CM2Light::GxLightSet(uint32_t index) {
     CGxLight light;
     light.m_flags = (light.m_flags & ~CGxLight::FLAGS::F_ENABLED) | (this->m_visible & CGxLight::FLAGS::F_ENABLED);
@@ -134,8 +114,6 @@ void CM2Light::GxLightSet(uint32_t index) {
     g_theGxDevicePtr->LightEnable(index, 1);
 }
 
-// VERIFY: a73679ed manual
-// OFFSET: 0x00834C70
 void CM2Light::Link() {
     STORM_ASSERT(!m_lightPrev && !m_lightNext);
 
@@ -177,14 +155,10 @@ void CM2Light::Link() {
     }
 }
 
-// VERIFY: bb2e385b manual
-// OFFSET: 0x00834D90
 void CM2Lighting::AddAmbient(const C3Vector& color) {
     this->m_sunAmbient += color;
 }
 
-// VERIFY: b0a37a1c manual
-// OFFSET: 0x00834DC0
 void CM2Lighting::AddDiffuse(const C3Vector& color, const C3Vector& dir) {
     C3Vector viewDir = dir;
 
@@ -217,8 +191,6 @@ void CM2Lighting::AddDiffuse(const C3Vector& color, const C3Vector& dir) {
     this->m_sunDiffuse = color;
 }
 
-// VERIFY: 7d1db3b8 manual
-// OFFSET: 0x00834F60
 void CM2Lighting::AddLight(CM2Light* light) {
     if (!light->m_visible) {
         return;
@@ -260,8 +232,6 @@ void CM2Lighting::AddLight(CM2Light* light) {
     }
 }
 
-// VERIFY: 58f9ffa3 manual
-// OFFSET: 0x008350A0
 void CM2Lighting::CameraSpace() {
     if (this->m_flags & CM2Lighting::CAMERA_SPACE_READY) {
         return;
@@ -292,8 +262,6 @@ void CM2Lighting::CameraSpace() {
     this->m_flags |= CM2Lighting::CAMERA_SPACE_READY;
 }
 
-// VERIFY: 0203843d manual
-// OFFSET: 0x00835280
 void CM2Lighting::SetupSunlight() {
     if (this->m_flags & CM2Lighting::SUNLIGHT_READY) {
         return;
@@ -317,8 +285,6 @@ void CM2Lighting::SetupSunlight() {
     this->m_flags |= CM2Lighting::SUNLIGHT_READY;
 }
 
-// VERIFY: 52fc9b8b manual
-// OFFSET: 0x008353D0
 void CM2Lighting::SetupGxLights(const C3Vector* origin) {
     CGxLight light;
     light.m_flags |= CGxLight::FLAGS::F_ENABLED;
@@ -364,8 +330,6 @@ void CM2Lighting::SetupGxLights(const C3Vector* origin) {
     }
 }
 
-// VERIFY: c72eeeeb auto
-// OFFSET: 0x008355D0
 int32_t CM2Lighting::GetSunLight(C3Vector& dir, C3Vector& ambient, C3Vector& diffuse, C3Vector& specular) {
     this->SetupSunlight();
 
@@ -377,8 +341,6 @@ int32_t CM2Lighting::GetSunLight(C3Vector& dir, C3Vector& ambient, C3Vector& dif
     return 1;
 }
 
-// VERIFY: 0a2d28ed manual
-// OFFSET: 0x00835640
 void CM2Light::SetLightType(M2LIGHTTYPE type) {
     if (this->m_type == type) {
         return;
@@ -392,8 +354,6 @@ void CM2Light::SetLightType(M2LIGHTTYPE type) {
     }
 }
 
-// VERIFY: 1b918590 manual
-// OFFSET: 0x00835690
 void CM2Light::SetPosition(const C3Vector& pos) {
     this->m_pos = pos;
 
@@ -403,8 +363,6 @@ void CM2Light::SetPosition(const C3Vector& pos) {
     }
 }
 
-// VERIFY: 33e205ca auto
-// OFFSET: 0x008356F0
 void CM2Light::SetVisible(BOOL visible) {
     if (!this->m_visible == !visible) {
         return;
@@ -423,8 +381,6 @@ void CM2Light::SetVisible(BOOL visible) {
     }
 }
 
-// VERIFY: 530853de manual
-// OFFSET: 0x00835750
 void CM2Lighting::SetupGxFog() {
     if (fabs(this->m_fogScale) < 0.00000023841858f) {
         GxRsSet(GxRs_Fog, 0);

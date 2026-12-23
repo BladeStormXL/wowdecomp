@@ -40,8 +40,8 @@ class CGTabardModelFrame : public CGCharacterModelBase {
     static int32_t s_objectType;
     static const char* s_objectTypeName;
 
-    /* 0380 */ int32_t m_variations [5];
-    /* 0394 */ uint32_t unused_0394;
+    int32_t m_variations [5];
+    uint32_t unused_0394;
 
     void ApplyGuildColorFromPlayer();
 

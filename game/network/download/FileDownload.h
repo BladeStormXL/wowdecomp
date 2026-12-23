@@ -36,13 +36,13 @@ enum DOWNLOAD_FAILURE_REASON : int32_t {
 
 class FileDownload {
     public:
-    /* 0004 */ char m_fileName[260];
-    /* 0108 */ bool m_partial;
-    /* 010C */ FILE_DOWNLOAD_STATUS m_status;
-    /* 0110 */ DOWNLOAD_FAILURE_REASON m_reason;
-    /* 0114 */ bool m_accepted;
-    /* 0118 */ uint32_t m_bytesSinceSave;
-    /* 011C */ uint32_t m_reasonData;
+    char m_fileName[260];
+    bool m_partial;
+    FILE_DOWNLOAD_STATUS m_status;
+    DOWNLOAD_FAILURE_REASON m_reason;
+    bool m_accepted;
+    uint32_t m_bytesSinceSave;
+    uint32_t m_reasonData;
 
     virtual ~FileDownload();
     virtual bool Initialize(const char* fileName, const uint8_t* md5, uint64_t size, uint64_t& offset) = 0;
@@ -61,18 +61,18 @@ class FileDownload {
 class GruntFileDownload : public FileDownload {
     public:
     struct Header {
-        /* 0000 */ uint32_t m_magic;
-        /* 0004 */ uint32_t m_version;
-        /* 0008 */ uint8_t m_md5[16];
-        /* 0018 */ uint64_t m_received;
-        /* 0020 */ uint64_t m_size;
+        uint32_t m_magic;
+        uint32_t m_version;
+        uint8_t m_md5[16];
+        uint64_t m_received;
+        uint64_t m_size;
     };
 
     static void STORMAPI CalculateMD5(Storm::IOUnit* unit, uint64_t offset, uint64_t size, uint8_t* digest);
 
-    /* 0120 */ Storm::IOUnit* m_unit;
-    /* 0124 */ uint32_t unused_0124;
-    /* 0128 */ Header m_header;
+    Storm::IOUnit* m_unit;
+    uint32_t unused_0124;
+    Header m_header;
 
     ~GruntFileDownload() override;
     bool Initialize(const char* fileName, const uint8_t* md5, uint64_t size, uint64_t& offset) override;
@@ -97,8 +97,8 @@ class GruntFileDownload : public FileDownload {
 
 class BattlenetFileDownload : public FileDownload {
     public:
-    /* 0120 */ int32_t m_numDownloads;
-    /* 0124 */ TSGrowableArray<HttpDownload*> m_downloads;
+    int32_t m_numDownloads;
+    TSGrowableArray<HttpDownload*> m_downloads;
 
     ~BattlenetFileDownload() override;
     bool Initialize(const char* fileName, const uint8_t* md5, uint64_t size, uint64_t& offset) override;

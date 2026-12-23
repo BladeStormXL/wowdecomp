@@ -9,8 +9,8 @@ class SFileImpl;
 
 class BankBagSlotPricesRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_Cost;
+    int32_t m_ID;
+    int32_t m_Cost;
 
     BankBagSlotPricesRec();
     ~BankBagSlotPricesRec();

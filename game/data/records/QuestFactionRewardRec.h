@@ -12,8 +12,8 @@ constexpr int32_t NUM_QUEST_FACTION_REWARD_DIFFICULTIES = 10;
 
 class QuestFactionRewardRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_difficulty [NUM_QUEST_FACTION_REWARD_DIFFICULTIES];
+    int32_t m_id;
+    int32_t m_difficulty [NUM_QUEST_FACTION_REWARD_DIFFICULTIES];
 
     QuestFactionRewardRec();
     ~QuestFactionRewardRec();

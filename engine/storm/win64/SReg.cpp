@@ -5,7 +5,6 @@
 #include "engine/storm/SOption.h"
 #include "engine/storm/storm.h"
 
-// INLINED: [0x007704BE->0x007704E7, 0x00770595->0x007705BE]
 int32_t STORMAPI SRegGetBaseKey(uint32_t flags, char* buffer, uint32_t bufferchars) {
     if (flags & SREG_BATTLE_NET) {
         SStrCopy(buffer, "Software\\Battle.net\\", bufferchars);
@@ -16,7 +15,6 @@ int32_t STORMAPI SRegGetBaseKey(uint32_t flags, char* buffer, uint32_t buffercha
     return 1;
 }
 
-// INLINED: [0x007704A0->0x007704FC, 0x00770589->0x007705D4]
 static void BuildFullKeyName(const char* keyname, uint32_t flags, char* buffer, uint32_t bufferchars) {
     *buffer = 0;
 
@@ -27,7 +25,6 @@ static void BuildFullKeyName(const char* keyname, uint32_t flags, char* buffer, 
     SStrPack(buffer, keyname, bufferchars);
 }
 
-// OFFSET: 0x007703A0
 static LSTATUS ILoadValue(HKEY parentkey, const char* subkeyname, const char* valuename, DWORD* datatype, void* buffer, DWORD bytes, DWORD* bytesread) {
     HKEY key;
 
@@ -62,7 +59,6 @@ static LSTATUS ILoadValue(HKEY parentkey, const char* subkeyname, const char* va
     return result;
 }
 
-// OFFSET: 0x00770490
 static int32_t InternalLoadEntry(const char* keyname, const char* valuename, uint32_t flags, DWORD* datatype, void* buffer, DWORD bytes, DWORD* bytesread) {
     *bytesread = 0;
     *datatype = REG_DWORD;
@@ -92,7 +88,6 @@ static int32_t InternalLoadEntry(const char* keyname, const char* valuename, uin
     return 0;
 }
 
-// OFFSET: 0x00770580
 static int32_t InternalSaveEntry(const char* keyname, const char* valuename, uint32_t flags, DWORD datatype, const void* buffer, DWORD bytes) {
     char fullkeyname[MAX_PATH];
     BuildFullKeyName(keyname, flags, fullkeyname, MAX_PATH);
@@ -137,7 +132,6 @@ static int32_t InternalSaveEntry(const char* keyname, const char* valuename, uin
     return 0;
 }
 
-// OFFSET: 0x00770720
 int32_t STORMAPI SRegLoadString(const char* keyname, const char* valuename, uint32_t flags, char* buffer, uint32_t buffersize) {
     if (!keyname || !*keyname || !valuename || !*valuename || !buffer || !buffersize) {
         SErrSetLastError(ERROR_INVALID_PARAMETER);
@@ -185,7 +179,6 @@ int32_t STORMAPI SRegLoadString(const char* keyname, const char* valuename, uint
     return 1;
 }
 
-// OFFSET: 0x00770840
 int32_t STORMAPI SRegLoadValue(const char* keyname, const char* valuename, uint32_t flags, uint32_t* value) {
     if (!keyname || !*keyname || !valuename || !*valuename || !value) {
         SErrSetLastError(ERROR_INVALID_PARAMETER);
@@ -213,7 +206,6 @@ int32_t STORMAPI SRegLoadValue(const char* keyname, const char* valuename, uint3
     return 1;
 }
 
-// OFFSET: 0x007708F0
 int32_t STORMAPI SRegSaveString(const char* keyname, const char* valuename, uint32_t flags, const char* string) {
     if (!keyname || !*keyname || !valuename || !*valuename || !string) {
         SErrSetLastError(ERROR_INVALID_PARAMETER);
@@ -236,7 +228,6 @@ int32_t STORMAPI SRegSaveString(const char* keyname, const char* valuename, uint
     return InternalSaveEntry(keyname, valuename, flags, REG_SZ, data, bytes);
 }
 
-// OFFSET: 0x007709A0
 int32_t STORMAPI SRegSaveValue(const char* keyname, const char* valuename, uint32_t flags, uint32_t value) {
     if (!keyname || !*keyname || !valuename || !*valuename) {
         SErrSetLastError(ERROR_INVALID_PARAMETER);

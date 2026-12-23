@@ -11,7 +11,7 @@
 class CGContainer_C : public CGItem_C, public CGContainer {
     public:
     static void Initialize();
-    /* 0760 */ CGBag_C m_bag;
+    CGBag_C m_bag;
 
     ~CGContainer_C() override;
     const CGBag_C* GetBag() const override;

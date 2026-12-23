@@ -52,170 +52,116 @@ static const float VALUE_SCALE = 1.25f;
 static const float SATURATION_SCALE = 0.33f;
 static const float DEFAULT_FOG_SCALER = 0.5f;
 
-// STATIC: 0x00AF4C20
 static C2Vector s_starFadeTable[4] = { C2Vector(0.125f, 1.0f), C2Vector(0.1875f, 0.0f), C2Vector(0.9375f, 0.0f), C2Vector(1.0f, 1.0f) };
 
-// STATIC: 0x00AF4C80
 static C2Vector s_curveTable0[4] = { C2Vector(0.25f, 1.0f), C2Vector(0.29166666f, 0.0f), C2Vector(0.85416663f, 0.0f), C2Vector(0.89583331f, 1.0f) };
 
-// STATIC: 0x00AF4CA0
 static C2Vector s_curveTable1[2] = { C2Vector(0.083333336f, 0.25f), C2Vector(0.5f, 1.0f) };
 
-// STATIC: 0x00D38180
 int32_t DayNight::GlareBase::m_masterEnable;
 
-// STATIC: 0x00D38184
 int32_t DayNight::s_lightFlags;
 
-// STATIC: 0x00D38A88
 float DayNight::s_glowBlend;
 
-// STATIC: 0x00D38A8C
 static float s_eclipseAmount;
 
-// STATIC: 0x00D38AC4
 int32_t DayNight::s_mapId;
 
-// STATIC: 0x00D38AC8
 static CVar* s_cvSkyCloudLOD;
 
-// STATIC: 0x00D38ADC
 int32_t DayNight::g_forceFullUpdate;
 
-// STATIC: 0x00D38AE4
 DayNight::DNStars DayNight::g_stars;
 
-// STATIC: 0x00D38D44
 static CImVector s_glowColor;
 
-// STATIC: 0x00D38D4C
 DayNight::DNSky DayNight::g_sky;
 
-// STATIC: 0x00D38D90
 DayNight::DNClouds DayNight::g_clouds;
 
-// STATIC: 0x00D38E28
 DayNight::DNPlanets DayNight::g_planets;
 
-// STATIC: 0x00D38EA8
 DayNight::DNSunGlare DayNight::g_sunGlare;
 
-// STATIC: 0x00D38F58
 DayNight::DNMoonGlare DayNight::g_moonGlare;
 
-// STATIC: 0x00AF4A68
 static int32_t s_useZoneLights = 1;
 
-// STATIC: 0x00AF4A6C
 static int32_t s_useAreaLights = 1;
 
-// STATIC: 0x00AF4DA8
 static float s_lightMergeDistance = 1.0f / 3.0f;
 
-// STATIC: 0x00D38AD4
 static CM2Scene* s_skyScene;
 
-// STATIC: 0x00D38AD8
 static uint32_t s_skySceneTimeMs;
 
-// STATIC: 0x00D38AE0
 int32_t DayNight::LightQE::s_localSort;
 
-// STATIC: 0x00D38D1C
 TSHashTable<DayNight::DNOverrideSky, HASHKEY_STRI> DayNight::g_overrideSky;
 
-// STATIC: 0x00D38D7C
 static CDataAllocator s_lightAllocator(sizeof(LightRec), 16);
 
-// STATIC: 0x00D39004
 TSGrowableArray<LightRef> DayNight::g_areaLights;
 
-// STATIC: 0x00D39014
 static TSGrowableArray<DayNight::AreaLightOverride> s_areaLightOverrides;
 
-// STATIC: 0x00D38A90
 static float s_glowDuration;
 
-// STATIC: 0x00D38A98
 static float s_glowEndTime;
 
-// STATIC: 0x00D38AA0
 static float s_glowStartTime;
 
-// STATIC: 0x00D38AA8
 static float s_overrideFogRate;
 
-// STATIC: 0x00D38AAC
 static float s_overrideFogStart;
 
-// STATIC: 0x00D38AB0
 static float s_overrideFogEnd;
 
-// STATIC: 0x00D38AB4
 static int32_t s_savedShowSky;
 
-// STATIC: 0x00D38AB8
 static float s_savedFogRate;
 
-// STATIC: 0x00D38ABC
 static float s_savedFogStartMul;
 
-// STATIC: 0x00D38AC0
 static float s_savedFogEnd;
 
-// STATIC: 0x00D38ACC
 static int32_t s_fogMode;
 
-// STATIC: 0x00D38AD0
 static int32_t s_fogOverride;
 
-// STATIC: 0x00D38D14
 static CImVector s_savedSkyFog;
 
-// STATIC: 0x00D38D18
 static CImVector s_overrideFogColor;
 
-// STATIC: 0x00D38B00
 DayNight::DNInfo DayNight::g_dnInfo;
 
-// STATIC: 0x00AF4B7C
 static C2Vector s_highlightCurve[6] = { C2Vector(0.125f, 0.0f), C2Vector(0.27083334f, 1.0f), C2Vector(0.29166669f, 0.0f), C2Vector(0.85416663f, 0.0f), C2Vector(0.89583331f, 1.0f), C2Vector(0.99930555f, 0.0f) };
 
-// STATIC: 0x00AF4BAC
 static C2Vector s_skyFaceCurve[6] = { C2Vector(0.125f, 1.0f), C2Vector(0.375f, 0.0f), C2Vector(0.5f, -0.5f), C2Vector(0.625f, -0.7f), C2Vector(0.75f, -0.5f), C2Vector(0.875f, 0.0f) };
 
 enum SKY_CONSTANTS : int32_t {
     SKY_NUMBANDS = 7,
 };
 
-// STATIC: 0x00A41A90
 static const float s_skyThetaTable[SKY_NUMBANDS] = { 0.0f, 0.17f, 0.2f, 0.23f, 0.24f, 0.25f, 1.0f };
 
-// STATIC: 0x00AF4DAC
 static const uint16_t s_planetIndices[4] = { 0, 1, 2, 3 };
 
-// STATIC: 0x00AF4DB4
 static const uint16_t s_planetFadeIndices[6] = { 0, 1, 4, 5, 2, 3 };
 
-// STATIC: 0x00ADEEF0
 float s_skyMinZ = 0.9990234375f;
 
-// STATIC: 0x00ADEEF4
 float s_skyMaxZ = 1.0f;
 
-// STATIC: 0x00AF4DC0
 static float s_glarePower = 10.0f;
 
-// STATIC: 0x00D38188
 static float s_cloudFade[256];
 
-// STATIC: 0x00D38588
 static uint8_t s_cloudSharpness[256];
 
-// STATIC: 0x00D38688
 static float s_cloudNoise[256];
 
-// STATIC: 0x00AF4A70
 static const uint8_t s_cloudPerm[256] = {
     225, 155, 210, 108, 175, 199, 221, 144, 203, 116, 70, 213, 69, 158, 33, 252,
     5, 82, 173, 133, 222, 139, 174, 27, 9, 71, 90, 246, 75, 130, 91, 191,
@@ -235,54 +181,38 @@ static const uint8_t s_cloudPerm[256] = {
     137, 214, 145, 93, 92, 100, 245, 0, 216, 186, 60, 83, 105, 97, 204, 52
 };
 
-// STATIC: 0x00AF4DC4
 static const uint16_t s_cloudOctaveFreq[5][5] = { { 16, 32, 64, 128, 256 }, { 8, 16, 32, 64, 128 }, { 4, 8, 16, 32, 64 }, { 2, 4, 8, 16, 32 }, { 1, 2, 4, 8, 16 } };
 
-// STATIC: 0x00A41AAC
 static const uint32_t s_cloudLodSize[5] = { 128, 256, 512, 1024, 2048 };
 
-// STATIC: 0x00A41AC0
 static const uint32_t s_cloudLodShift[5] = { 7, 8, 9, 10, 11 };
 
-// STATIC: 0x00A41AD4
 static const float s_cloudThetaTable[12] = { 0.0f, 0.025f, 0.05f, 0.075f, 0.1f, 0.125f, 0.15f, 0.175f, 0.205f, 0.23f, 0.245f, 0.25f };
 
-// STATIC: 0x00A41B04
 static const uint8_t s_cloudAlphaTable[12] = { 255, 255, 255, 255, 255, 255, 255, 255, 255, 128, 0, 0 };
 
-// STATIC: 0x00AF4BE0
 static C2Vector s_cloudLightCurve[8] = { C2Vector(0.16666667f, 1.0f), C2Vector(0.19444445f, 1.0f), C2Vector(0.2013889f, 1.0f), C2Vector(0.22916667f, 1.0f), C2Vector(0.89583331f, 1.0f), C2Vector(0.9236111f, 1.0f), C2Vector(0.88888890f, 1.0f), C2Vector(0.91666669f, 1.0f) };
 
-// VERIFY: bd10d666 manual
-// OFFSET: 0x007EB160
 static C3Vector GetLightPosition(const LightRef* light) {
     return C3Vector(light->m_rec->m_gameCoords[0], light->m_rec->m_gameCoords[1], light->m_rec->m_gameCoords[2]);
 }
 
-// VERIFY: 28940a59 auto
-// OFFSET: 0x007EB180
 const LightParamsRec* DayNight::GetLightParams(const LightRec* light, int32_t param) {
     return g_lightParamsDB.GetRecord(light->m_lightParamsID[param]);
 }
 
-// VERIFY: b70039a6 auto
-// OFFSET: 0x007EBF30
 CImVector DayNight::LoadLightIntBand(int32_t time, const LightParamsRec* params, int32_t band) {
     LightIntBandRec rec;
     g_lightIntBandDB.GetRecord(band + 18 * params->m_id - 17, &rec);
     return InterpolateIntBand(rec, time);
 }
 
-// VERIFY: 731bfb93 auto
-// OFFSET: 0x007EBF90
 float DayNight::CalcIndividualColorFromDBRec(int32_t time, const LightParamsRec* params, int32_t band) {
     LightFloatBandRec rec;
     g_lightFloatBandDB.GetRecord(band + 6 * params->m_id - 5, &rec);
     return DayNight::InterpFloatBand(&rec, time, band);
 }
 
-// VERIFY: bab367f3 auto
-// OFFSET: 0x007EBFF0
 void DayNight::LoadLightingBands(int32_t time, CurrentLight* light, const LightParamsRec* params) {
     light->diffuse = DayNight::LoadLightIntBand(time, params, 0);
     light->ambient = DayNight::LoadLightIntBand(time, params, 1);
@@ -328,8 +258,6 @@ void DayNight::LoadLightingBands(int32_t time, CurrentLight* light, const LightP
     light->cloudWeight = 1.0f;
 }
 
-// VERIFY: dc45f41c manual
-// OFFSET: 0x007EC220
 void DayNight::BlendColors(CurrentLight* dst, const CurrentLight* src, float t) {
     if (t < 0.0f) {
         t = 0.0f;
@@ -363,8 +291,6 @@ void DayNight::BlendColors(CurrentLight* dst, const CurrentLight* src, float t) 
     dst->oceanDeepAlpha = t * (src->oceanDeepAlpha - dst->oceanDeepAlpha) + dst->oceanDeepAlpha;
 }
 
-// VERIFY: 14c1a79f manual
-// OFFSET: 0x007ECB30
 void DayNight::LightLoad(TSGrowableArray<LightRef>& lights, int32_t mapId) {
     uint32_t count = 1;
 
@@ -400,16 +326,12 @@ void DayNight::LightLoad(TSGrowableArray<LightRef>& lights, int32_t mapId) {
     }
 }
 
-// VERIFY: c96361d7 auto
-// OFFSET: 0x007ECC90
 void DayNight::SetFogMode(int32_t mode) {
     if (mode < 2) {
         s_fogMode = mode;
     }
 }
 
-// VERIFY: f887589a auto
-// OFFSET: 0x007ECCB0
 void DayNight::DNInfo::ClearZoneLights() {
     for (int32_t i = 0; i < 5; i++) {
         this->nearLightBlend[i] = 0.0f;
@@ -419,8 +341,6 @@ void DayNight::DNInfo::ClearZoneLights() {
     this->nearLightCount = 0;
 }
 
-// VERIFY: 8e2d6417 manual
-// OFFSET: 0x007ECD00
 float DayNight::CalcFogRate(float fogStart, float fogEnd) {
     static float s_rateRange = 7.0f - 1.5f;
 
@@ -440,8 +360,6 @@ float DayNight::CalcFogRate(float fogStart, float fogEnd) {
     return 1.5f;
 }
 
-// VERIFY: 71473e14 auto
-// OFFSET: 0x007ECD80
 void DayNight::CalcColors(int32_t time, CurrentLight* light, const LightParamsRec* params) {
     DayNight::LoadLightingBands(time, light, params);
 
@@ -461,8 +379,6 @@ void DayNight::CalcColors(int32_t time, CurrentLight* light, const LightParamsRe
     }
 }
 
-// VERIFY: a958f705 auto
-// OFFSET: 0x007ECE10
 void DayNight::DNClouds::Callback_GxTex(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t face, uint32_t level, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     if (command == GxTex_Latch && !level) {
         texelStrideInBytes = 4 * width;
@@ -470,8 +386,6 @@ void DayNight::DNClouds::Callback_GxTex(EGxTexCommand command, uint32_t width, u
     }
 }
 
-// VERIFY: 59b153f5 auto
-// OFFSET: 0x007ECE40
 static int32_t SkySunGlare(const char* command, const char* arguments) {
     int32_t enable;
 
@@ -488,8 +402,6 @@ static int32_t SkySunGlare(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: f0fe4721 auto
-// OFFSET: 0x007ECEC0
 void DayNight::SetOverrideLightParamsID(uint32_t id) {
     DayNight::g_dnInfo.overrideLightParamsId = id;
 
@@ -498,26 +410,18 @@ void DayNight::SetOverrideLightParamsID(uint32_t id) {
     }
 }
 
-// VERIFY: c1570062 auto
-// OFFSET: 0x007ECEE0
 void DayNight::ClearOverrideLightParamsID() {
     DayNight::g_dnInfo.overrideLightParamsId = -1;
 }
 
-// VERIFY: 900bfd47 auto
-// OFFSET: 0x007ECEF0
 DayNight::DNInfo* DayNight::GetInfo() {
     return &DayNight::g_dnInfo;
 }
 
-// VERIFY: 4628ebb7 auto
-// OFFSET: 0x007ECF00
 void DayNight::ClearLightFlag(int32_t bit) {
     DayNight::s_lightFlags &= ~(1 << bit);
 }
 
-// VERIFY: 0aa04f25 manual
-// OFFSET: 0x007ECF20
 void DayNight::SyncSkyAnimWithTime(DNOverrideSky* sky, int32_t minutes) {
     if (!sky || !sky->m_model || !sky->m_model->IsDrawable(0, 0)) {
         return;
@@ -544,8 +448,6 @@ void DayNight::SyncSkyAnimWithTime(DNOverrideSky* sky, int32_t minutes) {
     sky->m_lastTimeOfDay = minutes;
 }
 
-// VERIFY: 083574c7 manual
-// OFFSET: 0x007ED0A0
 bool DayNight::LightQE::HasHigherPriority(const LightQE& a, const LightQE& b) {
     if (DayNight::LightQE::s_localSort) {
         return b.dist >= a.dist;
@@ -564,8 +466,6 @@ bool DayNight::LightQE::HasHigherPriority(const LightQE& a, const LightQE& b) {
     return b.subscript->m_rec->m_gameFalloff.l <= a.subscript->m_rec->m_gameFalloff.l;
 }
 
-// VERIFY: 464db582 auto
-// OFFSET: 0x007ED150
 void DayNight::DNInfo::AddZoneLight(int32_t lightId, float blend) {
     if (this->nearLightCount >= 5) {
         return;
@@ -581,8 +481,6 @@ void DayNight::DNInfo::AddZoneLight(int32_t lightId, float blend) {
     this->nearLightBlend[this->nearLightCount++] = blend;
 }
 
-// VERIFY: 11554f6f manual
-// OFFSET: 0x007ED1B0
 void DayNight::ApplyFogSettings(const SMOFog::Fog* fog) {
     float end = DayNight::g_dnInfo.farClip;
 
@@ -611,8 +509,6 @@ void DayNight::ApplyFogSettings(const SMOFog::Fog* fog) {
     }
 }
 
-// VERIFY: 1903e937 manual
-// OFFSET: 0x007ED250
 static void InitCloudNoise() {
     for (uint32_t i = 0; i < 256; i++) {
         int32_t value = rand();
@@ -624,8 +520,6 @@ static void InitCloudNoise() {
     }
 }
 
-// VERIFY: fb110f5d manual
-// OFFSET: 0x007ED2D0
 void DayNight::ColorLerpBytes(CImVector* out, const CImVector* a, const CImVector* b, float t) {
     float blue = b->b < a->b ? a->b - (a->b - b->b) * t : a->b + (b->b - a->b) * t;
     float green = b->g < a->g ? a->g - (a->g - b->g) * t : a->g + (b->g - a->g) * t;
@@ -636,8 +530,6 @@ void DayNight::ColorLerpBytes(CImVector* out, const CImVector* a, const CImVecto
     out->a = 0xFF;
 }
 
-// VERIFY: 8e99f7a5 manual
-// OFFSET: 0x007ED3B0
 float DayNight::InterpTable(const C2Vector* table, uint32_t count, float t) {
     float value;
 
@@ -691,8 +583,6 @@ float DayNight::InterpTable(const C2Vector* table, uint32_t count, float t) {
     return fraction * (to - from) + from;
 }
 
-// VERIFY: 467e66cc manual
-// OFFSET: 0x007ED4C0
 void DayNight::BlendOutputs(CurrentLight* dst, const CurrentLight* src, float t) {
     CImVector color;
 
@@ -758,8 +648,6 @@ void DayNight::BlendOutputs(CurrentLight* dst, const CurrentLight* src, float t)
     dst->cloudTypeId = src->cloudTypeId;
 }
 
-// VERIFY: 41c99b68 auto
-// OFFSET: 0x007ED790
 CImVector DayNight::DarkenColor(CImVector color, float scale) {
     C3Vector rgb(color.r * (1.0f / 255.0f), color.g * (1.0f / 255.0f), (1.0f / 255.0f) * color.b);
     C3Vector hsv(0.0f, 0.0f, 0.0f);
@@ -772,8 +660,6 @@ CImVector DayNight::DarkenColor(CImVector color, float scale) {
     return result;
 }
 
-// VERIFY: 2d4d0672 auto
-// OFFSET: 0x007ED820
 void DayNight::ClearOverrideFog() {
     if (s_fogOverride) {
         DayNight::g_dnInfo.bands.FogEnd = s_savedFogEnd;
@@ -785,8 +671,6 @@ void DayNight::ClearOverrideFog() {
     }
 }
 
-// VERIFY: fd35bd95 auto
-// OFFSET: 0x007ED870
 void DayNight::SetOverrideFog(float startScalar, float end, CImVector color, BOOL showSky) {
     if (!s_fogOverride) {
         s_savedFogEnd = DayNight::g_dnInfo.bands.FogEnd;
@@ -804,8 +688,6 @@ void DayNight::SetOverrideFog(float startScalar, float end, CImVector color, BOO
     s_fogOverride = 1;
 }
 
-// VERIFY: 57002cbf auto
-// OFFSET: 0x007ED910
 DayNight::CurrentLight& DayNight::CurrentLight::operator=(const CurrentLight& source) {
     this->ambient = source.ambient;
     this->diffuse = source.diffuse;
@@ -846,8 +728,6 @@ DayNight::CurrentLight& DayNight::CurrentLight::operator=(const CurrentLight& so
     return *this;
 }
 
-// VERIFY: 9e94a499 manual
-// OFFSET: 0x007EDA90
 void __stdcall DayNight::DNClouds::Collide(const C3Vector& origin, const C3Vector* dir, C3Vector* out) {
     STORM_ASSERT(origin.x == 0 && origin.y == 0 && origin.z == 0);
 
@@ -864,8 +744,6 @@ void __stdcall DayNight::DNClouds::Collide(const C3Vector& origin, const C3Vecto
     out->z = z;
 }
 
-// VERIFY: b394fc50 manual
-// OFFSET: 0x007EDB50
 void DayNight::DNClouds::SetSharpness(float sharpness) {
     this->m_sharpness = sharpness;
 
@@ -878,8 +756,6 @@ void DayNight::DNClouds::SetSharpness(float sharpness) {
     }
 }
 
-// VERIFY: 50e48cfa manual
-// OFFSET: 0x007EDBE0
 void DayNight::DNPlanet::GenGeometry(C3Vector* verts, C2Vector* texCoords, CImVector* colors, uint16_t* indices, uint32_t* vertCount, uint32_t* indexCount) {
     static C3Vector s_verts[6] = { C3Vector(0.0f, -0.5f, 0.5f), C3Vector(0.0f, 0.5f, 0.5f), C3Vector(0.0f, -0.5f, -0.5f), C3Vector(0.0f, 0.5f, -0.5f), C3Vector(0.0f, -0.5f, 99.0f), C3Vector(0.0f, 0.5f, 99.0f) };
     static C2Vector s_texCoords[6] = { C2Vector(0.0f, 0.0f), C2Vector(1.0f, 0.0f), C2Vector(0.0f, 1.0f), C2Vector(1.0f, 1.0f), C2Vector(0.0f, 99.0f), C2Vector(1.0f, 99.0f) };
@@ -896,8 +772,6 @@ void DayNight::DNPlanet::GenGeometry(C3Vector* verts, C2Vector* texCoords, CImVe
     *indexCount = 4;
 }
 
-// VERIFY: 67289f76 auto
-// OFFSET: 0x007EDEE0
 void DayNight::DNPlanet::ClipGeometry(C3Vector* verts, C2Vector* texCoords, CImVector* colors, uint16_t* indices, uint32_t* vertCount, uint32_t* indexCount) {
     *vertCount = 0;
 
@@ -955,15 +829,11 @@ void DayNight::DNPlanet::ClipGeometry(C3Vector* verts, C2Vector* texCoords, CImV
     }
 }
 
-// VERIFY: 04178186 manual
-// OFFSET: 0x007EE0D0
 void DayNight::DNStars::Update() {
     this->m_position = DayNight::g_dnInfo.cameraPos;
     this->m_color.a = static_cast<uint8_t>(DayNight::InterpTable(s_starFadeTable, 4, DayNight::g_dnInfo.dayProgression) * 254.0f + 1.0f);
 }
 
-// VERIFY: ece2840b auto
-// OFFSET: 0x007EE150
 void DayNight::InitSunGlare() {
     DayNight::g_sunGlare.Initialize("Textures\\sunGlare.blp");
     DayNight::g_sunGlare.m_baseScale = 1.0f;
@@ -988,8 +858,6 @@ void DayNight::InitSunGlare() {
     DayNight::g_sunGlare.m_alphaCurve[3].m_value = 0.0f;
 }
 
-// VERIFY: 1dc69a0b auto
-// OFFSET: 0x007EE230
 void DayNight::InitMoonGlare() {
     DayNight::g_moonGlare.Initialize("Textures\\moonGlare.blp");
     DayNight::g_moonGlare.m_baseScale = 2.0f;
@@ -1014,8 +882,6 @@ void DayNight::InitMoonGlare() {
     DayNight::g_moonGlare.m_screenGlow = 0.0f;
 }
 
-// VERIFY: 38c6efb3 manual
-// OFFSET: 0x007EE360
 DayNight::CurrentLight::CurrentLight() {
     this->skyboxes[0].m_weight = 0.0f;
     this->skyboxes[1].m_weight = 0.0f;
@@ -1040,8 +906,6 @@ DayNight::CurrentLight::CurrentLight() {
     this->oceanDeepAlpha = 0.0f;
 }
 
-// VERIFY: bc27af6c manual
-// OFFSET: 0x007EE510
 void DayNight::BlendAreaLightColors(CurrentLight* dst, const LightRec* light, int32_t underwater) {
     float progression = DayNight::g_dnInfo.dayProgression * 2880.0f;
     int32_t time = CMath::fint_(progression - 0.5f);
@@ -1058,8 +922,6 @@ void DayNight::BlendAreaLightColors(CurrentLight* dst, const LightRec* light, in
     }
 }
 
-// VERIFY: 5f29ba2d manual
-// OFFSET: 0x007EE5D0
 void DayNight::BlendAreaLight(CurrentLight* dst, const LightRec* light, int32_t underwater, float maxFade) {
     CurrentLight blend;
     DayNight::BlendAreaLightColors(&blend, light, underwater);
@@ -1078,8 +940,6 @@ void DayNight::BlendAreaLight(CurrentLight* dst, const LightRec* light, int32_t 
     DayNight::BlendOutputs(dst, &blend, maxFade <= weight ? maxFade : weight);
 }
 
-// VERIFY: f7e06820 manual
-// OFFSET: 0x007EE6B0
 void DayNight::BlendZoneLight(CurrentLight* dst, const LightRec* light, int32_t underwater, float maxFade, float distPct) {
     CurrentLight blend;
     DayNight::BlendAreaLightColors(&blend, light, underwater);
@@ -1100,8 +960,6 @@ void DayNight::BlendZoneLight(CurrentLight* dst, const LightRec* light, int32_t 
     DayNight::BlendOutputs(dst, &blend, maxFade <= weight ? maxFade : weight);
 }
 
-// VERIFY: b8de4a4e manual
-// OFFSET: 0x007EE750
 void DayNight::SetLightColors() {
     DNInfo& info = DayNight::g_dnInfo;
     const CurrentLight& bands = info.bands;
@@ -1155,8 +1013,6 @@ void DayNight::SetLightColors() {
     info.light1.desaturatedAmbient.w = 1.0f;
 }
 
-// VERIFY: 8ddbd15b manual
-// OFFSET: 0x007EE9B0
 static void ApplyFogColorBlend(DNFogInfo* fog) {
     fog->start = DayNight::s_glowBlend * fog->start;
     fog->end = fog->end * DayNight::s_glowBlend;
@@ -1164,8 +1020,6 @@ static void ApplyFogColorBlend(DNFogInfo* fog) {
     fog->color = DayNight::InterpColor(fog->color, s_glowColor, 1.0f - DayNight::s_glowBlend);
 }
 
-// VERIFY: 75393bb8 manual
-// OFFSET: 0x007EEA10
 static void ApplyFogEclipse(DNFogInfo* fog) {
     uint8_t scale = CMath::ftol_round_0_255_((1.0f - s_eclipseAmount) * 255.0f);
     fog->color.r = static_cast<uint8_t>((fog->color.r * scale + 255) >> 8);
@@ -1173,8 +1027,6 @@ static void ApplyFogEclipse(DNFogInfo* fog) {
     fog->color.b = static_cast<uint8_t>((fog->color.b * scale + 255) >> 8);
 }
 
-// VERIFY: 2bd27675 manual
-// OFFSET: 0x007EEA90
 void DayNight::SetDirection() {
     static C2Vector s_elevationTable[4] = { C2Vector(0.0f, 2.2165682f), C2Vector(0.25f, 1.9198623f), C2Vector(0.5f, 2.2165682f), C2Vector(0.75f, 1.9198623f) };
     static C2Vector s_azimuthTable[4] = { C2Vector(0.0f, 3.926991f), C2Vector(0.25f, 3.926991f), C2Vector(0.5f, 3.926991f), C2Vector(0.75f, 3.926991f) };
@@ -1191,8 +1043,6 @@ void DayNight::SetDirection() {
     DayNight::g_dnInfo.light1.dir.z = cosElevation;
 }
 
-// VERIFY: 3766e44c manual
-// OFFSET: 0x007EECC0
 void DayNight::SetPlanets() {
     static C2Vector s_sunTheta[5] = { C2Vector(SUNRISE, 1.7453293f), C2Vector(0.49652779f, 0.087266468f), C2Vector(NOON, 0.087266468f), C2Vector(0.50347221f, 0.087266468f), C2Vector(SUNSET, 1.7453293f) };
     static C2Vector s_sunPhi[3] = { C2Vector(SUNRISE, 0.78539819f), C2Vector(NOON, 0.78539819f), C2Vector(SUNSET, 0.78539819f) };
@@ -1280,8 +1130,6 @@ void DayNight::SetPlanets() {
     }
 }
 
-// VERIFY: ecb3bec4 manual
-// OFFSET: 0x007EF920
 void DayNight::DNClouds::WorldToTexture(const C3Vector* world, C2Vector* uv) {
     C3Vector dir;
     dir.x = world->x - DayNight::g_dnInfo.cameraPos.x;
@@ -1313,8 +1161,6 @@ void DayNight::DNClouds::WorldToTexture(const C3Vector* world, C2Vector* uv) {
     uv->y = (radius * ny + 0.5f) * this->m_size;
 }
 
-// VERIFY: 7f090860 manual
-// OFFSET: 0x007EFA30
 float DayNight::DNClouds::GetDensity(const C3Vector* position, float scale) {
     if (!this->m_enabled) {
         return 0.0f;
@@ -1339,8 +1185,6 @@ float DayNight::DNClouds::GetDensity(const C3Vector* position, float scale) {
     return this->m_densities.m_data[(y << this->m_shift) + x] * ONE_OVER_255;
 }
 
-// VERIFY: e28145b2 manual
-// OFFSET: 0x007EFAE0
 void DayNight::DNClouds::SetupBumpMap(C3Vector* shadeColor, C3Vector* sunColor, C3Vector* baseColor, C3Vector* sunPos, float* intensity) {
     DNInfo& info = DayNight::g_dnInfo;
     C3Vector light;
@@ -1377,8 +1221,6 @@ void DayNight::DNClouds::SetupBumpMap(C3Vector* shadeColor, C3Vector* sunColor, 
     *intensity = (1.0f - info.stormBlend * 0.75f) * *intensity;
 }
 
-// VERIFY: 7ce3f2fa manual
-// OFFSET: 0x007EFD00
 void DayNight::DNClouds::UpdateTextureAnimation() {
     struct Octave {
         struct Corner {
@@ -1639,8 +1481,6 @@ void DayNight::DNClouds::UpdateTextureAnimation() {
     }
 }
 
-// VERIFY: de50e0e5 manual
-// OFFSET: 0x007F04B0
 DayNight::DNClouds::DNClouds() {
     InitCloudNoise();
     this->m_animTime = 0.0f;
@@ -1652,8 +1492,6 @@ DayNight::DNClouds::DNClouds() {
     this->m_rowsPerUpdate = 8;
 }
 
-// VERIFY: 8ab405d3 manual
-// OFFSET: 0x007F0530
 void DayNight::DNSky::SetColors() {
     DNInfo& info = DayNight::g_dnInfo;
     CImVector* colors = this->m_clrVerts.m_data;
@@ -1735,8 +1573,6 @@ void DayNight::DNSky::SetColors() {
     *colors = fog;
 }
 
-// VERIFY: 3e4634ac manual
-// OFFSET: 0x007F08C0
 void DayNight::DrawSky(DNOverrideSky* sky, float weight) {
     if (!sky || !sky->m_model || !sky->m_model->IsDrawable(0, 0) || weight <= 0.0f) {
         return;
@@ -1781,8 +1617,6 @@ void DayNight::DrawSky(DNOverrideSky* sky, float weight) {
     }
 }
 
-// VERIFY: 77bb1be4 manual
-// OFFSET: 0x007F09B0
 void DayNight::RenderSky(CPortalView* view) {
     DNInfo& info = DayNight::g_dnInfo;
 
@@ -1864,13 +1698,9 @@ void DayNight::RenderSky(CPortalView* view) {
     GxXformSetViewport(minX, maxX, minY, maxY, minZ, maxZ);
 }
 
-// VERIFY: 9ccd52e0 manual
-// OFFSET: 0x007F0D40
 DayNight::LightQueue::LightQueue(const uint32_t* params) : CPriorityQ<LightQE, LightQE>(params) {
 }
 
-// VERIFY: 2cb38e62 manual
-// OFFSET: 0x007F0DC0
 void DayNight::LightQueue::Push(LightQE entry) {
     this->Grow();
 
@@ -1890,8 +1720,6 @@ void DayNight::LightQueue::Push(LightQE entry) {
     (*this)[index] = entry;
 }
 
-// VERIFY: e8928dc7 auto
-// OFFSET: 0x007F0E70
 DayNight::DNInfo::DNInfo() {
     this->timeOfDay = 0;
     this->dayProgression = 0.0f;
@@ -1926,14 +1754,10 @@ DayNight::DNInfo::DNInfo() {
     }
 }
 
-// VERIFY: c02cdeae auto
-// OFFSET: 0x007F1010
 void DayNight::DNClouds::Update() {
     DayNight::g_clouds.UpdateTextureAnimation();
 }
 
-// VERIFY: d35f80ed manual
-// OFFSET: 0x007F1070
 void DayNight::ResetFogAccumulators(bool updateClouds) {
     DayNight::g_dnInfo.interiorFogBlend = 0.0f;
     DayNight::g_dnInfo.interiorMapObjDef = nullptr;
@@ -1944,8 +1768,6 @@ void DayNight::ResetFogAccumulators(bool updateClouds) {
     }
 }
 
-// VERIFY: 75e3ef0e manual
-// OFFSET: 0x007F1280
 DayNight::LightQE DayNight::LightQueue::Pop() {
     LightQE top = (*this)[1];
     LightQE last = (*this)[this->Used() - 1];
@@ -1982,8 +1804,6 @@ DayNight::LightQE DayNight::LightQueue::Pop() {
     return top;
 }
 
-// VERIFY: 882785f0 manual
-// OFFSET: 0x007F1360
 void DayNight::DoAreaLights(CurrentLight* light, int32_t underwater) {
     uint32_t params[2] = { 32, 32 };
     LightQueue queue(params);
@@ -2071,8 +1891,6 @@ void DayNight::DoAreaLights(CurrentLight* light, int32_t underwater) {
     }
 }
 
-// VERIFY: 729edd43 manual
-// OFFSET: 0x007F16F0
 void DayNight::UpdateFog() {
     DNInfo& info = DayNight::g_dnInfo;
     float end = info.farClip;
@@ -2221,8 +2039,6 @@ void DayNight::UpdateFog() {
     }
 }
 
-// VERIFY: cb3314a8 manual
-// OFFSET: 0x007F1B10
 void DayNight::DNClouds::SetLOD(uint32_t lod, uint32_t rowsPerUpdate) {
     if (this->m_textures[0] || this->m_textures[1]) {
         if (this->m_textures[0]) {
@@ -2259,8 +2075,6 @@ void DayNight::DNClouds::SetLOD(uint32_t lod, uint32_t rowsPerUpdate) {
     this->m_fullUpdate = 1;
 }
 
-// VERIFY: 92e57f89 auto
-// OFFSET: 0x007F1CD0
 bool CWorldParam::CloudLODCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     int32_t lod = SStrToInt(value);
 
@@ -2281,8 +2095,6 @@ bool CWorldParam::CloudLODCallback(CVar* var, const char* oldValue, const char* 
     return true;
 }
 
-// VERIFY: 3092a8fd manual
-// OFFSET: 0x007F1D30
 void DayNight::UnloadMap() {
     DNOverrideSky* sky = DayNight::g_overrideSky.m_fulllist.Head();
 
@@ -2337,8 +2149,6 @@ void DayNight::UnloadMap() {
     }
 }
 
-// VERIFY: f46c563f manual
-// OFFSET: 0x007F20E0
 void DayNight::DNClouds::GenSphere(float radius) {
     float zOffset = -cos(0.7853981852531433);
 
@@ -2408,8 +2218,6 @@ void DayNight::DNClouds::GenSphere(float radius) {
     this->m_nIndices = 374;
 }
 
-// VERIFY: 73032c78 manual
-// OFFSET: 0x007F2470
 void DayNight::DNSky::GenSphere(float sphRadius) {
     this->m_sphThetaTess = 24;
     this->m_geoVerts.SetCount(168);
@@ -2460,8 +2268,6 @@ void DayNight::DNSky::GenSphere(float sphRadius) {
     this->m_nIndices = 300;
 }
 
-// VERIFY: 2cd09dd6 manual
-// OFFSET: 0x007F2790
 void DayNight::LoadMap(int32_t mapId) {
     DayNight::s_mapId = mapId;
     DayNight::LightLoad(DayNight::g_areaLights, mapId);
@@ -2533,12 +2339,9 @@ void DayNight::LoadMap(int32_t mapId) {
     DayNight::g_forceFullUpdate = 1;
 }
 
-// INLINED
 DayNight::DNOverrideSky::DNOverrideSky() : m_model(nullptr), m_animLengthMs(0), m_lastTimeOfDay(static_cast<uint32_t>(-2)), m_flags(0) {
 }
 
-// VERIFY: a23a774f manual
-// OFFSET: 0x007F30C0
 DayNight::DNOverrideSky* DayNight::GetOverrideSky(const char* path, uint32_t flags) {
     if (!path || !*path) {
         return nullptr;
@@ -2563,8 +2366,6 @@ DayNight::DNOverrideSky* DayNight::GetOverrideSky(const char* path, uint32_t fla
     return sky;
 }
 
-// VERIFY: 774391af manual
-// OFFSET: 0x007F3230
 void DayNight::SetColors() {
     DNInfo& info = DayNight::g_dnInfo;
     float liquidDepth = 0.0f;
@@ -2764,8 +2565,6 @@ void DayNight::SetColors() {
     info.curve1 = DayNight::InterpTable(s_curveTable1, 2, info.dayProgression);
 }
 
-// VERIFY: d95f0d18 auto
-// OFFSET: 0x007F3920
 void DayNight::UpdateLighting() {
     DNInfo& info = DayNight::g_dnInfo;
     float x = info.cameraDir.x;
@@ -2796,22 +2595,16 @@ void DayNight::UpdateLighting() {
     DayNight::SetPlanets();
 }
 
-// VERIFY: dbc89d6c auto
-// OFFSET: 0x007ECE00
 int32_t DayNight::GetFogOverride() {
     return s_fogOverride;
 }
 
 
-// VERIFY: cfbe1734 manual
-// OFFSET: 0x007EE300
 void DayNight::SetFlashColor(CImVector color, float blend) {
     DayNight::g_dnInfo.flashColor = color;
     DayNight::g_dnInfo.flashBlend = static_cast<uint8_t>(blend * 255.0f);
 }
 
-// VERIFY: 8f429e9d auto
-// OFFSET: 0x007F0870
 void DayNight::RenderGlares() {
     if (!DayNight::g_dnInfo.showSky) {
         return;
@@ -2823,8 +2616,6 @@ void DayNight::RenderGlares() {
     DayNight::g_moonGlare.Render();
 }
 
-// VERIFY: e14afd01 auto
-// OFFSET: 0x007EE3F0
 DayNight::DNGlare::DNGlare() {
     this->m_position.x = 0.0f;
     this->m_position.y = 0.0f;
@@ -2854,8 +2645,6 @@ DayNight::DNGlare::DNGlare() {
     this->m_alphaCurve[3].m_value = 0.0f;
 }
 
-// VERIFY: 32883be1 auto
-// OFFSET: 0x007EF6E0
 void DayNight::DNGlare::Update(float deltaSec) {
     this->m_fadeTarget = 1.0f;
     float dx = this->m_position.x - DayNight::g_dnInfo.cameraPos.x;
@@ -2915,8 +2704,6 @@ void DayNight::DNGlare::Update(float deltaSec) {
     this->m_screenGlow = pow(dot, s_glarePower) * this->m_fade;
 }
 
-// VERIFY: a694bf5f manual
-// OFFSET: 0x007EDA30
 float DayNight::DNGlare::GetLiquidDepthFade() {
     float fade = 1.0f;
     float depth;
@@ -2938,27 +2725,19 @@ float DayNight::DNGlare::GetLiquidDepthFade() {
     return 1.0f - scaled;
 }
 
-// VERIFY: fead6e16 auto
-// OFFSET: 0x007F1020
 float DayNight::DNSunGlare::GetCloudDensityFade() {
     return 1.0f - DayNight::g_clouds.GetDensity(&this->m_position, 1.0f);
 }
 
-// VERIFY: 86e92cf3 auto
-// OFFSET: 0x007F1040
 float DayNight::DNMoonGlare::GetCloudDensityFade() {
     float density = DayNight::g_clouds.GetDensity(&this->m_position, 1.0f) - 0.5f;
     return 1.0f - fabs(density + density);
 }
 
-// VERIFY: fea873d6 auto
-// OFFSET: 0x007EEA80
 void DayNight::UpdateStars() {
     DayNight::g_stars.Update();
 }
 
-// VERIFY: aa435fb6 auto
-// OFFSET: 0x007F10A0
 void DayNight::AddLightOverride(int32_t lightId, int32_t overrideId, uint32_t duration) {
     LightRec* light = g_lightDB.GetRecord(lightId);
     LightRec* overrideLight = g_lightDB.GetRecord(overrideId);
@@ -2996,8 +2775,6 @@ void DayNight::AddLightOverride(int32_t lightId, int32_t overrideId, uint32_t du
     DayNight::ResetFogAccumulators(true);
 }
 
-// VERIFY: 1e2f3fef auto
-// OFFSET: 0x007F11A0
 void DayNight::RemoveLightOverride(int32_t lightId, uint32_t duration) {
     for (uint32_t i = 0; i < s_areaLightOverrides.m_count; i++) {
         if (s_areaLightOverrides.m_data[i].m_id != static_cast<uint32_t>(lightId)) {
@@ -3013,8 +2790,6 @@ void DayNight::RemoveLightOverride(int32_t lightId, uint32_t duration) {
     }
 }
 
-// VERIFY: 1d606d65 auto
-// OFFSET: 0x007F31C0
 void DayNight::SetBlendSky(uint32_t index, const char* sky, int32_t flags, float alpha) {
     STORM_ASSERT(alpha >= 0.0f && alpha <= 1.0f);
 

@@ -7,8 +7,6 @@ ObjectEffectPackageElemRec::ObjectEffectPackageElemRec() {
 ObjectEffectPackageElemRec::~ObjectEffectPackageElemRec() {
 }
 
-// VERIFY: 6739603e auto
-// OFFSET: 0x008BD7D0
 const char* ObjectEffectPackageElemRec::GetFilename() {
     return "DBFilesClient\\ObjectEffectPackageElem.dbc";
 }

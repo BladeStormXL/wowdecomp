@@ -30,23 +30,16 @@
 #include "engine/blizzard-core/text/String.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00AB7B8C
 Blizzard::Lock::Atomic System_SFile::s_nextArchiveId = { static_cast<int32_t>(0x80000000) };
 
-// STATIC: 0x00B32508
 uint32_t System_SFile::s_lastError;
 
-// STATIC: 0x00B38A6C
 Blizzard::Util::Digest<16> System_SFile::s_emptyMd5;
 
-// VERIFY: daebe118 auto
-// OFFSET: 0x00426A30
 uint32_t Blizzard::Mopaq::SFileGetLastError() {
     return System_SFile::s_lastError;
 }
 
-// VERIFY: 39e1ff1c manual
-// OFFSET: 0x00426AC0
 void System_SFile::BitPacked::ReadBits(uint32_t start, uint32_t bits, uint8_t* out, uint32_t outSize) const {
     uint32_t byte = start >> 3;
     uint8_t shift = start & 7;
@@ -82,8 +75,6 @@ void System_SFile::BitPacked::ReadBits(uint32_t start, uint32_t bits, uint8_t* o
     }
 }
 
-// VERIFY: 4826c2a7 manual
-// OFFSET: 0x00426BA0
 bool System_SFile::BitPacked::WriteBits(uint32_t start, uint32_t bits, const uint8_t* in, uint32_t inSize) {
     if (start + bits > this->m_bitCount) {
         return false;
@@ -134,16 +125,12 @@ bool System_SFile::BitPacked::WriteBits(uint32_t start, uint32_t bits, const uin
     return true;
 }
 
-// VERIFY: 89f1ed17 manual
-// OFFSET: 0x00426D30
 void System_SFile::HashEntryTable::SetHashBits(int32_t bits) {
     this->m_hashBits = bits;
     this->m_hashMask = (bits == 64 ? 0 : static_cast<uint64_t>(1) << bits) - 1;
     this->m_hashTopBit = static_cast<uint64_t>(1) << (bits - 1);
 }
 
-// VERIFY: 6022a108 manual
-// OFFSET: 0x0042BF40
 bool System_SFile::BlockEntryTable::UnpackEntry(uint32_t index, BLOCKENTRY* entry) {
     if (!this->m_entries) {
         return false;
@@ -183,8 +170,6 @@ bool System_SFile::BlockEntryTable::UnpackEntry(uint32_t index, BLOCKENTRY* entr
     return true;
 }
 
-// VERIFY: 5d56af1c manual
-// OFFSET: 0x0042C250
 uint64_t System_SFile::HashEntryTable::CalculateHash(const char* name) {
     uint8_t buffer[260];
     uint32_t length = 0;
@@ -221,8 +206,6 @@ uint64_t System_SFile::HashEntryTable::CalculateHash(const char* name) {
     return low + (static_cast<uint64_t>(high) << 32);
 }
 
-// VERIFY: 76834dff manual
-// OFFSET: 0x0042C2F0
 uint32_t System_SFile::HashEntryTable::GetEntry(const uint64_t& hash, BlockEntryTable* blocks) {
     uint64_t key = (hash & this->m_hashMask) | this->m_hashTopBit;
     uint32_t start = static_cast<uint32_t>(key % this->m_slotCount);
@@ -255,21 +238,16 @@ uint32_t System_SFile::HashEntryTable::GetEntry(const uint64_t& hash, BlockEntry
     return -1;
 }
 
-// VERIFY: dab71bcf manual
-// OFFSET: 0x00431520
 System_SFile::BitPacked::BitPacked(uint32_t bitCount, uint8_t fill) {
     this->m_data = static_cast<uint8_t*>(Blizzard::Memory::Allocate((bitCount + 7) / 8));
     memset(this->m_data, fill, (bitCount + 7) / 8);
     this->m_bitCount = bitCount;
 }
 
-// INLINED
 System_SFile::BitPacked::~BitPacked() {
     Blizzard::Memory::Free(this->m_data);
 }
 
-// VERIFY: cacac497 manual
-// OFFSET: 0x00431700
 void System_SFile::BlockEntryTable::InitializeHashCheckTable(int32_t bits) {
     int32_t hashBits = bits - 8;
 
@@ -287,8 +265,6 @@ void System_SFile::BlockEntryTable::InitializeHashCheckTable(int32_t bits) {
     this->m_hashes = new BitPacked(this->m_hashEntryBits * this->m_count, 0);
 }
 
-// VERIFY: db7caa48 manual
-// OFFSET: 0x00431780
 System_SFile::HashEntryTable::HashEntryTable(uint32_t count, int32_t hashBits) {
     this->unused_0004 = 0;
     this->m_indexBits = 0;
@@ -311,8 +287,6 @@ System_SFile::HashEntryTable::HashEntryTable(uint32_t count, int32_t hashBits) {
     this->SetHashBits(hashBits);
 }
 
-// VERIFY: f058c50f manual
-// OFFSET: 0x00431800
 System_SFile::HashEntryTable::~HashEntryTable() {
     if (this->m_indices) {
         delete this->m_indices;
@@ -327,8 +301,6 @@ System_SFile::HashEntryTable::~HashEntryTable() {
     }
 }
 
-// VERIFY: 56bf72d7 manual
-// OFFSET: 0x00431860
 bool System_SFile::HashEntryTable::AddEntry(const char* name, uint32_t blockIndex, BlockEntryTable* blocks) {
     if (!this->m_indices) {
         this->m_indices = new BitPacked(this->m_slotCount * this->m_entryBits, 0xFF);
@@ -377,23 +349,17 @@ bool System_SFile::HashEntryTable::AddEntry(const char* name, uint32_t blockInde
     return blocks->m_hashes->WriteBits(blockIndex * blocks->m_hashEntryBits, blocks->m_hashBits, reinterpret_cast<const uint8_t*>(&check), 8);
 }
 
-// VERIFY: 9f92b902 manual
-// OFFSET: 0x0043D620
 System_SFile::BlockEntryTable::~BlockEntryTable() {
     delete this->m_entries;
     delete this->m_hashes;
 }
 
-// VERIFY: 8c7d6610 manual
-// OFFSET: 0x00437590
 System_SFile::ArchiveBuffers::~ArchiveBuffers() {
     memset(this->unused_0000.m_data, 0, this->unused_0000.m_count);
     memset(this->unused_000C.m_data, 0, this->unused_000C.m_count);
     memset(this->unused_0114.m_data, 0, this->unused_0114.m_count);
 }
 
-// VERIFY: e3eae1bf manual
-// OFFSET: 0x00449AF0
 System_SFile::ARCHIVEREC::~ARCHIVEREC() {
     delete this->blockEntryTable;
     delete this->hashEntryTable;
@@ -405,24 +371,18 @@ System_SFile::ARCHIVEREC::~ARCHIVEREC() {
     }
 }
 
-// VERIFY: c4093b37 manual
-// OFFSET: 0x0044B1C0
 System_SFile::ARCHIVEREC::ARCHIVEREC() {
     this->blockEntryTable = nullptr;
     this->hashEntryTable = nullptr;
     this->directIndex = nullptr;
 }
 
-// VERIFY: ce2acc62 manual
-// OFFSET: 0x00453CB0
 bool Blizzard::Mopaq::SFileEnableDirectAccess(uint32_t enable) {
     Blizzard::Lock::ScopedMutex lock(System_MPQGlobals::GetMopaqGlobalsLock()->m_mutex);
     System_MPQGlobals::GetMopaqGlobals()->m_directAccess = enable;
     return true;
 }
 
-// VERIFY: edda13c8 manual
-// OFFSET: 0x00453D10
 bool System_SFile::ARCHIVEREC::RemoveInternalArchiveRef() {
     bool result = true;
 
@@ -456,8 +416,6 @@ bool System_SFile::ARCHIVEREC::RemoveInternalArchiveRef() {
     return result;
 }
 
-// VERIFY: 0460da73 manual
-// OFFSET: 0x00453E30
 bool System_SFile::OpenDirectPathAsArchive(const char* path, int32_t priority, uint32_t flags, ARCHIVEREC** result) {
     ARCHIVEREC* archive = NewZerofill<ARCHIVEREC>();
     archive->priority = priority;
@@ -502,8 +460,6 @@ bool System_SFile::OpenDirectPathAsArchive(const char* path, int32_t priority, u
     return true;
 }
 
-// VERIFY: 571a18d1 manual
-// OFFSET: 0x00454070
 void System_SFile::ConvertRelativePathName(const char* path, char* result) {
     Blizzard::Lock::ScopedMutex lock(System_MPQGlobals::GetMopaqGlobalsLock()->m_mutex);
 
@@ -512,8 +468,6 @@ void System_SFile::ConvertRelativePathName(const char* path, char* result) {
     Blizzard::File::MakeAbsolutePath(joined, result, 260, false);
 }
 
-// VERIFY: c3c35a26 manual
-// OFFSET: 0x00458730
 bool Blizzard::Mopaq::SFileSetBasePath(const char* path) {
     Blizzard::Lock::ScopedMutex lock(System_MPQGlobals::GetMopaqGlobalsLock()->m_mutex);
     System_MPQGlobals::MopaqGlobals* globals = System_MPQGlobals::GetMopaqGlobals();
@@ -539,8 +493,6 @@ bool Blizzard::Mopaq::SFileSetBasePath(const char* path) {
     return true;
 }
 
-// VERIFY: 17798d55 manual
-// OFFSET: 0x00458880
 System_SFile::ARCHIVEREC* System_SFile::GetArchivePtr(ARCHIVEREC* handle, bool addRef) {
     ARCHIVEREC* archive = nullptr;
 
@@ -567,12 +519,10 @@ System_SFile::ARCHIVEREC* System_SFile::GetArchivePtr(ARCHIVEREC* handle, bool a
     return archive;
 }
 
-// STATIC: 0x009E522C
 static const uint8_t s_defaultAuthExponent[4] = {
     0x01, 0x00, 0x01, 0x00,
 };
 
-// STATIC: 0x009E5230
 static const uint8_t s_defaultAuthModulus[256] = {
     0x77, 0x64, 0xF8, 0x57, 0x1D, 0xFB, 0xB0, 0x09, 0xC4, 0xE6, 0x28, 0x91, 0x34, 0xE3, 0x55, 0x61,
     0x15, 0x8A, 0xE9, 0x07, 0xFC, 0xAA, 0x60, 0xB3, 0x82, 0xB7, 0xE2, 0xA4, 0x40, 0x15, 0x01, 0x3F,
@@ -592,8 +542,6 @@ static const uint8_t s_defaultAuthModulus[256] = {
     0xB4, 0x1D, 0x98, 0x42, 0x8C, 0xF8, 0x27, 0x7E, 0xC8, 0x87, 0xF6, 0x24, 0xCE, 0x7E, 0x06, 0xB1,
 };
 
-// VERIFY: 4328d4d7 manual
-// OFFSET: 0x0045A260
 bool Blizzard::Mopaq::SFileAuthenticateArchiveEx(System_SFile::ARCHIVEREC* handle, AuthResult* result, const uint8_t* modulus, uint32_t modulusSize, const uint8_t* exponent, uint32_t exponentSize, const char* salt) {
     if ((!modulus || !modulusSize) && (!exponent || !exponentSize)) {
         modulus = s_defaultAuthModulus;
@@ -666,8 +614,6 @@ bool Blizzard::Mopaq::SFileAuthenticateArchiveEx(System_SFile::ARCHIVEREC* handl
     return false;
 }
 
-// VERIFY: 11a84348 manual
-// OFFSET: 0x00458980
 bool Blizzard::Mopaq::SFileCloseArchive(System_SFile::ARCHIVEREC* handle) {
     bool result = true;
     System_SFile::ARCHIVEREC* archive = System_SFile::GetArchivePtr(handle, false);
@@ -686,8 +632,6 @@ bool Blizzard::Mopaq::SFileCloseArchive(System_SFile::ARCHIVEREC* handle) {
     return archive->RemoveInternalArchiveRef() && result;
 }
 
-// VERIFY: b4413dba manual
-// OFFSET: 0x0045BFE0
 bool System_SFile::s_OpenArchive(ARCHIVEREC* archive, uint32_t flags, ARCHIVEREC** result) {
     int64_t bufferPos = 0;
     uint32_t bufferSize = 0;
@@ -837,8 +781,6 @@ fail:
     return false;
 }
 
-// VERIFY: 726dd6d5 manual
-// OFFSET: 0x0045C3D0
 bool Blizzard::Mopaq::SFileOpenArchive(IOUnit* file, const char* name, int32_t priority, uint32_t flags, System_SFile::ARCHIVEREC** result) {
     file->m_refCount.Increment();
 
@@ -857,8 +799,6 @@ bool Blizzard::Mopaq::SFileOpenArchive(IOUnit* file, const char* name, int32_t p
     return System_SFile::s_OpenArchive(archive, flags, result);
 }
 
-// VERIFY: 0ed52187 manual
-// OFFSET: 0x0045C480
 bool Blizzard::Mopaq::SFileOpenArchive(const char* path, int32_t priority, uint32_t flags, System_SFile::ARCHIVEREC** result) {
     const char* name = path;
     char converted[260];
@@ -906,7 +846,6 @@ bool Blizzard::Mopaq::SFileOpenArchive(const char* path, int32_t priority, uint3
     return false;
 }
 
-// INLINED
 void System_SFile::BlockEntryTable::UpdateLayout() {
     this->m_entryBits = this->m_offsetBits;
     this->m_offsetBit = 0;
@@ -920,8 +859,6 @@ void System_SFile::BlockEntryTable::UpdateLayout() {
     this->m_entryBits += this->m_md5Bits;
 }
 
-// VERIFY: 519bc563 manual
-// OFFSET: 0x0042C050
 void System_SFile::BlockEntryTable::SetLayout(BLOCKENTRY& maxima) {
     uint32_t bits = 0;
 
@@ -977,8 +914,6 @@ void System_SFile::BlockEntryTable::SetLayout(BLOCKENTRY& maxima) {
     }
 }
 
-// VERIFY: 2269e3f2 manual
-// OFFSET: 0x00431570
 bool System_SFile::BlockEntryTable::PackEntry(uint32_t index, const BLOCKENTRY* entry) {
     if (!this->m_entries) {
         this->m_entries = new BitPacked(this->m_entryBits * this->m_count, 0);
@@ -1020,8 +955,6 @@ bool System_SFile::BlockEntryTable::PackEntry(uint32_t index, const BLOCKENTRY* 
     return true;
 }
 
-// VERIFY: fc0aa738 manual
-// OFFSET: 0x00437510
 void System_SFile::ARCHIVEREC::PackBlockTable() {
     uint32_t index = 0;
 
@@ -1030,8 +963,6 @@ void System_SFile::ARCHIVEREC::PackBlockTable() {
     }
 }
 
-// VERIFY: 774ccb9f manual
-// OFFSET: 0x00446FA0
 System_SFile::BlockEntryTable::BlockEntryTable(uint32_t count, uint32_t flags) {
     this->m_entryBits = 0;
     this->m_offsetBit = 0;
@@ -1065,8 +996,6 @@ System_SFile::BlockEntryTable::BlockEntryTable(uint32_t count, uint32_t flags) {
     }
 }
 
-// VERIFY: 087d3832 manual
-// OFFSET: 0x004470B0
 void System_SFile::BlockEntryTable::AddFlags(uint32_t flags) {
     for (std::vector<uint32_t>::iterator it = this->m_flagTable.begin(); it != this->m_flagTable.end(); ++it) {
         if (*it == flags) {
@@ -1077,8 +1006,6 @@ void System_SFile::BlockEntryTable::AddFlags(uint32_t flags) {
     this->m_flagTable.push_back(flags);
 }
 
-// VERIFY: e18a2c3d manual
-// OFFSET: 0x00447170
 System_SFile::BLOCKENTRY* System_SFile::BlockEntryTable::GetMaxima(BLOCKENTRY* maxima, const std::vector<BLOCKENTRY>& entries) {
     maxima->m_offset = 0;
     maxima->m_compressedSize = 0;
@@ -1103,8 +1030,6 @@ System_SFile::BLOCKENTRY* System_SFile::BlockEntryTable::GetMaxima(BLOCKENTRY* m
     return maxima;
 }
 
-// VERIFY: e9ba7a76 manual
-// OFFSET: 0x004472A0
 void System_SFile::ARCHIVEREC::BuildBlockTable() {
     this->blockEntryTable = new BlockEntryTable(static_cast<uint32_t>(this->blocktable.size()), this->flags);
 
@@ -1116,8 +1041,6 @@ void System_SFile::ARCHIVEREC::BuildBlockTable() {
     std::vector<BLOCKENTRY>().swap(this->blocktable);
 }
 
-// VERIFY: adaffe17 manual
-// OFFSET: 0x004473A0
 bool System_SFile::InitEmptyTables(ARCHIVEREC* archive, uint32_t hashCount) {
     std::vector<BLOCKENTRY>().swap(archive->blocktable);
     delete archive->blockEntryTable;
@@ -1137,14 +1060,11 @@ bool System_SFile::InitEmptyTables(ARCHIVEREC* archive, uint32_t hashCount) {
     return true;
 }
 
-// INLINED
 System_SFile::ArchivePtr::ArchivePtr(ARCHIVEREC* archive) {
     this->archive = archive;
     this->locked = false;
 }
 
-// VERIFY: a3a3d82c manual
-// OFFSET: 0x00457E20
 System_SFile::ArchivePtr::~ArchivePtr() {
     if (this->locked && this->archive) {
         Blizzard::Lock::MutexLeave(this->archive->mutex.m_mutex);
@@ -1157,8 +1077,6 @@ System_SFile::ArchivePtr::~ArchivePtr() {
     }
 }
 
-// VERIFY: 7b172bc2 manual
-// OFFSET: 0x0045B830
 void System_SFile::ARCHIVEREC::ConvertToNewHashTableFormat() {
     BlockEntryTable* blocks = this->blockEntryTable;
 
@@ -1178,8 +1096,6 @@ void System_SFile::ARCHIVEREC::ConvertToNewHashTableFormat() {
     }
 }
 
-// VERIFY: 21a7ff6e manual
-// OFFSET: 0x0045B8B0
 void System_SFile::ARCHIVEREC::InitializeTables() {
     if (this->tablesInitialized) {
         return;
@@ -1342,8 +1258,6 @@ hashError:
     InitEmptyTables(this, 1);
 }
 
-// VERIFY: 30fc5178 manual
-// OFFSET: 0x0042C3F0
 System_SFile::BLOCKENTRY System_SFile::ARCHIVEREC::GetBlockEntry(uint32_t index) {
     BlockEntryTable* blocks = this->blockEntryTable;
 
@@ -1369,8 +1283,6 @@ System_SFile::BLOCKENTRY System_SFile::ARCHIVEREC::GetBlockEntry(uint32_t index)
     return entry;
 }
 
-// VERIFY: 913cd4bd manual
-// OFFSET: 0x0042C7E0
 uint32_t System_SFile::SearchHashTable(ARCHIVEREC* archive, const char* name, bool matchNeutral, bool* deleted) {
     archive->InitializeTables();
 
@@ -1494,8 +1406,6 @@ bool System_SFile::IsInterfaceCodeName(const char* name) {
     return false;
 }
 
-// VERIFY: a62931d4 manual
-// OFFSET: 0x00454120
 bool System_SFile::CheckFileExistsOnDisk(const char* name, uint32_t flags, char* result) {
     char buffer[260];
 
@@ -1528,8 +1438,6 @@ bool System_SFile::CheckFileExistsOnDisk(const char* name, uint32_t flags, char*
     return Blizzard::File::Exists(result) == Blizzard::File::EXISTENCE_FILE;
 }
 
-// VERIFY: 138e567c manual
-// OFFSET: 0x0045BED0
 void System_SFile::ARCHIVEREC::BuildBlockKeys() {
     if (!this->tablesInitialized) {
         this->InitializeTables();
@@ -1550,8 +1458,6 @@ void System_SFile::ARCHIVEREC::BuildBlockKeys() {
     }
 }
 
-// VERIFY: 520c5718 manual
-// OFFSET: 0x0045C880
 uint32_t System_SFile::FindBlockEntry(ARCHIVEREC* archive, const Blizzard::Util::Digest<16>& md5, bool* deleted) {
     archive->BuildBlockKeys();
 
@@ -1566,8 +1472,6 @@ uint32_t System_SFile::FindBlockEntry(ARCHIVEREC* archive, const Blizzard::Util:
     return it->second;
 }
 
-// VERIFY: bce72388 manual
-// OFFSET: 0x0045F4F0
 bool System_SFile::CreateArchiveView(IOUnit* file, const char* name, int32_t priority, uint32_t userDataSize, ARCHIVEREC** result, const Blizzard::Mopaq::ArchiveOptions* options) {
     file->m_refCount.Increment();
 
@@ -1638,8 +1542,6 @@ bool System_SFile::CreateArchiveView(IOUnit* file, const char* name, int32_t pri
     return true;
 }
 
-// VERIFY: c5b61630 auto
-// OFFSET: 0x0045F700
 bool Blizzard::Mopaq::SFileCreateArchive(const char* path, int32_t priority, uint32_t userDataSize, System_SFile::ARCHIVEREC** result, const ArchiveOptions* options) {
     *result = nullptr;
 
@@ -1667,8 +1569,6 @@ bool Blizzard::Mopaq::SFileCreateArchive(const char* path, int32_t priority, uin
     return false;
 }
 
-// VERIFY: 962c3879 manual
-// OFFSET: 0x0045F7D0
 int32_t FindFileInOneArchive(System_SFile::ARCHIVEREC* archive, const char* name, const uint64_t& hash, const Blizzard::Util::Digest<16>& md5, uint32_t flags, System_SFile::FileLookup* lookup) {
     if (!(flags & 0x10) && (archive->externalRefs.m_value <= 0 || archive->unk_0200 > 0)) {
         return 0;
@@ -1763,8 +1663,6 @@ int32_t FindFileInOneArchive(System_SFile::ARCHIVEREC* archive, const char* name
     return 1;
 }
 
-// VERIFY: b9bc5aa5 manual
-// OFFSET: 0x0045FA10
 int32_t GetFileBlockEntry(System_SFile::ARCHIVEREC* handle, const char* name, const Blizzard::Util::Digest<16>& md5, uint32_t flags, System_SFile::ARCHIVEREC** archiveOut, System_SFile::ARCHIVEREC** recordOut, uint32_t* blockIndex, uint32_t* hashIndex, char* path) {
     if (archiveOut) {
         *archiveOut = nullptr;
@@ -1855,8 +1753,6 @@ int32_t GetFileBlockEntry(System_SFile::ARCHIVEREC* handle, const char* name, co
     return result;
 }
 
-// VERIFY: adbb7274 manual
-// OFFSET: 0x00460EA0
 int32_t Blizzard::Mopaq::SFileFileExists(System_SFile::ARCHIVEREC* handle, const char* name, uint32_t flags, System_SFile::ARCHIVEREC** archiveOut) {
     Blizzard::Util::Digest<16> md5 = System_SFile::s_emptyMd5;
     int32_t result = GetFileBlockEntry(handle, name, md5, flags, archiveOut, nullptr, nullptr, nullptr, nullptr);
@@ -1868,8 +1764,6 @@ int32_t Blizzard::Mopaq::SFileFileExists(System_SFile::ARCHIVEREC* handle, const
     return result;
 }
 
-// VERIFY: c8a17ac8 auto
-// OFFSET: 0x00460F00
 bool Blizzard::Mopaq::SFileGetFileDetails(System_SFile::ARCHIVEREC* handle, const char* name, System_SFile::ARCHIVEREC** archiveOut, int64_t* offset, uint32_t* size) {
     Blizzard::Util::Digest<16> md5 = System_SFile::s_emptyMd5;
     System_SFile::ARCHIVEREC* record = nullptr;
@@ -1894,8 +1788,6 @@ bool Blizzard::Mopaq::SFileGetFileDetails(System_SFile::ARCHIVEREC* handle, cons
     return true;
 }
 
-// VERIFY: e90f2337 auto
-// OFFSET: 0x00460FB0
 int32_t Blizzard::Mopaq::SFileFileIsLocal(const char* name, int32_t flags) {
     int32_t result = Blizzard::Streaming::CheckFileRange(nullptr, 0, 0, name, flags);
 
@@ -1920,8 +1812,6 @@ int32_t Blizzard::Mopaq::SFileFileIsLocal(const char* name, int32_t flags) {
     return result;
 }
 
-// VERIFY: eccb0185 auto
-// OFFSET: 0x00461040
 bool Blizzard::Mopaq::SFileGetIsLocalAmount(const char* name, int64_t& local, int64_t& total) {
     System_SFile::ARCHIVEREC* archive = nullptr;
     int64_t offset;
@@ -1948,8 +1838,6 @@ bool Blizzard::Mopaq::SFileGetIsLocalAmount(const char* name, int64_t& local, in
     return result;
 }
 
-// VERIFY: 2e816731 manual
-// OFFSET: 0x0042C680
 void System_SFile::ARCHIVEREC::SetMD5Check(uint32_t index, bool enabled) {
     BlockEntryTable* blocks = this->blockEntryTable;
 
@@ -1963,14 +1851,10 @@ void System_SFile::ARCHIVEREC::SetMD5Check(uint32_t index, bool enabled) {
     }
 }
 
-// VERIFY: 42f50f1a manual
-// OFFSET: 0x00431A20
 void System_SFile::ARCHIVEREC::SetBlockEntry(uint32_t index, const BLOCKENTRY& entry) {
     this->blocktable[index] = entry;
 }
 
-// VERIFY: fb240c69 manual
-// OFFSET: 0x0042C520
 void System_SFile::ARCHIVEREC::SetBlockFileTime(uint32_t index, uint64_t fileTime) {
     BlockEntryTable* blocks = this->blockEntryTable;
 
@@ -1983,8 +1867,6 @@ void System_SFile::ARCHIVEREC::SetBlockFileTime(uint32_t index, uint64_t fileTim
     }
 }
 
-// VERIFY: ec838e62 manual
-// OFFSET: 0x0042C5C0
 void System_SFile::ARCHIVEREC::SetBlockMd5(uint32_t index, const Blizzard::Util::Digest<16>& md5) {
     BlockEntryTable* blocks = this->blockEntryTable;
 
@@ -1997,8 +1879,6 @@ void System_SFile::ARCHIVEREC::SetBlockMd5(uint32_t index, const Blizzard::Util:
     }
 }
 
-// VERIFY: 4e54de6f manual
-// OFFSET: 0x0042C720
 void System_SFile::ARCHIVEREC::SetBlockCrc(uint32_t index, uint32_t crc) {
     BlockEntryTable* blocks = this->blockEntryTable;
 
@@ -2011,8 +1891,6 @@ void System_SFile::ARCHIVEREC::SetBlockCrc(uint32_t index, uint32_t crc) {
     }
 }
 
-// VERIFY: 6163de47 manual
-// OFFSET: 0x00431AC0
 bool System_SFile::ARCHIVEREC::IncreaseHashBits(int32_t* hashBits) {
     if (*hashBits == 64) {
         return false;
@@ -2032,8 +1910,6 @@ bool System_SFile::ARCHIVEREC::IncreaseHashBits(int32_t* hashBits) {
     return true;
 }
 
-// VERIFY: 82bbd725 manual
-// OFFSET: 0x00431B50
 bool System_SFile::ARCHIVEREC::ReadAdditionalAttributes() {
     Blizzard::Util::Digest<16> md5 = s_emptyMd5;
     IOMopaqUnit* file;
@@ -2110,8 +1986,6 @@ bool System_SFile::ARCHIVEREC::ReadAdditionalAttributes() {
     return true;
 }
 
-// VERIFY: a43d10d2 manual
-// OFFSET: 0x0045C5C0
 bool Blizzard::Mopaq::SFileOpenArchiveView(System_SFile::ARCHIVEREC* handle, const char* name, int32_t priority, System_SFile::ARCHIVEREC** result) {
     *result = nullptr;
 
@@ -2165,8 +2039,6 @@ bool Blizzard::Mopaq::SFileOpenArchiveView(System_SFile::ARCHIVEREC* handle, con
     return true;
 }
 
-// VERIFY: 2cf3f624 manual
-// OFFSET: 0x004610D0
 bool Blizzard::Mopaq::SFileMakeFileLocal(const char* name, int32_t priority, bool wait) {
     Blizzard::File::StreamRecord* stream = nullptr;
     System_SFile::ARCHIVEREC* archive = nullptr;
@@ -2197,9 +2069,9 @@ bool Blizzard::Mopaq::SFileMakeFileLocal(const char* name, int32_t priority, boo
 }
 
 struct BlockHash {
-    /* 0000 */ uint64_t m_hash;
-    /* 0008 */ bool m_listed;
-    /* 0009 */ uint8_t unused_0009[7];
+    uint64_t m_hash;
+    bool m_listed;
+    uint8_t unused_0009[7];
 
     bool operator<(const BlockHash& other) const {
         return this->m_hash < other.m_hash;
@@ -2207,9 +2079,9 @@ struct BlockHash {
 };
 
 struct NameHash {
-    /* 0000 */ uint64_t m_hash;
-    /* 0008 */ const char* m_name;
-    /* 000C */ uint8_t unused_000C[4];
+    uint64_t m_hash;
+    const char* m_name;
+    uint8_t unused_000C[4];
 
     bool operator<(const NameHash& other) const {
         return this->m_hash < other.m_hash;
@@ -2217,35 +2089,27 @@ struct NameHash {
 };
 
 struct DISKBLOCKENTRY {
-    /* 0000 */ uint32_t m_offset;
-    /* 0004 */ uint32_t m_compressedSize;
-    /* 0008 */ uint32_t m_fileSize;
-    /* 000C */ uint32_t m_flags;
+    uint32_t m_offset;
+    uint32_t m_compressedSize;
+    uint32_t m_fileSize;
+    uint32_t m_flags;
 };
 
-// VERIFY: a8b1614c auto
-// OFFSET: 0x00426E40
 bool System_SFile::SetFileCrc(void* context, uint32_t crc) {
     static_cast<IOMpqArchiveUnit*>(context)->m_blockEntry.m_crc = crc;
     return true;
 }
 
-// VERIFY: 17632db2 auto
-// OFFSET: 0x0042C7B0
 bool System_SFile::SetFileMd5(void* context, const uint8_t* md5) {
     static_cast<IOMpqArchiveUnit*>(context)->m_blockEntry.m_md5 = *reinterpret_cast<const Blizzard::Util::Digest<16>*>(md5);
     return true;
 }
 
-// VERIFY: 9e348560 auto
-// OFFSET: 0x0042E400
 char* System_SFile::BackslashPath(const char* path, char* buffer, uint32_t size) {
     Blizzard::String::MakeBackslashPath(path, buffer, size);
     return buffer;
 }
 
-// VERIFY: 058e6146 manual
-// OFFSET: 0x00431FD0
 void System_SFile::FinishFileWrite(void* context, uint32_t size) {
     IOMpqArchiveUnit* file = static_cast<IOMpqArchiveUnit*>(context);
     file->m_blockEntry.m_compressedSize = size;
@@ -2253,8 +2117,6 @@ void System_SFile::FinishFileWrite(void* context, uint32_t size) {
     file->m_archive->dataEnd += size;
 }
 
-// VERIFY: c53e3591 manual
-// OFFSET: 0x00437380
 int64_t System_SFile::GetDataEnd(ARCHIVEREC* archive) {
     if (archive->dataEnd == -1) {
         int64_t end = archive->archiveOffset + 44;
@@ -2272,8 +2134,6 @@ int64_t System_SFile::GetDataEnd(ARCHIVEREC* archive) {
     return archive->dataEnd;
 }
 
-// VERIFY: 44d2bb50 manual
-// OFFSET: 0x00437730
 bool System_Mopaq::CreateDiskFile(const char* name, uint32_t flags, const char* path, System_SFile::ARCHIVEREC* archive, IOMopaqUnit** result) {
     char directory[260];
 
@@ -2306,8 +2166,6 @@ bool System_Mopaq::CreateDiskFile(const char* name, uint32_t flags, const char* 
     return true;
 }
 
-// VERIFY: fcdd7fb7 manual
-// OFFSET: 0x00447480
 void System_SFile::ARCHIVEREC::ReleaseListfile() {
     if (--this->listfileRefcount <= 0) {
         this->listfile.clear();
@@ -2315,8 +2173,6 @@ void System_SFile::ARCHIVEREC::ReleaseListfile() {
     }
 }
 
-// VERIFY: 761ef484 manual
-// OFFSET: 0x004599A0
 void System_SFile::ArchivePtr::Reset(ARCHIVEREC* handle) {
     bool locked = this->locked;
 
@@ -2343,8 +2199,6 @@ void System_SFile::ArchivePtr::Reset(ARCHIVEREC* handle) {
     }
 }
 
-// VERIFY: 0c83da51 manual
-// OFFSET: 0x0045CB20
 bool System_SFile::ARCHIVEREC::AcquireListfileUncompressedBlockHash() {
     if (this->listfileRefcount++ > 0) {
         return this->listfileLoaded;
@@ -2480,8 +2334,6 @@ bool System_SFile::ARCHIVEREC::AcquireListfileUncompressedBlockHash() {
     return this->listfileLoaded;
 }
 
-// VERIFY: 8061fc10 manual
-// OFFSET: 0x0045DC50
 bool System_SFile::RebuildHashTable(ARCHIVEREC* archive, uint32_t hashSize) {
     if (!archive->AcquireListfileUncompressedBlockHash()) {
         archive->ReleaseListfile();
@@ -2548,8 +2400,6 @@ bool System_SFile::RebuildHashTable(ARCHIVEREC* archive, uint32_t hashSize) {
     return true;
 }
 
-// VERIFY: ab7e4e14 manual
-// OFFSET: 0x0045E080
 bool System_SFile::ARCHIVEREC::WriteArchiveChanges(ARCHIVEREC* archive) {
     bool result = true;
 
@@ -2871,8 +2721,6 @@ bool System_SFile::ARCHIVEREC::WriteArchiveChanges(ARCHIVEREC* archive) {
     return written;
 }
 
-// VERIFY: 6704861d manual
-// OFFSET: 0x0045FC20
 bool System_SFile::PrepareArchiveForWriting(ARCHIVEREC* archive) {
     if (archive->file && !archive->m_closeCallback) {
         archive->dataEnd = -1;
@@ -2934,8 +2782,6 @@ bool System_SFile::PrepareArchiveForWriting(ARCHIVEREC* archive) {
     return true;
 }
 
-// VERIFY: 8c9f2d53 manual
-// OFFSET: 0x00460010
 bool Blizzard::Mopaq::SFileCreateFile(System_SFile::ARCHIVEREC* handle, const char* name, uint32_t size, uint32_t flags, IOMopaqUnit** result) {
     const char* path = name;
     char buffer[260];

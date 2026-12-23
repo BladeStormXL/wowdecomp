@@ -13,13 +13,10 @@
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00B1D2AC
 static int32_t s_sleepInBackground = 1;
 
-// STATIC: 0x00B1D2B0
 static const char* s_osTypeNames[] = { "Unknown", "Win95", "Win95OSR2", "Win98", "Win98SE", "WinME", "WinNT4", "Win2000", "WinXP", "Win2003", "Win9X_Other", "WinNT_Other", "MacOS9", "MacOSX", "Linux", "WinVista" };
 
-// STATIC: 0x00A4C220
 static const uint8_t s_hexDigitValues[128] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -31,22 +28,16 @@ static const uint8_t s_hexDigitValues[128] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 
-// STATIC: 0x00D415B8
 static uintptr_t s_textStart;
 
-// STATIC: 0x00D415BC
 static uintptr_t s_textEnd;
 
-// STATIC: 0x00D415C0
 static int32_t s_cpuLogEnabled;
 
-// STATIC: 0x00D415C4
 static uint32_t s_backgroundSleepMs;
 
-// STATIC: 0x00D415C8
 static uint64_t s_MaxCpuSpeed;
 
-// OFFSET: 0x0086B0C0
 void OsSystemEnableCpuLog() {
     s_cpuLogEnabled = 1;
 }
@@ -79,27 +70,22 @@ uint32_t OsGetNumberOfProcessors() {
     return Processor::GetProcessorCount();
 }
 
-// OFFSET: 0x0086B290
 int32_t OsSleepInBackground() {
     return s_sleepInBackground;
 }
 
-// OFFSET: 0x0086B2A0
 void OsSetSleepInBackground(int32_t sleep) {
     s_sleepInBackground = sleep;
 }
 
-// OFFSET: 0x0086B2B0
 uint32_t OsGetBackgroundSleepMs() {
     return s_backgroundSleepMs;
 }
 
-// OFFSET: 0x0086B2C0
 void OsSetBackgroundSleepMs(uint32_t milliseconds) {
     s_backgroundSleepMs = milliseconds;
 }
 
-// OFFSET: 0x0086B2D0
 OsType OsGetVersion() {
     OsType retVal = OsType_Unknown;
 
@@ -111,7 +97,7 @@ OsType OsGetVersion() {
         info.dwOSVersionInfoSize = sizeof(OSVERSIONINFOA);
 
         if (!GetVersionExA(reinterpret_cast<OSVERSIONINFOA*>(&info))) {
-            STORM_ASSERT(retVal != OsType_Unknown); // 3.0: "retVal != OsType_Unknown"
+            STORM_ASSERT(retVal != OsType_Unknown);
             return retVal;
         }
     }
@@ -162,12 +148,11 @@ OsType OsGetVersion() {
             break;
     }
 
-    STORM_ASSERT(retVal != OsType_Unknown); // 3.0: "retVal != OsType_Unknown"
+    STORM_ASSERT(retVal != OsType_Unknown);
 
     return retVal;
 }
 
-// OFFSET: 0x0086B430
 void OsGetVersionString(char* buffer, int32_t size) {
     const char* name = s_osTypeNames[OsGetVersion()];
 
@@ -178,27 +163,22 @@ void OsGetVersionString(char* buffer, int32_t size) {
     SStrCopy(buffer, name, size);
 }
 
-// OFFSET: 0x0086B460
 uint32_t OsGetProcessorId() {
     return 0x783836;
 }
 
-// OFFSET: 0x0086B470
 uint32_t OsGetOsId() {
     return 0x57696E;
 }
 
-// OFFSET: 0x0086B480
 int32_t OsGetComputerName(char* buffer, uint32_t* size) {
     return GetComputerNameA(buffer, reinterpret_cast<DWORD*>(size));
 }
 
-// OFFSET: 0x0086B4A0
 int32_t OsGetUserName(char* buffer, uint32_t* size) {
     return GetUserNameA(buffer, reinterpret_cast<DWORD*>(size));
 }
 
-// OFFSET: 0x0086B4C0
 uint64_t OsGetPhysicalMemory() {
     MEMORYSTATUSEX status;
     status.dwLength = sizeof(status);
@@ -207,12 +187,10 @@ uint64_t OsGetPhysicalMemory() {
     return status.ullTotalPhys;
 }
 
-// OFFSET: 0x0086B4F0
 void* CreateNamedEventA(const char* name, int32_t manualReset) {
     return CreateEventA(nullptr, manualReset, FALSE, name);
 }
 
-// OFFSET: 0x0086B510
 void OsFindTextSectionBounds() {
     uint8_t* image = reinterpret_cast<uint8_t*>(StormGetInstance());
     IMAGE_NT_HEADERS* header = reinterpret_cast<IMAGE_NT_HEADERS*>(image + reinterpret_cast<IMAGE_DOS_HEADER*>(image)->e_lfanew);
@@ -233,7 +211,6 @@ void OsFindTextSectionBounds() {
     s_textEnd = header->OptionalHeader.ImageBase + sections[i].VirtualAddress + sections[i].Misc.VirtualSize;
 }
 
-// OFFSET: 0x0086B5A0
 void OsValidateFunctionPointer(const void* ptr) {
     if (!s_textStart || !s_textEnd) {
         OsFindTextSectionBounds();
@@ -246,7 +223,6 @@ void OsValidateFunctionPointer(const void* ptr) {
     }
 }
 
-// OFFSET: 0x0086B600
 int32_t IOsParseProcessorFrequency(const char* brand) {
     if (!brand) {
         return 0;
@@ -350,12 +326,10 @@ int32_t IOsGetPowerProfFrequency() {
     return found;
 }
 
-// OFFSET: 0x0086B780
 int32_t OsIsRemoteSession() {
     return GetSystemMetrics(SM_REMOTESESSION);
 }
 
-// OFFSET: 0x0086B790
 int32_t OsLaunchURL(const char* url) {
     if (!url || !*url) {
         return 0;

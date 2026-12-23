@@ -15,10 +15,10 @@ class Tumor : public SystemClient {
 
     class Adapter : public SystemServer, public SystemClient {
         public:
-        /* 0008 */ uint32_t m_tendrilId;
-        /* 000C */ uint32_t m_index;
-        /* 0010 */ Tumor* m_tumor;
-        /* 0014 */ SystemClient* m_client;
+        uint32_t m_tendrilId;
+        uint32_t m_index;
+        Tumor* m_tumor;
+        SystemClient* m_client;
 
         uint32_t Resolve(uint32_t token, const char* hostname) override;
         uint32_t Connect(const IP4::AddressPort& address, const uint32_t& tendrilId) override;
@@ -46,10 +46,10 @@ class Tumor : public SystemClient {
 
     class EventAdapter : public EventRouter, public EventSubscriber {
         public:
-        /* 000C */ uint32_t m_tendrilId;
-        /* 0010 */ Tumor* m_tumor;
-        /* 0014 */ uint32_t m_index;
-        /* 0018 */ EventSubscriber* m_subscriber;
+        uint32_t m_tendrilId;
+        Tumor* m_tumor;
+        uint32_t m_index;
+        EventSubscriber* m_subscriber;
 
         void SendEvent(uint8_t eventType, uint32_t adapter, const BSN::EncodedObject* data) override;
         void SendEvent(uint8_t eventType, BSN::FourCC eventId, const BSN::EncodedObject* data) override;
@@ -62,33 +62,33 @@ class Tumor : public SystemClient {
 
     private:
     struct EventBinding {
-        /* 0000 */ BSN::FourCC m_eventId;
-        /* 0004 */ EventSubscriber* m_subscriber;
-        /* 0008 */ bool m_active;
-        /* 000C */ uint32_t m_tendrilId;
+        BSN::FourCC m_eventId;
+        EventSubscriber* m_subscriber;
+        bool m_active;
+        uint32_t m_tendrilId;
     };
 
     struct ConnectionBinding {
-        /* 0000 */ uint32_t m_connection;
-        /* 0004 */ SystemClient* m_client;
-        /* 0008 */ bool m_active;
-        /* 000C */ uint32_t m_tendrilId;
+        uint32_t m_connection;
+        SystemClient* m_client;
+        bool m_active;
+        uint32_t m_tendrilId;
     };
 
     struct TokenBinding {
-        /* 0000 */ uint32_t m_token;
-        /* 0004 */ uint32_t m_request;
-        /* 0008 */ SystemClient* m_client;
-        /* 000C */ bool m_active;
+        uint32_t m_token;
+        uint32_t m_request;
+        SystemClient* m_client;
+        bool m_active;
     };
 
-    /* 0004 */ Adapter* m_adapters[NUM_ADAPTERS];
-    /* 0054 */ EventAdapter* m_eventAdapters[NUM_ADAPTERS];
-    /* 00A4 */ uint32_t m_nextTendrilId;
-    /* 00A8 */ Application* m_application;
-    /* 00AC */ EventBinding m_eventBindings[NUM_EVENT_BINDINGS];
-    /* 01EC */ ConnectionBinding m_connectionBindings[NUM_CONNECTION_BINDINGS];
-    /* 05EC */ TokenBinding m_tokenBindings[NUM_TOKEN_BINDINGS];
+    Adapter* m_adapters[NUM_ADAPTERS];
+    EventAdapter* m_eventAdapters[NUM_ADAPTERS];
+    uint32_t m_nextTendrilId;
+    Application* m_application;
+    EventBinding m_eventBindings[NUM_EVENT_BINDINGS];
+    ConnectionBinding m_connectionBindings[NUM_CONNECTION_BINDINGS];
+    TokenBinding m_tokenBindings[NUM_TOKEN_BINDINGS];
 
     public:
     void Resolved(uint32_t request, const Client::DNSInfo& info) override;

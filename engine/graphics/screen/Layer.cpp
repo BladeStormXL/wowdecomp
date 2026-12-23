@@ -20,61 +20,42 @@
 #include "engine/storm/storm.h"
 #include "engine/math/C44Matrix.h"
 
-// STATIC: 0x009EDCB8
 static const RECTF s_defaultRect = { 0.0f, 0.0f, 1.0f, 1.0f };
 
-// STATIC: 0x00AC1B88
 static char s_screenshotFormat[16] = "jpeg";
 
-// STATIC: 0x00AC1B98
 static uint32_t s_screenshotQuality = 60;
 
-// STATIC: 0x00AC1B9C
 static TSExplicitList<CILayer, offsetof(CILayer, zorderlink)> s_zorderlist;
 
-// STATIC: 0x00B49A10
 static float s_elapsedSec;
 
-// STATIC: 0x00B49A14
 static void (*s_screenshotCallback)(int32_t success);
 
-// STATIC: 0x00B49A18
 static int32_t s_noPresent;
 
-// STATIC: 0x00B49A1C
 static uint8_t* s_screenshotData;
 
-// STATIC: 0x00B49A20
 static uint32_t s_screenshotDataSize;
 
-// VERIFY: 87ac0fd7 manual
-// OFFSET: 0x004A8420
 static void* LAYER_MemAlloc(size_t bytes) {
     return SMemAlloc(bytes, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: fb9e21ad manual
-// OFFSET: 0x004A8440
 static void LAYER_MemFree(void* ptr) {
     SMemFree(ptr, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: cbcfc981 auto
-// OFFSET: 0x004A8460
 static int32_t OnIdle(const void* data, void* param) {
     s_elapsedSec += static_cast<const EVENT_DATA_IDLE*>(data)->elapsedSec;
 
     return 1;
 }
 
-// VERIFY: f03a908c auto
-// OFFSET: 0x004A8480
 void ScrnSetScreenshotFormat(const char* format) {
     SStrCopy(s_screenshotFormat, format, sizeof(s_screenshotFormat));
 }
 
-// VERIFY: 228fd240 manual
-// OFFSET: 0x004A84A0
 void ScrnSetScreenshotQuality(uint32_t quality) {
     if (quality > 10) {
         quality = 10;
@@ -85,34 +66,24 @@ void ScrnSetScreenshotQuality(uint32_t quality) {
     s_screenshotQuality = static_cast<uint32_t>(quality * 5.5f + 45.0f);
 }
 
-// VERIFY: 8f3185ff auto
-// OFFSET: 0x004A8500
 void ScrnLayerSetRect(HLAYER layer, const RECTF* rect) {
     reinterpret_cast<CILayer*>(layer)->rect = *rect;
 }
 
-// VERIFY: e30052be auto
-// OFFSET: 0x004A8530
 uint32_t ScrnLayerGetFlags(HLAYER layer) {
     return reinterpret_cast<CILayer*>(layer)->flags;
 }
 
-// VERIFY: 4573bf37 auto
-// OFFSET: 0x004A8540
 void ScrnLayerSetFlags(HLAYER layer, uint32_t flags) {
     reinterpret_cast<CILayer*>(layer)->flags = flags;
 }
 
-// VERIFY: 2c71a8fb auto
-// OFFSET: 0x004A8550
 void ScrnScreenshot(void (*callback)(int32_t success), uint8_t* data, uint32_t size) {
     s_screenshotCallback = callback;
     s_screenshotData = data;
     s_screenshotDataSize = size;
 }
 
-// VERIFY: 90b31936 auto
-// OFFSET: 0x004A8570
 static int32_t CaptureScreen() {
     uint32_t width;
     uint32_t height;
@@ -152,8 +123,6 @@ static int32_t CaptureScreen() {
     return pixels != nullptr;
 }
 
-// VERIFY: 52c6418c manual
-// OFFSET: 0x004A8720
 static int32_t OnPaint(const void* data, void* param) {
     PROFILE_ZONE_N("Scrn paint");
     if (GxHasContext() && GxIsWindowVisible()) {
@@ -266,21 +235,15 @@ static int32_t OnPaint(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: 04c6e74c auto
-// OFFSET: 0x004A8B80
 void ILayerInitialize() {
     EventRegister(EVENT_ID_IDLE, OnIdle);
     EventRegister(EVENT_ID_PAINT, OnPaint);
 }
 
-// VERIFY: 7c08fb34 auto
-// OFFSET: 0x004A8BA0
 static void ILayerPaint() {
     OnPaint(nullptr, nullptr);
 }
 
-// VERIFY: 38fdd351 manual
-// OFFSET: 0x004A8BB0
 void ScrnLayerCreate(const RECTF* rect, float zorder, uint32_t flags, void* param, void (*paintFunc)(void* param, const RECTF* rect, const RECTF* visible, float elapsedSec), HLAYER* layer) {
     const RECTF* layerRect = rect ? rect : &s_defaultRect;
 
@@ -303,20 +266,14 @@ void ScrnLayerCreate(const RECTF* rect, float zorder, uint32_t flags, void* para
     *layer = reinterpret_cast<HLAYER>(HandleCreate(ilayer, "HLAYER"));
 }
 
-// VERIFY: fc689bb0 manual
-// OFFSET: 0x004A8C90
 CILayer::~CILayer() {
 }
 
-// VERIFY: 393d0327 auto
-// OFFSET: 0x004A8B60
 void ILayerDestroy() {
     EventUnregister(EVENT_ID_IDLE, OnIdle);
     EventUnregister(EVENT_ID_PAINT, OnPaint);
 }
 
-// VERIFY: 867daeb1 auto
-// OFFSET: 0x004A8D00
 void ScrnLayerPaint() {
     ILayerPaint();
 }

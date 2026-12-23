@@ -8,7 +8,7 @@
 namespace BSN {
 class FourCC {
     public:
-    /* 0000 */ uint32_t m_value;
+    uint32_t m_value;
 
     FourCC();
     FourCC(const char* string);
@@ -30,19 +30,19 @@ class Protocol {
 
     private:
     friend class Meta::Base; // Access inferred from its direct code table lookup.
-    /* 0000 */ uint32_t bytecodeSize;
-    /* 0004 */ const uint8_t* bytecode;
-    /* 0008 */ uint32_t codeInfoCount;
-    /* 000C */ const void* const* codeInfo;
-    /* 0010 */ uint32_t version;
-    /* 0014 */ uint32_t unk_0014;
-    /* 0018 */ uint32_t typeIdCount;
-    /* 001C */ uint32_t typeInfoSize;
-    /* 0020 */ uint32_t dumpInfoSize;
-    /* 0024 */ const uint8_t* typeOffsets;
-    /* 0028 */ const uint8_t* typeInfo;
-    /* 002C */ const uint8_t* dumpOffsets;
-    /* 0030 */ const uint8_t* dumpInfo;
+    uint32_t bytecodeSize;
+    const uint8_t* bytecode;
+    uint32_t codeInfoCount;
+    const void* const* codeInfo;
+    uint32_t version;
+    uint32_t unk_0014;
+    uint32_t typeIdCount;
+    uint32_t typeInfoSize;
+    uint32_t dumpInfoSize;
+    const uint8_t* typeOffsets;
+    const uint8_t* typeInfo;
+    const uint8_t* dumpOffsets;
+    const uint8_t* dumpInfo;
 };
 
 uint32_t GetUInt32(const uint8_t*& cursor);
@@ -53,11 +53,11 @@ struct Bounds {
     static const uint8_t VARIABLE_FLAG = 0x80;
     static const uint8_t BITS_MASK = 0x7F;
 
-    /* 0000 */ int32_t m_intType;
-    /* 0004 */ uint32_t m_bits;
-    /* 0008 */ uint64_t m_min;
-    /* 0010 */ uint64_t m_max;
-    /* 0018 */ bool m_variable;
+    int32_t m_intType;
+    uint32_t m_bits;
+    uint64_t m_min;
+    uint64_t m_max;
+    bool m_variable;
 
     static void Get(bool fixed, const uint8_t*& cursor, Bounds& bounds);
 
@@ -90,12 +90,12 @@ uint32_t PeekHeaderEnum(const Protocol* protocol, uint32_t typeId);
 
 class Base {
     public:
-    /* 0000 */ const Protocol* m_protocol;
-    /* 0004 */ uint32_t m_typeId;
-    /* 0008 */ uint8_t m_header;
-    /* 000C */ const uint8_t* m_typeInfo;
-    /* 0010 */ const uint8_t* m_dumpInfo;
-    /* 0014 */ const void* const* m_codeInfo;
+    const Protocol* m_protocol;
+    uint32_t m_typeId;
+    uint8_t m_header;
+    const uint8_t* m_typeInfo;
+    const uint8_t* m_dumpInfo;
+    const void* const* m_codeInfo;
 
     Base(const Protocol* protocol, uint32_t typeId);
 };
@@ -127,44 +127,44 @@ class Real64 : public Base {
 
 class Int : public Base {
     public:
-    /* 0018 */ Type::Bounds bounds;
+    Type::Bounds bounds;
 
     Int(const Protocol* protocol, uint32_t typeId);
 };
 
 class AsciiString : public Base {
     public:
-    /* 0018 */ Type::Bounds m_bounds;
+    Type::Bounds m_bounds;
 
     AsciiString(const Protocol* protocol, uint32_t typeId);
 };
 
 class BitArray : public Base {
     public:
-    /* 0018 */ Type::Bounds m_bounds;
+    Type::Bounds m_bounds;
 
     BitArray(const Protocol* protocol, uint32_t typeId);
 };
 
 class Blob : public Base {
     public:
-    /* 0018 */ Type::Bounds m_bounds;
+    Type::Bounds m_bounds;
 
     Blob(const Protocol* protocol, uint32_t typeId);
 };
 
 class Array : public Base {
     public:
-    /* 0018 */ Type::Bounds m_bounds;
-    /* 0038 */ uint32_t m_elementTypeId;
+    Type::Bounds m_bounds;
+    uint32_t m_elementTypeId;
 
     Array(const Protocol* protocol, uint32_t typeId);
 };
 
 class Enum : public Base {
     public:
-    /* 0018 */ Type::Bounds bounds;
-    /* 0038 */ uint32_t count;
+    Type::Bounds bounds;
+    uint32_t count;
 
     Enum(const Protocol* protocol, uint32_t typeId);
     bool GetEnumField(uint64_t value, uint32_t& field) const;
@@ -172,8 +172,8 @@ class Enum : public Base {
 
 class Choice : public Base {
     public:
-    /* 0018 */ Type::Bounds bounds;
-    /* 0038 */ uint32_t count;
+    Type::Bounds bounds;
+    uint32_t count;
 
     Choice(const Protocol* protocol, uint32_t typeId);
     bool GetTagField(uint64_t tag, uint32_t& field) const;
@@ -183,8 +183,8 @@ class Choice : public Base {
 
 class Struct : public Base {
     public:
-    /* 0018 */ Type::Bounds bounds;
-    /* 0038 */ uint32_t fieldCount;
+    Type::Bounds bounds;
+    uint32_t fieldCount;
 
     Struct(const Protocol* protocol, uint32_t typeId);
     bool GetMember(uint32_t index, uint32_t& offset, uint32_t& typeId) const;
@@ -194,22 +194,22 @@ class String : public Base {
     public:
     static bool IsValid(uint32_t length, const uint8_t* data, uint32_t& count);
 
-    /* 0018 */ Type::Bounds bounds;
-    /* 0038 */ Type::Bounds charBounds;
+    Type::Bounds bounds;
+    Type::Bounds charBounds;
 
     String(const Protocol* protocol, uint32_t typeId);
 };
 
 class User : public Base {
     public:
-    /* 0018 */ uint32_t m_userTypeId;
+    uint32_t m_userTypeId;
 
     User(const Protocol* protocol, uint32_t typeId);
 };
 
 class Optional : public Base {
     public:
-    /* 0018 */ uint32_t m_elementTypeId;
+    uint32_t m_elementTypeId;
 
     Optional(const Protocol* protocol, uint32_t typeId);
 };

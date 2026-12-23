@@ -2,7 +2,6 @@
 #include "engine/base/CDataStore.h"
 #include "engine/storm/storm.h"
 
-// INLINED
 PetNameCache::PetNameCache() {
     this->m_petNumber = 0;
     this->m_name[0] = '\0';
@@ -10,13 +9,10 @@ PetNameCache::PetNameCache() {
     this->m_timestamp = 0;
 }
 
-// INLINED
 PetNameCache::~PetNameCache() {
     delete this->m_declinedNames;
 }
 
-// VERIFY: f23810ad auto
-// OFFSET: 0x00668590
 PetNameCache& PetNameCache::operator=(const PetNameCache& source) {
     this->m_petNumber = source.m_petNumber;
     SStrCopy(this->m_name, source.m_name, sizeof(this->m_name));
@@ -36,8 +32,6 @@ PetNameCache& PetNameCache::operator=(const PetNameCache& source) {
     return *this;
 }
 
-// VERIFY: b3d5f8cd auto
-// OFFSET: 0x007F7550
 void PetNameCache::Pack(CDataStore* msg) {
     msg->Put(this->m_petNumber);
     msg->PutString(this->m_name);
@@ -55,8 +49,6 @@ void PetNameCache::Pack(CDataStore* msg) {
     msg->Put(this->m_timestamp);
 }
 
-// VERIFY: cb4c25ee manual
-// OFFSET: 0x007F75D0
 void PetNameCache::Unpack(CDataStore* msg) {
     uint8_t hasDeclinedNames;
     msg->Get(this->m_petNumber);

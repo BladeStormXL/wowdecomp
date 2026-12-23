@@ -9,9 +9,9 @@ class SFileImpl;
 
 class GlyphSlotRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_type;
-    /* 0008 */ int32_t m_tooltip;
+    int32_t m_id;
+    int32_t m_type;
+    int32_t m_tooltip;
 
     GlyphSlotRec();
     ~GlyphSlotRec();

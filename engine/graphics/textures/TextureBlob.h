@@ -22,16 +22,16 @@ struct SBlobTexture {
     // hashed by another blob; RemoveTextures skips the hash delete and clears it (inferred).
     static constexpr uint8_t LEVELS_DUPLICATE_NAME = 0x80;
 
-    /* 0000 */ uint32_t m_nameOffset;
-    /* 0004 */ uint32_t m_dataOffset;
-    /* 0008 */ uint8_t m_width;
-    /* 0009 */ uint8_t m_height;
-    /* 000A */ int8_t m_numLevels;
-    /* 000B */ uint8_t m_format;
+    uint32_t m_nameOffset;
+    uint32_t m_dataOffset;
+    uint8_t m_width;
+    uint8_t m_height;
+    int8_t m_numLevels;
+    uint8_t m_format;
 };
 
 struct HASHKEY_TEXTUREBLOBFILE {
-    /* 0000 */ const char* m_filename;
+    const char* m_filename;
 
     HASHKEY_TEXTUREBLOBFILE();
     bool operator==(const HASHKEY_TEXTUREBLOBFILE& key) const;
@@ -46,8 +46,8 @@ class CTextureBlobTexture : public TSHashObject<CTextureBlobTexture, HASHKEY_TEX
     private:
     friend class CTextureBlob;
 
-    /* 0018 */ CTextureBlob* m_blob;
-    /* 001C */ SBlobTexture* m_blobTexture;
+    CTextureBlob* m_blob;
+    SBlobTexture* m_blobTexture;
 };
 
 class CTextureBlob {
@@ -63,14 +63,14 @@ class CTextureBlob {
     static void RebuildHashTable();
     static CTextureBlob* FindBlob(const char* fileName);
 
-    /* 0000 */ char m_filename[260];
-    /* 0104 */ uint8_t* m_fileData;
-    /* 0108 */ SBlobTexture* m_textures;
-    /* 010C */ uint32_t m_textureCount;
-    /* 0110 */ const char* m_names;
-    /* 0114 */ uint8_t* m_levelData;
+    char m_filename[260];
+    uint8_t* m_fileData;
+    SBlobTexture* m_textures;
+    uint32_t m_textureCount;
+    const char* m_names;
+    uint8_t* m_levelData;
     public:
-    /* 0118 */ TSLink<CTextureBlob> m_link;
+    TSLink<CTextureBlob> m_link;
 
     CTextureBlob();
     ~CTextureBlob();

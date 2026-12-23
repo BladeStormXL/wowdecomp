@@ -41,23 +41,23 @@ class CMapChunkLiquidBuf {
     static void AssertCacheEmpty();
 #endif
 
-    /* 0000 */ uint32_t m_flags;
-    /* 0004 */ float m_flushTimer;
-    /* 0008 */ uint32_t m_vertexDataSize;
-    /* 000C */ uint32_t m_indexDataSize;
-    /* 0010 */ CGxBuf* m_vertexBuf;
-    /* 0014 */ CGxBuf* m_indexBuf;
-    /* 0018 */ CGxPool* m_vertexPool;
-    /* 001C */ CGxPool* m_indexPool;
-    /* 0020 */ TSLink<CMapChunkLiquidBuf> m_link;
+    uint32_t m_flags;
+    float m_flushTimer;
+    uint32_t m_vertexDataSize;
+    uint32_t m_indexDataSize;
+    CGxBuf* m_vertexBuf;
+    CGxBuf* m_indexBuf;
+    CGxPool* m_vertexPool;
+    CGxPool* m_indexPool;
+    TSLink<CMapChunkLiquidBuf> m_link;
 };
 
 class CMapChunkLiquid {
     public:
-    /* 0000 */ uint32_t m_vertexDataSize;
-    /* 0004 */ uint32_t m_indexDataSize;
-    /* 0008 */ TSExplicitList<CMapChunkLiquidBuf, offsetof(CMapChunkLiquidBuf, m_link)> m_liquids;
-    /* 0014 */ TSLink<CMapChunkLiquid> m_link;
+    uint32_t m_vertexDataSize;
+    uint32_t m_indexDataSize;
+    TSExplicitList<CMapChunkLiquidBuf, offsetof(CMapChunkLiquidBuf, m_link)> m_liquids;
+    TSLink<CMapChunkLiquid> m_link;
 
     CMapChunkLiquid();
     ~CMapChunkLiquid();

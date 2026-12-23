@@ -8,13 +8,13 @@
 
 class CILayer : public CHandleObject {
     public:
-    /* 0008 */ RECTF rect;
-    /* 0018 */ RECTF visible;
-    /* 0028 */ float zorder;
-    /* 002C */ uint32_t flags;
-    /* 0030 */ void* param;
-    /* 0034 */ void (*m_paintFunc)(void* param, const RECTF* rect, const RECTF* visible, float elapsedSec);
-    /* 0038 */ TSLink<CILayer> zorderlink;
+    RECTF rect;
+    RECTF visible;
+    float zorder;
+    uint32_t flags;
+    void* param;
+    void (*m_paintFunc)(void* param, const RECTF* rect, const RECTF* visible, float elapsedSec);
+    TSLink<CILayer> zorderlink;
 
     virtual ~CILayer();
 };

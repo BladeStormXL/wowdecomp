@@ -7,8 +7,6 @@ StableSlotPricesRec::StableSlotPricesRec() {
 StableSlotPricesRec::~StableSlotPricesRec() {
 }
 
-// VERIFY: 07c61246 auto
-// OFFSET: 0x008B97E0
 const char* StableSlotPricesRec::GetFilename() {
     return "DBFilesClient\\StableSlotPrices.dbc";
 }

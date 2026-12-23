@@ -36,7 +36,6 @@
 #include "game/data/db/DBClient.h"
 #include "game/entities/units/Types.h"
 
-// STATIC: 0x00A45570
 static const uint32_t s_ribbonBlendModes[] = { 0, 1, 2, 10, 3, 4, 5 };
 
 /// By the count of bones of a vertex.
@@ -44,22 +43,16 @@ void (*const CM2Model::s_transformVertices[5])(CM2Model*, M2SkinSection*, uint8_
     CM2Model::TransformVertices_sse, CM2Model::TransformVerticesOneBone_sse, CM2Model::TransformVertices_sse, CM2Model::TransformVertices_sse, CM2Model::TransformVertices_sse
 };
 
-// STATIC: 0x00D411A0
 TSGrowableArray<C3Vector> CM2Model::s_collisionPositions;
 
-// STATIC: 0x00D411B0
 TSGrowableArray<uint32_t> CM2Model::s_collisionCodes;
 
-// STATIC: 0x00D411C0
 TSGrowableArray<M2ModelCallback> CM2Model::s_callbacks;
 
-// INLINED
 CM2ModelCall::CM2ModelCall() {
     this->m_type = EModelModQ::MODEL_COMMAND_NOT_QUEUED;
 }
 
-// VERIFY: 35d86a94 auto
-// OFFSET: 0x00823D50
 void CModelBatchList::Add(CM2Model* model, uint32_t batchIndex) {
     if (this->m_count < this->m_maxCount) {
         this->m_batches[this->m_count].m_model = model;
@@ -68,8 +61,6 @@ void CModelBatchList::Add(CM2Model* model, uint32_t batchIndex) {
     }
 }
 
-// VERIFY: d951ddda manual
-// OFFSET: 0x00823D90
 void CM2Model::DetachFromScene() {
     if (this->m_scenePrev) {
         *this->m_scenePrev = this->m_sceneNext;
@@ -99,8 +90,6 @@ void CM2Model::DetachFromScene() {
     this->m_scene = nullptr;
 }
 
-// VERIFY: d45d8886 auto
-// OFFSET: 0x00823E40
 BOOL CM2Model::CanUpdateNonReadyTextures() {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         return 0;
@@ -123,29 +112,25 @@ BOOL CM2Model::CanUpdateNonReadyTextures() {
     return 1;
 }
 
-// VERIFY: b2c20bd9 auto
-// OFFSET: 0x00823ED0
 void CM2Model::WaitForLoad(const char* reason) {
     if (this->m_shared->m_asyncObject) {
         AsyncFileReadWait(this->m_shared->m_asyncObject);
     }
-    STORM_ASSERT(m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_MODEL_LOADED); // 12213: "m_shared->m_m2DataLoaded"
+    STORM_ASSERT(m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_MODEL_LOADED);
 
     if (this->m_shared->m_asyncObject) {
         AsyncFileReadWait(this->m_shared->m_asyncObject);
     }
-    STORM_ASSERT(m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_SKIN_LOADED); // 12213: "m_shared->m_skinProfileLoaded"
+    STORM_ASSERT(m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_SKIN_LOADED);
 
     if (this->m_creationFlags & INSTANCE_FLAGS::INSTANCE_INITIALIZE_ON_DEMAND) {
-        STORM_ASSERT(!(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)); // 12213: "!m_loaded"
+        STORM_ASSERT(!(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED));
         this->InitializeLoaded();
     } else {
-        STORM_ASSERT(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED); // 12213: "m_loaded"
+        STORM_ASSERT(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
     }
 }
 
-// VERIFY: 240e75c9 auto
-// OFFSET: 0x00823F10
 void CM2Model::SetAnimating(int32_t animating) {
     STORM_ASSERT(m_scenePrev);
     STORM_ASSERT(*m_scenePrev == this);
@@ -186,14 +171,10 @@ unlink:
     }
 }
 
-// VERIFY: 716d467d auto
-// OFFSET: 0x00823F90
 static int32_t BatchesMatch(const M2Batch* a, const M2Batch* b, const M2SkinSection* sectionA, const M2SkinSection* sectionB) {
     return a->m_colorIndex == b->m_colorIndex && a->m_materialIndex == b->m_materialIndex && a->m_textureComboIndex == b->m_textureComboIndex && a->m_textureWeightComboIndex == b->m_textureWeightComboIndex && a->m_textureTransformComboIndex == b->m_textureTransformComboIndex && sectionA->boneComboIndex == sectionB->boneComboIndex;
 }
 
-// VERIFY: bf4ba22e auto
-// OFFSET: 0x00823FE0
 void CM2Model::SetSequenceCallback(M2SequenceCallback callback, uint64_t param) {
     if (this->m_sequenceCallback == callback && this->m_sequenceCallbackParam == param) {
         return;
@@ -215,8 +196,6 @@ void CM2Model::SetSequenceCallback(M2SequenceCallback callback, uint64_t param) 
     }
 }
 
-// VERIFY: 673d0acf auto
-// OFFSET: 0x00824060
 void CM2Model::SetEventCallback(M2EventCallback callback, uint64_t param) {
     if (this->m_eventCallback == callback && this->m_eventCallbackParam == param) {
         return;
@@ -240,8 +219,6 @@ void CM2Model::SetEventCallback(M2EventCallback callback, uint64_t param) {
     }
 }
 
-// VERIFY: af6c7545 manual
-// OFFSET: 0x008240F0
 void CM2Model::SetLightEnabled(uint32_t lightIndex, uint32_t enabled) {
     if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
         STORM_ASSERT(lightIndex < m_shared->m_data->lights.count);
@@ -262,8 +239,6 @@ void CM2Model::SetLightEnabled(uint32_t lightIndex, uint32_t enabled) {
     }
 }
 
-// VERIFY: 15a8f3dc auto
-// OFFSET: 0x00824170
 HCAMERA CM2Model::GetCameraByIndex(uint32_t cameraIndex) {
     this->EnsureInitialized();
 
@@ -271,8 +246,6 @@ HCAMERA CM2Model::GetCameraByIndex(uint32_t cameraIndex) {
     return this->m_cameras[cameraIndex].m_camera;
 }
 
-// VERIFY: 38985dd6 auto
-// OFFSET: 0x008241D0
 BOOL CM2Model::HasLiveRibbons() {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         return 0;
@@ -289,8 +262,6 @@ BOOL CM2Model::HasLiveRibbons() {
     return 0;
 }
 
-// VERIFY: fdbbd9d7 manual
-// OFFSET: 0x00824230
 void CM2Model::SetRibbonsEnabled(uint32_t enabled) {
     if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
         int32_t count = this->m_shared->m_data->ribbons.count;
@@ -314,8 +285,6 @@ void CM2Model::SetRibbonsEnabled(uint32_t enabled) {
     }
 }
 
-// VERIFY: 8386034a manual
-// OFFSET: 0x008242C0
 BOOL CM2Model::HasLiveParticles() {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         return 0;
@@ -338,8 +307,6 @@ uint32_t CM2Model::GetInstanceCountMax() {
     return this->m_shared->DrawsInGroups() ? 0xFFFFFFFF : 1;
 }
 
-// VERIFY: 1593de47 auto
-// OFFSET: 0x00824380
 uint32_t CM2Model::GetCurrentLightCount() {
     this->EnsureInitialized();
 
@@ -348,8 +315,6 @@ uint32_t CM2Model::GetCurrentLightCount() {
     return lighting ? lighting->m_lightCount : 0;
 }
 
-// VERIFY: 06f8b93f auto
-// OFFSET: 0x008243E0
 void CM2Model::ChangeEmittersFrameOfReference(const C44Matrix* matrix) {
     M2Data* data = this->m_shared->m_data;
 
@@ -362,8 +327,6 @@ void CM2Model::ChangeEmittersFrameOfReference(const C44Matrix* matrix) {
     }
 }
 
-// VERIFY: 2e7cc77d auto
-// OFFSET: 0x00824460
 void CM2Model::ChangeFrameOfReference(const C44Matrix* matrix) {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         return;
@@ -392,8 +355,6 @@ void CM2Model::ChangeFrameOfReference(const C44Matrix* matrix) {
     }
 }
 
-// VERIFY: d320c318 auto
-// OFFSET: 0x008244F0
 void CM2Model::LinkToCallbackListTail() {
     CM2Shared* shared = this->m_shared;
     this->m_callbackPrev = shared->m_callbackListTail;
@@ -402,8 +363,6 @@ void CM2Model::LinkToCallbackListTail() {
     this->m_shared->m_callbackListTail = &this->m_callbackNext;
 }
 
-// VERIFY: f8581834 auto
-// OFFSET: 0x00824510
 void CM2Model::UnlinkFromCallbackList() {
     if (!this->m_callbackPrev) {
         return;
@@ -421,8 +380,6 @@ void CM2Model::UnlinkFromCallbackList() {
     this->m_callbackNext = nullptr;
 }
 
-// VERIFY: a722b0dd auto
-// OFFSET: 0x00824550
 BOOL CM2Model::IsBatchDoodadCompatible(M2Batch* batch) {
     uint32_t cacheFlags = M2GetCacheFlags();
 
@@ -437,8 +394,6 @@ BOOL CM2Model::IsBatchDoodadCompatible(M2Batch* batch) {
     return 0;
 }
 
-// VERIFY: 4aed42f9 auto
-// OFFSET: 0x008245B0
 void CM2Model::ComputeLoadProgress(int64_t& loaded, int64_t& total) {
     SFile::FileGetIsLocalAmount(this->m_shared->m_fileName, loaded, total);
     total++;
@@ -458,8 +413,6 @@ void CM2Model::ComputeLoadProgress(int64_t& loaded, int64_t& total) {
     }
 }
 
-// VERIFY: 4f897dd8 manual
-// OFFSET: 0x008248C0
 CM2Lighting::CM2Lighting() {
     this->m_sphere4.c.x = 0.0f;
     this->m_sphere4.r = 0.0f;
@@ -481,14 +434,10 @@ CM2Lighting::CM2Lighting() {
     this->m_liquidPlane.d = 0.0f;
 }
 
-// VERIFY: 5e9baa29 auto
-// OFFSET: 0x00824980
 M2ModelLight::M2ModelLight() {
     this->m_enabled = 1;
 }
 
-// VERIFY: c4261ac5 manual
-// OFFSET: 0x00824A00
 M2ModelParticle::M2ModelParticle() {
     this->m_emitting = 1;
     this->m_active = 1;
@@ -496,8 +445,6 @@ M2ModelParticle::M2ModelParticle() {
     this->m_serialUpdate = 0;
 }
 
-// VERIFY: f7c9049f manual
-// OFFSET: 0x00824A80
 static void __fastcall ComputeWorldTransformBasis(C44Matrix* matrix, const C3Vector& up) {
     float bx = matrix->a2 * up.y - matrix->a1 * up.z;
     float by = matrix->a0 * up.z - matrix->a2 * up.x;
@@ -526,8 +473,6 @@ static void __fastcall ComputeWorldTransformBasis(C44Matrix* matrix, const C3Vec
     matrix->c2 = up.z;
 }
 
-// VERIFY: b81a5759 manual
-// OFFSET: 0x00824D30
 void CM2Model::FreeExternalResources() {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         return;
@@ -576,8 +521,6 @@ void CM2Model::FreeExternalResources() {
     }
 }
 
-// VERIFY: 78234ce5 manual
-// OFFSET: 0x00824ED0
 int32_t CM2Model::Release() {
     STORM_ASSERT((int) m_refCount > 0);
 
@@ -590,8 +533,6 @@ int32_t CM2Model::Release() {
     return this->m_refCount;
 }
 
-// VERIFY: f4fc2dd4 manual
-// OFFSET: 0x00824F00
 uint32_t CM2Model::IsLoaded(BOOL wait, int32_t attachments) {
     if (this->m_creationFlags & INSTANCE_FLAGS::INSTANCE_INITIALIZE_ON_DEMAND) {
         STORM_ASSERT(attachments == 0);
@@ -632,8 +573,6 @@ uint32_t CM2Model::IsLoaded(BOOL wait, int32_t attachments) {
     return 1;
 }
 
-// VERIFY: 1574132e auto
-// OFFSET: 0x00824FC0
 BOOL CM2Model::IsDrawable(BOOL wait, int32_t recursive) {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) && wait) {
         this->WaitForLoad(nullptr);
@@ -666,8 +605,6 @@ BOOL CM2Model::IsDrawable(BOOL wait, int32_t recursive) {
     return 1;
 }
 
-// VERIFY: bf2e7ab4 auto
-// OFFSET: 0x008250B0
 void CM2Model::LinkToAsyncHeadRecursive(int32_t textures) {
     CAsyncObject* object = this->m_shared->m_asyncObject;
 
@@ -688,16 +625,12 @@ void CM2Model::LinkToAsyncHeadRecursive(int32_t textures) {
     }
 }
 
-// VERIFY: e8cd7c5c auto
-// OFFSET: 0x00825150
 void CM2Model::LinkToAsyncHead(int32_t textures) {
     AsyncFile::EnterQueueLock();
     this->LinkToAsyncHeadRecursive(textures);
     AsyncFile::LeaveQueueLock();
 }
 
-// VERIFY: 517a3986 manual
-// OFFSET: 0x00825170
 void CM2Model::UpdateLoaded() {
     CM2Model* model = this;
 
@@ -715,16 +648,12 @@ void CM2Model::UpdateLoaded() {
     } while (model);
 }
 
-// VERIFY: 1dcb21eb auto
-// OFFSET: 0x008251B0
 void CM2Model::SetLoadedCallback(void (*callback)(CM2Model*, void*), void* arg) {
     this->m_loadedCallback = callback;
     this->m_loadedArg = arg;
     this->UpdateLoaded();
 }
 
-// VERIFY: 2966a4ec manual
-// OFFSET: 0x008251D0
 void CM2Model::SetWorldTransform(const C3Vector& position, float rotation, float scale) {
     C44Matrix& matrix = this->m_worldTransform;
     matrix.Identity();
@@ -736,8 +665,6 @@ void CM2Model::SetWorldTransform(const C3Vector& position, float rotation, float
     matrix.d2 = position.z;
 }
 
-// VERIFY: ceb10740 manual
-// OFFSET: 0x00825260
 void CM2Model::ReplaceTexture(uint32_t type, HTEXTURE texture) {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         CM2ModelCall* call = new (__FILE__, __LINE__) CM2ModelCall();
@@ -790,8 +717,6 @@ void CM2Model::ReplaceTexture(uint32_t type, HTEXTURE texture) {
     this->m_runtimeFlags &= ~M2_FLAGS::M2_UNKNOWN_10;
 }
 
-// VERIFY: 859397f9 manual
-// OFFSET: 0x00825410
 void CM2Model::ReplaceParticleColor(uint32_t id, CImVector color0, CImVector color1, CImVector color2) {
     if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
         M2Data* data = this->m_shared->m_data;
@@ -820,8 +745,6 @@ void CM2Model::ReplaceParticleColor(uint32_t id, CImVector color0, CImVector col
     }
 }
 
-// VERIFY: bf0dc568 manual
-// OFFSET: 0x008254F0
 CAaBox CM2Model::GetMaxBoundingBoxPlusAttachments() {
     this->EnsureInitialized();
 
@@ -851,8 +774,6 @@ CAaBox CM2Model::GetMaxBoundingBoxPlusAttachments() {
     return box;
 }
 
-// VERIFY: fbee199d manual
-// OFFSET: 0x00825660
 CAaSphere CM2Model::GetMaxBoundingSpherePlusAttachments() {
     this->EnsureInitialized();
 
@@ -878,8 +799,6 @@ CAaSphere CM2Model::GetMaxBoundingSpherePlusAttachments() {
     return sphere;
 }
 
-// VERIFY: 4e809ba8 manual
-// OFFSET: 0x00825750
 CAaBox CM2Model::GetCurrentBoundingBox() {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) || !(this->m_runtimeFlags & M2_FLAGS::M2_WORLD_TRANSFORM_VALID)) {
         CAaBox result;
@@ -937,8 +856,6 @@ CAaBox CM2Model::GetCurrentBoundingBox() {
     return box;
 }
 
-// VERIFY: 21639f35 manual
-// OFFSET: 0x00825A60
 CAaBox CM2Model::GetSplitBodyBoundingBox(uint32_t boneId) {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) || !(this->m_runtimeFlags & M2_FLAGS::M2_WORLD_TRANSFORM_VALID)) {
         CAaBox result;
@@ -1006,8 +923,6 @@ CAaBox CM2Model::GetSplitBodyBoundingBox(uint32_t boneId) {
     return box;
 }
 
-// VERIFY: ad274cd1 manual
-// OFFSET: 0x00825D70
 void CM2Model::UnoptimizeVisibleGeometry() {
     M2ModelOptGeo* optGeo = this->m_optGeo;
 
@@ -1031,8 +946,6 @@ void CM2Model::UnoptimizeVisibleGeometry() {
     this->m_optGeo = nullptr;
 }
 
-// VERIFY: 8a7a94e4 manual
-// OFFSET: 0x00825E00
 BOOL CM2Model::HasSequence(const M2Data* data, uint32_t id) {
     uint32_t hashCount = data->sequenceIdxHashById.count;
     uint32_t index;
@@ -1066,16 +979,12 @@ BOOL CM2Model::HasSequence(const M2Data* data, uint32_t id) {
     return index < data->sequences.count;
 }
 
-// VERIFY: 73b3e0d6 auto
-// OFFSET: 0x00825EE0
 BOOL CM2Model::HasSequence(uint32_t id) {
     this->EnsureInitialized();
 
     return this->HasSequence(this->m_shared->m_data, id);
 }
 
-// VERIFY: cf5b210a auto
-// OFFSET: 0x00825F40
 uint32_t CM2Model::ResolveSequenceFallback(uint32_t id) {
     if (id >= ANIM_COUNT) {
         return INVALID_ANIMATION;
@@ -1116,8 +1025,6 @@ uint32_t CM2Model::ResolveSequenceFallback(uint32_t id) {
     return INVALID_ANIMATION;
 }
 
-// VERIFY: af94bf41 manual
-// OFFSET: 0x00826050
 BOOL CM2Model::IsSequenceLoaded(uint32_t id) {
     if (id >= ANIM_COUNT) {
         return 0;
@@ -1128,8 +1035,6 @@ BOOL CM2Model::IsSequenceLoaded(uint32_t id) {
     return this->ResolveSequenceFallback(id) != 0xFFFFFFFF;
 }
 
-// VERIFY: 89cf9cd8 manual
-// OFFSET: 0x008260C0
 uint16_t CM2Model::FindSequenceIndex(const M2Data* data, uint32_t id, int32_t variation) {
     uint32_t hashCount = data->sequenceIdxHashById.count;
     uint32_t index = 0xFFFF;
@@ -1174,8 +1079,6 @@ uint16_t CM2Model::FindSequenceIndex(const M2Data* data, uint32_t id, int32_t va
     return static_cast<uint16_t>(index);
 }
 
-// VERIFY: 5546bff4 manual
-// OFFSET: 0x008261B0
 uint32_t CM2Model::FindSequenceVariationCount(const M2Data* data, uint32_t id) {
     this->EnsureInitialized();
 
@@ -1221,18 +1124,14 @@ uint32_t CM2Model::FindSequenceVariationCount(const M2Data* data, uint32_t id) {
     return count;
 }
 
-// VERIFY: 339ad9b4 auto
-// OFFSET: 0x008262F0
 uint32_t CM2Model::GetSequenceVariationCount(uint32_t id) {
     this->EnsureInitialized();
 
     return this->FindSequenceVariationCount(this->m_shared->m_data, id);
 }
 
-// VERIFY: 0ce274db manual
-// OFFSET: 0x00826350
 M2SequenceFallback* CM2Model::SequenceFallbackById(M2SequenceFallback* result, uint32_t id) {
-    STORM_ASSERT(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED); // 12213: "m_loaded"
+    STORM_ASSERT(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
 
     M2Data* data = this->m_shared->m_data;
     uint32_t defaultId;
@@ -1296,8 +1195,6 @@ M2SequenceFallback* CM2Model::SequenceFallbackById(M2SequenceFallback* result, u
     return result;
 }
 
-// VERIFY: ba1ac68b auto
-// OFFSET: 0x008264B0
 BOOL CM2Model::HasBone(uint32_t boneId) {
     this->EnsureInitialized();
 
@@ -1315,8 +1212,6 @@ BOOL CM2Model::HasBone(uint32_t boneId) {
     return data->bones.count && (boneId == M2_KEY_BONE_NONE || (boneId < data->boneIndicesById.count && data->boneIndicesById[boneId] != 0xFFFF));
 }
 
-// VERIFY: addba282 manual
-// OFFSET: 0x00826530
 C3Vector CM2Model::GetBonePivot(uint32_t boneId) {
     this->EnsureInitialized();
 
@@ -1340,8 +1235,6 @@ C3Vector CM2Model::GetBonePivot(uint32_t boneId) {
     return C3Vector(0.0f, 0.0f, 0.0f);
 }
 
-// VERIFY: 5861eddd manual
-// OFFSET: 0x008265E0
 void CM2Model::SetBoneFlags(uint32_t boneId, uint32_t flags, uint32_t mask) {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         CM2ModelCall* call = new (__FILE__, __LINE__) CM2ModelCall();
@@ -1376,8 +1269,6 @@ void CM2Model::SetBoneFlags(uint32_t boneId, uint32_t flags, uint32_t mask) {
     }
 }
 
-// VERIFY: 5b14b345 manual
-// OFFSET: 0x008266B0
 int32_t CM2Model::GetBoneSequenceInfo(uint32_t boneId, M2BoneSequenceInfo& info) {
     this->EnsureInitialized();
 
@@ -1418,8 +1309,6 @@ int32_t CM2Model::GetBoneSequenceInfo(uint32_t boneId, M2BoneSequenceInfo& info)
     return 1;
 }
 
-// VERIFY: 271ac2da manual
-// OFFSET: 0x008267E0
 uint32_t CM2Model::GetBoneSequenceId(uint32_t boneId) {
     this->EnsureInitialized();
 
@@ -1443,8 +1332,6 @@ uint32_t CM2Model::GetBoneSequenceId(uint32_t boneId) {
     return 0;
 }
 
-// VERIFY: 324c5a2e manual
-// OFFSET: 0x00826870
 uint32_t CM2Model::GetBoneSequenceAnimId(uint32_t boneId, uint32_t* variation) {
     if (variation) {
         *variation = 0;
@@ -1482,8 +1369,6 @@ uint32_t CM2Model::GetBoneSequenceAnimId(uint32_t boneId, uint32_t* variation) {
     return data->sequences[sequenceIndex].id;
 }
 
-// VERIFY: a5462ec6 manual
-// OFFSET: 0x00826930
 float CM2Model::GetBoneSequenceSpeed(uint32_t boneId) {
     this->EnsureInitialized();
 
@@ -1507,8 +1392,6 @@ float CM2Model::GetBoneSequenceSpeed(uint32_t boneId) {
     return 1.0f;
 }
 
-// VERIFY: 6b99d12c manual
-// OFFSET: 0x008269C0
 int32_t CM2Model::OnSequenceInterrupted(uint32_t boneId, uint16_t boneIndex) {
     M2SequenceCallback callback = this->m_sequenceCallback;
     M2ModelBone* bone = &this->m_bones[boneIndex];
@@ -1532,8 +1415,6 @@ int32_t CM2Model::OnSequenceInterrupted(uint32_t boneId, uint16_t boneIndex) {
     return result ? 1 : result;
 }
 
-// VERIFY: a5ebd842 manual
-// OFFSET: 0x00826A60
 int32_t CM2Model::BoneHasParent(uint32_t boneId) {
     this->EnsureInitialized();
 
@@ -1550,7 +1431,7 @@ int32_t CM2Model::BoneHasParent(uint32_t boneId) {
 
 #if defined(WOWDECOMP_ASSERTIONS)
     if (boneIndex < data->bones.count) {
-        STORM_ASSERT(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED); // 12213: "m_loaded"
+        STORM_ASSERT(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
         STORM_ASSERT(boneIndex < m_shared->m_data->bones.count);
     }
 #endif
@@ -1558,8 +1439,6 @@ int32_t CM2Model::BoneHasParent(uint32_t boneId) {
     return boneIndex < data->bones.count && boneIndex && data->bones[boneIndex].parentIndex != 0xFFFF;
 }
 
-// VERIFY: 781d6a98 manual
-// OFFSET: 0x00826B00
 void CM2Model::SetupBoneSequence(uint16_t sequenceIndex, M2SequenceFallback fallback, uint32_t time, float speed, M2ModelBoneSeq* boneSequence) {
     M2Sequence* sequence = &this->m_shared->m_data->sequences[sequenceIndex];
     int32_t minRepeat = sequence->replay.l;
@@ -1605,8 +1484,6 @@ void CM2Model::SetupBoneSequence(uint16_t sequenceIndex, M2SequenceFallback fall
     boneSequence->m_invSpeed = invSpeed;
 }
 
-// VERIFY: 70eb6b82 manual
-// OFFSET: 0x00826C40
 void CM2Model::SetPrimaryBoneSequence(uint16_t sequenceIndex, uint16_t boneIndex, M2SequenceFallback fallback, uint32_t time, float speed, int32_t blend) {
     M2ModelBone* bone = &this->m_bones[boneIndex];
     M2Sequence* sequence = &this->m_shared->m_data->sequences[sequenceIndex];
@@ -1652,8 +1529,6 @@ void CM2Model::SetPrimaryBoneSequence(uint16_t sequenceIndex, uint16_t boneIndex
     }
 }
 
-// VERIFY: bac43143 manual
-// OFFSET: 0x00826DD0
 void CM2Model::SetSecondaryBoneSequence(uint16_t sequenceIndex, uint16_t boneIndex, M2SequenceFallback fallback, uint32_t time, float speed) {
     M2ModelBone* bone = &this->m_bones[boneIndex];
     uint32_t duration = this->m_shared->m_data->sequences[sequenceIndex].duration;
@@ -1664,8 +1539,6 @@ void CM2Model::SetSecondaryBoneSequence(uint16_t sequenceIndex, uint16_t boneInd
     this->SetupBoneSequence(sequenceIndex, fallback, time, speed, &bone->secondarySequence);
 }
 
-// VERIFY: ddf01210 manual
-// OFFSET: 0x00826E60
 void CM2Model::PickRandomSequenceVariation(uint32_t* variation, uint16_t* sequenceIndex) {
     *variation = 0;
 
@@ -1688,8 +1561,6 @@ void CM2Model::PickRandomSequenceVariation(uint32_t* variation, uint16_t* sequen
     }
 }
 
-// VERIFY: b25072e9 manual
-// OFFSET: 0x00826ED0
 void CM2Model::SetBoneSequenceTime(uint32_t boneId, uint32_t time) {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         CM2ModelCall* call = new (__FILE__, __LINE__) CM2ModelCall();
@@ -1736,8 +1607,6 @@ void CM2Model::SetBoneSequenceTime(uint32_t boneId, uint32_t time) {
     bone->sequence.m_endTime = startTime + static_cast<uint32_t>(absInvSpeed * duration);
 }
 
-// VERIFY: 1344bdcc manual
-// OFFSET: 0x00827000
 void CM2Model::SetBoneSequenceSpeed(uint32_t boneId, float speed) {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         CM2ModelCall* call = new (__FILE__, __LINE__) CM2ModelCall();
@@ -1788,8 +1657,6 @@ void CM2Model::SetBoneSequenceSpeed(uint32_t boneId, float speed) {
     bone->sequence.m_invSpeed = invSpeed;
 }
 
-// VERIFY: 13ebc48b manual
-// OFFSET: 0x00827190
 void CM2Model::LoadSequence(uint32_t id) {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         CM2ModelCall* call = new (__FILE__, __LINE__) CM2ModelCall();
@@ -1852,8 +1719,6 @@ void CM2Model::LoadSequence(uint32_t id) {
     }
 }
 
-// VERIFY: 0b075a87 manual
-// OFFSET: 0x008272F0
 void CM2Model::SetBoneProceduralTransform(uint32_t boneId, const C44Matrix& matrix) {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         CM2ModelCall* call = new (__FILE__, __LINE__) CM2ModelCall();
@@ -1895,8 +1760,6 @@ void CM2Model::SetBoneProceduralTransform(uint32_t boneId, const C44Matrix& matr
     *bone->proceduralTransform = matrix;
 }
 
-// VERIFY: 9445f766 auto
-// OFFSET: 0x008273D0
 BOOL CM2Model::HasAttachment(uint32_t id) {
     this->EnsureInitialized();
 
@@ -1909,8 +1772,6 @@ BOOL CM2Model::HasAttachment(uint32_t id) {
     return data->attachments.count > 0xFFFF;
 }
 
-// VERIFY: f01becc2 manual
-// OFFSET: 0x00827460
 C3Vector CM2Model::GetAttachmentPivot(uint32_t id) {
     this->EnsureInitialized();
 
@@ -1920,8 +1781,6 @@ C3Vector CM2Model::GetAttachmentPivot(uint32_t id) {
     return data->attachments[index].position;
 }
 
-// VERIFY: dca38176 manual
-// OFFSET: 0x008274F0
 void CM2Model::DetachFromParent() {
     STORM_ASSERT(m_attachParent);
 
@@ -1949,8 +1808,6 @@ void CM2Model::DetachFromParent() {
     }
 }
 
-// VERIFY: 9901bc0a manual
-// OFFSET: 0x00827560
 void CM2Model::DetachAllChildrenById(uint32_t id) {
     CM2Model* model = this->m_attachList;
 
@@ -1958,7 +1815,7 @@ void CM2Model::DetachAllChildrenById(uint32_t id) {
         CM2Model* next = model->m_attachNext;
 
         if (model->m_attachmentId == id) {
-            STORM_ASSERT(model->m_attachParent); // 12213: "m_attachParent"
+            STORM_ASSERT(model->m_attachParent);
 
             if (model->m_attachPrev) {
                 *model->m_attachPrev = model->m_attachNext;
@@ -1970,7 +1827,7 @@ void CM2Model::DetachAllChildrenById(uint32_t id) {
 
             model->m_runtimeFlags &= ~M2_FLAGS::M2_ATTACHED_TO_ROOT;
 
-            STORM_ASSERT((int) model->m_refCount > 0); // 12213: "(int) m_refCount > 0"
+            STORM_ASSERT((int) model->m_refCount > 0);
             bool release = model->m_refCount-- == 1;
             model->m_attachPrev = nullptr;
             model->m_attachNext = nullptr;
@@ -1988,8 +1845,6 @@ void CM2Model::DetachAllChildrenById(uint32_t id) {
     }
 }
 
-// VERIFY: ad2a989b manual
-// OFFSET: 0x008275F0
 BOOL CM2Model::HasEvent(uint32_t id) {
     this->EnsureInitialized();
 
@@ -2004,8 +1859,6 @@ BOOL CM2Model::HasEvent(uint32_t id) {
     return 0;
 }
 
-// VERIFY: 9984810c manual
-// OFFSET: 0x00827670
 int32_t CM2Model::FindEvent(uint32_t id, C3Vector** position, uint16_t* bone) {
     M2Data* data = this->m_shared->m_data;
 
@@ -2020,8 +1873,6 @@ int32_t CM2Model::FindEvent(uint32_t id, C3Vector** position, uint16_t* bone) {
     return 0;
 }
 
-// VERIFY: 3c23ff24 manual
-// OFFSET: 0x008276F0
 C3Vector CM2Model::GetEventPivot(uint32_t id) {
     this->EnsureInitialized();
 
@@ -2035,8 +1886,6 @@ C3Vector CM2Model::GetEventPivot(uint32_t id) {
     return *position;
 }
 
-// VERIFY: 64018054 manual
-// OFFSET: 0x00827780
 uint32_t CM2Model::GetEventSequenceTime(uint32_t sequenceId, uint32_t eventId) {
     this->EnsureInitialized();
 
@@ -2085,8 +1934,6 @@ uint32_t CM2Model::GetEventSequenceTime(uint32_t sequenceId, uint32_t eventId) {
     return 0;
 }
 
-// VERIFY: db72d94c manual
-// OFFSET: 0x008278E0
 BOOL CM2Model::HasCamera(uint32_t id) {
     this->EnsureInitialized();
 
@@ -2103,8 +1950,6 @@ BOOL CM2Model::HasCamera(uint32_t id) {
     return id < data->cameraIndicesById.count && data->cameraIndicesById[id] != 0xFFFF;
 }
 
-// VERIFY: 37987c84 manual
-// OFFSET: 0x00827960
 HCAMERA CM2Model::GetCameraById(uint32_t id) {
     this->EnsureInitialized();
 
@@ -2124,8 +1969,6 @@ HCAMERA CM2Model::GetCameraById(uint32_t id) {
     return this->m_cameras[cameraIndex].m_camera;
 }
 
-// VERIFY: be32ea2b manual
-// OFFSET: 0x008279F0
 void CM2Model::SetEmittersEnabled(BOOL enabled) {
     if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
         uint32_t count = this->m_shared->m_data->particles.count;
@@ -2153,8 +1996,6 @@ void CM2Model::SetEmittersEnabled(BOOL enabled) {
     }
 }
 
-// VERIFY: 962d124c manual
-// OFFSET: 0x00827A90
 uint32_t CM2Model::GetNumGeometryBatches() {
     this->EnsureInitialized();
 
@@ -2200,8 +2041,6 @@ uint32_t CM2Model::GetNumGeometryBatches() {
     return visible;
 }
 
-// VERIFY: 71314806 manual
-// OFFSET: 0x00827E30
 uint32_t CM2Model::GetNumCombinableDoodadBatches() {
     this->EnsureInitialized();
 
@@ -2251,8 +2090,6 @@ uint32_t CM2Model::GetNumCombinableDoodadBatches() {
     return combinable;
 }
 
-// VERIFY: d7b7ec48 manual
-// OFFSET: 0x00827F70
 uint32_t CM2Model::GetNumPrimitives() {
     this->EnsureInitialized();
 
@@ -2313,8 +2150,6 @@ uint32_t CM2Model::GetNumPrimitives() {
     return primitives;
 }
 
-// VERIFY: 89dd83b7 manual
-// OFFSET: 0x008284D0
 void CM2Model::FindKey(M2ModelBoneSeq* sequence, const M2TrackBase& track, uint32_t& key0, uint32_t& key1, float& ratio) {
     uint32_t time = sequence->m_currentTime;
     uint32_t animIndex = sequence->m_animIndex;
@@ -2399,8 +2234,6 @@ void CM2Model::FindKey(M2ModelBoneSeq* sequence, const M2TrackBase& track, uint3
     }
 }
 
-// VERIFY: 3e6ce0d8 auto
-// OFFSET: 0x00828680
 template <>
 void M2AnimateTrack<M2CompQuat, C4Quaternion>(CM2Model* model, M2ModelBone* bone, const M2Track<M2CompQuat>& track, M2ModelTrack<C4Quaternion>& modelTrack, const C4Quaternion& defaultValue) {
     uint32_t animIndex = bone->sequence.m_animIndex;
@@ -2560,8 +2393,6 @@ void CM2Model::AnimateParts() {
     }
 }
 
-// VERIFY: 4a40646d manual
-// OFFSET: 0x00828A00
 void CM2Model::AnimateST() {
     JOBS_ASSERT_SERIAL();
 
@@ -2650,8 +2481,6 @@ void CM2Model::AnimateST() {
     }
 }
 
-// VERIFY: 852eaff5 manual
-// OFFSET: 0x00828F90
 int32_t CM2Model::SetIndices() {
     CGxBuf* buf = this->m_optGeo->m_indexBuf;
 
@@ -2701,10 +2530,8 @@ int32_t CM2Model::SetIndices() {
     return 1;
 }
 
-// VERIFY: d0a96bb9 manual
-// OFFSET: 0x00829160
 int32_t CM2Model::SetVertices(int32_t optimized, M2SkinSection* skinSection, int32_t texCoord) {
-    STORM_ASSERT(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED); // 12213: "m_loaded"
+    STORM_ASSERT(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
 
     CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPNT0), skinSection->vertexCount);
     uint8_t* vertices = reinterpret_cast<uint8_t*>(g_theGxDevicePtr->BufLock(buf));
@@ -2738,8 +2565,6 @@ int32_t CM2Model::SetVertices(int32_t optimized, M2SkinSection* skinSection, int
     return 1;
 }
 
-// VERIFY: 78ff9dca manual
-// OFFSET: 0x008292A0
 int32_t CM2Model::GetRegionBounds(M2SkinSection* section, CAaBox& box, C44Matrix& matrix) {
     if (section->vertexCount < 4) {
         return 0;
@@ -2876,8 +2701,6 @@ int32_t CM2Model::GetRegionBounds(M2SkinSection* section, CAaBox& box, C44Matrix
     return 1;
 }
 
-// VERIFY: 15cdfc90 manual
-// OFFSET: 0x00829AA0
 void CM2Model::RenderModelBatchesForProjectedTexture() {
     this->EnsureInitialized();
 
@@ -2924,8 +2747,6 @@ bool CM2Model::PlaceBones(const M2SkinSection* section, uint32_t& firstBone) {
     return true;
 }
 
-// VERIFY: be5156ea manual
-// OFFSET: 0x00829BA0
 void CM2Model::RenderBatchShadowMap(int32_t untextured, M2Batch* batch, const CModelBatchList& list, uint32_t index, M2SkinSection* section, M2SkinSection* prevSection) {
     if (!untextured) {
         M2Data* data = this->m_shared->m_data;
@@ -2971,8 +2792,6 @@ void CM2Model::RenderBatchShadowMap(int32_t untextured, M2Batch* batch, const CM
     DrawModelGroup(gxBatch, section, total, [&](uint32_t i) { return list.m_batches[index + i].m_model; });
 }
 
-// VERIFY: ef747db8 manual
-// OFFSET: 0x00829E40
 void CM2Model::RenderModelBatchListShadowMap(int32_t untextured, const CModelBatchList& list) {
     M2SkinSection* prevSection = nullptr;
     CM2Model* prevModel = nullptr;
@@ -3014,10 +2833,8 @@ void CM2Model::RenderModelBatchListShadowMap(int32_t untextured, const CModelBat
     }
 }
 
-// VERIFY: 0efd8ae8 manual
-// OFFSET: 0x00829F40
 void CM2Model::TransformVerticesNoUVSelect_cpp(const CM2Model* model, const M2SkinSection* section, M2VertexPNT2* out) {
-    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED); // 12213: "model->m_loaded"
+    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
 
     C44Matrix matrix;
     uint32_t weights = 0;
@@ -3073,10 +2890,8 @@ void CM2Model::TransformVerticesNoUVSelect_cpp(const CM2Model* model, const M2Sk
     }
 }
 
-// VERIFY: 3101ba14 manual
-// OFFSET: 0x0082A210
 void CM2Model::TransformVertices_cpp(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord) {
-    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED); // 12213: "model->m_loaded"
+    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
 
     C44Matrix matrix;
     uint32_t weights = 0;
@@ -3136,10 +2951,8 @@ void CM2Model::TransformVertices_cpp(CM2Model* model, M2SkinSection* section, ui
     }
 }
 
-// VERIFY: 3dfd45aa manual
-// OFFSET: 0x0082A4E0
 void CM2Model::TransformVerticesOneBone_cpp(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord) {
-    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED); // 12213: "model->m_loaded"
+    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
 
     const C44Matrix* bones = model->m_boneMatrices;
     M2Vertex* vertex = &model->m_shared->m_data->vertices[section->vertexStart];
@@ -3159,10 +2972,8 @@ void CM2Model::TransformVerticesOneBone_cpp(CM2Model* model, M2SkinSection* sect
     }
 }
 
-// VERIFY: edef765a manual
-// OFFSET: 0x0082A600
 void CM2Model::TransformVertices_sse(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord) {
-    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED); // 12213: "model->m_loaded"
+    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
 
     if (reinterpret_cast<uintptr_t>(vertices) & 0xF) {
         CM2Model::TransformVertices_cpp(model, section, vertices, texCoord);
@@ -3172,7 +2983,7 @@ void CM2Model::TransformVertices_sse(CM2Model* model, M2SkinSection* section, ui
     uint32_t weights = 0;
     uint32_t indices = 0;
     const C44Matrix* boneMatrices = model->m_boneMatrices;
-    STORM_ASSERT(!(reinterpret_cast<uintptr_t>(boneMatrices) & 0xf)); // 12213: "!((uint) boneMatrices & 0xf)"
+    STORM_ASSERT(!(reinterpret_cast<uintptr_t>(boneMatrices) & 0xf));
     M2Vertex* vertex = &model->m_shared->m_data->vertices[section->vertexStart];
     M2Vertex* end = vertex + section->vertexCount;
     CGxVertexPNT0* out = reinterpret_cast<CGxVertexPNT0*>(vertices);
@@ -3214,17 +3025,15 @@ void CM2Model::TransformVertices_sse(CM2Model* model, M2SkinSection* section, ui
     }
 }
 
-// VERIFY: 9d870aa4 manual
-// OFFSET: 0x0082AC10
 void CM2Model::TransformVerticesOneBone_sse(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord) {
-    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED); // 12213: "model->m_loaded"
+    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
 
     if (reinterpret_cast<uintptr_t>(vertices) & 0xF) {
         CM2Model::TransformVerticesOneBone_cpp(model, section, vertices, texCoord);
         return;
     }
 
-    STORM_ASSERT(!(reinterpret_cast<uintptr_t>(model->m_boneMatrices) & 0xf)); // 12213: "!((uint) model->m_boneMatrices & 0xf)"
+    STORM_ASSERT(!(reinterpret_cast<uintptr_t>(model->m_boneMatrices) & 0xf));
     const C44Matrix* bones = model->m_boneMatrices;
     M2Vertex* vertex = &model->m_shared->m_data->vertices[section->vertexStart];
     M2Vertex* end = vertex + section->vertexCount;
@@ -3244,8 +3053,6 @@ void CM2Model::TransformVerticesOneBone_sse(CM2Model* model, M2SkinSection* sect
     }
 }
 
-// VERIFY: c111136b auto
-// OFFSET: 0x0082AD50
 template <>
 void M2AnimateTrack<C4Quaternion, C4Quaternion>(CM2Model* model, M2ModelBone* bone, const M2Track<C4Quaternion>& track, M2ModelTrack<C4Quaternion>& modelTrack, const C4Quaternion& defaultValue) {
     uint32_t animIndex = bone->sequence.m_animIndex;
@@ -3288,8 +3095,6 @@ void M2AnimateTrack<C4Quaternion, C4Quaternion>(CM2Model* model, M2ModelBone* bo
     }
 }
 
-// VERIFY: 00e4d4f4 auto
-// OFFSET: 0x0082AF40
 template <>
 void M2AnimateTrack<fixed16, float>(CM2Model* model, M2ModelBone* bone, const M2Track<fixed16>& track, M2ModelTrack<float>& modelTrack, const float& defaultValue) {
     uint32_t animIndex = bone->sequence.m_animIndex;
@@ -3334,8 +3139,6 @@ void M2AnimateTrack<fixed16, float>(CM2Model* model, M2ModelBone* bone, const M2
     }
 }
 
-// VERIFY: 45a65fad auto
-// OFFSET: 0x0082B0A0
 template <>
 void M2AnimateTrack<C3Vector, C3Vector>(CM2Model* model, M2ModelBone* bone, const M2Track<C3Vector>& track, M2ModelTrack<C3Vector>& modelTrack, const C3Vector& defaultValue) {
     uint32_t animIndex = bone->sequence.m_animIndex;
@@ -3389,8 +3192,6 @@ void M2AnimateTrack<C3Vector, C3Vector>(CM2Model* model, M2ModelBone* bone, cons
     }
 }
 
-// VERIFY: d42aa12d manual
-// OFFSET: 0x0082B270
 template <>
 void M2AnimateTrack<uint8_t, uint8_t>(CM2Model* model, M2ModelBone* bone, const M2Track<uint8_t>& track, M2ModelTrack<uint8_t>& modelTrack, const uint8_t& defaultValue) {
     uint32_t animIndex = bone->sequence.m_animIndex;
@@ -3424,8 +3225,6 @@ void M2AnimateTrack<uint8_t, uint8_t>(CM2Model* model, M2ModelBone* bone, const 
     }
 }
 
-// VERIFY: 6fc3d990 manual
-// OFFSET: 0x0082B340
 template <>
 void M2AnimateTrack<float, float>(CM2Model* model, M2ModelBone* bone, const M2Track<float>& track, M2ModelTrack<float>& modelTrack, const float& defaultValue) {
     uint32_t animIndex = bone->sequence.m_animIndex;
@@ -3468,8 +3267,6 @@ void M2AnimateTrack<float, float>(CM2Model* model, M2ModelBone* bone, const M2Tr
     }
 }
 
-// VERIFY: bd536b44 manual
-// OFFSET: 0x0082B460
 template <>
 void M2AnimateSplineTrack<M2SplineKey<C3Vector>, C3Vector>(CM2Model* model, M2ModelBone* bone, const M2Track<M2SplineKey<C3Vector> >& track, M2ModelTrack<C3Vector>& modelTrack, const C3Vector& defaultValue) {
     uint32_t animIndex = bone->sequence.m_animIndex;
@@ -3576,8 +3373,6 @@ void M2AnimateSplineTrack<M2SplineKey<C3Vector>, C3Vector>(CM2Model* model, M2Mo
     }
 }
 
-// VERIFY: 342a7165 manual
-// OFFSET: 0x0082B8A0
 template <>
 void M2AnimateSplineTrack<M2SplineKey<float>, float>(CM2Model* model, M2ModelBone* bone, const M2Track<M2SplineKey<float> >& track, M2ModelTrack<float>& modelTrack, const float& defaultValue) {
     uint32_t animIndex = bone->sequence.m_animIndex;
@@ -3649,8 +3444,6 @@ void M2AnimateSplineTrack<M2SplineKey<float>, float>(CM2Model* model, M2ModelBon
     }
 }
 
-// VERIFY: a1a69eb5 manual
-// OFFSET: 0x0082BB50
 template <>
 void M2AnimateTrack<uint16_t, uint16_t>(CM2Model* model, M2ModelBone* bone, const M2Track<uint16_t>& track, M2ModelTrack<uint16_t>& modelTrack, const uint16_t& defaultValue) {
     uint32_t animIndex = bone->sequence.m_animIndex;
@@ -3684,7 +3477,6 @@ void M2AnimateTrack<uint16_t, uint16_t>(CM2Model* model, M2ModelBone* bone, cons
     }
 }
 
-// INLINED
 M2ModelBoneSeq::M2ModelBoneSeq() {
     this->m_speed = 0.0f;
     this->m_repeatCount = 1;
@@ -3700,8 +3492,6 @@ M2ModelBoneSeq::M2ModelBoneSeq() {
     this->m_startOffset = 0;
 }
 
-// VERIFY: 305d932d manual
-// OFFSET: 0x0082BD60
 M2ModelBone::M2ModelBone() {
     this->invBlendDuration = 0.0f;
     this->blendFactor = 0.0f;
@@ -3715,14 +3505,11 @@ M2ModelBone::M2ModelBone() {
     this->activeNext = 0xFFFF;
 }
 
-// INLINED
 M2BatchRange::M2BatchRange() {
     this->m_first = 0;
     this->m_last = 0;
 }
 
-// VERIFY: 2ddf06e6 manual
-// OFFSET: 0x0082BE60
 CM2Model::CM2Model() {
     this->m_scaleSq = 0.0f;
     this->m_refCount = 1;
@@ -3862,8 +3649,6 @@ CM2Model::CM2Model() {
 #endif
 }
 
-// VERIFY: 6ff1ddfd manual
-// OFFSET: 0x0082C1C0
 void CM2Model::FreeInternalResources() {
     M2ModelBone* bones = this->m_bones;
 
@@ -3927,8 +3712,6 @@ void CM2Model::FreeInternalResources() {
     SMemFree(bones, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: 1f601c7d manual
-// OFFSET: 0x0082C2C0
 CAaSphere CM2Model::GetCurrentBoundingSphere() {
     CAaSphere result;
 
@@ -4017,8 +3800,6 @@ CAaSphere CM2Model::GetCurrentBoundingSphere() {
     return spheres[1];
 }
 
-// VERIFY: 34ca59a5 manual
-// OFFSET: 0x0082C7C0
 void CM2Model::SetGeometryVisible(uint32_t first, uint32_t last, BOOL visible) {
     if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
         M2SkinProfile* skin = this->m_shared->m_skinData;
@@ -4056,8 +3837,6 @@ void CM2Model::SetGeometryVisible(uint32_t first, uint32_t last, BOOL visible) {
     }
 }
 
-// VERIFY: 36243f77 manual
-// OFFSET: 0x0082C8A0
 void CM2Model::SetGeosetVisibilityRange(uint32_t first, uint32_t last, BOOL visible) {
     if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
         M2SkinProfile* skin = this->m_shared->m_skinData;
@@ -4093,8 +3872,6 @@ void CM2Model::SetGeosetVisibilityRange(uint32_t first, uint32_t last, BOOL visi
     }
 }
 
-// VERIFY: 88605bc8 manual
-// OFFSET: 0x0082C970
 void CM2Model::OptimizeVisibleGeometry() {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         CM2ModelCall* call = new (__FILE__, __LINE__) CM2ModelCall();
@@ -4271,8 +4048,6 @@ void CM2Model::OptimizeVisibleGeometry() {
     }
 }
 
-// VERIFY: aa052318 manual
-// OFFSET: 0x0082CED0
 void CM2Model::GetSequenceInfo(uint32_t id, uint32_t variation, M2SequenceInfo& info) {
     this->EnsureInitialized();
 
@@ -4322,8 +4097,6 @@ void CM2Model::GetSequenceInfo(uint32_t id, uint32_t variation, M2SequenceInfo& 
     info.m_radius = sequence->bounds.m_radius;
 }
 
-// VERIFY: 349f9473 manual
-// OFFSET: 0x0082D1A0
 uint32_t CM2Model::GetNumBatches() {
     this->EnsureInitialized();
 
@@ -4357,8 +4130,6 @@ uint32_t CM2Model::GetNumBatches() {
     return batches;
 }
 
-// VERIFY: 55912be9 manual
-// OFFSET: 0x0082D2F0
 void CM2Model::AnimateParticlesMT() {
     for (uint32_t i = 0; i < this->m_shared->m_data->particles.count; i++) {
         M2Particle* particleData = &this->m_shared->m_data->particles[i];
@@ -4431,8 +4202,6 @@ void CM2Model::AnimateParticlesMT() {
     }
 }
 
-// VERIFY: 37a58209 manual
-// OFFSET: 0x0082D6F0
 void CM2Model::AnimateTextureTransformsMT() {
     static C3Vector center(0.5f, 0.5f, 0.0f);
 
@@ -4471,10 +4240,8 @@ void CM2Model::AnimateTextureTransformsMT() {
     }
 }
 
-// VERIFY: bbe25130 manual
-// OFFSET: 0x0082D910
 int32_t CM2Model::SetVerticesMultiSample(int32_t optimized, M2SkinSection* skinSection) {
-    STORM_ASSERT(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED); // 12213: "m_loaded"
+    STORM_ASSERT(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
 
     CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(M2VertexPNT2), skinSection->vertexCount);
     M2VertexPNT2* vertices = reinterpret_cast<M2VertexPNT2*>(g_theGxDevicePtr->BufLock(buf));
@@ -4508,8 +4275,6 @@ int32_t CM2Model::SetVerticesMultiSample(int32_t optimized, M2SkinSection* skinS
     return 1;
 }
 
-// VERIFY: 7330ed7c manual
-// OFFSET: 0x0082DA40
 void CM2Model::RenderModelBatchesShadowMap(const CModelBatchList& untextured, const CModelBatchList& textured) {
     GxRsSet(GxRs_BlendingMode, GxBlend_Opaque);
     CShaderEffect::SetAlphaRef(0.0f);
@@ -4520,8 +4285,6 @@ void CM2Model::RenderModelBatchesShadowMap(const CModelBatchList& untextured, co
     CM2Model::RenderModelBatchListShadowMap(0, textured);
 }
 
-// VERIFY: d9ea968f manual
-// OFFSET: 0x0082DD80
 void CM2Model::SetWorldTransform(const C3Vector& position, float rotation, float scale, const C3Vector& up, uint32_t modelFlags) {
     C44Matrix& transform = this->m_worldTransform;
     transform.Identity();
@@ -4622,8 +4385,6 @@ void CM2Model::SetWorldTransform(const C3Vector& position, float rotation, float
     this->m_runtimeFlags |= M2_FLAGS::M2_WORLD_TRANSFORM_VALID;
 }
 
-// VERIFY: 577fb428 manual
-// OFFSET: 0x0082E0C0
 BOOL CM2Model::HasDeferredSequence(uint16_t boneIndex, bool primary) {
     TSList<CM2SequenceLoad>& loads = this->m_shared->m_sequenceLoads;
 
@@ -4638,8 +4399,6 @@ BOOL CM2Model::HasDeferredSequence(uint16_t boneIndex, bool primary) {
     return 0;
 }
 
-// VERIFY: 3115a6f8 manual
-// OFFSET: 0x0082E140
 void CM2Model::AnimateMTSimple(const C44Matrix* view, const C3Vector& diffuse, const C3Vector& emissive, float parentEffectiveAlpha, float parentAlpha) {
     uint32_t flags = this->m_runtimeFlags;
 
@@ -4791,8 +4550,6 @@ void CM2Model::AnimateMTSimple(const C44Matrix* view, const C3Vector& diffuse, c
     this->m_frameStamp = this->m_scene->m_frameStamp;
 }
 
-// VERIFY: 932496a8 manual
-// OFFSET: 0x0082E550
 void CM2Model::AnimateAttachmentsMT() {
     M2Data* data = this->m_shared->m_data;
 
@@ -4835,8 +4592,6 @@ void CM2Model::AnimateAttachmentsMT() {
     }
 }
 
-// VERIFY: a16ddee7 auto
-// OFFSET: 0x0082E720
 int32_t __stdcall CM2Model::SequenceCallback(M2SequenceCallback callback, CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint32_t sequenceIndex, uint32_t startTime, uint64_t param) {
     if (CM2Model::s_callbacks.Count() >= 0x10000) {
         STORM_ASSERT(0);
@@ -4849,7 +4604,7 @@ int32_t __stdcall CM2Model::SequenceCallback(M2SequenceCallback callback, CM2Mod
         return 0;
     }
 
-    STORM_ASSERT(sequenceId != static_cast<uint32_t>(0xffffffff)); // 12213: "sequenceId != ((uint32) 0xffffffff)"
+    STORM_ASSERT(sequenceId != static_cast<uint32_t>(0xffffffff));
 
     entry->m_callback = reinterpret_cast<void*>(callback);
     entry->m_model = model;
@@ -4864,8 +4619,6 @@ int32_t __stdcall CM2Model::SequenceCallback(M2SequenceCallback callback, CM2Mod
     return 1;
 }
 
-// VERIFY: 7336813c manual
-// OFFSET: 0x0082E790
 uint32_t CM2Model::ProcessSequenceCallback(uint32_t boneIndex, uint32_t frame, uint32_t time, uint32_t lastFrame) {
     M2Data* data = this->m_shared->m_data;
     M2ModelBone* bone = &this->m_bones[boneIndex];
@@ -4884,8 +4637,6 @@ uint32_t CM2Model::ProcessSequenceCallback(uint32_t boneIndex, uint32_t frame, u
     return lastFrame;
 }
 
-// VERIFY: 745168f8 manual
-// OFFSET: 0x0082EC30
 void CM2Model::GetCollisionFacets(const CAaBox& box, const C44Matrix& transform, TSGrowableArray<CFacet>& facets) {
     this->EnsureInitialized();
 
@@ -5025,8 +4776,6 @@ void CM2Model::GetCollisionFacets(const CAaBox& box, const C44Matrix& transform,
     }
 }
 
-// VERIFY: d48ec2da manual
-// OFFSET: 0x0082F0F0
 void CM2Model::AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C3Vector& emissive, float parentEffectiveAlpha, float parentAlpha) {
     uint32_t flags = this->m_runtimeFlags;
 
@@ -5680,8 +5429,6 @@ void CM2Model::AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C
     this->m_frameStamp = this->m_scene->m_frameStamp;
 }
 
-// VERIFY: a2d095a0 manual
-// OFFSET: 0x008309C0
 void CM2Model::AnimateParticleEmitter(uint32_t index) {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         return;
@@ -5831,15 +5578,11 @@ void CM2Model::UpdateParticles(uint32_t index) {
     }
 }
 
-// VERIFY: 68879b30 auto
-// OFFSET: 0x004E2790
 C3Vector CM2Model::GetWorldPosition() {
     this->Animate();
     return *reinterpret_cast<const C3Vector*>(&this->m_matrixF4.d0) * this->m_scene->m_viewInv;
 }
 
-// VERIFY: 4377f416 manual
-// OFFSET: 0x00830DC0
 void CM2Model::Animate() {
     CM2Scene* scene = this->m_scene;
 
@@ -5907,8 +5650,6 @@ void CM2Model::Animate() {
     }
 }
 
-// VERIFY: e229dbcf auto
-// OFFSET: 0x00830F90
 void CM2Model::ForceAnimate() {
     if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
         this->m_frameStamp = this->m_scene->m_frameStamp - 1;
@@ -5916,8 +5657,6 @@ void CM2Model::ForceAnimate() {
     }
 }
 
-// VERIFY: cb1e5db5 manual
-// OFFSET: 0x00830FB0
 uint32_t CM2Model::ProcessEventCallbacks(uint32_t boneIndex, uint32_t sequenceIndex, uint32_t timeOffset, uint32_t period, uint32_t startTime, uint32_t endTime, uint32_t callbackTime) {
     if (!this->m_eventCallback) {
         return endTime;
@@ -5983,7 +5722,7 @@ uint32_t CM2Model::ProcessEventCallbacks(uint32_t boneIndex, uint32_t sequenceIn
                         M2ModelCallback* entry = CM2Model::s_callbacks.New();
 
                         if (entry) {
-                            STORM_ASSERT(event->m_eventId != static_cast<uint32_t>(0xffffffff)); // 12213: "eventId != ((uint32) 0xffffffff)"
+                            STORM_ASSERT(event->m_eventId != static_cast<uint32_t>(0xffffffff));
                             entry->m_boneId = data->bones[event->m_bone].boneId;
                             entry->m_callback = reinterpret_cast<void*>(this->m_eventCallback);
                             entry->m_value = event->m_data;
@@ -6007,8 +5746,6 @@ uint32_t CM2Model::ProcessEventCallbacks(uint32_t boneIndex, uint32_t sequenceIn
     return endTime;
 }
 
-// VERIFY: 4c99f6ab manual
-// OFFSET: 0x00831330
 C3Vector CM2Model::GetAttachmentPosition(uint32_t id) {
     this->EnsureInitialized();
 
@@ -6020,7 +5757,7 @@ C3Vector CM2Model::GetAttachmentPosition(uint32_t id) {
         boneIdx = data->attachments[index].boneIndex;
     }
 
-    STORM_ASSERT(boneIdx != static_cast<uint16_t>(0xFFFF)); // 12213: "boneIdx != ((uint16) 0xffff)"
+    STORM_ASSERT(boneIdx != static_cast<uint16_t>(0xFFFF));
     this->Animate();
 
     const M2Attachment* attachment = &data->attachments[index];
@@ -6030,8 +5767,6 @@ C3Vector CM2Model::GetAttachmentPosition(uint32_t id) {
     return attachment->position * this->m_boneMatrices[boneIdx] * this->m_scene->m_viewInv;
 }
 
-// VERIFY: 726b46b5 manual
-// OFFSET: 0x00831410
 C44Matrix CM2Model::GetAttachmentWorldTransform(uint32_t id) {
     this->EnsureInitialized();
 
@@ -6060,8 +5795,6 @@ C44Matrix CM2Model::GetAttachmentWorldTransform(uint32_t id) {
     return transform;
 }
 
-// VERIFY: fbe80c3c auto
-// OFFSET: 0x00831550
 float CM2Model::GetAttachmentWorldScale(uint32_t id) {
     this->EnsureInitialized();
 
@@ -6087,8 +5820,6 @@ float CM2Model::GetAttachmentWorldScale(uint32_t id) {
     return CMath::sqrt_(transform.a2 * transform.a2 + transform.a1 * transform.a1 + transform.a0 * transform.a0);
 }
 
-// VERIFY: dcb378e1 manual
-// OFFSET: 0x00831630
 void CM2Model::AttachToParent(CM2Model* parent, uint32_t id, const C3Vector* position, int32_t attachToRoot) {
     STORM_ASSERT(parent);
 
@@ -6165,8 +5896,6 @@ void CM2Model::AttachToParent(CM2Model* parent, uint32_t id, const C3Vector* pos
     this->m_refCount++;
 }
 
-// VERIFY: c5304a4f auto
-// OFFSET: 0x008317E0
 C3Vector CM2Model::GetEventPosition(uint32_t id) {
     this->EnsureInitialized();
 
@@ -6181,8 +5910,6 @@ C3Vector CM2Model::GetEventPosition(uint32_t id) {
     return *position * this->m_boneMatrices[bone] * this->m_scene->m_viewInv;
 }
 
-// VERIFY: 462f2ec0 manual
-// OFFSET: 0x008318A0
 C44Matrix CM2Model::GetEventWorldTransform(uint32_t id) {
     this->EnsureInitialized();
 
@@ -6201,8 +5928,6 @@ C44Matrix CM2Model::GetEventWorldTransform(uint32_t id) {
     return transform;
 }
 
-// VERIFY: 44b90448 manual
-// OFFSET: 0x00831990
 void CM2Model::AnimateSM() {
     CM2Scene* scene = this->m_scene;
 
@@ -6248,8 +5973,6 @@ void CM2Model::AnimateSM() {
     }
 }
 
-// VERIFY: e596f33c auto
-// OFFSET: 0x00831AF0
 void CM2Model::SetupLighting() {
     CM2Model* parent = this->m_attachParent;
 
@@ -6277,8 +6000,6 @@ void CM2Model::SetupLighting() {
     }
 }
 
-// VERIFY: 133dedff manual
-// OFFSET: 0x00831C30
 void CM2Model::SetBoneSequenceDeferred(uint16_t sequenceIndex, M2Data* data, uint16_t boneIndex, uint32_t time, float speed, M2SequenceFallback fallback, int32_t blend, int32_t primary, int32_t pickRandom) {
     CM2SequencePlayBack* playback;
 
@@ -6341,8 +6062,6 @@ found:
     }
 }
 
-// VERIFY: 7cd1ff77 manual
-// OFFSET: 0x00831E20
 void CM2Model::CancelAllDeferredSequences() {
     TSList<CM2SequenceLoad>& loads = this->m_shared->m_sequenceLoads;
 
@@ -6369,8 +6088,6 @@ void CM2Model::CancelAllDeferredSequences() {
     }
 }
 
-// VERIFY: df5ba622 manual
-// OFFSET: 0x00831EC0
 void CM2Model::CancelDeferredSequences(uint16_t boneIndex, bool primary) {
     TSList<CM2SequenceLoad>& loads = this->m_shared->m_sequenceLoads;
 
@@ -6397,8 +6114,6 @@ void CM2Model::CancelDeferredSequences(uint16_t boneIndex, bool primary) {
     }
 }
 
-// VERIFY: a99fdf56 manual
-// OFFSET: 0x00831FC0
 void CM2Model::CallSequenceCallback(M2ModelCallback* entry) {
     M2Data* data = this->m_shared->m_data;
     uint32_t boneId = entry->m_boneId;
@@ -6420,7 +6135,7 @@ void CM2Model::CallSequenceCallback(M2ModelCallback* entry) {
         return;
     }
 
-    STORM_ASSERT(sequenceIdx != static_cast<uint16_t>(0xffff)); // 12213: "sequenceIdx != ((uint16) 0xffff)"
+    STORM_ASSERT(sequenceIdx != static_cast<uint16_t>(0xffff));
 
     if (sequenceIdx == 0xFFFF) {
         return;
@@ -6453,7 +6168,7 @@ void CM2Model::CallSequenceCallback(M2ModelCallback* entry) {
     uint32_t variation;
     this->PickRandomSequenceVariation(&variation, &sequenceIndex);
 
-    STORM_ASSERT(sequenceIndex != static_cast<uint16_t>(0xffff)); // 12213: "sequenceIndex != ((uint16) 0xffff)"
+    STORM_ASSERT(sequenceIndex != static_cast<uint16_t>(0xffff));
 
     uint32_t time;
 
@@ -6473,8 +6188,6 @@ void CM2Model::CallSequenceCallback(M2ModelCallback* entry) {
     }
 }
 
-// VERIFY: e7e49f5d manual
-// OFFSET: 0x008321E0
 void CM2Model::CallCallbacks() {
     uint32_t count = CM2Model::s_callbacks.Count();
 
@@ -6492,8 +6205,6 @@ void CM2Model::CallCallbacks() {
     CM2Model::s_callbacks.SetCount(0);
 }
 
-// VERIFY: 7263f300 manual
-// OFFSET: 0x00832260
 int32_t CM2Model::ProcessCallbacks() {
     if (this->m_lastAnimTime || !(this->m_runtimeFlags & M2_FLAGS::M2_UNKNOWN_400000)) {
         return 1;
@@ -6522,7 +6233,7 @@ int32_t CM2Model::ProcessCallbacks() {
             if (!bone->sequence.m_finished) {
                 float speed = fabsf(bone->sequence.m_invSpeed);
                 uint16_t sequenceIndex = bone->sequence.m_sequenceIndex;
-                STORM_ASSERT(static_cast<uint16_t>(0xffff) != sequenceIndex); // 12213: "((uint16) 0xffff) != sequenceIndex"
+                STORM_ASSERT(static_cast<uint16_t>(0xffff) != sequenceIndex);
                 M2Sequence* sequence = &data->sequences[sequenceIndex];
                 uint32_t duration;
 
@@ -6581,8 +6292,6 @@ int32_t CM2Model::ProcessCallbacks() {
     return 1;
 }
 
-// VERIFY: 8ce97631 manual
-// OFFSET: 0x00832450
 void CM2Model::ProcessCallbacksRecursive() {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         return;
@@ -6613,12 +6322,10 @@ void CM2Model::ProcessCallbacksRecursive() {
     }
 }
 
-// VERIFY: d96ccadd manual
-// OFFSET: 0x00832640
 CM2Model::~CM2Model() {
     CM2Model* model30 = this->m_model30;
 
-    STORM_ASSERT(!model30 || (int) model30->m_refCount > 0); // 12213: "(int) m_refCount > 0"
+    STORM_ASSERT(!model30 || (int) model30->m_refCount > 0);
 
     if (model30 && model30->m_refCount-- == 1) {
         STORM_ASSERT(g_modelPool);
@@ -6686,7 +6393,7 @@ CM2Model::~CM2Model() {
     while (this->m_attachList) {
         CM2Model* child = this->m_attachList;
 
-        STORM_ASSERT(child->m_attachParent); // 12213: "m_attachParent"
+        STORM_ASSERT(child->m_attachParent);
 
         if (child->m_attachPrev) {
             *child->m_attachPrev = child->m_attachNext;
@@ -6697,7 +6404,7 @@ CM2Model::~CM2Model() {
         }
 
         child->m_runtimeFlags &= ~M2_FLAGS::M2_ATTACHED_TO_ROOT;
-        STORM_ASSERT((int) child->m_refCount > 0); // 12213: "(int) m_refCount > 0"
+        STORM_ASSERT((int) child->m_refCount > 0);
         bool release = child->m_refCount-- == 1;
         child->m_attachPrev = nullptr;
         child->m_attachNext = nullptr;
@@ -6737,8 +6444,6 @@ CM2Model::~CM2Model() {
     this->m_currentLighting = nullptr;
 }
 
-// VERIFY: 3202a5f5 manual
-// OFFSET: 0x00832840
 void CM2Model::UnsetBoneSequence(uint32_t boneId, int32_t blend, int32_t primary) {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         CM2ModelCall* call = new (__FILE__, __LINE__) CM2ModelCall();
@@ -6838,8 +6543,6 @@ void CM2Model::UnsetBoneSequence(uint32_t boneId, int32_t blend, int32_t primary
     }
 }
 
-// VERIFY: 6d0c8da6 manual
-// OFFSET: 0x00832AB0
 void CM2Model::SetBoneSequence(uint32_t boneId, uint32_t sequenceId, uint32_t variation, uint32_t time, float speed, int32_t blend, int32_t primary) {
     if (sequenceId == INVALID_ANIMATION) {
         this->UnsetBoneSequence(boneId, blend, primary);
@@ -6957,7 +6660,6 @@ void CM2Model::SetBoneSequence(uint32_t boneId, uint32_t sequenceId, uint32_t va
     }
 }
 
-// OFFSET: 0x00824B70
 bool SModelBatchLessThan::operator()(const CModelBatch& a, const CModelBatch& b) const {
     CM2Model* modelA = a.m_model;
     M2ModelOptGeo* optGeoA = modelA->m_optGeo;
@@ -7024,7 +6726,6 @@ struct ModelBatchKey {
     uintptr_t m_shared;
     CModelBatch m_batch;
 
-    // OFFSET: 0x00824C60
     // CanCombineBatches() of the original.
     bool Matches(const ModelBatchKey& other) const {
         return this->m_influencesAndGeo == other.m_influencesAndGeo && this->m_shared == other.m_shared && this->m_batch.m_batchIndex == other.m_batch.m_batchIndex;
@@ -7045,8 +6746,6 @@ struct ModelBatchKey {
 
 static TSGrowableArray<ModelBatchKey> s_batchKeys;
 
-// VERIFY: 01820d35 manual
-// OFFSET: 0x00832DD0
 void CModelBatchList::Optimize() {
     s_batchKeys.SetCount(this->m_count);
     ModelBatchKey* keys = s_batchKeys.m_data;
@@ -7093,11 +6792,9 @@ void CModelBatchList::Optimize() {
     }
 }
 
-// VERIFY: 0f5f3316 manual
-// OFFSET: 0x00832EA0
 int32_t CM2Model::InitializeLoaded() {
-    STORM_ASSERT(m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_MODEL_LOADED); // 12213: "m_shared->m_m2DataLoaded"
-    STORM_ASSERT(m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_SKIN_LOADED); // 12213: "m_shared->m_skinProfileLoaded"
+    STORM_ASSERT(m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_MODEL_LOADED);
+    STORM_ASSERT(m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_SKIN_LOADED);
 
     CM2Shared* shared = this->m_shared;
 
@@ -7105,7 +6802,7 @@ int32_t CM2Model::InitializeLoaded() {
         return 1;
     }
 
-    STORM_ASSERT((m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) == 0); // 12213: "m_loaded == 0"
+    STORM_ASSERT((m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) == 0);
 
     M2Data* data = shared->m_data;
     M2SkinProfile* skin = shared->m_skinData;
@@ -7618,7 +7315,7 @@ int32_t CM2Model::InitializeLoaded() {
     this->m_runtimeFlags = (this->m_runtimeFlags & ~M2_FLAGS::M2_UNKNOWN_10) | (optimize << M2_BITS::M2_BIT_UNKNOWN_10);
 
     if (source) {
-        STORM_ASSERT((int) source->m_refCount > 0); // 12213: "(int) m_refCount > 0"
+        STORM_ASSERT((int) source->m_refCount > 0);
         if (source->m_refCount-- == 1) {
             STORM_ASSERT(g_modelPool);
             g_modelPool->Delete(source);
@@ -7752,8 +7449,6 @@ int32_t CM2Model::InitializeLoaded() {
     return 1;
 }
 
-// VERIFY: 320c6ca5 manual
-// OFFSET: 0x00834540
 void CM2Model::AttachToScene(CM2Scene* scene) {
     STORM_ASSERT(scene);
 
@@ -7785,8 +7480,6 @@ void CM2Model::AttachToScene(CM2Scene* scene) {
     }
 }
 
-// VERIFY: d3d33312 auto
-// OFFSET: 0x00834630
 void CM2Model::AttachToSceneRecursive(CM2Scene* scene) {
     this->AttachToScene(scene);
 
@@ -7848,8 +7541,6 @@ CM2Model::SHADOW_CASTER CM2Model::PrepareShadowCaster() {
     return SHADOW_CASTER_STILL;
 }
 
-// VERIFY: 3596777a manual
-// OFFSET: 0x00834660
 void CM2Model::GatherModelBatchesShadowMap(CModelBatchList& untextured, CModelBatchList& textured) {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         if (!(this->m_creationFlags & INSTANCE_FLAGS::INSTANCE_INITIALIZE_ON_DEMAND)) {
@@ -7915,8 +7606,6 @@ void CM2Model::GatherModelBatchesShadowMap(CModelBatchList& untextured, CModelBa
     }
 }
 
-// VERIFY: ad015f89 manual
-// OFFSET: 0x00834810
 int32_t CM2Model::Initialize(CM2Scene* scene, CM2Shared* shared, CM2Model* source, uint32_t flags) {
     this->AttachToScene(scene);
     this->m_lastEmitterTime = this->m_scene->m_time;
@@ -7940,7 +7629,7 @@ int32_t CM2Model::Initialize(CM2Scene* scene, CM2Shared* shared, CM2Model* sourc
             if (copy) {
                 copy->AttachToParent(this, child->m_attachmentId, nullptr, 0);
 
-                STORM_ASSERT((int) copy->m_refCount > 0); // 12213: "(int) m_refCount > 0"
+                STORM_ASSERT((int) copy->m_refCount > 0);
                 if (copy->m_refCount-- == 1) {
                     STORM_ASSERT(g_modelPool);
                     g_modelPool->Delete(copy);
@@ -7952,15 +7641,11 @@ int32_t CM2Model::Initialize(CM2Scene* scene, CM2Shared* shared, CM2Model* sourc
     return this->m_shared->CallbackWhenLoaded(this);
 }
 
-// VERIFY: 767a1eb1 auto
-// OFFSET: 0x004D8630
 void CM2Model::SetWorldTransform(const C44Matrix& matrix) {
     this->m_runtimeFlags |= M2_FLAGS::M2_WORLD_TRANSFORM_VALID;
     this->m_worldTransform = matrix;
 }
 
-// VERIFY: 3fa6010f auto
-// OFFSET: 0x004E2730
 void CM2Lighting::Reset() {
     this->m_sunAmbient = C3Vector(0.0f, 0.0f, 0.0f);
     this->m_sunDiffuse = C3Vector(0.0f, 0.0f, 0.0f);
@@ -7973,8 +7658,6 @@ void CM2Lighting::Reset() {
     this->m_diffuseColorSum = C3Vector(0.0f, 0.0f, 0.0f);
 }
 
-// VERIFY: 56d2a807 auto
-// OFFSET: 0x004F5E20
 CAaBox CM2Model::GetBoundingBox() {
     if (!(this->m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_MODEL_LOADED)) {
         this->WaitForLoad(nullptr);
@@ -7983,8 +7666,6 @@ CAaBox CM2Model::GetBoundingBox() {
     return this->m_shared->m_data->bounds.m_extent;
 }
 
-// VERIFY: 542067ba manual
-// OFFSET: 0x004F5E80
 CAaSphere CM2Model::GetBoundingSphere() {
     if (!(this->m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_MODEL_LOADED)) {
         this->WaitForLoad(nullptr);
@@ -7998,16 +7679,12 @@ CAaSphere CM2Model::GetBoundingSphere() {
     return sphere;
 }
 
-// VERIFY: f3350a9a auto
-// OFFSET: 0x006F1D20
 C44Matrix CM2Model::GetAnimatedWorldTransform() {
     this->Animate();
 
     return this->m_matrixF4 * this->m_scene->m_viewInv;
 }
 
-// VERIFY: bf5b6c6a manual
-// OFFSET: 0x00790440
 CM2Lighting::CM2Lighting(const CAaSphere& sphere) {
     this->m_sphere4.c.x = 0.0f;
     this->m_sphere4.r = 0.0f;
@@ -8030,8 +7707,6 @@ CM2Lighting::CM2Lighting(const CAaSphere& sphere) {
     this->Initialize(nullptr, sphere);
 }
 
-// VERIFY: 8535c10a manual
-// OFFSET: 0x007B0F10
 CM2Lighting::CM2Lighting(const C3Vector& position) {
     this->m_sphere4.c.x = 0.0f;
     this->m_sphere4.r = 0.0f;
@@ -8058,8 +7733,6 @@ CM2Lighting::CM2Lighting(const C3Vector& position) {
     this->Initialize(nullptr, sphere);
 }
 
-// VERIFY: 4329ef5d manual
-// OFFSET: 0x0052E570
 void M2SequenceInfo::Clear() {
     this->m_bounds.b.x = 0.0f;
     this->m_bounds.b.y = 0.0f;
@@ -8071,8 +7744,6 @@ void M2SequenceInfo::Clear() {
     this->m_radius = 0.0f;
 }
 
-// VERIFY: 7202abde auto
-// OFFSET: 0x007BABA0
 uint32_t CM2Model::GetBillboardBoneCount() const {
     if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
         return this->m_shared->m_billboardBoneCount;

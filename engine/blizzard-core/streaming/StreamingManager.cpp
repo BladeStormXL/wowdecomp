@@ -9,44 +9,30 @@
 #include "engine/blizzard-core/text/Path.h"
 #include "engine/blizzard-core/text/String.h"
 
-// STATIC: 0x00AB7AD0
 static std::string s_emptyFile;
 
-// STATIC: 0x00AB7AEC
 static const char* s_localeArchives[8] = { "terrain.MPQ", "wmo.MPQ", "model.MPQ", "texture.MPQ", "misc.MPQ", "fonts.MPQ", "interface.MPQ", "dbc.MPQ" };
 
-// STATIC: 0x00AB7B0C
 static const char* s_regionArchives[5] = { "Installer Tome.MPQ", "Movies.MPQ", "expansion.MPQ", "expansionspeech.MPQ", "expansionloc.MPQ" };
 
-// STATIC: 0x00AB7B20
 static const char* s_startClientList = "TrialLists/StartClient.lst";
 
-// STATIC: 0x00AB7B24
 static const char* s_startCharacterList = "TrialLists/StartCharacter.lst";
 
-// STATIC: 0x00AB7B28
 static const char* s_startRaceCommonList = "TrialLists/StartRaceCommon.lst";
 
-// STATIC: 0x00AB7B2C
 static const char* s_startRaceList = "TrialLists/Start%s.lst";
 
-// STATIC: 0x00AB7B30
 static const char* s_startBackgroundZoneList = "TrialLists/StartBackgroundZone%d.lst";
 
-// STATIC: 0x00AB7B34
 static const char* s_startBackgroundList = "TrialLists/StartBackground%s.lst";
 
-// STATIC: 0x00AB7B74
 static const char* s_lineSeparator = "\r\n";
 
-// STATIC: 0x009E4DB8
 static const int32_t s_manifestZones[7] = { 10, 44, 267, 331, 400, 406, 11 };
 
-// STATIC: 0x00B31EEC
 static int32_t s_savedBgPreloadSleep;
 
-// VERIFY: 543c851a auto
-// OFFSET: 0x0041E220
 bool OpenDataArchive(const char* name, System_SFile::ARCHIVEREC** archive) {
     char path[260];
     Blizzard::String::JoinPath(path, sizeof(path), "Data\\", name);
@@ -60,8 +46,6 @@ bool OpenDataArchive(const char* name, System_SFile::ARCHIVEREC** archive) {
     return Blizzard::Mopaq::SFileOpenArchive(path, 0, 0, archive);
 }
 
-// VERIFY: 64139cb0 manual
-// OFFSET: 0x0041E280
 int32_t StreamingManager::GetNextState() {
     switch (this->m_gameState) {
         case STREAMING_GAME_STATE_CHARACTER_SELECT:
@@ -81,8 +65,6 @@ int32_t StreamingManager::GetNextState() {
     }
 }
 
-// VERIFY: 467668b8 manual
-// OFFSET: 0x0041E2C0
 void StreamingManager::AdvanceState(uint32_t& index) {
     switch (this->m_state) {
         case StreamingManager::STATE::START_CLIENT:
@@ -149,8 +131,6 @@ void StreamingManager::AdvanceState(uint32_t& index) {
     }
 }
 
-// VERIFY: 47a1ea71 manual
-// OFFSET: 0x0041E3B0
 void StreamingManager::Shutdown() {
     if (this->m_state != StreamingManager::STATE::SHUTDOWN) {
         this->m_state = StreamingManager::STATE::SHUTDOWN;
@@ -167,8 +147,6 @@ void StreamingManager::Shutdown() {
     this->m_thread = nullptr;
 }
 
-// VERIFY: 2dda1ba2 manual
-// OFFSET: 0x0041E410
 int32_t GetManifestZone(uint32_t index) {
     if (index > 6) {
         return 0;
@@ -177,8 +155,6 @@ int32_t GetManifestZone(uint32_t index) {
     return s_manifestZones[index];
 }
 
-// VERIFY: dffb6335 auto
-// OFFSET: 0x0041E430
 const char* GetLocaleArchiveName(uint32_t index) {
     if (index > 7) {
         return "";
@@ -187,8 +163,6 @@ const char* GetLocaleArchiveName(uint32_t index) {
     return s_localeArchives[index];
 }
 
-// VERIFY: 195557b2 auto
-// OFFSET: 0x0041E450
 const char* GetRegionArchiveName(uint32_t index) {
     if (index > 4) {
         return "";
@@ -197,8 +171,6 @@ const char* GetRegionArchiveName(uint32_t index) {
     return s_regionArchives[index];
 }
 
-// VERIFY: 886669bf auto
-// OFFSET: 0x0041E470
 int32_t GetManifestRace(int32_t index) {
     switch (index) {
         case 0:
@@ -230,8 +202,6 @@ int32_t GetManifestRace(int32_t index) {
     }
 }
 
-// VERIFY: 1455f2fd auto
-// OFFSET: 0x0041E4F0
 void SetActiveDataSource(bool restore) {
     if (restore) {
         Blizzard::Streaming::FileManifest::SetDefaultBgPreloadSleep(s_savedBgPreloadSleep);
@@ -245,8 +215,6 @@ void SetActiveDataSource(bool restore) {
     Blizzard::Streaming::FileManifest::SetDefaultBgPreloadSleep(0);
 }
 
-// VERIFY: c456bdee manual
-// OFFSET: 0x0041E820
 float StreamingFileEntry::GetLocalFraction() {
     if (this->m_complete) {
         return 1.0f;
@@ -262,8 +230,6 @@ float StreamingFileEntry::GetLocalFraction() {
     return static_cast<float>(static_cast<double>(local) / static_cast<double>(total));
 }
 
-// VERIFY: f2a68773 manual
-// OFFSET: 0x0041EBB0
 std::string RaceIdToName(int32_t race) {
     switch (race) {
         case 1:
@@ -295,8 +261,6 @@ std::string RaceIdToName(int32_t race) {
     }
 }
 
-// VERIFY: 2e925757 manual
-// OFFSET: 0x0041ECC0
 std::string BuildManifestKey(int32_t type, int32_t race, int32_t zone, uint32_t index) {
     std::string key;
     char name[260];
@@ -364,8 +328,6 @@ std::string BuildManifestKey(int32_t type, int32_t race, int32_t zone, uint32_t 
     return key;
 }
 
-// VERIFY: 3cb231be manual
-// OFFSET: 0x0041F460
 float StreamingManager::GetBaseFraction() {
     std::string key = BuildManifestKey(StreamingManager::STATE::START_RACE_COMMON, 0, 0, 0);
     std::map<std::string, StreamingFileEntry*>::iterator it = this->m_entries.find(key);
@@ -377,8 +339,6 @@ float StreamingManager::GetBaseFraction() {
     return it->second->GetLocalFraction();
 }
 
-// VERIFY: 1da05e68 manual
-// OFFSET: 0x0041F530
 float StreamingManager::GetLoadFraction(int32_t race) {
     float base = this->GetBaseFraction() * 0.5f;
 
@@ -392,8 +352,6 @@ float StreamingManager::GetLoadFraction(int32_t race) {
     return it->second->GetLocalFraction() * 0.5f + base;
 }
 
-// VERIFY: 27921cff manual
-// OFFSET: 0x0041FE70
 StreamingFileEntry::StreamingFileEntry() {
     this->m_cursor = 0;
     this->m_next = 0;
@@ -403,8 +361,6 @@ StreamingFileEntry::StreamingFileEntry() {
     this->m_priority = 6;
 }
 
-// VERIFY: 6ea96e53 manual
-// OFFSET: 0x0041FED0
 StreamingFileEntry::~StreamingFileEntry() {
     this->m_files.erase(this->m_files.begin(), this->m_files.end());
 
@@ -413,7 +369,6 @@ StreamingFileEntry::~StreamingFileEntry() {
     }
 }
 
-// INLINED
 const std::string& StreamingFileEntry::NextFile() {
     if (this->m_next < this->m_files.size()) {
         return this->m_files[this->m_next++];
@@ -422,8 +377,6 @@ const std::string& StreamingFileEntry::NextFile() {
     return s_emptyFile;
 }
 
-// VERIFY: 37a9dd94 manual
-// OFFSET: 0x0041FFA0
 void StreamingFileEntry::AdvanceCursor() {
     uint32_t cursor = this->m_cursor;
     this->m_cursor = this->m_next;
@@ -441,8 +394,6 @@ void StreamingFileEntry::AdvanceCursor() {
     }
 }
 
-// VERIFY: 595705af manual
-// OFFSET: 0x004200A0
 void StreamingFileEntry::ProcessQueue() {
     std::string file = this->NextFile();
 
@@ -457,8 +408,6 @@ void StreamingFileEntry::ProcessQueue() {
     }
 }
 
-// VERIFY: d758e44b manual
-// OFFSET: 0x00420570
 StreamingManager::~StreamingManager() {
     if (this->m_thread && Blizzard::Thread::IsRunning(this->m_thread)) {
         this->Shutdown();
@@ -477,8 +426,6 @@ StreamingManager::~StreamingManager() {
     this->m_entries.clear();
 }
 
-// VERIFY: a962109b manual
-// OFFSET: 0x00420770
 StreamingManager::StreamingManager() {
     this->m_current = nullptr;
     this->m_dirty = true;
@@ -499,17 +446,12 @@ StreamingManager::StreamingManager() {
     this->unused_0031 = false;
 }
 
-// VERIFY: fefe834e manual
-// OFFSET: 0x004208D0
 StreamingManager* GetStreamingManagerSingleton() {
-    // STATIC: 0x00B31EF0
     static StreamingManager s_manager;
 
     return &s_manager;
 }
 
-// VERIFY: a3524c67 manual
-// OFFSET: 0x00420950
 void StreamingSetState(int32_t state) {
     if (!CheckIfStreamingAndTrial()) {
         return;
@@ -524,8 +466,6 @@ void StreamingSetState(int32_t state) {
     }
 }
 
-// VERIFY: d36f57c2 manual
-// OFFSET: 0x00420980
 void StreamingSetRace(int32_t raceID) {
     StreamingManager* manager = GetStreamingManagerSingleton();
 
@@ -536,8 +476,6 @@ void StreamingSetRace(int32_t raceID) {
     }
 }
 
-// VERIFY: 7cf14a57 manual
-// OFFSET: 0x004209B0
 void StreamingSetEnabled(bool enabled) {
     if (!CheckIfStreamingAndTrial()) {
         return;
@@ -551,8 +489,6 @@ void StreamingSetEnabled(bool enabled) {
     }
 }
 
-// VERIFY: 2688b484 auto
-// OFFSET: 0x004209E0
 float StreamingGetLoadFraction(int32_t raceID) {
     if (!CheckIfStreamingAndTrial()) {
         return 1.0f;
@@ -561,8 +497,6 @@ float StreamingGetLoadFraction(int32_t raceID) {
     return GetStreamingManagerSingleton()->GetLoadFraction(raceID);
 }
 
-// VERIFY: d971e27d manual
-// OFFSET: 0x00420A10
 void Blizzard::Streaming::SetZone(int32_t areaId, int32_t subzoneId) {
     StreamingManager* manager = GetStreamingManagerSingleton();
 
@@ -575,8 +509,6 @@ void Blizzard::Streaming::SetZone(int32_t areaId, int32_t subzoneId) {
     manager->m_subzone = subzoneId;
 }
 
-// VERIFY: b4d2aafc manual
-// OFFSET: 0x00420A50
 void StreamingSetAreaOfInterest(int32_t chunkY, int32_t chunkX) {
     StreamingManager* manager = GetStreamingManagerSingleton();
 
@@ -591,8 +523,6 @@ void StreamingSetAreaOfInterest(int32_t chunkY, int32_t chunkX) {
     manager->m_area = chunkY + (chunkX << 10);
 }
 
-// VERIFY: a90bb0db manual
-// OFFSET: 0x00420AA0
 void StreamingSetMapId(int32_t mapId) {
     StreamingManager* manager = GetStreamingManagerSingleton();
 
@@ -603,8 +533,6 @@ void StreamingSetMapId(int32_t mapId) {
     }
 }
 
-// VERIFY: db85f2d0 manual
-// OFFSET: 0x00420B80
 void StreamingFileEntry::ParseListfile(const char* text, const char* extension) {
     while (text && *text) {
         const char* end = Blizzard::String::Find(text, s_lineSeparator, 0x7FFFFFFF);
@@ -627,8 +555,6 @@ void StreamingFileEntry::ParseListfile(const char* text, const char* extension) 
     }
 }
 
-// VERIFY: b170d288 manual
-// OFFSET: 0x00420CB0
 bool StreamingFileEntry::LoadListfile(const char* archiveName, const char* name, const char* extension) {
     this->m_name = name;
 
@@ -659,8 +585,6 @@ bool StreamingFileEntry::LoadListfile(const char* archiveName, const char* name,
     return true;
 }
 
-// VERIFY: d3ba46c9 manual
-// OFFSET: 0x00420D50
 StreamingFileEntry* StreamingManager::CreateEntry(int32_t type, const std::string& key) {
     StreamingFileEntry* entry = nullptr;
 
@@ -694,8 +618,6 @@ StreamingFileEntry* StreamingManager::CreateEntry(int32_t type, const std::strin
     return entry;
 }
 
-// VERIFY: cb64b588 manual
-// OFFSET: 0x00420F00
 void StreamingManager::SelectEntry(StreamingFileEntry* previous) {
     int32_t race = this->m_race;
     uint32_t index = 0;
@@ -759,8 +681,6 @@ select:
     this->m_current = entry;
 }
 
-// VERIFY: 43e92da7 manual
-// OFFSET: 0x00421100
 uint32_t StreamingManager::Run() {
     Blizzard::Streaming::Completion completion;
     completion.m_event = &this->m_event;
@@ -841,8 +761,6 @@ uint32_t StreamingManager::Run() {
     return 0;
 }
 
-// VERIFY: 3e2a32db manual
-// OFFSET: 0x004213A0
 bool StreamingManager::IsBaseDataReady() {
     std::string key = BuildManifestKey(StreamingManager::STATE::START_RACE_COMMON, 0, 0, 0);
     std::map<std::string, StreamingFileEntry*>::iterator it = this->m_entries.find(key);
@@ -856,8 +774,6 @@ bool StreamingManager::IsBaseDataReady() {
     return it->second->m_complete;
 }
 
-// VERIFY: 18927a4c manual
-// OFFSET: 0x00421490
 bool StreamingManager::IsRaceDataReady(int32_t race) {
     if (!this->IsBaseDataReady()) {
         return false;
@@ -875,14 +791,10 @@ bool StreamingManager::IsRaceDataReady(int32_t race) {
     return it->second->m_complete;
 }
 
-// VERIFY: e335d9d8 auto
-// OFFSET: 0x00421590
 uint32_t StreamingThreadProc(void* param) {
     return static_cast<StreamingManager*>(param)->Run();
 }
 
-// VERIFY: fc1cd2c9 auto
-// OFFSET: 0x004215A0
 bool StreamingIsRaceDataReady(int32_t raceID) {
     if (!CheckIfStreamingAndTrial()) {
         return true;
@@ -891,14 +803,10 @@ bool StreamingIsRaceDataReady(int32_t raceID) {
     return GetStreamingManagerSingleton()->IsRaceDataReady(raceID);
 }
 
-// VERIFY: a9af6e8e manual
-// OFFSET: 0x004215D0
 int32_t StreamingGetRace() {
     return GetStreamingManagerSingleton()->m_race;
 }
 
-// VERIFY: e6668dc4 manual
-// OFFSET: 0x00421630
 void StartDataPreloadThread() {
     if (!CheckIfStreamingAndTrial()) {
         return;

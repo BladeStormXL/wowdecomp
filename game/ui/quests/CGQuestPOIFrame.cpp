@@ -31,26 +31,20 @@
 #include "engine/ui/script/FrameScript_Object.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x00ACF17C
 const char* CGQuestPOIFrame::s_objectTypeName = "QuestPOIFrame";
 
-// STATIC: 0x00ACF1F0
 int32_t CGQuestPOIFrame::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00C0D7C4
 int32_t CGQuestPOIFrame::s_objectType;
 
-// STATIC: 0x00C0D7C8
 CDataAllocator CGQuestPOIFrame::s_questPOIHeap(sizeof(CGQuestPOIFrame), 5);
 
-// INLINED
 void CGQuestPOIFrame::operator delete(void* ptr) {
     if (ptr) {
         CGQuestPOIFrame::s_questPOIHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// INLINED
 int32_t CGQuestPOIFrame::GetObjectType() {
     if (!CGQuestPOIFrame::s_objectType) {
         CGQuestPOIFrame::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -59,8 +53,6 @@ int32_t CGQuestPOIFrame::GetObjectType() {
     return CGQuestPOIFrame::s_objectType;
 }
 
-// VERIFY: f4d221d4 auto
-// OFFSET: 0x00514260
 CSimpleFrame* CGQuestPOIFrame::Create(CSimpleFrame* parent) {
     if (CGQuestPOIFrame::s_questPOIHeap.m_bytesPerData < sizeof(CGQuestPOIFrame)) {
         SErrDisplayAppFatalMessage("", "", 0);
@@ -70,13 +62,9 @@ CSimpleFrame* CGQuestPOIFrame::Create(CSimpleFrame* parent) {
     return data ? new (data) CGQuestPOIFrame(parent) : nullptr;
 }
 
-// VERIFY: 766b947d auto
-// OFFSET: 0x0058ECF0
 CGQuestPOIFrame::QuestPOIRenderData::~QuestPOIRenderData() {
 }
 
-// VERIFY: b799b5fe manual
-// OFFSET: [0x0058F9D0, 0x0058FAB0, 0x00590060]
 CGQuestPOIFrame::~CGQuestPOIFrame() {
     if (this->m_fillTexture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->m_fillTexture));
@@ -89,32 +77,22 @@ CGQuestPOIFrame::~CGQuestPOIFrame() {
     }
 }
 
-// VERIFY: 4905382c auto
-// OFFSET: 0x0058FA90
 const char* CGQuestPOIFrame::GetObjectTypeName() {
     return CGQuestPOIFrame::s_objectTypeName;
 }
 
-// VERIFY: d10ef621 auto
-// OFFSET: 0x0058FAA0
 int32_t CGQuestPOIFrame::GetScriptMetaTable() {
     return CGQuestPOIFrame::s_metatable;
 }
 
-// VERIFY: 50cca9d9 auto
-// OFFSET: 0x0058FAC0
 bool CGQuestPOIFrame::IsA(int32_t type) {
     return type == CGQuestPOIFrame::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: 4f27cf4a auto
-// OFFSET: 0x0058FB00
 bool CGQuestPOIFrame::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CGQuestPOIFrame::s_objectTypeName, STORM_MAX_STR) || CSimpleFrame::IsA(typeName);
 }
 
-// VERIFY: 2f4eb365 manual
-// OFFSET: 0x0058FD30
 void CGQuestPOIFrame::SetFillTexture(const char* fileName) {
     if (this->m_fillTexture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->m_fillTexture));
@@ -125,8 +103,6 @@ void CGQuestPOIFrame::SetFillTexture(const char* fileName) {
     this->m_fillTexture = TextureCreate(fileName, CGxTexFlags(GxTex_Linear, 0, 0, 0, 0, 0, 1), &status, 0);
 }
 
-// VERIFY: ca0d2a19 manual
-// OFFSET: 0x0058FDC0
 void CGQuestPOIFrame::SetBorderTexture(const char* fileName) {
     if (this->m_borderTexture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->m_borderTexture));
@@ -137,8 +113,6 @@ void CGQuestPOIFrame::SetBorderTexture(const char* fileName) {
     this->m_borderTexture = TextureCreate(fileName, CGxTexFlags(GxTex_Linear, 0, 0, 0, 0, 0, 1), &status, 0);
 }
 
-// VERIFY: 978cf0cb manual
-// OFFSET: 0x0058FF50
 CGQuestPOIFrame::CGQuestPOIFrame(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->SetProtected();
     this->DisableEvent(SIMPLE_EVENT_MOUSE);
@@ -159,8 +133,6 @@ CGQuestPOIFrame::CGQuestPOIFrame(CSimpleFrame* parent) : CSimpleFrame(parent) {
     }
 }
 
-// VERIFY: f41da0ed auto
-// OFFSET: 0x00590090
 void CGQuestPOIFrame::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleFrame::LoadXML(node, status);
 
@@ -177,16 +149,12 @@ void CGQuestPOIFrame::LoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: d36106ae auto
-// OFFSET: 0x005905D0
 void CGQuestPOIFrame::RenderCallback(void* param) {
     if (param) {
         static_cast<CGQuestPOIFrame*>(param)->Render();
     }
 }
 
-// VERIFY: 4d0a681d auto
-// OFFSET: 0x00590660
 void CGQuestPOIFrame::OnFrameRender(CRenderBatch* batch, uint32_t layer) {
     CSimpleFrame::OnFrameRender(batch, layer);
 
@@ -195,11 +163,8 @@ void CGQuestPOIFrame::OnFrameRender(CRenderBatch* batch, uint32_t layer) {
     }
 }
 
-// STATIC: 0x00ACF24C
 static int32_t s_highlightIndex = -1;
 
-// VERIFY: 563f2f34 auto
-// OFFSET: 0x0058E0D0
 void CGQuestPOIFrame::UpdateMouseOverPOI(float x, float y) {
     uint32_t count = 0;
     this->m_mouseOverQuestId = 0;
@@ -271,8 +236,6 @@ void CGQuestPOIFrame::UpdateMouseOverPOI(float x, float y) {
     }
 }
 
-// VERIFY: 8438da2b manual
-// OFFSET: 0x0058E310
 void CGQuestPOIFrame::MergeBlobs(uint32_t index) {
     QuestPOIRenderGroup* group = &this->m_groups[index];
     int32_t mask = group->m_info->m_objectiveMask;
@@ -345,8 +308,6 @@ void CGQuestPOIFrame::MergeBlobs(uint32_t index) {
     }
 }
 
-// VERIFY: b0ec5fe5 auto
-// OFFSET: 0x0058E5C0
 static bool __stdcall IntersectLines(const C3Vector& a0, const C3Vector& a1, const C3Vector& b0, const C3Vector& b1, C3Vector* result) {
     float ax = a0.x - a1.x;
     float bx = b0.x - b1.x;
@@ -364,8 +325,6 @@ static bool __stdcall IntersectLines(const C3Vector& a0, const C3Vector& a1, con
     return true;
 }
 
-// VERIFY: cdc6318a manual
-// OFFSET: 0x0058ED80
 void CGQuestPOIFrame::BuildBlobOutline(CGQuestLog::QUESTPOIBLOB* blob, TSGrowableArray<CGQuestLog::QUESTPOI>* points) {
     if (!this->m_smoothing) {
         points->SetCount(blob->m_points.Count());
@@ -408,8 +367,6 @@ void CGQuestPOIFrame::BuildBlobOutline(CGQuestLog::QUESTPOIBLOB* blob, TSGrowabl
     }
 }
 
-// VERIFY: 41e3f515 manual
-// OFFSET: 0x0058F1A0
 void CGQuestPOIFrame::BuildBlobRenderData(QuestPOIRenderData* data, CGQuestLog::QUESTPOIBLOB* blob) {
     if (!blob) {
         if (data) {
@@ -562,8 +519,6 @@ void CGQuestPOIFrame::BuildBlobRenderData(QuestPOIRenderData* data, CGQuestLog::
     }
 }
 
-// VERIFY: 150e7df6 manual
-// OFFSET: 0x0058FB40
 void CGQuestPOIFrame::RemoveQuest(int32_t questId) {
     if (!questId) {
         return;
@@ -593,8 +548,6 @@ void CGQuestPOIFrame::RemoveQuest(int32_t questId) {
     group->m_renderData.Clear();
 }
 
-// VERIFY: 5d482c46 manual
-// OFFSET: 0x005900F0
 bool CGQuestPOIFrame::BuildRenderData(uint32_t index) {
     if (index > 3) {
         return true;
@@ -626,8 +579,6 @@ bool CGQuestPOIFrame::BuildRenderData(uint32_t index) {
     return true;
 }
 
-// VERIFY: 389c7a57 manual
-// OFFSET: 0x00590560
 void CGQuestPOIFrame::AddQuest(QuestPOIInfo* info) {
     if (!info) {
         return;
@@ -651,8 +602,6 @@ void CGQuestPOIFrame::AddQuest(QuestPOIInfo* info) {
     }
 }
 
-// VERIFY: 1324e85e auto
-// OFFSET: 0x0058EB20
 static void GxRsSet(EGxRenderState which, CImVector value) {
     if (!g_theGxDevicePtr->m_context) {
         return;
@@ -667,8 +616,6 @@ static void GxRsSet(EGxRenderState which, CImVector value) {
     }
 }
 
-// VERIFY: 89d46308 manual
-// OFFSET: 0x005901C0
 void CGQuestPOIFrame::Render() {
     if (!g_questPOICVar->m_intValue || !this->m_fillTexture || !this->m_borderTexture) {
         return;
@@ -768,24 +715,18 @@ void CGQuestPOIFrame::Render() {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 59c6acd1 manual
-// OFFSET: 0x0058E800
 static int32_t Script_EnableSmoothing(lua_State* L) {
     CGQuestPOIFrame* frame = static_cast<CGQuestPOIFrame*>(FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType()));
     frame->m_smoothing = lua_toboolean(L, 2);
     return 0;
 }
 
-// VERIFY: d51ff712 manual
-// OFFSET: 0x0058E850
 static int32_t Script_EnableMerging(lua_State* L) {
     CGQuestPOIFrame* frame = static_cast<CGQuestPOIFrame*>(FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType()));
     frame->m_merging = lua_toboolean(L, 2);
     return 0;
 }
 
-// VERIFY: 12799c8d manual
-// OFFSET: 0x0058E8A0
 static int32_t Script_SetMergeThreshold(lua_State* L) {
     CGQuestPOIFrame* frame = static_cast<CGQuestPOIFrame*>(FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType()));
     double threshold = lua_tonumber(L, 2);
@@ -800,8 +741,6 @@ static int32_t Script_SetMergeThreshold(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8c983187 manual
-// OFFSET: 0x0058E920
 static int32_t Script_SetNumSplinePoints(lua_State* L) {
     CGQuestPOIFrame* frame = static_cast<CGQuestPOIFrame*>(FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType()));
     int32_t points = lua_tointeger(L, 2);
@@ -816,38 +755,28 @@ static int32_t Script_SetNumSplinePoints(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b26f7e69 manual
-// OFFSET: 0x0058E990
 static int32_t Script_UpdateQuestPOI(lua_State* L) {
     FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType());
     return 0;
 }
 
-// VERIFY: ba309179 manual
-// OFFSET: 0x0058FE50
 static int32_t Script_SetFillTexture(lua_State* L) {
     CGQuestPOIFrame* frame = static_cast<CGQuestPOIFrame*>(FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType()));
     frame->SetFillTexture(lua_tolstring(L, 2, nullptr));
     return 0;
 }
 
-// VERIFY: aa010914 manual
-// OFFSET: 0x0058FEA0
 static int32_t Script_SetBorderTexture(lua_State* L) {
     CGQuestPOIFrame* frame = static_cast<CGQuestPOIFrame*>(FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType()));
     frame->SetBorderTexture(lua_tolstring(L, 2, nullptr));
     return 0;
 }
 
-// VERIFY: 5609408a auto
-// OFFSET: 0x0058E000
 void CGQuestPOIFrame::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CGQuestPOIFrame::s_metatable);
     CGQuestPOIFrame::s_metatable = LUA_NOREF;
 }
 
-// VERIFY: 2b3e96b0 manual
-// OFFSET: 0x0058EA50
 static int32_t Script_GetTooltipIndex(lua_State* L) {
     CGQuestPOIFrame* frame = static_cast<CGQuestPOIFrame*>(FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType()));
     uint32_t index = lua_tointeger(L, 2) - 1;
@@ -861,22 +790,16 @@ static int32_t Script_GetTooltipIndex(lua_State* L) {
     return 1;
 }
 
-// VERIFY: bd59236e manual
-// OFFSET: 0x0058EAC0
 static int32_t Script_GetNumTooltips(lua_State* L) {
     CGQuestPOIFrame* frame = static_cast<CGQuestPOIFrame*>(FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType()));
     lua_pushinteger(L, frame->m_mouseOverCount);
     return 1;
 }
 
-// VERIFY: 4ad94ed6 auto
-// OFFSET: 0x0058EB00
 void CGQuestPOIFrame::CreateScriptMetaTable() {
     CGQuestPOIFrame::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CGQuestPOIFrame::RegisterScriptMethods);
 }
 
-// VERIFY: 76c68ec0 manual
-// OFFSET: 0x0058E660
 static int32_t Script_SetFillAlpha(lua_State* L) {
     CGQuestPOIFrame* frame = static_cast<CGQuestPOIFrame*>(FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType()));
     double value = lua_tonumber(L, 2);
@@ -892,8 +815,6 @@ static int32_t Script_SetFillAlpha(lua_State* L) {
     return 0;
 }
 
-// VERIFY: fb909670 manual
-// OFFSET: 0x0058E6F0
 static int32_t Script_SetBorderAlpha(lua_State* L) {
     CGQuestPOIFrame* frame = static_cast<CGQuestPOIFrame*>(FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType()));
     double value = lua_tonumber(L, 2);
@@ -909,8 +830,6 @@ static int32_t Script_SetBorderAlpha(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8b6a60cf manual
-// OFFSET: 0x0058E780
 static int32_t Script_SetBorderScalar(lua_State* L) {
     CGQuestPOIFrame* frame = static_cast<CGQuestPOIFrame*>(FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType()));
     double scalar = lua_tonumber(L, 2);
@@ -925,8 +844,6 @@ static int32_t Script_SetBorderScalar(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 87ceb563 manual
-// OFFSET: 0x005905F0
 static int32_t Script_DrawQuestBlob(lua_State* L) {
     CGQuestPOIFrame* frame = static_cast<CGQuestPOIFrame*>(FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType()));
     int32_t questId = static_cast<int32_t>(lua_tointeger(L, 2));
@@ -944,8 +861,6 @@ static int32_t Script_DrawQuestBlob(lua_State* L) {
     return 0;
 }
 
-// VERIFY: aaa0eec9 manual
-// OFFSET: 0x0058E9C0
 static int32_t Script_UpdateMouseOverTooltip(lua_State* L) {
     CGQuestPOIFrame* frame = static_cast<CGQuestPOIFrame*>(FrameScript_GetObjectThis(L, CGQuestPOIFrame::GetObjectType()));
     float x = static_cast<float>(lua_tonumber(L, 2));
@@ -961,7 +876,6 @@ static int32_t Script_UpdateMouseOverTooltip(lua_State* L) {
     return 2;
 }
 
-// STATIC: 0x00ACF180
 static FrameScript_Method s_ScriptMethods[] = {
     { "SetFillTexture", &Script_SetFillTexture },
     { "SetFillAlpha", &Script_SetFillAlpha },
@@ -979,8 +893,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "GetNumTooltips", &Script_GetNumTooltips },
 };
 
-// VERIFY: ae3af700 auto
-// OFFSET: 0x0058DFE0
 void CGQuestPOIFrame::RegisterScriptMethods(lua_State* L) {
     CSimpleFrame::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

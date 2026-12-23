@@ -7,14 +7,10 @@ SoundEmittersRec::SoundEmittersRec() {
 SoundEmittersRec::~SoundEmittersRec() {
 }
 
-// VERIFY: 079de937 auto
-// OFFSET: 0x008B6820
 const char* SoundEmittersRec::GetFilename() {
     return "DBFilesClient\\SoundEmitters.dbc";
 }
 
-// VERIFY: db701d78 auto
-// OFFSET: 0x008B6830
 bool SoundEmittersRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
 

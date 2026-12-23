@@ -20,10 +20,10 @@ struct ArchiveLess {
 typedef std::set<System_SFile::ARCHIVEREC*, ArchiveLess, Blizzard::Memory::AllocSTL_raw<System_SFile::ARCHIVEREC*>> ArchiveList;
 
 struct MopaqGlobals {
-    /* 0000 */ uint32_t m_directAccess;
-    /* 0004 */ char m_basePath[260];
-    /* 0108 */ void (*m_openCallback)(const char* name, void* param);
-    /* 010C */ void* m_openCallbackParam;
+    uint32_t m_directAccess;
+    char m_basePath[260];
+    void (*m_openCallback)(const char* name, void* param);
+    void* m_openCallbackParam;
     // The original ends with the mode (0110) and the callback (0114) of a per-file MD5 check, which this client does not do.
 };
 
@@ -31,11 +31,11 @@ class Worker {
     public:
     static uint32_t ThreadProc(void* param);
 
-    /* 0000 */ Blizzard::Thread::ThreadRecord* thread;
-    /* 0004 */ Blizzard::Lock::EventObject start;
-    /* 0008 */ Blizzard::Lock::EventObject done;
-    /* 000C */ void (*m_proc)(void* param);
-    /* 0010 */ void* param;
+    Blizzard::Thread::ThreadRecord* thread;
+    Blizzard::Lock::EventObject start;
+    Blizzard::Lock::EventObject done;
+    void (*m_proc)(void* param);
+    void* param;
 
     Worker();
     ~Worker();
@@ -43,8 +43,8 @@ class Worker {
 
 class WorkerPool {
     public:
-    /* 0000 */ Blizzard::Lock::RMutex m_mutex;
-    /* 0018 */ std::vector<Worker*> m_workers;
+    Blizzard::Lock::RMutex m_mutex;
+    std::vector<Worker*> m_workers;
 
     ~WorkerPool();
     void Acquire(uint32_t count, Worker** workers);
@@ -53,12 +53,12 @@ class WorkerPool {
 
 class Globals {
     public:
-    /* 0000 */ ArchiveList m_archives;
-    /* 000C */ Blizzard::Lock::RMutex m_archiveLock;
-    /* 0024 */ MopaqGlobals m_mopaq;
+    ArchiveList m_archives;
+    Blizzard::Lock::RMutex m_archiveLock;
+    MopaqGlobals m_mopaq;
     // The offsets below are those of the original, where m_mopaq is 8 bytes longer.
-    /* 013C */ Blizzard::Lock::RMutex m_mopaqLock;
-    /* 0154 */ WorkerPool m_workerPool;
+    Blizzard::Lock::RMutex m_mopaqLock;
+    WorkerPool m_workerPool;
 
     Globals();
     ~Globals();

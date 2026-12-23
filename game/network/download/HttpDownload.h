@@ -6,20 +6,20 @@
 #include "engine/blizzard-core/text/URL.h"
 
 struct HttpDownloadState {
-    /* 0000 */ volatile bool m_receiving;
-    /* 0004 */ std::string m_targetName;
-    /* 0020 */ std::string m_url;
-    /* 003C */ bool m_done;
-    /* 0040 */ int64_t m_size;
-    /* 0048 */ uint8_t* m_data;
-    /* 004C */ int32_t m_capacity;
-    /* 0050 */ int32_t m_received;
+    volatile bool m_receiving;
+    std::string m_targetName;
+    std::string m_url;
+    bool m_done;
+    int64_t m_size;
+    uint8_t* m_data;
+    int32_t m_capacity;
+    int32_t m_received;
 };
 
 class DownloadFileCallback : public Blizzard::URL::DownloadCallback {
     public:
-    /* 0004 */ bool m_stop;
-    /* 0008 */ HttpDownloadState* m_state;
+    bool m_stop;
+    HttpDownloadState* m_state;
 
     bool WantData() override;
     void GetContentLength(int64_t length) override;
@@ -33,9 +33,9 @@ class DownloadFileCallback : public Blizzard::URL::DownloadCallback {
 
 class HttpDownload {
     public:
-    /* 0000 */ DownloadFileCallback* m_callback;
-    /* 0004 */ HttpDownloadState* m_state;
-    /* 0008 */ bool m_requested;
+    DownloadFileCallback* m_callback;
+    HttpDownloadState* m_state;
+    bool m_requested;
 
     HttpDownload(const char* url, const char* targetName);
     ~HttpDownload();

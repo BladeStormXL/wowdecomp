@@ -7,15 +7,15 @@
 struct CGxPool;
 
 struct CGxBuf : public TSLinkedNode<CGxBuf> {
-    /* 0008 */ CGxPool* m_pool;
-    /* 000C */ uint32_t m_itemSize;
-    /* 0010 */ uint32_t m_itemCount;
-    /* 0014 */ uint32_t m_size;
-    /* 0018 */ uint32_t m_index;
-    /* 001C */ uint8_t m_hasData;
-    /* 001D */ uint8_t m_valid;
-    /* 001E */ uint8_t m_dirty;
-    /* 001F */ uint8_t unk_001F;
+    CGxPool* m_pool;
+    uint32_t m_itemSize;
+    uint32_t m_itemCount;
+    uint32_t m_size;
+    uint32_t m_index;
+    uint8_t m_hasData;
+    uint8_t m_valid;
+    uint8_t m_dirty;
+    uint8_t unk_001F;
     /// (port) What the device keeps for this buffer.
     void* m_apiSpecific;
 

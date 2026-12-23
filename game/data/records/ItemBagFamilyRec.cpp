@@ -8,8 +8,6 @@ ItemBagFamilyRec::ItemBagFamilyRec() {
 ItemBagFamilyRec::~ItemBagFamilyRec() {
 }
 
-// VERIFY: 8c23e1d9 auto
-// OFFSET: 0x008B02D0
 const char* ItemBagFamilyRec::GetFilename() {
     return "DBFilesClient\\ItemBagFamily.dbc";
 }

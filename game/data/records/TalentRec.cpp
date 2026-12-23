@@ -7,14 +7,10 @@ TalentRec::TalentRec() {
 TalentRec::~TalentRec() {
 }
 
-// VERIFY: 778355fb auto
-// OFFSET: 0x008B9960
 const char* TalentRec::GetFilename() {
     return "DBFilesClient\\Talent.dbc";
 }
 
-// VERIFY: e8abb218 auto
-// OFFSET: 0x008B9970
 bool TalentRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_id)
         | !SFileReadTyped(file, &this->m_tabID)

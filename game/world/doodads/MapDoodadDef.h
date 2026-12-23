@@ -22,16 +22,16 @@ class CMapDoodadDef : public CMapStaticEntity, public TSHashObject<CMapDoodadDef
     static void ExtendBounds(CMapDoodadDef* doodadDef, CMapBaseObj* parent);
     static void Purge(CMapDoodadDef* doodadDef);
 
-    /* 00A8 */ TSLink<CMapDoodadDef> doodadDefLink;
-    /* 00B0 */ int32_t cullPassStamp;
-    /* 00B4 */ uint32_t shadowTags[2]; // The last gatherings of ShadowMaps.cpp that saw it, one for each far map; one unused field in the original.
-    /* 00B8 */ WOWGUID collisionGuid;
-    /* 00C0 */ CAaBox collideExt;
-    /* 00D8 */ C44Matrix mat;
-    /* 0118 */ C44Matrix lMat; // Local-to-WMO transform, composed with the parent into m_mat.
-    /* 0158 */ SI2SoundHandle soundKitObject;
-    /* 016C */ uint16_t wmoSpecialDoodadSet;
-    /* 016E */ uint8_t unused_016E[2];
+    TSLink<CMapDoodadDef> doodadDefLink;
+    int32_t cullPassStamp;
+    uint32_t shadowTags[2]; // The last gatherings of ShadowMaps.cpp that saw it, one for each far map; one unused field in the original.
+    WOWGUID collisionGuid;
+    CAaBox collideExt;
+    C44Matrix mat;
+    C44Matrix lMat; // Local-to-WMO transform, composed with the parent into m_mat.
+    SI2SoundHandle soundKitObject;
+    uint16_t wmoSpecialDoodadSet;
+    uint8_t unused_016E[2];
 
     virtual void SelectLights(CM2Lighting* lighting);
     virtual void SelectUnderwater(CM2Lighting* lighting);

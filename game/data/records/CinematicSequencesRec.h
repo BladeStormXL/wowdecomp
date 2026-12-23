@@ -12,9 +12,9 @@ constexpr int32_t NUM_CINEMATIC_SEQUENCE_CAMERAS = 8;
 
 class CinematicSequencesRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_soundID;
-    /* 0008 */ int32_t m_camera [NUM_CINEMATIC_SEQUENCE_CAMERAS];
+    int32_t m_ID;
+    int32_t m_soundID;
+    int32_t m_camera [NUM_CINEMATIC_SEQUENCE_CAMERAS];
 
     CinematicSequencesRec();
     ~CinematicSequencesRec();

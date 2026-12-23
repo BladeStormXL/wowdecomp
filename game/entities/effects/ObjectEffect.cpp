@@ -8,40 +8,31 @@
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/Types.h"
 
-// STATIC: 0x00C9ECD0
 static ObjectEffectAnimState s_objectEffectAnimStateMap[ANIM_COUNT];
 
-// STATIC: 0x00CA0488
 static HASHKEY_NONE s_hashKeyNone;
 
-// STATIC: 0x00CA048C
 static TSHashTable<OBJ_EFFECT_DEF_LOOKUP, HASHKEY_NONE> s_effectDefLookup;
 
-// STATIC: 0x00CA04B4
 static TSHashTable<OBJ_EFFECT_GROUP_DEF_LOOKUP, HASHKEY_NONE> s_groupDefLookup;
 
-// STATIC: 0x00CA04DC
 static TSHashTable<OBJ_EFFECT_PACKAGE_DEF_LOOKUP, HASHKEY_NONE> s_packageDefLookup;
 
-// STATIC: 0x00ADA37C
 float (*CObjectEffectModifier::s_inputFuncs[NUM_INPUT_TYPES])(CObjectEffectManager* manager) = {
     &CObjectEffectModifier::InputNone,
     &CObjectEffectModifier::InputSpeed,
 };
 
-// STATIC: 0x00ADA384
 float (*CObjectEffectModifier::s_mapFuncs[NUM_MAP_TYPES])(float input, const float* params) = {
     &CObjectEffectModifier::MapNone,
     &CObjectEffectModifier::MapLinear,
 };
 
-// STATIC: 0x00ADA38C
 void (*CObjectEffectModifier::s_outputFuncs[NUM_OUTPUT_TYPES])(CObjectEffect* effect, float value) = {
     &CObjectEffectModifier::OutputNone,
     &CObjectEffectModifier::OutputPitch,
 };
 
-// INLINED
 CObjectEffectModifier::CObjectEffectModifier() {
     this->m_inputType = INPUT_NONE;
     this->m_mapType = MAP_NONE;
@@ -50,7 +41,6 @@ CObjectEffectModifier::CObjectEffectModifier() {
     this->m_nNumParams = 0;
 }
 
-// INLINED
 CObjectEffectModifier::~CObjectEffectModifier() {
     if (this->m_params) {
         delete[] this->m_params;
@@ -58,7 +48,6 @@ CObjectEffectModifier::~CObjectEffectModifier() {
     }
 }
 
-// INLINED
 void CObjectEffectModifier::Init(const ObjectEffectModifierRec* pModifierRec) {
     STORM_ASSERT(pModifierRec);
 
@@ -73,7 +62,6 @@ void CObjectEffectModifier::Init(const ObjectEffectModifierRec* pModifierRec) {
     }
 }
 
-// INLINED
 void CObjectEffectModifier::SetParam(int32_t nParamIndex, float value) {
     STORM_ASSERT(nParamIndex >= 0);
     STORM_ASSERT(nParamIndex < m_nNumParams);
@@ -81,18 +69,14 @@ void CObjectEffectModifier::SetParam(int32_t nParamIndex, float value) {
     this->m_params[nParamIndex] = value;
 }
 
-// INLINED
 CObjectEffectDefRef::CObjectEffectDefRef() {
     this->m_effectDef = nullptr;
 }
 
-// INLINED
 CObjectEffectGroupDefRef::CObjectEffectGroupDefRef() {
     this->m_groupDef = nullptr;
 }
 
-// VERIFY: 918fad2d auto
-// OFFSET: 0x006F1820
 void InitObjectEffectStateMap() {
     for (int32_t i = 0; i < ANIM_COUNT; i++) {
         s_objectEffectAnimStateMap[i].animID = ANIM_COUNT;
@@ -251,7 +235,6 @@ void InitObjectEffectStateMap() {
     s_objectEffectAnimStateMap[ANIM_CUSTOM_3].altStateID = OBJECT_EFFECT_STATE_INVALID;
 }
 
-// OFFSET: 0x006F2020
 CObjectEffectDef::~CObjectEffectDef() {
     if (this->m_pModifier) {
         delete this->m_pModifier;
@@ -259,7 +242,6 @@ CObjectEffectDef::~CObjectEffectDef() {
     }
 }
 
-// OFFSET: 0x006F3040
 CObjectEffectGroupDef::~CObjectEffectGroupDef() {
     this->m_enterEffects.Clear();
     this->m_loopEffects.Clear();
@@ -267,7 +249,6 @@ CObjectEffectGroupDef::~CObjectEffectGroupDef() {
     this->m_eventEffects.Clear();
 }
 
-// OFFSET: 0x006F5830
 CObjectEffectPackageDef::~CObjectEffectPackageDef() {
     for (OBJ_EFFECT_GROUP_DEF_REF_LIST_LOOKUP* lookup = this->m_stateGroupRefs.m_fulllist.Head(); lookup; lookup = this->m_stateGroupRefs.Next(lookup)) {
         lookup->m_groupDefRefs.Clear();
@@ -282,21 +263,16 @@ CObjectEffectPackageDef::~CObjectEffectPackageDef() {
     this->m_eventGroupRefs.Clear();
 }
 
-// INLINED
 OBJ_EFFECT_GROUP_LOOKUP::~OBJ_EFFECT_GROUP_LOOKUP() {
     this->m_effects.Clear();
 }
 
-// VERIFY: 56342ab3 auto
-// OFFSET: 0x006F2B40
 void ObjectEffectSystem_ShutDown() {
     s_effectDefLookup.Clear();
     s_groupDefLookup.Clear();
     s_packageDefLookup.Clear();
 }
 
-// VERIFY: 769d7ae3 manual
-// OFFSET: 0x006F66B0
 void ObjectEffectSystem_Initialize() {
     InitObjectEffectStateMap();
 
@@ -428,8 +404,6 @@ void ObjectEffectSystem_Initialize() {
     }
 }
 
-// VERIFY: 41220598 auto
-// OFFSET: 0x006F1D70
 C3Vector CObjectEffect::GetWorldPosition() {
     STORM_ASSERT(m_pManager);
     CGObject_C* object = this->m_pManager->m_pOwningObject;
@@ -451,8 +425,6 @@ C3Vector CObjectEffect::GetWorldPosition() {
     return position;
 }
 
-// VERIFY: 4fb949cb manual
-// OFFSET: 0x006F2AC0
 CObjectEffect::~CObjectEffect() {
     if (this->m_def->m_effectRecType == OBJECT_EFFECT_REC_TYPE_SOUND_KIT) {
         if (this->m_soundKitObject.m_sound.HasSound()) {
@@ -463,28 +435,20 @@ CObjectEffect::~CObjectEffect() {
     }
 }
 
-// VERIFY: e96368c7 auto
-// OFFSET: 0x006F1700
 float CObjectEffectModifier::InputNone(CObjectEffectManager* manager) {
     return -1.0f;
 }
 
-// VERIFY: cd29e853 auto
-// OFFSET: 0x006F1D50
 float CObjectEffectModifier::InputSpeed(CObjectEffectManager* pManager) {
     STORM_ASSERT(pManager);
-    STORM_ASSERT(pManager->m_pOwningObject);  // 12213: "pManager->GetOwningObject()"
+    STORM_ASSERT(pManager->m_pOwningObject);
     return pManager->m_pOwningObject->GetSpeed();
 }
 
-// VERIFY: 924d173e auto
-// OFFSET: 0x006F1710
 float CObjectEffectModifier::MapNone(float input, const float* params) {
     return input;
 }
 
-// VERIFY: e0fb924b manual
-// OFFSET: 0x006F1720
 float CObjectEffectModifier::MapLinear(float input, const float* params) {
     if (input <= params[0]) {
         return params[2];
@@ -497,20 +461,14 @@ float CObjectEffectModifier::MapLinear(float input, const float* params) {
     return (input - params[0]) / (params[1] - params[0]) * (params[3] - params[2]) + params[2];
 }
 
-// VERIFY: 8e9ba7cd auto
-// OFFSET: 0x005EEB70
 void CObjectEffectModifier::OutputNone(CObjectEffect* effect, float value) {
 }
 
-// VERIFY: b1528bea auto
-// OFFSET: 0x006F1770
 void CObjectEffectModifier::OutputPitch(CObjectEffect* pEffect, float value) {
     STORM_ASSERT(pEffect);
     SI2::SetPitch(&pEffect->m_soundKitObject, value);
 }
 
-// VERIFY: 894f2b3c auto
-// OFFSET: 0x006F1790
 void CObjectEffectModifier::Apply(CObjectEffectManager* manager, CObjectEffect* effect) {
     if (this->m_mapType <= MAP_NONE) {
         return;
@@ -521,10 +479,8 @@ void CObjectEffectModifier::Apply(CObjectEffectManager* manager, CObjectEffect* 
     CObjectEffectModifier::s_outputFuncs[this->m_outputType](effect, value);
 }
 
-// VERIFY: 07e2b193 auto
-// OFFSET: 0x006F17F0
 OBJECT_EFFECT_STATE FindObjectEffectStateFromAnimID(int32_t animID, int32_t alternate) {
-    STORM_ASSERT((s_objectEffectAnimStateMap[animID].animID == animID) || ((s_objectEffectAnimStateMap[animID].animID == ANIM_COUNT) && s_objectEffectAnimStateMap[animID].stateID == OBJECT_EFFECT_STATE_INVALID)); // 12213: "(s_objectEffectAnimStateMap[animID].animID == animID) || ((s_objectEffectAnimStateMap[animID].animID == NUM_ANIMATIONDATAENUM) && s_objectEffectAnimStateMap[animID].stateID == OES_INVALID)"
+    STORM_ASSERT((s_objectEffectAnimStateMap[animID].animID == animID) || ((s_objectEffectAnimStateMap[animID].animID == ANIM_COUNT) && s_objectEffectAnimStateMap[animID].stateID == OBJECT_EFFECT_STATE_INVALID));
 
     if (alternate == 1) {
         return s_objectEffectAnimStateMap[animID].altStateID;
@@ -533,7 +489,6 @@ OBJECT_EFFECT_STATE FindObjectEffectStateFromAnimID(int32_t animID, int32_t alte
     return s_objectEffectAnimStateMap[animID].stateID;
 }
 
-// INLINED
 CObjectEffect::CObjectEffect() {
     this->m_def = nullptr;
     this->m_pManager = nullptr;
@@ -541,13 +496,10 @@ CObjectEffect::CObjectEffect() {
     this->m_nPlayingRefCount = 0;
 }
 
-// INLINED
 CObjectEffectRef::CObjectEffectRef() {
     this->m_effect = nullptr;
 }
 
-// VERIFY: 2dd44e63 auto
-// OFFSET: 0x006F1E70
 void CObjectEffect::PlayOneShot() {
     C3Vector position = this->GetWorldPosition();
 
@@ -564,8 +516,6 @@ void CObjectEffect::PlayOneShot() {
     this->m_nRefCount++;
 }
 
-// VERIFY: 0cac3b31 auto
-// OFFSET: 0x006F1EF0
 void CObjectEffect::TriggerLoopingEffect() {
     if (this->m_nRefCount > 0) {
         return;
@@ -594,8 +544,6 @@ void CObjectEffect::TriggerLoopingEffect() {
     this->m_nRefCount++;
 }
 
-// VERIFY: 1fcb379b auto
-// OFFSET: 0x006F1FB0
 void CObjectEffect::UpdateLoopingEffect(CObjectEffectManager* manager) {
     if (this->m_def->m_effectRecType != OBJECT_EFFECT_REC_TYPE_SOUND_KIT) {
         return;
@@ -616,8 +564,6 @@ void CObjectEffect::UpdateLoopingEffect(CObjectEffectManager* manager) {
     SI2::Set3DPosition(&this->m_soundKitObject, &position);
 }
 
-// VERIFY: 7251efaa manual
-// OFFSET: 0x006F3910
 void CObjectEffectManager::PropertyChanged(int32_t modifierId) {
     OBJ_EFFECT_REF_LIST_LOOKUP* refList = this->m_refLists.Ptr(modifierId, s_hashKeyNone);
 
@@ -634,8 +580,6 @@ void CObjectEffectManager::PropertyChanged(int32_t modifierId) {
     }
 }
 
-// VERIFY: 46ef89f8 manual
-// OFFSET: 0x006F39B0
 void CObjectEffectManager::UpdateAllPlayingEffects() {
     for (CObjectEffect* pEffect = this->m_loopingEffects.Head(); pEffect; pEffect = this->m_loopingEffects.Next(pEffect)) {
         pEffect->UpdateLoopingEffect(this);
@@ -683,16 +627,12 @@ void CObjectEffectManager::UpdateAllPlayingEffects() {
     }
 }
 
-// VERIFY: f71878a1 manual
-// OFFSET: 0x006F5900
 CObjectEffectManager::CObjectEffectManager() {
     char* pBitArray = static_cast<char*>(SMemAlloc((NUM_OBJECT_EFFECT_STATES + 7) / 8, __FILE__, __LINE__, SMEM_FLAG_ZEROMEMORY));
     STORM_ASSERT(pBitArray);
     this->m_states.SetRawData(pBitArray, NUM_OBJECT_EFFECT_STATES, true);
 }
 
-// VERIFY: 79aebd0f manual
-// OFFSET: 0x006F60E0
 void CObjectEffectManager::PlayOneShotEffect(CObjectEffectDef* pEffectDef) {
     STORM_ASSERT(pEffectDef);
 
@@ -719,8 +659,6 @@ void CObjectEffectManager::PlayOneShotEffect(CObjectEffectDef* pEffectDef) {
     }
 }
 
-// VERIFY: 4b360386 manual
-// OFFSET: 0x006F61D0
 void CObjectEffectManager::ExitState(OBJECT_EFFECT_STATE state, int32_t playExitEffects) {
     if (!this->m_states.Get(state)) {
         return;
@@ -776,8 +714,6 @@ void CObjectEffectManager::ExitState(OBJECT_EFFECT_STATE state, int32_t playExit
     }
 }
 
-// VERIFY: 3c6099cc manual
-// OFFSET: 0x006F6420
 void CObjectEffectManager::PlayLoopingEffect(CObjectEffectDef* pEffectDef, int32_t groupId) {
     OBJ_EFFECT_GROUP_LOOKUP* pGroupLookup = this->m_groups.Ptr(groupId, s_hashKeyNone);
 
@@ -838,8 +774,6 @@ void CObjectEffectManager::PlayLoopingEffect(CObjectEffectDef* pEffectDef, int32
     }
 }
 
-// VERIFY: 7ce181a0 manual
-// OFFSET: 0x006F70B0
 void CObjectEffectManager::ShutDown() {
     for (int32_t state = 0; state < NUM_OBJECT_EFFECT_STATES; state++) {
         this->ExitState(static_cast<OBJECT_EFFECT_STATE>(state), 0);
@@ -870,8 +804,6 @@ void CObjectEffectManager::ShutDown() {
     }
 }
 
-// VERIFY: 6bb11b7f manual
-// OFFSET: 0x006F7270
 void CObjectEffectManager::EnterState(OBJECT_EFFECT_STATE state, int32_t playEnterEffects, int32_t refresh) {
     if (refresh) {
         if (!this->m_states.Get(state)) {
@@ -904,14 +836,10 @@ void CObjectEffectManager::EnterState(OBJECT_EFFECT_STATE state, int32_t playEnt
     }
 }
 
-// VERIFY: 65d7c3ab manual
-// OFFSET: 0x006F7370
 CObjectEffectManager::~CObjectEffectManager() {
     this->ShutDown();
 }
 
-// VERIFY: 403e887b auto
-// OFFSET: 0x006F7420
 int32_t CObjectEffectManager::Init(int32_t packageId, CGObject_C* owner) {
     this->m_packageId = packageId;
 

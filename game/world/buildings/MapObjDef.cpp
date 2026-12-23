@@ -145,14 +145,10 @@
 #include "game/data/records/GroundEffectTextureRec.h"
 #include "game/data/records/TerrainTypeRec.h"
 
-// VERIFY: 18be6c93 auto
-// OFFSET: 0x007B3990
 bool CMapObjDef::TestAABox(C3Vector& start, C3Vector& end) {
     return CWorldMath::VectorIntersectAABox2(this->bbox, start, end);
 }
 
-// VERIFY: 31d2020e auto
-// OFFSET: 0x007B3A10
 void CMapObjDef::CullMapObjDefGroupFromExterior(CMapObjDefGroup* mapObjDefGroup, CRect* rect, uint32_t skipOcclusion) {
     CMapObj::SetGroupRenderCallback(CWorldScene::AddMapObjDefGroupToSortTable, this);
     CWorldScene::s_curMapObjDef = this;
@@ -194,8 +190,6 @@ void CMapObjDef::CullMapObjDefGroupFromExterior(CMapObjDefGroup* mapObjDefGroup,
     CWorldScene::FrustumPop();
 }
 
-// VERIFY: 6c8ec1cb auto
-// OFFSET: 0x007B3B20
 void CMapObjDef::RenderWithCallback(const TSGrowableArray<uint32_t>& inGroups) {
     STORM_ASSERT(inGroups.Count() != 0);
 
@@ -204,8 +198,6 @@ void CMapObjDef::RenderWithCallback(const TSGrowableArray<uint32_t>& inGroups) {
     this->mapObj->RenderInterior(this->mat, this->invMat, CWorldScene::s_activeWorldView, CWorldScene::camTarget, inGroups);
 }
 
-// VERIFY: 62f4837e auto
-// OFFSET: 0x007B3DE0
 CMapObjDefGroup::CMapObjDefGroup() {
     this->sphere.r = 0.0f;
     this->ambientColor = 0;
@@ -223,8 +215,6 @@ CMapObjDefGroup::CMapObjDefGroup() {
     this->liquidInstance = nullptr;
 }
 
-// VERIFY: 7ed1c1b6 manual
-// OFFSET: 0x007B3F30
 void CMapObjDefGroup::SelectLights(CM2Lighting* lighting) {
     lighting->AddLight(&CMap::s_mapLight->light);
 
@@ -251,8 +241,6 @@ void CMapObjDefGroup::SelectLights(CM2Lighting* lighting) {
     }
 }
 
-// VERIFY: 468f4c9b manual
-// OFFSET: 0x007B4090
 void CMapObjDefGroup::UpdateLights() {
     for (CMapBaseObjLink* link = this->doodadDefLinkList.Head(); link; link = this->doodadDefLinkList.Next(link)) {
         link->owner->flags = static_cast<MapObjFlag>(link->owner->flags | MAPOBJ_FLAG_UNPLACED);
@@ -263,8 +251,6 @@ void CMapObjDefGroup::UpdateLights() {
     }
 }
 
-// VERIFY: 05a4df33 manual
-// OFFSET: 0x007B4350
 CMapObjDef::CMapObjDef() {
     this->sphere.c = C3Vector();
     this->sphere.r = 0.0f;
@@ -280,15 +266,11 @@ CMapObjDef::CMapObjDef() {
     this->unkFlags = 0xFFFF;
 }
 
-// VERIFY: 3855c196 manual
-// OFFSET: [0x007B4500, 0x007B47C0]
 CMapObjDef::~CMapObjDef() {
     STORM_ASSERT(m_refCount == 0);
     STORM_ASSERT(m_visLink.IsLinked() == 0);
 }
 
-// VERIFY: 3113f3c8 manual
-// OFFSET: 0x007B39B0
 int32_t CMapObjDef::GetGroundType(uint32_t groupNum, uint32_t faceIndex) {
     CMapObjGroup* group = this->mapObj->GetGroup(groupNum, 0);
 
@@ -304,8 +286,6 @@ int32_t CMapObjDef::GetGroundType(uint32_t groupNum, uint32_t faceIndex) {
     return -1;
 }
 
-// VERIFY: 70a9844c manual
-// OFFSET: 0x007B41F0
 void CMapObjDefGroup::SetSequenceFinishedCallback(M2SequenceCallback callback, uint64_t param, uint16_t doodadSet) {
     for (CMapBaseObjLink* link = this->doodadDefLinkList.Head(); link; link = this->doodadDefLinkList.Next(link)) {
         CMapDoodadDef* doodadDef = static_cast<CMapDoodadDef*>(link->owner);
@@ -320,16 +300,12 @@ void CMapObjDefGroup::SetSequenceFinishedCallback(M2SequenceCallback callback, u
     }
 }
 
-// VERIFY: 5ecf6841 manual
-// OFFSET: 0x007B4640
 void CMapObjDef::SetSequenceFinishedCallback(M2SequenceCallback callback, uint64_t param, uint16_t doodadSet) {
     for (CMapBaseObjLink* link = this->groupLinkList.Head(); link; link = this->groupLinkList.Next(link)) {
         static_cast<CMapObjDefGroup*>(link->owner)->SetSequenceFinishedCallback(callback, param, doodadSet);
     }
 }
 
-// VERIFY: 8b83ad81 manual
-// OFFSET: 0x007B4270
 void CMapObjDefGroup::SetEventCallback(M2EventCallback callback, uint64_t param, uint16_t doodadSet) {
     for (CMapBaseObjLink* link = this->doodadDefLinkList.Head(); link; link = this->doodadDefLinkList.Next(link)) {
         CMapDoodadDef* doodadDef = static_cast<CMapDoodadDef*>(link->owner);
@@ -344,8 +320,6 @@ void CMapObjDefGroup::SetEventCallback(M2EventCallback callback, uint64_t param,
     }
 }
 
-// VERIFY: 04ab0ef9 manual
-// OFFSET: 0x007B42F0
 bool CMapObjDefGroup::IsAllLoaded() {
     if (!(this->flags & MAPOBJ_FLAG_REFS_CREATED)) {
         return false;
@@ -366,16 +340,12 @@ bool CMapObjDefGroup::IsAllLoaded() {
     return true;
 }
 
-// VERIFY: 918f4e3d manual
-// OFFSET: 0x007B46A0
 void CMapObjDef::SetEventCallback(M2EventCallback callback, uint64_t param, uint16_t doodadSet) {
     for (CMapBaseObjLink* link = this->groupLinkList.Head(); link; link = this->groupLinkList.Next(link)) {
         static_cast<CMapObjDefGroup*>(link->owner)->SetEventCallback(callback, param, doodadSet);
     }
 }
 
-// VERIFY: c4f26801 manual
-// OFFSET: 0x007B4760
 bool CMapObjDef::IsAllLoaded() {
     if (!(this->flags & MAPOBJ_FLAG_PREPARED)) {
         return false;
@@ -394,8 +364,6 @@ bool CMapObjDef::IsAllLoaded() {
     return true;
 }
 
-// VERIFY: 18569df0 manual
-// OFFSET: 0x007B40F0
 void CMapObjDefGroup::Update(const C44Matrix& newMat) {
     this->flags = static_cast<MapObjFlag>(this->flags | MAPOBJ_FLAG_UNPLACED);
 
@@ -408,8 +376,6 @@ void CMapObjDefGroup::Update(const C44Matrix& newMat) {
     }
 }
 
-// VERIFY: 5e0dde28 manual
-// OFFSET: 0x007B4170
 void CMapObjDefGroup::SetSequence(uint32_t sequence, int32_t unknown3, uint16_t doodadSet) {
     for (CMapBaseObjLink* link = this->doodadDefLinkList.Head(); link; link = this->doodadDefLinkList.Next(link)) {
         CMapDoodadDef* doodadDef = static_cast<CMapDoodadDef*>(link->owner);
@@ -424,18 +390,14 @@ void CMapObjDefGroup::SetSequence(uint32_t sequence, int32_t unknown3, uint16_t 
     }
 }
 
-// VERIFY: b408ed84 manual
-// OFFSET: 0x007B45F0
 void CMapObjDef::SetSequence(uint32_t sequence, int32_t unknown3, uint16_t doodadSet) {
     for (CMapBaseObjLink* link = this->groupLinkList.Head(); link; link = this->groupLinkList.Next(link)) {
         static_cast<CMapObjDefGroup*>(link->owner)->SetSequence(sequence, unknown3, doodadSet);
     }
 }
 
-// VERIFY: 3c60fcab manual
-// OFFSET: [0x007B3BE0, 0x007B3F00]
 CMapObjDefGroup::~CMapObjDefGroup() {
-    STORM_ASSERT(entityLinkList.Head() == nullptr); // 12213: "entityLinkList.Head() == __null"
+    STORM_ASSERT(entityLinkList.Head() == nullptr);
     STORM_ASSERT(tableLink.IsLinked() == 0);
     STORM_ASSERT(visLink.IsLinked() == 0);
 
@@ -445,8 +407,6 @@ CMapObjDefGroup::~CMapObjDefGroup() {
     }
 }
 
-// VERIFY: d684d55b manual
-// OFFSET: 0x007B4700
 bool CMapObjDef::IsAllDrawable() {
     if (!this->mapObj->IsAllDrawable()) {
         return false;

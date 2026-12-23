@@ -3,20 +3,15 @@
 #include "engine/ui/regions/CSimpleFontable.h"
 #include "engine/ui/regions/CSimpleFont.h"
 
-// INLINED
 CSimpleFontable::CSimpleFontable() {
     this->m_fontableFlags = FONT_ATTRIBUTE_UPDATE_FLAGS::FLAG_COMPLETE_UPDATE;
     this->m_fontObject = nullptr;
 }
 
-// VERIFY: 85bbcb87 auto
-// OFFSET: [0x004851B0, 0x00485210]
 CSimpleFontable::~CSimpleFontable() {
     this->SetFontObject(nullptr);
 }
 
-// VERIFY: c87fff35 auto
-// OFFSET: 0x00485160
 void CSimpleFontable::SetFontObject(CSimpleFont* font) {
     if (this->m_fontObject == font) {
         return;

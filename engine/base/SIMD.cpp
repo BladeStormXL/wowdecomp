@@ -2,8 +2,6 @@
 #include "engine/base/SIMD.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: aaf6c69b auto
-// OFFSET: 0x0083DE50
 void* SIMD::AllocA16(uint32_t size, const char* fileName, int32_t lineNumber) {
     uint8_t* ptr = static_cast<uint8_t*>(SMemAlloc(size + 16, fileName, lineNumber, 0));
 
@@ -18,8 +16,6 @@ void* SIMD::AllocA16(uint32_t size, const char* fileName, int32_t lineNumber) {
     return ptr;
 }
 
-// VERIFY: 9b3a75f2 manual
-// OFFSET: 0x0083DE90
 void SIMD::FreeA16(void* ptr) {
     if (ptr) {
         uint8_t* base = static_cast<uint8_t*>(ptr) - static_cast<uint8_t*>(ptr)[-1];

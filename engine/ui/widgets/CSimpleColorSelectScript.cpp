@@ -10,21 +10,15 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// VERIFY: f7132f5d auto
-// OFFSET: 0x00971190
 void CSimpleColorSelect::CreateScriptMetaTable() {
     CSimpleColorSelect::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleColorSelect::RegisterScriptMethods);
 }
 
-// VERIFY: 2996b370 auto
-// OFFSET: 0x00970800
 void CSimpleColorSelect::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimpleColorSelect::s_metatable);
     CSimpleColorSelect::s_metatable = LUA_NOREF;
 }
 
-// VERIFY: a46331b8 manual
-// OFFSET: 0x00970830
 static int32_t Script_GetColorWheelTexture(lua_State* L) {
     CSimpleColorSelect* colorSelect = static_cast<CSimpleColorSelect*>(FrameScript_GetObjectThis(L, CSimpleColorSelect::GetObjectType()));
     CSimpleTexture* texture = colorSelect->m_wheelTexture;
@@ -38,8 +32,6 @@ static int32_t Script_GetColorWheelTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: da66151e auto
-// OFFSET: 0x009708B0
 static int32_t Script_SetColorWheelTexture(lua_State* L) {
     CSimpleColorSelect* colorSelect = static_cast<CSimpleColorSelect*>(FrameScript_GetObjectThis(L, CSimpleColorSelect::GetObjectType()));
 
@@ -74,8 +66,6 @@ static int32_t Script_SetColorWheelTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9c865a5f manual
-// OFFSET: 0x009709E0
 static int32_t Script_GetColorWheelThumbTexture(lua_State* L) {
     CSimpleColorSelect* colorSelect = static_cast<CSimpleColorSelect*>(FrameScript_GetObjectThis(L, CSimpleColorSelect::GetObjectType()));
     CSimpleTexture* texture = colorSelect->m_wheelThumbTexture;
@@ -89,8 +79,6 @@ static int32_t Script_GetColorWheelThumbTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e632bd36 auto
-// OFFSET: 0x00970A60
 static int32_t Script_SetColorWheelThumbTexture(lua_State* L) {
     CSimpleColorSelect* colorSelect = static_cast<CSimpleColorSelect*>(FrameScript_GetObjectThis(L, CSimpleColorSelect::GetObjectType()));
 
@@ -130,8 +118,6 @@ static int32_t Script_SetColorWheelThumbTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1781e92f manual
-// OFFSET: 0x00970BC0
 static int32_t Script_GetColorValueTexture(lua_State* L) {
     CSimpleColorSelect* colorSelect = static_cast<CSimpleColorSelect*>(FrameScript_GetObjectThis(L, CSimpleColorSelect::GetObjectType()));
     CSimpleTexture* texture = colorSelect->m_valueTexture;
@@ -145,8 +131,6 @@ static int32_t Script_GetColorValueTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9ea2eb9c auto
-// OFFSET: 0x00970C40
 static int32_t Script_SetColorValueTexture(lua_State* L) {
     CSimpleColorSelect* colorSelect = static_cast<CSimpleColorSelect*>(FrameScript_GetObjectThis(L, CSimpleColorSelect::GetObjectType()));
 
@@ -181,8 +165,6 @@ static int32_t Script_SetColorValueTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 11a42f57 manual
-// OFFSET: 0x00970D70
 static int32_t Script_GetColorValueThumbTexture(lua_State* L) {
     CSimpleColorSelect* colorSelect = static_cast<CSimpleColorSelect*>(FrameScript_GetObjectThis(L, CSimpleColorSelect::GetObjectType()));
     CSimpleTexture* texture = colorSelect->m_valueThumbTexture;
@@ -196,8 +178,6 @@ static int32_t Script_GetColorValueThumbTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 91d8e779 auto
-// OFFSET: 0x00970DF0
 static int32_t Script_SetColorValueThumbTexture(lua_State* L) {
     CSimpleColorSelect* colorSelect = static_cast<CSimpleColorSelect*>(FrameScript_GetObjectThis(L, CSimpleColorSelect::GetObjectType()));
 
@@ -237,8 +217,6 @@ static int32_t Script_SetColorValueThumbTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e6a5575a manual
-// OFFSET: 0x00970F50
 static int32_t Script_SetColorHSV(lua_State* L) {
     CSimpleColorSelect* colorSelect = static_cast<CSimpleColorSelect*>(FrameScript_GetObjectThis(L, CSimpleColorSelect::GetObjectType()));
     float h = lua_tonumber(L, 2);
@@ -252,8 +230,6 @@ static int32_t Script_SetColorHSV(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e0547530 auto
-// OFFSET: 0x00970FD0
 static int32_t Script_GetColorHSV(lua_State* L) {
     CSimpleColorSelect* colorSelect = static_cast<CSimpleColorSelect*>(FrameScript_GetObjectThis(L, CSimpleColorSelect::GetObjectType()));
     C3Vector hsv = colorSelect->m_hsv;
@@ -264,8 +240,6 @@ static int32_t Script_GetColorHSV(lua_State* L) {
     return 3;
 }
 
-// VERIFY: b3593a11 auto
-// OFFSET: 0x00971050
 static int32_t Script_SetColorRGB(lua_State* L) {
     CSimpleColorSelect* colorSelect = static_cast<CSimpleColorSelect*>(FrameScript_GetObjectThis(L, CSimpleColorSelect::GetObjectType()));
     CImVector color;
@@ -276,8 +250,6 @@ static int32_t Script_SetColorRGB(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f7053eca auto
-// OFFSET: 0x009710D0
 static int32_t Script_GetColorRGB(lua_State* L) {
     CSimpleColorSelect* colorSelect = static_cast<CSimpleColorSelect*>(FrameScript_GetObjectThis(L, CSimpleColorSelect::GetObjectType()));
     C3Vector rgb;
@@ -291,7 +263,6 @@ static int32_t Script_GetColorRGB(lua_State* L) {
     return 3;
 }
 
-// STATIC: 0x00B2CD50
 static FrameScript_Method s_ScriptMethods[] = {
     { "GetColorWheelTexture", &Script_GetColorWheelTexture },
     { "SetColorWheelTexture", &Script_SetColorWheelTexture },
@@ -307,8 +278,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "GetColorRGB", &Script_GetColorRGB },
 };
 
-// VERIFY: 850d5cfe auto
-// OFFSET: 0x009707E0
 void CSimpleColorSelect::RegisterScriptMethods(lua_State* L) {
     CSimpleFrame::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

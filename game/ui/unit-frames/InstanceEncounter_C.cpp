@@ -8,17 +8,12 @@
 #include "game/ui/framework/Types.h"
 #include "game/network/client-services/ClientServices.h"
 
-// STATIC: 0x00C242F8
 TSFixedArray<ENCOUNTER_UNIT> CGInstanceEncounter_C::m_units;
 
-// STATIC: 0x00AD14BC
 TSList<ENCOUNTER_TIMER> CGInstanceEncounter_C::m_timers;
 
-// STATIC: 0x00AD14C8
 TSList<ENCOUNTER_OBJECTIVE> CGInstanceEncounter_C::m_objectives;
 
-// VERIFY: 4679293d manual
-// OFFSET: 0x005ED590
 bool ENCOUNTER_UNIT::operator<(const ENCOUNTER_UNIT& other) const {
     if (!this->m_guid.m_guid) {
         return false;
@@ -35,8 +30,6 @@ bool ENCOUNTER_UNIT::operator<(const ENCOUNTER_UNIT& other) const {
     return this->m_priority - other.m_priority < 0;
 }
 
-// VERIFY: fe77e6c5 manual
-// OFFSET: 0x005ED5F0
 int32_t ENCOUNTER_UNIT::Compare(const void* a, const void* b) {
     const ENCOUNTER_UNIT* unitA = static_cast<const ENCOUNTER_UNIT*>(a);
     const ENCOUNTER_UNIT* unitB = static_cast<const ENCOUNTER_UNIT*>(b);
@@ -48,8 +41,6 @@ int32_t ENCOUNTER_UNIT::Compare(const void* a, const void* b) {
     return *unitA < *unitB ? -1 : 1;
 }
 
-// VERIFY: 7ae67001 manual
-// OFFSET: 0x005ED6C0
 static ENCOUNTER_UNIT* FindUnit(const WOWGUID& guid) {
     for (uint32_t i = 0; i < CGInstanceEncounter_C::m_units.Count(); i++) {
         if (CGInstanceEncounter_C::m_units.m_data[i].m_guid == guid) {
@@ -60,8 +51,6 @@ static ENCOUNTER_UNIT* FindUnit(const WOWGUID& guid) {
     return nullptr;
 }
 
-// VERIFY: f07369c6 manual
-// OFFSET: 0x005ED710
 WOWGUID CGInstanceEncounter_C::GetBoss(uint32_t index) {
     if (static_cast<int32_t>(index) < 0 || static_cast<int32_t>(index) >= static_cast<int32_t>(CGInstanceEncounter_C::m_units.Count())) {
         return WOWGUID{ 0 };
@@ -70,14 +59,10 @@ WOWGUID CGInstanceEncounter_C::GetBoss(uint32_t index) {
     return CGInstanceEncounter_C::m_units.m_data[index].m_guid;
 }
 
-// VERIFY: 1908566c auto
-// OFFSET: 0x005ED740
 uint32_t CGInstanceEncounter_C::GetNumBossSlots() {
     return CGInstanceEncounter_C::m_units.Count();
 }
 
-// VERIFY: 3301311d auto
-// OFFSET: 0x005ED750
 static void SortUnits() {
     if (!CGInstanceEncounter_C::m_units.Count()) {
         return;
@@ -92,8 +77,6 @@ static void SortUnits() {
     }
 }
 
-// VERIFY: bb045bc2 manual
-// OFFSET: 0x005ED7B0
 void CGInstanceEncounter_C::EngageUnit(const WOWGUID& guid, uint8_t priority) {
     if (FindUnit(guid)) {
         return;
@@ -117,8 +100,6 @@ void CGInstanceEncounter_C::EngageUnit(const WOWGUID& guid, uint8_t priority) {
     FrameScript_SignalEvent(SCRIPT_EVENT_INSTANCE_ENCOUNTER_ENGAGE_UNIT, nullptr);
 }
 
-// VERIFY: 5afd30df manual
-// OFFSET: 0x005ED870
 void CGInstanceEncounter_C::DisengageUnit(const WOWGUID& guid) {
     if (!FindUnit(guid)) {
         return;
@@ -141,8 +122,6 @@ void CGInstanceEncounter_C::DisengageUnit(const WOWGUID& guid) {
     }
 }
 
-// VERIFY: aa66d396 manual
-// OFFSET: 0x005ED930
 static void OnUnitMessage(int32_t type, WOWGUID guid, uint8_t priority) {
     if (type == CGInstanceEncounter_C::UPDATE_TYPE::UPDATE_ENGAGE_UNIT) {
         CGInstanceEncounter_C::EngageUnit(guid, priority);
@@ -159,8 +138,6 @@ static void OnUnitMessage(int32_t type, WOWGUID guid, uint8_t priority) {
     }
 }
 
-// VERIFY: 02f49995 manual
-// OFFSET: 0x005EDB10
 void CGInstanceEncounter_C::LeaveWorld() {
     if (CGGameUI::m_currentlyReloadingUI) {
         return;
@@ -171,8 +148,6 @@ void CGInstanceEncounter_C::LeaveWorld() {
     CGInstanceEncounter_C::m_timers.Clear();
 }
 
-// VERIFY: 8b8e61cc manual
-// OFFSET: 0x005EDB70
 void CGInstanceEncounter_C::ClearExpiredTimers() {
     if (!CGInstanceEncounter_C::m_timers.Head()) {
         return;
@@ -190,16 +165,12 @@ void CGInstanceEncounter_C::ClearExpiredTimers() {
     }
 }
 
-// VERIFY: ae200c3e manual
-// OFFSET: 0x005EDBC0
 void CGInstanceEncounter_C::AddTimer(uint32_t duration) {
     CGInstanceEncounter_C::ClearExpiredTimers();
     ENCOUNTER_TIMER* timer = CGInstanceEncounter_C::m_timers.NewNode(TSLIST_LINK_BEFORE, 0, 0);
     timer->m_expireTime = duration + OsGetAsyncTimeMs();
 }
 
-// VERIFY: c595bb8c manual
-// OFFSET: 0x005EDC50
 void CGInstanceEncounter_C::EnableObjective(int32_t id) {
     for (ENCOUNTER_OBJECTIVE* objective = CGInstanceEncounter_C::m_objectives.Head(); objective; objective = CGInstanceEncounter_C::m_objectives.Next(objective)) {
         if (objective->m_id == id) {
@@ -212,8 +183,6 @@ void CGInstanceEncounter_C::EnableObjective(int32_t id) {
     objective->m_progress = 0;
 }
 
-// VERIFY: 33b377b6 manual
-// OFFSET: 0x005EDD10
 static void UpdateObjective(int32_t id, int32_t delta) {
     for (ENCOUNTER_OBJECTIVE* objective = CGInstanceEncounter_C::m_objectives.Head(); objective; objective = CGInstanceEncounter_C::m_objectives.Next(objective)) {
         if (objective->m_id == id) {
@@ -223,8 +192,6 @@ static void UpdateObjective(int32_t id, int32_t delta) {
     }
 }
 
-// VERIFY: c5e756d6 manual
-// OFFSET: 0x005EDD50
 void CGInstanceEncounter_C::DisableObjective(int32_t id) {
     for (ENCOUNTER_OBJECTIVE* objective = CGInstanceEncounter_C::m_objectives.Head(); objective; objective = CGInstanceEncounter_C::m_objectives.Next(objective)) {
         if (objective->m_id == id) {
@@ -234,8 +201,6 @@ void CGInstanceEncounter_C::DisableObjective(int32_t id) {
     }
 }
 
-// VERIFY: a2968217 manual
-// OFFSET: 0x005EDD90
 static void OnObjectiveMessage(int32_t type, uint8_t value) {
     if (type == CGInstanceEncounter_C::UPDATE_TYPE::UPDATE_ADD_TIMER) {
         CGInstanceEncounter_C::AddTimer(value);
@@ -246,8 +211,6 @@ static void OnObjectiveMessage(int32_t type, uint8_t value) {
     }
 }
 
-// VERIFY: f40341b3 manual
-// OFFSET: 0x005EDDD0
 int32_t Packet_SMSG_UPDATE_INSTANCE_ENCOUNTER_UNIT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t type;
     SmartGUID guid;
@@ -286,8 +249,6 @@ int32_t Packet_SMSG_UPDATE_INSTANCE_ENCOUNTER_UNIT(void* param, NETMESSAGE msgId
     return 1;
 }
 
-// VERIFY: e1fb6f4f auto
-// OFFSET: 0x005EDED0
 void CGInstanceEncounter_C::EnterWorld() {
     if (!CGGameUI::m_currentlyReloadingUI) {
         ClientServices::SetMessageHandler(SMSG_UPDATE_INSTANCE_ENCOUNTER_UNIT, Packet_SMSG_UPDATE_INSTANCE_ENCOUNTER_UNIT, nullptr);

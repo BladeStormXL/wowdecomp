@@ -32,25 +32,25 @@ enum THREAD_STATE : int32_t {
 };
 
 struct ThreadRecord {
-    /* 0000 */ HANDLE m_handle;
-    /* 0004 */ uint32_t m_threadId;
-    /* 0008 */ void* m_param;
-    /* 000C */ uint32_t (*m_function)(void*);
-    /* 0010 */ volatile int32_t m_state; // THREAD_STATE
-    /* 0014 */ Blizzard::Lock::Atomic m_refCount;
-    /* 0018 */ uint32_t m_result;
-    /* 001C */ System_Thread::ThreadWorker* m_worker;
-    /* 0020 */ uint8_t unused_0020[16];
-    /* 0030 */ char m_name[8];
+    HANDLE m_handle;
+    uint32_t m_threadId;
+    void* m_param;
+    uint32_t (*m_function)(void*);
+    volatile int32_t m_state; // THREAD_STATE
+    Blizzard::Lock::Atomic m_refCount;
+    uint32_t m_result;
+    System_Thread::ThreadWorker* m_worker;
+    uint8_t unused_0020[16];
+    char m_name[8];
 };
 
 class ThreadPoolRecord {
     public:
-    /* 0000 */ uint32_t m_count;
-    /* 0004 */ uint32_t m_maxWorkers;
-    /* 0008 */ Blizzard::Lock::RMutex m_mutex;
-    /* 0020 */ std::vector<System_Thread::ThreadWorker*> m_idle;
-    /* 0030 */ std::vector<System_Thread::ThreadWorker*> m_workers;
+    uint32_t m_count;
+    uint32_t m_maxWorkers;
+    Blizzard::Lock::RMutex m_mutex;
+    std::vector<System_Thread::ThreadWorker*> m_idle;
+    std::vector<System_Thread::ThreadWorker*> m_workers;
 
     ThreadPoolRecord(uint32_t count, uint32_t maxWorkers, int64_t unk);
     ~ThreadPoolRecord();
@@ -75,15 +75,15 @@ class ThreadWorker {
     public:
     static uint32_t Executive(void* param);
 
-    /* 0000 */ Blizzard::Thread::ThreadRecord* m_thread;
-    /* 0004 */ Blizzard::Thread::ThreadPoolRecord* m_pool;
-    /* 0008 */ Blizzard::Lock::EventObject m_wakeEvent;
-    /* 000C */ Blizzard::Lock::EventObject m_readyEvent;
-    /* 0010 */ Blizzard::Thread::ThreadRecord* m_task;
-    /* 0014 */ uint32_t (*m_taskFunction)(void*);
-    /* 0018 */ void* m_taskParam;
-    /* 001C */ int32_t m_priority;
-    /* 0020 */ int32_t m_affinity;
+    Blizzard::Thread::ThreadRecord* m_thread;
+    Blizzard::Thread::ThreadPoolRecord* m_pool;
+    Blizzard::Lock::EventObject m_wakeEvent;
+    Blizzard::Lock::EventObject m_readyEvent;
+    Blizzard::Thread::ThreadRecord* m_task;
+    uint32_t (*m_taskFunction)(void*);
+    void* m_taskParam;
+    int32_t m_priority;
+    int32_t m_affinity;
 
     ThreadWorker();
     ~ThreadWorker();
@@ -101,12 +101,12 @@ class UsingThreadLocalStorage : public Blizzard::Using::Use {
 };
 
 struct ExternalTLSRecord {
-    /* 0000 */ HANDLE m_thread;
-    /* 0004 */ HANDLE m_event;
-    /* 0008 */ HANDLE m_watcher;
-    /* 000C */ uint32_t m_threadId;
-    /* 0010 */ void* m_value;
-    /* 0014 */ Blizzard::Thread::TLSDestructor m_destructor;
+    HANDLE m_thread;
+    HANDLE m_event;
+    HANDLE m_watcher;
+    uint32_t m_threadId;
+    void* m_value;
+    Blizzard::Thread::TLSDestructor m_destructor;
 };
 
 extern bool s_initialized;

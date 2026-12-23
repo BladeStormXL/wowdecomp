@@ -7,8 +7,6 @@ EmotesRec::EmotesRec() {
 EmotesRec::~EmotesRec() {
 }
 
-// VERIFY: 56e2bcb9 auto
-// OFFSET: 0x008AEDC0
 const char* EmotesRec::GetFilename() {
     return "DBFilesClient\\Emotes.dbc";
 }

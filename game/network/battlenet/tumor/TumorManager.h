@@ -20,10 +20,10 @@ class TumorManager {
     public:
     static TumorManager* Create(Application& application, const Authentication::Settings& settings);
 
-    /* 0004 */ EventRouter* m_eventAdapter;
-    /* 0008 */ Tendril* m_tendrils[20];
-    /* 0058 */ Tumor m_tumor;
-    /* 0A44 */ uint32_t m_tendrilId;
+    EventRouter* m_eventAdapter;
+    Tendril* m_tendrils[20];
+    Tumor m_tumor;
+    uint32_t m_tendrilId;
 
     virtual void RegisterFunction(const char* name, GeneralFunction::Function func, void* param) = 0;
     virtual void UnregisterFunction(const char* name, GeneralFunction::Function func, void* param) = 0;
@@ -44,11 +44,11 @@ class TumorManager {
 class TumorManagerImplementation : public TumorManager {
     public:
     struct FunctionEntry {
-        /* 0000 */ GeneralFunction::Function m_func;
-        /* 0004 */ void* m_param;
+        GeneralFunction::Function m_func;
+        void* m_param;
     };
 
-    /* 0A48 */ Map<FunctionEntry> m_functions;
+    Map<FunctionEntry> m_functions;
 
     void RegisterFunction(const char* name, GeneralFunction::Function func, void* param) override;
     void UnregisterFunction(const char* name, GeneralFunction::Function func, void* param) override;
@@ -75,8 +75,6 @@ extern BSN::FourCC DATAGRAM_CONNECTION_INIT;
 }
 }
 
-// VERIFY: 889ceaaf manual
-// OFFSET: 0x008C6F70<Battlenet::Event::Creep::Invoke, Protocol>
 template <class T, class P>
 void Battlenet::TumorManager::SendEvent(const BSN::FourCC& eventId, const T& data) {
     BSN::BSNEncodedObjectPtr<T, P, 1> object(&data);

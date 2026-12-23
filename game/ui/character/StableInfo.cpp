@@ -27,23 +27,16 @@
 #include "game/ui/action-bars/PetInfo.h"
 #include "game/network/connection/WDataStore.h"
 
-// STATIC: 0x00C0F480
 StablePetInfo CGStableInfo::m_pets[6];
 
-// STATIC: 0x00C0F6C0
 WOWGUID CGStableInfo::m_stableMaster;
 
-// STATIC: 0x00C0F6C8
 uint32_t CGStableInfo::m_numPets;
 
-// STATIC: 0x00C0F6CC
 int32_t CGStableInfo::m_numSlots;
 
-// STATIC: 0x00C0F6D0
 int32_t CGStableInfo::m_selectedPet;
 
-// VERIFY: ac9cd9fe manual
-// OFFSET: 0x005A11A0
 int32_t Packet_MSG_LIST_STABLED_PETS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID master;
     msg->Get(master.m_guid);
@@ -92,8 +85,6 @@ int32_t Packet_MSG_LIST_STABLED_PETS(void* param, NETMESSAGE msgId, uint32_t tim
     return 1;
 }
 
-// VERIFY: 03f68cbf manual
-// OFFSET: 0x005A17F0
 int32_t Packet_SMSG_STABLE_RESULT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     STABLE_RESULT result;
     msg->Get(reinterpret_cast<uint8_t&>(result));
@@ -133,15 +124,11 @@ int32_t Packet_SMSG_STABLE_RESULT(void* param, NETMESSAGE msgId, uint32_t time, 
     return 1;
 }
 
-// VERIFY: da4c52c5 auto
-// OFFSET: 0x005A1ED0
 void CGStableInfo::InitializeGame() {
     ClientServices::SetMessageHandler(MSG_LIST_STABLED_PETS, Packet_MSG_LIST_STABLED_PETS, nullptr);
     ClientServices::SetMessageHandler(SMSG_STABLE_RESULT, Packet_SMSG_STABLE_RESULT, nullptr);
 }
 
-// VERIFY: 83895cc1 auto
-// OFFSET: 0x005A0F10
 void CGStableInfo::CloseStables(bool force) {
     if (!CGStableInfo::m_stableMaster && !force) {
         return;
@@ -152,8 +139,6 @@ void CGStableInfo::CloseStables(bool force) {
     FrameScript_SignalEvent(SCRIPT_EVENT_PET_STABLE_CLOSED, nullptr);
 }
 
-// VERIFY: b8be7ac2 manual
-// OFFSET: 0x0050F500
 StablePetInfo* CGStableInfo::GetPet(uint32_t index) {
     if (index >= CGStableInfo::m_numPets) {
         return nullptr;
@@ -162,8 +147,6 @@ StablePetInfo* CGStableInfo::GetPet(uint32_t index) {
     return &CGStableInfo::m_pets[index + 1];
 }
 
-// VERIFY: c546b46a auto
-// OFFSET: 0x005A0E00
 void CGStableInfo::SelectPet(uint32_t index) {
     if (index == static_cast<uint32_t>(-1)) {
         CGStableInfo::m_selectedPet = -1;
@@ -174,8 +157,6 @@ void CGStableInfo::SelectPet(uint32_t index) {
     }
 }
 
-// VERIFY: 809d7448 auto
-// OFFSET: 0x005A0E40
 int32_t CGStableInfo::GetSelectedPetIndex() {
     if (CGStableInfo::m_selectedPet == -1) {
         return -1;
@@ -194,8 +175,6 @@ int32_t CGStableInfo::GetSelectedPetIndex() {
     return -2;
 }
 
-// VERIFY: 083d15c1 auto
-// OFFSET: 0x005A0EC0
 void CGStableInfo::EnterWorld() {
     CGStableInfo::m_stableMaster = WOWGUID{ 0 };
     CGStableInfo::m_numPets = 0;
@@ -204,51 +183,37 @@ void CGStableInfo::EnterWorld() {
     memset(&CGStableInfo::m_pets[0], 0, sizeof(CGStableInfo::m_pets[0]));
 }
 
-// VERIFY: c3ced28b auto
-// OFFSET: 0x005A0EF0
 void CGStableInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(MSG_LIST_STABLED_PETS);
     ClientServices::ClearMessageHandler(SMSG_STABLE_RESULT);
 }
 
-// VERIFY: 37d7284c auto
-// OFFSET: 0x005A1160
 void CGStableInfo::LeaveWorld() {
     CGStableInfo::CloseStables(false);
 }
 
-// VERIFY: 79ef9242 auto
-// OFFSET: 0x005A0E80
 static void CreatureStatsCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         FrameScript_SignalEvent(SCRIPT_EVENT_PET_STABLE_UPDATE, nullptr);
     }
 }
 
-// VERIFY: 578484fe auto
-// OFFSET: 0x005A0EA0
 static void CreatureStatsSelectCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         FrameScript_SignalEvent(SCRIPT_EVENT_PET_STABLE_UPDATE_PAPERDOLL, nullptr);
     }
 }
 
-// VERIFY: e307d8b0 manual
-// OFFSET: 0x005A0F60
 static int32_t Script_GetNumStablePets(lua_State* L) {
     lua_pushnumber(L, static_cast<int32_t>(CGStableInfo::m_numPets));
     return 1;
 }
 
-// VERIFY: 25cd41b2 manual
-// OFFSET: 0x005A0FA0
 static int32_t Script_GetNumStableSlots(lua_State* L) {
     lua_pushnumber(L, CGStableInfo::m_numSlots);
     return 1;
 }
 
-// VERIFY: ef5dfe07 auto
-// OFFSET: 0x005A0FE0
 static int32_t Script_PickupStablePet(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: PickupStablePet(index)");
@@ -265,15 +230,11 @@ static int32_t Script_PickupStablePet(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 257f7f1f auto
-// OFFSET: 0x005A1060
 static int32_t Script_GetSelectedStablePet(lua_State* L) {
     lua_pushnumber(L, CGStableInfo::GetSelectedPetIndex() + 1);
     return 1;
 }
 
-// VERIFY: 7667c9c1 auto
-// OFFSET: 0x005A1090
 static int32_t Script_IsAtStableMaster(lua_State* L) {
     if (CGStableInfo::m_stableMaster) {
         lua_pushboolean(L, 1);
@@ -284,8 +245,6 @@ static int32_t Script_IsAtStableMaster(lua_State* L) {
     return 1;
 }
 
-// VERIFY: cea8f24c manual
-// OFFSET: 0x005A1330
 static int32_t Script_GetStablePetInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetStablePetInfo(index)");
@@ -333,16 +292,12 @@ static int32_t Script_GetStablePetInfo(lua_State* L) {
     return 4;
 }
 
-// VERIFY: c2ffaa4d auto
-// OFFSET: 0x005A14D0
 static int32_t Script_GetNextStableSlotCost(lua_State* L) {
     StableSlotPricesRec* price = g_stableSlotPricesDB.GetRecord(CGStableInfo::m_numSlots + 1);
     lua_pushnumber(L, price ? price->m_cost : 0);
     return 1;
 }
 
-// VERIFY: 75685864 auto
-// OFFSET: 0x005A1530
 static int32_t Script_SetPetStablePaperdoll(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE) {
         luaL_error(L, "Usage: SetPetStablePaperdoll(characterModel)");
@@ -397,8 +352,6 @@ static int32_t Script_SetPetStablePaperdoll(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9aaf1241 manual
-// OFFSET: 0x005A16A0
 static int32_t Script_GetStablePetFoodTypes(lua_State* L) {
     int32_t count = 0;
 
@@ -448,8 +401,6 @@ static int32_t Script_GetStablePetFoodTypes(lua_State* L) {
     return count;
 }
 
-// VERIFY: ab5803a7 manual
-// OFFSET: 0x005A1950
 static int32_t Script_ClosePetStables(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -461,8 +412,6 @@ static int32_t Script_ClosePetStables(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7af7212e manual
-// OFFSET: 0x005A19C0
 static int32_t Script_StablePet(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -477,8 +426,6 @@ static int32_t Script_StablePet(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e3cae124 manual
-// OFFSET: 0x005A1AC0
 static int32_t Script_UnstablePet(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: UnstablePet(index)");
@@ -507,8 +454,6 @@ static int32_t Script_UnstablePet(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b462b5e5 manual
-// OFFSET: 0x005A1BD0
 static int32_t Script_BuyStableSlot(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -529,8 +474,6 @@ static int32_t Script_BuyStableSlot(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0ca22339 manual
-// OFFSET: 0x005A1CA0
 static int32_t Script_ClickStablePet(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ClickStablePet(index)");
@@ -589,7 +532,6 @@ static int32_t Script_ClickStablePet(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00ACF768
 static FrameScript_Method s_ScriptFunctions[] = {
     { "ClosePetStables", &Script_ClosePetStables },
     { "StablePet", &Script_StablePet },
@@ -607,16 +549,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "IsAtStableMaster", &Script_IsAtStableMaster },
 };
 
-// VERIFY: 11c70b44 auto
-// OFFSET: 0x005A10D0
 void StableInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 27892ca3 auto
-// OFFSET: 0x005A1100
 void StableInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

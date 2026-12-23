@@ -25,19 +25,19 @@ enum ITEM_SUBCLASS_DISPLAY_FLAGS : int32_t {
 
 class ItemSubClassRec {
     public:
-    /* 0000 */ ITEM_CLASS m_classID;
-    /* 0004 */ int32_t m_subClassID;
-    /* 0008 */ int32_t m_prerequisiteProficiency;
-    /* 000C */ int32_t m_postrequisiteProficiency;
-    /* 0010 */ ITEM_SUBCLASS_FLAGS m_flags;
-    /* 0014 */ ITEM_SUBCLASS_DISPLAY_FLAGS m_displayFlags;
-    /* 0018 */ int32_t m_weaponParrySeq;
-    /* 001C */ int32_t m_weaponReadySeq;
-    /* 0020 */ int32_t m_weaponAttackSeq;
-    /* 0024 */ WEAPONSWING_SOUNDTYPES m_WeaponSwingSize;
-    /* 0028 */ const char* m_displayName_lang;
-    /* 002C */ const char* m_verboseName_lang;
-    /* 0030 */ int32_t m_generatedID;
+    ITEM_CLASS m_classID;
+    int32_t m_subClassID;
+    int32_t m_prerequisiteProficiency;
+    int32_t m_postrequisiteProficiency;
+    ITEM_SUBCLASS_FLAGS m_flags;
+    ITEM_SUBCLASS_DISPLAY_FLAGS m_displayFlags;
+    int32_t m_weaponParrySeq;
+    int32_t m_weaponReadySeq;
+    int32_t m_weaponAttackSeq;
+    WEAPONSWING_SOUNDTYPES m_WeaponSwingSize;
+    const char* m_displayName_lang;
+    const char* m_verboseName_lang;
+    int32_t m_generatedID;
 
     ItemSubClassRec();
     ~ItemSubClassRec();

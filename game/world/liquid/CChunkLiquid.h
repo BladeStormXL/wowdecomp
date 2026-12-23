@@ -38,30 +38,30 @@ class CChunkLiquid {
     static int32_t s_waveManagerRefs;
 
     public:
-    /* 0000 */ int32_t objectIndex;
-    /* 0004 */ int32_t type;
-    /* 0008 */ int32_t vertexFormat; // LIQUID_VERTEX_FORMAT values in the native signed DWORD carrier.
-    /* 000C */ C3Vector topLeftCoords;
-    /* 0018 */ CAaSphere sphere;
-    /* 0028 */ CRange m_height{}; // Preserve the native constructor's zeroed endpoints.
-    /* 0030 */ float resPurgeTimer;
-    /* 0034 */ C2iVector tileBegin;
-    /* 003C */ C2iVector tileEnd;
+    int32_t objectIndex;
+    int32_t type;
+    int32_t vertexFormat; // LIQUID_VERTEX_FORMAT values in the native signed DWORD carrier.
+    C3Vector topLeftCoords;
+    CAaSphere sphere;
+    CRange m_height{}; // Preserve the native constructor's zeroed endpoints.
+    float resPurgeTimer;
+    C2iVector tileBegin;
+    C2iVector tileEnd;
     private:
-    /* 0044 */ Liquid::IVertexData* m_vtxData;
+    Liquid::IVertexData* m_vtxData;
 
     public:
-    /* 0048 */ CBitArray tileBits;
-    /* 0054 */ SLTiles* tiles;
+    CBitArray tileBits;
+    SLTiles* tiles;
     private:
-    /* 0058 */ Liquid::CInstance* m_instance;
+    Liquid::CInstance* m_instance;
 
     public:
-    /* 005C */ CMapChunk* owner;
-    /* 0060 */ TSLink<CChunkLiquid> link;
-    /* 0068 */ TSLink<CChunkLiquid> updateLink;
-    /* 0070 */ TSLink<CChunkLiquid> chunkLink;
-    /* 0078 */ C3Vector verts[LIQUID_VERTEX_COUNT_PER_CHUNK];
+    CMapChunk* owner;
+    TSLink<CChunkLiquid> link;
+    TSLink<CChunkLiquid> updateLink;
+    TSLink<CChunkLiquid> chunkLink;
+    C3Vector verts[LIQUID_VERTEX_COUNT_PER_CHUNK];
 
     CChunkLiquid();
     ~CChunkLiquid();

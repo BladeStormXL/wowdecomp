@@ -7,14 +7,10 @@ LanguageWordsRec::LanguageWordsRec() {
 LanguageWordsRec::~LanguageWordsRec() {
 }
 
-// VERIFY: a6737d50 auto
-// OFFSET: 0x008B19A0
 const char* LanguageWordsRec::GetFilename() {
     return "DBFilesClient\\LanguageWords.dbc";
 }
 
-// VERIFY: 676b08f4 auto
-// OFFSET: 0x008B19B0
 bool LanguageWordsRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempwordIndices[1];
 

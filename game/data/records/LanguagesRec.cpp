@@ -8,8 +8,6 @@ LanguagesRec::LanguagesRec() {
 LanguagesRec::~LanguagesRec() {
 }
 
-// VERIFY: 53328a24 auto
-// OFFSET: 0x008B1A50
 const char* LanguagesRec::GetFilename() {
     return "DBFilesClient\\Languages.dbc";
 }

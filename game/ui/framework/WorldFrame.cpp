@@ -99,10 +99,8 @@
 #include "game/app/DebugFeatures.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x009F9864
 static const CURSORMODE s_skinCursorModes[2] = { SKIN_ALLIANCE_CURSOR, SKIN_HORDE_CURSOR };
 
-// STATIC: 0x009F986C
 static const CURSORMODE s_skinCursorModesUnable[2] = { SKIN_ALLIANCE_ERROR_CURSOR, SKIN_HORDE_ERROR_CURSOR };
 
 enum SPELLSHADOWSTYLE : int32_t {
@@ -112,47 +110,32 @@ enum SPELLSHADOWSTYLE : int32_t {
     SPELL_NONE = 3,
 };
 
-// STATIC: 0x00AC799C
 static const char* const s_spellShadowTextureNames[NUM_SPELL_SHADOWS] = { "Interface\\SpellShadow\\Spell-Shadow-Acceptable.blp", "Interface\\SpellShadow\\Spell-Shadow-Unacceptable.blp" };
 
-// STATIC: 0x00AC79A4
 static SPELLSHADOWSTYLE s_spellShadowStyle = SPELL_NONE;
 
-// STATIC: 0x00B74350
 static HTEXTURE s_spellShadowTexture[NUM_SPELL_SHADOWS];
 
-// STATIC: 0x00B74370
 static float s_spellShadowSize;
 
-// STATIC: 0x00B74380
 static C3Vector s_spellShadowPos;
 
-// STATIC: 0x00B74358
 static CVar* s_listenerAtCharacterVar;
 
-// STATIC: 0x00B7435C
 FFX::Effect* CGWorldFrame::ffxEffectSwirlingFog;
 
-// STATIC: 0x00B74360
 FFX::Effect* CGWorldFrame::ffxEffectNetherWorld;
 
-// STATIC: 0x00B74364
 FFX::Effect* CGWorldFrame::ffxEffectGlow;
 
-// STATIC: 0x00B74368
 FFX::Effect* CGWorldFrame::ffxEffectDeath;
 
-// STATIC: 0x00B7436C
 CGWorldFrame* CGWorldFrame::s_currentWorldFrame;
 
-// STATIC: 0x00B74394
 CDataAllocator CGWorldFrame::s_WorldFrameHeap(sizeof(CGWorldFrame), 1);
 
-// STATIC: 0x00B743A8
 static char s_keyNameBuffer[8];
 
-// VERIFY: d8525c88 auto
-// OFFSET: 0x004F5960
 CGCamera* CGWorldFrame::GetActiveCamera() {
     if (CGWorldFrame::s_currentWorldFrame) {
         return CGWorldFrame::s_currentWorldFrame->m_camera;
@@ -161,8 +144,6 @@ CGCamera* CGWorldFrame::GetActiveCamera() {
     return nullptr;
 }
 
-// VERIFY: 407a59b7 manual
-// OFFSET: 0x004F59F0
 void __stdcall CGWorldFrame::CursorTrackObject(CGGameObject_C* gameObject) {
     int32_t mode = gameObject->CanChangeCursor();
 
@@ -177,8 +158,6 @@ void __stdcall CGWorldFrame::CursorTrackObject(CGGameObject_C* gameObject) {
     }
 }
 
-// VERIFY: 65d31796 auto
-// OFFSET: 0x004F5A60
 int32_t CGWorldFrame::OnLayerTrackUpdate(const CMouseEvent& evt) {
     int32_t result = CSimpleFrame::OnLayerTrackUpdate(evt);
 
@@ -191,20 +170,14 @@ int32_t CGWorldFrame::OnLayerTrackUpdate(const CMouseEvent& evt) {
     return 1;
 }
 
-// VERIFY: dce627fd auto
-// OFFSET: 0x004F5D20
 void CGWorldFrame::OnMouseModeNormal() {
     this->m_worldFlags &= ~CGWorldFrame::WORLD_FLAGS::WORLD_RELATIVE_MOUSE;
 }
 
-// VERIFY: f3392eff auto
-// OFFSET: 0x004F5D80
 void CGWorldFrame::SetNamePlateUpdate() {
     this->m_namePlateFlags |= CGWorldFrame::NAME_PLATE_FLAGS::NAME_PLATE_REPOSITION_PENDING;
 }
 
-// VERIFY: c20f460f auto
-// OFFSET: 0x004F58E0
 BOOL CGWorldFrame::CanTargetCorpseSelection(const CGCorpse_C* corpse, uint32_t flags) {
     if (Spell_C_IsTargeting()) {
         return Spell_C_CanTargetCorpse(corpse);
@@ -222,8 +195,6 @@ enum OBJECT_HIT_PRIORITY : uint32_t {
     HIT_PRIORITY_CURRENT = 0xFFFFFFFFu, // The object already under the cursor (m_hitGuid).
 };
 
-// VERIFY: 906e0891 auto
-// OFFSET: 0x004F6270
 static int32_t GetObjectHitTestType(CGObject_C* object) {
     if (!object) {
         return HIT_PRIORITY_NONE;
@@ -252,8 +223,6 @@ static int32_t GetObjectHitTestType(CGObject_C* object) {
     }
 }
 
-// VERIFY: d69961a6 auto
-// OFFSET: 0x004F6370
 static void AddModelToHitTest(CM2Model* model, uint32_t group, void* owner, uint32_t mode) {
     model->AddToHitList(mode, group, owner);
 
@@ -264,8 +233,6 @@ static void AddModelToHitTest(CM2Model* model, uint32_t group, void* owner, uint
     }
 }
 
-// VERIFY: 7714957c manual
-// OFFSET: 0x004F6400
 void CGWorldFrame::AddObjectToHitTestList(CModelRecord* record, uint32_t flags) {
     uint32_t group;
 
@@ -279,8 +246,6 @@ void CGWorldFrame::AddObjectToHitTestList(CModelRecord* record, uint32_t flags) 
     AddModelToHitTest(record->model, group, record, (flags & HIT_TEST_UNKNOWN_8000000) ? CM2Model::HIT_TEST_UNKNOWN_4 : CM2Model::HIT_TEST_RENDER);
 }
 
-// VERIFY: 611dc17c manual
-// OFFSET: 0x004F6450
 int32_t CGWorldFrame::GetLineSegment(float mouseX, float mouseY, C3Vector* a, C3Vector* b) {
     float x = (mouseX - this->m_viewportDDC.minX) / (this->m_viewportDDC.maxX - this->m_viewportDDC.minX);
     float y = (mouseY - this->m_viewportDDC.minY) / (this->m_viewportDDC.maxY - this->m_viewportDDC.minY);
@@ -298,8 +263,6 @@ int32_t CGWorldFrame::GetLineSegment(float mouseX, float mouseY, C3Vector* a, C3
     return 1;
 }
 
-// VERIFY: 0b3308f3 manual
-// OFFSET: 0x004F6650
 void CGWorldFrame::GetCameraPosition(C3Vector* position) {
     STORM_ASSERT(s_currentWorldFrame->m_camera);
 
@@ -309,8 +272,6 @@ void CGWorldFrame::GetCameraPosition(C3Vector* position) {
     *position = CGWorldFrame::s_currentWorldFrame->m_camera->m_position;
 }
 
-// VERIFY: c8cc818e auto
-// OFFSET: 0x004F66C0
 void CGWorldFrame::OnLayerTrackTerrain(const HITTESTRESULT& result) {
     if (!Spell_C_IsTargeting() || !Spell_C_CanTargetTerrain()) {
         CursorResetMode();
@@ -386,14 +347,10 @@ void CGWorldFrame::OnLayerTrackTerrain(const HITTESTRESULT& result) {
     World::ObjectSetHidden(entity, s_spellShadowStyle != SPELL_GOOD);
 }
 
-// VERIFY: 364a9bc8 auto
-// OFFSET: 0x004F6680
 void CGWorldFrame::GetCameraFacing(C3Vector* facing) {
     *facing = CGWorldFrame::s_currentWorldFrame->m_camera->Forward();
 }
 
-// VERIFY: 1f9c430b manual
-// OFFSET: 0x004F6D20
 bool CGWorldFrame::GetScreenCoordinates(const C3Vector& world, C3Vector* screen, uint32_t* result) {
     const C3Vector& camera = this->m_camera->m_position;
 
@@ -443,8 +400,6 @@ bool CGWorldFrame::GetScreenCoordinates(const C3Vector& world, C3Vector* screen,
     return flags == SCREEN_BOUNDS_ALL;
 }
 
-// VERIFY: aaab1f42 manual
-// OFFSET: 0x004F6F50
 void CGWorldFrame::SetCameraTarget(CGObject_C* target, int32_t freeLook) {
     STORM_ASSERT(m_camera);
 
@@ -455,8 +410,6 @@ void CGWorldFrame::SetCameraTarget(CGObject_C* target, int32_t freeLook) {
     }
 }
 
-// VERIFY: 412d637a manual
-// OFFSET: 0x004F6F90
 void CGWorldFrame::ClearTrackedObjects() {
     if (this->m_trackedEffectGuidA) {
         CGObject_C* object = ClntObjMgrObjectPtr(this->m_trackedEffectGuidA, TYPE_OBJECT, __FILE__, __LINE__);
@@ -479,8 +432,6 @@ void CGWorldFrame::ClearTrackedObjects() {
     }
 }
 
-// VERIFY: 8d2db281 manual
-// OFFSET: 0x004F7350
 BOOL CGWorldFrame::IsUnitLegalSelection(CGUnit_C* unit, uint32_t hitFilter) {
     if (!(hitFilter & HIT_TEST_ME)) {
         if (unit->IsActivePlayer()) {
@@ -534,8 +485,6 @@ BOOL CGWorldFrame::IsUnitLegalSelection(CGUnit_C* unit, uint32_t hitFilter) {
     return !restricted;
 }
 
-// VERIFY: 120569f0 auto
-// OFFSET: 0x004F7530
 BOOL CGWorldFrame::IsLegalSelection(CGObject_C* object, uint32_t flags) {
     switch (object->m_obj->m_type) {
         case HEIR_TYPE_PLAYER:
@@ -571,8 +520,6 @@ BOOL CGWorldFrame::IsLegalSelection(CGObject_C* object, uint32_t flags) {
     }
 }
 
-// VERIFY: 4da5a71a manual
-// OFFSET: 0x004F7650
 uint32_t CGWorldFrame::GetHitTestFilterFlags(int32_t unknown1) const {
     if (Spell_C_IsTargeting()) {
         uint32_t hitFilter = 0;
@@ -657,8 +604,6 @@ uint32_t CGWorldFrame::GetHitTestFilterFlags(int32_t unknown1) const {
     return flags;
 }
 
-// VERIFY: d619b75b manual
-// OFFSET: 0x004F7A50
 void __stdcall CGWorldFrame::CursorTrackUnit(CGUnit_C* unit) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -794,8 +739,6 @@ void __stdcall CGWorldFrame::CursorTrackUnit(CGUnit_C* unit) {
     }
 }
 
-// VERIFY: 3106c989 manual
-// OFFSET: 0x004F8000
 void __stdcall CGWorldFrame::CursorTrackCorpse(CGCorpse_C* corpse) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -839,8 +782,6 @@ void __stdcall CGWorldFrame::CursorTrackCorpse(CGCorpse_C* corpse) {
     CursorResetMode();
 }
 
-// VERIFY: 92cbc82b manual
-// OFFSET: 0x004F8190
 void CGWorldFrame::OnLayerTrackObject(const HITTESTRESULT& result) {
     if (this->m_worldFlags & CGWorldFrame::WORLD_FLAGS::WORLD_RELATIVE_MOUSE) {
         this->HandleSpriteTrack(WOWGUID());
@@ -895,8 +836,6 @@ void CGWorldFrame::OnLayerTrackObject(const HITTESTRESULT& result) {
     this->HandleSpriteTrack(result.m_guid);
 }
 
-// VERIFY: f0b2f3d4 manual
-// OFFSET: 0x004F77C0
 CGWorldFrameUnkObj::CGWorldFrameUnkObj() {
     for (int32_t i = 0; i < 16; i++) {
         CGWorldFrameUnkObjSomeElement& element = this->m_elements[i];
@@ -917,8 +856,6 @@ CGWorldFrameUnkObj::CGWorldFrameUnkObj() {
     }
 }
 
-// VERIFY: 9d07413d manual
-// OFFSET: 0x004F8660
 void CGWorldFrame::SetPlayerFadeCameraValue(uint8_t value) {
     if (this->m_camera->m_targetGUID == ClntObjMgrGetActivePlayer()) {
         Player_C_SetPlayerRenderDisabled(value != 0);
@@ -941,8 +878,6 @@ void CGWorldFrame::SetPlayerFadeCameraValue(uint8_t value) {
     unit->SetMaxAlpha(value * (1.0f / 255.0f));
 }
 
-// VERIFY: 4da3f8e7 manual
-// OFFSET: 0x004F8770
 void CGWorldFrame::UpdateScreenEffectParams() {
     if (FFX::s_effect != CGWorldFrame::ffxEffectGlow) {
         return;
@@ -972,8 +907,6 @@ void CGWorldFrame::UpdateScreenEffectParams() {
     CGWorldFrame::ffxEffectGlow->SetParameters(3, params);
 }
 
-// VERIFY: b33f52c2 manual
-// OFFSET: 0x004F9310
 void CGWorldFrame::MoveToFreeList(TSList<CModelRecord, TSGetLink<CModelRecord> >* objList) {
     for (CModelRecord* record = objList->Head(); record; record = objList->Next(record)) {
         if (record->model) {
@@ -985,8 +918,6 @@ void CGWorldFrame::MoveToFreeList(TSList<CModelRecord, TSGetLink<CModelRecord> >
     this->m_freeModelList.Combine(objList, 2, nullptr);
 }
 
-// VERIFY: abfda7eb manual
-// OFFSET: 0x004F9410
 bool CGWorldFrame::HitTestModelList(const C3Vector& start, const C3Vector& end) {
     C44Matrix view;
     CGxMatrixStack& stack = g_theGxDevicePtr->m_xforms[GxXform_View];
@@ -1007,8 +938,6 @@ bool CGWorldFrame::HitTestModelList(const C3Vector& start, const C3Vector& end) 
     return World::s_m2Scene->EndHitTest(viewStart, viewEnd, t, 0) != nullptr;
 }
 
-// VERIFY: 7c925d58 manual
-// OFFSET: 0x004F9550
 uint64_t CGWorldFrame::FindClosestModel(const C3Vector& start, const C3Vector& end, uint32_t flags, float* distance) {
     C44Matrix view;
     CGxMatrixStack& stack = g_theGxDevicePtr->m_xforms[GxXform_View];
@@ -1067,8 +996,6 @@ uint64_t CGWorldFrame::FindClosestModel(const C3Vector& start, const C3Vector& e
     return hit->guid.m_guid;
 }
 
-// VERIFY: d0d131d0 manual
-// OFFSET: 0x004F9930
 int32_t CGWorldFrame::HitTest(const C3Vector& start, const C3Vector& end, uint32_t flags, HITTESTRESULT* hitTestResult) {
     STORM_ASSERT(hitTestResult);
 
@@ -1186,8 +1113,6 @@ int32_t CGWorldFrame::HitTest(const C3Vector& start, const C3Vector& end, uint32
     return terrain != 0;
 }
 
-// VERIFY: 53a93536 auto
-// OFFSET: 0x004F9DA0
 int32_t CGWorldFrame::HitTestPoint(float x, float y, int32_t unknown3, HITTESTRESULT* result) {
     if (!(CGInputControl::GetActive()->m_mouseModeFlags & INPUT_MOUSE_MODE_FLAGS::INPUT_MOUSE_MODE_CURSOR_ON)) {
         return HIT_NONE;
@@ -1227,15 +1152,11 @@ int32_t CGWorldFrame::HitTestPoint(float x, float y, int32_t unknown3, HITTESTRE
     return kind;
 }
 
-// VERIFY: 21cb1ac2 auto
-// OFFSET: 0x004FA5D0
 void CGWorldFrame::UnitClear() {
     this->MoveToFreeList(&this->m_modelList);
     this->MoveToFreeList(&this->m_hitModelList);
 }
 
-// VERIFY: 0cec28f7 manual
-// OFFSET: 0x004FABD0
 CGWorldFrame::CGWorldFrame(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->unused_02C0 = 1;
     this->unused_02C4 = 1;
@@ -1289,28 +1210,22 @@ CGWorldFrame::CGWorldFrame(CSimpleFrame* parent) : CSimpleFrame(parent) {
 #endif
 }
 
-// INLINED
 inline void* CGWorldFrame::Alloc(size_t bytes) {
     STORM_ASSERT(bytes <= s_WorldFrameHeap.BytesPerData());
     return s_WorldFrameHeap.GetData(0, typeid(CGWorldFrame).name(), SLOG_OBJECT);
 }
 
-// VERIFY: 74e81b7f auto
-// OFFSET: 0x0050F3F0
 CSimpleFrame* CGWorldFrame::Create(CSimpleFrame* parent) {
     void* data = CGWorldFrame::Alloc(sizeof(CGWorldFrame));
     return data ? new (data) CGWorldFrame(parent) : nullptr;
 }
 
-// INLINED
 void CGWorldFrame::operator delete(void* ptr) {
     if (ptr) {
         CGWorldFrame::s_WorldFrameHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// VERIFY: ee139ec8 auto
-// OFFSET: 0x00521040
 void CGWorldFrame::RegisterFrames() {
     FrameXML_RegisterFactory("WorldFrame", CGWorldFrame::Create, true);
     FrameXML_RegisterFactory("GameTooltip", CGTooltip::Create, false);
@@ -1322,8 +1237,6 @@ void CGWorldFrame::RegisterFrames() {
     FrameXML_RegisterFactory("QuestPOIFrame", CGQuestPOIFrame::Create, false);
 }
 
-// VERIFY: d1740d14 manual
-// OFFSET: 0x004F7020
 void CGWorldFrame::SetScreenEffect(int32_t effect) {
     ScreenEffectRec* rec = g_screenEffectDB.GetRecord(effect);
 
@@ -1382,8 +1295,6 @@ void CGWorldFrame::SetScreenEffect(int32_t effect) {
     SI2::SetOverrideZoneSounds(rec->m_soundAmbienceID, rec->m_zoneMusicID);
 }
 
-// VERIFY: 01c7ec1b manual
-// OFFSET: 0x004F8730
 int32_t CGWorldFrame::Update(const void* data, void* param) {
     PROFILE_ZONE_N("World frame idle");
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -1395,8 +1306,6 @@ int32_t CGWorldFrame::Update(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: 256f3626 manual
-// OFFSET: 0x004F88B0
 void CGWorldFrame::UpdateScreenEffect() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -1432,8 +1341,6 @@ void CGWorldFrame::UpdateScreenEffect() {
     CGWorldFrame::SetScreenEffect(SCREEN_EFFECT_ID_NONE);
 }
 
-// VERIFY: 8df0efa3 manual
-// OFFSET: 0x004F5A90
 void CGWorldFrame::OnFrameSizeChanged(const CRect& rect) {
     this->CSimpleFrame::OnFrameSizeChanged(rect);
 
@@ -1455,8 +1362,6 @@ void CGWorldFrame::OnFrameSizeChanged(const CRect& rect) {
     this->m_viewportNDC.maxY = this->m_viewportNDC.maxY < 1.0f ? this->m_viewportNDC.maxY : 1.0f;
 }
 
-// VERIFY: 0cb92e2e manual
-// OFFSET: 0x004F6560
 static int32_t ObjectCollisionProc(WOWGUID* param64, uintptr_t param, World::ObjectCollisionData* data, uint32_t flags) {
     STORM_ASSERT(param64);
     STORM_ASSERT(data);
@@ -1483,8 +1388,6 @@ static int32_t ObjectCollisionProc(WOWGUID* param64, uintptr_t param, World::Obj
 PROFILE_COUNTER(s_profileVisibleObjects)
 PROFILE_COUNTER(s_profileVisibleUnits)
 
-// VERIFY: bed13d63 manual
-// OFFSET: 0x004F6970
 static int32_t UnitUpdateProc(CGObject_C* object) {
     PROFILE_ZONE_N("Object UpdateDisplay");
     PROFILE_COUNT(s_profileVisibleObjects);
@@ -1511,8 +1414,6 @@ static int32_t UnitUpdateProc(CGObject_C* object) {
     return 1;
 }
 
-// VERIFY: bee9c240 manual
-// OFFSET: 0x004F6A40
 static int32_t UnitPostAnimateProc(CGObject_C* object, CGWorldFrame* pWorldFrame) {
     STORM_ASSERT(pWorldFrame);
 
@@ -1523,15 +1424,11 @@ static int32_t UnitPostAnimateProc(CGObject_C* object, CGWorldFrame* pWorldFrame
     return 1;
 }
 
-// VERIFY: f55fe239 manual
-// OFFSET: 0x004F6A90
 static C3Vector GetFacingVector(CGObject_C* object) {
     float facing = object->GetFacing();
     return C3Vector(cosf(facing), sinf(facing), 0.0f);
 }
 
-// VERIFY: 5b70d219 manual
-// OFFSET: 0x004F8A40
 static void DrawSpellCursorShadow(uint32_t queryFlags) {
     if (!s_spellShadowTexture[s_spellShadowStyle]) {
         return;
@@ -1578,8 +1475,6 @@ static void DrawSpellCursorShadow(uint32_t queryFlags) {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: b5c2c6d4 manual
-// OFFSET: 0x004F8410
 void CGWorldFrame::UpdateDayNight(float deltaSec) {
     DayNight::DNInfo* info = DayNight::GetInfo();
     info->farClip = this->m_camera->m_clipRange.h;
@@ -1634,8 +1529,6 @@ void CGWorldFrame::UpdateDayNight(float deltaSec) {
     info->weatherIntensity = World::s_weather->m_densityBlend * World::s_weather->m_fogIntensity;
 }
 
-// VERIFY: 1381402d manual
-// OFFSET: 0x004F8D10
 void CGWorldFrame::UpdateObject(CGObject_C* object, uint32_t status) {
     CM2Model* model = object->GetObjectModel();
 
@@ -1686,8 +1579,6 @@ void CGWorldFrame::UpdateObject(CGObject_C* object, uint32_t status) {
     }
 }
 
-// VERIFY: 2ea40d3b manual
-// OFFSET: 0x004F8EA0
 void CGWorldFrame::OnWorldRender() {
     PROFILE_ZONE_N("World render");
     CRect window = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -1896,8 +1787,6 @@ void CGWorldFrame::OnWorldRender() {
     CVehiclePassenger_C::PostRenderUpdateAll();
 }
 
-// VERIFY: 79b17fb9 manual
-// OFFSET: 0x004F9F70
 int32_t CGWorldFrame::ObjectEnumProc(void* param, uint32_t flags, uint64_t guid, uintptr_t param32) {
     CGWorldFrame* pWorldFrame = CGWorldFrame::GetActive();
     STORM_ASSERT(pWorldFrame);
@@ -1937,8 +1826,6 @@ int32_t CGWorldFrame::ObjectEnumProc(void* param, uint32_t flags, uint64_t guid,
     return 1;
 }
 
-// VERIFY: 5ab100e2 manual
-// OFFSET: 0x004FA040
 void CGWorldFrame::OnLayerUpdate(float elapsedSec) {
     PROFILE_ZONE_N("World frame layer update");
     this->CSimpleFrame::OnLayerUpdate(elapsedSec);
@@ -2056,8 +1943,6 @@ void CGWorldFrame::OnLayerUpdate(float elapsedSec) {
     CGMailInfo::UpdatePendingMail(elapsedSec);
 }
 
-// VERIFY: b7190175 manual
-// OFFSET: 0x004FA5F0
 void CGWorldFrame::OnWorldUpdate() {
     PROFILE_ZONE_N("World update");
     float elapsedSec = this->m_elapsedSec;
@@ -2121,14 +2006,11 @@ void CGWorldFrame::OnWorldUpdate() {
         CGObject_C* focus = CGObject_C::GetFocusObject();
 
         if (focus) {
-            // STATIC: 0x00B743B8
             static C3Vector s_listenerUp = C3Vector(0.0f, 0.0f, 1.0f);
 
             C3Vector facing = (focus->m_obj->m_type & TYPE_UNIT) ? GetFacingVector(focus) : this->m_camera->Forward();
 
-            // STATIC: 0x00B743B4
             static CVar* s_listenerBackDist = CVar::Lookup("Sound_ListenerBackDist");
-            // STATIC: 0x00B743B0
             static CVar* s_listenerUpDist = CVar::Lookup("Sound_ListenerUpDist");
 
             float backDist = 2.0f;
@@ -2213,8 +2095,6 @@ void CGWorldFrame::OnWorldUpdate() {
     CheckEventWorldStateUITimerUpdate();
 }
 
-// VERIFY: 09c5961f manual
-// OFFSET: 0x004FAF90
 void CGWorldFrame::RenderWorld(void* param) {
     PROFILE_ZONE_N("World");
     CGWorldFrame* worldFrame = static_cast<CGWorldFrame*>(param);
@@ -2236,8 +2116,6 @@ void CGWorldFrame::RenderWorld(void* param) {
     CShaderEffect::UpdateProjMatrix();
 }
 
-// VERIFY: 3e6634ba auto
-// OFFSET: 0x004FB080
 void CGWorldFrame::OnFrameRender(CRenderBatch* batch, uint32_t layer) {
     this->CSimpleFrame::OnFrameRender(batch, layer);
 
@@ -2246,8 +2124,6 @@ void CGWorldFrame::OnFrameRender(CRenderBatch* batch, uint32_t layer) {
     }
 }
 
-// VERIFY: 1cd14340 auto
-// OFFSET: 0x004F5D30
 void CGWorldFrame::OnMouseModeRelative() {
     WOWGUID tracked = this->m_trackedGuid;
     this->m_worldFlags |= CGWorldFrame::WORLD_FLAGS::WORLD_RELATIVE_MOUSE;
@@ -2261,8 +2137,6 @@ void CGWorldFrame::OnMouseModeRelative() {
     }
 }
 
-// VERIFY: bef9479f manual
-// OFFSET: 0x004F7880
 void CGWorldFrame::PerformDefaultAction(MOUSEBUTTON button) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2325,8 +2199,6 @@ void CGWorldFrame::PerformDefaultAction(MOUSEBUTTON button) {
     }
 }
 
-// VERIFY: 46a37201 auto
-// OFFSET: 0x004F5980
 int32_t CGWorldFrame::HandleSpriteTrack(WOWGUID guid) {
     WOWGUID tracked = this->m_trackedGuid;
 
@@ -2342,8 +2214,6 @@ int32_t CGWorldFrame::HandleSpriteTrack(WOWGUID guid) {
     return 1;
 }
 
-// VERIFY: 15b5df38 manual
-// OFFSET: 0x004F5FB0
 static const char* KeyCodeToString(KEY key) {
     if (key - 33 <= 0xDE) {
         sputu8(key, s_keyNameBuffer);
@@ -2450,8 +2320,6 @@ static const char* KeyCodeToString(KEY key) {
     }
 }
 
-// VERIFY: 00570459 auto
-// OFFSET: 0x004F5C10
 void CGWorldFrame::OnLayerCursorExit(int32_t motion, BOOL releaseMouse) {
     this->CSimpleFrame::OnLayerCursorExit(motion, releaseMouse);
     WOWGUID tracked = this->m_trackedGuid;
@@ -2468,8 +2336,6 @@ void CGWorldFrame::OnLayerCursorExit(int32_t motion, BOOL releaseMouse) {
     s_spellShadowStyle = SPELL_NONE;
 }
 
-// VERIFY: f81c29ba auto
-// OFFSET: 0x004F6AE0
 int32_t CGWorldFrame::OnLayerKeyDown(const CKeyEvent& evt) {
     if (this->CSimpleFrame::OnLayerKeyDown(evt)) {
         return 1;
@@ -2496,8 +2362,6 @@ int32_t CGWorldFrame::OnLayerKeyDown(const CKeyEvent& evt) {
     return CGUIBindings::s_bindings->ExecKey(state.m_modifiers, state.m_keyString, 1, 1, BINDING_MODE_ACTIVE);
 }
 
-// VERIFY: e0914772 manual
-// OFFSET: 0x004F6B70
 int32_t CGWorldFrame::OnLayerKeyUp(const CKeyEvent& evt) {
     if (this->CSimpleFrame::OnLayerKeyUp(evt)) {
         return 1;
@@ -2531,8 +2395,6 @@ int32_t CGWorldFrame::OnLayerKeyUp(const CKeyEvent& evt) {
     return result;
 }
 
-// VERIFY: 0965c168 auto
-// OFFSET: 0x004F6C10
 int32_t CGWorldFrame::OnLayerMouseDown(const CMouseEvent& evt, const char* btn) {
     if (this->CSimpleFrame::OnLayerMouseDown(evt, btn) || CGGameUI::HandleMouseDown(evt)) {
         return 1;
@@ -2548,8 +2410,6 @@ int32_t CGWorldFrame::OnLayerMouseDown(const CMouseEvent& evt, const char* btn) 
     return CGUIBindings::s_bindings->ExecKey(state.m_modifiers, state.m_keyString, 1, 1, BINDING_MODE_ACTIVE);
 }
 
-// VERIFY: 513360ba manual
-// OFFSET: 0x004F6C90
 int32_t CGWorldFrame::OnLayerMouseUp(const CMouseEvent& evt, const char* btn) {
     if (this->CSimpleFrame::OnLayerMouseUp(evt, btn)) {
         return 1;
@@ -2572,16 +2432,12 @@ int32_t CGWorldFrame::OnLayerMouseUp(const CMouseEvent& evt, const char* btn) {
     return result;
 }
 
-// VERIFY: 14a0e78a manual
-// OFFSET: 0x004FA570
 int32_t CGWorldFrame::SetupDefaultAction() {
     NDCToDDC(this->m_simpleTop->m_mousePosition.x, this->m_simpleTop->m_mousePosition.y, &this->m_defaultActionPointDDC.x, &this->m_defaultActionPointDDC.y);
     this->m_defaultActionHitKind = this->HitTestPoint(this->m_defaultActionPointDDC.x, this->m_defaultActionPointDDC.y, 0, &this->m_defaultActionHit);
     return this->m_defaultActionHitKind;
 }
 
-// VERIFY: 4cfa29e1 manual
-// OFFSET: 0x004F5C80
 int32_t CGWorldFrame::OnLayerMouseWheel(const CMouseEvent& evt) {
     if (this->CSimpleFrame::OnLayerMouseWheel(evt) || !evt.wheelDistance) {
         return 1;
@@ -2597,16 +2453,12 @@ int32_t CGWorldFrame::OnLayerMouseWheel(const CMouseEvent& evt) {
     return CGUIBindings::s_bindings->ExecKey(evt.metaKeyState, binding, 0, 1, BINDING_MODE_ACTIVE) + down;
 }
 
-// VERIFY: 548e1cb9 manual
-// OFFSET: 0x004F5910
 int32_t CGWorldFrame::MissileEnumProc(void* param, uint32_t flags, uint64_t guid, uintptr_t param32) {
     STORM_ASSERT(CGWorldFrame::GetActive());
     CMissile* missile = reinterpret_cast<CMissile*>(param32);
     return !missile || missile->m_mapEntity != nullptr;
 }
 
-// VERIFY: c40ba1e3 auto
-// OFFSET: 0x004F5930
 int32_t CGWorldFrame::SpellEffectEnumProc(void* param, uint32_t flags, uint64_t guid, uintptr_t param32) {
     CGWorldFrame* pWorldFrame = CGWorldFrame::GetActive();
     STORM_ASSERT(pWorldFrame);
@@ -2619,8 +2471,6 @@ int32_t CGWorldFrame::SpellEffectEnumProc(void* param, uint32_t flags, uint64_t 
     return 1;
 }
 
-// VERIFY: 57ad68af manual
-// OFFSET: [0x004FA390, 0x004FAF60]
 CGWorldFrame::~CGWorldFrame() {
     EventUnregisterEx(EVENT_ID_IDLE, CGWorldFrame::Update, this, 0xFFFFFFFF);
     EventSetMouseMode(MOUSE_MODE_NORMAL, 0);

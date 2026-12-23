@@ -7,7 +7,7 @@
 
 class CAccountMsgBody : public CKBPage {
     public:
-    /* 0040 */ CKBIterator m_iterator;
+    CKBIterator m_iterator;
 
     virtual ~CAccountMsgBody();
     virtual void _SendSuccessEvent();

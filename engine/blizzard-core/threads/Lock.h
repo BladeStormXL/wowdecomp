@@ -14,7 +14,7 @@ typedef CRITICAL_SECTION Mutex;
 
 class Atomic {
     public:
-    /* 0000 */ volatile int32_t m_value;
+    volatile int32_t m_value;
 
     int32_t Decrement();
     int32_t Increment();
@@ -25,17 +25,17 @@ class ConstructOnce {
     public:
     static void Construct(void* param);
 
-    /* 0000 */ bool m_constructed;
-    /* 0001 */ uint8_t unused_0001[3];
-    /* 0004 */ Atomic m_count;
-    /* 0008 */ alignas(T) uint8_t m_storage[sizeof(T)];
+    bool m_constructed;
+    uint8_t unused_0001[3];
+    Atomic m_count;
+    alignas(T) uint8_t m_storage[sizeof(T)];
 
     T* Get();
 };
 
 class EventObject {
     public:
-    /* 0000 */ Event m_event;
+    Event m_event;
 
     EventObject();
     ~EventObject();
@@ -43,7 +43,7 @@ class EventObject {
 
 class RMutex {
     public:
-    /* 0000 */ Mutex m_mutex;
+    Mutex m_mutex;
 
     RMutex();
     ~RMutex();
@@ -51,7 +51,7 @@ class RMutex {
 
 class ScopedMutex {
     public:
-    /* 0000 */ Mutex* m_mutex;
+    Mutex* m_mutex;
 
     ScopedMutex(Mutex& mutex);
     ~ScopedMutex();
@@ -70,14 +70,11 @@ void MutexLeave(Mutex& mutex);
 }
 }
 
-// VERIFY: ba79b1ff manual
-// OFFSET: 0x004511B0
 template <class T>
 void Blizzard::Lock::ConstructOnce<T>::Construct(void* param) {
     new (static_cast<ConstructOnce<T>*>(param)->m_storage) T();
 }
 
-// INLINED
 template <class T>
 T* Blizzard::Lock::ConstructOnce<T>::Get() {
     if (!this->m_constructed) {

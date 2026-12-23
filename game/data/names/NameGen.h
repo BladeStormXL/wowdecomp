@@ -6,15 +6,15 @@
 #include "engine/storm/stpl.h"
 
 struct DictionaryRecord {
-    /* 0000 */ char m_str [4];
-    /* 0004 */ int32_t m_count;
+    char m_str [4];
+    int32_t m_count;
 };
 
 class CNameGen {
     public:
-    /* 0000 */ TSFixedArray<const char*> m_names;
-    /* 000C */ TSGrowableArray<DictionaryRecord> m_dictionary;
-    /* 001C */ int32_t m_dictionaryCount;
+    TSFixedArray<const char*> m_names;
+    TSGrowableArray<DictionaryRecord> m_dictionary;
+    int32_t m_dictionaryCount;
 
     void ClearDictionary();
     void CreateDictionary();

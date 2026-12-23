@@ -7,8 +7,6 @@ TaxiPathRec::TaxiPathRec() {
 TaxiPathRec::~TaxiPathRec() {
 }
 
-// VERIFY: ace04574 auto
-// OFFSET: 0x008BA180
 const char* TaxiPathRec::GetFilename() {
     return "DBFilesClient\\TaxiPath.dbc";
 }

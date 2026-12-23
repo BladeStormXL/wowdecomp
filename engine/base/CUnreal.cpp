@@ -2,7 +2,6 @@
 #include "engine/storm/storm.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x00A9B660
 static const uint32_t s_reciprocalTable[1025] = {
     0x00800000, 0x007FC011, 0x007F8041, 0x007F4091, 0x007F0100, 0x007EC190, 0x007E823E, 0x007E430C,
     0x007E03FA, 0x007DC506, 0x007D8632, 0x007D477D, 0x007D08E7, 0x007CCA70, 0x007C8C17, 0x007C4DDD,
@@ -135,20 +134,14 @@ static const uint32_t s_reciprocalTable[1025] = {
     0x00000000
 };
 
-// STATIC: 0x00DCE218
 static const CUnreal s_softMinusOne = CUnreal::FromInt(-1);
 
-// STATIC: 0x00DCE224
 static const CUnreal s_softZero = CUnreal::FromInt(0);
 
-// STATIC: 0x00DCE284
 static const CUnreal s_softHalf = { 0x3F000000 };
 
-// STATIC: 0x00DCE2A8
 static const CUnreal s_softOne = CUnreal::FromInt(1);
 
-// VERIFY: 02bd26de manual
-// OFFSET: 0x0095D210
 uint32_t CUnreal::CountLeadingZeros(uint32_t value) {
     if (!value) {
         return 32;
@@ -164,8 +157,6 @@ uint32_t CUnreal::CountLeadingZeros(uint32_t value) {
     return count;
 }
 
-// VERIFY: e9f75104 manual
-// OFFSET: 0x0095D230
 CUnreal operator*(const CUnreal& l, const CUnreal& r) {
     uint32_t a = l.bits;
     uint32_t b = r.bits;
@@ -195,8 +186,6 @@ CUnreal operator*(const CUnreal& l, const CUnreal& r) {
     return result;
 }
 
-// VERIFY: c21f12af manual
-// OFFSET: 0x0095D2F0
 CUnreal operator+(const CUnreal& l, const CUnreal& r) {
     uint32_t a = l.bits;
     uint32_t expA = a & CUnreal::EXPONENT_MASK;
@@ -262,8 +251,6 @@ CUnreal operator+(const CUnreal& l, const CUnreal& r) {
     return result;
 }
 
-// VERIFY: 547fd2cc manual
-// OFFSET: 0x0095D3F0
 CUnreal CUnreal::Reciprocal(const CUnreal& a) {
     STORM_ASSERT((a.bits & (0xff << 23)) != 0);
     uint32_t bits = a.bits;
@@ -281,8 +268,6 @@ CUnreal CUnreal::Reciprocal(const CUnreal& a) {
     return result;
 }
 
-// VERIFY: 687e78c4 manual
-// OFFSET: 0x0095D460
 CUnreal CUnreal::Floor(const CUnreal& value) {
     uint32_t bits = value.bits;
     int32_t exp = static_cast<int32_t>((bits >> 23) & 0xFF) - 127;
@@ -310,8 +295,6 @@ CUnreal CUnreal::Floor(const CUnreal& value) {
     return result;
 }
 
-// VERIFY: d556fd30 manual
-// OFFSET: 0x0095D500
 CUnreal CUnreal::Ceil(const CUnreal& value) {
     uint32_t bits = value.bits;
     int32_t exp = static_cast<int32_t>((bits >> 23) & 0xFF) - 127;
@@ -339,14 +322,10 @@ CUnreal CUnreal::Ceil(const CUnreal& value) {
     return result;
 }
 
-// VERIFY: 4edb999a auto
-// OFFSET: 0x0095D590
 CUnreal CUnreal::Round(const CUnreal& value) {
     return CUnreal::Floor(value + s_softHalf);
 }
 
-// VERIFY: 4d93df78 manual
-// OFFSET: 0x0095D5C0
 CUnreal CUnreal::FromInt(int32_t value) {
     CUnreal result;
 
@@ -370,8 +349,6 @@ CUnreal CUnreal::FromInt(int32_t value) {
     return result;
 }
 
-// VERIFY: d339c8ab manual
-// OFFSET: 0x0095D620
 CUnreal CUnreal::FromRatio(int32_t numerator, int32_t denominator) {
     CUnreal den = CUnreal::FromInt(denominator);
     CUnreal num = CUnreal::FromInt(numerator);

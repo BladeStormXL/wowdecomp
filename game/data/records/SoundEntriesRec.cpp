@@ -7,14 +7,10 @@ SoundEntriesRec::SoundEntriesRec() {
 SoundEntriesRec::~SoundEntriesRec() {
 }
 
-// VERIFY: 97bb2a0e auto
-// OFFSET: 0x008B69B0
 const char* SoundEntriesRec::GetFilename() {
     return "DBFilesClient\\SoundEntries.dbc";
 }
 
-// VERIFY: a420f032 auto
-// OFFSET: 0x008B69C0
 bool SoundEntriesRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
     uint32_t tempfileIndices[10];

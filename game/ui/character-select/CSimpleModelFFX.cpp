@@ -13,26 +13,19 @@
 #include "game/ui/login/CGlueMgr.h"
 #include "game/sound/SoundInterface2.h"
 
-// STATIC: 0x00B6B48C
 CDataAllocator CSimpleModelFFX::s_simpleModelFFXHeap(sizeof(CSimpleModelFFX), 5);
 
-// VERIFY: 14316163 auto
-// OFFSET: 0x004E5EA0
 static void AnimEventCallback(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param) {
     if (eventId == M2_EVENT_ID::PlayOneShotSoundKit_DSO) {
         SI2::PlaySoundKit(static_cast<int32_t>(data), nullptr, nullptr, nullptr, 0, nullptr, 1, 0);
     }
 }
 
-// VERIFY: 03559a15 auto
-// OFFSET: 0x004E5ED0
 void CSimpleModelFFX::SetModel(CM2Model* model) {
     this->CSimpleModel::SetModel(model);
     this->m_model->SetEventCallback(AnimEventCallback, reinterpret_cast<uintptr_t>(this));
 }
 
-// VERIFY: 2698486b auto
-// OFFSET: 0x004E5F00
 void CSimpleModelFFX::LoadXML(XMLNode* node, CStatus* status) {
     this->CSimpleModel::LoadXML(node, status);
 
@@ -43,14 +36,11 @@ void CSimpleModelFFX::LoadXML(XMLNode* node, CStatus* status) {
     }
 }
 
-// VERIFY: 8359afe8 auto
-// OFFSET: 0x004E5F50
 void CSimpleModelFFX::OnLayerShow() {
     FFX::SetEffect(CGlueMgr::m_glowEffect);
     this->CSimpleFrame::OnLayerShow();
 }
 
-// INLINED
 CM2LightArray::CM2LightArray() {
     this->m_lightCount = 0;
     this->m_hasCustomLight = 0;
@@ -59,8 +49,6 @@ CM2LightArray::CM2LightArray() {
     this->m_ignoreGhostLighting = 0;
 }
 
-// VERIFY: b99cd56f manual
-// OFFSET: 0x004E5F70
 CSimpleModelFFX::CSimpleModelFFX(CSimpleFrame* parent) : CSimpleModel(parent) {
     this->m_glow = 0.3f;
     this->m_lightArray1[0].m_modelFrame = this;
@@ -71,20 +59,14 @@ CSimpleModelFFX::CSimpleModelFFX(CSimpleFrame* parent) : CSimpleModel(parent) {
     this->m_lightArray3[1].m_modelFrame = this;
 }
 
-// VERIFY: 107d2001 auto
-// OFFSET: 0x004E6160
 void CSimpleModelFFX::SetGlow(float glow) {
     this->m_glow = glow;
 }
 
-// VERIFY: 47b33625 auto
-// OFFSET: 0x004E6170
 int32_t CSimpleModelFFX::GetScriptMetaTable() {
     return CSimpleModelFFX::s_metatable;
 }
 
-// VERIFY: 6b63ac80 manual
-// OFFSET: 0x004E6190
 void CSimpleModelFFX::Render(void* arg) {
     CSimpleModelFFX* model = static_cast<CSimpleModelFFX*>(arg);
 
@@ -116,27 +98,20 @@ void CSimpleModelFFX::Render(void* arg) {
     FFX::Finish();
 }
 
-// VERIFY: 68232335 manual
-// OFFSET: [0x004E6230, 0x004E62D0]
 CSimpleModelFFX::~CSimpleModelFFX() {
 }
 
-// INLINED
 void CSimpleModelFFX::operator delete(void* ptr) {
     if (ptr) {
         CSimpleModelFFX::s_simpleModelFFXHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// VERIFY: 9f5b0582 auto
-// OFFSET: 0x004E6300
 CSimpleFrame* CSimpleModelFFX::Create(CSimpleFrame* parent) {
     void* data = CSimpleModelFFX::Alloc(sizeof(CSimpleModelFFX));
     return data ? new (data) CSimpleModelFFX(parent) : nullptr;
 }
 
-// VERIFY: e9124733 auto
-// OFFSET: 0x004E6330
 void CSimpleModelFFX::OnFrameRender(CRenderBatch* batch, uint32_t layer) {
     this->CSimpleFrame::OnFrameRender(batch, layer);
 

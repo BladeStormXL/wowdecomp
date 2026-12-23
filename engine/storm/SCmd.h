@@ -6,26 +6,26 @@
 #include "engine/storm/storm.h"
 
 struct CMDDEF : TSLinkedNode<CMDDEF> {
-    /* 0008 */ uint32_t flags;
-    /* 000C */ uint32_t id;
-    /* 0010 */ char name[16];
-    /* 0020 */ int32_t namelength;
-    /* 0024 */ uint32_t setvalue;
-    /* 0028 */ uint32_t setmask;
-    /* 002C */ void* variableptr;
-    /* 0030 */ uint32_t variablebytes;
-    /* 0034 */ int32_t (STORMAPI* callback)(_CMDPARAMS*, const char*);
-    /* 0038 */ int32_t found;
+    uint32_t flags;
+    uint32_t id;
+    char name[16];
+    int32_t namelength;
+    uint32_t setvalue;
+    uint32_t setmask;
+    void* variableptr;
+    uint32_t variablebytes;
+    int32_t (STORMAPI* callback)(_CMDPARAMS*, const char*);
+    int32_t found;
     union {
-        /* 003C */ uint32_t currvalue;
-        /* 003C */ char* currvaluestr;
+        uint32_t currvalue;
+        char* currvaluestr;
     };
 };
 
 struct _PROCESSING {
-    /* 0000 */ CMDDEF* ptr;
-    /* 0004 */ char name[16];
-    /* 0014 */ int32_t namelength;
+    CMDDEF* ptr;
+    char name[16];
+    int32_t namelength;
 };
 
 void GenerateError(void (STORMAPI* errorcallback)(_CMDERROR*), uint32_t errorcode, const char* itemstring);

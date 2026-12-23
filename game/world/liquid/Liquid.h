@@ -32,27 +32,27 @@ namespace Liquid {
     class IGeomFactory;
 
     struct VSLight {
-        /* 0000 */ C4Vector m_position;
-        /* 0010 */ C4Vector m_color;
-        /* 0020 */ C4Vector m_attenuation;
+        C4Vector m_position;
+        C4Vector m_color;
+        C4Vector m_attenuation;
     };
 
     struct VSConstants {
-        /* 0000 */ C44Matrix m_projection;
-        /* 0040 */ C4Vector m_fog;
-        /* 0050 */ C44Matrix m_modelView;
-        /* 0090 */ C44Matrix m_texTransforms[6];
-        /* 0210 */ C4Vector m_sunDir;
-        /* 0220 */ C4Vector m_sunAmbient;
-        /* 0230 */ C4Vector m_sunDiffuse;
-        /* 0240 */ C4Vector m_sunSpecular;
-        /* 0250 */ VSLight m_lights[3];
+        C44Matrix m_projection;
+        C4Vector m_fog;
+        C44Matrix m_modelView;
+        C44Matrix m_texTransforms[6];
+        C4Vector m_sunDir;
+        C4Vector m_sunAmbient;
+        C4Vector m_sunDiffuse;
+        C4Vector m_sunSpecular;
+        VSLight m_lights[3];
     };
 
     struct PSConstants {
-        /* 0000 */ C44Matrix m_modelViewProj;
-        /* 0040 */ C4Vector m_fogColor;
-        /* 0050 */ C4Vector m_cameraPos;
+        C44Matrix m_modelViewProj;
+        C4Vector m_fogColor;
+        C4Vector m_cameraPos;
     };
 
     class IEnvironment {
@@ -174,7 +174,7 @@ namespace Liquid {
 
     class IVertexData {
         public:
-        /* 0004 */ uint32_t unused_0004;
+        uint32_t unused_0004;
 
         virtual ~IVertexData();
         virtual float GetHeight(uint32_t index) = 0;
@@ -184,8 +184,8 @@ namespace Liquid {
 
     class CChunkVertexData : public IVertexData {
         public:
-        /* 0008 */ const uint8_t* vtxData;
-        /* 000C */ uint32_t format; // LIQUID_VERTEX_FORMAT values in the native unsigned DWORD carrier.
+        const uint8_t* vtxData;
+        uint32_t format; // LIQUID_VERTEX_FORMAT values in the native unsigned DWORD carrier.
 
         virtual float GetHeight(uint32_t index);
         virtual uint8_t GetDepth(uint32_t index);
@@ -198,9 +198,9 @@ namespace Liquid {
 
     class CInstanceVertexData : public IVertexData {
         public:
-        /* 0008 */ const uint8_t* dataPtr;
-        /* 000C */ const SMLiquidInstance* instDesc;
-        /* 0010 */ uint32_t vertexCount;
+        const uint8_t* dataPtr;
+        const SMLiquidInstance* instDesc;
+        uint32_t vertexCount;
 
         virtual float GetHeight(uint32_t index);
         virtual uint8_t GetDepth(uint32_t index);
@@ -215,8 +215,8 @@ namespace Liquid {
         static uint8_t s_fullTable[8];
         static uint16_t s_defaultTexCoord[2];
 
-        /* 0000 */ uint32_t unused_0000;
-        /* 0004 */ const uint8_t* dataPtr;
+        uint32_t unused_0000;
+        const uint8_t* dataPtr;
 
         CAreaData(const void* data);
         void SetData(const void* data);
@@ -237,14 +237,14 @@ namespace Liquid {
             MAX_TEXNAME_LEN = 128,
         };
 
-        /* 0000 */ char m_textureNames[TEXTURE_CNT][MAX_TEXNAME_LEN];
-        /* 0300 */ CImVector m_colors[2];
-        /* 0308 */ int32_t m_ints[INT_CNT];
-        /* 0318 */ float m_floats[FLOAT_CNT];
-        /* 0360 */ int32_t m_transparent;
-        /* 0364 */ int32_t m_texturesReady[TEXTURE_CNT];
-        /* 037C */ TSGrowableArray<HTEXTURE> m_textures[TEXTURE_CNT];
-        /* 03DC */ TSGrowableArray<HTEXTURE> m_pendingTextures[TEXTURE_CNT];
+        char m_textureNames[TEXTURE_CNT][MAX_TEXNAME_LEN];
+        CImVector m_colors[2];
+        int32_t m_ints[INT_CNT];
+        float m_floats[FLOAT_CNT];
+        int32_t m_transparent;
+        int32_t m_texturesReady[TEXTURE_CNT];
+        TSGrowableArray<HTEXTURE> m_textures[TEXTURE_CNT];
+        TSGrowableArray<HTEXTURE> m_pendingTextures[TEXTURE_CNT];
 
         CMaterialSettings();
         ~CMaterialSettings();
@@ -259,15 +259,15 @@ namespace Liquid {
         public:
         static CInstance* Create();
 
-        /* 0000 */ IMaterial* m_material;
-        /* 0004 */ CMaterialSettings* m_settings;
-        /* 0008 */ IGeomFactory* m_geomFactory;
-        /* 000C */ IInstanceParams* m_waveManager;
-        /* 0010 */ IEnvironment* m_environment;
-        /* 0014 */ C44Matrix m_transform;
-        /* 0054 */ CAaSphere m_bounds;
-        /* 0064 */ int32_t m_queued;
-        /* 0068 */ int32_t m_refCount;
+        IMaterial* m_material;
+        CMaterialSettings* m_settings;
+        IGeomFactory* m_geomFactory;
+        IInstanceParams* m_waveManager;
+        IEnvironment* m_environment;
+        C44Matrix m_transform;
+        CAaSphere m_bounds;
+        int32_t m_queued;
+        int32_t m_refCount;
 
         CInstance();
         void AddRef();
@@ -285,7 +285,7 @@ namespace Liquid {
         static int32_t CompareTransparent(const void* a, const void* b);
 
         private:
-        /* 0000 */ TSGrowableArray<CInstance*> m_drawList[2];
+        TSGrowableArray<CInstance*> m_drawList[2];
 
         public:
         ~CRenderer();
@@ -356,7 +356,6 @@ namespace Liquid {
     float WorldCoordScale();
 }
 
-// INLINED
 inline Liquid::IVertexData::~IVertexData() {
 }
 

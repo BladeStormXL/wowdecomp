@@ -7,7 +7,6 @@
 #include "engine/graphics/fonts/TextBlock.h"
 #include "engine/storm/storm.h"
 
-// INLINED
 CSimpleFontStringAttributes::CSimpleFontStringAttributes() {
     this->m_fontHeight = 0.0f;
     this->m_spacing = 0.0f;
@@ -17,8 +16,6 @@ CSimpleFontStringAttributes::CSimpleFontStringAttributes() {
     this->m_flags = 0;
 }
 
-// VERIFY: bbf3b0cd auto
-// OFFSET: 0x00482D10
 int32_t CSimpleFontStringAttributes::SetFont(const char* fontName, float fontHeight, uint32_t fontFlags) {
     if (!fontName) {
         return 0;
@@ -47,8 +44,6 @@ int32_t CSimpleFontStringAttributes::SetFont(const char* fontName, float fontHei
     return 1;
 }
 
-// VERIFY: da866dc0 auto
-// OFFSET: 0x00482DC0
 void CSimpleFontStringAttributes::SetShadow(const CImVector& color, const C2Vector& offset) {
     if (*reinterpret_cast<const uint32_t*>(&color) != *reinterpret_cast<uint32_t*>(&this->m_shadowColor) || offset.x != this->m_shadowOffset.x || offset.y != this->m_shadowOffset.y || !(this->m_flags & FONT_ATTRIBUTE_PRESENT_FLAGS::FLAG_SHADOW_PRESENT)) {
         this->m_shadowColor = color;
@@ -57,14 +52,10 @@ void CSimpleFontStringAttributes::SetShadow(const CImVector& color, const C2Vect
     }
 }
 
-// VERIFY: b65d65ae manual
-// OFFSET: 0x004A3740
 void CSimpleFontStringAttributes::SetShadowOffset(const C2Vector& offset) {
     this->SetShadow(this->m_shadowColor, offset);
 }
 
-// VERIFY: 1018d942 auto
-// OFFSET: 0x00483510
 void CSimpleFontStringAttributes::Update(CSimpleFontStringAttributes& attributes, int32_t flags) {
     uint32_t mask = this->m_flags & flags;
 
@@ -98,8 +89,6 @@ void CSimpleFontStringAttributes::Update(CSimpleFontStringAttributes& attributes
     }
 }
 
-// VERIFY: 988687b9 manual
-// OFFSET: 0x004872F0
 void CSimpleFontStringAttributes::Update(CSimpleFontString* string, int32_t flags) {
     if (!string) {
         DebugValidate("string");
@@ -134,8 +123,6 @@ void CSimpleFontStringAttributes::Update(CSimpleFontString* string, int32_t flag
     }
 }
 
-// VERIFY: 00763e2e auto
-// OFFSET: 0x00483600
 CSimpleFontStringAttributes& CSimpleFontStringAttributes::operator=(const CSimpleFontStringAttributes& source) {
     if (source.m_flags & FONT_ATTRIBUTE_PRESENT_FLAGS::FLAG_FONT_PRESENT) {
         this->SetFont(source.m_font.m_str, source.m_fontHeight, source.m_fontFlags);
@@ -169,8 +156,6 @@ CSimpleFontStringAttributes& CSimpleFontStringAttributes::operator=(const CSimpl
     return *this;
 }
 
-// VERIFY: ec752594 auto
-// OFFSET: 0x00496390
 void CSimpleFontStringAttributes::SetJustifyH(uint8_t justify) {
     uint32_t styleFlags = (this->m_styleFlags & ~TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_JUSTIFY_H_MASK) | (justify & TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_JUSTIFY_H_MASK);
 
@@ -180,8 +165,6 @@ void CSimpleFontStringAttributes::SetJustifyH(uint8_t justify) {
     }
 }
 
-// VERIFY: 15b1ef9e auto
-// OFFSET: 0x004963C0
 void CSimpleFontStringAttributes::SetJustifyV(uint8_t justify) {
     uint32_t styleFlags = (this->m_styleFlags & ~TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_JUSTIFY_V_MASK) | (justify & TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_JUSTIFY_V_MASK);
 

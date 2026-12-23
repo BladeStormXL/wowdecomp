@@ -7,14 +7,10 @@ ScalingStatValuesRec::ScalingStatValuesRec() {
 ScalingStatValuesRec::~ScalingStatValuesRec() {
 }
 
-// VERIFY: ded484ae auto
-// OFFSET: 0x008B5720
 const char* ScalingStatValuesRec::GetFilename() {
     return "DBFilesClient\\ScalingStatValues.dbc";
 }
 
-// VERIFY: 8b66a250 auto
-// OFFSET: 0x008B5730
 bool ScalingStatValuesRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_id)
         | !SFileReadTyped(file, &this->m_charlevel)

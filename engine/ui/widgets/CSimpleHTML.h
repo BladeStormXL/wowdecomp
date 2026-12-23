@@ -25,8 +25,8 @@ struct CONTENTNODE : public TSLinkedNode<CONTENTNODE> {
         IMAGE = 2,
     };
 
-    /* 0008 */ CONTENT_TYPE m_type;
-    /* 000C */ CSimpleRegion* m_region;
+    CONTENT_TYPE m_type;
+    CSimpleRegion* m_region;
 };
 
 class CSimpleHTML : public CSimpleHyperlinkedFrame, public CSimpleFontedFrame {
@@ -46,14 +46,14 @@ class CSimpleHTML : public CSimpleHyperlinkedFrame, public CSimpleFontedFrame {
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 02BC */ TSList<CONTENTNODE, TSGetLink<CONTENTNODE> > m_content;
-    /* 02C8 */ CLayoutFrame* m_layoutAnchor;
-    /* 02CC */ float m_layoutOffset;
-    /* 02D0 */ CSimpleFontedFrameFont* m_fonts[NUM_HTML_TEXT_TYPES];
-    /* 02E0 */ char* m_hyperlinkFormat;
-    /* 02E4 */ TSExplicitList<CSimpleHyperlinkButton, offsetof(CSimpleHyperlinkButton, m_hyperlinkLink)> m_hyperlinks;
-    /* 02F0 */ int32_t m_hyperlinksDirty;
-    /* 02F4 */ bool m_hyperlinksEnabled;
+    TSList<CONTENTNODE, TSGetLink<CONTENTNODE> > m_content;
+    CLayoutFrame* m_layoutAnchor;
+    float m_layoutOffset;
+    CSimpleFontedFrameFont* m_fonts[NUM_HTML_TEXT_TYPES];
+    char* m_hyperlinkFormat;
+    TSExplicitList<CSimpleHyperlinkButton, offsetof(CSimpleHyperlinkButton, m_hyperlinkLink)> m_hyperlinks;
+    int32_t m_hyperlinksDirty;
+    bool m_hyperlinksEnabled;
 
     virtual ~CSimpleHTML();
     virtual int32_t GetScriptMetaTable();

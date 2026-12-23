@@ -13,7 +13,6 @@
 #include "engine/blizzard-core/threads/Thread.h"
 #include "engine/blizzard-core/system/Time.h"
 
-// OFFSET: 0x004383E0
 char* System_Log::DefaultPreamble() {
     Blizzard::Time::TimeRec rec;
     Blizzard::Time::BreakTime(s_startTime, rec);
@@ -34,7 +33,6 @@ char* System_Log::DefaultPreamble() {
     return preamble;
 }
 
-// OFFSET: 0x004384B0
 char* System_Log::DefaultDayHeader() {
     Blizzard::Time::TimeRec rec;
     Blizzard::Time::BreakTime(Blizzard::Time::GetTimestamp(), rec);
@@ -55,7 +53,6 @@ char* System_Log::DefaultDayHeader() {
     return header;
 }
 
-// OFFSET: 0x004388D0
 uint32_t System_Log::LogThread(void* param) {
     uint32_t lastFlush = static_cast<uint32_t>(Blizzard::Time::Milliseconds());
 

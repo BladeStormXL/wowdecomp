@@ -7,8 +7,6 @@ PageTextMaterialRec::PageTextMaterialRec() {
 PageTextMaterialRec::~PageTextMaterialRec() {
 }
 
-// VERIFY: 2dbeb3ae auto
-// OFFSET: 0x008B4CA0
 const char* PageTextMaterialRec::GetFilename() {
     return "DBFilesClient\\PageTextMaterial.dbc";
 }

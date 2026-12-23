@@ -69,9 +69,9 @@ class Instance : public Tendril, public ::Creep::Interface::Remote {
 
     static Instance* Create(const Authentication::Settings& settings, TumorManager& manager);
 
-    /* 0020 */ Creep* m_creep;
-    /* 0024 */ Authentication::Settings m_settings;
-    /* 0730 */ EventHandler m_eventHandlers[16];
+    Creep* m_creep;
+    Authentication::Settings m_settings;
+    EventHandler m_eventHandlers[16];
 
     void RecvEvent(const Event::Header& header, const BSN::EncodedObject* data) override;
     ~Instance() override;
@@ -105,8 +105,6 @@ class Instance : public Tendril, public ::Creep::Interface::Remote {
 }
 }
 
-// VERIFY: 87aa9a8a manual
-// OFFSET: [0x009C2040<1>, 0x009C20A0<2>, 0x009C2100<3>, 0x009C2160<10>, 0x009C21C0<11>, 0x009C2220<5>, 0x009C2280<6>, 0x009C22E0<9>, 0x009C2340<8>, 0x009C23A0<14>, 0x009C2400<15>]
 template <uint8_t EVENT_TYPE>
 int32_t Battlenet::CreepTendril::Instance::ProcessEventData(const Event::Header& header, const BSN::EncodedObject* data) {
     if (header.m_destination.m_type == Event::Header::Target::TYPE_EVENT_ID) {

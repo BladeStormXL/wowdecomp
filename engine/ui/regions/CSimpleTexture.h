@@ -59,13 +59,13 @@ class CSimpleTexture : public CSimpleRegion {
     static void Init();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 00D4 */ HTEXTURE m_texture;
-    /* 00D8 */ EGxBlend m_alphaMode;
-    /* 00DC */ CGxShader* m_shader;
-    /* 00E0 */ C3Vector m_positions [4];
-    /* 0110 */ C3Vector m_storedPositions [4];
-    /* 0140 */ C2Vector m_texCoords [4];
-    /* 0160 */ uint32_t m_textureFlags;
+    HTEXTURE m_texture;
+    EGxBlend m_alphaMode;
+    CGxShader* m_shader;
+    C3Vector m_positions [4];
+    C3Vector m_storedPositions [4];
+    C2Vector m_texCoords [4];
+    uint32_t m_textureFlags;
 
     virtual ~CSimpleTexture();
     virtual int32_t GetScriptMetaTable();

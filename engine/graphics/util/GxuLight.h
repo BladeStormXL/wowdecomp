@@ -13,21 +13,21 @@ struct CLightList;
 
 class CGxuLightLink {
     public:
-    /* 0000 */ CGxuLight* m_light;
-    /* 0004 */ CLightList* m_list;
-    /* 0008 */ float m_fitness;
-    /* 000C */ TSLink<CGxuLightLink> m_lightLink;
-    /* 0014 */ TSLink<CGxuLightLink> m_listLink;
+    CGxuLight* m_light;
+    CLightList* m_list;
+    float m_fitness;
+    TSLink<CGxuLightLink> m_lightLink;
+    TSLink<CGxuLightLink> m_listLink;
 
     ~CGxuLightLink();
 };
 
 struct CGxuLight : public TSLinkedNode<CGxuLight> {
-    /* 0008 */ CGxLight m_light;
-    /* 0048 */ uint32_t m_index;
-    /* 004C */ uint32_t m_frame;
-    /* 0050 */ int32_t m_lockCount;
-    /* 0054 */ TSExplicitList<CGxuLightLink, offsetof(CGxuLightLink, m_lightLink)> m_links;
+    CGxLight m_light;
+    uint32_t m_index;
+    uint32_t m_frame;
+    int32_t m_lockCount;
+    TSExplicitList<CGxuLightLink, offsetof(CGxuLightLink, m_lightLink)> m_links;
 
     CGxuLight();
     ~CGxuLight();
@@ -37,7 +37,7 @@ struct CGxuLight : public TSLinkedNode<CGxuLight> {
 };
 
 struct CLightList : public TSHashObject<CLightList, HASHKEY_DWORD> {
-    /* 0018 */ TSExplicitList<CGxuLightLink, offsetof(CGxuLightLink, m_listLink)> m_links;
+    TSExplicitList<CGxuLightLink, offsetof(CGxuLightLink, m_listLink)> m_links;
 
     ~CLightList();
 };

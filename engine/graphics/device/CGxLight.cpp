@@ -1,8 +1,6 @@
 #include <cstdint>
 #include "engine/graphics/device/CGxLight.h"
 
-// VERIFY: 836f4142 manual
-// OFFSET: 0x00683FB0
 CGxLight::CGxLight() {
     this->m_flags &= ~CGxLight::FLAGS::F_STATE_MASK;
     this->m_dir = C3Vector(0.0f, 0.0f, 1.0f);
@@ -14,8 +12,6 @@ CGxLight::CGxLight() {
     this->m_quadraticAttenuation = 0.03f;
 }
 
-// VERIFY: d4f8632f manual
-// OFFSET: 0x00684620
 CGxApiLight& CGxApiLight::operator=(const CGxLight& light) {
     if (light.m_constantAttenuation != this->m_constantAttenuation) {
         this->m_flags |= CGxApiLight::FIELD_MASK::FIELD_CONSTANT_ATTENUATION;
@@ -71,6 +67,5 @@ CGxApiLight& CGxApiLight::operator=(const CGxLight& light) {
     return *this;
 }
 
-// INLINED
 CGxApiLight::CGxApiLight() : m_dir(), m_constantAttenuation(0.0f), m_linearAttenuation(0.0f), m_quadraticAttenuation(0.0f) {
 }

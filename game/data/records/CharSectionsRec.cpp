@@ -7,14 +7,10 @@ CharSectionsRec::CharSectionsRec() {
 CharSectionsRec::~CharSectionsRec() {
 }
 
-// VERIFY: 96d2e822 auto
-// OFFSET: 0x008BCC10
 const char* CharSectionsRec::GetFilename() {
     return "DBFilesClient\\CharSections.dbc";
 }
 
-// VERIFY: e4364a8f manual
-// OFFSET: 0x008BCC20
 bool CharSectionsRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t temptextureNameIndices[3];
 

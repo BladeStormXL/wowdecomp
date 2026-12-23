@@ -7,14 +7,10 @@ HolidaysRec::HolidaysRec() {
 HolidaysRec::~HolidaysRec() {
 }
 
-// VERIFY: edb14f24 auto
-// OFFSET: 0x008B00E0
 const char* HolidaysRec::GetFilename() {
     return "DBFilesClient\\Holidays.dbc";
 }
 
-// VERIFY: 3a1dc65c auto
-// OFFSET: 0x008B00F0
 bool HolidaysRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t temptextureFileNameIndices[1];
 

@@ -32,31 +32,22 @@
 #include "engine/math/c4vector.h"
 #include "engine/math/CImVector.h"
 
-// STATIC: 0x00A45374
 const uint32_t s_localLighting[M2BLEND_COUNT] = { 1, 1, 1, 1, 1, 0, 0 };
 
-// STATIC: 0x00A453B0
 const uint32_t s_blendModes[3][M2BLEND_COUNT] = { { 0, 1, 2, 10, 3, 4, 5 }, { 2, 2, 2, 10, 3, 4, 5 }, { 2, 2, 2, 10, 3, 4, 5 } };
 
-// STATIC: 0x00AF5898
 uint32_t CM2Scene::s_optFlags = 0xFFFFFFFF;
 
-// STATIC: 0x00AF58A0
 static const float s_lightGridScale = 0.05f;
 
-// STATIC: 0x00D40DA0
 static uint32_t s_doodadHash[251];
 
-// VERIFY: abe62346 auto
-// OFFSET: 0x0081C990
 void CM2Scene::SetTime(uint32_t time) {
     this->m_time = time;
     this->m_cache->UpdateShared();
     this->m_cache->GarbageCollect(0);
 }
 
-// VERIFY: fb95d1fc auto
-// OFFSET: 0x0081C9C0
 void CM2Scene::AdvanceTime(uint32_t delta) {
     this->m_time += delta;
     this->m_cache->UpdateShared();
@@ -77,14 +68,10 @@ void CM2Scene::AdvanceTime(uint32_t delta) {
     this->m_flags &= ~CM2Scene::SCENE_FLAGS::PROCESSING_CALLBACKS;
 }
 
-// VERIFY: 19239262 auto
-// OFFSET: 0x0081CA10
 void CM2Scene::SetFloat18(float value) {
     this->m_float18 = value;
 }
 
-// VERIFY: a7f69442 manual
-// OFFSET: 0x0081CA20
 uint32_t ParticleBlendToM2Blend(uint32_t blend) {
     switch (blend) {
         case EGxBlend::GxBlend_AlphaKey:
@@ -107,8 +94,6 @@ uint32_t ParticleBlendToM2Blend(uint32_t blend) {
     }
 }
 
-// VERIFY: 26bf08dc manual
-// OFFSET: 0x0081CA80
 uint32_t ParticleFlagsToM2Flags(uint32_t flags) {
     uint32_t result = M2Material::FLAGS::TWO_SIDED;
 
@@ -127,16 +112,12 @@ uint32_t ParticleFlagsToM2Flags(uint32_t flags) {
     return result;
 }
 
-// VERIFY: 500fa91d auto
-// OFFSET: 0x0081CAB0
 void CM2Scene::PurgeModelCache() {
     if (this->m_cache) {
         this->m_cache->GarbageCollect(1);
     }
 }
 
-// VERIFY: e5d07ffa auto
-// OFFSET: 0x0081CAC0
 void CM2Scene::BeginHitTest() {
     STORM_ASSERT(!IsHitTesting());
     STORM_ASSERT(!m_hitList);
@@ -144,8 +125,6 @@ void CM2Scene::BeginHitTest() {
     this->m_flags |= CM2Scene::SCENE_FLAGS::HIT_TEST_ACTIVE;
 }
 
-// VERIFY: fec263be manual
-// OFFSET: 0x0081CAD0
 void CM2Scene::AllocateSpaceForHitList() {
     uint32_t count = 0;
 
@@ -172,8 +151,6 @@ void CM2Scene::AllocateSpaceForHitList() {
     this->m_hitOrder = new (__FILE__, __LINE__) uint32_t[this->m_hitCapacity];
 }
 
-// VERIFY: 49f2efe7 manual
-// OFFSET: 0x0081CBC0
 int32_t CM2Scene::SortHitNear(uint32_t a, uint32_t b, const void* param) {
     const M2HitRec* recs = static_cast<const M2HitRec*>(param);
     const M2HitRec* recA = &recs[a];
@@ -202,15 +179,11 @@ int32_t CM2Scene::SortHitNear(uint32_t a, uint32_t b, const void* param) {
     return b < a;
 }
 
-// VERIFY: 31f1f896 auto
-// OFFSET: 0x0081CC30
 void CM2Scene::SetProjectTextureCallback(void (*callback)(const CAaBox&, const CImVector&, int32_t, void*, int32_t), void* param) {
     this->m_projectTextureCallback = callback;
     this->m_projectTextureParam = param;
 }
 
-// VERIFY: 48d6ecf1 manual
-// OFFSET: 0x0081CC50
 static uint32_t __stdcall HashDoodadElement(const M2Element* element) {
     const CM2Model* model = element->m_model;
     const CM2Lighting* lighting = model->m_currentLighting;
@@ -230,8 +203,6 @@ static uint32_t __stdcall HashDoodadElement(const M2Element* element) {
     return reinterpret_cast<const uint32_t*>(&model->unk_01B8)[0] + 19 * (emissive[2] + 19 * (emissive[1] + 19 * (19 * (diffuse[2] + 19 * (diffuse[1] + 19 * (19 * hash + diffuse[0]))) + emissive[0])));
 }
 
-// VERIFY: 3a0615ca auto
-// OFFSET: 0x0081CD70
 CM2Model* CM2ModelHeap::New() {
     uint32_t handle;
     void* memory = nullptr;
@@ -246,8 +217,6 @@ CM2Model* CM2ModelHeap::New() {
     return model;
 }
 
-// VERIFY: 3ba88f51 manual
-// OFFSET: 0x0081CF20
 int32_t CM2Scene::ComputeRayDirAndLen(const C3Vector& start, const C3Vector& end, float t, float* length, C3Vector* dir) {
     if (t >= 0.0000099999997f) {
         float dx = end.x - start.x;
@@ -276,8 +245,6 @@ int32_t CM2Scene::ComputeRayDirAndLen(const C3Vector& start, const C3Vector& end
     return 0;
 }
 
-// VERIFY: 2e7f6ece manual
-// OFFSET: 0x0081CFF0
 uint32_t CM2Scene::SphereTestModels(const C3Vector& start, const C3Vector& dir, float length, int32_t frameCheck) {
     uint32_t count = 0;
 
@@ -362,8 +329,6 @@ uint32_t CM2Scene::SphereTestModels(const C3Vector& start, const C3Vector& dir, 
     return count;
 }
 
-// VERIFY: d49fadc9 manual
-// OFFSET: 0x0081D2C0
 void M2BlendBoneMatrices(const C44Matrix* bones, ubyte4 weights, ubyte4 indices, C44Matrix* result) {
     const float* bone = reinterpret_cast<const float*>(&bones[indices.b[0]]);
     __m128 weight = _mm_set1_ps(weights.b[0] * ONE_OVER_255);
@@ -396,8 +361,6 @@ void M2BlendBoneMatrices(const C44Matrix* bones, ubyte4 weights, ubyte4 indices,
     result->d3 = 1.0f;
 }
 
-// VERIFY: 27fe3564 manual
-// OFFSET: 0x0081D510
 M2HitRec* CM2Scene::IntersectHitTestTriangles(const uint16_t* indices, const uint16_t* end, uint32_t vertexStart, const C3Vector& start, uint32_t pass, M2HitRec* rec, float& t, M2HitRec* best) {
     for (; indices < end; indices += 3) {
         const C3Vector& v0 = this->m_hitVerts[indices[0] - vertexStart];
@@ -445,8 +408,6 @@ M2HitRec* CM2Scene::IntersectHitTestTriangles(const uint16_t* indices, const uin
     return best;
 }
 
-// VERIFY: 28c512ee manual
-// OFFSET: 0x0081D830
 void CM2Scene::TransformHitTestVerticesBlend(const CM2Model* model, const M2SkinProfile* skinData, const M2SkinSection* section, int32_t normals, const C3Vector& dir, float d) {
     M2Data* data = model->m_shared->m_data;
     C3Vector* out = this->m_hitVerts;
@@ -480,8 +441,6 @@ void CM2Scene::TransformHitTestVerticesBlend(const CM2Model* model, const M2Skin
     }
 }
 
-// VERIFY: e43ce013 manual
-// OFFSET: 0x0081D9C0
 void CM2Scene::TransformHitTestVertices(const CM2Model* model, const M2SkinProfile* skinData, const M2SkinSection* section, int32_t normals, const C3Vector& dir, float d) {
     M2Data* data = model->m_shared->m_data;
     C3Vector* out = this->m_hitVerts;
@@ -506,8 +465,6 @@ void CM2Scene::TransformHitTestVertices(const CM2Model* model, const M2SkinProfi
     }
 }
 
-// VERIFY: d07f8475 manual
-// OFFSET: 0x0081DAF0
 M2HitRec* CM2Scene::HitTestGeometry(const CM2Model* model, uint32_t pass, const C3Vector& dir, float d, const C3Vector& start, M2HitRec* rec, float& t, M2HitRec* best) {
     M2SkinProfile* skinData = model->m_shared->m_skinData;
     M2Data* data = model->m_shared->m_data;
@@ -576,8 +533,6 @@ M2HitRec* CM2Scene::HitTestGeometry(const CM2Model* model, uint32_t pass, const 
     return best;
 }
 
-// VERIFY: 4f08e629 manual
-// OFFSET: 0x0081DD50
 M2HitRec* CM2Scene::HitTestCollision(const CM2Model* model, uint32_t pass, const C3Vector& dir, float d, const C3Vector& start, M2HitRec* rec, float& t, M2HitRec* best) {
     M2Data* data = model->m_shared->m_data;
 
@@ -609,8 +564,6 @@ M2HitRec* CM2Scene::HitTestCollision(const CM2Model* model, uint32_t pass, const
     return this->IntersectHitTestTriangles(indices, indices + data->collisionIndices.count, 0, start, pass, rec, t, best);
 }
 
-// VERIFY: eaeb7d7b manual
-// OFFSET: 0x0081DF10
 void* CM2Scene::EndHitTest(const C3Vector& start, const C3Vector& end, float& t, int32_t twoPass) {
     STORM_ASSERT(IsHitTesting());
 
@@ -684,8 +637,6 @@ void* CM2Scene::EndHitTest(const C3Vector& start, const C3Vector& end, float& t,
     return owner;
 }
 
-// VERIFY: 9a48c159 manual
-// OFFSET: 0x0081E110
 void* CM2Scene::EndHitTestCollisionWorld(const C3Vector& start, const C3Vector& end, float& t) {
     STORM_ASSERT(IsHitTesting());
 
@@ -771,8 +722,6 @@ void* CM2Scene::EndHitTestCollisionWorld(const C3Vector& start, const C3Vector& 
     return best->m_model->m_hitTestOwner;
 }
 
-// VERIFY: c1963846 manual
-// OFFSET: 0x0081E400
 void CM2Scene::SelectLights(CM2Lighting* lighting) {
     for (CM2Light* light = this->m_lightList; light; light = light->m_lightNext) {
         lighting->AddLight(light);
@@ -815,16 +764,12 @@ void CM2Scene::SelectLights(CM2Lighting* lighting) {
     }
 }
 
-// VERIFY: b4238a8b auto
-// OFFSET: 0x0081E590
 void CM2Scene::SetProjectPositionCallback(int32_t (*callback)(const C3Vector&, float&, void*), void* param) {
     this->m_projectPositionCallback = callback;
     this->m_projectPositionParam = param;
     ParticleSystemManager::SetProjectCallback(callback, param);
 }
 
-// VERIFY: 00778290 manual
-// OFFSET: 0x0081E5C0
 int32_t CM2Scene::SortDoodad(uint32_t a, uint32_t b, const void* param) {
     const CM2Scene* scene = static_cast<const CM2Scene*>(param);
     const M2Element* elementA = &scene->m_elements.m_data[a];
@@ -940,8 +885,6 @@ int32_t CM2Scene::SortDoodad(uint32_t a, uint32_t b, const void* param) {
     return modelB->unk_01B8 < modelA->unk_01B8;
 }
 
-// VERIFY: 3739cccf manual
-// OFFSET: 0x0081EA90
 int32_t CM2Scene::SortDoodadProxy(uint32_t a, uint32_t b, const void* param) {
     const CM2Scene* scene = static_cast<const CM2Scene*>(param);
     uint32_t keyB = scene->m_elements.m_data[b].m_doodadKey;
@@ -954,8 +897,6 @@ int32_t CM2Scene::SortDoodadProxy(uint32_t a, uint32_t b, const void* param) {
     return keyB < keyA;
 }
 
-// VERIFY: 7a8c9939 manual
-// OFFSET: 0x0081EAD0
 int32_t CM2Scene::SortOpaqueGeoBatches(M2Element* a, M2Element* b) {
     M2Data* dataA = a->m_model->m_shared->m_data;
     M2Batch* batchA = a->m_batch;
@@ -1085,8 +1026,6 @@ int32_t CM2Scene::SortOpaqueGeoBatches(M2Element* a, M2Element* b) {
     return batchB < batchA;
 }
 
-// VERIFY: 3f02cc62 manual
-// OFFSET: 0x0081ED10
 int32_t CM2Scene::SortOpaqueRibbons(M2Element* a, M2Element* b) {
     M2Ribbon* ribbonA = &a->m_model->m_shared->m_data->ribbons[a->index];
     M2Ribbon* ribbonB = &b->m_model->m_shared->m_data->ribbons[b->index];
@@ -1121,8 +1060,6 @@ int32_t CM2Scene::SortOpaqueRibbons(M2Element* a, M2Element* b) {
     return static_cast<uint32_t>(b->index) < static_cast<uint32_t>(a->index);
 }
 
-// VERIFY: b3646c2c manual
-// OFFSET: 0x0081EDF0
 int32_t CM2Scene::SortOpaqueParticles(M2Element* A, M2Element* B) {
     STORM_ASSERT(!A->emitter->IsModelEmitter());
     STORM_ASSERT(!B->emitter->IsModelEmitter());
@@ -1154,8 +1091,6 @@ int32_t CM2Scene::SortOpaqueParticles(M2Element* A, M2Element* B) {
     return static_cast<int32_t>((reinterpret_cast<intptr_t>(emitterA->m_texture) - reinterpret_cast<intptr_t>(emitterB->m_texture)) >> 2);
 }
 
-// VERIFY: 23fd3c71 auto
-// OFFSET: 0x0081EEA0
 int32_t CM2Scene::SortOpaque(uint32_t a, uint32_t b, const void* param) {
     const CM2Scene* scene = static_cast<const CM2Scene*>(param);
     M2Element* elementA = &scene->m_elements.m_data[a];
@@ -1182,8 +1117,6 @@ int32_t CM2Scene::SortOpaque(uint32_t a, uint32_t b, const void* param) {
     }
 }
 
-// VERIFY: 962fda53 manual
-// OFFSET: 0x0081EF30
 int32_t CM2Scene::SortTransparent(uint32_t a, uint32_t b, const void* param) {
     const CM2Scene* scene = static_cast<const CM2Scene*>(param);
     M2Element* elementA = &scene->m_elements.m_data[a];
@@ -1305,8 +1238,6 @@ int32_t CM2Scene::SortTransparent(uint32_t a, uint32_t b, const void* param) {
     return CM2Scene::SortOpaque(a, b, param);
 }
 
-// VERIFY: 706189e1 manual
-// OFFSET: 0x0081F0E0
 int32_t CM2Scene::SortAdditiveParticles(uint32_t a, uint32_t b, const void* param) {
     const CM2Scene* scene = static_cast<const CM2Scene*>(param);
     M2Element* elementA = &scene->m_elements.m_data[a];
@@ -1361,8 +1292,6 @@ int32_t CM2Scene::SortAdditiveParticles(uint32_t a, uint32_t b, const void* para
     return static_cast<int32_t>((reinterpret_cast<intptr_t>(emitterA->m_texture) - reinterpret_cast<intptr_t>(emitterB->m_texture)) >> 2);
 }
 
-// VERIFY: 44a0c3d0 manual
-// OFFSET: 0x0081F1D0
 void __stdcall CM2Scene::ComputeElementShaders(M2Element* element) {
     M2Material* material = &element->m_model->m_shared->m_data->materials[element->m_batch->m_materialIndex];
     CM2Lighting* lighting = element->m_model->m_currentLighting;
@@ -1423,15 +1352,11 @@ void __stdcall CM2Scene::ComputeElementShaders(M2Element* element) {
     element->m_pixelPermute = shadow + 4 * (CShaderEffect::s_usePcfFiltering + 2 * useAlphaTest);
 }
 
-// VERIFY: 0712a448 auto
-// OFFSET: 0x0081F8C0
 void CM2ModelHeap::Delete(CM2Model* model) {
     model->~CM2Model();
     ObjectFree(this->m_heapId, model->m_handle);
 }
 
-// VERIFY: 6625d3c0 auto
-// OFFSET: 0x0081F8F0
 CM2Model* CM2Scene::CreateModel(const char* fileName, uint32_t flags) {
     if (!fileName) {
         return nullptr;
@@ -1460,8 +1385,6 @@ CM2Model* CM2Scene::CreateModel(const char* fileName, uint32_t flags) {
     return model;
 }
 
-// VERIFY: 5dcce774 auto
-// OFFSET: 0x0081F970
 CM2Model* CM2Scene::DuplicateModel(CM2Model* source, uint32_t flags) {
     if (!source) {
         return nullptr;
@@ -1636,8 +1559,6 @@ static void SortDoodads(const CM2Scene* scene, TSGrowableArray<uint32_t>& list) 
     STORM_ASSERT(!memcmp(expected.m_data, list.m_data, count * sizeof(uint32_t)));
 }
 
-// VERIFY: 4c9b1c1c manual
-// OFFSET: 0x0081F9E0
 void CM2Scene::SortAdditiveParticleElements(uint32_t pass) {
     TSGrowableArray<uint32_t>& list = this->m_passElements[pass];
     uint32_t group = 0;
@@ -1681,8 +1602,6 @@ void CM2Scene::SortAdditiveParticleElements(uint32_t pass) {
     SortElements(this, list, MakeAdditiveKey, &CM2Scene::SortAdditiveParticles);
 }
 
-// VERIFY: 3e6be15c manual
-// OFFSET: 0x008216C0
 CM2Scene::CM2Scene(CM2Cache* cache) {
     this->m_float18 = 0.0f;
     this->m_refCount = 1;
@@ -1709,8 +1628,6 @@ CM2Scene::CM2Scene(CM2Cache* cache) {
     this->m_passMask = 0xFFFFFFFF;
 }
 
-// VERIFY: aa195899 manual
-// OFFSET: 0x00821850
 CM2Scene::~CM2Scene() {
     for (CM2Model* model = this->m_modelList; model; model = this->m_modelList) {
         while (model->Release()) {
@@ -1723,8 +1640,6 @@ CM2Scene::~CM2Scene() {
     delete[] this->m_hitVerts;
 }
 
-// VERIFY: 7bb79c57 manual
-// OFFSET: 0x00821930
 M2Element* CM2Scene::AddParticleElement(CParticleEmitter2* emitter, CM2Model* model, float depth, float alpha, int32_t split, uint32_t& index, uint32_t& additiveCount) {
     if (!emitter->HasLiveParticles() || emitter->m_particle.particleType == CParticleEmitter2::PARTICLE_TYPE::PT_MODEL) {
         return nullptr;
@@ -1780,8 +1695,6 @@ void CM2Scene::ForModels(uint32_t count, uint32_t grain, F&& func) {
     }
 }
 
-// VERIFY: d0feeb6c manual
-// OFFSET: 0x00821A20
 int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
     this->m_frameStamp++;
 
@@ -2295,8 +2208,6 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
     return 1;
 }
 
-// VERIFY: 651a4228 auto
-// OFFSET: 0x00823040
 void CM2Scene::Release() {
     STORM_ASSERT((int) m_refCount > 0);
 
@@ -2305,8 +2216,6 @@ void CM2Scene::Release() {
     }
 }
 
-// VERIFY: 610b7e45 manual
-// OFFSET: 0x00823CB0
 void CM2Scene::Draw(M2PASS pass) {
     if (!((1 << pass) & this->m_passMask)) {
         return;
@@ -2328,14 +2237,10 @@ void CM2Scene::Draw(M2PASS pass) {
     }
 }
 
-// STATIC: 0x00A45390
 const CM2SceneRender::FOG_MODE s_fogModes[M2BLEND_COUNT] = { CM2SceneRender::FOG_LIGHTING_COLOR, CM2SceneRender::FOG_LIGHTING_COLOR, CM2SceneRender::FOG_LIGHTING_COLOR, CM2SceneRender::FOG_BLACK, CM2SceneRender::FOG_BLACK, CM2SceneRender::FOG_WHITE, CM2SceneRender::FOG_GRAY };
 
-// STATIC: 0x00AF58A8
 static C44Matrix s_identity;
 
-// VERIFY: 6a3520ef manual
-// OFFSET: 0x0081F330
 CM2SceneRender::CM2SceneRender(CM2Scene* scene) {
     this->m_scene = scene;
     this->m_cache = scene->m_cache;
@@ -2369,16 +2274,14 @@ CM2SceneRender::CM2SceneRender(CM2Scene* scene) {
     this->m_hProjAddEffect = CShaderEffectManager::GetEffect("Projected_ModAdd");
     this->m_hProjAddUnlitEffect = CShaderEffectManager::GetEffect("Projected_ModAdd_Unlit");
 
-    STORM_ASSERT(m_hParticleEffect != nullptr); // 12213: "m_hParticleEffect != __null"
-    STORM_ASSERT(m_hParticleUnlitEffect != nullptr); // 12213: "m_hParticleUnlitEffect != __null"
-    STORM_ASSERT(m_hProjOpaqueEffect != nullptr); // 12213: "m_hProjOpaqueEffect != __null"
-    STORM_ASSERT(m_hProjOpaqueUnlitEffect != nullptr); // 12213: "m_hProjOpaqueUnlitEffect != __null"
-    STORM_ASSERT(m_hProjAddEffect != nullptr); // 12213: "m_hProjAddEffect != __null"
-    STORM_ASSERT(m_hProjAddUnlitEffect != nullptr); // 12213: "m_hProjAddUnlitEffect != __null"
+    STORM_ASSERT(m_hParticleEffect != nullptr);
+    STORM_ASSERT(m_hParticleUnlitEffect != nullptr);
+    STORM_ASSERT(m_hProjOpaqueEffect != nullptr);
+    STORM_ASSERT(m_hProjOpaqueUnlitEffect != nullptr);
+    STORM_ASSERT(m_hProjAddEffect != nullptr);
+    STORM_ASSERT(m_hProjAddUnlitEffect != nullptr);
 }
 
-// VERIFY: 43a75437 manual
-// OFFSET: 0x0081F450
 void CM2SceneRender::SetupTextures() {
     if (this->m_curType > M2_ELEMENT_DOODAD_BATCH) {
         for (uint32_t i = 0; i < 2; i++) {
@@ -2453,8 +2356,6 @@ void CM2SceneRender::SetupTextures() {
     } while (i < 2);
 }
 
-// VERIFY: 64c8b0c5 manual
-// OFFSET: 0x0081F620
 void CM2SceneRender::SetupBillboardView(const C3Vector& position) {
     C44Matrix view = this->m_scene->m_view;
     view.Translate(position);
@@ -2463,8 +2364,6 @@ void CM2SceneRender::SetupBillboardView(const C3Vector& position) {
     GxXformSet(GxXform_World, s_identity);
 }
 
-// VERIFY: 83b1c9c6 manual
-// OFFSET: 0x0081F6A0
 void CM2SceneRender::EndFixed() {
     g_theGxDevicePtr->RsPop();
     g_theGxDevicePtr->XformSetView(s_identity);
@@ -2472,8 +2371,6 @@ void CM2SceneRender::EndFixed() {
     GxXformSet(GxXform_World, s_identity);
 }
 
-// VERIFY: fc4925ef auto
-// OFFSET: 0x0081F700
 void CM2SceneRender::SetBatchVertices() {
     if (CShaderEffect::s_enableShaders) {
         if (this->m_curType != this->m_prevType || this->m_curShared != this->m_prevShared) {
@@ -2495,14 +2392,10 @@ void CM2SceneRender::SetBatchVertices() {
     }
 }
 
-// VERIFY: 8bd7c1b0 auto
-// OFFSET: 0x0081F800
 int32_t CM2SceneRender::LightingColorsMatch(const CM2Lighting* a, const CM2Lighting* b) {
     return fabsf(a->m_sunAmbient.x - b->m_sunAmbient.x) < ONE_OVER_255 && fabsf(a->m_sunAmbient.y - b->m_sunAmbient.y) < ONE_OVER_255 && fabsf(a->m_sunAmbient.z - b->m_sunAmbient.z) < ONE_OVER_255 && fabsf(a->m_sunDiffuse.x - b->m_sunDiffuse.x) < ONE_OVER_255 && fequalz(a->m_sunDiffuse.y, b->m_sunDiffuse.y, ONE_OVER_255) && fequalz(a->m_sunDiffuse.z, b->m_sunDiffuse.z, ONE_OVER_255);
 }
 
-// VERIFY: 702a8f8e manual
-// OFFSET: 0x0081FB10
 void CM2SceneRender::SetupLighting() {
     M2Material* material = this->m_curMaterial;
     BOOL localLighting = !(material->m_flags & M2Material::FLAGS::UNLIT) && s_localLighting[material->m_blendMode];
@@ -2582,8 +2475,6 @@ void CM2SceneRender::SetupLighting() {
     }
 }
 
-// VERIFY: 767b92a0 manual
-// OFFSET: 0x0081FE90
 void CM2SceneRender::SetupMaterial() {
     if (this->m_curType != this->m_prevType || this->m_curMaterial != this->m_prevMaterial || ((this->m_prevElement->m_flags ^ this->m_curElement->m_flags) & M2Element::FLAGS::DEPTH_ONLY) || this->m_prevElement->m_alpha != this->m_curElement->m_alpha) {
         int32_t blend;
@@ -2716,8 +2607,6 @@ void CM2SceneRender::SetupMaterial() {
     CShaderEffect::SetEmissive(color);
 }
 
-// VERIFY: aeedaf63 manual
-// OFFSET: 0x008203B0
 void CM2SceneRender::DrawBatch() {
     DebugLog("Batch: model=%s index=%d", this->m_curModel->m_shared->m_fileNameWithoutPath, this->m_curElement->index);
 
@@ -2762,8 +2651,6 @@ void CM2SceneRender::DrawBatch() {
     }
 }
 
-// VERIFY: eebe62d2 manual
-// OFFSET: 0x00820720
 void CM2SceneRender::DrawBatchProj() {
     DebugLog("BatchProj: model=%s index=%d", this->m_curModel->m_shared->m_fileNameWithoutPath, this->m_curElement->index);
 
@@ -2859,7 +2746,7 @@ void CM2SceneRender::DrawBatchDoodad(M2Element* elements, uint32_t* indices) {
     this->m_skinSection = element->m_skinSection;
     this->m_curMaterial = &this->m_data->materials[this->m_curBatch->m_materialIndex];
     CShaderEffect* pEffect = element->m_effect;
-    STORM_ASSERT(pEffect != nullptr); // 12213: "pEffect != __null"
+    STORM_ASSERT(pEffect != nullptr);
     pEffect->SetCurrent();
 
     this->SetupLighting();
@@ -2912,14 +2799,12 @@ void CM2SceneRender::DrawBatchDoodad(M2Element* elements, uint32_t* indices) {
     }
 }
 
-// VERIFY: 96d74aec manual
-// OFFSET: 0x00820F40
 void CM2SceneRender::DrawRibbon() {
     DebugLog("Ribbon: model=%s index=%d", this->m_curModel->m_shared->m_fileNameWithoutPath, this->m_curElement->index);
 
     this->m_curMaterial = &this->m_data->materials[this->m_data->ribbons[this->m_curElement->index].m_materialIndices[0]];
     CShaderEffect* pEffect = this->m_hParticleUnlitEffect;
-    STORM_ASSERT(pEffect != nullptr); // 12213: "pEffect != __null"
+    STORM_ASSERT(pEffect != nullptr);
     pEffect->SetCurrent();
     this->SetupTextures();
     this->SetupLighting();
@@ -2932,8 +2817,6 @@ void CM2SceneRender::DrawRibbon() {
     GxXformSet(GxXform_World, s_identity);
 }
 
-// VERIFY: 693b5e5e manual
-// OFFSET: 0x00821040
 void CM2SceneRender::RenderBatchedParticle(CParticleEmitter2* emitter, CGxBuf* buf, EGxVertexBufferFormat format, uint32_t vertexCount, uint32_t indexCount) {
     CShaderEffect* effect = (emitter->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? this->m_hParticleEffect : this->m_hParticleUnlitEffect;
 
@@ -3035,8 +2918,6 @@ uint32_t CM2SceneRender::GetParticleBatch(uint32_t index, M2Element* elements, c
     return batched;
 }
 
-// VERIFY: 1504273d manual
-// OFFSET: 0x00821100
 uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements, uint32_t* indices, uint32_t count) {
     const CM2ParticleBatches::Batch* written = CM2ParticleBatches::Find(this->m_particlePass, index);
 
@@ -3101,8 +2982,6 @@ uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements
     return batched - 1;
 }
 
-// VERIFY: 8d8a4c2d manual
-// OFFSET: 0x008214E0
 uint32_t CM2SceneRender::DrawParticle(uint32_t index, M2Element* elements, uint32_t* indices, uint32_t count) {
     CParticleEmitter2* emitter = this->m_curElement->emitter;
     uint32_t flags = emitter->m_particle.material.flags;
@@ -3153,8 +3032,6 @@ uint32_t CM2SceneRender::DrawParticle(uint32_t index, M2Element* elements, uint3
     return 0;
 }
 
-// VERIFY: fdd10672 auto
-// OFFSET: 0x00823070
 void CM2SceneRender::BeginFixed(const C3Vector& position) {
     this->SetupTextures();
     this->SetupLighting();
@@ -3165,8 +3042,6 @@ void CM2SceneRender::BeginFixed(const C3Vector& position) {
     g_theGxDevicePtr->RsPush();
 }
 
-// VERIFY: 10b5aef5 auto
-// OFFSET: 0x008230D0
 void CM2SceneRender::DrawCallback() {
     DebugLog("Callback");
 
@@ -3176,8 +3051,6 @@ void CM2SceneRender::DrawCallback() {
     CShaderEffect::UpdateProjMatrix();
 }
 
-// VERIFY: ae7d8da4 manual
-// OFFSET: 0x00823130
 void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, uint32_t count) {
     if (!count) {
         return;

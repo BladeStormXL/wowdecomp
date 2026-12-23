@@ -9,8 +9,8 @@ class SFileImpl;
 
 class StableSlotPricesRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_cost;
+    int32_t m_id;
+    int32_t m_cost;
 
     StableSlotPricesRec();
     ~StableSlotPricesRec();

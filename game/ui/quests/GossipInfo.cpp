@@ -26,40 +26,28 @@
 #include "engine/ui/xml/LoadXML.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "game/ui/quests/QuestLog.h"
-// STATIC: 0x00A12FD0
 static const int32_t s_questGreenRange[20] = { 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8 };
 
-// STATIC: 0x00BFC968
 GossipQuestInfo CGGossipInfo::m_gossipQuests[NUMGOSSIPBUTTONS];
 
-// STATIC: 0x00C00BE8
 int32_t CGGossipInfo::s_textPending;
 
-// STATIC: 0x00C016F8
 uint32_t CGGossipInfo::s_gossipID;
 
-// STATIC: 0x00C016F0
 WOWGUID CGGossipInfo::s_gossip;
 
-// STATIC: 0x00C016FC
 uint32_t CGGossipInfo::s_gossipOptionsCount;
 
-// STATIC: 0x00C00BF0
 GossipOption CGGossipInfo::s_options[NUMGOSSIPBUTTONS];
 
-// STATIC: 0x00C00EF0
 char CGGossipInfo::s_gossipText[2048];
 
-// VERIFY: ac8f3a04 auto
-// OFFSET: 0x0058B6E0
 void CGGossipInfo::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_GOSSIP_MESSAGE, Packet_SMSG_GOSSIP_MESSAGE, nullptr);
     ClientServices::SetMessageHandler(SMSG_GOSSIP_COMPLETE, Packet_SMSG_GOSSIP_COMPLETE, nullptr);
     ClientServices::SetMessageHandler(SMSG_GOSSIP_POI, Packet_SMSG_GOSSIP_POI, nullptr);
 }
 
-// VERIFY: 8d00a6fa manual
-// OFFSET: 0x0058A550
 void CGGossipInfo::SetGossip(const WOWGUID& guid) {
     if (guid == CGGossipInfo::s_gossip) {
         return;
@@ -80,8 +68,6 @@ void CGGossipInfo::SetGossip(const WOWGUID& guid) {
     FrameScript_SignalEvent(SCRIPT_EVENT_GOSSIP_CLOSED, nullptr);
 }
 
-// VERIFY: 0cc63f6b manual
-// OFFSET: 0x0058A7B0
 void CGGossipInfo::ClearOptions() {
     CGGossipInfo::s_gossipOptionsCount = 0;
 
@@ -106,8 +92,6 @@ void CGGossipInfo::ClearOptions() {
     }
 }
 
-// VERIFY: c7f9173c auto
-// OFFSET: 0x0058AAE0
 static void GossipTextCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         CGGossipInfo::SetGossipText(id);
@@ -118,8 +102,6 @@ static void GossipTextCallback(int32_t id, const WOWGUID& guid, void* param, boo
     CGGossipInfo::SetGossip(none);
 }
 
-// VERIFY: b728608d manual
-// OFFSET: 0x0058AC30
 void CGGossipInfo::SetGossipText(int32_t textId) {
     NPCText* text = g_npcTextDBCache.GetRecord(textId, s_gossip, GossipTextCallback, nullptr, false);
 
@@ -210,8 +192,6 @@ void CGGossipInfo::SetGossipText(int32_t textId) {
     FrameScript_SignalEvent(SCRIPT_EVENT_GOSSIP_SHOW, nullptr);
 }
 
-// VERIFY: 73df7f0a manual
-// OFFSET: 0x0058B1B0
 int32_t Packet_SMSG_GOSSIP_MESSAGE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
@@ -275,7 +255,7 @@ int32_t Packet_SMSG_GOSSIP_MESSAGE(void* param, NETMESSAGE msgId, uint32_t time,
     }
 
     msg->Get(count);
-    STORM_ASSERT(count <= sizeof(CGGossipInfo::m_gossipQuests) / sizeof(CGGossipInfo::m_gossipQuests[0])); // 12213: "count <= ARRSIZE(m_gossipQuests)"
+    STORM_ASSERT(count <= sizeof(CGGossipInfo::m_gossipQuests) / sizeof(CGGossipInfo::m_gossipQuests[0]));
 
     // The quests past the last button stay unread: nothing follows them in the packet.
     if (count > std::size(CGGossipInfo::m_gossipQuests)) {
@@ -299,8 +279,6 @@ int32_t Packet_SMSG_GOSSIP_MESSAGE(void* param, NETMESSAGE msgId, uint32_t time,
     return 1;
 }
 
-// VERIFY: a6fc8431 manual
-// OFFSET: 0x0058A5D0
 int32_t CGGossipInfo::GetNumAvailableQuests() {
     int32_t count = 0;
 
@@ -317,8 +295,6 @@ int32_t CGGossipInfo::GetNumAvailableQuests() {
     return count;
 }
 
-// VERIFY: 419ae02f auto
-// OFFSET: 0x0058A660
 GossipQuestInfo* CGGossipInfo::GetAvailableQuest(int32_t index) {
     int32_t found = 0;
 
@@ -339,8 +315,6 @@ GossipQuestInfo* CGGossipInfo::GetAvailableQuest(int32_t index) {
     return nullptr;
 }
 
-// VERIFY: 16fb1584 manual
-// OFFSET: 0x0058A6C0
 int32_t CGGossipInfo::GetNumActiveQuests() {
     int32_t count = 0;
 
@@ -357,8 +331,6 @@ int32_t CGGossipInfo::GetNumActiveQuests() {
     return count;
 }
 
-// VERIFY: d3d99b53 auto
-// OFFSET: 0x0058A750
 GossipQuestInfo* CGGossipInfo::GetActiveQuest(int32_t index) {
     int32_t found = 0;
 
@@ -379,8 +351,6 @@ GossipQuestInfo* CGGossipInfo::GetActiveQuest(int32_t index) {
     return nullptr;
 }
 
-// VERIFY: 19587bce manual
-// OFFSET: 0x0058ABA0
 BOOL CGQuestInfo::IsLowLevel(int32_t level) {
     if (level == -1) {
         return 0;
@@ -391,8 +361,6 @@ BOOL CGQuestInfo::IsLowLevel(int32_t level) {
     return level + range < static_cast<int32_t>(static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__))->m_unit->unitFieldLevel);
 }
 
-// VERIFY: fd70ce48 manual
-// OFFSET: 0x0058AF10
 void CGGossipInfo::SelectGossipOption(int32_t index, const char* code, int32_t confirmed) {
     if (CGGossipInfo::s_textPending || index < 0 || index >= NUMGOSSIPBUTTONS) {
         return;
@@ -437,8 +405,6 @@ void CGGossipInfo::SelectGossipOption(int32_t index, const char* code, int32_t c
     FrameScript_SignalEvent(SCRIPT_EVENT_GOSSIP_CONFIRM_CANCEL, nullptr);
 }
 
-// VERIFY: b9f3085b manual
-// OFFSET: 0x0058B070
 void CGGossipInfo::SelectGossipAvailableQuest(int32_t index) {
     int32_t found = 0;
 
@@ -467,8 +433,6 @@ void CGGossipInfo::SelectGossipAvailableQuest(int32_t index) {
     }
 }
 
-// VERIFY: c971dae1 manual
-// OFFSET: 0x0058B120
 void CGGossipInfo::SelectGossipActiveQuest(int32_t index) {
     int32_t found = 0;
 
@@ -492,23 +456,17 @@ void CGGossipInfo::SelectGossipActiveQuest(int32_t index) {
     }
 }
 
-// VERIFY: adc27a92 auto
-// OFFSET: 0x0058A520
 void CGGossipInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_GOSSIP_MESSAGE);
     ClientServices::ClearMessageHandler(SMSG_GOSSIP_COMPLETE);
     ClientServices::ClearMessageHandler(SMSG_GOSSIP_POI);
 }
 
-// VERIFY: afffe065 auto
-// OFFSET: 0x0058A840
 int32_t Packet_SMSG_GOSSIP_COMPLETE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGGossipInfo::SetGossip(WOWGUID());
     return 1;
 }
 
-// VERIFY: 06b6b0c5 auto
-// OFFSET: 0x0058A870
 int32_t Packet_SMSG_GOSSIP_POI(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t flags;
     float x;
@@ -526,14 +484,11 @@ int32_t Packet_SMSG_GOSSIP_POI(void* param, NETMESSAGE msgId, uint32_t time, CDa
     return 1;
 }
 
-// VERIFY: f5f2eac6 auto
-// OFFSET: 0x0058AB20
 void CGGossipInfo::LeaveWorld() {
     CGGossipInfo::SetGossip(WOWGUID{ 0 });
     CGGossipInfo::ClearOptions();
 }
 
-// STATIC: 0x00ACEF20
 static const char* s_gossipTypes[22] = {
     "gossip",
     "vendor",
@@ -559,15 +514,11 @@ static const char* s_gossipTypes[22] = {
     nullptr,
 };
 
-// VERIFY: e97b7e00 manual
-// OFFSET: 0x0058A920
 static int32_t Script_GetNumGossipOptions(lua_State* L) {
     lua_pushnumber(L, CGGossipInfo::s_gossipOptionsCount);
     return 1;
 }
 
-// VERIFY: 2aa162f8 manual
-// OFFSET: 0x0058AB50
 static int32_t Script_ForceGossip(lua_State* L) {
     bool force = false;
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGGossipInfo::s_gossip, TYPE_UNIT, __FILE__, __LINE__));
@@ -580,15 +531,11 @@ static int32_t Script_ForceGossip(lua_State* L) {
     return 1;
 }
 
-// VERIFY: bd0c95ec auto
-// OFFSET: 0x0058A900
 static int32_t Script_GetGossipText(lua_State* L) {
     lua_pushstring(L, CGGossipInfo::s_gossipText);
     return 1;
 }
 
-// VERIFY: 3429fd49 auto
-// OFFSET: 0x0058A9E0
 static int32_t Script_GetGossipOptions(lua_State* L) {
     int32_t count = 0;
 
@@ -605,30 +552,22 @@ static int32_t Script_GetGossipOptions(lua_State* L) {
     return 2 * count;
 }
 
-// VERIFY: 2c77e3ed manual
-// OFFSET: 0x0058A960
 static int32_t Script_GetNumGossipAvailableQuests(lua_State* L) {
     lua_pushnumber(L, CGGossipInfo::GetNumAvailableQuests());
     return 1;
 }
 
-// VERIFY: 9166f232 manual
-// OFFSET: 0x0058A9A0
 static int32_t Script_GetNumGossipActiveQuests(lua_State* L) {
     lua_pushnumber(L, CGGossipInfo::GetNumActiveQuests());
     return 1;
 }
 
-// VERIFY: 9e58002d auto
-// OFFSET: 0x0058AA40
 static int32_t Script_CloseGossip(lua_State* L) {
     WOWGUID none = { 0 };
     CGGossipInfo::SetGossip(none);
     return 0;
 }
 
-// VERIFY: 4fc9b751 auto
-// OFFSET: 0x0058B3A0
 static int32_t Script_GetGossipAvailableQuests(lua_State* L) {
     uint32_t total = static_cast<uint32_t>(CGGossipInfo::GetNumAvailableQuests());
     int32_t count = 0;
@@ -668,8 +607,6 @@ static int32_t Script_GetGossipAvailableQuests(lua_State* L) {
     return 5 * count;
 }
 
-// VERIFY: 79e4bd10 manual
-// OFFSET: 0x0058B490
 static int32_t Script_GetGossipActiveQuests(lua_State* L) {
     uint32_t total = static_cast<uint32_t>(CGGossipInfo::GetNumActiveQuests());
     int32_t count = 0;
@@ -705,8 +642,6 @@ static int32_t Script_GetGossipActiveQuests(lua_State* L) {
     return 4 * count;
 }
 
-// VERIFY: e59d4d4e manual
-// OFFSET: 0x0058B590
 static int32_t Script_SelectGossipOption(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         return luaL_error(L, "Usage: SelectGossipOption(index)");
@@ -718,8 +653,6 @@ static int32_t Script_SelectGossipOption(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 89ac0b6a manual
-// OFFSET: 0x0058B600
 static int32_t Script_SelectGossipAvailableQuest(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         return luaL_error(L, "Usage: SelectGossipAvailableQuest(index)");
@@ -729,8 +662,6 @@ static int32_t Script_SelectGossipAvailableQuest(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a699660e manual
-// OFFSET: 0x0058B670
 static int32_t Script_SelectGossipActiveQuest(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         return luaL_error(L, "Usage: SelectGossipActiveQuest(index)");
@@ -740,7 +671,6 @@ static int32_t Script_SelectGossipActiveQuest(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACEF78
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetGossipText", &Script_GetGossipText },
     { "GetNumGossipOptions", &Script_GetNumGossipOptions },
@@ -756,16 +686,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "ForceGossip", &Script_ForceGossip },
 };
 
-// VERIFY: 872f7321 auto
-// OFFSET: 0x0058AA60
 void GossipInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: f7d24819 auto
-// OFFSET: 0x0058AA90
 void GossipInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

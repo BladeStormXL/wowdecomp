@@ -10,8 +10,8 @@
 
 class CRndSeed {
     public:
-    /* 0000 */ uint32_t rndacc;
-    /* 0004 */ uint32_t rndvls;
+    uint32_t rndacc;
+    uint32_t rndvls;
 
     CRndSeed() = default;
     CRndSeed(uint32_t seed);

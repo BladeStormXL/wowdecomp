@@ -7,8 +7,6 @@ GlyphSlotRec::GlyphSlotRec() {
 GlyphSlotRec::~GlyphSlotRec() {
 }
 
-// VERIFY: 1c374d19 auto
-// OFFSET: 0x008AFE00
 const char* GlyphSlotRec::GetFilename() {
     return "DBFilesClient\\GlyphSlot.dbc";
 }

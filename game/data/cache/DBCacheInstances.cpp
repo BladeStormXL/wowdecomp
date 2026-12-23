@@ -24,53 +24,36 @@
 #include "game/network/client-services/ClientServices.h"
 #include "game/data/db/DBClient.h"
 
-// STATIC: 0x00C5D690
 DBCache<CreatureStats_C, int32_t, HASHKEY_INT> g_creatureDBCache('WMOB', "creaturecache.wdb", CMSG_QUERY_CREATURE, 0, true, true, 0);
 
-// STATIC: 0x00C5D718
 DBCache<GameObjectStats_C, int32_t, HASHKEY_INT> g_gameObjectDBCache('WGOB', "gameobjectcache.wdb", CMSG_QUERY_GAME_OBJECT, 0, true, true, 0);
 
-// STATIC: 0x00C5D7A0
 DBCache<ItemNameCache_C, int32_t, HASHKEY_INT> g_itemNameDBCache('WNDB', "itemnamecache.wdb", CMSG_ITEM_NAME_QUERY, 0, true, true, 0);
 
-// STATIC: 0x00C5D828
 DBCache<ItemStats_C, int32_t, HASHKEY_INT> g_itemDBCache('WIDB', "itemcache.wdb", CMSG_ITEM_QUERY_SINGLE, CMSG_ITEM_QUERY_MULTIPLE, false, true, 512);
 
-// STATIC: 0x00C5D8B0
 DBCache<NPCText, int32_t, HASHKEY_INT> g_npcTextDBCache('WNPC', "npccache.wdb", CMSG_QUERY_NPC_TEXT, 0, true, true, 0);
 
-// STATIC: 0x00C5D938
 DBCache<NameCache, uint64_t, CHashKeyGUID> g_nameDBCache('WNAM', "namecache.wdb", CMSG_NAME_QUERY, 0, false, false, 256);
 
-// STATIC: 0x00C5D9C0
 DBCache<GuildStats_C, int32_t, HASHKEY_INT> g_guildInfoCache('WGLD', "guildcache.wdb", CMSG_QUERY_GUILD_INFO, 0, false, false, 0);
 
-// STATIC: 0x00C5DA48
 DBCache<QuestCache, int32_t, HASHKEY_INT> g_questDBCache('WQST', "questcache.wdb", CMSG_QUERY_QUEST_INFO, 0, false, true, 0);
 
-// STATIC: 0x00C5DAD0
 DBCache<PageTextCache_C, int32_t, HASHKEY_INT> g_pageTextCache('WPTX', "pagetextcache.wdb", CMSG_QUERY_PAGE_TEXT, 0, true, true, 0);
 
-// STATIC: 0x00C5DB58
 DBCache<PetNameCache, int32_t, HASHKEY_INT> g_petNameCache('WPNM', "petnamecache.wdb", CMSG_QUERY_PET_NAME, 0, true, false, 0);
 
-// STATIC: 0x00C5DBE0
 DBCache<CGPetition, int32_t, HASHKEY_INT> g_petitionCache('WPTN', "petitioncache.wdb", CMSG_PETITION_QUERY, 0, true, false, 0);
 
-// STATIC: 0x00C5DC68
 DBCache<ItemTextCache_C, uint64_t, CHashKeyGUID> g_itemTextDBCache('WITX', "itemtextcache.wdb", CMSG_ITEM_TEXT_QUERY, 0, false, true, 0);
 
-// STATIC: 0x00C5DCF0
 DBCache<WardenCachedModule, CWardenKey, CWardenKey> g_wardenCache('WRDN', "wowcache.wdb", 0, 0, true, true, 0);
 
-// STATIC: 0x00C5DD78
 DBCache<ArenaTeamCache, int32_t, HASHKEY_INT> g_arenaTeamCache('WATM', "arenateamcache.wdb", CMSG_ARENA_TEAM_QUERY, 0, false, false, 0);
 
-// STATIC: 0x00C5DE00
 DBCache<DanceCache, int32_t, HASHKEY_INT> g_danceCache('WDAN', "dancecache.wdb", CMSG_DANCE_QUERY, 0, false, false, 0);
 
-// VERIFY: 404fe8cb auto
-// OFFSET: 0x00635060
 static void LoadDBCaches() {
     g_creatureDBCache.Load();
     g_gameObjectDBCache.Load();
@@ -89,48 +72,36 @@ static void LoadDBCaches() {
     g_danceCache.Load();
 }
 
-// VERIFY: aae02c55 auto
-// OFFSET: 0x00635190
 static int32_t ReceiveCreature(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     g_creatureDBCache.AddItems(msg, true);
 
     return 1;
 }
 
-// VERIFY: 6b3f4f7f auto
-// OFFSET: 0x006351B0
 static int32_t ReceiveGameObject(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     g_gameObjectDBCache.AddItems(msg, true);
 
     return 1;
 }
 
-// VERIFY: ba1d0f7e auto
-// OFFSET: 0x006351D0
 static int32_t ReceiveItemName(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     g_itemNameDBCache.AddItems(msg, true);
 
     return 1;
 }
 
-// VERIFY: 1cb3f926 auto
-// OFFSET: 0x006351F0
 static int32_t ReceiveMultipleItems(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     g_itemDBCache.AddItems(msg, false);
 
     return 1;
 }
 
-// VERIFY: 97876dbd auto
-// OFFSET: 0x00635210
 static int32_t ReceiveNPCText(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     g_npcTextDBCache.AddItems(msg, true);
 
     return 1;
 }
 
-// VERIFY: 798f40eb auto
-// OFFSET: 0x00635230
 static int32_t ReceiveQuest(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     QuestCache quest;
     quest.Unpack(msg);
@@ -144,16 +115,12 @@ static int32_t ReceiveQuest(void* param, NETMESSAGE msgId, uint32_t time, CDataS
     return 1;
 }
 
-// VERIFY: 5a0cf716 auto
-// OFFSET: 0x006352A0
 static int32_t ReceivePageText(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     g_pageTextCache.AddItems(msg, true);
 
     return 1;
 }
 
-// VERIFY: 13092814 manual
-// OFFSET: 0x006352C0
 static int32_t ReceivePetName(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     PetNameCache petName;
     msg->Get(petName.m_petNumber);
@@ -180,8 +147,6 @@ static int32_t ReceivePetName(void* param, NETMESSAGE msgId, uint32_t time, CDat
     return 1;
 }
 
-// VERIFY: 5064d6d6 auto
-// OFFSET: 0x00635390
 static int32_t ReceivePetition(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGPetition petition;
     petition.Unpack(msg);
@@ -195,8 +160,6 @@ static int32_t ReceivePetition(void* param, NETMESSAGE msgId, uint32_t time, CDa
     return 1;
 }
 
-// VERIFY: b919f464 auto
-// OFFSET: 0x00635400
 static int32_t ReceiveInvalidatePlayer(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
@@ -211,8 +174,6 @@ static int32_t ReceiveInvalidatePlayer(void* param, NETMESSAGE msgId, uint32_t t
     return 1;
 }
 
-// VERIFY: 79eadcd8 auto
-// OFFSET: 0x00635480
 static int32_t ReceiveArenaTeam(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     ArenaTeamCache arenaTeam;
     arenaTeam.Unpack(msg);
@@ -226,16 +187,12 @@ static int32_t ReceiveArenaTeam(void* param, NETMESSAGE msgId, uint32_t time, CD
     return 1;
 }
 
-// VERIFY: 00011d21 auto
-// OFFSET: 0x006354D0
 static int32_t ReceiveSingleItem(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     g_itemDBCache.AddItems(msg, true);
 
     return 1;
 }
 
-// VERIFY: 2b1fc0ca auto
-// OFFSET: 0x006354F0
 static int32_t ReceiveInvalidateDance(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t danceID;
     msg->Get(danceID);
@@ -244,8 +201,6 @@ static int32_t ReceiveInvalidateDance(void* param, NETMESSAGE msgId, uint32_t ti
     return 1;
 }
 
-// VERIFY: aed6f77d auto
-// OFFSET: 0x00635710
 void SetClientCacheVersion(uint32_t version) {
     g_creatureDBCache.VerifyAndUpdateVersion(version);
     g_creatureDBCache.VerifyAndUpdateVersion(version);
@@ -265,8 +220,6 @@ void SetClientCacheVersion(uint32_t version) {
     g_danceCache.VerifyAndUpdateVersion(version);
 }
 
-// VERIFY: 33bf72e2 manual
-// OFFSET: 0x006357D0
 static int32_t ReceiveName(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     NameCache name;
     SmartGUID guid;
@@ -334,8 +287,6 @@ static int32_t ReceiveName(void* param, NETMESSAGE msgId, uint32_t time, CDataSt
     return 1;
 }
 
-// VERIFY: 79263b94 auto
-// OFFSET: 0x006359E0
 static int32_t ReceiveGuildInfo(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     GuildStats_C guild;
     guild.Unpack(msg);
@@ -349,8 +300,6 @@ static int32_t ReceiveGuildInfo(void* param, NETMESSAGE msgId, uint32_t time, CD
     return 1;
 }
 
-// VERIFY: 205d9c3c auto
-// OFFSET: 0x00635A40
 static int32_t ReceiveItemText(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     ItemTextCache_C itemText;
 
@@ -367,8 +316,6 @@ static int32_t ReceiveItemText(void* param, NETMESSAGE msgId, uint32_t time, CDa
     return 1;
 }
 
-// VERIFY: 8d62794a manual
-// OFFSET: 0x00635AB0
 static int32_t ReceiveDance(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     DanceCache dance;
     dance.Unpack(msg);
@@ -382,14 +329,10 @@ static int32_t ReceiveDance(void* param, NETMESSAGE msgId, uint32_t time, CDataS
     return 1;
 }
 
-// VERIFY: b8ba4c49 auto
-// OFFSET: 0x00635520
 void DBCache_Initialize() {
     LoadDBCaches();
 }
 
-// VERIFY: e22c2ee3 manual
-// OFFSET: 0x00635540
 void DBCache_Destroy() {
     g_creatureDBCache.Destroy();
     g_gameObjectDBCache.Destroy();
@@ -408,8 +351,6 @@ void DBCache_Destroy() {
     g_danceCache.Destroy();
 }
 
-// VERIFY: 10083554 auto
-// OFFSET: 0x006355E0
 void DBCache_ClearHandlers() {
     ClientServices::ClearMessageHandler(SMSG_QUERY_CREATURE_RESPONSE);
     ClientServices::ClearMessageHandler(SMSG_QUERY_GAME_OBJECT_RESPONSE);
@@ -431,8 +372,6 @@ void DBCache_ClearHandlers() {
     ClientServices::ClearMessageHandler(SMSG_DANCE_QUERY_RESPONSE);
 }
 
-// VERIFY: 00e71ce2 auto
-// OFFSET: 0x00635B40
 void DBCache_RegisterHandlers() {
     ClientServices::SetMessageHandler(SMSG_QUERY_CREATURE_RESPONSE, ReceiveCreature, nullptr);
     ClientServices::SetMessageHandler(SMSG_QUERY_GAME_OBJECT_RESPONSE, ReceiveGameObject, nullptr);
@@ -454,8 +393,6 @@ void DBCache_RegisterHandlers() {
     ClientServices::SetMessageHandler(SMSG_DANCE_QUERY_RESPONSE, ReceiveDance, nullptr);
 }
 
-// VERIFY: 4b275620 auto
-// OFFSET: 0x00635C70
 void DBCache_ClearTemporaryCaches() {
     if (!g_creatureDBCache.IsEnabled()) {
         g_creatureDBCache.Clear();
@@ -518,15 +455,11 @@ void DBCache_ClearTemporaryCaches() {
     }
 }
 
-// VERIFY: db411930 manual
-// OFFSET: 0x0066FFE0
 template <>
 DBCache<NameCache, uint64_t, CHashKeyGUID>::REVERSEENTRY* DBCache<NameCache, uint64_t, CHashKeyGUID>::FindReverseEntry(const char* name) {
     return this->m_reverse.Ptr(name);
 }
 
-// VERIFY: 4c9eb627 auto
-// OFFSET: 0x006701F0
 template <>
 NameCache* DBCache<NameCache, uint64_t, CHashKeyGUID>::GetRecordByName(const char* name) {
     STORM_ASSERT(this->m_created);
@@ -534,14 +467,11 @@ NameCache* DBCache<NameCache, uint64_t, CHashKeyGUID>::GetRecordByName(const cha
     return entry ? entry->m_record : nullptr;
 }
 
-// INLINED
 template <>
 DBCache<PetNameCache, int32_t, HASHKEY_INT>::REVERSEENTRY* DBCache<PetNameCache, int32_t, HASHKEY_INT>::FindReverseEntry(const char* name) {
     return this->m_reverse.Ptr(name);
 }
 
-// VERIFY: cb2e9c40 auto
-// OFFSET: 0x006701F0
 template <>
 PetNameCache* DBCache<PetNameCache, int32_t, HASHKEY_INT>::GetRecordByName(const char* name) {
     STORM_ASSERT(this->m_created);
@@ -549,8 +479,6 @@ PetNameCache* DBCache<PetNameCache, int32_t, HASHKEY_INT>::GetRecordByName(const
     return entry ? entry->m_record : nullptr;
 }
 
-// VERIFY: fd608d3a manual
-// OFFSET: 0x00678F20
 template <>
 void DBCache<NameCache, uint64_t, CHashKeyGUID>::RemoveReverseEntry(const char* name) {
     REVERSEENTRY* entry = this->FindReverseEntry(name);
@@ -563,8 +491,6 @@ void DBCache<NameCache, uint64_t, CHashKeyGUID>::RemoveReverseEntry(const char* 
     this->m_reverse.Delete(entry);
 }
 
-// VERIFY: a4de3f42 auto
-// OFFSET: 0x00680C20
 template <>
 void DBCache<NameCache, uint64_t, CHashKeyGUID>::ItemAdded(NameCache* item) {
     if (this->FindReverseEntry(item->m_name)) {
@@ -575,8 +501,6 @@ void DBCache<NameCache, uint64_t, CHashKeyGUID>::ItemAdded(NameCache* item) {
     entry->m_record = item;
 }
 
-// VERIFY: 499cc0d7 auto
-// OFFSET: 0x0067A430
 template <>
 void DBCache<NameCache, uint64_t, CHashKeyGUID>::Invalidate(uint64_t key) {
     DBCACHEHASH* hash = this->m_entries.Ptr(DBCacheHashKey(key), key);
@@ -595,8 +519,6 @@ void DBCache<NameCache, uint64_t, CHashKeyGUID>::Invalidate(uint64_t key) {
     }
 }
 
-// VERIFY: dcddca51 auto
-// OFFSET: 0x00680C60
 template <>
 void DBCache<NameCache, uint64_t, CHashKeyGUID>::AddItem(NameCache* item, uint64_t key) {
     DBCACHEHASH* hash = this->m_entries.Ptr(DBCacheHashKey(key), key);
@@ -626,8 +548,6 @@ void DBCache<NameCache, uint64_t, CHashKeyGUID>::AddItem(NameCache* item, uint64
     }
 }
 
-// VERIFY: b863bbfc auto
-// OFFSET: 0x00635100
 void DBCache_Idle() {
     g_creatureDBCache.Idle();
     g_gameObjectDBCache.Idle();
@@ -645,8 +565,6 @@ void DBCache_Idle() {
     g_arenaTeamCache.Idle();
 }
 
-// VERIFY: 2a9b337b auto
-// OFFSET: 0x00635680
 void DBCache_ClearPending() {
     g_creatureDBCache.ClearPending();
     g_gameObjectDBCache.ClearPending();

@@ -10,9 +10,9 @@ struct lua_State;
 class CGPetition;
 
 struct PetitionSignerInfo {
-    /* 0000 */ WOWGUID guid;
-    /* 0008 */ uint32_t unused_0008;
-    /* 000C */ uint32_t unused_000C;
+    WOWGUID guid;
+    uint32_t unused_0008;
+    uint32_t unused_000C;
 };
 
 class CGPetitionInfo {

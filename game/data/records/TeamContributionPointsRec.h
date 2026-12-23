@@ -9,8 +9,8 @@ class SFileImpl;
 
 class TeamContributionPointsRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ float m_data;
+    int32_t m_id;
+    float m_data;
 
     TeamContributionPointsRec();
     ~TeamContributionPointsRec();

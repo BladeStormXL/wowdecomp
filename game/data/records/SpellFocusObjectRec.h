@@ -9,8 +9,8 @@ class SFileImpl;
 
 class SpellFocusObjectRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ const char* m_name_lang;
+    int32_t m_ID;
+    const char* m_name_lang;
 
     SpellFocusObjectRec();
     ~SpellFocusObjectRec();

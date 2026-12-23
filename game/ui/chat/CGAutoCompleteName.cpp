@@ -11,20 +11,14 @@
 #include "engine/ui/script/FrameScript.h"
 #include "engine/ui/script/FrameScript_Object.h"
 
-// STATIC: 0x00ACEB70
 TSList<AUTOCOMPLETE_NAMENODE, TSGetLink<AUTOCOMPLETE_NAMENODE>> CGAutoCompleteName::m_list;
 
-// STATIC: 0x00BEB994
 bool CGAutoCompleteName::s_resortNamesOnRecency;
 
-// STATIC: 0x00BEB995
 bool CGAutoCompleteName::s_whenEditingFromCenter;
 
-// STATIC: 0x00BEB996
 bool CGAutoCompleteName::s_useContext;
 
-// VERIFY: be0e83f7 manual
-// OFFSET: 0x0057B130
 static void SortNameNode(AUTOCOMPLETE_NAMENODE* node) {
     for (AUTOCOMPLETE_NAMENODE* current = CGAutoCompleteName::m_list.Head(); !CGAutoCompleteName::m_list.IsEnd(current); current = current->RawNext()) {
         if (CGAutoCompleteName::s_resortNamesOnRecency) {
@@ -50,8 +44,6 @@ static void SortNameNode(AUTOCOMPLETE_NAMENODE* node) {
     CGAutoCompleteName::m_list.LinkToTail(node);
 }
 
-// VERIFY: 22923be0 manual
-// OFFSET: 0x0057B250
 int32_t CGAutoCompleteName::GetMatchingResults(lua_State* L, const char* text, uint32_t include, uint32_t exclude, int32_t numReturns, int32_t cursor, bool allowFullMatch) {
     int32_t count = 0;
 
@@ -70,8 +62,6 @@ int32_t CGAutoCompleteName::GetMatchingResults(lua_State* L, const char* text, u
     return count;
 }
 
-// VERIFY: dd3503e3 manual
-// OFFSET: 0x0057B2C0
 int32_t CGAutoCompleteName::GetPresenceID(const char* name, uint32_t* presenceId) {
     for (AUTOCOMPLETE_NAMENODE* node = CGAutoCompleteName::m_list.Head(); node; node = CGAutoCompleteName::m_list.Next(node)) {
         if (node->m_presenceId && !SStrCmpUTF8I(name, node->m_name, STORM_MAX_STR)) {
@@ -83,8 +73,6 @@ int32_t CGAutoCompleteName::GetPresenceID(const char* name, uint32_t* presenceId
     return 0;
 }
 
-// VERIFY: 70f6d109 manual
-// OFFSET: 0x0057B330
 void CGAutoCompleteName::ResortAll() {
     for (AUTOCOMPLETE_NAMENODE* node = CGAutoCompleteName::m_list.Head(); !CGAutoCompleteName::m_list.IsEnd(node); ) {
         AUTOCOMPLETE_NAMENODE* next = node->RawNext();
@@ -93,8 +81,6 @@ void CGAutoCompleteName::ResortAll() {
     }
 }
 
-// VERIFY: 70e01eea manual
-// OFFSET: 0x0057ACA0
 int32_t CGAutoCompleteName::NodeMatchesParams(AUTOCOMPLETE_NAMENODE* node, const char* text, uint32_t include, uint32_t exclude, int32_t cursor, bool allowFullMatch) {
     if (CGAutoCompleteName::s_useContext && ((node->m_flags & exclude) || !(node->m_flags & include))) {
         return 0;
@@ -151,8 +137,6 @@ int32_t CGAutoCompleteName::NodeMatchesParams(AUTOCOMPLETE_NAMENODE* node, const
     return 1;
 }
 
-// VERIFY: cd399474 manual
-// OFFSET: 0x0057AE80
 static AUTOCOMPLETE_NAMENODE* FindNodeByGuid(const WOWGUID& guid) {
     for (AUTOCOMPLETE_NAMENODE* node = CGAutoCompleteName::m_list.Head(); node; node = CGAutoCompleteName::m_list.Next(node)) {
         if (!node->m_presenceId && node->m_guid == guid) {
@@ -163,8 +147,6 @@ static AUTOCOMPLETE_NAMENODE* FindNodeByGuid(const WOWGUID& guid) {
     return nullptr;
 }
 
-// VERIFY: 040c821a auto
-// OFFSET: 0x0057B630
 static int32_t ApplyNodeFlags(AUTOCOMPLETE_NAMENODE* node, uint32_t flags, int32_t touch, const char* name) {
     if (!node) {
         SErrDisplayAppFatalMessage("", "", 0);
@@ -184,8 +166,6 @@ static int32_t ApplyNodeFlags(AUTOCOMPLETE_NAMENODE* node, uint32_t flags, int32
     return 1;
 }
 
-// VERIFY: 4d5b0997 manual
-// OFFSET: 0x0057B6A0
 static AUTOCOMPLETE_NAMENODE* AllocNameNode(const WOWGUID& guid, uint32_t flags, uint32_t lastUsed, const char* name) {
     AUTOCOMPLETE_NAMENODE* node = new (SMemAlloc(sizeof(AUTOCOMPLETE_NAMENODE), typeid(AUTOCOMPLETE_NAMENODE).name(), -2, 0x8)) AUTOCOMPLETE_NAMENODE;
     node->m_presenceId = 0;
@@ -207,8 +187,6 @@ static AUTOCOMPLETE_NAMENODE* AllocNameNode(const WOWGUID& guid, uint32_t flags,
     return node;
 }
 
-// VERIFY: d91cc811 auto
-// OFFSET: 0x0057B7C0
 void CGAutoCompleteName::AddFlags(const WOWGUID& guid, uint32_t flags, int32_t add, const char* name) {
     if (guid == WOWGUID()) {
         return;
@@ -227,8 +205,6 @@ void CGAutoCompleteName::AddFlags(const WOWGUID& guid, uint32_t flags, int32_t a
     }
 }
 
-// VERIFY: 1e7342ce auto
-// OFFSET: 0x0057AF80
 int32_t CGAutoCompleteName::SetName(const WOWGUID& guid, const char* name, bool overwrite) {
     AUTOCOMPLETE_NAMENODE* node = FindNodeByGuid(guid);
 
@@ -244,8 +220,6 @@ int32_t CGAutoCompleteName::SetName(const WOWGUID& guid, const char* name, bool 
     return 1;
 }
 
-// VERIFY: 912690b2 auto
-// OFFSET: 0x0057B000
 int32_t CGAutoCompleteName::RemoveFlags(const WOWGUID& guid, uint32_t flags) {
     AUTOCOMPLETE_NAMENODE* node = FindNodeByGuid(guid);
 
@@ -260,8 +234,6 @@ int32_t CGAutoCompleteName::RemoveFlags(const WOWGUID& guid, uint32_t flags) {
     return 1;
 }
 
-// VERIFY: 3098f7ff manual
-// OFFSET: 0x0057B0D0
 int32_t CGAutoCompleteName::RemoveFlagsFromAllNodes(uint32_t flags) {
     for (AUTOCOMPLETE_NAMENODE* node = CGAutoCompleteName::m_list.Head(); !CGAutoCompleteName::m_list.IsEnd(node); ) {
         AUTOCOMPLETE_NAMENODE* next = node->RawNext();
@@ -277,8 +249,6 @@ int32_t CGAutoCompleteName::RemoveFlagsFromAllNodes(uint32_t flags) {
     return 1;
 }
 
-// VERIFY: 92a5fc59 manual
-// OFFSET: 0x0057AED0
 static AUTOCOMPLETE_NAMENODE* FindNodeByPresenceId(const uint32_t& presenceId) {
     for (AUTOCOMPLETE_NAMENODE* node = CGAutoCompleteName::m_list.Head(); node; node = CGAutoCompleteName::m_list.Next(node)) {
         if (node->m_presenceId && presenceId == node->m_guid.GetLow()) {
@@ -289,8 +259,6 @@ static AUTOCOMPLETE_NAMENODE* FindNodeByPresenceId(const uint32_t& presenceId) {
     return nullptr;
 }
 
-// VERIFY: 8f504a74 manual
-// OFFSET: 0x0057AF10
 AUTOCOMPLETE_NAMENODE* CGAutoCompleteName::FindNodeByName(const char* name, bool characters, bool battlenet) {
     for (AUTOCOMPLETE_NAMENODE* node = CGAutoCompleteName::m_list.Head(); node; node = CGAutoCompleteName::m_list.Next(node)) {
         if (SStrCmpUTF8I(name, node->m_name, STORM_MAX_STR)) {
@@ -309,8 +277,6 @@ AUTOCOMPLETE_NAMENODE* CGAutoCompleteName::FindNodeByName(const char* name, bool
     return nullptr;
 }
 
-// VERIFY: e746300b auto
-// OFFSET: 0x0057AFC0
 int32_t CGAutoCompleteName::SetName(const uint32_t& presenceId, const char* name, bool overwrite) {
     AUTOCOMPLETE_NAMENODE* node = FindNodeByPresenceId(presenceId);
 
@@ -326,8 +292,6 @@ int32_t CGAutoCompleteName::SetName(const uint32_t& presenceId, const char* name
     return 1;
 }
 
-// VERIFY: fcee10bc auto
-// OFFSET: 0x0057B040
 int32_t CGAutoCompleteName::RemoveFlags(const uint32_t& presenceId, uint32_t flags) {
     AUTOCOMPLETE_NAMENODE* node = FindNodeByPresenceId(presenceId);
 
@@ -342,8 +306,6 @@ int32_t CGAutoCompleteName::RemoveFlags(const uint32_t& presenceId, uint32_t fla
     return 1;
 }
 
-// VERIFY: a6f29eb9 auto
-// OFFSET: 0x0057B080
 int32_t CGAutoCompleteName::RemoveFlagsByName(const char* name, uint32_t flags, bool characters, bool battlenet) {
     AUTOCOMPLETE_NAMENODE* node = CGAutoCompleteName::FindNodeByName(name, characters, battlenet);
 
@@ -358,8 +320,6 @@ int32_t CGAutoCompleteName::RemoveFlagsByName(const char* name, uint32_t flags, 
     return 1;
 }
 
-// VERIFY: 511f942a auto
-// OFFSET: 0x0057B580
 static void AutoCompleteNameQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     WOWGUID none = WOWGUID();
     const char* name = reinterpret_cast<const char*>(g_nameDBCache.GetRecord(guid.m_guid, none, nullptr, nullptr, false));
@@ -375,8 +335,6 @@ static void AutoCompleteNameQueryCallback(int32_t id, const WOWGUID& guid, void*
     }
 }
 
-// VERIFY: a0c16f63 auto
-// OFFSET: 0x0057B5E0
 void CGAutoCompleteName::RefreshName(const WOWGUID& guid) {
     const char* name = reinterpret_cast<const char*>(g_nameDBCache.GetRecord(guid.m_guid, guid, AutoCompleteNameQueryCallback, nullptr, false));
 
@@ -391,8 +349,6 @@ void CGAutoCompleteName::RefreshName(const WOWGUID& guid) {
     }
 }
 
-// VERIFY: 2cdda694 manual
-// OFFSET: 0x0057B730
 AUTOCOMPLETE_NAMENODE* CGAutoCompleteName::AddPlayerToList(const uint32_t& presenceId, uint32_t flags, uint32_t lastUsed, const char* name) {
     AUTOCOMPLETE_NAMENODE* node = new (SMemAlloc(sizeof(AUTOCOMPLETE_NAMENODE), typeid(AUTOCOMPLETE_NAMENODE).name(), -2, 0x8)) AUTOCOMPLETE_NAMENODE;
     node->m_presenceId = 1;
@@ -414,8 +370,6 @@ AUTOCOMPLETE_NAMENODE* CGAutoCompleteName::AddPlayerToList(const uint32_t& prese
     return node;
 }
 
-// VERIFY: c8754f81 auto
-// OFFSET: 0x0057B840
 int32_t CGAutoCompleteName::AddFlags(const uint32_t& presenceId, uint32_t flags, int32_t add, const char* name) {
     if (!presenceId) {
         SErrDisplayAppFatalMessage("", "", 0);
@@ -430,8 +384,6 @@ int32_t CGAutoCompleteName::AddFlags(const uint32_t& presenceId, uint32_t flags,
     return CGAutoCompleteName::AddPlayerToList(presenceId, flags, add ? FrameTime::s_curTimeMs : 0, name) != nullptr;
 }
 
-// VERIFY: c189cafe auto
-// OFFSET: 0x0057B3A0
 static int32_t Script_GetAutoCompleteResults(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3) || !lua_isnumber(L, 4)) {
         luaL_error(L, "Usage: GetAutoCompleteResults(text, includeBitField, excludeBitField, numReturns[, cursorPosition[, allowFullMatch]])");
@@ -452,8 +404,6 @@ static int32_t Script_GetAutoCompleteResults(lua_State* L) {
     return CGAutoCompleteName::GetMatchingResults(L, text, include, exclude, numReturns, cursor, allowFullMatch);
 }
 
-// VERIFY: 6b80b8e7 auto
-// OFFSET: 0x0057B500
 static int32_t Script_GetAutoCompletePresenceID(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetAutoCompletePresenceID(\"name\")");
@@ -470,22 +420,17 @@ static int32_t Script_GetAutoCompletePresenceID(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00ACEB50
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetAutoCompleteResults", &Script_GetAutoCompleteResults },
     { "GetAutoCompletePresenceID", &Script_GetAutoCompletePresenceID },
 };
 
-// VERIFY: 9bd82136 auto
-// OFFSET: 0x0057ADB0
 void AutoCompleteRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 2eb82548 auto
-// OFFSET: 0x0057ADE0
 void AutoCompleteUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

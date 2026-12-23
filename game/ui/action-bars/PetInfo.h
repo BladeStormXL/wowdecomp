@@ -59,7 +59,7 @@ class PetAction {
         AUTOCAST_ALLOWED = 0x80000000,
     };
 
-    /* 0000 */ uint32_t m_action; // 0.5.3 name
+    uint32_t m_action; // 0.5.3 name
 
     void SetAutocast(bool enable);
     void SetSpell(uint32_t id);

@@ -9,9 +9,9 @@ class SFileImpl;
 
 class MailTemplateRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_subject;
-    /* 0008 */ const char* m_body;
+    int32_t m_id;
+    const char* m_subject;
+    const char* m_body;
 
     MailTemplateRec();
     ~MailTemplateRec();

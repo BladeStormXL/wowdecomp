@@ -9,12 +9,12 @@ class SFileImpl;
 
 class PowerDisplayRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_actualType;
-    /* 0008 */ const char* m_globalStringBaseTag;
-    /* 000C */ int8_t m_red;
-    /* 000D */ int8_t m_green;
-    /* 000E */ int8_t m_blue;
+    int32_t m_id;
+    int32_t m_actualType;
+    const char* m_globalStringBaseTag;
+    int8_t m_red;
+    int8_t m_green;
+    int8_t m_blue;
 
     PowerDisplayRec();
     ~PowerDisplayRec();

@@ -7,8 +7,6 @@
 #include "game/data/records/CharSectionsRec.h"
 #include "game/data/records/CharacterFacialHairStylesRec.h"
 
-// VERIFY: 764bd294 manual
-// OFFSET: 0x004F39A0
 bool ComponentFlagsMatch(CharSectionsRec::SECTION_FLAGS flags, COMPONENT_SELECTION selection) {
     switch (selection) {
         case COMPONENT_SELECTION_0:
@@ -37,8 +35,6 @@ bool ComponentFlagsMatch(CharSectionsRec::SECTION_FLAGS flags, COMPONENT_SELECTI
     }
 }
 
-// VERIFY: e1c0c168 manual
-// OFFSET: 0x004F3A40
 COMPONENT_SELECTION GetSelectionFromContext(COMPONENT_CONTEXT context, int32_t classID) {
     switch (context) {
         case COMPONENT_CONTEXT_1:
@@ -55,8 +51,6 @@ COMPONENT_SELECTION GetSelectionFromContext(COMPONENT_CONTEXT context, int32_t c
     }
 }
 
-// VERIFY: 8a1f047c manual
-// OFFSET: 0x004F3A90
 COMPONENT_CONTEXT GetContextFromSelection(COMPONENT_SELECTION selection) {
     switch (selection) {
         case COMPONENT_SELECTION_2:
@@ -75,8 +69,6 @@ COMPONENT_CONTEXT GetContextFromSelection(COMPONENT_SELECTION selection) {
     }
 }
 
-// VERIFY: 28ddfb49 manual
-// OFFSET: 0x004F3AE0
 int32_t ComponentGetNumVariations(const st_race* lookup, int32_t raceID, int32_t sexID, CHARTEXTUREVARIATIONS variation) {
     const CharVariationList& list = lookup[raceID * 2 + sexID].sections[variation];
 
@@ -87,8 +79,6 @@ int32_t ComponentGetNumVariations(const st_race* lookup, int32_t raceID, int32_t
     return list.variationCount;
 }
 
-// VERIFY: 725a4a25 auto
-// OFFSET: 0x004F3B10
 int32_t ComponentGetNumColors(const st_race* lookup, int32_t raceID, int32_t sexID, CHARTEXTUREVARIATIONS variation, int32_t variationIndex) {
     const CharVariationList& list = lookup[raceID * 2 + sexID].sections[variation];
 
@@ -99,8 +89,6 @@ int32_t ComponentGetNumColors(const st_race* lookup, int32_t raceID, int32_t sex
     return list.variationArray[variationIndex].colorCount;
 }
 
-// VERIFY: 387cd93c manual
-// OFFSET: 0x004F3B50
 bool ComponentValidateBase(const st_race* lookup, int32_t raceID, int32_t sexID, CHARTEXTUREVARIATIONS variation, int32_t variationIndex, int32_t colorIndex) {
     if (static_cast<uint32_t>(variation) >= CHARTEXTUREVARIATIONS_NUM || variationIndex < 0) {
         return false;
@@ -117,8 +105,6 @@ bool ComponentValidateBase(const st_race* lookup, int32_t raceID, int32_t sexID,
     return colorIndex < numColors && numColors;
 }
 
-// VERIFY: 04a6cba3 manual
-// OFFSET: 0x004F3BA0
 CharSectionsRec* ComponentGetSectionsRecord(const st_race* lookup, int32_t raceID, int32_t sexID, COMPONENT_VARIATIONS section, int32_t variationIndex, int32_t colorIndex, bool* found) {
     STORM_ASSERT(section >= 0 && section < NUM_COMPONENT_VARIATIONS);
 
@@ -145,8 +131,6 @@ CharSectionsRec* ComponentGetSectionsRecord(const st_race* lookup, int32_t raceI
     return nullptr;
 }
 
-// VERIFY: e6e73c05 manual
-// OFFSET: 0x004F3C10
 bool ComponentValidateSkin(const st_race* lookup, int32_t raceID, int32_t sexID, int32_t classID, int32_t colorIndex, COMPONENT_CONTEXT context) {
     const CharVariationList& list = lookup[raceID * 2 + sexID].sections[CHARTEXTUREVAR_SKIN];
 
@@ -163,8 +147,6 @@ bool ComponentValidateSkin(const st_race* lookup, int32_t raceID, int32_t sexID,
     return ComponentFlagsMatch(colors.color[colorIndex]->m_flags, GetSelectionFromContext(context, classID));
 }
 
-// VERIFY: 4e4d2364 manual
-// OFFSET: 0x004F3C70
 bool ComponentValidateHair(const st_race* lookup, int32_t raceID, int32_t sexID, int32_t classID, int32_t colorIndex, int32_t variationIndex, COMPONENT_CONTEXT context) {
     if (variationIndex < 0) {
         return false;
@@ -185,8 +167,6 @@ bool ComponentValidateHair(const st_race* lookup, int32_t raceID, int32_t sexID,
     return ComponentFlagsMatch(colors.color[colorIndex]->m_flags, GetSelectionFromContext(context, classID));
 }
 
-// VERIFY: e3e5bf4a manual
-// OFFSET: 0x004F3CE0
 bool ComponentValidateFace(const st_race* lookup, int32_t raceID, int32_t sexID, int32_t classID, int32_t colorIndex, int32_t variationIndex, COMPONENT_CONTEXT context) {
     if (variationIndex < 0) {
         return false;
@@ -207,8 +187,6 @@ bool ComponentValidateFace(const st_race* lookup, int32_t raceID, int32_t sexID,
     return ComponentFlagsMatch(colors.color[colorIndex]->m_flags, GetSelectionFromContext(context, classID));
 }
 
-// VERIFY: 9668fbd0 auto
-// OFFSET: 0x004F3D50
 bool ComponentValidateFacialFeature(const st_race* lookup, const uint32_t* facialFeatures, int32_t raceID, int32_t sexID, int32_t classID, int32_t colorIndex, int32_t variationIndex, COMPONENT_CONTEXT context) {
     if (variationIndex < 0) {
         return false;
@@ -241,8 +219,6 @@ bool ComponentValidateFacialFeature(const st_race* lookup, const uint32_t* facia
 
 static constexpr int32_t UNITSEX_NUM_SEXES = 2;
 
-// VERIFY: 432f1f55 manual
-// OFFSET: 0x004F3DD0
 int32_t BuildComponentArray(uint32_t count, st_race** lookupOut) {
     if (!lookupOut) {
         return 0;
@@ -252,7 +228,7 @@ int32_t BuildComponentArray(uint32_t count, st_race** lookupOut) {
 
     int32_t variationIndex = 0;
     CharSectionsRec* first = g_charSectionsDB.GetRecordByIndex(0);
-    STORM_ASSERT(first); // 12213: "rec"
+    STORM_ASSERT(first);
     int32_t raceID = first->m_raceID;
     int32_t sexID = first->m_sexID;
     COMPONENT_VARIATIONS sectionIndex = first->m_baseSection;
@@ -372,8 +348,6 @@ int32_t BuildComponentArray(uint32_t count, st_race** lookupOut) {
     return 1;
 }
 
-// VERIFY: 4f2a06af manual
-// OFFSET: 0x004F41B0
 int32_t CountFacialFeatures(uint32_t count, uint32_t** facialFeatures) {
     uint32_t* counts = static_cast<uint32_t*>(SMemAlloc(sizeof(uint32_t) * count, __FILE__, __LINE__, SMEM_FLAG_ZEROMEMORY));
 

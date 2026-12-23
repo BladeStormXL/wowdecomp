@@ -32,11 +32,11 @@ constexpr int32_t NUM_LOCK_KEYS = 8;
 
 class LockRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ LOCK_KEY_TYPE m_type [NUM_LOCK_KEYS];
-    /* 0024 */ int32_t m_Index [NUM_LOCK_KEYS];
-    /* 0044 */ int32_t m_Skill [NUM_LOCK_KEYS];
-    /* 0064 */ LOCK_ACTION m_Action [NUM_LOCK_KEYS];
+    int32_t m_ID;
+    LOCK_KEY_TYPE m_type [NUM_LOCK_KEYS];
+    int32_t m_Index [NUM_LOCK_KEYS];
+    int32_t m_Skill [NUM_LOCK_KEYS];
+    LOCK_ACTION m_Action [NUM_LOCK_KEYS];
 
     LockRec();
     ~LockRec();

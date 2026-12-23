@@ -7,14 +7,10 @@ CreatureSoundDataRec::CreatureSoundDataRec() {
 CreatureSoundDataRec::~CreatureSoundDataRec() {
 }
 
-// VERIFY: 762752b4 auto
-// OFFSET: 0x008ADBB0
 const char* CreatureSoundDataRec::GetFilename() {
     return "DBFilesClient\\CreatureSoundData.dbc";
 }
 
-// VERIFY: cce59143 auto
-// OFFSET: 0x008ADBC0
 bool CreatureSoundDataRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_ID)
         | !SFileReadTyped(file, &this->m_soundExertionID)

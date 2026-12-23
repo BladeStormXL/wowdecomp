@@ -10,11 +10,11 @@ typedef uint32_t INSTANCEID;
 template <class T, int slotCount>
 class TInstanceIdTable {
     public:
-    /* 0000 */ SCritSect m_idCritsect;
-    /* 0028 */ INSTANCEID m_id;
-    /* 002C */ int32_t m_idWrapped;
-    /* 0030 */ CSRWLock m_idLock[slotCount];
-    /* 00F0 */ TSList<T, TSGetLink<T> > m_idList[slotCount];
+    SCritSect m_idCritsect;
+    INSTANCEID m_id;
+    int32_t m_idWrapped;
+    CSRWLock m_idLock[slotCount];
+    TSList<T, TSGetLink<T> > m_idList[slotCount];
 
     TInstanceIdTable();
     ~TInstanceIdTable();
@@ -26,20 +26,14 @@ class TInstanceIdTable {
     INSTANCEID NextId();
 };
 
-// VERIFY: 1a8956cc manual
-// OFFSET: 0x0047D840
 template <class T, int slotCount>
 TInstanceIdTable<T, slotCount>::TInstanceIdTable() {
 }
 
-// VERIFY: de41af07 manual
-// OFFSET: 0x0047D7B0
 template <class T, int slotCount>
 TInstanceIdTable<T, slotCount>::~TInstanceIdTable() {
 }
 
-// VERIFY: 21cebef7 manual
-// OFFSET: 0x0047E3D0
 template <class T, int slotCount>
 INSTANCEID TInstanceIdTable<T, slotCount>::Insert(T* instance) {
     if (instance->m_id) {
@@ -63,8 +57,6 @@ INSTANCEID TInstanceIdTable<T, slotCount>::Insert(T* instance) {
     return id;
 }
 
-// VERIFY: 7b64f0e7 manual
-// OFFSET: 0x0047D0E0
 template <class T, int slotCount>
 T* TInstanceIdTable<T, slotCount>::Ptr(INSTANCEID id, int32_t lockMode, int32_t* findMask, int32_t unused1, int32_t unused2) {
     if (id) {
@@ -87,13 +79,11 @@ T* TInstanceIdTable<T, slotCount>::Ptr(INSTANCEID id, int32_t lockMode, int32_t*
     return nullptr;
 }
 
-// INLINED
 template <class T, int slotCount>
 void TInstanceIdTable<T, slotCount>::Unlock(uint32_t slot, int32_t lockMode) {
     this->m_idLock[slot].Leave(lockMode);
 }
 
-// INLINED
 template <class T, int slotCount>
 INSTANCEID TInstanceIdTable<T, slotCount>::NextId() {
     INSTANCEID id;

@@ -9,61 +9,52 @@
 #define MS_VC_EXCEPTION 0x406D1388
 
 struct THREADNAME_INFO {
-    /* 0000 */ DWORD dwType;
-    /* 0004 */ LPCSTR szName;
-    /* 0008 */ DWORD dwThreadID;
-    /* 000C */ DWORD dwFlags;
+    DWORD dwType;
+    LPCSTR szName;
+    DWORD dwThreadID;
+    DWORD dwFlags;
 };
 
 struct PROCESSCOMPLETION {
-    /* 0000 */ void (*callback)(void*);
-    /* 0004 */ void* data;
-    /* 0008 */ HANDLE process;
+    void (*callback)(void*);
+    void* data;
+    HANDLE process;
 };
 
 struct THREADLAUNCH {
-    /* 0000 */ uint32_t (STORMAPI* threadProc)(void*);
-    /* 0004 */ void* param;
-    /* 0008 */ HANDLE threadH;
+    uint32_t (STORMAPI* threadProc)(void*);
+    void* param;
+    HANDLE threadH;
 };
 
 namespace S_Thread {
-    // STATIC: 0x00CAC7B0
     SThreadTrack s_threads[s_maxthreads];
 
-    // STATIC: 0x00CAD7B0
     int32_t s_numthreads;
 
-    // STATIC: 0x00CAD7B4
     CInitCritSect s_threadCrit;
 }
 
-// OFFSET: 0x0076FDB0
 uint32_t STORMAPI SGetCurrentThreadId() {
     return GetCurrentThreadId();
 }
 
-// OFFSET: 0x0076FDC0
 uint32_t STORMAPI SGetCurrentProcessId() {
     return GetCurrentProcessId();
 }
 
-// OFFSET: 0x0076FDD0
 int32_t STORMAPI SGetCurrentThreadPriority() {
     return GetThreadPriority(GetCurrentThread());
 }
 
-// OFFSET: 0x0076FDE0
 int32_t STORMAPI SSetCurrentThreadPriority(int32_t priority) {
     return SetThreadPriority(GetCurrentThread(), priority);
 }
 
-// OFFSET: 0x0076FE00
 int32_t STORMAPI SSetCurrentProcessAffinityMask(size_t mask) {
     return SetProcessAffinityMask(GetCurrentProcess(), mask);
 }
 
-// OFFSET: 0x0076FE20
 static void SetThreadName(uint32_t threadId, const char* threadName) {
     THREADNAME_INFO info;
     info.dwType = 0x1000;
@@ -77,7 +68,6 @@ static void SetThreadName(uint32_t threadId, const char* threadName) {
     }
 }
 
-// OFFSET: 0x0076FEA0
 int32_t CInitCritSect::Enter() {
     int32_t result = 0;
 
@@ -98,12 +88,10 @@ int32_t CInitCritSect::Enter() {
     return result;
 }
 
-// INLINED
 void CInitCritSect::Leave() {
     this->m_critsect->Leave();
 }
 
-// OFFSET: 0x0076FEF0
 static uint32_t STORMAPI ProcessCompletionCallbackThread(void* vdata) {
     PROCESSCOMPLETION* completion = static_cast<PROCESSCOMPLETION*>(vdata);
     WaitForSingleObject(completion->process, INFINITE);
@@ -112,7 +100,6 @@ static uint32_t STORMAPI ProcessCompletionCallbackThread(void* vdata) {
     return 0;
 }
 
-// OFFSET: 0x0076FF30
 uint32_t STORMAPI S_Thread::s_SLaunchThread(void* threadParam) {
     s_threadCrit.Enter();
 
@@ -153,7 +140,6 @@ uint32_t STORMAPI S_Thread::s_SLaunchThread(void* threadParam) {
     return threadVal;
 }
 
-// OFFSET: 0x007700A0
 HANDLE SCreateThread(uint32_t dwStackSize, uint32_t (STORMAPI* lpStartAddress)(void*), void* lpParameter, uint32_t dwCreationFlags, uint32_t* lpThreadId, char* threadName) {
     if (!threadName) {
         threadName = const_cast<char*>("");
@@ -182,7 +168,7 @@ HANDLE SCreateThread(uint32_t dwStackSize, uint32_t (STORMAPI* lpStartAddress)(v
     HANDLE hThread = CreateThread(nullptr, dwStackSize, reinterpret_cast<LPTHREAD_START_ROUTINE>(S_Thread::s_SLaunchThread), launch, dwCreationFlags, reinterpret_cast<LPDWORD>(lpThreadId));
     launch->threadH = hThread;
 
-    STORM_ASSERT(S_Thread::s_numthreads < S_Thread::s_maxthreads); // 3.0: "s_numthreads < s_maxthreads"
+    STORM_ASSERT(S_Thread::s_numthreads < S_Thread::s_maxthreads);
     S_Thread::SThreadTrack* track = &S_Thread::s_threads[S_Thread::s_numthreads];
     track->threadId = *lpThreadId;
     track->threadH = launch->threadH;
@@ -199,7 +185,6 @@ HANDLE SCreateThread(uint32_t dwStackSize, uint32_t (STORMAPI* lpStartAddress)(v
     return hThread;
 }
 
-// OFFSET: 0x007701C0
 int32_t STORMAPI SGetThreadName(uint32_t threadId, char* buffer, int32_t bufferchars) {
     bool found = false;
 
@@ -228,12 +213,10 @@ int32_t STORMAPI SGetThreadName(uint32_t threadId, char* buffer, int32_t bufferc
     return found;
 }
 
-// OFFSET: 0x00770260
 HANDLE STORMAPI SCreateThread(uint32_t (STORMAPI* lpStartAddress)(void*), void* lpParameter, uint32_t* lpThreadId, void* linuxData, char* threadName, uint32_t stackSize) {
     return SCreateThread(stackSize, lpStartAddress, lpParameter, 0, lpThreadId, threadName);
 }
 
-// OFFSET: 0x00770290
 int32_t STORMAPI SCreateProcess(const char* appName, char* commandLine, void (*callbackWhenProcessCompletes)(void*), void* callbackData) {
     STARTUPINFOW startInfo;
     memset(&startInfo, 0, sizeof(startInfo));

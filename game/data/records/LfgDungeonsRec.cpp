@@ -8,14 +8,10 @@ LfgDungeonsRec::LfgDungeonsRec() {
 LfgDungeonsRec::~LfgDungeonsRec() {
 }
 
-// VERIFY: a5db0432 auto
-// OFFSET: 0x008B1FE0
 const char* LfgDungeonsRec::GetFilename() {
     return "DBFilesClient\\LfgDungeons.dbc";
 }
 
-// VERIFY: 0317313f auto
-// OFFSET: 0x008B1FF0
 bool LfgDungeonsRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

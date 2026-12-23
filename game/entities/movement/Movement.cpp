@@ -47,17 +47,12 @@ static const float MAX_SHORT_RANGE_TELEPORT_SQUARED = 22500.0f;
 
 static const int32_t HEARTBEAT_INTERVAL_MS = 500;
 
-// STATIC: 0x00ADA370
 TSList<CPlayerMoveEvent, TSGetExplicitLink<CPlayerMoveEvent> > CPlayerMoveQueue::s_freeList;
 
-// STATIC: 0x00C9ECC4
 static CVar* s_cvSplineOpt;
 
-// STATIC: 0x00C9ECC8
 static int32_t s_flushingQueue;
 
-// VERIFY: 9482b603 manual
-// OFFSET: 0x006EBC70
 CPlayerMoveEvent* CPlayerMoveQueue::AllocEvent(uint32_t eventTime, MoveEventId eventId) {
     CPlayerMoveEvent* event = s_freeList.Head();
 
@@ -75,8 +70,6 @@ CPlayerMoveEvent* CPlayerMoveQueue::AllocEvent(uint32_t eventTime, MoveEventId e
     return event;
 }
 
-// VERIFY: 08a36d29 manual
-// OFFSET: 0x006EC090
 void CPlayerMoveQueue::Enqueue(CPlayerMoveEvent* event) {
     for (CPlayerMoveEvent* node = this->Head(); node; node = node->link.Next()) {
         if ((int32_t)(event->eventTime - node->eventTime) < 0) {
@@ -88,8 +81,6 @@ void CPlayerMoveQueue::Enqueue(CPlayerMoveEvent* event) {
     this->LinkToTail(event);
 }
 
-// VERIFY: 9b07340c manual
-// OFFSET: 0x006EC1F0
 void CPlayerMoveQueue::FreeAll() {
     if (MovementGetGlobals()) {
         s_freeList.Combine(this, 2, nullptr);
@@ -98,7 +89,6 @@ void CPlayerMoveQueue::FreeAll() {
     }
 }
 
-// INLINED
 CMovementGlobals::CMovementGlobals() {
     this->movementLog = nullptr;
     this->fallingLog = nullptr;
@@ -113,10 +103,8 @@ CMovementGlobals::CMovementGlobals() {
 #endif
 }
 
-// VERIFY: 67bd1f8c manual
-// OFFSET: 0x006EC2C0
 void MovementInitialize(const char* logFile) {
-    STORM_ASSERT(MovementGetGlobals() == nullptr); // 12213: "((CMovementGlobals *)MovementGetGlobals()) == __null"
+    STORM_ASSERT(MovementGetGlobals() == nullptr);
 
     MovementSetGlobals(new (SMemAlloc(sizeof(CMovementGlobals), __FILE__, __LINE__, 0)) CMovementGlobals());
 
@@ -133,8 +121,6 @@ void MovementInitialize(const char* logFile) {
     s_cvSplineOpt = CVar::Register("SplineOpt", "toggles use of spline coll optimization", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, 0, false, nullptr, false);
 }
 
-// VERIFY: 3179da62 manual
-// OFFSET: 0x006F0C30
 void MovementDestroy() {
     CMovementGlobals* globals = MovementGetGlobals();
 
@@ -148,8 +134,6 @@ void MovementDestroy() {
     CPlayerMoveQueue::s_freeList.Clear();
 }
 
-// VERIFY: ee0cfb58 manual
-// OFFSET: 0x006EB4E0
 void CPlayerMoveQueue::FreeAllExceptTimeSync() {
     CPlayerMoveEvent* event = this->Head();
 
@@ -165,8 +149,6 @@ void CPlayerMoveQueue::FreeAllExceptTimeSync() {
     }
 }
 
-// VERIFY: e65bbdf5 manual
-// OFFSET: 0x006EAC00
 BOOL CPlayerMoveQueue::HasEventBetween(MoveEventId first, MoveEventId last) {
     for (CPlayerMoveEvent* event = this->Head(); event; event = event->link.Next()) {
         if (event->eventId >= first && event->eventId <= last) {
@@ -177,8 +159,6 @@ BOOL CPlayerMoveQueue::HasEventBetween(MoveEventId first, MoveEventId last) {
     return 0;
 }
 
-// VERIFY: 7f5da03e auto
-// OFFSET: 0x006EB590
 void CPlayerMoveQueue::UnlinkEventById(MoveEventId eventId) {
     for (CPlayerMoveEvent* event = this->Head(); event; event = event->link.Next()) {
         if (event->eventId == eventId) {
@@ -189,8 +169,6 @@ void CPlayerMoveQueue::UnlinkEventById(MoveEventId eventId) {
     }
 }
 
-// VERIFY: 6a25e158 auto
-// OFFSET: 0x006E9290
 void CMovement_C::WrapFacingToRange(float& facing, float min, float max) {
     while (min > facing) {
         facing = facing + TWO_PI;
@@ -215,8 +193,6 @@ void CMovement_C::WrapFacingToRange(float& facing, float min, float max) {
     }
 }
 
-// VERIFY: 29f6438b auto
-// OFFSET: 0x006E97D0
 int32_t CMovement_C::AddTimeSkewSample(uint32_t localTime, uint32_t serverTime) {
     int32_t skew = serverTime + this->m_timeSkew - localTime;
 
@@ -236,8 +212,6 @@ int32_t CMovement_C::AddTimeSkewSample(uint32_t localTime, uint32_t serverTime) 
     return skew;
 }
 
-// VERIFY: be7db241 manual
-// OFFSET: 0x006EC3B0
 void CMovement_C::FixupQueuedSetFacingEvents(float delta) {
     for (CPlayerMoveEvent* event = this->m_moveQueue.Head(); event; event = event->link.Next()) {
         if (event->eventId == PMOVE_SET_FACING || event->hasMoveStatus) {
@@ -246,8 +220,6 @@ void CMovement_C::FixupQueuedSetFacingEvents(float delta) {
     }
 }
 
-// VERIFY: 7291cd32 manual
-// OFFSET: 0x006E9520
 float CMovement_C::GetRemainingStepUpHeight() const {
     float height = this->m_unit->IsClientControlled() ? this->m_stepUpHeight : 2.0f;
 
@@ -262,8 +234,6 @@ float CMovement_C::GetRemainingStepUpHeight() const {
     return height;
 }
 
-// VERIFY: fe524558 auto
-// OFFSET: 0x006E8FC0
 float CMovement_C::GetStepUpHeight() const {
     if (!this->m_unit->IsClientControlled()) {
         return 2.0f;
@@ -272,8 +242,6 @@ float CMovement_C::GetStepUpHeight() const {
     return this->m_stepUpHeight;
 }
 
-// VERIFY: 7f04ce16 manual
-// OFFSET: 0x006E9F50
 uint32_t CMovement_C::GetMoveStartTime(uint32_t elapsed) {
     if (this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover) {
         return this->m_anchorElapsedMs;
@@ -317,8 +285,6 @@ uint32_t CMovement_C::GetMoveStartTime(uint32_t elapsed) {
     return result;
 }
 
-// VERIFY: 27d22089 manual
-// OFFSET: 0x006EA7E0
 int32_t CMovement_C::Interpolate(uint32_t now, uint32_t elapsed, C3Vector* position, float* facing, float* pitch) {
     STORM_ASSERT(m_moveFlags2 & MOVEFLAG2_INTERP_MASK);
 
@@ -363,46 +329,33 @@ int32_t CMovement_C::Interpolate(uint32_t now, uint32_t elapsed, C3Vector* posit
     return this->m_moveFlags2 & MOVEFLAG2_INTERPOLATED_MOVEMENT;
 }
 
-// VERIFY: 14204d2d auto
-// OFFSET: 0x005FEDE0
 BOOL CMovement_C::IsJumping() const {
     return (this->m_flags & MOVEMENTFLAG_FALLING) && 0.0f != this->m_fallVelocity;
 }
 
-// VERIFY: 47ecbc25 auto
-// OFFSET: 0x006E9440
 BOOL CMovement_C::IsValidPosition() const {
     return World::IsValidPosition(this->m_position.x, this->m_position.y, this->m_position.z, 2.0f) != 0;
 }
 
-// VERIFY: 28844f7c auto
-// OFFSET: 0x006E90D0
 void CMovement_C::OnSetRunMode(int32_t run) {
     this->SetRunMode(run);
 }
 
-// VERIFY: f0dec4a3 auto
-// OFFSET: 0x006E9280
 void CMovement_C::OnSkipTime(uint32_t time) {
     this->m_gameTime += time;
 }
 
-// VERIFY: 15cccdda auto
-// OFFSET: 0x006E9240
 void CMovement_C::OnWaterWalk(BOOL enable) {
     this->WalkOnWater(enable);
 }
 
 PROFILE_COUNTER(s_profileMovers)
 
-// VERIFY: a4045d99 manual
-// OFFSET: 0x006F1490
 int32_t MovementIdleMoveUnits(const void* data, void* param) {
     PROFILE_ZONE_N("Movement");
     uint32_t now = OsGetAsyncTimeMs();
     CMovementGlobals* globals = MovementGetGlobals();
     STORM_ASSERT(globals);
-    // 12213: "globals->initialized"
     STORM_ASSERT(globals->m_flags & CMovementGlobals::FLAG_INITIALIZED);
     int32_t elapsed = now - globals->GetLastUpdateTime();
 
@@ -434,8 +387,6 @@ int32_t MovementIdleMoveUnits(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: 061b2da3 auto
-// OFFSET: 0x0075B4F0
 void CMovement_C::RestoreMoveState(const MoveState& state) {
     this->m_anchorPos = state.m_anchorPos;
     this->m_anchorFacing = state.m_anchorFacing;
@@ -448,8 +399,6 @@ void CMovement_C::RestoreMoveState(const MoveState& state) {
     this->m_currentSpeed = state.m_currentSpeed;
 }
 
-// VERIFY: 2e29bfd8 auto
-// OFFSET: 0x0075B480
 void CMovement_C::SaveMoveState(MoveState& state) const {
     state.m_anchorPos = this->m_anchorPos;
     state.m_anchorFacing = this->m_anchorFacing;
@@ -462,8 +411,6 @@ void CMovement_C::SaveMoveState(MoveState& state) const {
     state.m_currentSpeed = this->m_currentSpeed;
 }
 
-// VERIFY: 20aefe0e manual
-// OFFSET: 0x006E9BB0
 void CMovement_C::SendTimeSyncResp(uint32_t clientTime, uint32_t counter) {
     CDataStore msg;
     msg.Put((uint32_t)CMSG_TIME_SYNC_RESPONSE);
@@ -473,8 +420,6 @@ void CMovement_C::SendTimeSyncResp(uint32_t clientTime, uint32_t counter) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: dea84484 manual
-// OFFSET: 0x006EA6A0
 void CMovement_C::SetInterpolation(uint32_t time) {
     this->m_moveFlags2 &= ~MOVEFLAG2_INTERP_MASK;
     this->m_interpolation = 0;
@@ -513,8 +458,6 @@ void CMovement_C::SetInterpolation(uint32_t time) {
     this->m_interpolation = interpolation;
 }
 
-// VERIFY: 0eac7dea auto
-// OFFSET: 0x006E96A0
 void CMovement_C::SetSplineFaceAngle(float facing) {
     CMOVEMENT_ASSERT(IsSplineMover());
 
@@ -522,8 +465,6 @@ void CMovement_C::SetSplineFaceAngle(float facing) {
     this->m_spline->face.m_angle = facing;
 }
 
-// VERIFY: 8b3481cb manual
-// OFFSET: 0x006E9640
 void CMovement_C::SetSplineFacePoint(const C3Vector& point) {
     CMOVEMENT_ASSERT(IsSplineMover());
 
@@ -534,8 +475,6 @@ void CMovement_C::SetSplineFacePoint(const C3Vector& point) {
     face.m_point[2] = point.z;
 }
 
-// VERIFY: 42b61ef1 auto
-// OFFSET: 0x006E9670
 void CMovement_C::SetSplineFaceTarget(const WOWGUID& target) {
     CMOVEMENT_ASSERT(IsSplineMover());
 
@@ -543,10 +482,7 @@ void CMovement_C::SetSplineFaceTarget(const WOWGUID& target) {
     this->m_spline->face.m_target = target;
 }
 
-// VERIFY: 50aa2f7e auto
-// OFFSET: 0x006ECAE0
 void CMovement_C::AddPlayerChangeSeatsEvent(uint32_t eventTime, MoveEventId eventType, bool needAck, WOWGUID transport, uint8_t seat) {
-    // 12213: "uint(eventType) < NUM_PMOVE_EVTS"
     CMOVEMENT_ASSERT(uint32_t(eventType) < NUM_PMOVE_EVTS);
 
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, eventType);
@@ -561,10 +497,7 @@ void CMovement_C::AddPlayerChangeSeatsEvent(uint32_t eventTime, MoveEventId even
     this->AddToMoversList();
 }
 
-// VERIFY: ea0758f0 auto
-// OFFSET: 0x006EC840
 void CMovement_C::AddPlayerMoveEvent(uint32_t eventTime, MoveEventId eventType, bool needAck, uint32_t ackCounter, float facing, float pitch, uint16_t extraFlags) {
-    // 12213: "uint(eventType) < NUM_PMOVE_EVTS"
     CMOVEMENT_ASSERT(uint32_t(eventType) < NUM_PMOVE_EVTS);
 
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, eventType);
@@ -577,44 +510,30 @@ void CMovement_C::AddPlayerMoveEvent(uint32_t eventTime, MoveEventId eventType, 
     this->AddToMoversList();
 }
 
-// VERIFY: b9e313d9 auto
-// OFFSET: 0x006EF2A0
 void CMovement_C::OnAscendDescendStartLocal(uint32_t eventTime, int32_t ascend) {
     this->AddPlayerMoveEvent(eventTime, ascend ? MOVEEVENT_START_ASCEND : MOVEEVENT_START_DESCEND, true, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: d22ae73c auto
-// OFFSET: 0x006EF310
 void CMovement_C::OnAscendDescendStopLocal(uint32_t eventTime) {
     this->AddPlayerMoveEvent(eventTime, MOVEEVENT_STOP_ASCEND, true, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: 76dfcd21 auto
-// OFFSET: 0x006EF060
 void CMovement_C::OnCanFlyLocal(uint32_t eventTime, uint32_t ackCounter, BOOL canFly) {
     this->AddPlayerMoveEvent(eventTime, canFly ? MOVEEVENT_SET_CAN_FLY : MOVEEVENT_UNSET_CAN_FLY, true, ackCounter, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: 88ede5f4 auto
-// OFFSET: 0x006EF150
 void CMovement_C::OnCanTransitionBetweenSwimAndFlyLocal(uint32_t eventTime, uint32_t ackCounter, BOOL canTransition) {
     this->AddPlayerMoveEvent(eventTime, canTransition ? MOVEEVENT_SET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY : MOVEEVENT_UNSET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY, true, ackCounter, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: 4f5e403f auto
-// OFFSET: 0x006EE690
 void CMovement_C::OnDisableGravityLocal(uint32_t eventTime, uint32_t ackCounter, int32_t disable) {
     this->AddPlayerMoveEvent(eventTime, disable ? MOVEEVENT_GRAVITY_DISABLE : MOVEEVENT_GRAVITY_ENABLE, true, ackCounter, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: 21a1bec5 auto
-// OFFSET: 0x006EF540
 void CMovement_C::OnDismissControlledVehicleLocal(uint32_t eventTime) {
     this->AddPlayerMoveEvent(eventTime, MOVEEVENT_DISMISS_VEHICLE, true, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: f73677d3 manual
-// OFFSET: 0x006EA1D0
 int32_t CMovement_C::UpdateTransportStatus(WOWGUID transport, uint8_t seat) {
     if (this->m_transportGUID == transport && this->m_transportSeat == seat) {
         return 1;
@@ -697,8 +616,6 @@ int32_t CMovement_C::UpdateTransportStatus(WOWGUID transport, uint8_t seat) {
     return 1;
 }
 
-// VERIFY: da0fd9da manual
-// OFFSET: 0x006F1520
 void CMovement_C::SetUpdateInfo(uint32_t time, const CClientMoveUpdate& init, int32_t activePlayer) {
     STORM_ASSERT(CMath::fnotequal_(init.runSpeed,0));
     STORM_ASSERT(CMath::fnotequal_(init.runBackSpeed,0));
@@ -760,20 +677,14 @@ void CMovement_C::SetUpdateInfo(uint32_t time, const CClientMoveUpdate& init, in
     MovementUpdateCameraYaw(*this->m_ownerGuid, WOWGUID{ this->m_unit->GetCameraRelativeTo() });
 }
 
-// VERIFY: efedeeb5 auto
-// OFFSET: 0x006ECCF0
 void CMovement_C::OnFallLocal(uint32_t eventTime) {
     this->AddPlayerMoveEvent(eventTime, PMOVE_FALL, true, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: f9f6ad58 auto
-// OFFSET: 0x006EEE50
 void CMovement_C::OnFeatherFallLocal(uint32_t eventTime, uint32_t ackCounter, int32_t featherFall) {
     this->AddPlayerMoveEvent(eventTime, featherFall ? MOVEEVENT_FEATHER_FALL : MOVEEVENT_NORMAL_FALL, true, ackCounter, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: 1b613e65 auto
-// OFFSET: 0x006EE120
 void CMovement_C::OnFlightBackSpeedChange(uint32_t eventTime, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_FLIGHT_BACK_SPEED);
     event->value = value;
@@ -783,8 +694,6 @@ void CMovement_C::OnFlightBackSpeedChange(uint32_t eventTime, float value) {
     this->AddToMoversList();
 }
 
-// VERIFY: d16823ed auto
-// OFFSET: 0x006EE0D0
 void CMovement_C::OnFlightBackSpeedChangeLocal(uint32_t eventTime, uint32_t ackCounter, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_FLIGHT_BACK_SPEED);
     event->value = value;
@@ -794,14 +703,10 @@ void CMovement_C::OnFlightBackSpeedChangeLocal(uint32_t eventTime, uint32_t ackC
     this->AddToMoversList();
 }
 
-// VERIFY: b7c435c0 auto
-// OFFSET: 0x006EF230
 void CMovement_C::OnFlightLocal(uint32_t eventTime, int32_t flying) {
     this->AddPlayerMoveEvent(eventTime, flying ? MOVEEVENT_SET_FLYING : MOVEEVENT_UNSET_FLYING, true, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: 435caaf0 auto
-// OFFSET: 0x006EE030
 void CMovement_C::OnFlightSpeedChange(uint32_t eventTime, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_FLIGHT_SPEED);
     event->value = value;
@@ -811,8 +716,6 @@ void CMovement_C::OnFlightSpeedChange(uint32_t eventTime, float value) {
     this->AddToMoversList();
 }
 
-// VERIFY: 2e542412 auto
-// OFFSET: 0x006EDFE0
 void CMovement_C::OnFlightSpeedChangeLocal(uint32_t eventTime, uint32_t ackCounter, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_FLIGHT_SPEED);
     event->value = value;
@@ -822,20 +725,14 @@ void CMovement_C::OnFlightSpeedChangeLocal(uint32_t eventTime, uint32_t ackCount
     this->AddToMoversList();
 }
 
-// VERIFY: ad9f01bd auto
-// OFFSET: 0x006EEEF0
 void CMovement_C::OnHoverLocal(uint32_t eventTime, uint32_t ackCounter, int32_t hover) {
     this->AddPlayerMoveEvent(eventTime, hover ? MOVEEVENT_SET_HOVER : MOVEEVENT_UNSET_HOVER, true, ackCounter, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: 814c2c88 auto
-// OFFSET: 0x006ECC20
 void CMovement_C::OnJumpLocal(uint32_t eventTime) {
     this->AddPlayerMoveEvent(eventTime, PMOVE_JUMP, true, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: 25983ce1 auto
-// OFFSET: 0x006ECC80
 void CMovement_C::OnLaunchLocal(uint32_t eventTime, uint32_t ackCounter, const C2Vector& direction, float speed, float verticalSpeed) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_KNOCK_BACK);
     event->ackCounter = ackCounter;
@@ -848,20 +745,14 @@ void CMovement_C::OnLaunchLocal(uint32_t eventTime, uint32_t ackCounter, const C
     this->AddToMoversList();
 }
 
-// VERIFY: f22b99fe auto
-// OFFSET: 0x006ECB50
 void CMovement_C::OnMoveStartLocal(uint32_t eventTime, int32_t forward) {
     this->AddPlayerMoveEvent(eventTime, (MoveEventId)(forward == 0), true, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: be31074a auto
-// OFFSET: 0x006ECDE0
 void CMovement_C::OnMoveStopLocal(uint32_t eventTime) {
     this->AddPlayerMoveEvent(eventTime, PMOVE_MOVE_STOP, true, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: 26308ea1 auto
-// OFFSET: 0x006EE300
 void CMovement_C::OnPitchRateChange(uint32_t eventTime, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_PITCH_RATE);
     event->value = value;
@@ -871,8 +762,6 @@ void CMovement_C::OnPitchRateChange(uint32_t eventTime, float value) {
     this->AddToMoversList();
 }
 
-// VERIFY: 8a5eeb60 auto
-// OFFSET: 0x006EE2B0
 void CMovement_C::OnPitchRateChangeLocal(uint32_t eventTime, uint32_t ackCounter, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_PITCH_RATE);
     event->value = value;
@@ -882,8 +771,6 @@ void CMovement_C::OnPitchRateChangeLocal(uint32_t eventTime, uint32_t ackCounter
     this->AddToMoversList();
 }
 
-// VERIFY: 85716caa auto
-// OFFSET: 0x006EECA0
 void CMovement_C::OnPitchStopLocal(uint32_t eventTime) {
     CMOVEMENT_ASSERT(IsSwimmingOrFlying() || IsAlwaysAllowPitching());
 
@@ -891,8 +778,6 @@ void CMovement_C::OnPitchStopLocal(uint32_t eventTime) {
     this->m_moveQueue.UnlinkEventById(MOVEEVENT_STOP_PITCH_AT_ANGLE);
 }
 
-// VERIFY: d068e179 auto
-// OFFSET: 0x006EF490
 void CMovement_C::OnPitchToAngleLocal(uint32_t eventTime, float pitch) {
     CVehicle_C* vehicle = this->m_unit->m_vehicle;
     VehicleRec* rec = vehicle ? vehicle->m_vehicleRec : nullptr;
@@ -908,14 +793,10 @@ void CMovement_C::OnPitchToAngleLocal(uint32_t eventTime, float pitch) {
     this->AddPlayerMoveEvent(eventTime, MOVEEVENT_PITCH_TO_ANGLE, true, 0, 0.0f, pitch, 0);
 }
 
-// VERIFY: 721988e2 auto
-// OFFSET: 0x006EEFF0
 void CMovement_C::OnRootLocal(uint32_t eventTime, uint32_t ackCounter, int32_t root) {
     this->AddPlayerMoveEvent(eventTime, root ? MOVEEVENT_ROOT : MOVEEVENT_UNROOT, true, ackCounter, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: b5f3f880 auto
-// OFFSET: 0x006EDC70
 void CMovement_C::OnRunBackSpeedChange(uint32_t eventTime, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_RUN_BACK_SPEED);
     event->value = value;
@@ -925,8 +806,6 @@ void CMovement_C::OnRunBackSpeedChange(uint32_t eventTime, float value) {
     this->AddToMoversList();
 }
 
-// VERIFY: 83d31a1b auto
-// OFFSET: 0x006EDC20
 void CMovement_C::OnRunBackSpeedChangeLocal(uint32_t eventTime, uint32_t ackCounter, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_RUN_BACK_SPEED);
     event->value = value;
@@ -936,8 +815,6 @@ void CMovement_C::OnRunBackSpeedChangeLocal(uint32_t eventTime, uint32_t ackCoun
     this->AddToMoversList();
 }
 
-// VERIFY: 7b9ea868 auto
-// OFFSET: 0x006EDB80
 void CMovement_C::OnRunSpeedChange(uint32_t eventTime, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_RUN_SPEED);
     event->value = value;
@@ -947,8 +824,6 @@ void CMovement_C::OnRunSpeedChange(uint32_t eventTime, float value) {
     this->AddToMoversList();
 }
 
-// VERIFY: 55f19341 auto
-// OFFSET: 0x006EDB30
 void CMovement_C::OnRunSpeedChangeLocal(uint32_t eventTime, uint32_t ackCounter, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_RUN_SPEED);
     event->value = value;
@@ -958,8 +833,6 @@ void CMovement_C::OnRunSpeedChangeLocal(uint32_t eventTime, uint32_t ackCounter,
     this->AddToMoversList();
 }
 
-// VERIFY: 31a38b65 auto
-// OFFSET: 0x006EE7B0
 void CMovement_C::OnSetCollisionHeight(uint32_t eventTime, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_COLLISION_HEIGHT);
     event->value = value;
@@ -969,8 +842,6 @@ void CMovement_C::OnSetCollisionHeight(uint32_t eventTime, float value) {
     this->AddToMoversList();
 }
 
-// VERIFY: 213e5c5a auto
-// OFFSET: 0x006EE760
 void CMovement_C::OnSetCollisionHeightLocal(uint32_t eventTime, uint32_t ackCounter, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_COLLISION_HEIGHT);
     event->value = value;
@@ -980,8 +851,6 @@ void CMovement_C::OnSetCollisionHeightLocal(uint32_t eventTime, uint32_t ackCoun
     this->AddToMoversList();
 }
 
-// VERIFY: b7c54e54 auto
-// OFFSET: 0x006EE460
 void CMovement_C::OnSetPitchLocal(uint32_t eventTime, float pitch) {
     CVehicle_C* vehicle = this->m_unit->m_vehicle;
     VehicleRec* rec = vehicle ? vehicle->m_vehicleRec : nullptr;
@@ -997,26 +866,18 @@ void CMovement_C::OnSetPitchLocal(uint32_t eventTime, float pitch) {
     this->AddPlayerMoveEvent(eventTime, PMOVE_SET_PITCH, true, 0, 0.0f, pitch, 0);
 }
 
-// VERIFY: df4fb107 auto
-// OFFSET: 0x006ECF10
 void CMovement_C::OnSetRunModeLocal(uint32_t eventTime, int32_t run) {
     this->AddPlayerMoveEvent(eventTime, run ? PMOVE_SET_RUN_MODE : PMOVE_SET_WALK_MODE, true, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: 2facaa06 auto
-// OFFSET: 0x006ECBB0
 void CMovement_C::OnStrafeStartLocal(uint32_t eventTime, int32_t left) {
     this->AddPlayerMoveEvent(eventTime, left ? PMOVE_STRAFE_START_LFT : PMOVE_STRAFE_START_RGT, true, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: 73637dde auto
-// OFFSET: 0x006ECE40
 void CMovement_C::OnStrafeStopLocal(uint32_t eventTime) {
     this->AddPlayerMoveEvent(eventTime, PMOVE_STRAFE_STOP, true, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: 8ba9d836 auto
-// OFFSET: 0x006EDF40
 void CMovement_C::OnSwimBackSpeedChange(uint32_t eventTime, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_SWIM_BACK_SPEED);
     event->value = value;
@@ -1026,8 +887,6 @@ void CMovement_C::OnSwimBackSpeedChange(uint32_t eventTime, float value) {
     this->AddToMoversList();
 }
 
-// VERIFY: c6690fa9 auto
-// OFFSET: 0x006EDEF0
 void CMovement_C::OnSwimBackSpeedChangeLocal(uint32_t eventTime, uint32_t ackCounter, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_SWIM_BACK_SPEED);
     event->value = value;
@@ -1037,8 +896,6 @@ void CMovement_C::OnSwimBackSpeedChangeLocal(uint32_t eventTime, uint32_t ackCou
     this->AddToMoversList();
 }
 
-// VERIFY: a35422a3 auto
-// OFFSET: 0x006EDE50
 void CMovement_C::OnSwimSpeedChange(uint32_t eventTime, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_SWIM_SPEED);
     event->value = value;
@@ -1048,8 +905,6 @@ void CMovement_C::OnSwimSpeedChange(uint32_t eventTime, float value) {
     this->AddToMoversList();
 }
 
-// VERIFY: 7f0fc534 auto
-// OFFSET: 0x006EDE00
 void CMovement_C::OnSwimSpeedChangeLocal(uint32_t eventTime, uint32_t ackCounter, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_SWIM_SPEED);
     event->value = value;
@@ -1059,26 +914,18 @@ void CMovement_C::OnSwimSpeedChangeLocal(uint32_t eventTime, uint32_t ackCounter
     this->AddToMoversList();
 }
 
-// VERIFY: 25306062 auto
-// OFFSET: 0x006EE9F0
 void CMovement_C::OnSwimStart(uint32_t eventTime) {
     this->AddPlayerMoveEvent(eventTime, PMOVE_MOVE_START_SWIM, false, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: e8806cc6 auto
-// OFFSET: 0x006EEB20
 void CMovement_C::OnSwimStop(uint32_t eventTime) {
     this->AddPlayerMoveEvent(eventTime, PMOVE_MOVE_STOP_SWIM, false, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: e8d0639d auto
-// OFFSET: 0x006EF370
 void CMovement_C::OnTimeSyncRequest(uint32_t eventTime, uint32_t counter) {
     this->AddPlayerMoveEvent(eventTime, MOVEEVENT_TIME_SYNC, true, counter, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: b49a921d auto
-// OFFSET: 0x006EE210
 void CMovement_C::OnTurnRateChange(uint32_t eventTime, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_TURN_RATE);
     event->value = value;
@@ -1088,8 +935,6 @@ void CMovement_C::OnTurnRateChange(uint32_t eventTime, float value) {
     this->AddToMoversList();
 }
 
-// VERIFY: 003e4758 auto
-// OFFSET: 0x006EE1C0
 void CMovement_C::OnTurnRateChangeLocal(uint32_t eventTime, uint32_t ackCounter, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_TURN_RATE);
     event->value = value;
@@ -1099,15 +944,11 @@ void CMovement_C::OnTurnRateChangeLocal(uint32_t eventTime, uint32_t ackCounter,
     this->AddToMoversList();
 }
 
-// VERIFY: 6df42ae1 auto
-// OFFSET: 0x006ECEA0
 void CMovement_C::OnTurnStopLocal(uint32_t eventTime) {
     this->AddPlayerMoveEvent(eventTime, PMOVE_TURN_STOP, true, 0, 0.0f, 0.0f, 0);
     this->m_moveQueue.UnlinkEventById(MOVEEVENT_STOP_TURN_AT_ANGLE);
 }
 
-// VERIFY: 7f375340 auto
-// OFFSET: 0x006EDD60
 void CMovement_C::OnWalkSpeedChange(uint32_t eventTime, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_WALK_SPEED);
     event->value = value;
@@ -1117,8 +958,6 @@ void CMovement_C::OnWalkSpeedChange(uint32_t eventTime, float value) {
     this->AddToMoversList();
 }
 
-// VERIFY: d5ba5c2f auto
-// OFFSET: 0x006EDD10
 void CMovement_C::OnWalkSpeedChangeLocal(uint32_t eventTime, uint32_t ackCounter, float value) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_SET_WALK_SPEED);
     event->value = value;
@@ -1128,87 +967,59 @@ void CMovement_C::OnWalkSpeedChangeLocal(uint32_t eventTime, uint32_t ackCounter
     this->AddToMoversList();
 }
 
-// VERIFY: 6af8b4ef auto
-// OFFSET: 0x006EED70
 void CMovement_C::OnWaterWalkLocal(uint32_t eventTime, uint32_t ackCounter, int32_t waterWalk) {
     this->AddPlayerMoveEvent(eventTime, waterWalk ? MOVEEVENT_WATER_WALK : MOVEEVENT_LAND_WALK, true, ackCounter, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: 181a5182 auto
-// OFFSET: 0x006ECD50
 void CMovement_C::QueueFallEvent(uint32_t eventTime) {
     this->AddPlayerMoveEvent(eventTime, PMOVE_FALL, this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: 2b0fe832 auto
-// OFFSET: 0x006E91D0
 int32_t CMovement_C::OnFlightBackSpeedChange(float value) {
     return this->ChangeFlightBackSpeed(value);
 }
 
-// VERIFY: 8ce26848 auto
-// OFFSET: 0x006E91B0
 int32_t CMovement_C::OnFlightSpeedChange(float value) {
     return this->ChangeFlightSpeed(value);
 }
 
-// VERIFY: e6981de6 auto
-// OFFSET: 0x006E9210
 int32_t CMovement_C::OnPitchRateChange(float value) {
     return this->ChangePitchRate(value);
 }
 
-// VERIFY: ffcdbdf3 auto
-// OFFSET: 0x006E9130
 int32_t CMovement_C::OnRunBackSpeedChange(float value) {
     return this->ChangeRunBackSpeed(value);
 }
 
-// VERIFY: 8076b053 auto
-// OFFSET: 0x006E9110
 int32_t CMovement_C::OnRunSpeedChange(float value) {
     return this->ChangeRunSpeed(value);
 }
 
-// VERIFY: bb3db46c auto
-// OFFSET: 0x006E9190
 int32_t CMovement_C::OnSwimBackSpeedChange(float value) {
     return this->ChangeSwimBackSpeed(value);
 }
 
-// VERIFY: 622e8b42 auto
-// OFFSET: 0x006E9170
 int32_t CMovement_C::OnSwimSpeedChange(float value) {
     return this->ChangeSwimSpeed(value);
 }
 
-// VERIFY: 56a6fec9 auto
-// OFFSET: 0x006E91F0
 int32_t CMovement_C::OnTurnRateChange(float value) {
     return this->ChangeTurnRate(value);
 }
 
-// VERIFY: a98a8ed5 auto
-// OFFSET: 0x006E9150
 int32_t CMovement_C::OnWalkSpeedChange(float value) {
     return this->ChangeWalkSpeed(value);
 }
 
-// VERIFY: b9bcc84b auto
-// OFFSET: 0x006E9250
 void CMovement_C::OnFeatherFall(BOOL enable) {
     this->FeatherFall(enable);
     this->PostFeatherFall();
 }
 
-// VERIFY: 4bc4b2f5 auto
-// OFFSET: 0x006EF5A0
 void CMovement_C::OnChangeSeatsOnControlledVehicleLocal(uint32_t eventTime, WOWGUID transport, uint8_t seat) {
     this->AddPlayerChangeSeatsEvent(eventTime, MOVEEVENT_CHANGE_SEAT, true, transport, seat);
 }
 
-// VERIFY: 047dad0f auto
-// OFFSET: 0x006E9570
 void CMovement_C::SetCollisionBox(float width, float height, float scale, float referenceScale, BOOL force) {
     float stepUpScale = 1.0f;
 
@@ -1226,8 +1037,6 @@ void CMovement_C::SetCollisionBox(float width, float height, float scale, float 
     this->ValidateWorldPosition(CPassenger::GetPosition(this->m_position));
 }
 
-// VERIFY: 8b6b9a4f manual
-// OFFSET: 0x006E9470
 void CMovement_C::SnapToSpline(const C3Vector& position, BOOL force) {
     if (!force) {
         float dx = position.x - this->m_position.x;
@@ -1251,8 +1060,6 @@ void CMovement_C::SnapToSpline(const C3Vector& position, BOOL force) {
     this->ValidateWorldPosition(CPassenger::GetPosition(this->m_position));
 }
 
-// VERIFY: bec49cf6 auto
-// OFFSET: 0x00632050
 void CMovement_C::ValidateWorldPosition(const C3Vector& position) const {
     // Empty in the 3.3.5a Windows release. 12213 keeps the check (Collide.cpp:1228) and inlines it into GetMoveFacets
     // and PassengerMove as well; 4.1 names the caller CMovement_C::ValidateWorldPosition(C3Vector const&) const.
@@ -1460,14 +1267,10 @@ void CMovement_C::CheckMoveVector(const char* fileName, int32_t lineNumber, cons
 }
 #endif
 
-// VERIFY: 9474deaa manual
-// OFFSET: 0x0072FE00
 CMovement_C::~CMovement_C() {
     this->Disable();
 }
 
-// VERIFY: 927722c0 manual
-// OFFSET: 0x006EBD30
 CMovement_C::CMovement_C(const C3Vector& position, float facing, const WOWGUID& ownerGuid, CGUnit_C* unit) : CMovementShared(WOWGUID(), position, facing, ownerGuid) {
     this->m_collisionRadius = 0.33333334f;
     this->m_collisionHeight = 2.0277777f;
@@ -1492,15 +1295,11 @@ CMovement_C::CMovement_C(const C3Vector& position, float facing, const WOWGUID& 
     this->m_timeSkew = 50;
 }
 
-// VERIFY: 4914c81c manual
-// OFFSET: 0x006E90E0
 void CMovement_C::GetMoveStatus(NETMESSAGE msgId, uint32_t gameTime, CMovementStatus* status) const {
     status->moveFlags = this->m_flags & ~MOVEMENTFLAG_LOCAL_MASK;
     CMovementShared::GetMoveStatus(msgId, gameTime, status);
 }
 
-// VERIFY: da8cd466 auto
-// OFFSET: 0x006EB3B0
 int32_t CMovement_C::HandlePendingActions() {
     uint32_t oldFlags = this->m_flags;
 
@@ -1528,8 +1327,6 @@ int32_t CMovement_C::HandlePendingActions() {
     return (oldFlags ^ this->m_flags) & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK;
 }
 
-// VERIFY: 29d51d84 manual
-// OFFSET: 0x006E9FF0
 void CMovement_C::Launch(const C2Vector& direction, float speed, float verticalSpeed) {
     STORM_ASSERT(!IsSplineFlyer());
 
@@ -1574,8 +1371,6 @@ void CMovement_C::Launch(const C2Vector& direction, float speed, float verticalS
     this->m_flags = (this->m_flags & ~MOVEMENTFLAG_BACKWARD) | MOVEMENTFLAG_FORWARD | MOVEMENTFLAG_PENDING_STOP;
 }
 
-// VERIFY: 9bb92d2b auto
-// OFFSET: 0x006EBE50
 void CMovement_C::SplineToggleEnableFlying(BOOL enable) {
     if (enable) {
         if (this->StartFlight()) {
@@ -1586,16 +1381,12 @@ void CMovement_C::SplineToggleEnableFlying(BOOL enable) {
     }
 }
 
-// VERIFY: 6e48f367 auto
-// OFFSET: 0x006E9B70
 void CMovement_C::UpdateHeartbeatTimerA(uint32_t time) {
     if (this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover) {
         MovementGetGlobals()->SetNextHeartBeatTime(time + HEARTBEAT_INTERVAL_MS);
     }
 }
 
-// VERIFY: cd3e6593 auto
-// OFFSET: 0x006EAA50
 int32_t CMovement_C::ComputeLegalRawFacingRange(float& min, float& max) const {
     CGUnit_C* unit = this->m_unit;
     CVehicle_C* vehicle = unit->m_vehicle;
@@ -1616,8 +1407,6 @@ int32_t CMovement_C::ComputeLegalRawFacingRange(float& min, float& max) const {
     return 1;
 }
 
-// VERIFY: 08ba40d8 manual
-// OFFSET: 0x006EF3D0
 void CMovement_C::OnTurnToAngleLocal(uint32_t eventTime, float facing) {
     float min;
     float max;
@@ -1635,8 +1424,6 @@ void CMovement_C::OnTurnToAngleLocal(uint32_t eventTime, float facing) {
     this->AddPlayerMoveEvent(eventTime, MOVEEVENT_TURN_TO_ANGLE, true, 0, facing, 0.0f, 0);
 }
 
-// VERIFY: 77cf4a10 manual
-// OFFSET: 0x006EE940
 void CMovement_C::OnSwimStartLocal(uint32_t eventTime) {
     if (this->IsSplineMover()) {
         this->OnSplineStartSwim();
@@ -1647,8 +1434,6 @@ void CMovement_C::OnSwimStartLocal(uint32_t eventTime) {
     this->AddPlayerMoveEvent(eventTime, PMOVE_MOVE_START_SWIM, true, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: a91c7c3b manual
-// OFFSET: 0x006EEA50
 void CMovement_C::OnSwimStopLocal(uint32_t eventTime) {
     if (this->IsSplineMover()) {
         this->StopSwim();
@@ -1664,8 +1449,6 @@ void CMovement_C::OnSwimStopLocal(uint32_t eventTime) {
     this->AddPlayerMoveEvent(eventTime, PMOVE_MOVE_STOP_SWIM, true, 0, 0.0f, 0.0f, 0);
 }
 
-// VERIFY: 1011e33b auto
-// OFFSET: 0x006F0F70
 void CMovement_C::OnTurnStartLocal(uint32_t eventTime, int32_t left) {
     float min;
     float max;
@@ -1680,8 +1463,6 @@ void CMovement_C::OnTurnStartLocal(uint32_t eventTime, int32_t left) {
     CGInputControl::GetActive()->OnTurnToAngleStop();
 }
 
-// VERIFY: 0d7fb371 manual
-// OFFSET: 0x006F1310
 void CMovement_C::OnPitchStartLocal(uint32_t eventTime, int32_t up) {
     CVehicle_C* vehicle = this->m_unit->m_vehicle;
     VehicleRec* rec = vehicle ? vehicle->m_vehicleRec : nullptr;
@@ -1696,8 +1477,6 @@ void CMovement_C::OnPitchStartLocal(uint32_t eventTime, int32_t up) {
     CGInputControl::GetActive()->OnPitchToAngleStop();
 }
 
-// VERIFY: d22f991a auto
-// OFFSET: 0x007164B0
 void CMovement_C::WriteMovementStatusToPacket(uint32_t msgId, uint32_t time, CDataStore* msg) const {
     if (msgId == MSG_MOVE_TELEPORT_ACK) {
         msg->Put(time);
@@ -1709,8 +1488,6 @@ void CMovement_C::WriteMovementStatusToPacket(uint32_t msgId, uint32_t time, CDa
     *msg << status;
 }
 
-// VERIFY: cc7ae3d9 auto
-// OFFSET: 0x006E8FF0
 int32_t CMovement_C::CollisionBoxDoesntFit(float width, float height, float scale) {
     float radius = width * scale * 0.5f;
 
@@ -1721,14 +1498,10 @@ int32_t CMovement_C::CollisionBoxDoesntFit(float width, float height, float scal
     return this->BoxDoesntFit(height * scale, radius);
 }
 
-// VERIFY: 4eb4d8a8 auto
-// OFFSET: 0x006E9270
 void CMovement_C::SendFallReset(uint32_t time) {
     this->m_unit->OnCollideFallReset(time);
 }
 
-// VERIFY: 19cf6d99 auto
-// OFFSET: 0x006EC7B0
 int32_t CMovement_C::SetTransport(WOWGUID transport) {
     if (this->m_unit->m_obj->m_guid != CGUnit_C::s_activeMover) {
         return 0;
@@ -1745,8 +1518,6 @@ int32_t CMovement_C::SetTransport(WOWGUID transport) {
     return this->ForceSetTransportInt(transport, 255, 0);
 }
 
-// VERIFY: 1038edbb auto
-// OFFSET: 0x006EAE70
 void CMovement_C::OnSplineStop(uint32_t eventTime) {
     this->m_spline->flags |= SPLINEFLAG_NO_SPLINE;
 
@@ -1780,11 +1551,8 @@ void CMovement_C::OnSplineStop(uint32_t eventTime) {
 
     this->m_unit->SendSplineDone(eventTime, splineId);
     STORM_ASSERT(!IsTranslating() || int32_t(eventTime - MovementGetGlobals()->GetNextHeartBeatTime()) < 0);
-    // 12213: "!IsTranslating() || !(!(int((eventTime)-(((CMovementGlobals *)MovementGetGlobals())->GetNextHeartBeatTime())) < 0))"
 }
 
-// VERIFY: c68d5a1e auto
-// OFFSET: 0x006E9B20
 void CMovement_C::SkipTime(uint32_t time) {
     if (this->m_unit->m_obj->m_guid != CGUnit_C::s_activeMover) {
         return;
@@ -1796,8 +1564,6 @@ void CMovement_C::SkipTime(uint32_t time) {
     globals->SetNextHeartBeatTime(globals->GetNextHeartBeatTime() + (time));
 }
 
-// VERIFY: 728cff7e manual
-// OFFSET: 0x006EB0B0
 void CMovement_C::CallMoveEventHandlers(uint32_t time, uint32_t remaining, uint32_t oldFlags, uint32_t oldFlags2, int32_t jumping, int32_t transportChanged) {
     CMoveSpline* spline = this->m_spline;
 
@@ -1864,8 +1630,6 @@ void CMovement_C::CallMoveEventHandlers(uint32_t time, uint32_t remaining, uint3
     }
 }
 
-// VERIFY: 731c68ba auto
-// OFFSET: 0x006E9380
 int32_t CMovement_C::UpdatePitch(uint32_t time, CPlayerMoveEvent* event) {
     if (!this->SetPitch(event->pitch)) {
         return this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_SET_PITCH, event->needAck, 0.0f, 0, 0, 255);
@@ -1883,15 +1647,11 @@ int32_t CMovement_C::UpdatePitch(uint32_t time, CPlayerMoveEvent* event) {
     return 1;
 }
 
-// VERIFY: 68d8e0b0 auto
-// OFFSET: 0x006E9600
 void CMovement_C::SetCollisionHeight(float height) {
     this->m_collisionHeight = height;
     this->ValidateWorldPosition(CPassenger::GetPosition(this->m_position));
 }
 
-// VERIFY: 520b8fb1 manual
-// OFFSET: 0x006E9920
 void CMovement_C::UpdateHoverState(BOOL hover, BOOL startFalling) {
     if (startFalling && !hover) {
         int32_t started = this->TryStartFalling();
@@ -1908,8 +1668,6 @@ void CMovement_C::UpdateHoverState(BOOL hover, BOOL startFalling) {
     this->Hover(hover);
 }
 
-// VERIFY: 35d20696 manual
-// OFFSET: 0x006E9980
 void CMovement_C::Halt() {
     this->StopFalling();
     this->m_flags &= ~(MOVEMENTFLAG_PENDING_MOTION_MASK | MOVEMENTFLAG_ASCEND_DESCEND_MASK | MOVEMENTFLAG_SPLINE_ELEVATION);
@@ -1931,16 +1689,12 @@ void CMovement_C::Halt() {
     this->m_flags &= ~MOVEMENTFLAG_FALL_MASK;
 }
 
-// VERIFY: e3d98fe3 auto
-// OFFSET: 0x006E9F10
 void CMovement_C::FinishSpline(BOOL force) {
     this->SnapToSpline(this->m_spline->finalDestination, force);
     this->m_spline->start = this->m_spline->duration;
     this->m_spline->flags |= SPLINEFLAG_DONE;
 }
 
-// VERIFY: bbf210de auto
-// OFFSET: 0x006EA9B0
 int32_t CMovement_C::HeartBeat(const CPlayerMoveEvent* event) {
     int32_t result = this->UpdateTransportStatus(event->transportGuid, event->seat);
 
@@ -1976,8 +1730,6 @@ void CMovement_C::AddToMoversList() {
     }
 }
 
-// VERIFY: 16a88b02 auto
-// OFFSET: 0x006EAF50
 void CMovement_C::RemoveFromMoversList(BOOL stopSpline) {
     if (!this->m_globalUnitsLink.IsLinked()) {
         return;
@@ -2016,8 +1768,6 @@ void CMovement_C::RemoveFromMoversList(BOOL stopSpline) {
     this->m_globalUnitsLink.Unlink();
 }
 
-// VERIFY: 8de068f5 manual
-// OFFSET: 0x006EBA60
 void CMovement_C::GravityStateChanged() {
     CMoveSpline* spline = this->m_spline;
 
@@ -2046,8 +1796,6 @@ falling:
     }
 }
 
-// VERIFY: 2f45a2e1 auto
-// OFFSET: 0x006EBB40
 int32_t CMovement_C::FallStateChangedLocal(uint32_t time, uint32_t msgId, uint32_t oldFlags, uint32_t oldFlags2, bool needAck, float value) {
     if (this->IsFallingSwimmingFlying()) {
         if (this->m_flags & MOVEMENTFLAG_FALLING) {
@@ -2069,8 +1817,6 @@ int32_t CMovement_C::FallStateChangedLocal(uint32_t time, uint32_t msgId, uint32
     return 0;
 }
 
-// VERIFY: 667c9636 manual
-// OFFSET: 0x006EBC50
 int32_t CMovement_C::TryStartFlight() {
     int32_t result = this->StartFlight();
 
@@ -2082,8 +1828,6 @@ int32_t CMovement_C::TryStartFlight() {
     return result;
 }
 
-// VERIFY: 69ee52cb manual
-// OFFSET: 0x006EC170
 int32_t CPlayerMoveQueue::RequeueEntry(MoveEventId eventId, uint32_t eventTime) {
     for (CPlayerMoveEvent* event = this->Head(); event; event = this->Next(event)) {
         if (event->eventId == eventId) {
@@ -2097,8 +1841,6 @@ int32_t CPlayerMoveQueue::RequeueEntry(MoveEventId eventId, uint32_t eventTime) 
     return 0;
 }
 
-// VERIFY: 527cd32d manual
-// OFFSET: 0x006EF6A0
 int32_t CMovement_C::InsertTurnToAngleStop(uint32_t time, float facing) {
     float min;
     float max;
@@ -2121,8 +1863,6 @@ int32_t CMovement_C::InsertTurnToAngleStop(uint32_t time, float facing) {
     return delta > 0.0f;
 }
 
-// VERIFY: d3e9c1b0 manual
-// OFFSET: 0x006EF7A0
 int32_t CMovement_C::InsertPitchToAngleStop(uint32_t time, float pitch) {
     float delta = CMath::normalizeAngleNegPiToPi_(pitch - this->m_pitch);
     uint32_t stopTime = fabs(delta) / this->m_pitchRate * 1000.0f + time;
@@ -2134,8 +1874,6 @@ int32_t CMovement_C::InsertPitchToAngleStop(uint32_t time, float pitch) {
     return delta > 0.0f;
 }
 
-// VERIFY: 4ab3008b auto
-// OFFSET: 0x006E9E20
 uint32_t CMovement_C::RequestMove(uint32_t time, uint32_t elapsed, const C3Vector& move) {
     C3Vector target(move.x + this->m_anchorPos.x, this->m_anchorPos.y + move.y, this->m_anchorPos.z + move.z);
     CGUnit_C* unit = this->m_unit;
@@ -2161,8 +1899,6 @@ uint32_t CMovement_C::RequestMove(uint32_t time, uint32_t elapsed, const C3Vecto
     return elapsed;
 }
 
-// VERIFY: 617282b5 manual
-// OFFSET: 0x006EF860
 int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
     CPlayerMoveEvent* event;
 
@@ -2602,8 +2338,6 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
     return this->m_moveQueue.Head() || (this->m_flags & MOVEMENTFLAG_ACTIVE_MASK);
 }
 
-// VERIFY: 18abb990 manual
-// OFFSET: 0x006EAC40
 void CMovement_C::ApplyMovement(uint32_t time, uint32_t elapsed) {
     if (!World::IsValidPosition(this->m_position.x, this->m_position.y, this->m_position.z, 2.0f)) {
         return;
@@ -2682,8 +2416,6 @@ void CMovement_C::ApplyMovement(uint32_t time, uint32_t elapsed) {
     }
 }
 
-// VERIFY: d4ff9c2f manual
-// OFFSET: 0x006F09F0
 void CMovement_C::ExecuteMovement(uint32_t time, uint32_t lastTime) {
     uint32_t cursor = lastTime;
     uint32_t delta = time - lastTime;
@@ -2794,8 +2526,6 @@ done:
     this->m_unit->m_modelFlags &= ~OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_COLLIDE_MOVEMENT;
 }
 
-// VERIFY: 8023e94a manual
-// OFFSET: 0x006F13E0
 void CMovement_C::MoveUnits(uint32_t time, uint32_t lastUpdateTime) {
     CMovementGlobals* globals = MovementGetGlobals();
 
@@ -2819,8 +2549,6 @@ void CMovement_C::MoveUnits(uint32_t time, uint32_t lastUpdateTime) {
     }
 }
 
-// VERIFY: 1ce66aca manual
-// OFFSET: 0x006E9C30
 int32_t CMovement_C::PlotUnitSplineMovement(uint32_t time, uint32_t elapsed, C3Vector* position) {
     BOOL wasInAir = (this->m_moveFlags2 & MOVEFLAG2_JUMP_SPLINE_IN_AIR) && this->IsSplineMover() && (this->m_spline->flags & SPLINEFLAG_PARABOLIC);
     BOOL wasAnimTier = (this->m_moveFlags2 & MOVEFLAG2_ANIM_TIER_IN_TRANS) && this->IsSplineMover() && (this->m_spline->flags & SPLINEFLAG_ANIMATION);
@@ -2874,8 +2602,6 @@ int32_t CMovement_C::PlotUnitSplineMovement(uint32_t time, uint32_t elapsed, C3V
     return 0;
 }
 
-// VERIFY: 1b35a700 manual
-// OFFSET: 0x006EC400
 int32_t CMovement_C::ForceSetTransportInt(WOWGUID transport, uint8_t seat, BOOL force) {
     if ((transport == this->m_transportGUID && seat == this->m_transportSeat) || (!force && this->m_spline) || (transport && !MovementObjIsTransport(transport))) {
         return 0;
@@ -2965,8 +2691,6 @@ int32_t CMovement_C::ForceSetTransportInt(WOWGUID transport, uint8_t seat, BOOL 
     return 1;
 }
 
-// VERIFY: 0fab2c50 manual
-// OFFSET: 0x006ECF80
 void CMovement_C::Teleport(WOWGUID transport, const C3Vector& position, float facing, BOOL removeSpline, BOOL needAck, uint8_t seat) {
     if (this->m_moveFlags2 & MOVEFLAG2_WAIT_FOR_VEHICLE_TRANSITION_ANIM) {
         this->m_unit->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
@@ -3000,8 +2724,6 @@ void CMovement_C::Teleport(WOWGUID transport, const C3Vector& position, float fa
     this->m_moveFlags2 &= (MOVEFLAG2_ALL_MASK & ~MOVEFLAG2_INTERP_MASK);
 }
 
-// VERIFY: 930c3840 manual
-// OFFSET: 0x006EB730
 int32_t CMovement_C::UpdateStatusInternal(uint32_t time, const CMovementStatus& status, int32_t& timeOffset, int32_t local, BOOL force) {
     if ((!this->m_spline || (this->m_spline->flags & SPLINEFLAG_NO_SPLINE))
         && this->m_unit->m_vehiclePassenger
@@ -3099,10 +2821,7 @@ int32_t CMovement_C::UpdateStatusInternal(uint32_t time, const CMovementStatus& 
     return 1;
 }
 
-// VERIFY: cb3d6470 auto
-// OFFSET: 0x006EC8B0
 void CMovement_C::AddPlayerSpeedEvent(uint32_t eventTime, MoveEventId eventType, bool needAck, uint32_t ackCounter, float value, const CMovementStatus* status) {
-    // 12213: "uint(eventType) < NUM_PMOVE_EVTS"
     CMOVEMENT_ASSERT(uint32_t(eventType) < NUM_PMOVE_EVTS);
 
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, eventType);
@@ -3124,8 +2843,6 @@ void CMovement_C::AddPlayerSpeedEvent(uint32_t eventTime, MoveEventId eventType,
     }
 }
 
-// VERIFY: b4c52bb1 manual
-// OFFSET: 0x006ED0F0
 void CMovement_C::FlushMoveEvent(CPlayerMoveEvent* event, BOOL removeSpline) {
     uint32_t time = MovementGetGlobals()->currUpdateTime;
     event->link.Unlink();
@@ -3277,8 +2994,6 @@ void CMovement_C::FlushMoveEvent(CPlayerMoveEvent* event, BOOL removeSpline) {
     CPlayerMoveQueue::s_freeList.LinkToTail(event);
 }
 
-// VERIFY: 7bf10fbf auto
-// OFFSET: 0x006ED7E0
 void CMovement_C::FlushMoveQueue(BOOL removeSpline, BOOL halt) {
     if (s_flushingQueue) {
         return;
@@ -3308,8 +3023,6 @@ void CMovement_C::FlushMoveQueue(BOOL removeSpline, BOOL halt) {
     s_flushingQueue = 0;
 }
 
-// VERIFY: 95bc9c30 manual
-// OFFSET: 0x006ED990
 int32_t CMovement_C::UpdateStatus(uint32_t time, const CMovementStatus& status, MoveEventId eventId, float value) {
     int32_t timeOffset;
 
@@ -3335,8 +3048,6 @@ int32_t CMovement_C::UpdateStatus(uint32_t time, const CMovementStatus& status, 
     return 1;
 }
 
-// VERIFY: 601e11e6 manual
-// OFFSET: 0x006EDA60
 int32_t CMovement_C::UpdateFacingStatus(uint32_t time, const CMovementStatus& status) {
     int32_t timeOffset;
 
@@ -3362,8 +3073,6 @@ int32_t CMovement_C::UpdateFacingStatus(uint32_t time, const CMovementStatus& st
     return 1;
 }
 
-// VERIFY: a4d55470 auto
-// OFFSET: 0x006EDBE0
 int32_t CMovement_C::OnRunSpeedChangeOther(uint32_t time, const CMovementStatus& status, float value) {
     if (!this->UpdateStatus(time, status, MOVEEVENT_SET_RUN_SPEED, value)) {
         return 0;
@@ -3372,8 +3081,6 @@ int32_t CMovement_C::OnRunSpeedChangeOther(uint32_t time, const CMovementStatus&
     return this->ChangeRunSpeed(value);
 }
 
-// VERIFY: fbc0354f auto
-// OFFSET: 0x006EDCD0
 int32_t CMovement_C::OnRunBackSpeedChangeOther(uint32_t time, const CMovementStatus& status, float value) {
     if (!this->UpdateStatus(time, status, MOVEEVENT_SET_RUN_BACK_SPEED, value)) {
         return 0;
@@ -3382,8 +3089,6 @@ int32_t CMovement_C::OnRunBackSpeedChangeOther(uint32_t time, const CMovementSta
     return this->ChangeRunBackSpeed(value);
 }
 
-// VERIFY: 97a87176 auto
-// OFFSET: 0x006EDDC0
 int32_t CMovement_C::OnWalkSpeedChangeOther(uint32_t time, const CMovementStatus& status, float value) {
     if (!this->UpdateStatus(time, status, MOVEEVENT_SET_WALK_SPEED, value)) {
         return 0;
@@ -3392,8 +3097,6 @@ int32_t CMovement_C::OnWalkSpeedChangeOther(uint32_t time, const CMovementStatus
     return this->ChangeWalkSpeed(value);
 }
 
-// VERIFY: 4cb312d1 auto
-// OFFSET: 0x006EDEB0
 int32_t CMovement_C::OnSwimSpeedChangeOther(uint32_t time, const CMovementStatus& status, float value) {
     if (!this->UpdateStatus(time, status, MOVEEVENT_SET_SWIM_SPEED, value)) {
         return 0;
@@ -3402,8 +3105,6 @@ int32_t CMovement_C::OnSwimSpeedChangeOther(uint32_t time, const CMovementStatus
     return this->ChangeSwimSpeed(value);
 }
 
-// VERIFY: 561910b3 auto
-// OFFSET: 0x006EDFA0
 int32_t CMovement_C::OnSwimBackSpeedChangeOther(uint32_t time, const CMovementStatus& status, float value) {
     if (!this->UpdateStatus(time, status, MOVEEVENT_SET_SWIM_BACK_SPEED, value)) {
         return 0;
@@ -3412,8 +3113,6 @@ int32_t CMovement_C::OnSwimBackSpeedChangeOther(uint32_t time, const CMovementSt
     return this->ChangeSwimBackSpeed(value);
 }
 
-// VERIFY: 97328e94 auto
-// OFFSET: 0x006EE090
 int32_t CMovement_C::OnFlightSpeedChangeOther(uint32_t time, const CMovementStatus& status, float value) {
     if (!this->UpdateStatus(time, status, MOVEEVENT_SET_FLIGHT_SPEED, value)) {
         return 0;
@@ -3422,8 +3121,6 @@ int32_t CMovement_C::OnFlightSpeedChangeOther(uint32_t time, const CMovementStat
     return this->ChangeFlightSpeed(value);
 }
 
-// VERIFY: e7e57f2a auto
-// OFFSET: 0x006EE180
 int32_t CMovement_C::OnFlightBackSpeedChangeOther(uint32_t time, const CMovementStatus& status, float value) {
     if (!this->UpdateStatus(time, status, MOVEEVENT_SET_FLIGHT_BACK_SPEED, value)) {
         return 0;
@@ -3432,8 +3129,6 @@ int32_t CMovement_C::OnFlightBackSpeedChangeOther(uint32_t time, const CMovement
     return this->ChangeFlightBackSpeed(value);
 }
 
-// VERIFY: 366fff91 auto
-// OFFSET: 0x006EE270
 int32_t CMovement_C::OnTurnRateChangeOther(uint32_t time, const CMovementStatus& status, float value) {
     if (!this->UpdateStatus(time, status, MOVEEVENT_SET_TURN_RATE, value)) {
         return 0;
@@ -3442,8 +3137,6 @@ int32_t CMovement_C::OnTurnRateChangeOther(uint32_t time, const CMovementStatus&
     return this->ChangeTurnRate(value);
 }
 
-// VERIFY: 66f9bfe5 auto
-// OFFSET: 0x006EE360
 int32_t CMovement_C::OnPitchRateChangeOther(uint32_t time, const CMovementStatus& status, float value) {
     if (!this->UpdateStatus(time, status, MOVEEVENT_SET_PITCH_RATE, value)) {
         return 0;
@@ -3452,8 +3145,6 @@ int32_t CMovement_C::OnPitchRateChangeOther(uint32_t time, const CMovementStatus
     return this->ChangePitchRate(value);
 }
 
-// VERIFY: cb8a4ced manual
-// OFFSET: 0x006EE550
 int32_t CMovement_C::OnSetFacing(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateFacingStatus(time, status)) {
         return 0;
@@ -3463,8 +3154,6 @@ int32_t CMovement_C::OnSetFacing(uint32_t time, const CMovementStatus& status) {
     return 1;
 }
 
-// VERIFY: 3c7304ba manual
-// OFFSET: 0x006EE590
 int32_t CMovement_C::OnSetPitch(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateStatus(time, status, PMOVE_SET_PITCH, status.pitch)) {
         return 0;
@@ -3474,8 +3163,6 @@ int32_t CMovement_C::OnSetPitch(uint32_t time, const CMovementStatus& status) {
     return 1;
 }
 
-// VERIFY: f508bc09 manual
-// OFFSET: 0x006EE5D0
 int32_t CMovement_C::OnMoveRoot(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateStatus(time, status, MOVEEVENT_ROOT, 0.0f)) {
         return 0;
@@ -3486,8 +3173,6 @@ int32_t CMovement_C::OnMoveRoot(uint32_t time, const CMovementStatus& status) {
     return 1;
 }
 
-// VERIFY: 168e7f22 manual
-// OFFSET: 0x006EE620
 int32_t CMovement_C::OnMoveUnRoot(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateStatus(time, status, MOVEEVENT_UNROOT, 0.0f)) {
         return 0;
@@ -3497,8 +3182,6 @@ int32_t CMovement_C::OnMoveUnRoot(uint32_t time, const CMovementStatus& status) 
     return 1;
 }
 
-// VERIFY: a945886f manual
-// OFFSET: 0x006EE700
 int32_t CMovement_C::OnGravityChange(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateStatus(time, status, (status.moveFlags & MOVEMENTFLAG_DISABLE_GRAVITY) ? MOVEEVENT_GRAVITY_DISABLE : MOVEEVENT_GRAVITY_ENABLE, 0.0f)) {
         return 0;
@@ -3509,8 +3192,6 @@ int32_t CMovement_C::OnGravityChange(uint32_t time, const CMovementStatus& statu
     return 1;
 }
 
-// VERIFY: 9e468ccc auto
-// OFFSET: 0x006EE810
 int32_t CMovement_C::OnSetCollisionHeightOther(uint32_t time, const CMovementStatus& status, float value) {
     if (!this->UpdateStatus(time, status, MOVEEVENT_SET_COLLISION_HEIGHT, value)) {
         return 0;
@@ -3520,8 +3201,6 @@ int32_t CMovement_C::OnSetCollisionHeightOther(uint32_t time, const CMovementSta
     return 1;
 }
 
-// VERIFY: 17386a46 manual
-// OFFSET: 0x006EEB80
 int32_t CMovement_C::OnStartSwim(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateStatus(time, status, PMOVE_MOVE_START_SWIM, 0.0f)) {
         return 0;
@@ -3531,8 +3210,6 @@ int32_t CMovement_C::OnStartSwim(uint32_t time, const CMovementStatus& status) {
     return 1;
 }
 
-// VERIFY: f6d6b699 auto
-// OFFSET: 0x006EEBD0
 int32_t CMovement_C::OnStopSwim(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateStatus(time, status, PMOVE_MOVE_STOP_SWIM, 0.0f)) {
         return 0;
@@ -3545,8 +3222,6 @@ int32_t CMovement_C::OnStopSwim(uint32_t time, const CMovementStatus& status) {
     return 1;
 }
 
-// VERIFY: 5ee7b4e3 auto
-// OFFSET: 0x006EEC30
 int32_t CMovement_C::OnPitchStart(uint32_t time, const CMovementStatus& status, int32_t up) {
     if (!this->UpdateStatus(time, status, up ? PMOVE_PITCH_START_UP : PMOVE_PITCH_START_DOWN, 0.0f)) {
         return 0;
@@ -3559,8 +3234,6 @@ int32_t CMovement_C::OnPitchStart(uint32_t time, const CMovementStatus& status, 
     return 1;
 }
 
-// VERIFY: 4eecd34a manual
-// OFFSET: 0x006EED10
 int32_t CMovement_C::OnPitchStop(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateStatus(time, status, PMOVE_PITCH_STOP, 0.0f)) {
         return 0;
@@ -3575,8 +3248,6 @@ int32_t CMovement_C::OnPitchStop(uint32_t time, const CMovementStatus& status) {
     return result;
 }
 
-// VERIFY: 6eafa297 auto
-// OFFSET: 0x006EEDE0
 int32_t CMovement_C::OnSetWaterWalk(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateStatus(time, status, (status.moveFlags & MOVEMENTFLAG_WATERWALKING) ? MOVEEVENT_WATER_WALK : MOVEEVENT_LAND_WALK, 0.0f)) {
         return 0;
@@ -3589,14 +3260,10 @@ int32_t CMovement_C::OnSetWaterWalk(uint32_t time, const CMovementStatus& status
     return 1;
 }
 
-// VERIFY: 1cb0d9e1 auto
-// OFFSET: 0x006EEEC0
 int32_t CMovement_C::OnSetFeatherFall(uint32_t time, const CMovementStatus& status) {
     return this->UpdateStatus(time, status, (status.moveFlags & MOVEMENTFLAG_SAFE_FALL) ? MOVEEVENT_FEATHER_FALL : MOVEEVENT_NORMAL_FALL, 0.0f);
 }
 
-// VERIFY: eef93de1 auto
-// OFFSET: 0x006EEF60
 int32_t CMovement_C::OnMoveHover(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateStatus(time, status, (status.moveFlags & MOVEMENTFLAG_HOVER) ? MOVEEVENT_SET_HOVER : MOVEEVENT_UNSET_HOVER, 0.0f)) {
         return 0;
@@ -3616,8 +3283,6 @@ int32_t CMovement_C::OnMoveHover(uint32_t time, const CMovementStatus& status) {
     return 1;
 }
 
-// VERIFY: c3324cc2 manual
-// OFFSET: 0x006EF0D0
 int32_t CMovement_C::OnUpdateCanFly(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateStatus(time, status, (status.moveFlags & MOVEMENTFLAG_CAN_FLY) ? MOVEEVENT_SET_CAN_FLY : MOVEEVENT_UNSET_CAN_FLY, 0.0f)) {
         return 0;
@@ -3636,8 +3301,6 @@ int32_t CMovement_C::OnUpdateCanFly(uint32_t time, const CMovementStatus& status
     return 1;
 }
 
-// VERIFY: a2673483 manual
-// OFFSET: 0x006EF1C0
 int32_t CMovement_C::OnUpdateCanTransitionBetweenSwimAndFly(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateStatus(time, status, (status.moveExtraFlags & MOVEFLAG2_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY) ? MOVEEVENT_SET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY : MOVEEVENT_UNSET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY, 0.0f)) {
         return 0;
@@ -3652,8 +3315,6 @@ int32_t CMovement_C::OnUpdateCanTransitionBetweenSwimAndFly(uint32_t time, const
     return 1;
 }
 
-// VERIFY: dbacfc0d auto
-// OFFSET: 0x006EF5C0
 int32_t CMovement_C::OnStartAscendDescend(uint32_t time, const CMovementStatus& status, int32_t ascend) {
     if (!this->UpdateStatus(time, status, ascend ? MOVEEVENT_START_ASCEND : MOVEEVENT_START_DESCEND, 0.0f) || !this->StartAscensionDescension(ascend)) {
         return 0;
@@ -3664,8 +3325,6 @@ int32_t CMovement_C::OnStartAscendDescend(uint32_t time, const CMovementStatus& 
     return 1;
 }
 
-// VERIFY: d6b72520 auto
-// OFFSET: 0x006EF630
 int32_t CMovement_C::OnStopAscend(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateStatus(time, status, MOVEEVENT_STOP_ASCEND, 0.0f) || (this->m_flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK)) {
         return 0;
@@ -3675,14 +3334,10 @@ int32_t CMovement_C::OnStopAscend(uint32_t time, const CMovementStatus& status) 
     return 1;
 }
 
-// VERIFY: d8bc09d5 auto
-// OFFSET: 0x006EF680
 int32_t CMovement_C::OnHeartBeat(uint32_t time, const CMovementStatus& status) {
     return this->UpdateStatus(time, status, MOVEEVENT_HEARTBEAT, 0.0f);
 }
 
-// VERIFY: fb49d8f7 auto
-// OFFSET: 0x006F0CF0
 int32_t CMovement_C::OnMoveStart(uint32_t time, const CMovementStatus& status, int32_t forward) {
     if (!this->UpdateStatus(time, status, forward ? PMOVE_MOVE_START_FWD : PMOVE_MOVE_START_BWD, 0.0f) || !this->StartMove(forward, 0)) {
         return 0;
@@ -3693,8 +3348,6 @@ int32_t CMovement_C::OnMoveStart(uint32_t time, const CMovementStatus& status, i
     return 1;
 }
 
-// VERIFY: ed1ed978 auto
-// OFFSET: 0x006F0D60
 int32_t CMovement_C::OnStrafeStart(uint32_t time, const CMovementStatus& status, int32_t left) {
     if (!this->UpdateStatus(time, status, left ? PMOVE_STRAFE_START_LFT : PMOVE_STRAFE_START_RGT, 0.0f) || !this->StartStrafe(left)) {
         return 0;
@@ -3705,8 +3358,6 @@ int32_t CMovement_C::OnStrafeStart(uint32_t time, const CMovementStatus& status,
     return 1;
 }
 
-// VERIFY: dc4c0e32 auto
-// OFFSET: 0x006F0DD0
 int32_t CMovement_C::OnJump(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateStatus(time, status, PMOVE_JUMP, 0.0f) || !this->Jump(1)) {
         return 0;
@@ -3717,8 +3368,6 @@ int32_t CMovement_C::OnJump(uint32_t time, const CMovementStatus& status) {
     return 1;
 }
 
-// VERIFY: c7518338 auto
-// OFFSET: 0x006F0EB0
 int32_t CMovement_C::OnMoveStop(uint32_t time, const CMovementStatus& status) {
     uint32_t oldFlags = this->m_flags;
 
@@ -3730,8 +3379,6 @@ int32_t CMovement_C::OnMoveStop(uint32_t time, const CMovementStatus& status) {
     return 1;
 }
 
-// VERIFY: dc709fa2 manual
-// OFFSET: 0x006F0F10
 int32_t CMovement_C::OnStrafeStop(uint32_t time, const CMovementStatus& status) {
     uint32_t oldFlags = this->m_flags;
 
@@ -3743,8 +3390,6 @@ int32_t CMovement_C::OnStrafeStop(uint32_t time, const CMovementStatus& status) 
     return 1;
 }
 
-// VERIFY: 6d7dfd89 auto
-// OFFSET: 0x006F1010
 int32_t CMovement_C::OnTurnStart(uint32_t time, const CMovementStatus& status, int32_t left) {
     if (!this->UpdateStatus(time, status, left ? PMOVE_TURN_START_LFT : PMOVE_TURN_START_RGT, 0.0f)) {
         return 0;
@@ -3757,8 +3402,6 @@ int32_t CMovement_C::OnTurnStart(uint32_t time, const CMovementStatus& status, i
     return 1;
 }
 
-// VERIFY: 0b0c6839 auto
-// OFFSET: 0x006F1080
 int32_t CMovement_C::OnTurnStop(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateStatus(time, status, PMOVE_TURN_STOP, 0.0f)) {
         return 0;
@@ -3769,8 +3412,6 @@ int32_t CMovement_C::OnTurnStop(uint32_t time, const CMovementStatus& status) {
     return result;
 }
 
-// VERIFY: 1d65bf31 manual
-// OFFSET: 0x006F10D0
 int32_t CMovement_C::OnSetRunMode(uint32_t time, const CMovementStatus& status, int32_t run) {
     if (!this->UpdateStatus(time, status, run ? PMOVE_SET_RUN_MODE : PMOVE_SET_WALK_MODE, 0.0f)) {
         return 0;
@@ -3780,8 +3421,6 @@ int32_t CMovement_C::OnSetRunMode(uint32_t time, const CMovementStatus& status, 
     return 1;
 }
 
-// VERIFY: c9e3d5be manual
-// OFFSET: 0x006F1120
 int32_t CMovement_C::OnTeleport(uint32_t time, const CMovementStatus& status) {
     if (!this->UpdateStatus(time, status, MOVEEVENT_TELEPORT, 0.0f)) {
         return 0;
@@ -3800,8 +3439,6 @@ int32_t CMovement_C::OnTeleport(uint32_t time, const CMovementStatus& status) {
     return 1;
 }
 
-// VERIFY: 64beef1a manual
-// OFFSET: 0x006EB020
 void CMovement_C::OnSplineStopSwim() {
     this->StopSwim();
 
@@ -3810,8 +3447,6 @@ void CMovement_C::OnSplineStopSwim() {
     }
 }
 
-// VERIFY: 02499f55 auto
-// OFFSET: 0x006EB060
 void CMovement_C::OnSplineToggleHover(int32_t hover) {
     if (hover) {
         this->Jump(0);
@@ -3824,8 +3459,6 @@ void CMovement_C::OnSplineToggleHover(int32_t hover) {
     this->Hover(hover);
 }
 
-// VERIFY: c5691530 auto
-// OFFSET: 0x006EB9D0
 void CMovement_C::OnSplineRoot() {
     this->TryRoot();
 
@@ -3836,8 +3469,6 @@ void CMovement_C::OnSplineRoot() {
     this->RemoveFromMoversList(1);
 }
 
-// VERIFY: f48a070e manual
-// OFFSET: 0x006EBA20
 void CMovement_C::OnSplineUnRoot() {
     this->UnRoot(1);
 
@@ -3848,8 +3479,6 @@ void CMovement_C::OnSplineUnRoot() {
     this->m_unit->UnRootEffects();
 }
 
-// VERIFY: 341da3f2 auto
-// OFFSET: 0x006EBC20
 int32_t CMovement_C::OnSplineEnableGravity(BOOL enable) {
     if (!this->EnableGravity(enable)) {
         return 0;
@@ -3859,16 +3488,12 @@ int32_t CMovement_C::OnSplineEnableGravity(BOOL enable) {
     return 1;
 }
 
-// VERIFY: d3d4d3de auto
-// OFFSET: 0x006EBF70
 void CMovement_C::OnSplineStartSwim() {
     this->StartSwim();
     this->HandlePendingActions();
     this->RemoveFromMoversList(1);
 }
 
-// VERIFY: 7c5d2bd6 manual
-// OFFSET: 0x006E96C0
 void CMovement_C::SetSplineParabolic(float verticalAcceleration, uint32_t effectStartTime) {
     CMOVEMENT_ASSERT(IsSplineMover());
     STORM_ASSERT(m_spline->flags & 0x00000800);
@@ -3890,8 +3515,6 @@ void CMovement_C::SetSplineParabolic(float verticalAcceleration, uint32_t effect
     }
 }
 
-// VERIFY: e1e1b87f auto
-// OFFSET: 0x006E9780
 void CMovement_C::SetSplineAnimation(uint8_t animType, uint32_t effectStartTime) {
     CMOVEMENT_ASSERT(IsSplineMover());
     STORM_ASSERT(m_spline->flags & 0x00200000);
@@ -3905,8 +3528,6 @@ void CMovement_C::SetSplineAnimation(uint8_t animType, uint32_t effectStartTime)
     }
 }
 
-// VERIFY: ac05273e auto
-// OFFSET: 0x006EB650
 int32_t CMovement_C::TryStartFallingLocal() {
     if (!this->TryStartFalling()) {
         return 0;
@@ -3917,8 +3538,6 @@ int32_t CMovement_C::TryStartFallingLocal() {
     return 1;
 }
 
-// VERIFY: b800678d manual
-// OFFSET: 0x006EB680
 int32_t CMovement_C::OnSpline(const C3Vector* points, uint32_t pointCount, uint32_t duration, uint32_t splineFlags, uint32_t splineId) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: movement logs. 0.9.1 CMovement::OnSpline (0x004672F8) wrote this first and "Done receiving new
@@ -3950,8 +3569,6 @@ int32_t CMovement_C::OnSpline(const C3Vector* points, uint32_t pointCount, uint3
     return 1;
 }
 
-// VERIFY: 64ba484e manual
-// OFFSET: 0x006EE510
 void CMovement_C::SetFacingAndFlush(float facing, int32_t flush) {
     this->SetFacing(facing);
 
@@ -3961,16 +3578,12 @@ void CMovement_C::SetFacingAndFlush(float facing, int32_t flush) {
     }
 }
 
-// VERIFY: 1d0f2200 auto
-// OFFSET: 0x006F0C70
 void CMovement_C::ForceSetTransport(WOWGUID transport, uint8_t seat, BOOL force) {
     if (this->ForceSetTransportInt(transport, seat, force) && this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover) {
         this->m_unit->SendMovementUpdate(MovementGetGlobals()->GetLastUpdateTime(), CMSG_MOVE_CHANGE_TRANSPORT, 0.0f, 0, 0, 0xFF);
     }
 }
 
-// VERIFY: 05a10712 auto
-// OFFSET: 0x006F11B0
 void CMovement_C::OnSplineSnap(uint32_t splineId, const C3Vector& destination, uint32_t splineFlags, int32_t flush) {
     this->AddSpline(destination);
 
@@ -3986,8 +3599,6 @@ void CMovement_C::OnSplineSnap(uint32_t splineId, const C3Vector& destination, u
     this->OnSplineStop(MovementGetGlobals()->currUpdateTime);
 }
 
-// VERIFY: ada38338 manual
-// OFFSET: 0x006E9050
 void CPlayerMoveEvent::FromMoveStatus(const CMovementStatus& status) {
     this->transportGuid = status.transportGuid;
     this->moveFlags = status.moveFlags;
@@ -4009,8 +3620,6 @@ void CPlayerMoveEvent::FromMoveStatus(const CMovementStatus& status) {
     this->fallTime = status.fallTime;
 }
 
-// VERIFY: 90a2e8c4 manual
-// OFFSET: 0x006EA550
 void CMovement_C::Extrapolate(uint32_t time, uint32_t elapsed) {
     if (!elapsed || !(this->m_flags & MOVEMENTFLAG_MOVING_MASK) || this->IsSplineMover()) {
         return;
@@ -4046,10 +3655,7 @@ void CMovement_C::Extrapolate(uint32_t time, uint32_t elapsed) {
     }
 }
 
-// VERIFY: 760d3d30 auto
-// OFFSET: 0x006EC950
 void CMovement_C::AddPlayerMoveEvent(uint32_t eventTime, MoveEventId eventType, bool needAck, uint32_t ackCounter, const C2Vector& direction, float speed, float verticalSpeed, const CMovementStatus* status) {
-    // 12213: "uint(eventType) < NUM_PMOVE_EVTS"
     CMOVEMENT_ASSERT(uint32_t(eventType) < NUM_PMOVE_EVTS);
 
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, eventType);
@@ -4074,8 +3680,6 @@ void CMovement_C::AddPlayerMoveEvent(uint32_t eventTime, MoveEventId eventType, 
     }
 }
 
-// VERIFY: 0708a62a auto
-// OFFSET: 0x006ECA00
 void CMovement_C::AddPlayerTeleportEvent(uint32_t eventTime, bool needAck, uint32_t ackCounter, const CMovementStatus& status) {
     CPlayerMoveEvent* event = CPlayerMoveQueue::AllocEvent(eventTime, MOVEEVENT_TELEPORT);
     event->needAck = needAck;
@@ -4103,14 +3707,10 @@ void CMovement_C::AddPlayerTeleportEvent(uint32_t eventTime, bool needAck, uint3
     }
 }
 
-// VERIFY: 69b75879 auto
-// OFFSET: 0x006ED890
 void CMovement_C::OnTeleportLocal(uint32_t eventTime, uint32_t ackCounter, const CMovementStatus& status) {
     this->AddPlayerTeleportEvent(eventTime, true, ackCounter, status);
 }
 
-// VERIFY: 72a548fd manual
-// OFFSET: 0x006ED8B0
 int32_t CMovement_C::UpdateLaunchStatus(uint32_t time, const CMovementStatus& status, MoveEventId eventId, const C2Vector& direction, float speed, float verticalSpeed) {
     int32_t timeOffset;
 
@@ -4136,8 +3736,6 @@ int32_t CMovement_C::UpdateLaunchStatus(uint32_t time, const CMovementStatus& st
     return 1;
 }
 
-// VERIFY: 2804acae manual
-// OFFSET: 0x006EE870
 void CMovement_C::OnSetActiveMover() {
     this->FlushMoveQueue(0, 0);
     CMovementGlobals* globals = MovementGetGlobals();
@@ -4162,19 +3760,14 @@ void CMovement_C::OnSetActiveMover() {
     if (!this->m_spline || (this->m_spline->flags & SPLINEFLAG_NO_SPLINE)) {
         this->OnFallLocal(globals->GetLastUpdateTime());
         STORM_ASSERT(!IsTranslating() || int32_t(globals->GetLastUpdateTime() - globals->GetNextHeartBeatTime()) < 0);
-        // 12213: "!IsTranslating() || !(!(int((globals->GetLastUpdateTime())-(globals->GetNextHeartBeatTime())) < 0))"
     }
 }
 
-// VERIFY: d88e4018 auto
-// OFFSET: 0x006EE920
 void CMovement_C::OnUnsetActiveMover() {
     this->FlushMoveQueue(1, 1);
     this->m_flags &= ~MOVEMENTFLAG_STATUS_APPLIED;
 }
 
-// VERIFY: aa2810cf manual
-// OFFSET: 0x006F0E30
 int32_t CMovement_C::OnLaunch(uint32_t time, const CMovementStatus& status, const C2Vector& direction, float speed, float verticalSpeed) {
     if (!this->UpdateLaunchStatus(time, status, MOVEEVENT_KNOCK_BACK, direction, speed, verticalSpeed)) {
         return 0;
@@ -4187,8 +3780,6 @@ int32_t CMovement_C::OnLaunch(uint32_t time, const CMovementStatus& status, cons
     return 1;
 }
 
-// VERIFY: d0faedce manual
-// OFFSET: 0x006EE3A0
 void CMovement_C::OnSetRawFacingLocal(uint32_t eventTime, float facing) {
     float min;
     float max;
@@ -4206,14 +3797,10 @@ void CMovement_C::OnSetRawFacingLocal(uint32_t eventTime, float facing) {
     this->AddPlayerMoveEvent(eventTime, PMOVE_SET_FACING, true, 0, facing, 0.0f, 0);
 }
 
-// VERIFY: 7d47e49c auto
-// OFFSET: 0x006EA520
 int32_t CMovement_C::UpdateTransportStatus(const CClientObjCreate& create) {
     return this->UpdateTransportStatus(WOWGUID{ CMovementShared::UpdateTransportStatus(create.move.status) }, create.move.status.transportSeat);
 }
 
-// VERIFY: 81c65e19 auto
-// OFFSET: 0x006EC390
 void CMovement_C::Disable() {
     CMovementShared::Disable();
     this->m_moveQueue.FreeAll();

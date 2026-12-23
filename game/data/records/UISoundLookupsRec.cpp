@@ -7,8 +7,6 @@ UISoundLookupsRec::UISoundLookupsRec() {
 UISoundLookupsRec::~UISoundLookupsRec() {
 }
 
-// VERIFY: daa61280 auto
-// OFFSET: 0x008BA730
 const char* UISoundLookupsRec::GetFilename() {
     return "DBFilesClient\\UISoundLookups.dbc";
 }

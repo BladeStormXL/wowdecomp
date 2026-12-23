@@ -24,34 +24,34 @@ class CreatureModelDataRec {
         // UNKNOWN_800 = 0x800, // Unused by client.
     };
 
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ MODEL_FLAGS m_flags;
-    /* 0008 */ const char* m_ModelName; // max 259 bytes: strcpy into a 260-byte path
-    /* 000C */ int32_t m_sizeClass;
-    /* 0010 */ float m_modelScale;
-    /* 0014 */ int32_t m_bloodID;
-    /* 0018 */ int32_t m_footprintTextureID;
-    /* 001C */ float m_footprintTextureLength;
-    /* 0020 */ float m_footprintTextureWidth;
-    /* 0024 */ float m_footprintParticleScale;
-    /* 0028 */ int32_t m_foleyMaterialID;
-    /* 002C */ int32_t m_footstepShakeSize;
-    /* 0030 */ int32_t m_deathThudShakeSize;
-    /* 0034 */ int32_t m_soundID;
-    /* 0038 */ float m_collisionWidth;
-    /* 003C */ float m_collisionHeight;
-    /* 0040 */ float m_mountHeight;
-    /* 0044 */ float m_geoBoxMinX;
-    /* 0048 */ float m_geoBoxMinY;
-    /* 004C */ float m_geoBoxMinZ;
-    /* 0050 */ float m_geoBoxMaxX;
-    /* 0054 */ float m_geoBoxMaxY;
-    /* 0058 */ float m_geoBoxMaxZ;
-    /* 005C */ float m_worldEffectScale;
-    /* 0060 */ float m_attachedEffectScale;
-    /* 0064 */ float m_missileCollisionRadius;
-    /* 0068 */ float m_missileCollisionPush;
-    /* 006C */ float m_missileCollisionRaise;
+    int32_t m_ID;
+    MODEL_FLAGS m_flags;
+    const char* m_ModelName; // max 259 bytes: strcpy into a 260-byte path
+    int32_t m_sizeClass;
+    float m_modelScale;
+    int32_t m_bloodID;
+    int32_t m_footprintTextureID;
+    float m_footprintTextureLength;
+    float m_footprintTextureWidth;
+    float m_footprintParticleScale;
+    int32_t m_foleyMaterialID;
+    int32_t m_footstepShakeSize;
+    int32_t m_deathThudShakeSize;
+    int32_t m_soundID;
+    float m_collisionWidth;
+    float m_collisionHeight;
+    float m_mountHeight;
+    float m_geoBoxMinX;
+    float m_geoBoxMinY;
+    float m_geoBoxMinZ;
+    float m_geoBoxMaxX;
+    float m_geoBoxMaxY;
+    float m_geoBoxMaxZ;
+    float m_worldEffectScale;
+    float m_attachedEffectScale;
+    float m_missileCollisionRadius;
+    float m_missileCollisionPush;
+    float m_missileCollisionRaise;
 
     CreatureModelDataRec();
     ~CreatureModelDataRec();

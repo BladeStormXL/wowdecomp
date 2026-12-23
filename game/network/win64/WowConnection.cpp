@@ -10,7 +10,6 @@
 #include "game/network/connection/WDataStore.h"
 #include "game/network/connection/WowConnectionNet.h"
 
-// OFFSET: 0x00466670
 char* WowConnection::PeerAddrToStr(char* buffer, uint32_t size) {
     const sockaddr_in* peer = reinterpret_cast<const sockaddr_in*>(&this->m_peer.peerAddr);
     uint32_t address = peer->sin_addr.s_addr;
@@ -19,7 +18,6 @@ char* WowConnection::PeerAddrToStr(char* buffer, uint32_t size) {
     return buffer;
 }
 
-// OFFSET: 0x00466DE0
 void WowConnection::CloseSocket(int32_t sock) {
     closesocket(sock);
 
@@ -30,7 +28,6 @@ void WowConnection::CloseSocket(int32_t sock) {
     }
 }
 
-// OFFSET: 0x00466F00
 void WowConnection::DoStreamReads() {
     uint8_t buffer[4096];
     uint32_t startTime = OsGetAsyncTimeMs();
@@ -84,7 +81,6 @@ void WowConnection::DoStreamReads() {
     this->ReleaseResponseRef();
 }
 
-// OFFSET: 0x00467270
 WowConnection::WowConnection(int32_t sock, const NETADDR* addr, WowConnectionResponse* response) {
     this->Init(response, nullptr);
     int32_t nameLength = sizeof(this->m_peer.peerAddr);
@@ -95,7 +91,6 @@ WowConnection::WowConnection(int32_t sock, const NETADDR* addr, WowConnectionRes
     this->m_connState = WOWC_CONNECTED;
 }
 
-// OFFSET: 0x004675F0
 WC_SEND_RESULT WowConnection::SendPacket(CDataStore* msg, int32_t headroom) {
     int32_t size = msg->m_size;
     void* data;
@@ -221,7 +216,6 @@ WC_SEND_RESULT WowConnection::SendPacket(CDataStore* msg, int32_t headroom) {
     return result;
 }
 
-// OFFSET: 0x00467990
 WC_SEND_RESULT WowConnection::Send(uint8_t* data, int32_t size, bool raw) {
     WowConnection::s_sendBytes += size;
 
@@ -297,7 +291,6 @@ WC_SEND_RESULT WowConnection::Send(uint8_t* data, int32_t size, bool raw) {
     return result;
 }
 
-// OFFSET: 0x00467BA0
 void WowConnection::DoMessageReads() {
     if (!this->m_readBuffer) {
         this->m_readBuffer = static_cast<uint8_t*>(SMemAlloc(1024, __FILE__, __LINE__, 0));
@@ -458,7 +451,6 @@ void WowConnection::DoMessageReads() {
     this->ReleaseResponseRef();
 }
 
-// OFFSET: 0x00468390
 void WowConnection::CheckConnect() {
     int32_t error;
     int32_t length = sizeof(error);
@@ -504,7 +496,6 @@ void WowConnection::CheckConnect() {
     this->Release();
 }
 
-// OFFSET: 0x00468580
 void WowConnection::CheckAccept() {
     for (int32_t i = 0; i < 1000; i++) {
         NETADDR addr;
@@ -552,7 +543,6 @@ void WowConnection::CheckAccept() {
     }
 }
 
-// OFFSET: 0x00468790
 void WowConnection::DoWrites() {
     this->AddRef();
     this->m_lock.Enter();
@@ -576,7 +566,7 @@ void WowConnection::DoWrites() {
             }
 
             uint32_t writeLen = node->size - node->offset;
-            STORM_ASSERT(static_cast<int32_t>(writeLen) >= 0); // 12213: "writeLen >= 0"
+            STORM_ASSERT(static_cast<int32_t>(writeLen) >= 0);
 
             if (writeLen >= 0x400) {
                 writeLen = 0x400;
@@ -586,7 +576,7 @@ void WowConnection::DoWrites() {
                 int32_t w = send(this->m_sock, reinterpret_cast<char*>(node->data + node->offset), writeLen, 0);
 
                 if (w != static_cast<int32_t>(writeLen)) {
-                    STORM_ASSERT(w < static_cast<int32_t>(writeLen)); // 12213: "w < writeLen"
+                    STORM_ASSERT(w < static_cast<int32_t>(writeLen));
                     if (w > 0) {
                         node->offset += w;
                         break;
@@ -663,7 +653,6 @@ void WowConnection::DoWrites() {
     this->Release();
 }
 
-// OFFSET: 0x00468BA0
 void WowConnection::StartConnect() {
     if (this->m_sock >= 0) {
         if (this->m_netLink.IsLinked()) {
@@ -717,7 +706,6 @@ void WowConnection::StartConnect() {
     this->m_lock.Leave();
 }
 
-// OFFSET: 0x00468D20
 bool WowConnection::Connect(const char* host, uint16_t port, int32_t retryms) {
     uint32_t address = inet_addr(host);
 

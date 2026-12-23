@@ -24,11 +24,11 @@ class CGObject {
 
     // Port: the entity of the object in the world of entities (game/ecs), 0 if it has none. On x64 it takes the place of
     // unknown_0004 and of the padding behind it.
-    /* 0004 */ uint64_t m_entity;
-    /* 0008 */ CGObjectData* m_obj;
-    /* 000C */ void* m_objMirror;
-    /* 0010 */ uint32_t m_heapIndex;
-    /* 0014 */ OBJECT_TYPE_ID m_typeId;
+    uint64_t m_entity;
+    CGObjectData* m_obj;
+    void* m_objMirror;
+    uint32_t m_heapIndex;
+    OBJECT_TYPE_ID m_typeId;
 
     virtual ~CGObject();
 };
@@ -41,14 +41,13 @@ class CGObjectData {
     };
 
 
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ OBJECT_TYPE m_type;
-    /* 000C */ uint32_t m_entryID;
-    /* 0010 */ float m_scale;
-    /* 0014 */ uint32_t m_pad;
+    WOWGUID m_guid;
+    OBJECT_TYPE m_type;
+    uint32_t m_entryID;
+    float m_scale;
+    uint32_t m_pad;
 };
 
-// INLINED
 inline uint32_t CGObject::GetDataSize() {
     return sizeof(CGObjectData);
 }

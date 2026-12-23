@@ -7,14 +7,10 @@ CreatureModelDataRec::CreatureModelDataRec() {
 CreatureModelDataRec::~CreatureModelDataRec() {
 }
 
-// VERIFY: 5ebcc290 auto
-// OFFSET: 0x008AD7F0
 const char* CreatureModelDataRec::GetFilename() {
     return "DBFilesClient\\CreatureModelData.dbc";
 }
 
-// VERIFY: e3868028 auto
-// OFFSET: 0x008AD800
 bool CreatureModelDataRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempModelNameIndices[1];
 

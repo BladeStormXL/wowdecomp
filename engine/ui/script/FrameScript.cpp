@@ -20,57 +20,40 @@
 #include <string_view>
 #include <unordered_map>
 
-// STATIC: 0x00D3F780
 double s_scriptTimeDivisor;
 
-// STATIC: 0x00D3F788
 static void* s_mempool;
 
-// STATIC: 0x00D3F78C
 static lua_State* s_context;
 
-// STATIC: 0x00D3F790
 static int64_t s_scriptTimeUsed;
 
-// STATIC: 0x00D3F798
 static int32_t s_scriptProfileEnabled;
 
-// STATIC: 0x00D3F79C
 int32_t s_inErrorHandler;
 
-// STATIC: 0x00D3F7A0
 static PLURAL_RULE s_pluralRule;
 
-// STATIC: 0x00D3F7A8
 TSHashTable<FrameScript_EventObject, HASHKEY_CONSTSTRI> s_scriptEventsHash;
 
-// STATIC: 0x00D3F7D0
 static TSFixedArray<FrameScript_EventObject*> s_scriptEvents;
 
-// STATIC: 0x00D3F7E0
 static char s_printIndent[128];
 
-// STATIC: 0x00D3F860
 static char s_printBuffer[1024];
 
-// STATIC: 0x00D3FC60
 static char s_packIndent[128];
 
-// STATIC: 0x00AF576C
 int32_t s_errorHandlerRef = -1;
 
-// STATIC: 0x00AF5770
 int32_t s_errorHandlerFunc = -1;
 
-// STATIC: 0x00AF5774
 static int32_t s_recursiveTableHash = -1;
 
-// STATIC: 0x00AF577C
 static const char* s_savedVariablesTaint = "SavedVariables";
 
 static void (*s_contextCallback)(lua_State* L);
 
-// STATIC: 0x00AF57F0
 static const char* s_compatLua =
     "-------------------------------------------------------------------\n"
     "-- Table library\n"
@@ -135,17 +118,12 @@ static const char* s_compatLua =
     "str.join = strjoin\n"
     "str.replace = strreplace\n";
 
-// STATIC: 0x00AF57F4
 static char s_argName[6] = "arg0";
 
-// VERIFY: 6f7f711d manual
-// OFFSET: 0x00816770
 static BOOL IsNotFinite(double value) {
     return !std::isfinite(value);
 }
 
-// VERIFY: de8150e2 manual
-// OFFSET: 0x00817050
 int32_t FrameScript_HookWrapper(lua_State* L) {
     int32_t top = lua_gettop(L);
 
@@ -188,20 +166,14 @@ int32_t FrameScript_HookWrapper(lua_State* L) {
     return results;
 }
 
-// VERIFY: c8513d96 auto
-// OFFSET: 0x00817CE0
 void FrameScript_MemoryCleanup() {
     lua_gc(s_context, LUA_GCRESTART, 0);
 }
 
-// VERIFY: 4e8fafd6 auto
-// OFFSET: 0x00817D00
 void FrameScript_SetPluralRule(PLURAL_RULE rule) {
     s_pluralRule = rule;
 }
 
-// VERIFY: 57567097 manual
-// OFFSET: 0x00817D10
 uint32_t FrameScript_GetPluralIndex(int32_t count) {
     switch (s_pluralRule) {
         case PLURAL_RULE_0:
@@ -231,26 +203,18 @@ uint32_t FrameScript_GetPluralIndex(int32_t count) {
     }
 }
 
-// VERIFY: 33168677 auto
-// OFFSET: 0x00817DA0
 void SetDecimalConversion(int32_t convert) {
     lua_setdecimalconversion(convert);
 }
 
-// VERIFY: fc5212d7 auto
-// OFFSET: 0x00817DB0
 lua_State* FrameScript_GetContext() {
     return s_context;
 }
 
-// VERIFY: 02c71ffb auto
-// OFFSET: 0x00817DC0
 int32_t FrameScript_GetTotalMemoryUsed() {
     return lua_gc(s_context, LUA_GCCOUNT, 0);
 }
 
-// VERIFY: 8190783d auto
-// OFFSET: 0x00817DE0
 const char* FrameScript_GetCurrentObject(lua_State* L, int32_t level) {
     lua_Debug ar;
 
@@ -282,8 +246,6 @@ const char* FrameScript_GetCurrentObject(lua_State* L, int32_t level) {
     return nullptr;
 }
 
-// VERIFY: 5c5c781d auto
-// OFFSET: 0x00817EE0
 char* FrameScript_GetCurrentFunction(lua_State* L, char* buffer, uint32_t bufferLen) {
     lua_Debug ar;
     memset(&ar, 0, sizeof(ar));
@@ -307,24 +269,18 @@ char* FrameScript_GetCurrentFunction(lua_State* L, char* buffer, uint32_t buffer
     return buffer;
 }
 
-// VERIFY: f3afc104 auto
-// OFFSET: 0x00817F90
 void FrameScript_RegisterFunction(const char* name, lua_CFunction function) {
     lua_State* L = s_context;
     lua_pushcfunction(L, function);
     lua_setglobal(L, name);
 }
 
-// VERIFY: dab106df auto
-// OFFSET: 0x00817FD0
 void FrameScript_UnregisterFunction(const char* name) {
     lua_State* L = s_context;
     lua_pushnil(L);
     lua_setglobal(L, name);
 }
 
-// VERIFY: bfbda437 auto
-// OFFSET: 0x00818010
 int32_t FrameScript_GetVariable(const char* name, const char*& value) {
     lua_State* L = s_context;
     int32_t result = 0;
@@ -342,8 +298,6 @@ int32_t FrameScript_GetVariable(const char* name, const char*& value) {
     return result;
 }
 
-// VERIFY: ffd8aefd manual
-// OFFSET: 0x00818070
 char* FrameScript_Sprintf(lua_State* L, int32_t index, char* buffer, uint32_t bufferLen) {
     size_t length;
     const char* format = luaL_checklstring(L, index, &length);
@@ -496,8 +450,6 @@ char* FrameScript_Sprintf(lua_State* L, int32_t index, char* buffer, uint32_t bu
     return buffer;
 }
 
-// VERIFY: f3b61628 manual
-// OFFSET: 0x008183A0
 static void PrintVariable(HOSFILE file, lua_State* L, int32_t index, int32_t depth) {
     uint32_t written;
 
@@ -709,8 +661,6 @@ static void PrintVariable(HOSFILE file, lua_State* L, int32_t index, int32_t dep
     OsWriteFile(file, s_printBuffer, SStrLen(s_printBuffer), &written);
 }
 
-// VERIFY: b1d469c4 auto
-// OFFSET: 0x00818B50
 int32_t FrameScript_PrintVariable(HOSFILE file, const char* name) {
     lua_State* L = s_context;
 
@@ -739,8 +689,6 @@ int32_t FrameScript_PrintVariable(HOSFILE file, const char* name) {
     return 1;
 }
 
-// VERIFY: fd959c82 manual
-// OFFSET: 0x00818C40
 int32_t FrameScript_LoadVariables(const char* filename, CStatus* status) {
     lua_State* L = s_context;
 
@@ -813,8 +761,6 @@ int32_t FrameScript_LoadVariables(const char* filename, CStatus* status) {
     return 1;
 }
 
-// VERIFY: d3ad0327 auto
-// OFFSET: 0x00818E50
 int32_t FrameScript_ExecuteBuffer(const char* buffer, size_t bytes, const char* bufferName, CStatus* status, const char* wrapper) {
     STORM_ASSERT(s_context);
 
@@ -859,8 +805,6 @@ int32_t FrameScript_ExecuteBuffer(const char* buffer, size_t bytes, const char* 
     return 1;
 }
 
-// VERIFY: 82c92a71 auto
-// OFFSET: 0x00818F60
 int32_t FrameScript_ExecuteFile(const char* filename, const char* wrapper, MD5_CTX* md5, CStatus* status) {
     const char* path = filename;
     char normalized[260];
@@ -915,8 +859,6 @@ int32_t FrameScript_ExecuteFile(const char* filename, const char* wrapper, MD5_C
     return result;
 }
 
-// VERIFY: 950ee226 auto
-// OFFSET: 0x008190C0
 int32_t FrameScript_CompileFunction(const char* name, const char* wrapper, const char* body, CStatus* status) {
     lua_State* L = s_context;
 
@@ -954,14 +896,10 @@ int32_t FrameScript_CompileFunction(const char* name, const char* wrapper, const
     return function;
 }
 
-// VERIFY: 631b4ce4 auto
-// OFFSET: 0x008191F0
 void FrameScript_ReleaseFunction(int32_t function) {
     luaL_unref(s_context, LUA_REGISTRYINDEX, function);
 }
 
-// VERIFY: c2fefd61 auto
-// OFFSET: 0x00819210
 void FrameScript_Execute(const char* source, const char* filename, const char* taint) {
     const char* savedTaint = lua_tainted;
 
@@ -993,20 +931,14 @@ void FrameScript_Execute(const char* source, const char* filename, const char* t
     }
 }
 
-// VERIFY: 755df109 auto
-// OFFSET: 0x008192E0
 double FrameScript_GetScriptCPUUsage() {
     return s_scriptTimeUsed * s_scriptTimeDivisor;
 }
 
-// VERIFY: fa9bf256 auto
-// OFFSET: 0x008192F0
 int32_t FrameScript_GetErrorHandlerReference() {
     return s_errorHandlerRef;
 }
 
-// VERIFY: 1baa9ed0 auto
-// OFFSET: 0x00819300
 void FrameScript_PackVariable(lua_State* L, const char* name, int32_t depth, char* buffer, uint32_t bufferLen) {
     char line[1024];
 
@@ -1111,8 +1043,6 @@ void FrameScript_PackVariable(lua_State* L, const char* name, int32_t depth, cha
     }
 }
 
-// VERIFY: 472836ad auto
-// OFFSET: 0x00819730
 static int32_t FrameScript_HandleError(lua_State* L) {
     if (!lua_isstring(L, -1)) {
         lua_pushstring(L, "UNKNOWN ERROR");
@@ -1142,8 +1072,6 @@ static int32_t FrameScript_HandleError(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6d24b23a auto
-// OFFSET: 0x00819BB0
 int32_t FrameScript_Initialize(int32_t profile) {
     STORM_ASSERT(!s_context);
 
@@ -1341,10 +1269,7 @@ int32_t FrameScript_GetEventIndex(const char* name, int32_t hint) {
 // The text a script gave for a token, with the forms for a count and a gender tried first, and no check: what a
 // font string, a button or a script shows. A text that the client is about to format is read with
 // FrameScript_GetFormat.
-// VERIFY: 65dd09ef manual
-// OFFSET: 0x00819D40
 const char* FrameScript_GetText(const char* token, int32_t count, FRAMESCRIPT_GENDER gender) {
-    // STATIC: 0x00D3FCE0
     static const char* text;
 
     text = "";
@@ -1358,8 +1283,6 @@ const char* FrameScript_GetFormat(const char* token, int32_t count, FRAMESCRIPT_
     return name.empty() ? text : TextSafeAsFormat(name.c_str(), text);
 }
 
-// VERIFY: cfc227f0 manual
-// OFFSET: 0x00819EA0
 void FrameScript_Execute(int32_t function, FrameScript_Object* object, int32_t argCount, const char* taint, FrameScript_EventObject* event) {
     lua_State* L = s_context;
     int64_t start = 0;
@@ -1495,8 +1418,6 @@ void FrameScript_Execute(int32_t function, FrameScript_Object* object, int32_t a
     }
 }
 
-// VERIFY: b79cad76 auto
-// OFFSET: 0x0081A450
 void FrameScript_GetEventCPUUsage(const char* name, double* time, uint32_t* count) {
     int64_t timeUsed = 0;
     uint32_t signalCount = 0;
@@ -1510,8 +1431,6 @@ void FrameScript_GetEventCPUUsage(const char* name, double* time, uint32_t* coun
     *count = signalCount;
 }
 
-// VERIFY: ae3608a7 manual
-// OFFSET: 0x0081A4D0
 void FrameScript_ResetCPUUsage() {
     s_scriptTimeUsed = 0;
 
@@ -1523,14 +1442,10 @@ void FrameScript_ResetCPUUsage() {
     lua_gcresettimes(s_context);
 }
 
-// VERIFY: 1cb4c5ea manual
-// OFFSET: 0x0081A6B0
 FrameScript_EventObject::~FrameScript_EventObject() {
     this->m_listeners.Clear();
 }
 
-// VERIFY: 136616c2 manual
-// OFFSET: 0x0081A790
 void FrameScript_RegisterScriptEvent(FrameScript_Object* object, FrameScript_EventObject* event) {
     if (event->m_pendingSignalCount) {
         for (EVENTLISTENERNODE* node = event->m_registerListeners.Head(); !event->m_registerListeners.IsEnd(node); node = event->m_registerListeners.RawNext(node)) {
@@ -1547,8 +1462,6 @@ void FrameScript_RegisterScriptEvent(FrameScript_Object* object, FrameScript_Eve
     }
 }
 
-// VERIFY: 1181f6bd manual
-// OFFSET: 0x0081A8C0
 void FrameScript_UnregisterScriptEvent(FrameScript_Object* object, FrameScript_EventObject* event) {
     if (event->m_pendingSignalCount) {
         for (EVENTLISTENERNODE* node = event->m_unregisterListeners.Head(); !event->m_unregisterListeners.IsEnd(node); node = event->m_unregisterListeners.RawNext(node)) {
@@ -1569,8 +1482,6 @@ void FrameScript_UnregisterScriptEvent(FrameScript_Object* object, FrameScript_E
     }
 }
 
-// VERIFY: 29317daf manual
-// OFFSET: 0x0081A9A0
 void FrameScript_Destroy() {
     STORM_ASSERT(s_context);
 
@@ -1583,8 +1494,6 @@ void FrameScript_Destroy() {
     s_scriptEvents.Clear();
 }
 
-// VERIFY: 8009da99 manual
-// OFFSET: 0x0081AA00
 void FrameScript_SignalEvent(uint32_t index, lua_State* L, int32_t argCount) {
     JOBS_ASSERT_SERIAL();
     if (!s_scriptEvents.Count()) {
@@ -1643,8 +1552,6 @@ void FrameScript_SignalEvent(uint32_t index, lua_State* L, int32_t argCount) {
     }
 }
 
-// VERIFY: 96fb99f3 auto
-// OFFSET: 0x0081AC70
 void FrameScript_Flush() {
     if (s_context) {
         FrameScript_Destroy();
@@ -1652,8 +1559,6 @@ void FrameScript_Flush() {
     }
 }
 
-// VERIFY: 34c0cd89 manual
-// OFFSET: 0x0081AC90
 void vFrameScript_SignalEvent(uint32_t index, const char* format, va_list args) {
     JOBS_ASSERT_SERIAL();
     if (!s_scriptEvents.Count()) {
@@ -1724,8 +1629,6 @@ void vFrameScript_SignalEvent(uint32_t index, const char* format, va_list args) 
     }
 }
 
-// VERIFY: 5d689ba0 auto
-// OFFSET: 0x0081AEE0
 FrameScript_EventObject::FrameScript_EventObject() {
     this->m_key.m_str = nullptr;
     this->m_timeUsed = 0;
@@ -1733,8 +1636,6 @@ FrameScript_EventObject::FrameScript_EventObject() {
     this->m_pendingSignalCount = 0;
 }
 
-// VERIFY: d3aa1ca5 manual
-// OFFSET: 0x0081B510
 TSList<EVENTLISTENERNODE>* FrameScript_GetEventListeners(const char* name) {
     STORM_ASSERT(name);
 
@@ -1743,8 +1644,6 @@ TSList<EVENTLISTENERNODE>* FrameScript_GetEventListeners(const char* name) {
     return event ? &event->m_listeners : nullptr;
 }
 
-// VERIFY: 3031d147 auto
-// OFFSET: 0x0081B530
 void FrameScript_SignalEvent(uint32_t index, const char* format, ...) {
     va_list args;
     va_start(args, format);
@@ -1752,8 +1651,6 @@ void FrameScript_SignalEvent(uint32_t index, const char* format, ...) {
     va_end(args);
 }
 
-// VERIFY: 2207d978 manual
-// OFFSET: 0x0081B5F0
 void FrameScript_CreateEvents(const char** names, uint32_t count) {
     STORM_ASSERT(s_scriptEvents.Count() == 0);
 
@@ -1774,19 +1671,14 @@ void FrameScript_CreateEvents(const char** names, uint32_t count) {
     }
 }
 
-// STATIC: 0x00D3F778
 int32_t FrameScript_Object::s_objectTypes;
 
-// VERIFY: 53798b75 auto
-// OFFSET: 0x00482AA0
 const char* FrameScript_Object::GetDisplayName() {
     const char* name = this->GetName();
 
     return name ? name : "<unnamed>";
 }
 
-// VERIFY: da17dfd1 auto
-// OFFSET: 0x00488380
 int32_t FrameScript_Object::GetLuaObjectRef() {
     if (!this->lua_registered) {
         this->RegisterScriptObject(nullptr);
@@ -1795,8 +1687,6 @@ int32_t FrameScript_Object::GetLuaObjectRef() {
     return this->lua_objectRef;
 }
 
-// VERIFY: 1a7b2f73 auto
-// OFFSET: 0x00816790
 int32_t FrameScript_Object::CreateScriptMetaTable(lua_State* L, void (*registerFunc)(lua_State*)) {
     lua_newtable(L);
     lua_pushstring(L, "__index");
@@ -1807,8 +1697,6 @@ int32_t FrameScript_Object::CreateScriptMetaTable(lua_State* L, void (*registerF
     return luaL_ref(L, LUA_REGISTRYINDEX);
 }
 
-// VERIFY: 9883b20b manual
-// OFFSET: 0x008167E0
 void FrameScript_Object::FillScriptMethodTable(lua_State* L, FrameScript_Method* methods, int32_t count) {
     for (int32_t i = 0; i < count; i++) {
         lua_pushstring(L, methods[i].name);
@@ -1817,8 +1705,6 @@ void FrameScript_Object::FillScriptMethodTable(lua_State* L, FrameScript_Method*
     }
 }
 
-// VERIFY: 12a35642 auto
-// OFFSET: 0x00816830
 FrameScript_Object::ScriptIx* FrameScript_Object::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
     if (!SStrCmpI(name, "OnEvent", STORM_MAX_STR)) {
         data.m_wrapper = "return function(self,event,...) %s end";
@@ -1828,8 +1714,6 @@ FrameScript_Object::ScriptIx* FrameScript_Object::GetScriptByName(const char* na
     return nullptr;
 }
 
-// VERIFY: 91b0dc03 auto
-// OFFSET: 0x00816870
 void FrameScript_Object::GetScriptTime(lua_State* L, const FrameScript_Object::ScriptIx& script, double* time, uint32_t* calls) {
     if (!script.m_luaRef) {
         return;
@@ -1847,28 +1731,20 @@ void FrameScript_Object::GetScriptTime(lua_State* L, const FrameScript_Object::S
     *calls += functionCalls;
 }
 
-// VERIFY: d82c975a auto
-// OFFSET: 0x00819810
 FrameScript_Object::ScriptIx::~ScriptIx() {
     if (this->m_luaRef) {
         luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, this->m_luaRef);
     }
 }
 
-// VERIFY: 37adfba3 auto
-// OFFSET: 0x00819830
 FrameScript_Object::FrameScript_Object() {
     this->lua_registered = 0;
     this->lua_objectRef = LUA_NOREF;
 }
 
-// VERIFY: b0bf6152 auto
-// OFFSET: [0x00819850, 0x00819E50]
 FrameScript_Object::~FrameScript_Object() {
 }
 
-// VERIFY: 12e14749 auto
-// OFFSET: 0x00819880
 void FrameScript_Object::RegisterScriptObject(const char* name) {
     lua_State* L = FrameScript_GetContext();
 
@@ -1917,8 +1793,6 @@ void FrameScript_Object::RegisterScriptObject(const char* name) {
     }
 }
 
-// VERIFY: 067f37ae auto
-// OFFSET: 0x008199C0
 void FrameScript_Object::UnregisterScriptObject(const char* name) {
     lua_State* L = FrameScript_GetContext();
 
@@ -1938,8 +1812,6 @@ void FrameScript_Object::UnregisterScriptObject(const char* name) {
     }
 }
 
-// VERIFY: c69819bb auto
-// OFFSET: 0x0081A2C0
 void FrameScript_Object::RunScript(const FrameScript_Object::ScriptIx& script, int32_t argCount, const char* taint) {
     if (!taint) {
         taint = script.m_tainted;
@@ -1948,8 +1820,6 @@ void FrameScript_Object::RunScript(const FrameScript_Object::ScriptIx& script, i
     FrameScript_Execute(script.m_luaRef, this, argCount, taint, nullptr);
 }
 
-// VERIFY: 965dec45 auto
-// OFFSET: 0x0081B330
 int32_t FrameScript_Object::IsScriptEventRegistered(const char* name) {
     STORM_ASSERT(name);
 
@@ -1966,8 +1836,6 @@ int32_t FrameScript_Object::IsScriptEventRegistered(const char* name) {
     return 0;
 }
 
-// VERIFY: 3ab070bd manual
-// OFFSET: 0x0081B380
 int32_t FrameScript_Object::RegisterScriptEvent(const char* string2) {
     FrameScript_EventObject* event = s_scriptEventsHash.Ptr(string2);
 
@@ -1995,8 +1863,6 @@ int32_t FrameScript_Object::RegisterScriptEvent(const char* string2) {
     return 1;
 }
 
-// VERIFY: f450bc3d manual
-// OFFSET: 0x0081B410
 void FrameScript_Object::UnregisterScriptEvent(const char* string2) {
     FrameScript_EventObject* event = s_scriptEventsHash.Ptr(string2);
 
@@ -2016,27 +1882,20 @@ void FrameScript_Object::UnregisterScriptEvent(const char* string2) {
     FrameScript_UnregisterScriptEvent(this, event);
 }
 
-// VERIFY: e2ddf32b manual
-// OFFSET: 0x0081B470
 void FrameScript_Object::RegisterAllScriptEvents() {
     for (FrameScript_EventObject* event = s_scriptEventsHash.m_fulllist.Head(); event; event = s_scriptEventsHash.m_fulllist.Next(event)) {
         this->RegisterScriptEvent(event->m_key.m_str);
     }
 }
 
-// VERIFY: 5895f3a8 manual
-// OFFSET: 0x0081B4C0
 void FrameScript_Object::UnregisterAllScriptEvents() {
     for (FrameScript_EventObject* event = s_scriptEventsHash.m_fulllist.Head(); event; event = s_scriptEventsHash.m_fulllist.Next(event)) {
         this->UnregisterScriptEvent(event->m_key.m_str);
     }
 }
 
-// STATIC: 0x00D3F770
 static int64_t s_debugProfileStart;
 
-// VERIFY: b4a5451d auto
-// OFFSET: 0x008168D0
 static int32_t Script_setglobal(lua_State* L) {
     const char* name = luaL_checkstring(L, 1);
     lua_settop(L, 2);
@@ -2045,8 +1904,6 @@ static int32_t Script_setglobal(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5a22310d auto
-// OFFSET: 0x00816910
 static int32_t Script_getglobal(lua_State* L) {
     if (lua_isstring(L, 1)) {
         lua_getfield(L, LUA_GLOBALSINDEX, lua_tostring(L, 1));
@@ -2057,8 +1914,6 @@ static int32_t Script_getglobal(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b949915a manual
-// OFFSET: 0x00816960
 static int32_t Script_strtrim(lua_State* L) {
     const char* string = luaL_checkstring(L, 1);
     const char* chars = luaL_optstring(L, 2, " \t\r\n");
@@ -2111,8 +1966,6 @@ static int32_t Script_strtrim(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 11413fb1 manual
-// OFFSET: 0x00816A60
 static int32_t Script_strsplit(lua_State* L) {
     const char* delimiters = luaL_checkstring(L, 1);
     const char* string = luaL_checkstring(L, 2);
@@ -2155,8 +2008,6 @@ static int32_t Script_strsplit(lua_State* L) {
     return count + 1;
 }
 
-// VERIFY: cad68086 auto
-// OFFSET: 0x00816B60
 static int32_t Script_strjoin(lua_State* L) {
     size_t length;
     const char* separator = luaL_checklstring(L, 1, &length);
@@ -2188,8 +2039,6 @@ static int32_t Script_strjoin(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e631ca5d auto
-// OFFSET: 0x00816C40
 static int32_t Script_strreplace(lua_State* L) {
     size_t length;
     size_t searchLength;
@@ -2254,16 +2103,12 @@ static int32_t Script_strreplace(lua_State* L) {
     return 2;
 }
 
-// VERIFY: ff6f3541 auto
-// OFFSET: 0x00816D80
 static int32_t Script_strconcat(lua_State* L) {
     lua_concat(L, lua_gettop(L));
 
     return 1;
 }
 
-// VERIFY: 8c9d9de7 auto
-// OFFSET: 0x00816DA0
 static int32_t Script_issecure(lua_State* L) {
     if (lua_tainted) {
         lua_pushnil(L);
@@ -2274,8 +2119,6 @@ static int32_t Script_issecure(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ed335c44 auto
-// OFFSET: 0x00816DE0
 static int32_t Script_issecurevariable(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE) {
         lua_pushvalue(L, LUA_GLOBALSINDEX);
@@ -2319,8 +2162,6 @@ static int32_t Script_issecurevariable(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 5259e07f auto
-// OFFSET: 0x00816F00
 static int32_t Script_forceinsecure(lua_State* L) {
     if (!lua_tainted && lua_taintexpected && !lua_taintedclosure) {
         lua_tainted = "*** TaintForced ***";
@@ -2329,8 +2170,6 @@ static int32_t Script_forceinsecure(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5ffaf535 auto
-// OFFSET: 0x00816F30
 static int32_t Script_securecall(lua_State* L) {
     ++lua_taintexpected;
     const char* taint = lua_tainted;
@@ -2372,8 +2211,6 @@ static int32_t Script_securecall(lua_State* L) {
     return top;
 }
 
-// VERIFY: 458bba82 auto
-// OFFSET: 0x00817170
 static int32_t Script_hooksecurefunc(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE) {
         lua_pushvalue(L, LUA_GLOBALSINDEX);
@@ -2447,24 +2284,18 @@ static int32_t Script_hooksecurefunc(lua_State* L) {
     return 0;
 }
 
-// VERIFY: aa0b2992 auto
-// OFFSET: 0x00817350
 static int32_t Script_debugprofilestart(lua_State* L) {
     s_debugProfileStart = OsGetAsyncTimeClocks();
 
     return 0;
 }
 
-// VERIFY: 8e488cf3 auto
-// OFFSET: 0x00817370
 static int32_t Script_debugprofilestop(lua_State* L) {
     lua_pushnumber(L, (static_cast<int64_t>(OsGetAsyncTimeClocks()) - s_debugProfileStart) * s_scriptTimeDivisor);
 
     return 1;
 }
 
-// VERIFY: 712665fd manual
-// OFFSET: 0x008173C0
 static int32_t Script_seterrorhandler(lua_State* L) {
     if (lua_type(L, 1) != LUA_TFUNCTION) {
         luaL_error(L, "Usage: seterrorhandler(errfunc)");
@@ -2480,16 +2311,12 @@ static int32_t Script_seterrorhandler(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e7da762e auto
-// OFFSET: 0x00817420
 static int32_t Script_geterrorhandler(lua_State* L) {
     lua_rawgeti(L, LUA_REGISTRYINDEX, s_errorHandlerFunc);
 
     return 1;
 }
 
-// VERIFY: 20d7d8ce manual
-// OFFSET: 0x00817450
 static int32_t Script_date(lua_State* L) {
     const char* format = luaL_optstring(L, 1, "%c");
     time_t t = lua_isnoneornil(L, 2) ? time(nullptr) : static_cast<time_t>(luaL_checknumber(L, 2));
@@ -2543,8 +2370,6 @@ static int32_t Script_date(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 385ff36c manual
-// OFFSET: 0x00817650
 static int32_t Script_time(lua_State* L) {
     time_t t;
 
@@ -2610,16 +2435,12 @@ static int32_t Script_time(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 35211e53 auto
-// OFFSET: 0x008178A0
 static int32_t Script_difftime(lua_State* L) {
     lua_pushnumber(L, difftime(static_cast<time_t>(luaL_checknumber(L, 1)), static_cast<time_t>(luaL_optnumber(L, 2, 0))));
 
     return 1;
 }
 
-// VERIFY: 4d31c728 manual
-// OFFSET: 0x008178F0
 static int32_t Script_debugstack(lua_State* L) {
     lua_State* L1 = L;
     uint32_t level = 1;
@@ -2709,8 +2530,6 @@ static int32_t Script_debugstack(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 348d552b manual
-// OFFSET: 0x00817BF0
 static int32_t Script_scrub(lua_State* L) {
     int32_t top = lua_gettop(L);
     lua_checkstack(L, 1);
@@ -2727,8 +2546,6 @@ static int32_t Script_scrub(lua_State* L) {
     return top;
 }
 
-// VERIFY: d7c57f5a auto
-// OFFSET: 0x00817C70
 static int32_t Script_strlenutf8(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: strlenutf8(string)");
@@ -2740,8 +2557,6 @@ static int32_t Script_strlenutf8(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 28a509c4 auto
-// OFFSET: 0x00819A60
 static int32_t Script_debuglocals(lua_State* L) {
     if (!s_inErrorHandler) {
         return 0;
@@ -2780,8 +2595,6 @@ static int32_t Script_debuglocals(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 85de31cd auto
-// OFFSET: 0x008E5250
 static int32_t Script_debugload(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -2790,8 +2603,6 @@ static int32_t Script_debugload(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2907b51f auto
-// OFFSET: 0x008E5250
 static int32_t Script_debuginfo(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -2800,8 +2611,6 @@ static int32_t Script_debuginfo(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c72f64d9 auto
-// OFFSET: 0x008E5250
 static int32_t Script_debugprint(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -2810,8 +2619,6 @@ static int32_t Script_debugprint(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 41518b2f auto
-// OFFSET: 0x008E5250
 static int32_t Script_debugdump(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -2820,8 +2627,6 @@ static int32_t Script_debugdump(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7104531d auto
-// OFFSET: 0x008E5250
 static int32_t Script_debugbreak(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -2830,8 +2635,6 @@ static int32_t Script_debugbreak(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 11b77409 auto
-// OFFSET: 0x008E5250
 static int32_t Script_debughook(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -2840,8 +2643,6 @@ static int32_t Script_debughook(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 580c4aae auto
-// OFFSET: 0x008E5250
 static int32_t Script_debugtimestamp(lua_State* L) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // TODO: debug-only, compiled out of the 3.3.5 release build (body folds into the shared return-0 stub).
@@ -2850,7 +2651,6 @@ static int32_t Script_debugtimestamp(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00A443A8
 const luaL_Reg s_extraFuncs[] = {
     { "setglobal", Script_setglobal },
     { "getglobal", Script_getglobal },

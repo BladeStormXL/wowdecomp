@@ -9,20 +9,14 @@
 #include "game/network/connection/WDataStore.h"
 #include "GameVersion.h"
 
-// STATIC: 0x00AB953C
 TSList<RealmConnection::REALMCONNECTIONNODE> RealmConnection::s_allRealmConnections;
 
-// STATIC: 0x00B38CA8
 SCritSect RealmConnection::s_allRealmConnectionsCrit;
 
-// VERIFY: 1d949124 auto
-// INLINED
 RealmConnection::REALMCONNECTIONNODE::REALMCONNECTIONNODE() {
     this->m_connection = nullptr;
 }
 
-// VERIFY: ec31eb67 manual
-// OFFSET: 0x00464C10
 int32_t RealmConnection::HandleCharEnum(uint32_t msgId, uint32_t time, CDataStore* msg) {
     STORM_ASSERT(msgId == SMSG_CHAR_ENUM);
 
@@ -130,8 +124,6 @@ int32_t RealmConnection::HandleCharEnum(uint32_t msgId, uint32_t time, CDataStor
     return 1;
 }
 
-// VERIFY: fca783d3 auto
-// OFFSET: 0x00464F50
 int32_t RealmConnection::MessageHandler(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     STORM_ASSERT(param);
 
@@ -199,8 +191,6 @@ int32_t RealmConnection::MessageHandler(void* param, NETMESSAGE msgId, uint32_t 
     return result;
 }
 
-// VERIFY: 0d14ec4d manual
-// OFFSET: 0x004650E0
 RealmConnection::RealmConnection(RealmResponse* realmResponse) : m_realmResponse(realmResponse), m_authenticated(0), m_queuePosition(0), m_freeCharacterMigration(0), m_billingTimeRemaining(0), m_billingTimeRested(0), m_billingFlags(RealmConnection::BILLING_FLAGS_NONE), m_accountExpansion(0), m_regionId(0), m_battlegroupId(0), m_realmId(0) {
     this->Initialize();
 
@@ -222,8 +212,6 @@ RealmConnection::RealmConnection(RealmResponse* realmResponse) : m_realmResponse
     RealmConnection::s_allRealmConnectionsCrit.Leave();
 }
 
-// VERIFY: a4dc8cc2 auto
-// OFFSET: 0x00464350
 int32_t RealmConnection::HandleConnect() {
     if (this->m_realmResponse) {
         this->m_realmResponse->GameServerResult(this, "Connected", nullptr, nullptr);
@@ -235,8 +223,6 @@ int32_t RealmConnection::HandleConnect() {
     return NetClient::HandleConnect();
 }
 
-// VERIFY: 2bad756d auto
-// OFFSET: 0x00464390
 int32_t RealmConnection::HandleDisconnect() {
     if (this->m_realmResponse) {
         this->m_realmResponse->GameServerResult(this, "Disconnected", nullptr, nullptr);
@@ -247,8 +233,6 @@ int32_t RealmConnection::HandleDisconnect() {
     return NetClient::HandleDisconnect();
 }
 
-// VERIFY: e27d0b04 auto
-// OFFSET: 0x004643D0
 int32_t RealmConnection::HandleCantConnect() {
     if (this->m_realmResponse) {
         this->m_realmResponse->GameServerResult(this, "Can't Connect", nullptr, nullptr);
@@ -259,8 +243,6 @@ int32_t RealmConnection::HandleCantConnect() {
     return NetClient::HandleCantConnect();
 }
 
-// VERIFY: 2f707bc2 auto
-// OFFSET: 0x00464410
 int32_t RealmConnection::HandleAddonInfo(uint32_t msgId, uint32_t time, CDataStore* msg) {
     if (this->m_realmResponse) {
         this->m_realmResponse->GameServerResult(this, "SMSG_ADDON_INFO", nullptr, nullptr);
@@ -272,8 +254,6 @@ int32_t RealmConnection::HandleAddonInfo(uint32_t msgId, uint32_t time, CDataSto
     return 1;
 }
 
-// VERIFY: b88b6288 auto
-// OFFSET: 0x00464460
 int32_t RealmConnection::HandleCharacterLoginFailed(uint32_t msgId, uint32_t time, CDataStore* msg) {
     uint8_t result;
     msg->Get(result);
@@ -282,16 +262,12 @@ int32_t RealmConnection::HandleCharacterLoginFailed(uint32_t msgId, uint32_t tim
     return 1;
 }
 
-// VERIFY: 197a26a8 auto
-// OFFSET: 0x00464490
 void RealmConnection::SetSelectedRealm(uint32_t regionId, uint32_t battlegroupId, uint32_t realmId) {
     this->m_regionId = regionId;
     this->m_battlegroupId = battlegroupId;
     this->m_realmId = realmId;
 }
 
-// VERIFY: b87ab906 auto
-// OFFSET: 0x00464640
 int32_t RealmConnection::HandleAuthResponse(uint32_t msgId, uint32_t time, CDataStore* msg) {
     STORM_ASSERT(msgId == SMSG_AUTH_RESPONSE);
 
@@ -328,8 +304,6 @@ int32_t RealmConnection::HandleAuthResponse(uint32_t msgId, uint32_t time, CData
     return 1;
 }
 
-// VERIFY: 2c945e3c auto
-// OFFSET: 0x00464730
 int32_t RealmConnection::HandleClientCacheVersion(uint32_t msgId, uint32_t time, CDataStore* msg) {
     if (this->m_realmResponse) {
         this->m_realmResponse->GameServerResult(this, "SMSG_CLIENTCACHE_VERSION", nullptr, nullptr);
@@ -342,8 +316,6 @@ int32_t RealmConnection::HandleClientCacheVersion(uint32_t msgId, uint32_t time,
     return 1;
 }
 
-// VERIFY: f89adfdd auto
-// OFFSET: 0x00464780
 int32_t RealmConnection::HandleCharacterCreate(uint32_t msgId, uint32_t time, CDataStore* msg) {
     uint8_t result;
     msg->Get(result);
@@ -352,8 +324,6 @@ int32_t RealmConnection::HandleCharacterCreate(uint32_t msgId, uint32_t time, CD
     return 1;
 }
 
-// VERIFY: 58fb7628 auto
-// OFFSET: 0x004647B0
 int32_t RealmConnection::HandleCharacterDelete(uint32_t msgId, uint32_t time, CDataStore* msg) {
     uint8_t result;
     msg->Get(result);
@@ -362,8 +332,6 @@ int32_t RealmConnection::HandleCharacterDelete(uint32_t msgId, uint32_t time, CD
     return 1;
 }
 
-// VERIFY: be3ce643 auto
-// OFFSET: 0x004647E0
 int32_t RealmConnection::HandleLogoutResponse(uint32_t msgId, uint32_t time, CDataStore* msg) {
     STORM_ASSERT(msgId == SMSG_LOGOUT_RESPONSE);
 
@@ -377,8 +345,6 @@ int32_t RealmConnection::HandleLogoutResponse(uint32_t msgId, uint32_t time, CDa
     return 1;
 }
 
-// VERIFY: a1616851 manual
-// OFFSET: 0x00464830
 void RealmConnection::HandleAuthChallenge(AuthenticationChallenge* challenge) {
     if (this->m_realmResponse) {
         this->m_realmResponse->GameServerResult(this, "SMSG_AUTH_CHALLENGE", nullptr, nullptr);
@@ -423,8 +389,6 @@ void RealmConnection::HandleAuthChallenge(AuthenticationChallenge* challenge) {
     this->Send(&msg);
 }
 
-// VERIFY: 43999034 manual
-// OFFSET: 0x00464A40
 void RealmConnection::RequestCharacterEnum() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_ENUM_CHARACTERS));
@@ -432,8 +396,6 @@ void RealmConnection::RequestCharacterEnum() {
     this->Send(&msg);
 }
 
-// VERIFY: 490618f4 manual
-// OFFSET: 0x00464AB0
 void RealmConnection::RequestCharacterLogin(WOWGUID guid, int32_t unknown2) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_PLAYER_LOGIN));
@@ -442,8 +404,6 @@ void RealmConnection::RequestCharacterLogin(WOWGUID guid, int32_t unknown2) {
     this->Send(&msg);
 }
 
-// VERIFY: 1d949124 auto
-// OFFSET: 0x00464BC0
 void RealmConnection::PollNet(const void* data, void* param) {
     RealmConnection::s_allRealmConnectionsCrit.Enter();
 
@@ -460,8 +420,6 @@ void RealmConnection::PollNet(const void* data, void* param) {
     RealmConnection::s_allRealmConnectionsCrit.Leave();
 }
 
-// VERIFY: 5c037920 manual
-// OFFSET: [0x00465320, 0x00465450]
 RealmConnection::~RealmConnection() {
     RealmConnection::s_allRealmConnectionsCrit.Enter();
 
@@ -494,37 +452,23 @@ RealmConnection::~RealmConnection() {
     RealmConnection::s_allRealmConnectionsCrit.Leave();
 }
 
-// VERIFY: a9aa9a7d auto
-// OFFSET: 0x006B1B90
 void RealmResponse::JoinRealmResult(uint32_t realmID, int32_t result, int32_t unknown3, int32_t unknown4, int32_t unknown5) {
 }
 
-// VERIFY: 01c03df0 auto
-// OFFSET: 0x00653A10
 void RealmResponse::OnChatPlayerNotFound(RealmConnection* connection, const char* name) {
 }
 
-// VERIFY: 0ef00e5d auto
-// OFFSET: 0x006B0960
 void RealmResponse::OnCharacterRestored(RealmConnection* connection, bool success, uint32_t unknown3, uint32_t unknown4, uint32_t unknown5, uint64_t unknown6, uint64_t unknown7, uint32_t unknown8, const char* unknown9, uint32_t unknown10, CDataStore* msg, uint64_t unknown12, uint64_t unknown13) {
 }
 
-// VERIFY: 4201e0ab auto
-// OFFSET: 0x006B1B80
 void RealmResponse::OnChangeArenaTeamRating(RealmConnection* connection, bool success, int32_t unknown3, int32_t unknown4) {
 }
 
-// VERIFY: ceede6fc auto
-// OFFSET: 0x006B1B80
 void RealmResponse::OnServerInfo(RealmConnection* connection, int32_t unknown2, int32_t unknown3, char* unknown4) {
 }
 
-// VERIFY: d7d1893d auto
-// OFFSET: 0x00653A10
 void RealmResponse::HandleCharacterLoginFailed(RealmConnection* connection, uint8_t result) {
 }
 
-// VERIFY: 44e6f046 auto
-// OFFSET: 0x00632050
 void RealmResponse::HandleReceivingObjects(RealmConnection* connection) {
 }

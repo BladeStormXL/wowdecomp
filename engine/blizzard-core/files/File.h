@@ -61,8 +61,8 @@ namespace File {
 namespace RemoveDirectoryAndContents_Internal {
 
 struct State {
-    /* 0000 */ bool m_success;
-    /* 0001 */ bool m_removeReadOnly;
+    bool m_success;
+    bool m_removeReadOnly;
 
     bool Remove(const char* path, bool removeReadOnly);
 };
@@ -81,9 +81,9 @@ class UsingFile : public Blizzard::Using::Use {
 };
 
 struct FileError {
-    /* 0000 */ int32_t m_lastError;
-    /* 0004 */ uint32_t unused_0004;
-    /* 0008 */ Blizzard::Debug::ErrorStackRecord* m_errorStack;
+    int32_t m_lastError;
+    uint32_t unused_0004;
+    Blizzard::Debug::ErrorStackRecord* m_errorStack;
 
     FileError();
     ~FileError();

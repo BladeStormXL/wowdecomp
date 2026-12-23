@@ -23,8 +23,8 @@ class EffectGlow : public FFX::Effect {
         ALTERNATE_PASSES = 1,
     };
 
-    /* 001C */ TSGrowableArray<FFX::Pass*> m_altPasses;
-    /* 002C */ PASS_SEQUENCE m_mode;
+    TSGrowableArray<FFX::Pass*> m_altPasses;
+    PASS_SEQUENCE m_mode;
 
     virtual ~EffectGlow();
     virtual bool Valid();

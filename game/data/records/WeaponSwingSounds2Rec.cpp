@@ -7,8 +7,6 @@ WeaponSwingSounds2Rec::WeaponSwingSounds2Rec() {
 WeaponSwingSounds2Rec::~WeaponSwingSounds2Rec() {
 }
 
-// VERIFY: 2c179fc0 auto
-// OFFSET: 0x008BB6E0
 const char* WeaponSwingSounds2Rec::GetFilename() {
     return "DBFilesClient\\WeaponSwingSounds2.dbc";
 }

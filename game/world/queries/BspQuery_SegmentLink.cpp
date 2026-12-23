@@ -6,8 +6,6 @@
 #include "game/world/queries/AaBsp.h"
 #include "engine/math/cmath.h"
 
-// VERIFY: d9cfa43d auto
-// OFFSET: 0x007C77D0
 BspQuery_SegmentLink::BspQuery_SegmentLink(BuildingGroup& group, const C3Segment& seg, float interiorMaxT, float groundMaxT) {
     this->m_group = &group;
     this->m_overflowFlags = nullptr;
@@ -34,7 +32,6 @@ BspQuery_SegmentLink::BspQuery_SegmentLink(BuildingGroup& group, const C3Segment
     this->m_groundT = length * groundMaxT;
 }
 
-// OFFSET: 0x007C6600
 void BspQuery_SegmentLink::operator()(uint32_t face) {
     uint8_t flags = this->m_group->faces.flags[face];
 
@@ -78,8 +75,6 @@ void BspQuery_SegmentLink::operator()(uint32_t face) {
     }
 }
 
-// VERIFY: bd10af2f manual
-// OFFSET: 0x007C6710
 bool BspQuery_SegmentLink::GetHits(float* interiorT, int32_t* interiorFace, float* groundT, int32_t* groundFace) {
     *interiorFace = -1;
     *groundFace = -1;
@@ -115,8 +110,6 @@ bool BspQuery_SegmentLink::GetHits(float* interiorT, int32_t* interiorFace, floa
     return true;
 }
 
-// VERIFY: 62c67e6e manual
-// OFFSET: 0x007C6790
 bool BspQuery_SegmentLink::GetFaceIndicesUsingCache(const CAaBsp& aaBsp, const CAaBspNode* node) {
     if (!g_BspDigestCache) {
         return false;

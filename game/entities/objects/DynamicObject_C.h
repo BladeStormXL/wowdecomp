@@ -27,11 +27,11 @@ class CGDynamicObject_C : public CGObject_C, public CGDynamicObject {
 
     static void Initialize();
 
-    /* 00D8 */ CPassenger m_passenger;
-    /* 0150 */ uint32_t m_stateFlags;
-    /* 0154 */ float m_scale;
-    /* 0158 */ BlizzardObject* m_blizzardVisual;
-    /* 015C */ SI2SoundHandle m_soundKit;
+    CPassenger m_passenger;
+    uint32_t m_stateFlags;
+    float m_scale;
+    BlizzardObject* m_blizzardVisual;
+    SI2SoundHandle m_soundKit;
 
     ~CGDynamicObject_C() override;
     virtual C3Vector GetPosition() const;

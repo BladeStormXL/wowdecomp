@@ -4,10 +4,8 @@
 #include "engine/platform/OsVersionHash.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00A31508
 static const uint8_t s_signaturePublicExponent[4] = { 0x01, 0x00, 0x01, 0x00 };
 
-// STATIC: 0x00AD9728
 static const uint8_t s_signatureModulus[256] = {
     0x4F, 0x6F, 0xD4, 0x65, 0x56, 0x85, 0x88, 0xD9, 0xAA, 0xE6, 0xF7, 0x05, 0x72, 0xBB, 0x2A, 0x20,
     0xE0, 0x24, 0x38, 0x2B, 0x77, 0xB3, 0x3D, 0xC2, 0xD3, 0x2D, 0x52, 0x5C, 0xB7, 0xA3, 0x0F, 0xE6,
@@ -27,11 +25,9 @@ static const uint8_t s_signatureModulus[256] = {
     0xE8, 0xFD, 0xA6, 0x33, 0x10, 0xD1, 0x12, 0x8F, 0x05, 0x80, 0xDA, 0x42, 0x57, 0x0C, 0xEB, 0xC0
 };
 
-// VERIFY: edd0ae78 manual
-// OFFSET: 0x006BB240
 bool ScanFileForHack(const char* fileName, uint8_t* hackFound, uint8_t* shouldBlockPlaying, const char** result, char* hackName, uint32_t hackNameSize) {
     if (!hackNameSize) {
-        STORM_ASSERT(hackNameSize >= 1); // 3.0: "hackNameSize >= 1"
+        STORM_ASSERT(hackNameSize >= 1);
         return false;
     }
 
@@ -110,11 +106,9 @@ bool ScanFileForHack(const char* fileName, uint8_t* hackFound, uint8_t* shouldBl
     return success;
 }
 
-// VERIFY: 4658ae23 manual
-// OFFSET: 0x006BB390
 bool GetDllVersionString(const char* fileName, char* buffer, uint32_t versionLength) {
     if (versionLength < VERSION_STRING_LENGTH + 1) {
-        STORM_ASSERT(versionLength >= VERSION_STRING_LENGTH + 1); // 3.0: "versionLength >= VERSION_STRING_LENGTH + 1"
+        STORM_ASSERT(versionLength >= VERSION_STRING_LENGTH + 1);
         return false;
     }
 
@@ -132,8 +126,6 @@ bool GetDllVersionString(const char* fileName, char* buffer, uint32_t versionLen
     return true;
 }
 
-// VERIFY: 46705ede manual
-// OFFSET: 0x006BB430
 bool CheckExecutableSignature(const char* fileName) {
     bool valid = false;
     HOSFILE file = OsCreateFile(fileName, OS_GENERIC_READ, 1, OS_OPEN_EXISTING, OS_FILE_ATTRIBUTE_NORMAL, OS_FILE_TYPE_ANY);

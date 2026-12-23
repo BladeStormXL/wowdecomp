@@ -1,8 +1,6 @@
 #include "game/ui/quests/QuestLogLeaderBoardParams.h"
 #include "game/ui/quests/QuestLog.h"
 
-// VERIFY: b556dbfa auto
-// OFFSET: 0x005DFD70
 QuestLogLeaderBoardParams::QuestLogLeaderBoardParams() {
     this->m_index = -1;
     this->m_requireLogEntry = 0;

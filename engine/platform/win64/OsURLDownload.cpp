@@ -104,7 +104,6 @@ static uint32_t STORMAPI OsUrlDownloadCallback(void* param) {
     return 0;
 }
 
-// OFFSET: 0x0086FC80
 static void CALLBACK fnInternetCallback(HINTERNET internet, DWORD_PTR context, DWORD internetStatus, LPVOID statusInformation, DWORD statusInformationLength) {
     OsUrlDownload* download = reinterpret_cast<OsUrlDownload*>(context);
 
@@ -175,7 +174,6 @@ static void CALLBACK fnInternetCallback(HINTERNET internet, DWORD_PTR context, D
     }
 }
 
-// INLINED
 OsUrlDownload::OsUrlDownload() {
     this->m_internet = nullptr;
     this->m_connect = nullptr;
@@ -192,7 +190,6 @@ OsUrlDownload::OsUrlDownload() {
     this->m_errorCode = HTTPError::NoError;
 }
 
-// OFFSET: 0x0086FE40
 bool OsUrlDownload::DownloadString(const char* url, OsURLDownloadCallback callback, void* param, int32_t timeout) {
     char hostName[1024];
     char urlPath[1024];
@@ -263,7 +260,6 @@ bool OsUrlDownload::DownloadString(const char* url, OsURLDownloadCallback callba
     return false;
 }
 
-// OFFSET: 0x00870040
 bool OsURLDownload(const char* url, OsURLDownloadCallback callback, void* param) {
     return OsUrlDownload::DownloadString(url, callback, param, 5000);
 }

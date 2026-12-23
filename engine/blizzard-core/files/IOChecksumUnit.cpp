@@ -7,15 +7,12 @@
 #include "engine/blizzard-core/threads/Lock.h"
 #include "third-party/zlib/zlib.h"
 
-// VERIFY: 759a2ec7 manual
-// OFFSET: 0x00426820
 void IOChecksumUnit::ChecksumJob(void* param) {
     Job* job = static_cast<Job*>(param);
     job->m_unit->Checksum(job->m_data, job->m_count);
     job->m_unit->m_position += job->m_count;
 }
 
-// INLINED
 IOChecksumUnit::IOChecksumUnit(int64_t size, bool readToEnd, IOChecksumUnit** self, bool ownsMemory, IOUnit* next) : IOUnitWithIdentifier<'crc '>(next, ownsMemory) {
     this->m_position = 0;
     this->m_size = size;
@@ -27,8 +24,6 @@ IOChecksumUnit::IOChecksumUnit(int64_t size, bool readToEnd, IOChecksumUnit** se
     }
 }
 
-// VERIFY: 875dcaaa manual
-// OFFSET: 0x00457ED0
 bool IOChecksumUnit::Read(void* buffer, int64_t offset, uint32_t count, uint32_t* bytesRead) {
     if (!this->Clamp(offset, &count, bytesRead) || !this->m_next->Read(buffer, offset, count, bytesRead)) {
         return false;
@@ -37,8 +32,6 @@ bool IOChecksumUnit::Read(void* buffer, int64_t offset, uint32_t count, uint32_t
     return this->Update(static_cast<const uint8_t*>(buffer), offset, bytesRead ? *bytesRead : count);
 }
 
-// VERIFY: 750c7f6b manual
-// OFFSET: 0x00457F40
 bool IOChecksumUnit::Write(const void* buffer, int64_t offset, uint32_t count) {
     if (!this->Clamp(offset, &count, nullptr)) {
         return false;
@@ -76,8 +69,6 @@ bool IOChecksumUnit::Write(const void* buffer, int64_t offset, uint32_t count) {
     return true;
 }
 
-// VERIFY: d6c9da29 manual
-// OFFSET: 0x00426850
 bool IOChecksumUnit::SetFileSize(int64_t size) {
     if (size <= this->m_size) {
         return this->m_next->SetFileSize(size);
@@ -86,12 +77,9 @@ bool IOChecksumUnit::SetFileSize(int64_t size) {
     return false;
 }
 
-// INLINED
 IOChecksumUnit::~IOChecksumUnit() {
 }
 
-// VERIFY: 6d8f8a39 manual
-// OFFSET: 0x00430E00
 bool IOChecksumUnit::Close() {
     if (!this->m_readToEnd) {
         return true;
@@ -116,8 +104,6 @@ void IOChecksumUnit::SetContext(void* context) {
     this->m_context = context;
 }
 
-// VERIFY: 80e5336f manual
-// OFFSET: 0x00457E50
 bool IOChecksumUnit::Clamp(int64_t offset, uint32_t* count, uint32_t* bytesRead) {
     if (offset + *count > this->m_size) {
         if (offset >= this->m_size) {
@@ -136,8 +122,6 @@ bool IOChecksumUnit::Clamp(int64_t offset, uint32_t* count, uint32_t* bytesRead)
     return true;
 }
 
-// VERIFY: 7f568e1b manual
-// OFFSET: 0x00426740
 bool IOChecksumUnit::GetRange(const uint8_t* data, int64_t offset, uint32_t count, const uint8_t** rangeData, uint32_t* rangeCount) {
     if (offset > this->m_position) {
         return false;
@@ -159,8 +143,6 @@ bool IOChecksumUnit::GetRange(const uint8_t* data, int64_t offset, uint32_t coun
     return true;
 }
 
-// VERIFY: 1fd2bcd5 manual
-// OFFSET: 0x004267B0
 bool IOChecksumUnit::Update(const uint8_t* data, int64_t offset, uint32_t count) {
     if (this->GetRange(data, offset, count, &data, &count)) {
         this->Checksum(data, count);
@@ -174,8 +156,6 @@ bool IOChecksumUnit::Update(const uint8_t* data, int64_t offset, uint32_t count)
     return true;
 }
 
-// VERIFY: d67d5826 manual
-// OFFSET: 0x004350C0
 IOUnit* IOCrcUnit::Create(IOUnitContainer* container, int64_t size, Callback callback, bool readToEnd, IOChecksumUnit** self, IOUnit* next) {
     if (!next) {
         return nullptr;
@@ -195,27 +175,19 @@ IOUnit* IOCrcUnit::Create(IOUnitContainer* container, int64_t size, Callback cal
     return new (memory) IOCrcUnit(size, callback, readToEnd, self, ownsMemory, next);
 }
 
-// VERIFY: 543472ca manual
-// OFFSET: 0x00430C90
 IOCrcUnit::IOCrcUnit(int64_t size, Callback callback, bool readToEnd, IOChecksumUnit** self, bool ownsMemory, IOUnit* next) : IOChecksumUnit(size, readToEnd, self, ownsMemory, next) {
     this->m_callback = callback;
     this->m_crc = 0;
 }
 
-// VERIFY: 81fee3cc auto
-// OFFSET: 0x00430CF0
 void IOCrcUnit::Checksum(const uint8_t* data, uint32_t count) {
     this->m_crc = crc32(this->m_crc, data, count);
 }
 
-// VERIFY: 83438dc2 auto
-// OFFSET: 0x00430D20
 bool IOCrcUnit::Finish() {
     return this->m_callback(this->m_context, this->m_crc);
 }
 
-// VERIFY: 72d6d727 manual
-// OFFSET: 0x00435120
 IOUnit* IOMd5Unit::Create(int64_t size, Callback callback, bool readToEnd, IOChecksumUnit** self, IOUnit* next) {
     if (!next) {
         return nullptr;
@@ -235,8 +207,6 @@ IOUnit* IOMd5Unit::Create(int64_t size, Callback callback, bool readToEnd, IOChe
     return new (memory) IOMd5Unit(size, callback, readToEnd, self, ownsMemory, next);
 }
 
-// VERIFY: 16498305 manual
-// OFFSET: 0x00435180
 IOUnit* IOMd5Unit::Create(IOUnitContainer* container, int64_t size, Callback callback, bool readToEnd, IOChecksumUnit** self, IOUnit* next) {
     if (!next) {
         return nullptr;
@@ -256,20 +226,14 @@ IOUnit* IOMd5Unit::Create(IOUnitContainer* container, int64_t size, Callback cal
     return new (memory) IOMd5Unit(size, callback, readToEnd, self, ownsMemory, next);
 }
 
-// VERIFY: 71e51316 manual
-// OFFSET: 0x00430D40
 IOMd5Unit::IOMd5Unit(int64_t size, Callback callback, bool readToEnd, IOChecksumUnit** self, bool ownsMemory, IOUnit* next) : IOChecksumUnit(size, readToEnd, self, ownsMemory, next) {
     this->m_callback = callback;
 }
 
-// VERIFY: 0e82453d auto
-// OFFSET: 0x00430DC0
 void IOMd5Unit::Checksum(const uint8_t* data, uint32_t count) {
     this->m_md5.Process(data, count);
 }
 
-// VERIFY: 7776d404 auto
-// OFFSET: 0x00430DD0
 bool IOMd5Unit::Finish() {
     uint8_t digest[16];
     this->m_md5.Finish(digest);

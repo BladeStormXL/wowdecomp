@@ -9,10 +9,10 @@ class SFileImpl;
 
 class PackageRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_icon;
-    /* 0008 */ int32_t m_cost;
-    /* 000C */ const char* m_name;
+    int32_t m_id;
+    const char* m_icon;
+    int32_t m_cost;
+    const char* m_name;
 
     PackageRec();
     ~PackageRec();

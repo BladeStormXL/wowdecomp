@@ -8,8 +8,8 @@
 
 struct CFacet {
     public:
-    /* 0000 */ C4Plane plane;
-    /* 0010 */ C3Vector vertices [3];
+    C4Plane plane;
+    C3Vector vertices [3];
 
     CFacet(float value = 0.0f);
     CFacet(const C3Vector& v0, const C3Vector& v1, const C3Vector& v2);

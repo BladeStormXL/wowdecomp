@@ -17,11 +17,11 @@ class CM2Light;
 class CM2Lighting;
 
 struct LocalLights {
-    /* 0000 */ C4Vector m_color[4];
-    /* 0040 */ C4Vector m_position[4];
-    /* 0080 */ float m_constantAttenuation[4];
-    /* 0090 */ float m_linearAttenuation[4];
-    /* 00A0 */ float m_quadraticAttenuation[4];
+    C4Vector m_color[4];
+    C4Vector m_position[4];
+    float m_constantAttenuation[4];
+    float m_linearAttenuation[4];
+    float m_quadraticAttenuation[4];
 
     LocalLights();
 };
@@ -83,11 +83,11 @@ class CShaderEffect : public TSHashObject<CShaderEffect, HASHKEY_STRI> {
     static C3Vector s_sunSpec;
     static BOOL s_useAlphaRef;
 
-    /* 0018 */ uint32_t m_fixedFuncPassCount;
-    /* 001C */ EGxTexOp m_colorOps[2];
-    /* 0024 */ EGxTexOp m_alphaOps[2];
-    /* 002C */ CGxShader* m_vertexShaders[VTX_SHADER_PERM_CNT];
-    /* 0194 */ CGxShader* m_pixelShaders[PIX_SHADER_PERM_CNT];
+    uint32_t m_fixedFuncPassCount;
+    EGxTexOp m_colorOps[2];
+    EGxTexOp m_alphaOps[2];
+    CGxShader* m_vertexShaders[VTX_SHADER_PERM_CNT];
+    CGxShader* m_pixelShaders[PIX_SHADER_PERM_CNT];
 };
 
 #endif

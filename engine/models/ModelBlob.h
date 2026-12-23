@@ -10,7 +10,7 @@
 class CModelBlob;
 
 struct HASHKEY_MODELBLOBFILE {
-    /* 0000 */ const char* m_filename;
+    const char* m_filename;
 
     HASHKEY_MODELBLOBFILE();
     bool operator==(const HASHKEY_MODELBLOBFILE& key) const;
@@ -19,15 +19,15 @@ struct HASHKEY_MODELBLOBFILE {
 class CModelBlob {
     private:
     struct SEntry {
-        /* 0000 */ uint32_t m_filenameOffset;
-        /* 0004 */ CAaBox m_boundingBox;
+        uint32_t m_filenameOffset;
+        CAaBox m_boundingBox;
     };
 
     public:
     class CHashEntry : public TSHashObject<CHashEntry, HASHKEY_MODELBLOBFILE> {
         public:
-        /* 0018 */ CModelBlob* m_blob;
-        /* 001C */ SEntry* m_entry;
+        CModelBlob* m_blob;
+        SEntry* m_entry;
 
         CHashEntry();
         ~CHashEntry();
@@ -40,12 +40,12 @@ class CModelBlob {
     bool IsLoaded() const { return this->m_fileData != nullptr; } // (inferred)
 
     private:
-    /* 0000 */ char m_filename[256];
-    /* 0100 */ uint32_t m_version;
-    /* 0104 */ uint8_t* m_fileData;
-    /* 0108 */ SEntry* m_entries;
-    /* 010C */ uint32_t m_entryCount;
-    /* 0110 */ const char* m_stringTable;
+    char m_filename[256];
+    uint32_t m_version;
+    uint8_t* m_fileData;
+    SEntry* m_entries;
+    uint32_t m_entryCount;
+    const char* m_stringTable;
 
     void HashBlobEntry(SEntry* entry);
     void Load(const char* fileName);

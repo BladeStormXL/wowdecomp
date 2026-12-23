@@ -7,8 +7,6 @@ DungeonMapChunkRec::DungeonMapChunkRec() {
 DungeonMapChunkRec::~DungeonMapChunkRec() {
 }
 
-// VERIFY: 70f0f040 auto
-// OFFSET: 0x008AED20
 const char* DungeonMapChunkRec::GetFilename() {
     return "DBFilesClient\\DungeonMapChunk.dbc";
 }

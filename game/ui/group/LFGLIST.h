@@ -9,19 +9,19 @@
 
 class LFGLIST {
     public:
-    /* 0000 */ uint32_t m_lfgID;
-    /* 0004 */ uint32_t m_time;
-    /* 0008 */ uint32_t m_totalPlayers;
-    /* 000C */ uint32_t m_totalParties;
-    /* 0010 */ uint8_t unused_0010;
-    /* 0014 */ uint32_t m_pendingNames;
-    /* 0018 */ TSHashTable<LFGListParty, CHashKeyGUID> m_parties;
-    /* 0040 */ TSHashTable<LFGListPlayer, CHashKeyGUID> m_players;
+    uint32_t m_lfgID;
+    uint32_t m_time;
+    uint32_t m_totalPlayers;
+    uint32_t m_totalParties;
+    uint8_t unused_0010;
+    uint32_t m_pendingNames;
+    TSHashTable<LFGListParty, CHashKeyGUID> m_parties;
+    TSHashTable<LFGListPlayer, CHashKeyGUID> m_players;
     private:
     friend class CGLookingForGroup;
 
-    /* 0068 */ TSGrowableArray<LFGListParty*> m_partyList;
-    /* 0078 */ TSGrowableArray<LFGListPlayer*> m_playerList;
+    TSGrowableArray<LFGListParty*> m_partyList;
+    TSGrowableArray<LFGListPlayer*> m_playerList;
 
     void RemoveParty(LFGListParty* party);
 

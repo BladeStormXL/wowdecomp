@@ -7,14 +7,10 @@ AnimationDataRec::AnimationDataRec() {
 AnimationDataRec::~AnimationDataRec() {
 }
 
-// VERIFY: f23fb774 auto
-// OFFSET: 0x008A93D0
 const char* AnimationDataRec::GetFilename() {
     return "DBFilesClient\\AnimationData.dbc";
 }
 
-// VERIFY: 2ead5348 manual
-// OFFSET: 0x008A93E0
 bool AnimationDataRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
 

@@ -14,43 +14,30 @@
 #include "engine/blizzard-core/text/String.h"
 #include "engine/blizzard-core/threads/Thread.h"
 
-// STATIC: 0x00AB909F
 bool Blizzard::Storage::s_usePartFiles = true;
 
-// STATIC: 0x00AB92BC
 int32_t Blizzard::Storage::s_blockSize = 0x4000;
 
-// STATIC: 0x00AB93CC
 std::string Blizzard::Storage::s_storagePath;
 
-// STATIC: 0x00B325C0
 Blizzard::Lock::Mutex Blizzard::Storage::s_storageLock;
 
-// STATIC: 0x00B325D8
 void* Blizzard::Storage::s_storageEvent;
 
-// STATIC: 0x00B38174
 std::map<std::string, Blizzard::Streaming::StorageEntry>* Blizzard::Storage::s_storage;
 
-// STATIC: 0x00B38178
 Blizzard::File::StreamRecord* Blizzard::Storage::s_storageFile;
 
-// STATIC: 0x00B3817C
 bool Blizzard::Storage::s_storageReady;
 
-// STATIC: 0x00B3817D
 bool Blizzard::Storage::s_storageDirty;
 
-// STATIC: 0x00B3817E
 volatile bool Blizzard::Storage::s_storageStop;
 
-// STATIC: 0x00B3817F
 volatile bool Blizzard::Storage::s_storageStopped;
 
-// STATIC: 0x00B3834C
 std::deque<Blizzard::Streaming::WriteRequest> Blizzard::Storage::s_writeQueue;
 
-// OFFSET: 0x00427F50
 int32_t Blizzard::Storage::GetBlockLength(Blizzard::Streaming::StorageEntry* entry, int32_t block) {
     int32_t blockSize = entry->m_blockSize;
 
@@ -61,22 +48,18 @@ int32_t Blizzard::Storage::GetBlockLength(Blizzard::Streaming::StorageEntry* ent
     return entry->m_blockSize;
 }
 
-// OFFSET: 0x00427FB0
 int32_t Blizzard::Storage::CountRanges(Blizzard::Streaming::StorageEntry* entry, int64_t offset, int64_t size) {
     return static_cast<int32_t>((size + offset) / entry->m_blockSize - offset / entry->m_blockSize + 4);
 }
 
-// OFFSET: 0x0042CEF0
 bool Blizzard::Storage::ReadAt(Blizzard::File::Filesystem* fs, Blizzard::File::StreamRecord* file, void* buffer, int64_t offset, int32_t size) {
     return Blizzard::File::Read(fs, file, buffer, offset, &size);
 }
 
-// OFFSET: 0x0042CF20
 bool Blizzard::Storage::WriteAt(Blizzard::File::StreamRecord* file, const void* buffer, int64_t offset, int32_t size) {
     return Blizzard::File::Write(file, buffer, offset, &size);
 }
 
-// OFFSET: 0x0042D820
 bool Blizzard::Storage::IsComplete(Blizzard::Streaming::StorageEntry* entry) {
     for (int32_t i = 0; i < static_cast<int32_t>(entry->m_blocks.size()); i++) {
         if (entry->m_blocks[i].m_state != 3) {
@@ -87,7 +70,6 @@ bool Blizzard::Storage::IsComplete(Blizzard::Streaming::StorageEntry* entry) {
     return true;
 }
 
-// OFFSET: 0x0042D880
 int32_t Blizzard::Storage::BuildRanges(Blizzard::Streaming::StorageEntry* entry, int64_t offset, int32_t size, Blizzard::Streaming::LoadRange* ranges) {
     int64_t position = offset;
     uint32_t block = static_cast<uint32_t>(offset / entry->m_blockSize);
@@ -179,7 +161,6 @@ int32_t Blizzard::Storage::BuildRanges(Blizzard::Streaming::StorageEntry* entry,
     return count;
 }
 
-// OFFSET: 0x0042DB80
 int32_t Blizzard::Storage::BuildRangesFromStore(Blizzard::Streaming::StorageEntry* entry, int64_t offset, int32_t size, Blizzard::Streaming::LoadRange* ranges) {
     int64_t start = entry->m_storeSize >= offset ? offset : entry->m_storeSize;
     int32_t count = 0;
@@ -195,7 +176,6 @@ int32_t Blizzard::Storage::BuildRangesFromStore(Blizzard::Streaming::StorageEntr
     return count + BuildRanges(entry, offset, size, ranges + count);
 }
 
-// OFFSET: 0x0042DC70
 int32_t Blizzard::Storage::BuildRangesWithHeader(Blizzard::Streaming::StorageEntry* entry, int64_t offset, int32_t size, Blizzard::Streaming::LoadRange* ranges) {
     if (entry->m_blocks[0].m_state == 3) {
         return BuildRanges(entry, offset, size, ranges);
@@ -245,7 +225,6 @@ int32_t Blizzard::Storage::BuildRangesWithHeader(Blizzard::Streaming::StorageEnt
     return count;
 }
 
-// OFFSET: 0x0042DE70
 bool Blizzard::Storage::RequestRange(Blizzard::Streaming::StorageEntry* entry, int64_t offset, int32_t size, int32_t state) {
     EnterCriticalSection(&s_storageLock);
 
@@ -269,7 +248,6 @@ bool Blizzard::Storage::RequestRange(Blizzard::Streaming::StorageEntry* entry, i
     return true;
 }
 
-// OFFSET: 0x0042DF70
 void Blizzard::Storage::SetRangeAs(Blizzard::Streaming::StorageEntry* entry, int64_t offset, int32_t size, int32_t state) {
     int32_t first = static_cast<int32_t>(offset / entry->m_blockSize);
     int32_t last = size <= 0 ? first : static_cast<int32_t>((offset + size - 1) / entry->m_blockSize);
@@ -283,7 +261,6 @@ void Blizzard::Storage::SetRangeAs(Blizzard::Streaming::StorageEntry* entry, int
     LeaveCriticalSection(&s_storageLock);
 }
 
-// OFFSET: 0x00432530
 Blizzard::Storage::StorageEntryRef::StorageEntryRef(Blizzard::Streaming::StorageEntry* entry) {
     EnterCriticalSection(&s_storageLock);
 
@@ -298,7 +275,6 @@ Blizzard::Storage::StorageEntryRef::StorageEntryRef(Blizzard::Streaming::Storage
     this->m_entry = entry;
 }
 
-// OFFSET: 0x004327D0
 bool Blizzard::Storage::WriteIndexEntry(Blizzard::Streaming::StorageEntry* entry, int32_t block, bool header) {
     if (!s_storageReady) {
         return false;
@@ -353,7 +329,6 @@ bool Blizzard::Storage::WriteIndexEntry(Blizzard::Streaming::StorageEntry* entry
     return true;
 }
 
-// OFFSET: 0x00432A40
 Blizzard::Streaming::LoadRange* Blizzard::Storage::GetRange(Blizzard::Streaming::StorageEntry* entry, int64_t offset, int32_t size, int32_t* count, bool lock) {
     int64_t zero = 0;
     int64_t start = offset >= 0 ? offset : zero;
@@ -398,7 +373,6 @@ Blizzard::Streaming::LoadRange* Blizzard::Storage::GetRange(Blizzard::Streaming:
     return ranges;
 }
 
-// OFFSET: 0x00435A60
 int64_t Blizzard::Storage::GetNextHeaderOffset() {
     int64_t offset = 8;
 
@@ -415,7 +389,6 @@ int64_t Blizzard::Storage::GetNextHeaderOffset() {
     return offset;
 }
 
-// OFFSET: 0x00439C40
 bool Blizzard::Storage::ReadLocal(Blizzard::File::Filesystem* fs, Blizzard::File::StreamRecord* file, Blizzard::Streaming::StorageEntry* entry, uint8_t* buffer, int64_t offset, int32_t size) {
     EnterCriticalSection(&s_storageLock);
 
@@ -475,7 +448,6 @@ bool Blizzard::Storage::ReadLocal(Blizzard::File::Filesystem* fs, Blizzard::File
     return result;
 }
 
-// OFFSET: 0x004443E0
 bool Blizzard::Storage::QueueWrite(Blizzard::File::Filesystem* fs, Blizzard::File::StreamRecord* file, uint8_t* data, int64_t offset, int32_t size, bool owned) {
     EnterCriticalSection(&s_storageLock);
 
@@ -515,7 +487,6 @@ bool Blizzard::Storage::QueueWrite(Blizzard::File::Filesystem* fs, Blizzard::Fil
     return true;
 }
 
-// OFFSET: 0x00447BF0
 bool Blizzard::Storage::WriteIndex() {
     if (!s_storageReady) {
         return false;
@@ -614,7 +585,6 @@ bool Blizzard::Storage::WriteIndex() {
     return true;
 }
 
-// OFFSET: 0x0044CB90
 bool Blizzard::Storage::Remove(const std::string& path) {
     std::map<std::string, Blizzard::Streaming::StorageEntry>::iterator it = s_storage->find(Blizzard::Streaming::ResolveFilePath(path));
 
@@ -626,7 +596,6 @@ bool Blizzard::Storage::Remove(const std::string& path) {
     return true;
 }
 
-// OFFSET: 0x0044E580
 bool Blizzard::Storage::ReadStorageFile(const uint8_t* data, int32_t size) {
     Blizzard::Streaming::StorageEntry entry;
 
@@ -695,7 +664,6 @@ bool Blizzard::Storage::ReadStorageFile(const uint8_t* data, int32_t size) {
     return true;
 }
 
-// OFFSET: 0x0044EA50
 Blizzard::Streaming::StorageEntry* Blizzard::Storage::PartialFile::CreateShared(const std::string& key, const char* path, int64_t size, const char* version, int32_t flags) {
     Blizzard::Streaming::StorageEntry entry;
     entry.m_path.assign(path, strlen(path));
@@ -741,7 +709,6 @@ Blizzard::Streaming::StorageEntry* Blizzard::Storage::PartialFile::CreateShared(
     return &(*s_storage)[key];
 }
 
-// OFFSET: 0x0044ED80
 Blizzard::Streaming::StorageEntry* Blizzard::Storage::Acquire(Blizzard::File::Filesystem* fs, const std::string& key, const char* path, int64_t size, const char* version, int32_t flags) {
     if (!s_storage) {
         return nullptr;
@@ -785,7 +752,6 @@ Blizzard::Streaming::StorageEntry* Blizzard::Storage::Acquire(Blizzard::File::Fi
     return entry;
 }
 
-// OFFSET: 0x004508B0
 void Blizzard::Storage::Shutdown() {
     if (s_storageReady && s_storage) {
         s_storageStop = true;
@@ -808,7 +774,6 @@ void Blizzard::Storage::Shutdown() {
     s_storage = nullptr;
 }
 
-// OFFSET: 0x00456DE0
 bool Blizzard::Storage::PartialFile::RebuildHeader(Blizzard::File::Filesystem* fs, Blizzard::File::StreamRecord* file) {
     Blizzard::Log::Printf(3, "Logs/Profiling_Storage_Initialization.log", "Reinitialized Part file '%s' started.\n", file->m_pathname);
 
@@ -856,7 +821,6 @@ bool Blizzard::Storage::PartialFile::RebuildHeader(Blizzard::File::Filesystem* f
     return true;
 }
 
-// OFFSET: 0x00456F80
 bool Blizzard::Storage::PartialFile::ParseFile(Blizzard::File::Filesystem* fs, Blizzard::File::StreamRecord* file) {
     Blizzard::File::StreamingInfo* streaming = file->m_streaming;
 
@@ -937,7 +901,6 @@ bool Blizzard::Storage::PartialFile::ParseFile(Blizzard::File::Filesystem* fs, B
     return true;
 }
 
-// OFFSET: 0x004572C0
 bool Blizzard::Storage::WritePartBlockInfo(Blizzard::Streaming::StorageEntry* entry, Blizzard::File::StreamRecord* file, int32_t block) {
     if (!s_storageReady) {
         return false;
@@ -965,7 +928,6 @@ bool Blizzard::Storage::WritePartBlockInfo(Blizzard::Streaming::StorageEntry* en
     return result;
 }
 
-// OFFSET: 0x00457390
 bool Blizzard::Storage::WriteBlock(Blizzard::Streaming::WriteRequest* request) {
     Blizzard::Streaming::StorageEntry* entry = request->m_entry;
     uint32_t block = static_cast<uint32_t>(request->m_offset / entry->m_blockSize);
@@ -1025,7 +987,6 @@ bool Blizzard::Storage::WriteBlock(Blizzard::Streaming::WriteRequest* request) {
     return result;
 }
 
-// OFFSET: 0x00457550
 bool Blizzard::Storage::FlushFile(Blizzard::File::Filesystem* fs, Blizzard::File::StreamRecord* file) {
     EnterCriticalSection(&s_storageLock);
 
@@ -1061,7 +1022,6 @@ bool Blizzard::Storage::FlushFile(Blizzard::File::Filesystem* fs, Blizzard::File
     return true;
 }
 
-// OFFSET: 0x00459660
 uint32_t Blizzard::Storage::StorageThread(void* param) {
     if (s_storageStop) {
         s_storageStopped = true;
@@ -1109,7 +1069,6 @@ uint32_t Blizzard::Storage::StorageThread(void* param) {
     return 1;
 }
 
-// OFFSET: 0x00459800
 bool Blizzard::Storage::Close(Blizzard::File::Filesystem* fs, Blizzard::File::StreamRecord* file, Blizzard::Streaming::StorageEntry* entry) {
     if (entry->m_flags & 4) {
         return true;
@@ -1135,7 +1094,6 @@ bool Blizzard::Storage::Close(Blizzard::File::Filesystem* fs, Blizzard::File::St
     return result;
 }
 
-// OFFSET: 0x0045ADC0
 bool Blizzard::Storage::Initialize() {
     s_usePartFiles = true;
 
@@ -1150,7 +1108,6 @@ bool Blizzard::Storage::Initialize() {
     return true;
 }
 
-// OFFSET: 0x0045AE90
 bool Blizzard::Storage::Initialize(const char* path, bool required) {
     s_usePartFiles = false;
 

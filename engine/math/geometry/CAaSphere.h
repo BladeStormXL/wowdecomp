@@ -11,8 +11,8 @@ class CAaSphere {
     static CAaSphere BoundingAccurate(const CAaSphere* spheres, uint32_t count);
     static CAaBox FindExtrema(const CAaSphere* spheres, uint32_t count);
 
-    /* 0000 */ C3Vector c;
-    /* 000C */ float r;
+    C3Vector c;
+    float r;
 
     CAaSphere();
     CAaBox Box() const;

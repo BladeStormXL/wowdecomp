@@ -24,8 +24,8 @@ class CGItem {
         return GetDataSize() / sizeof(uint32_t);
     }
 
-    /* 0004 */ CGItemData* m_item;
-    /* 0008 */ void* m_itemMirror;
+    CGItemData* m_item;
+    void* m_itemMirror;
 
     virtual uint32_t GetItemStaticFlags(int32_t index) const = 0;
 
@@ -40,10 +40,10 @@ class CGItem {
 };
 
 struct ItemEnchantment {
-    /* 0000 */ uint32_t id;
-    /* 0004 */ uint32_t duration;
-    /* 0008 */ int16_t charges;
-    /* 000A */ uint16_t unk_000A;
+    uint32_t id;
+    uint32_t duration;
+    int16_t charges;
+    uint16_t unk_000A;
 };
 
 class CGItemData {
@@ -132,35 +132,33 @@ class CGItemData {
 
     static const int32_t NUM_ENCHANTMENTS = 12;
     static const int32_t NUM_FIELDS = 58;
-    /* 0000 */ WOWGUID m_itemFieldOwner;
-    /* 0008 */ WOWGUID m_itemFieldContained;
-    /* 0010 */ WOWGUID m_itemFieldCreator;
-    /* 0018 */ WOWGUID m_itemFieldGiftcreator;
-    /* 0020 */ int32_t m_itemFieldStackCount;
-    /* 0024 */ uint32_t m_itemFieldDuration;
-    /* 0028 */ int32_t m_itemFieldSpellCharges [FIELD_SIZE::ITEM_FIELD_SPELL_CHARGES_SIZE];
-    /* 003C */ uint32_t m_itemFieldFlags;
+    WOWGUID m_itemFieldOwner;
+    WOWGUID m_itemFieldContained;
+    WOWGUID m_itemFieldCreator;
+    WOWGUID m_itemFieldGiftcreator;
+    int32_t m_itemFieldStackCount;
+    uint32_t m_itemFieldDuration;
+    int32_t m_itemFieldSpellCharges [FIELD_SIZE::ITEM_FIELD_SPELL_CHARGES_SIZE];
+    uint32_t m_itemFieldFlags;
     // Keep one contiguous 12-record update-field array: native generic readers
     // use a 12-byte stride and the mirror handler covers the whole 0x90-byte span.
     // Zero-based slots 2..4 hold gem enchantments; 5 holds the socket bonus;
     // 6 holds the prismatic-socket enchantment. These roles do not change the
     // shared record representation or the full-array enchantment scans.
-    /* 0040 */ ItemEnchantment m_itemFieldEnchantment [NUM_ENCHANTMENTS];
-    /* 00D0 */ uint32_t m_itemFieldPropertySeed;
-    /* 00D4 */ int32_t m_itemFieldRandomPropertiesId;
-    /* 00D8 */ uint32_t m_itemFieldDurability;
-    /* 00DC */ uint32_t m_itemFieldMaxdurability;
-    /* 00E0 */ uint32_t m_itemFieldCreatePlayedTime;
-    /* 00E4 */ uint32_t m_itemFieldPad;
+    ItemEnchantment m_itemFieldEnchantment [NUM_ENCHANTMENTS];
+    uint32_t m_itemFieldPropertySeed;
+    int32_t m_itemFieldRandomPropertiesId;
+    uint32_t m_itemFieldDurability;
+    uint32_t m_itemFieldMaxdurability;
+    uint32_t m_itemFieldCreatePlayedTime;
+    uint32_t m_itemFieldPad;
 };
 
-// INLINED (name inferred)
 inline int32_t CGItem::GetSpellCharges(int32_t slot) const {
     STORM_ASSERT(slot < NUM_ITEM_SPELLS);
     return this->m_item->m_itemFieldSpellCharges[slot];
 }
 
-// INLINED
 inline uint32_t CGItem::GetDataSize() {
     return sizeof(CGObjectData) + sizeof(CGItemData);
 }

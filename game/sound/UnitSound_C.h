@@ -8,8 +8,8 @@
 class CreatureSoundDataRec;
 
 struct DEATTHUDSOUNDINFO {
-    /* 0000 */ int32_t landSound;
-    /* 0004 */ int32_t waterSound;
+    int32_t landSound;
+    int32_t waterSound;
 
     DEATTHUDSOUNDINFO();
 };

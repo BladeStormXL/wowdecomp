@@ -57,38 +57,38 @@ enum HIT_INFO_FLAGS : uint32_t {
 struct ATTACKROUNDINFO {
     static constexpr uint32_t MAX_DAMAGE_TYPES = 2;
 
-    /* 0000 */ WOWGUID attacker;
-    /* 0008 */ WOWGUID victim;
+    WOWGUID attacker;
+    WOWGUID victim;
     // Raw uint32_t storage preserves unrecognized packet bits and mask writes.
-    /* 0010 */ uint32_t hitInfo;
+    uint32_t hitInfo;
 
-    /* 0014 */ int32_t damage;
-    /* 0018 */ int32_t overkill;
-    /* 001C */ uint32_t schoolMask [MAX_DAMAGE_TYPES];
+    int32_t damage;
+    int32_t overkill;
+    uint32_t schoolMask [MAX_DAMAGE_TYPES];
     // Min/max arrays arrive only with DEBUG_DATA; these are floats in 3.3.5.
-    /* 0024 */ float minDamage [MAX_DAMAGE_TYPES];
-    /* 002C */ float maxDamage [MAX_DAMAGE_TYPES];
-    /* 0034 */ float subDamageFloat [MAX_DAMAGE_TYPES];
-    /* 003C */ uint32_t subDamageInt [MAX_DAMAGE_TYPES];
-    /* 0044 */ uint32_t absorbed [MAX_DAMAGE_TYPES];
-    /* 004C */ uint32_t resisted [MAX_DAMAGE_TYPES];
+    float minDamage [MAX_DAMAGE_TYPES];
+    float maxDamage [MAX_DAMAGE_TYPES];
+    float subDamageFloat [MAX_DAMAGE_TYPES];
+    uint32_t subDamageInt [MAX_DAMAGE_TYPES];
+    uint32_t absorbed [MAX_DAMAGE_TYPES];
+    uint32_t resisted [MAX_DAMAGE_TYPES];
 
-    /* 0054 */ VICTIMSTATES victimState;
+    VICTIMSTATES victimState;
     // Always read. 0.5.3 calls this victimRoundDuration; TrinityCore calls the
     // wire slot AttackerState but leaves it zero. Its 3.3.5 meaning is unresolved.
-    /* 0058 */ uint32_t unk_0058;
-    /* 005C */ uint32_t meleeSpellId;
-    /* 0060 */ uint32_t blocked;
-    /* 0064 */ uint32_t rageGained;
+    uint32_t unk_0058;
+    uint32_t meleeSpellId;
+    uint32_t blocked;
+    uint32_t rageGained;
 
     // DEBUG_DATA wire order: armor, eight floats, interleaved min/max arrays,
     // sinceLastSwing. Older symbols and the producer support the named slots;
     // the individual roll/chance meanings of the eight floats remain unverified.
-    /* 0068 */ uint32_t armorReduction;
-    /* 006C */ float unknownDebugFloats [8];
-    /* 008C */ uint32_t sinceLastSwing;
+    uint32_t armorReduction;
+    float unknownDebugFloats [8];
+    uint32_t sinceLastSwing;
     // Zeroed and copied with the record; no individual packet/consumer use found.
-    /* 0090 */ uint32_t unk_0090 [4];
+    uint32_t unk_0090 [4];
 
     ATTACKROUNDINFO();
     ATTACKROUNDINFO& operator=(const ATTACKROUNDINFO& other);

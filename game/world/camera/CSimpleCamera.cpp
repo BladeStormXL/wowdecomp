@@ -9,32 +9,22 @@
 #include <cmath>
 #include "engine/math/cmath.h"
 
-// VERIFY: fbf6cda8 auto
-// OFFSET: 0x005FEE70
 float CSimpleCamera::FOV() const {
     return this->m_fov;
 }
 
-// VERIFY: 98278b28 auto
-// OFFSET: 0x005FEE80
 C3Vector CSimpleCamera::Forward() const {
     return C3Vector(this->m_facing.a0, this->m_facing.a1, this->m_facing.a2);
 }
 
-// VERIFY: 8b1f5f49 auto
-// OFFSET: 0x005FEEA0
 C3Vector CSimpleCamera::Right() const {
     return C3Vector(this->m_facing.b0, this->m_facing.b1, this->m_facing.b2);
 }
 
-// VERIFY: 8ec84a54 auto
-// OFFSET: 0x005FEEC0
 C3Vector CSimpleCamera::Up() const {
     return C3Vector(this->m_facing.c0, this->m_facing.c1, this->m_facing.c2);
 }
 
-// VERIFY: 24a464c0 manual
-// OFFSET: 0x00607C20
 CSimpleCamera::CSimpleCamera(float nearZ, float farZ, float fov) {
     this->m_scene = nullptr;
     this->m_facing.a0 = 1.0f;
@@ -53,15 +43,12 @@ CSimpleCamera::CSimpleCamera(float nearZ, float farZ, float fov) {
     this->m_facing.FromEulerAnglesZYX(0.0f, 0.0f, 0.0f);
 }
 
-// INLINED
 CSimpleCamera::~CSimpleCamera() {
     if (this->m_scene) {
         this->m_scene->Release();
     }
 }
 
-// VERIFY: 3b9b73df auto
-// OFFSET: 0x00607C00
 CM2Scene* CSimpleCamera::GetScene() {
     if (!this->m_scene) {
         this->m_scene = M2CreateScene();
@@ -70,14 +57,10 @@ CM2Scene* CSimpleCamera::GetScene() {
     return this->m_scene;
 }
 
-// VERIFY: a99af1d8 auto
-// OFFSET: 0x00607BD0
 void CSimpleCamera::SetFacing(float yaw, float pitch, float roll) {
     this->m_facing.FromEulerAnglesZYX(yaw, pitch, roll);
 }
 
-// VERIFY: bc54e001 auto
-// OFFSET: 0x00607CB0
 void CSimpleCamera::SetGxProjectionAndView(const CRect& projectionRect) {
     C44Matrix projection;
     this->m_aspect = (projectionRect.maxX - projectionRect.minX) / (projectionRect.maxY - projectionRect.minY);
@@ -90,14 +73,10 @@ void CSimpleCamera::SetGxProjectionAndView(const CRect& projectionRect) {
     g_theGxDevicePtr->XformSetView(view);
 }
 
-// VERIFY: 62c62fe7 auto
-// OFFSET: 0x00607C90
 void CSimpleCamera::SetScreenAspect(const CRect& rect) {
     this->m_aspect = (rect.maxX - rect.minX) / (rect.maxY - rect.minY);
 }
 
-// VERIFY: 6c76bf00 auto
-// OFFSET: 0x00607DF0
 static void FaceDirection(const C3Vector& direction, C3Vector& right, C3Vector& forward, C3Vector& up) {
     if (fabs(direction.SquaredMag()) < 0.00000023841858f) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -123,8 +102,6 @@ static void FaceDirection(const C3Vector& direction, C3Vector& right, C3Vector& 
     up = C3Vector(-(right.y * forward.z), forward.z * right.x, right.y * forward.x - forward.y * right.x);
 }
 
-// VERIFY: b1593acc manual
-// OFFSET: 0x00607ED0
 static void BuildBillboardMatrix(C33Matrix& matrix, const C3Vector& direction) {
     C3Vector forward(0.0f, 0.0f, 0.0f);
     C3Vector right(0.0f, 0.0f, 0.0f);
@@ -142,8 +119,6 @@ static void BuildBillboardMatrix(C33Matrix& matrix, const C3Vector& direction) {
     matrix.c2 = up.z;
 }
 
-// VERIFY: 80ae91cc manual
-// OFFSET: 0x00607F40
 static void FaceDirectionWithRoll(const C3Vector& direction, const C3Vector& upHint, C3Vector& right, C3Vector& forward, C3Vector& up) {
     if (fabs(direction.SquaredMag()) < 0.00000023841858f) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -168,8 +143,6 @@ static void FaceDirectionWithRoll(const C3Vector& direction, const C3Vector& upH
     up = C3Vector(right.z * forward.y - forward.z * right.y, forward.z * right.x - right.z * forward.x, forward.x * right.y - right.x * forward.y);
 }
 
-// VERIFY: 4383901d manual
-// OFFSET: 0x00608080
 static void BuildBillboardMatrixWithRoll(C33Matrix& matrix, const C3Vector& direction, const C3Vector& upHint) {
     C3Vector forward(0.0f, 0.0f, 0.0f);
     C3Vector right(0.0f, 0.0f, 0.0f);
@@ -187,14 +160,10 @@ static void BuildBillboardMatrixWithRoll(C33Matrix& matrix, const C3Vector& dire
     matrix.c2 = up.z;
 }
 
-// VERIFY: 2ba63539 auto
-// OFFSET: 0x006080F0
 void CSimpleCamera::SetFacing(const C3Vector& forward) {
     BuildBillboardMatrix(this->m_facing, forward);
 }
 
-// VERIFY: bc672379 auto
-// OFFSET: 0x00608110
 void CSimpleCamera::SetFacing(const C3Vector& forward, const C3Vector& up) {
     BuildBillboardMatrixWithRoll(this->m_facing, forward, up);
 }

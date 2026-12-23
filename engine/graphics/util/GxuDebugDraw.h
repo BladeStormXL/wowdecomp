@@ -106,12 +106,12 @@ enum GXUDEBUGPHASE : int32_t {
 class GxuBufferCache {
     public:
     struct BufferEntry {
-        /* 0000 */ EGxPoolTarget m_target;
-        /* 0004 */ uint32_t m_itemSize;
-        /* 0008 */ uint32_t m_itemCnt;
-        /* 000C */ CGxPool* m_pool;
-        /* 0010 */ CGxBuf* m_buffer;
-        /* 0014 */ uint32_t m_refs;
+        EGxPoolTarget m_target;
+        uint32_t m_itemSize;
+        uint32_t m_itemCnt;
+        CGxPool* m_pool;
+        CGxBuf* m_buffer;
+        uint32_t m_refs;
     };
 
     static const uint32_t INVALID_HANDLE = 0xFFFF;
@@ -131,8 +131,8 @@ extern GxuBufferCache s_debugShapeBufferCache;
 
 class IGxuDebugShapeFactory {
     public:
-    /* 0004 */ uint32_t m_vertexBuffer; // GxuBufferCache handle
-    /* 0008 */ uint32_t m_indexBuffer; // GxuBufferCache handle
+    uint32_t m_vertexBuffer; // GxuBufferCache handle
+    uint32_t m_indexBuffer; // GxuBufferCache handle
 
     IGxuDebugShapeFactory();
     virtual ~IGxuDebugShapeFactory();
@@ -278,8 +278,8 @@ enum GXUDEBUGFILLMODE : int32_t {
 // PolygonFill master enable).
 class GxuDebugShapeRenderStateBlock {
     public:
-    /* 0004 */ GXUDEBUGFILLMODE m_fillMode;
-    /* 0008 */ int32_t m_savedPolygonFill;
+    GXUDEBUGFILLMODE m_fillMode;
+    int32_t m_savedPolygonFill;
 
     explicit GxuDebugShapeRenderStateBlock(GXUDEBUGFILLMODE fillMode);
     virtual ~GxuDebugShapeRenderStateBlock();
@@ -295,39 +295,39 @@ class GxuDebugShapeRenderStateBlockNoDepth : public GxuDebugShapeRenderStateBloc
 };
 
 struct GxuDebugShapeObject {
-    /* 0000 */ GXUDEBUGSHAPE m_shape;
-    /* 0004 */ GXUDEBUGSTYLE m_style;
-    /* 0008 */ C44Matrix m_transform; // unit shape to world (row vectors, translation in d0..d2)
-    /* 0048 */ CImVector m_color;
+    GXUDEBUGSHAPE m_shape;
+    GXUDEBUGSTYLE m_style;
+    C44Matrix m_transform; // unit shape to world (row vectors, translation in d0..d2)
+    CImVector m_color;
 };
 
 // Port: one world-space segment. The style picks the render-state block: GXUDEBUGSTYLE_SOLID_NODEPTH draws on top of
 // everything, every other style depth tests (culling and fill mode do not apply to lines).
 struct GxuDebugLineObject {
-    /* 0000 */ C3Vector m_vertices[2]; // start, end
-    /* 0018 */ CImVector m_color;
-    /* 001C */ GXUDEBUGSTYLE m_style;
+    C3Vector m_vertices[2]; // start, end
+    CImVector m_color;
+    GXUDEBUGSTYLE m_style;
 };
 
 // Port: one world-space triangle (collision facets and other meshes). Drawn without culling; the style picks depth
 // testing (SOLID_NODEPTH) and fill (WIREFRAME draws the edges only).
 struct GxuDebugTriangleObject {
-    /* 0000 */ C3Vector m_vertices[3];
-    /* 0024 */ CImVector m_color;
-    /* 0028 */ GXUDEBUGSTYLE m_style;
+    C3Vector m_vertices[3];
+    CImVector m_color;
+    GXUDEBUGSTYLE m_style;
 };
 
 struct GxuDebugTextObject {
-    /* 0000 */ char m_text[128];
-    /* 0080 */ float m_x; // 0..1 screen coordinates, origin top-left
-    /* 0084 */ float m_y;
-    /* 0088 */ CImVector m_color;
+    char m_text[128];
+    float m_x; // 0..1 screen coordinates, origin top-left
+    float m_y;
+    CImVector m_color;
 };
 
 struct GxuDebugText3DObject {
-    /* 0000 */ char m_text[128];
-    /* 0080 */ C3Vector m_position; // world position, projected at draw time
-    /* 008C */ CImVector m_color;
+    char m_text[128];
+    C3Vector m_position; // world position, projected at draw time
+    CImVector m_color;
     // Port: 0 for screen-sized text left-justified at the position (GxuDebugDrawText3D); otherwise the text's height
     // in yards, centered on the position (GxuDebugDrawText3DSized).
     float m_worldHeight;
@@ -336,12 +336,12 @@ struct GxuDebugText3DObject {
 };
 
 struct GxuDebugTextureObject {
-    /* 0000 */ CGxTex* m_texture;
-    /* 0004 */ float m_x; // 0..1 screen rectangle, origin top-left
-    /* 0008 */ float m_y;
-    /* 000C */ float m_width;
-    /* 0010 */ float m_height;
-    /* 0014 */ EGxBlend m_blend; // 4.1 keeps a blend mode per texture object and sets it as GxRs_BlendingMode
+    CGxTex* m_texture;
+    float m_x; // 0..1 screen rectangle, origin top-left
+    float m_y;
+    float m_width;
+    float m_height;
+    EGxBlend m_blend; // 4.1 keeps a blend mode per texture object and sets it as GxRs_BlendingMode
 };
 
 class GxuDebugShapeDrawer {

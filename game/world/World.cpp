@@ -136,7 +136,6 @@
 static const int32_t MAX_SOUND_EXT_LEVEL = 9999;
 static const int32_t MIN_SOUND_EXT_LEVEL = 2;
 
-// STATIC: 0x00ADEE48
 static const char* s_zonePaths[11] = {
     "L 415.58442,531.25541 L 387.74026,529.59307 L 385.80086,526.82251 L 385.7316,520.17316 L 375.1342,520.8658 L 374.64936,522.04329 L 373.4026,522.11255 L 372.36364,520.8658 L 365.57576,520.72727 L 365.43723,519.06493 L 348.67533,518.78788 L 343.27273,515.87879 L 334.96104,515.87879 L 333.2987,517.26406 L 319.03031,517.54113 L 243.94805,475.29004 L 225.9394,566.44155 L 266.25109,632.93506 L 350.19914,653.71429 L 415.47711,629.01747 L 416.3857,586.28568 L 417.80507,564.21323 L 415.74891,558.96969 L 420,549.41992 L 420.329,545.35065 L 417.70834,543.36003 L 417.79667,534.77107 z",
     "L 542.47619,512.69264 L 526.68398,512.27706 L 520.24243,507.15151 L 511.30736,502.02597 L 499.87879,501.47186 L 497.45455,505.48918 L 490.8052,505.48918 L 485.67966,503.34199 L 481.24675,496.7619 L 478.68398,497.03896 L 476.46753,500.50216 L 469.33334,503.54978 L 468.64069,506.38961 L 464.62338,509.85282 L 464.13853,512.76191 L 459.98268,512.7619 L 459.77489,519.48052 L 461.71429,521.28138 L 461.71429,529.59307 L 459.91342,531.53247 L 452.57143,532.50216 L 452.29437,530.83983 L 448.9697,529.87013 L 444.67533,529.87013 L 440.1039,534.58009 L 435.94805,534.71861 L 435.4632,536.45022 L 426.73593,536.24242 L 420.98701,535.68831 L 417.66234,534.99567 L 417.69697,543.34199 L 420.41559,545.36796 L 420.08658,549.54112 L 417.33334,555.30736 L 415.82685,558.9264 L 417.78355,564.20779 L 416.33156,585.52293 L 415.58849,629.51631 L 543.25237,643.44281 L 561.20821,606.2407 L 561.7316,571.5671 L 562.26195,560.9602 L 563.47509,556.54987 L 561.86725,540.03549 L 558.82251,536.24242 L 558.82251,531.94805 L 561.59307,527.37662 L 560.91028,525.07903 L 565.40464,521.28834 L 569.08547,517.3897 L 563.12877,516.65156 L 562.10848,514.5974 L 557.77147,517.15398 L 554.80062,518.02325 L 553.81376,515.66677 L 557.04829,511.88812 L 555.35931,506.73593 L 546.63204,506.5974 z",
@@ -151,28 +150,20 @@ static const char* s_zonePaths[11] = {
     "L 519.29515,485.58511 L 519.52617,479.54801 L 509.69114,479.18656 L 505.57186,478.7797 L 503.42658,474.56332 L 499.65934,474.56359 L 496.37696,470.65044 L 489.78598,470.68855 L 489.70965,467.82033 L 486.61957,468.09573 L 479.68237,472.87522 L 474.97836,473.80086 L 473.07359,477.78355 L 470.92641,480.65801 L 471.1342,486.64935 L 473.37993,490.21746 L 473.4716,490.31815 L 475.42857,492.46753 L 477.67966,493.4026 L 481.41992,494.96104 L 481.52381,496.83116 L 485.81818,503.54978 L 490.8052,505.35065 L 497.31602,505.35065 L 499.80953,501.47186 L 511.30736,502.02597 L 520.17316,507.01299 L 520.17316,507.01299 L 526.68398,512.13853 L 542.19914,512.55411 L 546.63204,506.5974 L 546.77056,499.25541 L 549.67965,495.65368 L 549.67965,492.88312 L 550.64935,491.63636 L 550.51082,486.37229 L 549.59011,484.92123 L 545.80206,484.85713 L 543.63817,486.25371 L 540.65057,487.4923 L 522.69277,487.41222 z",
 };
 
-// STATIC: 0x00ADEED8
 static float s_preloadX = FLT_MAX;
 
-// STATIC: 0x00ADEEDC
 static float s_preloadY = FLT_MAX;
 
-// STATIC: 0x00CD775C
 static uint32_t s_preloadCount;
 
-// STATIC: 0x00ADEEE4
 float CWorld::s_unk_ADEEE4 = 0.94f;
 
-// STATIC: 0x00ADEEB8
 float CWorld::detailDoodadDist = 70.0f;
 
-// STATIC: 0x00ADEEC4
 int32_t World::lodMax = 3;
 
-// STATIC: 0x00ADEEC8
 int32_t World::lodMin = 2;
 
-// STATIC: 0x00ADEF58
 static Zone s_zones[11] = {
     { 571, -1, 914, ZonePath(s_zonePaths[0]) },
     { 571, -1, 825, ZonePath(s_zonePaths[1]) },
@@ -187,79 +178,54 @@ static Zone s_zones[11] = {
     { 571, -1, 1740, ZonePath(s_zonePaths[10]) },
 };
 
-// STATIC: 0x00ADF168
 C44Matrix World::idMat;
 
-// STATIC: 0x00ADF1A8
 TSExplicitList<SWModelFadeout, offsetof(SWModelFadeout, m_link)> s_fadeoutList;
 
-// STATIC: 0x00ADF1B4
 TSExplicitList<SWModelFadeout, offsetof(SWModelFadeout, m_link)> s_fadeoutDataPool;
 
-// STATIC: 0x00CB753C
 int32_t CWorld::bShowSimpleDoodads;
 
-// STATIC: 0x00CD7540
 int32_t CWorld::bLoadSimpleDoodads;
 
-// STATIC: 0x00CD7544
 Weather* World::s_weather;
 
-// STATIC: 0x00CD7548
 Particulate* CWorld::particulate;
 
-// STATIC: 0x00CD754C
 CM2Scene* World::s_m2Scene;
 
-// STATIC: 0x00CD7550
 int32_t CWorld::shadowMipLevel;
 
-// STATIC: 0x00CD7554
 HTEXTURE CWorld::shadowModTexture;
 
-// STATIC: 0x00CD7658
 int32_t CWorld::s_worldPoolUsage;
 
-// STATIC: 0x00CD765C
 int32_t CWorld::terrainAlphaBitDepth;
 
-// STATIC: 0x00CD7660
 uint32_t CWorld::maxLights;
 
-// STATIC: 0x00CD7664
 int32_t CWorld::enableLayerCnt;
 
-// STATIC: 0x00CD7668
 float CWorld::farFog;
 
-// STATIC: 0x00CD766C
 int32_t CWorld::detailDoodadAlphaRef;
 
-// STATIC: 0x00CD7670
 int32_t CWorld::detailDoodadTest;
 
-// STATIC: 0x00CD7674
 float World::groundEffectDistValueSqr;
 
-// STATIC: 0x00CD7678
 WorldStatus CWorld::status;
 
-// STATIC: 0x00CD768C
 int32_t CWorld::chunkCnt;
 
-// STATIC: 0x00CD7690
 int32_t CWorld::frameCnt;
 
-// STATIC: 0x00CD7694
 int32_t CWorld::s_elapsedTicks;
 
-// STATIC: 0x00CD769C
 float CWorld::s_elapsedTimeSec;
 
-// STATIC: 0x00CD774C
 uint32_t CWorld::enables;
 
-// STATIC: 0x00CD7750
 uint32_t CWorld::enables2;
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
@@ -280,252 +246,169 @@ void CWorld::SetNoPortalCulling(bool on) {
 
 #endif
 
-// STATIC: 0x00CD7754
 uint32_t CWorld::m_M2PassMask;
 
-// STATIC: 0x00CD8624
 uint32_t CWorldScene::s_unused_CD8624;
 
-// STATIC: 0x00CD8774
 uint32_t CWorldScene::s_unused_CD8774;
 
-// STATIC: 0x00CD7758
 float CWorld::s_unk_CD7758;
 
-// STATIC: 0x00CD76B0
 static float profTimes[30];
 
-// STATIC: 0x00CD7728
 static int32_t profIdx;
 
-// STATIC: 0x00CD7740
 int32_t s_disableAreaAmbient;
 
-// STATIC: 0x00CD7764
 static void (*s_FrameCntCallback)();
 
-// STATIC: 0x00ADEE78
 static C2Vector s_texVectSpeed[8] = { C2Vector(-1.0f, 0.0f), C2Vector(-1.0f, 1.0f), C2Vector(0.0f, 1.0f), C2Vector(1.0f, 1.0f), C2Vector(1.0f, 0.0f), C2Vector(1.0f, -1.0f), C2Vector(0.0f, -1.0f), C2Vector(-1.0f, -1.0f) };
 
-// STATIC: 0x00CD7784
 CAaBox CWorld::s_groupAreaOfInterest;
 
-// STATIC: 0x00CD779C
 CAaBox CWorld::s_objectAreaOfInterest;
 
-// STATIC: 0x00CD77B8
 static TSGrowableArray<CM2Model*> s_unk_CD77B8;
 
-// STATIC: 0x00CD77C8
 CiRect CWorld::chunkRect;
 
-// STATIC: 0x00CD77D8
 CiRect CWorld::gbChunkRect;
 
-// STATIC: 0x00CD77E8
 CiRect CWorld::gbChunkRectOld;
 
-// STATIC: 0x00CD77F8
 C4Vector World::texVect[8];
 
-// STATIC: 0x00CD7878
 uint32_t CWorld::shadowColor;
 
-// STATIC: 0x00ADEECC
 float World::s_horizonFarClipScale = 1.0f;
 
-// STATIC: 0x00ADEED0
 float World::s_horizonNearClipScale = 0.7f;
 
-// STATIC: 0x00ADEED4
 float World::s_nearClip = 0.1f;
 
-// STATIC: 0x00CD7734
 static CM2Model* s_unk_CD7734;
 
-// STATIC: 0x00CD7738
 static CM2Model* s_unk_CD7738;
 
-// STATIC: 0x00CD773C
 int32_t World::s_detailDoodadDensity;
 
-// STATIC: 0x00CD7744
 float World::s_prevFarClip;
 
-// STATIC: 0x00CD7748
 float World::farClip;
 
-// STATIC: 0x00ADEEE0
 int32_t World::s_texCacheDirty = 1;
 
-// STATIC: 0x00CD7760
 uint32_t World::s_texCacheOverride;
 
-// STATIC: 0x00CDFFD0
 int32_t World::s_waterLOD;
 
-// STATIC: 0x00CD8790
 float s_viewerLiquidDepth;
 
 
-// STATIC: 0x00CD8798
 int32_t CWorldScene::frustumIndex;
 
-// STATIC: 0x00CDB108
 C3Vector CWorldScene::s_frustumCorners[8];
 
-// STATIC: 0x00CDB168
 CWFrustum CWorldScene::frustumStack[32];
 
-// STATIC: 0x00CD8F90
 C4Plane CWorldScene::camPlaneXY;
 
-// STATIC: 0x00CD9048
 CSortTable CWorldScene::sortTable;
 
-// STATIC: 0x00CDFFF4
 CALLBACK_FUNC World::s_loadProgressCallback;
 
-// STATIC: 0x00CDFFF0
 void* World::s_loadProgressParam;
 
-// STATIC: 0x00CDD0E8
 TSGrowableArray<CPortalView> CWorldScene::s_exteriorPortalViews;
 
-// STATIC: 0x00CDD0F8
 TSGrowableArray<CPortalView> CWorldScene::s_portalViews;
 
-// STATIC: 0x00CD7558
 static CImVector s_shadowModPixels[64];
 
-// STATIC: 0x00CD7778
 C3Vector World::s_currentWorldPos;
 
-// STATIC: 0x00ADF460
 C44Matrix CWorldScene::s_clipBufferMatrix;
 
-// STATIC: 0x00ADF4A0
 CBarrier CWorldScene::s_barrier;
 
-// STATIC: 0x00ADF628
 C44Matrix CWorldScene::projMatrix;
 
-// STATIC: 0x00CD872C
 uint32_t CWorldScene::nDoodadsRendered;
 
-// STATIC: 0x00CD8938
 float CWorldScene::s_clipBuffer[384];
 
-// STATIC: 0x00CD8F74
 C3Vector CWorldScene::camVec;
 
-// STATIC: 0x00CD8F80
 C4Plane CWorldScene::camPlane;
 
-// STATIC: 0x00ADF570
 CPortalView CWorldScene::s_worldPortalView;
 
-// STATIC: 0x00ADF58C
 CPortalView CWorldScene::frustumPortalView;
 
-// STATIC: 0x00ADF5A8
 C44Matrix CWorldScene::s_viewProjMatrix;
 
-// STATIC: 0x00ADF5E8
 C44Matrix CWorldScene::viewMatrix;
 
-// STATIC: 0x00CD861C
 const char* CWorldScene::s_interiorSkybox;
 
-// STATIC: 0x00CD8620
 int32_t CWorldScene::s_interiorGroupRendered;
 
-// STATIC: 0x00CD87A4
 CMapObjDef* CWorldScene::s_viewerMapObjDef;
 
-// STATIC: 0x00CD87AC
 float CWorldScene::s_lodFarClip;
 
-// STATIC: 0x00CD8F44
 CAaBox CWorldScene::boundingBox;
 
-// STATIC: 0x00CD8FB0
 CBoundingBox CWorldScene::viewPort;
 
-// STATIC: 0x00CD8FC8
 C4Vector CWorldScene::s_viewProjW;
 
-// STATIC: 0x00CDB0D4
 TSGrowableArray<uint32_t> CWorldScene::s_viewerMapObjGroups;
 
-// STATIC: 0x00CDB0F4
 CiRect CWorldScene::s_frustumChunkRect;
 
-// STATIC: 0x00CDD108
 CFrustum CWorldScene::s_clipFrustum;
 
-// STATIC: 0x00CD8778
 BOOL CWorldScene::s_hasPendingExteriorGroups;
 
-// STATIC: 0x00CD7770
 WOWGUID s_highlightedObjectGuid;
 
-// STATIC: 0x00CD8770
 uint32_t CWorldScene::s_chunksRendered;
 
-// STATIC: 0x00CD8780
 float CWorldScene::s_occlusionNearDepth;
 
-// STATIC: 0x00CD8784
 float CWorldScene::s_occlusionFarDepth;
 
-// STATIC: 0x00CD87B8
 uint8_t CWorldScene::s_clipBufferMask[384];
 
-// STATIC: 0x00CD87A0
 CMapObjDef* CWorldScene::s_viewerMovedMapObjDef;
 
-// STATIC: 0x00CDB0E4
 TSGrowableArray<uint32_t> CWorldScene::s_viewerMovedMapObjGroups;
 
-// STATIC: 0x00ADF6B4
 TSList<void, TSGetExplicitLink<void> > CWorldScene::s_unkList9FreeList = TSExplicitList<void, 8>();
 
-// STATIC: 0x00ADF530
 C44Matrix CWorldScene::camTransportView;
 
-// STATIC: 0x00CE04B0
 int32_t (*World::s_objectCollisionCallback)(WOWGUID* guid, uintptr_t param, World::ObjectCollisionData* data, uint32_t flags);
 
-// STATIC: 0x00ADEE74
 static const char* s_invisibleStalkerModel = "InvisibleStalker.m2";
 
-// STATIC: 0x00ADF4F0
 C44Matrix CWorldScene::camTransportMtx;
 
-// STATIC: 0x00CD8788
 WOWGUID CWorldScene::camTransportGUID;
 
-// VERIFY: 8564474b manual
-// OFFSET: 0x005EEB70
 void World::SetTexLodBias(float bias) {
 }
 
-// VERIFY: 64ab1743 auto
-// OFFSET: 0x0077EC80
 bool World::MapIsDungeon() {
     return CMap::bDungeon != 0;
 }
 
-// VERIFY: 3a6ff55e auto
-// OFFSET: 0x0077EC90
 void World::SetLoadProgressCallback(CALLBACK_FUNC callback, void* param) {
     World::s_loadProgressCallback = callback;
     World::s_loadProgressParam = param;
 }
 
-// VERIFY: e5c4a380 manual
-// OFFSET: 0x0077ED40
 static void ZonesInitialize() {
     for (uint32_t i = 0; i < sizeof(s_zones) / sizeof(s_zones[0]); i++) {
         ZonePath& zonePath = s_zones[i].m_zonePath;
@@ -595,8 +478,6 @@ static void ZonesInitialize() {
     }
 }
 
-// VERIFY: 5f002705 manual
-// OFFSET: 0x0077EED0
 void DayNight::FindAndAddZoneLight(const C3Vector* position) {
     DNInfo* info = DayNight::GetInfo();
 
@@ -628,8 +509,6 @@ void DayNight::FindAndAddZoneLight(const C3Vector* position) {
     }
 }
 
-// VERIFY: 4cdcc272 auto
-// OFFSET: 0x0077F1E0
 int32_t World::QueryObjectLiquid(CMapEntity* entity, int32_t* liquidType, float* height, int32_t* unknown4) {
     if (!entity) {
         return 0;
@@ -648,8 +527,6 @@ int32_t World::QueryObjectLiquid(CMapEntity* entity, int32_t* liquidType, float*
     return 1;
 }
 
-// VERIFY: 52533b77 auto
-// OFFSET: 0x0077F220
 int32_t World::QueryObjectLiquidFlags(CMapEntity* entity, int32_t* flag8, int32_t* flag9) {
     if (!entity) {
         return 0;
@@ -667,33 +544,23 @@ int32_t World::QueryObjectLiquidFlags(CMapEntity* entity, int32_t* flag8, int32_
     return 1;
 }
 
-// VERIFY: a72ff48f auto
-// OFFSET: 0x0077F290
 void World::FindOrCreateDestructibleProxy(CDestructibleProxy* proxy) {
     CDestructibleProxy::FindOrCreate(proxy);
 }
 
-// VERIFY: 529917d1 auto
-// OFFSET: 0x0077F2A0
 void World::FreeDestructibleProxy(CDestructibleProxy* proxy) {
     CDestructibleProxy::FreeMatching(proxy);
 }
 
-// VERIFY: f47c89de auto
-// OFFSET: 0x0077F2B0
 void World::SetObjectCollisionCallback(int32_t (*callback)(WOWGUID* guid, uintptr_t param, ObjectCollisionData* data, uint32_t flags)) {
     World::s_objectCollisionCallback = callback;
 }
 
-// VERIFY: 305f137e auto
-// OFFSET: 0x0077F360
 int32_t World::QueryLiquidStatus(C3Vector* pos, int32_t* liquidType, float* height) {
     int32_t unknown4 = 0;
     return CMap::QueryLiquidStatus(pos, liquidType, height, &unknown4, 0);
 }
 
-// VERIFY: 46023465 auto
-// OFFSET: 0x0077F390
 int32_t World::QueryLiquidSounds(CMapEntity* entity, float radius, TSGrowableArray<World::LiquidQueryResult>& results) {
     if (entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_INSIDE) {
         uint32_t distance = MAX_SOUND_EXT_LEVEL;
@@ -711,34 +578,24 @@ int32_t World::QueryLiquidSounds(CMapEntity* entity, float radius, TSGrowableArr
     return 1;
 }
 
-// VERIFY: baf0a035 auto
-// OFFSET: 0x0077F400
 void World::CreateWaterRipple(const C3Vector& pos, float facing, float size, float life, float width, float growth, int32_t type, int32_t player) {
     STORM_ASSERT(life >= 0.0f);
 
     CMap::CreateWaterRipple(pos, facing, size, life, width, growth, type, player);
 }
 
-// VERIFY: e146f1dc auto
-// OFFSET: 0x0077F490
 void World::SetNearClip(float nearClip) {
     World::s_nearClip = 0.2f;
 }
 
-// VERIFY: 632775d6 auto
-// OFFSET: 0x0077F4A0
 void World::SetHorizonFarClipScale(float scale) {
     World::s_horizonFarClipScale = scale;
 }
 
-// VERIFY: 28a08d04 auto
-// OFFSET: 0x0077F4B0
 void World::SetHorizonNearClipScale(float scale) {
     World::s_horizonNearClipScale = scale;
 }
 
-// VERIFY: 32ac5266 manual
-// OFFSET: 0x0077F4C0
 static void UpdateShadowGxTex(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t face, uint32_t level, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     switch (command) {
         case GxTex_Latch:
@@ -751,8 +608,6 @@ static void UpdateShadowGxTex(EGxTexCommand command, uint32_t width, uint32_t he
     }
 }
 
-// VERIFY: 7e2d825d manual
-// OFFSET: 0x0077F900
 void CWorld::UpdateTextureCacheBudget() {
     if (!World::s_texCacheDirty || World::s_texCacheOverride) {
         return;
@@ -773,8 +628,6 @@ void CWorld::UpdateTextureCacheBudget() {
     g_theGxDevicePtr->TexSetCacheSize(megabytes << 20);
 }
 
-// VERIFY: 27c4601b manual
-// OFFSET: 0x0077FB90
 int32_t World::QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t* found, TSGrowableArray<uint32_t>** groups, float* distance) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -786,8 +639,6 @@ int32_t World::QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t* foun
     return CMapEntity::QueryCameraFog(fog, mapObjDef, found, groups, distance);
 }
 
-// VERIFY: 7db3332e auto
-// OFFSET: 0x00780620
 int32_t World::SceneCamLiquidStatus(float* depth) {
     if (depth) {
         *depth = s_viewerLiquidDepth;
@@ -796,15 +647,11 @@ int32_t World::SceneCamLiquidStatus(float* depth) {
     return s_liquidTypeId;
 }
 
-// VERIFY: ac1fbe8d auto
-// OFFSET: 0x0077EFF0
 void CWorld::Render(const C3Vector& cameraPos, float time) {
     CWorldScene::Render(cameraPos, time);
     CheckAndSendBotDetected();
 }
 
-// VERIFY: 3fc52c12 auto
-// OFFSET: 0x0077F090
 int32_t World::QueryObjectInside(CMapEntity* entity) {
     if (!entity) {
         return 0;
@@ -814,22 +661,16 @@ int32_t World::QueryObjectInside(CMapEntity* entity) {
     return entity->QueryInterior();
 }
 
-// VERIFY: a990e60d auto
-// OFFSET: 0x0077F9A0
 void CBarrier::SetViewerPos(const C3Vector& position) {
     CWorldScene::s_barrier.m_viewerPos = position;
 }
 
-// VERIFY: b95e4db0 auto
-// OFFSET: 0x0077F9D0
 void CWorldScene::RenderParticulate() {
     if ((CWorld::enables & Enables::Enable_Particulates) && s_liquidTypeId) {
         CWorld::particulate->Render();
     }
 }
 
-// VERIFY: 623133e8 auto
-// OFFSET: 0x0077FCD0
 int32_t World::ObjectIsDrawable(CMapBaseObj* baseObj) {
     STORM_ASSERT(baseObj);
 
@@ -850,8 +691,6 @@ int32_t World::ObjectIsDrawable(CMapBaseObj* baseObj) {
     return model->IsDrawable(0, 0);
 }
 
-// VERIFY: 86d43bac auto
-// OFFSET: 0x0077FD10
 int32_t World::ObjectIsLoaded(CMapBaseObj* baseObj) {
     STORM_ASSERT(baseObj);
 
@@ -878,28 +717,20 @@ int32_t World::ObjectIsLoaded(CMapBaseObj* baseObj) {
     return model->IsLoaded(0, 0);
 }
 
-// VERIFY: d8d20c5a auto
-// OFFSET: 0x0077F340
 bool World::GetTris(const CAaBox& box, World::TriData* triData, uint32_t flags) {
     return CMap::QueryTris(box, triData, flags);
 }
 
-// VERIFY: 457f7c03 auto
-// OFFSET: 0x0077F350
 uint32_t World::GetIntersectingDoodadModels(CM2Model** models, uint32_t maxModels, const CAaBox& box, uint32_t flags) {
     return CMap::QueryIntersectingModels(models, maxModels, box, flags);
 }
 
-// VERIFY: fbdca5c7 auto
-// OFFSET: 0x0077F500
 void World::ProjectTextureCallback(const CAaBox& box, const CImVector& color, int32_t index, void* param, BOOL forceProjection) {
     if (forceProjection || (CWorld::enables2 & Enable_ProjectedTextures)) {
         ProjectTex2dDrawShaderEffect(box, color, WORLD_QUERY_RENDER_MASK, index ? PROJECT_TEX_MATERIAL_COLOR : PROJECT_TEX_NONE, 0.4f);
     }
 }
 
-// VERIFY: 7b66e8de auto
-// OFFSET: 0x0077FE20
 void World::ObjectSetAlwaysExterior(CMapBaseObj* baseObj, BOOL enable) {
     STORM_ASSERT(baseObj);
 
@@ -910,8 +741,6 @@ void World::ObjectSetAlwaysExterior(CMapBaseObj* baseObj, BOOL enable) {
     }
 }
 
-// VERIFY: 4870d850 manual
-// OFFSET: 0x0077FE40
 int32_t World::ObjectMoveDoodads(CMapBaseObj* source, uint16_t doodadSet, CMapBaseObj* target, uint16_t targetDoodadSet) {
     if (!(source->GetType() & CMapBaseObj::Type_MapObjDef) || !(source->flags & MAPOBJ_FLAG_PREPARED) || !(target->GetType() & CMapBaseObj::Type_MapObjDef) || !(target->flags & MAPOBJ_FLAG_PREPARED)) {
         return 0;
@@ -920,24 +749,18 @@ int32_t World::ObjectMoveDoodads(CMapBaseObj* source, uint16_t doodadSet, CMapBa
     return CMapObjDef::MoveDoodadDefs(static_cast<CMapObjDef*>(source), doodadSet, static_cast<CMapObjDef*>(target), targetDoodadSet);
 }
 
-// VERIFY: dcda60dd auto
-// OFFSET: 0x0077FE80
 void World::ObjectSetDoodadEmittersIgnoresDistance(CMapBaseObj* object, BOOL ignore, uint16_t doodadSet) {
     if (object->GetType() & CMapBaseObj::Type_MapObjDef) {
         CMapObjDef::SetDoodadEmittersIgnoresDistance(static_cast<CMapObjDef*>(object), ignore, doodadSet);
     }
 }
 
-// VERIFY: 35100e77 auto
-// OFFSET: 0x0077FEA0
 void World::ObjectSetDoodadsEnabled(CMapBaseObj* object, BOOL enable, uint16_t doodadSet) {
     if (object->GetType() & CMapBaseObj::Type_MapObjDef) {
         CMapObjDef::SetDoodadsEnabled(static_cast<CMapObjDef*>(object), enable, doodadSet);
     }
 }
 
-// VERIFY: 2c7a8fa7 auto
-// OFFSET: 0x0077FEC0
 void World::ObjectSetSequence(CMapEntity* baseObj, uint32_t sequence, int32_t unknown3, int32_t specialDoodadSet) {
     STORM_ASSERT(baseObj);
 
@@ -952,8 +775,6 @@ void World::ObjectSetSequence(CMapEntity* baseObj, uint32_t sequence, int32_t un
     }
 }
 
-// VERIFY: e33527b6 auto
-// OFFSET: 0x0077FF60
 void World::ObjectSetEventCallback(CMapBaseObj* baseObj, void (*callback)(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param), uint64_t param, uint16_t specialDoodadSet) {
     STORM_ASSERT(baseObj);
 
@@ -969,8 +790,6 @@ void World::ObjectSetEventCallback(CMapBaseObj* baseObj, void (*callback)(CM2Mod
     }
 }
 
-// VERIFY: 341fb3f3 auto
-// OFFSET: 0x00780130
 void World::ObjectGetExtents(CMapBaseObj* baseObj, CAaBox* extents) {
     STORM_ASSERT(baseObj);
 
@@ -983,16 +802,12 @@ void World::ObjectGetExtents(CMapBaseObj* baseObj, CAaBox* extents) {
     }
 }
 
-// VERIFY: aa9498a7 auto
-// OFFSET: 0x00780190
 int32_t World::ObjectIsWMO(CMapBaseObj* baseObj) {
     STORM_ASSERT(baseObj);
 
     return baseObj->GetType() & CMapBaseObj::Type_MapObjDef;
 }
 
-// VERIFY: 740254e1 auto
-// OFFSET: 0x007801A0
 void World::ObjectEnableCollision(CMapBaseObj* baseObj, BOOL enable) {
     STORM_ASSERT(baseObj);
 
@@ -1003,8 +818,6 @@ void World::ObjectEnableCollision(CMapBaseObj* baseObj, BOOL enable) {
     }
 }
 
-// VERIFY: b8f47c0c auto
-// OFFSET: 0x007801C0
 void World::ObjectSetShadow(CMapEntity* entity, uint32_t shadow, uint32_t mask) {
     STORM_ASSERT(entity);
     STORM_ASSERT(entity->GetType() & (CMapBaseObj::Type_Entity | CMapBaseObj::Type_DoodadDef));
@@ -1034,8 +847,6 @@ void World::ObjectSetShadow(CMapEntity* entity, uint32_t shadow, uint32_t mask) 
     }
 }
 
-// VERIFY: 4aa10153 manual
-// OFFSET: 0x00780240
 void CMap::ObjectUpdate(CMapEntity* baseObj, C44Matrix& mat, CAaBox& box, CAaSphere& sphere, C3Vector& vec, bool skipEntityUpdate, uint32_t splitBodyBone) {
     STORM_ASSERT(baseObj);
     STORM_ASSERT(baseObj->GetType() & CMapBaseObj::Type_Entity);
@@ -1078,8 +889,6 @@ void CMap::ObjectUpdate(CMapEntity* baseObj, C44Matrix& mat, CAaBox& box, CAaSph
     }
 }
 
-// VERIFY: d0b5cfbd manual
-// OFFSET: 0x00781500
 void World::Preload(const C3Vector& position, BOOL showLoading) {
     World::PrepareAreaOfInterest(position);
     s_preloadX = FLT_MAX;
@@ -1104,16 +913,12 @@ void World::Preload(const C3Vector& position, BOOL showLoading) {
     }
 }
 
-// VERIFY: a7db51a8 manual
-// OFFSET: 0x007815C0
 void World::Update(const C3Vector& position) {
     CWorld::gbChunkRectOld = CWorld::gbChunkRect;
     World::PrepareAreaOfInterest(position);
     CMap::PrepareUpdate(false);
 }
 
-// VERIFY: 6f30b112 auto
-// OFFSET: 0x007819C0
 uint64_t World::QueryObjectParentParam64(CMapBaseObj* entity) {
     STORM_ASSERT(entity);
     STORM_ASSERT(entity->GetType() & CMapBaseObj::Type_Entity);
@@ -1133,8 +938,6 @@ uint64_t World::QueryObjectParentParam64(CMapBaseObj* entity) {
     return static_cast<CMapObjDef*>(parent->m_parentLinkList.Head()->ref)->objectGuid.m_guid;
 }
 
-// VERIFY: 75ab3dc4 manual
-// OFFSET: 0x00781A10
 CMapEntity* CMap::ObjectCreate(CM2Model* model, MAP_OBJECT_FUNC func, void* funcParam, uint64_t param64, uintptr_t param32, uint32_t flags) {
     STORM_ASSERT(CMap::bActive);
 
@@ -1181,8 +984,6 @@ CMapEntity* CMap::ObjectCreate(CM2Model* model, MAP_OBJECT_FUNC func, void* func
     return entity;
 }
 
-// VERIFY: 6292bfdd auto
-// OFFSET: 0x00782350
 void World::ObjectSetModel(CMapEntity* entity, CM2Model* model) {
     if (entity->model) {
         entity->model->m_lightingCallback = nullptr;
@@ -1206,8 +1007,6 @@ void World::ObjectSetModel(CMapEntity* entity, CM2Model* model) {
     entity->model->m_refCount++;
 }
 
-// VERIFY: 0a8e296f manual
-// OFFSET: 0x00782560
 bool CMap::QueryAreaId(CMapEntity* entity, uint32_t& areaId) {
     if (CMap::bDungeon) {
         const MapRec* mapRec = g_mapDB.GetRecord(s_mapId);
@@ -1269,8 +1068,6 @@ bool CMap::QueryAreaId(CMapEntity* entity, uint32_t& areaId) {
     return true;
 }
 
-// VERIFY: f8350d49 manual
-// OFFSET: 0x00782680
 void CWorld::ObjectDestroy(CMapBaseObj* object) {
     CMapBaseObjLink* link = object->m_parentLinkList.Head();
 
@@ -1290,8 +1087,6 @@ void CWorld::ObjectDestroy(CMapBaseObj* object) {
     }
 }
 
-// VERIFY: cc711ea7 manual
-// OFFSET: 0x007826E0
 void World::ObjectDestroy(CMapEntity* baseObj) {
     STORM_ASSERT(baseObj);
 
@@ -1310,8 +1105,6 @@ void World::ObjectDestroy(CMapEntity* baseObj) {
     CMap::FreeEntity(baseObj);
 }
 
-// VERIFY: a4bfc150 manual
-// OFFSET: 0x00780860
 void World::PrepareAreaOfInterest(const C3Vector& position
 ) {
     World::s_currentWorldPos = position;
@@ -1406,20 +1199,14 @@ void World::PrepareAreaOfInterest(const C3Vector& position
     }
 }
 
-// VERIFY: fa04a252 auto
-// OFFSET: 0x00780640
 C3Vector* World::GetCamPos() {
     return &CWorldScene::s_activeWorldView;
 }
 
-// VERIFY: 21d7eb14 auto
-// OFFSET: 0x00780650
 C3Vector* CWorldScene::GetCamTarget() {
     return &CWorldScene::camTarget;
 }
 
-// VERIFY: 8e7667d1 auto
-// OFFSET: 0x00780660
 void CWorld::SetShadowColor(const CImVector& color) {
     if (CWorld::shadowColor != *reinterpret_cast<const uint32_t*>(&color)) {
         for (CImVector* pixel = s_shadowModPixels; pixel < s_shadowModPixels + 64; pixel++) {
@@ -1436,8 +1223,6 @@ void CWorld::SetShadowColor(const CImVector& color) {
     CWorld::shadowColor = *reinterpret_cast<const uint32_t*>(&color);
 }
 
-// VERIFY: bf7ac74d auto
-// OFFSET: 0x00780710
 void World::SetDetailDoodadDensity(int32_t density) {
     if (World::s_detailDoodadDensity != density) {
         World::s_detailDoodadDensity = density;
@@ -1445,8 +1230,6 @@ void World::SetDetailDoodadDensity(int32_t density) {
     }
 }
 
-// VERIFY: 542dd26b auto
-// OFFSET: 0x00780730
 void World::SetDetailDoodadDist(float dist) {
     if (dist != CWorld::detailDoodadDist) {
         CWorld::detailDoodadDist = dist;
@@ -1455,8 +1238,6 @@ void World::SetDetailDoodadDist(float dist) {
     }
 }
 
-// VERIFY: 5f5281b3 auto
-// OFFSET: 0x00780770
 float World::ValidateFarClip(float farClip, int32_t mapID) {
     float maxFarClip = 4750.0f / 3.0f;
 
@@ -1479,8 +1260,6 @@ float World::ValidateFarClip(float farClip, int32_t mapID) {
     return maxFarClip;
 }
 
-// VERIFY: 1f595043 auto
-// OFFSET: 0x00780800
 void World::SetFarClip(float farClip) {
     float validated = World::ValidateFarClip(farClip, s_mapId);
 
@@ -1494,8 +1273,6 @@ void World::SetFarClip(float farClip) {
     }
 }
 
-// VERIFY: 833d137a auto
-// OFFSET: 0x00781430
 void CWorld::LoadMap(const char* mapName, C3Vector* position, int32_t zoneID, int32_t unused4
 ) {
     STORM_ASSERT(mapName);
@@ -1523,8 +1300,6 @@ void CWorld::LoadMap(const char* mapName, C3Vector* position, int32_t zoneID, in
     Liquid::CMaterialBank::Destroy();
 }
 
-// VERIFY: 5c8f2417 manual
-// OFFSET: 0x00781610
 void CWorldScene::ApplyFogState() {
     DayNight::DNInfo* info = DayNight::GetInfo();
 
@@ -1536,8 +1311,6 @@ void CWorldScene::ApplyFogState() {
     GxRsSet(GxRs_FogColor, *reinterpret_cast<int32_t*>(&info->fog.color));
 }
 
-// VERIFY: bc9ebd69 manual
-// OFFSET: 0x007816F0
 void DayNight::Update(int32_t reset, const C3Vector* cameraPos) {
     float glare = 0.0f;
     DNInfo* info = DayNight::GetInfo();
@@ -1594,8 +1367,6 @@ void DayNight::Update(int32_t reset, const C3Vector* cameraPos) {
     DayNight::SetFogMode(0);
 }
 
-// VERIFY: f80e8676 manual
-// OFFSET: 0x00782E40
 void CWorldScene::ClearObjectFadeoutList() {
     SWModelFadeout* fadeout = s_fadeoutList.Head();
 
@@ -1611,8 +1382,6 @@ void CWorldScene::ClearObjectFadeoutList() {
     }
 }
 
-// VERIFY: ca15b88d auto
-// OFFSET: 0x00783180
 void World::UnloadMap() {
     CWorldScene::ClearObjectFadeoutList();
 
@@ -1623,8 +1392,6 @@ void World::UnloadMap() {
     CWorldScene::s_viewerMapObjDef = nullptr;
 }
 
-// VERIFY: 940255f7 manual
-// OFFSET: 0x007831A0
 void CWorld::Update(C3Vector* camPos, C3Vector* camTarget, C3Vector* position
 ) {
     PROFILE_ZONE_N("Map update");
@@ -1762,8 +1529,6 @@ void CWorld::Update(C3Vector* camPos, C3Vector* camTarget, C3Vector* position
     World::s_m2Scene->m_liquidTypeId = s_liquidTypeId;
 }
 
-// VERIFY: 1eb0b466 manual
-// OFFSET: 0x007837F0
 void CWorld::Destroy() {
     CWorldScene::ClearObjectFadeoutList();
     s_fadeoutDataPool.Clear();
@@ -1822,8 +1587,6 @@ void CWorld::Destroy() {
     CShadowQuery::FreeBuffers();
 }
 
-// VERIFY: 7261c1de manual
-// OFFSET: 0x00780F50
 void CWorld::Initialize() {
     CWorld::enables |= Enables::Enable_InitialMask;
     CWorld::s_elapsedTimeSec = 0.0f;
@@ -1865,8 +1628,8 @@ void CWorld::Initialize() {
     World::groundEffectDistValueSqr = CWorld::detailDoodadDist * CWorld::detailDoodadDist;
     CWorld::shadowMipLevel = CWorldParam::cvar_shadowLevel->m_intValue;
 
-    STORM_ASSERT(World::farClip != 0.0f); // 12213: "farClip != 0.0f"
-    STORM_ASSERT(World::s_horizonFarClipScale > 0.99f); // 12213: "s_horizonFarClipScale > 0.99f"
+    STORM_ASSERT(World::farClip != 0.0f);
+    STORM_ASSERT(World::s_horizonFarClipScale > 0.99f);
 
     CShaderEffect::InitShaderSystem(M2GetCacheFlags() & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS, CWorld::enables2 & Enable_HwPcf);
     CShaderEffectManager::AddEffectFile("MapObj.wfx");
@@ -1922,14 +1685,10 @@ void CWorld::Initialize() {
     ZonesInitialize();
 }
 
-// VERIFY: e7c98865 auto
-// OFFSET: 0x00406E90
 bool World::IsValidPosition(const C3Vector& position, float margin) {
     return World::IsValidPosition(position.x, position.y, position.z, margin);
 }
 
-// VERIFY: 8553e69c auto
-// OFFSET: 0x00406DE0
 bool World::IsValidPosition(float x, float y, float z, float margin) {
     if (_finite(x) && _finite(y) && _finite(z)) {
         float v4 = -(y - HALF_WORLD_SIZE);
@@ -1949,8 +1708,6 @@ bool World::IsValidPosition(float x, float y, float z, float margin) {
 
 
 
-// VERIFY: 91f1484d auto
-// OFFSET: 0x0077F8D0
 int32_t World::GetFlightBoundsLower(const C3Vector& pos, float* height) {
     return CMap::GetFlightBounds(pos, height, 1);
 }
@@ -1958,8 +1715,6 @@ int32_t World::GetFlightBoundsLower(const C3Vector& pos, float* height) {
 
 
 
-// VERIFY: 581a8753 manual
-// OFFSET: 0x00783910
 bool World::GetFacets(CAaBox* queryBox, CAaBox* box, FacetData* facets, uint32_t flags, uint32_t* status) {
     facets->facets.SetCount(0);
     facets->facetIds.SetCount(0);
@@ -2032,8 +1787,6 @@ void CSortTable::AssertEmpty() {
 }
 #endif
 
-// VERIFY: 8a7f0f01 manual
-// OFFSET: 0x007A3E40
 void World::AddAaBoxFacets(CAaBox* box, FacetData* facets) {
     static const int32_t s_boxTriIndex[36] = { 0, 2, 3, 0, 1, 2, 1, 6, 2, 1, 5, 6, 4, 6, 5, 4, 7, 6, 0, 7, 4, 0, 3, 7, 0, 5, 1, 0, 4, 5, 2, 7, 3, 2, 6, 7 };
 
@@ -2075,8 +1828,6 @@ void World::AddAaBoxFacets(CAaBox* box, FacetData* facets) {
         facets->facetIds[i] = 0;
 }
 
-// VERIFY: 215cffa8 manual
-// OFFSET: 0x007A6B90
 void __stdcall CWorldScene::CalcScreenRectFromVerts(CRect& rect, C3Vector* clippedVerts, uint32_t clippedCount) {
     rect.minX = FLT_MAX;
     rect.maxX = -FLT_MAX;
@@ -2095,8 +1846,6 @@ void __stdcall CWorldScene::CalcScreenRectFromVerts(CRect& rect, C3Vector* clipp
     }
 }
 
-// VERIFY: 2d6bb11f manual
-// OFFSET: 0x007A8320
 void CWorldScene::SetWorldProjection(C44Matrix& mat) {
     if (CShaderEffect::s_enableShaders) {
         CGxMatrixStack& view = g_theGxDevicePtr->m_xforms[GxXform_View];
@@ -2110,8 +1859,6 @@ void CWorldScene::SetWorldProjection(C44Matrix& mat) {
     GxXformSet(GxXform_World, mat);
 }
 
-// VERIFY: 1a7d5728 manual
-// OFFSET: 0x0077F0B0
 int32_t World::QueryObjectVisible(CMapEntity* entity) {
     if (!entity) {
         return 0;
@@ -2124,28 +1871,20 @@ int32_t World::QueryObjectVisible(CMapEntity* entity) {
     return entity->culled == CMapStaticEntity::CULL_VISIBLE;
 }
 
-// VERIFY: 839ab621 auto
-// OFFSET: 0x0077F2E0
 void World::TickObject(CMapEntity* entity) {
     entity->Tick();
 }
 
-// VERIFY: 8b1b26ac manual
-// OFFSET: 0x0077F2F0
 void World::ObjectSetHidden(CMapEntity* entity, BOOL hidden) {
     entity->staticFlags = (entity->staticFlags & ~MAP_STATIC_FLAGS::MAP_STATIC_FLAG_HIDDEN) | ((hidden & 1) ? MAP_STATIC_FLAGS::MAP_STATIC_FLAG_HIDDEN : 0u);
 }
 
-// VERIFY: 8e291dc6 manual
-// OFFSET: 0x0077F310
 int32_t World::Intersect(const C3Vector& start, const C3Vector& end, C3Vector* hit, float* dist, uint32_t flags, HitTestDebug* debug) {
     STORM_ASSERT(*dist >= 0.0f && *dist <= 1.0f);
 
     return CMap::Intersect(const_cast<C3Vector*>(&start), const_cast<C3Vector*>(&end), hit, dist, flags, debug);
 }
 
-// VERIFY: a1012270 manual
-// OFFSET: 0x00780500
 void CWorldScene::SetCameraTarget(CMapEntity* entity, WOWGUID transportGuid) {
     CWorldScene::camTargetEntity = entity;
 
@@ -2168,14 +1907,10 @@ void CWorldScene::SetCameraTarget(CMapEntity* entity, WOWGUID transportGuid) {
 }
 
 
-// VERIFY: 28592f1e auto
-// OFFSET: 0x00783A40
 bool World::GetFacets(CAaBox* box, FacetData* facets, uint32_t flags, uint32_t* status) {
     return World::GetFacets(box, box, facets, flags, status);
 }
 
-// VERIFY: 4313dc59 manual
-// OFFSET: 0x00782740
 uint32_t World::TriDataToFacetData(void* unused, FacetData* facets, WOWGUID guid) {
     uint32_t first = facets->facets.Count();
 
@@ -2242,26 +1977,18 @@ uint32_t World::TriDataToFacetData(void* unused, FacetData* facets, WOWGUID guid
     return count;
 }
 
-// VERIFY: a052c929 auto
-// OFFSET: 0x0077F330
 bool World::GetFacets(CFrustum* frustum, FacetData* facets, uint32_t flags, uint32_t* status) {
     return CMap::QueryFacets(frustum, facets, flags, status);
 }
 
-// VERIFY: 8a7aac37 auto
-// OFFSET: 0x0077EFE0
 int32_t World::FrustumCull(const CAaBox& box) {
     return CWorldScene::FrustumCull(const_cast<CAaBox*>(&box));
 }
 
-// VERIFY: aa42c615 auto
-// OFFSET: 0x0077F080
 int32_t World::QueryMapId() {
     return s_mapId;
 }
 
-// VERIFY: a272ba51 auto
-// OFFSET: 0x0077F540
 int32_t World::ProjectPositionCallback(const C3Vector& position, float& height, void* param) {
     C3Vector end = { position.x, position.y, position.z - 20.0f };
     C3Vector hit = { 0.0f, 0.0f, 0.0f };
@@ -2275,8 +2002,6 @@ int32_t World::ProjectPositionCallback(const C3Vector& position, float& height, 
     return 1;
 }
 
-// VERIFY: 7a574776 auto
-// OFFSET: 0x0077F0D0
 int32_t World::QueryMapObjZoneName(CMapEntity* entity, const char** zoneName) {
     if (!entity) {
         return 0;
@@ -2286,8 +2011,6 @@ int32_t World::QueryMapObjZoneName(CMapEntity* entity, const char** zoneName) {
     return entity->QueryMapObjZoneName(zoneName);
 }
 
-// VERIFY: 9105b684 auto
-// OFFSET: 0x0077F0F0
 int32_t World::QueryMapObjSubzoneName(CMapEntity* entity, const char** subzoneName, int32_t* areaId) {
     if (!entity) {
         return 0;
@@ -2297,8 +2020,6 @@ int32_t World::QueryMapObjSubzoneName(CMapEntity* entity, const char** subzoneNa
     return entity->QueryMapObjSubzoneName(subzoneName, areaId);
 }
 
-// VERIFY: a5a2719e auto
-// OFFSET: 0x0077F160
 bool World::QueryMapObjIDs(CMapEntity* entity, int32_t* wmoId, int32_t* wmoHash, int32_t* groupNum) {
     if (!entity) {
         return false;
@@ -2308,8 +2029,6 @@ bool World::QueryMapObjIDs(CMapEntity* entity, int32_t* wmoId, int32_t* wmoHash,
     return entity->QueryMapObjIDs(wmoId, wmoHash, groupNum);
 }
 
-// VERIFY: 3e1ad2c7 manual
-// OFFSET: 0x0077F1B0
 bool World::QueryMapObjAreaTable(CMapEntity* entity, WMOAreaTableRec** groupRec, WMOAreaTableRec** rootRec, int32_t* wmoGroupId) {
     if (!entity) {
         return false;
@@ -2319,8 +2038,6 @@ bool World::QueryMapObjAreaTable(CMapEntity* entity, WMOAreaTableRec** groupRec,
     return entity->QueryMapObjAreaTable(groupRec, rootRec, wmoGroupId);
 }
 
-// VERIFY: 018bde21 auto
-// OFFSET: 0x0077FA00
 int32_t World::QueryAreaIdAtPosition(const C3Vector* position, int32_t* areaId) {
     if (CMap::bDungeon) {
         MapRec* mapRec = g_mapDB.GetRecord(s_mapId);
@@ -2360,8 +2077,6 @@ int32_t World::QueryAreaIdAtPosition(const C3Vector* position, int32_t* areaId) 
     return 1;
 }
 
-// VERIFY: 585e9636 manual
-// OFFSET: 0x0077F440
 double World::GetFramerate() {
     double total = 0.0;
     int32_t index = profIdx;
@@ -2383,15 +2098,11 @@ double World::GetFramerate() {
     return 1000.0;
 }
 
-// VERIFY: fa93aad1 auto
-// OFFSET: 0x0077F2C0
 void World::ObjectSetUpdateCallback(CMapEntity* entity, int32_t (*func)(void*, uint32_t, uint64_t, uintptr_t), void* param) {
     entity->m_func = func;
     entity->funcParam = param;
 }
 
-// VERIFY: e0c34576 manual
-// OFFSET: 0x00782000
 CMapEntity* CMap::ObjectCreateStatic(CM2Model* model, const C44Matrix& matrix, MAP_OBJECT_FUNC func, void* funcParam, uintptr_t param32) {
     STORM_ASSERT(CMap::bActive);
 
@@ -2447,8 +2158,6 @@ CMapEntity* CMap::ObjectCreateStatic(CM2Model* model, const C44Matrix& matrix, M
     return entity;
 }
 
-// VERIFY: d82f4501 manual
-// OFFSET: 0x00781C90
 CMapEntity* CMap::ObjectCreateStaticEx(CM2Model* model, const C44Matrix& matrix, MAP_OBJECT_FUNC func, void* funcParam, uint64_t param64, uintptr_t param32, const char* file, int32_t line) {
     STORM_ASSERT(CMap::bActive);
 
@@ -2505,8 +2214,6 @@ CMapEntity* CMap::ObjectCreateStaticEx(CM2Model* model, const C44Matrix& matrix,
     return entity;
 }
 
-// VERIFY: 146e9bb7 auto
-// OFFSET: 0x0077F110
 int32_t World::QueryMapObjFileName(CMapEntity* entity, const char** fileName) {
     if (!entity) {
         return 0;
@@ -2516,8 +2223,6 @@ int32_t World::QueryMapObjFileName(CMapEntity* entity, const char** fileName) {
     return entity->QueryMapObjFileName(fileName);
 }
 
-// VERIFY: 51235d30 auto
-// OFFSET: 0x0077F130
 bool World::QueryMapObjMinimap(CMapEntity* entity, CAaBox* box, TSStackArray<MINIMAPQUADINFO>* quads, uint32_t maxQuads, int32_t inside, uint8_t indoorArea) {
     if (!entity) {
         return false;
@@ -2527,8 +2232,6 @@ bool World::QueryMapObjMinimap(CMapEntity* entity, CAaBox* box, TSStackArray<MIN
     return entity->QueryMapObjMinimap(box, quads, maxQuads, inside, indoorArea);
 }
 
-// VERIFY: 474c6326 auto
-// OFFSET: 0x0077F190
 bool World::QueryMapObjMatrix(CMapEntity* entity, C44Matrix* matrix, C44Matrix* invMatrix) {
     if (!entity) {
         return false;
@@ -2538,21 +2241,15 @@ bool World::QueryMapObjMatrix(CMapEntity* entity, C44Matrix* matrix, C44Matrix* 
     return entity->QueryMapObjMatrix(matrix, invMatrix);
 }
 
-// VERIFY: 1c0aecde manual
-// OFFSET: 0x0077F030
 void CWorldScene::RenderWeather() {
     PROFILE_ZONE_N("Weather");
     World::s_weather->Render();
 }
 
-// VERIFY: dc10d6e4 auto
-// OFFSET: 0x0077F980
 void CWorldScene::RenderBarriers(float elapsedSec) {
     CWorldScene::s_barrier.Render(CWorldScene::s_activeWorldView, elapsedSec);
 }
 
-// VERIFY: 8f0548db manual
-// OFFSET: 0x00783A60
 void World::ObjectSetRenderEnabled(CMapBaseObj* baseObj, BOOL enable) {
     STORM_ASSERT(baseObj);
 
@@ -2582,14 +2279,10 @@ void World::ObjectSetRenderEnabled(CMapBaseObj* baseObj, BOOL enable) {
     }
 }
 
-// VERIFY: e2777b99 auto
-// OFFSET: 0x0077F320
 void World::GetFrustumCorners(C3Vector* corners) {
     CWorldScene::GetFrustumCorners(corners);
 }
 
-// VERIFY: 66d860e9 manual
-// OFFSET: 0x0077F260
 int32_t World::QueryGroundType(CMapEntity* entity, int32_t* groundType) {
     if (!entity) {
         return 0;
@@ -2604,8 +2297,6 @@ int32_t World::QueryGroundType(CMapEntity* entity, int32_t* groundType) {
     return 1;
 }
 
-// VERIFY: 09260cf1 manual
-// OFFSET: 0x00782F20
 void World::UpdateObjectFadeouts() {
     uint32_t now = OsGetAsyncTimeMs();
 
@@ -2643,8 +2334,6 @@ void World::UpdateObjectFadeouts() {
     }
 }
 
-// VERIFY: 6429c545 auto
-// OFFSET: 0x0077FE00
 void World::ObjectSetMoveable(CMapEntity* baseObj, int32_t moveable) {
     STORM_ASSERT(baseObj);
 
@@ -2655,8 +2344,6 @@ void World::ObjectSetMoveable(CMapEntity* baseObj, int32_t moveable) {
     }
 }
 
-// VERIFY: 380eef33 manual
-// OFFSET: 0x007823D0
 static int32_t ObjectFadeoutCallback(void* param, uint32_t flags, uint64_t param64, uintptr_t param32) {
     CMapEntity* entity = static_cast<CMapEntity*>(param);
 
@@ -2709,8 +2396,6 @@ static int32_t ObjectFadeoutCallback(void* param, uint32_t flags, uint64_t param
     return 1;
 }
 
-// VERIFY: b75aa230 manual
-// OFFSET: 0x00783630
 void CGObject_C::PrepareToFadeInt(CMapEntity* entity, float alpha, uint64_t transportGuid) {
     if (!entity) {
         return;
@@ -2750,14 +2435,10 @@ void CGObject_C::PrepareToFadeInt(CMapEntity* entity, float alpha, uint64_t tran
     entity->funcParam = entity;
 }
 
-// VERIFY: 9ca78c2b auto
-// OFFSET: 0x0077F040
 void World::NewFootprint(int32_t textureId, const float* size, const C3Vector* position, float facing, int32_t left, int32_t terrainType, int32_t activePlayer) {
     CMap::NewFootprint(textureId, size, position, facing, left, terrainType, activePlayer);
 }
 
-// VERIFY: 04260407 manual
-// OFFSET: 0x0077FBF0
 int32_t World::QueryOutdoors(CMapEntity* entity) {
     if (!entity) {
         return 1;
@@ -2794,8 +2475,6 @@ int32_t World::QueryOutdoors(CMapEntity* entity) {
     return (area->m_flags & AREA_FLAG_FORCE_INDOORS) ? 0 : 1;
 }
 
-// VERIFY: 4fb148c8 auto
-// OFFSET: 0x00783500
 CMapBaseObj* CWorld::ObjectCreate(const char* name, const C3Vector& position, float facing, BOOL waitLoad, int32_t snap, uint64_t guid, uint32_t doodadSetCount, const int16_t* doodadSets, float* radius, uint32_t id) {
     STORM_ASSERT(CMap::bActive);
 
@@ -2834,8 +2513,6 @@ CMapBaseObj* CWorld::ObjectCreate(const char* name, const C3Vector& position, fl
     return doodadDef;
 }
 
-// VERIFY: 1612d04a auto
-// OFFSET: 0x0077FF10
 void World::ObjectSetSequenceFinishedCallback(CMapEntity* baseObj, void (*callback)(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param), uint64_t param, uint16_t specialDoodadSet) {
     STORM_ASSERT(baseObj);
 
@@ -2850,8 +2527,6 @@ void World::ObjectSetSequenceFinishedCallback(CMapEntity* baseObj, void (*callba
     }
 }
 
-// VERIFY: f7bce300 auto
-// OFFSET: 0x0077FD60
 void World::ObjectUpdate(CMapBaseObj* object, const C3Vector* position, float facing, float pitch, float roll, BOOL snap) {
     if (snap) {
         CMap::SnapBaseObjToSubChunk(object, position, facing);
@@ -2864,8 +2539,6 @@ void World::ObjectUpdate(CMapBaseObj* object, const C3Vector* position, float fa
     }
 }
 
-// VERIFY: b0e04ce8 auto
-// OFFSET: 0x0077FDD0
 void World::ObjectUpdate(CMapEntity* entity, const C44Matrix& matrix) {
     CMapBaseObj* object = entity;
 
@@ -2876,21 +2549,17 @@ void World::ObjectUpdate(CMapEntity* entity, const C44Matrix& matrix) {
     }
 }
 
-// VERIFY: 5db11fb5 auto
-// OFFSET: 0x0077F8F0
 void World::SetFrameCntCallback(void (*callback)()) {
     s_FrameCntCallback = callback;
 }
 
-// VERIFY: 0bce3425 manual
-// OFFSET: 0x0077FFB0
 bool World::ObjectTestConvexVolume(CMapEntity* baseObj, const C3Vector& point) {
     STORM_ASSERT(baseObj);
 
     uint16_t type = baseObj->GetType();
 
     if (type & CMapBaseObj::Type_MapObjDef) {
-        STORM_ASSERT(static_cast<CMapObjDef*>(static_cast<CMapBaseObj*>(baseObj))->mapObj); // 12213: "((CMapObjDef*)baseObj)->mapObj"
+        STORM_ASSERT(static_cast<CMapObjDef*>(static_cast<CMapBaseObj*>(baseObj))->mapObj);
         return static_cast<CMapObjDef*>(static_cast<CMapBaseObj*>(baseObj))->mapObj->TestConvexVolume(point);
     }
 
@@ -2934,18 +2603,13 @@ bool World::ObjectTestConvexVolume(CMapEntity* baseObj, const C3Vector& point) {
     return true;
 }
 
-// STATIC: 0x00ADF7F0
 int32_t CWorld::s_waterRipples = 1;
 
-// VERIFY: ae98adec auto
-// OFFSET: 0x0077F690
 int32_t CWorld::ConsoleCommand_WaterRipples(const char* command, const char* arguments) {
     sscanf(arguments, "%d", &CWorld::s_waterRipples);
     return 1;
 }
 
-// VERIFY: 05445309 auto
-// OFFSET: 0x0077F6B0
 int32_t CWorld::ConsoleCommand_WaterParticulates(const char* command, const char* arguments) {
     if (CWorld::enables & Enables::Enable_Particulates) {
         ConsoleWrite("Particulates disabled", DEFAULT_COLOR);
@@ -2958,8 +2622,6 @@ int32_t CWorld::ConsoleCommand_WaterParticulates(const char* command, const char
     return 1;
 }
 
-// VERIFY: 6b7e55e5 auto
-// OFFSET: 0x0077F650
 int32_t CWorld::ConsoleCommand_ShowCull(const char* command, const char* arguments) {
     if (CWorld::enables & Enables::Enable_Culling) {
         ConsoleWrite("Terrain culling disabled.", DEFAULT_COLOR);
@@ -2972,8 +2634,6 @@ int32_t CWorld::ConsoleCommand_ShowCull(const char* command, const char* argumen
     return 1;
 }
 
-// VERIFY: 70dab189 auto
-// OFFSET: 0x0077F7E0
 int32_t CWorld::ConsoleCommand_ShowShadow(const char* command, const char* arguments) {
     if (CWorld::enables & Enables::Enable_Shadow) {
         ConsoleWrite("Terrain shadow disabled.", DEFAULT_COLOR);
@@ -2986,8 +2646,6 @@ int32_t CWorld::ConsoleCommand_ShowShadow(const char* command, const char* argum
     return 1;
 }
 
-// VERIFY: c47cd1e6 auto
-// OFFSET: 0x0077F870
 // A switch with no effect: nothing reads CWorld::bShowSimpleDoodads in 0.5.3, 0.9.1 or 3.3.5 (only CWorld::Initialize
 // and this command write it). 4.1 has neither the flag nor the command.
 int32_t CWorld::ConsoleCommand_ShowSimpleDoodads(const char* command, const char* arguments) {
@@ -3003,8 +2661,6 @@ int32_t CWorld::ConsoleCommand_ShowSimpleDoodads(const char* command, const char
     return result;
 }
 
-// VERIFY: e24c8564 auto
-// OFFSET: 0x0077F5B0
 int32_t CWorld::ConsoleCommand_ShowDetailDoodads(const char* command, const char* arguments) {
     if (CWorld::enables & Enables::Enable_DetailDoodads) {
         ConsoleWrite("Detail doodads disabled.", DEFAULT_COLOR);
@@ -3017,8 +2673,6 @@ int32_t CWorld::ConsoleCommand_ShowDetailDoodads(const char* command, const char
     return 1;
 }
 
-// VERIFY: b924ea7d auto
-// OFFSET: 0x0077F820
 int32_t CWorld::ConsoleCommand_ShowLowDetail(const char* command, const char* arguments) {
     if (CWorld::enables & Enables::Enable_LowDetail) {
         ConsoleWrite("Terrain low detail disabled.", DEFAULT_COLOR);
@@ -3031,8 +2685,6 @@ int32_t CWorld::ConsoleCommand_ShowLowDetail(const char* command, const char* ar
     return 1;
 }
 
-// VERIFY: cdeaae87 auto
-// OFFSET: 0x0077F600
 int32_t CWorld::ConsoleCommand_MaxLOD(const char* command, const char* arguments) {
     uint32_t lod;
     sscanf(arguments, "%d", &lod);
@@ -3050,8 +2702,6 @@ int32_t CWorld::ConsoleCommand_MaxLOD(const char* command, const char* arguments
     return 1;
 }
 
-// VERIFY: c74f284a manual
-// OFFSET: 0x0077F700
 int32_t CWorld::ConsoleCommand_DetailDoodadAlpha(const char* command, const char* arguments) {
     uint32_t alphaRef;
     sscanf(arguments, "%d", &alphaRef);
@@ -3065,8 +2715,6 @@ int32_t CWorld::ConsoleCommand_DetailDoodadAlpha(const char* command, const char
     return 1;
 }
 
-// VERIFY: 54e3d8ec auto
-// OFFSET: 0x0077F750
 int32_t CWorld::ConsoleCommand_CharacterAmbient(const char* command, const char* arguments) {
     float ambient;
     sscanf(arguments, "%f", &ambient);
@@ -3081,8 +2729,6 @@ int32_t CWorld::ConsoleCommand_CharacterAmbient(const char* command, const char*
     return 1;
 }
 
-// VERIFY: ed3a1d1c manual
-// OFFSET: 0x00780E20
 int32_t CWorld::ConsoleCommand_SetShadow(const char* command, const char* arguments) {
     float color[4];
     sscanf(arguments, "%f %f %f %f", &color[0], &color[1], &color[2], &color[3]);

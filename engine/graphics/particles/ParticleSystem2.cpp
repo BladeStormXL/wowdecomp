@@ -33,49 +33,35 @@ const float CParticleEmitter2::MIN_ZSOURCE = 0.001f;
 
 static const float s_maxTimeStep = 0.1f;
 
-// STATIC: 0x00B2D530
 static int32_t s_particleRenderEnable = 1;
 
-// STATIC: 0x00B2D534
 static float s_stepRound = 0.5f;
 
-// STATIC: 0x00B2D5B4
 static const float s_cornerOffsets[CParticleEmitter2::VERTICES_PER_QUAD][2] = { { -1.0f, 1.0f }, { -1.0f, -1.0f }, { 1.0f, 1.0f }, { 1.0f, -1.0f } };
 
-// STATIC: 0x00B2D5D4
 static const float s_cornerTexCoords[CParticleEmitter2::VERTICES_PER_QUAD][2] = { { 0.0f, 0.0f }, { 0.0f, 1.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f } };
 
-// STATIC: 0x00DCE680
 uint32_t CParticleEmitter2::s_initCount;
 
-// STATIC: 0x00DCE684
 CGxBuf* CParticleEmitter2::s_indexBuf;
 
-// STATIC: 0x00DCE688
 CGxPool* CParticleEmitter2::s_indexPool;
 
-// STATIC: 0x00DCE690
 float CParticleEmitter2::s_rndTable[CParticleEmitter2::RND_TABLE_SIZE];
 
-// STATIC: 0x00DCE890
 uint8_t CParticleEmitter2::s_noIndexBuffer;
 
 static const uint32_t s_pqParams[2] = { 32, 32 };
 
-// STATIC: 0x00DCE894
 CSortableParticleQueue CParticleEmitter2::s_pq(s_pqParams);
 
 /// Room to sort the particles of the emitter that the main thread draws by itself.
 static TSGrowableArray<CSortableParticleRecord> s_sortRecords;
 
-// STATIC: 0x00DCE8C4
 void* ParticleSystemManager::sm_projectParam;
 
-// STATIC: 0x00DCE8C8
 int32_t (*ParticleSystemManager::sm_projectCallback)(const C3Vector&, float&, void*);
 
-// VERIFY: c5ae3283 manual
-// OFFSET: 0x00979330
 static uint32_t PartTrackSearch(const M2Array<fixed16>& times, float t) {
     uint32_t lo = 0;
     uint32_t hi = times.count - 1;
@@ -103,8 +89,6 @@ static uint32_t PartTrackSearch(const M2Array<fixed16>& times, float t) {
     }
 }
 
-// VERIFY: e650aa30 manual
-// OFFSET: 0x009793B0
 // Parameter names keyTimes and nextKey from the 12213 asserts (ParticleSystem2.cpp:439/444).
 static float PartTrackKeys(const M2Array<fixed16>& keyTimes, float t, uint32_t& prevKey, uint32_t& nextKey) {
     if (keyTimes.count == 2) {
@@ -138,8 +122,6 @@ static float PartTrackKeys(const M2Array<fixed16>& keyTimes, float t, uint32_t& 
     return (t - keyTimes[prevKey].m_value * 0.000030518509f) / (0.000030518509f * (keyTimes[nextKey].m_value - keyTimes[prevKey].m_value));
 }
 
-// VERIFY: 91ba216a auto
-// OFFSET: 0x00979480
 static C2Vector __stdcall PartTrackSample(const M2PartTrack<C2Vector>& track, float t) {
     C2Vector result;
 
@@ -158,8 +140,6 @@ static C2Vector __stdcall PartTrackSample(const M2PartTrack<C2Vector>& track, fl
     return result;
 }
 
-// VERIFY: bae87e8d auto
-// OFFSET: 0x009794F0
 static float __stdcall PartTrackSample(const M2PartTrack<fixed16>& track, float t) {
     if (track.m_values.count == 1) {
         return track.m_values[0].m_value * 0.000030518509f;
@@ -172,8 +152,6 @@ static float __stdcall PartTrackSample(const M2PartTrack<fixed16>& track, float 
     return blend * (0.000030518509f * track.m_values[key1].m_value - track.m_values[key0].m_value * 0.000030518509f) + track.m_values[key0].m_value * 0.000030518509f;
 }
 
-// VERIFY: 3e432a29 auto
-// OFFSET: 0x00979560
 static int32_t __stdcall PartTrackSample(const M2PartTrack<uint16_t>& track, float t) {
     if (track.m_values.count == 1) {
         return track.m_values[0];
@@ -186,17 +164,14 @@ static int32_t __stdcall PartTrackSample(const M2PartTrack<uint16_t>& track, flo
     return static_cast<int32_t>(CMath::fint_(blend * (track.m_values[key1] - track.m_values[key0]) + track.m_values[key0]));
 }
 
-// VERIFY: 495193f9 manual
-// OFFSET: 0x0097D7B0
 static uint32_t PopIndex(TSGrowableArray<uint32_t>& array) {
-    STORM_ASSERT(array.Count() != 0); // 12213: "m_stack.Count() != 0"
+    STORM_ASSERT(array.Count() != 0);
     uint32_t value = *array.Top();
     array.SetCount(array.Count() - 1);
 
     return value;
 }
 
-// INLINED
 static inline void AddVertex(CAaBox& bounds, CParticleEmitter2::ParticleVertex& vertex, const C3Vector& position, const CImVector& color, const C2Vector& texCoord) {
     *reinterpret_cast<C3Vector*>(vertex.m_position) = position;
 
@@ -239,8 +214,6 @@ static inline void AddVertex(CAaBox& bounds, CParticleEmitter2::ParticleVertex& 
     vertex.m_count++;
 }
 
-// VERIFY: 645e971f auto
-// OFFSET: 0x00978B30
 void CParticleEmitter2::SetModel(CM2Scene* scene, const char* name) {
     if (scene && name && *name) {
         this->m_scene = scene;
@@ -252,14 +225,10 @@ void CParticleEmitter2::SetModel(CM2Scene* scene, const char* name) {
     }
 }
 
-// VERIFY: 0a4f2f59 auto
-// OFFSET: 0x00978BE0
 CAaBox& CParticleEmitter2::WorldBounds() {
     return this->m_worldBounds;
 }
 
-// VERIFY: 377f8251 auto
-// OFFSET: 0x00978BF0
 void CParticleEmitter2::SetMaterial(const CParticleMat& material, HTEXTURE texture) {
     if (this->m_texture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->m_texture));
@@ -270,8 +239,6 @@ void CParticleEmitter2::SetMaterial(const CParticleMat& material, HTEXTURE textu
     this->m_particle.material.flags = material.flags;
 }
 
-// VERIFY: 9ef515a2 auto
-// OFFSET: 0x00978C40
 void CParticleEmitter2::SetTexture(HTEXTURE texture) {
     if (this->m_texture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->m_texture));
@@ -280,8 +247,6 @@ void CParticleEmitter2::SetTexture(HTEXTURE texture) {
     this->m_texture = reinterpret_cast<HTEXTURE>(HandleDuplicate(reinterpret_cast<HOBJECT>(texture)));
 }
 
-// VERIFY: a4b2b0e5 manual
-// OFFSET: 0x00978C70
 void CParticleEmitter2::SetTextureDimensions(uint32_t rows, uint32_t columns) {
     if ((rows & (rows - 1)) || (columns & (columns - 1)) || !rows || !columns) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -300,8 +265,6 @@ void CParticleEmitter2::SetTextureDimensions(uint32_t rows, uint32_t columns) {
     this->m_textureCellHeight = 1.0f / rows;
 }
 
-// VERIFY: 0d1ca425 manual
-// OFFSET: 0x00978D00
 void CParticleEmitter2::SetParticleStyle(int32_t head, int32_t tail, float tailLength, int32_t clampTail) {
     if (head) {
         this->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::HEAD;
@@ -336,8 +299,6 @@ void CParticleEmitter2::SetParticleStyle(int32_t head, int32_t tail, float tailL
     }
 }
 
-// VERIFY: be707124 auto
-// OFFSET: 0x00978DA0
 void CParticleEmitter2::SetZsource(float zsource) {
     this->m_particle.zsource = zsource;
 
@@ -346,8 +307,6 @@ void CParticleEmitter2::SetZsource(float zsource) {
     }
 }
 
-// VERIFY: bfe3df98 manual
-// OFFSET: 0x00978DD0
 void CParticleEmitter2::SetFollowParams(float speed1, float scale1, float speed2, float scale2) {
     float speedDelta = speed2 - speed1;
 
@@ -362,8 +321,6 @@ void CParticleEmitter2::SetFollowParams(float speed1, float scale1, float speed2
     this->m_followIntercept = scale1 - speed1 * slope;
 }
 
-// VERIFY: 0f5748cd auto
-// OFFSET: 0x00978E30
 void CParticleEmitter2::SetChooseRandomTexture(int32_t choose) {
     if (this->m_textureRows * this->m_textureCols > 1 && choose) {
         this->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::RANDOM_TEXTURE;
@@ -372,24 +329,18 @@ void CParticleEmitter2::SetChooseRandomTexture(int32_t choose) {
     }
 }
 
-// VERIFY: 46acd383 auto
-// OFFSET: 0x00978E70
 CParticleEmitter2* CParticleEmitter2::AddRef() {
     this->m_refCount++;
 
     return this;
 }
 
-// VERIFY: 4e4248e4 manual
-// OFFSET: 0x00978E80
 void CParticleEmitter2::DecRef() {
     if (this->m_refCount-- == 1) {
         delete this;
     }
 }
 
-// VERIFY: c8cd89a9 manual
-// OFFSET: 0x00979170
 void CParticleEmitter2::Init() {
     if (!CParticleEmitter2::s_initCount) {
         if (CParticleEmitter2::s_noIndexBuffer) {
@@ -406,8 +357,6 @@ void CParticleEmitter2::Init() {
     CParticleEmitter2::s_initCount++;
 }
 
-// VERIFY: 122129b6 auto
-// OFFSET: 0x009791E0
 void CParticleEmitter2::Destroy() {
     if (--CParticleEmitter2::s_initCount) {
         return;
@@ -426,14 +375,10 @@ void CParticleEmitter2::Destroy() {
     }
 }
 
-// VERIFY: 07fad2af manual
-// OFFSET: 0x009792D0
 float CParticleEmitter2::CalcVelocity() {
     return (CRandom::sfloat_(this->m_random) * this->m_particle.variation + 1.0f) * this->m_particle.speed;
 }
 
-// VERIFY: d4eba96e manual
-// OFFSET: 0x009795D0
 CImVector CParticleEmitter2::InterpolateColorTrack(float t) {
     const M2PartTrack<C3Vector>* track = this->m_particle.colorTrack;
     CImVector color;
@@ -474,8 +419,6 @@ CImVector CParticleEmitter2::InterpolateColorTrack(float t) {
     return color;
 }
 
-// VERIFY: 0e21dad3 auto
-// OFFSET: 0x00979740
 void CParticleEmitter2::ProjectParticle(CParticle2& particle) {
     float height;
 
@@ -501,8 +444,6 @@ void CParticleEmitter2::ProjectParticle(CParticle2& particle) {
     }
 }
 
-// VERIFY: 04d61ed6 manual
-// OFFSET: 0x00979870
 void CParticleEmitter2::CreateParticle(CParticle2& particle, float time, const C44Matrix& transform) {
     float age = CRandom::ufloat_(this->m_random) * time;
     float lifeSeed = CRandom::sfloat_(this->m_random);
@@ -537,8 +478,6 @@ void CParticleEmitter2::CreateParticle(CParticle2& particle, float time, const C
     particle.m_velocity.FlushDenormals();
 }
 
-// VERIFY: e014e81b manual
-// OFFSET: 0x009799C0
 void CParticleEmitter2::CreateParticle(CParticle2_Model& particle, float time, const C44Matrix& transform) {
     this->CreateParticle(static_cast<CParticle2&>(particle), time, transform);
 
@@ -581,8 +520,6 @@ void CParticleEmitter2::CreateParticle(CParticle2_Model& particle, float time, c
     }
 }
 
-// VERIFY: 642edc1f manual
-// OFFSET: 0x00979BB0
 int32_t CParticleEmitter2::MoveParticle(CParticle2& p, float elapsedTime) {
     if (this->m_windTime > p.m_age) {
         p.m_velocity.x = this->m_windVectorX * elapsedTime + p.m_velocity.x;
@@ -643,8 +580,6 @@ int32_t CParticleEmitter2::MoveParticle(CParticle2& p, float elapsedTime) {
     return 1;
 }
 
-// VERIFY: ff80f546 manual
-// OFFSET: 0x00979D60
 void CParticleEmitter2::InterpolateAllTracksSimple(const CParticle2& particle, CImVector* color, C2Vector* scale, int32_t* headCell, int32_t* tailCell) {
     float life = 0.001f;
 
@@ -675,8 +610,6 @@ void CParticleEmitter2::InterpolateAllTracksSimple(const CParticle2& particle, C
     *tailCell = static_cast<int32_t>(CMath::fint_(key->m_deltaTailCell * t + key->m_tailCell));
 }
 
-// VERIFY: ab700f4c manual
-// OFFSET: 0x00979E90
 void CParticleEmitter2::InterpolateAllTracks(const CParticle2& particle, CImVector* color, C2Vector* scale, int32_t* headCell, int32_t* tailCell) {
     float life = particle.m_lifeSeed.m_value * this->m_particle.lifeVariation * 0.000030518509f + this->m_particle.life;
 
@@ -732,8 +665,6 @@ void CParticleEmitter2::InterpolateAllTracks(const CParticle2& particle, CImVect
     }
 }
 
-// VERIFY: c107c23c manual
-// OFFSET: 0x0097A130
 void CParticleEmitter2::RandomizeSpin(const CParticle2& particle, float* spin, float* spinRate) {
     if (0.0f == this->m_particle.initialSpinVariation && 0.0f == this->m_particle.spinVariation) {
         *spin = this->m_particle.initialSpin;
@@ -756,8 +687,6 @@ void CParticleEmitter2::RandomizeSpin(const CParticle2& particle, float* spin, f
     }
 }
 
-// VERIFY: 21e8a355 manual
-// OFFSET: 0x0097A260
 void __stdcall CParticleEmitter2::RenderIndices(CGxBuf* buf) {
     uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(buf));
     uint16_t* end = indices + CParticleEmitter2::INDEX_BUFFER_CAPACITY;
@@ -778,8 +707,6 @@ void __stdcall CParticleEmitter2::RenderIndices(CGxBuf* buf) {
     buf->m_hasData = 1;
 }
 
-// VERIFY: 7d50dd44 manual
-// OFFSET: 0x0097A2E0
 void CParticleEmitter2::FillOutParticleVertex(void* buffer, EGxVertexBufferFormat format, ParticleVertex* vertex) {
     uint32_t stride = GxVertexSize(format);
 
@@ -800,8 +727,6 @@ void CParticleEmitter2::FillOutParticleVertex(void* buffer, EGxVertexBufferForma
     vertex->m_texCoord = static_cast<uint8_t*>(buffer) + GxVertexAttribOffset(format, GxVA_TexCoord0);
 }
 
-// VERIFY: 5ce9bae8 manual
-// OFFSET: 0x0097A390
 void CParticleEmitter2::RenderParticlesPrep(const C44Matrix* frameOfReference, const C44Matrix& view, ParticleXform& xform) {
     C44Matrix translate;
     translate.d0 = -this->m_viewPos.x;
@@ -844,8 +769,6 @@ void CParticleEmitter2::RenderParticlesPrep(const C44Matrix* frameOfReference, c
     }
 }
 
-// VERIFY: d76443ea auto
-// OFFSET: 0x0097A580
 void __stdcall CParticleEmitter2::RenderParticleVertices(CGxBuf* buf, EGxVertexBufferFormat format, uint32_t vertexCount, uint32_t indexCount) {
     if (!s_particleRenderEnable) {
         return;
@@ -874,8 +797,6 @@ void __stdcall CParticleEmitter2::RenderParticleVertices(CGxBuf* buf, EGxVertexB
     g_theGxDevicePtr->Draw(&batch, 1);
 }
 
-// VERIFY: a9b4f93f manual
-// OFFSET: 0x0097A670
 int32_t CParticleEmitter2::RenderParticle(CParticle2_Model& particle, const C44Matrix* frameOfReference) {
     uint32_t twinkle = 0;
 
@@ -972,10 +893,8 @@ int32_t CParticleEmitter2::RenderParticle(CParticle2_Model& particle, const C44M
     return 1;
 }
 
-// VERIFY: 3b69063c manual
-// OFFSET: 0x0097A990
 void CParticleEmitter2::SetParticleColors(const CImVector& color0, const CImVector& color1, const CImVector& color2) {
-    STORM_ASSERT(m_particle.colorTrack != nullptr); // 12213: "m_particle.colorTrack != __null"
+    STORM_ASSERT(m_particle.colorTrack != nullptr);
 
     this->m_particle.replacementColors[0].x = color0.r;
     this->m_particle.replacementColors[0].y = color0.g;
@@ -1008,8 +927,6 @@ void CParticleEmitter2::SetParticleColors(const CImVector& color0, const CImVect
     this->m_particle.simpleKeys[1].m_deltaB = color2.b - color1.b;
 }
 
-// VERIFY: 1ac89391 manual
-// OFFSET: 0x0097AB10
 void CParticleEmitter2::GetReplacementColors(CImVector& color0, CImVector& color1, CImVector& color2) const {
     STORM_ASSERT(m_flags & PROP_PARTICLE_COLOR_SET);
 
@@ -1024,15 +941,11 @@ void CParticleEmitter2::GetReplacementColors(CImVector& color0, CImVector& color
     color2.b = static_cast<uint8_t>(CMath::fint_(this->m_particle.replacementColors[2].z));
 }
 
-// VERIFY: fa4e24dc auto
-// OFFSET: 0x0097AC00
 void CParticleEmitter2::SetTwinkleScale(const CRange& scale) {
     this->m_twinkleScaleBase = scale.l;
     this->m_twinkleScaleSpan = scale.h - scale.l;
 }
 
-// VERIFY: 1fde211d auto
-// OFFSET: 0x0097AC20
 void CParticleEmitter2::UpdateXform(const C44Matrix& transform, const C3Vector& viewPos, const C44Matrix* frameOfReference) {
     this->m_viewPos = viewPos;
 
@@ -1045,8 +958,6 @@ void CParticleEmitter2::UpdateXform(const C44Matrix& transform, const C3Vector& 
     this->m_xformScale = CMath::sqrt_(transform.a2 * transform.a2 + transform.a1 * transform.a1 + transform.a0 * transform.a0);
 }
 
-// VERIFY: f0d46ebb manual
-// OFFSET: 0x0097ACB0
 void CParticleEmitter2::InternalUpdate(float elapsedTime, int32_t child) {
     float time = 0.0f;
 
@@ -1076,8 +987,6 @@ void CParticleEmitter2::InternalUpdate(float elapsedTime, int32_t child) {
     this->StepUpdate(remainder, child);
 }
 
-// VERIFY: a66e4b1d auto
-// OFFSET: 0x0097AE00
 void CParticleEmitter2::RecursiveEmitterModelLoaded(CM2Model* model, void* arg) {
     CParticleEmitter2* emitter = static_cast<CParticleEmitter2*>(arg);
 
@@ -1107,8 +1016,6 @@ void CParticleEmitter2::RecursiveEmitterModelLoaded(CM2Model* model, void* arg) 
     }
 }
 
-// VERIFY: 8fe41730 auto
-// OFFSET: 0x0097AEB0
 void CParticleEmitter2::CreateChildEmittersFromModel(CM2Scene* scene, const char* name) {
     if (!scene) {
         return;
@@ -1121,8 +1028,6 @@ void CParticleEmitter2::CreateChildEmittersFromModel(CM2Scene* scene, const char
     }
 }
 
-// VERIFY: b2426889 manual
-// OFFSET: 0x0097AEF0
 void CParticleEmitter2::ChangeFrameOfReference(const C44Matrix* matrix) {
     if (!(this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::LOCAL_SPACE)) {
         uint32_t count = this->m_liveList.Count();
@@ -1146,8 +1051,6 @@ void CParticleEmitter2::ChangeFrameOfReference(const C44Matrix* matrix) {
     }
 }
 
-// VERIFY: 0e336bc5 manual
-// OFFSET: 0x0097AFF0
 void CParticleEmitter2::SetSimpleColorKeys() {
     SimpleKey* keys = this->m_particle.simpleKeys;
 
@@ -1212,8 +1115,6 @@ void CParticleEmitter2::SetSimpleColorKeys() {
     }
 }
 
-// VERIFY: 0d763968 manual
-// OFFSET: 0x0097B440
 void CParticleEmitter2::SetSimpleAlphaKeys() {
     this->m_particle.simpleKeys[0].m_color.a = static_cast<uint8_t>(CMath::ftol_round_0_255_(this->m_particle.alphaTrack->m_values[0].m_value * 0.000030518509f * 255.0f));
 
@@ -1246,8 +1147,6 @@ void CParticleEmitter2::SetSimpleAlphaKeys() {
     }
 }
 
-// VERIFY: 898ba971 manual
-// OFFSET: 0x0097B5F0
 void CParticleEmitter2::SetSimpleScaleKeys() {
     this->m_particle.simpleKeys[0].m_scale = this->m_particle.scaleTrack->m_values[0].x;
 
@@ -1282,8 +1181,6 @@ void CParticleEmitter2::SetSimpleScaleKeys() {
     }
 }
 
-// VERIFY: 317b8d7f manual
-// OFFSET: 0x0097B6C0
 void CParticleEmitter2::SetSimpleHeadCellKeys() {
     const M2PartTrack<uint16_t>* track = this->m_particle.headCellTrack;
 
@@ -1333,8 +1230,6 @@ void CParticleEmitter2::SetSimpleHeadCellKeys() {
     }
 }
 
-// VERIFY: b81b92f7 manual
-// OFFSET: 0x0097B840
 void CParticleEmitter2::SetSimpleTailCellKeys() {
     const M2PartTrack<uint16_t>* track = this->m_particle.tailCellTrack;
 
@@ -1384,8 +1279,6 @@ void CParticleEmitter2::SetSimpleTailCellKeys() {
     }
 }
 
-// VERIFY: c36b86ed auto
-// OFFSET: 0x0097B9C0
 CParticleEmitter2::SimpleKey::SimpleKey() {
     this->m_deltaR = 0;
     this->m_deltaG = 0;
@@ -1393,8 +1286,6 @@ CParticleEmitter2::SimpleKey::SimpleKey() {
     this->m_deltaA = 0;
 }
 
-// VERIFY: b35364c3 auto
-// OFFSET: 0x0097B9E0
 BOOL CParticleEmitter2::HasLiveParticles() {
     if (this->m_liveList.Count()) {
         return 1;
@@ -1411,8 +1302,6 @@ BOOL CParticleEmitter2::HasLiveParticles() {
     return 0;
 }
 
-// VERIFY: 33d99656 manual
-// OFFSET: 0x0097BA30
 uint32_t CParticleEmitter2::GetNumParticleModels() {
     uint32_t count = 0;
 
@@ -1427,8 +1316,6 @@ uint32_t CParticleEmitter2::GetNumParticleModels() {
     return count;
 }
 
-// VERIFY: 8d3bef82 auto
-// OFFSET: 0x0097BA70
 CM2Model* CParticleEmitter2::GetParticleModelInternal(uint32_t& index) {
     if (this->m_particle.particleType == CParticleEmitter2::PARTICLE_TYPE::PT_MODEL) {
         uint32_t count = this->m_liveList.Count();
@@ -1453,8 +1340,6 @@ CM2Model* CParticleEmitter2::GetParticleModelInternal(uint32_t& index) {
     return nullptr;
 }
 
-// VERIFY: cc9ab909 auto
-// OFFSET: 0x0097BAE0
 uint32_t CParticleEmitter2::GetNumBatches() {
     uint32_t count = this->m_batchFlags & CParticleEmitter2::BATCH_FLAGS::BATCH_FIRST_RENDER;
 
@@ -1469,8 +1354,6 @@ uint32_t CParticleEmitter2::GetNumBatches() {
     return count;
 }
 
-// VERIFY: e8406df5 auto
-// OFFSET: 0x0097BB30
 uint32_t CParticleEmitter2::GetNumPrimitives() {
     uint32_t count = this->m_liveList.Count() * this->m_indicesPerParticle / CParticleEmitter2::INDICES_PER_TRIANGLE;
 
@@ -1481,8 +1364,6 @@ uint32_t CParticleEmitter2::GetNumPrimitives() {
     return count;
 }
 
-// VERIFY: 09c24957 manual
-// OFFSET: [0x0097BCC0, 0x0097D890]
 CParticleEmitter2::~CParticleEmitter2() {
     STORM_ASSERT(!m_worldEmitter);
 
@@ -1504,8 +1385,6 @@ CParticleEmitter2::~CParticleEmitter2() {
     delete[] this->m_particle.simpleKeys;
 }
 
-// VERIFY: 3003481a auto
-// OFFSET: 0x0097BD80
 void CParticleEmitter2::SetEmissionRate(float particlesPerSecond) {
     if (particlesPerSecond <= 0.0f) {
         this->m_particle.emissionRate = 0.0f;
@@ -1514,8 +1393,6 @@ void CParticleEmitter2::SetEmissionRate(float particlesPerSecond) {
     }
 }
 
-// VERIFY: 05fb6744 manual
-// OFFSET: 0x0097BDB0
 int32_t CParticleEmitter2::MoveParticle(CParticle2_Model& particle, float elapsedTime) {
     float speed = CMath::sqrt_(particle.m_angularVelocity.z * particle.m_angularVelocity.z + particle.m_angularVelocity.y * particle.m_angularVelocity.y + particle.m_angularVelocity.x * particle.m_angularVelocity.x);
 
@@ -1541,8 +1418,6 @@ int32_t CParticleEmitter2::MoveParticle(CParticle2_Model& particle, float elapse
     return this->MoveParticle(static_cast<CParticle2&>(particle), elapsedTime);
 }
 
-// VERIFY: 30a25656 manual
-// OFFSET: 0x0097BE80
 int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, const ParticleXform& xform, ParticleVertex& vertex) {
     uint32_t twinkle = 0;
 
@@ -1756,8 +1631,6 @@ int32_t CParticleEmitter2::BuildVertex(const CParticle2& particle, const Particl
     return 1;
 }
 
-// VERIFY: fe641edb manual
-// OFFSET: 0x0097D370
 void CParticleEmitter2::DetermineIfSimple() {
     uint32_t colorKeys = this->m_particle.colorTrack->m_times.count;
 
@@ -1850,13 +1723,9 @@ void CParticleEmitter2::DetermineIfSimple() {
     this->SetSimpleTailCellKeys();
 }
 
-// VERIFY: 4fbdf517 manual
-// OFFSET: 0x0097D730
 CSortableParticleQueue::CSortableParticleQueue(const uint32_t* params) : CPriorityQ<CSortableParticleRecord, CSortableParticleRecord>(params) {
 }
 
-// VERIFY: 8e4b7bac manual
-// OFFSET: 0x0097D820
 void CParticleEmitter2::EmitParticle(float time, const C44Matrix& transform) {
     uint32_t index = PopIndex(this->m_freeList);
     this->m_liveList.New(index);
@@ -1868,8 +1737,6 @@ void CParticleEmitter2::EmitParticle(float time, const C44Matrix& transform) {
     }
 }
 
-// VERIFY: 04483e8b manual
-// OFFSET: 0x0097D8C0
 void CParticleEmitter2::EmitNewParticles(float deltaTime, const C44Matrix& transform) {
     float distanceScale = 1.0f;
 
@@ -1946,8 +1813,6 @@ void CParticleEmitter2::EmitNewParticles(float deltaTime, const C44Matrix& trans
     this->m_emitAccumulator = this->m_emitAccumulator - emitted;
 }
 
-// VERIFY: 2b7513ee manual
-// OFFSET: 0x0097DB80
 int32_t CParticleEmitter2::UpdateLiveParticle(float deltaTime, CParticle2* particle, uint32_t index) {
     C3Vector position = particle->m_position;
     int32_t alive;
@@ -1995,8 +1860,6 @@ int32_t CParticleEmitter2::UpdateLiveParticle(float deltaTime, CParticle2* parti
     return 1;
 }
 
-// VERIFY: 4ddbfa64 manual
-// OFFSET: 0x0097DD20
 void CParticleEmitter2::StepUpdate(float elapsedTime, int32_t child) {
     if (elapsedTime <= 0.0f) {
         return;
@@ -2110,8 +1973,6 @@ CSortableParticleRecord CSortableParticleQueue::Pop(CSortableParticleRecord* rec
     return top;
 }
 
-// VERIFY: c7e311d7 manual
-// OFFSET: 0x0097E080
 CSortableParticleRecord CSortableParticleQueue::Pop() {
     CSortableParticleRecord top = CSortableParticleQueue::Pop(&(*this)[0], this->Used());
     this->Erase(this->Used() - 1, 1);
@@ -2119,8 +1980,6 @@ CSortableParticleRecord CSortableParticleQueue::Pop() {
     return top;
 }
 
-// VERIFY: eeea2b31 manual
-// OFFSET: 0x00979250
 CParticleEmitter2::Params::Params() {
     this->particleType = CParticleEmitter2::PARTICLE_TYPE::PT_QUAD;
     this->emissionRate = 0.0f;
@@ -2149,8 +2008,6 @@ CParticleEmitter2::Params::Params() {
     this->simpleKeys = nullptr;
 }
 
-// VERIFY: f6dd65ff manual
-// OFFSET: 0x0097E150
 CParticleEmitter2::CParticleEmitter2() : m_random(0) {
     this->m_emitAccumulator = 0.0f;
     this->m_refCount = 1;
@@ -2201,8 +2058,6 @@ CParticleEmitter2::CParticleEmitter2() : m_random(0) {
     this->m_childEmitterCount = 0;
 }
 
-// VERIFY: 2e7b5ab6 manual
-// OFFSET: 0x0097E3F0
 void CParticleEmitter2::SyncReserve(uint32_t arraySize, uint32_t oldSize, uint32_t oldReserve) {
     uint32_t target = arraySize;
 
@@ -2237,8 +2092,6 @@ void CParticleEmitter2::SyncReserve(uint32_t arraySize, uint32_t oldSize, uint32
     }
 }
 
-// VERIFY: e29c25ff manual
-// OFFSET: 0x0097E480
 void CParticleEmitter2::SyncAllocation(uint32_t count) {
     if (this->m_particle.particleType) {
         uint32_t oldCount = this->m_particleModels.Count();
@@ -2289,8 +2142,6 @@ void CParticleEmitter2::SyncAllocation(uint32_t count) {
     }
 }
 
-// VERIFY: f3003e82 manual
-// OFFSET: 0x0097E580
 void CParticleEmitter2::BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const ParticleXform& xform, const C44Matrix& transform, CSortableParticleRecord* records) {
     uint32_t i = 0;
 
@@ -2363,8 +2214,6 @@ uint32_t CParticleEmitter2::WriteVertices(const C44Matrix* frameOfReference, con
     return vertex.m_count;
 }
 
-// VERIFY: 722cfea2 manual
-// OFFSET: 0x0097E730
 void CParticleEmitter2::RenderParticles(const C44Matrix* frameOfReference, void* buffer) {
     CGxBuf* buf = nullptr;
 
@@ -2406,8 +2255,6 @@ void CParticleEmitter2::RenderParticles(const C44Matrix* frameOfReference, void*
     }
 }
 
-// VERIFY: 3d799495 manual
-// OFFSET: 0x0097E8D0
 void CParticleEmitter2::PlaceParticleModels(const C44Matrix* frameOfReference) {
     if (!this->m_model) {
         return;
@@ -2477,16 +2324,12 @@ bool CParticleEmitter2::BeginRender(uint32_t first) {
     return !this->m_particle.particleType;
 }
 
-// VERIFY: 75d4c0c2 manual
-// OFFSET: 0x0097EA60
 void CParticleEmitter2::Render(const C44Matrix* frameOfReference, void* buffer, uint32_t first) {
     if (this->BeginRender(first)) {
         this->RenderParticles(frameOfReference, buffer);
     }
 }
 
-// VERIFY: c2eb5985 manual
-// OFFSET: 0x0097EB10
 void CParticleEmitter2::Update(float deltaTime, const C44Matrix& transform, const C3Vector& viewPos, const C44Matrix* frameOfReference) {
     float dz = transform.d2 - viewPos.z;
     float dy = transform.d1 - viewPos.y;
@@ -2611,8 +2454,6 @@ bool CParticleEmitter2::NeedsSerialUpdate() const {
     return false;
 }
 
-// VERIFY: 3d6eeb8b auto
-// OFFSET: 0x0097EDF0
 void CParticleEmitter2::Sync() {
     this->SyncAllocation(static_cast<uint32_t>(this->GetExpectedParticles()));
 
@@ -2621,8 +2462,6 @@ void CParticleEmitter2::Sync() {
     }
 }
 
-// VERIFY: 770acaec manual
-// OFFSET: 0x0097EEC0
 CParticleEmitter2::CParticleEmitter2(const CParticleEmitter2& source, int32_t copyParticles) : m_random(0), m_particle(source.m_particle) {
     this->m_emitAccumulator = 0.0f;
     this->m_refCount = 1;
@@ -2727,13 +2566,9 @@ CParticleEmitter2::CParticleEmitter2(const CParticleEmitter2& source, int32_t co
     }
 }
 
-// VERIFY: 7bb8d416 auto
-// OFFSET: 0x00632050
 void CParticleEmitter2::DestroyParticle(CParticle2& p) {
 }
 
-// VERIFY: acb8380a auto
-// OFFSET: 0x009797F0
 CParticle2_Model::CParticle2_Model(const CParticle2_Model& source) {
     this->m_age = source.m_age;
     this->m_position = source.m_position;
@@ -2749,7 +2584,6 @@ CParticle2_Model::CParticle2_Model(const CParticle2_Model& source) {
     }
 }
 
-// INLINED
 CParticle2_Model::CParticle2_Model() {
     this->m_model = nullptr;
     this->m_orientation.x = 0.0f;
@@ -2758,7 +2592,6 @@ CParticle2_Model::CParticle2_Model() {
     this->m_orientation.w = 1.0f;
 }
 
-// INLINED
 CParticle2_Model::~CParticle2_Model() {
     if (this->m_model) {
         this->m_model->Release();
@@ -2789,15 +2622,11 @@ void CSortableParticleQueue::Push(CSortableParticleRecord* records, uint32_t use
     records[index].p = particle;
 }
 
-// VERIFY: 4f99cb2d manual
-// OFFSET: 0x007A0F50
 void CSortableParticleQueue::Push(float depth, CParticle2* particle) {
     this->Grow();
     CSortableParticleQueue::Push(&(*this)[0], this->Used(), depth, particle);
 }
 
-// VERIFY: 15566d0e auto
-// OFFSET: 0x00981310
 CPlaneParticleEmitter::CPlaneParticleEmitter() {
     this->m_width = 0.0f;
     this->m_height = 0.0f;
@@ -2806,8 +2635,6 @@ CPlaneParticleEmitter::CPlaneParticleEmitter() {
     this->m_longitude = 0.0f;
 }
 
-// VERIFY: 7803105c auto
-// OFFSET: 0x00981350
 CPlaneParticleEmitter::CPlaneParticleEmitter(const CPlaneParticleEmitter& rhs, int32_t deep) : CParticleEmitter2(rhs, deep) {
     this->m_width = rhs.m_width;
     this->m_height = rhs.m_height;
@@ -2815,32 +2642,22 @@ CPlaneParticleEmitter::CPlaneParticleEmitter(const CPlaneParticleEmitter& rhs, i
     this->m_longitude = rhs.m_longitude;
 }
 
-// VERIFY: f9a887d1 auto
-// OFFSET: 0x009813B0
 void CPlaneParticleEmitter::SetWidth(float width) {
     this->m_width = width;
 }
 
-// VERIFY: 1eb2e6bb auto
-// OFFSET: 0x009813C0
 void CPlaneParticleEmitter::SetHeight(float height) {
     this->m_height = height;
 }
 
-// VERIFY: bedfe79d auto
-// OFFSET: 0x009813D0
 void CPlaneParticleEmitter::SetLatitude(float latInRadians) {
     this->m_latitude = latInRadians;
 }
 
-// VERIFY: 7690086b auto
-// OFFSET: 0x009813E0
 void CPlaneParticleEmitter::SetLongitude(float longInRadians) {
     this->m_longitude = longInRadians;
 }
 
-// VERIFY: dfd2839f auto
-// OFFSET: 0x009813F0
 CSphereParticleEmitter::CSphereParticleEmitter() {
     this->m_minRadius = 0.0f;
     this->m_maxRadius = 0.0f;
@@ -2849,8 +2666,6 @@ CSphereParticleEmitter::CSphereParticleEmitter() {
     this->m_longitude = 0.0f;
 }
 
-// VERIFY: cc657858 auto
-// OFFSET: 0x00981430
 CSphereParticleEmitter::CSphereParticleEmitter(const CSphereParticleEmitter& rhs, int32_t deep) : CParticleEmitter2(rhs, deep) {
     this->m_minRadius = rhs.m_minRadius;
     this->m_maxRadius = rhs.m_maxRadius;
@@ -2859,68 +2674,48 @@ CSphereParticleEmitter::CSphereParticleEmitter(const CSphereParticleEmitter& rhs
     this->m_radiusSpan = rhs.m_radiusSpan;
 }
 
-// VERIFY: a44879a5 auto
-// OFFSET: 0x00981490
 void CSphereParticleEmitter::SetWidth(float radius) {
     this->m_minRadius = radius;
     this->m_radiusSpan = this->m_maxRadius - radius;
 }
 
-// VERIFY: 0f597e92 auto
-// OFFSET: 0x009814B0
 void CSphereParticleEmitter::SetHeight(float radius) {
     this->m_maxRadius = radius;
     this->m_radiusSpan = radius - this->m_minRadius;
 }
 
-// VERIFY: be59e513 auto
-// OFFSET: 0x009813E0
 void CSphereParticleEmitter::SetLatitude(float latInRadians) {
     this->m_latitude = latInRadians;
 }
 
-// VERIFY: 23c64fef auto
-// OFFSET: 0x009814D0
 void CSphereParticleEmitter::SetLongitude(float longInRadians) {
     this->m_longitude = longInRadians;
 }
 
-// VERIFY: 32c67748 auto
-// OFFSET: 0x009814E0
 void CSplineParticleEmitter::SetEmissionRate(float particlesPerSecond) {
     this->m_requestedEmissionRate = particlesPerSecond;
     this->m_particle.emissionRate = particlesPerSecond * this->m_end;
 }
 
-// VERIFY: 187f9f95 auto
-// OFFSET: 0x00981500
 void CSplineParticleEmitter::SetSpline(const C3Vector* points, uint32_t numPoints) {
     this->m_spline.SetPoints(points, numPoints);
 }
 
-// VERIFY: e4738c7d manual
-// OFFSET: 0x00981510
 CParticleEmitter2* CPlaneParticleEmitter::Clone(int32_t copyParticles) {
     void* mem = SMemAlloc(sizeof(CPlaneParticleEmitter), __FILE__, __LINE__, 0);
 
     return mem ? new (mem) CPlaneParticleEmitter(*this, copyParticles) : nullptr;
 }
 
-// VERIFY: 1e5e8bbd manual
-// OFFSET: 0x00981550
 CParticleEmitter2* CSphereParticleEmitter::Clone(int32_t copyParticles) {
     void* mem = SMemAlloc(sizeof(CSphereParticleEmitter), __FILE__, __LINE__, 0);
 
     return mem ? new (mem) CSphereParticleEmitter(*this, copyParticles) : nullptr;
 }
 
-// VERIFY: 0c4d4b72 manual
-// OFFSET: 0x00981590
 CPlaneParticleEmitter::~CPlaneParticleEmitter() {
 }
 
-// VERIFY: b135d8e8 manual
-// OFFSET: 0x009815C0
 void CPlaneParticleEmitter::CreateParticle(CParticle2& particle, float time, const C44Matrix& transform) {
     particle.m_age = CRandom::ufloat_(this->m_random) * time;
     particle.m_randomSeed = static_cast<uint16_t>(CRandom::uint32_(this->m_random));
@@ -2975,13 +2770,9 @@ void CPlaneParticleEmitter::CreateParticle(CParticle2& particle, float time, con
     }
 }
 
-// VERIFY: 53c68299 manual
-// OFFSET: 0x00981920
 CSphereParticleEmitter::~CSphereParticleEmitter() {
 }
 
-// VERIFY: 681f68f1 manual
-// OFFSET: 0x00981950
 void CSphereParticleEmitter::CreateParticle(CParticle2& particle, float time, const C44Matrix& transform) {
     particle.m_age = CRandom::ufloat_(this->m_random) * time;
     particle.m_randomSeed = static_cast<uint16_t>(CRandom::uint32_(this->m_random));
@@ -3046,8 +2837,6 @@ void CSphereParticleEmitter::CreateParticle(CParticle2& particle, float time, co
     }
 }
 
-// VERIFY: ebe4b46d auto
-// OFFSET: 0x00981C90
 void CSplineParticleEmitter::SetWidth(float start) {
     if (start < 0.0f) {
         this->m_start = 0.0f;
@@ -3058,8 +2847,6 @@ void CSplineParticleEmitter::SetWidth(float start) {
     }
 }
 
-// VERIFY: 68ed2175 manual
-// OFFSET: 0x00981CD0
 void CSplineParticleEmitter::SetHeight(float height) {
     float end = 0.0f;
 
@@ -3078,20 +2865,14 @@ void CSplineParticleEmitter::SetHeight(float height) {
     }
 }
 
-// VERIFY: 4d7a6d2b auto
-// OFFSET: 0x009813E0
 void CSplineParticleEmitter::SetLatitude(float latInRadians) {
     this->m_latitude = latInRadians;
 }
 
-// VERIFY: 027aa93b auto
-// OFFSET: 0x009814D0
 void CSplineParticleEmitter::SetLongitude(float radius) {
     this->m_radius = radius;
 }
 
-// VERIFY: 4df0155e manual
-// OFFSET: 0x00981D40
 void CSplineParticleEmitter::CreateParticle(CParticle2& particle, float time, const C44Matrix& transform) {
     particle.m_age = CRandom::ufloat_(this->m_random) * time;
     particle.m_randomSeed = static_cast<uint16_t>(CRandom::uint32_(this->m_random));
@@ -3164,8 +2945,6 @@ void CSplineParticleEmitter::CreateParticle(CParticle2& particle, float time, co
     }
 }
 
-// VERIFY: 48680bae manual
-// OFFSET: 0x009820F0
 CSplineParticleEmitter::CSplineParticleEmitter() {
     this->m_start = 0.0f;
     this->m_end = 0.0f;
@@ -3176,13 +2955,9 @@ CSplineParticleEmitter::CSplineParticleEmitter() {
     this->m_requestedEmissionRate = 0.0f;
 }
 
-// VERIFY: e9bf0ccf manual
-// OFFSET: 0x00982150
 CSplineParticleEmitter::~CSplineParticleEmitter() {
 }
 
-// VERIFY: fdc47bd6 manual
-// OFFSET: 0x009821C0
 CSplineParticleEmitter::CSplineParticleEmitter(const CSplineParticleEmitter& rhs, int32_t deep) : CParticleEmitter2(rhs, deep) {
     this->m_start = rhs.m_start;
     this->m_end = rhs.m_end;
@@ -3193,8 +2968,6 @@ CSplineParticleEmitter::CSplineParticleEmitter(const CSplineParticleEmitter& rhs
     this->m_spline = rhs.m_spline;
 }
 
-// VERIFY: cb65ff4c manual
-// OFFSET: 0x00982240
 CParticleEmitter2* CSplineParticleEmitter::Clone(int32_t copyParticles) {
     void* mem = SMemAlloc(sizeof(CSplineParticleEmitter), __FILE__, __LINE__, 0);
 

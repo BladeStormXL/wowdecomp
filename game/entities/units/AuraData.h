@@ -27,22 +27,22 @@ constexpr int32_t AURA_HARMFUL_FLAG_SHIFT = 7;
 #pragma pack(push, 4)
 struct AuraData {
     public:
-    /* 0000 */ WOWGUID m_creator;
-    /* 0008 */ int32_t m_spellId;
-    /* 000C */ uint8_t m_flags;
-    /* 000D */ uint8_t m_level;
-    /* 000E */ uint8_t m_stackCount;
-    /* 000F */ uint8_t unknown_000F;
-    /* 0010 */ int32_t m_duration;
-    /* 0014 */ int32_t m_endTime;
+    WOWGUID m_creator;
+    int32_t m_spellId;
+    uint8_t m_flags;
+    uint8_t m_level;
+    uint8_t m_stackCount;
+    uint8_t unknown_000F;
+    int32_t m_duration;
+    int32_t m_endTime;
 
     void Unpack(CGUnit_C* unit, uint32_t time, CDataStore* msg);
 };
 
 struct SortedAuraInfo {
     public:
-    /* 0000 */ uint32_t m_auraIndex;
-    /* 0004 */ int32_t m_spellId;
+    uint32_t m_auraIndex;
+    int32_t m_spellId;
 };
 #pragma pack(pop)
 

@@ -59,16 +59,12 @@ static const int32_t DELTA_Z_FREQUENCY = 100;
 
 static const float fadeAngle = -1.1868238f;
 
-// STATIC: 0x00AD1B4C
 float MAX_PITCH_ANGLE = 1.55334306f;
 
-// STATIC: 0x00AD1B50
 float MIN_PITCH_ANGLE = -1.55334306f;
 
-// STATIC: 0x00AD1B80
 int32_t s_cameraViewAngular[NUM_CAMERA_VIEW_DATA] = { 0, 1, 1 };
 
-// STATIC: 0x00AD1BA8
 const CAMERA_DEFAULTS s_cameraViewDefaults[CGCamera::MAX_CAMERA_VIEWS] = {
     { { "0.0", "0.0", "0.0" } },
     { { "0.0", "0.0", "0.0" } },
@@ -80,7 +76,6 @@ const CAMERA_DEFAULTS s_cameraViewDefaults[CGCamera::MAX_CAMERA_VIEWS] = {
     { { "5.0", "10.0", "0.0" } },
 };
 
-// STATIC: 0x00A1E9C8
 const float s_terrainTiltTable[10][2] = {
     { 0.0f, 0.0f },
     { 0.09f, 0.0872664626f },
@@ -94,32 +89,23 @@ const float s_terrainTiltTable[10][2] = {
     { 1.0f, 0.785398163f },
 };
 
-// STATIC: 0x00C24E80
 float s_targetHeightOffset;
 
-// STATIC: 0x00AD213C
 static const char* const s_cameraViewModeNames[CGCamera::MAX_CAMERA_VIEWS] = { "FIRST_PERSON", "THIRD_PERSON_A", "THIRD_PERSON_B", "THIRD_PERSON_C", "THIRD_PERSON_D", "THIRD_PERSON_E", "VIEW_COMMENTATOR", "VIEW_BARBER_SHOP" };
 
-// STATIC: 0x00A1E368
 static const float s_smoothViewDataMin[NUM_CAMERA_SMOOTH_PARAMS] = { 0.0f, 0.0f };
 
-// STATIC: 0x00A1E370
 static const float s_smoothViewDataMax[NUM_CAMERA_SMOOTH_PARAMS] = { 100.0f, 100.0f };
 
-// STATIC: 0x00AD2178
 static float s_lastLiquidBumpPitch = std::numeric_limits<float>::max();
 
 static const float CAMERASHAKEMINDISTANCE = 9.0f;
 static const float CAMERASHAKEMAXDISTANCE = 80.0f;
 
-// STATIC: 0x00AD2114
 static float s_shakeFalloffStartSqr = 81.0f;
 
-// STATIC: 0x00AD2118
 static float s_shakeFalloffMaxSqr = 6400.0f;
 
-// VERIFY: 42a53d4c auto
-// OFFSET: 0x005FD5C0
 static float UnwrapAngleToward(float target, float current, float lo, float hi) {
     while (target - current < lo) {
         current -= TWO_PI;
@@ -132,8 +118,6 @@ static float UnwrapAngleToward(float target, float current, float lo, float hi) 
     return current;
 }
 
-// VERIFY: 170cb080 auto
-// OFFSET: 0x005FE3C0
 static float WrapAngle0To2Pi(float angle) {
     if (angle < 0.0f) {
         return angle + TWO_PI;
@@ -146,15 +130,11 @@ static float WrapAngle0To2Pi(float angle) {
     return angle;
 }
 
-// VERIFY: 0904e9a9 auto
-// OFFSET: 0x005FF500
 float CGCamera::FOV() const {
     float fov = this->m_targetFov + this->m_fov;
     return 0.0f > fov ? 0.0f : (3.1241393f <= fov ? 3.1241393f : fov);
 }
 
-// VERIFY: ccdea4b6 manual
-// OFFSET: 0x00600C20
 C3Vector CGCamera::Forward() const {
     C3Vector forward(this->m_facing.a0, this->m_facing.a1, this->m_facing.a2);
 
@@ -165,8 +145,6 @@ C3Vector CGCamera::Forward() const {
     return forward * this->ParentToWorld();
 }
 
-// VERIFY: c03a0375 manual
-// OFFSET: 0x00600CC0
 C3Vector CGCamera::Right() const {
     C3Vector right(this->m_facing.b0, this->m_facing.b1, this->m_facing.b2);
 
@@ -177,8 +155,6 @@ C3Vector CGCamera::Right() const {
     return right * this->ParentToWorld();
 }
 
-// VERIFY: e84ff384 manual
-// OFFSET: 0x00600D60
 C3Vector CGCamera::Up() const {
     C3Vector up(this->m_facing.c0, this->m_facing.c1, this->m_facing.c2);
 
@@ -189,8 +165,6 @@ C3Vector CGCamera::Up() const {
     return up * this->ParentToWorld();
 }
 
-// VERIFY: 6dc11132 auto
-// OFFSET: 0x00606B30
 CGCamera::CGCamera() : CSimpleCamera(World::s_nearClip, World::farClip, HALF_PI) {
     this->m_model = nullptr;
     this->m_someTime = OsGetAsyncTimeMs();
@@ -364,8 +338,6 @@ CGCamera::CGCamera() : CSimpleCamera(World::s_nearClip, World::farClip, HALF_PI)
     this->UpdateAutoInteractState(g_cvAutoInteract->m_intValue);
 }
 
-// VERIFY: 847cb2d7 manual
-// OFFSET: 0x00604D40
 CGCamera::~CGCamera() {
     this->m_state &= ~STATE_FLAGS::STATE_INITIALIZED;
 
@@ -384,8 +356,6 @@ CGCamera::~CGCamera() {
     ConsoleCommandUnregister("pitchLimit");
 }
 
-// VERIFY: 6952a863 manual
-// OFFSET: 0x00603900
 void CGCamera::BarberShopSetView(float distance, float facing, float pitch) {
     this->m_views[VIEW_BARBER_SHOP].m_distance = distance;
     this->m_views[VIEW_BARBER_SHOP].m_yaw = facing;
@@ -393,8 +363,6 @@ void CGCamera::BarberShopSetView(float distance, float facing, float pitch) {
     this->SetView(VIEW_BARBER_SHOP, VIEW_BLEND_SMOOTH, VIEW_TRANSITION_NONE);
 }
 
-// VERIFY: 3e9e8f60 manual
-// OFFSET: 0x00603A10
 void CGCamera::CalcTerrainTilt(CGObject_C* target, uint32_t time) {
     if (!target) {
         return;
@@ -487,8 +455,6 @@ void CGCamera::CalcTerrainTilt(CGObject_C* target, uint32_t time) {
     this->m_terrainTilt = 0.0f;
 }
 
-// VERIFY: 59c41f1e manual
-// OFFSET: 0x005FFC20
 void CGCamera::ClampPitchToLimits(float delta) {
     float target = delta + this->m_smoothPitch.m_target;
     target = MIN_PITCH_ANGLE > target ? MIN_PITCH_ANGLE : (MAX_PITCH_ANGLE <= target ? MAX_PITCH_ANGLE : target);
@@ -503,8 +469,6 @@ void CGCamera::ClampPitchToLimits(float delta) {
     this->m_pitch = UnwrapAngleToward(target, pitch, -PI, PI);
 }
 
-// VERIFY: 9448842b manual
-// OFFSET: 0x00601A70
 void CGCamera::DecIgnoreFacing() {
     if (--this->m_ignoreFacingRefs != 0) {
         return;
@@ -534,8 +498,6 @@ void CGCamera::DecIgnoreFacing() {
     this->UpdateYaw(-facing);
 }
 
-// VERIFY: 7782f635 manual
-// OFFSET: 0x00604E00
 int32_t CGCamera::FinishLoadingTarget(CGObject_C* target) {
     CM2Model* model = target->GetObjectModel();
 
@@ -723,8 +685,6 @@ int32_t CGCamera::FinishLoadingTarget(CGObject_C* target) {
     return 1;
 }
 
-// VERIFY: ebd6bcc3 auto
-// OFFSET: 0x006009E0
 float CGCamera::GetChaseFacing(CGUnit_C* unit) const {
     if (this->m_vehicleCamera) {
         return this->m_vehicleCamera->m_facing;
@@ -733,8 +693,6 @@ float CGCamera::GetChaseFacing(CGUnit_C* unit) const {
     return unit->m_smoothTarget.m_value;
 }
 
-// VERIFY: 92dc79b4 auto
-// OFFSET: 0x00603090
 C3Vector CGCamera::GetSafeWorldPos(CGObject_C* target) const {
     CVehicleCamera_C* vehicleCamera = this->m_vehicleCamera;
 
@@ -749,8 +707,6 @@ C3Vector CGCamera::GetSafeWorldPos(CGObject_C* target) const {
     return target->GetPosition();
 }
 
-// VERIFY: e4b8b4fb manual
-// OFFSET: 0x006019B0
 void CGCamera::IncIgnoreFacing() {
     if (this->m_ignoreFacingRefs++ != 0) {
         return;
@@ -770,8 +726,6 @@ void CGCamera::IncIgnoreFacing() {
     this->UpdateYaw(facing);
 }
 
-// VERIFY: 7c4b102e auto
-// OFFSET: 0x005FE510
 void CGCamera::InitializeView() {
     for (uint32_t i = 0; i < MAX_CAMERA_VIEWS; i++) {
         for (uint32_t j = 0; j < NUM_CAMERA_VIEW_DATA; j++) {
@@ -786,8 +740,6 @@ void CGCamera::InitializeView() {
     }
 }
 
-// VERIFY: 39e54cfd manual
-// OFFSET: 0x00604A70
 void CGCamera::MakeRelativeTo(WOWGUID guid) {
     if (guid == this->m_relativeTo) {
         return;
@@ -838,8 +790,6 @@ void CGCamera::MakeRelativeTo(WOWGUID guid) {
     }
 }
 
-// VERIFY: 728f9ebd manual
-// OFFSET: 0x00600B60
 C33Matrix CGCamera::ParentToWorld() const {
     CGObject_C* parent = ClntObjMgrObjectPtr(this->m_relativeTo, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -870,8 +820,6 @@ C33Matrix CGCamera::ParentToWorld() const {
     return C33Matrix::Rotation(facing);
 }
 
-// VERIFY: fcfbed22 manual
-// OFFSET: 0x00601B70
 void CGCamera::PerformTerrainTilt(CGObject_C* target, uint32_t time, BOOL immediate) {
     if (!target || !(target->m_obj->m_type & TYPE_UNIT)) {
         return;
@@ -927,8 +875,6 @@ void CGCamera::PerformTerrainTilt(CGObject_C* target, uint32_t time, BOOL immedi
     this->m_smoothGroundTilt.m_rate = 0.0f;
 }
 
-// VERIFY: 3bb6ba68 manual
-// OFFSET: 0x00604B90
 void CGCamera::PickVehicleCamera() {
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     CGObject_C* target;
@@ -954,8 +900,6 @@ void CGCamera::PickVehicleCamera() {
     }
 }
 
-// VERIFY: cfdf0028 manual
-// OFFSET: 0x006030E0
 int32_t CGCamera::SetDesiredFoVOffset(float offset, float delay, float scale, uint32_t time) {
     this->m_targetFov = UnwrapAngleToward(offset, this->m_targetFov, -PI, PI);
 
@@ -981,8 +925,6 @@ int32_t CGCamera::SetDesiredFoVOffset(float offset, float delay, float scale, ui
     return this->StartSmoothFoV(offset, duration, time - static_cast<int32_t>(delay * -1000.0f));
 }
 
-// VERIFY: efa747ec manual
-// OFFSET: 0x00600FA0
 int32_t CGCamera::SetDesiredGroundOffset(float offset, float delay, float scale, uint32_t time) {
     this->m_groundTilt = UnwrapAngleToward(offset, this->m_groundTilt, -PI, PI);
 
@@ -1002,8 +944,6 @@ int32_t CGCamera::SetDesiredGroundOffset(float offset, float delay, float scale,
     return this->StartSmoothGroundTilt(offset, duration, time - static_cast<int32_t>(delay * -1000.0f));
 }
 
-// VERIFY: 74aed777 manual
-// OFFSET: 0x00601FF0
 void CGCamera::SetModeFreeLook() {
     if (this->m_state & STATE_FLAGS::STATE_FREE_LOOK) {
         return;
@@ -1033,8 +973,6 @@ void CGCamera::SetModeFreeLook() {
     this->m_smoothYaw.m_rate = 0.0f;
 }
 
-// VERIFY: 02e820ff manual
-// OFFSET: 0x00601F70
 void CGCamera::SetModeNormal() {
     if (!(this->m_state & STATE_FLAGS::STATE_FREE_LOOK) || (this->m_flags & FLAGS::FLAG_TARGET_FREE_LOOK)) {
         return;
@@ -1056,8 +994,6 @@ void CGCamera::SetModeNormal() {
     this->m_state &= ~STATE_FLAGS::STATE_FREE_LOOK_FACING;
 }
 
-// VERIFY: 62256cd1 manual
-// OFFSET: 0x00606570
 int32_t CGCamera::SetModelCamera(const char* fileName, const C3Vector* position, float facing, void (*callback)(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param), uint64_t param) {
     if (this->m_model) {
         this->m_state &= ~STATE_FLAGS::STATE_LOADED;
@@ -1111,8 +1047,6 @@ int32_t CGCamera::SetModelCamera(const char* fileName, const C3Vector* position,
     return 1;
 }
 
-// VERIFY: 13e871f6 manual
-// OFFSET: 0x006066E0
 void CGCamera::SetTarget(CGObject_C* target, int32_t freeLook) {
     if (this->m_state & STATE_FLAGS::STATE_INITIALIZED) {
         CGWorldFrame::GetActive()->SetPlayerFadeCameraValue(0xFF);
@@ -1188,14 +1122,10 @@ void CGCamera::SetTarget(CGObject_C* target, int32_t freeLook) {
     }
 }
 
-// VERIFY: 465238a4 auto
-// OFFSET: 0x005FE880
 void CGCamera::SetupWorldProjection(const CRect& projectionRect) {
     this->SetGxProjectionAndView(projectionRect);
 }
 
-// VERIFY: 9dd566d0 manual
-// OFFSET: 0x00601550
 int32_t CGCamera::SmoothSetFlyingMountHeight(float height, float delay, float scale, uint32_t time) {
     if ((this->m_state & STATE_FLAGS::STATE_SMOOTH_FLYING_HEIGHT) && fabsf(this->m_smoothFlyingHeight.m_target - height) < 0.001f && fabsf(this->m_smoothFlyingHeight.m_param4 - delay) < 0.001f && fabsf(this->m_smoothFlyingHeight.m_param3 - scale) < 0.001f) {
         return 1;
@@ -1213,8 +1143,6 @@ int32_t CGCamera::SmoothSetFlyingMountHeight(float height, float delay, float sc
     return this->StartSmoothFlyingMountHeight(height, duration, time - static_cast<int32_t>(delay * -1000.0f));
 }
 
-// VERIFY: d9ad0d06 manual
-// OFFSET: 0x00603230
 int32_t CGCamera::SmoothSetHeight(float height, float delay, float scale, uint32_t time) {
     if ((this->m_state & STATE_FLAGS::STATE_SMOOTH_HEIGHT) && fabsf(this->m_smoothHeight.m_target - height) < 0.001f && fabsf(this->m_smoothHeight.m_param4 - delay) < 0.001f && fabsf(this->m_smoothHeight.m_param3 - scale) < 0.001f) {
         return 1;
@@ -1232,8 +1160,6 @@ int32_t CGCamera::SmoothSetHeight(float height, float delay, float scale, uint32
     return this->StartSmoothHeight(height, duration, time - static_cast<int32_t>(delay * -1000.0f));
 }
 
-// VERIFY: 28d96c09 auto
-// OFFSET: 0x005FF5A0
 float CGCamera::SmoothTargetFacing(float facing, int32_t moved) {
     if (!s_cameraSmooth->m_intValue || !moved) {
         return facing;
@@ -1261,8 +1187,6 @@ float CGCamera::SmoothTargetFacing(float facing, int32_t moved) {
     return WrapAngle0To2Pi(step + this->m_targetFacing);
 }
 
-// VERIFY: d70414b5 auto
-// OFFSET: 0x005FEBF0
 int32_t CGCamera::StartSmoothFlyingMountHeight(float height, float rate, uint32_t startTime) {
     if (fabsf(this->m_flyingMountHeight - height) < 0.001f) {
         return 0;
@@ -1277,8 +1201,6 @@ int32_t CGCamera::StartSmoothFlyingMountHeight(float height, float rate, uint32_
     return 1;
 }
 
-// VERIFY: 18e5c001 auto
-// OFFSET: 0x00600F00
 int32_t CGCamera::StartSmoothFoV(float offset, float rate, uint32_t startTime) {
     this->m_targetFov = UnwrapAngleToward(offset, this->m_targetFov, -PI, PI);
 
@@ -1295,8 +1217,6 @@ int32_t CGCamera::StartSmoothFoV(float offset, float rate, uint32_t startTime) {
     return 1;
 }
 
-// VERIFY: 443312a1 auto
-// OFFSET: 0x005FE9B0
 int32_t CGCamera::StartSmoothGroundTilt(float offset, float rate, uint32_t startTime) {
     this->m_groundTilt = UnwrapAngleToward(offset, this->m_groundTilt, -PI, PI);
 
@@ -1313,8 +1233,6 @@ int32_t CGCamera::StartSmoothGroundTilt(float offset, float rate, uint32_t start
     return 1;
 }
 
-// VERIFY: b02bcfd3 auto
-// OFFSET: 0x006010E0
 int32_t CGCamera::StartSmoothHeight(float height, float rate, uint32_t startTime) {
     if (fabsf(this->m_height - height) < 0.001f) {
         return 0;
@@ -1337,8 +1255,6 @@ int32_t CGCamera::StartSmoothHeight(float height, float rate, uint32_t startTime
     return 1;
 }
 
-// VERIFY: e32ed6b7 auto
-// OFFSET: 0x00604940
 int32_t CGCamera::UpdateInebriation(float drunkness, BOOL immediate) {
     if (this->m_state & STATE_FLAGS::STATE_TELESCOPE_TRANSITION_MASK) {
         return 0;
@@ -1355,8 +1271,6 @@ int32_t CGCamera::UpdateInebriation(float drunkness, BOOL immediate) {
     return this->SetDesiredFoVOffset(offset, 0.0f, 1.0f, OsGetAsyncTimeMs());
 }
 
-// VERIFY: 6c4cbefa manual
-// OFFSET: 0x006049C0
 float CGCamera::UpdateLiquidSurfaceStatus(CGObject_C* target) {
     this->m_state &= ~STATE_FLAGS::STATE_LIQUID_MASK;
 
@@ -1386,8 +1300,6 @@ float CGCamera::UpdateLiquidSurfaceStatus(CGObject_C* target) {
     return depth;
 }
 
-// VERIFY: 3ef07327 manual
-// OFFSET: 0x00604490
 void CGCamera::UpdateTargetFacing(CGObject_C* target, float& yaw, float& pitch, float& roll) {
     yaw = this->m_yaw;
     pitch = this->m_pitch;
@@ -1430,8 +1342,6 @@ void CGCamera::UpdateTargetFacing(CGObject_C* target, float& yaw, float& pitch, 
     this->SetFacing(yaw, pitch, roll);
 }
 
-// VERIFY: 9718580e manual
-// OFFSET: 0x00604640
 void CGCamera::UpdateTargetHeight(CGObject_C* target, uint32_t time) {
     float scale = 1.0f;
 
@@ -1459,36 +1369,26 @@ void CGCamera::UpdateTargetHeight(CGObject_C* target, uint32_t time) {
     }
 }
 
-// VERIFY: edc6c43f auto
-// OFFSET: 0x005FE5F0
 void CGCamera::UpdateYaw(float delta) {
     this->m_smoothYaw.m_target = CMath::normalizeangle0to2pi_(delta + this->m_smoothYaw.m_target);
     this->m_smoothYaw.m_startValue = UnwrapAngleToward(this->m_smoothYaw.m_target, CMath::normalizeangle0to2pi_(delta + this->m_smoothYaw.m_startValue), -PI, PI);
     this->m_yaw = UnwrapAngleToward(this->m_smoothYaw.m_target, CMath::normalizeangle0to2pi_(this->m_yaw + delta), -PI, PI);
 }
 
-// VERIFY: 3e57388a auto
-// OFFSET: 0x005FE400
 int32_t CGCamera::CCommand_PitchLimit(const char* command, const char* arguments) {
     MAX_PITCH_ANGLE = SStrToFloat(arguments) * DEG_TO_RAD;
     MIN_PITCH_ANGLE = SStrToFloat(arguments) * -DEG_TO_RAD;
     return 1;
 }
 
-// VERIFY: 4129fc26 auto
-// OFFSET: 0x005FEC50
 uint32_t CGCamera::GetCollisionQueryFlags() {
     return s_cameraWaterCollision->m_intValue ? (WORLD_QUERY_COLLISION_MASK | WORLD_QUERY_WMO_RENDER | WORLD_QUERY_WMO_CAMERA | WORLD_QUERY_LIQUID) : (WORLD_QUERY_COLLISION_MASK | WORLD_QUERY_WMO_RENDER | WORLD_QUERY_WMO_CAMERA);
 }
 
-// VERIFY: cf6cb77a auto
-// OFFSET: 0x005FE570
 float CGCamera::GetDefaultZoomMaxDistance() {
     return MAX_CAMERA_DIST;
 }
 
-// VERIFY: cfc63e8a manual
-// OFFSET: 0x00606330
 void CGCamera::AddShake(const C3Vector& position, CGCameraShakeType type, CGCameraDir dir, float amplitude, float frequency, float duration, float timeOffset, float damping) {
     CameraShake* shake = this->m_cameraShakeList.NewNode(TSLIST_LINK_BEFORE, 0, 0);
 
@@ -1505,8 +1405,6 @@ void CGCamera::AddShake(const C3Vector& position, CGCameraShakeType type, CGCame
     }
 }
 
-// VERIFY: 11191f2c manual
-// OFFSET: 0x00600030
 void CGCamera::BeginBobbingSmooth() {
     STORM_ASSERT(IsBobbing());
     this->m_state &= ~STATE_FLAGS::STATE_BOBBING;
@@ -1515,8 +1413,6 @@ void CGCamera::BeginBobbingSmooth() {
     this->m_bobTime = OsGetAsyncTimeMs();
 }
 
-// VERIFY: 14bc36d9 manual
-// OFFSET: 0x00600530
 void CGCamera::CameraTeleported(float facing) {
     if (!(this->m_state & STATE_FLAGS::STATE_FREE_LOOK)) {
         return;
@@ -1532,8 +1428,6 @@ void CGCamera::CameraTeleported(float facing) {
     this->UpdateYaw(facing - current);
 }
 
-// VERIFY: fd583d08 manual
-// OFFSET: 0x005FFDE0
 uint32_t CGCamera::CanSmoothTargetFacing(CGObject_C* target) {
     if (!target || !(target->m_obj->m_type & TYPE_UNIT) || !s_cvCameraPivot->m_intValue) {
         return 0;
@@ -1560,8 +1454,6 @@ uint32_t CGCamera::CanSmoothTargetFacing(CGObject_C* target) {
     return this->m_state & STATE_FLAGS::STATE_COLLISION_MASK;
 }
 
-// VERIFY: 1d04ff0c auto
-// OFFSET: 0x005FEEE0
 void CGCamera::CancelSmoothPitch() {
     this->m_state &= ~STATE_FLAGS::STATE_SMOOTH_PITCH;
     this->m_smoothPitch.m_target = this->m_pitch;
@@ -1569,8 +1461,6 @@ void CGCamera::CancelSmoothPitch() {
     this->m_smoothPitch.m_rate = 0.0f;
 }
 
-// VERIFY: 25517997 auto
-// OFFSET: 0x005FEF10
 void CGCamera::CancelSmoothTargetOffset() {
     this->m_state &= ~STATE_FLAGS::STATE_SMOOTH_TARGET_OFFSET;
     this->m_smoothTargetOffset.m_target = this->m_targetOffset;
@@ -1578,8 +1468,6 @@ void CGCamera::CancelSmoothTargetOffset() {
     this->m_smoothTargetOffset.m_rate = 0.0f;
 }
 
-// VERIFY: 8a18d3c9 auto
-// OFFSET: 0x005FEF40
 void CGCamera::CancelSmoothYaw() {
     this->m_state &= ~STATE_FLAGS::STATE_SMOOTH_YAW;
     this->m_smoothYaw.m_target = this->m_yaw;
@@ -1587,8 +1475,6 @@ void CGCamera::CancelSmoothYaw() {
     this->m_smoothYaw.m_rate = 0.0f;
 }
 
-// VERIFY: fb086d48 auto
-// OFFSET: 0x005FE7B0
 void CGCamera::CheckUnderwater() {
     float depth;
     int32_t underwater = World::SceneCamLiquidStatus(&depth);
@@ -1600,16 +1486,12 @@ void CGCamera::CheckUnderwater() {
     }
 }
 
-// VERIFY: 7eba4da4 auto
-// OFFSET: 0x005FF530
 void CGCamera::ClampPitchAndNormalize() {
     this->m_pitch = MIN_PITCH_ANGLE > this->m_pitch ? MIN_PITCH_ANGLE : (MAX_PITCH_ANGLE <= this->m_pitch ? MAX_PITCH_ANGLE : this->m_pitch);
     this->m_yaw = CMath::normalizeangle0to2pi_(this->m_yaw);
     this->m_yawOffset = CMath::normalizeangle0to2pi_(this->m_yawOffset);
 }
 
-// VERIFY: fcc0db6a auto
-// OFFSET: 0x005FE360
 void CGCamera::ClearModelCamera() {
     if (!this->m_model) {
         return;
@@ -1626,20 +1508,14 @@ void CGCamera::ClearModelCamera() {
     this->m_model = nullptr;
 }
 
-// VERIFY: 07a00ca2 auto
-// OFFSET: 0x005FE940
 void CGCamera::ClearVehicleExitZoomDistance() {
     this->m_flags &= ~FLAGS::FLAG_VEHICLE_EXIT_ZOOM;
 }
 
-// VERIFY: cbb0bca4 auto
-// OFFSET: 0x005FE4E0
 void CGCamera::CreateViewFromCamera(uint32_t view) {
     this->SaveViewToCVars(view, this->m_smoothDistance.m_target, this->m_smoothPitch.m_target, this->m_smoothYaw.m_target);
 }
 
-// VERIFY: 6166086b auto
-// OFFSET: 0x00604850
 void CGCamera::DisableFreeLook(BOOL keepSmoothing) {
     this->SetModeNormal();
 
@@ -1654,8 +1530,6 @@ void CGCamera::DisableFreeLook(BOOL keepSmoothing) {
     this->m_smoothTargetOffset.m_target = this->m_targetOffset;
 }
 
-// VERIFY: 18ff5acf manual
-// OFFSET: 0x006047E0
 void CGCamera::EnableFreeLook() {
     CGObject_C* target = ClntObjMgrObjectPtr(this->m_targetGUID, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -1666,8 +1540,6 @@ void CGCamera::EnableFreeLook() {
     this->SetModeFreeLook();
 }
 
-// VERIFY: 83cdf005 manual
-// OFFSET: 0x00601D60
 C3Vector CGCamera::GetCameraPosition(const C3Vector& target, float distance, const C3Vector& offset) {
     C3Vector position = target;
     C3Vector forward = this->Forward();
@@ -1697,14 +1569,10 @@ C3Vector CGCamera::GetCameraPosition(const C3Vector& target, float distance, con
     return position;
 }
 
-// VERIFY: 94f5ae4c auto
-// OFFSET: 0x005FE310
 BOOL CGCamera::HasModelCamera() {
     return this->m_modelCameraHandle != nullptr;
 }
 
-// VERIFY: 0bbc9b0f manual
-// OFFSET: 0x005FFE50
 BOOL CGCamera::HasTargetOffset() {
     if (fabsf(this->m_bobOffset.z + this->m_bobOffset.y + this->m_bobOffset.x) < 0.001f) {
         return 0;
@@ -1714,8 +1582,6 @@ BOOL CGCamera::HasTargetOffset() {
     return this->IsBobbingAllowed(target) == 0;
 }
 
-// VERIFY: 2f9adb7e manual
-// OFFSET: 0x005FFD20
 uint32_t CGCamera::IsBobbingAllowed(CGObject_C* target) {
     if (this->m_distance > 0.16666667f) {
         return 0;
@@ -1745,20 +1611,14 @@ uint32_t CGCamera::IsBobbingAllowed(CGObject_C* target) {
     return state & STATE_FLAGS::STATE_BOBBING;
 }
 
-// VERIFY: a444f5b9 manual
-// OFFSET: 0x005FFF40
 BOOL CGCamera::IsCustomViewSmoothingActive() {
     return !(this->m_state & STATE_FLAGS::STATE_FREE_LOOK_DISABLED) && (s_cvCameraCustomViewSmoothing->m_intValue || this->IsViewDefault(this->m_viewIndex)) && !(this->m_state & STATE_FLAGS::STATE_TELESCOPE_ENTERING);
 }
 
-// VERIFY: 5125ed06 auto
-// OFFSET: 0x005FE3A0
 BOOL CGCamera::IsFirstPersonView() {
     return this->m_distance < 1.8315002f;
 }
 
-// VERIFY: 00e1843f manual
-// OFFSET: 0x005FF8E0
 BOOL CGCamera::IsViewDefault(uint32_t view) {
     for (uint32_t i = 0; i < 3; i++) {
         float value = SStrToFloat(s_cameraViewDefaults[view].m_values[i]);
@@ -1775,8 +1635,6 @@ BOOL CGCamera::IsViewDefault(uint32_t view) {
     return 1;
 }
 
-// VERIFY: 91dbc19d auto
-// OFFSET: 0x005FF3E0
 void CGCamera::LoadCameraSettings() {
     float distance = s_cvCameraSavedDistance->m_floatValue;
     distance = MIN_CAMERA_DIST > distance ? MIN_CAMERA_DIST : (MAX_CAMERA_DIST <= distance ? MAX_CAMERA_DIST : distance);
@@ -1788,23 +1646,17 @@ void CGCamera::LoadCameraSettings() {
     this->m_smoothPitch.m_target = pitch;
 }
 
-// VERIFY: 76663636 auto
-// OFFSET: 0x00604C70
 void CGCamera::OnVehicleCameraDestroyed() {
     this->m_vehicleCamera = nullptr;
     this->PickVehicleCamera();
 }
 
-// VERIFY: a21be849 auto
-// OFFSET: 0x005FE320
 void CGCamera::ResetModelCamera() {
     this->m_someTime = OsGetAsyncTimeMs();
     this->GetScene()->SetTime(0);
     this->m_model->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_STAND, M2_RANDOM_VARIATION, 0, 1.0f, 0, 1);
 }
 
-// VERIFY: 24591d4d auto
-// OFFSET: 0x00600730
 void CGCamera::RotateOffsetByRoll(C3Vector& offset) {
     if (0.0f != this->m_vehicleYawOffset) {
         C44Matrix rotation;
@@ -1813,8 +1665,6 @@ void CGCamera::RotateOffsetByRoll(C3Vector& offset) {
     }
 }
 
-// VERIFY: 0adeaf5d auto
-// OFFSET: 0x005FF320
 void CGCamera::SaveCameraSettings() {
     char buffer[32];
     float distance;
@@ -1839,8 +1689,6 @@ void CGCamera::SaveCameraSettings() {
     s_cvCameraSavedPitch->Set(buffer, true, false, false, true);
 }
 
-// VERIFY: 1d053571 manual
-// OFFSET: 0x005FE440
 void CGCamera::SaveViewToCVars(uint32_t view, float distance, float pitch, float yaw) {
     char buffer[40];
 
@@ -1860,8 +1708,6 @@ void CGCamera::SaveViewToCVars(uint32_t view, float distance, float pitch, float
     }
 }
 
-// VERIFY: 68a3e1df manual
-// OFFSET: 0x00601190
 int32_t CGCamera::SetDesiredPitchAngle(float pitch, float delay, float scale, uint32_t time) {
     this->m_pitch = UnwrapAngleToward(pitch, this->m_pitch, -PI, PI);
 
@@ -1881,8 +1727,6 @@ int32_t CGCamera::SetDesiredPitchAngle(float pitch, float delay, float scale, ui
     return this->StartSmoothPitch(pitch, duration, time - static_cast<int32_t>(delay * -1000.0f));
 }
 
-// VERIFY: cf7fb294 manual
-// OFFSET: 0x006012D0
 int32_t CGCamera::SetDesiredTargetOffset(float offset, float delay, float scale, uint32_t time) {
     this->m_targetOffset = UnwrapAngleToward(offset, this->m_targetOffset, -PI, PI);
 
@@ -1902,8 +1746,6 @@ int32_t CGCamera::SetDesiredTargetOffset(float offset, float delay, float scale,
     return this->StartSmoothTargetOffset(offset, duration, time - static_cast<int32_t>(delay * -1000.0f));
 }
 
-// VERIFY: 6959f8ee auto
-// OFFSET: 0x005FE8D0
 void CGCamera::SetDesiredVehiclePitchOffset(float offset, uint32_t startTime, uint32_t endTime) {
     this->m_vehiclePitchStartTime = startTime;
     this->m_vehiclePitchEndTime = endTime;
@@ -1916,8 +1758,6 @@ void CGCamera::SetDesiredVehiclePitchOffset(float offset, uint32_t startTime, ui
     }
 }
 
-// VERIFY: 1da15eb3 auto
-// OFFSET: 0x005FE890
 void CGCamera::SetDesiredVehicleYawOffset(float offset, uint32_t startTime, uint32_t endTime) {
     this->m_vehicleYawStartTime = startTime;
     this->m_vehicleYawEndTime = endTime;
@@ -1930,8 +1770,6 @@ void CGCamera::SetDesiredVehicleYawOffset(float offset, uint32_t startTime, uint
     }
 }
 
-// VERIFY: 3c5a1872 manual
-// OFFSET: 0x00601410
 int32_t CGCamera::SetDesiredYawAngle(float yaw, float delay, float scale, uint32_t time) {
     this->m_yaw = UnwrapAngleToward(yaw, this->m_yaw, -PI, PI);
 
@@ -1951,15 +1789,11 @@ int32_t CGCamera::SetDesiredYawAngle(float yaw, float delay, float scale, uint32
     return this->StartSmoothYaw(yaw, duration, time - static_cast<int32_t>(delay * -1000.0f));
 }
 
-// VERIFY: 1cec2544 auto
-// OFFSET: 0x005FE920
 void CGCamera::SetVehicleExitZoomDistance(float distance) {
     this->m_flags |= FLAGS::FLAG_VEHICLE_EXIT_ZOOM;
     this->m_vehicleExitZoomDistance = distance;
 }
 
-// VERIFY: ac42541a auto
-// OFFSET: 0x00600890
 void CGCamera::SetVehicleSeatZoomMaxDistance(float distance) {
     this->m_flags |= FLAGS::FLAG_VEHICLE_ZOOM_MAX;
     this->m_overrideDistanceRange.h = distance;
@@ -1972,8 +1806,6 @@ void CGCamera::SetVehicleSeatZoomMaxDistance(float distance) {
     }
 }
 
-// VERIFY: 08d40f6a auto
-// OFFSET: 0x00600920
 void CGCamera::SetVehicleSeatZoomMaxDistanceToDefault() {
     this->m_flags &= ~FLAGS::FLAG_VEHICLE_ZOOM_MAX;
 
@@ -1985,8 +1817,6 @@ void CGCamera::SetVehicleSeatZoomMaxDistanceToDefault() {
     }
 }
 
-// VERIFY: 88d024de auto
-// OFFSET: 0x00600840
 void CGCamera::SetVehicleSeatZoomMinDistance(float distance) {
     this->m_flags |= FLAGS::FLAG_VEHICLE_ZOOM_MIN;
     this->m_overrideDistanceRange.l = distance;
@@ -1999,8 +1829,6 @@ void CGCamera::SetVehicleSeatZoomMinDistance(float distance) {
     }
 }
 
-// VERIFY: 399ce7db auto
-// OFFSET: 0x006008E0
 void CGCamera::SetVehicleSeatZoomMinDistanceToDefault() {
     this->m_flags &= ~FLAGS::FLAG_VEHICLE_ZOOM_MIN;
 
@@ -2012,14 +1840,10 @@ void CGCamera::SetVehicleSeatZoomMinDistanceToDefault() {
     }
 }
 
-// VERIFY: 300a157b auto
-// OFFSET: 0x005FE910
 void CGCamera::SetVehicleTrackingStyle(uint32_t style) {
     this->m_vehicleTrackingStyle = style;
 }
 
-// VERIFY: 2dba7f2c auto
-// OFFSET: 0x00600590
 void CGCamera::SetVehicleZoomEnabled(BOOL enabled, float duration, int32_t animate) {
     if (this->m_vehicleZoomEnabled == enabled) {
         return;
@@ -2055,16 +1879,12 @@ void CGCamera::SetVehicleZoomEnabled(BOOL enabled, float duration, int32_t anima
     this->m_vehicleZoomEnabled = enabled;
 }
 
-// VERIFY: ebb194ac manual
-// OFFSET: 0x005FFEB0
 BOOL CGCamera::ShouldSmoothPitch(float minPitch, float maxPitch) {
     CGObject_C* target = ClntObjMgrObjectPtr(this->m_targetGUID, TYPE_UNIT, __FILE__, __LINE__);
 
     return target && !(this->m_state & STATE_FLAGS::STATE_FREE_LOOK) && s_cvCameraSmoothPitch->m_intValue && !(static_cast<CGUnit_C*>(target)->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) && (minPitch > this->m_pitch || maxPitch < this->m_pitch);
 }
 
-// VERIFY: d2778348 manual
-// OFFSET: 0x00600E00
 int32_t CGCamera::SmoothSetDistance(float distance, float delay, float scale, uint32_t time) {
     if ((this->m_state & STATE_FLAGS::STATE_SMOOTH_DISTANCE) && fabsf(this->m_smoothDistance.m_target - distance) < 0.001f && fabsf(this->m_smoothDistance.m_param4 - delay) < 0.001f && fabsf(this->m_smoothDistance.m_param3 - scale) < 0.001f) {
         return 1;
@@ -2082,8 +1902,6 @@ int32_t CGCamera::SmoothSetDistance(float distance, float delay, float scale, ui
     return this->StartSmoothDistance(distance, duration, time - static_cast<int32_t>(delay * -1000.0f));
 }
 
-// VERIFY: 6daea45a auto
-// OFFSET: 0x005FE580
 void CGCamera::StartMotion(CGCameraMotion move, uint32_t time, uint32_t duration, float speed) {
     STORM_ASSERT(move < NUM_CAMERA_MOTIONS);
 
@@ -2102,8 +1920,6 @@ void CGCamera::StartMotion(CGCameraMotion move, uint32_t time, uint32_t duration
     this->m_motionEndTime[move] = duration ? duration + time : 0;
 }
 
-// VERIFY: f3b61fd8 auto
-// OFFSET: 0x005FE950
 int32_t CGCamera::StartSmoothDistance(float distance, float rate, uint32_t startTime) {
     if (fabsf(this->m_distance - distance) < 0.001f) {
         return 0;
@@ -2118,8 +1934,6 @@ int32_t CGCamera::StartSmoothDistance(float distance, float rate, uint32_t start
     return 1;
 }
 
-// VERIFY: d9c18e76 auto
-// OFFSET: 0x005FEA40
 int32_t CGCamera::StartSmoothPitch(float pitch, float rate, uint32_t startTime) {
     this->m_pitch = UnwrapAngleToward(pitch, this->m_pitch, -PI, PI);
 
@@ -2136,8 +1950,6 @@ int32_t CGCamera::StartSmoothPitch(float pitch, float rate, uint32_t startTime) 
     return 1;
 }
 
-// VERIFY: bc92f038 auto
-// OFFSET: 0x005FEAD0
 int32_t CGCamera::StartSmoothTargetOffset(float offset, float rate, uint32_t startTime) {
     this->m_targetOffset = UnwrapAngleToward(offset, this->m_targetOffset, -PI, PI);
 
@@ -2154,8 +1966,6 @@ int32_t CGCamera::StartSmoothTargetOffset(float offset, float rate, uint32_t sta
     return 1;
 }
 
-// VERIFY: fed19b69 auto
-// OFFSET: 0x005FEB60
 int32_t CGCamera::StartSmoothYaw(float yaw, float rate, uint32_t startTime) {
     this->m_yaw = UnwrapAngleToward(yaw, this->m_yaw, -PI, PI);
 
@@ -2172,8 +1982,6 @@ int32_t CGCamera::StartSmoothYaw(float yaw, float rate, uint32_t startTime) {
     return 1;
 }
 
-// VERIFY: 64b57dbf auto
-// OFFSET: 0x005FE6A0
 void CGCamera::UpdateAutoInteractState(BOOL enabled) {
     if (enabled) {
         this->m_flags |= FLAGS::FLAG_AUTO_INTERACT;
@@ -2182,8 +1990,6 @@ void CGCamera::UpdateAutoInteractState(BOOL enabled) {
     }
 }
 
-// VERIFY: 8b6e732e auto
-// OFFSET: 0x00600090
 void CGCamera::UpdateBobbingState(int32_t moving) {
     if (!this->IsBobbing() && moving) {
         this->m_state |= STATE_FLAGS::STATE_BOBBING;
@@ -2195,8 +2001,6 @@ void CGCamera::UpdateBobbingState(int32_t moving) {
     }
 }
 
-// VERIFY: acb663e0 manual
-// OFFSET: 0x00600A10
 void CGCamera::UpdateMountHeightOrOffset(CGUnit_C* unit) {
     this->m_flags &= ~FLAGS::FLAG_MOUNT_CAMERA_POSITION;
     this->m_mountHeight = 0.0f;
@@ -2233,8 +2037,6 @@ void CGCamera::UpdateMountHeightOrOffset(CGUnit_C* unit) {
     }
 }
 
-// VERIFY: f7142bf7 manual
-// OFFSET: 0x00600970
 void CGCamera::UpdateVehicleTarget(uint32_t time) {
     if (!this->m_vehicleCamera) {
         return;
@@ -2253,8 +2055,6 @@ void CGCamera::UpdateVehicleTarget(uint32_t time) {
     }
 }
 
-// VERIFY: d360aee9 manual
-// OFFSET: 0x005FF950
 void CGCamera::ZoomIn(float distance, uint32_t time, float duration) {
     if (this->m_flags & FLAGS::FLAG_ZOOM_TO_DISTANCE) {
         return;
@@ -2282,8 +2082,6 @@ void CGCamera::ZoomIn(float distance, uint32_t time, float duration) {
     }
 }
 
-// VERIFY: b31ca820 manual
-// OFFSET: 0x005FFA60
 void CGCamera::ZoomOut(float distance, uint32_t time, float duration) {
     if (this->m_flags & FLAGS::FLAG_ZOOM_TO_DISTANCE) {
         return;
@@ -2311,8 +2109,6 @@ void CGCamera::ZoomOut(float distance, uint32_t time, float duration) {
     }
 }
 
-// VERIFY: bf3dc605 auto
-// OFFSET: 0x005FFB70
 void CGCamera::ZoomToDistance(float distance, uint32_t time, float duration, int32_t lock) {
     if (this->m_flags & FLAGS::FLAG_ZOOM_TO_DISTANCE) {
         return;
@@ -2343,8 +2139,6 @@ void CGCamera::ZoomToDistance(float distance, uint32_t time, float duration, int
     }
 }
 
-// VERIFY: ac24e033 manual
-// OFFSET: 0x00606F90
 void CGCamera::CalcTargetCamera(CGObject_C* target, uint32_t time) {
     if (!target) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -2390,7 +2184,6 @@ void CGCamera::CalcTargetCamera(CGObject_C* target, uint32_t time) {
     float flightLower = -500.0f;
     World::GetFlightBoundsLower(safePos, &flightLower);
 
-    // STATIC: 0x00C24EA8
     static uint8_t s_aboveFlightBounds;
 
     if (flightLower <= safePos.z) {
@@ -2680,8 +2473,6 @@ void CGCamera::CalcTargetCamera(CGObject_C* target, uint32_t time) {
     this->m_wasFlying = flying;
 }
 
-// VERIFY: 4dd64323 manual
-// OFFSET: 0x00607B00
 int32_t CGCamera::UpdateCallback(const void* data, void* param) {
     CGCamera* camera = static_cast<CGCamera*>(param);
 
@@ -2717,8 +2508,6 @@ int32_t CGCamera::UpdateCallback(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: b42392d2 manual
-// OFFSET: 0x006020B0
 void CGCamera::UpdateFreeLookFacing(float x, float y, float* pitchOut) {
     if (pitchOut) {
         *pitchOut = 0.0f;
@@ -2814,8 +2603,6 @@ void CGCamera::UpdateFreeLookFacing(float x, float y, float* pitchOut) {
     this->ClampPitchAndNormalize();
 }
 
-// VERIFY: 7981f8de manual
-// OFFSET: 0x006023D0
 void CGCamera::SyncFreeLookFacing() {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_targetGUID, TYPE_UNIT, __FILE__, __LINE__));
     float yaw = this->m_yaw;
@@ -2866,8 +2653,6 @@ void CGCamera::SyncFreeLookFacing() {
     }
 }
 
-// VERIFY: 33ddff2e manual
-// OFFSET: 0x006000E0
 void CGCamera::UpdateMotion(uint32_t timestamp) {
     float minDistance;
 
@@ -3017,8 +2802,6 @@ void CGCamera::UpdateMotion(uint32_t timestamp) {
     }
 }
 
-// VERIFY: 8786c823 manual
-// OFFSET: 0x006048A0
 void CGCamera::ResetView(int32_t view) {
     if (view < 0) {
         for (int32_t i = 0; i < MAX_CAMERA_VIEWS; i++) {
@@ -3043,8 +2826,6 @@ void CGCamera::ResetView(int32_t view) {
     }
 }
 
-// VERIFY: 9a9cfabb manual
-// OFFSET: 0x00603330
 void CGCamera::SetView(int32_t newView, int32_t blendStyle, int32_t transition) {
     STORM_ASSERT(newView >= VIEW_FIRST_PERSON);
     STORM_ASSERT(newView < MAX_CAMERA_VIEWS);
@@ -3218,8 +2999,6 @@ void CGCamera::SetView(int32_t newView, int32_t blendStyle, int32_t transition) 
     }
 }
 
-// VERIFY: 4ff11508 manual
-// OFFSET: 0x00602DC0
 void CGCamera::UpdateTrackingState(int32_t tracking) {
     uint32_t wasTracking = this->m_state & STATE_FLAGS::STATE_TRACKING;
     this->m_state &= ~STATE_FLAGS::STATE_FREE_LOOK_FACING;
@@ -3267,8 +3046,6 @@ void CGCamera::UpdateTrackingState(int32_t tracking) {
     this->SmoothFreeLook(CGInputControl::GetActive(), 0);
 }
 
-// VERIFY: 3634e85f manual
-// OFFSET: 0x00602600
 BOOL CGCamera::CanSmoothTarget() {
     if (fabs(this->m_targetOffset) < 0.001f) {
         return 0;
@@ -3287,8 +3064,6 @@ BOOL CGCamera::CanSmoothTarget() {
     return !this->CanSmoothTargetFacing(ClntObjMgrObjectPtr(this->m_targetGUID, TYPE_OBJECT, __FILE__, __LINE__));
 }
 
-// VERIFY: 76fb08be manual
-// OFFSET: 0x00602680
 BOOL CGCamera::CanSmoothYaw(float yawMin, float yawMax) {
     CGObject_C* target = ClntObjMgrObjectPtr(this->m_targetGUID, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -3318,8 +3093,6 @@ BOOL CGCamera::CanSmoothYaw(float yawMin, float yawMax) {
     return fnotequal(this->m_yaw, facing);
 }
 
-// VERIFY: e499a980 manual
-// OFFSET: 0x00602760
 void CGCamera::SmoothFreeLook(CGInputControl* input, int32_t idle) {
     if (!input) {
         return;
@@ -3559,8 +3332,6 @@ void CGCamera::SmoothFreeLook(CGInputControl* input, int32_t idle) {
     }
 }
 
-// VERIFY: 3503b548 manual
-// OFFSET: 0x006061D0
 C3Vector CGCamera::BumpCameraPositionFromLiquid(const C3Vector& target, float distance, const C3Vector& position) {
     C3Vector result = position;
 
@@ -3593,8 +3364,6 @@ C3Vector CGCamera::BumpCameraPositionFromLiquid(const C3Vector& target, float di
     return result;
 }
 
-// VERIFY: 6643b868 manual
-// OFFSET: 0x00602F30
 void CGCamera::RunBobs(C3Vector& offset) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_targetGUID, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -3625,8 +3394,6 @@ void CGCamera::RunBobs(C3Vector& offset) {
     offset.z = std::sin((frequency + frequency) * time * TWO_PI) * vertical;
 }
 
-// VERIFY: e7e240bc manual
-// OFFSET: 0x00602EB0
 void CGCamera::UpdateUncontrolledState(int32_t uncontrolled) {
     if (uncontrolled) {
         if (!(this->m_state & STATE_FLAGS::STATE_UNCONTROLLED)) {
@@ -3644,8 +3411,6 @@ void CGCamera::UpdateUncontrolledState(int32_t uncontrolled) {
     }
 }
 
-// VERIFY: 13ff6f44 manual
-// OFFSET: 0x00605D60
 uint32_t CGCamera::CollideCameraWithWorld(const C3Vector& target, float& distance, float& height, const C3Vector& offset, float liquid, float& extent) {
     extent = 1.0f;
     uint32_t result = STATE_FLAGS::STATE_NONE;
@@ -3776,8 +3541,6 @@ uint32_t CGCamera::CollideCameraWithWorld(const C3Vector& target, float& distanc
 }
 
 
-// VERIFY: fd0b92f6 manual
-// OFFSET: 0x00603D30
 void CGCamera::UpdateTargetSmoothing(CGObject_C* target, uint32_t time) {
     if (this->HasTargetOffset()) {
         float t = (time - this->m_bobTime) * 0.001f / this->m_bobDuration;
@@ -3886,8 +3649,6 @@ void CGCamera::UpdateTargetSmoothing(CGObject_C* target, uint32_t time) {
     this->PerformTerrainTilt(target, time, 0);
 }
 
-// VERIFY: 471c9dcd manual
-// OFFSET: 0x005FF670
 static void CreateFrustum(const C44Matrix& proj, const C44Matrix& view, float scale, CWFrustum& frustum, const C3Vector& offset) {
     C3Vector corners[8];
     GxuXformCalcFrustumCorners(view, proj, corners);
@@ -3910,14 +3671,11 @@ static void CreateFrustum(const C44Matrix& proj, const C44Matrix& view, float sc
     frustum.CalcPlanesFromCorners(corners);
 }
 
-// VERIFY: 02fe038b manual
-// OFFSET: 0x006057B0
 static int32_t CollideWithWorld(CWFrustum& frustum, uint32_t flags, float& hit) {
     if (!flags) {
         return 0;
     }
 
-    // STATIC: 0x00C24E84
     static World::FacetData s_facets;
 
     s_facets.facets.SetCount(0);
@@ -3960,8 +3718,6 @@ static int32_t CollideWithWorld(CWFrustum& frustum, uint32_t flags, float& hit) 
     return result;
 }
 
-// VERIFY: a4eee95a manual
-// OFFSET: 0x006059E0
 int32_t CGCamera::GetCameraDistance(float& distance, const C3Vector& position, const C3Vector& target, uint32_t flags) {
     float range = distance - this->m_clipRange.l;
 
@@ -4020,8 +3776,6 @@ int32_t CGCamera::GetCameraDistance(float& distance, const C3Vector& position, c
     return 1;
 }
 
-// VERIFY: fd0d5ecb manual
-// OFFSET: 0x006004B0
 static int32_t __stdcall ComputeShakeFalloff(const C3Vector& position, const C3Vector& shakePosition, float& amplitude, float start, float startSqr, float max, float maxSqr) {
     float dy = position.y - shakePosition.y;
     float dz = position.z - shakePosition.z;
@@ -4039,8 +3793,6 @@ static int32_t __stdcall ComputeShakeFalloff(const C3Vector& position, const C3V
     return 1;
 }
 
-// VERIFY: 6b01b912 manual
-// OFFSET: 0x005FE6C0
 void CGCamera::AddShakeOffset(C3Vector& offset, float facing, float amplitude, float time, float frequency, CGCameraShakeType type, float damping, CGCameraDir dir) {
     float value = sinf(frequency * time * TWO_PI) * amplitude;
 
@@ -4064,8 +3816,6 @@ void CGCamera::AddShakeOffset(C3Vector& offset, float facing, float amplitude, f
     }
 }
 
-// VERIFY: 1bac5159 manual
-// OFFSET: 0x00606970
 void CGCamera::RunShakes(const C3Vector& position, C3Vector& offset) {
     if (!this->m_cameraShakeList.Head()) {
         return;
@@ -4110,8 +3860,6 @@ void CGCamera::RunShakes(const C3Vector& position, C3Vector& offset) {
     }
 }
 
-// VERIFY: 1192d076 manual
-// OFFSET: 0x006053D0
 void CGCamera::SetTelescope(int32_t telescope) {
     if (!telescope) {
         if (this->m_state & STATE_FLAGS::STATE_TELESCOPE) {
@@ -4177,8 +3925,6 @@ void CGCamera::SetTelescope(int32_t telescope) {
     this->m_telescopePitchOffset = angle;
 }
 
-// VERIFY: 6665d6c2 auto
-// OFFSET: 0x005FF440
 void CGCamera::SetPositionAndTargetWithRoll(const C3Vector& position, const C3Vector& target, float roll) {
     C3Vector forward(target.x - position.x, target.y - position.y, target.z - position.z);
     float lengthSqr = forward.z * forward.z + forward.y * forward.y + forward.x * forward.x;
@@ -4197,8 +3943,6 @@ void CGCamera::SetPositionAndTargetWithRoll(const C3Vector& position, const C3Ve
     this->SetFacing(forward, up);
 }
 
-// VERIFY: beb906c7 auto
-// OFFSET: 0x006018C0
 int32_t CGCamera::FinishLoadingModel() {
     this->m_state |= STATE_FLAGS::STATE_LOADED;
     this->ResetModelCamera();
@@ -4222,8 +3966,6 @@ int32_t CGCamera::FinishLoadingModel() {
     return 1;
 }
 
-// VERIFY: 580b1867 auto
-// OFFSET: 0x00601E90
 void CGCamera::CalcModelCamera(uint32_t timestamp) {
     if (!(this->m_state & STATE_FLAGS::STATE_LOADED) && !(this->m_model->IsLoaded(0, 0) && this->FinishLoadingModel())) {
         return;
@@ -4242,8 +3984,6 @@ void CGCamera::CalcModelCamera(uint32_t timestamp) {
     this->SetPositionAndTargetWithRoll(position, target, DataMgrGetFloat(reinterpret_cast<HDATAMGR>(this->m_modelCameraHandle), 5));
 }
 
-// VERIFY: 399367f6 auto
-// OFFSET: 0x006038A0
 void CGCamera::CommentatorSetViewAndPosition(const C3Vector& position, float facing, float pitch) {
     this->m_views[VIEW_COMMENTATOR].m_distance = 0.0f;
     this->m_views[VIEW_COMMENTATOR].m_yaw = facing;
@@ -4253,8 +3993,6 @@ void CGCamera::CommentatorSetViewAndPosition(const C3Vector& position, float fac
     this->SetView(VIEW_COMMENTATOR, VIEW_BLEND_INSTANT, VIEW_TRANSITION_NONE);
 }
 
-// VERIFY: fcc9622c auto
-// OFFSET: 0x005FF3E0
 void CGCamera::RestoreSavedDistancePitch() {
     float distance = s_cvCameraSavedDistance->m_floatValue;
 
@@ -4272,14 +4010,10 @@ void CGCamera::RestoreSavedDistancePitch() {
     this->m_smoothPitch.m_target = pitch;
 }
 
-// VERIFY: e29a855f auto
-// OFFSET: 0x004D5EE0
 float CGCamera::GetDefaultZoomMinDistance() {
     return 0.0f;
 }
 
-// VERIFY: 26a4f582 manual
-// OFFSET: 0x00606410
 void CGCamera::AddShakeById(int32_t shakeId, const C3Vector* position) {
     CameraShakesRec* shake = g_cameraShakesDB.GetRecord(shakeId);
 
@@ -4288,14 +4022,10 @@ void CGCamera::AddShakeById(int32_t shakeId, const C3Vector* position) {
     }
 }
 
-// VERIFY: 8de48629 auto
-// OFFSET: 0x005FFFD0
 float CameraEaseInOut(float t) {
     return 0.5f - CMath::cos_(t * PI) * 0.5f;
 }
 
-// VERIFY: f1d24674 auto
-// OFFSET: 0x006006A0
 void CGCamera::UpdateVehicleYawOffset(uint32_t time) {
     float t = static_cast<float>(time - this->m_vehicleYawStartTime) / static_cast<float>(this->m_vehicleYawEndTime - this->m_vehicleYawStartTime);
 
@@ -4307,8 +4037,6 @@ void CGCamera::UpdateVehicleYawOffset(uint32_t time) {
     }
 }
 
-// VERIFY: 1b6d5b25 auto
-// OFFSET: 0x006007B0
 void CGCamera::UpdateVehiclePitchOffset(uint32_t time) {
     float t = static_cast<float>(time - this->m_vehiclePitchStartTime) / static_cast<float>(this->m_vehiclePitchEndTime - this->m_vehiclePitchStartTime);
 
@@ -4320,8 +4048,6 @@ void CGCamera::UpdateVehiclePitchOffset(uint32_t time) {
     }
 }
 
-// VERIFY: cf40d06b manual
-// OFFSET: 0x00605700
 void CGCamera::FaceTarget(CGObject_C* target, uint32_t time) {
     if (!target) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -4341,8 +4067,6 @@ void CGCamera::FaceTarget(CGObject_C* target, uint32_t time) {
     this->SetFacing(direction);
 }
 
-// VERIFY: 60071b01 auto
-// OFFSET: 0x006017E0
 static int32_t Script_CameraZoomIn(lua_State* L) {
     STORM_ASSERT(CGInputControl::GetActive());
     uint32_t time = CSimpleTop::GetEventTime();
@@ -4356,8 +4080,6 @@ static int32_t Script_CameraZoomIn(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2a60fd0e auto
-// OFFSET: 0x00601840
 static int32_t Script_CameraZoomOut(lua_State* L) {
     STORM_ASSERT(CGInputControl::GetActive());
     uint32_t time = CSimpleTop::GetEventTime();
@@ -4371,8 +4093,6 @@ static int32_t Script_CameraZoomOut(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1a486e5c manual
-// OFFSET: 0x005FF000
 static int32_t MoveViewStart(lua_State* L, CGCameraMotion motion) {
     STORM_ASSERT(CGInputControl::GetActive());
     uint32_t time = CSimpleTop::GetEventTime();
@@ -4386,8 +4106,6 @@ static int32_t MoveViewStart(lua_State* L, CGCameraMotion motion) {
     return 0;
 }
 
-// VERIFY: 833c8351 auto
-// OFFSET: 0x005FF080
 static int32_t Script_MoveViewInStart(lua_State* L) {
     return MoveViewStart(L, CAMERA_MOVE_IN);
 }
@@ -4399,74 +4117,50 @@ static inline int32_t MoveViewStop(CGCameraMotion move) { // (inferred)
     return 0;
 }
 
-// VERIFY: 5d39c109 manual
-// OFFSET: 0x005FF0A0
 static int32_t Script_MoveViewInStop(lua_State* L) {
     return MoveViewStop(CAMERA_MOVE_IN);
 }
 
-// VERIFY: 6a295394 auto
-// OFFSET: 0x005FF0D0
 static int32_t Script_MoveViewOutStart(lua_State* L) {
     return MoveViewStart(L, CAMERA_MOVE_OUT);
 }
 
-// VERIFY: b4961425 manual
-// OFFSET: 0x005FF0F0
 static int32_t Script_MoveViewOutStop(lua_State* L) {
     return MoveViewStop(CAMERA_MOVE_OUT);
 }
 
-// VERIFY: 12f10ad4 auto
-// OFFSET: 0x005FF170
 static int32_t Script_MoveViewLeftStart(lua_State* L) {
     return MoveViewStart(L, CAMERA_MOVE_LEFT);
 }
 
-// VERIFY: 2c3e8bcb manual
-// OFFSET: 0x005FF190
 static int32_t Script_MoveViewLeftStop(lua_State* L) {
     return MoveViewStop(CAMERA_MOVE_LEFT);
 }
 
-// VERIFY: 7e563174 auto
-// OFFSET: 0x005FF120
 static int32_t Script_MoveViewRightStart(lua_State* L) {
     return MoveViewStart(L, CAMERA_MOVE_RIGHT);
 }
 
-// VERIFY: 3f6208a0 manual
-// OFFSET: 0x005FF140
 static int32_t Script_MoveViewRightStop(lua_State* L) {
     return MoveViewStop(CAMERA_MOVE_RIGHT);
 }
 
-// VERIFY: 57783860 auto
-// OFFSET: 0x005FF1C0
 static int32_t Script_MoveViewUpStart(lua_State* L) {
     return MoveViewStart(L, CAMERA_MOVE_UP);
 }
 
-// VERIFY: a013e6fb manual
-// OFFSET: 0x005FF1E0
 static int32_t Script_MoveViewUpStop(lua_State* L) {
     return MoveViewStop(CAMERA_MOVE_UP);
 }
 
-// VERIFY: f815dfb9 auto
-// OFFSET: 0x005FF210
 static int32_t Script_MoveViewDownStart(lua_State* L) {
     return MoveViewStart(L, CAMERA_MOVE_DOWN);
 }
 
-// VERIFY: 8438c7a5 manual
-// OFFSET: 0x005FF230
 static int32_t Script_MoveViewDownStop(lua_State* L) {
     return MoveViewStop(CAMERA_MOVE_DOWN);
 }
 
-// VERIFY: 4cdf1c55 auto
-// OFFSET: 0x006039B0
 static int32_t Script_SetView(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetView(viewModeIndex)");
@@ -4482,8 +4176,6 @@ static int32_t Script_SetView(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9e9f4da1 auto
-// OFFSET: 0x005FF260
 static int32_t Script_SaveView(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SaveView(viewModeIndex)");
@@ -4499,8 +4191,6 @@ static int32_t Script_SaveView(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2c84a3e5 auto
-// OFFSET: 0x00604C80
 static int32_t Script_ResetView(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ResetView(viewModeIndex)");
@@ -4516,8 +4206,6 @@ static int32_t Script_ResetView(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 62f6a98c auto
-// OFFSET: 0x00604CE0
 static int32_t Script_NextView(lua_State* L) {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
     int32_t view = camera->m_viewIndex;
@@ -4529,8 +4217,6 @@ static int32_t Script_NextView(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7e911a30 manual
-// OFFSET: 0x00604D10
 static int32_t Script_PrevView(lua_State* L) {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
     int32_t view = camera->m_viewIndex;
@@ -4542,8 +4228,6 @@ static int32_t Script_PrevView(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9859ab0a auto
-// OFFSET: 0x005FF2C0
 static int32_t Script_FlipCameraYaw(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: FlipCameraYaw(degrees)");
@@ -4556,19 +4240,14 @@ static int32_t Script_FlipCameraYaw(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a2394a6a auto
-// OFFSET: 0x006018A0
 static int32_t Script_VehicleCameraZoomIn(lua_State* L) {
     return Script_CameraZoomIn(L);
 }
 
-// VERIFY: e94d57e0 auto
-// OFFSET: 0x006018B0
 static int32_t Script_VehicleCameraZoomOut(lua_State* L) {
     return Script_CameraZoomOut(L);
 }
 
-// STATIC: 0x00AD2060
 static FrameScript_Method s_ScriptFunctions[] = {
     { "CameraZoomIn", &Script_CameraZoomIn },
     { "CameraZoomOut", &Script_CameraZoomOut },
@@ -4594,209 +4273,142 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "VehicleCameraZoomOut", &Script_VehicleCameraZoomOut },
 };
 
-// VERIFY: bb9ee072 auto
-// OFFSET: 0x005FE2C0
 void CameraRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: cfd72b5f auto
-// OFFSET: 0x005FE2F0
 void CameraUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);
     }
 }
 
-// STATIC: 0x00C24970
 CVar* s_cvCameraSmoothTimeMax;
 
-// STATIC: 0x00C24974
 CVar* s_cvCameraSmoothTimeMin;
 
-// STATIC: 0x00C24978
 CVar* s_cvCameraYawSmoothMax;
 
-// STATIC: 0x00C2497C
 CVar* s_cvCameraYawSmoothMin;
 
-// STATIC: 0x00C24980
 CVar* s_cvCameraPitchSmoothMax;
 
-// STATIC: 0x00C24984
 CVar* s_cvCameraPitchSmoothMin;
 
-// STATIC: 0x00C24988
 CVar* s_cvCameraDistanceMaxFactor;
 
-// STATIC: 0x00C2498C
 CVar* s_cvCameraDistanceMax;
 
-// STATIC: 0x00C24990
 CVar* s_cvCameraSubmergeFinalPitch;
 
-// STATIC: 0x00C24994
 CVar* s_cvCameraSurfaceFinalPitch;
 
-// STATIC: 0x00C24998
 CVar* s_cvCameraSubmergePitch;
 
-// STATIC: 0x00C2499C
 CVar* s_cvCameraSurfacePitch;
 
-// STATIC: 0x00C249A0
 CVar* s_cvCameraDive;
 
-// STATIC: 0x00C249A4
 CVar* s_cvCameraPivotDYMin;
 
-// STATIC: 0x00C249A8
 CVar* s_cvCameraPivotDXMax;
 
-// STATIC: 0x00C249AC
 CVar* s_cvCameraPivot;
 
-// STATIC: 0x00C249B0
 CVar* s_cvCameraHeightIgnoreStandState;
 
-// STATIC: 0x00C249B4
 CVar* s_cameraWaterCollision;
 
-// STATIC: 0x00C249B8
 CVar* s_cvCameraTerrainTiltTimeMax;
 
-// STATIC: 0x00C249BC
 CVar* s_cvCameraTerrainTiltTimeMin;
 
-// STATIC: 0x00C249C0
 CVar* s_cvCameraTerrainTiltState[NUM_CAMERA_SMOOTH_STYLES][NUM_CAMERA_TERRAIN_TILT_STATES][NUM_CAMERA_TERRAIN_TILT_PARAMS];
 
-// STATIC: 0x00C24C18
 CVar* s_cvCameraTerrainTilt;
 
-// STATIC: 0x00C24C1C
 CVar* s_cvCameraSmoothStyle;
 
-// STATIC: 0x00C24C20
 CVar* s_cvCameraSmoothViewData[NUM_CAMERA_SMOOTH_STYLES][NUM_CAMERA_VIEW_DATA][NUM_CAMERA_SMOOTH_PARAMS];
 
-// STATIC: 0x00C24C98
 CVar* s_cvCameraSmoothState[NUM_CAMERA_SMOOTH_STYLES][NUM_CAMERA_SMOOTH_STATES][NUM_CAMERA_SMOOTH_PARAMS];
 
-// STATIC: 0x00C24DB0
 CVar* s_cvCameraSmoothYaw;
 
-// STATIC: 0x00C24DB4
 CVar* s_cvCameraSmoothTrackingStyle;
 
-// STATIC: 0x00C24DB8
 CVar* s_cvCameraSmoothPitch;
 
-// STATIC: 0x00C24DBC
 CVar* s_cameraSmooth;
 
-// STATIC: 0x00C24DC0
 CVar* s_cvCameraCustomViewSmoothing;
 
-// STATIC: 0x00C24DC4
 CVar* s_cvCameraView;
 
-// STATIC: 0x00C24DC8
 CVar* s_cvCameraViewData[CGCamera::MAX_CAMERA_VIEWS][NUM_CAMERA_VIEW_DATA];
 
-// STATIC: 0x00C24E28
 CVar* s_cvCameraViewBlendStyle;
 
-// STATIC: 0x00C24E2C
 CVar* s_cvCameraFlyingMountHeightSmoothSpeed;
 
-// STATIC: 0x00C24E30
 CVar* s_cvCameraYawSmoothSpeed;
 
-// STATIC: 0x00C24E34
 CVar* s_cvCameraTargetSmoothSpeed;
 
-// STATIC: 0x00C24E38
 CVar* s_cvCameraPitchSmoothSpeed;
 
-// STATIC: 0x00C24E3C
 CVar* s_cvCameraHeightSmoothSpeed;
 
-// STATIC: 0x00C24E40
 CVar* s_cvCameraGroundSmoothSpeed;
 
-// STATIC: 0x00C24E44
 CVar* s_cvCameraFoVSmoothSpeed;
 
-// STATIC: 0x00C24E48
 CVar* s_cvCameraDistanceSmoothSpeed;
 
-// STATIC: 0x00C24E4C
 CVar* s_cvCameraBobbingSmoothSpeed;
 
-// STATIC: 0x00C24E50
 CVar* s_cvCameraYawMoveSpeed;
 
-// STATIC: 0x00C24E54
 CVar* s_cvCameraPitchMoveSpeed;
 
-// STATIC: 0x00C24E58
 CVar* s_cvCameraDistanceMoveSpeed;
 
-// STATIC: 0x00C24E5C
 float s_cameraBobFrequency;
 
-// STATIC: 0x00C24E60
 float s_cameraBobVerticalAmplitude;
 
-// STATIC: 0x00C24E64
 float s_cameraBobHorizontalAmplitude;
 
-// STATIC: 0x00C24E68
 CVar* s_cvCameraBobbing;
 
-// STATIC: 0x00C24E6C
 CVar* s_cvMouseInvertPitch;
 
-// STATIC: 0x00C24E70
 CVar* s_cvMouseInvertYaw;
 
-// STATIC: 0x00C24E74
 CVar* s_cvCameraSavedPitch;
 
-// STATIC: 0x00C24E78
 CVar* s_cvCameraSavedVehicleDistance;
 
-// STATIC: 0x00C24E7C
 CVar* s_cvCameraSavedDistance;
 
-// STATIC: 0x00AD1B54
 static const char* s_cameraViewNames[CGCamera::MAX_CAMERA_VIEWS] = { "", "A", "B", "C", "D", "E", "Com", "Barber Shop" };
 
-// STATIC: 0x00AD1B74
 static const char* s_cameraViewDataNames[NUM_CAMERA_VIEW_DATA] = { "Distance", "Pitch", "Yaw" };
 
-// STATIC: 0x00AD1B8C
 static const char* s_defaultCameraViewBlendStyle = "1";
 
-// STATIC: 0x00AD1B90
 static const char* s_defaultCameraView = "2";
 
-// STATIC: 0x00AD1B94
 static const char* s_cameraSmoothStyleNames[NUM_CAMERA_SMOOTH_STYLES] = { "Never", "Smart", "Always", "Spline", "Smarter" };
 
-// STATIC: 0x00AD1C08
 static const char* s_cameraSmoothParamNames[NUM_CAMERA_SMOOTH_PARAMS] = { "Delay", "Factor" };
 
-// STATIC: 0x00AD1C10
 static const char* s_cameraSmoothStateNames[NUM_CAMERA_SMOOTH_STATES] = { "Idle", "Stop", "Track", "Move", "Strafe", "Turn", "Fear" };
 
-// STATIC: 0x00AD1C2C
 static const char* s_defaultCameraSmoothStyle = "4";
 
-// STATIC: 0x00AD1C30
 static const char* s_cameraSmoothStateDefaults[NUM_CAMERA_SMOOTH_STYLES][NUM_CAMERA_SMOOTH_STATES][NUM_CAMERA_SMOOTH_PARAMS] = {
     {
         { "0.0", "0.0" },
@@ -4845,7 +4457,6 @@ static const char* s_cameraSmoothStateDefaults[NUM_CAMERA_SMOOTH_STYLES][NUM_CAM
     },
 };
 
-// STATIC: 0x00AD1D48
 static const char* s_cameraSmoothViewDataDefaults[NUM_CAMERA_SMOOTH_STYLES][NUM_CAMERA_VIEW_DATA][NUM_CAMERA_SMOOTH_PARAMS] = {
     {
         { "0.0", "0.0" },
@@ -4874,13 +4485,10 @@ static const char* s_cameraSmoothViewDataDefaults[NUM_CAMERA_SMOOTH_STYLES][NUM_
     },
 };
 
-// STATIC: 0x00AD1DC0
 static const char* s_cameraTerrainTiltStateNames[NUM_CAMERA_TERRAIN_TILT_STATES] = { "Fall", "Fear", "Idle", "Jump", "Move", "Strafe", "Swim", "Taxi", "Track", "Turn" };
 
-// STATIC: 0x00AD1DE8
 static const char* s_cameraTerrainTiltParamNames[NUM_CAMERA_TERRAIN_TILT_PARAMS] = { "Absorb", "Delay", "Factor" };
 
-// STATIC: 0x00AD1DF8
 static const char* s_cameraTerrainTiltStateDefaults[NUM_CAMERA_SMOOTH_STYLES][NUM_CAMERA_TERRAIN_TILT_STATES][NUM_CAMERA_TERRAIN_TILT_PARAMS] = {
     {
         { "0.0", "0.0", "-1.0" },
@@ -4944,8 +4552,6 @@ static const char* s_cameraTerrainTiltStateDefaults[NUM_CAMERA_SMOOTH_STYLES][NU
     },
 };
 
-// VERIFY: 53117c38 auto
-// OFFSET: 0x005FD630
 static bool ValidateCameraView(CVar* var, const char* oldValue, const char* newValue, void* arg) {
     STORM_ASSERT(newValue);
 
@@ -4959,8 +4565,6 @@ static bool ValidateCameraView(CVar* var, const char* oldValue, const char* newV
     return false;
 }
 
-// VERIFY: 35928b19 auto
-// OFFSET: 0x005FD680
 static bool ValidateCameraDistance(CVar* var, const char* oldValue, const char* newValue, void* arg) {
     STORM_ASSERT(newValue);
 
@@ -4974,8 +4578,6 @@ static bool ValidateCameraDistance(CVar* var, const char* oldValue, const char* 
     return false;
 }
 
-// VERIFY: c58861df auto
-// OFFSET: 0x005FD6D0
 static bool ValidateCameraPitch(CVar* var, const char* oldValue, const char* newValue, void* arg) {
     STORM_ASSERT(newValue);
 
@@ -4991,8 +4593,6 @@ static bool ValidateCameraPitch(CVar* var, const char* oldValue, const char* new
     return false;
 }
 
-// VERIFY: 72713edf auto
-// OFFSET: 0x005FD750
 static bool ValidateCameraTime(CVar* var, const char* oldValue, const char* newValue, void* arg) {
     STORM_ASSERT(newValue);
 
@@ -5006,8 +4606,6 @@ static bool ValidateCameraTime(CVar* var, const char* oldValue, const char* newV
     return false;
 }
 
-// VERIFY: 513f85d3 auto
-// OFFSET: 0x005FD7B0
 static bool ValidateCameraYaw(CVar* var, const char* oldValue, const char* newValue, void* arg) {
     STORM_ASSERT(newValue);
 
@@ -5021,8 +4619,6 @@ static bool ValidateCameraYaw(CVar* var, const char* oldValue, const char* newVa
     return false;
 }
 
-// VERIFY: a191501b auto
-// OFFSET: 0x005FD800
 static bool ValidateCameraAngularSpeed(CVar* var, const char* oldValue, const char* newValue, void* arg) {
     STORM_ASSERT(newValue);
 
@@ -5036,8 +4632,6 @@ static bool ValidateCameraAngularSpeed(CVar* var, const char* oldValue, const ch
     return false;
 }
 
-// VERIFY: 73659631 auto
-// OFFSET: 0x005FD860
 static bool ValidateCameraLinearSpeed(CVar* var, const char* oldValue, const char* newValue, void* arg) {
     STORM_ASSERT(newValue);
 
@@ -5051,8 +4645,6 @@ static bool ValidateCameraLinearSpeed(CVar* var, const char* oldValue, const cha
     return false;
 }
 
-// VERIFY: 09a53f38 auto
-// OFFSET: 0x005FD8C0
 static bool ValidateCameraSmoothStyle(CVar* var, const char* oldValue, const char* newValue, void* arg) {
     STORM_ASSERT(newValue);
 
@@ -5067,11 +4659,8 @@ static bool ValidateCameraSmoothStyle(CVar* var, const char* oldValue, const cha
     return false;
 }
 
-// STATIC: 0x00AD2054
 static bool (*s_cameraViewDataValidators[NUM_CAMERA_VIEW_DATA])(CVar*, const char*, const char*, void*) = { ValidateCameraDistance, ValidateCameraPitch, ValidateCameraYaw };
 
-// VERIFY: f67b59e2 manual
-// OFFSET: 0x005FD910
 void CameraRegisterCVars() {
     s_cvCameraSavedDistance = CVar::Register("cameraSavedDistance", nullptr, CVAR_ARCHIVE_SCOPE::CVAR_SCOPE_CHARACTER, s_cameraViewDefaults[SStrToInt(s_defaultCameraView)].m_values[CAMERA_VIEW_DATA_DISTANCE], nullptr, CATEGORY_DEFAULT, false, nullptr, false);
     s_cvCameraSavedVehicleDistance = CVar::Register("cameraSavedVehicleDistance", nullptr, CVAR_ARCHIVE_SCOPE::CVAR_SCOPE_CHARACTER, "-1.0", nullptr, CATEGORY_DEFAULT, false, nullptr, false);

@@ -65,25 +65,25 @@ enum LIQUID_PARTICLE_MOVEMENT : int32_t {
 
 class LiquidTypeRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_flags; // LIQUID_TYPE_FLAGS
-    /* 000C */ int32_t m_basicType; // ENUM LIQUID_BASIC_TYPE
-    /* 0010 */ int32_t m_soundID;
-    /* 0014 */ int32_t m_spellID;
-    /* 0018 */ float m_maxDarkenDepth;
-    /* 001C */ float m_fogDarkenIntensity;
-    /* 0020 */ float m_ambDarkenIntensity;
-    /* 0024 */ float m_dirDarkenIntensity;
-    /* 0028 */ int32_t m_lightID;
-    /* 002C */ float m_particleScale;
-    /* 0030 */ int32_t m_particleMovement; // ENUM LIQUID_PARTICLE_MOVEMENT
-    /* 0034 */ int32_t m_particleTexSlots;
-    /* 0038 */ int32_t m_materialID;
-    /* 003C */ const char* m_texture [6];
-    /* 0054 */ int32_t m_color [2];
-    /* 005C */ float m_float [18];
-    /* 00A4 */ int32_t m_int [4];
+    int32_t m_id;
+    const char* m_name;
+    int32_t m_flags; // LIQUID_TYPE_FLAGS
+    int32_t m_basicType; // ENUM LIQUID_BASIC_TYPE
+    int32_t m_soundID;
+    int32_t m_spellID;
+    float m_maxDarkenDepth;
+    float m_fogDarkenIntensity;
+    float m_ambDarkenIntensity;
+    float m_dirDarkenIntensity;
+    int32_t m_lightID;
+    float m_particleScale;
+    int32_t m_particleMovement; // ENUM LIQUID_PARTICLE_MOVEMENT
+    int32_t m_particleTexSlots;
+    int32_t m_materialID;
+    const char* m_texture [6];
+    int32_t m_color [2];
+    float m_float [18];
+    int32_t m_int [4];
 
     LiquidTypeRec();
     ~LiquidTypeRec();

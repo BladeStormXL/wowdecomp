@@ -9,11 +9,11 @@ class SFileImpl;
 
 class EmotesTextSoundRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_emotesTextID;
-    /* 0008 */ int32_t m_raceID;
-    /* 000C */ int32_t m_sexID;
-    /* 0010 */ int32_t m_soundID;
+    int32_t m_id;
+    int32_t m_emotesTextID;
+    int32_t m_raceID;
+    int32_t m_sexID;
+    int32_t m_soundID;
 
     EmotesTextSoundRec();
     ~EmotesTextSoundRec();

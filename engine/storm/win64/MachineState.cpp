@@ -20,71 +20,65 @@
 
 class CDbgHelpDll {
     public:
-    /* 0000 */ HINSTANCE hInstance;
-    /* 0004 */ uint32_t loadCount;
-    /* 0008 */ decltype(&::StackWalk) StackWalk;
-    /* 000C */ decltype(&::SymFunctionTableAccess) SymFunctionTableAccess;
-    /* 0010 */ decltype(&::SymGetLineFromAddr) SymGetLineFromAddr;
-    /* 0014 */ decltype(&::SymGetModuleBase) SymGetModuleBase;
-    /* 0018 */ decltype(&::SymGetModuleInfo) SymGetModuleInfo;
-    /* 001C */ decltype(&::SymGetOptions) SymGetOptions;
-    /* 0020 */ decltype(&::SymGetSymFromAddr) SymGetSymFromAddr;
-    /* 0024 */ decltype(&::SymInitialize) SymInitialize;
-    /* 0028 */ decltype(&::SymCleanup) SymCleanup;
-    /* 002C */ decltype(&::SymSetOptions) SymSetOptions;
-    /* 0030 */ decltype(&::SymEnumerateModules) SymEnumerateModules;
-    /* 0034 */ decltype(&::SymEnumerateSymbols) SymEnumerateSymbols;
-    /* 0038 */ decltype(&::MiniDumpWriteDump) MiniDumpWriteDump;
+    HINSTANCE hInstance;
+    uint32_t loadCount;
+    decltype(&::StackWalk) StackWalk;
+    decltype(&::SymFunctionTableAccess) SymFunctionTableAccess;
+    decltype(&::SymGetLineFromAddr) SymGetLineFromAddr;
+    decltype(&::SymGetModuleBase) SymGetModuleBase;
+    decltype(&::SymGetModuleInfo) SymGetModuleInfo;
+    decltype(&::SymGetOptions) SymGetOptions;
+    decltype(&::SymGetSymFromAddr) SymGetSymFromAddr;
+    decltype(&::SymInitialize) SymInitialize;
+    decltype(&::SymCleanup) SymCleanup;
+    decltype(&::SymSetOptions) SymSetOptions;
+    decltype(&::SymEnumerateModules) SymEnumerateModules;
+    decltype(&::SymEnumerateSymbols) SymEnumerateSymbols;
+    decltype(&::MiniDumpWriteDump) MiniDumpWriteDump;
 
     int32_t Load();
     void Unload();
 };
 
 struct LOADEDMODULE {
-    /* 0000 */ char name[256];
-    /* 0100 */ void* base;
-    /* 0104 */ uint32_t size;
+    char name[256];
+    void* base;
+    uint32_t size;
 };
 
 struct MEMDUMP {
-    /* 0000 */ void (*logLineProc)(void*, const char*, ...);
-    /* 0004 */ void* logLineProcParam;
+    void (*logLineProc)(void*, const char*, ...);
+    void* logLineProcParam;
 };
 
 struct MiniDumpParam {
-    /* 0000 */ void* logfile;
-    /* 0004 */ EXCEPTION_POINTERS* exceptionPointers;
-    /* 0008 */ uint32_t threadId;
-    /* 000C */ int32_t result;
-    /* 0010 */ uint32_t userStringCount;
-    /* 0014 */ const char** userStrings;
+    void* logfile;
+    EXCEPTION_POINTERS* exceptionPointers;
+    uint32_t threadId;
+    int32_t result;
+    uint32_t userStringCount;
+    const char** userStrings;
 };
 
 struct MODULEDEBUGINFO {
-    /* 0000 */ char pdbName[64];
-    /* 0040 */ GUID guid;
-    /* 0050 */ uint32_t age;
-    /* 0054 */ uint32_t signature;
-    /* 0058 */ uint32_t checksum;
-    /* 005C */ uint32_t timeDateStamp;
+    char pdbName[64];
+    GUID guid;
+    uint32_t age;
+    uint32_t signature;
+    uint32_t checksum;
+    uint32_t timeDateStamp;
 };
 
-// STATIC: 0x00ADEDE8
 static char s_monthNames[12][4] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
 
-// STATIC: 0x00CAC120
 int32_t g_memFullError;
 
-// STATIC: 0x00CB7484
 static CRITICAL_SECTION s_CrawlCritsect;
 
-// STATIC: 0x00CB749C
 static LONG sgRecursionLevel;
 
-// STATIC: 0x00CB74A0
 static CDbgHelpDll sgDbgHelpDll;
 
-// OFFSET: 0x0077CA70
 int32_t CDbgHelpDll::Load() {
     ++this->loadCount;
 
@@ -127,12 +121,10 @@ int32_t CDbgHelpDll::Load() {
     return 0;
 }
 
-// INLINED
 inline void CDbgHelpDll::Unload() {
     --this->loadCount;
 }
 
-// OFFSET: 0x0077CBD0
 static void sLogSeparatorLine(void (*logLineProc)(void*, const char*, ...), void* logLineProcParam, char character, int32_t longLine) {
     char line[80];
     uint32_t length = longLine ? 78 : 40;
@@ -141,7 +133,6 @@ static void sLogSeparatorLine(void (*logLineProc)(void*, const char*, ...), void
     logLineProc(logLineProcParam, "%s", line);
 }
 
-// OFFSET: 0x0077CC10
 static void sLogHeader(void (*logLineProc)(void*, const char*, ...), void* logLineProcParam, const char* headerString) {
     logLineProc(logLineProcParam, "");
     sLogSeparatorLine(logLineProc, logLineProcParam, '-', 0);
@@ -150,7 +141,6 @@ static void sLogHeader(void (*logLineProc)(void*, const char*, ...), void* logLi
     logLineProc(logLineProcParam, "");
 }
 
-// OFFSET: 0x0077CCA0
 static void sLogMemoryHexDump(void (*logLineProc)(void*, const char*, ...), void* logLineProcParam, uint8_t* address, uint32_t numBytes, int32_t alignedLines) {
     char buffer[80 + LOG_PTR_EXTRA];
     uint32_t numLines = numBytes >> 4;
@@ -198,7 +188,6 @@ static void sLogMemoryHexDump(void (*logLineProc)(void*, const char*, ...), void
     }
 }
 
-// OFFSET: 0x0077CE70
 static const char* sGetPathLeaf(const char* path) {
     const char* leaf = nullptr;
     const char* slash = strrchr(path, '/');
@@ -222,14 +211,12 @@ static const char* sGetPathLeaf(const char* path) {
     return leaf ? leaf + 1 : path;
 }
 
-// OFFSET: 0x0077CEC0
 static void sLogExeFile(void (*logLineProc)(void*, const char*, ...), void* logLineProcParam) {
     char exeFullPath[MAX_PATH];
     GetModuleFileNameA(nullptr, exeFullPath, sizeof(exeFullPath));
     logLineProc(logLineProcParam, "%-10s%s", "Exe:", exeFullPath);
 }
 
-// OFFSET: 0x0077CF00
 static void sLogDateTimeString(void (*logLineProc)(void*, const char*, ...), void* logLineProcParam, const SYSTEMTIME* time) {
     uint16_t hour = time->wHour;
     char ampm = hour < 12 ? 'A' : 'P';
@@ -243,7 +230,6 @@ static void sLogDateTimeString(void (*logLineProc)(void*, const char*, ...), voi
     logLineProc(logLineProcParam, "%-10s%3s %2d, %4d %2d:%02d:%02d.%03d %cM", "Time:", s_monthNames[time->wMonth - 1], time->wDay, time->wYear, hour, time->wMinute, time->wSecond, time->wMilliseconds, ampm);
 }
 
-// OFFSET: 0x0077CF70
 static void sLogUserName(void (*logLineProc)(void*, const char*, ...), void* logLineProcParam) {
     char userName[MAX_PATH];
     DWORD size = 257;
@@ -255,7 +241,6 @@ static void sLogUserName(void (*logLineProc)(void*, const char*, ...), void* log
     logLineProc(logLineProcParam, "%-10s%s", "User:", userName);
 }
 
-// OFFSET: 0x0077CFE0
 static void sLogComputerName(void (*logLineProc)(void*, const char*, ...), void* logLineProcParam) {
     char computerName[16];
     DWORD size = sizeof(computerName);
@@ -267,7 +252,6 @@ static void sLogComputerName(void (*logLineProc)(void*, const char*, ...), void*
     logLineProc(logLineProcParam, "%-10s%s", "Computer:", computerName);
 }
 
-// OFFSET: 0x0077D040
 static void sLogMemory(uint32_t logOptions, void (*logLineProc)(void*, const char*, ...), void* logLineProcParam, uint8_t* instructionPointer, uint8_t* stackPointer) {
     sLogHeader(logLineProc, logLineProcParam, "Memory Dump");
 
@@ -288,7 +272,6 @@ static void sLogMemory(uint32_t logOptions, void (*logLineProc)(void*, const cha
     }
 }
 
-// OFFSET: 0x0077D0F0
 static int __cdecl sModuleCompareProc(const void* elem1, const void* elem2) {
     const LOADEDMODULE* module1 = static_cast<const LOADEDMODULE*>(elem1);
     const LOADEDMODULE* module2 = static_cast<const LOADEDMODULE*>(elem2);
@@ -300,7 +283,6 @@ static int __cdecl sModuleCompareProc(const void* elem1, const void* elem2) {
     return module1->base < module2->base ? -1 : 0;
 }
 
-// OFFSET: 0x0077D120
 static const char* GetFileNameFromPath(const char* path, size_t maxchars) {
     if (!memchr(path, 0, maxchars)) {
         return "";
@@ -316,7 +298,6 @@ static const char* GetFileNameFromPath(const char* path, size_t maxchars) {
     return leaf ? leaf + 1 : path;
 }
 
-// OFFSET: 0x0077D170
 static void sReadCodeViewInfo(MODULEDEBUGINFO* info, uint32_t size, uint32_t type, const uint8_t* data) {
     if (size < 4) {
         return;
@@ -338,7 +319,6 @@ static void sReadCodeViewInfo(MODULEDEBUGINFO* info, uint32_t size, uint32_t typ
     }
 }
 
-// OFFSET: 0x0077D210
 static void sGetLogicalAddress(void* addr, char* moduleName, uint32_t moduleNameSize, uint32_t* section, uint32_t* offset) {
     lstrcpynA(moduleName, "<unknown>", moduleNameSize);
     *offset = 0;
@@ -392,7 +372,6 @@ static void sGetLogicalAddress(void* addr, char* moduleName, uint32_t moduleName
     }
 }
 
-// OFFSET: 0x0077D310
 static int32_t sDbgHelpGetStackFrameInfo(DWORD_PTR address, char* moduleName, char* symbolName, uint32_t* symbolDisplacement, char* fileName, uint32_t* lineNumber) {
     int32_t err = 0;
 
@@ -445,14 +424,12 @@ static int32_t sDbgHelpGetStackFrameInfo(DWORD_PTR address, char* moduleName, ch
     return err;
 }
 
-// INLINED
 inline void sLogVerboseMessage(uint32_t logOptions, void (*logLineProc)(void*, const char*, ...), void* logLineProcParam, const char* format, uint32_t error) {
     if (logOptions & LOG_OPTION_VERBOSE) {
         logLineProc(logLineProcParam, format, error);
     }
 }
 
-// OFFSET: 0x0077D4F0
 static void sLogDbgHelpStackFrame(uint32_t logOptions, void (*logLineProc)(void*, const char*, ...), void* logLineProcParam, const STACKFRAME* stackFrame) {
     char symbolName[256];
     char fileName[MAX_PATH];
@@ -483,7 +460,6 @@ static void sLogDbgHelpStackFrame(uint32_t logOptions, void (*logLineProc)(void*
     }
 }
 
-// OFFSET: 0x0077D630
 static BOOL sSymInitialize(HANDLE process) {
     char path[MAX_PATH];
     path[0] = 0;
@@ -498,13 +474,11 @@ static BOOL sSymInitialize(HANDLE process) {
     return sgDbgHelpDll.SymInitialize(process, path, TRUE);
 }
 
-// OFFSET: 0x0077D690
 static void STORMAPI CmdMemOutput(void* hOutput, const MEMREPORTENTRY* entry) {
     MEMDUMP* dump = static_cast<MEMDUMP*>(hOutput);
     dump->logLineProc(dump->logLineProcParam, "%5d %5d %s(%d)", entry->unk_0010, entry->unk_0014, entry->unk_0024, entry->unk_0020 >> 1);
 }
 
-// OFFSET: 0x0077D6C0
 static void sShowOutOfMemory(void (*logLineProc)(void*, const char*, ...), void* logLineProcParam) {
     if (!g_memFullError) {
         return;
@@ -517,12 +491,10 @@ static void sShowOutOfMemory(void (*logLineProc)(void*, const char*, ...), void*
     sLogSeparatorLine(logLineProc, logLineProcParam, '-', 1);
 }
 
-// INLINED: [0x0077D6CF->0x0077D6E7]
 void SMemGenerateReport(SMEMREPORTTYPE type, void (STORMAPI* callback)(void*, const MEMREPORTENTRY*), void* context) {
     StormCallService(STORM_SERVICE_GENERATEREPORT, type, callback, context);
 }
 
-// OFFSET: 0x0077D710
 static void sEnumerateThreads(DWORD* threads, uint32_t maxThreads, uint32_t* numThreads, uint32_t* totalThreads) {
     *numThreads = 0;
     *totalThreads = 0;
@@ -557,7 +529,6 @@ static void sEnumerateThreads(DWORD* threads, uint32_t maxThreads, uint32_t* num
     }
 }
 
-// OFFSET: 0x0077D7C0
 static void sLogDbgHelpStackFrames(STACKFRAME* stackFrame, HANDLE process, HANDLE thread, uint32_t logOptions, void (*logLineProc)(void*, const char*, ...), void* logLineProcParam, CONTEXT* context, uint32_t stackFramesToSkip) {
     const DWORD machineType = IMAGE_FILE_MACHINE_AMD64;
 
@@ -575,7 +546,6 @@ static void sLogDbgHelpStackFrames(STACKFRAME* stackFrame, HANDLE process, HANDL
     }
 }
 
-// OFFSET: 0x0077D860
 static void sLogDbgHelpStackTrace(uint32_t logOptions, void (*logLineProc)(void*, const char*, ...), void* logLineProcParam, DWORD_PTR registerEip, DWORD_PTR registerEbp, DWORD_PTR registerEsp, uint32_t stackFramesToSkip) {
     sLogHeader(logLineProc, logLineProcParam, "Stack Trace (Using DBGHELP.DLL)");
 
@@ -649,7 +619,6 @@ static void sLogDbgHelpStackTrace(uint32_t logOptions, void (*logLineProc)(void*
     logLineProc(logLineProcParam, "");
 }
 
-// OFFSET: 0x0077DB10
 static void sLogX86ManualStackTrace(void (*logLineProc)(void*, const char*, ...), void* logLineProcParam, DWORD_PTR registerEip, DWORD_PTR registerEbp, uint32_t stackFramesToSkip) {
     sLogHeader(logLineProc, logLineProcParam, "Stack Trace (Manual)");
     logLineProc(logLineProcParam, "%s", "Address  Frame    Logical addr  Module");
@@ -730,7 +699,6 @@ static void sLogX86ManualStackTrace(void (*logLineProc)(void*, const char*, ...)
     }
 }
 
-// OFFSET: 0x0077DD50
 static void sLogX86ContextRegisters(void (*logLineProc)(void*, const char*, ...), void* logLineProcParam, const CONTEXT* context) {
     sLogHeader(logLineProc, logLineProcParam, "x64 Registers");
     logLineProc(logLineProcParam, "RAX=%016llX  RBX=%016llX  RCX=%016llX  RDX=%016llX", context->Rax, context->Rbx, context->Rcx, context->Rdx);
@@ -742,17 +710,14 @@ static void sLogX86ContextRegisters(void (*logLineProc)(void*, const char*, ...)
     logLineProc(logLineProcParam, "");
 }
 
-// OFFSET: 0x0077DE10
 void LoadMachineStateSymbols() {
     sgDbgHelpDll.Load();
 }
 
-// OFFSET: 0x0077DE20
 void UnloadMachineStateSymbols() {
     sgDbgHelpDll.Unload();
 }
 
-// OFFSET: 0x0077DE30
 void LogComputerInfoHeader(uint32_t logOptions, void (*logLineProc)(void*, const char*, ...), void* logLineProcParam, const char* headerTitleLine, const SYSTEMTIME* time) {
     if (InterlockedIncrement(&sgRecursionLevel) == 1) {
         if (!logOptions || (logOptions & LOG_OPTION_DEFAULT)) {
@@ -800,7 +765,6 @@ void LogComputerInfoHeader(uint32_t logOptions, void (*logLineProc)(void*, const
     InterlockedDecrement(&sgRecursionLevel);
 }
 
-// OFFSET: 0x0077DF40
 static DWORD WINAPI MiniDumpThreadProc(void* param) {
     MiniDumpParam* miniDumpParam = static_cast<MiniDumpParam*>(param);
 
@@ -843,7 +807,6 @@ static DWORD WINAPI MiniDumpThreadProc(void* param) {
     return 0;
 }
 
-// OFFSET: 0x0077E040
 int32_t LogMiniDump(void* logfile, EXCEPTION_POINTERS* exceptionpointers, uint32_t count, const char** strings) {
     int32_t result = 0;
     DWORD threadId = 0;
@@ -874,7 +837,6 @@ int32_t LogMiniDump(void* logfile, EXCEPTION_POINTERS* exceptionpointers, uint32
     return result;
 }
 
-// OFFSET: 0x0077E0E0
 int32_t LogMiniDumpIsAvailable() {
     if (!sgDbgHelpDll.Load()) {
         return 0;
@@ -886,7 +848,6 @@ int32_t LogMiniDumpIsAvailable() {
     return result;
 }
 
-// OFFSET: [0x0077E110, 0x0077E190]
 template <class T>
 static void sReadDebugDirectory(const T* ntHeaders, MODULEDEBUGINFO* info, const uint8_t* base) {
     info->timeDateStamp = ntHeaders->FileHeader.TimeDateStamp;
@@ -912,7 +873,6 @@ static void sReadDebugDirectory(const T* ntHeaders, MODULEDEBUGINFO* info, const
     }
 }
 
-// OFFSET: 0x0077E230
 static __declspec(noinline) void sReadModuleDebugInfo(MODULEDEBUGINFO* info, const uint8_t* base) {
     memset(info, 0, sizeof(*info));
 
@@ -946,7 +906,6 @@ static __declspec(noinline) void sReadModuleDebugInfo(MODULEDEBUGINFO* info, con
     }
 }
 
-// OFFSET: 0x0077E2B0
 static void sLogModuleLine(void (*logLineProc)(void*, const char*, ...), void* logLineProcParam, void* base, const char* name, uint32_t size) {
     MODULEDEBUGINFO info;
 
@@ -1001,7 +960,6 @@ static __declspec(noinline) void sReadLoaderModules(LOADEDMODULE* modules, size_
     }
 }
 
-// OFFSET: 0x0077E3D0
 static void sLogLoadedModules(void (*logLineProc)(void*, const char*, ...), void* logLineProcParam) {
     LOADEDMODULE modules[256];
 
@@ -1049,7 +1007,6 @@ static void sLogLoadedModules(void (*logLineProc)(void*, const char*, ...), void
     }
 }
 
-// OFFSET: 0x0077E670
 void LogMachineState(uint32_t logOptions, void (*logLineProc)(void*, const char*, ...), void* logLineProcParam, uint32_t stackFramesToSkip, CONTEXT* context) {
     if (InterlockedIncrement(&sgRecursionLevel) == 1) {
         if (!logOptions || (logOptions & LOG_OPTION_DEFAULT)) {

@@ -11,86 +11,60 @@
 #include "engine/storm/storm.h"
 #include "engine/storm/SLock.h"
 
-// STATIC: 0x00B1D3F4
 const char* OsNet::OSNETERR_INTERNAL = "Internal error";
 
-// STATIC: 0x00B1D3F8
 const char* OsNet::OSNETERR_WSASTARTUPFAILED = "WSAStartup failed";
 
-// STATIC: 0x00B1D3FC
 const char* OsNet::OSNETERR_WSASTARTUPVERSION = "WSAStartup wrong version";
 
-// STATIC: 0x00B1D400
 const char* OsNet::OSNETERR_SENDFAILED = "Send failed";
 
-// STATIC: 0x00B1D404
 const char* OsNet::OSNETERR_CREATETHREADFAILED = "CreateThread failed";
 
-// STATIC: 0x00B1D408
 const char* OsNet::OSNETERR_CREATEEVENTFAILED = "CreateEvent failed";
 
-// STATIC: 0x00B1D40C
 const char* OsNet::OSNETERR_BINDFAILED = "Bind failed";
 
-// STATIC: 0x00B1D410
 const char* OsNet::OSNETERR_LISTENFAILED = "Listen failed";
 
-// STATIC: 0x00B1D414
 const char* OsNet::OSNETERR_SOCKETFAILED = "Socket failed";
 
-// STATIC: 0x00B1D418
 const char* OsNet::OSNETERR_SELECTFAILED = "Select failed";
 
-// STATIC: 0x00B1D41C
 const char* OsNet::OSNETERR_ACCEPTFAILED = "Accept failed";
 
-// STATIC: 0x00B1D420
 const char* OsNet::OSNETERR_PORTFAILED = "CreateIoCompletionPort failed";
 
-// STATIC: 0x00B1D424
 const char* OsNet::OSNETERR_OVERLAPTYPE = "Unknown overlap type";
 
-// STATIC: 0x00B1D428
 const char* OsNet::OSNETERR_LISTENCLOSED = "Listen closed";
 
-// STATIC: 0x00B1D42C
 const char* OsNet::OSNETERR_ACCEPTEXFAILED = "AcceptEx failed";
 
-// STATIC: 0x00D4166C
 float OsNet::TCPNET::s_qpctoms;
 
-// STATIC: 0x00D41670
 int32_t OsNet::TCPNET::s_qpcexists;
 
-// STATIC: 0x00D41674
 HSLOG OsNet::TCPNET::s_log;
 
-// STATIC: 0x00D41678
 OsNet::WSARECVPROC OsNet::TCPNET::s_WSARecv;
 
-// STATIC: 0x00D4167C
 OsNet::WSASENDPROC OsNet::TCPNET::s_WSASend;
 
-// STATIC: 0x00D41680
 LPFN_GETACCEPTEXSOCKADDRS OsNet::TCPNET::s_GetAcceptExSockaddrs;
 
-// STATIC: 0x00D41684
 LPFN_ACCEPTEX OsNet::TCPNET::s_AcceptEx;
 
-// STATIC: 0x00D41828
 int32_t OsNet::TCPNET::s_pumpShutdown;
 
-// STATIC: 0x00D41830
 OsNet::TCPNET* OsNet::TCPNET::s_pnet;
 
-// INLINED
 OsNet::OUTPUT::OUTPUT() {
     memset(&this->m_overlap.m_overlapped, 0, sizeof(this->m_overlap.m_overlapped));
     this->m_overlap.m_type = OVERLAPTYPE_WRITE;
     this->m_completionEvent = nullptr;
 }
 
-// INLINED
 OsNet::OUTPUT::~OUTPUT() {
     if (this->m_dataBytes && this->m_data) {
         SMemFree(this->m_data, __FILE__, __LINE__, 0);
@@ -101,11 +75,9 @@ OsNet::OUTPUT::~OUTPUT() {
     }
 }
 
-// INLINED
 OsNet::NETCONNFULL::NETCONNFULL(TCPNET* net, SOCKET sock, NETEVENTPROC eventProc, void* user, const NETCONNADDR* connAddr) : NETCONN(net, sock, eventProc, user, connAddr) {
 }
 
-// INLINED
 void OsNet::NETCONN::GetEventProcAndUser(NETEVENTPROC& eventProc, void*& user) {
     int32_t lock = this->m_eventProcUserLock;
     int32_t prev;
@@ -121,7 +93,6 @@ void OsNet::NETCONN::GetEventProcAndUser(NETEVENTPROC& eventProc, void*& user) {
     } while (prev != lock);
 }
 
-// INLINED
 int32_t OsNet::NETCONN::NoteConnect() {
     NETEVENTPROC eventProc;
     void* user;
@@ -135,7 +106,6 @@ int32_t OsNet::NETCONN::NoteConnect() {
     return eventProc(reinterpret_cast<HNETCONN>(this), &this->m_connAddr, NETNOTE_CONNECT, user, nullptr, 0, &bytesProcessed);
 }
 
-// INLINED
 int32_t OsNet::NETCONN::NoteData(void* data, uint32_t bytes, uint32_t* bytesProcessed, const NETCONNADDR* connAddr) {
     NETEVENTPROC eventProc;
     void* user;
@@ -148,7 +118,6 @@ int32_t OsNet::NETCONN::NoteData(void* data, uint32_t bytes, uint32_t* bytesProc
     return eventProc(reinterpret_cast<HNETCONN>(this), connAddr ? connAddr : &this->m_connAddr, NETNOTE_DATA, user, data, bytes, bytesProcessed);
 }
 
-// INLINED
 int32_t OsNet::NETCONN::NoteDisconnect() {
     NETEVENTPROC eventProc;
     void* user;
@@ -162,7 +131,6 @@ int32_t OsNet::NETCONN::NoteDisconnect() {
     return eventProc(reinterpret_cast<HNETCONN>(this), &this->m_connAddr, NETNOTE_DISCONNECT, user, nullptr, 0, &bytesProcessed);
 }
 
-// INLINED
 void OsNet::NETCONN::DecRef() {
     if (!InterlockedDecrement(&this->m_refCount.m_value)) {
         delete this;
@@ -184,17 +152,14 @@ void OsNet::NETCONN::CompleteRead(NETOVERLAP* overlap, uint32_t bytes) {
 void OsNet::SLTCPCONN::StartRead() {
 }
 
-// OFFSET: 0x0086D700
 BOOL OsNet::NETSELSOCK::IsClosed() {
     return this->m_sock == INVALID_SOCKET;
 }
 
-// OFFSET: 0x0086D710
 void OsNet::NETSELECTSETS::AddToSet(NETSELSOCK* selsock, SELECTSET selectSet) {
     FD_SET(selsock->m_sock, &this->m_sets[selectSet]);
 }
 
-// OFFSET: 0x0086D770
 void OsNet::TCPNET::LogWrite(const char* format, ...) {
     char line[1024];
 
@@ -214,7 +179,6 @@ void OsNet::TCPNET::LogWrite(const char* format, ...) {
     }
 }
 
-// OFFSET: 0x0086D800
 void OsNet::TCPCONN::CompleteRead(NETOVERLAP* poverlap, uint32_t bytes) {
     if (!bytes) {
         return;
@@ -249,7 +213,6 @@ void OsNet::TCPCONN::CompleteRead(NETOVERLAP* poverlap, uint32_t bytes) {
     this->StartRead();
 }
 
-// OFFSET: 0x0086D8C0
 void OsNet::TCPCONN::CloseAndUnlock() {
     if (this->m_sock != INVALID_SOCKET) {
         closesocket(this->m_sock);
@@ -259,13 +222,11 @@ void OsNet::TCPCONN::CloseAndUnlock() {
     this->m_lock.Leave();
 }
 
-// OFFSET: 0x0086D8F0
 void OsNet::TCPCONN::SetNagle(BOOL enable) {
     BOOL noDelay = !enable;
     setsockopt(this->m_sock, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&noDelay), sizeof(noDelay));
 }
 
-// OFFSET: 0x0086D920
 int32_t OsNet::TCPCONN::SetWindow(uint32_t size) {
     if (setsockopt(this->m_sock, SOL_SOCKET, SO_SNDBUF, reinterpret_cast<const char*>(&size), sizeof(size))) {
         return 0;
@@ -274,17 +235,14 @@ int32_t OsNet::TCPCONN::SetWindow(uint32_t size) {
     return setsockopt(this->m_sock, SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char*>(&size), sizeof(size)) == 0;
 }
 
-// OFFSET: 0x0086D980
 void OsNet::TCPCONN::SetRecvTimeout(uint32_t timeout) {
     setsockopt(this->m_sock, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
 }
 
-// OFFSET: 0x0086D9B0
 void OsNet::IOTCPCONN::IncIo() {
     InterlockedIncrement(&this->m_ioCount.m_value);
 }
 
-// OFFSET: 0x0086D9C0
 void OsNet::IOTCPCONN::StartWriteAndLeaveLock(OUTPUT* output) {
     output->m_state = OUTPUTSTATE_WRITING;
     this->IncIo();
@@ -307,7 +265,6 @@ void OsNet::IOTCPCONN::StartWriteAndLeaveLock(OUTPUT* output) {
     this->DecIo();
 }
 
-// OFFSET: 0x0086DA80
 void OsNet::IOTCPCONN::StartRead() {
     this->IncIo();
 
@@ -334,22 +291,18 @@ void OsNet::IOTCPCONN::StartRead() {
     this->DecIo();
 }
 
-// OFFSET: 0x0086DB40
 void OsNet::IOTCPCONN::AddToSelectSets(NETSELECTSETS* selectSets) {
     OsNet::TCPNET::LogWrite("%s 11", OsNet::OSNETERR_INTERNAL);
 }
 
-// OFFSET: 0x0086DB60
 void OsNet::IOTCPCONN::Selected(TCPNET* pnet, SELECTSET selectSet) {
     OsNet::TCPNET::LogWrite("%s 12", OsNet::OSNETERR_INTERNAL);
 }
 
-// OFFSET: 0x0086DB80
 void OsNet::SLTCPCONN::StartWriteAndLeaveLock(OUTPUT* poutput) {
     this->m_lock.Leave();
 }
 
-// OFFSET: 0x0086DB90
 void OsNet::SLTCPCONN::ContinueRead() {
     uint32_t bytes = sizeof(this->m_data) - this->m_bytes;
 
@@ -370,7 +323,6 @@ void OsNet::SLTCPCONN::ContinueRead() {
     }
 }
 
-// OFFSET: 0x0086DBF0
 void OsNetAddrMake(uint32_t address, uint16_t port, NETADDR* netAddr) {
     sockaddr_in* in = reinterpret_cast<sockaddr_in*>(netAddr);
     in->sin_family = AF_INET;
@@ -380,7 +332,6 @@ void OsNetAddrMake(uint32_t address, uint16_t port, NETADDR* netAddr) {
     *reinterpret_cast<uint32_t*>(&in->sin_zero[4]) = 0;
 }
 
-// OFFSET: 0x0086DC20
 uint32_t OsNetAddrGetAddress(const NETADDR* addr, uint16_t* port) {
     const sockaddr_in* in = reinterpret_cast<const sockaddr_in*>(addr);
 
@@ -391,14 +342,12 @@ uint32_t OsNetAddrGetAddress(const NETADDR* addr, uint16_t* port) {
     return in->sin_addr.s_addr;
 }
 
-// OFFSET: 0x0086DC50
 const char* OsNetAddrToStr(const NETADDR* addr, char* buffer, uint32_t length) {
     const sockaddr_in* in = reinterpret_cast<const sockaddr_in*>(addr);
     SStrPrintf(buffer, length, "%s:%u", inet_ntoa(in->sin_addr), ntohs(in->sin_port));
     return buffer;
 }
 
-// OFFSET: 0x0086DC90
 void OsNet::TCPACCEPT::Init() {
     this->m_lock.Enter();
 
@@ -428,7 +377,6 @@ void OsNet::TCPACCEPT::Init() {
     this->m_lock.Leave();
 }
 
-// OFFSET: 0x0086DD60
 SOCKET OsNet::TCPACCEPT::Complete(NETCONNADDR* connAddr, int32_t makeSock) {
     this->m_lock.Enter();
 
@@ -462,13 +410,11 @@ SOCKET OsNet::TCPACCEPT::Complete(NETCONNADDR* connAddr, int32_t makeSock) {
     return sock;
 }
 
-// OFFSET: 0x0086DE50
 void OsNet::NETCONN::Close() {
     this->m_lock.Enter();
     this->CloseAndUnlock();
 }
 
-// OFFSET: 0x0086DE70
 OS_SEND OsNet::TCPCONN::SendSync(const void* data, uint32_t bytes, uint32_t* bytesSent, uint32_t timeout) {
     *bytesSent = 0;
     this->m_lock.Enter();
@@ -490,10 +436,10 @@ OS_SEND OsNet::TCPCONN::SendSync(const void* data, uint32_t bytes, uint32_t* byt
         if (event.Wait(remaining)) {
             this->m_lock.Enter();
             OUTPUT* output = this->m_outputList.Tail();
-            STORM_ASSERT(output == 0 || output == poutput); // 3.0: "output == 0 || output == poutput"
+            STORM_ASSERT(output == 0 || output == poutput);
 
             if (output) {
-                STORM_ASSERT(output->m_completionEvent == &event); // 3.0: "output->m_completionEvent == &event"
+                STORM_ASSERT(output->m_completionEvent == &event);
                 output->m_completionEvent = nullptr;
             }
 
@@ -549,7 +495,7 @@ OS_SEND OsNet::TCPCONN::SendSync(const void* data, uint32_t bytes, uint32_t* byt
                 return OS_SEND_TIMEOUT;
             }
 
-            STORM_ASSERT(!this->m_outputList.Tail()); // 3.0: "!m_outputList.Tail()"
+            STORM_ASSERT(!this->m_outputList.Tail());
             continue;
         }
 
@@ -565,7 +511,6 @@ OS_SEND OsNet::TCPCONN::SendSync(const void* data, uint32_t bytes, uint32_t* byt
     }
 }
 
-// OFFSET: 0x0086E0C0
 void OsNet::SLTCPCONN::ContinueWrite() {
     this->m_lock.Enter();
 
@@ -607,7 +552,6 @@ void OsNet::SLTCPCONN::ContinueWrite() {
     this->m_lock.Leave();
 }
 
-// OFFSET: 0x0086E1C0
 void OsNet::SLTCPCONN::Selected(TCPNET* pnet, SELECTSET selectSet) {
     if (selectSet == SELECTSET_R) {
         this->ContinueRead();
@@ -618,11 +562,9 @@ void OsNet::SLTCPCONN::Selected(TCPNET* pnet, SELECTSET selectSet) {
     }
 }
 
-// OFFSET: [0x0086E260, 0x0086E2B0]
 OsNet::NETCONN::~NETCONN() {
 }
 
-// OFFSET: 0x0086E2E0
 OsNet::NETCONN::NETCONN(TCPNET* net, SOCKET sock, NETEVENTPROC eventProc, void* user, const NETCONNADDR* connAddr) {
     this->m_sock = sock;
     this->m_listSlot = 0;
@@ -636,7 +578,6 @@ OsNet::NETCONN::NETCONN(TCPNET* net, SOCKET sock, NETEVENTPROC eventProc, void* 
     memcpy(&this->m_connAddr, connAddr, sizeof(this->m_connAddr));
 }
 
-// OFFSET: 0x0086E350
 template <class T, int LINKOFFSET, int SLOTS>
 uint8_t OsNet::TSSlottedListEx<T, LINKOFFSET, SLOTS>::LinkNode(T* ptr) {
     InterlockedIncrement(&this->m_linkSlot.m_value);
@@ -651,10 +592,9 @@ uint8_t OsNet::TSSlottedListEx<T, LINKOFFSET, SLOTS>::LinkNode(T* ptr) {
     return slot;
 }
 
-// OFFSET: 0x0086E3B0
 template <class T, int LINKOFFSET, int SLOTS>
 void OsNet::TSSlottedListEx<T, LINKOFFSET, SLOTS>::UnlinkNode(T* ptr, uint8_t slot) {
-    STORM_ASSERT((LONG)slot >= 0 && (LONG)slot < SLOTS); // 3.0: "(LONG)slot >= 0 && (LONG)slot < SLOTS"
+    STORM_ASSERT((LONG)slot >= 0 && (LONG)slot < SLOTS);
     this->m_locks[slot].Enter();
     this->m_lists[slot].UnlinkNode(ptr);
     this->m_locks[slot].Leave();
@@ -662,7 +602,6 @@ void OsNet::TSSlottedListEx<T, LINKOFFSET, SLOTS>::UnlinkNode(T* ptr, uint8_t sl
     InterlockedDecrement(&this->m_count.m_value);
 }
 
-// OFFSET: 0x0086E440
 void OsNet::TCPNET::LinkConn(NETCONN* conn, CONNLIST tolist) {
     conn->m_lock.Enter();
 
@@ -682,7 +621,6 @@ void OsNet::TCPNET::LinkConn(NETCONN* conn, CONNLIST tolist) {
     conn->m_lock.Leave();
 }
 
-// OFFSET: 0x0086E4B0
 void OsNet::NETCONN::Disconnect(BOOL notify) {
     this->Close();
     this->m_net->LinkConn(this, CONNLISTS);
@@ -694,7 +632,6 @@ void OsNet::NETCONN::Disconnect(BOOL notify) {
     this->DecRef();
 }
 
-// OFFSET: 0x0086E550
 OsNet::TCPCONN::TCPCONN(TCPNET* net, SOCKET sock, NETEVENTPROC eventProc, void* user, const NETCONNADDR* connAddr) : NETCONNFULL(net, sock, eventProc, user, connAddr) {
     this->m_bytes = 0;
 
@@ -705,7 +642,6 @@ OsNet::TCPCONN::TCPCONN(TCPNET* net, SOCKET sock, NETEVENTPROC eventProc, void* 
     ioctlsocket(this->m_sock, FIONBIO, &nonBlocking);
 }
 
-// OFFSET: 0x0086E5D0
 OsNet::OUTPUT* OsNet::TCPCONN::LockedEnqueue(const void* data, uint32_t bytes) {
     uint32_t time = GetTickCount();
     OUTPUT* head = this->m_outputList.Head();
@@ -745,7 +681,6 @@ OsNet::OUTPUT* OsNet::TCPCONN::LockedEnqueue(const void* data, uint32_t bytes) {
     return output;
 }
 
-// OFFSET: 0x0086E720
 void OsNet::TCPCONN::Send(const void* data, uint32_t bytes) {
     this->m_lock.Enter();
 
@@ -793,7 +728,6 @@ void OsNet::TCPCONN::Send(const void* data, uint32_t bytes) {
     this->m_lock.Leave();
 }
 
-// OFFSET: 0x0086E810
 void OsNet::IOTCPCONN::DecIo() {
     this->m_lock.Enter();
 
@@ -806,13 +740,11 @@ void OsNet::IOTCPCONN::DecIo() {
     this->Disconnect(1);
 }
 
-// OFFSET: [0x0086EA40, 0x0086EEA0]
 OsNet::TCPCONN::~TCPCONN() {
     this->m_outputList.Clear();
     this->m_net->LinkConn(this, CONNLISTS);
 }
 
-// OFFSET: 0x0086EAF0
 void OsNet::TCPCONN::CompleteWrite(NETOVERLAP* poverlap, uint32_t bytes) {
     this->m_lock.Enter();
 
@@ -832,7 +764,6 @@ void OsNet::TCPCONN::CompleteWrite(NETOVERLAP* poverlap, uint32_t bytes) {
     this->m_lock.Leave();
 }
 
-// OFFSET: 0x0086EBD0
 OsNet::IOTCPCONN::IOTCPCONN(TCPNET* net, HANDLE port, SOCKET sock, NETEVENTPROC eventProc, void* user, const NETCONNADDR* connAddr, const void* data, uint32_t bytes) : TCPCONN(net, sock, eventProc, user, connAddr) {
     this->m_ioCount.m_value = 1;
 
@@ -854,7 +785,6 @@ OsNet::IOTCPCONN::IOTCPCONN(TCPNET* net, HANDLE port, SOCKET sock, NETEVENTPROC 
     this->DecIo();
 }
 
-// OFFSET: 0x0086ED30
 OsNet::SLTCPCONN::SLTCPCONN(TCPNET* net, SOCKET sock, NETEVENTPROC eventProc, void* user, const NETCONNADDR* connAddr, const void* data, uint32_t bytes) : TCPCONN(net, sock, eventProc, user, connAddr) {
     if (data && bytes) {
         this->Send(data, bytes);
@@ -867,7 +797,6 @@ OsNet::SLTCPCONN::SLTCPCONN(TCPNET* net, SOCKET sock, NETEVENTPROC eventProc, vo
     }
 }
 
-// OFFSET: 0x0086EE00
 void OsNet::TCPNET::TcpMakeConn(SOCKET sock, NETEVENTPROC eventProc, void* user, const NETCONNADDR* connAddr, const void* data, uint32_t bytes) {
     if (this->m_port) {
         new (SMemAlloc(sizeof(IOTCPCONN), __FILE__, __LINE__, 0)) IOTCPCONN(this, this->m_port, sock, eventProc, user, connAddr, data, bytes);
@@ -876,7 +805,6 @@ void OsNet::TCPNET::TcpMakeConn(SOCKET sock, NETEVENTPROC eventProc, void* user,
     }
 }
 
-// INLINED
 void OsNet::TCPNET::CompleteAcceptEx(TCPACCEPT* accept, int32_t makeConn) {
     NETCONNADDR connAddr;
     SOCKET sock = accept->Complete(&connAddr, makeConn);
@@ -886,7 +814,6 @@ void OsNet::TCPNET::CompleteAcceptEx(TCPACCEPT* accept, int32_t makeConn) {
     }
 }
 
-// OFFSET: 0x0086EFE0
 void OsNet::TCPNET::IoPump(uint32_t timeout) {
     uint32_t elapsed = 0;
     LARGE_INTEGER startTime;
@@ -960,7 +887,6 @@ void OsNet::TCPNET::IoPump(uint32_t timeout) {
     }
 }
 
-// INLINED
 void OsNet::TCPNET::Pump(uint32_t timeout) {
     if (this->m_pumpThreads.Count()) {
         Sleep(timeout);
@@ -972,7 +898,6 @@ void OsNet::TCPNET::Pump(uint32_t timeout) {
     }
 }
 
-// OFFSET: 0x0086F1C0
 void OsNetPump(uint32_t timeout) {
     if (OsNet::TCPNET::s_pnet) {
         OsNet::TCPNET::s_pnet->Pump(timeout);
@@ -981,7 +906,6 @@ void OsNetPump(uint32_t timeout) {
     }
 }
 
-// OFFSET: 0x0086F550
 void OsNet::SLTCPCONN::AddToSelectSets(NETSELECTSETS* selectSets) {
     NETSELSOCKPTR* selsockptr = selectSets->m_selsockTable.New(static_cast<uint32_t>(this->m_sock), HASHKEY_NONE(), 0, 0);
     selsockptr->ptr = this;

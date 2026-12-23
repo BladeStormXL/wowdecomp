@@ -7,14 +7,10 @@ FactionTemplateRec::FactionTemplateRec() {
 FactionTemplateRec::~FactionTemplateRec() {
 }
 
-// VERIFY: 82e76986 auto
-// OFFSET: 0x008AF800
 const char* FactionTemplateRec::GetFilename() {
     return "DBFilesClient\\FactionTemplate.dbc";
 }
 
-// VERIFY: 3723d25f manual
-// OFFSET: 0x008AF810
 bool FactionTemplateRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_ID)
         | !SFileReadTyped(file, &this->m_faction)

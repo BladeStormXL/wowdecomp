@@ -7,8 +7,6 @@ GroundEffectTextureRec::GroundEffectTextureRec() {
 GroundEffectTextureRec::~GroundEffectTextureRec() {
 }
 
-// VERIFY: dbf854a7 auto
-// OFFSET: 0x008AFEC0
 const char* GroundEffectTextureRec::GetFilename() {
     return "DBFilesClient\\GroundEffectTexture.dbc";
 }

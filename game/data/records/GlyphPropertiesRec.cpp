@@ -7,8 +7,6 @@ GlyphPropertiesRec::GlyphPropertiesRec() {
 GlyphPropertiesRec::~GlyphPropertiesRec() {
 }
 
-// VERIFY: 5aa8bb62 auto
-// OFFSET: 0x008AFDF0
 const char* GlyphPropertiesRec::GetFilename() {
     return "DBFilesClient\\GlyphProperties.dbc";
 }

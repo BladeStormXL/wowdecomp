@@ -9,8 +9,8 @@ class SFileImpl;
 
 class gtOCTRegenHPRec {
     public:
-    /* 0000 */ float m_data;
-    /* 0004 */ int32_t m_generatedID;
+    float m_data;
+    int32_t m_generatedID;
 
     gtOCTRegenHPRec();
     ~gtOCTRegenHPRec();

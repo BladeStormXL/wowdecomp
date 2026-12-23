@@ -6,8 +6,8 @@
 #include "game/data/Types.h"
 
 struct TEXTEMOTELOOKUP {
-    /* 0000 */ int32_t m_soundIds[NUM_RACES + 1][2];
-    /* 00B0 */ int32_t m_emotesTextId;
+    int32_t m_soundIds[NUM_RACES + 1][2];
+    int32_t m_emotesTextId;
 
     TEXTEMOTELOOKUP();
 };

@@ -27,11 +27,11 @@ class CGDressUpModelFrame : public CGCharacterModelBase {
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0380 */ CCharacterComponent* m_component;
-    /* 0384 */ CGUnitVirtualItem m_mainHand;
-    /* 038C */ CGUnitVirtualItem m_offHand;
-    /* 0394 */ uint8_t m_isNativeDisplay;
-    /* 0395 */ uint8_t unused_0395 [3];
+    CCharacterComponent* m_component;
+    CGUnitVirtualItem m_mainHand;
+    CGUnitVirtualItem m_offHand;
+    uint8_t m_isNativeDisplay;
+    uint8_t unused_0395 [3];
 
     ~CGDressUpModelFrame() override;
     int32_t GetScriptMetaTable() override;

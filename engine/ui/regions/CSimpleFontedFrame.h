@@ -14,7 +14,7 @@ class CSimpleFontedFrame {
 
 class CSimpleFontedFrameFont : public CSimpleFont {
     public:
-    /* 006C */ CSimpleFontedFrame* m_frame;
+    CSimpleFontedFrame* m_frame;
 
     virtual void UpdateObjects();
 

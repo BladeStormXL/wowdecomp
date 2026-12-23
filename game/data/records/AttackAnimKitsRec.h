@@ -9,11 +9,11 @@ class SFileImpl;
 
 class AttackAnimKitsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_ItemSubclassID;
-    /* 0008 */ int32_t m_AnimTypeID;
-    /* 000C */ int32_t m_AnimFrequency;
-    /* 0010 */ int32_t m_WhichHand;
+    int32_t m_ID;
+    int32_t m_ItemSubclassID;
+    int32_t m_AnimTypeID;
+    int32_t m_AnimFrequency;
+    int32_t m_WhichHand;
 
     AttackAnimKitsRec();
     ~AttackAnimKitsRec();

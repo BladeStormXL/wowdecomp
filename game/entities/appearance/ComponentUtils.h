@@ -7,7 +7,7 @@
 #include "game/data/records/CharSectionsRec.h"
 
 struct st_race {
-    /* 0000 */ CharVariationList sections [NUM_COMPONENT_VARIATIONS];
+    CharVariationList sections [NUM_COMPONENT_VARIATIONS];
 };
 
 int32_t BuildComponentArray(uint32_t count, st_race** lookup);

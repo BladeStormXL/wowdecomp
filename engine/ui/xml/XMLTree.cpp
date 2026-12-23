@@ -7,24 +7,17 @@
 #include "engine/memory/CDataAllocator.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00D3F710
 static XML_Parser s_parser;
 
-// STATIC: 0x00D3F714
 static XMLNode* s_freeNodes;
 
-// STATIC: 0x00D3F718
 CDataAllocator XMLNode::s_XMLNodeHeap(sizeof(XMLNode), 1170);
 
-// VERIFY: 5d4cbc21 auto
-// OFFSET: 0x008145B0
 static void end_element(void* userData, const char* name) {
     XMLTree* tree = static_cast<XMLTree*>(userData);
     tree->m_current = tree->m_current->m_parent;
 }
 
-// VERIFY: 74b0d33e manual
-// OFFSET: 0x008145D0
 static void handle_body(void* userData, const char* s, int len) {
     XMLNode* node = static_cast<XMLTree*>(userData)->m_current;
 
@@ -56,8 +49,6 @@ static void handle_body(void* userData, const char* s, int len) {
     node->m_body[node->m_bodyLen] = '\0';
 }
 
-// VERIFY: 39eb725a auto
-// OFFSET: 0x00814650
 void XMLNode::Detach() {
     if (!this->m_parent) {
         return;
@@ -79,8 +70,6 @@ void XMLNode::Detach() {
     this->m_parent = nullptr;
 }
 
-// VERIFY: 5934cd10 auto
-// OFFSET: 0x008146A0
 void XMLNode::Init(XMLNode* parent, const char* name) {
     this->m_parent = parent;
     this->m_child = nullptr;
@@ -99,8 +88,6 @@ void XMLNode::Init(XMLNode* parent, const char* name) {
     }
 }
 
-// VERIFY: 626eada9 auto
-// OFFSET: 0x008146F0
 XMLNode* XMLNode::GetChildByName(const char* name) {
     for (XMLNode* child = this->m_child; child; child = child->m_next) {
         if (!SStrCmpI(child->m_name.m_str, name, STORM_MAX_STR)) {
@@ -111,8 +98,6 @@ XMLNode* XMLNode::GetChildByName(const char* name) {
     return nullptr;
 }
 
-// VERIFY: 106137c0 manual
-// OFFSET: 0x00814730
 const char* XMLNode::GetAttributeByName(const char* name) {
     uint32_t count = this->m_attributes.Count();
 
@@ -125,8 +110,6 @@ const char* XMLNode::GetAttributeByName(const char* name) {
     return nullptr;
 }
 
-// VERIFY: dac86679 manual
-// OFFSET: 0x008147A0
 void XMLTree_Cleanup() {
     if (s_parser) {
         XML_ParserFree(s_parser);
@@ -141,8 +124,6 @@ void XMLTree_Cleanup() {
     }
 }
 
-// VERIFY: e6755991 manual
-// OFFSET: 0x00814960
 XMLNode::~XMLNode() {
     if (this->m_userData) {
         delete this->m_userData;
@@ -161,27 +142,21 @@ XMLNode::~XMLNode() {
     }
 }
 
-// INLINED
 void* XMLNode::operator new(size_t bytes) noexcept {
     STORM_ASSERT(bytes <= XMLNode::s_XMLNodeHeap.BytesPerData());
     return XMLNode::s_XMLNodeHeap.GetData(0, typeid(XMLNode).name(), SLOG_OBJECT);
 }
 
-// INLINED
 void XMLNode::operator delete(void* ptr) {
     if (ptr) {
         XMLNode::s_XMLNodeHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// VERIFY: c8b1abf3 manual
-// OFFSET: 0x00814AD0
 XMLNode::XMLNode(XMLNode* parent, const char* string) {
     this->Init(parent, string);
 }
 
-// VERIFY: ee81cbfc manual
-// OFFSET: 0x00814B50
 static void begin_element(void* userData, const char* name, const char** atts) {
     XMLTree* tree = static_cast<XMLTree*>(userData);
     XMLNode* node = s_freeNodes;
@@ -227,8 +202,6 @@ static void begin_element(void* userData, const char* name, const char** atts) {
     }
 }
 
-// VERIFY: 8b011be3 manual
-// OFFSET: 0x00814C40
 void XMLNode::SetAttribute(const char* name, const char* value) {
     uint32_t count = this->m_attributes.Count();
 
@@ -244,8 +217,6 @@ void XMLNode::SetAttribute(const char* name, const char* value) {
     this->m_attributes[count].m_value.Copy(value);
 }
 
-// VERIFY: ec65dbaa manual
-// OFFSET: 0x00814CE0
 void XMLNode::Recycle() {
     if (this->m_userData) {
         this->m_userData->Release();
@@ -272,8 +243,6 @@ void XMLNode::Recycle() {
     s_freeNodes = this;
 }
 
-// VERIFY: 6710e971 manual
-// OFFSET: 0x00814D60
 void XMLTree_Free(XMLTree* tree) {
     if (tree->m_root) {
         tree->m_root->Recycle();
@@ -282,8 +251,6 @@ void XMLTree_Free(XMLTree* tree) {
     SMemFree(tree, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: 5504e9d7 manual
-// OFFSET: 0x00814D90
 XMLTree* XMLTree_Load(const char* data, uint32_t size) {
     XMLTree* tree = static_cast<XMLTree*>(SMemAlloc(sizeof(XMLTree), __FILE__, __LINE__, SMEM_FLAG_ZEROMEMORY));
 
@@ -306,18 +273,12 @@ XMLTree* XMLTree_Load(const char* data, uint32_t size) {
     return nullptr;
 }
 
-// VERIFY: 072e861b auto
-// OFFSET: 0x008BE770
 XMLNode* XMLTree_GetRoot(XMLTree* tree) {
     return tree->m_root;
 }
 
-// VERIFY: d2051799 manual
-// OFFSET: 0x009C1820
 XMLNodeData::~XMLNodeData() {
 }
 
-// VERIFY: 7981ca12 manual
-// OFFSET: 0x005EEB70
 void XMLNodeData::Release() {
 }

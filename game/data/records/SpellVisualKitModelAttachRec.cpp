@@ -7,8 +7,6 @@ SpellVisualKitModelAttachRec::SpellVisualKitModelAttachRec() {
 SpellVisualKitModelAttachRec::~SpellVisualKitModelAttachRec() {
 }
 
-// VERIFY: 57269c2f auto
-// OFFSET: 0x008B93D0
 const char* SpellVisualKitModelAttachRec::GetFilename() {
     return "DBFilesClient\\SpellVisualKitModelAttach.dbc";
 }

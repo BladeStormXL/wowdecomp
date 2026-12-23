@@ -46,14 +46,14 @@ class AnimationDataRec {
         // ANIM_FLAG_UNKNOWN_6 = 0x40, // all emotes use this flag.
     };
 
-    /* 0000 */ int32_t m_id; // Global ANIMATION_ID.
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_weaponflags;
-    /* 000C */ int32_t m_bodyflags;
-    /* 0010 */ int32_t m_flags; // FallbackFlags
-    /* 0014 */ int32_t m_fallback; // Global ANIMATION_ID.
-    /* 0018 */ int32_t m_behaviorID; // Base ANIMATION_ID shared by behavior tiers.
-    /* 001C */ int32_t m_behaviorTier;
+    int32_t m_id; // Global ANIMATION_ID.
+    const char* m_name;
+    int32_t m_weaponflags;
+    int32_t m_bodyflags;
+    int32_t m_flags; // FallbackFlags
+    int32_t m_fallback; // Global ANIMATION_ID.
+    int32_t m_behaviorID; // Base ANIMATION_ID shared by behavior tiers.
+    int32_t m_behaviorTier;
 
     AnimationDataRec();
     ~AnimationDataRec();

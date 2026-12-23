@@ -7,10 +7,10 @@ namespace Blizzard {
 namespace Version {
 
 struct FileVersion {
-    /* 0000 */ uint32_t m_major;
-    /* 0004 */ uint32_t m_minor;
-    /* 0008 */ uint32_t m_build;
-    /* 000C */ uint32_t m_revision;
+    uint32_t m_major;
+    uint32_t m_minor;
+    uint32_t m_build;
+    uint32_t m_revision;
 };
 
 bool GetFileVersion(const char* path, FileVersion& version);

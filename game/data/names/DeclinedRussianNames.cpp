@@ -6,21 +6,20 @@
 #include "game/entities/units/Types.h"
 
 struct RussianNameInfo {
-    /* 0000 */ int32_t m_rule;
-    /* 0004 */ int32_t m_stemLen;
-    /* 0008 */ uint16_t m_name[1024];
-    /* 0808 */ int32_t m_hasAltStem;
-    /* 080C */ int32_t m_altStemLen;
+    int32_t m_rule;
+    int32_t m_stemLen;
+    uint16_t m_name[1024];
+    int32_t m_hasAltStem;
+    int32_t m_altStemLen;
 };
 
 struct RussianDeclensionRule {
-    /* 0000 */ uint16_t m_endings[9][5];
-    /* 005C */ int32_t m_sex;
-    /* 0060 */ uint16_t m_suffix[5];
-    /* 006C */ int32_t m_sets[3];
+    uint16_t m_endings[9][5];
+    int32_t m_sex;
+    uint16_t m_suffix[5];
+    int32_t m_sets[3];
 };
 
-// STATIC: 0x00ADC0A8
 // Russian declension table sizes. A rule's m_sets entry equal to the ending
 // set count means the rule has no such set.
 static const int32_t NUM_RUSSIAN_DECLENSION_ENDING_SETS = 71;
@@ -105,7 +104,6 @@ static const uint16_t s_russianDeclensionEndings[NUM_RUSSIAN_DECLENSION_ENDING_S
     { { 0x0451, 0x0446, 0x0430, 0x0000, 0x0000 }, { 0x0451, 0x0446, 0x0443, 0x0000, 0x0000 }, { 0x0451, 0x0446, 0x0430, 0x0000, 0x0000 }, { 0x0451, 0x0446, 0x043E, 0x043C, 0x0000 }, { 0x0451, 0x0446, 0x0435, 0x0000, 0x0000 } },
 };
 
-// STATIC: 0x00ADCE88
 static const RussianDeclensionRule s_russianDeclensionRules[NUM_RUSSIAN_DECLENSION_RULES] = {
     { { { 0x0438, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0x0443, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0x044B, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0x044D, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0x044E, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0x0430, 0x0430, 0x0000, 0x0000, 0x0000 }, { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 } }, 2, { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0, 71, 71 } },
     { { { 0x0430, 0x0439, 0x0000, 0x0000, 0x0000 }, { 0x0435, 0x0439, 0x0000, 0x0000, 0x0000 }, { 0x0443, 0x0439, 0x0000, 0x0000, 0x0000 }, { 0x044D, 0x0439, 0x0000, 0x0000, 0x0000 }, { 0x044E, 0x0439, 0x0000, 0x0000, 0x0000 }, { 0x044F, 0x0439, 0x0000, 0x0000, 0x0000 }, { 0x0451, 0x0439, 0x0000, 0x0000, 0x0000 }, { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 } }, 0, { 0x0439, 0x0000, 0x0000, 0x0000, 0x0000 }, { 1, 0, 71 } },
@@ -164,8 +162,6 @@ static const RussianDeclensionRule s_russianDeclensionRules[NUM_RUSSIAN_DECLENSI
     { { { 0x0451, 0x0446, 0x0000, 0x0000, 0x0000 }, { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 }, { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 } }, 2, { 0x0451, 0x0446, 0x0000, 0x0000, 0x0000 }, { 69, 70, 0 } },
 };
 
-// VERIFY: 1233d9c5 manual
-// OFFSET: 0x0076DE70
 static void GetNameInfo(const char* name, RussianNameInfo* info, int32_t sex) {
     int32_t length = SStrLenUTF8(name);
     memset(info->m_name, 0, sizeof(info->m_name));
@@ -290,8 +286,6 @@ static void GetNameInfo(const char* name, RussianNameInfo* info, int32_t sex) {
     }
 }
 
-// VERIFY: 02e75d1a manual
-// OFFSET: 0x0076E0B0
 static int32_t FormatCase(char* declensions, uint32_t set, const RussianNameInfo* info) {
     int32_t id = s_russianDeclensionRules[info->m_rule].m_sets[set];
     uint16_t buffer[1024];
@@ -357,16 +351,12 @@ static int32_t FormatCase(char* declensions, uint32_t set, const RussianNameInfo
     return 1;
 }
 
-// VERIFY: a66e9458 auto
-// OFFSET: 0x0076E270
 int32_t RussianNameNeedsDeclensions(const char* name) {
     uint16_t c = 0;
     SUniConvertUTF8to16(&c, 1, name, STORM_MAX_STR, nullptr, nullptr);
     return IsRussian(c);
 }
 
-// VERIFY: 407be8ad manual
-// OFFSET: 0x0076E2B0
 int32_t GetNumRussianNameDeclensionSets(const char* name, int32_t sex) {
     STORM_ASSERT(name);
 
@@ -392,8 +382,6 @@ int32_t GetNumRussianNameDeclensionSets(const char* name, int32_t sex) {
     return count;
 }
 
-// VERIFY: 42c2d552 auto
-// OFFSET: 0x0076E330
 int32_t GetRussianNameDeclensions(char* declinedNames, const char* name, int32_t sex, uint32_t set) {
     STORM_ASSERT(declinedNames);
     STORM_ASSERT(name);
@@ -413,8 +401,6 @@ int32_t GetRussianNameDeclensions(char* declinedNames, const char* name, int32_t
     return FormatCase(declinedNames, set, &info);
 }
 
-// VERIFY: f13e815d auto
-// OFFSET: 0x0076E390
 bool IsRussianDeclensionValid(const char* name, const char* declension) {
     RussianNameInfo info;
     info.m_rule = RUSSIAN_DECLENSION_RULE_DEFAULT_MALE;

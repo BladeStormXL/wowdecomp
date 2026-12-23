@@ -7,8 +7,6 @@ DungeonMapRec::DungeonMapRec() {
 DungeonMapRec::~DungeonMapRec() {
 }
 
-// VERIFY: 6e4c6357 auto
-// OFFSET: 0x008AED10
 const char* DungeonMapRec::GetFilename() {
     return "DBFilesClient\\DungeonMap.dbc";
 }

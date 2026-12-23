@@ -12,7 +12,6 @@
 
 #define WM_POPUPSYSTEMMENU 0x313
 
-// STATIC: 0x00B1C228
 static uint32_t s_latin1lookup[32] = {
     0xFFFE, 0xFFFE, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
     0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0xFFFE, 0xFFFE, 0xFFFE,
@@ -20,7 +19,6 @@ static uint32_t s_latin1lookup[32] = {
     0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0xFFFE, 0xFFFE, 0x0178,
 };
 
-// STATIC: 0x00B1C2A8
 static uint32_t s_latin2lookup[256] = {
     0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007,
     0x0008, 0x0009, 0x000A, 0x000B, 0x000C, 0x000D, 0x000E, 0x000F,
@@ -56,7 +54,6 @@ static uint32_t s_latin2lookup[256] = {
     0x0159, 0x016F, 0x00FA, 0x0171, 0x00FC, 0x00FD, 0x0163, 0x02D9,
 };
 
-// STATIC: 0x00B1C6A8
 static uint32_t s_cyrilliclookup[256] = {
     0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007,
     0x0008, 0x0009, 0x000A, 0x000B, 0x000C, 0x000D, 0x000E, 0x000F,
@@ -92,7 +89,6 @@ static uint32_t s_cyrilliclookup[256] = {
     0x0448, 0x0449, 0x044A, 0x044B, 0x044C, 0x044D, 0x044E, 0x044F,
 };
 
-// STATIC: 0x00B1CAA8
 static uint32_t s_latin5lookup[256] = {
     0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007,
     0x0008, 0x0009, 0x000A, 0x000B, 0x000C, 0x000D, 0x000E, 0x000F,
@@ -128,7 +124,6 @@ static uint32_t s_latin5lookup[256] = {
     0x00F8, 0x00F9, 0x00FA, 0x00FB, 0x00FC, 0x0131, 0x015F, 0x00FF,
 };
 
-// STATIC: 0x00B1CEA8
 static uint32_t s_thailookup[256] = {
     0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007,
     0x0008, 0x0009, 0x000A, 0x000B, 0x000C, 0x000D, 0x000E, 0x000F,
@@ -163,94 +158,64 @@ static uint32_t s_thailookup[256] = {
     0x0E50, 0x0E51, 0x0E52, 0x0E53, 0x0E54, 0x0E55, 0x0E56, 0x0E57,
     0x0E58, 0x0E59, 0x0E5A, 0x0E5B, 0x0020, 0x0020, 0x0020, 0x0020,
 };
-// STATIC: 0x00B1C220
 static int32_t s_appActive = 1;
 
-// STATIC: 0x00B1D2A8
 static uint32_t s_rshiftScanCode = 0x100;
 
-// STATIC: 0x00D413D0
 static int16_t s_numLockState;
 
-// STATIC: 0x00D413D4
 static RECT s_dragRect;
 
-// STATIC: 0x00D413E4
 static C2iVector s_dragStart;
 
-// STATIC: 0x00D413EC
 static C2iVector s_centerMousePos;
 
-// STATIC: 0x00D413F4
 static HWND s_mouseWnd;
 
-// STATIC: 0x00D413F8
 static C2iVector s_mousePos;
 
-// STATIC: 0x00D41400
 static int32_t s_queueHead;
 
-// STATIC: 0x00D41404
 static int32_t s_queueTail;
 
-// STATIC: 0x00D41408
 static OSEVENT s_queue[16];
 
-// STATIC: 0x00D41548
 static int32_t s_mouseSpeed;
 
-// STATIC: 0x00D4154C
 static int32_t s_savedMouseSpeed;
 
-// STATIC: 0x00D41550
 static int32_t s_releasingCapture;
 
-// STATIC: 0x00D41554
 static uint32_t s_osButtonState;
 
-// STATIC: 0x00D41558
 static RECT s_defaultWindowRect;
 
-// STATIC: 0x00D41568
 static intptr_t s_windowSize;
 
-// STATIC: 0x00D4156C
 static OS_MOUSE_MODE s_osMouseMode;
 
-// STATIC: 0x00D41570
 static int32_t s_dragHitTest;
 
-// STATIC: 0x00D41574
 static int32_t s_dragging;
 
-// STATIC: 0x00D41578
 static int32_t s_dragCancel;
 
-// STATIC: 0x00D4157C
 static uint32_t s_codePage;
 
-// STATIC: 0x00D41580
 static int32_t s_WindowResizeLock;
 
-// STATIC: 0x00D41584
 static intptr_t (*s_chainWindowProc)(void* window, uint32_t message, uintptr_t wparam, intptr_t lparam);
 
-// STATIC: 0x00D41588
 static uint32_t s_extraButtonState;
 
-// STATIC: 0x00D4158C
 static void (*s_eventPollProc)();
 
-// STATIC: 0x00D41590
 static BOOL (WINAPI* s_getPhysicalCursorPos)(POINT* point);
 
-// STATIC: 0x00D41594
 static BOOL (WINAPI* s_setPhysicalCursorPos)(int32_t x, int32_t y);
 
-// STATIC: 0x00D41598
 static void (WINAPI* s_logicalToPhysicalPoint)(HWND hwnd, POINT* point);
 
-// OFFSET: 0x00868C10
 static BOOL OsGetPhysicalCursorPos(POINT* point) {
     if (!s_getPhysicalCursorPos) {
         HMODULE user32 = LoadLibraryA("user32.dll");
@@ -271,7 +236,6 @@ static BOOL OsGetPhysicalCursorPos(POINT* point) {
     return s_getPhysicalCursorPos(point);
 }
 
-// OFFSET: 0x00868C70
 static BOOL OsSetPhysicalCursorPos(int32_t x, int32_t y) {
     if (!s_setPhysicalCursorPos) {
         HMODULE user32 = LoadLibraryA("user32.dll");
@@ -295,7 +259,6 @@ static BOOL OsSetPhysicalCursorPos(int32_t x, int32_t y) {
 static void WINAPI LogicalToPhysicalPointNop(HWND hwnd, POINT* point) {
 }
 
-// OFFSET: 0x00868CE0
 static void OsLogicalToPhysicalPoint(HWND hwnd, POINT* point) {
     if (!s_logicalToPhysicalPoint) {
         HMODULE user32 = LoadLibraryA("user32.dll");
@@ -312,7 +275,6 @@ static void OsLogicalToPhysicalPoint(HWND hwnd, POINT* point) {
     s_logicalToPhysicalPoint(hwnd, point);
 }
 
-// OFFSET: 0x00868D40
 void OsQueuePut(OSINPUT id, int32_t param0, int32_t param1, int32_t param2, int32_t param3) {
     int32_t next = s_queueTail == 15 ? 0 : s_queueTail + 1;
 
@@ -330,7 +292,6 @@ void OsQueuePut(OSINPUT id, int32_t param0, int32_t param1, int32_t param2, int3
     s_queueTail = next;
 }
 
-// OFFSET: 0x00868DB0
 int32_t OsQueueGet(OSINPUT* id, int32_t* param0, int32_t* param1, int32_t* param2, int32_t* param3) {
     if (s_queueHead == s_queueTail) {
         return 0;
@@ -348,7 +309,6 @@ int32_t OsQueueGet(OSINPUT* id, int32_t* param0, int32_t* param1, int32_t* param
     return 1;
 }
 
-// OFFSET: 0x00868E30
 static int32_t ConvertKeyCode(uint32_t vkey, KEY* key) {
     if (vkey >= VK_F1 && vkey <= VK_F12) {
         *key = static_cast<KEY>(vkey + (KEY_F1 - VK_F1));
@@ -547,7 +507,6 @@ static int32_t ConvertKeyCode(uint32_t vkey, KEY* key) {
     }
 }
 
-// OFFSET: 0x008691C0
 static int32_t ConvertKeyToVirtualKey(KEY key, uint32_t* vkey) {
     if (key >= KEY_F1 && key <= KEY_F12) {
         *vkey = key - (KEY_F1 - VK_F1);
@@ -728,7 +687,7 @@ static int32_t ConvertKeyToVirtualKey(KEY key, uint32_t* vkey) {
             uint32_t vk = VkKeyScanA(static_cast<CHAR>(key)) & 0xFF;
             *vkey = vk;
             if (vk == 0 || vk > 0xFF) {
-                STORM_ASSERT(0); // 3.0: "0"
+                STORM_ASSERT(0);
                 return 0;
             }
 
@@ -737,7 +696,6 @@ static int32_t ConvertKeyToVirtualKey(KEY key, uint32_t* vkey) {
     }
 }
 
-// OFFSET: 0x008694E0
 static int32_t ConvertButton(uint32_t message, uintptr_t wparam, MOUSEBUTTON* button) {
     switch (message) {
         case WM_NCLBUTTONDOWN:
@@ -788,7 +746,6 @@ static int32_t ConvertButton(uint32_t message, uintptr_t wparam, MOUSEBUTTON* bu
     return 0;
 }
 
-// OFFSET: 0x008695B0
 static void RestoreMouse() {
     POINT point;
     point.x = s_mousePos.x;
@@ -799,7 +756,6 @@ static void RestoreMouse() {
     OsSetPhysicalCursorPos(point.x, point.y);
 }
 
-// OFFSET: 0x00869600
 static void SaveMouse(HWND hwnd, const POINT& point) {
     if (s_osMouseMode == OS_MOUSE_MODE_RELATIVE) {
         return;
@@ -810,17 +766,14 @@ static void SaveMouse(HWND hwnd, const POINT& point) {
     s_mousePos.y = point.y;
 }
 
-// OFFSET: 0x00869620
 void OsInputSetWindowResizeLock(int32_t resizeLock) {
     s_WindowResizeLock = resizeLock;
 }
 
-// OFFSET: 0x00869630
 float OsInputGetMouseSpeed() {
     return s_mouseSpeed * 0.1f;
 }
 
-// OFFSET: 0x00869640
 int32_t OsInputIsKeyDown(KEY key) {
     uint32_t vkey;
     if (!ConvertKeyToVirtualKey(key, &vkey)) {
@@ -830,7 +783,6 @@ int32_t OsInputIsKeyDown(KEY key) {
     return (GetAsyncKeyState(vkey) >> 15) & 1;
 }
 
-// OFFSET: 0x00869670
 int32_t OsInputIsMouseButtonDown(MOUSEBUTTON button) {
     switch (button) {
         case MOUSE_BUTTON_LEFT:
@@ -853,7 +805,6 @@ int32_t OsInputIsMouseButtonDown(MOUSEBUTTON button) {
     }
 }
 
-// OFFSET: 0x00869720
 void OsInputInitialize() {
     s_numLockState = GetAsyncKeyState(VK_NUMLOCK);
     s_savedMouseSpeed = 10;
@@ -861,7 +812,6 @@ void OsInputInitialize() {
     s_mouseSpeed = s_savedMouseSpeed;
 }
 
-// OFFSET: 0x00869760
 void OsInputDestroy() {
     if (GetAsyncKeyState(VK_NUMLOCK) != s_numLockState) {
         INPUT input = {};
@@ -875,7 +825,6 @@ void OsInputDestroy() {
     }
 }
 
-// OFFSET: 0x008697E0
 static int32_t ProcessMouseEvent(uint32_t message, HWND hwnd, MOUSEBUTTON button, OSINPUT id) {
     POINT point;
 
@@ -892,7 +841,6 @@ static int32_t ProcessMouseEvent(uint32_t message, HWND hwnd, MOUSEBUTTON button
     return message == WM_XBUTTONDOWN || message == WM_XBUTTONUP || message == WM_NCXBUTTONDOWN || message == WM_NCXBUTTONUP;
 }
 
-// OFFSET: 0x00869870
 static int32_t HandleMouseDown(uint32_t message, uintptr_t wparam, int32_t* xbutton, HWND hwnd) {
     MOUSEBUTTON button;
     if (!ConvertButton(message, wparam, &button)) {
@@ -913,7 +861,6 @@ static int32_t HandleMouseDown(uint32_t message, uintptr_t wparam, int32_t* xbut
     return 1;
 }
 
-// OFFSET: 0x008698C0
 static int32_t HandleMouseUp(uint32_t message, uintptr_t wparam, int32_t* xbutton, HWND hwnd) {
     MOUSEBUTTON button;
     if (!ConvertButton(message, wparam, &button)) {
@@ -936,12 +883,10 @@ static int32_t HandleMouseUp(uint32_t message, uintptr_t wparam, int32_t* xbutto
     return 1;
 }
 
-// OFFSET: 0x00869930
 static void MoveDragWindow(HWND hwnd, const C2iVector& delta) {
     MoveWindow(hwnd, s_dragRect.left + delta.x, s_dragRect.top + delta.y, s_dragRect.right - s_dragRect.left, s_dragRect.bottom - s_dragRect.top, TRUE);
 }
 
-// OFFSET: 0x00869970
 static void ResizeDragWindow(int32_t hitTest, HWND hwnd, const C2iVector& delta) {
     if (s_WindowResizeLock) {
         return;
@@ -988,7 +933,6 @@ static void ResizeDragWindow(int32_t hitTest, HWND hwnd, const C2iVector& delta)
     }
 }
 
-// OFFSET: 0x00869A70
 static void DispatchMouseMove(HWND hwnd, int32_t point) {
     if (!s_dragging) {
         return;
@@ -1005,7 +949,6 @@ static void DispatchMouseMove(HWND hwnd, int32_t point) {
     }
 }
 
-// OFFSET: 0x00869AD0
 static void BeginDrag(int32_t hitTest, HWND hwnd, int32_t point) {
     s_dragCancel = 0;
     s_dragHitTest = hitTest;
@@ -1027,7 +970,6 @@ static void BeginDrag(int32_t hitTest, HWND hwnd, int32_t point) {
     s_dragging = 0;
 }
 
-// OFFSET: 0x00869B60
 static void HandleNcDblClick(HWND hwnd, int32_t hitTest) {
     s_dragCancel = 1;
 
@@ -1056,7 +998,6 @@ static void HandleNcDblClick(HWND hwnd, int32_t hitTest) {
     }
 }
 
-// OFFSET: 0x00869C00
 static void HandleDragEnd(int32_t hitTest, HWND hwnd, int32_t point) {
     if (!s_dragCancel) {
         if (s_dragHitTest == hitTest) {
@@ -1107,7 +1048,6 @@ static void HandleDragEnd(int32_t hitTest, HWND hwnd, int32_t point) {
     s_dragCancel = 0;
 }
 
-// OFFSET: 0x00869CF0
 static bool DispatchMouseButtonChanges(HWND hwnd, uint32_t message, uintptr_t wparam, int32_t* xbutton) {
     uint32_t state = static_cast<uint32_t>(wparam) & ~0x1F;
     uint32_t changed = s_extraButtonState ^ state;
@@ -1133,17 +1073,14 @@ static bool DispatchMouseButtonChanges(HWND hwnd, uint32_t message, uintptr_t wp
     return true;
 }
 
-// OFFSET: 0x00869D90
 void OsInputSetEventPollProc(void (*pollProc)()) {
     s_eventPollProc = pollProc;
 }
 
-// OFFSET: 0x00869DA0
 static void CALLBACK OsInputCallEventPollProc(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     s_eventPollProc();
 }
 
-// OFFSET: 0x00869DB0
 static void CenterMouse() {
     // The offset-editor fix uses the saved cursor point as its relative anchor, keeping the pointer from jumping to screen center.
     HWND hwnd = static_cast<HWND>(OsGuiGetWindow(OSGUI_WINDOW_TYPE_GX));
@@ -1177,7 +1114,6 @@ static void CenterMouse() {
     OsSetPhysicalCursorPos(s_centerMousePos.x, s_centerMousePos.y);
 }
 
-// OFFSET: 0x00869E00
 int32_t OsInputGet(OSINPUT* id, int32_t* param0, int32_t* param1, int32_t* param2, int32_t* param3) {
     *id = OS_INPUT_NONE;
 
@@ -1245,7 +1181,6 @@ int32_t OsInputGet(OSINPUT* id, int32_t* param0, int32_t* param1, int32_t* param
     return 1;
 }
 
-// OFFSET: 0x0086A020
 void OsInputSetMouseMode(OS_MOUSE_MODE mode) {
     if (mode >= OS_MOUSE_MODES) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -1271,7 +1206,6 @@ void OsInputSetMouseMode(OS_MOUSE_MODE mode) {
     }
 }
 
-// OFFSET: 0x0086A070
 void OsInputSetMouseSpeed(float speed) {
     float clamped = speed < 0.1f ? 0.1f : (speed >= 2.0f ? 2.0f : speed);
     s_mouseSpeed = static_cast<int32_t>(clamped * 10.0f);
@@ -1281,7 +1215,6 @@ void OsInputSetMouseSpeed(float speed) {
     }
 }
 
-// OFFSET: 0x0086A0D0
 void OsInputGetMousePosition(int32_t* x, int32_t* y) {
     HWND hwnd = static_cast<HWND>(OsGuiGetWindow(OSGUI_WINDOW_TYPE_GX));
 
@@ -1299,7 +1232,6 @@ void OsInputGetMousePosition(int32_t* x, int32_t* y) {
     }
 }
 
-// OFFSET: 0x0086A130
 void OsInputSetMousePosition(int32_t x, int32_t y) {
     HWND hwnd = static_cast<HWND>(OsGuiGetWindow(OSGUI_WINDOW_TYPE_GX));
 
@@ -1313,7 +1245,6 @@ void OsInputSetMousePosition(int32_t x, int32_t y) {
     OsSetPhysicalCursorPos(point.x, point.y);
 }
 
-// OFFSET: 0x0086A1A0
 int32_t OsGetDefaultWindowRect(tagRECT* rect) {
     if (!rect) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -1331,7 +1262,6 @@ int32_t OsGetDefaultWindowRect(tagRECT* rect) {
     return 1;
 }
 
-// OFFSET: 0x0086A210
 intptr_t OsWindowProc(void* window, uint32_t message, uintptr_t wparam, intptr_t lparam) {
     HWND hwnd = static_cast<HWND>(window);
     UINT_PTR timer = 0;

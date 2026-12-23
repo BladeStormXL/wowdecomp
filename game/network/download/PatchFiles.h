@@ -15,17 +15,17 @@
 #define PATCH_LOCALE_ARCHIVE_PATTERN "patch-%s-*.MPQ"
 
 struct PATCHARCHIVESPEC {
-    /* 0000 */ int32_t m_pass;
-    /* 0004 */ int32_t m_flag;
-    /* 0008 */ bool m_useInstallPath;
-    /* 000C */ const char* m_directory;
-    /* 0010 */ const char* m_pattern;
+    int32_t m_pass;
+    int32_t m_flag;
+    bool m_useInstallPath;
+    const char* m_directory;
+    const char* m_pattern;
 };
 
 class PatchFiles {
     public:
-    /* 0000 */ const char* m_directory;
-    /* 0004 */ TSGrowableArray<char*> m_files;
+    const char* m_directory;
+    TSGrowableArray<char*> m_files;
 
     static int32_t EnumPatchArchives(OS_FILE_DATA& data, void* param);
 

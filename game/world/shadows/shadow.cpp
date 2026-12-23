@@ -30,50 +30,34 @@
 static const int32_t FADETEX_WIDTH = 64;
 static const int32_t FADETEX_HEIGHT = 8;
 
-// STATIC: 0x00AF3E08
 int32_t s_shadowLOD = 1;
 
-// STATIC: 0x00AF3E20
 static uint32_t s_shadowTexelCount = FADETEX_WIDTH * FADETEX_HEIGHT;
 
-// STATIC: 0x00AF3E24
 static CImVector s_shadowTexels[FADETEX_WIDTH * FADETEX_HEIGHT];
 
-// STATIC: 0x00AF3E0C
 static int32_t s_queryFrame = -1;
 
-// STATIC: 0x00AF4644
 static C3Vector s_projectNormal(0.0f, 0.0f, 1.0f);
 
-// STATIC: 0x00D38010
 static int32_t s_queryDoodads;
 
-// STATIC: 0x00D38014
 static CM2Model* s_doodadModelBuffer[10];
 
-// STATIC: 0x00D38050
 static uint32_t s_queryTriFlags;
 
-// STATIC: 0x00D38054
 static uint32_t s_doodadModelCount;
 
-// STATIC: 0x00D38058
 static CAaBox s_queryBox;
 
-// STATIC: 0x00D38070
 static World::TriData s_queryTriData;
 
-// STATIC: 0x00D3803C
 static HTEXTURE s_shadowModTexture;
 
-// STATIC: 0x00D38040
 static HTEXTURE s_shadowAddTexture;
 
-// STATIC: 0x00D38044
 static HTEXTURE s_shadowBlobTexture;
 
-// VERIFY: 489bdfc7 auto
-// OFFSET: 0x007E2C80
 void ShadowDestroy() {
     if (s_shadowBlobTexture) {
         HandleClose(reinterpret_cast<HOBJECT>(s_shadowBlobTexture));
@@ -92,8 +76,6 @@ void ShadowDestroy() {
     s_shadowAddTexture = nullptr;
 }
 
-// VERIFY: 0b8064cf manual
-// OFFSET: 0x007E36E0
 static void ShadowAddCallback(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     switch (command) {
         case GxTex_Lock: {
@@ -148,8 +130,6 @@ static void ShadowAddCallback(EGxTexCommand command, uint32_t width, uint32_t he
     }
 }
 
-// VERIFY: 9a26fdc2 manual
-// OFFSET: 0x007E3820
 static void ShadowModCallback(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     switch (command) {
         case GxTex_Lock: {
@@ -205,8 +185,6 @@ static void ShadowModCallback(EGxTexCommand command, uint32_t width, uint32_t he
     }
 }
 
-// VERIFY: a405a61e auto
-// OFFSET: 0x007E3980
 void ShadowSetLOD(int32_t lod) {
     s_shadowLOD = lod;
 
@@ -222,8 +200,6 @@ void ShadowSetLOD(int32_t lod) {
     }
 }
 
-// VERIFY: c53c978c manual
-// OFFSET: 0x007E4A40
 void ShadowInit() {
     CStatus status;
 
@@ -232,31 +208,23 @@ void ShadowInit() {
     s_shadowModTexture = TextureCreate(FADETEX_WIDTH, FADETEX_HEIGHT, GxTex_Argb8888, GxTex_Argb8888, CGxTexFlags(), nullptr, ShadowModCallback, "ShadowMod", 0);
     s_cvShadowLOD = CVar::Register("shadowLOD", "Unit shadow LOD", CVAR_FLAGS::CVAR_ARCHIVE, "1", ShadowLODCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     s_cvExtShadowQuality = CVar::Lookup("extShadowQuality");
-    STORM_ASSERT(s_cvExtShadowQuality); // 12213: "cvar_extShadowQuality"
+    STORM_ASSERT(s_cvExtShadowQuality);
 }
 
-// VERIFY: d5bef9e8 auto
-// OFFSET: 0x007E2C60
 CGxTex* ProjectTex2dGetAddFadeTex() {
     return TextureGetGxTex(s_shadowAddTexture, 1, nullptr);
 }
 
-// VERIFY: ff93aa7d auto
-// OFFSET: 0x007E49E0
 void CWorldScene::RequestModelStreaming(CM2Model* model, const CAaBox* box) {
     if (model && model->IsDrawable(0, 0) && !(model->m_runtimeFlags & M2_FLAGS::M2_UNKNOWN_4000) && !box->IsEmpty() && s_cvExtShadowQuality->m_intValue <= 0 && s_shadowLOD == 1) {
         CWorldScene::RenderStreamingRequestDecal(model, box, 0.4f);
     }
 }
 
-// STATIC: 0x00AF3E14
 static float s_decalDepthBelow = 1.6666666f;
 
-// STATIC: 0x00AF3E18
 static float s_decalDepthAbove = 1.0f;
 
-// VERIFY: e1de2e5e manual
-// OFFSET: 0x007E4480
 void CWorldScene::RenderStreamingRequestDecal(CM2Model* model, const CAaBox* box, float scale) {
     if (!(box->b.x <= box->t.x || box->b.y <= box->t.y || box->b.z <= box->t.z)) {
         return;
@@ -345,14 +313,10 @@ void CWorldScene::RenderStreamingRequestDecal(CM2Model* model, const CAaBox* box
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 5c146ae6 auto
-// OFFSET: 0x007E2C40
 CGxTex* ProjectTex2dGetModFadeTex() {
     return TextureGetGxTex(s_shadowModTexture, 1, nullptr);
 }
 
-// VERIFY: 04f96856 manual
-// OFFSET: 0x007E2FD0
 static void ProjectTexBuildVertexBuffer(const World::TriData::Batch* triBatch, CGxBatch* batch, uint32_t flags) {
     CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPN), triBatch->indexCount);
     CGxVertexPN* vertex = reinterpret_cast<CGxVertexPN*>(g_theGxDevicePtr->BufLock(buf));
@@ -407,8 +371,6 @@ static void ProjectTexBuildVertexBuffer(const World::TriData::Batch* triBatch, C
     GxPrimVertexPtr(buf, GxVBF_PN);
 }
 
-// VERIFY: 2dba67bb manual
-// OFFSET: 0x007E32F0
 static void ProjectTexBuildVertexBufferVariant(const World::TriData::Batch* triBatch, CImVector color, CGxBatch* batch, uint32_t flags) {
     CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPC), triBatch->indexCount);
     CGxVertexPC* vertex = reinterpret_cast<CGxVertexPC*>(g_theGxDevicePtr->BufLock(buf));
@@ -463,8 +425,6 @@ static void ProjectTexBuildVertexBufferVariant(const World::TriData::Batch* triB
     GxPrimVertexPtr(buf, GxVBF_PC);
 }
 
-// VERIFY: 2df38cbe auto
-// OFFSET: 0x007E3580
 static void ProjectTexRenderIndices(const World::TriData::Batch* triBatch) {
     CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Index, sizeof(uint16_t), triBatch->indexCount);
     uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(buf));
@@ -478,8 +438,6 @@ static void ProjectTexRenderIndices(const World::TriData::Batch* triBatch) {
     g_theGxDevicePtr->PrimIndexPtr(buf);
 }
 
-// VERIFY: 3c679037 auto
-// OFFSET: 0x007E35F0
 static int32_t ProjectTexRenderGetQuery2d(const CAaBox& box, uint32_t flags, uint32_t triFlags, int32_t* doodads, int32_t* tris) {
     *doodads = flags & PROJECT_TEX_DOODADS;
     s_doodadModelCount = 0;
@@ -503,8 +461,6 @@ static int32_t ProjectTexRenderGetQuery2d(const CAaBox& box, uint32_t flags, uin
     return s_doodadModelCount || World::TriData::nBatches;
 }
 
-// VERIFY: f32d24b7 manual
-// OFFSET: 0x007E3AA0
 void ProjectTex2dDrawShaderEffect(const CAaBox& box, const CImVector& color, uint32_t triFlags, uint32_t flags, float polygonOffset) {
     int32_t doodads;
     int32_t tris;
@@ -607,8 +563,6 @@ void ProjectTex2dDrawShaderEffect(const CAaBox& box, const CImVector& color, uin
     }
 }
 
-// VERIFY: f18827e8 manual
-// OFFSET: 0x007E3E80
 static void ProjectTexRender2d(const CAaBox& box, const CImVector& color, uint32_t triFlags, uint32_t flags, float polygonOffset) {
     int32_t doodads;
     int32_t tris;
@@ -712,8 +666,6 @@ static void ProjectTexRender2d(const CAaBox& box, const CImVector& color, uint32
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 5f932eb3 manual
-// OFFSET: 0x007E4370
 void ProjectTex::Render2d(const CAaBox& box, const CImVector& color, const C44Matrix* matrix, float fade, uint32_t queryFlags, uint32_t renderFlags, float polygonOffset) {
     C44Matrix texMatrix;
     C44Matrix fadeMatrix;
@@ -725,14 +677,10 @@ void ProjectTex::Render2d(const CAaBox& box, const CImVector& color, const C44Ma
     GxXformPop(GxXform_Tex1);
 }
 
-// STATIC: 0x00D38048
 CVar* s_cvExtShadowQuality;
 
-// STATIC: 0x00D3804C
 CVar* s_cvShadowLOD;
 
-// VERIFY: 1c2d78bb auto
-// OFFSET: 0x007E3A20
 bool ShadowLODCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t lod;
     sscanf(value, "%d", &lod);

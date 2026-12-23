@@ -145,80 +145,55 @@ constexpr float SPELL_TERRAIN_RAY_RANGE_FACTOR_SQUARED = 16.0f;
 constexpr float SPELL_NEXT_SWING_MAX_RANGE = 100.0f;
 constexpr float SPELL_UNLOADED_TARGET_RANGE_THRESHOLD = 100.0f;
 
-// STATIC: 0x00D3F5AC
 static SpellHistory s_spellHistory[NUM_SPELL_HISTORY_CONTEXTS];
 
-// STATIC: 0x00D397C8
 static int32_t s_lastAutoRangedCombatError;
 
-// STATIC: 0x00D397CC
 static int32_t s_autoRangedCombatSpell;
 
-// STATIC: 0x00D397D0
 static int32_t s_autoRepeatingSpell;
 
-// STATIC: 0x00D3F4E0
 static uint32_t s_needTargets; // SPELL_TARGET_TYPE
 
-// STATIC: 0x00D3F4E4
 PendingSpellCast* s_targetingSpell;
 
-// STATIC: 0x00D3F4E8
 static PendingSpellCast* s_delayedMissileTrajectoryCast;
 
-// STATIC: 0x00D397B0
 static CVar* s_enableErrorSpeechCVar;
 
-// STATIC: 0x00D397B4
 static int32_t s_spellClassSet;
 
-// STATIC: 0x00DCE234
 // Exact IEEE-754 bits of 0.01f; keep the native soft-float representation.
 static const CUnreal s_softPercent = { 0x3C23D70A };
 
-// STATIC: 0x00D397B8
 static uint32_t s_feedPetSpell;
 
-// STATIC: 0x00D397C4
 static uint32_t s_lastFailedSpellId;
 
-// STATIC: 0x00D397C0
 static int32_t s_lastFailedReason;
 
-// STATIC: 0x00D397BC
 static uint32_t s_lastFailedTime;
 
-// STATIC: 0x00A439C8
 static const UIErrors s_powerErrors[] = { ERR_OUT_OF_MANA, ERR_OUT_OF_RAGE, ERR_OUT_OF_FOCUS, ERR_OUT_OF_ENERGY, ERR_NOT_HAPPY_ENOUGH, ERR_OUT_OF_RUNES, ERR_OUT_OF_RUNIC_POWER };
 
-// STATIC: 0x00D397D8
 static int32_t s_spellPctModifiers[NUM_SPELL_CLASS_MASK_BITS][MAX_SPELL_MODIFIER];
 
-// STATIC: 0x00D3C658
 static int32_t s_spellFlatModifiers[NUM_SPELL_CLASS_MASK_BITS][MAX_SPELL_MODIFIER];
 
-// STATIC: 0x00AF524C
 static TSList<PendingSpellCast, TSGetLink<PendingSpellCast> > s_pendingSpellCasts;
 
-// STATIC: 0x00AF5258
 static TSList<PendingSpellCast, TSGetLink<PendingSpellCast> > s_freePendingSpellCasts;
 
-// STATIC: 0x00D397D5
 static uint8_t s_nextCastCount;
 
-// STATIC: 0x00D3F570
 static CMapEntity* s_spellWorldObject;
 
-// STATIC: 0x00D3F574
 static CM2Model* s_spellWorldModel;
 
-// STATIC: 0x00AF5270
 static TSList<SpellInTransit, TSGetLink<SpellInTransit>> s_spellsInTransit;
 
-// STATIC: 0x00D3F608
 static uint32_t s_nextHistoryCleanup;
 
-// STATIC: 0x00AF5220
 static uint32_t s_powerDisplayMod[NUM_POWER_TYPES] = {
     POWER_DISPLAY_DIVISOR_UNSCALED, // Mana
     POWER_DISPLAY_DIVISOR_RAGE,
@@ -229,38 +204,26 @@ static uint32_t s_powerDisplayMod[NUM_POWER_TYPES] = {
     POWER_DISPLAY_DIVISOR_RUNIC_POWER
 };
 
-// STATIC: 0x00D397D4
 static uint8_t s_cursorWorldObjectHousing;
 
-// STATIC: 0x00D3F4DC
 static float s_cursorWorldObjectFacing;
 
-// STATIC: 0x00D3F578
 static C3Vector s_cursorWorldObjectPosition;
 
-// STATIC: 0x00D3F4D8
 static float s_cursorWorldObjectScale;
 
-// STATIC: 0x00D3F4F0
 static char s_targetString[128];
 
-// STATIC: 0x00AF53C4
 static uint8_t s_meleeTutorialActive;
 
-// STATIC: 0x00D3F604
 static uint32_t s_meleeTutorialCount;
 
-// STATIC: 0x00D3F584
 static TSHashTable<ITEMCOOLDOWNHASHNODE, HASHKEY_NONE> s_itemCooldowns;
 
-// STATIC: 0x00AF5264
 static TSList<PeriodicClientTrigger, TSGetLink<PeriodicClientTrigger>> s_periodicClientTriggers;
 
-// STATIC: 0x00D3F5DC
 static TSHashTable<DESTLOCSPELLCASTINDEXHASHNODE, HASHKEY_LONGLONG> s_destLocSpellCasts;
 
-// VERIFY: f852b51c manual
-// OFFSET: 0x008008D0
 void Spell_C_CancelChannelSpell(int32_t spellId) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_CANCEL_CHANNELLING));
@@ -269,20 +232,14 @@ void Spell_C_CancelChannelSpell(int32_t spellId) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: fe82041e manual
-// OFFSET: 0x007FD620
 bool Spell_C_IsTargeting() {
     return s_targetingSpell != nullptr;
 }
 
-// VERIFY: e3716b07 auto
-// OFFSET: 0x007FE130
 int32_t Spell_C_GetAutoRepeatingSpell() {
     return s_autoRepeatingSpell;
 }
 
-// VERIFY: e95a2641 auto
-// OFFSET: 0x007FE140
 void Spell_C_SetAutoRangedCombatSpell(int32_t spellId) {
     if (s_autoRangedCombatSpell != spellId) {
         s_autoRangedCombatSpell = spellId;
@@ -297,20 +254,14 @@ void Spell_C_SetAutoRangedCombatSpell(int32_t spellId) {
     }
 }
 
-// VERIFY: 1930d71d auto
-// OFFSET: 0x007FE180
 int32_t Spell_C_GetAutoRangedCombatSpell() {
     return s_autoRangedCombatSpell;
 }
 
-// VERIFY: 94e1f1cb auto
-// OFFSET: 0x007FE190
 void Spell_C_ClearLastAutoRangedCombatError() {
     s_lastAutoRangedCombatError = SpellCastResult::SPELL_FAILED_UNKNOWN;
 }
 
-// VERIFY: 7a4c1c3e manual
-// OFFSET: 0x0080C340
 bool Spell_C_HandleTerrainClick(const CTerrainClickEvent& evt) {
     PendingSpellCast* spell = s_targetingSpell;
 
@@ -343,8 +294,6 @@ bool Spell_C_HandleTerrainClick(const CTerrainClickEvent& evt) {
     return true;
 }
 
-// VERIFY: bfa71bbe auto
-// OFFSET: 0x007FCC70
 bool Spell_C_IsRestrictedAbility(const SpellRec* spell) {
     if (!spell) {
         return false;
@@ -353,8 +302,6 @@ bool Spell_C_IsRestrictedAbility(const SpellRec* spell) {
     return (spell->m_attributes & (SPELL_ATTR0::SPELL_ATTR0_ON_NEXT_SWING_NO_DAMAGE | SPELL_ATTR0::SPELL_ATTR0_ON_NEXT_SWING)) || (spell->m_attributesEx & SPELL_ATTR1::SPELL_ATTR1_INITIATES_COMBAT_ENABLES_AUTO_ATTACK) || (spell->m_attributesExB & SPELL_ATTR2::SPELL_ATTR2_INITIATE_COMBAT_POST_CAST_ENABLES_AUTO_ATTACK);
 }
 
-// VERIFY: e2735a7d auto
-// OFFSET: 0x007FDE20
 bool Spell_C_HasEffect(const SpellRec* spell, int32_t effect) {
     for (uint32_t i = 0; i < sizeof(spell->m_effect) / sizeof(spell->m_effect[0]); i++) {
         if (spell->m_effect[i] == effect) {
@@ -365,8 +312,6 @@ bool Spell_C_HasEffect(const SpellRec* spell, int32_t effect) {
     return false;
 }
 
-// VERIFY: 4b3db043 auto
-// OFFSET: 0x007FE820
 int32_t Spell_C_IsOverride(int32_t spellId, const OverrideSpellDataRec* rec) {
     STORM_ASSERT(rec);
 
@@ -379,8 +324,6 @@ int32_t Spell_C_IsOverride(int32_t spellId, const OverrideSpellDataRec* rec) {
     return 0;
 }
 
-// VERIFY: da3d51b4 manual
-// OFFSET: 0x008012F0
 int32_t Spell_C_GetPowerCost(const SpellRec* srec, const CGUnit_C* unit) {
     STORM_ASSERT(srec);
 
@@ -473,8 +416,6 @@ int32_t Spell_C_GetPowerCost(const SpellRec* srec, const CGUnit_C* unit) {
     return cost <= 0 ? 0 : cost;
 }
 
-// VERIFY: fc34e07a manual
-// OFFSET: 0x008017E0
 bool Spell_C_HaveSpellPower(CGUnit_C* unit, const SpellRec* spell) {
     if (!unit) {
         return false;
@@ -495,8 +436,6 @@ bool Spell_C_HaveSpellPower(CGUnit_C* unit, const SpellRec* spell) {
     return Spell_C_GetPowerCost(spell, unit) <= power;
 }
 
-// VERIFY: 7772af94 manual
-// OFFSET: 0x00802850
 int32_t QuestTextParser::Spell_C_SpellGetSpellIDForDifficulty(int32_t spellId) {
     SpellRec spell;
 
@@ -538,14 +477,10 @@ int32_t QuestTextParser::Spell_C_SpellGetSpellIDForDifficulty(int32_t spellId) {
     return result ? result : spellId;
 }
 
-// VERIFY: 36d7f927 auto
-// OFFSET: 0x008091B0
 int32_t Spell_C_IsActionOnHold(const int32_t* spellId, int32_t index) {
     return s_spellHistory[index].IsOnHold(*spellId, 0);
 }
 
-// VERIFY: 668afa49 manual
-// OFFSET: 0x0080AC10
 int32_t Spell_C_NeedsCooldownEvent(int32_t itemId) {
     WOWGUID player = ClntObjMgrGetActivePlayer();
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, player, ItemCheckCooldownCallback, nullptr, true);
@@ -563,8 +498,6 @@ int32_t Spell_C_NeedsCooldownEvent(int32_t itemId) {
     return 0;
 }
 
-// VERIFY: a6fcb014 manual
-// OFFSET: 0x0080B5D0
 bool Spell_C_IsUsableAction(CGUnit_C* unit, const SpellRec* spell, const WOWGUID& target, const ItemStats_C* item, bool ignoreControl) {
     if (!unit) {
         return false;
@@ -763,8 +696,6 @@ bool Spell_C_IsUsableAction(CGUnit_C* unit, const SpellRec* spell, const WOWGUID
         && (!(spell->m_attributesExF & SPELL_ATTR6::SPELL_ATTR6_NOT_IN_RAID_INSTANCES) || !map || map->m_instanceType != MAP_INSTANCE_TYPE::MAP_INSTANCE_TYPE_RAID_DUNGEON);
 }
 
-// VERIFY: 59e5790d auto
-// OFFSET: 0x008100E0
 void Spell_C_Initialize() {
     ClientServices::SetMessageHandler(SMSG_SPELL_START, Packet_Group_30, nullptr);
     ClientServices::SetMessageHandler(SMSG_SPELL_GO, Packet_Group_30, nullptr);
@@ -808,12 +739,9 @@ void Spell_C_Initialize() {
     s_enableErrorSpeechCVar = CVar::Lookup("Sound_EnableErrorSpeech");
 }
 
-// INLINED
 inline PendingSpellCast::PendingSpellCast() : m_isTrajectoryCast(0) {
 }
 
-// VERIFY: 672a78e9 manual
-// OFFSET: 0x00805010
 PendingSpellCast* CreatePendingSpellCast(bool assignCastCount) {
     PendingSpellCast* cast = s_freePendingSpellCasts.Head();
 
@@ -840,8 +768,6 @@ PendingSpellCast* CreatePendingSpellCast(bool assignCastCount) {
     return cast;
 }
 
-// VERIFY: e1f3a7c3 manual
-// OFFSET: 0x00805100
 void ReleasePendingSpellCast(PendingSpellCast* cast) {
     for (PendingSpellCast* node = s_pendingSpellCasts.Head(); node; node = s_pendingSpellCasts.Next(node)) {
         if (node == cast) {
@@ -851,8 +777,6 @@ void ReleasePendingSpellCast(PendingSpellCast* cast) {
     }
 }
 
-// VERIFY: 4917a9ff manual
-// OFFSET: 0x00805180
 PendingSpellCast* GetPendingSpellCast(uint8_t castCount, int32_t spellId, const WOWGUID& caster) {
     if (!spellId) {
         return nullptr;
@@ -867,8 +791,6 @@ PendingSpellCast* GetPendingSpellCast(uint8_t castCount, int32_t spellId, const 
     return nullptr;
 }
 
-// VERIFY: 01cc0239 auto
-// OFFSET: 0x008051D0
 PendingSpellCast* FindPendingSpellCast(const WOWGUID& castItem, PendingSpellCast* fallback, uint8_t castCount, int32_t spellId, const WOWGUID& caster) {
     PendingSpellCast* cast = GetPendingSpellCast(castCount, spellId, caster);
 
@@ -889,8 +811,6 @@ PendingSpellCast* FindPendingSpellCast(const WOWGUID& castItem, PendingSpellCast
     return cast;
 }
 
-// VERIFY: 1cc8cccc manual
-// OFFSET: 0x007FE8D0
 bool PendingSpellCast::IsCharmedUnitCast() const {
     if (!ClntObjMgrGetActivePlayerObj()) {
         return false;
@@ -901,8 +821,6 @@ bool PendingSpellCast::IsCharmedUnitCast() const {
     return controlled == this->m_data.m_caster;
 }
 
-// VERIFY: 03fbbea4 auto
-// OFFSET: 0x007FEC00
 void ClearSpellCastState(CGUnit_C* unit, PendingSpellCast* cast, const SpellRec* spell) {
     unit->ClearCastingSpell(unit->m_castSpellId, unit->m_unit->unitChannelSpell == 0, true);
     unit->ClearEffectKit(cast->m_data.m_spellId, SPELL_VISUAL_KIT_PRECAST, 0, 0, 0);
@@ -927,8 +845,6 @@ void ClearSpellCastState(CGUnit_C* unit, PendingSpellCast* cast, const SpellRec*
     unit->StopUpdatingMissileTrajectory(cast->m_data.m_spellId);
 }
 
-// VERIFY: 4345f843 manual
-// OFFSET: 0x007FA2E0
 void SpellVisualsHandleCastStart(CGUnit_C* unit, PendingSpellCastData* data, const SpellRec* spell) {
     if (!unit) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
@@ -978,8 +894,6 @@ void SpellVisualsHandleCastStart(CGUnit_C* unit, PendingSpellCastData* data, con
     }
 }
 
-// VERIFY: 98e97d79 manual
-// OFFSET: 0x00805330
 void StartSpellCastVisuals(CGUnit_C* unit, PendingSpellCast* cast, const SpellRec* spell, int32_t castTime, bool hidden) {
     if (!unit) {
         return;
@@ -1035,8 +949,6 @@ void StartSpellCastVisuals(CGUnit_C* unit, PendingSpellCast* cast, const SpellRe
     }
 }
 
-// VERIFY: 0e9e554a manual
-// OFFSET: 0x00806700
 void PendingSpellCast::OnSpellStartPacket(CDataStore* msg) {
     WOWGUID caster = this->m_data.m_caster;
     uint32_t castFlags = this->m_data.m_castFlags;
@@ -1167,8 +1079,6 @@ void PendingSpellCast::OnSpellStartPacket(CDataStore* msg) {
     }
 }
 
-// VERIFY: ccbce7b4 manual
-// OFFSET: 0x0080FEE0
 int32_t Packet_Group_30(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     SmartGUID castItem;
     SmartGUID caster;
@@ -1207,8 +1117,6 @@ int32_t Packet_Group_30(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
     return 1;
 }
 
-// VERIFY: 2ad579bf manual
-// OFFSET: 0x00722C50
 void CGUnit_C::SetPredictedPower(POWER_TYPE powerType, int32_t value) {
     uint32_t maximum = powerType == POWER_TYPE_HEALTH ? this->m_unit->unitFieldMaxhealth : this->m_unit->unitFieldMaxpower[powerType];
 
@@ -1231,8 +1139,6 @@ void CGUnit_C::SetPredictedPower(POWER_TYPE powerType, int32_t value) {
     }
 }
 
-// VERIFY: 936f6df8 manual
-// OFFSET: 0x007FD970
 bool Spell_C_GetSpellModifiers(const SpellRec* spell, SPELL_MOD_OP mod, int32_t& flat, int32_t& pct) {
     STORM_ASSERT(mod >= 0);
     STORM_ASSERT(mod < MAX_SPELL_MODIFIER);
@@ -1272,8 +1178,6 @@ bool Spell_C_GetSpellModifiers(const SpellRec* spell, SPELL_MOD_OP mod, int32_t&
     return true;
 }
 
-// VERIFY: 8fe30e90 manual
-// OFFSET: 0x007FDB50
 bool Spell_C_ModifySpellValue(const SpellRec* spell, int32_t& value, SPELL_MOD_OP modifier) {
     int32_t flat;
     int32_t pct;
@@ -1286,14 +1190,10 @@ bool Spell_C_ModifySpellValue(const SpellRec* spell, int32_t& value, SPELL_MOD_O
     return true;
 }
 
-// VERIFY: a04d6139 auto
-// OFFSET: 0x007FD790
 CMapEntity* Spell_C_GetSpellWorldObject() {
     return s_spellWorldObject;
 }
 
-// VERIFY: 91de1c39 auto
-// OFFSET: 0x007FCC30
 void Spell_C_DestroySpellWorldObject() {
     if (s_spellWorldObject) {
         World::ObjectDestroy(s_spellWorldObject);
@@ -1306,8 +1206,6 @@ void Spell_C_DestroySpellWorldObject() {
     }
 }
 
-// VERIFY: decfd300 manual
-// OFFSET: 0x007FECC0
 void HandleSpellFailedOrGo(CGUnit_C* unit, PendingSpellCast* cast, const SpellRec* spell, int32_t reason) {
     if (!unit) {
         return;
@@ -1376,8 +1274,6 @@ void HandleSpellFailedOrGo(CGUnit_C* unit, PendingSpellCast* cast, const SpellRe
     }
 }
 
-// VERIFY: 107a9a37 manual
-// OFFSET: 0x008054F0
 void FinishPendingSpellCast(PendingSpellCast* cast, const SpellRec* spell, CGUnit_C* unit) {
     bool playerCast = false;
 
@@ -1406,8 +1302,6 @@ void FinishPendingSpellCast(PendingSpellCast* cast, const SpellRec* spell, CGUni
     }
 }
 
-// VERIFY: 840e25a5 manual
-// OFFSET: 0x00801220
 bool Spell_C_HasCooldownOnEvent(const SpellRec* spell, WOWGUID guid) {
     CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__));
 
@@ -1428,8 +1322,6 @@ bool Spell_C_HasCooldownOnEvent(const SpellRec* spell, WOWGUID guid) {
     return (spell->m_attributes & SPELL_ATTR0::SPELL_ATTR0_COOLDOWN_ON_EVENT) != 0;
 }
 
-// VERIFY: 13e43b71 manual
-// OFFSET: 0x007FEF60
 void Spell_C_ModifyCategoryRecovery(int32_t& recovery, const SpellRec* spell, int32_t pet) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1462,8 +1354,6 @@ void Spell_C_ModifyCategoryRecovery(int32_t& recovery, const SpellRec* spell, in
     }
 }
 
-// VERIFY: fb43827f manual
-// OFFSET: 0x00805230
 void SpellHistory::AddHistory(int32_t spellId, int32_t itemId, uint32_t time, uint32_t recoveryTime, int32_t category, uint32_t categoryTime, uint32_t categoryRecoveryTime, bool onHold, int32_t startRecoveryCategory, uint32_t startRecoveryTime) {
     if (!recoveryTime && !categoryRecoveryTime && !onHold && !startRecoveryTime) {
         return;
@@ -1491,8 +1381,6 @@ void SpellHistory::AddHistory(int32_t spellId, int32_t itemId, uint32_t time, ui
     node->startRecoveryTime = startRecoveryTime;
 }
 
-// VERIFY: ab11e157 manual
-// OFFSET: 0x00802970
 void SpellHistory::ClearOnHold(int32_t spellId, uint32_t time, bool remove) {
     SPELLHISTORY* next;
 
@@ -1515,8 +1403,6 @@ void SpellHistory::ClearOnHold(int32_t spellId, uint32_t time, bool remove) {
     }
 }
 
-// VERIFY: b0e39839 manual
-// OFFSET: 0x00809C70
 int32_t Packet_SMSG_SPELL_FAILURE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     SmartGUID caster;
     *msg >> caster;
@@ -1556,8 +1442,6 @@ int32_t Packet_SMSG_SPELL_FAILURE(void* param, NETMESSAGE msgId, uint32_t time, 
     return 1;
 }
 
-// VERIFY: a8100be0 manual
-// OFFSET: 0x00806C30
 int32_t Packet_SMSG_PET_CAST_FAILED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     WOWGUID pet;
@@ -1603,8 +1487,6 @@ int32_t Packet_SMSG_PET_CAST_FAILED(void* param, NETMESSAGE msgId, uint32_t time
     return 1;
 }
 
-// VERIFY: b5828213 manual
-// OFFSET: 0x00806DD0
 int32_t Packet_SMSG_SPELL_COOLDOWN(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     bool startRecovery = false;
     bool ignoreEvent = false;
@@ -1698,8 +1580,6 @@ int32_t Packet_SMSG_SPELL_COOLDOWN(void* param, NETMESSAGE msgId, uint32_t time,
     return 1;
 }
 
-// VERIFY: e66e3d66 manual
-// OFFSET: 0x00809AF0
 int32_t Packet_SMSG_CAST_FAILED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID player = ClntObjMgrGetActivePlayer();
     uint8_t castCount;
@@ -1741,8 +1621,6 @@ int32_t Packet_SMSG_CAST_FAILED(void* param, NETMESSAGE msgId, uint32_t time, CD
     return 1;
 }
 
-// VERIFY: ca363f59 manual
-// OFFSET: 0x007FD830
 bool PendingSpellCast::HasValidTransports() const {
     C44Matrix matrix;
 
@@ -1757,8 +1635,6 @@ bool PendingSpellCast::HasValidTransports() const {
     return true;
 }
 
-// VERIFY: a5f8984e manual
-// OFFSET: 0x00804B20
 void Spell_C_AddToInTransitList(WOWGUID caster, const SpellRec* spell, uint32_t serverTime, uint32_t arrivalTime) {
     if (!spell || spell->m_speed <= 0.0f) {
         return;
@@ -1782,8 +1658,6 @@ void Spell_C_AddToInTransitList(WOWGUID caster, const SpellRec* spell, uint32_t 
     s_spellsInTransit.LinkNode(node, TSLIST_LINK_BEFORE, before);
 }
 
-// VERIFY: 7d01b8cd manual
-// OFFSET: 0x00802B00
 void SpellHistory::GarbageCollect(uint32_t timestamp) {
     SPELLHISTORY* next;
 
@@ -1807,8 +1681,6 @@ void SpellHistory::GarbageCollect(uint32_t timestamp) {
     }
 }
 
-// VERIFY: 67dd3e6d manual
-// OFFSET: 0x0080E1B0
 void PendingSpellCast::OnSpellGo(CDataStore* msg) {
     WOWGUID castItem = this->m_data.m_castItem;
     WOWGUID caster = this->m_data.m_caster;
@@ -2475,8 +2347,6 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
     }
 }
 
-// VERIFY: 2af0e265 manual
-// OFFSET: 0x007FDE00
 uint32_t Spell_C_GetPowerDisplayMod(POWER_TYPE powerType) {
     // Also a type past the last one, which a packet can name.
     if (static_cast<uint32_t>(powerType) >= NUM_POWER_TYPES) {
@@ -2486,8 +2356,6 @@ uint32_t Spell_C_GetPowerDisplayMod(POWER_TYPE powerType) {
     return s_powerDisplayMod[powerType];
 }
 
-// VERIFY: f2862d5e auto
-// OFFSET: 0x007FE4B0
 const char* GetPowerString(POWER_TYPE powerType) {
     const char* tokens[NUM_POWER_TYPES] = { "MANA", "RAGE", "FOCUS", "ENERGY", "HAPPINESS", "RUNES", "RUNIC_POWER" };
 
@@ -2498,8 +2366,6 @@ const char* GetPowerString(POWER_TYPE powerType) {
     return "";
 }
 
-// VERIFY: a2eb54f0 auto
-// OFFSET: 0x007FA290
 const SpellVisualRec* GetSpellVisual(const SpellRec* spell) {
     int32_t visualId = spell->m_spellVisualID[0];
 
@@ -2510,86 +2376,58 @@ const SpellVisualRec* GetSpellVisual(const SpellRec* spell) {
     return g_spellVisualDB.GetRecord(visualId);
 }
 
-// VERIFY: 8f243d8d manual
-// OFFSET: 0x007FD750
 bool Spell_C_CanTargetTerrain() {
     return (s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_LOCATION_MASK) != 0;
 }
 
-// VERIFY: 4bd9ca55 auto
-// OFFSET: 0x007FD7F0
 int32_t Spell_C_IsCursorWorldObjectHousing() {
     return s_cursorWorldObjectHousing;
 }
 
-// VERIFY: 53c745f7 auto
-// OFFSET: 0x007FE1A0
 void SpellSetFeedPetSpell(int32_t spellId) {
     s_feedPetSpell = spellId;
 }
 
-// VERIFY: 54519a8f manual
-// OFFSET: 0x007FD650
 bool Spell_C_CanTargetUnits() {
     return (s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_UNIT_SELECTION_MASK) != 0;
 }
 
-// VERIFY: 80b9e977 manual
-// OFFSET: 0x007FD670
 bool Spell_C_CanTargetParty() {
     return (s_needTargets & (SPELL_TARGET_TYPE::TARGET_FLAG_UNIT_PARTY | SPELL_TARGET_TYPE::TARGET_FLAG_UNIT_DEAD)) != 0;
 }
 
-// VERIFY: d32e5cfd manual
-// OFFSET: 0x007FD690
 bool Spell_C_CanTargetRaid() {
     return (s_needTargets & (SPELL_TARGET_TYPE::TARGET_FLAG_UNIT_RAID | SPELL_TARGET_TYPE::TARGET_FLAG_UNIT_DEAD)) != 0;
 }
 
-// VERIFY: d2ed91ed manual
-// OFFSET: 0x007FD6B0
 bool Spell_C_CanTargetFriends() {
     return (s_needTargets & (SPELL_TARGET_TYPE::TARGET_FLAG_UNIT_ALLY | SPELL_TARGET_TYPE::TARGET_FLAG_UNIT_DEAD)) != 0;
 }
 
-// VERIFY: f50aa77f manual
-// OFFSET: 0x007FD6D0
 bool Spell_C_CanTargetEnemies() {
     return (s_needTargets & (SPELL_TARGET_TYPE::TARGET_FLAG_UNIT_ENEMY | SPELL_TARGET_TYPE::TARGET_FLAG_UNIT_DEAD)) != 0;
 }
 
-// VERIFY: 3a1d8303 manual
-// OFFSET: 0x007FD6F0
 bool Spell_C_CanTargetAlive() {
     return (s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_DEAD_MASK) == 0;
 }
 
-// VERIFY: f7300290 auto
-// OFFSET: 0x007FD710
 bool Spell_C_CanTargetFriendCorpses() {
     return s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_CORPSE_ALLY;
 }
 
-// VERIFY: 9cd298b5 auto
-// OFFSET: 0x007FD720
 bool Spell_C_CanTargetEnemyCorpses() {
     return s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_CORPSE_ENEMY;
 }
 
-// VERIFY: 18b19838 manual
-// OFFSET: 0x007FD730
 bool Spell_C_CanTargetObjects() {
     return (s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_GAMEOBJECT_MASK) != 0;
 }
 
-// VERIFY: f1612f08 auto
-// OFFSET: 0x007FD780
 bool Spell_C_CanTargetNonCombatPet() {
     return s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_UNIT_NON_COMBAT_PET;
 }
 
-// VERIFY: 238bd596 manual
-// OFFSET: 0x007FFEA0
 bool Spell_C_CanTargetCorpse(const CGCorpse_C* corpse) {
     if (!s_targetingSpell) {
         return false;
@@ -2612,14 +2450,10 @@ bool Spell_C_CanTargetCorpse(const CGCorpse_C* corpse) {
     return false;
 }
 
-// VERIFY: f486f02f manual
-// OFFSET: 0x007FFF20
 bool Spell_C_CanTargetObject(const CGGameObject_C* object) {
     return (s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_GAMEOBJECT_MASK) && (object->m_obj->m_type & TYPE_GAMEOBJECT) && object->IsValidTargetForSpell(s_targetingSpell->m_data.m_castItem, s_targetingSpell->m_data.m_spellId);
 }
 
-// VERIFY: 6491424d auto
-// OFFSET: 0x00801880
 bool Spell_C_CanTargetMe() {
     if (s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_SELF_SELECTION_MASK) {
         SpellRec spell;
@@ -2633,8 +2467,6 @@ bool Spell_C_CanTargetMe() {
     return false;
 }
 
-// VERIFY: 665b5e31 manual
-// OFFSET: 0x008018F0
 bool Spell_C_CanTargetDead() {
     if (!s_targetingSpell) {
         return false;
@@ -2649,8 +2481,6 @@ bool Spell_C_CanTargetDead() {
     return (spell.m_attributesExB & SPELL_ATTR2::SPELL_ATTR2_ALLOW_DEAD_TARGET) != 0;
 }
 
-// VERIFY: 3e9a6e5e manual
-// OFFSET: 0x00801960
 bool Spell_C_CanTargetPossessedFriends() {
     if (!s_targetingSpell) {
         return false;
@@ -2661,8 +2491,6 @@ bool Spell_C_CanTargetPossessedFriends() {
     return (spell.m_attributesExF & SPELL_ATTR6::SPELL_ATTR6_ALLOW_ON_CHARMED_TARGETS) != 0;
 }
 
-// VERIFY: 1509504f manual
-// OFFSET: 0x00801B10
 bool Spell_C_TargetingSpellAllowsTerrain() {
     PendingSpellCast* targeting = s_targetingSpell;
 
@@ -2674,8 +2502,6 @@ bool Spell_C_TargetingSpellAllowsTerrain() {
     return g_spellDB.GetRecord(targeting->m_data.m_spellId, &spell) && (spell.m_attributesExF & SPELL_ATTR6::SPELL_ATTR6_CAN_TARGET_UNTARGETABLE);
 }
 
-// VERIFY: 50b87c34 manual
-// OFFSET: 0x007FFC40
 CGUnit_C* Spell_C_TargetImpliedTarget(CGUnit_C* target, const SpellRec* spell, uint32_t needTargets, CGUnit_C* caster) {
     if (needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_FRIENDLY_UNIT_MASK) {
         if (!caster->CanAttack(target)) {
@@ -2721,8 +2547,6 @@ CGUnit_C* Spell_C_TargetImpliedTarget(CGUnit_C* target, const SpellRec* spell, u
     return target;
 }
 
-// VERIFY: 30711268 manual
-// OFFSET: 0x00801650
 void Spell_C_GetMinMaxRange(CGUnit_C* caster, const SpellRec* spell, float* minRange, float* maxRange, CGObject_C* target) {
     *minRange = 0.0f;
     *maxRange = 0.0f;
@@ -2742,8 +2566,6 @@ void Spell_C_GetMinMaxRange(CGUnit_C* caster, const SpellRec* spell, float* minR
     Spell_C_GetMinMaxRange(caster, spell, minRange, maxRange, friendly, target);
 }
 
-// VERIFY: 97e96f86 manual
-// OFFSET: 0x00802C30
 void Spell_C::GetSpellRange(CGUnit_C* caster, int32_t spellId, float* minRange, float* maxRange, CGObject_C* target) {
     SpellRec spell;
 
@@ -2755,8 +2577,6 @@ void Spell_C::GetSpellRange(CGUnit_C* caster, int32_t spellId, float* minRange, 
     }
 }
 
-// VERIFY: e951a560 manual
-// OFFSET: 0x00803A50
 bool Spell_C::HandleSpriteRay(const WOWGUID& guid, bool checkRange) {
     PendingSpellCast* targeting = s_targetingSpell;
 
@@ -2901,15 +2721,11 @@ bool Spell_C::HandleSpriteRay(const WOWGUID& guid, bool checkRange) {
     return true;
 }
 
-// VERIFY: 402f8659 auto
-// OFFSET: 0x007FD950
 int32_t Packet_SMSG_FEIGN_DEATH_RESISTED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGGameUI::DisplayError(ERR_FEIGN_DEATH_RESISTED);
     return 1;
 }
 
-// VERIFY: ff87ae53 auto
-// OFFSET: 0x007FD800
 void Spell_C_CursorWorldObjectRotate() {
     s_cursorWorldObjectFacing = s_cursorWorldObjectFacing + HALF_PI;
 
@@ -2918,8 +2734,6 @@ void Spell_C_CursorWorldObjectRotate() {
     }
 }
 
-// VERIFY: 5da1ec93 auto
-// OFFSET: 0x007FDF60
 bool SpellIsTrackingAura(const SpellRec* spell) {
     for (int32_t i = 0; i < NUM_SPELL_EFFECTS; i++) {
         int32_t aura = spell->m_effectAura[i];
@@ -2932,8 +2746,6 @@ bool SpellIsTrackingAura(const SpellRec* spell) {
     return false;
 }
 
-// VERIFY: a97f4372 manual
-// OFFSET: 0x00800510
 int32_t Packet_SMSG_ON_CANCEL_EXPECTED_RIDE_VEHICLE_AURA(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -2944,8 +2756,6 @@ int32_t Packet_SMSG_ON_CANCEL_EXPECTED_RIDE_VEHICLE_AURA(void* param, NETMESSAGE
     return 1;
 }
 
-// VERIFY: 9a6eeb12 auto
-// OFFSET: 0x008007A0
 void Spell_C_SetPlayerClass(int32_t classId) {
     ChrClassesRec* rec = g_chrClassesDB.GetRecord(classId);
 
@@ -2954,8 +2764,6 @@ void Spell_C_SetPlayerClass(int32_t classId) {
     }
 }
 
-// VERIFY: 28235946 manual
-// OFFSET: 0x007FD900
 int32_t Packet_SMSG_GAMEOBJECT_RESET_STATE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
@@ -2968,8 +2776,6 @@ int32_t Packet_SMSG_GAMEOBJECT_RESET_STATE(void* param, NETMESSAGE msgId, uint32
     return 1;
 }
 
-// VERIFY: e42c1b1d auto
-// OFFSET: 0x007FDC60
 int32_t Packet_Group_32(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t group;
     uint8_t op;
@@ -2991,8 +2797,6 @@ int32_t Packet_Group_32(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
     return 1;
 }
 
-// VERIFY: 2541c8b3 manual
-// OFFSET: 0x00805FC0
 bool Spell_C_IsCurrentItem(int32_t itemId) {
     for (PendingSpellCast* cast = s_pendingSpellCasts.Head(); cast; cast = s_pendingSpellCasts.Next(cast)) {
         if (cast->m_data.m_castItem == cast->m_data.m_caster) {
@@ -3009,8 +2813,6 @@ bool Spell_C_IsCurrentItem(int32_t itemId) {
     return false;
 }
 
-// VERIFY: 1ec86af2 manual
-// OFFSET: 0x00807560
 void Spell_C_CancelAutoRepeat(bool notifyServer) {
     if (!s_autoRepeatingSpell) {
         return;
@@ -3049,8 +2851,6 @@ void Spell_C_CancelAutoRepeat(bool notifyServer) {
     }
 }
 
-// VERIFY: 2524719c auto
-// OFFSET: 0x007FDE50
 bool SpellRec::HasAura(const SpellRec* spell, int32_t aura) {
     for (int32_t i = 0; i < NUM_SPELL_EFFECTS; i++) {
         if (spell->m_effectAura[i] == aura) {
@@ -3061,8 +2861,6 @@ bool SpellRec::HasAura(const SpellRec* spell, int32_t aura) {
     return false;
 }
 
-// VERIFY: 86c68872 auto
-// OFFSET: 0x007FE1B0
 int32_t SpellRec::IsHelpfulOrHarmful(const SpellRec* srec) {
     STORM_ASSERT(srec);
 
@@ -3167,8 +2965,6 @@ int32_t SpellRec::IsHelpfulOrHarmful(const SpellRec* srec) {
     return SPELL_DISPOSITION_UNDETERMINED;
 }
 
-// VERIFY: 69f73b82 auto
-// OFFSET: 0x008009B0
 bool SpellRec::WillSummonCritter(const SpellRec* spell) {
     if (spell->m_effect[0] == SPELL_EFFECT_SUMMON) {
         SummonPropertiesRec* properties = g_summonPropertiesDB.GetRecord(spell->m_effectMiscValueB[0]);
@@ -3181,8 +2977,6 @@ bool SpellRec::WillSummonCritter(const SpellRec* spell) {
     return spell->m_effectAura[0] == SPELL_AURA_MOUNTED;
 }
 
-// VERIFY: 54ab5610 manual
-// OFFSET: 0x007FFA30
 int32_t Spell_C_GetSpellReagentUses(const SpellRec* spell) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -3207,8 +3001,6 @@ int32_t Spell_C_GetSpellReagentUses(const SpellRec* spell) {
     return uses == SPELL_REAGENT_USES_UNSET ? 0 : uses;
 }
 
-// VERIFY: 1bbeb20f auto
-// OFFSET: 0x00801770
 int32_t Spell_C_GetSpellReagentUses(int32_t spellId) {
     SpellRec spell;
 
@@ -3219,8 +3011,6 @@ int32_t Spell_C_GetSpellReagentUses(int32_t spellId) {
     return Spell_C_GetSpellReagentUses(&spell);
 }
 
-// VERIFY: db856fff manual
-// OFFSET: 0x00807980
 bool SpellHistory::GetSpellCooldown(int32_t spellId, int32_t itemId, uint32_t* duration, uint32_t* start, uint32_t* enable) {
     if (enable) {
         *enable = 1;
@@ -3355,14 +3145,10 @@ bool SpellHistory::GetSpellCooldown(int32_t spellId, int32_t itemId, uint32_t* d
     return latest != now;
 }
 
-// VERIFY: a5bd03ff auto
-// OFFSET: 0x00809000
 bool Spell_C_GetSpellCooldown(int32_t spellId, int32_t petSpell, uint32_t* duration, uint32_t* startTime, uint32_t* enable) {
     return s_spellHistory[petSpell].GetSpellCooldown(spellId, 0, duration, startTime, enable);
 }
 
-// VERIFY: f18946a2 auto
-// OFFSET: 0x007FD440
 static bool GetEffectModifierType(int32_t effect, bool* periodic, int32_t aura, bool* rounded) {
     *rounded = false;
     *periodic = false;
@@ -3426,8 +3212,6 @@ static bool GetEffectModifierType(int32_t effect, bool* periodic, int32_t aura, 
     return false;
 }
 
-// VERIFY: 207d6b5b manual
-// OFFSET: 0x007FDBA0
 bool Spell_C_ModifySpellValue(const SpellRec* spell, float& value, SPELL_MOD_OP modifier) {
     int32_t flat;
     int32_t pct;
@@ -3440,8 +3224,6 @@ bool Spell_C_ModifySpellValue(const SpellRec* spell, float& value, SPELL_MOD_OP 
     return true;
 }
 
-// VERIFY: f7b1dbf5 manual
-// OFFSET: 0x007FDBE0
 static bool Spell_C_ModifySpellValue(const SpellRec* spell, CUnreal& value, SPELL_MOD_OP modifier) {
     int32_t flat;
     int32_t pct;
@@ -3454,8 +3236,6 @@ static bool Spell_C_ModifySpellValue(const SpellRec* spell, CUnreal& value, SPEL
     return true;
 }
 
-// VERIFY: 49227fd2 auto
-// OFFSET: 0x007FDE80
 const int32_t* SpellRec::GetClassMask(const SpellRec* spell, int32_t effectIndex) {
     switch (effectIndex) {
         case 0:
@@ -3472,8 +3252,6 @@ const int32_t* SpellRec::GetClassMask(const SpellRec* spell, int32_t effectIndex
     return nullptr;
 }
 
-// VERIFY: 9c2128c3 auto
-// OFFSET: 0x007FDEC0
 bool SpellRec::IsAffectedBy(const SpellRec* spell, const SpellRec* modifier, int32_t effect) {
     if (!spell || !modifier || spell->m_spellClassSet != modifier->m_spellClassSet) {
         return false;
@@ -3490,14 +3268,10 @@ bool SpellRec::IsAffectedBy(const SpellRec* spell, const SpellRec* modifier, int
     return false;
 }
 
-// VERIFY: b26cb571 manual
-// OFFSET: 0x007FE850
 bool SpellRec::UsableInShapeshift(const SpellRec* spell, int32_t form) {
     return form >= 0 && (spell->m_shapeshiftMask[form / SPELL_MASK_BITS_PER_WORD] & (1 << (form & SPELL_MASK_WORD_BIT_MASK)));
 }
 
-// VERIFY: 18bb777f manual
-// OFFSET: 0x007FF070
 uint32_t Spell_C_GetSpellLevel(const SpellRec* spell, BOOL isPet, BOOL isUnit) {
     CGUnit_C* unit;
 
@@ -3516,8 +3290,6 @@ uint32_t Spell_C_GetSpellLevel(const SpellRec* spell, BOOL isPet, BOOL isUnit) {
     return static_cast<uint32_t>(unit->GetSpellRank(spell)) / SPELL_RANK_POINTS_PER_LEVEL;
 }
 
-// VERIFY: afcd1587 auto
-// OFFSET: 0x007FF100
 int32_t Spell_C_GetPowerCostPerSecond(const SpellRec* srec, const CGUnit_C* unit) {
     STORM_ASSERT(srec);
 
@@ -3537,8 +3309,6 @@ int32_t Spell_C_GetPowerCostPerSecond(const SpellRec* srec, const CGUnit_C* unit
     return cost;
 }
 
-// VERIFY: 9130a9d8 manual
-// OFFSET: 0x007FF180
 int32_t SpellRec::GetCastTime(const SpellRec* spell, BOOL isPet, BOOL isUnit, BOOL allowNegative) {
     if (!spell) {
         return 0;
@@ -3610,22 +3380,16 @@ int32_t SpellRec::GetCastTime(const SpellRec* spell, BOOL isPet, BOOL isUnit, BO
     return castTime;
 }
 
-// VERIFY: 5d32a52a auto
-// OFFSET: 0x007FF380
 bool SpellRec::IsMeleeRange(const SpellRec* spell) {
     SpellRangeRec* rec = g_spellRangeDB.GetRecord(spell->m_rangeIndex);
     return rec && (rec->m_flags & SPELL_RANGE_FLAG_MELEE);
 }
 
-// VERIFY: 62ade261 auto
-// OFFSET: 0x007FF3C0
 bool SpellRec::IsMinimumRange(const SpellRec* spell) {
     SpellRangeRec* rec = g_spellRangeDB.GetRecord(spell->m_rangeIndex);
     return rec && (rec->m_flags & SPELL_RANGE_FLAG_RANGED);
 }
 
-// VERIFY: accadc29 manual
-// OFFSET: 0x007FF400
 void SpellRec::GetMinRange(const SpellRec* spell, float* range) {
     SpellRangeRec* rec = g_spellRangeDB.GetRecord(spell->m_rangeIndex);
 
@@ -3645,8 +3409,6 @@ void SpellRec::GetMinRange(const SpellRec* spell, float* range) {
     }
 }
 
-// VERIFY: 823383e2 manual
-// OFFSET: 0x007FF480
 void Spell_C_GetMinMaxRange(CGUnit_C* caster, const SpellRec* spell, float* minRange, float* maxRange, int32_t friendly, CGObject_C* target) {
     CGUnit_C* targetUnit = target && (target->m_obj->m_type & TYPE_UNIT) ? static_cast<CGUnit_C*>(target) : nullptr;
 
@@ -3725,8 +3487,6 @@ void Spell_C_GetMinMaxRange(CGUnit_C* caster, const SpellRec* spell, float* minR
     *maxRange = *maxRange + bonus;
 }
 
-// VERIFY: ac5e661b manual
-// OFFSET: 0x007FF770
 void Spell_C_GetMinMaxPoints(const SpellRec* spell, uint32_t effectIndex, float* minPoints, float* maxPoints, int32_t spellLevel, BOOL isPet, BOOL isUnit, int32_t noModifiers) {
     *minPoints = 0.0f;
     *maxPoints = 0.0f;
@@ -3807,16 +3567,12 @@ void Spell_C_GetMinMaxPoints(const SpellRec* spell, uint32_t effectIndex, float*
     }
 }
 
-// VERIFY: 63ede24e manual
-// OFFSET: 0x00800770
 bool SpellRec::HasModifier(const SpellRec* spell, SPELL_MOD_OP modifier) {
     int32_t flat;
     int32_t pct;
     return Spell_C_GetSpellModifiers(spell, modifier, flat, pct);
 }
 
-// VERIFY: 03db76ed manual
-// OFFSET: 0x00800A70
 int32_t Spell_C_GetDuration(const SpellRec* spell, BOOL isPet, BOOL isUnit, int32_t noModifiers, int32_t applyHaste) {
     if (!spell) {
         return 0;
@@ -3857,8 +3613,6 @@ int32_t Spell_C_GetDuration(const SpellRec* spell, BOOL isPet, BOOL isUnit, int3
     return duration;
 }
 
-// VERIFY: 885593c4 manual
-// OFFSET: 0x00800D60
 bool Spell_C_HasNoReagentCost(CGPlayer_C* player, const SpellRec* spell) {
     if ((player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PREPARATION) && (spell->m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_NO_REAGENT_COST_WITH_AURA)) {
         return true;
@@ -3877,8 +3631,6 @@ bool Spell_C_HasNoReagentCost(CGPlayer_C* player, const SpellRec* spell) {
     return false;
 }
 
-// VERIFY: bfe60446 manual
-// OFFSET: 0x008016C0
 int32_t Spell_C_GetMinMaxPoints(const SpellRec* spell, uint32_t effectIndex, int32_t* minPoints, int32_t* maxPoints, int32_t spellLevel, BOOL isPet, BOOL isUnit, int32_t noModifiers) {
     float low;
     float high;
@@ -3888,14 +3640,10 @@ int32_t Spell_C_GetMinMaxPoints(const SpellRec* spell, uint32_t effectIndex, int
     return 0;
 }
 
-// VERIFY: 3cc995d6 auto
-// OFFSET: 0x007FD630
 int32_t Spell_C_GetTargetingSpell() {
     return s_targetingSpell ? s_targetingSpell->m_data.m_spellId : 0;
 }
 
-// VERIFY: 8d996461 auto
-// OFFSET: 0x008090C0
 bool Spell_C_GetItemCooldown(CGItem_C* item, uint32_t* duration, uint32_t* start, uint32_t* enable) {
     if (!item) {
         return false;
@@ -3904,8 +3652,6 @@ bool Spell_C_GetItemCooldown(CGItem_C* item, uint32_t* duration, uint32_t* start
     return s_spellHistory[SPELL_HISTORY_PLAYER].GetSpellCooldown(item->GetEnchantmentSpell(SPELL_EFFECT_NONE), item->m_obj->m_entryID, duration, start, enable);
 }
 
-// VERIFY: dac09432 auto
-// OFFSET: 0x007FCCA0
 const char* GetSpellFailedResult(int32_t reason) {
     switch (reason) {
         case SPELL_FAILED_SUCCESS:
@@ -4287,8 +4033,6 @@ const char* GetSpellFailedResult(int32_t reason) {
     }
 }
 
-// VERIFY: 338bf6ad auto
-// OFFSET: 0x007FD5F0
 bool Spell_C_SpellUsesReagent(const SpellRec* spell, int32_t itemID) {
     STORM_ASSERT(itemID);
 
@@ -4301,14 +4045,10 @@ bool Spell_C_SpellUsesReagent(const SpellRec* spell, int32_t itemID) {
     return false;
 }
 
-// VERIFY: 102740d5 auto
-// OFFSET: 0x007FD640
 PendingSpellCast* Spell_C_GetTargetingSpellCast() {
     return s_targetingSpell;
 }
 
-// VERIFY: 1e96df1d auto
-// OFFSET: 0x007FD760
 int32_t Spell_C_CanTargetItems() {
     return (s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_ITEM_SELECTION_MASK) != 0;
 }
@@ -4321,26 +4061,18 @@ int32_t Spell_C_CanTargetGlyphSlot() {
     return (s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_GLYPH_SLOT) != 0;
 }
 
-// VERIFY: e4e8f874 auto
-// OFFSET: 0x007FD7A0
 CM2Model* Spell_C_GetCursorWorldObjectModel() {
     return s_spellWorldModel;
 }
 
-// VERIFY: e512de8b auto
-// OFFSET: 0x007FD7B0
 void Spell_C_SetCursorWorldObjectPosition(const C3Vector& position) {
     s_cursorWorldObjectPosition = position;
 }
 
-// VERIFY: 1a823145 auto
-// OFFSET: 0x007FD7E0
 const C3Vector& Spell_C_GetCursorWorldObjectPosition() {
     return s_cursorWorldObjectPosition;
 }
 
-// VERIFY: 9616d0ac manual
-// OFFSET: 0x007FDFA0
 static bool SpellCancelsAura(const SpellRec* spell, const SpellRec* aura, uint32_t auraEffect) {
     if (!spell || !(spell->m_attributesEx & SPELL_ATTR1::SPELL_ATTR1_IMMUNITY_PURGES_EFFECT) || (aura->m_attributes & SPELL_ATTR0::SPELL_ATTR0_NO_IMMUNITIES)) {
         return false;
@@ -4388,8 +4120,6 @@ static bool SpellCancelsAura(const SpellRec* spell, const SpellRec* aura, uint32
     return false;
 }
 
-// VERIFY: 4e168416 manual
-// OFFSET: 0x007FE3E0
 uint32_t GetRequiredAuraVisionBitmask(const SpellRec* spell) {
     uint32_t mask = spell->m_requiredAuraVision > 0 ? 1 << (spell->m_requiredAuraVision - 1) : 0;
 
@@ -4406,8 +4136,6 @@ uint32_t GetRequiredAuraVisionBitmask(const SpellRec* spell) {
     return mask;
 }
 
-// VERIFY: 62cca87e manual
-// OFFSET: 0x007FE890
 bool SpellRec::NotUsableInShapeshiftForm(const SpellRec* spell, int32_t form) {
     if (form < 0) {
         return false;
@@ -4416,8 +4144,6 @@ bool SpellRec::NotUsableInShapeshiftForm(const SpellRec* spell, int32_t form) {
     return (spell->m_shapeshiftExclude[form / SPELL_MASK_BITS_PER_WORD] & (1 << (form % SPELL_MASK_BITS_PER_WORD))) != 0;
 }
 
-// VERIFY: 2ba175f5 manual
-// OFFSET: 0x007FEA80
 void SpellMissingItemCallback(int32_t itemId, const WOWGUID& guid, void* param, bool success) {
     int32_t reason = static_cast<int32_t>(reinterpret_cast<intptr_t>(param));
     UIErrors error = ERR_SPELL_FAILED_S;
@@ -4443,8 +4169,6 @@ void SpellMissingItemCallback(int32_t itemId, const WOWGUID& guid, void* param, 
     CGGameUI::DisplayError(error, text);
 }
 
-// VERIFY: 2f537c65 auto
-// OFFSET: 0x007FEB50
 void SpellMissingItemsCallback(int32_t itemId, const WOWGUID& guid, void* param, bool success) {
     char format[1024];
     SStrCopy(format, FrameScript_GetFormat("SPELL_FAILED_NEED_MORE_ITEMS", -1, GENDER_NOT_APPLICABLE), sizeof(format));
@@ -4462,8 +4186,6 @@ void SpellMissingItemsCallback(int32_t itemId, const WOWGUID& guid, void* param,
     CGGameUI::DisplayError(ERR_SPELL_FAILED_S, text);
 }
 
-// VERIFY: 52758823 auto
-// OFFSET: 0x007FEF10
 void GetCustomSpellFailedString(char* buffer, uint32_t size, int32_t customError) {
     char token[64];
     SStrPrintf(token, sizeof(token), "%s_%d", "SPELL_FAILED_CUSTOM_ERROR", customError);
@@ -4471,8 +4193,6 @@ void GetCustomSpellFailedString(char* buffer, uint32_t size, int32_t customError
     CGGameUI::DisplayError(ERR_SPELL_FAILED_S, buffer);
 }
 
-// VERIFY: 0e3e8924 manual
-// OFFSET: 0x007FFF60
 float Spell_C_GetCursorWorldObjectFacing() {
     if (s_cursorWorldObjectHousing) {
         return s_cursorWorldObjectFacing;
@@ -4488,23 +4208,17 @@ float Spell_C_GetCursorWorldObjectFacing() {
     return s_cursorWorldObjectFacing;
 }
 
-// VERIFY: 78608420 manual
-// OFFSET: 0x00802A50
 void SpellHistory::ClearAll() {
     while (SPELLHISTORY* history = this->m_spellHistory.Head()) {
         this->m_freeList.LinkToTail(history);
     }
 }
 
-// VERIFY: 1a68408e manual
-// OFFSET: 0x008078E0
 SpellHistory::~SpellHistory() {
     this->m_spellHistory.Clear();
     this->m_freeList.Clear();
 }
 
-// VERIFY: 7c88da8e auto
-// OFFSET: 0x00804010
 int32_t Packet_Group_31(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t spellId;
     WOWGUID guid;
@@ -4547,8 +4261,6 @@ int32_t Packet_Group_31(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
     return 1;
 }
 
-// VERIFY: 81391441 auto
-// OFFSET: 0x00804110
 int32_t Packet_SMSG_COOLDOWN_CHEAT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
@@ -4569,8 +4281,6 @@ int32_t Packet_SMSG_COOLDOWN_CHEAT(void* param, NETMESSAGE msgId, uint32_t time,
     return 1;
 }
 
-// VERIFY: 7425edb0 manual
-// OFFSET: 0x00804430
 bool Spell_C_CancelsAuraEffect(const CGUnit_C* unit, const SpellRec* spell, int32_t auraType, int32_t* reason) {
     bool found = false;
     SpellRec aura;
@@ -4606,8 +4316,6 @@ bool Spell_C_CancelsAuraEffect(const CGUnit_C* unit, const SpellRec* spell, int3
     return found;
 }
 
-// VERIFY: 6bd9469f auto
-// OFFSET: 0x00804590
 bool Spell_C_CancelsStun(const CGUnit_C* unit, const SpellRec* spell, int32_t* reason) {
     if (reason) {
         *reason = 0;
@@ -4616,8 +4324,6 @@ bool Spell_C_CancelsStun(const CGUnit_C* unit, const SpellRec* spell, int32_t* r
     return Spell_C_CancelsAuraEffect(unit, spell, SPELL_AURA_MOD_STUN, reason);
 }
 
-// VERIFY: 65a88e05 auto
-// OFFSET: 0x008045C0
 bool Spell_C_CancelsSilence(const CGUnit_C* unit, const SpellRec* spell, int32_t* reason) {
     if (reason) {
         *reason = 0;
@@ -4626,8 +4332,6 @@ bool Spell_C_CancelsSilence(const CGUnit_C* unit, const SpellRec* spell, int32_t
     return Spell_C_CancelsAuraEffect(unit, spell, SPELL_AURA_MOD_SILENCE, reason) || Spell_C_CancelsAuraEffect(unit, spell, SPELL_AURA_MOD_PACIFY_SILENCE, reason);
 }
 
-// VERIFY: c9a4c918 auto
-// OFFSET: 0x00804610
 bool Spell_C_CancelsPacify(const CGUnit_C* unit, const SpellRec* spell, int32_t* reason) {
     if (reason) {
         *reason = 0;
@@ -4636,8 +4340,6 @@ bool Spell_C_CancelsPacify(const CGUnit_C* unit, const SpellRec* spell, int32_t*
     return Spell_C_CancelsAuraEffect(unit, spell, SPELL_AURA_MOD_PACIFY, reason) || Spell_C_CancelsAuraEffect(unit, spell, SPELL_AURA_MOD_PACIFY_SILENCE, reason);
 }
 
-// VERIFY: 851db6e3 auto
-// OFFSET: 0x00804660
 bool Spell_C_CancelsFear(const CGUnit_C* unit, const SpellRec* spell, int32_t* reason) {
     if (reason) {
         *reason = 0;
@@ -4646,8 +4348,6 @@ bool Spell_C_CancelsFear(const CGUnit_C* unit, const SpellRec* spell, int32_t* r
     return Spell_C_CancelsAuraEffect(unit, spell, SPELL_AURA_MOD_FEAR, reason);
 }
 
-// VERIFY: bb2a34cc auto
-// OFFSET: 0x00804690
 bool Spell_C_CancelsConfuse(const CGUnit_C* unit, const SpellRec* spell, int32_t* reason) {
     if (reason) {
         *reason = 0;
@@ -4656,8 +4356,6 @@ bool Spell_C_CancelsConfuse(const CGUnit_C* unit, const SpellRec* spell, int32_t
     return Spell_C_CancelsAuraEffect(unit, spell, SPELL_AURA_MOD_CONFUSE, reason);
 }
 
-// VERIFY: 7ba2f519 auto
-// OFFSET: 0x008046C0
 bool Spell_C_CancelsCharm(const CGUnit_C* unit, const SpellRec* spell, int32_t* reason) {
     if (reason) {
         *reason = 0;
@@ -4666,8 +4364,6 @@ bool Spell_C_CancelsCharm(const CGUnit_C* unit, const SpellRec* spell, int32_t* 
     return Spell_C_CancelsAuraEffect(unit, spell, SPELL_AURA_MOD_CHARM, reason) || Spell_C_CancelsAuraEffect(unit, spell, SPELL_AURA_AOE_CHARM, reason) || Spell_C_CancelsAuraEffect(unit, spell, SPELL_AURA_MOD_POSSESS, reason);
 }
 
-// VERIFY: 751283a6 manual
-// OFFSET: 0x00804720
 void SpellHistory::RemoveStartCooldown(int32_t startRecoveryCategory) {
     bool removed = false;
 
@@ -4685,15 +4381,11 @@ void SpellHistory::RemoveStartCooldown(int32_t startRecoveryCategory) {
     }
 }
 
-// VERIFY: 3c3b6e25 auto
-// OFFSET: 0x00804780
 void Spell_C_PetSpellFailedUpdateCooldowns(int32_t spellId) {
     s_spellHistory[SPELL_HISTORY_PET].RemoveStartCooldown(spellId);
     CGPetInfo::UpdateCooldowns();
 }
 
-// VERIFY: 474b58ab manual
-// OFFSET: 0x008047A0
 void Spell_C_ClearInTransitList() {
     SpellInTransit* spell = s_spellsInTransit.Head();
 
@@ -4705,8 +4397,6 @@ void Spell_C_ClearInTransitList() {
     }
 }
 
-// VERIFY: e7eb7309 auto
-// OFFSET: 0x00804AF0
 void Spell_C_ClearCooldowns() {
     s_itemCooldowns.InternalClear(0);
 
@@ -4715,8 +4405,6 @@ void Spell_C_ClearCooldowns() {
     }
 }
 
-// VERIFY: 1d8a9dca manual
-// OFFSET: 0x00804C10
 void Spell_C_UpdateInTransitList() {
     uint32_t now = OsGetAsyncTimeMs();
     SpellInTransit* spell = s_spellsInTransit.Head();
@@ -4734,8 +4422,6 @@ void Spell_C_UpdateInTransitList() {
     }
 }
 
-// VERIFY: 28603e8e manual
-// OFFSET: 0x00804CC0
 int32_t Spell_C_IsSpellInTransit(WOWGUID caster, uint32_t spellId, uint32_t castTime) {
     for (SpellInTransit* spell = s_spellsInTransit.Head(); spell; spell = s_spellsInTransit.Next(spell)) {
         if (spell->m_caster == caster && spell->m_spellId == static_cast<int32_t>(spellId) && spell->m_serverTime == castTime) {
@@ -4745,8 +4431,6 @@ int32_t Spell_C_IsSpellInTransit(WOWGUID caster, uint32_t spellId, uint32_t cast
 
     return 0;
 }
-// VERIFY: dbeddd39 manual
-// OFFSET: 0x00809030
 bool Spell_C_GetItemCooldown(int32_t itemId, uint32_t* duration, uint32_t* start, uint32_t* enable) {
     WOWGUID player = ClntObjMgrGetActivePlayer();
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, player, ItemCheckCooldownCallback, nullptr, true);
@@ -4764,8 +4448,6 @@ bool Spell_C_GetItemCooldown(int32_t itemId, uint32_t* duration, uint32_t* start
     return false;
 }
 
-// VERIFY: 95db2eb3 auto
-// OFFSET: 0x0080ABE0
 void ItemCheckCooldownCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success && Spell_C_GetItemCooldown(id, nullptr, nullptr, nullptr)) {
         CGSpellBook::UpdateCooldowns();
@@ -4773,8 +4455,6 @@ void ItemCheckCooldownCallback(int32_t id, const WOWGUID& guid, void* param, boo
     }
 }
 
-// VERIFY: 41a8c8a3 manual
-// OFFSET: 0x0080E060
 void Spell_C_AddPendingItemCooldown(int32_t itemId, int32_t spellId, uint32_t time, bool onHold) {
     HASHKEY_NONE key;
     ITEMCOOLDOWNHASHNODE* node = s_itemCooldowns.Ptr(itemId, key);
@@ -4788,8 +4468,6 @@ void Spell_C_AddPendingItemCooldown(int32_t itemId, int32_t spellId, uint32_t ti
     node->onHold = onHold;
 }
 
-// VERIFY: bcfe0d9d auto
-// OFFSET: 0x007FE470
 static bool SpellVisualKitHasChainEffect(const SpellVisualKitRec* kit) {
     for (uint32_t i = 0; i < sizeof(kit->m_charProc) / sizeof(kit->m_charProc[0]); i++) {
         if (!kit->m_charProc[i] || kit->m_charProc[i] == SPELL_VISUAL_CHAR_PROC_CHAIN_LIGHTNING_12) {
@@ -4800,8 +4478,6 @@ static bool SpellVisualKitHasChainEffect(const SpellVisualKitRec* kit) {
     return false;
 }
 
-// VERIFY: 88789792 auto
-// OFFSET: 0x00800390
 void Spell_C_PetTameFailure(uint8_t reason) {
     const char* token;
 
@@ -4864,8 +4540,6 @@ void Spell_C_PetTameFailure(uint8_t reason) {
     CGGameUI::DisplayError(ERR_TAME_FAILED, text);
 }
 
-// VERIFY: af4cb118 manual
-// OFFSET: 0x00800470
 int32_t Packet_SMSG_SPELL_UPDATE_CHAIN_TARGETS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID caster;
     msg->Get(caster.m_guid);
@@ -4888,8 +4562,6 @@ int32_t Packet_SMSG_SPELL_UPDATE_CHAIN_TARGETS(void* param, NETMESSAGE msgId, ui
     return 1;
 }
 
-// VERIFY: 40ea9fd4 manual
-// OFFSET: 0x00800550
 static int32_t UnitOnRemoteMissileTrajectoryCollision(WOWGUID guid, void* param) {
     CGObject_C* object = ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -4900,8 +4572,6 @@ static int32_t UnitOnRemoteMissileTrajectoryCollision(WOWGUID guid, void* param)
     return 1;
 }
 
-// VERIFY: e6b2f017 auto
-// OFFSET: 0x008005A0
 int32_t Packet_SMSG_SET_PROJECTILE_POSITION(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     MissileCollisionData data;
     data.m_position.x = 0.0f;
@@ -4917,8 +4587,6 @@ int32_t Packet_SMSG_SET_PROJECTILE_POSITION(void* param, NETMESSAGE msgId, uint3
     return 1;
 }
 
-// VERIFY: 679f44cf manual
-// OFFSET: 0x00800610
 int32_t Packet_SMSG_PLAY_SPELL_VISUAL(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
@@ -4938,8 +4606,6 @@ int32_t Packet_SMSG_PLAY_SPELL_VISUAL(void* param, NETMESSAGE msgId, uint32_t ti
     return 1;
 }
 
-// VERIFY: d9c2084e manual
-// OFFSET: 0x008006C0
 int32_t Packet_SMSG_PLAY_SPELL_IMPACT(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
@@ -4959,8 +4625,6 @@ int32_t Packet_SMSG_PLAY_SPELL_IMPACT(void* param, NETMESSAGE msgId, uint32_t ti
     return 1;
 }
 
-// VERIFY: 23ec14f4 auto
-// OFFSET: 0x00800950
 bool SpellAppliesNonStanceShapeshift(const SpellRec* spell) {
     for (uint32_t i = 0; i < sizeof(spell->m_effectAura) / sizeof(spell->m_effectAura[0]); i++) {
         if (spell->m_effectAura[i] != SPELL_AURA_MOD_SHAPESHIFT) {
@@ -4977,8 +4641,6 @@ bool SpellAppliesNonStanceShapeshift(const SpellRec* spell) {
     return false;
 }
 
-// VERIFY: 28d55e5b manual
-// OFFSET: 0x00800A00
 void Spell_C_SetAutoRepeatingSpell(int32_t spellId) {
     if (s_autoRepeatingSpell == spellId) {
         return;
@@ -4999,8 +4661,6 @@ void Spell_C_SetAutoRepeatingSpell(int32_t spellId) {
     }
 }
 
-// VERIFY: 9a0a630e manual
-// OFFSET: 0x00800BF0
 bool Spell_C_SpellVisualHasChainEffect(const SpellVisualRec* visRec) {
     STORM_ASSERT(visRec);
 
@@ -5038,8 +4698,6 @@ bool Spell_C_SpellVisualHasChainEffect(const SpellVisualRec* visRec) {
     return kit && SpellVisualKitHasChainEffect(kit);
 }
 
-// VERIFY: 2d56a1b9 manual
-// OFFSET: 0x00800D00
 SpellVisualKitRec* Spell_C_GetAppropriateImpactKit(const SpellVisualRec* visual, int32_t caster) {
     SpellVisualKitRec* kit = g_spellVisualKitDB.GetRecord(caster ? visual->m_casterImpactKit : visual->m_targetImpactKit);
 
@@ -5050,8 +4708,6 @@ SpellVisualKitRec* Spell_C_GetAppropriateImpactKit(const SpellVisualRec* visual,
     return g_spellVisualKitDB.GetRecord(visual->m_impactKit);
 }
 
-// VERIFY: 50dd76ca manual
-// OFFSET: 0x008019C0
 float Spell_C_GetSpellRadius() {
     PendingSpellCast* targetingSpell = s_targetingSpell;
     STORM_ASSERT(targetingSpell);
@@ -5089,8 +4745,6 @@ float Spell_C_GetSpellRadius() {
     return radius;
 }
 
-// VERIFY: 780f5311 manual
-// OFFSET: 0x00801B80
 int32_t Packet_SMSG_SPELL_DELAYED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     SmartGUID guid;
     *msg >> guid;
@@ -5112,8 +4766,6 @@ int32_t Packet_SMSG_SPELL_DELAYED(void* param, NETMESSAGE msgId, uint32_t time, 
     return 1;
 }
 
-// VERIFY: 5bdf9b1f auto
-// OFFSET: 0x00802090
 int32_t Packet_SMSG_PET_TAME_FAILURE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t reason;
     msg->Get(reason);
@@ -5121,8 +4773,6 @@ int32_t Packet_SMSG_PET_TAME_FAILURE(void* param, NETMESSAGE msgId, uint32_t tim
     return 1;
 }
 
-// VERIFY: ca8bfe75 manual
-// OFFSET: 0x008020C0
 int32_t Packet_SMSG_UNIT_SPELLCAST_START(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     SmartGUID caster;
     *msg >> caster;
@@ -5159,8 +4809,6 @@ int32_t Packet_SMSG_UNIT_SPELLCAST_START(void* param, NETMESSAGE msgId, uint32_t
     return 1;
 }
 
-// VERIFY: 24535fb9 manual
-// OFFSET: 0x00802A10
 void SpellHistory::DelayCooldown(int32_t spellId, int32_t delay) {
     for (SPELLHISTORY* history = this->m_spellHistory.Head(); history; history = this->m_spellHistory.Next(history)) {
         if (history->spellID == spellId) {
@@ -5170,8 +4818,6 @@ void SpellHistory::DelayCooldown(int32_t spellId, int32_t delay) {
     }
 }
 
-// VERIFY: 6a53b8e9 auto
-// OFFSET: 0x00802BA0
 void Spell_C_ModifyCooldown(int32_t spellId, uint32_t time, int32_t index, int32_t remove) {
     s_spellHistory[index].ClearOnHold(spellId, time, remove != 0);
     CGSpellBook::UpdateCooldowns();
@@ -5184,8 +4830,6 @@ void Spell_C_ModifyCooldown(int32_t spellId, uint32_t time, int32_t index, int32
     }
 }
 
-// VERIFY: d71e0c5b auto
-// OFFSET: 0x00802BF0
 void Spell_C_DelayCooldown(int32_t index, int32_t spellId, int32_t delay) {
     s_spellHistory[index].DelayCooldown(spellId, delay);
     CGSpellBook::UpdateCooldowns();
@@ -5198,8 +4842,6 @@ void Spell_C_DelayCooldown(int32_t index, int32_t spellId, int32_t delay) {
     }
 }
 
-// VERIFY: 019f1364 auto
-// OFFSET: 0x007FDF20
 static bool SpellHasUnitAuraEffect(const SpellRec* spell) {
     for (uint32_t i = 0; i < sizeof(spell->m_effect) / sizeof(spell->m_effect[0]); i++) {
         if (Spell_IsUnitAuraEffect(spell->m_effect[i])) {
@@ -5210,8 +4852,6 @@ static bool SpellHasUnitAuraEffect(const SpellRec* spell) {
     return false;
 }
 
-// VERIFY: 76133823 manual
-// OFFSET: 0x00802CB0
 bool Spell_C_IsActiveSpell(const SpellRec* spell, const CGUnit_C* unit) {
     if (!unit) {
         return false;
@@ -5270,8 +4910,6 @@ bool Spell_C_IsActiveSpell(const SpellRec* spell, const CGUnit_C* unit) {
     return active;
 }
 
-// VERIFY: 399e67df manual
-// OFFSET: 0x00802F80
 void Spell_C_CancelAura(const SpellRec* spell, CGUnit_C* unit, int32_t auraIndex) {
     if (!spell || !unit) {
         return;
@@ -5426,8 +5064,6 @@ void Spell_C_CancelAura(const SpellRec* spell, CGUnit_C* unit, int32_t auraIndex
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: c6760f6a manual
-// OFFSET: 0x008038F0
 bool Spell_C_IsCastingInterruptedByCombat(const WOWGUID& guid) {
     for (PendingSpellCast* cast = s_pendingSpellCasts.Head(); cast; cast = s_pendingSpellCasts.Next(cast)) {
         if (cast->m_data.m_caster == guid) {
@@ -5452,8 +5088,6 @@ bool Spell_C_IsCastingInterruptedByCombat(const WOWGUID& guid) {
     return false;
 }
 
-// VERIFY: 839db5ad manual
-// OFFSET: 0x00803EE0
 int32_t Spell_C_HandleTerrainRay(const CTerrainClickEvent& evt, bool checkRange) {
     if (!(s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_LOCATION_MASK)) {
         return SPELL_TERRAIN_RAY_INVALID;
@@ -5492,8 +5126,6 @@ int32_t Spell_C_HandleTerrainRay(const CTerrainClickEvent& evt, bool checkRange)
     return maxRange * maxRange * SPELL_TERRAIN_RAY_RANGE_FACTOR_SQUARED >= distance ? SPELL_TERRAIN_RAY_INVALID : SPELL_TERRAIN_RAY_OUTSIDE_PREVIEW_RANGE;
 }
 
-// VERIFY: 047edb41 manual
-// OFFSET: 0x008055C0
 void Spell_C_FailPendingCast(PendingSpellCast* cast, const SpellRec* spell, int32_t reason) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(cast->m_data.m_caster, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -5503,8 +5135,6 @@ void Spell_C_FailPendingCast(PendingSpellCast* cast, const SpellRec* spell, int3
     }
 }
 
-// VERIFY: fee48a29 manual
-// OFFSET: 0x00805EF0
 bool Spell_C_IsModal(const WOWGUID& item) {
     for (PendingSpellCast* cast = s_pendingSpellCasts.Head(); cast; cast = s_pendingSpellCasts.Next(cast)) {
         if (cast->m_data.m_castItem == item) {
@@ -5515,8 +5145,6 @@ bool Spell_C_IsModal(const WOWGUID& item) {
     return false;
 }
 
-// VERIFY: c6982e6a manual
-// OFFSET: 0x00805F30
 static bool Spell_C_IsSpellPending(int32_t spellId) {
     for (PendingSpellCast* cast = s_pendingSpellCasts.Head(); cast; cast = s_pendingSpellCasts.Next(cast)) {
         if (cast->m_data.m_spellId == static_cast<uint32_t>(spellId)) {
@@ -5527,8 +5155,6 @@ static bool Spell_C_IsSpellPending(int32_t spellId) {
     return false;
 }
 
-// VERIFY: a0204cde manual
-// OFFSET: 0x00806030
 bool Spell_C_IsCurrentSpell(int32_t spellId) {
     SpellRec spell;
 
@@ -5565,8 +5191,6 @@ bool Spell_C_IsCurrentSpell(int32_t spellId) {
     return Spell_C_IsActiveSpell(&spell, player);
 }
 
-// VERIFY: 07e6999f manual
-// OFFSET: 0x008061A0
 PendingSpellCast* Spell_C_GetActivePlayerPendingCast() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -5577,8 +5201,6 @@ PendingSpellCast* Spell_C_GetActivePlayerPendingCast() {
     return GetPendingSpellCast(player->m_castCount, player->m_castSpellId, player->m_obj->m_guid);
 }
 
-// VERIFY: fd2d4d6a manual
-// OFFSET: 0x00806200
 void Spell_C_CancelSpell(PendingSpellCast* cast, bool stopRecast, bool notifyServer, int32_t reason) {
     STORM_ASSERT(cast);
 
@@ -5617,8 +5239,6 @@ void Spell_C_CancelSpell(PendingSpellCast* cast, bool stopRecast, bool notifySer
     }
 }
 
-// VERIFY: a7ca1637 manual
-// OFFSET: 0x00806390
 void Spell_C_CancelSpellByCaster(const WOWGUID& caster) {
     PendingSpellCast* cast = s_pendingSpellCasts.Head();
 
@@ -5633,8 +5253,6 @@ void Spell_C_CancelSpellByCaster(const WOWGUID& caster) {
     }
 }
 
-// VERIFY: 099397b4 manual
-// OFFSET: 0x008063E0
 void Spell_C_CancelSpellByTarget(const WOWGUID& target, int32_t reason) {
     PendingSpellCast* cast = s_pendingSpellCasts.Head();
 
@@ -5649,8 +5267,6 @@ void Spell_C_CancelSpellByTarget(const WOWGUID& target, int32_t reason) {
     }
 }
 
-// VERIFY: 98e4a5c1 manual
-// OFFSET: 0x00806440
 void Spell_C_CancelSpellsWithId(int32_t spellId) {
     PendingSpellCast* cast = s_pendingSpellCasts.Head();
 
@@ -5665,8 +5281,6 @@ void Spell_C_CancelSpellsWithId(int32_t spellId) {
     }
 }
 
-// VERIFY: 09c12820 manual
-// OFFSET: 0x00806480
 void Spell_C_CancelMeleeSpells() {
     PendingSpellCast* cast = s_pendingSpellCasts.Head();
 
@@ -5682,8 +5296,6 @@ void Spell_C_CancelMeleeSpells() {
     }
 }
 
-// VERIFY: 6f75e1c3 manual
-// OFFSET: 0x00806550
 void Spell_C_CancelRangedSpells() {
     PendingSpellCast* cast = s_pendingSpellCasts.Head();
 
@@ -5699,8 +5311,6 @@ void Spell_C_CancelRangedSpells() {
     }
 }
 
-// VERIFY: 3a7b6437 manual
-// OFFSET: 0x00806620
 void Spell_C_CancelCastingSpellByMovement() {
     PendingSpellCast* cast = s_pendingSpellCasts.Head();
 
@@ -5719,8 +5329,6 @@ void Spell_C_CancelCastingSpellByMovement() {
     }
 }
 
-// VERIFY: 627f2c2d manual
-// OFFSET: 0x00806AD0
 int32_t Packet_SMSG_SPELL_FAILED_OTHER(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     SmartGUID caster;
     *msg >> caster;
@@ -5748,8 +5356,6 @@ int32_t Packet_SMSG_SPELL_FAILED_OTHER(void* param, NETMESSAGE msgId, uint32_t t
     return 1;
 }
 
-// VERIFY: 29396807 manual
-// OFFSET: 0x00807060
 int32_t Packet_SMSG_ITEM_COOLDOWN(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
@@ -5790,8 +5396,6 @@ int32_t Packet_SMSG_ITEM_COOLDOWN(void* param, NETMESSAGE msgId, uint32_t time, 
     return 1;
 }
 
-// VERIFY: 011808de manual
-// OFFSET: 0x008071C0
 int32_t Packet_SMSG_MEETINGSTONE_IN_PROGRESS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t cooldown;
     msg->Get(cooldown);
@@ -5808,8 +5412,6 @@ int32_t Packet_SMSG_MEETINGSTONE_IN_PROGRESS(void* param, NETMESSAGE msgId, uint
     return 1;
 }
 
-// VERIFY: d5a8355c auto
-// OFFSET: 0x008073A0
 void Spell_C_Destroy() {
     ClientServices::ClearMessageHandler(SMSG_SPELL_START);
     ClientServices::ClearMessageHandler(SMSG_SPELL_GO);
@@ -5863,8 +5465,6 @@ void Spell_C_Destroy() {
     s_enableErrorSpeechCVar = nullptr;
 }
 
-// VERIFY: f60bc498 manual
-// OFFSET: 0x00807D40
 int32_t SpellHistory::RecentlyCast(int32_t spellId, int32_t itemId) {
     uint32_t now = OsGetAsyncTimeMs();
 
@@ -5877,8 +5477,6 @@ int32_t SpellHistory::RecentlyCast(int32_t spellId, int32_t itemId) {
     return 0;
 }
 
-// VERIFY: 293fcda8 manual
-// OFFSET: 0x007FEA30
 ItemSubClassRec* FindAnyItemSubclassRec(int32_t classId, int32_t subclassMask) {
     for (int32_t i = 0; i < g_itemSubClassDB.GetNumRecords(); i++) {
         ItemSubClassRec* rec = g_itemSubClassDB.GetRecordByIndex(i);
@@ -5891,8 +5489,6 @@ ItemSubClassRec* FindAnyItemSubclassRec(int32_t classId, int32_t subclassMask) {
     return nullptr;
 }
 
-// VERIFY: e5a5e4cb manual
-// OFFSET: 0x00805610
 void ShowPetSpellFailed(PendingSpellCast* cast, const SpellRec* spell, int32_t reason, int32_t misc1, int32_t misc2) {
     char format[1024];
     char text[1024];
@@ -6053,8 +5649,6 @@ void ShowPetSpellFailed(PendingSpellCast* cast, const SpellRec* spell, int32_t r
     }
 }
 
-// VERIFY: 3494eae5 manual
-// OFFSET: 0x00805B10
 void Spell_C_SetCooldownLeft(int32_t spellId, uint32_t itemId, uint32_t category, int32_t cooldownLeft, int32_t categoryCooldownLeft, bool onHold, int32_t pet) {
     uint32_t now = OsGetAsyncTimeMs();
     int32_t time = 0;
@@ -6147,8 +5741,6 @@ void Spell_C_SetCooldownLeft(int32_t spellId, uint32_t itemId, uint32_t category
     }
 }
 
-// VERIFY: 8f7722c4 manual
-// OFFSET: 0x00805D70
 void Spell_C_StartSpellCooldown(const SpellRec* spell, CGUnit_C* caster) {
     STORM_ASSERT(caster);
 
@@ -6197,8 +5789,6 @@ void Spell_C_StartSpellCooldown(const SpellRec* spell, CGUnit_C* caster) {
     }
 }
 
-// VERIFY: 10210842 manual
-// OFFSET: 0x00807DA0
 BOOL SpellHistory::IsOnHold(int32_t spellId, int32_t itemId) {
     SpellRec spell;
 
@@ -6234,8 +5824,6 @@ BOOL SpellHistory::IsOnHold(int32_t spellId, int32_t itemId) {
     return 0;
 }
 
-// VERIFY: 50546e74 manual
-// OFFSET: 0x00807F10
 static UIErrors GetSpellFailedError(int32_t reason, const SpellRec* spell, int32_t misc) {
     UIErrors error = ERR_SPELL_FAILED_S;
 
@@ -6357,8 +5945,6 @@ static UIErrors GetSpellFailedError(int32_t reason, const SpellRec* spell, int32
     }
 }
 
-// VERIFY: 613e78c7 manual
-// OFFSET: 0x00808200
 void Spell_C_SpellFailed(PendingSpellCast* cast, const SpellRec* spell, int32_t reason, int32_t misc1, int32_t misc2, bool resetCooldown) {
     STORM_ASSERT(cast);
 
@@ -6809,8 +6395,6 @@ void Spell_C_SpellFailed(PendingSpellCast* cast, const SpellRec* spell, int32_t 
     }
 }
 
-// VERIFY: 0c19acb4 manual
-// OFFSET: 0x00808DE0
 void Spell_C_PendingItemCooldownCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     HASHKEY_NONE key;
     ITEMCOOLDOWNHASHNODE* node = s_itemCooldowns.Ptr(id, key);
@@ -6882,8 +6466,6 @@ void Spell_C_PendingItemCooldownCallback(int32_t id, const WOWGUID& guid, void* 
     s_itemCooldowns.Delete(node);
 }
 
-// VERIFY: 588a8016 auto
-// OFFSET: 0x00809100
 int32_t Spell_C_WasSpellRecentlyUsed(int32_t spellId, int32_t pet) {
     if (!g_secureAbilityToggleCVar->m_intValue) {
         return 0;
@@ -6892,8 +6474,6 @@ int32_t Spell_C_WasSpellRecentlyUsed(int32_t spellId, int32_t pet) {
     return s_spellHistory[pet].RecentlyCast(spellId, 0);
 }
 
-// VERIFY: 0adfd8d9 manual
-// OFFSET: 0x00809130
 int32_t Spell_C_WasItemRecentlyUsed(int32_t itemId) {
     WOWGUID none = { 0 };
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, none, nullptr, nullptr, false);
@@ -6911,8 +6491,6 @@ int32_t Spell_C_WasItemRecentlyUsed(int32_t itemId) {
     return 0;
 }
 
-// VERIFY: 35a53b59 auto
-// OFFSET: 0x007FFD60
 static int32_t FindAmmoByType(const CGItem_C* item, void* param) {
     AmmoSearch* search = static_cast<AmmoSearch*>(param);
 
@@ -6929,15 +6507,11 @@ static int32_t FindAmmoByType(const CGItem_C* item, void* param) {
     return 0;
 }
 
-// VERIFY: 58b676ca manual
-// OFFSET: 0x007FFDE0
 bool Spell_C_IsActivePlayerCasting() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     return player && player->m_castSpellId;
 }
 
-// VERIFY: 613e3fb2 manual
-// OFFSET: 0x00800BA0
 bool OnCancelCombat() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -6949,8 +6523,6 @@ bool OnCancelCombat() {
     return true;
 }
 
-// VERIFY: c523775a manual
-// OFFSET: 0x00803850
 static bool RangeCheck(CGUnit_C* caster, int32_t spellId, CGObject_C* target, uint8_t* tooFar) {
     if (tooFar) {
         *tooFar = 0;
@@ -6981,8 +6553,6 @@ static bool RangeCheck(CGUnit_C* caster, int32_t spellId, CGObject_C* target, ui
     return false;
 }
 
-// VERIFY: 9b57db2a auto
-// OFFSET: 0x008091D0
 bool Spell_C_HaveSpellTokens(CGUnit_C* unit, const SpellRec* spell, bool report, PendingSpellCast* cast) {
     if (!unit->IsActivePlayer()) {
         return true;
@@ -7046,8 +6616,6 @@ bool Spell_C_HaveSpellTokens(CGUnit_C* unit, const SpellRec* spell, bool report,
     return true;
 }
 
-// VERIFY: 3e98536b auto
-// OFFSET: 0x008093D0
 bool Spell_C_HaveEquippedSpellItems(CGUnit_C* unit, const SpellRec* spell, bool checkAmmo, bool report, PendingSpellCast* cast) {
     if (!unit->IsActivePlayer()) {
         return true;
@@ -7150,8 +6718,6 @@ bool Spell_C_HaveEquippedSpellItems(CGUnit_C* unit, const SpellRec* spell, bool 
     return true;
 }
 
-// VERIFY: 66bd63ba manual
-// OFFSET: 0x00809610
 bool Spell_C_RangeCheckSelected(CGUnit_C* caster, const SpellRec* spell, WOWGUID target, uint8_t* inRange, bool report, PendingSpellCast* cast) {
     if (!target) {
         target = CGGameUI::m_lockedTarget;
@@ -7334,16 +6900,12 @@ bool Spell_C_RangeCheckSelected(CGUnit_C* caster, const SpellRec* spell, WOWGUID
     return true;
 }
 
-// VERIFY: 5b621a4e auto
-// OFFSET: 0x00809A60
 void Spell_C_StopTargeting() {
     if (s_targetingSpell) {
         Spell_C_CancelSpell(s_targetingSpell, true, true, SpellCastResult::SPELL_FAILED_DONT_REPORT);
     }
 }
 
-// VERIFY: 287a51ff manual
-// OFFSET: 0x00809A80
 void Spell_C_StopCasting() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -7352,15 +6914,11 @@ void Spell_C_StopCasting() {
     }
 }
 
-// VERIFY: 1ec35f12 auto
-// OFFSET: 0x00809AC0
 void Spell_C_CancelPlayerSpells() {
     WOWGUID player = ClntObjMgrGetActivePlayer();
     Spell_C_CancelSpellByCaster(player);
 }
 
-// VERIFY: b8318ed4 manual
-// OFFSET: 0x0080DDD0
 static int32_t Spell_C_Idle(const void* data, void* param) {
     PROFILE_ZONE_N("Spell idle");
     for (PeriodicClientTrigger* trigger = s_periodicClientTriggers.Head(); trigger; trigger = s_periodicClientTriggers.Next(trigger)) {
@@ -7385,8 +6943,6 @@ static int32_t Spell_C_Idle(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: b47f2bb5 manual
-// OFFSET: 0x0080DF10
 void Spell_C_AddPeriodicClientTrigger(WOWGUID caster, int32_t auraSpellId, int32_t spellId, uint32_t period) {
     if (!s_periodicClientTriggers.Head()) {
         EventRegister(EVENT_ID_IDLE, Spell_C_Idle);
@@ -7400,8 +6956,6 @@ void Spell_C_AddPeriodicClientTrigger(WOWGUID caster, int32_t auraSpellId, int32
     trigger->m_caster = caster;
 }
 
-// VERIFY: 11d8e07f manual
-// OFFSET: 0x0080DFE0
 void Spell_C_RemovePeriodicClientTrigger(WOWGUID caster, int32_t auraSpellId) {
     PeriodicClientTrigger* trigger = s_periodicClientTriggers.Head();
 
@@ -7418,8 +6972,6 @@ void Spell_C_RemovePeriodicClientTrigger(WOWGUID caster, int32_t auraSpellId) {
     }
 }
 
-// VERIFY: e91e9c97 manual
-// OFFSET: 0x0080E100
 void Spell_C_AddProcessedDestLocSpellCast(WOWGUID caster, uint8_t count, uint32_t time) {
     HASHKEY_LONGLONG key;
     key.m_key = caster.m_guid;
@@ -7433,8 +6985,6 @@ void Spell_C_AddProcessedDestLocSpellCast(WOWGUID caster, uint8_t count, uint32_
     node->m_time = time + SPELL_DEST_LOCATION_CAST_LIFETIME_MS;
 }
 
-// VERIFY: 1250aa97 auto
-// OFFSET: 0x00810050
 int32_t Packet_SMSG_NOTIFY_DEST_LOC_SPELL_CAST(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     NotifyDestLocSpellCastData data;
     data.m_destLocation = C3Vector();
@@ -7457,8 +7007,6 @@ int32_t Packet_SMSG_NOTIFY_DEST_LOC_SPELL_CAST(void* param, NETMESSAGE msgId, ui
     return 1;
 }
 
-// VERIFY: 97984ce5 manual
-// OFFSET: 0x007FFAC0
 static bool CheckEnchantItemLevel(const PendingSpellCast* cast, const SpellRec* spell, const ItemStats_C* stats, const CGItem_C* item, int32_t* reason) {
     CGUnit_C* caster = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(cast->m_data.m_caster, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -7488,8 +7036,6 @@ static bool CheckEnchantItemLevel(const PendingSpellCast* cast, const SpellRec* 
     return true;
 }
 
-// VERIFY: f6aa96ed manual
-// OFFSET: 0x007FFB60
 static bool CheckItemRequirement(const PendingSpellCast* cast, const SpellRec* spell, WOWGUID itemGuid, int32_t* reason) {
     if (!itemGuid) {
         return true;
@@ -7520,8 +7066,6 @@ static bool CheckItemRequirement(const PendingSpellCast* cast, const SpellRec* s
     return true;
 }
 
-// VERIFY: 126c913a manual
-// OFFSET: 0x00803500
 static bool ValidateSpellTarget(CGUnit_C* caster, const SpellRec* spell, uint32_t count, CGUnit_C** targets, int32_t* reason, bool casterIncluded) {
     if (!count) {
         return true;
@@ -7667,8 +7211,6 @@ static bool ValidateSpellTarget(CGUnit_C* caster, const SpellRec* spell, uint32_
     return false;
 }
 
-// VERIFY: df42f3b1 manual
-// OFFSET: 0x00809F80
 int32_t Spell_C_PrepareMissileTrajectoryCast(CGUnit_C* caster, PendingSpellCast* cast, const SpellRec* spell, const TSStackArray<CGUnit_C*>* targets, float* pitch, float* speed) {
     if (caster->IsUpdatingMissileTrajectory()) {
         Spell_C_SpellFailed(cast, spell, SPELL_FAILED_SPELL_IN_PROGRESS, -1, -1, false);
@@ -7750,8 +7292,6 @@ int32_t Spell_C_PrepareMissileTrajectoryCast(CGUnit_C* caster, PendingSpellCast*
     return 1;
 }
 
-// VERIFY: 1c2888dd auto
-// OFFSET: 0x0080AC90
 void Spell_C::SendPendingCast(PendingSpellCast* cast, bool hideVisuals) {
     WOWGUID castItem = cast->m_data.m_castItem == cast->m_data.m_caster ? WOWGUID{ 0 } : cast->m_data.m_castItem;
 
@@ -7993,16 +7533,12 @@ void Spell_C::SendPendingCast(PendingSpellCast* cast, bool hideVisuals) {
     Spell_C_StartSpellCooldown(&spell, caster);
 }
 
-// VERIFY: 7abd47d0 auto
-// OFFSET: 0x007FD410
 static void Spell_C_ClearMacroCooldownState(const SpellRec* spell) {
     if (spell->m_startRecoveryCategory && spell->m_startRecoveryTime) {
         CGUIMacros::m_state &= ~UI_ACTION_MASK_CAST_SPELL;
     }
 }
 
-// VERIFY: 2a122241 manual
-// OFFSET: 0x007FE940
 static int32_t Spell_C_UpdateSpellWorldObject(void* param, uint32_t flags, uint64_t param64, uintptr_t param32) {
     if (s_spellWorldModel) {
         C44Matrix matrix(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, s_cursorWorldObjectPosition.x, s_cursorWorldObjectPosition.y, s_cursorWorldObjectPosition.z, 1.0f);
@@ -8014,8 +7550,6 @@ static int32_t Spell_C_UpdateSpellWorldObject(void* param, uint32_t flags, uint6
     return 1;
 }
 
-// VERIFY: d383a005 manual
-// OFFSET: 0x007FE9E0
 static void Spell_C_CreateSpellWorldObject(const GameObjectDisplayInfoRec* rec) {
     STORM_ASSERT(rec);
     STORM_ASSERT(!s_spellWorldObject);
@@ -8027,8 +7561,6 @@ static void Spell_C_CreateSpellWorldObject(const GameObjectDisplayInfoRec* rec) 
     }
 }
 
-// VERIFY: f7a09138 auto
-// OFFSET: 0x007FFE20
 static void GameObjectStatsCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!s_targetingSpell || s_targetingSpell->m_data.m_castCount != static_cast<uint8_t>(reinterpret_cast<uintptr_t>(param))) {
         return;
@@ -8049,8 +7581,6 @@ static void GameObjectStatsCallback(int32_t id, const WOWGUID& guid, void* param
     }
 }
 
-// VERIFY: 95fdd19a manual
-// OFFSET: 0x00805F60
 static bool Spell_C_IsSpellPending(const WOWGUID& castItem, int32_t spellId, const PendingSpellCast* except) {
     for (PendingSpellCast* cast = s_pendingSpellCasts.Head(); cast; cast = s_pendingSpellCasts.Next(cast)) {
         if (cast != except && (!castItem || cast->m_data.m_castItem == castItem) && cast->m_data.m_spellId == static_cast<uint32_t>(spellId)) {
@@ -8061,8 +7591,6 @@ static bool Spell_C_IsSpellPending(const WOWGUID& castItem, int32_t spellId, con
     return false;
 }
 
-// VERIFY: 6fd9b453 manual
-// OFFSET: 0x0080C790
 static bool Spell_C_BeginCast(CGUnit_C* caster, const SpellRec* spell, WOWGUID target, PendingSpellCast* cast, bool confirmed) {
     uint32_t needTargets = spell->m_targets;
     s_needTargets = needTargets;
@@ -8294,8 +7822,6 @@ static bool Spell_C_BeginCast(CGUnit_C* caster, const SpellRec* spell, WOWGUID t
     return Spell_C_HandleSpriteClick(caster, cast);
 }
 
-// VERIFY: f2938ae3 manual
-// OFFSET: 0x0080CCE0
 bool Spell_C_CastSpell(CGUnit_C* caster, int32_t spellId, const CGItem_C* item, WOWGUID target, PendingSpellCast* cast, bool confirmed) {
     SpellRec spell;
 
@@ -8674,14 +8200,10 @@ bool Spell_C_CastSpell(CGUnit_C* caster, int32_t spellId, const CGItem_C* item, 
     return true;
 }
 
-// VERIFY: 5c215492 manual
-// OFFSET: 0x0080DA40
 bool Spell_C::CastSpell(int32_t spellId, const CGItem_C* item, WOWGUID target, bool confirmed) {
     return Spell_C_CastSpell(ClntObjMgrGetActivePlayerObj(), spellId, item, target, nullptr, confirmed);
 }
 
-// VERIFY: e8a1babb manual
-// OFFSET: 0x0080BC80
 bool Spell_C_HandleSpriteClick(CGObject_C* object, PendingSpellCast* cast) {
     if (!cast) {
         cast = s_targetingSpell;
@@ -8901,8 +8423,6 @@ bool Spell_C_HandleSpriteClick(CGObject_C* object, PendingSpellCast* cast) {
     return result;
 }
 
-// VERIFY: 0d56c0f6 manual
-// OFFSET: 0x0080C3E0
 bool Spell_C_HandleGlyphClick(int32_t socket) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -8968,8 +8488,6 @@ bool Spell_C_HandleGlyphClick(int32_t socket) {
     return false;
 }
 
-// VERIFY: d31bf1c5 auto
-// OFFSET: 0x0080C5F0
 int32_t Spell_C_TargetTradeItem() {
     PendingSpellCast* targetingSpell = s_targetingSpell;
     STORM_ASSERT(targetingSpell);
@@ -8990,8 +8508,6 @@ int32_t Spell_C_TargetTradeItem() {
     return 1;
 }
 
-// VERIFY: 25171a69 manual
-// OFFSET: 0x0080DA80
 void Spell_C_ClickSpell(int32_t spellId, const CGItem_C* item, WOWGUID target) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -9032,14 +8548,10 @@ void Spell_C_ClickSpell(int32_t spellId, const CGItem_C* item, WOWGUID target) {
     Spell_C::CastSpell(spellId, item, target, false);
 }
 
-// VERIFY: 0ae47ac1 manual
-// OFFSET: 0x0080DBD0
 bool Spell_C_TargetUnitByGuid(const WOWGUID& guid) {
     return Spell_C_HandleSpriteClick(ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__), nullptr);
 }
 
-// VERIFY: 88279f66 manual
-// OFFSET: 0x0080DCF0
 bool Spell_C_HandleItemDrop(CGItem_C* item, CGUnit_C* unit) {
     if (!item || !unit || !unit->m_unit->unitFieldPetnumber || !s_feedPetSpell) {
         return false;
@@ -9066,8 +8578,6 @@ bool Spell_C_HandleItemDrop(CGItem_C* item, CGUnit_C* unit) {
     return Spell_C_HandleSpriteClick(item, nullptr);
 }
 
-// VERIFY: 6676674c manual
-// OFFSET: 0x007FFFB0
 void CreateMissilesForTargets(const TSStackArray<WOWGUID>& targets, CGUnit_C* unit, const SpellRec* spell, const SpellVisualRec* visual, uint32_t ammoDisplayId, uint32_t ammoInventoryType, PendingSpellCastData* data, const TSStackArray<MISS_REASON>* missReasons, const TSStackArray<MISS_REASON>* reflectResults, uint32_t delay) {
     if (!unit || (!visual->m_hasMissile && !ammoDisplayId)) {
         return;
@@ -9091,8 +8601,6 @@ void CreateMissilesForTargets(const TSStackArray<WOWGUID>& targets, CGUnit_C* un
     }
 }
 
-// VERIFY: 9a06bb93 auto
-// OFFSET: 0x00800120
 void CreateMissilesForTargetPoints(const TSStackArray<SpellCastTargetPoint>& points, CGUnit_C* unit, const SpellRec* spell, const SpellVisualRec* visual, uint32_t ammoDisplayId, uint32_t ammoInventoryType, PendingSpellCastData* data, uint32_t delay) {
     if (!unit || (!visual->m_hasMissile && !ammoDisplayId)) {
         return;
@@ -9103,8 +8611,6 @@ void CreateMissilesForTargetPoints(const TSStackArray<SpellCastTargetPoint>& poi
     }
 }
 
-// VERIFY: 8b98e965 manual
-// OFFSET: 0x00800180
 void LaunchMissileVisual(const TSStackArray<WOWGUID>& hits, const TSStackArray<WOWGUID>& misses, CGUnit_C* unit, const SpellRec* spell, const SpellVisualRec* visual, uint32_t ammoDisplayId, uint32_t ammoInventoryType, PendingSpellCastData* data, const TSStackArray<MISS_REASON>& missReasons, const TSStackArray<MISS_REASON>& reflectResults, uint32_t delay) {
     if (!unit || (!visual->m_hasMissile && !ammoDisplayId)) {
         return;
@@ -9150,8 +8656,6 @@ void LaunchMissileVisual(const TSStackArray<WOWGUID>& hits, const TSStackArray<W
     unit->CreateMissile(&none, data, ammoDisplayId, ammoInventoryType, 1, MISS_PHYSICAL, MISS_NONE, visual, spell->m_ID, &targets, &reasons, &reflects, delay);
 }
 
-// VERIFY: 0b671995 manual
-// OFFSET: 0x00800DD0
 void Spell_C_PlayMissileTrajectoryCastVisuals(CGUnit_C* unit, PendingSpellCast* cast, const SpellRec* spell, const SpellVisualRec* visual, const SpellVisualKitRec* kit, const TSStackArray<CGUnit_C*>* targets, float time) {
     if (kit) {
         PlaySpellVisuaKitData data(spell, kit, SPELL_VISUAL_KIT_CAST);
@@ -9180,14 +8684,10 @@ void Spell_C_PlayMissileTrajectoryCastVisuals(CGUnit_C* unit, PendingSpellCast* 
     }
 }
 
-// VERIFY: 7426a6ef auto
-// OFFSET: 0x00804420
 void Spell_C_ClearPetCooldowns() {
     s_spellHistory[SPELL_HISTORY_PET].ClearAll();
 }
 
-// VERIFY: b323a3a8 manual
-// OFFSET: 0x00801C90
 int32_t Packet_MSG_CHANNEL_START(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     SmartGUID smartGuid;
     *msg >> smartGuid;
@@ -9216,8 +8716,6 @@ int32_t Packet_MSG_CHANNEL_START(void* param, NETMESSAGE msgId, uint32_t time, C
     return 1;
 }
 
-// VERIFY: e57ade70 manual
-// OFFSET: 0x00801DB0
 int32_t Packet_MSG_CHANNEL_UPDATE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     SmartGUID smartGuid;
     *msg >> smartGuid;
@@ -9252,8 +8750,6 @@ int32_t Packet_MSG_CHANNEL_UPDATE(void* param, NETMESSAGE msgId, uint32_t time, 
     return 1;
 }
 
-// VERIFY: 9daeef29 manual
-// OFFSET: 0x00801F10
 void PlayImpactVisual(const SpellRec* spell, const TSStackArray<WOWGUID>& targets, CGUnit_C* unit, const SpellVisualRec* visual) {
     if (!spell || !visual || !targets.m_count) {
         return;
@@ -9292,8 +8788,6 @@ void PlayImpactVisual(const SpellRec* spell, const TSStackArray<WOWGUID>& target
     }
 }
 
-// VERIFY: 3a61b823 manual
-// OFFSET: 0x00802040
 void PlayImpactVisualOnTarget(const SpellRec* spell, const SpellVisualRec* visual, CGUnit_C* target, CGUnit_C* caster) {
     STORM_ASSERT(target);
 
@@ -9302,8 +8796,6 @@ void PlayImpactVisualOnTarget(const SpellRec* spell, const SpellVisualRec* visua
     PlayImpactVisual(spell, targets, caster, visual);
 }
 
-// VERIFY: f73e5797 manual
-// OFFSET: 0x008022D0
 void Spell_C_PlayDestLocVisualsWithoutCaster(NotifyDestLocSpellCastData* data) {
     SpellRec spell;
 
@@ -9461,14 +8953,10 @@ void Spell_C_PlayDestLocVisualsWithoutCaster(NotifyDestLocSpellCastData* data) {
     }
 }
 
-// VERIFY: 7d12c6fb auto
-// OFFSET: 0x007FE500
 PendingSpellCast* Spell_C_GetDelayedTrajectoryCast() {
     return s_delayedMissileTrajectoryCast;
 }
 
-// VERIFY: 4bee51ef auto
-// OFFSET: 0x008009B0
 bool SpellIsCallCompanion(const SpellRec* spell) {
     if (spell->m_effect[0] == SPELL_EFFECT_SUMMON) {
         SummonPropertiesRec* properties = g_summonPropertiesDB.GetRecord(spell->m_effectMiscValueB[0]);
@@ -9481,8 +8969,6 @@ bool SpellIsCallCompanion(const SpellRec* spell) {
     return spell->m_effectAura[0] == SPELL_AURA_MOUNTED;
 }
 
-// VERIFY: 4f8ab45f manual
-// OFFSET: 0x00804D20
 void Spell_C_ExpireDestLocSpellCasts(uint32_t time) {
     for (DESTLOCSPELLCASTINDEXHASHNODE* node = s_destLocSpellCasts.m_fulllist.Head(); node; ) {
         DESTLOCSPELLCASTINDEXHASHNODE* next = s_destLocSpellCasts.m_fulllist.Next(node);
@@ -9495,8 +8981,6 @@ void Spell_C_ExpireDestLocSpellCasts(uint32_t time) {
     }
 }
 
-// VERIFY: 2e242e97 manual
-// OFFSET: 0x0080DE60
 int32_t Spell_C_SendDelayedMissileTrajectoryCast(CGUnit_C* unit) {
     PendingSpellCast* cast = s_delayedMissileTrajectoryCast;
 
@@ -9530,8 +9014,6 @@ int32_t Spell_C_SendDelayedMissileTrajectoryCast(CGUnit_C* unit) {
     return result;
 }
 
-// VERIFY: bf97997d auto
-// OFFSET: 0x007FDCD0
 static int32_t Script_SpellIsTargeting(lua_State* L) {
     if (s_targetingSpell) {
         lua_pushnumber(L, 1.0);
@@ -9542,8 +9024,6 @@ static int32_t Script_SpellIsTargeting(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2d5e9a32 auto
-// OFFSET: 0x007FDD10
 static int32_t Script_SpellCanTargetItem(lua_State* L) {
     if (s_targetingSpell && Spell_C_CanTargetItems()) {
         lua_pushnumber(L, 1.0);
@@ -9554,8 +9034,6 @@ static int32_t Script_SpellCanTargetItem(lua_State* L) {
     return 1;
 }
 
-// VERIFY: caa8802f manual
-// OFFSET: 0x007FDD60
 static int32_t Script_SpellCanTargetGlyph(lua_State* L) {
     if (s_targetingSpell && Spell_C_CanTargetGlyphSlot()) {
         lua_pushnumber(L, 1.0);
@@ -9566,8 +9044,6 @@ static int32_t Script_SpellCanTargetGlyph(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 537b33f9 manual
-// OFFSET: 0x00802270
 static int32_t Script_CannotBeResurrected(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -9580,8 +9056,6 @@ static int32_t Script_CannotBeResurrected(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7914559b manual
-// OFFSET: 0x008007E0
 static int32_t Script_SpellTargetItem(lua_State* L) {
     if (!CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_CAST_SPELL) || !s_targetingSpell || !Spell_C_CanTargetItems()) {
         return 0;
@@ -9611,8 +9085,6 @@ static int32_t Script_SpellTargetItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7282e805 manual
-// OFFSET: 0x0080DC00
 static int32_t Script_SpellTargetUnit(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         return luaL_error(L, "Usage: SpellTargetUnit(\"unit\")");
@@ -9637,8 +9109,6 @@ static int32_t Script_SpellTargetUnit(lua_State* L) {
     return 0;
 }
 
-// VERIFY: dc844493 auto
-// OFFSET: 0x00804190
 static int32_t Script_SpellCanTargetUnit(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         return luaL_error(L, "Usage: SpellCanTargetUnit(\"unit\")");
@@ -9655,8 +9125,6 @@ static int32_t Script_SpellCanTargetUnit(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a88df190 auto
-// OFFSET: 0x00809E30
 static int32_t Script_SpellStopTargeting(lua_State* L) {
     if (CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_CAST_SPELL)) {
         bool targeting = s_targetingSpell != nullptr;
@@ -9675,8 +9143,6 @@ static int32_t Script_SpellStopTargeting(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0e0daa18 manual
-// OFFSET: 0x00809EA0
 static int32_t Script_SpellStopCasting(lua_State* L) {
     if (!CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_CAST_SPELL)) {
         lua_pushnil(L);
@@ -9711,8 +9177,6 @@ static int32_t Script_SpellStopCasting(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3c719e98 auto
-// OFFSET: 0x008021D0
 static int32_t Script_CancelItemTempEnchantment(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -9738,8 +9202,6 @@ static int32_t Script_CancelItemTempEnchantment(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e1fc05d2 auto
-// OFFSET: 0x00804220
 static int32_t Script_CancelUnitBuff(lua_State* L) {
     ScriptAuraInfo info;
 
@@ -9793,7 +9255,6 @@ static int32_t Script_CancelUnitBuff(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00AF51C8
 static FrameScript_Method s_ScriptFunctions[] = {
     { "SpellIsTargeting", &Script_SpellIsTargeting },
     { "SpellCanTargetItem", &Script_SpellCanTargetItem },
@@ -9808,16 +9269,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "CannotBeResurrected", &Script_CannotBeResurrected },
 };
 
-// VERIFY: c99a9227 auto
-// OFFSET: 0x007FDDB0
 void SpellRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 302aa8ec auto
-// OFFSET: 0x007FDDE0
 void SpellUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

@@ -2,32 +2,22 @@
 #include "engine/blizzard-core/text/String.h"
 #include "engine/blizzard-core/system/Using.h"
 
-// STATIC: 0x00B325E0
 char System_Using::s_UsingNames[STRINGPOOL_SIZE];
 
-// STATIC: 0x00B329E0
 System_Using::Depends System_Using::s_Depends[DEPENDS_MAX];
 
-// STATIC: 0x00B32DE0
 System_Using::UsingRec System_Using::use[USING_MAX];
 
-// STATIC: 0x00B33060
 System_Using::UsingHashTable System_Using::s_Using;
 
-// STATIC: 0x00B382B8
 char* System_Using::s_UsingNamesTail;
 
-// STATIC: 0x00B382BC
 int16_t System_Using::s_NextUsingID;
 
-// STATIC: 0x00B382C0
 int32_t System_Using::s_NextDependsID;
 
-// STATIC: 0x00AB93F4
 static System_Using::UsingGlobalUse s_usingGlobalUse;
 
-// VERIFY: 146a9c90 manual
-// OFFSET: 0x00429220
 uint32_t System_Using::UsingHashTable::Hash(const char* name) {
     uint32_t hash = 0x1000193;
 
@@ -38,8 +28,6 @@ uint32_t System_Using::UsingHashTable::Hash(const char* name) {
     return hash ? hash : 1;
 }
 
-// VERIFY: 24d15bd3 manual
-// OFFSET: 0x00429260
 bool System_Using::UsingHashTable::Find(const char* name, uint32_t& slot) {
     uint32_t hash = Hash(name);
     slot = hash & (HASH_SIZE - 1);
@@ -55,7 +43,6 @@ bool System_Using::UsingHashTable::Find(const char* name, uint32_t& slot) {
     return false;
 }
 
-// INLINED
 void System_Using::UsingHashTable::Insert(const char* name, uint16_t value) {
     uint32_t slot;
 
@@ -66,8 +53,6 @@ void System_Using::UsingHashTable::Insert(const char* name, uint16_t value) {
     }
 }
 
-// VERIFY: 1417d808 manual
-// OFFSET: 0x004292D0
 void System_Using::ShutdownUnused() {
     bool done;
 
@@ -100,8 +85,6 @@ void System_Using::ShutdownUnused() {
 void System_Using::RegisterNull() {
 }
 
-// VERIFY: acf05c84 manual
-// OFFSET: 0x0042E910
 System_Using::UsingRec* System_Using::Intern(const char* name) {
     uint32_t slot;
 
@@ -128,21 +111,15 @@ System_Using::UsingRec* System_Using::Intern(const char* name) {
     return rec;
 }
 
-// VERIFY: caec2b8b auto
-// OFFSET: 0x00433830
 void Blizzard::Using::StartUsing(const char* name) {
     System_Using::Intern(name)->refCount++;
 }
 
-// VERIFY: 8fd6bc7b manual
-// OFFSET: 0x00433850
 void Blizzard::Using::StopUsing(const char* name) {
     System_Using::Intern(name)->refCount--;
     System_Using::ShutdownUnused();
 }
 
-// VERIFY: 7007a482 auto
-// OFFSET: 0x00433870
 void Blizzard::Using::DependsOn(const char* me, const char* dependsOn) {
     System_Using::UsingRec* rec = System_Using::Intern(me);
     System_Using::UsingRec* dep = System_Using::Intern(dependsOn);
@@ -163,29 +140,24 @@ void Blizzard::Using::DependsOn(const char* me, const char* dependsOn) {
     (*link)->next = nullptr;
 }
 
-// INLINED
 Blizzard::Using::GlobalObject::GlobalObject() {
     this->m_name = "Blizzard::Using::GlobalUse";
     Blizzard::Using::StartUsing("Blizzard::Using::GlobalUse");
 }
 
-// INLINED
 Blizzard::Using::GlobalObject::~GlobalObject() {
     Blizzard::Using::StopUsing(this->m_name);
 }
 
-// INLINED
 Blizzard::Using::Use::Use(const char* name) {
     this->m_name = name;
     Blizzard::Using::StartUsing(name);
 }
 
-// INLINED
 Blizzard::Using::Use::~Use() {
     Blizzard::Using::StopUsing(this->m_name);
 }
 
-// INLINED
 System_Using::UsingGlobalUse::UsingGlobalUse() : Blizzard::Using::Use("Blizzard::Using::GlobalUse") {
     Blizzard::Using::DependsOn("Blizzard::Using::GlobalUse", "Blizzard::File");
     Blizzard::Using::DependsOn("Blizzard::Using::GlobalUse", "Blizzard::Memory");

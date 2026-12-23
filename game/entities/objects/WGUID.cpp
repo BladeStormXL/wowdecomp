@@ -1,8 +1,6 @@
 #include "game/entities/objects/WGUID.h"
 #include "engine/base/CDataStore.h"
 
-// VERIFY: df1d6b6b auto
-// OFFSET: 0x0076DC20
 CDataStore& operator>>(CDataStore& msg, SmartGUID& guid) {
     guid.m_guid = 0;
 
@@ -20,8 +18,6 @@ CDataStore& operator>>(CDataStore& msg, SmartGUID& guid) {
     return msg;
 }
 
-// VERIFY: 1f3fd382 auto
-// OFFSET: 0x0076DC80
 CDataStore& SmartGUID::Put(CDataStore& msg) const {
     uint8_t mask = 0;
     uint32_t maskPos = msg.m_size;
@@ -39,8 +35,6 @@ CDataStore& SmartGUID::Put(CDataStore& msg) const {
     return msg.Set(maskPos, mask);
 }
 
-// VERIFY: e2576b60 auto
-// OFFSET: 0x0076DD00
 CDataStore& operator<<(CDataStore& msg, const SmartGUID& guid) {
     guid.Put(msg);
     return msg;

@@ -7,14 +7,10 @@ SpellVisualKitRec::SpellVisualKitRec() {
 SpellVisualKitRec::~SpellVisualKitRec() {
 }
 
-// VERIFY: ce41987d auto
-// OFFSET: 0x008B9110
 const char* SpellVisualKitRec::GetFilename() {
     return "DBFilesClient\\SpellVisualKit.dbc";
 }
 
-// VERIFY: 78045f5c auto
-// OFFSET: 0x008B9120
 bool SpellVisualKitRec::Read(SFileImpl* file, const char* stringBuffer) {
     if (!SFileReadTyped(file, &this->m_ID)
         | !SFileReadTyped(file, &this->m_startAnimID)

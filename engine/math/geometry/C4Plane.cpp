@@ -2,8 +2,6 @@
 #include "engine/math/geometry/C4Plane.h"
 #include "engine/math/cmath.h"
 
-// VERIFY: 77db94c7 manual
-// OFFSET: 0x005FEE40
 C4Plane::C4Plane() {
     this->n.x = 0.0f;
     this->n.y = 0.0f;
@@ -11,8 +9,6 @@ C4Plane::C4Plane() {
     this->d = 0.0f;
 }
 
-// VERIFY: 1c5486e7 manual
-// OFFSET: 0x007912C0
 void C4Plane::From3Pos(const C3Vector& p0, const C3Vector& p1, const C3Vector& p2) {
     float ex = p2.x - p0.x;
     float ey = p2.y - p0.y;

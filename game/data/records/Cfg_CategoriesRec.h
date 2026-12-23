@@ -16,11 +16,11 @@ enum CFG_CATEGORY_FLAGS : int32_t {
 
 class Cfg_CategoriesRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_localeMask;
-    /* 0008 */ int32_t m_createCharsetMask;
-    /* 000C */ int32_t m_flags; // CFG_CATEGORY_FLAGS
-    /* 0010 */ const char* m_name;
+    int32_t m_id;
+    int32_t m_localeMask;
+    int32_t m_createCharsetMask;
+    int32_t m_flags; // CFG_CATEGORY_FLAGS
+    const char* m_name;
 
     Cfg_CategoriesRec();
     ~Cfg_CategoriesRec();

@@ -9,15 +9,15 @@ class CGxShader;
 
 class PassGlowBase : public FFX::Pass {
     public:
-    /* 0030 */ CImVector m_color;
+    CImVector m_color;
 
     PassGlowBase(FFX::Tex** inputs, uint32_t count, FFX::Tex* output, EGxBlend blend);
 };
 
 class PassGlow : public PassGlowBase {
     public:
-    /* 0034 */ FFX::SHADER_TEXCOORD m_shaderIndex;
-    /* 0038 */ CGxShader* m_shaders[FFX::SHADER_TEXCOORD::TEXCOORD_COUNT];
+    FFX::SHADER_TEXCOORD m_shaderIndex;
+    CGxShader* m_shaders[FFX::SHADER_TEXCOORD::TEXCOORD_COUNT];
 
     ~PassGlow() override;
     bool Valid() override;

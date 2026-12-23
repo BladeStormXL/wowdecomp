@@ -14,12 +14,12 @@ enum SPELL_RANGE_FLAGS : int32_t {
 
 class SpellRangeRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ float m_rangeMin [2];
-    /* 000C */ float m_rangeMax [2];
-    /* 0014 */ int32_t m_flags;
-    /* 0018 */ const char* m_displayName_lang;
-    /* 001C */ const char* m_displayNameShort_lang;
+    int32_t m_ID;
+    float m_rangeMin [2];
+    float m_rangeMax [2];
+    int32_t m_flags;
+    const char* m_displayName_lang;
+    const char* m_displayNameShort_lang;
 
     SpellRangeRec();
     ~SpellRangeRec();

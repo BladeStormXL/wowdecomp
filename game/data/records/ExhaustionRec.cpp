@@ -8,8 +8,6 @@ ExhaustionRec::ExhaustionRec() {
 ExhaustionRec::~ExhaustionRec() {
 }
 
-// VERIFY: b63723a9 auto
-// OFFSET: 0x008AEED0
 const char* ExhaustionRec::GetFilename() {
     return "DBFilesClient\\Exhaustion.dbc";
 }

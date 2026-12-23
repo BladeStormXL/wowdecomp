@@ -23,36 +23,36 @@ constexpr int32_t PLAYER_TALENTS_PER_TIER = 5;
 constexpr int32_t PET_TALENTS_PER_TIER = 3;
 
 struct TalentTabInfo {
-    /* 0000 */ int32_t m_tabId;
-    /* 0004 */ uint32_t m_numTalents;
-    /* 0008 */ const TalentRec* m_talents;
+    int32_t m_tabId;
+    uint32_t m_numTalents;
+    const TalentRec* m_talents;
 };
 
 struct TalentGroupItem_C : public TSHashObject<TalentGroupItem_C, HASHKEY_NONE> {
-    /* 0018 */ int32_t m_talentId;
-    /* 001C */ int32_t m_rank;
-    /* 0020 */ int32_t m_previewRank;
+    int32_t m_talentId;
+    int32_t m_rank;
+    int32_t m_previewRank;
 
     TalentGroupItem_C();
 };
 
 struct TalentGroupTierItem_C : public TSHashObject<TalentGroupTierItem_C, HASHKEY_NONE> {
-    /* 0018 */ TalentGroupItem_C* m_item;
+    TalentGroupItem_C* m_item;
 };
 
 struct TalentGroupTier_C {
-    /* 0000 */ int32_t m_tier;
-    /* 0004 */ TSHashTable<TalentGroupTierItem_C, HASHKEY_NONE> m_items;
+    int32_t m_tier;
+    TSHashTable<TalentGroupTierItem_C, HASHKEY_NONE> m_items;
 
     TalentGroupTier_C();
     ~TalentGroupTier_C();
 };
 
 struct TalentGroupTab_C {
-    /* 0000 */ int32_t m_tabId;
-    /* 0004 */ uint32_t m_pointsSpent;
-    /* 0008 */ int32_t m_previewPointsSpent;
-    /* 000C */ TSGrowableArray<TalentGroupTier_C*> m_tiers;
+    int32_t m_tabId;
+    uint32_t m_pointsSpent;
+    int32_t m_previewPointsSpent;
+    TSGrowableArray<TalentGroupTier_C*> m_tiers;
 
     TalentGroupTab_C();
     ~TalentGroupTab_C();
@@ -62,10 +62,10 @@ struct TalentGroupTab_C {
 
 class CGTalentGroup_C {
     public:
-    /* 0004 */ TSHashTable<TalentGroupItem_C, HASHKEY_NONE> m_items;
-    /* 002C */ TSFixedArray<TalentGroupTab_C> m_tabs;
-    /* 0038 */ uint32_t m_unspentPoints;
-    /* 003C */ uint32_t m_glyphs[NUM_GLYPH_SLOTS];
+    TSHashTable<TalentGroupItem_C, HASHKEY_NONE> m_items;
+    TSFixedArray<TalentGroupTab_C> m_tabs;
+    uint32_t m_unspentPoints;
+    uint32_t m_glyphs[NUM_GLYPH_SLOTS];
 
     CGTalentGroup_C();
     virtual ~CGTalentGroup_C();

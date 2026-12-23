@@ -9,14 +9,10 @@
 #include "engine/math/geometry/C4Plane.h"
 #include "engine/math/geometry/CAaBox.h"
 
-// STATIC: 0x00D39650
 static int32_t s_clipSide[32];
 
-// STATIC: 0x00D396D0
 static float s_clipDist[32];
 
-// VERIFY: a0e6ed09 manual
-// OFFSET: 0x007A61D0
 int32_t CWorldMath::ComputeAaBoxOutcode(CAaBox* box, C3Vector* point) {
     float d0 = point->x - box->b.x + 0.019444443f;
     float d1 = point->y - box->b.y + 0.019444443f;
@@ -35,8 +31,6 @@ int32_t CWorldMath::ComputeAaBoxOutcode(CAaBox* box, C3Vector* point) {
     return outcode;
 }
 
-// VERIFY: fc48135f auto
-// OFFSET: 0x007F9320
 void CWorldMath::TransformAABoxInner(const float* row1, const float* row0, CAaBox& dst, CAaBox& src, const float* row2) {
     const float* rows[3] = { row0, row1, row2 };
 
@@ -53,8 +47,6 @@ void CWorldMath::TransformAABoxInner(const float* row1, const float* row0, CAaBo
     }
 }
 
-// VERIFY: 51bf69b0 manual
-// OFFSET: 0x007F93D0
 void CWorldMath::TransformAABox(C33Matrix& m, CAaBox& src, CAaBox& nBox) {
     nBox.b = { 0.0f, 0.0f, 0.0f };
     nBox.t = { 0.0f, 0.0f, 0.0f };
@@ -62,8 +54,6 @@ void CWorldMath::TransformAABox(C33Matrix& m, CAaBox& src, CAaBox& nBox) {
     CWorldMath::TransformAABoxInner(&m.b0, &m.a0, nBox, src, &m.c0);
 }
 
-// VERIFY: 07b42bca manual
-// OFFSET: 0x007F9430
 void CWorldMath::TransformAABox(C44Matrix& m, CAaBox& src, CAaBox& nBox) {
     nBox.b = C3Vector(m.d0, m.d1, m.d2);
     nBox.t = C3Vector(m.d0, m.d1, m.d2);
@@ -71,8 +61,6 @@ void CWorldMath::TransformAABox(C44Matrix& m, CAaBox& src, CAaBox& nBox) {
     CWorldMath::TransformAABoxInner(&m.b0, &m.a0, nBox, src, &m.c0);
 }
 
-// VERIFY: 011d2b0a manual
-// OFFSET: 0x007F9480
 bool CWorldMath::VectorIntersectAABox2(const CAaBox& box, C3Vector& start, C3Vector& end) {
     const float* minB = &box.b.x;
     const float* maxB = &box.t.x;
@@ -145,8 +133,6 @@ bool CWorldMath::VectorIntersectAABox2(const CAaBox& box, C3Vector& start, C3Vec
     return true;
 }
 
-// VERIFY: e47b9bbd manual
-// OFFSET: 0x007F9650
 void CWorldMath::ClipVertexListToPlane(const C3Vector* verts, uint32_t count, C3Vector* out, uint32_t& outCount, const C4Plane& plane, float epsilon, BOOL keepCoplanar) {
     uint32_t sideCount[3] = { 0, 0, 0 };
     uint32_t i;
@@ -218,8 +204,6 @@ void CWorldMath::ClipVertexListToPlane(const C3Vector* verts, uint32_t count, C3
     }
 }
 
-// VERIFY: 42b10466 manual
-// OFFSET: 0x007F9BF0
 float CWorldMath::DistanceSquaredFromEdge(const C2Vector& a, const C2Vector& b, const C2Vector& point) {
     float px = point.x - a.x;
     float py = point.y - a.y;
@@ -245,8 +229,6 @@ float CWorldMath::DistanceSquaredFromEdge(const C2Vector& a, const C2Vector& b, 
     return dx * dx + dy * dy;
 }
 
-// VERIFY: bd915e8b manual
-// OFFSET: 0x007F9C90
 int32_t CWorldMath::PointInPolygon(int32_t count, const C2Vector* points, const C2Vector& point, float* distance) {
     float nearest = FLT_MAX;
     int32_t inside = 0;
@@ -269,8 +251,6 @@ int32_t CWorldMath::PointInPolygon(int32_t count, const C2Vector* points, const 
     return inside;
 }
 
-// VERIFY: fd69952e auto
-// OFFSET: 0x0079F6F0
 void CWorldMath::MakeAaBox(CAaBox& box, const C3Vector& center, const float* size) {
     float extent = (size[1] >= size[0] ? size[1] : size[0]) * 0.66f;
     box.b = center;

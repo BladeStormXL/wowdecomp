@@ -2,8 +2,6 @@
 #include <cstring>
 #include "engine/storm/storm.h"
 
-// VERIFY: c3553682 manual
-// OFFSET: 0x00774EA0
 void SARC4ProcessBuffer(uint8_t* data, uint32_t length, const SARC4Key* inKey, SARC4Key* outKey) {
     if (inKey != outKey) {
         memcpy(outKey, inKey, sizeof(SARC4Key));
@@ -63,8 +61,6 @@ void SARC4ProcessBuffer(uint8_t* data, uint32_t length, const SARC4Key* inKey, S
     outKey->m_x = x;
 }
 
-// VERIFY: 765600fe manual
-// OFFSET: 0x00775040
 void SARC4PrepareKey(const void* key, uint32_t length, SARC4Key* outKey) {
     if (!key) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);

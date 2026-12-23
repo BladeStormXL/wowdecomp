@@ -10,12 +10,12 @@ class SFileImpl;
 
 class CharHairGeosetsRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_raceID;
-    /* 0008 */ int32_t m_sexID;
-    /* 000C */ int32_t m_VariationID;
-    /* 0010 */ int32_t m_GeosetID;
-    /* 0014 */ BOOL m_Showscalp;
+    int32_t m_ID;
+    int32_t m_raceID;
+    int32_t m_sexID;
+    int32_t m_VariationID;
+    int32_t m_GeosetID;
+    BOOL m_Showscalp;
 
     CharHairGeosetsRec();
     ~CharHairGeosetsRec();

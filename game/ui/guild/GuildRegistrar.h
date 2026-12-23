@@ -10,12 +10,12 @@ void GuildRegistrarRegisterScriptFunctions();
 void GuildRegistrarUnregisterScriptFunctions();
 
 struct GuildPetitionInfo {
-    /* 0000 */ uint32_t m_index;
-    /* 0004 */ uint32_t m_itemID;
-    /* 0008 */ uint32_t m_displayID;
-    /* 000C */ uint32_t m_cost;
-    /* 0010 */ uint32_t m_charterType; // CGPetition::STATIC_TYPE
-    /* 0014 */ uint32_t m_requiredSignatures;
+    uint32_t m_index;
+    uint32_t m_itemID;
+    uint32_t m_displayID;
+    uint32_t m_cost;
+    uint32_t m_charterType; // CGPetition::STATIC_TYPE
+    uint32_t m_requiredSignatures;
 };
 
 class CGGuildRegistrar {

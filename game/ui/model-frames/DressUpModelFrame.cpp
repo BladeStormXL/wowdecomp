@@ -32,26 +32,20 @@
 #include "engine/ui/script/FrameScript_Object.h"
 #include "game/ui/tooltips/Tooltip.h"
 
-// STATIC: 0x00ACF54C
 const char* CGDressUpModelFrame::s_objectTypeName = "DressUpModel";
 
-// STATIC: 0x00ACF568
 int32_t CGDressUpModelFrame::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00C0E4F4
 int32_t CGDressUpModelFrame::s_objectType;
 
-// STATIC: 0x00C0E500
 CDataAllocator CGDressUpModelFrame::s_dressUpModelHeap(sizeof(CGDressUpModelFrame), 5);
 
-// INLINED
 void CGDressUpModelFrame::operator delete(void* ptr) {
     if (ptr) {
         CGDressUpModelFrame::s_dressUpModelHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// INLINED
 int32_t CGDressUpModelFrame::GetObjectType() {
     if (!CGDressUpModelFrame::s_objectType) {
         CGDressUpModelFrame::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -60,35 +54,25 @@ int32_t CGDressUpModelFrame::GetObjectType() {
     return CGDressUpModelFrame::s_objectType;
 }
 
-// VERIFY: 3888121b auto
-// OFFSET: 0x00514300
 CSimpleFrame* CGDressUpModelFrame::Create(CSimpleFrame* parent) {
-    STORM_ASSERT_FATAL(sizeof(CGDressUpModelFrame) <= CGDressUpModelFrame::s_dressUpModelHeap.m_bytesPerData); // 3.0: "bytes <= s_dressUpModelHeap.BytesPerData()"
+    STORM_ASSERT_FATAL(sizeof(CGDressUpModelFrame) <= CGDressUpModelFrame::s_dressUpModelHeap.m_bytesPerData);
 
     void* data = CGDressUpModelFrame::s_dressUpModelHeap.GetData(0, typeid(CGDressUpModelFrame).name(), SLOG_OBJECT);
     return data ? new (data) CGDressUpModelFrame(parent) : nullptr;
 }
 
-// VERIFY: 62525612 auto
-// OFFSET: 0x00597B50
 CGDressUpModelFrame::CGDressUpModelFrame(CSimpleFrame* parent) : CGCharacterModelBase(parent) {
     this->m_component = nullptr;
 }
 
-// VERIFY: cc335fc2 auto
-// OFFSET: 0x00597B80
 const char* CGDressUpModelFrame::GetObjectTypeName() {
     return CGDressUpModelFrame::s_objectTypeName;
 }
 
-// VERIFY: 44b27d0d auto
-// OFFSET: 0x00597B90
 int32_t CGDressUpModelFrame::GetScriptMetaTable() {
     return CGDressUpModelFrame::s_metatable;
 }
 
-// VERIFY: 76453306 manual
-// OFFSET: [0x00597D10, 0x00597DB0]
 CGDressUpModelFrame::~CGDressUpModelFrame() {
     if (this->m_component) {
         CCharacterComponent::FreeComponent(this->m_component);
@@ -96,18 +80,14 @@ CGDressUpModelFrame::~CGDressUpModelFrame() {
     }
 }
 
-// OFFSET: 0x00597D20
 bool CGDressUpModelFrame::IsA(int32_t type) {
     return type == CGDressUpModelFrame::s_objectType || type == CGCharacterModelBase::s_objectType || type == CSimpleModel::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// OFFSET: 0x00597D70
 bool CGDressUpModelFrame::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CGDressUpModelFrame::s_objectTypeName, STORM_MAX_STR) || CGCharacterModelBase::IsA(typeName);
 }
 
-// VERIFY: 79d529ac manual
-// OFFSET: 0x00597F40
 void CGDressUpModelFrame::UpdateModel() {
     CGCharacterModelBase::UpdateModel();
 
@@ -127,17 +107,12 @@ void CGDressUpModelFrame::UpdateModel() {
     }
 }
 
-// STATIC: 0x00C0E4F8
 static int32_t s_mainHandItemId;
 
-// STATIC: 0x00C0E4FC
 static int32_t s_offHandItemId;
 
-// STATIC: 0x00ACF548
 static int32_t s_nextHand = 15;
 
-// VERIFY: 67467efb auto
-// OFFSET: 0x00597BA0
 void CGDressUpModelFrame::Undress() {
     if (!this->m_model) {
         return;
@@ -162,8 +137,6 @@ void CGDressUpModelFrame::Undress() {
     }
 }
 
-// VERIFY: d67e4d73 auto
-// OFFSET: 0x00597C50
 static bool HandItemsCompatible(uint32_t mainHandType, uint32_t offHandType, bool dualWield) {
     if (mainHandType != INVTYPE_WEAPON && mainHandType != INVTYPE_WEAPONMAINHAND) {
         return mainHandType == INVTYPE_2HWEAPON && offHandType != INVTYPE_RANGED && CGItem_C::CanGoInSlot(s_mainHandItemId, 16, 0);
@@ -180,8 +153,6 @@ static bool HandItemsCompatible(uint32_t mainHandType, uint32_t offHandType, boo
     return dualWield;
 }
 
-// VERIFY: 1bee737b auto
-// OFFSET: 0x00597E10
 CM2Model* CGDressUpModelFrame::GetDuplicateUnitCharacterModel(CGUnit_C* unit) {
     if (!unit) {
         return nullptr;
@@ -208,8 +179,6 @@ CM2Model* CGDressUpModelFrame::GetDuplicateUnitCharacterModel(CGUnit_C* unit) {
     return this->GetScene()->CreateModel(modelName, 0);
 }
 
-// VERIFY: d215162c manual
-// OFFSET: 0x00597FC0
 void CGDressUpModelFrame::TryOn(int32_t itemId, const uint32_t* enchants, int32_t hand) {
     ItemVisualsRec* visuals = nullptr;
     WOWGUID none = WOWGUID();
@@ -239,16 +208,12 @@ void CGDressUpModelFrame::TryOn(int32_t itemId, const uint32_t* enchants, int32_
     this->TryOnWithVisual(itemId, visual, hand);
 }
 
-// VERIFY: 67beb92f auto
-// OFFSET: 0x005980B0
 static void DressUpItemCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         static_cast<CGDressUpModelFrame*>(param)->TryOn(id, nullptr, -1);
     }
 }
 
-// VERIFY: a2d24597 manual
-// OFFSET: 0x005980D0
 void CGDressUpModelFrame::TryOnWithVisual(int32_t itemId, int32_t visual, int32_t suggestedWeaponSlot) {
     WOWGUID none = WOWGUID();
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, none, DressUpItemCallback, this, false);
@@ -498,8 +463,6 @@ offHand:
     }
 }
 
-// VERIFY: e534bcd9 auto
-// OFFSET: 0x00598800
 void CGDressUpModelFrame::TryOnItem(CGItem_C* item, int32_t hand) {
     if (item) {
         int32_t itemId = item->m_obj->m_entryID;
@@ -507,8 +470,6 @@ void CGDressUpModelFrame::TryOnItem(CGItem_C* item, int32_t hand) {
     }
 }
 
-// VERIFY: 8eaa7ea4 auto
-// OFFSET: 0x005989E0
 void CGDressUpModelFrame::SetModel(CM2Model* model) {
     CSimpleModel::SetModel(model);
 
@@ -648,37 +609,27 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
     }
 }
 
-// VERIFY: d9ce6dd3 auto
-// OFFSET: 0x00597CE0
 void CGDressUpModelFrame::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CGDressUpModelFrame::s_metatable);
     CGDressUpModelFrame::s_metatable = LUA_NOREF;
 }
 
-// VERIFY: 067c0bb2 auto
-// OFFSET: 0x00597F20
 void CGDressUpModelFrame::CreateScriptMetaTable() {
     CGDressUpModelFrame::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CGDressUpModelFrame::RegisterScriptMethods);
 }
 
-// VERIFY: 4167113a manual
-// OFFSET: 0x00597E90
 static int32_t Script_Undress(lua_State* L) {
     CGDressUpModelFrame* frame = static_cast<CGDressUpModelFrame*>(FrameScript_GetObjectThis(L, CGDressUpModelFrame::GetObjectType()));
     frame->Undress();
     return 0;
 }
 
-// VERIFY: de21a638 manual
-// OFFSET: 0x00597ED0
 static int32_t Script_Dress(lua_State* L) {
     CGDressUpModelFrame* frame = static_cast<CGDressUpModelFrame*>(FrameScript_GetObjectThis(L, CGDressUpModelFrame::GetObjectType()));
     frame->RefreshUnit(frame->m_unitGuid);
     return 0;
 }
 
-// VERIFY: 9c209306 auto
-// OFFSET: 0x00598830
 static int32_t Script_TryOn(lua_State* L) {
     CGDressUpModelFrame* frame = static_cast<CGDressUpModelFrame*>(FrameScript_GetObjectThis(L, CGDressUpModelFrame::GetObjectType()));
 
@@ -728,15 +679,12 @@ static int32_t Script_TryOn(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACF550
 static FrameScript_Method s_ScriptMethods[] = {
     { "Undress", &Script_Undress },
     { "Dress", &Script_Dress },
     { "TryOn", &Script_TryOn },
 };
 
-// VERIFY: 9ed91f35 auto
-// OFFSET: 0x00597CC0
 void CGDressUpModelFrame::RegisterScriptMethods(lua_State* L) {
     CGCharacterModelBase::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

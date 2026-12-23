@@ -3,7 +3,6 @@
 #include <windows.h>
 #include "engine/blizzard-core/text/Unicode.h"
 
-// OFFSET: 0x00433650
 Blizzard::StringConversion_CodepageToUTF8::ToNative::ToNative(const char* str) : Blizzard::Memory::TempBuffer<char, 300>((str ? static_cast<uint32_t>(strlen(str)) : 0) + 1) {
     Blizzard::Memory::TempBuffer<uint16_t, 300> wide(this->m_count);
     uint32_t length;

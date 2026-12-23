@@ -15,31 +15,31 @@ struct lua_State;
 
 class TaxiWaypoint {
     public:
-    /* 0000 */ TaxiNodesRec* m_rec;
-    /* 0004 */ float m_x;
-    /* 0008 */ float m_y;
-    /* 000C */ uint8_t m_noDirectPath;
-    /* 000D */ uint8_t m_reachable;
-    /* 000E */ uint8_t unused_000E[2];
-    /* 0010 */ int32_t m_costs[5];
-    /* 0024 */ uint32_t* m_piPath;
-    /* 0028 */ uint32_t m_numHops;
-    /* 002C */ float m_distance;
+    TaxiNodesRec* m_rec;
+    float m_x;
+    float m_y;
+    uint8_t m_noDirectPath;
+    uint8_t m_reachable;
+    uint8_t unused_000E[2];
+    int32_t m_costs[5];
+    uint32_t* m_piPath;
+    uint32_t m_numHops;
+    float m_distance;
 };
 
 struct TAXIPATHNODESCLIENT : public TSHashObject<TAXIPATHNODESCLIENT, HASHKEY_NONE> {
-    /* 0018 */ TaxiPathNodeRec* m_firstNode;
-    /* 001C */ int32_t m_numNodes;
+    TaxiPathNodeRec* m_firstNode;
+    int32_t m_numNodes;
 };
 
 struct TAXILINE {
-    /* 0000 */ TaxiNodesRec* src;
-    /* 0004 */ TaxiNodesRec* dest;
+    TaxiNodesRec* src;
+    TaxiNodesRec* dest;
 };
 
 struct TAXIROUTELINE {
-    /* 0000 */ C3Vector m_src;
-    /* 000C */ C3Vector m_dest;
+    C3Vector m_src;
+    C3Vector m_dest;
 };
 
 // 3.3.5 typeid names: CGTaxiMap::m_routeLines is a TSFixedArray<RouteLines> and the
@@ -47,12 +47,12 @@ struct TAXIROUTELINE {
 // holding one array (member names inferred).
 class RouteLines {
     public:
-    /* 0000 */ TSGrowableArray<TAXIROUTELINE> m_lines;
+    TSGrowableArray<TAXIROUTELINE> m_lines;
 };
 
 class TaxiPathCost {
     public:
-    /* 0000 */ TSGrowableArray<const TaxiPathRec*> m_paths;
+    TSGrowableArray<const TaxiPathRec*> m_paths;
 };
 
 class CGTaxiMap {

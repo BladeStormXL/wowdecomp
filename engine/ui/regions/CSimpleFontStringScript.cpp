@@ -12,21 +12,15 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "engine/math/cmath.h"
 
-// VERIFY: cb237dcc auto
-// OFFSET: 0x0048E150
 void CSimpleFontString::CreateScriptMetaTable() {
     CSimpleFontString::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleFontString::RegisterScriptMethods);
 }
 
-// VERIFY: ac50861d auto
-// OFFSET: 0x0048BCC0
 void CSimpleFontString::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimpleFontString::s_metatable);
     CSimpleFontString::s_metatable = LUA_NOREF;
 }
 
-// VERIFY: a0aea1f8 manual
-// OFFSET: 0x0048CD20
 static int32_t Script_GetObjectType(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     lua_pushstring(L, string->GetObjectTypeName());
@@ -34,8 +28,6 @@ static int32_t Script_GetObjectType(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 83bf50ad auto
-// OFFSET: 0x0048CD70
 static int32_t Script_IsObjectType(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -54,8 +46,6 @@ static int32_t Script_IsObjectType(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7e88863a manual
-// OFFSET: 0x0048CE20
 static int32_t Script_GetDrawLayer(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     lua_pushstring(L, DrawLayerToString(string->m_drawLayer));
@@ -63,8 +53,6 @@ static int32_t Script_GetDrawLayer(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 08943b3d auto
-// OFFSET: 0x0048CE70
 static int32_t Script_SetDrawLayer(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     uint32_t layer;
@@ -80,8 +68,6 @@ static int32_t Script_SetDrawLayer(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2116a458 auto
-// OFFSET: 0x0048CF30
 static int32_t Script_SetVertexColor(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -101,8 +87,6 @@ static int32_t Script_SetVertexColor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2f47cd3c auto
-// OFFSET: 0x0048CFC0
 static int32_t Script_GetAlpha(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -113,8 +97,6 @@ static int32_t Script_GetAlpha(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 821a5977 manual
-// OFFSET: 0x0048D030
 static int32_t Script_SetAlpha(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -131,8 +113,6 @@ static int32_t Script_SetAlpha(lua_State* L) {
     return 0;
 }
 
-// VERIFY: de94c4d2 auto
-// OFFSET: 0x0048D0F0
 static int32_t Script_SetAlphaGradient(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -154,8 +134,6 @@ static int32_t Script_SetAlphaGradient(lua_State* L) {
     return 1;
 }
 
-// VERIFY: dab16c48 manual
-// OFFSET: 0x0048D1C0
 static int32_t Script_Show(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     string->m_shown = 1;
@@ -164,8 +142,6 @@ static int32_t Script_Show(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9330f08b manual
-// OFFSET: 0x0048D200
 static int32_t Script_Hide(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     string->m_shown = 0;
@@ -174,8 +150,6 @@ static int32_t Script_Hide(lua_State* L) {
     return 0;
 }
 
-// VERIFY: be585441 auto
-// OFFSET: 0x0048D240
 static int32_t Script_IsVisible(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -188,8 +162,6 @@ static int32_t Script_IsVisible(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9bbfa354 auto
-// OFFSET: 0x0048D2A0
 static int32_t Script_IsShown(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -202,8 +174,6 @@ static int32_t Script_IsShown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3e9bf3c5 manual
-// OFFSET: 0x0048D300
 static int32_t Script_GetFontObject(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     CSimpleFont* font = string->m_fontObject;
@@ -218,8 +188,6 @@ static int32_t Script_GetFontObject(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4b2c5f5c auto
-// OFFSET: 0x0048D380
 static int32_t Script_SetFontObject(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     CSimpleFont* font = nullptr;
@@ -259,8 +227,6 @@ static int32_t Script_SetFontObject(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d1a6d829 auto
-// OFFSET: 0x0048D510
 static int32_t Script_GetFont(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -272,8 +238,6 @@ static int32_t Script_GetFont(lua_State* L) {
     return 3;
 }
 
-// VERIFY: b7efa0ad auto
-// OFFSET: 0x0048D5B0
 static int32_t Script_SetFont(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -313,8 +277,6 @@ static int32_t Script_SetFont(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c6336ff6 auto
-// OFFSET: 0x0048D730
 static int32_t Script_GetText(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     const char* text = string->m_text && *string->m_text ? string->m_text : nullptr;
@@ -323,16 +285,12 @@ static int32_t Script_GetText(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 79b503aa auto
-// OFFSET: 0x0048BC70
 static int32_t Script_GetFieldSize(lua_State* L) {
     lua_pushnumber(L, 8191.0);
 
     return 1;
 }
 
-// VERIFY: 8e283226 auto
-// OFFSET: 0x0048D780
 static int32_t Script_SetText(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -346,8 +304,6 @@ static int32_t Script_SetText(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ba475506 auto
-// OFFSET: 0x0048D800
 static int32_t Script_SetFormattedText(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -362,8 +318,6 @@ static int32_t Script_SetFormattedText(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5c9814f7 manual
-// OFFSET: 0x0048D890
 static int32_t Script_GetTextColor(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -377,8 +331,6 @@ static int32_t Script_GetTextColor(lua_State* L) {
     return 4;
 }
 
-// VERIFY: d25455b2 manual
-// OFFSET: 0x0048D970
 static int32_t Script_SetTextColor(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -390,8 +342,6 @@ static int32_t Script_SetTextColor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b0954a68 manual
-// OFFSET: 0x0048D9E0
 static int32_t Script_GetShadowColor(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -404,8 +354,6 @@ static int32_t Script_GetShadowColor(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 853d189e manual
-// OFFSET: 0x0048DAB0
 static int32_t Script_SetShadowColor(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -417,8 +365,6 @@ static int32_t Script_SetShadowColor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 97fb2ef8 auto
-// OFFSET: 0x0048DB20
 static int32_t Script_GetShadowOffset(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -429,8 +375,6 @@ static int32_t Script_GetShadowOffset(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 53c304b1 auto
-// OFFSET: 0x0048DBB0
 static int32_t Script_SetShadowOffset(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -452,8 +396,6 @@ static int32_t Script_SetShadowOffset(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 723c2755 manual
-// OFFSET: 0x0048DCA0
 static int32_t Script_GetSpacing(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     float spacing = string->m_spacing;
@@ -462,8 +404,6 @@ static int32_t Script_GetSpacing(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 18b98b13 auto
-// OFFSET: 0x0048DD00
 static int32_t Script_SetSpacing(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -479,8 +419,6 @@ static int32_t Script_SetSpacing(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 054b2881 auto
-// OFFSET: 0x0048DDB0
 static int32_t Script_SetTextHeight(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -502,8 +440,6 @@ static int32_t Script_SetTextHeight(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b74114b2 auto
-// OFFSET: 0x0048DE90
 static int32_t Script_GetStringWidth(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     float width = string->GetStringWidth();
@@ -512,8 +448,6 @@ static int32_t Script_GetStringWidth(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8812eaa0 auto
-// OFFSET: 0x0048DF00
 static int32_t Script_GetStringHeight(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     float height = string->GetStringHeight();
@@ -522,8 +456,6 @@ static int32_t Script_GetStringHeight(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 03e2b414 manual
-// OFFSET: 0x0048DF70
 static int32_t Script_GetJustifyH(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     lua_pushstring(L, JustifyToString(string->m_styleFlags & TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_JUSTIFY_H_MASK));
@@ -531,8 +463,6 @@ static int32_t Script_GetJustifyH(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 51b186b6 auto
-// OFFSET: 0x0048E360
 static int32_t Script_SetJustifyH(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     uint32_t justify;
@@ -559,8 +489,6 @@ static int32_t Script_SetJustifyH(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 31230f46 manual
-// OFFSET: 0x0048DFC0
 static int32_t Script_GetJustifyV(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     lua_pushstring(L, JustifyToString(string->m_styleFlags & TEXTBLOCK_STYLE_FLAGS::TEXTBLOCK_JUSTIFY_V_MASK));
@@ -568,8 +496,6 @@ static int32_t Script_GetJustifyV(lua_State* L) {
     return 1;
 }
 
-// VERIFY: dd3890a2 auto
-// OFFSET: 0x0048E430
 static int32_t Script_SetJustifyV(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     uint32_t justify;
@@ -596,8 +522,6 @@ static int32_t Script_SetJustifyV(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 679d5c2f auto
-// OFFSET: 0x0048E010
 static int32_t Script_CanNonSpaceWrap(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -610,8 +534,6 @@ static int32_t Script_CanNonSpaceWrap(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 924f8b7b auto
-// OFFSET: 0x0048E500
 static int32_t Script_SetNonSpaceWrap(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     int32_t wrap = StringToBOOL(L, 2, 1);
@@ -630,8 +552,6 @@ static int32_t Script_SetNonSpaceWrap(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f0c68146 manual
-// OFFSET: 0x0048E080
 static int32_t Script_CanWordWrap(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -644,8 +564,6 @@ static int32_t Script_CanWordWrap(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6184ccaa auto
-// OFFSET: 0x0048E580
 static int32_t Script_SetWordWrap(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     int32_t wrap = StringToBOOL(L, 2, 1);
@@ -664,8 +582,6 @@ static int32_t Script_SetWordWrap(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9b3d0f99 auto
-// OFFSET: 0x0048E0E0
 static int32_t Script_GetIndentedWordWrap(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
 
@@ -678,8 +594,6 @@ static int32_t Script_GetIndentedWordWrap(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3e88d9d6 auto
-// OFFSET: 0x0048E600
 static int32_t Script_SetIndentedWordWrap(lua_State* L) {
     CSimpleFontString* string = static_cast<CSimpleFontString*>(FrameScript_GetObjectThis(L, CSimpleFontString::GetObjectType()));
     int32_t indented = StringToBOOL(L, 2, 1);
@@ -698,7 +612,6 @@ static int32_t Script_SetIndentedWordWrap(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00AC1118
 static FrameScript_Method s_ScriptMethods[] = {
     { "IsObjectType", &Script_IsObjectType },
     { "GetObjectType", &Script_GetObjectType },
@@ -743,8 +656,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "SetIndentedWordWrap", &Script_GetIndentedWordWrap },
 };
 
-// VERIFY: aeb77522 auto
-// OFFSET: 0x0048BCA0
 void CSimpleFontString::RegisterScriptMethods(lua_State* L) {
     CScriptRegion::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

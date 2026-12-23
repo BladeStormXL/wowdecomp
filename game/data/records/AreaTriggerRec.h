@@ -9,14 +9,14 @@ class SFileImpl;
 
 class AreaTriggerRec {
     public:
-    /* 0000 */ int32_t m_ID;
-    /* 0004 */ int32_t m_ContinentID;
-    /* 0008 */ float m_pos [3];
-    /* 0014 */ float m_radius;
-    /* 0018 */ float m_boxLength;
-    /* 001C */ float m_boxWidth;
-    /* 0020 */ float m_boxHeight;
-    /* 0024 */ float m_boxYaw;
+    int32_t m_ID;
+    int32_t m_ContinentID;
+    float m_pos [3];
+    float m_radius;
+    float m_boxLength;
+    float m_boxWidth;
+    float m_boxHeight;
+    float m_boxYaw;
 
     AreaTriggerRec();
     ~AreaTriggerRec();

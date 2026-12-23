@@ -18,26 +18,20 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// STATIC: 0x00B2CE18
 int32_t CSimpleStatusBar::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00DCE440
 int32_t CSimpleStatusBar::s_objectType;
 
-// STATIC: 0x00B2CBD4
 const char* CSimpleStatusBar::s_objectTypeName = "StatusBar";
 
-// STATIC: 0x00DCE444
 CDataAllocator CSimpleStatusBar::s_simpleStatusBarHeap(sizeof(CSimpleStatusBar), 5);
 
-// INLINED
 void CSimpleStatusBar::operator delete(void* ptr) {
     if (ptr) {
         CSimpleStatusBar::s_simpleStatusBarHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// INLINED
 int32_t CSimpleStatusBar::GetObjectType() {
     if (!CSimpleStatusBar::s_objectType) {
         CSimpleStatusBar::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -46,8 +40,6 @@ int32_t CSimpleStatusBar::GetObjectType() {
     return CSimpleStatusBar::s_objectType;
 }
 
-// VERIFY: 8f81c45b auto
-// OFFSET: 0x00961560
 void CSimpleStatusBar::RunOnMinMaxChangedScript() {
     if (this->m_onMinMaxChanged.m_luaRef) {
         lua_State* L = FrameScript_GetContext();
@@ -57,33 +49,23 @@ void CSimpleStatusBar::RunOnMinMaxChangedScript() {
     }
 }
 
-// VERIFY: cd515e0f auto
-// OFFSET: [0x009615C0, 0x00961970, 0x00961A70]
 CSimpleStatusBar::~CSimpleStatusBar() {
 }
 
-// VERIFY: 9f838f6a auto
-// OFFSET: 0x009615F0
 void CSimpleStatusBar::SetStatusBarColor(const CImVector& color) {
     if (this->m_barTexture) {
         this->m_barTexture->SetVertexColor(color);
     }
 }
 
-// VERIFY: 1dccb1ab auto
-// OFFSET: 0x00961610
 const char* CSimpleStatusBar::GetObjectTypeName() {
     return CSimpleStatusBar::s_objectTypeName;
 }
 
-// VERIFY: 84bf541f auto
-// OFFSET: 0x00961620
 int32_t CSimpleStatusBar::GetScriptMetaTable() {
     return CSimpleStatusBar::s_metatable;
 }
 
-// VERIFY: 8578fc21 auto
-// OFFSET: 0x00961630
 FrameScript_Object::ScriptIx* CSimpleStatusBar::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
     FrameScript_Object::ScriptIx* script = CSimpleFrame::GetScriptByName(name, data);
 
@@ -104,16 +86,12 @@ FrameScript_Object::ScriptIx* CSimpleStatusBar::GetScriptByName(const char* name
     return nullptr;
 }
 
-// VERIFY: 705d4a97 auto
-// OFFSET: 0x009616A0
 void CSimpleStatusBar::GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) {
     FrameScript_Object::GetScriptTime(L, this->m_onValueChanged, time, count);
     FrameScript_Object::GetScriptTime(L, this->m_onMinMaxChanged, time, count);
     CSimpleFrame::GetScriptTime(L, time, count, recurse);
 }
 
-// VERIFY: 0b85180c auto
-// OFFSET: 0x009616F0
 void CSimpleStatusBar::UnregisterRegion(CSimpleRegion* region) {
     if (region == this->m_barTexture) {
         this->m_barTexture = nullptr;
@@ -122,8 +100,6 @@ void CSimpleStatusBar::UnregisterRegion(CSimpleRegion* region) {
     CSimpleFrame::UnregisterRegion(region);
 }
 
-// VERIFY: 19c7ecf8 auto
-// OFFSET: 0x00961720
 void CSimpleStatusBar::SetBarTexture(CSimpleTexture* texture, uint32_t layer) {
     if (texture == this->m_barTexture) {
         return;
@@ -145,15 +121,11 @@ void CSimpleStatusBar::SetBarTexture(CSimpleTexture* texture, uint32_t layer) {
     this->m_barTexture = texture;
 }
 
-// VERIFY: ac23d1fa auto
-// OFFSET: 0x009617E0
 void CSimpleStatusBar::SetOrientation(ORIENTATION orientation) {
     this->m_changed = 1;
     this->m_orientation = orientation;
 }
 
-// VERIFY: 4f2300fa auto
-// OFFSET: 0x00961800
 void CSimpleStatusBar::SetMinMaxValues(float min, float max) {
     if (min > max) {
         min = max;
@@ -179,8 +151,6 @@ void CSimpleStatusBar::SetMinMaxValues(float min, float max) {
     }
 }
 
-// VERIFY: 64665966 manual
-// OFFSET: 0x00961890
 void CSimpleStatusBar::SetValue(float value) {
     if (!this->m_rangeSet) {
         return;
@@ -207,8 +177,6 @@ void CSimpleStatusBar::SetValue(float value) {
     }
 }
 
-// VERIFY: 38b829a1 auto
-// OFFSET: 0x00961940
 float CSimpleStatusBar::GetAnimValue() const {
     float range = this->m_maxValue - this->m_minValue;
 
@@ -222,20 +190,14 @@ float CSimpleStatusBar::GetAnimValue() const {
     return 0.0f;
 }
 
-// VERIFY: 74ee586d auto
-// OFFSET: 0x00961980
 bool CSimpleStatusBar::IsA(int32_t type) {
     return type == CSimpleStatusBar::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: eb1c4628 auto
-// OFFSET: 0x009619C0
 bool CSimpleStatusBar::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CSimpleStatusBar::s_objectTypeName, STORM_MAX_STR) || CSimpleFrame::IsA(typeName);
 }
 
-// VERIFY: d599a721 auto
-// OFFSET: 0x00961A00
 CSimpleStatusBar::CSimpleStatusBar(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->m_changed = 0;
     this->m_rangeSet = 0;
@@ -248,8 +210,6 @@ CSimpleStatusBar::CSimpleStatusBar(CSimpleFrame* parent) : CSimpleFrame(parent) 
     this->m_orientation = ORIENTATION_HORIZONTAL;
 }
 
-// VERIFY: d7ce03a7 auto
-// OFFSET: 0x00961AC0
 int32_t CSimpleStatusBar::SetBarTexture(const char* texFile, uint32_t layer) {
     CSimpleTexture* texture = this->m_barTexture;
 
@@ -274,8 +234,6 @@ int32_t CSimpleStatusBar::SetBarTexture(const char* texFile, uint32_t layer) {
     return 1;
 }
 
-// VERIFY: b5c4efa8 manual
-// OFFSET: 0x00961B80
 void CSimpleStatusBar::OnLayerUpdate(float elapsedSec) {
     CSimpleFrame::OnLayerUpdate(elapsedSec);
 
@@ -315,8 +273,6 @@ void CSimpleStatusBar::OnLayerUpdate(float elapsedSec) {
     }
 }
 
-// VERIFY: 7a8b77e2 manual
-// OFFSET: 0x00961D70
 void CSimpleStatusBar::SetRotatesTexture(int32_t rotates) {
     if (rotates) {
         C2Vector texCoords[4];
@@ -338,8 +294,6 @@ void CSimpleStatusBar::SetRotatesTexture(int32_t rotates) {
     this->m_changed = 1;
 }
 
-// VERIFY: f9c4a1fd manual
-// OFFSET: 0x00961E30
 void CSimpleStatusBar::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleFrame::LoadXML(node, status);
 

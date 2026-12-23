@@ -4,7 +4,6 @@
 #include "engine/math/cmath.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x009F1970
 static const double s_exp2Table[64] = {
     1.0, 1.0108892860517005, 1.0218971486541166, 1.0330248790212284, 1.0442737824274138, 1.0556451783605572,
     1.0671404006768237, 1.0787607977571199, 1.0905077326652577, 1.102382583307841, 1.1143867425958924, 1.1265216186082418,
@@ -19,7 +18,6 @@ static const double s_exp2Table[64] = {
     1.9152065613971474, 1.9360617934922943, 1.9571441241754002, 1.978456026387951
 };
 
-// STATIC: 0x009F1B70
 static const double s_log2MulTable[64] = {
     1.0, 0.9846153846153847, 0.9696969696969697, 0.9552238805970149, 0.9411764705882353, 0.927536231884058,
     0.9142857142857143, 0.9014084507042254, 0.8888888888888888, 0.8767123287671232, 0.8648648648648649, 0.8533333333333334,
@@ -34,7 +32,6 @@ static const double s_log2MulTable[64] = {
     0.5161290322580645, 0.512, 0.5079365079365079, 0.5039370078740157
 };
 
-// STATIC: 0x009F1D70
 static const double s_log2AddTable[64] = {
     0.0, 0.02236781302845451, 0.044394119358453436, 0.06608919045777244, 0.0874628412503394, 0.10852445677816905,
     0.12928301694496647, 0.14974711950468206, 0.16992500144231237, 0.18982455888001723, 0.20945336562894978,
@@ -51,8 +48,6 @@ static const double s_log2AddTable[64] = {
     0.965784284662087, 0.9772799234999164, 0.9886846867721658
 };
 
-// VERIFY: b2ec8d01 auto
-// OFFSET: 0x004C4E10
 uint32_t CMath::sqrt_(uint32_t n) {
     uint32_t x;
 
@@ -75,8 +70,6 @@ uint32_t CMath::sqrt_(uint32_t n) {
     return x;
 }
 
-// VERIFY: de17052a manual
-// OFFSET: 0x004C4E90
 double CMath::log2_(double x) {
     uint32_t hi = reinterpret_cast<uint32_t*>(&x)[1];
     uint32_t index = (hi >> 14) & 0x3F;
@@ -95,8 +88,6 @@ double CMath::log2_(double x) {
     return t * (t2 * ((0.2883070248990067 - 0.22949900023246153 * t) * t2 + (0.48089833404997356 - 0.36067132973951144 * t)) + (1.442695040888937 - 0.7213475204127876 * t)) + (exponent + s_log2AddTable[index]);
 }
 
-// VERIFY: 8b38845f manual
-// OFFSET: 0x004C4F40
 double CMath::exp2_(double x) {
     double biased = x + 1023.0;
     uint32_t exponent = static_cast<uint32_t>(biased) - 1;
@@ -119,8 +110,6 @@ double CMath::exp2_(double x) {
     return t * (f2 * ((fraction * 0.0026811946517564956 + 0.005830032491308937) * f2 + (fraction * 0.06087614283854009 + 0.23603244393034895)) + (fraction * 0.6948749415195616 + 0.9997052445684839));
 }
 
-// VERIFY: c2ddb11f manual
-// OFFSET: 0x004C5000
 bool CMath::solvequad_(float a, float b, float c, float& r0, float& r1) {
     float fourAC = a * c * 4.0f;
     float bb = b * b;
@@ -146,8 +135,6 @@ bool CMath::solvequad_(float a, float b, float c, float& r0, float& r1) {
     return true;
 }
 
-// VERIFY: f11908d7 auto
-// OFFSET: 0x004C5090
 float CMath::normalizeangle0to2pi_(float angle) {
     double result = fmod(angle, 6.2831854820251465);
 
@@ -158,8 +145,6 @@ float CMath::normalizeangle0to2pi_(float angle) {
     return static_cast<float>(result);
 }
 
-// VERIFY: fc69d5aa auto
-// OFFSET: 0x004C50C0
 float CMath::normalizeAngleNegPiToPi_(float angle) {
     double result = fmod(angle, 6.2831854820251465);
 
@@ -174,32 +159,22 @@ float CMath::normalizeAngleNegPiToPi_(float angle) {
     return static_cast<float>(result);
 }
 
-// VERIFY: a3991bed auto
-// OFFSET: 0x006E9360
 int32_t IsNaN(double value) {
     return _isnan(value);
 }
 
-// VERIFY: 2ff13d8c auto
-// OFFSET: 0x00482870
 int32_t fequalz(float a, float b, float z) {
     return fabsf(a - b) < z;
 }
 
-// VERIFY: 20bdea3e auto
-// OFFSET: 0x00482890
 bool fequal(float a, float b) {
     return fabsf(a - b) < 0.00000023841858f;
 }
 
-// VERIFY: c85c4f7f manual
-// OFFSET: 0x00493B60
 uint32_t CeilToInt64(float value) {
     return static_cast<uint32_t>(static_cast<int64_t>(value + 0.99995f));
 }
 
-// VERIFY: dd4c8f48 manual
-// OFFSET: 0x00407930
 int32_t FloatToInt64(float value) {
     if (value > 0.0f) {
         return static_cast<int32_t>(static_cast<int64_t>(value));
@@ -208,14 +183,10 @@ int32_t FloatToInt64(float value) {
     return static_cast<int32_t>(value);
 }
 
-// VERIFY: 334b4c2a manual
-// OFFSET: 0x00482900
 bool fnotequal(float a, float b) {
     return !(fabsf(a - b) < 0.00000023841858f);
 }
 
-// VERIFY: f84f50e9 manual
-// OFFSET: 0x00493B90
 uint32_t CMath::fuint_pi(float f) {
     if (f > 0.0f) {
         return static_cast<uint32_t>(f + 0.99995f);
@@ -224,14 +195,10 @@ uint32_t CMath::fuint_pi(float f) {
     return static_cast<int32_t>(f);
 }
 
-// VERIFY: 1209983f manual
-// OFFSET: 0x00577370
 int32_t CMath::ftrunc(float f) {
     return static_cast<int32_t>(f);
 }
 
-// VERIFY: 5b628ede manual
-// OFFSET: 0x005773B0
 int32_t CMath::fint_n(float f) {
     if (f > 0.0f) {
         return static_cast<uint32_t>(f + 0.5f);
@@ -240,14 +207,10 @@ int32_t CMath::fint_n(float f) {
     return static_cast<int32_t>(f - 0.5f);
 }
 
-// VERIFY: 1cf74ffc manual
-// OFFSET: 0x004828C0
 int32_t fnotequalz(float a, float b, float z) {
     return !(fabsf(a - b) < z);
 }
 
-// VERIFY: 4074c5e8 auto
-// OFFSET: 0x00482940
 float fclamp(float value, float min, float max) {
     if (value < min) {
         return min;
@@ -260,26 +223,18 @@ float fclamp(float value, float min, float max) {
     return value;
 }
 
-// VERIFY: 0a474f8f manual
-// OFFSET: 0x00497A90
 void ClampInPlace(float& value, float min, float max) {
     value = min > value ? min : (max <= value ? max : value);
 }
 
-// VERIFY: 6b3260e6 auto
-// OFFSET: 0x004C1CF0
 bool CMath::fequal(float a, float b) {
     return fabsf(a - b) < 0.00000095367432f;
 }
 
-// VERIFY: 5575931b manual
-// OFFSET: 0x006E9320
 bool CMath::fnotequal(float a, float b) {
     return !(fabsf(a - b) < 0.00000095367432f);
 }
 
-// VERIFY: cc462220 auto
-// OFFSET: 0x007156C0
 float CMath::normalizeAnglePi(float angle) {
     if (angle > PI) {
         return static_cast<float>(fmod(static_cast<double>(angle + PI), static_cast<double>(TWO_PI)) - PI);
@@ -292,14 +247,10 @@ float CMath::normalizeAnglePi(float angle) {
     return angle;
 }
 
-// VERIFY: 680421f4 auto
-// OFFSET: 0x00783B10
 double CMath::exp_(float x) {
     return CMath::exp2_(x * 1.442695f);
 }
 
-// VERIFY: 82e25c68 manual
-// OFFSET: 0x005FE800
 void CMath::split_(float x, float* frac, int32_t* whole) {
     if (x > 0.0f) {
         *whole = static_cast<int32_t>(static_cast<int64_t>(x));
@@ -310,8 +261,6 @@ void CMath::split_(float x, float* frac, int32_t* whole) {
     *frac = x - *whole;
 }
 
-// VERIFY: f348e946 auto
-// OFFSET: 0x006F7A10
 float CMath::sin_(float x) {
     float frac;
     int32_t whole;
@@ -322,14 +271,10 @@ float CMath::sin_(float x) {
     return (whole & 1) ? -result : result;
 }
 
-// VERIFY: eea7f5f0 auto
-// OFFSET: 0x008CA080
 float OrganicSmooth(float from, float to, float progress) {
     return from + (to - from) * ((1.0f - cosf(progress * PI)) * 0.5f);
 }
 
-// VERIFY: 0fa97e20 auto
-// OFFSET: 0x006F7A60
 void CMath::sincos_(float x, float* s, float* c) {
     float turns = x * 0.31830987f;
     float frac;

@@ -40,24 +40,24 @@ enum QUEST_STATE : int32_t {
 
 class QuestItemInfo {
     public:
-    /* 0000 */ int32_t itemID;
-    /* 0004 */ int32_t displayID;
-    /* 0008 */ int32_t count;
+    int32_t itemID;
+    int32_t displayID;
+    int32_t count;
 };
 
 struct QuestItemSlot {
-    /* 0000 */ QuestItemInfo m_reward;
-    /* 000C */ QuestItemInfo m_choice;
-    /* 0018 */ QuestItemInfo m_required;
+    QuestItemInfo m_reward;
+    QuestItemInfo m_choice;
+    QuestItemInfo m_required;
 };
 
 struct QuestGiverQuest {
-    /* 0000 */ int32_t m_questID;
-    /* 0004 */ int32_t m_level;
-    /* 0008 */ int32_t m_flags;
-    /* 000C */ char m_title[512];
-    /* 020C */ int32_t m_turnIn;
-    /* 0210 */ int32_t m_repeatable;
+    int32_t m_questID;
+    int32_t m_level;
+    int32_t m_flags;
+    char m_title[512];
+    int32_t m_turnIn;
+    int32_t m_repeatable;
 };
 
 class CGQuestInfo {

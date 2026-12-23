@@ -39,9 +39,9 @@ class GameClientCommands : public CommandContainer {
 
 class CommandManager {
     public:
-    /* 0000 */ CommandContainer* m_containers[8];
-    /* 0020 */ uint32_t m_containerCount;
-    /* 0024 */ ClientConnection* m_rc;
+    CommandContainer* m_containers[8];
+    uint32_t m_containerCount;
+    ClientConnection* m_rc;
 
     CommandManager() {
         this->m_containerCount = 0;

@@ -14,21 +14,21 @@ class CDataRecycler {
     };
 
     struct Node {
-        /* 0000 */ Node* m_next;
-        /* 0004 */ void* m_data;
-        /* 0008 */ uint32_t m_bytes;
+        Node* m_next;
+        void* m_data;
+        uint32_t m_bytes;
     };
 
     struct NodeBlock {
-        /* 0000 */ NodeBlock* m_next;
-        /* 0004 */ Node m_nodes[1];
+        NodeBlock* m_next;
+        Node m_nodes[1];
     };
 
-    /* 0004 */ int32_t m_nodesRecyclable;
-    /* 0008 */ uint32_t m_nodesPerBlock;
-    /* 000C */ NodeBlock* m_nodeBlockList;
-    /* 0010 */ Node* m_nodeFullList;
-    /* 0014 */ Node* m_nodeEmptyList;
+    int32_t m_nodesRecyclable;
+    uint32_t m_nodesPerBlock;
+    NodeBlock* m_nodeBlockList;
+    Node* m_nodeFullList;
+    Node* m_nodeEmptyList;
 
     CDataRecycler(uint32_t nodesPerBlock, int32_t maxNodes);
     virtual ~CDataRecycler();

@@ -14,11 +14,8 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x00AC1110
 int32_t CSimpleTexture::s_metatable = LUA_NOREF;
 
-// VERIFY: 6176f5ff manual
-// OFFSET: 0x0048BDE0
 static int32_t Script_GetObjectType(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -26,8 +23,6 @@ static int32_t Script_GetObjectType(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a8d738ff auto
-// OFFSET: 0x0048BE30
 static int32_t Script_IsObjectType(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -46,8 +41,6 @@ static int32_t Script_IsObjectType(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 83c95f78 manual
-// OFFSET: 0x0048BEE0
 static int32_t Script_GetDrawLayer(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -55,8 +48,6 @@ static int32_t Script_GetDrawLayer(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 07eebf27 auto
-// OFFSET: 0x0048BF30
 static int32_t Script_SetDrawLayer(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -74,8 +65,6 @@ static int32_t Script_SetDrawLayer(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 92b09a9f manual
-// OFFSET: 0x0048BFF0
 static int32_t Script_GetBlendMode(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -83,8 +72,6 @@ static int32_t Script_GetBlendMode(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 40a25b2b auto
-// OFFSET: 0x0048C040
 static int32_t Script_SetBlendMode(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -102,8 +89,6 @@ static int32_t Script_SetBlendMode(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 17e8b8c9 manual
-// OFFSET: 0x0048C0E0
 static int32_t Script_GetVertexColor(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
     CImVector color;
@@ -117,8 +102,6 @@ static int32_t Script_GetVertexColor(lua_State* L) {
     return 4;
 }
 
-// VERIFY: dfdfc35d auto
-// OFFSET: 0x0048C1C0
 static int32_t Script_SetVertexColor(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
     CImVector current;
@@ -135,8 +118,6 @@ static int32_t Script_SetVertexColor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 557e5932 auto
-// OFFSET: 0x0048C240
 static int32_t Script_SetGradient(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
     ORIENTATION orientation;
@@ -156,8 +137,6 @@ static int32_t Script_SetGradient(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8c1cf06b auto
-// OFFSET: 0x0048C310
 static int32_t Script_SetGradientAlpha(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
     ORIENTATION orientation;
@@ -177,8 +156,6 @@ static int32_t Script_SetGradientAlpha(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f93a5b08 manual
-// OFFSET: 0x0048C3E0
 static int32_t Script_SetAlpha(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -196,8 +173,6 @@ static int32_t Script_SetAlpha(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2f78ecf3 auto
-// OFFSET: 0x0048C4C0
 static int32_t Script_GetAlpha(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
     CImVector color;
@@ -208,8 +183,6 @@ static int32_t Script_GetAlpha(lua_State* L) {
     return 1;
 }
 
-// VERIFY: bae837cc manual
-// OFFSET: 0x0048C530
 static int32_t Script_Show(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -219,8 +192,6 @@ static int32_t Script_Show(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3246032f manual
-// OFFSET: 0x0048C570
 static int32_t Script_Hide(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -230,8 +201,6 @@ static int32_t Script_Hide(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7d6d5e82 auto
-// OFFSET: 0x0048C5B0
 static int32_t Script_IsVisible(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -244,8 +213,6 @@ static int32_t Script_IsVisible(lua_State* L) {
     return 1;
 }
 
-// VERIFY: eee68d87 auto
-// OFFSET: 0x0048C610
 static int32_t Script_IsShown(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -258,8 +225,6 @@ static int32_t Script_IsShown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: cfafd1fc auto
-// OFFSET: 0x0048C670
 static int32_t Script_GetTexture(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
     char buffer[260];
@@ -273,8 +238,6 @@ static int32_t Script_GetTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c263216a auto
-// OFFSET: 0x0048C6F0
 static int32_t Script_SetTexture(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -298,8 +261,6 @@ static int32_t Script_SetTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 742bc0e0 manual
-// OFFSET: 0x0048C7F0
 static int32_t Script_GetTexCoord(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -311,8 +272,6 @@ static int32_t Script_GetTexCoord(lua_State* L) {
     return 8;
 }
 
-// VERIFY: 2f7e6d40 manual
-// OFFSET: 0x0048C860
 static int32_t Script_SetRotation(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -347,8 +306,6 @@ static int32_t Script_SetRotation(lua_State* L) {
     return 0;
 }
 
-// VERIFY: eeb956f6 auto
-// OFFSET: 0x0048C9A0
 static int32_t Script_SetDesaturated(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
     int32_t desaturated = StringToBOOL(L, 2, 1);
@@ -365,8 +322,6 @@ static int32_t Script_SetDesaturated(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 709de45d auto
-// OFFSET: 0x0048CA30
 static int32_t Script_IsDesaturated(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
     CGxShader* shader = CSimpleTexture::GetImageModePixelShader(ImageMode_Desaturate);
@@ -380,8 +335,6 @@ static int32_t Script_IsDesaturated(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d6e34919 manual
-// OFFSET: 0x0048CAA0
 static int32_t Script_SetNonBlocking(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
     uint32_t nonBlocking = StringToBOOL(L, 2, 1) != 0;
@@ -390,8 +343,6 @@ static int32_t Script_SetNonBlocking(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8ef54b29 auto
-// OFFSET: 0x0048CB00
 static int32_t Script_GetNonBlocking(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -404,8 +355,6 @@ static int32_t Script_GetNonBlocking(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 52622312 manual
-// OFFSET: 0x0048CB60
 static int32_t Script_SetHorizTile(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -413,8 +362,6 @@ static int32_t Script_SetHorizTile(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4cbc234e manual
-// OFFSET: 0x0048CBC0
 static int32_t Script_GetHorizTile(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -427,8 +374,6 @@ static int32_t Script_GetHorizTile(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6defc876 manual
-// OFFSET: 0x0048CC30
 static int32_t Script_SetVertTile(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -436,8 +381,6 @@ static int32_t Script_SetVertTile(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 61e4f308 manual
-// OFFSET: 0x0048CC90
 static int32_t Script_GetVertTile(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
 
@@ -450,8 +393,6 @@ static int32_t Script_GetVertTile(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4c4d6b5a manual
-// OFFSET: 0x0048E170
 static int32_t Script_SetTexCoord(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
     int32_t count = lua_gettop(L) - 1;
@@ -501,20 +442,15 @@ static int32_t Script_SetTexCoord(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 83e676f3 auto
-// OFFSET: 0x0048CD00
 void CSimpleTexture::CreateScriptMetaTable() {
     CSimpleTexture::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleTexture::RegisterScriptMethods);
 }
 
-// VERIFY: e6dffeb5 auto
-// OFFSET: 0x0048BC40
 void CSimpleTexture::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimpleTexture::s_metatable);
     CSimpleTexture::s_metatable = LUA_NOREF;
 }
 
-// STATIC: 0x00AC1028
 static FrameScript_Method s_ScriptMethods[] = {
     { "IsObjectType", &Script_IsObjectType },
     { "GetObjectType", &Script_GetObjectType },
@@ -547,8 +483,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "GetVertTile", &Script_GetVertTile },
 };
 
-// VERIFY: 6d342f5b auto
-// OFFSET: 0x0048BC20
 void CSimpleTexture::RegisterScriptMethods(lua_State* L) {
     CScriptRegion::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

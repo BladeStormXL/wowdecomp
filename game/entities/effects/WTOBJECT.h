@@ -10,13 +10,13 @@ class CM2Model;
 struct CGxVertexPC;
 
 struct SWING {
-    /* 0000 */ int32_t m_head;
-    /* 0004 */ int32_t m_tail;
-    /* 0008 */ C3Vector m_points [128];
-    /* 0608 */ CImVector m_color;
-    /* 060C */ uint32_t m_duration;
-    /* 0610 */ uint32_t m_startTime;
-    /* 0614 */ uint32_t m_lastTime;
+    int32_t m_head;
+    int32_t m_tail;
+    C3Vector m_points [128];
+    CImVector m_color;
+    uint32_t m_duration;
+    uint32_t m_startTime;
+    uint32_t m_lastTime;
 
     SWING();
     void FillVertices(CImVector color, uint8_t fade, CGxVertexPC* vertices);
@@ -25,8 +25,8 @@ struct SWING {
 
 class WTOBJECT {
     public:
-    /* 0000 */ SWING* m_swing;
-    /* 0004 */ CM2Model* m_model;
+    SWING* m_swing;
+    CM2Model* m_model;
 
     ~WTOBJECT();
     void SetDrawTrail(const uint32_t* color, uint32_t duration);

@@ -174,8 +174,8 @@ enum MATHOP : uint8_t {
 
 struct CFloatStack {
     private:
-    /* 0000 */ float m_values[32];
-    /* 0080 */ int32_t m_top = 32; // Grows downward: 32 is empty, 0 is full.
+    float m_values[32];
+    int32_t m_top = 32; // Grows downward: 32 is empty, 0 is full.
 
     public:
     bool IsEmpty() const {
@@ -206,17 +206,17 @@ class CFormula {
         STATUS_OK = 2,
     };
 
-    /* 0000 */ STATUS m_status;
-    /* 0004 */ uint32_t m_numOps;
-    /* 0008 */ MATHOP m_ops[128]; // Packed opcodes; integer operands are stored separately.
-    /* 0088 */ uint32_t m_constantsCount;
-    /* 008C */ float m_constants[64];
-    /* 018C */ uint32_t m_otherSpellIDCount;
-    /* 0190 */ int32_t m_otherSpellIDs[64]; // (inferred)
-    /* 0290 */ uint32_t m_spellVariablesCount;
-    /* 0294 */ float m_variables[32];
-    /* 0314 */ const char* m_name;
-    /* 0318 */ const char* m_text;
+    STATUS m_status;
+    uint32_t m_numOps;
+    MATHOP m_ops[128]; // Packed opcodes; integer operands are stored separately.
+    uint32_t m_constantsCount;
+    float m_constants[64];
+    uint32_t m_otherSpellIDCount;
+    int32_t m_otherSpellIDs[64]; // (inferred)
+    uint32_t m_spellVariablesCount;
+    float m_variables[32];
+    const char* m_name;
+    const char* m_text;
 
     int32_t NextToken(char* token, int32_t* pos, int32_t* length);
     int32_t Expect(const char* token, int32_t* pos);

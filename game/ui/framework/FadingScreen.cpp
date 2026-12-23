@@ -13,47 +13,32 @@
 #include "engine/math/CImVector.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x00AD1450
 static const uint16_t s_fadeIndices[4] = { 0, 1, 2, 3 };
 
-// STATIC: 0x00C24274
 static HTEXTURE s_fadeTexture;
 
-// STATIC: 0x00C24278
 static void* s_fadeParam;
 
-// STATIC: 0x00C2427C
 static void (*s_fadeCallback)(void* param);
 
-// STATIC: 0x00C24280
 static uint8_t s_fadeFinished;
 
-// STATIC: 0x00C24284
 static uint32_t s_fadeStartTime;
 
-// STATIC: 0x00C24288
 static float s_fadeDuration;
 
-// STATIC: 0x00C2428C
 static int32_t s_fadeDirection;
 
-// STATIC: 0x00C24290
 static HLAYER s_fadeLayer;
 
-// STATIC: 0x00C24294
 static uint8_t s_fadeActive;
 
-// STATIC: 0x00C24295
 static uint8_t s_fadeStarted;
 
-// VERIFY: 089a3404 auto
-// OFFSET: 0x008E5250
 static int32_t SwallowEvent(const void* data, void* param) {
     return 0;
 }
 
-// VERIFY: 49ca7f4d auto
-// OFFSET: 0x005ECF60
 static void RegisterHandlers() {
     EventRegisterEx(EVENT_ID_CHAR, SwallowEvent, nullptr, 8.0f);
     EventRegisterEx(EVENT_ID_KEYDOWN, SwallowEvent, nullptr, 8.0f);
@@ -64,8 +49,6 @@ static void RegisterHandlers() {
     EventRegisterEx(EVENT_ID_MOUSEMOVE, SwallowEvent, nullptr, 8.0f);
 }
 
-// VERIFY: 55878560 auto
-// OFFSET: 0x005ED020
 static void FadingScreenUnregisterEvents() {
     EventUnregister(EVENT_ID_CHAR, SwallowEvent);
     EventUnregister(EVENT_ID_KEYDOWN, SwallowEvent);
@@ -76,8 +59,6 @@ static void FadingScreenUnregisterEvents() {
     EventUnregister(EVENT_ID_MOUSEMOVE, SwallowEvent);
 }
 
-// VERIFY: 80851c1e auto
-// OFFSET: 0x005ED080
 void DisableFadingScreen(float duration, void (*callback)(void*), void* param) {
     if (!s_fadeActive) {
         return;
@@ -106,8 +87,6 @@ void DisableFadingScreen(float duration, void (*callback)(void*), void* param) {
     }
 }
 
-// VERIFY: f82642c3 manual
-// OFFSET: 0x005ED120
 static void FadingScreenPaint(void* param, const RECTF* rect, const RECTF* visible, float elapsedSec) {
     static C3Vector s_positions[4] = { C3Vector(0.0f, 0.0f, 0.0f), C3Vector(1.0f, 0.0f, 0.0f), C3Vector(0.0f, 1.0f, 0.0f), C3Vector(1.0f, 1.0f, 0.0f) };
     static C2Vector s_texCoords[4] = { C2Vector(0.0f, 1.0f), C2Vector(1.0f, 1.0f), C2Vector(0.0f, 0.0f), C2Vector(1.0f, 0.0f) };
@@ -166,8 +145,6 @@ static void FadingScreenPaint(void* param, const RECTF* rect, const RECTF* visib
     }
 }
 
-// VERIFY: 2c6b34d8 manual
-// OFFSET: 0x005ED480
 void EnableFadingScreen(float duration, void (*callback)(void*), void* param) {
     if (s_fadeActive) {
         HandleClose(reinterpret_cast<HOBJECT>(s_fadeLayer));

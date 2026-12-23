@@ -7,8 +7,6 @@ DurabilityQualityRec::DurabilityQualityRec() {
 DurabilityQualityRec::~DurabilityQualityRec() {
 }
 
-// VERIFY: e635c809 auto
-// OFFSET: 0x008AEDB0
 const char* DurabilityQualityRec::GetFilename() {
     return "DBFilesClient\\DurabilityQuality.dbc";
 }

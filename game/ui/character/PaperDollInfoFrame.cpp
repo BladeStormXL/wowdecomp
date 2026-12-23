@@ -47,44 +47,30 @@
 #include "game/ui/inventory/ContainerFrame.h"
 #include "engine/ui/regions/CSimpleTexture.h"
 
-// STATIC: 0x00A1CE4C
 static const int32_t s_inventoryAlertSlots[12] = { 0, 2, 4, 5, 6, 7, 8, 9, 15, 16, 17, -1 };
 
-// STATIC: 0x00C24230
 TSFixedArray<int32_t> CGCharacterInfo::m_invAlertStatus;
 
-// STATIC: 0x00C24220
 WOWGUID CGCharacterInfo::m_inspectTarget;
 
-// STATIC: 0x00C24228
 int32_t CGCharacterInfo::m_hasHonorData = -1;
 
-// STATIC: 0x00C241C0
 InspectArenaTeam CGCharacterInfo::m_inspectArenaTeams[MAX_ARENA_TEAMS];
 
-// STATIC: 0x00C24208
 uint32_t CGCharacterInfo::m_inspectLifetimeHonorableKills;
 
-// STATIC: 0x00C2420C
 uint32_t CGCharacterInfo::m_inspectYesterdayHonor;
 
-// STATIC: 0x00C24210
 uint32_t CGCharacterInfo::m_inspectTodayHonor;
 
-// STATIC: 0x00C24214
 uint16_t CGCharacterInfo::m_inspectYesterdayHonorableKills;
 
-// STATIC: 0x00C24216
 uint8_t CGCharacterInfo::m_inspectLifetimeHighestRank;
 
-// STATIC: 0x00C24218
 uint16_t CGCharacterInfo::m_inspectTodayHonorableKills;
 
-// STATIC: 0x00C2422C
 int32_t CGCharacterInfo::m_honorRequestPending;
 
-// VERIFY: d0d1018f manual
-// OFFSET: 0x005E83E0
 int32_t PlayerEquipmentChangedHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -97,8 +83,6 @@ int32_t PlayerEquipmentChangedHandler(WOWGUID guid, uint32_t fieldOffset, uint32
     return 1;
 }
 
-// VERIFY: eebb5365 manual
-// OFFSET: 0x005E8330
 int32_t PlayerCharacterPointsUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -112,15 +96,11 @@ int32_t PlayerCharacterPointsUpdateHandler(WOWGUID guid, uint32_t fieldOffset, u
     return 1;
 }
 
-// VERIFY: 37e279b1 auto
-// OFFSET: 0x005E8440
 void CGCharacterInfo::InitializeGame() {
     ClientServices::SetMessageHandler(MSG_INSPECT_HONOR_STATS, Packet_MSG_INSPECT_HONOR_STATS, nullptr);
     ClientServices::SetMessageHandler(MSG_INSPECT_ARENA_TEAMS, Packet_MSG_INSPECT_ARENA_TEAMS, nullptr);
 }
 
-// VERIFY: 174a574b auto
-// OFFSET: 0x005E8470
 void CGCharacterInfo::RegisterMirrorHandlers(WOWGUID guid) {
     if (!guid) {
         return;
@@ -130,8 +110,6 @@ void CGCharacterInfo::RegisterMirrorHandlers(WOWGUID guid) {
     ClntObjMgrSetObjMirrorHandler(guid, ID_PLAYER, 0x1068, 4, PlayerEquipmentChangedHandler, nullptr, HANDLER_PRIORITY_NORMAL, 0);
 }
 
-// VERIFY: 18a6a029 manual
-// OFFSET: 0x005E90D0
 void CGCharacterInfo::UpdateInventoryAlerts() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -157,24 +135,18 @@ void CGCharacterInfo::UpdateInventoryAlerts() {
     FrameScript_SignalEvent(SCRIPT_EVENT_UPDATE_INVENTORY_DURABILITY, nullptr);
 }
 
-// VERIFY: 315ec719 auto
-// OFFSET: 0x005EAF30
 void CGCharacterInfo::EnterWorld() {
     CGCharacterInfo::RegisterMirrorHandlers(ClntObjMgrGetActivePlayer());
     CGCharacterInfo::m_invAlertStatus.SetCount(12);
     CGCharacterInfo::UpdateInventoryAlerts();
 }
 
-// VERIFY: e09601e2 auto
-// OFFSET: 0x005E7660
 void UnitInventoryChangedCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         FrameScript_SignalEvent(SCRIPT_EVENT_UNIT_INVENTORY_CHANGED, "%s", "player");
     }
 }
 
-// VERIFY: 45ff113c manual
-// OFFSET: 0x005E7A00
 BOOL CGCharacterInfo::CanInspect(const CGPlayer_C* unit) {
     if (!unit) {
         return 0;
@@ -183,8 +155,6 @@ BOOL CGCharacterInfo::CanInspect(const CGPlayer_C* unit) {
     return unit->IsActivePlayer() || unit->m_obj->m_guid == CGCharacterInfo::m_inspectTarget;
 }
 
-// VERIFY: 97f574c5 manual
-// OFFSET: 0x005E7C00
 int32_t ResolveInventorySlotArg(lua_State* L, int32_t index, int32_t& slot) {
     if (lua_isnumber(L, index)) {
         slot = static_cast<int32_t>(lua_tonumber(L, index)) - 1;
@@ -204,8 +174,6 @@ int32_t ResolveInventorySlotArg(lua_State* L, int32_t index, int32_t& slot) {
     return (slot >= EQUIPPED_FIRST && slot <= INVSLOT_BAG3) || (slot >= BANKGENERIC_FIRST && slot <= BANKGENERIC_LAST) || (slot >= BANKBAG_FIRST && slot <= BANKBAG_LAST) || slot == INVSLOT_AMMO || (slot >= KEYRING_FIRST && slot <= KEYRING_LAST);
 }
 
-// VERIFY: f340d760 auto
-// OFFSET: 0x005E7CF0
 int32_t GetUnitAndSlotFromLua(lua_State* L, const char*& unit, int32_t& slot) {
     if (!lua_isstring(L, 1)) {
         char buffer[1024];
@@ -216,8 +184,6 @@ int32_t GetUnitAndSlotFromLua(lua_State* L, const char*& unit, int32_t& slot) {
     return ResolveInventorySlotArg(L, 2, slot);
 }
 
-// VERIFY: d19c5b13 manual
-// OFFSET: 0x005E8300
 int32_t CGCharacterInfo::GetActivePlayerAmmoID(const CGPlayer_C* player) {
     if (player->IsActivePlayer()) {
         return player->m_player->m_playerAmmoId;
@@ -226,8 +192,6 @@ int32_t CGCharacterInfo::GetActivePlayerAmmoID(const CGPlayer_C* player) {
     return 0;
 }
 
-// VERIFY: b07082fe auto
-// OFFSET: 0x005E7A50
 int32_t Packet_MSG_INSPECT_HONOR_STATS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
@@ -249,8 +213,6 @@ int32_t Packet_MSG_INSPECT_HONOR_STATS(void* param, NETMESSAGE msgId, uint32_t t
     return 1;
 }
 
-// VERIFY: f1172d97 auto
-// OFFSET: 0x005E7B00
 int32_t Packet_MSG_INSPECT_ARENA_TEAMS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
@@ -278,8 +240,6 @@ int32_t Packet_MSG_INSPECT_ARENA_TEAMS(void* param, NETMESSAGE msgId, uint32_t t
     return 1;
 }
 
-// VERIFY: aedc8113 auto
-// OFFSET: 0x005E76B0
 void CGCharacterInfo::SetInspectTarget(const WOWGUID& guid) {
     if (guid == CGCharacterInfo::m_inspectTarget) {
         return;
@@ -296,8 +256,6 @@ void CGCharacterInfo::SetInspectTarget(const WOWGUID& guid) {
     CGTalentInfo_Inspect::SetInspectTarget(guid);
 }
 
-// VERIFY: dcb1d352 manual
-// OFFSET: 0x005E84C0
 void CGCharacterInfo::UpdateItem(WOWGUID guid) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -325,14 +283,10 @@ void CGCharacterInfo::UpdateItem(WOWGUID guid) {
     FrameScript_SignalEvent(SCRIPT_EVENT_UNIT_INVENTORY_CHANGED, "%s", "player");
 }
 
-// VERIFY: 8ae9eb90 auto
-// OFFSET: 0x005E79D0
 static void BuyItemInBag(WOWGUID merchant, const MerchantItem* item, uint32_t count, WOWGUID bag) {
     CGPlayer_C::BuyItemInSlot(merchant, item, count, bag, 0xFF);
 }
 
-// VERIFY: 0f75a387 manual
-// OFFSET: 0x005E85D0
 void CGCharacterInfo::PickupInventoryItem(int32_t slot) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -484,8 +438,6 @@ void CGCharacterInfo::PickupInventoryItem(int32_t slot) {
     CGGameUI::LockItem(itemGuid);
 }
 
-// VERIFY: f443ce5b manual
-// OFFSET: 0x005E8A60
 void CGCharacterInfo::UseItem(int32_t slot, WOWGUID* target) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -526,8 +478,6 @@ void CGCharacterInfo::UseItem(int32_t slot, WOWGUID* target) {
     }
 }
 
-// VERIFY: 4fffb962 manual
-// OFFSET: 0x005E8BC0
 void CGCharacterInfo::SocketInventoryItem(int32_t slot) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -542,10 +492,8 @@ void CGCharacterInfo::SocketInventoryItem(int32_t slot) {
     }
 }
 
-// VERIFY: e40f790d manual
-// OFFSET: 0x005E8C30
 void CGCharacterInfo::PickupBag(uint32_t slot) {
-    STORM_ASSERT(((slot >= INVSLOT_BAG0) && (slot <= INVSLOT_BAG3)) || ((slot >= BANKBAG_FIRST) && (slot <= BANKBAG_LAST))); // 12213: "( ( ( slot >= INVSLOT_BAGFIRST ) && ( slot <= INVSLOT_BAGLAST ) ) || ( ( slot >= BANKBAG_FIRST ) && ( slot <= BANKBAG_LAST ) ) )"
+    STORM_ASSERT(((slot >= INVSLOT_BAG0) && (slot <= INVSLOT_BAG3)) || ((slot >= BANKBAG_FIRST) && (slot <= BANKBAG_LAST)));
 
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -578,8 +526,6 @@ void CGCharacterInfo::PickupBag(uint32_t slot) {
     }
 }
 
-// VERIFY: 5e4c7a87 manual
-// OFFSET: 0x005E9140
 void CGCharacterInfo::RequestInspectHonorData() {
     if (CGCharacterInfo::m_hasHonorData || CGCharacterInfo::m_honorRequestPending || !CGCharacterInfo::m_inspectTarget) {
         return;
@@ -598,8 +544,6 @@ void CGCharacterInfo::RequestInspectHonorData() {
     CGCharacterInfo::m_honorRequestPending = 1;
 }
 
-// VERIFY: 957733e3 manual
-// OFFSET: 0x005E9250
 bool CGCharacterInfo::CanEquipItemInSlot(const ItemStats_C* stats, uint32_t slot) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -699,8 +643,6 @@ bool CGCharacterInfo::CanEquipItemInSlot(const ItemStats_C* stats, uint32_t slot
     return !stats->m_requiredReputationFaction || GetRepListRepValue(stats->m_requiredReputationFaction) >= CGReputationInfo::m_reactionThresholds[stats->m_requiredReputationRank];
 }
 
-// VERIFY: a84d2b4c manual
-// OFFSET: 0x005E9570
 bool CGCharacterInfo::CanEquipItem(CGItem_C* item, uint32_t slot) {
     WOWGUID none = WOWGUID();
     ItemStats_C* stats = g_itemDBCache.GetRecord(item->m_obj->m_entryID, none, nullptr, nullptr, false);
@@ -712,12 +654,10 @@ bool CGCharacterInfo::CanEquipItem(CGItem_C* item, uint32_t slot) {
     return false;
 }
 
-// VERIFY: a708b631 manual
-// OFFSET: 0x005E8D30
 int32_t CGCharacterInfo::PutItemInBag(uint32_t slot) {
 #if defined(WOWDECOMP_ASSERTIONS)
     if (slot != 0xFF) {
-        STORM_ASSERT(((slot >= INVSLOT_BAG0) && (slot <= INVSLOT_BAG3)) || ((slot >= BANKBAG_FIRST) && (slot <= BANKBAG_LAST))); // 12213: "( ( ( slot >= INVSLOT_BAGFIRST ) && ( slot <= INVSLOT_BAGLAST ) ) || ( ( slot >= BANKBAG_FIRST ) && ( slot <= BANKBAG_LAST ) ) )"
+        STORM_ASSERT(((slot >= INVSLOT_BAG0) && (slot <= INVSLOT_BAG3)) || ((slot >= BANKBAG_FIRST) && (slot <= BANKBAG_LAST)));
     }
 #endif
 
@@ -802,8 +742,6 @@ int32_t CGCharacterInfo::PutItemInBag(uint32_t slot) {
     return 1;
 }
 
-// VERIFY: 19ee11f0 manual
-// OFFSET: 0x005E8FE0
 int32_t CGCharacterInfo::CalculateInventoryAlertStatus(CGPlayer_C* player, uint32_t slot) {
     if (s_inventoryAlertSlots[slot] == -1) {
         if (player->m_obj->m_guid != ClntObjMgrGetActivePlayer()) {
@@ -846,23 +784,17 @@ int32_t CGCharacterInfo::CalculateInventoryAlertStatus(CGPlayer_C* player, uint3
     return 2;
 }
 
-// VERIFY: d40125b4 auto
-// OFFSET: 0x005E7690
 void CGCharacterInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(MSG_INSPECT_HONOR_STATS);
     ClientServices::ClearMessageHandler(MSG_INSPECT_ARENA_TEAMS);
 }
 
-// VERIFY: fbee3a82 auto
-// OFFSET: 0x005E7760
 void GuildNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         Script_SendUnitSignal(guid, SCRIPT_EVENT_PLAYER_GUILD_UPDATE);
     }
 }
 
-// VERIFY: 610b1ef3 manual
-// OFFSET: 0x005EAF70
 void CGCharacterInfo::LeaveWorld() {
     WOWGUID guid = ClntObjMgrGetActivePlayer();
 
@@ -887,8 +819,6 @@ void CGCharacterInfo::LeaveWorld() {
     }
 }
 
-// VERIFY: c886e670 auto
-// OFFSET: 0x005E9BC0
 static int32_t Script_GetInventoryItemTexture(lua_State* L) {
     const char* token;
     int32_t slot = 0;
@@ -941,15 +871,11 @@ static int32_t Script_GetInventoryItemTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: cfe5fc3d auto
-// OFFSET: 0x005EAC00
 static int32_t Script_UpdateInventoryAlertStatus(lua_State* L) {
     CGCharacterInfo::UpdateInventoryAlerts();
     return 0;
 }
 
-// VERIFY: 3d87fc58 auto
-// OFFSET: 0x005E7780
 static int32_t Script_HasInspectHonorData(lua_State* L) {
     if (CGCharacterInfo::m_hasHonorData) {
         lua_pushnumber(L, 1.0);
@@ -960,8 +886,6 @@ static int32_t Script_HasInspectHonorData(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6245d206 auto
-// OFFSET: 0x005E7700
 static int32_t Script_KeyRingButtonIDToInvSlotID(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: KeyRingButtonIDToInvSlotID(buttonID)");
@@ -972,8 +896,6 @@ static int32_t Script_KeyRingButtonIDToInvSlotID(lua_State* L) {
     return 1;
 }
 
-// VERIFY: eec95ec5 manual
-// OFFSET: 0x005EAC10
 static int32_t Script_OffhandHasWeapon(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     CGItem_C* item = player ? player->m_bag.GetItemPointer(INVSLOT_OFFHAND) : nullptr;
@@ -987,8 +909,6 @@ static int32_t Script_OffhandHasWeapon(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a7d955ef manual
-// OFFSET: 0x005E7FA0
 static int32_t Script_GetInventoryAlertStatus(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetInventoryAlertStatus(index)");
@@ -1001,8 +921,6 @@ static int32_t Script_GetInventoryAlertStatus(lua_State* L) {
     return 1;
 }
 
-// VERIFY: cd7a1415 manual
-// OFFSET: 0x005EAE90
 static int32_t Script_HasWandEquipped(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -1019,8 +937,6 @@ static int32_t Script_HasWandEquipped(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ee365ef7 manual
-// OFFSET: 0x005E77C0
 static int32_t Script_GetInspectHonorData(lua_State* L) {
     lua_pushnumber(L, CGCharacterInfo::m_inspectTodayHonorableKills);
     lua_pushnumber(L, CGCharacterInfo::m_inspectTodayHonor);
@@ -1031,8 +947,6 @@ static int32_t Script_GetInspectHonorData(lua_State* L) {
     return 6;
 }
 
-// VERIFY: 10a2b29c manual
-// OFFSET: 0x005E7D60
 static int32_t Script_GetInventorySlotInfo(lua_State* L) {
     if (lua_isstring(L, 1)) {
         const char* name = lua_tolstring(L, 1, nullptr);
@@ -1061,8 +975,6 @@ static int32_t Script_GetInventorySlotInfo(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3c72664e manual
-// OFFSET: 0x005EA6E0
 static int32_t Script_IsInventoryItemLocked(lua_State* L) {
     int32_t slot = 0;
 
@@ -1082,8 +994,6 @@ static int32_t Script_IsInventoryItemLocked(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2fff9517 manual
-// OFFSET: 0x005E7E60
 static int32_t Script_GetInventoryItemCooldown(lua_State* L) {
     const char* unitName;
     int32_t slot = 0;
@@ -1112,8 +1022,6 @@ static int32_t Script_GetInventoryItemCooldown(lua_State* L) {
     return 3;
 }
 
-// VERIFY: fa692082 manual
-// OFFSET: 0x005E9D80
 static int32_t Script_GetInventoryItemBroken(lua_State* L) {
     const char* unitName;
     int32_t slot = 0;
@@ -1134,8 +1042,6 @@ static int32_t Script_GetInventoryItemBroken(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7734206d manual
-// OFFSET: 0x005E9E40
 static int32_t Script_GetInventoryItemCount(lua_State* L) {
     const char* unitName;
     int32_t slot = 0;
@@ -1206,8 +1112,6 @@ static int32_t Script_GetInventoryItemCount(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 864b2e9b auto
-// OFFSET: 0x005EA5F0
 static int32_t Script_PickupInventoryItem(lua_State* L) {
     int32_t slot = 0;
 
@@ -1218,8 +1122,6 @@ static int32_t Script_PickupInventoryItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c662896d auto
-// OFFSET: 0x005EA7F0
 static int32_t Script_PutItemInBackpack(lua_State* L) {
     if (CGCharacterInfo::PutItemInBag(0xFF)) {
         lua_pushnumber(L, 1.0);
@@ -1230,8 +1132,6 @@ static int32_t Script_PutItemInBackpack(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 307bdc3f manual
-// OFFSET: 0x005EA880
 static int32_t Script_CursorCanGoInSlot(lua_State* L) {
     int32_t slot = 0;
 
@@ -1250,8 +1150,6 @@ static int32_t Script_CursorCanGoInSlot(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f4825e25 manual
-// OFFSET: 0x005EACA0
 static int32_t Script_GetWeaponEnchantInfo(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -1288,8 +1186,6 @@ static int32_t Script_GetWeaponEnchantInfo(lua_State* L) {
     return 6;
 }
 
-// VERIFY: d5cfb323 manual
-// OFFSET: 0x005EAAF0
 static int32_t Script_GetGuildInfo(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: GetGuildInfo(\"unit\")");
@@ -1323,8 +1219,6 @@ static int32_t Script_GetGuildInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: f2ea1f12 auto
-// OFFSET: 0x005EA780
 static int32_t Script_PutItemInBag(lua_State* L) {
     int32_t slot = 0;
 
@@ -1341,17 +1235,12 @@ static int32_t Script_PutItemInBag(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00AD1270
-// VERIFY: 092345f5 auto
-// OFFSET: 0x005E7640
 static void InspectArenaTeamCacheCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         FrameScript_SignalEvent(SCRIPT_EVENT_INSPECT_HONOR_UPDATE, nullptr);
     }
 }
 
-// VERIFY: f116b920 manual
-// OFFSET: 0x005E7890
 static int32_t Script_ClearInspectPlayer(lua_State* L) {
     WOWGUID none = WOWGUID();
 
@@ -1368,8 +1257,6 @@ static int32_t Script_ClearInspectPlayer(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 626f663f manual
-// OFFSET: 0x005E8030
 static int32_t Script_GetInspectArenaTeamData(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetInspectArenaTeamData(index)");
@@ -1419,8 +1306,6 @@ static int32_t Script_GetInspectArenaTeamData(lua_State* L) {
     return 18;
 }
 
-// VERIFY: 795ba989 manual
-// OFFSET: 0x005E95C0
 static int32_t Script_GetInventoryItemsForSlot(lua_State* L) {
     uint32_t slot = 0;
 
@@ -1571,8 +1456,6 @@ static int32_t Script_GetInventoryItemsForSlot(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 07e57135 manual
-// OFFSET: 0x005EA040
 static int32_t Script_GetInventoryItemQuality(lua_State* L) {
     const char* token;
     int32_t slot = 0;
@@ -1626,8 +1509,6 @@ static int32_t Script_GetInventoryItemQuality(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 57bc036f manual
-// OFFSET: 0x005EA170
 static int32_t Script_GetInventoryItemDurability(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetInventoryItemDurability(slot)");
@@ -1663,8 +1544,6 @@ static int32_t Script_GetInventoryItemDurability(lua_State* L) {
     return 2;
 }
 
-// VERIFY: ab73b077 manual
-// OFFSET: 0x005EA270
 static int32_t Script_GetInventoryItemLink(lua_State* L) {
     const char* token;
     int32_t slot = 0;
@@ -1715,8 +1594,6 @@ static int32_t Script_GetInventoryItemLink(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 69e24afc manual
-// OFFSET: 0x005EA3E0
 static int32_t Script_GetInventoryItemID(lua_State* L) {
     const char* token;
     int32_t slot = 0;
@@ -1766,8 +1643,6 @@ static int32_t Script_GetInventoryItemID(lua_State* L) {
     return 0;
 }
 
-// VERIFY: b474e23d manual
-// OFFSET: 0x005EA4F0
 static int32_t Script_GetInventoryItemGems(lua_State* L) {
     int32_t slot;
 
@@ -1805,8 +1680,6 @@ static int32_t Script_GetInventoryItemGems(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 3c11a723 auto
-// OFFSET: 0x005EA630
 static int32_t Script_UseInventoryItem(lua_State* L) {
     int32_t slot = 0;
 
@@ -1823,8 +1696,6 @@ static int32_t Script_UseInventoryItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8abca478 auto
-// OFFSET: 0x005EA6A0
 static int32_t Script_SocketInventoryItem(lua_State* L) {
     int32_t slot = 0;
 
@@ -1835,8 +1706,6 @@ static int32_t Script_SocketInventoryItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d7ebadef auto
-// OFFSET: 0x005EA840
 static int32_t Script_PickupBagFromSlot(lua_State* L) {
     int32_t slot = 0;
 
@@ -1847,8 +1716,6 @@ static int32_t Script_PickupBagFromSlot(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 6371d69b auto
-// OFFSET: 0x005EA930
 static int32_t Script_ShowInventorySellCursor(lua_State* L) {
     if (Spell_C_IsTargeting() || CursorGetResetMode() != POINT_CURSOR) {
         return 0;
@@ -1875,8 +1742,6 @@ static int32_t Script_ShowInventorySellCursor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 8c2943fb manual
-// OFFSET: 0x005EA9B0
 static int32_t Script_SetInventoryPortraitTexture(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
     texture->SetTexture(static_cast<HTEXTURE>(nullptr));
@@ -1909,8 +1774,6 @@ static int32_t Script_SetInventoryPortraitTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3325159b auto
-// OFFSET: 0x005EAC90
 static int32_t Script_RequestInspectHonorData(lua_State* L) {
     CGCharacterInfo::RequestInspectHonorData();
     return 0;
@@ -1952,16 +1815,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "HasWandEquipped", &Script_HasWandEquipped },
 };
 
-// VERIFY: ee30d944 auto
-// OFFSET: 0x005E78F0
 void CharacterInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 0cab0d3c auto
-// OFFSET: 0x005E7920
 void CharacterInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

@@ -234,77 +234,77 @@ typedef int32_t (*EVENTHANDLERFUNC)(const void* data, void* param);
 typedef int32_t (*EVENTHANDLERGUIDFUNC)(const void* data, uint64_t guid, void* param);
 
 struct HEVENTCONTEXT__ {
-    /* 0000 */ int32_t unused;
+    int32_t unused;
 };
 
 typedef HEVENTCONTEXT__* HEVENTCONTEXT;
 
 struct EVENT_DATA_CHAR {
-    /* 0000 */ int32_t ch;
-    /* 0004 */ uint32_t metaKeyState;
-    /* 0008 */ uint32_t repeat;
+    int32_t ch;
+    uint32_t metaKeyState;
+    uint32_t repeat;
 };
 
 struct EVENT_DATA_FOCUS {
-    /* 0000 */ int32_t focus;
+    int32_t focus;
 };
 
 struct EVENT_DATA_IDLE {
-    /* 0000 */ float elapsedSec;
-    /* 0004 */ uint32_t time;
+    float elapsedSec;
+    uint32_t time;
 };
 
 struct EVENT_DATA_UPDATE {
-    /* 0000 */ float m_elapsedSec;
-    /* 0004 */ uint32_t m_time;
+    float m_elapsedSec;
+    uint32_t m_time;
 };
 
 struct EVENT_DATA_TIMER {
-    /* 0000 */ float elapsedSec;
-    /* 0004 */ uint32_t currTime;
+    float elapsedSec;
+    uint32_t currTime;
 };
 
 // Field names from the 0.5.3 types (the window message and its parameters).
 struct EVENT_DATA_IME {
-    /* 0000 */ int32_t message;
-    /* 0004 */ int32_t wParam;
-    /* 0008 */ int32_t lParam;
-    /* 000C */ uint32_t codepage;
+    int32_t message;
+    int32_t wParam;
+    int32_t lParam;
+    uint32_t codepage;
 };
 
 struct EVENT_DATA_JOYSTICK {
-    /* 0000 */ uint32_t unused_0000;
-    /* 0004 */ int32_t m_id;
-    /* 0008 */ int32_t m_state;
-    /* 000C */ float m_value;
-    /* 0010 */ float m_angle;
-    /* 0014 */ float m_x;
-    /* 0018 */ float m_y;
-    /* 001C */ uint32_t m_time;
+    uint32_t unused_0000;
+    int32_t m_id;
+    int32_t m_state;
+    float m_value;
+    float m_angle;
+    float m_x;
+    float m_y;
+    uint32_t m_time;
 };
 
 struct EVENT_DATA_KEY {
-    /* 0000 */ KEY key;
-    /* 0004 */ uint32_t metaKeyState;
-    /* 0008 */ uint32_t repeat;
-    /* 000C */ uint32_t time;
+    KEY key;
+    uint32_t metaKeyState;
+    uint32_t repeat;
+    uint32_t time;
 };
 
 struct EVENT_DATA_MOUSE {
-    /* 0000 */ MOUSEMODE mode;
-    /* 0004 */ MOUSEBUTTON button;
-    /* 0008 */ uint32_t buttonState;
-    /* 000C */ uint32_t metaKeyState;
-    /* 0010 */ uint32_t flags;
-    /* 0014 */ float x;
-    /* 0018 */ float y;
-    /* 001C */ int32_t wheelDistance;
-    /* 0020 */ uint32_t time;
+    MOUSEMODE mode;
+    MOUSEBUTTON button;
+    uint32_t buttonState;
+    uint32_t metaKeyState;
+    uint32_t flags;
+    float x;
+    float y;
+    int32_t wheelDistance;
+    uint32_t time;
 };
 
 struct EVENT_DATA_SIZE {
-    /* 0000 */ int32_t w;
-    /* 0004 */ int32_t h;
+    int32_t w;
+    int32_t h;
 };
 
 #endif

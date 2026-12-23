@@ -15,8 +15,8 @@ class PassDeath : public FFX::Pass {
         VARIANT_CAPACITY = 2,
     };
 
-    /* 0030 */ SHADER_SELECTION m_useRect;
-    /* 0034 */ CGxShader* m_shaders[SHADER_SELECTION::VARIANT_CAPACITY];
+    SHADER_SELECTION m_useRect;
+    CGxShader* m_shaders[SHADER_SELECTION::VARIANT_CAPACITY];
 
     virtual ~PassDeath();
     virtual bool Valid();

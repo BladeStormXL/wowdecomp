@@ -22,8 +22,6 @@
 #include "game/world/World.h"
 #include "game/data/records/GroundEffectTextureRec.h"
 
-// VERIFY: 7a1bc3ec manual
-// OFFSET: 0x007A0490
 int32_t CMap::QueryAreaIdTerrain(const C3Vector* pos) {
     float x = -(pos->x - HALF_WORLD_SIZE);
     float y = -(pos->y - HALF_WORLD_SIZE) * OO_COORD_TO_CHUNK;
@@ -45,8 +43,6 @@ int32_t CMap::QueryAreaIdTerrain(const C3Vector* pos) {
     return chunk->areaId;
 }
 
-// VERIFY: 680c26b6 manual
-// OFFSET: 0x007A0530
 bool CMap::QueryGroundTypeTerrain(C3Vector* pos, uint32_t* groundType) {
     float y = -(pos->y - HALF_WORLD_SIZE);
     float x = -(pos->x - HALF_WORLD_SIZE);
@@ -90,8 +86,6 @@ bool CMap::QueryGroundTypeTerrain(C3Vector* pos, uint32_t* groundType) {
     return true;
 }
 
-// VERIFY: 70d4ac15 manual
-// OFFSET: 0x007A06A0
 bool CMap::QueryShadow(C3Vector* pos) {
     float y = -(pos->y - HALF_WORLD_SIZE);
     float x = -(pos->x - HALF_WORLD_SIZE);
@@ -122,8 +116,6 @@ bool CMap::QueryShadow(C3Vector* pos) {
     return (chunk->shadowMap[(bitX >> 3) + (shadowY >> mamp) * (8 >> mamp)] & (1 << (bitX & 7))) != 0;
 }
 
-// VERIFY: cdb37c44 manual
-// OFFSET: 0x007A0820
 bool CMap::QueryLiquidTerrain(const C3Vector* pos, int32_t* liquidType, float* height, int32_t checkGround) {
     float cellYf = -(pos->y - HALF_WORLD_SIZE) * OO_COORD_TO_SUBCHUNK;
     float cellXf = OO_COORD_TO_SUBCHUNK * -(pos->x - HALF_WORLD_SIZE);
@@ -168,8 +160,6 @@ bool CMap::QueryLiquidTerrain(const C3Vector* pos, int32_t* liquidType, float* h
     return false;
 }
 
-// VERIFY: c7588881 manual
-// OFFSET: 0x007A09D0
 bool CMap::QueryLiquidStatusMapObjsExt(C3Vector* pos, int32_t* liquidType, float* height) {
     for (CMapObjDef* mapObjDef = CMap::mapObjDefHash.m_fulllist.Head(); mapObjDef; mapObjDef = CMap::mapObjDefHash.m_fulllist.Next(mapObjDef)) {
         if (mapObjDef->flags & MAPOBJ_FLAG_NO_HITTEST) {
@@ -196,8 +186,6 @@ bool CMap::QueryLiquidStatusMapObjsExt(C3Vector* pos, int32_t* liquidType, float
     return false;
 }
 
-// VERIFY: 7c5ab3e1 auto
-// OFFSET: 0x007A0B00
 bool CMap::QueryLiquidStatus(C3Vector* pos, int32_t* liquidType, float* height, int32_t* unknown4, int32_t checkGround) {
     *unknown4 = 0;
 

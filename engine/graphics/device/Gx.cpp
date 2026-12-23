@@ -12,10 +12,8 @@
 #include "engine/math/CImVector.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00A2D57C
 static const uint32_t s_texelSize[GxTexFormats_Last] = { 0, 4, 4, 2, 2, 2, 2, 4, 4, 2, 4, 4, 4, 4 };
 
-// STATIC: 0x00A2D5B0
 static const int32_t s_vertexAttribOffset[GxVertexBufferFormats_Last][GxVAs_Last] = {
     { 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
     { 0, -1, -1, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
@@ -33,48 +31,34 @@ static const int32_t s_vertexAttribOffset[GxVertexBufferFormats_Last][GxVAs_Last
     { 0, -1, -1, 12, 24, 28, 32, 40, -1, -1, -1, -1, -1, -1 }
 };
 
-// STATIC: 0x00AD8AF8
 static BlitFormat s_blitFormats[GxTexFormats_Last] = {
     BlitFormat_Unknown, BlitFormat_Abgr8888, BlitFormat_Argb8888, BlitFormat_Argb4444, BlitFormat_Argb1555,
     BlitFormat_Rgb565, BlitFormat_Dxt1, BlitFormat_Dxt3, BlitFormat_Dxt5, BlitFormat_Uv88, BlitFormat_Gr1616F,
     BlitFormat_R32F, BlitFormat_D24X8, BlitFormat_Bc5
 };
 
-// STATIC: 0x00AD8AC0
 static uint32_t s_vertexSize[GxVertexBufferFormats_Last] = { 12, 24, 28, 32, 36, 40, 44, 16, 24, 32, 20, 28, 48, 48 };
 
-// STATIC: 0x00C5DF74
 static uint32_t s_maxFPSBk;
 
-// STATIC: 0x00C5DF78
 static EGxPrim s_lockPrimType;
 
-// STATIC: 0x00C5DF7C
 static uint32_t s_maxFPS;
 
-// STATIC: 0x00C5DF80
 static uint32_t s_lockIndexCount;
 
-// STATIC: 0x00C5DF84
 static uint32_t s_lockVertexCount;
 
-// STATIC: 0x00C5DF8C
 static bool s_drawListBusy;
 
-// STATIC: 0x00C5DF90
 static TSGrowableArray<void (*)()> s_destroyCallbacks;
 
-// STATIC: 0x00C5DFA4
 static TSGrowableArray<GxDrawListEntry> s_drawLists[GxuCats_Last];
 
-// VERIFY: 39e42562 auto
-// OFFSET: 0x00681310
 static void DrawListPreprocessB2F(GxDrawListEntry* entry, const C3Vector& viewPos) {
     entry->m_depth = entry->m_item->GetDepth(viewPos);
 }
 
-// VERIFY: b2b7569f auto
-// OFFSET: 0x00681330
 static int DrawListSorterB2F(const void* a, const void* b) {
     float depthA = static_cast<const GxDrawListEntry*>(a)->m_depth;
     float depthB = static_cast<const GxDrawListEntry*>(b)->m_depth;
@@ -86,14 +70,10 @@ static int DrawListSorterB2F(const void* a, const void* b) {
     return depthB > depthA;
 }
 
-// VERIFY: 78c775d6 auto
-// OFFSET: 0x00681370
 static void DrawListPreprocessVtxStream(GxDrawListEntry* entry, const C3Vector& viewPos) {
     entry->m_vtxStream = entry->m_item->GetVtxStream();
 }
 
-// VERIFY: 1935d204 auto
-// OFFSET: 0x00681390
 static int DrawListSorterVtxStream(const void* a, const void* b) {
     uint32_t streamA = static_cast<const GxDrawListEntry*>(a)->m_vtxStream;
     uint32_t streamB = static_cast<const GxDrawListEntry*>(b)->m_vtxStream;
@@ -105,59 +85,41 @@ static int DrawListSorterVtxStream(const void* a, const void* b) {
     return streamB < streamA;
 }
 
-// STATIC: 0x00AD88A8
 static void (*s_drawListPreprocess[GxuSorts_Last])(GxDrawListEntry*, const C3Vector&) = { DrawListPreprocessB2F, DrawListPreprocessVtxStream };
 
-// STATIC: 0x00AD88B0
 static int (*s_drawListSorters[GxuSorts_Last])(const void*, const void*) = { DrawListSorterB2F, DrawListSorterVtxStream };
 
-// VERIFY: 619cba02 auto
-// OFFSET: 0x00681230
 uint32_t GxVertexSize(EGxVertexBufferFormat format) {
     return s_vertexSize[format];
 }
 
-// VERIFY: f1ff254c auto
-// OFFSET: 0x006811F0
 int32_t GxAdapterID(uint16_t& vendorID, uint16_t& deviceID, uint32_t& driverVersionHi, uint32_t& driverVersionLow) {
     return CGxDevice::DeviceAdapterID(vendorID, deviceID, driverVersionHi, driverVersionLow);
 }
 
-// VERIFY: d8dc86c0 auto
-// OFFSET: 0x00681200
 int32_t GxAdapterInfer(uint16_t& deviceID) {
     return CGxDevice::DeviceAdapterInfer(deviceID);
 }
 
-// VERIFY: 033ca462 auto
-// OFFSET: 0x00681210
 int32_t GxAdapterMonitorModes(TSGrowableArray<CGxMonitorMode>& modes) {
     return CGxDevice::AdapterMonitorModes(modes);
 }
 
-// VERIFY: 6be0031b auto
-// OFFSET: 0x00681220
 int32_t GxAdapterDesktopMode(CGxMonitorMode& mode) {
     return CGxDevice::AdapterDesktopMode(mode);
 }
 
-// VERIFY: d108cfe2 auto
-// OFFSET: 0x00681240
 uint32_t GxVertexAttribOffset(EGxVertexBufferFormat format, EGxVertexAttrib attrib) {
     return s_vertexAttribOffset[format][attrib];
 }
 
-// VERIFY: 6233e69b auto
-// OFFSET: 0x00681260
 int32_t GxVertexHasAttrib(EGxVertexBufferFormat format, EGxVertexAttrib attrib) {
     return s_vertexAttribOffset[format][attrib] != -1;
 }
 
-// VERIFY: ca53a8f5 auto
-// OFFSET: 0x00681290
 CGxDevice* CreateGxDevice(GxWindowProc windowProc, const CGxFormat& format) {
     g_theGxDevicePtr = CreateCGxDeviceVulkan();
-    STORM_ASSERT(g_theGxDevicePtr); // 3.0: "g_theGxDevicePtr"
+    STORM_ASSERT(g_theGxDevicePtr);
 
     if (g_theGxDevicePtr->DeviceCreate(windowProc, format)) {
         return g_theGxDevicePtr;
@@ -170,8 +132,6 @@ CGxDevice* CreateGxDevice(GxWindowProc windowProc, const CGxFormat& format) {
     return nullptr;
 }
 
-// VERIFY: 930fa88b manual
-// OFFSET: 0x006815F0
 uint32_t GxCalcTexelStrideInBytes(EGxTexFormat format, uint32_t width) {
     if (!GxTexIsCompressed(format)) {
         return s_texelSize[format] * width;
@@ -180,20 +140,14 @@ uint32_t GxCalcTexelStrideInBytes(EGxTexFormat format, uint32_t width) {
     return s_texelSize[format] * ((width + 3) & ~3u);
 }
 
-// VERIFY: 1ff77454 manual
-// OFFSET: 0x00408030
 void GxXformSetProjection(const C44Matrix& matrix) {
     g_theGxDevicePtr->XformSetProjection(matrix);
 }
 
-// VERIFY: d15ab073 manual
-// OFFSET: 0x00408050
 void GxXformSetView(const C44Matrix& matrix) {
     g_theGxDevicePtr->XformSetView(matrix);
 }
 
-// VERIFY: fb2b6e6c auto
-// OFFSET: 0x00408070
 void GxXformViewport(float& minX, float& maxX, float& minY, float& maxY, float& minZ, float& maxZ) {
     minX = g_theGxDevicePtr->m_viewport.x.l;
     maxX = g_theGxDevicePtr->m_viewport.x.h;
@@ -203,15 +157,11 @@ void GxXformViewport(float& minX, float& maxX, float& minY, float& maxY, float& 
     maxZ = g_theGxDevicePtr->m_viewport.z.h;
 }
 
-// VERIFY: 346b4596 auto
-// OFFSET: 0x004080E0
 void GxXformView(C44Matrix& matrix) {
     CGxMatrixStack& stack = g_theGxDevicePtr->m_xforms[GxXform_View];
     matrix = stack.m_mtx[stack.m_level];
 }
 
-// VERIFY: 30d43d0d manual
-// OFFSET: 0x00408110
 void GxXformViewProjNativeTranspose(C44Matrix& matrix) {
     CGxDevice* device = g_theGxDevicePtr;
     C44Matrix view;
@@ -223,56 +173,40 @@ void GxXformViewProjNativeTranspose(C44Matrix& matrix) {
     matrix = (view * proj).Transpose();
 }
 
-// VERIFY: 45fd1052 manual
-// OFFSET: 0x00408210
 void GxShaderConstantsSet(EGxShTarget target, uint32_t index, const float* constants, uint32_t count) {
     if (constants) {
         g_theGxDevicePtr->ShaderConstantsSet(target, index, constants, count);
     }
 }
 
-// VERIFY: 2d7b5b76 manual
-// OFFSET: 0x004829D0
 char* GxBufLock(CGxBuf* buf) {
     STORM_ASSERT(buf);
     return g_theGxDevicePtr->BufLock(buf);
 }
 
-// VERIFY: d2aedfb6 manual
-// OFFSET: 0x004829F0
 void GxBufUnlock(CGxBuf* buf, uint32_t size) {
     STORM_ASSERT(buf);
     g_theGxDevicePtr->BufUnlock(buf, size);
     buf->m_hasData = 1;
 }
 
-// VERIFY: 13b86081 manual
-// OFFSET: 0x00482A40
 void GxDraw(CGxBatch* batch, int32_t count) {
-    STORM_ASSERT(batch->m_count > 0); // 12213: "batch.m_count > 0"
+    STORM_ASSERT(batch->m_count > 0);
     g_theGxDevicePtr->Draw(batch, count);
 }
 
-// VERIFY: 24d4e729 manual
-// OFFSET: 0x00493BF0
 void GxCapsWindowSizeInScreenCoords(CRect& rect) {
     g_theGxDevicePtr->CapsWindowSizeInScreenCoords(rect);
 }
 
-// VERIFY: d8579ed1 auto
-// OFFSET: 0x004BEC70
 void GxXformProjection(C44Matrix& matrix) {
     matrix = g_theGxDevicePtr->m_projection;
 }
 
-// VERIFY: 8bf3caad auto
-// OFFSET: 0x0057C400
 void GxXformPush(EGxXform xf) {
     g_theGxDevicePtr->XformPush(xf);
 }
 
-// VERIFY: 42304661 manual
-// OFFSET: 0x0057C420
 void GxXformPop(EGxXform xf) {
     CGxMatrixStack& stack = g_theGxDevicePtr->m_xforms[xf];
     stack.m_dirty = 1;
@@ -282,8 +216,6 @@ void GxXformPop(EGxXform xf) {
     }
 }
 
-// VERIFY: 25db6ccb manual
-// OFFSET: 0x0057C4A0
 void GxXformTranslate(EGxXform xf, const C3Vector& move) {
     CGxMatrixStack& stack = g_theGxDevicePtr->m_xforms[xf];
     stack.m_dirty = 1;
@@ -291,8 +223,6 @@ void GxXformTranslate(EGxXform xf, const C3Vector& move) {
     stack.m_mtx[stack.m_level].Translate(move);
 }
 
-// VERIFY: b3c95c9e manual
-// OFFSET: 0x0057C4F0
 void GxXformScale(EGxXform xf, const C3Vector& scale) {
     CGxMatrixStack& stack = g_theGxDevicePtr->m_xforms[xf];
     stack.m_dirty = 1;
@@ -300,46 +230,32 @@ void GxXformScale(EGxXform xf, const C3Vector& scale) {
     stack.m_mtx[stack.m_level].Scale(scale);
 }
 
-// VERIFY: cd7c4ef1 manual
-// OFFSET: 0x00408010
 int32_t GxHasContext() {
     return g_theGxDevicePtr ? g_theGxDevicePtr->CapsHasContext(-1) : 0;
 }
 
-// VERIFY: bd3d99bd manual
-// OFFSET: 0x00407FF0
 int32_t GxIsWindowVisible() {
     return g_theGxDevicePtr ? g_theGxDevicePtr->CapsIsWindowVisible(-1) : 0;
 }
 
-// VERIFY: 4ed7a557 auto
-// OFFSET: 0x00616AF0
 int32_t GxMasterEnable(EGxMasterEnables state) {
     STORM_ASSERT(state < GxMasterEnables_Last);
     return g_theGxDevicePtr->MasterEnable(state);
 }
 
-// VERIFY: cdcd566a auto
-// OFFSET: 0x00401260
 void GxMasterEnableSet(EGxMasterEnables state, BOOL enable) {
     STORM_ASSERT(state < GxMasterEnables_Last);
     g_theGxDevicePtr->MasterEnableSet(state, enable);
 }
 
-// VERIFY: 480127f6 manual
-// OFFSET: 0x006813B0
 void GxSceneClear(uint32_t mask, CImVector color) {
     g_theGxDevicePtr->SceneClear(mask, color);
 }
 
-// VERIFY: 061b1844 manual
-// OFFSET: 0x00681470
 void GxTexDestroy(CGxTex* texId) {
     g_theGxDevicePtr->TexDestroy(texId);
 }
 
-// VERIFY: bc2effe7 auto
-// OFFSET: 0x006814D0
 int32_t GxTexCopy(CGxTex* dest, const C2iVector& destPos, const C2iVector& sourcePos, const C2iVector& size, uint32_t level, uint32_t plane) {
     if (dest && dest->m_flags.m_renderTarget && (dest->m_target != GxTex_CubeMap || plane < 6)) {
         return g_theGxDevicePtr->TexCopy(dest, destPos, sourcePos, size, level, plane);
@@ -349,20 +265,14 @@ int32_t GxTexCopy(CGxTex* dest, const C2iVector& destPos, const C2iVector& sourc
     return 0;
 }
 
-// VERIFY: 1ff03c68 auto
-// OFFSET: 0x00681580
 int32_t GxTexReusable(CGxTex* texId) {
     return texId && texId->m_char5D && texId->m_depth == 0 && !texId->m_flags.m_generateMipMaps && !texId->m_flags.m_renderTarget && texId->m_target == GxTex_2d && texId->m_format <= GxTex_Dxt5;
 }
 
-// VERIFY: d90f6ed2 auto
-// OFFSET: 0x006815C0
 int32_t GxTexReusable(CGxTexParms& parms) {
     return parms.depth == 0 && !parms.flags.m_generateMipMaps && !parms.flags.m_renderTarget && parms.target == GxTex_2d && parms.format <= GxTex_Dxt5;
 }
 
-// VERIFY: 01ea0eb4 manual
-// OFFSET: 0x00681630
 void GxQueryCreate(CGxQuery*& query, EGxQueryType type) {
     if (type < 1) {
         g_theGxDevicePtr->QueryCreate(query, type);
@@ -371,8 +281,6 @@ void GxQueryCreate(CGxQuery*& query, EGxQueryType type) {
     }
 }
 
-// VERIFY: be57cc7e manual
-// OFFSET: 0x00681660
 void GxQueryDestroy(CGxQuery*& query) {
     if (query) {
         g_theGxDevicePtr->QueryDestroy(query);
@@ -381,38 +289,26 @@ void GxQueryDestroy(CGxQuery*& query) {
     }
 }
 
-// VERIFY: 955d4344 auto
-// OFFSET: 0x00681770
 void GxSetMaxFPS(uint32_t maxFPS) {
     s_maxFPS = maxFPS;
 }
 
-// VERIFY: b5658956 auto
-// OFFSET: 0x00681780
 uint32_t GxGetMaxFPS() {
     return s_maxFPS;
 }
 
-// VERIFY: 07048e1b auto
-// OFFSET: 0x00681790
 void GxSetMaxFPSBk(uint32_t maxFPSBk) {
     s_maxFPSBk = maxFPSBk;
 }
 
-// VERIFY: 0d2f3abb auto
-// OFFSET: 0x006817A0
 uint32_t GxGetMaxFPSBk() {
     return s_maxFPSBk;
 }
 
-// VERIFY: 80231ea8 auto
-// OFFSET: 0x006817B0
 BlitFormat GxGetBlitFormat(EGxTexFormat format) {
     return s_blitFormats[format];
 }
 
-// VERIFY: 286a063f auto
-// OFFSET: 0x00681890
 void CGxDevice::XformSetViewport(float minX, float maxX, float minY, float maxY, float minZ, float maxZ) {
 #if defined(WOWDECOMP_ASSERTIONS)
     // Assertion builds only (12213, inlined into GxXformSetViewport).
@@ -437,8 +333,6 @@ void CGxDevice::XformSetViewport(float minX, float maxX, float minY, float maxY,
     this->m_viewport.z.h = maxZ;
 }
 
-// VERIFY: 08ab74c6 manual
-// OFFSET: 0x00681A20
 void GxBufData(CGxBuf* buf, const void* data, uint32_t size, uint32_t offset) {
     if (!size) {
         size = buf->m_itemSize * buf->m_itemCount;
@@ -448,8 +342,6 @@ void GxBufData(CGxBuf* buf, const void* data, uint32_t size, uint32_t offset) {
     buf->m_hasData = 1;
 }
 
-// VERIFY: 9c35593e manual
-// OFFSET: 0x00681A60
 void GxDrawLockedElements() {
     if (!s_lockVertexCount) {
         return;
@@ -464,8 +356,6 @@ void GxDrawLockedElements() {
     g_theGxDevicePtr->Draw(&batch, 1);
 }
 
-// VERIFY: 2f4f1ca9 auto
-// OFFSET: 0x00681F60
 void GxXformSetViewport(float minX, float maxX, float minY, float maxY, float minZ, float maxZ) {
     float cleanMinX = minX > 0.0f ? minX : 0.0f;
     float cleanMaxX = maxX < 1.0f ? maxX : 1.0f;
@@ -505,8 +395,6 @@ void GxXformSetViewport(float minX, float maxX, float minY, float maxY, float mi
     g_theGxDevicePtr->XformSetViewport(cleanMinX, cleanMaxX, cleanMinY, cleanMaxY, minZ, maxZ);
 }
 
-// VERIFY: 2b10a3f5 manual
-// OFFSET: 0x00682130
 void GxXformViewProj(C44Matrix& matrix) {
     CGxDevice* device = g_theGxDevicePtr;
     C44Matrix view;
@@ -517,44 +405,30 @@ void GxXformViewProj(C44Matrix& matrix) {
     matrix = view * proj;
 }
 
-// VERIFY: cc1eb20e auto
-// OFFSET: 0x00482A20
 CGxBuf* GxBufStream(EGxPoolTarget target, uint32_t itemSize, uint32_t itemCount) {
     return g_theGxDevicePtr->BufStream(target, itemSize, itemCount);
 }
 
-// VERIFY: e93d7c49 auto
-// OFFSET: 0x00616AD0
 void GxXformPush(EGxXform xf, const C44Matrix& matrix) {
     g_theGxDevicePtr->XformPushAndSet(xf, matrix);
 }
 
-// VERIFY: 870a4b79 auto
-// OFFSET: 0x006813F0
 void GxTexSetCannotUpdate(CGxTex* texId) {
     g_theGxDevicePtr->TexSetCannotUpdate(texId);
 }
 
-// VERIFY: 5e6cbd33 auto
-// OFFSET: 0x00681410
 void GxTexSetUserData(CGxTex* texId, GxTexUserFunc userFunc, void* userArg) {
     g_theGxDevicePtr->TexSetUserData(texId, userFunc, userArg);
 }
 
-// VERIFY: 354bf1c4 auto
-// OFFSET: 0x00681490
 void GxTexParameters(const CGxTex* texId, CGxTexParms& parms) {
     g_theGxDevicePtr->TexParameters(texId, parms);
 }
 
-// VERIFY: 8ea5ed6d auto
-// OFFSET: 0x006814B0
 void GxTexSetDataFormat(CGxTex* texId, EGxTexFormat dataFormat) {
     g_theGxDevicePtr->TexSetDataFormat(texId, dataFormat);
 }
 
-// VERIFY: cf3f18d6 manual
-// OFFSET: 0x00681AB0
 void GxPrimIndexPtr(uint32_t indexCount, const uint16_t* indices) {
     CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Index, sizeof(uint16_t), indexCount);
     g_theGxDevicePtr->BufData(buf, indices, buf->m_itemSize * buf->m_itemCount, 0);
@@ -562,8 +436,6 @@ void GxPrimIndexPtr(uint32_t indexCount, const uint16_t* indices) {
     g_theGxDevicePtr->PrimIndexPtr(buf);
 }
 
-// VERIFY: 75e347bc auto
-// OFFSET: 0x00681F20
 void GxTexUpdate(CGxTex* texId, int32_t minX, int32_t minY, int32_t maxX, int32_t maxY, BOOL immediate) {
     CiRect rect;
     rect.minY = minY;
@@ -573,8 +445,6 @@ void GxTexUpdate(CGxTex* texId, int32_t minX, int32_t minY, int32_t maxX, int32_
     g_theGxDevicePtr->TexMarkForUpdate(texId, rect, immediate);
 }
 
-// VERIFY: dfb2cc84 manual
-// OFFSET: 0x006823A0
 void GxPrimLockIndexPtr(EGxPrim primType, uint32_t indexCount, const uint16_t* indices) {
     s_lockPrimType = primType;
     s_lockIndexCount = indexCount;
@@ -585,14 +455,10 @@ void GxPrimLockIndexPtr(EGxPrim primType, uint32_t indexCount, const uint16_t* i
     g_theGxDevicePtr->PrimIndexPtr(buf);
 }
 
-// VERIFY: 7adb9aa8 auto
-// OFFSET: 0x006813D0
 void GxTexUpdate(CGxTex* texId, CiRect& updateRect, BOOL immediate) {
     g_theGxDevicePtr->TexMarkForUpdate(texId, updateRect, immediate);
 }
 
-// VERIFY: 49a2a643 manual
-// OFFSET: 0x00681CB0
 int32_t GxTexCreate(uint32_t width, uint32_t height, EGxTexFormat format, CGxTexFlags flags, void* userArg, GxTexUserFunc userFunc, CGxTex*& texId) {
     texId = nullptr;
 
@@ -614,8 +480,6 @@ int32_t GxTexCreate(uint32_t width, uint32_t height, EGxTexFormat format, CGxTex
     return g_theGxDevicePtr->TexCreate(GxTex_2d, width, height, 0, format, format, flags, userArg, userFunc, "Unknown", texId);
 }
 
-// VERIFY: a44e4684 manual
-// OFFSET: 0x00681D90
 int32_t GxTexCreate(EGxTexTarget target, uint32_t width, uint32_t height, uint32_t depth, EGxTexFormat format, EGxTexFormat dataFormat, CGxTexFlags flags, void* userArg, GxTexUserFunc userFunc, const char* name, CGxTex*& texId) {
     texId = nullptr;
 
@@ -644,14 +508,10 @@ int32_t GxTexCreate(EGxTexTarget target, uint32_t width, uint32_t height, uint32
     return g_theGxDevicePtr->TexCreate(target, width, height, depth, format, dataFormat, flags, userArg, userFunc, name, texId);
 }
 
-// VERIFY: 6866ac7c auto
-// OFFSET: 0x00681EE0
 int32_t GxTexCreate(const CGxTexParms& parms, CGxTex*& texId) {
     return GxTexCreate(parms.target, parms.width, parms.height, parms.depth, parms.format, parms.dataFormat, parms.flags, parms.userArg, parms.userFunc, "", texId);
 }
 
-// VERIFY: 83fc849d auto
-// OFFSET: 0x00681B00
 void GxPrimVertexPtr(CGxBuf* buf, EGxVertexBufferFormat format) {
     const VertexBufDesc& desc = Buffer::s_vertexBufDesc[format];
     g_theGxDevicePtr->PrimVertexFormat(buf, desc.attribs, desc.attribCount);
@@ -659,8 +519,6 @@ void GxPrimVertexPtr(CGxBuf* buf, EGxVertexBufferFormat format) {
     g_theGxDevicePtr->PrimVertexPtr(buf, format);
 }
 
-// VERIFY: d5a113e1 manual
-// OFFSET: 0x00682400
 void GxPrimVertexPtr(uint32_t vertexCount, const C3Vector* pos, uint32_t posStride, const C3Vector* normal, uint32_t normalStride, const CImVector* color, uint32_t colorStride, const C2Vector* tex0, uint32_t tex0Stride, const C2Vector* tex1, uint32_t tex1Stride) {
     EGxVertexBufferFormat format = GxVBF_PN;
 
@@ -674,7 +532,7 @@ void GxPrimVertexPtr(uint32_t vertexCount, const C3Vector* pos, uint32_t posStri
                 } else if (tex0 && tex1) {
                     format = GxVBF_PNCT2;
                 } else {
-                    STORM_ASSERT(!"GxPrimVertexPtr(): unhandled vertex format"); // 3.0: "!\"GxPrimVertexPtr(): unhandled vertex format\""
+                    STORM_ASSERT(!"GxPrimVertexPtr(): unhandled vertex format");
                 }
             } else {
                 if (!tex0 && !tex1) {
@@ -684,7 +542,7 @@ void GxPrimVertexPtr(uint32_t vertexCount, const C3Vector* pos, uint32_t posStri
                 } else if (tex0 && tex1) {
                     format = GxVBF_PNT2;
                 } else {
-                    STORM_ASSERT(!"GxPrimVertexPtr(): unhandled vertex format"); // 3.0: "!\"GxPrimVertexPtr(): unhandled vertex format\""
+                    STORM_ASSERT(!"GxPrimVertexPtr(): unhandled vertex format");
                 }
             }
         } else if (color) {
@@ -693,17 +551,17 @@ void GxPrimVertexPtr(uint32_t vertexCount, const C3Vector* pos, uint32_t posStri
             } else if (!tex1) {
                 format = GxVBF_PC;
             } else {
-                STORM_ASSERT(!"GxPrimVertexPtr(): unhandled vertex format"); // 3.0: "!\"GxPrimVertexPtr(): unhandled vertex format\""
+                STORM_ASSERT(!"GxPrimVertexPtr(): unhandled vertex format");
             }
         } else if (tex0) {
             format = tex1 ? GxVBF_PT2 : GxVBF_PT;
         } else if (!tex1) {
             format = GxVBF_P;
         } else {
-            STORM_ASSERT(!"GxPrimVertexPtr(): unhandled vertex format"); // 3.0: "!\"GxPrimVertexPtr(): unhandled vertex format\""
+            STORM_ASSERT(!"GxPrimVertexPtr(): unhandled vertex format");
         }
     } else {
-        STORM_ASSERT(!"GxPrimVertexPtr(): unhandled vertex format"); // 3.0: "!\"GxPrimVertexPtr(): unhandled vertex format\""
+        STORM_ASSERT(!"GxPrimVertexPtr(): unhandled vertex format");
     }
 
     uint32_t vertexSize = s_vertexSize[format];
@@ -787,22 +645,16 @@ void GxPrimVertexPtr(uint32_t vertexCount, const C3Vector* pos, uint32_t posStri
     g_theGxDevicePtr->PrimVertexPtr(buf, format);
 }
 
-// VERIFY: a230e3a0 auto
-// OFFSET: 0x006828C0
 void GxPrimLockVertexPtrs(uint32_t vertexCount, const C3Vector* pos, uint32_t posStride, const C3Vector* normal, uint32_t normalStride, const CImVector* color, uint32_t colorStride, const uint8_t* bone, uint32_t boneStride, const C2Vector* tex0, uint32_t tex0Stride, const C2Vector* tex1, uint32_t tex1Stride) {
     s_lockVertexCount = vertexCount;
     GxPrimVertexPtr(vertexCount, pos, posStride, normal, normalStride, color, colorStride, tex0, tex0Stride, tex1, tex1Stride);
 }
 
-// VERIFY: 5e637469 auto
-// OFFSET: 0x00408240
 void GxRsSet(EGxRenderState which, void* value) {
     STORM_ASSERT(which < GxRenderStates_Last);
     g_theGxDevicePtr->RsSet(which, value);
 }
 
-// VERIFY: 194fac0e auto
-// OFFSET: 0x00408BF0
 void GxRsSet(EGxRenderState which, int32_t value) {
     STORM_ASSERT(which < GxRenderStates_Last);
 
@@ -818,8 +670,6 @@ void GxRsSet(EGxRenderState which, int32_t value) {
     }
 }
 
-// VERIFY: d06b58a9 manual
-// OFFSET: 0x00408C30
 void GxRsDefault(EGxRenderState which) {
     if (which != GxRs_AlphaRef) {
         STORM_ASSERT(!"GxRsDefault(): inappropriate render state set");
@@ -839,8 +689,6 @@ void GxRsDefault(EGxRenderState which) {
     }
 }
 
-// VERIFY: 3f036f15 auto
-// OFFSET: 0x00763C70
 void GxRsSet(EGxRenderState which, float value) {
     STORM_ASSERT(which < GxRenderStates_Last);
 
@@ -856,32 +704,22 @@ void GxRsSet(EGxRenderState which, float value) {
     }
 }
 
-// VERIFY: d54d4b83 auto
-// OFFSET: 0x00681430
 void GxTexSetFlags(CGxTex* texId, CGxTexFlags flags) {
     g_theGxDevicePtr->TexSetFlags(texId, flags);
 }
 
-// VERIFY: afbfe546 auto
-// OFFSET: 0x00681450
 void GxTexSetWrap(CGxTex* texId, EGxTexWrapMode wrapU, EGxTexWrapMode wrapV) {
     g_theGxDevicePtr->TexSetWrap(texId, wrapU, wrapV);
 }
 
-// VERIFY: 9afde255 manual
-// OFFSET: 0x006817C0
 void GxLogOpen() {
     CGxDevice::LogOpen();
 }
 
-// VERIFY: d45cbace manual
-// OFFSET: 0x006817D0
 void GxLogClose() {
     CGxDevice::LogClose();
 }
 
-// VERIFY: b65f4ddb auto
-// OFFSET: 0x006817E0
 void GxLog(const char* format, ...) {
     va_list args;
     va_start(args, format);
@@ -889,8 +727,6 @@ void GxLog(const char* format, ...) {
     va_end(args);
 }
 
-// VERIFY: b49a76f0 manual
-// OFFSET: 0x00682200
 void GxLogCrashInfo(char* buffer, uint32_t size) {
     if (!g_theGxDevicePtr) {
         return;
@@ -904,16 +740,12 @@ void GxLogCrashInfo(char* buffer, uint32_t size) {
     SStrPack(buffer, "\r\n", size);
 }
 
-// VERIFY: a9e848ff auto
-// OFFSET: 0x006C42B0
 void GxBufDestroy(CGxBuf* buf) {
     if (buf && buf != g_theGxDevicePtr->BufStream(buf->m_pool->m_target, 0, 0)) {
         g_theGxDevicePtr->BufDestroy(buf);
     }
 }
 
-// VERIFY: a44ff4ef auto
-// OFFSET: 0x006C42F0
 void GxFormatColor(CImVector& color) {
     if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
         CImVector formatted;
@@ -925,30 +757,24 @@ void GxFormatColor(CImVector& color) {
     }
 }
 
-// VERIFY: 25db0bac manual
-// OFFSET: 0x0057E4F0
 void GxRenderTargetSet(EGxBuffer buffer, CGxTex* texture, uint32_t plane) {
     STORM_ASSERT((texture ? texture->m_flags.m_renderTarget : 1));
     GxRsSet(GxRs_ScissorTest, 0);
     g_theGxDevicePtr->DeviceSetRenderTarget(buffer, texture, plane);
 }
 
-// INLINED
 void GxLightSet(uint32_t whichLight, const CGxLight& lightInfo, const C3Vector& pos, BOOL enable) {
     STORM_ASSERT(whichLight < 4);
-    STORM_ASSERT(lightInfo.m_flags & CGxLight::F_ENABLED); // 12213: "lightInfo.m_isEnabled"
+    STORM_ASSERT(lightInfo.m_flags & CGxLight::F_ENABLED);
     g_theGxDevicePtr->LightSet(whichLight, lightInfo, pos);
     g_theGxDevicePtr->LightEnable(whichLight, enable);
 }
 
-// INLINED
 void GxLightEnable(uint32_t whichLight, BOOL enable) {
     STORM_ASSERT(whichLight < 4);
     g_theGxDevicePtr->LightEnable(whichLight, enable);
 }
 
-// VERIFY: 9ee00156 manual
-// OFFSET: 0x0057C450
 void GxXformSet(EGxXform xf, const C44Matrix& matrix) {
     CGxMatrixStack& stack = g_theGxDevicePtr->m_xforms[xf];
     stack.m_dirty = 1;
@@ -956,14 +782,10 @@ void GxXformSet(EGxXform xf, const C44Matrix& matrix) {
     stack.m_mtx[stack.m_level] = matrix;
 }
 
-// VERIFY: 00114247 auto
-// OFFSET: 0x00616AB0
 void GxReadPixels(CiRect& rect, TSGrowableArray<CImVector>& pixels) {
     g_theGxDevicePtr->DeviceReadPixels(rect, pixels);
 }
 
-// VERIFY: fdd977f9 auto
-// OFFSET: 0x00681530
 int32_t GxTexStretch(CGxTex* dest, const CiRect* destRect, const CiRect* sourceRect, uint32_t level, uint32_t face) {
     if (dest && dest->m_flags.m_renderTarget && (dest->m_target != GxTex_CubeMap || face < 6)) {
         return g_theGxDevicePtr->TexStretch(dest, destRect, sourceRect, level, face);
@@ -973,8 +795,6 @@ int32_t GxTexStretch(CGxTex* dest, const CiRect* destRect, const CiRect* sourceR
     return 0;
 }
 
-// VERIFY: 37bbf5ec auto
-// OFFSET: 0x00681690
 bool GxQueryBegin(CGxQuery* query) {
     if (query) {
         return g_theGxDevicePtr->QueryBegin(query);
@@ -984,8 +804,6 @@ bool GxQueryBegin(CGxQuery* query) {
     return false;
 }
 
-// VERIFY: 4f399bec auto
-// OFFSET: 0x006816C0
 bool GxQueryEnd(CGxQuery* query) {
     if (query) {
         return g_theGxDevicePtr->QueryEnd(query);
@@ -995,8 +813,6 @@ bool GxQueryEnd(CGxQuery* query) {
     return false;
 }
 
-// VERIFY: ed0eecd3 manual
-// OFFSET: 0x006816F0
 bool GxQueryGetParam(CGxQuery* query, EGxQueryParam param, uint32_t* data) {
     if (query && param < GxQueryParams_Last && data) {
         return g_theGxDevicePtr->QueryGetParam(query, param, *data);
@@ -1006,8 +822,6 @@ bool GxQueryGetParam(CGxQuery* query, EGxQueryParam param, uint32_t* data) {
     return false;
 }
 
-// VERIFY: 03a1b391 manual
-// OFFSET: 0x00681730
 bool GxQueryGetData(CGxQuery* query, uint32_t* data) {
     if (query && data) {
         return g_theGxDevicePtr->QueryGetData(query, *data);
@@ -1017,8 +831,6 @@ bool GxQueryGetData(CGxQuery* query, uint32_t* data) {
     return false;
 }
 
-// VERIFY: 5aea5c65 auto
-// OFFSET: 0x00682340
 void GxDrawLockedElements(EGxPrim primType, uint32_t indexCount, const uint16_t* indices) {
     if (!s_lockVertexCount) {
         return;
@@ -1035,23 +847,17 @@ void GxDrawLockedElements(EGxPrim primType, uint32_t indexCount, const uint16_t*
     g_theGxDevicePtr->Draw(&batch, 1);
 }
 
-// VERIFY: 97b9ed19 manual
-// OFFSET: 0x00681B50
 static void GxuPreprocessDrawList(EGxuDrawListCategory category, EGxuDrawListSorting sorting, const C3Vector& viewPos) {
     for (uint32_t i = 0; i < s_drawLists[category].Count(); i++) {
         s_drawListPreprocess[sorting](&s_drawLists[category][i], viewPos);
     }
 }
 
-// VERIFY: 916be93a manual
-// OFFSET: 0x00681BA0
 void GxuSortDrawList(EGxuDrawListCategory category, EGxuDrawListSorting sorting, const C3Vector& viewPos) {
     GxuPreprocessDrawList(category, sorting, viewPos);
     qsort(s_drawLists[category].Ptr(), s_drawLists[category].Count(), sizeof(GxDrawListEntry), s_drawListSorters[sorting]);
 }
 
-// VERIFY: 631533e2 auto
-// OFFSET: 0x00682900
 void GxuClearDrawList(EGxuDrawListCategory category) {
     s_drawListBusy = true;
 
@@ -1063,8 +869,6 @@ void GxuClearDrawList(EGxuDrawListCategory category) {
     s_drawListBusy = false;
 }
 
-// VERIFY: 5e771d38 auto
-// OFFSET: 0x00682960
 void GxuFlushDrawList(EGxuDrawListCategory category, const C3Vector& viewPos) {
     GxuDrawListState* current = nullptr;
 
@@ -1091,16 +895,12 @@ void GxuFlushDrawList(EGxuDrawListCategory category, const C3Vector& viewPos) {
     GxuClearDrawList(category);
 }
 
-// VERIFY: 456ff928 auto
-// OFFSET: 0x00682A00
 void GxScenePresent() {
     C3Vector viewPos(0.0f, 0.0f, 0.0f);
     GxuFlushDrawList(GxuCat_2, viewPos);
     g_theGxDevicePtr->ScenePresent();
 }
 
-// VERIFY: 6d471ae7 auto
-// OFFSET: 0x00682B80
 void GxDevDestroy(CGxDevice* device) {
     if (!device) {
         return;
@@ -1127,20 +927,15 @@ void GxDevDestroy(CGxDevice* device) {
     g_theGxDevicePtr = nullptr;
 }
 
-// VERIFY: a84aeead manual
-// OFFSET: 0x005EEB70
 void GxPrimUnlockVertexPtrs() {
 }
 
-// INLINED
 GxDrawListEntry::GxDrawListEntry() {
     this->m_item = nullptr;
     this->m_depth = 0.0f;
     this->m_vtxStream = 0;
 }
 
-// VERIFY: e3f930cc auto
-// OFFSET: 0x00482A60
 CImVector GxSwizzleColor(const CImVector& color) {
     CImVector result;
 

@@ -8,8 +8,6 @@ GameTipsRec::GameTipsRec() {
 GameTipsRec::~GameTipsRec() {
 }
 
-// VERIFY: 7c302cac auto
-// OFFSET: 0x008AFDD0
 const char* GameTipsRec::GetFilename() {
     return "DBFilesClient\\GameTips.dbc";
 }

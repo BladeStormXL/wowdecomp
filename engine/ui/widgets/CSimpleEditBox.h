@@ -41,8 +41,8 @@ class CSimpleEditBox : public CSimpleFrame, public CSimpleFontedFrame {
     };
 
     struct EditHistory {
-        /* 0000 */ char* m_text;
-        /* 0004 */ const char* m_taint;
+        char* m_text;
+        const char* m_taint;
 
         EditHistory();
         EditHistory(const EditHistory& source);
@@ -59,8 +59,8 @@ class CSimpleEditBox : public CSimpleFrame, public CSimpleFontedFrame {
     };
 
     struct EventCallback {
-        /* 0000 */ uint32_t m_id;
-        /* 0004 */ CSimpleEditBox::EventHandler* m_handler;
+        uint32_t m_id;
+        CSimpleEditBox::EventHandler* m_handler;
     };
 
     static CDataAllocator s_simpleEditBoxHeap;
@@ -86,68 +86,68 @@ class CSimpleEditBox : public CSimpleFrame, public CSimpleFontedFrame {
     static void SetKeyboardFocus(CSimpleEditBox* editBox);
 
     private:
-    /* 02A0 */ uint32_t m_editBoxFlags;
+    uint32_t m_editBoxFlags;
 
     public:
-    /* 02A4 */ uint32_t m_dirtyBits;
-    /* 02A8 */ const char* m_textTaint;
-    /* 02AC */ CSimpleFontedFrameFont* m_font;
-    /* 02B0 */ CSimpleFontString* m_string; // Rendered text region; the byte buffer is m_text.
-    /* 02B4 */ char* m_text;
+    uint32_t m_dirtyBits;
+    const char* m_textTaint;
+    CSimpleFontedFrameFont* m_font;
+    CSimpleFontString* m_string; // Rendered text region; the byte buffer is m_text.
+    char* m_text;
     private:
-    /* 02B8 */ uint32_t* m_textInfo;
+    uint32_t* m_textInfo;
 
     public:
-    /* 02BC */ char* m_textHidden;
-    /* 02C0 */ int32_t m_textLength;
-    /* 02C4 */ int32_t m_textLengthMax; // Maximum text bytes excluding the terminator; -1 disables the byte limit.
-    /* 02C8 */ int32_t m_textLettersMax; // Character-count limit; zero disables it. Counting follows edit-box flags.
-    /* 02CC */ uint32_t m_textSize;
+    char* m_textHidden;
+    int32_t m_textLength;
+    int32_t m_textLengthMax; // Maximum text bytes excluding the terminator; -1 disables the byte limit.
+    int32_t m_textLettersMax; // Character-count limit; zero disables it. Counting follows edit-box flags.
+    uint32_t m_textSize;
     private:
-    /* 02D0 */ int32_t m_visiblePos; // Byte offset of the visible substring.
-    /* 02D4 */ int32_t m_visibleLen; // Byte length of the visible substring.
+    int32_t m_visiblePos; // Byte offset of the visible substring.
+    int32_t m_visibleLen; // Byte length of the visible substring.
 
     public:
-    /* 02D8 */ CSimpleTexture* m_highlight[3]; // First-line, middle-line and last-line selection textures.
-    /* 02E4 */ int32_t m_highlightLeft;
-    /* 02E8 */ int32_t m_highlightRight;
-    /* 02EC */ int32_t m_highlightDrag;
-    /* 02F0 */ CSimpleTexture* m_cursor;
+    CSimpleTexture* m_highlight[3]; // First-line, middle-line and last-line selection textures.
+    int32_t m_highlightLeft;
+    int32_t m_highlightRight;
+    int32_t m_highlightDrag;
+    CSimpleTexture* m_cursor;
     private:
-    /* 02F4 */ int32_t m_cursorPos;
+    int32_t m_cursorPos;
 
     public:
-    /* 02F8 */ float m_cursorBlinkSpeed;
-    /* 02FC */ float m_blinkElapsedTime;
-    /* 0300 */ TSGrowableArray<uint32_t> m_visibleLines;
-    /* 0310 */ int32_t m_historyLines;
-    /* 0314 */ int32_t m_historyIndex;
-    /* 0318 */ TSFixedArray<CSimpleEditBox::EditHistory> m_history;
-    /* 0324 */ CSimpleEditBox::EventCallback m_enterPressedCallback;
-    /* 032C */ CSimpleEditBox::EventCallback m_escapePressedCallback;
-    /* 0334 */ CSimpleEditBox::EventCallback m_spacePressedCallback;
-    /* 033C */ CSimpleEditBox::EventCallback m_tabPressedCallback;
-    /* 0344 */ CSimpleEditBox::EventCallback m_textChangedCallback;
-    /* 034C */ CSimpleEditBox::EventCallback m_textSetCallback;
-    /* 0354 */ int32_t m_imeComposition;
-    /* 0358 */ int32_t m_inputLanguage;
-    /* 035C */ CSimpleTexture* m_clauseHighlight;
-    /* 0360 */ int32_t m_clauseStart;
-    /* 0364 */ int32_t m_clauseEnd;
-    /* 0368 */ CSimpleMessageFrame* m_candidatesFrame;
-    /* 036C */ CSimpleTexture* m_candidateHighlight;
-    /* 0370 */ CRect m_textInsets;
-    /* 0380 */ FrameScript_Object::ScriptIx m_onEnterPressed;
-    /* 0388 */ FrameScript_Object::ScriptIx m_onEscapePressed;
-    /* 0390 */ FrameScript_Object::ScriptIx m_onSpacePressed;
-    /* 0398 */ FrameScript_Object::ScriptIx m_onTabPressed;
-    /* 03A0 */ FrameScript_Object::ScriptIx m_onTextChanged;
-    /* 03A8 */ FrameScript_Object::ScriptIx m_onTextSet;
-    /* 03B0 */ FrameScript_Object::ScriptIx m_onCursorChanged;
-    /* 03B8 */ FrameScript_Object::ScriptIx m_onInputLanguageChanged;
-    /* 03C0 */ FrameScript_Object::ScriptIx m_onEditFocusGained;
-    /* 03C8 */ FrameScript_Object::ScriptIx m_onEditFocusLost;
-    /* 03D0 */ FrameScript_Object::ScriptIx m_onCharComposition;
+    float m_cursorBlinkSpeed;
+    float m_blinkElapsedTime;
+    TSGrowableArray<uint32_t> m_visibleLines;
+    int32_t m_historyLines;
+    int32_t m_historyIndex;
+    TSFixedArray<CSimpleEditBox::EditHistory> m_history;
+    CSimpleEditBox::EventCallback m_enterPressedCallback;
+    CSimpleEditBox::EventCallback m_escapePressedCallback;
+    CSimpleEditBox::EventCallback m_spacePressedCallback;
+    CSimpleEditBox::EventCallback m_tabPressedCallback;
+    CSimpleEditBox::EventCallback m_textChangedCallback;
+    CSimpleEditBox::EventCallback m_textSetCallback;
+    int32_t m_imeComposition;
+    int32_t m_inputLanguage;
+    CSimpleTexture* m_clauseHighlight;
+    int32_t m_clauseStart;
+    int32_t m_clauseEnd;
+    CSimpleMessageFrame* m_candidatesFrame;
+    CSimpleTexture* m_candidateHighlight;
+    CRect m_textInsets;
+    FrameScript_Object::ScriptIx m_onEnterPressed;
+    FrameScript_Object::ScriptIx m_onEscapePressed;
+    FrameScript_Object::ScriptIx m_onSpacePressed;
+    FrameScript_Object::ScriptIx m_onTabPressed;
+    FrameScript_Object::ScriptIx m_onTextChanged;
+    FrameScript_Object::ScriptIx m_onTextSet;
+    FrameScript_Object::ScriptIx m_onCursorChanged;
+    FrameScript_Object::ScriptIx m_onInputLanguageChanged;
+    FrameScript_Object::ScriptIx m_onEditFocusGained;
+    FrameScript_Object::ScriptIx m_onEditFocusLost;
+    FrameScript_Object::ScriptIx m_onCharComposition;
 
     virtual ~CSimpleEditBox();
     virtual int32_t GetScriptMetaTable();

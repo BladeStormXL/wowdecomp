@@ -20,18 +20,16 @@ class ComponentData {
         HIGH_RESOLUTION_BIT_INDEX = 1,
     };
 
-    /* 0000 */ CharacterPreferences preferences;
-    /* 0020 */ CM2Model* model2;
-    /* 0024 */ uint32_t flags;
-    /* 0028 */ char npcSkinTexture [260];
-    /* 012C */ uint32_t geosets [NUM_CHARGEOSETS];
+    CharacterPreferences preferences;
+    CM2Model* model2;
+    uint32_t flags;
+    char npcSkinTexture [260];
+    uint32_t geosets [NUM_CHARGEOSETS];
 
     ComponentData();
     void SetPreferences(const CharacterPreferences* preferences);
 };
 
-// VERIFY: 84ef6cc9 auto
-// OFFSET: 0x004DFDA0
 inline ComponentData::ComponentData() {
     this->flags &= ~ComponentData::DATA_FLAGS::INITIAL_CLEAR_MASK;
     this->preferences.m_raceID = 0;
@@ -65,8 +63,6 @@ inline ComponentData::ComponentData() {
     this->geosets[CHARGEOSET_BELT] = CHARACTER_GEOSET_ID::BELT_DEFAULT;
 }
 
-// VERIFY: 5d26ed7d auto
-// OFFSET: 0x004DFE90
 inline void ComponentData::SetPreferences(const CharacterPreferences* preferences) {
     if (!preferences) {
         return;

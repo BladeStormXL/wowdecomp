@@ -28,11 +28,8 @@ static constexpr int32_t MONSTERSIZECLASS_SMALL = 0;
 static constexpr int32_t NUM_MONSTERSIZECLASSES = 5;
 #endif
 
-// STATIC: 0x00CA1600
 static uint32_t s_nextVictimImpactTime;
 
-// VERIFY: 64e4513d auto
-// OFFSET: 0x00754EF0
 const CGUnitVirtualItem* CGUnit_C::GetParryingItem(bool offhand) const {
     const CGUnitVirtualItem* item = this->GetVirtualItem(VIRTUAL_MONSTER_SLOT_MAINHAND, false);
 
@@ -47,8 +44,6 @@ const CGUnitVirtualItem* CGUnit_C::GetParryingItem(bool offhand) const {
     return item;
 }
 
-// VERIFY: 7a0f5b4d auto
-// OFFSET: 0x00754F40
 int32_t CGUnit_C::GetUnitSize() const {
     STORM_ASSERT(m_displayInfo);
 
@@ -65,8 +60,6 @@ int32_t CGUnit_C::GetUnitSize() const {
     return size;
 }
 
-// VERIFY: b8716225 manual
-// OFFSET: 0x00755270
 void CGUnit_C::HandleEnvironmentDamage(ENVIRONMENTAL_DAMAGE_TYPE type, int32_t damage, int32_t absorbed, int32_t resisted) {
     if (damage || absorbed || resisted) {
         WOWGUID guid = this->m_obj->m_guid;
@@ -92,8 +85,6 @@ void CGUnit_C::HandleEnvironmentDamage(ENVIRONMENTAL_DAMAGE_TYPE type, int32_t d
     }
 }
 
-// VERIFY: 94a622f4 auto
-// OFFSET: 0x00755540
 const CGUnitVirtualItem* CGUnit_C::GetAttackingWeapon(COMBATHAND hand, bool requireLoadedModel) const {
     if (!this->m_sheatheState) {
         return nullptr;
@@ -136,8 +127,6 @@ const CGUnitVirtualItem* CGUnit_C::GetAttackingWeapon(COMBATHAND hand, bool requ
     return nullptr;
 }
 
-// VERIFY: 2e85141a manual
-// OFFSET: 0x007559E0
 void CGUnit_C::StopAttack() {
     CDataStore message;
     message.Put(static_cast<uint32_t>(CMSG_ATTACK_STOP));
@@ -146,8 +135,6 @@ void CGUnit_C::StopAttack() {
     this->m_stopAttackSent = 1;
 }
 
-// VERIFY: f28002be manual
-// OFFSET: 0x00755E40
 void CGUnit_C::PlayVictimRound(const ATTACKROUNDINFO& info) {
     if (this->m_unit->unitDynamicFlags & UNIT_DYNAMIC_FLAGS::UNIT_DYNFLAG_LOOTABLE) {
         return;
@@ -203,8 +190,6 @@ void CGUnit_C::PlayVictimRound(const ATTACKROUNDINFO& info) {
     }
 }
 
-// VERIFY: e2e6478a manual
-// OFFSET: 0x00756040
 void CGUnit_C::PlayRangedItemPull() {
     CM2Model* ranged = this->m_rangedWeaponModel;
 
@@ -246,8 +231,6 @@ void CGUnit_C::PlayRangedItemPull() {
     this->m_rangedWeaponModel->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_ITEM_BOWPULL, 0, 0, static_cast<float>(static_cast<int32_t>(sequence.m_duration)) / remaining, 1, 1);
 }
 
-// VERIFY: ee364054 manual
-// OFFSET: 0x007561E0
 void CGUnit_C::OnDeathAnimate() {
     if (!this->DoNotLogDeath()) {
         UnitCombatLogUnitDead(this);
@@ -266,8 +249,6 @@ void CGUnit_C::OnDeathAnimate() {
     }
 }
 
-// VERIFY: 4078ec8f manual
-// OFFSET: 0x00755380
 void CGUnit_C::ShowBloodSpurt(const WOWGUID& attacker, int32_t large) {
     UnitBloodRec* blood = this->GetBloodRecord();
 
@@ -306,8 +287,6 @@ void CGUnit_C::ShowBloodSpurt(const WOWGUID& attacker, int32_t large) {
     effect->Release();
 }
 
-// VERIFY: 5b00631f auto
-// OFFSET: 0x007555E0
 void CGUnit_C::ShakeCameraOnHit() {
     if (this->m_unit->unitFieldPetnumber) {
         return;
@@ -321,8 +300,6 @@ void CGUnit_C::ShakeCameraOnHit() {
     }
 }
 
-// VERIFY: 4da467b9 manual
-// OFFSET: 0x00755630
 void ATTACKROUNDINFO::Unpack(CDataStore& msg) {
     msg.Get(this->hitInfo);
     msg >> *reinterpret_cast<SmartGUID*>(&this->attacker);
@@ -408,8 +385,6 @@ void ATTACKROUNDINFO::Unpack(CDataStore& msg) {
     }
 }
 
-// VERIFY: 49638f19 manual
-// OFFSET: 0x00755850
 void CGUnit_C::PlayCombatSpellMissEffects(uint32_t reason, const WOWGUID& source) {
     if ((this->m_unit->unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_FEIGN_DEATH) || this->GetClientStandState() == UNIT_DEAD) {
         return;
@@ -456,8 +431,6 @@ void CGUnit_C::PlayCombatSpellMissEffects(uint32_t reason, const WOWGUID& source
     }
 }
 
-// VERIFY: 8b89f8b0 manual
-// OFFSET: 0x00755A60
 void CGUnit_C::PlayVictimWorldFeedback(const ATTACKROUNDINFO& info) {
     WOWGUID activePlayer = ClntObjMgrGetActivePlayer();
 
@@ -575,8 +548,6 @@ void CGUnit_C::PlayVictimWorldFeedback(const ATTACKROUNDINFO& info) {
     CGGameUI::ShowCombatFeedbackAttackRoundInfo(&info);
 }
 
-// VERIFY: 6ec92b3f manual
-// OFFSET: 0x00756180
 void CGUnit_C::ClearAttackRound() {
     if (!this->m_lastAttackRound.attacker.m_guid || !this->m_lastAttackRound.victim.m_guid) {
         return;
@@ -591,8 +562,6 @@ void CGUnit_C::ClearAttackRound() {
     memset(&this->m_lastAttackRound, 0, sizeof(ATTACKROUNDINFO));
 }
 
-// VERIFY: 7ce6616c manual
-// OFFSET: 0x00756240
 void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time) {
     CGUnit_C* attacker = nullptr;
     CGUnit_C* target = nullptr;
@@ -754,8 +723,6 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
     }
 }
 
-// VERIFY: a8a61e30 manual
-// OFFSET: 0x00756770
 void CGUnit_C::OnAttackStop(uint64_t previousTarget, int32_t nowDead) {
     this->m_combat.m_attacking = WOWGUID{ 0 };
     this->m_combat.m_attackSent = 0;
@@ -776,8 +743,6 @@ void CGUnit_C::OnAttackStop(uint64_t previousTarget, int32_t nowDead) {
     }
 }
 
-// VERIFY: 161e4292 manual
-// OFFSET: 0x00756800
 int32_t Packet_Group_29(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     STORM_ASSERT(msg);
 

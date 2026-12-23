@@ -7,8 +7,8 @@
 
 class VisibleItem_C {
     public:
-    /* 0000 */ int32_t m_itemId;
-    /* 0004 */ uint16_t m_enchantment [2];
+    int32_t m_itemId;
+    uint16_t m_enchantment [2];
 
     uint32_t GetClassID();
     uint32_t GetSubtypeID();

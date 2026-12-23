@@ -7,8 +7,6 @@ SpellCastTimesRec::SpellCastTimesRec() {
 SpellCastTimesRec::~SpellCastTimesRec() {
 }
 
-// VERIFY: 6a927c5b auto
-// OFFSET: 0x008B72A0
 const char* SpellCastTimesRec::GetFilename() {
     return "DBFilesClient\\SpellCastTimes.dbc";
 }

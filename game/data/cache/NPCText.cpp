@@ -2,8 +2,6 @@
 #include "engine/base/CDataStore.h"
 #include "engine/storm/storm.h"
 
-// VERIFY: e8ce9f4d manual
-// OFFSET: 0x00668070
 NPCText::~NPCText() {
     for (int32_t i = 0; i < NUM_NPC_TEXT_ENTRIES; i++) {
         if (this->m_text[i][0]) {
@@ -16,8 +14,6 @@ NPCText::~NPCText() {
     }
 }
 
-// VERIFY: 4f03db70 manual
-// OFFSET: 0x0098E1F0
 void NPCText::Pack(CDataStore* msg) {
     for (uint32_t i = 0; i < NUM_NPC_TEXT_ENTRIES; i++) {
         msg->Put(this->m_probability[i]);
@@ -43,8 +39,6 @@ void NPCText::Pack(CDataStore* msg) {
     }
 }
 
-// VERIFY: 85422c48 manual
-// OFFSET: 0x0098E2C0
 void NPCText::Unpack(CDataStore* msg) {
     char buffer[3000];
 

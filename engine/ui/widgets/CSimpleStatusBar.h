@@ -65,17 +65,17 @@ class CSimpleStatusBar : public CSimpleFrame {
     static const char* s_objectTypeName;
     void RunOnMinMaxChangedScript();
 
-    /* 029C */ uint32_t m_changed : 1;
-    /* 029C */ uint32_t m_rangeSet : 1;
-    /* 029C */ uint32_t m_valueSet : 1;
-    /* 029C */ uint32_t m_rotatesTexture : 1;
-    /* 02A0 */ float m_minValue;
-    /* 02A4 */ float m_maxValue;
-    /* 02A8 */ float m_value;
-    /* 02AC */ CSimpleTexture* m_barTexture;
-    /* 02B0 */ ORIENTATION m_orientation;
-    /* 02B4 */ FrameScript_Object::ScriptIx m_onValueChanged;
-    /* 02BC */ FrameScript_Object::ScriptIx m_onMinMaxChanged;
+    uint32_t m_changed : 1;
+    uint32_t m_rangeSet : 1;
+    uint32_t m_valueSet : 1;
+    uint32_t m_rotatesTexture : 1;
+    float m_minValue;
+    float m_maxValue;
+    float m_value;
+    CSimpleTexture* m_barTexture;
+    ORIENTATION m_orientation;
+    FrameScript_Object::ScriptIx m_onValueChanged;
+    FrameScript_Object::ScriptIx m_onMinMaxChanged;
 
     public:
     static void RegisterScriptMethods(lua_State* L);

@@ -7,8 +7,6 @@ GroundEffectDoodadRec::GroundEffectDoodadRec() {
 GroundEffectDoodadRec::~GroundEffectDoodadRec() {
 }
 
-// VERIFY: 8ed0d168 auto
-// OFFSET: 0x008AFEB0
 const char* GroundEffectDoodadRec::GetFilename() {
     return "DBFilesClient\\GroundEffectDoodad.dbc";
 }

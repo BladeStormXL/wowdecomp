@@ -11,9 +11,9 @@ class TumorManager;
 namespace Service {
 class Interface : public EventSubscriber {
     public:
-    /* 0008 */ TumorManager* m_manager;
-    /* 000C */ EventRouter* m_eventAdapter;
-    /* 0010 */ uint32_t m_tendrilId;
+    TumorManager* m_manager;
+    EventRouter* m_eventAdapter;
+    uint32_t m_tendrilId;
 
     void RecvEvent(const Event::Header& header, const BSN::EncodedObject* data) override;
     ~Interface() override;
@@ -27,7 +27,7 @@ class Interface : public EventSubscriber {
 
 class Tendril : public Service::Interface, public SystemClient {
     public:
-    /* 0018 */ Tumor::Adapter* m_adapter;
+    Tumor::Adapter* m_adapter;
 
     ~Tendril() override;
     virtual void DoSubscriptions();

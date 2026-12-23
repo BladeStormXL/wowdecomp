@@ -8,8 +8,8 @@
 
 class CGxVertexPT {
     public:
-    /* 0000 */ C3Vector p;
-    /* 000C */ C2Vector tc;
+    C3Vector p;
+    C2Vector tc;
 };
 
 #endif

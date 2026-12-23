@@ -13,26 +13,18 @@
 #include "game/sound/SoundInterface2Internal.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x00AC390C
 static uint32_t s_nextAdvancedId = 1;
 
-// STATIC: 0x00AC3924
 static TSList<SuppressorSound, TSGetLink<SuppressorSound> > s_suppressorSounds;
 
-// STATIC: 0x00B4AD24
 static HASHKEY_NONE s_vsoundKey;
 
-// STATIC: 0x00B4AD28
 static int32_t s_dayTime;
 
-// STATIC: 0x00B4AD2C
 static TSHashTable<VSOUND_LOOKUP, HASHKEY_NONE>* s_vsoundLookup;
 
-// STATIC: 0x00B4AD38
 static int32_t s_lastDayTime;
 
-// VERIFY: 3271634f auto
-// OFFSET: 0x004C9CD0
 void SI2::DestroyVSoundLookup() {
     if (s_vsoundLookup) {
         delete s_vsoundLookup;
@@ -40,8 +32,6 @@ void SI2::DestroyVSoundLookup() {
     }
 }
 
-// VERIFY: 80cb0ed8 auto
-// OFFSET: 0x004C9CF0
 static BOOL IsInTimeWindow(SI2AdvancedSound* sound) {
     int32_t offset = sound->m_randomOffset;
     int32_t now = s_dayTime;
@@ -53,8 +43,6 @@ static BOOL IsInTimeWindow(SI2AdvancedSound* sound) {
     return (sound->m_timeA + offset <= now && sound->m_timeD + offset >= now) || (!sound->m_timeA && !sound->m_timeB && !sound->m_timeC && !sound->m_timeD);
 }
 
-// VERIFY: 42218333 auto
-// OFFSET: 0x004C9D50
 static void StopAdvancedSoundObject(SI2AdvancedSound* sound, BOOL immediate) {
     if (!sound) {
         return;
@@ -67,8 +55,6 @@ static void StopAdvancedSoundObject(SI2AdvancedSound* sound, BOOL immediate) {
     }
 }
 
-// VERIFY: b3211280 manual
-// OFFSET: 0x004C9D90
 static int32_t RandomBetween(int32_t min, int32_t max) {
     if (max > min) {
         return min + static_cast<int32_t>(CRandom::dice_(max - min, g_rndSeed));
@@ -77,8 +63,6 @@ static int32_t RandomBetween(int32_t min, int32_t max) {
     return max;
 }
 
-// VERIFY: 3233d57a auto
-// OFFSET: 0x004C9DC0
 SI2_RESULT SI2AdvancedSound::Play() {
     SE2SoundKitProperties properties;
 
@@ -124,8 +108,6 @@ SI2_RESULT SI2AdvancedSound::Play() {
     return SI2::PlaySoundKit(this->m_soundKitId, &this->m_position, this->m_pSoundHandle, &properties, this->m_id, &this->m_soundId, 1, 1);
 }
 
-// VERIFY: 762dbd2f manual
-// OFFSET: 0x004C9FE0
 static float GetDuckVolume(SI2_DUCK_CATEGORY group, SI2AdvancedSound* exclude) {
     float volume = 1.0f;
 
@@ -140,8 +122,6 @@ static float GetDuckVolume(SI2_DUCK_CATEGORY group, SI2AdvancedSound* exclude) {
     return volume;
 }
 
-// VERIFY: 4f46a9dd auto
-// OFFSET: 0x004CA040
 SI2AdvancedSound::SI2AdvancedSound() {
     this->m_position.x = 0.0f;
     this->m_position.y = 0.0f;
@@ -156,8 +136,6 @@ SI2AdvancedSound::SI2AdvancedSound() {
     this->m_outerRadius2d = 0.0f;
 }
 
-// VERIFY: d2749ee6 manual
-// OFFSET: 0x004CA080
 SI2AdvancedSound::~SI2AdvancedSound() {
     this->m_inRange = 0;
 
@@ -183,8 +161,6 @@ SI2AdvancedSound::~SI2AdvancedSound() {
     }
 }
 
-// VERIFY: 1ee25e28 auto
-// OFFSET: 0x004CA130
 BOOL SI2::IsAdvancedSoundNear(int32_t soundKitId, const C3Vector* position) {
     if (!s_vsoundLookup) {
         return 1;
@@ -211,8 +187,6 @@ BOOL SI2::IsAdvancedSoundNear(int32_t soundKitId, const C3Vector* position) {
     return 0;
 }
 
-// VERIFY: 5e6aafa6 manual
-// OFFSET: 0x004CA1E0
 void SI2AdvancedSound::AddSuppressor() {
     if ((this->m_duck[SI2_DUCK_SFX] >= 0.0f && this->m_duck[SI2_DUCK_SFX] < 1.0f) || (this->m_duck[SI2_DUCK_MUSIC] >= 0.0f && this->m_duck[SI2_DUCK_MUSIC] < 1.0f) || (this->m_duck[SI2_DUCK_AMBIENCE] >= 0.0f && this->m_duck[SI2_DUCK_AMBIENCE] < 1.0f)) {
         for (SuppressorSound* node = s_suppressorSounds.Head(); node; node = s_suppressorSounds.Next(node)) {
@@ -228,14 +202,10 @@ void SI2AdvancedSound::AddSuppressor() {
     }
 }
 
-// VERIFY: e5be26cc auto
-// OFFSET: 0x004CA4E0
 void SI2::ClearSuppressors() {
     s_suppressorSounds.Clear();
 }
 
-// VERIFY: bdd84a6b manual
-// OFFSET: 0x004CA4F0
 void SI2::UpdateDucking(int32_t elapsed) {
     C3Vector listener;
     listener.x = 0.0f;
@@ -308,8 +278,6 @@ void SI2::UpdateDucking(int32_t elapsed) {
     }
 }
 
-// VERIFY: 2e8555db manual
-// OFFSET: 0x004CA7B0
 int32_t SI2::UpdateAdvancedSounds(const void* data, void* param) {
     PROFILE_ZONE_N("Sound advanced kits");
     int32_t now = static_cast<int32_t>(g_clientGameTime.GameTimeGetDayProgression() * 86400000.0f);
@@ -397,7 +365,7 @@ int32_t SI2::UpdateAdvancedSounds(const void* data, void* param) {
                         level = 0.0f;
                     }
 
-                    STORM_ASSERT(level >= 0.0f && level <= 1.0f); // 12213: "f3DPan >= 0.0f && f3DPan <= 1.0f"
+                    STORM_ASSERT(level >= 0.0f && level <= 1.0f);
                     pan = level;
 
                     if (!(node->m_sound->m_innerRadiusOfInfluence * node->m_sound->m_innerRadiusOfInfluence < distanceSq)) {
@@ -423,7 +391,7 @@ int32_t SI2::UpdateAdvancedSounds(const void* data, void* param) {
                 }
 
                 if (time < offset + sound->m_timeB) {
-                    STORM_ASSERT((sound->m_timeB - sound->m_timeA) > 0); // 12213: "( pVSound->m_nTimeB - pVSound->m_nTimeA ) > 0"
+                    STORM_ASSERT((sound->m_timeB - sound->m_timeA) > 0);
                     sound->m_volume = static_cast<float>(time - sound->m_timeA) / (sound->m_timeB - sound->m_timeA);
 
                     if (sound->m_volume > 1.0f) {
@@ -436,7 +404,7 @@ int32_t SI2::UpdateAdvancedSounds(const void* data, void* param) {
                 } else if (time < offset + sound->m_timeC) {
                     sound->m_volume = 1.0f;
                 } else {
-                    STORM_ASSERT((sound->m_timeD - sound->m_timeC) >= 0); // 12213: "( pVSound->m_nTimeD - pVSound->m_nTimeC ) >= 0"
+                    STORM_ASSERT((sound->m_timeD - sound->m_timeC) >= 0);
                     sound->m_volume = 1.0f - static_cast<float>(time - sound->m_timeC) / (sound->m_timeD - sound->m_timeC);
 
                     if (sound->m_volume > 1.0f) {
@@ -483,16 +451,12 @@ int32_t SI2::UpdateAdvancedSounds(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: 3a7d0c7f manual
-// OFFSET: 0x004CB160
 void SI2::CreateVSoundLookup() {
     if (!s_vsoundLookup) {
         s_vsoundLookup = new (SMemAlloc(sizeof(TSHashTable<VSOUND_LOOKUP, HASHKEY_NONE>), __FILE__, __LINE__, 0)) TSHashTable<VSOUND_LOOKUP, HASHKEY_NONE>();
     }
 }
 
-// VERIFY: 00aa6854 auto
-// OFFSET: 0x004CB1A0
 void SI2::MarkAdvancedSoundStopped(uint32_t id) {
     SE2::LockSoundList();
 
@@ -505,8 +469,6 @@ void SI2::MarkAdvancedSoundStopped(uint32_t id) {
     SE2::UnlockSoundList();
 }
 
-// VERIFY: 4e03a953 auto
-// OFFSET: 0x004CB1D0
 void SI2::StopAdvancedSound(uint32_t id) {
     if (!id || !s_vsoundLookup) {
         return;
@@ -524,8 +486,6 @@ void SI2::StopAdvancedSound(uint32_t id) {
     SE2::UnlockSoundList();
 }
 
-// VERIFY: 9c993a65 auto
-// OFFSET: 0x004CB220
 float SI2::GetSoundVolume(SESoundUserData* userData) {
     if (!userData) {
         return 1.0f;
@@ -570,8 +530,6 @@ float SI2::GetSoundVolume(SESoundUserData* userData) {
     return volume;
 }
 
-// VERIFY: c3f6bde5 manual
-// OFFSET: 0x004CB2D0
 void SI2::SetAdvancedSoundPosition(uint32_t id, const C3Vector* position) {
     SE2::LockSoundList();
 
@@ -584,8 +542,6 @@ void SI2::SetAdvancedSoundPosition(uint32_t id, const C3Vector* position) {
     SE2::UnlockSoundList();
 }
 
-// VERIFY: 05979585 auto
-// OFFSET: 0x004CB3B0
 void SI2::ClearSuppressorSounds() {
     s_suppressorSounds.Clear();
 
@@ -609,8 +565,6 @@ void SI2::ClearSuppressorSounds() {
     SE2::UnlockSoundList();
 }
 
-// VERIFY: 524c166b auto
-// OFFSET: 0x004CB440
 void SI2AdvancedSound::Stop(int32_t remove, float fadeOutTime) {
     if (remove) {
         SI2::StopAdvancedSound(this->m_id);
@@ -628,8 +582,6 @@ void SI2AdvancedSound::Stop(int32_t remove, float fadeOutTime) {
     }
 }
 
-// VERIFY: 8741a1fc auto
-// OFFSET: 0x004CB4E0
 void SI2::StopAdvancedSound(uint32_t id, int32_t remove, float fadeOutTime) {
     SE2::LockSoundList();
 
@@ -642,8 +594,6 @@ void SI2::StopAdvancedSound(uint32_t id, int32_t remove, float fadeOutTime) {
     SE2::UnlockSoundList();
 }
 
-// VERIFY: 87c34bf4 manual
-// OFFSET: 0x004CB580
 SI2_RESULT SI2::AddAdvancedSound(SoundEntriesAdvancedRec* rec, int32_t soundKitId, const C3Vector* position, const C3Vector* orientation, SI2SoundHandle* object, int32_t quickFade, int32_t unknown7, int32_t checkDistance, BOOL forceLoop) {
     if (!rec) {
         return SI2_ERR_NO_ADVANCED_RECORD;
@@ -679,7 +629,7 @@ SI2_RESULT SI2::AddAdvancedSound(SoundEntriesAdvancedRec* rec, int32_t soundKitI
     } else {
         sound->m_externalObject = 0;
         sound->m_pSoundHandle = new (SMemAlloc(sizeof(SI2SoundHandle), __FILE__, __LINE__, 0)) SI2SoundHandle();
-        STORM_ASSERT(sound->m_pSoundHandle); // 12213: "pNewVSound->m_pSoundHandle"
+        STORM_ASSERT(sound->m_pSoundHandle);
 
         if (!sound->m_pSoundHandle) {
             sound->~SI2AdvancedSound();
@@ -771,7 +721,6 @@ SI2_RESULT SI2::AddAdvancedSound(SoundEntriesAdvancedRec* rec, int32_t soundKitI
     return SI2_OK;
 }
 
-// INLINED
 SuppressorSound::SuppressorSound() {
     this->m_volume[SI2_DUCK_SFX] = 1.0f;
     this->m_volume[SI2_DUCK_MUSIC] = 1.0f;
@@ -781,7 +730,6 @@ SuppressorSound::SuppressorSound() {
     this->m_fadeTime = 1000;
 }
 
-// INLINED
 VSOUND_LOOKUP::~VSOUND_LOOKUP() {
     if (this->m_sound) {
         delete this->m_sound;

@@ -8,12 +8,12 @@ namespace Blizzard {
 namespace Debug {
 
 struct ErrorStackRecord {
-    /* 0000 */ ErrorStackRecord* m_prev;
-    /* 0004 */ int32_t m_level;
-    /* 0008 */ char* m_flattened;
-    /* 000C */ char* m_str;
-    /* 0010 */ int32_t m_code;
-    /* 0014 */ int32_t m_category;
+    ErrorStackRecord* m_prev;
+    int32_t m_level;
+    char* m_flattened;
+    char* m_str;
+    int32_t m_code;
+    int32_t m_category;
 
     bool FindCategory(int32_t category);
     bool FindCategoryCode(int32_t category, int32_t code);

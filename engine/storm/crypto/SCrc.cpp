@@ -2,7 +2,6 @@
 #include <cstdint>
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00ADE9A8
 static const uint32_t s_crcTable[256] = {
     0x00000000, 0x77073096, 0xEE0E612C, 0x990951BA, 0x076DC419, 0x706AF48F, 0xE963A535, 0x9E6495A3,
     0x0EDB8832, 0x79DCB8A4, 0xE0D5E91E, 0x97D2D988, 0x09B64C2B, 0x7EB17CBD, 0xE7B82D07, 0x90BF1D91,
@@ -38,8 +37,6 @@ static const uint32_t s_crcTable[256] = {
     0xB3667A2E, 0xC4614AB8, 0x5D681B02, 0x2A6F2B94, 0xB40BBE37, 0xC30C8EA1, 0x5A05DF1B, 0x2D02EF8D,
 };
 
-// VERIFY: d50433f4 manual
-// OFFSET: 0x00779BA0
 uint32_t SCrcBuffer(const void* buffer, uint32_t length, uint32_t* crc, uint32_t flags) {
     uint32_t result = 0;
 
@@ -71,8 +68,6 @@ uint32_t SCrcBuffer(const void* buffer, uint32_t length, uint32_t* crc, uint32_t
     return result;
 }
 
-// VERIFY: 49bd5746 auto
-// OFFSET: 0x00779C10
 uint32_t STORMAPI SCrcCompute(const void* buffer, uint32_t length, uint32_t* crc, uint32_t flags) {
     return SCrcBuffer(buffer, length, crc, flags);
 }

@@ -8,14 +8,10 @@ SpellRangeRec::SpellRangeRec() {
 SpellRangeRec::~SpellRangeRec() {
 }
 
-// VERIFY: 01d51ea2 auto
-// OFFSET: 0x008B8600
 const char* SpellRangeRec::GetFilename() {
     return "DBFilesClient\\SpellRange.dbc";
 }
 
-// VERIFY: 11964489 auto
-// OFFSET: 0x008B8610
 bool SpellRangeRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempdisplayName_langIndices[16];
     uint32_t tempdisplayName_flag;

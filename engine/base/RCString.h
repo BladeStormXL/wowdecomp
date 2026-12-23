@@ -7,7 +7,7 @@
 
 class RCString : public TRefCnt {
     public:
-    /* 0008 */ const char* m_str;
+    const char* m_str;
 
     RCString();
     virtual ~RCString();
@@ -17,8 +17,8 @@ class RCString : public TRefCnt {
 
 class CStringMemory : public TSGrowableArray<void*> {
     public:
-    /* 0010 */ char* m_cursor;
-    /* 0014 */ char* m_blockEnd;
+    char* m_cursor;
+    char* m_blockEnd;
 
     CStringMemory();
     ~CStringMemory();
@@ -29,8 +29,8 @@ class CStringMemory : public TSGrowableArray<void*> {
 class CStringManager {
     friend class RCString; // (inferred) uses Get
     public:
-    /* 0000 */ char* m_buckets[521];
-    /* 0824 */ CStringMemory m_memory;
+    char* m_buckets[521];
+    CStringMemory m_memory;
 
     static void DestroyManager();
 

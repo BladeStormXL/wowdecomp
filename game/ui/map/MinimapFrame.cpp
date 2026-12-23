@@ -77,88 +77,60 @@
 
 static const float ICON_SIZE = 0.0125f;
 
-// STATIC: 0x00ACEBAC
 int32_t CGMinimapFrame::s_scaleChanged = 1;
 
-// STATIC: 0x00ACEBB0
 const char* CGMinimapFrame::s_objectTypeName = "Minimap";
 
-// STATIC: 0x00ACEBB4
 int32_t CGMinimapFrame::s_metatable = LUA_NOREF;
 
-// STATIC: 0x00BEBA44
 float CGMinimapFrame::s_blipSize4;
 
-// STATIC: 0x00BEBA48
 float CGMinimapFrame::s_blipHalfSize3;
 
-// STATIC: 0x00BEBA4C
 float CGMinimapFrame::s_blipSize3;
 
-// STATIC: 0x00BEBA50
 float CGMinimapFrame::s_blipHalfSize2;
 
-// STATIC: 0x00BEBA54
 float CGMinimapFrame::s_blipSize2;
 
-// STATIC: 0x00BEBA58
 float CGMinimapFrame::s_blipHalfSize1;
 
-// STATIC: 0x00BEBA5C
 float CGMinimapFrame::s_blipSize1;
 
-// STATIC: 0x00BEBA60
 int32_t CGMinimapFrame::s_objectType;
 
-// STATIC: 0x00BEBA6C
 int32_t CGMinimapFrame::s_rotateMinimap;
 
-// STATIC: 0x00BEBA70
 float CGMinimapFrame::s_facing;
 
-// STATIC: 0x00BEBA8C
 C2Vector CGMinimapFrame::s_pingPosition;
 
-// STATIC: 0x00BEBA88
 CGMinimapFrame* CGMinimapFrame::s_minimapFrame;
 
-// STATIC: 0x00BEBA9C
 CDataAllocator CGMinimapFrame::s_simpleMinimapHeap(sizeof(CGMinimapFrame), 1);
 
-// STATIC: 0x00BF7FC8
 C3Vector CGMinimapFrame::s_blipQuads[3][4];
 
-// STATIC: 0x00BEBA64
 const TrackingTypeInfo* CGMinimapFrame::s_trackingInfo;
 
-// STATIC: 0x00BEBA68
 int32_t CGMinimapFrame::s_trackingSpell;
 
-// STATIC: 0x00BEBA04
 static HTEXTURE s_vehicleBlipTextures[7];
 
-// STATIC: 0x00BEBA20
 static HTEXTURE s_arrowPartyTexture;
 
-// STATIC: 0x00BEBA24
 HTEXTURE s_arrowStaticTexture;
 
-// STATIC: 0x00BEBA28
 HTEXTURE s_arrowCorpseTexture;
 
-// STATIC: 0x00BEBA2C
 HTEXTURE s_arrowPOITexture;
 
-// STATIC: 0x00BEBA30
 HTEXTURE s_minimapMaskTexture;
 
-// STATIC: 0x00BEBA34
 HTEXTURE s_classBlipTexture;
 
-// STATIC: 0x00BEBA38
 HTEXTURE s_objectBlipTexture;
 
-// STATIC: 0x00BEBA3C
 HTEXTURE s_iconTexture;
 
 // Icon cells in the minimap object icon atlas, a square grid (inferred name).
@@ -167,16 +139,12 @@ static const uint32_t NUM_MINIMAP_ICONS = 196;
 // Cells in the class blip atlas, two rows of eight (inferred name).
 static const uint32_t NUM_CLASS_BLIPS = 16;
 
-// STATIC: 0x00BF6148
 static C2Vector s_iconTexCoords[NUM_MINIMAP_ICONS][4];
 
-// STATIC: 0x00BF79C8
 static C2Vector s_classBlipTexCoords[NUM_CLASS_BLIPS][4];
 
-// STATIC: 0x00BF7BC8
 static C2Vector s_blipTexCoords[32][4];
 
-// STATIC: 0x00BEBA40
 static int32_t s_inWorld;
 
 enum MINIMAP_OBJECT_TYPES : uint32_t {
@@ -207,22 +175,16 @@ enum MINIMAP_OBJECT_TYPES : uint32_t {
     MINIMAP_NUM_TYPES = 23,
 };
 
-// STATIC: 0x00BEB9A8
 static uint32_t s_hoverObjects[MINIMAP_NUM_TYPES];
 
-// STATIC: 0x00BEBA74
 static uint32_t s_hoverPOIs;
 
-// STATIC: 0x00BEBA78
 static uint32_t s_hoverPOIDirections;
 
-// STATIC: 0x00BEBA7C
 static uint32_t s_hoverParty;
 
-// STATIC: 0x00BEBA80
 static uint64_t s_hoverRaid;
 
-// STATIC: 0x00A11C50
 const TrackingTypeInfo CGMinimapFrame::s_trackingTypes[15] = {
     { TRACKING_TYPE::TRACKING_TYPE_NPC_FLAGS, UNIT_NPC_FLAGS::UNIT_NPC_FLAG_REPAIR, "MINIMAP_TRACKING_REPAIR", "Repair", 0x0 },
     { TRACKING_TYPE::TRACKING_TYPE_NPC_FLAGS, UNIT_NPC_FLAGS::UNIT_NPC_FLAG_VENDOR_FOOD, "MINIMAP_TRACKING_VENDOR_FOOD", "Food", 0x0 },
@@ -241,7 +203,6 @@ const TrackingTypeInfo CGMinimapFrame::s_trackingTypes[15] = {
     { TRACKING_TYPE::TRACKING_TYPE_TRIVIAL_QUESTS, 0x0, "MINIMAP_TRACKING_TRIVIAL_QUESTS", "TrivialQuests", 0x0 },
 };
 
-// STATIC: 0x00BEBAB0
 static MINIMAPQUAD s_quads[4] = {
     { { 0.0f, 0.0f, 0.5f, 0.5f }, C2Vector(0.0f, 0.0f) },
     { { 0.5f, 0.0f, 1.0f, 0.5f }, C2Vector(1.0f, 0.0f) },
@@ -249,71 +210,50 @@ static MINIMAPQUAD s_quads[4] = {
     { { 0.0f, 0.5f, 0.5f, 1.0f }, C2Vector(0.0f, 1.0f) },
 };
 
-// STATIC: 0x00BEBB10
 static MINIMAPTILE s_tiles[MAX_MINIMAP_TILES];
 
-// STATIC: 0x00BF5F10
 static MINIMAPINDOOR s_indoor;
 
-// STATIC: 0x00BF5FB8
 static TSGrowableArray<POIINFO> s_poiInfo;
 
-// STATIC: 0x00BF8058
 static TSGrowableArray<C3Vector> s_blipVertices;
 
-// STATIC: 0x00BF8068
 static TSGrowableArray<C2Vector> s_blipTexCoords2;
 
-// STATIC: 0x00BF8078
 static TSGrowableArray<uint16_t> s_blipIndices;
 
-// STATIC: 0x00BF8098
 static TSGrowableArray<OBJINFO> s_objInfo[MINIMAP_NUM_TYPES];
 
-// STATIC: 0x00BF5FC8
 static C2Vector s_poiArrowPositions[3];
 
-// STATIC: 0x00BF5FE0
 static C2Vector s_partyArrowPositions[5];
 
-// STATIC: 0x00BF6008
 static C2Vector s_raidArrowPositions[CGRaidInfo::MAX_RAID_MEMBERS];
 
-// STATIC: 0x00BF8088
 static TSGrowableArray<POIDIRECTIONDATA> s_poiDirections;
 
-// STATIC: 0x00A11F7C
 static uint16_t s_arrowIndices[4] = { 0, 2, 1, 3 };
 
-// STATIC: 0x00ACEC64
 static float s_arrowRotation = 2.3561945f;
 
-// STATIC: 0x00BF8208
 static MEMBERINFO s_partyMembers[5];
 
-// STATIC: 0x00BF8398
 static MEMBERINFO s_raidMembers[CGRaidInfo::MAX_RAID_MEMBERS];
 
-// STATIC: 0x00ACECE4
 static uint16_t s_quadIndices[4] = { 0, 1, 2, 3 };
 
-// STATIC: 0x00ACECEC
 static uint16_t s_insideQuadIndices[4] = { 0, 1, 3, 2 };
 
-// STATIC: 0x00ACECF4
 static uint16_t s_insideIndices[4] = { 0, 1, 3, 2 };
 
-// STATIC: 0x00ACECFC
 static float s_indoorTexScale = 0.33333334f;
 
-// INLINED
 void CGMinimapFrame::operator delete(void* ptr) {
     if (ptr) {
         CGMinimapFrame::s_simpleMinimapHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// INLINED
 int32_t CGMinimapFrame::GetObjectType() {
     if (!CGMinimapFrame::s_objectType) {
         CGMinimapFrame::s_objectType = ++FrameScript_Object::s_objectTypes;
@@ -322,21 +262,16 @@ int32_t CGMinimapFrame::GetObjectType() {
     return CGMinimapFrame::s_objectType;
 }
 
-// INLINED
 inline void* CGMinimapFrame::Alloc(size_t bytes) {
     STORM_ASSERT(bytes <= s_simpleMinimapHeap.BytesPerData());
     return s_simpleMinimapHeap.GetData(0, typeid(CGMinimapFrame).name(), SLOG_OBJECT);
 }
 
-// VERIFY: 185b6554 auto
-// OFFSET: 0x00514230
 CSimpleFrame* CGMinimapFrame::Create(CSimpleFrame* parent) {
     void* data = CGMinimapFrame::Alloc(sizeof(CGMinimapFrame));
     return data ? new (data) CGMinimapFrame(parent) : nullptr;
 }
 
-// VERIFY: 9c7a5302 auto
-// OFFSET: 0x0057BC90
 bool CGMinimapFrame::UpdateScale(bool force) {
     if (!CSimpleFrame::UpdateScale(force)) {
         return false;
@@ -346,8 +281,6 @@ bool CGMinimapFrame::UpdateScale(bool force) {
     return true;
 }
 
-// VERIFY: e963994e auto
-// OFFSET: 0x0057BCC0
 void CGMinimapFrame::UpdateRotation(float facing) {
     this->m_facing = facing;
     CGMinimapFrame::s_facing = facing;
@@ -361,20 +294,14 @@ void CGMinimapFrame::UpdateRotation(float facing) {
     }
 }
 
-// VERIFY: 2d4505b3 auto
-// OFFSET: 0x0057BE80
 const char* CGMinimapFrame::GetObjectTypeName() {
     return CGMinimapFrame::s_objectTypeName;
 }
 
-// VERIFY: 54d9ac95 auto
-// OFFSET: 0x0057BE90
 int32_t CGMinimapFrame::GetScriptMetaTable() {
     return CGMinimapFrame::s_metatable;
 }
 
-// VERIFY: b0c85a44 auto
-// OFFSET: 0x0057BEA0
 void CGMinimapFrame::PostLoadXML(XMLNode* node, CStatus* status) {
     CSimpleFrame::PostLoadXML(node, status);
 
@@ -392,20 +319,14 @@ void CGMinimapFrame::PostLoadXML(XMLNode* node, CStatus* status) {
     this->m_compassTexture = compass ? static_cast<CScriptRegion*>(compass) : nullptr;
 }
 
-// VERIFY: c9d382fd auto
-// OFFSET: 0x0057C540
 bool CGMinimapFrame::IsA(int32_t type) {
     return type == CGMinimapFrame::s_objectType || type == CSimpleFrame::s_objectType || type == CScriptRegion::s_objectType || type == CScriptObject::s_objectType;
 }
 
-// VERIFY: af38ff6d auto
-// OFFSET: 0x0057C580
 bool CGMinimapFrame::IsA(const char* typeName) {
     return !SStrCmpI(typeName, CGMinimapFrame::s_objectTypeName, STORM_MAX_STR) || CSimpleFrame::IsA(typeName);
 }
 
-// VERIFY: 812aa182 manual
-// OFFSET: 0x0057C6A0
 void CGMinimapFrame::OnLayerUpdate(float elapsedSec) {
     CSimpleFrame::OnLayerUpdate(elapsedSec);
 
@@ -419,15 +340,11 @@ void CGMinimapFrame::OnLayerUpdate(float elapsedSec) {
     }
 }
 
-// VERIFY: 44ce878d auto
-// OFFSET: 0x0057D580
 void CGMinimapFrame::OnLayerCursorExit(int32_t motion, BOOL releaseMouse) {
     CGGameUI::m_gameTooltip->Hide();
     CSimpleFrame::OnLayerCursorExit(motion, releaseMouse);
 }
 
-// VERIFY: b41af30f auto
-// OFFSET: 0x0057DCA0
 CGMinimapFrame::CGMinimapFrame(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->m_facing = -10000.0f;
     this->m_lastUpdateTime = 0;
@@ -468,24 +385,18 @@ CGMinimapFrame::CGMinimapFrame(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->m_compassTexture = nullptr;
 }
 
-// VERIFY: eb33fe04 auto
-// OFFSET: [0x0057C250, 0x0057DFD0]
 CGMinimapFrame::~CGMinimapFrame() {
     if (CGMinimapFrame::s_minimapFrame == this) {
         CGMinimapFrame::s_minimapFrame = nullptr;
     }
 }
 
-// VERIFY: 6329f6cb auto
-// OFFSET: 0x005832A0
 void CGMinimapFrame::RenderCallback(void* param) {
     if (param) {
         static_cast<CGMinimapFrame*>(param)->Render();
     }
 }
 
-// VERIFY: a761a756 auto
-// OFFSET: 0x005832C0
 void CGMinimapFrame::OnFrameRender(CRenderBatch* batch, uint32_t layer) {
     CSimpleFrame::OnFrameRender(batch, layer);
 
@@ -494,8 +405,6 @@ void CGMinimapFrame::OnFrameRender(CRenderBatch* batch, uint32_t layer) {
     }
 }
 
-// VERIFY: 855d28c7 auto
-// OFFSET: 0x005831C0
 void CGMinimapFrame::EnterWorld() {
     s_inWorld = 1;
     MinimapInitialize(CGPlayer_C::GetNewContinentID());
@@ -517,8 +426,6 @@ void CGMinimapFrame::EnterWorld() {
     memset(s_hoverObjects, 0, sizeof(s_hoverObjects));
 }
 
-// VERIFY: 7d4e4155 manual
-// OFFSET: 0x005832F0
 void CGMinimapFrame::InitializeGame() {
     CStatus status;
 
@@ -613,8 +520,6 @@ void CGMinimapFrame::InitializeGame() {
     CGMinimapFrame::s_trackingInfo = nullptr;
 }
 
-// VERIFY: 78b3bb60 manual
-// OFFSET: 0x0057E980
 int32_t CGMinimapFrame::CountAvailableTrackingTypes() {
     int32_t count = 0;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -631,8 +536,6 @@ int32_t CGMinimapFrame::CountAvailableTrackingTypes() {
     return count;
 }
 
-// VERIFY: 9e30c5ed manual
-// OFFSET: 0x0057EB00
 const TrackingTypeInfo* CGMinimapFrame::GetTrackingTypeByIndex(int32_t index) {
     int32_t count = 0;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -655,8 +558,6 @@ const TrackingTypeInfo* CGMinimapFrame::GetTrackingTypeByIndex(int32_t index) {
     return nullptr;
 }
 
-// VERIFY: 23614ed9 manual
-// OFFSET: 0x0057EA30
 void CGMinimapFrame::SetTrackingSpell(int32_t spellId) {
     CGMinimapFrame::s_trackingSpell = spellId;
 
@@ -667,14 +568,10 @@ void CGMinimapFrame::SetTrackingSpell(int32_t spellId) {
     }
 }
 
-// VERIFY: 6111fd37 manual
-// OFFSET: 0x0057C260
 static uint32_t ColorToLuminance(CImVector color) {
     return (77 * color.r + 151 * color.g + 28 * color.b) >> 8;
 }
 
-// VERIFY: f5253e26 auto
-// OFFSET: 0x0057D5B0
 void CGMinimapFrame::SetCompassRotation(float rotation) {
     CSimpleTexture* compass = static_cast<CSimpleTexture*>(this->m_compassTexture);
 
@@ -683,17 +580,15 @@ void CGMinimapFrame::SetCompassRotation(float rotation) {
     }
 }
 
-// VERIFY: 7d85819d manual
-// OFFSET: 0x0057D5F0
 void MINIMAPTILE::BuildQuad(const CRect& rect, uint32_t index, const C2Vector* centerPoint, float radius, const CRect& maskBox, float layoutScale, float width) {
-    STORM_ASSERT((centerPoint->x + radius) <= 1.0f);  // 12213: "( centerPoint.x + radius ) <= 1.0f"
-    STORM_ASSERT((centerPoint->y + radius) <= 1.0f);  // 12213: "( centerPoint.y + radius ) <= 1.0f"
-    STORM_ASSERT(centerPoint->x >= radius);  // 12213: "centerPoint.x >= radius"
-    STORM_ASSERT(centerPoint->y >= radius);  // 12213: "centerPoint.y >= radius"
-    STORM_ASSERT(rect.minX >= maskBox.minX);  // 12213: "rect.minx >= maskBox.minx"
-    STORM_ASSERT(rect.maxX <= maskBox.maxX);  // 12213: "rect.maxx <= maskBox.maxx"
-    STORM_ASSERT(rect.minY >= maskBox.minY);  // 12213: "rect.miny >= maskBox.miny"
-    STORM_ASSERT(rect.maxY <= maskBox.maxY);  // 12213: "rect.maxy <= maskBox.maxy"
+    STORM_ASSERT((centerPoint->x + radius) <= 1.0f);
+    STORM_ASSERT((centerPoint->y + radius) <= 1.0f);
+    STORM_ASSERT(centerPoint->x >= radius);
+    STORM_ASSERT(centerPoint->y >= radius);
+    STORM_ASSERT(rect.minX >= maskBox.minX);
+    STORM_ASSERT(rect.maxX <= maskBox.maxX);
+    STORM_ASSERT(rect.minY >= maskBox.minY);
+    STORM_ASSERT(rect.maxY <= maskBox.maxY);
 
     float size = radius * 2.0f;
     float inv = 1.0f / size;
@@ -706,7 +601,7 @@ void MINIMAPTILE::BuildQuad(const CRect& rect, uint32_t index, const C2Vector* c
     this->m_maskCoords[3].x = (rect.maxX - maskBox.minX) * inv;
     this->m_maskCoords[3].y = (rect.minY - maskBox.minY) * inv;
 
-    STORM_ASSERT(index < ARRSIZE(s_quads)); // 12213: "quad < MAX_QUADDATA"
+    STORM_ASSERT(index < ARRSIZE(s_quads));
     const CRect& quad = s_quads[index].m_rect;
     this->m_texCoords[0].x = (rect.minX - quad.minY) * 2.0f;
     this->m_texCoords[0].y = (rect.maxY - quad.minX) * 2.0f;
@@ -737,8 +632,6 @@ void MINIMAPTILE::BuildQuad(const CRect& rect, uint32_t index, const C2Vector* c
     this->m_vertices[3].z = 0.0f;
 }
 
-// VERIFY: 92f7692a auto
-// OFFSET: 0x0057E540
 void MINIMAPTILE::Render(uint32_t index, const CImVector* color) {
     if (!(this->m_flags & MINIMAPTILE::FLAGS::QUAD_BUILT) || !this->m_texture) {
         return;
@@ -763,10 +656,8 @@ void MINIMAPTILE::Render(uint32_t index, const CImVector* color) {
     GxRsSet(GxRs_Texture1, 0);
 }
 
-// VERIFY: e8182a5d manual
-// OFFSET: 0x0057E630
 void MINIMAPTILE::UpdateQuad(uint32_t index, C2Vector center, float scale, float layoutScale, float width) {
-    STORM_ASSERT(index < ARRSIZE(s_quads)); // 12213: "quad < MAX_QUADDATA"
+    STORM_ASSERT(index < ARRSIZE(s_quads));
     this->m_flags &= ~MINIMAPTILE::FLAGS::QUAD_BUILT;
 
     if (index >= 4) {
@@ -813,16 +704,12 @@ void MINIMAPTILE::UpdateQuad(uint32_t index, C2Vector center, float scale, float
     }
 }
 
-// VERIFY: 2aace7b1 auto
-// OFFSET: 0x0057E780
 void CGMinimapFrame::UpdateQuads(const C2Vector& center, float scale) {
     for (uint32_t i = 0; i < MAX_MINIMAP_TILES; i++) {
         s_tiles[i].UpdateQuad(i, center, scale, this->m_layoutScale, this->GetWidth());
     }
 }
 
-// VERIFY: 49439d70 manual
-// OFFSET: 0x00581E80
 void CGMinimapFrame::Render() {
     if (!s_minimapMaskTexture || !(this->m_layoutFlags & CLayoutFrame::LayoutFlags::LAYOUT_RECT_VALID) || !s_inWorld) {
         return;
@@ -898,7 +785,7 @@ void CGMinimapFrame::Render() {
     int32_t updated = MinimapUpdate(worldObject, CGPlayer_C::GetNewContinentID(), &position, &center, &scale, s_tiles, &s_indoor, s_scaleChanged);
 
     if ((updated || s_scaleChanged) && !s_indoor.m_active) {
-        STORM_ASSERT(scale >= 0.0f);  // 12213: "radius >= 0.0f"
+        STORM_ASSERT(scale >= 0.0f);
         this->UpdateQuads(center, scale);
         s_scaleChanged = 0;
     }
@@ -1257,14 +1144,10 @@ void CGMinimapFrame::Render() {
     s_rotateMinimap = g_rotateMinimapCVar->m_intValue;
 }
 
-// VERIFY: cabffc62 auto
-// OFFSET: 0x0057BF30
 bool CGMinimapFrame::IsTrackingTrivialQuests() {
     return CGMinimapFrame::s_trackingInfo && CGMinimapFrame::s_trackingInfo->m_type == TRACKING_TYPE::TRACKING_TYPE_TRIVIAL_QUESTS;
 }
 
-// VERIFY: 6d24deb9 auto
-// OFFSET: 0x0057C660
 C2Vector CGMinimapFrame::WorldPosToMinimapFrameCoords(C3Vector center, float radius, float x, float y, float scale, float width) {
     float inv = 1.0f / radius;
     float half = scale * width * 0.5f;
@@ -1274,8 +1157,6 @@ C2Vector CGMinimapFrame::WorldPosToMinimapFrameCoords(C3Vector center, float rad
     return coords;
 }
 
-// VERIFY: 43050227 manual
-// OFFSET: 0x0057EB80
 void CGMinimapFrame::SetPingPosition(const WOWGUID& guid, const C2Vector& position) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1324,8 +1205,6 @@ void CGMinimapFrame::SetPingPosition(const WOWGUID& guid, const C2Vector& positi
     FrameScript_SignalEvent(SCRIPT_EVENT_MINIMAP_PING, "%s%f%f", unit, -(1.0 / (radius + radius) * offset.y), offset.x * (1.0 / (radius + radius)));
 }
 
-// VERIFY: 7e3ce000 manual
-// OFFSET: 0x0057F7F0
 int32_t CGMinimapFrame::ObjectEnumProc(WOWGUID guid, void* param) {
     MINIMAPENUMPARAM* info = static_cast<MINIMAPENUMPARAM*>(param);
     STORM_ASSERT(info);
@@ -1469,8 +1348,6 @@ int32_t CGMinimapFrame::ObjectEnumProc(WOWGUID guid, void* param) {
     return 1;
 }
 
-// VERIFY: ede40460 manual
-// OFFSET: 0x0057D860
 void CGMinimapFrame::RenderOverlay(const C44Matrix& rotation) {
     C2Vector texCoords[4];
     C3Vector vertices[4];
@@ -1552,8 +1429,6 @@ void CGMinimapFrame::RenderOverlay(const C44Matrix& rotation) {
     }
 }
 
-// VERIFY: 596d6a8a manual
-// OFFSET: 0x0057FBD0
 void CGMinimapFrame::LeaveWorld() {
     MinimapShutdown();
 
@@ -1582,8 +1457,6 @@ void CGMinimapFrame::LeaveWorld() {
     s_inWorld = 0;
 }
 
-// VERIFY: 5b02e890 manual
-// OFFSET: 0x0057FF70
 void CGMinimapFrame::RenderGroupBlips(const C44Matrix& rotation) {
     if (!s_classBlipTexture) {
         return;
@@ -1657,8 +1530,6 @@ void CGMinimapFrame::RenderGroupBlips(const C44Matrix& rotation) {
     s_blipIndices.SetCount(0);
 }
 
-// VERIFY: a2aea681 manual
-// OFFSET: 0x00580380
 void CGMinimapFrame::RenderObjectBlips(const C44Matrix& rotation, bool otherFloor) {
     if (!s_objectBlipTexture) {
         return;
@@ -1726,8 +1597,6 @@ void CGMinimapFrame::RenderObjectBlips(const C44Matrix& rotation, bool otherFloo
     s_blipIndices.m_count = 0;
 }
 
-// VERIFY: a016d4c5 manual
-// OFFSET: 0x00580720
 void CGMinimapFrame::RenderVehicleBlips(const C44Matrix& rotation) {
     for (uint32_t list = MINIMAP_VEHICLE_GROUND_UNOCCUPIED; list < MINIMAP_NUM_TYPES; list++) {
         HTEXTURE texture = s_vehicleBlipTextures[list - MINIMAP_VEHICLE_GROUND_UNOCCUPIED];
@@ -1809,8 +1678,6 @@ void CGMinimapFrame::RenderVehicleBlips(const C44Matrix& rotation) {
     }
 }
 
-// VERIFY: 6699a7c8 manual
-// OFFSET: 0x00580AE0
 void CGMinimapFrame::RenderPartyBlips(const C44Matrix& rotation) {
     static C3Vector s_normal(0.0f, 0.0f, 1.0f);
 
@@ -1895,8 +1762,6 @@ void CGMinimapFrame::RenderPartyBlips(const C44Matrix& rotation) {
     s_blipIndices.m_count = 0;
 }
 
-// VERIFY: d41dccb8 manual
-// OFFSET: 0x00580EC0
 void CGMinimapFrame::RenderRaidArrows(const C44Matrix& rotation) {
     if (!s_arrowPartyTexture) {
         return;
@@ -1980,8 +1845,6 @@ void CGMinimapFrame::RenderRaidArrows(const C44Matrix& rotation) {
     s_blipIndices.m_count = 0;
 }
 
-// VERIFY: b168ac00 manual
-// OFFSET: 0x0057BD10
 void CGMinimapFrame::RenderInsideSortQuads(MINIMAPTILE** head) {
     for (uint32_t i = 0; i < MAX_MINIMAP_TILES; i++) {
         MINIMAPTILE* tile = &s_tiles[i];
@@ -2005,8 +1868,6 @@ void CGMinimapFrame::RenderInsideSortQuads(MINIMAPTILE** head) {
     }
 }
 
-// VERIFY: 3e4f29c8 manual
-// OFFSET: 0x0057E7F0
 void CGMinimapFrame::RenderInsideQuad(MINIMAPTILE* tile, const CImVector* color) {
     C3Vector vertices[4];
     vertices[0] = C3Vector(tile->m_bounds.b.x, tile->m_bounds.b.y, 0.0f);
@@ -2035,8 +1896,6 @@ void CGMinimapFrame::RenderInsideQuad(MINIMAPTILE* tile, const CImVector* color)
     GxPrimUnlockVertexPtrs();
 }
 
-// VERIFY: 9d3272fd manual
-// OFFSET: 0x00581290
 void CGMinimapFrame::RenderInsideTexture(const CImVector* color) {
     C44Matrix savedProjection;
     savedProjection = g_theGxDevicePtr->m_projection;
@@ -2084,8 +1943,6 @@ void CGMinimapFrame::RenderInsideTexture(const CImVector* color) {
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: e449b7d7 manual
-// OFFSET: 0x00581CD0
 void CGMinimapFrame::MinimapTextureCallback(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t d, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
     if (command != GxTex_Latch) {
         return;
@@ -2117,8 +1974,6 @@ void CGMinimapFrame::MinimapTextureCallback(EGxTexCommand command, uint32_t widt
     GxXformSetViewport(minX, maxX, minY, maxY, minZ, maxZ);
 }
 
-// VERIFY: c51a3f7b manual
-// OFFSET: 0x00581740
 void CGMinimapFrame::RenderInside(float scale, const C2Vector* center, const CImVector* color) {
     g_theGxDevicePtr->RsSet(GxRs_VertexShader, static_cast<void*>(nullptr));
     g_theGxDevicePtr->RsSet(GxRs_PixelShader, static_cast<void*>(nullptr));
@@ -2168,8 +2023,6 @@ void CGMinimapFrame::RenderInside(float scale, const C2Vector* center, const CIm
     g_theGxDevicePtr->RsPop();
 }
 
-// VERIFY: 2325fb71 manual
-// OFFSET: 0x0057E020
 static int32_t UpdateObjectInteractIcon(WOWGUID guid, void* param) {
     CGObject_C* object = ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__);
 
@@ -2180,8 +2033,6 @@ static int32_t UpdateObjectInteractIcon(WOWGUID guid, void* param) {
     return 1;
 }
 
-// VERIFY: b1b39bd3 auto
-// OFFSET: 0x0057E070
 void CGMinimapFrame::LoadTrackingInfo(const TrackingTypeInfo* info) {
     bool wasQuestTracking = CGMinimapFrame::s_trackingInfo ? CGMinimapFrame::s_trackingInfo->m_type == TRACKING_TYPE::TRACKING_TYPE_TRIVIAL_QUESTS : false;
     CGMinimapFrame::s_trackingInfo = info;
@@ -2204,8 +2055,6 @@ void CGMinimapFrame::LoadTrackingInfo(const TrackingTypeInfo* info) {
     Script_SendUniqueSignal(SCRIPT_EVENT_MINIMAP_UPDATE_TRACKING);
 }
 
-// VERIFY: 0d1f704a manual
-// OFFSET: 0x0057C720
 int32_t CGMinimapFrame::OnLayerTrackUpdate(const CMouseEvent& evt) {
     if (!CSimpleFrame::OnLayerTrackUpdate(evt)) {
         bool anyObject = false;
@@ -2461,8 +2310,6 @@ int32_t CGMinimapFrame::OnLayerTrackUpdate(const CMouseEvent& evt) {
     return 1;
 }
 
-// VERIFY: ac080634 manual
-// OFFSET: 0x0057BD90
 void CGMinimapFrame::ShutdownGame() {
     if (s_minimapMaskTexture) {
         HandleClose(reinterpret_cast<HOBJECT>(s_minimapMaskTexture));
@@ -2530,29 +2377,21 @@ int32_t Script_SetZoom(lua_State* L);
 int32_t Script_PingLocation(lua_State* L);
 int32_t Script_GetPingPosition(lua_State* L);
 
-// VERIFY: 756048df auto
-// OFFSET: 0x0057C060
 void CGMinimapFrame::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CGMinimapFrame::s_metatable);
     CGMinimapFrame::s_metatable = LUA_NOREF;
 }
 
-// VERIFY: 6485707d auto
-// OFFSET: 0x0057E340
 void CGMinimapFrame::CreateScriptMetaTable() {
     CGMinimapFrame::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CGMinimapFrame::RegisterScriptMethods);
 }
 
-// VERIFY: 36da42d2 auto
-// OFFSET: 0x0057F170
 static int32_t Script_GetNumTrackingTypes(lua_State* L) {
     uint32_t spells = s_trackingSpells.Count();
     lua_pushnumber(L, spells + CGMinimapFrame::CountAvailableTrackingTypes());
     return 1;
 }
 
-// VERIFY: e7934d4c auto
-// OFFSET: 0x0057F4F0
 static int32_t Script_GetTrackingTexture(lua_State* L) {
     char texture[260];
 
@@ -2577,8 +2416,6 @@ static int32_t Script_GetTrackingTexture(lua_State* L) {
     return 1;
 }
 
-// VERIFY: daed492b auto
-// OFFSET: 0x0057E1C0
 static int32_t Script_SetPlayerTextureHeight(lua_State* L) {
     CGMinimapFrame* minimap = static_cast<CGMinimapFrame*>(FrameScript_GetObjectThis(L, CGMinimapFrame::GetObjectType()));
 
@@ -2598,8 +2435,6 @@ static int32_t Script_SetPlayerTextureHeight(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e965c33d auto
-// OFFSET: 0x0057E280
 static int32_t Script_SetPlayerTextureWidth(lua_State* L) {
     CGMinimapFrame* minimap = static_cast<CGMinimapFrame*>(FrameScript_GetObjectThis(L, CGMinimapFrame::GetObjectType()));
 
@@ -2619,8 +2454,6 @@ static int32_t Script_SetPlayerTextureWidth(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c8962cb4 manual
-// OFFSET: 0x0057F1B0
 static int32_t Script_GetTrackingInfo(lua_State* L) {
     int32_t index = static_cast<int32_t>(static_cast<int64_t>(lua_tonumber(L, 1))) - 1;
 
@@ -2673,22 +2506,16 @@ static int32_t Script_GetTrackingInfo(lua_State* L) {
     return 4;
 }
 
-// VERIFY: e417bf52 manual
-// OFFSET: 0x0057BF50
 static int32_t Script_GetZoomLevels(lua_State* L) {
     lua_pushnumber(L, static_cast<uint32_t>(MinimapGetZoomLevels()));
     return 1;
 }
 
-// VERIFY: de4c09b0 manual
-// OFFSET: 0x0057BF90
 static int32_t Script_GetZoom(lua_State* L) {
     lua_pushnumber(L, static_cast<uint32_t>(MinimapGetZoom()));
     return 1;
 }
 
-// VERIFY: e16a0b62 manual
-// OFFSET: 0x0057BFD0
 static int32_t Script_SetZoom(lua_State* L) {
     if (!lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SetZoom(level)");
@@ -2699,8 +2526,6 @@ static int32_t Script_SetZoom(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3937ee2d manual
-// OFFSET: 0x0057E100
 static int32_t Script_SetPlayerTexture(lua_State* L) {
     CGMinimapFrame* minimap = static_cast<CGMinimapFrame*>(FrameScript_GetObjectThis(L, CGMinimapFrame::GetObjectType()));
 
@@ -2717,8 +2542,6 @@ static int32_t Script_SetPlayerTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: cf4a0724 manual
-// OFFSET: 0x0057ED70
 static int32_t Script_PingLocation(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -2769,8 +2592,6 @@ static int32_t Script_PingLocation(lua_State* L) {
     return 0;
 }
 
-// VERIFY: fa6140d8 manual
-// OFFSET: 0x0057EFE0
 static int32_t Script_GetPingPosition(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -2801,8 +2622,6 @@ static int32_t Script_GetPingPosition(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 77953830 manual
-// OFFSET: 0x0057F380
 static int32_t Script_SetTracking(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         int32_t spellId = CGMinimapFrame::s_trackingSpell;
@@ -2849,8 +2668,6 @@ static int32_t Script_SetTracking(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2a971c41 manual
-// OFFSET: 0x00583860
 static int32_t Script_SetMaskTexture(lua_State* L) {
     CGMinimapFrame* minimap = static_cast<CGMinimapFrame*>(FrameScript_GetObjectThis(L, CGMinimapFrame::GetObjectType()));
 
@@ -2875,8 +2692,6 @@ static int32_t Script_SetMaskTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 481d932d manual
-// OFFSET: 0x00583980
 static int32_t Script_SetPOIArrowTexture(lua_State* L) {
     CGMinimapFrame* minimap = static_cast<CGMinimapFrame*>(FrameScript_GetObjectThis(L, CGMinimapFrame::GetObjectType()));
 
@@ -2901,8 +2716,6 @@ static int32_t Script_SetPOIArrowTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3c5ea1bd manual
-// OFFSET: 0x00583AA0
 static int32_t Script_SetStaticPOIArrowTexture(lua_State* L) {
     CGMinimapFrame* minimap = static_cast<CGMinimapFrame*>(FrameScript_GetObjectThis(L, CGMinimapFrame::GetObjectType()));
 
@@ -2927,8 +2740,6 @@ static int32_t Script_SetStaticPOIArrowTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3a47b4f3 manual
-// OFFSET: 0x00583BC0
 static int32_t Script_SetCorpsePOIArrowTexture(lua_State* L) {
     CGMinimapFrame* minimap = static_cast<CGMinimapFrame*>(FrameScript_GetObjectThis(L, CGMinimapFrame::GetObjectType()));
 
@@ -2953,8 +2764,6 @@ static int32_t Script_SetCorpsePOIArrowTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0c522adf manual
-// OFFSET: 0x00583CE0
 static int32_t Script_SetIconTexture(lua_State* L) {
     CGMinimapFrame* minimap = static_cast<CGMinimapFrame*>(FrameScript_GetObjectThis(L, CGMinimapFrame::GetObjectType()));
 
@@ -2979,8 +2788,6 @@ static int32_t Script_SetIconTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 41ead87f manual
-// OFFSET: 0x00583E00
 static int32_t Script_SetBlipTexture(lua_State* L) {
     CGMinimapFrame* minimap = static_cast<CGMinimapFrame*>(FrameScript_GetObjectThis(L, CGMinimapFrame::GetObjectType()));
 
@@ -3012,8 +2819,6 @@ static int32_t Script_SetBlipTexture(lua_State* L) {
     return 0;
 }
 
-// VERIFY: dfb626e3 manual
-// OFFSET: 0x00583F60
 static int32_t Script_SetClassBlipTexture(lua_State* L) {
     CGMinimapFrame* minimap = static_cast<CGMinimapFrame*>(FrameScript_GetObjectThis(L, CGMinimapFrame::GetObjectType()));
 
@@ -3038,7 +2843,6 @@ static int32_t Script_SetClassBlipTexture(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACEBB8
 static FrameScript_Method s_ScriptMethods[] = {
     { "SetMaskTexture", &Script_SetMaskTexture },
     { "SetIconTexture", &Script_SetIconTexture },
@@ -3057,14 +2861,11 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "GetPingPosition", &Script_GetPingPosition },
 };
 
-// VERIFY: acea5034 auto
-// OFFSET: 0x0057C040
 void CGMinimapFrame::RegisterScriptMethods(lua_State* L) {
     CSimpleFrame::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));
 }
 
-// STATIC: 0x00ACEC30
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetNumTrackingTypes", &Script_GetNumTrackingTypes },
     { "GetTrackingInfo", &Script_GetTrackingInfo },
@@ -3072,16 +2873,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetTrackingTexture", &Script_GetTrackingTexture },
 };
 
-// VERIFY: 41ea4a09 auto
-// OFFSET: 0x0057C090
 void MinimapRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 8113deb2 auto
-// OFFSET: 0x0057C0C0
 void MinimapUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

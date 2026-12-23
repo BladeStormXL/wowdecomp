@@ -23,9 +23,9 @@ class CScriptRegion : public CScriptObject, public CLayoutFrame {
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 0094 */ CSimpleFrame* m_parent;
-    /* 0098 */ TSExplicitList<CSimpleAnimGroup, offsetof(CSimpleAnimGroup, m_regionLink)>* m_animGroups;
-    /* 009C */ TSExplicitList<CSimpleAnimGroup, offsetof(CSimpleAnimGroup, m_playingLink)>* m_playingAnimGroups;
+    CSimpleFrame* m_parent;
+    TSExplicitList<CSimpleAnimGroup, offsetof(CSimpleAnimGroup, m_regionLink)>* m_animGroups;
+    TSExplicitList<CSimpleAnimGroup, offsetof(CSimpleAnimGroup, m_playingLink)>* m_playingAnimGroups;
 
     virtual ~CScriptRegion();
     virtual bool IsA(int32_t type);

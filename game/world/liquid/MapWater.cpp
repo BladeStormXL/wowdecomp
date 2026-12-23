@@ -53,10 +53,8 @@
 #include "game/world/lighting/WorldLightingConstants.h"
 #include "engine/graphics/shader-effects/ShadowCache.h"
 
-// STATIC: 0x00A3FA48
 static const float s_liquidSoundRings[26] = { 0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 12.0f, 14.0f, 16.0f, 18.0f, 20.0f, 24.0f, 28.0f, 32.0f, 36.0f, 40.0f, 44.0f, 48.0f, 52.0f, 56.0f, 60.0f };
 
-// STATIC: 0x00ADF804
 static float s_liquidTileScale = 0.24f;
 
 static const float MD_RIVER_DEPTH_SCALE = 0.11111111f;
@@ -128,7 +126,6 @@ static const float MD_RIVER_DEPTH_SCALE = 0.11111111f;
 static const float PTSIZE = 0.19921875f;
 static constexpr uint32_t PARTICLE_TEX_SLOTS_CNT = 5;
 
-// STATIC: 0x00A3F970
 static const int32_t s_texSlots[PARTICLE_TEX_SLOTS_CNT][8] = {
     { 0, 1, 2, 3, 4, 5, 6, 7 },
     { 8, 9, 10, 11, 8, 9, 10, 11 },
@@ -137,7 +134,6 @@ static const int32_t s_texSlots[PARTICLE_TEX_SLOTS_CNT][8] = {
     { 17, 18, 19, 20, 21, 22, 23, 24 },
 };
 
-// STATIC: 0x00ADF808
 static C3Vector s_corners[4] = {
     C3Vector(-0.5f, 0.5f, 0.0f),
     C3Vector(-0.5f, -0.5f, 0.0f),
@@ -145,7 +141,6 @@ static C3Vector s_corners[4] = {
     C3Vector(0.5f, -0.5f, 0.0f),
 };
 
-// STATIC: 0x00ADF838
 static C2Vector s_texCoords[25][4] = {
     { C2Vector(0.0f, 0.0f), C2Vector(0.0f, PTSIZE), C2Vector(PTSIZE, 0.0f), C2Vector(PTSIZE, PTSIZE) },
     { C2Vector(PTSIZE, 0.0f), C2Vector(PTSIZE, PTSIZE), C2Vector(0.3984375f, 0.0f), C2Vector(0.3984375f, PTSIZE) },
@@ -174,15 +169,13 @@ static C2Vector s_texCoords[25][4] = {
     { C2Vector(0.59765625f, 0.796875f), C2Vector(0.59765625f, 0.99609375f), C2Vector(0.796875f, 0.796875f), C2Vector(0.796875f, 0.99609375f) },
 };
 
-// STATIC: 0x00ADFBBC
 static float s_sinkSpeed = -0.02f;
 
-// STATIC: 0x00ADFBC0
 static float s_riseSpeed = 0.02f;
 
 struct SpanRange {
-    /* 0000 */ int32_t m_min;
-    /* 0004 */ int32_t m_max;
+    int32_t m_min;
+    int32_t m_max;
 
     SpanRange Merge(const SpanRange& other);
 };
@@ -193,11 +186,11 @@ class SpanRasterizer {
     void AddRing(int32_t x, int32_t y, int32_t radius);
 
     protected:
-    /* 0004 */ int32_t m_width;
+    int32_t m_width;
 
     private:
-    /* 0008 */ int32_t m_height;
-    /* 000C */ SpanRange* m_spans;
+    int32_t m_height;
+    SpanRange* m_spans;
 
     virtual void VisitSpan(int32_t x0, int32_t x1, int32_t y) = 0;
     void VisitRange(int32_t x0, int32_t x1, int32_t y);
@@ -211,39 +204,33 @@ class LiquidSoundQuery : public SpanRasterizer {
     void SetRadiusSq(float radiusSq) { m_radiusSq = radiusSq; } // (inferred)
 
     private:
-    /* 0010 */ C3Vector m_position;
-    /* 001C */ int32_t m_liquidType;
-    /* 0020 */ const BuildingLiquidTile* m_tiles;
-    /* 0024 */ const BuildingLiquidVertex* m_verts;
-    /* 0028 */ TSGrowableArray<World::LiquidQueryResult>* m_results;
-    /* 002C */ float m_radiusSq;
-    /* 0030 */ uint8_t m_found;
+    C3Vector m_position;
+    int32_t m_liquidType;
+    const BuildingLiquidTile* m_tiles;
+    const BuildingLiquidVertex* m_verts;
+    TSGrowableArray<World::LiquidQueryResult>* m_results;
+    float m_radiusSq;
+    uint8_t m_found;
 
     void VisitSpan(int32_t x0, int32_t x1, int32_t y) override;
 };
 
 struct LiquidChunkAndDistance {
-    /* 0000 */ CMapChunk* m_chunk;
-    /* 0004 */ CChunkLiquid* m_liquid;
-    /* 0008 */ float m_distance;
+    CMapChunk* m_chunk;
+    CChunkLiquid* m_liquid;
+    float m_distance;
 };
 
-// VERIFY: 3d3b1760 manual
-// OFFSET: 0x0079B310
 void SpanRasterizer::VisitRange(int32_t x0, int32_t x1, int32_t y) {
     if (x0 <= x1) {
         this->VisitSpan(x0, x1, y);
     }
 }
 
-// VERIFY: 464f8a1f auto
-// OFFSET: 0x0079B360
 void Particulate::SetScale(float s) {
     this->particleSize = s;
 }
 
-// VERIFY: a611df78 auto
-// OFFSET: 0x0079B400
 SpanRange SpanRange::Merge(const SpanRange& other) {
     int32_t maximum = this->m_max > other.m_max ? this->m_max : other.m_max;
     int32_t minimum = this->m_min < other.m_min ? this->m_min : other.m_min;
@@ -255,8 +242,6 @@ SpanRange SpanRange::Merge(const SpanRange& other) {
     return result;
 }
 
-// VERIFY: 3943ee70 auto
-// OFFSET: 0x0079B470
 SpanRasterizer::SpanRasterizer(const C2iVector& size, SpanRange* spans) {
     this->m_width = size.x;
     this->m_spans = spans;
@@ -268,8 +253,6 @@ SpanRasterizer::SpanRasterizer(const C2iVector& size, SpanRange* spans) {
     }
 }
 
-// VERIFY: 3fe4e8a0 manual
-// OFFSET: 0x0079B4C0
 void SpanRasterizer::AddSpan(int32_t x0, int32_t x1, int32_t y) {
     if (y < 0 || y >= this->m_height || x1 < 0 || x0 >= this->m_width) {
         return;
@@ -293,8 +276,6 @@ void SpanRasterizer::AddSpan(int32_t x0, int32_t x1, int32_t y) {
     this->m_spans[y].Merge(range);
 }
 
-// VERIFY: 7f7f8ecb manual
-// OFFSET: 0x0079B590
 void SpanRasterizer::AddRing(int32_t x, int32_t y, int32_t radius) {
     if (!radius) {
         this->AddSpan(x, x, y);
@@ -355,8 +336,6 @@ void SpanRasterizer::AddRing(int32_t x, int32_t y, int32_t radius) {
     }
 }
 
-// VERIFY: fc3235a2 auto
-// OFFSET: 0x0079B700
 LiquidSoundQuery::LiquidSoundQuery(const C2iVector& size, SpanRange* spans, const C3Vector& position, int32_t liquidType, const BuildingLiquidTile* tiles, const BuildingLiquidVertex* verts, TSGrowableArray<World::LiquidQueryResult>* results) : SpanRasterizer(size, spans) {
     this->m_position = position;
     this->m_liquidType = liquidType;
@@ -366,8 +345,6 @@ LiquidSoundQuery::LiquidSoundQuery(const C2iVector& size, SpanRange* spans, cons
     this->m_found = 0;
 }
 
-// VERIFY: 04c2b9e5 manual
-// OFFSET: 0x0079B760
 void CMapObjGroup::QueryLiquidSounds(const C3Vector& pos, TSGrowableArray<World::LiquidQueryResult>& results) {
     if (!this->liquidType || !this->liquidTiles.x || !this->liquidTiles.y) {
         return;
@@ -393,8 +370,6 @@ void CMapObjGroup::QueryLiquidSounds(const C3Vector& pos, TSGrowableArray<World:
     }
 }
 
-// VERIFY: ef54a4a5 auto
-// OFFSET: 0x0079B870
 const DepthCoordTable* CMap::GetDepthCoordTable(uint32_t liquidType) {
     if (!liquidType) {
         return nullptr;
@@ -416,8 +391,6 @@ const DepthCoordTable* CMap::GetDepthCoordTable(uint32_t liquidType) {
     return CMap::s_depthCoordTables[liquidTypeRec->m_int[0]];
 }
 
-// VERIFY: 38a1ef74 manual
-// OFFSET: 0x0079BAD0
 static void SortLiquidChunks(LiquidChunkAndDistance* array, uint32_t count) {
     if (count < 2) {
         return;
@@ -466,8 +439,6 @@ static void SortLiquidChunks(LiquidChunkAndDistance* array, uint32_t count) {
     }
 }
 
-// VERIFY: 688ff659 manual
-// OFFSET: 0x0079BBF0
 void CMapObj::QueryLiquidSounds(uint32_t groupIndex, uint32_t fromGroup, uint32_t depth, uint32_t* minDepth, const C3Vector& pos, TSGrowableArray<World::LiquidQueryResult>& results) {
     if (depth > CMapObj::s_maxLiquidQueryDepth) {
         return;
@@ -498,8 +469,6 @@ void CMapObj::QueryLiquidSounds(uint32_t groupIndex, uint32_t fromGroup, uint32_
     }
 }
 
-// VERIFY: dd010149 manual
-// OFFSET: 0x0079C1A0
 void LiquidSoundQuery::VisitSpan(int32_t x0, int32_t x1, int32_t y) {
     const BuildingLiquidTile* tile = &this->m_tiles[x0 + y * this->m_width];
     const BuildingLiquidVertex* vert = &this->m_verts[x0 + y * (this->m_width + 1)];
@@ -536,13 +505,10 @@ void LiquidSoundQuery::VisitSpan(int32_t x0, int32_t x1, int32_t y) {
     }
 }
 
-// VERIFY: 11cb6f50 manual
-// OFFSET: 0x0079C360
 void CMapArea::QueryLiquidSounds(C3Vector* pos, float radius, TSGrowableArray<World::LiquidQueryResult>& results) {
     float relY = -(pos->y - this->topLeft2.y);
     int32_t chunkX = CMath::fint_(-(pos->x - this->topLeft2.x) * OO_COORD_TO_CHUNK - 0.5f);
     int32_t chunkY = CMath::fint_(relY * OO_COORD_TO_CHUNK - 0.5f);
-    // 12213: "radius / (150.0f/36.0f) < 256.0f"
     STORM_ASSERT(radius / SMOLTILE_SIZE < 256.0f);
     int32_t chunkRadius = CMath::fint_(static_cast<float>(ceil(radius * OO_COORD_TO_CHUNK_RADIUS)) - 0.5f);
     int32_t rowStart = chunkX - chunkRadius <= 0 ? 0 : chunkX - chunkRadius;
@@ -680,13 +646,10 @@ void CMapArea::QueryLiquidSounds(C3Vector* pos, float radius, TSGrowableArray<Wo
     }
 }
 
-// VERIFY: ddd4e04d manual
-// OFFSET: 0x0079D2B0
 void CMap::QueryLiquidSounds(C3Vector* pos, float radius, TSGrowableArray<World::LiquidQueryResult>& results) {
     float mx = -(pos->y - HALF_WORLD_SIZE);
     float my = -(pos->x - HALF_WORLD_SIZE);
     STORM_ASSERT(mx >= 0.0f && my >= 0.0f);
-    // 12213: "mx < ((64*16)*((150.0f/36.0f)*8)) && my < ((64*16)*((150.0f/36.0f)*8))"
     STORM_ASSERT(mx < 2.0f * HALF_WORLD_SIZE && my < 2.0f * HALF_WORLD_SIZE);
 
     int32_t cellY = CMath::fint_(mx * OO_COORD_TO_SUBCHUNK - 0.5f);
@@ -728,8 +691,6 @@ void CMap::QueryLiquidSounds(C3Vector* pos, float radius, TSGrowableArray<World:
     }
 }
 
-// VERIFY: 6b4c3b7f auto
-// OFFSET: 0x0079D460
 void CMap::CreateWaterRipple(const C3Vector& pos, float facing, float size, float duration, float width, float growth, int32_t type, int32_t player) {
     if (CWorld::s_waterRipples && !World::s_waterLOD) {
         float alpha = 1.0f;
@@ -742,8 +703,6 @@ void CMap::CreateWaterRipple(const C3Vector& pos, float facing, float size, floa
     }
 }
 
-// VERIFY: 1f1e47d5 manual
-// OFFSET: 0x0079E100
 Particulate::Particulate(float particleScale, float boxSize, const char* particulateTexture) {
     this->enabled = 0;
     this->texture = nullptr;
@@ -755,16 +714,12 @@ Particulate::Particulate(float particleScale, float boxSize, const char* particu
     this->InitMovement();
 }
 
-// VERIFY: 1e6bbe9a auto
-// OFFSET: 0x0079B340
 Particulate::~Particulate() {
     if (this->texture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->texture));
     }
 }
 
-// VERIFY: 2471da3f manual
-// OFFSET: 0x0079B8E0
 void Particulate::InitParticles(uint32_t l) {
     float minSize = this->particleSize * 0.5f;
     float sizeRange = this->particleSize * 1.5f - minSize;
@@ -778,8 +733,6 @@ void Particulate::InitParticles(uint32_t l) {
     this->liquidType = l;
 }
 
-// VERIFY: d68e0ec8 manual
-// OFFSET: 0x0079BCC0
 void Particulate::InitMovement() {
     float theta = CRandom::sfloat_(g_rndSeed) * PI;
     float phi = CRandom::sfloat_(g_rndSeed) * PI;
@@ -803,8 +756,6 @@ void Particulate::InitMovement() {
     this->movement.amplitude = (CRandom::ufloat_(g_rndSeed) + 1.0f) * 0.005f;
 }
 
-// VERIFY: d40a0168 manual
-// OFFSET: 0x0079DFF0
 void Particulate::SetTexture(const char* textureName) {
     if (this->texture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->texture));
@@ -815,8 +766,6 @@ void Particulate::SetTexture(const char* textureName) {
     SysMsgAdd(&status);
 }
 
-// VERIFY: 830c4e88 manual
-// OFFSET: 0x0079BE50
 C3Vector Particulate::ComputeMovement(float elapsed) {
     LiquidTypeRec* liquidType = g_liquidTypeDB.GetRecord(this->liquidType);
 
@@ -845,8 +794,6 @@ C3Vector Particulate::ComputeMovement(float elapsed) {
     return C3Vector(this->movement.dir.x * amount, this->movement.dir.y * amount, amount * this->movement.dir.z);
 }
 
-// VERIFY: 680e77ec manual
-// OFFSET: 0x0079BF40
 void Particulate::Update() {
     if (!this->enabled) {
         return;
@@ -897,8 +844,6 @@ void Particulate::Update() {
     }
 }
 
-// VERIFY: 74f44f8f manual
-// OFFSET: 0x0079CA70
 void Particulate::Render() {
     if (!this->enabled) {
         return;
@@ -986,50 +931,35 @@ enum WaterRippleLimits : uint32_t {
     NUM_RIPPLES = 128,
 };
 
-// STATIC: 0x00ADF7F4
 static const char* s_rippleTextureNames[2] = {
     "XTextures\\splash\\splash.blp",
     "XTextures\\splash\\wake.blp"
 };
 
-// STATIC: 0x00A3FAC0
 static float s_rippleFadeFraction[2] = { 0.4f, 0.4f };
 
-// STATIC: 0x00ADFB58
 static TSExplicitList<Water0Ripple, offsetof(Water0Ripple, m_link)> water0RippleList;
 
-// STATIC: 0x00CDF7C0
 static HTEXTURE s_rippleTextures[2];
 
-// STATIC: 0x00CDFFDC
 static int32_t s_ripplesInitialized;
 
-// STATIC: 0x00CDFFE0
 static TSFixedArray<Water0Ripple> s_ripplePool;
 
-// STATIC: 0x00CDF7C8
 uint32_t WaterRipple::s_nextUnitRipple;
 
-// STATIC: 0x00CDF7CC
 uint32_t WaterRipple::s_nextPlayerRipple;
 
-// STATIC: 0x00CDFFD4
 CGxShader* WaterRipple::s_vsWaterRipples;
 
-// STATIC: 0x00CDFFD8
 CGxShader* WaterRipple::s_psWaterRipples;
 
-// INLINED
 Water0Ripple::Water0Ripple() {
 }
 
-// VERIFY: 7160b523 manual
-// OFFSET: 0x0079C110
 Water0Ripple::~Water0Ripple() {
 }
 
-// VERIFY: 801d27b4 manual
-// OFFSET: 0x0079D5E0
 void CMap::RenderWaterRipples() {
     Water0Ripple* ripple = water0RippleList.Head();
 
@@ -1203,8 +1133,6 @@ void CMap::RenderWaterRipples() {
     }
 }
 
-// VERIFY: b22d4fe5 auto
-// OFFSET: 0x0079E1A0
 void WaterRipple::Initialize() {
     WaterRipple::s_nextPlayerRipple = 0;
     WaterRipple::s_nextUnitRipple = NUM_PLAYER_RIPPLES;
@@ -1217,7 +1145,6 @@ void WaterRipple::Initialize() {
     }
 
     s_ripplePool.SetCount(NUM_RIPPLES);
-    // 12213: "water0RippleList.Head()==__null"
     STORM_ASSERT(water0RippleList.Head() == nullptr);
     s_ripplesInitialized = 0;
 
@@ -1229,8 +1156,6 @@ void WaterRipple::Initialize() {
     }
 }
 
-// VERIFY: f42871fd manual
-// OFFSET: 0x0079E3C0
 void CMap::InitializeLiquidTables() {
     float scale = 1.0f / (255.0f * CMap::s_liquidAlphaScale);
 
@@ -1246,8 +1171,6 @@ void CMap::InitializeLiquidTables() {
     Liquid::CreateProceduralTextures();
 }
 
-// VERIFY: c46ff70f manual
-// OFFSET: 0x0079E460
 void WaterRipple::Destroy() {
     Liquid::DestroyProceduralTextures();
 
@@ -1270,8 +1193,6 @@ void WaterRipple::Destroy() {
     }
 }
 
-// VERIFY: 3fca29ac manual
-// OFFSET: 0x0079CF40
 void Water0Ripple::InitRipple(const C3Vector& pos, float rotation, float size, float alpha, float duration, float growth, int32_t type) {
     TYPE directional = static_cast<TYPE>(type != 0);
     this->m_type = directional;
@@ -1316,8 +1237,6 @@ void Water0Ripple::InitRipple(const C3Vector& pos, float rotation, float size, f
     }
 }
 
-// VERIFY: f24850ef auto
-// OFFSET: 0x0079D180
 void WaterRipple::Create(const C3Vector& pos, float facing, float size, float alpha, float duration, float growth, int32_t type, int32_t player) {
     uint32_t index;
 

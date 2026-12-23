@@ -11,7 +11,6 @@
 #include "engine/graphics/textures/Texture.h"
 #include "engine/storm/storm.h"
 
-// INLINED
 KERNINGHASHKEY& KERNINGHASHKEY::operator=(const KERNINGHASHKEY& key) {
     if (this != &key) {
         this->code = key.code;
@@ -20,26 +19,19 @@ KERNINGHASHKEY& KERNINGHASHKEY::operator=(const KERNINGHASHKEY& key) {
     return *this;
 }
 
-// INLINED
 bool KERNINGHASHKEY::operator==(const KERNINGHASHKEY& key) {
     return this == &key || this->code == key.code;
 }
 
-// VERIFY: d974db0f auto
-// OFFSET: 0x006C2260
 const char* CGxFont::GetName() const {
     return FontFaceGetFontName(this->m_faceHandle);
 }
 
-// VERIFY: 637e266a auto
-// OFFSET: 0x006C2270
 uint32_t CGxFont::GetPixelSize() const {
     STORM_ASSERT(m_pixSize);
     return this->m_pixSize;
 }
 
-// VERIFY: 3c5dbf73 manual
-// OFFSET: 0x006C2280
 float CGxFont::FindNearestFixedSize(FT_Face face, float height) {
     if (face->num_fixed_sizes == 0) {
         return height;
@@ -58,8 +50,6 @@ float CGxFont::FindNearestFixedSize(FT_Face face, float height) {
     return fixedHeight < height ? height : fixedHeight;
 }
 
-// VERIFY: d7c70ac7 manual
-// OFFSET: 0x006C22F0
 int32_t CGxFont::UpdateDimensions() {
     STORM_ASSERT(m_faceHandle);
     FT_Face theFace = FontFaceGetFace(this->m_faceHandle);
@@ -104,8 +94,6 @@ int32_t CGxFont::UpdateDimensions() {
     return result;
 }
 
-// VERIFY: c831afcc auto
-// OFFSET: 0x006C2480
 bool CGxFont::GetGlyphData(GLYPHBITMAPDATA* data, uint32_t code) const {
     FT_Face face = FontFaceGetFace(this->m_faceHandle);
     STORM_ASSERT(face);
@@ -123,8 +111,6 @@ bool CGxFont::GetGlyphData(GLYPHBITMAPDATA* data, uint32_t code) const {
     return IGxuFontGlyphRenderGlyph(face, this->GetPixelSize(), code, this->m_baseline, data, this->m_fontFlags & CGxFont::FONT_FLAGS::FONT_MONOCHROME, padding);
 }
 
-// VERIFY: 3597e899 auto
-// OFFSET: 0x006C24F0
 float CGxFont::GetGlyphBearing(const CHARCODEDESC* desc, bool scaled, float height) const {
     if (!scaled) {
         float bearing = desc->bitmapData.m_glyphBearing;
@@ -137,8 +123,6 @@ float CGxFont::GetGlyphBearing(const CHARCODEDESC* desc, bool scaled, float heig
     return scale * desc->bitmapData.m_glyphBearing;
 }
 
-// VERIFY: 29412482 manual
-// OFFSET: 0x006C2600
 void CGxFont::RegisterEvictNotice(uint32_t pageNumber) {
     STORM_ASSERT(pageNumber < 8);
 
@@ -147,8 +131,6 @@ void CGxFont::RegisterEvictNotice(uint32_t pageNumber) {
     }
 }
 
-// VERIFY: 22997850 auto
-// OFFSET: 0x006C29A0
 int32_t CGxFont::CheckStringGlyphs(const char* string) {
     while (string && *string) {
         int32_t advance;
@@ -163,8 +145,6 @@ int32_t CGxFont::CheckStringGlyphs(const char* string) {
     return 1;
 }
 
-// VERIFY: f8f5bfc8 auto
-// OFFSET: 0x006C2A00
 float CGxFont::GetGlyphAdvance(uint32_t code) {
     CHARCODEDESC* desc = this->m_activeCharacters.Ptr(code, HASHKEY_NONE());
 
@@ -181,8 +161,6 @@ float CGxFont::GetGlyphAdvance(uint32_t code) {
     return advance;
 }
 
-// VERIFY: a8a8859d manual
-// OFFSET: 0x006C3710
 void CGxFont::ClearGlyphs() {
     for (uint32_t i = 0; i < 8; i++) {
         this->m_textureCache[i].Destroy();
@@ -193,8 +171,6 @@ void CGxFont::ClearGlyphs() {
     this->m_kernInfo.Clear();
 }
 
-// VERIFY: 9be95581 manual
-// OFFSET: 0x006C3960
 void CGxFont::HandleScreenSizeChange() {
     STORM_ASSERT(m_faceHandle);
 
@@ -207,13 +183,9 @@ void CGxFont::HandleScreenSizeChange() {
     }
 }
 
-// VERIFY: 4ab2e948 manual
-// OFFSET: 0x006C39A0
 CGxFont::CGxFont() : m_cellHeight(0), m_pixelsPerUnit(0.0f) {
 }
 
-// VERIFY: b72018df manual
-// OFFSET: 0x006C3B20
 CGxFont::~CGxFont() {
     if (this->m_faceHandle) {
         FontFaceCloseHandle(this->m_faceHandle);
@@ -223,8 +195,6 @@ CGxFont::~CGxFont() {
     this->ClearGlyphs();
 }
 
-// VERIFY: 4d729130 auto
-// OFFSET: 0x006C3CB0
 int32_t CGxFont::Initialize(const char* name, uint32_t newFlags, float fontHeight) {
     STORM_ASSERT(name && *name);
 
@@ -252,8 +222,6 @@ int32_t CGxFont::Initialize(const char* name, uint32_t newFlags, float fontHeigh
     return this->UpdateDimensions();
 }
 
-// VERIFY: 249ead28 manual
-// OFFSET: 0x006C3D40
 float CGxFont::ComputeStep(uint32_t code, uint32_t nextCode) {
     KERNINGHASHKEY key;
     key.code = (code << 16) | (nextCode & 0xFFFF);
@@ -293,8 +261,6 @@ float CGxFont::ComputeStep(uint32_t code, uint32_t nextCode) {
     return node->proporportionalSpacing;
 }
 
-// VERIFY: 960b7c8a manual
-// OFFSET: 0x006C3E80
 float CGxFont::ComputeStepFixedWidth(uint32_t currentCode, uint32_t nextCode) {
     KERNINGHASHKEY key;
     key.code = (currentCode << 16) | (nextCode & 0xFFFF);
@@ -345,8 +311,6 @@ float CGxFont::ComputeStepFixedWidth(uint32_t currentCode, uint32_t nextCode) {
     return step + nextPadding / 2;
 }
 
-// VERIFY: 141d931e manual
-// OFFSET: 0x006C3FC0
 CHARCODEDESC* CGxFont::NewCodeDesc(uint32_t code) {
     CHARCODEDESC* desc = this->m_activeCharacters.Ptr(code, HASHKEY_NONE());
 
@@ -391,7 +355,7 @@ CHARCODEDESC* CGxFont::NewCodeDesc(uint32_t code) {
         if (oldest) {
             textureNumber = oldest->textureNumber;
             uint32_t rowNumber = oldest->rowNumber;
-            STORM_ASSERT(textureNumber < sizeof(m_textureCache) / sizeof(m_textureCache[0])); // 12213: "textureNumber < ARRSIZE(m_textureCache)"
+            STORM_ASSERT(textureNumber < sizeof(m_textureCache) / sizeof(m_textureCache[0]));
             TEXTURECACHE* newTextureCache = &this->m_textureCache[textureNumber];
             STORM_ASSERT(rowNumber < newTextureCache->m_textureRows.Count());
             cache = newTextureCache;

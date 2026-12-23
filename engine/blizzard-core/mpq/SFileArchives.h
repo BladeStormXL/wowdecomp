@@ -46,21 +46,21 @@ enum MPQ_FILE_FLAGS : uint32_t {
 
 #pragma pack(push, 1)
 struct BLOCKENTRY {
-    /* 0000 */ int64_t m_offset;
-    /* 0008 */ uint32_t m_compressedSize;
-    /* 000C */ uint32_t m_fileSize;
-    /* 0010 */ uint32_t m_flags;
-    /* 0014 */ uint64_t m_fileTime;
-    /* 001C */ uint32_t m_crc;
-    /* 0020 */ Blizzard::Util::Digest<16> m_md5;
-    /* 0030 */ bool m_md5Check;
+    int64_t m_offset;
+    uint32_t m_compressedSize;
+    uint32_t m_fileSize;
+    uint32_t m_flags;
+    uint64_t m_fileTime;
+    uint32_t m_crc;
+    Blizzard::Util::Digest<16> m_md5;
+    bool m_md5Check;
 };
 #pragma pack(pop)
 
 class BitPacked {
     public:
-    /* 0000 */ uint8_t* m_data;
-    /* 0004 */ uint32_t m_bitCount;
+    uint8_t* m_data;
+    uint32_t m_bitCount;
 
     BitPacked(uint32_t bitCount, uint8_t fill);
     ~BitPacked();
@@ -70,28 +70,28 @@ class BitPacked {
 
 class BlockEntryTable {
     public:
-    /* 0000 */ std::vector<uint32_t> m_flagTable;
-    /* 0010 */ uint32_t m_entryBits;
-    /* 0014 */ uint32_t m_offsetBit;
-    /* 0018 */ uint32_t m_fileSizeBit;
-    /* 001C */ uint32_t m_compressedSizeBit;
-    /* 0020 */ uint32_t m_flagIndexBit;
-    /* 0024 */ uint32_t m_md5Bit;
-    /* 0028 */ uint32_t m_offsetBits;
-    /* 002C */ uint32_t m_fileSizeBits;
-    /* 0030 */ uint32_t m_compressedSizeBits;
-    /* 0034 */ uint32_t m_flagIndexBits;
-    /* 0038 */ uint32_t m_md5Bits;
-    /* 003C */ uint32_t m_hashEntryBits;
-    /* 0040 */ uint32_t m_hashExtraBits;
-    /* 0044 */ int32_t m_hashBits;
-    /* 0048 */ BitPacked* m_hashes;
-    /* 004C */ BitPacked* m_entries;
-    /* 0050 */ uint32_t m_count;
-    /* 0054 */ std::vector<uint64_t> m_fileTimes;
-    /* 0064 */ std::vector<uint32_t> m_crcs;
-    /* 0074 */ std::vector<Blizzard::Util::Digest<16>> m_md5s;
-    /* 0084 */ uint32_t m_tableFlags;
+    std::vector<uint32_t> m_flagTable;
+    uint32_t m_entryBits;
+    uint32_t m_offsetBit;
+    uint32_t m_fileSizeBit;
+    uint32_t m_compressedSizeBit;
+    uint32_t m_flagIndexBit;
+    uint32_t m_md5Bit;
+    uint32_t m_offsetBits;
+    uint32_t m_fileSizeBits;
+    uint32_t m_compressedSizeBits;
+    uint32_t m_flagIndexBits;
+    uint32_t m_md5Bits;
+    uint32_t m_hashEntryBits;
+    uint32_t m_hashExtraBits;
+    int32_t m_hashBits;
+    BitPacked* m_hashes;
+    BitPacked* m_entries;
+    uint32_t m_count;
+    std::vector<uint64_t> m_fileTimes;
+    std::vector<uint32_t> m_crcs;
+    std::vector<Blizzard::Util::Digest<16>> m_md5s;
+    uint32_t m_tableFlags;
 
     BlockEntryTable(uint32_t count, uint32_t flags);
     ~BlockEntryTable();
@@ -108,17 +108,17 @@ class HashEntryTable {
     public:
     static uint64_t CalculateHash(const char* name);
 
-    /* 0000 */ uint32_t unk_0000;
-    /* 0004 */ uint32_t unused_0004;
-    /* 0008 */ uint32_t m_indexBits;
-    /* 000C */ uint8_t* m_tags;
-    /* 0010 */ BitPacked* m_indices;
-    /* 0014 */ uint32_t m_slotCount;
-    /* 0018 */ int32_t m_hashBits;
-    /* 001C */ uint8_t unused_001C[4];
-    /* 0020 */ uint64_t m_hashMask;
-    /* 0028 */ uint64_t m_hashTopBit;
-    /* 0030 */ uint32_t m_entryBits;
+    uint32_t unk_0000;
+    uint32_t unused_0004;
+    uint32_t m_indexBits;
+    uint8_t* m_tags;
+    BitPacked* m_indices;
+    uint32_t m_slotCount;
+    int32_t m_hashBits;
+    uint8_t unused_001C[4];
+    uint64_t m_hashMask;
+    uint64_t m_hashTopBit;
+    uint32_t m_entryBits;
 
     HashEntryTable(uint32_t count, int32_t hashBits);
     ~HashEntryTable();
@@ -128,12 +128,12 @@ class HashEntryTable {
 };
 
 struct HASHENTRY {
-    /* 0000 */ uint32_t m_hashA;
-    /* 0004 */ uint32_t m_hashB;
-    /* 0008 */ uint16_t m_locale;
-    /* 000A */ uint8_t m_platform;
-    /* 000B */ uint8_t m_reserved;
-    /* 000C */ uint32_t m_blockIndex;
+    uint32_t m_hashA;
+    uint32_t m_hashB;
+    uint16_t m_locale;
+    uint8_t m_platform;
+    uint8_t m_reserved;
+    uint32_t m_blockIndex;
 };
 
 // Archive block signatures, "MPQ" and "MPQ" read as little-endian
@@ -143,26 +143,26 @@ static const uint32_t MPQ_USER_DATA_SIGNATURE = 0x1B51504D;
 
 #pragma pack(push, 4)
 struct MPQHEADER {
-    /* 0000 */ uint32_t m_magic;
-    /* 0004 */ uint32_t m_headerSize;
-    /* 0008 */ uint32_t m_archiveSize;
-    /* 000C */ uint16_t m_formatVersion;
-    /* 000E */ uint16_t m_sectorSizeShift;
-    /* 0010 */ uint32_t m_hashTablePos;
-    /* 0014 */ uint32_t m_blockTablePos;
-    /* 0018 */ uint32_t m_hashTableSize;
-    /* 001C */ uint32_t m_blockTableSize;
-    /* 0020 */ uint64_t m_hiBlockTablePos;
-    /* 0028 */ uint16_t m_hashTablePosHi;
-    /* 002A */ uint16_t m_blockTablePosHi;
+    uint32_t m_magic;
+    uint32_t m_headerSize;
+    uint32_t m_archiveSize;
+    uint16_t m_formatVersion;
+    uint16_t m_sectorSizeShift;
+    uint32_t m_hashTablePos;
+    uint32_t m_blockTablePos;
+    uint32_t m_hashTableSize;
+    uint32_t m_blockTableSize;
+    uint64_t m_hiBlockTablePos;
+    uint16_t m_hashTablePosHi;
+    uint16_t m_blockTablePosHi;
 };
 #pragma pack(pop)
 
 struct ArchiveBuffers {
-    /* 0000 */ Blizzard::Memory::TempBuffer<uint8_t, 4> unused_0000;
-    /* 000C */ Blizzard::Memory::TempBuffer<uint8_t, 256> unused_000C;
-    /* 0114 */ Blizzard::Memory::TempBuffer<uint8_t, 256> unused_0114;
-    /* 021C */ std::string unused_021C;
+    Blizzard::Memory::TempBuffer<uint8_t, 4> unused_0000;
+    Blizzard::Memory::TempBuffer<uint8_t, 256> unused_000C;
+    Blizzard::Memory::TempBuffer<uint8_t, 256> unused_0114;
+    std::string unused_021C;
 
     ~ArchiveBuffers();
 };
@@ -173,47 +173,47 @@ class ARCHIVEREC {
     public:
     static bool WriteArchiveChanges(ARCHIVEREC* archive);
 
-    /* 0000 */ Blizzard::Lock::RMutex mutex;
-    /* 0018 */ IOUnit* file;
-    /* 001C */ int32_t priority;
-    /* 0020 */ int32_t id;
-    /* 0024 */ ARCHIVEREC* parent;
-    /* 0028 */ MPQHEADER header;
-    /* 0054 */ uint32_t unused_0054;
-    /* 0058 */ int64_t archiveOffset;
-    /* 0060 */ int64_t archiveEnd;
-    /* 0068 */ int64_t userDataOffset;
-    /* 0070 */ uint32_t userDataSize;
-    /* 0074 */ uint32_t flags;
-    /* 0078 */ uint32_t sectorsize;
-    /* 007C */ uint32_t unk_007C;
-    /* 0080 */ bool compressedTables;
-    /* 0081 */ uint8_t unused_0081[3];
-    /* 0084 */ char name[260];
-    /* 0188 */ std::string directPath;
-    /* 01A4 */ BlockEntryTable* blockEntryTable;
-    /* 01A8 */ HashEntryTable* hashEntryTable;
-    /* 01AC */ std::vector<BLOCKENTRY> blocktable;
-    /* 01BC */ std::vector<HASHENTRY> hashtable;
-    /* 01CC */ std::map<Blizzard::Util::Digest<16>, uint32_t> blockKeys;
-    /* 01D8 */ bool blockKeysBuilt;
-    /* 01D9 */ bool tablesInitialized;
-    /* 01DA */ uint16_t locale;
-    /* 01DC */ uint8_t platform;
-    /* 01DD */ uint8_t unused_01DD[3];
-    /* 01E0 */ uint32_t attributeFlags;
-    /* 01E4 */ std::vector<Blizzard::Mopaq::CompressionAlgorithm> compression;
-    /* 01F4 */ uint32_t unused_01F4;
-    /* 01F8 */ ArchiveBuffers* buffers;
-    /* 01FC */ bool (*m_closeCallback)(ARCHIVEREC* archive);
-    /* 0200 */ uint32_t unk_0200;
-    /* 0204 */ std::map<std::string, bool> listfile;
-    /* 0210 */ bool listfileLoaded;
-    /* 0211 */ uint8_t unused_0211[3];
-    /* 0214 */ int32_t listfileRefcount;
-    /* 0218 */ int64_t dataEnd;
-    /* 0220 */ Blizzard::Lock::Atomic internalRefs;
-    /* 0224 */ Blizzard::Lock::Atomic externalRefs;
+    Blizzard::Lock::RMutex mutex;
+    IOUnit* file;
+    int32_t priority;
+    int32_t id;
+    ARCHIVEREC* parent;
+    MPQHEADER header;
+    uint32_t unused_0054;
+    int64_t archiveOffset;
+    int64_t archiveEnd;
+    int64_t userDataOffset;
+    uint32_t userDataSize;
+    uint32_t flags;
+    uint32_t sectorsize;
+    uint32_t unk_007C;
+    bool compressedTables;
+    uint8_t unused_0081[3];
+    char name[260];
+    std::string directPath;
+    BlockEntryTable* blockEntryTable;
+    HashEntryTable* hashEntryTable;
+    std::vector<BLOCKENTRY> blocktable;
+    std::vector<HASHENTRY> hashtable;
+    std::map<Blizzard::Util::Digest<16>, uint32_t> blockKeys;
+    bool blockKeysBuilt;
+    bool tablesInitialized;
+    uint16_t locale;
+    uint8_t platform;
+    uint8_t unused_01DD[3];
+    uint32_t attributeFlags;
+    std::vector<Blizzard::Mopaq::CompressionAlgorithm> compression;
+    uint32_t unused_01F4;
+    ArchiveBuffers* buffers;
+    bool (*m_closeCallback)(ARCHIVEREC* archive);
+    uint32_t unk_0200;
+    std::map<std::string, bool> listfile;
+    bool listfileLoaded;
+    uint8_t unused_0211[3];
+    int32_t listfileRefcount;
+    int64_t dataEnd;
+    Blizzard::Lock::Atomic internalRefs;
+    Blizzard::Lock::Atomic externalRefs;
     // Not in the stock client: the files of the folder opened as this archive.
     DirectPathIndex* directIndex;
 
@@ -239,19 +239,19 @@ class ARCHIVEREC {
 };
 
 struct FileLookup {
-    /* 0000 */ bool m_checkedDisk;
-    /* 0001 */ uint8_t unused_0001[3];
-    /* 0004 */ ARCHIVEREC* m_archive;
-    /* 0008 */ uint32_t m_hashIndex;
-    /* 000C */ uint32_t m_blockIndex;
-    /* 0010 */ char* m_path;
+    bool m_checkedDisk;
+    uint8_t unused_0001[3];
+    ARCHIVEREC* m_archive;
+    uint32_t m_hashIndex;
+    uint32_t m_blockIndex;
+    char* m_path;
 };
 
 class ArchivePtr {
     public:
-    /* 0000 */ ARCHIVEREC* archive;
-    /* 0004 */ bool locked;
-    /* 0005 */ uint8_t unused_0005[3];
+    ARCHIVEREC* archive;
+    bool locked;
+    uint8_t unused_0005[3];
 
     ArchivePtr(ARCHIVEREC* archive);
     ~ArchivePtr();
@@ -261,8 +261,8 @@ class ArchivePtr {
 template <class T>
 class HeapArray {
     public:
-    /* 0000 */ uint32_t m_count;
-    /* 0004 */ T* m_data;
+    uint32_t m_count;
+    T* m_data;
 
     HeapArray(uint32_t count);
     ~HeapArray();
@@ -300,10 +300,10 @@ namespace Mopaq {
 
 bool SFileAuthenticateArchiveEx(System_SFile::ARCHIVEREC* handle, AuthResult* result, const uint8_t* modulus, uint32_t modulusSize, const uint8_t* exponent, uint32_t exponentSize, const char* salt);
 struct ArchiveOptions {
-    /* 0000 */ uint32_t m_sectorSize;
-    /* 0004 */ uint32_t unk_0004;
-    /* 0008 */ bool m_compressedTables;
-    /* 0009 */ uint8_t unused_0009[3];
+    uint32_t m_sectorSize;
+    uint32_t unk_0004;
+    bool m_compressedTables;
+    uint8_t unused_0009[3];
 };
 
 bool SFileCloseArchive(System_SFile::ARCHIVEREC* handle);
@@ -323,15 +323,12 @@ bool SFileSetBasePath(const char* path);
 }
 }
 
-// VERIFY: 6d32e555 manual
-// OFFSET: [0x0042EA10, 0x0042ED30]
 template <class T>
 System_SFile::HeapArray<T>::HeapArray(uint32_t count) {
     this->m_count = count;
     this->m_data = count ? new T[count] : nullptr;
 }
 
-// INLINED
 template <class T>
 System_SFile::HeapArray<T>::~HeapArray() {
     delete[] this->m_data;

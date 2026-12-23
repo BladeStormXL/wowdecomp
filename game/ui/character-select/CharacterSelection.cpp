@@ -50,40 +50,27 @@
 #include "game/entities/units/Unit_C.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x009F3CD0
 const int32_t g_scriptSexIndex[3] = { GENDER_MALE, GENDER_FEMALE, GENDER_NONE };
 
-// STATIC: 0x00AC441C
 static float s_characterGlow = 0.4f;
 
-// STATIC: 0x00AC4420
 static float s_ghostGlow = 0.15f;
 
-// STATIC: 0x00AC436C
 int32_t CCharacterSelection::s_selectionIndex = -1;
 
-// STATIC: 0x00B6B1FC
 CSimpleModelFFX* CCharacterSelection::m_modelFrame;
 
-// STATIC: 0x00B6B200
 int32_t CCharacterSelection::s_characterCount;
 
-// STATIC: 0x00B6B204
 float CCharacterSelection::s_charFacing;
 
-// STATIC: 0x00B6B208
 uint32_t CCharacterSelection::s_raceRestrictions[NUM_RACE_RESTRICTIONS];
 
-// STATIC: 0x00B6B238
 TSGrowableArray<CharacterSelectionDisplay> CCharacterSelection::s_characterList;
 
-// VERIFY: ef583a6e manual
-// OFFSET: 0x005EEB70
 void CCharacterSelection::Initialize() {
 }
 
-// VERIFY: cead22db auto
-// OFFSET: 0x004E38F0
 void CCharacterSelection::Shutdown() {
     LoadingScreenMiniDisable();
 
@@ -119,8 +106,6 @@ void CCharacterSelection::Shutdown() {
     CharacterSelectionDisplay::SetSelectedCharacterInfo(nullptr);
 }
 
-// VERIFY: d8b19604 auto
-// OFFSET: 0x004E2C30
 void CGlueMgr::ProcessAttachment(CM2Model* model, int32_t effectID, uint32_t attachID) {
     if (!model->HasAttachment(attachID)) {
         return;
@@ -145,8 +130,6 @@ void CGlueMgr::ProcessAttachment(CM2Model* model, int32_t effectID, uint32_t att
     effect->Release();
 }
 
-// VERIFY: 01cf543c manual
-// OFFSET: 0x004E2CE0
 void CGlueMgr::AttachCharacterSelectVisuals(CM2Model* model) {
     SpellVisualKitRec* kitRec = g_spellVisualKitDB.GetRecord(SPELL_VISUAL_KIT_ID_GHOST);
 
@@ -192,8 +175,6 @@ void CGlueMgr::AttachCharacterSelectVisuals(CM2Model* model) {
     }
 }
 
-// VERIFY: 61c6f157 auto
-// OFFSET: 0x004E0110
 void CCharacterSelection::ModelLoadedCallback(CM2Model* model, void* arg) {
     if (model->HasEvent(M2_EVENT_ID::WeaponTop_WTT) && model->HasEvent(M2_EVENT_ID::WeaponBottom_WTB)) {
         model->m_runtimeFlags |= M2_FLAGS::M2_UNKNOWN_20;
@@ -202,14 +183,12 @@ void CCharacterSelection::ModelLoadedCallback(CM2Model* model, void* arg) {
     }
 }
 
-// VERIFY: 91e60469 auto
-// OFFSET: 0x004E27C0
 void CCharacterSelection::GuildCallback(int32_t guildID, const WOWGUID& guid, void* param, bool success) {
     if (!guildID || !success) {
         return;
     }
 
-    STORM_ASSERT(g_guildInfoCache.GetRecord(guildID, WOWGUID(), nullptr, nullptr, false)); // 12213: "g_guildInfoCache.GetRecord(guildID)"
+    STORM_ASSERT(g_guildInfoCache.GetRecord(guildID, WOWGUID(), nullptr, nullptr, false));
 
     for (int32_t i = 0; i < static_cast<int32_t>(CCharacterSelection::s_characterList.Count()); i++) {
         if (CCharacterSelection::s_characterList[i].m_characterInfo.guildID != static_cast<uint32_t>(guildID)) {
@@ -228,8 +207,6 @@ void CCharacterSelection::GuildCallback(int32_t guildID, const WOWGUID& guid, vo
     }
 }
 
-// VERIFY: 9fe08e4d auto
-// OFFSET: 0x004E2870
 void CCharacterSelection::UpdateCharacterName(WOWGUID guid, const char* name) {
     uint32_t index;
 
@@ -259,8 +236,6 @@ void CCharacterSelection::UpdateCharacterName(WOWGUID guid, const char* name) {
     FrameScript_SignalEvent(GLUE_EVENT_CHARACTER_LIST_UPDATE, nullptr);
 }
 
-// VERIFY: 945f4dbd auto
-// OFFSET: 0x004E29E0
 void CCharacterSelection::UpdateCharacterInfo(WOWGUID guid, const char* name, uint8_t sexID, uint8_t skinColorID, uint8_t faceID, uint8_t hairStyleID, uint8_t hairColorID, uint8_t facialHairStyleID, uint8_t raceID) {
     uint32_t index;
 
@@ -304,8 +279,6 @@ void CCharacterSelection::UpdateCharacterInfo(WOWGUID guid, const char* name, ui
     FrameScript_SignalEvent(GLUE_EVENT_CHARACTER_LIST_UPDATE, nullptr);
 }
 
-// VERIFY: db6735fe manual
-// OFFSET: 0x004E2BD0
 void CCharacterSelection::UpdateCharacterNameDeclension(WOWGUID guid) {
     for (uint32_t index = 0; index < CCharacterSelection::s_characterList.Count(); index++) {
         if (CCharacterSelection::s_characterList[index].m_characterInfo.guid == guid) {
@@ -315,8 +288,6 @@ void CCharacterSelection::UpdateCharacterNameDeclension(WOWGUID guid) {
     }
 }
 
-// VERIFY: 805a43b3 auto
-// OFFSET: 0x004E2EF0
 CharacterSelectionDisplay* CCharacterSelection::GetCharacterDisplay(uint32_t index) {
     if (index < CCharacterSelection::s_characterList.Count()) {
         return &CCharacterSelection::s_characterList[index];
@@ -325,8 +296,6 @@ CharacterSelectionDisplay* CCharacterSelection::GetCharacterDisplay(uint32_t ind
     return nullptr;
 }
 
-// VERIFY: 68f0d05a auto
-// OFFSET: 0x004E2F10
 int32_t CCharacterSelection::Idle(const void* data, void* param) {
     if (CCharacterSelection::s_selectionIndex < 0 || CCharacterSelection::s_selectionIndex >= static_cast<int32_t>(CCharacterSelection::s_characterList.Count())) {
         CGlueLoading::Idle(nullptr);
@@ -337,15 +306,11 @@ int32_t CCharacterSelection::Idle(const void* data, void* param) {
     return 1;
 }
 
-// VERIFY: f62a960c auto
-// OFFSET: 0x004E3120
 void CCharacterSelection::OnHide() {
     EventUnregister(EVENT_ID_IDLE, &CCharacterSelection::Idle);
     LoadingScreenMiniDisable();
 }
 
-// VERIFY: 61faf5ca auto
-// OFFSET: 0x004E3A20
 void CCharacterSelection::GenericLightingCallback(CM2Model* model, CM2Lighting* lighting, void* arg) {
     CM2LightArray* lights = static_cast<CM2LightArray*>(arg);
     CharacterSelectionDisplay* display = CCharacterSelection::s_selectionIndex < 0 || CCharacterSelection::s_selectionIndex >= static_cast<int32_t>(CCharacterSelection::s_characterList.Count()) ? nullptr : &CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex];
@@ -392,8 +357,6 @@ void CCharacterSelection::GenericLightingCallback(CM2Model* model, CM2Lighting* 
     }
 }
 
-// VERIFY: ca485bb6 auto
-// OFFSET: 0x004E3C10
 void CCharacterSelection::SetBackgroundModel(const char* modelName) {
     if (!CCharacterSelection::m_modelFrame || !modelName || !*modelName) {
         return;
@@ -415,16 +378,12 @@ void CCharacterSelection::SetBackgroundModel(const char* modelName) {
     }
 }
 
-// VERIFY: fcc3bd5f auto
-// OFFSET: 0x004E3CA0
 void CCharacterSelection::EnumerateCharactersCallback(CHARACTER_INFO& info, void* param) {
-    STORM_ASSERT(CCharacterSelection::s_characterList.Count() < MAX_CHARACTERS_PER_REALM); // 12213: "m_characterList.Count() < MAX_CHARACTERS_PER_REALM"
+    STORM_ASSERT(CCharacterSelection::s_characterList.Count() < MAX_CHARACTERS_PER_REALM);
     memcpy(&CCharacterSelection::s_characterList.New()->m_characterInfo, &info, sizeof(info));
     LoadAddOnEnableState(info.name);
 }
 
-// VERIFY: 3fe94d69 manual
-// OFFSET: 0x004E3CD0
 void CCharacterSelection::ShowCharacter() {
     if (CCharacterSelection::s_selectionIndex < 0 || CCharacterSelection::s_selectionIndex >= static_cast<int32_t>(CCharacterSelection::s_characterList.Count())) {
         return;
@@ -626,8 +585,6 @@ void CCharacterSelection::ShowCharacter() {
     CGlueLoading::StartLoad(CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_component, newComponent);
 }
 
-// VERIFY: eafa3254 manual
-// OFFSET: 0x004E4610
 void CCharacterSelection::UpdateCharacterList() {
     ClearAddOnEnableState(nullptr);
     CCharacterSelection::s_characterList.SetCount(0);
@@ -685,8 +642,6 @@ void CCharacterSelection::UpdateCharacterList() {
     FrameScript_SignalEvent(GLUE_EVENT_CHARACTER_LIST_UPDATE, nullptr);
 }
 
-// VERIFY: 83731d6e auto
-// OFFSET: 0x004E47F0
 void CCharacterSelection::ClearCharacterList() {
     CCharacterSelection::s_characterList.SetCount(0);
 
@@ -709,8 +664,6 @@ void CCharacterSelection::ClearCharacterList() {
     FrameScript_SignalEvent(GLUE_EVENT_CHARACTER_LIST_UPDATE, nullptr);
 }
 
-// VERIFY: 769d9898 auto
-// OFFSET: 0x004E2F60
 static int32_t Script_SetCharSelectModelFrame(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SetCharSelectModelFrame(\"frameName\")");
@@ -726,15 +679,11 @@ static int32_t Script_SetCharSelectModelFrame(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 68a2a930 manual
-// OFFSET: 0x004E3140
 static int32_t Script_GetNumCharacters(lua_State* L) {
     lua_pushnumber(L, CCharacterSelection::s_characterList.Count());
     return 1;
 }
 
-// VERIFY: c24567ba auto
-// OFFSET: 0x004E2FD0
 static int32_t Script_UpdateSelectionCustomizationScene(lua_State* L) {
     if (static_cast<uint32_t>(CCharacterSelection::s_selectionIndex) < CCharacterSelection::s_characterList.Count()) {
         CCharacterComponent* component = CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_component;
@@ -747,15 +696,11 @@ static int32_t Script_UpdateSelectionCustomizationScene(lua_State* L) {
     return 0;
 }
 
-// VERIFY: cc0ab9ef auto
-// OFFSET: 0x004E3000
 static int32_t Script_GetCharacterSelectFacing(lua_State* L) {
     lua_pushnumber(L, CCharacterSelection::s_charFacing * RAD_TO_DEG);
     return 1;
 }
 
-// VERIFY: 2d87106c auto
-// OFFSET: 0x004E3030
 static int32_t Script_SetCharacterSelectFacing(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetCharacterSelectFacing(degrees)");
@@ -766,8 +711,6 @@ static int32_t Script_SetCharacterSelectFacing(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 19fca637 auto
-// OFFSET: 0x004E3170
 static int32_t Script_GetCharacterInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetCharacterInfo(index)");
@@ -818,8 +761,6 @@ static int32_t Script_GetCharacterInfo(lua_State* L) {
     return 10;
 }
 
-// VERIFY: 927337c9 auto
-// OFFSET: 0x004E33A0
 static int32_t Script_DeleteCharacter(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: DeleteCharacter(index)");
@@ -835,8 +776,6 @@ static int32_t Script_DeleteCharacter(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a99b6877 auto
-// OFFSET: 0x004E3410
 static int32_t Script_RenameCharacter(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: RenameCharacter(index, name)");
@@ -879,8 +818,6 @@ static int32_t Script_RenameCharacter(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f6ef29a9 auto
-// OFFSET: 0x004E3530
 static int32_t Script_DeclineCharacter(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: DeclineCharacter(index, name1, name2, name3, name4, name5)");
@@ -918,8 +855,6 @@ static int32_t Script_DeclineCharacter(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 433a84a4 manual
-// OFFSET: 0x004E3620
 static int32_t Script_GetSelectBackgroundModel(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetSelectBackgroundModel(index)");
@@ -972,8 +907,6 @@ static int32_t Script_GetSelectBackgroundModel(lua_State* L) {
     return 1;
 }
 
-// VERIFY: bd068651 auto
-// OFFSET: 0x004E44E0
 static int32_t Script_SetCharSelectBackground(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SetCharSelectBackground(\"filename\")");
@@ -984,8 +917,6 @@ static int32_t Script_SetCharSelectBackground(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e07b5113 auto
-// OFFSET: 0x004E4530
 static int32_t Script_GetCharacterListUpdate(lua_State* L) {
     CCharacterSelection::s_characterList.SetCount(0);
 
@@ -1001,8 +932,6 @@ static int32_t Script_GetCharacterListUpdate(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 4842f40a auto
-// OFFSET: 0x004E4580
 static int32_t Script_SelectCharacter(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SelectCharacter(index)");
@@ -1027,7 +956,6 @@ static int32_t Script_SelectCharacter(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00AC4378
 static FrameScript_Method s_scriptFunctions[] = {
     { "SetCharSelectModelFrame", &Script_SetCharSelectModelFrame },
     { "SetCharSelectBackground", &Script_SetCharSelectBackground },
@@ -1044,16 +972,12 @@ static FrameScript_Method s_scriptFunctions[] = {
     { "GetSelectBackgroundModel", &Script_GetSelectBackgroundModel },
 };
 
-// VERIFY: 55f0de4b auto
-// OFFSET: 0x004E2570
 void CharSelectRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_scriptFunctions) / sizeof(s_scriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_scriptFunctions[i].name, s_scriptFunctions[i].method);
     }
 }
 
-// VERIFY: 96271309 auto
-// OFFSET: 0x004E25A0
 void CharSelectUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_scriptFunctions) / sizeof(s_scriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_scriptFunctions[i].name);

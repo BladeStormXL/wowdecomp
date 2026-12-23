@@ -7,8 +7,6 @@ SummonPropertiesRec::SummonPropertiesRec() {
 SummonPropertiesRec::~SummonPropertiesRec() {
 }
 
-// VERIFY: e7470c1d auto
-// OFFSET: 0x008B9950
 const char* SummonPropertiesRec::GetFilename() {
     return "DBFilesClient\\SummonProperties.dbc";
 }

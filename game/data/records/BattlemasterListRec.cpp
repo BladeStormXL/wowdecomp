@@ -8,14 +8,10 @@ BattlemasterListRec::BattlemasterListRec() {
 BattlemasterListRec::~BattlemasterListRec() {
 }
 
-// VERIFY: 63a2fa28 auto
-// OFFSET: 0x008AA710
 const char* BattlemasterListRec::GetFilename() {
     return "DBFilesClient\\BattlemasterList.dbc";
 }
 
-// VERIFY: fd343852 auto
-// OFFSET: 0x008AA720
 bool BattlemasterListRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

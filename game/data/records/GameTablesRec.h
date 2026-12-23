@@ -9,10 +9,10 @@ class SFileImpl;
 
 class GameTablesRec {
     public:
-    /* 0000 */ const char* m_name;
-    /* 0004 */ int32_t m_numRows;
-    /* 0008 */ int32_t m_numColumns;
-    /* 000C */ int32_t m_generatedID;
+    const char* m_name;
+    int32_t m_numRows;
+    int32_t m_numColumns;
+    int32_t m_generatedID;
 
     GameTablesRec();
     ~GameTablesRec();

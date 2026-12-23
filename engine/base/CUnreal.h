@@ -16,7 +16,7 @@ class CUnreal {
     static CUnreal Reciprocal(const CUnreal& a);
     static CUnreal Round(const CUnreal& value);
 
-    /* 0000 */ uint32_t bits;
+    uint32_t bits;
 };
 
 CUnreal operator*(const CUnreal& l, const CUnreal& r);

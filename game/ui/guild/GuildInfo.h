@@ -98,27 +98,27 @@ enum GUILD_MEMBER_STATUS : uint8_t {
 };
 
 struct GuildRankInfo {
-    /* 0000 */ uint32_t m_rights; // GUILD_RANK_RIGHTS
-    /* 0004 */ int32_t m_bankMoneyPerDay;
-    /* 0008 */ uint32_t m_bankTabRights[MAX_GUILDBANK_TABS]; // GUILDBANK_TAB_RIGHTS
-    /* 0020 */ int32_t m_bankTabStacksPerDay[MAX_GUILDBANK_TABS];
+    uint32_t m_rights; // GUILD_RANK_RIGHTS
+    int32_t m_bankMoneyPerDay;
+    uint32_t m_bankTabRights[MAX_GUILDBANK_TABS]; // GUILDBANK_TAB_RIGHTS
+    int32_t m_bankTabStacksPerDay[MAX_GUILDBANK_TABS];
 };
 
 struct GuildMemberInfo {
-    /* 0000 */ WOWGUID m_guid;
-    /* 0008 */ char m_name[48];
-    /* 0038 */ int32_t m_level;
-    /* 003C */ int32_t m_class;
-    /* 0040 */ int32_t m_gender;
-    /* 0044 */ int32_t m_zoneID;
-    /* 0048 */ int32_t m_rank;
-    /* 004C */ int32_t m_online;
-    /* 0050 */ uint8_t m_status;
-    /* 0051 */ uint8_t unk_0051;
-    /* 0052 */ char m_note[128];
-    /* 00D2 */ char m_officerNote[128];
-    /* 0152 */ uint8_t unused_0152[2];
-    /* 0154 */ float m_lastOnline;
+    WOWGUID m_guid;
+    char m_name[48];
+    int32_t m_level;
+    int32_t m_class;
+    int32_t m_gender;
+    int32_t m_zoneID;
+    int32_t m_rank;
+    int32_t m_online;
+    uint8_t m_status;
+    uint8_t unk_0051;
+    char m_note[128];
+    char m_officerNote[128];
+    uint8_t unused_0152[2];
+    float m_lastOnline;
 };
 
 // Guild roster sort columns; names follow the SortGuildRoster type strings.
@@ -135,8 +135,8 @@ enum GUILD_ROSTER_SORT_COLUMN : int32_t {
 };
 
 struct GuildRosterSortCriteria {
-    /* 0000 */ int32_t m_column; // GUILD_ROSTER_SORT_COLUMN
-    /* 0004 */ int32_t m_descending;
+    int32_t m_column; // GUILD_ROSTER_SORT_COLUMN
+    int32_t m_descending;
 };
 
 struct GuildEventLogEntry {
@@ -150,17 +150,17 @@ struct GuildEventLogEntry {
         EVENT_QUIT = 6,
     };
 
-    /* 0000 */ uint32_t m_type; // EVENT_TYPE
-    /* 0004 */ uint32_t unused_0004;
-    /* 0008 */ WOWGUID m_player1;
-    /* 0010 */ WOWGUID m_player2;
-    /* 0018 */ uint32_t m_rank;
-    /* 001C */ uint32_t m_time;
+    uint32_t m_type; // EVENT_TYPE
+    uint32_t unused_0004;
+    WOWGUID m_player1;
+    WOWGUID m_player2;
+    uint32_t m_rank;
+    uint32_t m_time;
 };
 
 struct GuildRankFlag {
-    /* 0000 */ uint32_t m_mask;
-    /* 0004 */ BOOL m_enabled;
+    uint32_t m_mask;
+    BOOL m_enabled;
 };
 
 class CGGuildInfo {

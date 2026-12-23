@@ -25,8 +25,8 @@ enum SPELL_CATEGORY_FLAGS : int32_t {
 
 class SpellCategoryRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_flags;
+    int32_t m_id;
+    int32_t m_flags;
 
     SpellCategoryRec();
     ~SpellCategoryRec();

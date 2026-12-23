@@ -8,10 +8,10 @@ class CImVector;
 
 class C4Vector {
     public:
-    /* 0000 */ float x;
-    /* 0004 */ float y;
-    /* 0008 */ float z;
-    /* 000C */ float w;
+    float x;
+    float y;
+    float z;
+    float w;
 
     C4Vector() = default;
     C4Vector(const CImVector& color);

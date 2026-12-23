@@ -23,23 +23,18 @@
 #include "engine/math/geometry/CiRect.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x00AF0A0C
 TSList<CMapChunkLiquid, TSGetExplicitLink<CMapChunkLiquid> > CMapChunkLiquidBuf::s_bufEntryList = TSExplicitList<CMapChunkLiquid, offsetof(CMapChunkLiquid, m_link)>();
 
 #if defined(WOWDECOMP_ASSERTIONS)
 void CMapChunkLiquidBuf::AssertCacheEmpty() { // (inferred)
-    STORM_ASSERT(s_bufEntryList.Head() == nullptr); // 12213: "s_bufEntryList.Head() == __null"
+    STORM_ASSERT(s_bufEntryList.Head() == nullptr);
 }
 #endif
 
-// STATIC: 0x00D2DD2C
 Liquid::CWaveManager* CChunkLiquid::s_waveManager;
 
-// STATIC: 0x00D2DD30
 int32_t CChunkLiquid::s_waveManagerRefs;
 
-// VERIFY: da69d24e auto
-// OFFSET: 0x007CDE10
 void CChunkLiquid::Purge() {
     if (this->m_instance) {
         this->m_instance->Release();
@@ -47,8 +42,6 @@ void CChunkLiquid::Purge() {
     }
 }
 
-// VERIFY: 0d06cb60 auto
-// OFFSET: 0x007CDE30
 void CChunkLiquid::UpdateResourcePurging() {
     if (this->resPurgeTimer >= 2.0f) {
         if (this->m_instance) {
@@ -63,22 +56,16 @@ void CChunkLiquid::UpdateResourcePurging() {
     }
 }
 
-// VERIFY: a8377593 manual
-// OFFSET: 0x007CDE80
 void CChunkLiquid::GetAaBox(CAaBox& aaBox) const {
     aaBox = this->owner->bbox;
     aaBox.b.z = this->m_height.l;
     aaBox.t.z = this->m_height.h;
 }
 
-// VERIFY: ab9c5bab auto
-// OFFSET: 0x007CDF50
 bool CMapChunkLiquidBuf::Valid() const {
     return this->m_vertexBuf && this->m_vertexBuf->m_hasData && this->m_vertexBuf->m_valid && this->m_indexBuf && this->m_indexBuf->m_hasData && this->m_indexBuf->m_valid;
 }
 
-// VERIFY: 8f8e7321 manual
-// OFFSET: 0x007CDF80
 void CChunkLiquid::CreateVertXY() {
     STORM_ASSERT(m_vtxData);
 
@@ -108,8 +95,6 @@ void CChunkLiquid::CreateVertXY() {
     }
 }
 
-// VERIFY: 6dc3ffdb manual
-// OFFSET: 0x007CE0B0
 bool CChunkLiquid::GetHeight(const C2Vector& frac, const C2iVector& tile, float& height) const {
     if (tile.x < this->tileBegin.y || tile.y < this->tileBegin.x || tile.x > this->tileEnd.y || tile.y > this->tileEnd.x) {
         return false;
@@ -130,8 +115,6 @@ bool CChunkLiquid::GetHeight(const C2Vector& frac, const C2iVector& tile, float&
     return true;
 }
 
-// VERIFY: cf242b03 manual
-// OFFSET: 0x007CE180
 bool CChunkLiquid::GetTileInfo(const C2iVector& pos, int32_t* type, int32_t* flag6, int32_t* flag7) const {
     if (!this->tiles) {
         return false;
@@ -146,8 +129,6 @@ bool CChunkLiquid::GetTileInfo(const C2iVector& pos, int32_t* type, int32_t* fla
     return *type != 15 && ((*type ^ (this->type - 1)) & 3) == 0;
 }
 
-// VERIFY: b3cebac0 auto
-// OFFSET: 0x007CE1F0
 bool CChunkLiquid::TileExists(uint32_t x, uint32_t y) const {
     if (this->tiles) {
         C2iVector tile;
@@ -168,8 +149,6 @@ bool CChunkLiquid::TileExists(uint32_t x, uint32_t y) const {
     return y >= static_cast<uint32_t>(this->tileBegin.x) && x < static_cast<uint32_t>(this->tileEnd.y) && y < static_cast<uint32_t>(this->tileEnd.x) && this->tileBits.Get(x + (this->tileEnd.y - this->tileBegin.y) * (y - this->tileBegin.x) - this->tileBegin.y);
 }
 
-// VERIFY: 51ae5fe3 manual
-// OFFSET: 0x007CE270
 void CChunkLiquid::BuildIndices(uint16_t* indices, uint16_t baseVertex, CGxBatch* batch) const {
     uint16_t* out = indices;
     uint16_t vertex = baseVertex;
@@ -214,8 +193,6 @@ void CChunkLiquid::BuildIndices(uint16_t* indices, uint16_t baseVertex, CGxBatch
     batch->m_count += out - indices;
 }
 
-// VERIFY: a801c800 manual
-// OFFSET: 0x007CE390
 void CChunkLiquid::BuildVertices(const C44Matrix* transform, uint32_t stride, C3Vector** position, C3Vector** normal, uint32_t** color, C2Vector** texCoord1, C2Vector** texCoord0) const {
     const DepthCoordTable* depthCoords = CMap::GetDepthCoordTable(this->type);
     bool customTexCoords = this->vertexFormat == LIQUID_VERTEX_HEIGHT_TEXCOORD;
@@ -277,8 +254,6 @@ void CChunkLiquid::BuildVertices(const C44Matrix* transform, uint32_t stride, C3
     }
 }
 
-// VERIFY: ef77a0e3 manual
-// OFFSET: 0x007CE520
 CAaSphere* CChunkLiquid::GetSphere() {
     if (this->sphere.r < 0.0f) {
         CAaBox& bbox = this->owner->bbox;
@@ -294,7 +269,6 @@ CAaSphere* CChunkLiquid::GetSphere() {
     return &this->sphere;
 }
 
-// INLINED
 CMapChunkLiquidBuf::CMapChunkLiquidBuf() {
     this->m_flags = CMapChunkLiquidBuf::FLAGS::NONE;
     this->m_flushTimer = 0.0f;
@@ -306,8 +280,6 @@ CMapChunkLiquidBuf::CMapChunkLiquidBuf() {
     this->m_indexPool = nullptr;
 }
 
-// VERIFY: 1c787e83 manual
-// OFFSET: 0x007CED30
 CMapChunkLiquidBuf::~CMapChunkLiquidBuf() {
     if (this->m_vertexBuf) {
         CGxBuf* buf = this->m_vertexBuf;
@@ -334,8 +306,6 @@ CMapChunkLiquidBuf::~CMapChunkLiquidBuf() {
     }
 }
 
-// VERIFY: 61df3203 manual
-// OFFSET: 0x007CEE10
 CChunkLiquid::CChunkLiquid() {
     this->tileBegin.x = 0;
     this->tileBegin.y = 0;
@@ -359,15 +329,13 @@ CChunkLiquid::CChunkLiquid() {
     }
 }
 
-// VERIFY: 10ec5edc manual
-// OFFSET: 0x007CEEF0
 CChunkLiquid::~CChunkLiquid() {
     if (CChunkLiquid::s_waveManagerRefs) {
         CChunkLiquid::s_waveManager->Release();
         CChunkLiquid::s_waveManagerRefs--;
     }
 
-    STORM_ASSERT(m_instance == nullptr); // 12213: "m_instance == __null"
+    STORM_ASSERT(m_instance == nullptr);
 
     if (this->m_vtxData) {
         delete this->m_vtxData;
@@ -375,8 +343,6 @@ CChunkLiquid::~CChunkLiquid() {
     }
 }
 
-// VERIFY: 86f2eb61 manual
-// OFFSET: 0x007CEFD0
 CMapChunkLiquidBuf* CMapChunkLiquidBuf::CreateBuf(uint32_t vertexCount, uint32_t indexCount, int32_t flags, uint32_t vertexSize) {
     void* mem = SMemAlloc(sizeof(CMapChunkLiquidBuf), __FILE__, __LINE__, 0);
 
@@ -403,17 +369,12 @@ CMapChunkLiquidBuf* CMapChunkLiquidBuf::CreateBuf(uint32_t vertexCount, uint32_t
     return buf;
 }
 
-// INLINED
 CMapChunkLiquid::CMapChunkLiquid() {
 }
 
-// VERIFY: 3a225d8f manual
-// OFFSET: 0x007CF0C0
 CMapChunkLiquid::~CMapChunkLiquid() {
 }
 
-// VERIFY: ac9225a1 manual
-// OFFSET: 0x007CF140
 CMapChunkLiquidBuf* CMapChunkLiquidBuf::Alloc(uint32_t vertexCount, uint32_t indexCount, int32_t flags, EGxVertexBufferFormat format) {
     uint32_t vertexSize = GxVertexSize(format);
 
@@ -431,8 +392,6 @@ CMapChunkLiquidBuf* CMapChunkLiquidBuf::Alloc(uint32_t vertexCount, uint32_t ind
     return CMapChunkLiquidBuf::CreateBuf(vertexCount, indexCount, flags, vertexSize);
 }
 
-// VERIFY: e344dd13 manual
-// OFFSET: 0x007CF200
 void CChunkLiquid::Batch() {
     STORM_ASSERT(!m_instance);
 
@@ -526,8 +485,6 @@ void CChunkLiquid::Batch() {
     instance->Release();
 }
 
-// VERIFY: 0f8f770e manual
-// OFFSET: 0x007CF790
 void CMapChunkLiquidBuf::Free(CMapChunkLiquidBuf* buf) {
     CMapChunkLiquid* list;
 
@@ -548,8 +505,6 @@ void CMapChunkLiquidBuf::Free(CMapChunkLiquidBuf* buf) {
     list->m_liquids.LinkToTail(buf);
 }
 
-// VERIFY: 9b76b6fd manual
-// OFFSET: 0x007CF840
 void CMapChunkLiquidBuf::Update(float elapsed) {
     CMapChunkLiquid* list = CMapChunkLiquidBuf::s_bufEntryList.Head();
 
@@ -582,8 +537,6 @@ void CMapChunkLiquidBuf::Update(float elapsed) {
     }
 }
 
-// VERIFY: 3c1420a2 auto
-// OFFSET: 0x007CF9A0
 void CChunkLiquid::RenderPrep() {
     if (!this->m_instance) {
         this->Batch();
@@ -596,8 +549,6 @@ void CChunkLiquid::RenderPrep() {
     this->resPurgeTimer = 0.0f;
 }
 
-// VERIFY: 87f4391a manual
-// OFFSET: 0x007CF9E0
 void CMap::FreeAllChunkLiquids() {
     CMapChunkLiquid* list = CMapChunkLiquidBuf::s_bufEntryList.Head();
 
@@ -618,8 +569,6 @@ void CMap::FreeAllChunkLiquids() {
     }
 }
 
-// VERIFY: 0b0a7aa2 manual
-// OFFSET: 0x007CE5D0
 bool CChunkLiquid::GetTris(World::TriData* triData, uint8_t* codes, const C2iVector& start, const C2iVector& size) const {
     int32_t stride = this->tileEnd.y - this->tileBegin.y + 1;
     int32_t vertTris[6];
@@ -705,8 +654,6 @@ bool CChunkLiquid::GetTris(World::TriData* triData, uint8_t* codes, const C2iVec
     return batch != nullptr;
 }
 
-// VERIFY: 9cf4f78e manual
-// OFFSET: 0x007CE960
 bool CChunkLiquid::GetTris(World::TriData* triData, const CAaBox& box, const CiRect& rect) {
     CiRect query;
     query.minY = rect.minY;
@@ -740,8 +687,6 @@ bool CChunkLiquid::GetTris(World::TriData* triData, const CAaBox& box, const CiR
     return this->GetTris(triData, codes, start, size);
 }
 
-// VERIFY: 22a3788a manual
-// OFFSET: 0x007CEB80
 bool CChunkLiquid::GetTris(World::TriData* triData, const CFrustum& frustum, const CiRect& rect) const {
     CiRect query;
     query.minY = rect.minY;

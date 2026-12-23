@@ -8,30 +8,21 @@
 #include "game/world/lighting/MapLight.h"
 #include "game/world/World.h"
 
-// STATIC: 0x00D31A00
 CDataAllocator Liquid::s_clientEnvironmentAllocator(sizeof(Liquid::CClientEnvironment), 0x10);
 
-// VERIFY: 6d5d98ec auto
-// OFFSET: 0x007D5100
 void Liquid::ClearClientEnvironments() {
     Liquid::s_clientEnvironmentAllocator.Clear(".?AVCClientEnvironment@Liquid@@", SLOG_OBJECT, 1);
 }
 
-// VERIFY: 5ea0339f auto
-// OFFSET: 0x007D4F10
 void Liquid::CClientEnvironment::SetInteriorFog(int32_t interiorFog) {
     this->m_interiorFog = interiorFog;
 }
 
-// VERIFY: 2f7c754e auto
-// OFFSET: 0x007D4F20
 void Liquid::CClientEnvironment::Release() {
     this->~CClientEnvironment();
     Liquid::s_clientEnvironmentAllocator.PutData(this, nullptr, 0);
 }
 
-// VERIFY: 2a7d5c2c manual
-// OFFSET: 0x007D4F40
 void Liquid::CClientEnvironment::SelectLights(CM2Lighting* lighting) {
     DayNight::DNInfo* dayNight = DayNight::GetInfo();
 
@@ -77,8 +68,6 @@ void Liquid::CClientEnvironment::SelectLights(CM2Lighting* lighting) {
     World::s_m2Scene->SelectLights(lighting);
 }
 
-// VERIFY: 8ab34ec9 auto
-// OFFSET: 0x007D5120
 Liquid::CClientEnvironment* Liquid::CClientEnvironment::Create(int32_t customLight) {
     void* mem = Liquid::s_clientEnvironmentAllocator.GetData(0, ".?AVCClientEnvironment@Liquid@@", SLOG_OBJECT);
     Liquid::CClientEnvironment* environment = mem ? new (mem) Liquid::CClientEnvironment() : nullptr;

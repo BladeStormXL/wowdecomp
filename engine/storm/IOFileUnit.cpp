@@ -2,8 +2,6 @@
 
 namespace Storm {
 
-// VERIFY: 5941ff82 manual
-// OFFSET: 0x006B9DD0
 void IORefcount::Release() {
     IORefcount* refcount = this;
 

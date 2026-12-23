@@ -19,32 +19,22 @@
 #include "game/entities/units/Unit_C.h"
 #include "game/ui/guild/GuildRegistrar.h"
 
-// STATIC: 0x00C22B20
 WOWGUID CGPetitionInfo::m_petitionGUID;
 
-// STATIC: 0x00C22B28
 WOWGUID CGPetitionInfo::m_petitionItem;
 
-// STATIC: 0x00C22B30
 uint32_t CGPetitionInfo::m_petitionId;
 
-// STATIC: 0x00C22B34
 int32_t CGPetitionInfo::m_signed;
 
-// STATIC: 0x00C22B38
 uint32_t CGPetitionInfo::m_numPetitionNames;
 
-// STATIC: 0x00C22B3C
 int32_t CGPetitionInfo::m_pendingNameQueries;
 
-// STATIC: 0x00C22B40
 CGPetition* CGPetitionInfo::m_petition;
 
-// STATIC: 0x00C22B44
 TSGrowableArray<PetitionSignerInfo> CGPetitionInfo::m_signers;
 
-// VERIFY: 81bb7d5a auto
-// OFFSET: 0x005CEA00
 int32_t Packet_SMSG_OFFER_PETITION_ERROR(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
@@ -58,8 +48,6 @@ int32_t Packet_SMSG_OFFER_PETITION_ERROR(void* param, NETMESSAGE msgId, uint32_t
     return 1;
 }
 
-// VERIFY: 48b05410 auto
-// OFFSET: 0x005CEA60
 void CGPetitionInfo::SetPetitionStats(int32_t id) {
     if (CGPetitionInfo::m_petitionId != id) {
         return;
@@ -73,30 +61,22 @@ void CGPetitionInfo::SetPetitionStats(int32_t id) {
     }
 }
 
-// VERIFY: 4cd799fe auto
-// OFFSET: 0x005CEBF0
 void SignatureNameQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (CGPetitionInfo::m_pendingNameQueries && !--CGPetitionInfo::m_pendingNameQueries && CGPetitionInfo::m_petition) {
         FrameScript_SignalEvent(SCRIPT_EVENT_PETITION_SHOW, nullptr);
     }
 }
 
-// VERIFY: 8d5349d7 auto
-// OFFSET: 0x005CEC20
 void PetitionQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         CGPetitionInfo::SetPetitionStats(id);
     }
 }
 
-// VERIFY: a4620e5c auto
-// OFFSET: 0x005CEC40
 void CGPetitionInfo::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_OFFER_PETITION_ERROR, Packet_SMSG_OFFER_PETITION_ERROR, nullptr);
 }
 
-// VERIFY: 9b0171ce auto
-// OFFSET: 0x005CEC60
 void CGPetitionInfo::ClearSignatures() {
     if (CGPetitionInfo::m_pendingNameQueries) {
         for (uint32_t i = 0; i < CGPetitionInfo::m_numPetitionNames; i++) {
@@ -108,8 +88,6 @@ void CGPetitionInfo::ClearSignatures() {
     CGPetitionInfo::m_pendingNameQueries = 0;
 }
 
-// VERIFY: 1e070bc4 manual
-// OFFSET: 0x005CEEF0
 void CGPetitionInfo::SetPetition(WOWGUID petition, int32_t id, WOWGUID item) {
     if (CGPetitionInfo::m_petitionGUID) {
         if (!CGPetitionInfo::m_signed && CGPetitionInfo::m_petition && CGPetitionInfo::m_petition->m_ownerGuid != ClntObjMgrGetActivePlayer()) {
@@ -139,8 +117,6 @@ void CGPetitionInfo::SetPetition(WOWGUID petition, int32_t id, WOWGUID item) {
     }
 }
 
-// VERIFY: 0a010502 manual
-// OFFSET: 0x005CF580
 void CGPetitionInfo::EnterWorld() {
     CGPetitionInfo::m_petitionGUID = WOWGUID{ 0 };
     CGPetitionInfo::m_petitionItem = WOWGUID{ 0 };
@@ -151,14 +127,10 @@ void CGPetitionInfo::EnterWorld() {
     CGPetitionInfo::m_signers.SetCount(10);
 }
 
-// VERIFY: 8452d77d auto
-// OFFSET: 0x005CE9F0
 void CGPetitionInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_OFFER_PETITION_ERROR);
 }
 
-// VERIFY: c20958fb auto
-// OFFSET: 0x005CF650
 void CGPetitionInfo::SetSignatures(uint8_t count, const WOWGUID* guids, const uint32_t* choices) {
     CGPetitionInfo::ClearSignatures();
 
@@ -182,8 +154,6 @@ void CGPetitionInfo::SetSignatures(uint8_t count, const WOWGUID* guids, const ui
     }
 }
 
-// VERIFY: 3e6bcccf manual
-// OFFSET: 0x005CF710
 void CGPetitionInfo::AddSignature(WOWGUID petition, WOWGUID signer) {
     uint32_t count = CGPetitionInfo::m_numPetitionNames;
 
@@ -212,21 +182,15 @@ void CGPetitionInfo::AddSignature(WOWGUID petition, WOWGUID signer) {
     }
 }
 
-// VERIFY: 3777712c auto
-// OFFSET: 0x005CF610
 void CGPetitionInfo::LeaveWorld() {
     CGPetitionInfo::m_signers.Clear();
 }
 
-// VERIFY: b24a9953 manual
-// OFFSET: 0x005CEAC0
 static int32_t Script_GetNumPetitionNames(lua_State* L) {
     lua_pushnumber(L, CGPetitionInfo::m_numPetitionNames);
     return 1;
 }
 
-// VERIFY: 7299a8b6 manual
-// OFFSET: 0x005CF140
 static int32_t Script_SignPetition(lua_State* L) {
     uint8_t slot = 1;
 
@@ -249,8 +213,6 @@ static int32_t Script_SignPetition(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 5cff31d5 manual
-// OFFSET: 0x005CF040
 static int32_t Script_CanSignPetition(lua_State* L) {
     CGPetition* petition = CGPetitionInfo::m_petition;
     BOOL canSign = 1;
@@ -283,15 +245,11 @@ static int32_t Script_CanSignPetition(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4b99a298 auto
-// OFFSET: 0x005CF020
 static int32_t Script_ClosePetition(lua_State* L) {
     CGPetitionInfo::SetPetition(WOWGUID(), 0, WOWGUID());
     return 0;
 }
 
-// VERIFY: e8056899 manual
-// OFFSET: 0x005CECE0
 static int32_t Script_GetPetitionInfo(lua_State* L) {
     CGPetition* petition = CGPetitionInfo::m_petition;
 
@@ -336,8 +294,6 @@ static int32_t Script_GetPetitionInfo(lua_State* L) {
     return 7;
 }
 
-// VERIFY: c92110d9 auto
-// OFFSET: 0x005CEE30
 static int32_t Script_GetPetitionNameInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetPetitionNameInfo(index)");
@@ -358,8 +314,6 @@ static int32_t Script_GetPetitionNameInfo(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9fd1ab6e manual
-// OFFSET: 0x005CF220
 static int32_t Script_OfferPetition(lua_State* L) {
     WOWGUID petitionGuid = CGPetitionInfo::m_petitionGUID;
 
@@ -436,8 +390,6 @@ static int32_t Script_OfferPetition(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d967f9f8 auto
-// OFFSET: 0x005CF450
 static int32_t Script_RenamePetition(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage(RenamePetition(\"name\")");
@@ -464,7 +416,6 @@ static int32_t Script_RenamePetition(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00AD0A60
 static FrameScript_Method s_ScriptFunctions[] = {
     { "ClosePetition", &Script_ClosePetition },
     { "GetPetitionInfo", &Script_GetPetitionInfo },
@@ -476,16 +427,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "RenamePetition", &Script_RenamePetition },
 };
 
-// VERIFY: 6bda2f35 auto
-// OFFSET: 0x005CEB00
 void PetitionInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 92e8a70d auto
-// OFFSET: 0x005CEB30
 void PetitionInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

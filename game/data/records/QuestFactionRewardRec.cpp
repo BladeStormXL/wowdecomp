@@ -7,8 +7,6 @@ QuestFactionRewardRec::QuestFactionRewardRec() {
 QuestFactionRewardRec::~QuestFactionRewardRec() {
 }
 
-// VERIFY: 7c550fa2 auto
-// OFFSET: 0x008B52D0
 const char* QuestFactionRewardRec::GetFilename() {
     return "DBFilesClient\\QuestFactionReward.dbc";
 }

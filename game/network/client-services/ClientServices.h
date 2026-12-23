@@ -15,9 +15,9 @@ struct CVar;
 class Login;
 
 struct CLIENTCDKEY {
-    /* 0000 */ uint16_t m_length;
-    /* 0002 */ uint8_t unused_0002[2];
-    /* 0004 */ uint8_t m_key[28];
+    uint16_t m_length;
+    uint8_t unused_0002[2];
+    uint8_t m_key[28];
 };
 
 class ClientConnection : public RealmConnection {
@@ -35,18 +35,18 @@ class ClientConnection : public RealmConnection {
         LOGIN_FAILURE_UI_LOCKED_BY_MOBILE_AH = 8,
     };
 
-    /* 2F3C */ uint32_t m_connected;
-    /* 2F40 */ uint32_t m_characterLoggedIn;
-    /* 2F44 */ int32_t m_statusComplete;
-    /* 2F48 */ int32_t m_statusResult;
-    /* 2F4C */ WOWCS_OPS m_statusOp;
-    /* 2F50 */ int32_t m_errorCode;
-    /* 2F54 */ BOOL m_inGame;
-    /* 2F58 */ uint8_t m_quitAfterLogout;
-    /* 2F59 */ uint8_t m_loggingOut;
-    /* 2F5A */ uint8_t m_realmConnectPending;
-    /* 2F5B */ uint8_t unused_2F5B[1];
-    /* 2F5C */ void (*m_cleanup)();
+    uint32_t m_connected;
+    uint32_t m_characterLoggedIn;
+    int32_t m_statusComplete;
+    int32_t m_statusResult;
+    WOWCS_OPS m_statusOp;
+    int32_t m_errorCode;
+    BOOL m_inGame;
+    uint8_t m_quitAfterLogout;
+    uint8_t m_loggingOut;
+    uint8_t m_realmConnectPending;
+    uint8_t unused_2F5B[1];
+    void (*m_cleanup)();
 
     ~ClientConnection() override;
     int32_t HandleConnect() override;

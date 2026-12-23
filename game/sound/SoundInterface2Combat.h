@@ -6,14 +6,14 @@
 #include "game/sound/Types.h"
 
 struct IMPACTSOUND {
-    /* 0000 */ int32_t m_soundId;
-    /* 0004 */ int32_t m_critSoundId;
+    int32_t m_soundId;
+    int32_t m_critSoundId;
 
     IMPACTSOUND();
 };
 
 struct IMPACTSOUNDARRAY {
-    /* 0000 */ IMPACTSOUND m_sounds[10][NUM_WEAPONMATERIALS];
+    IMPACTSOUND m_sounds[10][NUM_WEAPONMATERIALS];
 };
 
 #endif

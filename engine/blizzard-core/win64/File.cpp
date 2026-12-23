@@ -12,7 +12,6 @@
 #include "engine/blizzard-core/system/Time.h"
 #include "engine/blizzard-core/threads/ThreadLocalStorage.h"
 
-// OFFSET: 0x0042D500
 void System_File::Stacked::Throttle(int64_t bytes, int64_t elapsed) {
     if (s_throttleDelay > 0) {
         Sleep(s_throttleDelay);

@@ -8,9 +8,9 @@
 
 class CAccountMsgHeaders : public CKBPage {
     public:
-    /* 0040 */ int32_t m_count;
-    /* 0044 */ CKBIterator m_iterator;
-    /* 004C */ TSGrowableArray<int32_t> m_opened;
+    int32_t m_count;
+    CKBIterator m_iterator;
+    TSGrowableArray<int32_t> m_opened;
 
     virtual ~CAccountMsgHeaders();
     virtual void _SendSuccessEvent();

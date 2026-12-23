@@ -9,8 +9,6 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "engine/math/cmath.h"
 
-// VERIFY: 7ff99a36 auto
-// OFFSET: 0x004A61F0
 static int32_t Script_SetOrigin(lua_State* L) {
     CSimpleRotationAnim* anim = static_cast<CSimpleRotationAnim*>(FrameScript_GetObjectThis(L, CSimpleRotationAnim::GetObjectType()));
 
@@ -30,8 +28,6 @@ static int32_t Script_SetOrigin(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a6304d69 manual
-// OFFSET: 0x004A62C0
 static int32_t Script_GetOrigin(lua_State* L) {
     CSimpleRotationAnim* anim = static_cast<CSimpleRotationAnim*>(FrameScript_GetObjectThis(L, CSimpleRotationAnim::GetObjectType()));
 
@@ -44,8 +40,6 @@ static int32_t Script_GetOrigin(lua_State* L) {
     return 3;
 }
 
-// VERIFY: cc4b1cd0 auto
-// OFFSET: 0x004A6340
 static int32_t Script_SetDegrees(lua_State* L) {
     CSimpleRotationAnim* anim = static_cast<CSimpleRotationAnim*>(FrameScript_GetObjectThis(L, CSimpleRotationAnim::GetObjectType()));
 
@@ -59,16 +53,12 @@ static int32_t Script_SetDegrees(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 191fe43b manual
-// OFFSET: 0x004A63C0
 static int32_t Script_GetDegrees(lua_State* L) {
     CSimpleRotationAnim* anim = static_cast<CSimpleRotationAnim*>(FrameScript_GetObjectThis(L, CSimpleRotationAnim::GetObjectType()));
     lua_pushnumber(L, anim->m_radians * RAD_TO_DEG);
     return 1;
 }
 
-// VERIFY: 22ae1dec auto
-// OFFSET: 0x004A6410
 static int32_t Script_SetRadians(lua_State* L) {
     CSimpleRotationAnim* anim = static_cast<CSimpleRotationAnim*>(FrameScript_GetObjectThis(L, CSimpleRotationAnim::GetObjectType()));
 
@@ -82,28 +72,21 @@ static int32_t Script_SetRadians(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c7a7e355 manual
-// OFFSET: 0x004A6490
 static int32_t Script_GetRadians(lua_State* L) {
     CSimpleRotationAnim* anim = static_cast<CSimpleRotationAnim*>(FrameScript_GetObjectThis(L, CSimpleRotationAnim::GetObjectType()));
     lua_pushnumber(L, anim->m_radians);
     return 1;
 }
 
-// VERIFY: 3538788e auto
-// OFFSET: 0x004A64E0
 void CSimpleRotationAnim::CreateScriptMetaTable() {
     CSimpleRotationAnim::s_metatable = FrameScript_Object::CreateScriptMetaTable(FrameScript_GetContext(), &CSimpleRotationAnim::RegisterScriptMethods);
 }
 
-// VERIFY: ed18cc33 auto
-// OFFSET: 0x004A4D10
 void CSimpleRotationAnim::DestroyScriptMetaTable() {
     luaL_unref(FrameScript_GetContext(), LUA_REGISTRYINDEX, CSimpleRotationAnim::s_metatable);
     CSimpleRotationAnim::s_metatable = LUA_NOREF;
 }
 
-// STATIC: 0x00AC19F0
 static FrameScript_Method s_ScriptMethods[] = {
     { "SetOrigin", &Script_SetOrigin },
     { "GetOrigin", &Script_GetOrigin },
@@ -113,8 +96,6 @@ static FrameScript_Method s_ScriptMethods[] = {
     { "GetRadians", &Script_GetRadians },
 };
 
-// VERIFY: 3026a0e3 manual
-// OFFSET: 0x004A4CE0
 void CSimpleRotationAnim::RegisterScriptMethods(lua_State* L) {
     CSimpleAnim::RegisterScriptMethods(L);
     FrameScript_Object::FillScriptMethodTable(L, s_ScriptMethods, sizeof(s_ScriptMethods) / sizeof(s_ScriptMethods[0]));

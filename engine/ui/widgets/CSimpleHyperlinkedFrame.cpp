@@ -7,36 +7,26 @@
 #include "engine/storm/storm.h"
 #include "third-party/lua-5.1/src/lua.h"
 
-// STATIC: 0x00DCE668
 CDataAllocator CSimpleHyperlinkButton::s_simpleHyperlinkButtonHeap(sizeof(CSimpleHyperlinkButton), 10);
 
-// INLINED
 void CSimpleHyperlinkButton::operator delete(void* ptr) {
     if (ptr) {
         CSimpleHyperlinkButton::s_simpleHyperlinkButtonHeap.PutData(ptr, nullptr, 0);
     }
 }
 
-// VERIFY: 5a02c721 auto
-// OFFSET: 0x00978540
 void CSimpleHyperlinkButton::OnLayerCursorEnter(int32_t motion) {
     static_cast<CSimpleHyperlinkedFrame*>(this->m_parent)->OnHyperlinkEnter(this->m_linkData, this->m_linkText);
 }
 
-// VERIFY: e8af4768 auto
-// OFFSET: 0x00978570
 void CSimpleHyperlinkButton::OnLayerCursorExit(int32_t motion, BOOL releaseMouse) {
     static_cast<CSimpleHyperlinkedFrame*>(this->m_parent)->OnHyperlinkLeave(this->m_linkData, this->m_linkText);
 }
 
-// VERIFY: 4678b058 auto
-// OFFSET: 0x009785A0
 void CSimpleHyperlinkButton::OnClick(const char* btn, int32_t down) {
     static_cast<CSimpleHyperlinkedFrame*>(this->m_parent)->OnHyperlinkClick(this->m_linkData, this->m_linkText, btn);
 }
 
-// VERIFY: 33c565d4 manual
-// OFFSET: 0x00978760
 void CSimpleHyperlinkButton::SetHyperlink(CSimpleFontString* string, const GXUFONTHYPERLINKINFO* hyperlink) {
     if (!string || !hyperlink) {
         this->Hide();
@@ -82,16 +72,12 @@ void CSimpleHyperlinkButton::SetHyperlink(CSimpleFontString* string, const GXUFO
     this->Show();
 }
 
-// VERIFY: c24df541 auto
-// OFFSET: 0x009789B0
 CSimpleHyperlinkButton::CSimpleHyperlinkButton(CSimpleHyperlinkedFrame* parent) : CSimpleButton(parent) {
     this->SetClickAction(0xFFFFFFFF80000000ULL);
     this->m_linkData = nullptr;
     this->m_linkText = nullptr;
 }
 
-// VERIFY: e4fd8db4 auto
-// OFFSET: [0x00978A00, 0x00978A10, 0x00978AA0]
 CSimpleHyperlinkButton::~CSimpleHyperlinkButton() {
     if (this->m_linkData) {
         SMemFree(this->m_linkData, __FILE__, __LINE__, 0);
@@ -102,8 +88,6 @@ CSimpleHyperlinkButton::~CSimpleHyperlinkButton() {
     }
 }
 
-// VERIFY: b8408a8d auto
-// OFFSET: 0x00978420
 void CSimpleHyperlinkedFrame::RunOnHyperlinkEnterScript(const char* link, const char* text) {
     this->m_inHyperlinkScript = 1;
 
@@ -117,8 +101,6 @@ void CSimpleHyperlinkedFrame::RunOnHyperlinkEnterScript(const char* link, const 
     this->m_inHyperlinkScript = 0;
 }
 
-// VERIFY: 2fce4294 auto
-// OFFSET: 0x00978480
 void CSimpleHyperlinkedFrame::RunOnHyperlinkLeaveScript(const char* link, const char* text) {
     this->m_inHyperlinkScript = 1;
 
@@ -132,8 +114,6 @@ void CSimpleHyperlinkedFrame::RunOnHyperlinkLeaveScript(const char* link, const 
     this->m_inHyperlinkScript = 0;
 }
 
-// VERIFY: bcc9be72 auto
-// OFFSET: 0x009784E0
 void CSimpleHyperlinkedFrame::RunOnHyperlinkClickScript(const char* link, const char* text, const char* btn) {
     this->m_inHyperlinkScript = 1;
 
@@ -148,13 +128,9 @@ void CSimpleHyperlinkedFrame::RunOnHyperlinkClickScript(const char* link, const 
     this->m_inHyperlinkScript = 0;
 }
 
-// VERIFY: 0524d7db auto
-// OFFSET: [0x009785D0, 0x00978750, 0x00978950]
 CSimpleHyperlinkedFrame::~CSimpleHyperlinkedFrame() {
 }
 
-// VERIFY: ef46b435 auto
-// OFFSET: 0x00978610
 FrameScript_Object::ScriptIx* CSimpleHyperlinkedFrame::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
     FrameScript_Object::ScriptIx* script = CSimpleFrame::GetScriptByName(name, data);
 
@@ -180,8 +156,6 @@ FrameScript_Object::ScriptIx* CSimpleHyperlinkedFrame::GetScriptByName(const cha
     return nullptr;
 }
 
-// VERIFY: 9a0495a8 auto
-// OFFSET: 0x009786B0
 void CSimpleHyperlinkedFrame::GetScriptTime(lua_State* L, double* time, uint32_t* count, int32_t recurse) {
     FrameScript_Object::GetScriptTime(L, this->m_onHyperlinkEnter, time, count);
     FrameScript_Object::GetScriptTime(L, this->m_onHyperlinkLeave, time, count);
@@ -189,26 +163,18 @@ void CSimpleHyperlinkedFrame::GetScriptTime(lua_State* L, double* time, uint32_t
     CSimpleFrame::GetScriptTime(L, time, count, recurse);
 }
 
-// VERIFY: badc060d auto
-// OFFSET: 0x00978720
 void CSimpleHyperlinkedFrame::OnHyperlinkEnter(const char* link, const char* text) {
     this->RunOnHyperlinkEnterScript(link, text);
 }
 
-// VERIFY: 3cb33adf auto
-// OFFSET: 0x00978730
 void CSimpleHyperlinkedFrame::OnHyperlinkLeave(const char* link, const char* text) {
     this->RunOnHyperlinkLeaveScript(link, text);
 }
 
-// VERIFY: a2bf881e auto
-// OFFSET: 0x00978740
 void CSimpleHyperlinkedFrame::OnHyperlinkClick(const char* link, const char* text, const char* btn) {
     this->RunOnHyperlinkClickScript(link, text, btn);
 }
 
-// VERIFY: 279ba90e auto
-// OFFSET: 0x00978900
 CSimpleHyperlinkedFrame::CSimpleHyperlinkedFrame(CSimpleFrame* parent) : CSimpleFrame(parent) {
     this->m_inHyperlinkScript = 0;
 }

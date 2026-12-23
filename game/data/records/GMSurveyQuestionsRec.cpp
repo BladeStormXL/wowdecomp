@@ -8,8 +8,6 @@ GMSurveyQuestionsRec::GMSurveyQuestionsRec() {
 GMSurveyQuestionsRec::~GMSurveyQuestionsRec() {
 }
 
-// VERIFY: bc0f5d86 auto
-// OFFSET: 0x008AFE30
 const char* GMSurveyQuestionsRec::GetFilename() {
     return "DBFilesClient\\GMSurveyQuestions.dbc";
 }

@@ -11,16 +11,16 @@ class CAaBsp;
 class CAaBspNode;
 
 struct BspQuery_SegmentLink : public BspQuery {
-    /* 0010 */ C3Ray m_ray;
-    /* 0028 */ C3Segment m_seg;
-    /* 0040 */ float m_oosegMag; // "oo" = "one over": 1 / segment length, converting ray distances to segment fractions.
-    /* 0044 */ float m_interiorMaxT; // Input interior-hit limit as a segment fraction.
-    /* 0048 */ float m_groundMaxT; // Input ground-hit limit as a segment fraction.
-    /* 004C */ float m_interiorT; // Interior-hit distance along the normalized ray.
-    /* 0050 */ float m_groundT; // Ground-hit distance along the normalized ray.
-    /* 0054 */ int32_t m_interiorFace;
-    /* 0058 */ int32_t m_groundFace;
-    /* 005C */ uint32_t m_faceIgnoreFlags;
+    C3Ray m_ray;
+    C3Segment m_seg;
+    float m_oosegMag; // "oo" = "one over": 1 / segment length, converting ray distances to segment fractions.
+    float m_interiorMaxT; // Input interior-hit limit as a segment fraction.
+    float m_groundMaxT; // Input ground-hit limit as a segment fraction.
+    float m_interiorT; // Interior-hit distance along the normalized ray.
+    float m_groundT; // Ground-hit distance along the normalized ray.
+    int32_t m_interiorFace;
+    int32_t m_groundFace;
+    uint32_t m_faceIgnoreFlags;
 
     BspQuery_SegmentLink(BuildingGroup& group, const C3Segment& seg, float interiorMaxT, float groundMaxT);
     void operator()(uint32_t face);

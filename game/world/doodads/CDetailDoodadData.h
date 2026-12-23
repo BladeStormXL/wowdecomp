@@ -18,9 +18,9 @@ enum GROUND_EFFECT_DOODAD_FLAGS : int32_t {
 
 class CDetailDoodadData {
     public:
-    /* 0000 */ GroundEffectDoodadRec* groundEffectDoodad;
-    /* 0004 */ CM2Model* model;
-    /* 0008 */ HTEXTURE texture;
+    GroundEffectDoodadRec* groundEffectDoodad;
+    CM2Model* model;
+    HTEXTURE texture;
 
     int32_t Load();
 

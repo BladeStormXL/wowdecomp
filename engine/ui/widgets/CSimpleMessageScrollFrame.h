@@ -33,14 +33,14 @@ class CSimpleFontStringRecord : public CSimpleFontString, public TRefCnt {
 
 class CSimpleMessageScrollFrameLine {
     public:
-    /* 0000 */ char* string;
-    /* 0004 */ CImVector color;
-    /* 0008 */ BOOL isVisible;
-    /* 000C */ float timeLeft;
-    /* 0010 */ float fadeLeft;
-    /* 0014 */ int32_t typeID;
-    /* 0018 */ int32_t accessID;
-    /* 001C */ int32_t extraData;
+    char* string;
+    CImVector color;
+    BOOL isVisible;
+    float timeLeft;
+    float fadeLeft;
+    int32_t typeID;
+    int32_t accessID;
+    int32_t extraData;
 
     CSimpleMessageScrollFrameLine();
     ~CSimpleMessageScrollFrameLine();
@@ -48,8 +48,8 @@ class CSimpleMessageScrollFrameLine {
 
 class CSimpleMessageScrollFrameDisplayNode : public TRefCnt {
     public:
-    /* 0008 */ CSimpleFontStringRecord* string;
-    /* 000C */ CSimpleMessageScrollFrameLine* line;
+    CSimpleFontStringRecord* string;
+    CSimpleMessageScrollFrameLine* line;
 
     virtual ~CSimpleMessageScrollFrameDisplayNode();
 
@@ -74,27 +74,27 @@ class CSimpleMessageScrollFrame : public CSimpleHyperlinkedFrame, public CSimple
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 02BC */ int32_t m_numMessages;
-    /* 02C0 */ int32_t m_maxMessages;
-    /* 02C4 */ int32_t m_currentLine;
-    /* 02C8 */ int32_t m_currentScroll;
-    /* 02CC */ int32_t m_numDisplayed;
-    /* 02D0 */ int32_t m_atTop;
-    /* 02D4 */ int32_t m_atBottom;
-    /* 02D8 */ int32_t m_textMaxSize;
-    /* 02DC */ CSimpleFontedFrameFont* m_font;
-    /* 02E0 */ int32_t m_fading;
-    /* 02E4 */ float m_timeVisible;
-    /* 02E8 */ float m_fadeDuration;
-    /* 02EC */ CRect m_messageFrameArea;
-    /* 02FC */ CRect m_messageFrameInset;
-    /* 030C */ TSGrowableArray<CSimpleMessageScrollFrameLine> m_lines;
-    /* 031C */ TSGrowableArray<CSimpleMessageScrollFrameDisplayNode> m_displayNodes;
-    /* 032C */ TSExplicitList<CSimpleHyperlinkButton, offsetof(CSimpleHyperlinkButton, m_hyperlinkLink)> m_hyperlinks;
-    /* 0338 */ int32_t m_hyperlinksDirty;
-    /* 033C */ FrameScript_Object::ScriptIx m_onMessageScrollChanged;
-    /* 0344 */ SimpleMessageFrameInsertMode m_insertMode;
-    /* 0348 */ bool m_hyperlinksEnabled;
+    int32_t m_numMessages;
+    int32_t m_maxMessages;
+    int32_t m_currentLine;
+    int32_t m_currentScroll;
+    int32_t m_numDisplayed;
+    int32_t m_atTop;
+    int32_t m_atBottom;
+    int32_t m_textMaxSize;
+    CSimpleFontedFrameFont* m_font;
+    int32_t m_fading;
+    float m_timeVisible;
+    float m_fadeDuration;
+    CRect m_messageFrameArea;
+    CRect m_messageFrameInset;
+    TSGrowableArray<CSimpleMessageScrollFrameLine> m_lines;
+    TSGrowableArray<CSimpleMessageScrollFrameDisplayNode> m_displayNodes;
+    TSExplicitList<CSimpleHyperlinkButton, offsetof(CSimpleHyperlinkButton, m_hyperlinkLink)> m_hyperlinks;
+    int32_t m_hyperlinksDirty;
+    FrameScript_Object::ScriptIx m_onMessageScrollChanged;
+    SimpleMessageFrameInsertMode m_insertMode;
+    bool m_hyperlinksEnabled;
 
     virtual ~CSimpleMessageScrollFrame();
     virtual int32_t GetScriptMetaTable();

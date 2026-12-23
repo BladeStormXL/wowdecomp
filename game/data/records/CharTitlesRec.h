@@ -9,11 +9,11 @@ class SFileImpl;
 
 class CharTitlesRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ int32_t m_conditionID;
-    /* 0008 */ const char* m_name; // max 255 bytes: strcpy into 256-byte buffers
-    /* 000C */ const char* m_name1; // max 255 bytes: strcpy into 256-byte buffers
-    /* 0010 */ int32_t m_maskID;
+    int32_t m_id;
+    int32_t m_conditionID;
+    const char* m_name; // max 255 bytes: strcpy into 256-byte buffers
+    const char* m_name1; // max 255 bytes: strcpy into 256-byte buffers
+    int32_t m_maskID;
 
     CharTitlesRec();
     ~CharTitlesRec();

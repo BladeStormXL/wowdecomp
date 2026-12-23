@@ -14,10 +14,10 @@ enum PET_PERSONALITY_ID : int32_t {
 
 class PetPersonalityRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_name;
-    /* 0008 */ int32_t m_happinessThreshold [3];
-    /* 0014 */ float m_happinessDamage [3];
+    int32_t m_id;
+    const char* m_name;
+    int32_t m_happinessThreshold [3];
+    float m_happinessDamage [3];
 
     PetPersonalityRec();
     ~PetPersonalityRec();

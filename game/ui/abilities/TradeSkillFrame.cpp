@@ -37,10 +37,8 @@
 #include "game/data/records/ItemRec.h"
 #include "game/data/records/SpellIconRec.h"
 
-// STATIC: 0x00A1B640
 static const char s_base64Encode[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-// STATIC: 0x00A1B688
 static const uint8_t s_base64Decode[128] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -52,94 +50,63 @@ static const uint8_t s_base64Decode[128] = {
     41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 0, 0, 0, 0, 0,
 };
 
-// STATIC: 0x00AD0E00
 uint32_t CGTradeSkillInfo::m_subClassFilter = 0xFFFFFFFF;
 
-// STATIC: 0x00AD0E04
 uint32_t CGTradeSkillInfo::m_subClassFilterIndex = 0xFFFFFFFF;
 
-// STATIC: 0x00AD0E08
 uint32_t CGTradeSkillInfo::m_invTypeFilter = INVSLOT_MASK_ALL;
 
-// STATIC: 0x00AD0E0C
 uint32_t CGTradeSkillInfo::m_collapseFilter = 0xFFFFFFFF;
 
-// STATIC: 0x00AD0E10
 const char* s_invSlotTokens[NUM_TRADESKILL_INVSLOTS] = { "HEADSLOT", "NECKSLOT", "SHOULDERSLOT", "SHIRTSLOT", "CHESTSLOT", "WAISTSLOT", "LEGSSLOT", "FEETSLOT", "WRISTSLOT", "HANDSSLOT", "FINGER0SLOT", "FINGER1SLOT", "TRINKET0SLOT", "TRINKET1SLOT", "BACKSLOT", "MAINHANDSLOT", "SECONDARYHANDSLOT", "RANGEDSLOT", "TABARDSLOT", "BAGSLOT", "BAGSLOT", "BAGSLOT", "BAGSLOT", "ENCHSLOT_WEAPON", "ENCHSLOT_2HWEAPON", "SHIELDSLOT", "NONEQUIPSLOT" };
 
-// STATIC: 0x00C23598
 WOWGUID CGTradeSkillInfo::m_playerGuid;
 
-// STATIC: 0x00C235AC
 uint32_t CGTradeSkillInfo::m_itemsPending;
 
-// STATIC: 0x00C235B0
 uint32_t CGTradeSkillInfo::m_numDisplayEntries;
 
-// STATIC: 0x00C235B4
 uint32_t CGTradeSkillInfo::m_numSubClasses;
 
-// STATIC: 0x00C235C8
 int32_t CGTradeSkillInfo::m_showOnlyMakeable;
 
-// STATIC: 0x00C235CC
 int32_t CGTradeSkillInfo::m_showOnlySkillUps;
 
-// STATIC: 0x00C235D0
 uint32_t CGTradeSkillInfo::m_invSlots;
 
-// STATIC: 0x00C235E8
 int32_t CGTradeSkillInfo::m_skillRank;
 
-// STATIC: 0x00C235EC
 int32_t CGTradeSkillInfo::m_skillMaxRank;
 
-// STATIC: 0x00C235F0
 int32_t CGTradeSkillInfo::m_lastSkillLineID;
 
-// STATIC: 0x00C235F4
 TSGrowableArray<TradeSkillInfo*> CGTradeSkillInfo::m_displayList;
 
-// STATIC: 0x00C23604
 TSGrowableArray<TradeSkillSubClassInfo*> CGTradeSkillInfo::m_subClassList;
 
-// STATIC: 0x00C235B8
 int32_t CGTradeSkillInfo::m_filteredSkills;
 
-// STATIC: 0x00C235BC
 char* CGTradeSkillInfo::m_itemNameFilter;
 
-// STATIC: 0x00C235D4
 int32_t CGTradeSkillInfo::m_recastSpellID;
 
-// STATIC: 0x00C235DC
 int32_t CGTradeSkillInfo::m_pendingRecastSpellID;
 
-// STATIC: 0x00C235C0
 int32_t CGTradeSkillInfo::m_itemMinLevelFilter;
 
-// STATIC: 0x00C235C4
 int32_t CGTradeSkillInfo::m_itemMaxLevelFilter;
 
-// STATIC: 0x00C235A0
 int32_t CGTradeSkillInfo::m_spellID;
 
-// STATIC: 0x00C235A4
 int32_t CGTradeSkillInfo::m_skillLineID;
-// STATIC: 0x00C235A8
 int32_t CGTradeSkillInfo::m_selectedSkill;
 
-// STATIC: 0x00C235D8
 uint32_t CGTradeSkillInfo::m_recastTimes;
 
-// STATIC: 0x00C235E0
 uint32_t CGTradeSkillInfo::m_pendingRecastTimes;
 
-// STATIC: 0x00C235E4
 void* CGTradeSkillInfo::m_linkData;
 
-// VERIFY: c0b1eab0 manual
-// OFFSET: 0x005D9FF0
 void CGTradeSkillInfo::StopRecast() {
     if (CGTradeSkillInfo::m_recastSpellID || CGTradeSkillInfo::m_pendingRecastSpellID) {
         CGTradeSkillInfo::m_recastSpellID = 0;
@@ -148,8 +115,6 @@ void CGTradeSkillInfo::StopRecast() {
     }
 }
 
-// VERIFY: da469b43 auto
-// OFFSET: 0x005DA020
 void UpdateTradeSkillRecast(int32_t spellId) {
     if (spellId == CGTradeSkillInfo::m_recastSpellID) {
         CGTradeSkillInfo::m_recastSpellID = 0;
@@ -162,8 +127,6 @@ void UpdateTradeSkillRecast(int32_t spellId) {
     }
 }
 
-// VERIFY: e58a5a53 manual
-// OFFSET: 0x005DA070
 void CGTradeSkillInfo::DoRecast(int32_t spellId) {
     if (!CGTradeSkillInfo::m_recastSpellID) {
         if (!CGTradeSkillInfo::m_pendingRecastSpellID) {
@@ -191,8 +154,6 @@ void CGTradeSkillInfo::DoRecast(int32_t spellId) {
     }
 }
 
-// VERIFY: 22405cf4 auto
-// OFFSET: 0x005DA0F0
 void CGTradeSkillInfo::CommitPendingRecast(int32_t spellId) {
     if (spellId == CGTradeSkillInfo::m_pendingRecastSpellID) {
         CGTradeSkillInfo::m_recastSpellID = CGTradeSkillInfo::m_pendingRecastSpellID;
@@ -203,16 +164,12 @@ void CGTradeSkillInfo::CommitPendingRecast(int32_t spellId) {
     CGTradeSkillInfo::m_pendingRecastSpellID = 0;
 }
 
-// VERIFY: b4e8cb94 auto
-// OFFSET: 0x005D9F80
 static void TradeSkillListItemCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (CGTradeSkillInfo::m_itemsPending && !--CGTradeSkillInfo::m_itemsPending) {
         CGTradeSkillInfo::RefreshList(1);
     }
 }
 
-// VERIFY: 5bd87f16 manual
-// OFFSET: 0x005DA7D0
 int32_t CGTradeSkillInfo::GetSubClassIndexFromSkill(uint32_t index) {
     if (index >= CGTradeSkillInfo::m_numDisplayEntries) {
         return -1;
@@ -235,8 +192,6 @@ int32_t CGTradeSkillInfo::GetSubClassIndexFromSkill(uint32_t index) {
     return -1;
 }
 
-// VERIFY: f9844be1 manual
-// OFFSET: 0x005DAD10
 void CGTradeSkillInfo::ClearItemCallbacks() {
     if (!CGTradeSkillInfo::m_itemsPending) {
         return;
@@ -253,8 +208,6 @@ void CGTradeSkillInfo::ClearItemCallbacks() {
     CGTradeSkillInfo::m_itemsPending = 0;
 }
 
-// VERIFY: 4ce9d9f6 manual
-// OFFSET: 0x005DCC40
 void CGTradeSkillInfo::SetInvTypeFilter(BOOL applySubClassFilter) {
     CGTradeSkillInfo::m_filteredSkills = CGTradeSkillInfo::m_numDisplayEntries;
 
@@ -344,8 +297,6 @@ void CGTradeSkillInfo::SetInvTypeFilter(BOOL applySubClassFilter) {
     qsort(CGTradeSkillInfo::m_displayList.m_data, CGTradeSkillInfo::m_numDisplayEntries, sizeof(TradeSkillInfo*), QSortSkills);
 }
 
-// VERIFY: 3f9ff382 manual
-// OFFSET: 0x005DD5A0
 void CGTradeSkillInfo::RefreshList(int32_t full) {
     CGTradeSkillInfo::ClearItemCallbacks();
     CGTradeSkillInfo::m_numDisplayEntries = 0;
@@ -650,8 +601,6 @@ void CGTradeSkillInfo::RefreshList(int32_t full) {
     FrameScript_SignalEvent(SCRIPT_EVENT_TRADE_SKILL_UPDATE, nullptr);
 }
 
-// VERIFY: 9f22c8a7 manual
-// OFFSET: 0x005DCAF0
 void CGTradeSkillInfo::ShutdownGame() {
     for (uint32_t i = 0; i < CGTradeSkillInfo::m_displayList.m_count; i++) {
         delete CGTradeSkillInfo::m_displayList.m_data[i];
@@ -688,8 +637,6 @@ void CGTradeSkillInfo::ShutdownGame() {
     CGTradeSkillInfo::m_skillMaxRank = 0;
 }
 
-// VERIFY: 9c6c8940 manual
-// OFFSET: 0x005DA5A0
 void CGTradeSkillInfo::Close() {
     CGTradeSkillInfo::m_spellID = 0;
     CGTradeSkillInfo::m_skillLineID = 0;
@@ -703,8 +650,6 @@ void CGTradeSkillInfo::Close() {
     FrameScript_SignalEvent(SCRIPT_EVENT_TRADE_SKILL_CLOSE, nullptr);
 }
 
-// VERIFY: 1ba498d5 auto
-// OFFSET: 0x005D9F00
 const char* GetInventorySlotToken(int32_t slot) {
     switch (slot) {
         case INVSLOT_FINGER1:
@@ -720,8 +665,6 @@ const char* GetInventorySlotToken(int32_t slot) {
     }
 }
 
-// VERIFY: 3b6d91ea manual
-// OFFSET: 0x005D9F50
 static void TradeSkillLinkNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         CGTradeSkillInfo::SetLink(static_cast<const char*>(param));
@@ -730,8 +673,6 @@ static void TradeSkillLinkNameCallback(int32_t id, const WOWGUID& guid, void* pa
     SMemFree(param, __FILE__, __LINE__, 0);
 }
 
-// VERIFY: da75f0ab manual
-// OFFSET: 0x005D9FA0
 void CGTradeSkillInfo::DoTradeSkill(int32_t spellId, uint32_t times) {
     if (spellId == CGTradeSkillInfo::m_recastSpellID) {
         CGTradeSkillInfo::m_recastTimes = times;
@@ -743,8 +684,6 @@ void CGTradeSkillInfo::DoTradeSkill(int32_t spellId, uint32_t times) {
     FrameScript_SignalEvent(SCRIPT_EVENT_UPDATE_TRADESKILL_RECAST, nullptr);
 }
 
-// VERIFY: 4ff75582 auto
-// OFFSET: 0x005DA5F0
 SkillLineRec* CGTradeSkillInfo::GetSkillLineRec(int32_t spellId, const WOWGUID& guid) {
     WOWGUID none = WOWGUID();
     NameCache* name = g_nameDBCache.GetRecord(guid.m_guid, none, nullptr, nullptr, false);
@@ -762,8 +701,6 @@ SkillLineRec* CGTradeSkillInfo::GetSkillLineRec(int32_t spellId, const WOWGUID& 
     return g_skillLineDB.GetRecord(ability->m_skillLine);
 }
 
-// VERIFY: 51645b21 auto
-// OFFSET: 0x005DA670
 int32_t CGTradeSkillInfo::GetSelectionIndex() {
     if (!CGTradeSkillInfo::m_selectedSkill) {
         return -1;
@@ -784,8 +721,6 @@ int32_t CGTradeSkillInfo::GetSelectionIndex() {
     return i;
 }
 
-// VERIFY: 734704f2 manual
-// OFFSET: 0x005DA6B0
 int32_t QSortSubClasses(const void* a, const void* b) {
     const TradeSkillSubClassInfo* subClassA = *static_cast<TradeSkillSubClassInfo* const*>(a);
     const TradeSkillSubClassInfo* subClassB = *static_cast<TradeSkillSubClassInfo* const*>(b);
@@ -835,8 +770,6 @@ int32_t QSortSubClasses(const void* a, const void* b) {
     return recA ? 1 : -1;
 }
 
-// VERIFY: e2741a4a manual
-// OFFSET: 0x005DA830
 bool CGTradeSkillInfo::IsCollapsedHeader(uint32_t index) {
     if (index >= CGTradeSkillInfo::m_numDisplayEntries) {
         return false;
@@ -859,8 +792,6 @@ bool CGTradeSkillInfo::IsCollapsedHeader(uint32_t index) {
     return false;
 }
 
-// VERIFY: c19145e7 manual
-// OFFSET: 0x005DACE0
 uint32_t CGTradeSkillInfo::GetInvSlotFilter() {
     TradeSkillSubClassInfo* subClass;
 
@@ -871,8 +802,6 @@ uint32_t CGTradeSkillInfo::GetInvSlotFilter() {
     return CGTradeSkillInfo::m_invSlots;
 }
 
-// VERIFY: ed9c0233 manual
-// OFFSET: 0x005DAE00
 int32_t CGTradeSkillInfo::GetSkillMaxRank() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -883,8 +812,6 @@ int32_t CGTradeSkillInfo::GetSkillMaxRank() {
     return player->GetSkillMaxRank(player->GetSkillIndex(CGTradeSkillInfo::m_skillLineID));
 }
 
-// VERIFY: adda32be manual
-// OFFSET: 0x005DAE60
 int32_t QSortSkills(const void* a, const void* b) {
     const TradeSkillInfo* infoA = *static_cast<TradeSkillInfo* const*>(a);
     const TradeSkillInfo* infoB = *static_cast<TradeSkillInfo* const*>(b);
@@ -948,8 +875,6 @@ int32_t QSortSkills(const void* a, const void* b) {
     return SStrSortUTF8I(spellA.m_name_lang, spellB.m_name_lang, STORM_MAX_STR);
 }
 
-// VERIFY: 414f239b manual
-// OFFSET: 0x005DB060
 bool CGTradeSkillInfo::GetTradeSkillListLink(int32_t spellId, char* buffer, uint32_t bufferSize) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -1021,8 +946,6 @@ bool CGTradeSkillInfo::GetTradeSkillListLink(int32_t spellId, char* buffer, uint
     return true;
 }
 
-// VERIFY: fd75f39d manual
-// OFFSET: 0x005DC110
 bool Profession_FilterSpell(int32_t spellId, int32_t minLevel, int32_t maxLevel, const char* name) {
     SpellRec spell;
 
@@ -1259,8 +1182,6 @@ bool Profession_FilterSpell(int32_t spellId, int32_t minLevel, int32_t maxLevel,
     return false;
 }
 
-// VERIFY: fa78f097 manual
-// OFFSET: 0x005DCF00
 void CGTradeSkillInfo::SetSubClassFilter(uint32_t filter, uint32_t index) {
     CGTradeSkillInfo::m_subClassFilter = filter;
     CGTradeSkillInfo::m_subClassFilterIndex = index;
@@ -1268,16 +1189,12 @@ void CGTradeSkillInfo::SetSubClassFilter(uint32_t filter, uint32_t index) {
     FrameScript_SignalEvent(SCRIPT_EVENT_TRADE_SKILL_UPDATE, nullptr);
 }
 
-// VERIFY: 232e3cb9 auto
-// OFFSET: 0x005DCF30
 void CGTradeSkillInfo::SetInvSlotFilter(uint32_t filter) {
     CGTradeSkillInfo::m_invTypeFilter = filter;
     CGTradeSkillInfo::SetInvTypeFilter(1);
     FrameScript_SignalEvent(SCRIPT_EVENT_TRADE_SKILL_UPDATE, nullptr);
 }
 
-// VERIFY: af7343c8 manual
-// OFFSET: 0x005DCF60
 void CGTradeSkillInfo::SetItemNameFilter(const char* filter) {
     if (filter && !*filter) {
         filter = nullptr;
@@ -1312,8 +1229,6 @@ void CGTradeSkillInfo::SetItemNameFilter(const char* filter) {
     FrameScript_SignalEvent(SCRIPT_EVENT_TRADE_SKILL_FILTER_UPDATE, nullptr);
 }
 
-// VERIFY: 7971dd57 auto
-// OFFSET: 0x005DD030
 void CGTradeSkillInfo::SetItemLevelFilter(int32_t minLevel, int32_t maxLevel) {
     if (minLevel != CGTradeSkillInfo::m_itemMinLevelFilter || maxLevel != CGTradeSkillInfo::m_itemMaxLevelFilter) {
         CGTradeSkillInfo::m_itemMinLevelFilter = minLevel;
@@ -1323,8 +1238,6 @@ void CGTradeSkillInfo::SetItemLevelFilter(int32_t minLevel, int32_t maxLevel) {
     }
 }
 
-// VERIFY: 51532fda manual
-// OFFSET: 0x005DE120
 void CGTradeSkillInfo::SetTradeSkill(int32_t spellId, const WOWGUID& guid, const char* link, int32_t skillRank, int32_t skillMaxRank) {
     SkillLineRec* skillLine = CGTradeSkillInfo::GetSkillLineRec(spellId, guid);
 
@@ -1404,8 +1317,6 @@ void CGTradeSkillInfo::SetTradeSkill(int32_t spellId, const WOWGUID& guid, const
     }
 }
 
-// VERIFY: 9ca14fae manual
-// OFFSET: 0x005DE300
 void CGTradeSkillInfo::SetLink(const char* link) {
     if (!link || !*link) {
         return;
@@ -1446,22 +1357,16 @@ void CGTradeSkillInfo::SetLink(const char* link) {
     }
 }
 
-// VERIFY: 580553ac auto
-// OFFSET: 0x005DA120
 static int32_t Script_GetNumTradeSkills(lua_State* L) {
     lua_pushnumber(L, CGTradeSkillInfo::m_filteredSkills);
     return 1;
 }
 
-// VERIFY: e6343d59 auto
-// OFFSET: 0x005DA150
 static int32_t Script_GetTradeSkillItemNameFilter(lua_State* L) {
     lua_pushstring(L, CGTradeSkillInfo::m_itemNameFilter);
     return 1;
 }
 
-// VERIFY: 992ebdfa manual
-// OFFSET: 0x005DA2E0
 static int32_t Script_StopTradeSkillRepeat(lua_State* L) {
     if (CGTradeSkillInfo::m_recastSpellID || CGTradeSkillInfo::m_pendingRecastSpellID) {
         CGTradeSkillInfo::m_recastSpellID = 0;
@@ -1472,8 +1377,6 @@ static int32_t Script_StopTradeSkillRepeat(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1299596b auto
-// OFFSET: 0x005DA170
 static int32_t Script_GetTradeSkillItemLevelFilter(lua_State* L) {
     int32_t maxLevel = CGTradeSkillInfo::m_itemMaxLevelFilter;
     lua_pushnumber(L, CGTradeSkillInfo::m_itemMinLevelFilter);
@@ -1481,8 +1384,6 @@ static int32_t Script_GetTradeSkillItemLevelFilter(lua_State* L) {
     return 2;
 }
 
-// VERIFY: edab51c5 manual
-// OFFSET: 0x005DA8B0
 static int32_t Script_CloseTradeSkill(lua_State* L) {
     CGTradeSkillInfo::m_spellID = 0;
     CGTradeSkillInfo::m_skillLineID = 0;
@@ -1497,8 +1398,6 @@ static int32_t Script_CloseTradeSkill(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1d8d0d2f manual
-// OFFSET: 0x005DA270
 static int32_t Script_GetTradeskillRepeatCount(lua_State* L) {
     uint32_t count;
 
@@ -1518,11 +1417,8 @@ static int32_t Script_GetTradeskillRepeatCount(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00A1B788
 static const char s_difficultyNames[NUM_TRADESKILL_CATEGORIES][32] = { "optimal", "medium", "easy", "trivial" };
 
-// VERIFY: 70374745 auto
-// OFFSET: 0x005DA1B0
 static int32_t Script_GetTradeSkillSubClassFilter(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTradeSkillSubClassFilter(index)");
@@ -1558,8 +1454,6 @@ static int32_t Script_GetTradeSkillSubClassFilter(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 7d97f342 auto
-// OFFSET: 0x005DA310
 static int32_t Script_IsTradeSkillLinked(lua_State* L) {
     if (CGTradeSkillInfo::m_linkData) {
         lua_pushnumber(L, 1.0);
@@ -1574,8 +1468,6 @@ static int32_t Script_IsTradeSkillLinked(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 1b04086e auto
-// OFFSET: 0x005DA900
 static int32_t Script_SelectTradeSkill(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SelectTradeSkill(index)");
@@ -1596,15 +1488,11 @@ static int32_t Script_SelectTradeSkill(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 01f23c2c auto
-// OFFSET: 0x005DA970
 static int32_t Script_GetTradeSkillSelectionIndex(lua_State* L) {
     lua_pushnumber(L, CGTradeSkillInfo::GetSelectionIndex() + 1);
     return 1;
 }
 
-// VERIFY: 15ddefb1 auto
-// OFFSET: 0x005DA9A0
 static int32_t Script_GetTradeSkillCooldown(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTradeSkillCooldown(index)");
@@ -1627,8 +1515,6 @@ static int32_t Script_GetTradeSkillCooldown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3ff43b67 manual
-// OFFSET: 0x005DAA70
 static int32_t Script_GetTradeSkillSubClasses(lua_State* L) {
     uint32_t count = CGTradeSkillInfo::m_numSubClasses;
 
@@ -1665,8 +1551,6 @@ static int32_t Script_GetTradeSkillSubClasses(lua_State* L) {
     return count;
 }
 
-// VERIFY: 0f2e6dd9 manual
-// OFFSET: 0x005DAB70
 static int32_t Script_GetFirstTradeSkill(lua_State* L) {
     for (uint32_t i = 0; i < static_cast<uint32_t>(CGTradeSkillInfo::m_filteredSkills); i++) {
         TradeSkillInfo* info;
@@ -1681,8 +1565,6 @@ static int32_t Script_GetFirstTradeSkill(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 84674611 auto
-// OFFSET: 0x005DAC00
 static int32_t Script_DoTradeSkill(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: DoTradeSkill(index [, repeat])");
@@ -1715,8 +1597,6 @@ static int32_t Script_DoTradeSkill(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7c0942ae manual
-// OFFSET: 0x005DB2A0
 static int32_t Script_GetTradeSkillInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTradeSkillInfo(index)");
@@ -1797,8 +1677,6 @@ static int32_t Script_GetTradeSkillInfo(lua_State* L) {
     return 5;
 }
 
-// VERIFY: 5c82d036 auto
-// OFFSET: 0x005DB550
 static int32_t Script_GetTradeSkillIcon(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTradeSkillIcon(index)");
@@ -1836,8 +1714,6 @@ static int32_t Script_GetTradeSkillIcon(lua_State* L) {
     return 1;
 }
 
-// VERIFY: dbf6e832 auto
-// OFFSET: 0x005DB6E0
 static int32_t Script_GetTradeSkillNumMade(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTradeSkillNumMade(index)");
@@ -1874,8 +1750,6 @@ static int32_t Script_GetTradeSkillNumMade(lua_State* L) {
     return 2;
 }
 
-// VERIFY: c6337250 manual
-// OFFSET: 0x005DB810
 static int32_t Script_GetTradeSkillLine(lua_State* L) {
     SkillLineRec* skillLine = g_skillLineDB.GetRecord(CGTradeSkillInfo::m_skillLineID);
 
@@ -1901,8 +1775,6 @@ static int32_t Script_GetTradeSkillLine(lua_State* L) {
     return 3;
 }
 
-// VERIFY: aadc4baa auto
-// OFFSET: 0x005DB920
 static int32_t Script_GetTradeSkillRecipeLink(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTradeSkillRecipeLink(index)");
@@ -1941,8 +1813,6 @@ static int32_t Script_GetTradeSkillRecipeLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 50491ff5 auto
-// OFFSET: 0x005DBA70
 static int32_t Script_GetTradeSkillItemLink(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTradeSkillItemLink(index)");
@@ -1988,8 +1858,6 @@ static int32_t Script_GetTradeSkillItemLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 32109739 manual
-// OFFSET: 0x005DBBA0
 static int32_t Script_GetTradeSkillNumReagents(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTradeSkillNumReagents(index)");
@@ -2019,8 +1887,6 @@ static int32_t Script_GetTradeSkillNumReagents(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 56eb94ae manual
-// OFFSET: 0x005DBCC0
 static int32_t Script_GetTradeSkillReagentItemLink(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetTradeReagentSkillItemLink(index, reagentIndex)");
@@ -2059,8 +1925,6 @@ static int32_t Script_GetTradeSkillReagentItemLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 981c3ee2 auto
-// OFFSET: 0x005DBE10
 static int32_t Script_GetTradeSkillDescription(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTradeSkillDescription(index)");
@@ -2088,8 +1952,6 @@ static int32_t Script_GetTradeSkillDescription(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9fc2d9e5 manual
-// OFFSET: 0x005DBF10
 static int32_t Script_GetTradeSkillInvSlots(lua_State* L) {
     int32_t count = 0;
     TradeSkillSubClassInfo* subClass;
@@ -2113,8 +1975,6 @@ static int32_t Script_GetTradeSkillInvSlots(lua_State* L) {
     return count;
 }
 
-// VERIFY: f80437a8 auto
-// OFFSET: 0x005DBF90
 static int32_t Script_GetTradeSkillInvSlotFilter(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTradeSkillInvSlotFilter(index)");
@@ -2167,8 +2027,6 @@ static int32_t Script_GetTradeSkillInvSlotFilter(lua_State* L) {
     return 1;
 }
 
-// VERIFY: abba7b34 auto
-// OFFSET: 0x005DC0B0
 static int32_t Script_GetTradeSkillListLink(lua_State* L) {
     char link[256];
 
@@ -2181,15 +2039,11 @@ static int32_t Script_GetTradeSkillListLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b52a6ab1 auto
-// OFFSET: 0x005DD070
 static int32_t Script_SetTradeSkillItemNameFilter(lua_State* L) {
     CGTradeSkillInfo::SetItemNameFilter(lua_tostring(L, 1));
     return 0;
 }
 
-// VERIFY: 6022a2ad auto
-// OFFSET: 0x005DD090
 static int32_t Script_SetTradeSkillItemLevelFilter(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SetTradeSkillItemLevelFilter(minLevel, maxLevel)");
@@ -2202,8 +2056,6 @@ static int32_t Script_SetTradeSkillItemLevelFilter(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 58bc80f5 auto
-// OFFSET: 0x005DD0F0
 static int32_t Script_SetTradeSkillSubClassFilter(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SetTradeSkillSubClassFilter(index [, on\\off, exclusive])");
@@ -2243,8 +2095,6 @@ static int32_t Script_SetTradeSkillSubClassFilter(lua_State* L) {
     return 0;
 }
 
-// VERIFY: f0baba28 manual
-// OFFSET: 0x005DD230
 static int32_t Script_SetTradeSkillInvSlotFilter(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SetTradeSkillInvSlotFilter(index [, on\\off, exclusive])");
@@ -2305,8 +2155,6 @@ static int32_t Script_SetTradeSkillInvSlotFilter(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 049a4657 auto
-// OFFSET: 0x005DD3E0
 static int32_t Script_TradeSkillOnlyShowMakeable(lua_State* L) {
     int32_t value = StringToBOOL(L, 1, 1);
 
@@ -2319,8 +2167,6 @@ static int32_t Script_TradeSkillOnlyShowMakeable(lua_State* L) {
     return 0;
 }
 
-// VERIFY: eead00f2 auto
-// OFFSET: 0x005DD420
 static int32_t Script_TradeSkillOnlyShowSkillUps(lua_State* L) {
     int32_t value = StringToBOOL(L, 1, 1);
 
@@ -2333,8 +2179,6 @@ static int32_t Script_TradeSkillOnlyShowSkillUps(lua_State* L) {
     return 0;
 }
 
-// VERIFY: c74e0f4e auto
-// OFFSET: 0x005DD460
 static int32_t Script_CollapseTradeSkillSubClass(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CollapseTradeSkillSubClass(index)");
@@ -2361,8 +2205,6 @@ static int32_t Script_CollapseTradeSkillSubClass(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2ef40ac1 auto
-// OFFSET: 0x005DD500
 static int32_t Script_ExpandTradeSkillSubClass(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: ExpandTradeSkillSubClass(index)");
@@ -2389,16 +2231,12 @@ static int32_t Script_ExpandTradeSkillSubClass(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 89248ba3 auto
-// OFFSET: 0x005DE100
 static void TradeSkillItemCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (success) {
         CGTradeSkillInfo::RefreshList(0);
     }
 }
 
-// VERIFY: 54980266 manual
-// OFFSET: 0x005DE400
 static int32_t Script_GetTradeSkillReagentInfo(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetTradeSkillReagentInfo(index, reagentIndex)");
@@ -2450,8 +2288,6 @@ static int32_t Script_GetTradeSkillReagentInfo(lua_State* L) {
     return 4;
 }
 
-// VERIFY: db33e997 manual
-// OFFSET: 0x005DE620
 static int32_t Script_GetTradeSkillTools(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetTradeSkillTools(index)");
@@ -2540,7 +2376,6 @@ static int32_t Script_GetTradeSkillTools(lua_State* L) {
     return 2 * count;
 }
 
-// STATIC: 0x00AD0E80
 static FrameScript_Method s_ScriptFunctions[] = {
     { "CloseTradeSkill", &Script_CloseTradeSkill },
     { "GetNumTradeSkills", &Script_GetNumTradeSkills },
@@ -2580,16 +2415,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "IsTradeSkillLinked", &Script_IsTradeSkillLinked },
 };
 
-// VERIFY: c517a484 auto
-// OFFSET: 0x005DA3A0
 void TradeSkillRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 02805132 auto
-// OFFSET: 0x005DA3D0
 void TradeSkillUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

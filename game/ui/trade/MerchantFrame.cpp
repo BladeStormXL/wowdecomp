@@ -33,26 +33,18 @@
 #include "game/network/connection/WDataStore.h"
 #include "game/network/client-services/ClientServices.h"
 
-// STATIC: 0x00BF90F8
 uint32_t CGMerchantInfo::m_buybackSlots[NUM_BUYBACK_SLOTS];
 
-// STATIC: 0x00BFA3F8
 uint32_t CGMerchantInfo::m_pendingItemStats;
 
-// STATIC: 0x00BFA3E8
 WOWGUID CGMerchantInfo::m_merchant;
 
-// STATIC: 0x00BFA3F0
 int32_t CGMerchantInfo::m_numMerchantItems;
 
-// STATIC: 0x00BFA3F4
 uint32_t CGMerchantInfo::m_numBuybackItems;
 
-// STATIC: 0x00BF9128
 MerchantItem CGMerchantInfo::m_items[MAX_MERCHANT_ITEMS];
 
-// VERIFY: 4b63a9a7 manual
-// OFFSET: 0x00584150
 MerchantItem* CGMerchantInfo::FindItemById(int32_t itemId) {
     if (!CGMerchantInfo::m_merchant || !CGMerchantInfo::m_numMerchantItems) {
         return nullptr;
@@ -67,8 +59,6 @@ MerchantItem* CGMerchantInfo::FindItemById(int32_t itemId) {
     return nullptr;
 }
 
-// VERIFY: 7160c52f manual
-// OFFSET: 0x00584B20
 int32_t CGMerchantInfo::GetRepairCost(CGItem_C* item) {
     float multiplier = 1.0f;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
@@ -81,8 +71,6 @@ int32_t CGMerchantInfo::GetRepairCost(CGItem_C* item) {
     return CMath::fint_(static_cast<float>(static_cast<uint32_t>(item->GetRepairCost())) * multiplier);
 }
 
-// VERIFY: 476fd930 auto
-// OFFSET: 0x00584600
 void CGMerchantInfo::CloseMerchant() {
     if (!CGMerchantInfo::m_merchant) {
         return;
@@ -103,8 +91,6 @@ void CGMerchantInfo::CloseMerchant() {
     }
 }
 
-// VERIFY: ecc91497 manual
-// OFFSET: 0x005844C0
 static void MerchantItemStatsCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (CGMerchantInfo::m_pendingItemStats && --CGMerchantInfo::m_pendingItemStats) {
         return;
@@ -115,8 +101,6 @@ static void MerchantItemStatsCallback(int32_t id, const WOWGUID& guid, void* par
     }
 }
 
-// VERIFY: 459936a3 auto
-// OFFSET: 0x00584500
 void CGMerchantInfo::SetMerchant(WOWGUID merchant, const MerchantItem* items, int32_t count) {
     if (CGMerchantInfo::m_numMerchantItems) {
         for (uint32_t i = 0; i < MAX_MERCHANT_ITEMS; i++) {
@@ -136,8 +120,6 @@ void CGMerchantInfo::SetMerchant(WOWGUID merchant, const MerchantItem* items, in
     FrameScript_SignalEvent(SCRIPT_EVENT_MERCHANT_SHOW, nullptr);
 }
 
-// VERIFY: 3f87e2cf manual
-// OFFSET: 0x00584080
 MerchantItem* CGMerchantInfo::GetItem(int32_t index) {
     if (index >= 0 && index < CGMerchantInfo::m_numMerchantItems && CGMerchantInfo::m_merchant) {
         return &CGMerchantInfo::m_items[index];
@@ -146,8 +128,6 @@ MerchantItem* CGMerchantInfo::GetItem(int32_t index) {
     return nullptr;
 }
 
-// VERIFY: f9ba7356 auto
-// OFFSET: 0x00584680
 ItemStats_C* CGMerchantInfo::GetItemStats(int32_t itemId) {
     if (!itemId) {
         return nullptr;
@@ -163,8 +143,6 @@ ItemStats_C* CGMerchantInfo::GetItemStats(int32_t itemId) {
     return stats;
 }
 
-// VERIFY: e792c48f manual
-// OFFSET: 0x005841A0
 static int32_t QSortBuybackTimestamps(const void* a, const void* b) {
     uint32_t timeA = static_cast<const BuybackEntry*>(a)->m_timestamp;
     uint32_t timeB = static_cast<const BuybackEntry*>(b)->m_timestamp;
@@ -176,8 +154,6 @@ static int32_t QSortBuybackTimestamps(const void* a, const void* b) {
     return timeB < timeA;
 }
 
-// VERIFY: e50eb21c manual
-// OFFSET: 0x00584BB0
 void CGMerchantInfo::SortBuybackItems() {
     memset(CGMerchantInfo::m_buybackSlots, 0, sizeof(CGMerchantInfo::m_buybackSlots));
     CGMerchantInfo::m_numBuybackItems = 0;
@@ -205,8 +181,6 @@ void CGMerchantInfo::SortBuybackItems() {
     }
 }
 
-// VERIFY: 9d924543 manual
-// OFFSET: 0x00584D90
 bool CGMerchantInfo::IsBuybackItem(WOWGUID item) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -225,16 +199,12 @@ bool CGMerchantInfo::IsBuybackItem(WOWGUID item) {
     return false;
 }
 
-// VERIFY: 620ce8ba auto
-// OFFSET: 0x00585F60
 static int32_t BuybackUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
     CGMerchantInfo::SortBuybackItems();
     FrameScript_SignalEvent(SCRIPT_EVENT_MERCHANT_UPDATE, nullptr);
     return 1;
 }
 
-// VERIFY: 6e746dba auto
-// OFFSET: 0x00585F80
 void CGMerchantInfo::EnterWorld() {
     CGMerchantInfo::m_merchant = WOWGUID{ 0 };
     CGMerchantInfo::m_numMerchantItems = 0;
@@ -243,23 +213,17 @@ void CGMerchantInfo::EnterWorld() {
     CGMerchantInfo::SortBuybackItems();
 }
 
-// VERIFY: 20b7ca61 auto
-// OFFSET: 0x005840C0
 void CGMerchantInfo::RefreshList() {
     if (CGMerchantInfo::m_merchant) {
         FrameScript_SignalEvent(SCRIPT_EVENT_MERCHANT_UPDATE, nullptr);
     }
 }
 
-// VERIFY: ceeabfca manual
-// OFFSET: 0x005845B0
 BOOL CGMerchantInfo::CanRepair() {
     CGUnit_C* merchant = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGMerchantInfo::m_merchant, TYPE_UNIT, __FILE__, __LINE__));
     return merchant && (merchant->m_unit->unitNpcFlags & UNIT_NPC_FLAGS::UNIT_NPC_FLAG_REPAIR);
 }
 
-// VERIFY: f4c282b1 manual
-// OFFSET: 0x005840E0
 void CGMerchantInfo::UpdateItemQuantity(WOWGUID merchant, int32_t slot, int32_t quantity) {
     if (merchant != CGMerchantInfo::m_merchant) {
         return;
@@ -275,22 +239,16 @@ void CGMerchantInfo::UpdateItemQuantity(WOWGUID merchant, int32_t slot, int32_t 
     FrameScript_SignalEvent(SCRIPT_EVENT_MERCHANT_UPDATE, nullptr);
 }
 
-// VERIFY: ff887f91 auto
-// OFFSET: 0x00585FE0
 void CGMerchantInfo::LeaveWorld() {
     CGMerchantInfo::CloseMerchant();
     ClntObjMgrUnsetObjMirrorHandler(ClntObjMgrGetActivePlayer(), ID_PLAYER, offsetof(CGPlayerLocalData, m_playerFieldBuybackPrice1), BuybackUpdateHandler, nullptr);
 }
 
-// VERIFY: 32f102ca auto
-// OFFSET: 0x005841D0
 static int32_t Script_GetMerchantNumItems(lua_State* L) {
     lua_pushnumber(L, CGMerchantInfo::m_numMerchantItems);
     return 1;
 }
 
-// VERIFY: c2f7524a manual
-// OFFSET: 0x005843F0
 static int32_t Script_GetNumBuybackItems(lua_State* L) {
     if (CGMerchantInfo::m_merchant) {
         lua_pushnumber(L, CGMerchantInfo::m_numBuybackItems);
@@ -301,8 +259,6 @@ static int32_t Script_GetNumBuybackItems(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c986aee1 manual
-// OFFSET: 0x005849F0
 static int32_t Script_CanMerchantRepair(lua_State* L) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGMerchantInfo::m_merchant, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -315,8 +271,6 @@ static int32_t Script_CanMerchantRepair(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 9422b5ea auto
-// OFFSET: 0x005843B0
 static int32_t Script_InRepairMode(lua_State* L) {
     if (CursorGetResetMode() == REPAIR_CURSOR) {
         lua_pushnumber(L, 1.0);
@@ -327,8 +281,6 @@ static int32_t Script_InRepairMode(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4a349e26 auto
-// OFFSET: 0x005842D0
 static int32_t Script_GetMerchantItemMaxStack(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetMerchantItemMaxStack(index)");
@@ -350,8 +302,6 @@ static int32_t Script_GetMerchantItemMaxStack(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 22eb2eec auto
-// OFFSET: 0x005846E0
 static int32_t Script_GetMerchantItemCostInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetMerchantItemCostInfo(index)");
@@ -385,14 +335,10 @@ static int32_t Script_GetMerchantItemCostInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 7a7ca74d auto
-// OFFSET: 0x005840B0
 static void BuybackItemStatsCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     FrameScript_SignalEvent(SCRIPT_EVENT_MERCHANT_UPDATE, nullptr);
 }
 
-// VERIFY: 77dd56c8 auto
-// OFFSET: 0x00584200
 static int32_t Script_GetMerchantItemLink(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         return luaL_error(L, "Usage: GetMerchantItemLink(index)");
@@ -421,8 +367,6 @@ static int32_t Script_GetMerchantItemLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ffebd45e auto
-// OFFSET: 0x00584390
 static int32_t Script_HideRepairCursor(lua_State* L) {
     if (CursorGetResetMode() == REPAIR_CURSOR) {
         CursorSetResetMode(POINT_CURSOR);
@@ -432,15 +376,11 @@ static int32_t Script_HideRepairCursor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a936bd94 auto
-// OFFSET: 0x005846D0
 static int32_t Script_CloseMerchant(lua_State* L) {
     CGMerchantInfo::CloseMerchant();
     return 0;
 }
 
-// VERIFY: 64f4cf8a auto
-// OFFSET: 0x00584820
 static int32_t Script_GetMerchantItemCostItem(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         return luaL_error(L, "Usage: GetMerchantItemCostItem(index, itemIndex)");
@@ -495,8 +435,6 @@ static int32_t Script_GetMerchantItemCostItem(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 93965602 manual
-// OFFSET: 0x00584A60
 static int32_t Script_ShowRepairCursor(lua_State* L) {
     if (Spell_C_IsTargeting()) {
         return 0;
@@ -513,8 +451,6 @@ static int32_t Script_ShowRepairCursor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: bc45f8d1 manual
-// OFFSET: 0x00584E10
 static int32_t Script_GetMerchantItemInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         return luaL_error(L, "Usage: GetMerchantItemInfo(index)");
@@ -574,8 +510,6 @@ static int32_t Script_GetMerchantItemInfo(lua_State* L) {
     return 7;
 }
 
-// VERIFY: a814f0b1 manual
-// OFFSET: 0x00585070
 static int32_t Script_GetBuybackItemInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         return luaL_error(L, "Usage: GetBuybackItemInfo(slot)");
@@ -617,8 +551,6 @@ static int32_t Script_GetBuybackItemInfo(lua_State* L) {
     return 6;
 }
 
-// VERIFY: c832bd12 manual
-// OFFSET: 0x005852C0
 static int32_t Script_GetBuybackItemLink(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         return luaL_error(L, "Usage: GetBuybackItemLink(slot)");
@@ -642,8 +574,6 @@ static int32_t Script_GetBuybackItemLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3a995819 manual
-// OFFSET: 0x005853A0
 static int32_t Script_PickupMerchantItem(lua_State* L) {
     if (!ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
         return 0;
@@ -681,8 +611,6 @@ static int32_t Script_PickupMerchantItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 1597625c manual
-// OFFSET: 0x005854C0
 static int32_t Script_BuyMerchantItem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         return luaL_error(L, "Usage: BuyMerchantItem(index)");
@@ -717,8 +645,6 @@ static int32_t Script_BuyMerchantItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e5e81d26 manual
-// OFFSET: 0x005855C0
 static int32_t Script_BuybackItem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         return luaL_error(L, "Usage: BuybackItem(slot)");
@@ -746,8 +672,6 @@ static int32_t Script_BuybackItem(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7ad42e00 manual
-// OFFSET: 0x005856D0
 static int32_t Script_ShowMerchantSellCursor(lua_State* L) {
     if (Spell_C_IsTargeting() || CursorGetResetMode() != POINT_CURSOR) {
         return 0;
@@ -815,8 +739,6 @@ static int32_t Script_ShowMerchantSellCursor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 26f78e7c manual
-// OFFSET: 0x00585890
 static int32_t Script_ShowBuybackSellCursor(lua_State* L) {
     if (Spell_C_IsTargeting() || CursorGetResetMode() != POINT_CURSOR) {
         return 0;
@@ -844,8 +766,6 @@ static int32_t Script_ShowBuybackSellCursor(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 207bdc12 manual
-// OFFSET: 0x00585990
 static int32_t Script_GetRepairAllCost(lua_State* L) {
     CGUnit_C* merchant = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGMerchantInfo::m_merchant, TYPE_UNIT, __FILE__, __LINE__));
     CGPlayer_C* player;
@@ -919,8 +839,6 @@ static int32_t Script_GetRepairAllCost(lua_State* L) {
     return 2;
 }
 
-// VERIFY: a91c8774 manual
-// OFFSET: 0x00585C90
 static int32_t Script_RepairAllItems(lua_State* L) {
     CGUnit_C* merchant = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGMerchantInfo::m_merchant, TYPE_UNIT, __FILE__, __LINE__));
 
@@ -987,7 +905,6 @@ static int32_t Script_RepairAllItems(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACED00
 static FrameScript_Method s_ScriptFunctions[] = {
     { "CloseMerchant", &Script_CloseMerchant },
     { "GetMerchantNumItems", &Script_GetMerchantNumItems },
@@ -1012,16 +929,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetNumBuybackItems", &Script_GetNumBuybackItems },
 };
 
-// VERIFY: 47ef76cb auto
-// OFFSET: 0x00584450
 void MerchantRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: d1fc8388 auto
-// OFFSET: 0x00584480
 void MerchantUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

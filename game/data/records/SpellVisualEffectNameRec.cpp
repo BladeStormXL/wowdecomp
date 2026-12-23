@@ -7,14 +7,10 @@ SpellVisualEffectNameRec::SpellVisualEffectNameRec() {
 SpellVisualEffectNameRec::~SpellVisualEffectNameRec() {
 }
 
-// VERIFY: 3abfa02d auto
-// OFFSET: 0x008B8FD0
 const char* SpellVisualEffectNameRec::GetFilename() {
     return "DBFilesClient\\SpellVisualEffectName.dbc";
 }
 
-// VERIFY: dd043376 manual
-// OFFSET: 0x008B8FE0
 bool SpellVisualEffectNameRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempnameIndices[1];
     uint32_t tempfileNameIndices[1];

@@ -42,53 +42,36 @@
 #include "game/ui/group/LFGInfo.h"
 #include "engine/math/cmath.h"
 
-// STATIC: 0x00AC4220
 int32_t CCharacterCreation::m_selectedClassID = CLASS_WARRIOR;
 
-// STATIC: 0x00AC4224
 int32_t CCharacterCreation::m_existingCharacterIndex = -1;
 
-// STATIC: 0x00B6B0D0
 CharacterPreferences* CCharacterCreation::m_charPreferences[22][2];
 
-// STATIC: 0x00B6B180
 uint32_t CCharacterCreation::m_raceIndex;
 
-// STATIC: 0x00B6B184
 CSimpleModelFFX* CCharacterCreation::m_charCustomizeFrame;
 
-// STATIC: 0x00B6B188
 float CCharacterCreation::m_charFacing;
 
-// STATIC: 0x00B6B18C
 uint32_t CCharacterCreation::m_prevSkinIndex;
 
-// STATIC: 0x00B6B190
 uint32_t CCharacterCreation::m_prevFaceIndex;
 
-// STATIC: 0x00B6B194
 uint32_t CCharacterCreation::m_prevHairColorIndex;
 
-// STATIC: 0x00B6B198
 uint32_t CCharacterCreation::m_prevHairStyleIndex;
 
-// STATIC: 0x00B6B19C
 uint32_t CCharacterCreation::m_prevFacialHairIndex;
 
-// STATIC: 0x00B6B1A0
 CCharacterComponent* CCharacterCreation::m_character;
 
-// STATIC: 0x00B6B1A4
 TSFixedArray<ChrClassesRec*> CCharacterCreation::m_classes;
 
-// STATIC: 0x00B6B1CC
 TSGrowableArray<int32_t> CCharacterCreation::m_races;
 
-// STATIC: 0x00B6B1DC
 CNameGen CCharacterCreation::m_nameGen;
 
-// VERIFY: cbaddeb2 manual
-// OFFSET: 0x004E1C20
 void CCharacterCreation::Initialize() {
     CCharacterCreation::m_charFacing = 0.0f;
     CCharacterCreation::m_charCustomizeFrame = nullptr;
@@ -125,8 +108,6 @@ void CCharacterCreation::Initialize() {
     }
 }
 
-// VERIFY: 3b1595cf manual
-// OFFSET: 0x004E1E20
 void CCharacterCreation::Shutdown() {
     if (CCharacterCreation::m_character) {
         CCharacterComponent::FreeComponent(CCharacterCreation::m_character);
@@ -144,15 +125,11 @@ void CCharacterCreation::Shutdown() {
     }
 }
 
-// VERIFY: e90576fb auto
-// OFFSET: 0x004DFA50
 int32_t CCharacterCreation::Idle(const void* data, void* param) {
     CGlueLoading::Idle(CCharacterCreation::m_character);
     return 1;
 }
 
-// VERIFY: 95595a1c manual
-// OFFSET: 0x004DFF10
 void CCharacterCreation::GetRandomRaceAndSex(ComponentData* data) {
     data->preferences.m_sexID = CRandom::dice_(2, g_rndSeed);
 
@@ -166,15 +143,11 @@ void CCharacterCreation::GetRandomRaceAndSex(ComponentData* data) {
     } while (raceRec->m_requiredExpansion > ClientServices::Connection()->m_accountExpansion);
 }
 
-// VERIFY: 45c27290 auto
-// OFFSET: 0x004DFFC0
 void CCharacterCreation::OnHide() {
     EventUnregister(EVENT_ID_IDLE, &CCharacterCreation::Idle);
     LoadingScreenMiniDisable();
 }
 
-// VERIFY: f3353031 auto
-// OFFSET: 0x004DFFE0
 bool IsRaceClassValid(int32_t raceID, int32_t classID) {
     for (int32_t i = 0; i < g_charBaseInfoDB.GetNumRecords(); i++) {
         CharBaseInfoRec* rec = g_charBaseInfoDB.GetRecordByIndex(i);
@@ -187,8 +160,6 @@ bool IsRaceClassValid(int32_t raceID, int32_t classID) {
     return false;
 }
 
-// VERIFY: 0df0d554 auto
-// OFFSET: 0x004E0040
 void CCharacterCreation::SetCharCustomizeModel(const char* modelName) {
     if (!CCharacterCreation::m_charCustomizeFrame || !modelName || !*modelName) {
         return;
@@ -215,8 +186,6 @@ void CCharacterCreation::SetCharCustomizeModel(const char* modelName) {
     }
 }
 
-// VERIFY: 218e9a92 auto
-// OFFSET: 0x004E0160
 void CCharacterCreation::SetCharacterFacing(float facing) {
     CCharacterCreation::m_charFacing = facing;
 
@@ -226,8 +195,6 @@ void CCharacterCreation::SetCharacterFacing(float facing) {
     }
 }
 
-// VERIFY: 308d1147 auto
-// OFFSET: 0x004E01B0
 bool CCharacterCreation::IsClassAvailable(int32_t classID) {
     for (uint32_t i = 0; i < CCharacterCreation::m_classes.Count(); i++) {
         if (CCharacterCreation::m_classes.m_data[i]->m_ID == classID) {
@@ -238,8 +205,6 @@ bool CCharacterCreation::IsClassAvailable(int32_t classID) {
     return false;
 }
 
-// VERIFY: e48266b8 auto
-// OFFSET: 0x004E01F0
 void CCharacterCreation::CycleCharCustomization(CHAR_CUSTOMIZATION_TYPE type, int32_t delta) {
     if (!delta) {
         return;
@@ -306,8 +271,6 @@ void CCharacterCreation::CycleCharCustomization(CHAR_CUSTOMIZATION_TYPE type, in
     CGlueLoading::StartLoad(CCharacterCreation::m_character, 1);
 }
 
-// VERIFY: 0b8a8ec0 manual
-// OFFSET: 0x004E0380
 void CCharacterCreation::CreateCharacter(const char* name) {
     WOWGUID guid = WOWGUID();
     CharacterSelectionDisplay* display = nullptr;
@@ -367,8 +330,6 @@ void CCharacterCreation::CreateCharacter(const char* name) {
     }
 }
 
-// VERIFY: a51378a3 auto
-// OFFSET: 0x004E0500
 int32_t CCharacterCreation::GetExistingRaceIndex() {
     CharacterSelectionDisplay* display = CCharacterSelection::GetCharacterDisplay(CCharacterCreation::m_existingCharacterIndex);
 
@@ -385,8 +346,6 @@ int32_t CCharacterCreation::GetExistingRaceIndex() {
     return -1;
 }
 
-// VERIFY: 31f4168d auto
-// OFFSET: 0x004E0550
 int32_t CCharacterCreation::GetExistingClassIndex() {
     CharacterSelectionDisplay* display = CCharacterSelection::GetCharacterDisplay(CCharacterCreation::m_existingCharacterIndex);
 
@@ -405,8 +364,6 @@ int32_t CCharacterCreation::GetExistingClassIndex() {
     return -1;
 }
 
-// VERIFY: 6c4329fd manual
-// OFFSET: 0x004E0F50
 int32_t CCharacterCreation::GetRandomClassID() {
     int32_t classes[10];
     int32_t count = 0;
@@ -427,8 +384,6 @@ int32_t CCharacterCreation::GetRandomClassID() {
     return classes[CRandom::dice_(count, g_rndSeed)];
 }
 
-// VERIFY: b15e5451 auto
-// OFFSET: 0x004E0FD0
 void CCharacterCreation::Dress() {
     if (CCharacterCreation::m_existingCharacterIndex >= 0) {
         CharacterSelectionDisplay* display = CCharacterSelection::GetCharacterDisplay(CCharacterCreation::m_existingCharacterIndex);
@@ -558,8 +513,6 @@ void CCharacterCreation::Dress() {
     }
 }
 
-// VERIFY: 6d456576 auto
-// OFFSET: 0x004E13A0
 void CCharacterCreation::InitCharacterComponents(ComponentData* data, bool randomize) {
     CreatureModelDataRec* modelRec = GetModelDataRec(data->preferences.m_raceID, data->preferences.m_sexID);
 
@@ -613,8 +566,6 @@ void CCharacterCreation::InitCharacterComponents(ComponentData* data, bool rando
     }
 }
 
-// VERIFY: 68a365e1 manual
-// OFFSET: 0x004E1540
 void CCharacterCreation::SetSelectedSex(uint32_t sexID) {
     if (sexID >= UNITSEX_LAST || sexID == CCharacterCreation::m_character->m_data.preferences.m_sexID) {
         return;
@@ -675,8 +626,6 @@ void CCharacterCreation::SetSelectedSex(uint32_t sexID) {
     CGlueLoading::StartLoad(CCharacterCreation::m_character, 1);
 }
 
-// VERIFY: 60798dcb auto
-// OFFSET: 0x004E1740
 void CCharacterCreation::SetSelectedClass(int32_t classID) {
     if (!CCharacterCreation::IsClassAvailable(classID)) {
         return;
@@ -699,8 +648,6 @@ void CCharacterCreation::SetSelectedClass(int32_t classID) {
     CGlueLoading::StartLoad(CCharacterCreation::m_character, 1);
 }
 
-// VERIFY: ca66e480 auto
-// OFFSET: 0x004E17F0
 void CCharacterCreation::RandomizeCharCustomization() {
     CCharacterCreation::m_character->SetRandomSkin(COMPONENT_CONTEXT_0);
     CCharacterCreation::m_character->SetRandomFace(COMPONENT_CONTEXT_0);
@@ -718,8 +665,6 @@ void CCharacterCreation::RandomizeCharCustomization() {
     CGlueLoading::StartLoad(CCharacterCreation::m_character, 1);
 }
 
-// VERIFY: f5f53eff manual
-// OFFSET: 0x004E1ED0
 void CCharacterCreation::CalcClasses(int32_t raceID) {
     uint32_t count = 0;
 
@@ -744,8 +689,6 @@ void CCharacterCreation::CalcClasses(int32_t raceID) {
     }
 }
 
-// VERIFY: 32675449 auto
-// OFFSET: 0x004E1FD0
 void CCharacterCreation::ResetCharCustomizeInfo() {
     if (!CCharacterCreation::m_charCustomizeFrame) {
         return;
@@ -777,8 +720,6 @@ void CCharacterCreation::ResetCharCustomizeInfo() {
     CGlueLoading::StartLoad(CCharacterCreation::m_character, 1);
 }
 
-// VERIFY: 06f4239a manual
-// OFFSET: 0x004E20B0
 void CCharacterCreation::SetSelectedRace(uint32_t raceIndex) {
     if (raceIndex >= CCharacterCreation::m_races.Count() || raceIndex == CCharacterCreation::m_raceIndex) {
         return;
@@ -848,8 +789,6 @@ void CCharacterCreation::SetSelectedRace(uint32_t raceIndex) {
     CGlueLoading::StartLoad(CCharacterCreation::m_character, 1);
 }
 
-// VERIFY: abfffae0 auto
-// OFFSET: 0x004E2330
 void CCharacterCreation::SetToExistingCharacter(uint32_t index) {
     CharacterSelectionDisplay* display = CCharacterSelection::GetCharacterDisplay(index);
 
@@ -885,8 +824,6 @@ void CCharacterCreation::SetToExistingCharacter(uint32_t index) {
     CGlueLoading::StartLoad(CCharacterCreation::m_character, 1);
 }
 
-// VERIFY: a2e71192 auto
-// OFFSET: 0x004E05B0
 static int32_t Script_SetCharCustomizeFrame(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SetCharCustomizeFrame(\"frameName\")");
@@ -902,8 +839,6 @@ static int32_t Script_SetCharCustomizeFrame(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3c9ef8ef manual
-// OFFSET: 0x004DFA70
 static int32_t Script_IsRaceClassRestricted(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: Script_IsRaceClassRestricted(raceID, classID)");
@@ -976,15 +911,11 @@ static int32_t Script_IsRaceClassRestricted(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8e30f704 auto
-// OFFSET: 0x004DFC90
 static int32_t Script_UpdateCustomizationScene(lua_State* L) {
     CCharacterCreation::m_character->RenderPrep(0);
     return 0;
 }
 
-// VERIFY: 262c3be3 manual
-// OFFSET: 0x004DFCA0
 static int32_t Script_GetRandomName(lua_State* L) {
     char name[16];
     uint32_t length;
@@ -998,8 +929,6 @@ static int32_t Script_GetRandomName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d0094aee auto
-// OFFSET: 0x004E0620
 static int32_t Script_SetCharCustomizeBackground(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SetCharCustomizeBackground(\"filename\")");
@@ -1010,8 +939,6 @@ static int32_t Script_SetCharCustomizeBackground(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 63616981 auto
-// OFFSET: 0x004E0670
 static int32_t Script_GetNameForRace(lua_State* L) {
     ChrRacesRec* raceRec = g_chrRacesDB.GetRecord(CCharacterCreation::m_character->m_data.preferences.m_raceID);
     const char* name = CGUnit_C::GetDisplayRaceNameFromRecord(raceRec, CCharacterCreation::m_character->m_data.preferences.m_sexID, nullptr);
@@ -1027,8 +954,6 @@ static int32_t Script_GetNameForRace(lua_State* L) {
     return 2;
 }
 
-// VERIFY: d4e5d7f0 manual
-// OFFSET: 0x004E06F0
 static int32_t Script_GetFactionForRace(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetFactionForRace(index)");
@@ -1060,8 +985,6 @@ static int32_t Script_GetFactionForRace(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 3d7dbaad manual
-// OFFSET: 0x004E0830
 static int32_t Script_GetAvailableClasses(lua_State* L) {
     int32_t count = g_chrClassesDB.GetNumRecords();
 
@@ -1084,8 +1007,6 @@ static int32_t Script_GetAvailableClasses(lua_State* L) {
     return 3 * count;
 }
 
-// VERIFY: 3d392030 auto
-// OFFSET: 0x004E0900
 int32_t Script_GetHairCustomization(lua_State* L) {
     int32_t raceID = CCharacterCreation::m_raceIndex < CCharacterCreation::m_races.Count() ? CCharacterCreation::m_races.m_data[CCharacterCreation::m_raceIndex] : 0;
     ChrRacesRec* raceRec = g_chrRacesDB.GetRecord(raceID);
@@ -1099,8 +1020,6 @@ int32_t Script_GetHairCustomization(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 485ac57c auto
-// OFFSET: 0x004E0970
 int32_t Script_GetFacialHairCustomization(lua_State* L) {
     int32_t raceID = CCharacterCreation::m_raceIndex < CCharacterCreation::m_races.Count() ? CCharacterCreation::m_races.m_data[CCharacterCreation::m_raceIndex] : 0;
     ChrRacesRec* raceRec = g_chrRacesDB.GetRecord(raceID);
@@ -1114,22 +1033,16 @@ int32_t Script_GetFacialHairCustomization(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 611d2416 auto
-// OFFSET: 0x004E09F0
 static int32_t Script_GetSelectedRace(lua_State* L) {
     lua_pushnumber(L, CCharacterCreation::m_raceIndex + 1);
     return 1;
 }
 
-// VERIFY: 72ee83a9 auto
-// OFFSET: 0x004E0A30
 static int32_t Script_GetSelectedSex(lua_State* L) {
     lua_pushnumber(L, g_scriptSexIndex[CCharacterCreation::m_character->m_data.preferences.m_sexID]);
     return 1;
 }
 
-// VERIFY: 0cf46c80 manual
-// OFFSET: 0x004E0A60
 static int32_t Script_GetSelectedClass(lua_State* L) {
     int32_t classID = CCharacterCreation::m_selectedClassID;
     ChrClassesRec* classRec = g_chrClassesDB.GetRecord(classID);
@@ -1160,8 +1073,6 @@ static int32_t Script_GetSelectedClass(lua_State* L) {
     return 6;
 }
 
-// VERIFY: 8c236267 manual
-// OFFSET: 0x004E0B50
 static int32_t Script_CycleCharCustomization(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: CycleCharCustomization(index, delta)");
@@ -1174,15 +1085,11 @@ static int32_t Script_CycleCharCustomization(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e5380494 auto
-// OFFSET: 0x004E0BE0
 static int32_t Script_GetCharacterCreateFacing(lua_State* L) {
     lua_pushnumber(L, CCharacterCreation::m_charFacing * RAD_TO_DEG);
     return 1;
 }
 
-// VERIFY: 2d8b49e6 auto
-// OFFSET: 0x004E0C10
 static int32_t Script_SetCharacterCreateFacing(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetCharacterCreateFacing(degrees)");
@@ -1193,8 +1100,6 @@ static int32_t Script_SetCharacterCreateFacing(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8699a7d2 auto
-// OFFSET: 0x004E0C60
 static int32_t Script_CreateCharacter(lua_State* L) {
     if (lua_isstring(L, 1)) {
         lua_tolstring(L, 1, nullptr);
@@ -1204,22 +1109,16 @@ static int32_t Script_CreateCharacter(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0866ae33 auto
-// OFFSET: 0x004E0CA0
 static int32_t Script_PaidChange_GetCurrentRaceIndex(lua_State* L) {
     lua_pushnumber(L, CCharacterCreation::GetExistingRaceIndex() + 1);
     return 1;
 }
 
-// VERIFY: 6c0afe43 auto
-// OFFSET: 0x004E0CD0
 static int32_t Script_PaidChange_GetCurrentClassIndex(lua_State* L) {
     lua_pushnumber(L, CCharacterCreation::GetExistingClassIndex() + 1);
     return 1;
 }
 
-// VERIFY: c7dacc88 manual
-// OFFSET: 0x004E0D00
 static int32_t Script_IsRaceClassValid(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: IsRaceClassValid(raceIndex, classIndex)");
@@ -1246,8 +1145,6 @@ static int32_t Script_IsRaceClassValid(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e8f619c7 auto
-// OFFSET: 0x004E0DD0
 static int32_t Script_GetCreateBackgroundModel(lua_State* L) {
     if (SFile::IsTrial()) {
         lua_pushstring(L, "CharacterSelect");
@@ -1282,8 +1179,6 @@ static int32_t Script_GetCreateBackgroundModel(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2c992d0a auto
-// OFFSET: 0x004E1880
 static int32_t Script_GetAvailableRaces(lua_State* L) {
     uint32_t count = CCharacterCreation::m_races.Count();
 
@@ -1301,8 +1196,6 @@ static int32_t Script_GetAvailableRaces(lua_State* L) {
     return 3 * count;
 }
 
-// VERIFY: f1ab0bab manual
-// OFFSET: 0x004E19A0
 static int32_t Script_GetClassesForRace(lua_State* L) {
     uint32_t count = CCharacterCreation::m_classes.Count();
 
@@ -1325,8 +1218,6 @@ static int32_t Script_GetClassesForRace(lua_State* L) {
     return 3 * count;
 }
 
-// VERIFY: 21f49f77 auto
-// OFFSET: 0x004E1A60
 static int32_t Script_SetSelectedSex(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetSelectedSex(index)");
@@ -1344,8 +1235,6 @@ static int32_t Script_SetSelectedSex(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 2a9ba016 manual
-// OFFSET: 0x004E1AC0
 static int32_t Script_SetSelectedClass(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetSelectedClass(index)");
@@ -1358,15 +1247,11 @@ static int32_t Script_SetSelectedClass(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 19e1ce07 auto
-// OFFSET: 0x004E1B60
 static int32_t Script_RandomizeCharCustomization(lua_State* L) {
     CCharacterCreation::RandomizeCharCustomization();
     return 0;
 }
 
-// VERIFY: d87303ff auto
-// OFFSET: 0x004E1B70
 static int32_t Script_PaidChange_GetName(lua_State* L) {
     CharacterSelectionDisplay* display = CCharacterCreation::m_existingCharacterIndex >= 0 && CCharacterCreation::m_existingCharacterIndex < static_cast<int32_t>(CCharacterSelection::s_characterList.Count()) ? &CCharacterSelection::s_characterList[CCharacterCreation::m_existingCharacterIndex] : nullptr;
 
@@ -1379,15 +1264,11 @@ static int32_t Script_PaidChange_GetName(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2ac1e3c9 auto
-// OFFSET: 0x004E2460
 static int32_t Script_ResetCharCustomize(lua_State* L) {
     CCharacterCreation::ResetCharCustomizeInfo();
     return 0;
 }
 
-// VERIFY: 9ab9fa1a manual
-// OFFSET: 0x004E2470
 static int32_t Script_SetSelectedRace(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetSelectedRace(index)");
@@ -1398,15 +1279,11 @@ static int32_t Script_SetSelectedRace(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 63830e9b auto
-// OFFSET: 0x004E24E0
 static int32_t Script_UpdateCustomizationBackground(lua_State* L) {
     CCharacterCreation::SetSelectedRace(CCharacterCreation::m_raceIndex);
     return 0;
 }
 
-// VERIFY: ca2799b8 manual
-// OFFSET: 0x004E2500
 static int32_t Script_CustomizeExistingCharacter(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: CustomizeExistingCharacter(index)");
@@ -1417,14 +1294,11 @@ static int32_t Script_CustomizeExistingCharacter(lua_State* L) {
     return 0;
 }
 
-// VERIFY: a77b42fd auto
-// OFFSET: 0x00608560
 static int32_t Script_PaidChange_GetPreviousRaceIndex(lua_State* L) {
     lua_pushnumber(L, 0.0);
     return 1;
 }
 
-// STATIC: 0x00AC4228
 static FrameScript_Method s_scriptFunctions[] = {
     { "SetCharCustomizeFrame", &Script_SetCharCustomizeFrame },
     { "SetCharCustomizeBackground", &Script_SetCharCustomizeBackground },
@@ -1460,16 +1334,12 @@ static FrameScript_Method s_scriptFunctions[] = {
     { "GetCreateBackgroundModel", &Script_GetCreateBackgroundModel },
 };
 
-// VERIFY: 88b9bf9d auto
-// OFFSET: 0x004DFD00
 void CharacterCreateRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_scriptFunctions) / sizeof(s_scriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_scriptFunctions[i].name, s_scriptFunctions[i].method);
     }
 }
 
-// VERIFY: 50e76597 auto
-// OFFSET: 0x004DFD30
 void CharacterCreateUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_scriptFunctions) / sizeof(s_scriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_scriptFunctions[i].name);

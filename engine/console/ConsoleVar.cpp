@@ -8,23 +8,16 @@
 #include "engine/platform/System.h"
 #include "engine/storm/storm.h"
 
-// STATIC: 0x00CA19F4
 const char* CVar::s_configFile;
 
-// STATIC: 0x00CA19F8
 bool CVar::m_needsSave;
 
-// STATIC: 0x00CA19F9
 bool CVar::m_initialized;
 
-// STATIC: 0x00CA19FA
 bool CVar::s_archiveCodeRegisteredOnly;
 
-// STATIC: 0x00CA19FC
 static TSHashTable<CVar, HASHKEY_STRI> s_registeredCVars;
 
-// VERIFY: 2dc92f1f auto
-// OFFSET: 0x00766320
 static int32_t TryCreateDirectory(const char* path) {
     int32_t result = 1;
 
@@ -57,8 +50,6 @@ static int32_t TryCreateDirectory(const char* path) {
     return result;
 }
 
-// VERIFY: afa54463 manual
-// OFFSET: 0x00767220
 static int32_t CvarListCommandHandler(const char* command, const char* arguments) {
     for (CVar* var = s_registeredCVars.m_fulllist.Head(); var; var = s_registeredCVars.m_fulllist.Next(var)) {
         char line[256];
@@ -82,8 +73,6 @@ static int32_t CvarListCommandHandler(const char* command, const char* arguments
     return 1;
 }
 
-// VERIFY: 5bcbe89c manual
-// OFFSET: 0x00767680
 static int32_t CvarCommandHandler(const char* command, const char* arguments) {
     CVar* cvar = CVar::Lookup(command);
     STORM_ASSERT(cvar);
@@ -125,8 +114,6 @@ static int32_t CvarCommandHandler(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: 3aa08b50 auto
-// OFFSET: 0x00767840
 static int32_t CvarResetCommandHandler(const char* command, const char* arguments) {
     char name[64];
     SStrTokenize(&arguments, name, sizeof(name), " ,;\t\"\r\n", nullptr);
@@ -152,8 +139,6 @@ static int32_t CvarResetCommandHandler(const char* command, const char* argument
     return 1;
 }
 
-// VERIFY: d7ea692e auto
-// OFFSET: 0x007678F0
 static int32_t CvarDefaultCommandHandler(const char* command, const char* arguments) {
     char name[64];
     SStrTokenize(&arguments, name, sizeof(name), " ,;\t\"\r\n", nullptr);
@@ -179,8 +164,6 @@ static int32_t CvarDefaultCommandHandler(const char* command, const char* argume
     return 1;
 }
 
-// VERIFY: 4978c326 manual
-// OFFSET: 0x007681F0
 static int32_t SetCommandHandler(const char* command, const char* arguments) {
     char name[64];
     char value[2048];
@@ -198,14 +181,10 @@ static int32_t SetCommandHandler(const char* command, const char* arguments) {
     return 1;
 }
 
-// VERIFY: b7fb1761 auto
-// OFFSET: 0x007663F0
 void CVar::ArchiveCodeRegisteredOnly() {
     CVar::s_archiveCodeRegisteredOnly = true;
 }
 
-// VERIFY: ee8d0260 manual
-// OFFSET: 0x00766400
 int32_t CVar::Load(HOSFILE file) {
     int32_t result = 1;
     uint32_t size = static_cast<uint32_t>(OsGetFileSize(file));
@@ -255,8 +234,6 @@ int32_t CVar::Load(HOSFILE file) {
     return result;
 }
 
-// VERIFY: 79f447f6 auto
-// OFFSET: 0x00766530
 int32_t CVar::Load(const char* fileName) {
     HOSFILE file = OsCreateFile(fileName, OS_GENERIC_READ, 0, OS_OPEN_EXISTING, OS_FILE_ATTRIBUTE_NORMAL, OS_FILE_TYPE_ANY);
 
@@ -276,8 +253,6 @@ int32_t CVar::Load(const char* fileName) {
     return result;
 }
 
-// VERIFY: e1606f74 auto
-// OFFSET: 0x007665D0
 int32_t CVar::Delete(const char* fileName) {
     const char* path = fileName;
     char buffer[260];
@@ -297,8 +272,6 @@ int32_t CVar::Delete(const char* fileName) {
     return 1;
 }
 
-// VERIFY: 158a6024 auto
-// OFFSET: 0x00766640
 int32_t CVar::SaveCvar(const char* name, const char* value, void* arg) {
     char line[260];
     SStrPrintf(line, sizeof(line), "SET %s \"%s\"\n", name, value);
@@ -309,8 +282,6 @@ int32_t CVar::SaveCvar(const char* name, const char* value, void* arg) {
     return written != 0;
 }
 
-// VERIFY: 14646b6b auto
-// OFFSET: 0x007666B0
 int32_t CVar::LogCvar(const char* name, const char* value, void* arg) {
     char line[260];
     SStrPrintf(line, sizeof(line), "SET %s \"%s\"\n", name, value);
@@ -321,8 +292,6 @@ int32_t CVar::LogCvar(const char* name, const char* value, void* arg) {
     return 1;
 }
 
-// VERIFY: 31ab5de3 auto
-// OFFSET: 0x00766700
 void CVar::SetReadOnly(bool readOnly) {
     if (readOnly) {
         this->m_flags |= CVAR_FLAGS::CVAR_READ_ONLY;
@@ -331,8 +300,6 @@ void CVar::SetReadOnly(bool readOnly) {
     }
 }
 
-// VERIFY: e41a25fd manual
-// OFFSET: 0x00766720
 void CVarIntListWrapper::AddNextValue(uint32_t val) {
     STORM_ASSERT(m_lastOp != CVAR_INT_LIST_OP_GET);
     this->m_lastOp = CVAR_INT_LIST_OP_ADD;
@@ -346,8 +313,6 @@ void CVarIntListWrapper::AddNextValue(uint32_t val) {
     }
 }
 
-// VERIFY: d7f3e424 manual
-// OFFSET: 0x007667B0
 void CVar::InternalSet(const char* value, bool setValue, bool setReset, bool setDefault, bool setNeedsSave) {
     bool changed = false;
 
@@ -381,16 +346,12 @@ void CVar::InternalSet(const char* value, bool setValue, bool setReset, bool set
     }
 }
 
-// VERIFY: 910ad5c0 manual
-// OFFSET: 0x00766860
 bool CVarArrayWrapper::RawGetValue(uint32_t index) const {
     const char* str = this->m_cvar->m_stringValue.m_str;
 
     return *str && index < 2 * (3 * strlen(str) - 3) && (str[index / 6 + 1] & (1 << (index % 6))) != 0;
 }
 
-// VERIFY: 8db3b933 auto
-// OFFSET: 0x007668C0
 bool CVar::Set(const char* value, bool setValue, bool setReset, bool setDefault, bool setNeedsSave) {
     STORM_ASSERT(value);
 
@@ -418,8 +379,6 @@ bool CVar::Set(const char* value, bool setValue, bool setReset, bool setDefault,
     return true;
 }
 
-// VERIFY: fe26c079 auto
-// OFFSET: 0x00766940
 bool CVar::Set(int32_t value, bool setValue, bool setReset, bool setDefault, bool setNeedsSave) {
     char buffer[32];
     SStrPrintf(buffer, sizeof(buffer), "%d", value);
@@ -427,8 +386,6 @@ bool CVar::Set(int32_t value, bool setValue, bool setReset, bool setDefault, boo
     return this->Set(buffer, setValue, setReset, setDefault, setNeedsSave);
 }
 
-// VERIFY: 8aea9d36 manual
-// OFFSET: 0x00766990
 void CVar::Reset() {
     const char* value = this->m_resetValue.m_str;
 
@@ -451,8 +408,6 @@ void CVar::Reset() {
     this->InternalSet(value, true, false, false, true);
 }
 
-// VERIFY: 6f2e979e manual
-// OFFSET: 0x00766A20
 void CVar::Default() {
     const char* value = this->m_defaultValue.m_str;
 
@@ -475,8 +430,6 @@ void CVar::Default() {
     this->InternalSet(value, true, false, false, true);
 }
 
-// VERIFY: 0165142c manual
-// OFFSET: 0x00766AB0
 bool CVar::Update() {
     if (!(this->m_flags & CVAR_FLAGS::CVAR_LATCH) || !this->m_latchedValue.m_str) {
         return false;
@@ -488,8 +441,6 @@ bool CVar::Update() {
     return true;
 }
 
-// VERIFY: 1e80d7be manual
-// OFFSET: 0x00766B20
 void CVarArrayWrapper::UpdateFromVersion(int32_t version) {
     if (version != 1) {
         return;
@@ -540,14 +491,12 @@ void CVarArrayWrapper::UpdateFromVersion(int32_t version) {
     cvar->Set(buffer, true, false, false, true);
 }
 
-// VERIFY: 69f5d46c manual
-// OFFSET: 0x00766CA0
 bool CVarArrayWrapper::RawSetValue(uint32_t index, bool value) {
     const char* str = this->m_cvar->m_stringValue.m_str;
     size_t oldStringSize = strlen(str);
 
     char buf[256];
-    STORM_ASSERT(sizeof(buf) > oldStringSize); // 12213: "ARRSIZE(buf) > oldStringSize"
+    STORM_ASSERT(sizeof(buf) > oldStringSize);
 
     if (oldStringSize >= 0xFF) {
         return false;
@@ -591,8 +540,6 @@ bool CVarArrayWrapper::RawSetValue(uint32_t index, bool value) {
     return true;
 }
 
-// VERIFY: a08db58b manual
-// OFFSET: 0x00766E80
 CVar::CVar() {
 }
 
@@ -602,8 +549,6 @@ CVar::~CVar() {
     ConsoleCommandUnregister(this->m_key.m_str);
 }
 
-// VERIFY: 5c888a55 manual
-// OFFSET: 0x00766F00
 void CVarIntListWrapper::UpdateFromVersion(int32_t version) {
     if (version) {
         return;
@@ -630,8 +575,6 @@ void CVarIntListWrapper::UpdateFromVersion(int32_t version) {
     this->WriteVersionTag();
 }
 
-// VERIFY: 39283ef7 manual
-// OFFSET: 0x00766F70
 uint32_t CVarIntListWrapper::GetNextValue() {
     STORM_ASSERT(m_lastOp != CVAR_INT_LIST_OP_ADD);
 
@@ -661,8 +604,6 @@ uint32_t CVarIntListWrapper::GetNextValue() {
     return 93 * (93 * (str[0] - 35) + str[1] - 35) + str[2] - 35;
 }
 
-// VERIFY: 417de4a6 manual
-// OFFSET: 0x00767030
 int32_t CVar::IterateForArchive(uint32_t category, uint32_t excludeFlags, int32_t (*callback)(const char* name, const char* value, void* arg), void* arg) {
     for (CVar* var = s_registeredCVars.m_fulllist.Head(); var; var = s_registeredCVars.m_fulllist.Next(var)) {
         if (!(var->m_flags & CVAR_FLAGS::CVAR_ARCHIVE) || (var->m_flags & CVAR_FLAGS::CVAR_UNKNOWN_80) || (var->m_flags & CVAR_ARCHIVE_SCOPE::CVAR_SCOPE_MASK) != category || (var->m_flags & excludeFlags)) {
@@ -691,14 +632,10 @@ int32_t CVar::IterateForArchive(uint32_t category, uint32_t excludeFlags, int32_
     return 1;
 }
 
-// VERIFY: 1e7866dc auto
-// OFFSET: 0x007670E0
 int32_t CVar::SaveAll(HOSFILE file, uint32_t category, uint32_t excludeFlags) {
     return CVar::IterateForArchive(category, excludeFlags, CVar::SaveCvar, file);
 }
 
-// VERIFY: d827a7c7 auto
-// OFFSET: 0x00767100
 int32_t CVar::SaveAll() {
     if (!CVar::m_needsSave) {
         return 1;
@@ -721,8 +658,6 @@ int32_t CVar::SaveAll() {
     return result;
 }
 
-// VERIFY: be7badef auto
-// OFFSET: 0x007671A0
 int32_t CVar::LogAll(char* buffer, uint32_t size, uint32_t category, uint32_t excludeFlags) {
     CVarLogBuffer log;
     log.m_buffer = buffer;
@@ -731,8 +666,6 @@ int32_t CVar::LogAll(char* buffer, uint32_t size, uint32_t category, uint32_t ex
     return CVar::IterateForArchive(category, excludeFlags, CVar::LogCvar, &log);
 }
 
-// VERIFY: da3d65c9 manual
-// OFFSET: 0x00767350
 void CVar::DeleteCharacterCVars() {
     CVar* var = s_registeredCVars.m_fulllist.Head();
 
@@ -745,8 +678,6 @@ void CVar::DeleteCharacterCVars() {
     }
 }
 
-// VERIFY: 318d83a3 manual
-// OFFSET: 0x007673A0
 void CVar::DeleteAccountCVars() {
     CVar* var = s_registeredCVars.m_fulllist.Head();
 
@@ -759,8 +690,6 @@ void CVar::DeleteAccountCVars() {
     }
 }
 
-// VERIFY: 047464cf auto
-// OFFSET: 0x007673F0
 void CVar::Destroy() {
     CVar::m_initialized = false;
     CVar::SaveAll();
@@ -771,14 +700,10 @@ void CVar::Destroy() {
     s_registeredCVars.Clear();
 }
 
-// VERIFY: 917f454a auto
-// OFFSET: 0x00767440
 CVar* CVar::Lookup(const char* name) {
     return name ? s_registeredCVars.Ptr(name) : nullptr;
 }
 
-// VERIFY: ec2acf96 manual
-// OFFSET: 0x00767460
 CVar* CVar::LookupRegistered(const char* name) {
     if (!name) {
         return nullptr;
@@ -797,8 +722,6 @@ CVar* CVar::LookupRegistered(const char* name) {
     return var;
 }
 
-// VERIFY: 3b3ad454 manual
-// OFFSET: 0x00767FC0
 CVar* CVar::Register(const char* name, const char* help, uint32_t flags, const char* value, bool (*callback)(CVar*, const char*, const char*, void*), uint32_t category, bool setCommand, void* arg, bool unk) {
     if (!name || !*name || !value) {
         return nullptr;
@@ -867,8 +790,6 @@ CVar* CVar::Register(const char* name, const char* help, uint32_t flags, const c
     return var;
 }
 
-// VERIFY: ff762198 auto
-// OFFSET: 0x00768340
 void CVar::Initialize(const char* fileName) {
     CVar::s_configFile = fileName;
     CVar::m_initialized = true;
@@ -886,8 +807,6 @@ void CVar::Initialize(const char* fileName) {
     CVar::Load(CVar::s_configFile);
 }
 
-// VERIFY: 23fe3f84 auto
-// OFFSET: 0x005300D0
 void CVarIntListWrapper::WriteVersionTag() {
     this->m_buffer[1] = 1;
     this->m_buffer[0] = 'v';

@@ -7,14 +7,10 @@ UnitBloodRec::UnitBloodRec() {
 UnitBloodRec::~UnitBloodRec() {
 }
 
-// VERIFY: e716cdfe auto
-// OFFSET: 0x008BA7A0
 const char* UnitBloodRec::GetFilename() {
     return "DBFilesClient\\UnitBlood.dbc";
 }
 
-// VERIFY: 7d8a1069 manual
-// OFFSET: 0x008BA7B0
 bool UnitBloodRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempGroundBloodIndices[5];
 

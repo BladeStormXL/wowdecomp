@@ -53,32 +53,32 @@ class COsMenu;
 class COsTreeView;
 
 struct OsGuiCallbackParams {
-    /* 0000 */ int32_t type;
-    /* 0004 */ int32_t subType;
-    /* 0008 */ int32_t code;
-    /* 000C */ void* user;
+    int32_t type;
+    int32_t subType;
+    int32_t code;
+    void* user;
 };
 
 typedef void (*OsGuiCallback)(const OsGuiCallbackParams& params);
 
 struct OsGuiCallbackInfo {
-    /* 0000 */ OsGuiCallback function; // Preserve the current callback calling convention.
-    /* 0004 */ void* userParam;
+    OsGuiCallback function; // Preserve the current callback calling convention.
+    void* userParam;
 };
 
 struct OsGuiTVDDInfo {
-    /* 0000 */ COsTreeView* treeView;
-    /* 0004 */ int32_t action;
-    /* 0008 */ OsGuiTreeItem dragItem;
-    /* 000C */ OsGuiTreeItem targItem;
-    /* 0010 */ int32_t targX;
-    /* 0014 */ int32_t targY;
+    COsTreeView* treeView;
+    int32_t action;
+    OsGuiTreeItem dragItem;
+    OsGuiTreeItem targItem;
+    int32_t targX;
+    int32_t targY;
 };
 
 struct OsGuiTreeItemParams {
-    /* 0000 */ int32_t used;
-    /* 0004 */ CImVector color;
-    /* 0008 */ void* user;
+    int32_t used;
+    CImVector color;
+    void* user;
 };
 
 class COsControl {
@@ -111,16 +111,16 @@ class COsControl {
         TYPE_DIVIDER = 19,
     };
 
-    /* 0004 */ uint32_t mFlags;
-    /* 0008 */ COsDialog* mDialog;
-    /* 000C */ int16_t mID;
-    /* 0010 */ int32_t mType; // TYPE
-    /* 0014 */ OsGuiHandle mHandle;
-    /* 0018 */ OsGuiCallback mCallback;
-    /* 001C */ void* mCallbackParam;
-    /* 0020 */ COsMenu* mContextMenu;
-    /* 0024 */ int32_t mContextMenuEnabled;
-    /* 0028 */ int32_t mRedrawLevel;
+    uint32_t mFlags;
+    COsDialog* mDialog;
+    int16_t mID;
+    int32_t mType; // TYPE
+    OsGuiHandle mHandle;
+    OsGuiCallback mCallback;
+    void* mCallbackParam;
+    COsMenu* mContextMenu;
+    int32_t mContextMenuEnabled;
+    int32_t mRedrawLevel;
 
     virtual ~COsControl();
     virtual void OnDestroy();
@@ -151,9 +151,9 @@ class COsControl {
 
 class COsEditBox : public COsControl {
     public:
-    /* 002C */ int32_t mFiltersEnabled;
-    /* 0030 */ uint32_t mFilters;
-    /* 0034 */ int32_t mSelSize;
+    int32_t mFiltersEnabled;
+    uint32_t mFilters;
+    int32_t mSelSize;
 
     BOOL IsCharacterAllowed(char inChar);
 
@@ -161,21 +161,21 @@ class COsEditBox : public COsControl {
 
 class COsTreeView : public COsControl {
     public:
-    /* 002C */ void* mImages;
-    /* 0030 */ TSGrowableArray<int32_t> mUnusedImageIDs;
-    /* 0040 */ int32_t mDragging;
-    /* 0044 */ OsGuiTVDDInfo mDragInfo;
-    /* 005C */ void* mDragImage;
-    /* 0060 */ int32_t (*m_dragHandler)(const OsGuiTVDDInfo& info, void* param);
-    /* 0064 */ void* mDragHandlerParam;
-    /* 0068 */ int32_t (*m_canEditFunc)(OsGuiTreeItem item, void* param);
-    /* 006C */ void* mCanEditParam;
-    /* 0070 */ void (*m_expandFunc)(OsGuiTreeItem item, void* param);
-    /* 0074 */ void* mExpandParam;
-    /* 0078 */ int32_t mTextLimit;
-    /* 007C */ int32_t mFiltersEnabled;
-    /* 0080 */ uint32_t mFilters;
-    /* 0084 */ TSGrowableArray<OsGuiTreeItemParams> mItemParams;
+    void* mImages;
+    TSGrowableArray<int32_t> mUnusedImageIDs;
+    int32_t mDragging;
+    OsGuiTVDDInfo mDragInfo;
+    void* mDragImage;
+    int32_t (*m_dragHandler)(const OsGuiTVDDInfo& info, void* param);
+    void* mDragHandlerParam;
+    int32_t (*m_canEditFunc)(OsGuiTreeItem item, void* param);
+    void* mCanEditParam;
+    void (*m_expandFunc)(OsGuiTreeItem item, void* param);
+    void* mExpandParam;
+    int32_t mTextLimit;
+    int32_t mFiltersEnabled;
+    uint32_t mFilters;
+    TSGrowableArray<OsGuiTreeItemParams> mItemParams;
 
     BOOL IsCharacterAllowed(char inChar);
 
@@ -192,20 +192,20 @@ class COsTabControl : public COsControl {
 
 class COsDialog {
     public:
-    /* 0004 */ OsGuiHandle mHandle;
-    /* 0008 */ void* mTooltips;
-    /* 000C */ OsGuiCallbackInfo mCallbackInfo;
-    /* 0014 */ TSGrowableArray<COsControl*> mControls;
-    /* 0024 */ COsControl* mCancelButton;
-    /* 0028 */ int32_t mTrackMouse;
-    /* 002C */ int32_t mMouseInside;
-    /* 0030 */ BOOL mNeedNewTrack;
-    /* 0034 */ int32_t mTooltipsEnabled;
-    /* 0038 */ int32_t mContextMenuEnabled;
-    /* 003C */ COsMenu* mContextMenu;
-    /* 0040 */ uint32_t mFlags;
-    /* 0044 */ TSGrowableArray<OsGuiHandle> mDisabledWindows;
-    /* 0054 */ C2iVector mMinSize;
+    OsGuiHandle mHandle;
+    void* mTooltips;
+    OsGuiCallbackInfo mCallbackInfo;
+    TSGrowableArray<COsControl*> mControls;
+    COsControl* mCancelButton;
+    int32_t mTrackMouse;
+    int32_t mMouseInside;
+    BOOL mNeedNewTrack;
+    int32_t mTooltipsEnabled;
+    int32_t mContextMenuEnabled;
+    COsMenu* mContextMenu;
+    uint32_t mFlags;
+    TSGrowableArray<OsGuiHandle> mDisabledWindows;
+    C2iVector mMinSize;
 
     virtual void SetSize(int32_t width, int32_t height);
 
@@ -222,10 +222,10 @@ class COsDialog {
 
 class COsMenuBar {
     public:
-    /* 0000 */ TSGrowableArray<COsMenu*> mMenus;
-    /* 0010 */ OsGuiHandle mWindowHandle;
-    /* 0014 */ void* mMenuBarHandle;
-    /* 0018 */ void* mAccelerators;
+    TSGrowableArray<COsMenu*> mMenus;
+    OsGuiHandle mWindowHandle;
+    void* mMenuBarHandle;
+    void* mAccelerators;
 
 };
 

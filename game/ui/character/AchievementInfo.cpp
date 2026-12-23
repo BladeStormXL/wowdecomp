@@ -29,47 +29,32 @@
 #include "game/ui/tooltips/Tooltip.h"
 #include "game/world/time/WowTime.h"
 
-// STATIC: 0x00ACFD98
 TSList<CLIENT_ACHIEVEMENT_CRITERIA, TSGetLink<CLIENT_ACHIEVEMENT_CRITERIA>> s_criteria;
 
-// STATIC: 0x00ACFDA4
 TSList<CLIENT_ACHIEVEMENT_CRITERIA, TSGetLink<CLIENT_ACHIEVEMENT_CRITERIA>> s_recentCriteria;
 
-// STATIC: 0x00ACFDB0
 TSList<CLIENT_ACHIEVEMENTS, TSGetLink<CLIENT_ACHIEVEMENTS>> s_completedAchievements;
 
-// STATIC: 0x00ACFDBC
 TSList<CLIENT_ACHIEVEMENT_CRITERIA, TSGetLink<CLIENT_ACHIEVEMENT_CRITERIA>> s_inspectCriteria;
 
-// STATIC: 0x00ACFDC8
 TSList<CLIENT_ACHIEVEMENT_CRITERIA, TSGetLink<CLIENT_ACHIEVEMENT_CRITERIA>> s_inspectRecentCriteria;
 
-// STATIC: 0x00ACFDD4
 TSList<CLIENT_ACHIEVEMENTS, TSGetLink<CLIENT_ACHIEVEMENTS>> s_inspectAchievements;
 
-// STATIC: 0x00ACFDE0
 TSList<CLIENT_ACHIEVEMENTS, TSGetLink<CLIENT_ACHIEVEMENTS>> s_trackedAchievements;
 
-// STATIC: 0x00ACFDEC
 TSList<COMPLETED_QUESTS, TSGetLink<COMPLETED_QUESTS>> s_completedQuests;
 
-// STATIC: 0x00C1F450
 static int32_t s_unused_C1F450;
 
-// STATIC: 0x00C1F460
 static TSHashTable<ACHIEVEMENTCRITERIALIST, HASHKEY_NONE> s_criteriaByType[124];
 
-// STATIC: 0x00C207C0
 TSHashTable<ACHIEVEMENT, HASHKEY_NONE> s_achievements;
 
-// STATIC: 0x00C1F454
 int32_t CGAchievementInfo::m_showAchievementUI;
-// STATIC: 0x00C1F458
 WOWGUID CGAchievementInfo::m_inspect;
 
 
-// VERIFY: edba74cb manual
-// OFFSET: 0x005B5190
 int32_t Packet_SMSG_QUERY_QUESTS_COMPLETED_RESPONSE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t count = msg->heldCount<uint32_t>(4);
     COMPLETED_QUESTS* node = s_completedQuests.Head();
@@ -89,8 +74,6 @@ int32_t Packet_SMSG_QUERY_QUESTS_COMPLETED_RESPONSE(void* param, NETMESSAGE msgI
     return 1;
 }
 
-// VERIFY: b8b29b87 manual
-// OFFSET: 0x005B6DF0
 void CGAchievementInfo::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_ACHIEVEMENT_EARNED, Packet_SMSG_ACHIEVEMENT_EARNED, nullptr);
     ClientServices::SetMessageHandler(SMSG_CRITERIA_UPDATE, Packet_SMSG_CRITERIA_UPDATE, nullptr);
@@ -143,8 +126,6 @@ void CGAchievementInfo::InitializeGame() {
     }
 }
 
-// VERIFY: 1479ef2e auto
-// OFFSET: 0x005B0DE0
 bool CGAchievementInfo::IsCriteriaStat(int32_t criteriaId) {
     Achievement_CriteriaRec* criteria = g_achievement_CriteriaDB.GetRecord(criteriaId);
 
@@ -185,8 +166,6 @@ bool CGAchievementInfo::IsCriteriaStat(int32_t criteriaId) {
     return true;
 }
 
-// VERIFY: 17ab1c39 manual
-// OFFSET: 0x005B2520
 void CGAchievementInfo::UpdateCriteria(int32_t id, uint64_t counter, uint32_t flags, WowTime date, WOWGUID player, uint32_t timer1, uint32_t timer2) {
     CLIENT_ACHIEVEMENT_CRITERIA* criteria = nullptr;
 
@@ -262,8 +241,6 @@ void CGAchievementInfo::UpdateCriteria(int32_t id, uint64_t counter, uint32_t fl
     }
 }
 
-// VERIFY: b31d5df0 manual
-// OFFSET: 0x005B28D0
 void CGAchievementInfo::UpdateAchievement(int32_t id, WowTime date) {
     CLIENT_ACHIEVEMENTS* achievement = nullptr;
 
@@ -308,8 +285,6 @@ void CGAchievementInfo::UpdateAchievement(int32_t id, WowTime date) {
     achievement->m_date = date;
 }
 
-// VERIFY: 27756e9f manual
-// OFFSET: 0x005B32F0
 int32_t Packet_SMSG_ALL_ACHIEVEMENT_DATA(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGAchievementInfo::m_showAchievementUI = 1;
     WowTime date;
@@ -352,8 +327,6 @@ int32_t Packet_SMSG_ALL_ACHIEVEMENT_DATA(void* param, NETMESSAGE msgId, uint32_t
     return 1;
 }
 
-// VERIFY: e308b3c1 manual
-// OFFSET: 0x005B23E0
 int32_t AddTrackedAchievement(int32_t id) {
     int32_t count = 0;
 
@@ -376,8 +349,6 @@ int32_t AddTrackedAchievement(int32_t id) {
     return 1;
 }
 
-// VERIFY: 8872d360 manual
-// OFFSET: 0x005B34A0
 int32_t Packet_SMSG_RESPOND_INSPECT_ACHIEVEMENTS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WowTime date;
     int32_t now = static_cast<int32_t>(::time(nullptr));
@@ -414,8 +385,6 @@ int32_t Packet_SMSG_RESPOND_INSPECT_ACHIEVEMENTS(void* param, NETMESSAGE msgId, 
     return 1;
 }
 
-// VERIFY: 0126902f manual
-// OFFSET: 0x005B3610
 int32_t Packet_SMSG_ACHIEVEMENT_DELETED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     int32_t id;
     msg->Get(reinterpret_cast<uint32_t&>(id));
@@ -432,8 +401,6 @@ int32_t Packet_SMSG_ACHIEVEMENT_DELETED(void* param, NETMESSAGE msgId, uint32_t 
     return 1;
 }
 
-// VERIFY: bbcea87a manual
-// OFFSET: 0x005B36F0
 int32_t Packet_SMSG_CRITERIA_DELETED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     int32_t id;
     msg->Get(reinterpret_cast<uint32_t&>(id));
@@ -450,8 +417,6 @@ int32_t Packet_SMSG_CRITERIA_DELETED(void* param, NETMESSAGE msgId, uint32_t tim
     return 1;
 }
 
-// VERIFY: 9a464c17 manual
-// OFFSET: 0x005B3840
 void CGAchievementInfo::LoadTrackedAchievements() {
     CVarIntListWrapper list(CVar::Lookup("trackedAchievements"));
 
@@ -462,8 +427,6 @@ void CGAchievementInfo::LoadTrackedAchievements() {
     list.Commit();
 }
 
-// VERIFY: 4767fcb2 manual
-// OFFSET: 0x005B4F00
 void CGAchievementInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_ACHIEVEMENT_EARNED);
     ClientServices::ClearMessageHandler(SMSG_CRITERIA_UPDATE);
@@ -503,8 +466,6 @@ void CGAchievementInfo::ShutdownGame() {
     }
 }
 
-// VERIFY: f42c8dbe manual
-// OFFSET: 0x005B1FA0
 void CGAchievementInfo::SaveTrackedAchievements() {
     CVarIntListWrapper list(CVar::Lookup("trackedAchievements"));
 
@@ -515,8 +476,6 @@ void CGAchievementInfo::SaveTrackedAchievements() {
     list.Commit();
 }
 
-// VERIFY: 4929d50d manual
-// OFFSET: 0x005B24D0
 void CGAchievementInfo::RemoveTrackedAchievement(int32_t id) {
     bool removed = false;
 
@@ -533,8 +492,6 @@ void CGAchievementInfo::RemoveTrackedAchievement(int32_t id) {
     }
 }
 
-// VERIFY: 1dcaec12 manual
-// OFFSET: 0x005B2AB0
 void CGAchievementInfo::UpdateInspectAchievement(WOWGUID guid, int32_t id, WowTime date) {
     if (CGAchievementInfo::m_inspect != guid) {
         return;
@@ -579,8 +536,6 @@ void CGAchievementInfo::UpdateInspectAchievement(WOWGUID guid, int32_t id, WowTi
     achievement->m_date = date;
 }
 
-// VERIFY: aa2a9c25 manual
-// OFFSET: 0x005B2CB0
 void CGAchievementInfo::UpdateInspectCriteria(WOWGUID guid, int32_t id, uint64_t counter, WOWGUID player, uint32_t flags, WowTime date, uint32_t timer1, uint32_t timer2) {
     if (CGAchievementInfo::m_inspect != guid) {
         return;
@@ -650,8 +605,6 @@ void CGAchievementInfo::UpdateInspectCriteria(WOWGUID guid, int32_t id, uint64_t
     }
 }
 
-// VERIFY: 223cdc99 manual
-// OFFSET: 0x005B3020
 int32_t Packet_SMSG_ACHIEVEMENT_EARNED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WowTime date;
     SmartGUID player;
@@ -689,8 +642,6 @@ int32_t Packet_SMSG_ACHIEVEMENT_EARNED(void* param, NETMESSAGE msgId, uint32_t t
     return 1;
 }
 
-// VERIFY: 76d5a2f3 manual
-// OFFSET: 0x005B3160
 int32_t Packet_SMSG_CRITERIA_UPDATE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     CGAchievementInfo::m_showAchievementUI = 1;
     WowTime date;
@@ -733,8 +684,6 @@ int32_t Packet_SMSG_CRITERIA_UPDATE(void* param, NETMESSAGE msgId, uint32_t time
     return 1;
 }
 
-// VERIFY: da39173b auto
-// OFFSET: 0x005B0D50
 bool CGAchievementInfo::IsRealAchievement(int32_t id) {
     AchievementRec* achievement = g_achievementDB.GetRecord(id);
 
@@ -757,8 +706,6 @@ bool CGAchievementInfo::IsRealAchievement(int32_t id) {
     return true;
 }
 
-// VERIFY: 57bfe33b manual
-// OFFSET: 0x005B37C0
 bool CGAchievementInfo::IsSupersededByCompleted(int32_t id) {
     for (int32_t i = 0; i < g_achievementDB.GetNumRecords(); i++) {
         AchievementRec* achievement = g_achievementDB.GetRecordByIndex(i);
@@ -777,8 +724,6 @@ bool CGAchievementInfo::IsSupersededByCompleted(int32_t id) {
     return false;
 }
 
-// VERIFY: fd00d146 manual
-// OFFSET: 0x005B0EA0
 uint64_t CGAchievementInfo::BuildOutputString(char* buffer, int32_t size, uint64_t sum, uint64_t highest, int32_t highestId, uint64_t count, uint64_t value, CLIENT_ACHIEVEMENT_CRITERIA* criteria, int32_t flags, int32_t criteriaFlags, bool completed, const AchievementRec* achievement, const Achievement_CriteriaRec* criteriaRec, int32_t required) {
     float perDay = 0.0f;
     CVar* colorblindMode = CVar::Lookup("colorblindMode");
@@ -929,8 +874,6 @@ uint64_t CGAchievementInfo::BuildOutputString(char* buffer, int32_t size, uint64
     return result;
 }
 
-// VERIFY: 203cf12b manual
-// OFFSET: 0x005B2FB0
 void CGAchievementInfo::ReleaseInspect() {
     for (CLIENT_ACHIEVEMENT_CRITERIA* node = s_inspectCriteria.Head(); node; ) {
         node = s_inspectCriteria.DeleteNode(node);
@@ -945,20 +888,14 @@ void CGAchievementInfo::ReleaseInspect() {
     }
 }
 
-// VERIFY: 011d99d0 auto
-// OFFSET: 0x005EEB70
 void CGAchievementInfo::LeaveWorld() {
 }
 
-// VERIFY: e0dcaa80 auto
-// OFFSET: 0x005B0CE0
 static int32_t Script_CanShowAchievementUI(lua_State* L) {
     lua_pushboolean(L, CGAchievementInfo::m_showAchievementUI);
     return 1;
 }
 
-// VERIFY: 2eadd0b6 manual
-// OFFSET: 0x005B1BB0
 static int32_t Script_QueryQuestsCompleted(lua_State* L) {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_QUERY_QUESTS_COMPLETED));
@@ -967,8 +904,6 @@ static int32_t Script_QueryQuestsCompleted(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 04aea30d manual
-// OFFSET: 0x005B1690
 static int32_t Script_GetPreviousAchievement(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetPreviousAchievement(achievementID)");
@@ -985,8 +920,6 @@ static int32_t Script_GetPreviousAchievement(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1f10113f auto
-// OFFSET: 0x005B18E0
 static int32_t Script_GetAchievementCategory(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetAchievementCategory(achievementID)");
@@ -1003,8 +936,6 @@ static int32_t Script_GetAchievementCategory(lua_State* L) {
     return 1;
 }
 
-// VERIFY: fd1ca539 auto
-// OFFSET: 0x005B1970
 static int32_t Script_GetAchievementNumRewards(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetAchievementNumRewards(achievementID)");
@@ -1022,8 +953,6 @@ static int32_t Script_GetAchievementNumRewards(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 0f6732e2 auto
-// OFFSET: 0x005B1A00
 static int32_t Script_GetAchievementReward(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetAchievementNumRewards(achievementID, rewardIndex)");
@@ -1043,8 +972,6 @@ static int32_t Script_GetAchievementReward(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3bbd7b03 manual
-// OFFSET: 0x005B1AB0
 static int32_t Script_SetAchievementComparisonUnit(lua_State* L) {
     WOWGUID guid = WOWGUID();
 
@@ -1071,8 +998,6 @@ static int32_t Script_SetAchievementComparisonUnit(lua_State* L) {
     return 1;
 }
 
-// VERIFY: da85ee7f manual
-// OFFSET: 0x005B2040
 static int32_t Script_GetTrackedAchievements(lua_State* L) {
     int32_t count = 0;
 
@@ -1084,15 +1009,11 @@ static int32_t Script_GetTrackedAchievements(lua_State* L) {
     return count;
 }
 
-// VERIFY: 8a018839 manual
-// OFFSET: 0x005B1EC0
 static int32_t Script_HasCompletedAnyAchievement(lua_State* L) {
     lua_pushboolean(L, s_completedAchievements.Head() != nullptr);
     return 1;
 }
 
-// VERIFY: 209a02f3 manual
-// OFFSET: 0x005B1390
 static int32_t Script_GetCategoryList(lua_State* L) {
     int32_t count = 1;
 
@@ -1127,8 +1048,6 @@ static int32_t Script_GetCategoryList(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c2d78337 manual
-// OFFSET: 0x005B15C0
 static int32_t Script_GetCategoryInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetCategoryInfo(categoryID)");
@@ -1147,8 +1066,6 @@ static int32_t Script_GetCategoryInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 2fc15aff auto
-// OFFSET: 0x005B1DC0
 static int32_t Script_GetTotalAchievementPoints(lua_State* L) {
     int32_t points = 0;
 
@@ -1164,8 +1081,6 @@ static int32_t Script_GetTotalAchievementPoints(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 960921b3 manual
-// OFFSET: 0x005B38E0
 static int32_t Script_GetCategoryNumAchievements(lua_State* L) {
     int32_t total = 0;
     int32_t pending = 0;
@@ -1261,8 +1176,6 @@ static int32_t Script_GetCategoryNumAchievements(lua_State* L) {
     return 2;
 }
 
-// VERIFY: a428d377 manual
-// OFFSET: 0x005B3CA0
 static int32_t Script_GetNumCompletedAchievements(lua_State* L) {
     int32_t total = 0;
     int32_t completed = 0;
@@ -1306,8 +1219,6 @@ static int32_t Script_GetNumCompletedAchievements(lua_State* L) {
     return 2;
 }
 
-// VERIFY: ed883a88 manual
-// OFFSET: 0x005B2350
 static CLIENT_ACHIEVEMENT_CRITERIA* GetCriteria(int32_t id) {
     for (CLIENT_ACHIEVEMENT_CRITERIA* node = s_criteria.Head(); node; node = s_criteria.Next(node)) {
         if (node->m_id == id) {
@@ -1318,8 +1229,6 @@ static CLIENT_ACHIEVEMENT_CRITERIA* GetCriteria(int32_t id) {
     return nullptr;
 }
 
-// VERIFY: fc2ec323 manual
-// OFFSET: 0x005B2380
 static CLIENT_ACHIEVEMENTS* GetCompletedAchievement(int32_t id) {
     for (CLIENT_ACHIEVEMENTS* node = s_completedAchievements.Head(); node; node = s_completedAchievements.Next(node)) {
         if (node->m_id == id) {
@@ -1330,8 +1239,6 @@ static CLIENT_ACHIEVEMENTS* GetCompletedAchievement(int32_t id) {
     return nullptr;
 }
 
-// VERIFY: 76ebd783 manual
-// OFFSET: 0x005B23B0
 static CLIENT_ACHIEVEMENTS* GetInspectAchievement(int32_t id) {
     for (CLIENT_ACHIEVEMENTS* node = s_inspectAchievements.Head(); node; node = s_inspectAchievements.Next(node)) {
         if (node->m_id == id) {
@@ -1342,8 +1249,6 @@ static CLIENT_ACHIEVEMENTS* GetInspectAchievement(int32_t id) {
     return nullptr;
 }
 
-// VERIFY: 917fae55 manual
-// OFFSET: 0x005B14B0
 static int32_t Script_GetStatisticsCategoryList(lua_State* L) {
     int32_t count = 1;
 
@@ -1378,8 +1283,6 @@ static int32_t Script_GetStatisticsCategoryList(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3a8c4c7a auto
-// OFFSET: 0x005B1720
 static int32_t Script_GetAchievementInfoFromCriteria(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetAchievementInfoFromCriteria(criteriaID)");
@@ -1416,8 +1319,6 @@ static int32_t Script_GetAchievementInfoFromCriteria(lua_State* L) {
     return 7;
 }
 
-// VERIFY: 60da3a42 auto
-// OFFSET: 0x005B1C20
 static int32_t Script_GetLatestCompletedAchievements(lua_State* L) {
     int32_t count = 0;
 
@@ -1433,8 +1334,6 @@ static int32_t Script_GetLatestCompletedAchievements(lua_State* L) {
     return count;
 }
 
-// VERIFY: 6500aa82 auto
-// OFFSET: 0x005B1C90
 static int32_t Script_GetLatestUpdatedStats(lua_State* L) {
     int32_t count = 0;
 
@@ -1446,8 +1345,6 @@ static int32_t Script_GetLatestUpdatedStats(lua_State* L) {
     return count;
 }
 
-// VERIFY: b22a1e00 auto
-// OFFSET: 0x005B1CF0
 static int32_t Script_GetLatestCompletedComparisonAchievements(lua_State* L) {
     int32_t count = 0;
 
@@ -1463,8 +1360,6 @@ static int32_t Script_GetLatestCompletedComparisonAchievements(lua_State* L) {
     return count;
 }
 
-// VERIFY: cf76747b auto
-// OFFSET: 0x005B1D60
 static int32_t Script_GetLatestUpdatedComparisonStats(lua_State* L) {
     int32_t count = 0;
 
@@ -1476,8 +1371,6 @@ static int32_t Script_GetLatestUpdatedComparisonStats(lua_State* L) {
     return count;
 }
 
-// VERIFY: b6547fd9 auto
-// OFFSET: 0x005B1E40
 static int32_t Script_GetComparisonAchievementPoints(lua_State* L) {
     int32_t points = 0;
 
@@ -1493,8 +1386,6 @@ static int32_t Script_GetComparisonAchievementPoints(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a5598214 manual
-// OFFSET: 0x005B2090
 static int32_t Script_IsTrackedAchievement(lua_State* L) {
     int32_t id = static_cast<int32_t>(lua_tonumber(L, 1));
 
@@ -1511,8 +1402,6 @@ static int32_t Script_IsTrackedAchievement(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 97128901 manual
-// OFFSET: 0x005B2120
 static int32_t Script_GetNumTrackedAchievements(lua_State* L) {
     int32_t count = 0;
 
@@ -1524,8 +1413,6 @@ static int32_t Script_GetNumTrackedAchievements(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 59d37944 manual
-// OFFSET: 0x005B3B30
 static int32_t Script_GetComparisonCategoryNumAchievements(lua_State* L) {
     int32_t count = 0;
 
@@ -1571,8 +1458,6 @@ static int32_t Script_GetComparisonCategoryNumAchievements(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 4050439b manual
-// OFFSET: 0x005B3DC0
 static int32_t Script_GetNumComparisonCompletedAchievements(lua_State* L) {
     int32_t total = 0;
     int32_t completed = 0;
@@ -1616,8 +1501,6 @@ static int32_t Script_GetNumComparisonCompletedAchievements(lua_State* L) {
     return 2;
 }
 
-// VERIFY: d5afdfba manual
-// OFFSET: 0x005B3EF0
 static int32_t Script_GetNextAchievement(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetNextAchievement(achievementID)");
@@ -1648,8 +1531,6 @@ static int32_t Script_GetNextAchievement(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 66fda709 manual
-// OFFSET: 0x005B3FC0
 static int32_t Script_GetAchievementInfo(lua_State* L) {
     int32_t previous = 0;
     int32_t id = -1;
@@ -1911,15 +1792,11 @@ static int32_t Script_GetAchievementInfo(lua_State* L) {
     return 11;
 }
 
-// VERIFY: c47def18 auto
-// OFFSET: 0x005B4760
 static int32_t Script_ClearAchievementComparisonUnit(lua_State* L) {
     CGAchievementInfo::ReleaseInspect();
     return 0;
 }
 
-// VERIFY: 4a0dc04c manual
-// OFFSET: 0x005B4770
 static int32_t Script_GetAchievementComparisonInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetAchievementComparisonInfo(achievementID)");
@@ -1947,8 +1824,6 @@ static int32_t Script_GetAchievementComparisonInfo(lua_State* L) {
     return 5;
 }
 
-// VERIFY: 9a10a883 auto
-// OFFSET: 0x005B4870
 static int32_t Script_AddTrackedAchievement(lua_State* L) {
     int32_t id = static_cast<int32_t>(lua_tonumber(L, 1));
 
@@ -1961,8 +1836,6 @@ static int32_t Script_AddTrackedAchievement(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 7eb57b4e auto
-// OFFSET: 0x005B48D0
 static int32_t Script_RemoveTrackedAchievement(lua_State* L) {
     int32_t id = static_cast<int32_t>(lua_tonumber(L, 1));
 
@@ -1975,8 +1848,6 @@ static int32_t Script_RemoveTrackedAchievement(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0c281765 auto
-// OFFSET: 0x005B5290
 static int32_t Script_GetQuestsCompleted(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE) {
         lua_createtable(L, 0, 0);
@@ -1993,8 +1864,6 @@ static int32_t Script_GetQuestsCompleted(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3304a2dc manual
-// OFFSET: 0x005B5530
 static int32_t Script_GetAchievementNumCriteria(lua_State* L) {
     int32_t count = 0;
     int32_t result = 0;
@@ -2034,8 +1903,6 @@ static int32_t Script_GetAchievementNumCriteria(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1dda108b manual
-// OFFSET: 0x005B5620
 static int32_t Script_GetStatistic(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetStatistic(achievementID)");
@@ -2122,8 +1989,6 @@ static int32_t Script_GetStatistic(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d4e23c37 manual
-// OFFSET: 0x005B58B0
 static int32_t Script_GetAchievementCriteriaInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetAchievementCrieriaInfo(achievementID, criteriaIndex)");
@@ -2312,8 +2177,6 @@ static int32_t Script_GetAchievementCriteriaInfo(lua_State* L) {
     return 10;
 }
 
-// VERIFY: 9555ffc2 manual
-// OFFSET: 0x005B5E70
 static int32_t Script_GetComparisonStatistic(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetComparisonStatistic(achievementID)");
@@ -2402,8 +2265,6 @@ static int32_t Script_GetComparisonStatistic(lua_State* L) {
     return 1;
 }
 
-// VERIFY: f5d25aa2 manual
-// OFFSET: 0x005B6110
 static int32_t Script_GetAchievementLink(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetAchievementLink(achievementID)");
@@ -2478,7 +2339,6 @@ static int32_t Script_GetAchievementLink(lua_State* L) {
     return 1;
 }
 
-// STATIC: 0x00ACFC70
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetCategoryList", &Script_GetCategoryList },
     { "GetStatisticsCategoryList", &Script_GetStatisticsCategoryList },
@@ -2519,16 +2379,12 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "GetQuestsCompleted", &Script_GetQuestsCompleted },
 };
 
-// VERIFY: 5d0272df auto
-// OFFSET: 0x005B0D00
 void AchievementInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: f7d67813 auto
-// OFFSET: 0x005B0D30
 void AchievementInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

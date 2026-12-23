@@ -26,22 +26,16 @@
 #include "game/world/map/Types.h"
 #include "game/world/World.h"
 
-// STATIC: 0x00AF14A0
 static uint16_t s_streamVertexCount = TERRAIN_CHUNK_VERTEX_COUNT;
 
-// STATIC: 0x00AF14C0
 static uint16_t s_streamIndexCount = TERRAIN_INDEX_COUNT_PER_CHUNK;
 
-// STATIC: 0x00AF14F8
 static float s_texAnimRate[8] = { 64.0f, 48.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f };
 
-// STATIC: 0x00AEEC20
 static float s_layerChannel[4][4] = { { 0.0f, 0.0f, 0.0f, 1.0f }, { 1.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 0.0f } };
 
-// STATIC: 0x00A3FBB8
 static const uint16_t s_bitMask[8] = { 0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80 };
 
-// STATIC: 0x00A3FBC8
 static const uint32_t s_bitShift[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 
 
@@ -82,16 +76,12 @@ static const uint32_t s_bitShift[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 #include "game/world/terrain/MapRenderChunk.h"
 #include "game/world/lighting/DayNight.h"
 
-// INLINED (name inferred)
 static void SetTerrainTextureOffset(CMapRenderChunk::SVertexShaderConstants& consts, uint32_t texIdx, float x, float y) {
-    // 12213: "texIdx < 5"
     STORM_ASSERT(texIdx < ARRSIZE(consts.m_texOffset));
     consts.m_texOffset[texIdx].x = x;
     consts.m_texOffset[texIdx].y = y;
 }
 
-// VERIFY: c9630247 manual
-// OFFSET: 0x007CFB10
 void CMapChunk::ClipBufferUpdate() {
     uint32_t indices[TERRAIN_VERTICES_PER_CHUNK_AXIS];
     uint32_t base = 0;
@@ -120,8 +110,6 @@ void CMapChunk::ClipBufferUpdate() {
     CWorldOcclusion::UpdateBufferChunk(CMapChunk::vertexList, this->height, indices, TERRAIN_VERTICES_PER_CHUNK_AXIS, &this->topLeftCoords, this->header->holes);
 }
 
-// VERIFY: a33ed04d auto
-// OFFSET: 0x007CFBE0
 void CMapRenderChunk::InitializeVertexShaderConstants(const C44Matrix& world, const C44Matrix& view) {
     memset(&CMapRenderChunk::s_vertexShaderConsts, 0, sizeof(CMapRenderChunk::s_vertexShaderConsts));
 
@@ -198,8 +186,6 @@ void CMapRenderChunk::InitializeVertexShaderConstants(const C44Matrix& world, co
     }
 }
 
-// VERIFY: aed99aca manual
-// OFFSET: 0x007D0050
 void CMapRenderChunk::SetVertexShader(CMapRenderChunk* renderChunk, int32_t nTextures, BOOL chunkSpecular) {
     STORM_ASSERT(nTextures <= 5);
     SVertexShaderConstants& consts = CMapRenderChunk::s_vertexShaderConsts;
@@ -264,8 +250,6 @@ void CMapRenderChunk::SetVertexShader(CMapRenderChunk* renderChunk, int32_t nTex
     g_theGxDevicePtr->ShaderConstantsSet(GxSh_Vertex, 0, reinterpret_cast<const float*>(&consts), sizeof(SVertexShaderConstants) / sizeof(C4Vector));
 }
 
-// VERIFY: 8aa8ada7 manual
-// OFFSET: 0x007D02C0
 void CMapRenderChunk::RenderPrepBufs(CGxBuf* vertexBuf, CGxBuf* indexBuf) {
     int32_t vertexReady = vertexBuf->m_hasData && vertexBuf->m_valid;
     int32_t indexReady = indexBuf->m_hasData && indexBuf->m_valid;
@@ -316,8 +300,6 @@ void CMapRenderChunk::RenderPrepBufs(CGxBuf* vertexBuf, CGxBuf* indexBuf) {
     }
 }
 
-// VERIFY: 28de08e7 manual
-// OFFSET: 0x007D0420
 void CMapRenderChunk::UseStreamingBufs() {
     uint32_t stride = CMapRenderChunk::s_gxBufVertexFormat == GxVBF_PNC ? sizeof(CGxVertexPNC) : sizeof(CGxVertexPN);
     uint32_t vertexCount = s_streamVertexCount;
@@ -337,8 +319,6 @@ void CMapRenderChunk::UseStreamingBufs() {
     g_theGxDevicePtr->PrimIndexPtr(indexBuf);
 }
 
-// VERIFY: fdc9dc29 manual
-// OFFSET: 0x007D04A0
 void CMapRenderChunk::RenderSetup(BOOL useVertexShader) {
     this->m_lastUpdateTime = 0.0f;
     this->AllocLayerTextures();
@@ -366,8 +346,6 @@ void CMapRenderChunk::RenderSetup(BOOL useVertexShader) {
     }
 }
 
-// VERIFY: bd05b674 auto
-// OFFSET: 0x007D05F0
 int32_t CMapChunk::LoadDetailDoodadModels() {
     BOOL loaded = 1;
 
@@ -394,8 +372,6 @@ int32_t CMapChunk::LoadDetailDoodadModels() {
     return loaded;
 }
 
-// VERIFY: 2226742d manual
-// OFFSET: 0x007D06B0
 void CMapRenderChunk::ComputeTexMatrices(C44Matrix& layerMatrix, C44Matrix& alphaMatrix, const C3Vector& offset, float scale) {
     layerMatrix.Scale(scale);
 
@@ -430,8 +406,6 @@ void CMapRenderChunk::ComputeTexMatrices(C44Matrix& layerMatrix, C44Matrix& alph
     alphaMatrix.Translate(offset);
 }
 
-// VERIFY: 0307c652 manual
-// OFFSET: 0x007D0760
 void CMapRenderChunk::RenderMultiPassAdditive(CMapRenderChunk* renderChunk) {
     C44Matrix layerMatrix;
     C44Matrix alphaMatrix;
@@ -508,8 +482,6 @@ void CMapRenderChunk::RenderMultiPassAdditive(CMapRenderChunk* renderChunk) {
     GxRsSet(GxRs_Texture1, 0);
 }
 
-// VERIFY: 18189b69 manual
-// OFFSET: 0x007D0D70
 void CMapRenderChunk::RenderMultiPassAlpha(CMapRenderChunk* renderChunk) {
     C44Matrix layerMatrix;
     C44Matrix alphaMatrix;
@@ -586,8 +558,6 @@ void CMapRenderChunk::RenderMultiPassAlpha(CMapRenderChunk* renderChunk) {
     GxRsSet(GxRs_Texture1, 0);
 }
 
-// VERIFY: 48db2dd7 manual
-// OFFSET: 0x007D13F0
 void CMapRenderChunk::RenderMultiPassPixelShaderBigAlpha(CMapRenderChunk* renderChunk) {
     C44Matrix layerMatrix;
     C44Matrix alphaMatrix;
@@ -681,8 +651,6 @@ void CMapRenderChunk::RenderMultiPassPixelShaderBigAlpha(CMapRenderChunk* render
     GxRsSet(GxRs_Texture1, 0);
 }
 
-// VERIFY: fd0515a3 manual
-// OFFSET: 0x007D1AD0
 void CMapRenderChunk::RenderMultiPassPixelShader(CMapRenderChunk* renderChunk) {
     C44Matrix layerMatrix;
     C44Matrix alphaMatrix;
@@ -752,8 +720,6 @@ void CMapRenderChunk::RenderMultiPassPixelShader(CMapRenderChunk* renderChunk) {
     GxRsSet(GxRs_Texture1, 0);
 }
 
-// VERIFY: 136fc4a9 manual
-// OFFSET: 0x007D20A0
 void CMapRenderChunk::RenderMultiPassVertexPixelShaderBigAlpha(CMapRenderChunk* renderChunk) {
     SVertexShaderConstants& consts = CMapRenderChunk::s_vertexShaderConsts;
     C4Vector white;
@@ -844,8 +810,6 @@ void CMapRenderChunk::RenderMultiPassVertexPixelShaderBigAlpha(CMapRenderChunk* 
     GxRsSet(GxRs_Texture1, 0);
 }
 
-// VERIFY: a31b22da manual
-// OFFSET: 0x007D2520
 void CMapRenderChunk::RenderMultiPassVertexPixelShader(CMapRenderChunk* renderChunk) {
     SVertexShaderConstants& consts = CMapRenderChunk::s_vertexShaderConsts;
     C4Vector white;
@@ -912,8 +876,6 @@ void CMapRenderChunk::RenderMultiPassVertexPixelShader(CMapRenderChunk* renderCh
     GxRsSet(GxRs_Texture1, 0);
 }
 
-// VERIFY: 22069b93 manual
-// OFFSET: 0x007D28B0
 void CMapRenderChunk::RenderSinglePassPixelShader() {
     GxRsSet(GxRs_BlendingMode, GxBlend_Opaque);
     GxRsDefault(GxRs_AlphaRef);
@@ -971,8 +933,6 @@ void CMapRenderChunk::RenderSinglePassPixelShader() {
     }
 }
 
-// VERIFY: cad126b2 manual
-// OFFSET: 0x007D2D70
 void CMapRenderChunk::RenderSinglePassVertexPixelShader() {
     SVertexShaderConstants& consts = CMapRenderChunk::s_vertexShaderConsts;
 
@@ -1025,8 +985,6 @@ void CMapRenderChunk::RenderSinglePassVertexPixelShader() {
     }
 }
 
-// VERIFY: 9923f02a manual
-// OFFSET: 0x007D3010
 void CMapRenderChunk::RenderSolid() {
     C44Matrix tex0;
     GxXformSet(GxXform_Tex0, tex0);
@@ -1052,14 +1010,10 @@ void CMapRenderChunk::RenderSolid() {
     GxRsSet(GxRs_Texture1, 0);
 }
 
-// VERIFY: b2fa1daf auto
-// OFFSET: 0x007D3230
 void CMapRenderChunk::RenderSolidPixelShader() {
     this->RenderSolid();
 }
 
-// VERIFY: 90367efa manual
-// OFFSET: 0x007D3240
 void CMapRenderChunk::RenderSolidVertexPixelShader() {
     GxRsSet(GxRs_BlendingMode, GxBlend_Opaque);
     GxRsDefault(GxRs_AlphaRef);
@@ -1076,8 +1030,6 @@ void CMapRenderChunk::RenderSolidVertexPixelShader() {
     GxRsSet(GxRs_Texture1, 0);
 }
 
-// VERIFY: 04ba1328 manual
-// OFFSET: 0x007D3390
 void CMapChunk::CreateDetailDoodads() {
     if (!this->header->nLayers || !this->LoadDetailDoodadModels()) {
         return;
@@ -1314,8 +1266,6 @@ void CMapChunk::CreateDetailDoodads() {
     }
 }
 
-// VERIFY: 1f2ad08e manual
-// OFFSET: 0x007D3E10
 void CMapRenderChunk::SetShaders(int32_t specular, int32_t unlitLayers) {
     CMapRenderChunk::s_pixelShader[1] = nullptr;
     CMapRenderChunk::s_pixelShader[0] = nullptr;
@@ -1364,8 +1314,6 @@ void CMapRenderChunk::SetShaders(int32_t specular, int32_t unlitLayers) {
     }
 }
 
-// VERIFY: 6e2aac38 auto
-// OFFSET: 0x007D3F70
 void CMapRenderChunk::RenderPrep() {
     if (!this->m_buf) {
         this->m_buf = CMapRenderChunk::AllocBuf(this->m_batchFlags & BATCH_FLAGS::BATCH_PAIR_MASK, this);
@@ -1385,8 +1333,6 @@ void CMapRenderChunk::RenderPrep() {
     }
 }
 
-// VERIFY: a8fc9219 auto
-// OFFSET: 0x007D3FE0
 void CMapChunk::RenderPrep() {
     if (this->m_renderChunk || (this->Batch(), this->m_renderChunk)) {
         float dy = CWorldScene::s_activeWorldView.y - this->sphere.c.y;
@@ -1411,8 +1357,6 @@ void CMapChunk::RenderPrep() {
     }
 }
 
-// VERIFY: 5ffc93a3 manual
-// OFFSET: 0x007D40A0
 void CMapRenderChunk::RenderSinglePass() {
     g_theGxDevicePtr->RsPush();
     GxRsSet(GxRs_Fog, 0);

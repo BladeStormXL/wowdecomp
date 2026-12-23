@@ -7,8 +7,6 @@ TransportPhysicsRec::TransportPhysicsRec() {
 TransportPhysicsRec::~TransportPhysicsRec() {
 }
 
-// VERIFY: 1cc8aa91 auto
-// OFFSET: 0x008BA5A0
 const char* TransportPhysicsRec::GetFilename() {
     return "DBFilesClient\\TransportPhysics.dbc";
 }

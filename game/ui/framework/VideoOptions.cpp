@@ -26,17 +26,12 @@ int32_t Script_SetScreenResolution(lua_State* L);
 int32_t Script_SetupFullscreenScale(lua_State* L);
 int32_t Script_SetMultisampleFormat(lua_State* L);
 
-// STATIC: 0x00A0C7C0
 static const int32_t s_formatBits[CGxFormat::Formats_Last] = { 16, 24, 24, 30, 16, 24, 24, 32 };
 
-// STATIC: 0x00BEA730
 static TSGrowableArray<C2iVector> s_resolutions;
 
-// STATIC: 0x00BEA740
 static TSGrowableArray<C3iVector> s_multisampleFormats;
 
-// VERIFY: 690d5583 auto
-// OFFSET: 0x0054EA30
 static int CompareRefreshRates(const void* a, const void* b) {
     int32_t left = *static_cast<const int32_t*>(a);
     int32_t right = *static_cast<const int32_t*>(b);
@@ -48,16 +43,12 @@ static int CompareRefreshRates(const void* a, const void* b) {
     return right < left;
 }
 
-// VERIFY: 1b209080 auto
-// OFFSET: 0x0054EA60
 static int32_t Script_GetGamma(lua_State* L) {
     CVar* gamma = CVar::Lookup("gamma");
     lua_pushnumber(L, 1.0 - gamma->m_floatValue);
     return 1;
 }
 
-// VERIFY: 535f4faf auto
-// OFFSET: 0x0054EA90
 static int32_t Script_SetGamma(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetGamma(value)");
@@ -71,16 +62,12 @@ static int32_t Script_SetGamma(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 0aa3137a auto
-// OFFSET: 0x0054EB10
 static int32_t Script_GetTerrainMip(lua_State* L) {
     CVar* shadowLevel = CVar::Lookup("shadowLevel");
     lua_pushnumber(L, 1.0 - shadowLevel->m_intValue);
     return 1;
 }
 
-// VERIFY: 4f98daeb auto
-// OFFSET: 0x0054EB40
 static int32_t Script_SetTerrainMip(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetTerrainMip(value)");
@@ -96,8 +83,6 @@ static int32_t Script_SetTerrainMip(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9e434c59 auto
-// OFFSET: 0x0054EBC0
 static int32_t Script_IsPlayerResolutionAvailable(lua_State* L) {
     if (OsGetNumberOfProcessors() <= 1) {
         lua_pushnil(L);
@@ -108,8 +93,6 @@ static int32_t Script_IsPlayerResolutionAvailable(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 30ca7104 auto
-// OFFSET: 0x0054EE60
 static int32_t Script_GetVideoCaps(lua_State* L) {
     CGxCaps& caps = g_theGxDevicePtr->Caps();
 
@@ -154,15 +137,11 @@ static int32_t Script_GetVideoCaps(lua_State* L) {
     return 7;
 }
 
-// VERIFY: 8a982f74 auto
-// OFFSET: 0x0054EF90
 static int32_t Script_IsStereoVideoAvailable(lua_State* L) {
     lua_pushnil(L);
     return 1;
 }
 
-// VERIFY: 8b3f6200 manual
-// OFFSET: 0x0054F050
 static void SetupFormats() {
     if (s_resolutions.Count()) {
         return;
@@ -210,8 +189,6 @@ static void SetupFormats() {
     s_resolutions.New(resolution);
 }
 
-// VERIFY: 9112f98e manual
-// OFFSET: 0x0054F1B0
 static void SetupMultisampleFormats() {
     if (s_multisampleFormats.Count()) {
         return;
@@ -262,8 +239,6 @@ static void SetupMultisampleFormats() {
     }
 }
 
-// VERIFY: eea3ee86 auto
-// OFFSET: 0x0054F430
 static int32_t Script_GetScreenResolutions(lua_State* L) {
     SetupFormats();
     lua_checkstack(L, s_resolutions.Count());
@@ -277,8 +252,6 @@ static int32_t Script_GetScreenResolutions(lua_State* L) {
     return s_resolutions.Count();
 }
 
-// VERIFY: a2c8da50 manual
-// OFFSET: 0x0054F4A0
 static int32_t Script_GetCurrentResolution(lua_State* L) {
     SetupFormats();
 
@@ -302,8 +275,6 @@ static int32_t Script_GetCurrentResolution(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 75e0cfd3 manual
-// OFFSET: 0x0054F690
 static int32_t Script_GetRefreshRates(lua_State* L) {
     SetupFormats();
 
@@ -348,8 +319,6 @@ static int32_t Script_GetRefreshRates(lua_State* L) {
     return results;
 }
 
-// VERIFY: f54064fe auto
-// OFFSET: 0x0054F820
 static int32_t Script_GetMultisampleFormats(lua_State* L) {
     SetupMultisampleFormats();
     lua_checkstack(L, 3 * s_multisampleFormats.Count());
@@ -363,8 +332,6 @@ static int32_t Script_GetMultisampleFormats(lua_State* L) {
     return 3 * s_multisampleFormats.Count();
 }
 
-// VERIFY: ebf2464a auto
-// OFFSET: 0x0054F8B0
 static int32_t Script_GetCurrentMultisampleFormat(lua_State* L) {
     SetupMultisampleFormats();
 
@@ -401,8 +368,6 @@ static int32_t Script_GetCurrentMultisampleFormat(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 1162e2e5 manual
-// OFFSET: 0x0054ED80
 static int32_t Script_SetupFullscreenScale(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE) {
         luaL_error(L, "Usage: SetupFullscreenScale(frame)");
@@ -434,8 +399,6 @@ static int32_t Script_SetupFullscreenScale(lua_State* L) {
     return 0;
 }
 
-// VERIFY: de05e80f manual
-// OFFSET: 0x0054F570
 static int32_t Script_SetScreenResolution(lua_State* L) {
     SetupFormats();
 
@@ -464,8 +427,6 @@ static int32_t Script_SetScreenResolution(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 64c2ee40 manual
-// OFFSET: 0x0054F980
 static int32_t Script_SetMultisampleFormat(lua_State* L) {
     SetupMultisampleFormats();
 
@@ -497,7 +458,6 @@ static int32_t Script_SetMultisampleFormat(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACD320
 static FrameScript_Method s_scriptFunctions[] = {
     { "GetScreenResolutions", &Script_GetScreenResolutions },
     { "GetCurrentResolution", &Script_GetCurrentResolution },
@@ -516,16 +476,12 @@ static FrameScript_Method s_scriptFunctions[] = {
     { "IsPlayerResolutionAvailable", &Script_IsPlayerResolutionAvailable },
 };
 
-// VERIFY: 9fc618b7 auto
-// OFFSET: 0x0054EC00
 void CGVideoOptions::RegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_scriptFunctions) / sizeof(s_scriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_scriptFunctions[i].name, s_scriptFunctions[i].method);
     }
 }
 
-// VERIFY: d9c16912 auto
-// OFFSET: 0x0054EC30
 void CGVideoOptions::UnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_scriptFunctions) / sizeof(s_scriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_scriptFunctions[i].name);

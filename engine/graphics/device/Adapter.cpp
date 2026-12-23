@@ -9,7 +9,6 @@
 #include "engine/graphics/device/vulkan/Context.h"
 #include "engine/storm/storm.h"
 
-// OFFSET: 0x00684D70
 int32_t CGxDevice::AdjustWindowRectToWorkArea(float aspectRatio, C2iVector* adjust, tagRECT* rect) {
     POINT origin = { 0, 0 };
     HMONITOR monitor = MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY);
@@ -103,7 +102,6 @@ int32_t CGxDevice::AdjustWindowRectToWorkArea(float aspectRatio, C2iVector* adju
     return 1;
 }
 
-// OFFSET: 0x00689B90
 static uint16_t HToI(const char* h, int32_t count) {
     uint16_t value = 0;
 
@@ -125,7 +123,6 @@ static uint16_t HToI(const char* h, int32_t count) {
     return value;
 }
 
-// OFFSET: 0x00689C10
 // (port) Without the identifiers of the display device, the first GPU Vulkan lists stands in.
 int32_t CGxDevice::DeviceAdapterID(uint16_t& vendorID, uint16_t& deviceID, uint32_t& driverVersionHi, uint32_t& driverVersionLo) {
     int32_t result = 0;
@@ -171,7 +168,6 @@ int32_t CGxDevice::DeviceAdapterID(uint16_t& vendorID, uint16_t& deviceID, uint3
     return result;
 }
 
-// OFFSET: 0x00689DB0
 // (port) The class of the card is the best one, shader model 2 and above, for every GPU Vulkan runs on.
 int32_t CGxDevice::DeviceAdapterInfer(uint16_t& deviceID) {
     std::vector<VkPhysicalDeviceProperties> adapters;
@@ -182,7 +178,6 @@ int32_t CGxDevice::DeviceAdapterInfer(uint16_t& deviceID) {
     return result;
 }
 
-// OFFSET: 0x00689E80
 static int CGxMonitorModeSort(const void* a, const void* b) {
     const CGxMonitorMode* modeA = static_cast<const CGxMonitorMode*>(a);
     const CGxMonitorMode* modeB = static_cast<const CGxMonitorMode*>(b);
@@ -190,9 +185,8 @@ static int CGxMonitorModeSort(const void* a, const void* b) {
     return modeA->size.x * modeA->size.y - modeB->size.x * modeB->size.y;
 }
 
-// OFFSET: 0x00689EA0
 static int32_t FindDisplayDevice(PDISPLAY_DEVICEA dd, uint32_t flag) {
-    STORM_ASSERT(dd); // 3.0: "dd"
+    STORM_ASSERT(dd);
 
     DWORD i = 0;
     dd->cb = sizeof(DISPLAY_DEVICEA);
@@ -210,7 +204,6 @@ static int32_t FindDisplayDevice(PDISPLAY_DEVICEA dd, uint32_t flag) {
     return 1;
 }
 
-// OFFSET: 0x00689F20
 int32_t CGxDevice::AdapterDesktopMode(CGxMonitorMode& mode) {
     DISPLAY_DEVICEA device;
 
@@ -234,7 +227,6 @@ int32_t CGxDevice::AdapterDesktopMode(CGxMonitorMode& mode) {
     return 1;
 }
 
-// OFFSET: 0x0068A4C0
 int32_t CGxDevice::AdapterMonitorModes(TSGrowableArray<CGxMonitorMode>& modes) {
     modes.SetCount(0);
 
@@ -263,7 +255,6 @@ int32_t CGxDevice::AdapterMonitorModes(TSGrowableArray<CGxMonitorMode>& modes) {
     return modes.Count() != 0;
 }
 
-// OFFSET: 0x00682B00
 /**
  * Lists the formats of a back buffer: the depth formats are the ones every GPU has, and the sample counts those the first
  * GPU has for both colour and depth.

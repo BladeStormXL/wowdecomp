@@ -9,25 +9,18 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 
-// STATIC: 0x00C20FEC
 CMinigame_C* CGMinigameInfo::m_minigame;
 
-// VERIFY: 7481e654 auto
-// OFFSET: 0x005C5720
 void CGMinigameInfo::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_MINIGAME_SETUP, Packet_SMSG_MINIGAME_SETUP, nullptr);
     ClientServices::SetMessageHandler(SMSG_MINIGAME_STATE, Packet_SMSG_MINIGAME_STATE, nullptr);
 }
 
-// VERIFY: 8dc40695 auto
-// OFFSET: 0x005C54B0
 void CGMinigameInfo::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_MINIGAME_SETUP);
     ClientServices::ClearMessageHandler(SMSG_MINIGAME_STATE);
 }
 
-// VERIFY: f115ee6d auto
-// OFFSET: 0x005C54D0
 int32_t Packet_SMSG_MINIGAME_STATE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     if (CGMinigameInfo::m_minigame) {
         CGMinigameInfo::m_minigame->UpdateState(msg);
@@ -37,8 +30,6 @@ int32_t Packet_SMSG_MINIGAME_STATE(void* param, NETMESSAGE msgId, uint32_t time,
     return 1;
 }
 
-// VERIFY: b1ed2177 auto
-// OFFSET: 0x005C5660
 void CGMinigameInfo::LeaveWorld() {
     if (CGMinigameInfo::m_minigame) {
         delete CGMinigameInfo::m_minigame;
@@ -46,8 +37,6 @@ void CGMinigameInfo::LeaveWorld() {
     }
 }
 
-// VERIFY: 67e71a08 auto
-// OFFSET: 0x005C5690
 int32_t Packet_SMSG_MINIGAME_SETUP(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint64_t guid;
     uint8_t type;
@@ -72,11 +61,8 @@ int32_t Packet_SMSG_MINIGAME_SETUP(void* param, NETMESSAGE msgId, uint32_t time,
     return 1;
 }
 
-// STATIC: 0x00AD05C8
 static const char* s_minigameNames[] = { "TicTacToe", nullptr };
 
-// VERIFY: fbfbc768 auto
-// OFFSET: 0x005C5500
 static int32_t Script_GetMinigameType(lua_State* L) {
     CMinigame_C* minigame = CGMinigameInfo::m_minigame;
 
@@ -90,8 +76,6 @@ static int32_t Script_GetMinigameType(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 37b2ca9a auto
-// OFFSET: 0x005C5550
 static int32_t Script_MakeMinigameMove(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: MakeMinigameMove(moveType, param)");
@@ -108,29 +92,22 @@ static int32_t Script_MakeMinigameMove(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9ea74c41 auto
-// OFFSET: 0x005C55F0
 static int32_t Script_GetMinigameState(lua_State* L) {
     return CGMinigameInfo::m_minigame ? CGMinigameInfo::m_minigame->PushStateToLua(L) : 0;
 }
 
-// STATIC: 0x00AD05D0
 static FrameScript_Method s_ScriptFunctions[] = {
     { "GetMinigameType", &Script_GetMinigameType },
     { "MakeMinigameMove", &Script_MakeMinigameMove },
     { "GetMinigameState", &Script_GetMinigameState },
 };
 
-// VERIFY: dedde433 auto
-// OFFSET: 0x005C5610
 void MinigameInfoRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 380c401b auto
-// OFFSET: 0x005C5640
 void MinigameInfoUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);

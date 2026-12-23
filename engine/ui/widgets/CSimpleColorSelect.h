@@ -35,15 +35,15 @@ class CSimpleColorSelect : public CSimpleFrame {
     static int32_t GetObjectType();
     static void RegisterScriptMethods(lua_State* L);
 
-    /* 029C */ bool m_wheelTracking;
-    /* 029D */ bool m_valueTracking;
-    /* 02A0 */ CSimpleTexture* m_wheelTexture;
-    /* 02A4 */ CSimpleTexture* m_wheelThumbTexture;
-    /* 02A8 */ CSimpleTexture* m_valueTexture;
-    /* 02AC */ CSimpleTexture* m_valueThumbTexture;
-    /* 02B0 */ C3Vector m_hsv;
-    /* 02BC */ CImVector m_valueColor;
-    /* 02C0 */ FrameScript_Object::ScriptIx m_onColorSelect;
+    bool m_wheelTracking;
+    bool m_valueTracking;
+    CSimpleTexture* m_wheelTexture;
+    CSimpleTexture* m_wheelThumbTexture;
+    CSimpleTexture* m_valueTexture;
+    CSimpleTexture* m_valueThumbTexture;
+    C3Vector m_hsv;
+    CImVector m_valueColor;
+    FrameScript_Object::ScriptIx m_onColorSelect;
 
     virtual ~CSimpleColorSelect();
     virtual int32_t GetScriptMetaTable();

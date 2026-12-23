@@ -10,10 +10,10 @@ namespace Tracker {
 
 class TrackerHttpDataDownloadCallBack : public Blizzard::URL::DownloadCallback {
     public:
-    /* 0004 */ std::string m_data;
-    /* 0020 */ uint32_t m_timeout;
-    /* 0024 */ Blizzard::Lock::Event m_event;
-    /* 0028 */ bool m_shouldBlock;
+    std::string m_data;
+    uint32_t m_timeout;
+    Blizzard::Lock::Event m_event;
+    bool m_shouldBlock;
 
     ~TrackerHttpDataDownloadCallBack() override;
     int32_t GetTimeout() override;

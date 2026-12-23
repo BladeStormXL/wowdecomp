@@ -76,81 +76,56 @@ struct LFGJoinResultError {
         ROLE_CHECK_FAILED = 18,
     };
 
-    /* 0000 */ RESULT m_result;
-    /* 0004 */ UIErrors m_error;
+    RESULT m_result;
+    UIErrors m_error;
 };
 
-// STATIC: 0x00BEAA14
 int32_t CGLookingForGroup::m_searchJoinedID;
 
-// STATIC: 0x00BEAA18
 uint32_t CGLookingForGroup::m_lastProposalID;
 
-// STATIC: 0x00BEAA24
 uint32_t CGLookingForGroup::m_randomDungeonBestChoice;
 
-// STATIC: 0x00BEAA70
 TSFixedArray<uint32_t> CGLookingForGroup::m_randomDungeons;
 
-// STATIC: 0x00BEAA7C
 TSFixedArray<CGLookingForGroup::LFGEntryInfo> CGLookingForGroup::m_lfdEntries;
 
-// STATIC: 0x00BEAA88
 TSFixedArray<CGLookingForGroup::LFGEntryInfo> CGLookingForGroup::m_lfrEntries;
 
-// STATIC: 0x00BEA820
 CGLookingForGroup::LFGEntryInfo CGLookingForGroup::m_sortColumns[CGLookingForGroup::SORT_COLUMN::NUM_SORT_COLUMNS];
 
-// STATIC: 0x00BEA858
 LFGBootProposal CGLookingForGroup::m_bootProposal;
 
-// STATIC: 0x00BEA980
 LFGProposal CGLookingForGroup::m_proposal;
 
-// STATIC: 0x00BEAA10
 uint8_t CGLookingForGroup::m_unkBEAA10;
 
-// STATIC: 0x00BEAA98
 LFGLIST CGLookingForGroup::m_prevSearchResults;
 
-// STATIC: 0x00ACD660
 uint8_t CGLookingForGroup::m_listPlayersFirst;
 
-// STATIC: 0x00BEAB20
 LFGLIST CGLookingForGroup::m_searchResults;
 
-// STATIC: 0x00ACD880
 LFGInfo CGLookingForGroup::m_localInfo;
 
-// STATIC: 0x00ACD9A0
 LFGInfo CGLookingForGroup::m_playerInfo;
 
-// STATIC: 0x00ACDAC0
 LFGInfo CGLookingForGroup::m_partyInfo;
 
-// STATIC: 0x00ACDBE0
 LFGLockInfo CGLookingForGroup::m_playerLockInfo;
 
-// STATIC: 0x00ACDC08
 LFGPartyLockInfo CGLookingForGroup::m_partyLockInfo;
 
-// STATIC: 0x00ACDC18
 LFGRewardInfo CGLookingForGroup::m_reward;
 
-// STATIC: 0x00BEAA28
 LFGQueueStatus CGLookingForGroup::m_queueStatus;
 
-// STATIC: 0x00BEAA4C
 int32_t CGLookingForGroup::m_roleCheckState;
 
-// STATIC: 0x00BEAA50
 TSGrowableArray<uint32_t> CGLookingForGroup::m_roleCheckSlots;
 
-// STATIC: 0x00BEAA60
 TSGrowableArray<LFG_ROLE_CHECK_MEMBER_INFO> CGLookingForGroup::m_roleCheckMembers;
 
-// VERIFY: 0e4c2bfa manual
-// OFFSET: 0x00557260
 bool CGLookingForGroup::HasRaidDungeon(LFGInfo* info) {
     if (!info->m_joined) {
         return false;
@@ -167,8 +142,6 @@ bool CGLookingForGroup::HasRaidDungeon(LFGInfo* info) {
     return false;
 }
 
-// VERIFY: 9c153620 manual
-// OFFSET: 0x005536A0
 static int QSortLFGDungeons(const void* a, const void* b) {
     const CGLookingForGroup::LFGEntryInfo* info1 = static_cast<const CGLookingForGroup::LFGEntryInfo*>(a);
     const CGLookingForGroup::LFGEntryInfo* info2 = static_cast<const CGLookingForGroup::LFGEntryInfo*>(b);
@@ -225,8 +198,6 @@ static int QSortLFGDungeons(const void* a, const void* b) {
     return SStrCmpUTF8I(rec1->m_name, rec2->m_name, STORM_MAX_STR);
 }
 
-// VERIFY: 2c369f9d manual
-// OFFSET: 0x005574C0
 LFGRewardItem* CGLookingForGroup::GetDungeonRewardItem(uint32_t slot, int32_t index) {
     if (!CGLookingForGroup::m_playerLockInfo.m_valid) {
         return nullptr;
@@ -249,8 +220,6 @@ LFGRewardItem* CGLookingForGroup::GetDungeonRewardItem(uint32_t slot, int32_t in
     return nullptr;
 }
 
-// VERIFY: ab53bd79 manual
-// OFFSET: 0x00558350
 void CGLookingForGroup::UpdateLFDEntries() {
     uint32_t count = 0;
 
@@ -299,8 +268,6 @@ void CGLookingForGroup::UpdateLFDEntries() {
     qsort(CGLookingForGroup::m_lfdEntries.m_data, count, sizeof(CGLookingForGroup::LFGEntryInfo), QSortLFGDungeons);
 }
 
-// VERIFY: 76abef22 manual
-// OFFSET: 0x00558520
 void CGLookingForGroup::UpdateLFREntries() {
     uint32_t count = 0;
 
@@ -347,8 +314,6 @@ void CGLookingForGroup::UpdateLFREntries() {
     qsort(CGLookingForGroup::m_lfrEntries.m_data, count, sizeof(CGLookingForGroup::LFGEntryInfo), QSortLFGDungeons);
 }
 
-// VERIFY: a1411244 manual
-// OFFSET: 0x00558A70
 void LFGRewardInfo::Reset() {
     this->m_randomSlot = 0;
     this->m_actualSlot = 0;
@@ -366,8 +331,6 @@ void LFGRewardInfo::Reset() {
     }
 }
 
-// VERIFY: 4c628326 manual
-// OFFSET: 0x00558D70
 LFGDungeonEntry::~LFGDungeonEntry() {
     for (LFGRewardItem* item = this->m_rewards.Head(); !this->m_rewards.IsEnd(item); ) {
         LFGRewardItem* next = item->RawNext();
@@ -376,8 +339,6 @@ LFGDungeonEntry::~LFGDungeonEntry() {
     }
 }
 
-// VERIFY: 82f6daec manual
-// OFFSET: 0x00558E60
 void LFGInfo::Reset() {
     this->m_joined = 0;
     this->m_lfgJoined = 0;
@@ -399,8 +360,6 @@ void LFGInfo::Reset() {
     this->m_numDungeons = 0;
 }
 
-// VERIFY: f46f62a0 auto
-// OFFSET: 0x00559310
 void CGLookingForGroup::JoiningParty() {
     CGLookingForGroup::m_playerInfo.Reset();
     CGLookingForGroup::m_partyInfo.Reset();
@@ -408,8 +367,6 @@ void CGLookingForGroup::JoiningParty() {
     FrameScript_SignalEvent(SCRIPT_EVENT_LFG_UPDATE, "%b", 1);
 }
 
-// VERIFY: ced25f9e manual
-// OFFSET: 0x00559340
 void CGLookingForGroup::ClearDungeonList() {
     for (LFGDungeonEntry* dungeon = CGLookingForGroup::m_localInfo.m_dungeons.Head(); !CGLookingForGroup::m_localInfo.m_dungeons.IsEnd(dungeon); ) {
         LFGDungeonEntry* next = dungeon->RawNext();
@@ -421,8 +378,6 @@ void CGLookingForGroup::ClearDungeonList() {
     CGLookingForGroup::m_localInfo.m_dirty = 1;
 }
 
-// VERIFY: ff1fe1c8 manual
-// OFFSET: 0x00559800
 void LFGLockInfo::ClearDungeons() {
     for (LFGDungeonEntry* dungeon = this->m_dungeons.Head(); !this->m_dungeons.IsEnd(dungeon); ) {
         LFGDungeonEntry* next = dungeon->RawNext();
@@ -431,23 +386,18 @@ void LFGLockInfo::ClearDungeons() {
     }
 }
 
-// INLINED
 LFGLockInfo::LFGLockInfo() {
     this->m_valid = 0;
     this->m_guid.m_guid = 0;
     this->ClearDungeons();
 }
 
-// VERIFY: 9ea636a6 manual
-// OFFSET: 0x0055AD80
 LFGLockInfo::~LFGLockInfo() {
     this->m_valid = 0;
     this->m_guid.m_guid = 0;
     this->ClearDungeons();
 }
 
-// VERIFY: 05875565 manual
-// OFFSET: 0x0055AE20
 void LFGPartyLockInfo::Clear() {
     this->m_valid = 0;
 
@@ -458,8 +408,6 @@ void LFGPartyLockInfo::Clear() {
     }
 }
 
-// VERIFY: 71940fb5 manual
-// OFFSET: 0x0055D440
 void CGLookingForGroup::InitializeGame() {
     CGLookingForGroup::m_prevSearchResults.Clear();
     CGLookingForGroup::m_searchResults.Clear();
@@ -524,8 +472,6 @@ void CGLookingForGroup::InitializeGame() {
     ClientServices::SetMessageHandler(SMSG_OPEN_LFG_DUNGEON_FINDER, Packet_SMSG_LFG_OPEN_FROM_GOSSIP, nullptr);
 }
 
-// VERIFY: 40f0cb62 manual
-// OFFSET: 0x006349F0
 LfgDungeonExpansionRec* GetLfgDungeonExpansionRec(int32_t dungeonID, int32_t expansionLevel) {
     for (int32_t i = 0; i < g_lfgDungeonExpansionDB.GetNumRecords(); i++) {
         if (g_lfgDungeonExpansionDB.GetRecordByIndex(i)->m_lfgID != dungeonID) {
@@ -548,8 +494,6 @@ LfgDungeonExpansionRec* GetLfgDungeonExpansionRec(int32_t dungeonID, int32_t exp
     return nullptr;
 }
 
-// VERIFY: 9f6b8622 auto
-// OFFSET: 0x00552850
 void LFGProposal::Clear() {
     this->m_dungeonId = 0;
     this->m_state = 0;
@@ -559,8 +503,6 @@ void LFGProposal::Clear() {
     memset(this->m_members, 0, sizeof(this->m_members));
 }
 
-// VERIFY: 8daf3271 manual
-// OFFSET: 0x00552870
 void LFGQueueStatus::Clear() {
     this->m_lfgID = 0;
     this->m_averageWait = 0;
@@ -575,8 +517,6 @@ void LFGQueueStatus::Clear() {
     this->m_queuedTime = 0;
 }
 
-// VERIFY: 9624669a auto
-// OFFSET: 0x00552900
 void CGLookingForGroup::ShowProposal(BOOL silent) {
     FrameScript_SignalEvent(SCRIPT_EVENT_LFG_PROPOSAL_UPDATE, nullptr);
 
@@ -589,8 +529,6 @@ void CGLookingForGroup::ShowProposal(BOOL silent) {
     }
 }
 
-// VERIFY: b8ab3e63 auto
-// OFFSET: 0x005570C0
 LFGDungeonEntry* LFGInfo::FindDungeon(uint32_t slot) const {
     for (LFGDungeonEntry* dungeon = const_cast<LFGInfo*>(this)->m_dungeons.Head(); !this->m_dungeons.IsEnd(dungeon); dungeon = dungeon->RawNext()) {
         if (dungeon->m_slot == slot) {
@@ -601,8 +539,6 @@ LFGDungeonEntry* LFGInfo::FindDungeon(uint32_t slot) const {
     return nullptr;
 }
 
-// VERIFY: dd19911d manual
-// OFFSET: 0x005570F0
 bool LFGInfo::Equals(const LFGInfo& other) const {
     if ((this->m_joined != 0) != (other.m_joined != 0) || (this->m_lfgJoined != 0) != (other.m_lfgJoined != 0) || (this->m_queued != 0) != (other.m_queued != 0) || (this->m_noPartial != 0) != (other.m_noPartial != 0) || (this->m_achievements != 0) != (other.m_achievements != 0) || this->m_numDungeons != other.m_numDungeons) {
         return false;
@@ -623,7 +559,6 @@ bool LFGInfo::Equals(const LFGInfo& other) const {
     return true;
 }
 
-// INLINED
 LFGDungeonEntry::LFGDungeonEntry() {
     this->m_slot = 0;
     this->m_rewardDone = 0;
@@ -635,8 +570,6 @@ LFGDungeonEntry::LFGDungeonEntry() {
     this->m_variableXP = 0;
 }
 
-// VERIFY: 0df5071f manual
-// OFFSET: 0x00559840
 LFGDungeonEntry* LFGLockInfo::AddDungeon(uint32_t slot) {
     for (LFGDungeonEntry* dungeon = this->m_dungeons.Head(); !this->m_dungeons.IsEnd(dungeon); dungeon = dungeon->RawNext()) {
         if (dungeon->m_slot == slot) {
@@ -650,20 +583,14 @@ LFGDungeonEntry* LFGLockInfo::AddDungeon(uint32_t slot) {
     return dungeon;
 }
 
-// VERIFY: e83e8eb7 auto
-// OFFSET: 0x005598D0
 LFGInfo::LFGInfo() {
     this->Reset();
 }
 
-// VERIFY: 1a192e21 manual
-// OFFSET: 0x00559900
 LFGInfo::~LFGInfo() {
     this->Reset();
 }
 
-// VERIFY: 3eab0733 manual
-// OFFSET: 0x00559950
 LFGDungeonEntry* LFGInfo::AddDungeon(uint32_t slot) {
     for (LFGDungeonEntry* dungeon = this->m_dungeons.Head(); !this->m_dungeons.IsEnd(dungeon); dungeon = dungeon->RawNext()) {
         if (dungeon->m_slot == slot) {
@@ -678,8 +605,6 @@ LFGDungeonEntry* LFGInfo::AddDungeon(uint32_t slot) {
     return dungeon;
 }
 
-// VERIFY: bb433006 manual
-// OFFSET: 0x005599F0
 void LFGInfo::CopyFrom(const LFGInfo& other) {
     this->m_joined = other.m_joined;
     this->m_lfgJoined = other.m_lfgJoined;
@@ -709,14 +634,11 @@ void LFGInfo::CopyFrom(const LFGInfo& other) {
     }
 }
 
-// VERIFY: 704dfe19 auto
-// OFFSET: 0x00558C30
 static void ClearSearchResults() {
     CGLookingForGroup::m_searchResults.Clear();
     FrameScript_SignalEvent(SCRIPT_EVENT_UPDATE_LFG_LIST, nullptr);
 }
 
-// STATIC: 0x00ACDDA8
 static const LFGJoinResultError s_joinResultErrors[17] = {
     { LFGJoinResultError::RESULT::ROLE_CHECK_FAILED_WITH_REASON, ERR_LFG_ROLE_CHECK_FAILED },
     { LFGJoinResultError::RESULT::GROUP_FULL, ERR_LFG_GROUP_FULL },
@@ -737,8 +659,6 @@ static const LFGJoinResultError s_joinResultErrors[17] = {
     { LFGJoinResultError::RESULT::ROLE_CHECK_FAILED, ERR_LFG_ROLE_CHECK_FAILED },
 };
 
-// VERIFY: 5418061a manual
-// OFFSET: 0x0055B080
 void CGLookingForGroup::ParsePartyInfo(CDataStore* msg) {
     uint8_t count = msg->heldCount<uint8_t>(1);
 
@@ -752,8 +672,6 @@ void CGLookingForGroup::ParsePartyInfo(CDataStore* msg) {
     }
 }
 
-// VERIFY: b597272d manual
-// OFFSET: 0x0055BDC0
 int32_t LFGPacketHandler(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     switch (msgId) {
         case SMSG_LFG_TELEPORT_DENIED: {
@@ -1343,8 +1261,6 @@ int32_t LFGPacketHandler(void* param, NETMESSAGE msgId, uint32_t time, CDataStor
     return 1;
 }
 
-// VERIFY: d69dd684 manual
-// OFFSET: 0x0055AE60
 LFGLockInfo* LFGPartyLockInfo::FindMember(WOWGUID guid) {
     for (LFGLockInfo* member = this->m_members.Head(); member; member = this->m_members.Next(member)) {
         if (member->m_guid == guid) {
@@ -1355,8 +1271,6 @@ LFGLockInfo* LFGPartyLockInfo::FindMember(WOWGUID guid) {
     return nullptr;
 }
 
-// VERIFY: d37b8c89 manual
-// OFFSET: 0x0055AEA0
 LFGLockInfo* LFGPartyLockInfo::AddMember(WOWGUID guid) {
     LFGLockInfo* member = this->FindMember(guid);
 
@@ -1370,8 +1284,6 @@ LFGLockInfo* LFGPartyLockInfo::AddMember(WOWGUID guid) {
     return member;
 }
 
-// VERIFY: 55669ffa auto
-// OFFSET: 0x0055AF20
 void CGLookingForGroup::ShutdownGame() {
     CGLookingForGroup::m_prevSearchResults.Clear();
     CGLookingForGroup::m_searchResults.Clear();
@@ -1403,8 +1315,6 @@ void CGLookingForGroup::ShutdownGame() {
     ClientServices::ClearMessageHandler(SMSG_OPEN_LFG_DUNGEON_FINDER);
 }
 
-// VERIFY: 3776dc9d auto
-// OFFSET: 0x00559B10
 void CGLookingForGroup::ParseBlackList(CDataStore* msg, LFGLockInfo* lockInfo) {
     uint32_t count = msg->heldCount<uint32_t>(8);
 
@@ -1419,8 +1329,6 @@ void CGLookingForGroup::ParseBlackList(CDataStore* msg, LFGLockInfo* lockInfo) {
     }
 }
 
-// VERIFY: 72ac9659 manual
-// OFFSET: 0x00559D40
 bool CGLookingForGroup::IsRandomDungeonUnlocked(const LfgDungeonsRec* rec) {
     if (!(rec->m_flags & LFG_DUNGEON_FLAG_HOLIDAY)) {
         return false;
@@ -1437,8 +1345,6 @@ bool CGLookingForGroup::IsRandomDungeonUnlocked(const LfgDungeonsRec* rec) {
     return false;
 }
 
-// VERIFY: 589ed3a1 manual
-// OFFSET: 0x0055AAF0
 void CGLookingForGroup::UpdateRandomDungeons() {
     int32_t numRecords = g_lfgDungeonsDB.GetNumRecords();
     uint32_t count = 0;
@@ -1478,8 +1384,6 @@ void CGLookingForGroup::UpdateRandomDungeons() {
     CGLookingForGroup::UpdateRandomDungeonBestChoice();
 }
 
-// VERIFY: 15a7a01d manual
-// OFFSET: 0x00559B70
 void CGLookingForGroup::SetLFGDungeon(uint32_t slot) {
     uint32_t type = slot >> CGLookingForGroup::SLOT_PACKING::SLOT_TYPE_SHIFT;
     bool clear = false;
@@ -1518,8 +1422,6 @@ void CGLookingForGroup::SetLFGDungeon(uint32_t slot) {
     CGLookingForGroup::m_localInfo.m_dirty = 1;
 }
 
-// VERIFY: 000b89b3 manual
-// OFFSET: 0x00559C90
 bool CGLookingForGroup::IsSlotValidForAll(uint32_t slot) {
     if (CGLookingForGroup::m_playerLockInfo.m_valid) {
         for (LFGDungeonEntry* entry = CGLookingForGroup::m_playerLockInfo.m_dungeons.Head(); entry; entry = CGLookingForGroup::m_playerLockInfo.m_dungeons.Next(entry)) {
@@ -1550,8 +1452,6 @@ bool CGLookingForGroup::IsSlotValidForAll(uint32_t slot) {
     return true;
 }
 
-// VERIFY: 0a9ddc1b manual
-// OFFSET: 0x00559DA0
 static bool IsBetterRandomDungeon(const LfgDungeonsRec* candidate, const LfgDungeonsRec* best) {
     if (!candidate || candidate->m_typeID != CGLookingForGroup::DUNGEON_TYPE::LFG_TYPE_RANDOM_DUNGEON || !CGLookingForGroup::IsSlotValidForAll(candidate->m_id & CGLookingForGroup::SLOT_PACKING::SLOT_DUNGEON_ID_MASK | (CGLookingForGroup::DUNGEON_TYPE::LFG_TYPE_RANDOM_DUNGEON << CGLookingForGroup::SLOT_PACKING::SLOT_TYPE_SHIFT))) {
         return false;
@@ -1579,8 +1479,6 @@ static bool IsBetterRandomDungeon(const LfgDungeonsRec* candidate, const LfgDung
     return candidateMin > bestMin;
 }
 
-// VERIFY: fa41cf18 auto
-// OFFSET: 0x00559EA0
 bool CGLookingForGroup::UpdateRandomDungeonBestChoice() {
     LfgDungeonsRec* best = nullptr;
 
@@ -1603,8 +1501,6 @@ bool CGLookingForGroup::UpdateRandomDungeonBestChoice() {
     return previous != 0;
 }
 
-// VERIFY: 027a866a manual
-// OFFSET: 0x00555A00
 void CGLookingForGroup::RequestLFGPartyInfo() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_LFG_PARTY_LOCK_INFO_REQUEST));
@@ -1612,14 +1508,10 @@ void CGLookingForGroup::RequestLFGPartyInfo() {
     ClientServices::Send2(&msg);
 }
 
-// STATIC: 0x00ACDD50
 static int32_t s_commentSendCount = 2;
 
-// STATIC: 0x00BEABA8
 static float s_commentSendTime;
 
-// VERIFY: 7afbdf39 manual
-// OFFSET: 0x005539A0
 void CGLookingForGroup::SetLFGComment(const char* comment) {
     char scrubbed[256];
     ScrubString(comment, scrubbed, 64, sizeof(scrubbed), SCRUB_FLAG_TRUNCATE_NEWLINES);
@@ -1650,8 +1542,6 @@ void CGLookingForGroup::SetLFGComment(const char* comment) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 906cd50a manual
-// OFFSET: 0x00558F90
 void CGLookingForGroup::LeaveLFGSearch() {
     if (!CGLookingForGroup::m_searchJoinedID) {
         return;
@@ -1669,22 +1559,16 @@ void CGLookingForGroup::LeaveLFGSearch() {
     FrameScript_SignalEvent(SCRIPT_EVENT_UPDATE_LFG_LIST, nullptr);
 }
 
-// STATIC: 0x00BEAA1C
 static uint32_t s_searchType;
 
-// STATIC: 0x00BEAA20
 static uint32_t s_searchID;
 
-// VERIFY: 068db115 auto
-// OFFSET: 0x005528A0
 void LFGNameCacheCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!CGLookingForGroup::m_prevSearchResults.m_pendingNames || !--CGLookingForGroup::m_prevSearchResults.m_pendingNames) {
         FrameScript_SignalEvent(SCRIPT_EVENT_UPDATE_LFG_LIST, nullptr);
     }
 }
 
-// VERIFY: 74fc5fd3 auto
-// OFFSET: 0x005528D0
 int32_t Packet_SMSG_LFG_OPEN_FROM_GOSSIP(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint32_t slot;
     msg->Get(slot);
@@ -1692,8 +1576,6 @@ int32_t Packet_SMSG_LFG_OPEN_FROM_GOSSIP(void* param, NETMESSAGE msgId, uint32_t
     return 1;
 }
 
-// VERIFY: d167d656 manual
-// OFFSET: 0x0055B770
 int32_t Packet_SMSG_LFG_SEARCH_RESULTS(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     bool changed = false;
     msg->Get(s_searchType);
@@ -1798,19 +1680,14 @@ int32_t Packet_SMSG_LFG_SEARCH_RESULTS(void* param, NETMESSAGE msgId, uint32_t t
     return 1;
 }
 
-// STATIC: 0x00ACDD60
 static int32_t s_playerLockRequests = 2;
 
-// STATIC: 0x00ACDD64
 static int32_t s_partyLockRequests = 2;
 
-// STATIC: 0x00BEABB8
 static float s_playerLockRequestTime;
 
-// STATIC: 0x00BEABBC
 static float s_partyLockRequestTime;
 
-// STATIC: 0x00ACD644
 static const char* s_lfgTypeTokens[CGLookingForGroup::DUNGEON_TYPE::NUM_LFG_TYPES] = {
     "LFG_TYPE_NONE",
     "LFG_TYPE_DUNGEON",
@@ -1821,11 +1698,8 @@ static const char* s_lfgTypeTokens[CGLookingForGroup::DUNGEON_TYPE::NUM_LFG_TYPE
     "LFG_TYPE_RANDOM_DUNGEON",
 };
 
-// STATIC: 0x00BEACD0
 static char s_rewardItemTexture[260];
 
-// VERIFY: c406e473 auto
-// OFFSET: 0x00552E10
 static int32_t Script_GetLFGRoles(lua_State* L) {
     if (s_cvLfgSelectedRoles) {
         int32_t roles = s_cvLfgSelectedRoles->m_intValue;
@@ -1843,8 +1717,6 @@ static int32_t Script_GetLFGRoles(lua_State* L) {
     return 4;
 }
 
-// VERIFY: 8d22b555 manual
-// OFFSET: 0x00558060
 static int32_t Script_GetLFGRandomCooldownExpiration(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -1862,8 +1734,6 @@ static int32_t Script_GetLFGRandomCooldownExpiration(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 56281bf7 manual
-// OFFSET: 0x005580E0
 static int32_t Script_GetLFGDeserterExpiration(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
@@ -1881,8 +1751,6 @@ static int32_t Script_GetLFGDeserterExpiration(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b4e04149 auto
-// OFFSET: 0x005548F0
 static int32_t Script_GetAvailableRoles(lua_State* L) {
     ChrClassesRec* rec = g_chrClassesDB.GetRecord(ClientServices::GetCharacterClass());
     ROLE_FLAGS_8 roles = CGLookingForGroup::GetClassRoles(rec->m_ID);
@@ -1892,8 +1760,6 @@ static int32_t Script_GetAvailableRoles(lua_State* L) {
     return 3;
 }
 
-// VERIFY: c1cf44e1 auto
-// OFFSET: 0x00553D60
 static int32_t Script_SetLFGRoles(lua_State* L) {
     int32_t roles = StringToBOOL(L, 1, 0) ? ROLE_FLAGS::LEADER : ROLE_FLAGS::NONE;
 
@@ -1915,8 +1781,6 @@ static int32_t Script_SetLFGRoles(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 9e5c5761 auto
-// OFFSET: 0x00552DD0
 static int32_t Script_GetLFGTypes(lua_State* L) {
     lua_checkstack(L, CGLookingForGroup::DUNGEON_TYPE::NUM_LFG_TYPES);
 
@@ -1927,8 +1791,6 @@ static int32_t Script_GetLFGTypes(lua_State* L) {
     return CGLookingForGroup::DUNGEON_TYPE::NUM_LFG_TYPES;
 }
 
-// VERIFY: 364604e4 auto
-// OFFSET: 0x00552950
 static void RandomDungeonRewardItemStatsCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
     if (!success) {
         return;
@@ -1941,8 +1803,6 @@ static void RandomDungeonRewardItemStatsCallback(int32_t id, const WOWGUID& guid
     }
 }
 
-// VERIFY: cdaad151 manual
-// OFFSET: 0x005529A0
 static int32_t Script_SearchLFGGetJoinedID(lua_State* L) {
     if (!(CGLookingForGroup::m_searchJoinedID & CGLookingForGroup::SLOT_PACKING::SLOT_DUNGEON_ID_MASK)) {
         return 0;
@@ -1952,8 +1812,6 @@ static int32_t Script_SearchLFGGetJoinedID(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 6853d33c auto
-// OFFSET: 0x00553120
 static int32_t Script_GetRandomDungeonBestChoice(lua_State* L) {
     if (CGLookingForGroup::m_randomDungeonBestChoice) {
         lua_pushnumber(L, CGLookingForGroup::m_randomDungeonBestChoice & CGLookingForGroup::SLOT_PACKING::SLOT_DUNGEON_ID_MASK);
@@ -1963,10 +1821,8 @@ static int32_t Script_GetRandomDungeonBestChoice(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 98c59818 manual
-// OFFSET: 0x00554E60
 static void PushLFDChoiceInfo(lua_State* L, int32_t id) {
-    STORM_ASSERT(lua_istable(L, -1)); // 12213: "(lua_type(L, (-1)) == 5)"
+    STORM_ASSERT(lua_istable(L, -1));
 
     if (id < 0) {
         LfgDungeonGroupRec* rec = g_lfgDungeonGroupDB.GetRecord(-id);
@@ -2035,8 +1891,6 @@ static void PushLFDChoiceInfo(lua_State* L, int32_t id) {
     lua_settable(L, -3);
 }
 
-// VERIFY: 28164d37 manual
-// OFFSET: 0x005551E0
 static int32_t Script_GetLFDChoiceInfo(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE && lua_type(L, 1) > LUA_TNIL) {
         luaL_error(L, "Usage: GetLFDChoiceInfo([table])");
@@ -2098,15 +1952,11 @@ static int32_t Script_GetLFDChoiceInfo(lua_State* L) {
     return 1;
 }
 
-// VERIFY: e200eb4e manual
-// OFFSET: 0x005553B0
 static int32_t Script_GetNumRandomDungeons(lua_State* L) {
     lua_pushnumber(L, CGLookingForGroup::m_randomDungeons.Count());
     return 1;
 }
 
-// VERIFY: 8bcc206c auto
-// OFFSET: 0x00553170
 static int32_t Script_CanPartyLFGBackfill(lua_State* L) {
     if (CGPartyInfo::m_realNumMembers && CGPartyInfo::m_realNumMembers < CGPartyInfo::MAX_PARTY_MEMBERS && CGPartyInfo::m_lfgSlot && !(CGPartyInfo::m_playerLFGFlags & CGPartyInfo::LFG_FLAGS::LFG_FLAG_DUNGEON_COMPLETE)) {
         lua_pushboolean(L, 1);
@@ -2117,8 +1967,6 @@ static int32_t Script_CanPartyLFGBackfill(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 430d119c auto
-// OFFSET: 0x005556D0
 static int32_t Script_GetPartyLFGBackfillInfo(lua_State* L) {
     if (!CGPartyInfo::m_realNumMembers || CGPartyInfo::m_realNumMembers >= CGPartyInfo::MAX_PARTY_MEMBERS || !CGPartyInfo::m_lfgSlot || (CGPartyInfo::m_playerLFGFlags & CGPartyInfo::LFG_FLAGS::LFG_FLAG_DUNGEON_COMPLETE)) {
         return 0;
@@ -2131,8 +1979,6 @@ static int32_t Script_GetPartyLFGBackfillInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 582b07ce manual
-// OFFSET: 0x00553BA0
 static int32_t Script_SearchLFGGetNumResults(lua_State* L) {
     double numPlayers;
 
@@ -2148,8 +1994,6 @@ static int32_t Script_SearchLFGGetNumResults(lua_State* L) {
     return 2;
 }
 
-// VERIFY: c0039394 manual
-// OFFSET: 0x00554BE0
 static int32_t Script_GetLFDChoiceOrder(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE && lua_type(L, 1) > LUA_TNIL) {
         luaL_error(L, "Usage: GetLFDChoiceOrder([table])");
@@ -2189,8 +2033,6 @@ static int32_t Script_GetLFDChoiceOrder(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 49aafc6d manual
-// OFFSET: 0x00554D20
 static int32_t Script_GetLFRChoiceOrder(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE && lua_type(L, 1) > LUA_TNIL) {
         luaL_error(L, "Usage: GetLFRChoiceOrder([table])");
@@ -2230,8 +2072,6 @@ static int32_t Script_GetLFRChoiceOrder(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 66873f4c auto
-// OFFSET: 0x00552E90
 static int32_t Script_GetLFGInfoLocal(lua_State* L) {
     lua_pushboolean(L, CGLookingForGroup::m_localInfo.m_joined);
     lua_pushboolean(L, CGLookingForGroup::m_localInfo.m_noPartial);
@@ -2246,8 +2086,6 @@ static int32_t Script_GetLFGInfoLocal(lua_State* L) {
     return 8;
 }
 
-// VERIFY: e6f7d5e1 auto
-// OFFSET: 0x00552F30
 static int32_t Script_GetLFGInfoServer(lua_State* L) {
     LFGInfo* info;
     BOOL inParty;
@@ -2275,8 +2113,6 @@ static int32_t Script_GetLFGInfoServer(lua_State* L) {
     return 10;
 }
 
-// VERIFY: 1276fa18 manual
-// OFFSET: 0x00553F90
 static int32_t Script_GetLFGQueueStats(lua_State* L) {
     LFGInfo* info = CGPartyInfo::m_members[0] || CGRaidInfo::m_numMembers ? &CGLookingForGroup::m_partyInfo : &CGLookingForGroup::m_playerInfo;
 
@@ -2314,8 +2150,6 @@ static int32_t Script_GetLFGQueueStats(lua_State* L) {
     return 13;
 }
 
-// VERIFY: c766a268 manual
-// OFFSET: 0x00557520
 static int32_t Script_GetLFGQueuedList(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE && lua_type(L, 1) > LUA_TNIL) {
         luaL_error(L, "Usage: GetLFDQueuedList([table])");
@@ -2349,8 +2183,6 @@ static int32_t Script_GetLFGQueuedList(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 3fc37ebb manual
-// OFFSET: 0x00557890
 static int32_t Script_GetLFDLockPlayerCount(lua_State* L) {
     if (!CGLookingForGroup::m_playerLockInfo.m_valid) {
         lua_pushnumber(L, 0.0);
@@ -2372,10 +2204,7 @@ static int32_t Script_GetLFDLockPlayerCount(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 51dce08f auto
-// OFFSET: 0x00557BE0
 static int32_t Script_GetLFGDungeonRewardInfo(lua_State* L) {
-    // STATIC: 0x00BEABC8
     static char texture[260];
 
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
@@ -2412,8 +2241,6 @@ static int32_t Script_GetLFGDungeonRewardInfo(lua_State* L) {
     return 3;
 }
 
-// VERIFY: ea869eb8 manual
-// OFFSET: 0x00557E40
 static int32_t Script_GetLFGCompletionReward(lua_State* L) {
     if (!CGLookingForGroup::m_reward.m_actualSlot) {
         return 0;
@@ -2443,8 +2270,6 @@ static int32_t Script_GetLFGCompletionReward(lua_State* L) {
     return 9;
 }
 
-// VERIFY: ae8df1b4 manual
-// OFFSET: 0x00557F70
 static int32_t Script_GetLFGCompletionRewardItem(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetLFGCompletionRewardItem(index)");
@@ -2472,8 +2297,6 @@ static int32_t Script_GetLFGCompletionRewardItem(lua_State* L) {
     return 2;
 }
 
-// VERIFY: ddc1f0e5 auto
-// OFFSET: 0x00557660
 static int32_t Script_JoinLFG(lua_State* L) {
     if (!CGLookingForGroup::m_localInfo.m_numDungeons) {
         CGGameUI::DisplayError(ERR_LFG_NO_SLOTS_SELECTED);
@@ -2489,8 +2312,6 @@ static int32_t Script_JoinLFG(lua_State* L) {
     return 0;
 }
 
-// VERIFY: dcf03527 manual
-// OFFSET: 0x005576B0
 static int32_t Script_GetLFDChoiceLockedState(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE && lua_type(L, 1) > LUA_TNIL) {
         luaL_error(L, "Usage: GetLFDChoiceLockedState([table])");
@@ -2538,28 +2359,20 @@ static int32_t Script_GetLFDChoiceLockedState(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c82601c8 auto
-// OFFSET: 0x005586D0
 static int32_t Script_IsListedInLFR(lua_State* L) {
     LFGInfo* info = CGPartyInfo::m_members[0] || CGRaidInfo::m_numMembers ? &CGLookingForGroup::m_partyInfo : &CGLookingForGroup::m_playerInfo;
     lua_pushboolean(L, CGLookingForGroup::HasRaidDungeon(info));
     return 1;
 }
 
-// VERIFY: 31a496e4 auto
-// OFFSET: 0x00554680
 static int32_t Script_GetLFGRoleUpdate(lua_State* L) {
     return CGLookingForGroup::GetLFGRoleUpdate(L);
 }
 
-// VERIFY: bd40434c auto
-// OFFSET: 0x00554740
 static int32_t Script_GetLFGRoleUpdateSlot(lua_State* L) {
     return CGLookingForGroup::GetLFGRoleUpdateSlot(L);
 }
 
-// VERIFY: 667e80c2 auto
-// OFFSET: 0x00554170
 static int32_t PushLFGProposalInfo(lua_State* L) {
     if (!CGLookingForGroup::m_proposal.m_dungeonId) {
         return 0;
@@ -2621,14 +2434,10 @@ static int32_t PushLFGProposalInfo(lua_State* L) {
     return 12;
 }
 
-// VERIFY: a41527a2 auto
-// OFFSET: 0x00554370
 static int32_t Script_GetLFGProposal(lua_State* L) {
     return PushLFGProposalInfo(L);
 }
 
-// VERIFY: 3e7ae729 manual
-// OFFSET: 0x005553F0
 static int32_t PushDungeonInfo(lua_State* L, int32_t dungeonId) {
     LfgDungeonsRec* rec = g_lfgDungeonsDB.GetRecord(dungeonId);
 
@@ -2661,8 +2470,6 @@ static int32_t PushDungeonInfo(lua_State* L, int32_t dungeonId) {
     return 14;
 }
 
-// VERIFY: aa8994fc auto
-// OFFSET: 0x00555590
 static int32_t Script_GetLFGDungeonInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetLFGDungeonInfo(dungeonID)");
@@ -2672,8 +2479,6 @@ static int32_t Script_GetLFGDungeonInfo(lua_State* L) {
     return PushDungeonInfo(L, lua_tointeger(L, 1));
 }
 
-// VERIFY: 70fc345d manual
-// OFFSET: 0x00557480
 static LFGDungeonEntry* FindPlayerDungeon(uint32_t slot) {
     if (!CGLookingForGroup::m_playerLockInfo.m_valid) {
         return nullptr;
@@ -2688,8 +2493,6 @@ static LFGDungeonEntry* FindPlayerDungeon(uint32_t slot) {
     return nullptr;
 }
 
-// VERIFY: 570d24db manual
-// OFFSET: 0x00557930
 static int32_t Script_GetLFDLockInfo(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetLFDLockInfo(dungeonID, playerIndex)");
@@ -2745,8 +2548,6 @@ static int32_t Script_GetLFDLockInfo(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 0c2da627 manual
-// OFFSET: 0x00557AA0
 static int32_t Script_GetLFGDungeonRewards(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetLFGDungeonRewards(dungeonID)");
@@ -2787,8 +2588,6 @@ static int32_t Script_GetLFGDungeonRewards(lua_State* L) {
     return 6;
 }
 
-// VERIFY: 399640cb manual
-// OFFSET: 0x005555D0
 static int32_t Script_GetLFGRandomDungeonInfo(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetLFGRandomDungeonInfo(index)");
@@ -2806,15 +2605,11 @@ static int32_t Script_GetLFGRandomDungeonInfo(lua_State* L) {
     return PushDungeonInfo(L, dungeonId) + 1;
 }
 
-// VERIFY: f9d18845 auto
-// OFFSET: 0x005595D0
 static int32_t Script_ClearAllLFGDungeons(lua_State* L) {
     CGLookingForGroup::ClearDungeonList();
     return 0;
 }
 
-// VERIFY: 002364d9 auto
-// OFFSET: 0x00559F50
 static int32_t Script_SetLFGDungeon(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetLFGDungeon(type)");
@@ -2831,8 +2626,6 @@ static int32_t Script_SetLFGDungeon(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 3307daf9 auto
-// OFFSET: 0x0055A040
 static int32_t Script_IsLFGDungeonJoinable(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: IsLFGDungeonJoinable(dungeonID)");
@@ -2849,8 +2642,6 @@ static int32_t Script_IsLFGDungeonJoinable(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 45eb8fb4 manual
-// OFFSET: 0x005564D0
 static int32_t Script_GetLFDChoiceCollapseState(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE && lua_type(L, 1) > LUA_TNIL) {
         luaL_error(L, "Usage: GetLFDChoiceCollapseState([table])");
@@ -2953,8 +2744,6 @@ static int32_t Script_GetLFDChoiceCollapseState(lua_State* L) {
     return 1;
 }
 
-// VERIFY: bf8c7985 auto
-// OFFSET: 0x005567E0
 static int32_t Script_GetLFDChoiceEnabledState(lua_State* L) {
     if (lua_type(L, 1) != LUA_TTABLE && lua_type(L, 1) > LUA_TNIL) {
         luaL_error(L, "Usage: GetLFDChoiceEnabledState([table])");
@@ -3027,8 +2816,6 @@ static int32_t Script_GetLFDChoiceEnabledState(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 8b0db2c1 auto
-// OFFSET: 0x005569D0
 static int32_t Script_RequestLFDPlayerLockInfo(lua_State* L) {
     if (++s_playerLockRequests > 2) {
         double now = OsGetAsyncTimeSec();
@@ -3047,8 +2834,6 @@ static int32_t Script_RequestLFDPlayerLockInfo(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 09eb253b auto
-// OFFSET: 0x00556A50
 static int32_t Script_RequestLFDPartyLockInfo(lua_State* L) {
     if (++s_partyLockRequests > 2) {
         double now = OsGetAsyncTimeSec();
@@ -3067,8 +2852,6 @@ static int32_t Script_RequestLFDPartyLockInfo(lua_State* L) {
     return 1;
 }
 
-// VERIFY: eaa7e759 auto
-// OFFSET: 0x00553F50
 static int32_t Script_SetLFGComment(lua_State* L) {
     const char* comment = nullptr;
 
@@ -3080,8 +2863,6 @@ static int32_t Script_SetLFGComment(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 44f6b8fc manual
-// OFFSET: 0x00555760
 static int32_t Script_UnitHasLFGRandomCooldown(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitHasLFGRandomCooldown(\"unit\")");
@@ -3118,8 +2899,6 @@ static int32_t Script_UnitHasLFGRandomCooldown(lua_State* L) {
     return 1;
 }
 
-// VERIFY: d2f5b8c5 manual
-// OFFSET: 0x00555840
 static int32_t Script_UnitHasLFGDeserter(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: UnitHasLFGDeserter(\"unit\")");
@@ -3156,8 +2935,6 @@ static int32_t Script_UnitHasLFGDeserter(lua_State* L) {
     return 1;
 }
 
-// VERIFY: a86675b0 auto
-// OFFSET: 0x005594E0
 static int32_t Script_SearchLFGLeave(lua_State* L) {
     if (CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_LFG)) {
         CGLookingForGroup::LeaveLFGSearch();
@@ -3166,20 +2943,14 @@ static int32_t Script_SearchLFGLeave(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACDD54
 static int32_t s_roleCheckCount = 2;
 
-// STATIC: 0x00BEABAC
 static float s_roleCheckTime;
 
-// STATIC: 0x00ACDD68
 static int32_t s_teleportCount = 2;
 
-// STATIC: 0x00BEABC0
 static float s_teleportTime;
 
-// VERIFY: c5cfe210 manual
-// OFFSET: 0x005529E0
 static int32_t AddLFGPlayerInfo(lua_State* L, LFGListPlayer* player) {
     if (player) {
         lua_pushboolean(L, player->roles & ROLE_FLAGS::LEADER);
@@ -3244,14 +3015,10 @@ static int32_t AddLFGPlayerInfo(lua_State* L, LFGListPlayer* player) {
     return 28;
 }
 
-// VERIFY: 4b03e77f auto
-// OFFSET: 0x00553110
 static int32_t Script_GetLFGProposalMember(lua_State* L) {
     return CGLookingForGroup::GetLFGProposalMember(L);
 }
 
-// VERIFY: eec094ff manual
-// OFFSET: 0x00553530
 static bool GetLFGInfoByIndex(uint32_t index, LFGListParty** party, LFGListPlayer** player) {
     LFGLIST* list = &CGLookingForGroup::m_searchResults;
 
@@ -3288,8 +3055,6 @@ static bool GetLFGInfoByIndex(uint32_t index, LFGListParty** party, LFGListPlaye
     return true;
 }
 
-// VERIFY: c52dfe5b manual
-// OFFSET: 0x00553C30
 static int32_t Script_SearchLFGGetEncounterResults(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SearchLFGGetEncounterResults(index, encounterIndex)");
@@ -3319,8 +3084,6 @@ static int32_t Script_SearchLFGGetEncounterResults(lua_State* L) {
     return PushDungeonEncounterInfo(L, rec->m_mapID, rec->m_difficulty, static_cast<int32_t>(encounter - 1.0), mask);
 }
 
-// VERIFY: f272c3fa manual
-// OFFSET: 0x00553E20
 static int32_t Script_CompleteLFGRoleCheck(lua_State* L) {
     if (++s_roleCheckCount > 2) {
         float now = OsGetAsyncTimeSec();
@@ -3360,21 +3123,15 @@ static int32_t Script_CompleteLFGRoleCheck(lua_State* L) {
     return 1;
 }
 
-// VERIFY: c34393b3 auto
-// OFFSET: 0x00554160
 static int32_t Script_LeaveLFG(lua_State* L) {
     CGLookingForGroup::LeaveLFG();
     return 0;
 }
 
-// VERIFY: 3b50b521 auto
-// OFFSET: 0x00554440
 static int32_t Script_GetLFGProposalEncounter(lua_State* L) {
     return CGLookingForGroup::GetLFGProposalEncounter(L);
 }
 
-// VERIFY: e41907d8 auto
-// OFFSET: 0x005545E0
 static int32_t Script_AcceptProposal(lua_State* L) {
     if (CGGameUI::CanPerformAction(UI_ACTION::UI_ACTION_LFG)) {
         CGLookingForGroup::ProposalResponse(true);
@@ -3383,33 +3140,23 @@ static int32_t Script_AcceptProposal(lua_State* L) {
     return 0;
 }
 
-// VERIFY: e3b26d99 auto
-// OFFSET: 0x00554600
 static int32_t Script_RejectProposal(lua_State* L) {
     CGLookingForGroup::ProposalResponse(false);
     return 0;
 }
 
-// VERIFY: dc7cb7a4 auto
-// OFFSET: 0x005548E0
 static int32_t Script_GetLFGRoleUpdateMember(lua_State* L) {
     return CGLookingForGroup::GetLFGRoleUpdateMember(L);
 }
 
-// VERIFY: a316c04f auto
-// OFFSET: 0x00554A50
 static int32_t Script_SetLFGBootVote(lua_State* L) {
     return CGLookingForGroup::SetLFGBootVote(L);
 }
 
-// VERIFY: 4d375cba auto
-// OFFSET: 0x00554BD0
 static int32_t Script_GetLFGBootProposal(lua_State* L) {
     return CGLookingForGroup::GetLFGBootProposal(L);
 }
 
-// VERIFY: 679121ab auto
-// OFFSET: 0x00555660
 static int32_t Script_IsInLFGDungeon(lua_State* L) {
     if (!CGPartyInfo::m_lfgSlot) {
         return 0;
@@ -3425,8 +3172,6 @@ static int32_t Script_IsInLFGDungeon(lua_State* L) {
     return 1;
 }
 
-// VERIFY: ef0b4eac auto
-// OFFSET: 0x00555FD0
 static int32_t Script_SearchLFGGetResults(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SearchLFGGetResults(index)");
@@ -3489,8 +3234,6 @@ static int32_t Script_SearchLFGGetResults(lua_State* L) {
     return AddLFGPlayerInfo(L, player) + 10;
 }
 
-// VERIFY: ae53c1d8 manual
-// OFFSET: 0x00556280
 static int32_t Script_SearchLFGGetPartyResults(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SearchLFGGetPartyResults(index, partyIndex)");
@@ -3540,8 +3283,6 @@ static int32_t Script_SearchLFGGetPartyResults(lua_State* L) {
     return AddLFGPlayerInfo(L, nullptr) + 5;
 }
 
-// VERIFY: 1994e414 auto
-// OFFSET: 0x00556AD0
 static int32_t Script_SetLFGHeaderCollapsed(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetLFGHeaderCollapsed(headerID, isCollapsed)");
@@ -3558,8 +3299,6 @@ static int32_t Script_SetLFGHeaderCollapsed(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 28acc2e2 auto
-// OFFSET: 0x00556B60
 static int32_t Script_SetLFGDungeonEnabled(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: SetLFGDungeonEnabled(dungeonID, isEnabled)");
@@ -3576,8 +3315,6 @@ static int32_t Script_SetLFGDungeonEnabled(lua_State* L) {
     return 0;
 }
 
-// VERIFY: d43adb8c manual
-// OFFSET: 0x00556BC0
 static int32_t Script_LFGTeleport(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
@@ -3641,8 +3378,6 @@ static int32_t Script_LFGTeleport(lua_State* L) {
     return 1;
 }
 
-// VERIFY: edcce8b9 auto
-// OFFSET: 0x00557D60
 static int32_t Script_GetLFGDungeonRewardLink(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: GetLFGDungeonRewardLink(dungeonID, lootIndex)");
@@ -3667,8 +3402,6 @@ static int32_t Script_GetLFGDungeonRewardLink(lua_State* L) {
     return 1;
 }
 
-// VERIFY: b739931e auto
-// OFFSET: 0x00559400
 static int32_t Script_SearchLFGJoin(lua_State* L) {
     if (!lua_isnumber(L, 1) || !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: SearchLFGJoin(typeID, lfgID)");
@@ -3689,8 +3422,6 @@ static int32_t Script_SearchLFGJoin(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 72f2ad5b auto
-// OFFSET: 0x00559500
 static int32_t Script_ClearLFGDungeon(lua_State* L) {
     if (!lua_isnumber(L, 1) && !lua_isnumber(L, 2)) {
         luaL_error(L, "Usage: ClearLFGDungeon(type, id)");
@@ -3707,8 +3438,6 @@ static int32_t Script_ClearLFGDungeon(lua_State* L) {
     return 0;
 }
 
-// VERIFY: ce8b2ea6 manual
-// OFFSET: 0x00559FF0
 static int32_t Script_GetLastQueueStatusIndex(lua_State* L) {
     if (CGLookingForGroup::GetQueueStatusIndex() < 0) {
         lua_pushnil(L);
@@ -3719,8 +3448,6 @@ static int32_t Script_GetLastQueueStatusIndex(lua_State* L) {
     return 1;
 }
 
-// VERIFY: bf1376c8 auto
-// OFFSET: 0x0055A0C0
 static int32_t Script_PartyLFGStartBackfill(lua_State* L) {
     if (!s_cvLfgSelectedRoles || !(s_cvLfgSelectedRoles->m_intValue & ~ROLE_FLAGS::LEADER)) {
         CGGameUI::DisplayError(ERR_LFG_NO_ROLES_SELECTED);
@@ -3738,16 +3465,12 @@ static int32_t Script_PartyLFGStartBackfill(lua_State* L) {
     return 1;
 }
 
-// VERIFY: 2f1b3eba auto
-// OFFSET: 0x0055D280
 static int32_t Script_RefreshLFGList(lua_State* L) {
     CGLookingForGroup::m_searchResults.Copy(CGLookingForGroup::m_prevSearchResults);
     FrameScript_SignalEvent(SCRIPT_EVENT_UPDATE_LFG_LIST, nullptr);
     return 0;
 }
 
-// VERIFY: b5d518ff manual
-// OFFSET: 0x0055D2B0
 static int32_t Script_SearchLFGSort(lua_State* L) {
     if (!lua_isstring(L, 1)) {
         luaL_error(L, "Usage: SearchLFGSort(\"type\")");
@@ -3804,7 +3527,6 @@ static int32_t Script_SearchLFGSort(lua_State* L) {
     return 0;
 }
 
-// STATIC: 0x00ACD668
 static FrameScript_Method s_ScriptFunctions[] = {
     { "SetLFGDungeon", &Script_SetLFGDungeon },
     { "ClearLFGDungeon", &Script_ClearLFGDungeon },
@@ -3875,23 +3597,18 @@ static FrameScript_Method s_ScriptFunctions[] = {
     { "IsListedInLFR", &Script_IsListedInLFR },
 };
 
-// VERIFY: cc0f9700 auto
-// OFFSET: 0x005531D0
 void LookingForGroupRegisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_RegisterFunction(s_ScriptFunctions[i].name, s_ScriptFunctions[i].method);
     }
 }
 
-// VERIFY: 12e270a0 auto
-// OFFSET: 0x00553200
 void LookingForGroupUnregisterScriptFunctions() {
     for (uint32_t i = 0; i < sizeof(s_ScriptFunctions) / sizeof(s_ScriptFunctions[0]); i++) {
         FrameScript_UnregisterFunction(s_ScriptFunctions[i].name);
     }
 }
 
-// STATIC: 0x00A394B0
 static const ROLE_FLAGS_8 s_classRoles[NUM_CLASSES] = {
     static_cast<ROLE_FLAGS_8>(LEADER | TANK | DAMAGER),          // CLASS_WARRIOR
     static_cast<ROLE_FLAGS_8>(LEADER | TANK | HEALER | DAMAGER), // CLASS_PALADIN
@@ -3906,20 +3623,14 @@ static const ROLE_FLAGS_8 s_classRoles[NUM_CLASSES] = {
     static_cast<ROLE_FLAGS_8>(LEADER | TANK | HEALER | DAMAGER), // CLASS_DRUID
 };
 
-// STATIC: 0x00ACDD6C
 static int32_t s_joinAttempts;
 
-// STATIC: 0x00BEABC4
 static float s_lastJoinTime;
 
-// VERIFY: 7da483d6 auto
-// OFFSET: 0x00552940
 ROLE_FLAGS_8 CGLookingForGroup::GetClassRoles(uint32_t classID) {
     return s_classRoles[classID - 1];
 }
 
-// VERIFY: 29999d79 manual
-// OFFSET: 0x00555920
 void CGLookingForGroup::RequestLFGStatus() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_DF_GET_JOIN_STATUS));
@@ -3927,8 +3638,6 @@ void CGLookingForGroup::RequestLFGStatus() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 4918a5f7 manual
-// OFFSET: 0x00555990
 void CGLookingForGroup::RequestLFGPlayerInfo() {
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_LFG_PLAYER_LOCK_INFO_REQUEST));
@@ -3936,16 +3645,12 @@ void CGLookingForGroup::RequestLFGPlayerInfo() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 40d9d329 auto
-// OFFSET: 0x00557240
 void CGLookingForGroup::EnterWorld() {
     CGLookingForGroup::m_lastProposalID = 0;
     CGLookingForGroup::RequestLFGStatus();
     CGLookingForGroup::RequestLFGPlayerInfo();
 }
 
-// VERIFY: 62f8faf7 manual
-// OFFSET: 0x00553830
 void DungeonEncounterCountMatchingRows(int32_t mapId, int32_t difficulty, uint32_t completedMask, uint32_t* total, uint32_t* completed) {
     *total = 0;
     *completed = 0;
@@ -3963,8 +3668,6 @@ void DungeonEncounterCountMatchingRows(int32_t mapId, int32_t difficulty, uint32
     }
 }
 
-// VERIFY: e291b497 auto
-// OFFSET: 0x005538B0
 int32_t PushDungeonEncounterInfo(lua_State* L, int32_t mapId, int32_t difficulty, int32_t index, uint32_t completedMask) {
     for (int32_t i = 0; i < g_dungeonEncounterDB.GetNumRecords(); i++) {
         DungeonEncounterRec* encounter = g_dungeonEncounterDB.GetRecordByIndex(i);
@@ -3997,15 +3700,11 @@ int32_t PushDungeonEncounterInfo(lua_State* L, int32_t mapId, int32_t difficulty
     return 3;
 }
 
-// VERIFY: f5aceb4b auto
-// OFFSET: 0x00553B50
 ROLE_FLAGS FilterRolesByClass(ROLE_FLAGS_8 roles) {
     ChrClassesRec* rec = g_chrClassesDB.GetRecord(ClientServices::GetCharacterClass());
     return static_cast<ROLE_FLAGS>(roles & s_classRoles[rec->m_ID - 1]);
 }
 
-// VERIFY: 49ccd8f7 manual
-// OFFSET: 0x00554610
 int32_t CGLookingForGroup::GetLFGRoleUpdate(lua_State* L) {
     lua_pushboolean(L, CGLookingForGroup::m_roleCheckState == ROLE_CHECK_IN_PROGRESS);
     lua_pushnumber(L, CGLookingForGroup::m_roleCheckSlots.m_count);
@@ -4013,8 +3712,6 @@ int32_t CGLookingForGroup::GetLFGRoleUpdate(lua_State* L) {
     return 3;
 }
 
-// VERIFY: 5c5209c5 auto
-// OFFSET: 0x00554690
 int32_t CGLookingForGroup::GetLFGRoleUpdateSlot(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetLFGRoleUpdateSlot(index)");
@@ -4032,8 +3729,6 @@ int32_t CGLookingForGroup::GetLFGRoleUpdateSlot(lua_State* L) {
     return 2;
 }
 
-// VERIFY: 49637f08 manual
-// OFFSET: 0x005572D0
 void CGLookingForGroup::JoinLFG() {
     if ((CGLookingForGroup::m_localInfo.m_joined && !CGLookingForGroup::m_localInfo.m_dirty) || !s_cvLfgSelectedRoles) {
         return;
@@ -4082,26 +3777,18 @@ void CGLookingForGroup::JoinLFG() {
     ClientServices::Send2(&msg);
 }
 
-// STATIC: 0x00AD87B0
 static const char* s_roleTokens[3] = { "TANK", "HEALER", "DAMAGER" };
 
-// STATIC: 0x00ACDD58
 static int32_t s_proposalResponseCount = 2;
 
-// STATIC: 0x00BEABB0
 static float s_proposalResponseTime;
 
-// STATIC: 0x00ACDD5C
 static int32_t s_bootVoteCount = 2;
 
-// STATIC: 0x00BEABB4
 static float s_bootVoteTime;
 
-// STATIC: 0x00BEAA0C
 static uint32_t s_lastQueueSlot;
 
-// VERIFY: f9311e78 manual
-// OFFSET: 0x00553AB0
 void CGLookingForGroup::LeaveLFG() {
     if (!CGLookingForGroup::m_localInfo.m_joined) {
         LFGInfo* info = (CGPartyInfo::m_members[0] || CGRaidInfo::m_numMembers) ? &CGLookingForGroup::m_partyInfo : &CGLookingForGroup::m_playerInfo;
@@ -4119,8 +3806,6 @@ void CGLookingForGroup::LeaveLFG() {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: 2d5334cf manual
-// OFFSET: 0x00553000
 int32_t CGLookingForGroup::GetLFGProposalMember(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetLFGProposalMember(index)");
@@ -4154,8 +3839,6 @@ int32_t CGLookingForGroup::GetLFGProposalMember(lua_State* L) {
     return 7;
 }
 
-// VERIFY: 71caab52 auto
-// OFFSET: 0x00554380
 int32_t CGLookingForGroup::GetLFGProposalEncounter(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetLFGProposalEncounter(index)");
@@ -4172,8 +3855,6 @@ int32_t CGLookingForGroup::GetLFGProposalEncounter(lua_State* L) {
     return PushDungeonEncounterInfo(L, 0, 0, 0, 0);
 }
 
-// VERIFY: 0ad38c35 manual
-// OFFSET: 0x00554450
 void CGLookingForGroup::ProposalResponse(bool accept) {
     if (!CGLookingForGroup::m_proposal.m_dungeonId) {
         return;
@@ -4213,8 +3894,6 @@ void CGLookingForGroup::ProposalResponse(bool accept) {
     FrameScript_SignalEvent(SCRIPT_EVENT_LFG_PROPOSAL_UPDATE, nullptr);
 }
 
-// VERIFY: cb5ab203 auto
-// OFFSET: 0x00554750
 int32_t CGLookingForGroup::GetLFGRoleUpdateMember(lua_State* L) {
     if (!lua_isnumber(L, 1)) {
         luaL_error(L, "Usage: GetLFGRoleUpdateMember(index)");
@@ -4256,8 +3935,6 @@ int32_t CGLookingForGroup::GetLFGRoleUpdateMember(lua_State* L) {
     return 8;
 }
 
-// VERIFY: 0386d671 manual
-// OFFSET: 0x00554960
 int32_t CGLookingForGroup::SetLFGBootVote(lua_State* L) {
     bool vote = StringToBOOL(L, 1, 0) != 0;
 
@@ -4287,8 +3964,6 @@ int32_t CGLookingForGroup::SetLFGBootVote(lua_State* L) {
     return 0;
 }
 
-// VERIFY: 142d94de manual
-// OFFSET: 0x00554A60
 int32_t CGLookingForGroup::GetLFGBootProposal(lua_State* L) {
     lua_pushboolean(L, CGLookingForGroup::m_bootProposal.m_inProgress);
 
@@ -4318,8 +3993,6 @@ int32_t CGLookingForGroup::GetLFGBootProposal(lua_State* L) {
     return 8;
 }
 
-// VERIFY: c482e6b9 auto
-// OFFSET: 0x00555F30
 bool CGLookingForGroup::SetHeaderCollapsed(uint32_t header, bool collapsed) {
     if (!s_cvLfdCollapsedHeaders) {
         return false;
@@ -4329,8 +4002,6 @@ bool CGLookingForGroup::SetHeaderCollapsed(uint32_t header, bool collapsed) {
     return wrapper.RawSetValue(header, collapsed != wrapper.GetDefaultValue());
 }
 
-// VERIFY: 4c9a2a42 auto
-// OFFSET: 0x00555F80
 bool CGLookingForGroup::SetDungeonEnabled(uint32_t dungeon, bool enabled) {
     if (!s_cvLfdSelectedDungeons) {
         return false;
@@ -4340,8 +4011,6 @@ bool CGLookingForGroup::SetDungeonEnabled(uint32_t dungeon, bool enabled) {
     return wrapper.RawSetValue(dungeon, enabled != wrapper.GetDefaultValue());
 }
 
-// VERIFY: 60bc3b0b manual
-// OFFSET: 0x00558ED0
 void CGLookingForGroup::JoinLFGSearch(int32_t lfgID) {
     if (CGLookingForGroup::m_searchJoinedID == lfgID) {
         return;
@@ -4359,8 +4028,6 @@ void CGLookingForGroup::JoinLFGSearch(int32_t lfgID) {
     ClientServices::Send2(&msg);
 }
 
-// VERIFY: b3b222bd manual
-// OFFSET: 0x005593A0
 void CGLookingForGroup::ClearLFGDungeon(uint32_t slot) {
     for (LFGDungeonEntry* entry = CGLookingForGroup::m_localInfo.m_dungeons.Head(); entry; entry = CGLookingForGroup::m_localInfo.m_dungeons.Next(entry)) {
         if (entry->m_slot == slot) {
@@ -4372,8 +4039,6 @@ void CGLookingForGroup::ClearLFGDungeon(uint32_t slot) {
     }
 }
 
-// VERIFY: 35836964 manual
-// OFFSET: 0x00559C40
 int32_t CGLookingForGroup::GetQueueStatusIndex() {
     LFGInfo* info = (CGPartyInfo::m_members[0] || CGRaidInfo::m_numMembers) ? &CGLookingForGroup::m_partyInfo : &CGLookingForGroup::m_playerInfo;
     int32_t index = 0;
@@ -4389,8 +4054,6 @@ int32_t CGLookingForGroup::GetQueueStatusIndex() {
     return -1;
 }
 
-// VERIFY: f4faa7f6 manual
-// OFFSET: 0x0055B120
 void CGLookingForGroup::ClearPartyInfo() {
     CGLookingForGroup::m_partyLockInfo.Clear();
 
@@ -4407,8 +4070,6 @@ void CGLookingForGroup::ClearPartyInfo() {
     }
 }
 
-// VERIFY: d3c6c263 manual
-// OFFSET: 0x00555A70
 static int QSortLFGParty(const void* a, const void* b) {
     LFGListParty* partyA = *static_cast<LFGListParty* const*>(a);
     LFGListParty* partyB = *static_cast<LFGListParty* const*>(b);
@@ -4481,8 +4142,6 @@ static int QSortLFGParty(const void* a, const void* b) {
     return 0;
 }
 
-// VERIFY: 484b867b manual
-// OFFSET: 0x00555CD0
 static int QSortLFGPlayer(const void* a, const void* b) {
     LFGListPlayer* playerA = *static_cast<LFGListPlayer* const*>(a);
     LFGListPlayer* playerB = *static_cast<LFGListPlayer* const*>(b);
@@ -4557,8 +4216,6 @@ static int QSortLFGPlayer(const void* a, const void* b) {
     return 0;
 }
 
-// VERIFY: 334efcd1 auto
-// OFFSET: 0x0055B700
 void CGLookingForGroup::ResortLFGLists() {
     LFGLIST* list = &CGLookingForGroup::m_prevSearchResults;
 
@@ -4575,8 +4232,6 @@ void CGLookingForGroup::ResortLFGLists() {
     FrameScript_SignalEvent(SCRIPT_EVENT_UPDATE_LFG_LIST, nullptr);
 }
 
-// VERIFY: 6e9c76a9 auto
-// OFFSET: 0x005534E0
 void LFGLIST::Reindex() {
     for (uint32_t i = 0; i < this->m_playerList.Count(); i++) {
         STORM_ASSERT(m_playerList[i]->indexPlayer >= 0);
@@ -4589,14 +4244,12 @@ void LFGLIST::Reindex() {
     }
 }
 
-// VERIFY: f92b1a5a manual
-// OFFSET: 0x00556F90
 void LFGLIST::RemovePlayer(LFGListPlayer* player) {
     int32_t index = player->indexPlayer;
 
     if (index >= 0) {
         uint32_t count = this->m_playerList.Count();
-        STORM_ASSERT(static_cast<uint32_t>(player->indexPlayer) < count); // 12213: "player->indexPlayer < count"
+        STORM_ASSERT(static_cast<uint32_t>(player->indexPlayer) < count);
         STORM_ASSERT(player == m_playerList[player->indexPlayer]);
 
         for (; static_cast<uint32_t>(index) < count - 1; index++) {
@@ -4613,8 +4266,6 @@ void LFGLIST::RemovePlayer(LFGListPlayer* player) {
     }
 }
 
-// VERIFY: bd6a3fa4 manual
-// OFFSET: 0x00557030
 void LFGLIST::RemoveParty(LFGListParty* party) {
     int32_t index = party->indexParty;
 
@@ -4623,7 +4274,7 @@ void LFGLIST::RemoveParty(LFGListParty* party) {
     }
 
     uint32_t count = this->m_partyList.Count();
-    STORM_ASSERT(static_cast<uint32_t>(party->indexParty) < count); // 12213: "party->indexParty < count"
+    STORM_ASSERT(static_cast<uint32_t>(party->indexParty) < count);
     STORM_ASSERT(party == m_partyList[party->indexParty]);
 
     for (; static_cast<uint32_t>(index) < count - 1; index++) {
@@ -4635,8 +4286,6 @@ void LFGLIST::RemoveParty(LFGListParty* party) {
     party->indexParty = -1;
 }
 
-// VERIFY: f402cb87 manual
-// OFFSET: 0x005589D0
 void LFGLIST::DeleteParty(LFGListParty* party) {
     for (int32_t i = party->playerList.Count() - 1; i >= 0; i--) {
         LFGListPlayer* player = party->playerList.m_data[i];
@@ -4648,8 +4297,6 @@ void LFGLIST::DeleteParty(LFGListParty* party) {
     delete party;
 }
 
-// VERIFY: b3ae5f7f manual
-// OFFSET: 0x00558AF0
 void LFGLIST::Clear() {
     LFGListPlayer* player = this->m_players.m_fulllist.Head();
 
@@ -4680,8 +4327,6 @@ void LFGLIST::Clear() {
     this->m_pendingNames = 0;
 }
 
-// VERIFY: e64be9d0 manual
-// OFFSET: 0x0055AA40
 LFGLIST::~LFGLIST() {
     for (int32_t i = this->m_partyList.Count() - 1; i >= 0; i--) {
         this->DeleteParty(this->m_partyList.m_data[i]);
@@ -4694,8 +4339,6 @@ LFGLIST::~LFGLIST() {
     }
 }
 
-// VERIFY: dc50019e manual
-// OFFSET: 0x0055B1A0
 bool LFGLIST::Copy(const LFGLIST& otherList) {
     STORM_ASSERT(&otherList != this);
 
@@ -4756,8 +4399,6 @@ bool LFGLIST::Copy(const LFGLIST& otherList) {
     return true;
 }
 
-// VERIFY: d16f7f09 manual
-// OFFSET: 0x00553490
 LFGListPlayer* LFGListParty::GetMember(uint32_t index) const {
     if (index + 1 >= this->playerList.Count()) {
         return nullptr;
@@ -4766,15 +4407,11 @@ LFGListPlayer* LFGListParty::GetMember(uint32_t index) const {
     return this->playerList.m_data[index + 1];
 }
 
-// VERIFY: 56468a50 manual
-// OFFSET: 0x005534C0
 uint32_t LFGListParty::GetNumMembers() const {
     uint32_t count = this->playerList.Count();
     return count <= 1 ? 0 : count - 1;
 }
 
-// VERIFY: b8ecd60a manual
-// OFFSET: 0x00556E60
 void LFGListParty::AddPlayer(LFGListPlayer* player) {
     if (player->indexParty >= 0) {
         return;
@@ -4797,8 +4434,6 @@ void LFGListParty::AddPlayer(LFGListPlayer* player) {
     }
 }
 
-// VERIFY: 493e9107 manual
-// OFFSET: 0x00556EF0
 void LFGListParty::RemovePlayer(LFGListPlayer* player) {
     int32_t index = player->indexParty;
 
@@ -4807,7 +4442,7 @@ void LFGListParty::RemovePlayer(LFGListPlayer* player) {
     }
 
     uint32_t count = this->playerList.Count();
-    STORM_ASSERT(static_cast<uint32_t>(player->indexParty) < count); // 12213: "player->indexParty < count"
+    STORM_ASSERT(static_cast<uint32_t>(player->indexParty) < count);
     STORM_ASSERT(player == playerList[player->indexParty]);
 
     for (; static_cast<uint32_t>(index) < count - 1; index++) {
@@ -4819,8 +4454,6 @@ void LFGListParty::RemovePlayer(LFGListPlayer* player) {
     player->indexParty = -1;
 }
 
-// VERIFY: 2ee43711 auto
-// OFFSET: 0x00558160
 LFGListParty::LFGListParty(const LFGListParty& source) : indexParty(-1) {
     SStrCopy(this->comment, source.comment, sizeof(this->comment));
     this->roles[0] = source.roles[0];
@@ -4830,8 +4463,6 @@ LFGListParty::LFGListParty(const LFGListParty& source) : indexParty(-1) {
     this->encounterMask = source.encounterMask;
 }
 
-// VERIFY: b695eb19 manual
-// OFFSET: 0x00558200
 LFGListPlayer::LFGListPlayer(const LFGListPlayer& source) : indexPlayer(source.indexPlayer), indexParty(source.indexParty), party(source.party), level(source.level), m_class(source.m_class), race(source.race), armor(source.armor), spellDamage(source.spellDamage), spellHeal(source.spellHeal), critMelee(source.critMelee), critRanged(source.critRanged), critSpell(source.critSpell), mp5(source.mp5), mp5Combat(source.mp5Combat), attackPower(source.attackPower), agility(source.agility), maxHealth(source.maxHealth), maxMana(source.maxMana), unk_0064(source.unk_0064), avgItemLevel(source.avgItemLevel), defenseSkill(source.defenseSkill), dodge(source.dodge), block(source.block), parry(source.parry), haste(source.haste), expertise(source.expertise), areaID(source.areaID), status(source.status), leader(source.leader), roles(source.roles), unk_0198(source.unk_0198), encounterMask(source.encounterMask) {
     this->talents[0] = source.talents[0];
     this->talents[1] = source.talents[1];
@@ -4839,8 +4470,6 @@ LFGListPlayer::LFGListPlayer(const LFGListPlayer& source) : indexPlayer(source.i
     memcpy(this->comment, source.comment, sizeof(this->comment));
 }
 
-// VERIFY: cb07f000 auto
-// OFFSET: 0x00553620
 void LFGHandler::ReadGroupInfo(CDataStore* msg, LFGListParty* party) {
     uint32_t flags = 0;
     msg->Get(flags);
@@ -4861,8 +4490,6 @@ void LFGHandler::ReadGroupInfo(CDataStore* msg, LFGListParty* party) {
     }
 }
 
-// VERIFY: 41fc65c5 manual
-// OFFSET: 0x00559050
 void LFGHandler::ReadPlayerInfo(CDataStore* msg, LFGLIST* list, LFGListPlayer* player) {
     uint32_t flags = 0;
     msg->Get(flags);

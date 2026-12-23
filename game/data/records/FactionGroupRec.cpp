@@ -8,14 +8,10 @@ FactionGroupRec::FactionGroupRec() {
 FactionGroupRec::~FactionGroupRec() {
 }
 
-// VERIFY: 813912b4 auto
-// OFFSET: 0x008AEEE0
 const char* FactionGroupRec::GetFilename() {
     return "DBFilesClient\\FactionGroup.dbc";
 }
 
-// VERIFY: 1ffeaf4b auto
-// OFFSET: 0x008AEEF0
 bool FactionGroupRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempinternalNameIndices[1];
     uint32_t tempname_langIndices[16];

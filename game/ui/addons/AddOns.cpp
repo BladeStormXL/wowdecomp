@@ -27,29 +27,20 @@
 static const uint32_t CODE_INTERFACE_VERSION = 30300;
 static const uint32_t MIN_ADDON_INTERFACE_VERSION = 20000;
 
-// STATIC: 0x00AD17B4
 static const char* s_addOnLoadableTokens[12] = { "LOADABLE", "MISSING", "DISABLED", "BANNED", "CORRUPT", "INSECURE", "DEMAND_LOADED", "INTERFACE_VERSION", "INCOMPATIBLE", "SECURE", "INSECURE", "BANNED" };
 
-// STATIC: 0x00AD17A8
 static TSList<ADDONSTATELIST> s_addOnStates;
 
-// STATIC: 0x00C2491C
 static TSHashTable<UIADDON, HASHKEY_STRI> s_addons;
 
-// STATIC: 0x00C24944
 static TSGrowableArray<const char*> s_addOnInfo;
 
-// STATIC: 0x00C24410
 static uint32_t s_dataInterfaceVersion;
 
-// STATIC: 0x00C24418
 static char s_addOnAccountName[1280];
 
-// STATIC: 0x00C24918
 static bool s_addOnsInitialized;
 
-// VERIFY: e4678852 auto
-// OFFSET: 0x005F4910
 static void ReadDataInterfaceVersion() {
     void* data;
 
@@ -99,14 +90,10 @@ static void ReadDataInterfaceVersion() {
     SFile::Unload(data);
 }
 
-// VERIFY: 99fcd940 auto
-// OFFSET: 0x005F4C10
 uint32_t GetCodeInterfaceVersion() {
     return CODE_INTERFACE_VERSION;
 }
 
-// VERIFY: 75e0f3ca auto
-// OFFSET: 0x005F4C20
 uint32_t GetDataInterfaceVersion() {
     if (!s_dataInterfaceVersion) {
         ReadDataInterfaceVersion();
@@ -115,8 +102,6 @@ uint32_t GetDataInterfaceVersion() {
     return s_dataInterfaceVersion;
 }
 
-// VERIFY: cf4c0a28 auto
-// OFFSET: 0x005F4C40
 char* AddOnUnloadableToken(UIADDON_LOADABLE_REASON reason, UIADDON_LOADABLE_REASON dependencyReason, char* buffer, uint32_t size) {
     if (reason) {
         SStrCopy(buffer, s_addOnLoadableTokens[reason], size);
@@ -127,14 +112,10 @@ char* AddOnUnloadableToken(UIADDON_LOADABLE_REASON reason, UIADDON_LOADABLE_REAS
     return buffer;
 }
 
-// VERIFY: 200fce53 auto
-// OFFSET: 0x005F4C90
 const char* AddOnSecurityToken(UIADDON_SECURITY security) {
     return s_addOnLoadableTokens[UIADDON_SECURE + security];
 }
 
-// VERIFY: 6c5d7816 auto
-// OFFSET: 0x005F4CE0
 static int32_t DeleteInterfaceAddOns(OS_FILE_DATA& data, void* param) {
     char path[260];
     SStrPrintf(path, sizeof(path), "%s%s\\%s.toc", "Interface\\AddOns\\", data.fileName, data.fileName);
@@ -152,8 +133,6 @@ static int32_t DeleteInterfaceAddOns(OS_FILE_DATA& data, void* param) {
     return 0;
 }
 
-// VERIFY: 012df8c8 auto
-// OFFSET: 0x005F4D90
 void DeleteInterfaceFiles() {
     bool deleted = false;
     const char* directories[] = { "Interface\\GlueXML", "Interface\\FrameXML" };
@@ -177,8 +156,6 @@ void DeleteInterfaceFiles() {
     }
 }
 
-// VERIFY: 0b8b0392 auto
-// OFFSET: 0x005F4A30
 static void ReadPublicKey(bool* hasKey, uint8_t* key, const char* path) {
     *hasKey = false;
     memset(key, 0, 256);
@@ -198,8 +175,6 @@ static void ReadPublicKey(bool* hasKey, uint8_t* key, const char* path) {
     SFile::Unload(data);
 }
 
-// VERIFY: 1d813ba4 auto
-// OFFSET: 0x005F4AA0
 static void WritePublicKey(bool hasKey, const uint8_t* key, const char* path) {
     HOSFILE file = OsCreateFile(path, OS_GENERIC_WRITE, 0, OS_CREATE_ALWAYS, OS_FILE_ATTRIBUTE_NORMAL, OS_FILE_TYPE_ANY);
 
@@ -213,8 +188,6 @@ static void WritePublicKey(bool hasKey, const uint8_t* key, const char* path) {
     OsCloseFile(file);
 }
 
-// VERIFY: 8423ee34 manual
-// OFFSET: 0x005F4B00
 static void ReadURL(const char* path, char** url) {
     void* data;
 
@@ -239,15 +212,12 @@ static void ReadURL(const char* path, char** url) {
     SFile::Unload(data);
 }
 
-// INLINED
 UIADDON::METADATA::~METADATA() {
     if (this->m_value) {
         SMemFree(this->m_value, __FILE__, __LINE__, 0);
     }
 }
 
-// VERIFY: e761f62e auto
-// OFFSET: 0x005F6FF0
 ADDONSTATELIST::~ADDONSTATELIST() {
     if (this->m_name) {
         SMemFree(this->m_name, __FILE__, __LINE__, 0);
@@ -256,8 +226,6 @@ ADDONSTATELIST::~ADDONSTATELIST() {
     this->m_states.Clear();
 }
 
-// VERIFY: e9986d57 auto
-// OFFSET: 0x005F4B80
 static void WriteURL(const char* path, const char* url) {
     if (!url || !*url) {
         OsDeleteFile(path);
@@ -278,16 +246,12 @@ static void WriteURL(const char* path, const char* url) {
     OsCloseFile(file);
 }
 
-// VERIFY: 56328f5e auto
-// OFFSET: 0x005F4EC0
 void UIADDON::LoadPublicKey() {
     char path[260];
     SStrPrintf(path, sizeof(path), "Interface\\AddOns\\%s\\%s.pub", this->m_key.m_str, this->m_key.m_str);
     ReadPublicKey(&this->m_hasPublicKey, this->m_publicKey, path);
 }
 
-// VERIFY: 8cfec81c auto
-// OFFSET: 0x005F4F10
 void UIADDON::SavePublicKey() {
     const char* name = this->m_key.m_str;
 
@@ -303,22 +267,16 @@ void UIADDON::SavePublicKey() {
     WritePublicKey(this->m_hasPublicKey, this->m_publicKey, path);
 }
 
-// VERIFY: 36413c7e auto
-// OFFSET: 0x005F4FB0
 void UIADDON::LoadURL() {
     char path[260];
     SStrPrintf(path, sizeof(path), "Interface\\AddOns\\%s\\%s.url", this->m_key.m_str, this->m_key.m_str);
     ReadURL(path, &this->m_url);
 }
 
-// VERIFY: be16ab36 auto
-// OFFSET: 0x005F4FF0
 uint32_t GetNumAddOns() {
     return s_addOnInfo.Count();
 }
 
-// VERIFY: cdb080a3 manual
-// OFFSET: 0x005F5000
 const char* GetAddOnByIndex(uint32_t index) {
     if (index < s_addOnInfo.Count()) {
         return s_addOnInfo[index];
@@ -327,8 +285,6 @@ const char* GetAddOnByIndex(uint32_t index) {
     return nullptr;
 }
 
-// VERIFY: af71fe0c manual
-// OFFSET: 0x005F5440
 void GetAddOnInfoRequest(CDataStore* msg) {
     if (!s_addons.m_fulllist.Head()) {
         return;
@@ -381,8 +337,6 @@ void GetAddOnInfoRequest(CDataStore* msg) {
     }
 }
 
-// VERIFY: f6241796 manual
-// OFFSET: 0x005F6C20
 UIADDON::UIADDON() {
     this->m_loading = false;
     this->m_loaded = 0;
@@ -401,8 +355,6 @@ UIADDON::UIADDON() {
     this->m_hasPublicKey = false;
 }
 
-// VERIFY: 7ce09d4d manual
-// OFFSET: 0x005F6CF0
 UIADDON::~UIADDON() {
     if (this->m_url) {
         SMemFree(this->m_url, __FILE__, __LINE__, 0);
@@ -447,8 +399,6 @@ UIADDON::~UIADDON() {
     this->m_metadata.Clear();
 }
 
-// VERIFY: c3d9c443 auto
-// OFFSET: 0x005F7410
 const char* GetAddOnName(const char* name) {
     UIADDON* addon = s_addons.Ptr(name);
 
@@ -459,8 +409,6 @@ const char* GetAddOnName(const char* name) {
     return nullptr;
 }
 
-// VERIFY: d2ea37a9 auto
-// OFFSET: 0x005F7430
 const char* GetAddOnTitle(const char* name) {
     UIADDON* addon = s_addons.Ptr(name);
 
@@ -475,8 +423,6 @@ const char* GetAddOnTitle(const char* name) {
     return nullptr;
 }
 
-// VERIFY: 3bd36ab0 auto
-// OFFSET: 0x005F7470
 const char* GetAddOnNotes(const char* name) {
     UIADDON* addon = s_addons.Ptr(name);
 
@@ -491,8 +437,6 @@ const char* GetAddOnNotes(const char* name) {
     return nullptr;
 }
 
-// VERIFY: 8330d5de auto
-// OFFSET: 0x005F74E0
 const char* GetAddOnMetadata(const char* name, const char* key) {
     UIADDON* addon = s_addons.Ptr(name);
 
@@ -507,8 +451,6 @@ const char* GetAddOnMetadata(const char* name, const char* key) {
     return nullptr;
 }
 
-// VERIFY: 17c36db3 manual
-// OFFSET: 0x005F7520
 TSGrowableArray<char*>* GetAddonDeps(const char* name) {
     UIADDON* addon = s_addons.Ptr(name);
 
@@ -519,8 +461,6 @@ TSGrowableArray<char*>* GetAddonDeps(const char* name) {
     return nullptr;
 }
 
-// VERIFY: dad9fd3c manual
-// OFFSET: 0x005F7570
 static int32_t ComputeAddOnEnableState(const char* name) {
     UIADDON* addon = s_addons.Ptr(name);
 
@@ -554,8 +494,6 @@ static int32_t ComputeAddOnEnableState(const char* name) {
     return enabled < total ? ADDON_ENABLE_STATE_SOME : ADDON_ENABLE_STATE_ALL;
 }
 
-// VERIFY: 8a5c7a5a auto
-// OFFSET: 0x005F7610
 bool IsAddOnLoadOnDemand(const char* name) {
     UIADDON* addon = s_addons.Ptr(name);
 
@@ -566,8 +504,6 @@ bool IsAddOnLoadOnDemand(const char* name) {
     return false;
 }
 
-// VERIFY: 5af7c1e1 auto
-// OFFSET: 0x005F7630
 bool IsAddOnLoading(const char* name) {
     UIADDON* addon = s_addons.Ptr(name);
 
@@ -578,8 +514,6 @@ bool IsAddOnLoading(const char* name) {
     return false;
 }
 
-// VERIFY: 159044be auto
-// OFFSET: 0x005F7650
 bool IsAddOnLoaded(const char* name) {
     UIADDON* addon = s_addons.Ptr(name);
 
@@ -590,8 +524,6 @@ bool IsAddOnLoaded(const char* name) {
     return false;
 }
 
-// VERIFY: 348010f6 manual
-// OFFSET: 0x005F7840
 void ClearAddOnEnableState(const char* character) {
     ADDONSTATELIST* list = s_addOnStates.Head();
 
@@ -610,8 +542,6 @@ void ClearAddOnEnableState(const char* character) {
     }
 }
 
-// VERIFY: 6dbd0218 manual
-// OFFSET: 0x005F78B0
 void ShutdownAddOns() {
     if (!s_addOnsInitialized) {
         return;
@@ -623,8 +553,6 @@ void ShutdownAddOns() {
     s_addOnsInitialized = false;
 }
 
-// VERIFY: 6a73058e auto
-// OFFSET: 0x005F7910
 static int32_t QSortAddOns(const void* a, const void* b) {
     const char* name1 = *static_cast<const char* const*>(a);
     const char* name2 = *static_cast<const char* const*>(b);
@@ -656,8 +584,6 @@ static int32_t QSortAddOns(const void* a, const void* b) {
     return SStrCmpI(title1, title2, STORM_MAX_STR);
 }
 
-// VERIFY: 63f3a852 manual
-// OFFSET: 0x005F79A0
 void SetAddOnInfoRequest(CDataStore* msg) {
     for (UIADDON* addon = s_addons.m_fulllist.Head(); addon; addon = s_addons.m_fulllist.Next(addon)) {
         if (!addon->m_secure) {
@@ -773,8 +699,6 @@ void SetAddOnInfoRequest(CDataStore* msg) {
     qsort(s_addOnInfo.m_data, s_addOnInfo.Count(), sizeof(const char*), QSortAddOns);
 }
 
-// VERIFY: 6c736269 manual
-// OFFSET: 0x005F7D70
 int32_t GetAddOnEnableState(const char* name, const char* character, bool compute) {
     UIADDON* addon = s_addons.Ptr(name);
 
@@ -835,8 +759,6 @@ int32_t GetAddOnEnableState(const char* name, const char* character, bool comput
     return enabled < total ? ADDON_ENABLE_STATE_SOME : ADDON_ENABLE_STATE_ALL;
 }
 
-// VERIFY: 34f50be6 manual
-// OFFSET: 0x005F7E90
 bool IsAddOnLoadable(const char* name, bool demandLoad, UIADDON_LOADABLE_REASON& reason, UIADDON_LOADABLE_REASON& dependencyReason, const char* character) {
     UIADDON* addon = s_addons.Ptr(name);
 
@@ -903,8 +825,6 @@ bool IsAddOnLoadable(const char* name, bool demandLoad, UIADDON_LOADABLE_REASON&
     return true;
 }
 
-// VERIFY: a5cade8d auto
-// OFFSET: 0x005F7FF0
 uint32_t LoadAddOnFileCount() {
     uint32_t count = 0;
 
@@ -932,8 +852,6 @@ uint32_t LoadAddOnFileCount() {
     return count;
 }
 
-// VERIFY: d96c4f04 manual
-// OFFSET: 0x005F8530
 void UIADDON::SetMetadata(const char* key, const char* value) {
     UIADDON::METADATA* metadata = this->m_metadata.Ptr(key);
 
@@ -948,8 +866,6 @@ void UIADDON::SetMetadata(const char* key, const char* value) {
     metadata->m_value = SStrDupA(value, __FILE__, __LINE__);
 }
 
-// VERIFY: 84480365 manual
-// OFFSET: 0x005F85D0
 static void LoadAddOnMetadata(UIADDON* addon, const char* line) {
     const char* end = line;
     const char* locale = nullptr;
@@ -1001,8 +917,6 @@ static void LoadAddOnMetadata(UIADDON* addon, const char* line) {
     addon->SetMetadata(key, end);
 }
 
-// VERIFY: 1e6f21da manual
-// OFFSET: 0x005F80B0
 bool LoadAddOn(const char* name, bool demandLoad, CStatus* status) {
     UIADDON* addon = s_addons.Ptr(name);
 
@@ -1111,8 +1025,6 @@ bool LoadAddOn(const char* name, bool demandLoad, CStatus* status) {
     return true;
 }
 
-// VERIFY: 96a89a20 auto
-// OFFSET: 0x005F84A0
 void LoadAddOns(CStatus* status) {
     for (UIADDON* addon = s_addons.m_fulllist.Head(); addon; addon = s_addons.m_fulllist.Next(addon)) {
         for (uint32_t i = 0; i < addon->m_loadManagers.Count(); i++) {
@@ -1128,8 +1040,6 @@ void LoadAddOns(CStatus* status) {
     }
 }
 
-// VERIFY: b8ed8d06 manual
-// OFFSET: 0x005F86A0
 static void LoadAddOnInfo(const char* name) {
     if (s_addons.Ptr(name)) {
         return;
@@ -1370,8 +1280,6 @@ static void LoadAddOnInfo(const char* name) {
     }
 }
 
-// VERIFY: 786cc374 manual
-// OFFSET: 0x005F8E80
 static int32_t EnumAddOnsArchive(const char* fileName, void* param) {
     const char* extension = SStrChrR(const_cast<char*>(fileName), '.');
 
@@ -1394,8 +1302,6 @@ static int32_t EnumAddOnsArchive(const char* fileName, void* param) {
     return 1;
 }
 
-// VERIFY: 32ba47b7 auto
-// OFFSET: 0x005F8F30
 static int32_t EnumAddOnsDisk(OS_FILE_DATA& data, void* param) {
     if ((data.flags & OS_FILE_ATTRIBUTE_DIRECTORY) && data.fileName[0] != '.') {
         LoadAddOnInfo(data.fileName);
@@ -1404,8 +1310,6 @@ static int32_t EnumAddOnsDisk(OS_FILE_DATA& data, void* param) {
     return 0;
 }
 
-// VERIFY: 605b03d2 manual
-// OFFSET: 0x005F8F50
 void InitializeAddOns() {
     ListInterfaceArchive("Interface\\AddOns\\", EnumAddOnsArchive, nullptr);
     OsFileList("Interface\\AddOns\\", "*", EnumAddOnsDisk, nullptr, 0);
@@ -1421,8 +1325,6 @@ void InitializeAddOns() {
     }
 }
 
-// VERIFY: 0f76c1b3 auto
-// OFFSET: 0x005F9080
 void InitializeAddOns(const char* accountName) {
     ShutdownAddOns();
     SStrCopy(s_addOnAccountName, accountName, sizeof(s_addOnAccountName));
@@ -1430,8 +1332,6 @@ void InitializeAddOns(const char* accountName) {
     s_addOnsInitialized = true;
 }
 
-// VERIFY: ee1f2414 manual
-// OFFSET: 0x005F90B0
 void SetAddOnEnableState(const char* name, const char* character, int32_t state) {
     bool enabled = state != 0;
 
@@ -1459,8 +1359,6 @@ void SetAddOnEnableState(const char* name, const char* character, int32_t state)
     }
 }
 
-// VERIFY: c1cbd847 manual
-// OFFSET: 0x005F91E0
 void LoadAddOnEnableState(const char* character) {
     if (!character) {
         for (ADDONSTATELIST* list = s_addOnStates.Head(); !TSList<ADDONSTATELIST, TSGetLink<ADDONSTATELIST> >::IsEnd(list); list = s_addOnStates.RawNext(list)) {
@@ -1547,8 +1445,6 @@ void LoadAddOnEnableState(const char* character) {
     SFile::Unload(data);
 }
 
-// VERIFY: 3bde2f06 manual
-// OFFSET: 0x005F5620
 void UnloadAddOns() {
     BOOL changed = 0;
     char path[260];
@@ -1699,8 +1595,6 @@ void UnloadAddOns() {
     }
 }
 
-// VERIFY: 1697dec4 auto
-// OFFSET: 0x005F7670
 UIADDON_SECURITY GetAddOnSecurity(const char* name) {
     UIADDON* addon = s_addons.Ptr(name);
 
@@ -1711,8 +1605,6 @@ UIADDON_SECURITY GetAddOnSecurity(const char* name) {
     return UIADDON_SECURITY_INSECURE;
 }
 
-// VERIFY: 6b68ae99 manual
-// OFFSET: 0x005F76A0
 void SaveAddOnEnableState() {
     int32_t created = 0;
 
@@ -1756,14 +1648,10 @@ void SaveAddOnEnableState() {
     }
 }
 
-// VERIFY: 631a1581 manual
-// OFFSET: 0x005F4CA0
 bool IsAddonVersionCheckEnabled() {
     return g_checkAddonVersionVar->m_intValue != 0;
 }
 
-// VERIFY: e8b33bcf auto
-// OFFSET: 0x005F4CB0
 void SetAddonVersionCheck(BOOL enable) {
     if (enable) {
         g_checkAddonVersionVar->Set("1", true, false, false, true);
@@ -1772,8 +1660,6 @@ void SetAddonVersionCheck(BOOL enable) {
     }
 }
 
-// VERIFY: caf3378a manual
-// OFFSET: 0x005F74B0
 const char* GetAddOnURL(const char* name) {
     UIADDON* addon = s_addons.Ptr(name);
 
@@ -1790,8 +1676,6 @@ const char* GetAddOnURL(const char* name) {
     return url;
 }
 
-// VERIFY: 0ce75a0e auto
-// OFFSET: 0x005F7540
 bool IsAddOnUpdateAvailable(const char* name) {
     UIADDON* addon = s_addons.Ptr(name);
     return addon ? addon->m_outOfDate : false;

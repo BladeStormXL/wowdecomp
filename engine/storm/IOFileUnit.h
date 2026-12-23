@@ -8,25 +8,25 @@ namespace Storm {
 
 class IORefcount {
     public:
-    /* 0004 */ IORefcount* m_refcount;
-    /* 0008 */ int32_t m_count;
+    IORefcount* m_refcount;
+    int32_t m_count;
 
     virtual ~IORefcount();
     void Release();
 };
 
 struct IOFileParam {
-    /* 0000 */ const char* m_name;
-    /* 0004 */ uint32_t m_access;
-    /* 0008 */ uint32_t m_share;
-    /* 000C */ uint32_t m_creation;
-    /* 0010 */ uint32_t m_flags;
+    const char* m_name;
+    uint32_t m_access;
+    uint32_t m_share;
+    uint32_t m_creation;
+    uint32_t m_flags;
 };
 
 class IOUnit {
     public:
-    /* 0004 */ IORefcount* m_refcount;
-    /* 0008 */ int32_t m_count;
+    IORefcount* m_refcount;
+    int32_t m_count;
 
     IOUnit();
     virtual ~IOUnit();
@@ -44,8 +44,8 @@ class IOWin32FileUnit : public IOUnit {
     public:
     static IOWin32FileUnit* Open(const IOFileParam* param);
 
-    /* 000C */ void* m_handle;
-    /* 0010 */ int64_t m_position;
+    void* m_handle;
+    int64_t m_position;
 
     IOWin32FileUnit(void* handle);
     virtual ~IOWin32FileUnit();
@@ -63,11 +63,11 @@ class IOUnbufferedFileUnit : public IOUnit {
     public:
     static IOUnbufferedFileUnit* Open(const IOFileParam* param);
 
-    /* 000C */ IOUnit* m_unit;
-    /* 0010 */ int64_t m_size;
-    /* 0018 */ void* m_buffer;
-    /* 001C */ uint32_t m_alignMask;
-    /* 0020 */ char m_path[260];
+    IOUnit* m_unit;
+    int64_t m_size;
+    void* m_buffer;
+    uint32_t m_alignMask;
+    char m_path[260];
 
     IOUnbufferedFileUnit(void* handle, const IOFileParam* param);
     virtual ~IOUnbufferedFileUnit();

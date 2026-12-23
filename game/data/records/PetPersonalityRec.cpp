@@ -8,14 +8,10 @@ PetPersonalityRec::PetPersonalityRec() {
 PetPersonalityRec::~PetPersonalityRec() {
 }
 
-// VERIFY: 0afd57bb auto
-// OFFSET: 0x008B4E10
 const char* PetPersonalityRec::GetFilename() {
     return "DBFilesClient\\PetPersonality.dbc";
 }
 
-// VERIFY: 456f0730 auto
-// OFFSET: 0x008B4E20
 bool PetPersonalityRec::Read(SFileImpl* file, const char* stringBuffer) {
     uint32_t tempname_langIndices[16];
     uint32_t tempname_flag;

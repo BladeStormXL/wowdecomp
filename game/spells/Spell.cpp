@@ -4,8 +4,6 @@
 #include "game/spells/SpellEnums.h"
 #include "engine/math/cmath.h"
 
-// VERIFY: cbd89f17 auto
-// OFFSET: 0x0076BD50
 bool Spell_IsAuraEffect(int32_t effect) {
     switch (effect) {
         case SPELL_EFFECT_APPLY_AURA:
@@ -23,8 +21,6 @@ bool Spell_IsAuraEffect(int32_t effect) {
     }
 }
 
-// VERIFY: 64431913 auto
-// OFFSET: 0x0076BE10
 bool Spell_IsUnitAuraEffect(int32_t effect) {
     switch (effect) {
         case SPELL_EFFECT_APPLY_AURA:
@@ -41,8 +37,6 @@ bool Spell_IsUnitAuraEffect(int32_t effect) {
     }
 }
 
-// VERIFY: 0c750047 auto
-// OFFSET: 0x0076BED0
 bool Spell_IsAreaAuraEffect(int32_t effect) {
     switch (effect) {
         case SPELL_EFFECT_PERSISTENT_AREA_AURA:
@@ -59,8 +53,6 @@ bool Spell_IsAreaAuraEffect(int32_t effect) {
     }
 }
 
-// VERIFY: 7a1110db auto
-// OFFSET: 0x0076BF80
 float SpellUtils_ComputeMissileTrajectoryTravelTime(float pitch, float speed, const C3Vector* delta, float gravity) {
     bool hasGravity = fabs(gravity) > 0.0001f;
     float horizontal = cos(pitch) * speed;
@@ -96,8 +88,6 @@ float SpellUtils_ComputeMissileTrajectoryTravelTime(float pitch, float speed, co
     return second;
 }
 
-// VERIFY: 7fc1a99f auto
-// OFFSET: 0x0076C070
 int32_t SpellUtils_ComputeMissileTrajectory(float pitch, const C3Vector* delta, float gravity, float* speed, float* time, C3Vector* velocity) {
     float c = cos(pitch);
     float s = sin(pitch);

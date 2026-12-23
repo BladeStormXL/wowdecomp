@@ -44,9 +44,9 @@ enum VALIDATE_NAME_RESULT : int32_t {
 };
 
 struct LoadedWardenModule {
-    /* 0000 */ void* m_imageBase;
-    /* 0004 */ uint32_t m_imageSize;
-    /* 0008 */ uint32_t m_dllsLoaded;
+    void* m_imageBase;
+    uint32_t m_imageSize;
+    uint32_t m_dllsLoaded;
 };
 
 #endif

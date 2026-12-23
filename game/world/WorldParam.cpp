@@ -17,8 +17,6 @@
 #include "engine/console/IConsole.h"
 #include "game/app/console/ConsoleDevice.h"
 
-// VERIFY: ee297f04 auto
-// OFFSET: 0x0078DD40
 void CWorldParam::SetDefaultParticleDensity() {
     switch (g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel]) {
         case GxShPS_none:
@@ -44,8 +42,6 @@ void CWorldParam::SetDefaultParticleDensity() {
     }
 }
 
-// VERIFY: 253389de auto
-// OFFSET: 0x0078DDF0
 void CWorldParam::SetDefaultProjectedTextures() {
     switch (g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel]) {
         case GxShPS_none:
@@ -62,14 +58,10 @@ void CWorldParam::SetDefaultProjectedTextures() {
     }
 }
 
-// VERIFY: 92ae7057 auto
-// OFFSET: 0x0078E950
 void CWorldParam::Destroy() {
     RemoveConsoleDeviceDefaultCallback(CWorldParam::SetDefaults);
 }
 
-// VERIFY: 00239e3e auto
-// OFFSET: 0x0078E1A0
 void CWorldParam::SetDefaults(OPTION_PAGE page) {
     DefaultSettings* defaults = ConsoleDeviceGetDefaultSettings();
 
@@ -150,101 +142,68 @@ void CWorldParam::SetDefaults(OPTION_PAGE page) {
     CWorldParam::SetDefaultProjectedTextures();
 }
 
-// STATIC: 0x00D1C414
 static uint32_t s_mapObjLightLOD;
 
-// STATIC: 0x00CD856C
 CVar* CWorldParam::cvar_maxLights;
 
-// STATIC: 0x00CD8570
 CVar* CWorldParam::cvar_lod;
 
-// STATIC: 0x00CD8574
 CVar* CWorldParam::cvar_mapShadows;
 
-// STATIC: 0x00CD8578
 CVar* CWorldParam::cvar_shadowLevel;
 
-// STATIC: 0x00CD857C
 CVar* CWorldParam::cvar_texLodBias;
 
-// STATIC: 0x00CD8580
 CVar* CWorldParam::cvar_farClip;
 
-// STATIC: 0x00CD8584
 CVar* CWorldParam::cvar_nearClip;
 
-// STATIC: 0x00CD858C
 CVar* CWorldParam::cvar_specular;
 
-// STATIC: 0x00CD8590
 CVar* CWorldParam::cvar_mapObjLightLOD;
 
-// STATIC: 0x00CD8594
 CVar* CWorldParam::cvar_particleDensity;
 
-// STATIC: 0x00CD8598
 CVar* CWorldParam::cvar_waterLOD;
 
-// STATIC: 0x00CD859C
 CVar* CWorldParam::cvar_baseMip;
 
-// STATIC: 0x00CD85A0
 CVar* CWorldParam::cvar_horizonFarClip;
 
-// STATIC: 0x00CD85A4
 CVar* CWorldParam::cvar_horizonNearClip;
 
-// STATIC: 0x00CD85A8
 CVar* CWorldParam::cvar_showFootprints;
 
-// STATIC: 0x00CD85AC
 CVar* CWorldParam::cvar_bspCache;
 
-// STATIC: 0x00CD85B0
 CVar* CWorldParam::cvar_footstepBias;
 
-// STATIC: 0x00CD85B4
 CVar* CWorldParam::cvar_occlusion;
 
-// STATIC: 0x00CD85B8
 CVar* CWorldParam::cvar_worldPoolUsage;
 
-// STATIC: 0x00CD85BC
 CVar* CWorldParam::cvar_groundEffectDensity;
 
-// STATIC: 0x00CD85C0
 CVar* CWorldParam::cvar_groundEffectDist;
 
-// STATIC: 0x00CD85C4
 CVar* CWorldParam::cvar_terrainAlphaBitDepth;
 
-// STATIC: 0x00CD85C8
 CVar* CWorldParam::cvar_farClipOverride;
 
-// STATIC: 0x00CD85CC
 CVar* CWorldParam::cvar_objectFade;
 
-// STATIC: 0x00CD85D0
 CVar* CWorldParam::cvar_objectFadeZFill;
 
-// STATIC: 0x00CD85D4
 CVar* CWorldParam::cvar_environmentDetail;
 
-// STATIC: 0x00CD85D8
 CVar* CWorldParam::cvar_hwPCF;
 
-// STATIC: 0x00CD85DC
 CVar* CWorldParam::cvar_extShadowQuality;
 
-// STATIC: 0x00CD85E0
 CVar* CWorldParam::cvar_projectedTextures;
 
-// STATIC: 0x00CD85E4
 CVar* CWorldParam::cvar_gxTextureCacheSize;
 
-// VERIFY: 54f5415a manual
-// OFFSET: 0x004023C0
 bool CWorldParam::TextureFilteringCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     int32_t mode = SStrToInt(value);
 
@@ -259,8 +218,6 @@ bool CWorldParam::TextureFilteringCallback(CVar* var, const char* oldValue, cons
     return false;
 }
 
-// VERIFY: 14adfded auto
-// OFFSET: 0x0078D610
 bool CWorldParam::LodCallback(CVar* var, const char* oldValue, const char* newValue, void* arg) {
     if (SStrToInt(newValue)) {
         ConsoleWrite("Terrain LOD enabled.", DEFAULT_COLOR);
@@ -273,8 +230,6 @@ bool CWorldParam::LodCallback(CVar* var, const char* oldValue, const char* newVa
     return true;
 }
 
-// VERIFY: fb93d195 auto
-// OFFSET: 0x0078D660
 bool CWorldParam::MapShadowsCallback(CVar* var, const char* oldValue, const char* newValue, void* arg) {
     if (SStrToInt(newValue)) {
         ConsoleWrite("Terrain shadows enabled.", DEFAULT_COLOR);
@@ -287,8 +242,6 @@ bool CWorldParam::MapShadowsCallback(CVar* var, const char* oldValue, const char
     return true;
 }
 
-// VERIFY: 4ef1e46f auto
-// OFFSET: 0x0078D6B0
 bool CWorldParam::MaxLightsCallback(CVar* var, const char* oldValue, const char* newValue, void* arg) {
     uint32_t lights = SStrToInt(newValue);
 
@@ -303,8 +256,6 @@ bool CWorldParam::MaxLightsCallback(CVar* var, const char* oldValue, const char*
     return true;
 }
 
-// VERIFY: bbb3c156 auto
-// OFFSET: 0x0078D6F0
 bool CWorldParam::ShadowLevelCallback(CVar* var, const char* oldValue, const char* newValue, void* arg) {
     if (SStrToInt(newValue) > 1) {
         ConsoleWrite("Shadow mip level must be in range 0 - 1.", DEFAULT_COLOR);
@@ -317,8 +268,6 @@ bool CWorldParam::ShadowLevelCallback(CVar* var, const char* oldValue, const cha
     return true;
 }
 
-// VERIFY: 964fa6bd auto
-// OFFSET: 0x0078D730
 bool CWorldParam::TexLodBiasCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     float bias = SStrToFloat(value);
 
@@ -333,24 +282,18 @@ bool CWorldParam::TexLodBiasCallback(CVar* var, const char* oldValue, const char
     return true;
 }
 
-// VERIFY: b4a11982 auto
-// OFFSET: 0x0078D780
 bool CWorldParam::FarClipCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     World::SetFarClip(SStrToFloat(value));
 
     return true;
 }
 
-// VERIFY: b99f7609 auto
-// OFFSET: 0x0078D7A0
 bool CWorldParam::NearClipCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     World::SetNearClip(SStrToFloat(value));
 
     return true;
 }
 
-// VERIFY: 452fa715 auto
-// OFFSET: 0x0078D7C0
 bool CWorldParam::HorizonFarClipScaleCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     float scale = SStrToFloat(value);
 
@@ -365,8 +308,6 @@ bool CWorldParam::HorizonFarClipScaleCallback(CVar* var, const char* oldValue, c
     return true;
 }
 
-// VERIFY: bd34982b auto
-// OFFSET: 0x0078D810
 bool CWorldParam::HorizonNearClipScaleCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     float scale = SStrToFloat(value);
 
@@ -381,8 +322,6 @@ bool CWorldParam::HorizonNearClipScaleCallback(CVar* var, const char* oldValue, 
     return true;
 }
 
-// VERIFY: 7db07d04 auto
-// OFFSET: 0x0078D860
 bool CWorldParam::ParticleDensityCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     float density = SStrToFloat(value);
 
@@ -397,8 +336,6 @@ bool CWorldParam::ParticleDensityCallback(CVar* var, const char* oldValue, const
     return true;
 }
 
-// VERIFY: aafd8987 auto
-// OFFSET: 0x0078D8B0
 bool CWorldParam::WaterLodCallback(CVar* var, const char* oldValue, const char* newValue, void* arg) {
     World::s_waterLOD = 0;
 
@@ -411,8 +348,6 @@ bool CWorldParam::WaterLodCallback(CVar* var, const char* oldValue, const char* 
     return true;
 }
 
-// VERIFY: 6626e5c9 auto
-// OFFSET: 0x0078D8F0
 bool CWorldParam::ShowFootprintsCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (SStrToInt(value)) {
         ConsoleWrite("Showing foot prints.", DEFAULT_COLOR);
@@ -425,8 +360,6 @@ bool CWorldParam::ShowFootprintsCallback(CVar* var, const char* oldValue, const 
     return true;
 }
 
-// VERIFY: 127cd82e manual
-// OFFSET: 0x0078D940
 bool CWorldParam::FootstepBiasCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     float bias;
     sscanf(value, "%f", &bias);
@@ -444,8 +377,6 @@ bool CWorldParam::FootstepBiasCallback(CVar* var, const char* oldValue, const ch
     return true;
 }
 
-// VERIFY: a8041b4a manual
-// OFFSET: 0x0078D9D0
 bool CWorldParam::HardwareOcclusionCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (SStrToInt(value)) {
         ConsoleWrite("Using hardware occlusion test.", DEFAULT_COLOR);
@@ -456,8 +387,6 @@ bool CWorldParam::HardwareOcclusionCallback(CVar* var, const char* oldValue, con
     return true;
 }
 
-// VERIFY: 8f56c0f0 auto
-// OFFSET: 0x0078DA10
 bool CWorldParam::WorldPoolUsageCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (SStrCmpI(value, "Dynamic", STORM_MAX_STR)) {
         ConsoleWrite("WorldPoolUsage must be Stream, Dynamic or Static.", DEFAULT_COLOR);
@@ -470,8 +399,6 @@ bool CWorldParam::WorldPoolUsageCallback(CVar* var, const char* oldValue, const 
     return true;
 }
 
-// VERIFY: b80c920b auto
-// OFFSET: 0x0078DA50
 bool CWorldParam::TerrainAlphaBitDepthCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t depth = SStrToInt(value);
 
@@ -488,8 +415,6 @@ bool CWorldParam::TerrainAlphaBitDepthCallback(CVar* var, const char* oldValue, 
     return false;
 }
 
-// VERIFY: 38a0f503 auto
-// OFFSET: 0x0078DAB0
 bool CWorldParam::GroundEffectDensityCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     int32_t density = SStrToInt(value);
 
@@ -506,8 +431,6 @@ bool CWorldParam::GroundEffectDensityCallback(CVar* var, const char* oldValue, c
     return true;
 }
 
-// VERIFY: 7685b115 auto
-// OFFSET: 0x0078DB10
 bool CWorldParam::GroundEffectDistCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     float dist = SStrToFloat(value);
 
@@ -524,8 +447,6 @@ bool CWorldParam::GroundEffectDistCallback(CVar* var, const char* oldValue, cons
     return true;
 }
 
-// VERIFY: 4551a2de auto
-// OFFSET: 0x0078DB90
 bool CWorldParam::ObjectFadeCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (SStrToInt(value)) {
         ConsoleWrite("Object distance fade enabled.", DEFAULT_COLOR);
@@ -538,8 +459,6 @@ bool CWorldParam::ObjectFadeCallback(CVar* var, const char* oldValue, const char
     return true;
 }
 
-// VERIFY: 2278f1b3 auto
-// OFFSET: 0x0078DBE0
 bool CWorldParam::ObjectFadeZFillCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (SStrToInt(value)) {
         ConsoleWrite("Object distance fade ZFill pass enabled.", DEFAULT_COLOR);
@@ -552,8 +471,6 @@ bool CWorldParam::ObjectFadeZFillCallback(CVar* var, const char* oldValue, const
     return true;
 }
 
-// VERIFY: 1c43c03c manual
-// OFFSET: 0x0078DC30
 bool CWorldParam::FarClipOverrideCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (SStrToInt(value) > 1) {
         ConsoleWrite("farClipOverride must be 0 or 1.", DEFAULT_COLOR);
@@ -564,8 +481,6 @@ bool CWorldParam::FarClipOverrideCallback(CVar* var, const char* oldValue, const
     return true;
 }
 
-// VERIFY: 82f0dd4a auto
-// OFFSET: 0x0078DC60
 bool CWorldParam::EnvironmentDetailCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     float detail = SStrToFloat(value);
 
@@ -580,8 +495,6 @@ bool CWorldParam::EnvironmentDetailCallback(CVar* var, const char* oldValue, con
     return true;
 }
 
-// VERIFY: 782f4c26 manual
-// OFFSET: 0x0078DCB0
 bool CWorldParam::ExtShadowQualityCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t mode = SStrToInt(value);
     ConsoleWrite(CShadowCache::GetShadowModeDesc(mode), DEFAULT_COLOR);
@@ -595,8 +508,6 @@ bool CWorldParam::ExtShadowQualityCallback(CVar* var, const char* oldValue, cons
     return true;
 }
 
-// VERIFY: 8b8fa7e3 auto
-// OFFSET: 0x0078DCF0
 bool CWorldParam::ProjectedTexturesCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (SStrToInt(value)) {
         ConsoleWrite("Projected textures enabled.", DEFAULT_COLOR);
@@ -609,8 +520,6 @@ bool CWorldParam::ProjectedTexturesCallback(CVar* var, const char* oldValue, con
     return true;
 }
 
-// VERIFY: c1590fd6 manual
-// OFFSET: 0x0078DE60
 bool CWorldParam::SpecularCallback(CVar* var, const char* oldValue, const char* newValue, void* arg) {
     if (!SStrToInt(newValue)) {
         ConsoleWrite("Specular disabled on restart.", DEFAULT_COLOR);
@@ -631,8 +540,6 @@ bool CWorldParam::SpecularCallback(CVar* var, const char* oldValue, const char* 
     return true;
 }
 
-// VERIFY: 677c9e7a manual
-// OFFSET: 0x0078DED0
 bool CWorldParam::MapObjLightLODCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t lod = SStrToInt(value);
 
@@ -647,8 +554,6 @@ bool CWorldParam::MapObjLightLODCallback(CVar* var, const char* oldValue, const 
     return true;
 }
 
-// VERIFY: b09da230 auto
-// OFFSET: 0x0078DF00
 bool CWorldParam::BaseMipCallback(CVar* var, const char* oldValue, const char* newValue, void* arg) {
     uint32_t level = SStrToInt(newValue);
 
@@ -674,8 +579,6 @@ bool CWorldParam::BaseMipCallback(CVar* var, const char* oldValue, const char* n
     return false;
 }
 
-// VERIFY: b0d9b0b5 manual
-// OFFSET: 0x0078DF90
 bool CWorldParam::BspCacheCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     if (SStrToInt(value)) {
         if (g_BspDigestCache) {
@@ -703,8 +606,6 @@ bool CWorldParam::BspCacheCallback(CVar* var, const char* oldValue, const char* 
     return true;
 }
 
-// VERIFY: 6a5bcdbc manual
-// OFFSET: 0x0078E070
 bool CWorldParam::HWPCFCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t enable = SStrToInt(value);
     uint32_t previous = CWorld::enables2;
@@ -732,8 +633,6 @@ bool CWorldParam::HWPCFCallback(CVar* var, const char* oldValue, const char* val
     return true;
 }
 
-// VERIFY: 685d5b59 auto
-// OFFSET: 0x0078E110
 bool CWorldParam::GxTextureCacheSizeCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     uint32_t size = SStrToInt(value);
 
@@ -753,8 +652,6 @@ bool CWorldParam::GxTextureCacheSizeCallback(CVar* var, const char* oldValue, co
     return true;
 }
 
-// VERIFY: 9acf82a1 auto
-// OFFSET: 0x0078E400
 void CWorldParam::Initialize() {
     CWorldParam::cvar_farClipOverride = CVar::Register("farClipOverride", "Override old world graphic settings", CVAR_FLAGS::CVAR_ARCHIVE, "0", CWorldParam::FarClipOverrideCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_lod = CVar::Register("lod", "Video option: Toggle Lod", CVAR_FLAGS::CVAR_ARCHIVE, "0", CWorldParam::LodCallback, CATEGORY_GRAPHICS, false, nullptr, false);

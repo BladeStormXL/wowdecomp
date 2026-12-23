@@ -19,14 +19,14 @@ struct MD5_CTX;
 struct lua_State;
 
 struct SMOOTHWEIGHTS {
-    /* 0000 */ float m_in;
-    /* 0004 */ float m_out;
-    /* 0008 */ const char* m_name;
+    float m_in;
+    float m_out;
+    const char* m_name;
 };
 
 struct XMLENUMVALUE {
-    /* 0000 */ uint32_t m_value;
-    /* 0004 */ const char* m_name;
+    uint32_t m_value;
+    const char* m_name;
 };
 
 // FrameXML_CheckSignature results, named after the GlueXML load warnings

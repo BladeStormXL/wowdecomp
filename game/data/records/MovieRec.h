@@ -9,9 +9,9 @@ class SFileImpl;
 
 class MovieRec {
     public:
-    /* 0000 */ int32_t m_id;
-    /* 0004 */ const char* m_filename;
-    /* 0008 */ int32_t m_volume;
+    int32_t m_id;
+    const char* m_filename;
+    int32_t m_volume;
 
     MovieRec();
     ~MovieRec();

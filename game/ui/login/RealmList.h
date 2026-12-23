@@ -7,9 +7,9 @@
 class Cfg_CategoriesRec;
 
 struct RealmCategory {
-    /* 0000 */ Cfg_CategoriesRec* m_category;
-    /* 0004 */ TSGrowableArray<uint32_t> m_realms;
-    /* 0014 */ uint32_t m_numRealms;
+    Cfg_CategoriesRec* m_category;
+    TSGrowableArray<uint32_t> m_realms;
+    uint32_t m_numRealms;
 };
 
 // Realm list sort keys; names follow the SortRealms type strings.
@@ -22,8 +22,8 @@ enum REALM_SORT_CRITERION : int32_t {
 };
 
 struct RealmSortCriterion {
-    /* 0000 */ int32_t m_criterion; // REALM_SORT_CRITERION
-    /* 0004 */ int32_t m_reverse;
+    int32_t m_criterion; // REALM_SORT_CRITERION
+    int32_t m_reverse;
 };
 
 struct REALM_INFO;

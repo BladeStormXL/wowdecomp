@@ -7,8 +7,6 @@ SpellDurationRec::SpellDurationRec() {
 SpellDurationRec::~SpellDurationRec() {
 }
 
-// VERIFY: 953ff3e4 auto
-// OFFSET: 0x008B7D80
 const char* SpellDurationRec::GetFilename() {
     return "DBFilesClient\\SpellDuration.dbc";
 }
