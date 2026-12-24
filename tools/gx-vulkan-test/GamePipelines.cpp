@@ -84,6 +84,7 @@ static bool Settle(GamePipelines& game, const TargetFormats& targets) {
     const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
 
     while (!game.Idle() && std::chrono::steady_clock::now() < end) {
+        game.Update(targets);
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 

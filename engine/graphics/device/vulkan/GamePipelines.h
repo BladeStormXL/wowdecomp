@@ -109,7 +109,7 @@ class GamePipelines {
     /// The file of a marker (ListMarker), beside that of the list.
     static std::string MarkerOf(const std::string& listFile) { return listFile + ".making"; }
     const Counts& GetCounts() const { return this->m_counts; }
-    /// Whether the threads have nothing left to do.
+    /// Whether the threads have nothing left to do, now or after the next Update.
     bool Idle();
 
     private:
@@ -188,6 +188,7 @@ class GamePipelines {
     void Queue(Entry& entry);
     void AskForBackBuffer(const TargetFormats& former);
     bool Guesses() const;
+    bool IsForDraws() const;
     bool HasWork() const;
     void Restore(Lock& lock);
     bool ForgetLeft(PipelineList& list, const TargetFormats& backBuffer);
@@ -207,6 +208,8 @@ class GamePipelines {
     /// The parts without a program, which take no time to make.
     ankerl::unordered_dense::map<uint64_t, VkPipeline> m_smallParts;
     Counts m_counts;
+    /// Those that were linked in this frame: the threads replace them from the next one on, and are the draws' until then.
+    std::vector<Entry*> m_linkedNow;
 
     /// Over what follows.
     std::mutex m_mutex;
@@ -238,6 +241,8 @@ class GamePipelines {
     std::atomic<bool> m_stop = false;
     /// How many of the threads are at work.
     uint32_t m_busy = 0;
+    /// A draw of this frame did not find its pipeline ready.
+    bool m_drawsWait = false;
     std::vector<std::unique_ptr<Worker>> m_workers;
 };
 

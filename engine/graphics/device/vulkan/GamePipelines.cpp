@@ -176,6 +176,8 @@ void GamePipelines::Destroy() {
     this->m_knownQueue.clear();
     this->m_replacements.clear();
     this->m_done.clear();
+    this->m_linkedNow.clear();
+    this->m_drawsWait = false;
     this->m_backBuffer = {};
     this->m_restore = false;
     this->m_restored = false;
@@ -371,6 +373,7 @@ VkPipeline GamePipelines::FirstDraw(const PipelineDesc& desc, uint64_t key) {
         return this->Take(entry);
     }
 
+    this->m_drawsWait = true;
     // What a thread makes already is there sooner than two parts would be.
     const bool links = desc.pixel && this->m_pipelines->LinksParts() && entry.stage != Stage::Making;
 
@@ -398,8 +401,7 @@ VkPipeline GamePipelines::FirstDraw(const PipelineDesc& desc, uint64_t key) {
         // It may have been queued, or even made, meanwhile.
         if (entry.stage == Stage::None && !IsAsked("WOW_VK_KEEP_LINKED")) {
             entry.stage = Stage::Queued;
-            this->m_replacements.push_back(&entry);
-            this->m_work.notify_one();
+            this->m_linkedNow.push_back(&entry);
         }
     } else if (!pipeline) {
         this->m_counts.waited++;
@@ -564,6 +566,13 @@ bool GamePipelines::Update(const TargetFormats& backBuffer) {
         this->m_work.notify_all();
     }
 
+    if (this->m_drawsWait) {
+        this->m_drawsWait = false;
+        this->m_replacements.insert(this->m_replacements.end(), this->m_linkedNow.begin(), this->m_linkedNow.end());
+        this->m_linkedNow.clear();
+        this->m_work.notify_all();
+    }
+
     bool changed = false;
 
     for (Entry* entry : this->m_done) {
@@ -588,7 +597,7 @@ bool GamePipelines::Update(const TargetFormats& backBuffer) {
 
 bool GamePipelines::Idle() {
     const std::lock_guard lock(this->m_mutex);
-    return !this->m_busy && !this->HasWork();
+    return !this->m_busy && !this->m_drawsWait && !this->HasWork();
 }
 
 /**
@@ -791,6 +800,11 @@ bool GamePipelines::Guesses() const {
     return this->m_restored && this->m_counts.linked && !this->m_guesses.empty();
 }
 
+/// Whether a thread that is free stays so: when first draws come, more do, and one that finds no thread waits longer. Under the lock.
+bool GamePipelines::IsForDraws() const {
+    return this->m_drawsWait && this->m_busy + 1 >= this->m_workers.size();
+}
+
 /// Whether the marker has to go: all that is known is made. Under the lock.
 bool GamePipelines::EndsMarker() const {
     return this->m_marks && this->m_knownQueue.empty() && !this->m_marked;
@@ -799,7 +813,7 @@ bool GamePipelines::EndsMarker() const {
 /// Under the lock.
 bool GamePipelines::HasWork() const {
     const bool restores = this->m_restore && this->m_backBuffer != TargetFormats();
-    return restores || !this->m_wantedParts.empty() || !this->m_knownQueue.empty() || !this->m_replacements.empty() || this->EndsMarker() || this->Guesses();
+    return restores || !this->m_wantedParts.empty() || !this->m_knownQueue.empty() || this->EndsMarker() || (!this->IsForDraws() && (!this->m_replacements.empty() || this->Guesses()));
 }
 
 void GamePipelines::Run(Worker& worker) {
