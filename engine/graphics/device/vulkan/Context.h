@@ -31,6 +31,8 @@ struct Features {
     bool dualSourceBlend = false;
     /// VK_EXT_depth_bias_control: the step of a depth bias has the same length at every depth, in every format.
     bool exactDepthBias = false;
+    /// VK_EXT_graphics_pipeline_library: a pipeline is linked from parts made before, in much less time than it takes to compile.
+    bool pipelineParts = false;
     /// VK_EXT_sample_locations: the sample counts whose samples can be moved, 0 without it.
     VkSampleCountFlags movableSamples = 0;
 };

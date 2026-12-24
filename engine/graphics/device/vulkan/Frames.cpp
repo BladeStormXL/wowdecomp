@@ -272,6 +272,14 @@ void Frames::Retire(VkImageView view) {
     }
 }
 
+void Frames::Retire(VkPipeline pipeline) {
+    if (pipeline) {
+        Retired& retired = this->m_retired.emplace_back();
+        retired.submission = this->m_current;
+        retired.pipeline = pipeline;
+    }
+}
+
 void Frames::Collect() {
     while (!this->m_retired.empty() && this->m_retired.front().submission <= this->m_completed) {
         Retired& retired = this->m_retired.front();
@@ -280,6 +288,7 @@ void Frames::Collect() {
             vkDestroyImageView(this->m_context->m_device, retired.view, nullptr);
         }
 
+        vkDestroyPipeline(this->m_context->m_device, retired.pipeline, nullptr);
         this->m_context->DestroyImage(retired.image);
         this->m_context->DestroyBuffer(retired.buffer);
         this->m_retired.pop_front();

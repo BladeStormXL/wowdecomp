@@ -53,6 +53,7 @@ class Frames {
     void Retire(Buffer& buffer);
     void Retire(Image& image);
     void Retire(VkImageView view);
+    void Retire(VkPipeline pipeline);
 
     /**
      * Submits what is recorded. At most FRAMES_IN_FLIGHT submissions wait: it blocks until the oldest one has run.
@@ -83,6 +84,7 @@ class Frames {
         Buffer buffer;
         Image image;
         VkImageView view = VK_NULL_HANDLE;
+        VkPipeline pipeline = VK_NULL_HANDLE;
     };
 
     struct Slot {

@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstddef>
+#include <mutex>
+#include <span>
 #include <string>
 #include <vector>
 #include <ankerl/unordered_dense.h>
@@ -19,6 +22,8 @@ struct Program {
     std::vector<uint32_t> constants;
     /// The hash of the SPIR-V, the entry and the constants: stable from one run to the next.
     uint64_t hash = 0;
+    /// The hash of the SPIR-V alone (Pipelines::Hash).
+    uint64_t words = 0;
     /// A vertex program: the input locations it reads, one bit each.
     uint32_t inputs = 0;
     /// Those it reads as signed, then as unsigned integers.
@@ -61,6 +66,20 @@ struct PipelineDesc {
     VkColorComponentFlags writeMask = 0xF;
 };
 
+/// What a pipeline can be linked from, each made alone (Features::pipelineParts).
+enum class PipelinePart {
+    /// The vertex layout and the class of the topology.
+    Input,
+    /// The vertex program and the polygon mode.
+    Vertex,
+    /// The pixel program.
+    Pixel,
+    /// The formats and the samples of the targets, the blend and the write mask.
+    Output,
+};
+
+constexpr size_t PIPELINE_PARTS = 4;
+
 /**
  * The graphics pipelines, one for each description, created the first time a draw asks and kept in a cache on disk.
  */
@@ -71,7 +90,8 @@ class Pipelines {
     void Destroy();
 
     /**
-     * The program of a SPIR-V module, an entry point and its specialization constants: the same one for the same words.
+     * The program of a SPIR-V module, an entry point and its specialization constants: the same one for the same words. From
+     * any thread.
      *
      * @return null when the driver refuses the module
      */
@@ -92,9 +112,26 @@ class Pipelines {
     };
 
     /**
-     * Makes the pipeline of a description, from any thread. The programs come from the main thread.
+     * Makes the pipeline of a description, from any thread.
      */
     Made Make(const PipelineDesc& desc) const;
+    /**
+     * Makes a part of the pipelines of a description, from any thread. The caller destroys it.
+     *
+     * @param desc  what the other parts are made of is ignored, and their programs may be null
+     */
+    Made MakePart(const PipelineDesc& desc, PipelinePart part) const;
+    /**
+     * Links a pipeline from its parts, in the order of PipelinePart. It draws the same as one made whole, but the GPU may take
+     * longer. The caller destroys it.
+     */
+    Made Link(std::span<const VkPipeline, PIPELINE_PARTS> parts) const;
+    /// Whether the GPU has the formats, the samples and the blend factors of a description that comes from a file.
+    bool CanMake(const PipelineDesc& desc) const;
+    /// The same for two descriptions that have the same pipeline.
+    uint64_t Key(const PipelineDesc& desc) const;
+    bool LinksParts() const { return this->m_context->m_features.pipelineParts; }
+    static uint64_t Hash(const void* data, size_t bytes);
     /**
      * Keeps what Make made, for the next Get of its description.
      */
@@ -117,12 +154,12 @@ class Pipelines {
         uint64_t operator()(uint64_t key) const noexcept { return key; }
     };
 
-    uint64_t Key(const PipelineDesc& desc) const;
-
     Context* m_context = nullptr;
     Bindless* m_bindless = nullptr;
     VkPipelineCache m_cache = VK_NULL_HANDLE;
     std::string m_cacheFile;
+    /// Over the programs.
+    std::mutex m_programsMutex;
     std::vector<Program*> m_programs;
     ankerl::unordered_dense::map<uint64_t, Program*, KeyHash> m_programsByHash;
     ankerl::unordered_dense::map<uint64_t, VkPipeline, KeyHash> m_pipelines;

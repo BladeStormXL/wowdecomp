@@ -177,8 +177,9 @@ struct FeatureChain {
     VkPhysicalDeviceVertexInputDynamicStateFeaturesEXT vertexInput = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_INPUT_DYNAMIC_STATE_FEATURES_EXT };
     VkPhysicalDeviceMeshShaderFeaturesEXT mesh = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT };
     VkPhysicalDeviceDepthBiasControlFeaturesEXT depthBias = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_BIAS_CONTROL_FEATURES_EXT };
+    VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT pipelineParts = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT };
 
-    void Link(bool hasDynamic3, bool hasVertexInput, bool hasMesh, bool hasDepthBias) {
+    void Link(bool hasDynamic3, bool hasVertexInput, bool hasMesh, bool hasDepthBias, bool hasPipelineParts) {
         void** next = &this->core.pNext;
         auto add = [&next](auto& features) {
             *next = &features;
@@ -203,6 +204,10 @@ struct FeatureChain {
 
         if (hasDepthBias) {
             add(this->depthBias);
+        }
+
+        if (hasPipelineParts) {
+            add(this->pipelineParts);
         }
 
         *next = nullptr;
@@ -278,6 +283,16 @@ struct Selection {
 };
 
 /**
+ * Whether a GPU that makes pipelines in parts links them without a compilation.
+ */
+static bool LinksFast(VkPhysicalDevice device) {
+    VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT parts = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_PROPERTIES_EXT };
+    VkPhysicalDeviceProperties2 properties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &parts };
+    vkGetPhysicalDeviceProperties2(device, &properties);
+    return parts.graphicsPipelineLibraryFastLinking;
+}
+
+/**
  * Checks a GPU against the requirements and prepares its device. @p missing gets the first thing it lacks.
  */
 static bool Select(const Candidate& candidate, Selection& selection, const char*& missing) {
@@ -347,8 +362,9 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     const bool hasVertexInput = Has(extensions, VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME);
     const bool hasMesh = Has(extensions, VK_EXT_MESH_SHADER_EXTENSION_NAME);
     const bool hasDepthBias = Has(extensions, VK_EXT_DEPTH_BIAS_CONTROL_EXTENSION_NAME);
+    const bool hasPipelineParts = Has(extensions, VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME) && Has(extensions, VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME);
     FeatureChain offered;
-    offered.Link(hasDynamic3, hasVertexInput, hasMesh, hasDepthBias);
+    offered.Link(hasDynamic3, hasVertexInput, hasMesh, hasDepthBias, hasPipelineParts);
     vkGetPhysicalDeviceFeatures2(candidate.handle, &offered.core);
 
     FeatureChain& enabled = selection.enabled;
@@ -402,6 +418,7 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     features.dynamicVertexInput = hasVertexInput && offered.vertexInput.vertexInputDynamicState;
     features.meshShader = hasMesh && offered.mesh.meshShader;
     features.exactDepthBias = hasDepthBias && offered.depthBias.depthBiasControl && offered.depthBias.depthBiasExact && offered.depthBias.leastRepresentableValueForceUnormRepresentation;
+    features.pipelineParts = hasPipelineParts && offered.pipelineParts.graphicsPipelineLibrary && LinksFast(candidate.handle);
     selection.memoryBudget = Has(extensions, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     selection.extensions = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
 
@@ -439,11 +456,17 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
         selection.extensions.push_back(VK_EXT_DEPTH_BIAS_CONTROL_EXTENSION_NAME);
     }
 
+    if (features.pipelineParts) {
+        enabled.pipelineParts.graphicsPipelineLibrary = VK_TRUE;
+        selection.extensions.push_back(VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME);
+        selection.extensions.push_back(VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME);
+    }
+
     if (selection.memoryBudget) {
         selection.extensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     }
 
-    enabled.Link(features.dynamicBlend, features.dynamicVertexInput, features.meshShader, features.exactDepthBias);
+    enabled.Link(features.dynamicBlend, features.dynamicVertexInput, features.meshShader, features.exactDepthBias, features.pipelineParts);
     return true;
 }
 
@@ -618,10 +641,10 @@ bool Context::Create() {
     CGxDevice::Log("Vulkan: %s, API %u.%u.%u, driver %08x, %llu MB of video memory", this->m_properties.deviceName, VK_API_VERSION_MAJOR(this->m_properties.apiVersion),
         VK_API_VERSION_MINOR(this->m_properties.apiVersion), VK_API_VERSION_PATCH(this->m_properties.apiVersion), this->m_properties.driverVersion,
         static_cast<unsigned long long>(VideoMemory(this->m_memory) >> 20));
-    CGxDevice::Log("Vulkan: dynamic blend %d, dynamic vertex input %d, mapped video memory %d, mesh shader %d, indirect count %d, depth of %d bits, filtered %d, exact depth bias %d, dual source blend %d",
+    CGxDevice::Log("Vulkan: dynamic blend %d, dynamic vertex input %d, mapped video memory %d, mesh shader %d, indirect count %d, depth of %d bits, filtered %d, exact depth bias %d, dual source blend %d, pipelines in parts %d",
         this->m_features.dynamicBlend, this->m_features.dynamicVertexInput, this->m_features.mappedVideoMemory, this->m_features.meshShader,
         this->m_features.drawIndirectCount, this->m_depthFormat == VK_FORMAT_D24_UNORM_S8_UINT ? 24 : this->m_depthFormat == VK_FORMAT_D32_SFLOAT_S8_UINT ? 32 : 16, this->m_depthFiltered,
-        this->m_features.exactDepthBias, this->m_features.dualSourceBlend);
+        this->m_features.exactDepthBias, this->m_features.dualSourceBlend, this->m_features.pipelineParts);
     return true;
 }
 
