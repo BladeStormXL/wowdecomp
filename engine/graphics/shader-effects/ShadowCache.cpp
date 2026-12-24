@@ -157,6 +157,7 @@ CShadowBand::CShadowBand() {
     this->m_dir = C3Vector(1.0f, 0.0f, 0.0f);
     this->m_updateCount = 0;
     this->m_current = 0;
+    this->m_returns = 0;
     this->m_sunDir = C3Vector(0.0f, 0.0f, 0.0f);
 }
 
@@ -388,6 +389,7 @@ void CShadowCache::GatherBands(CShadowCacheQueryData& data, const C3Vector& pos,
     uint32_t frame = 0;
 
     if (CShadowCache::GetShadowMode() < SHADOW_VERY_HIGH) {
+        const uint32_t returns = TextureLevelsReturns();
         C44Matrix identity;
 
         for (uint32_t i = 0; i < 3; i++) {
@@ -401,7 +403,7 @@ void CShadowCache::GatherBands(CShadowCacheQueryData& data, const C3Vector& pos,
                 float dy = band.m_lastPos.y - pos.y;
                 float dz = band.m_lastPos.z - pos.z;
 
-                if (dx * dx + dy * dy + dz * dz <= band.m_updateDistance) {
+                if (dx * dx + dy * dy + dz * dz <= band.m_updateDistance && band.m_returns == returns) {
                     continue;
                 }
             }
@@ -410,6 +412,7 @@ void CShadowCache::GatherBands(CShadowCacheQueryData& data, const C3Vector& pos,
 
             if (!band.m_updateCount) {
                 band.m_pos = pos;
+                band.m_returns = returns;
             }
 
             data.m_pos[i] = band.m_pos;
