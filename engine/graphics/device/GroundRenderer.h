@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include "engine/graphics/device/modern-programs/Ground.h"
 #include "engine/math/C3Vector.h"
 #include "engine/math/CImVector.h"
 
@@ -16,20 +17,13 @@ constexpr uint32_t GROUND_CHUNKS_PER_MAP_SIDE = 1024;
 constexpr uint32_t GROUND_CHUNKS_PER_TILE_SIDE = 16;
 /// Nine rows of nine corners, with a row of eight centres between two of them.
 constexpr uint32_t GROUND_HEIGHTS = 9 * 9 + 8 * 8;
-constexpr uint32_t GROUND_MAX_LAYERS = 8;
+using ModernPrograms::GROUND_MAX_LAYERS;
 /// The weights of a layer and the baked shadow are squares of this many places on a side, a byte a place, a row after the other.
 constexpr uint32_t GROUND_SQUARE_SIDE = 64;
 constexpr uint32_t GROUND_SQUARE_BYTES = GROUND_SQUARE_SIDE * GROUND_SQUARE_SIDE;
 
-/** How the layers of a chunk are mixed. */
-enum class GroundMix : uint8_t {
-    /// Each layer over the ones before it.
-    Over,
-    /// By their weights: layer 0 has what the others leave.
-    Weights,
-    /// By their weights times the heights of their pictures.
-    Heights,
-};
+/// How the layers of a chunk are mixed.
+using ModernPrograms::GroundMix;
 
 /** A layer of a chunk. */
 struct GroundLayer {
@@ -65,7 +59,7 @@ struct GroundChunk {
     std::span<const float> heights;
     /// Three signed bytes a height: 127 is a length of one.
     std::span<const int8_t> normals;
-    /// GROUND_HEIGHTS colours, or none.
+    /// GROUND_HEIGHTS colours, or none. Their alpha is not read: files have anything there.
     std::span<const CImVector> colors;
     /// A bit a cell, the one of column 0 and row 0 in the lowest, a row after the other.
     uint64_t holes = 0;

@@ -577,8 +577,10 @@ bool Ground::WriteVertices(const GroundChunk& chunk, const Heights& heights, con
         const bool centre = place > CELLS;
         // The doubled middle grey of the programs, which changes nothing, for a chunk without colors.
         const CImVector color = chunk.colors.empty() ? CImVector{ 0x7F, 0x7F, 0x7F, 0xFF } : chunk.colors[i];
+        // Some programs hand the alpha on to the target.
+        constexpr uint32_t OPAQUE_ALPHA = 0xFF000000;
         vertices[i] = { linesX[row * 2 + centre], linesY[centre ? (place - CELLS - 1) * 2 + 1 : place * 2], heights[i], PackNormal(&chunk.normals[i * 3]),
-            static_cast<uint32_t>(color.b) | static_cast<uint32_t>(color.g) << 8 | static_cast<uint32_t>(color.r) << 16 | static_cast<uint32_t>(color.a) << 24 };
+            static_cast<uint32_t>(color.b) | static_cast<uint32_t>(color.g) << 8 | static_cast<uint32_t>(color.r) << 16 | OPAQUE_ALPHA };
     }
 
     uint32_t foot = GXVK_GROUND_VERTICES;

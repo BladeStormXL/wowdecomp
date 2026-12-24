@@ -19,6 +19,17 @@ float GroundShift(float movement, double seconds) {
 
 namespace {
 
+// What the ground gives has to fit the programs of others as it is: one run of slots, one record, one set, one kind of vertex.
+static_assert(ModernPrograms::GROUND_WEIGHTS_SLOT == GXVK_GROUND_WEIGHTS_SLOT && ModernPrograms::GROUND_COLOURS_SLOT == GXVK_GROUND_COLORS_SLOT
+    && ModernPrograms::GROUND_HEIGHTS_SLOT == GXVK_GROUND_HEIGHTS_SLOT && ModernPrograms::GROUND_SECOND_SET_SLOT == GXVK_GROUND_SECOND_SET_SLOT);
+static_assert(ModernPrograms::GROUND_SLOTS_UP_TO_4_LAYERS == GXVK_GROUND_SLOTS_FEW_LAYERS && ModernPrograms::GROUND_SLOTS_UP_TO_8_LAYERS == GXVK_GROUND_SLOTS_MANY_LAYERS);
+static_assert(GROUND_MAX_LAYERS == GXVK_GROUND_LAYERS && ModernPrograms::GROUND_CHUNK_SIDE == GXVK_GROUND_CHUNK_SIDE);
+static_assert(ModernPrograms::RECORDS_SET == GXVK_RECORDS_SET && ModernPrograms::RECORDS_BINDING == GXVK_PIXEL_RECORDS_BINDING
+    && ModernPrograms::VERTEX_RECORDS_BINDING == GXVK_VERTEX_RECORDS_BINDING);
+static_assert(ModernPrograms::RECORD_BYTES == GXVK_RECORD_BYTES && ModernPrograms::RECORD_BLOCK_ADDRESSES == GXVK_RECORD_BLOCKS
+    && ModernPrograms::RECORD_IMAGES == GXVK_RECORD_IMAGES && ModernPrograms::RECORD_SAMPLERS == GXVK_RECORD_SAMPLERS);
+static_assert(ModernPrograms::RECORD_NUMBER_PUSH_OFFSET == offsetof(GroundPush, firstRecord));
+
 template<typename Block>
 void Copy(const Block& block, std::span<uint8_t> to) {
     memcpy(to.data(), &block, std::min(sizeof(Block), to.size()));

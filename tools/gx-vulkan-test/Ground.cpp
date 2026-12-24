@@ -853,6 +853,7 @@ class LargeBlocks final : public GroundPrograms {
     void FillPixelRecord(const GroundFrame& frame, const GroundChunkValues& chunk, const GroundAddresses& blocks, std::span<uint8_t> to) const override {
         this->m_own->FillPixelRecord(frame, chunk, blocks, to);
         this->m_screen = frame.screenPictures;
+        this->m_addresses |= blocks.view | blocks.layers | blocks.placement;
     }
 
     void FillVertexRecord(const GroundFrame& frame, const GroundChunkValues& chunk, const GroundAddresses& blocks, std::span<uint8_t> to) const override {
@@ -862,6 +863,8 @@ class LargeBlocks final : public GroundPrograms {
     mutable C3Vector m_eye = { 0.0f, 0.0f, 0.0f };
     mutable uint32_t m_views = 0;
     mutable uint32_t m_layers = 0;
+    /// The bits any address had.
+    mutable uint64_t m_addresses = 0;
     mutable std::array<uint32_t, GROUND_SCREEN_PICTURES> m_screen = {};
 
     private:
@@ -872,6 +875,7 @@ void CheckPrograms(Test& test) {
     Scene scene(test);
     Source few(0, 300, 300);
     few.Add(scene.AddPicture({ 200, 40, 20 }));
+    few.colors.assign(GROUND_HEIGHTS, CImVector(0x7F, 0x7F, 0x7F, 0x00));
     Source many(1, 300, 301);
 
     for (const Color& color : COLORS) {
@@ -896,7 +900,13 @@ void CheckPrograms(Test& test) {
     Expect(own && kept && scene.Shows(MIDDLE, MIDDLE, { 200, 40, 20 }), "other programs wait for the next submission");
     Expect(scene.Show(camera, both) == 1 && scene.m_ground.LeftOut().noPipeline == 1 && scene.Shows(MIDDLE, MIDDLE, { 200, 40, 20 }),
         "then they draw, from blocks of their own sizes, and a chunk they have no program for is given back");
+    Expect(others->m_addresses && others->m_addresses % 16 == 0, "their blocks are at multiples of 16");
     Expect(std::fabs(others->m_eye.x) <= CHUNK && std::fabs(others->m_eye.y) <= CHUNK, "the eye they get is near the origin of the ground");
+
+    const std::vector<uint8_t> bytes = ReadVertices(scene, 0);
+    std::array<GroundVertexGpu, GXVK_GROUND_VERTICES> vertices;
+    memcpy(vertices.data(), bytes.data(), sizeof(vertices));
+    Expect(std::all_of(vertices.begin(), vertices.end(), [](const GroundVertexGpu& vertex) { return vertex.color == 0xFF7F7F7F; }), "the alpha of a vertex is one, whatever its color came with");
 
     const std::array<uint32_t, GROUND_SCREEN_PICTURES> slots = others->m_screen;
     const uint32_t records = scene.m_ground.InUse().recordsWritten;
