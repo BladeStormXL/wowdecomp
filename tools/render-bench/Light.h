@@ -23,7 +23,8 @@ bool LightAnswersWrite(const char* path, uint32_t count);
  * the light a second rule gives from the rows of the newer tables alone. The second rule takes the sphere that
  * covers the place most and mixes it over the light of the whole map; the day and night code blends every sphere
  * that reaches the place, one after the other, over the light of the whole map or over the light of a map without
- * one. Where the two differ, the lines show by how much.
+ * one. Where the two differ, the lines show by how much. The fog is told in both fog modes, with what it leaves of a
+ * colour at four distances.
  *
  * @param path    the file written
  * @param maps    the maps, by number or by the name of their folder, with commas between them
@@ -36,11 +37,13 @@ bool LightPlacesWrite(const char* path, const char* maps);
  * the day and night code has updated a frame the way the world asks it to: at the middle and in the ring of each
  * sphere, in clear weather and in a storm, above and under water, at eight times of the day, then at a place no
  * sphere reaches and, for a few lights, in a liquid that has a light of its own. No map is loaded: the lights are
- * those of the table.
+ * those of the table. All of it is asked in both fog modes, and a few lights with each set a base light has in place
+ * of the light, as for a ghost.
  *
  * Each frame is checked: the numbers are numbers, the direction of the sun is of this frame and of length 1, each id
  * has its row, the colours are those the blend gives when it is asked step by step, the covers and the base light
- * are what the rows of the place say. The file has one line a frame, the same for two builds that answer the same,
+ * are what the rows of the place say, the fog has the shape of its mode. The fog of every set with a density is
+ * compared with what the density means. The file has one line a frame, the same for two builds that answer the same,
  * and before them how many sets of LightData have a column that is 0 in a row and a value in the next.
  *
  * @param path    the file written

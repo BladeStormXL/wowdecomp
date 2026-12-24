@@ -33,18 +33,22 @@ struct RuleLight {
     float direct[3] = {}, ambient[3] = {}, horizon[3] = {}, ground[3] = {}, fog[3] = {};
     float fogEnd = 0.0f, mainFogEnd = 0.0f, fogDensity = 0.0f;
 
-    float FogEndYards() const {
-        if (this->fogEnd > 0.0f) {
-            return this->fogEnd;
+    /** What the fog leaves of a colour at a distance: by the density, or by a line to the end when there is none. */
+    float Left(float distance) const {
+        if (this->fogDensity > 0.0f) {
+            return std::exp(-this->fogDensity / 1000.0f * distance);
         }
 
-        if (this->mainFogEnd > 0.0f) {
-            return this->mainFogEnd;
-        }
-
-        return std::min(1500.0f, std::max(40.0f, this->fogDensity > 0.0f ? 1000.0f / this->fogDensity : 1500.0f));
+        const float end = this->fogEnd > 0.0f ? this->fogEnd : this->mainFogEnd > 0.0f ? this->mainFogEnd : 1500.0f;
+        return std::clamp((end - distance) / (end * 0.8f), 0.0f, 1.0f);
     }
 };
+
+/** What the fog of the day and night code leaves of a colour at a distance, as the programs of the world draw it. */
+float LeftBy(const DayNight::CurrentLight& light, float distance) {
+    const float end = std::min(light.FogEnd, DayNight::GetInfo()->farClip);
+    return std::pow(std::clamp((end - distance) / (end - end * light.fogStartMul), 0.0f, 1.0f), light.fogRate);
+}
 
 void SetColor(float* out, uint32_t value) {
     out[0] = static_cast<float>((value >> 16) & 0xFF) / 255.0f;
@@ -312,8 +316,7 @@ bool LightPlacesWrite(const char* path, const char* maps) {
     DayNight::DNInfo& info = *DayNight::GetInfo();
     info.stormBlend = 0.0f;
     info.farClip = 777.0f;
-    DayNight::SetFogMode(0);
-    uint32_t asked = 0, same = 0, close = 0, ruleNone = 0;
+    uint32_t asked = 0, same = 0, close = 0, ruleNone = 0, dense = 0, fogClose = 0;
     std::string list = maps;
 
     for (size_t start = 0; start <= list.size();) {
@@ -360,13 +363,28 @@ bool LightPlacesWrite(const char* path, const char* maps) {
                     continue;
                 }
 
-                DayNight::CurrentLight light;
-                DayNight::CalcColors(time, &light, params);
-                light.lightId = whole->id;
-                DayNight::DoAreaLights(&light, 0);
+                // The fog in its two shapes: a line, as on the maps under 530, and a curve to the far clip.
+                DayNight::CurrentLight lights[2];
+
+                for (const int32_t mode : { 0, 1 }) {
+                    DayNight::SetFogMode(mode);
+                    DayNight::CalcColors(time, &lights[mode], params);
+                    lights[mode].lightId = whole->id;
+                    DayNight::DoAreaLights(&lights[mode], 0);
+                }
+
+                const DayNight::CurrentLight& light = lights[1];
                 const RuleLight rule = RuleAt(map, place.at, std::fmod(std::max(static_cast<float>(time), 0.0f), DAY));
-                fprintf(file, "    client: light %5u set %5u direct %06x ambient %06x horizon %06x ground %06x fog %06x, fog ends at %7.1f, skybox %u\n", light.lightId, light.paramsId, Hex(light.diffuse),
-                    Hex(light.ambient), Hex(light.horizonAmbient), Hex(light.groundAmbient), Hex(light.skyColors[5]), light.FogEnd, light.skyboxes[0].m_row ? light.skyboxes[0].m_id : 0);
+                fprintf(file, "    client: light %5u set %5u direct %06x ambient %06x horizon %06x ground %06x fog %06x, skybox %u\n", light.lightId, light.paramsId, Hex(light.diffuse),
+                    Hex(light.ambient), Hex(light.horizonAmbient), Hex(light.groundAmbient), Hex(light.skyColors[5]), light.skyboxes[0].m_row ? light.skyboxes[0].m_id : 0);
+                fprintf(file, "    fog given: end %.1f start %.3f density %.2f\n", light.givenFog.end, light.givenFog.startFraction, light.givenFog.density);
+
+                for (const int32_t mode : { 0, 1 }) {
+                    const DayNight::CurrentLight& fog = lights[mode];
+                    fprintf(file, "    fog mode %d: end %.1f start %.3f rate %.3f; left of a colour at 50, 100, 200 and 300 yards: %.2f %.2f %.2f %.2f\n", mode, fog.FogEnd, fog.fogStartMul, fog.fogRate,
+                        LeftBy(fog, 50.0f), LeftBy(fog, 100.0f), LeftBy(fog, 200.0f), LeftBy(fog, 300.0f));
+                }
+
                 asked++;
                 WriteCovers(file, place.at, time);
 
@@ -377,8 +395,14 @@ bool LightPlacesWrite(const char* path, const char* maps) {
                 }
 
                 const int32_t apart = std::max({ Apart(Hex(light.diffuse), Hex(rule.direct)), Apart(Hex(light.ambient), Hex(rule.ambient)), Apart(Hex(light.skyColors[5]), Hex(rule.fog)) });
-                fprintf(file, "    rule:   light %5u set %5u direct %06x ambient %06x horizon %06x ground %06x fog %06x, fog ends at %7.1f; the colours are %d of 255 apart at most\n", rule.lightId,
-                    rule.paramsId, Hex(rule.direct), Hex(rule.ambient), Hex(rule.horizon), Hex(rule.ground), Hex(rule.fog), rule.FogEndYards(), apart);
+                fprintf(file, "    rule:   light %5u set %5u direct %06x ambient %06x horizon %06x ground %06x fog %06x; left by the fog: %.2f %.2f %.2f %.2f; the colours are %d of 255 apart at most\n", rule.lightId,
+                    rule.paramsId, Hex(rule.direct), Hex(rule.ambient), Hex(rule.horizon), Hex(rule.ground), Hex(rule.fog), rule.Left(50.0f), rule.Left(100.0f), rule.Left(200.0f), rule.Left(300.0f), apart);
+
+                if (rule.fogDensity > 0.0f && light.givenFog.density > 0.0f) {
+                    dense++;
+                    fogClose += std::fabs(LeftBy(light, 50.0f) - rule.Left(50.0f)) <= 0.05f && std::fabs(LeftBy(light, 100.0f) - rule.Left(100.0f)) <= 0.05f;
+                }
+
                 same += apart == 0 && rule.lightId == light.lightId;
                 close += apart <= 2;
             }
@@ -409,7 +433,9 @@ bool LightPlacesWrite(const char* path, const char* maps) {
     }
 
     printf("skyboxes of the newer file: %u, %u with a model the archives have\n", skyboxes, withModel);
+    DayNight::SetFogMode(0);
     DayNight::g_areaLights.SetCount(0);
+    printf("fog of places: %u with a density by both rules; the curve of mode 1 leaves the same of a colour at 50 and at 100 yards, to a twentieth, for %u of them\n", dense, fogClose);
     printf("light of places: %u asked; the second rule gives a light for %u of them: %u with the same light and the same colours, %u within 2 of 255\n", asked, asked - ruleNone, same, close);
     fprintf(file, "%u asked; the second rule gives a light for %u of them: %u with the same light and the same colours, %u within 2 of 255\n", asked, asked - ruleNone, same, close);
     return fclose(file) == 0;
