@@ -16,6 +16,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/Frames.cpp
     ${GX_VULKAN}/ParticleStyles.cpp
     ${GX_VULKAN}/Pipelines.cpp
+    ${GX_VULKAN}/SlotRuns.cpp
     ${GX_VULKAN}/Swapchain.cpp
     ${GX_VULKAN}/Vma.cpp
     ${GX_VULKAN}/WholeFile.cpp

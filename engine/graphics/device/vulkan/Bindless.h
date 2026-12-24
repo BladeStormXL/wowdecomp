@@ -1,10 +1,12 @@
 #pragma once
 
 #include <deque>
+#include <span>
 #include <unordered_map>
 #include <vector>
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/vulkan/Frames.h"
+#include "engine/graphics/device/vulkan/SlotRuns.h"
 
 namespace GxVk {
 
@@ -30,10 +32,15 @@ struct SamplerDesc {
 /**
  * The one descriptor set of every draw: all sampled images (set 0, binding 0) and all samplers (binding 1), addressed by
  * slot. The first two slots of the images are 1x1 textures for a stage without one: white, and opaque black.
+ *
+ * Behind the slots of single images are those for runs: the programs of the ground find all the pictures of a chunk from one number, so
+ * these need slots that follow each other. A program that keeps 16 bits for a slot cannot name them.
  */
 class Bindless {
     public:
     static constexpr uint32_t MAX_IMAGES = 65536;
+    /// For 4096 chunks of the longest run, 26: more than the farthest view shows.
+    static constexpr uint32_t MAX_RUN_IMAGES = 4096 * 26;
     static constexpr uint32_t MAX_SAMPLERS = 1024;
     /// The slot of the opaque black texture; the white one has slot 0.
     static constexpr uint32_t BLACK_SLOT = GXVK_BLACK_SLOT;
@@ -49,15 +56,45 @@ class Bindless {
     uint32_t AddImage(VkImageView view);
     /// Frees a slot once the current submission has run.
     void RemoveImage(uint32_t slot);
+    /**
+     * Puts another view in a slot that keeps its number, for the few pictures the whole screen shares. It waits for the submissions
+     * under way, which may read the slot: for a new size of the screen, not for every frame. Draws recorded since read the new view.
+     */
+    void ReplaceImage(uint32_t slot, VkImageView view);
+    /**
+     * Gives several views slots that follow each other. A slot costs nothing but its descriptor before it is given.
+     *
+     * @param views  each with the layout it is sampled in; none is null
+     * @return the slot of the first, 0 when no such run is left
+     */
+    uint32_t AddRun(std::span<const VkDescriptorImageInfo> views);
+    /// Frees a run once the current submission has run.
+    void RemoveRun(uint32_t first, uint32_t count);
+    /// The slots for runs that are free now.
+    uint32_t RunSlotsLeft() { return this->m_runs.Left(*this->m_frames); }
+    /// What slot 0 shows.
+    VkImageView WhiteView() const { return this->m_white.view; }
+    /// What BLACK_SLOT shows.
+    VkImageView BlackView() const { return this->m_black.view; }
+
     /// The slot of a sampler, created the first time it is asked for.
     uint32_t Sampler(const SamplerDesc& desc);
 
     /// The pipeline layout of every pipeline: this set, and the push constants of engine/graphics/device/shader-translator/Interface.h.
     VkPipelineLayout Layout() const { return this->m_layout; }
+    /**
+     * The layout of the pipelines whose draws find what they read in arrays of records: Layout, and behind it a set with one storage
+     * buffer a stage (GroundRecords.h). The first set and the push constants are the same, so they stay bound from one to the other.
+     */
+    VkPipelineLayout RecordsLayout() const { return this->m_recordsLayout; }
+    VkDescriptorSetLayout RecordsSetLayout() const { return this->m_recordsSetLayout; }
     /// Binds the set for draws and for compute, and the zeros of ZERO_BINDING: once for each command buffer.
     void Bind(VkCommandBuffer commands) const;
 
     private:
+    bool CreateRecordsLayout();
+    void WriteImages(uint32_t first, std::span<const VkDescriptorImageInfo> views);
+
     static constexpr VkDeviceSize ZERO_BYTES = 16;
 
     struct FreeSlot {
@@ -71,6 +108,8 @@ class Bindless {
     VkDescriptorPool m_pool = VK_NULL_HANDLE;
     VkDescriptorSet m_set = VK_NULL_HANDLE;
     VkPipelineLayout m_layout = VK_NULL_HANDLE;
+    VkDescriptorSetLayout m_recordsSetLayout = VK_NULL_HANDLE;
+    VkPipelineLayout m_recordsLayout = VK_NULL_HANDLE;
     Image m_white;
     Image m_black;
     Buffer m_zeros;
@@ -81,6 +120,7 @@ class Bindless {
     bool m_full = false;
     uint32_t m_imageCount = 0;
     std::deque<FreeSlot> m_freeSlots;
+    SlotRuns m_runs;
     std::vector<std::pair<SamplerDesc, VkSampler>> m_samplers;
 };
 
