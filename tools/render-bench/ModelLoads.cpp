@@ -8,16 +8,20 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <random>
 #include <set>
+#include <span>
 #include <string>
 #include <vector>
 #include "engine/base/Handle.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/images/Types.h"
 #include "engine/math/geometry/CFacet.h"
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2Model.h"
@@ -27,6 +31,7 @@
 #include "engine/models/ModelSkeletonFile.h"
 #include "engine/models/data/ModelData.h"
 #include "engine/services/AsyncFile.h"
+#include "engine/services/WorldFileNames.h"
 #include "tools/render-bench/Clock.h"
 #include "tools/render-bench/Startup.h"
 
@@ -227,9 +232,122 @@ size_t OwnBytes(const CM2Shared& shared) {
     return model->block.size + (model->ownSkeleton ? model->ownSkeleton->block.size : 0) + shared.GetSkin()->block.size + shared.GetGeometry()->Vertices().size_bytes() + shared.GetGeometry()->Indices().size_bytes();
 }
 
+/// The bytes of a texture on the card, in the format of its file, without its largest levels.
+struct TextureWeight {
+    uint64_t all = 0;
+    uint64_t withoutLargest = 0;
+    uint64_t withoutTwoLargest = 0;
+    uint32_t side = 0;
+};
+
+/// @return false for a file that is not there, or that is no texture
+bool WeighTexture(const std::string& name, TextureWeight& weight) {
+    constexpr uint32_t HEADER_BYTES = offsetof(BLPHeader, m_extended);
+    SFileImpl* file = nullptr;
+
+    if (!SFileOpenFile(name.c_str(), &file)) {
+        return false;
+    }
+
+    const auto header = std::make_unique<BLPHeader>();
+    const bool read = SFileGetFileSize(file, nullptr) >= HEADER_BYTES && SFileReadFile(file, header.get(), HEADER_BYTES, nullptr, nullptr, 0) && !memcmp(&header->magic, "BLP2", 4);
+    SFileCloseFile(file);
+
+    if (!read) {
+        return false;
+    }
+
+    weight.side = std::max(header->width, header->height);
+    std::vector<uint64_t> levels;
+
+    for (uint32_t i = 0; i < BLP_MIP_SLOTS && header->mipOffsets[i] && header->mipSizes[i]; i++) {
+        const uint64_t pixels = uint64_t{ std::max(header->width >> i, 1u) } * std::max(header->height >> i, 1u);
+        // What is not compressed in the file has four bytes for a pixel on the card.
+        levels.push_back(header->colorEncoding == COLOR_DXT ? header->mipSizes[i] : pixels * 4);
+
+        if (!header->hasMips || weight.side >> i <= 1) {
+            break;
+        }
+    }
+
+    // The last level stays, however few there are.
+    for (size_t i = 0; i < levels.size(); i++) {
+        const bool last = i + 1 == levels.size();
+        weight.all += levels[i];
+        weight.withoutLargest += i >= 1 || last ? levels[i] : 0;
+        weight.withoutTwoLargest += i >= 2 || last ? levels[i] : 0;
+    }
+
+    return true;
+}
+
+/// Prints what files take, each counted once: on the card, their geometry and their textures; in the main memory, the rest.
+void Weigh(const std::set<const CM2Shared*>& files) {
+    constexpr double MB = 1048576.0;
+    uint64_t vertices = 0;
+    uint64_t indices = 0;
+    uint64_t models = 0;
+    uint64_t skins = 0;
+    std::set<std::string> textures;
+
+    for (const CM2Shared* const shared : files) {
+        const ModelData* const model = shared->GetModelData();
+
+        if (!model) {
+            continue;
+        }
+
+        vertices += shared->GetGeometry()->Vertices().size_bytes();
+        indices += shared->GetGeometry()->Indices().size_bytes();
+        models += model->block.size + (model->ownSkeleton ? model->ownSkeleton->block.size : 0);
+        skins += shared->GetSkin()->block.size;
+
+        for (const ModelTexture& texture : model->textures) {
+            std::string name = model->Name(texture.file);
+
+            if (name.empty() && texture.file.id) {
+                char found[260];
+                WorldFileNames::Find(texture.file.id, "blp", found, sizeof(found));
+                name = found;
+            }
+
+            if (!name.empty()) {
+                std::transform(name.begin(), name.end(), name.begin(), [](char c) { return c == '/' ? '\\' : c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; });
+                textures.insert(name);
+            }
+        }
+    }
+
+    TextureWeight sum;
+    uint32_t missing = 0;
+    std::map<uint32_t, std::pair<uint32_t, uint64_t>> sides;
+
+    for (const std::string& name : textures) {
+        TextureWeight weight;
+
+        if (!WeighTexture(name, weight)) {
+            missing++;
+            continue;
+        }
+
+        sum.all += weight.all;
+        sum.withoutLargest += weight.withoutLargest;
+        sum.withoutTwoLargest += weight.withoutTwoLargest;
+        sides[weight.side].first++;
+        sides[weight.side].second += weight.all;
+    }
+
+    printf("weight of %zu files: vertices %.1f MB, indices %.1f MB; in the main memory: models %.1f MB, skins %.1f MB, the copy of the geometry %.1f MB\n", files.size(), vertices / MB, indices / MB, models / MB, skins / MB, (vertices + indices) / MB);
+    printf("  %zu textures, %u of them not there: %.1f MB with all levels, %.1f MB without the largest, %.1f MB without the two largest\n", textures.size(), missing, sum.all / MB, sum.withoutLargest / MB, sum.withoutTwoLargest / MB);
+
+    for (const auto& [side, count] : sides) {
+        printf("  %u of a side of %u: %.1f MB\n", count.first, side, count.second / MB);
+    }
+}
+
 // ---- Many files at once
 
-void LoadAll(const std::vector<std::string>& names) {
+void LoadAll(const std::vector<std::string>& names, bool weigh) {
     std::vector<CM2Model*> models(names.size());
     Finish();
     const double memoryBefore = Megabytes();
@@ -290,6 +408,10 @@ void LoadAll(const std::vector<std::string>& names) {
     printf("  %u models were given another file of the same name in another folder; %u textures with a name that is empty\n", otherFile, emptyNames);
     printf("  %.1f MB of the client's own structures, %.1f MB of them for files the original's structures are held of too, which take %.1f MB\n", static_cast<double>(ownBytes) / 1048576.0, static_cast<double>(ownBytesOfStock) / 1048576.0,
         static_cast<double>(stockBytes) / 1048576.0);
+    if (weigh) {
+        Weigh(seen);
+    }
+
     Expect(!states[0], "no file is left loading");
     Expect(!apart, "what a file offers fits together, and a refused one offers nothing");
 
@@ -619,6 +741,108 @@ void LoadDamaged(const std::vector<std::string>& names) {
     Expect(!counts[0] && untouchedReady == untouched && skinlessRefused == skinless, "copies with bytes missing or changed");
 }
 
+/// Where the bytes of a chunk of a newer file stand. Nothing when it has no such chunk.
+std::span<char> ChunkOf(std::vector<char>& file, const char* tag) {
+    for (size_t place = 0; place + 8 <= file.size();) {
+        uint32_t bytes = 0;
+        memcpy(&bytes, file.data() + place + 4, sizeof(bytes));
+
+        if (bytes > file.size() - place - 8) {
+            break;
+        }
+
+        if (!memcmp(file.data() + place, tag, 4)) {
+            return std::span<char>(file).subspan(place + 8, bytes);
+        }
+
+        place += 8 + bytes;
+    }
+
+    return {};
+}
+
+/// Copies of newer files, which name the others by number: with the number of one that is not there, or with bytes missing or
+/// changed.
+void LoadDamagedNewer(const std::vector<std::string>& names) {
+    std::mt19937 random(4);
+    std::vector<std::string> newer;
+
+    for (const std::string& name : names) {
+        std::vector<char> file = ReadWhole(name);
+
+        if (!ChunkOf(file, "MD21").empty() && newer.size() < CASE_FILES) {
+            newer.push_back(name);
+        }
+    }
+
+    // What becomes of a copy that names a file that is not there.
+    struct Case {
+        const char* tag;
+        const char* what;
+        ModelLoadState expected;
+        uint32_t made;
+        uint32_t right;
+    };
+
+    Case cases[] = { { nullptr, "with nothing changed", ModelLoadState::Ready, 0, 0 }, { "SFID", "without their skin", ModelLoadState::Refused, 0, 0 }, { "SKID", "without their skeleton", ModelLoadState::Refused, 0, 0 },
+        { "TXID", "without their textures", ModelLoadState::Ready, 0, 0 } };
+    bool right = true;
+    uint32_t copy = 0;
+
+    for (const std::string& source : newer) {
+        for (Case& now : cases) {
+            std::vector<char> file = ReadWhole(source);
+
+            if (now.tag) {
+                const std::span<char> numbers = ChunkOf(file, now.tag);
+
+                if (numbers.empty()) {
+                    continue;
+                }
+
+                // No file has such a number.
+                for (size_t i = 0; i + 4 <= numbers.size(); i += 4) {
+                    const uint32_t number = 0x7FFFFFF0;
+                    memcpy(numbers.data() + i, &number, sizeof(number));
+                }
+            }
+
+            const std::string name = "newer" + std::to_string(copy++);
+            WriteWhole("model-loads\\" + name + ".m2", file);
+            now.made++;
+            now.right += LoadLoose(name) == now.expected;
+            DeleteFileA(("model-loads\\" + name + ".m2").c_str());
+        }
+    }
+
+    for (const Case& now : cases) {
+        printf("%u of %u newer copies %s are %s\n", now.right, now.made, now.what, now.expected == ModelLoadState::Ready ? "ready" : "refused");
+        right = right && now.right == now.made;
+    }
+
+    uint32_t counts[3] = {};
+
+    for (uint32_t i = 0; i < DAMAGED_COPIES && !newer.empty(); i++) {
+        std::vector<char> file = ReadWhole(newer[i % newer.size()]);
+
+        if (i & 1) {
+            file.resize(random() % file.size());
+        } else {
+            for (uint32_t k = 0; k < 1u << (random() % 6); k++) {
+                file[random() % std::min<size_t>(file.size(), random() & 1 ? 400 : file.size())] = static_cast<char>(random());
+            }
+        }
+
+        const std::string name = "newer" + std::to_string(copy++);
+        WriteWhole("model-loads\\" + name + ".m2", file);
+        counts[static_cast<size_t>(LoadLoose(name))]++;
+        DeleteFileA(("model-loads\\" + name + ".m2").c_str());
+    }
+
+    printf("newer copies with bytes missing or changed: %u ready, %u refused, %u still loading\n", counts[1], counts[2], counts[0]);
+    Expect(right && !counts[0], "newer copies that name files that are not there, or with bytes missing or changed");
+}
+
 /// Stock models whose files of keys are damaged: the model stays, without them.
 void LoadDamagedKeys(const std::vector<std::string>& names) {
     std::mt19937 random(4);
@@ -726,9 +950,9 @@ MODEL_LOADS_STATE ModelLoadsPaint(const std::string& list, bool end) {
         return MODEL_LOADS_RIGHT;
     }
 
-    LoadAll(names);
+    LoadAll(names, true);
     // The second time, the files are in the memory of the system.
-    LoadAll(names);
+    LoadAll(names, false);
     std::vector<std::string> some;
 
     for (size_t i = 0; i < names.size(); i += std::max<size_t>(names.size() / CASE_FILES, 1)) {
@@ -741,6 +965,7 @@ MODEL_LOADS_STATE ModelLoadsPaint(const std::string& list, bool end) {
     PlayKeysCases(some);
     PlayKeysCases(std::vector<std::string>(withKeys.begin(), withKeys.begin() + std::min(withKeys.size(), CASE_FILES)));
     LoadDamaged(some);
+    LoadDamagedNewer(names);
     LoadDamagedKeys(withKeys);
     return s_right ? MODEL_LOADS_RIGHT : MODEL_LOADS_WRONG;
 }
