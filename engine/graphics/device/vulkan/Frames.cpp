@@ -14,6 +14,8 @@ static constexpr size_t FEW_SPARE_BLOCKS = 0;
 /// For so many submissions of a slot in a row a block has to have been one too many: a scene that reads its files needs more of them
 /// at one time than at another, and would give them back only to take them again.
 static constexpr uint32_t SPARE_SUBMISSIONS = 120;
+/// The same while video memory is short: still long enough for a scene that streams not to give and take one over and over.
+static constexpr uint32_t FEW_SPARE_SUBMISSIONS = 30;
 static constexpr VkBufferUsageFlags BLOCK_USAGE = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT
     | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
 
@@ -465,7 +467,7 @@ uint64_t Frames::Submit(VkSemaphore wait, VkSemaphore signal) {
 
     if (next.blocks.size() <= next.block + (this->m_isShort ? FEW_SPARE_BLOCKS : SPARE_BLOCKS)) {
         next.spared = 0;
-    } else if (++next.spared > SPARE_SUBMISSIONS) {
+    } else if (++next.spared > (this->m_isShort ? FEW_SPARE_SUBMISSIONS : SPARE_SUBMISSIONS)) {
         this->Release(next.blocks.back());
         next.blocks.pop_back();
         next.spared = 0;
