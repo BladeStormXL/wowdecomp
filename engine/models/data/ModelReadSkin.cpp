@@ -21,6 +21,8 @@ constexpr size_t VERTEX_WEIGHTS = 0x0C;
 constexpr uint32_t MAX_STAGES = 8;
 /// A vertex names a bone in a byte.
 constexpr uint32_t NAMED_BONES = 256;
+/// The effects the stock client has by number, from 1; 0 is a batch that is not drawn.
+constexpr uint32_t STOCK_EFFECTS = 3;
 
 /// Gives back to the sink what it made when the skin is refused after it.
 struct SinkGuard {
@@ -36,6 +38,29 @@ struct SinkGuard {
 
 uint16_t Word(Bytes block, ArrayRef list, uint32_t index) {
     return Load<uint16_t>(block, list.offset + static_cast<size_t>(index) * 2);
+}
+
+/**
+ * The coordinates the programs of the game read for a texture of a stock batch, from its effect as the client computes
+ * it. CM2Shared::GetEffect names the program of the vertices: one texture has Diffuse_Env, or Diffuse_T1 when the model
+ * lists 0, or Diffuse_T2. Two have Diffuse_T1_T2, Diffuse_T1_Env, Diffuse_Env_T2 or Diffuse_Env_Env, whatever is listed.
+ * Diffuse_Env_T2 reads the first set for its second texture, in spite of its name.
+ */
+uint8_t StockCoordinates(uint32_t effect, uint32_t textures, uint32_t stage, uint16_t listed) {
+    // The effects by number all have Diffuse_T1_Env.
+    const bool byNumber = effect & ModelBatch::EFFECT_BY_NUMBER;
+    const bool firstEnvironment = !byNumber && effect & ModelBatch::EFFECT_ENVIRONMENT << 4;
+    const bool secondEnvironment = byNumber || effect & ModelBatch::EFFECT_ENVIRONMENT;
+
+    if (stage == 0 ? firstEnvironment : stage == 1 && secondEnvironment) {
+        return ModelTextureStage::ENVIRONMENT;
+    }
+
+    if (textures == 1 && !byNumber) {
+        return listed != 0;
+    }
+
+    return stage == 1 && !firstEnvironment;
 }
 
 } // namespace
@@ -200,7 +225,7 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
         }
 
         if (section.centerBone >= boneCount) {
-            // The original reads the matrix whatever the number is; no file of the game has one out of range.
+            // No file of the game has one out of range.
             notes.centerBonesPastEnd++;
             section.centerBone = 0;
         }
@@ -308,6 +333,21 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
             batch.effect = static_cast<uint16_t>(packed);
         }
 
+        if (!layout.newer) {
+            batch.flags |= ModelBatch::F_STOCK_EFFECT;
+
+            if (batch.effect & ModelBatch::EFFECT_BY_NUMBER) {
+                const uint32_t number = batch.effect & ~ModelBatch::EFFECT_BY_NUMBER;
+
+                if (number > STOCK_EFFECTS) {
+                    source.Refuse("batches", "batch " + std::to_string(i) + " has the effect " + std::to_string(number) + ", and the client has " + std::to_string(STOCK_EFFECTS), at + 2);
+                    return nullptr;
+                }
+
+                notes.stockEffectsByNumber++;
+            }
+        }
+
         batch.stageCount = static_cast<uint8_t>(textures);
         notes.batchesOverFourTextures += textures > 4;
         notes.mostTextures = std::max<uint32_t>(notes.mostTextures, textures);
@@ -348,12 +388,9 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
                 stage.coordinates = ModelTextureStage::BY_EFFECT;
                 notes.coordinatesByEffect++;
                 notes.newerCoordinatesListed += coordinatesListed;
-            } else if (coordinates <= 1) {
-                stage.coordinates = static_cast<uint8_t>(coordinates);
-            } else if (coordinates == 2) {
-                notes.coordinatesOdd++;
             } else {
-                stage.coordinates = ModelTextureStage::ENVIRONMENT;
+                stage.coordinates = StockCoordinates(batch.effect, textures, k, coordinates);
+                notes.coordinatesOdd += stage.coordinates != (coordinates > 2 ? ModelTextureStage::ENVIRONMENT : coordinates);
             }
 
             if (weight < model.textureWeights.size()) {

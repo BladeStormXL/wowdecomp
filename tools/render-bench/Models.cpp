@@ -204,8 +204,8 @@ struct Counts {
         withoutFile.Print("sequences without a file");
         withoutName.Print("skins without a name");
         printf("%s notes: batches: %u colours, %u transforms past the end, read as none; weights past the end, read as none: %u of a first texture, %u of a later one; %u textures past the end, kept; "
-               "%u coordinates 2, read as 0; %u coordinates left to the effect, %u of them listed all the same; %u batches over 4 textures, most %u\n", kind, notes.colorsPastEnd,
-            notes.transformsPastEnd, notes.firstWeightsPastEnd, notes.laterWeightsPastEnd, notes.texturesPastEnd, notes.coordinatesOdd, notes.coordinatesByEffect, notes.newerCoordinatesListed,
+               "%u coordinates of a stock texture that are not those listed; %u stock batches with the number of an effect; %u coordinates left to the effect, %u of them listed all the same; %u batches over 4 textures, most %u\n", kind, notes.colorsPastEnd,
+            notes.transformsPastEnd, notes.firstWeightsPastEnd, notes.laterWeightsPastEnd, notes.texturesPastEnd, notes.coordinatesOdd, notes.stockEffectsByNumber, notes.coordinatesByEffect, notes.newerCoordinatesListed,
             notes.batchesOverFourTextures, notes.mostTextures);
         printf("%s notes: %u centre bones past the end, read as 0; %u models whose coordinates name bones; %u batches with second flags left out; %u textures without a file number; "
                "%u emitters past the extras, %u past the geosets, %u materials or emitters past the material extras; %u stock blocks inside a chunk; %u lists of a parent's chunk that do not fit; "

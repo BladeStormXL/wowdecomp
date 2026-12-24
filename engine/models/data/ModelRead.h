@@ -60,6 +60,7 @@ struct ModelReadNotes {
     uint32_t emitterExtrasShort = 0;
     uint32_t emitterGeosetsShort = 0;
     uint32_t materialExtrasShort = 0;
+
     /// Models of the stock version inside a chunk: read as stock, the chunks beside them are not read.
     uint32_t stockBlocksInChunks = 0;
     /// Lists of keys of the chunks for the sequences of a parent that do not fit their chunk: left empty.
@@ -71,13 +72,16 @@ struct ModelReadNotes {
     uint32_t blendOutZeroKept = 0;
     /// Stages whose texture is past the end of the list: kept, the game draws them black.
     uint32_t texturesPastEnd = 0;
-    /// Stages that ask for a set of coordinates the vertex does not have (2): the first set.
+    /// Stages of a stock model that lists other coordinates for them than the programs of the game read, 2 among
+    /// them, a set no vertex has: they have what is read.
     uint32_t coordinatesOdd = 0;
     /// Stages of a newer model that lists no set of coordinates at their place: the effect of the batch says it.
     uint32_t coordinatesByEffect = 0;
     /// Batches with more than 4 textures, and the most textures met in one.
     uint32_t batchesOverFourTextures = 0;
     uint32_t mostTextures = 0;
+    /// Batches of a stock skin whose file gives the effect by its number: kept.
+    uint32_t stockEffectsByNumber = 0;
     /// Vertices that name a place past the end of the list of bones of their section: bone 0.
     uint32_t bonesPastPalette = 0;
     /// Sections of a stock skin with a level: the stock client reads their first index in 16 bits.

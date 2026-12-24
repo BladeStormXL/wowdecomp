@@ -552,6 +552,18 @@ bool ModelUse(const ModelSkin& skin, const ModelCheckSink& sink, const ModelData
             || (batch.color != ModelBatch::NONE && batch.color >= model.colors.size())) {
             return Fault("a batch that names a section, a material, a colour or a texture that is none");
         }
+
+        const bool stock = batch.flags & ModelBatch::F_STOCK_EFFECT;
+
+        if (stock && batch.effect & ModelBatch::EFFECT_BY_NUMBER && (batch.effect & ~ModelBatch::EFFECT_BY_NUMBER) > 3) {
+            return Fault("a stock batch with an effect the client does not have");
+        }
+
+        for (const ModelTextureStage& stage : skin.stages.subspan(batch.firstStage, batch.stageCount)) {
+            if (stock == (stage.coordinates == ModelTextureStage::BY_EFFECT)) {
+                return Fault("a stock batch whose coordinates are left to its effect, or a newer one whose are not");
+            }
+        }
     }
 
     for (const ModelTextureStage& stage : skin.stages) {

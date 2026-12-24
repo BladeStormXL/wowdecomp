@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <cstring>
 #include <string_view>
+#include <utility>
+#include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/models/M2BoneError.h"
 #include "engine/models/M2Data.h"
 #include "engine/models/M2Model.h"
@@ -102,6 +104,37 @@ struct Point {
     uint32_t sequence;
     uint32_t time;
 };
+
+/** What a program of vertices of the game gives each texture. */
+struct VertexProgram {
+    std::string_view name;
+    uint8_t coordinates[2];
+};
+
+constexpr uint8_t SPHERE = ModelTextureStage::ENVIRONMENT;
+
+/// Read in the code of the game's own files (Shaders\Vertex\vs_2_0 and vs_3_0, every permutation): the set of
+/// coordinates each output is made from.
+constexpr VertexProgram VERTEX_PROGRAMS[] = {
+    { "Diffuse_T1Combiners_", { 0, 0 } },
+    { "Diffuse_T2Combiners_", { 1, 0 } },
+    { "Diffuse_EnvCombiners_", { SPHERE, 0 } },
+    { "Diffuse_T1_T2Combiners_", { 0, 1 } },
+    { "Diffuse_T1_EnvCombiners_", { 0, SPHERE } },
+    { "Diffuse_Env_T2Combiners_", { SPHERE, 0 } },
+    { "Diffuse_Env_EnvCombiners_", { SPHERE, SPHERE } },
+};
+
+/// The program of a batch the client chooses, by its own function: null when it is none of those above.
+const VertexProgram* ProgramOf(CM2Shared& shared, M2Batch& batch) {
+    // Without shaders an effect is its name alone: the names of its two programs, one after the other.
+    const BOOL shaders = std::exchange(CShaderEffect::s_enableShaders, FALSE);
+    const CShaderEffect* const effect = shared.GetEffect(&batch);
+    CShaderEffect::s_enableShaders = shaders;
+    const std::string_view name = effect ? effect->m_key.m_str : "";
+    const auto found = std::ranges::find_if(VERTEX_PROGRAMS, [&](const VertexProgram& program) { return name.starts_with(program.name); });
+    return found == std::end(VERTEX_PROGRAMS) ? nullptr : &*found;
+}
 
 } // namespace
 
@@ -751,9 +784,9 @@ void ModelReference::CompareSkin(const ModelSkin& skin, const ModelSkinGeometry&
     m_shared->m_skinData = nullptr;
 
     for (uint32_t i = 0; i < old.batches.count; i++) {
-        const M2Batch& o = old.batches[i];
+        M2Batch& o = m_skin->batches[i];
         const ModelBatch& n = skin.batches[i];
-        const uint16_t flags = o.m_flags;
+        const uint16_t flags = o.m_flags | ModelBatch::F_STOCK_EFFECT;
         // The client draws a batch without a colour when the number is past the colours.
         const uint16_t color = o.m_colorIndex < data.colors.count ? o.m_colorIndex : ModelBatch::NONE;
         d.Same(flags == n.flags && o.m_priorityPlane == n.priority && o.m_shader == n.effect && o.m_skinSectionIndex == n.section && color == n.color && o.m_materialIndex == n.material
@@ -763,16 +796,19 @@ void ModelReference::CompareSkin(const ModelSkin& skin, const ModelSkinGeometry&
             continue;
         }
 
+        // The coordinates are those of the program the client draws the batch with.
+        const VertexProgram* const program = o.m_textureCount && o.m_textureCount <= 2 ? ProgramOf(*m_shared, o) : nullptr;
+        d.Same(program || !o.m_textureCount, "a batch the client has no known program for");
+
         for (uint32_t k = 0; k < o.m_textureCount; k++) {
             const ModelTextureStage& stage = skin.stages[n.firstStage + k];
             const uint16_t texture = data.textureCombos[o.m_textureComboIndex + k];
-            const uint16_t coordinates = data.textureCoordCombos[o.m_textureCoordComboIndex + k];
             const uint16_t weight = data.textureWeightCombos[o.m_textureWeightComboIndex];
             const uint16_t transform = data.textureTransformCombos[o.m_textureTransformComboIndex + k];
             const uint8_t wrap = texture < data.textures.count ? static_cast<uint8_t>(data.textures[texture].m_flags & 3) : 0;
             d.Same(stage.texture == texture && stage.wrap == wrap && stage.weight == (weight < data.textureWeights.count ? weight : ModelTextureStage::NONE)
-                       && stage.transform == (transform < data.textureTransforms.count ? transform : ModelTextureStage::NONE)
-                       && stage.coordinates == (coordinates <= 1 ? coordinates : coordinates == 2 ? 0 : ModelTextureStage::ENVIRONMENT), "a texture of a batch");
+                       && stage.transform == (transform < data.textureTransforms.count ? transform : ModelTextureStage::NONE), "a texture of a batch");
+            d.Same(!program || stage.coordinates == program->coordinates[k], "the coordinates of a texture of a batch");
         }
     }
 

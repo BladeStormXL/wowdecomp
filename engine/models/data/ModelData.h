@@ -278,9 +278,10 @@ struct SkeletonData {
     std::span<const ModelAttachment> attachments;
     std::span<const uint16_t> attachmentLookup;
     /// The files of the keys of the sequences that are read later, when the files are named by number. The file
-    /// of a sequence is looked for by its id and variation: in the list of the model when it has one, else in this
-    /// list, else in the list of the skeleton `parentFile` names. A stock model has no list: the file is named
-    /// after the model, its id in four digits and its variation in two (model0060-00.anim).
+    /// of a sequence is looked for by its id and variation in one list, whole: the first that is not empty of the
+    /// list of the model, this one, and that of the skeleton `parentFile` names. A sequence that list does not have
+    /// has no file: the next lists are not asked. A stock model has no list: the file is named after the model, its
+    /// id in four digits and its variation in two (model0060-00.anim).
     struct KeysFile {
         uint16_t id;
         uint16_t variation;
@@ -502,7 +503,8 @@ struct ModelSection {
     uint32_t firstIndex = 0;
     uint32_t indexCount = 0;
     /// A bone of the skeleton (checked): the one every vertex follows when boneInfluences is 0. Else 0, and the
-    /// vertices name their bones themselves.
+    /// vertices name their bones themselves. A model without bones still has one matrix, that of the model itself:
+    /// 0 names it, here and in centerBone.
     uint16_t bone = 0;
     /// Where the list of bones the file gave the section started in the lists of the model, and how long it was.
     /// Not a bone, and nothing is read through it: two sections with the same place shared a list, and the
@@ -529,8 +531,13 @@ struct ModelTextureStage {
     /// take one; that second part is read from the files and is not proved for every effect. A stock batch has one
     /// weight, repeated on its stages. Most newer models list one weight: their later stages have NONE.
     uint16_t weight = NONE;
-    /// 0 or 1: a set of coordinates of the vertex. ENVIRONMENT: made from the normal. BY_EFFECT: always in a newer
-    /// model, whose effect says which set each texture reads.
+    /// The set of coordinates of the vertex this texture reads, 0 or 1. ENVIRONMENT: made from the normal.
+    /// BY_EFFECT: always in a newer model, and only there. Any other value decides alone, and
+    /// ModelBatch::EFFECT_SECOND_COORDINATES is not to be asked; only with BY_EFFECT does the effect say the set.
+    /// For a stock model it is what the programs of the game read, not always what the model lists. One texture has
+    /// the second set for anything listed but 0 and the environment. Two textures have the first set then the
+    /// second, whatever is listed; beside an environment the other one has the first set
+    /// (CM2Shared::GetEffect, and the programs of vertices it names).
     uint8_t coordinates = 0;
     /// A copy of the wrap of the texture entry: ModelTexture::F_WRAP_U and F_WRAP_V.
     uint8_t wrap = 0;
@@ -541,12 +548,14 @@ struct ModelTextureStage {
 
 struct ModelBatch {
     static constexpr uint16_t NONE = 0xFFFF;
-    /// The rest of `effect` is a number of the table of effects of the newer client when this bit is set.
+    /// The rest of `effect` is the number of an effect when this bit is set.
     static constexpr uint16_t EFFECT_BY_NUMBER = 0x8000;
-    /// In an effect without EFFECT_BY_NUMBER: the last texture reads the second set of coordinates.
+    /// In an effect without EFFECT_BY_NUMBER: the last texture reads the second set of coordinates. Of use for a
+    /// newer batch alone, see ModelTextureStage::coordinates: a stock one may read that set without it.
     static constexpr uint16_t EFFECT_SECOND_COORDINATES = 0x4000;
     /// In an effect without EFFECT_BY_NUMBER: how a texture is combined (0 opaque, 1 modulate, 2 decal, 3 add,
-    /// 4 modulate twice, 5 fade, and so on), and the bit beside it for a texture laid by the environment.
+    /// 4 modulate twice, 5 fade, 6 modulate twice and leave the alpha, 7 add and leave the alpha), and the bit
+    /// beside it for a texture laid by the environment.
     static constexpr uint16_t EFFECT_COMBINER_MASK = 0x7;
     static constexpr uint16_t EFFECT_ENVIRONMENT = 0x8;
 
@@ -562,6 +571,9 @@ struct ModelBatch {
         F_PROJECTED_DECAL = 0x200,
         /// The fade on the edges of ModelExtras::edgeFades applies.
         F_EDGE_FADE = 0x400,
+        /// `effect` has the meaning of the stock client. Set by the reader on every batch of a stock skin, and on no
+        /// other: it is not a flag of the file.
+        F_STOCK_EFFECT = 0x800,
     };
 
     uint16_t section = 0;
@@ -570,13 +582,32 @@ struct ModelBatch {
     uint16_t color = NONE;
     int8_t priority = 0;
     uint8_t layer = 0;
-    /// How the textures are combined, in one form whatever the file was. With EFFECT_BY_NUMBER, a number of the
-    /// table of effects. Else the combiners: bits 4 to 7 for the first texture and bits 0 to 3 for the second, each
-    /// an EFFECT_COMBINER_MASK and an EFFECT_ENVIRONMENT, with EFFECT_SECOND_COORDINATES. A newer file holds that
-    /// value; for a stock file the reader computes it from the blend of the material, the combiners of the model
-    /// and the coordinates, as the stock client does when it loads a skin (CM2Shared::SubstituteSimpleShaders).
-    /// The client then draws some batches of a stock section together as one (SubstituteSpecializedShaders): that is
-    /// left to whoever draws, and the batches are here as the file has them.
+    /// How the textures are combined. The form is one, the meaning is not: F_STOCK_EFFECT says which of the two
+    /// clients numbered it, and some stock programs have no equal among the newer ones.
+    ///
+    /// Without EFFECT_BY_NUMBER, bits 4 to 7 are for the first texture and bits 0 to 3 for the second, each an
+    /// EFFECT_COMBINER_MASK and an EFFECT_ENVIRONMENT, with EFFECT_SECOND_COORDINATES:
+    ///   stock, one texture     0 Opaque, 2 Decal, 3 Add, 4 Mod2x, 5 Fade, any other Mod
+    ///   newer, one texture     0 Opaque, any other Mod
+    ///   stock, two textures    0 is Opaque and 1 is Mod, and after either the second is 0 Opaque, 3 Add, 4 Mod2x,
+    ///                          6 Mod2xNA, 7 AddNA, any other Mod. 3 then 1 is Add_Mod, 4 then 1 Mod_Mod2x, 4 then 4
+    ///                          Mod2x_Mod2x. The client has no program for the other pairs and draws them as Mod_Mod;
+    ///                          no file of the game has one
+    ///   newer, two textures    0 is Opaque and any other Mod, and the second is as above, but for 3 and 7 after
+    ///                          Opaque: both are Opaque_AddAlpha, which adds the second texture times its alpha.
+    ///                          The stock Opaque_Add and Opaque_AddNA add it whole
+    ///
+    /// With EFFECT_BY_NUMBER, the rest is a number:
+    ///   stock                  1 Opaque_Mod2xNA_Alpha, 2 Opaque_AddAlpha, 3 Opaque_AddAlpha_Alpha, whose second
+    ///                          texture is laid by the environment; 0 is not drawn
+    ///   newer                  a number of the table of effects, where the same three are 0, 1 and 2
+    ///
+    /// A newer file holds the value. For a stock file the reader computes it from the blend of the material, the
+    /// combiners of the model and the coordinates, as the client does when it loads a skin
+    /// (CM2Shared::SubstituteSimpleShaders). The client then draws some batches of a stock section together as one
+    /// (SubstituteSpecializedShaders), which is where its numbers come from: no file has one. That is left to whoever
+    /// draws, and the batches are here as the file has them. A merged batch keeps the stock number with
+    /// F_STOCK_EFFECT, or takes that number less one without it.
     uint16_t effect = 0;
     uint16_t flags = 0;
     uint8_t stageCount = 0;
