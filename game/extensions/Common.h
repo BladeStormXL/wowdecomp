@@ -154,6 +154,7 @@ namespace ExtensionTables {
     extern const ext_net_api g_net;
     extern const ext_files_api g_files;
     extern const ext_widgets_api g_widgets;
+    extern const ext_objects_api g_objects;
     extern const ext_progress_api g_progress;
     extern const ext_shaders_api g_shaders;
 
@@ -164,10 +165,12 @@ namespace ExtensionTables {
     void FilesForget();
     void WidgetsPublish();
     void WidgetsForget();
+    void ObjectsForget();
 
-    // The script context has closed: what was kept of it, functions and widgets, is forgotten.
+    // The script context has closed: what was kept of it, functions, widgets and objects, is forgotten.
     void KeptContextClosed();
     void WidgetsContextClosed();
+    void ObjectsContextClosed();
     void ProgressForget();
     void ShadersForget();
 }

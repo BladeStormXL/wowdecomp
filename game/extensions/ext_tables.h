@@ -10,12 +10,12 @@ extern "C" {
 
 /*
  * The tables the client gives to its extension host DLL behind get(name, version) of ext_host_api.h: "lua",
- * "interface", "net", "files", "widgets", "progress" and "shaders", each with the version its section names. This
- * header stands alone.
+ * "interface", "net", "files", "widgets", "objects", "progress" and "shaders", each with the version its section names.
+ * This header stands alone.
  *
- * Every function of "lua", "interface", "net", "files" and "widgets" is called on the main thread, the one that calls
- * ext_host_start; from another thread it does nothing and answers 0, null or -1. The few exceptions say so. The
- * functions of "progress" and "shaders" may be called from any thread.
+ * Every function of "lua", "interface", "net", "files", "widgets" and "objects" is called on the main thread, the one
+ * that calls ext_host_start; from another thread it does nothing and answers 0, null or -1. The few exceptions say so.
+ * The functions of "progress" and "shaders" may be called from any thread.
  *
  * Strings are the client's own bytes, zero-terminated unless a length is given. A function pointer given to the client
  * is null to remove it. When the DLL is unloaded the client forgets every function it was given: a script that still
@@ -33,6 +33,7 @@ extern "C" {
 #define EXT_NET_VERSION 1u
 #define EXT_FILES_VERSION 2u
 #define EXT_WIDGETS_VERSION 1u
+#define EXT_OBJECTS_VERSION 1u
 #define EXT_PROGRESS_VERSION 1u
 #define EXT_SHADERS_VERSION 1u
 
@@ -70,8 +71,8 @@ extern "C" {
  *   error, always.
  * Inside `as_own` no finalizer runs: there the collector raises nothing, the other causes stay.
  *
- * The collector takes its turn when a script calls a registered function, before `fn` runs, and in what the scripts
- * do themselves: what the functions of the tables allocate is never left without one.
+ * The collector takes its turn when a script calls a registered function or the method of an object, before `fn` runs,
+ * and in what the scripts do themselves: what the functions of the tables allocate is never left without one.
  *
  * next and raw_set want a table at `index`, raw_geti too: nothing checks it.
  *
@@ -519,6 +520,81 @@ typedef struct ext_widgets_api {
     float (*alpha)(uint64_t widget);
 } ext_widgets_api;
 
+/* ---- "objects", version 1: values of yours that scripts hold, with methods in C. */
+
+/* A method. `fn` is called as a registered function is, by object:Name(...): the object is at index 1. */
+typedef struct ext_method {
+    const char* name;
+    ext_lua_fn fn;
+    void* user;
+} ext_method;
+
+/*
+ * An object is a number for you and a userdata for the scripts. It lives while you hold it or while a script holds it.
+ * The number is never an address, never 0 and never given again; the count is the one of the widgets and of the kept
+ * functions. From the moment the collector has picked the object it is over: alive, push, hold and from_script answer
+ * 0, even before `ended` is called.
+ *
+ * For a script, type() of an object is "userdata" and getmetatable() answers false; no field of it can be written, and
+ * its methods are functions of C. The metatable and the methods carry no taint, whoever used them first.
+ *
+ * No function of this table ever raises a script error or runs a script. from_script, alive, hold and release allocate
+ * nothing in Lua. create and push may: they stop the collector while they work, so that no finalizer of a script runs
+ * inside them, put it back at the very threshold found, and answer 0 when the memory runs out. The taint of the code
+ * that runs is left as found by all of them.
+ */
+typedef struct ext_objects_api {
+    uint32_t struct_size;
+    uint32_t version;
+
+    /*
+     * A type of objects, with or without a script context. The name and the methods are copied, `methods` may be null
+     * when `count` is 0. Answers its number, good until the DLL goes, through every load of the interface; or 0: an
+     * empty name or one already used, a method without a name or a function, the same method twice. A method is no
+     * metamethod, whatever its name.
+     *
+     * `ended`, which may be null, is called once for each object that is over. It can come from inside any call that
+     * allocates in Lua, `create` included: no function of any table may be called in it, and it raises nothing. When
+     * the script context closes, at each load of the interface, it is called for every object, held or not, before the
+     * next context is made. It is never called once the call of EXT_HOST_STAGE_CLOSING has returned; a method called
+     * later raises the error of a function that was removed.
+     */
+    uint32_t (*add_type)(const char* name, const ext_method* methods, uint32_t count, void (*ended)(uint64_t object));
+
+    /*
+     * A new object, held once. 0: no such type, no script context, or the memory runs out. No block of the Lua of the
+     * client is larger than 16 MB, which leaves room for 524288 objects at once.
+     */
+    uint64_t (*create)(uint32_t type);
+
+    /*
+     * The object at `index`, when it is one of this type: the value there is the very userdata made for its number. 0
+     * for any other value, a type that is not its own, an object that is over, a state that is null or not of the
+     * context in place, an index that names no place of the stack. `state` may be a coroutine. It does not hold the
+     * object: hold it before you keep the number.
+     */
+    uint64_t (*from_script)(void* state, int index, uint32_t type);
+
+    /*
+     * Pushes the object on `state`, which may be a coroutine: the same value each time. 1, or 0 with nothing pushed:
+     * an object that is over, a state that is not of the context in place, a stack that cannot grow. The value carries
+     * the taint of the code that runs, as any value pushed.
+     */
+    int (*push)(void* state, uint64_t object);
+
+    /* 1 while the number stands for an object. */
+    int (*alive)(uint64_t object);
+
+    /* Holds the object once more. 1 held, 0 the object is over. */
+    int (*hold)(uint64_t object);
+
+    /*
+     * Takes one hold back, `create` counting for one. With the last, the object lives as long as a script holds it.
+     * On an object that is not held, or that is over: nothing.
+     */
+    void (*release)(uint64_t object);
+} ext_objects_api;
+
 /* ---- "progress", version 1: a window of the client that shows how far a job is. */
 
 /*
@@ -687,6 +763,8 @@ EXT_TABLE_SIZE_IS(ext_interface_api, 56);
 EXT_TABLE_SIZE_IS(ext_net_api, 48);
 EXT_TABLE_SIZE_IS(ext_files_api, 40);
 EXT_TABLE_SIZE_IS(ext_widgets_api, 104);
+EXT_TABLE_SIZE_IS(ext_method, 24);
+EXT_TABLE_SIZE_IS(ext_objects_api, 64);
 EXT_TABLE_SIZE_IS(ext_progress_desc, 40);
 EXT_TABLE_SIZE_IS(ext_progress_api, 40);
 EXT_TABLE_SIZE_IS(ext_shaders_info, 32);

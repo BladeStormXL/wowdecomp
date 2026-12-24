@@ -383,6 +383,7 @@ namespace ExtensionTables {
     static void ContextClosed() {
         KeptContextClosed();
         WidgetsContextClosed();
+        ObjectsContextClosed();
     }
 
     void InterfacePublish() {
