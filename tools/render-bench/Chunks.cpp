@@ -1050,6 +1050,7 @@ void CheckEveryTile(const char* scene) {
     uint32_t tiles = 0;
     uint64_t chunks = 0;
     uint64_t squares = 0;
+    uint64_t smaller = 0;
     uint64_t bytes = 0;
     uint64_t hash = 0xCBF29CE484222325;
     double seconds = 0.0;
@@ -1066,19 +1067,24 @@ void CheckEveryTile(const char* scene) {
 
         bool refused = false;
         const std::unique_ptr<TerrainTile> tile = ReadApart(x, y, refused);
+        const uint32_t ownShift = tile->weightsShift;
         tiles++;
 
-        for (uint32_t i = 0; i < TERRAIN_CHUNKS_PER_TILE; i++) {
-            const TerrainChunk& chunk = tile->chunks[i];
+        // Then once more for each smaller square: the same bytes hold those too, and no map here has any.
+        for (uint32_t i = 0; i < TERRAIN_CHUNKS_PER_TILE * (4 - ownShift); i++) {
+            const TerrainChunk& chunk = tile->chunks[i % TERRAIN_CHUNKS_PER_TILE];
+            tile->weightsShift = ownShift + i / TERRAIN_CHUNKS_PER_TILE;
+            const bool own = tile->weightsShift == ownShift;
             const uint32_t count = TerrainSquares::Count(chunk);
             const uint32_t weights = TerrainSquares::WeightCount(chunk);
             made.assign(static_cast<size_t>(count) * TERRAIN_SQUARE_BYTES, UNWRITTEN);
             const double start = ClockRealSeconds();
             TerrainSquares::Make(*tile, chunk, big, made.data());
-            seconds += ClockRealSeconds() - start;
-            chunks += count != 0;
-            squares += count;
-            bytes += made.size();
+            seconds += own ? ClockRealSeconds() - start : 0.0;
+            chunks += own && count;
+            squares += own ? count : 0;
+            smaller += own ? 0 : count;
+            bytes += own ? made.size() : 0;
 
             for (const uint8_t byte : made) {
                 hash = (hash ^ byte) * 0x100000001B3;
@@ -1092,14 +1098,14 @@ void CheckEveryTile(const char* scene) {
                 }
 
                 if (memcmp(made.data() + static_cast<size_t>(square) * TERRAIN_SQUARE_BYTES, expected.data(), TERRAIN_SQUARE_BYTES)) {
-                    Fault("tile %d %d: chunk %u: square %u of %u is not the file's", x, y, i, square, count);
+                    Fault("tile %d %d: chunk %u: square %u of %u, %u places on a side, is not the file's", x, y, i % TERRAIN_CHUNKS_PER_TILE, square, count, TERRAIN_SQUARE_SIDE >> tile->weightsShift);
                 }
             }
         }
     }
 
-    printf("chunks: %s: every tile: %u tiles, %llu chunks with squares, %llu squares made (%s a place), %.1f MB, hash %016llx; %.3f us to make those of a chunk; %u faults so far\n", scene, tiles, Wide(chunks), Wide(squares),
-        big ? "a byte" : "4 bits", static_cast<double>(bytes) / 1048576.0, Wide(hash), chunks ? seconds * 1.0e6 / static_cast<double>(chunks) : 0.0, s_faults);
+    printf("chunks: %s: every tile: %u tiles, %llu chunks with squares, %llu squares made (%s a place), %.1f MB, and %llu read as smaller ones; hash %016llx; %.3f us to make those of a chunk; %u faults so far\n", scene, tiles, Wide(chunks), Wide(squares),
+        big ? "a byte" : "4 bits", static_cast<double>(bytes) / 1048576.0, Wide(smaller), Wide(hash), chunks ? seconds * 1.0e6 / static_cast<double>(chunks) : 0.0, s_faults);
     fflush(stdout);
 }
 

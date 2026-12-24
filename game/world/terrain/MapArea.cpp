@@ -3,7 +3,6 @@
 #include "game/world/map/MapDefs.h"
 #include <algorithm>
 #include <array>
-#include <atomic>
 #include <cstring>
 #include <memory>
 #include <span>
@@ -92,8 +91,6 @@ struct TerrainTileLoad {
     TerrainSquares::ChunkSet squaresWanted;
     /// Null when no chunk was wanted.
     std::shared_ptr<TerrainSquares::Ahead> squares;
-    /// The main thread waits for the tile: it makes the squares that are not there yet with the loops of the frame.
-    std::atomic<bool> hurry = false;
 
     /**
      * Makes the tile from its files, once the ground is read. The other files are read here, on the thread of the
@@ -106,9 +103,9 @@ struct TerrainTileLoad {
 
         this->ParseFiles();
 
-        if (this->tile && this->squaresWanted.any() && !this->hurry) {
+        if (this->tile && this->squaresWanted.any()) {
             this->squares = std::make_shared<TerrainSquares::Ahead>(this->tile, this->facts.bigWeights);
-            this->squares->Make(this->squares->Ask(this->squaresWanted), &this->hurry);
+            this->squares->Make(this->squares->Ask(this->squaresWanted));
         }
 
         this->parsed = true;
@@ -456,7 +453,7 @@ void CMapArea::MakeSquaresAhead() {
     const TerrainSquares::ChunkSet asked = this->m_squares->Ask(wanted);
 
     if (asked.any()) {
-        JobThreads::Run([squares = this->m_squares, asked] { squares->Make(asked, nullptr); });
+        JobThreads::Run([squares = this->m_squares, asked] { squares->Make(asked); });
     }
 }
 
@@ -550,15 +547,8 @@ void CMapArea::Attach(std::shared_ptr<TerrainTile> read, std::shared_ptr<Terrain
     this->LoadTextures();
 }
 
-void CMapArea::WaitLoad() {
-    this->load->hurry = true;
-    AsyncFileReadWait(this->asyncObject);
-}
-
 void CMapArea::CancelLoad() {
     if (this->asyncObject) {
-        this->load->hurry = true;
-
         // A read the file thread still holds frees its load itself, once the thread has let go of it.
         if (AsyncFile::Cancel(this->asyncObject, CMapArea::FreeAsyncObject)) {
             delete this->load;

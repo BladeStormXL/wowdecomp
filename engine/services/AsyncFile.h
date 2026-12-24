@@ -47,6 +47,11 @@ int32_t AsyncFileReadPollHandler(const void* data, void* param);
 void AsyncFileReadSetProgressCallback(void (*callback)(float, void*), void* param);
 void AsyncFileReadWait(CAsyncObject* object);
 /**
+ * Whether the main thread is in AsyncFileReadWait: a job that can do with less then ends soon, as the file waited for may
+ * need its thread. From any thread.
+ */
+bool AsyncFileReadIsWaiting();
+/**
  * Waits until the disk thread has read one more file, for as long as timeoutMs at most. Returns at once when a read file
  * still waits for its callback.
  */

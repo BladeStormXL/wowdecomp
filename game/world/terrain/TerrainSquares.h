@@ -89,11 +89,10 @@ class Ahead {
 
     /**
      * Makes the squares Ask noted, but for those that were taken since. It leaves the rest missing once the squares made
-     * ahead have all the memory they may have.
-     *
-     * @param enough    set by another thread: it then ends after the chunk it is at. May be null
+     * ahead have all the memory they may have, and when the main thread waits for a file: the frame then makes what it
+     * needs with its loops.
      */
-    void Make(const ChunkSet& asked, const std::atomic<bool>* enough);
+    void Make(const ChunkSet& asked);
 
     bool IsReady(uint32_t chunk) const;
 

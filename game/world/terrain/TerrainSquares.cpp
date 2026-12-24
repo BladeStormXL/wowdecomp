@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 #include "engine/base/Jobs.h"
+#include "engine/services/AsyncFile.h"
 #include "engine/services/JobThreads.h"
 #include "engine/storm/storm.h"
 #include "game/world/terrain/TerrainChunkNotices.h"
@@ -350,7 +351,7 @@ TerrainSquares::ChunkSet TerrainSquares::Ahead::Ask(const ChunkSet& chunks) {
     return asked;
 }
 
-void TerrainSquares::Ahead::Make(const ChunkSet& asked, const std::atomic<bool>* enough) {
+void TerrainSquares::Ahead::Make(const ChunkSet& asked) {
     bool stop = false;
 
     for (uint32_t chunk = 0; chunk < TERRAIN_CHUNKS_PER_TILE; chunk++) {
@@ -358,7 +359,7 @@ void TerrainSquares::Ahead::Make(const ChunkSet& asked, const std::atomic<bool>*
             continue;
         }
 
-        stop = stop || m_abandoned.load(std::memory_order_relaxed) || (enough && enough->load(std::memory_order_relaxed));
+        stop = stop || m_abandoned.load(std::memory_order_relaxed) || AsyncFileReadIsWaiting();
         uint8_t state = STATE_ASKED;
 
         // It may have been made with the frame's loops since, or be far from the view by now.
