@@ -1,0 +1,43 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include "engine/graphics/device/world-programs/Records.h"
+#include "engine/models/Types.h"
+
+/**
+ * What a batch of a model asks of the program that draws it.
+ */
+struct ModelSurface {
+    /// M2Batch::m_shader and m_textureCount, as CM2Shared leaves them: its special numbers stand for two textures.
+    uint16_t shader = 0;
+    uint32_t textureCount = 1;
+    /// Whether the file has its only texture read with other coordinates than the first ones (M2Data::textureCoordCombos).
+    bool secondCoordinates = false;
+    M2BLEND blend = M2BLEND_OPAQUE;
+    /// M2Material::m_flags.
+    uint16_t materialFlags = 0;
+    /// M2SkinSection::boneInfluences. For 0 the vertices name no bone: ObjectGpu::firstBone is then the one CM2Model::PlaceBones gives
+    /// for the section, and the model needs an object of its own for it.
+    uint32_t boneInfluences = 4;
+    /// Texture words (WorldRenderer::TextureWord), with the wrap of the M2Texture and not that of the texture, which models share.
+    uint32_t textures[2] = {};
+    /// Whether the file has a matrix for the coordinates of each (M2Data::textureTransformCombos).
+    bool moves[2] = {};
+};
+
+struct ModelProgram {
+    /// GXVK_FORMULA_MODEL_*, for WorldPipeline::formula.
+    uint32_t formula = 0;
+    /// For WorldPipeline::unread.
+    uint32_t unread = 0;
+};
+
+/**
+ * Finds the formula of a batch, as CM2Shared::GetEffect finds the programs of the game, and writes in its record the textures and
+ * the flags the formula reads. GXVK_MODEL_COORDINATES_MOVED says which matrices the parameters have to hold: the programs of the
+ * game leave some of the file's out.
+ *
+ * @return nothing for a combiner that none of the game's own files asks for, which is left to the programs of the game
+ */
+std::optional<ModelProgram> SetModelMaterial(GxVk::MaterialGpu& record, const ModelSurface& surface);

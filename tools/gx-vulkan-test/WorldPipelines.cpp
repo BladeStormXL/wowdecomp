@@ -12,9 +12,11 @@
 #include <vector>
 #include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/vulkan/WorldPipelines.h"
 #include "engine/graphics/device/vulkan/WorldTables.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
+#include "engine/models/ModelFormulas.h"
 #include "tools/gx-vulkan-test/Test.h"
 
 using namespace GxVk;
@@ -897,8 +899,84 @@ static void CheckBuildingSurfaces(Test& test) {
     tables.Destroy();
 }
 
+static void CheckModelSurfaces() {
+    struct Combiner {
+        uint16_t shader;
+        uint32_t textures;
+        std::optional<uint32_t> formula;
+    };
+
+    static constexpr Combiner COMBINERS[] = {
+        { 0x00, 1, GXVK_FORMULA_MODEL_OPAQUE },
+        { 0x10, 1, GXVK_FORMULA_MODEL_MOD },
+        { 0x40, 1, GXVK_FORMULA_MODEL_MOD2X },
+        // As CM2Shared::GetEffect: a number no file has is Mod.
+        { 0x60, 1, GXVK_FORMULA_MODEL_MOD },
+        { 0x01, 2, GXVK_FORMULA_MODEL_OPAQUE_MOD },
+        { 0x05, 2, GXVK_FORMULA_MODEL_OPAQUE_MOD },
+        { 0x14, 2, GXVK_FORMULA_MODEL_MOD_MOD2X },
+        { 0x41, 2, GXVK_FORMULA_MODEL_MOD_MOD2X },
+        { 0x44, 2, GXVK_FORMULA_MODEL_MOD2X_MOD2X },
+        { 0x31, 2, GXVK_FORMULA_MODEL_ADD_MOD },
+        { 0x8001, 2, GXVK_FORMULA_MODEL_OPAQUE_MOD2X_NA_ALPHA },
+        { 0x8002, 2, GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA },
+        { 0x8003, 2, GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA_ALPHA },
+        // For the programs of the game: no file of its own asks for them.
+        { 0x20, 1, std::nullopt },
+        { 0x30, 1, std::nullopt },
+        { 0x50, 1, std::nullopt },
+        { 0x8000, 2, std::nullopt },
+        { 0x8004, 2, std::nullopt },
+    };
+    const bool found = std::ranges::all_of(COMBINERS, [](const Combiner& combiner) {
+        MaterialGpu record = {};
+        const std::optional<ModelProgram> program = SetModelMaterial(record, { .shader = combiner.shader, .textureCount = combiner.textures, .textures = { 100, 101 } });
+        return program.has_value() == combiner.formula.has_value() && (!program || program->formula == *combiner.formula)
+            && (!combiner.formula || (record.textures[0] == 100 && record.textures[1] == (combiner.textures == 2 ? 101 : 0)));
+    });
+    Expect(found, "each combiner of a model has its formula, and those no file asks for have none");
+
+    constexpr uint32_t WEIGHTS = 1u << GXVK_INPUT_BLENDWEIGHT;
+    constexpr uint32_t BONES = 1u << GXVK_INPUT_BLENDINDICES;
+    constexpr uint32_t SECOND = 1u << (GXVK_INPUT_TEXCOORD0 + 1);
+    const auto leavesOut = [](const ModelSurface& surface, uint32_t unread) {
+        MaterialGpu record = {};
+        return SetModelMaterial(record, surface).value_or(ModelProgram()).unread == unread;
+    };
+    Expect(leavesOut({ .shader = 0x10, .boneInfluences = 0 }, WEIGHTS | BONES | SECOND) && leavesOut({ .shader = 0x10, .boneInfluences = 1 }, WEIGHTS | SECOND) && leavesOut({ .shader = 0x10, .boneInfluences = 2 }, SECOND)
+            && leavesOut({ .shader = 0x10, .secondCoordinates = true }, 0) && leavesOut({ .shader = 0x11, .textureCount = 2 }, 0) && leavesOut({ .shader = 0x18, .textureCount = 2 }, SECOND)
+            && leavesOut({ .shader = 0x91, .textureCount = 2 }, SECOND) && leavesOut({ .shader = 0x8001, .textureCount = 2 }, SECOND),
+        "a model reads of its vertices only what its bones and textures need");
+}
+
+static void CheckModelPipelines(Test& test) {
+    const TargetFormats targets = { test.desc.colorFormat, test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT };
+    WorldPipelines pipelines;
+    pipelines.Create(test.pipelines);
+    pipelines.Update(targets);
+    bool made = true;
+    bool refused = true;
+
+    for (uint32_t formula = GXVK_FORMULA_MODELS_FIRST; formula <= GXVK_FORMULA_MODELS_LAST; formula++) {
+        for (uint32_t number = 0; number < 4; number++) {
+            WorldPipeline pipeline = Building(GxVBF_PBNT2, number & 1 ? GxBlend_AlphaKey : GxBlend_Opaque);
+            pipeline.formula = formula;
+            pipeline.shadow = number & 2;
+            made &= pipelines.Get(pipeline, targets) != VK_NULL_HANDLE;
+            pipeline.vertices = GxVBF_PNT2;
+            refused &= pipelines.Get(pipeline, targets) == VK_NULL_HANDLE;
+        }
+    }
+
+    Expect(made, "each formula of a model has its pipelines");
+    Expect(refused, "and none for vertices without bones");
+    pipelines.Destroy();
+}
+
 void CheckWorldPipelines(Test& test) {
     CheckBuildingNumbers();
+    CheckModelSurfaces();
+    CheckModelPipelines(test);
     CheckPreparation(test);
     CheckNoWait(test);
     CheckBackBuffers(test);

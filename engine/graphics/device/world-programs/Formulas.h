@@ -23,6 +23,73 @@
 // GxBlend_Alpha, and the card has to take two sources in it.
 #define GXVK_FORMULA_PARTICLES_JOINED 2
 
+// The models (Model.hlsl), which have the vertices of GxVBF_PBNT2: a formula for each combiner of the game that a file asks for. The
+// blends that hide nothing below have their own fog. SetModelMaterial finds the formula of a batch, with its flags.
+//
+//   v      = the light * diffuse + emissive, 0 to 1; what the light gives is 1 with GXVK_MODEL_UNLIT
+//   a      = the opacity
+//   color  = lit * v in the shadow, + added, in the fog. Nothing is doubled.
+//   alpha  = below the limit nothing is drawn.
+//
+//   ObjectGpu::firstBone       the first bone of the model: they go to the space of the view, or to the world of its toView. The
+//                              rest of the record is not read
+//   LightGpu                   in the same space. Its rule is not read: it is the material that is lit or not
+//   WorldPipeline::unread      what of the vertices is left out. Without the weights they follow the first bone they name, and without
+//                              the numbers of bones the first one of the object. The last texture has the second coordinates, if any
+//   MaterialGpu::flags         GXVK_MODEL_*
+//   MaterialGpu::textures      one or two
+//   InstanceGpu::parameters    GXVK_MODEL_ROWS rows, then two for each texture whose coordinates move (GXVK_MODEL_COORDINATES_MOVED), the
+//                              first texture first: those of its matrix, whose third column is not read
+//       row 0                  diffuse, and the opacity
+//       row 1                  emissive, and the alpha a pixel needs, from 0 to 1
+//
+// t1, t2: the textures, with their alpha.
+//
+//                                                    lit                             added          alpha
+#define GXVK_FORMULA_MODEL_OPAQUE 3                 // t1                              0              a
+#define GXVK_FORMULA_MODEL_MOD 4                    // t1                              0              t1.a * a
+#define GXVK_FORMULA_MODEL_MOD2X 5                  // t1 * 2                          0              t1.a * a * 2
+#define GXVK_FORMULA_MODEL_OPAQUE_OPAQUE 6          // t1 * t2                         0              a
+#define GXVK_FORMULA_MODEL_OPAQUE_MOD 7             // t1 * t2                         0              t2.a * a
+#define GXVK_FORMULA_MODEL_OPAQUE_MOD2X 8           // t1 * t2 * 2                     0              t2.a * a * 2
+#define GXVK_FORMULA_MODEL_OPAQUE_MOD2X_NA 9        // t1 * t2 * 2                     0              a
+#define GXVK_FORMULA_MODEL_OPAQUE_MOD2X_NA_ALPHA 10 // from t1 * t2 * 2 to t1 by t1.a  0              a
+#define GXVK_FORMULA_MODEL_OPAQUE_ADD 11            // t1                              t2             a + t2.a
+#define GXVK_FORMULA_MODEL_OPAQUE_ADD_NA 12         // t1                              t2             a
+#define GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA 13      // t1                              t2 * t2.a      a
+#define GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA_ALPHA 14 // t1 + t2 * t2.a * (1 - t1.a)     0              a
+#define GXVK_FORMULA_MODEL_MOD_OPAQUE 15            // t1 * t2                         0              t1.a * a
+#define GXVK_FORMULA_MODEL_MOD_MOD 16               // t1 * t2                         0              t1.a * t2.a * a
+#define GXVK_FORMULA_MODEL_MOD_MOD2X 17             // t1 * t2 * 2                     0              t1.a * t2.a * a * 2
+#define GXVK_FORMULA_MODEL_MOD_MOD2X_NA 18          // t1 * t2 * 2                     0              t1.a * a
+#define GXVK_FORMULA_MODEL_MOD_ADD 19               // t1                              t2             t1.a * a + t2.a
+#define GXVK_FORMULA_MODEL_MOD_ADD_NA 20            // t1                              t2             t1.a * a
+#define GXVK_FORMULA_MODEL_MOD2X_MOD2X 21           // t1 * t2 * 4                     0              t1.a * t2.a * a * 4
+#define GXVK_FORMULA_MODEL_ADD_MOD 22               // t2                              t1 * t2        (t1.a + a) * t2.a
+
+#define GXVK_FORMULA_MODELS_FIRST 3
+#define GXVK_FORMULA_MODELS_TWO_TEXTURES 6 // the first of those that read a second one
+#define GXVK_FORMULA_MODELS_LAST 22
+
+// The rows every model has in its parameters.
+#define GXVK_MODEL_ROWS 2
+
+// MaterialGpu::flags of a model.
+#define GXVK_MODEL_UNLIT 0x1u
+#define GXVK_MODEL_SHADOWLESS 0x2u // it receives no shadow, whatever its light has
+// The color of its fog. A light has one color, and the same light falls on batches of any blend.
+#define GXVK_MODEL_FOG_MASK 0x70u
+#define GXVK_MODEL_FOG_LIGHT 0x00u // that of the light setting
+#define GXVK_MODEL_FOG_NONE 0x10u
+#define GXVK_MODEL_FOG_BLACK 0x20u
+#define GXVK_MODEL_FOG_WHITE 0x30u
+#define GXVK_MODEL_FOG_GRAY 0x40u
+// Where each texture is read: these bits for the first one, then for the second.
+#define GXVK_MODEL_COORDINATES_SHIFT 8
+#define GXVK_MODEL_COORDINATES_BITS 4
+#define GXVK_MODEL_COORDINATES_SPHERE 0x1u // where the eye sees something reflected, not the coordinates of the vertices
+#define GXVK_MODEL_COORDINATES_MOVED 0x2u // through a matrix
+
 // The surfaces of the newer buildings: these numbers are theirs up to the end. SetBuildingMaterial finds the one of a material.
 //
 //   colour = (D * (light + B) * 2 in the shadow, + E), in the fog. The light is as above; a vertex without a colour has no light
@@ -105,7 +172,7 @@
 
 // The specialization constants.
 #define GXVK_WORLD_CONSTANT_FORMULA 0
-#define GXVK_WORLD_CONSTANT_INPUTS 1 // the inputs the vertex format has (GXVK_INPUT_*), a bit each
+#define GXVK_WORLD_CONSTANT_INPUTS 1 // the inputs the vertices have (GXVK_INPUT_*), a bit each
 #define GXVK_WORLD_CONSTANT_SHADOW 2 // whether LightGpu::shadow is looked at
 #define GXVK_WORLD_CONSTANT_ALPHA_TEST 3 // whether MaterialGpu::alphaTest is looked at
 #define GXVK_WORLD_CONSTANTS 4

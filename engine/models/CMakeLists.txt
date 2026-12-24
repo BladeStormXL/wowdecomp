@@ -12,6 +12,7 @@ add_library(Model2 STATIC
     M2ParticleBatches.cpp
     M2Scene.cpp
     M2Shared.cpp
+    ModelFormulas.cpp
 )
 
 target_include_directories(Model2

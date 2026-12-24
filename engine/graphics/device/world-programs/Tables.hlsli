@@ -61,6 +61,13 @@ float4 GetBoneRow(uint row) {
     return tables.boneRows.Get().at[row];
 }
 
+/// The matrix of a bone, by its number in the table.
+float3x4 GetBone(uint number) {
+    const TablesGpu tables = GetTables();
+    const uint row = number * GXVK_BONE_ROWS;
+    return float3x4(tables.boneRows.Get().at[row], tables.boneRows.Get().at[row + 1], tables.boneRows.Get().at[row + 2]);
+}
+
 ParticleGpu GetParticle(uint number) {
     const TablesGpu tables = GetTables();
     return tables.particles.Get().at[number];

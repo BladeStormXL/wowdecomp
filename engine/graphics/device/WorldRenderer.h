@@ -60,7 +60,7 @@ struct ParticleRoom {
 struct WorldPipeline {
     /// GXVK_FORMULA_*: what the program computes.
     uint32_t formula = 0;
-    /// None (GxVertexBufferFormats_Last) for GXVK_FORMULA_PARTICLES and the joined one.
+    /// None (GxVertexBufferFormats_Last) for GXVK_FORMULA_PARTICLES and the joined one, GxVBF_PBNT2 for the models.
     EGxVertexBufferFormat vertices = GxVertexBufferFormats_Last;
     /// It says whether the alpha is tested too (MaterialGpu::alphaTest): not with GxBlend_Opaque, for the GPU to refuse early the
     /// pixels that are hidden.
@@ -68,6 +68,8 @@ struct WorldPipeline {
     /// Whether the lights of the instances may have a shadow (LightGpu::shadow): without this none is received. A program that
     /// looks for one takes longer for a pixel, even where there is none.
     bool shadow = false;
+    /// What the program does not take of the vertices though they have it: GXVK_INPUT_*, a bit each. A vertex takes less time without.
+    uint32_t unread = 0;
     /// As GxRs_Culling: 0 for both sides, 1 and 2 for the side culled.
     uint32_t culling = 1;
     bool depthTest = true;
