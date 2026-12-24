@@ -433,6 +433,12 @@ int main(int argc, char** argv) {
         wrong += failed;
     }
 
+    {
+        const uint32_t failed = RunGroundChecks();
+        printf("checks on the ground: %u wrong\n", failed);
+        wrong += failed;
+    }
+
     if (!arguments.folder.empty()) {
         if (ContainersOf(arguments.folder).empty()) {
             printf("no container in %s\n", arguments.folder.string().c_str());

@@ -66,6 +66,14 @@ Bytes NoiseAsCode(size_t count, uint64_t seed);
  */
 uint32_t RunMadeChecks(const Validator& validator);
 
+/**
+ * The checks of the ground: the choice of programs, the sizes and the places of what the blocks hold, the values
+ * that could break a picture, and fills from several threads.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunGroundChecks();
+
 struct DamagedOptions {
     std::vector<std::filesystem::path> files;
     /// The cases are numbered from first to cases - 1; the same number is the same damage.
