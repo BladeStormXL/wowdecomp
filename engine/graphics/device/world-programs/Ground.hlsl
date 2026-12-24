@@ -60,6 +60,9 @@ GroundVaryings GroundVs(GroundInput input) {
     output.lightFog = float4(received * input.color.rgb, FogFactor(light, distance));
     output.fogColor = PackColor(float4(light.fogColor, 1.0));
     output.shadow = FindShadow(light.shadow, position, normal, distance);
+    // The ground of the older maps has its shadows on slopes along the light too, and at every height.
+    output.shadow.band0Height.w = 0.0;
+    output.shadow.band1Facing.w = 1.2;
     return output;
 }
 
@@ -162,10 +165,13 @@ float4 GroundPs(GroundVaryings input) : SV_Target {
         }
     }
 
-    // As the ground of the older maps: where a shadow is baked and drawn too, it does not darken twice.
-    float leaves = block.bakedShadow ? lerp(1.0 - SHADOW_STRENGTH, 1.0, first.a) : 1.0;
+    // As the ground of the older maps. The bands hold the shadows of all that stands around, near and far: with them the baked one is
+    // left out. The near map alone holds what moves: there the darker of the two counts, and none darkens twice.
+    const uint rule = input.shadow.ruleInside.x;
+    const bool shows = block.bakedShadow && (rule == 0 || rule == GXVK_SHADOW_NEAR);
+    float leaves = shows ? lerp(1.0 - SHADOW_STRENGTH, 1.0, first.a) : 1.0;
 
-    [branch] if (input.shadow.ruleInside.x != 0) {
+    [branch] if (rule != 0) {
         leaves = min(leaves, ShadowLeaves(input.shadow, 1.0));
     }
 
