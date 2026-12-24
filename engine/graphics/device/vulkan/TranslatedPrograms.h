@@ -1,11 +1,10 @@
 #pragma once
 
-#include <condition_variable>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <deque>
 #include <functional>
-#include <mutex>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -26,22 +25,34 @@ namespace GxVk {
  */
 class TranslatedPrograms {
     public:
-    /// Reads a whole file of the game by its name. Called on the thread. False when there is none.
-    using ReadFile = std::function<bool(const std::string& name, std::vector<std::byte>& bytes)>;
+    /// Reads a whole file of the game by its name, unless it is larger than `most` bytes. Called on the thread. False without the bytes.
+    using ReadFile = std::function<bool(const std::string& name, size_t most, std::vector<std::byte>& bytes)>;
+    /// ModernPrograms::Translate, or what a test has in its place.
+    using Translate = std::function<bool(std::span<const std::byte> program, ModernPrograms::Translation& translation, std::string* reason)>;
+    /// A larger file is refused unread.
+    static constexpr size_t MOST_FILE_BYTES = 64u << 20;
+    /// How long the end of the client waits for a translation.
+    static constexpr std::chrono::milliseconds MOST_END{ 2000 };
+    /// A translation that takes longer than this does not end: the programs still asked for are answered as if they were not there.
+    static constexpr std::chrono::milliseconds MOST_TRANSLATION{ 5000 };
 
     /**
      * Nothing is read and no thread is started before the first Find.
      *
      * @param cacheFolder  where the translations are kept; empty for nowhere
      */
-    TranslatedPrograms(ReadFile read, std::string cacheFolder);
-    /// Waits for the program the thread is at, and for none after it.
+    TranslatedPrograms(ReadFile read, std::string cacheFolder, Translate translate = {});
+    /**
+     * Waits for the program the thread is at, and for none after it. A file is waited for as long as it is read, since `read` is the
+     * caller's; a translation for MOST_END at most. After that the thread is left alone with what it has, and ends with the process.
+     */
     ~TranslatedPrograms();
     TranslatedPrograms(const TranslatedPrograms&) = delete;
     TranslatedPrograms& operator=(const TranslatedPrograms&) = delete;
 
     /**
-     * The SPIR-V of a program, which is asked for by the first call. On one thread, always the same.
+     * The SPIR-V of a program, which is asked for by the first call. On one thread, always the same. An answer comes in the end, whatever
+     * becomes of the translator.
      *
      * @return nothing while it is on its way; no words when there is no such program for this client. Words stay where they are as long
      *     as this object lives
@@ -69,34 +80,10 @@ class TranslatedPrograms {
     static std::string CacheName(const ModernPrograms::TranslationKey& key);
 
     private:
-    struct Entry {
-        std::string container;
-        uint32_t entry = 0;
-        ModernPrograms::Stage stage = ModernPrograms::Stage::Unknown;
-        /// With m_mutex held; the words are not touched any more once it is set.
-        bool done = false;
-        std::vector<uint32_t> spirv;
-    };
+    struct Worker;
 
-    struct OpenFile;
-
-    void Run();
-    /// @return false with the reason
-    bool Make(OpenFile& file, Entry& entry, Counts& counts, std::string& reason) const;
-    bool ReadCache(const ModernPrograms::TranslationKey& key, ModernPrograms::Stage stage, std::vector<uint32_t>& spirv) const;
-    bool WriteCache(const ModernPrograms::TranslationKey& key, ModernPrograms::Stage stage, std::span<const uint32_t> spirv) const;
-
-    ReadFile m_read;
-    std::string m_cacheFolder;
-
-    mutable std::mutex m_mutex;
-    std::condition_variable m_work;
-    /// It only grows, at its end: an entry stays where it is.
-    std::deque<Entry> m_entries;
-    std::deque<Entry*> m_queue;
-    Counts m_counts;
-    std::string m_lastReason;
-    bool m_stop = false;
+    /// Shared with the thread, which may be left behind.
+    std::shared_ptr<Worker> m_worker;
     std::thread m_thread;
 };
 

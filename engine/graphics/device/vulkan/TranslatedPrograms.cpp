@@ -1,14 +1,20 @@
 #include "engine/graphics/device/vulkan/TranslatedPrograms.h"
 #include <algorithm>
 #include <array>
-#include <chrono>
+#include <condition_variable>
 #include <cstring>
+#include <deque>
+#include <exception>
+#include <mutex>
+#include <ratio>
 #include <string_view>
+#include <system_error>
 #include <type_traits>
 #include <windows.h>
 #include <ankerl/unordered_dense.h>
 #include <spirv/unified1/spirv.hpp11>
 #include "engine/graphics/device/modern-programs/Container.h"
+#include "engine/graphics/device/vulkan/TranslationMarker.h"
 #include "engine/graphics/device/vulkan/WholeFile.h"
 
 namespace GxVk {
@@ -42,7 +48,7 @@ static_assert(offsetof(CacheHeader, hash) == 56 && sizeof(CacheHeader) == 64);
 constexpr std::array<char, 8> CACHE_MAGIC = { 'G', 'X', 'V', 'K', 'P', 'R', 'O', 'G' };
 /// Raise it when the layout of the file changes.
 constexpr uint32_t CACHE_FORMAT = 1;
-/// The largest known module has a tenth of it: a file that says more is damaged.
+/// No program comes near it: a file that says more is damaged.
 constexpr uint32_t MOST_WORDS = 4u << 20;
 
 uint64_t HashOf(const CacheHeader& header, std::span<const uint32_t> spirv) {
@@ -63,6 +69,68 @@ CacheHeader MakeHeader(const TranslationKey& key, Stage stage, std::span<const u
     return header;
 }
 
+/// A file of the cache no start has used for so long is deleted, once a run that writes one: those of a program that has changed since.
+constexpr std::chrono::hours KEEP_UNUSED(24 * 180);
+/// How old the time of a file may be before a use sets it: not each start writes to the disk.
+constexpr std::chrono::hours KEEP_TIME(24 * 7);
+
+std::chrono::duration<uint64_t, std::ratio<1, 10000000>> ToDuration(const FILETIME& time) {
+    return std::chrono::duration<uint64_t, std::ratio<1, 10000000>>(static_cast<uint64_t>(time.dwHighDateTime) << 32 | time.dwLowDateTime);
+}
+
+/// Since a file was written, or last marked as used.
+bool IsOlder(const FILETIME& time, std::chrono::hours age) {
+    FILETIME now = {};
+    GetSystemTimeAsFileTime(&now);
+    return ToDuration(time) + age < ToDuration(now);
+}
+
+/// The time of the last use of a file is the one it was written at, as Windows says it.
+void MarkUsed(const std::string& name) {
+    const HANDLE file = CreateFileA(name.c_str(), FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL, nullptr);
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return;
+    }
+
+    FILETIME time = {};
+
+    if (GetFileTime(file, nullptr, nullptr, &time) && IsOlder(time, KEEP_TIME)) {
+        GetSystemTimeAsFileTime(&time);
+        SetFileTime(file, nullptr, nullptr, &time);
+    }
+
+    CloseHandle(file);
+}
+
+/// The translations, and what was left beside them.
+void DeleteUnused(const std::string& folder) {
+    WIN32_FIND_DATAA found = {};
+    const HANDLE search = FindFirstFileA((folder + "\\*.spv*").c_str(), &found);
+
+    if (search == INVALID_HANDLE_VALUE) {
+        return;
+    }
+
+    do {
+        if (!(found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && IsOlder(found.ftLastWriteTime, KEEP_UNUSED)) {
+            DeleteFileA((folder + "\\" + found.cFileName).c_str());
+        }
+    } while (FindNextFileA(search, &found));
+
+    FindClose(search);
+}
+
+/** While it lives, no draw waits for this thread. Never while it holds something of the client: whoever wants that would wait longer. */
+class LowPriority {
+    public:
+    LowPriority() { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL); }
+    ~LowPriority() { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_NORMAL); }
+    LowPriority(const LowPriority&) = delete;
+    LowPriority& operator=(const LowPriority&) = delete;
+};
+
 /// Makes a folder and those it is in.
 void MakeFolders(const std::string& folder) {
     for (size_t at = folder.find_first_of("\\/"); at != std::string::npos; at = folder.find_first_of("\\/", at + 1)) {
@@ -74,26 +142,94 @@ void MakeFolders(const std::string& folder) {
 
 } // namespace
 
-/** The file the thread read last: a map asks for several programs of the same one. */
-struct TranslatedPrograms::OpenFile {
-    std::string name;
-    bool there = false;
-    std::vector<std::byte> bytes;
-    ModernPrograms::Container container;
-    std::string reason;
+/** What the thread works on. It uses nothing of the client but `read`, and that only while the client waits for it. */
+struct TranslatedPrograms::Worker {
+    struct Entry {
+        std::string container;
+        uint32_t entry = 0;
+        Stage stage = Stage::Unknown;
+        /// With `mutex` held; the words are not touched any more once it is set.
+        bool done = false;
+        std::vector<uint32_t> spirv;
+    };
+
+    /** The file the thread read last: a map asks for several programs of the same one. */
+    struct OpenFile {
+
+        std::string name;
+        bool there = false;
+        std::vector<std::byte> bytes;
+        ModernPrograms::Container container;
+        std::string reason;
+    };
+
+    void Run();
+    /// @return false with the reason
+    bool Make(OpenFile& file, Entry& entry, Counts& made, std::string& reason);
+    /// Of a program the disk has no translation of.
+    bool MakeNew(std::span<const std::byte> program, const TranslationKey& key, Entry& entry, Counts& made, std::string& reason);
+    /// Says since when the translator is at work: the end of the client waits for it no longer than MOST_END.
+    void SetTranslating(bool translating);
+    bool ReadCache(const TranslationKey& key, Stage stage, std::vector<uint32_t>& spirv) const;
+    bool WriteCache(const TranslationKey& key, Stage stage, std::span<const uint32_t> spirv);
+
+    ReadFile read;
+    Translate translate;
+    std::string cacheFolder;
+    /// Of the thread alone: this run has looked for old files.
+    bool cleaned = false;
+
+    mutable std::mutex mutex;
+    std::condition_variable work;
+    /// `translatingSince` or `ended` has changed.
+    std::condition_variable changed;
+    /// It only grows, at its end: an entry stays where it is.
+    std::deque<Entry> entries;
+    std::deque<Entry*> queue;
+    Counts counts;
+    std::string lastReason;
+    std::optional<std::chrono::steady_clock::time_point> translatingSince;
+    bool stop = false;
+    bool ended = false;
 };
 
-TranslatedPrograms::TranslatedPrograms(ReadFile read, std::string cacheFolder) : m_read(std::move(read)), m_cacheFolder(std::move(cacheFolder)) {}
+TranslatedPrograms::TranslatedPrograms(ReadFile read, std::string cacheFolder, Translate translate) : m_worker(std::make_shared<Worker>()) {
+    this->m_worker->read = std::move(read);
+    this->m_worker->cacheFolder = std::move(cacheFolder);
+    this->m_worker->translate = translate ? std::move(translate)
+                                          : [](std::span<const std::byte> program, ModernPrograms::Translation& translation, std::string* reason) {
+                                                return ModernPrograms::Translate(program, OPTIONS, translation, reason);
+                                            };
+}
 
 TranslatedPrograms::~TranslatedPrograms() {
-    {
-        const std::lock_guard lock(this->m_mutex);
-        this->m_stop = true;
+    if (!this->m_thread.joinable()) {
+        return;
     }
 
-    this->m_work.notify_one();
+    Worker& worker = *this->m_worker;
+    std::unique_lock lock(worker.mutex);
+    worker.stop = true;
+    worker.work.notify_one();
+    bool isStuck = false;
 
-    if (this->m_thread.joinable()) {
+    while (!worker.ended && !isStuck) {
+        if (worker.translatingSince) {
+            isStuck = std::chrono::steady_clock::now() - *worker.translatingSince >= MOST_END;
+
+            if (!isStuck) {
+                worker.changed.wait_until(lock, *worker.translatingSince + MOST_END);
+            }
+        } else {
+            worker.changed.wait(lock);
+        }
+    }
+
+    lock.unlock();
+
+    if (isStuck) {
+        this->m_thread.detach();
+    } else {
         this->m_thread.join();
     }
 }
@@ -115,85 +251,108 @@ std::string TranslatedPrograms::CacheName(const TranslationKey& key) {
 }
 
 std::optional<std::span<const uint32_t>> TranslatedPrograms::Find(const ModernPrograms::GroundProgram& program) {
-    {
-        const std::lock_guard lock(this->m_mutex);
-        const auto found = std::find_if(this->m_entries.begin(), this->m_entries.end(),
-            [&program](const Entry& entry) { return entry.entry == program.entry && entry.stage == program.stage && entry.container == program.container; });
+    Worker& worker = *this->m_worker;
 
-        if (found != this->m_entries.end()) {
-            return found->done ? std::optional(std::span<const uint32_t>(found->spirv)) : std::nullopt;
+    {
+        const std::lock_guard lock(worker.mutex);
+        const auto found = std::find_if(worker.entries.begin(), worker.entries.end(),
+            [&program](const Worker::Entry& entry) { return entry.entry == program.entry && entry.stage == program.stage && entry.container == program.container; });
+
+        if (found != worker.entries.end()) {
+            if (found->done) {
+                return found->spirv;
+            }
+
+            const bool isStuck = worker.translatingSince && std::chrono::steady_clock::now() - *worker.translatingSince >= MOST_TRANSLATION;
+            return isStuck ? std::optional(std::span<const uint32_t>()) : std::nullopt;
         }
 
-        Entry& entry = this->m_entries.emplace_back();
+        Worker::Entry& entry = worker.entries.emplace_back();
         entry.container = program.container;
         entry.entry = program.entry;
         entry.stage = program.stage;
-        this->m_queue.push_back(&entry);
+        worker.queue.push_back(&entry);
     }
 
     if (!this->m_thread.joinable()) {
-        this->m_thread = std::thread([this] { this->Run(); });
+        try {
+            this->m_thread = std::thread([worker = this->m_worker] { worker->Run(); });
+        } catch (const std::system_error&) {
+            // The system has no more: a later start may.
+            const std::lock_guard lock(worker.mutex);
+            worker.queue.clear();
+            worker.entries.back().done = true;
+        }
     }
 
-    this->m_work.notify_one();
+    worker.work.notify_one();
     return std::nullopt;
 }
 
 TranslatedPrograms::Counts TranslatedPrograms::GetCounts() const {
-    const std::lock_guard lock(this->m_mutex);
-    return this->m_counts;
+    const std::lock_guard lock(this->m_worker->mutex);
+    return this->m_worker->counts;
 }
 
 std::string TranslatedPrograms::LastReason() const {
-    const std::lock_guard lock(this->m_mutex);
-    return this->m_lastReason;
+    const std::lock_guard lock(this->m_worker->mutex);
+    return this->m_worker->lastReason;
 }
 
-void TranslatedPrograms::Run() {
-    // No draw ever waits for it.
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+void TranslatedPrograms::Worker::Run() {
     OpenFile file;
-    std::unique_lock lock(this->m_mutex);
+    std::unique_lock lock(this->mutex);
 
     while (true) {
-        if (this->m_queue.empty()) {
+        if (this->queue.empty()) {
             file = {};
         }
 
-        this->m_work.wait(lock, [this] { return this->m_stop || !this->m_queue.empty(); });
+        this->work.wait(lock, [this] { return this->stop || !this->queue.empty(); });
 
-        if (this->m_stop) {
+        if (this->stop) {
+            this->ended = true;
+            this->changed.notify_all();
             return;
         }
 
-        Entry& entry = *this->m_queue.front();
-        this->m_queue.pop_front();
-        Counts counts = this->m_counts;
+        Entry& entry = *this->queue.front();
+        this->queue.pop_front();
+        Counts made = this->counts;
         std::string reason;
         lock.unlock();
         const auto start = std::chrono::steady_clock::now();
+        bool good = false;
 
-        if (!this->Make(file, entry, counts, reason)) {
-            entry.spirv.clear();
-            counts.refused++;
+        try {
+            good = this->Make(file, entry, made, reason);
+        } catch (const std::exception& error) {
+            // Most often without memory: a program less, which nobody has to have.
+            file = {};
+            reason = error.what();
         }
 
-        counts.milliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+        if (!good) {
+            entry.spirv = {};
+            made.refused++;
+        }
+
+        made.milliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
         lock.lock();
-        this->m_counts = counts;
-        this->m_lastReason = reason.empty() ? this->m_lastReason : reason;
+        this->counts = made;
+        this->lastReason = reason.empty() ? this->lastReason : reason;
         entry.done = true;
     }
 }
 
-bool TranslatedPrograms::Make(OpenFile& file, Entry& entry, Counts& counts, std::string& reason) const {
+bool TranslatedPrograms::Worker::Make(OpenFile& file, Entry& entry, Counts& made, std::string& reason) {
     const std::string name = FileName(entry.container, entry.stage);
 
     if (file.name != name) {
         file = {};
         file.name = name;
-        file.there = this->m_read && this->m_read(name, file.bytes);
-        counts.files += file.there;
+        file.there = this->read && this->read(name, MOST_FILE_BYTES, file.bytes);
+        made.files += file.there;
         file.reason = file.there ? "" : "there is no such file";
         file.there = file.there && file.container.Open(file.bytes, &file.reason);
     }
@@ -203,6 +362,7 @@ bool TranslatedPrograms::Make(OpenFile& file, Entry& entry, Counts& counts, std:
         return false;
     }
 
+    const LowPriority low;
     std::vector<std::byte> program;
     TranslationKey key;
 
@@ -216,14 +376,47 @@ bool TranslatedPrograms::Make(OpenFile& file, Entry& entry, Counts& counts, std:
     }
 
     if (this->ReadCache(key, entry.stage, entry.spirv)) {
-        counts.fromCache++;
+        made.fromCache++;
         return true;
+    }
+
+    return this->MakeNew(program, key, entry, made, reason);
+}
+
+bool TranslatedPrograms::Worker::MakeNew(std::span<const std::byte> program, const TranslationKey& key, Entry& entry, Counts& made, std::string& reason) {
+    {
+        const std::lock_guard lock(this->mutex);
+
+        if (this->stop) {
+            reason = "the client ends";
+            return false;
+        }
     }
 
     ModernPrograms::Translation translation;
 
-    if (!ModernPrograms::Translate(program, OPTIONS, translation, &reason)) {
-        return false;
+    {
+        std::optional<TranslationMarker> marker;
+
+        if (!this->cacheFolder.empty()) {
+            MakeFolders(this->cacheFolder);
+            marker.emplace(this->cacheFolder + "\\" + CacheName(key) + ".now", key.version);
+        }
+
+        if (marker && marker->WasLeft()) {
+            reason = "a former start did not come to the end of it";
+            return false;
+        }
+
+        struct Translating {
+            explicit Translating(Worker& worker) : worker(worker) { worker.SetTranslating(true); }
+            ~Translating() { this->worker.SetTranslating(false); }
+            Worker& worker;
+        } const translating(*this);
+
+        if (!this->translate(program, translation, &reason)) {
+            return false;
+        }
     }
 
     if (translation.stage != entry.stage) {
@@ -231,21 +424,28 @@ bool TranslatedPrograms::Make(OpenFile& file, Entry& entry, Counts& counts, std:
         return false;
     }
 
-    counts.translated++;
+    made.translated++;
     entry.spirv = std::move(translation.spirv);
     // Kept until the end: without the room the translator left to grow.
     entry.spirv.shrink_to_fit();
-    counts.written += this->WriteCache(key, entry.stage, entry.spirv);
+    made.written += this->WriteCache(key, entry.stage, entry.spirv);
     return true;
 }
 
-bool TranslatedPrograms::ReadCache(const TranslationKey& key, Stage stage, std::vector<uint32_t>& spirv) const {
-    if (this->m_cacheFolder.empty()) {
+void TranslatedPrograms::Worker::SetTranslating(bool translating) {
+    const std::lock_guard lock(this->mutex);
+    this->translatingSince = translating ? std::optional(std::chrono::steady_clock::now()) : std::nullopt;
+    this->changed.notify_all();
+}
+
+bool TranslatedPrograms::Worker::ReadCache(const TranslationKey& key, Stage stage, std::vector<uint32_t>& spirv) const {
+    if (this->cacheFolder.empty()) {
         return false;
     }
 
     // Another client may put a new file in its place meanwhile: this one goes on with what it opened.
-    const HANDLE file = CreateFileA((this->m_cacheFolder + "\\" + CacheName(key)).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+    const std::string name = this->cacheFolder + "\\" + CacheName(key);
+    const HANDLE file = CreateFileA(name.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
         FILE_ATTRIBUTE_NORMAL, nullptr);
 
     if (file == INVALID_HANDLE_VALUE) {
@@ -272,24 +472,30 @@ bool TranslatedPrograms::ReadCache(const TranslationKey& key, Stage stage, std::
         right = memcmp(&header, &expected, sizeof(header)) == 0 && spirv[0] == spv::MagicNumber;
     }
 
-    if (!right) {
+    if (right) {
+        MarkUsed(name);
+    } else {
         spirv.clear();
     }
 
     return right;
 }
 
-bool TranslatedPrograms::WriteCache(const TranslationKey& key, Stage stage, std::span<const uint32_t> spirv) const {
-    if (this->m_cacheFolder.empty() || spirv.empty() || spirv.size() > MOST_WORDS) {
+bool TranslatedPrograms::Worker::WriteCache(const TranslationKey& key, Stage stage, std::span<const uint32_t> spirv) {
+    if (this->cacheFolder.empty() || spirv.empty() || spirv.size() > MOST_WORDS) {
         return false;
     }
 
-    MakeFolders(this->m_cacheFolder);
+    if (!this->cleaned) {
+        this->cleaned = true;
+        DeleteUnused(this->cacheFolder);
+    }
+
     const CacheHeader header = MakeHeader(key, stage, spirv);
     std::vector<std::byte> bytes(sizeof(header) + spirv.size_bytes());
     memcpy(bytes.data(), &header, sizeof(header));
     memcpy(bytes.data() + sizeof(header), spirv.data(), spirv.size_bytes());
-    return WriteWholeFile(this->m_cacheFolder + "\\" + CacheName(key), bytes.data(), bytes.size());
+    return WriteWholeFile(this->cacheFolder + "\\" + CacheName(key), bytes.data(), bytes.size());
 }
 
 } // namespace GxVk
