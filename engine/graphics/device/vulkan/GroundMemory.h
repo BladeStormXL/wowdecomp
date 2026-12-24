@@ -36,6 +36,8 @@ class CardArray {
      */
     bool Reserve(Context& context, Frames& frames, uint32_t count, uint32_t most);
     void Destroy(Context& context);
+    /// The same once the submission being recorded has run.
+    void Retire(Frames& frames);
 
     const Buffer& Memory() const { return this->m_buffer; }
     uint32_t Capacity() const { return this->m_capacity; }
@@ -62,6 +64,8 @@ class GroundSquares {
     public:
     void Create(Context& context, Frames& frames);
     void Destroy();
+    /// Gives all the images back once the submission being recorded has run. The numbers given out are void.
+    void Retire();
 
     /// @return 0 without room or memory
     uint32_t Take();

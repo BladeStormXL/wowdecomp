@@ -3,6 +3,7 @@
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/vulkan/DrawState.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
+#include "engine/storm/storm.h"
 
 using namespace GxVk;
 
@@ -23,10 +24,35 @@ GroundPicture GroundRendererVulkan::FindPicture(HTEXTURE texture, bool shown) {
     return data ? GroundPicture{ data->image.view, data->image.number } : GroundPicture();
 }
 
+void GroundRendererVulkan::SetTextures(FindTexture find) {
+    JOBS_ASSERT_SERIAL();
+    this->m_find = find;
+}
+
+std::span<uint8_t> GroundRendererVulkan::Squares(uint32_t count) {
+    JOBS_ASSERT_SERIAL();
+    return this->m_ground.Squares(count);
+}
+
+void GroundRendererVulkan::ChunkMade(const GroundChunk& chunk) {
+    JOBS_ASSERT_SERIAL();
+    this->m_ground.ChunkMade(chunk);
+}
+
+void GroundRendererVulkan::ChunkGone(uint32_t number) {
+    JOBS_ASSERT_SERIAL();
+    this->m_ground.ChunkGone(number);
+}
+
+void GroundRendererVulkan::Clear() {
+    JOBS_ASSERT_SERIAL();
+    this->m_ground.Clear();
+}
+
 std::span<const uint32_t> GroundRendererVulkan::Prepare(const GroundView& view, std::span<const uint32_t> visible) {
     JOBS_ASSERT_SERIAL();
     GroundTables tables;
-    TargetFormats targets;
+    this->m_targets = {};
     WorldRendererVulkan& world = *this->m_device.m_world;
 
     if (world.CanRecord()) {
@@ -40,17 +66,24 @@ std::span<const uint32_t> GroundRendererVulkan::Prepare(const GroundView& view, 
         tables.tables = tables.view ? world.Tables().Root() : 0;
         tables.layerSampler = world.GroundSampler(true);
         tables.clampSampler = world.GroundSampler(false);
-        targets = world.CurrentFormats();
+        this->m_targets = world.CurrentFormats();
     }
 
-    return this->m_ground.Prepare(view, tables, targets, visible);
+    return this->m_ground.Prepare(view, tables, this->m_targets, visible);
 }
 
-void GroundRendererVulkan::Draw() {
+bool GroundRendererVulkan::Draw() {
     JOBS_ASSERT_SERIAL();
 
-    if (!this->m_ground.HasDraws()) {
-        return;
+    if (!this->m_ground.Kept()) {
+        return true;
+    }
+
+    // The caller drew something between the two that ended the submission: it can draw its ground another way, but should not have to.
+    STORM_ASSERT(this->m_ground.HasViewInSubmission());
+
+    if (!this->m_ground.HasViewInSubmission() || this->m_targets != this->m_device.m_world->CurrentFormats()) {
+        return false;
     }
 
     // The side the client's own ground shows, and its depth.
@@ -62,10 +95,10 @@ void GroundRendererVulkan::Draw() {
     const VkCommandBuffer commands = this->m_device.m_frames.Commands();
 
     if (!this->m_device.m_world->BeginStates(commands, states)) {
-        return;
+        return false;
     }
 
-    [[maybe_unused]] const uint32_t drawn = this->m_ground.Draw(commands);
+    const uint32_t drawn = this->m_ground.Draw(commands);
     CGxDeviceVulkan::DrawState& state = *this->m_device.m_drawState;
     CGxDeviceVulkan::DrawState::Bound& bound = state.bound;
     bound.pipeline = VK_NULL_HANDLE;
@@ -78,4 +111,6 @@ void GroundRendererVulkan::Draw() {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     GxPerfAdd(GxPerf_Batches, drawn);
 #endif
+
+    return drawn != 0;
 }

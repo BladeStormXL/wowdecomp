@@ -65,6 +65,11 @@ void CardArray::Destroy(Context& context) {
     this->m_capacity = 0;
 }
 
+void CardArray::Retire(Frames& frames) {
+    frames.Retire(this->m_buffer);
+    this->m_capacity = 0;
+}
+
 void GroundSquares::Create(Context& context, Frames& frames) {
     this->m_context = &context;
     this->m_frames = &frames;
@@ -82,6 +87,19 @@ void GroundSquares::Destroy() {
     }
 
     *this = GroundSquares();
+}
+
+void GroundSquares::Retire() {
+    for (Page& page : this->m_pages) {
+        for (VkImageView view : page.views) {
+            this->m_frames->Retire(view);
+        }
+
+        this->m_frames->Retire(page.image);
+    }
+
+    this->m_pages.clear();
+    this->m_numbers.Create(1, MOST_PAGES * this->m_pageSquares);
 }
 
 uint32_t GroundSquares::Take() {

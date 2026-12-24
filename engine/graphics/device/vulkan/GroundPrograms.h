@@ -35,7 +35,7 @@ enum class GroundScreenPicture : uint32_t {
 
 constexpr uint32_t GROUND_SCREEN_PICTURES = 5;
 
-/** What a view gives to the blocks and to the records. */
+/** What a view gives to the blocks and to the records. It holds during the call alone. */
 struct GroundFrame {
     GroundView view;
     /// Of the ground: what all vertices are relative to, a corner of the grid of the map near the camera. Its height is 0.
@@ -44,6 +44,10 @@ struct GroundFrame {
     /// places of the map: a float has two thousandths of a yard at the border of it, and pixels of the ground would change.
     C3Vector eye = { 0.0f, 0.0f, 0.0f };
     C3Vector scene = { 0.0f, 0.0f, 0.0f };
+    /// From the vertices to the view, made from `eye` and the turn of the camera. The second one is that of the last picture, for the
+    /// vertices of this one: from the origin of now, wherever that was then.
+    GroundMatrix groundToView;
+    GroundMatrix lastGroundToView;
     /// GroundView::light as the programs know it.
     uint32_t light = 0;
     /// Slots.
@@ -118,7 +122,7 @@ class GroundPrograms {
     virtual Pair Find(Pipelines& pipelines, const GroundKind& kind) const = 0;
 
     virtual void FillView(const GroundFrame& frame, std::span<uint8_t> to) const = 0;
-    /// It may depend on the size of the target, and on nothing else of the frame.
+    /// It may depend on the size of the target, and on nothing else of the frame. That size is the one of the first view of the submission.
     virtual void FillLayers(const GroundFrame& frame, const GroundChunkValues& chunk, std::span<uint8_t> to) const = 0;
     virtual void FillPlacement(const GroundFrame& frame, const GroundChunkValues& chunk, std::span<uint8_t> to) const = 0;
     /// The row at Sizes::cornerRow alone.
