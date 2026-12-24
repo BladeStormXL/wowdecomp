@@ -130,6 +130,32 @@ void CheckLayers(Test& test) {
 }
 
 /// Where things lie on a chunk: its weights, its holes, its colors and its shadow, each with a side of its own.
+/// The first layer shows between two that lie over each other, though their weights add up to 1 and more.
+void CheckOverlap(Test& test) {
+    Scene scene(test);
+    static constexpr uint8_t OVERLAPS[2] = { 128, 153 };
+
+    for (uint32_t i = 0; i < 2; i++) {
+        Source source(i, 520, 520 + i);
+        source.mix = GroundMix::Over;
+        source.Add(scene.AddPicture(COLORS[0])).Add(scene.AddPicture(COLORS[1]), OVERLAPS[i]).Add(scene.AddPicture(COLORS[2]), OVERLAPS[i]);
+        scene.m_ground.ChunkMade(source.Chunk());
+    }
+
+    bool same = true;
+
+    for (uint32_t i = 0; i < 2; i++) {
+        const float weight = OVERLAPS[i] / 255.0f;
+        const float parts[3] = { (1.0f - weight) * (1.0f - weight), weight * (1.0f - weight), weight };
+        const auto mixed = [&parts](int32_t Color::*channel) {
+            return static_cast<int32_t>(parts[0] * static_cast<float>(COLORS[0].*channel) + parts[1] * static_cast<float>(COLORS[1].*channel) + parts[2] * static_cast<float>(COLORS[2].*channel) + 0.5f);
+        };
+        same &= scene.Show(Camera::Above(520, 520 + i), { 0, 1 }) == 2 && scene.Shows(MIDDLE, MIDDLE, { mixed(&Color::red), mixed(&Color::green), mixed(&Color::blue) });
+    }
+
+    Expect(same, "the first layer shows between two of half the weight and more over each other");
+}
+
 void CheckPlaces(Test& test) {
     Scene scene(test);
     Source source(0, 40, 900);
@@ -934,6 +960,7 @@ void CheckGround(Test& test) {
     }
 
     CheckLayers(test);
+    CheckOverlap(test);
     CheckPlaces(test);
     CheckMovement(test);
     CheckPictures(test);

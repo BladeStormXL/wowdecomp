@@ -183,6 +183,12 @@ float4 GroundPs(GroundVaryings input) : SV_Target {
     }
 
     weights[0] = 1.0 - saturate(sum);
+
+    // Before the choice of what is sampled: the first layer shows between layers that overlap, whatever they add up to.
+    if (kMix == GXVK_GROUND_MIX_OVER) {
+        MixOver(weights);
+    }
+
     const bool4 firstShow = ShowBeside(float4(weights[0], weights[1], weights[2], weights[3]));
     const bool4 secondShow = ShowBeside(float4(weights[4], weights[5], weights[6], weights[7]));
 
@@ -206,9 +212,7 @@ float4 GroundPs(GroundVaryings input) : SV_Target {
         }
     }
 
-    if (kMix == GXVK_GROUND_MIX_OVER) {
-        MixOver(weights);
-    } else {
+    if (kMix != GXVK_GROUND_MIX_OVER) {
         // By the weights alone all heights are the same: the layer with the most weight still hides more than its share.
         MixHeights(weights, heights);
     }
