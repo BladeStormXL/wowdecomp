@@ -213,6 +213,8 @@ class CMapObjGroup {
     VBBList::Block* vertsBlock;
     /// Of a newer building: what a few of its surfaces read beside vertsBlock (BuildingLayersVertex). Null until one of them is drawn.
     VBBList::Block* layersBlock;
+    /// Of a newer building with doors, for the programs of the newer client: PrepareFirstColors.
+    VBBList::Block* firstColorsBlock;
     VBBList::Block* transparencyVertsBlock;
     VBBList::Block* indicesBlock;
     VBBList::Block* liquidVertsBlock;
@@ -239,6 +241,9 @@ class CMapObjGroup {
     /// What the lamps of a newer building give each vertex (BuildingLampColors): empty where none reaches one. It is made with the
     /// group, off the main thread, and kept: the buffers go when the group is out of sight for a while, and the main thread fills them again.
     std::vector<CImVector> lampColors;
+    /// Of a newer building: the first colours of the vertices between inside and outside as the file gives them. CMapObj::AttenTransVerts
+    /// changes those of the group, for the programs of the client. They are the first of the list, and most groups have none.
+    std::vector<CImVector> doorColors;
     /// The read in progress, while asyncObject is set.
     BuildingGroupLoad* load;
     int32_t liquidVBRefCount;
@@ -290,6 +295,13 @@ class CMapObjGroup {
      * @return false when there is no memory for it
      */
     bool PrepareLayers(CGxBuf*& layers);
+    /**
+     * The first colours of all vertices as the file gives them, a colour each.
+     *
+     * @param[out] colors  null where those of PrepareBuffers are the same
+     * @return             false when there is no memory for them
+     */
+    bool PrepareFirstColors(CGxBuf*& colors);
     bool GetTris(const CWFrustum& frustum, uint32_t flags, uint16_t faceIgnoreFlags, World::TriData* triData, CMapObjDef* mapObjDef);
     bool GetTris(const C3Segment& seg, float* dist, uint32_t flags, uint16_t faceIgnoreFlags, World::TriData* triData, CMapObjDef* mapObjDef);
     bool GetTris(const CAaBox& box, uint32_t flags, uint16_t faceIgnoreFlags, World::TriData* triData, CMapObjDef* mapObjDef);
@@ -311,6 +323,7 @@ class CMapObjGroup {
     void UploadIndexBuffer(CGxBuf* buf);
     void FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format);
     void FillLayers(CGxBuf* buf) const;
+    void FillFirstColors(CGxBuf* buf) const;
     void FillTransparencyVB(CGxBuf* buf);
     void HandleAntiportal();
     int32_t FindLiquidType() const;

@@ -61,6 +61,8 @@ struct BuildingGroupLoad {
     std::unique_ptr<BuildingGroup> group;
     /// See CMapObjGroup::lampColors.
     std::vector<CImVector> lampColors;
+    /// See CMapObjGroup::doorColors.
+    std::vector<CImVector> doorColors;
     ReadReport report;
 
     void Parse() {
@@ -70,6 +72,12 @@ struct BuildingGroupLoad {
 
             if (this->group) {
                 this->lampColors = BuildingLampColors(this->rootLights, *this->group);
+
+                if (this->facts.filesByNumber && this->group->transBatchCount && !this->group->colors.empty()) {
+                    const std::span<const CImVector> colors = this->group->colors;
+                    const std::span<const CImVector> atDoors = colors.first(size_t{ this->group->batches[this->group->transBatchCount - 1].vertexEnd } + 1);
+                    this->doorColors.assign(atDoors.begin(), atDoors.end());
+                }
             }
 
             this->parsed = true;
@@ -613,6 +621,7 @@ void CMapObjGroup::AsyncPostloadCallback(void* arg) {
     mapObjGroup->asyncLoadLink.Unlink();
 
     mapObjGroup->lampColors = std::move(load->lampColors);
+    mapObjGroup->doorColors = std::move(load->doorColors);
     mapObjGroup->Attach(std::move(load->group));
 }
 

@@ -1,0 +1,144 @@
+#include "engine/graphics/device/vulkan/BuildingRendererVulkan.h"
+#include <algorithm>
+#include <cstddef>
+#include <iterator>
+#include "engine/base/Jobs.h"
+#include "engine/graphics/device/BuildingFormulas.h"
+#include "engine/graphics/device/GxPerf.h"
+#include "engine/graphics/device/vulkan/DrawState.h"
+#include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
+#include "engine/math/CImVector.h"
+#include "engine/storm/storm.h"
+
+using namespace GxVk;
+
+void BuildingRendererVulkan::Create() {
+    this->m_buildings.Create(this->m_device.m_vk, this->m_device.m_frames, this->m_device.m_bindless, this->m_device.m_pipelines, this->m_device.m_translated);
+}
+
+bool BuildingRendererVulkan::FindPictures(BuildingViewSurface& surface) {
+    WorldTables& tables = this->m_device.m_world->Tables();
+    bool isThere = true;
+
+    for (uint32_t i = 0; i < surface.textures.size(); i++) {
+        const uint32_t number = surface.textures[i] & GXVK_TEXTURE_NUMBER_MASK;
+        const uint32_t slot = tables.TextureSlot(number);
+        surface.material.pictures[i] = number ? slot : ModernPrograms::BUILDING_NO_PICTURE;
+        isThere &= !number || slot;
+    }
+
+    return isThere;
+}
+
+BuildingStream BuildingRendererVulkan::FindStream(CGxBuf* buffer, uint32_t inVertex, uint32_t stride) {
+    const CGxDeviceVulkan::BufferPlace place = buffer ? this->m_device.IBufPlace(buffer) : CGxDeviceVulkan::BufferPlace();
+    return place.buffer ? BuildingStream{ place.buffer, place.offset + inVertex, stride } : BuildingStream();
+}
+
+uint32_t BuildingRendererVulkan::Prepare(const BuildingView& view) {
+    JOBS_ASSERT_SERIAL();
+    WorldRendererVulkan& world = *this->m_device.m_world;
+    this->m_items.clear();
+    this->m_states.clear();
+    this->m_hasPictures.clear();
+    this->m_counts = {};
+    this->m_targets = {};
+    this->m_begins = true;
+
+    if (!world.CanRecord()) {
+        this->m_counts.notReady = static_cast<uint32_t>(view.parts.size());
+        return 0;
+    }
+
+    for (BuildingViewSurface& surface : view.surfaces) {
+        this->m_hasPictures.push_back(this->FindPictures(surface));
+    }
+
+    for (const BuildingPart& part : view.parts) {
+        BuildingItem& item = this->m_items.emplace_back();
+        item.building = part.building;
+        item.batch = part.batch;
+        item.place = part.place;
+        item.material = &view.surfaces[part.surface].material;
+        item.light = &view.lights[part.light];
+        item.isOutside = part.isOutside;
+        item.vertices = this->FindStream(part.vertices, 0, sizeof(BuildingVertexGpu));
+
+        if (part.hasFirstColors) {
+            item.firstColours = part.firstColors ? this->FindStream(part.firstColors, 0, sizeof(CImVector)) : this->FindStream(part.vertices, offsetof(BuildingVertexGpu, firstColour), sizeof(BuildingVertexGpu));
+        }
+
+        item.layers = this->FindStream(part.layers, 0, sizeof(BuildingLayersVertex));
+        const CGxDeviceVulkan::BufferPlace indices = this->m_device.IBufPlace(part.indices);
+        item.indices = indices.buffer;
+        item.firstIndex = static_cast<uint32_t>(indices.offset / sizeof(uint16_t)) + part.firstIndex;
+        item.indexCount = part.indexCount;
+        // What a buffer lacks is as a picture that is late: the next picture asks again.
+        const bool lacksColors = part.hasFirstColors && !item.firstColours.buffer;
+        const bool lacksLayers = !item.layers.buffer && ModernPrograms::BuildingVertexNeeds(item.material->shader) & (ModernPrograms::BUILDING_COORDINATES_3 | ModernPrograms::BUILDING_COORDINATES_4 | ModernPrograms::BUILDING_WEIGHTS);
+        item.hasPictures = this->m_hasPictures[part.surface] && !lacksColors && !lacksLayers;
+        WorldPipeline& states = this->m_states.emplace_back();
+        states.culling = part.culling;
+        states.depthWrite = item.material->blend <= ModernPrograms::BuildingBlend::CutOut;
+    }
+
+    BuildingPicture picture;
+    picture.frame = view.frame;
+    picture.frame.frame.layerSampler = world.MaterialSampler(true, true);
+    picture.frame.frame.clampSampler = world.GroundSampler(false);
+    picture.frame.clampUSampler = world.MaterialSampler(false, true);
+    picture.frame.clampVSampler = world.MaterialSampler(true, false);
+    picture.frame.clampBothSampler = world.MaterialSampler(false, false);
+    picture.quality = view.quality;
+    picture.ways = view.ways;
+    picture.places = view.places;
+    this->m_targets = world.CurrentFormats();
+    this->m_submission = this->m_device.m_frames.Current();
+    this->m_counts.drawn = this->m_buildings.Prepare(picture, this->m_targets, this->m_items);
+    const BuildingsLeftOut& left = this->m_buildings.LeftOut();
+    this->m_counts.loading = left.loading;
+    this->m_counts.refused = left.refused + left.otherShader;
+    this->m_counts.notReady = left.noPictures + left.noRoom;
+    return this->m_counts.drawn;
+}
+
+bool BuildingRendererVulkan::IsCurrent() const {
+    return this->m_device.m_context && this->m_submission == this->m_device.m_frames.Current() && this->m_targets == this->m_device.m_world->CurrentFormats();
+}
+
+void BuildingRendererVulkan::Draw(uint32_t part) {
+    JOBS_ASSERT_SERIAL();
+    STORM_ASSERT(this->CanDraw(part));
+
+    if (!this->CanDraw(part)) {
+        return;
+    }
+
+    const VkCommandBuffer commands = this->m_device.m_frames.Commands();
+
+    if (!this->m_device.m_world->BeginStates(commands, this->m_states[part])) {
+        return;
+    }
+
+    CGxDeviceVulkan::DrawState& state = *this->m_device.m_drawState;
+
+    if (this->m_begins) {
+        this->m_begins = false;
+        this->m_buildings.Begin(commands);
+        // The next draw of anything else binds its own.
+        CGxDeviceVulkan::DrawState::Bound& bound = state.bound;
+        bound.pipeline = VK_NULL_HANDLE;
+        std::ranges::fill(bound.vertexBuffers, VkBuffer(VK_NULL_HANDLE));
+        bound.indexBuffer = VK_NULL_HANDLE;
+        bound.world = {};
+        state.pushMin = 0;
+        state.pushMax = sizeof(Push);
+    }
+
+    this->m_buildings.Draw(commands, part);
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    GxPerfAdd(GxPerf_Batches, 1);
+    GxPerfAdd(GxPerf_Primitives, this->m_items[part].indexCount / 3);
+#endif
+}

@@ -39,7 +39,7 @@ class WorldRendererVulkan final : public WorldRenderer {
     /// How all the textures of the world are sampled, whatever their own flags say.
     void SetTextureFilter(EGxTexFilter filter, uint32_t anisotropy);
 
-    // For the ground, which has its own pipelines and buffers.
+    // For the ground and the newer buildings, which have their own pipelines and buffers.
     /// Opens the command buffer and brings the tables up to date. @return false when nothing can be drawn
     bool CanRecord();
     /// Those the next draw goes to.
@@ -53,6 +53,8 @@ class WorldRendererVulkan final : public WorldRenderer {
     bool BeginStates(VkCommandBuffer commands, const WorldPipeline& pipeline);
     /// The slot of the sampler of its layers, which repeat, or of its weights, which do not.
     uint32_t GroundSampler(bool repeats) const;
+    /// That of the pictures of a material, by the axes along which they repeat.
+    uint32_t MaterialSampler(bool wrapU, bool wrapV) const;
 
     uint32_t AddView(const GxVk::ViewGpu& view) override;
     uint32_t AddShadow(const GxVk::ShadowGpu& shadow) override;

@@ -667,6 +667,7 @@ void CMapObjGroup::Init() {
     this->liquidMaterialId = BuildingLiquid::NO_MATERIAL;
     this->vertsBlock = nullptr;
     this->layersBlock = nullptr;
+    this->firstColorsBlock = nullptr;
     this->transparencyVertsBlock = nullptr;
     this->indicesBlock = nullptr;
     this->liquidVertsBlock = nullptr;
@@ -774,6 +775,36 @@ bool CMapObjGroup::PrepareLayers(CGxBuf*& layers) {
     }
 
     return layers->m_valid;
+}
+
+void CMapObjGroup::FillFirstColors(CGxBuf* buf) const {
+    std::vector<CImVector> colors(this->data->colors.begin(), this->data->colors.end());
+    std::ranges::copy(this->doorColors, colors.begin());
+    GxBufData(buf, colors.data(), static_cast<uint32_t>(colors.size() * sizeof(CImVector)), 0);
+}
+
+bool CMapObjGroup::PrepareFirstColors(CGxBuf*& colors) {
+    colors = nullptr;
+
+    if (this->doorColors.empty()) {
+        return true;
+    }
+
+    if (!this->firstColorsBlock) {
+        CMapObjGroup::vertexVBList.AllocVBB(&this->firstColorsBlock, sizeof(CImVector), this->VertexCount());
+    }
+
+    if (!this->firstColorsBlock) {
+        return false;
+    }
+
+    colors = this->firstColorsBlock->buf;
+
+    if (!colors->m_hasData || !colors->m_valid) {
+        this->FillFirstColors(colors);
+    }
+
+    return colors->m_valid;
 }
 
 bool CMapObjGroup::GetTris(const C3Segment& seg, float* dist, uint32_t flags, uint16_t faceIgnoreFlags, World::TriData* triData, CMapObjDef* mapObjDef) {
@@ -1149,6 +1180,10 @@ void CMapObjGroup::FreeVB() {
         CMapObjGroup::vertexVBList.FreeVBB(this->layersBlock);
     }
 
+    if (this->firstColorsBlock) {
+        CMapObjGroup::vertexVBList.FreeVBB(this->firstColorsBlock);
+    }
+
     if (this->transparencyVertsBlock) {
         CMapObjGroup::vertexVBList.FreeVBB(this->transparencyVertsBlock);
     }
@@ -1159,6 +1194,7 @@ void CMapObjGroup::FreeVB() {
 
     this->vertsBlock = nullptr;
     this->layersBlock = nullptr;
+    this->firstColorsBlock = nullptr;
     this->transparencyVertsBlock = nullptr;
     this->indicesBlock = nullptr;
 }
@@ -1210,6 +1246,7 @@ void CMapObjGroup::Clear() {
     this->portalCount = 0;
     this->data = std::make_unique<BuildingGroup>();
     this->lampColors.clear();
+    this->doorColors.clear();
 
     CMapObjOccluder* occluder = this->m_occluderList.Head();
 

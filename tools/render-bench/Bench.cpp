@@ -17,6 +17,7 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/event/Event.h"
 #include "engine/ui/script/FrameScript.h"
+#include "engine/graphics/device/BuildingRenderer.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/GxPerf.h"
@@ -137,6 +138,7 @@ static const char USAGE[] =
     "  -groups <n>        no scene: each n-th model of the archives, three copies drawn in groups, compared with the same drawn one by\n"
     "                     one by the programs of the game; needs the debug features\n"
     "  -decals 1          circles of selected units and footprints on the ground ahead of the camera of each scene\n"
+    "  -players-buildings 1  the programs of the newer client draw the newer buildings, where its files are there\n"
     "  -own-ground 1      our own programs draw the ground of the newer maps, whatever files of the newer client there are\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
@@ -346,6 +348,7 @@ struct Options {
     /// Circles and footprints on the ground of each scene.
     int32_t decals = 0;
     bool ownGround = false;
+    bool playersBuildings = false;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -396,6 +399,8 @@ static bool s_held;
 static WorldClouds s_clouds;
 /** Of the last frame, and since when there are some; 0 for none. */
 static UnreadyDraws s_unready;
+/** What the programs of the player's files drew of the buildings, in the last frame. */
+static BuildingCounts s_buildings;
 static double s_unreadyStart;
 /** How many chunks the renderer of the ground gave back in the last frame, and since when it is as many. */
 static uint32_t s_groundLeft;
@@ -554,6 +559,10 @@ static void WriteResults(const Scene& scene) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
         printf(", %u faults so far", GroundDraw::Faults());
 #endif
+    }
+
+    if (s_buildings.drawn || s_buildings.loading || s_buildings.refused || s_buildings.notReady) {
+        printf("; buildings: %u batches by the player's programs, %u whose programs are not ready, %u refused, %u not ready", s_buildings.drawn, s_buildings.loading, s_buildings.refused, s_buildings.notReady);
     }
 
     putchar('\n');
@@ -773,6 +782,7 @@ static void OpenScene() {
     }
 
     BuildingDraw::SetEnabled(!s_options.oldBuildings);
+    BuildingDraw::UsePlayersPrograms(s_options.playersBuildings);
     WorldSetPortals(s_options.portals);
     WorldSetDecals(s_options.decals != 0);
     WorldSetOwnGround(s_options.ownGround);
@@ -1182,6 +1192,7 @@ void __real__Z14GxScenePresentv();
 /** The linker's --wrap: every present comes here (CMakeLists.txt). */
 void __wrap__Z14GxScenePresentv() {
     s_unready = g_theGxDevicePtr->World() ? g_theGxDevicePtr->World()->Unready() : UnreadyDraws();
+    s_buildings = s_options.playersBuildings && g_theGxDevicePtr->Buildings() ? g_theGxDevicePtr->Buildings()->Counts() : BuildingCounts();
 
     if (const uint32_t left = GroundDraw::LastView().left; left != s_groundLeft) {
         s_groundLeft = left;
@@ -1980,6 +1991,8 @@ static int Run(int argc, char** argv) {
             s_options.queries = static_cast<uint32_t>(atoi(value));
         } else if (option == "-pictures") {
             s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
+        } else if (option == "-players-buildings") {
+            s_options.playersBuildings = atoi(value) != 0;
         } else if (option == "-own-ground") {
             s_options.ownGround = atoi(value) != 0;
         } else if (option == "-decals") {
