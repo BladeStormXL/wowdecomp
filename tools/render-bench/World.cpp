@@ -46,7 +46,11 @@
 #include "game/world/shadows/ShadowMaps.h"
 #include "game/world/time/FrameTime.h"
 #include "game/world/weather/MapWeather.h"
+#include "game/world/map/CMap.h"
+#include "game/world/map/MapDefs.h"
 #include "game/world/map/Types.h"
+#include "game/world/terrain/CMapArea.h"
+#include "game/world/terrain/CMapChunk.h"
 #include "game/world/World.h"
 #include "tools/render-bench/Buildings.h"
 #include "tools/render-bench/Clock.h"
@@ -60,6 +64,8 @@ static const MapRec* s_map;
 static int32_t s_timeOfDay;
 static WorldLook s_look;
 static CMapBaseObj* s_building;
+/// What WorldStandInBuilding made.
+static std::vector<CMapBaseObjLink*> s_buildingLinks;
 static float s_farClip;
 
 void WorldInitialize() {
@@ -194,6 +200,22 @@ bool WorldAddBuilding(const char* file, const C3Vector& position, CAaBox& bounds
     g_theGxDevicePtr->MasterEnableSet(GxMasterEnable_Fog, Gx_Disable);
     bounds = def->bbox;
     return true;
+}
+
+void WorldStandInBuilding(const C3Vector& position) {
+    const int32_t cellY = CMath::fint_((HALF_WORLD_SIZE - position.y) * OO_COORD_TO_SUBCHUNK - 0.5f);
+    const int32_t cellX = CMath::fint_((HALF_WORLD_SIZE - position.x) * OO_COORD_TO_SUBCHUNK - 0.5f);
+    CMapArea* const area = s_building ? CMap::GetAreaForCell(cellY, cellX) : nullptr;
+    CMapChunk* const chunk = area && !area->asyncObject ? area->GetChunkForCell(cellY, cellX) : nullptr;
+
+    if (!chunk || std::ranges::any_of(s_buildingLinks, [chunk](const CMapBaseObjLink* link) { return link->ref == chunk; })) {
+        return;
+    }
+
+    CMapBaseObjLink* const link = CMap::AllocBaseObjLink(s_building);
+    link->ref = chunk;
+    chunk->mapObjDefLinkList.LinkToTail(link);
+    s_buildingLinks.push_back(link);
 }
 
 namespace {
@@ -531,6 +553,13 @@ void WorldClose() {
     }
 
     EntitiesDestroy();
+
+    // The land would destroy the building too.
+    for (CMapBaseObjLink* link : s_buildingLinks) {
+        CMap::FreeBaseObjLink(link);
+    }
+
+    s_buildingLinks.clear();
 
     if (s_building) {
         CWorld::ObjectDestroy(s_building);

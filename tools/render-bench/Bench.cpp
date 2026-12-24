@@ -127,6 +127,8 @@ static const char USAGE[] =
     "  ,time=<HH:MM>, ,yaw=<degrees> and ,pitch=<degrees> as for a scene; ,near=<times> the usual distance;\n"
     "  ,eye=<x>:<y>:<z> puts the camera there from the origin of the building, looking along yaw and pitch;\n"
     "  ,at=<map>:<x>:<y>:<z> puts the building there, with the fog of the place; ,name=<name> of its picture\n"
+    "  ,creature=<display>:<forward>:<left> puts a creature on the floor there, in yards from the camera, turned to it;\n"
+    "  can be repeated\n"
     "  -building-list <file>: more of them, one a line\n"
     "  -old-buildings 1: the newer buildings are drawn with the client's own programs, to compare\n"
     "  -portals 0: the groups are drawn whatever the portals between them say; needs the debug features\n"
@@ -201,6 +203,7 @@ struct Scene {
     float yaw;
     float pitch;
     int32_t timeOfDay;
+    /// With a building, x and y are yards forward and to the left of the camera until it is opened.
     std::vector<Creature> creatures;
     WorldLook look;
     /// A building drawn alone: the place and the angles are then set from its bounds when it is opened.
@@ -332,6 +335,8 @@ static double s_missingSeconds;
 static HANDLE s_measureEvent;
 
 static const float DEGREE = 3.14159265f / 180.0f;
+/// How high above a floor the camera is, in yards.
+static const float EYES = 1.8f;
 /** How far the camera of a building drawn alone is from its middle, in times the half of its diagonal. */
 static const float BUILDING_DISTANCE = 2.0f;
 /** How far from the camera the world still sorts a group of a building to draw it, in yards, with a margin. */
@@ -616,6 +621,15 @@ static bool OpenBuilding(Scene& scene) {
 
     WorldMoveCamera(C3Vector(scene.position[0], scene.position[1], scene.position[2]), scene.yaw * DEGREE, pitch);
     WorldSeeAsFarAs(distance + radius + 50.0f);
+
+    for (Creature& creature : scene.creatures) {
+        const float forward = creature.position.x;
+        const float left = creature.position.y;
+        const float facing = scene.yaw * DEGREE;
+        creature.position = C3Vector(scene.position[0] + cosf(facing) * forward - sinf(facing) * left, scene.position[1] + sinf(facing) * forward + cosf(facing) * left, scene.position[2] - EYES);
+        creature.facing = facing + 180.0f * DEGREE;
+    }
+
     printf("%s: box %.0f by %.0f by %.0f yards\n", scene.name.c_str(), bounds.t.x - bounds.b.x, bounds.t.y - bounds.b.y, bounds.t.z - bounds.b.z);
     return true;
 }
@@ -794,6 +808,10 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
         AsyncFileReadWaitAll();
 
         if (s_idleFrames >= LOADED_IDLE_FRAMES && !s_placed) {
+            for (const Creature& creature : s_scenes[s_scene].creatures) {
+                WorldStandInBuilding(creature.position);
+            }
+
             EntitiesPlace();
             s_placed = true;
             s_idleFrames = 0;
@@ -1343,6 +1361,14 @@ static bool ParseBuildingWord(const std::string& word, Scene& scene) {
     if (sscanf(text, "at=%63[^:]:%f:%f:%f", map, &scene.position[0], &scene.position[1], &scene.position[2]) == 4) {
         scene.map = map;
         scene.withFog = true;
+        return true;
+    }
+
+    Creature creature = {};
+
+    if (sscanf(text, "creature=%d:%f:%f", &creature.display, &creature.position.x, &creature.position.y) == 3) {
+        creature.scale = 1.0f;
+        scene.creatures.push_back(creature);
         return true;
     }
 

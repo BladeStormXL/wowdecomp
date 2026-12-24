@@ -60,6 +60,11 @@ bool WorldSetPortals(bool on);
  * @return          false for a file that is missing or refused
  */
 bool WorldAddBuilding(const char* file, const C3Vector& position, CAaBox& bounds);
+/**
+ * Makes the land at a place know the building of WorldAddBuilding, as it knows those of the map: what stands there is then on the
+ * floors of the building and in its rooms. Once the land is loaded.
+ */
+void WorldStandInBuilding(const C3Vector& position);
 /** What WorldCheckBuildingLines counted. */
 struct BuildingLines {
     uint32_t groups = 0;
