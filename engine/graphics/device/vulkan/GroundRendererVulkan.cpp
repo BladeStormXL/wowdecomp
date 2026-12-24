@@ -12,7 +12,7 @@ using namespace GxVk;
 void GroundRendererVulkan::Create() {
     if (!this->m_players) {
         this->m_players = MakePlayerGroundPrograms(std::make_shared<TranslatedPrograms>(ReadGameFile, "Cache\\Vulkan\\Programs"));
-        this->m_ground.SetPrograms(this->m_players);
+        this->m_ground.SetPrograms(this->m_ownAlone ? nullptr : this->m_players);
     }
 
     this->m_ground.Create(this->m_device.m_vk, this->m_device.m_frames, this->m_device.m_bindless, this->m_device.m_pipelines,
