@@ -1,4 +1,5 @@
 #include "tools/render-bench/Chunks.h"
+#include <windows.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdarg>
@@ -15,6 +16,7 @@
 #include "engine/storm/storm.h"
 #include "game/world/map/CMap.h"
 #include "game/world/map/Types.h"
+#include "game/world/terrain/TerrainSquares.h"
 #include "game/world/map/WorldFileNames.h"
 #include "game/world/terrain/CMapArea.h"
 #include "game/world/terrain/CMapChunk.h"
@@ -32,12 +34,19 @@ namespace {
 constexpr uint32_t FAULTS_PRINTED = 24;
 /// Yards a frame of the flight: more than half a chunk, so that chunks come and go on most frames.
 constexpr float FLIGHT_STEP = 25.0f;
+/// The same for a flight that is timed: still fifty times as fast as a player flies.
+constexpr float FLIGHT_STEP_TIMED = 5.0f;
 constexpr float FLIGHT_HEIGHT = 150.0f;
 constexpr uint32_t TIMED_REPEATS = 5;
 /// What the memory given for the squares holds before they are written.
 constexpr uint8_t UNWRITTEN = 0xCD;
 /// Each how many'th chunk is told to a listener that gives no memory for its squares.
 constexpr uint32_t NO_MEMORY_EVERY = 13;
+/// How far the camera jumps at the end of a flight, and back: past all the tiles that are there.
+constexpr float FLIGHT_JUMP = 3000.0f;
+/// The camera turns back each time it has gone this many frames of a flight, for the last ones of them.
+constexpr uint32_t FLIGHT_TURN_EVERY = 40;
+constexpr uint32_t FLIGHT_TURN = 6;
 
 uint32_t s_faults;
 
@@ -253,6 +262,9 @@ struct Counts {
     uint64_t squaresStretched = 0;
     uint64_t placesNotZero = 0;
     uint64_t withoutMemory = 0;
+    /// Chunks with squares the world made before the notice, and those the listener was asked for memory for.
+    uint64_t madeBefore = 0;
+    uint64_t askedFor = 0;
     uint64_t pictures = 0;
     uint64_t bigNotComplete = 0;
     uint64_t colorTextures = 0;
@@ -629,7 +641,7 @@ class Checker final : public TerrainChunkListener {
             wrong = "the count of layers";
         } else if (values.mix != mix) {
             wrong = "the mix";
-        } else if (asked != squares) {
+        } else if (asked != squares && (asked || m_all)) {
             wrong = "the count of squares asked for";
         }
 
@@ -681,8 +693,8 @@ class Checker final : public TerrainChunkListener {
             this->CheckTextures(number, i, area, tile, layer, texture, given);
         }
 
-        if (m_gaveNone || !squares) {
-            this->counts.withoutMemory += m_gaveNone && squares;
+        if ((asked && m_gaveNone) || !squares) {
+            this->counts.withoutMemory += squares != 0;
 
             if (!values.weights.empty() || !values.bakedShadow.empty()) {
                 Fault("chunk %u: squares were given without memory for them", number);
@@ -691,10 +703,16 @@ class Checker final : public TerrainChunkListener {
             return;
         }
 
+        this->counts.madeBefore += !asked;
+        this->counts.askedFor += asked != 0;
         const size_t weightBytes = static_cast<size_t>(layerCount ? layerCount - 1 : 0) * TERRAIN_SQUARE_BYTES;
 
-        if (values.weights.size() != weightBytes || (weightBytes && values.weights.data() != m_given.data()) || values.bakedShadow.size() != (shadow ? TERRAIN_SQUARE_BYTES : 0)
-            || (shadow && values.bakedShadow.data() != m_given.data() + weightBytes)) {
+        if (values.weights.size() != weightBytes || values.bakedShadow.size() != (shadow ? TERRAIN_SQUARE_BYTES : 0)) {
+            Fault("chunk %u at row %u, column %u: %u bytes of weights and %u of shadow", number, values.row, values.column, static_cast<uint32_t>(values.weights.size()), static_cast<uint32_t>(values.bakedShadow.size()));
+            return;
+        }
+
+        if (asked && ((weightBytes && values.weights.data() != m_given.data()) || (shadow && values.bakedShadow.data() != m_given.data() + weightBytes))) {
             Fault("chunk %u at row %u, column %u: the squares are not where their memory was given", number, values.row, values.column);
             return;
         }
@@ -928,6 +946,9 @@ struct Flight {
     C3Vector to;
     uint32_t frames = 0;
     uint32_t frame = 0;
+    uint32_t framesReading = 0;
+    uint32_t mostReading = 0;
+    size_t mostAhead = 0;
 };
 
 Flight s_flight;
@@ -958,9 +979,9 @@ void PrintCounts(const char* scene, const char* when) {
         Wide(now.chunksOverFourLayers - was.chunksOverFourLayers), Wide(now.chunksOverMostLayers - was.chunksOverMostLayers), TERRAIN_NOTICE_MAX_LAYERS, Wide(now.chunksWithColors - was.chunksWithColors),
         Wide(now.chunksWithHoles - was.chunksWithHoles), Wide(now.chunksWithShadow - was.chunksWithShadow), Wide(now.movingLayers - was.movingLayers));
     printf("chunks: %s: %s: squares: %llu of weights the same as the files (%llu packed, %llu stretched to 64, %llu places not zero), %llu chunks the same as the picture of the old drawing, "
-           "%llu chunks told without memory, %llu chunks with weights of a byte not said complete\n",
+           "%llu chunks with squares made before their notice, %llu in the memory asked for, %llu told without memory, %llu chunks with weights of a byte not said complete\n",
         scene, when, Wide(now.squares - was.squares), Wide(now.squaresPacked - was.squaresPacked), Wide(now.squaresStretched - was.squaresStretched), Wide(now.placesNotZero - was.placesNotZero),
-        Wide(now.pictures - was.pictures), Wide(now.withoutMemory - was.withoutMemory), Wide(now.bigNotComplete - was.bigNotComplete));
+        Wide(now.pictures - was.pictures), Wide(now.madeBefore - was.madeBefore), Wide(now.askedFor - was.askedFor), Wide(now.withoutMemory - was.withoutMemory), Wide(now.bigNotComplete - was.bigNotComplete));
     printf("chunks: %s: %s: textures: %llu of colours (%llu of the file named, %llu of one colour as their file is not there, %llu black, %llu null), %llu of heights (%llu null), %llu layers with numbers for heights they do not have; "
            "come %llu times and told of %llu living chunks then or when all was lost; "
            "%llu checks against the world, %llu of the view with %llu chunks in it; %u chunks over the most layers said by the world; %u faults so far\n",
@@ -1022,6 +1043,65 @@ void TimeNotices(const char* scene) {
     fflush(stdout);
 }
 
+/** The squares of every chunk of every tile of the map, as the world makes them, against those made here from the same files. */
+void CheckEveryTile(const char* scene) {
+    const bool big = CMap::s_map.BigWeights();
+    uint32_t tiles = 0;
+    uint64_t chunks = 0;
+    uint64_t squares = 0;
+    uint64_t bytes = 0;
+    uint64_t hash = 0xCBF29CE484222325;
+    double seconds = 0.0;
+    std::vector<uint8_t> made;
+    std::vector<uint8_t> expected;
+
+    for (uint32_t index = 0; index < TERRAIN_TILES_PER_MAP; index++) {
+        const int32_t x = static_cast<int32_t>(index % TERRAIN_TILES_PER_SIDE);
+        const int32_t y = static_cast<int32_t>(index / TERRAIN_TILES_PER_SIDE);
+
+        if (!CMap::s_map.tiles[index]) {
+            continue;
+        }
+
+        bool refused = false;
+        const std::unique_ptr<TerrainTile> tile = ReadApart(x, y, refused);
+        tiles++;
+
+        for (uint32_t i = 0; i < TERRAIN_CHUNKS_PER_TILE; i++) {
+            const TerrainChunk& chunk = tile->chunks[i];
+            const uint32_t count = TerrainSquares::Count(chunk);
+            const uint32_t weights = TerrainSquares::WeightCount(chunk);
+            made.assign(static_cast<size_t>(count) * TERRAIN_SQUARE_BYTES, UNWRITTEN);
+            const double start = ClockRealSeconds();
+            TerrainSquares::Make(*tile, chunk, big, made.data());
+            seconds += ClockRealSeconds() - start;
+            chunks += count != 0;
+            squares += count;
+            bytes += made.size();
+
+            for (const uint8_t byte : made) {
+                hash = (hash ^ byte) * 0x100000001B3;
+            }
+
+            for (uint32_t square = 0; square < count; square++) {
+                if (square < weights) {
+                    WeightsApart(*tile, chunk, tile->Layers(chunk)[square + 1], big, expected);
+                } else {
+                    ShadowApart(*tile, chunk, big, expected);
+                }
+
+                if (memcmp(made.data() + static_cast<size_t>(square) * TERRAIN_SQUARE_BYTES, expected.data(), TERRAIN_SQUARE_BYTES)) {
+                    Fault("tile %d %d: chunk %u: square %u of %u is not the file's", x, y, i, square, count);
+                }
+            }
+        }
+    }
+
+    printf("chunks: %s: every tile: %u tiles, %llu chunks with squares, %llu squares made (%s a place), %.1f MB, hash %016llx; %.3f us to make those of a chunk; %u faults so far\n", scene, tiles, Wide(chunks), Wide(squares),
+        big ? "a byte" : "4 bits", static_cast<double>(bytes) / 1048576.0, Wide(hash), chunks ? seconds * 1.0e6 / static_cast<double>(chunks) : 0.0, s_faults);
+    fflush(stdout);
+}
+
 } // namespace
 
 void ChunksStart(int32_t mode) {
@@ -1046,44 +1126,69 @@ void ChunksSceneLoaded(const char* scene, float x, float y, float z, bool fly, f
         printf("chunks: %s: loaded with a listener that keeps the squares: %llu made, %llu gone, %.1f ms in its notices, %.1f MB kept\n", scene, Wide(s_expander.made), Wide(s_expander.gone),
             s_expander.inNotices * 1000.0, static_cast<double>(s_expander.bytes) / 1048576.0);
         fflush(stdout);
+    } else if (s_mode == CHUNKS_EVERY_TILE) {
+        CheckEveryTile(scene);
+        return;
+    } else if (s_mode == CHUNKS_FROM_START || s_mode == CHUNKS_LATE) {
+        if (!s_checker.attached) {
+            s_checker.Join();
+        }
+
+        s_checker.CheckWorld("once loaded");
+        PrintCounts(scene, "loaded");
+        s_checker.LoseAll();
+        PrintCounts(scene, "told all again");
+    } else {
         return;
     }
-
-    if (s_mode != CHUNKS_FROM_START && s_mode != CHUNKS_LATE) {
-        return;
-    }
-
-    if (!s_checker.attached) {
-        s_checker.Join();
-    }
-
-    s_checker.CheckWorld("once loaded");
-    PrintCounts(scene, "loaded");
-    s_checker.LoseAll();
-    PrintCounts(scene, "told all again");
 
     if (fly) {
+        s_flight = Flight();
         s_flight.active = true;
         s_flight.scene = scene;
         s_flight.from = C3Vector(x, y, z + FLIGHT_HEIGHT);
         s_flight.to = C3Vector(flyX, flyY, z + FLIGHT_HEIGHT);
         const float length = sqrtf((flyX - x) * (flyX - x) + (flyY - y) * (flyY - y));
-        s_flight.frames = std::max<uint32_t>(static_cast<uint32_t>(length / FLIGHT_STEP), 3);
-        s_flight.frame = 0;
+        s_flight.frames = std::max<uint32_t>(static_cast<uint32_t>(length / (s_mode == CHUNKS_EXPANDING ? FLIGHT_STEP_TIMED : FLIGHT_STEP)), 3);
     }
 }
 
+bool ChunksFlying() {
+    return s_flight.active;
+}
+
 bool ChunksFly() {
-    if (!s_flight.active) {
-        return false;
+    if (s_mode != CHUNKS_EXPANDING) {
+        s_checker.CheckWorld("in flight");
+        s_checker.CheckView();
     }
 
-    s_checker.CheckWorld("in flight");
-    s_checker.CheckView();
+    uint32_t reading = 0;
+
+    for (int32_t y = 0; y < static_cast<int32_t>(TERRAIN_TILES_PER_SIDE); y++) {
+        for (int32_t x = 0; x < static_cast<int32_t>(TERRAIN_TILES_PER_SIDE); x++) {
+            const CMapArea* const area = CMap::m_areaTable[CMap::GetAreaIndex(x, y)];
+            reading += area && area->asyncObject;
+        }
+    }
+
+    s_flight.framesReading += reading != 0;
+    s_flight.mostReading = std::max(s_flight.mostReading, reading);
+    s_flight.mostAhead = std::max(s_flight.mostAhead, TerrainSquares::AheadBytes());
 
     if (s_flight.frame >= s_flight.frames) {
         s_flight.active = false;
-        PrintCounts(s_flight.scene.c_str(), "flown");
+
+        if (s_mode == CHUNKS_EXPANDING) {
+            printf("chunks: %s: flown with a listener that keeps the squares: %llu made, %llu gone, %.1f ms in its notices\n", s_flight.scene.c_str(), Wide(s_expander.made), Wide(s_expander.gone),
+                s_expander.inNotices * 1000.0);
+        } else {
+            PrintCounts(s_flight.scene.c_str(), "flown");
+            printf("chunks: %s: flown: %u frames with tiles still being read, %u at most at once, %u as the map is closed; %.1f MB of squares made ahead at most\n", s_flight.scene.c_str(), s_flight.framesReading, s_flight.mostReading,
+                reading, static_cast<double>(s_flight.mostAhead) / 1048576.0);
+        }
+
+        fflush(stdout);
         return false;
     }
 
@@ -1095,7 +1200,21 @@ bool ChunksFly() {
         s_checker.Join();
     }
 
-    const float along = static_cast<float>(s_flight.frame) / static_cast<float>(s_flight.frames);
+    uint32_t at = s_flight.frame;
+
+    // Now and then the camera turns back for some frames, twice as fast: chunks it has just left behind come again.
+    if (at % FLIGHT_TURN_EVERY > FLIGHT_TURN_EVERY - FLIGHT_TURN) {
+        at -= 3 * (at % FLIGHT_TURN_EVERY - (FLIGHT_TURN_EVERY - FLIGHT_TURN));
+    }
+
+    float along = static_cast<float>(at) / static_cast<float>(s_flight.frames);
+
+    if (s_mode != CHUNKS_EXPANDING && s_flight.frame + 4 >= s_flight.frames) {
+        // The last frames jump: the tiles of one place are still being read when the camera is at the other, and the
+        // last ones when the map is closed.
+        along += (s_flight.frame & 1 ? FLIGHT_JUMP : -FLIGHT_JUMP) / (static_cast<float>(s_flight.frames) * FLIGHT_STEP);
+    }
+
     const C3Vector position(s_flight.from.x + (s_flight.to.x - s_flight.from.x) * along, s_flight.from.y + (s_flight.to.y - s_flight.from.y) * along, s_flight.from.z);
     WorldMoveCamera(position, atan2f(s_flight.to.y - s_flight.from.y, s_flight.to.x - s_flight.from.x), -0.5f);
     return true;
@@ -1107,6 +1226,17 @@ void ChunksMapClosed(const char* scene) {
     }
 
     s_flight.active = false;
+
+    // Who makes squares for a tile that is gone stops after a chunk: there are none left soon.
+    const double start = ClockRealSeconds();
+
+    while (TerrainSquares::AheadBytes() && ClockRealSeconds() - start < 1.0) {
+        Sleep(1);
+    }
+
+    if (TerrainSquares::AheadBytes()) {
+        Fault("%s: the map is closed and %llu bytes of squares made ahead are left", scene, Wide(TerrainSquares::AheadBytes()));
+    }
 
     if (TerrainChunkNotices::Living() || TerrainChunkNotices::NumberEnd()) {
         Fault("%s: the map is closed and %u chunks live, numbers up to %u", scene, TerrainChunkNotices::Living(), TerrainChunkNotices::NumberEnd());

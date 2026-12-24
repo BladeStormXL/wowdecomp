@@ -603,7 +603,7 @@ void CMap::PreUpdateAreas(bool addToScene) {
         rect.maxY = MAP_CHUNKS_PER_AREA_AXIS * area->index.y + MAP_CHUNKS_PER_AREA_AXIS - 1;
 
         if (rect.minX <= CWorld::chunkRect.maxX && rect.minY <= CWorld::chunkRect.maxY && rect.maxX >= CWorld::chunkRect.minX && rect.maxY >= CWorld::chunkRect.minY && waitForLoad && area->asyncObject) {
-            AsyncFileReadWait(area->asyncObject);
+            area->WaitLoad();
         }
 
         if (area->asyncObject) {
@@ -615,9 +615,12 @@ void CMap::PreUpdateAreas(bool addToScene) {
             rect.minY = area->tileChunkIndex.y;
             rect.maxX = area->tileChunkIndex.x + 15;
             rect.maxY = area->tileChunkIndex.y + 15;
+            area->MakeSquaresAhead();
             CMap::UpdateArea(addToScene, area, &rect, 0);
         }
     }
+
+    TerrainSquares::Free();
 
     if (CMap::s_isStreamingMode) {
         AsyncFile::EnterQueueLock();

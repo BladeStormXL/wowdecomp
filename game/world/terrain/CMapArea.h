@@ -7,6 +7,7 @@
 #include <vector>
 #include "engine/math/C3Vector.h"
 #include "engine/math/geometry/CAaBox.h"
+#include "engine/math/geometry/CiRect.h"
 #include "engine/services/Types.h"
 #include "engine/storm/stpl.h"
 #include "engine/storm/storm.h"
@@ -15,9 +16,8 @@
 #include "game/world/map/MapDefs.h"
 #include "engine/math/C2iVector.h"
 #include "game/world/terrain/TerrainData.h"
+#include "game/world/terrain/TerrainSquares.h"
 #include "game/world/World.h"
-
-class CiRect;
 
 class CAsyncObject;
 class CMapArea;
@@ -58,8 +58,9 @@ class CMapArea : public CMapBaseObj {
     };
     /// Empty until one is asked for, then one for each texture of the tile, in its order.
     std::vector<HeightTextureSlot> m_heightTextures;
-    /// What the file of the tile says. Null until the tile is read; a tile that was refused has an empty one.
-    std::unique_ptr<TerrainTile> tile;
+    /// What the file of the tile says. Null until the tile is read; a tile that was refused has an empty one. A job that
+    /// makes squares of the tile may keep it a little longer than the area does.
+    std::shared_ptr<TerrainTile> tile;
     /// The read in progress, while asyncObject is set.
     TerrainTileLoad* load;
     CAsyncObject* asyncObject;
@@ -86,6 +87,17 @@ class CMapArea : public CMapBaseObj {
     }
     void Load(const char* fileName);
     void CancelLoad();
+    /** Has the tile read now, while its read is on its way. The rest of its thread's work is left to the frame. */
+    void WaitLoad();
+    /**
+     * Has the squares made of the chunks the view is about to cover, and drops those of the chunks it left. Before the
+     * chunks of the area are made; it does something only while the chunks are listened to and once the view moved.
+     */
+    void MakeSquaresAhead();
+    /** The squares made ahead of a chunk that is being made; null when they are not there. */
+    TerrainSquares::Memory TakeSquares(const CMapChunk& chunk);
+    /** Forgets the squares made ahead: nobody listens any more, or the area goes. */
+    void DropSquares();
     void LoadTerrainTexture(CMapAreaTexture& mapAreaTexture, int32_t textureId);
     /**
      * The texture with the heights of a texture of the tile, opened when it is first asked for and closed with the
@@ -95,8 +107,16 @@ class CMapArea : public CMapBaseObj {
      */
     HTEXTURE HeightTexture(uint32_t textureId);
     private:
+    /// The view its squares were last made ahead for; that of no view when they were not.
+    static constexpr int32_t NO_VIEW = -1;
+    CiRect m_squaresView;
+    /// Null while no chunk has any.
+    std::shared_ptr<TerrainSquares::Ahead> m_squares;
+
     void LoadTextures();
-    void Attach(std::unique_ptr<TerrainTile> read);
+    void Attach(std::shared_ptr<TerrainTile> read, std::shared_ptr<TerrainSquares::Ahead> squares);
+    TerrainSquares::ChunkSet ChunksNearView() const;
+    void MakeSquaresNow(const CiRect& chunkRect);
 
     public:
     CMapChunk* PrepareChunk(int32_t x, int32_t y);
