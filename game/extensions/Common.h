@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <string>
 #include <thread>
 #include <vector>
 #include "game/extensions/Tables.h"
@@ -111,6 +112,19 @@ namespace ExtensionTables {
     // Calls a function of the DLL for Lua, on the state Lua gave. On a coroutine a script error that crosses the call
     // is caught, all is put back as found at the call, and the error goes on its way.
     int CallHost(lua_State* L, ext_lua_fn fn, void* user);
+
+    // A function of the DLL a script can hold. It is never freed and never moves: the Lua closures hold its address. A
+    // closure also holds the generation it was made for, so that the one of a function since removed or replaced calls
+    // nothing.
+    struct HostFunction {
+        std::string name;
+        ext_lua_fn fn = nullptr;
+        void* user = nullptr;
+        uint64_t generation = 0;
+    };
+
+    // Pushes the closure of the client that calls it. Two free slots of the stack; raises when the memory runs out.
+    void PushHostFunction(lua_State* L, const HostFunction& function);
 
     // Raises `message` as a script error with the position of the nearest script on the call stack. Does not return.
     int RaiseAtScript(lua_State* L, const char* message);

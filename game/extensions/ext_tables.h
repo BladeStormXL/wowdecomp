@@ -70,6 +70,9 @@ extern "C" {
  *   error, always.
  * Inside `as_own` no finalizer runs: there the collector raises nothing, the other causes stay.
  *
+ * The collector takes its turn when a script calls a registered function, before `fn` runs, and in what the scripts
+ * do themselves: what the functions of the tables allocate is never left without one.
+ *
  * next and raw_set want a table at `index`, raw_geti too: nothing checks it.
  *
  * Raise an error only on the state your function was given, or on the one `state` answers: the client follows an
@@ -258,10 +261,9 @@ typedef struct ext_interface_api {
 
     /*
      * Which functions of this table may raise a script error:
-     *   never: set_event_names, event_index, set_load, and execute, where an error of the script goes to the error
-     *   handler of the interface;
-     *   when the memory runs out only: register_function, which writes the global with the collector stopped, so
-     *   that no finalizer of a script runs inside it;
+     *   never: set_event_names, event_index, set_load, execute, where an error of the script goes to the error
+     *   handler of the interface, and register_function, which writes with the collector stopped, so that no
+     *   finalizer of a script runs inside it, and answers 0 when the memory runs out;
      *   signal_event: when the memory runs out, and when a step of the collector falls due while the client
      *   prepares the call of a handler, outside any protected call, and runs the finalizer of a script that raises.
      *   Inside `as_own` of "lua" no finalizer runs. The errors of the handlers go to the error handler.
@@ -274,7 +276,18 @@ typedef struct ext_interface_api {
      * answers -1, it raises the value on top as the script error. `fn` runs unprotected: call `protect` of "lua" first
      * thing in it. Again with the same name: replaces it, and a script that kept the old function gets a script error
      * when it calls it. Null: removes it, unless a script has put something else under the name; the function of the
-     * client that had this name comes back at the next load only. 1, or 0 (no name, or nothing to remove).
+     * client that had this name comes back at the next load only. 1, or 0 (no name, nothing to remove, or the
+     * memory ran out: then nothing changed).
+     *
+     * "Table.Name", in a client that gives the table "objects": the entry `Name` of the global table `Table`. One dot,
+     * with a text on each side; any other name with a dot answers 0. The table is made, without taint, when the global
+     * is absent. A global that is not a table is left alone: the answer is 0 and nothing changed. Without a script
+     * context the answer is 1, and a line goes to the log of the client if it turns out so when the entry is written.
+     * Everything is read and written raw. A removal leaves the table, and leaves the entry too when a script has put
+     * something else there.
+     *
+     * The two writings, when the context is made and before the first file of the glue or of the game interface, both
+     * come before any file of the interface; nothing is written at the load of an addon.
      */
     int (*register_function)(const char* name, ext_lua_fn fn, void* user);
 
