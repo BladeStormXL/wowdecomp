@@ -352,7 +352,8 @@ inline const char* MeasureLiquids(Bytes liquids, uint32_t chunk, std::vector<Liq
         // A liquid of a newer tile whose kind has heights, and that has no vertices of its own, is flat at the
         // height its instance gives. In a tile in one file such a liquid has always taken its heights from the start
         // of the chunk.
-        liquid.flat = dataPlaces && !verticesAt && (liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_DEPTH || liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_COORDS);
+        liquid.flat = dataPlaces && !verticesAt
+            && (liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_DEPTH || liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_COORDS || liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_COORDS_DEPTH);
 
         switch (liquid.flat ? TerrainLiquid::KIND_UNKNOWN : liquid.vertexKind) {
             case TerrainLiquid::KIND_HEIGHT_DEPTH:

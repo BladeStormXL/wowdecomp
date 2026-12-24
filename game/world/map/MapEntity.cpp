@@ -192,6 +192,9 @@ CMapEntity::CMapEntity() {
     this->AddType(CMapBaseObj::Type_Entity);
 }
 
+/// The fog of a building is whole this far from its ways out, in yards of the world.
+static constexpr float FOG_WHOLE_AT = 25.0f;
+
 int32_t CMapEntity::QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t* found, TSGrowableArray<uint32_t>** groups, float* distance) {
     if (!CWorldScene::s_viewerMapObjDef) {
         return 0;
@@ -204,6 +207,8 @@ int32_t CMapEntity::QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t*
     }
 
     C3Vector localPos = CWorldScene::s_activeWorldView * CWorldScene::s_viewerMapObjDef->invMat;
+    // Distances are measured in the building: at another size they are that many times longer in the world.
+    const float scale = CWorldMath::UniformScale(CWorldScene::s_viewerMapObjDef->mat);
     *found = 0;
 
     for (uint32_t i = 0; i < CWorldScene::s_viewerMapObjGroups.m_count; i++) {
@@ -211,8 +216,7 @@ int32_t CMapEntity::QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t*
 
         if (group && !(group->flags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK)) {
             *found = 1;
-            // Measured in the building: at another size it is that many times longer in the world.
-            float portalDistance = owner->DistFromClosestExtPortal(group, localPos, 1) * CWorldMath::UniformScale(CWorldScene::s_viewerMapObjDef->mat);
+            float portalDistance = owner->DistFromClosestExtPortal(group, localPos, 1, FOG_WHOLE_AT / scale) * scale;
 
             if (portalDistance < *distance) {
                 *distance = portalDistance;

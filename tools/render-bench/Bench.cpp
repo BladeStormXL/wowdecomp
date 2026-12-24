@@ -91,7 +91,7 @@ static const char USAGE[] =
     "                     can be repeated, for changes at once: the last may be gxRestart=\n"
     "  -formula <draws>   no scene: compares the first world program of our own with the game's, on pictures of the same\n"
     "                     objects, then times both, on that many small objects and on a few large ones\n"
-    "  -sizes <building>  places the building at size 1 and 2 over each scene and compares what the world answers of it\n"
+    "  -sizes <building>  places the building at size 1, 2 and 0.5 over each scene and compares what the world answers of it\n"
     "  -ground <yards>    checks the ground around the camera of each scene against the heights of its files\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
     "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"

@@ -1,5 +1,6 @@
 #include "tools/render-bench/Terrain.h"
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -29,7 +30,12 @@ namespace {
 
 /** A creature display every data set has; the probe only needs a model with a box. */
 constexpr int32_t PROBE_DISPLAY = 26;
-constexpr float SIZES[] = { 1.0f, 2.0f };
+/** The size every other one is compared with comes first. */
+constexpr float SIZES[] = { 1.0f, 2.0f, 0.5f };
+constexpr uint32_t SIZE_COUNT = sizeof(SIZES) / sizeof(SIZES[0]);
+/** A way out farther than this, in yards of the world, is answered as none. */
+constexpr float WAY_OUT_REACH = 25.0f;
+constexpr float NO_WAY_OUT = 1.0e8f;
 
 /** From 0 to 1, the same in every run. */
 class Random {
@@ -64,6 +70,11 @@ constexpr float YARDS_ALLOWED = 0.05f;
 
 bool NearYards(float one, float other) {
     return fabsf(one - other) <= YARDS_ALLOWED;
+}
+
+/** Whether the distance the world gives to a way out is the one measured without a limit, or none when that is too far. */
+bool RightWayOut(float given, float measured) {
+    return fabsf(measured - WAY_OUT_REACH) <= YARDS_ALLOWED || (measured < WAY_OUT_REACH ? NearYards(given, measured) : given >= NO_WAY_OUT);
 }
 
 /** What one question answered at one size. */
@@ -144,7 +155,7 @@ bool TerrainCheckSizes(const char* file, float x, float y, float z, uint32_t cou
     mapObj->GetBounds(&box);
     const uint32_t each = std::max<uint32_t>(count / std::max<uint32_t>(groupCount, 1), 8);
     Question height{ "height" }, light{ "interior light" }, sound{ "liquid sound" }, fog{ "fog" };
-    std::vector<Answer> heights[2], lights[2], sounds[2], fogs[2];
+    std::vector<Answer> heights[SIZE_COUNT], lights[SIZE_COUNT], sounds[SIZE_COUNT], fogs[SIZE_COUNT];
     uint32_t liquidGroups = 0;
     uint32_t groupsNotPlaced = 0;
 
@@ -153,7 +164,7 @@ bool TerrainCheckSizes(const char* file, float x, float y, float z, uint32_t cou
     const C3Vector viewer = CWorldScene::s_activeWorldView;
     std::vector<uint32_t> viewerGroups(CWorldScene::s_viewerMapObjGroups.m_data, CWorldScene::s_viewerMapObjGroups.m_data + CWorldScene::s_viewerMapObjGroups.m_count);
 
-    for (uint32_t which = 0; which < 2; which++) {
+    for (uint32_t which = 0; which < SIZE_COUNT; which++) {
         const float size = SIZES[which];
         SetSize(def, base, size);
         Random random;
@@ -224,6 +235,7 @@ bool TerrainCheckSizes(const char* file, float x, float y, float z, uint32_t cou
                         CMapEntity::QueryCameraFog(&found, &foundDef, &inside, &groups, &distance);
                         answer.found = inside != 0;
                         answer.values[0] = distance;
+                        answer.values[1] = mapObj->DistFromClosestExtPortal(group, local, 1, FLT_MAX) * size;
                         fogs[which].push_back(answer);
                     }
                 }
@@ -294,36 +306,40 @@ bool TerrainCheckSizes(const char* file, float x, float y, float z, uint32_t cou
     CWorldScene::s_viewerMapObjGroups.SetCount(static_cast<uint32_t>(viewerGroups.size()));
     std::copy(viewerGroups.begin(), viewerGroups.end(), CWorldScene::s_viewerMapObjGroups.m_data);
 
-    for (size_t i = 0; i < heights[0].size(); i++) {
-        const Answer& one = heights[0][i];
-        const Answer& two = heights[1][i];
-        height.asked++;
-        // A face met from behind moves the height by more than nothing.
-        height.telling += one.found && one.values[1] > 0.5f && two.values[1] > 0.5f;
-        height.wrong += one.found != two.found || !Near(one.values[0], two.values[0], 0.001f) || ((one.values[1] >= 0.0f && two.values[1] >= 0.0f) && !NearYards(one.values[1], two.values[1]));
-    }
+    for (uint32_t which = 1; which < SIZE_COUNT; which++) {
+        const float size = SIZES[which];
 
-    for (size_t i = 0; i < lights[0].size(); i++) {
-        light.asked++;
-        // The floor is in reach at one size and out of reach at the other.
-        light.telling += lights[0][i].values[0] != lights[1][i].values[0];
-        light.wrong += (lights[0][i].found != (lights[0][i].values[0] != 0.0f)) || (lights[1][i].found != (lights[1][i].values[0] != 0.0f));
-    }
+        for (size_t i = 0; i < heights[0].size(); i++) {
+            const Answer& one = heights[0][i];
+            const Answer& two = heights[which][i];
+            height.asked++;
+            // A face met from behind moves the height by more than nothing.
+            height.telling += one.found && one.values[1] > 0.5f && two.values[1] > 0.5f;
+            height.wrong += one.found != two.found || !Near(one.values[0], two.values[0], 0.001f) || ((one.values[1] >= 0.0f && two.values[1] >= 0.0f) && !NearYards(one.values[1], two.values[1]));
+        }
 
-    for (size_t i = 0; i < fogs[0].size(); i++) {
-        fog.asked++;
-        // Where no way out is near, the distance is left as it was given.
-        const bool wayOut = fogs[0][i].found && fogs[0][i].values[0] > 1.0f && fogs[0][i].values[0] < 1.0e8f;
-        fog.telling += wayOut;
-        fog.wrong += fogs[0][i].found != fogs[1][i].found || (wayOut ? !NearYards(fogs[0][i].values[0] * 2.0f, fogs[1][i].values[0]) : !NearYards(fogs[0][i].values[0], fogs[1][i].values[0]) && fogs[0][i].values[0] < 1.0e8f && fogs[0][i].values[0] > 1.0f);
-    }
+        for (size_t i = 0; i < lights[0].size(); i++) {
+            light.asked++;
+            // The floor is in reach at one size and out of reach at the other.
+            light.telling += lights[0][i].values[0] != lights[which][i].values[0];
+            light.wrong += (lights[0][i].found != (lights[0][i].values[0] != 0.0f)) || (lights[which][i].found != (lights[which][i].values[0] != 0.0f));
+        }
 
-    for (size_t i = 0; i < sounds[0].size(); i++) {
-        const Answer& one = sounds[0][i];
-        const Answer& two = sounds[1][i];
-        sound.asked++;
-        sound.telling += one.found && (fabsf(one.values[0]) > 1.0f || fabsf(one.values[1]) > 1.0f);
-        sound.wrong += one.found != two.found || one.values[2] != two.values[2] || !NearYards(one.values[0] * 2.0f, two.values[0]) || !NearYards(one.values[1] * 2.0f, two.values[1]);
+        for (size_t i = 0; i < fogs[0].size(); i++) {
+            fog.asked++;
+            const Answer& one = fogs[0][i];
+            const Answer& two = fogs[which][i];
+            fog.telling += two.found && two.values[1] > 1.0f && two.values[1] < WAY_OUT_REACH;
+            fog.wrong += one.found != two.found || (one.found && (!RightWayOut(one.values[0], one.values[1]) || !RightWayOut(two.values[0], two.values[1])));
+        }
+
+        for (size_t i = 0; i < sounds[0].size(); i++) {
+            const Answer& one = sounds[0][i];
+            const Answer& two = sounds[which][i];
+            sound.asked++;
+            sound.telling += one.found && (fabsf(one.values[0]) > 1.0f || fabsf(one.values[1]) > 1.0f);
+            sound.wrong += one.found != two.found || one.values[2] != two.values[2] || !NearYards(one.values[0] * size, two.values[0]) || !NearYards(one.values[1] * size, two.values[1]);
+        }
     }
 
     SetSize(def, base, 1.0f);
@@ -335,12 +351,12 @@ bool TerrainCheckSizes(const char* file, float x, float y, float z, uint32_t cou
     bool good = true;
 
     for (const Question* question : { &height, &light, &fog, &sound }) {
-        printf("sizes: %s: %s at size 1 and 2: %u asked, %u that tell a size from another, %u that do not agree with the size\n", file, question->name, question->asked, question->telling,
+        printf("sizes: %s: %s at size 1, against 2 and 0.5: %u asked, %u that tell a size from another, %u that do not agree with the size\n", file, question->name, question->asked, question->telling,
             question->wrong);
         good = good && !question->wrong;
     }
 
-    printf("sizes: %s: %u groups, %u with a liquid asked at each size, %u of them with a record made for the question\n", file, groupCount, liquidGroups / 2, groupsNotPlaced / 2);
+    printf("sizes: %s: %u groups, %u with a liquid asked at each size, %u of them with a record made for the question\n", file, groupCount, liquidGroups / SIZE_COUNT, groupsNotPlaced / SIZE_COUNT);
     fflush(stdout);
     return good;
 }
