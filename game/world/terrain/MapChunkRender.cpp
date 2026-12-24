@@ -77,6 +77,20 @@ static void SetTerrainTextureOffset(CMapRenderChunk::SVertexShaderConstants& con
     consts.m_texOffset[texIdx].y = y;
 }
 
+/**
+ * Gives the layer a pass draws the size of its texture, when the program does not hold it already. The program
+ * multiplies the place of a vertex by one number for each texture; the pass draws with the first of them, m_texScale[1].
+ */
+static void SetPassTextureScale(CMapRenderChunk::SVertexShaderConstants& consts, float textureScale) {
+    const float scale = -CMapChunk::s_geoToTex / textureScale;
+
+    if (consts.m_texScale[1].x != scale) {
+        consts.m_texScale[1].x = scale;
+        consts.m_texScale[1].y = scale;
+        GxShaderConstantsSet(GxSh_Vertex, 18, &consts.m_texScale[1].x, 1);
+    }
+}
+
 void CMapChunk::ClipBufferUpdate() {
     uint32_t indices[TERRAIN_VERTICES_PER_CHUNK_AXIS];
     uint32_t base = 0;
@@ -181,7 +195,7 @@ void CMapRenderChunk::InitializeVertexShaderConstants(const C44Matrix& world, co
     }
 }
 
-void CMapRenderChunk::SetVertexShader(CMapRenderChunk* renderChunk, int32_t nTextures, BOOL chunkSpecular) {
+void CMapRenderChunk::SetVertexShader(CMapRenderChunk* renderChunk, int32_t nTextures, BOOL chunkSpecular, int32_t firstLayer) {
     STORM_ASSERT(nTextures <= 5);
     SVertexShaderConstants& consts = CMapRenderChunk::s_vertexShaderConsts;
     int32_t specular = CMap::enableSpecularTerrain;
@@ -222,8 +236,17 @@ void CMapRenderChunk::SetVertexShader(CMapRenderChunk* renderChunk, int32_t nTex
     layerScale.z = 0.0f;
     layerScale.w = 0.0f;
 
+    // A texture of a newer tile may be drawn larger than a cell: its coordinates are divided by that much. The
+    // layers drawn start at firstLayer; a negative one draws a texture that belongs to no layer.
     for (int32_t i = 1; i < nTextures; i++) {
+        const int32_t layer = firstLayer + i - 1;
         consts.m_texScale[i] = layerScale;
+
+        if (firstLayer >= 0 && layer < renderChunk->m_nLayers) {
+            const float textureScale = renderChunk->m_layers[layer].textureScale;
+            consts.m_texScale[i].x = layerScale.x / textureScale;
+            consts.m_texScale[i].y = layerScale.y / textureScale;
+        }
     }
 
     C4Vector alphaScale;
@@ -740,6 +763,7 @@ void CMapRenderChunk::RenderMultiPassVertexPixelShaderBigAlpha(CMapRenderChunk* 
         CGxTex* gxTex = TextureGetGxTex(layer->diffuseTexture, 0, nullptr);
         g_theGxDevicePtr->RsSet(GxRs_Texture0, gxTex);
         GxTexSetWrap(gxTex, GxTex_Wrap, GxTex_Wrap);
+        SetPassTextureScale(consts, layer->textureScale);
 
         if (layer->flags & TerrainLayer::F_OVERBRIGHT) {
             GxShaderConstantsSet(GxSh_Vertex, 25, &white.x, 1);
@@ -747,7 +771,9 @@ void CMapRenderChunk::RenderMultiPassVertexPixelShaderBigAlpha(CMapRenderChunk* 
 
         if (layer->flags & TerrainLayer::F_ANIMATED) {
             C4Vector dir = World::texVect[layer->flags & TerrainLayer::ANIMATION_DIRECTION_MASK];
-            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK];
+            // The movement is added to coordinates already divided by the scale of the texture: divided as they
+            // are, the layer keeps its speed over the ground.
+            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK] / layer->textureScale;
             consts.m_texOffset[0].x = -(dir.x * moveScale * 0.125f);
             consts.m_texOffset[0].y = -(dir.y * moveScale * 0.125f);
             GxShaderConstantsSet(GxSh_Vertex, 13, &consts.m_texOffset[0].x, 1);
@@ -776,7 +802,7 @@ void CMapRenderChunk::RenderMultiPassVertexPixelShaderBigAlpha(CMapRenderChunk* 
             g_theGxDevicePtr->RsSet(GxRs_PixelShader, CMapRenderChunk::s_pixelShader[0]);
 
             if (specular) {
-                CMapRenderChunk::SetVertexShader(renderChunk, 2, 0);
+                CMapRenderChunk::SetVertexShader(renderChunk, 2, 0, i);
             }
         }
 
@@ -830,6 +856,7 @@ void CMapRenderChunk::RenderMultiPassVertexPixelShader(CMapRenderChunk* renderCh
         CGxTex* gxTex = TextureGetGxTex(layer->diffuseTexture, 0, nullptr);
         g_theGxDevicePtr->RsSet(GxRs_Texture0, gxTex);
         GxTexSetWrap(gxTex, GxTex_Wrap, GxTex_Wrap);
+        SetPassTextureScale(consts, layer->textureScale);
 
         if (layer->flags & TerrainLayer::F_OVERBRIGHT) {
             GxShaderConstantsSet(GxSh_Vertex, 25, &white.x, 1);
@@ -837,7 +864,9 @@ void CMapRenderChunk::RenderMultiPassVertexPixelShader(CMapRenderChunk* renderCh
 
         if (layer->flags & TerrainLayer::F_ANIMATED) {
             C4Vector dir = World::texVect[layer->flags & TerrainLayer::ANIMATION_DIRECTION_MASK];
-            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK];
+            // The movement is added to coordinates already divided by the scale of the texture: divided as they
+            // are, the layer keeps its speed over the ground.
+            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK] / layer->textureScale;
             consts.m_texOffset[0].x = -(dir.x * moveScale * 0.125f);
             consts.m_texOffset[0].y = -(dir.y * moveScale * 0.125f);
             GxShaderConstantsSet(GxSh_Vertex, 13, &consts.m_texOffset[0].x, 1);
@@ -849,7 +878,7 @@ void CMapRenderChunk::RenderMultiPassVertexPixelShader(CMapRenderChunk* renderCh
             g_theGxDevicePtr->RsSet(GxRs_PixelShader, CMapRenderChunk::s_pixelShader[0]);
 
             if (specular) {
-                CMapRenderChunk::SetVertexShader(renderChunk, 2, 0);
+                CMapRenderChunk::SetVertexShader(renderChunk, 2, 0, i);
             }
         }
 
@@ -959,7 +988,9 @@ void CMapRenderChunk::RenderSinglePassVertexPixelShader() {
 
         if (layer->flags & TerrainLayer::F_ANIMATED) {
             C4Vector dir = World::texVect[layer->flags & TerrainLayer::ANIMATION_DIRECTION_MASK];
-            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK];
+            // The movement is added to coordinates already divided by the scale of the texture: divided as they
+            // are, the layer keeps its speed over the ground.
+            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK] / layer->textureScale;
             SetTerrainTextureOffset(consts, i, -(dir.x * moveScale * 0.125f), -(dir.y * moveScale * 0.125f));
         }
     }
@@ -1020,7 +1051,7 @@ void CMapRenderChunk::RenderSolidVertexPixelShader() {
     GxTexSetWrap(gxTex, GxTex_Wrap, GxTex_Wrap);
     g_theGxDevicePtr->RsSet(GxRs_Texture1, TextureGetGxTex(CWorldScene::s_defaultBlendTexture, 1, nullptr));
 
-    CMapRenderChunk::SetVertexShader(this, 2, 0);
+    CMapRenderChunk::SetVertexShader(this, 2, 0, -1);
     g_theGxDevicePtr->Draw(&this->m_batch, 1);
 
     GxRsSet(GxRs_Texture0, 0);

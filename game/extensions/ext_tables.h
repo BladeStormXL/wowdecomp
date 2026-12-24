@@ -10,11 +10,12 @@ extern "C" {
 
 /*
  * The tables the client gives to its extension host DLL behind get(name, version) of ext_host_api.h: "lua",
- * "interface", "net", "files", "progress" and "shaders", each with the version its section names. This header stands
- * alone.
+ * "interface", "net", "files", "widgets", "progress" and "shaders", each with the version its section names. This
+ * header stands alone.
  *
- * Every function is called on the main thread, the one that calls ext_host_start; from another thread it does nothing
- * and answers 0, null or -1. The few exceptions say so.
+ * Every function of "lua", "interface", "net", "files" and "widgets" is called on the main thread, the one that calls
+ * ext_host_start; from another thread it does nothing and answers 0, null or -1. The few exceptions say so. The
+ * functions of "progress" and "shaders" may be called from any thread.
  *
  * Strings are the client's own bytes, zero-terminated unless a length is given. A function pointer given to the client
  * is null to remove it. When the DLL is unloaded the client forgets every function it was given: a script that still
@@ -31,6 +32,7 @@ extern "C" {
 #define EXT_INTERFACE_VERSION 2u
 #define EXT_NET_VERSION 1u
 #define EXT_FILES_VERSION 2u
+#define EXT_WIDGETS_VERSION 1u
 #define EXT_PROGRESS_VERSION 1u
 #define EXT_SHADERS_VERSION 1u
 
@@ -44,8 +46,18 @@ extern "C" {
  * `state` of this table answers: values are read and pushed on the one, an event is signalled on the other.
  *
  * Which functions of this table may raise a script error, a jump that must only start under `protect`:
- *   never: state, top, set_top, type, to_boolean, to_number, raw_geti, push_nil, push_boolean, push_number, is_secure;
- *   when the memory runs out only: check_stack, which answers 0 for a stack it will not grow to;
+ *   never: state, top, set_top, type, to_boolean, to_number, raw_geti, push_nil, push_boolean, push_number, is_secure,
+ *   keep_function, call_function, drop_function, is_function, forward_function. is_function runs nothing of Lua
+ *   that allocates. The others stop the collector while they work, so that no finalizer of a script runs inside
+ *   them, and put it back at the very threshold found; when the memory runs out they answer 0 or do nothing.
+ *   call_function and forward_function keep it stopped while `push` runs and let it run, at the threshold found,
+ *   from the call of the kept function to its return, as for any script. Lua looks at the collector once
+ *   more as a call returns: a finalizer that raises in that span, the return included, is an error of the call,
+ *   answered 0 through the error handler, though the function may have run to its end;
+ *   when the memory runs out only: check_stack, which answers 0 for a stack it will not grow to; protect, for the
+ *   stack it grows and for the closure it makes at its first use in a context. The errors of `fn` are its answer,
+ *   and so is what a finalizer raises when the collector is looked at as `fn` returns: -1, though `fn` returned;
+ *   as_own raises nothing of its own, and passes on what `fn` lets through, which the text below forbids;
  *   raw_set, when the key is nil or NaN, or when the memory runs out;
  *   `next`, when the key on top is not one of the table;
  *   push_lstring, create_table, and to_lstring on a number, which it turns into a string in place: each may run a
@@ -124,6 +136,83 @@ typedef struct ext_lua_api {
      * found before it goes on.
      */
     void (*as_own)(void (*fn)(void* user), void* user);
+
+    /* ---- From here on: struct_size of 216 and more. A client that says 176 does not have them. */
+
+    /*
+     * Keeps the value at `index` when it can be called: a function, or a table or a userdata whose metatable holds
+     * a function under `__call`. The metatable is read raw, one hidden behind `__metatable` too, and no metamethod
+     * runs. It is kept with the security it has at this moment: the taint of the code that runs just after the
+     * value was copied or, when that is none, the one the value itself carries; so an addon's when the code or the
+     * value is tainted, none otherwise. It is the same where the taint of the code is set aside: inside `as_own`, in
+     * a load notice, in the functions of set_frame and set_receive. Answers a number that stands for it, never the
+     * same number twice, never 0; or 0 when the value at `index` is none of these, when `index` names no place of
+     * the stack (pseudo-indexes are refused), when `state` is not of the context in place, or when the memory runs
+     * out. `state` may be a coroutine. The taint of the code that runs is left as found. In what follows "the kept
+     * function" is this value, whatever its kind.
+     *
+     * A table or a userdata whose `__call` is gone when it is called: an ordinary script error of that call.
+     *
+     * All that is kept is forgotten when the context closes, at each load of the interface, and when the DLL goes:
+     * the numbers are then unknown for good.
+     */
+    uint64_t (*keep_function)(void* state, int index);
+
+    /*
+     * Calls a kept function on the context in place, whatever state the caller runs on. `push` is called once with
+     * the context, inside the protected call: it pushes the arguments and answers how many they are, the top values;
+     * null for no argument. The stack `push` is given holds one value, the kept function at index 1: it leaves that
+     * one in place, pushes above it, and may read and write nothing else of the context. It raises an error only on
+     * the state it is given, never on the one its caller was given, which may be a coroutine.
+     *
+     * Answers 1 when the function returned, and 0 in two ways. Nothing was called and no handler is told: `kept` is
+     * unknown, dropped or of a context that is gone, or the stack has no room for the call before `push` is called.
+     * Or the error went to the error handler of the interface, as an error of any script of a frame does: the
+     * function raised; `push` raised or let an error through, answered -1 with the error value on top, or answered
+     * more values than its stack holds; or the stack has no room left after what `push` pushed. The memory running
+     * out is a 0 no handler is told of, whenever it happens. The results of the function are dropped. Nothing stays
+     * on the stack.
+     *
+     * Security. A function kept with a taint runs with that taint, whatever the taint in place. A function kept
+     * without one changes nothing: the taint in place at the call stays, so the function runs secure only when no
+     * taint is in place, and a function of the client called by way of tainted code runs tainted. `push` runs with
+     * the same taint, and what it pushes carries it. After the call the taint is what it was before, in every case,
+     * inside `as_own` and `protect` too.
+     *
+     * No global is set for the call: no `this`, `event` or `arg1`. The function may drop itself, keep and drop
+     * others, and call others, while it runs.
+     */
+    int (*call_function)(uint64_t kept, int (*push)(void* state, void* user), void* user);
+
+    /* Forgets a kept function; one that runs goes on to its end. An unknown number does nothing. */
+    void (*drop_function)(uint64_t kept);
+
+    /*
+     * 1 when the value at `index` of `state` is the very one `kept` keeps, by raw equality: the same function, the
+     * same table, the same userdata. 0 for another value, a closure of the same code included, for an unknown or
+     * dropped number, a state that is not of the context in place, an index that names no place of the stack.
+     * `state` may be a coroutine. Raises nothing, runs no script, pushes nothing and leaves the taint as it was.
+     */
+    int (*is_function)(uint64_t kept, void* state, int index);
+
+    /*
+     * call_function, with the values of `from` from the index `first` to its top passed after those `push` pushed,
+     * as they are: any type, nil too, the same tables and functions, each copy with the taint of its value. None
+     * when `first` is past the top. `from` is the state of the registered function that runs, the context or a
+     * coroutine of it, and `first` an index as that function sees them: the values are copied before the protected
+     * call is entered. The copies taint neither each other nor the code that runs. A function of a script learns the
+     * taint of a value when it reads it, as with any argument. A function of the client that reads its arguments
+     * in place, as nearly all do, learns nothing: it runs with the taint the call began with, whatever they carry.
+     *
+     * `push` sees the very stack it sees under call_function: the kept function at index 1 and nothing else. The
+     * forwarded values are not on it. It raises an error only on the state it is given, never on `from`.
+     *
+     * `from` is as found afterwards, its top, its values and their taint, also when the function raised. 0, nothing
+     * called and no handler told, when `from` is null or not of the context in place, when `first` is below 1, and
+     * when the stack of the context has no room for the values before `push` is called. When the room is missing
+     * after what `push` pushed, the 0 goes through the error handler; the other answers are those of call_function.
+     */
+    int (*forward_function)(uint64_t kept, int (*push)(void* state, void* user), void* user, void* from, int first);
 } ext_lua_api;
 
 /* ---- "interface", version 2: functions, events and loads. */
@@ -135,6 +224,17 @@ typedef struct ext_lua_api {
 typedef struct ext_interface_api {
     uint32_t struct_size;
     uint32_t version;
+
+    /*
+     * Which functions of this table may raise a script error:
+     *   never: set_event_names, event_index, set_load, and execute, where an error of the script goes to the error
+     *   handler of the interface;
+     *   when the memory runs out only: register_function, which writes the global with the collector stopped, so
+     *   that no finalizer of a script runs inside it;
+     *   signal_event: when the memory runs out, and when a step of the collector falls due while the client
+     *   prepares the call of a handler, outside any protected call, and runs the finalizer of a script that raises.
+     *   Inside `as_own` of "lua" no finalizer runs. The errors of the handlers go to the error handler.
+     */
 
     /*
      * A global function, written without taint into every new context when it is made, written again over the
@@ -201,6 +301,9 @@ typedef struct ext_net_api {
      * `fn` gets every whole message (two bytes of opcode at least) from first_opcode() on: its body after the opcode,
      * already marked read, valid during the call. Nonzero: taken; 0: dropped as without you. `time` is the time of
      * reception of the client. It outlives a connection.
+     *
+     * No taint is in place during the call, also when the message is handled while a script runs: the client sets
+     * the taint aside around it and puts it back after.
      *
      * Size: the client reads a message of up to 0x7FFFFF bytes, on a size of two bytes up to 0x7FFF and of three
      * above; the body comes whole whatever the receives it was cut into.
@@ -295,6 +398,82 @@ typedef struct ext_files_api {
      */
     void (*set_provider)(ext_file_provider fn);
 } ext_files_api;
+
+/* ---- "widgets", version 1: the frames, regions, fonts, animations and animation groups behind the script tables. */
+
+/*
+ * A widget is a number, never an address: one for an object as long as it lives, never given again to another
+ * object, never 0. It is dead when the object is destroyed, when the context closes (each load of the interface)
+ * and when the DLL goes. On a dead number, a number made up, or one of another kind, every function answers 0 or
+ * null: a check tells them apart, not luck.
+ *
+ * Every function is called on the main thread. From another thread and after the closing stage each answers 0 or
+ * null and does nothing.
+ *
+ * No function of this table ever raises a script error. from_script, alive, type, is_type, name, parent, shown,
+ * visible, scale and alpha run nothing of Lua that allocates. push and rect stop the collector while they work, so
+ * that no finalizer of a script runs inside them, put it back at the very threshold found, and answer 0 when the
+ * memory runs out.
+ *
+ * What a function reads is what the script method of the same name answers at that moment; where the object has no
+ * such method the answer is 0 or null.
+ */
+typedef struct ext_widgets_api {
+    uint32_t struct_size;
+    uint32_t version;
+
+    /*
+     * The frame, region (texture, font string, title region), font, animation, animation group or control point
+     * behind the script table at `index`; 0 when there is none. The rule is the one of the methods for `self`: a table
+     * that holds its object at the key 0, of one of these types. It raises nothing, runs no metamethod and leaves the
+     * taint as found. `state` may be a coroutine; a null state, one that is not of the context in place, and an index
+     * that names no place of the stack (pseudo-indexes are refused) answer 0.
+     */
+    uint64_t (*from_script)(void* state, int index);
+
+    /*
+     * Pushes the script table of the widget on `state`, which may be a coroutine: the very table the scripts hold.
+     * 1, or 0 with nothing pushed: a dead widget, a state that is not of the context in place, a stack that cannot
+     * grow. The value pushed carries the taint of the code that runs, as any value pushed.
+     */
+    int (*push)(void* state, uint64_t widget);
+
+    /* 1 while the number stands for an object. */
+    int (*alive)(uint64_t widget);
+
+    /* What GetObjectType answers: "Frame", "Button", "Texture", "FontString", "Font", "AnimationGroup"... Valid for good. */
+    const char* (*type)(uint64_t widget);
+
+    /* What IsObjectType answers, the types it comes from included; the case is ignored. A null type: 0. */
+    int (*is_type)(uint64_t widget, const char* type);
+
+    /* What GetName answers, null for none. Valid until the object is renamed or dead: copy it to keep it. */
+    const char* (*name)(uint64_t widget);
+
+    /* What GetParent answers: the frame of a region, the group of an animation, the region of a group; 0 for none and for a font. */
+    uint64_t (*parent)(uint64_t widget);
+
+    /* IsShown and IsVisible, 1 or 0: frames, textures and font strings. 0 for the others. */
+    int (*shown)(uint64_t widget);
+    int (*visible)(uint64_t widget);
+
+    /*
+     * What GetRect answers, in the units of GetLeft: left, bottom, width, height. A null pointer is not written.
+     * 1, or 0 with nothing written: not a region, or a region whose place is not known (no anchor).
+     *
+     * A layout that is pending is done first, as the methods do. It can run OnSizeChanged scripts, and so change or
+     * destroy widgets, the asked one included: then 0. Look every number you hold up again after this call.
+     * The taint is left as found. The collector is stopped while the layout runs, these scripts included: an error
+     * of such a script goes to the error handler, and nothing is raised.
+     */
+    int (*rect)(uint64_t widget, float* left, float* bottom, float* width, float* height);
+
+    /* What GetEffectiveScale answers: frames. 0 for the others. */
+    float (*scale)(uint64_t widget);
+
+    /* What GetAlpha answers: frames, textures, font strings and fonts. 0 for the others. */
+    float (*alpha)(uint64_t widget);
+} ext_widgets_api;
 
 /* ---- "progress", version 1: a window of the client that shows how far a job is. */
 
@@ -459,10 +638,11 @@ typedef struct ext_shaders_api {
 
 #define EXT_TABLE_SIZE_IS(type, size) typedef char type##_size_is_##size[sizeof(type) == (size) ? 1 : -1]
 
-EXT_TABLE_SIZE_IS(ext_lua_api, 176);
+EXT_TABLE_SIZE_IS(ext_lua_api, 216);
 EXT_TABLE_SIZE_IS(ext_interface_api, 56);
 EXT_TABLE_SIZE_IS(ext_net_api, 48);
 EXT_TABLE_SIZE_IS(ext_files_api, 40);
+EXT_TABLE_SIZE_IS(ext_widgets_api, 104);
 EXT_TABLE_SIZE_IS(ext_progress_desc, 40);
 EXT_TABLE_SIZE_IS(ext_progress_api, 40);
 EXT_TABLE_SIZE_IS(ext_shaders_info, 32);

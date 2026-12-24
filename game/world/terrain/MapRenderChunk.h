@@ -57,6 +57,8 @@ class CMapRenderChunkLayer {
     int32_t textureId;
     HTEXTURE blendTexture;
     CMapRenderChunk* owner;
+    /// How many times larger its texture is drawn than one cell of the chunk: 1 in an older tile.
+    float textureScale;
 
     CMapRenderChunkLayer();
 #if defined(WOWDECOMP_ASSERTIONS)
@@ -132,7 +134,7 @@ class CMapRenderChunk {
     static void RenderMultiPassPixelShader(CMapRenderChunk* renderChunk);
     static void RenderMultiPassVertexPixelShaderBigAlpha(CMapRenderChunk* renderChunk);
     static void RenderMultiPassVertexPixelShader(CMapRenderChunk* renderChunk);
-    static void SetVertexShader(CMapRenderChunk* renderChunk, int32_t nTextures, BOOL chunkSpecular);
+    static void SetVertexShader(CMapRenderChunk* renderChunk, int32_t nTextures, BOOL chunkSpecular, int32_t firstLayer = 0);
     static const uint8_t* DecodeAlphaRLE(const uint8_t* src, uint8_t* dst, int32_t count);
     static void SetupAlphaRows(const uint8_t** shadowCursor, const uint8_t** shadowRow, SLayerAlpha* layers, uint32_t size, const uint8_t** alphaRows);
     static void SetupAlphaRows4444(uint32_t size, const uint8_t** shadowRow, const uint8_t** alphaRows, SLayerAlpha* layers, const uint8_t** shadowCursor);
