@@ -432,8 +432,7 @@ void CShaderEffect::SetAlphaRef(float alphaRef) {
         return;
     }
 
-    float value = alphaRef * 255.0f;
-    GxRsSet(GxRs_AlphaRef, static_cast<int32_t>(value));
+    GxRsSet(GxRs_AlphaRef, static_cast<uint8_t>(CMath::fint_(alphaRef * 255.0f)));
 }
 
 CShaderEffect::~CShaderEffect() {

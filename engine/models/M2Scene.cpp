@@ -19,6 +19,8 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2ParticleBatches.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelGroups.h"
+#include "engine/models/ModelMaterials.h"
 #include "engine/models/CM2SceneRender.h"
 #include "engine/graphics/particles/GfxSingletonManager.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
@@ -1045,7 +1047,12 @@ class M2ElementWriter {
         }
     }
 
-    /** Puts an element in the list of those that may be drawn in a group. */
+    /** Puts an element of the first pass next to those it may be drawn with (ModelGroups). */
+    void AddGrouped(uint32_t index, uint32_t formula) {
+        MakeGroupedKey(this->m_elements[index], formula, this->NewItem(ELEMENT_LIST_PASS_0, index), s_keys.m_data[index]);
+    }
+
+    /** Puts an element in the list of those that may be drawn in a group of doodads. */
     void AddDoodad(uint32_t index) {
         const uint32_t place = this->m_nextDoodad++;
         this->NewItem(ELEMENT_LIST_DOODADS, index);
@@ -1232,6 +1239,7 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
     s_elementModels.m_count = 0;
     uint32_t elements = 0;
     uint32_t doodads = 0;
+    WorldRenderer* const records = this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS && CShaderEffect::s_enableShaders ? g_theGxDevicePtr->World() : nullptr;
 
     while (this->m_drawList) {
         CM2Model* model = this->m_drawList;
@@ -1250,6 +1258,10 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
         // ShowCollision / ShowCollisionAaBox), queued once per frame for each model that draws.
         model->DebugDraw(this->m_viewInv);
 #endif
+
+        if (records) {
+            model->UpdateMaterials(*records);
+        }
 
         s_elementModels.New({ model, elements, doodads, 0 });
 
@@ -1385,6 +1397,7 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
     int32_t optimized = optGeo != nullptr;
     const bool depthSort = CanCopyDepth(this->m_cache, model);
     uint32_t batchCount = optGeo ? optGeo->m_batchCount : skinData->batches.count;
+    const bool grouped = this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS && ModelGroups::CanGroup(*model, this->m_projectTextureCallback != nullptr);
 
     for (uint32_t i = 0; i < batchCount; i++) {
         M2Batch* batch;
@@ -1406,24 +1419,15 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
             continue;
         }
 
-        float alpha = model->m_alpha;
+        const float alpha = model->GetBatchAlpha(*batch);
 
-        if (batch->m_colorIndex < data->colors.count) {
-            alpha *= model->m_colors[batch->m_colorIndex].m_alphaTrack.m_currentValue;
-        }
-
-        if (batch->m_textureCount) {
-            alpha *= model->m_textureWeights[data->textureWeightCombos[batch->m_textureWeightComboIndex]].m_currentValue;
-        }
-
-        if (alpha < 0.0001f) {
+        if (alpha < CM2Model::LEAST_ALPHA) {
             continue;
         }
 
         M2Material* material = &data->materials[batch->m_materialIndex];
         BOOL projected = (batch->m_flags & M2Batch::FLAGS::PROJECTED_TEXTURE) && this->m_projectTextureCallback;
-        M2Material* baseMaterial = batch->m_materialLayer ? &data->materials[batch->m_materialIndex - batch->m_materialLayer] : material;
-        int32_t transparent = baseMaterial->m_blendMode > M2BLEND_ALPHA_KEY || alpha < 0.99999f;
+        int32_t transparent = CM2Model::IsBatchTransparent(*data, *batch, alpha);
         CShaderEffect* effect = optimized ? model->m_optGeo->m_effects[i] : model->m_shared->m_effects[i];
 
         if (!effect) {
@@ -1432,10 +1436,11 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
 
         const uint32_t index = writer.New();
         M2Element* element = &writer.Get(index);
+        const ModelMaterial record = grouped && !projected && !transparent ? model->GetMaterial(i, *section) : ModelMaterial();
 
         if (projected) {
             element->m_type = M2_ELEMENT_PROJECTED_BATCH;
-        } else if (!model->IsBatchDoodadCompatible(batch) || transparent) {
+        } else if (record.number.value || !model->IsBatchDoodadCompatible(batch) || transparent) {
             element->m_type = M2_ELEMENT_BATCH;
         } else {
             element->m_type = M2_ELEMENT_DOODAD_BATCH;
@@ -1450,6 +1455,10 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
 
         if (optimized) {
             element->m_flags |= M2Element::FLAGS::OPTIMIZED;
+        }
+
+        if (record.number.value) {
+            element->m_flags |= M2Element::FLAGS::GROUPED;
         }
 
         element->m_alpha = alpha;
@@ -1526,6 +1535,8 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
 
         if (element->m_type == M2_ELEMENT_DOODAD_BATCH) {
             writer.AddDoodad(index);
+        } else if (element->m_flags & M2Element::FLAGS::GROUPED) {
+            writer.AddGrouped(index, record.program.formula);
         } else if (transparent == 1) {
             if (projected) {
                 if (!below) {
@@ -1693,6 +1704,8 @@ static void CheckOrder(const CM2Scene* scene, uint32_t pass, bool addParticles) 
 
         if (pass == ELEMENT_LIST_DOODADS) {
             MakeDoodadKey(element, s_doodadGroups.m_data[element.m_doodadKey].leastModel, item, key);
+        } else if (element.m_flags & M2Element::FLAGS::GROUPED) {
+            MakeGroupedKey(element, element.m_model->GetMaterial(element.index, *element.m_skinSection).program.formula, item, key);
         } else if (pass == ELEMENT_LIST_PASS_0) {
             MakeOpaqueKey(element, item, key);
         } else {
@@ -2786,6 +2799,8 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
 
     this->m_pass = pass;
     this->m_particlePass = 0;
+    const bool grouped = pass == M2PASS_0 && this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS;
+    const uint32_t groups = grouped ? ModelGroups::Write(*this->m_scene, { elements, this->m_scene->m_elements.m_count }, { indices, count }) : 0;
 
     if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_BATCH_PARTICLES) {
         this->m_particlePass = CM2ParticleBatches::Write(this->m_scene, elements, indices, count);
@@ -2796,6 +2811,15 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
 
         if (element->m_type != M2_ELEMENT_DOODAD_BATCH && (element->m_model->m_runtimeFlags & M2_FLAGS::M2_CULLED) && element->m_type != M2_ELEMENT_PARTICLE) {
             continue;
+        }
+
+        if (groups && element->m_flags & M2Element::FLAGS::GROUPED) {
+            if (const uint32_t places = ModelGroups::Draw(groups, i)) {
+                i += places - 1;
+                // The next one sets all of its states.
+                this->m_prevType = M2_ELEMENT_UNSET;
+                continue;
+            }
         }
 
         this->m_curElement = element;

@@ -78,6 +78,8 @@ class WorldTables {
     uint32_t AddView(const ViewGpu& view);
     uint32_t AddShadow(const ShadowGpu& shadow);
     uint32_t AddLight(LightGpu light, std::span<const LocalLightGpu> locals);
+    /// WorldRenderer::AddLights.
+    uint32_t AddLights(std::span<LightGpu> lights, std::span<const LocalLightGpu> locals);
     uint32_t AddObjects(std::span<const ObjectGpu> objects);
     uint32_t AddParameters(std::span<const C4Vector> rows);
     uint32_t AddInstances(std::span<const InstanceGpu> instances);
