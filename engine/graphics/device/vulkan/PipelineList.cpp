@@ -5,7 +5,8 @@
 #include <cstdio>
 #include <cstring>
 #include <iterator>
-#include <optional>
+#include <utility>
+#include <windows.h>
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/vulkan/WholeFile.h"
 
@@ -27,6 +28,8 @@ static constexpr char s_listMagic[8] = { 'G', 'x', 'V', 'k', 'P', 'L', '0', '1' 
 static constexpr long MOST_BYTES = 16 << 20;
 static constexpr uint32_t MOST_ENTRY_CHARACTERS = 64;
 static constexpr uint32_t MOST_CONSTANTS = 256;
+/// Two for each pipeline.
+static constexpr uint32_t MOST_PROGRAMS = 2 * PipelineList::MOST;
 
 using AttributeWords = std::array<uint32_t, 2>;
 static_assert(sizeof(AttributeWords) == sizeof(VertexAttribute));
@@ -89,9 +92,8 @@ static ListedProgram TakeProgram(WordReader& reader) {
     return program;
 }
 
-static void Append(std::vector<uint32_t>& words, const ListedPipeline& pipeline) {
-    const PipelineDesc& desc = pipeline.desc;
-    words.insert(words.end(), { pipeline.vertex, pipeline.pixel, pipeline.unused });
+/// All but its programs.
+static void Append(std::vector<uint32_t>& words, const PipelineDesc& desc) {
     Append(words, desc.Targets());
     words.insert(words.end(), { static_cast<uint32_t>(desc.topology), static_cast<uint32_t>(desc.polygonMode), desc.wholePixels, desc.blend, static_cast<uint32_t>(desc.source),
         static_cast<uint32_t>(desc.destination), desc.writeMask, desc.attributeCount });
@@ -100,6 +102,11 @@ static void Append(std::vector<uint32_t>& words, const ListedPipeline& pipeline)
         const AttributeWords attribute = std::bit_cast<AttributeWords>(desc.attributes[i]);
         words.insert(words.end(), attribute.begin(), attribute.end());
     }
+}
+
+static void Append(std::vector<uint32_t>& words, const ListedPipeline& pipeline) {
+    words.insert(words.end(), { pipeline.vertex, pipeline.pixel, pipeline.unused });
+    Append(words, pipeline.desc);
 }
 
 /**
@@ -169,7 +176,7 @@ bool PipelineList::Read(const std::string& file) {
     PipelineList list;
     list.backBuffer = TakeTargets(reader);
 
-    for (uint32_t left = reader.Take(); left && reader.Good(); left--) {
+    for (uint32_t left = reader.Take(MOST_PROGRAMS); left && reader.Good(); left--) {
         list.programs.push_back(TakeProgram(reader));
     }
 
@@ -193,8 +200,28 @@ bool PipelineList::Read(const std::string& file) {
 }
 
 bool PipelineList::Write(const std::string& file) {
-    std::stable_sort(this->pipelines.begin(), this->pipelines.end(), [](const ListedPipeline& a, const ListedPipeline& b) { return a.unused < b.unused; });
-    this->pipelines.resize(std::min(this->pipelines.size(), MOST));
+    std::erase_if(this->pipelines, [](const ListedPipeline& pipeline) { return pipeline.unused > MOST_UNUSED; });
+    std::ranges::stable_sort(this->pipelines, {}, &ListedPipeline::unused);
+    this->pipelines.resize(std::min<size_t>(this->pipelines.size(), MOST));
+
+    // Only the programs of those that are left, in the order these name them.
+    std::vector<ListedProgram> named;
+    std::vector<uint32_t> numbers(this->programs.size(), UINT32_MAX);
+
+    for (ListedPipeline& pipeline : this->pipelines) {
+        for (uint32_t* program : { &pipeline.vertex, &pipeline.pixel }) {
+            uint32_t& number = numbers[*program];
+
+            if (number == UINT32_MAX) {
+                number = static_cast<uint32_t>(named.size());
+                named.push_back(this->programs[*program]);
+            }
+
+            *program = number;
+        }
+    }
+
+    this->programs = std::move(named);
     std::vector<uint32_t> words;
     Append(words, this->backBuffer);
     words.push_back(static_cast<uint32_t>(this->programs.size()));
@@ -217,6 +244,79 @@ bool PipelineList::Write(const std::string& file) {
     memcpy(bytes.data(), &header, sizeof(header));
     memcpy(bytes.data() + sizeof(header), words.data(), words.size() * sizeof(uint32_t));
     return WriteWholeFile(file, bytes.data(), bytes.size());
+}
+
+/// @param vertex  Program::hash, as @p pixel
+static uint64_t IdentityOf(uint64_t vertex, uint64_t pixel, const PipelineDesc& desc) {
+    std::vector<uint32_t> words = { static_cast<uint32_t>(vertex), static_cast<uint32_t>(vertex >> 32), static_cast<uint32_t>(pixel), static_cast<uint32_t>(pixel >> 32) };
+    Append(words, desc);
+    return std::max<uint64_t>(Pipelines::Hash(words.data(), words.size() * sizeof(uint32_t)), 1);
+}
+
+uint64_t PipelineList::Identity(const PipelineDesc& desc) {
+    return IdentityOf(desc.vertex->hash, desc.pixel ? desc.pixel->hash : 0, desc);
+}
+
+uint64_t PipelineList::Identity(const ListedPipeline& pipeline) const {
+    const auto hash = [this](uint32_t number) {
+        const ListedProgram& program = this->programs[number];
+        return Pipelines::HashProgram(program.words, program.entry, program.constants);
+    };
+    return IdentityOf(hash(pipeline.vertex), hash(pipeline.pixel), pipeline.desc);
+}
+
+ListMarker::~ListMarker() {
+    if (this->m_file) {
+        CloseHandle(this->m_file);
+    }
+}
+
+std::optional<std::vector<uint64_t>> ListMarker::Open(const std::string& file) {
+    // Nobody else may open it: what a client that runs has is not what a former one left.
+    const HANDLE handle = CreateFileA(file.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    const bool isLeft = GetLastError() == ERROR_ALREADY_EXISTS;
+
+    if (handle == INVALID_HANDLE_VALUE) {
+        return std::nullopt;
+    }
+
+    this->m_file = handle;
+    this->m_fileName = file;
+    std::array<uint64_t, SLOTS> slots = {};
+    DWORD bytes = 0;
+
+    if (isLeft && !ReadFile(handle, slots.data(), sizeof(slots), &bytes, nullptr)) {
+        slots = {};
+    }
+
+    for (uint32_t i = 0; i < SLOTS; i++) {
+        this->Set(i, 0);
+    }
+
+    if (!isLeft) {
+        return std::nullopt;
+    }
+
+    std::vector<uint64_t> left(slots.begin(), slots.end());
+    std::erase(left, 0);
+    return left;
+}
+
+void ListMarker::Set(uint32_t slot, uint64_t pipeline) {
+    if (this->m_file && slot < SLOTS) {
+        // The system has it from here on, whatever becomes of the client.
+        OVERLAPPED place = {};
+        place.Offset = slot * sizeof(pipeline);
+        DWORD bytes = 0;
+        WriteFile(this->m_file, &pipeline, sizeof(pipeline), &bytes, &place);
+    }
+}
+
+void ListMarker::Remove() {
+    if (this->m_file) {
+        CloseHandle(std::exchange(this->m_file, nullptr));
+        DeleteFileA(this->m_fileName.c_str());
+    }
 }
 
 } // namespace GxVk

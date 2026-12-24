@@ -88,6 +88,8 @@ class GamePipelines {
      */
     bool Update(const TargetFormats& backBuffer);
 
+    /// The file of a marker (ListMarker), beside that of the list.
+    static std::string MarkerOf(const std::string& listFile) { return listFile + ".making"; }
     const Counts& GetCounts() const { return this->m_counts; }
     /// Whether the threads have nothing left to do.
     bool Idle();
@@ -108,6 +110,7 @@ class GamePipelines {
     /// One of the threads.
     struct Worker {
         std::thread thread;
+        uint32_t number = 0;
         void* handle = nullptr;
         /// A draw waits for what it makes.
         std::atomic<bool> hurried = false;
@@ -135,10 +138,12 @@ class GamePipelines {
         Pipelines::Made made;
         /// What stands for it until it is made.
         VkPipeline linked = VK_NULL_HANDLE;
-        /// The sessions that ended since a draw used it; 0 for this one.
-        uint32_t unused = 0;
+        /// The sessions that ended since a draw used it; none did when it was only made ahead.
+        uint32_t unused = NEVER_USED;
         bool drawn = false;
     };
+
+    static constexpr uint32_t NEVER_USED = UINT32_MAX;
 
     struct Guess {
         bool pixel;
@@ -160,11 +165,14 @@ class GamePipelines {
     void MakeGuess(Lock& lock, Worker& worker);
     template <typename T>
     void WaitFor(Lock& lock, const T& made);
+    Entry& Know(const PipelineDesc& desc, uint32_t unused);
     void Ask(const PipelineDesc& desc, uint32_t unused);
     void AskForBackBuffer(const TargetFormats& former);
     bool Guesses() const;
     bool HasWork() const;
     void Restore(Lock& lock);
+    bool ForgetLeft(PipelineList& list, const TargetFormats& backBuffer);
+    bool EndsMarker() const;
     void Save();
     void Run(Worker& worker);
 
@@ -201,6 +209,13 @@ class GamePipelines {
     /// The file is still to be read: the first thread does it once there is a back buffer.
     bool m_restore = false;
     bool m_restored = false;
+    ListMarker m_marker;
+    /// The marker is there, until all of the known queue is made.
+    bool m_marks = false;
+    /// How many pipelines that are being made have their place in it.
+    uint32_t m_marked = 0;
+    /// The list this session left alone, because a former one did not end.
+    PipelineList m_setAside;
     std::atomic<bool> m_stop = false;
     /// How many of the threads are at work.
     uint32_t m_busy = 0;

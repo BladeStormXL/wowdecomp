@@ -13,6 +13,8 @@ namespace GxVk {
 
 /// The most threads: a driver has locks of its own, and its compiler keeps memory for each of them.
 static constexpr uint32_t MOST_THREADS = 8;
+/// The last slot is the draws'.
+static_assert(MOST_THREADS < ListMarker::SLOTS);
 
 /**
  * Debug feature: whether an environment variable is set. WOW_VK_KEEP_LINKED has the linked pipelines drawn until the end, and
@@ -111,6 +113,7 @@ void GamePipelines::Create(Pipelines& pipelines, Frames& frames, const char* lis
 
     for (uint32_t i = 0; i < threads; i++) {
         Worker& worker = *this->m_workers.emplace_back(std::make_unique<Worker>());
+        worker.number = i;
         worker.thread = std::thread(&GamePipelines::Run, this, std::ref(worker));
     }
 }
@@ -132,6 +135,7 @@ void GamePipelines::Destroy() {
     }
 
     this->m_workers.clear();
+    this->m_marker.Remove();
     const Counts& counts = this->m_counts;
     CGxDevice::Log("Vulkan: pipelines of the game: %u in the file, %u made ahead; first draws: %u ready, %u in the cache, %u linked, %u waited, %.2f ms in all, the longest %.2f; %u parts made ahead, %u of them drawn",
         counts.listed, counts.known, counts.ready, counts.cached, counts.linked, counts.waited, counts.totalMs, counts.longestMs, counts.guessed, counts.guessedRight);
@@ -174,6 +178,8 @@ void GamePipelines::Destroy() {
     this->m_backBuffer = {};
     this->m_restore = false;
     this->m_restored = false;
+    this->m_marks = false;
+    this->m_setAside = {};
     this->m_stop = false;
 }
 
@@ -249,7 +255,28 @@ void GamePipelines::MakePart(Lock& lock, Part& part, Worker* worker) {
 }
 
 void GamePipelines::MakeWhole(Lock& lock, Entry& entry, Worker* worker) {
-    entry.made = this->MakeUnlocked(lock, entry, worker, [&] { return this->m_pipelines->Make(entry.desc); });
+    const bool marks = this->m_marks;
+    const uint32_t slot = worker ? worker->number : MOST_THREADS;
+    this->m_marked += marks;
+    entry.made = this->MakeUnlocked(lock, entry, worker, [&] {
+        if (marks) {
+            this->m_marker.Set(slot, PipelineList::Identity(entry.desc));
+        }
+
+        const Pipelines::Made made = this->m_pipelines->Make(entry.desc);
+
+        if (marks) {
+            this->m_marker.Set(slot, 0);
+        }
+
+        return made;
+    });
+    this->m_marked -= marks;
+
+    if (this->EndsMarker()) {
+        this->m_work.notify_one();
+    }
+
     entry.stage = Stage::Made;
     this->m_made.notify_all();
 }
@@ -418,13 +445,19 @@ void GamePipelines::Prepare(bool pixel, FindProgram find) {
     this->m_work.notify_one();
 }
 
+/// Keeps a pipeline of a former session for the next one, without having it made. Under the lock.
+GamePipelines::Entry& GamePipelines::Know(const PipelineDesc& desc, uint32_t unused) {
+    Entry& entry = this->Find(desc, this->m_pipelines->Key(desc));
+    entry.unused = std::min(entry.unused, unused);
+    return entry;
+}
+
 /// Has a pipeline made that no draw needs yet. Under the lock.
 void GamePipelines::Ask(const PipelineDesc& desc, uint32_t unused) {
-    Entry& entry = this->Find(desc, this->m_pipelines->Key(desc));
+    Entry& entry = this->Know(desc, unused);
 
     if (entry.stage == Stage::None) {
         entry.stage = Stage::Queued;
-        entry.unused = unused;
         this->m_knownQueue.push_back(&entry);
     }
 }
@@ -513,6 +546,41 @@ bool GamePipelines::Idle() {
 }
 
 /**
+ * Opens the marker, and takes out of the list, and of its file, what a session that did not end was making.
+ *
+ * @return whether there was such a session
+ */
+bool GamePipelines::ForgetLeft(PipelineList& list, const TargetFormats& backBuffer) {
+    const std::optional<std::vector<uint64_t>> left = this->m_marker.Open(MarkerOf(this->m_listFile));
+
+    if (!left) {
+        return false;
+    }
+
+    const size_t before = list.pipelines.size();
+    std::erase_if(list.pipelines, [&](ListedPipeline pipeline) {
+        const auto isLeft = [&] { return std::ranges::find(*left, list.Identity(pipeline)) != left->end(); };
+        const bool ofBackBuffer = pipeline.desc.Targets() == list.backBuffer;
+
+        if (isLeft()) {
+            return true;
+        }
+
+        // It may have been made for the back buffer of that session.
+        pipeline.desc.SetTargets(backBuffer);
+        return ofBackBuffer && isLeft();
+    });
+    const size_t forgotten = before - list.pipelines.size();
+    CGxDevice::Log("Vulkan: a former session did not end while it made the pipelines of %s: this one makes none ahead, and %zu of them are forgotten", this->m_listFile.c_str(), forgotten);
+
+    if (forgotten) {
+        list.Write(this->m_listFile);
+    }
+
+    return true;
+}
+
+/**
  * Finds the programs of the pipelines of the file, and has these made. Without the lock but for the last step.
  */
 void GamePipelines::Restore(Lock& lock) {
@@ -520,42 +588,70 @@ void GamePipelines::Restore(Lock& lock) {
     lock.unlock();
     PipelineList list;
     list.Read(this->m_listFile);
+    const uint32_t count = static_cast<uint32_t>(list.pipelines.size());
     std::vector<const Program*> programs;
 
+    // Not even its programs, then: what crashes the driver may be one of them.
+    if (this->ForgetLeft(list, backBuffer)) {
+        this->m_setAside = std::exchange(list, {});
+    }
+
     for (const ListedProgram& listed : list.programs) {
+        if (this->m_stop) {
+            break;
+        }
+
         const std::vector<uint32_t> words = this->m_findWords(listed.words);
         programs.push_back(words.empty() ? nullptr
             : this->m_pipelines->GetProgram(words.data(), words.size() * sizeof(uint32_t), listed.entry.c_str(), listed.constants.data(), static_cast<uint32_t>(listed.constants.size())));
     }
 
-    std::vector<ListedPipeline> known;
+    // The session ends: the file stays as it is.
+    if (this->m_stop) {
+        lock.lock();
+        return;
+    }
 
-    for (ListedPipeline pipeline : list.pipelines) {
-        PipelineDesc& desc = pipeline.desc;
+    struct Known {
+        PipelineDesc desc;
+        uint32_t unused;
+        bool makes;
+    };
+
+    std::vector<Known> known;
+
+    for (const ListedPipeline& pipeline : list.pipelines) {
+        PipelineDesc desc = pipeline.desc;
         desc.vertex = programs[pipeline.vertex];
         desc.pixel = programs[pipeline.pixel];
+        const bool isFormer = desc.Targets() == list.backBuffer && list.backBuffer != backBuffer;
 
-        if (!desc.vertex || !desc.pixel) {
+        if (!desc.vertex || !desc.pixel || !this->m_pipelines->CanMake(desc)) {
             continue;
         }
 
-        if (desc.Targets() == list.backBuffer && list.backBuffer != backBuffer) {
-            known.push_back(pipeline);
-            known.back().desc.SetTargets(backBuffer);
-        }
+        // Another number of samples is that of a former back buffer, or of a texture the last session drew to.
+        known.push_back({ desc, pipeline.unused + 1, !isFormer && (desc.samples == backBuffer.samples || !pipeline.unused) });
+        desc.SetTargets(backBuffer);
 
-        known.push_back(pipeline);
+        if (isFormer && this->m_pipelines->CanMake(desc)) {
+            known.push_back({ desc, pipeline.unused + 1, true });
+        }
     }
 
-    std::erase_if(known, [this](const ListedPipeline& pipeline) { return !this->m_pipelines->CanMake(pipeline.desc); });
     lock.lock();
-    this->m_counts.listed = static_cast<uint32_t>(list.pipelines.size());
-    this->m_counts.known = static_cast<uint32_t>(known.size());
+    this->m_marks = true;
+    this->m_counts.listed = count;
 
-    for (const ListedPipeline& pipeline : known) {
-        this->Ask(pipeline.desc, pipeline.unused + 1);
-        this->m_knownPrograms.insert(pipeline.desc.vertex);
-        this->m_knownPrograms.insert(pipeline.desc.pixel);
+    for (const Known& one : known) {
+        if (one.makes) {
+            this->Ask(one.desc, one.unused);
+            this->m_counts.known++;
+            this->m_knownPrograms.insert(one.desc.vertex);
+            this->m_knownPrograms.insert(one.desc.pixel);
+        } else {
+            this->Know(one.desc, one.unused);
+        }
     }
 
     this->m_restored = true;
@@ -589,6 +685,25 @@ void GamePipelines::Save() {
             pipeline.desc = entry->desc;
             pipeline.vertex = number(entry->desc.vertex);
             pipeline.pixel = number(entry->desc.pixel);
+            list.pipelines.push_back(pipeline);
+        }
+    }
+
+    // What this session left alone stays, but for what it drew.
+    ankerl::unordered_dense::set<uint64_t> drawn;
+
+    for (const ListedPipeline& pipeline : list.pipelines) {
+        drawn.insert(list.Identity(pipeline));
+    }
+
+    const uint32_t first = static_cast<uint32_t>(list.programs.size());
+    list.programs.insert(list.programs.end(), this->m_setAside.programs.begin(), this->m_setAside.programs.end());
+
+    for (ListedPipeline pipeline : this->m_setAside.pipelines) {
+        if (!drawn.contains(this->m_setAside.Identity(pipeline))) {
+            pipeline.vertex += first;
+            pipeline.pixel += first;
+            pipeline.unused++;
             list.pipelines.push_back(pipeline);
         }
     }
@@ -630,10 +745,15 @@ bool GamePipelines::Guesses() const {
     return this->m_restored && this->m_counts.linked && !this->m_guesses.empty();
 }
 
+/// Whether the marker has to go: all that is known is made. Under the lock.
+bool GamePipelines::EndsMarker() const {
+    return this->m_marks && this->m_knownQueue.empty() && !this->m_marked;
+}
+
 /// Under the lock.
 bool GamePipelines::HasWork() const {
     const bool restores = this->m_restore && this->m_backBuffer != TargetFormats();
-    return restores || !this->m_wantedParts.empty() || !this->m_knownQueue.empty() || !this->m_replacements.empty() || this->Guesses();
+    return restores || !this->m_wantedParts.empty() || !this->m_knownQueue.empty() || !this->m_replacements.empty() || this->EndsMarker() || this->Guesses();
 }
 
 void GamePipelines::Run(Worker& worker) {
@@ -660,6 +780,11 @@ void GamePipelines::Run(Worker& worker) {
         } else if (this->m_restore && this->m_backBuffer != TargetFormats()) {
             this->m_restore = false;
             this->Restore(lock);
+        } else if (this->EndsMarker()) {
+            this->m_marks = false;
+            lock.unlock();
+            this->m_marker.Remove();
+            lock.lock();
         } else if (this->m_knownQueue.empty() && this->m_replacements.empty()) {
             this->MakeGuess(lock, worker);
         } else {

@@ -4,6 +4,7 @@
 #include <mutex>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <ankerl/unordered_dense.h>
 #include "engine/graphics/device/vulkan/Bindless.h"
@@ -24,6 +25,8 @@ struct Program {
     uint64_t hash = 0;
     /// The hash of the SPIR-V alone (Pipelines::Hash).
     uint64_t words = 0;
+    /// The stage its entry point is of; 0 when the module has no such entry point.
+    VkShaderStageFlags stage = 0;
     /// A vertex program: the input locations it reads, one bit each.
     uint32_t inputs = 0;
     /// Those it reads as signed, then as unsigned integers.
@@ -151,12 +154,17 @@ class Pipelines {
      * longer. The caller destroys it.
      */
     Made Link(std::span<const VkPipeline, PIPELINE_PARTS> parts) const;
-    /// Whether the GPU has the formats, the samples and the blend factors of a description that comes from a file.
+    /**
+     * Whether a description that comes from a file has programs of the right stages, a vertex layout that can be, and formats of the
+     * client, samples and blend factors that the GPU has.
+     */
     bool CanMake(const PipelineDesc& desc) const;
     /// The same for two descriptions that have the same pipeline.
     uint64_t Key(const PipelineDesc& desc) const;
     bool LinksParts() const { return this->m_context->m_features.pipelineParts; }
     static uint64_t Hash(const void* data, size_t bytes);
+    /// Program::hash, from the hash of its SPIR-V.
+    static uint64_t HashProgram(uint64_t words, std::string_view entry, std::span<const uint32_t> constants);
     /**
      * Keeps what Make made, for the next Get of its description.
      */

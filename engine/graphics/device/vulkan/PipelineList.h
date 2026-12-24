@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 #include "engine/graphics/device/vulkan/Pipelines.h"
@@ -34,7 +35,9 @@ struct ListedPipeline {
  */
 struct PipelineList {
     /// A file that would have more loses those that were unused for the longest time.
-    static constexpr size_t MOST = 2048;
+    static constexpr uint32_t MOST = 2048;
+    /// Those no draw used in more sessions than this one are not written.
+    static constexpr uint32_t MOST_UNUSED = 20;
 
     std::vector<ListedProgram> programs;
     std::vector<ListedPipeline> pipelines;
@@ -46,11 +49,47 @@ struct PipelineList {
      */
     bool Read(const std::string& file);
     /**
-     * Sorts the pipelines, those used last first, and writes them.
+     * Sorts the pipelines, those used last first, leaves out what is too much or too old, with the programs only these had, and
+     * writes the rest.
      *
      * @return false when the file cannot be written
      */
     bool Write(const std::string& file);
+
+    /// What a pipeline is from one session to the next, never 0: of the list, or of a description with its programs.
+    uint64_t Identity(const ListedPipeline& pipeline) const;
+    static uint64_t Identity(const PipelineDesc& desc);
+};
+
+/**
+ * A file that is there while the threads make the pipelines of a list. When one crashes the driver, the next session finds it, and
+ * in it those that were being made. A session that is ended by force meanwhile leaves it too: nothing tells the two apart.
+ */
+class ListMarker {
+    public:
+    /// How many pipelines are made at once, at most.
+    static constexpr uint32_t SLOTS = 9;
+
+    ListMarker() = default;
+    ListMarker(const ListMarker&) = delete;
+    ListMarker& operator=(const ListMarker&) = delete;
+    /// As at the end of a session that crashed: the file stays.
+    ~ListMarker();
+
+    /**
+     * Takes the file, or makes it. While another client has it, this one goes on without.
+     *
+     * @return the pipelines (PipelineList::Identity) in the file of a former session, nothing when it left none
+     */
+    std::optional<std::vector<uint64_t>> Open(const std::string& file);
+    /// Says what is made from now on, 0 for nothing. From any thread, each with a slot of its own.
+    void Set(uint32_t slot, uint64_t pipeline);
+    void Remove();
+
+    private:
+    std::string m_fileName;
+    /// A Windows handle, null when there is no file.
+    void* m_file = nullptr;
 };
 
 } // namespace GxVk

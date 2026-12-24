@@ -1,11 +1,13 @@
 #include "engine/graphics/device/vulkan/Pipelines.h"
 #include <algorithm>
 #include <chrono>
+#include <iterator>
 #include <cstdio>
 #include <cstring>
 #include <spirv/unified1/spirv.hpp11>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
+#include "engine/graphics/device/vulkan/StateTables.h"
 #include "engine/graphics/device/vulkan/WholeFile.h"
 
 namespace GxVk {
@@ -16,6 +18,11 @@ uint64_t Pipelines::Hash(const void* data, size_t bytes) {
 
 static uint64_t Hash(const void* data, size_t bytes) {
     return Pipelines::Hash(data, bytes);
+}
+
+uint64_t Pipelines::HashProgram(uint64_t words, std::string_view entry, std::span<const uint32_t> constants) {
+    const uint64_t parts[3] = { words, Hash(entry.data(), entry.size()), Hash(constants.data(), constants.size_bytes()) };
+    return Hash(parts, sizeof(parts));
 }
 
 /**
@@ -76,6 +83,39 @@ void PipelineDesc::SetTargets(const TargetFormats& targets) {
     this->colorFormat = targets.color;
     this->depthFormat = targets.depth;
     this->samples = targets.samples;
+}
+
+/**
+ * The stage an entry point is of, 0 when the module has no such entry point.
+ */
+static VkShaderStageFlags EntryStage(const uint32_t* spirv, size_t words, const char* entry) {
+    for (size_t at = 5; at < words && spirv[at] >> 16; at += spirv[at] >> 16) {
+        const uint32_t* op = spirv + at;
+        const size_t length = op[0] >> 16;
+
+        if (static_cast<spv::Op>(op[0] & 0xFFFF) != spv::Op::OpEntryPoint || length < 4 || at + length > words) {
+            continue;
+        }
+
+        const size_t characters = strlen(entry) + 1;
+
+        if (characters > (length - 3) * sizeof(uint32_t) || memcmp(op + 3, entry, characters) != 0) {
+            continue;
+        }
+
+        switch (static_cast<spv::ExecutionModel>(op[1])) {
+            case spv::ExecutionModel::Vertex:
+                return VK_SHADER_STAGE_VERTEX_BIT;
+            case spv::ExecutionModel::Fragment:
+                return VK_SHADER_STAGE_FRAGMENT_BIT;
+            case spv::ExecutionModel::GLCompute:
+                return VK_SHADER_STAGE_COMPUTE_BIT;
+            default:
+                return 0;
+        }
+    }
+
+    return 0;
 }
 
 /**
@@ -347,8 +387,8 @@ void Pipelines::Destroy() {
 }
 
 const Program* Pipelines::GetProgram(const uint32_t* spirv, size_t bytes, const char* entry, const uint32_t* constants, uint32_t constantCount) {
-    const uint64_t parts[3] = { Hash(spirv, bytes), Hash(entry, strlen(entry)), Hash(constants, constantCount * sizeof(uint32_t)) };
-    const uint64_t hash = Hash(parts, sizeof(parts));
+    const uint64_t words = Hash(spirv, bytes);
+    const uint64_t hash = HashProgram(words, entry, { constants, constantCount });
     const std::lock_guard lock(this->m_programsMutex);
     const auto found = this->m_programsByHash.find(hash);
 
@@ -374,14 +414,37 @@ const Program* Pipelines::GetProgram(const uint32_t* spirv, size_t bytes, const 
     program->entry = entry;
     program->constants.assign(constants, constants + constantCount);
     program->hash = hash;
-    program->words = parts[0];
+    program->words = words;
+    program->stage = EntryStage(spirv, bytes / 4, entry);
     program->inputs = VertexInputs(spirv, bytes / 4, entry, program->integerInputs);
     this->m_programsByHash.emplace(hash, program);
     return program;
 }
 
+/// The colour formats the client draws to. The driver is not to be asked about a number that is no format.
+static constexpr VkFormat COLOR_FORMATS[] = { VK_FORMAT_UNDEFINED, VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8_SNORM, VK_FORMAT_R16G16_SFLOAT, VK_FORMAT_R32_SFLOAT };
+
 bool Pipelines::CanMake(const PipelineDesc& desc) const {
     const Context& context = *this->m_context;
+
+    if (!desc.vertex || desc.vertex->stage != VK_SHADER_STAGE_VERTEX_BIT || (desc.pixel && desc.pixel->stage != VK_SHADER_STAGE_FRAGMENT_BIT)
+        || std::ranges::find(COLOR_FORMATS, desc.colorFormat) == std::end(COLOR_FORMATS)) {
+        return false;
+    }
+
+    uint32_t locations = 0;
+
+    for (const VertexAttribute& attribute : std::span(desc.attributes, desc.attributeCount)) {
+        const uint32_t location = 1u << attribute.location;
+
+        if ((locations & location) || attribute.offset > context.m_properties.limits.maxVertexInputAttributeOffset
+            || std::ranges::find(ATTRIBUTE_FORMATS, attribute.format) == std::end(ATTRIBUTE_FORMATS)) {
+            return false;
+        }
+
+        locations |= location;
+    }
+
     const auto properties = [&context](VkFormat format) {
         VkFormatProperties found = {};
         vkGetPhysicalDeviceFormatProperties(context.m_physicalDevice, format, &found);
