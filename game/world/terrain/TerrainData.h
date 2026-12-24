@@ -54,7 +54,8 @@ struct TerrainTexture {
     /// Where its file's name is in the text of the tile; NO_NAME for a texture named by number.
     uint32_t name = 0;
     uint32_t flags = 0;
-    /// The number of its file, 0 for a texture named by its text. The file a number names is drawn as it is: no
+    /// The number of its file, 0 for a texture named by its text. A tile that names by number may hold a 0 too: that
+    /// texture has NO_NAME and no file, and is drawn black. The file a number names is drawn as it is: no
     /// other file is looked for beside it.
     uint32_t file = 0;
     /// The number of the file with its heights, 0 for none.

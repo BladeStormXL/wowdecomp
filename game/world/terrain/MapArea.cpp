@@ -233,8 +233,8 @@ void CMapArea::LoadTerrainTexture(CMapAreaTexture& mapAreaTexture, int32_t textu
 
     const uint32_t flags = this->tile->textures[textureId].flags;
 
-    if (this->tile->textures[textureId].file) {
-        // A texture named by number is the file to draw, as it is. One no table names is drawn black.
+    if (this->tile->textures[textureId].name == TerrainTexture::NO_NAME) {
+        // A texture named by number is the file to draw, as it is. One no table names, or numbered 0, is drawn black.
         if (mapAreaTexture.m_texName[0]) {
             mapAreaTexture.m_texture = CMap::LoadTexture(mapAreaTexture.m_texName);
         } else {
@@ -358,7 +358,7 @@ void CMapArea::LoadTextures() {
     size_t byNumber = 0;
 
     for (const TerrainTexture& texture : this->tile->textures) {
-        byNumber += texture.file != 0;
+        byNumber += texture.name == TerrainTexture::NO_NAME;
     }
 
     this->m_textureNames.clear();
@@ -368,7 +368,7 @@ void CMapArea::LoadTextures() {
         CMapAreaTexture* areaTexture = this->m_textures.New();
         areaTexture->m_texture = nullptr;
 
-        if (texture.file) {
+        if (texture.name == TerrainTexture::NO_NAME) {
             char name[260];
             CMap::PlacedFileName(*this->tile, texture.file, TerrainTexture::NO_NAME, "blp", this, name, sizeof(name));
             areaTexture->m_texName = this->m_textureNames.emplace_back(name).c_str();
