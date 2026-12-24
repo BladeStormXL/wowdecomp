@@ -104,7 +104,7 @@ float4 WorldPs(Varyings input) : SV_Target {
     float3 fogColor = UnpackColor(input.fogColors.x).rgb;
 
     if (IsBuilding()) {
-        fogColor = lerp(UnpackColor(input.fogColors.y).rgb, fogColor, input.fogOutside.y);
+        fogColor = lerp(UnpackColor(input.fogColors.y).rgb, fogColor, saturate(input.fogOutside.y));
     }
 
     // A program that may leave a pixel out has the card write the depth late, whatever it does: so not where nothing is tested.
