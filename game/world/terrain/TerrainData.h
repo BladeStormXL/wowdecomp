@@ -59,7 +59,8 @@ struct TerrainTexture {
     uint32_t file = 0;
     /// The number of the file with its heights, 0 for none.
     uint32_t heightFile = 0;
-    /// How many times the texture repeats over a chunk, against what a texture without scale does.
+    /// How many times larger the texture is drawn: it repeats 8 / scale times over a chunk, so the texture
+    /// coordinates of its layer are divided by it.
     float scale = 1.0f;
     /// How its layer rises over the others where they blend by height: the values of a texture that does not are 0
     /// and 1.

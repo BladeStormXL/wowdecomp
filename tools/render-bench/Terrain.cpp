@@ -599,6 +599,84 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
     return true;
 }
 
+/** The heights two chunks share on their common side, which the files give twice. */
+struct SharedHeights {
+    uint64_t pairs = 0;
+    uint64_t unequal = 0;
+    double worst = 0.0;
+
+    void Add(float one, float other) {
+        this->pairs++;
+
+        if (memcmp(&one, &other, sizeof(one))) {
+            this->unequal++;
+            this->worst = std::max(this->worst, fabs(static_cast<double>(one) - static_cast<double>(other)));
+        }
+    }
+};
+
+/** The heights of the four sides of a tile, to compare with those of the tiles beside it once they are read. */
+struct TileSides {
+    static constexpr uint32_t COUNT = TERRAIN_CHUNKS_PER_SIDE * 9;
+    float left[COUNT];
+    float right[COUNT];
+    float top[COUNT];
+    float bottom[COUNT];
+    bool modern = false;
+};
+
+/** The height of a corner of the cells of a chunk, as the queries have it: the base of the chunk and its own. */
+float CornerHeight(const TerrainTile& tile, uint32_t chunkX, uint32_t chunkY, uint32_t row, uint32_t column) {
+    const size_t chunk = static_cast<size_t>(chunkY) * TERRAIN_CHUNKS_PER_SIDE + chunkX;
+    return tile.chunks[chunk].baseHeight + tile.heights[chunk * TERRAIN_HEIGHTS_PER_CHUNK + row * 17 + column];
+}
+
+/** Compares the sides the chunks of a tile share, and keeps the sides of the tile. */
+void ShareHeights(const TerrainTile& tile, SharedHeights& inside, TileSides& sides) {
+    if (tile.chunks.size() != TERRAIN_CHUNKS_PER_TILE || tile.heights.size() != static_cast<size_t>(TERRAIN_CHUNKS_PER_TILE) * TERRAIN_HEIGHTS_PER_CHUNK) {
+        return;
+    }
+
+    for (uint32_t chunkY = 0; chunkY < TERRAIN_CHUNKS_PER_SIDE; chunkY++) {
+        for (uint32_t chunkX = 0; chunkX < TERRAIN_CHUNKS_PER_SIDE; chunkX++) {
+            for (uint32_t i = 0; i < 9; i++) {
+                if (chunkX + 1 < TERRAIN_CHUNKS_PER_SIDE) {
+                    inside.Add(CornerHeight(tile, chunkX, chunkY, i, 8), CornerHeight(tile, chunkX + 1, chunkY, i, 0));
+                }
+
+                if (chunkY + 1 < TERRAIN_CHUNKS_PER_SIDE) {
+                    inside.Add(CornerHeight(tile, chunkX, chunkY, 8, i), CornerHeight(tile, chunkX, chunkY + 1, 0, i));
+                }
+            }
+        }
+    }
+
+    for (uint32_t chunk = 0; chunk < TERRAIN_CHUNKS_PER_SIDE; chunk++) {
+        for (uint32_t i = 0; i < 9; i++) {
+            sides.left[chunk * 9 + i] = CornerHeight(tile, 0, chunk, i, 0);
+            sides.right[chunk * 9 + i] = CornerHeight(tile, TERRAIN_CHUNKS_PER_SIDE - 1, chunk, i, 8);
+            sides.top[chunk * 9 + i] = CornerHeight(tile, chunk, 0, 0, i);
+            sides.bottom[chunk * 9 + i] = CornerHeight(tile, chunk, TERRAIN_CHUNKS_PER_SIDE - 1, 8, i);
+        }
+    }
+}
+
+/** The map and the place of a tile from its name, which ends in _<x>_<y>.adt. */
+bool TilePlace(const std::string& lower, std::string& map, int32_t& x, int32_t& y) {
+    const size_t dot = lower.rfind('.');
+    const size_t second = lower.rfind('_', dot);
+    const size_t first = second == std::string::npos || !second ? std::string::npos : lower.rfind('_', second - 1);
+
+    if (dot == std::string::npos || first == std::string::npos) {
+        return false;
+    }
+
+    map = lower.substr(0, first);
+    x = atoi(lower.c_str() + first + 1);
+    y = atoi(lower.c_str() + second + 1);
+    return x >= 0 && x < 64 && y >= 0 && y < 64;
+}
+
 bool Use(const LowDetailTerrain& terrain, uint64_t& tilesHeld) {
     if (terrain.tiles.size() != TERRAIN_TILES_PER_MAP || terrain.names.empty() || terrain.names.back()) {
         return Fault("low detail without the list of its tiles");
@@ -779,6 +857,13 @@ bool TerrainCheck(uint32_t damagedSeconds) {
     TerrainReadNotes notes;
     Sums sums;
 
+    // The heights on the side two chunks share are in the files twice. [0] the tiles in one file, [1] those in several.
+    SharedHeights sharedInside[2];
+    SharedHeights sharedBetween[2];
+    std::map<std::pair<std::string, int32_t>, TileSides> sidesOfTiles;
+    int32_t tileX = 0;
+    int32_t tileY = 0;
+
     for (const std::string& name : tileNames) {
         File file;
         ReadReport report;
@@ -836,6 +921,12 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         heldBytes += tile->block.size;
         faults += !Use(*tile, map.bigWeights, sums);
 
+        if (std::string mapOfTile; TilePlace(lower, mapOfTile, tileX, tileY)) {
+            TileSides& sides = sidesOfTiles[{ mapOfTile, tileY * 64 + tileX }];
+            sides.modern = modern;
+            ShareHeights(*tile, sharedInside[modern], sides);
+        }
+
         if (modern) {
             if (damagedSeconds && filesTaken++ % 7 == 0 && sampleBytes + file.size + others[0].size + others[1].size + others[2].size <= 300u * 1024 * 1024) {
                 sampleBytes += file.size + others[0].size + others[1].size + others[2].size;
@@ -863,6 +954,27 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         count(sums.texturesWithScale));
     printf("newer placements: %llu models and %llu buildings named by number, %llu buildings at a size other than 1, %u without a file\n", count(sums.doodadsByNumber), count(sums.buildingsByNumber),
         count(sums.buildingsScaled), notes.placementsWithoutFile);
+    for (const auto& [place, sides] : sidesOfTiles) {
+        const auto right = sidesOfTiles.find({ place.first, place.second + 1 });
+        const auto below = sidesOfTiles.find({ place.first, place.second + 64 });
+
+        for (uint32_t i = 0; i < TileSides::COUNT; i++) {
+            if (place.second % 64 != 63 && right != sidesOfTiles.end()) {
+                sharedBetween[sides.modern].Add(sides.right[i], right->second.left[i]);
+            }
+
+            if (below != sidesOfTiles.end()) {
+                sharedBetween[sides.modern].Add(sides.bottom[i], below->second.top[i]);
+            }
+        }
+    }
+
+    for (uint32_t kind = 0; kind < 2; kind++) {
+        printf("heights two chunks share, %s: in one tile %llu of %llu not the same bits (%.6f apart at most); between two tiles %llu of %llu (%.6f at most)\n",
+            kind ? "newer tiles" : "tiles in one file", count(sharedInside[kind].unequal), count(sharedInside[kind].pairs), sharedInside[kind].worst, count(sharedBetween[kind].unequal),
+            count(sharedBetween[kind].pairs), sharedBetween[kind].worst);
+    }
+
     printf("newer liquids: %llu named by object; vertices by their bytes: %llu height and depth, %llu height and coordinates, %llu depth or none, %llu all three, %llu unknown\n", count(sums.liquidsByObject),
         count(sums.liquidsOfKind[0]), count(sums.liquidsOfKind[1]), count(sums.liquidsOfKind[2]), count(sums.liquidsOfKind[3]), count(sums.liquidsOfKind[4]));
 
