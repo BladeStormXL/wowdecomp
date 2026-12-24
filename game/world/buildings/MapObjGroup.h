@@ -145,6 +145,8 @@ class CMapObjOccluder {
     uint32_t m_memHandle;
     C3Vector m_start;
     C3Vector m_end;
+    /// The height of the foot of the wall, in the building.
+    float m_bottom;
     TSLink<CMapObjOccluder> m_link;
 };
 
