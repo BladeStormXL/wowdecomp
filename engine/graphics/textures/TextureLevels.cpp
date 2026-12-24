@@ -32,6 +32,10 @@ struct Candidate {
 
 /// The largest side the textures in use share.
 uint32_t s_limit = NO_LIMIT;
+/// When it last went up and down (GxVideoMemory::clock), and how long it then stays down: twice as long each time it had gone up too early.
+uint32_t s_raised = 0;
+uint32_t s_lowered = 0;
+uint32_t s_wait = 0;
 uint32_t s_looks = 0;
 std::vector<CTexture*> s_changes;
 
@@ -64,10 +68,28 @@ uint64_t Room(const GxVideoMemory& memory, uint64_t others) {
     return all - std::min(all, taken);
 }
 
+void SetLimit(uint32_t limit, uint32_t clock) {
+    if (limit < s_limit) {
+        if (clock - s_raised < SOON_MS) {
+            s_wait = std::clamp(s_wait * 2, UNUSED_MS, SOON_MS);
+        } else if (clock - s_lowered > SOON_MS) {
+            s_wait = 0;
+        }
+
+        // It counts once, however many steps follow.
+        s_raised = clock - SOON_MS;
+        s_lowered = clock;
+    } else if (limit > s_limit) {
+        s_raised = clock;
+    }
+
+    s_limit = limit;
+}
+
 /**
  * Chooses the largest side of the textures in use, and which of the unused ones stay whole.
  */
-void Choose(std::vector<Candidate>& candidates, uint64_t room) {
+void Choose(std::vector<Candidate>& candidates, uint64_t room, uint32_t clock) {
     // A larger limit has to leave a part of the room free, or it would be lowered again at once.
     const uint64_t easy = room / 10 * 9;
     uint64_t whole = 0;
@@ -79,7 +101,7 @@ void Choose(std::vector<Candidate>& candidates, uint64_t room) {
     }
 
     if (whole <= easy) {
-        s_limit = NO_LIMIT;
+        SetLimit(NO_LIMIT, clock);
         return;
     }
 
@@ -93,13 +115,13 @@ void Choose(std::vector<Candidate>& candidates, uint64_t room) {
         return bytes;
     };
 
-    uint32_t limit = largest;
+    uint32_t limit = clock - s_lowered < s_wait ? std::min(largest, s_limit) : largest;
 
     while (limit > KEPT_SIDE && needed(limit) > (limit > s_limit ? easy : room)) {
         limit = std::max(limit / 2, KEPT_SIDE);
     }
 
-    s_limit = limit == largest ? NO_LIMIT : limit;
+    SetLimit(limit == largest ? NO_LIMIT : limit, clock);
     uint64_t bytes = needed(limit);
     std::ranges::sort(candidates, {}, &Candidate::idle);
 
@@ -165,11 +187,11 @@ void ChooseAll(CTexture* first, const GxVideoMemory& memory) {
     }
 
     if (!memory.isShort && !lacks) {
-        s_limit = NO_LIMIT;
+        SetLimit(NO_LIMIT, memory.clock);
         return;
     }
 
-    Choose(candidates, Room(memory, memory.textures - std::min(memory.textures, filled)));
+    Choose(candidates, Room(memory, memory.textures - std::min(memory.textures, filled)), memory.clock);
 
     for (const Candidate& candidate : candidates) {
         Want(candidate, memory.clock);
