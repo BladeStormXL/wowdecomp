@@ -168,8 +168,8 @@ ModelVaryings ModelVs(ModelVertex input) {
     }
 
     output.fog = (material.flags & GXVK_MODEL_FOG_MASK) == GXVK_MODEL_FOG_NONE ? 1.0 : FogFactor(light, distance);
-    // The game cuts the limit to 8 bits (CShaderEffect::SetAlphaRef).
-    output.fogColorAlphaTest = PackColor(float4(FindFogColor(material.flags, light), 0.0)) | uint(saturate(emissive.a) * 255.0) << 24;
+    // The game rounds the limit to 8 bits (CShaderEffect::SetAlphaRef).
+    output.fogColorAlphaTest = PackColor(float4(FindFogColor(material.flags, light), emissive.a));
     output.shadow = FindShadow(kShadow && !(material.flags & GXVK_MODEL_SHADOWLESS) ? light.shadow : 0, position, normal, distance);
     output.shadow.alphaTest = emissive.a;
     return output;

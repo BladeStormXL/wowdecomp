@@ -309,8 +309,8 @@ class CM2Model {
     const ModelMaterialSet* m_materials;
     /// TextureReplacements when they were found: they hold until it changes.
     uint32_t m_materialReplacements;
-    /// Whether they may be drawn with in this frame.
-    bool m_materialsReady;
+    /// CGxDevice::m_frameCount of the last frame they may be drawn with in; -1 for none.
+    int32_t m_materialsFrame;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: which bounds the model shows (0.5.3 CModelBase::m_boundsModel, with m_flags bit 1 telling a
     // sphere from a box). Appended after the 3.3.5 layout.
@@ -548,10 +548,11 @@ class CM2Model {
      */
     void UpdateMaterials(WorldRenderer& renderer);
     /**
-     * What our own programs draw a batch with, on any thread, between UpdateMaterials and the next change of the model.
+     * What our own programs draw a batch with, on any thread, between UpdateMaterials and the next change of the model or the end of
+     * the frame.
      *
      * @param batch  in the skin, or in m_optGeo where there is one
-     * @return with number 0 when the programs of the game have to draw it
+     * @return with number 0 when the programs of the game have to draw it, as in a frame without UpdateMaterials
      */
     ModelMaterial GetMaterial(uint32_t batch, const M2SkinSection& section) const;
     void ReleaseMaterials();

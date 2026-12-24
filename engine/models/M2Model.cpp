@@ -729,7 +729,8 @@ void CM2Model::UpdateMaterials(WorldRenderer& renderer) {
     ModelMaterials& materials = this->m_shared->GetMaterials();
     const M2Array<M2Texture>& textures = this->m_shared->m_data->textures;
     const uint32_t replacements = TextureReplacements();
-    this->m_materialsReady = false;
+    const int32_t frame = g_theGxDevicePtr->m_frameCount;
+    this->m_materialsFrame = -1;
 
     if (!this->m_materials || this->m_materialReplacements != replacements) {
         static std::vector<uint32_t> s_words;
@@ -766,19 +767,20 @@ void CM2Model::UpdateMaterials(WorldRenderer& renderer) {
         this->m_materialReplacements = replacements;
     }
 
-    this->m_materialsReady = std::ranges::all_of(materials.Textures(), [&](uint32_t place) {
+    const bool settled = std::ranges::all_of(materials.Textures(), [&](uint32_t place) {
         // Those the file names are written once.
         if (!textures[place].m_type || !this->m_textures[place]) {
             return true;
         }
 
         const CGxTex* const texture = TextureGetGxTex(this->m_textures[place], 0, nullptr);
-        return texture && !texture->m_needsUpdate && texture->m_writtenFrame != g_theGxDevicePtr->m_frameCount;
+        return texture && !texture->m_needsUpdate && texture->m_writtenFrame != frame;
     });
+    this->m_materialsFrame = settled ? frame : -1;
 }
 
 ModelMaterial CM2Model::GetMaterial(uint32_t batch, const M2SkinSection& section) const {
-    if (!this->m_materialsReady) {
+    if (this->m_materialsFrame != g_theGxDevicePtr->m_frameCount) {
         return {};
     }
 
@@ -795,7 +797,7 @@ void CM2Model::ReleaseMaterials() {
     JOBS_ASSERT_SERIAL();
     this->m_shared->m_materials->Release(g_theGxDevicePtr ? g_theGxDevicePtr->World() : nullptr, this->m_materials);
     this->m_materials = nullptr;
-    this->m_materialsReady = false;
+    this->m_materialsFrame = -1;
 }
 
 void CM2Model::ReplaceParticleColor(uint32_t id, CImVector color0, CImVector color1, CImVector color2) {
@@ -3703,7 +3705,7 @@ CM2Model::CM2Model() {
     this->m_optGeo = nullptr;
     this->m_materials = nullptr;
     this->m_materialReplacements = 0;
-    this->m_materialsReady = false;
+    this->m_materialsFrame = -1;
     this->m_hitTestMode = HIT_TEST_RENDER;
     this->m_hitTestPrev = nullptr;
     this->m_hitTestNext = nullptr;

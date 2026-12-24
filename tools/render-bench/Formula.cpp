@@ -1599,8 +1599,10 @@ std::vector<ModelLook> MakeModelLooks() {
         { .name = "mod-shadow", .programs = mod, .blend = M2BLEND_MOD, .scene = { .fog = true, .emissive = true, .shadow = GXVK_SHADOW_NEAR } },
         { .name = "key", .programs = mod, .blend = M2BLEND_ALPHA_KEY, .scene = { .fog = true } },
         { .name = "key-shadow", .programs = mod, .blend = M2BLEND_ALPHA_KEY, .scene = { .fog = true, .shadow = GXVK_SHADOW_BANDS } },
-        // Almost a whole number of 8 bits: the game cuts it.
+        // Nearer to one whole number of 8 bits or to the other: the game rounds it.
         { .name = "key-just-below", .programs = mod, .blend = M2BLEND_ALPHA_KEY, .limit = 99.9997f / 255.0f },
+        { .name = "key-over-half", .programs = mod, .blend = M2BLEND_ALPHA_KEY, .limit = 99.6f / 255.0f },
+        { .name = "key-under-half", .programs = mod, .blend = M2BLEND_ALPHA_KEY, .limit = 99.4f / 255.0f },
         { .name = "key-two-textures", .programs = both, .blend = M2BLEND_ALPHA_KEY, .scene = { .shadow = GXVK_SHADOW_DYNAMIC_BANDS } },
         { .name = "opaque-shadow", .programs = opaque, .scene = { .localLights = 2, .fog = true, .shadow = GXVK_SHADOW_BANDS } },
         { .name = "shadow-cutoff", .programs = opaque, .scene = { .shadow = GXVK_SHADOW_NEAR, .cutoff = true } },

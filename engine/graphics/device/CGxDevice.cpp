@@ -228,6 +228,10 @@ void CGxDevice::DeviceSetRenderTarget(EGxBuffer buffer, CGxTex* texture, uint32_
     target.m_plane = plane;
     target.m_texture = texture;
 
+    if (texture) {
+        texture->m_writtenFrame = this->m_frameCount;
+    }
+
     if (texture && (this->m_textureTarget[GxBuffers_Color].m_texture || this->m_textureTarget[GxBuffers_Depth].m_texture)) {
         this->m_curWindowRect.minY = 0.0f;
         this->m_curWindowRect.minX = 0.0f;
@@ -817,6 +821,7 @@ void CGxDevice::TexSetUserData(CGxTex* texId, GxTexUserFunc userFunc, void* user
     texId->m_updateRect.maxY = texId->m_height;
     texId->m_updateRect.maxX = texId->m_width;
     texId->m_needsUpdate = 1;
+    texId->m_writtenFrame = this->m_frameCount;
 
     if (texId->m_number) {
         this->ITexChanged(texId);

@@ -45,6 +45,7 @@
 #include "tools/render-bench/Buildings.h"
 #include "tools/render-bench/Clock.h"
 #include "tools/render-bench/Device.h"
+#include "tools/render-bench/Materials.h"
 #include "tools/render-bench/Entities.h"
 #include "tools/render-bench/Formula.h"
 #include "tools/render-bench/Image.h"
@@ -103,6 +104,7 @@ static const char USAGE[] =
     "  -particles 2       compares the quads of all the emitters of each scene, after its picture\n"
     "  -plain <n>         each n-th emitter of the scenes has one colour in place of its texture\n"
     "  -device 1          no scene: small drawings with one right answer for the depth bias and the occlusion queries\n"
+    "  -materials 1       no scene: the materials our programs draw some models of the game with, as their textures change\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
     "    map: its ID or its folder's name; yaw: degrees from north to west; pitch: degrees up; time: HH:MM\n"
@@ -247,6 +249,8 @@ struct Options {
     uint32_t plain = 0;
     /// In place of the scenes: the small drawings of Device.h.
     int32_t device = 0;
+    /// In place of the scenes: the checks of Materials.h.
+    int32_t materials = 0;
     /// Points asked around the camera of each scene; 0 for none.
     uint32_t queries = 0;
     /// In place of the pictures of the scenes: their shadow maps, read by both programs (Shadows.h).
@@ -721,6 +725,21 @@ static void PaintDevice() {
     }
 }
 
+/** A frame of -materials. */
+static void PaintMaterials() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const MATERIALS_STATE state = MaterialsPaint();
+
+    if (state != MATERIALS_RUNNING) {
+        s_exitCode = state == MATERIALS_RIGHT ? EXIT_DONE : EXIT_SCENE;
+        SetStep(STEP_DONE);
+        EventPostCloseEx(s_context);
+    }
+}
+
 /** A frame of -particles 1. */
 static void PaintParticles() {
     if (s_step == STEP_DONE) {
@@ -769,6 +788,11 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
 
     if (s_options.device) {
         PaintDevice();
+        return;
+    }
+
+    if (s_options.materials) {
+        PaintMaterials();
         return;
     }
 
@@ -1643,6 +1667,8 @@ static int Run(int argc, char** argv) {
             s_options.plain = static_cast<uint32_t>(std::max(atoi(value), 0));
         } else if (option == "-device") {
             s_options.device = atoi(value);
+        } else if (option == "-materials") {
+            s_options.materials = atoi(value);
         } else if (option == "-move" && sscanf(value, "%f,%f,%f,%f", &s_options.move[0], &s_options.move[1], &s_options.move[2], &s_options.move[3]) == 4) {
             continue;
         } else if (option == "-turn" && strchr(value, '=')) {
