@@ -818,10 +818,15 @@ Image Context::CreateImage(const ImageDesc& desc) {
     // Drivers compress a large target better in memory of its own.
     const bool dedicated = (desc.usage & TARGET) && desc.width * desc.height >= DEDICATED_PIXELS;
     allocation.flags = dedicated ? VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT : 0;
+    allocation.flags |= desc.inUsedBlock ? VMA_ALLOCATION_CREATE_NEVER_ALLOCATE_BIT : 0;
     allocation.pool = desc.texture ? this->m_textureMemory : VK_NULL_HANDLE;
     VkResult result = vmaCreateImage(this->m_allocator, &info, &allocation, &image.handle, &image.allocation, nullptr);
 
     image.inTextureMemory = result == VK_SUCCESS && allocation.pool;
+
+    if (result != VK_SUCCESS && desc.inUsedBlock) {
+        return Image();
+    }
 
     if (result != VK_SUCCESS && allocation.pool) {
         // Larger than a block, or of a format that needs another kind of memory.

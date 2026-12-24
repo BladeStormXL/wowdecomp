@@ -743,6 +743,31 @@ void CGxDeviceVulkan::ITexCopyInto(CGxTex* texId, GxVk::Image& target) {
     texture.lastUse = this->m_frames.Current();
 }
 
+bool CGxDeviceVulkan::ITexMove(CGxTex* texId) {
+    Texture& texture = *static_cast<Texture*>(texId->m_apiSpecificData);
+    GxVk::ImageDesc desc = Twin(texture.image);
+    desc.inUsedBlock = true;
+    GxVk::Image image = this->m_vk.CreateImage(desc);
+
+    if (!image.handle) {
+        return false;
+    }
+
+    VmaAllocationInfo before = {};
+    VmaAllocationInfo after = {};
+    vmaGetAllocationInfo(this->m_vk.m_allocator, texture.image.allocation, &before);
+    vmaGetAllocationInfo(this->m_vk.m_allocator, image.allocation, &after);
+
+    // The allocator looks in the fullest blocks first.
+    if (after.deviceMemory == before.deviceMemory) {
+        this->m_vk.DestroyImage(image);
+        return false;
+    }
+
+    this->ITexCopyInto(texId, image);
+    return true;
+}
+
 uint32_t CGxDeviceVulkan::TexIdleTime(const CGxTex* texId) {
     return std::min(CGxDevice::TexIdleTime(texId), this->m_videoMemory.clock - this->m_world->LastUse(texId->m_number));
 }

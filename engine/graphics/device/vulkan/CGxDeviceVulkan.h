@@ -100,6 +100,8 @@ class CGxDeviceVulkan : public CGxDevice {
     int32_t m_ownhwnd = 0;
     CreateStage m_createStage = CreateStage_None;
     uint64_t m_videoMemoryCheckedNs = 0;
+    /// The block of memory whose textures are being moved to others.
+    VkDeviceMemory m_emptiedBlock = VK_NULL_HANDLE;
     /// The device was lost this many times in a row, each less than a minute after the one before.
     uint32_t m_losses = 0;
     uint64_t m_lastLoss = 0;
@@ -154,9 +156,14 @@ class CGxDeviceVulkan : public CGxDevice {
      */
     void ICheckVideoMemory();
     /**
-     * Adds up what the textures fill (GxVideoMemory::textures).
+     * Looks at which blocks of memory the textures are in (GxVideoMemory::textures), and chooses one to empty when they leave more than
+     * a block's worth unused while memory is short.
      */
-    void ICheckTextures();
+    void ICheckTextureBlocks();
+    /**
+     * Moves textures out of the block being emptied, a few MB for each frame. It goes back to the driver with the last one.
+     */
+    void IEmptyTextureBlock();
     /**
      * Changes the format of a device that exists: the window and the back buffer follow, everything else stays.
      */
@@ -269,6 +276,12 @@ class CGxDeviceVulkan : public CGxDevice {
      * Gives a texture another image, with texels, in place of the one it has. The draws already recorded keep the old one.
      */
     void ITexReplaceImage(CGxTex* texId, const GxVk::Image& image);
+    /**
+     * Moves a texture to another block of memory that is in use already.
+     *
+     * @return false when none has room for it
+     */
+    bool ITexMove(CGxTex* texId);
     /**
      * Records the copy of the last levels of a texture, as many as the image has, into it, and gives it to the texture. It comes after
      * the draws recorded so far, as the texels of the texture may.
