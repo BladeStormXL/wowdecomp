@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include "engine/graphics/device/modern-programs/Ground.h"
-#include "engine/graphics/device/vulkan/ProgramNeeds.h"
+#include "engine/graphics/device/vulkan/PlayerPrograms.h"
 
 namespace GxVk {
 
@@ -41,15 +41,6 @@ static_assert(Modern::RECORD_NUMBER_LOCATION == 0);
 
 Modern::GroundVector3 ToVector(const C3Vector& vector) {
     return { vector.x, vector.y, vector.z };
-}
-
-/// Up is the other way in the clip space of this device.
-Modern::GroundMatrix TurnOver(Modern::GroundMatrix viewToClip) {
-    for (uint32_t row = 0; row < 4; row++) {
-        viewToClip.m[row * 4 + 1] = -viewToClip.m[row * 4 + 1];
-    }
-
-    return viewToClip;
 }
 
 Modern::GroundFrame ToModern(const GroundFrame& frame) {
@@ -116,21 +107,7 @@ class PlayerPrograms final : public GroundPrograms {
             return {};
         }
 
-        // Both are asked for before one of them is waited for.
-        const auto vertex = this->m_programs->Find(chosen.vertex);
-        const auto pixel = this->m_programs->Find(chosen.pixel);
-
-        if ((vertex && !HasNeeds(pipelines.GetFeatures(), *vertex)) || (pixel && !HasNeeds(pipelines.GetFeatures(), *pixel))) {
-            return {};
-        }
-
-        if (!vertex || !pixel) {
-            return { Found::State::Later };
-        }
-
-        const Program* const vertexProgram = pipelines.GetProgram(vertex->data(), vertex->size_bytes(), "main", nullptr, 0);
-        const Program* const pixelProgram = pipelines.GetProgram(pixel->data(), pixel->size_bytes(), "main", nullptr, 0);
-        return { vertexProgram && pixelProgram ? Found::State::Ready : Found::State::Never, vertexProgram, pixelProgram };
+        return FindPlayerPrograms(*this->m_programs, pipelines, chosen);
     }
 
     void FillView(const GroundFrame& frame, std::span<uint8_t> to) const override {

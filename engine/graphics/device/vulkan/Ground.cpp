@@ -173,19 +173,6 @@ bool IsWhole(const GroundChunk& chunk) {
         && chunk.weights.size() >= squares * GROUND_SQUARE_BYTES && (chunk.bakedShadow.empty() || chunk.bakedShadow.size() >= GROUND_SQUARE_BYTES);
 }
 
-/// Has the writes of this submission's uploads wait for the draws of those before, which may read the same memory.
-void WaitForDraws(VkCommandBuffer uploads) {
-    VkMemoryBarrier2 barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 };
-    barrier.srcStageMask = VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
-    barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
-    barrier.dstStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
-    barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
-    VkDependencyInfo dependency = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
-    dependency.memoryBarrierCount = 1;
-    dependency.pMemoryBarriers = &barrier;
-    vkCmdPipelineBarrier2(uploads, &dependency);
-}
-
 /// Has everything after it wait for what was written before it.
 void ShowWrites(VkCommandBuffer commands, VkPipelineStageFlags2 stages, VkAccessFlags2 writes) {
     VkMemoryBarrier2 barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 };
@@ -605,11 +592,11 @@ bool Ground::Begin() {
 bool Ground::MakeCommon() {
     // One for each time one of the two buffers grows, which doubles it: more than may be in use together. They are used again.
     constexpr uint32_t SETS = 32;
-    const VkDescriptorPoolSize size = { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, SETS * 2 };
+    constexpr std::array<VkDescriptorPoolSize, 2> SIZES = Bindless::RecordsPoolSizes(SETS);
     VkDescriptorPoolCreateInfo pool = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     pool.maxSets = SETS;
-    pool.poolSizeCount = 1;
-    pool.pPoolSizes = &size;
+    pool.poolSizeCount = static_cast<uint32_t>(SIZES.size());
+    pool.pPoolSizes = SIZES.data();
 
     if (!this->m_zeros.handle) {
         ImageDesc desc;

@@ -6,8 +6,10 @@
 #include <windows.h>
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/vulkan/GameFile.h"
 #include "engine/graphics/device/vulkan/GroundRendererVulkan.h"
 #include "engine/graphics/device/vulkan/Notice.h"
+#include "engine/graphics/device/vulkan/TranslatedPrograms.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/platform/OsFile.h"
 #include "engine/platform/PreciseSleep.h"
@@ -23,7 +25,7 @@ CGxDevice* CreateCGxDeviceVulkan() {
     return new (mem) CGxDeviceVulkan();
 }
 
-CGxDeviceVulkan::CGxDeviceVulkan() : m_world(std::make_unique<WorldRendererVulkan>(*this)), m_ground(std::make_unique<GroundRendererVulkan>(*this)) {
+CGxDeviceVulkan::CGxDeviceVulkan() : m_translated(std::make_shared<GxVk::TranslatedPrograms>(GxVk::ReadGameFile, "Cache\\Vulkan\\Programs")), m_world(std::make_unique<WorldRendererVulkan>(*this)), m_ground(std::make_unique<GroundRendererVulkan>(*this)) {
     this->m_caps.m_colorFormat = GxCF_argb;
     this->m_caps.m_buffering = 1;
     this->DeviceCreatePools();

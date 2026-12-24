@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <deque>
 #include <span>
 #include <unordered_map>
@@ -48,6 +49,10 @@ class Bindless {
     static constexpr VkShaderStageFlags PUSH_STAGES = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_COMPUTE_BIT;
     /// The vertex binding that reads zeros, above those of the draws: bound here, used by Pipelines.
     static constexpr uint32_t ZERO_BINDING = 8;
+    /// In the set of the records, for programs that find the lamps by themselves: the lamps, and a texel buffer with the lists of those
+    /// that reach each part of the view.
+    static constexpr uint32_t LAMPS_BINDING = 22;
+    static constexpr uint32_t LAMP_CELLS_BINDING = 23;
 
     bool Create(Context& context, Frames& frames);
     void Destroy();
@@ -84,10 +89,14 @@ class Bindless {
     VkPipelineLayout Layout() const { return this->m_layout; }
     /**
      * The layout of the pipelines whose draws find what they read in arrays of records: Layout, and behind it a set with one storage
-     * buffer a stage (GroundRecords.h). The first set and the push constants are the same, so they stay bound from one to the other.
+     * buffer a stage (GroundRecords.h) and the two of the lamps. Whoever has no program that reads the lamps leaves theirs unwritten. The first set and the push constants are the same, so they stay bound from one to the other.
      */
     VkPipelineLayout RecordsLayout() const { return this->m_recordsLayout; }
     VkDescriptorSetLayout RecordsSetLayout() const { return this->m_recordsSetLayout; }
+    /// What a pool needs for this many sets of RecordsSetLayout.
+    static constexpr std::array<VkDescriptorPoolSize, 2> RecordsPoolSizes(uint32_t sets) {
+        return { { { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, sets * 3 }, { VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, sets } } };
+    }
     /// Binds the set for draws and for compute, and the zeros of ZERO_BINDING: once for each command buffer.
     void Bind(VkCommandBuffer commands) const;
 

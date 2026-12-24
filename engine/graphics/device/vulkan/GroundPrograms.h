@@ -6,6 +6,7 @@
 #include <span>
 #include "engine/graphics/device/GroundRenderer.h"
 #include "engine/graphics/device/vulkan/Pipelines.h"
+#include "engine/graphics/device/vulkan/PlayerPrograms.h"
 #include "engine/graphics/device/world-programs/GroundRecords.h"
 
 namespace GxVk {
@@ -112,20 +113,7 @@ class GroundPrograms {
         bool sizeInLayers = true;
     };
 
-    struct Found {
-        enum class State {
-            Ready,
-            /// Ask again: they are on their way.
-            Later,
-            /// There are none for this kind, and there will be none for this device.
-            Never,
-        };
-
-        State state = State::Never;
-        /// Both, when they are ready.
-        const Program* vertex = nullptr;
-        const Program* pixel = nullptr;
-    };
+    using Found = FoundPrograms;
 
     virtual ~GroundPrograms() = default;
 

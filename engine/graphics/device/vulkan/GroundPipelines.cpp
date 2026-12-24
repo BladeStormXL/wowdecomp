@@ -18,11 +18,6 @@ static bool IsRefused([[maybe_unused]] bool canBeRefused, [[maybe_unused]] const
 #endif
 }
 
-/// The rest of the description is the same for all of them.
-static bool Same(const PipelineDesc& a, const PipelineDesc& b) {
-    return a.vertex == b.vertex && a.pixel == b.pixel && a.samples == b.samples && a.colorFormat == b.colorFormat && a.depthFormat == b.depthFormat;
-}
-
 GroundPipelines::~GroundPipelines() {
     this->Destroy();
 }
@@ -56,7 +51,7 @@ void GroundPipelines::Destroy() {
 }
 
 VkPipeline GroundPipelines::Get(const PipelineDesc& desc, bool* refused) {
-    auto entry = std::find_if(this->m_entries.begin(), this->m_entries.end(), [&desc](const Entry& other) { return !other.compute && Same(other.desc, desc); });
+    auto entry = std::find_if(this->m_entries.begin(), this->m_entries.end(), [&desc](const Entry& other) { return !other.compute && other.desc == desc; });
 
     if (entry == this->m_entries.end()) {
         this->m_entries.emplace_back().desc = desc;
@@ -97,7 +92,7 @@ VkPipeline GroundPipelines::Take(Entry& entry) {
 
         if (entry.made && LacksMemory(entry.result.result)) {
             if (!entry.lacked++) {
-                Check(entry.result.result, "vkCreateGraphicsPipelines or vkCreateComputePipelines (ground)");
+                Check(entry.result.result, "vkCreateGraphicsPipelines or vkCreateComputePipelines (drawn with programs of others)");
             } else if (entry.lacked > LACK_CALLS) {
                 entry.lacked = 0;
                 entry.made = false;

@@ -9,8 +9,8 @@
 namespace GxVk {
 
 /**
- * The pipelines of the ground, made by a thread of their own: some of the newer programs take the driver tens of milliseconds. The
- * thread starts with the first one. Get is where all of them are asked for.
+ * The pipelines of the ground, or of the newer buildings, made by a thread of their own: some of the newer programs take the driver tens
+ * of milliseconds. The thread starts with the first one. Get is where all of them are asked for.
  */
 class GroundPipelines {
     public:

@@ -16,6 +16,12 @@
 class GroundRendererVulkan;
 class WorldRendererVulkan;
 
+namespace GxVk {
+
+class TranslatedPrograms;
+
+} // namespace GxVk
+
 /**
  * The client's graphics device on Vulkan 1.3.
  *
@@ -473,7 +479,8 @@ class CGxDeviceVulkan : public CGxDevice {
     TargetState* m_targetState = nullptr;
     QueryState* m_queryState = nullptr;
     DrawState* m_drawState = nullptr;
-    /// They outlive the GPU's device.
+    /// They outlive the GPU's device. Those of the player's files, for all that is drawn with them.
+    std::shared_ptr<GxVk::TranslatedPrograms> m_translated;
     std::unique_ptr<WorldRendererVulkan> m_world;
     std::unique_ptr<GroundRendererVulkan> m_ground;
 
