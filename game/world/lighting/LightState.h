@@ -8,17 +8,23 @@ namespace DayNight {
 
 /** The fog as the bands or the rows of a light give it, before it takes the shape the programs of this client draw. */
 struct GivenFog {
-    /// Where the fog ends, in yards: the band of the 3.3.5 tables, or FogEnd, else MainFogEndDist, of LightData. 0 when
-    /// the rows give none. Beside a density it is an outer cut, not the end of the fog.
+    /// Where the fog ends, in yards: the band of the 3.3.5 tables, or FogEnd, else MainFogEndDist, of LightData. Beside
+    /// a density it is an outer cut, not the end of the fog. In a blend it is the mean of the ends the lights give, each
+    /// by its part of the blend: a light that gives none does not draw it nearer. 0 when no light left in the blend
+    /// gives one.
     float end = 0.0f;
-    /// Where the fog starts, as a part of `end`: from -1 to 1 in the bands, FogScaler in LightData. 0 without an end.
+    /// Where the fog starts, as a part of `end`: from -1 to 1 in the bands, FogScaler in LightData. In a blend the mean
+    /// over the lights that give an end, as `end` is. 0 without an end.
     float startFraction = 0.0f;
     /// FogDensity of LightData: e^(-density / 1000 * d) is left of a colour at d yards. 0 for none, always so in the
-    /// 3.3.5 tables.
+    /// 3.3.5 tables. In a blend it is the sum of the densities, each by the part of its light, and a light without one
+    /// adds nothing: it is the density to draw, with no part to apply.
     float density = 0.0f;
+    /// The part of the blend, from 0 to 1, whose lights give an end: how much of the fog `end` and `startFraction` are
+    /// to be applied to. 1 for one light that gives an end and for any blend of 3.3.5 lights, 0 when none gives one.
+    float endPart = 0.0f;
 
-    /// Goes towards another fog by a part from 0 to 1. The densities mix. An end only one of the two gives is kept as
-    /// it is: an end of 0 is none, not a near one.
+    /// Goes towards another fog by a part from 0 to 1: at 1 nothing is left of this one.
     void BlendTowards(const GivenFog& other, float t);
 };
 

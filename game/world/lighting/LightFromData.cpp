@@ -337,7 +337,7 @@ LightDataRow Filled(const LightDataRow& row) {
 /** The fog a row gives. */
 DayNight::GivenFog GivenFogOf(const LightDataRow& row) {
     const float end = row.fogEnd > 0.0f ? row.fogEnd : std::max(row.mainFogEndDist, 0.0f);
-    return { end, end > 0.0f ? row.fogScaler : 0.0f, std::max(row.fogDensity, 0.0f) };
+    return { end, end > 0.0f ? row.fogScaler : 0.0f, std::max(row.fogDensity, 0.0f), end > 0.0f ? 1.0f : 0.0f };
 }
 
 /** The three numbers the programs of this client draw a fog with: see FogCurve. */

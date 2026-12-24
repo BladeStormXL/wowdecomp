@@ -229,20 +229,29 @@ void DayNight::GivenFog::BlendTowards(const GivenFog& other, float t) {
         return;
     }
 
+    // The other fog itself, not the distance to it added up: a near end would keep the rounding of the far one it hides.
+    if (t >= 1.0f) {
+        *this = other;
+        return;
+    }
+
     this->density += (other.density - this->density) * t;
 
-    if (other.end <= 0.0f) {
+    // The end and the start are means over the lights that give them, by the part each has in the blend.
+    const float coming = other.endPart * t;
+    const float whole = this->endPart + (other.endPart - this->endPart) * t;
+
+    if (!(whole > 0.0f)) {
+        this->end = 0.0f;
+        this->startFraction = 0.0f;
+        this->endPart = 0.0f;
         return;
     }
 
-    if (this->end <= 0.0f) {
-        this->end = other.end;
-        this->startFraction = other.startFraction;
-        return;
-    }
-
-    this->end += (other.end - this->end) * t;
-    this->startFraction += (other.startFraction - this->startFraction) * t;
+    const float share = coming / whole;
+    this->end += (other.end - this->end) * share;
+    this->startFraction += (other.startFraction - this->startFraction) * share;
+    this->endPart = whole;
 }
 
 bool DayNight::LoadLightingBands(int32_t time, CurrentLight* light, const LightParamsRow* params) {
@@ -283,7 +292,13 @@ bool DayNight::LoadLightingBands(int32_t time, CurrentLight* light, const LightP
     }
 
     light->fogRate = 1.0f;
-    light->givenFog = { light->FogEnd, light->fogStartMul, 0.0f };
+
+    if (light->FogEnd > 0.0f) {
+        light->givenFog = { light->FogEnd, light->fogStartMul, 0.0f, 1.0f };
+    } else {
+        light->givenFog = GivenFog();
+    }
+
     light->floatBand2 = DayNight::CalcIndividualColorFromDBRec(time, params, 2);
     light->cloudDensity = DayNight::CalcIndividualColorFromDBRec(time, params, 3);
     light->floatBand4 = DayNight::CalcIndividualColorFromDBRec(time, params, 4);
@@ -2110,6 +2125,7 @@ void DayNight::UpdateFog() {
         interiorDensity = density;
     }
 
+    // The rule of the 3.3.5 client, held for a newer row too: its density is then drawn as twice what the row gives.
     if (s_fogMode == 1 && liquidStatus) {
         info.fog.density = density * 2.0f;
         info.fogInterior.density = 2.0f * interiorDensity;
