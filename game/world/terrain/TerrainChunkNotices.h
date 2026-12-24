@@ -48,15 +48,15 @@ enum class TerrainLayerMix : uint8_t {
 
 /** A layer of a chunk. */
 struct TerrainChunkLayerValues {
-    /// The texture with the colours. It may still be loading. Null only when its file could not be opened. It lives
-    /// until the listener has been told the chunk is gone.
+    /// The texture with the colours. It may still be loading. One whose file is not there is a texture of a single
+    /// colour, the same the old drawing shows. It lives until the listener has been told the chunk is gone.
     HTEXTURE color = nullptr;
-    /// The texture with the heights, in its alpha; null for a layer without, and when its file could not be opened. It
-    /// lives as long as the one above.
+    /// The texture with the heights, in its alpha; null for a layer without, and when its file is not there. It lives
+    /// as long as the one above.
     HTEXTURE heights = nullptr;
     /// The texture repeats 8 / scale times over a side of the chunk. 1 unless the files say otherwise; never 0.
     float scale = 1.0f;
-    /// A height is its texture's * heightScale + heightOffset. 0 and 1 for a texture without heights.
+    /// A height is its texture's * heightScale + heightOffset, as the files have both; 0 and 1 when they say nothing.
     float heightScale = 0.0f;
     float heightOffset = 1.0f;
     /// How far the picture is seen to move in a second, in repeats of the texture, along the world's x and y. Both

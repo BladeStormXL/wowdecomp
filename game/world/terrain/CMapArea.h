@@ -91,7 +91,7 @@ class CMapArea : public CMapBaseObj {
      * The texture with the heights of a texture of the tile, opened when it is first asked for and closed with the
      * tile. The world does not draw with it.
      *
-     * @return    null for a texture without heights, and for one whose file no table names
+     * @return    null for a texture without heights, and for one whose file no table names or is not there
      */
     HTEXTURE HeightTexture(uint32_t textureId);
     private:

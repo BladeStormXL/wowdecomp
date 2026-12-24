@@ -284,7 +284,8 @@ HTEXTURE CMapArea::HeightTexture(uint32_t textureId) {
         const uint32_t file = this->tile->textures[textureId].heightFile;
         char name[260];
 
-        if (file && CMap::PlacedFileName(*this->tile, file, TerrainTexture::NO_NAME, "blp", this, name, sizeof(name))) {
+        // A file that is not there would give a texture of one colour, which says nothing of heights.
+        if (file && CMap::PlacedFileName(*this->tile, file, TerrainTexture::NO_NAME, "blp", this, name, sizeof(name)) && SFile::FileExists(name)) {
             slot.texture = CMap::LoadTexture(name);
         }
     }
