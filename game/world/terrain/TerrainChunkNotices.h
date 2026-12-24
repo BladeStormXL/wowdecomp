@@ -51,7 +51,8 @@ struct TerrainChunkLayerValues {
     /// The texture with the colours. It may still be loading. Null only when its file could not be opened. It lives
     /// until the listener has been told the chunk is gone.
     HTEXTURE color = nullptr;
-    /// The texture with the heights, in its alpha; null for a layer without. It lives as long as the one above.
+    /// The texture with the heights, in its alpha; null for a layer without, and when its file could not be opened. It
+    /// lives as long as the one above.
     HTEXTURE heights = nullptr;
     /// The texture repeats 8 / scale times over a side of the chunk. 1 unless the files say otherwise; never 0.
     float scale = 1.0f;
@@ -59,7 +60,8 @@ struct TerrainChunkLayerValues {
     float heightScale = 0.0f;
     float heightOffset = 1.0f;
     /// How far the picture is seen to move in a second, in repeats of the texture, along the world's x and y. Both
-    /// 0 for a layer that is still. Each is 0 or, in size, 1 / (scale * d), where d is 1, 2, 4, 8, 16, 32, 48 or 64.
+    /// 0 for a layer that is still. Each is 0 or, in size, 25 / 48 / (scale * d), where d is 1, 2, 4, 8, 16, 32, 48 or
+    /// 64: the speed at which the programs of the old drawing move a layer.
     float movementX = 0.0f;
     float movementY = 0.0f;
     /// It reflects what is around.
@@ -153,7 +155,8 @@ void TellAll(TerrainChunkListener& listener);
 /**
  * The numbers of the chunks the culling of the frame kept for drawing, in no given order, each once: those in view
  * that nothing hides and that are not all holes. It is whole once the world has culled for the frame, which is
- * before it draws any ground, and holds until it culls again. Empty while nobody listens.
+ * before it draws any ground, and holds until it culls again: a chunk that goes in between is still in it. Empty while
+ * nobody listens, and for a listener that has just come until the next culling.
  */
 std::span<const uint32_t> Visible();
 
@@ -161,7 +164,7 @@ std::span<const uint32_t> Visible();
 uint32_t Living();
 uint32_t NumberEnd();
 
-/** How many chunks were told with fewer layers than their file has, since the client started. */
+/** How many times a chunk was told with fewer layers than its file has, since the client started. */
 uint32_t ChunksOverMaxLayers();
 
 } // namespace TerrainChunkNotices

@@ -36,7 +36,11 @@ uint8_t s_square[TERRAIN_SQUARE_BYTES];
 
 constexpr uint64_t ALL_USED = ~uint64_t(0);
 
-/// By which a moving layer is slower than a repeat of its texture a second, for each of the speeds a layer may name.
+/// Repeats of a texture at scale 1 that the fastest layer moves by in a second: the programs of the ground add an
+/// eighth of the side of a cell, in yards, to coordinates that count repeats. The drawing without programs moves the
+/// layers by a whole repeat instead.
+constexpr float MOVE_FASTEST = 100.0f / 3.0f / 8.0f / 8.0f;
+/// By which a moving layer is slower than the fastest, for each of the speeds a layer may name.
 constexpr float MOVE_DIVISOR[8] = { 64.0f, 48.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f };
 /// The way the place a pixel reads in the texture goes along the world's x and y, for each of the directions a layer
 /// may name. The picture is seen going the other way.
@@ -104,6 +108,10 @@ void FillValues(CMapChunk& chunk, TerrainChunkValues& values) {
     values.colors = chunk.vertexShading ? std::span<const CImVector>(chunk.vertexShading, TERRAIN_HEIGHTS_PER_CHUNK) : std::span<const CImVector>();
     values.holes = data.holes;
 
+    if (data.layerCount > TERRAIN_NOTICE_MAX_LAYERS && !s_overMaxLayers++) {
+        ConsoleWriteA("Ground with more layers than are told to who draws it: %u, the first %u are told", WARNING_COLOR, data.layerCount, TERRAIN_NOTICE_MAX_LAYERS);
+    }
+
     const std::span<const TerrainLayer> layers = NoticeLayers(chunk);
 
     for (size_t i = 0; i < layers.size(); i++) {
@@ -125,9 +133,7 @@ void FillValues(CMapChunk& chunk, TerrainChunkValues& values) {
         out.movementY = 0.0f;
 
         if (layer.flags & TerrainLayer::F_ANIMATED) {
-            // The old drawing moves the place read by a cell of the chunk a second, divided by the speed: a repeat
-            // of a texture at scale 1.
-            const float speed = 1.0f / (MOVE_DIVISOR[(layer.flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK] * texture.scale);
+            const float speed = MOVE_FASTEST / (MOVE_DIVISOR[(layer.flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK] * texture.scale);
             const float* const way = MOVE_WAY[layer.flags & TerrainLayer::ANIMATION_DIRECTION_MASK];
             out.movementX = -way[0] * speed;
             out.movementY = -way[1] * speed;
@@ -338,10 +344,6 @@ void TerrainChunkNumbers::Made(CMapChunk& chunk) {
 
     if (!g_listened) {
         return;
-    }
-
-    if (chunk.data->layerCount > TERRAIN_NOTICE_MAX_LAYERS && !s_overMaxLayers++) {
-        ConsoleWriteA("Ground with more layers than are told to who draws it: %u, the first %u are told", WARNING_COLOR, chunk.data->layerCount, TERRAIN_NOTICE_MAX_LAYERS);
     }
 
     TerrainChunkValues values;
