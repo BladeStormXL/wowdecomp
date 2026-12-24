@@ -47,6 +47,7 @@ namespace Ecs {
      */
     enum Box : uint32_t {
         BOX_AURAS, // the aura slots of a unit and what is sorted from them
+        BOX_CAST,  // the cast and the channel a unit shows
         NUM_BOXES
     };
 

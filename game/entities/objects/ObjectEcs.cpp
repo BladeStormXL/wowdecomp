@@ -6,6 +6,7 @@
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/UnitAuras.h"
+#include "game/entities/units/UnitCast.h"
 
 // Port: opened by the first line, so that a client with no extension has no such file.
 static HSLOG s_log;
@@ -64,6 +65,10 @@ static void FreeBox(uint32_t box, void* data) {
     switch (box) {
         case Ecs::BOX_AURAS: {
             delete static_cast<UnitAuras*>(data);
+            break;
+        }
+        case Ecs::BOX_CAST: {
+            delete static_cast<UnitCast*>(data);
             break;
         }
     }

@@ -14,6 +14,7 @@
 #include "game/entities/units/Combat.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/UnitAuras.h"
+#include "game/entities/units/UnitCast.h"
 #include "game/spells/SpellEnums.h"
 #include "game/spells/SpellTable.h"
 #include "game/data/records/SpellVisualKitRec.h"
@@ -389,13 +390,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     int32_t m_castSpellId;
     int32_t m_castSchoolImmunities;
     int32_t m_castImmunities; // Mechanic mask, 1 << SPELL_MECHANIC
-    uint32_t m_castingSpellId;
-    WOWGUID m_castingObject;
-    uint32_t m_castStartTime;
-    uint32_t m_castEndTime;
-    uint32_t m_channelSpellId;
-    uint32_t m_channelStartTime;
-    uint32_t m_channelEndTime;
+    UnitCast* m_cast; // Port: the cast and the channel it shows, null while it shows neither
     uint32_t m_pendingModelAuraSpellId;
     uint32_t m_scriptRegistration;
     float m_renderFacing;
@@ -1038,6 +1033,13 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     int32_t OnAttackIconPressed(WOWGUID target, BOOL useGiven);
     int32_t VerifyAttackIconPressed(WOWGUID* target, BOOL useGiven, int32_t checkRange, bool autoTarget, bool showErrors);
     void MakeAuras();
+    /** The cast and the channel the unit shows; all zero while it shows neither. Not to be kept across a call that may end them. */
+    const UnitCast& Cast() const {
+        return this->m_cast ? *this->m_cast : s_noCast;
+    }
+    UnitCast& MakeCast();
+    void ReleaseCastIfIdle();
+    static const UnitCast s_noCast;
     const AuraData& AuraAt(uint32_t index) const;
     void AddAuraSlot(uint8_t slot);
     void SortAuras();

@@ -1281,6 +1281,21 @@ int main(int argc, char** argv) {
         uint32_t* second = new uint32_t[4];
         CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_AURAS, second));
 
+        // Each kind of box has its own place: one comes and goes many times while the other stays.
+        for (uint32_t round = 0; round < 3; round++) {
+            uint32_t* cast = new uint32_t[4];
+            CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_CAST) == nullptr);
+            CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_CAST, cast));
+            CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_CAST) == cast && Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == second);
+            Ecs::BoxRelease(unit->entity, Ecs::BOX_CAST);
+            CHECK(freed.back().first == Ecs::BOX_CAST && freed.back().second == cast);
+        }
+
+        CHECK(freed.size() == 4 && Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == second);
+        freed.resize(1);
+        uint32_t* dying = new uint32_t[4];
+        CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_CAST, dying));
+
         // The death of the entity frees it, after the object said it was dying; out of range or not.
         uint32_t* third = new uint32_t[4];
         CHECK(Ecs::BoxAttach(player->entity, Ecs::BOX_AURAS, third));
@@ -1288,10 +1303,11 @@ int main(int argc, char** argv) {
         CHECK(freed.size() == 2 && freed[1].second == third);
         OutOfRange(unit);
         Destroy(unit);
-        CHECK(freed.size() == 3 && freed[2].second == second);
+        CHECK(freed.size() == 4 && ((freed[2].second == second && freed[3].second == dying) || (freed[2].second == dying && freed[3].second == second)));
         Destroy(chest);
         Destroy(item);
-        CHECK(freed.size() == 3);
+        CHECK(freed.size() == 4);
+        freed.resize(3);
 
         // The world of the game ends and the box stays with its entity; the end of all the entities frees it.
         Object* last = Create(0xB005, 3);

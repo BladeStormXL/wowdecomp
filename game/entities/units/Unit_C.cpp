@@ -8933,12 +8933,7 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_castSpellId(0),
       m_castSchoolImmunities(0),
       m_castImmunities(0),
-      m_castingSpellId(0),
-      m_castStartTime(0),
-      m_castEndTime(0),
-      m_channelSpellId(0),
-      m_channelStartTime(0),
-      m_channelEndTime(0),
+      m_cast(nullptr),
       m_pendingModelAuraSpellId(0),
       m_scriptRegistration(0),
       m_auras(nullptr),
@@ -9763,9 +9758,11 @@ CGUnit_C::~CGUnit_C() {
     // has no entity frees them here.
     if (!this->m_entity) {
         delete this->m_auras;
+        delete this->m_cast;
     }
 
     this->m_auras = nullptr;
+    this->m_cast = nullptr;
 }
 
 void CGUnit_C::Disable() {
@@ -9854,10 +9851,14 @@ void CGUnit_C::Disable() {
     }
 
     if (this->m_unit->unitChannelSpell) {
-        uint32_t elapsed = this->m_channelEndTime - this->m_channelStartTime;
-        uint32_t now = OsGetAsyncTimeMs();
-        this->m_channelEndTime = now;
-        this->m_channelStartTime = now - elapsed;
+        // Port: a unit that shows neither cast nor channel has no times to move.
+        if (this->m_cast) {
+            uint32_t elapsed = this->m_cast->m_channelEndTime - this->m_cast->m_channelStartTime;
+            uint32_t now = OsGetAsyncTimeMs();
+            this->m_cast->m_channelEndTime = now;
+            this->m_cast->m_channelStartTime = now - elapsed;
+        }
+
         this->ResetUICastingSpell();
         this->ClearUIChannel();
 
@@ -10817,21 +10818,21 @@ void CGUnit_C::UpdateSpellCastBars(uint32_t time) {
         return;
     }
 
-    int32_t channelSpell = this->m_channelSpellId;
+    int32_t channelSpell = this->Cast().m_channelSpellId;
 
     if (channelSpell) {
-        uint32_t end = this->m_channelEndTime;
+        uint32_t end = this->Cast().m_channelEndTime;
         bool notInterruptible = this->IsCastNotInterruptible();
-        namePlate->SetCastBarValues(0.0f, (end - this->m_channelStartTime) * 0.001f, (end - time) * 0.001f, channelSpell, true, notInterruptible);
+        namePlate->SetCastBarValues(0.0f, (end - this->Cast().m_channelStartTime) * 0.001f, (end - time) * 0.001f, channelSpell, true, notInterruptible);
         return;
     }
 
-    int32_t castSpell = this->m_castingSpellId;
+    int32_t castSpell = this->Cast().m_castingSpellId;
 
     if (castSpell) {
-        uint32_t start = this->m_castStartTime;
+        uint32_t start = this->Cast().m_castStartTime;
         bool notInterruptible = this->IsCastNotInterruptible();
-        namePlate->SetCastBarValues(0.0f, (this->m_castEndTime - start) * 0.001f, (time - start) * 0.001f, castSpell, false, notInterruptible);
+        namePlate->SetCastBarValues(0.0f, (this->Cast().m_castEndTime - start) * 0.001f, (time - start) * 0.001f, castSpell, false, notInterruptible);
         return;
     }
 
@@ -10839,10 +10840,14 @@ void CGUnit_C::UpdateSpellCastBars(uint32_t time) {
 }
 
 void CGUnit_C::OnChannelUpdate(int32_t remaining) {
-    uint32_t duration = this->m_channelEndTime - this->m_channelStartTime;
-    uint32_t end = remaining + OsGetAsyncTimeMs();
-    this->m_channelEndTime = end;
-    this->m_channelStartTime = end - duration;
+    // Port: a unit that shows neither cast nor channel has no times to move.
+    if (this->m_cast) {
+        uint32_t duration = this->m_cast->m_channelEndTime - this->m_cast->m_channelStartTime;
+        uint32_t end = remaining + OsGetAsyncTimeMs();
+        this->m_cast->m_channelEndTime = end;
+        this->m_cast->m_channelStartTime = end - duration;
+    }
+
     this->ResetUICastingSpell();
 }
 
@@ -12621,11 +12626,48 @@ void CGUnit_C::SpellInterrupted(uint8_t castCount, int32_t spellId) {
     }
 }
 
+// Port: what a unit shows of its cast and of its channel is in a box that exists only while it shows one of them. All
+// that reads the times or the object of a cast asks for the spell first, so a unit without box answers as one whose
+// spells are both 0. The entity of the unit owns the box when there is one.
+const UnitCast CGUnit_C::s_noCast;
+
+UnitCast& CGUnit_C::MakeCast() {
+    if (!this->m_cast) {
+        this->m_cast = new UnitCast();
+
+        if (this->m_entity) {
+            bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_CAST, this->m_cast);
+            STORM_ASSERT(attached);
+            static_cast<void>(attached);
+        }
+    }
+
+    return *this->m_cast;
+}
+
+void CGUnit_C::ReleaseCastIfIdle() {
+    if (!this->m_cast || this->m_cast->m_castingSpellId || this->m_cast->m_channelSpellId) {
+        return;
+    }
+
+    if (this->m_entity) {
+        Ecs::BoxRelease(this->m_entity, Ecs::BOX_CAST);
+    } else {
+        delete this->m_cast;
+    }
+
+    this->m_cast = nullptr;
+}
+
 void CGUnit_C::ResetUICastingSpell() {
-    this->m_castingSpellId = 0;
-    this->m_castStartTime = 0;
-    this->m_castEndTime = 0;
+    if (this->m_cast) {
+        this->m_cast->m_castingSpellId = 0;
+        this->m_cast->m_castStartTime = 0;
+        this->m_cast->m_castEndTime = 0;
+    }
+
     this->UpdateSpellCastBars(FrameTime::s_curTimeMs);
+    this->ReleaseCastIfIdle();
 }
 
 void AuraData::Unpack(CGUnit_C* unit, uint32_t time, CDataStore* msg) {
@@ -12819,7 +12861,7 @@ void CGUnit_C::OnAuraUpdate(CDataStore* msg, bool updateAll) {
         if (this->m_obj->m_guid == CGGameUI::m_lockedTarget || this->m_obj->m_guid == CGGameUI::m_focusTarget || arenaOpponent) {
             SpellRec spell;
 
-            if ((this->m_castingSpellId && g_spellDB.GetRecord(this->m_castingSpellId, &spell)) || (this->m_channelSpellId && g_spellDB.GetRecord(this->m_channelSpellId, &spell))) {
+            if ((this->Cast().m_castingSpellId && g_spellDB.GetRecord(this->Cast().m_castingSpellId, &spell)) || (this->Cast().m_channelSpellId && g_spellDB.GetRecord(this->Cast().m_channelSpellId, &spell))) {
                 if (spell.m_preventionType == SPELL_PREVENTION_TYPE_SILENCE) {
                     bool notInterruptible = this->IsCastNotInterruptible();
 
@@ -14675,23 +14717,31 @@ const char* CGUnit_C::GetDisplayClassName(const CGUnit_C* unit, const NameCache*
 }
 
 void CGUnit_C::ClearUIChannel() {
-    this->m_channelSpellId = 0;
-    this->m_channelStartTime = 0;
-    this->m_channelEndTime = 0;
+    if (this->m_cast) {
+        this->m_cast->m_channelSpellId = 0;
+        this->m_cast->m_channelStartTime = 0;
+        this->m_cast->m_channelEndTime = 0;
+    }
+
     this->UpdateSpellCastBars(FrameTime::s_curTimeMs);
+    this->ReleaseCastIfIdle();
 }
 
 void CGUnit_C::DelayCast(int32_t delay) {
-    this->m_castStartTime += delay;
-    this->m_castEndTime += delay;
+    if (this->m_cast) {
+        this->m_cast->m_castStartTime += delay;
+        this->m_cast->m_castEndTime += delay;
+    }
+
     this->ClearUIChannel();
 }
 
 void CGUnit_C::SetUICastingDirect(int32_t spellId, const WOWGUID& target, uint32_t start, uint32_t end) {
-    this->m_castingSpellId = spellId;
-    this->m_castingObject = target;
-    this->m_castStartTime = start;
-    this->m_castEndTime = end;
+    UnitCast& cast = this->MakeCast();
+    cast.m_castingSpellId = spellId;
+    cast.m_castingObject = target;
+    cast.m_castStartTime = start;
+    cast.m_castEndTime = end;
 
     if (this->m_obj->m_guid == CGGameUI::m_lockedTarget || this->m_obj->m_guid == CGGameUI::m_focusTarget) {
         SpellRec spell;
@@ -14705,9 +14755,10 @@ void CGUnit_C::SetUICastingDirect(int32_t spellId, const WOWGUID& target, uint32
 }
 
 void CGUnit_C::SetUIChannelDirect(int32_t spellId, uint32_t start, uint32_t end) {
-    this->m_channelSpellId = spellId;
-    this->m_channelStartTime = start;
-    this->m_channelEndTime = end;
+    UnitCast& cast = this->MakeCast();
+    cast.m_channelSpellId = spellId;
+    cast.m_channelStartTime = start;
+    cast.m_channelEndTime = end;
 
     if (this->m_obj->m_guid == CGGameUI::m_lockedTarget || this->m_obj->m_guid == CGGameUI::m_focusTarget) {
         SpellRec spell;
@@ -15806,10 +15857,11 @@ void CGUnit_C::RemoveAuraEffect(uint32_t index, const SpellRec* spell) {
 }
 
 void CGUnit_C::SetUICastingSpell(int32_t spellId, const WOWGUID& target, int32_t castTime) {
-    this->m_castingSpellId = spellId;
-    this->m_castingObject = target;
-    this->m_castStartTime = FrameTime::s_curTimeMs;
-    this->m_castEndTime = castTime + FrameTime::s_curTimeMs;
+    UnitCast& cast = this->MakeCast();
+    cast.m_castingSpellId = spellId;
+    cast.m_castingObject = target;
+    cast.m_castStartTime = FrameTime::s_curTimeMs;
+    cast.m_castEndTime = castTime + FrameTime::s_curTimeMs;
 
     int32_t arenaIndex;
 
@@ -15825,9 +15877,10 @@ void CGUnit_C::SetUICastingSpell(int32_t spellId, const WOWGUID& target, int32_t
 }
 
 void CGUnit_C::SetUIChannelSpell(int32_t spellId, int32_t duration) {
-    this->m_channelSpellId = spellId;
-    this->m_channelStartTime = FrameTime::s_curTimeMs;
-    this->m_channelEndTime = duration + FrameTime::s_curTimeMs;
+    UnitCast& cast = this->MakeCast();
+    cast.m_channelSpellId = spellId;
+    cast.m_channelStartTime = FrameTime::s_curTimeMs;
+    cast.m_channelEndTime = duration + FrameTime::s_curTimeMs;
 
     int32_t arenaIndex;
 
