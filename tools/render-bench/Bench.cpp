@@ -525,8 +525,7 @@ static void WriteResults(const Scene& scene) {
     putchar('\n');
     fflush(stdout);
 
-    if (s_results)
- {
+    if (s_results) {
         fprintf(s_results, "%s,%s,%s,%zu,%.4f,%.4f,%.4f,%.4f,%.4f,%.0f,%.0f,%.2f,%zu,%.1f,%.1f,%.4f,%.4f\n", scene.name.c_str(), DEVICE_NAME, s_options.size.c_str(),
             totals.size(), total / count, median, slowest, (total - present - sleep) / count, present / count, draws / count, primitives / count, s_loadSeconds,
             scene.creatures.size(), drawn / count, culled / count, gpu / count, sleep / count);
