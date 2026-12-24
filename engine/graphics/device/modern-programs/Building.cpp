@@ -150,6 +150,9 @@ constexpr uint32_t PIXEL_PREPASS = 4;
 constexpr uint32_t PIXEL_NO_FOGS = 12;
 constexpr uint32_t PIXEL_SIMPLE_LIGHT = 96;
 
+/// The same number: with PIXEL_LIGHT_CELLS the shadow comes from the maps of the sun.
+constexpr uint32_t PIXEL_SHADOW_MAPS = PIXEL_SHADOW_MASK;
+
 /// The same for the vertex files. All placements of a draw are in one block.
 constexpr uint32_t VERTEX_PLACES = 2;
 constexpr uint32_t VERTEX_PREPASS = 8;
@@ -288,26 +291,65 @@ struct LampRecord {
     Row unread0[4];
     /// In view space.
     Row place;
+    /// The way a cone shines, in view space.
     Row direction;
     /// The colour near the light, then far from it; w: where the second is whole, and where the first ends.
     Row nearColour;
     Row farColour;
-    /// x: where the light starts to fall; z: 1 / the distance over which it does; w: the edge of a cone.
+    /// x: where the light starts to fall; z: 1 / the distance over which it does; w: the power of the edge of a cone.
     Row fall;
-    Row unread1[2];
-    /// x: the kind, 0 for all sides; z: flags.
+    Row unread1;
+    /// The cosines of a cone: x where its edge starts, y where it ends, z 1 / the difference.
+    Row cone;
+    /// x: one of the two below; z: flags.
     Words kind;
 };
 
+constexpr uint32_t LAMP_ALL_SIDES = 0;
+constexpr uint32_t LAMP_CONE = 1;
+
 static_assert(sizeof(LampRecord) == BUILDING_LAMP_BYTES);
 static_assert(offsetof(LampRecord, place) == 4 * ROW_BYTES);
+static_assert(offsetof(LampRecord, cone) == 10 * ROW_BYTES);
 static_assert(offsetof(LampRecord, kind) == 11 * ROW_BYTES);
+
+struct ShadowMapRows {
+    /// From view space to the map; the last row divides.
+    Row toMap[4];
+    /// The part of the map that is read, in 0 to 1: its first corner, then its last.
+    Row part;
+    /// x: up to which distance along the view; y: the texels across.
+    Row farthestAndSize;
+};
+
+/// Pixel stage, register 9.
+struct ShadowsBlock {
+    ShadowMapRows maps[BUILDING_MAX_SHADOW_MAPS];
+    Row unread0[6];
+    /// Two points beside the middle one in each row.
+    Row points[2];
+    Row unread1[14];
+    /// x: how many maps; y not 0: the last one is for the rooms.
+    Words count;
+    Row unread2[95];
+    /// x: multiplies what the maps let through; as whole numbers, y not 0: the maps are read, z not 0: other maps, which stay.
+    float strength;
+    uint32_t mapsOn;
+    uint32_t stayingMapsOn;
+    uint32_t unread3;
+};
+
+static_assert(sizeof(ShadowsBlock) == BUILDING_SHADOWS_BYTES);
+static_assert(offsetof(ShadowsBlock, points) == 30 * ROW_BYTES);
+static_assert(offsetof(ShadowsBlock, count) == 46 * ROW_BYTES);
+static_assert(offsetof(ShadowsBlock, strength) == 142 * ROW_BYTES);
 
 /// The registers of the blocks.
 constexpr uint32_t PIXEL_SURFACE_REGISTER = 0;
 constexpr uint32_t PIXEL_MATERIAL_REGISTER = 2;
 constexpr uint32_t PIXEL_CELLS_REGISTER = 4;
 constexpr uint32_t PIXEL_SCREEN_REGISTER = 6;
+constexpr uint32_t PIXEL_SHADOWS_REGISTER = 9;
 constexpr uint32_t VERTEX_PLACES_REGISTER = 1;
 constexpr uint32_t VERTEX_COORDINATES_REGISTER = 2;
 
@@ -315,6 +357,8 @@ constexpr uint32_t VERTEX_COORDINATES_REGISTER = 2;
 constexpr uint32_t MATERIAL_IMAGES[BUILDING_MAX_PICTURES] = { 0, 1, 2, 3, 4, 17, 18, 19, 20 };
 constexpr uint32_t LIGHT1_IMAGE = 23;
 constexpr uint32_t LIGHT_VOLUME_IMAGE = 24;
+constexpr uint32_t SHADOW_MAPS_IMAGE = 6;
+constexpr uint32_t SHADOW_MAPS_SAMPLER = 6;
 
 /// The samplers of a material; every other register clamps.
 constexpr uint32_t MATERIAL_SAMPLERS = 5;
@@ -327,6 +371,24 @@ constexpr uint32_t MATERIAL_SAMPLERS = 5;
 constexpr float GROUND_REPEATS = 0.24f;
 /// A light must fall over some distance.
 constexpr float SHORTEST_FALL = 1.0e-3f;
+constexpr float SHORTEST_COSINE_FALL = 1.0e-4f;
+
+Vector3 Sum(const Vector3& a, const Vector3& b) {
+    return { a.x + b.x, a.y + b.y, a.z + b.z };
+}
+
+/// What a surface adds to the ambient colours by itself.
+Vector3 OwnLight(const BuildingLight& light, const BuildingMaterial& material) {
+    return material.unlit ? Vector3() : Sum(light.highlight, material.glow);
+}
+
+/// Row @p i of a block for a place in view space that goes back to the ground, then through @p next.
+Row RowFromView(const Matrix& view, const Matrix& next, uint32_t i) {
+    // The view turns and moves: what brings a place back is its other side.
+    const auto along = [&](uint32_t axis) { return At(view, 0, axis) * At(next, 0, i) + At(view, 1, axis) * At(next, 1, i) + At(view, 2, axis) * At(next, 2, i); };
+    const Row row = { along(0), along(1), along(2), 0.0f };
+    return { row.x, row.y, row.z, At(next, MATRIX_MOVE_ROW, i) - At(view, MATRIX_MOVE_ROW, 0) * row.x - At(view, MATRIX_MOVE_ROW, 1) * row.y - At(view, MATRIX_MOVE_ROW, 2) * row.z };
+}
 
 /// Row @p i of the block for a place that goes through @p first, then @p second.
 Row BlockRowThrough(const Matrix& first, const Matrix& second, uint32_t i) {
@@ -411,8 +473,16 @@ BuildingChoice ChooseBuildingPrograms(const BuildingKind& kind, ProgramPair& pro
 
     const BuildingQuality& quality = kind.quality;
     uint32_t entry = PIXEL_ALWAYS;
-    entry += blended && quality.localLights && quality.lightCells ? PIXEL_LIGHT_CELLS : 0;
-    entry += !blended && (quality.shadows || quality.occlusion) ? PIXEL_SHADOW_MASK : 0;
+
+    if (!blended && kind.ways.lights == BuildingLightSource::Screen) {
+        entry += quality.shadows || quality.occlusion ? PIXEL_SHADOW_MASK : 0;
+    } else if (!blended || quality.lightCells) {
+        // The programs that read the maps of the sun are the ones that read the cells.
+        const bool maps = kind.ways.shadowMaps && quality.shadows;
+        entry += quality.localLights || maps ? PIXEL_LIGHT_CELLS : 0;
+        entry += maps ? PIXEL_SHADOW_MAPS : 0;
+    }
+
     entry += kind.unfogged || !quality.fogs ? PIXEL_NO_FOGS : 0;
     entry += quality.fullLight ? 0 : PIXEL_SIMPLE_LIGHT;
 
@@ -444,8 +514,26 @@ bool FillBuildingExtraLight(const BuildingFrame&, std::span<std::byte> to) {
     return Give(ExtraLightBlock(), to);
 }
 
-bool FillBuildingLight(const BuildingFrame& frame, std::span<std::byte> to) {
+bool BuildingLightIsOwn(const BuildingLight& light, const BuildingMaterial& material) {
+    const Vector3 own = OwnLight(light, material);
+    return light.ownOutside || own.x != 0.0f || own.y != 0.0f || own.z != 0.0f;
+}
+
+bool FillBuildingLight(const BuildingFrame& frame, const BuildingLight& light, const BuildingMaterial& material, std::span<std::byte> to) {
     LightBlock block = MakeLightBlock(frame.frame);
+
+    if (light.ownOutside) {
+        block.skyAmbient = block.horizonAmbient = block.groundAmbient = WithW(light.outsideAmbient, 0.0f);
+        block.sunColour = WithW(light.outsideSunColour, 0.0f);
+    }
+
+    const Vector3 own = OwnLight(light, material);
+
+    for (Row* const ambient : { &block.skyAmbient, &block.horizonAmbient, &block.groundAmbient }) {
+        ambient->x += own.x;
+        ambient->y += own.y;
+        ambient->z += own.z;
+    }
 
     block.edgesAndHighlight.w = frame.bakedLight;
     return Give(block, to);
@@ -473,7 +561,8 @@ bool FillBuildingCells(const BuildingCells& cells, bool lights, std::span<std::b
 
 bool FillBuildingLamp(const BuildingFrame& frame, const BuildingLamp& lamp, std::span<std::byte> to) {
     const Matrix& view = frame.frame.groundToView;
-    const auto toView = [&](uint32_t i) { return lamp.place.x * At(view, 0, i) + lamp.place.y * At(view, 1, i) + lamp.place.z * At(view, 2, i) + At(view, MATRIX_MOVE_ROW, i); };
+    const auto turned = [&](const Vector3& v, uint32_t i) { return v.x * At(view, 0, i) + v.y * At(view, 1, i) + v.z * At(view, 2, i); };
+    const auto toView = [&](uint32_t i) { return turned(lamp.place, i) + At(view, MATRIX_MOVE_ROW, i); };
     const float fall = std::max(lamp.end - lamp.start, SHORTEST_FALL);
     LampRecord record;
 
@@ -482,7 +571,42 @@ bool FillBuildingLamp(const BuildingFrame& frame, const BuildingLamp& lamp, std:
     record.nearColour = WithW(lamp.colour, lamp.start + fall);
     record.farColour = WithW(lamp.colour, lamp.start);
     record.fall = { lamp.start, 0.0f, 1.0f / fall, 1.0f };
+    record.kind.x = LAMP_ALL_SIDES;
+
+    if (lamp.cone) {
+        const float outer = std::cos(lamp.outerAngle);
+        const float inner = std::max(std::cos(lamp.innerAngle), outer + SHORTEST_COSINE_FALL);
+        record.direction = { turned(lamp.direction, 0), turned(lamp.direction, 1), turned(lamp.direction, 2), 0.0f };
+        record.fall.w = lamp.edgePower;
+        record.cone = { inner, outer, 1.0f / (inner - outer), 0.0f };
+        record.kind.x = LAMP_CONE;
+    }
+
     return Give(record, to);
+}
+
+bool FillBuildingShadows(const BuildingFrame& frame, const BuildingShadows& shadows, std::span<std::byte> to) {
+    ShadowsBlock block = {};
+    const uint32_t count = std::min(shadows.count, BUILDING_MAX_SHADOW_MAPS);
+
+    for (uint32_t i = 0; i < count; i++) {
+        ShadowMapRows& map = block.maps[i];
+
+        for (uint32_t row = 0; row < MATRIX_SIDE; row++) {
+            map.toMap[row] = RowFromView(frame.frame.groundToView, shadows.maps[i].toMap, row);
+        }
+
+        map.part = { 0.0f, 0.0f, 1.0f, 1.0f };
+        map.farthestAndSize = { shadows.maps[i].farthest, shadows.size, 0.0f, 0.0f };
+    }
+
+    const float texel = 1.0f / shadows.size;
+    block.points[0] = { -texel, -texel, texel, -texel };
+    block.points[1] = { -texel, texel, texel, texel };
+    block.count.x = std::max(count, 1u);
+    block.strength = 1.0f;
+    block.mapsOn = count ? 1 : 0;
+    return Give(block, to);
 }
 
 bool FillBuildingPlaces(const BuildingFrame& frame, std::span<const BuildingPlacement> placements, const BuildingMaterial& material, std::span<std::byte> to) {
@@ -512,7 +636,7 @@ bool FillBuildingPlaces(const BuildingFrame& frame, std::span<const BuildingPlac
             rows.previousToView[row] = BlockRowThrough(placements[i].previousToGround, frame.frame.previousGroundToView, row);
         }
 
-        rows.fade = { 0.0f, 1.0f, 0.0f, 0.0f };
+        rows.fade = { 0.0f, 1.0f, placements[i].bakedOutside, 0.0f };
         Give(rows, to.subspan(BuildingPlacesBytes(i)));
     }
 
@@ -540,9 +664,10 @@ bool FillBuildingSurface(const BuildingFrame& frame, const BuildingLight& light,
     block.fade.y = 1.0f;
     block.alpha.x = 1.0f;
     block.colour = { 1.0f, 1.0f, 0.0f, 0.0f };
-    block.skyAmbient = WithW(light.skyAmbient, 0.0f);
-    block.groundAmbient = WithW(light.groundAmbient, 0.0f);
-    block.horizonAmbient = WithW(light.horizonAmbient, 0.0f);
+    const Vector3 own = OwnLight(light, material);
+    block.skyAmbient = WithW(Sum(light.skyAmbient, own), 0.0f);
+    block.groundAmbient = WithW(Sum(light.groundAmbient, own), 0.0f);
+    block.horizonAmbient = WithW(Sum(light.horizonAmbient, own), 0.0f);
     block.sunColour = WithW(light.sunColour, 0.0f);
     block.modes = { AlphaMode(material.blend), material.unlit ? LIGHT_NONE : LIGHT_WITH_BAKED, 0, 1 };
     return Give(block, to);
@@ -576,6 +701,7 @@ bool FillBuildingPixelRecord(const BuildingFrame& frame, const BuildingMaterial&
     record.blocks[PIXEL_SCREEN_REGISTER] = blocks.screen;
     record.blocks[PIXEL_EXTRA_LIGHT_REGISTER] = blocks.extraLight;
     record.blocks[PIXEL_LIGHT_REGISTER] = blocks.light;
+    record.blocks[PIXEL_SHADOWS_REGISTER] = blocks.shadows;
 
     const Drawn drawn = FindDrawn(material.shader, quality);
 
@@ -596,6 +722,8 @@ bool FillBuildingPixelRecord(const BuildingFrame& frame, const BuildingMaterial&
     record.images[LIGHT_VOLUME_IMAGE] = frame.blackVolume;
     record.images[SHADOW_MASK_IMAGE] = frame.frame.shadowMask;
     record.images[FOG_GRID_IMAGE] = frame.frame.fogGrid;
+    record.images[SHADOW_MAPS_IMAGE] = frame.shadowMaps;
+    record.samplers[SHADOW_MAPS_SAMPLER] = frame.shadowSampler;
 
     std::fill_n(std::begin(record.samplers), MATERIAL_SAMPLERS, MaterialSampler(frame, material));
     return Give(record, to);
