@@ -49,9 +49,24 @@ struct TerrainTexture {
         F_NO_SPECULAR = 0x1,
     };
 
-    /// Where its file's name is in the text of the tile.
+    static constexpr uint32_t NO_NAME = 0xFFFFFFFF;
+
+    /// Where its file's name is in the text of the tile; NO_NAME for a texture named by number.
     uint32_t name = 0;
     uint32_t flags = 0;
+    /// The number of its file, 0 for a texture named by its text. A tile that names by number may hold a 0 too: that
+    /// texture has NO_NAME and no file, and is drawn black. The file a number names is drawn as it is: no
+    /// other file is looked for beside it.
+    uint32_t file = 0;
+    /// The number of the file with its heights, 0 for none.
+    uint32_t heightFile = 0;
+    /// How many times larger the texture is drawn: it repeats 8 / scale times over a chunk, so the texture
+    /// coordinates of its layer are divided by it.
+    float scale = 1.0f;
+    /// How its layer rises over the others where they blend by height: the values of a texture that does not are 0
+    /// and 1.
+    float heightScale = 0.0f;
+    float heightOffset = 1.0f;
 };
 
 /** A layer of the ground of a chunk: a texture, and for all but the lowest how much of it shows at each place. */
@@ -89,8 +104,12 @@ struct DoodadPlacement {
         F_BIODOME = 0x1,
     };
 
-    /// Where its file's name is in the text of the tile.
+    static constexpr uint32_t NO_NAME = 0xFFFFFFFF;
+
+    /// Where its file's name is in the text of the tile; NO_NAME for a model named by number.
     uint32_t name = 0;
+    /// The number of its file, 0 for a model named by its text.
+    uint32_t file = 0;
     /// The same model set by two tiles has the same number in both.
     uint32_t uniqueId = 0;
     /// As the file has them: y up, in the axes of the files.
@@ -107,7 +126,12 @@ struct BuildingPlacement {
         F_DESTROYABLE = 0x1,
     };
 
+    static constexpr uint32_t NO_NAME = 0xFFFFFFFF;
+
+    /// Where its file's name is in the text of the tile; NO_NAME for a building named by number.
     uint32_t name = 0;
+    /// The number of its file, 0 for a building named by its text.
+    uint32_t file = 0;
     uint32_t uniqueId = 0;
     C3Vector position;
     C3Vector rotation;
@@ -115,6 +139,8 @@ struct BuildingPlacement {
     uint16_t flags = 0;
     uint16_t doodadSet = 0;
     uint16_t nameSet = 0;
+    /// Its size, against the size its file gives it.
+    float scale = 1.0f;
 };
 
 /** A sound that plays from a place of a chunk. */
@@ -134,14 +160,23 @@ struct TerrainLiquid {
         KIND_HEIGHT_DEPTH = 0,
         KIND_HEIGHT_COORDS = 1,
         KIND_DEPTH = 2,
+        /// A height, two numbers of a texture and a depth.
+        KIND_HEIGHT_COORDS_DEPTH = 3,
+        /// The file does not say what its vertices are: none is held, and the liquid is not shown.
+        KIND_UNKNOWN = 0xFF,
     };
 
     /// The row of LiquidType; for one of the four old kinds its number, from 1 to 4.
     uint16_t type = 0;
+    /// The row of LiquidObject, 0 for a liquid that names none. The tables then say what the liquid is; until they
+    /// are read, a liquid with a row here is held and not shown.
+    uint16_t object = 0;
     /// One of the four old kinds: its row of LiquidType and the kind of its vertices then depend on the map and on
     /// the tables, and all three lists of its vertices are filled.
     bool oldKind = false;
     uint8_t vertexKind = KIND_HEIGHT_DEPTH;
+    /// The liquid has no vertices of its own though its kind has heights: it lies flat at minLevel, deep everywhere.
+    bool flat = false;
     /// In cells of the chunk.
     uint8_t x = 0;
     uint8_t y = 0;
@@ -186,10 +221,18 @@ struct TerrainChunk {
     TerrainHoles holes = TERRAIN_NO_HOLE;
     /// The layer that shows most in each cell, two bits a cell, a word a row.
     uint16_t predominantLayer[TERRAIN_CELLS_PER_SIDE] = {};
+    /// Where the two higher bits of that layer start in those of the tile, a word a row; NONE for a chunk whose
+    /// layers are numbered in two bits.
+    uint32_t predominantLayerHigh = NONE;
     /// The cells where nothing grows, as the holes.
     uint64_t noGrass = 0;
+    /// All the layers of the chunk, in the order of the file.
     uint32_t firstLayer = 0;
     uint32_t layerCount = 0;
+    /// The layers the drawing blends, MAX_LAYERS at most: all of them, or for a chunk with more the heaviest ones,
+    /// in a list of their own after the layers of all the chunks.
+    uint32_t firstDrawnLayer = 0;
+    uint32_t drawnLayerCount = 0;
     /// Where its colours start in those of the tile; NONE for a chunk without.
     uint32_t colors = NONE;
     /// Where its baked shadows start in those of the tile, a bit a place; NONE for a chunk without.
@@ -223,6 +266,7 @@ struct TerrainTile {
     std::span<const uint8_t> weights;
     std::span<const TerrainTexture> textures;
     std::span<const TerrainLayer> layers;
+    std::span<const uint16_t> predominantLayerHigh;
     std::span<const DoodadPlacement> doodads;
     std::span<const BuildingPlacement> buildings;
     std::span<const uint32_t> refs;
@@ -241,13 +285,22 @@ struct TerrainTile {
         return this->layers.subspan(chunk.firstLayer, chunk.layerCount);
     }
 
+    std::span<const TerrainLayer> DrawnLayers(const TerrainChunk& chunk) const {
+        return this->layers.subspan(chunk.firstDrawnLayer, chunk.drawnLayerCount);
+    }
+
     /**
      * The layer that shows most in a cell of a chunk: it gives the ground its sound and its grass.
      *
      * @return    null when the cell names a layer the chunk does not have
      */
     const TerrainLayer* PredominantLayer(const TerrainChunk& chunk, uint32_t column, uint32_t row) const {
-        const uint32_t layer = (chunk.predominantLayer[row] >> (column * 2)) & 3;
+        uint32_t layer = (chunk.predominantLayer[row] >> (column * 2)) & 3;
+
+        if (chunk.predominantLayerHigh != TerrainChunk::NONE) {
+            layer |= ((this->predominantLayerHigh[chunk.predominantLayerHigh + row] >> (column * 2)) & 3) << 2;
+        }
+
         return layer < chunk.layerCount ? &this->layers[chunk.firstLayer + layer] : nullptr;
     }
 };
@@ -262,16 +315,30 @@ struct TerrainMap {
         F_BIG_WEIGHTS = 0x4,
         /// The models each chunk names are sorted from the largest to the smallest.
         F_DOODADS_SORTED_BY_SIZE = 0x8,
+        /// The layers blend by the heights of their textures. Their weights are then a byte a place too.
+        F_BLEND_BY_HEIGHT = 0x80,
+    };
+
+    /// The files of a tile by their numbers, on a map that names them so.
+    struct TileFiles {
+        uint32_t root = 0;
+        uint32_t objects = 0;
+        uint32_t farObjects = 0;
+        uint32_t textures = 0;
     };
 
     uint32_t flags = 0;
     std::array<bool, TERRAIN_TILES_PER_MAP> tiles = {};
+    /// The map names the files of its tiles by number: a tile is then up to four files. Else a tile is one file,
+    /// named after its place.
+    bool filesByNumber = false;
+    std::array<TileFiles, TERRAIN_TILES_PER_MAP> tileFiles = {};
     /// With F_GLOBAL_BUILDING. Its name is the text below, not a place in a tile's text.
     BuildingPlacement globalBuilding;
     char globalBuildingName[260] = {};
 
     bool BigWeights() const {
-        return (this->flags & F_BIG_WEIGHTS) != 0;
+        return (this->flags & (F_BIG_WEIGHTS | F_BLEND_BY_HEIGHT)) != 0;
     }
 };
 

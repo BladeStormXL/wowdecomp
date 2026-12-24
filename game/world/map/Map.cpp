@@ -726,6 +726,12 @@ int32_t CMap::SafeRead(const char* filename, SFileImpl* file, void* buffer, uint
 }
 
 void CMap::LoadTex() {
+    // The small textures of a map that names its files by number are named by number too, in another layout: such a
+    // map goes without them, and its far ground waits for its own textures.
+    if (CMap::s_map.filesByNumber) {
+        return;
+    }
+
     char fileName[256];
     SStrCopy(fileName, CMap::wdtFilename, STORM_MAX_STR);
     char* ext = strrchr(fileName, '.');
@@ -809,6 +815,7 @@ void CMap::CreateMapObjDefGroups(CMapObj* mapObj, CMapObjDef* mapObjDef) {
         CAaBox box;
         mapObj->GetGroupBounds(&mapObjDefGroup->sphere, i);
         mapObjDefGroup->sphere.c *= mapObjDef->mat;
+        mapObjDefGroup->sphere.r *= CWorldMath::UniformScale(mapObjDef->mat);
         mapObj->GetGroupBounds(&box, i);
         CWorldMath::TransformAABox(mapObjDef->mat, box, mapObjDefGroup->aaBox);
 

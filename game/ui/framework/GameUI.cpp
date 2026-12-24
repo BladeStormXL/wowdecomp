@@ -2603,7 +2603,7 @@ void CGGameUI::Target(WOWGUID guid) {
 
             SpellRec spell;
 
-            if ((unit->m_castingSpellId && g_spellDB.GetRecord(unit->m_castingSpellId, &spell)) || (unit->m_channelSpellId && g_spellDB.GetRecord(unit->m_channelSpellId, &spell))) {
+            if ((unit->Cast().m_castingSpellId && g_spellDB.GetRecord(unit->Cast().m_castingSpellId, &spell)) || (unit->Cast().m_channelSpellId && g_spellDB.GetRecord(unit->Cast().m_channelSpellId, &spell))) {
                 unit->ProcessCastNotInterruptible(&spell);
             }
 

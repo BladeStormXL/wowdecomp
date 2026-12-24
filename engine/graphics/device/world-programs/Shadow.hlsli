@@ -36,7 +36,7 @@ struct ShadowPlace {
     [[vk::location(9)]] nointerpolation uint4 maps : SHADOW4;
     /// GXVK_SHADOW_*, then the slots of the near map of inside, for a surface between inside and outside.
     [[vk::location(10)]] nointerpolation uint2 ruleInside : SHADOW5;
-    /// The alpha a pixel needs, not cut to 8 bits.
+    /// The alpha a pixel needs, not rounded to 8 bits.
     [[vk::location(11)]] nointerpolation float alphaTest : SHADOW6;
 
 };

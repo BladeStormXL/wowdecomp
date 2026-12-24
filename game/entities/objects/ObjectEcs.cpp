@@ -5,6 +5,10 @@
 #include "game/ecs/Ecs.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Object_C.h"
+#include "game/entities/units/UnitAuras.h"
+#include "game/entities/units/UnitCast.h"
+#include "game/entities/units/Unit_C.h"
+#include "engine/platform/TimeManager.h"
 
 // Port: opened by the first line, so that a client with no extension has no such file.
 static HSLOG s_log;
@@ -58,6 +62,76 @@ static uint64_t Find(uint64_t guid) {
     return object ? object->m_entity : 0;
 }
 
+static uint32_t Now() {
+    return OsGetAsyncTimeMs();
+}
+
+// The flags of an aura go to extensions as the server sent them.
+static_assert(EXT_AURA_EFFECT_1 == AURA_FLAG_EFFECT_0 && EXT_AURA_EFFECT_2 == AURA_FLAG_EFFECT_1 && EXT_AURA_EFFECT_3 == AURA_FLAG_EFFECT_2, "aura flags");
+static_assert(EXT_AURA_SELF_CAST == AURA_FLAG_SELF_CAST && EXT_AURA_CANCELABLE == AURA_FLAG_CANCELABLE && EXT_AURA_HAS_DURATION == AURA_FLAG_HAS_DURATION && EXT_AURA_HARMFUL == AURA_FLAG_HARMFUL, "aura flags");
+
+// The slots of a unit that hold a spell, as its aura messages left them: the first `most`, and how many there are.
+static uint32_t Auras(void* object, ext_aura* out, uint32_t most) {
+    CGUnit_C* unit = static_cast<CGUnit_C*>(static_cast<CGObject_C*>(object));
+    uint32_t total = 0;
+
+    for (uint32_t slot = 0, count = unit->GetAuraCount(); slot < count; slot++) {
+        const AuraData* aura = unit->GetAura(slot);
+
+        if (!aura->m_spellId) {
+            continue;
+        }
+
+        if (total < most) {
+            ext_aura& to = out[total];
+            to.caster = aura->m_creator.m_guid;
+            to.spell = static_cast<uint32_t>(aura->m_spellId);
+            to.slot = static_cast<uint8_t>(slot);
+            to.flags = aura->m_flags;
+            to.level = aura->m_level;
+            to.stacks = aura->m_stackCount;
+            // Both are 0 for an aura that came without a duration.
+            to.duration_ms = static_cast<uint32_t>(aura->m_duration);
+            to.end_ms = static_cast<uint32_t>(aura->m_endTime);
+        }
+
+        total++;
+    }
+
+    return total;
+}
+
+// What the unit shows of its cast and of its channel, as the cast bars read it.
+static void Cast(void* object, ext_cast* out) {
+    const CGUnit_C* unit = static_cast<const CGUnit_C*>(static_cast<const CGObject_C*>(object));
+    const UnitCast& cast = unit->Cast();
+
+    out->target = cast.m_castingObject.m_guid;
+    out->spell = cast.m_castingSpellId;
+    out->start_ms = cast.m_castStartTime;
+    out->end_ms = cast.m_castEndTime;
+    out->channel_spell = cast.m_channelSpellId;
+    out->channel_start_ms = cast.m_channelStartTime;
+    out->channel_end_ms = cast.m_channelEndTime;
+    // The number of the cast the unit is in, as the script functions give it with the cast shown.
+    out->cast_count = cast.m_castingSpellId ? unit->m_castCount : 0;
+    out->flags = (cast.m_castingSpellId || cast.m_channelSpellId) && unit->IsCastNotInterruptible() ? EXT_CAST_NOT_INTERRUPTIBLE : 0;
+}
+
+// The entity that owned a box died or released it: its memory goes, and nothing else is touched.
+static void FreeBox(uint32_t box, void* data) {
+    switch (box) {
+        case Ecs::BOX_AURAS: {
+            delete static_cast<UnitAuras*>(data);
+            break;
+        }
+        case Ecs::BOX_CAST: {
+            delete static_cast<UnitCast*>(data);
+            break;
+        }
+    }
+}
+
 static void Log(const char* name, int32_t level, const char* text) {
     static const char* const levels[3] = { "", "warning: ", "error: " };
 
@@ -80,12 +154,16 @@ void EcsClientInitialize() {
     Ecs::SetFatal(Fatal);
 #endif
 
-    Ecs::Client client;
+    Ecs::Client client = {};
     client.ready = Ready;
     client.fieldCount = FieldCount;
     client.fields = Fields;
     client.transform = Transform;
     client.find = Find;
     client.log = Log;
+    client.now = Now;
+    client.auras = Auras;
+    client.cast = Cast;
+    client.freeBox = FreeBox;
     Ecs::SetClient(client);
 }

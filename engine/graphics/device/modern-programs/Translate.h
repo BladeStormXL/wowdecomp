@@ -1,0 +1,77 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string>
+#include <vector>
+#include "engine/graphics/device/modern-programs/Program.h"
+#include "engine/graphics/device/modern-programs/SpirvRecords.h"
+
+namespace ModernPrograms {
+
+/// Raise it with each change to the SPIR-V that Translate gives: what was kept of an older version is made again.
+constexpr uint32_t VERSION = 1;
+
+struct TranslateOptions {
+    RecordForm form = RecordForm::NumberedByDraw;
+
+    bool operator==(const TranslateOptions&) const = default;
+
+    /// All the options in one number.
+    uint32_t Key() const { return static_cast<uint32_t>(this->form); }
+};
+
+/**
+ * A Direct3D 12 program as a SPIR-V 1.6 module for Vulkan 1.3, against Layout.h. Its entry is "main".
+ */
+struct Translation {
+    std::vector<uint32_t> spirv;
+    Stage stage = Stage::Unknown;
+    /// False for a program that reads no record, in any form: nothing has to be bound at the records' place for it.
+    bool readsRecords = false;
+};
+
+/**
+ * Translates a program.
+ *
+ * Constant blocks are read through the addresses of the record, images and samplers through its slots in the two
+ * shared arrays (Layout.h). The barycentric coordinates read as zero. A pixel program that discards keeps its
+ * derivatives (it demotes itself to a helper).
+ *
+ * May be called from any thread at the same time. Nothing is printed and nothing is kept between calls.
+ *
+ * A program whose bytes changed by accident is refused for its digest. One that was altered on purpose, with its
+ * digest made right again, reaches the translator, which was not written for such code: it can end the process.
+ * Bytes that do not come from the player's own files should be translated in a process that may be lost.
+ *
+ * @param program  a whole program, as Container::Program gives it
+ * @return false with the reason in @p reason: a damaged program, a library, or a program that needs what this
+ *         layout does not have (Layout.h) or whose code is for another stage than it says; with NumberedByDraw,
+ *         also a program of another stage than vertex and pixel
+ */
+bool Translate(std::span<const std::byte> program, const TranslateOptions& options, Translation& translation, std::string* reason);
+
+/**
+ * What tells a translation from every other one: the program, the options and VERSION. The same on every machine
+ * and in every run, so it can name what is kept on a disk.
+ */
+struct TranslationKey {
+    ProgramDigest digest = {};
+    uint32_t programBytes = 0;
+    uint32_t options = 0;
+    uint32_t version = 0;
+
+    bool operator==(const TranslationKey&) const = default;
+};
+
+/**
+ * The key of a program's translation. It reads the first bytes of the program only: a program that Translate
+ * refuses for its digest has a key too.
+ *
+ * @return false for bytes that are no program, or that give a size no program can have
+ */
+bool KeyOf(std::span<const std::byte> program, const TranslateOptions& options, TranslationKey& key);
+
+} // namespace ModernPrograms
