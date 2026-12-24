@@ -10,9 +10,10 @@
  * the client uses it: every number that names something else is followed, and the weights of every layer are walked
  * as the drawing walks them.
  *
+ * @param layersOf    part of the name of a tile, in small letters: the layers of each of its chunks are printed
  * @return    false when a reader refused a file of the archives, or a damaged copy was accepted and is not safe
  */
-bool TerrainCheck(uint32_t damagedSeconds);
+bool TerrainCheck(uint32_t damagedSeconds, const char* layersOf = nullptr);
 
 /**
  * Checks the ground of the open map against the heights of its files, around a point: a line straight down through

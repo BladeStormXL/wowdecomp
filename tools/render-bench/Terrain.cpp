@@ -289,6 +289,12 @@ struct Sums {
     uint64_t texturesByNumber = 0;
     uint64_t texturesWithHeight = 0;
     uint64_t texturesWithScale = 0;
+    uint64_t chunksOfSeveralScales = 0;
+    uint64_t movingLayersWithScale = 0;
+    /// The tile being used, and the first chunks found whose drawn textures are not all of one scale, or move.
+    const char* tile = "";
+    std::string scalePlaces;
+    uint32_t scalePlaceCount = 0;
     uint64_t tilesWithHeight = 0;
     uint64_t doodadsByNumber = 0;
     uint64_t buildingsByNumber = 0;
@@ -442,6 +448,27 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
         }
 
         sums.chunksOverDrawnLayers += chunk.layerCount > chunk.drawnLayerCount;
+
+        float firstScale = 0.0f;
+        bool severalScales = false;
+        uint32_t moving = 0;
+
+        for (const TerrainLayer& layer : tile.DrawnLayers(chunk)) {
+            if (layer.texture < tile.textures.size()) {
+                const float scale = tile.textures[layer.texture].scale;
+                severalScales = severalScales || (firstScale != 0.0f && scale != firstScale);
+                firstScale = firstScale != 0.0f ? firstScale : scale;
+                moving += (layer.flags & TerrainLayer::F_ANIMATED) && scale != 1.0f;
+            }
+        }
+
+        sums.chunksOfSeveralScales += severalScales;
+        sums.movingLayersWithScale += moving;
+
+        if ((moving || (severalScales && sums.scalePlaceCount < 4)) && sums.scalePlaceCount < 12) {
+            sums.scalePlaceCount++;
+            sums.scalePlaces += std::string("  ") + sums.tile + " chunk " + std::to_string(&chunk - tile.chunks.data()) + (moving ? ", a moving layer with a scale" : ", several scales") + "\n";
+        }
         sums.mostLayers = std::max<uint64_t>(sums.mostLayers, chunk.layerCount);
 
         for (const TerrainLayer& layer : tile.DrawnLayers(chunk)) {
@@ -749,9 +776,32 @@ bool IsPartName(const std::string& lower) {
     return false;
 }
 
+/** Prints, for each chunk of a tile that has layers, the textures of all of them and of those that are drawn. */
+void PrintLayers(const std::string& name, const TerrainTile& tile) {
+    for (const TerrainChunk& chunk : tile.chunks) {
+        if (!chunk.layerCount) {
+            continue;
+        }
+
+        printf("layers: %s chunk %u:", name.c_str(), static_cast<unsigned>(&chunk - tile.chunks.data()));
+
+        for (const TerrainLayer& layer : tile.Layers(chunk)) {
+            printf(" %u(x%g)", layer.texture, static_cast<double>(tile.textures[layer.texture].scale));
+        }
+
+        printf("; drawn:");
+
+        for (const TerrainLayer& layer : tile.DrawnLayers(chunk)) {
+            printf(" %u", layer.texture);
+        }
+
+        printf("\n");
+    }
+}
+
 } // namespace
 
-bool TerrainCheck(uint32_t damagedSeconds) {
+bool TerrainCheck(uint32_t damagedSeconds, const char* layersOf) {
     std::vector<std::string> mapNames;
     std::vector<std::string> tileNames;
     std::vector<std::string> lowNames;
@@ -926,7 +976,12 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         tilesRead++;
         fileBytes += file.size;
         heldBytes += tile->block.size;
+        sums.tile = name.c_str();
         faults += !Use(*tile, map.bigWeights, sums);
+
+        if (layersOf && lower.find(layersOf) != std::string::npos) {
+            PrintLayers(name, *tile);
+        }
 
         if (std::string mapOfTile; TilePlace(lower, mapOfTile, tileX, tileY)) {
             TileSides& sides = sidesOfTiles[{ mapOfTile, tileY * 64 + tileX }];
@@ -961,6 +1016,7 @@ bool TerrainCheck(uint32_t damagedSeconds) {
     printf("newer ground: %llu chunks with more than %u layers (%llu at most), all held, the heaviest drawn\n", count(sums.chunksOverDrawnLayers), TerrainChunk::MAX_LAYERS, count(sums.mostLayers));
     printf("newer textures: %llu named by number, %llu that blend by height in %llu tiles, %llu with a scale\n", count(sums.texturesByNumber), count(sums.texturesWithHeight), count(sums.tilesWithHeight),
         count(sums.texturesWithScale));
+    printf("newer ground: %llu chunks whose drawn textures are not all of one scale, %llu moving layers with a scale\n%s", count(sums.chunksOfSeveralScales), count(sums.movingLayersWithScale), sums.scalePlaces.c_str());
     printf("newer placements: %llu models and %llu buildings named by number, %llu buildings at a size other than 1, %u without a file\n", count(sums.doodadsByNumber), count(sums.buildingsByNumber),
         count(sums.buildingsScaled), notes.placementsWithoutFile);
     for (const auto& [place, sides] : sidesOfTiles) {

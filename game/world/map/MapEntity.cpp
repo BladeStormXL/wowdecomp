@@ -489,15 +489,35 @@ void CMapEntity::QueryLiquidSounds(TSGrowableArray<World::LiquidQueryResult>& re
         CMapObj* mapObj = mapObjDef->mapObj;
         STORM_ASSERT(mapObj);
         C3Vector position = this->position * mapObjDef->invMat;
-        const uint32_t before = results.Count();
-        mapObj->QueryLiquidSounds(mapObjDefGroup->groupNum, mapObjDefGroup->groupNum, 0, distance, position, results);
+        const float scale = CWorldMath::UniformScale(mapObjDef->mat);
 
-        // What was found is that far in the building: at another size it is that many times farther in the world.
-        if (const float scale = CWorldMath::UniformScale(mapObjDef->mat); scale != 1.0f) {
-            for (uint32_t i = before; i < results.Count(); i++) {
-                results[i].m_offset.x *= scale;
-                results[i].m_offset.y *= scale;
-                results[i].m_offset.z *= scale;
+        if (scale == 1.0f) {
+            mapObj->QueryLiquidSounds(mapObjDefGroup->groupNum, mapObjDefGroup->groupNum, 0, distance, position, results);
+            continue;
+        }
+
+        // The building keeps the nearest liquid of each type by comparing lengths in its own yards. At another size
+        // those are not the yards of what was found before: it is asked into a list of its own, what it found is put
+        // in yards of the world, and the nearest of each type is kept.
+        TSGrowableArray<World::LiquidQueryResult> own;
+        mapObj->QueryLiquidSounds(mapObjDefGroup->groupNum, mapObjDefGroup->groupNum, 0, distance, position, own);
+
+        for (uint32_t i = 0; i < own.Count(); i++) {
+            World::LiquidQueryResult found = own[i];
+            found.m_offset.x *= scale;
+            found.m_offset.y *= scale;
+            found.m_offset.z *= scale;
+
+            World::LiquidQueryResult* held = nullptr;
+
+            for (uint32_t j = 0; j < results.Count() && !held; j++) {
+                held = results[j].m_liquidType == found.m_liquidType ? &results[j] : nullptr;
+            }
+
+            if (!held) {
+                *results.New() = found;
+            } else if (found.m_offset.SquaredMag() < held->m_offset.SquaredMag()) {
+                *held = found;
             }
         }
     }
