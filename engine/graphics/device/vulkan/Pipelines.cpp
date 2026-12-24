@@ -3,6 +3,7 @@
 #include <chrono>
 #include <iterator>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <spirv/unified1/spirv.hpp11>
 #include "engine/graphics/device/CGxDevice.h"
@@ -500,6 +501,10 @@ VkPipeline Pipelines::Get(const PipelineDesc& desc) {
     if (found == this->m_pipelines.end()) {
         this->Add(desc, this->Make(desc));
         found = this->m_pipelines.find(this->Key(desc));
+
+        if (found == this->m_pipelines.end()) {
+            return VK_NULL_HANDLE;
+        }
     }
 
     this->m_last = desc;
@@ -513,6 +518,11 @@ bool Pipelines::Has(const PipelineDesc& desc) const {
 
 void Pipelines::Add(const PipelineDesc& desc, const Made& made) {
     this->m_createdMs += made.milliseconds;
+
+    if (LacksMemory(made.result)) {
+        Check(made.result, "vkCreateGraphicsPipelines");
+        return;
+    }
 
     // A refused one is remembered too.
     if (!this->m_pipelines.emplace(this->Key(desc), made.pipeline).second) {
@@ -681,6 +691,19 @@ GraphicsInfo::GraphicsInfo(const PipelineDesc& desc, const Features& features, V
 }
 
 /**
+ * Debug feature: whether the driver is to be without memory for pipelines of a kind. The environment variable WOW_VK_NO_MEMORY has
+ * their names, "whole" and "parts".
+ */
+static bool IsWithoutMemory([[maybe_unused]] const char* kind) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    const char* value = getenv("WOW_VK_NO_MEMORY");
+    return value && strstr(value, kind);
+#else
+    return false;
+#endif
+}
+
+/**
  * Makes the pipeline of a complete create info, and says how long it took.
  */
 static Pipelines::Made MakeTimed(VkDevice device, VkPipelineCache cache, const VkGraphicsPipelineCreateInfo& info) {
@@ -692,6 +715,10 @@ static Pipelines::Made MakeTimed(VkDevice device, VkPipelineCache cache, const V
 }
 
 Pipelines::Made Pipelines::Make(const PipelineDesc& desc) const {
+    if (IsWithoutMemory("whole")) {
+        return { .result = VK_ERROR_OUT_OF_DEVICE_MEMORY };
+    }
+
     const GraphicsInfo graphics(desc, this->m_context->m_features, this->m_bindless->Layout());
     return MakeTimed(this->m_context->m_device, this->m_cache, graphics.info);
 }
@@ -708,6 +735,10 @@ Pipelines::Made Pipelines::MakeCached(const PipelineDesc& desc) const {
 }
 
 Pipelines::Made Pipelines::MakePart(const PipelineDesc& desc, PipelinePart part) const {
+    if (IsWithoutMemory("parts")) {
+        return { .result = VK_ERROR_OUT_OF_DEVICE_MEMORY };
+    }
+
     const GraphicsInfo graphics(desc, this->m_context->m_features, this->m_bindless->Layout());
     VkGraphicsPipelineLibraryCreateInfoEXT library = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT, &graphics.rendering };
     VkGraphicsPipelineCreateInfo info = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &library };

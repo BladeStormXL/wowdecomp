@@ -50,7 +50,7 @@ static bool IsOfNewerBuildings(uint32_t formula) {
 }
 
 /**
- * Debug feature: whether an environment variable names a pipeline, which is then refused as by a card without memory. Names are
+ * Debug feature: whether an environment variable names a pipeline, which is then refused as by a driver that cannot make it. Names are
  * separated by commas. WOW_VK_REFUSE_PARTICLES has the numbers of blends (EGxBlend) and "joined", WOW_VK_REFUSE_BUILDINGS those of
  * the formulas of the newer buildings (GXVK_FORMULA_BUILDING_*).
  */
@@ -256,7 +256,7 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
     desc.destination = joined ? VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR : desc.blend ? DESTINATION_BLENDS[pipeline.blend] : VK_BLEND_FACTOR_ZERO;
 
     if (desc.vertex && desc.pixel && IsRefused(pipeline)) {
-        this->m_pipelines->Add(desc, { .result = VK_ERROR_OUT_OF_DEVICE_MEMORY });
+        this->m_pipelines->Add(desc, { .result = VK_ERROR_UNKNOWN });
     }
 
     if (!desc.vertex || !desc.pixel) {
@@ -384,9 +384,20 @@ VkPipeline WorldPipelines::Get(const WorldPipeline& pipeline, const TargetFormat
     if (entry.desc.vertex && entry.desc.pixel) {
         // Not under the lock: it can take long, and others may ask for theirs.
         lock.unlock();
-        const VkPipeline made = this->m_makers->Finish(entry.desc);
+        const std::optional<VkPipeline> made = this->m_makers->Finish(entry.desc);
         lock.lock();
-        entry.pipeline = made;
+
+        if (!made) {
+            // The driver has no memory for it: this draw goes without, and the threads are asked again.
+            if (entry.stage == Stage::Asked) {
+                entry.stage = Stage::Queued;
+                this->m_queued.push_back(&entry);
+            }
+
+            return VK_NULL_HANDLE;
+        }
+
+        entry.pipeline = *made;
         entry.stage = Stage::Ready;
     }
 

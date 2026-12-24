@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <string>
 #include <thread>
@@ -39,6 +40,8 @@ class GamePipelines {
 
     /// The guesses that wait: the oldest ones are forgotten.
     static constexpr size_t MOST_GUESSES = 256;
+    /// The frames until a pipeline the driver had no memory for is asked for again.
+    static constexpr uint32_t LACK_FRAMES = 60;
 
     /// What was made since the start.
     struct Counts {
@@ -74,7 +77,8 @@ class GamePipelines {
     void Destroy();
 
     /**
-     * The pipeline of a draw, on the main thread, good until the next Update; null when the driver refuses it.
+     * The pipeline of a draw, on the main thread, good until the next Update; null when the driver refuses it, or has no memory
+     * for it for now (LACK_FRAMES).
      *
      * Asking again for the last one is one comparison.
      */
@@ -92,8 +96,10 @@ class GamePipelines {
     void Forget(const PipelineDesc& desc);
     /**
      * The whole pipeline of a draw, on the main thread, waited for if it must; null when the driver refuses it.
+     *
+     * @return nothing while the driver has no memory for it
      */
-    VkPipeline Finish(const PipelineDesc& desc);
+    std::optional<VkPipeline> Finish(const PipelineDesc& desc);
     /**
      * Has the part of a program made, on the main thread: a draw may need it soon. Only once a draw had to link its pipeline.
      */
@@ -123,6 +129,15 @@ class GamePipelines {
         Made,
         /// A pipeline that Pipelines has.
         Taken,
+    };
+
+    /// Who last found the driver without memory for a pipeline that is back in Stage::None.
+    enum class Lack {
+        Nobody,
+        /// No thread is given it again, but a draw makes it itself.
+        Thread,
+        /// Nobody tries again.
+        Draw,
     };
 
     /// One of the threads.
@@ -159,6 +174,8 @@ class GamePipelines {
         /// The sessions that ended since a draw used it; none did when it was only made ahead.
         uint32_t unused = NEVER_USED;
         std::chrono::milliseconds delay = {};
+        /// Until Update lets all try again.
+        Lack lack = Lack::Nobody;
         bool drawn = false;
     };
 
@@ -181,12 +198,14 @@ class GamePipelines {
     Pipelines::Made MakeUnlocked(Lock& lock, T& made, Worker* worker, F make);
     void MakePart(Lock& lock, Part& part, Worker* worker = nullptr);
     void MakeWhole(Lock& lock, Entry& entry, Worker* worker = nullptr);
+    void MakeForDraw(Lock& lock, Entry& entry);
     void MakeGuess(Lock& lock, Worker& worker);
     template <typename T>
     void WaitFor(Lock& lock, const T& made);
     Entry& Know(const PipelineDesc& desc, uint32_t unused);
     void Queue(Entry& entry);
     void AskForBackBuffer(const TargetFormats& former);
+    bool TryLackingAgain();
     bool Guesses() const;
     bool IsForDraws() const;
     bool HasWork() const;
@@ -227,6 +246,9 @@ class GamePipelines {
     std::deque<Guess> m_guesses;
     /// Whole pipelines that Update has to take.
     std::vector<Entry*> m_done;
+    /// Those with a Lack, and the frames since the last ones were tried again.
+    std::vector<Entry*> m_lacking;
+    uint32_t m_lackFrames = 0;
     TargetFormats m_backBuffer;
     /// The file is still to be read: the first thread does it once there is a back buffer.
     bool m_restore = false;

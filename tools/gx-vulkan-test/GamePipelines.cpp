@@ -2,7 +2,9 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -432,7 +434,7 @@ static void CheckOthers(Test& test, const std::string& file) {
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
         const bool drawn = game.Get(fresh(MANY)) != VK_NULL_HANDLE;
         Expect(!ready && drawn && game.GetCounts().waited == 1, "without a free thread a first draw makes the whole of its pipeline");
-        const VkPipeline finished = game.Finish(fresh(0));
+        const VkPipeline finished = game.Finish(fresh(0)).value_or(VK_NULL_HANDLE);
         Expect(finished && game.Ask(fresh(0), false), "a draw that waits for one makes it, and then it is there");
 
         for (uint32_t i = 0; i < MANY; i++) {
@@ -447,7 +449,7 @@ static void CheckOthers(Test& test, const std::string& file) {
             std::this_thread::yield();
         }
 
-        Expect(game.Finish(last) && test.pipelines.m_created == made + 1 && Clock::now() - start < std::chrono::seconds(10), "one that is asked for is made once, by a thread");
+        Expect(game.Finish(last).value_or(VK_NULL_HANDLE) && test.pipelines.m_created == made + 1 && Clock::now() - start < std::chrono::seconds(10), "one that is asked for is made once, by a thread");
         game.Destroy();
     }
 
@@ -487,6 +489,74 @@ static void CheckOthers(Test& test, const std::string& file) {
     }
 }
 
+/// A driver that has no memory for a pipeline for a while.
+static void CheckLack([[maybe_unused]] Test& test) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    const TargetFormats targets = TargetsOf(test, 1);
+    const auto lack = [](const char* kinds) { _putenv_s("WOW_VK_NO_MEMORY", kinds); };
+    // One that nobody made before.
+    const auto fresh = [&](uint32_t number) {
+        PipelineDesc desc = Variant(test, number);
+        desc.writeMask = 0x3;
+        return desc;
+    };
+    GamePipelines game;
+    WorldPipelines world;
+    game.Create(test.pipelines, test.frames, nullptr, FindTriangle);
+    world.Create(test.pipelines, game);
+    game.Update(targets);
+    const GamePipelines::Counts& counts = game.GetCounts();
+    const bool links = test.pipelines.LinksParts();
+
+    lack("whole,parts");
+    const VkPipeline none = game.Get(fresh(0));
+    lack("parts");
+    const VkPipeline whole = game.Get(fresh(1));
+    const uint32_t linked = counts.linked;
+    lack("");
+    Expect(!none && whole && !linked && game.Get(fresh(2)) && counts.linked == links, "a part without memory for it is made whole, and linked once there is some");
+
+    lack("whole");
+    const VkPipeline first = links ? game.Get(fresh(3)) : VK_NULL_HANDLE;
+    game.Update(targets);
+    game.Ask(fresh(4), false);
+    const bool settled = Settle(game, targets);
+    Expect(settled && (!links || (first && game.Get(fresh(3)) == first)), "a linked pipeline is drawn while there is no memory for the whole one");
+    Expect(!game.Ask(fresh(4), false) && game.Idle(), "the threads are not asked for the same one in each frame");
+    lack("");
+    Expect(game.Get(fresh(4)), "but the first draw has it");
+
+    WorldPipeline pipeline;
+    pipeline.formula = GXVK_FORMULA_BUILDING_DIFFUSE;
+    pipeline.vertices = GxVBF_PNT;
+    pipeline.blend = GxBlend_Mod;
+    pipeline.shadow = true;
+    WorldPipeline tried = pipeline;
+    tried.blend = GxBlend_Mod2x;
+    world.Update(targets);
+    lack("whole");
+    const bool drawn = world.Get(pipeline, targets) || world.Get(pipeline, targets) || game.Finish(fresh(5));
+    bool ready = world.TryGet(tried, targets).has_value();
+    world.Update(targets);
+    ready = !Settle(game, targets) || world.TryGet(tried, targets).has_value() || ready;
+    lack("");
+    Expect(!drawn && !ready && !game.Get(fresh(0)), "without memory a draw is left out, and does not try each time");
+    bool all = false;
+
+    for (uint32_t i = 0; i < 2 * GamePipelines::LACK_FRAMES || (!all && i < 5000); i++) {
+        game.Update(targets);
+        world.Update(targets);
+        const std::optional<VkPipeline> found = world.TryGet(tried, targets);
+        all = found && *found;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    Expect(all && world.Get(pipeline, targets) && game.Get(fresh(0)) && game.Finish(fresh(5)).value_or(VK_NULL_HANDLE), "and later they all have theirs");
+    world.Destroy();
+    game.Destroy();
+#endif
+}
+
 /// A pipeline the driver's cache has is not linked.
 static void CheckCached(Test& test) {
     const PipelineDesc desc = Variant(test, 7);
@@ -509,6 +579,7 @@ void CheckGamePipelines(Test& test, const std::string& file) {
     CheckKnown(test, file);
     CheckMarker(test, file);
     CheckOthers(test, file);
+    CheckLack(test);
     CheckCached(test);
     test.context.m_features.cacheControl = cacheControl;
     CheckCached(test);

@@ -176,6 +176,8 @@ void GamePipelines::Destroy() {
     this->m_knownQueue.clear();
     this->m_replacements.clear();
     this->m_done.clear();
+    this->m_lacking.clear();
+    this->m_lackFrames = 0;
     this->m_linkedNow.clear();
     this->m_drawsWait = false;
     this->m_backBuffer = {};
@@ -254,9 +256,17 @@ void GamePipelines::MakePart(Lock& lock, Part& part, Worker* worker) {
     const Pipelines::Made made = this->MakeUnlocked(lock, part, worker, [&] { return this->m_pipelines->MakePart(part.desc, part.kind); });
     part.handle = Check(made.result, "vkCreateGraphicsPipelines (part)") ? made.pipeline : VK_NULL_HANDLE;
     part.stage = Stage::Made;
+
+    // Whoever needs it next makes it.
+    if (LacksMemory(made.result)) {
+        part.stage = Stage::None;
+        part.guessed = false;
+    }
+
     this->m_made.notify_all();
 }
 
+/// Without memory for it, the entry is back in Stage::None, with a Lack.
 void GamePipelines::MakeWhole(Lock& lock, Entry& entry, Worker* worker) {
     const bool marks = this->m_marks;
     const uint32_t slot = worker ? worker->number : MOST_THREADS;
@@ -281,7 +291,24 @@ void GamePipelines::MakeWhole(Lock& lock, Entry& entry, Worker* worker) {
     }
 
     entry.stage = Stage::Made;
+
+    if (LacksMemory(entry.made.result)) {
+        Check(entry.made.result, worker ? "vkCreateGraphicsPipelines (ahead)" : "vkCreateGraphicsPipelines (draw)");
+        entry.stage = Stage::None;
+        entry.lack = worker ? Lack::Thread : Lack::Draw;
+        this->m_lacking.push_back(&entry);
+    }
+
     this->m_made.notify_all();
+}
+
+/// Makes the whole pipeline of a draw, or waits for the thread that does. On the main thread.
+void GamePipelines::MakeForDraw(Lock& lock, Entry& entry) {
+    this->WaitFor(lock, entry);
+
+    if (entry.stage < Stage::Making && entry.lack != Lack::Draw && !this->m_pipelines->Has(entry.desc)) {
+        this->MakeWhole(lock, entry);
+    }
 }
 
 /**
@@ -405,12 +432,7 @@ VkPipeline GamePipelines::FirstDraw(const PipelineDesc& desc, uint64_t key) {
         }
     } else if (!pipeline) {
         this->m_counts.waited++;
-
-        if (entry.stage == Stage::None || entry.stage == Stage::Queued) {
-            this->MakeWhole(lock, entry);
-        }
-
-        this->WaitFor(lock, entry);
+        this->MakeForDraw(lock, entry);
         pipeline = this->Take(entry);
     }
 
@@ -474,7 +496,7 @@ bool GamePipelines::Ask(const PipelineDesc& desc, bool first, std::chrono::milli
     const std::lock_guard lock(this->m_mutex);
     Entry& entry = this->Find(desc, this->m_pipelines->Key(desc));
 
-    if (entry.stage == Stage::None && !this->m_pipelines->Has(desc)) {
+    if (entry.stage == Stage::None && entry.lack == Lack::Nobody && !this->m_pipelines->Has(desc)) {
         entry.delay = delay;
         this->Queue(entry);
     }
@@ -500,18 +522,15 @@ void GamePipelines::Forget(const PipelineDesc& desc) {
     }
 }
 
-VkPipeline GamePipelines::Finish(const PipelineDesc& desc) {
+std::optional<VkPipeline> GamePipelines::Finish(const PipelineDesc& desc) {
     Lock lock(this->m_mutex);
     Entry& entry = this->Find(desc, this->m_pipelines->Key(desc));
     entry.drawn = true;
     entry.unused = 0;
 
-    if (entry.stage < Stage::Making && !this->m_pipelines->Has(desc)) {
-        this->MakeWhole(lock, entry);
-    }
-
-    this->WaitFor(lock, entry);
-    return this->Take(entry);
+    this->MakeForDraw(lock, entry);
+    const VkPipeline pipeline = this->Take(entry);
+    return entry.stage == Stage::Taken ? std::optional(pipeline) : std::nullopt;
 }
 
 /// Asks for what there is for a former back buffer again, for this one. Under the lock.
@@ -549,6 +568,33 @@ void GamePipelines::AskForBackBuffer(const TargetFormats& former) {
     }
 }
 
+/**
+ * Has the draws and the threads ask again, now and then, for what the driver had no memory for. Under the lock.
+ *
+ * @return whether a draw was left without a pipeline
+ */
+bool GamePipelines::TryLackingAgain() {
+    if (this->m_lacking.empty() || ++this->m_lackFrames < LACK_FRAMES) {
+        return false;
+    }
+
+    bool leftOut = false;
+
+    for (Entry* entry : this->m_lacking) {
+        entry->lack = Lack::Nobody;
+        const auto found = this->m_ready.find(entry->key);
+
+        if (found != this->m_ready.end() && !found->second) {
+            this->m_ready.erase(found);
+            leftOut = true;
+        }
+    }
+
+    this->m_lacking.clear();
+    this->m_lackFrames = 0;
+    return leftOut;
+}
+
 bool GamePipelines::Update(const TargetFormats& backBuffer) {
     if (!this->m_pipelines) {
         return false;
@@ -573,7 +619,7 @@ bool GamePipelines::Update(const TargetFormats& backBuffer) {
         this->m_work.notify_all();
     }
 
-    bool changed = false;
+    bool changed = this->TryLackingAgain();
 
     for (Entry* entry : this->m_done) {
         const VkPipeline whole = this->Take(*entry);
@@ -858,7 +904,10 @@ void GamePipelines::Run(Worker& worker) {
 
             if (entry.stage == Stage::Queued && !this->m_stop) {
                 this->MakeWhole(lock, entry, &worker);
-                this->m_done.push_back(&entry);
+
+                if (entry.stage == Stage::Made) {
+                    this->m_done.push_back(&entry);
+                }
             }
         }
 

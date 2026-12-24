@@ -90,6 +90,11 @@ struct PipelineDesc {
     void SetTargets(const TargetFormats& targets);
 };
 
+/// Whether a driver that gave this result had no memory for it: the same call may be good later, unlike one it refuses.
+constexpr bool LacksMemory(VkResult result) {
+    return result == VK_ERROR_OUT_OF_HOST_MEMORY || result == VK_ERROR_OUT_OF_DEVICE_MEMORY;
+}
+
 /// What a pipeline can be linked from, each made alone (Features::pipelineParts).
 enum class PipelinePart {
     /// The vertex layout and the class of the topology.
@@ -124,7 +129,8 @@ class Pipelines {
     /**
      * The pipeline of a description. Asking again for the last one is one comparison.
      *
-     * @return null when the driver refuses it: written once to the graphics log, the draw is skipped
+     * @return null when the driver refuses it: written once to the graphics log, the draw is skipped. Without the memory for it
+     *         the next call tries again
      */
     VkPipeline Get(const PipelineDesc& desc);
 
@@ -166,7 +172,7 @@ class Pipelines {
     /// Program::hash, from the hash of its SPIR-V.
     static uint64_t HashProgram(uint64_t words, std::string_view entry, std::span<const uint32_t> constants);
     /**
-     * Keeps what Make made, for the next Get of its description.
+     * Keeps what Make made, for the next Get of its description; one the driver refused too, but not one it lacked the memory for.
      */
     void Add(const PipelineDesc& desc, const Made& made);
     /// Get has no pipeline to make for this description.
