@@ -837,9 +837,16 @@ std::unique_ptr<TerrainTile> ReadModernTerrainTile(const TerrainTileFiles& files
             chunk.firstDrawnLayer = nextDrawnLayer;
             chunk.drawnLayerCount = TerrainChunk::MAX_LAYERS;
 
+            const uint32_t firstDrawn = nextDrawnLayer;
+
             for (const uint8_t drawn : parts.drawn) {
                 layers[nextDrawnLayer++] = layers[chunk.firstLayer + drawn];
             }
+
+            // The first layer drawn is the base: it shows where the others leave room, what the layers that are not
+            // drawn had included. Weights of its own would be taken for those of a layer over a base.
+            layers[firstDrawn].flags &= ~static_cast<uint32_t>(TerrainLayer::F_HAS_WEIGHTS | TerrainLayer::F_WEIGHTS_PACKED);
+            layers[firstDrawn].weights = 0;
         }
 
         nextWeights += static_cast<uint32_t>(parts.weights.size());
