@@ -1,0 +1,4 @@
+## Interface: 30300
+## Title: ScriptedWorld Auras
+## Notes: An addon for the scene "auras" of ScriptedWorld: it writes down what the aura and cast functions answer inside each event.
+ScriptedWorldAuras.lua
