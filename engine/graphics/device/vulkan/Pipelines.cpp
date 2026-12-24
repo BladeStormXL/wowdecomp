@@ -43,6 +43,9 @@ static_assert(offsetof(PipelineKey, attributes) == 24);
 /// Set in PipelineKey::samples when every sample is at the centre of its pixel. The greatest count is 64.
 static constexpr uint8_t KEY_WHOLE_PIXELS = 0x80;
 
+/// Set in PipelineKey::topologyClass for PipelineDesc::records.
+static constexpr uint8_t KEY_RECORDS = 0x80;
+
 /// The pipeline fixes only the class of the topology; the topology within it is dynamic.
 static uint8_t TopologyClass(VkPrimitiveTopology topology) {
     switch (topology) {
@@ -61,7 +64,7 @@ static bool WholePixels(const PipelineDesc& desc, const Features& features) {
 }
 
 static bool Same(const PipelineDesc& a, const PipelineDesc& b) {
-    return a.vertex == b.vertex && a.pixel == b.pixel && a.attributeCount == b.attributeCount && a.topology == b.topology && a.polygonMode == b.polygonMode
+    return a.vertex == b.vertex && a.pixel == b.pixel && a.records == b.records && a.attributeCount == b.attributeCount && a.topology == b.topology && a.polygonMode == b.polygonMode
         && a.samples == b.samples && a.wholePixels == b.wholePixels && a.colorFormat == b.colorFormat && a.depthFormat == b.depthFormat && a.blend == b.blend && a.source == b.source
         && a.destination == b.destination && a.writeMask == b.writeMask && memcmp(a.attributes, b.attributes, a.attributeCount * sizeof(VertexAttribute)) == 0;
 }
@@ -361,7 +364,7 @@ uint64_t Pipelines::Key(const PipelineDesc& desc) const {
     key.pixel = desc.pixel ? desc.pixel->id : 0;
     key.colorFormat = desc.colorFormat;
     key.depthFormat = desc.depthFormat;
-    key.topologyClass = TopologyClass(desc.topology);
+    key.topologyClass = static_cast<uint8_t>(TopologyClass(desc.topology) | (desc.records ? KEY_RECORDS : 0));
     key.polygonMode = this->m_context->m_features.fillModeNonSolid ? desc.polygonMode : VK_POLYGON_MODE_FILL;
     key.samples = static_cast<uint8_t>(desc.samples | (WholePixels(desc, this->m_context->m_features) ? KEY_WHOLE_PIXELS : 0));
 
@@ -556,7 +559,7 @@ Pipelines::Made Pipelines::Make(const PipelineDesc& desc) const {
     info.pDepthStencilState = &depth;
     info.pColorBlendState = &blend;
     info.pDynamicState = &dynamic;
-    info.layout = this->m_bindless->Layout();
+    info.layout = desc.records ? this->m_bindless->RecordsLayout() : this->m_bindless->Layout();
 
     Made made;
     const auto start = std::chrono::steady_clock::now();
@@ -572,26 +575,35 @@ VkPipeline Pipelines::GetCompute(const Program* program) {
         return found->second;
     }
 
+    this->AddCompute(program, this->MakeCompute(program));
+    return this->m_computePipelines.at(program->hash);
+}
+
+Pipelines::Made Pipelines::MakeCompute(const Program* program) const {
     VkSpecializationInfo specialization;
     std::vector<VkSpecializationMapEntry> entries;
     VkComputePipelineCreateInfo info = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
     Stage(info.stage, specialization, entries, VK_SHADER_STAGE_COMPUTE_BIT, *program);
     info.layout = this->m_bindless->Layout();
 
+    Made made;
     const auto start = std::chrono::steady_clock::now();
-    VkPipeline pipeline = VK_NULL_HANDLE;
-    const VkResult result = vkCreateComputePipelines(this->m_context->m_device, this->m_cache, 1, &info, nullptr, &pipeline);
-    this->m_createdMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    made.result = vkCreateComputePipelines(this->m_context->m_device, this->m_cache, 1, &info, nullptr, &made.pipeline);
+    made.milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    return made;
+}
 
-    if (Check(result, "vkCreateComputePipelines")) {
+void Pipelines::AddCompute(const Program* program, const Made& made) {
+    this->m_createdMs += made.milliseconds;
+
+    // A refused one is remembered too.
+    if (!this->m_computePipelines.emplace(program->hash, made.pipeline).second) {
+        vkDestroyPipeline(this->m_context->m_device, made.pipeline, nullptr);
+    } else if (Check(made.result, "vkCreateComputePipelines")) {
         this->m_created++;
     } else {
         CGxDevice::Log("Vulkan: no compute pipeline for program %016llx", static_cast<unsigned long long>(program->hash));
-        pipeline = VK_NULL_HANDLE;
     }
-
-    this->m_computePipelines.emplace(program->hash, pipeline);
-    return pipeline;
 }
 
 } // namespace GxVk

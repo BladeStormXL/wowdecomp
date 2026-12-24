@@ -1,0 +1,61 @@
+#pragma once
+
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <thread>
+#include "engine/graphics/device/vulkan/Pipelines.h"
+
+namespace GxVk {
+
+/**
+ * The pipelines of the ground, made by a thread of their own: some of the newer programs take the driver tens of milliseconds. The
+ * thread starts with the first one. Get is where all of them are asked for.
+ */
+class GroundPipelines {
+    public:
+    ~GroundPipelines();
+
+    void Create(Pipelines& pipelines);
+    /// Ends the thread, after the pipeline it is at.
+    void Destroy();
+
+    /**
+     * On the main thread. It never waits.
+     *
+     * @return null while the pipeline is not ready: it is asked for; and always when the driver refused it
+     */
+    VkPipeline Get(const PipelineDesc& desc);
+    VkPipeline GetCompute(const Program* program);
+
+    /// Pipelines asked for that are not there yet.
+    uint32_t Waiting() const;
+
+    private:
+    struct Entry {
+        /// Without programs for a compute pipeline.
+        PipelineDesc desc;
+        const Program* compute = nullptr;
+        /// Of the main thread alone.
+        bool ready = false;
+        VkPipeline pipeline = VK_NULL_HANDLE;
+        /// With m_mutex held, until it is made.
+        bool made = false;
+        Pipelines::Made result;
+    };
+
+    VkPipeline Take(Entry& entry);
+    void Ask(Entry& entry);
+    void Run();
+
+    Pipelines* m_pipelines = nullptr;
+    /// It only grows, at its end: an entry stays where it is.
+    std::deque<Entry> m_entries;
+    mutable std::mutex m_mutex;
+    std::condition_variable m_work;
+    std::deque<Entry*> m_queue;
+    bool m_stop = false;
+    std::thread m_thread;
+};
+
+} // namespace GxVk

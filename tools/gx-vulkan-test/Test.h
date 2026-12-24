@@ -50,6 +50,8 @@ void CheckModelMaterials();
 void CheckWorldTables(Test& test);
 /// Particles.cpp: the styles of the particles, their room in a frame, and quads drawn from them.
 void CheckParticles(Test& test);
+/// Ground.cpp: the ground of the newer maps. It leaves other targets.
+void CheckGround(Test& test);
 /// Blends.cpp: two blends in one pipeline.
 void CheckBlends(Test& test);
 /// Leaves a material, a style and a texture in the tables, whose device goes away.

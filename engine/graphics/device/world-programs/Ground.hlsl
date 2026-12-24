@@ -1,0 +1,174 @@
+// Our programs of the ground of the newer maps: up to eight layers, with the light, the fog and the shadows of the other programs
+// of the world. What they read is in GroundRecords.h.
+#include "engine/graphics/device/world-programs/Formulas.h"
+#include "engine/graphics/device/world-programs/GroundRecords.h"
+
+[[vk::push_constant]] GroundPush g_push;
+
+[[vk::constant_id(GXVK_GROUND_CONSTANT_LAYERS)]] const uint kMostLayers = 8;
+[[vk::constant_id(GXVK_GROUND_CONSTANT_MIX)]] const uint kMix = GXVK_GROUND_MIX_HEIGHTS;
+
+/// For Shadow.hlsli: the ground is never between inside and outside.
+bool IsBuilding() {
+    return false;
+}
+
+#include "engine/graphics/device/world-programs/Tables.hlsli"
+#include "engine/graphics/device/world-programs/Light.hlsli"
+#include "engine/graphics/device/world-programs/Shadow.hlsli"
+
+[[vk::binding(GXVK_PIXEL_RECORDS_BINDING, GXVK_RECORDS_SET)]] StructuredBuffer<GroundRecordGpu> g_pixelRecords;
+[[vk::binding(GXVK_VERTEX_RECORDS_BINDING, GXVK_RECORDS_SET)]] StructuredBuffer<GroundRecordGpu> g_vertexRecords;
+
+struct GroundInput {
+    [[vk::location(GXVK_GROUND_POSITION)]] float3 position : POSITION;
+    [[vk::location(GXVK_GROUND_NORMAL)]] float3 normal : NORMAL;
+    /// From 0 to 1, and doubled in the end: a middle grey changes nothing.
+    [[vk::location(GXVK_GROUND_COLOR)]] float4 color : COLOR0;
+    [[vk::builtin("DrawIndex")]] uint draw : DRAW;
+};
+
+struct GroundVaryings {
+    // 18: Invariant. The passes over one surface have to give the same depth.
+    [[vk::ext_decorate(18)]] precise float4 position : SV_Position;
+    [[vk::location(0)]] nointerpolation uint record : RECORD;
+    /// The light times the color, at the centroid as in the other programs of the world; what is left of a color in the fog in w.
+    [[vk::location(1)]] centroid float4 lightFog : COLOR0;
+    /// Relative to the origin of the ground.
+    [[vk::location(2)]] float2 place : PLACE;
+    [[vk::location(3)]] nointerpolation uint fogColor : FOGCOLOR;
+    /// The color without the light, for the layers it does not darken.
+    [[vk::location(4)]] centroid float3 color : COLOR1;
+    ShadowPlace shadow;
+};
+
+GroundVaryings GroundVs(GroundInput input) {
+    GroundVaryings output;
+    output.record = g_push.firstRecord + input.draw;
+    const GroundViewGpu ground = g_vertexRecords[output.record].view.Get();
+    const ViewGpu view = GetView();
+    const LightGpu light = GetLight(ground.light);
+    const float3 position = input.position + ground.shift;
+    const float3 normal = SafeNormalize(input.normal);
+    const float distance = dot(view.toView[2], float4(position, 1.0));
+    output.position = mul(float4(position, 1.0), view.viewProjection);
+    output.position.y = -output.position.y;
+    output.place = input.position.xy;
+    output.color = input.color.rgb;
+    // Without a light the pictures are shown as they are.
+    const float3 received = light.rule == GXVK_LIGHT_NONE ? float3(1.0, 1.0, 1.0) : LightReceived(light, position, normal);
+    output.lightFog = float4(received * input.color.rgb, FogFactor(light, distance));
+    output.fogColor = PackColor(float4(light.fogColor, 1.0));
+    output.shadow = FindShadow(light.shadow, position, normal, distance);
+    return output;
+}
+
+float4 SampleGround(uint slot, uint filter, float2 coordinates) {
+    return g_images[NonUniformResourceIndex(slot)].Sample(g_samplers[NonUniformResourceIndex(filter)], coordinates);
+}
+
+/// The part of each layer in the color, by weights that say how much each hides of the ones below.
+void MixOver(inout float weights[GXVK_GROUND_LAYERS], uint layers) {
+    float left = 1.0;
+
+    for (int i = int(layers) - 1; i > 0; i--) {
+        weights[i] *= left;
+        left -= weights[i];
+    }
+
+    weights[0] = left;
+}
+
+/// The higher a layer is where it has weight, the more it hides the others.
+void MixHeights(inout float weights[GXVK_GROUND_LAYERS], float heights[GXVK_GROUND_LAYERS], uint layers) {
+    float highest = 0.0;
+    float sum = 0.0;
+    uint i;
+
+    for (i = 0; i < layers; i++) {
+        weights[i] *= heights[i];
+        highest = max(highest, weights[i]);
+    }
+
+    for (i = 0; i < layers; i++) {
+        weights[i] *= 1.0 - saturate(highest - weights[i]);
+        sum += weights[i];
+    }
+
+    for (i = 0; i < layers; i++) {
+        weights[i] /= max(sum, 1e-6);
+    }
+}
+
+float4 GroundPs(GroundVaryings input) : SV_Target {
+    const GroundLayersGpu block = g_pixelRecords[input.record].layers.Get();
+    const GroundPlacementGpu placement = g_pixelRecords[input.record].placement.Get();
+    const uint pictures = g_pixelRecords[input.record].images[0];
+    const uint repeats = g_pixelRecords[input.record].samplers[0];
+    const uint clamps = g_pixelRecords[input.record].samplers[1];
+    const uint layers = min(block.layers, kMostLayers);
+
+    // From the north west corner: along the columns, then along the rows.
+    const float2 across = (placement.corner.yx - input.place.yx) / GXVK_GROUND_CHUNK_SIDE;
+    const float4 first = SampleGround(pictures + GXVK_GROUND_WEIGHTS_SLOT, clamps, across);
+    float4 second = float4(0.0, 0.0, 0.0, 0.0);
+
+    if (kMostLayers > GXVK_GROUND_LAYERS_PER_SET) {
+        second = SampleGround(pictures + GXVK_GROUND_SECOND_SET_SLOT, clamps, across);
+    }
+
+    float weights[GXVK_GROUND_LAYERS] = { 0.0, first.r, first.g, first.b, second.r, second.g, second.b, second.a };
+    float3 colors[GXVK_GROUND_LAYERS];
+    float heights[GXVK_GROUND_LAYERS];
+    float sum = 0.0;
+    uint i;
+
+    for (i = 1; i < layers; i++) {
+        sum += weights[i];
+    }
+
+    weights[0] = 1.0 - saturate(sum);
+
+    for (i = 0; i < layers; i++) {
+        const uint set = i / GXVK_GROUND_LAYERS_PER_SET;
+        const uint place = i % GXVK_GROUND_LAYERS_PER_SET;
+        const uint slot = pictures + set * GXVK_GROUND_SECOND_SET_SLOT + place;
+        const float2 shift = i % 2 ? placement.shifts[i / 2].zw : placement.shifts[i / 2].xy;
+        const float2 coordinates = across * block.repeats[set][place] + shift;
+        colors[i] = SampleGround(slot + GXVK_GROUND_COLORS_SLOT, repeats, coordinates).rgb;
+        heights[i] = 1.0;
+
+        if (kMix == GXVK_GROUND_MIX_HEIGHTS) {
+            heights[i] = SampleGround(slot + GXVK_GROUND_HEIGHTS_SLOT, repeats, coordinates).a * block.heightScale[set][place] + block.heightOffset[set][place];
+        }
+    }
+
+    if (kMix == GXVK_GROUND_MIX_OVER) {
+        MixOver(weights, layers);
+    } else if (kMix == GXVK_GROUND_MIX_HEIGHTS) {
+        MixHeights(weights, heights, layers);
+    }
+
+    float3 lit = float3(0.0, 0.0, 0.0);
+    float3 bright = float3(0.0, 0.0, 0.0);
+
+    for (i = 0; i < layers; i++) {
+        const float3 part = colors[i] * weights[i];
+
+        if ((block.overbright >> i) & 1) {
+            bright += part;
+        } else {
+            lit += part;
+        }
+    }
+
+    // As the ground of the older maps: where a shadow is baked and drawn too, it does not darken twice.
+    float leaves = block.bakedShadow ? lerp(1.0 - SHADOW_STRENGTH, 1.0, first.a) : 1.0;
+
+    [branch] if (input.shadow.ruleInside.x != 0) {
+        leaves = min(leaves, ShadowLeaves(input.shadow, 1.0));
+    }
+
+    const float3 color = (lit * input.lightFog.rgb * leaves + bright * input.color) * 2.0;
+    return float4(lerp(UnpackColor(input.fogColor).rgb, color, input.lightFog.w), 1.0);
+}

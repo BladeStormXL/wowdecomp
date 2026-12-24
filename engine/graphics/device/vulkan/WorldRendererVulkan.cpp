@@ -235,11 +235,15 @@ void WorldRendererVulkan::FinishStandIns() {
     }
 }
 
-VkPipeline WorldRendererVulkan::Prepare(const WorldPipeline& pipeline, std::optional<uint32_t> standIn, WorldPush& push) {
+uint32_t WorldRendererVulkan::GroundSampler(bool repeats) const {
+    return repeats ? this->m_device.ISampler(this->m_filter, true, true, this->m_anisotropy, false) : this->m_device.ISampler(GxTex_Linear, false, false, 1, false);
+}
+
+bool WorldRendererVulkan::CanRecord() {
     CGxDeviceVulkan& device = this->m_device;
 
-    if (!device.m_context || device.m_intF5C || !device.m_drawState || !push.view) {
-        return VK_NULL_HANDLE;
+    if (!device.m_context || device.m_intF5C || !device.m_drawState) {
+        return false;
     }
 
     if (this->m_texturesChanged) {
@@ -253,6 +257,14 @@ VkPipeline WorldRendererVulkan::Prepare(const WorldPipeline& pipeline, std::opti
     // The client's states are only sent with its own draws.
     if (device.m_appRenderStates[GxRs_ScissorTest].mDirty) {
         device.m_drawState->dirty |= CGxDeviceVulkan::DrawState::DIRTY_SCISSOR;
+    }
+
+    return true;
+}
+
+VkPipeline WorldRendererVulkan::Prepare(const WorldPipeline& pipeline, std::optional<uint32_t> standIn, WorldPush& push) {
+    if (!push.view || !this->CanRecord()) {
+        return VK_NULL_HANDLE;
     }
 
     const TargetFormats targets = this->CurrentFormats();
@@ -277,7 +289,7 @@ VkPipeline WorldRendererVulkan::Prepare(const WorldPipeline& pipeline, std::opti
     return handle;
 }
 
-bool WorldRendererVulkan::Begin(VkCommandBuffer commands, VkPipeline handle, const WorldPipeline& pipeline, const WorldPush& push, float blendFactor) {
+bool WorldRendererVulkan::BeginStates(VkCommandBuffer commands, const WorldPipeline& pipeline) {
     CGxDeviceVulkan& device = this->m_device;
     device.IPassBegin();
 
@@ -287,7 +299,6 @@ bool WorldRendererVulkan::Begin(VkCommandBuffer commands, VkPipeline handle, con
 
     CGxDeviceVulkan::DrawState& state = *device.m_drawState;
     CGxDeviceVulkan::DrawState::Bound& bound = state.bound;
-    bound.SetPipeline(commands, handle);
 
     // A new command buffer is told every state once.
     if (!bound.dynamic) {
@@ -300,6 +311,18 @@ bool WorldRendererVulkan::Begin(VkCommandBuffer commands, VkPipeline handle, con
     bound.SetDepth(commands, pipeline.depthTest, pipeline.depthWrite, pipeline.depthFunc);
     bound.SetDepthBias(commands, 0.0f, device.m_vk.m_features.exactDepthBias);
     state.dirty |= CGxDeviceVulkan::DrawState::DIRTY_CULL | CGxDeviceVulkan::DrawState::DIRTY_DEPTH | CGxDeviceVulkan::DrawState::DIRTY_BIAS;
+    return true;
+}
+
+bool WorldRendererVulkan::Begin(VkCommandBuffer commands, VkPipeline handle, const WorldPipeline& pipeline, const WorldPush& push, float blendFactor) {
+    if (!this->BeginStates(commands, pipeline)) {
+        return false;
+    }
+
+    CGxDeviceVulkan& device = this->m_device;
+    CGxDeviceVulkan::DrawState& state = *device.m_drawState;
+    CGxDeviceVulkan::DrawState::Bound& bound = state.bound;
+    bound.SetPipeline(commands, handle);
 
     if (pipeline.blend == GxBlend_ConstantAlpha) {
         bound.SetBlendFactor(commands, blendFactor);

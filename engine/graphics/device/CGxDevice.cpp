@@ -111,6 +111,10 @@ WorldRenderer* CGxDevice::World() {
     return nullptr;
 }
 
+GroundRenderer* CGxDevice::Ground() {
+    return nullptr;
+}
+
 void CGxDevice::WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy) {
 }
 
