@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <psapi.h>
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <iterator>
 #include <span>
@@ -20,12 +21,15 @@
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/models/M2Scene.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
+#include "engine/graphics/textures/Texture.h"
 #include "engine/storm/storm.h"
 #include "engine/math/C44Matrix.h"
 #include "engine/math/geometry/CRect.h"
 #include "game/entities/appearance/TextureCache.h"
 #include "game/data/db/DBClient.h"
+#include "game/data/records/FootprintTexturesRec.h"
 #include "game/data/records/MapRec.h"
+#include "game/data/records/TerrainTypeRec.h"
 #include "game/world/camera/Camera.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/ui/framework/WorldFrame.h"
@@ -43,6 +47,7 @@
 #include "game/world/buildings/MapObjDef.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
+#include "game/world/shadows/ProjectTex.h"
 #include "game/world/shadows/ShadowMaps.h"
 #include "game/world/time/FrameTime.h"
 #include "game/world/weather/MapWeather.h"
@@ -67,6 +72,11 @@ static CMapBaseObj* s_building;
 /// What WorldStandInBuilding made.
 static std::vector<CMapBaseObjLink*> s_buildingLinks;
 static float s_farClip;
+static bool s_decals;
+/// Where the decals are placed from: the camera that opened the map.
+static C3Vector s_decalsFrom;
+static float s_decalsYaw;
+static HTEXTURE s_circleTexture;
 
 void WorldInitialize() {
     CameraRegisterCVars();
@@ -80,6 +90,12 @@ void WorldInitialize() {
 
 void WorldShutdown() {
     WorldClose();
+
+    if (s_circleTexture) {
+        HandleClose(std::bit_cast<HOBJECT>(s_circleTexture));
+        s_circleTexture = nullptr;
+    }
+
     delete s_frame;
     s_frame = nullptr;
     delete s_top;
@@ -165,6 +181,8 @@ bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, 
     s_farClip = World::farClip;
     s_timeOfDay = timeOfDay;
     s_look = look;
+    s_decalsFrom = position;
+    s_decalsYaw = yaw;
     CGWorldFrame::SetScreenEffect(look.screenEffect);
 
     if (look.weather) {
@@ -614,6 +632,106 @@ static void UpdateWorld(CGCamera* camera, const CRect& window, float elapsedSec)
     CWorld::Update(&position, &target, &position);
 }
 
+void WorldSetDecals(bool on) {
+    s_decals = on;
+}
+
+/** A place on the ground from the camera of the decals; false where there is none. */
+static bool DecalPlace(float forward, float left, C3Vector& place) {
+    place = s_decalsFrom + C3Vector(cosf(s_decalsYaw) * forward - sinf(s_decalsYaw) * left, sinf(s_decalsYaw) * forward + cosf(s_decalsYaw) * left, 0.0f);
+    constexpr float RANGE = 60.0f;
+    float height;
+
+    if (!CMap::QueryHeight(place, RANGE, &height)) {
+        return false;
+    }
+
+    place.z = height;
+    return true;
+}
+
+/** Footprints that are all made again in each frame, so that none fades. */
+static void DrawFootprints() {
+    // As many as the client keeps for the player.
+    constexpr uint32_t ROWS = 4;
+    constexpr uint32_t PRINTS = 16;
+    const FootprintTexturesRec* const texture = g_footprintTexturesDB.GetRecordByIndex(0);
+    const TerrainTypeRec* type = nullptr;
+
+    for (int32_t i = 0; i < g_terrainTypeDB.GetNumRecords() && !type; i++) {
+        const TerrainTypeRec* const record = g_terrainTypeDB.GetRecordByIndex(i);
+        type = record->m_flags & TERRAIN_TYPE_FLAG_FOOTPRINTS ? record : nullptr;
+    }
+
+    if (!texture || !type) {
+        return;
+    }
+
+    for (uint32_t i = 0; i < ROWS * PRINTS; i++) {
+        const float row = static_cast<float>(i / PRINTS);
+        const float print = static_cast<float>(i % PRINTS);
+        const float size[2] = { 0.6f, 0.9f };
+        C3Vector place;
+
+        if (DecalPlace(4.0f + print * 1.2f, row * 4.0f - 6.0f, place)) {
+            CMap::NewFootprint(texture->m_ID, size, &place, s_decalsYaw, i % 2, type->GetID(), 1);
+        }
+    }
+
+    CMap::RenderFootprints();
+}
+
+/** The circle under a selected unit (CGObject_C::SetCircleRenderStates and CGUnit_C), of several sizes. */
+static void DrawCircles() {
+    if (!s_circleTexture) {
+        CStatus status;
+        s_circleTexture = TextureCreate("Textures\\UnitSelectTexture.blp", CGxTexFlags(), &status, 1);
+    }
+
+    CGxTex* const texture = TextureGetGxTex(s_circleTexture, 1, nullptr);
+
+    if (!texture) {
+        return;
+    }
+
+    g_theGxDevicePtr->RsPush();
+    GxRsSet(GxRs_BlendingMode, GxBlend_Add);
+    GxRsSet(GxRs_AlphaRef, static_cast<int32_t>(CGxDevice::s_alphaRef[GxBlend_Add]));
+    GxRsSet(GxRs_Culling, 0);
+    GxRsSet(GxRs_Lighting, 0);
+    GxRsSet(GxRs_DepthWrite, 0);
+    g_theGxDevicePtr->RsSet(GxRs_Texture0, texture);
+    g_theGxDevicePtr->RsSet(GxRs_Texture1, ProjectTex2dGetAddFadeTex());
+    GxRsSet(GxRs_ColorOp0, GxTexOp_Mod);
+    GxRsSet(GxRs_AlphaOp0, GxTexOp_Mod);
+    GxRsSet(GxRs_ColorOp1, GxTexOp_Mod);
+    GxRsSet(GxRs_AlphaOp1, GxTexOp_Mod);
+
+    for (const float forward : { 7.0f, 14.0f, 28.0f, 56.0f }) {
+        for (const float side : { -0.5f, 0.0f, 0.5f }) {
+            const float radius = forward * 0.1f;
+            C3Vector place;
+
+            if (!DecalPlace(forward, side * forward, place)) {
+                continue;
+            }
+
+            const C3Vector reach(radius, radius, std::max(radius, 2.0f));
+            CAaBox box;
+            box.b = place - reach;
+            box.t = place + reach;
+            CImVector color;
+            color.b = 0x00;
+            color.g = 0xFF;
+            color.r = 0xFF;
+            color.a = 0xFF;
+            ProjectTex::Render2d(box, color, nullptr, 0.5f, WORLD_QUERY_RENDER_MASK, PROJECT_TEX_DOODADS, 0.4f);
+        }
+    }
+
+    g_theGxDevicePtr->RsPop();
+}
+
 /** CGWorldFrame::OnWorldRender without the objects, in the same order. */
 static void RenderWorld(CGCamera* camera, float elapsedSec) {
     g_theGxDevicePtr->RsPush();
@@ -634,6 +752,11 @@ static void RenderWorld(CGCamera* camera, float elapsedSec) {
     CShaderEffect::UpdateProjMatrix();
 
     CWorld::Render(camera->m_position, elapsedSec);
+
+    if (s_decals) {
+        DrawFootprints();
+        DrawCircles();
+    }
 
     CM2Scene* scene = World::s_m2Scene;
     scene->SetFloat18(-CWorld::s_unk_CD7758);

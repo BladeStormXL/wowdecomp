@@ -89,7 +89,7 @@ class OwnPrograms final : public GroundPrograms {
     }
 
     std::array<float, 4> CornerRow(const C3Vector& origin, const GroundChunkValues& chunk) const override {
-        return { chunk.cornerX - origin.x, chunk.cornerY - origin.y, 0.0f, 0.0f };
+        return { chunk.cornerX - origin.x, chunk.cornerY - origin.y, chunk.middleZ - origin.z, 0.0f };
     }
 
     void FillPixelRecord(const GroundFrame& frame, const GroundChunkValues& chunk, const GroundAddresses& blocks, std::span<uint8_t> to) const override {

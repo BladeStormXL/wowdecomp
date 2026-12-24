@@ -37,6 +37,8 @@ class CWorldParam {
     static CVar* cvar_extShadowQuality;
     static CVar* cvar_projectedTextures;
     static CVar* cvar_gxTextureCacheSize;
+    /// GroundDraw reads it when a map is loaded.
+    static CVar* cvar_modernGround;
 
     static bool BspCacheCallback(CVar* var, const char* oldValue, const char* value, void* arg);
     static bool CloudLODCallback(CVar* var, const char* oldValue, const char* value, void* arg);
