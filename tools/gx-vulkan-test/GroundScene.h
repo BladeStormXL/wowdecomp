@@ -303,7 +303,7 @@ class Scene {
             this->Prepare(camera, visible);
             this->EndFrame();
 
-            if (!this->m_ground.InUse().pipelinesWaiting && !this->m_ground.LeftOut().unwritten) {
+            if (!this->m_ground.InUse().pipelinesWaiting && !this->m_ground.LeftOut().noPipeline && !this->m_ground.LeftOut().unwritten) {
                 return true;
             }
 

@@ -817,7 +817,7 @@ void CheckRefusals(Test& test) {
     std::string refused;
     uint32_t refusals = 0;
     test.context.m_refuses = [&refused, &refusals](const char* name) {
-        const bool refuses = name && refused == name;
+        const bool refuses = refused == name;
         refusals += refuses;
         return refuses;
     };

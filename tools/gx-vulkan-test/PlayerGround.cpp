@@ -773,8 +773,11 @@ void CheckTwoClients(const Made& made) {
     Save(folder / "files" / "pixel", MakeFile(Stage::Pixel, made.pixels));
     char self[MAX_PATH] = {};
     GetModuleFileNameA(nullptr, self, sizeof(self));
+    std::vector<std::vector<uint32_t>> right;
     uint32_t failed = 0;
+    uint32_t wrong = 0;
     uint32_t left = 0;
+    uint32_t missing = 0;
 
     for (uint32_t round = 0; round < ROUNDS; round++) {
         const fs::path cache = folder / "cache";
@@ -816,17 +819,39 @@ void CheckTwoClients(const Made& made) {
             }
         }
 
-        // What is there now is whole, and nothing of a half written one stays.
+        // Two that write the same file may both give up: the next start makes it, and never takes a wrong one.
         Files files;
         made.Give(files);
-        const auto programs = MakePrograms(files, cache.string());
-        std::vector<std::vector<uint32_t>> words;
-        failed += !FindAll(*programs, words) || programs->GetCounts().fromCache != 7;
+
+        for (uint32_t start = 0; start < 2; start++) {
+            const auto programs = MakePrograms(files, cache.string());
+            std::vector<std::vector<uint32_t>> words;
+            wrong += !FindAll(*programs, words) || (!right.empty() && words != right);
+            right = words;
+            missing += start == 0 ? programs->GetCounts().translated : 0;
+            wrong += start == 1 && programs->GetCounts().fromCache != 7;
+        }
+
         left += CacheFiles(cache).size() != 7;
     }
 
-    Expect(!failed && !left, "clients that start at the same time each have their programs, and leave a whole cache");
+    printf("  %u clients: %u failed, %u starts after them wrong, %u caches with something else in them, %u programs to make again\n", ROUNDS * CLIENTS, failed, wrong, left, missing);
+    Expect(!failed && !wrong && !left, "clients that start at the same time each have their programs, and leave a cache that is right");
     fs::remove_all(folder);
+}
+
+/// A card without something the programs need.
+bool CheckPoorCard(Test& test, Files& files) {
+    const auto programs = MakePrograms(files);
+    const uint32_t lines = s_logLines;
+    const std::vector<GroundKind> kinds = AllKinds();
+    const Camera camera = Camera::Above(300, 300);
+    Scene scene(test);
+    scene.m_ground.SetPrograms(MakePlayerGroundPrograms(programs));
+    const std::vector<uint32_t> all = MakeEachKind(scene);
+    const Change change = WaitForChange(scene, camera, all, kinds);
+    return change.done && !change.lost && AllDrawnBy(scene, kinds, Ground::DrawnBy::Own) && scene.Show(camera, all) == all.size() && scene.Shows(MIDDLE, MIDDLE, COLORS[0])
+        && programs->GetCounts().refused == 0 && s_logLines == lines;
 }
 
 /// The device goes, the ground is cleared and the client ends while a program is on its way.
@@ -1121,11 +1146,23 @@ void CheckPlayerGround(Test& test, const char* folder) {
     CheckNeeds(made);
     CheckCache(made);
     CheckTwoClients(made);
+    Files files;
+    made.Give(files);
+    Files players;
+
+    for (Stage stage : { Stage::Vertex, Stage::Pixel }) {
+        players.Set(stage, folder ? ModernProgramsTest::ReadFile(fs::path(folder) / TranslatedPrograms::FileName("terrain", stage)) : Bytes());
+    }
+
+    if (!HasNeeds(test.context.m_features, TranslateHere(made.pixels[0]))) {
+        Expect(CheckPoorCard(test, files) && (!folder || CheckPoorCard(test, players)), "on a card without what the programs of the files need ours draw, and nothing is said");
+        printf("skipped: the ground drawn by programs from files, on this card\n");
+        return;
+    }
+
     CheckChange(test, made);
     CheckRefused(test, made);
     CheckLeaving(test, made);
-    Files files;
-    made.Give(files);
 
     {
         Twice twice(test, MakePlayerGroundPrograms(MakePrograms(files)));
@@ -1139,12 +1176,6 @@ void CheckPlayerGround(Test& test, const char* folder) {
     if (!folder) {
         printf("skipped: no folder of a player's files on the command line\n");
         return;
-    }
-
-    Files players;
-
-    for (Stage stage : { Stage::Vertex, Stage::Pixel }) {
-        players.Set(stage, ModernProgramsTest::ReadFile(fs::path(folder) / TranslatedPrograms::FileName("terrain", stage)));
     }
 
     CheckFolder(test, players);
