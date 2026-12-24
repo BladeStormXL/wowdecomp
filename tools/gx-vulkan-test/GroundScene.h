@@ -189,6 +189,7 @@ class Scene {
         this->m_clamps = test.bindless.Sampler(sampler);
         sampler.wrapU = sampler.wrapV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
         this->m_repeats = test.bindless.Sampler(sampler);
+        this->m_tables.SetSampler(GXVK_SAMPLER_NUMBERS, this->m_clamps);
         test.MakeTargets(SIDE, SIDE);
     }
 
@@ -196,6 +197,7 @@ class Scene {
         this->m_ground.Destroy();
         this->m_test.frames.Finish();
         this->m_tables.Destroy();
+        this->m_test.bindless.RemoveImage(this->m_shadowSlot);
 
         for (Picture& picture : this->m_pictures) {
             this->m_test.context.DestroyImage(picture.image);
@@ -261,8 +263,10 @@ class Scene {
 
     std::span<const uint32_t> Prepare(const Camera& camera, std::span<const uint32_t> visible) {
         GroundTables tables;
+        LightGpu light = this->m_light;
+        light.shadow = this->m_hasShadow ? this->m_tables.AddShadow(this->ShadowOf(camera)) : 0;
         tables.view = this->m_tables.Resolve(this->m_tables.AddView(camera.View()));
-        tables.light = this->m_hasLight ? this->m_tables.Resolve(this->m_tables.AddLight(this->m_light, this->m_locals)) : 0;
+        tables.light = this->m_hasLight ? this->m_tables.Resolve(this->m_tables.AddLight(light, this->m_locals)) : 0;
         tables.tables = this->m_tables.Root();
         tables.layerSampler = this->m_repeats;
         tables.clampSampler = this->m_clamps;
@@ -278,7 +282,46 @@ class Scene {
         view.time = this->m_time;
         view.width = this->m_width ? this->m_width : this->m_test.color.width;
         view.height = this->m_test.color.height;
-        return this->m_ground.Prepare(view, tables, { this->m_format ? this->m_format : this->m_test.desc.colorFormat, this->m_test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT }, visible);
+        view.hasShadow = light.shadow != 0;
+        view.lamps = this->m_hasLight ? static_cast<uint32_t>(this->m_locals.size()) : 0;
+        view.lampsOfChunk = this->m_lampsOfChunk;
+        view.lightingScale = this->m_lightingScale;
+        const TargetFormats targets = { this->m_format ? this->m_format : this->m_test.desc.colorFormat, this->m_test.desc.depthFormat, this->m_test.depth.samples };
+        const std::span<const uint32_t> left = this->m_ground.Prepare(view, tables, targets, visible);
+
+        if (this->m_ground.NeedsLighting()) {
+            const VkViewport whole = { 0.0f, 0.0f, static_cast<float>(this->m_test.color.width), static_cast<float>(this->m_test.color.height), 0.0f, 1.0f };
+            this->m_ground.DrawLighting(this->m_test.frames.Commands(), whole);
+        }
+
+        return left;
+    }
+
+    /**
+     * Shadow maps for the chunk at a row and a column, all four the same one.
+     *
+     * @param texels  one over the chunk, from the north and the west: 0 in the shadow, 255 in the light
+     */
+    void SetShadow(uint32_t row, uint32_t column, uint32_t side, const std::vector<uint8_t>& texels) {
+        std::vector<uint8_t> reds;
+
+        for (uint8_t texel : texels) {
+            reds.insert(reds.end(), { texel, 0, 0, 255 });
+        }
+
+        Picture* const picture = this->AddPicture();
+        this->Fill(*picture, side, reds);
+        this->m_shadowCorner = { MapLine(row), MapLine(column), 0.0f };
+
+        if (!this->m_shadowSlot) {
+            this->m_shadowTexture = this->m_tables.CreateTexture();
+            this->m_shadowSlot = this->m_test.bindless.AddImage(picture->image.view);
+        } else {
+            this->m_test.bindless.ReplaceImage(this->m_shadowSlot, picture->image.view);
+        }
+
+        this->m_tables.SetTexture(this->m_shadowTexture, this->m_shadowSlot);
+        this->m_hasShadow = true;
     }
 
     /// Draws what was prepared, on blue.
@@ -366,17 +409,53 @@ class Scene {
     VkFormat m_format = VK_FORMAT_UNDEFINED;
     /// Relative to the origin of the camera. They need a light.
     std::vector<LocalLightGpu> m_locals;
+    uint32_t m_lampsOfChunk = 3;
+    float m_lightingScale = 1.0f;
+    /// SetShadow turns it on.
+    bool m_hasShadow = false;
     /// What programs of others read. The light of the place says nothing until a check sets it, nor do the fogs.
     GroundLight m_placeLight;
     std::vector<GroundFog> m_fogs = { { .weight = 0.75f }, { .weight = 0.25f } };
 
     private:
+    ShadowGpu ShadowOf(const Camera& camera) const {
+        ShadowGpu shadow = {};
+        shadow.rule = GXVK_SHADOW_DYNAMIC_BANDS;
+        shadow.mapDirection[2] = 1.0f;
+        // The filter takes one texel.
+        shadow.texelSize = 0.0f;
+
+        for (uint32_t i = 0; i < 4; i++) {
+            // West to east, then north to south, both from -1 to 1. Half way between what is in the shadow and what is not.
+            shadow.toMap[i][1] = shadow.toMap[i][4] = -2.0f / CHUNK;
+            shadow.toMap[i][3] = -1.0f - 2.0f / CHUNK * (camera.origin.y - this->m_shadowCorner.y);
+            shadow.toMap[i][7] = -1.0f - 2.0f / CHUNK * (camera.origin.x - this->m_shadowCorner.x);
+            shadow.toMap[i][11] = 0.5f;
+            shadow.maps[i] = this->m_shadowTexture | GXVK_SAMPLER_NUMBERS << GXVK_TEXTURE_SAMPLER_SHIFT;
+        }
+
+        return shadow;
+    }
+
     std::deque<Picture> m_pictures;
+    C3Vector m_shadowCorner = { 0.0f, 0.0f, 0.0f };
+    uint32_t m_shadowTexture = 0;
+    uint32_t m_shadowSlot = 0;
     LightGpu m_light = {};
     bool m_hasLight = false;
     uint32_t m_repeats = 0;
     uint32_t m_clamps = 0;
 };
+
+/// Copies the target to a buffer, for a picture that is not the last of its submission.
+inline void CopyTarget(Test& test, const Buffer& to) {
+    const VkCommandBuffer commands = test.frames.Commands();
+    Transition(commands, test.color, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+    VkBufferImageCopy region = {};
+    region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+    region.imageExtent = { SIDE, SIDE, 1 };
+    vkCmdCopyImageToBuffer(commands, test.color.handle, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to.handle, 1, &region);
+}
 
 constexpr uint32_t MIDDLE = SIDE / 2 + 3;
 

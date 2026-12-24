@@ -21,12 +21,14 @@ struct Test {
     GxVk::Swapchain swapchain;
     GxVk::Image color;
     GxVk::Image depth;
+    /// With several samples, what the draws go to: `color` gets their mean at the end of a pass.
+    GxVk::Image samples;
     GxVk::Buffer readback;
     GxVk::PipelineDesc desc;
 
     bool Create(HWND window, const char* cacheFile);
     void Destroy();
-    void MakeTargets(uint32_t width, uint32_t height);
+    void MakeTargets(uint32_t width, uint32_t height, VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT);
     /// Opens a pass on the targets, cleared to blue, and sets every dynamic state.
     VkCommandBuffer BeginPass();
     void Draw(VkPrimitiveTopology topology, uint32_t draws);
@@ -56,6 +58,8 @@ void CheckWorldTables(Test& test);
 void CheckParticles(Test& test);
 /// Ground.cpp: the ground of the newer maps. It leaves other targets.
 void CheckGround(Test& test);
+/// GroundLighting.cpp: the shadows and the lamps of the same ground, in pictures of the screen. It leaves other targets.
+void CheckGroundLighting(Test& test);
 /// PlayerGround.cpp: the same ground drawn by the programs of a player's files. @param folder  of these, null for none
 void CheckPlayerGround(Test& test, const char* folder);
 /// Translates the files "vertex" and "pixel" of a folder with a cache, for several of these at once. @return what the process ends with

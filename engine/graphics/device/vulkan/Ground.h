@@ -10,6 +10,7 @@
 #include <vector>
 #include <ankerl/unordered_dense.h>
 #include "engine/graphics/device/GroundRenderer.h"
+#include "engine/graphics/device/vulkan/GroundLighting.h"
 #include "engine/graphics/device/vulkan/GroundMemory.h"
 #include "engine/graphics/device/vulkan/GroundPipelines.h"
 #include "engine/graphics/device/vulkan/GroundPrograms.h"
@@ -87,7 +88,8 @@ class Ground {
      */
     void SetPrograms(std::shared_ptr<GroundPrograms> programs);
     /**
-     * Gives the image behind one of the pictures the screen shares, such as after a new size of the screen. It waits for the card.
+     * Gives the image behind one of the pictures the screen shares, such as after a new size of the screen. It waits for the card. The
+     * shadow mask and the first light are given here, by GroundLighting, once a view has something to say in them.
      *
      * @param view  null for none
      */
@@ -111,6 +113,15 @@ class Ground {
      * @param targets  those Draw will draw to
      */
     std::span<const uint32_t> Prepare(const GroundView& view, const GroundTables& tables, const TargetFormats& targets, std::span<const uint32_t> visible);
+    /// The programs that draw what the last Prepare kept read pictures of the screen that are not drawn yet: DrawLighting comes before Draw.
+    bool NeedsLighting() const { return this->m_lighting.HasWork() && this->HasViewInSubmission(); }
+    /**
+     * Draws these pictures, outside of a pass. All dynamic states, the pipeline, the first vertex buffer, the index buffer and the push
+     * constants are others afterwards.
+     *
+     * @param viewport  the one Draw will have
+     */
+    void DrawLighting(VkCommandBuffer commands, const VkViewport& viewport);
     /**
      * Records the draws of the last Prepare. The caller has set the dynamic states but the strides; the pipeline, the first vertex
      * buffer, the index buffer and the push constants are others afterwards.
@@ -151,6 +162,7 @@ class Ground {
     };
 
     Use InUse() const;
+    const GroundLighting& Lighting() const { return this->m_lighting; }
     const C3Vector& Origin() const { return this->m_origin; }
     /// For the tests: the vertices of a chunk that has a place, in m_vertices.
     const Buffer& Vertices() const { return this->m_vertices.Memory(); }
@@ -310,6 +322,10 @@ class Ground {
     VkPipeline FindPipeline(const GroundKind& kind, const TargetFormats& targets, bool first);
     /// @return false without memory for them
     bool MakeCommands(const std::array<VkPipeline, GroundKind::COUNT>& pipelines);
+    /// The shadows and the lamps of the view, for the programs of others. @param first  of the submission
+    void PrepareLighting(bool first);
+    /// Has the slots show the images of m_lighting.
+    void ShowLighting();
     /// What the last Prepare kept is not drawn any more.
     void ForgetView();
     /// All that chunks need, once none has a place: what is recorded still reads it.
@@ -337,6 +353,10 @@ class Ground {
     std::chrono::steady_clock::duration m_writing = {};
     GroundPipelines m_pipelines;
     const Program* m_mover = nullptr;
+    GroundLighting m_lighting;
+    /// Those of m_lighting that were given to SetScreenPicture.
+    std::array<VkImageView, GroundLighting::PICTURES> m_lightingViews = {};
+    std::vector<GroundLightingChunk> m_lightingChunks;
 
     /// By the number of the world.
     std::vector<Chunk> m_chunks;

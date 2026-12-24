@@ -9,20 +9,10 @@
 [[vk::constant_id(GXVK_GROUND_CONSTANT_LAYERS)]] const uint kMostLayers = 8;
 [[vk::constant_id(GXVK_GROUND_CONSTANT_MIX)]] const uint kMix = GXVK_GROUND_MIX_HEIGHTS;
 
-/// For Shadow.hlsli: the ground is never between inside and outside.
-bool IsBuilding() {
-    return false;
-}
-
-#include "engine/graphics/device/world-programs/Tables.hlsli"
-#include "engine/graphics/device/world-programs/Light.hlsli"
-#include "engine/graphics/device/world-programs/Shadow.hlsli"
+#include "engine/graphics/device/world-programs/GroundLight.hlsli"
 
 [[vk::binding(GXVK_PIXEL_RECORDS_BINDING, GXVK_RECORDS_SET)]] StructuredBuffer<GroundRecordGpu> g_pixelRecords;
 [[vk::binding(GXVK_VERTEX_RECORDS_BINDING, GXVK_RECORDS_SET)]] StructuredBuffer<GroundRecordGpu> g_vertexRecords;
-
-/// The most local lights a chunk receives.
-static const uint GROUND_LIGHTS = 3;
 
 struct GroundInput {
     [[vk::location(GXVK_GROUND_POSITION)]] float3 position : POSITION;
@@ -39,52 +29,13 @@ struct GroundVaryings {
     /// At the centroid as in the other programs of the world; what is left of a color in the fog in w.
     [[vk::location(1)]] centroid float4 colorFog : COLOR0;
     /// Relative to the origin of the ground.
-    [[vk::location(2)]] float2 place : PLACE;
+    [[vk::location(2)]] float3 place : PLACE;
     /// As the file has it: the newer client does not make it one long either.
     [[vk::location(3)]] centroid float3 normal : NORMAL;
-    /// The light of the lamps.
-    [[vk::location(4)]] centroid float3 lamps : COLOR1;
+    /// Of NearestLamps.
+    [[vk::location(4)]] nointerpolation uint2 lamps : LAMPS;
     ShadowPlace shadow;
 };
-
-/// The local lights on one point. Of those of the view a chunk receives the nearest to its middle, as the ground of the older maps:
-/// with all of them a place with many lamps would be brighter.
-/// @param middle  of the box around the chunk: one place for all of its vertices, or those of one triangle would have different lights
-float3 LampsReceived(LightGpu light, float3 middle, float3 position, float3 normal) {
-    uint nearest[GROUND_LIGHTS] = { 0, 0, 0 };
-    float distances[GROUND_LIGHTS] = { 0.0, 0.0, 0.0 };
-    const uint count = min(light.localCount, GROUND_LIGHTS);
-    uint i;
-
-    for (i = 0; i < light.localCount; i++) {
-        const float3 away = GetLocalLight(light.firstLocal + i).position - middle;
-        uint number = i;
-        float distance = dot(away, away);
-
-        for (uint j = 0; j < count; j++) {
-            if (j >= i || distance < distances[j]) {
-                const uint otherNumber = nearest[j];
-                const float otherDistance = distances[j];
-                nearest[j] = number;
-                distances[j] = distance;
-                number = otherNumber;
-                distance = otherDistance;
-
-                if (j >= i) {
-                    break;
-                }
-            }
-        }
-    }
-
-    float3 sum = float3(0.0, 0.0, 0.0);
-
-    for (i = 0; i < count; i++) {
-        sum += LocalLightReceived(GetLocalLight(light.firstLocal + nearest[i]), position, normal);
-    }
-
-    return sum;
-}
 
 /// The sun and the ambient light on one point. What faces the sun has more of the ambient light too.
 /// @param sunShare  what the shadows leave of the sun
@@ -104,15 +55,12 @@ GroundVaryings GroundVs(GroundInput input) {
     const float distance = dot(view.toView[2], float4(position, 1.0));
     output.position = mul(float4(position, 1.0), view.viewProjection);
     output.position.y = -output.position.y;
-    output.place = input.position.xy;
+    output.place = input.position;
     output.normal = input.normal;
     output.colorFog = float4(input.color.rgb, FogFactor(light, distance));
     const float3 middle = g_vertexRecords[output.record].placement.Get().corner.xyz - float3(GXVK_GROUND_CHUNK_SIDE * 0.5, GXVK_GROUND_CHUNK_SIDE * 0.5, 0.0) + ground.shift;
-    output.lamps = LampsReceived(light, middle, position, normal);
-    output.shadow = FindShadow(light.shadow, position, normal, distance);
-    // The ground of the older maps has its shadows on slopes along the light too, and at every height.
-    output.shadow.band0Height.w = 0.0;
-    output.shadow.band1Facing.w = 1.2;
+    output.lamps = NearestLamps(light, g_push.lampsOfChunk, middle);
+    output.shadow = FindGroundShadow(light.shadow, position, normal, distance);
     return output;
 }
 
@@ -243,9 +191,18 @@ float4 GroundPs(GroundVaryings input) : SV_Target {
         sunShare = min(sunShare, ShadowShare(input.shadow, 1.0));
     }
 
-    const LightGpu light = GetLight(g_pixelRecords[input.record].view.Get().light);
+    const GroundViewGpu ground = g_pixelRecords[input.record].view.Get();
+    const LightGpu light = GetLight(ground.light);
+    const float3 tint = input.colorFog.rgb * 2.0;
     // Without a light the pictures are shown as they are.
-    const float3 received = light.rule == GXVK_LIGHT_NONE ? float3(1.0, 1.0, 1.0) : SunReceived(light, input.normal, sunShare) + input.lamps;
-    const float3 color = (lit * received + bright) * input.colorFog.rgb * 2.0;
+    const float3 received = light.rule == GXVK_LIGHT_NONE ? float3(1.0, 1.0, 1.0) : SunReceived(light, input.normal, sunShare);
+    float3 color = (lit * received + bright) * tint;
+
+    // As the newer client: the lamps are added in linear light, the sun and the ambient light are not.
+    [branch] if (input.lamps.x != GROUND_NO_LAMPS) {
+        const float3 lamps = pow(lit * tint, GROUND_GAMMA) * LampsReceived(light, input.lamps, input.place + ground.shift, SafeNormalize(input.normal));
+        color = pow(pow(color, GROUND_GAMMA) + lamps, 1.0 / GROUND_GAMMA);
+    }
+
     return float4(lerp(light.fogColor, color, input.colorFog.w), 1.0);
 }

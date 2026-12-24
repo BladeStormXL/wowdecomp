@@ -657,15 +657,6 @@ void CheckPrograms(Test& test) {
     scene.m_ground.SetScreenPicture(GroundScreenPicture::ShadowMask, VK_NULL_HANDLE);
 }
 
-/// Copies the target to a buffer, for a picture that is not the last of its submission.
-void Copy(Test& test, const Buffer& to) {
-    const VkCommandBuffer commands = test.frames.Commands();
-    Transition(commands, test.color, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
-    VkBufferImageCopy region = {};
-    region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-    region.imageExtent = { SIDE, SIDE, 1 };
-    vkCmdCopyImageToBuffer(commands, test.color.handle, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to.handle, 1, &region);
-}
 
 void CheckTwoViews(Test& test) {
     Scene scene(test);
@@ -694,7 +685,7 @@ void CheckTwoViews(Test& test) {
     Buffer back = test.context.CreateBuffer(SIDE * SIDE * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Readback, "First view");
     scene.Prepare(first, some);
     scene.Draw();
-    Copy(test, back);
+    CopyTarget(test, back);
     // It shows chunks the first one did not.
     scene.Prepare(second, all);
     scene.Draw();

@@ -13,6 +13,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     Layouts.cpp
     ModelMaterials.cpp
     Particles.cpp
+    GroundLighting.cpp
     PlayerGround.cpp
     WorldPipelines.cpp
     WorldTables.cpp
@@ -21,6 +22,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/Frames.cpp
     ${GX_VULKAN}/GamePipelines.cpp
     ${GX_VULKAN}/Ground.cpp
+    ${GX_VULKAN}/GroundLighting.cpp
     ${GX_VULKAN}/GroundMemory.cpp
     ${GX_VULKAN}/GroundPipelines.cpp
     ${GX_VULKAN}/GroundPrograms.cpp
@@ -75,6 +77,7 @@ target_compile_features(GxVulkanTest PRIVATE cxx_std_20)
 wowdecomp_add_hlsl(GxVulkanTest Blends.hlsl ENTRY LayerVs PROFILE vs_6_6)
 wowdecomp_add_hlsl(GxVulkanTest Blends.hlsl ENTRY LayerPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(GxVulkanTest Blends.hlsl ENTRY LayerJoinedPs PROFILE ps_6_6)
+wowdecomp_add_hlsl(GxVulkanTest ReadScreen.hlsl ENTRY ReadScreenPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ReadTables.hlsl ENTRY ReadTables PROFILE cs_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/World.hlsl ENTRY WorldVs PROFILE vs_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/World.hlsl ENTRY WorldPs PROFILE ps_6_6)
@@ -87,6 +90,10 @@ wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/Particle.hlsl ENTRY ParticleJoinedPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/Ground.hlsl ENTRY GroundVs PROFILE vs_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/Ground.hlsl ENTRY GroundPs PROFILE ps_6_6)
+wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/GroundLighting.hlsl ENTRY GroundShadowVs PROFILE vs_6_6)
+wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/GroundLighting.hlsl ENTRY GroundShadowPs PROFILE ps_6_6)
+wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/GroundLighting.hlsl ENTRY GroundLampsVs PROFILE vs_6_6)
+wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/GroundLighting.hlsl ENTRY GroundLampsPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/GroundMove.hlsl ENTRY GroundMove PROFILE cs_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/shader-translator/Fixed.hlsl ENTRY FixedVs PROFILE vs_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/shader-translator/Fixed.hlsl ENTRY FixedPs PROFILE ps_6_6)

@@ -1337,6 +1337,23 @@ void CheckFolder(Test& test, Files& files) {
 
         twice.m_kinds = { { false, GroundMix::Heights } };
         twice.Check("hills in the sun", Slanted(701, 1001), hills, 1.5);
+        // Only theirs read the shadows and the lamps from pictures of the screen.
+        scene.SetShadow(701, 1001, 4, { 0, 255, 0, 255, 255, 0, 255, 0, 0, 255, 0, 255, 255, 0, 255, 0 });
+        twice.Check("hills with shadows", Slanted(701, 1001), hills, 1.5);
+
+        for (uint32_t i = 0; i < 4; i++) {
+            LocalLightGpu lamp = {};
+            lamp.position[0] = -8.0f - 6.0f * static_cast<float>(i);
+            lamp.position[1] = -4.0f - 9.0f * static_cast<float>(i);
+            lamp.position[2] = 4.0f;
+            lamp.color[i % 3] = 2.0f;
+            lamp.color[1] = 1.0f;
+            lamp.attenuation[1] = 0.7f;
+            lamp.attenuation[2] = 0.03f;
+            scene.m_locals.push_back(lamp);
+        }
+
+        twice.Check("hills with shadows and lamps", Slanted(701, 1001), hills, 1.5);
         twice.Expected("light and shadow");
         Expect(darker, "the baked shadow is where it is with ours");
     }

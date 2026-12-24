@@ -98,6 +98,14 @@ struct GroundView {
     /// From WorldRenderer::AddView and AddLight, for this frame. Our own programs read these two.
     uint32_t view = 0;
     uint32_t light = 0;
+    /// Of `light`: it has a shadow, and how many local lights. Programs of others get both from pictures of the screen, which are drawn for a
+    /// view that has one of the two.
+    bool hasShadow = false;
+    uint32_t lamps = 0;
+    /// The most local lights a chunk receives, those nearest to its middle: up to 8.
+    uint32_t lampsOfChunk = 3;
+    /// The side of these pictures, to that of the target. With less than 1 a shadow is coarser, and comes a little over an edge.
+    float lightingScale = 1.0f;
     /// What the records of the view and of the light are relative to, in the world.
     C3Vector origin = { 0.0f, 0.0f, 0.0f };
     /// The same picture as `view`, and that of the last frame. In the first one of a scene both are the same.
@@ -127,8 +135,8 @@ class GroundRenderer {
     /// Once, before the first chunk.
     virtual void SetTextures(FindTexture find) = 0;
     /**
-     * Has our own programs draw the ground even where the player has those of the newer client, to compare the two. From the next
-     * submission on; the chunks are given back for some frames meanwhile.
+     * For tests and measures: has our own programs draw the ground even where the player has those of the newer client. The client
+     * never asks for it. From the next submission on; the chunks are given back for some frames meanwhile.
      */
     virtual void UseOwnPrograms(bool own) = 0;
     /**
