@@ -127,6 +127,11 @@ class GroundRenderer {
     /// Once, before the first chunk.
     virtual void SetTextures(FindTexture find) = 0;
     /**
+     * Has our own programs draw the ground even where the player has those of the newer client, to compare the two. From the next
+     * submission on; the chunks are given back for some frames meanwhile.
+     */
+    virtual void UseOwnPrograms(bool own) = 0;
+    /**
      * Memory for the squares of the next chunk: its weights, then its baked shadow. It may be written in any order, and holds until
      * ChunkMade returns. A chunk without squares need not ask for any.
      *

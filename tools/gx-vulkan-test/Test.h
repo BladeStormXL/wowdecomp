@@ -56,6 +56,12 @@ void CheckWorldTables(Test& test);
 void CheckParticles(Test& test);
 /// Ground.cpp: the ground of the newer maps. It leaves other targets.
 void CheckGround(Test& test);
+/// PlayerGround.cpp: the same ground drawn by the programs of a player's files. @param folder  of these, null for none
+void CheckPlayerGround(Test& test, const char* folder);
+/// Translates the files "vertex" and "pixel" of a folder with a cache, for several of these at once. @return what the process ends with
+int TranslateOnly(const char* files, const char* cache);
+/// Begins the same with a translator that ends the process.
+int TranslateAndDie(const char* files, const char* cache);
 /// Blends.cpp: two blends in one pipeline.
 void CheckBlends(Test& test);
 /// GamePipelines.cpp: the pipelines of the game, linked, replaced, and known from a file.

@@ -38,17 +38,18 @@ void Copy(const Block& block, std::span<uint8_t> to) {
 class OwnPrograms final : public GroundPrograms {
     public:
     Sizes BlockSizes() const override {
-        return { sizeof(GroundViewGpu), sizeof(GroundLayersGpu), sizeof(GroundPlacementGpu), offsetof(GroundPlacementGpu, corner) };
+        return { sizeof(GroundViewGpu), sizeof(GroundLayersGpu), sizeof(GroundPlacementGpu), offsetof(GroundPlacementGpu, corner), false };
     }
 
-    Pair Find(Pipelines& pipelines, const GroundKind& kind) const override {
+    Found Find(Pipelines& pipelines, const GroundKind& kind) override {
         static_assert(static_cast<uint32_t>(GroundMix::Over) == GXVK_GROUND_MIX_OVER && static_cast<uint32_t>(GroundMix::Weights) == GXVK_GROUND_MIX_WEIGHTS
             && static_cast<uint32_t>(GroundMix::Heights) == GXVK_GROUND_MIX_HEIGHTS);
         uint32_t constants[GXVK_GROUND_CONSTANTS] = {};
         constants[GXVK_GROUND_CONSTANT_LAYERS] = kind.manyLayers ? GXVK_GROUND_LAYERS : GXVK_GROUND_LAYERS_PER_SET;
         constants[GXVK_GROUND_CONSTANT_MIX] = static_cast<uint32_t>(kind.mix);
-        return { pipelines.GetProgram(Shaders::GroundVs, sizeof(Shaders::GroundVs), "GroundVs", nullptr, 0),
-            pipelines.GetProgram(Shaders::GroundPs, sizeof(Shaders::GroundPs), "GroundPs", constants, GXVK_GROUND_CONSTANTS) };
+        const Program* const vertex = pipelines.GetProgram(Shaders::GroundVs, sizeof(Shaders::GroundVs), "GroundVs", nullptr, 0);
+        const Program* const pixel = pipelines.GetProgram(Shaders::GroundPs, sizeof(Shaders::GroundPs), "GroundPs", constants, GXVK_GROUND_CONSTANTS);
+        return { vertex && pixel ? Found::State::Ready : Found::State::Never, vertex, pixel };
     }
 
     void FillView(const GroundFrame& frame, std::span<uint8_t> to) const override {
@@ -88,7 +89,7 @@ class OwnPrograms final : public GroundPrograms {
     }
 
     std::array<float, 4> CornerRow(const C3Vector& origin, const GroundChunkValues& chunk) const override {
-        return { chunk.cornerX - origin.x, chunk.cornerY - origin.y, 0.0f, 0.0f };
+        return { chunk.cornerX - origin.x, chunk.cornerY - origin.y, chunk.middleZ - origin.z, 0.0f };
     }
 
     void FillPixelRecord(const GroundFrame& frame, const GroundChunkValues& chunk, const GroundAddresses& blocks, std::span<uint8_t> to) const override {

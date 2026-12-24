@@ -26,7 +26,7 @@
 
 // The pictures of a chunk have slots that follow each other: a square with the weights of layers 1 to 3 in the red, green and blue and
 // the baked shadow in the alpha, the colors of layers 0 to 3, then their heights. Layers 4 to 7 have the same three groups further on,
-// the red of their square being the weights of layer 4.
+// the red, green and blue of their square being the weights of layers 5 to 7 and its alpha those of layer 4.
 #define GXVK_GROUND_WEIGHTS_SLOT 0
 #define GXVK_GROUND_COLORS_SLOT 1
 #define GXVK_GROUND_HEIGHTS_SLOT 5
@@ -108,7 +108,8 @@ struct GroundLayersGpu {
 
 /// Where a chunk is and how far its layers have moved.
 struct GroundPlacementGpu {
-    /// The north west corner in xy, relative to the origin of the ground: the one row that changes with it.
+    /// The north west corner in xy and the height of the middle in z, relative to the origin of the ground: the one row that changes
+    /// with it.
     float4 corner;
     /// In repeats, two a layer: along the columns, then along the rows.
     float4 shifts[4];

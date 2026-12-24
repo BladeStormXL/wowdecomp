@@ -134,8 +134,14 @@ struct LightCover {
     /// The skybox of the set; null for none.
     const LightSkyboxRow* skybox = nullptr;
     /// How much of the place the sphere of the light covers by itself: 1 inside it, down to 0 at its outer edge; 1 for
-    /// the light of the whole map. It is not a share of the blend: see LightState::covers.
+    /// the light of the whole map. What the light weighs in the colours of the state is `share`.
     float weight = 0.0f;
+    /// What is left of the light in the colours of the state, from 0 to 1, once the lights blended after it are over
+    /// it: for a sphere its weight times (1 - weight) of each light blended after it, for the light of the whole map
+    /// LightState::baseWeight. 0 for a light that is wholly hidden, and for every cover under a liquid that has a light
+    /// of its own. With a set that takes the place of the light (LightState::overrideLight) it is what the light would
+    /// weigh without that set, as all of the cover is. See LightState::covers for what the shares add up to.
+    float share = 0.0f;
     /// False when the set is a row of the 3.3.5 file: its light is in the bands of the 3.3.5 tables, not here. `data` is
     /// then all 0, `given` is 0, and there are no rows. A set of the newer file without a LightData row is never a cover.
     bool hasData = false;
@@ -249,6 +255,15 @@ struct LightState {
     /// sphere over the result so far, by the weight of the sphere. So the weights do not add up to 1, several can be
     /// 1, and what is left of the base light is `baseWeight`. The covers are what the blend was made of, for a reader
     /// that mixes them its own way.
+    ///
+    /// The order here is not the order of the blend, which takes the sphere with the farthest middle first, and of two
+    /// whose middles nearly touch the one with the larger inner part: what a light weighs cannot be worked out from
+    /// the weights. `share` gives it, taken from the blend itself. The shares of all covers add up to 1 when the light
+    /// of the whole map is one of them, else to 1 - `baseWeight`, but for the rounding. They add up to less when a
+    /// light that is not a cover is in the blend, and what is missing is the part of such lights: the zone lights,
+    /// the lights a script puts over another, and the spheres past the eleventh, for which there is no room. Under a
+    /// liquid that has a light of its own they are all 0. A storm takes nothing from them: a light then has its share
+    /// for its set of clear weather and its set of the storm together, mixed by the strength of the storm.
     ///
     /// Not in the covers, though in the colours: the set of a storm (a cover is the set of clear weather, above or
     /// under water), the zone lights a map gives with its ground, the lights a script puts over another for a time,

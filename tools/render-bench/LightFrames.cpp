@@ -323,6 +323,7 @@ struct Faults {
     uint32_t rows = 0;      ///< an id and its row do not agree
     uint32_t blend = 0;     ///< the colours are not those the blend gives when it is asked step by step
     uint32_t covers = 0;    ///< a cover is not what the rows say
+    uint32_t shares = 0;    ///< a cover does not tell what is left of its light in the blend
     uint32_t base = 0;      ///< the base light or its weight is not what the spheres leave
     uint32_t liquid = 0;    ///< a liquid with a light of its own is not told as one
     uint32_t fog = 0;       ///< the fog is not of the shape its mode has, or not what the rows give
@@ -330,12 +331,14 @@ struct Faults {
     uint32_t override = 0;  ///< a set that takes the place of the light is not told, or its colours are not the frame's
 
     uint32_t All() const {
-        return this->numbers + this->direction + this->rows + this->blend + this->covers + this->base + this->liquid + this->fog + this->given + this->override;
+        return this->numbers + this->direction + this->rows + this->blend + this->covers + this->shares + this->base + this->liquid + this->fog + this->given + this->override;
     }
 };
 
 /** How many frames asked for a fog without an end, for one the covers alone tell to have none, and for an end by part. */
 uint32_t g_noEnd, g_noEndInCovers, g_partEnd;
+/** How many shares were compared, and how many of them were neither 0 nor the weight of the cover. */
+uint32_t g_shares, g_partShares;
 
 float WeightOf(const LightRow& light, const C3Vector& place) {
     const float dx = place.x - light.position[0], dy = place.y - light.position[1], dz = place.z - light.position[2];
@@ -537,10 +540,12 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
         order.Push(entry);
     }
 
-    // The fog the rows give: what is left of each light once those blended after it are over it, then the sums.
+    // What is left of each light once those blended after it are over it: none of them under a liquid with its own.
+    std::vector<std::pair<const LightRow*, double>> shares;
+
+    // The fog the rows give: the sums of the rows by those shares.
     if (!liquidHasLight) {
         const int32_t time = CMath::fint_(progression * 2880.0f - 0.5f);
-        std::vector<std::pair<const LightRow*, double>> shares;
         shares.emplace_back(baseSets.clear ? base : nullptr, 1.0);
 
         while (!order.Empty()) {
@@ -627,6 +632,7 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
     const bool wholeIsNewer = state.newerMap && base && DayNight::MapHasNewerLights(base->map) && baseSets.clear;
     const uint32_t sphereCovers = count - (wholeIsNewer && count ? 1 : 0);
     bool askedIsCovered = false;
+    double added = 0.0;
     now.covers += !state.newerMap && count != 0;
     now.covers += state.newerMap && sphereCovers != std::min(spheres, DayNight::LightState::COVERS - 1);
 
@@ -651,7 +657,21 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
         for (const auto& column : NOT_GIVEN_COLORS) {
             now.covers += ((cover.given & column.bit) != 0) != ((cover.data.*column.member & 0x00FFFFFF) != 0);
         }
+
+        const auto own = std::find_if(shares.begin(), shares.end(), [&](const auto& share) { return share.first == cover.light; });
+        const double expected = own != shares.end() ? own->second : 0.0;
+        now.shares += !(std::fabs(cover.share - expected) <= 1.0e-5) || (expected == 0.0 && cover.share != 0.0f) || (whole && cover.share != state.baseWeight);
+        added += cover.share;
+        g_shares++;
+        g_partShares += expected > 0.0 && std::fabs(expected - cover.weight) > 1.0e-5;
     }
+
+    // The shares and what the base light has beside them make the whole, when each sphere of the place has a cover.
+    if (state.newerMap && !liquidHasLight && sphereCovers == spheres) {
+        now.shares += !(std::fabs(added + (wholeIsNewer ? 0.0 : state.baseWeight) - 1.0) <= 1.0e-5);
+    }
+
+    now.shares += liquidHasLight && added != 0.0;
 
     // The light asked for covers its own middle, and its ring, unless twelve others cover the place more.
     now.covers += state.newerMap && askedIsLit && !askedIsCovered && (middle ? fullSpheres : spheres) < DayNight::LightState::COVERS;
@@ -661,6 +681,7 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
     faults.rows += now.rows;
     faults.blend += now.blend;
     faults.covers += now.covers;
+    faults.shares += now.shares;
     faults.base += now.base;
     faults.liquid += now.liquid;
     faults.fog += now.fog;
@@ -680,8 +701,8 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
         Bits(state.sunDirection.z), state.baseLight ? state.baseLight->id : 0, state.baseParams ? state.baseParams->id : 0, Bits(state.baseWeight), count);
 
     for (uint32_t i = 0; i < count; i++) {
-        fprintf(file, " %u:%u:%08x:%llx", state.covers[i].light ? state.covers[i].light->id : 0, state.covers[i].params ? state.covers[i].params->id : 0, Bits(state.covers[i].weight),
-            static_cast<unsigned long long>(state.covers[i].given));
+        fprintf(file, " %u:%u:%08x:%08x:%llx", state.covers[i].light ? state.covers[i].light->id : 0, state.covers[i].params ? state.covers[i].params->id : 0, Bits(state.covers[i].weight),
+            Bits(state.covers[i].share), static_cast<unsigned long long>(state.covers[i].given));
     }
 
     fprintf(file, "%s\n", now.All() ? " FAULT" : "");
@@ -843,19 +864,26 @@ bool LightFramesWrite(const char* path, const char* mapName, const char* less) {
     }
 
     // A base light with no set in the tables: the lights of the place are then over the light of a map that has none.
-    if (base) {
-        LightRow bare = *base;
-        std::fill(std::begin(bare.params), std::end(bare.params), 0u);
-        DayNight::g_areaLights.m_data[0].m_rec = &bare;
+    // Then one of the lights of the map as the light of the whole of it, as a newer map may have: it is a cover then.
+    for (uint32_t stand = 0; base && stand < (lights && DayNight::MapHasNewerLights(map) ? 2u : 1u); stand++) {
+        LightRow standIn = stand ? *DayNight::g_areaLights.m_data[1].m_rec : *base;
+
+        if (!stand) {
+            std::fill(std::begin(standIn.params), std::end(standIn.params), 0u);
+        }
+
+        DayNight::g_areaLights.m_data[0].m_rec = &standIn;
 
         for (uint32_t which = 0; which < 2 * (std::min(lights, 8u) + 1); which++) {
             const uint32_t i = which / 2;
             DayNight::SetFogMode(which & 1);
             const LightRow* light = i ? DayNight::g_areaLights.m_data[i].m_rec : nullptr;
-            const C3Vector place = light ? C3Vector(light->position[0], light->position[1], light->position[2]) : C3Vector(15000.0f, -15000.0f, 900.0f);
+            // Under the light of the whole map the rings: there something is left of it.
+            const float away = light && stand ? (light->falloffStart + light->falloffEnd) * 0.5f : 0.0f;
+            const C3Vector place = light ? C3Vector(light->position[0] + away, light->position[1], light->position[2]) : C3Vector(15000.0f, -15000.0f, 900.0f);
 
             for (const float weather : { 0.0f, 1.0f }) {
-                Frame(file, faults, light, light != nullptr, place, 0.5f, weather, 0, false);
+                Frame(file, faults, light, light && !stand, place, 0.5f, weather, 0, false);
                 frames++;
             }
         }
@@ -867,9 +895,10 @@ bool LightFramesWrite(const char* path, const char* mapName, const char* less) {
     DayNight::UnloadMap();
     DayNight::g_areaLights.SetCount(0);
     char summary[512];
-    snprintf(summary, sizeof(summary), "light of frames: %u frames on map %d, %u lights; faults: %u numbers, %u direction, %u rows, %u blend, %u covers, %u base, %u liquid, %u fog, %u given fog, %u override", frames, map, lights, faults.numbers,
-        faults.direction, faults.rows, faults.blend, faults.covers, faults.base, faults.liquid, faults.fog, faults.given, faults.override);
+    snprintf(summary, sizeof(summary), "light of frames: %u frames on map %d, %u lights; faults: %u numbers, %u direction, %u rows, %u blend, %u covers, %u shares, %u base, %u liquid, %u fog, %u given fog, %u override", frames, map, lights, faults.numbers,
+        faults.direction, faults.rows, faults.blend, faults.covers, faults.shares, faults.base, faults.liquid, faults.fog, faults.given, faults.override);
     fprintf(file, "%s\n", summary);
+    fprintf(file, "shares of the covers: %u compared, %u of them neither 0 nor the weight of the cover\n", g_shares, g_partShares);
     fprintf(file, "the fog the rows give: %u frames without an end, %u of them told by the covers alone; %u with an end for a part of the blend\n", g_noEnd, g_noEndInCovers, g_partEnd);
     printf("%s\n", summary);
     return fclose(file) == 0 && faults.All() == 0;

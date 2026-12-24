@@ -9,10 +9,13 @@
 #include <cstring>
 #include <new>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 #include "engine/base/CDataStore.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/blizzard-core/mpq/MPQEncrypt.h"
+#include "engine/graphics/device/vulkan/GameFile.h"
 #include "engine/platform/Time.h"
 #include "engine/ui/frames/CScriptObject.h"
 #include "engine/ui/frames/CScriptRegion.h"
@@ -1163,6 +1166,62 @@ static int ClientMessage(lua_State*) {
     return 0;
 }
 
+/**
+ * An archive with three files: one that is right, one whose packed bytes are none, and one the archive ends before.
+ */
+static void WriteDamagedArchive(const char* path) {
+    constexpr uint32_t HEADER = 32;
+    constexpr uint32_t SIZE = 5000;
+    constexpr uint32_t PACKED = 100;
+    constexpr uint32_t EXISTS = 0x80000000;
+    constexpr uint32_t COMPRESSED = 0x200;
+    constexpr uint32_t SLOTS = 16;
+    const char* const names[3] = { "Damaged\\Whole.bls", "Damaged\\Compressed.bls", "Damaged\\Beyond.bls" };
+    const char whole[] = "whole";
+
+    // Two sectors, whose offsets come first.
+    std::vector<uint8_t> packed(PACKED, 0xEE);
+    const uint32_t sectors[3] = { sizeof(sectors), 60, PACKED };
+    memcpy(packed.data(), sectors, sizeof(sectors));
+    packed[sizeof(sectors)] = packed[60] = 0x02;
+
+    const uint32_t wholeAt = HEADER;
+    const uint32_t packedAt = wholeAt + 5;
+    const uint32_t hashesAt = packedAt + PACKED;
+    uint32_t blocks[3][4] = { { wholeAt, 5, 5, EXISTS }, { packedAt, PACKED, SIZE, EXISTS | COMPRESSED }, { 0x100000, SIZE, SIZE, EXISTS } };
+    uint32_t hashes[SLOTS][4];
+    memset(hashes, 0xFF, sizeof(hashes));
+
+    for (uint32_t file = 0; file < 3; file++) {
+        uint32_t slot = System_MPQEncrypt::Hash(names[file], 0) % SLOTS;
+
+        while (hashes[slot][3] != UINT32_MAX) {
+            slot = (slot + 1) % SLOTS;
+        }
+
+        hashes[slot][0] = System_MPQEncrypt::Hash(names[file], 1);
+        hashes[slot][1] = System_MPQEncrypt::Hash(names[file], 2);
+        hashes[slot][2] = 0;
+        hashes[slot][3] = file;
+    }
+
+    const uint32_t blocksAt = hashesAt + sizeof(hashes);
+    const uint32_t end = blocksAt + sizeof(blocks);
+    // The version and the size of a sector, 4096 bytes, share a word.
+    const uint32_t header[HEADER / 4] = { 0x1A51504D, HEADER, end, 3u << 16, hashesAt, blocksAt, SLOTS, 3 };
+    System_MPQEncrypt::Encrypt(&hashes[0][0], sizeof(hashes), System_MPQEncrypt::Hash("(hash table)", 3));
+    System_MPQEncrypt::Encrypt(&blocks[0][0], sizeof(blocks), System_MPQEncrypt::Hash("(block table)", 3));
+
+    if (FILE* const file = fopen(path, "wb")) {
+        fwrite(header, sizeof(header), 1, file);
+        fwrite(whole, 5, 1, file);
+        fwrite(packed.data(), packed.size(), 1, file);
+        fwrite(hashes, sizeof(hashes), 1, file);
+        fwrite(blocks, sizeof(blocks), 1, file);
+        fclose(file);
+    }
+}
+
 int wmain(int argc, wchar_t** argv) {
     wchar_t self[MAX_PATH];
     GetModuleFileNameW(nullptr, self, MAX_PATH);
@@ -1214,6 +1273,15 @@ int wmain(int argc, wchar_t** argv) {
     CreateDirectoryA("Interface\\GlueXML", nullptr);
     WriteFile("archive.MPQ\\Interface\\GlueXML\\GlueXML.toc", s_tocBytes);
     WriteFile("Probe\\Loose.lua", "LOOSE = 1");
+    // Names as a player's disk has them, some of them in other letters than the client asks for.
+    CreateDirectoryA("archive.MPQ\\sHADERS", nullptr);
+    CreateDirectoryA("archive.MPQ\\sHADERS\\pixel", nullptr);
+    CreateDirectoryA("archive.MPQ\\sHADERS\\pixel\\DX_6_0", nullptr);
+    WriteFile("archive.MPQ\\sHADERS\\pixel\\DX_6_0\\MadeUp.BLS", "in the folder of an archive");
+    CreateDirectoryA("shaders", nullptr);
+    CreateDirectoryA("shaders\\VERTEX", nullptr);
+    CreateDirectoryA("shaders\\VERTEX\\Dx_6_0", nullptr);
+    WriteFile("shaders\\VERTEX\\Dx_6_0\\MADEUP.bls", "loose");
     WriteFile("Interface\\GlueXML\\ProbeCode.lua", "LOOSE_CODE = 1");
 
     OsTimeStartup(OsTimeManager::BestAvailable);
@@ -1753,6 +1821,41 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(!SFile::FileExists("Probe\\Alias.txt") && SFile::FileExists("Interface\\GlueXML\\GlueXML.toc"));
         Run("ProbeDo('resolver-on')");
         CHECK(SFile::FileExists("Probe\\Alias.txt"));
+
+        // Whatever the case of a name, and on any thread, as the programs of the ground are read. The client does not look
+        // for loose files unless it is asked to.
+        SFile::EnableDirectAccess(0);
+        const auto holds = [](const char* name, const char* text) {
+            std::vector<std::byte> bytes;
+            return GxVk::ReadGameFile(name, 100, bytes) && bytes.size() == strlen(text) && !memcmp(bytes.data(), text, bytes.size());
+        };
+        CHECK(holds("Shaders\\Pixel\\dx_6_0\\madeup.bls", "in the folder of an archive"));
+        CHECK(holds("Shaders\\Vertex\\dx_6_0\\madeup.bls", "loose"));
+        CHECK(!holds("Shaders\\Pixel\\dx_6_0\\madeup2.bls", ""));
+        bool onThread = false;
+        std::thread([&] { onThread = holds("SHADERS\\pixel\\DX_6_0\\Madeup.bls", "in the folder of an archive") && holds("shaders\\vertex\\dx_6_0\\madeup.BLS", "loose"); }).join();
+        CHECK(onThread);
+        std::vector<std::byte> tooMany(3);
+        CHECK(!GxVk::ReadGameFile("Shaders\\Vertex\\dx_6_0\\madeup.bls", 4, tooMany) && tooMany.empty() && GxVk::ReadGameFile("Shaders\\Vertex\\dx_6_0\\madeup.bls", 5, tooMany));
+
+        // An archive on a damaged disk: a file that cannot be read is one the client goes without, on any thread, and it runs on.
+        SArchive* damaged = nullptr;
+        WriteDamagedArchive("damaged.MPQ");
+        CHECK(SFile::OpenArchive("damaged.MPQ", 101, 0, &damaged) && damaged);
+        int failed = 0;
+        bool good = false;
+        std::thread([&] {
+            for (const char* name : { "Damaged\\Compressed.bls", "Damaged\\Beyond.bls" }) {
+                std::vector<std::byte> bytes(7);
+                failed += SFile::FileExists(name) && !GxVk::ReadGameFile(name, 1u << 20, bytes) && bytes.empty();
+            }
+
+            good = holds("damaged\\WHOLE.bls", "whole");
+        }).join();
+        CHECK(failed == 2);
+        CHECK(good && holds("Damaged\\Whole.bls", "whole"));
+        SFile::CloseArchive(damaged);
+        SFile::EnableDirectAccess(1);
 
         // Two threads in the resolver at once, while the main thread takes it away and puts it back.
         static volatile LONG stop;
