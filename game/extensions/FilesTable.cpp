@@ -6,8 +6,8 @@
 #include <thread>
 #include <vector>
 
-// The table "files": a file of the client read whole as it is stored, whether it is there, and the resolver of the
-// names the client asks for. Nothing here changes the bytes of a file.
+// The table "files": a file of the client read whole as it is stored, whether it is there, the resolver of the
+// names the client asks for, and the provider of files that are in no archive. Nothing here changes the bytes of a file.
 
 namespace ExtensionTables {
     // The calling thread asks for the names as they are while this lives.
@@ -127,6 +127,12 @@ namespace ExtensionTables {
         }
     }
 
+    static void ApiSetProvider(ext_file_provider fn) {
+        if (OnMainThread()) {
+            SFile::SetFileProvider(fn);
+        }
+    }
+
     void FilesForget() {
         StopServing();
 
@@ -144,6 +150,7 @@ namespace ExtensionTables {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
 
+        SFile::SetFileProvider(nullptr);
         SFile::SetNameResolver(nullptr);
         s_resolver = nullptr;
     }
@@ -154,5 +161,6 @@ namespace ExtensionTables {
         ApiRead,
         ApiExists,
         ApiSetResolver,
+        ApiSetProvider,
     };
 }

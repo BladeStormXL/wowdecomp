@@ -417,6 +417,11 @@ static int OnResolve(const char* name, char* other, uint32_t size) {
         return 1;
     }
 
+    if (!_stricmp(name, "Probe\\Renamed.txt")) {
+        snprintf(other, size, "%s", "Probe\\Given.txt");
+        return 1;
+    }
+
     if (!_stricmp(name, "Probe\\Again.txt")) {
         /* Asked from inside the resolver: not resolved again, so the alias is not found. */
         snprintf(other, size, "%s", s_files->exists("Probe\\Alias.txt", 0) ? "Probe\\Wrong.txt" : "Interface\\GlueXML\\GlueXML.toc");
@@ -424,6 +429,81 @@ static int OnResolve(const char* name, char* other, uint32_t size) {
     }
 
     return 0;
+}
+
+/*
+ * Probe\Given.txt is ten bytes of ours and Probe\Hollow.txt is empty. It would also give the code of the interface, the file
+ * Probe\Alias.txt stands for, and Probe\Refused.txt with bytes and the answer 0: the client must take none of these.
+ */
+static volatile LONG s_provides;
+static volatile LONG s_otherProvides;
+
+/* Another provider: Probe\Given.txt has other bytes, and it has a file that is on the disk too. */
+static int OnProvideOther(const char* name, void (*write)(void* user, const void* bytes, uint32_t size), void* user) {
+    InterlockedIncrement(&s_otherProvides);
+
+    if (_stricmp(name, "Probe\\Given.txt") && _stricmp(name, "Probe\\Loose.lua")) {
+        return 0;
+    }
+
+    if (write) {
+        write(user, "other", 5);
+    }
+
+    return 1;
+}
+
+static int OnProvide(const char* name, void (*write)(void* user, const void* bytes, uint32_t size), void* user) {
+    InterlockedIncrement(&s_provides);
+
+    if (!_strnicmp(name, "Interface\\GlueXML\\", 18)) {
+        Say("FAIL the provider was asked for the code of the interface");
+        return 1;
+    }
+
+    if (!_stricmp(name, "Probe\\Given.txt")) {
+        if (write) {
+            write(user, "0123456789", 10);
+            write(user, "again", 5);
+        }
+
+        return 1;
+    }
+
+    if (!_stricmp(name, "Probe\\Hollow.txt")) {
+        return 1;
+    }
+
+    if (!_stricmp(name, "Probe\\Refused.txt")) {
+        if (write) {
+            write(user, "refused", 7);
+        }
+
+        return 0;
+    }
+
+    if (!_stricmp(name, "Probe\\Within.txt")) {
+        /* Asked from inside the provider: it is not asked again, nor is the resolver. */
+        return s_files->exists("Probe\\Given.txt", 0) || s_files->exists("Probe\\Alias.txt", 0);
+    }
+
+    return 0;
+}
+
+static void Provided(void) {
+    char line[120];
+    s_provides = 0;
+    Read("given", "Probe\\Given.txt", 0, 1u << 20);
+    Read("given-raw", "Probe\\Given.txt", EXT_FILE_RAW, 1u << 20);
+    Read("given-small", "Probe\\Given.txt", 0, 9);
+    Read("renamed", "Probe\\Renamed.txt", 0, 1u << 20);
+    Read("hollow", "Probe\\Hollow.txt", 0, 1u << 20);
+    Read("refused", "Probe\\Refused.txt", 0, 1u << 20);
+    Read("within", "Probe\\Within.txt", 0, 1u << 20);
+    Read("toc-kept", "Interface\\GlueXML\\GlueXML.toc", 0, 1u << 20);
+    Read("alias-kept", "Probe\\Alias.txt", 0, 1u << 20);
+    snprintf(line, sizeof(line), "provides %ld", (long)s_provides);
+    Say(line);
 }
 
 static void Files(const char* when) {
@@ -499,6 +579,7 @@ static DWORD WINAPI Nothing(void* state) {
     *failures += s_net->send(s_net->first_opcode(), "x", 1) != 0;
     s_net->set_character_create(NULL);
     s_files->set_resolver(NULL);
+    s_files->set_provider(NULL);
     /* These two belong to any thread: they still answer, the file is not there. Closed, they answer the same. */
     *failures += s_files->exists("Probe\\NoSuchFile.txt", 0) != 0;
     *failures += s_files->read("Probe\\NoSuchFile.txt", 0, 16, OnBytes, (void*)"nothing") != EXT_FILE_NOT_FOUND;
@@ -674,6 +755,20 @@ static int Do(void* state, void* user) {
         s_files->set_resolver(NULL);
     } else if (!strcmp(what, "resolver-on")) {
         s_files->set_resolver(OnResolve);
+    } else if (!strcmp(what, "provider-off")) {
+        s_files->set_provider(NULL);
+    } else if (!strcmp(what, "provider-on")) {
+        s_files->set_provider(OnProvide);
+    } else if (!strcmp(what, "provider-other")) {
+        s_files->set_provider(OnProvideOther);
+    } else if (!strcmp(what, "provider-counts")) {
+        char counts[80];
+        snprintf(counts, sizeof(counts), "provider counts %ld %ld", (long)s_provides, (long)s_otherProvides);
+        Say(counts);
+        s_provides = 0;
+        s_otherProvides = 0;
+    } else if (!strcmp(what, "provided")) {
+        Provided();
     } else if (!strcmp(what, "index")) {
         int32_t first = s_interface->event_index("probe_event", -1);
         snprintf(line, sizeof(line), "index probe_event=%d hinted=%d second=%d", (int)first, (int)s_interface->event_index("PROBE_EVENT", first), (int)s_interface->event_index("PROBE_SECOND", first));
@@ -806,7 +901,7 @@ int32_t ext_host_start(const ext_host_api* api) {
     Check(s_lua->version == EXT_LUA_VERSION && s_lua->struct_size >= EXT_TABLE_NEEDS(ext_lua_api, as_own), "lua size and version");
     Check(s_interface->version == EXT_INTERFACE_VERSION && s_interface->struct_size >= EXT_TABLE_NEEDS(ext_interface_api, execute), "interface size and version");
     Check(s_net->version == EXT_NET_VERSION && s_net->struct_size >= EXT_TABLE_NEEDS(ext_net_api, set_character_create), "net size and version");
-    Check(s_files->version == EXT_FILES_VERSION && s_files->struct_size >= EXT_TABLE_NEEDS(ext_files_api, set_resolver), "files size and version");
+    Check(s_files->version == EXT_FILES_VERSION && s_files->struct_size >= EXT_TABLE_NEEDS(ext_files_api, set_provider), "files size and version");
 
     snprintf(line, sizeof(line), "start state=%d connected=%d first=%u", s_lua->state() != NULL, s_net->connected(), (unsigned)s_net->first_opcode());
     Say(line);
@@ -823,6 +918,7 @@ int32_t ext_host_start(const ext_host_api* api) {
     Check(s_table->on_life(s_table, EXT_KIND_UNIT, OnLife, NULL) == EXT_OK, "on_life");
 
     if (!strcmp(mode, "refuse")) {
+        s_files->set_provider(OnProvide);
         Say("refusing to start");
         api->close(s_table);
         return 0;

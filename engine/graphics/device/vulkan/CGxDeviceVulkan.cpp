@@ -167,6 +167,11 @@ bool CGxDeviceVulkan::IUpdateBackBuffer() {
     }
 
     this->m_context = 1;
+
+    if (this->m_createStage >= CreateStage_World) {
+        this->m_world->BackBufferChanged();
+    }
+
     return true;
 }
 

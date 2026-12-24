@@ -13,6 +13,7 @@
 /** What a group's reader needs to know of its root, copied so that the root may change meanwhile. */
 struct BuildingRootFacts {
     uint32_t flags = 0;
+    CImVector ambientColor;
     uint32_t materialCount = 0;
     uint32_t portalRefCount = 0;
     uint32_t lightCount = 0;

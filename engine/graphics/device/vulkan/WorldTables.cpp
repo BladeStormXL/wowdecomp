@@ -48,6 +48,17 @@ void Numbers::Collect(Frames& frames) {
     }
 }
 
+WorldTables::Counts WorldTables::Count() {
+    const std::lock_guard lock(this->m_mutex);
+    Counts counts = { this->m_materialNumbers.Taken(), this->m_textureNumbers.Taken() };
+
+    for (const std::unique_ptr<Frame>& frame : this->m_sets) {
+        counts.lightRoom += frame->lights.Capacity();
+    }
+
+    return counts;
+}
+
 bool WorldTables::Create(Context& context, Frames& frames) {
     this->m_context = &context;
     this->m_frames = &frames;

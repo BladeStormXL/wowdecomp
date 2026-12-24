@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 #include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/shader-translator/Interface.h"
+#include "engine/graphics/device/world-programs/Formulas.h"
 
 namespace GxVk {
 
@@ -305,6 +307,15 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
 
     if (selection.depthFormat == VK_FORMAT_UNDEFINED) {
         missing = "depth buffer with a stencil";
+        return false;
+    }
+
+    // The game's programs may give the size of a point and cut by planes; ours give neither.
+    constexpr uint32_t GIVEN = 4 + std::max(4 * GXVK_VARYINGS + 1 + GXVK_CLIP_PLANES, 4 * GXVK_WORLD_LOCATIONS);
+    constexpr uint32_t TAKEN = 4 + 4 * std::max(GXVK_VARYINGS, GXVK_WORLD_LOCATIONS);
+
+    if (candidate.properties.limits.maxVertexOutputComponents < GIVEN || candidate.properties.limits.maxFragmentInputComponents < TAKEN) {
+        missing = "room for what the pixels take from the vertices";
         return false;
     }
 

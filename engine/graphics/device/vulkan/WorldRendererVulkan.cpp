@@ -1,6 +1,7 @@
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include <algorithm>
 #include "engine/base/Jobs.h"
+#include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/gpu-resources/Buffer.h"
 #include "engine/graphics/device/vulkan/DrawState.h"
@@ -14,7 +15,7 @@ bool WorldRendererVulkan::Create() {
     }
 
     this->m_pipelines.Create(this->m_device.m_pipelines);
-    this->m_pipelines.Update(this->BackBufferFormats());
+    this->BackBufferChanged();
     this->SetSamplers();
     return true;
 }
@@ -30,8 +31,14 @@ void WorldRendererVulkan::EndFrame() {
         this->m_device.m_frames.Submit();
     }
 
+    this->m_unready = {};
     this->m_tables.EndFrame();
+    this->StartPipelines();
+}
+
+void WorldRendererVulkan::BackBufferChanged() {
     this->m_pipelines.Update(this->BackBufferFormats());
+    this->m_pipelines.FinishStandIns();
 }
 
 TargetFormats WorldRendererVulkan::BackBufferFormats() const {
@@ -196,11 +203,29 @@ void WorldRendererVulkan::SetSamplers() {
     }
 }
 
-bool WorldRendererVulkan::PreparePipeline(const WorldPipeline& pipeline) {
-    return this->m_pipelines.Prepare(pipeline);
+bool WorldRendererVulkan::PreparePipeline(const WorldPipeline& pipeline, bool standsIn) {
+    return this->m_pipelines.Prepare(pipeline, standsIn);
 }
 
-VkPipeline WorldRendererVulkan::Prepare(const WorldPipeline& pipeline, WorldPush& push) {
+void WorldRendererVulkan::StartPipelines() {
+    JOBS_ASSERT_SERIAL();
+
+    // Without a back buffer nobody knows what they are made for.
+    if (this->m_device.m_context) {
+        this->m_pipelines.Update(this->BackBufferFormats());
+    }
+}
+
+void WorldRendererVulkan::FinishStandIns() {
+    JOBS_ASSERT_SERIAL();
+
+    // Without a back buffer they are made with the next one.
+    if (this->m_device.m_context) {
+        this->m_pipelines.FinishStandIns();
+    }
+}
+
+VkPipeline WorldRendererVulkan::Prepare(const WorldPipeline& pipeline, std::optional<uint32_t> standIn, WorldPush& push) {
     CGxDeviceVulkan& device = this->m_device;
 
     if (!device.m_context || device.m_intF5C || !device.m_drawState || !push.view) {
@@ -220,11 +245,27 @@ VkPipeline WorldRendererVulkan::Prepare(const WorldPipeline& pipeline, WorldPush
         device.m_drawState->dirty |= CGxDeviceVulkan::DrawState::DIRTY_SCISSOR;
     }
 
-    const CGxDeviceVulkan::Targets& targets = device.m_targets;
-    const VkPipeline handle = this->m_pipelines.Get(pipeline,
-        { targets.color.image ? targets.color.image->format : VK_FORMAT_UNDEFINED, targets.depth.image ? targets.depth.image->format : VK_FORMAT_UNDEFINED, targets.samples });
+    const CGxDeviceVulkan::Targets& current = device.m_targets;
+    const TargetFormats targets = { current.color.image ? current.color.image->format : VK_FORMAT_UNDEFINED, current.depth.image ? current.depth.image->format : VK_FORMAT_UNDEFINED, current.samples };
+    std::optional<VkPipeline> found = standIn ? this->m_pipelines.TryGet(pipeline, targets) : this->m_pipelines.Get(pipeline, targets);
+    bool standsIn = false;
+
+    if (standIn && *standIn != pipeline.formula && !found.value_or(VK_NULL_HANDLE)) {
+        WorldPipeline plainer = pipeline;
+        plainer.formula = *standIn;
+        found = this->m_pipelines.TryGet(plainer, targets);
+        standsIn = true;
+    }
+
+    const VkPipeline handle = found.value_or(VK_NULL_HANDLE);
     push.tables.address = handle ? this->m_tables.Root() : 0;
-    return push.tables.address ? handle : VK_NULL_HANDLE;
+
+    if (!push.tables.address) {
+        return VK_NULL_HANDLE;
+    }
+
+    this->m_unready.plainer += standsIn;
+    return handle;
 }
 
 bool WorldRendererVulkan::Begin(VkCommandBuffer commands, VkPipeline handle, const WorldPipeline& pipeline, const WorldPush& push, float blendFactor) {
@@ -278,37 +319,48 @@ void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstanc
         return;
     }
 
-    const VkPipeline pipeline = this->Prepare(draw.pipeline, push);
+    WorldPipeline wanted = draw.pipeline;
+    const bool lacksLayers = ReadsTwoStreams(wanted.formula) && (!draw.layers || !device.IBufPlace(draw.layers).buffer);
+
+    // There was no memory for its second stream: what stands in for it reads the first alone.
+    if (lacksLayers && draw.standIn) {
+        wanted.formula = *draw.standIn;
+    }
+
+    const bool twoStreams = ReadsTwoStreams(wanted.formula);
+    const VkPipeline pipeline = lacksLayers && twoStreams ? VK_NULL_HANDLE : this->Prepare(wanted, draw.standIn, push);
 
     if (!pipeline) {
+        this->m_unready.leftOut++;
         return;
     }
+
+    this->m_unready.plainer += lacksLayers;
 
     const VkCommandBuffer commands = device.m_frames.Commands();
     const CGxDeviceVulkan::BufferPlace vertices = device.IBufPlace(draw.vertices);
     const CGxDeviceVulkan::BufferPlace indices = device.IBufPlace(draw.indices);
+    const CGxDeviceVulkan::BufferPlace layers = twoStreams ? device.IBufPlace(draw.layers) : CGxDeviceVulkan::BufferPlace();
 
-    if (!vertices.buffer || !indices.buffer || !this->Begin(commands, pipeline, draw.pipeline, push, draw.blendFactor)) {
+    if (!vertices.buffer || !indices.buffer || (twoStreams && !layers.buffer) || !this->Begin(commands, pipeline, wanted, push, draw.blendFactor)) {
+        this->m_unready.leftOut++;
         return;
     }
 
     CGxDeviceVulkan::DrawState& state = *device.m_drawState;
-    CGxDeviceVulkan::DrawState::Bound& bound = state.bound;
 
-    // The binding stays at the start of the pool, as for the other draws, which then share it.
-    const VkDeviceSize stride = ::Buffer::s_vertexBufDesc[draw.pipeline.vertices].size;
-    const VkDeviceSize offset = vertices.offset % stride;
+    // The binding stays at the start of the pool, as for the other draws, which then share it. With a second stream that is
+    // not possible: the two are not at the same number of vertices from the start of their pools.
+    const VkDeviceSize stride = ::Buffer::s_vertexBufDesc[wanted.vertices].size;
+    const VkDeviceSize before = twoStreams ? 0 : vertices.offset / stride;
+    state.BindVertexBuffer(commands, 0, vertices.buffer, vertices.offset - before * stride, stride);
 
-    if (bound.vertexBuffers[0] != vertices.buffer || bound.vertexOffsets[0] != offset || bound.vertexStrides[0] != stride) {
-        vkCmdBindVertexBuffers2(commands, 0, 1, &vertices.buffer, &offset, nullptr, &stride);
-        bound.vertexBuffers[0] = vertices.buffer;
-        bound.vertexOffsets[0] = offset;
-        bound.vertexStrides[0] = stride;
+    if (twoStreams) {
+        state.BindVertexBuffer(commands, 1, layers.buffer, layers.offset, sizeof(BuildingLayersVertex));
     }
 
     state.BindIndexBuffer(commands, indices.buffer, 0);
-    vkCmdDrawIndexed(commands, draw.indexCount, count, static_cast<uint32_t>(indices.offset / sizeof(uint16_t)) + draw.firstIndex, static_cast<int32_t>(vertices.offset / stride) + draw.firstVertex,
-        instance);
+    vkCmdDrawIndexed(commands, draw.indexCount, count, static_cast<uint32_t>(indices.offset / sizeof(uint16_t)) + draw.firstIndex, static_cast<int32_t>(before) + draw.firstVertex, instance);
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
     GxPerfAdd(GxPerf_Batches, 1);
@@ -331,7 +383,7 @@ bool WorldRendererVulkan::DrawParticles(const ParticleDraw& draw, uint32_t first
         return false;
     }
 
-    const VkPipeline pipeline = this->Prepare(draw.pipeline, push);
+    const VkPipeline pipeline = this->Prepare(draw.pipeline, std::nullopt, push);
 
     if (!pipeline) {
         return false;

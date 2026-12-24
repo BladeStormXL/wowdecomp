@@ -164,6 +164,11 @@ void TextureFreeMippedImg(MipBits* bits);
 void TextureFreeMippedImg(MipBits* bits, PIXEL_FORMAT format, uint32_t width, uint32_t height);
 void TextureGenerateMips(uint32_t width, uint32_t height, uint32_t levelsProvided, uint32_t levelsDesired, MipBits* levelBits);
 CGxTex* TextureGetGxTex(HTEXTURE texture, BOOL wait, CStatus* status);
+/**
+ * How many times a texture in use was given another CGxTex. As long as it is the same, what TextureGetGxTex gave holds for a texture
+ * that is not in an atlas.
+ */
+uint32_t TextureReplacements();
 int32_t TextureGetAtlasOffsetAndScale(HTEXTURE texture, C2Vector& offset, float& scale);
 uint32_t TextureGetBytesPerBlock(PIXEL_FORMAT format);
 int32_t TextureGetDimensions(HTEXTURE texture, uint32_t* width, uint32_t* height, BOOL wait);

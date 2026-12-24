@@ -23,6 +23,8 @@ class WorldRendererVulkan final : public WorldRenderer {
     void Destroy();
     /// After the present.
     void EndFrame();
+    /// The back buffer was made again: where the player waits already, so do the pipelines nothing can be drawn without.
+    void BackBufferChanged();
 
     /// The bones of the models, which the client's own draws read there too.
     GxVk::WorldTables& Tables() { return this->m_tables; }
@@ -48,8 +50,12 @@ class WorldRendererVulkan final : public WorldRenderer {
     ParticleStyleNumber CreateParticleStyle(std::span<const GxVk::ParticleRowGpu> rows) override;
     void DestroyParticleStyle(ParticleStyleNumber number) override;
     uint32_t TextureWord(CGxTex* texture) override;
-    bool PreparePipeline(const WorldPipeline& pipeline) override;
+    bool PreparePipeline(const WorldPipeline& pipeline, bool standsIn) override;
+    void StartPipelines() override;
+    void FinishStandIns() override;
     void DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) override;
+    UnreadyDraws Unready() const override { return this->m_unready; }
+    void CountLeftOut(uint32_t draws) override { this->m_unready.leftOut += draws; }
     bool DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) override;
     bool JoinsParticles() const override;
 
@@ -57,10 +63,11 @@ class WorldRendererVulkan final : public WorldRenderer {
     /**
      * The first part of a draw: all that may record an upload or close the pass.
      *
+     * @param standIn  WorldDraw::standIn
      * @param push  its view, as the programs know it, and its pass; gets where the tables are
      * @return the pipeline, or null when nothing can be drawn
      */
-    VkPipeline Prepare(const WorldPipeline& pipeline, GxVk::WorldPush& push);
+    VkPipeline Prepare(const WorldPipeline& pipeline, std::optional<uint32_t> standIn, GxVk::WorldPush& push);
     /**
      * The second part: opens the pass and records what differs from the state of the command buffer, but for the buffers. The
      * states it shares with the client's draws are dirty for them afterwards.
@@ -78,6 +85,7 @@ class WorldRendererVulkan final : public WorldRenderer {
     CGxDeviceVulkan& m_device;
     GxVk::WorldTables m_tables;
     GxVk::WorldPipelines m_pipelines;
+    UnreadyDraws m_unready;
 
     /// Over the numbers of the textures and the list.
     std::mutex m_textureMutex;

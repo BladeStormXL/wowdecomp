@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <vector>
 #include "engine/math/C3Vector.h"
 
 /**
@@ -41,18 +42,29 @@ int32_t WorldFindMap(const char* name);
  * @param timeOfDay    in minutes since midnight
  */
 bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, int32_t timeOfDay, const WorldLook& look);
-/** Puts the camera elsewhere, for the next WorldDraw. The angles are those of WorldOpen. */
+/** Puts the camera elsewhere, for the next WorldDrawFrame. The angles are those of WorldOpen. */
 void WorldMoveCamera(const C3Vector& position, float yaw, float pitch);
 void WorldClose();
 
 /**
- * Puts one building in the open map, read at once; its groups are read as they come into view. Every group is drawn
- * whatever the portals say when the program is built with the debug features; else only what is seen from outside.
+ * Whether the groups of buildings are drawn only where the portals show them, as in the client. Off, every group in view is drawn.
+ *
+ * @return  false when the program cannot turn them off: that is a debug feature
+ */
+bool WorldSetPortals(bool on);
+
+/**
+ * Puts one building in the open map, read at once; its groups are read as they come into view.
  *
  * @param bounds    the box around it, in the world
  * @return          false for a file that is missing or refused
  */
 bool WorldAddBuilding(const char* file, const C3Vector& position, CAaBox& bounds);
+/**
+ * Makes the land at a place know the building of WorldAddBuilding, as it knows those of the map: what stands there is then on the
+ * floors of the building and in its rooms. Once the land is loaded.
+ */
+void WorldStandInBuilding(const C3Vector& position);
 /** What WorldCheckBuildingLines counted. */
 struct BuildingLines {
     uint32_t groups = 0;
@@ -77,6 +89,12 @@ struct BuildingLines {
     uint32_t groupsWithOwnAmbient = 0;
     uint64_t colorSum = 0;
     uint64_t colorCount = 0;
+    /// The light on what stands on the floors of the rooms of a newer building: how many floors were asked, how many
+    /// receive a lamp, how many differ from the rule of the walls at the same point, and the sum of the brightest colour of each.
+    uint32_t floors = 0;
+    uint32_t floorsWithLamps = 0;
+    uint32_t floorsDifferent = 0;
+    uint64_t floorSum = 0;
 };
 
 /**
@@ -93,12 +111,48 @@ bool WorldCheckBuildingLines(uint32_t count, BuildingLines& lines);
  * @return    false for a building without a liquid
  */
 bool WorldBuildingLiquidPoint(C3Vector& point);
+/**
+ * A place to stand in the building and the way to look from there: over the middle of a floor, towards the most distant wall.
+ *
+ * @param group    the place is in this one; -1 for the largest of those lit as inside, or the largest of all without any
+ * @param yaw      as for WorldOpen
+ * @return         false when no floor is found
+ */
+bool WorldBuildingInsidePoint(int32_t group, C3Vector& point, float& yaw);
+/** Prints what the program holds in memory and on the card, with name. After the files are read and the frames in flight are done. */
+void WorldPrintMemory(const char* name);
 /** How far the camera sees, at least. */
 void WorldSeeAsFarAs(float distance);
+
+/**
+ * The clouds. The client draws some rows of their texture in each frame, whatever its time, so what they show depends on how many
+ * frames came before. The rows the next frame starts with, which one it shows, and what it goes on from:
+ */
+struct WorldClouds {
+    uint32_t row = 0;
+    uint32_t frame = 0;
+    uint32_t texture = 0;
+    std::vector<float> lastRow;
+};
+
+WorldClouds WorldGetClouds();
+/** Has the next frame draw the same rows as the one before which they were read. */
+void WorldSetClouds(const WorldClouds& clouds);
+/** Has the clouds start again, whatever was drawn before. Both their textures have to be redrawn after it. */
+void WorldResetClouds();
+/** Has the next frame draw all the rows of the texture that is not shown, and show it. */
+void WorldRedrawClouds();
+/**
+ * Has the next frame draw the shadow maps anew. The client keeps them while nothing moves, and those of the load were drawn in
+ * steps, at places that depend on when each file came.
+ */
+void WorldRedrawShadows();
+/** After WorldRedrawClouds and a frame: has those to come draw the same rows in every run, from this one on. */
+void WorldStartClouds(uint32_t row);
 
 /**
  * Updates and draws the world into the current render target, the world's time moved by elapsedSec.
  *
  * @param after  called once it is drawn, its view and its projection still set
  */
-void WorldDraw(float elapsedSec, const std::function<void()>& after = {});
+void WorldDrawFrame(float elapsedSec, const std::function<void()>& after = {});

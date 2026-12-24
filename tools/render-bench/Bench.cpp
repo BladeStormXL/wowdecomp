@@ -20,6 +20,7 @@
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/GxPerf.h"
+#include "engine/graphics/device/WorldRenderer.h"
 #include "engine/graphics/util/GxuLight.h"
 #include "engine/platform/OsIME.h"
 #include "engine/platform/System.h"
@@ -37,6 +38,7 @@
 #include "game/entities/units/Types.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/world/World.h"
+#include "game/world/buildings/BuildingDraw.h"
 #include "game/world/WorldParam.h"
 #include "game/world/shadows/shadow.h"
 #include "game/app/WowSysMessageOutput.h"
@@ -85,7 +87,8 @@ static const char USAGE[] =
     "  -restart <W>x<H>   changes the window's size with gxRestart, halfway through the first warm-up: the pictures then\n"
     "                     compare with those of a run that starts at that size\n"
     "  -cvar <name=value> any setting of the client; can be repeated\n"
-    "  -turn <name=value> changes a setting halfway through the frames measured, and prints how long the frames after take\n"
+    "  -turn <name=value> changes a setting halfway through the frames measured, and prints how long the frames after take;\n"
+    "                     can be repeated, for changes at once: the last may be gxRestart=\n"
     "  -formula <draws>   no scene: compares the first world program of our own with the game's, on pictures of the same\n"
     "                     objects, then times both, on that many small objects and on a few large ones\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
@@ -125,6 +128,20 @@ static const char USAGE[] =
     "  of each as for a scene. With -queries <count>, that many lines through its groups are compared with a slow\n"
     "  reference that tests every face. -building-liquid <file.wmo> draws it from inside its first liquid.\n"
     "  A build with the debug features draws every group, else those seen from outside\n"
+    "  After the file, with no space: ,inside puts the camera in the largest group lit as inside, ,group=<n> in that one;\n"
+    "  ,time=<HH:MM>, ,yaw=<degrees> and ,pitch=<degrees> as for a scene; ,near=<times> the usual distance;\n"
+    "  ,eye=<x>:<y>:<z> puts the camera there from the origin of the building, looking along yaw and pitch;\n"
+    "  ,at=<map>:<x>:<y>:<z> puts the building there, with the fog of the place; ,name=<name> of its picture\n"
+    "  ,creature=<display>:<forward>:<left> puts a creature on the floor there, in yards from the camera, turned to it;\n"
+    "  can be repeated\n"
+    "  -building-list <file>: more of them, one a line\n"
+    "  -old-buildings 1: the newer buildings are drawn with the client's own programs, to compare\n"
+    "  -portals 0: the groups are drawn whatever the portals between them say; needs the debug features\n"
+    "  -memory 1: prints the memory in use before each building is opened, and once the last is closed\n"
+    "  -first-sight 1: prints the longest frame of each building up to its picture, without the wait for the files and the\n"
+    "  first frame, which opens the map, and how long the draws of the world waited for pipelines in the worst frame\n"
+    "  -unready 1: takes the pictures even while surfaces are drawn plainer or left out, as with programs that are not made yet.\n"
+    "  Without it a picture waits for them, 30 s at most, then the scene fails\n"
     "RenderBench64 -compare <a.bmp> <b.bmp> [<difference.bmp>] [-threshold <0 to 255>]\n"
     "  prints the mean absolute difference (0 to 255) and the share of the pixels over the threshold (default 8);\n"
     "  the difference picture is 8 times brighter than the difference\n"
@@ -180,6 +197,8 @@ enum EXIT_CODE {
     EXIT_SCENE = 4,
 };
 
+static const int32_t NOT_INSIDE = -2;
+
 struct Scene {
     /// Its place in the whole list, from 1.
     uint32_t number;
@@ -189,20 +208,32 @@ struct Scene {
     float yaw;
     float pitch;
     int32_t timeOfDay;
+    /// With a building, x and y are yards forward and to the left of the camera until it is opened.
     std::vector<Creature> creatures;
     WorldLook look;
     /// A building drawn alone: the place and the angles are then set from its bounds when it is opened.
     std::string building;
     /// The camera is put in the first liquid of the building, in place of outside it.
     bool insideLiquid = false;
+    /// The camera is put in this group of the building; -1: in the largest inside, NOT_INSIDE: outside it.
+    int32_t insideGroup = NOT_INSIDE;
+    /// The yaw is given, so that it is not the one of the place inside.
+    bool yawGiven = false;
+    /// The building is part of the map around it.
+    bool withFog = false;
+    /// Times the usual distance from a building.
+    float distance = 1.0f;
+    /// Where the camera is from the origin of the building, when it is given.
+    bool hasEye = false;
+    float eye[3] = {};
 };
 
 struct Options {
     std::string data;
     std::string size = "1600x900";
     std::string restart;
-    /// A setting to change while frames are measured, as a command of the console.
-    std::string turn;
+    /// Settings to change while frames are measured, as commands of the console.
+    std::vector<std::string> turns;
     std::string run = ".";
     std::string out;
     std::string scenes;
@@ -236,6 +267,11 @@ struct Options {
     std::vector<std::string> building;
     /// Buildings drawn alone from inside their first liquid.
     std::vector<std::string> buildingLiquid;
+    int32_t oldBuildings = 0;
+    int32_t portals = 1;
+    int32_t memory = 0;
+    int32_t firstSight = 0;
+    int32_t unready = 0;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -255,6 +291,7 @@ struct Frame {
     uint32_t draws;
     uint32_t primitives;
     double gpu; // of the frame the GPU ended meanwhile, 0 when the device does not count it
+    double pipelines; // the wait of the draws of the world for theirs, as above
     EntityCounts entities;
 };
 
@@ -271,6 +308,7 @@ static size_t s_scene;
 static uint32_t s_stepFrames;
 static uint32_t s_idleFrames;
 static bool s_placed;
+static bool s_redrawn;
 static double s_sceneStart;
 static double s_loadSeconds;
 static double s_lastPresentEnd;
@@ -278,13 +316,34 @@ static double s_lastPresentEnd;
 static double s_slept;
 static const DWORD s_mainThread = GetCurrentThreadId();
 static bool s_takePicture;
+/** The frame of the picture is drawn again, its time standing still, until all of it is what it should be. */
+static bool s_held;
+/** Before the frame of the picture. */
+static WorldClouds s_clouds;
+/** Of the last frame, and since when there are some; 0 for none. */
+static UnreadyDraws s_unready;
+static double s_unreadyStart;
 /** Frames since the camera started to move. */
 static uint32_t s_moveFrames;
 static std::vector<Frame> s_frames;
+/** When the frame started to draw, and the longest of the scene so far (-first-sight). */
+static double s_drawStart;
+static double s_longestFrame;
+static uint32_t s_longestFrameNumber;
+static uint32_t s_sightFrames;
+static uint32_t s_longestPipelineWait;
+static uint32_t s_pipelineWaits;
+static uint32_t s_plainerFrames;
+/** The frames that left surfaces out, and from the first to the last of them. */
+static uint32_t s_missingFrames;
+static double s_missingStart;
+static double s_missingSeconds;
 /** Set while frames are measured, for a profiler outside: "RenderBench.Measure.<process id>". */
 static HANDLE s_measureEvent;
 
 static const float DEGREE = 3.14159265f / 180.0f;
+/// How high above a floor the camera is, in yards.
+static const float EYES = 1.8f;
 /** How far the camera of a building drawn alone is from its middle, in times the half of its diagonal. */
 static const float BUILDING_DISTANCE = 2.0f;
 /** How far from the camera the world still sorts a group of a building to draw it, in yards, with a margin. */
@@ -292,6 +351,14 @@ static const float BUILDING_SORT_REACH = 2100.0f;
 static const float FRAME_SEC = 1.0f / 60.0f;
 /** Frames in a row with no file asked for, after which a scene is loaded. */
 static const uint32_t LOADED_IDLE_FRAMES = 30;
+/**
+ * The row the clouds go on from once a scene is loaded. Any would do; creatures took a frame more to load when the pictures others are
+ * compared with were made, and with these two rows they stay the same.
+ */
+static const uint32_t CLOUD_ROW = 88;
+static const uint32_t CLOUD_ROW_CREATURES = 96;
+/** How long a picture waits for what is not ready. */
+static const double UNREADY_SEC = 30.0;
 /** Between two pictures of a scene (-pictures). */
 static const uint32_t PICTURE_FRAMES = 10;
 /** The camera goes that long before it comes back (-move). */
@@ -437,13 +504,54 @@ static void WriteTurn() {
     };
     const size_t turn = s_options.frames / 2;
     const size_t settled = std::min(turn + 10, s_frames.size());
-    printf("  %s: median before %.3f ms, then", s_options.turn.c_str(), median(milliseconds(0, turn)));
+    double wait = 0.0;
+
+    for (size_t i = turn; i < s_frames.size(); i++) {
+        wait = std::max(wait, s_frames[i].pipelines * 1000.0);
+    }
+
+    printf(" ");
+
+    for (const std::string& command : s_options.turns) {
+        printf(" %s", command.c_str());
+    }
+
+    printf(": median before %.3f ms, then", median(milliseconds(0, turn)));
 
     for (const double time : milliseconds(turn, settled)) {
         printf(" %.3f", time);
     }
 
-    printf(", median after %.3f\n", median(milliseconds(settled, s_frames.size())));
+    printf(", median after %.3f; longest wait for pipelines %.3f\n", median(milliseconds(settled, s_frames.size())), wait);
+}
+
+/** Counts a frame of -first-sight that was presented. */
+static void CountSight(double end) {
+    const double frame = end - s_drawStart;
+    s_sightFrames++;
+
+    if (s_sightFrames > 1 && frame > s_longestFrame) {
+        s_longestFrame = frame;
+        s_longestFrameNumber = s_sightFrames;
+    }
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    const uint32_t wait = GxPerfCounter(GxPerf_PipelineMicroseconds);
+    s_longestPipelineWait = std::max(s_longestPipelineWait, wait);
+    s_pipelineWaits += wait > 0;
+#endif
+
+    s_plainerFrames += s_unready.plainer > 0;
+
+    if (s_unready.leftOut) {
+        s_missingStart = s_missingFrames++ ? s_missingStart : s_drawStart;
+        s_missingSeconds = end - s_missingStart;
+    }
+}
+
+static void WriteSight(const Scene& scene) {
+    printf("%s: first sight: longest frame %.2f ms, the %u. of %u; %u frames waited for pipelines, the longest %.2f ms; %u left surfaces out, for %.1f ms, and %u drew some plainer\n", scene.name.c_str(), s_longestFrame * 1000.0,
+        s_longestFrameNumber, s_sightFrames, s_pipelineWaits, s_longestPipelineWait * 0.001, s_missingFrames, s_missingSeconds * 1000.0, s_plainerFrames);
 }
 
 static void NextScene() {
@@ -454,6 +562,11 @@ static void NextScene() {
     if (s_step == STEP_DONE) {
         if (s_options.shadows && !ShadowsProved()) {
             s_exitCode = EXIT_SCENE;
+        }
+
+        if (s_options.memory) {
+            WorldClose();
+            WorldPrintMemory("the end");
         }
 
         EventPostCloseEx(s_context);
@@ -475,7 +588,7 @@ static bool OpenBuilding(Scene& scene) {
         + (bounds.t.z - bounds.b.z) * (bounds.t.z - bounds.b.z));
     // The world sorts what it draws by distance, up to BUILDING_SORT_REACH: a group farther than that is not drawn.
     // The camera of a large building comes closer, into its box if it must, to keep every group within reach.
-    const float distance = std::min(std::max(radius, 1.0f) * BUILDING_DISTANCE, std::max(BUILDING_SORT_REACH - radius, 0.0f));
+    const float distance = std::min(std::max(radius, 1.0f) * BUILDING_DISTANCE, std::max(BUILDING_SORT_REACH - radius, 0.0f)) * scene.distance;
     const float yaw = scene.yaw * DEGREE;
     const float pitch = scene.pitch * DEGREE;
     scene.position[0] = middle.x - cosf(pitch) * cosf(yaw) * distance;
@@ -491,8 +604,39 @@ static bool OpenBuilding(Scene& scene) {
         printf("%s: no liquid\n", scene.name.c_str());
     }
 
-    WorldMoveCamera(C3Vector(scene.position[0], scene.position[1], scene.position[2]), yaw, pitch);
+    C3Vector inside;
+    float yawInside = 0.0f;
+
+    if (scene.insideGroup != NOT_INSIDE && WorldBuildingInsidePoint(scene.insideGroup, inside, yawInside)) {
+        scene.position[0] = inside.x;
+        scene.position[1] = inside.y;
+        scene.position[2] = inside.z;
+        scene.yaw = scene.yawGiven ? scene.yaw : yawInside / DEGREE;
+    } else if (scene.insideGroup != NOT_INSIDE) {
+        printf("%s: no place inside\n", scene.name.c_str());
+    }
+
+    if (scene.hasEye) {
+        scene.position[0] = place.x + scene.eye[0];
+        scene.position[1] = place.y + scene.eye[1];
+        scene.position[2] = place.z + scene.eye[2];
+    }
+
+    if (scene.withFog) {
+        g_theGxDevicePtr->MasterEnableSet(GxMasterEnable_Fog, Gx_Enable);
+    }
+
+    WorldMoveCamera(C3Vector(scene.position[0], scene.position[1], scene.position[2]), scene.yaw * DEGREE, pitch);
     WorldSeeAsFarAs(distance + radius + 50.0f);
+
+    for (Creature& creature : scene.creatures) {
+        const float forward = creature.position.x;
+        const float left = creature.position.y;
+        const float facing = scene.yaw * DEGREE;
+        creature.position = C3Vector(scene.position[0] + cosf(facing) * forward - sinf(facing) * left, scene.position[1] + sinf(facing) * forward + cosf(facing) * left, scene.position[2] - EYES);
+        creature.facing = facing + 180.0f * DEGREE;
+    }
+
     printf("%s: box %.0f by %.0f by %.0f yards\n", scene.name.c_str(), bounds.t.x - bounds.b.x, bounds.t.y - bounds.b.y, bounds.t.z - bounds.b.z);
     return true;
 }
@@ -505,6 +649,13 @@ static void OpenScene() {
     g_rndSeed.SetSeed(1);
     s_sceneStart = ClockRealSeconds();
 
+    if (s_options.memory) {
+        WorldClose();
+        WorldPrintMemory(scene.name.c_str());
+    }
+
+    BuildingDraw::SetEnabled(!s_options.oldBuildings);
+    WorldSetPortals(s_options.portals);
     const int32_t mapId = WorldFindMap(scene.map.c_str());
     const C3Vector position(scene.position[0], scene.position[1], scene.position[2]);
 
@@ -528,8 +679,25 @@ static void OpenScene() {
     }
 
     s_placed = false;
+    s_redrawn = false;
+    s_held = false;
+    s_unready = {};
+    s_unreadyStart = 0.0;
     s_moveFrames = 0;
     SetStep(STEP_LOAD);
+    s_longestFrame = 0.0;
+    s_longestFrameNumber = 0;
+    s_sightFrames = 0;
+    s_longestPipelineWait = 0;
+    s_pipelineWaits = 0;
+    s_plainerFrames = 0;
+    s_missingFrames = 0;
+    s_missingSeconds = 0.0;
+}
+
+/** Whether the last frame was not yet what the scene looks like. */
+static bool WaitsForDraws() {
+    return !s_options.unready && (s_unready.plainer || s_unready.leftOut);
 }
 
 /** Puts the camera where the path of -move has it on this frame. */
@@ -642,14 +810,36 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
     float worldSec = 0.0f;
 
     if (s_step == STEP_LOAD) {
-        s_idleFrames = AsyncFileReadIsReading() ? 0 : s_idleFrames + 1;
+        s_idleFrames = AsyncFileReadIsReading() || WaitsForDraws() ? 0 : s_idleFrames + 1;
+        s_redrawn &= s_idleFrames > 0;
         AsyncFileReadWaitAll();
 
         if (s_idleFrames >= LOADED_IDLE_FRAMES && !s_placed) {
+            for (const Creature& creature : s_scenes[s_scene].creatures) {
+                WorldStandInBuilding(creature.position);
+            }
+
             EntitiesPlace();
             s_placed = true;
             s_idleFrames = 0;
+        } else if (s_idleFrames >= LOADED_IDLE_FRAMES && !s_redrawn) {
+            // The other scenes keep the shadow maps of their load, and the time of the clouds: the pictures others are compared with have them.
+            if (!s_scenes[s_scene].building.empty()) {
+                WorldResetClouds();
+                WorldRedrawShadows();
+            }
+
+            WorldRedrawClouds();
+
+            s_redrawn = true;
         } else if (s_idleFrames >= LOADED_IDLE_FRAMES) {
+            if (s_scenes[s_scene].building.empty()) {
+                WorldStartClouds(s_scenes[s_scene].creatures.empty() ? CLOUD_ROW : CLOUD_ROW_CREATURES);
+            } else {
+                // The other of their two textures.
+                WorldRedrawClouds();
+            }
+
             s_loadSeconds = ClockRealSeconds() - s_sceneStart;
 
             if (s_options.queries && !s_scenes[s_scene].building.empty()) {
@@ -664,7 +854,10 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
                     s_scenes[s_scene].name.c_str(), lines.rootFlags, lines.rootAmbient, lines.groupsInside, lines.groupsWithColors, lines.groupsWithColors2, lines.groupsWithOwnAmbient,
                     lines.colorCount ? static_cast<double>(lines.colorSum) / static_cast<double>(lines.colorCount) : 0.0);
 
-                if (lines.different) {
+                printf("%s: light in the rooms: %u floors, %u with a lamp, %u unlike the rule of the walls, mean of the brightest colour %.1f of 255\n", s_scenes[s_scene].name.c_str(), lines.floors,
+                    lines.floorsWithLamps, lines.floorsDifferent, lines.floors ? static_cast<double>(lines.floorSum) / lines.floors : 0.0);
+
+                if (lines.different || lines.floorsDifferent) {
                     s_exitCode = EXIT_SCENE;
                 }
             } else if (s_options.queries) {
@@ -688,9 +881,18 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
 
     if (s_step == STEP_WARM_UP) {
         AsyncFileReadWaitAll();
-        const uint32_t left = s_options.warmup - std::min(++s_stepFrames, s_options.warmup);
-        s_takePicture = left % PICTURE_FRAMES == 0 && left / PICTURE_FRAMES < s_options.pictures;
-        worldSec = FRAME_SEC;
+
+        if (s_held) {
+            WorldSetClouds(s_clouds);
+        } else {
+            const uint32_t left = s_options.warmup - std::min(++s_stepFrames, s_options.warmup);
+            s_takePicture = left % PICTURE_FRAMES == 0 && left / PICTURE_FRAMES < s_options.pictures;
+            worldSec = FRAME_SEC;
+        }
+
+        if (s_takePicture && !s_held) {
+            s_clouds = WorldGetClouds();
+        }
     } else if (s_step == STEP_MEASURE) {
         worldSec = FRAME_SEC;
     }
@@ -705,7 +907,8 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
     }
 
     if (s_step != STEP_DONE) {
-        WorldDraw(worldSec, s_options.shadows && s_takePicture ? CompareShadows : nullptr);
+        s_drawStart = ClockRealSeconds();
+        WorldDrawFrame(worldSec, s_options.shadows && s_takePicture ? CompareShadows : nullptr);
     }
 }
 
@@ -714,7 +917,9 @@ void __real__Z14GxScenePresentv();
 
 /** The linker's --wrap: every present comes here (CMakeLists.txt). */
 void __wrap__Z14GxScenePresentv() {
-    const bool picture = s_takePicture;
+    s_unready = g_theGxDevicePtr->World() ? g_theGxDevicePtr->World()->Unready() : UnreadyDraws();
+    s_held = s_takePicture && WaitsForDraws();
+    const bool picture = s_takePicture && !s_held;
 
     if (picture) {
         TakePicture(s_scenes[s_scene]);
@@ -730,7 +935,26 @@ void __wrap__Z14GxScenePresentv() {
     __real__Z14GxScenePresentv();
     const double end = ClockRealSeconds();
 
-    if (picture && s_stepFrames >= s_options.warmup) {
+    if (s_options.firstSight && !picture && (s_step == STEP_LOAD || s_step == STEP_WARM_UP)) {
+        CountSight(end);
+    }
+
+    if (!WaitsForDraws()) {
+        s_unreadyStart = 0.0;
+    } else if (!s_unreadyStart) {
+        s_unreadyStart = end;
+    }
+
+    if (s_unreadyStart && end - s_unreadyStart > UNREADY_SEC && (s_step == STEP_LOAD || s_step == STEP_WARM_UP)) {
+        printf("%s: no picture: after %.0f s %u draws still show something plainer and %u nothing\n", s_scenes[s_scene].name.c_str(), UNREADY_SEC, s_unready.plainer, s_unready.leftOut);
+        s_exitCode = EXIT_SCENE;
+        s_takePicture = false;
+        NextScene();
+    } else if (picture && s_stepFrames >= s_options.warmup) {
+        if (s_options.firstSight) {
+            WriteSight(s_scenes[s_scene]);
+        }
+
         s_frames.clear();
         SetStep(STEP_MEASURE);
     } else if (s_step == STEP_WARM_UP && !s_scene && s_stepFrames == s_options.warmup / 2 && !s_options.restart.empty()) {
@@ -739,24 +963,27 @@ void __wrap__Z14GxScenePresentv() {
         // The first few frames after the picture pay for its read back.
         if (++s_stepFrames > 10) {
             SetEvent(s_measureEvent);
-            Frame frame = { end - s_lastPresentEnd, end - start, s_slept, 0, 0, 0.0, EntitiesCount() };
+            Frame frame = { end - s_lastPresentEnd, end - start, s_slept, 0, 0, 0.0, 0.0, EntitiesCount() };
 #ifdef WOWDECOMP_DEBUG_FEATURES
             frame.draws = GxPerfCounter(GxPerf_Batches);
             frame.primitives = GxPerfCounter(GxPerf_Primitives);
             frame.gpu = GxPerfCounter(GxPerf_GpuMicroseconds) * 0.000001;
+            frame.pipelines = GxPerfCounter(GxPerf_PipelineMicroseconds) * 0.000001;
 #endif
             s_frames.push_back(frame);
         }
 
-        if (!s_options.turn.empty() && s_frames.size() == s_options.frames / 2) {
-            ConsoleCommandExecute(s_options.turn.c_str(), 0);
+        if (s_frames.size() == s_options.frames / 2) {
+            for (const std::string& command : s_options.turns) {
+                ConsoleCommandExecute(command.c_str(), 0);
+            }
         }
 
         if (s_frames.size() >= s_options.frames) {
             ResetEvent(s_measureEvent);
             WriteResults(s_scenes[s_scene]);
 
-            if (!s_options.turn.empty()) {
+            if (!s_options.turns.empty()) {
                 WriteTurn();
             }
 
@@ -1117,9 +1344,65 @@ static bool ParseCreature(const char* line, std::vector<Creature>& creatures) {
     return true;
 }
 
+/** What follows the name of a building: see USAGE. */
+static bool ParseBuildingWord(const std::string& word, Scene& scene) {
+    const char* const text = word.c_str();
+    char map[64];
+    int hours = 0;
+    int minutes = 0;
+
+    if (word == "inside") {
+        scene.insideGroup = -1;
+        scene.pitch = 0.0f;
+        return true;
+    }
+
+    if (sscanf(text, "group=%d", &scene.insideGroup) == 1) {
+        scene.pitch = 0.0f;
+        return scene.insideGroup >= 0;
+    }
+
+    if (sscanf(text, "time=%d:%d", &hours, &minutes) == 2) {
+        scene.timeOfDay = hours * 60 + minutes;
+        return scene.timeOfDay >= 0 && scene.timeOfDay < 24 * 60;
+    }
+
+    if (sscanf(text, "yaw=%f", &scene.yaw) == 1) {
+        scene.yawGiven = true;
+        return true;
+    }
+
+    if (sscanf(text, "at=%63[^:]:%f:%f:%f", map, &scene.position[0], &scene.position[1], &scene.position[2]) == 4) {
+        scene.map = map;
+        scene.withFog = true;
+        return true;
+    }
+
+    Creature creature = {};
+
+    if (sscanf(text, "creature=%d:%f:%f", &creature.display, &creature.position.x, &creature.position.y) == 3) {
+        creature.scale = 1.0f;
+        scene.creatures.push_back(creature);
+        return true;
+    }
+
+    if (sscanf(text, "eye=%f:%f:%f", &scene.eye[0], &scene.eye[1], &scene.eye[2]) == 3) {
+        scene.hasEye = true;
+        return true;
+    }
+
+    if (!word.compare(0, 5, "name=")) {
+        scene.name = word.substr(5);
+        return !scene.name.empty();
+    }
+
+    return sscanf(text, "pitch=%f", &scene.pitch) == 1 || (sscanf(text, "near=%f", &scene.distance) == 1 && scene.distance > 0.0f);
+}
+
 /** A scene for each building of -building, in a corner of a map where there is no land. */
-static void LoadBuildingScenes() {
-    for (const std::string& file : s_options.building) {
+static bool LoadBuildingScenes() {
+    for (const std::string& building : s_options.building) {
+        const std::string file = building.substr(0, building.find(','));
         Scene scene = {};
         const size_t start = file.find_last_of("\\/") + 1;
         scene.number = static_cast<uint32_t>(s_scenes.size()) + 1;
@@ -1132,6 +1415,18 @@ static void LoadBuildingScenes() {
         scene.pitch = -25.0f;
         scene.timeOfDay = 12 * 60;
         scene.building = file;
+
+        for (size_t comma = building.find(','); comma != std::string::npos;) {
+            const size_t next = building.find(',', comma + 1);
+
+            if (!ParseBuildingWord(building.substr(comma + 1, next == std::string::npos ? next : next - comma - 1), scene)) {
+                printf("not a building: %s\n", building.c_str());
+                return false;
+            }
+
+            comma = next;
+        }
+
         s_scenes.push_back(scene);
     }
 
@@ -1151,14 +1446,37 @@ static void LoadBuildingScenes() {
         scene.insideLiquid = true;
         s_scenes.push_back(scene);
     }
+
+    return true;
+}
+
+/** The buildings of a file, one a line, as after -building. */
+static bool ReadBuildingList(const char* path) {
+    FILE* const file = fopen(path, "r");
+    char line[1024];
+
+    if (!file) {
+        printf("could not read %s\n", path);
+        return false;
+    }
+
+    while (fgets(line, sizeof(line), file)) {
+        line[strcspn(line, "\t\r\n")] = '\0';
+
+        if (*line && *line != '#') {
+            s_options.building.push_back(line);
+        }
+    }
+
+    fclose(file);
+    return true;
 }
 
 static bool LoadScenes() {
     std::vector<std::string> lines;
 
     if (!s_options.building.empty() || !s_options.buildingLiquid.empty()) {
-        LoadBuildingScenes();
-        return true;
+        return LoadBuildingScenes();
     }
 
     if (s_options.scenes.empty()) {
@@ -1333,6 +1651,25 @@ static int Run(int argc, char** argv) {
             s_options.building.push_back(value);
         } else if (option == "-terrain") {
             s_options.terrain = std::max(atoi(value), 0);
+        } else if (option == "-building-list") {
+            if (!ReadBuildingList(value)) {
+                return EXIT_ARGUMENTS;
+            }
+        } else if (option == "-old-buildings") {
+            s_options.oldBuildings = atoi(value);
+        } else if (option == "-portals") {
+            s_options.portals = atoi(value);
+
+            if (!WorldSetPortals(s_options.portals)) {
+                puts("-portals 0 needs a program built with the debug features");
+                return EXIT_ARGUMENTS;
+            }
+        } else if (option == "-memory") {
+            s_options.memory = atoi(value);
+        } else if (option == "-first-sight") {
+            s_options.firstSight = atoi(value);
+        } else if (option == "-unready") {
+            s_options.unready = atoi(value);
         } else if (option == "-buildings") {
             s_options.buildings = std::max(atoi(value), 0);
         } else if (option == "-queries") {
@@ -1354,8 +1691,8 @@ static int Run(int argc, char** argv) {
         } else if (option == "-move" && sscanf(value, "%f,%f,%f,%f", &s_options.move[0], &s_options.move[1], &s_options.move[2], &s_options.move[3]) == 4) {
             continue;
         } else if (option == "-turn" && strchr(value, '=')) {
-            s_options.turn = value;
-            s_options.turn[s_options.turn.find('=')] = ' ';
+            s_options.turns.emplace_back(value);
+            s_options.turns.back()[strchr(value, '=') - value] = ' ';
         } else if (option == "-cvar" && strchr(value, '=')) {
             s_options.cvars.push_back(value);
         } else {

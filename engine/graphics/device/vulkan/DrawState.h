@@ -311,6 +311,18 @@ struct CGxDeviceVulkan::DrawState {
     }
 
     /**
+     * Binds a stream of vertices when it is not bound.
+     */
+    void BindVertexBuffer(VkCommandBuffer commands, uint32_t stream, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize stride) {
+        if (this->bound.vertexBuffers[stream] != buffer || this->bound.vertexOffsets[stream] != offset || this->bound.vertexStrides[stream] != stride) {
+            vkCmdBindVertexBuffers2(commands, stream, 1, &buffer, &offset, nullptr, &stride);
+            this->bound.vertexBuffers[stream] = buffer;
+            this->bound.vertexOffsets[stream] = offset;
+            this->bound.vertexStrides[stream] = stride;
+        }
+    }
+
+    /**
      * Binds a buffer of 16 bit indices when it is not bound.
      */
     void BindIndexBuffer(VkCommandBuffer commands, VkBuffer buffer, VkDeviceSize offset) {

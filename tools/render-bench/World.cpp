@@ -1,5 +1,7 @@
 #include "tools/render-bench/World.h"
 
+#include <windows.h>
+#include <psapi.h>
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -14,6 +16,8 @@
 #include "engine/ui/frames/CSimpleTop.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
+#include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/models/M2Scene.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/storm/storm.h"
@@ -30,15 +34,23 @@
 #include "engine/math/cmath.h"
 #include "engine/math/geometry/C3Ray.h"
 #include "engine/math/geometry/C3Segment.h"
+#include "game/world/buildings/BuildingAmbient.h"
 #include "game/world/buildings/BuildingData.h"
+#include "game/world/buildings/BuildingDraw.h"
+#include "game/world/buildings/BuildingLights.h"
 #include "game/world/buildings/CMapObj.h"
 #include "game/world/buildings/MapObjGroup.h"
 #include "game/world/buildings/MapObjDef.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
+#include "game/world/shadows/ShadowMaps.h"
 #include "game/world/time/FrameTime.h"
 #include "game/world/weather/MapWeather.h"
+#include "game/world/map/CMap.h"
+#include "game/world/map/MapDefs.h"
 #include "game/world/map/Types.h"
+#include "game/world/terrain/CMapArea.h"
+#include "game/world/terrain/CMapChunk.h"
 #include "game/world/World.h"
 #include "tools/render-bench/Buildings.h"
 #include "tools/render-bench/Clock.h"
@@ -52,6 +64,8 @@ static const MapRec* s_map;
 static int32_t s_timeOfDay;
 static WorldLook s_look;
 static CMapBaseObj* s_building;
+/// What WorldStandInBuilding made.
+static std::vector<CMapBaseObjLink*> s_buildingLinks;
 static float s_farClip;
 
 void WorldInitialize() {
@@ -85,6 +99,38 @@ int32_t WorldFindMap(const char* name) {
     }
 
     return -1;
+}
+
+WorldClouds WorldGetClouds() {
+    const DayNight::DNClouds& clouds = DayNight::g_clouds;
+    return { clouds.m_row, clouds.m_animFrame, clouds.m_texIndex, { clouds.m_prevRow.m_data, clouds.m_prevRow.m_data + clouds.m_prevRow.m_count } };
+}
+
+void WorldSetClouds(const WorldClouds& clouds) {
+    DayNight::g_clouds.m_row = clouds.row;
+    DayNight::g_clouds.m_animFrame = static_cast<uint16_t>(clouds.frame);
+    DayNight::g_clouds.m_texIndex = static_cast<uint8_t>(clouds.texture);
+    std::copy(clouds.lastRow.begin(), clouds.lastRow.end(), DayNight::g_clouds.m_prevRow.m_data);
+}
+
+void WorldResetClouds() {
+    DayNight::DNClouds& clouds = DayNight::g_clouds;
+    clouds.m_animTime = 0.0f;
+    clouds.m_animFrame = 0;
+    clouds.m_texIndex = 0;
+    std::fill_n(clouds.m_prevRow.m_data, clouds.m_prevRow.m_count, 0.0f);
+}
+
+void WorldRedrawClouds() {
+    DayNight::g_clouds.m_fullUpdate = 1;
+}
+
+void WorldRedrawShadows() {
+    CShadowMaps::OnMapLoad();
+}
+
+void WorldStartClouds(uint32_t row) {
+    DayNight::g_clouds.m_row = row % DayNight::g_clouds.m_size;
 }
 
 void WorldMoveCamera(const C3Vector& position, float yaw, float pitch) {
@@ -128,14 +174,19 @@ bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, 
     return true;
 }
 
+bool WorldSetPortals([[maybe_unused]] bool on) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    CWorld::SetNoPortalCulling(!on);
+    return true;
+#else
+    return on;
+#endif
+}
+
 bool WorldAddBuilding(const char* file, const C3Vector& position, CAaBox& bounds) {
     if (!s_map || s_building || !SFile::FileExists(file)) {
         return false;
     }
-
-#ifdef WOWDECOMP_DEBUG_FEATURES
-    CWorld::SetNoPortalCulling(true);
-#endif
 
     CMapBaseObj* const object = CWorld::ObjectCreate(file, position, 0.0f, 1, 0, 0, 0, nullptr, nullptr, 0);
     s_building = object;
@@ -149,6 +200,22 @@ bool WorldAddBuilding(const char* file, const C3Vector& position, CAaBox& bounds
     g_theGxDevicePtr->MasterEnableSet(GxMasterEnable_Fog, Gx_Disable);
     bounds = def->bbox;
     return true;
+}
+
+void WorldStandInBuilding(const C3Vector& position) {
+    const int32_t cellY = CMath::fint_((HALF_WORLD_SIZE - position.y) * OO_COORD_TO_SUBCHUNK - 0.5f);
+    const int32_t cellX = CMath::fint_((HALF_WORLD_SIZE - position.x) * OO_COORD_TO_SUBCHUNK - 0.5f);
+    CMapArea* const area = s_building ? CMap::GetAreaForCell(cellY, cellX) : nullptr;
+    CMapChunk* const chunk = area && !area->asyncObject ? area->GetChunkForCell(cellY, cellX) : nullptr;
+
+    if (!chunk || std::ranges::any_of(s_buildingLinks, [chunk](const CMapBaseObjLink* link) { return link->ref == chunk; })) {
+        return;
+    }
+
+    CMapBaseObjLink* const link = CMap::AllocBaseObjLink(s_building);
+    link->ref = chunk;
+    chunk->mapObjDefLinkList.LinkToTail(link);
+    s_buildingLinks.push_back(link);
 }
 
 namespace {
@@ -166,6 +233,46 @@ class QueryRandom {
 };
 
 } // namespace
+
+/** Asks for the light over the middle of each floor of a room, and compares it with that of the floor by the rule of the walls. */
+static void CheckRoomLight(CMapObj* mapObj, uint32_t index, uint32_t doodadSet, BuildingLines& lines) {
+    const BuildingRoot& root = *mapObj->root;
+    const BuildingGroup& data = *mapObj->groups[index]->data;
+
+    if (!root.filesByNumber || data.flags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK) {
+        return;
+    }
+
+    const C3Vector ambient(BuildingAmbient(root, data, doodadSet));
+
+    for (uint32_t face = 0; face < data.faces.Count(); face++) {
+        const uint32_t corners[3] = { data.faces.Corner(3 * face), data.faces.Corner(3 * face + 1), data.faces.Corner(3 * face + 2) };
+
+        if (std::min({ data.normals[corners[0]].z, data.normals[corners[1]].z, data.normals[corners[2]].z }) < 0.7f) {
+            continue;
+        }
+
+        C3Vector middle(0.0f, 0.0f, 0.0f);
+        C3Vector floor = ambient;
+
+        for (const uint32_t corner : corners) {
+            middle += data.positions[corner] * (1.0f / 3.0f);
+            floor += data.colors.empty() ? C3Vector(0.0f, 0.0f, 0.0f) : C3Vector(data.colors[corner]) * (2.0f / 3.0f);
+        }
+
+        const C3Vector lamps = BuildingLightAt(root, data, middle, C3Vector(0.0f, 0.0f, 1.0f));
+        const C3Vector expected = WithLamps(floor, lamps);
+        CImVector color;
+        uint8_t flag = 0;
+        const bool answered = mapObj->QueryLighting(index, middle, face, doodadSet, &color, &flag);
+        const C3Vector light(color);
+        const auto differs = [](float a, float b) { return fabsf(a - std::min(b, 1.0f)) > 4.0f / 255.0f; };
+        lines.floors++;
+        lines.floorsWithLamps += lamps.x + lamps.y + lamps.z > 0.0f;
+        lines.floorsDifferent += !answered || differs(light.x, expected.x) || differs(light.y, expected.y) || differs(light.z, expected.z);
+        lines.floorSum += std::max({ color.r, color.g, color.b });
+    }
+}
 
 bool WorldCheckBuildingLines(uint32_t count, BuildingLines& lines) {
     // Not asked: the faces that are blended only (WORLD_QUERY_WMO_NON_OPAQUE). The two ways the client walks a
@@ -212,6 +319,8 @@ bool WorldCheckBuildingLines(uint32_t count, BuildingLines& lines) {
             lines.colorSum += static_cast<uint64_t>(color.r) + color.g + color.b;
             lines.colorCount += 3;
         }
+
+        CheckRoomLight(mapObj, index, static_cast<CMapObjDef*>(s_building)->doodadSet, lines);
 
         if (data.nodes.empty()) {
             lines.groupsWithoutTree++;
@@ -314,6 +423,126 @@ bool WorldBuildingLiquidPoint(C3Vector& point) {
     return false;
 }
 
+bool WorldBuildingInsidePoint(int32_t wanted, C3Vector& point, float& yaw) {
+    static const uint32_t STEPS = 9;
+    static const uint32_t DIRECTIONS = 24;
+    static const float EYES = 1.8f;
+    static const float FAR_ENOUGH = 60.0f;
+    /// What a way out counts for: better than a wall at the nose, less than a hall.
+    static const float OPEN = 8.0f;
+
+    if (!s_building) {
+        return false;
+    }
+
+    CMapObjDef* const def = static_cast<CMapObjDef*>(s_building);
+    CMapObj* const mapObj = def->mapObj;
+    CMapObjGroup* chosen = nullptr;
+    uint32_t chosenIndex = 0;
+    uint32_t most = 0;
+
+    for (uint32_t index = 0; index < mapObj->root->groups.size(); index++) {
+        CMapObjGroup* const group = mapObj->groups[index];
+
+        if (wanted >= 0 && index != static_cast<uint32_t>(wanted)) {
+            continue;
+        }
+
+        if (!group->IsLoaded() && !group->asyncObject) {
+            mapObj->ReadGroup(index);
+        }
+
+        mapObj->WaitLoadGroup(index);
+
+        if (group->data && !group->data->nodes.empty()) {
+            const bool inside = !(group->data->flags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK);
+            const uint32_t size = group->data->faces.Count() + (inside ? 0x80000000u : 0);
+
+            if (size > most) {
+                most = size;
+                chosen = group;
+                chosenIndex = index;
+            }
+        }
+    }
+
+    if (!chosen) {
+        return false;
+    }
+
+    const uint16_t ignore = static_cast<uint16_t>(CMapObj::CreateWmoIgnoreFlags(WORLD_QUERY_WMO_RENDER));
+    const auto distance = [&](const C3Vector& start, const C3Vector& direction, float length) {
+        C3Segment line;
+        line.start = start;
+        line.end = start + direction * length;
+        float t = 1.0f;
+        int32_t face = -1;
+        return chosen->Intersect(line, &t, WORLD_QUERY_WMO_RENDER, ignore, &face) ? t * length : -1.0f;
+    };
+
+    const CAaBox& box = chosen->data->bounds;
+    const C3Vector size = box.t - box.b;
+    float best = 0.0f;
+    C3Vector local;
+    C3Vector ahead;
+
+    for (uint32_t i = 0; i < STEPS * STEPS * STEPS; i++) {
+        const auto part = [](uint32_t step) { return (static_cast<float>(step) + 0.5f) / static_cast<float>(STEPS); };
+        C3Vector eyes(box.b.x + size.x * part(i % STEPS), box.b.y + size.y * part(i / STEPS % STEPS), box.b.z + size.z * part(i / STEPS / STEPS));
+        const float floor = distance(eyes, C3Vector(0.0f, 0.0f, -1.0f), size.z);
+        const float ceiling = distance(eyes, C3Vector(0.0f, 0.0f, 1.0f), size.z);
+
+        if (floor < 0.0f || floor + std::max(ceiling, 0.0f) < EYES + 0.3f) {
+            continue;
+        }
+
+        eyes.z += EYES - floor;
+        float sum = ceiling < 0.0f ? 0.0f : OPEN;
+        float farthest = 0.0f;
+        C3Vector way(1.0f, 0.0f, 0.0f);
+
+        for (uint32_t k = 0; k < DIRECTIONS; k++) {
+            const float angle = static_cast<float>(k) * (2.0f * 3.14159265f / static_cast<float>(DIRECTIONS));
+            const C3Vector direction(cosf(angle), sinf(angle), 0.0f);
+            const float wall = distance(eyes, direction, FAR_ENOUGH);
+            sum += wall < 0.0f ? OPEN : wall;
+
+            if (wall > farthest) {
+                farthest = wall;
+                way = direction;
+            }
+        }
+
+        if (sum > best) {
+            best = sum;
+            local = eyes;
+            ahead = eyes + way;
+        }
+    }
+
+    if (best <= 0.0f) {
+        return false;
+    }
+
+    point = local * def->mat;
+    const C3Vector to = ahead * def->mat;
+    yaw = atan2f(to.y - point.y, to.x - point.x);
+    printf("inside: group %u, %u faces\n", chosenIndex, chosen->data->faces.Count());
+    return true;
+}
+
+void WorldPrintMemory(const char* name) {
+    PROCESS_MEMORY_COUNTERS process = {};
+    process.cb = sizeof(process);
+    K32GetProcessMemoryInfo(GetCurrentProcess(), &process, sizeof(process));
+    VmaTotalStatistics card = {};
+    vmaCalculateStatistics(static_cast<CGxDeviceVulkan*>(g_theGxDevicePtr)->m_vk.m_allocator, &card);
+    printf("memory: %s: %.1f MB in the program, %.1f MB on the card in %u pieces\n", name, static_cast<double>(process.PagefileUsage) / 1048576.0,
+        static_cast<double>(card.total.statistics.allocationBytes) / 1048576.0, card.total.statistics.allocationCount);
+    const GxVk::WorldTables::Counts counts = static_cast<WorldRendererVulkan*>(g_theGxDevicePtr->World())->Tables().Count();
+    printf("memory: %s: %u materials and %u textures with a number, room for %u lights\n", name, counts.materials, counts.textures, counts.lightRoom);
+}
+
 void WorldSeeAsFarAs(float distance) {
     World::farClip = std::max(World::farClip, distance);
 }
@@ -324,6 +553,13 @@ void WorldClose() {
     }
 
     EntitiesDestroy();
+
+    // The land would destroy the building too.
+    for (CMapBaseObjLink* link : s_buildingLinks) {
+        CMap::FreeBaseObjLink(link);
+    }
+
+    s_buildingLinks.clear();
 
     if (s_building) {
         CWorld::ObjectDestroy(s_building);
@@ -405,6 +641,7 @@ static void RenderWorld(CGCamera* camera, float elapsedSec) {
     CWorldScene::RenderDetailDoodads();
 
     if (World::SceneCamLiquidStatus(nullptr)) {
+        BuildingDraw::DrawSeenThrough();
         CWorldScene::RenderBarriers(elapsedSec);
         scene->Draw(M2PASS_1);
         CWorldScene::RenderWeather();
@@ -413,6 +650,7 @@ static void RenderWorld(CGCamera* camera, float elapsedSec) {
     } else {
         scene->Draw(M2PASS_2);
         CWorldScene::RenderLiquidPass();
+        BuildingDraw::DrawSeenThrough();
         CWorldScene::RenderWeather();
         CWorldScene::RenderBarriers(elapsedSec);
         scene->Draw(M2PASS_1);
@@ -428,7 +666,7 @@ static void RenderWorld(CGCamera* camera, float elapsedSec) {
     FFX::Finish();
 }
 
-void WorldDraw(float elapsedSec, const std::function<void()>& after) {
+void WorldDrawFrame(float elapsedSec, const std::function<void()>& after) {
     CImVector black;
     black.b = 0x00;
     black.g = 0x00;

@@ -27,16 +27,18 @@ static const uint SHADOW_COARSE = 2;
 struct ShadowPlace {
     /// In the near map, and the distance along the view in w.
     [[vk::location(5)]] float4 nearDistance : SHADOW0;
-    /// In the bands. In w: the height over ShadowGpu::cutoff, how much the surface faces the light, and the size of a texel.
+    /// In the bands. In w: the height over ShadowGpu::cutoff, that of inside once it knows (BetweenShadows), how much the surface faces
+    /// the light, and the size of a texel.
     [[vk::location(6)]] float4 band0Height : SHADOW1;
     [[vk::location(7)]] float4 band1Facing : SHADOW2;
     [[vk::location(8)]] float4 band2Texel : SHADOW3;
     /// The slots of the four maps, packed as those of a stage (Interface.h).
     [[vk::location(9)]] nointerpolation uint4 maps : SHADOW4;
-    /// GXVK_SHADOW_*.
-    [[vk::location(10)]] nointerpolation uint rule : SHADOW5;
+    /// GXVK_SHADOW_*, then the slots of the near map of inside, for a surface between inside and outside.
+    [[vk::location(10)]] nointerpolation uint2 ruleInside : SHADOW5;
     /// The alpha a pixel needs, not cut to 8 bits.
     [[vk::location(11)]] nointerpolation float alphaTest : SHADOW6;
+
 };
 
 /// @param number  of a ShadowGpu, 0 for no shadow
@@ -52,7 +54,20 @@ ShadowPlace FindShadow(uint number, float3 position, float3 normal, float distan
         place.band1Facing = float4(mul(shadow.toMap[2], from), dot(shadow.mapDirection, normal));
         place.band2Texel = float4(mul(shadow.toMap[3], from), shadow.texelSize);
         place.maps = uint4(GetTextureSlots(shadow.maps[0]), GetTextureSlots(shadow.maps[1]), GetTextureSlots(shadow.maps[2]), GetTextureSlots(shadow.maps[3]));
-        place.rule = shadow.rule;
+        place.ruleInside.x = shadow.rule;
+    }
+
+    return place;
+}
+
+/// The shadow of a vertex between inside and outside. The maps of outside hold the walls and the roof, which would darken the whole
+/// room: inside, only what moves gives a shadow. Both near maps are drawn from the same place.
+/// @param inside  the number of a ShadowGpu of the rule GXVK_SHADOW_NEAR, 0 for no shadow
+ShadowPlace BetweenShadows(ShadowPlace place, uint inside, float3 position) {
+    if (inside != 0) {
+        const ShadowGpu shadow = GetShadow(inside);
+        place.band0Height.w = dot(shadow.cutoff, float4(position, 1.0));
+        place.ruleInside.y = GetTextureSlots(shadow.maps[0]);
     }
 
     return place;
@@ -93,16 +108,17 @@ float ReadMap(uint map, float3 place, float texel, uint step) {
     return sum / (1.0 + 8.0 / step);
 }
 
-float ReadNearMap(ShadowPlace place) {
+/// @param map  the slots of the one of outside or of inside
+float ReadNearMap(ShadowPlace place, uint map, uint rule) {
     const float3 near = place.nearDistance.xyz;
     const float texel = place.band2Texel.w;
 
-    if (place.rule == GXVK_SHADOW_DYNAMIC_BANDS) {
-        return MapEdge(near) < SHADOW_MAP_END ? ReadMap(place.maps.x, near, texel, SHADOW_COARSE) : 1.0;
+    if (rule == GXVK_SHADOW_DYNAMIC_BANDS) {
+        return MapEdge(near) < SHADOW_MAP_END ? ReadMap(map, near, texel, SHADOW_COARSE) : 1.0;
     }
 
     const float fade = MapFade(near, SHADOW_NEAR_FADE);
-    return fade > SHADOW_LEAST_FADE ? lerp(1.0, ReadMap(place.maps.x, near, texel, place.nearDistance.w > SHADOW_FINE_DISTANCE ? SHADOW_COARSE : SHADOW_FINE), fade) : 1.0;
+    return fade > SHADOW_LEAST_FADE ? lerp(1.0, ReadMap(map, near, texel, place.nearDistance.w > SHADOW_FINE_DISTANCE ? SHADOW_COARSE : SHADOW_FINE), fade) : 1.0;
 }
 
 float ReadBands(ShadowPlace place) {
@@ -121,11 +137,19 @@ float ReadBands(ShadowPlace place) {
 }
 
 /// What a shadow leaves of the light, 1 for all of it.
-float ShadowLeaves(ShadowPlace place) {
-    float lit = lerp(ReadNearMap(place), 1.0, saturate(place.band0Height.w));
+/// @param outside  how much of the light comes from outside, read for the newer buildings alone
+float ShadowLeaves(ShadowPlace place, float outside) {
+    const uint rule = place.ruleInside.x;
+    const float cut = saturate(place.band0Height.w);
+    float lit = 1.0;
 
-    if (place.rule != GXVK_SHADOW_NEAR) {
-        lit = min(lit, ReadBands(place));
+    [branch] if (!IsBuilding() || outside > 0.0) {
+        lit = ReadNearMap(place, place.maps.x, rule);
+        lit = rule == GXVK_SHADOW_NEAR ? lerp(lit, 1.0, cut) : min(lit, ReadBands(place));
+    }
+
+    [branch] if (IsBuilding() && outside < 1.0) {
+        lit = lerp(lerp(ReadNearMap(place, place.ruleInside.y, GXVK_SHADOW_NEAR), 1.0, cut), lit, saturate(outside));
     }
 
     // Along the light a map says nothing sure of a surface, which is dark by itself: no shadow there.

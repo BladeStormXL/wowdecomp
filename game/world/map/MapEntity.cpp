@@ -665,13 +665,13 @@ bool CMapEntity::QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, 
 
     if (faceIndex) {
         C3Vector local = *pos * mapObjDef->invMat;
-        result = mapObjDef->mapObj->QueryLighting(groupNum, local, *faceIndex, &color, &flag);
+        result = mapObjDef->mapObj->QueryLighting(groupNum, local, *faceIndex, mapObjDef->doodadSet, &color, &flag);
     } else {
         C3Vector local = this->position * mapObjDef->invMat;
         C3Segment seg;
         seg.start = C3Vector(local.x, local.y, local.z + 1.0f);
         seg.end = C3Vector(local.x, local.y, local.z - 12.0f);
-        result = mapObjDef->mapObj->QueryLighting(groupNum, seg, &color, &flag);
+        result = mapObjDef->mapObj->QueryLighting(groupNum, seg, mapObjDef->doodadSet, &color, &flag);
     }
 
     if (!result) {

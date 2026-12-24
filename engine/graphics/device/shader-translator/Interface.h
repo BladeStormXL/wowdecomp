@@ -18,6 +18,7 @@
 #define GXVK_INPUT_TANGENT 6
 #define GXVK_INPUT_BINORMAL 7
 #define GXVK_INPUT_TEXCOORD0 8 // to TEXCOORD7 at 15
+#define GXVK_INPUT_LAYERS 12 // in a program of the world, which has no TEXCOORD4
 #define GXVK_INPUTS 16
 
 // Varying locations: one vec4 each, all written by every vertex program.

@@ -188,8 +188,8 @@ struct BuildingLight {
 };
 
 /**
- * A light of the newer kind: a point or a spot with two colours, a flicker and a texture it projects. Nothing draws
- * them yet.
+ * A light of the newer kind: a point or a spot with two colours, a flicker and a texture it projects. BuildingLights.h
+ * says what is drawn of it.
  */
 struct BuildingNewLight {
     enum class Kind : uint32_t {
@@ -231,7 +231,7 @@ struct BuildingNewLight {
     Flicker flickerMode = Flicker::Off;
     /// The texture the light projects; a cube for a point. No file: none.
     FileRef cookie;
-    /// For a spot: how fast it fades from its middle, and the angles where the fade starts and ends, in radians.
+    /// For a spot: how fast it fades from its middle, and the angles where the fade starts and ends, in radians and from side to side.
     float falloff = 0.0f;
     float innerAngle = 0.0f;
     float outerAngle = 0.0f;
@@ -294,7 +294,8 @@ struct BuildingRoot {
         UNIFIED_RENDER = 0x2,
         /// The liquid of a group is a row of LiquidType and not one of the four old kinds.
         LIQUID_TYPE_IDS = 0x4,
-        /// The alpha of the vertex colours is left as the file has it.
+        /// The vertex colours are as the client draws them. The alpha is left as the file has it in the stock files;
+        /// in the newer ones it is still written outside the batches in between: see BuildingGroup::colors.
         NO_VERTEX_ALPHA_FIX = 0x8,
         /// The groups have files of lower levels of detail.
         HAS_LEVELS = 0x10,
@@ -465,13 +466,14 @@ struct BuildingBatch {
     uint8_t flags = 0;
 };
 
-/** A light of a group itself, of the kind that came between the first lights and the newer ones. Nothing draws them yet. */
+/** A light of a group itself, of the kind that came between the first lights and the newer ones. See BuildingLights.h. */
 struct BuildingPointLight {
     CImVector color;
     C3Vector position;
-    float intensity = 0.0f;
+    /// Full light up to here, none from attenEnd on.
     float attenStart = 0.0f;
     float attenEnd = 0.0f;
+    float intensity = 0.0f;
 };
 
 /** The point lights of a group that go with one set of lights. */
@@ -589,7 +591,8 @@ struct BuildingGroup {
     /// Of a split parent: its first child. Of a split child: its parent, and the next child. NO_GROUP for none.
     uint16_t splitParentOrFirstChild = NO_GROUP;
     uint16_t splitNextChild = NO_GROUP;
-    /// The ambient colour of the group in place of the root's, when the file has one.
+    /// The ambient colour of the group in place of the root's, when the file has one. White with full alpha is what
+    /// the files hold for none.
     bool hasAmbientColor = false;
     CImVector ambientColor;
     uint32_t areaGroupId = 0;
@@ -611,6 +614,8 @@ struct BuildingGroup {
     /// As many lists as the file has, each as long as positions.
     std::span<const C2Vector> texCoords[MAX_TEXTURE_COORDS];
     /// Empty, or as long as positions. Changed once on the main thread: the attenuation toward portals.
+    /// In a newer file the alpha is how much of the light is the one of outside: 255 for a group outside, 0 for one
+    /// inside, and as the file has it for the batches in between, the first ones, until the attenuation writes it.
     std::span<CImVector> colors;
     std::span<const CImVector> colors2;
     /// Weights more than colours, for the shaders Parallax and NineTextures; empty, or as long as positions.

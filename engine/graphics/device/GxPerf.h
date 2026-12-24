@@ -23,6 +23,7 @@
 // Not in 0.5.3:
 //   GpuMicroseconds    Frames::Submit (Vulkan): the time the GPU took for the submissions found finished in the frame,
 //                      which are those of a frame or two before
+//   PipelineMicroseconds WorldPipelines::Get (Vulkan): the time draws of the world waited for their pipelines
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
 
@@ -45,7 +46,8 @@ enum EGxPerfCounter {
     GxPerf_VertexBytes = 11,
     GxPerf_IndexBytes = 12,
     GxPerf_GpuMicroseconds = 13,
-    GxPerfCounters_Last = 14,
+    GxPerf_PipelineMicroseconds = 14,
+    GxPerfCounters_Last = 15,
 };
 
 // 0.5.3 0x0058E7A0: what the last frame counted.

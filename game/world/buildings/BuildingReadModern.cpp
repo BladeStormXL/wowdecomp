@@ -24,6 +24,9 @@ constexpr size_t POINT_LIGHT_SET_SIZE = 8;
 constexpr size_t NARROW_FACE_SIZE = 2;
 constexpr size_t WIDE_FACE_SIZE = 4;
 
+/// What a group holds for no ambient colour of its own.
+constexpr uint32_t NO_AMBIENT_COLOR = 0xFFFFFFFF;
+
 constexpr uint8_t BATCH_WIDE_MATERIAL = 0x2;
 /// The flags of a batch that is drawn: its high bits are the client's own while drawing.
 constexpr uint8_t BATCH_FILE_FLAGS = 0x0F;
@@ -177,6 +180,36 @@ const char* ReadBatches(std::span<BuildingBatch> out, Bytes chunk, const Buildin
 /** Sets or clears the bit of the flags that announces a list, from the list itself. */
 void Announce(uint32_t& flags, uint32_t bit, bool held) {
     flags = held ? flags | bit : flags & ~bit;
+}
+
+/**
+ * The first vertex colours of a newer group as its materials expect them: light without the ambient colour, which the
+ * drawing has to add, and in the alpha how much of the light is the one of outside.
+ *
+ * @param inBetween    how many vertices, the first ones, belong to the batches between inside and outside
+ */
+void PrepareColors(std::span<CImVector> colors, size_t inBetween, bool outside, const BuildingRootFacts& root) {
+    if (!(root.flags & BuildingRoot::NO_VERTEX_ALPHA_FIX)) {
+        const CImVector ambient = root.flags & BuildingRoot::UNIFIED_RENDER ? CImVector() : root.ambientColor;
+
+        for (size_t i = 0; i < colors.size(); i++) {
+            CImVector& color = colors[i];
+            const int32_t alpha = color.a;
+
+            const auto prepare = [&](uint8_t value, uint8_t base) {
+                const int32_t light = i < inBetween ? (value - base) * (255 - alpha) / 255 : value + value * alpha / 64 - base;
+                return static_cast<uint8_t>(std::clamp(light / 2, 0, 255));
+            };
+
+            color.r = prepare(color.r, ambient.r);
+            color.g = prepare(color.g, ambient.g);
+            color.b = prepare(color.b, ambient.b);
+        }
+    }
+
+    for (CImVector& color : colors.subspan(std::min(inBetween, colors.size()))) {
+        color.a = outside ? 0xFF : 0;
+    }
 }
 
 } // namespace
@@ -731,7 +764,7 @@ std::unique_ptr<BuildingGroup> ReadModernBuildingGroup(Bytes file, const Buildin
         group->splitNextChild = next >= 0 ? static_cast<uint16_t>(next) : BuildingGroup::NO_GROUP;
     }
 
-    if (ambientColor.size() >= sizeof(CImVector)) {
+    if (ambientColor.size() >= sizeof(CImVector) && Load<uint32_t>(ambientColor, 0) != NO_AMBIENT_COLOR) {
         group->hasAmbientColor = true;
         group->ambientColor = Load<CImVector>(ambientColor, 0);
     }
@@ -814,9 +847,8 @@ std::unique_ptr<BuildingGroup> ReadModernBuildingGroup(Bytes file, const Buildin
         return Refuse(report, ChunkTag("MOBA"), "a batch has vertices past the end of the list");
     }
 
-    if (!group->colors.empty() && !(root.flags & BuildingRoot::NO_VERTEX_ALPHA_FIX)) {
-        FixColorAlpha(group->colors, group->transBatchCount ? batchList[group->transBatchCount - 1].vertexEnd + 1 : 0);
-    }
+    const size_t inBetween = group->transBatchCount ? size_t{ batchList[group->transBatchCount - 1].vertexEnd } + 1 : 0;
+    PrepareColors(group->colors, inBetween, fileFlags & BuildingGroup::F_EXTERIOR, root);
 
     std::span<uint16_t> lightList = PlaceCopy<uint16_t>(block, lightsAt, lightCount, lights);
     std::span<uint16_t> newLightList = PlaceCopy<uint16_t>(block, newLightsAt, newLightCount, newLights);
@@ -859,9 +891,9 @@ std::unique_ptr<BuildingGroup> ReadModernBuildingGroup(Bytes file, const Buildin
         BuildingPointLight& light = *new (&pointLightList[i]) BuildingPointLight();
         light.color = Load<CImVector>(record, 0x04);
         light.position = Load<C3Vector>(record, 0x08);
-        light.intensity = Load<float>(record, 0x14);
-        light.attenStart = Load<float>(record, 0x18);
-        light.attenEnd = Load<float>(record, 0x1C);
+        light.attenStart = Load<float>(record, 0x14);
+        light.attenEnd = Load<float>(record, 0x18);
+        light.intensity = Load<float>(record, 0x1C);
     }
 
     std::span<BuildingPointLightSet> pointLightSetList = Place<BuildingPointLightSet>(block, pointLightSetsAt, pointLightSetCount);

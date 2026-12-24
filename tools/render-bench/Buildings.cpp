@@ -1,10 +1,14 @@
 #include "tools/render-bench/Buildings.h"
 #include <windows.h>
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+#include <limits>
 #include <map>
 #include <memory>
 #include <span>
@@ -18,6 +22,7 @@
 #include "engine/math/geometry/C3Ray.h"
 #include "engine/math/geometry/C3Segment.h"
 #include "game/data/Types.h"
+#include "game/world/buildings/BuildingLights.h"
 #include "game/world/buildings/BuildingRead.h"
 #include "game/world/buildings/MapObjGroup.h"
 #include "game/world/queries/AaBsp.h"
@@ -27,6 +32,14 @@
 // See Buildings.h.
 
 namespace {
+
+double Seconds() {
+    LARGE_INTEGER now;
+    LARGE_INTEGER frequency;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&frequency);
+    return static_cast<double>(now.QuadPart) / static_cast<double>(frequency.QuadPart);
+}
 
 struct File {
     std::unique_ptr<std::byte[]> bytes;
@@ -535,6 +548,132 @@ bool Use(const BuildingGroup& group, const BuildingRootFacts& root) {
     return true;
 }
 
+/**
+ * Lamps no file has: numbers that are not one, reaches and angles of 0, reaches that end before they start. Whatever they are, what a
+ * vertex receives is a finite number and no less than 0.
+ */
+bool CheckOddLamps() {
+    static constexpr uint32_t ROUNDS = 200000;
+    static constexpr uint16_t LAMPS = 4;
+    Random random;
+    uint32_t shining = 0;
+    uint32_t lit = 0;
+    uint32_t wrong = 0;
+    const auto odd = [&]() {
+        switch (random.Below(10)) {
+            case 0: return 0.0f;
+            case 1: return -1.0f;
+            case 2: return std::numeric_limits<float>::infinity();
+            case 3: return std::numeric_limits<float>::quiet_NaN();
+            case 4: return std::numeric_limits<float>::max();
+            case 5: return std::bit_cast<float>(random.Next());
+            default: return static_cast<float>(random.Below(1000)) * 0.02f;
+        }
+    };
+
+    for (uint32_t round = 0; round < ROUNDS; round++) {
+        const C3Vector vertex(static_cast<float>(random.Below(20)), static_cast<float>(random.Below(20)), 5.0f);
+        const C3Vector normal(0.0f, 0.0f, 1.0f);
+        std::array<BuildingNewLight, LAMPS> lights;
+        std::array<BuildingPointLight, LAMPS> points;
+        std::array<uint16_t, LAMPS> numbers;
+
+        for (uint16_t i = 0; i < LAMPS; i++) {
+            const auto somewhere = [&]() { return random.Below(4) ? C3Vector(vertex.x + odd(), vertex.y, vertex.z + odd()) : vertex; };
+            BuildingNewLight& light = lights[i];
+            light.type = static_cast<BuildingNewLight::Kind>(random.Below(3));
+            light.innerColor = std::bit_cast<CImVector>(random.Next());
+            light.position = somewhere();
+            light.rotation = C3Vector(odd(), odd(), odd());
+            light.attenStart = odd();
+            light.attenEnd = odd();
+            light.intensity = odd();
+            light.falloff = odd();
+            light.innerAngle = odd();
+            light.outerAngle = random.Below(2) ? odd() : light.innerAngle;
+            points[i] = { std::bit_cast<CImVector>(random.Next()), somewhere(), odd(), odd(), odd() };
+            numbers[i] = i;
+        }
+
+        BuildingRoot root;
+        BuildingGroup group;
+        root.newLights = lights;
+        group.newLights = numbers;
+        group.pointLights = points;
+        shining += static_cast<uint32_t>(BuildingLamps(root.newLights, group).size());
+        const C3Vector squares = BuildingLightAt(root, group, vertex, normal);
+
+        for (const float square : { squares.x, squares.y, squares.z }) {
+            wrong += !std::isfinite(square) || square < 0.0f;
+            lit += square > 0.0f;
+        }
+    }
+
+    printf("odd lamps: %u kept of %u, %u colours lit, %u wrong\n", shining, 2 * LAMPS * ROUNDS, lit, wrong);
+    return !wrong;
+}
+
+/** What the lamps of the groups cost. */
+struct LampCounts {
+    uint32_t groups = 0;
+    uint64_t vertices = 0;
+    uint64_t lit = 0;
+    double seconds = 0.0;
+    double longest = 0.0;
+    std::string longestName;
+
+    void Add(const std::string& name, const BuildingRoot& root, const BuildingGroup& group) {
+        if (group.newLights.empty() && group.pointLights.empty()) {
+            return;
+        }
+
+        const double start = Seconds();
+        const std::vector<CImVector> colors = BuildingLampColors(root.newLights, group);
+        const double taken = Seconds() - start;
+        this->groups++;
+        this->vertices += colors.size();
+        this->lit += std::ranges::count_if(colors, [](const CImVector& color) { return color.r || color.g || color.b; });
+        this->seconds += taken;
+
+        if (taken > this->longest) {
+            this->longest = taken;
+            this->longestName = name;
+        }
+    }
+};
+
+/** The light the groups hold as it is after the read: to compare with sums made from the files. */
+struct GroupLight {
+    uint32_t ownAmbient = 0;
+    uint64_t vertices = 0;
+    uint64_t red = 0;
+    uint64_t green = 0;
+    uint64_t blue = 0;
+    uint64_t outside = 0;
+    uint32_t points = 0;
+    uint32_t pointsInOrder = 0;
+    float brightestPoint = 0.0f;
+
+    void Add(const BuildingGroup& group) {
+        this->ownAmbient += group.hasAmbientColor;
+
+        for (const BuildingPointLight& light : group.pointLights) {
+            this->points++;
+            this->pointsInOrder += light.attenStart < light.attenEnd;
+            this->brightestPoint = std::max(this->brightestPoint, light.intensity);
+        }
+
+        this->vertices += group.colors.size();
+
+        for (const CImVector& color : group.colors) {
+            this->red += color.r;
+            this->green += color.g;
+            this->blue += color.b;
+            this->outside += color.a;
+        }
+    }
+};
+
 /** What was read of one kind of building, stock or newer. */
 struct Counts {
     uint32_t rootsRead = 0;
@@ -557,14 +696,6 @@ struct Sample {
     bool isRoot = false;
     uint8_t level = 0;
 };
-
-double Seconds() {
-    LARGE_INTEGER now;
-    LARGE_INTEGER frequency;
-    QueryPerformanceCounter(&now);
-    QueryPerformanceFrequency(&frequency);
-    return static_cast<double>(now.QuadPart) / static_cast<double>(frequency.QuadPart);
-}
 
 /** How many of the files a kind of thing names by number have a name, and are in the archives. */
 struct NamedFiles {
@@ -807,6 +938,8 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
     size_t filesTaken = 0;
     Counts stock;
     Counts modern;
+    GroupLight modernLight;
+    LampCounts lampCounts;
     NamedFiles textures;
     NamedFiles models;
     uint32_t groupsNamedByTable = 0;
@@ -842,7 +975,7 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
     };
 
     // A group of a building, read and used. False for a file that was read and refused.
-    const auto readGroup = [&](const std::string& name, File& file, const BuildingRootFacts& rootFacts, uint8_t level, Counts& counts, uint64_t& held) {
+    const auto readGroup = [&](const std::string& name, File& file, const BuildingRoot* root, const BuildingRootFacts& rootFacts, uint8_t level, Counts& counts, uint64_t& held) {
         ReadReport report;
         const std::unique_ptr<BuildingGroup> group = ReadBuildingGroup(file.All(), rootFacts, report, level);
         note(report);
@@ -856,6 +989,16 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
         (level ? counts.lowerRead : counts.groupsRead)++;
         counts.groupsTooWide += !group->faces.FitsCorners16();
         faults += !Use(*group, rootFacts);
+
+        if (rootFacts.filesByNumber) {
+            modernLight.Add(*group);
+        }
+
+        // The client opens no lower level yet.
+        if (root && !level) {
+            lampCounts.Add(name, *root, *group);
+        }
+
         liquidsWithoutMaterial += (group->flags & BuildingGroup::F_HAS_LIQUID) && group->liquid.material == BuildingLiquid::NO_MATERIAL;
         counts.fileBytes += file.size;
         counts.heldBytes += group->block.size;
@@ -956,7 +1099,7 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
                 groupFilesSeen[seen] = true;
                 bytes += groupFile.size;
                 files++;
-                readGroup(groupName, groupFile, rootFacts, level, counts, held);
+                readGroup(groupName, groupFile, root.get(), rootFacts, level, counts, held);
             }
         }
 
@@ -1008,7 +1151,7 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
         }
 
         uint64_t held = 0;
-        readGroup(name, file, root->second, 0, stock, held);
+        readGroup(name, file, nullptr, root->second, 0, stock, held);
         stock.seconds += Seconds() - start;
     }
 
@@ -1030,6 +1173,13 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
         printf("last level in the second facts of a group: %u groups; %u differ from the last file their root names; "
                "largest %u; largest unknown number after it %u\n",
             lastLevelGroups, lastLevelDifferent, lastLevelMost, unknownMost);
+        printf("newer groups with an ambient colour of their own: %u; first colours: %llu vertices, red %llu, green %llu, blue %llu, outside %llu\n", modernLight.ownAmbient,
+            static_cast<unsigned long long>(modernLight.vertices), static_cast<unsigned long long>(modernLight.red), static_cast<unsigned long long>(modernLight.green),
+            static_cast<unsigned long long>(modernLight.blue), static_cast<unsigned long long>(modernLight.outside));
+        printf("point lights of the newer groups: %u, %u of them end after they start, the brightest %.2f\n", modernLight.points, modernLight.pointsInOrder,
+            static_cast<double>(modernLight.brightestPoint));
+        printf("lamps: %u groups, %llu vertices with a light kept for them, %llu of them lit; %.2f ms for all, %.2f ms at most (%s)\n", lampCounts.groups, static_cast<unsigned long long>(lampCounts.vertices),
+            static_cast<unsigned long long>(lampCounts.lit), lampCounts.seconds * 1000.0, lampCounts.longest * 1000.0, lampCounts.longestName.c_str());
         textures.Print("textures");
         models.Print("models");
     }
@@ -1078,6 +1228,7 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
     }
 
     const bool wide = CheckWideGroup();
+    const bool lamps = CheckOddLamps();
     fflush(stdout);
-    return wide && !stock.rootsRefused && !stock.groupsRefused && !modern.rootsRefused && !modern.groupsRefused && !modern.groupsMissing && !faults;
+    return wide && lamps && !stock.rootsRefused && !stock.groupsRefused && !modern.rootsRefused && !modern.groupsRefused && !modern.groupsMissing && !faults;
 }

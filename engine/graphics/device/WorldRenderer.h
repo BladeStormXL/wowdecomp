@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include "engine/graphics/device/Types.h"
 #include "engine/graphics/device/world-programs/Records.h"
@@ -81,7 +82,12 @@ struct WorldPipeline {
  */
 struct WorldDraw {
     WorldPipeline pipeline;
+    /// GXVK_FORMULA_*, to draw with while the pipeline is not ready, and where the card refuses it: one that reads the same vertices
+    /// and records. While that one is not ready either nothing is drawn, and the draw never waits. Without it the draw waits.
+    std::optional<uint32_t> standIn;
     CGxBuf* vertices = nullptr;
+    /// A BuildingLayersVertex for each of them, for a formula that reads it (ReadsTwoStreams): without it standIn is drawn.
+    CGxBuf* layers = nullptr;
     /// Indices of 16 bits.
     CGxBuf* indices = nullptr;
     uint32_t firstIndex = 0;
@@ -94,6 +100,16 @@ struct WorldDraw {
     uint32_t pass = 0;
     /// The opacity of GxBlend_ConstantAlpha, not read by the other blends.
     float blendFactor = 1.0f;
+};
+
+/**
+ * Draws that did not have what they ask for, whatever the reason: a pipeline that is late or refused, no second stream, a texture on its
+ * way, no room. Each is counted once.
+ */
+struct UnreadyDraws {
+    /// Drawn with WorldDraw::standIn.
+    uint32_t plainer = 0;
+    uint32_t leftOut = 0;
 };
 
 /**
@@ -187,9 +203,18 @@ class WorldRenderer {
     /**
      * Has a pipeline made ahead of its first draw, when what needs it is loaded. From any thread.
      *
-     * @return true once it is ready; a draw that comes before waits for it
+     * @param standsIn  others are drawn with it until they are ready: with a new back buffer it is made before the next frame
+     * @return true once it is ready; a draw that comes before waits for it, or is drawn with WorldDraw::standIn
      */
-    virtual bool PreparePipeline(const WorldPipeline& pipeline) = 0;
+    virtual bool PreparePipeline(const WorldPipeline& pipeline, bool standsIn = false) = 0;
+    /**
+     * On the main thread: has those that were asked for started now, and not at the end of the frame.
+     */
+    virtual void StartPipelines() = 0;
+    /**
+     * Waits for the pipelines that stand in for others, on the main thread, where a wait does no harm: behind a loading screen.
+     */
+    virtual void FinishStandIns() = 0;
 
     /**
      * On the main thread.
@@ -197,6 +222,15 @@ class WorldRenderer {
      * @param firstInstance  from AddInstances
      */
     virtual void DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) = 0;
+    /**
+     * The calls of DrawWorld since the last present that drew something else, or nothing, and what CountLeftOut added. On the main thread.
+     */
+    virtual UnreadyDraws Unready() const = 0;
+    /**
+     * For draws that are given up before DrawWorld is called for them: the textures of the material are not there, or its record or another
+     * has no room. On the main thread.
+     */
+    virtual void CountLeftOut(uint32_t draws) = 0;
 
     /**
      * On the main thread.

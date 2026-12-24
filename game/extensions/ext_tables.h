@@ -236,7 +236,7 @@ typedef struct ext_net_api {
  * usually shows its own error and ends, for `read` as for its own reads.
  */
 
-/* For `read` and `exists`: the file of this very name, the resolver of names is not asked. */
+/* For `read` and `exists`: the file of this very name on the disk or in the archives; the resolver and the provider are not asked. */
 #define EXT_FILE_RAW 1u
 
 /* The size of `other` in a resolver of names, zero included. */
@@ -249,13 +249,23 @@ typedef struct ext_net_api {
  */
 typedef int (*ext_file_resolver)(const char* name, char* other, uint32_t size);
 
+/*
+ * A provider of files that are in no archive and on no disk: the client is about to look for `name`. Answer nonzero
+ * when the file is yours, after one call of `write` with all of its bytes, or without a call for an empty file; the
+ * client copies them during the call. Answer 0 and the client goes on to the disk and the archives. A null `write`
+ * only asks whether the file is there. It may be called from any thread and by two at once. What it asks of `read`
+ * and `exists` comes back neither to it nor to the resolver. Names come as the client writes them, here and in a
+ * resolver: compare without regard to case, and take / for \.
+ */
+typedef int (*ext_file_provider)(const char* name, void (*write)(void* user, const void* bytes, uint32_t size), void* user);
+
 typedef struct ext_files_api {
     uint32_t struct_size;
     uint32_t version;
 
     /*
      * The whole file, its bytes as they are stored, in one call of `write` (none for an empty file). Without
-     * EXT_FILE_RAW it is the copy the client itself would open, the resolver of names asked. Any thread.
+     * EXT_FILE_RAW it is the copy the client itself would open, the resolver and the provider asked. Any thread.
      *
      * `write` must not block: when the client closes it waits for a `read` still running on another thread before
      * its archives close, five seconds at most, and again when the host stops. A read that lasts longer uses archives that
@@ -273,6 +283,14 @@ typedef struct ext_files_api {
      * The resolver must not block: every file the client opens waits for it, and so does this function.
      */
     void (*set_resolver)(ext_file_resolver fn);
+
+    /*
+     * One provider, asked after the resolver and with the name it gave, whenever the client opens a file or looks for
+     * one without naming an archive. Never asked for the code of the interface (Interface\FrameXML, Interface\GlueXML),
+     * by the name the client asks for or by the one the resolver gave. Main thread, never from a resolver or a
+     * provider; it returns once no thread is inside the old provider. The provider must not block, as a resolver.
+     */
+    void (*set_provider)(ext_file_provider fn);
 } ext_files_api;
 
 /* ---- Sizes, x64. A packing option of your compiler that changes one of them stops the build here. */
@@ -282,7 +300,7 @@ typedef struct ext_files_api {
 EXT_TABLE_SIZE_IS(ext_lua_api, 176);
 EXT_TABLE_SIZE_IS(ext_interface_api, 56);
 EXT_TABLE_SIZE_IS(ext_net_api, 48);
-EXT_TABLE_SIZE_IS(ext_files_api, 32);
+EXT_TABLE_SIZE_IS(ext_files_api, 40);
 
 /* The size of a table whose last used function is `member`: test it against struct_size. */
 #define EXT_TABLE_NEEDS(type, member) ((uint32_t)(offsetof(type, member) + sizeof(((type*)0)->member)))

@@ -23,10 +23,22 @@ struct Corner {
         V0,
         U1,
         V1,
+        U2,
+        V2,
+        U3,
+        V3,
         REFLECTED_X,
         REFLECTED_Y,
+        SPHERE_X,
+        SPHERE_Y,
+        WEIGHT_R,
+        WEIGHT_G,
+        WEIGHT_B,
+        WEIGHT_A,
         FOG,
         FACING,
+        OUTSIDE,
+        HEIGHT,
         VALUES,
     };
 
@@ -85,6 +97,10 @@ C3Vector Turn(const C3Vector& direction, const C44Matrix& view) {
 }
 
 Texel Sample(const ReferenceTexture& texture, float u, float v) {
+    if (texture.texels.empty()) {
+        return { C3Vector(0.0f, 0.0f, 0.0f), 0.0f };
+    }
+
     const int32_t size = static_cast<int32_t>(texture.size);
     const float x = u * static_cast<float>(size) - 0.5f;
     const float y = v * static_cast<float>(size) - 0.5f;
@@ -99,12 +115,64 @@ Texel Sample(const ReferenceTexture& texture, float u, float v) {
     return Mix(Mix(texel(left, top), texel(left + 1, top), across), Mix(texel(left, top + 1), texel(left + 1, top + 1), across), y - static_cast<float>(top));
 }
 
+C3Vector TurnAround(const C3Vector& value, uint32_t axis, float angle) {
+    std::array<float, 3> parts = { value.x, value.y, value.z };
+    float& first = parts[(axis + 1) % 3];
+    float& second = parts[(axis + 2) % 3];
+    const float turned = first * cosf(angle) - second * sinf(angle);
+    second = first * sinf(angle) + second * cosf(angle);
+    first = turned;
+    return C3Vector(parts[0], parts[1], parts[2]);
+}
+
+/** What a lamp gives a vertex that faces it, 1 for a surface that shows its texture as it is. */
+C3Vector LampLight(const ReferenceLamp& lamp, const C3Vector& position) {
+    const C3Vector away = position - lamp.position;
+    float distance = away.Mag();
+    float cone = 1.0f;
+
+    if (lamp.spot) {
+        const C3Vector axis = TurnAround(TurnAround(TurnAround(C3Vector(0.0f, 0.0f, 1.0f), 0, lamp.turns.x), 1, lamp.turns.y), 2, lamp.turns.z);
+        const float angle = acosf(std::clamp(Dot(away, axis) / distance, -1.0f, 1.0f));
+        const float fade = (cosf(angle) - cosf(lamp.outer / 2.0f)) / (cosf(lamp.inner / 2.0f) - cosf(lamp.outer / 2.0f));
+        cone = angle >= lamp.outer / 2.0f ? 0.0f : angle <= lamp.inner / 2.0f ? 1.0f : powf(fade, lamp.falloff);
+        distance *= cosf(angle);
+    }
+
+    const float ramp = 1.0f - std::clamp((distance - lamp.start) / (lamp.end - lamp.start), 0.0f, 1.0f);
+    return lamp.color * (lamp.strength * ramp * cone);
+}
+
+/** The root of the squares of what all the lamps give a vertex, each less the more the vertex is turned from it. */
+C3Vector LampsLight(const ReferenceLight& light, const ReferenceVertex& vertex) {
+    C3Vector squares(0.0f, 0.0f, 0.0f);
+
+    for (const ReferenceLamp& lamp : light.lamps) {
+        const C3Vector toLamp = lamp.position - vertex.position;
+        const C3Vector given = LampLight(lamp, vertex.position);
+        squares = squares + Times(given, given) * std::max(Dot(toLamp, vertex.normal) / toLamp.Mag(), 0.0f);
+    }
+
+    return C3Vector(sqrtf(squares.x), sqrtf(squares.y), sqrtf(squares.z));
+}
+
 /** The light of a vertex, half of what it is on the screen. */
 C3Vector ReceiveLight(const ReferenceLight& light, const ReferenceVertex& vertex) {
+    if (light.unlit) {
+        return Color(vertex.light);
+    }
+
     const float outside = light.between ? vertex.light.w : 1.0f;
     const float facing = std::max(-Dot(light.sunDirection, vertex.normal), 0.0f);
     const C3Vector received = Saturate(Mix(light.ambientInside, light.ambient, outside) + light.sunColor * (outside * facing));
-    return Saturate(received * LIGHT_HALF + Color(vertex.light) + light.emissive);
+    C3Vector sum = received * LIGHT_HALF + Color(vertex.light);
+
+    if (!light.lamps.empty()) {
+        const C3Vector lamps = LampsLight(light, vertex) * 0.5f;
+        sum = C3Vector(hypotf(sum.x, lamps.x), hypotf(sum.y, lamps.y), hypotf(sum.z, lamps.z));
+    }
+
+    return Saturate(sum + light.emissive);
 }
 
 Corner Place(const ReferenceVertex& vertex, const ReferenceLight& light, const C44Matrix& view, const C44Matrix& projection, uint32_t width, uint32_t height) {
@@ -120,10 +188,58 @@ Corner Place(const ReferenceVertex& vertex, const ReferenceLight& light, const C
     const C3Vector received = ReceiveLight(light, vertex);
     const C3Vector way = seen * (1.0f / seen.Mag());
     const C3Vector reflected = way - normal * (2.0f * Dot(way, normal));
+    // The same turned back to the eye, and half of it as in the map of a sphere.
+    const C3Vector back = way * -1.0f;
+    C3Vector sphere = back - normal * (2.0f * Dot(back, normal));
+    sphere.z += 1.0f;
+    sphere = sphere * (1.0f / sphere.Mag());
     const float fog = powf(std::max((light.fogEnd - seen.z) / (light.fogEnd - light.fogStart), 0.0f), light.fogDensity);
-    corner.values = { received.x, received.y, received.z, vertex.layer, vertex.texcoords[0].x, vertex.texcoords[0].y, vertex.texcoords[1].x, vertex.texcoords[1].y, reflected.x, reflected.y, std::min(fog, 1.0f),
-        Dot(light.shadowDirection, vertex.normal) };
+    corner.values = { received.x, received.y, received.z, vertex.layer, vertex.texcoords[0].x, vertex.texcoords[0].y, vertex.texcoords[1].x, vertex.texcoords[1].y, vertex.texcoords[2].x, vertex.texcoords[2].y,
+        vertex.texcoords[3].x, vertex.texcoords[3].y, reflected.x, reflected.y, sphere.x * 0.5f + 0.5f, sphere.y * 0.5f + 0.5f, vertex.weights.x, vertex.weights.y, vertex.weights.z, vertex.weights.w, std::min(fog, 1.0f),
+        Dot(light.shadowDirection, vertex.normal), light.between ? vertex.light.w : 1.0f,
+        light.cutoff.x * vertex.position.x + light.cutoff.y * vertex.position.y + light.cutoff.z * vertex.position.z + light.cutoff.w };
     return corner;
+}
+
+struct Layers {
+    C3Vector color;
+    C3Vector added;
+};
+
+/** Number 23: a texture that is reflected, four layers, then the height of each in the alpha of another. */
+Layers MixLayers(const ReferenceSurface& surface, const std::array<float, Corner::VALUES>& at) {
+    constexpr size_t LAYERS = 4;
+    constexpr size_t FIRST_LAYER = 1;
+    constexpr size_t FIRST_HEIGHT = 5;
+    constexpr Corner::VALUE SETS[LAYERS] = { Corner::U0, Corner::U1, Corner::U2, Corner::U3 };
+    const float given = at[Corner::WEIGHT_R] + at[Corner::WEIGHT_G] + at[Corner::WEIGHT_B];
+    std::array<float, LAYERS> shares = { at[Corner::WEIGHT_R], at[Corner::WEIGHT_G], at[Corner::WEIGHT_B], 1.0f - std::clamp(given, 0.0f, 1.0f) };
+
+    for (size_t i = 0; i < LAYERS; i++) {
+        const bool there = !surface.textures[FIRST_LAYER + i].texels.empty();
+        const float height = Sample(surface.textures[FIRST_HEIGHT + i], at[SETS[i]], at[SETS[i] + 1]).alpha;
+        shares[i] = there ? shares[i] * std::max(height, 0.004f) : 0.0f;
+    }
+
+    const float highest = *std::max_element(shares.begin(), shares.end());
+    float sum = 0.0f;
+
+    for (float& share : shares) {
+        share *= 1.0f - std::clamp(highest - share, 0.0f, 1.0f);
+        sum += share;
+    }
+
+    C3Vector color(0.0f, 0.0f, 0.0f);
+    float alpha = 0.0f;
+
+    for (size_t i = 0; i < LAYERS && sum > 0.0f; i++) {
+        const Texel layer = Sample(surface.textures[FIRST_LAYER + i], at[SETS[i]], at[SETS[i] + 1]);
+        color = color + layer.color * (shares[i] / sum);
+        alpha += layer.alpha * (shares[i] / sum);
+    }
+
+    const C3Vector around = Sample(surface.textures[0], at[Corner::SPHERE_X], at[Corner::SPHERE_Y]).color;
+    return { Mix(color, surface.tint, at[Corner::WEIGHT_A]), Times(color * alpha, around) };
 }
 
 /** The table of the numbers. */
@@ -158,6 +274,53 @@ C4Vector Shade(const ReferenceSurface& surface, const ReferenceLight& light, con
             added = Times(layer.color * layer.alpha, read(2, Corner::REFLECTED_X).color);
             break;
 
+        case 9: {
+            const Texel second = read(1, Corner::U1);
+            added = second.color * (second.alpha * at[Corner::LAYER]);
+            break;
+        }
+
+        case 11: {
+            const Texel third = read(2, Corner::U1);
+            const C3Vector shining = Times(first.color, read(1, Corner::SPHERE_X).color) * 2.0f;
+            layer.color = Mix(Mix(shining, third.color, std::clamp(third.alpha * at[Corner::LAYER], 0.0f, 1.0f)), first.color, first.alpha);
+            break;
+        }
+
+        case 12: {
+            const Texel third = read(2, Corner::U1);
+            added = Times(first.color * first.alpha, read(1, Corner::SPHERE_X).color) + third.color * (third.alpha * at[Corner::LAYER]);
+            break;
+        }
+
+        case 15: {
+            const Texel second = read(1, Corner::U1);
+            layer.color = Mix(second.color * (1.0f - second.alpha), first.color, at[Corner::LAYER]);
+            added = second.color * (second.alpha * (1.0f - at[Corner::LAYER]));
+            break;
+        }
+
+        case 18:
+        case 20: {
+            const Texel second = read(1, Corner::U1);
+            const Texel third = read(2, Corner::U2);
+            const C3Vector covered = Mix(first.color, second.color, second.alpha);
+            layer.color = Times(Mix(covered, first.color, surface.shader == 18 ? at[Corner::LAYER] : third.alpha), third.color) * 2.0f;
+            break;
+        }
+
+        case 19:
+            layer.color = Mix(first.color, Times(first.color, read(1, Corner::U1).color) * 2.0f, at[Corner::LAYER]);
+            break;
+
+        case 23: {
+            const Layers layers = MixLayers(surface, at);
+            layer.color = layers.color;
+            added = layers.added;
+            alpha = 1.0f;
+            break;
+        }
+
         case 21:
             layer.color = first.color * 0.875f;
             baked = read(1, Corner::U0).color * 1.38f;
@@ -169,10 +332,12 @@ C4Vector Shade(const ReferenceSurface& surface, const ReferenceLight& light, con
 
     // A surface along the light is not sure to be in the shadow.
     const float away = 1.2f - fabsf(at[Corner::FACING]);
-    const float dark = light.shadowed ? 1.0f - std::clamp(away * away * away * away, 0.0f, 1.0f) : 0.0f;
+    const float outside = at[Corner::OUTSIDE];
+    const float shadowed = (light.shadowed ? outside : 0.0f) + (light.shadowedInside ? (1.0f - outside) * (1.0f - std::clamp(at[Corner::HEIGHT], 0.0f, 1.0f)) : 0.0f);
+    const float dark = shadowed * (1.0f - std::clamp(away * away * away * away, 0.0f, 1.0f));
     const C3Vector received = C3Vector(at[Corner::LIGHT_R], at[Corner::LIGHT_G], at[Corner::LIGHT_B]) + baked;
     const C3Vector color = Times(layer.color, received) * (2.0f * (1.0f - SHADOW_STRENGTH * dark)) + added;
-    const C3Vector shown = Mix(light.fogColor, color, at[Corner::FOG]);
+    const C3Vector shown = Mix(Mix(light.fogColorInside, light.fogColor, outside), color, at[Corner::FOG]);
     return Extend(shown, alpha * surface.opacity);
 }
 

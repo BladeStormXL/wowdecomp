@@ -143,7 +143,16 @@ class SFile {
     enum { NAME_RESOLVER_SIZE = 260 };
     /** Null: none. Returns once no thread is inside the resolver it replaces; never to be called from a resolver. */
     static void SetNameResolver(NAME_RESOLVER resolver);
-    /** The calling thread asks for names as they are (true), until it says false. Answers what it said before. */
+    /**
+     * A provider of files that are in no archive and on no disk: asked by the same four functions after the resolver, with the name
+     * the resolver gave, before the disk and the archives. It answers nonzero when the file is its own, after one call of `write`
+     * with all of its bytes, or none for an empty file; `write` is null when only its presence is asked. It is called from any thread
+     * and by several at once, never for the code of the interface and never for what it, or the resolver, asks itself.
+     */
+    using FILE_PROVIDER = int32_t (*)(const char* name, void (*write)(void* user, const void* bytes, uint32_t size), void* user);
+    /** Null: none. Returns once no thread is inside the provider it replaces; never to be called from a provider or a resolver. */
+    static void SetFileProvider(FILE_PROVIDER provider);
+    /** The calling thread asks for names as they are, of the disk and the archives only (true), until it says false. Answers what it said before. */
     static bool SetRawNames(bool raw);
 
     uint8_t unused_0000[1];

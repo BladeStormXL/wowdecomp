@@ -2,9 +2,12 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <optional>
 #include <span>
+#include <string>
 #include <thread>
 #include <vector>
 #include "engine/graphics/device/BuildingFormulas.h"
@@ -130,6 +133,134 @@ static void CheckPreparation(Test& test) {
     pipelines.Destroy();
 }
 
+static WorldPipeline NewerBuilding(uint32_t formula) {
+    WorldPipeline pipeline = Building(GxVBF_PNC2T2, GxBlend_Opaque);
+    pipeline.formula = formula;
+    return pipeline;
+}
+
+/// Goes on with frames whose draws do not wait, until one has an answer, 5 seconds at most.
+static std::optional<VkPipeline> DrawUntilReady(WorldPipelines& pipelines, const WorldPipeline& pipeline, const TargetFormats& targets) {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    std::optional<VkPipeline> answer = pipelines.TryGet(pipeline, targets);
+
+    while (!answer && std::chrono::steady_clock::now() < end) {
+        pipelines.Update(targets);
+        std::this_thread::yield();
+        answer = pipelines.TryGet(pipeline, targets);
+    }
+
+    return answer;
+}
+
+/** A draw that has something else to draw with does not wait for its pipeline. */
+static void CheckNoWait(Test& test) {
+    const TargetFormats targets = { test.desc.colorFormat, test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT };
+    const TargetFormats smooth = { test.desc.colorFormat, test.desc.depthFormat, test.context.Samples(4) };
+    const WorldPipeline wanted = NewerBuilding(GXVK_FORMULA_BUILDING_LAYERS_REFLECTION);
+    WorldPipelines pipelines;
+    pipelines.Create(test.pipelines);
+    pipelines.Update(targets);
+    const uint32_t created = test.pipelines.m_created;
+    Expect(!pipelines.TryGet(wanted, targets) && !pipelines.TryGet(wanted, targets) && test.pipelines.m_created == created, "a pipeline nobody asked for is not ready, and the draw does not make it");
+    const std::optional<VkPipeline> made = DrawUntilReady(pipelines, wanted, targets);
+    Expect(made && *made && *made == pipelines.Get(wanted, targets) && test.pipelines.m_created == created + 1, "it is made once for the draws that go on");
+    Expect(!pipelines.TryGet(wanted, smooth), "for another target it is not ready");
+    const std::optional<VkPipeline> smoothed = DrawUntilReady(pipelines, wanted, smooth);
+    Expect(smoothed && *smoothed && *smoothed != *made, "and is made for that one too");
+    const std::optional<VkPipeline> unknown = pipelines.TryGet(NewerBuilding(GXVK_FORMULAS), targets);
+    Expect(unknown && !*unknown, "one without a program is refused at once");
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    const WorldPipeline refused = NewerBuilding(GXVK_FORMULA_BUILDING_BAKED);
+    _putenv_s("WOW_VK_REFUSE_BUILDINGS", std::to_string(GXVK_FORMULA_BUILDING_BAKED).c_str());
+    const std::optional<VkPipeline> answer = DrawUntilReady(pipelines, refused, targets);
+    _putenv_s("WOW_VK_REFUSE_BUILDINGS", "");
+    pipelines.Update(targets);
+    const std::optional<VkPipeline> again = pipelines.TryGet(refused, targets);
+    Expect(answer && !*answer && again && !*again && pipelines.Prepare(refused), "one the card refuses is refused for good, and nobody waits for it");
+
+    using Clock = std::chrono::steady_clock;
+    _putenv_s("WOW_VK_SLOW_BUILDINGS", "60000");
+    const WorldPipeline slow = NewerBuilding(GXVK_FORMULA_BUILDING_REFLECTION);
+    const Clock::time_point start = Clock::now();
+    bool early = pipelines.TryGet(slow, targets).has_value();
+
+    for (uint32_t i = 0; i < 100; i++) {
+        pipelines.Update(targets);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        early |= pipelines.TryGet(slow, targets).has_value();
+    }
+
+    const bool plain = pipelines.Get(NewerBuilding(GXVK_FORMULA_BUILDING_ONE_LAYER), targets) != VK_NULL_HANDLE;
+    // A slow one leaves its thread busy: what is asked later needs another, which a small processor does not give.
+    _putenv_s("WOW_VK_SLOW_BUILDINGS", "");
+    const bool threads = std::thread::hardware_concurrency() >= 8;
+    const std::optional<VkPipeline> later = threads ? DrawUntilReady(pipelines, NewerBuilding(GXVK_FORMULA_BUILDING_GLOW), targets) : std::nullopt;
+    Expect(!threads || (later && *later && !pipelines.TryGet(slow, targets)), "one asked while another is slow does not wait for it");
+    pipelines.Destroy();
+    Expect(!early && plain && Clock::now() - start < std::chrono::seconds(20), "while one is slow the frames go on, the plain one is there, and the end does not wait for it");
+
+    // The plain one may be slow too, or refused.
+    pipelines.Create(test.pipelines);
+    pipelines.Update(smooth);
+    const WorldPipeline plainer = NewerBuilding(GXVK_FORMULA_BUILDING_ONE_LAYER);
+    _putenv_s("WOW_VK_SLOW_BUILDINGS", "60000,plain");
+    const Clock::time_point second = Clock::now();
+    early = pipelines.TryGet(plainer, smooth).has_value();
+
+    for (uint32_t i = 0; i < 20; i++) {
+        pipelines.Update(smooth);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        early |= pipelines.TryGet(plainer, smooth).has_value();
+    }
+
+    pipelines.Destroy();
+    _putenv_s("WOW_VK_SLOW_BUILDINGS", "");
+    Expect(!early && Clock::now() - second < std::chrono::seconds(20), "nor do they wait for the plain one");
+#endif
+
+    pipelines.Destroy();
+}
+
+/** What is made ahead follows the back buffer, and those that stand in for others are there before the next frame. */
+static void CheckBackBuffers(Test& test) {
+    const TargetFormats targets = { test.desc.colorFormat, test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT };
+    const TargetFormats smooth = { test.desc.colorFormat, test.desc.depthFormat, test.context.Samples(4) };
+    WorldPipelines pipelines;
+    pipelines.Create(test.pipelines);
+    pipelines.Update(targets);
+
+    // Enough of them for the first ones not to be the last.
+    std::vector<WorldPipeline> many;
+
+    for (uint32_t i = 0; i < static_cast<uint32_t>(GxVertexBufferFormats_Last) * GxBlends_Last; i++) {
+        many.push_back(Building(static_cast<EGxVertexBufferFormat>(i / GxBlends_Last), static_cast<EGxBlend>(i % GxBlends_Last)));
+        many.back().formula = GXVK_FORMULA_BUILDING_TWO_LAYERS;
+        pipelines.Prepare(many.back());
+    }
+
+    const WorldPipeline plain = NewerBuilding(GXVK_FORMULA_BUILDING_ONE_LAYER);
+    pipelines.Prepare(plain, true);
+    const uint32_t created = test.pipelines.m_created;
+    pipelines.Update(targets);
+    pipelines.Update(smooth);
+    pipelines.FinishStandIns();
+    const std::optional<VkPipeline> smoothed = pipelines.TryGet(plain, smooth);
+    Expect(smoothed && *smoothed, "with a new back buffer the one that stands in for others is ready at once");
+    const auto all = [&](const TargetFormats& backBuffer) {
+        return std::ranges::all_of(many, [&](const WorldPipeline& pipeline) { return Wait(pipelines, pipeline, backBuffer); });
+    };
+    const uint32_t count = static_cast<uint32_t>(many.size());
+    const bool made = all(smooth);
+    Expect(made && test.pipelines.m_created - created < 2 * count, "those that were not yet made for the former one are not made");
+    pipelines.Update(targets);
+    pipelines.FinishStandIns();
+    const std::optional<VkPipeline> again = pipelines.TryGet(plain, targets);
+    Expect(again && *again && *again != *smoothed && all(targets) && test.pipelines.m_created - created >= 2 * count, "and are once it comes back");
+    pipelines.Destroy();
+}
+
 struct Vertex {
     float position[3];
     float normal[3];
@@ -151,6 +282,9 @@ static constexpr uint32_t GREEN = 51;
 static constexpr uint32_t BLUE = 26;
 static constexpr uint32_t ALPHA = 204;
 
+/// The weights of the layers of these vertices, red first: the fourth layer has the rest, and the tint nothing.
+static constexpr uint32_t LAYER_WEIGHTS[3] = { 102, 51, 0 };
+
 /// Draws a square for each instance, in one draw, and waits for the picture.
 static void DrawSquares(Test& test, WorldTables& tables, WorldPipelines& pipelines, const WorldPipeline& pipeline, std::span<const InstanceGpu> instances) {
     const TargetFormats targets = { test.desc.colorFormat, test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT };
@@ -171,6 +305,11 @@ static void DrawSquares(Test& test, WorldTables& tables, WorldPipelines& pipelin
     memcpy(vertices.data, square, sizeof(square));
     memcpy(indices.data, order, sizeof(order));
 
+    BuildingLayersVertex layers[4];
+    std::fill(std::begin(layers), std::end(layers), BuildingLayersVertex{ {}, CImVector(LAYER_WEIGHTS[2], LAYER_WEIGHTS[1], LAYER_WEIGHTS[0], 0) });
+    const Slice secondStream = test.frames.Upload(sizeof(layers), sizeof(BuildingLayersVertex));
+    memcpy(secondStream.data, layers, sizeof(layers));
+
     const uint32_t firstInstance = tables.AddInstances(instances);
     WorldPush push = {};
     push.view = tables.Resolve(tables.AddView(view));
@@ -180,6 +319,12 @@ static void DrawSquares(Test& test, WorldTables& tables, WorldPipelines& pipelin
     const VkDeviceSize stride = sizeof(Vertex);
     vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, made);
     vkCmdBindVertexBuffers2(commands, 0, 1, &vertices.buffer, &vertices.offset, nullptr, &stride);
+
+    if (ReadsTwoStreams(pipeline.formula)) {
+        const VkDeviceSize secondStride = sizeof(BuildingLayersVertex);
+        vkCmdBindVertexBuffers2(commands, 1, 1, &secondStream.buffer, &secondStream.offset, nullptr, &secondStride);
+    }
+
     vkCmdBindIndexBuffer(commands, indices.buffer, indices.offset, VK_INDEX_TYPE_UINT16);
     vkCmdPushConstants(commands, test.bindless.Layout(), Bindless::PUSH_STAGES, 0, offsetof(WorldPush, spare), &push);
     vkCmdDrawIndexed(commands, 6, static_cast<uint32_t>(instances.size()), 0, 0, tables.Resolve(firstInstance));
@@ -496,11 +641,20 @@ static void CheckBuildingNumbers() {
     static constexpr uint32_t SOLID = GXVK_MATERIAL_SOLID;
     static constexpr Number NUMBERS[] = {
         { 0, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, 0 },
+        { 1, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
+        { 2, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
         { 3, 0x3, GXVK_FORMULA_BUILDING_REFLECTION, SOLID },
         { 4, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
         { 5, 0x3, GXVK_FORMULA_BUILDING_REFLECTION, SOLID | GXVK_MATERIAL_METAL },
         { 6, 0x3, GXVK_FORMULA_BUILDING_TWO_LAYERS, 0 },
         { 7, 0x7, GXVK_FORMULA_BUILDING_LAYERS_REFLECTION, 0 },
+        { 9, 0x3, GXVK_FORMULA_BUILDING_GLOW, 0 },
+        { 11, 0x7, GXVK_FORMULA_BUILDING_LAYERS_SPHERE, 0 },
+        { 12, 0x7, GXVK_FORMULA_BUILDING_GLOW_SPHERE, 0 },
+        { 15, 0x3, GXVK_FORMULA_BUILDING_LAYERS_GLOW, 0 },
+        { 18, 0x7, GXVK_FORMULA_BUILDING_LAYERS_TINTED, 0 },
+        { 19, 0x3, GXVK_FORMULA_BUILDING_LAYERS_DOUBLED, 0 },
+        { 20, 0x7, GXVK_FORMULA_BUILDING_LAYERS_TINTED, GXVK_MATERIAL_BACK_BY_THIRD },
         { 10, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, 0 },
         { 13, 0x3, GXVK_FORMULA_BUILDING_TWO_LAYERS, SOLID },
         { 16, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, 0 },
@@ -513,9 +667,11 @@ static void CheckBuildingNumbers() {
         { 7, 0x3, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
         { 7, 0x5, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
         { 13, 0x0, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
-        // Its layers are not drawn yet: the first one, never what it reflects.
-        { 23, 0x7F, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID, 1 },
-        { 23, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID, 1 },
+        { 18, 0x3, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
+        // The first of the record is its first layer, never what it reflects, and it needs no other.
+        { 23, 0x1FF, GXVK_FORMULA_BUILDING_LAYERS_HEIGHTS, SOLID, 1 },
+        { 23, 0x2, GXVK_FORMULA_BUILDING_LAYERS_HEIGHTS, SOLID, 1 },
+        { 23, 0x1FD, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID, 1 },
         // A number no file has.
         { 1000, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, 0 },
     };
@@ -535,6 +691,31 @@ static void CheckBuildingNumbers() {
     }
 
     Expect(found, "each number of a building has its formula, and a plain one without its textures");
+
+    bool enough = true;
+
+    for (uint32_t shader = 0; shader < 30; shader++) {
+        uint32_t words[9] = { 100, 101, 102, 103, 104, 105, 106, 107, 108 };
+        MaterialGpu all = {};
+        MaterialGpu counted = {};
+        const uint32_t formula = SetBuildingMaterial(all, { shader, words });
+        std::fill(std::begin(words) + BuildingTextureCount(shader), std::end(words), 0);
+        enough &= SetBuildingMaterial(counted, { shader, words }) == formula && !memcmp(&all, &counted, sizeof(all));
+    }
+
+    Expect(enough, "the textures a number is said to need are all it reads");
+
+    // What each number of a file is made of.
+    struct Needed {
+        uint32_t shader;
+        uint32_t textures;
+    };
+
+    static constexpr Needed NEEDED[] = { { 0, 1 }, { 1, 1 }, { 2, 1 }, { 3, 2 }, { 4, 1 }, { 5, 2 }, { 6, 2 }, { 7, 3 }, { 9, 2 }, { 10, 1 }, { 11, 3 }, { 12, 3 }, { 13, 2 }, { 15, 2 }, { 16, 1 }, { 18, 3 }, { 19, 2 },
+        { 20, 3 }, { 21, 2 }, { 23, 9 } };
+    const bool known = std::all_of(std::begin(NEEDED), std::end(NEEDED), [](const Needed& needed) { return BuildingTextureCount(needed.shader) == needed.textures; });
+
+    Expect(known, "a number reads the textures the files say it is made of");
 
     // The texture repeats in one of the two directions, whatever the material says.
     static constexpr uint32_t U = GXVK_SAMPLER_WRAP_U << GXVK_TEXTURE_SAMPLER_SHIFT;
@@ -618,11 +799,13 @@ static void CheckBuildingSurfaces(Test& test) {
         MaterialGpu material = {};
         material.alphaTest = LIMIT;
         material.flags = (kind / TEXTURES % FLAGS) & 1 ? GXVK_MATERIAL_SOLID : 0;
-        material.flags |= (kind / TEXTURES % FLAGS) & 2 ? GXVK_MATERIAL_METAL : 0;
+        material.flags |= (kind / TEXTURES % FLAGS) & 2 ? GXVK_MATERIAL_METAL | GXVK_MATERIAL_BACK_BY_THIRD : 0;
 
         for (uint32_t i = 0; i < 3; i++) {
             material.textures[i] = words[(kind + i) % TEXTURES];
         }
+
+        material.textures[GXVK_BUILDING_REFLECTED] = words[(kind + 3) % TEXTURES];
 
         materials[kind] = tables.CreateMaterial(material);
     }
@@ -648,7 +831,9 @@ static void CheckBuildingSurfaces(Test& test) {
     }
 
     // The squares have no second color: of two layers, only the first shows.
-    static constexpr uint32_t FORMULAS[] = { GXVK_FORMULA_BUILDING_ONE_LAYER, GXVK_FORMULA_BUILDING_TWO_LAYERS, GXVK_FORMULA_BUILDING_REFLECTION, GXVK_FORMULA_BUILDING_LAYERS_REFLECTION, GXVK_FORMULA_BUILDING_BAKED };
+    static constexpr uint32_t FORMULAS[] = { GXVK_FORMULA_BUILDING_ONE_LAYER, GXVK_FORMULA_BUILDING_TWO_LAYERS, GXVK_FORMULA_BUILDING_REFLECTION, GXVK_FORMULA_BUILDING_LAYERS_REFLECTION, GXVK_FORMULA_BUILDING_BAKED,
+        GXVK_FORMULA_BUILDING_GLOW, GXVK_FORMULA_BUILDING_GLOW_SPHERE, GXVK_FORMULA_BUILDING_LAYERS_GLOW, GXVK_FORMULA_BUILDING_LAYERS_DOUBLED, GXVK_FORMULA_BUILDING_LAYERS_SPHERE, GXVK_FORMULA_BUILDING_LAYERS_TINTED,
+        GXVK_FORMULA_BUILDING_LAYERS_HEIGHTS };
     static constexpr float HALF = 127.0f / 255.0f;
     static constexpr float WEIGHT = ALPHA / 255.0f;
     bool right = true;
@@ -664,16 +849,26 @@ static void CheckBuildingSurfaces(Test& test) {
             const float (&first)[4] = COLORS[kind % TEXTURES];
             const float (&second)[4] = COLORS[(kind + 1) % TEXTURES];
             const float (&third)[4] = COLORS[(kind + 2) % TEXTURES];
-            const bool solid = (kind / TEXTURES % FLAGS) & 1;
+            const float (&fourth)[4] = COLORS[(kind + 3) % TEXTURES];
+            const bool solid = (kind / TEXTURES % FLAGS) & 1 || formula == GXVK_FORMULA_BUILDING_LAYERS_HEIGHTS;
             const bool metal = (kind / TEXTURES % FLAGS) & 2;
             const float received = kind / (TEXTURES * FLAGS) ? HALF * (INSIDE + (OUTSIDE - INSIDE) * WEIGHT) : 0.0f;
             const auto channel = [&](uint32_t vertex, uint32_t c) {
                 const float light = static_cast<float>(vertex) / 255.0f + received;
+                const auto mix = [](float from, float to, float share) { return from + (to - from) * share; };
+                // Of the first two layers alone: the third has no weight, and the fourth is missing.
+                const auto layers = [&](uint32_t i) { return mix(first[i], second[i], static_cast<float>(LAYER_WEIGHTS[1]) / static_cast<float>(LAYER_WEIGHTS[0] + LAYER_WEIGHTS[1])); };
 
                 switch (formula) {
                     case GXVK_FORMULA_BUILDING_REFLECTION: return first[c] * light * 2.0f + second[c] * first[3] * (metal ? first[c] : 1.0f);
                     case GXVK_FORMULA_BUILDING_LAYERS_REFLECTION: return first[c] * light * 2.0f + first[c] * first[3] * third[c];
                     case GXVK_FORMULA_BUILDING_BAKED: return first[c] * 0.875f * (light + second[c] * 1.38f) * 2.0f;
+                    case GXVK_FORMULA_BUILDING_GLOW: return first[c] * light * 2.0f + second[c] * second[3];
+                    case GXVK_FORMULA_BUILDING_GLOW_SPHERE: return first[c] * light * 2.0f + first[c] * first[3] * second[c] + third[c] * third[3];
+                    case GXVK_FORMULA_BUILDING_LAYERS_DOUBLED: return first[c] * second[c] * 2.0f * light * 2.0f;
+                    case GXVK_FORMULA_BUILDING_LAYERS_SPHERE: return mix(mix(first[c] * second[c] * 2.0f, third[c], third[3]), first[c], first[3]) * light * 2.0f;
+                    case GXVK_FORMULA_BUILDING_LAYERS_TINTED: return mix(mix(first[c], second[c], second[3]), first[c], metal ? third[3] : 1.0f) * third[c] * 2.0f * light * 2.0f;
+                    case GXVK_FORMULA_BUILDING_LAYERS_HEIGHTS: return layers(c) * light * 2.0f + layers(c) * layers(3) * fourth[c];
                     default: return first[c] * light * 2.0f;
                 }
             };
@@ -705,6 +900,8 @@ static void CheckBuildingSurfaces(Test& test) {
 void CheckWorldPipelines(Test& test) {
     CheckBuildingNumbers();
     CheckPreparation(test);
+    CheckNoWait(test);
+    CheckBackBuffers(test);
     CheckPicture(test);
     CheckInstances(test);
     CheckBuildingSurfaces(test);

@@ -1,12 +1,19 @@
+#include "game/world/buildings/BuildingAmbient.h"
 #include "game/world/buildings/BuildingData.h"
+#include "game/world/buildings/BuildingLights.h"
 #include "game/world/buildings/MapObjGroup.h"
 #include "engine/storm/storm.h"
 #include "game/world/map/MapDefs.h"
 #include "game/world/queries/BspQuery_SegmentLink.h"
 #include "game/world/map/CMap.h"
 #include "engine/math/geometry/CFacet.h"
+#include <algorithm>
 #include <cfloat>
 #include <cstring>
+#include <iterator>
+#include <span>
+#include <vector>
+#include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/device/gpu-resources/CGxBuf.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "game/world/buildings/CMapObj.h"
@@ -434,7 +441,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
             CImVector base;
             base.a = 0xFF;
 
-            if (this->parent->root->flags & BuildingRoot::UNIFIED_RENDER) {
+            if ((this->parent->root->flags & BuildingRoot::UNIFIED_RENDER) || this->parent->root->filesByNumber) {
                 base.b = 0;
                 base.g = 0;
                 base.r = 0;
@@ -473,6 +480,20 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
     }
 
     CGxVertexPNC2T2* vertex = reinterpret_cast<CGxVertexPNC2T2*>(g_theGxDevicePtr->BufLock(buf));
+    const bool newer = this->parent->root->filesByNumber;
+    // The programs of the newer buildings mix the second layer by the alpha of the second colour: without one the first layer shows alone.
+    const CImVector none(0, 0, 0, newer ? 0xFF : 0);
+    // The rest of it is read by none of them, whatever the file has there: it is the light of the lamps.
+    const auto secondColor = [&](uint32_t i) {
+        const CImVector file = this->data->colors2.empty() ? none : this->data->colors2[i];
+
+        if (!newer) {
+            return file;
+        }
+
+        const CImVector lamps = this->lampColors.empty() ? CImVector() : this->lampColors[i];
+        return CImVector(lamps.b, lamps.g, lamps.r, file.a);
+    };
 
     if (!this->data->colors.empty()) {
         for (uint32_t i = 0; i < static_cast<uint32_t>(this->data->positions.size()); i++, vertex++) {
@@ -491,9 +512,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
             }
 
             vertex->m_color[0] = color0;
-            CImVector zero;
-            *reinterpret_cast<uint32_t*>(&zero) = 0;
-            const CImVector& extra = !this->data->colors2.empty() ? this->data->colors2[i] : zero;
+            const CImVector extra = secondColor(i);
             CImVector color1;
 
             if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
@@ -517,7 +536,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
         CImVector base;
         base.a = 0xFF;
 
-        if (this->parent->root->flags & BuildingRoot::UNIFIED_RENDER) {
+        if ((this->parent->root->flags & BuildingRoot::UNIFIED_RENDER) || this->parent->root->filesByNumber) {
             base.b = 0;
             base.g = 0;
             base.r = 0;
@@ -542,9 +561,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
             }
 
             vertex->m_color[0] = color0;
-            CImVector zero;
-            *reinterpret_cast<uint32_t*>(&zero) = 0;
-            const CImVector& extra = !this->data->colors2.empty() ? this->data->colors2[i] : zero;
+            const CImVector extra = secondColor(i);
             CImVector color1;
 
             if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
@@ -649,6 +666,7 @@ void CMapObjGroup::Init() {
     this->liquidCorner.z = 0.0f;
     this->liquidMaterialId = BuildingLiquid::NO_MATERIAL;
     this->vertsBlock = nullptr;
+    this->layersBlock = nullptr;
     this->transparencyVertsBlock = nullptr;
     this->indicesBlock = nullptr;
     this->liquidVertsBlock = nullptr;
@@ -696,6 +714,66 @@ void CMapObjGroup::SetIndexVB() {
     }
 
     g_theGxDevicePtr->PrimIndexPtr(buf);
+}
+
+bool CMapObjGroup::PrepareBuffers(CGxBuf*& vertices, CGxBuf*& indices) {
+    this->AllocVB();
+
+    if (!this->vertsBlock || !this->indicesBlock) {
+        return false;
+    }
+
+    vertices = this->vertsBlock->buf;
+    indices = this->indicesBlock->buf;
+
+    if (!vertices->m_hasData || !vertices->m_valid) {
+        this->FillVertexVB(vertices, this->runtimeFlags & CMapObjGroup::RUNTIME_FLAGS::EXTENDED_VERTEX_FORMAT ? GxVBF_PNC2T2 : GxVBF_PNCT);
+    }
+
+    if (!indices->m_hasData || !indices->m_valid) {
+        this->UploadIndexBuffer(indices);
+    }
+
+    // Without room on the card the content is written where no draw reads it.
+    return vertices->m_valid && indices->m_valid;
+}
+
+void CMapObjGroup::FillLayers(CGxBuf* buf) const {
+    // Without weights the first layer shows alone.
+    static constexpr uint32_t THIRD_SET = 2;
+    std::vector<BuildingLayersVertex> vertices(this->data->positions.size(), { {}, CImVector(0, 0, 0xFF, 0) });
+
+    for (size_t set = 0; set < std::size(vertices[0].texcoords); set++) {
+        const std::span<const C2Vector> texcoords = this->data->texCoords[THIRD_SET + set];
+
+        for (size_t i = 0; i < texcoords.size(); i++) {
+            vertices[i].texcoords[set] = texcoords[i];
+        }
+    }
+
+    for (size_t i = 0; i < this->data->layerColors.size(); i++) {
+        vertices[i].weights = this->data->layerColors[i];
+    }
+
+    GxBufData(buf, vertices.data(), static_cast<uint32_t>(vertices.size() * sizeof(BuildingLayersVertex)), 0);
+}
+
+bool CMapObjGroup::PrepareLayers(CGxBuf*& layers) {
+    if (!this->layersBlock) {
+        CMapObjGroup::vertexVBList.AllocVBB(&this->layersBlock, sizeof(BuildingLayersVertex), this->VertexCount());
+    }
+
+    if (!this->layersBlock) {
+        return false;
+    }
+
+    layers = this->layersBlock->buf;
+
+    if (!layers->m_hasData || !layers->m_valid) {
+        this->FillLayers(layers);
+    }
+
+    return layers->m_valid;
 }
 
 bool CMapObjGroup::GetTris(const C3Segment& seg, float* dist, uint32_t flags, uint16_t faceIgnoreFlags, World::TriData* triData, CMapObjDef* mapObjDef) {
@@ -1067,6 +1145,10 @@ void CMapObjGroup::FreeVB() {
         CMapObjGroup::vertexVBList.FreeVBB(this->vertsBlock);
     }
 
+    if (this->layersBlock) {
+        CMapObjGroup::vertexVBList.FreeVBB(this->layersBlock);
+    }
+
     if (this->transparencyVertsBlock) {
         CMapObjGroup::vertexVBList.FreeVBB(this->transparencyVertsBlock);
     }
@@ -1076,6 +1158,7 @@ void CMapObjGroup::FreeVB() {
     }
 
     this->vertsBlock = nullptr;
+    this->layersBlock = nullptr;
     this->transparencyVertsBlock = nullptr;
     this->indicesBlock = nullptr;
 }
@@ -1126,6 +1209,7 @@ void CMapObjGroup::Clear() {
     this->portalStart = 0;
     this->portalCount = 0;
     this->data = std::make_unique<BuildingGroup>();
+    this->lampColors.clear();
 
     CMapObjOccluder* occluder = this->m_occluderList.Head();
 
@@ -1950,9 +2034,41 @@ bool CMapObjGroup::GetFacesForLinking(C3Segment& seg, float* t0, int32_t* face0,
     return query.GetHits(t0, face0, t1, face1);
 }
 
-bool CMapObjGroup::QueryLighting(const C3Vector& point, uint32_t face, CImVector* color, uint8_t* flag) {
-    if (face >= this->data->faces.Count()) {
-        *color = this->parent->argbColor;
+/**
+ * The light on what stands in a room of a newer building: that of its floor, by the rule of the walls. The files leave the ambient
+ * colour and the lamps out of the colours of the vertices.
+ *
+ * @param floor  the colour of the floor under it; its alpha, the share of the light of outside, is kept
+ * @param point  in the space of the building
+ */
+static CImVector LightInRoom(const BuildingRoot& root, const BuildingGroup& group, uint32_t doodadSet, CImVector floor, const C3Vector& point) {
+    const CImVector ambient = BuildingAmbient(root, group, doodadSet);
+    const C3Vector light(static_cast<float>(ambient.r + 2 * floor.r) * ONE_OVER_255, static_cast<float>(ambient.g + 2 * floor.g) * ONE_OVER_255,
+        static_cast<float>(ambient.b + 2 * floor.b) * ONE_OVER_255);
+    const C3Vector lit = WithLamps(light, BuildingLightAt(root, group, point, C3Vector(0.0f, 0.0f, 1.0f)));
+    const auto toByte = [](float value) { return static_cast<uint8_t>(std::min(value, 1.0f) * 255.0f + 0.5f); };
+
+    floor.r = toByte(lit.x);
+    floor.g = toByte(lit.y);
+    floor.b = toByte(lit.z);
+    return floor;
+}
+
+bool CMapObjGroup::QueryLighting(const C3Vector& point, uint32_t face, uint32_t doodadSet, CImVector* color, uint8_t* flag) {
+    const BuildingRoot& root = *this->parent->root;
+    const bool known = face < this->data->faces.Count();
+
+    // A newer group may have no colours. Its walls are drawn as black ones then, with all of the light of outside between the two.
+    if (root.filesByNumber && (!known || this->data->colors.empty())) {
+        CImVector floor;
+        floor.a = known && this->data->transBatchCount ? 0xFF : 0;
+        *color = LightInRoom(root, *this->data, doodadSet, floor, point);
+        *flag = known ? this->data->faces.flags[face] & BuildingFace::F_TRANSITION : 0;
+        return true;
+    }
+
+    if (!known) {
+        *color = root.ambientColor;
         *flag = 0;
         return true;
     }
@@ -2019,21 +2135,26 @@ bool CMapObjGroup::QueryLighting(const C3Vector& point, uint32_t face, CImVector
     color->g = static_cast<uint8_t>((weight1 * colors[indices[1]].g + weight0 * colors[indices[0]].g + weight2 * colors[indices[2]].g) >> 8);
     color->b = static_cast<uint8_t>((weight1 * colors[indices[1]].b + weight0 * colors[indices[0]].b + weight2 * colors[indices[2]].b) >> 8);
 
+    *flag = this->data->faces.flags[face] & BuildingFace::F_TRANSITION;
+
+    if (root.filesByNumber) {
+        *color = LightInRoom(root, *this->data, doodadSet, *color, point);
+        return true;
+    }
+
     uint32_t r = 2 * color->r;
     uint32_t g = 2 * color->g;
     uint32_t b = 2 * color->b;
-    CMapObj* parent = this->parent;
 
-    if (parent->root->flags & BuildingRoot::UNIFIED_RENDER) {
-        r += parent->argbColor.r;
-        g += parent->argbColor.g;
-        b += parent->argbColor.b;
+    if (root.flags & BuildingRoot::UNIFIED_RENDER) {
+        r += root.ambientColor.r;
+        g += root.ambientColor.g;
+        b += root.ambientColor.b;
     }
 
     color->r = r >= 0xFF ? 0xFF : static_cast<uint8_t>(r);
     color->g = g >= 0xFF ? 0xFF : static_cast<uint8_t>(g);
     color->b = b >= 0xFF ? 0xFF : static_cast<uint8_t>(b);
-    *flag = this->data->faces.flags[face] & BuildingFace::F_TRANSITION;
     return true;
 }
 

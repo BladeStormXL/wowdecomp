@@ -148,6 +148,8 @@ class ClientServices : public LoginResponse {
     static int32_t GetSurveyId();
     static Login* LoginConnection();
     static void Logon(const char* username, const char* password);
+    /** Whether a login of this account has a server to go to. A Battle.net account, with an @ in its name, does not use the address of the realm list. */
+    static bool HasLoginServer(const char* username);
     static void SetAccountName(const char* accountName);
     static void SetCharacterInfo(const CHARACTER_INFO* info);
     static CHARACTER_INFO* GetCharacterInfo();

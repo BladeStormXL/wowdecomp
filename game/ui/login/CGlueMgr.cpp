@@ -254,6 +254,19 @@ static int32_t CheckTrialAccountConversion() {
     return 1;
 }
 
+/** The strings of the game have no text for this: there always was an address. Names the file of the language, which is read first. */
+static const char* NoLoginServerText() {
+    static char text[512];
+    const char* format = "No server is set.\n\nAdd the line SET realmList \"address of the server\" to the file Data\\%s\\realmlist.wtf, then start the game again.";
+
+    if (s_locale == LOCALE_fr_FR) {
+        format = "Aucun serveur n'est réglé.\n\nAjoutez la ligne SET realmList \"adresse du serveur\" au fichier Data\\%s\\realmlist.wtf, puis relancez le jeu.";
+    }
+
+    SStrPrintf(text, sizeof(text), format, s_localeCode);
+    return text;
+}
+
 void CGlueMgr::LoginServerLogin(const char* username, char* password) {
     if (!CGlueMgr::m_acceptedTOS || !CGlueMgr::m_acceptedEULA || CGlueMgr::m_idleState != IDLE_NONE) {
         return;
@@ -266,6 +279,11 @@ void CGlueMgr::LoginServerLogin(const char* username, char* password) {
 
     if (!password || !*password) {
         FrameScript_SignalEvent(GLUE_EVENT_OPEN_STATUS_DIALOG, "%s%s", "OKAY", FrameScript_GetText("LOGIN_ENTER_PASSWORD", -1, GENDER_NOT_APPLICABLE));
+        return;
+    }
+
+    if (!ClientServices::HasLoginServer(username)) {
+        FrameScript_SignalEvent(GLUE_EVENT_OPEN_STATUS_DIALOG, "%s%s", "OKAY", NoLoginServerText());
         return;
     }
 

@@ -1,4 +1,5 @@
 #include "game/world/buildings/BuildingData.h"
+#include "game/world/buildings/BuildingDraw.h"
 #include "engine/base/Profile.h"
 #include "game/world/World.h"
 #include "game/world/map/MapDefs.h"
@@ -906,6 +907,7 @@ void World::Preload(const C3Vector& position, BOOL showLoading) {
     CMap::Preload();
 
     if (showLoading) {
+        BuildingDraw::FinishPlain();
         World::s_loadProgressCallback = nullptr;
         World::s_loadProgressParam = nullptr;
         AsyncFileReadSetProgressCallback(nullptr, nullptr);
@@ -1288,6 +1290,7 @@ void CWorld::LoadMap(const char* mapName, C3Vector* position, int32_t zoneID, in
     World::PrepareAreaOfInterest(*position);
     CWorld::gbChunkRectOld = CWorld::gbChunkRect;
     CMap::Load(mapName, zoneID);
+    BuildingDraw::FinishPlain();
 
     int32_t shaders = 1;
 
@@ -1469,6 +1472,7 @@ void CWorld::Update(C3Vector* camPos, C3Vector* camTarget, C3Vector* position
     }
 
     if (preload) {
+        BuildingDraw::FinishPlain();
         CMap::bPreload = 0;
         World::s_loadProgressCallback = nullptr;
         World::s_loadProgressParam = nullptr;

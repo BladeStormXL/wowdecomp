@@ -1,8 +1,11 @@
 #include "game/world/buildings/BuildingRead.h"
+#include "game/world/buildings/BuildingDraw.h"
+#include "game/world/buildings/BuildingLights.h"
 #include "engine/math/NTempest.h"
 #include "engine/math/geometry/C3Ray.h"
 #include "game/world/queries/AaBsp.h"
 #include "engine/storm/storm.h"
+#include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include <cmath>
 #include <memory>
@@ -53,13 +56,22 @@ struct BuildingGroupLoad {
     uint32_t size = 0;
     bool parsed = false;
     BuildingRootFacts facts;
+    /// The lamps of a newer root: the group names those that shine in it.
+    std::vector<BuildingNewLight> rootLights;
     std::unique_ptr<BuildingGroup> group;
+    /// See CMapObjGroup::lampColors.
+    std::vector<CImVector> lampColors;
     ReadReport report;
 
     void Parse() {
         if (!this->parsed) {
             this->group = ReadBuildingGroup(Bytes(this->file.get(), this->size), this->facts, this->report);
             this->file.reset();
+
+            if (this->group) {
+                this->lampColors = BuildingLampColors(this->rootLights, *this->group);
+            }
+
             this->parsed = true;
         }
     }
@@ -86,6 +98,14 @@ static void LogReport(const char* fileName, const ReadReport& report) {
 
     if (report.unreadChunk) {
         ConsoleWriteA("Building file with a chunk that is not read yet: %s: %s", WARNING_COLOR, fileName, TagText(report.unreadChunk).text);
+    }
+}
+
+/** Says once for the file that some of its lamps never shine. */
+template<class Holder>
+static void LogLampsLeftOut(const char* fileName, const Holder& holder) {
+    if (HasLampsOfOtherSets(holder)) {
+        ConsoleWriteA("Building file with lights of a doodad set that is not the first: they are left out: %s", WARNING_COLOR, fileName);
     }
 }
 
@@ -173,6 +193,12 @@ void CMapObj::CreateMaterial(uint16_t materialId) {
 
     if (!*texture1) {
         texture1 = "createcrappygreentexture.blp";
+
+        // Its first texture is not a layer but what it reflects, and it may reflect nothing: the green one shows only where the
+        // programs of the game draw it.
+        if (material.fileShader == static_cast<uint32_t>(BuildingMaterial::FileShader::NineTextures)) {
+            material.textureFiles[BuildingMaterial::MAPID_DIFFUSE] = FileRef();
+        }
     }
 
     if (!CShaderEffect::s_enableShaders) {
@@ -209,6 +235,18 @@ void CMapObj::CreateMaterial(uint16_t materialId) {
         material.textures[BuildingMaterial::MAPID_ENV] = CMap::LoadTexture(texture2);
     } else {
         material.textures[BuildingMaterial::MAPID_ENV] = nullptr;
+    }
+
+    if (!this->root->filesByNumber) {
+        return;
+    }
+
+    // The programs of the newer buildings read others too, for the shader the file names.
+    for (uint32_t i = BuildingMaterial::MAPID_ENV; i < BuildingTextureCount(material.fileShader); i++) {
+        if (!material.textures[i]) {
+            const char* const texture = TextureName(*this->root, material.textureFiles[i], name2, sizeof(name2));
+            material.textures[i] = *texture ? CMap::LoadTexture(texture) : nullptr;
+        }
     }
 }
 
@@ -294,8 +332,8 @@ CMapObjGroup* CMapObj::AttenTransVerts(CMapObjGroup* group) {
 /** Makes the building of a root that was read; an empty building of a root that was refused. */
 void CMapObj::AttachRoot(std::unique_ptr<BuildingRoot> read) {
     this->root = read ? std::move(read) : std::make_unique<BuildingRoot>();
-    this->argbColor = this->root->ambientColor;
     this->bbox = this->root->bounds;
+    BuildingDraw::Prepare(*this->root);
 
     STORM_ASSERT(this->groups.empty());
     this->groups.resize(this->root->groups.size());
@@ -322,6 +360,10 @@ void CMapObj::PostloadCallback(void* arg) {
     load->Parse();
 
     LogReport(mapObj->wmoName, load->report);
+
+    if (load->root) {
+        LogLampsLeftOut(mapObj->wmoName, *load->root);
+    }
 
     mapObj->AttachRoot(std::move(load->root));
 }
@@ -489,6 +531,11 @@ void CMapObjGroup::Attach(std::unique_ptr<BuildingGroup> read) {
 
     this->runtimeFlags |= CMapObjGroup::RUNTIME_FLAGS::ALL_BATCHES_OPAQUE;
 
+    // One format for all the newer groups, whatever their materials: fewer pipelines.
+    if (root.filesByNumber) {
+        this->runtimeFlags |= CMapObjGroup::RUNTIME_FLAGS::EXTENDED_VERTEX_FORMAT;
+    }
+
     if (group.batches.empty()) {
         return;
     }
@@ -553,16 +600,21 @@ void CMapObjGroup::AsyncPostloadCallback(void* arg) {
     mapObjGroup->load = nullptr;
     load->Parse();
 
-    if (load->report.reason || load->report.unknownChunk || load->report.unreadChunk) {
+    if (load->report.reason || load->report.unknownChunk || load->report.unreadChunk || (load->group && HasLampsOfOtherSets(*load->group))) {
         char fileName[512];
         SFile::GetActualFileName(mapObjGroup->asyncObject->file, fileName, sizeof(fileName));
         LogReport(fileName, load->report);
+
+        if (load->group) {
+            LogLampsLeftOut(fileName, *load->group);
+        }
     }
 
     AsyncFileReadDestroyObject(mapObjGroup->asyncObject);
     mapObjGroup->asyncObject = nullptr;
     mapObjGroup->asyncLoadLink.Unlink();
 
+    mapObjGroup->lampColors = std::move(load->lampColors);
     mapObjGroup->Attach(std::move(load->group));
 }
 
@@ -596,6 +648,7 @@ void CMapObj::ReadGroup(uint32_t index) {
     group->load->size = SFileGetFileSize(file, nullptr);
     group->load->file = std::make_unique_for_overwrite<std::byte[]>(group->load->size);
     group->load->facts = BuildingRootFacts(*this->root);
+    group->load->rootLights.assign(this->root->newLights.begin(), this->root->newLights.end());
     group->parent = this;
 
     CAsyncObject* asyncObject = AsyncFileReadAllocObject();
