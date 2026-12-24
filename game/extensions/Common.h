@@ -10,6 +10,8 @@
 #include "game/extensions/Tables.h"
 #include "third-party/lua-5.1/src/lua.h"
 
+struct lua_TValue;
+
 namespace ExtensionTables {
     // True on the main thread while the tables serve: every function of a table that belongs to the main thread tests
     // it first, and does nothing once the client closes.
@@ -117,6 +119,8 @@ namespace ExtensionTables {
     lua_State* OfContext(void* state);
     // True when `index` names a place of the stack of `L`: no pseudo-index, nothing above the top.
     bool StackIndex(lua_State* L, int index);
+    // The value at such an index, in place.
+    const lua_TValue* StackValue(lua_State* L, int index);
     // Runs fn(L, user) with the collector stopped, so that no finalizer of a script runs in it, and with a script
     // error raised on `L` caught: false when one was, the stack and the taint then as found. The collector is put
     // back at the very threshold found.

@@ -47,9 +47,10 @@ extern "C" {
  *
  * Which functions of this table may raise a script error, a jump that must only start under `protect`:
  *   never: state, top, set_top, type, to_boolean, to_number, raw_geti, push_nil, push_boolean, push_number, is_secure,
- *   keep_function, call_function, drop_function, is_function, forward_function. is_function runs nothing of Lua
- *   that allocates. The others stop the collector while they work, so that no finalizer of a script runs inside
- *   them, and put it back at the very threshold found; when the memory runs out they answer 0 or do nothing.
+ *   keep_function, call_function, drop_function, is_function, forward_function, get_global. is_function runs nothing
+ *   of Lua that allocates. The others stop the collector while they work, so that no finalizer of a script runs inside
+ *   them, and put it back at the very threshold found; when the memory runs out they answer 0 (get_global: -1) or do
+ *   nothing.
  *   call_function and forward_function keep it stopped while `push` runs and let it run, at the threshold found,
  *   from the call of the kept function to its return, as for any script. Lua looks at the collector once
  *   more as a call returns: a finalizer that raises in that span, the return included, is an error of the call,
@@ -73,6 +74,9 @@ extern "C" {
  *
  * Raise an error only on the state your function was given, or on the one `state` answers: the client follows an
  * error on these two and on no other, a coroutine kept from an earlier call included.
+ *
+ * to_lstring on a number turns it into a string in place, on the stack. The string keeps the taint the number carried,
+ * inside `as_own` too.
  */
 typedef int (*ext_lua_fn)(void* state, void* user);
 
@@ -113,8 +117,14 @@ typedef struct ext_lua_api {
      * arguments and are removed. Answers the number of results, now on top; or -1 with the error value on top, also
      * when `fn` answers -1 or more results than its stack holds. A wrong use (no function, `args` below 0 or above the
      * top) answers -1 with a message on top and calls nothing; a null state, or a stack that cannot grow by three
-     * more values, answers -1 with nothing pushed. `fn` gets the state given here. Leaves the taint as it
-     * found it, also when the error came out of an `as_own` inside `fn`. Nests.
+     * more values, answers -1 with nothing pushed. `fn` gets the state given here. Nests.
+     *
+     * The taint: found with one on the code that runs, it is left as found. Found without, and `fn` ended with one, by
+     * a result or by an error: the code is left with that one, as after the protected call of the scripts. So a host
+     * that read something of an addon inside `protect` runs on as tainted, and so does the script that called it.
+     * Where no taint can rise (`as_own`, a load notice, the functions of set_frame and set_receive) nothing changes.
+     * An error that leaves an `as_own` inside `fn` first puts the taint back as that `as_own` found it. A finalizer
+     * that runs inside `fn` leaves none; one that raises is an error of `fn`, whose value carries the taint it has.
      */
     int (*protect)(void* state, int args, ext_lua_fn fn, void* user);
 
@@ -145,7 +155,9 @@ typedef struct ext_lua_api {
      * runs. It is kept with the security it has at this moment: the taint of the code that runs just after the
      * value was copied or, when that is none, the one the value itself carries; so an addon's when the code or the
      * value is tainted, none otherwise. It is the same where the taint of the code is set aside: inside `as_own`, in
-     * a load notice, in the functions of set_frame and set_receive. Answers a number that stands for it, never the
+     * a load notice, in the functions of set_frame and set_receive. There the taint of a container is not seen: a
+     * clean value reached through a table that an addon chose is kept clean. Keep such a value outside `as_own`,
+     * where reading the table taints the code. Answers a number that stands for it, never the
      * same number twice, never 0; or 0 when the value at `index` is none of these, when `index` names no place of
      * the stack (pseudo-indexes are refused), when `state` is not of the context in place, or when the memory runs
      * out. `state` may be a coroutine. The taint of the code that runs is left as found. In what follows "the kept
@@ -213,6 +225,25 @@ typedef struct ext_lua_api {
      * after what `push` pushed, the 0 goes through the error handler; the other answers are those of call_function.
      */
     int (*forward_function)(uint64_t kept, int (*push)(void* state, void* user), void* user, void* from, int first);
+
+    /* ---- From here on: struct_size of 224 and more. */
+
+    /*
+     * Pushes the value of the global `name` of the context in place, read raw: no metamethod runs. Answers its Lua
+     * type; for a global that is absent, nil is pushed and the answer is 0. `state` may be a coroutine; the globals
+     * are those of the context, never the environment of a function. It needs one free slot on the stack, which you
+     * ask for with check_stack.
+     *
+     * -1 with nothing pushed: `name` is null, the key cannot be made because the memory runs out, `state` is null or
+     * not of the context in place. Raises nothing, and runs neither a script nor a finalizer.
+     *
+     * Security. The same as a script that reads the global: the value on the stack keeps the taint it carries, and
+     * the code that runs takes that taint. Where the taint of the code is set aside (`as_own`, a load notice, the
+     * functions of set_frame and set_receive) the code takes none, as for every read there: the value on the stack
+     * still carries its own, but bytes taken from it with to_lstring and pushed again are clean. Read a global outside
+     * `as_own` when its text goes back to a script.
+     */
+    int (*get_global)(void* state, const char* name);
 } ext_lua_api;
 
 /* ---- "interface", version 2: functions, events and loads. */
@@ -638,7 +669,7 @@ typedef struct ext_shaders_api {
 
 #define EXT_TABLE_SIZE_IS(type, size) typedef char type##_size_is_##size[sizeof(type) == (size) ? 1 : -1]
 
-EXT_TABLE_SIZE_IS(ext_lua_api, 216);
+EXT_TABLE_SIZE_IS(ext_lua_api, 224);
 EXT_TABLE_SIZE_IS(ext_interface_api, 56);
 EXT_TABLE_SIZE_IS(ext_net_api, 48);
 EXT_TABLE_SIZE_IS(ext_files_api, 40);

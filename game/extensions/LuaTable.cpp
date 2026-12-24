@@ -3,8 +3,11 @@
 #include "game/ecs/Ecs.h"
 #include "third-party/lua-5.1/src/ldebug.h"
 #include "third-party/lua-5.1/src/ldo.h"
+#include "third-party/lua-5.1/src/lgc.h"
 #include "third-party/lua-5.1/src/lstate.h"
+#include "third-party/lua-5.1/src/lstring.h"
 #include "third-party/lua-5.1/src/ltable.h"
+#include "third-party/lua-5.1/src/lvm.h"
 #include <atomic>
 #include <vector>
 #include <windows.h>
@@ -236,6 +239,10 @@ namespace ExtensionTables {
         return index > 0 ? index <= top : index < 0 && index >= -top;
     }
 
+    const lua_TValue* StackValue(lua_State* L, int index) {
+        return index > 0 ? L->base + (index - 1) : L->top + index;
+    }
+
     bool Guarded(lua_State* L, void (*fn)(lua_State* L, void* user), void* user) {
         global_State* g = G(L);
         uint32_t closed = s_contextsClosed;
@@ -245,8 +252,9 @@ namespace ExtensionTables {
         // No step of the collector falls due in `fn`: no finalizer of a script runs in the middle of it, so nothing
         // but the memory running out can raise there.
         g->GCthreshold = MAX_LUMEM;
-        // The protected call of Lua itself: an error puts the frames and the count of C calls of `L` back.
-        int status = luaD_pcall(L, fn, user, top, L->errfunc);
+        // The protected call of Lua itself: an error puts the frames and the count of C calls of `L` back. No error
+        // handler is told of it: the one in place may be of an addon, and `fn` may work with the taint set aside.
+        int status = luaD_pcall(L, fn, user, top, 0);
 
         if (closed != s_contextsClosed) {
             // The context closed inside: its collector and its stack went with it.
@@ -318,6 +326,21 @@ namespace ExtensionTables {
             return nullptr;
         }
 
+        if (StackIndex(L, index) && ttisnumber(StackValue(L, index))) {
+            // The text takes the place of the number and carries the taint of the code. The value keeps the one it had,
+            // which the code does not carry where the taint is set aside. It is put back before the collector is
+            // looked at, whose finalizers may raise.
+            TValue* value = const_cast<TValue*>(StackValue(L, index));
+            const char* taint = value->taint;
+            luaV_tostring(L, value);
+
+            if (taint) {
+                value->taint = taint;
+            }
+
+            luaC_checkGC(L);
+        }
+
         return lua_tolstring(L, index, length);
     }
 
@@ -384,6 +407,31 @@ namespace ExtensionTables {
         if (lua_State* L = State(state)) {
             lua_createtable(L, array, records);
         }
+    }
+
+    struct GlobalKey {
+        const char* name;
+        TString* key;
+    };
+
+    static void GlobalKeyBody(lua_State* L, void* user) {
+        GlobalKey* global = static_cast<GlobalKey*>(user);
+        global->key = luaS_new(L, global->name);
+    }
+
+    static int ApiGetGlobal(void* state, const char* name) {
+        lua_State* L = OfContext(state);
+        GlobalKey global = { name, nullptr };
+
+        if (!L || !name || !Guarded(L, GlobalKeyBody, &global)) {
+            return -1;
+        }
+
+        // Nothing is allocated between here and the return: the key needs no place on the stack. The copy is a read
+        // as any other: a tainted value taints the code, unless the taint is set aside, and carries its own taint.
+        setobj2s(L, L->top, luaH_getstr(hvalue(gt(FrameScript_GetContext())), global.key));
+        L->top++;
+        return ttype(L->top - 1);
     }
 
     // ---- Errors and the protected call
@@ -476,7 +524,15 @@ namespace ExtensionTables {
 
         int status = lua_pcall(L, args + 1, LUA_MULTRET, 0);
 
+        // As after the protected call of the scripts: what `fn` read that was tainted, error or not, taints the code
+        // that called. Where the taint is set aside none can rise, and all goes back as found.
+        const char* risen = lua_tainted;
         TaintSet(found);
+
+        if (!found.tainted && found.expected) {
+            lua_tainted = risen;
+        }
+
         AsideKeep();
         return status ? -1 : lua_gettop(L) - base;
     }
@@ -508,10 +564,6 @@ namespace ExtensionTables {
     static Kept* FindKept(uint64_t number) {
         uint32_t slot = NumberSlot(number);
         return number && slot < s_kept.size() && s_kept[slot].number == number ? &s_kept[slot] : nullptr;
-    }
-
-    static const TValue* StackValue(lua_State* L, int index) {
-        return index > 0 ? L->base + (index - 1) : L->top + index;
     }
 
     struct Keep {
@@ -859,6 +911,7 @@ namespace ExtensionTables {
         ApiDropFunction,
         ApiIsFunction,
         ApiForwardFunction,
+        ApiGetGlobal,
     };
 
     void Publish() {
