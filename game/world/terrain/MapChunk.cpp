@@ -42,6 +42,8 @@
 #include "game/world/buildings/MapObjDef.h"
 #include "game/world/buildings/MapObjGroup.h"
 #include "game/world/terrain/MapRenderChunk.h"
+#include "game/world/terrain/TerrainChunkNotices.h"
+#include "game/world/terrain/TerrainChunkNumbers.h"
 #include "game/world/map/Types.h"
 #include "game/world/World.h"
 #include "game/world/lighting/MapLight.h"
@@ -647,6 +649,7 @@ CMapChunk::CMapChunk() {
     this->vertexShading = nullptr;
     this->normals = nullptr;
     this->shadowMap = nullptr;
+    this->number = TERRAIN_NO_CHUNK_NUMBER;
     this->bLoaded = 0;
 }
 
@@ -698,6 +701,7 @@ void CMapChunk::Create(const TerrainTile& tile, const TerrainChunk& data) {
     this->CreateRefs();
     area->SetChunk(this->aIndex.x, this->aIndex.y, this);
     this->flags = static_cast<MapObjFlag>(this->flags | MAPOBJ_FLAG_PREPARED);
+    TerrainChunkNumbers::Made(*this);
 }
 
 void CMapChunk::CreateRefs() {
