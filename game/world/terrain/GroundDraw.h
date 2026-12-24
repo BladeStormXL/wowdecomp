@@ -10,8 +10,10 @@ class CMapRenderChunk;
  * Has the ground of the newer maps drawn by the device from memory of its own (GroundRenderer.h), in place of the drawing
  * of one chunk or two at a time. What the device gives back in a frame is drawn as before, in the same frame.
  *
- * It is a choice of the player (the setting modernGround), read when a map is loaded. On an older map, and without the
- * setting, nothing is told to the device and nothing is kept. All of it is for the main thread.
+ * It is a choice of the player (the setting modernGround), read when a map is loaded: 1 for our own programs, 2 for those of the
+ * newer client where the player has them. The latter take the shadows of buildings and the light of lamps from pictures of the
+ * screen that nothing makes yet: the ground goes without both. On an older map, and without the setting, nothing is told to
+ * the device and nothing is kept. All of it is for the main thread.
  */
 namespace GroundDraw {
 

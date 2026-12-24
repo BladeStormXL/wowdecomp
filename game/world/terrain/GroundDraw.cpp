@@ -39,6 +39,8 @@ bool GroundDraw::g_on;
 
 namespace {
 
+/// The setting modernGround: from this value on the programs of the newer client draw the ground, where the player has them.
+constexpr int32_t WITH_PLAYERS_PROGRAMS = 2;
 /// The most point lights a view gives its ground: each vertex looks through them all for the nearest to its chunk. They are those of the
 /// nearest chunks, so past this many a chunk far away has fewer of its own, or none.
 constexpr size_t MOST_LIGHTS = 32;
@@ -335,6 +337,7 @@ void GroundDraw::Load() {
     g_on = renderer && CMap::s_map.filesByNumber && CWorldParam::cvar_modernGround->m_intValue;
 
     if (g_on) {
+        renderer->UseOwnPrograms(CWorldParam::cvar_modernGround->m_intValue < WITH_PLAYERS_PROGRAMS);
         // The renderer lives as long as the device object, through a lost device too. A new device object in the middle of a map, which
         // the client never makes, would need this again.
         renderer->SetTextures([](HTEXTURE texture) { return TextureGetGxTex(texture, 0, nullptr); });
