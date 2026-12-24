@@ -1,0 +1,303 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <vector>
+#include <ankerl/unordered_dense.h>
+#include "engine/graphics/device/GroundRenderer.h"
+#include "engine/graphics/device/vulkan/GroundMemory.h"
+#include "engine/graphics/device/vulkan/GroundPipelines.h"
+#include "engine/graphics/device/vulkan/GroundPrograms.h"
+#include "engine/graphics/device/vulkan/WorldPipelines.h"
+
+namespace GxVk {
+
+/** What the programs of a view read beside the ground, as the caller has it for this frame. */
+struct GroundTables {
+    /// WorldTables::Root.
+    VkDeviceAddress tables = 0;
+    /// GroundView::view and GroundView::light as the programs know them.
+    uint32_t view = 0;
+    uint32_t light = 0;
+    /// Slots: one that repeats, one that holds the edge.
+    uint32_t layerSampler = 0;
+    uint32_t clampSampler = 0;
+};
+
+/** The image a texture has now. */
+struct GroundPicture {
+    /// Sampled in SHADER_READ_ONLY_OPTIMAL. Null while there is none.
+    VkImageView view = VK_NULL_HANDLE;
+    /// Image::number.
+    uint64_t number = 0;
+};
+
+/** Why chunks of the last view are not drawn here. */
+struct GroundLeftOut {
+    /// No layer, or more than GROUND_MAX_LAYERS.
+    uint32_t noLayers = 0;
+    /// A picture is on its way.
+    uint32_t loading = 0;
+    /// No slots left for its pictures.
+    uint32_t noSlots = 0;
+    /// No memory when it was made, or a number nobody told of.
+    uint32_t noRoom = 0;
+    /// Its pipeline is on its way, or was refused.
+    uint32_t noPipeline = 0;
+};
+
+/**
+ * The ground of the newer maps on the card. For each chunk that has a layer: its vertices, two blocks, two records and its pictures,
+ * written when it is made and read by every draw of it since; one indirect call draws all chunks that share a pipeline.
+ *
+ * A chunk has a place of its own in all these buffers, which it keeps, and which is given again only once the submissions that read it
+ * have run. So a new chunk is written while others are drawn. What is written again for a living one, in the uploads of a submission,
+ * waits for the draws of the submissions before.
+ *
+ * It takes no memory before the first chunk.
+ */
+class Ground {
+    public:
+    using FindPicture = GroundPicture (*)(void* param, HTEXTURE texture);
+
+    Ground();
+    ~Ground();
+
+    void Create(Context& context, Frames& frames, Bindless& bindless, Pipelines& pipelines, FindPicture find, void* param);
+    /// Forgets everything: the device goes away.
+    void Destroy();
+    uint32_t Generation() const { return this->m_generation; }
+
+    /**
+     * Has the ground drawn by other programs from the next submission on. Those of before are no longer read once it has begun.
+     *
+     * @param programs  null for our own
+     */
+    void SetPrograms(std::shared_ptr<const GroundPrograms> programs);
+    /**
+     * Gives the image behind one of the pictures the screen shares, such as after a new size of the screen. It waits for the card.
+     *
+     * @param view  null for none
+     */
+    void SetScreenPicture(GroundScreenPicture picture, VkImageView view);
+
+    /// GroundRenderer.
+    std::span<uint8_t> Squares(uint32_t count);
+    void ChunkMade(const GroundChunk& chunk);
+    void ChunkGone(uint32_t number);
+
+    /**
+     * GroundRenderer::Prepare. No pass may be open when HasViewInSubmission.
+     *
+     * @param targets  those Draw will draw to
+     */
+    std::span<const uint32_t> Prepare(const GroundView& view, const GroundTables& tables, const TargetFormats& targets, std::span<const uint32_t> visible);
+    /**
+     * Records the draws of the last Prepare. The caller has set the dynamic states but the strides; the pipeline, the first vertex
+     * buffer, the index buffer and the push constants are others afterwards.
+     *
+     * @return the chunks drawn
+     */
+    uint32_t Draw(VkCommandBuffer commands);
+
+    /// Draw would draw something.
+    bool HasDraws() const { return !this->m_commands.empty(); }
+    /// The submission being recorded already has a view: only for the next one does Prepare need that no pass is open.
+    bool HasViewInSubmission() const { return this->m_context && this->m_submission == this->m_frames->Current(); }
+
+    const GroundLeftOut& LeftOut() const { return this->m_leftOut; }
+
+    /** For the tools. */
+    struct Use {
+        /// Of the card.
+        uint64_t bytes = 0;
+        /// Chunks that have a place.
+        uint32_t places = 0;
+        uint32_t slotsLeft = 0;
+        /// Pipelines asked for that are not there yet.
+        uint32_t pipelinesWaiting = 0;
+        /// Since the start: records written, and origins the ground had.
+        uint32_t recordsWritten = 0;
+        uint32_t origins = 0;
+    };
+
+    Use InUse() const;
+    const C3Vector& Origin() const { return this->m_origin; }
+    /// For the tests: the vertices of a chunk that has a place, in m_vertices.
+    const Buffer& Vertices() const { return this->m_vertices.Memory(); }
+    uint32_t FirstVertex(uint32_t number) const;
+
+    private:
+    static constexpr uint32_t NONE = UINT32_MAX;
+    /// The chunks of a page of blocks: a page stays where it is, since the records have the addresses.
+    static constexpr uint32_t PAGE_CHUNKS = 256;
+
+    /** The heights on the border of a chunk, from the west or from the north on. */
+    struct Border {
+        std::array<float, 9> north = {};
+        std::array<float, 9> south = {};
+        std::array<float, 9> west = {};
+        std::array<float, 9> east = {};
+    };
+
+    struct Chunk {
+        bool living = false;
+        GroundChunkValues values;
+        Border border;
+        /// GXVK_GROUND_NORTH...: those that lie on the border of a tile.
+        uint32_t sides = 0;
+        uint32_t place = NONE;
+        /// Where its indices are, in lists. Its own list for a chunk with holes.
+        uint32_t indexList = 0;
+        uint32_t indexCount = 0;
+        std::array<uint32_t, 2> squares = {};
+        bool hasPictures = false;
+        /// In m_pictures: the colors of its layers, then their heights.
+        std::array<uint32_t, 2 * GROUND_MAX_LAYERS> pictures = {};
+        /// The slots of its run, 0 without one.
+        uint32_t runSlots = 0;
+        /// m_pictureChanges when its run was made, and when its pictures were last looked at.
+        uint64_t runMade = 0;
+        uint64_t looked = 0;
+        /// m_blockVersion when its blocks were written, 0 for not yet.
+        uint32_t blockVersion = 0;
+        /// The submission its moving layers were last written in.
+        uint64_t moved = 0;
+    };
+
+    /** A texture that layers of living chunks have. */
+    struct Picture {
+        HTEXTURE texture = nullptr;
+        uint32_t users = 0;
+        GroundPicture image;
+        /// m_pictureChanges after its last change, 0 before it was looked at.
+        uint64_t changed = 0;
+    };
+
+    /** The calls of one pipeline: a command for every place from the first to the last one that is drawn. */
+    struct Batch {
+        VkPipeline pipeline = VK_NULL_HANDLE;
+        uint32_t firstPlace = 0;
+        uint32_t firstCommand = 0;
+        uint32_t commands = 0;
+    };
+
+    struct Visible {
+        uint32_t kind = 0;
+        uint32_t place = 0;
+        uint32_t indexList = 0;
+        uint32_t indexCount = 0;
+    };
+
+    using Heights = std::array<float, GROUND_HEIGHTS>;
+
+    // Made.
+    const Chunk* FindNeighbour(const GroundChunk& chunk, int32_t rows, int32_t columns) const;
+    /// Gives the border the heights of the living chunks of the same tile that share it.
+    Heights Weld(const GroundChunk& chunk) const;
+    /// The first memory, when there is none yet.
+    bool Begin();
+    bool TakePlace(const GroundChunk& chunk, const Heights& heights, Chunk& kept);
+    bool ReserveRecords(uint32_t count);
+    bool WriteVertices(const GroundChunk& chunk, const Heights& heights, const Chunk& kept);
+    bool WriteIndices(const GroundChunk& chunk, Chunk& kept);
+    bool WriteSquares(const GroundChunk& chunk, Chunk& kept);
+    uint32_t AddPicture(HTEXTURE texture);
+    void RemovePicture(uint32_t index);
+    void LeavePlace(Chunk& kept);
+
+    // A view.
+    /// What changes for all chunks, at the first view of a submission: what is recorded in it already keeps what it reads.
+    void BeginSubmission(const GroundView& view, const GroundTables& tables);
+    /// @param all  otherwise those nobody has looked at yet
+    void LookAtPictures(bool all);
+    void MoveOrigin(const C3Vector& camera);
+    /// To m_origin.
+    bool MoveVertices(VkPipeline mover);
+    /// Makes a chunk ready to be drawn. @return false when it is not, and it is counted in m_leftOut
+    bool Refresh(Chunk& chunk);
+    bool MakeRun(Chunk& chunk);
+    bool WriteBlocks(Chunk& chunk);
+    bool WriteRecord(const Chunk& chunk);
+    /// @param first  of the submission
+    bool WriteView(bool first);
+    VkPipeline FindPipeline(const GroundKind& kind, const TargetFormats& targets);
+    void MakeCommands(const std::array<VkPipeline, GroundKind::COUNT>& pipelines);
+    /// Before the first write of a view to what draws of earlier submissions read.
+    void BeginRewrite();
+    GroundAddresses Addresses(uint32_t place) const;
+
+    Context* m_context = nullptr;
+    Frames* m_frames = nullptr;
+    Bindless* m_bindless = nullptr;
+    Pipelines* m_programs = nullptr;
+    FindPicture m_find = nullptr;
+    void* m_findParam = nullptr;
+    uint32_t m_generation = 0;
+    /// The limits of the card, once it is known.
+    uint32_t m_mostPlaces = 0;
+
+    std::shared_ptr<const GroundPrograms> m_drawnBy;
+    std::shared_ptr<const GroundPrograms> m_nextDrawnBy;
+    GroundPrograms::Sizes m_sizes;
+    /// The programs of each kind, found once.
+    std::array<std::optional<GroundPrograms::Pair>, GroundKind::COUNT> m_pairs;
+    GroundPipelines m_pipelines;
+    const Program* m_mover = nullptr;
+
+    /// By the number of the world.
+    std::vector<Chunk> m_chunks;
+    /// The living ones by their row and column, for the heights they share.
+    ankerl::unordered_dense::map<uint32_t, uint32_t> m_byPlace;
+    std::vector<uint8_t> m_squareBytes;
+
+    CardArray m_vertices;
+    CardArray m_pixelRecords;
+    CardArray m_vertexRecords;
+    CardArray m_indices;
+    /// The two blocks of each chunk, one after the other: made when a view shows a chunk of the page.
+    std::vector<Buffer> m_pages;
+    Buffer m_viewBlock;
+    GroundSquares m_squares;
+    Image m_zeros;
+    /// Of the places, from 1 on, and of the lists of chunks with holes.
+    SlotRuns m_places;
+    SlotRuns m_holeLists;
+    uint32_t m_placesUsed = 0;
+    VkDescriptorPool m_recordsPool = VK_NULL_HANDLE;
+    VkDescriptorSet m_recordsSet = VK_NULL_HANDLE;
+
+    std::vector<Picture> m_pictures;
+    std::vector<uint32_t> m_freePictures;
+    ankerl::unordered_dense::map<HTEXTURE, uint32_t> m_pictureOf;
+    uint64_t m_pictureChanges = 0;
+    /// Some were never looked at.
+    bool m_newPictures = false;
+
+    /// Those that were given, or null.
+    std::array<VkImageView, GROUND_SCREEN_PICTURES> m_screenViews = {};
+
+    /// Of the ground: a corner of the grid of the map. The first chunk that has a place gives the first.
+    bool m_hasOrigin = false;
+    C3Vector m_origin = { 0.0f, 0.0f, 0.0f };
+
+    // Of the views.
+    GroundFrame m_frame;
+    GroundPush m_push = {};
+    uint32_t m_blockVersion = 1;
+    /// The last submission a view was made ready in.
+    uint64_t m_submission = 0;
+    bool m_rewriting = false;
+    std::vector<uint32_t> m_left;
+    GroundLeftOut m_leftOut;
+    std::vector<Visible> m_visible;
+    std::vector<VkDrawIndexedIndirectCommand> m_commands;
+    std::vector<Batch> m_batches;
+    uint32_t m_recordsWritten = 0;
+    uint32_t m_origins = 0;
+};
+
+} // namespace GxVk
