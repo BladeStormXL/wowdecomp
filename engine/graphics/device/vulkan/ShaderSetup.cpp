@@ -313,11 +313,7 @@ struct Refusal {
     std::string error;
 };
 
-/**
- * Tells whether a vertex program can draw a model: it reads bones from c31 through a0, or one bone there by number. Those that
- * have something else in these registers read more of them by number.
- */
-static bool ReadsBones(const Translation& translation) {
+bool ReadsBones(const Translation& translation) {
     static_assert(GXVK_BONE_REGISTER + GXVK_BONE_ROWS < 64);
     constexpr uint64_t BONE = static_cast<uint64_t>((1u << GXVK_BONE_ROWS) - 1) << GXVK_BONE_REGISTER;
     constexpr uint64_t LATER = ~0ull << (GXVK_BONE_REGISTER + GXVK_BONE_ROWS);

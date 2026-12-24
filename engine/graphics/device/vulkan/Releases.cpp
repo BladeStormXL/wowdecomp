@@ -34,6 +34,12 @@ void Releases::Add(VkImageView view) {
     }
 }
 
+void Releases::Add(VkPipeline pipeline) {
+    if (pipeline) {
+        this->Add([this, pipeline] { vkDestroyPipeline(this->m_context.m_device, pipeline, nullptr); });
+    }
+}
+
 void Releases::Add(std::function<void()> work) {
     {
         const std::lock_guard lock(this->m_mutex);

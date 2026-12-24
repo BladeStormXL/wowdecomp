@@ -1,8 +1,10 @@
 #pragma once
 
+#include <string>
 #include "engine/graphics/device/vulkan/Bindless.h"
 #include "engine/graphics/device/vulkan/Context.h"
 #include "engine/graphics/device/vulkan/Frames.h"
+#include "engine/graphics/device/vulkan/GamePipelines.h"
 #include "engine/graphics/device/vulkan/Pipelines.h"
 #include "engine/graphics/device/vulkan/Swapchain.h"
 
@@ -14,6 +16,8 @@ struct Test {
     GxVk::Frames frames;
     GxVk::Bindless bindless;
     GxVk::Pipelines pipelines;
+    /// The threads that make those of the world.
+    GxVk::GamePipelines makers;
     GxVk::Swapchain swapchain;
     GxVk::Image color;
     GxVk::Image depth;
@@ -60,6 +64,8 @@ int TranslateOnly(const char* files, const char* cache);
 int TranslateAndDie(const char* files, const char* cache);
 /// Blends.cpp: two blends in one pipeline.
 void CheckBlends(Test& test);
+/// GamePipelines.cpp: the pipelines of the game, linked, replaced, and known from a file.
+void CheckGamePipelines(Test& test, const std::string& file);
 /// Leaves a material, a style and a texture in the tables, whose device goes away.
 void LeaveWorldTables(Test& test, GxVk::WorldTables& tables);
 /// Finds them again with another device.

@@ -3,9 +3,12 @@
 # that is not shown, where it works the same.
 set(GX_VULKAN ${CMAKE_SOURCE_DIR}/engine/graphics/device/vulkan)
 
+file(GLOB TRANSLATOR_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/engine/graphics/device/shader-translator/*.cpp")
+
 add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     GxVulkanTest.cpp
     Blends.cpp
+    GamePipelines.cpp
     Ground.cpp
     Layouts.cpp
     ModelMaterials.cpp
@@ -16,6 +19,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/Bindless.cpp
     ${GX_VULKAN}/Context.cpp
     ${GX_VULKAN}/Frames.cpp
+    ${GX_VULKAN}/GamePipelines.cpp
     ${GX_VULKAN}/Ground.cpp
     ${GX_VULKAN}/GroundMemory.cpp
     ${GX_VULKAN}/GroundPipelines.cpp
@@ -26,7 +30,9 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/TranslationMarker.cpp
     ${GX_VULKAN}/Releases.cpp
     ${GX_VULKAN}/ParticleStyles.cpp
+    ${GX_VULKAN}/PipelineList.cpp
     ${GX_VULKAN}/Pipelines.cpp
+    ${GX_VULKAN}/ShaderPack.cpp
     ${GX_VULKAN}/SlotRuns.cpp
     ${GX_VULKAN}/Swapchain.cpp
     ${GX_VULKAN}/Vma.cpp
@@ -37,6 +43,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/tools/modern-programs-test/Compiler.cpp
     ${CMAKE_SOURCE_DIR}/tools/modern-programs-test/Made.cpp
     ${CMAKE_SOURCE_DIR}/tools/modern-programs-test/Validator.cpp
+    ${TRANSLATOR_SOURCES}
     ${CMAKE_SOURCE_DIR}/engine/graphics/device/BuildingFormulas.cpp
     ${CMAKE_SOURCE_DIR}/engine/graphics/device/gpu-resources/Buffer.cpp
     ${CMAKE_SOURCE_DIR}/engine/math/C2Vector.cpp

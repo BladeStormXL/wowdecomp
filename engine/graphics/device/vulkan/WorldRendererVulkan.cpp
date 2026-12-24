@@ -14,7 +14,7 @@ bool WorldRendererVulkan::Create() {
         return false;
     }
 
-    this->m_pipelines.Create(this->m_device.m_pipelines);
+    this->m_pipelines.Create(this->m_device.m_pipelines, this->m_device.m_drawState->pipelines);
     this->BackBufferChanged();
     this->SetSamplers();
     return true;

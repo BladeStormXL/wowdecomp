@@ -44,7 +44,9 @@ void GroundPipelines::Destroy() {
 
     // What was made and not taken belongs to nobody else yet.
     for (Entry& entry : this->m_entries) {
-        this->Take(entry);
+        if (!LacksMemory(entry.result.result)) {
+            this->Take(entry);
+        }
     }
 
     this->m_entries.clear();
@@ -92,6 +94,20 @@ uint32_t GroundPipelines::Waiting() const {
 VkPipeline GroundPipelines::Take(Entry& entry) {
     if (!entry.ready) {
         const std::lock_guard lock(this->m_mutex);
+
+        if (entry.made && LacksMemory(entry.result.result)) {
+            if (!entry.lacked++) {
+                Check(entry.result.result, "vkCreateGraphicsPipelines or vkCreateComputePipelines (ground)");
+            } else if (entry.lacked > LACK_CALLS) {
+                entry.lacked = 0;
+                entry.made = false;
+                this->m_queue.push_back(&entry);
+                this->m_work.notify_one();
+            }
+
+            return VK_NULL_HANDLE;
+        }
+
         entry.ready = entry.made;
 
         if (entry.ready && entry.compute) {
