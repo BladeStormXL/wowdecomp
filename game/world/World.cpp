@@ -1288,8 +1288,8 @@ void CWorld::LoadMap(const char* mapName, C3Vector* position, int32_t zoneID, in
 
     World::PrepareAreaOfInterest(*position);
     CWorld::gbChunkRectOld = CWorld::gbChunkRect;
-    BuildingDraw::FinishPlain();
     CMap::Load(mapName, zoneID);
+    BuildingDraw::FinishPlain();
 
     int32_t shaders = 1;
 
@@ -1642,7 +1642,6 @@ void CWorld::Initialize() {
     CShadowQuery::Initialize();
     CWorldScene::Initialize();
     CMap::Initialize();
-    BuildingDraw::Initialize();
 
     CWorld::chunkRect = CiRect();
     CWorld::gbChunkRect = CiRect();

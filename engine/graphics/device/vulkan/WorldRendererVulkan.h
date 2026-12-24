@@ -23,6 +23,8 @@ class WorldRendererVulkan final : public WorldRenderer {
     void Destroy();
     /// After the present.
     void EndFrame();
+    /// The back buffer was made again: where the player waits already, so do the pipelines nothing can be drawn without.
+    void BackBufferChanged();
 
     /// The bones of the models, which the client's own draws read there too.
     GxVk::WorldTables& Tables() { return this->m_tables; }
@@ -48,8 +50,9 @@ class WorldRendererVulkan final : public WorldRenderer {
     ParticleStyleNumber CreateParticleStyle(std::span<const GxVk::ParticleRowGpu> rows) override;
     void DestroyParticleStyle(ParticleStyleNumber number) override;
     uint32_t TextureWord(CGxTex* texture) override;
-    bool PreparePipeline(const WorldPipeline& pipeline) override;
-    void FinishPipeline(const WorldPipeline& pipeline) override;
+    bool PreparePipeline(const WorldPipeline& pipeline, bool standsIn) override;
+    void StartPipelines() override;
+    void FinishStandIns() override;
     void DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) override;
     bool DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) override;
     bool JoinsParticles() const override;

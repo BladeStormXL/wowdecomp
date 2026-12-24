@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
+#include <cstring>
 #include <iterator>
 #include <string>
 #include "engine/graphics/device/GxPerf.h"
@@ -16,15 +17,15 @@
 
 namespace GxVk {
 
+/// The most threads that make pipelines: a driver has locks of its own, and its compiler keeps memory for each of them, 17 MB on one card.
+static constexpr uint32_t MOST_THREADS = 4;
+
 /// A key: the formula (16 bits), the vertex format (8 bits), the blend (7 bits), whether there are shadows, then the number of
 /// the targets.
 static constexpr uint32_t KEY_VERTICES_SHIFT = 16;
 static constexpr uint32_t KEY_BLEND_SHIFT = 24;
 static constexpr uint32_t KEY_SHADOW_SHIFT = 31;
 static constexpr uint32_t KEY_TARGETS_SHIFT = 32;
-
-/// The most threads that make pipelines: a driver has locks of its own.
-static constexpr uint32_t MOST_THREADS = 4;
 
 static_assert(GXVK_FORMULAS <= 1 << KEY_VERTICES_SHIFT && GxBlends_Last <= 1 << (KEY_SHADOW_SHIFT - KEY_BLEND_SHIFT));
 
@@ -54,12 +55,13 @@ static bool IsRefused([[maybe_unused]] const WorldPipeline& pipeline) {
 
 /**
  * Debug feature: how long a thread waits before it makes a pipeline. The environment variable WOW_VK_SLOW_BUILDINGS has the
- * milliseconds for each of the newer buildings, but for the plain one that stands in for the others.
+ * milliseconds for each of the newer buildings, and ",plain" after them has the one that stands in for the others wait too.
  */
 static std::chrono::milliseconds Delay([[maybe_unused]] uint32_t formula) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
-    const char* value = IsOfNewerBuildings(formula) && formula != GXVK_FORMULA_BUILDING_ONE_LAYER ? getenv("WOW_VK_SLOW_BUILDINGS") : nullptr;
-    return std::chrono::milliseconds(value ? atoi(value) : 0);
+    const char* value = IsOfNewerBuildings(formula) ? getenv("WOW_VK_SLOW_BUILDINGS") : nullptr;
+    const bool waits = value && (formula != GXVK_FORMULA_BUILDING_ONE_LAYER || strstr(value, ",plain"));
+    return std::chrono::milliseconds(waits ? atoi(value) : 0);
 #else
     return {};
 #endif
@@ -105,10 +107,9 @@ void WorldPipelines::Destroy() {
         thread.join();
     }
 
-    this->m_threads.clear();
-
     const std::lock_guard lock(this->m_mutex);
     this->m_stop = false;
+    this->m_threads.clear();
 
     if (!this->m_pipelines) {
         return;
@@ -132,38 +133,48 @@ void WorldPipelines::Destroy() {
     this->m_lastTargetsNumber = NO_TARGETS;
 }
 
+/// Keeps a key without its targets, for the next ones. Under the lock.
+void WorldPipelines::Know(uint64_t known) {
+    if (std::find(this->m_known.begin(), this->m_known.end(), known) == this->m_known.end()) {
+        this->m_known.push_back(known);
+    }
+}
+
+/// Leaves out what nobody makes yet: whoever needs it asks again. Under the lock.
+void WorldPipelines::Forget() {
+    std::erase_if(this->m_entries, [](const auto& entry) { return entry.second->stage == Stage::Asked || entry.second->stage == Stage::Queued; });
+    this->m_asked.clear();
+    this->m_queue.clear();
+}
+
 /// The entry of a key, made when there is none. Under the lock.
 WorldPipelines::Entry& WorldPipelines::Find(uint64_t key) {
     std::unique_ptr<Entry>& entry = this->m_entries[key];
 
     if (!entry) {
         entry = std::make_unique<Entry>();
-        const uint64_t known = Key(Pipeline(key), 0);
-
-        if (std::find(this->m_known.begin(), this->m_known.end(), known) == this->m_known.end()) {
-            this->m_known.push_back(known);
-        }
+        this->Know(Key(Pipeline(key), 0));
     }
 
     return *entry;
 }
 
-bool WorldPipelines::Prepare(const WorldPipeline& pipeline) {
+bool WorldPipelines::Prepare(const WorldPipeline& pipeline, bool standsIn) {
     if (!Exists(pipeline)) {
         return true;
     }
 
     const std::lock_guard lock(this->m_mutex);
     const uint64_t key = Key(pipeline, this->m_backBuffer);
+    const uint64_t known = Key(pipeline, 0);
+
+    if (standsIn && std::find(this->m_standIns.begin(), this->m_standIns.end(), known) == this->m_standIns.end()) {
+        this->m_standIns.push_back(known);
+    }
 
     // Without a back buffer, only to be known: it is asked for when there is one.
     if (this->m_backBuffer == NO_TARGETS) {
-        const uint64_t known = Key(pipeline, 0);
-
-        if (std::find(this->m_known.begin(), this->m_known.end(), known) == this->m_known.end()) {
-            this->m_known.push_back(known);
-        }
-
+        this->Know(known);
         return false;
     }
 
@@ -269,6 +280,7 @@ void WorldPipelines::Update(const TargetFormats& backBuffer) {
 
     if (this->m_backBuffer != targets) {
         this->m_backBuffer = targets;
+        this->Forget();
 
         for (const uint64_t known : this->m_known) {
             const uint64_t key = Key(Pipeline(known), targets);
@@ -312,13 +324,31 @@ void WorldPipelines::Update(const TargetFormats& backBuffer) {
 
     if (!this->m_queue.empty()) {
         // Few enough to leave the others to the frames and to what loads meanwhile.
-        const size_t threads = std::clamp(std::thread::hardware_concurrency() / 4, 1u, MOST_THREADS);
+        const size_t most = std::clamp(std::thread::hardware_concurrency() / 4, 1u, MOST_THREADS);
 
-        while (this->m_threads.size() < threads) {
+        while (this->m_threads.size() < std::min(most, this->m_queue.size())) {
             this->m_threads.emplace_back(&WorldPipelines::Run, this);
         }
 
         this->m_work.notify_all();
+    }
+}
+
+void WorldPipelines::FinishStandIns() {
+    std::vector<uint64_t> standIns;
+
+    {
+        const std::lock_guard lock(this->m_mutex);
+
+        if (this->m_backBuffer == NO_TARGETS) {
+            return;
+        }
+
+        standIns = this->m_standIns;
+    }
+
+    for (const uint64_t known : standIns) {
+        this->Get(Pipeline(known), this->m_targets[this->m_backBuffer]);
     }
 }
 

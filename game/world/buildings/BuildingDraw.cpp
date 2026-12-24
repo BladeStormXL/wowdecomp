@@ -138,12 +138,13 @@ EGxBlend BlendOf(const BuildingMaterial& material) {
     return material.blendMode < GxBlends_Last ? static_cast<EGxBlend>(material.blendMode) : GxBlend_Opaque;
 }
 
-/** Calls a function with each of the plain pipelines. A file may name any blend, and the setting of the shadows can change in game. */
+/** Calls a function with the pipeline of a formula with shadows and without: the setting can change in game. */
 template<typename Function>
-void ForEachPlain(Function&& function) {
-    for (uint32_t i = 0; i < GxBlends_Last * 2; i++) {
-        WorldPipeline pipeline = PipelineOf(PLAIN, static_cast<EGxBlend>(i / 2));
-        pipeline.shadow = i % 2 == 0;
+void WithShadowAndWithout(uint32_t formula, EGxBlend blend, Function&& function) {
+    WorldPipeline pipeline = PipelineOf(formula, blend);
+
+    for (const bool shadow : { true, false }) {
+        pipeline.shadow = shadow;
         function(pipeline);
     }
 }
@@ -397,18 +398,6 @@ BuildingDrawData::~BuildingDrawData() {
     }
 }
 
-void BuildingDraw::Initialize() {
-    if (WorldRenderer* const renderer = g_theGxDevicePtr->World()) {
-        ForEachPlain([renderer](const WorldPipeline& pipeline) { renderer->PreparePipeline(pipeline); });
-    }
-}
-
-void BuildingDraw::FinishPlain() {
-    if (WorldRenderer* const renderer = g_theGxDevicePtr->World()) {
-        ForEachPlain([renderer](const WorldPipeline& pipeline) { renderer->FinishPipeline(pipeline); });
-    }
-}
-
 void BuildingDraw::Prepare(const BuildingRoot& root) {
     WorldRenderer* const renderer = g_theGxDevicePtr->World();
 
@@ -417,16 +406,24 @@ void BuildingDraw::Prepare(const BuildingRoot& root) {
     }
 
     for (const BuildingMaterial& material : root.materials) {
+        WithShadowAndWithout(PLAIN, BlendOf(material), [renderer](const WorldPipeline& pipeline) { renderer->PreparePipeline(pipeline, true); });
+    }
+
+    for (const BuildingMaterial& material : root.materials) {
         // Any number for those the file names. One the archives do not have makes the surface a plain one.
         std::array<uint32_t, BuildingMaterial::MAX_TEXTURES> words = {};
         std::ranges::transform(material.textureFiles, words.begin(), [](const FileRef& file) { return file.id ? 1u : 0u; });
         GxVk::MaterialGpu record = {};
-        WorldPipeline pipeline = PipelineOf(SetBuildingMaterial(record, { material.fileShader, words }), BlendOf(material));
+        const uint32_t formula = SetBuildingMaterial(record, { material.fileShader, words });
+        WithShadowAndWithout(formula, BlendOf(material), [renderer](const WorldPipeline& pipeline) { renderer->PreparePipeline(pipeline); });
+    }
 
-        for (const bool shadow : { true, false }) {
-            pipeline.shadow = shadow;
-            renderer->PreparePipeline(pipeline);
-        }
+    renderer->StartPipelines();
+}
+
+void BuildingDraw::FinishPlain() {
+    if (WorldRenderer* const renderer = g_theGxDevicePtr->World()) {
+        renderer->FinishStandIns();
     }
 }
 

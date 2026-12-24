@@ -14,7 +14,7 @@ bool WorldRendererVulkan::Create() {
     }
 
     this->m_pipelines.Create(this->m_device.m_pipelines);
-    this->m_pipelines.Update(this->BackBufferFormats());
+    this->BackBufferChanged();
     this->SetSamplers();
     return true;
 }
@@ -31,7 +31,12 @@ void WorldRendererVulkan::EndFrame() {
     }
 
     this->m_tables.EndFrame();
+    this->StartPipelines();
+}
+
+void WorldRendererVulkan::BackBufferChanged() {
     this->m_pipelines.Update(this->BackBufferFormats());
+    this->m_pipelines.FinishStandIns();
 }
 
 TargetFormats WorldRendererVulkan::BackBufferFormats() const {
@@ -196,16 +201,25 @@ void WorldRendererVulkan::SetSamplers() {
     }
 }
 
-bool WorldRendererVulkan::PreparePipeline(const WorldPipeline& pipeline) {
-    return this->m_pipelines.Prepare(pipeline);
+bool WorldRendererVulkan::PreparePipeline(const WorldPipeline& pipeline, bool standsIn) {
+    return this->m_pipelines.Prepare(pipeline, standsIn);
 }
 
-void WorldRendererVulkan::FinishPipeline(const WorldPipeline& pipeline) {
+void WorldRendererVulkan::StartPipelines() {
     JOBS_ASSERT_SERIAL();
 
-    // Without a back buffer it is made with the next one.
+    // Without a back buffer nobody knows what they are made for.
     if (this->m_device.m_context) {
-        this->m_pipelines.Get(pipeline, this->BackBufferFormats());
+        this->m_pipelines.Update(this->BackBufferFormats());
+    }
+}
+
+void WorldRendererVulkan::FinishStandIns() {
+    JOBS_ASSERT_SERIAL();
+
+    // Without a back buffer they are made with the next one.
+    if (this->m_device.m_context) {
+        this->m_pipelines.FinishStandIns();
     }
 }
 
@@ -231,15 +245,19 @@ VkPipeline WorldRendererVulkan::Prepare(const WorldPipeline& pipeline, std::opti
 
     const CGxDeviceVulkan::Targets& current = device.m_targets;
     const TargetFormats targets = { current.color.image ? current.color.image->format : VK_FORMAT_UNDEFINED, current.depth.image ? current.depth.image->format : VK_FORMAT_UNDEFINED, current.samples };
-    const bool waits = !standIn || *standIn == pipeline.formula;
-    VkPipeline handle = waits ? this->m_pipelines.Get(pipeline, targets) : this->m_pipelines.TryGet(pipeline, targets).value_or(VK_NULL_HANDLE);
+    std::optional<VkPipeline> found = standIn ? this->m_pipelines.TryGet(pipeline, targets) : this->m_pipelines.Get(pipeline, targets);
 
-    if (!handle && !waits) {
+    if (standIn && *standIn != pipeline.formula && !found.value_or(VK_NULL_HANDLE)) {
         WorldPipeline plainer = pipeline;
         plainer.formula = *standIn;
-        handle = this->m_pipelines.Get(plainer, targets);
+        found = this->m_pipelines.TryGet(plainer, targets);
     }
 
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    GxPerfAdd(GxPerf_PipelineMisses, !found);
+#endif
+
+    const VkPipeline handle = found.value_or(VK_NULL_HANDLE);
     push.tables.address = handle ? this->m_tables.Root() : 0;
     return push.tables.address ? handle : VK_NULL_HANDLE;
 }

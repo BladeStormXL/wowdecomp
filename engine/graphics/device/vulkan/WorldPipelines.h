@@ -30,7 +30,7 @@ struct TargetFormats {
  * what is culled and the depth test are dynamic.
  *
  * Those that are asked for ahead are made for the back buffer by threads of their own, which start with the first one: a
- * driver takes from one to hundreds of milliseconds for each. A draw that has nothing to draw with meanwhile makes its own.
+ * driver takes from one to hundreds of milliseconds for each. A draw that waits makes its own.
  */
 class WorldPipelines {
     public:
@@ -45,16 +45,22 @@ class WorldPipelines {
     /**
      * From any thread, with or without a device.
      *
+     * @param standsIn  one of those FinishStandIns waits for
      * @return true when nothing is left to wait for: it is ready, or the driver refused it
      */
-    bool Prepare(const WorldPipeline& pipeline);
+    bool Prepare(const WorldPipeline& pipeline, bool standsIn = false);
 
     /**
-     * On the main thread, once a frame: hands what was asked for to the threads, and takes what they made.
+     * On the main thread, once a frame or more: hands what was asked for to the threads, and takes what they made.
      *
-     * @param backBuffer  what is made ahead is made for it; when it changes, all of it is made again
+     * @param backBuffer  what is made ahead is made for it; when it changes, all of it is made again, and what was not yet made
+     *                    for the former one is forgotten
      */
     void Update(const TargetFormats& backBuffer);
+    /**
+     * Waits for those that stand in for others, for the last back buffer. On the main thread.
+     */
+    void FinishStandIns();
 
     /**
      * The pipeline of a draw, on the main thread, waited for if it must; null when the driver refuses it.
@@ -101,6 +107,8 @@ class WorldPipelines {
     Entry& Find(uint64_t key);
     void Describe(Entry& entry, uint64_t key);
     void Take(Entry& entry);
+    void Know(uint64_t known);
+    void Forget();
     void Run();
 
     Pipelines* m_pipelines = nullptr;
@@ -123,6 +131,8 @@ class WorldPipelines {
     std::vector<Entry*> m_done;
     /// All that was asked for or drawn, without its targets.
     std::vector<uint64_t> m_known;
+    /// Those of them that stand in for others.
+    std::vector<uint64_t> m_standIns;
     bool m_stop = false;
     std::vector<std::thread> m_threads;
 };

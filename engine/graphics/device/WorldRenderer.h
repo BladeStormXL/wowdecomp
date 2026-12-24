@@ -83,7 +83,7 @@ struct WorldPipeline {
 struct WorldDraw {
     WorldPipeline pipeline;
     /// GXVK_FORMULA_*, to draw with while the pipeline is not ready, and where the card refuses it: one that reads the same vertices
-    /// and records. Without it the draw waits, and one that is refused is not drawn.
+    /// and records. While that one is not ready either nothing is drawn, and the draw never waits. Without it the draw waits.
     std::optional<uint32_t> standIn;
     CGxBuf* vertices = nullptr;
     /// Indices of 16 bits.
@@ -191,13 +191,18 @@ class WorldRenderer {
     /**
      * Has a pipeline made ahead of its first draw, when what needs it is loaded. From any thread.
      *
+     * @param standsIn  others are drawn with it until they are ready: with a new back buffer it is made before the next frame
      * @return true once it is ready; a draw that comes before waits for it, or is drawn with WorldDraw::standIn
      */
-    virtual bool PreparePipeline(const WorldPipeline& pipeline) = 0;
+    virtual bool PreparePipeline(const WorldPipeline& pipeline, bool standsIn = false) = 0;
     /**
-     * Waits for a pipeline, on the main thread, where a wait does no harm: behind a loading screen.
+     * On the main thread: has those that were asked for started now, and not at the end of the frame.
      */
-    virtual void FinishPipeline(const WorldPipeline& pipeline) = 0;
+    virtual void StartPipelines() = 0;
+    /**
+     * Waits for the pipelines that stand in for others, on the main thread, where a wait does no harm: behind a loading screen.
+     */
+    virtual void FinishStandIns() = 0;
 
     /**
      * On the main thread.

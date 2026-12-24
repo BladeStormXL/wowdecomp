@@ -309,6 +309,10 @@ static uint32_t s_longestFrameNumber;
 static uint32_t s_sightFrames;
 static uint32_t s_longestPipelineWait;
 static uint32_t s_pipelineWaits;
+/** The frames that left surfaces out, and from the first to the last of them. */
+static uint32_t s_missingFrames;
+static double s_missingStart;
+static double s_missingSeconds;
 /** Set while frames are measured, for a profiler outside: "RenderBench.Measure.<process id>". */
 static HANDLE s_measureEvent;
 
@@ -500,12 +504,17 @@ static void CountSight(double end) {
     const uint32_t wait = GxPerfCounter(GxPerf_PipelineMicroseconds);
     s_longestPipelineWait = std::max(s_longestPipelineWait, wait);
     s_pipelineWaits += wait > 0;
+
+    if (GxPerfCounter(GxPerf_PipelineMisses)) {
+        s_missingStart = s_missingFrames++ ? s_missingStart : s_drawStart;
+        s_missingSeconds = end - s_missingStart;
+    }
 #endif
 }
 
 static void WriteSight(const Scene& scene) {
-    printf("%s: first sight: longest frame %.2f ms, the %u. of %u; %u frames waited for pipelines, the longest %.2f ms\n", scene.name.c_str(), s_longestFrame * 1000.0, s_longestFrameNumber,
-        s_sightFrames, s_pipelineWaits, s_longestPipelineWait * 0.001);
+    printf("%s: first sight: longest frame %.2f ms, the %u. of %u; %u frames waited for pipelines, the longest %.2f ms; %u left surfaces out, for %.1f ms\n", scene.name.c_str(), s_longestFrame * 1000.0, s_longestFrameNumber,
+        s_sightFrames, s_pipelineWaits, s_longestPipelineWait * 0.001, s_missingFrames, s_missingSeconds * 1000.0);
 }
 
 static void NextScene() {
@@ -630,6 +639,8 @@ static void OpenScene() {
     s_sightFrames = 0;
     s_longestPipelineWait = 0;
     s_pipelineWaits = 0;
+    s_missingFrames = 0;
+    s_missingSeconds = 0.0;
 }
 
 /** Puts the camera where the path of -move has it on this frame. */

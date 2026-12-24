@@ -196,8 +196,64 @@ static void CheckNoWait(Test& test) {
     pipelines.Destroy();
     _putenv_s("WOW_VK_SLOW_BUILDINGS", "");
     Expect(!early && plain && Clock::now() - start < std::chrono::seconds(20), "while one is slow the frames go on, the plain one is there, and the end does not wait for it");
+
+    // The plain one may be slow too, or refused.
+    pipelines.Create(test.pipelines);
+    pipelines.Update(smooth);
+    const WorldPipeline plainer = NewerBuilding(GXVK_FORMULA_BUILDING_ONE_LAYER);
+    _putenv_s("WOW_VK_SLOW_BUILDINGS", "60000,plain");
+    const Clock::time_point second = Clock::now();
+    early = pipelines.TryGet(plainer, smooth).has_value();
+
+    for (uint32_t i = 0; i < 20; i++) {
+        pipelines.Update(smooth);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        early |= pipelines.TryGet(plainer, smooth).has_value();
+    }
+
+    pipelines.Destroy();
+    _putenv_s("WOW_VK_SLOW_BUILDINGS", "");
+    Expect(!early && Clock::now() - second < std::chrono::seconds(20), "nor do they wait for the plain one");
 #endif
 
+    pipelines.Destroy();
+}
+
+/** What is made ahead follows the back buffer, and those that stand in for others are there before the next frame. */
+static void CheckBackBuffers(Test& test) {
+    const TargetFormats targets = { test.desc.colorFormat, test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT };
+    const TargetFormats smooth = { test.desc.colorFormat, test.desc.depthFormat, test.context.Samples(4) };
+    WorldPipelines pipelines;
+    pipelines.Create(test.pipelines);
+    pipelines.Update(targets);
+
+    // Enough of them for the first ones not to be the last.
+    std::vector<WorldPipeline> many;
+
+    for (uint32_t i = 0; i < static_cast<uint32_t>(GxVertexBufferFormats_Last) * GxBlends_Last; i++) {
+        many.push_back(Building(static_cast<EGxVertexBufferFormat>(i / GxBlends_Last), static_cast<EGxBlend>(i % GxBlends_Last)));
+        many.back().formula = GXVK_FORMULA_BUILDING_TWO_LAYERS;
+        pipelines.Prepare(many.back());
+    }
+
+    const WorldPipeline plain = NewerBuilding(GXVK_FORMULA_BUILDING_ONE_LAYER);
+    pipelines.Prepare(plain, true);
+    const uint32_t created = test.pipelines.m_created;
+    pipelines.Update(targets);
+    pipelines.Update(smooth);
+    pipelines.FinishStandIns();
+    const std::optional<VkPipeline> smoothed = pipelines.TryGet(plain, smooth);
+    Expect(smoothed && *smoothed, "with a new back buffer the one that stands in for others is ready at once");
+    const auto all = [&](const TargetFormats& backBuffer) {
+        return std::ranges::all_of(many, [&](const WorldPipeline& pipeline) { return Wait(pipelines, pipeline, backBuffer); });
+    };
+    const uint32_t count = static_cast<uint32_t>(many.size());
+    const bool made = all(smooth);
+    Expect(made && test.pipelines.m_created - created < 2 * count, "those that were not yet made for the former one are not made");
+    pipelines.Update(targets);
+    pipelines.FinishStandIns();
+    const std::optional<VkPipeline> again = pipelines.TryGet(plain, targets);
+    Expect(again && *again && *again != *smoothed && all(targets) && test.pipelines.m_created - created >= 2 * count, "and are once it comes back");
     pipelines.Destroy();
 }
 
@@ -808,6 +864,7 @@ void CheckWorldPipelines(Test& test) {
     CheckBuildingNumbers();
     CheckPreparation(test);
     CheckNoWait(test);
+    CheckBackBuffers(test);
     CheckPicture(test);
     CheckInstances(test);
     CheckBuildingSurfaces(test);

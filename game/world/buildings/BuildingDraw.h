@@ -49,18 +49,16 @@ struct BuildingDrawData {
  * What has no room or no memory is left out of the frame and asked again in the next one. On the main thread.
  *
  * A frame does not wait for the program of a surface: until it is made, or where the card refuses it, the surface is drawn with a
- * plain one, which shows its first texture in the same light.
+ * plain one, which shows its first texture in the same light. One that is met during play may be left out for the frames the
+ * plain one is made in.
  */
 namespace BuildingDraw {
 
-/** Has the plain programs made, once the device is there. */
-void Initialize();
-
-/** Waits for the plain programs, behind a loading screen. */
-void FinishPlain();
-
-/** Has the programs of a newer building made, as soon as its root is read. A stock one needs none. */
+/** Has the programs of a newer building made, as soon as its root is read, the plain ones first. A stock one needs none. */
 void Prepare(const BuildingRoot& root);
+
+/** Waits for the plain programs of the buildings that were read, behind a loading screen. */
+void FinishPlain();
 
 /** Before the visible groups, once the shadow maps are drawn and the view is set. */
 void Begin();
