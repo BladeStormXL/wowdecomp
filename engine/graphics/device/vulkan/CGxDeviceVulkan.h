@@ -2,6 +2,8 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <utility>
 #include <vector>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/vulkan/Bindless.h"
@@ -442,6 +444,27 @@ class CGxDeviceVulkan : public CGxDevice {
     struct QueryState;
     struct DrawState;
 
+    /**
+     * The programs the game loads as the numbered permutations of a name. Names with as many permutations number them the same
+     * way (lights, fog, shadows): what is drawn with one of them will be with the others.
+     */
+    struct ProgramKinds {
+        struct Use {
+            uint32_t permutations;
+            uint32_t permutation;
+            uint32_t variant;
+
+            bool operator==(const Use&) const = default;
+        };
+
+        /// The names, with their number of permutations: the game loads each once, whatever becomes of the GPU's device.
+        std::vector<std::pair<std::string, uint32_t>> names;
+        /// What was drawn with this device, whatever the name.
+        std::vector<Use> uses;
+    };
+
+    /// The pixel programs, then the vertex programs.
+    ProgramKinds m_programKinds[2];
     WindowState* m_windowState = nullptr;
     BufferState* m_bufferState = nullptr;
     TextureState* m_textureState = nullptr;

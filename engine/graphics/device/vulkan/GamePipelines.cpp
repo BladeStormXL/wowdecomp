@@ -1,5 +1,6 @@
 #include "engine/graphics/device/vulkan/GamePipelines.h"
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
@@ -24,6 +25,44 @@ static bool IsAsked([[maybe_unused]] const char* variable) {
     return false;
 #endif
 }
+
+/// The processors the client may run on: the player can leave some out.
+static uint32_t Processors() {
+    DWORD_PTR process = 0;
+    DWORD_PTR system = 0;
+    const bool known = GetProcessAffinityMask(GetCurrentProcess(), &process, &system) && process;
+    return known ? static_cast<uint32_t>(std::popcount(process)) : std::thread::hardware_concurrency();
+}
+
+/**
+ * While it exists, the thread runs at a lower priority than the draws, but for a thread a draw waits for. Never under the lock:
+ * whoever wants that would wait for a thread that others keep from running.
+ */
+class GamePipelines::LowPriority {
+    public:
+    explicit LowPriority(const Worker* worker) : m_worker(worker) {
+        if (worker) {
+            SetThreadPriority(worker->handle, THREAD_PRIORITY_BELOW_NORMAL);
+
+            // Whoever hurries it says so before it raises the priority: one of the two is seen here, or comes after.
+            if (worker->hurried) {
+                SetThreadPriority(worker->handle, THREAD_PRIORITY_NORMAL);
+            }
+        }
+    }
+
+    ~LowPriority() {
+        if (this->m_worker) {
+            SetThreadPriority(this->m_worker->handle, THREAD_PRIORITY_NORMAL);
+        }
+    }
+
+    LowPriority(const LowPriority&) = delete;
+    LowPriority& operator=(const LowPriority&) = delete;
+
+    private:
+    const Worker* m_worker;
+};
 
 /// What a part is made of, hashed. What does not change the part may still make two of them: it costs a second one.
 static uint64_t PartKey(const PipelineDesc& desc, PipelinePart kind) {
@@ -67,10 +106,12 @@ void GamePipelines::Create(Pipelines& pipelines, Frames& frames, const char* lis
     this->m_restore = !this->m_listFile.empty();
     this->m_restored = !this->m_restore;
     // Few enough to leave the others to the frames and to what loads meanwhile.
-    const uint32_t threads = std::clamp(std::thread::hardware_concurrency() / 4, 1u, MOST_THREADS);
+    const uint32_t threads = std::clamp(Processors() / 4, 1u, MOST_THREADS);
+    const std::lock_guard lock(this->m_mutex);
 
     for (uint32_t i = 0; i < threads; i++) {
-        this->m_threads.emplace_back(&GamePipelines::Run, this);
+        Worker& worker = *this->m_workers.emplace_back(std::make_unique<Worker>());
+        worker.thread = std::thread(&GamePipelines::Run, this, std::ref(worker));
     }
 }
 
@@ -86,11 +127,11 @@ void GamePipelines::Destroy() {
 
     this->m_work.notify_all();
 
-    for (std::thread& thread : this->m_threads) {
-        thread.join();
+    for (const std::unique_ptr<Worker>& worker : this->m_workers) {
+        worker->thread.join();
     }
 
-    this->m_threads.clear();
+    this->m_workers.clear();
     const Counts& counts = this->m_counts;
     CGxDevice::Log("Vulkan: pipelines of the game: %u in the file, %u made ahead; first draws: %u ready, %u in the cache, %u linked, %u waited, %.2f ms in all, the longest %.2f; %u parts made ahead, %u of them drawn",
         counts.listed, counts.known, counts.ready, counts.cached, counts.linked, counts.waited, counts.totalMs, counts.longestMs, counts.guessed, counts.guessedRight);
@@ -162,24 +203,53 @@ GamePipelines::Part& GamePipelines::FindPart(const PipelineDesc& desc, PipelineP
     return *part;
 }
 
-/// Makes a part without the lock, which is held again after.
-void GamePipelines::MakePart(Lock& lock, Part& part) {
-    part.stage = Stage::Making;
+/**
+ * Makes a part or a whole pipeline without the lock, which is held again after.
+ *
+ * @param worker  the thread this runs on when no draw waits for it, else null
+ */
+template <typename T, typename F>
+Pipelines::Made GamePipelines::MakeUnlocked(Lock& lock, T& made, Worker* worker, F make) {
+    made.stage = Stage::Making;
+    made.worker = worker;
+
+    if (worker) {
+        worker->hurried = false;
+    }
+
     lock.unlock();
-    const Pipelines::Made made = this->m_pipelines->MakePart(part.desc, part.kind);
+    Pipelines::Made result;
+
+    {
+        const LowPriority low(worker);
+        result = make();
+    }
+
     lock.lock();
+    made.worker = nullptr;
+    return result;
+}
+
+/// Waits for what a thread makes, which runs as fast as a draw from now on.
+template <typename T>
+void GamePipelines::WaitFor(Lock& lock, const T& made) {
+    if (made.worker) {
+        made.worker->hurried = true;
+        SetThreadPriority(made.worker->handle, THREAD_PRIORITY_NORMAL);
+    }
+
+    this->m_made.wait(lock, [&made] { return made.stage != Stage::Making; });
+}
+
+void GamePipelines::MakePart(Lock& lock, Part& part, Worker* worker) {
+    const Pipelines::Made made = this->MakeUnlocked(lock, part, worker, [&] { return this->m_pipelines->MakePart(part.desc, part.kind); });
     part.handle = Check(made.result, "vkCreateGraphicsPipelines (part)") ? made.pipeline : VK_NULL_HANDLE;
     part.stage = Stage::Made;
     this->m_made.notify_all();
 }
 
-/// The same for a whole pipeline.
-void GamePipelines::MakeWhole(Lock& lock, Entry& entry) {
-    entry.stage = Stage::Making;
-    lock.unlock();
-    const Pipelines::Made made = this->m_pipelines->Make(entry.desc);
-    lock.lock();
-    entry.made = made;
+void GamePipelines::MakeWhole(Lock& lock, Entry& entry, Worker* worker) {
+    entry.made = this->MakeUnlocked(lock, entry, worker, [&] { return this->m_pipelines->Make(entry.desc); });
     entry.stage = Stage::Made;
     this->m_made.notify_all();
 }
@@ -195,6 +265,15 @@ VkPipeline GamePipelines::Take(Entry& entry) {
 }
 
 /**
+ * Whether a draw has its pipeline sooner from its parts: two of them one after the other take longer than the whole one, so that one
+ * is there or a thread is free for it. Under the lock.
+ */
+bool GamePipelines::CanLink(const PipelineDesc& desc) {
+    const auto begun = [this, &desc](PipelinePart kind) { return this->FindPart(desc, kind).stage >= Stage::Making; };
+    return this->m_busy < this->m_workers.size() || begun(PipelinePart::Vertex) || begun(PipelinePart::Pixel);
+}
+
+/**
  * Links the pipeline of a draw. Of two parts that are not made, one is for a thread.
  *
  * @return null when a part or the link is refused
@@ -202,7 +281,7 @@ VkPipeline GamePipelines::Take(Entry& entry) {
 VkPipeline GamePipelines::LinkNow(Lock& lock, const PipelineDesc& desc) {
     Part& vertex = this->FindPart(desc, PipelinePart::Vertex);
     Part& pixel = this->FindPart(desc, PipelinePart::Pixel);
-    const auto missing = [](const Part& part) { return part.stage == Stage::None || part.stage == Stage::Queued; };
+    const auto missing = [](const Part& part) { return part.stage < Stage::Making; };
 
     if (missing(vertex) && missing(pixel)) {
         pixel.stage = Stage::Queued;
@@ -211,12 +290,12 @@ VkPipeline GamePipelines::LinkNow(Lock& lock, const PipelineDesc& desc) {
     }
 
     for (Part* part : { &vertex, &pixel }) {
-        // No thread was free for it.
+        // No thread began it.
         if (missing(*part)) {
             this->MakePart(lock, *part);
         }
 
-        this->m_made.wait(lock, [part] { return part->stage == Stage::Made; });
+        this->WaitFor(lock, *part);
         this->m_counts.guessedRight += part->guessed;
         part->guessed = false;
     }
@@ -273,7 +352,7 @@ VkPipeline GamePipelines::FirstDraw(const PipelineDesc& desc, uint64_t key) {
         }
     }
 
-    if (links && !pipeline) {
+    if (links && !pipeline && this->CanLink(desc)) {
         entry.linked = this->LinkNow(lock, desc);
         pipeline = entry.linked;
         this->m_counts.linked += pipeline != VK_NULL_HANDLE;
@@ -295,7 +374,7 @@ VkPipeline GamePipelines::FirstDraw(const PipelineDesc& desc, uint64_t key) {
             this->MakeWhole(lock, entry);
         }
 
-        this->m_made.wait(lock, [&entry] { return entry.stage != Stage::Making; });
+        this->WaitFor(lock, entry);
         pipeline = this->Take(entry);
     }
 
@@ -330,6 +409,11 @@ void GamePipelines::Prepare(bool pixel, FindProgram find) {
     }
 
     const std::lock_guard lock(this->m_mutex);
+
+    if (this->m_guesses.size() == MOST_GUESSES) {
+        this->m_guesses.pop_front();
+    }
+
     this->m_guesses.push_back({ pixel, std::move(find) });
     this->m_work.notify_one();
 }
@@ -348,9 +432,16 @@ void GamePipelines::Ask(const PipelineDesc& desc, uint32_t unused) {
 /// Asks for what there is for a former back buffer again, for this one. Under the lock.
 void GamePipelines::AskForBackBuffer(const TargetFormats& former) {
     // A draw that needs one of the former back buffer makes it itself.
-    std::erase_if(this->m_knownQueue, [&former](Entry* entry) {
+    std::erase_if(this->m_knownQueue, [this, &former](Entry* entry) {
         const bool leaves = entry->desc.Targets() == former && entry->stage == Stage::Queued;
-        entry->stage = leaves ? Stage::None : entry->stage;
+
+        // One that is drawn meanwhile keeps its turn, after the others.
+        if (leaves && entry->linked) {
+            this->m_replacements.push_back(entry);
+        } else if (leaves) {
+            entry->stage = Stage::None;
+        }
+
         return leaves;
     });
     std::vector<const Entry*> entries;
@@ -508,9 +599,10 @@ void GamePipelines::Save() {
 }
 
 /// Finds a program a draw may need, and makes its part.
-void GamePipelines::MakeGuess(Lock& lock) {
-    const Guess guess = std::move(this->m_guesses.front());
-    this->m_guesses.pop_front();
+void GamePipelines::MakeGuess(Lock& lock, Worker& worker) {
+    // What was loaded last is drawn first.
+    const Guess guess = std::move(this->m_guesses.back());
+    this->m_guesses.pop_back();
     lock.unlock();
     PipelineDesc desc;
     (guess.pixel ? desc.pixel : desc.vertex) = guess.find();
@@ -526,7 +618,7 @@ void GamePipelines::MakeGuess(Lock& lock) {
     if (part.stage == Stage::None) {
         part.guessed = true;
         this->m_counts.guessed++;
-        this->MakePart(lock, part);
+        this->MakePart(lock, part, &worker);
     }
 }
 
@@ -541,18 +633,18 @@ bool GamePipelines::Guesses() const {
 /// Under the lock.
 bool GamePipelines::HasWork() const {
     const bool restores = this->m_restore && this->m_backBuffer != TargetFormats();
-    return restores || !this->m_wantedParts.empty() || this->Guesses() || !this->m_knownQueue.empty() || !this->m_replacements.empty();
+    return restores || !this->m_wantedParts.empty() || !this->m_knownQueue.empty() || !this->m_replacements.empty() || this->Guesses();
 }
 
-void GamePipelines::Run() {
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+void GamePipelines::Run(Worker& worker) {
+    worker.handle = OpenThread(THREAD_SET_INFORMATION, FALSE, GetCurrentThreadId());
     Lock lock(this->m_mutex);
 
     while (true) {
         this->m_work.wait(lock, [this] { return this->m_stop || this->HasWork(); });
 
         if (this->m_stop) {
-            return;
+            break;
         }
 
         this->m_busy++;
@@ -561,28 +653,31 @@ void GamePipelines::Run() {
             Part& part = *this->m_wantedParts.front();
             this->m_wantedParts.pop_front();
 
-            // The draw may have taken it back.
+            // The draw may have taken it back. It waits: this one runs as fast.
             if (part.stage == Stage::Queued) {
                 this->MakePart(lock, part);
             }
         } else if (this->m_restore && this->m_backBuffer != TargetFormats()) {
             this->m_restore = false;
             this->Restore(lock);
-        } else if (this->Guesses() && this->m_knownQueue.empty()) {
-            this->MakeGuess(lock);
+        } else if (this->m_knownQueue.empty() && this->m_replacements.empty()) {
+            this->MakeGuess(lock, worker);
         } else {
             std::deque<Entry*>& queue = this->m_knownQueue.empty() ? this->m_replacements : this->m_knownQueue;
             Entry& entry = *queue.front();
             queue.pop_front();
 
             if (entry.stage == Stage::Queued) {
-                this->MakeWhole(lock, entry);
+                this->MakeWhole(lock, entry, &worker);
                 this->m_done.push_back(&entry);
             }
         }
 
         this->m_busy--;
     }
+
+    lock.unlock();
+    CloseHandle(worker.handle);
 }
 
 } // namespace GxVk

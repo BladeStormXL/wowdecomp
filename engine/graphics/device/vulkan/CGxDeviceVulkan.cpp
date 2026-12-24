@@ -172,6 +172,8 @@ bool CGxDeviceVulkan::IUpdateBackBuffer() {
         this->m_world->BackBufferChanged();
     }
 
+    // The threads start on the pipelines for it now, not after the first frame.
+    this->ISyncPipelines();
     return true;
 }
 

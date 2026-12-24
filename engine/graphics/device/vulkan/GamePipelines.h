@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -21,8 +22,10 @@ namespace GxVk {
  *
  * Those that former sessions drew are in a file (PipelineList) and are made from the start. A new one is linked from its parts when
  * the GPU can do that (Features::pipelineParts) and the driver's cache does not have it whole: the parts of a vertex and a pixel program are made when the game is likely to
- * draw with them, and the whole pipeline, which the GPU may run faster, replaces the linked one later. On another GPU the
- * draw waits for the whole one.
+ * draw with them, and the whole pipeline, which the GPU may run faster, replaces the linked one later. On another GPU, or when no
+ * thread is free to make one of the two parts, the draw waits for the whole one.
+ *
+ * What the driver makes ahead of the draws is made at a lower priority, until a draw waits for it.
  */
 class GamePipelines {
     public:
@@ -30,6 +33,9 @@ class GamePipelines {
     using FindWords = std::function<std::vector<uint32_t>(uint64_t hash)>;
     /// Gives a program, or null. On a thread.
     using FindProgram = std::function<const Program*()>;
+
+    /// The guesses that wait: the oldest ones are forgotten.
+    static constexpr size_t MOST_GUESSES = 256;
 
     /// What was made since the start.
     struct Counts {
@@ -99,8 +105,20 @@ class GamePipelines {
         Taken,
     };
 
+    /// One of the threads.
+    struct Worker {
+        std::thread thread;
+        void* handle = nullptr;
+        /// A draw waits for what it makes.
+        std::atomic<bool> hurried = false;
+    };
+
+    class LowPriority;
+
     struct Part {
         Stage stage = Stage::None;
+        /// Who makes it at a lower priority.
+        Worker* worker = nullptr;
         PipelineDesc desc;
         PipelinePart kind = PipelinePart::Vertex;
         bool guessed = false;
@@ -110,6 +128,8 @@ class GamePipelines {
 
     struct Entry {
         Stage stage = Stage::None;
+        /// Who makes it at a lower priority.
+        Worker* worker = nullptr;
         PipelineDesc desc;
         uint64_t key = 0;
         Pipelines::Made made;
@@ -130,18 +150,23 @@ class GamePipelines {
     Entry& Find(const PipelineDesc& desc, uint64_t key);
     Part& FindPart(const PipelineDesc& desc, PipelinePart kind);
     VkPipeline FirstDraw(const PipelineDesc& desc, uint64_t key);
+    bool CanLink(const PipelineDesc& desc);
     VkPipeline LinkNow(Lock& lock, const PipelineDesc& desc);
     VkPipeline Take(Entry& entry);
-    void MakePart(Lock& lock, Part& part);
-    void MakeWhole(Lock& lock, Entry& entry);
-    void MakeGuess(Lock& lock);
+    template <typename T, typename F>
+    Pipelines::Made MakeUnlocked(Lock& lock, T& made, Worker* worker, F make);
+    void MakePart(Lock& lock, Part& part, Worker* worker = nullptr);
+    void MakeWhole(Lock& lock, Entry& entry, Worker* worker = nullptr);
+    void MakeGuess(Lock& lock, Worker& worker);
+    template <typename T>
+    void WaitFor(Lock& lock, const T& made);
     void Ask(const PipelineDesc& desc, uint32_t unused);
     void AskForBackBuffer(const TargetFormats& former);
     bool Guesses() const;
     bool HasWork() const;
     void Restore(Lock& lock);
     void Save();
-    void Run();
+    void Run(Worker& worker);
 
     Pipelines* m_pipelines = nullptr;
     Frames* m_frames = nullptr;
@@ -164,21 +189,22 @@ class GamePipelines {
     ankerl::unordered_dense::map<uint64_t, std::unique_ptr<Part>> m_parts;
     /// The programs of the known pipelines: their parts are of no use.
     ankerl::unordered_dense::set<const Program*> m_knownPrograms;
-    /// In the order the threads take them: a part a draw waits for, the known pipelines, the guesses, then those that replace a linked
-    /// one.
+    /// In the order the threads take them: a part a draw waits for, the known pipelines, those that replace a linked one, then the
+    /// guesses, the last one first.
     std::deque<Part*> m_wantedParts;
-    std::deque<Guess> m_guesses;
     std::deque<Entry*> m_knownQueue;
     std::deque<Entry*> m_replacements;
+    std::deque<Guess> m_guesses;
     /// Whole pipelines that Update has to take.
     std::vector<Entry*> m_done;
     TargetFormats m_backBuffer;
     /// The file is still to be read: the first thread does it once there is a back buffer.
     bool m_restore = false;
     bool m_restored = false;
-    bool m_stop = false;
+    std::atomic<bool> m_stop = false;
+    /// How many of the threads are at work.
     uint32_t m_busy = 0;
-    std::vector<std::thread> m_threads;
+    std::vector<std::unique_ptr<Worker>> m_workers;
 };
 
 } // namespace GxVk

@@ -101,25 +101,6 @@ struct CGxDeviceVulkan::DrawState {
         bool clipPlanes = false;
     };
 
-    /**
-     * The programs the game loads as the numbered permutations of a name. Names with as many permutations number them the same
-     * way (lights, fog, shadows): what is drawn with one of them will be with the others.
-     */
-    struct ProgramKinds {
-        struct Use {
-            uint32_t permutations;
-            uint32_t permutation;
-            uint32_t variant;
-
-            bool operator==(const Use&) const = default;
-        };
-
-        /// The names, with their number of permutations.
-        std::vector<std::pair<std::string, uint32_t>> names;
-        /// What was drawn, whatever the name.
-        std::vector<Use> uses;
-    };
-
     struct FixedProgram {
         uint32_t words[GXVK_FIXED_WORDS];
         const GxVk::Program* program;
@@ -267,8 +248,6 @@ struct CGxDeviceVulkan::DrawState {
     GxVk::PipelineDesc pipeline;
     VkPipeline pipelineHandle = VK_NULL_HANDLE;
     GxVk::GamePipelines pipelines;
-    /// The pixel programs, then the vertex programs.
-    ProgramKinds programKinds[2];
 
     // The vertex layout.
     EGxVertexBufferFormat layoutFormat = GxVertexBufferFormats_Last;

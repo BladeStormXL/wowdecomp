@@ -58,7 +58,7 @@ static TranslateOptions OptionsOf(bool pixel, uint32_t variant) {
 /**
  * Has the program of a permutation made before a draw needs it, if it can be drawn this way.
  */
-static void PrepareVariant(CGxDeviceVulkan& device, bool pixel, const std::string& name, const CGxDeviceVulkan::DrawState::ProgramKinds::Use& use) {
+static void PrepareVariant(CGxDeviceVulkan& device, bool pixel, const std::string& name, const CGxDeviceVulkan::ProgramKinds::Use& use) {
     const CGxShader* shader = device.m_shaderList[pixel ? GxSh_Pixel : GxSh_Vertex].Ptr((name + ":" + std::to_string(use.permutation)).c_str());
 
     if (!shader || !shader->code.Count()) {
@@ -98,7 +98,7 @@ static void PrepareVariant(CGxDeviceVulkan& device, bool pixel, const std::strin
  */
 static void NoteUse(CGxDeviceVulkan& device, const CGxShader& shader, uint32_t variant) {
     const bool pixel = shader.target == GxSh_Pixel;
-    CGxDeviceVulkan::DrawState::ProgramKinds& kinds = device.m_drawState->programKinds[!pixel];
+    CGxDeviceVulkan::ProgramKinds& kinds = device.m_programKinds[!pixel];
     const std::string key = shader.m_key.m_str ? shader.m_key.m_str : "";
     const size_t colon = key.rfind(':');
     const auto own = std::ranges::find(kinds.names, key.substr(0, colon), &std::pair<std::string, uint32_t>::first);
@@ -107,7 +107,7 @@ static void NoteUse(CGxDeviceVulkan& device, const CGxShader& shader, uint32_t v
         return;
     }
 
-    const CGxDeviceVulkan::DrawState::ProgramKinds::Use use = { own->second, static_cast<uint32_t>(strtoul(key.c_str() + colon + 1, nullptr, 10)), variant };
+    const CGxDeviceVulkan::ProgramKinds::Use use = { own->second, static_cast<uint32_t>(strtoul(key.c_str() + colon + 1, nullptr, 10)), variant };
 
     if (std::ranges::find(kinds.uses, use) != kinds.uses.end()) {
         return;
@@ -198,6 +198,11 @@ bool CGxDeviceVulkan::ICreateDrawState() {
 
     this->m_hwMasterEnables = ~this->m_appMasterEnables;
 
+    // What was made for them went with the former device.
+    for (ProgramKinds& kinds : this->m_programKinds) {
+        kinds.uses.clear();
+    }
+
     this->m_drawState->pipelines.Create(this->m_pipelines, this->m_frames, "Cache\\VulkanPipelines.list", [](uint64_t hash) {
         for (const std::span<const uint32_t> words : { FixedVertexProgram(), FixedPixelProgram() }) {
             if (Pipelines::Hash(words.data(), words.size_bytes()) == hash) {
@@ -232,12 +237,12 @@ void CGxDeviceVulkan::ISyncPipelines() {
 }
 
 void CGxDeviceVulkan::IPrepareShaders(EGxShTarget target, const char* name, uint32_t permutations) {
-    if (!this->m_drawState || permutations < 2 || (target != GxSh_Pixel && target != GxSh_Vertex)) {
+    if (permutations < 2 || (target != GxSh_Pixel && target != GxSh_Vertex)) {
         return;
     }
 
     const bool pixel = target == GxSh_Pixel;
-    DrawState::ProgramKinds& kinds = this->m_drawState->programKinds[!pixel];
+    ProgramKinds& kinds = this->m_programKinds[!pixel];
 
     if (std::ranges::find(kinds.names, name, &std::pair<std::string, uint32_t>::first) != kinds.names.end()) {
         return;
@@ -245,8 +250,8 @@ void CGxDeviceVulkan::IPrepareShaders(EGxShTarget target, const char* name, uint
 
     kinds.names.emplace_back(name, permutations);
 
-    for (const DrawState::ProgramKinds::Use& use : kinds.uses) {
-        if (use.permutations == permutations) {
+    for (const ProgramKinds::Use& use : kinds.uses) {
+        if (this->m_drawState && use.permutations == permutations) {
             PrepareVariant(*this, pixel, name, use);
         }
     }
