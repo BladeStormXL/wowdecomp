@@ -1,0 +1,286 @@
+#include "engine/graphics/device/modern-programs/Translate.h"
+
+#include <cstring>
+#include <dxil_spirv_c.h>
+#include "engine/graphics/device/modern-programs/Bytes.h"
+#include "engine/graphics/device/modern-programs/Layout.h"
+#include "engine/graphics/device/modern-programs/SpirvBarycentrics.h"
+
+namespace ModernPrograms {
+
+namespace {
+
+bool IsBuffer(dxil_spv_resource_kind kind) {
+    return kind == DXIL_SPV_RESOURCE_KIND_STRUCTURED_BUFFER || kind == DXIL_SPV_RESOURCE_KIND_RAW_BUFFER;
+}
+
+bool IsImage(dxil_spv_resource_kind kind) {
+    return !IsBuffer(kind) && kind != DXIL_SPV_RESOURCE_KIND_TYPED_BUFFER;
+}
+
+/// What a program reads: an image from the shared array, at the slot the record gives; a buffer at its own binding.
+dxil_spv_bool PlaceOfRead(void*, const dxil_spv_d3d_binding* from, dxil_spv_srv_vulkan_binding* to) {
+    *to = {};
+    dxil_spv_vulkan_binding& place = to->buffer_binding;
+
+    if (IsImage(from->kind)) {
+        place.set = SHARED_SET;
+        place.binding = IMAGES_BINDING;
+        place.bindless.use_heap = DXIL_SPV_TRUE;
+        place.root_constant_index = RECORD_FIRST_IMAGE_WORD + from->register_index;
+        return DXIL_SPV_TRUE;
+    }
+
+    place.set = RECORDS_SET;
+    place.binding = BUFFERS_FIRST_BINDING + from->register_index;
+
+    if (IsBuffer(from->kind)) {
+        place.descriptor_type = DXIL_SPV_VULKAN_DESCRIPTOR_TYPE_SSBO;
+    }
+
+    return DXIL_SPV_TRUE;
+}
+
+dxil_spv_bool PlaceOfSampler(void*, const dxil_spv_d3d_binding* from, dxil_spv_vulkan_binding* to) {
+    *to = {};
+    to->set = SHARED_SET;
+    to->binding = SAMPLERS_BINDING;
+    to->bindless.use_heap = DXIL_SPV_TRUE;
+    to->root_constant_index = RECORD_FIRST_SAMPLER_WORD + from->register_index;
+    return DXIL_SPV_TRUE;
+}
+
+dxil_spv_bool PlaceOfWritten(void*, const dxil_spv_uav_d3d_binding* from, dxil_spv_uav_vulkan_binding* to) {
+    const uint32_t binding = from->d3d_binding.register_index + 1000 * from->d3d_binding.register_space;
+
+    *to = {};
+    to->buffer_binding.set = WRITTEN_SET;
+    to->buffer_binding.binding = binding;
+    to->counter_binding.set = WRITTEN_SET;
+    to->counter_binding.binding = COUNTERS_FIRST_BINDING + binding;
+    to->counter_binding.descriptor_type = DXIL_SPV_VULKAN_DESCRIPTOR_TYPE_SSBO;
+
+    if (IsBuffer(from->d3d_binding.kind)) {
+        to->buffer_binding.descriptor_type = DXIL_SPV_VULKAN_DESCRIPTOR_TYPE_SSBO;
+    }
+
+    return DXIL_SPV_TRUE;
+}
+
+/// A constant block is read through its address in the record.
+dxil_spv_bool PlaceOfConstants(void*, const dxil_spv_d3d_binding* from, dxil_spv_cbv_vulkan_binding* to) {
+    *to = {};
+    to->vulkan.uniform_binding.descriptor_type = DXIL_SPV_VULKAN_DESCRIPTOR_TYPE_BUFFER_DEVICE_ADDRESS;
+    to->vulkan.uniform_binding.root_constant_index = from->register_index;
+    return DXIL_SPV_TRUE;
+}
+
+/**
+ * What the translator keeps for the thread that calls it, for the time of one translation: its memory, which it takes
+ * in large pieces and gives back here at once, and the place where it says why it stopped, which would else be the
+ * standard error stream.
+ */
+class TranslatorThread {
+    public:
+    TranslatorThread() {
+        dxil_spv_begin_thread_allocator_context();
+        dxil_spv_set_thread_log_callback(&TranslatorThread::Heard, this);
+    }
+
+    TranslatorThread(const TranslatorThread&) = delete;
+    TranslatorThread& operator=(const TranslatorThread&) = delete;
+
+    ~TranslatorThread() {
+        dxil_spv_set_thread_log_callback(nullptr, nullptr);
+        dxil_spv_end_thread_allocator_context();
+    }
+
+    /// The first error the translator gave, without its line end; empty when it gave none.
+    const std::string& FirstError() const { return this->m_firstError; }
+
+    private:
+    static void Heard(void* self, dxil_spv_log_level level, const char* message) {
+        TranslatorThread* thread = static_cast<TranslatorThread*>(self);
+
+        if (level != DXIL_SPV_LOG_LEVEL_ERROR || !thread->m_firstError.empty() || !message) {
+            return;
+        }
+
+        thread->m_firstError = message;
+
+        while (!thread->m_firstError.empty() && (thread->m_firstError.back() == '\n' || thread->m_firstError.back() == '\r')) {
+            thread->m_firstError.pop_back();
+        }
+    }
+
+    std::string m_firstError;
+};
+
+/// The translator's objects for one program, freed in the order it asks for.
+struct TranslatorObjects {
+    dxil_spv_parsed_blob blob = nullptr;
+    dxil_spv_converter converter = nullptr;
+
+    TranslatorObjects() = default;
+    TranslatorObjects(const TranslatorObjects&) = delete;
+    TranslatorObjects& operator=(const TranslatorObjects&) = delete;
+
+    ~TranslatorObjects() {
+        if (this->converter) {
+            dxil_spv_converter_free(this->converter);
+        }
+
+        if (this->blob) {
+            dxil_spv_parsed_blob_free(this->blob);
+        }
+    }
+};
+
+template <typename Option>
+void AddOption(dxil_spv_converter converter, const Option& option) {
+    dxil_spv_converter_add_option(converter, &option.base);
+}
+
+bool Refuse(std::string* reason, const TranslatorThread& thread, const char* step) {
+    if (reason) {
+        *reason = step;
+
+        if (!thread.FirstError().empty()) {
+            *reason += ": " + thread.FirstError();
+        }
+    }
+
+    return false;
+}
+
+uint32_t RecordsBinding(Stage stage) {
+    return stage == Stage::Vertex ? VERTEX_RECORDS_BINDING : RECORDS_BINDING;
+}
+
+/**
+ * The bitcode of a program as the SPIR-V the translator gives for the layout, with one record.
+ */
+bool TranslateBitcode(const ProgramParts& parts, std::vector<uint32_t>& spirv, std::string* reason) {
+    const TranslatorThread thread;
+    TranslatorObjects objects;
+
+    if (dxil_spv_parse_dxil(parts.bitcode.data(), parts.bitcode.size(), &objects.blob) != DXIL_SPV_SUCCESS) {
+        return Refuse(reason, thread, "the code of the program cannot be read");
+    }
+
+    if (dxil_spv_create_converter(objects.blob, &objects.converter) != DXIL_SPV_SUCCESS) {
+        return Refuse(reason, thread, "the translator cannot start");
+    }
+
+    const dxil_spv_converter converter = objects.converter;
+    dxil_spv_converter_set_srv_remapper(converter, PlaceOfRead, nullptr);
+    dxil_spv_converter_set_sampler_remapper(converter, PlaceOfSampler, nullptr);
+    dxil_spv_converter_set_uav_remapper(converter, PlaceOfWritten, nullptr);
+    dxil_spv_converter_set_cbv_remapper(converter, PlaceOfConstants, nullptr);
+
+    AddOption(converter, dxil_spv_option_shader_demote_to_helper{ { DXIL_SPV_OPTION_SHADER_DEMOTE_TO_HELPER }, DXIL_SPV_TRUE });
+    AddOption(converter, dxil_spv_option_physical_storage_buffer{ { DXIL_SPV_OPTION_PHYSICAL_STORAGE_BUFFER }, DXIL_SPV_TRUE });
+    // The record: a uniform block of the addresses, then of the words.
+    AddOption(converter, dxil_spv_option_root_constant_inline_uniform_block{ { DXIL_SPV_OPTION_ROOT_CONSTANT_INLINE_UNIFORM_BLOCK }, RECORDS_SET, RecordsBinding(parts.stage), DXIL_SPV_TRUE });
+    dxil_spv_converter_set_root_descriptor_count(converter, RECORD_BLOCK_ADDRESSES);
+    dxil_spv_converter_set_root_constant_word_count(converter, RECORD_WORDS);
+    AddOption(converter, dxil_spv_option_ssbo_alignment{ { DXIL_SPV_OPTION_SSBO_ALIGNMENT }, 4 });
+    AddOption(converter, dxil_spv_option_scalar_block_layout{ { DXIL_SPV_OPTION_SCALAR_BLOCK_LAYOUT }, DXIL_SPV_TRUE, DXIL_SPV_TRUE });
+    AddOption(converter, dxil_spv_option_barycentric_khr{ { DXIL_SPV_OPTION_BARYCENTRIC_KHR }, DXIL_SPV_TRUE });
+    AddOption(converter, dxil_spv_option_typed_uav_read_without_format{ { DXIL_SPV_OPTION_TYPED_UAV_READ_WITHOUT_FORMAT }, DXIL_SPV_TRUE });
+
+    dxil_spv_compiled_spirv compiled = {};
+
+    if (dxil_spv_converter_run(converter) != DXIL_SPV_SUCCESS || dxil_spv_converter_get_compiled_spirv(converter, &compiled) != DXIL_SPV_SUCCESS) {
+        return Refuse(reason, thread, "the program cannot be translated");
+    }
+
+    if (compiled.size == 0 || compiled.size % sizeof(uint32_t) != 0) {
+        return Refuse(reason, thread, "the translator gave no program");
+    }
+
+    // The words belong to the converter: they are copied before it goes.
+    spirv.resize(compiled.size / sizeof(uint32_t));
+    std::memcpy(spirv.data(), compiled.data, compiled.size);
+    return true;
+}
+
+} // namespace
+
+bool Translate(std::span<const std::byte> program, const TranslateOptions& options, Translation& translation, std::string* reason) {
+    translation = {};
+
+    ProgramParts parts;
+
+    if (!ReadProgram(program, parts, reason)) {
+        return false;
+    }
+
+    const auto refuse = [&](const char* why) {
+        translation = {};
+
+        if (reason && why) {
+            *reason = why;
+        }
+
+        return false;
+    };
+
+    if (parts.stage == Stage::Library) {
+        return refuse("a library of programs is not translated");
+    }
+
+    if (options.form == RecordForm::NumberedByDraw && parts.stage != Stage::Vertex && parts.stage != Stage::Pixel) {
+        return refuse("only vertex and pixel programs can take the record number from the draw");
+    }
+
+    translation.stage = parts.stage;
+
+    if (!TranslateBitcode(parts, translation.spirv, reason) || !RemoveBarycentrics(translation.spirv, reason)) {
+        return refuse(nullptr);
+    }
+
+    RecordsPlace place;
+    place.set = RECORDS_SET;
+    place.binding = RecordsBinding(parts.stage);
+    place.pushOffset = RECORD_NUMBER_PUSH_OFFSET;
+    place.location = RECORD_NUMBER_LOCATION;
+
+    RecordsResult records;
+
+    if (!NumberRecords(translation.spirv, options.form, place, records, reason)) {
+        return refuse(nullptr);
+    }
+
+    if (options.form == RecordForm::Single) {
+        // The record is there when something is bound at its place.
+        translation.readsRecords = true;
+    } else {
+        if (records.recordBytes != 0 && records.recordBytes != RECORD_BYTES) {
+            return refuse("the record of the program has another size than the layout's");
+        }
+
+        translation.readsRecords = records.recordBytes != 0;
+    }
+
+    return true;
+}
+
+bool KeyOf(std::span<const std::byte> program, const TranslateOptions& options, TranslationKey& key) {
+    key = {};
+
+    uint32_t magic = 0;
+    uint32_t size = 0;
+
+    if (!ReadWord(program, 0, magic) || magic != FourLetters('D', 'X', 'B', 'C') || !ReadWord(program, 24, size) || size > program.size()) {
+        return false;
+    }
+
+    std::memcpy(key.digest.data(), program.data() + 4, key.digest.size());
+    key.programBytes = size;
+    key.options = options.Key();
+    key.version = VERSION;
+    return true;
+}
+
+} // namespace ModernPrograms
