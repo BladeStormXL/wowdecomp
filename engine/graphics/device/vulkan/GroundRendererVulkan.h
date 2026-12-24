@@ -41,6 +41,8 @@ class GroundRendererVulkan final : public GroundRenderer {
     FindTexture m_find = nullptr;
     /// The programs of the player's files. They live as long as this object: what is translated outlives a lost device.
     std::shared_ptr<GxVk::GroundPrograms> m_players;
+    /// UseOwnPrograms.
+    bool m_ownAlone = false;
     /// Those of the last Prepare.
     GxVk::TargetFormats m_targets;
 };

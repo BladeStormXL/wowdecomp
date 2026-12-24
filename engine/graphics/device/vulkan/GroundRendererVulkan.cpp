@@ -54,7 +54,11 @@ void GroundRendererVulkan::SetTextures(FindTexture find) {
 
 void GroundRendererVulkan::UseOwnPrograms(bool own) {
     JOBS_ASSERT_SERIAL();
-    this->m_ground.SetPrograms(own ? nullptr : this->m_players);
+
+    if (own != this->m_ownAlone) {
+        this->m_ownAlone = own;
+        this->m_ground.SetPrograms(own ? nullptr : this->m_players);
+    }
 }
 
 std::span<uint8_t> GroundRendererVulkan::Squares(uint32_t count) {

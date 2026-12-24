@@ -19,6 +19,7 @@
 #include "engine/ui/script/FrameScript.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/GroundRenderer.h"
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/WorldRenderer.h"
 #include "engine/graphics/util/GxuLight.h"
@@ -146,6 +147,7 @@ static const char USAGE[] =
     "  can be repeated\n"
     "  -building-list <file>: more of them, one a line\n"
     "  -old-buildings 1: the newer buildings are drawn with the client's own programs, to compare\n"
+    "  -own-ground 1: so is the ground of the newer maps, even where the game has the programs of the newer client\n"
     "  -occlusion 0: nothing is left out because the ground or a hidden wall stands in front of it\n"
     "  -portals 0: the groups are drawn whatever the portals between them say; needs the debug features\n"
     "  -memory 1: prints the memory in use before each building is opened, and once the last is closed\n"
@@ -288,6 +290,7 @@ struct Options {
     /// Buildings drawn alone from inside their first liquid.
     std::vector<std::string> buildingLiquid;
     int32_t oldBuildings = 0;
+    int32_t ownGround = 0;
     int32_t portals = 1;
     bool occlusion = true;
     int32_t memory = 0;
@@ -695,6 +698,10 @@ static void OpenScene() {
     }
 
     BuildingDraw::SetEnabled(!s_options.oldBuildings);
+
+    if (GroundRenderer* const ground = g_theGxDevicePtr->Ground()) {
+        ground->UseOwnPrograms(s_options.ownGround != 0);
+    }
     WorldSetPortals(s_options.portals);
     WorldSetOcclusion(s_options.occlusion);
     const int32_t mapId = WorldFindMap(scene.map.c_str());
@@ -1756,6 +1763,8 @@ static int Run(int argc, char** argv) {
             }
         } else if (option == "-old-buildings") {
             s_options.oldBuildings = atoi(value);
+        } else if (option == "-own-ground") {
+            s_options.ownGround = atoi(value);
         } else if (option == "-portals") {
             s_options.portals = atoi(value);
 
