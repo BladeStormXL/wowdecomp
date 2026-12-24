@@ -21,8 +21,8 @@ using Formats::Load;
 /**
  * What an asset may take for a file of `fileBytes`. The lists of a file may lie on one another, so that a small file
  * could ask for any amount: past this the file is refused. Of the files of the game, the model that holds the most
- * for its size holds 1.5 times its file, a skeleton 1.1 times, and no file of keys gives more bytes of keys than it
- * has.
+ * for its size holds 1.5 times its file, a skeleton 1.24 times (nightbornemale.skel), and no file of keys gives more
+ * bytes of keys than it has.
  */
 inline constexpr size_t MEMORY_TIMES = 4;
 inline constexpr size_t MEMORY_BASE = 64 * 1024;

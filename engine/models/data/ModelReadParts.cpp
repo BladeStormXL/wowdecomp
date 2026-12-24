@@ -40,15 +40,20 @@ void* Arena::Take(size_t size, size_t align) {
         return m_bytes + at;
     }
 
-    // The memory of the C library is aligned for any type of the readers.
-    std::byte* const piece = static_cast<std::byte*>(calloc(1, std::max<size_t>(size, 16)));
+    if (!size) {
+        return m_bytes;
+    }
 
-    if (!piece) {
+    // Its place first: the list may have no memory left for one more. The memory of the C library is aligned for any
+    // type of the readers.
+    m_spill.push_back(nullptr);
+    m_spill.back() = static_cast<std::byte*>(calloc(1, size));
+
+    if (!m_spill.back()) {
         throw ArenaOut{ false };
     }
 
-    m_spill.push_back(piece);
-    return piece;
+    return m_spill.back();
 }
 
 ModelBlock Arena::Finish() {
