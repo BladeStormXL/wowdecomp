@@ -146,6 +146,11 @@ class PlayerPrograms final : public GroundPrograms {
         Modern::FillGroundProjection(modern, bytes.subspan(PROJECTION, Modern::GROUND_PROJECTION_BYTES));
     }
 
+    /**
+     * The block holds the size of the target, by which a pixel finds its place in the pictures of the screen. A second view of
+     * another size in the same submission has the size of the first and would read them at the wrong place: nobody sees it while
+     * these pictures are of one colour.
+     */
     void FillLayers(const GroundFrame& frame, const GroundChunkValues& chunk, std::span<uint8_t> to) const override {
         Modern::FillGroundLayers(ToModern(frame), ToModern(chunk, frame.view.time), std::as_writable_bytes(to));
     }
