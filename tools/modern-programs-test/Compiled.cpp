@@ -41,6 +41,8 @@ cbuffer Constants : register(b1) { float4 scale; };
 float4 main(float4 position : POSITION) : SV_Position { return position * scale; }
 )";
 
+const char* const VERTEX_WITHOUT_CONSTANTS = "float4 main(float4 position : POSITION) : SV_Position { return position; }";
+
 const char* const NOTHING_READ = "float4 main() : SV_Target { return 1; }";
 
 // The last register of each kind that has a place.
@@ -238,6 +240,37 @@ struct Seen {
 };
 
 /**
+ * Checks that a vertex program by draw hands the record number on: the push constant plus the index of the draw,
+ * stored at the layout's location. It does so whether it reads a record or not.
+ *
+ * @return the number that is handed on, 0 when none is
+ */
+uint32_t CheckHandedOn(const Seen& seen, const std::string& name) {
+    uint32_t handedOn = 0;
+
+    for (const auto& [pointer, value] : seen.stores) {
+        if (seen.IsVariable(pointer, spv::StorageClass::Output) && seen.Has(pointer, spv::Decoration::Location, RECORD_NUMBER_LOCATION)) {
+            handedOn = value;
+        }
+    }
+
+    Expect(handedOn != 0, name, "a record number is stored at the layout's location");
+
+    if (handedOn == 0) {
+        return 0;
+    }
+
+    const uint32_t first = seen.Word(handedOn, 3);
+    const uint32_t second = seen.Word(handedOn, 4);
+    const uint32_t pushed = seen.IsPushedNumber(first) ? first : second;
+    const uint32_t draw = seen.LoadedFrom(pushed == first ? second : first);
+
+    Expect(seen.Is(handedOn, spv::Op::OpIAdd) && seen.IsPushedNumber(pushed) && seen.IsVariable(draw, spv::StorageClass::Input) && seen.Has(draw, spv::Decoration::BuiltIn, W(spv::BuiltIn::DrawIndex)), name,
+        "the record number is the push constant plus the index of the draw");
+    return handedOn;
+}
+
+/**
  * Checks the records of a translated program: their binding, their storage, the record each read names, and the bytes
  * of the record that are read.
  *
@@ -249,6 +282,8 @@ std::map<uint32_t, uint32_t> CheckRecords(const Seen& seen, Stage stage, RecordF
     const uint32_t records = seen.VariableAt(RECORDS_SET, vertex ? VERTEX_RECORDS_BINDING : RECORDS_BINDING, single ? spv::StorageClass::Uniform : spv::StorageClass::StorageBuffer);
     std::map<uint32_t, uint32_t> byteOfRead;
     std::set<uint32_t> bytes;
+    // Checked here and not with the reads: a program that reads nothing hands the number on as well.
+    const uint32_t handedOn = form == RecordForm::NumberedByDraw && vertex ? CheckHandedOn(seen, name) : 0;
 
     Expect(records != 0, name, "the records are at the binding of the stage, in the storage of the form");
     Expect(seen.VariableAt(RECORDS_SET, vertex ? RECORDS_BINDING : VERTEX_RECORDS_BINDING) == 0, name, "nothing is at the binding of the other stage's records");
@@ -289,19 +324,7 @@ std::map<uint32_t, uint32_t> CheckRecords(const Seen& seen, Stage stage, RecordF
         if (form == RecordForm::Numbered) {
             Expect(seen.IsPushedNumber(number), name, "the record number is the push constant");
         } else if (vertex) {
-            const uint32_t first = seen.Word(number, 3);
-            const uint32_t second = seen.Word(number, 4);
-            const uint32_t pushed = seen.IsPushedNumber(first) ? first : second;
-            const uint32_t draw = seen.LoadedFrom(pushed == first ? second : first);
-            bool handedOn = false;
-
-            for (const auto& [pointer, value] : seen.stores) {
-                handedOn |= value == number && seen.IsVariable(pointer, spv::StorageClass::Output) && seen.Has(pointer, spv::Decoration::Location, RECORD_NUMBER_LOCATION);
-            }
-
-            Expect(seen.Is(number, spv::Op::OpIAdd) && seen.IsPushedNumber(pushed) && seen.IsVariable(draw, spv::StorageClass::Input) && seen.Has(draw, spv::Decoration::BuiltIn, W(spv::BuiltIn::DrawIndex)), name,
-                "the record number is the push constant plus the index of the draw");
-            Expect(handedOn, name, "the record number that is read is the one stored at the layout's location");
+            Expect(number == handedOn, name, "the record number that is read is the one stored at the layout's location");
         } else {
             const uint32_t carried = seen.LoadedFrom(number);
             Expect(seen.IsVariable(carried, spv::StorageClass::Input) && seen.Has(carried, spv::Decoration::Location, RECORD_NUMBER_LOCATION) && seen.Has(carried, spv::Decoration::Flat), name,
@@ -476,10 +499,34 @@ struct Checks {
             }
         }
 
+        // A vertex program that reads nothing still gives the pixel program of its draw the record number.
+        if (this->Compile("vertex without constants", "vs_6_0", VERTEX_WITHOUT_CONSTANTS, program)) {
+            for (const RecordForm form : FORMS) {
+                const std::string name = std::string("vertex without constants, ") + FormName(form);
+
+                if (this->Translated(name, program, form, translation)) {
+                    const Seen seen(translation.spirv);
+                    Expect(translation.stage == Stage::Vertex && !translation.readsRecords, name, "a vertex program that reads no record says so");
+                    Expect(seen.VariableAt(RECORDS_SET, VERTEX_RECORDS_BINDING) != 0, name, "a program that reads no record still declares them");
+
+                    if (form == RecordForm::NumberedByDraw) {
+                        CheckHandedOn(seen, name);
+                    } else {
+                        // As with the records: what the form declares stays, read or not.
+                        Expect(seen.HasPushConstants() == (form == RecordForm::Numbered), name, "the push constant is declared in the form that has one");
+                    }
+                }
+            }
+        }
+
         if (this->Compile("nothing read", "ps_6_0", NOTHING_READ, program)) {
             for (const RecordForm form : FORMS) {
                 const std::string name = std::string("nothing read, ") + FormName(form);
-                Expect(this->Translated(name, program, form, translation) && !translation.readsRecords, name, "a program that reads no record says so");
+
+                if (this->Translated(name, program, form, translation)) {
+                    Expect(!translation.readsRecords, name, "a program that reads no record says so");
+                    Expect(Seen(translation.spirv).VariableAt(RECORDS_SET, RECORDS_BINDING) != 0, name, "a program that reads no record still declares them");
+                }
             }
         }
     }
