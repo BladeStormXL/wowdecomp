@@ -546,6 +546,12 @@ void CMapChunk::CreateLiquids() {
     }
 
     for (const TerrainLiquid& data : this->tile->liquids.subspan(this->data->firstLiquid, this->data->liquidCount)) {
+        // A liquid that names a row of LiquidObject is what the tables say it is. Until they are read it is held and
+        // not made: it is neither drawn nor found by the queries.
+        if (data.object) {
+            continue;
+        }
+
         CChunkLiquid* chunkLiquid = CMap::AllocChunkLiquid();
         this->liquidsList.LinkToTail(chunkLiquid);
         chunkLiquid->owner = this;
@@ -671,7 +677,7 @@ void CMapChunk::Create(const TerrainTile& tile, const TerrainChunk& data) {
     this->normals = tile.normals.data() + index * TERRAIN_HEIGHTS_PER_CHUNK * 3;
     this->vertexShading = data.colors != TerrainChunk::NONE ? tile.colors.data() + data.colors : nullptr;
     this->shadowMap = data.shadows != TerrainChunk::NONE ? tile.shadows.data() + data.shadows : nullptr;
-    this->layers = tile.Layers(data);
+    this->layers = tile.DrawnLayers(data);
 
     this->areaId = data.area;
     this->topLeftCoords.x = 17066.666f - this->cOffset.y * 33.333332f;
@@ -699,9 +705,16 @@ void CMapChunk::CreateRefs() {
     C3Vector center(17066.666f, 17066.666f, 0.0f);
     const std::span<const uint32_t> doodadRefs = tile.refs.subspan(this->data->firstRef, this->data->doodadCount);
     const std::span<const uint32_t> buildingRefs = tile.refs.subspan(this->data->firstRef + this->data->doodadCount, this->data->buildingCount);
+    const CMapArea* const area = static_cast<CMapArea*>(this->m_parentLinkList.Head()->ref);
+    char fileName[260];
 
     for (const uint32_t ref : buildingRefs) {
         const BuildingPlacement* def = &tile.buildings[ref];
+
+        // A building whose file nothing names is left out, and nothing else with it.
+        if (!CMap::PlacedFileName(tile, def->file, def->name, "wmo", area, fileName, sizeof(fileName))) {
+            continue;
+        }
 
         if (def->flags & BuildingPlacement::F_DESTROYABLE) {
             if (def->uniqueId != 0x5476ED || CMap::mapObjDefHash.Ptr(0x5476ED, CMap::s_mapObjDefHashKey)) {
@@ -728,12 +741,12 @@ void CMapChunk::CreateRefs() {
 
             if (proxy.m_sphere.r < 0.001f) {
                 proxy.m_sphere.r = 50.0f;
-                SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "Destructible building WMO(%s) has invalid geobox", tile.Name(def->name));
+                SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "Destructible building WMO(%s) has invalid geobox", fileName);
             }
 
             World::FindOrCreateDestructibleProxy(&proxy);
         } else {
-            CMapObjDef* mapObjDef = CMap::CreateMapObjDef(tile.Name(def->name), *def, &center, true);
+            CMapObjDef* mapObjDef = CMap::CreateMapObjDef(fileName, *def, &center, true);
             CMapBaseObjLink* link = CMap::AllocBaseObjLink(mapObjDef);
             link->ref = this;
             this->mapObjDefLinkList.LinkToTail(link);
@@ -742,6 +755,12 @@ void CMapChunk::CreateRefs() {
 
     for (const uint32_t ref : doodadRefs) {
         const DoodadPlacement& def = tile.doodads[ref];
+
+        // A model named by number is of the newer kind, which waits for its reader: it is held and not made.
+        if (def.file) {
+            continue;
+        }
+
         CMapDoodadDef* doodadDef = CMap::CreateDoodadDef(tile.Name(def.name), def, &center);
         STORM_ASSERT(doodadDef);
         CMapBaseObjLink* link = CMap::AllocBaseObjLink(doodadDef);

@@ -2,6 +2,7 @@
 #include "game/world/terrain/TerrainRead.h"
 #include "game/world/map/MapLoad.h"
 #include <memory>
+#include "game/world/map/WorldFileNames.h"
 #include "engine/console/IConsole.h"
 #include "engine/math/cmath.h"
 #include "engine/math/NTempest.h"
@@ -483,7 +484,13 @@ CMapObjDef* CMap::CreateMapObjDef(const char* fileName, const BuildingPlacement&
     mapObjDef->mat.RotateAroundZ(rotZ + PI);
     mapObjDef->mat.RotateAroundY(rotY);
     mapObjDef->mat.RotateAroundX(rotX);
-    mapObjDef->invMat = mapObjDef->mat.AffineInverse();
+
+    // A building at the size of its file keeps the matrix it always had, to the bit.
+    if (mapObjectDef->scale != 1.0f) {
+        mapObjDef->mat.Scale(mapObjectDef->scale);
+    }
+
+    mapObjDef->invMat = mapObjDef->mat.AffineInverse(mapObjectDef->scale);
 
     mapObjDef->bbox.b.x = -mapObjectDef->extents.t.z;
     mapObjDef->bbox.b.y = -mapObjectDef->extents.t.x;
@@ -547,7 +554,12 @@ void CMap::PlaceGlobalBuilding(const TerrainMap& map) {
         mapObjDef->mat.RotateAroundZ(rotZ + PI);
         mapObjDef->mat.RotateAroundY(rotY);
         mapObjDef->mat.RotateAroundX(rotX);
-        mapObjDef->invMat = mapObjDef->mat.AffineInverse();
+
+        if (placement.scale != 1.0f) {
+            mapObjDef->mat.Scale(placement.scale);
+        }
+
+        mapObjDef->invMat = mapObjDef->mat.AffineInverse(placement.scale);
 
         mapObjDef->bbox.b.x = -placement.extents.t.z;
         mapObjDef->bbox.b.y = -placement.extents.t.x;
@@ -567,6 +579,11 @@ void CMap::PlaceGlobalBuilding(const TerrainMap& map) {
         mapObjDef->lightsArray.m_count = 0;
         char name[sizeof(map.globalBuildingName)];
         SStrCopy(name, map.globalBuildingName, sizeof(name));
+
+        if (placement.file) {
+            WorldFileNames::Find(placement.file, "wmo", name, sizeof(name));
+        }
+
         mapObjDef->mapObj = CMapObj::Create(name);
     }
 

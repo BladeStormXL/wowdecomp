@@ -3,6 +3,7 @@
 #include "game/world/map/MapDefs.h"
 #include <cstring>
 #include <memory>
+#include <string>
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/console/IConsole.h"
 #include "engine/services/AsyncFile.h"
@@ -32,19 +33,81 @@
  * with the file object, once the threads have let go of it.
  */
 struct TerrainTileLoad {
+    /// The other files of a tile in several files: its textures, what is set on it, and what is seen of it from far.
+    enum PART : uint32_t {
+        PART_TEXTURES,
+        PART_OBJECTS,
+        PART_FAR_OBJECTS,
+        PART_COUNT,
+    };
+
+    struct Part {
+        /// Empty for a part the map names no file for.
+        std::string name;
+        std::unique_ptr<std::byte[]> bytes;
+        uint32_t size = 0;
+
+        /** Reads the whole file. A file that is not there, or cannot be read, leaves the part empty. */
+        void Read() {
+            SFileImpl* file = nullptr;
+
+            if (this->name.empty() || !SFileOpenFile(this->name.c_str(), &file)) {
+                return;
+            }
+
+            const uint32_t fileSize = SFileGetFileSize(file, nullptr);
+            this->bytes = std::make_unique_for_overwrite<std::byte[]>(fileSize ? fileSize : 1);
+            this->size = SFileReadFile(file, this->bytes.get(), fileSize, nullptr, nullptr, 0) ? fileSize : 0;
+            SFileCloseFile(file);
+        }
+    };
+
     std::unique_ptr<std::byte[]> file;
     uint32_t size = 0;
     bool parsed = false;
+    Part parts[PART_COUNT];
     TerrainMapFacts facts;
     std::unique_ptr<TerrainTile> tile;
     ReadReport report;
 
+    /**
+     * Makes the tile from its files, once the ground is read. The other files are read here, on the thread of the
+     * job, so that one job has them all and the tile is attached once.
+     */
     void Parse() {
-        if (!this->parsed) {
-            this->tile = ReadTerrainTile(Bytes(this->file.get(), this->size), this->facts, this->report);
-            this->file.reset();
-            this->parsed = true;
+        if (this->parsed) {
+            return;
         }
+
+        const Bytes root(this->file.get(), this->size);
+
+        // What the file holds decides, not the map nor the name: a tile in one file, or the ground of a tile in several.
+        if (!IsModernTerrainRoot(root)) {
+            this->tile = ReadTerrainTile(root, this->facts, this->report);
+        } else {
+            for (Part& part : this->parts) {
+                part.Read();
+            }
+
+            if (!this->parts[PART_TEXTURES].size) {
+                this->report = ReadReport();
+                this->report.reason = "the textures of the tile could not be read";
+            } else {
+                TerrainTileFiles files;
+                files.root = root;
+                files.textures = Bytes(this->parts[PART_TEXTURES].bytes.get(), this->parts[PART_TEXTURES].size);
+                files.objects = Bytes(this->parts[PART_OBJECTS].bytes.get(), this->parts[PART_OBJECTS].size);
+                files.farObjects = Bytes(this->parts[PART_FAR_OBJECTS].bytes.get(), this->parts[PART_FAR_OBJECTS].size);
+                this->tile = ReadModernTerrainTile(files, this->facts, this->report);
+            }
+
+            for (Part& part : this->parts) {
+                part.bytes.reset();
+            }
+        }
+
+        this->file.reset();
+        this->parsed = true;
     }
 };
 
@@ -160,6 +223,22 @@ void CMapArea::LoadTerrainTexture(CMapAreaTexture& mapAreaTexture, int32_t textu
 
     const uint32_t flags = this->tile->textures[textureId].flags;
 
+    if (this->tile->textures[textureId].file) {
+        // A texture named by number is the file to draw, as it is. One no table names is drawn black.
+        if (mapAreaTexture.m_texName[0]) {
+            mapAreaTexture.m_texture = CMap::LoadTexture(mapAreaTexture.m_texName);
+        } else {
+            CImVector color;
+            color.b = 0x00;
+            color.g = 0x00;
+            color.r = 0x00;
+            color.a = 0xFF;
+            mapAreaTexture.m_texture = TextureCreateSolid(color);
+        }
+
+        return;
+    }
+
     // Without its file of shine and without pixel shaders, a layer is drawn black.
     if ((flags & TerrainTexture::F_NO_SPECULAR) || !CMap::enableSpecularTerrain) {
         if (!(flags & TerrainTexture::F_NO_SPECULAR) || shaders) {
@@ -264,10 +343,28 @@ void CMapArea::LoadTextures() {
 
     this->m_textures.m_chunk = 16;
 
+    // The names of the textures named by number are kept here: the list does not grow once it is filled, so the
+    // textures may point into it.
+    size_t byNumber = 0;
+
+    for (const TerrainTexture& texture : this->tile->textures) {
+        byNumber += texture.file != 0;
+    }
+
+    this->m_textureNames.clear();
+    this->m_textureNames.reserve(byNumber);
+
     for (const TerrainTexture& texture : this->tile->textures) {
         CMapAreaTexture* areaTexture = this->m_textures.New();
-        areaTexture->m_texName = this->tile->Name(texture.name);
         areaTexture->m_texture = nullptr;
+
+        if (texture.file) {
+            char name[260];
+            CMap::PlacedFileName(*this->tile, texture.file, TerrainTexture::NO_NAME, "blp", this, name, sizeof(name));
+            areaTexture->m_texName = this->m_textureNames.emplace_back(name).c_str();
+        } else {
+            areaTexture->m_texName = this->tile->Name(texture.name);
+        }
 
         if (!streaming) {
             this->LoadTerrainTexture(this->m_textures.m_data[this->m_textures.Count() - 1], this->m_textures.Count() - 1);
@@ -325,7 +422,7 @@ void CMapArea::PostloadCallback(void* param) {
     }
 
     char fileName[256];
-    SStrPrintf(fileName, sizeof(fileName), "%s\\%s_%d_%d.adt", CMap::mapPath, CMap::mapName, area->index.x, area->index.y);
+    CMap::TileFileName(area->index.x, area->index.y, CMap::TILE_FILE_ROOT, fileName, sizeof(fileName));
     LogReport(fileName, load->report);
 
     area->Attach(std::move(load->tile));
@@ -345,15 +442,19 @@ CMapArea::CMapArea() {
 void CMapArea::Load(const char* fileName) {
     STORM_ASSERT(!this->IsRequested());
 
+    // A tile that cannot be opened is a tile without ground: it never closes the client.
     SFileImpl* file = nullptr;
-    CMap::SafeOpen(fileName, &file);
-    const uint32_t size = SFileGetFileSize(file, nullptr);
+    const uint32_t size = SFileOpenFile(fileName, &file) ? SFileGetFileSize(file, nullptr) : 0;
 
     if (!size) {
         // Nothing to read: the file thread is not asked for it.
-        SFileCloseFile(file);
         ReadReport report;
-        report.reason = "an empty file";
+        report.reason = file ? "an empty file" : "the file could not be opened";
+
+        if (file) {
+            SFileCloseFile(file);
+        }
+
         LogReport(fileName, report);
         this->Attach(nullptr);
         return;
@@ -361,6 +462,18 @@ void CMapArea::Load(const char* fileName) {
 
     this->load = new TerrainTileLoad();
     this->load->facts = TerrainMapFacts(CMap::s_map);
+
+    // The names of the other files, should the ground turn out to be that of a tile in several files.
+    static constexpr CMap::TILE_FILE KINDS[TerrainTileLoad::PART_COUNT] = { CMap::TILE_FILE_TEXTURES, CMap::TILE_FILE_OBJECTS, CMap::TILE_FILE_FAR_OBJECTS };
+
+    for (uint32_t part = 0; part < TerrainTileLoad::PART_COUNT; part++) {
+        char name[256];
+
+        if (CMap::TileFileName(this->index.x, this->index.y, KINDS[part], name, sizeof(name))) {
+            this->load->parts[part].name = name;
+        }
+    }
+
     this->load->size = size;
     this->load->file = std::make_unique_for_overwrite<std::byte[]>(this->load->size);
 

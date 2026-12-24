@@ -13,3 +13,10 @@
  * @return    false when a reader refused a file of the archives, or a damaged copy was accepted and is not safe
  */
 bool TerrainCheck(uint32_t damagedSeconds);
+
+/**
+ * Checks the ground of the open map against the heights of its files, around a point: a line straight down through
+ * each height of each chunk within reach must stop at that height, on the edges of the chunks too, and a line through
+ * the middle of a cell that is a hole must not stop. Prints the counts.
+ */
+void TerrainCheckGround(const char* scene, float x, float y, float reach);

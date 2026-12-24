@@ -2,15 +2,19 @@
 #include <windows.h>
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/world/buildings/BuildingChunks.h"
+#include "game/world/map/CMap.h"
 #include "game/world/terrain/TerrainRead.h"
+#include "game/world/World.h"
 #include "tools/render-bench/Startup.h"
 
 // See Terrain.h.
@@ -937,4 +941,231 @@ bool TerrainCheck(uint32_t damagedSeconds) {
 
     fflush(stdout);
     return !mapsRefused && !lowRefused && !tilesRefused && !faults && unknown.empty() && unread.empty();
+}
+
+namespace {
+
+template <typename T>
+T Raw(const File& file, size_t at) {
+    T value{};
+
+    if (at + sizeof(T) <= file.size) {
+        memcpy(&value, file.bytes.get() + at, sizeof(T));
+    }
+
+    return value;
+}
+
+/** What the lines of one scene found of the heights of its files. */
+struct GroundLines {
+    uint32_t pass = 0;
+    uint32_t tiles = 0;
+    uint32_t chunks = 0;
+    uint32_t chunksWithHoles = 0;
+    uint64_t lines = 0;
+    uint64_t edgeLines = 0;
+    uint64_t missed = 0;
+    uint64_t off = 0;
+    uint64_t offShared = 0;
+    uint64_t holeLines = 0;
+    uint64_t holeHits = 0;
+    double worst = 0.0;
+};
+
+constexpr float GROUND_CELL = 100.0f / 3.0f / 8.0f;
+
+/** A line straight down through a point of the ground of the file: it must stop at the height of the file. */
+void GroundLine(float x, float y, float z, bool shared, GroundLines& out) {
+    C3Vector start(x, y, z + 40.0f);
+    C3Vector end(x, y, z - 40.0f);
+    C3Vector hit(0.0f, 0.0f, 0.0f);
+    float distance = 1.0f;
+    out.lines++;
+
+    if (!CMap::Intersect(&start, &end, &hit, &distance, WORLD_QUERY_TERRAIN, nullptr)) {
+        if (out.missed++ < 8) {
+            printf("ground: missed at %.3f %.3f %.3f\n", static_cast<double>(x), static_cast<double>(y), static_cast<double>(z));
+        }
+
+        return;
+    }
+
+    const double difference = fabs(static_cast<double>(start.z + (end.z - start.z) * distance) - static_cast<double>(z));
+    out.worst = std::max(out.worst, difference);
+
+    if (difference > 0.01) {
+        out.off++;
+        out.offShared += shared;
+    }
+}
+
+/** A line straight down through the middle of a cell that is a hole: it must not stop. */
+void HoleLine(float x, float y, float z, GroundLines& out) {
+    C3Vector start(x, y, z + 2.0f);
+    C3Vector end(x, y, z - 2.0f);
+    C3Vector hit(0.0f, 0.0f, 0.0f);
+    float distance = 1.0f;
+    out.holeLines++;
+
+    if (CMap::Intersect(&start, &end, &hit, &distance, WORLD_QUERY_TERRAIN, nullptr)) {
+        out.holeHits++;
+    }
+}
+
+/** The cells of the ground that are there and are not holes, by their row and column in the whole map. */
+using GroundCells = std::set<std::pair<int32_t, int32_t>>;
+
+void GroundOfChunk(const File& file, size_t header, size_t end, int32_t tileX, int32_t tileY, const C3Vector& camera, float reach, GroundCells* cells, GroundLines& out) {
+    const uint32_t flags = Raw<uint32_t>(file, header);
+    const int32_t firstRow = (tileY * 16 + static_cast<int32_t>(Raw<uint32_t>(file, header + 8) & 15)) * 8;
+    const int32_t firstColumn = (tileX * 16 + static_cast<int32_t>(Raw<uint32_t>(file, header + 4) & 15)) * 8;
+    const C3Vector corner(Raw<float>(file, header + 0x68), Raw<float>(file, header + 0x6C), Raw<float>(file, header + 0x70));
+    const float middleX = corner.x - 4.0f * GROUND_CELL;
+    const float middleY = corner.y - 4.0f * GROUND_CELL;
+
+    if (out.pass && (fabsf(middleX - camera.x) > reach || fabsf(middleY - camera.y) > reach)) {
+        return;
+    }
+
+    size_t heights = 0;
+
+    for (size_t at = header + 128; at + 8 <= end;) {
+        const uint32_t size = Raw<uint32_t>(file, at + 4);
+
+        if (Raw<uint32_t>(file, at) == 0x4D435654 && size >= 145 * 4) {
+            heights = at + 8;
+        }
+
+        at += 8 + static_cast<size_t>(size);
+    }
+
+    if (!heights) {
+        return;
+    }
+
+    // One bit a cell: those of the file when it has them, else each of its sixteen bits for four cells.
+    bool hole[8][8] = {};
+    bool anyHole = false;
+
+    for (uint32_t row = 0; row < 8; row++) {
+        for (uint32_t column = 0; column < 8; column++) {
+            if (flags & 0x10000) {
+                hole[row][column] = (Raw<uint8_t>(file, header + 0x14 + row) >> column) & 1;
+            } else {
+                hole[row][column] = (Raw<uint16_t>(file, header + 0x3C) >> ((row / 2) * 4 + column / 2)) & 1;
+            }
+
+            anyHole = anyHole || hole[row][column];
+        }
+    }
+
+    const auto outer = [&](uint32_t row, uint32_t column) { return corner.z + Raw<float>(file, heights + 4 * (row * 17 + column)); };
+    const auto inner = [&](uint32_t row, uint32_t column) { return corner.z + Raw<float>(file, heights + 4 * (row * 17 + 9 + column)); };
+    if (out.pass == 0) {
+        for (int32_t row = 0; row < 8; row++) {
+            for (int32_t column = 0; column < 8; column++) {
+                if (!hole[row][column]) {
+                    cells->insert({ firstRow + row, firstColumn + column });
+                }
+            }
+        }
+
+        return;
+    }
+
+    // Next to a hole or to the end of the ground the answer may be either: those are left out.
+    const auto isHole = [&](int32_t row, int32_t column) { return !cells->contains({ firstRow + row, firstColumn + column }); };
+    out.chunks++;
+    out.chunksWithHoles += anyHole;
+
+    for (int32_t row = 0; row <= 8; row++) {
+        for (int32_t column = 0; column <= 8; column++) {
+            const float x = corner.x - static_cast<float>(row) * GROUND_CELL;
+            const float y = corner.y - static_cast<float>(column) * GROUND_CELL;
+
+            // A corner of the cells, the edges and the corners of the chunk among them.
+            if (!isHole(row, column) && !isHole(row - 1, column) && !isHole(row, column - 1) && !isHole(row - 1, column - 1)) {
+                out.edgeLines += row == 0 || row == 8 || column == 0 || column == 8;
+                GroundLine(x, y, outer(row, column), row == 0 || row == 8 || column == 0 || column == 8, out);
+            }
+
+            // The middle of the side of a cell, which the next cell or the next chunk shares.
+            if (column < 8 && !isHole(row, column) && !isHole(row - 1, column)) {
+                GroundLine(x, y - 0.5f * GROUND_CELL, 0.5f * (outer(row, column) + outer(row, column + 1)), row == 0 || row == 8, out);
+            }
+
+            if (row < 8 && !isHole(row, column) && !isHole(row, column - 1)) {
+                GroundLine(x - 0.5f * GROUND_CELL, y, 0.5f * (outer(row, column) + outer(row + 1, column)), column == 0 || column == 8, out);
+            }
+
+            if (row < 8 && column < 8) {
+                const float z = inner(row, column);
+
+                if (hole[row][column]) {
+                    HoleLine(x - 0.5f * GROUND_CELL, y - 0.5f * GROUND_CELL, z, out);
+                } else {
+                    GroundLine(x - 0.5f * GROUND_CELL, y - 0.5f * GROUND_CELL, z, false, out);
+                }
+            }
+        }
+    }
+}
+
+} // namespace
+
+void TerrainCheckGround(const char* scene, float x, float y, float reach) {
+    GroundLines lines;
+    const C3Vector camera(x, y, 0.0f);
+    uint32_t tilesHeld = 0;
+
+    for (int32_t tileY = 0; tileY < 64; tileY++) {
+        for (int32_t tileX = 0; tileX < 64; tileX++) {
+            tilesHeld += CMap::GetLoadedArea(tileX, tileY) != nullptr;
+        }
+    }
+
+    printf("%s: ground: %u tiles held by the map\n", scene, tilesHeld);
+    const float tileSize = 1600.0f / 3.0f;
+    const float half = 32.0f * tileSize;
+
+    GroundCells cells;
+
+    // First which cells are there, then the lines.
+    for (lines.pass = 0; lines.pass < 2; lines.pass++) {
+        for (int32_t tileY = 0; tileY < 64; tileY++) {
+            for (int32_t tileX = 0; tileX < 64; tileX++) {
+                const float top = half - static_cast<float>(tileY) * tileSize;
+                const float left = half - static_cast<float>(tileX) * tileSize;
+
+                if (x > top + reach || x < top - tileSize - reach || y > left + reach || y < left - tileSize - reach) {
+                    continue;
+                }
+
+                char name[512];
+                File file;
+
+                if (!CMap::TileFileName(tileX, tileY, CMap::TILE_FILE_ROOT, name, sizeof(name)) || !ReadFile(name, file)) {
+                    continue;
+                }
+
+                lines.tiles += lines.pass;
+
+                for (size_t at = 0; at + 8 <= file.size;) {
+                    const size_t size = Raw<uint32_t>(file, at + 4);
+
+                    if (Raw<uint32_t>(file, at) == 0x4D434E4B && size >= 128 && at + 8 + size <= file.size) {
+                        GroundOfChunk(file, at + 8, at + 8 + size, tileX, tileY, camera, reach, &cells, lines);
+                    }
+
+                    at += 8 + size;
+                }
+            }
+        }
+    }
+
+    printf("%s: ground: %u tiles, %u chunks within %.0f yards, %u with holes; %llu lines down through the heights of the files, %llu of them on the corners of cells that two chunks share, %llu missed, %llu off by more than 0.01 (%llu of them on a side two chunks share, where the two may differ), worst %.5f; "
+           "%llu lines through holes, %llu stopped\n",
+        scene, lines.tiles, lines.chunks, static_cast<double>(reach), lines.chunksWithHoles, static_cast<unsigned long long>(lines.lines), static_cast<unsigned long long>(lines.edgeLines), static_cast<unsigned long long>(lines.missed),
+        static_cast<unsigned long long>(lines.off), static_cast<unsigned long long>(lines.offShared), lines.worst, static_cast<unsigned long long>(lines.holeLines), static_cast<unsigned long long>(lines.holeHits));
+    fflush(stdout);
 }
