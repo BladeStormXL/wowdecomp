@@ -1,10 +1,12 @@
 // Checks MakeGroundFogs on states made here: which fogs a place has, their order and weights, the units and the
-// neutral values of their numbers, the colours of the first one, and that no number is ever not finite.
+// neutral values of their numbers, the colours of the first one, that nothing jumps while the time goes from one row to
+// the next, and that no number is ever not finite.
 //
 //   GroundFogsTest
 //
 // Returns 0 when every check holds, 1 when one fails.
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -14,6 +16,7 @@
 #include <limits>
 #include <random>
 #include <source_location>
+#include <span>
 #include "game/world/lighting/LightState.h"
 #include "game/world/terrain/GroundFogs.h"
 
@@ -23,8 +26,6 @@ using DayNight::LightCover;
 using DayNight::LightState;
 using ModernPrograms::GroundFog;
 using ModernPrograms::GroundVector3;
-
-namespace Column = DayNight::LightColumn;
 
 constexpr float INFINITE = std::numeric_limits<float>::infinity();
 constexpr float NOT_A_NUMBER = std::numeric_limits<float>::quiet_NaN();
@@ -41,6 +42,11 @@ void Expect(bool right, const char* what, std::source_location where = std::sour
         s_failed++;
         printf("FAILED line %u: %s\n", static_cast<unsigned>(where.line()), what);
     }
+}
+
+/// From 0 to 1.
+float Part(float value) {
+    return std::min(std::max(value, 0.0f), 1.0f);
 }
 
 bool Near(float a, float b, float room = 1.0e-5f) {
@@ -68,31 +74,18 @@ C3Vector Vector(const GroundVector3& colour) {
     return C3Vector(colour.x, colour.y, colour.z);
 }
 
-/// Sets the bits of the fog columns that are not 0, as the reader of the rows does.
-void Tell(LightCover& cover) {
-    const LightDataRow& row = cover.data;
-    const auto tell = [&](bool given, uint64_t column) { cover.given |= given ? column : 0; };
-    cover.given = 0;
-    tell(row.skyFog & 0xFFFFFF, Column::SKY_FOG);
-    tell(row.endFog & 0xFFFFFF, Column::END_FOG);
-    tell(row.sunFog & 0xFFFFFF, Column::SUN_FOG);
-    tell(row.fogHeightColor & 0xFFFFFF, Column::FOG_HEIGHT_COLOR);
-    tell(row.endFogHeightColor & 0xFFFFFF, Column::END_FOG_HEIGHT_COLOR);
-    tell(row.fogEnd != 0.0f, Column::FOG_END);
-    tell(row.fogScaler != 0.0f, Column::FOG_SCALER);
-    tell(row.fogDensity != 0.0f, Column::FOG_DENSITY);
-    tell(row.fogHeight != 0.0f, Column::FOG_HEIGHT);
-    tell(row.fogHeightScaler != 0.0f, Column::FOG_HEIGHT_SCALER);
-    tell(row.fogHeightDensity != 0.0f, Column::FOG_HEIGHT_DENSITY);
-    tell(row.fogZScalar != 0.0f, Column::FOG_Z_SCALAR);
-    tell(row.mainFogStartDist != 0.0f, Column::MAIN_FOG_START_DIST);
-    tell(row.mainFogEndDist != 0.0f, Column::MAIN_FOG_END_DIST);
-    tell(row.sunFogAngle != 0.0f, Column::SUN_FOG_ANGLE);
-    tell(row.endFogDistance != 0.0f, Column::END_FOG_DISTANCE);
-    tell(row.fogStartOffset != 0.0f, Column::FOG_START_OFFSET);
-    tell(row.sunFogStrength != 0.0f, Column::SUN_FOG_STRENGTH);
-    tell(row.fogHeightCoefficients[0] != 0.0f || row.fogHeightCoefficients[1] != 0.0f || row.fogHeightCoefficients[2] != 0.0f || row.fogHeightCoefficients[3] != 0.0f, Column::FOG_HEIGHT_COEFFICIENTS);
-    tell(row.mainFogCoefficients[0] != 0.0f || row.mainFogCoefficients[1] != 0.0f || row.mainFogCoefficients[2] != 0.0f || row.mainFogCoefficients[3] != 0.0f, Column::MAIN_FOG_COEFFICIENTS);
+/// A state with the rows its covers point to. It is not copied once it has covers. The mixed columns of the covers stay
+/// empty: they are not what the fogs are made from.
+struct Place : LightState {
+    std::array<LightDataRow, LightState::COVERS> before;
+    std::array<LightDataRow, LightState::COVERS> after;
+};
+
+/// Far enough to leave the ends of the older fogs as they are.
+constexpr float FAR_CLIP = 5000.0f;
+
+GroundFogList FogsOf(const LightState& state, float farClip = FAR_CLIP) {
+    return MakeGroundFogs(state, farClip);
 }
 
 /// A row with every column of an ordinary fog, a band of height and no colour for the sun.
@@ -129,17 +122,29 @@ LightDataRow SunnyRow() {
     return row;
 }
 
-void AddCover(LightState& state, const LightDataRow& row, float share) {
-    LightCover& cover = state.covers[state.coverCount++];
+/// A cover between two rows.
+void AddCover(Place& state, const LightDataRow& before, const LightDataRow& after, float t, float share) {
+    const uint32_t i = state.coverCount++;
+    state.before[i] = before;
+    state.after[i] = after;
+    LightCover& cover = state.covers[i];
     cover.hasData = true;
     cover.share = share;
-    cover.data = row;
-    Tell(cover);
+    cover.before = &state.before[i];
+    cover.after = &state.after[i];
+    cover.t = t;
+}
+
+/// A cover with one row, which is both.
+void AddCover(Place& state, const LightDataRow& row, float share) {
+    AddCover(state, row, row, 0.0f, share);
+    LightCover& cover = state.covers[state.coverCount - 1];
+    cover.after = cover.before;
 }
 
 /// A state of a newer map without covers. Its fog is a line from 200 to 1000 yards.
-LightState NewerMap() {
-    LightState state;
+Place NewerMap() {
+    Place state;
     state.newerMap = true;
     state.fog.color = Vector(Rgb(40, 80, 120));
     state.fog.end = 1000.0f;
@@ -220,9 +225,9 @@ bool BlockIsFinite(const GroundFogList& list) {
 }
 
 void CheckOneCover() {
-    LightState state = NewerMap();
+    Place state = NewerMap();
     AddCover(state, FullRow(), 1.0f);
-    const GroundFogList list = MakeGroundFogs(state);
+    const GroundFogList list = FogsOf(state);
     const GroundFog& fog = list.fogs[0];
     const GroundFog neutral;
 
@@ -239,29 +244,29 @@ void CheckOneCover() {
 
     // A share that lacks only the rounding, on either side of 1.
     state.covers[0].share = 0.99999f;
-    Expect(MakeGroundFogs(state).count == 1 && Same(MakeGroundFogs(state).fogs[0].farColour, Rgb(0x76, 0x52, 0x43)), "rounding makes no fog and changes no colour");
+    Expect(FogsOf(state).count == 1 && Same(FogsOf(state).fogs[0].farColour, Rgb(0x76, 0x52, 0x43)), "rounding makes no fog and changes no colour");
     state.covers[0].share = 1.00001f;
-    Expect(MakeGroundFogs(state).count == 1 && MakeGroundFogs(state).fogs[0].weight == 1.0f, "a share is never above 1");
+    Expect(FogsOf(state).count == 1 && FogsOf(state).fogs[0].weight == 1.0f, "a share is never above 1");
 }
 
 void CheckColumnsNotGiven() {
-    LightState state = NewerMap();
+    Place state = NewerMap();
     LightDataRow row;
     row.skyFog = 0x102030;
     row.fogDensity = 1000.0f;
     AddCover(state, row, 1.0f);
     const GroundFog neutral;
-    GroundFog fog = MakeGroundFogs(state).fogs[0];
+    GroundFog fog = FogsOf(state).fogs[0];
     Expect(fog.density == 1.0f, "a density of 1000 is 1 for a yard");
-    Expect(fog.heightCurve == neutral.heightCurve && fog.heightRange == 0.0f && fog.height == 0.0f && fog.heightDensity == 0.0f && fog.colourDistance == neutral.colourDistance && fog.end == neutral.end,
-        "columns that are not given are neutral");
+    Expect(fog.heightCurve == neutral.heightCurve && fog.heightRange == 0.0f && fog.height == 0.0f && fog.colourDistance == neutral.end && fog.end == neutral.end,
+        "columns that are not given are neutral, and a far colour that is not given never comes");
     Expect(Same(fog.farColour, Rgb(0x10, 0x20, 0x30)) && Same(fog.lowNearColour, fog.nearColour) && Same(fog.lowFarColour, fog.nearColour), "the near colour stands for the others");
 
-    // A bit that is not set, with a number left in the row: the bit tells.
-    state.covers[0].data = FullRow();
-    state.covers[0].given = Column::SKY_FOG;
-    fog = MakeGroundFogs(state).fogs[0];
-    Expect(fog.density == 0.0f && fog.heightRange == 0.0f && fog.height == 0.0f && fog.colourDistance == 1.0f && fog.heightCurve == neutral.heightCurve && Same(fog.farColour, Rgb(0x5F, 0x4C, 0x5A)), "the bit of a column decides, not its number");
+    // A band whose curve is left out: four zeros would give the high places their fog on the plane and under it too.
+    state.before[0] = FullRow();
+    std::fill(std::begin(state.before[0].fogHeightCoefficients), std::end(state.before[0].fogHeightCoefficients), 0.0f);
+    fog = FogsOf(state).fogs[0];
+    Expect(fog.heightCurve == neutral.heightCurve && fog.heightRange == 1.0f / 300.0f, "a curve of four zeros is the neutral one");
 
     // The colours that stand for one another.
     const auto colours = [&](uint32_t endFog, uint32_t low, uint32_t lowFar) {
@@ -270,9 +275,9 @@ void CheckColumnsNotGiven() {
         part.endFog = endFog;
         part.fogHeightColor = low;
         part.endFogHeightColor = lowFar;
-        state.covers[0].data = part;
-        Tell(state.covers[0]);
-        return MakeGroundFogs(state).fogs[0];
+        part.fogHeightScaler = 0.01f;
+        state.before[0] = part;
+        return FogsOf(state).fogs[0];
     };
     fog = colours(0x020202, 0, 0);
     Expect(Same(fog.lowNearColour, Rgb(1, 1, 1)) && Same(fog.lowFarColour, Rgb(2, 2, 2)), "the ordinary colours stand for the low ones");
@@ -288,16 +293,15 @@ void CheckColumnsNotGiven() {
     row.fogHeightScaler = -0.01f;
     row.fogHeight = -4000.0f;
     row.endFogDistance = -10.0f;
-    state.covers[0].data = row;
-    Tell(state.covers[0]);
-    fog = MakeGroundFogs(state).fogs[0];
-    Expect(fog.density == 1.0f && fog.heightDensity == 0.0f && fog.heightRange == 0.0f && fog.colourDistance == 1.0f && fog.height == -4000.0f, "signs");
+    state.before[0] = row;
+    fog = FogsOf(state).fogs[0];
+    Expect(fog.density == 1.0f && fog.heightDensity == 1.0f && fog.heightRange == 0.0f && fog.colourDistance == neutral.end, "signs: a band under 0 is none");
     row = FullRow();
+    row.fogHeight = -4000.0f;
     row.fogDensity = -5.0f;
-    state.covers[0].data = row;
-    Tell(state.covers[0]);
-    fog = MakeGroundFogs(state).fogs[0];
-    Expect(!fog.older && fog.density == 0.0f && Near(fog.heightDensity, 0.0015f), "a density under 0 is none");
+    state.before[0] = row;
+    fog = FogsOf(state).fogs[0];
+    Expect(!fog.older && fog.density == 0.0f && Near(fog.heightDensity, 0.0015f) && fog.height == -4000.0f, "a density under 0 is none, a plane under 0 is one like any other");
 
     // The columns whose use is not known change nothing.
     LightDataRow known = FullRow(), more = FullRow();
@@ -308,52 +312,48 @@ void CheckColumnsNotGiven() {
     more.mainFogStartDist = 2000.0f;
     more.mainFogEndDist = 10.0f;
     more.mainFogCoefficients[1] = 1.0f;
-    state.covers[0].data = known;
-    Tell(state.covers[0]);
-    const GroundFog a = MakeGroundFogs(state).fogs[0];
-    state.covers[0].data = more;
-    Tell(state.covers[0]);
-    const GroundFog b = MakeGroundFogs(state).fogs[0];
+    state.before[0] = known;
+    const GroundFog a = FogsOf(state).fogs[0];
+    state.before[0] = more;
+    const GroundFog b = FogsOf(state).fogs[0];
     Expect(a.start == b.start && a.end == b.end && a.offset == b.offset && a.colourStart == b.colourStart && a.heightSlack == b.heightSlack && a.endFar == b.endFar && a.endNear == b.endNear && a.endShare == b.endShare &&
             a.endCurve == b.endCurve && a.endLowCurve == b.endLowCurve,
         "a column whose use is not known leaves its value neutral");
 }
 
 void CheckSun() {
-    LightState state = NewerMap();
+    Place state = NewerMap();
     AddCover(state, SunnyRow(), 1.0f);
-    GroundFog fog = MakeGroundFogs(state).fogs[0];
+    GroundFog fog = FogsOf(state).fogs[0];
     Expect(fog.sunCone == 0.866f && fog.sunStrength == 0.5f && Same(fog.sunColour, Rgb(0xFF, 0xC0, 0x80)), "the sun of a row");
-    state.covers[0].data.sunFogAngle = 1.0f;
-    Expect(MakeGroundFogs(state).fogs[0].sunStrength == 0.0f && MakeGroundFogs(state).fogs[0].sunCone == 0.0f, "a cone that starts at 1 has no width");
-    state.covers[0].data.sunFogAngle = 0.0f;
-    Tell(state.covers[0]);
-    Expect(MakeGroundFogs(state).fogs[0].sunStrength == 0.5f && MakeGroundFogs(state).fogs[0].sunCone == 0.0f, "a cone of 0 is a value");
+    state.before[0].sunFogAngle = 1.0f;
+    Expect(FogsOf(state).fogs[0].sunStrength == 0.0f && FogsOf(state).fogs[0].sunCone == 0.0f, "a cone that starts at 1 has no width");
+    state.before[0].sunFogAngle = 0.0f;
+    Expect(FogsOf(state).fogs[0].sunStrength == 0.5f && FogsOf(state).fogs[0].sunCone == 0.0f, "a cone of 0 is a value");
 
     // Beside a cover without a sun: the colour is not darkened, and each keeps its own strength.
-    LightState two = NewerMap();
+    Place two = NewerMap();
     AddCover(two, FullRow(), 0.75f);
     AddCover(two, SunnyRow(), 0.25f);
-    GroundFogList list = MakeGroundFogs(two);
+    GroundFogList list = FogsOf(two);
     Expect(list.count == 2 && Near(list.fogs[0].sunColour, Rgb(0xFF, 0xC0, 0x80)) && list.fogs[0].sunStrength == 0.0f && list.fogs[1].sunStrength == 0.5f && list.fogs[1].sunCone == 0.866f, "the first fog has the colour of the sun of the second");
 
     // Two suns: by share and strength. 0.75 x 1 and 0.25 x 0.5 are 6 parts and 1.
     LightDataRow red = SunnyRow();
     red.sunFog = 0xFF0000;
     red.sunFogStrength = 1.0f;
-    two.covers[0].data = red;
-    Tell(two.covers[0]);
-    list = MakeGroundFogs(two);
+    two.before[0] = red;
+    list = FogsOf(two);
     Expect(Near(list.fogs[0].sunColour, Mix(Rgb(0xFF, 0, 0), 6.0f / 7.0f, Rgb(0xFF, 0xC0, 0x80), 1.0f / 7.0f)), "two suns are blended by how much they show");
 }
 
 void CheckTwoCovers() {
     const LightDataRow full = FullRow(), sunny = SunnyRow();
-    LightState state = NewerMap();
+    Place state = NewerMap();
     // The covers come in any order: the larger share is the second here.
     AddCover(state, sunny, 0.25f);
     AddCover(state, full, 0.75f);
-    const GroundFogList list = MakeGroundFogs(state);
+    const GroundFogList list = FogsOf(state);
     Expect(list.count == 2 && list.fogs[0].weight == 0.75f && list.fogs[1].weight == 0.25f && !list.fogs[0].older && !list.fogs[1].older, "two covers are two fogs, the larger share first");
     Expect(Near(list.fogs[0].density, 0.003f) && Near(list.fogs[1].density, 0.006f) && list.fogs[1].colourDistance == 500.0f, "each fog has its own numbers");
     Expect(Near(list.fogs[0].nearColour, Mix(Rgb(0x5F, 0x4C, 0x5A), 0.75f, Rgb(0x20, 0x40, 0x60), 0.25f)), "two covers: the near colour of the place");
@@ -367,16 +367,16 @@ void CheckTwoCovers() {
     state.covers[1].share = 1.0f;
     AddCover(state, sunny, 0.5f);
     state.covers[2].hasData = false;
-    const GroundFogList one = MakeGroundFogs(state);
+    const GroundFogList one = FogsOf(state);
     Expect(one.count == 1 && Same(one.fogs[0].nearColour, Rgb(0x5F, 0x4C, 0x5A)) && one.fogs[0].weight == 1.0f, "a hidden cover and one without rows are left out");
 }
 
 void CheckOlderBesideCovers() {
     const GroundVector3 near = Rgb(0x5F, 0x4C, 0x5A), far = Rgb(0x76, 0x52, 0x43), other = Rgb(200, 30, 60);
-    LightState state = NewerMap();
+    Place state = NewerMap();
     AddCover(state, FullRow(), 0.75f);
     state.fog.color = Vector(Mix(near, 0.75f, other, 0.25f));
-    GroundFogList list = MakeGroundFogs(state);
+    GroundFogList list = FogsOf(state);
     Expect(list.count == 2 && !list.fogs[0].older && list.fogs[1].older && Near(list.fogs[1].weight, 0.25f), "what the shares lack is an older fog");
     Expect(Near(list.fogs[1].start, 200.0f, 1.0e-3f) && list.fogs[1].end == 1000.0f && list.fogs[1].olderPower == 2.5f && list.fogs[1].sunStrength == 0.0f, "the line and the power of the older fog");
     Expect(Near(list.fogs[0].nearColour, Mix(near, 0.75f, other, 0.25f)), "with an older fog the near colour is the one of the state");
@@ -386,7 +386,7 @@ void CheckOlderBesideCovers() {
     // The older fog is the stronger one: it is first, and still holds the colours of the covers.
     state.covers[0].share = 0.25f;
     state.fog.color = Vector(Mix(near, 0.25f, other, 0.75f));
-    list = MakeGroundFogs(state);
+    list = FogsOf(state);
     Expect(list.count == 2 && list.fogs[0].older && Near(list.fogs[0].weight, 0.75f) && !list.fogs[1].older, "the older fog is first when its share is the larger one");
     Expect(Near(list.fogs[0].nearColour, Mix(near, 0.25f, other, 0.75f)) && Near(list.fogs[0].farColour, Mix(far, 0.25f, other, 0.75f)) && Near(list.fogs[0].lowNearColour, Mix(Rgb(0x83, 0x5B, 0x3A), 0.25f, other, 0.75f)),
         "an older fog that is first holds the far and the low colours of the others");
@@ -395,14 +395,14 @@ void CheckOlderBesideCovers() {
     // A blended colour the covers alone go past: the rest is at the end of its range, no further.
     state.covers[0].share = 0.9f;
     state.fog.color = C3Vector(0.0f, 0.0f, 1.0f);
-    list = MakeGroundFogs(state);
+    list = FogsOf(state);
     Expect(Near(list.fogs[0].nearColour, { near.x * 0.9f, near.y * 0.9f, near.z * 0.9f + 0.1f }) && IsSound(list), "a colour the shares cannot give stays in its range");
 
     // The part of the others goes to 0 without a step.
     state.covers[0].share = 0.997f;
-    const GroundVector3 little = MakeGroundFogs(state).fogs[0].nearColour;
+    const GroundVector3 little = FogsOf(state).fogs[0].nearColour;
     state.covers[0].share = 0.9999f;
-    const GroundFogList none = MakeGroundFogs(state);
+    const GroundFogList none = FogsOf(state);
     Expect(none.count == 1 && Near(little, none.fogs[0].nearColour, 1.0f / 255.0f), "no step in the colours where the older fog ends");
 }
 
@@ -415,10 +415,10 @@ void CheckNoDensity() {
     // Alone, with and without an end, and with a share the rounding took something from.
     for (const float end : { 0.0f, 3000.0f }) {
         for (const float share : { 1.0f, 0.9999f }) {
-            LightState state = NewerMap();
+            Place state = NewerMap();
             thin.fogEnd = end;
             AddCover(state, thin, share);
-            const GroundFogList list = MakeGroundFogs(state);
+            const GroundFogList list = FogsOf(state);
             const GroundFog& fog = list.fogs[0];
             Expect(list.count == 1 && fog.older && fog.weight == 1.0f && Near(fog.start, 200.0f, 1.0e-3f) && fog.end == 1000.0f && fog.olderPower == 2.5f, "a cover without a density: the older fog alone");
             Expect(Same(fog.nearColour, near) && Same(fog.farColour, far), "a cover without a density keeps its colours");
@@ -426,13 +426,12 @@ void CheckNoDensity() {
     }
 
     // Beside a cover with a density: the colours are those of the same place when both have one.
-    LightState state = NewerMap();
+    Place state = NewerMap();
     AddCover(state, SunnyRow(), 0.25f);
     AddCover(state, FullRow(), 0.75f);
-    const GroundFogList both = MakeGroundFogs(state);
-    state.covers[1].data = thin;
-    Tell(state.covers[1]);
-    GroundFogList list = MakeGroundFogs(state);
+    const GroundFogList both = FogsOf(state);
+    state.before[1] = thin;
+    GroundFogList list = FogsOf(state);
     Expect(list.count == 2 && list.fogs[0].older && list.fogs[0].weight == 0.75f && !list.fogs[1].older && list.fogs[1].weight == 0.25f && Near(list.fogs[1].density, 0.006f), "its share goes to the older fog, the other cover keeps its own");
     Expect(Same(list.fogs[0].nearColour, both.fogs[0].nearColour) && Same(list.fogs[0].farColour, both.fogs[0].farColour) && Same(list.fogs[0].lowNearColour, both.fogs[0].lowNearColour) &&
             Same(list.fogs[0].lowFarColour, both.fogs[0].lowFarColour) && Same(list.fogs[0].sunColour, both.fogs[0].sunColour),
@@ -444,14 +443,14 @@ void CheckNoDensity() {
     const GroundVector3 sunnyNear = Rgb(0x20, 0x40, 0x60), sunnyFar = Rgb(0x60, 0x80, 0xA0);
     const GroundVector3 blended = Mix(Mix(sunnyNear, 0.3f, near, 0.5f), 1.0f, other, 0.2f);
     state.fog.color = Vector(blended);
-    list = MakeGroundFogs(state);
+    list = FogsOf(state);
     Expect(list.count == 2 && list.fogs[0].older && Near(list.fogs[0].weight, 0.7f) && Near(list.fogs[1].weight, 0.3f), "one older fog for the cover without a density and for the lack");
     Expect(Near(list.fogs[0].nearColour, blended) && Near(list.fogs[0].farColour, Mix(Mix(sunnyFar, 0.3f, far, 0.5f), 1.0f, other, 0.2f)), "the lack alone gives the colour of the other lights");
 
     // Alone beside a lack.
     state.covers[0].share = 0.0f;
     state.fog.color = Vector(Mix(near, 0.5f, other, 0.5f));
-    list = MakeGroundFogs(state);
+    list = FogsOf(state);
     Expect(list.count == 1 && list.fogs[0].older && list.fogs[0].weight == 1.0f && Near(list.fogs[0].nearColour, Mix(near, 0.5f, other, 0.5f)), "without any density the older fog is alone beside a lack too");
 
     // A density of the high places alone is a fog over a band, and none without one.
@@ -459,15 +458,14 @@ void CheckNoDensity() {
     LightDataRow high = FullRow();
     high.fogDensity = 0.0f;
     AddCover(state, high, 1.0f);
-    list = MakeGroundFogs(state);
+    list = FogsOf(state);
     Expect(list.count == 1 && !list.fogs[0].older && list.fogs[0].density == 0.0f && Near(list.fogs[0].heightDensity, 0.0015f), "a density of the high places alone is a fog of its own");
-    state.covers[0].data.fogHeightScaler = 0.0f;
-    Tell(state.covers[0]);
-    Expect(MakeGroundFogs(state).fogs[0].older, "a density of the high places without a band draws nothing");
+    state.before[0].fogHeightScaler = 0.0f;
+    Expect(FogsOf(state).fogs[0].older, "a density of the high places without a band draws nothing");
 }
 
 void CheckMoreThanFour() {
-    LightState state = NewerMap();
+    Place state = NewerMap();
     // Shares of 0.05 to 0.3, not in order; the row of each is told by its density.
     const float shares[6] = { 0.1f, 0.3f, 0.05f, 0.2f, 0.15f, 0.2f };
     GroundVector3 near;
@@ -480,7 +478,7 @@ void CheckMoreThanFour() {
         near.x += static_cast<float>(20 + 30 * i) / 255.0f * shares[i];
     }
 
-    GroundFogList list = MakeGroundFogs(state);
+    GroundFogList list = FogsOf(state);
     const auto is = [&](uint32_t fog, uint32_t cover) { return list.fogs[fog].weight == shares[cover] && Near(list.fogs[fog].density, static_cast<float>(cover + 1) / 1000.0f, 1.0e-7f); };
     Expect(list.count == 4 && is(0, 1) && is(1, 3) && is(2, 5) && is(3, 4), "six covers: the four with the largest shares, equal ones in the order they came");
     Expect(Near(list.fogs[0].nearColour, near), "the colours of the place count the covers that have no fog too");
@@ -493,57 +491,415 @@ void CheckMoreThanFour() {
         state.covers[i].share = near1[i];
     }
 
-    list = MakeGroundFogs(state);
+    list = FogsOf(state);
     Expect(list.count == 4 && !list.fogs[0].older && !list.fogs[1].older && !list.fogs[2].older && !list.fogs[3].older, "a small lack beside four covers is left out");
 
     for (uint32_t i = 0; i < 4; i++) {
         state.covers[i].share = wide[i];
     }
 
-    list = MakeGroundFogs(state);
+    list = FogsOf(state);
     Expect(list.count == 4 && list.fogs[0].older && Near(list.fogs[0].weight, 0.4f) && list.fogs[3].weight == 0.1f, "a large lack takes the place of the least cover");
 
     // More covers than the state has room for: the count is not trusted.
     state.coverCount = 1000;
-    Expect(IsSound(MakeGroundFogs(state)), "a count past the covers");
+    Expect(IsSound(FogsOf(state)), "a count past the covers");
 }
 
 void CheckOlderAlone() {
-    LightState state = NewerMap();
-    Expect(IsOlderAlone(MakeGroundFogs(state)), "no cover: the older fog alone");
+    Place state = NewerMap();
+    Expect(IsOlderAlone(FogsOf(state)), "no cover: the older fog alone");
     AddCover(state, FullRow(), 1.0f);
-    Expect(!IsOlderAlone(MakeGroundFogs(state)), "a cover is used");
+    Expect(!IsOlderAlone(FogsOf(state)), "a cover is used");
     state.newerMap = false;
-    Expect(IsOlderAlone(MakeGroundFogs(state)), "a map of the 3.3.5 tables: the older fog alone");
+    Expect(IsOlderAlone(FogsOf(state)), "a map of the 3.3.5 tables: the older fog alone");
     state.newerMap = true;
     state.liquidLight = true;
-    Expect(IsOlderAlone(MakeGroundFogs(state)), "the light of a liquid: the older fog alone");
+    Expect(IsOlderAlone(FogsOf(state)), "the light of a liquid: the older fog alone");
     state.liquidLight = false;
     state.overrideLight = true;
-    Expect(IsOlderAlone(MakeGroundFogs(state)), "a set that takes the place of the light: the older fog alone");
+    Expect(IsOlderAlone(FogsOf(state)), "a set that takes the place of the light: the older fog alone");
     state.overrideLight = false;
     state.covers[0].share = 0.0f;
-    Expect(IsOlderAlone(MakeGroundFogs(state)), "shares of 0: the older fog alone");
+    Expect(IsOlderAlone(FogsOf(state)), "shares of 0: the older fog alone");
     state.covers[0].share = NOT_A_NUMBER;
-    Expect(IsOlderAlone(MakeGroundFogs(state)), "a share that is no number is 0");
+    Expect(IsOlderAlone(FogsOf(state)), "a share that is no number is 0");
     state.covers[0].share = 1.0f;
     state.covers[0].hasData = false;
-    Expect(IsOlderAlone(MakeGroundFogs(state)), "a cover without rows: the older fog alone");
+    Expect(IsOlderAlone(FogsOf(state)), "a cover without rows: the older fog alone");
 
     // A fog that starts behind the eye, then ends that are none. Without an end above 0 the older fog draws nothing.
     state = NewerMap();
     state.fog.startFraction = -0.5f;
-    Expect(MakeGroundFogs(state).fogs[0].start == -500.0f, "a start behind the eye");
+    Expect(FogsOf(state).fogs[0].start == -500.0f, "a start behind the eye");
 
-    for (const float end : { 0.0f, INFINITE, -INFINITE, NOT_A_NUMBER }) {
+    for (const float end : { 0.0f, -INFINITE, NOT_A_NUMBER }) {
         state.fog.end = end;
-        const GroundFogList list = MakeGroundFogs(state);
+        const GroundFogList list = FogsOf(state);
         Expect(list.count == 1 && list.fogs[0].older && list.fogs[0].end == 0.0f && IsSound(list) && BlockIsFinite(list), "an end of 0 or without a number draws nothing");
     }
 
     // The state before the first frame.
-    const GroundFogList first = MakeGroundFogs(LightState());
+    const GroundFogList first = FogsOf(LightState());
     Expect(first.count == 1 && first.fogs[0].older && first.fogs[0].end == 0.0f && IsSound(first) && BlockIsFinite(first), "the state before the first frame");
+}
+
+void CheckTimes() {
+    // At the row before and at the row after the fog is that row, whatever the other one leaves out.
+    const LightDataRow full = FullRow(), sunny = SunnyRow();
+    Place state = NewerMap();
+    AddCover(state, full, sunny, 0.0f, 1.0f);
+    GroundFog fog = FogsOf(state).fogs[0];
+    Expect(fog.weight == 1.0f && fog.density == 3.0f / 1000.0f && fog.heightDensity == 1.5f / 1000.0f && fog.height == 50.0f && fog.heightRange == 1.0f / 300.0f && fog.colourDistance == 2000.0f && fog.sunStrength == 0.0f &&
+            fog.heightCurve == std::array<float, 4>{ 0.00255f, 0.50607f, 0.36676f, 0.11429f } && Same(fog.nearColour, Rgb(0x5F, 0x4C, 0x5A)) && Same(fog.lowFarColour, Rgb(0x85, 0x68, 0x5C)),
+        "at the row before the fog is that row");
+    state.covers[0].t = 1.0f;
+    fog = FogsOf(state).fogs[0];
+    Expect(Near(fog.density, 0.006f, 1.0e-8f) && fog.heightDensity == fog.density && fog.heightRange == 0.0f && fog.colourDistance == 500.0f && fog.sunStrength == 0.5f && fog.sunCone == 0.866f && Near(fog.farColour, Rgb(0x60, 0x80, 0xA0)) &&
+            Near(fog.lowFarColour, Rgb(0x60, 0x80, 0xA0)),
+        "at the row after the fog is that row: without a band it is the same at all heights");
+
+    // Halfway: what a row leaves out does not pull the value of the other one.
+    state.covers[0].t = 0.5f;
+    fog = FogsOf(state).fogs[0];
+    Expect(Near(fog.density, 0.0045f) && Near(fog.heightDensity, 0.00375f) && fog.height == 50.0f && fog.colourDistance == 1250.0f && fog.sunStrength == 0.25f && fog.sunCone == 0.866f && Near(fog.sunColour, Rgb(0xFF, 0xC0, 0x80)),
+        "halfway between two rows");
+
+    // A time that is none, and rows that are missing.
+    state.covers[0].t = NOT_A_NUMBER;
+    Expect(FogsOf(state).fogs[0].density == 3.0f / 1000.0f, "a time that is no number is that of the row before");
+    state.covers[0].t = 7.0f;
+    Expect(Near(FogsOf(state).fogs[0].density, 0.006f), "a time past the row after is that row");
+    state.covers[0].before = nullptr;
+    state.covers[0].t = 0.0f;
+    Expect(Near(FogsOf(state).fogs[0].density, 0.006f), "a row alone stands for both");
+    state.covers[0].after = nullptr;
+    Expect(IsOlderAlone(FogsOf(state)), "a cover without its rows is left out");
+
+    // The mixed columns are not read.
+    state = NewerMap();
+    AddCover(state, full, 1.0f);
+    state.covers[0].data.fogDensity = 50.0f;
+    state.covers[0].given = ~0ull;
+    Expect(FogsOf(state).fogs[0].density == 3.0f / 1000.0f, "the fog is made from the two rows");
+
+    // One of the rows has no density: its part of the time goes to the older fog.
+    LightDataRow thin = full;
+    thin.fogDensity = 0.0f;
+    thin.fogHeightDensity = 0.0f;
+    state = NewerMap();
+    AddCover(state, sunny, thin, 0.25f, 1.0f);
+    GroundFogList list = FogsOf(state);
+    Expect(list.count == 2 && !list.fogs[0].older && list.fogs[0].weight == 0.75f && Near(list.fogs[0].density, 0.006f) && list.fogs[1].older && list.fogs[1].weight == 0.25f, "the fog of a row fades to the older one");
+    Expect(Near(list.fogs[0].nearColour, Mix(Rgb(0x20, 0x40, 0x60), 0.75f, Rgb(0x5F, 0x4C, 0x5A), 0.25f)), "the colours are those of both rows");
+    state.covers[0].t = 0.75f;
+    list = FogsOf(state);
+    Expect(list.count == 2 && list.fogs[0].older && list.fogs[0].weight == 0.75f && Near(list.fogs[1].density, 0.006f), "the older fog comes first when it has most of the time");
+
+    // A sun whose cover has no fog of its own is not in the colour of the others.
+    LightDataRow thinSun = SunnyRow();
+    thinSun.fogDensity = 0.0f;
+    thinSun.sunFog = 0x0000FF;
+    state = NewerMap();
+    AddCover(state, sunny, 0.5f);
+    AddCover(state, thinSun, 0.5f);
+    Expect(Near(FogsOf(state).fogs[0].sunColour, Rgb(0xFF, 0xC0, 0x80)), "a sun that never shows does not colour the others");
+}
+
+void CheckFarClip() {
+    const auto older = [](float end, float farClip) {
+        Place state = NewerMap();
+        state.fog.end = end;
+        return FogsOf(state, farClip).fogs[0];
+    };
+    GroundFog fog = older(1000.0f, 500.0f);
+    Expect(fog.end == 500.0f && Near(fog.start, 100.0f, 1.0e-3f), "a far clip nearer than the end: the fog ends there, and starts at its part of it");
+    fog = older(1000.0f, 1500.0f);
+    Expect(fog.end == 1000.0f && Near(fog.start, 200.0f, 1.0e-3f), "a far clip past the end changes nothing");
+
+    for (const float none : { 0.0f, -100.0f, INFINITE, NOT_A_NUMBER }) {
+        Expect(older(1000.0f, none).end == 1000.0f, "a far clip that is none changes nothing");
+    }
+
+    Expect(older(INFINITE, 500.0f).end == 500.0f && older(INFINITE, INFINITE).end == 0.0f, "an end without a limit is at the far clip; without a far clip it draws nothing");
+
+    // A map without a light: an end past any far clip, a start halfway, a power of 4.
+    LightState state;
+    state.fog.end = 1.0e10f;
+    state.fog.startFraction = 0.5f;
+    state.fog.rate = 4.0f;
+    const GroundFogList list = FogsOf(state, 700.0f);
+    Expect(list.count == 1 && list.fogs[0].older && list.fogs[0].end == 700.0f && list.fogs[0].start == 350.0f && list.fogs[0].olderPower == 4.0f, "a map without a light has its fog over the farther half of the view");
+
+    // A fog of the rows does not depend on it.
+    Place covered = NewerMap();
+    AddCover(covered, FullRow(), 1.0f);
+    Expect(FogsOf(covered, 100.0f).fogs[0].end == GroundFog().end, "the far clip is for the older fog alone");
+}
+
+/// The places a picture is looked at: how far, how high in the world, and whether toward the sun.
+struct Sample {
+    float distance;
+    float height;
+    float towardSun;
+};
+
+constexpr float SAMPLE_DISTANCES[] = { 3.0f, 20.0f, 100.0f, 400.0f, 1500.0f };
+constexpr float SAMPLE_HEIGHTS[] = { -300.0f, 30.0f, 120.0f, 600.0f, 3000.0f };
+constexpr size_t SAMPLES = std::size(SAMPLE_DISTANCES) * std::size(SAMPLE_HEIGHTS) * 2;
+
+using Picture = std::array<GroundVector3, SAMPLES>;
+
+float Between(float from, float to, float t) {
+    return from + (to - from) * t;
+}
+
+GroundVector3 Between(const GroundVector3& from, const GroundVector3& to, float t) {
+    return { Between(from.x, to.x, t), Between(from.y, to.y, t), Between(from.z, to.z, t) };
+}
+
+/// What becomes of a grey surface behind the fogs, as Ground.h says it of its fields: the shape of the way from one
+/// colour to another is not that of the programs, which changes nothing for a jump.
+GroundVector3 Seen(const GroundFogList& list, const Sample& at) {
+    const GroundFog& first = list.fogs[0];
+    GroundVector3 seen;
+    float sum = 0.0f;
+
+    for (const GroundFog& fog : list.View()) {
+        sum += fog.weight;
+    }
+
+    for (const GroundFog& fog : list.View()) {
+        const float h = Part((at.height - fog.height) * fog.heightRange), c = 1.0f - h;
+        const float over = fog.older ? 0.0f : 1.0f - Part(((fog.heightCurve[0] * c + fog.heightCurve[1]) * c + fog.heightCurve[2]) * c + fog.heightCurve[3]);
+        float left = 1.0f;
+
+        if (!fog.older) {
+            left = Between(std::exp(-fog.density * at.distance), std::exp(-fog.heightDensity * at.distance), over);
+        } else if (fog.end > fog.start && fog.end > 0.0f && fog.olderPower > 0.0f) {
+            left = std::pow(Part((fog.end - at.distance) / (fog.end - fog.start)), fog.olderPower);
+        }
+
+        const float way = Part((at.distance - fog.colourStart) / fog.colourDistance);
+        const float cone = Part((at.towardSun - fog.sunCone) / (1.0f - fog.sunCone));
+        GroundVector3 tone = Between(Between(first.nearColour, first.farColour, way), Between(first.lowNearColour, first.lowFarColour, way), over);
+        tone = Between(tone, first.sunColour, fog.sunStrength * cone);
+        seen = Mix(seen, 1.0f, Between(tone, { 0.5f, 0.5f, 0.5f }, left), fog.weight / sum);
+    }
+
+    return seen;
+}
+
+Picture PictureOf(const GroundFogList& list) {
+    Picture picture;
+    size_t at = 0;
+
+    for (const float distance : SAMPLE_DISTANCES) {
+        for (const float height : SAMPLE_HEIGHTS) {
+            for (const float towardSun : { 0.0f, 1.0f }) {
+                picture[at++] = Seen(list, { distance, height, towardSun });
+            }
+        }
+    }
+
+    return picture;
+}
+
+/// The largest difference of a colour between two pictures, from 0 to 1.
+float Difference(const Picture& a, const Picture& b) {
+    float most = 0.0f;
+
+    for (size_t i = 0; i < SAMPLES; i++) {
+        most = std::max({ most, std::fabs(a[i].x - b[i].x), std::fabs(a[i].y - b[i].y), std::fabs(a[i].z - b[i].z) });
+    }
+
+    return most;
+}
+
+/// What is beside the cover whose rows change.
+enum class Beside { Nothing, Cover, SunnyCover, Lack };
+
+Picture At(const LightDataRow& before, const LightDataRow& after, float t, Beside beside) {
+    const float share = beside == Beside::Nothing ? 1.0f : 0.6f;
+    const LightDataRow other = beside == Beside::SunnyCover ? SunnyRow() : FullRow();
+    const auto near = [](const LightDataRow& row) { return Rgb((row.skyFog >> 16) & 0xFF, (row.skyFog >> 8) & 0xFF, row.skyFog & 0xFF); };
+    Place state = NewerMap();
+    AddCover(state, before, after, t, share);
+
+    if (beside == Beside::Cover || beside == Beside::SunnyCover) {
+        AddCover(state, other, 1.0f - share);
+    }
+
+    // The colour the state has: that of all lights together.
+    state.fog.color = Vector(Mix(Between(near(before), near(after), t), share, near(other), 1.0f - share));
+    return PictureOf(FogsOf(state));
+}
+
+/// The steps between two rows, and how often a step that changes much is halved: what is left of it is a jump.
+constexpr uint32_t STEPS = 32;
+constexpr uint32_t HALVINGS = 16;
+constexpr float MUCH = 0.5f / 255.0f;
+
+/// The largest jump of a picture while the time goes from the first row to the last one, passing the others.
+float LargestJump(std::span<const LightDataRow> rows, Beside beside) {
+    float jump = 0.0f;
+    Picture last = At(rows[0], rows[0], 0.0f, beside);
+
+    for (size_t pair = 0; pair + 1 < rows.size(); pair++) {
+        const LightDataRow &before = rows[pair], &after = rows[pair + 1];
+        Picture from = At(before, after, 0.0f, beside);
+        // Between two pairs: the end of one and the start of the next are the same row.
+        jump = std::max(jump, Difference(last, from));
+
+        for (uint32_t step = 0; step < STEPS; step++) {
+            float low = static_cast<float>(step) / STEPS, high = static_cast<float>(step + 1) / STEPS;
+            const Picture to = At(before, after, high, beside);
+            Picture atLow = from, atHigh = to;
+            float left = Difference(atLow, atHigh);
+
+            for (uint32_t halving = 0; halving < HALVINGS && left > MUCH; halving++) {
+                const float middle = (low + high) / 2.0f;
+                const Picture atMiddle = At(before, after, middle, beside);
+                const float first = Difference(atLow, atMiddle), second = Difference(atMiddle, atHigh);
+                (first > second ? high : low) = middle;
+                (first > second ? atHigh : atLow) = atMiddle;
+                left = std::max(first, second);
+            }
+
+            if (left > MUCH) {
+                jump = std::max(jump, left);
+            }
+
+            from = to;
+        }
+
+        last = from;
+    }
+
+    return std::max(jump, Difference(last, At(rows.back(), rows.back(), 0.0f, beside)));
+}
+
+/// One step of a colour of 8 bits: under it nothing is seen.
+constexpr float NO_JUMP = 1.0f / 255.0f;
+
+/// A row with every column, and other numbers than FullRow.
+LightDataRow OtherFullRow() {
+    LightDataRow row = FullRow();
+    row.skyFog = 0x90B0D0;
+    row.endFog = 0x304050;
+    row.fogHeightColor = 0xD0D0E0;
+    row.endFogHeightColor = 0x102040;
+    row.endFogDistance = 400.0f;
+    row.fogDensity = 9.0f;
+    row.fogHeight = -20.0f;
+    row.fogHeightScaler = 1.0f / 80.0f;
+    row.fogHeightDensity = 0.5f;
+    row.sunFog = 0xFFF0A0;
+    row.sunFogAngle = 0.5f;
+    row.sunFogStrength = 1.0f;
+    row.fogHeightCoefficients[0] = 0.0f;
+    row.fogHeightCoefficients[1] = 1.0f;
+    row.fogHeightCoefficients[2] = 0.0f;
+    row.fogHeightCoefficients[3] = 0.0f;
+    return row;
+}
+
+void LeaveOutCurve(LightDataRow& row) {
+    std::fill(std::begin(row.fogHeightCoefficients), std::end(row.fogHeightCoefficients), 0.0f);
+}
+
+/// A row that leaves columns out, between two rows that have them, one after the other.
+void CheckSweeps() {
+    const struct {
+        const char* what;
+        void (*leaveOut)(LightDataRow&);
+    } CASES[] = {
+        { "nothing left out", [](LightDataRow&) {} },
+        { "the curve left out", LeaveOutCurve },
+        { "the band left out", [](LightDataRow& row) { row.fogHeightScaler = 0.0f; } },
+        { "the band and its density left out", [](LightDataRow& row) { row.fogHeightScaler = row.fogHeightDensity = 0.0f; } },
+        { "the density of the high places left out", [](LightDataRow& row) { row.fogHeightDensity = 0.0f; } },
+        { "the density of the low places left out", [](LightDataRow& row) { row.fogDensity = 0.0f; } },
+        { "all densities left out", [](LightDataRow& row) { row.fogDensity = row.fogHeightDensity = 0.0f; } },
+        { "the far colour left out", [](LightDataRow& row) { row.endFog = 0; } },
+        { "both far colours left out", [](LightDataRow& row) { row.endFog = row.endFogHeightColor = 0; } },
+        { "the distance of the far colour left out", [](LightDataRow& row) { row.endFogDistance = 0.0f; } },
+        { "the far colours and their distance left out",
+            [](LightDataRow& row) {
+                row.endFog = row.endFogHeightColor = 0;
+                row.endFogDistance = 0.0f;
+            } },
+        { "the low colours left out", [](LightDataRow& row) { row.fogHeightColor = row.endFogHeightColor = 0; } },
+        { "the colour of the sun left out", [](LightDataRow& row) { row.sunFog = 0; } },
+        { "a cone without a width", [](LightDataRow& row) { row.sunFogAngle = 1.0f; } },
+        { "the strength of the sun left out", [](LightDataRow& row) { row.sunFogStrength = 0.0f; } },
+        { "all but the near colour left out",
+            [](LightDataRow& row) {
+                const uint32_t near = row.skyFog;
+                row = LightDataRow();
+                row.skyFog = near;
+            } },
+    };
+
+    LightDataRow full = FullRow();
+    full.sunFog = 0x80A0FF;
+    full.sunFogAngle = 0.8f;
+    full.sunFogStrength = 0.6f;
+
+    for (const auto& one : CASES) {
+        LightDataRow less = full, otherLess = OtherFullRow();
+        one.leaveOut(less);
+        one.leaveOut(otherLess);
+        const LightDataRow rows[] = { full, less, OtherFullRow(), otherLess, less, full };
+
+        for (const Beside beside : { Beside::Nothing, Beside::Cover, Beside::SunnyCover, Beside::Lack }) {
+            const float jump = LargestJump(rows, beside);
+            Expect(jump <= NO_JUMP, one.what);
+        }
+    }
+
+    // A far colour without a distance comes with the time all the same: it is never there at once.
+    LightDataRow near = full, far = full;
+    near.endFog = near.endFogHeightColor = 0;
+    near.endFogDistance = far.endFogDistance = 0.0f;
+    Expect(Difference(At(near, far, 0.0f, Beside::Nothing), At(near, far, 1.0f / 64.0f, Beside::Nothing)) <= 1.0f / 64.0f, "a far colour without a distance comes gradually");
+}
+
+void CheckRandomSweeps() {
+    std::mt19937 random(863);
+    const auto below = [&](uint32_t count) { return static_cast<uint32_t>(random() % count); };
+    const auto number = [&](float least, float most) { return below(3) ? least + (most - least) * static_cast<float>(random() % 10001) / 10000.0f : 0.0f; };
+    const auto colour = [&] { return below(3) ? static_cast<uint32_t>(random()) & 0xFFFFFF : 0; };
+    float jump = 0.0f;
+
+    for (uint32_t round = 0; round < 400; round++) {
+        LightDataRow rows[5];
+
+        for (LightDataRow& row : rows) {
+            row.skyFog = colour();
+            row.endFog = colour();
+            row.fogHeightColor = colour();
+            row.endFogHeightColor = colour();
+            row.sunFog = colour();
+            row.endFogDistance = number(100.0f, 5000.0f);
+            row.fogDensity = number(0.5f, 40.0f);
+            row.fogHeight = number(-300.0f, 1000.0f);
+            row.fogHeightScaler = number(0.0005f, 0.02f);
+            row.fogHeightDensity = number(0.5f, 40.0f);
+            row.sunFogAngle = below(4) ? number(-0.5f, 0.98f) : 1.0f;
+            row.sunFogStrength = number(0.1f, 1.0f);
+
+            if (below(3)) {
+                const float square = number(0.0f, 1.0f);
+                row.fogHeightCoefficients[1] = square;
+                row.fogHeightCoefficients[2] = 1.0f - square;
+            }
+        }
+
+        jump = std::max(jump, LargestJump(rows, static_cast<Beside>(round % 4)));
+    }
+
+    Expect(jump <= NO_JUMP, "random rows, one after the other: no jump");
 }
 
 /// States made at random, half of their numbers from the ends of what a float holds.
@@ -557,6 +913,7 @@ void CheckAnyState() {
 
     for (uint32_t round = 0; round < 200000; round++) {
         LightState state;
+        LightDataRow rows[8];
         state.newerMap = below(16) != 0;
         state.liquidLight = below(16) == 0;
         state.overrideLight = below(16) == 0;
@@ -569,8 +926,12 @@ void CheckAnyState() {
         for (LightCover& cover : state.covers) {
             cover.hasData = below(8) != 0;
             cover.share = below(4) ? part() / 4.0f : number(1.0f);
-            LightDataRow& row = cover.data;
+            cover.before = below(16) ? &rows[below(std::size(rows))] : nullptr;
+            cover.after = below(16) ? &rows[below(std::size(rows))] : nullptr;
+            cover.t = below(4) ? part() : number(2.0f);
+        }
 
+        for (LightDataRow& row : rows) {
             for (uint32_t* colour : { &row.skyFog, &row.endFog, &row.sunFog, &row.fogHeightColor, &row.endFogHeightColor }) {
                 *colour = below(4) ? random() : 0;
             }
@@ -580,16 +941,9 @@ void CheckAnyState() {
                      &row.mainFogCoefficients[0], &row.heightDensityFogCoefficients[0] }) {
                 *value = number(100.0f);
             }
-
-            Tell(cover);
-
-            // Bits that do not go with the numbers, now and then.
-            if (below(8) == 0) {
-                cover.given = static_cast<uint64_t>(random()) << 32 | random();
-            }
         }
 
-        const GroundFogList list = MakeGroundFogs(state);
+        const GroundFogList list = FogsOf(state, number(3000.0f));
         unsound += !IsSound(list) || !BlockIsFinite(list);
         covered += !list.fogs[0].older;
         mixed += list.count == 4;
@@ -610,6 +964,10 @@ int main() {
     CheckNoDensity();
     CheckMoreThanFour();
     CheckOlderAlone();
+    CheckTimes();
+    CheckFarClip();
+    CheckSweeps();
+    CheckRandomSweeps();
     CheckAnyState();
     printf("%u checks, %u failed\n", s_checks, s_failed);
     return s_failed ? 1 : 0;

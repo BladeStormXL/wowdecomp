@@ -23,24 +23,34 @@ struct GroundFogList {
 };
 
 /**
- * The fogs the light of a place gives to the ground: one for each light of the newer tables that covers it, with the
- * columns of its rows and its share as weight, and one older fog, made from the blended fog of the state, for the
- * share the covers do not have and for the covers whose rows give no density. Those would draw nothing by their own
- * columns, while the state has a line for them. Past four fogs those with the largest shares are kept.
+ * The fogs the light of a place gives to the ground: one for each light of the newer tables that covers it, from its two
+ * rows around the time of day and with its share as weight, and one older fog, made from the blended fog of the state.
+ * The older fog has the share the covers lack, and the part of the time in which the rows of a cover give no density:
+ * those would draw nothing by their own columns, while the state has a line for them.
  *
  * The older fog is alone where the covers do not tell the light: on a map of the 3.3.5 tables, in a liquid that has a
  * light of its own, under a set that takes the place of the light, and where no cover has rows and a share. It is alone
  * too where no cover has a density, then with the colours of the covers.
  *
- * The programs take the five colours of a mix from the first fog. Its colours are therefore those of the whole place,
- * each blended over all covers by their shares; with one cover and nothing beside it they are those of its rows. The
- * other fogs keep their own colours. A cover without a density counts in the colours like the others: they do not jump
- * when a density goes to 0, though the fog then changes at once from its curve to the line. All other values, the
- * strength and the cone of the sun too, are each fog's own.
+ * Past four fogs those with the largest shares are kept: when the fourth and the fifth share cross, one fog replaces the
+ * other at once.
  *
- * A storm is in the colours of the state and not in the covers: where the covers have the whole place, these are the fogs
- * of clear weather.
+ * The programs take the five colours of a mix from the first fog, so its colours are those of the whole place: the near,
+ * the far and the two low colours of all covers by their shares, the colour of the sun by share times strength. With one
+ * cover and nothing beside it they are those of its rows. The other fogs keep their own colours, and all other values,
+ * the strength and the cone of the sun too, are each fog's own.
  *
- * It keeps nothing and allocates nothing, and the result has no number that is not finite, whatever the state holds.
+ * The lights of the state that are not covers enter by what the shares lack: the state has the colour of all lights
+ * together, and what the covers do not explain of it goes into the four colours by that part. A storm is not in the covers
+ * either and enters the same way, so where the covers have the whole place it does not show.
+ *
+ * A row that has a far colour and a distance of 0 for it shows that colour almost from the eye on.
+ *
+ * It keeps nothing and allocates nothing, and the result has no number that is not finite, whatever the state holds. A
+ * time between the rows that is not from 0 to 1 is taken as the nearer end, one that is no number as 0; a cover with one
+ * row has it at all times, and one without rows is left out.
+ *
+ * @param farClip    in yards. The older fog ends there when its own end is farther, and its start is a part of that end.
+ *                   One that is not above 0 and finite leaves the end as it is.
  */
-GroundFogList MakeGroundFogs(const DayNight::LightState& state);
+GroundFogList MakeGroundFogs(const DayNight::LightState& state, float farClip);
