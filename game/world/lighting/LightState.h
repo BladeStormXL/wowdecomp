@@ -133,6 +133,12 @@ struct LightCover {
     /// False when the set is a row of the 3.3.5 file: its light is in the bands of the 3.3.5 tables, not here. `data` is
     /// then all 0, `given` is 0, and there are no rows. A set of the newer file without a LightData row is never a cover.
     bool hasData = false;
+    /// The two LightData rows around the time of day, and how far the time is from the first to the second, from 0 to 1:
+    /// for a reader that mixes them its own way, or that fills what a row leaves out before it mixes. They are the same
+    /// row when the set has one only. Null without data.
+    const LightDataRow* before = nullptr;
+    const LightDataRow* after = nullptr;
+    float t = 0.0f;
     /// The columns the rows give: a bit of LightColumn is set when the column is not 0 in the row before the time of
     /// day or in the row after it. For a column of LightColumn::ZERO_IS_NOT_GIVEN a bit that is not set says the
     /// rows leave the column out; for another column it only says the value is 0.
@@ -160,6 +166,9 @@ struct LightCover {
  * Written once a frame at the end of DayNight::UpdateLighting, on the thread that updates the world, once the colours
  * and the direction of the frame are both worked out; read on that thread, after it. The rows it points to are rows
  * of the tables: they stay where they are for the session.
+ *
+ * Before the first frame every number is 0, the direction too, and there are no rows. After the world is left it is
+ * the light of its last frame.
  */
 struct LightState {
     C3Vector direct;
@@ -175,19 +184,21 @@ struct LightState {
     C3Vector riverDeep;
     C3Vector oceanShallow;
     C3Vector oceanDeep;
-    /// River shallow and deep, ocean shallow and deep.
+    /// River shallow and deep, ocean shallow and deep, from 0 for clear to 1.
     float waterAlpha[4] = {};
     FogCurve fog;
     /// How dark a shadow is, from 0 to 1, as the 3.3.5 bands give it. A set of the newer table whose rows have 0 in
     /// the column gets the opacity most sets of the 3.3.5 bands have: 0 there never says "no shadow", and what the
     /// column means in the newer file is not known. The raw value is in the covers.
     float shadowOpacity = 0.0f;
+    /// How strong the glow of the whole picture is, as LightParams gives it: 0 for none, 0.5 on a map without a light.
     float glow = 0.0f;
 
     /// The rows with the most weight in the blend: the Light row, its set, and the skybox. A LightParams or a
     /// LightSkybox id can be a row of the 3.3.5 file and another row of the newer one: the pointer is the row that
     /// was used, and the table tells its file (KindOf). Null for none. `light` is null under a liquid that has a
-    /// light of its own, and `params` is then the set of the liquid.
+    /// light of its own, and `params` is then the set of the liquid. With a set that takes the place of the light
+    /// (`overrideLight`), `params` is that set, `skyboxRow` its skybox when it has one, and `light` that of the place.
     const LightRow* light = nullptr;
     const LightParamsRow* params = nullptr;
     const LightSkyboxRow* skyboxRow = nullptr;
@@ -205,12 +216,19 @@ struct LightState {
     /// Whether the camera is in a liquid that has a light of its own: the colours above are then that light alone,
     /// while the base and the covers below still tell the lights of the place.
     bool liquidLight = false;
+    /// Whether a set takes the place of the light, for a ghost or an effect on the screen. The colours and the fog are
+    /// then those of that set, for clear weather. The glow and the water alphas stay those of the place, and so do
+    /// `light`, the base and the covers below: they tell the light the set hides.
+    bool overrideLight = false;
 
     /// The light everything else is blended over: the light of the whole map, else, on a map that has none, light 1
     /// of the 3.3.5 table. It may be a row of either file, on a map of either kind. `baseParams` is its set for clear
     /// weather, null when it has none with colours. `baseWeight` is what is left of it in the colours above once the
     /// lights of the place are blended over it: 1 where nothing covers the place, 0 inside a sphere, and 0 under a
     /// liquid that has a light of its own.
+    ///
+    /// `baseLight` is null when no map is loaded. When `baseParams` is null the lights are blended over what a map
+    /// without a light has: white, an ambient of 0x404040, a fog that starts halfway to the far clip.
     const LightRow* baseLight = nullptr;
     const LightParamsRow* baseParams = nullptr;
     float baseWeight = 0.0f;
@@ -228,8 +246,8 @@ struct LightState {
     ///
     /// Not in the covers, though in the colours: the set of a storm (a cover is the set of clear weather, above or
     /// under water), the zone lights a map gives with its ground, the lights a script puts over another for a time,
-    /// and the light of a liquid that has its own. A light whose set of clear weather is not in the tables is in
-    /// neither.
+    /// the light of a liquid that has its own, and the set that takes the place of the light (`overrideLight`). A light
+    /// whose set of clear weather is not in the tables is in neither.
     LightCover covers[COVERS];
     uint32_t coverCount = 0;
 };

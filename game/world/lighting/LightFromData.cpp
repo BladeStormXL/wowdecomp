@@ -527,6 +527,9 @@ uint32_t DayNight::LightCoversAt(const C3Vector& place, int32_t time, bool under
             const Around rows = RowsAround(stamps, now);
             const Mixed mixed = MixRows(rows, now);
             cover.hasData = true;
+            cover.before = rows.before;
+            cover.after = rows.after;
+            cover.t = rows.t;
             cover.data = mixed.row;
             cover.given = mixed.given;
         }

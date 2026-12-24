@@ -105,6 +105,9 @@ static float s_baseLeft = 1.0f;
 /** The liquid the colours of the frame were worked out for, and whether they are the light of that liquid. */
 static bool s_frameUnderWater;
 static bool s_frameLiquidLight;
+/** The set that took the place of the light in the frame and its skybox, null for none. */
+static const LightParamsRow* s_frameOverride;
+static const LightSkyboxRow* s_frameOverrideSkybox;
 static CDataAllocator s_lightAllocator(sizeof(LightRow), 16);
 
 TSGrowableArray<LightRef> DayNight::g_areaLights;
@@ -2527,6 +2530,11 @@ static void PublishState(const DayNight::CurrentLight& bands) {
         }
     }
 
+    if (s_frameOverrideSkybox) {
+        state.skybox = s_frameOverrideSkybox->id;
+        state.skyboxRow = s_frameOverrideSkybox;
+    }
+
     // The light is asked of the table by its id: a light a script puts over another is a copy, freed when it ends.
     state.lightId = bands.lightId;
     state.light = bands.lightId ? g_lightTable.Find(bands.lightId) : nullptr;
@@ -2545,6 +2553,7 @@ void DayNight::PublishLightState() {
     state.sunDirection = length > 0.0f ? C3Vector(way.x / length, way.y / length, way.z / length) : C3Vector(0.0f, 0.0f, -1.0f);
     state.newerMap = DayNight::MapHasNewerLights(DayNight::s_mapId);
     state.liquidLight = s_frameLiquidLight;
+    state.overrideLight = s_frameOverride != nullptr;
     state.baseLight = DayNight::g_areaLights.m_count ? DayNight::g_areaLights.m_data[0].m_rec : nullptr;
     state.baseParams = state.baseLight ? DayNight::SetsOfLight(*state.baseLight, s_frameUnderWater).clear : nullptr;
     state.baseWeight = s_frameLiquidLight || !DayNight::g_areaLights.m_count ? 0.0f : s_baseLeft;
@@ -2589,6 +2598,8 @@ void DayNight::SetColors(int32_t liquidStatus, float liquidDepth) {
     s_frameUnderWater = liquidStatus != 0;
     s_frameLiquidLight = liquidStatus && liquidLight;
     s_baseLeft = 1.0f;
+    s_frameOverride = nullptr;
+    s_frameOverrideSkybox = nullptr;
 
     for (int32_t i = 0; i < 3; i++) {
         info.blendSkyboxWeight[i] = 0.0f;
@@ -2641,6 +2652,8 @@ void DayNight::SetColors(int32_t liquidStatus, float liquidDepth) {
                 info.bands.lightId = light.lightId;
 
                 const LightSkyboxRow* skybox = DayNight::SkyboxOfParams(*override);
+                s_frameOverride = override;
+                s_frameOverrideSkybox = skybox;
 
                 if (skybox) {
                     info.skybox = SkyOfRow(*skybox);
