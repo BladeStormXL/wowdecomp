@@ -60,6 +60,17 @@ static bool BecomesIconic(HWND window, bool iconic) {
     return IsWindow(window) && (IsIconic(window) != FALSE) == iconic;
 }
 
+/// What a check of a window that failed cannot tell: whether its thread still handles messages.
+static void PrintWindow(HWND window) {
+    const auto start = std::chrono::steady_clock::now();
+    DWORD_PTR result = 0;
+    SetLastError(0);
+    const bool answers = SendMessageTimeoutW(window, WM_NULL, 0, 0, SMTO_NORMAL, 1000, &result) != 0;
+    const DWORD error = GetLastError();
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    printf("    the window is %s, %s; its thread %s after %.3f s, error %lu\n", IsWindow(window) ? "there" : "gone", IsIconic(window) ? "minimised" : "not minimised", answers ? "answers" : "does not answer", seconds, error);
+}
+
 static std::wstring Text(HWND window) {
     wchar_t text[256] = L"";
     GetWindowTextW(window, text, 256);
@@ -405,13 +416,25 @@ void ProgressCases() {
         CHECK(IsWindow(window) && !s_api.is_cancelled(handle));
         PostMessageW(window, WM_NCLBUTTONDOWN, HTMINBUTTON, 0);
         PostMessageW(window, WM_NCLBUTTONUP, HTMINBUTTON, 0);
-        CHECK(BecomesIconic(window, true));
+        const bool minimised = BecomesIconic(window, true);
+        CHECK(minimised);
+
+        if (!minimised) {
+            PrintWindow(window);
+        }
+
         ShowWindowAsync(window, SW_SHOWNOACTIVATE);
         CHECK(BecomesIconic(window, false));
         PostMessageW(window, WM_NCLBUTTONDOWN, HTCLOSE, 0);
         PostMessageW(window, WM_NCLBUTTONUP, HTCLOSE, 0);
         Sleep(400);
-        CHECK(IsWindow(window) && s_api.is_cancelled(handle) == 1);
+        const bool cancelled = IsWindow(window) && s_api.is_cancelled(handle) == 1;
+        CHECK(cancelled);
+
+        if (!cancelled) {
+            PrintWindow(window);
+        }
+
         CHECK(s_api.close(handle) == 1);
     }
 
