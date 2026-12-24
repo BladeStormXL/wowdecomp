@@ -7,6 +7,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <unordered_set>
@@ -307,6 +308,42 @@ std::string KeysNameAfter(const std::string& base, const ModelSequence& sequence
     snprintf(suffix, sizeof(suffix), "%04d-%02d.anim", sequence.id, sequence.variation);
     return base + suffix;
 }
+
+/** What the reads of a model and of the files beside it gave: the blocks of the assets, what lies beside them, and the geometry. */
+struct ReadResult {
+    std::vector<ModelBlock> blocks;
+    std::vector<uint64_t> numbers;
+    std::vector<ModelVertex> vertices;
+    std::vector<uint16_t> indices;
+
+    /// The block of an asset, which goes once it was compared; null for a refused one.
+    template <class T>
+    void Add(const std::unique_ptr<T>& asset) {
+        numbers.push_back(asset != nullptr);
+
+        if (asset) {
+            blocks.push_back(std::move(asset->block));
+        }
+    }
+
+    bool Same(const ReadResult& other, std::string& why) const {
+        if (numbers != other.numbers || blocks.size() != other.blocks.size()) {
+            why = "a count, a flag or a refusal";
+            return false;
+        }
+
+        for (size_t i = 0; i < blocks.size(); i++) {
+            if (!ModelSameBlock(blocks[i], other.blocks[i], why)) {
+                why = "block " + std::to_string(i) + ": " + why;
+                return false;
+            }
+        }
+
+        why = "the geometry of the skin";
+        return indices == other.indices && vertices.size() == other.vertices.size()
+            && (vertices.empty() || !memcmp(vertices.data(), other.vertices.data(), vertices.size() * sizeof(ModelVertex)));
+    }
+};
 
 class Check {
     public:
@@ -1278,11 +1315,9 @@ void Check::Threads() {
         /// For the first model met with this skeleton of its own file: the file is read too, with files of its keys.
         std::shared_ptr<const Skeleton> skeletonFile;
         std::vector<Keys> skeletonKeys;
-        uint64_t alone = 0;
     };
-    const auto keysDigest = [](const std::unique_ptr<ModelSequenceKeys>& keys) { return keys ? ModelBlockDigest(keys->block) * 31 + keys->sequence : 1; };
-    // What a read gives, as one number: the bytes of its blocks and what lies beside them; 1 for a refusal.
-    const auto read = [this, &keysDigest](const Item& item) -> uint64_t {
+    const auto read = [this](const Item& item) {
+        ReadResult result;
         ModelReadNotes notes;
         ModelReadContext context;
         context.names = &m_names;
@@ -1292,41 +1327,43 @@ void Check::Threads() {
         const std::unique_ptr<ModelData> model = ReadModel(item.file.All(), context, report);
 
         if (!model) {
-            return 1;
+            result.Add(model);
+            return result;
         }
 
-        uint64_t digest = ModelBlockDigest(model->block) * 31 + (model->ownSkeleton ? ModelBlockDigest(model->ownSkeleton->block) : 0);
-        digest = digest * 31 + model->flags;
-        digest = digest * 31 + model->vertexCount;
-        digest = digest * 31 + model->skinCount;
+        result.numbers = { model->flags, model->vertexCount, model->skinCount };
 
         if (!item.skin.bytes.empty()) {
             ModelCheckSink sink;
             const std::unique_ptr<ModelSkin> skin = ReadModelSkin(item.skin.All(), item.file.All(), *model, &sink, report, &notes);
-            digest = digest * 31 + (skin ? ModelBlockDigest(skin->block) : 1);
-            digest = digest * 31 + ModelBytesDigest(std::as_bytes(std::span(sink.vertices)));
-            digest = digest * 31 + ModelBytesDigest(std::as_bytes(std::span(sink.indices)));
+            result.Add(skin);
+            result.vertices = std::move(sink.vertices);
+            result.indices = std::move(sink.indices);
         }
 
         for (const Keys& keys : item.keys) {
-            digest = digest * 31 + keysDigest(ReadModelSequenceKeys(keys.file.All(), *model, keys.sequence, report, &notes));
+            result.Add(ReadModelSequenceKeys(keys.file.All(), *model, keys.sequence, report, &notes));
 
             if (model->ownSkeleton) {
-                digest = digest * 31 + keysDigest(ReadSkeletonSequenceKeys(keys.file.All(), *model->skeleton, keys.sequence, report, &notes));
+                result.Add(ReadSkeletonSequenceKeys(keys.file.All(), *model->skeleton, keys.sequence, report, &notes));
             }
         }
 
         if (item.skeletonFile) {
             const std::unique_ptr<SkeletonData> skeleton = ReadSkeleton(item.skeletonFile->file.All(), report, &notes);
-            digest = digest * 31 + (skeleton ? ModelBlockDigest(skeleton->block) : 1);
 
-            for (const Keys& keys : item.skeletonKeys) {
-                digest = digest * 31 + (skeleton ? keysDigest(ReadSkeletonSequenceKeys(keys.file.All(), *skeleton, keys.sequence, report, &notes)) : 1);
+            for (size_t i = 0; skeleton && i < item.skeletonKeys.size(); i++) {
+                result.Add(ReadSkeletonSequenceKeys(item.skeletonKeys[i].file.All(), *skeleton, item.skeletonKeys[i].sequence, report, &notes));
             }
+
+            result.Add(skeleton);
         }
 
-        digest = digest * 31 + notes.blockBytes;
-        return digest | 2;
+        // The keys above were read with the blocks of these two.
+        result.Add(model->ownSkeleton);
+        result.Add(model);
+        result.numbers.push_back(notes.blockBytes);
+        return result;
     };
     // Up to `most` files of keys of a list of sequences, from its two ends.
     const auto keepKeys = [](std::span<const ModelSequence> sequences, size_t most, const auto& nameOf, std::vector<Keys>& out) {
@@ -1415,15 +1452,17 @@ void Check::Threads() {
 
         const double aloneStart = Seconds();
 
-        for (Item& item : items) {
-            item.alone = read(item);
+        std::vector<ReadResult> alone;
+
+        for (const Item& item : items) {
+            alone.push_back(read(item));
         }
 
         aloneSeconds += Seconds() - aloneStart;
         // Every thread reads every model of the group, so that each file, each skeleton and the table of names are
         // read by all of them at once.
         std::atomic<uint64_t> wrong{ 0 };
-        std::atomic<size_t> firstWrong{ SIZE_MAX };
+        std::mutex firstLock;
         std::vector<std::thread> threads;
         const double togetherStart = Seconds();
 
@@ -1432,10 +1471,15 @@ void Check::Threads() {
                 for (size_t k = 0; k < items.size(); k++) {
                     const size_t i = (k + t * 7) % items.size();
 
-                    if (read(items[i]) != items[i].alone) {
+                    std::string why;
+
+                    if (!read(items[i]).Same(alone[i], why)) {
                         wrong++;
-                        size_t none = SIZE_MAX;
-                        firstWrong.compare_exchange_strong(none, i);
+                        const std::lock_guard lock(firstLock);
+
+                        if (firstDifferent.empty()) {
+                            firstDifferent = items[i].name + ": " + why;
+                        }
                     }
                 }
             });
@@ -1449,10 +1493,6 @@ void Check::Threads() {
         models += items.size();
         reads += items.size() * threadCount;
         different += wrong;
-
-        if (wrong && firstDifferent.empty()) {
-            firstDifferent = items[firstWrong].name;
-        }
     }
 
     printf("threads: with these models, %llu files of keys for their sequences, %llu skeletons of a file of their own, and %llu files of keys for those\n", U(keysFiles), U(skeletons), U(skeletonKeysFiles));

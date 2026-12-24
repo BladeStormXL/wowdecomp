@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 #include "engine/models/data/ModelRead.h"
 
@@ -84,10 +85,11 @@ bool ModelUse(const ModelSkin& skin, const ModelCheckSink& sink, const ModelData
 bool ModelUse(const ModelSequenceKeys& keys, const ModelTrackCounts& counts);
 bool ModelUse(const BoneSetData& set);
 
-/** A number made of every byte of the block of an asset, the same wherever the block lies in memory. */
-uint64_t ModelBlockDigest(const ModelBlock& block);
-/** The same for bytes that hold no address. */
-uint64_t ModelBytesDigest(Bytes bytes);
+/**
+ * Whether two reads of one file gave the same block. Two words are the same when their bytes are, or when each is an
+ * address of its own block, as far from its start. `why` says where they part.
+ */
+bool ModelSameBlock(const ModelBlock& a, const ModelBlock& b, std::string& why);
 
 /**
  * Reads small files made to ask for much memory or much time, each with a twin that is whole. False, with a line

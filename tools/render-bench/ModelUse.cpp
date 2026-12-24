@@ -619,40 +619,30 @@ bool ModelUse(const ModelSequenceKeys& keys, const ModelTrackCounts& counts) {
     return whole && sum + 1 != 0;
 }
 
-uint64_t ModelBlockDigest(const ModelBlock& block) {
-    // The spans inside a block point into it: an address of the block counts as its distance from the start, so
-    // that two reads of one file into two places give one number.
-    const std::byte* const base = block.bytes.get();
-    const uintptr_t first = std::bit_cast<uintptr_t>(base);
-    uint64_t digest = 0xCBF29CE484222325ull ^ block.size;
-    size_t at = 0;
+bool ModelSameBlock(const ModelBlock& a, const ModelBlock& b, std::string& why) {
+    if (a.size != b.size) {
+        why = "a block of " + std::to_string(a.size) + " bytes and one of " + std::to_string(b.size);
+        return false;
+    }
 
-    for (; at + 8 <= block.size; at += 8) {
-        uint64_t word;
-        memcpy(&word, base + at, 8);
+    const uintptr_t firstA = std::bit_cast<uintptr_t>(a.bytes.get());
+    const uintptr_t firstB = std::bit_cast<uintptr_t>(b.bytes.get());
 
-        if (word >= first && word - first <= block.size) {
-            word -= first;
+    for (size_t at = 0; at < a.size; at += 8) {
+        uint64_t wordA = 0;
+        uint64_t wordB = 0;
+        memcpy(&wordA, a.bytes.get() + at, std::min<size_t>(8, a.size - at));
+        memcpy(&wordB, b.bytes.get() + at, std::min<size_t>(8, b.size - at));
+
+        if (wordA != wordB && (wordA - firstA != wordB - firstB || wordA - firstA > a.size)) {
+            char text[128];
+            snprintf(text, sizeof(text), "%016llX and %016llX at byte %zu of %zu", static_cast<unsigned long long>(wordA), static_cast<unsigned long long>(wordB), at, a.size);
+            why = text;
+            return false;
         }
-
-        digest = (digest ^ word) * 0x100000001B3ull;
     }
 
-    for (; at < block.size; at++) {
-        digest = (digest ^ static_cast<uint8_t>(base[at])) * 0x100000001B3ull;
-    }
-
-    return digest;
-}
-
-uint64_t ModelBytesDigest(Bytes bytes) {
-    uint64_t digest = 0xCBF29CE484222325ull ^ bytes.size();
-
-    for (const std::byte byte : bytes) {
-        digest = (digest ^ static_cast<uint8_t>(byte)) * 0x100000001B3ull;
-    }
-
-    return digest;
+    return true;
 }
 
 bool ModelUse(const BoneSetData& set) {
