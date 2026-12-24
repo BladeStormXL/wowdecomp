@@ -537,7 +537,8 @@ struct ModelTextureStage {
     /// For a stock model it is what the programs of the game read, not always what the model lists. One texture has
     /// the second set for anything listed but 0 and the environment. Two textures have the first set then the
     /// second, whatever is listed; beside an environment the other one has the first set
-    /// (CM2Shared::GetEffect, and the programs of vertices it names).
+    /// (CM2Shared::GetEffect, and the programs of vertices it names). What the model lists is not kept, and the
+    /// client asks it when it merges batches: see ModelBatch::effect.
     uint8_t coordinates = 0;
     /// A copy of the wrap of the texture entry: ModelTexture::F_WRAP_U and F_WRAP_V.
     uint8_t wrap = 0;
@@ -551,7 +552,9 @@ struct ModelBatch {
     /// The rest of `effect` is the number of an effect when this bit is set.
     static constexpr uint16_t EFFECT_BY_NUMBER = 0x8000;
     /// In an effect without EFFECT_BY_NUMBER: the last texture reads the second set of coordinates. Of use for a
-    /// newer batch alone, see ModelTextureStage::coordinates: a stock one may read that set without it.
+    /// newer batch alone, see ModelTextureStage::coordinates: a stock one may read that set without it. It does not
+    /// apply to a newer batch with a texture laid by the environment, the first or the second: the other one then
+    /// reads the first set.
     static constexpr uint16_t EFFECT_SECOND_COORDINATES = 0x4000;
     /// In an effect without EFFECT_BY_NUMBER: how a texture is combined (0 opaque, 1 modulate, 2 decal, 3 add,
     /// 4 modulate twice, 5 fade, 6 modulate twice and leave the alpha, 7 add and leave the alpha), and the bit
@@ -606,8 +609,15 @@ struct ModelBatch {
     /// combiners of the model and the coordinates, as the client does when it loads a skin
     /// (CM2Shared::SubstituteSimpleShaders). The client then draws some batches of a stock section together as one
     /// (SubstituteSpecializedShaders), which is where its numbers come from: no file has one. That is left to whoever
-    /// draws, and the batches are here as the file has them. A merged batch keeps the stock number with
-    /// F_STOCK_EFFECT, or takes that number less one without it.
+    /// draws, and the batches are here as the file has them. The batch that stands for the others keeps the stock
+    /// number with F_STOCK_EFFECT, or takes that number less one without it. The stock number 0 of those merged into
+    /// it has no less one: they are left out.
+    ///
+    /// The client chooses what to merge by the coordinates the model lists, which are not kept. Whoever merges asks
+    /// ModelTextureStage::coordinates in their place: 0 for a listed 0, ENVIRONMENT for a listed environment. It
+    /// answers as the list does but in one case: the first of two textures, when the second is laid by the
+    /// environment, has 0 here for a listed 1 or 2 too, and the client then does not merge where this test would. No
+    /// file of the game has such a batch among those the client could merge.
     uint16_t effect = 0;
     uint16_t flags = 0;
     uint8_t stageCount = 0;
