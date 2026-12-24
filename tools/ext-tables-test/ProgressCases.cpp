@@ -206,10 +206,13 @@ void ProgressCases() {
         CHECK(GetWindowTextLengthW(Control(window, WC_STATICW)) == 8192);
         // Bytes that are no UTF-8.
         s_api.update(handle, 0, 0, "\xFF\xFE\x80 \xC3");
-        Sleep(50);
-        s_api.update(handle, 0, 0, std::string(8190, '\xE2').c_str());
         Sleep(100);
-        CHECK(IsWindow(window) && s_api.close(handle) == 1);
+        CHECK(Message(window) == L"\uFFFD\uFFFD\uFFFD \uFFFD");
+        // Cut before the character that goes over the limit, not inside it.
+        s_api.update(handle, 0, 0, (std::string(8191, 'w') + "\xC3\xA9").c_str());
+        Sleep(100);
+        CHECK(GetWindowTextLengthW(Control(window, WC_STATICW)) == 8191);
+        CHECK(s_api.close(handle) == 1);
 
         // No total, whatever the totals.
         desc = Description(EXT_PROGRESS_NO_TOTAL | EXT_PROGRESS_CANCEL, "A job", 10);
@@ -349,19 +352,25 @@ void ProgressCases() {
         Sleep(200);
         GUITHREADINFO info = { sizeof(info), 0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, {} };
         GetGUIThreadInfo(GetWindowThreadProcessId(window, nullptr), &info);
-        printf("    the window %s being moved\n", info.flags & GUI_INMOVESIZE ? "was" : "was not");
+        CHECK(info.flags & GUI_INMOVESIZE);
         const auto start = std::chrono::steady_clock::now();
         CHECK(s_api.close(handle) == 1 && !IsWindow(window));
         CHECK(SecondsOf(start) < 1.0);
     }
 
-    Case("progress: closed while the player holds a button of the title bar");
+    Case("progress: closed while the player holds a mouse button on the title bar");
     {
-        for (const WPARAM button : { HTCLOSE, HTMINBUTTON }) {
+        struct Press {
+            UINT message;
+            WPARAM place;
+        };
+
+        for (const Press& press : { Press { WM_NCLBUTTONDOWN, HTCLOSE }, Press { WM_NCLBUTTONDOWN, HTMINBUTTON }, Press { WM_NCLBUTTONDOWN, HTMAXBUTTON }, Press { WM_NCLBUTTONDBLCLK, HTMAXBUTTON },
+                 Press { WM_NCRBUTTONDOWN, HTCAPTION }, Press { WM_NCRBUTTONDOWN, HTSYSMENU }, Press { WM_NCRBUTTONDOWN, HTMINBUTTON }, Press { WM_NCRBUTTONDBLCLK, HTCAPTION } }) {
             const ext_progress_desc desc = Description(EXT_PROGRESS_CANCEL, "A job", 10);
             const ext_progress_handle handle = s_api.open(&desc);
             const HWND window = OpenedAfter(before);
-            PostMessageW(window, WM_NCLBUTTONDOWN, button, 0);
+            PostMessageW(window, press.message, press.place, 0);
             Sleep(100);
             CHECK(IsWindow(window) && !IsIconic(window) && !s_api.is_cancelled(handle));
 

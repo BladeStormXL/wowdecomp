@@ -135,7 +135,7 @@ class ProgressWindow::Window {
 
     static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
     /// The buttons of the title bar that WindowProc handles without the system.
-    static bool IsCaptionButton(WPARAM hit) { return hit == HTCLOSE || hit == HTMINBUTTON; }
+    static bool IsCaptionButton(WPARAM hit) { return hit == HTCLOSE || hit == HTMINBUTTON || hit == HTMAXBUTTON; }
 
     void Run();
     bool WaitUntilWorthShowing();
@@ -362,7 +362,8 @@ void ProgressWindow::Window::Open() {
     auto control = [&](const wchar_t* name, const std::wstring& text, DWORD style, HMENU id) {
         return CreateWindowExW(0, name, text.c_str(), WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, this->m_window, id, instance, nullptr);
     };
-    this->m_label = control(WC_STATICW, this->m_painted.message, SS_LEFT | SS_NOPREFIX, nullptr);
+    // As an edit control: a word wider than the window goes on in the next line, and a line that does not fit is left out.
+    this->m_label = control(WC_STATICW, this->m_painted.message, SS_LEFT | SS_NOPREFIX | SS_EDITCONTROL, nullptr);
     this->m_bar = control(PROGRESS_CLASSW, {}, PBS_SMOOTH, nullptr);
     this->m_button = control(WC_BUTTONW, this->m_cancelLabel, BS_PUSHBUTTON | (this->m_canCancel ? 0 : WS_DISABLED), reinterpret_cast<HMENU>(IDCANCEL));
     SendMessageW(this->m_bar, PBM_SETRANGE32, 0, BAR_STEPS);
@@ -519,11 +520,18 @@ LRESULT CALLBACK ProgressWindow::Window::WindowProc(HWND window, UINT message, W
             break;
         }
 
+        case WM_NCRBUTTONDOWN:
+        case WM_NCRBUTTONDBLCLK: {
+            // The same loop, wherever the title bar is held.
+            return 0;
+        }
+
         case WM_NCLBUTTONUP: {
             const WPARAM held = std::exchange(self->m_held, HTNOWHERE);
 
             if (IsCaptionButton(wParam)) {
-                if (held == wParam) {
+                // The one that maximizes is grey.
+                if (held == wParam && wParam != HTMAXBUTTON) {
                     PostMessageW(window, WM_SYSCOMMAND, wParam == HTCLOSE ? SC_CLOSE : SC_MINIMIZE, lParam);
                 }
 

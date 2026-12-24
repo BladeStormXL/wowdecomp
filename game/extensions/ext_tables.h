@@ -315,7 +315,7 @@ typedef struct ext_files_api {
  *
  * The player cancels, with EXT_PROGRESS_CANCEL, by the cancel button or the button of the title bar: the cancel button turns
  * grey, is_cancelled answers 1 from then on, and it is yours to stop the job. The window stays until `close`. Without the
- * flag the cancel button is grey from the start, and the player can only minimise the window.
+ * flag the cancel button is grey from the start, and the player can only move or minimise the window.
  *
  * What is still open when the call of EXT_HOST_STAGE_CLOSING has returned is closed by the client, and so is what the DLL
  * leaves open when it is unloaded.
@@ -337,7 +337,7 @@ typedef struct ext_progress_desc {
     uint32_t flags;       /* EXT_PROGRESS_* */
     const char* title;    /* of the window */
     const char* message;  /* above the bar; \n starts a new line */
-    const char* cancel_label;
+    const char* cancel_label; /* & underlines the next letter, && is one & */
     uint32_t total; /* the steps of the job; 0: not known, as with EXT_PROGRESS_NO_TOTAL until an update gives a total */
 } ext_progress_desc;
 
