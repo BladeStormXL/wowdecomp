@@ -11,6 +11,7 @@
 #include "engine/graphics/device/vulkan/Swapchain.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
 
+class GroundRendererVulkan;
 class WorldRendererVulkan;
 
 /**
@@ -374,6 +375,7 @@ class CGxDeviceVulkan : public CGxDevice {
     void PlaceBonesEarly(GxBonePlace& place, const C44Matrix* bones, uint32_t count) override;
     void DrawBones(CGxBatch* batch, const uint32_t* firstBones, uint32_t instances) override;
     WorldRenderer* World() override;
+    GroundRenderer* Ground() override;
     void WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy) override;
 
     /// The state of each subject's file, private to it.
@@ -390,8 +392,9 @@ class CGxDeviceVulkan : public CGxDevice {
     TargetState* m_targetState = nullptr;
     QueryState* m_queryState = nullptr;
     DrawState* m_drawState = nullptr;
-    /// It outlives the GPU's device.
+    /// They outlive the GPU's device.
     std::unique_ptr<WorldRendererVulkan> m_world;
+    std::unique_ptr<GroundRendererVulkan> m_ground;
 
     // Each subject's state is made after the device exists and destroyed before it goes, GPU idle.
     bool ICreateBufferState();
