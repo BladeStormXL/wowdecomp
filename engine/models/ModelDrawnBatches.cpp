@@ -1,5 +1,6 @@
 #include "engine/models/ModelDrawnBatches.h"
 #include <algorithm>
+#include <cstring>
 #include "engine/models/Types.h"
 
 namespace {
@@ -151,6 +152,21 @@ class Merge {
     Layers m_layers = Layers::NONE;
 };
 
+/// The second number of a record is the material it is for.
+const ModelExtras::EdgeFade* FindEdgeFade(const ModelData& model, uint16_t material) {
+    if (!model.extras) {
+        return nullptr;
+    }
+
+    const std::span<const ModelExtras::EdgeFade> records = model.extras->edgeFades;
+    const auto found = std::ranges::find_if(records, [material](const ModelExtras::EdgeFade& record) {
+        uint16_t number;
+        memcpy(&number, record.unknownC + 2, sizeof(number));
+        return number == material;
+    });
+    return found != records.end() ? &*found : nullptr;
+}
+
 } // namespace
 
 ModelDrawnBatches FindDrawnBatches(const ModelData& model, const ModelSkin& skin) {
@@ -183,7 +199,7 @@ ModelDrawnBatches FindDrawnBatches(const ModelData& model, const ModelSkin& skin
         candidate.batch.stageCount = static_cast<uint8_t>(candidate.stages.size());
         candidate.batch.firstStage = static_cast<uint32_t>(drawn.stages.size());
         drawn.stages.insert(drawn.stages.end(), candidate.stages.begin(), candidate.stages.end());
-        drawn.batches.push_back({ candidate.batch, i });
+        drawn.batches.push_back({ candidate.batch, i, FindEdgeFade(model, candidate.batch.material) });
     }
 
     return drawn;

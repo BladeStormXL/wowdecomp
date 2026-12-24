@@ -163,12 +163,15 @@ class Check {
     void Skin(const std::string& name, Bytes modelFile, const ModelData& model, bool stock);
     void Compare(const std::string& name, const ModelData& model, const ModelSkin& skin, const ModelDrawnBatches& drawn, const std::vector<ModelBatchSurface>& surfaces);
     void CountNewer(const std::string& name, const ModelData& model, const ModelDrawnBatches& drawn, const std::vector<ModelBatchSurface>& surfaces);
+    void CountEdgeFades(const std::string& name, const ModelData& model, const ModelDrawnBatches& drawn);
 
     Formats::FileNames m_names;
     std::map<uint32_t, std::unique_ptr<SkeletonData>> m_skeletons;
     ClientSkin m_client;
     Counts m_differences;
     Counts m_refused;
+    Counts m_edgeFades;
+    std::map<std::array<float, 3>, uint32_t> m_edgeFadeValues;
     const std::string* m_model = nullptr;
     uint32_t m_stockModels = 0;
     uint32_t m_stockSkins = 0;
@@ -185,6 +188,8 @@ class Check {
     uint64_t m_newerWithFormula = 0;
     uint32_t m_newerWholeModels = 0;
     bool m_modelWhole = true;
+    /// The textures and the effects of one model, with their batches.
+    std::map<std::string, uint32_t> m_modelEffects;
     /// By the number of textures and ModelBatch::effect.
     std::map<std::pair<uint32_t, uint16_t>, EffectUse> m_effects;
 };
@@ -326,7 +331,43 @@ void Check::Compare(const std::string& name, const ModelData& model, const Model
     same(next == drawn.batches.size(), "how many batches are drawn");
 }
 
+/// What the second number of a record names: the material of the batches whose edges fade.
+void Check::CountEdgeFades(const std::string& name, const ModelData& model, const ModelDrawnBatches& drawn) {
+    const std::span<const ModelExtras::EdgeFade> records = model.extras ? model.extras->edgeFades : std::span<const ModelExtras::EdgeFade>();
+    std::map<uint16_t, bool> named;
+
+    for (const ModelExtras::EdgeFade& record : records) {
+        uint16_t numbers[2];
+        memcpy(numbers, record.unknownC, sizeof(numbers));
+        m_edgeFades.Add(numbers[0] ? "a record whose first number is not 0" : "a record whose first number is 0", name);
+        m_edgeFades.Add(numbers[1] < model.materials.size() ? "a record of a material" : "a record past the last material", name);
+        m_edgeFadeValues[{ record.unknown0[0], record.unknown0[1], record.unknown8 }]++;
+        named[numbers[1]] = false;
+    }
+
+    for (const ModelDrawnBatch& one : drawn.batches) {
+        const uint16_t effect = one.batch.effect;
+        const bool fades = effect == 0x8013 || effect == 0x8015 || effect == 0x8019 || effect == 0x8021;
+        const auto found = named.find(one.batch.material);
+        const std::string flagged = one.batch.flags & ModelBatch::F_EDGE_FADE ? ", flagged" : ", not flagged";
+
+        if (found != named.end()) {
+            found->second = found->second || fades;
+        }
+
+        if (fades || one.batch.flags & ModelBatch::F_EDGE_FADE) {
+            m_edgeFades.Add(std::string(fades ? "a batch that fades" : "a batch of another effect") + flagged + (records.empty() ? ", in a model without records" : found != named.end() ? ", its material has a record" : ", its material has none"), name);
+        }
+    }
+
+    for (const auto& [material, used] : named) {
+        m_edgeFades.Add(used ? "a material with a record, and a batch that fades" : "a material with a record, and no batch that fades", name);
+    }
+}
+
 void Check::CountNewer(const std::string& name, const ModelData& model, const ModelDrawnBatches& drawn, const std::vector<ModelBatchSurface>& surfaces) {
+    this->CountEdgeFades(name, model, drawn);
+
     for (size_t i = 0; i < drawn.batches.size(); i++) {
         const ModelBatch& batch = drawn.batches[i].batch;
         const std::span<const ModelTextureStage> stages = drawn.Stages(batch);
@@ -347,7 +388,9 @@ void Check::CountNewer(const std::string& name, const ModelData& model, const Mo
         std::string weights;
 
         for (size_t j = 0; j < stages.size(); j++) {
-            moved += stages[j].transform != ModelTextureStage::NONE ? 'm' : '-';
+            // The first of the same transform, a letter each.
+            const auto same = std::ranges::find(stages, stages[j].transform, &ModelTextureStage::transform);
+            moved += stages[j].transform != ModelTextureStage::NONE ? static_cast<char>('a' + (same - stages.begin())) : '-';
 
             if (!j) {
                 continue;
@@ -403,6 +446,9 @@ void Check::CountNewer(const std::string& name, const ModelData& model, const Mo
         m_newerWithFormula += formula;
         m_newerBatches++;
         m_modelWhole = m_modelWhole && formula;
+        char text[64];
+        snprintf(text, sizeof(text), "%u 0x%04X%s", batch.stageCount, batch.effect, formula ? "" : " without a formula");
+        m_modelEffects[text]++;
     }
 }
 
@@ -491,6 +537,14 @@ bool Check::Run(uint32_t kinds) {
         }
 
         m_newerWholeModels += !stock && m_modelWhole;
+
+        if (kinds & 4) {
+            for (const auto& [text, count] : m_modelEffects) {
+                printf("effect\t%s\t%s\t%u\n", name.c_str(), text.c_str(), count);
+            }
+        }
+
+        m_modelEffects.clear();
     }
 
     if (kinds & 1) {
@@ -504,11 +558,20 @@ bool Check::Run(uint32_t kinds) {
     if (kinds & 2) {
         printf("newer: %u models, %u skins (%u without a name), %llu batches, %llu with a formula; every batch has one in %u models\n", m_newerModels, m_newerSkins, m_skinsWithoutName,
             static_cast<unsigned long long>(m_newerBatches), static_cast<unsigned long long>(m_newerWithFormula), m_newerWholeModels);
-        puts("textures|effect|models|batches|with a formula|blends|later weights (- none, 1 always one, c constant, v changes)|transforms (m moves)|flags|first");
+        puts("textures|effect|models|batches|with a formula|blends|later weights (- none, 1 always one, c constant, v changes)|transforms (a letter each, the same for the same one)|flags|first");
 
         for (const auto& [key, use] : m_effects) {
             printf("%u|0x%04X|%u|%llu|%llu|%s|%s|%s|%s|%s\n", key.first, key.second, use.models, static_cast<unsigned long long>(use.batches), static_cast<unsigned long long>(use.withFormula),
                 Text(use.blends).c_str(), Text(use.laterWeights).c_str(), Text(use.transforms).c_str(), Text(use.flags).c_str(), use.first.c_str());
+        }
+    }
+
+    if (kinds & 2) {
+        puts("edges that fade");
+        m_edgeFades.Print();
+
+        for (const auto& [values, count] : m_edgeFadeValues) {
+            printf("  %u x (%g, %g, %g)\n", count, values[0], values[1], values[2]);
         }
     }
 
