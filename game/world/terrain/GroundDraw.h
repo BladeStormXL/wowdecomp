@@ -71,6 +71,8 @@ void CheckDrawnAsBefore(const CMapRenderChunk& renderChunk);
 void CheckView();
 /// How many chunks were not drawn, or more than once, since the client started.
 uint32_t Faults();
+/// How many layers were told whose file scales heights it does not have, since the client started.
+uint32_t LayersWithoutHeights();
 #endif
 
 } // namespace GroundDraw
