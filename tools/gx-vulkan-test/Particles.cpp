@@ -151,7 +151,7 @@ static void CheckPicture(Test& test) {
     WorldTables tables;
     WorldPipelines pipelines;
     tables.Create(test.context, test.frames);
-    pipelines.Create(test.pipelines);
+    pipelines.Create(test.pipelines, test.makers);
 
     for (uint32_t kind = 0; kind < GXVK_SAMPLER_KINDS; kind++) {
         SamplerDesc sampler;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdarg>
 #include <cstddef>
 #include <cstdint>
@@ -327,7 +328,8 @@ class CGxDevice {
     static uint32_t s_alphaRef[12];
     static const uint32_t s_texFormatBlockSize[GxTexFormats_Last];
     static const uint32_t s_texFormatBytesPerBlock[GxTexFormats_Last];
-    static uint32_t m_logBytes;
+    /// Any thread may write to the log.
+    static std::atomic<uint32_t> m_logBytes;
 
     static int32_t AdapterDesktopMode(CGxMonitorMode& mode);
     static int32_t AdapterFormats(TSGrowableArray<CGxFormat>& formats);

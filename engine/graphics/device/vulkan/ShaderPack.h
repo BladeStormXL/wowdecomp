@@ -6,6 +6,7 @@
 #include <mutex>
 #include <shared_mutex>
 #include <string>
+#include <vector>
 #include <ankerl/unordered_dense.h>
 #include "engine/graphics/device/shader-translator/Translator.h"
 
@@ -57,6 +58,12 @@ class ShaderPack {
      * @return null for a program that cannot be translated, with the reason in @p error; the translation stays until Save
      */
     const Translation* Add(const uint8_t* code, size_t size, const TranslateOptions& options, std::string* error);
+
+    /**
+     * A copy of the module whose words have this hash (Pipelines::Hash), of the file or added since; empty when there is none, or
+     * when it is damaged.
+     */
+    std::vector<uint32_t> Module(uint64_t wordsHash);
 
     /**
      * Translate, for a program that StartAgain must not forget.
@@ -122,6 +129,8 @@ class ShaderPack {
     struct Added {
         Translation translation;
         std::string error;
+        /// Of its module, as Record::wordsHash.
+        uint64_t wordsHash = 0;
     };
 
     static Key MakeKey(const uint8_t* code, size_t size, const TranslateOptions& options);

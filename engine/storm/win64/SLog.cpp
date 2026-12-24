@@ -123,9 +123,10 @@ static void OutputReturn(_LOG* logptr) {
 }
 
 static void OutputTime(_LOG* logptr, int32_t show) {
-    static uint32_t lasttime;
-    static char timestr[64];
-    static uint32_t timestrlen;
+    // The lock is that of one log: another thread may be here with another one.
+    static thread_local uint32_t lasttime;
+    static thread_local char timestr[64];
+    static thread_local uint32_t timestrlen;
 
     if (!logptr->timeStamp) {
         return;

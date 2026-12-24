@@ -1,17 +1,29 @@
 #include "engine/graphics/device/vulkan/Pipelines.h"
 #include <algorithm>
 #include <chrono>
+#include <iterator>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <spirv/unified1/spirv.hpp11>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
+#include "engine/graphics/device/vulkan/StateTables.h"
 #include "engine/graphics/device/vulkan/WholeFile.h"
 
 namespace GxVk {
 
-static uint64_t Hash(const void* data, size_t bytes) {
+uint64_t Pipelines::Hash(const void* data, size_t bytes) {
     return ankerl::unordered_dense::detail::hash_bytes(data, bytes);
+}
+
+static uint64_t Hash(const void* data, size_t bytes) {
+    return Pipelines::Hash(data, bytes);
+}
+
+uint64_t Pipelines::HashProgram(uint64_t words, std::string_view entry, std::span<const uint32_t> constants) {
+    const uint64_t parts[3] = { words, Hash(entry.data(), entry.size()), Hash(constants.data(), constants.size_bytes()) };
+    return Hash(parts, sizeof(parts));
 }
 
 /**
@@ -63,10 +75,51 @@ static bool WholePixels(const PipelineDesc& desc, const Features& features) {
     return desc.wholePixels && desc.samples != VK_SAMPLE_COUNT_1_BIT && (features.movableSamples & desc.samples);
 }
 
-static bool Same(const PipelineDesc& a, const PipelineDesc& b) {
-    return a.vertex == b.vertex && a.pixel == b.pixel && a.records == b.records && a.attributeCount == b.attributeCount && a.topology == b.topology && a.polygonMode == b.polygonMode
-        && a.samples == b.samples && a.wholePixels == b.wholePixels && a.colorFormat == b.colorFormat && a.depthFormat == b.depthFormat && a.blend == b.blend && a.source == b.source
-        && a.destination == b.destination && a.writeMask == b.writeMask && memcmp(a.attributes, b.attributes, a.attributeCount * sizeof(VertexAttribute)) == 0;
+bool PipelineDesc::operator==(const PipelineDesc& other) const {
+    // Every field has its name here, or this does not compile: a new one has several places, see the comment of PipelineDesc.
+    const auto& [vertex, pixel, records, attributeCount, attributes, topology, polygonMode, samples, wholePixels, colorFormat, depthFormat, blend, source, destination, writeMask] = other;
+    return this->vertex == vertex && this->pixel == pixel && this->records == records && this->attributeCount == attributeCount && this->topology == topology && this->polygonMode == polygonMode && this->samples == samples
+        && this->wholePixels == wholePixels && this->colorFormat == colorFormat && this->depthFormat == depthFormat && this->blend == blend && this->source == source && this->destination == destination
+        && this->writeMask == writeMask && std::equal(this->attributes, this->attributes + this->attributeCount, attributes);
+}
+
+void PipelineDesc::SetTargets(const TargetFormats& targets) {
+    this->colorFormat = targets.color;
+    this->depthFormat = targets.depth;
+    this->samples = targets.samples;
+}
+
+/**
+ * The stage an entry point is of, 0 when the module has no such entry point.
+ */
+static VkShaderStageFlags EntryStage(const uint32_t* spirv, size_t words, const char* entry) {
+    for (size_t at = 5; at < words && spirv[at] >> 16; at += spirv[at] >> 16) {
+        const uint32_t* op = spirv + at;
+        const size_t length = op[0] >> 16;
+
+        if (static_cast<spv::Op>(op[0] & 0xFFFF) != spv::Op::OpEntryPoint || length < 4 || at + length > words) {
+            continue;
+        }
+
+        const size_t characters = strlen(entry) + 1;
+
+        if (characters > (length - 3) * sizeof(uint32_t) || memcmp(op + 3, entry, characters) != 0) {
+            continue;
+        }
+
+        switch (static_cast<spv::ExecutionModel>(op[1])) {
+            case spv::ExecutionModel::Vertex:
+                return VK_SHADER_STAGE_VERTEX_BIT;
+            case spv::ExecutionModel::Fragment:
+                return VK_SHADER_STAGE_FRAGMENT_BIT;
+            case spv::ExecutionModel::GLCompute:
+                return VK_SHADER_STAGE_COMPUTE_BIT;
+            default:
+                return 0;
+        }
+    }
+
+    return 0;
 }
 
 /**
@@ -323,12 +376,24 @@ void Pipelines::Destroy() {
         vkDestroyPipelineCache(device, this->m_cache, nullptr);
     }
 
-    *this = Pipelines();
+    this->m_context = nullptr;
+    this->m_bindless = nullptr;
+    this->m_cache = VK_NULL_HANDLE;
+    this->m_cacheFile.clear();
+    this->m_programs.clear();
+    this->m_programsByHash.clear();
+    this->m_pipelines.clear();
+    this->m_computePipelines.clear();
+    this->m_last = {};
+    this->m_lastPipeline = VK_NULL_HANDLE;
+    this->m_created = 0;
+    this->m_createdMs = 0.0;
 }
 
 const Program* Pipelines::GetProgram(const uint32_t* spirv, size_t bytes, const char* entry, const uint32_t* constants, uint32_t constantCount) {
-    const uint64_t parts[3] = { Hash(spirv, bytes), Hash(entry, strlen(entry)), Hash(constants, constantCount * sizeof(uint32_t)) };
-    const uint64_t hash = Hash(parts, sizeof(parts));
+    const uint64_t words = Hash(spirv, bytes);
+    const uint64_t hash = HashProgram(words, entry, { constants, constantCount });
+    const std::lock_guard lock(this->m_programsMutex);
     const auto found = this->m_programsByHash.find(hash);
 
     if (found != this->m_programsByHash.end()) {
@@ -353,9 +418,53 @@ const Program* Pipelines::GetProgram(const uint32_t* spirv, size_t bytes, const 
     program->entry = entry;
     program->constants.assign(constants, constants + constantCount);
     program->hash = hash;
+    program->words = words;
+    program->stage = EntryStage(spirv, bytes / 4, entry);
     program->inputs = VertexInputs(spirv, bytes / 4, entry, program->integerInputs);
     this->m_programsByHash.emplace(hash, program);
     return program;
+}
+
+/// The colour formats the client draws to. The driver is not to be asked about a number that is no format.
+static constexpr VkFormat COLOR_FORMATS[] = { VK_FORMAT_UNDEFINED, VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8_SNORM, VK_FORMAT_R16G16_SFLOAT, VK_FORMAT_R32_SFLOAT };
+
+bool Pipelines::CanMake(const PipelineDesc& desc) const {
+    const Context& context = *this->m_context;
+
+    if (!desc.vertex || desc.vertex->stage != VK_SHADER_STAGE_VERTEX_BIT || (desc.pixel && desc.pixel->stage != VK_SHADER_STAGE_FRAGMENT_BIT)
+        || std::ranges::find(COLOR_FORMATS, desc.colorFormat) == std::end(COLOR_FORMATS)) {
+        return false;
+    }
+
+    uint32_t locations = 0;
+
+    for (const VertexAttribute& attribute : std::span(desc.attributes, desc.attributeCount)) {
+        const uint32_t location = 1u << attribute.location;
+
+        if ((locations & location) || attribute.offset > context.m_properties.limits.maxVertexInputAttributeOffset
+            || std::ranges::find(ATTRIBUTE_FORMATS, attribute.format) == std::end(ATTRIBUTE_FORMATS)) {
+            return false;
+        }
+
+        locations |= location;
+    }
+
+    const auto properties = [&context](VkFormat format) {
+        VkFormatProperties found = {};
+        vkGetPhysicalDeviceFormatProperties(context.m_physicalDevice, format, &found);
+        return found;
+    };
+    const VkFormatFeatureFlags target = VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | (desc.blend ? VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT : 0);
+    const auto readsSecondColor = [](VkBlendFactor factor) { return factor >= VK_BLEND_FACTOR_SRC1_COLOR; };
+    bool can = context.Samples(desc.samples) == desc.samples && (desc.depthFormat == VK_FORMAT_UNDEFINED || desc.depthFormat == context.m_depthFormat)
+        && (desc.colorFormat == VK_FORMAT_UNDEFINED || (properties(desc.colorFormat).optimalTilingFeatures & target) == target)
+        && (this->HasDualSourceBlend() || !(readsSecondColor(desc.source) || readsSecondColor(desc.destination)));
+
+    for (uint32_t i = 0; i < desc.attributeCount; i++) {
+        can = can && (properties(desc.attributes[i].format).bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT);
+    }
+
+    return can;
 }
 
 uint64_t Pipelines::Key(const PipelineDesc& desc) const {
@@ -386,7 +495,7 @@ uint64_t Pipelines::Key(const PipelineDesc& desc) const {
 }
 
 VkPipeline Pipelines::Get(const PipelineDesc& desc) {
-    if (this->m_last.vertex && Same(desc, this->m_last)) {
+    if (this->m_last.vertex && desc == this->m_last) {
         return this->m_lastPipeline;
     }
 
@@ -395,6 +504,10 @@ VkPipeline Pipelines::Get(const PipelineDesc& desc) {
     if (found == this->m_pipelines.end()) {
         this->Add(desc, this->Make(desc));
         found = this->m_pipelines.find(this->Key(desc));
+
+        if (found == this->m_pipelines.end()) {
+            return VK_NULL_HANDLE;
+        }
     }
 
     this->m_last = desc;
@@ -409,6 +522,11 @@ bool Pipelines::Has(const PipelineDesc& desc) const {
 void Pipelines::Add(const PipelineDesc& desc, const Made& made) {
     this->m_createdMs += made.milliseconds;
 
+    if (LacksMemory(made.result)) {
+        Check(made.result, "vkCreateGraphicsPipelines");
+        return;
+    }
+
     // A refused one is remembered too.
     if (!this->m_pipelines.emplace(this->Key(desc), made.pipeline).second) {
         vkDestroyPipeline(this->m_context->m_device, made.pipeline, nullptr);
@@ -420,21 +538,48 @@ void Pipelines::Add(const PipelineDesc& desc, const Made& made) {
     }
 }
 
-Pipelines::Made Pipelines::Make(const PipelineDesc& desc) const {
-    const Features& features = this->m_context->m_features;
-    const bool hasColor = desc.colorFormat != VK_FORMAT_UNDEFINED;
+/**
+ * The description of a pipeline as Vulkan takes it. It points into itself: it stays where it was made.
+ */
+struct GraphicsInfo {
     VkPipelineShaderStageCreateInfo stages[2];
     VkSpecializationInfo specializations[2];
     std::vector<VkSpecializationMapEntry> entries[2];
-    Stage(stages[0], specializations[0], entries[0], VK_SHADER_STAGE_VERTEX_BIT, *desc.vertex);
+    VkVertexInputBindingDescription bindings[Bindless::ZERO_BINDING + 1];
+    VkVertexInputAttributeDescription attributes[GXVK_INPUTS * 2];
+    VkPipelineVertexInputStateCreateInfo vertexInput = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
+    VkPipelineInputAssemblyStateCreateInfo inputAssembly = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO };
+    VkPipelineViewportStateCreateInfo viewport = { VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO };
+    VkPipelineRasterizationStateCreateInfo raster = { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO };
+    VkPipelineMultisampleStateCreateInfo multisample = { VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO };
+    VkSampleLocationEXT centers[VK_SAMPLE_COUNT_64_BIT];
+    VkPipelineSampleLocationsStateCreateInfoEXT locations = { VK_STRUCTURE_TYPE_PIPELINE_SAMPLE_LOCATIONS_STATE_CREATE_INFO_EXT };
+    VkPipelineDepthStencilStateCreateInfo depth = { VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
+    VkPipelineColorBlendAttachmentState attachment = {};
+    VkPipelineColorBlendStateCreateInfo blend = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
+    VkPipelineDynamicStateCreateInfo dynamic = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO };
+    VkFormat colorFormat;
+    VkPipelineRenderingCreateInfo rendering = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
+    VkGraphicsPipelineCreateInfo info = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO };
+
+    GraphicsInfo(const PipelineDesc& desc, const Features& features, VkPipelineLayout layout);
+    GraphicsInfo(const GraphicsInfo&) = delete;
+    GraphicsInfo& operator=(const GraphicsInfo&) = delete;
+};
+
+GraphicsInfo::GraphicsInfo(const PipelineDesc& desc, const Features& features, VkPipelineLayout layout) {
+    const bool hasColor = desc.colorFormat != VK_FORMAT_UNDEFINED;
+    const uint32_t inputs = desc.vertex ? desc.vertex->inputs : 0;
+
+    if (desc.vertex) {
+        Stage(this->stages[0], this->specializations[0], this->entries[0], VK_SHADER_STAGE_VERTEX_BIT, *desc.vertex);
+    }
 
     if (desc.pixel) {
-        Stage(stages[1], specializations[1], entries[1], VK_SHADER_STAGE_FRAGMENT_BIT, *desc.pixel);
+        Stage(this->stages[1], this->specializations[1], this->entries[1], VK_SHADER_STAGE_FRAGMENT_BIT, *desc.pixel);
     }
 
     // The strides here are placeholders: they are dynamic.
-    VkVertexInputBindingDescription bindings[Bindless::ZERO_BINDING + 1];
-    VkVertexInputAttributeDescription attributes[GXVK_INPUTS * 2];
     uint32_t bindingCount = 0;
     uint32_t attributeCount = 0;
     uint32_t usedBindings = 0;
@@ -443,16 +588,16 @@ Pipelines::Made Pipelines::Make(const PipelineDesc& desc) const {
     for (uint32_t i = 0; i < desc.attributeCount; i++) {
         const VertexAttribute& attribute = desc.attributes[i];
 
-        if (!(desc.vertex->inputs & (1u << attribute.location))) {
+        if (!(inputs & (1u << attribute.location))) {
             continue;
         }
 
-        attributes[attributeCount++] = { attribute.location, attribute.binding, attribute.format, attribute.offset };
+        this->attributes[attributeCount++] = { attribute.location, attribute.binding, attribute.format, attribute.offset };
         usedBindings |= 1u << attribute.binding;
         given |= 1u << attribute.location;
     }
 
-    const uint32_t missing = desc.vertex->inputs & ~given;
+    const uint32_t missing = inputs & ~given;
 
     for (uint32_t location = 0; location < GXVK_INPUTS; location++) {
         const uint32_t bit = 1u << location;
@@ -460,69 +605,57 @@ Pipelines::Made Pipelines::Make(const PipelineDesc& desc) const {
         if (missing & bit) {
             const VkFormat format = (desc.vertex->integerInputs[0] & bit) ? VK_FORMAT_R32G32B32A32_SINT
                 : (desc.vertex->integerInputs[1] & bit) ? VK_FORMAT_R32G32B32A32_UINT : VK_FORMAT_R32G32B32A32_SFLOAT;
-            attributes[attributeCount++] = { location, Bindless::ZERO_BINDING, format, 0 };
+            this->attributes[attributeCount++] = { location, Bindless::ZERO_BINDING, format, 0 };
             usedBindings |= 1u << Bindless::ZERO_BINDING;
         }
     }
 
     for (uint32_t binding = 0; binding <= Bindless::ZERO_BINDING; binding++) {
         if (usedBindings & (1u << binding)) {
-            bindings[bindingCount++] = { binding, 0, VK_VERTEX_INPUT_RATE_VERTEX };
+            this->bindings[bindingCount++] = { binding, 0, VK_VERTEX_INPUT_RATE_VERTEX };
         }
     }
 
-    VkPipelineVertexInputStateCreateInfo vertexInput = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
-    vertexInput.vertexBindingDescriptionCount = bindingCount;
-    vertexInput.pVertexBindingDescriptions = bindings;
-    vertexInput.vertexAttributeDescriptionCount = attributeCount;
-    vertexInput.pVertexAttributeDescriptions = attributes;
+    this->vertexInput.vertexBindingDescriptionCount = bindingCount;
+    this->vertexInput.pVertexBindingDescriptions = this->bindings;
+    this->vertexInput.vertexAttributeDescriptionCount = attributeCount;
+    this->vertexInput.pVertexAttributeDescriptions = this->attributes;
 
-    VkPipelineInputAssemblyStateCreateInfo inputAssembly = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO };
-    inputAssembly.topology = desc.topology;
+    this->inputAssembly.topology = desc.topology;
 
-    VkPipelineViewportStateCreateInfo viewport = { VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO };
-    viewport.viewportCount = 1;
-    viewport.scissorCount = 1;
+    this->viewport.viewportCount = 1;
+    this->viewport.scissorCount = 1;
 
-    VkPipelineRasterizationStateCreateInfo raster = { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO };
-    raster.polygonMode = features.fillModeNonSolid ? desc.polygonMode : VK_POLYGON_MODE_FILL;
-    raster.lineWidth = 1.0f;
+    this->raster.polygonMode = features.fillModeNonSolid ? desc.polygonMode : VK_POLYGON_MODE_FILL;
+    this->raster.lineWidth = 1.0f;
     // Clockwise whatever is culled, as in Direct3D: the vFace of a pixel program depends on it.
-    raster.frontFace = VK_FRONT_FACE_CLOCKWISE;
+    this->raster.frontFace = VK_FRONT_FACE_CLOCKWISE;
 
-    VkPipelineMultisampleStateCreateInfo multisample = { VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO };
-    multisample.rasterizationSamples = desc.samples;
+    this->multisample.rasterizationSamples = desc.samples;
 
     // A target of several samples cannot be drawn with one: they are all moved to the centre of the pixel instead.
-    VkSampleLocationEXT centers[VK_SAMPLE_COUNT_64_BIT];
-    VkPipelineSampleLocationsStateCreateInfoEXT locations = { VK_STRUCTURE_TYPE_PIPELINE_SAMPLE_LOCATIONS_STATE_CREATE_INFO_EXT };
-
     if (WholePixels(desc, features)) {
-        std::fill(std::begin(centers), std::end(centers), VkSampleLocationEXT { 0.5f, 0.5f });
-        locations.sampleLocationsEnable = VK_TRUE;
-        locations.sampleLocationsInfo = { VK_STRUCTURE_TYPE_SAMPLE_LOCATIONS_INFO_EXT };
-        locations.sampleLocationsInfo.sampleLocationsPerPixel = desc.samples;
-        locations.sampleLocationsInfo.sampleLocationGridSize = { 1, 1 };
-        locations.sampleLocationsInfo.sampleLocationsCount = desc.samples;
-        locations.sampleLocationsInfo.pSampleLocations = centers;
-        multisample.pNext = &locations;
+        std::fill(std::begin(this->centers), std::end(this->centers), VkSampleLocationEXT { 0.5f, 0.5f });
+        this->locations.sampleLocationsEnable = VK_TRUE;
+        this->locations.sampleLocationsInfo = { VK_STRUCTURE_TYPE_SAMPLE_LOCATIONS_INFO_EXT };
+        this->locations.sampleLocationsInfo.sampleLocationsPerPixel = desc.samples;
+        this->locations.sampleLocationsInfo.sampleLocationGridSize = { 1, 1 };
+        this->locations.sampleLocationsInfo.sampleLocationsCount = desc.samples;
+        this->locations.sampleLocationsInfo.pSampleLocations = this->centers;
+        this->multisample.pNext = &this->locations;
     }
 
-    VkPipelineDepthStencilStateCreateInfo depth = { VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
-
     // One pair of factors for colour and alpha: the client has no separate alpha blending.
-    VkPipelineColorBlendAttachmentState attachment = {};
-    attachment.blendEnable = desc.blend;
-    attachment.srcColorBlendFactor = desc.source;
-    attachment.dstColorBlendFactor = desc.destination;
-    attachment.colorBlendOp = VK_BLEND_OP_ADD;
-    attachment.srcAlphaBlendFactor = desc.source;
-    attachment.dstAlphaBlendFactor = desc.destination;
-    attachment.alphaBlendOp = VK_BLEND_OP_ADD;
-    attachment.colorWriteMask = desc.writeMask;
-    VkPipelineColorBlendStateCreateInfo blend = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
-    blend.attachmentCount = hasColor ? 1 : 0;
-    blend.pAttachments = &attachment;
+    this->attachment.blendEnable = desc.blend;
+    this->attachment.srcColorBlendFactor = desc.source;
+    this->attachment.dstColorBlendFactor = desc.destination;
+    this->attachment.colorBlendOp = VK_BLEND_OP_ADD;
+    this->attachment.srcAlphaBlendFactor = desc.source;
+    this->attachment.dstAlphaBlendFactor = desc.destination;
+    this->attachment.alphaBlendOp = VK_BLEND_OP_ADD;
+    this->attachment.colorWriteMask = desc.writeMask;
+    this->blend.attachmentCount = hasColor ? 1 : 0;
+    this->blend.pAttachments = &this->attachment;
 
     static constexpr VkDynamicState DYNAMIC[] = {
         VK_DYNAMIC_STATE_VIEWPORT,
@@ -537,35 +670,128 @@ Pipelines::Made Pipelines::Make(const PipelineDesc& desc) const {
         VK_DYNAMIC_STATE_BLEND_CONSTANTS,
         VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE,
     };
-    VkPipelineDynamicStateCreateInfo dynamic = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO };
-    dynamic.dynamicStateCount = static_cast<uint32_t>(sizeof(DYNAMIC) / sizeof(DYNAMIC[0]));
-    dynamic.pDynamicStates = DYNAMIC;
+    this->dynamic.dynamicStateCount = static_cast<uint32_t>(sizeof(DYNAMIC) / sizeof(DYNAMIC[0]));
+    this->dynamic.pDynamicStates = DYNAMIC;
 
-    VkPipelineRenderingCreateInfo rendering = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
-    rendering.colorAttachmentCount = hasColor ? 1 : 0;
-    rendering.pColorAttachmentFormats = &desc.colorFormat;
-    rendering.depthAttachmentFormat = desc.depthFormat;
+    this->colorFormat = desc.colorFormat;
+    this->rendering.colorAttachmentCount = hasColor ? 1 : 0;
+    this->rendering.pColorAttachmentFormats = &this->colorFormat;
+    this->rendering.depthAttachmentFormat = desc.depthFormat;
     // The client never uses stencil: the passes attach depth alone.
 
-    VkGraphicsPipelineCreateInfo info = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO };
-    info.pNext = &rendering;
-    info.stageCount = desc.pixel ? 2 : 1;
-    info.pStages = stages;
-    info.pVertexInputState = &vertexInput;
-    info.pInputAssemblyState = &inputAssembly;
-    info.pViewportState = &viewport;
-    info.pRasterizationState = &raster;
-    info.pMultisampleState = &multisample;
-    info.pDepthStencilState = &depth;
-    info.pColorBlendState = &blend;
-    info.pDynamicState = &dynamic;
-    info.layout = desc.records ? this->m_bindless->RecordsLayout() : this->m_bindless->Layout();
+    this->info.pNext = &this->rendering;
+    this->info.stageCount = desc.pixel ? 2 : 1;
+    this->info.pStages = this->stages;
+    this->info.pVertexInputState = &this->vertexInput;
+    this->info.pInputAssemblyState = &this->inputAssembly;
+    this->info.pViewportState = &this->viewport;
+    this->info.pRasterizationState = &this->raster;
+    this->info.pMultisampleState = &this->multisample;
+    this->info.pDepthStencilState = &this->depth;
+    this->info.pColorBlendState = &this->blend;
+    this->info.pDynamicState = &this->dynamic;
+    this->info.layout = layout;
+}
 
-    Made made;
+/**
+ * Debug feature: whether the driver is to be without memory for pipelines of a kind. The environment variable WOW_VK_NO_MEMORY has
+ * their names, "whole" and "parts".
+ */
+static bool IsWithoutMemory([[maybe_unused]] const char* kind) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    const char* value = getenv("WOW_VK_NO_MEMORY");
+    return value && strstr(value, kind);
+#else
+    return false;
+#endif
+}
+
+/**
+ * Makes the pipeline of a complete create info, and says how long it took.
+ */
+static Pipelines::Made MakeTimed(VkDevice device, VkPipelineCache cache, const VkGraphicsPipelineCreateInfo& info) {
+    Pipelines::Made made;
     const auto start = std::chrono::steady_clock::now();
-    made.result = vkCreateGraphicsPipelines(this->m_context->m_device, this->m_cache, 1, &info, nullptr, &made.pipeline);
+    made.result = vkCreateGraphicsPipelines(device, cache, 1, &info, nullptr, &made.pipeline);
     made.milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     return made;
+}
+
+VkPipelineLayout Pipelines::LayoutOf(const PipelineDesc& desc) const {
+    return desc.records ? this->m_bindless->RecordsLayout() : this->m_bindless->Layout();
+}
+
+Pipelines::Made Pipelines::Make(const PipelineDesc& desc) const {
+    if (IsWithoutMemory("whole")) {
+        return { .result = VK_ERROR_OUT_OF_DEVICE_MEMORY };
+    }
+
+    const GraphicsInfo graphics(desc, this->m_context->m_features, this->LayoutOf(desc));
+    return MakeTimed(this->m_context->m_device, this->m_cache, graphics.info);
+}
+
+Pipelines::Made Pipelines::MakeCached(const PipelineDesc& desc) const {
+    if (!this->m_context->m_features.cacheControl) {
+        return { VK_NULL_HANDLE, VK_PIPELINE_COMPILE_REQUIRED, 0.0 };
+    }
+
+    const GraphicsInfo graphics(desc, this->m_context->m_features, this->LayoutOf(desc));
+    VkGraphicsPipelineCreateInfo info = graphics.info;
+    info.flags = VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT;
+    return MakeTimed(this->m_context->m_device, this->m_cache, info);
+}
+
+Pipelines::Made Pipelines::MakePart(const PipelineDesc& desc, PipelinePart part) const {
+    if (IsWithoutMemory("parts")) {
+        return { .result = VK_ERROR_OUT_OF_DEVICE_MEMORY };
+    }
+
+    const GraphicsInfo graphics(desc, this->m_context->m_features, this->LayoutOf(desc));
+    VkGraphicsPipelineLibraryCreateInfoEXT library = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT, &graphics.rendering };
+    VkGraphicsPipelineCreateInfo info = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &library };
+    info.flags = VK_PIPELINE_CREATE_LIBRARY_BIT_KHR;
+    info.pDynamicState = graphics.info.pDynamicState;
+    info.layout = graphics.info.layout;
+
+    // Nothing of the other parts: a driver was seen to link the vertex layout it was given with the output part, and the samples
+    // of a pixel part would have to be those of every output part it is linked with.
+    switch (part) {
+        case PipelinePart::Input:
+            library.flags = VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT;
+            info.pVertexInputState = graphics.info.pVertexInputState;
+            info.pInputAssemblyState = graphics.info.pInputAssemblyState;
+            break;
+        case PipelinePart::Vertex:
+            library.flags = VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT;
+            info.stageCount = 1;
+            info.pStages = &graphics.stages[0];
+            info.pViewportState = graphics.info.pViewportState;
+            info.pRasterizationState = graphics.info.pRasterizationState;
+            break;
+        case PipelinePart::Pixel:
+            library.flags = VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT;
+            info.stageCount = 1;
+            info.pStages = &graphics.stages[1];
+            info.pDepthStencilState = graphics.info.pDepthStencilState;
+            break;
+        case PipelinePart::Output:
+            library.flags = VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT;
+            info.pMultisampleState = graphics.info.pMultisampleState;
+            info.pColorBlendState = graphics.info.pColorBlendState;
+            break;
+    }
+
+    return MakeTimed(this->m_context->m_device, this->m_cache, info);
+}
+
+Pipelines::Made Pipelines::Link(const PipelineDesc& desc, std::span<const VkPipeline, PIPELINE_PARTS> parts) const {
+    VkPipelineLibraryCreateInfoKHR libraries = { VK_STRUCTURE_TYPE_PIPELINE_LIBRARY_CREATE_INFO_KHR };
+    libraries.libraryCount = static_cast<uint32_t>(parts.size());
+    libraries.pLibraries = parts.data();
+    VkGraphicsPipelineCreateInfo info = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &libraries };
+    info.layout = this->LayoutOf(desc);
+    // Without the cache: a link takes less time than a look into it.
+    return MakeTimed(this->m_context->m_device, VK_NULL_HANDLE, info);
 }
 
 VkPipeline Pipelines::GetCompute(const Program* program) {
