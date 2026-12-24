@@ -71,12 +71,12 @@ bool CMap::QueryGroundTypeTerrain(C3Vector* pos, uint32_t* groundType) {
     int32_t col = cellX & MAP_CELL_INDEX_MASK;
     int32_t row = cellY & MAP_CELL_INDEX_MASK;
 
-    if (chunk->header->holes & CMap::s_holeMask[4 * (row >> 1) + (col >> 1)]) {
+    if (chunk->IsHole(col, row)) {
         return false;
     }
 
-    uint32_t layer = (CMap::s_2bitSplatMask[col] & chunk->predTex[row]) >> CMap::s_2bitSplatShft[col];
-    GroundEffectTextureRec* rec = g_groundEffectTextureDB.GetRecord(chunk->layers[layer].effectId);
+    uint32_t layer = (CMap::s_2bitSplatMask[col] & chunk->data->predominantLayer[row]) >> CMap::s_2bitSplatShft[col];
+    GroundEffectTextureRec* rec = g_groundEffectTextureDB.GetRecord(chunk->layers[layer].effect);
 
     if (!rec) {
         return false;
@@ -110,7 +110,7 @@ bool CMap::QueryShadow(C3Vector* pos) {
 
     int32_t shadowX = CMath::fint_(y * OO_COORD_TO_SHADOW - 0.5f) & 0x3F;
     int32_t shadowY = CMath::fint_(x * OO_COORD_TO_SHADOW - 0.5f) & 0x3F;
-    uint8_t mamp = area->header->mampValue;
+    const uint32_t mamp = area->tile->weightsShift;
     int32_t bitX = shadowX >> mamp;
 
     return (chunk->shadowMap[(bitX >> 3) + (shadowY >> mamp) * (8 >> mamp)] & (1 << (bitX & 7))) != 0;

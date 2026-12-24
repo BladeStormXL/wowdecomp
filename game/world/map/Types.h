@@ -28,7 +28,7 @@ class CMapObjDefMapObjDefGroupLink;
 
 class CMapAreaTexture {
     public:
-    char* m_texName;
+    const char* m_texName;
     HTEXTURE m_texture;
 };
 
@@ -228,28 +228,5 @@ struct SIffChunk {
     void* data;
 };
 
-struct SMLayer {
-    enum LAYER_FLAGS : int32_t {
-        NONE = 0,
-        ANIMATION_DIRECTION_MASK = 7,
-        ANIMATION_SPEED_INDEX_MASK = 7,
-        ANIMATED = 0x40,
-        OVERBRIGHT = 0x80,
-        USE_ALPHA_MAP = 0x100,
-        ALPHA_MAP_COMPRESSED = 0x200,
-        USE_CUBE_MAP_REFLECTION = 0x400,
-        ANIMATED_OR_OVERBRIGHT = 0xC0,
-        BIG_ALPHA_MERGE_BLOCK_MASK = 0x4C0,
-    };
-
-    enum LAYER_BITS : int32_t {
-        ANIMATION_SPEED_SHIFT = 3,
-    };
-
-    uint32_t textureId;
-    uint32_t flags;
-    uint32_t offsetInMCAL;
-    uint32_t effectId; // GroundEffectTexture ID; remains 32-bit in 3.3.5.
-};
 
 typedef float DepthCoordTable[256];

@@ -1344,7 +1344,7 @@ void CWorldScene::UpdateOcclusion(CSortEntry* entry) {
     while (chunk) {
         CMapChunk* next = entry->chunkOcclusionList.Next(chunk);
 
-        if (!chunk->header->holes) {
+        if (chunk->data->holes == TERRAIN_NO_HOLE) {
             chunk->sortListLink.Unlink();
 
             if (CWorldScene::s_occlusionFarDepth > chunk->distToCamera && CWorldScene::s_occlusionNearDepth < chunk->distToCamera) {
@@ -2860,7 +2860,7 @@ void CWorldScene::CullDoodadsExterior(TSList<CMapBaseObjLink, TSGetExplicitLink<
         CMapDoodadDef* doodadDef = static_cast<CMapDoodadDef*>(link->owner);
 
         if (doodadDef->fadeLevel < fadeLevel) {
-            if (CMap::header.flags & SMMapHeader::MAP_FLAGS::UNKNOWN_8) {
+            if (CMap::s_map.flags & TerrainMap::F_DOODADS_SORTED_BY_SIZE) {
                 return;
             }
         } else if (doodadDef->model && (doodadDef->flags & MAPOBJ_FLAG_PREPARED)) {
@@ -2969,7 +2969,7 @@ void CWorldScene::CullChunks(CSortEntry* sortEntry, uint32_t index) {
             CWorldScene::CullDoodadsExterior(&chunk->doodadDefLinkList, CWorldView::GetFadeLevelForDistance(chunk->distToCamera));
 
             if (CWorldScene::frustumStack[CWorldScene::frustumIndex].Cull(chunk->bbox2) && !CWorldOcclusion::QueryBuffer(&chunk->bbox2, CWorldOcclusion::QUERY_FLAG_NONE)) {
-                if (chunk->header->holes != 0xFFFF) {
+                if (chunk->data->holes != TERRAIN_ALL_HOLES) {
                     CWorldScene::s_chunksRendered++;
                     chunk->RenderPrep();
 
@@ -2998,7 +2998,7 @@ void CWorldScene::CullChunks(CSortEntry* sortEntry, uint32_t index) {
                 }
 
                 if (occlude) {
-                    if (chunk->header->holes) {
+                    if (chunk->data->holes != TERRAIN_NO_HOLE) {
                         CWorldScene::sortTable.table[index].chunkOcclusionList.LinkToTail(chunk);
                     } else {
                         chunk->GetVertexPosition(CMapChunk::cornerVertexIndex[CMapChunk::nearCornerIndex], &corner);

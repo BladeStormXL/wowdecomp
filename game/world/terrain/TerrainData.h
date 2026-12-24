@@ -6,6 +6,7 @@
 #include <memory>
 #include <span>
 #include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
 #include "engine/math/geometry/CAaBox.h"
 #include "game/world/buildings/BuildingData.h"
 
@@ -217,7 +218,7 @@ struct TerrainTile {
     /// Three signed bytes for each height: 127 is a length of one.
     std::span<const int8_t> normals;
     /// TERRAIN_HEIGHTS_PER_CHUNK colours for each chunk that has some, in the order of the bytes the file has.
-    std::span<const uint32_t> colors;
+    std::span<const CImVector> colors;
     std::span<const uint8_t> shadows;
     std::span<const uint8_t> weights;
     std::span<const TerrainTexture> textures;
@@ -249,6 +250,8 @@ struct TerrainMap {
         F_VERTEX_COLORS = 0x2,
         /// The weights of the layers are a byte a place, and the four layers of a chunk are blended in one pass.
         F_BIG_WEIGHTS = 0x4,
+        /// The models each chunk names are sorted from the largest to the smallest.
+        F_DOODADS_SORTED_BY_SIZE = 0x8,
     };
 
     uint32_t flags = 0;

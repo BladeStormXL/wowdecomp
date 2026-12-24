@@ -165,7 +165,7 @@ CMapAreaMed* CMap::areaMedArray[MAP_AREA_COUNT];
 
 CMapArea* CMap::m_areaTable[MAP_AREA_COUNT];
 
-SMAreaInfo CMap::m_areaInfo[MAP_AREA_COUNT];
+TerrainMap CMap::s_map;
 
 int32_t CMap::bActive;
 
@@ -221,7 +221,6 @@ TSList<CMapDoodadDef, TSGetExplicitLink<CMapDoodadDef> > CMap::doodadDefList = T
 
 C3Vector CMap::s_subchunkCoords[5] = { C3Vector(0.0f, 0.0f, 0.0f), C3Vector(0.0f, -SMOLTILE_SIZE, 0.0f), C3Vector(-SMOLTILE_SIZE, -SMOLTILE_SIZE, 0.0f), C3Vector(-SMOLTILE_SIZE, 0.0f, 0.0f), C3Vector(-HALF_SMOLTILE_SIZE, -HALF_SMOLTILE_SIZE, 0.0f) };
 
-uint32_t CMap::s_holeMask[16] = { 0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000, 0x4000, 0x8000 };
 
 int32_t CMap::s_fanIndices[8] = { 17, 0, 0, 1, 18, 17, 1, 18 };
 
@@ -243,9 +242,7 @@ TSList<CChunkLiquid, TSGetExplicitLink<CChunkLiquid> > CMap::mapChunkLiquidUpdat
 
 CMapLowDetail CMap::s_lowDetail;
 
-SMMapHeader CMap::header;
 
-uint32_t CMap::version;
 
 int32_t CMap::bPreload = 1;
 
@@ -555,9 +552,7 @@ void CMap::Initialize() {
     memset(CMap::areaMedArray, 0, sizeof(CMap::areaMedArray));
     memset(CMap::m_areaTable, 0, sizeof(CMap::m_areaTable));
 
-    for (uint32_t i = 0; i < sizeof(CMap::m_areaInfo) / sizeof(CMap::m_areaInfo[0]); i++) {
-        CMap::m_areaInfo[i].flags = 0;
-    }
+    CMap::s_map.tiles.fill(false);
 
     CMap::scCollideList.SetCount(CMap::COLLIDE_LIST_SIZE);
 
@@ -752,7 +747,7 @@ void CMap::ValidateShaders() {
     CMap::enableSpecular = (CWorld::enables & Enables::Enable_Specular) && (CWorld::enables & Enables::Enable_PixelShaders);
 
     bool valid = false;
-    bool bigAlpha = (CMap::header.flags & SMMapHeader::MAP_FLAGS::BIG_ALPHA) != 0;
+    bool bigAlpha = CMap::s_map.BigWeights();
     CMap::gTerrainPixelShadersValid = false;
     CMap::enableSpecularTerrain = false;
 

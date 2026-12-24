@@ -135,9 +135,12 @@ TerrainHoles WidenHoles(uint16_t holes) {
     return wide;
 }
 
-/** Whether a text has a closing zero at or after a place. */
+/// A name of a file is copied into buffers of the length of a path, with room left for what is added to it.
+constexpr size_t MAX_NAME_LENGTH = 240;
+
+/** Whether a text has a closing zero at or after a place, near enough for the name of a file. */
 bool EndsAfter(Bytes text, size_t at) {
-    for (size_t i = at; i < text.size(); i++) {
+    for (size_t i = at; i < text.size() && i - at <= MAX_NAME_LENGTH; i++) {
         if (text[i] == std::byte(0)) {
             return true;
         }
@@ -757,7 +760,7 @@ std::unique_ptr<TerrainTile> ReadTerrainTile(Bytes file, const TerrainMapFacts& 
     Layout layout;
     const size_t chunksAt = AddList<TerrainChunk>(layout, TERRAIN_CHUNKS_PER_TILE);
     const size_t heightsAt = AddList<float>(layout, TERRAIN_CHUNKS_PER_TILE * TERRAIN_HEIGHTS_PER_CHUNK);
-    const size_t colorsAt = AddList<uint32_t>(layout, colorCount * TERRAIN_HEIGHTS_PER_CHUNK);
+    const size_t colorsAt = AddList<CImVector>(layout, colorCount * TERRAIN_HEIGHTS_PER_CHUNK);
     const size_t liquidFloatsAt = AddList<float>(layout, liquidSizes.floats);
     const size_t texturesAt = AddList<TerrainTexture>(layout, textureAt.size());
     const size_t layersAt = AddList<TerrainLayer>(layout, layerCount);
@@ -809,7 +812,7 @@ std::unique_ptr<TerrainTile> ReadTerrainTile(Bytes file, const TerrainMapFacts& 
         }
 
         const uint32_t at = Load<uint32_t>(offsets, static_cast<size_t>(nameId) * sizeof(uint32_t));
-        return at < text.size() ? static_cast<uint32_t>(base + at) : NO_NAME;
+        return EndsAfter(text, at) ? static_cast<uint32_t>(base + at) : NO_NAME;
     };
 
     std::span<DoodadPlacement> placedDoodads = Place<DoodadPlacement>(block, doodadsAt, doodadCount);
@@ -851,7 +854,7 @@ std::unique_ptr<TerrainTile> ReadTerrainTile(Bytes file, const TerrainMapFacts& 
     std::span<TerrainChunk> chunks = Place<TerrainChunk>(block, chunksAt, TERRAIN_CHUNKS_PER_TILE);
     std::span<float> heights = Place<float>(block, heightsAt, TERRAIN_CHUNKS_PER_TILE * TERRAIN_HEIGHTS_PER_CHUNK);
     std::span<int8_t> normals = Place<int8_t>(block, normalsAt, TERRAIN_CHUNKS_PER_TILE * NORMALS_SIZE);
-    std::span<uint32_t> colors = Place<uint32_t>(block, colorsAt, colorCount * TERRAIN_HEIGHTS_PER_CHUNK);
+    std::span<CImVector> colors = Place<CImVector>(block, colorsAt, colorCount * TERRAIN_HEIGHTS_PER_CHUNK);
     std::span<uint8_t> shadows = Place<uint8_t>(block, shadowsAt, shadowBytes);
     std::span<uint8_t> weights = Place<uint8_t>(block, weightsAt, weightBytes);
     std::span<TerrainLayer> layers = Place<TerrainLayer>(block, layersAt, layerCount);
@@ -891,7 +894,7 @@ std::unique_ptr<TerrainTile> ReadTerrainTile(Bytes file, const TerrainMapFacts& 
 
         if (parts.hasColors) {
             chunk.colors = nextColors;
-            memcpy(colors.data() + nextColors, parts.colors.data(), TERRAIN_HEIGHTS_PER_CHUNK * sizeof(uint32_t));
+            memcpy(static_cast<void*>(colors.data() + nextColors), parts.colors.data(), TERRAIN_HEIGHTS_PER_CHUNK * sizeof(CImVector));
             nextColors += TERRAIN_HEIGHTS_PER_CHUNK;
         }
 
@@ -1286,7 +1289,7 @@ std::unique_ptr<LowDetailTerrain> ReadLowDetailTerrain(Bytes file, ReadReport& r
 
             placed[i].name = Load<uint32_t>(buildingNameAt.bytes, static_cast<size_t>(nameId) * sizeof(uint32_t));
 
-            if (placed[i].name >= buildingNames.bytes.size()) {
+            if (!EndsAfter(buildingNames.bytes, placed[i].name)) {
                 return Refuse(report, MODF, "a building without a name");
             }
 

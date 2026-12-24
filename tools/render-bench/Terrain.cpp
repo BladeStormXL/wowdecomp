@@ -407,7 +407,8 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
             }
 
             for (uint32_t i = 0; i < TERRAIN_HEIGHTS_PER_CHUNK; i++) {
-                sum += tile.colors[chunk.colors + i];
+                const CImVector& color = tile.colors[chunk.colors + i];
+                sum += static_cast<uint32_t>(color.b) | static_cast<uint32_t>(color.g) << 8 | static_cast<uint32_t>(color.r) << 16 | static_cast<uint32_t>(color.a) << 24;
             }
         }
 

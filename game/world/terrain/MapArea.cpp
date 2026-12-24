@@ -1,6 +1,10 @@
 #include "game/world/terrain/CMapArea.h"
+#include "game/world/terrain/TerrainRead.h"
 #include "game/world/map/MapDefs.h"
 #include <cstring>
+#include <memory>
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/console/IConsole.h"
 #include "engine/services/AsyncFile.h"
 #include "engine/storm/storm.h"
 #include "engine/math/geometry/CiRect.h"
@@ -17,6 +21,53 @@
 #include "engine/math/cmath.h"
 #include "game/world/liquid/CChunkLiquid.h"
 
+/**
+ * How a tile comes in.
+ *
+ * The file thread reads the bytes of its file into a block that a load owns. A job thread turns them into the
+ * structures of the client, from that block and a copy of what it needs of the map, touching nothing else. The main
+ * thread then attaches the result to the area: its textures, and later its chunks as the camera comes near.
+ *
+ * A load belongs to its area while the read runs. When the area goes first, the read is cancelled and the load goes
+ * with the file object, once the threads have let go of it.
+ */
+struct TerrainTileLoad {
+    std::unique_ptr<std::byte[]> file;
+    uint32_t size = 0;
+    bool parsed = false;
+    TerrainMapFacts facts;
+    std::unique_ptr<TerrainTile> tile;
+    ReadReport report;
+
+    void Parse() {
+        if (!this->parsed) {
+            this->tile = ReadTerrainTile(Bytes(this->file.get(), this->size), this->facts, this->report);
+            this->file.reset();
+            this->parsed = true;
+        }
+    }
+};
+
+struct TagText {
+    char text[5];
+
+    explicit TagText(uint32_t tag) : text{ static_cast<char>(tag >> 24), static_cast<char>(tag >> 16), static_cast<char>(tag >> 8), static_cast<char>(tag), 0 } {}
+};
+
+/**
+ * Says what the reader of a tile found wrong or left aside: one line of the console for each kind, once for the
+ * file. Called on the main thread, when what was read is attached.
+ */
+static void LogReport(const char* fileName, const ReadReport& report) {
+    if (report.reason) {
+        ConsoleWriteA("Tile refused: %s: %s%s%s", ERROR_COLOR, fileName, report.reason, report.chunk ? ", in " : "", report.chunk ? TagText(report.chunk).text : "");
+    }
+
+    if (report.unknownChunk) {
+        ConsoleWriteA("Tile with a chunk no reader knows: %s: %s", WARNING_COLOR, fileName, TagText(report.unknownChunk).text);
+    }
+}
+
 void CMapArea::Destroy() {
 }
 
@@ -24,10 +75,9 @@ void CMapArea::Initialize() {
 }
 
 void CMapArea::FreeAsyncObject(CAsyncObject* object) {
-    void* buffer = object->buffer;
-    uint32_t size = object->size;
+    TerrainTileLoad* load = static_cast<TerrainTileLoad*>(object->userParseArg);
     AsyncFileReadDestroyObject(object);
-    CMapArea::FreeAsyncLoadBuffer(buffer, size);
+    delete load;
 }
 
 bool CWorldScene::InsideFrustumRect(CiRect* rect) {
@@ -108,14 +158,11 @@ void CMapArea::LoadTerrainTexture(CMapAreaTexture& mapAreaTexture, int32_t textu
 
     bool shaders = g_theGxDevicePtr->Caps().m_texTarget[1] && g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Vertex] && g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel];
 
-    uint8_t flags = 0;
+    const uint32_t flags = this->tile->textures[textureId].flags;
 
-    if (this->textureFlags) {
-        flags = this->textureFlags[textureId];
-    }
-
-    if ((flags & TEXTURE_FLAG_NO_SPECULAR) || !CMap::enableSpecularTerrain) {
-        if (!(flags & TEXTURE_FLAG_NO_SPECULAR) || shaders) {
+    // Without its file of shine and without pixel shaders, a layer is drawn black.
+    if ((flags & TerrainTexture::F_NO_SPECULAR) || !CMap::enableSpecularTerrain) {
+        if (!(flags & TerrainTexture::F_NO_SPECULAR) || shaders) {
             mapAreaTexture.m_texture = CMap::LoadTexture(mapAreaTexture.m_texName);
         } else {
             CImVector color;
@@ -157,16 +204,9 @@ void CMapArea::PurgeChunks(CiRect* chunkRect) {
 
 CMapChunk* CMapArea::PrepareChunk(int32_t x, int32_t y) {
     STORM_ASSERT(GetChunk(x, y) == NULL);
+    STORM_ASSERT(this->tile);
 
     int32_t index = x + MAP_CHUNKS_PER_AREA_AXIS * y;
-
-    bool firstUse = true;
-
-    if (this->chunkInfo[index].flags & SMChunkInfo::F_PREPARED) {
-        firstUse = false;
-    }
-
-    this->chunkInfo[index].flags |= SMChunkInfo::F_PREPARED;
 
     CMapChunk* chunk = CMap::AllocMapChunk();
     CMapBaseObjLink* link = CMap::AllocBaseObjLink(chunk);
@@ -180,7 +220,7 @@ CMapChunk* CMapArea::PrepareChunk(int32_t x, int32_t y) {
     chunk->cOffset.y = y + this->tileChunkIndex.y;
     chunk->sOffset.x = 8 * (x + this->tileChunkIndex.x);
     chunk->sOffset.y = 8 * (y + this->tileChunkIndex.y);
-    chunk->Create(reinterpret_cast<SIffChunk*>(static_cast<uint8_t*>(this->rawAreaData) + this->chunkInfo[index].offset), firstUse);
+    chunk->Create(*this->tile, this->tile->chunks[index]);
 
     return chunk;
 }
@@ -219,112 +259,62 @@ void CMapArea::Update(int32_t addToScene, CiRect* chunkRect) {
     }
 }
 
-void CMapArea::LoadTextures(char* texNames, uint32_t size) {
-    STORM_ASSERT(texNames);
-
-    uint32_t offset = 0;
+void CMapArea::LoadTextures() {
     int32_t streaming = SFile::IsStreamingMode();
 
     this->m_textures.m_chunk = 16;
 
-    if (!size) {
-        return;
-    }
-
-    do {
+    for (const TerrainTexture& texture : this->tile->textures) {
         CMapAreaTexture* areaTexture = this->m_textures.New();
-        areaTexture->m_texName = &texNames[offset];
+        areaTexture->m_texName = this->tile->Name(texture.name);
         areaTexture->m_texture = nullptr;
 
         if (!streaming) {
             this->LoadTerrainTexture(this->m_textures.m_data[this->m_textures.Count() - 1], this->m_textures.Count() - 1);
         }
-
-        while (texNames[offset]) {
-            offset++;
-        }
-
-        offset++;
-    } while (offset < size);
+    }
 }
 
-void CMapArea::ProcessIffChunks() {
+/** Makes the area of a tile that was read; an area without ground of a tile that was refused. */
+void CMapArea::Attach(std::unique_ptr<TerrainTile> read) {
     STORM_ASSERT(CMap::bActive);
-    STORM_ASSERT(this->rawAreaData);
+    STORM_ASSERT(!this->tile);
 
-    SIffChunk* mIffChunk = static_cast<SIffChunk*>(this->rawAreaData);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MVER);
-#if defined(WOWDECOMP_ASSERTIONS)
-    const uint32_t adtVersion = *reinterpret_cast<const uint32_t*>(&mIffChunk->data);
-    STORM_ASSERT(adtVersion == 0x0012);
-#endif
-
-    auto* headerChunk = reinterpret_cast<SIffChunk*>(reinterpret_cast<uint8_t*>(&mIffChunk->data) + mIffChunk->size);
-    mIffChunk = headerChunk;
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MHDR);
-    uint8_t* header = reinterpret_cast<uint8_t*>(&headerChunk->data);
-    this->header = reinterpret_cast<SMAreaHeader*>(header);
-    mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mcin);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MCIN);
-    this->chunkInfo = reinterpret_cast<SMChunkInfo*>(&mIffChunk->data);
-    mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mtex);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MTEX);
-    char* textureNames = reinterpret_cast<char*>(&mIffChunk->data);
-    mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mddf);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MDDF);
-    this->doodadDef = reinterpret_cast<SMDoodadDef*>(&mIffChunk->data);
-    mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->modf);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MODF);
-    this->mapObjDef = reinterpret_cast<SMMapObjDef*>(&mIffChunk->data);
-    mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mmdx);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MMDX);
-    this->m2FileNames = reinterpret_cast<char*>(&mIffChunk->data);
-    mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mwmo);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MWMO);
-    this->wmoFileNames = reinterpret_cast<char*>(&mIffChunk->data);
-    mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mmid);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MMID);
-    this->modelFilenamesOffsets = reinterpret_cast<uint32_t*>(&mIffChunk->data);
-    mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mwid);
-    STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MWID);
-    this->wmoFilenamesOffsets = reinterpret_cast<uint32_t*>(&mIffChunk->data);
-
-    if (this->header->flags & SMAreaHeader::FLAGS::HAS_FLYING_BBOX) {
-        mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mfbo);
-        STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MFBO);
-        this->flyingBbox = reinterpret_cast<int16_t*>(&mIffChunk->data);
-    }
-
-    if (this->header->mh2o) {
-        mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mh2o);
-        STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MH2O);
-        if (mIffChunk->size) {
-            void* mem = SMemAlloc(sizeof(Liquid::CAreaData), __FILE__, __LINE__, 0);
-            Liquid::CAreaData* liquid = mem ? new (mem) Liquid::CAreaData(nullptr) : nullptr;
-            this->liquid = liquid;
-            liquid->SetData(&mIffChunk->data);
-        }
-    }
-
-    if (this->header->mtxf) {
-        mIffChunk = reinterpret_cast<SIffChunk*>(header + this->header->mtxf);
-        STORM_ASSERT(mIffChunk->token == SIffChunk::TOKEN_MTXF);
-        this->textureFlags = reinterpret_cast<int32_t*>(&mIffChunk->data);
-    }
-
-    this->LoadTextures(textureNames, reinterpret_cast<SIffChunk*>(header + this->header->mtex)->size);
-
-    this->doodadDefCount = reinterpret_cast<SIffChunk*>(header + this->header->mddf)->size / sizeof(SMDoodadDef);
-    this->mapObjDefCount = reinterpret_cast<SIffChunk*>(header + this->header->modf)->size / sizeof(SMMapObjDef);
+    this->tile = read ? std::move(read) : MakeEmptyTerrainTile();
+    this->LoadTextures();
 }
 
-void CMapArea::AsyncCallback(void* param) {
+void CMapArea::CancelLoad() {
+    if (this->asyncObject) {
+        // A read the file thread still holds frees its load itself, once the thread has let go of it.
+        if (AsyncFile::Cancel(this->asyncObject, CMapArea::FreeAsyncObject)) {
+            delete this->load;
+        }
+
+        this->asyncObject = nullptr;
+        this->load = nullptr;
+    }
+}
+
+void CMapArea::ParseCallback(void* param) {
+    static_cast<TerrainTileLoad*>(param)->Parse();
+}
+
+void CMapArea::PostloadCallback(void* param) {
     CMapArea* area = static_cast<CMapArea*>(param);
 
-    area->ProcessIffChunks();
     AsyncFileReadDestroyObject(area->asyncObject);
     area->asyncObject = nullptr;
-    area->adtFile = nullptr;
+
+    std::unique_ptr<TerrainTileLoad> load(area->load);
+    area->load = nullptr;
+    load->Parse();
+
+    char fileName[256];
+    SStrPrintf(fileName, sizeof(fileName), "%s\\%s_%d_%d.adt", CMap::mapPath, CMap::mapName, area->index.x, area->index.y);
+    LogReport(fileName, load->report);
+
+    area->Attach(std::move(load->tile));
 }
 
 CMapArea::CMapArea() {
@@ -333,68 +323,35 @@ CMapArea::CMapArea() {
     this->tileChunkIndex.x = 0;
     this->tileChunkIndex.y = 0;
     this->chunkLinkList.SetLinkOffset(offsetof(CMapBaseObjLink, refLink));
-    this->adtFile = nullptr;
+    this->load = nullptr;
     this->asyncObject = nullptr;
     memset(this->chunkTable, 0, sizeof(this->chunkTable));
-    this->rawAreaData = nullptr;
-    this->rawAreaDataSize = 0;
-    this->unused_008C = 0;
-    this->doodadDef = nullptr;
-    this->mapObjDef = nullptr;
-    this->chunkInfo = nullptr;
-    this->doodadDefCount = 0;
-    this->mapObjDefCount = 0;
-    this->m2FileNames = nullptr;
-    this->wmoFileNames = nullptr;
-    this->modelFilenamesOffsets = nullptr;
-    this->wmoFilenamesOffsets = nullptr;
-    this->flyingBbox = nullptr;
-    this->textureFlags = nullptr;
-    this->liquid = nullptr;
 }
 
 void CMapArea::Load(const char* fileName) {
-    CMap::SafeOpen(fileName, &this->adtFile);
-    this->rawAreaDataSize = SFileGetFileSize(this->adtFile, nullptr);
-    STORM_ASSERT(rawAreaDataSize > 0);
-    STORM_ASSERT(rawAreaData == NULL);
-    this->rawAreaData = CMapArea::AllocAsyncLoadBuffer(this->rawAreaDataSize);
-    STORM_ASSERT(rawAreaData != NULL);
+    STORM_ASSERT(!this->IsRequested());
+
+    SFileImpl* file = nullptr;
+    CMap::SafeOpen(fileName, &file);
+
+    this->load = new TerrainTileLoad();
+    this->load->facts = TerrainMapFacts(CMap::s_map);
+    this->load->size = SFileGetFileSize(file, nullptr);
+    this->load->file = std::make_unique_for_overwrite<std::byte[]>(this->load->size);
+
     this->asyncObject = AsyncFileReadAllocObject();
     STORM_ASSERT(asyncObject);
-    this->asyncObject->file = this->adtFile;
-    this->asyncObject->buffer = this->rawAreaData;
-    this->asyncObject->size = this->rawAreaDataSize;
+    this->asyncObject->file = file;
+    this->asyncObject->buffer = this->load->file.get();
+    this->asyncObject->size = this->load->size;
     this->asyncObject->userArg = this;
-    this->asyncObject->userPostloadCallback = &CMapArea::AsyncCallback;
+    this->asyncObject->userPostloadCallback = &CMapArea::PostloadCallback;
+    this->asyncObject->userParseCallback = &CMapArea::ParseCallback;
+    this->asyncObject->userParseArg = this->load;
     AsyncFileReadObject(this->asyncObject, 0);
 }
 
-namespace {
-
-}
-
 CMapArea::~CMapArea() {
-    STORM_ASSERT(adtFile == NULL);
     STORM_ASSERT(asyncObject == NULL);
-
-    if (this->liquid) {
-        SMemFree(this->liquid, __FILE__, __LINE__, 0);
-        this->liquid = nullptr;
-    }
-
-    if (this->rawAreaData) {
-        CMapArea::FreeAsyncLoadBuffer(this->rawAreaData, this->rawAreaDataSize);
-    }
-
-    this->unused_008C = 0;
-    this->doodadDef = nullptr;
-    this->mapObjDef = nullptr;
-    this->chunkInfo = nullptr;
-    this->doodadDefCount = 0;
-    this->mapObjDefCount = 0;
-    this->m2FileNames = nullptr;
-    this->wmoFileNames = nullptr;
-    this->modelFilenamesOffsets = nullptr;
-    this->wmoFilenamesOffsets = nullptr;
+    STORM_ASSERT(load == NULL);
 }
