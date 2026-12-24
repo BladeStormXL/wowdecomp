@@ -10,6 +10,7 @@
 #include <string_view>
 #include <system_error>
 #include <thread>
+#include <utility>
 #include <windows.h>
 #include "engine/platform/Gui.h"
 #include "engine/platform/ProgressWindow.h"
@@ -132,6 +133,8 @@ class ProgressWindow::Window {
     };
 
     static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+    /// The buttons of the title bar that WindowProc handles without the system.
+    static bool IsCaptionButton(WPARAM hit) { return hit == HTCLOSE || hit == HTMINBUTTON; }
 
     void Run();
     bool WaitUntilWorthShowing();
@@ -186,6 +189,8 @@ class ProgressWindow::Window {
     State m_painted;
     HWND m_window = nullptr;
     HWND m_button = nullptr;
+    /// The button of the title bar the player holds down, or HTNOWHERE.
+    WPARAM m_held = HTNOWHERE;
     HFONT m_font = nullptr;
     HFONT m_headingFont = nullptr;
     uint32_t m_dpi = 96;
@@ -347,7 +352,7 @@ void ProgressWindow::Window::Open() {
     windowClass.cbSize = sizeof(windowClass);
     windowClass.lpfnWndProc = &Window::WindowProc;
     windowClass.hInstance = instance;
-    windowClass.hIcon = static_cast<HICON>(LoadImageA(instance, "BlizzardIcon.ico", IMAGE_ICON, 0, 0, LR_DEFAULTSIZE));
+    windowClass.hIcon = static_cast<HICON>(LoadImageA(instance, "BlizzardIcon.ico", IMAGE_ICON, 0, 0, LR_DEFAULTSIZE | LR_SHARED));
     windowClass.hCursor = LoadCursorA(nullptr, IDC_ARROW);
     windowClass.lpszClassName = L"ProgressWindow";
     RegisterClassExW(&windowClass);
@@ -625,6 +630,33 @@ LRESULT CALLBACK ProgressWindow::Window::WindowProc(HWND window, UINT message, W
             }
 
             return 0;
+        }
+
+        case WM_NCLBUTTONDOWN:
+        case WM_NCLBUTTONDBLCLK: {
+            self->m_held = HTNOWHERE;
+
+            // While one of these is held down the system runs a loop without timers: a job that closes the window would wait for it.
+            if (IsCaptionButton(wParam)) {
+                self->m_held = wParam;
+                return 0;
+            }
+
+            break;
+        }
+
+        case WM_NCLBUTTONUP: {
+            const WPARAM held = std::exchange(self->m_held, HTNOWHERE);
+
+            if (IsCaptionButton(wParam)) {
+                if (held == wParam) {
+                    PostMessageW(window, WM_SYSCOMMAND, wParam == HTCLOSE ? SC_CLOSE : SC_MINIMIZE, lParam);
+                }
+
+                return 0;
+            }
+
+            break;
         }
 
         case WM_MOUSEACTIVATE: {

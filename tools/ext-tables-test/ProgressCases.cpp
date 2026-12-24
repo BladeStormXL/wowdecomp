@@ -369,6 +369,80 @@ void ProgressCases() {
         CHECK(SecondsOf(start) < 1.0);
     }
 
+    Case("progress: closed while the player holds a button of the title bar");
+    {
+        for (const WPARAM button : { HTCLOSE, HTMINBUTTON }) {
+            const ext_progress_desc desc = Description(EXT_PROGRESS_CANCEL, "A job", 10);
+            const ext_progress_handle handle = s_api.open(&desc);
+            const HWND window = OpenedAfter(before);
+            PostMessageW(window, WM_NCLBUTTONDOWN, button, 0);
+            Sleep(100);
+            CHECK(IsWindow(window) && !IsIconic(window) && !s_api.is_cancelled(handle));
+
+            // The job may end from a thread of its own: a wait without end fails here instead of stopping the test.
+            std::atomic<bool> closed = false;
+            std::thread([&closed, handle] {
+                closed = s_api.close(handle) == 1;
+            }).detach();
+
+            for (int i = 0; i < 100 && !closed; i++) {
+                Sleep(10);
+            }
+
+            CHECK(closed && !IsWindow(window));
+
+            if (!closed) {
+                ExitProcess(1);
+            }
+        }
+    }
+
+    Case("progress: the buttons of the title bar still work");
+    {
+        const ext_progress_desc desc = Description(EXT_PROGRESS_CANCEL, "A job", 10);
+        const ext_progress_handle handle = s_api.open(&desc);
+        const HWND window = OpenedAfter(before);
+        // Let go beside the button: nothing.
+        PostMessageW(window, WM_NCLBUTTONDOWN, HTCLOSE, 0);
+        PostMessageW(window, WM_NCLBUTTONUP, HTCAPTION, 0);
+        PostMessageW(window, WM_NCLBUTTONUP, HTCLOSE, 0);
+        Sleep(100);
+        CHECK(IsWindow(window) && !s_api.is_cancelled(handle));
+        PostMessageW(window, WM_NCLBUTTONDOWN, HTMINBUTTON, 0);
+        PostMessageW(window, WM_NCLBUTTONUP, HTMINBUTTON, 0);
+        Sleep(400);
+        CHECK(IsWindow(window) && IsIconic(window));
+        ShowWindowAsync(window, SW_SHOWNOACTIVATE);
+        Sleep(400);
+        CHECK(!IsIconic(window));
+        PostMessageW(window, WM_NCLBUTTONDOWN, HTCLOSE, 0);
+        PostMessageW(window, WM_NCLBUTTONUP, HTCLOSE, 0);
+        Sleep(400);
+        CHECK(!IsWindow(window) && s_api.is_cancelled(handle) == 1);
+        CHECK(s_api.close(handle) == 1);
+    }
+
+    Case("progress: many windows leave nothing behind");
+    {
+        auto round = [] {
+            const ext_progress_desc desc = Description(EXT_PROGRESS_CANCEL, "A job", 10);
+            CHECK(s_api.close(s_api.open(&desc)) == 1);
+        };
+
+        round();
+        const DWORD user = GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS);
+        const DWORD gdi = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+
+        for (int i = 0; i < 40; i++) {
+            round();
+        }
+
+        const DWORD userAfter = GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS);
+        const DWORD gdiAfter = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+        printf("    user objects %lu then %lu, gdi objects %lu then %lu\n", user, userAfter, gdi, gdiAfter);
+        CHECK(userAfter < user + 20 && gdiAfter < gdi + 20);
+    }
+
     Case("progress: beside a game that fills the screen, whose thread handles no message");
     {
         WNDCLASSW gameClass = {};

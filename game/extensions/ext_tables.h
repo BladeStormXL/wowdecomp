@@ -300,7 +300,8 @@ typedef struct ext_files_api {
 
 /*
  * Every function may be called from any thread, and two threads may be in them at once: `close` while an `update` runs is
- * safe. They work from ext_host_start on, before the game has a window or a graphics device and while it plays.
+ * safe. Not from DllMain: `open` and `close` wait for a thread that starts or ends, which Windows holds back until DllMain
+ * returns. They work from ext_host_start on, before the game has a window or a graphics device and while it plays.
  *
  * The window lives and is drawn on a thread of its own: it needs no message of the thread that opened it, which may work
  * without a pause. Several may be open at once; each is placed a step beside the others.
@@ -448,7 +449,7 @@ typedef struct ext_shaders_api {
      * or from the provider of "files". The pack is lost with a new version of the client or a `rebuild`: call it at each
      * start, for a program that is there it costs a few microseconds.
      *
-     * It works on the calling thread, up to a few milliseconds for a large program: on the main thread during the game a
+     * It works on the calling thread, a few milliseconds for a large program of the game: on the main thread during the game a
      * whole file is a pause that can be seen. `refused` may be null; it must not block, as `write` of "files".
      */
     int (*add)(const void* bytes, uint32_t size, ext_shaders_refused refused, void* user);

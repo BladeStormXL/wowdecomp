@@ -1,5 +1,6 @@
 #include "game/extensions/Common.h"
 #include "engine/platform/ProgressWindow.h"
+#include "game/ecs/Ecs.h"
 #include <memory>
 #include <mutex>
 #include <unordered_map>
@@ -7,6 +8,8 @@
 // The table "progress": windows of the client that show how far a job of the DLL is, each known by a number.
 
 namespace ExtensionTables {
+    static RunningCalls s_running;
+
     struct Progress {
         ProgressWindow m_window;
         const bool m_canCancel;
@@ -34,6 +37,8 @@ namespace ExtensionTables {
     }
 
     static ext_progress_handle ApiOpen(const ext_progress_desc* desc) {
+        RunningCalls::Scope running(s_running);
+
         if (!Serving() || !desc || desc->struct_size < sizeof(ext_progress_desc) || (desc->flags & ~(EXT_PROGRESS_CANCEL | EXT_PROGRESS_NO_TOTAL))) {
             return 0;
         }
@@ -71,6 +76,8 @@ namespace ExtensionTables {
     }
 
     static int ApiUpdate(ext_progress_handle handle, uint32_t current, uint32_t total, const char* message, const char* line) {
+        RunningCalls::Scope running(s_running);
+
         std::shared_ptr<Progress> progress = Serving() ? Find(handle) : nullptr;
 
         if (!progress) {
@@ -87,11 +94,15 @@ namespace ExtensionTables {
     }
 
     static int ApiIsCancelled(ext_progress_handle handle) {
+        RunningCalls::Scope running(s_running);
+
         std::shared_ptr<Progress> progress = Serving() ? Find(handle) : nullptr;
         return progress && progress->m_canCancel && progress->m_window.ClosedByPlayer();
     }
 
     static int ApiClose(ext_progress_handle handle) {
+        RunningCalls::Scope running(s_running);
+
         std::shared_ptr<Progress> progress;
 
         {
@@ -124,6 +135,10 @@ namespace ExtensionTables {
 
         for (auto& [handle, progress] : open) {
             progress->m_window.Close();
+        }
+
+        if (!s_running.End()) {
+            Ecs::ExtensionHostKeepLoaded("the extension host is still inside a call of the table \"progress\" on another thread: left loaded");
         }
     }
 

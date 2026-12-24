@@ -38,13 +38,17 @@ namespace ExtensionTables {
             return 0;
         }
 
-        switch (GxVk::MakeShadersAgain()) {
-            case GxVk::ShadersAgain::ThisStart:
-                return EXT_SHADERS_THIS_START;
-            case GxVk::ShadersAgain::NextStart:
-                return EXT_SHADERS_NEXT_START;
-            default:
-                return 0;
+        try {
+            switch (GxVk::MakeShadersAgain()) {
+                case GxVk::ShadersAgain::ThisStart:
+                    return EXT_SHADERS_THIS_START;
+                case GxVk::ShadersAgain::NextStart:
+                    return EXT_SHADERS_NEXT_START;
+                default:
+                    return 0;
+            }
+        } catch (const std::exception&) {
+            return 0;
         }
     }
 
