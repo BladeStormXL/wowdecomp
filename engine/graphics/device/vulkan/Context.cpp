@@ -742,6 +742,10 @@ VkResult Context::Allocate(VmaAllocationCreateInfo& allocation, bool onCard, Fun
 }
 
 Buffer Context::CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, BufferMemory memory, const char* name) {
+    if (this->Refuses(name)) {
+        return {};
+    }
+
     VkBufferCreateInfo info = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
     info.size = std::max<VkDeviceSize>(size, 1);
     info.usage = usage | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
@@ -859,6 +863,10 @@ static VkFormat SrgbTwin(VkFormat format) {
 }
 
 Image Context::CreateImage(const ImageDesc& desc) {
+    if (this->Refuses(desc.name)) {
+        return {};
+    }
+
     constexpr VkImageUsageFlags TARGET = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
     static std::atomic<uint64_t> s_images = 0;
     Image image;

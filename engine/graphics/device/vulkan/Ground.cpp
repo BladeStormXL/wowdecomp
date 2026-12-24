@@ -292,6 +292,7 @@ void Ground::Destroy() {
     this->m_placesUsed = 0;
     this->m_hasOrigin = false;
     this->m_submission = 0;
+    this->m_refusedIn = 0;
     this->m_emptySince.reset();
     this->ForgetView();
     this->m_context = nullptr;
@@ -460,6 +461,11 @@ void Ground::ChunkMade(const GroundChunk& chunk) {
         return;
     }
 
+    // A number that is none, such as -1, would take all the memory there is.
+    if (chunk.number >= GROUND_CHUNK_NUMBERS) {
+        return;
+    }
+
     if (chunk.number >= this->m_chunks.size()) {
         this->m_chunks.resize(static_cast<size_t>(chunk.number) + 1);
     }
@@ -506,7 +512,8 @@ void Ground::ChunkMade(const GroundChunk& chunk) {
         values.repeats[i] = layer.scale > 0.0f ? static_cast<float>(CELLS) / layer.scale : static_cast<float>(CELLS);
         // The color stands in for heights that are not there: its alpha says nothing about them.
         values.heightScale[i] = layer.heights ? layer.heightScale : 0.0f;
-        values.heightOffset[i] = layer.heightOffset;
+        // One without any height could never show, and where it is alone its part would be 0 of 0.
+        values.heightOffset[i] = values.heightScale[i] == 0.0f && layer.heightOffset == 0.0f ? 1.0f : layer.heightOffset;
         values.movementX[i] = layer.movementX;
         values.movementY[i] = layer.movementY;
         values.reflects |= static_cast<uint32_t>(layer.reflects) << i;
@@ -525,6 +532,15 @@ bool Ground::Begin() {
         return true;
     }
 
+    if (this->m_refusedIn != this->m_frames->Current() && this->MakeCommon()) {
+        return true;
+    }
+
+    this->m_refusedIn = this->m_frames->Current();
+    return false;
+}
+
+bool Ground::MakeCommon() {
     // One for each time one of the two buffers grows, which doubles it: more than may be in use together. They are used again.
     constexpr uint32_t SETS = 32;
     const VkDescriptorPoolSize size = { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, SETS * 2 };
@@ -706,7 +722,8 @@ bool Ground::WriteIndices(const GroundChunk& chunk, Chunk& kept) {
             const std::span<uint8_t> to = this->m_indices.Write(*this->m_frames, i, bytes);
 
             if (to.empty()) {
-                this->m_indices.Destroy(*this->m_context);
+                // The lists before this one are on their way to it.
+                this->m_indices.Retire(*this->m_frames);
                 return false;
             }
 
@@ -1091,7 +1108,16 @@ bool Ground::WriteBlocks(Chunk& chunk) {
     Buffer& page = this->m_pages[number];
 
     if (!page.handle) {
+        if (this->m_refusedIn == this->m_frames->Current()) {
+            return false;
+        }
+
         page = this->m_context->CreateBuffer(PAGE_CHUNKS * bytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Device, "Ground blocks");
+
+        if (!page.handle) {
+            this->m_refusedIn = this->m_frames->Current();
+            return false;
+        }
     }
 
     const std::span<uint8_t> to = CopyTo(*this->m_frames, this->m_frames->Uploads(), page, chunk.place % PAGE_CHUNKS * bytes, static_cast<uint32_t>(bytes));

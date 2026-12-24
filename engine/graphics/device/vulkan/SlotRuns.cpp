@@ -44,6 +44,11 @@ void SlotRuns::Free(uint32_t first, uint32_t count, const Frames& frames) {
     }
 }
 
+void SlotRuns::Return(uint32_t first, uint32_t count) {
+    this->Join(first, count);
+    this->m_refused = UINT32_MAX;
+}
+
 void SlotRuns::Collect(Frames& frames) {
     while (!this->m_leaving.empty() && frames.Done(this->m_leaving.front().submission)) {
         this->Join(this->m_leaving.front().first, this->m_leaving.front().count);

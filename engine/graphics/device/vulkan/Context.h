@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <vector>
 #include "engine/graphics/device/vulkan/Vk.h"
 
@@ -82,6 +83,18 @@ class Context {
     /// What the GPU is done with, some of it perhaps not destroyed yet: an object that finds no memory waits for it. Set by Frames.
     Releases* m_releases = nullptr;
     Features m_features;
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    /// For a test: whether an object is to be refused, by the name it is created with, as by a driver without memory.
+    std::function<bool(const char* name)> m_refuses;
+#endif
+    bool Refuses([[maybe_unused]] const char* name) const {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        return name && this->m_refuses && this->m_refuses(name);
+#else
+        return false;
+#endif
+    }
+
     /// The largest buffer the GPU takes: CreateBuffer has none above it. A test lowers it to be without memory.
     VkDeviceSize m_maxBufferBytes = 0;
     /// The images one descriptor set may hold, beside as many samplers as Bindless wants. WOW_VK_IMAGE_SLOTS (debug features) is the

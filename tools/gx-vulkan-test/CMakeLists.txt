@@ -31,6 +31,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/engine/graphics/device/BuildingFormulas.cpp
     ${CMAKE_SOURCE_DIR}/engine/graphics/device/gpu-resources/Buffer.cpp
     ${CMAKE_SOURCE_DIR}/engine/math/C2Vector.cpp
+    ${CMAKE_SOURCE_DIR}/engine/math/C3Vector.cpp
     ${CMAKE_SOURCE_DIR}/engine/models/ModelFormulas.cpp
     ${CMAKE_SOURCE_DIR}/engine/models/ModelMaterials.cpp
     ${CMAKE_SOURCE_DIR}/engine/models/ModelSurfaces.cpp
