@@ -108,6 +108,8 @@ static const char USAGE[] =
     "  -device 1          no scene: small drawings with one right answer for the depth bias and the occlusion queries\n"
     "  -tables 1          no scene: prints what the client holds of the tables it reads as rows, from which files, and\n"
     "                     writes those files under <out>\\tables\n"
+    "  -light-places <maps>  no scene: the light of ten places of each map at four hours, beside a second rule, written to\n"
+    "                     light-places.txt. The maps are numbers or names of folders, with commas between them\n"
     "  -light <count>     no scene: asks the day and night code for the light of that many places, times and weathers of\n"
     "                     the maps of the light table, and writes the answers to light-answers.txt\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
@@ -263,6 +265,8 @@ struct Options {
     int32_t device = 0;
     /// In place of the scenes: that many questions to the light of the day and night code (Light.h).
     uint32_t light = 0;
+    /// In place of the scenes: the light of ten places of each of these maps (Light.h).
+    std::string lightPlaces;
     /// In place of the scenes: what the client holds of the tables it reads as rows (Tables.h).
     bool tables = false;
     /// Points asked around the camera of each scene; 0 for none.
@@ -749,6 +753,18 @@ static void PaintTables() {
     EventPostCloseEx(s_context);
 }
 
+/** The only frame of -light-places. */
+static void PaintLightPlaces() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const std::string path = s_options.out + "\\light-places.txt";
+    s_exitCode = LightPlacesWrite(path.c_str(), s_options.lightPlaces.c_str()) ? EXIT_DONE : EXIT_SCENE;
+    SetStep(STEP_DONE);
+    EventPostCloseEx(s_context);
+}
+
 /** The only frame of -light. */
 static void PaintLight() {
     if (s_step == STEP_DONE) {
@@ -829,6 +845,11 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
 
     if (s_options.light) {
         PaintLight();
+        return;
+    }
+
+    if (!s_options.lightPlaces.empty()) {
+        PaintLightPlaces();
         return;
     }
 
@@ -1718,6 +1739,8 @@ static int Run(int argc, char** argv) {
             s_options.buildings = std::max(atoi(value), 0);
         } else if (option == "-tables") {
             s_options.tables = atoi(value) != 0;
+        } else if (option == "-light-places") {
+            s_options.lightPlaces = value;
         } else if (option == "-light") {
             s_options.light = static_cast<uint32_t>(std::max(atoi(value), 0));
         } else if (option == "-queries") {

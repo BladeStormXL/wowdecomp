@@ -63,10 +63,9 @@ struct Source {
 std::map<int32_t, std::vector<Source>> LightsByMap() {
     std::map<int32_t, std::vector<Source>> maps;
 
-    for (int32_t i = 0; i < g_lightDB.GetNumRecords(); i++) {
-        const LightRec* light = g_lightDB.GetRecordByIndex(i);
-        const C3Vector position(light->m_gameCoords[0], light->m_gameCoords[1], light->m_gameCoords[2]);
-        maps[light->m_continentID].push_back({ light->m_id, position, light->m_gameFalloff.h, position.x == 0.0f && position.y == 0.0f && position.z == 0.0f });
+    for (const LightRow& light : g_lightTable.Rows()) {
+        const C3Vector position(light.position[0], light.position[1], light.position[2]);
+        maps[light.map].push_back({ static_cast<int32_t>(light.id), position, light.falloffEnd, position.x == 0.0f && position.y == 0.0f && position.z == 0.0f });
     }
 
     return maps;
@@ -75,8 +74,8 @@ std::map<int32_t, std::vector<Source>> LightsByMap() {
 std::vector<int32_t> ParamsIds() {
     std::vector<int32_t> ids;
 
-    for (int32_t i = 0; i < g_lightParamsDB.GetNumRecords(); i++) {
-        ids.push_back(g_lightParamsDB.GetRecordByIndex(i)->m_id);
+    for (const LightParamsRow& params : g_lightParamsTable.Rows()) {
+        ids.push_back(static_cast<int32_t>(params.id));
     }
 
     return ids;
@@ -113,7 +112,7 @@ void WriteBands(FILE* file, const DayNight::CurrentLight& light) {
 
 /** The bands of one set of parameters, with no place. */
 void AskParams(FILE* file, int32_t paramsId, int32_t time) {
-    const auto* params = g_lightParamsDB.GetRecord(paramsId);
+    const auto* params = g_lightParamsTable.Find(static_cast<uint32_t>(paramsId));
 
     if (!params) {
         fputs(" none", file);

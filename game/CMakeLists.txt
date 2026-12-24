@@ -14,6 +14,7 @@ add_library(WoWCommon STATIC
     entities/game-objects/GameObjectDefs.cpp
     spells/Lightning.cpp
     world/lighting/DayNight.cpp
+    world/lighting/LightFromData.cpp
     world/lighting/LightsAndFog.cpp
     world/time/WowTime.cpp
 )

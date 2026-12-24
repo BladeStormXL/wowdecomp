@@ -219,7 +219,7 @@ class Table {
         this->m_sources = std::move(loading.counts);
         this->m_index.Build(loading.ids);
         this->m_shadowIndex.Build(loading.shadowIds);
-        // Two rows of one id inside a stock file: the 3.3.5 client finds the last one by its id.
+        // Two rows of one id inside a 3.3.5 file: the 3.3.5 client finds the last one by its id.
         for (size_t row = 0; row < this->m_rows.size(); ++row) {
             if (this->m_kinds[row] == SourceKind::Stock) {
                 this->m_index.Set(loading.ids[row], static_cast<uint32_t>(row));
@@ -377,7 +377,7 @@ class Table {
             }
             for (const RowColumn& member : members) {
                 if (member.field < 0 || static_cast<uint64_t>(member.field) + member.elements > layout.fields) {
-                    return report.Refuse(std::string(Row::LAYOUT.name) + ": a member of the row is read from a field the stock file does not have");
+                    return report.Refuse(std::string(Row::LAYOUT.name) + ": a member of the row is read from a field the 3.3.5 file does not have");
                 }
             }
             const Marks marks = loading.Mark();

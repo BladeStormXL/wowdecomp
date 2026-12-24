@@ -17,3 +17,16 @@
  * @return         false when the file cannot be written
  */
 bool LightAnswersWrite(const char* path, uint32_t count);
+
+/**
+ * The light of ten places of each map at four hours, as text: the light the day and night code gives, and beside it
+ * the light a second rule gives from the rows of the newer tables alone. The second rule takes the sphere that
+ * covers the place most and mixes it over the light of the whole map; the day and night code blends every sphere
+ * that reaches the place, one after the other, over the light of the whole map or over the light of a map without
+ * one. Where the two differ, the lines show by how much.
+ *
+ * @param path    the file written
+ * @param maps    the maps, by number or by the name of their folder, with commas between them
+ * @return        false when the file cannot be written
+ */
+bool LightPlacesWrite(const char* path, const char* maps);

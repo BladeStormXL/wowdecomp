@@ -12,6 +12,26 @@
  * 3.3.5 file lacks keeps the value given here.
  */
 
+/// Light rows the client asks for by id. Row 1 is the light of map 0 at 0, 0, 0: the light of a map that has none for
+/// the whole of it.
+enum LIGHT_ID : int32_t {
+    LIGHT_ID_DEFAULT = 1,
+};
+
+/// LightParams rows the client asks for by id: the one that lights a ghost on the screen of the characters.
+enum LIGHT_PARAMS_ID : int32_t {
+    LIGHT_PARAMS_ID_GHOST = 3,
+};
+
+/// The flags of a LightSkybox row the client tests.
+enum LIGHT_SKYBOX_FLAGS : int32_t {
+    LIGHT_SKYBOX_FLAG_NONE                          = 0x00000000,
+    /// The animation of the skybox follows the time of day.
+    LIGHT_SKYBOX_FLAG_FULL_DAY                      = 0x00000001,
+    /// Kept blended with the skyboxes under it even at full weight.
+    LIGHT_SKYBOX_FLAG_COMBINE_PROCEDURAL_AND_SKYBOX = 0x00000002,
+};
+
 /** A light of a map: a sphere, or the light of the whole map when its place is 0, 0, 0. */
 struct LightRow {
     static constexpr Formats::TableLayout LAYOUT = { "Light", 0x5F16BC84 };
@@ -138,7 +158,7 @@ struct LightDataRow {
 
     uint32_t id = 0;
     uint32_t paramsId = 0;
-    /// In half minutes from midnight, 0 to 2879.
+    /// In half minutes from midnight, 0 to 2879, in the low half of the number: the files have one more bit set above it.
     uint32_t time = 0;
     uint32_t direct = 0;
     uint32_t ambient = 0;

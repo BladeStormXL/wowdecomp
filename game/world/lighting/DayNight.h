@@ -15,7 +15,7 @@
 #include "engine/services/Types.h"
 
 class LightFloatBandRec;
-class LightParamsRec;
+struct LightParamsRow;
 
 class C2Vector;
 class C3Vector;
@@ -26,12 +26,13 @@ class CGxQuery;
 class C44Matrix;
 class CPortalView;
 namespace DayNight { class DNPlanet; }
-class LightRec;
+struct LightRow;
+struct LightSkyboxRow;
 
 // 3.3.5 typeid name: g_areaLights is a TSGrowableArray<LightRef> of 4-byte
 // elements (member name inferred).
 struct LightRef {
-    const LightRec* m_rec;
+    const LightRow* m_rec;
 };
 
 struct DNKeyframe {
@@ -49,6 +50,8 @@ struct CurrentLight {
     struct SkyboxBlend {
         uint32_t m_id;
         float m_weight;
+        /// The row of the id. The 3.3.5 file and the newer one may both have a row of one id: the id alone does not say which.
+        const LightSkyboxRow* m_row = nullptr;
     };
 
     CImVector ambient;
@@ -73,6 +76,12 @@ struct CurrentLight {
     SkyboxBlend skyboxes [3];
     uint32_t cloudTypeId;
     float cloudWeight;
+    /// The ambient light from the horizon and from the ground. The 3.3.5 bands have one ambient: both are then that one.
+    CImVector horizonAmbient;
+    CImVector groundAmbient;
+    /// The Light row and the LightParams row with the most weight in what was blended; 0 for none.
+    uint32_t lightId = 0;
+    uint32_t paramsId = 0;
 
     CurrentLight();
     CurrentLight& operator=(const CurrentLight& source);
@@ -266,21 +275,21 @@ class DNStars {
 
 namespace DayNight {
     float InterpFloatBand(const LightFloatBandRec* rec, int32_t now, int32_t bandIndex);
-    float CalcIndividualColorFromDBRec(int32_t time, const LightParamsRec* params, int32_t band);
-    void LoadLightingBands(int32_t time, CurrentLight* light, const LightParamsRec* params);
+    float CalcIndividualColorFromDBRec(int32_t time, const LightParamsRow* params, int32_t band);
+    void LoadLightingBands(int32_t time, CurrentLight* light, const LightParamsRow* params);
     float CalcFogRate(float fogStart, float fogEnd);
-    void CalcColors(int32_t time, CurrentLight* light, const LightParamsRec* params);
+    void CalcColors(int32_t time, CurrentLight* light, const LightParamsRow* params);
     void BlendColors(CurrentLight* dst, const CurrentLight* src, float t);
-    const LightParamsRec* GetLightParams(const LightRec* light, int32_t param);
+    const LightParamsRow* GetLightParams(const LightRow* light, int32_t param);
     void SetLightColors();
     DNOverrideSky* GetOverrideSky(const char* path, uint32_t flags);
     void LoadMap(int32_t mapId);
     void LightLoad(TSGrowableArray<LightRef>& lights, int32_t mapId);
     void ColorLerpBytes(CImVector* out, const CImVector* a, const CImVector* b, float t);
     void BlendOutputs(CurrentLight* dst, const CurrentLight* src, float t);
-    void BlendAreaLightColors(CurrentLight* dst, const LightRec* light, int32_t underwater);
-    void BlendAreaLight(CurrentLight* dst, const LightRec* light, int32_t underwater, float maxFade);
-    void BlendZoneLight(CurrentLight* dst, const LightRec* light, int32_t underwater, float maxFade, float distPct);
+    void BlendAreaLightColors(CurrentLight* dst, const LightRow* light, int32_t underwater);
+    void BlendAreaLight(CurrentLight* dst, const LightRow* light, int32_t underwater, float maxFade);
+    void BlendZoneLight(CurrentLight* dst, const LightRow* light, int32_t underwater, float maxFade, float distPct);
     void DoAreaLights(CurrentLight* light, int32_t underwater);
     void UpdateFog();
     void SetDirection();
@@ -359,7 +368,7 @@ struct AreaLightOverride {
     };
 
     uint32_t m_id;
-    LightRec* m_light;
+    LightRow* m_light;
     float m_fade;
     STATE m_state;
     uint32_t m_lastTime;

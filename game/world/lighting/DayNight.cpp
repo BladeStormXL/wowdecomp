@@ -24,10 +24,9 @@
 #include "engine/math/NTempest.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/LightFloatBandRec.h"
-#include "game/data/records/LightParamsRec.h"
-#include "game/data/records/LightRec.h"
-#include "game/data/records/LightSkyboxRec.h"
 #include "game/data/records/LiquidTypeRec.h"
+#include "game/world/lighting/LightFromData.h"
+#include "game/world/lighting/LightState.h"
 #include "game/world/time/GameTime.h"
 #include "game/world/buildings/CPortalView.h"
 #include "game/world/World.h"
@@ -100,7 +99,8 @@ int32_t DayNight::LightQE::s_localSort;
 
 TSHashTable<DayNight::DNOverrideSky, HASHKEY_STRI> DayNight::g_overrideSky;
 
-static CDataAllocator s_lightAllocator(sizeof(LightRec), 16);
+static DayNight::LightState s_lightState;
+static CDataAllocator s_lightAllocator(sizeof(LightRow), 16);
 
 TSGrowableArray<LightRef> DayNight::g_areaLights;
 
@@ -194,28 +194,36 @@ static const uint8_t s_cloudAlphaTable[12] = { 255, 255, 255, 255, 255, 255, 255
 static C2Vector s_cloudLightCurve[8] = { C2Vector(0.16666667f, 1.0f), C2Vector(0.19444445f, 1.0f), C2Vector(0.2013889f, 1.0f), C2Vector(0.22916667f, 1.0f), C2Vector(0.89583331f, 1.0f), C2Vector(0.9236111f, 1.0f), C2Vector(0.88888890f, 1.0f), C2Vector(0.91666669f, 1.0f) };
 
 static C3Vector GetLightPosition(const LightRef* light) {
-    return C3Vector(light->m_rec->m_gameCoords[0], light->m_rec->m_gameCoords[1], light->m_rec->m_gameCoords[2]);
+    return C3Vector(light->m_rec->position[0], light->m_rec->position[1], light->m_rec->position[2]);
 }
 
-const LightParamsRec* DayNight::GetLightParams(const LightRec* light, int32_t param) {
-    return g_lightParamsDB.GetRecord(light->m_lightParamsID[param]);
+const LightParamsRow* DayNight::GetLightParams(const LightRow* light, int32_t param) {
+    return DayNight::ParamsOfLight(*light, static_cast<uint32_t>(param));
 }
 
-CImVector DayNight::LoadLightIntBand(int32_t time, const LightParamsRec* params, int32_t band) {
+CImVector DayNight::LoadLightIntBand(int32_t time, const LightParamsRow* params, int32_t band) {
     LightIntBandRec rec;
-    g_lightIntBandDB.GetRecord(band + 18 * params->m_id - 17, &rec);
+    g_lightIntBandDB.GetRecord(band + 18 * params->id - 17, &rec);
     return InterpolateIntBand(rec, time);
 }
 
-float DayNight::CalcIndividualColorFromDBRec(int32_t time, const LightParamsRec* params, int32_t band) {
+float DayNight::CalcIndividualColorFromDBRec(int32_t time, const LightParamsRow* params, int32_t band) {
     LightFloatBandRec rec;
-    g_lightFloatBandDB.GetRecord(band + 6 * params->m_id - 5, &rec);
+    g_lightFloatBandDB.GetRecord(band + 6 * params->id - 5, &rec);
     return DayNight::InterpFloatBand(&rec, time, band);
 }
 
-void DayNight::LoadLightingBands(int32_t time, CurrentLight* light, const LightParamsRec* params) {
+void DayNight::LoadLightingBands(int32_t time, CurrentLight* light, const LightParamsRow* params) {
+    light->paramsId = params->id;
+
+    if (DayNight::LoadLightData(time, light, params)) {
+        return;
+    }
+
     light->diffuse = DayNight::LoadLightIntBand(time, params, 0);
     light->ambient = DayNight::LoadLightIntBand(time, params, 1);
+    light->horizonAmbient = light->ambient;
+    light->groundAmbient = light->ambient;
     light->skyColors[0] = DayNight::LoadLightIntBand(time, params, 2);
     light->skyColors[1] = DayNight::LoadLightIntBand(time, params, 3);
     light->skyColors[2] = DayNight::LoadLightIntBand(time, params, 4);
@@ -246,15 +254,16 @@ void DayNight::LoadLightingBands(int32_t time, CurrentLight* light, const LightP
     light->cloudDensity = DayNight::CalcIndividualColorFromDBRec(time, params, 3);
     light->floatBand4 = DayNight::CalcIndividualColorFromDBRec(time, params, 4);
     light->floatBand5 = DayNight::CalcIndividualColorFromDBRec(time, params, 5);
-    light->highlightSky = static_cast<float>(params->m_highlightSky);
-    light->glow = params->m_glow;
-    light->waterShallowAlpha = params->m_waterShallowAlpha;
-    light->waterDeepAlpha = params->m_waterDeepAlpha;
-    light->oceanShallowAlpha = params->m_oceanShallowAlpha;
-    light->oceanDeepAlpha = params->m_oceanDeepAlpha;
-    light->skyboxes[0].m_id = params->m_lightSkyboxID;
+    light->highlightSky = static_cast<float>(params->highlightSky);
+    light->glow = params->glow;
+    light->waterShallowAlpha = params->waterShallowAlpha;
+    light->waterDeepAlpha = params->waterDeepAlpha;
+    light->oceanShallowAlpha = params->oceanShallowAlpha;
+    light->oceanDeepAlpha = params->oceanDeepAlpha;
+    light->skyboxes[0].m_id = params->lightSkyboxId;
+    light->skyboxes[0].m_row = DayNight::SkyboxOfParams(*params);
     light->skyboxes[0].m_weight = 1.0f;
-    light->cloudTypeId = params->m_cloudTypeID;
+    light->cloudTypeId = params->cloudTypeId;
     light->cloudWeight = 1.0f;
 }
 
@@ -267,6 +276,13 @@ void DayNight::BlendColors(CurrentLight* dst, const CurrentLight* src, float t) 
 
     dst->diffuse = DayNight::InterpColor(dst->diffuse, src->diffuse, t);
     dst->ambient = DayNight::InterpColor(dst->ambient, src->ambient, t);
+    dst->horizonAmbient = DayNight::InterpColor(dst->horizonAmbient, src->horizonAmbient, t);
+    dst->groundAmbient = DayNight::InterpColor(dst->groundAmbient, src->groundAmbient, t);
+
+    if (t >= 0.5f) {
+        dst->paramsId = src->paramsId;
+    }
+
     for (uint32_t i = 0; i < CurrentLight::NUM_SKY_COLORS; i++) {
         dst->skyColors[i] = DayNight::InterpColor(dst->skyColors[i], src->skyColors[i], t);
     }
@@ -294,10 +310,10 @@ void DayNight::BlendColors(CurrentLight* dst, const CurrentLight* src, float t) 
 void DayNight::LightLoad(TSGrowableArray<LightRef>& lights, int32_t mapId) {
     uint32_t count = 1;
 
-    for (int32_t i = 0; i < g_lightDB.GetNumRecords(); i++) {
-        const LightRec* light = g_lightDB.GetRecordByIndex(i);
+    for (const LightRow& row : g_lightTable.Rows()) {
+        const LightRow* light = &row;
 
-        if (light->m_continentID == mapId && (light->m_gameCoords[0] != 0.0f || light->m_gameCoords[1] != 0.0f || light->m_gameCoords[2] != 0.0f)) {
+        if (light->map == mapId && (light->position[0] != 0.0f || light->position[1] != 0.0f || light->position[2] != 0.0f)) {
             count++;
         }
     }
@@ -306,14 +322,14 @@ void DayNight::LightLoad(TSGrowableArray<LightRef>& lights, int32_t mapId) {
     lights.SetCount(count);
     uint32_t index = 1;
 
-    for (int32_t i = 0; i < g_lightDB.GetNumRecords(); i++) {
-        const LightRec* light = g_lightDB.GetRecordByIndex(i);
+    for (const LightRow& row : g_lightTable.Rows()) {
+        const LightRow* light = &row;
 
-        if (light->m_continentID != mapId) {
+        if (light->map != mapId) {
             continue;
         }
 
-        if (light->m_gameCoords[0] == 0.0f && light->m_gameCoords[1] == 0.0f && light->m_gameCoords[2] == 0.0f) {
+        if (light->position[0] == 0.0f && light->position[1] == 0.0f && light->position[2] == 0.0f) {
             hasDefault = 1;
             lights.m_data[0].m_rec = light;
         } else {
@@ -322,7 +338,7 @@ void DayNight::LightLoad(TSGrowableArray<LightRef>& lights, int32_t mapId) {
     }
 
     if (!hasDefault) {
-        lights.m_data[0].m_rec = g_lightDB.GetRecord(LIGHT_ID_DEFAULT);
+        lights.m_data[0].m_rec = g_lightTable.Find(LIGHT_ID_DEFAULT);
     }
 }
 
@@ -360,7 +376,7 @@ float DayNight::CalcFogRate(float fogStart, float fogEnd) {
     return 1.5f;
 }
 
-void DayNight::CalcColors(int32_t time, CurrentLight* light, const LightParamsRec* params) {
+void DayNight::CalcColors(int32_t time, CurrentLight* light, const LightParamsRow* params) {
     DayNight::LoadLightingBands(time, light, params);
 
     if (light->FogEnd < 10.0f) {
@@ -463,7 +479,7 @@ bool DayNight::LightQE::HasHigherPriority(const LightQE& a, const LightQE& b) {
         return b.dist <= a.dist;
     }
 
-    return b.subscript->m_rec->m_gameFalloff.l <= a.subscript->m_rec->m_gameFalloff.l;
+    return b.subscript->m_rec->falloffStart <= a.subscript->m_rec->falloffStart;
 }
 
 void DayNight::DNInfo::AddZoneLight(int32_t lightId, float blend) {
@@ -471,7 +487,7 @@ void DayNight::DNInfo::AddZoneLight(int32_t lightId, float blend) {
         return;
     }
 
-    LightRec* light = g_lightDB.GetRecord(lightId);
+    const LightRow* light = g_lightTable.Find(lightId);
 
     if (!light) {
         return;
@@ -588,6 +604,16 @@ void DayNight::BlendOutputs(CurrentLight* dst, const CurrentLight* src, float t)
 
     DayNight::ColorLerpBytes(&color, &dst->ambient, &src->ambient, t);
     dst->ambient = color;
+    DayNight::ColorLerpBytes(&color, &dst->horizonAmbient, &src->horizonAmbient, t);
+    dst->horizonAmbient = color;
+    DayNight::ColorLerpBytes(&color, &dst->groundAmbient, &src->groundAmbient, t);
+    dst->groundAmbient = color;
+
+    if (t >= 0.5f) {
+        dst->lightId = src->lightId;
+        dst->paramsId = src->paramsId;
+    }
+
     DayNight::ColorLerpBytes(&color, &dst->diffuse, &src->diffuse, t);
     dst->diffuse = color;
     DayNight::ColorLerpBytes(&color, &dst->ShadowOpacity, &src->ShadowOpacity, t);
@@ -621,12 +647,13 @@ void DayNight::BlendOutputs(CurrentLight* dst, const CurrentLight* src, float t)
     dst->oceanDeepAlpha = src->oceanDeepAlpha < dst->oceanDeepAlpha ? dst->oceanDeepAlpha - (dst->oceanDeepAlpha - src->oceanDeepAlpha) * t : dst->oceanDeepAlpha + (src->oceanDeepAlpha - dst->oceanDeepAlpha) * t;
 
     uint32_t skyboxId = src->skyboxes[0].m_id;
+    const LightSkyboxRow* skyboxRow = src->skyboxes[0].m_row;
 
     if (skyboxId && t > 0.0f) {
         for (int32_t i = 0; i < 3; i++) {
             CurrentLight::SkyboxBlend& skybox = dst->skyboxes[i];
 
-            if (skybox.m_id == skyboxId) {
+            if (skybox.m_id == skyboxId && skybox.m_row == skyboxRow) {
                 skybox.m_weight += t;
 
                 if (skybox.m_weight > 1.0f) {
@@ -639,6 +666,7 @@ void DayNight::BlendOutputs(CurrentLight* dst, const CurrentLight* src, float t)
             if (!skybox.m_id) {
                 skybox.m_weight = t;
                 skybox.m_id = skyboxId;
+                skybox.m_row = skyboxRow;
                 break;
             }
         }
@@ -717,14 +745,15 @@ DayNight::CurrentLight& DayNight::CurrentLight::operator=(const CurrentLight& so
     this->waterDeepAlpha = source.waterDeepAlpha;
     this->oceanShallowAlpha = source.oceanShallowAlpha;
     this->oceanDeepAlpha = source.oceanDeepAlpha;
-    this->skyboxes[0].m_id = source.skyboxes[0].m_id;
-    this->skyboxes[0].m_weight = source.skyboxes[0].m_weight;
-    this->skyboxes[1].m_id = source.skyboxes[1].m_id;
-    this->skyboxes[1].m_weight = source.skyboxes[1].m_weight;
-    this->skyboxes[2].m_id = source.skyboxes[2].m_id;
-    this->skyboxes[2].m_weight = source.skyboxes[2].m_weight;
+    this->skyboxes[0] = source.skyboxes[0];
+    this->skyboxes[1] = source.skyboxes[1];
+    this->skyboxes[2] = source.skyboxes[2];
     this->cloudTypeId = source.cloudTypeId;
     this->cloudWeight = source.cloudWeight;
+    this->horizonAmbient = source.horizonAmbient;
+    this->groundAmbient = source.groundAmbient;
+    this->lightId = source.lightId;
+    this->paramsId = source.paramsId;
     return *this;
 }
 
@@ -906,10 +935,10 @@ DayNight::CurrentLight::CurrentLight() {
     this->oceanDeepAlpha = 0.0f;
 }
 
-void DayNight::BlendAreaLightColors(CurrentLight* dst, const LightRec* light, int32_t underwater) {
+void DayNight::BlendAreaLightColors(CurrentLight* dst, const LightRow* light, int32_t underwater) {
     float progression = DayNight::g_dnInfo.dayProgression * 2880.0f;
     int32_t time = CMath::fint_(progression - 0.5f);
-    const LightParamsRec* params = DayNight::GetLightParams(light, underwater != 0);
+    const LightParamsRow* params = DayNight::GetLightParams(light, underwater != 0);
     DayNight::CalcColors(time, dst, params);
 
     if (DayNight::g_dnInfo.stormBlend > 0.0f) {
@@ -920,27 +949,29 @@ void DayNight::BlendAreaLightColors(CurrentLight* dst, const LightRec* light, in
         DayNight::CalcColors(time, &storm, params);
         DayNight::BlendColors(dst, &storm, DayNight::g_dnInfo.stormBlend);
     }
+
+    dst->lightId = light->id;
 }
 
-void DayNight::BlendAreaLight(CurrentLight* dst, const LightRec* light, int32_t underwater, float maxFade) {
+void DayNight::BlendAreaLight(CurrentLight* dst, const LightRow* light, int32_t underwater, float maxFade) {
     CurrentLight blend;
     DayNight::BlendAreaLightColors(&blend, light, underwater);
 
-    float dx = DayNight::g_dnInfo.lightRefPos.x - light->m_gameCoords[0];
-    float dy = DayNight::g_dnInfo.lightRefPos.y - light->m_gameCoords[1];
-    float dz = DayNight::g_dnInfo.lightRefPos.z - light->m_gameCoords[2];
+    float dx = DayNight::g_dnInfo.lightRefPos.x - light->position[0];
+    float dy = DayNight::g_dnInfo.lightRefPos.y - light->position[1];
+    float dz = DayNight::g_dnInfo.lightRefPos.z - light->position[2];
     float distance = CMath::sqrt_(dx * dx + dz * dz + dy * dy);
     float weight = 1.0f;
 
-    if (light->m_gameFalloff.l < distance) {
-        float fade = 1.0f - (distance - light->m_gameFalloff.l) / (light->m_gameFalloff.h - light->m_gameFalloff.l);
+    if (light->falloffStart < distance) {
+        float fade = 1.0f - (distance - light->falloffStart) / (light->falloffEnd - light->falloffStart);
         weight = fade >= 0.0f ? fade : 0.0f;
     }
 
     DayNight::BlendOutputs(dst, &blend, maxFade <= weight ? maxFade : weight);
 }
 
-void DayNight::BlendZoneLight(CurrentLight* dst, const LightRec* light, int32_t underwater, float maxFade, float distPct) {
+void DayNight::BlendZoneLight(CurrentLight* dst, const LightRow* light, int32_t underwater, float maxFade, float distPct) {
     CurrentLight blend;
     DayNight::BlendAreaLightColors(&blend, light, underwater);
 
@@ -1827,7 +1858,7 @@ void DayNight::DoAreaLights(CurrentLight* light, int32_t underwater) {
         for (uint32_t i = 1; i < DayNight::g_areaLights.m_count; i++) {
             LightRef* areaLight = &DayNight::g_areaLights.m_data[i];
 
-            if (s_useZoneLights && areaLight->m_rec->m_gameFalloff.h < 3.0f) {
+            if (s_useZoneLights && areaLight->m_rec->falloffEnd < 3.0f) {
                 continue;
             }
 
@@ -1837,7 +1868,7 @@ void DayNight::DoAreaLights(CurrentLight* light, int32_t underwater) {
             float dz = DayNight::g_dnInfo.lightRefPos.z - position.z;
             float distanceSq = dx * dx + dz * dz + dy * dy;
 
-            if (areaLight->m_rec->m_gameFalloff.h * areaLight->m_rec->m_gameFalloff.h > distanceSq) {
+            if (areaLight->m_rec->falloffEnd * areaLight->m_rec->falloffEnd > distanceSq) {
                 LightQE entry;
                 entry.dist = distanceSq;
                 entry.subscript = areaLight;
@@ -1867,22 +1898,22 @@ void DayNight::DoAreaLights(CurrentLight* light, int32_t underwater) {
             override->m_fade = fade < 0.0f ? 0.0f : fade;
         }
 
-        const LightRec* overrideLight = override->m_light;
+        const LightRow* overrideLight = override->m_light;
 
         if (override->m_fade > 0.0f) {
-            float dx = DayNight::g_dnInfo.lightRefPos.x - overrideLight->m_gameCoords[0];
-            float dy = DayNight::g_dnInfo.lightRefPos.y - overrideLight->m_gameCoords[1];
-            float dz = DayNight::g_dnInfo.lightRefPos.z - overrideLight->m_gameCoords[2];
+            float dx = DayNight::g_dnInfo.lightRefPos.x - overrideLight->position[0];
+            float dy = DayNight::g_dnInfo.lightRefPos.y - overrideLight->position[1];
+            float dz = DayNight::g_dnInfo.lightRefPos.z - overrideLight->position[2];
 
-            if (overrideLight->m_gameFalloff.h * overrideLight->m_gameFalloff.h > dx * dx + dy * dy + dz * dz) {
+            if (overrideLight->falloffEnd * overrideLight->falloffEnd > dx * dx + dy * dy + dz * dz) {
                 DayNight::BlendAreaLight(light, overrideLight, underwater, override->m_fade);
             }
         }
 
         if (override->m_state == AreaLightOverride::FADE_OUT && override->m_fade == 0.0f) {
-            LightRec* rec = override->m_light;
+            LightRow* rec = override->m_light;
             count--;
-            rec->~LightRec();
+            rec->~LightRow();
             s_lightAllocator.PutData(rec, nullptr, 0);
             s_areaLightOverrides.m_data[i] = s_areaLightOverrides.m_data[count];
             s_areaLightOverrides.SetCount(count);
@@ -2120,13 +2151,13 @@ void DayNight::UnloadMap() {
     DayNight::g_dnInfo.blendSkybox[2] = nullptr;
 
     for (uint32_t i = 0; i < s_areaLightOverrides.m_count; i++) {
-        LightRec* light = s_areaLightOverrides.m_data[i].m_light;
-        light->~LightRec();
+        LightRow* light = s_areaLightOverrides.m_data[i].m_light;
+        light->~LightRow();
         s_lightAllocator.PutData(light, nullptr, 0);
     }
 
     s_areaLightOverrides.m_count = 0;
-    s_lightAllocator.Clear(typeid(LightRec).name(), SLOG_OBJECT, 1);
+    s_lightAllocator.Clear(typeid(LightRow).name(), SLOG_OBJECT, 1);
 
     if (DayNight::g_forceFullUpdate) {
         if (DayNight::g_clouds.m_textures[0]) {
@@ -2342,6 +2373,67 @@ void DayNight::LoadMap(int32_t mapId) {
 DayNight::DNOverrideSky::DNOverrideSky() : m_model(nullptr), m_animLengthMs(0), m_lastTimeOfDay(static_cast<uint32_t>(-2)), m_flags(0) {
 }
 
+/** The sky of a skybox row; none when the row names no model. */
+static DayNight::DNOverrideSky* SkyOfRow(const LightSkyboxRow& skybox) {
+    char path[MAX_PATH];
+    DayNight::SkyboxModel(skybox, path, sizeof(path));
+    return DayNight::GetOverrideSky(path, skybox.flags);
+}
+
+static C3Vector StateColor(CImVector color) {
+    return C3Vector(color.r * (1.0f / 255.0f), color.g * (1.0f / 255.0f), color.b * (1.0f / 255.0f));
+}
+
+/** The light of the frame, as the numbers the rest of the world reads. */
+static void PublishState(const DayNight::CurrentLight& bands) {
+    DayNight::LightState& state = s_lightState;
+    state.direct = StateColor(bands.diffuse);
+    state.ambient = StateColor(bands.ambient);
+    state.horizonAmbient = StateColor(bands.horizonAmbient);
+    state.groundAmbient = StateColor(bands.groundAmbient);
+
+    for (uint32_t i = 0; i < DayNight::CurrentLight::NUM_SKY_COLORS; i++) {
+        state.sky[i] = StateColor(bands.skyColors[i]);
+    }
+
+    state.sun = StateColor(bands.sunCloudColors[0]);
+
+    for (uint32_t i = 0; i < 4; i++) {
+        state.clouds[i] = StateColor(bands.sunCloudColors[1 + i]);
+    }
+
+    state.oceanShallow = StateColor(bands.waterColors[0]);
+    state.oceanDeep = StateColor(bands.waterColors[1]);
+    state.riverShallow = StateColor(bands.waterColors[2]);
+    state.riverDeep = StateColor(bands.waterColors[3]);
+    state.waterAlpha[0] = bands.waterShallowAlpha;
+    state.waterAlpha[1] = bands.waterDeepAlpha;
+    state.waterAlpha[2] = bands.oceanShallowAlpha;
+    state.waterAlpha[3] = bands.oceanDeepAlpha;
+    state.fog.color = StateColor(bands.skyColors[5]);
+    state.fog.end = bands.FogEnd;
+    state.fog.startFraction = bands.fogStartMul;
+    state.fog.rate = bands.fogRate;
+    state.shadowOpacity = bands.ShadowOpacity.r * (1.0f / 255.0f);
+    state.glow = bands.glow;
+    state.skybox = 0;
+    float most = 0.0f;
+
+    for (const DayNight::CurrentLight::SkyboxBlend& blend : bands.skyboxes) {
+        if (blend.m_row && blend.m_weight > most) {
+            most = blend.m_weight;
+            state.skybox = blend.m_id;
+        }
+    }
+
+    state.lightId = bands.lightId;
+    state.paramsId = bands.paramsId;
+}
+
+const DayNight::LightState& DayNight::State() {
+    return s_lightState;
+}
+
 DayNight::DNOverrideSky* DayNight::GetOverrideSky(const char* path, uint32_t flags) {
     if (!path || !*path) {
         return nullptr;
@@ -2386,7 +2478,7 @@ void DayNight::SetColors() {
         if (liquidStatus && liquidLight) {
             if (rec) {
                 STORM_ASSERT(rec->m_lightID);
-                const LightParamsRec* params = g_lightParamsDB.GetRecord(rec->m_lightID);
+                const LightParamsRow* params = g_lightParamsTable.Find(rec->m_lightID);
                 float progression = info.dayProgression * 2880.0f;
                 DayNight::CalcColors(CMath::fint_(progression - 0.5f), &info.bands, params);
             }
@@ -2394,7 +2486,7 @@ void DayNight::SetColors() {
             CurrentLight light;
             float progression = info.dayProgression * 2880.0f;
             int32_t time = CMath::fint_(progression - 0.5f);
-            const LightParamsRec* params = DayNight::GetLightParams(DayNight::g_areaLights.m_data[0].m_rec, liquidStatus != 0);
+            const LightParamsRow* params = DayNight::GetLightParams(DayNight::g_areaLights.m_data[0].m_rec, liquidStatus != 0);
             DayNight::CalcColors(time, &light, params);
 
             if (info.stormBlend > 0.0f) {
@@ -2406,9 +2498,10 @@ void DayNight::SetColors() {
                 DayNight::BlendColors(&light, &storm, info.stormBlend);
             }
 
+            light.lightId = DayNight::g_areaLights.m_data[0].m_rec->id;
             DayNight::DoAreaLights(&light, liquidStatus);
 
-            const LightParamsRec* override;
+            const LightParamsRow* override;
 
             if (info.overrideLightParamsId == -1 || !(override = DayNight::GetLightParams(DayNight::g_areaLights.m_data[0].m_rec, info.overrideLightParamsId))) {
                 info.bands = light;
@@ -2421,18 +2514,16 @@ void DayNight::SetColors() {
                 info.bands.waterDeepAlpha = light.waterDeepAlpha;
                 info.bands.cloudWeight = light.cloudWeight;
                 info.bands.oceanShallowAlpha = light.oceanShallowAlpha;
-                info.bands.skyboxes[0].m_weight = light.skyboxes[0].m_weight;
                 info.bands.oceanDeepAlpha = light.oceanDeepAlpha;
-                info.bands.skyboxes[0].m_id = light.skyboxes[0].m_id;
-                info.bands.skyboxes[1].m_id = light.skyboxes[1].m_id;
-                info.bands.skyboxes[2].m_id = light.skyboxes[2].m_id;
-                info.bands.skyboxes[1].m_weight = light.skyboxes[1].m_weight;
-                info.bands.skyboxes[2].m_weight = light.skyboxes[2].m_weight;
+                info.bands.skyboxes[0] = light.skyboxes[0];
+                info.bands.skyboxes[1] = light.skyboxes[1];
+                info.bands.skyboxes[2] = light.skyboxes[2];
+                info.bands.lightId = light.lightId;
 
-                const LightSkyboxRec* skybox = g_lightSkyboxDB.GetRecord(override->m_lightSkyboxID);
+                const LightSkyboxRow* skybox = DayNight::SkyboxOfParams(*override);
 
                 if (skybox) {
-                    info.skybox = DayNight::GetOverrideSky(skybox->m_name, skybox->m_flags);
+                    info.skybox = SkyOfRow(*skybox);
                     info.skyboxWeight = 1.0f;
                 }
             }
@@ -2447,6 +2538,13 @@ void DayNight::SetColors() {
         info.bands.fogRate = 4.0f;
         info.bands.skyboxes[1].m_id = 0;
         info.bands.skyboxes[2].m_id = 0;
+        info.bands.skyboxes[0].m_row = nullptr;
+        info.bands.skyboxes[1].m_row = nullptr;
+        info.bands.skyboxes[2].m_row = nullptr;
+        info.bands.horizonAmbient = info.bands.ambient;
+        info.bands.groundAmbient = info.bands.ambient;
+        info.bands.lightId = 0;
+        info.bands.paramsId = 0;
         info.bands.highlightSky = 0.0f;
         info.bands.floatBand2 = 0.0f;
         info.bands.cloudDensity = 0.0f;
@@ -2537,15 +2635,15 @@ void DayNight::SetColors() {
             continue;
         }
 
-        const LightSkyboxRec* skybox = g_lightSkyboxDB.GetRecord(blend->m_id);
+        const LightSkyboxRow* skybox = blend->m_row;
 
         if (!skybox) {
             continue;
         }
 
-        DNOverrideSky* sky = DayNight::GetOverrideSky(skybox->m_name, skybox->m_flags);
+        DNOverrideSky* sky = SkyOfRow(*skybox);
         float weight = blend->m_weight;
-        uint32_t flags = skybox->m_flags & LIGHT_SKYBOX_FLAG_COMBINE_PROCEDURAL_AND_SKYBOX;
+        uint32_t flags = skybox->flags & LIGHT_SKYBOX_FLAG_COMBINE_PROCEDURAL_AND_SKYBOX;
 
         if (weight > 0.99f && count && !flags) {
             count = 0;
@@ -2563,6 +2661,9 @@ void DayNight::SetColors() {
 
     info.curve0 = DayNight::InterpTable(s_curveTable0, 4, info.dayProgression);
     info.curve1 = DayNight::InterpTable(s_curveTable1, 2, info.dayProgression);
+    PublishState(info.bands);
+    s_lightState.sunDirection = info.light1.dir;
+    s_lightState.coverCount = DayNight::LightCoversAt(info.lightRefPos, CMath::fint_(info.dayProgression * 2880.0f - 0.5f), liquidStatus != 0, s_lightState.covers, LightState::COVERS);
 }
 
 void DayNight::UpdateLighting() {
@@ -2739,26 +2840,26 @@ void DayNight::UpdateStars() {
 }
 
 void DayNight::AddLightOverride(int32_t lightId, int32_t overrideId, uint32_t duration) {
-    LightRec* light = g_lightDB.GetRecord(lightId);
-    LightRec* overrideLight = g_lightDB.GetRecord(overrideId);
+    const LightRow* light = g_lightTable.Find(lightId);
+    const LightRow* overrideLight = g_lightTable.Find(overrideId);
 
     if (!light || !overrideLight) {
         return;
     }
 
-    void* data = s_lightAllocator.GetData(0, typeid(LightRec).name(), SLOG_OBJECT);
+    void* data = s_lightAllocator.GetData(0, typeid(LightRow).name(), SLOG_OBJECT);
 
     if (!data) {
         return;
     }
 
-    LightRec* rec = new (data) LightRec();
+    LightRow* rec = new (data) LightRow();
     *rec = *overrideLight;
-    rec->m_gameCoords[0] = light->m_gameCoords[0];
-    rec->m_gameCoords[1] = light->m_gameCoords[1];
-    rec->m_gameCoords[2] = light->m_gameCoords[2];
-    rec->m_gameFalloff.l = light->m_gameFalloff.l;
-    rec->m_gameFalloff.h = light->m_gameFalloff.h;
+    rec->position[0] = light->position[0];
+    rec->position[1] = light->position[1];
+    rec->position[2] = light->position[2];
+    rec->falloffStart = light->falloffStart;
+    rec->falloffEnd = light->falloffEnd;
 
     AreaLightOverride* entry = s_areaLightOverrides.New();
 
