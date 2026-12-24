@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <string_view>
 #include <spirv/unified1/spirv.hpp11>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
@@ -69,13 +70,7 @@ static bool Same(const PipelineDesc& a, const PipelineDesc& b) {
         && a.destination == b.destination && a.writeMask == b.writeMask && memcmp(a.attributes, b.attributes, a.attributeCount * sizeof(VertexAttribute)) == 0;
 }
 
-/**
- * Finds the locations a vertex entry point reads, one bit each. An input is a scalar, a vector, or an array of
- * them that takes one location for each element.
- *
- * @param integers  the locations read as signed (first) and unsigned (second) integers
- */
-static uint32_t VertexInputs(const uint32_t* spirv, size_t words, const char* entry, uint32_t integers[2]) {
+uint32_t VertexInputs(const uint32_t* spirv, size_t words, const char* entry, uint32_t integers[2]) {
     integers[0] = integers[1] = 0;
 
     if (words < 5) {
@@ -91,7 +86,14 @@ static uint32_t VertexInputs(const uint32_t* spirv, size_t words, const char* en
         uint32_t location = UINT32_MAX;
     };
 
+    // The most a module may have: a damaged one could ask for any memory.
+    constexpr uint32_t MOST_IDS = 0x3FFFFF;
     const uint32_t bound = spirv[3];
+
+    if (bound > MOST_IDS) {
+        return 0;
+    }
+
     std::vector<Id> ids(bound);
     std::vector<uint32_t> variables;
 
@@ -107,13 +109,20 @@ static uint32_t VertexInputs(const uint32_t* spirv, size_t words, const char* en
 
         at += length;
 
-        if (code == spv::Op::OpEntryPoint && static_cast<spv::ExecutionModel>(op[1]) == spv::ExecutionModel::Vertex) {
-            const char* name = reinterpret_cast<const char*>(op + 3);
+        // None of those looked at here is shorter.
+        if (length < 4) {
+            continue;
+        }
 
-            if (strcmp(name, entry) == 0) {
-                variables.assign(op + 3 + strlen(name) / 4 + 1, op + length);
+        if (code == spv::Op::OpEntryPoint && static_cast<spv::ExecutionModel>(op[1]) == spv::ExecutionModel::Vertex) {
+            // Its end is in the instruction, or it is no name.
+            const std::string_view characters(static_cast<const char*>(static_cast<const void*>(op + 3)), (length - 3) * sizeof(uint32_t));
+            const size_t end = characters.find('\0');
+
+            if (end != std::string_view::npos && characters.substr(0, end) == entry) {
+                variables.assign(op + 3 + end / 4 + 1, op + length);
             }
-        } else if (code == spv::Op::OpDecorate && length > 3 && op[1] < bound && static_cast<spv::Decoration>(op[2]) == spv::Decoration::Location) {
+        } else if (code == spv::Op::OpDecorate && op[1] < bound && static_cast<spv::Decoration>(op[2]) == spv::Decoration::Location) {
             ids[op[1]].location = op[3];
         } else if ((code == spv::Op::OpTypeInt || code == spv::Op::OpTypePointer) && op[1] < bound) {
             ids[op[1]].op = code;
@@ -142,8 +151,10 @@ static uint32_t VertexInputs(const uint32_t* spirv, size_t words, const char* en
 
         uint32_t count = 1;
         uint32_t type = ids[id].base;
+        // An array of vectors behind a pointer is the longest there is: a damaged module may have types that go in circles.
+        uint32_t steps = 4;
 
-        while (type < bound && (ids[type].op == spv::Op::OpTypePointer || ids[type].op == spv::Op::OpTypeVector || ids[type].op == spv::Op::OpTypeArray)) {
+        while (steps-- && type < bound && (ids[type].op == spv::Op::OpTypePointer || ids[type].op == spv::Op::OpTypeVector || ids[type].op == spv::Op::OpTypeArray)) {
             count *= ids[type].count;
             type = ids[type].base;
         }
