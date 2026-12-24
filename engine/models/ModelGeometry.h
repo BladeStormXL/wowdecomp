@@ -3,8 +3,13 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string>
 #include <vector>
+#include "engine/graphics/device/Types.h"
 #include "engine/models/data/ModelGeometrySink.h"
+
+struct CGxBuf;
+struct CGxPool;
 
 /**
  * The geometry of a file of models: it receives the vertices and the indices while the skin is read, keeps them in
@@ -22,6 +27,11 @@
  */
 class ModelGeometryStore final : public ModelGeometrySink {
     public:
+    explicit ModelGeometryStore(const char* fileName) : m_name(fileName) {}
+    ~ModelGeometryStore() override;
+    ModelGeometryStore(const ModelGeometryStore&) = delete;
+    ModelGeometryStore& operator=(const ModelGeometryStore&) = delete;
+
     std::span<ModelVertex> MakeVertices(uint32_t count) override;
     std::span<uint16_t> MakeIndices(uint32_t count) override;
     void Take(const ModelSkin& skin, const ModelSkinGeometry& geometry) override;
@@ -38,6 +48,23 @@ class ModelGeometryStore final : public ModelGeometrySink {
     void Finish();
 
     /**
+     * Makes the buffers of the card, or fills them again when the card lost their bytes. For who draws, before each draw: it costs nothing
+     * when they are whole. On the main thread, outside of the loops of Jobs.
+     *
+     * @return    false without memory on the card, and for a skin without a triangle: nothing can be drawn then
+     */
+    bool FillBuffers();
+
+    /// Vertices, as GxVBF_PBNT2 has them, and Indices. Null before FillBuffers.
+    CGxBuf* VertexBuffer() const {
+        return this->m_vertexBuffer.buffer;
+    }
+
+    CGxBuf* IndexBuffer() const {
+        return this->m_indexBuffer.buffer;
+    }
+
+    /**
      * What Take received, for as long as the object lives: a buffer that lost its bytes is filled from here, and the
      * hits on the triangles and the models drawn as one are made from here. Of no use before Take.
      */
@@ -51,8 +78,21 @@ class ModelGeometryStore final : public ModelGeometrySink {
     }
 
     private:
+    /// A buffer alone in its pool, both on the card for good.
+    struct Buffer {
+        CGxPool* pool = nullptr;
+        CGxBuf* buffer = nullptr;
+
+        bool Fill(EGxPoolTarget target, std::span<const std::byte> bytes, uint32_t itemSize, const std::string& name);
+        void Destroy();
+    };
+
+    /// The pools keep a pointer to it.
+    const std::string m_name;
     std::vector<ModelVertex> m_vertices;
     std::vector<uint16_t> m_indices;
+    Buffer m_vertexBuffer;
+    Buffer m_indexBuffer;
 };
 
 /**
