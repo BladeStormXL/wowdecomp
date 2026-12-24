@@ -551,6 +551,8 @@ extern CM2Scene* s_m2Scene;
 extern Weather* s_weather;
 extern float groundEffectDistValueSqr;
 extern C4Vector texVect[8];
+/// How long the moving layers of the ground have moved, in seconds: the time texVect comes from, which does not start again.
+extern double texTime;
 extern int32_t lodMax;
 void SetFrameCntCallback(void (*callback)());
 extern int32_t lodMin;

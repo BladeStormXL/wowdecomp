@@ -123,7 +123,10 @@ class CMapChunk : public CMapBaseObj {
     }
     void CreateBounds();
     int32_t Intersect(int32_t subX, int32_t subY, const C3Ray& ray, float* t);
-    void RenderPrep();
+    /// Makes ready what draws the chunk, alone or with a neighbour.
+    void PrepareBatch();
+    /// Gives the view the grass of the chunk, when it is near enough.
+    void PrepareDetailDoodads();
     void Batch();
     void AllocRenderChunkAndBatch();
     void CullAndBucketChunk();

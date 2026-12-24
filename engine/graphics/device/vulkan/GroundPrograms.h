@@ -63,6 +63,8 @@ struct GroundChunkValues {
     /// In the world, the north west one.
     float cornerX = 0.0f;
     float cornerY = 0.0f;
+    /// Half way between its lowest and its highest place.
+    float middleZ = 0.0f;
     uint32_t row = 0;
     uint32_t column = 0;
     GroundKind kind;
