@@ -10,8 +10,6 @@ namespace {
 constexpr uint32_t PROGRAM_MAGIC = FourLetters('D', 'X', 'B', 'C');
 constexpr uint32_t CODE_PART = FourLetters('D', 'X', 'I', 'L');
 
-/// Magic, digest, version, size of the whole, number of parts; then the offset of each part.
-constexpr uint32_t PROGRAM_HEADER_BYTES = 32;
 constexpr uint32_t DIGEST_OFFSET = 4;
 /// The digest covers what follows it.
 constexpr uint32_t DIGESTED_FROM = 20;

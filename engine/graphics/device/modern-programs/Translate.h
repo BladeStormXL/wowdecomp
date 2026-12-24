@@ -30,6 +30,8 @@ struct Translation {
     std::vector<uint32_t> spirv;
     Stage stage = Stage::Unknown;
     /// False for a program that reads no record, in any form: nothing has to be bound at the records' place for it.
+    /// Its module still declares the records and, in the forms that push it, the record number: the layout of its
+    /// pipeline keeps the binding and the push constant.
     bool readsRecords = false;
 };
 

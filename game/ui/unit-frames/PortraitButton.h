@@ -14,6 +14,9 @@ class CSimpleTexture;
 struct PORTRAITCACHE {
     uint8_t m_dirty;
     uint8_t m_pad[3];
+    /// CM2Model::LackedLevels of the unit when it was drawn, and TextureLevelsReturns then.
+    uint32_t m_lacked;
+    uint32_t m_returns;
     HTEXTURE m_texture;
     TSGrowableArray<CImVector> m_texels;
     PORTRAITCACHE* m_prev;
