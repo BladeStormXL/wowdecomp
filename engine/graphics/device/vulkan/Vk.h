@@ -41,7 +41,9 @@ struct Image {
     uint32_t width = 0;
     uint32_t height = 0;
     uint32_t mips = 1;
-    /// 6 for a cube map.
+    /// No other image of the device had it: a handle is given again once its image is destroyed.
+    uint64_t number = 0;
+    /// 6 for a cube map, more than one for an array too.
     uint32_t layers = 1;
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
     VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -71,6 +73,8 @@ struct ImageDesc {
     uint32_t height = 1;
     uint32_t mips = 1;
     bool cube = false;
+    /// More than one: an array of images, and the view is of the array. Not for a cube nor for a target.
+    uint32_t layers = 1;
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
     VkImageUsageFlags usage = 0;
     /// The image is one side of a resolve that averages light, not the numbers that stand for it.
