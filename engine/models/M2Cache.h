@@ -32,7 +32,9 @@ class CM2Cache {
         CACHE_FORCE_ADDITIVE_PARTICLE_SORT = 0x100,
         /// A program makes the quads of the particles. Without CACHE_BATCH_PARTICLES it changes nothing.
         CACHE_GPU_PARTICLES = 0x200,
-        CACHE_RUNTIME_OPTIONS = 0x3A0,
+        /// The models have the records our own programs need to draw those of a file together. Nothing is drawn with them yet.
+        CACHE_GROUP_MODELS = 0x400,
+        CACHE_RUNTIME_OPTIONS = 0x7A0,
         CACHE_OPT_TIER1 = 0x2000,
         CACHE_OPT_SHADER_SORT = 0x4000,
         CACHE_OPT_TIER2 = 0x6000,
@@ -71,5 +73,7 @@ uint32_t M2GetCacheFlags();
 void M2Initialize(uint32_t flags, uint32_t modelCount);
 /// Registers the setting that sets CACHE_GPU_PARTICLES, and follows it while the client runs.
 CVar* M2RegisterGpuParticles();
+/// The same for CACHE_GROUP_MODELS.
+CVar* M2RegisterGroupModels();
 void M2SetCacheFlags(uint32_t flags);
 void M2SetGlobalOptFlags(uint32_t flags);

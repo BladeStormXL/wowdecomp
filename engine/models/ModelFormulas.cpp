@@ -101,11 +101,14 @@ uint32_t FindUnread(const ModelSurface& surface, uint32_t formula) {
     const bool two = formula >= GXVK_FORMULA_MODELS_TWO_TEXTURES;
     const uint32_t spheres = two ? M2Batch::SHADER_ID::SPECIAL | M2COMBINER_ENVMAP << 4 | M2COMBINER_ENVMAP : M2COMBINER_ENVMAP << 4;
     const bool second = !(surface.shader & spheres) && (two || surface.secondCoordinates);
-    const uint32_t bones = surface.boneInfluences > 1 ? 0 : 1u << GXVK_INPUT_BLENDWEIGHT | (surface.boneInfluences ? 0 : 1u << GXVK_INPUT_BLENDINDICES);
-    return bones | (second ? 0 : 1u << (GXVK_INPUT_TEXCOORD0 + 1));
+    return FindUnreadBones(surface.boneInfluences) | (second ? 0 : 1u << (GXVK_INPUT_TEXCOORD0 + 1));
 }
 
 } // namespace
+
+uint32_t FindUnreadBones(uint32_t boneInfluences) {
+    return boneInfluences > 1 ? 0 : 1u << GXVK_INPUT_BLENDWEIGHT | (boneInfluences ? 0 : 1u << GXVK_INPUT_BLENDINDICES);
+}
 
 std::optional<ModelProgram> SetModelMaterial(GxVk::MaterialGpu& record, const ModelSurface& surface) {
     const std::optional<uint32_t> formula = FindFormula(surface);

@@ -1232,6 +1232,7 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
     s_elementModels.m_count = 0;
     uint32_t elements = 0;
     uint32_t doodads = 0;
+    WorldRenderer* const records = this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS && CShaderEffect::s_enableShaders ? g_theGxDevicePtr->World() : nullptr;
 
     while (this->m_drawList) {
         CM2Model* model = this->m_drawList;
@@ -1250,6 +1251,10 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
         // ShowCollision / ShowCollisionAaBox), queued once per frame for each model that draws.
         model->DebugDraw(this->m_viewInv);
 #endif
+
+        if (records) {
+            model->UpdateMaterials(*records);
+        }
 
         s_elementModels.New({ model, elements, doodads, 0 });
 

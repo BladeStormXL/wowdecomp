@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
+#include <vector>
 #include <xmmintrin.h>
 #include <malloc.h>
 #include "engine/base/Jobs.h"
@@ -19,9 +20,12 @@
 #include "engine/models/M2ModelGroup.h"
 #include "engine/graphics/device/gpu-resources/CGxPool.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/WorldRenderer.h"
+#include "engine/graphics/device/gpu-resources/CGxTex.h"
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2ModelLight.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/ModelMaterials.h"
 #include "engine/services/AsyncFile.h"
 #include "engine/graphics/camera/Camera.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
@@ -479,6 +483,7 @@ void CM2Model::FreeExternalResources() {
     }
 
     M2Data* data = this->m_shared->m_data;
+    this->ReleaseMaterials();
 
     if (this->m_bones) {
         for (uint32_t i = 0; i < data->bones.count; i++) {
@@ -683,6 +688,7 @@ void CM2Model::ReplaceTexture(uint32_t type, HTEXTURE texture) {
     }
 
     M2Data* data = this->m_shared->m_data;
+    this->ReleaseMaterials();
 
     for (uint32_t i = 0; i < data->textures.count; i++) {
         if (data->textures[i].m_type != type) {
@@ -715,6 +721,81 @@ void CM2Model::ReplaceTexture(uint32_t type, HTEXTURE texture) {
     }
 
     this->m_runtimeFlags &= ~M2_FLAGS::M2_UNKNOWN_10;
+}
+
+void CM2Model::UpdateMaterials(WorldRenderer& renderer) {
+    JOBS_ASSERT_SERIAL();
+    STORM_ASSERT(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
+    ModelMaterials& materials = this->m_shared->GetMaterials();
+    const M2Array<M2Texture>& textures = this->m_shared->m_data->textures;
+    const uint32_t replacements = TextureReplacements();
+    this->m_materialsReady = false;
+
+    if (!this->m_materials || this->m_materialReplacements != replacements) {
+        static std::vector<uint32_t> s_words;
+        s_words.clear();
+
+        for (const uint32_t place : materials.Textures()) {
+            uint32_t& word = s_words.emplace_back(0);
+
+            if (!this->m_textures[place]) {
+                continue;
+            }
+
+            CGxTex* const texture = TextureGetGxTex(this->m_textures[place], 0, nullptr);
+            word = texture ? renderer.TextureWord(texture) : 0;
+
+            // It is on its way, or there is no number left for it: 0 would be black.
+            if (!(word & GXVK_TEXTURE_NUMBER_MASK)) {
+                return;
+            }
+
+            // Models of other files may share the texture and repeat it otherwise.
+            word = WrapTextureWord(word, textures[place].m_flags & 1, textures[place].m_flags & 2);
+        }
+
+        if (!this->m_materials || !ModelMaterials::Matches(*this->m_materials, s_words)) {
+            this->ReleaseMaterials();
+            this->m_materials = materials.Acquire(renderer, s_words);
+
+            if (!this->m_materials) {
+                return;
+            }
+        }
+
+        this->m_materialReplacements = replacements;
+    }
+
+    this->m_materialsReady = std::ranges::all_of(materials.Textures(), [&](uint32_t place) {
+        // Those the file names are written once.
+        if (!textures[place].m_type || !this->m_textures[place]) {
+            return true;
+        }
+
+        const CGxTex* const texture = TextureGetGxTex(this->m_textures[place], 0, nullptr);
+        return texture && !texture->m_needsUpdate && texture->m_writtenFrame != g_theGxDevicePtr->m_frameCount;
+    });
+}
+
+ModelMaterial CM2Model::GetMaterial(uint32_t batch, const M2SkinSection& section) const {
+    if (!this->m_materialsReady) {
+        return {};
+    }
+
+    // One made of several has what they share.
+    const uint32_t inSkin = this->m_optGeo ? this->m_optGeo->m_batchRanges[batch].m_first : batch;
+    return this->m_shared->m_materials->Find(*this->m_materials, inSkin, section.boneInfluences);
+}
+
+void CM2Model::ReleaseMaterials() {
+    if (!this->m_materials) {
+        return;
+    }
+
+    JOBS_ASSERT_SERIAL();
+    this->m_shared->m_materials->Release(g_theGxDevicePtr ? g_theGxDevicePtr->World() : nullptr, this->m_materials);
+    this->m_materials = nullptr;
+    this->m_materialsReady = false;
 }
 
 void CM2Model::ReplaceParticleColor(uint32_t id, CImVector color0, CImVector color1, CImVector color2) {
@@ -3620,6 +3701,9 @@ CM2Model::CM2Model() {
     this->m_particlePrev = nullptr;
     this->m_particleNext = nullptr;
     this->m_optGeo = nullptr;
+    this->m_materials = nullptr;
+    this->m_materialReplacements = 0;
+    this->m_materialsReady = false;
     this->m_hitTestMode = HIT_TEST_RENDER;
     this->m_hitTestPrev = nullptr;
     this->m_hitTestNext = nullptr;

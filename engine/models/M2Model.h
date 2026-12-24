@@ -37,6 +37,9 @@ class CShaderEffect;
 class M2Batch;
 class M2SkinSection;
 class M2VertexPNT2;
+struct ModelMaterial;
+class ModelMaterialSet;
+class WorldRenderer;
 class CM2ModelCall;
 class CM2Scene;
 class CM2Shared;
@@ -302,6 +305,12 @@ class CM2Model {
     GxBonePlace m_bonePlace;
     /// In the order the models were made: what tells two models of the same file apart in the sorts of a frame.
     uint32_t m_number;
+    /// The records of its textures, held; null until UpdateMaterials finds them.
+    const ModelMaterialSet* m_materials;
+    /// TextureReplacements when they were found: they hold until it changes.
+    uint32_t m_materialReplacements;
+    /// Whether they may be drawn with in this frame.
+    bool m_materialsReady;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: which bounds the model shows (0.5.3 CModelBase::m_boundsModel, with m_flags bit 1 telling a
     // sphere from a box). Appended after the 3.3.5 layout.
@@ -531,6 +540,21 @@ class CM2Model {
     int32_t InitializeLoaded();
     /** Whether its batches that allow it may be drawn together with those of other models of its file. */
     bool CanGroupBatches() const;
+    /**
+     * Finds the records of its textures, for GetMaterial. In each frame it is drawn in, on the main thread, once its textures are there.
+     *
+     * The records are left alone in a frame one of the textures it was given is written again in: that shows in all the draws of the
+     * frame, the ones before too.
+     */
+    void UpdateMaterials(WorldRenderer& renderer);
+    /**
+     * What our own programs draw a batch with, on any thread, between UpdateMaterials and the next change of the model.
+     *
+     * @param batch  in the skin, or in m_optGeo where there is one
+     * @return with number 0 when the programs of the game have to draw it
+     */
+    ModelMaterial GetMaterial(uint32_t batch, const M2SkinSection& section) const;
+    void ReleaseMaterials();
     BOOL IsBatchDoodadCompatible(M2Batch* batch);
     BOOL IsDrawable(int32_t a, int32_t b);
     void LinkToCallbackListTail();

@@ -7,6 +7,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     GxVulkanTest.cpp
     Blends.cpp
     Layouts.cpp
+    ModelMaterials.cpp
     Particles.cpp
     WorldPipelines.cpp
     WorldTables.cpp
@@ -24,6 +25,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/engine/graphics/device/gpu-resources/Buffer.cpp
     ${CMAKE_SOURCE_DIR}/engine/math/C2Vector.cpp
     ${CMAKE_SOURCE_DIR}/engine/models/ModelFormulas.cpp
+    ${CMAKE_SOURCE_DIR}/engine/models/ModelMaterials.cpp
 )
 
 target_include_directories(GxVulkanTest

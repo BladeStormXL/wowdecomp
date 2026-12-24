@@ -37,6 +37,11 @@ struct ModelProgram {
 };
 
 /**
+ * The part of ModelProgram::unread that follows from ModelSurface::boneInfluences.
+ */
+uint32_t FindUnreadBones(uint32_t boneInfluences);
+
+/**
  * Finds the formula of a batch, as CM2Shared::GetEffect finds the programs of the game, and writes in its record the textures and
  * the flags the formula reads. GXVK_MODEL_COORDINATES_MOVED says which matrices the parameters have to hold: the programs of the
  * game leave some of the file's out.

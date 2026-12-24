@@ -1,11 +1,14 @@
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <malloc.h>
 #include <new>
 #include <typeinfo>
+#include <vector>
 #include "engine/models/M2Shared.h"
 #include "engine/base/Handle.h"
+#include "engine/base/Jobs.h"
 #include "engine/base/SIMD.h"
 #include "engine/base/Status.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
@@ -17,6 +20,7 @@
 #include "engine/models/M2BoneError.h"
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2Model.h"
+#include "engine/models/ModelMaterials.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/services/AsyncFile.h"
 #include "engine/graphics/textures/Texture.h"
@@ -472,6 +476,42 @@ CShaderEffect* CM2Shared::GetEffect(uint32_t textureCount, uint16_t shader, uint
     }
 
     return effect;
+}
+
+ModelMaterials& CM2Shared::GetMaterials() {
+    JOBS_ASSERT_SERIAL();
+    STORM_ASSERT(this->m_flags & SHARED_FLAGS::FLAG_SKIN_LOADED);
+
+    if (this->m_materials) {
+        return *this->m_materials;
+    }
+
+    const M2Data& data = *this->m_data;
+    const M2SkinProfile& skin = *this->m_skinData;
+    std::vector<ModelBatchSurface> surfaces(skin.batches.count);
+    // Past the end of a list the game reads what comes after it.
+    const auto at = [](const M2Array<uint16_t>& list, uint32_t index) { return index < list.count ? list[index] : UINT16_MAX; };
+
+    for (uint32_t i = 0; i < skin.batches.count; i++) {
+        const M2Batch& batch = skin.batches[i];
+        const M2Material& material = data.materials[batch.m_materialIndex];
+        ModelSurface& surface = surfaces[i].surface;
+        surface.shader = batch.m_shader;
+        surface.textureCount = batch.m_textureCount;
+        surface.secondCoordinates = batch.m_textureCount == 1 && at(data.textureCoordCombos, batch.m_textureCoordComboIndex) != 0;
+        surface.blend = static_cast<M2BLEND>(material.m_blendMode);
+        surface.materialFlags = material.m_flags;
+
+        // As CM2SceneRender::SetupTextures.
+        for (uint32_t texture = 0; texture < std::min<uint32_t>(batch.m_textureCount, 2); texture++) {
+            const uint32_t place = at(data.textureCombos, batch.m_textureComboIndex + texture);
+            surfaces[i].textures[texture] = place < data.textures.count ? place : ModelBatchSurface::MISSING;
+            surface.moves[texture] = at(data.textureTransformCombos, batch.m_textureTransformComboIndex + texture) < data.textureTransforms.count;
+        }
+    }
+
+    this->m_materials = std::make_unique<ModelMaterials>(surfaces);
+    return *this->m_materials;
 }
 
 void CM2Shared::DestroyBuffers() {

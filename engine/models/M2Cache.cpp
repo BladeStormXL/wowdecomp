@@ -69,10 +69,15 @@ void M2SetCacheFlags(uint32_t flags) {
     s_cache.m_flags = flags;
 }
 
-static bool GpuParticlesCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
+/** @return whether the value of a setting turns its option on, which this does */
+static bool SetOption(CM2Cache::CACHE_FLAGS option, const char* value) {
     const bool enable = SStrToInt(value) != 0;
-    const uint32_t flags = M2GetCacheFlags() & ~CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES;
-    M2SetCacheFlags(flags | (enable ? CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES : 0u));
+    M2SetCacheFlags((M2GetCacheFlags() & ~option) | (enable ? option : 0u));
+    return enable;
+}
+
+static bool GpuParticlesCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
+    const bool enable = SetOption(CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES, value);
     ConsoleWrite(enable ? "Particles on the graphics card enabled." : "Particles on the graphics card disabled.", DEFAULT_COLOR);
     return true;
 }
@@ -80,6 +85,17 @@ static bool GpuParticlesCallback(CVar* var, const char* oldValue, const char* va
 CVar* M2RegisterGpuParticles() {
     static constexpr char DEFAULT_VALUE[] = "0";
     return CVar::Register("M2GpuParticles", "make the quads of particles on the graphics card", CVAR_FLAGS::CVAR_NONE, DEFAULT_VALUE, GpuParticlesCallback, CATEGORY_GRAPHICS, false, nullptr, false);
+}
+
+static bool GroupModelsCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
+    const bool enable = SetOption(CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS, value);
+    ConsoleWrite(enable ? "Records of the models enabled." : "Records of the models disabled.", DEFAULT_COLOR);
+    return true;
+}
+
+CVar* M2RegisterGroupModels() {
+    static constexpr char DEFAULT_VALUE[] = "0";
+    return CVar::Register("M2GroupModels", "make the records the models of a file will be drawn together with", CVAR_FLAGS::CVAR_NONE, DEFAULT_VALUE, GroupModelsCallback, CATEGORY_GRAPHICS, false, nullptr, false);
 }
 
 int32_t CM2Cache::Initialize(uint32_t flags) {

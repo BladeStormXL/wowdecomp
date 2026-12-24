@@ -789,6 +789,7 @@ CGxBuf* CGxDevice::BufStream(EGxPoolTarget target, uint32_t itemSize, uint32_t i
 
 void CGxDevice::TexMarkForUpdate(CGxTex* texId, const CiRect& updateRect, BOOL immediate) {
     texId->m_needsUpdate = 1;
+    texId->m_writtenFrame = this->m_frameCount;
 
     if (updateRect.minY >= updateRect.maxY || updateRect.minX >= updateRect.maxX) {
         texId->m_updateRect.minY = 0;
