@@ -19,6 +19,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/GroundMemory.cpp
     ${GX_VULKAN}/GroundPipelines.cpp
     ${GX_VULKAN}/GroundPrograms.cpp
+    ${GX_VULKAN}/PlayerGroundPrograms.cpp
     ${GX_VULKAN}/ProgramNeeds.cpp
     ${GX_VULKAN}/TranslatedPrograms.cpp
     ${GX_VULKAN}/Releases.cpp

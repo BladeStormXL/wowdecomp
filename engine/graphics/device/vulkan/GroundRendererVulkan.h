@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <memory>
 #include "engine/graphics/device/GroundRenderer.h"
 #include "engine/graphics/device/vulkan/Ground.h"
 
@@ -23,6 +24,7 @@ class GroundRendererVulkan final : public GroundRenderer {
     GxVk::Ground& Ground() { return this->m_ground; }
 
     void SetTextures(FindTexture find) override;
+    void UseOwnPrograms(bool own) override;
     std::span<uint8_t> Squares(uint32_t count) override;
     void ChunkMade(const GroundChunk& chunk) override;
     void ChunkGone(uint32_t number) override;
@@ -37,6 +39,8 @@ class GroundRendererVulkan final : public GroundRenderer {
     CGxDeviceVulkan& m_device;
     GxVk::Ground m_ground;
     FindTexture m_find = nullptr;
+    /// The programs of the player's files. They live as long as this object: what is translated outlives a lost device.
+    std::shared_ptr<GxVk::GroundPrograms> m_players;
     /// Those of the last Prepare.
     GxVk::TargetFormats m_targets;
 };
