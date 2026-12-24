@@ -25,23 +25,6 @@ static bool IsAsked([[maybe_unused]] const char* variable) {
 #endif
 }
 
-static TargetFormats TargetsOf(const PipelineDesc& desc) {
-    return { desc.colorFormat, desc.depthFormat, desc.samples };
-}
-
-static PipelineDesc WithTargets(PipelineDesc desc, const TargetFormats& targets) {
-    desc.colorFormat = targets.color;
-    desc.depthFormat = targets.depth;
-    desc.samples = targets.samples;
-    return desc;
-}
-
-static bool Same(const PipelineDesc& a, const PipelineDesc& b) {
-    return a.vertex == b.vertex && a.pixel == b.pixel && a.attributeCount == b.attributeCount && a.topology == b.topology && a.polygonMode == b.polygonMode && TargetsOf(a) == TargetsOf(b)
-        && a.wholePixels == b.wholePixels && a.blend == b.blend && a.source == b.source && a.destination == b.destination && a.writeMask == b.writeMask
-        && std::equal(a.attributes, a.attributes + a.attributeCount, b.attributes);
-}
-
 /// What a part is made of, hashed. What does not change the part may still make two of them: it costs a second one.
 static uint64_t PartKey(const PipelineDesc& desc, PipelinePart kind) {
     std::vector<uint64_t> words = { static_cast<uint64_t>(kind) };
@@ -323,7 +306,7 @@ VkPipeline GamePipelines::FirstDraw(const PipelineDesc& desc, uint64_t key) {
 }
 
 VkPipeline GamePipelines::Get(const PipelineDesc& desc) {
-    if (this->m_last.vertex && Same(desc, this->m_last)) {
+    if (this->m_last.vertex && desc == this->m_last) {
         return this->m_lastPipeline;
     }
 
@@ -366,14 +349,14 @@ void GamePipelines::Ask(const PipelineDesc& desc, uint32_t unused) {
 void GamePipelines::AskForBackBuffer(const TargetFormats& former) {
     // A draw that needs one of the former back buffer makes it itself.
     std::erase_if(this->m_knownQueue, [&former](Entry* entry) {
-        const bool leaves = TargetsOf(entry->desc) == former && entry->stage == Stage::Queued;
+        const bool leaves = entry->desc.Targets() == former && entry->stage == Stage::Queued;
         entry->stage = leaves ? Stage::None : entry->stage;
         return leaves;
     });
     std::vector<const Entry*> entries;
 
     for (const auto& [key, entry] : this->m_entries) {
-        if (TargetsOf(entry->desc) == former) {
+        if (entry->desc.Targets() == former) {
             entries.push_back(entry.get());
         }
     }
@@ -381,7 +364,8 @@ void GamePipelines::AskForBackBuffer(const TargetFormats& former) {
     std::ranges::stable_sort(entries, {}, &Entry::unused);
 
     for (const Entry* entry : entries) {
-        const PipelineDesc desc = WithTargets(entry->desc, this->m_backBuffer);
+        PipelineDesc desc = entry->desc;
+        desc.SetTargets(this->m_backBuffer);
 
         if (this->m_pipelines->CanMake(desc)) {
             this->Ask(desc, entry->unused);
@@ -464,9 +448,9 @@ void GamePipelines::Restore(Lock& lock) {
             continue;
         }
 
-        if (TargetsOf(desc) == list.backBuffer && list.backBuffer != backBuffer) {
+        if (desc.Targets() == list.backBuffer && list.backBuffer != backBuffer) {
             known.push_back(pipeline);
-            known.back().desc = WithTargets(desc, backBuffer);
+            known.back().desc.SetTargets(backBuffer);
         }
 
         known.push_back(pipeline);

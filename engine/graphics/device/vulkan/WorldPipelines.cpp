@@ -254,9 +254,7 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
         }
     }
 
-    desc.colorFormat = targets.color;
-    desc.depthFormat = targets.depth;
-    desc.samples = targets.samples;
+    desc.SetTargets(targets);
     desc.blend = Blends(pipeline.blend);
     desc.source = desc.blend ? SOURCE_BLENDS[pipeline.blend] : VK_BLEND_FACTOR_ONE;
     desc.destination = joined ? VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR : desc.blend ? DESTINATION_BLENDS[pipeline.blend] : VK_BLEND_FACTOR_ZERO;

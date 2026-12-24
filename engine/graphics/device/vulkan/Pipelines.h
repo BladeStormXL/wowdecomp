@@ -40,10 +40,26 @@ struct VertexAttribute {
 };
 
 /**
+ * What the targets of a draw are to its pipeline.
+ */
+struct TargetFormats {
+    /// VK_FORMAT_UNDEFINED: no such target.
+    VkFormat color = VK_FORMAT_UNDEFINED;
+    VkFormat depth = VK_FORMAT_UNDEFINED;
+    VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
+
+    bool operator==(const TargetFormats&) const = default;
+};
+
+/**
  * What a graphics pipeline is made for. Everything else is dynamic: viewport and scissor, cull mode, topology
  * within its class, depth test, write and compare, depth bias and its enable, blend constants, and the vertex strides
  * (vkCmdBindVertexBuffers2). A draw has to set every one of them on its command buffer. There is no stencil: a
  * depth format that has one is attached for its depth alone.
+ *
+ * All pipelines have the layout of Bindless. A second one is a field here. As any new field, it has its place in operator==, in
+ * PipelineKey and Pipelines::Key, in GraphicsInfo, in PartKey (GamePipelines.cpp) for the parts it is given to, and among the words
+ * of PipelineList.cpp, whose version then changes. A layout is given to the vertex and the pixel part, and to Pipelines::Link too.
  */
 struct PipelineDesc {
     const Program* vertex = nullptr;
@@ -64,6 +80,11 @@ struct PipelineDesc {
     VkBlendFactor source = VK_BLEND_FACTOR_ONE;
     VkBlendFactor destination = VK_BLEND_FACTOR_ZERO;
     VkColorComponentFlags writeMask = 0xF;
+
+    /// Whether all is the same, but for the attributes past the last one.
+    bool operator==(const PipelineDesc& other) const;
+    TargetFormats Targets() const { return { this->colorFormat, this->depthFormat, this->samples }; }
+    void SetTargets(const TargetFormats& targets);
 };
 
 /// What a pipeline can be linked from, each made alone (Features::pipelineParts).

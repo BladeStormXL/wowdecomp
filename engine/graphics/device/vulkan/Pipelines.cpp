@@ -64,10 +64,18 @@ static bool WholePixels(const PipelineDesc& desc, const Features& features) {
     return desc.wholePixels && desc.samples != VK_SAMPLE_COUNT_1_BIT && (features.movableSamples & desc.samples);
 }
 
-static bool Same(const PipelineDesc& a, const PipelineDesc& b) {
-    return a.vertex == b.vertex && a.pixel == b.pixel && a.attributeCount == b.attributeCount && a.topology == b.topology && a.polygonMode == b.polygonMode
-        && a.samples == b.samples && a.wholePixels == b.wholePixels && a.colorFormat == b.colorFormat && a.depthFormat == b.depthFormat && a.blend == b.blend && a.source == b.source
-        && a.destination == b.destination && a.writeMask == b.writeMask && memcmp(a.attributes, b.attributes, a.attributeCount * sizeof(VertexAttribute)) == 0;
+static_assert(sizeof(PipelineDesc) == 192, "A new field of PipelineDesc has several places: see its comment");
+
+bool PipelineDesc::operator==(const PipelineDesc& other) const {
+    return this->vertex == other.vertex && this->pixel == other.pixel && this->attributeCount == other.attributeCount && this->topology == other.topology && this->polygonMode == other.polygonMode
+        && this->Targets() == other.Targets() && this->wholePixels == other.wholePixels && this->blend == other.blend && this->source == other.source && this->destination == other.destination
+        && this->writeMask == other.writeMask && std::equal(this->attributes, this->attributes + this->attributeCount, other.attributes);
+}
+
+void PipelineDesc::SetTargets(const TargetFormats& targets) {
+    this->colorFormat = targets.color;
+    this->depthFormat = targets.depth;
+    this->samples = targets.samples;
 }
 
 /**
@@ -420,7 +428,7 @@ uint64_t Pipelines::Key(const PipelineDesc& desc) const {
 }
 
 VkPipeline Pipelines::Get(const PipelineDesc& desc) {
-    if (this->m_last.vertex && Same(desc, this->m_last)) {
+    if (this->m_last.vertex && desc == this->m_last) {
         return this->m_lastPipeline;
     }
 

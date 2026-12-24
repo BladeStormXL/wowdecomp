@@ -92,7 +92,7 @@ static ListedProgram TakeProgram(WordReader& reader) {
 static void Append(std::vector<uint32_t>& words, const ListedPipeline& pipeline) {
     const PipelineDesc& desc = pipeline.desc;
     words.insert(words.end(), { pipeline.vertex, pipeline.pixel, pipeline.unused });
-    Append(words, TargetFormats{ desc.colorFormat, desc.depthFormat, desc.samples });
+    Append(words, desc.Targets());
     words.insert(words.end(), { static_cast<uint32_t>(desc.topology), static_cast<uint32_t>(desc.polygonMode), desc.wholePixels, desc.blend, static_cast<uint32_t>(desc.source),
         static_cast<uint32_t>(desc.destination), desc.writeMask, desc.attributeCount });
 
@@ -111,10 +111,7 @@ static std::optional<ListedPipeline> TakePipeline(WordReader& reader, uint32_t p
     pipeline.vertex = reader.Take();
     pipeline.pixel = reader.Take();
     pipeline.unused = reader.Take();
-    const TargetFormats targets = TakeTargets(reader);
-    desc.colorFormat = targets.color;
-    desc.depthFormat = targets.depth;
-    desc.samples = targets.samples;
+    desc.SetTargets(TakeTargets(reader));
     desc.topology = static_cast<VkPrimitiveTopology>(reader.Take(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN));
     desc.polygonMode = static_cast<VkPolygonMode>(reader.Take(VK_POLYGON_MODE_POINT));
     desc.wholePixels = reader.Take(1);

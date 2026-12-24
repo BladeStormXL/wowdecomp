@@ -15,17 +15,6 @@
 namespace GxVk {
 
 /**
- * What the targets of a draw are to its pipeline.
- */
-struct TargetFormats {
-    VkFormat color = VK_FORMAT_UNDEFINED;
-    VkFormat depth = VK_FORMAT_UNDEFINED;
-    VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
-
-    bool operator==(const TargetFormats&) const = default;
-};
-
-/**
  * The pipelines of our world programs, one for each formula, vertex format, blend and kind of target, with and without shadows;
  * what is culled and the depth test are dynamic.
  *
