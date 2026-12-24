@@ -126,6 +126,14 @@ void CGxDevice::PrimLineWidth(float width) {
 void CGxDevice::TexSetCacheSize(uint32_t size) {
 }
 
+bool CGxDevice::TexSetDroppedLevels(CGxTex* texId, uint32_t dropped) {
+    return false;
+}
+
+uint32_t CGxDevice::TexIdleTime(const CGxTex* texId) {
+    return this->m_videoMemory.clock - texId->m_lastUsed.load(std::memory_order_relaxed);
+}
+
 int32_t CGxDevice::DeviceCreate(GxWindowProc windowProc, const CGxFormat& format) {
     this->m_windowProc = windowProc;
     return this->DeviceSetFormat(format);
@@ -1594,7 +1602,7 @@ void CGxDevice::ITexWHDStartEnd(CGxTex* texId, uint32_t& width, uint32_t& height
         }
     }
 
-    baseMip = this->m_baseMipLevel < mipCount - 1 ? this->m_baseMipLevel : mipCount - 1;
+    baseMip = std::min(this->m_baseMipLevel + texId->m_droppedLevels, mipCount - 1);
     width >>= baseMip;
     height >>= baseMip;
 

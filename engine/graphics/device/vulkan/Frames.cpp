@@ -9,6 +9,8 @@ namespace GxVk {
 static constexpr VkDeviceSize BLOCK_BYTES = 8ull * 1024 * 1024;
 /// Upload blocks a slot keeps above what its last submission filled: a loading screen's peak is given back.
 static constexpr size_t SPARE_BLOCKS = 4;
+/// While video memory is short.
+static constexpr size_t FEW_SPARE_BLOCKS = 1;
 static constexpr VkBufferUsageFlags BLOCK_USAGE = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT
     | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
 
@@ -456,7 +458,7 @@ uint64_t Frames::Submit(VkSemaphore wait, VkSemaphore signal) {
     this->Collect();
     Check(vkResetCommandPool(this->m_context->m_device, next.pool, 0), "vkResetCommandPool");
 
-    if (next.blocks.size() > next.block + SPARE_BLOCKS) {
+    if (next.blocks.size() > next.block + (this->m_isShort ? FEW_SPARE_BLOCKS : SPARE_BLOCKS)) {
         this->Release(next.blocks.back());
         next.blocks.pop_back();
     }

@@ -51,6 +51,8 @@ struct Image {
     VkImageView targetViews[6] = {};
     /// The same colors as sRGB, for ImageDesc::linearResolve. Null for a format without an sRGB twin.
     VkImageView srgbView = VK_NULL_HANDLE;
+    /// It is in Context::m_textureMemory.
+    bool inTextureMemory = false;
     VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
     VkPipelineStageFlags2 stages = VK_PIPELINE_STAGE_2_NONE;
     VkAccessFlags2 access = VK_ACCESS_2_NONE;

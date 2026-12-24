@@ -527,22 +527,57 @@ void CGxDeviceVulkan::ISceneBegin() {
 }
 
 void CGxDeviceVulkan::ICheckVideoMemory() {
-    constexpr uint64_t PERIOD_NS = 1000000000;
+    GxVideoMemory& memory = this->m_videoMemory;
+    const uint64_t period = memory.isShort ? 250000000 : 1000000000;
     const uint64_t now = OsGetTimeNs();
+    const uint64_t elapsed = now - this->m_videoMemoryCheckedNs;
 
-    if (now - this->m_videoMemoryCheckedNs < PERIOD_NS) {
+    if (elapsed < period) {
         return;
     }
 
     this->m_videoMemoryCheckedNs = now;
     const GxVk::VideoMemoryUse use = this->m_vk.VideoMemoryInUse();
     // Two limits, so that what is given back does not end the shortage that had it given back.
-    const bool isShort = use.used > use.budget / 100 * (this->m_videoMemoryIsShort ? 80 : 90);
+    const bool isShort = use.used > use.budget / 100 * (memory.isShort ? 80 : 90);
 
-    if (isShort != this->m_videoMemoryIsShort) {
+    if (isShort != memory.isShort) {
         CGxDevice::Log("Vulkan: video memory is %s: %llu MB in use of the %llu Windows gives", isShort ? "short" : "no longer short", static_cast<unsigned long long>(use.used >> 20),
             static_cast<unsigned long long>(use.budget >> 20));
-        this->m_videoMemoryIsShort = isShort;
+        memory.isShort = isShort;
+        this->m_frames.SetShort(isShort);
+    }
+
+    memory.used = use.used;
+    memory.budget = use.budget;
+    memory.textureBlocks = use.textureBlocks;
+    memory.textureBlockSize = this->m_vk.m_textureBlockBytes;
+    memory.looks++;
+    // A time without frames leaves no texture unused.
+    memory.clock += static_cast<uint32_t>(std::min<uint64_t>(elapsed, 2000000000) / 1000000);
+    this->ICheckTextures();
+    this->m_world->MarkTextures(memory.clock);
+
+    if (use.forced) {
+        CGxDevice::Log("Vulkan: %u ms, %llu MB in use of %llu, the textures fill %llu of %llu", memory.clock, static_cast<unsigned long long>(memory.used >> 20), static_cast<unsigned long long>(memory.budget >> 20),
+            static_cast<unsigned long long>(memory.textures >> 20), static_cast<unsigned long long>(memory.textureBlocks >> 20));
+    }
+}
+
+void CGxDeviceVulkan::ICheckTextures() {
+    this->m_videoMemory.textures = 0;
+
+    for (CGxTex* texId = this->m_textures.Head(); texId; texId = this->m_textures.Next(texId)) {
+        const Texture* texture = static_cast<const Texture*>(texId->m_apiSpecificData);
+
+        if (!texture || texId->m_flags.m_renderTarget || texId->m_format == GxTex_D24X8) {
+            continue;
+        }
+
+        VmaAllocationInfo place = {};
+        vmaGetAllocationInfo(this->m_vk.m_allocator, texture->image.allocation, &place);
+        this->m_videoMemory.textures += place.size;
+        this->m_videoMemory.textureBlocks += texture->image.inTextureMemory ? 0 : place.size;
     }
 }
 

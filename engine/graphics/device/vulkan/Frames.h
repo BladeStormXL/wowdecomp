@@ -77,6 +77,9 @@ class Frames {
      */
     bool Lost() const { return this->m_lost; }
 
+    /// Video memory is short: fewer upload blocks wait for the next peak.
+    void SetShort(bool isShort) { this->m_isShort = isShort; }
+
     /// Called at the start of each draws' command buffer (the bindless set and other state that has to be bound again).
     void (*m_onBegin)(VkCommandBuffer commands, void* param) = nullptr;
     void* m_onBeginParam = nullptr;
@@ -126,6 +129,7 @@ class Frames {
     std::deque<Retired> m_retired;
     std::unique_ptr<Releases> m_releases;
     bool m_lost = false;
+    bool m_isShort = false;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     /// When the GPU ended the last submission counted: the next one is counted from there at the earliest.
     uint64_t m_timesEnd = 0;

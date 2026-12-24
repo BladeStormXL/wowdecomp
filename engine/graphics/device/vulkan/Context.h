@@ -41,6 +41,10 @@ struct Features {
 struct VideoMemoryUse {
     uint64_t used = 0;
     uint64_t budget = 0;
+    /// The part of it the blocks of the textures take (Context::m_textureMemory).
+    uint64_t textureBlocks = 0;
+    /// The budget is that of a test.
+    bool forced = false;
 };
 
 /**
@@ -62,6 +66,7 @@ class Context {
      * on a GPU that has no such memory; the textures are then with the rest, as is one larger than a block.
      */
     VmaPool m_textureMemory = VK_NULL_HANDLE;
+    VkDeviceSize m_textureBlockBytes = 0;
     Features m_features;
     /// The largest buffer the GPU takes: CreateBuffer has none above it. A test lowers it to be without memory.
     VkDeviceSize m_maxBufferBytes = 0;

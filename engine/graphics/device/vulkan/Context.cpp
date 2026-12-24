@@ -651,6 +651,8 @@ void Context::CreateTextureMemory() {
         || !Check(vmaCreatePool(this->m_allocator, &pool, &this->m_textureMemory), "vmaCreatePool")) {
         this->m_textureMemory = VK_NULL_HANDLE;
     }
+
+    this->m_textureBlockBytes = this->m_textureMemory ? pool.blockSize : 0;
 }
 
 void Context::Destroy() {
@@ -819,6 +821,8 @@ Image Context::CreateImage(const ImageDesc& desc) {
     allocation.pool = desc.texture ? this->m_textureMemory : VK_NULL_HANDLE;
     VkResult result = vmaCreateImage(this->m_allocator, &info, &allocation, &image.handle, &image.allocation, nullptr);
 
+    image.inTextureMemory = result == VK_SUCCESS && allocation.pool;
+
     if (result != VK_SUCCESS && allocation.pool) {
         // Larger than a block, or of a format that needs another kind of memory.
         allocation.pool = VK_NULL_HANDLE;
@@ -901,7 +905,15 @@ VideoMemoryUse Context::VideoMemoryInUse() {
     vmaSetCurrentFrameIndex(this->m_allocator, ++this->m_budgetNumber);
     vmaGetHeapBudgets(this->m_allocator, budgets);
     const std::string forced = Forced("WOW_VK_BUDGET");
-    return { budgets[heap].usage, forced.empty() ? budgets[heap].budget : strtoull(forced.c_str(), nullptr, 10) << 20 };
+    VideoMemoryUse use = { budgets[heap].usage, forced.empty() ? budgets[heap].budget : strtoull(forced.c_str(), nullptr, 10) << 20, 0, !forced.empty() };
+
+    if (this->m_textureMemory) {
+        VmaStatistics textures = {};
+        vmaGetPoolStatistics(this->m_allocator, this->m_textureMemory, &textures);
+        use.textureBlocks = textures.blockBytes;
+    }
+
+    return use;
 }
 
 VkSampleCountFlagBits Context::Samples(uint32_t count) const {

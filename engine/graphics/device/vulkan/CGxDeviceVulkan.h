@@ -32,7 +32,7 @@ class CGxDeviceVulkan : public CGxDevice {
         uint32_t slot = 0;
         /// Its word for Push::stages with its current flags; 0 when the flags changed since.
         uint32_t stageWord = 0;
-        /// The last submission a draw sampled it in, or drew into it.
+        /// The last submission a draw sampled it in, or drew into it. Not told for the draws that name it by its number.
         uint64_t lastUse = 0;
         CGxTex* owner = nullptr;
         /// Its mips are made from mip 0 each time it changes.
@@ -149,9 +149,14 @@ class CGxDeviceVulkan : public CGxDevice {
     void ISetFormatCaps();
     void ISceneBegin();
     /**
-     * Once a second, compares the video memory in use with what Windows lets the client have (m_videoMemoryIsShort).
+     * Once a second, and more often while it is short, compares the video memory in use with what Windows lets the client have
+     * (m_videoMemory).
      */
     void ICheckVideoMemory();
+    /**
+     * Adds up what the textures fill (GxVideoMemory::textures).
+     */
+    void ICheckTextures();
     /**
      * Changes the format of a device that exists: the window and the back buffer follow, everything else stays.
      */
@@ -234,6 +239,8 @@ class CGxDeviceVulkan : public CGxDevice {
     void DeviceSetBaseMipLevel(uint32_t baseMipLevel) override;
     void TexDestroy(CGxTex* texId) override;
     void TexSetCacheSize(uint32_t size) override;
+    bool TexSetDroppedLevels(CGxTex* texId, uint32_t dropped) override;
+    uint32_t TexIdleTime(const CGxTex* texId) override;
     /**
      * The texture of a CGxTex, created and filled when it has to be, and ready to be sampled by a draw recorded now.
      */
@@ -258,6 +265,15 @@ class CGxDeviceVulkan : public CGxDevice {
      */
     bool ITexUpload(CGxTex* texId);
     void ITexRelease(CGxTex* texId);
+    /**
+     * Gives a texture another image, with texels, in place of the one it has. The draws already recorded keep the old one.
+     */
+    void ITexReplaceImage(CGxTex* texId, const GxVk::Image& image);
+    /**
+     * Records the copy of the last levels of a texture, as many as the image has, into it, and gives it to the texture. It comes after
+     * the draws recorded so far, as the texels of the texture may.
+     */
+    void ITexCopyInto(CGxTex* texId, GxVk::Image& image);
     void ITexForceRecreation();
     /**
      * Has the stages a texture is bound to ask for its word again: it got another one, or it became a target or stopped

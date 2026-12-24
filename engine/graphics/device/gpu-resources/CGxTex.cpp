@@ -25,6 +25,8 @@ CGxTex::CGxTex(EGxTexTarget target, uint32_t width, uint32_t height, uint32_t de
     this->m_flags = flags;
     this->m_number = 0;
     this->m_numberChanged = false;
+    this->m_droppedLevels = 0;
+    this->m_lastUsed = 0;
 }
 
 CGxTex::~CGxTex() = default;

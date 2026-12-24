@@ -156,6 +156,7 @@ void WorldTables::EndFrame() {
             numbers->Collect(*this->m_frames);
         }
 
+        this->EndMarks();
         this->m_styles.EndFrame(lastUse);
         this->m_styles.Collect(*this->m_frames);
     }
@@ -290,7 +291,56 @@ uint32_t WorldTables::AddParameters(std::span<const C4Vector> rows) {
     return this->Tagged(this->Add(&Frame::parameters, rows));
 }
 
+void WorldTables::MarkTextures(uint32_t time) {
+    this->m_markTime = time;
+    this->m_markNext = true;
+}
+
+uint32_t WorldTables::LastUse(uint32_t texture) {
+    const std::lock_guard lock(this->m_mutex);
+    return texture < this->m_textureUses.size() ? this->m_textureUses[texture] : 0;
+}
+
+void WorldTables::MarkMaterials(std::span<const InstanceGpu> instances) {
+    const std::lock_guard lock(this->m_mutex);
+    this->m_drawnMaterials.resize(this->m_materials.size());
+
+    for (const InstanceGpu& instance : instances) {
+        if (instance.material < this->m_drawnMaterials.size()) {
+            this->m_drawnMaterials[instance.material] = true;
+        }
+    }
+}
+
+/**
+ * At the end of a frame, with m_mutex held.
+ */
+void WorldTables::EndMarks() {
+    if (this->m_marking) {
+        this->m_textureUses.resize(this->m_textures.size());
+
+        for (size_t material = 0; material < this->m_drawnMaterials.size(); material++) {
+            if (!this->m_drawnMaterials[material]) {
+                continue;
+            }
+
+            for (const uint32_t word : this->m_materials[material].textures) {
+                this->m_textureUses[word & GXVK_TEXTURE_NUMBER_MASK] = this->m_markTime;
+            }
+        }
+
+        this->m_drawnMaterials.clear();
+    }
+
+    this->m_marking = this->m_markNext;
+    this->m_markNext = false;
+}
+
 uint32_t WorldTables::AddInstances(std::span<const InstanceGpu> instances) {
+    if (this->m_marking.load(std::memory_order_relaxed)) {
+        this->MarkMaterials(instances);
+    }
+
 #ifdef WOWDECOMP_ASSERTIONS
     std::vector<InstanceGpu> resolved(instances.begin(), instances.end());
 
