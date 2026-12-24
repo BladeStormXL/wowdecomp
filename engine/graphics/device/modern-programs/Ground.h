@@ -94,9 +94,11 @@ struct GroundFog {
     /// 1 = no end fog, 0 = the end fog alone.
     float endShare = 1.0f;
     /// The fog of older maps in place of all the above but weight, the colours and the sun: what is seen through it is
-    /// a straight line from 1 at start to 0 at end, raised to olderPower. It is the same at all heights, so only
-    /// nearColour and farColour are taken: give both the same one for a fog of one colour. Without an end past start,
-    /// or without a power above 0, it draws nothing.
+    /// a straight line from 1 at start to 0 at end, raised to olderPower. It is the same at all heights, so its low
+    /// colours do not show in it; near still becomes far by colourStart and colourDistance: give both the same colour
+    /// for a fog of one. Where it is the first of several fogs the others take their colours from it, the low ones
+    /// too. Without an end above 0 and past start, or without a power above 0, it draws nothing, and neither does one
+    /// whose end or power is infinite.
     bool older = false;
     float olderPower = 1.0f;
 };

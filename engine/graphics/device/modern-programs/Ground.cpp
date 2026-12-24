@@ -1,6 +1,7 @@
 #include "engine/graphics/device/modern-programs/Ground.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <type_traits>
 
@@ -389,10 +390,12 @@ FogRecord MakeFogRecord(const GroundFog& given, float weight, const GroundFrame&
     record.range = { given.start, end, given.density, given.offset };
 
     if (given.older) {
-        // A line without a length would divide by 0, and one that falls backwards is no fog of any map.
+        // A line without a length would divide by 0, and one that falls backwards is no fog of any map. One without
+        // an end has a slope of 0, which the program would take as fog everywhere.
         const float length = given.end - given.start;
-        const bool draws = length > 0.0f && given.olderPower > 0.0f;
-        record.older = draws ? Row{ SWITCH_ON, given.end, 1.0f / length, given.olderPower } : Row{ SWITCH_ON, neutral.end, 1.0f, 1.0f };
+        const float slope = 1.0f / length;
+        const bool draws = given.end > 0.0f && length > 0.0f && std::isnormal(slope) && given.olderPower > 0.0f && std::isfinite(given.olderPower);
+        record.older = draws ? Row{ SWITCH_ON, given.end, slope, given.olderPower } : Row{ SWITCH_ON, neutral.end, 1.0f, 1.0f };
     }
 
     // Both heights are taken over the origin: the eye's by the matrix, the plane's here.
