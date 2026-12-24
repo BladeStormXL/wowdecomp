@@ -195,16 +195,26 @@ constexpr ColorColumn FILES[] = {
 
 constexpr uint32_t COLOR_PARTS = 0x00FFFFFF;
 
+/** The columns that are held at the value of one row when the other has 0. */
+constexpr uint64_t NOT_MIXED_WITH_ZERO = Column::ZERO_IS_NOT_GIVEN | Column::ZERO_IS_NO_SHAPE;
+
 /** The columns of LightData at a time, and which of them the rows give: see LightCover. */
 struct Mixed {
     LightDataRow row;
     uint64_t given = 0;
 };
 
+/** Whether a list of coefficients makes a curve: four zeros make none. */
+bool HasCurve(const float (&list)[4]) {
+    return std::any_of(std::begin(list), std::end(list), [](float number) { return number != 0.0f; });
+}
+
 /**
  * A column where 0 says "not given" is mixed only when both rows give it. When one row leaves it out the value is
  * that of the other row, for the whole of the time between the two: a colour never fades to a black that no row
- * means, and a distance never shrinks to nothing.
+ * means, and a distance never shrinks to nothing. The numbers that make a shape together are held together, so the
+ * shape stays one that a row has: the height with its scaler, and the four of a list. The density by height is
+ * mixed with a 0 as well, so that fog fades towards a row that has none.
  */
 Mixed MixRows(const Around& rows, float time) {
     const LightDataRow& before = *rows.before;
@@ -222,7 +232,7 @@ Mixed MixRows(const Around& rows, float time) {
         const uint32_t to = after.*column.member;
         const bool hasFrom = (from & COLOR_PARTS) != 0, hasTo = (to & COLOR_PARTS) != 0;
         mixed.given |= hasFrom || hasTo ? column.bit : 0;
-        mixed.row.*column.member = (column.bit & Column::ZERO_IS_NOT_GIVEN) && hasFrom != hasTo ? (hasFrom ? from : to) : MixColor(from, to, rows.t);
+        mixed.row.*column.member = (column.bit & NOT_MIXED_WITH_ZERO) && hasFrom != hasTo ? (hasFrom ? from : to) : MixColor(from, to, rows.t);
     }
 
     for (const NumberColumn& column : NUMBERS) {
@@ -230,15 +240,22 @@ Mixed MixRows(const Around& rows, float time) {
         const float to = after.*column.member;
         const bool hasFrom = from != 0.0f, hasTo = to != 0.0f;
         mixed.given |= hasFrom || hasTo ? column.bit : 0;
-        mixed.row.*column.member = (column.bit & Column::ZERO_IS_NOT_GIVEN) && hasFrom != hasTo ? (hasFrom ? from : to) : Mix(from, to, rows.t);
+        mixed.row.*column.member = (column.bit & NOT_MIXED_WITH_ZERO) && hasFrom != hasTo ? (hasFrom ? from : to) : Mix(from, to, rows.t);
+    }
+
+    // The scaler was held above; its height is that of the same row, a 0 too.
+    if ((before.fogHeightScaler != 0.0f) != (after.fogHeightScaler != 0.0f)) {
+        mixed.row.fogHeight = before.fogHeightScaler != 0.0f ? before.fogHeight : after.fogHeight;
     }
 
     for (const ListColumn& column : LISTS) {
+        const bool hasFrom = HasCurve(before.*column.member), hasTo = HasCurve(after.*column.member);
+        mixed.given |= hasFrom || hasTo ? column.bit : 0;
+
         for (uint32_t i = 0; i < 4; i++) {
             const float from = (before.*column.member)[i];
             const float to = (after.*column.member)[i];
-            mixed.given |= from != 0.0f || to != 0.0f ? column.bit : 0;
-            (mixed.row.*column.member)[i] = Mix(from, to, rows.t);
+            (mixed.row.*column.member)[i] = (column.bit & NOT_MIXED_WITH_ZERO) && hasFrom != hasTo ? (hasFrom ? from : to) : Mix(from, to, rows.t);
         }
     }
 

@@ -67,8 +67,15 @@ struct FogCurve {
  * The columns of LightData a LightCover tells apart, one bit each: the bits of LightCover::given.
  *
  * In the columns of ZERO_IS_NOT_GIVEN a 0 is not a colour or a distance: the row leaves the column out, because the
- * sky is a model, the fog has another shape, or the value is the one of another column. In the other columns 0 is a
- * value like any other.
+ * sky is a model, the fog has another shape, or the value is the one of another column.
+ *
+ * The columns of ZERO_IS_NO_SHAPE are numbers that make the shape of a fog together. FogHeightScaler goes with
+ * FogHeight: when the scaler is 0 the row has no shape by height, and its height, which may well be 0 beside a scaler,
+ * says nothing. Of the three lists of coefficients the four numbers go together: when all four are 0 the row has no
+ * such curve, while a single 0 is a number of the curve. For MainFogCoefficients and HeightDensityFogCoefficients this
+ * is deduced from the numbers, which look like the cubics of a fog that ends: it is not proved.
+ *
+ * In the other columns 0 is a value like any other.
  */
 namespace LightColumn {
 
@@ -117,7 +124,9 @@ constexpr uint64_t COLOR_GRADING_FILE = 1ull << 41;
 constexpr uint64_t DARKER_COLOR_GRADING_FILE = 1ull << 42;
 
 constexpr uint64_t ZERO_IS_NOT_GIVEN = SKY_TOP | SKY_MIDDLE | SKY_BAND_1 | SKY_BAND_2 | SKY_SMOG | SUN | CLOUD_SUN | OCEAN_CLOSE | OCEAN_FAR | RIVER_CLOSE | RIVER_FAR | SHADOW_OPACITY | HORIZON_AMBIENT |
-    GROUND_AMBIENT | END_FOG | SUN_FOG | FOG_HEIGHT_COLOR | END_FOG_HEIGHT_COLOR | FOG_END | FOG_SCALER | FOG_DENSITY | MAIN_FOG_END_DIST | COLOR_GRADING_FILE | DARKER_COLOR_GRADING_FILE;
+    GROUND_AMBIENT | END_FOG | SUN_FOG | FOG_HEIGHT_COLOR | END_FOG_HEIGHT_COLOR | FOG_END | FOG_SCALER | FOG_DENSITY | MAIN_FOG_END_DIST | END_FOG_DISTANCE | COLOR_GRADING_FILE |
+    DARKER_COLOR_GRADING_FILE;
+constexpr uint64_t ZERO_IS_NO_SHAPE = FOG_HEIGHT_SCALER | FOG_HEIGHT_COEFFICIENTS | MAIN_FOG_COEFFICIENTS | HEIGHT_DENSITY_FOG_COEFFICIENTS;
 
 } // namespace LightColumn
 
@@ -152,14 +161,26 @@ struct LightCover {
     const LightDataRow* after = nullptr;
     float t = 0.0f;
     /// The columns the rows give: a bit of LightColumn is set when the column is not 0 in the row before the time of
-    /// day or in the row after it. For a column of LightColumn::ZERO_IS_NOT_GIVEN a bit that is not set says the
-    /// rows leave the column out; for another column it only says the value is 0.
+    /// day or in the row after it, for a list of coefficients when one of its four numbers is not. For a column of
+    /// LightColumn::ZERO_IS_NOT_GIVEN a bit that is not set says the rows leave the column out, for one of
+    /// LightColumn::ZERO_IS_NO_SHAPE that neither row has the shape; for another column it only says the value is 0.
     uint64_t given = 0;
-    /// The columns at the time of day, between the row before and the row after: a colour is mixed part by part
-    /// and stays 0x00RRGGBB, a number is mixed, a file and the columns nothing names yet are those of the nearer row.
-    /// A column of LightColumn::ZERO_IS_NOT_GIVEN that one of the two rows leaves out is the value of the other row:
-    /// a 0 that says "not given" is never mixed with a value, but the column may then change at once when the time
-    /// passes a row. The colours of the state do not. `id` is the row before, `time` the time asked.
+    /// The columns at the time of day, between the row before and the row after. `id` is the row before, `time` the
+    /// time asked. A colour is mixed part by part and stays 0x00RRGGBB, and a number is mixed, with a 0 too:
+    /// `fogHeightDensity` fades to nothing towards a row that has none. The columns nothing names yet are those of the
+    /// nearer row, and so is a file, unless the nearer row has none and the other one does.
+    ///
+    /// What only one of the two rows gives is not mixed with the 0 of the other: it is the value of the row that gives
+    /// it, for the whole of the time between the two.
+    /// - A column of LightColumn::ZERO_IS_NOT_GIVEN, by itself.
+    /// - `fogHeightScaler` and `fogHeight` together, by the scaler alone: the height of the row without a scaler is not
+    ///   used, whatever it is. When both rows or neither have a scaler, both columns are mixed.
+    /// - Each list of coefficients as a whole, when all four are 0 in one row only. Else each of the four is mixed.
+    ///
+    /// Such a column may then change at once when the time passes the row that leaves it out: it goes from what the row
+    /// before that one gives to what the row after it gives, or to 0. For the shape of the fog by height it shows when
+    /// that row has a density, which is common in the files. A reader that wants it smooth has `before`, `after` and `t`.
+    /// The colours of the state do not change at once.
     ///
     /// `shadowOpacity` is 0 in many rows of the newer file, and such a row still has cast shadows at full strength
     /// in the client the file is made for: what the column means there is not known, and 0 is not "no shadow".
