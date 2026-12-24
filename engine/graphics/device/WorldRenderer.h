@@ -86,7 +86,7 @@ struct WorldDraw {
     /// and records. While that one is not ready either nothing is drawn, and the draw never waits. Without it the draw waits.
     std::optional<uint32_t> standIn;
     CGxBuf* vertices = nullptr;
-    /// A BuildingLayersVertex for each of them, for a formula that reads it (ReadsTwoStreams): without it such a draw is left out.
+    /// A BuildingLayersVertex for each of them, for a formula that reads it (ReadsTwoStreams): without it standIn is drawn.
     CGxBuf* layers = nullptr;
     /// Indices of 16 bits.
     CGxBuf* indices = nullptr;
@@ -100,6 +100,15 @@ struct WorldDraw {
     uint32_t pass = 0;
     /// The opacity of GxBlend_ConstantAlpha, not read by the other blends.
     float blendFactor = 1.0f;
+};
+
+/**
+ * Draws that did not have what they ask for, whatever the reason: a pipeline that is late or refused, or no second stream.
+ */
+struct UnreadyDraws {
+    /// Drawn with WorldDraw::standIn.
+    uint32_t plainer = 0;
+    uint32_t leftOut = 0;
 };
 
 /**
@@ -212,6 +221,10 @@ class WorldRenderer {
      * @param firstInstance  from AddInstances
      */
     virtual void DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) = 0;
+    /**
+     * The calls of DrawWorld since the last present that drew something else, or nothing. On the main thread.
+     */
+    virtual UnreadyDraws Unready() const = 0;
 
     /**
      * On the main thread.

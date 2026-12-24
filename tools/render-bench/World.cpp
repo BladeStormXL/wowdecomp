@@ -41,6 +41,7 @@
 #include "game/world/buildings/MapObjDef.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
+#include "game/world/shadows/ShadowMaps.h"
 #include "game/world/time/FrameTime.h"
 #include "game/world/weather/MapWeather.h"
 #include "game/world/map/Types.h"
@@ -90,6 +91,30 @@ int32_t WorldFindMap(const char* name) {
     }
 
     return -1;
+}
+
+WorldClouds WorldGetClouds() {
+    const DayNight::DNClouds& clouds = DayNight::g_clouds;
+    return { clouds.m_row, clouds.m_animFrame, clouds.m_texIndex, { clouds.m_prevRow.m_data, clouds.m_prevRow.m_data + clouds.m_prevRow.m_count } };
+}
+
+void WorldSetClouds(const WorldClouds& clouds) {
+    DayNight::g_clouds.m_row = clouds.row;
+    DayNight::g_clouds.m_animFrame = static_cast<uint16_t>(clouds.frame);
+    DayNight::g_clouds.m_texIndex = static_cast<uint8_t>(clouds.texture);
+    std::copy(clouds.lastRow.begin(), clouds.lastRow.end(), DayNight::g_clouds.m_prevRow.m_data);
+}
+
+void WorldRedrawClouds() {
+    DayNight::g_clouds.m_fullUpdate = 1;
+}
+
+void WorldRedrawShadows() {
+    CShadowMaps::OnMapLoad();
+}
+
+void WorldStartClouds(uint32_t row) {
+    DayNight::g_clouds.m_row = row % DayNight::g_clouds.m_size;
 }
 
 void WorldMoveCamera(const C3Vector& position, float yaw, float pitch) {

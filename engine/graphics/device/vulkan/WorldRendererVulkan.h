@@ -54,6 +54,7 @@ class WorldRendererVulkan final : public WorldRenderer {
     void StartPipelines() override;
     void FinishStandIns() override;
     void DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) override;
+    UnreadyDraws Unready() const override { return this->m_unready; }
     bool DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) override;
     bool JoinsParticles() const override;
 
@@ -83,6 +84,7 @@ class WorldRendererVulkan final : public WorldRenderer {
     CGxDeviceVulkan& m_device;
     GxVk::WorldTables m_tables;
     GxVk::WorldPipelines m_pipelines;
+    UnreadyDraws m_unready;
 
     /// Over the numbers of the textures and the list.
     std::mutex m_textureMutex;

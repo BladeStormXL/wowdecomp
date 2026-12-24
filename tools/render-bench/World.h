@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <vector>
 #include "engine/math/C3Vector.h"
 
 /**
@@ -105,6 +106,30 @@ bool WorldBuildingInsidePoint(int32_t group, C3Vector& point, float& yaw);
 void WorldPrintMemory(const char* name);
 /** How far the camera sees, at least. */
 void WorldSeeAsFarAs(float distance);
+
+/**
+ * The clouds. The client draws some rows of their texture in each frame, whatever its time, so what they show depends on how many
+ * frames came before. The rows the next frame starts with, which one it shows, and what it goes on from:
+ */
+struct WorldClouds {
+    uint32_t row = 0;
+    uint32_t frame = 0;
+    uint32_t texture = 0;
+    std::vector<float> lastRow;
+};
+
+WorldClouds WorldGetClouds();
+/** Has the next frame draw the same rows as the one before which they were read. */
+void WorldSetClouds(const WorldClouds& clouds);
+/** Has the next frame draw all the rows. */
+void WorldRedrawClouds();
+/**
+ * Has the next frame draw the shadow maps anew. The client keeps them while nothing moves, and those of the load were drawn in
+ * steps, at places that depend on when each file came.
+ */
+void WorldRedrawShadows();
+/** After WorldRedrawClouds and a frame: has those to come draw the same rows in every run, from this one on. */
+void WorldStartClouds(uint32_t row);
 
 /**
  * Updates and draws the world into the current render target, the world's time moved by elapsedSec.

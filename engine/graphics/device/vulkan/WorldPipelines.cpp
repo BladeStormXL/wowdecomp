@@ -113,6 +113,7 @@ void WorldPipelines::Destroy() {
 
     const std::lock_guard lock(this->m_mutex);
     this->m_stop = false;
+    this->m_busy = 0;
     this->m_threads.clear();
 
     if (!this->m_pipelines) {
@@ -339,7 +340,8 @@ void WorldPipelines::Update(const TargetFormats& backBuffer) {
         // Few enough to leave the others to the frames and to what loads meanwhile.
         const size_t most = std::clamp(std::thread::hardware_concurrency() / 4, 1u, MOST_THREADS);
 
-        while (this->m_threads.size() < std::min(most, this->m_queue.size())) {
+        // One that makes a pipeline may take long: it does not count for what waits.
+        while (this->m_threads.size() < std::min(most, this->m_busy + this->m_queue.size())) {
             this->m_threads.emplace_back(&WorldPipelines::Run, this);
         }
 
@@ -384,6 +386,7 @@ void WorldPipelines::Run() {
         }
 
         entry.stage = Stage::Making;
+        this->m_busy++;
         const std::chrono::milliseconds delay = Delay(entry.formula);
 
         if (delay.count() && this->m_work.wait_for(lock, delay, [this] { return this->m_stop; })) {
@@ -395,6 +398,7 @@ void WorldPipelines::Run() {
         lock.lock();
         entry.made = made;
         entry.stage = Stage::Made;
+        this->m_busy--;
         this->m_done.push_back(&entry);
         this->m_made.notify_all();
     }

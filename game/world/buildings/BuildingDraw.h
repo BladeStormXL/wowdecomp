@@ -46,7 +46,8 @@ struct BuildingDrawData {
  * are seen through write no depth, so what is drawn after them would cover them: they wait for DrawSeenThrough, and go from the
  * farthest group to the nearest. Inside a group the order of the file is kept, since some surfaces lie on others.
  *
- * What has no room or no memory is left out of the frame and asked again in the next one. On the main thread.
+ * What has no room or no memory is left out of the frame and asked again in the next one; one whose second stream has none is drawn
+ * with the plain program. On the main thread.
  *
  * A frame does not wait for the program of a surface: until it is made, or where the card refuses it, the surface is drawn with a
  * plain one, which shows its first texture in the same light. One that is met during play may be left out for the frames the

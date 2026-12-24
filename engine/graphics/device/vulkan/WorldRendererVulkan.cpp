@@ -31,6 +31,7 @@ void WorldRendererVulkan::EndFrame() {
         this->m_device.m_frames.Submit();
     }
 
+    this->m_unready = {};
     this->m_tables.EndFrame();
     this->StartPipelines();
 }
@@ -247,20 +248,24 @@ VkPipeline WorldRendererVulkan::Prepare(const WorldPipeline& pipeline, std::opti
     const CGxDeviceVulkan::Targets& current = device.m_targets;
     const TargetFormats targets = { current.color.image ? current.color.image->format : VK_FORMAT_UNDEFINED, current.depth.image ? current.depth.image->format : VK_FORMAT_UNDEFINED, current.samples };
     std::optional<VkPipeline> found = standIn ? this->m_pipelines.TryGet(pipeline, targets) : this->m_pipelines.Get(pipeline, targets);
+    bool standsIn = false;
 
     if (standIn && *standIn != pipeline.formula && !found.value_or(VK_NULL_HANDLE)) {
         WorldPipeline plainer = pipeline;
         plainer.formula = *standIn;
         found = this->m_pipelines.TryGet(plainer, targets);
+        standsIn = true;
     }
-
-#ifdef WOWDECOMP_DEBUG_FEATURES
-    GxPerfAdd(GxPerf_PipelineMisses, !found);
-#endif
 
     const VkPipeline handle = found.value_or(VK_NULL_HANDLE);
     push.tables.address = handle ? this->m_tables.Root() : 0;
-    return push.tables.address ? handle : VK_NULL_HANDLE;
+
+    if (!push.tables.address) {
+        return VK_NULL_HANDLE;
+    }
+
+    this->m_unready.plainer += standsIn;
+    return handle;
 }
 
 bool WorldRendererVulkan::Begin(VkCommandBuffer commands, VkPipeline handle, const WorldPipeline& pipeline, const WorldPush& push, float blendFactor) {
@@ -314,24 +319,31 @@ void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstanc
         return;
     }
 
-    const bool twoStreams = ReadsTwoStreams(draw.pipeline.formula);
+    WorldPipeline wanted = draw.pipeline;
+    const bool lacksLayers = ReadsTwoStreams(wanted.formula) && (!draw.layers || !device.IBufPlace(draw.layers).buffer);
 
-    if (twoStreams && !draw.layers) {
-        return;
+    // There was no memory for its second stream: what stands in for it reads the first alone.
+    if (lacksLayers && draw.standIn) {
+        wanted.formula = *draw.standIn;
     }
 
-    const VkPipeline pipeline = this->Prepare(draw.pipeline, draw.standIn, push);
+    const bool twoStreams = ReadsTwoStreams(wanted.formula);
+    const VkPipeline pipeline = lacksLayers && twoStreams ? VK_NULL_HANDLE : this->Prepare(wanted, draw.standIn, push);
 
     if (!pipeline) {
+        this->m_unready.leftOut++;
         return;
     }
+
+    this->m_unready.plainer += lacksLayers;
 
     const VkCommandBuffer commands = device.m_frames.Commands();
     const CGxDeviceVulkan::BufferPlace vertices = device.IBufPlace(draw.vertices);
     const CGxDeviceVulkan::BufferPlace indices = device.IBufPlace(draw.indices);
     const CGxDeviceVulkan::BufferPlace layers = twoStreams ? device.IBufPlace(draw.layers) : CGxDeviceVulkan::BufferPlace();
 
-    if (!vertices.buffer || !indices.buffer || (twoStreams && !layers.buffer) || !this->Begin(commands, pipeline, draw.pipeline, push, draw.blendFactor)) {
+    if (!vertices.buffer || !indices.buffer || (twoStreams && !layers.buffer) || !this->Begin(commands, pipeline, wanted, push, draw.blendFactor)) {
+        this->m_unready.leftOut++;
         return;
     }
 
@@ -339,7 +351,7 @@ void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstanc
 
     // The binding stays at the start of the pool, as for the other draws, which then share it. With a second stream that is
     // not possible: the two are not at the same number of vertices from the start of their pools.
-    const VkDeviceSize stride = ::Buffer::s_vertexBufDesc[draw.pipeline.vertices].size;
+    const VkDeviceSize stride = ::Buffer::s_vertexBufDesc[wanted.vertices].size;
     const VkDeviceSize before = twoStreams ? 0 : vertices.offset / stride;
     state.BindVertexBuffer(commands, 0, vertices.buffer, vertices.offset - before * stride, stride);
 

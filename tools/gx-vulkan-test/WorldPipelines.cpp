@@ -193,8 +193,12 @@ static void CheckNoWait(Test& test) {
     }
 
     const bool plain = pipelines.Get(NewerBuilding(GXVK_FORMULA_BUILDING_ONE_LAYER), targets) != VK_NULL_HANDLE;
-    pipelines.Destroy();
+    // A slow one leaves its thread busy: what is asked later needs another, which a small processor does not give.
     _putenv_s("WOW_VK_SLOW_BUILDINGS", "");
+    const bool threads = std::thread::hardware_concurrency() >= 8;
+    const std::optional<VkPipeline> later = threads ? DrawUntilReady(pipelines, NewerBuilding(GXVK_FORMULA_BUILDING_GLOW), targets) : std::nullopt;
+    Expect(!threads || (later && *later && !pipelines.TryGet(slow, targets)), "one asked while another is slow does not wait for it");
+    pipelines.Destroy();
     Expect(!early && plain && Clock::now() - start < std::chrono::seconds(20), "while one is slow the frames go on, the plain one is there, and the end does not wait for it");
 
     // The plain one may be slow too, or refused.

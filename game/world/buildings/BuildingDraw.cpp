@@ -500,10 +500,10 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
             continue;
         }
 
+        // Without them the plain formula is drawn.
         if (ReadsTwoStreams(drawn->pipeline.formula) && !draw.layers && !group.PrepareLayers(draw.layers)) {
             draw.layers = nullptr;
             s_frame.refused = true;
-            continue;
         }
 
         draw.pipeline = drawn->pipeline;

@@ -135,6 +135,8 @@ class WorldPipelines {
     std::vector<uint64_t> m_standIns;
     bool m_stop = false;
     std::vector<std::thread> m_threads;
+    /// How many of them make a pipeline.
+    size_t m_busy = 0;
 };
 
 } // namespace GxVk

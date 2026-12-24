@@ -907,6 +907,7 @@ void World::Preload(const C3Vector& position, BOOL showLoading) {
     CMap::Preload();
 
     if (showLoading) {
+        BuildingDraw::FinishPlain();
         World::s_loadProgressCallback = nullptr;
         World::s_loadProgressParam = nullptr;
         AsyncFileReadSetProgressCallback(nullptr, nullptr);
@@ -1471,6 +1472,7 @@ void CWorld::Update(C3Vector* camPos, C3Vector* camTarget, C3Vector* position
     }
 
     if (preload) {
+        BuildingDraw::FinishPlain();
         CMap::bPreload = 0;
         World::s_loadProgressCallback = nullptr;
         World::s_loadProgressParam = nullptr;

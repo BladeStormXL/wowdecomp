@@ -24,7 +24,6 @@
 //   GpuMicroseconds    Frames::Submit (Vulkan): the time the GPU took for the submissions found finished in the frame,
 //                      which are those of a frame or two before
 //   PipelineMicroseconds WorldPipelines::Get (Vulkan): the time draws of the world waited for their pipelines
-//   PipelineMisses     WorldRendererVulkan::Prepare (Vulkan): the draws of the world left out while theirs are not ready
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
 
@@ -48,8 +47,7 @@ enum EGxPerfCounter {
     GxPerf_IndexBytes = 12,
     GxPerf_GpuMicroseconds = 13,
     GxPerf_PipelineMicroseconds = 14,
-    GxPerf_PipelineMisses = 15,
-    GxPerfCounters_Last = 16,
+    GxPerfCounters_Last = 15,
 };
 
 // 0.5.3 0x0058E7A0: what the last frame counted.
