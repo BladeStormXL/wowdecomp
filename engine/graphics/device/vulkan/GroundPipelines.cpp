@@ -1,0 +1,120 @@
+#include "engine/graphics/device/vulkan/GroundPipelines.h"
+#include <algorithm>
+
+namespace GxVk {
+
+/// The rest of the description is the same for all of them.
+static bool Same(const PipelineDesc& a, const PipelineDesc& b) {
+    return a.vertex == b.vertex && a.pixel == b.pixel && a.samples == b.samples && a.colorFormat == b.colorFormat && a.depthFormat == b.depthFormat;
+}
+
+GroundPipelines::~GroundPipelines() {
+    this->Destroy();
+}
+
+void GroundPipelines::Create(Pipelines& pipelines) {
+    this->m_pipelines = &pipelines;
+}
+
+void GroundPipelines::Destroy() {
+    if (this->m_thread.joinable()) {
+        {
+            const std::lock_guard lock(this->m_mutex);
+            this->m_stop = true;
+        }
+
+        this->m_work.notify_one();
+        this->m_thread.join();
+    }
+
+    // What was made and not taken belongs to nobody else yet.
+    for (Entry& entry : this->m_entries) {
+        this->Take(entry);
+    }
+
+    this->m_entries.clear();
+    this->m_queue.clear();
+    this->m_stop = false;
+    this->m_pipelines = nullptr;
+}
+
+VkPipeline GroundPipelines::Get(const PipelineDesc& desc) {
+    auto entry = std::find_if(this->m_entries.begin(), this->m_entries.end(), [&desc](const Entry& other) { return !other.compute && Same(other.desc, desc); });
+
+    if (entry == this->m_entries.end()) {
+        this->m_entries.emplace_back().desc = desc;
+        this->Ask(this->m_entries.back());
+        return VK_NULL_HANDLE;
+    }
+
+    return this->Take(*entry);
+}
+
+VkPipeline GroundPipelines::GetCompute(const Program* program) {
+    auto entry = std::find_if(this->m_entries.begin(), this->m_entries.end(), [program](const Entry& other) { return other.compute == program; });
+
+    if (entry == this->m_entries.end()) {
+        this->m_entries.emplace_back().compute = program;
+        this->Ask(this->m_entries.back());
+        return VK_NULL_HANDLE;
+    }
+
+    return this->Take(*entry);
+}
+
+uint32_t GroundPipelines::Waiting() const {
+    const std::lock_guard lock(this->m_mutex);
+    return static_cast<uint32_t>(std::count_if(this->m_entries.begin(), this->m_entries.end(), [](const Entry& entry) { return !entry.ready && !entry.made; }));
+}
+
+VkPipeline GroundPipelines::Take(Entry& entry) {
+    if (!entry.ready) {
+        const std::lock_guard lock(this->m_mutex);
+        entry.ready = entry.made;
+
+        if (entry.ready && entry.compute) {
+            this->m_pipelines->AddCompute(entry.compute, entry.result);
+            entry.pipeline = this->m_pipelines->GetCompute(entry.compute);
+        } else if (entry.ready) {
+            this->m_pipelines->Add(entry.desc, entry.result);
+            entry.pipeline = this->m_pipelines->Get(entry.desc);
+        }
+    }
+
+    return entry.pipeline;
+}
+
+void GroundPipelines::Ask(Entry& entry) {
+    {
+        const std::lock_guard lock(this->m_mutex);
+        this->m_queue.push_back(&entry);
+    }
+
+    if (!this->m_thread.joinable()) {
+        this->m_thread = std::thread([this] { this->Run(); });
+    }
+
+    this->m_work.notify_one();
+}
+
+void GroundPipelines::Run() {
+    std::unique_lock lock(this->m_mutex);
+
+    while (true) {
+        this->m_work.wait(lock, [this] { return this->m_stop || !this->m_queue.empty(); });
+
+        if (this->m_stop) {
+            return;
+        }
+
+        Entry& entry = *this->m_queue.front();
+        this->m_queue.pop_front();
+        lock.unlock();
+        const Pipelines::Made made = entry.compute ? this->m_pipelines->MakeCompute(entry.compute) : this->m_pipelines->Make(entry.desc);
+        lock.lock();
+        entry.result = made;
+        entry.made = true;
+    }
+}
+
+} // namespace GxVk
