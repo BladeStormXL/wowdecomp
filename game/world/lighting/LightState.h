@@ -6,18 +6,55 @@
 
 namespace DayNight {
 
+/** The fog as the bands or the rows of a light give it, before it takes the shape the programs of this client draw. */
+struct GivenFog {
+    /// Where the fog ends, in yards: the band of the 3.3.5 tables, or FogEnd, else MainFogEndDist, of LightData. 0 when
+    /// the rows give none. Beside a density it is an outer cut, not the end of the fog.
+    float end = 0.0f;
+    /// Where the fog starts, as a part of `end`: from -1 to 1 in the bands, FogScaler in LightData. 0 without an end.
+    float startFraction = 0.0f;
+    /// FogDensity of LightData: e^(-density / 1000 * d) is left of a colour at d yards. 0 for none, always so in the
+    /// 3.3.5 tables.
+    float density = 0.0f;
+
+    /// Goes towards another fog by a part from 0 to 1. The densities mix. An end only one of the two gives is kept as
+    /// it is: an end of 0 is none, not a near one.
+    void BlendTowards(const GivenFog& other, float t);
+};
+
 /**
- * The fog of a light: the colour far things take, where it ends, and where it starts as a part of that distance.
- * The other numbers a LightData row has for its fog (density, height, the end colour, the coefficients) are not here
- * yet: nothing draws from them.
+ * The fog of a light: the colour far things take, and how much of it. At a depth d along the view, in yards, what is
+ * left of a colour is
+ *
+ *     clamp((end - d) / (end - start), 0, 1) ^ rate, with start = startFraction * end
+ *
+ * which is what the programs of the ground, the models, the buildings and the water draw. They take the far clip for
+ * `end` when it is nearer, and the start is then a part of that. The fog of a building, the one a script sets and the
+ * thicker one under a liquid are put over this one later and are not here. The three numbers have one of two shapes:
+ *
+ * - On a map under 530 (fog mode 0): a straight line. `end` is the end the light gives, 10 yards at least, `rate` is 1.
+ * - On a map from 530 up (fog mode 1): a curve that ends at the far clip, so `end` is the far clip of the camera, and
+ *   the fog of the light is in `rate`. A light that gives an end has 1.5 for a far end to 7 for a near one. A light
+ *   nearer than 27.8 yards keeps the straight line and its own end.
+ *
+ * A LightData row with a density starts at 0. In mode 1 its rate is density / 1000 * end: near the eye the curve is
+ * e^(-density / 1000 * d), then it falls faster, to 0 at the far clip. In mode 0 its line ends at 2000 / density.
+ *
+ * On a map without a light the end is past any far clip, the start 0.5 and the rate 4: a fog over the farther half of
+ * what the camera sees, with nothing in `given`. The height, the end colour and the coefficients of a
+ * LightData row are not here: nothing draws from them yet, and the covers have them.
  */
 struct FogCurve {
     C3Vector color;
-    /// In yards.
+    /// In yards. In mode 1 the far clip: the end the light gives is in `given`.
     float end = 0.0f;
-    /// The fog starts at this part of `end`, from 0 to 1.
+    /// The fog starts at this part of `end`: from -1 to 1 in mode 0, where the bands may start it behind the eye, from
+    /// 0 to 1 in mode 1.
     float startFraction = 0.0f;
+    /// The power of the curve: 1 is a straight line, more hides near things sooner.
     float rate = 0.0f;
+    /// The same fog as the rows give it, blended over the lights of the place as the colours are.
+    GivenFog given;
 };
 
 /**
@@ -93,7 +130,8 @@ struct LightCover {
     /// How much of the place the sphere of the light covers by itself: 1 inside it, down to 0 at its outer edge; 1 for
     /// the light of the whole map. It is not a share of the blend: see LightState::covers.
     float weight = 0.0f;
-    /// False when the set has no LightData row: `data` is then all 0 and `given` is 0.
+    /// False when the set is a row of the 3.3.5 file: its light is in the bands of the 3.3.5 tables, not here. `data` is
+    /// then all 0, `given` is 0, and there are no rows. A set of the newer file without a LightData row is never a cover.
     bool hasData = false;
     /// The columns the rows give: a bit of LightColumn is set when the column is not 0 in the row before the time of
     /// day or in the row after it. For a column of LightColumn::ZERO_IS_NOT_GIVEN a bit that is not set says the

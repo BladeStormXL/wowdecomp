@@ -13,6 +13,7 @@
 #include "engine/math/cpriorityq.h"
 #include "engine/storm/stpl.h"
 #include "engine/services/Types.h"
+#include "game/world/lighting/LightState.h"
 
 class LightFloatBandRec;
 struct LightParamsRow;
@@ -84,6 +85,8 @@ struct CurrentLight {
     uint32_t paramsId = 0;
     /// The row of `paramsId`: the 3.3.5 file and the newer one may both have a row of one id.
     const LightParamsRow* params = nullptr;
+    /// The fog before CalcColors gave FogEnd, fogStartMul and fogRate the shape that is drawn. Nothing draws from it.
+    GivenFog givenFog;
 
     CurrentLight();
     CurrentLight& operator=(const CurrentLight& source);
@@ -278,7 +281,8 @@ class DNStars {
 namespace DayNight {
     float InterpFloatBand(const LightFloatBandRec* rec, int32_t now, int32_t bandIndex);
     float CalcIndividualColorFromDBRec(int32_t time, const LightParamsRow* params, int32_t band);
-    void LoadLightingBands(int32_t time, CurrentLight* light, const LightParamsRow* params);
+    /// True when the light comes from LightData rows: its fog then has the shape of the fog mode already.
+    bool LoadLightingBands(int32_t time, CurrentLight* light, const LightParamsRow* params);
     float CalcFogRate(float fogStart, float fogEnd);
     void CalcColors(int32_t time, CurrentLight* light, const LightParamsRow* params);
     void BlendColors(CurrentLight* dst, const CurrentLight* src, float t);
@@ -318,6 +322,8 @@ namespace DayNight {
     void SetOverrideLightParamsID(uint32_t id);
     void ClearOverrideLightParamsID();
     void SetFogMode(int32_t mode);
+    /// 0 for a fog that is a straight line, 1 for one that is a curve to the far clip: see FogCurve.
+    int32_t GetFogMode();
     void UnloadMap();
     void ClearLightFlag(int32_t bit); // LIGHT_FLAG_BIT
     void ResetFogAccumulators(bool updateClouds);

@@ -221,12 +221,33 @@ float DayNight::CalcIndividualColorFromDBRec(int32_t time, const LightParamsRow*
     return DayNight::InterpFloatBand(&rec, time, band);
 }
 
-void DayNight::LoadLightingBands(int32_t time, CurrentLight* light, const LightParamsRow* params) {
+void DayNight::GivenFog::BlendTowards(const GivenFog& other, float t) {
+    if (t <= 0.0f) {
+        return;
+    }
+
+    this->density += (other.density - this->density) * t;
+
+    if (other.end <= 0.0f) {
+        return;
+    }
+
+    if (this->end <= 0.0f) {
+        this->end = other.end;
+        this->startFraction = other.startFraction;
+        return;
+    }
+
+    this->end += (other.end - this->end) * t;
+    this->startFraction += (other.startFraction - this->startFraction) * t;
+}
+
+bool DayNight::LoadLightingBands(int32_t time, CurrentLight* light, const LightParamsRow* params) {
     light->paramsId = params->id;
     light->params = params;
 
     if (DayNight::LoadLightData(time, light, params)) {
-        return;
+        return true;
     }
 
     light->diffuse = DayNight::LoadLightIntBand(time, params, 0);
@@ -259,6 +280,7 @@ void DayNight::LoadLightingBands(int32_t time, CurrentLight* light, const LightP
     }
 
     light->fogRate = 1.0f;
+    light->givenFog = { light->FogEnd, light->fogStartMul, 0.0f };
     light->floatBand2 = DayNight::CalcIndividualColorFromDBRec(time, params, 2);
     light->cloudDensity = DayNight::CalcIndividualColorFromDBRec(time, params, 3);
     light->floatBand4 = DayNight::CalcIndividualColorFromDBRec(time, params, 4);
@@ -274,6 +296,7 @@ void DayNight::LoadLightingBands(int32_t time, CurrentLight* light, const LightP
     light->skyboxes[0].m_weight = 1.0f;
     light->cloudTypeId = params->cloudTypeId;
     light->cloudWeight = 1.0f;
+    return false;
 }
 
 void DayNight::BlendColors(CurrentLight* dst, const CurrentLight* src, float t) {
@@ -308,6 +331,7 @@ void DayNight::BlendColors(CurrentLight* dst, const CurrentLight* src, float t) 
     dst->FogEnd = (src->FogEnd - dst->FogEnd) * t + dst->FogEnd;
     dst->fogStartMul = (src->fogStartMul - dst->fogStartMul) * t + dst->fogStartMul;
     dst->fogRate = (src->fogRate - dst->fogRate) * t + dst->fogRate;
+    dst->givenFog.BlendTowards(src->givenFog, t);
     dst->ShadowOpacity = DayNight::InterpColor(dst->ShadowOpacity, src->ShadowOpacity, t);
     dst->cloudDensity = dst->cloudDensity + (src->cloudDensity - dst->cloudDensity) * t;
     dst->glow = dst->glow + (src->glow - dst->glow) * t;
@@ -358,6 +382,10 @@ void DayNight::SetFogMode(int32_t mode) {
     }
 }
 
+int32_t DayNight::GetFogMode() {
+    return s_fogMode;
+}
+
 void DayNight::DNInfo::ClearZoneLights() {
     for (int32_t i = 0; i < 5; i++) {
         this->nearLightBlend[i] = 0.0f;
@@ -387,7 +415,9 @@ float DayNight::CalcFogRate(float fogStart, float fogEnd) {
 }
 
 void DayNight::CalcColors(int32_t time, CurrentLight* light, const LightParamsRow* params) {
-    DayNight::LoadLightingBands(time, light, params);
+    if (DayNight::LoadLightingBands(time, light, params)) {
+        return;
+    }
 
     if (light->FogEnd < 10.0f) {
         light->FogEnd = 10.0f;
@@ -638,6 +668,7 @@ void DayNight::BlendOutputs(CurrentLight* dst, const CurrentLight* src, float t)
     dst->FogEnd = src->FogEnd < dst->FogEnd ? dst->FogEnd - (dst->FogEnd - src->FogEnd) * t : dst->FogEnd + (src->FogEnd - dst->FogEnd) * t;
     dst->fogStartMul = src->fogStartMul < dst->fogStartMul ? dst->fogStartMul - (dst->fogStartMul - src->fogStartMul) * t : dst->fogStartMul + (src->fogStartMul - dst->fogStartMul) * t;
     dst->fogRate = src->fogRate < dst->fogRate ? dst->fogRate - (dst->fogRate - src->fogRate) * t : dst->fogRate + (src->fogRate - dst->fogRate) * t;
+    dst->givenFog.BlendTowards(src->givenFog, t);
     dst->highlightSky = src->highlightSky < dst->highlightSky ? dst->highlightSky - (dst->highlightSky - src->highlightSky) * t : dst->highlightSky + (src->highlightSky - dst->highlightSky) * t;
 
     for (int32_t i = 0; i < 5; i++) {
@@ -766,6 +797,7 @@ DayNight::CurrentLight& DayNight::CurrentLight::operator=(const CurrentLight& so
     this->lightId = source.lightId;
     this->paramsId = source.paramsId;
     this->params = source.params;
+    this->givenFog = source.givenFog;
     return *this;
 }
 
@@ -2427,6 +2459,7 @@ static void NoLight(DayNight::CurrentLight& bands) {
     bands.cloudTypeId = 0;
     bands.skyboxes[0].m_id = 0;
     bands.fogRate = 4.0f;
+    bands.givenFog = DayNight::GivenFog();
     bands.skyboxes[1].m_id = 0;
     bands.skyboxes[2].m_id = 0;
     bands.skyboxes[0].m_row = nullptr;
@@ -2479,6 +2512,7 @@ static void PublishState(const DayNight::CurrentLight& bands) {
     state.fog.end = bands.FogEnd;
     state.fog.startFraction = bands.fogStartMul;
     state.fog.rate = bands.fogRate;
+    state.fog.given = bands.givenFog;
     state.shadowOpacity = bands.ShadowOpacity.r * (1.0f / 255.0f);
     state.glow = bands.glow;
     state.skybox = 0;

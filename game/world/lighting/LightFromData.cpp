@@ -12,6 +12,7 @@
 #include "game/data/db/DBClient.h"
 #include "game/data/tables/ClientTables.h"
 #include "game/world/lighting/DayNight.h"
+#include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/lighting/LightState.h"
 #include "game/world/map/WorldFileNames.h"
 
@@ -330,17 +331,46 @@ LightDataRow Filled(const LightDataRow& row) {
         }
     }
 
-    // The fog, as one distance and where it starts: the end the row gives, else the end of its main fog, else a
-    // distance made of its density. The rest of what a row says of its fog is not drawn yet.
-    if (!(row.fogEnd > 0.0f)) {
-        full.fogEnd = row.mainFogEndDist > 0.0f ? row.mainFogEndDist : std::clamp(row.fogDensity > 0.0f ? 1000.0f / row.fogDensity : 1500.0f, 40.0f, 1500.0f);
-    }
-
-    if (!(row.fogScaler > 0.0f && row.fogScaler < 0.999f)) {
-        full.fogScaler = 0.2f;
-    }
-
     return full;
+}
+
+/** The fog a row gives. */
+DayNight::GivenFog GivenFogOf(const LightDataRow& row) {
+    const float end = row.fogEnd > 0.0f ? row.fogEnd : std::max(row.mainFogEndDist, 0.0f);
+    return { end, end > 0.0f ? row.fogScaler : 0.0f, std::max(row.fogDensity, 0.0f) };
+}
+
+/** The three numbers the programs of this client draw a fog with: see FogCurve. */
+struct DrawnFog {
+    float end;
+    float startFraction;
+    float rate;
+};
+
+/**
+ * The fog of a row in the shape of the fog mode. The density is the fog of a row, and its end only an outer cut: a row
+ * with a density starts at the eye and thickens by it, and its end is not drawn. A row without one has a fog like that
+ * of the 3.3.5 bands. Two rows take their shape before they are mixed, so a density one of them leaves out does not
+ * make the fog jump.
+ */
+DrawnFog DrawnFogOf(const LightDataRow& row) {
+    const bool curve = DayNight::GetFogMode() == 1;
+    const float farClip = DayNight::GetInfo()->farClip;
+
+    if (row.fogDensity > 0.0f) {
+        // (1 - d / far)^(k * far) is e^(-k * d) near the eye. A straight line can only have as much fog in all.
+        return curve ? DrawnFog{ farClip, 0.0f, row.fogDensity / 1000.0f * farClip } : DrawnFog{ std::max(2000.0f / row.fogDensity, 10.0f), 0.0f, 1.0f };
+    }
+
+    const DayNight::GivenFog given = GivenFogOf(row);
+    const float end = given.end > 0.0f ? std::max(given.end, 10.0f) : 1500.0f;
+    const float startFraction = given.startFraction > 0.0f && given.startFraction < 0.999f ? given.startFraction : 0.2f;
+
+    if (curve && end >= 27.777779f) {
+        return { farClip, startFraction, DayNight::CalcFogRate(startFraction * end, end) };
+    }
+
+    return { end, startFraction, 1.0f };
 }
 
 bool IsModelPath(const char* name) {
@@ -494,7 +524,8 @@ uint32_t DayNight::LightCoversAt(const C3Vector& place, int32_t time, bool under
         const std::span<const Stamp> stamps = g_lightParamsTable.KindOf(params) == Formats::SourceKind::Modern ? StampsOf(params.id) : std::span<const Stamp>();
 
         if (!stamps.empty()) {
-            const Mixed mixed = MixRows(RowsAround(stamps, now), now);
+            const Around rows = RowsAround(stamps, now);
+            const Mixed mixed = MixRows(rows, now);
             cover.hasData = true;
             cover.data = mixed.row;
             cover.given = mixed.given;
@@ -609,9 +640,13 @@ bool DayNight::LoadLightData(int32_t time, CurrentLight* light, const LightParam
     light->waterColors[2] = color(&LightDataRow::riverClose);
     light->waterColors[3] = color(&LightDataRow::riverFar);
 
-    light->FogEnd = number(&LightDataRow::fogEnd);
-    light->fogStartMul = number(&LightDataRow::fogScaler);
-    light->fogRate = 1.0f;
+    const DrawnFog fogBefore = DrawnFogOf(*rows.before);
+    const DrawnFog fogAfter = DrawnFogOf(*rows.after);
+    light->FogEnd = Mix(fogBefore.end, fogAfter.end, rows.t);
+    light->fogStartMul = Mix(fogBefore.startFraction, fogAfter.startFraction, rows.t);
+    light->fogRate = Mix(fogBefore.rate, fogAfter.rate, rows.t);
+    light->givenFog = GivenFogOf(*rows.before);
+    light->givenFog.BlendTowards(GivenFogOf(*rows.after), rows.t);
     light->floatBand2 = 1.0f;
     light->cloudDensity = number(&LightDataRow::cloudDensity);
     light->floatBand4 = 0.95f;
