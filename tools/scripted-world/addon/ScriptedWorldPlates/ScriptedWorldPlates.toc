@@ -1,0 +1,4 @@
+## Interface: 30300
+## Title: ScriptedWorld Plates
+## Notes: An addon for the scene "plates" of ScriptedWorld: it writes down, each frame, what changed in the name plates among the children of the world frame.
+ScriptedWorldPlates.lua
