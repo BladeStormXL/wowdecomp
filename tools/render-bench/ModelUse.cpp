@@ -1,6 +1,7 @@
 #include "tools/render-bench/ModelUse.h"
 #include <windows.h>
 #include <algorithm>
+#include <bit>
 #include <cstdio>
 #include <cstring>
 #include "engine/formats/Chunks.h"
@@ -604,6 +605,32 @@ bool ModelUse(const ModelSequenceKeys& keys, const ModelTrackCounts& counts) {
     }
 
     return whole && sum + 1 != 0;
+}
+
+uint64_t ModelBlockDigest(const ModelBlock& block) {
+    // The spans inside a block point into it: an address of the block counts as its distance from the start, so
+    // that two reads of one file into two places give one number.
+    const std::byte* const base = block.bytes.get();
+    const uintptr_t first = std::bit_cast<uintptr_t>(base);
+    uint64_t digest = 0xCBF29CE484222325ull ^ block.size;
+    size_t at = 0;
+
+    for (; at + 8 <= block.size; at += 8) {
+        uint64_t word;
+        memcpy(&word, base + at, 8);
+
+        if (word >= first && word - first <= block.size) {
+            word -= first;
+        }
+
+        digest = (digest ^ word) * 0x100000001B3ull;
+    }
+
+    for (; at < block.size; at++) {
+        digest = (digest ^ static_cast<uint8_t>(base[at])) * 0x100000001B3ull;
+    }
+
+    return digest;
 }
 
 bool ModelUse(const BoneSetData& set) {

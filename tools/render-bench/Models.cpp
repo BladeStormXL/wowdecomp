@@ -1,12 +1,14 @@
 #include "tools/render-bench/Models.h"
 #include <windows.h>
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <map>
 #include <memory>
 #include <string>
+#include <thread>
 #include <unordered_set>
 #include <vector>
 #include "engine/blizzard-core/files/SFile2-Core.h"
@@ -1230,6 +1232,11 @@ bool Check::Run() {
 
     printf("unknown chunks: %u\n", unknown);
     fflush(stdout);
+
+    if (m_kinds & 8) {
+        this->Threads();
+    }
+
     this->Damaged();
 
     if (!m_samplesFolder.empty()) {
@@ -1238,7 +1245,119 @@ bool Check::Run() {
 
     printf("faults: %u\n", m_faults);
     fflush(stdout);
-    return !unknown && !m_faults && m_differences.found.empty();
+    return !unknown && !m_faults && m_differences.found.empty() && !m_stock.sectionBonesWrong && !m_newer.sectionBonesWrong;
+}
+
+void Check::Threads() {
+    struct Item {
+        std::string name;
+        File file;
+        std::shared_ptr<const SkeletonData> skeleton;
+        uint64_t alone = 0;
+    };
+    // What a read gives, as one number: the bytes of its blocks and what lies beside them; 1 for a refusal.
+    const auto read = [this](const Item& item) -> uint64_t {
+        ModelReadNotes notes;
+        ModelReadContext context;
+        context.names = &m_names;
+        context.skeleton = item.skeleton.get();
+        context.notes = &notes;
+        ReadReport report;
+        const std::unique_ptr<ModelData> model = ReadModel(item.file.All(), context, report);
+
+        if (!model) {
+            return 1;
+        }
+
+        uint64_t digest = ModelBlockDigest(model->block) * 31 + (model->ownSkeleton ? ModelBlockDigest(model->ownSkeleton->block) : 0);
+        digest = digest * 31 + model->flags;
+        digest = digest * 31 + model->vertexCount;
+        digest = digest * 31 + model->skinCount;
+        digest = digest * 31 + notes.blockBytes;
+        return digest | 2;
+    };
+    std::vector<std::string> names;
+    StartupListFiles(".m2", names);
+    names.erase(std::unique(names.begin(), names.end()), names.end());
+    const uint32_t threadCount = std::max<uint32_t>(std::thread::hardware_concurrency(), 2);
+    uint64_t models = 0;
+    uint64_t reads = 0;
+    uint64_t different = 0;
+    std::string firstDifferent;
+    const double start = Seconds();
+    double aloneSeconds = 0.0;
+    double togetherSeconds = 0.0;
+
+    for (size_t first = 0; first < names.size(); first += 512) {
+        std::vector<Item> items;
+
+        for (size_t i = first; i < std::min(names.size(), first + 512); i++) {
+            Item item;
+            item.name = names[i];
+            ModelFileFacts facts;
+            ReadReport report;
+
+            if (!ReadFile(item.name, item.file) || !ReadModelFacts(item.file.All(), facts, report)) {
+                continue;
+            }
+
+            if (facts.skeletonFile) {
+                item.skeleton = this->SkeletonOf(facts.skeletonFile)->data;
+
+                if (!item.skeleton) {
+                    continue;
+                }
+            }
+
+            items.push_back(std::move(item));
+        }
+
+        const double aloneStart = Seconds();
+
+        for (Item& item : items) {
+            item.alone = read(item);
+        }
+
+        aloneSeconds += Seconds() - aloneStart;
+        // Every thread reads every model of the group, so that each file, each skeleton and the table of names are
+        // read by all of them at once.
+        std::atomic<uint64_t> wrong{ 0 };
+        std::atomic<size_t> firstWrong{ SIZE_MAX };
+        std::vector<std::thread> threads;
+        const double togetherStart = Seconds();
+
+        for (uint32_t t = 0; t < threadCount; t++) {
+            threads.emplace_back([&, t] {
+                for (size_t k = 0; k < items.size(); k++) {
+                    const size_t i = (k + t * 7) % items.size();
+
+                    if (read(items[i]) != items[i].alone) {
+                        wrong++;
+                        size_t none = SIZE_MAX;
+                        firstWrong.compare_exchange_strong(none, i);
+                    }
+                }
+            });
+        }
+
+        for (std::thread& thread : threads) {
+            thread.join();
+        }
+
+        togetherSeconds += Seconds() - togetherStart;
+        models += items.size();
+        reads += items.size() * threadCount;
+        different += wrong;
+
+        if (wrong && firstDifferent.empty()) {
+            firstDifferent = items[firstWrong].name;
+        }
+    }
+
+    printf("threads: %llu models read alone, then by %u threads at once: %llu reads, %llu that do not give what the read alone gave%s%s; %.2f s alone, %.2f s together, %.1f s in all\n", U(models),
+        threadCount, U(reads), U(different), different ? ", first " : "", firstDifferent.c_str(), aloneSeconds, togetherSeconds, Seconds() - start);
+    m_faults += different != 0;
+    fflush(stdout);
 }
 
 } // namespace

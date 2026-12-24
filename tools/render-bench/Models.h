@@ -15,7 +15,9 @@
  * without reading outside it, and what it accepts must be safe to use. Each copy ends where a page that cannot be
  * read starts.
  *
- * @param kinds            1: the stock models; 2: the newer ones; 3: both
+ * @param kinds            1: the stock models; 2: the newer ones; 3: both. With 8 added, every model is then read
+ *                         again by as many threads as the processor has, all at once, and each must give what one
+ *                         thread gave
  * @param samplesFolder    when not null, the files kept for the damaged copies are written there, for a program
  *                         that links the readers alone
  * @return         false for a chunk no reader knows, a difference with the client's reading that has no reason, or

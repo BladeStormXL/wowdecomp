@@ -124,7 +124,8 @@ static const char USAGE[] =
     "RenderBench64 -data <Data folder> -models <seconds> [-model-kinds 1|2|3] [-run <folder>]\n"
     "  reads every model of the archives with its skins, skeleton and keys into the client's own structures, compares\n"
     "  the stock ones with the client's reading of today, then reads damaged copies for that many seconds; draws\n"
-    "  nothing. -model-kinds: 1 the stock models, 2 the newer ones, 3 both; with 4 added, the files\n"
+    "  nothing. -model-kinds: 1 the stock models, 2 the newer ones, 3 both; with 8 added, every model\n"
+    "  is read again by all the threads of the processor at once; with 4 added, the files\n"
     "  kept for the damaged copies are written to the run folder. Exit code 4 for an unknown chunk, a difference\n"
     "  without a reason or an unsafe copy\n"
     "RenderBench64 -data <Data folder> -buildings <seconds> [-run <folder>]\n"
@@ -1181,7 +1182,7 @@ static int RunEngine() {
     }
 
     if (s_options.models >= 0) {
-        const bool read = ModelsCheck(static_cast<uint32_t>(s_options.models), s_options.modelKinds & 3, (s_options.modelKinds & 4) ? (s_options.run + "\\model-samples").c_str() : nullptr);
+        const bool read = ModelsCheck(static_cast<uint32_t>(s_options.models), s_options.modelKinds & 11, (s_options.modelKinds & 4) ? (s_options.run + "\\model-samples").c_str() : nullptr);
         StartupCloseData();
         s_step = STEP_DONE;
         return read ? EXIT_DONE : EXIT_SCENE;
