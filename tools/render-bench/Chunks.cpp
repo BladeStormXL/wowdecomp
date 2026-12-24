@@ -15,7 +15,7 @@
 #include "engine/storm/storm.h"
 #include "game/world/map/CMap.h"
 #include "game/world/map/Types.h"
-#include "game/world/map/WorldFileNames.h"
+#include "engine/services/WorldFileNames.h"
 #include "game/world/terrain/CMapArea.h"
 #include "game/world/terrain/CMapChunk.h"
 #include "game/world/terrain/MapRenderChunk.h"

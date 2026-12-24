@@ -132,15 +132,21 @@ BOOL CM2Model::CanUpdateNonReadyTextures() {
 }
 
 void CM2Model::WaitForLoad(const char* reason) {
+    // The file of the model, then its skin.
     if (this->m_shared->m_asyncObject) {
         AsyncFileReadWait(this->m_shared->m_asyncObject);
     }
-    STORM_ASSERT(m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_MODEL_LOADED);
 
     if (this->m_shared->m_asyncObject) {
         AsyncFileReadWait(this->m_shared->m_asyncObject);
     }
-    STORM_ASSERT(m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_SKIN_LOADED);
+
+    STORM_ASSERT(this->m_shared->GetLoadState() != ModelLoadState::Loading);
+    constexpr uint32_t LOADED = CM2Shared::SHARED_FLAGS::FLAG_MODEL_LOADED | CM2Shared::SHARED_FLAGS::FLAG_SKIN_LOADED;
+
+    if ((this->m_shared->m_flags & LOADED) != LOADED) {
+        return;
+    }
 
     if (this->m_creationFlags & INSTANCE_FLAGS::INSTANCE_INITIALIZE_ON_DEMAND) {
         STORM_ASSERT(!(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED));
@@ -259,7 +265,9 @@ void CM2Model::SetLightEnabled(uint32_t lightIndex, uint32_t enabled) {
 }
 
 HCAMERA CM2Model::GetCameraByIndex(uint32_t cameraIndex) {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return nullptr;
+    }
 
     STORM_ASSERT(cameraIndex < m_shared->m_data->cameras.count);
     return this->m_cameras[cameraIndex].m_camera;
@@ -321,7 +329,9 @@ BOOL CM2Model::HasLiveParticles() {
 }
 
 uint32_t CM2Model::GetInstanceCountMax() {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return 1;
+    }
 
     return this->m_shared->DrawsInGroups() ? 0xFFFFFFFF : 1;
 }
@@ -1327,7 +1337,9 @@ BOOL CM2Model::HasBone(uint32_t boneId) {
 }
 
 C3Vector CM2Model::GetBonePivot(uint32_t boneId) {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return C3Vector(0.0f, 0.0f, 0.0f);
+    }
 
     M2Data* data = this->m_shared->m_data;
     uint32_t boneIndex;
@@ -1384,7 +1396,9 @@ void CM2Model::SetBoneFlags(uint32_t boneId, uint32_t flags, uint32_t mask) {
 }
 
 int32_t CM2Model::GetBoneSequenceInfo(uint32_t boneId, M2BoneSequenceInfo& info) {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return 0;
+    }
 
     M2Data* data = this->m_shared->m_data;
     uint32_t boneIndex;
@@ -1424,7 +1438,9 @@ int32_t CM2Model::GetBoneSequenceInfo(uint32_t boneId, M2BoneSequenceInfo& info)
 }
 
 uint32_t CM2Model::GetBoneSequenceId(uint32_t boneId) {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return 0;
+    }
 
     M2Data* data = this->m_shared->m_data;
     uint32_t boneIndex;
@@ -1451,7 +1467,9 @@ uint32_t CM2Model::GetBoneSequenceAnimId(uint32_t boneId, uint32_t* variation) {
         *variation = 0;
     }
 
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return INVALID_ANIMATION;
+    }
 
     M2Data* data = this->m_shared->m_data;
     uint32_t boneIndex;
@@ -1484,7 +1502,9 @@ uint32_t CM2Model::GetBoneSequenceAnimId(uint32_t boneId, uint32_t* variation) {
 }
 
 float CM2Model::GetBoneSequenceSpeed(uint32_t boneId) {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return 1.0f;
+    }
 
     M2Data* data = this->m_shared->m_data;
     uint32_t boneIndex;
@@ -1887,7 +1907,9 @@ BOOL CM2Model::HasAttachment(uint32_t id) {
 }
 
 C3Vector CM2Model::GetAttachmentPivot(uint32_t id) {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return C3Vector(0.0f, 0.0f, 0.0f);
+    }
 
     M2Data* data = this->m_shared->m_data;
     uint32_t index = id < data->attachmentIndicesById.count ? data->attachmentIndicesById[id] : 0xFFFFFFFF;
@@ -2816,7 +2838,9 @@ int32_t CM2Model::GetRegionBounds(M2SkinSection* section, CAaBox& box, C44Matrix
 }
 
 void CM2Model::RenderModelBatchesForProjectedTexture() {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return;
+    }
 
     CM2Shared* shared = this->m_shared;
     uint32_t count = shared->m_skinData->batches.count;
@@ -4156,10 +4180,14 @@ void CM2Model::OptimizeVisibleGeometry() {
 }
 
 void CM2Model::GetSequenceInfo(uint32_t id, uint32_t variation, M2SequenceInfo& info) {
-    this->EnsureInitialized();
-
     M2SequenceFallback fallback;
-    this->SequenceFallbackById(&fallback, id);
+    fallback.m_id = INVALID_ANIMATION;
+    fallback.m_mode = M2SequenceFallback::MODE_NORMAL;
+
+    if (this->EnsureInitialized()) {
+        this->SequenceFallbackById(&fallback, id);
+    }
+
     info.m_fallbackMode = fallback.m_mode;
     info.m_animId = fallback.m_id;
 
@@ -4746,7 +4774,9 @@ uint32_t CM2Model::ProcessSequenceCallback(uint32_t boneIndex, uint32_t frame, u
 }
 
 void CM2Model::GetCollisionFacets(const CAaBox& box, const C44Matrix& transform, TSGrowableArray<CFacet>& facets) {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return;
+    }
 
     M2Data* data = this->m_shared->m_data;
 
@@ -5855,7 +5885,9 @@ uint32_t CM2Model::ProcessEventCallbacks(uint32_t boneIndex, uint32_t sequenceIn
 }
 
 C3Vector CM2Model::GetAttachmentPosition(uint32_t id) {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return this->GetWorldPosition();
+    }
 
     M2Data* data = this->m_shared->m_data;
     uint16_t boneIdx = 0xFFFF;
@@ -5876,7 +5908,9 @@ C3Vector CM2Model::GetAttachmentPosition(uint32_t id) {
 }
 
 C44Matrix CM2Model::GetAttachmentWorldTransform(uint32_t id) {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return this->GetAnimatedWorldTransform();
+    }
 
     M2Data* data = this->m_shared->m_data;
     uint16_t bone = 0xFFFF;
@@ -5904,7 +5938,9 @@ C44Matrix CM2Model::GetAttachmentWorldTransform(uint32_t id) {
 }
 
 float CM2Model::GetAttachmentWorldScale(uint32_t id) {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return 1.0f;
+    }
 
     M2Data* data = this->m_shared->m_data;
     uint16_t bone = 0xFFFF;
@@ -6005,7 +6041,9 @@ void CM2Model::AttachToParent(CM2Model* parent, uint32_t id, const C3Vector* pos
 }
 
 C3Vector CM2Model::GetEventPosition(uint32_t id) {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return C3Vector(0.0f, 0.0f, 0.0f);
+    }
 
     C3Vector* position;
     uint16_t bone;
@@ -6019,7 +6057,9 @@ C3Vector CM2Model::GetEventPosition(uint32_t id) {
 }
 
 C44Matrix CM2Model::GetEventWorldTransform(uint32_t id) {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return C44Matrix();
+    }
 
     C3Vector* position;
     uint16_t bone;

@@ -14,7 +14,7 @@
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/lighting/LightState.h"
-#include "game/world/map/WorldFileNames.h"
+#include "engine/services/WorldFileNames.h"
 
 // See LightFromData.h.
 

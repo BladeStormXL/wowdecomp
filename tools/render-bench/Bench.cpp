@@ -45,6 +45,8 @@
 #include "game/world/shadows/shadow.h"
 #include "game/app/WowSysMessageOutput.h"
 #include "tools/render-bench/Buildings.h"
+#include "tools/render-bench/ModelLoads.h"
+#include "tools/render-bench/ModelPoses.h"
 #include "tools/render-bench/Models.h"
 #include "tools/render-bench/Chunks.h"
 #include "tools/render-bench/Terrain.h"
@@ -134,6 +136,12 @@ static const char USAGE[] =
     "  -light <count>     no scene: asks the day and night code for the light of that many places, times and weathers of\n"
     "                     the maps of the light table, and writes the answers to light-answers.txt\n"
     "  -materials 1       no scene: the materials our programs draw some models of the game with, as their textures change\n"
+    "  -model-loads <list>  no scene: loads the models of the list at once as the client does, and says how long it takes; then\n"
+    "                     the cases of the life of a file, and damaged copies in the run folder. The list is a file with\n"
+    "                     the name of a model at the end of each line, or a number: each n-th model of the archives\n"
+    "  -model-loads-end <list>  only asks for them, and ends while they load\n"
+    "  -model-poses <n>   no scene: each n-th model of the archives plays its sequences; hashes of its bones, its lights, its events\n"
+    "                     and all that is asked of it are written to model-poses.txt, to compare two builds\n"
     "  -groups <n>        no scene: each n-th model of the archives, three copies drawn in groups, compared with the same drawn one by\n"
     "                     one by the programs of the game; needs the debug features\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
@@ -308,6 +316,11 @@ struct Options {
     bool tables = false;
     /// In place of the scenes: the checks of Materials.h.
     int32_t materials = 0;
+    /// In place of the scenes: loads the models of this list (ModelLoads.h); empty for none.
+    std::string modelLoads;
+    bool modelLoadsEnd = false;
+    /// In place of the scenes: plays one of so many models (ModelPoses.h); 0 for none.
+    uint32_t modelPoses = 0;
     /// In place of the scenes: draws one of so many models (Groups.h); 0 for none.
     uint32_t groups = 0;
     /// Points asked around the camera of each scene; 0 for none.
@@ -914,6 +927,28 @@ static void PaintMaterials() {
     }
 }
 
+/** The only frame of -model-poses. */
+static void PaintModelPoses() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    s_exitCode = ModelPosesPaint(s_options.modelPoses, "model-poses.txt") ? EXIT_DONE : EXIT_SCENE;
+    SetStep(STEP_DONE);
+    EventPostCloseEx(s_context);
+}
+
+/** The only frame of -model-loads. */
+static void PaintModelLoads() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    s_exitCode = ModelLoadsPaint(s_options.modelLoads, s_options.modelLoadsEnd) == MODEL_LOADS_RIGHT ? EXIT_DONE : EXIT_SCENE;
+    SetStep(STEP_DONE);
+    EventPostCloseEx(s_context);
+}
+
 /** A frame of -groups. */
 static void PaintGroups() {
     if (s_step == STEP_DONE) {
@@ -1002,6 +1037,16 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
 
     if (s_options.materials) {
         PaintMaterials();
+        return;
+    }
+
+    if (!s_options.modelLoads.empty()) {
+        PaintModelLoads();
+        return;
+    }
+
+    if (s_options.modelPoses) {
+        PaintModelPoses();
         return;
     }
 
@@ -1974,6 +2019,11 @@ static int Run(int argc, char** argv) {
             s_options.device = atoi(value);
         } else if (option == "-materials") {
             s_options.materials = atoi(value);
+        } else if (option == "-model-loads" || option == "-model-loads-end") {
+            s_options.modelLoads = value;
+            s_options.modelLoadsEnd = option == "-model-loads-end";
+        } else if (option == "-model-poses") {
+            s_options.modelPoses = static_cast<uint32_t>(std::max(atoi(value), 0));
         } else if (option == "-groups") {
             s_options.groups = static_cast<uint32_t>(std::max(atoi(value), 0));
         } else if (option == "-move" && sscanf(value, "%f,%f,%f,%f", &s_options.move[0], &s_options.move[1], &s_options.move[2], &s_options.move[3]) == 4) {

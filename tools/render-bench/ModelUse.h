@@ -6,6 +6,9 @@
 #include <vector>
 #include "engine/models/data/ModelRead.h"
 
+using Formats::Bytes;
+using Formats::ReadReport;
+
 /**
  * What the check of the models needs that does not touch the archives nor the rest of the client: the use of what a
  * reader accepted, the sink that receives the geometry of a skin, and the damage done to a copy of a file. A program

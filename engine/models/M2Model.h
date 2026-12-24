@@ -529,11 +529,17 @@ class CM2Model {
     }
     void UpdateLoaded();
     void WaitForLoad(const char* reason);
-    // INLINED: blocks until the model's shared data is loaded and it is initialized.
-    void EnsureInitialized() {
+    /**
+     * INLINED: blocks until the model's shared data is loaded and it is initialized.
+     *
+     * @return    false for a model that stays as it is: its file was refused, or nothing reads it yet. It has no bones then
+     */
+    bool EnsureInitialized() {
         if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
             this->WaitForLoad(nullptr);
         }
+
+        return (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) != 0;
     }
     CParticleEmitter2* GetParticleEmitter(uint32_t particleIndex); // M2Model.inl
     void AddToHitList(uint32_t mode, uint32_t group, void* owner); // M2Model.inl

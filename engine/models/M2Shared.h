@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string>
 #include <vector>
 #include "engine/models/M2Data.h"
 #include "engine/math/geometry/CAaBox.h"
@@ -18,6 +19,8 @@ class CM2Model;
 struct CM2SequencePlayBack;
 class CM2Shared;
 class CShaderEffect;
+class ModelFileLoad;
+struct ModelFileBytes;
 class ModelGeometryStore;
 class ModelMaterials;
 class SFileImpl;
@@ -89,11 +92,14 @@ class CM2Shared {
     CM2Shared** m_previous;
     CM2Shared* m_next;
     uint32_t m_fileNameHash;
+    /// The file in the original's layout, and its skin. Never null: they hold nothing before they are loaded, and for a
+    /// newer file, which GetModelData and GetSkin give.
     M2Data* m_data;
     CAaBox m_boundingBox;
     uint32_t m_fileSize;
     M2SkinProfile* m_skinData;
     HTEXTURE* m_textures;
+    uint32_t m_textureCount;
     CGxPool* m_indexPool;
     CGxBuf* m_indexBuf;
     CGxPool* m_vertexPool;
@@ -133,8 +139,7 @@ class CM2Shared {
     int32_t FinishLoading();
     int32_t FinishLoadingLowPrioritySequence(uint32_t sequenceIndex, uint8_t* buffer, uint32_t size);
     int32_t FinishLoadingLowPrioritySequence(uint32_t sequenceIndex, CAsyncObject* object);
-    int32_t FinishLoadingSkinProfile(uint32_t size);
-    uint32_t GetSkinProfileIndex(uint32_t maxBones);
+    int32_t FinishLoadingSkinProfile();
     /**
      * Whether models of this file can be drawn as a group. The groups are drawn after the single models, so this decides the
      * order of surfaces at the same depth: it is the original's rule, two models in one draw of 16 bit indices and in the
@@ -147,21 +152,30 @@ class CM2Shared {
      * What our own programs need to draw the batches of the skin, made the first time. On the main thread, once the skin is loaded.
      */
     ModelMaterials& GetMaterials();
-    int32_t Initialize();
+    void CreateTextures();
+    /// Gives back m_data and m_skinData, which then hold nothing.
+    void FreeStockData();
     int32_t InitializeSkinProfile();
     int32_t Load(SFileImpl* file, int32_t flags, CAaBox* boundingBox);
     CM2SequenceLoad* LoadLowPrioritySequence(uint16_t sequenceIndex);
-    int32_t LoadSkinProfile(uint32_t profile);
+    int32_t LoadSkinProfile();
+    /// Has a file read into `bytes`, then parsed on a thread of the loads, which has m_load meanwhile. False when it cannot start.
+    bool Read(SFileImpl* file, ModelFileBytes& bytes, void (*parse)(void*), void (*loaded)(void*), uint8_t priority, bool urgent);
+    /// The file is not one the client can use: nothing of it is drawn. @return    0, for those that say whether they succeeded
+    int32_t Refuse(const std::string& reason);
     void Release();
     int32_t SetIndices();
     int32_t SetVertices(uint32_t texCoordIndex);
     void SubstituteSimpleShaders();
     void SubstituteSpecializedShaders();
+    /// Makes the original's structures of the bytes of a file, and of its skin.
+    bool UseStockModel(std::string& reason);
+    bool UseStockSkin(std::string& reason);
 
     /*
      * What the file holds once it is loaded, in the client's own structures.
      *
-     * Nothing fills it yet: the state stays Loading, and m_data and m_skinData are what the client reads.
+     * The models of a newer file are not initialized yet, even when it is Ready: they are neither moved nor drawn.
      *
      * The state leaves Loading once, on the main thread, for Ready or for Refused, and never changes again. All that
      * follows is null or empty until it is Ready, then stays the same as long as the file lives, but for the keys that
@@ -218,6 +232,8 @@ class CM2Shared {
 
     // Read through the functions above. They are not private: the lists of files need the class to keep a standard layout.
     ModelLoadState m_loadState = ModelLoadState::Loading;
+    /// While the state is Loading.
+    std::unique_ptr<ModelFileLoad> m_load;
     std::unique_ptr<const ModelData> m_model;
     std::unique_ptr<const ModelSkin> m_skin;
     std::unique_ptr<ModelGeometryStore> m_geometry;

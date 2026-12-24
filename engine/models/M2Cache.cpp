@@ -306,12 +306,6 @@ CM2Shared* CM2Cache::CreateShared(const char* name, uint32_t flags) {
         return nullptr;
     }
 
-    if (!shared->Load(file, flags & M2_MODEL_CREATE_FLAG_DIRECT_ACCESS, &boundingBox)) {
-        SFileCloseFile(file);
-        delete shared;
-        return nullptr;
-    }
-
     strcpy(shared->m_fileName, path);
     shared->m_fileNameHash = hash;
     shared->m_number = ++this->m_sharedCreated;
@@ -328,6 +322,13 @@ CM2Shared* CM2Cache::CreateShared(const char* name, uint32_t flags) {
                 break;
             }
         }
+    }
+
+    // The load has its name from the file.
+    if (!shared->Load(file, flags & M2_MODEL_CREATE_FLAG_DIRECT_ACCESS, &boundingBox)) {
+        SFileCloseFile(file);
+        delete shared;
+        return nullptr;
     }
 
     if (!(flags & M2_MODEL_CREATE_FLAG_UNCACHED)) {

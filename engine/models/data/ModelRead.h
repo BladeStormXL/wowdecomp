@@ -18,9 +18,6 @@ class FileNames;
  * the spans of the result are then trusted. The report names the file, the part and the reason.
  */
 
-using Formats::Bytes;
-using Formats::ReadReport;
-
 /**
  * What a reader saw that is neither a fault nor in the structures; for the check tools. All are counts. A reader
  * adds to the notes it is given without a lock: two reads at the same time take notes of their own.
@@ -114,7 +111,7 @@ struct ModelFileFacts {
 };
 
 /** Looks at the start of the file of a model. False for a file that is no model, or of a version no reader knows. */
-bool ReadModelFacts(Bytes file, ModelFileFacts& facts, ReadReport& report);
+bool ReadModelFacts(Formats::Bytes file, ModelFileFacts& facts, Formats::ReadReport& report);
 
 /** What the reader of a model is given beside the file. */
 struct ModelReadContext {
@@ -130,10 +127,10 @@ struct ModelReadContext {
  *
  * @return    null for a refused file
  */
-std::unique_ptr<ModelData> ReadModel(Bytes file, const ModelReadContext& context, ReadReport& report);
+std::unique_ptr<ModelData> ReadModel(Formats::Bytes file, const ModelReadContext& context, Formats::ReadReport& report);
 
 /** Reads a skeleton of its own file (.skel). */
-std::unique_ptr<SkeletonData> ReadSkeleton(Bytes file, ReadReport& report, ModelReadNotes* notes = nullptr);
+std::unique_ptr<SkeletonData> ReadSkeleton(Formats::Bytes file, Formats::ReadReport& report, ModelReadNotes* notes = nullptr);
 
 /**
  * Reads a skin: one level of detail of a model.
@@ -142,7 +139,7 @@ std::unique_ptr<SkeletonData> ReadSkeleton(Bytes file, ReadReport& report, Model
  * @param sink         receives the geometry; null to check the file only
  * @return             null for a refused file
  */
-std::unique_ptr<ModelSkin> ReadModelSkin(Bytes skinFile, Bytes modelFile, const ModelData& model, ModelGeometrySink* sink, ReadReport& report, ModelReadNotes* notes = nullptr);
+std::unique_ptr<ModelSkin> ReadModelSkin(Formats::Bytes skinFile, Formats::Bytes modelFile, const ModelData& model, ModelGeometrySink* sink, Formats::ReadReport& report, ModelReadNotes* notes = nullptr);
 
 /**
  * Reads the keys of one sequence from its file (.anim), for the tracks of the model itself, and for those of a
@@ -151,8 +148,8 @@ std::unique_ptr<ModelSkin> ReadModelSkin(Bytes skinFile, Bytes modelFile, const 
  *
  * @return    null for a refused file, and for a sequence whose keys the asset already holds
  */
-std::unique_ptr<ModelSequenceKeys> ReadModelSequenceKeys(Bytes file, const ModelData& model, uint32_t sequence, ReadReport& report, ModelReadNotes* notes = nullptr);
-std::unique_ptr<ModelSequenceKeys> ReadSkeletonSequenceKeys(Bytes file, const SkeletonData& skeleton, uint32_t sequence, ReadReport& report, ModelReadNotes* notes = nullptr);
+std::unique_ptr<ModelSequenceKeys> ReadModelSequenceKeys(Formats::Bytes file, const ModelData& model, uint32_t sequence, Formats::ReadReport& report, ModelReadNotes* notes = nullptr);
+std::unique_ptr<ModelSequenceKeys> ReadSkeletonSequenceKeys(Formats::Bytes file, const SkeletonData& skeleton, uint32_t sequence, Formats::ReadReport& report, ModelReadNotes* notes = nullptr);
 
 /** Reads a set of bones (.bone). */
-std::unique_ptr<BoneSetData> ReadBoneSet(Bytes file, ReadReport& report, ModelReadNotes* notes = nullptr);
+std::unique_ptr<BoneSetData> ReadBoneSet(Formats::Bytes file, Formats::ReadReport& report, ModelReadNotes* notes = nullptr);

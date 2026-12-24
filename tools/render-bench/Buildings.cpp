@@ -26,7 +26,7 @@
 #include "game/world/buildings/BuildingRead.h"
 #include "game/world/buildings/MapObjGroup.h"
 #include "game/world/queries/AaBsp.h"
-#include "game/world/map/WorldFileNames.h"
+#include "engine/services/WorldFileNames.h"
 #include "tools/render-bench/Startup.h"
 
 // See Buildings.h.

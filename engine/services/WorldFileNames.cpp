@@ -1,4 +1,4 @@
-#include "game/world/map/WorldFileNames.h"
+#include "engine/services/WorldFileNames.h"
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -76,5 +76,10 @@ bool WorldFileNames::Find(uint32_t id, const char* extension, char* out, size_t 
 
     snprintf(out, outSize, "fdid\\%u.%s", id, extension);
     return false;
+}
+
+const Formats::FileNames& WorldFileNames::All() {
+    const std::lock_guard lock(s_lock);
+    return Names();
 }
 

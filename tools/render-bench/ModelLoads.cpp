@@ -1,0 +1,505 @@
+#include "tools/render-bench/ModelLoads.h"
+
+#include <windows.h>
+#include <psapi.h>
+#include <algorithm>
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <map>
+#include <random>
+#include <set>
+#include <string>
+#include <vector>
+#include "engine/base/Handle.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/math/geometry/CFacet.h"
+#include "engine/models/M2Cache.h"
+#include "engine/models/M2Model.h"
+#include "engine/models/M2Scene.h"
+#include "engine/models/M2Shared.h"
+#include "engine/models/ModelGeometry.h"
+#include "engine/models/data/ModelData.h"
+#include "engine/services/AsyncFile.h"
+#include "tools/render-bench/Clock.h"
+#include "tools/render-bench/Startup.h"
+
+namespace {
+
+/// Files of the list the cases are played with.
+constexpr size_t CASE_FILES = 48;
+constexpr uint32_t DAMAGED_COPIES = 400;
+
+CM2Scene* s_scene;
+bool s_right = true;
+
+void Expect(bool condition, const char* what) {
+    printf("%s: %s\n", condition ? "ok" : "WRONG", what);
+    fflush(stdout);
+    s_right = s_right && condition;
+}
+
+CM2Model* Ask(const std::string& name) {
+    return s_scene->CreateModel(name.c_str(), 0);
+}
+
+/// Has the calls of the files that are read made, until none is asked for any more. @return seconds of the main thread
+double Finish() {
+    double busy = 0.0;
+
+    while (true) {
+        const double start = ClockRealSeconds();
+        AsyncFileReadPollHandler(nullptr, nullptr);
+        busy += ClockRealSeconds() - start;
+
+        if (!AsyncFileReadIsReading()) {
+            return busy;
+        }
+
+        AsyncFileReadWaitForRead(1);
+    }
+}
+
+/// Has the files no model uses any more freed, which the client does ten seconds later.
+void Collect() {
+    s_scene->m_cache->GarbageCollect(TRUE);
+}
+
+double Megabytes() {
+    PROCESS_MEMORY_COUNTERS process = {};
+    process.cb = sizeof(process);
+    K32GetProcessMemoryInfo(GetCurrentProcess(), &process, sizeof(process));
+    return static_cast<double>(process.PagefileUsage) / 1048576.0;
+}
+
+std::vector<std::string> Names(const std::string& list) {
+    std::vector<std::string> names;
+
+    if (const int every = atoi(list.c_str()); every > 0) {
+        std::vector<std::string> all;
+        StartupListFiles(".m2", all);
+
+        for (size_t i = 0; i < all.size(); i += every) {
+            names.push_back(all[i]);
+        }
+
+        return names;
+    }
+
+    std::ifstream file(list);
+
+    for (std::string line; std::getline(file, line);) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) {
+            line.pop_back();
+        }
+
+        const std::string name = line.substr(line.find_last_of('\t') + 1);
+
+        if (name.size() > 3 && name.ends_with(".m2")) {
+            names.push_back(name);
+        }
+    }
+
+    return names;
+}
+
+bool IsReady(const CM2Model* model) {
+    return model && model->m_shared->GetLoadState() == ModelLoadState::Ready;
+}
+
+/// What a file offers fits together.
+bool IsWhole(const CM2Model* model) {
+    const CM2Shared& shared = *model->m_shared;
+    const ModelData* const data = shared.GetModelData();
+    const ModelSkin* const skin = shared.GetSkin();
+    const ModelGeometryStore* const geometry = shared.GetGeometry();
+
+    if (shared.GetLoadState() != ModelLoadState::Ready) {
+        return !data && !skin && !geometry && shared.GetTextures().empty();
+    }
+
+    return data && data->skeleton && skin && geometry && geometry->Vertices().size() == skin->vertexCount && geometry->Indices().size() == skin->indexCount && shared.GetTextures().size() == data->textures.size();
+}
+
+/// Loads the same files again and again: what a file held goes with it. Their textures stay, which are not its own.
+void LoadAgain(const std::vector<std::string>& names) {
+    constexpr uint32_t TIMES = 100;
+    std::vector<HTEXTURE> kept;
+    double grown = 0.0;
+
+    for (size_t i = 0; i < names.size(); i += 6) {
+        double before = 0.0;
+
+        for (uint32_t time = 0; time < TIMES + 20; time++) {
+            CM2Model* const model = Ask(names[i]);
+
+            if (!model) {
+                break;
+            }
+
+            Finish();
+
+            if (!time) {
+                for (const HTEXTURE texture : model->m_shared->GetTextures()) {
+                    if (texture) {
+                        kept.push_back(std::bit_cast<HTEXTURE>(HandleDuplicate(std::bit_cast<HOBJECT>(texture))));
+                    }
+                }
+            } else if (time == 20) {
+                before = Megabytes();
+            }
+
+            model->Release();
+            Collect();
+        }
+
+        grown += before != 0.0 ? Megabytes() - before : 0.0;
+    }
+
+    for (const HTEXTURE texture : kept) {
+        HandleClose(std::bit_cast<HOBJECT>(texture));
+    }
+
+    printf("%u loads of each of %zu files: %.1f MB more\n", TIMES, (names.size() + 5) / 6, grown);
+    Expect(grown < 4.0, "a file that is let go gives its memory back");
+}
+
+/// Asks a model all that the game may ask of one that is not there, or not whole.
+void Question(CM2Model* model) {
+    TSGrowableArray<CFacet> facets;
+    M2BoneSequenceInfo sequence;
+    M2SequenceInfo info;
+    CAaBox everywhere;
+    everywhere.b = C3Vector(-1000.0f, -1000.0f, -1000.0f);
+    everywhere.t = C3Vector(1000.0f, 1000.0f, 1000.0f);
+    model->SetWorldTransform(C44Matrix());
+    model->SetBoneSequence(M2_KEY_BONE_NONE, 4, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
+    model->GetBoundingBox();
+    model->GetBoundingSphere();
+    model->GetMaxBoundingBoxPlusAttachments();
+    model->GetCurrentBoundingBox();
+    model->GetCurrentBoundingSphere();
+    model->GetCollisionFacets(everywhere, C44Matrix(), facets);
+    model->GetBoneSequenceInfo(M2_KEY_BONE_NONE, sequence);
+    model->GetBoneSequenceId(M2_KEY_BONE_NONE);
+    model->GetBoneSequenceSpeed(M2_KEY_BONE_NONE);
+    model->GetBonePivot(M2_KEY_BONE_NONE);
+    model->GetSequenceInfo(0, 0, info);
+    model->HasSequence(0);
+    model->HasEvent(0x50504324);
+    model->GetEventPosition(0x50504324);
+    model->GetEventWorldTransform(0x50504324);
+    model->GetNumBatches();
+    model->GetNumPrimitives();
+    model->HasCamera(0);
+    model->GetCameraById(0);
+    model->Animate();
+
+    if (model->HasAttachment(0) || !(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
+        model->GetAttachmentPivot(0);
+        model->GetAttachmentPosition(0);
+    }
+
+    model->GetAttachmentWorldTransform(0);
+    model->GetAttachmentWorldScale(0);
+}
+
+/// The bytes of the original's structures of a file, and of the client's own.
+size_t StockBytes(const CM2Shared& shared) {
+    const M2SkinProfile& skin = *shared.m_skinData;
+    return shared.m_fileSize + skin.vertices.count * sizeof(uint16_t) + skin.indices.count * sizeof(uint16_t) + skin.bones.count * sizeof(uint32_t) + skin.skinSections.count * sizeof(M2SkinSection) + skin.batches.count * sizeof(M2Batch);
+}
+
+size_t OwnBytes(const CM2Shared& shared) {
+    const ModelData* const model = shared.GetModelData();
+
+    if (!model) {
+        return 0;
+    }
+
+    return model->block.size + (model->ownSkeleton ? model->ownSkeleton->block.size : 0) + shared.GetSkin()->block.size + shared.GetGeometry()->Vertices().size_bytes() + shared.GetGeometry()->Indices().size_bytes();
+}
+
+// ---- Many files at once
+
+void LoadAll(const std::vector<std::string>& names) {
+    std::vector<CM2Model*> models(names.size());
+    Finish();
+    const double memoryBefore = Megabytes();
+    const double start = ClockRealSeconds();
+
+    for (size_t i = 0; i < names.size(); i++) {
+        models[i] = Ask(names[i]);
+    }
+
+    const double asked = ClockRealSeconds() - start;
+    const double busy = Finish();
+    const double all = ClockRealSeconds() - start;
+    const double memory = Megabytes() - memoryBefore;
+    uint32_t missing = 0;
+    uint32_t states[3] = {};
+    uint32_t initialized = 0;
+    uint32_t stock = 0;
+    uint32_t apart = 0;
+    uint32_t emptyNames = 0;
+    uint32_t otherFile = 0;
+    std::set<const CM2Shared*> seen;
+    size_t stockBytes = 0;
+    size_t ownBytes = 0;
+    size_t ownBytesOfStock = 0;
+
+    for (size_t i = 0; i < names.size(); i++) {
+        const CM2Model* const model = models[i];
+
+        if (!model) {
+            missing++;
+            continue;
+        }
+
+        const CM2Shared& shared = *model->m_shared;
+        states[static_cast<size_t>(shared.GetLoadState())]++;
+
+        if (seen.insert(&shared).second) {
+            const size_t own = OwnBytes(shared);
+            stockBytes += StockBytes(shared);
+            ownBytes += own;
+            ownBytesOfStock += shared.m_fileSize ? own : 0;
+        }
+
+        initialized += (model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) != 0;
+        stock += shared.m_data->bounds.m_radius != 0.0f;
+        apart += !IsWhole(model);
+        // Files are told apart by their name without its folder.
+        otherFile += _stricmp(shared.m_fileName, names[i].c_str()) != 0;
+
+        for (uint32_t t = 0; t < shared.m_data->textures.count; t++) {
+            const M2Array<char>& name = shared.m_data->textures[t].m_filename;
+            emptyNames += name.count > 1 && !*name.Data();
+        }
+    }
+
+    printf("%zu files: %u not there, %u ready, %u refused, %u still loading; %u models initialized, %u with the original's structures\n", names.size(), missing, states[1], states[2], states[0], initialized, stock);
+    printf("  %.2f s in all, %.3f s of the main thread to ask and %.3f s for the calls; %.1f MB more in the program\n", all, asked, busy, memory);
+    printf("  %u models were given another file of the same name in another folder; %u textures with a name that is empty\n", otherFile, emptyNames);
+    printf("  %.1f MB of the client's own structures, %.1f MB of them for files the original's structures are held of too, which take %.1f MB\n", static_cast<double>(ownBytes) / 1048576.0, static_cast<double>(ownBytesOfStock) / 1048576.0,
+        static_cast<double>(stockBytes) / 1048576.0);
+    Expect(!states[0], "no file is left loading");
+    Expect(!apart, "what a file offers fits together, and a refused one offers nothing");
+
+    for (CM2Model* const model : models) {
+        if (model) {
+            model->Release();
+        }
+    }
+
+    Collect();
+    printf("  %.1f MB more once they are released\n", Megabytes() - memoryBefore);
+}
+
+// ---- The life of one file
+
+void PlayCases(const std::vector<std::string>& names) {
+    std::mt19937 random(1);
+
+    for (uint32_t round = 0; round < 8; round++) {
+        for (const std::string& name : names) {
+            CM2Model* const model = Ask(name);
+
+            if (!model) {
+                continue;
+            }
+
+            // Somewhere between the first read and the last call.
+            const double until = ClockRealSeconds() + (random() % 1500) * 0.000001;
+
+            while (ClockRealSeconds() < until) {
+                AsyncFileReadPollHandler(nullptr, nullptr);
+            }
+
+            model->Release();
+
+            if (random() & 1) {
+                Collect();
+            }
+        }
+    }
+
+    Collect();
+    Finish();
+    Expect(!AsyncFileReadIsReading(), "models released while their files load");
+
+    bool same = true;
+    bool ready = true;
+
+    for (const std::string& name : names) {
+        CM2Model* const first = Ask(name);
+        CM2Model* const second = Ask(name);
+
+        if (!first || !second) {
+            continue;
+        }
+
+        same = same && first->m_shared == second->m_shared;
+        // Released and asked again before it is read.
+        CM2Shared* const shared = first->m_shared;
+        first->Release();
+        second->Release();
+        CM2Model* const again = Ask(name);
+        same = same && again->m_shared == shared;
+        CM2Model* const waited = Ask(name);
+        waited->IsLoaded(1, 0);
+        ready = ready && waited->m_shared->GetLoadState() != ModelLoadState::Loading && IsWhole(waited);
+        Question(waited);
+        Question(again);
+        again->Release();
+        waited->Release();
+    }
+
+    Expect(same, "a file asked for twice, or again after its release, is one file");
+    Expect(ready, "a wait for a file ends with it ready, or refused");
+    Finish();
+    Collect();
+}
+
+// ---- Files that miss, and damaged ones
+
+std::vector<char> ReadWhole(const std::string& name) {
+    SFileImpl* file = nullptr;
+
+    if (!SFileOpenFile(name.c_str(), &file)) {
+        return {};
+    }
+
+    std::vector<char> bytes(SFileGetFileSize(file, nullptr));
+
+    if (!bytes.empty() && !SFileReadFile(file, bytes.data(), static_cast<uint32_t>(bytes.size()), nullptr, nullptr, 0)) {
+        bytes.clear();
+    }
+
+    SFileCloseFile(file);
+    return bytes;
+}
+
+void WriteWhole(const std::string& path, const std::vector<char>& bytes) {
+    std::ofstream file(path, std::ios::binary);
+    file.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+}
+
+/// Loads a copy of a model that stands in the run folder. A path that starts so is taken from the disk.
+ModelLoadState LoadLoose(const std::string& name) {
+    CM2Model* const model = Ask("\\\\model-loads\\" + name + ".m2");
+
+    if (!model) {
+        return ModelLoadState::Refused;
+    }
+
+    Finish();
+    const ModelLoadState state = model->m_shared->GetLoadState();
+    s_right = s_right && IsWhole(model);
+    Question(model);
+    model->Release();
+    Collect();
+    return state;
+}
+
+void LoadDamaged(const std::vector<std::string>& names) {
+    CreateDirectoryA("model-loads", nullptr);
+    char folder[MAX_PATH] = {};
+    GetCurrentDirectoryA(sizeof(folder), folder);
+    SFile::SetBasePath((std::string(folder) + "\\").c_str());
+    std::mt19937 random(2);
+    uint32_t made = 0;
+    uint32_t counts[3] = {};
+    uint32_t untouched = 0;
+    uint32_t untouchedReady = 0;
+    uint32_t skinless = 0;
+    uint32_t skinlessRefused = 0;
+
+    for (uint32_t i = 0; i < DAMAGED_COPIES; i++) {
+        const std::string& source = names[i % names.size()];
+        const std::string base = source.substr(0, source.size() - 3);
+        std::vector<char> model = ReadWhole(source);
+        std::vector<char> skin = ReadWhole(base + "00.skin");
+
+        // A newer file names its skin by number: only the others find the copy of theirs.
+        if (model.size() < 64 || skin.empty() || model[0] != 'M' || model[2] != '2' || model[3] != '0') {
+            continue;
+        }
+
+        const std::string name = "copy" + std::to_string(i);
+        const std::string path = "model-loads\\" + name;
+        const uint32_t kind = i / static_cast<uint32_t>(names.size()) % 6;
+        std::vector<char>& hurt = random() & 1 ? model : skin;
+
+        if (kind == 2) {
+            hurt.resize(random() % hurt.size());
+        } else if (kind >= 3) {
+            for (uint32_t k = 0; k < 1u << (2 * (kind - 3)); k++) {
+                // The start of a file holds the counts and the places of its lists.
+                hurt[random() % std::min<size_t>(hurt.size(), random() & 1 ? 320 : hurt.size())] = static_cast<char>(random());
+            }
+        }
+
+        WriteWhole(path + ".m2", model);
+        DeleteFileA((path + "00.skin").c_str());
+
+        if (kind != 1) {
+            WriteWhole(path + "00.skin", skin);
+        }
+
+        // The other skins the file may be drawn with are not there.
+        const ModelLoadState state = LoadLoose(name);
+        made++;
+        counts[static_cast<size_t>(state)]++;
+        untouched += kind == 0;
+        untouchedReady += kind == 0 && state == ModelLoadState::Ready;
+        skinless += kind == 1;
+        skinlessRefused += kind == 1 && state == ModelLoadState::Refused;
+        DeleteFileA((path + ".m2").c_str());
+        DeleteFileA((path + "00.skin").c_str());
+    }
+
+    printf("%u copies: %u ready, %u refused, %u still loading; %u of %u ready with nothing changed, %u of %u refused without their skin\n", made, counts[1], counts[2], counts[0], untouchedReady, untouched, skinlessRefused, skinless);
+    Expect(!counts[0] && untouchedReady == untouched && skinlessRefused == skinless, "copies with bytes missing or changed");
+}
+
+} // namespace
+
+MODEL_LOADS_STATE ModelLoadsPaint(const std::string& list, bool end) {
+    GxSceneClear(GxBufferBit_Color | GxBufferBit_Depth, { 0x40, 0x40, 0x40, 0xFF });
+    s_scene = M2CreateScene();
+    const std::vector<std::string> names = Names(list);
+
+    if (names.empty()) {
+        printf("no model in %s\n", list.c_str());
+        return MODEL_LOADS_WRONG;
+    }
+
+    if (end) {
+        for (const std::string& name : names) {
+            Ask(name);
+        }
+
+        printf("%zu files on their way at the end\n", names.size());
+        return MODEL_LOADS_RIGHT;
+    }
+
+    LoadAll(names);
+    // The second time, the files are in the memory of the system.
+    LoadAll(names);
+    std::vector<std::string> some;
+
+    for (size_t i = 0; i < names.size(); i += std::max<size_t>(names.size() / CASE_FILES, 1)) {
+        some.push_back(names[i]);
+    }
+
+    PlayCases(some);
+    LoadAgain(some);
+    LoadDamaged(some);
+    return s_right ? MODEL_LOADS_RIGHT : MODEL_LOADS_WRONG;
+}

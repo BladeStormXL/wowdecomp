@@ -8,6 +8,9 @@
 #include <vector>
 #include "engine/models/data/ModelRead.h"
 
+using Formats::Bytes;
+using Formats::ReadReport;
+
 class CM2Model;
 class CM2Shared;
 class M2Data;

@@ -13,6 +13,9 @@
  * What the readers of the stock and of the newer files of a model share: the memory of an asset, the checked access
  * to an array of a block, and the records that both versions lay out the same way.
  */
+using Formats::Bytes;
+using Formats::ReadReport;
+
 namespace ModelReading {
 
 using Formats::Fits;

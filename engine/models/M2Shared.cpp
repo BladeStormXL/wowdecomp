@@ -20,12 +20,14 @@
 #include "engine/models/M2BoneError.h"
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2Model.h"
+#include "engine/models/ModelFileLoad.h"
 #include "engine/models/ModelGeometry.h"
 #include "engine/models/ModelMaterials.h"
 #include "engine/models/ModelSurfaces.h"
 #include "engine/models/data/ModelData.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/services/AsyncFile.h"
+#include "engine/services/WorldFileNames.h"
 #include "engine/graphics/textures/Texture.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/graphics/shader-effects/ShaderEffectManager.h"
@@ -33,7 +35,10 @@
 #include "engine/math/CImVector.h"
 #include "engine/platform/OsMemory.h"
 #include "game/entities/units/Types.h"
-static const uint32_t s_skinProfileBoneCounts[4] = { 256, 64, 53, 21 };
+/// CM2Shared::m_data and m_skinData of a file that has none. Nothing writes to them.
+static M2Data s_noData;
+
+static M2SkinProfile s_noSkin;
 
 static uint32_t s_sequenceIndex = 0xFFFFFFFF;
 
@@ -45,10 +50,10 @@ static uint8_t* s_sequenceData;
 
 static uint32_t s_sequenceSize;
 
-static void AsyncFileReadFreeA16(CAsyncObject* object) {
-    void* buffer = object->buffer;
+/// Frees the load of a read that was cancelled too late, once the thread that parses has let go of it.
+static void FreeCancelledLoad(CAsyncObject* object) {
+    const std::unique_ptr<ModelFileLoad> load(static_cast<ModelFileLoad*>(object->userParseArg));
     AsyncFileReadDestroyObject(object);
-    SIMD::FreeA16(buffer);
 }
 
 static void AsyncFileReadFreeNear(CAsyncObject* object) {
@@ -111,18 +116,6 @@ static void MakeAnimFileName(const char* fileName, uint32_t id, uint32_t variati
     }
 
     sprintf(&result[strlen(result)], "%04d-%02d.anim", id, variation);
-}
-
-static void MakeSkinFileName(const char* fileName, uint32_t profile, char* result) {
-    strcpy(result, fileName);
-
-    char* extension = strrchr(result, '.');
-
-    if (extension) {
-        *extension = '\0';
-    }
-
-    sprintf(&result[strlen(result)], "%02d.skin", profile);
 }
 
 #include "engine/models/M2DataInit.inl"
@@ -1178,30 +1171,58 @@ int32_t M2Init<M2TextureWeight>(uint8_t* base, uint32_t size, const M2Data& data
     return 1;
 }
 
-int32_t CM2Shared::FinishLoadingSkinProfile(uint32_t size) {
-    if (this->m_flags & SHARED_FLAGS::FLAG_SKIN_LOADED) {
-        return 1;
-    }
-
-    M2Data* data = this->m_data;
-    M2SkinProfile* skinData = this->m_skinData;
-    uint8_t* base = reinterpret_cast<uint8_t*>(skinData);
+bool CM2Shared::UseStockSkin(std::string& reason) {
+    const uint32_t size = this->m_load->skinFile.size;
+    uint8_t* const base = static_cast<uint8_t*>(static_cast<void*>(this->m_load->skinFile.bytes.release()));
+    M2SkinProfile* const skinData = static_cast<M2SkinProfile*>(static_cast<void*>(base));
+    const M2Data* const data = this->m_data;
+    this->m_skinData = skinData;
 
     if (!M2Init(base, size, *data, skinData->vertices) || !M2Init(base, size, *data, skinData->indices) || !M2Init(base, size, *data, skinData->bones) || !M2Init(base, size, *data, skinData->skinSections) || !M2Init(base, size, *data, skinData->batches)) {
-        DebugLog("Corrupt skin profile data: %s", this->m_fileName);
-        return 0;
+        reason = "corrupt skin profile data";
+        return false;
     }
 
     uint32_t number;
 
     if (const char* error = M2FindBoneError(*data, *skinData, number)) {
-        CGxDevice::Log("Model refused: %s, %u bones: %s (%u)", this->m_fileName, data->bones.count, error, number);
-        return 0;
+        reason = std::to_string(data->bones.count) + " bones: " + error + " (" + std::to_string(number) + ")";
+        return false;
     }
 
     if (!this->InitializeSkinProfile()) {
-        DebugLog("Failed to initialize model skin profile: %s", this->m_fileName);
-        return 0;
+        reason = "failed to initialize the skin profile";
+        return false;
+    }
+
+    return true;
+}
+
+int32_t CM2Shared::FinishLoadingSkinProfile() {
+    JOBS_ASSERT_SERIAL();
+    STORM_ASSERT(this->m_loadState == ModelLoadState::Loading);
+
+    if (this->m_load->Refused()) {
+        return this->Refuse(this->m_load->refusal);
+    }
+
+    const bool stockLayout = this->m_load->stockLayout;
+    std::string reason;
+
+    if (stockLayout && !this->UseStockSkin(reason)) {
+        return this->Refuse(this->m_load->skinFileName + ": " + reason);
+    }
+
+    this->m_load->geometry->Finish();
+    this->m_model = std::move(this->m_load->model);
+    this->m_skin = std::move(this->m_load->skin);
+    this->m_geometry = std::move(this->m_load->geometry);
+    this->m_load.reset();
+    this->m_loadState = ModelLoadState::Ready;
+
+    if (!stockLayout) {
+        // What moves and draws the models reads m_data and m_skinData, where a newer file has nothing: its models wait.
+        return 1;
     }
 
     this->m_flags |= SHARED_FLAGS::FLAG_SKIN_LOADED;
@@ -1388,10 +1409,11 @@ CM2Shared::CM2Shared(CM2Cache* cache) {
     this->m_previous = nullptr;
     this->m_next = nullptr;
     this->m_fileNameHash = 0;
-    this->m_data = nullptr;
+    this->m_data = &s_noData;
     this->m_fileSize = 0;
-    this->m_skinData = nullptr;
+    this->m_skinData = &s_noSkin;
     this->m_textures = nullptr;
+    this->m_textureCount = 0;
     this->m_indexPool = nullptr;
     this->m_indexBuf = nullptr;
     this->m_vertexPool = nullptr;
@@ -1461,71 +1483,88 @@ int32_t CM2Shared::FinishLoadingLowPrioritySequence(uint32_t sequenceIndex, CAsy
     return 1;
 }
 
-void CM2Shared::SkinProfileLoadedCallback(void* param) {
-    CM2Shared* shared = static_cast<CM2Shared*>(param);
-    shared->FinishLoadingSkinProfile(shared->m_asyncObject->size);
-    AsyncFileReadDestroyObject(shared->m_asyncObject);
-    shared->m_asyncObject = nullptr;
+/** Lets go of the read of a file, which may have failed: the load then says so, whatever was made of the bytes. */
+static void EndRead(CAsyncObject*& object, ModelFileLoad& load, const std::string& fileName) {
+    if (object->readFailed) {
+        load.refusal = fileName + ": the file could not be read";
+    }
+
+    AsyncFileReadDestroyObject(object);
+    object = nullptr;
 }
 
-int32_t CM2Shared::LoadSkinProfile(uint32_t profile) {
-    STORM_ASSERT(!(m_flags & SHARED_FLAGS::FLAG_SKIN_LOADED));
+void CM2Shared::SkinProfileLoadedCallback(void* param) {
+    CM2Shared* shared = static_cast<CM2Shared*>(param);
+    EndRead(shared->m_asyncObject, *shared->m_load, shared->m_load->skinFileName);
 
-    char fileName[260];
-    MakeSkinFileName(this->m_fileName, profile, fileName);
+    // The models it initializes may let go of the file.
+    shared->AddRef();
+    shared->FinishLoadingSkinProfile();
+    shared->Release();
+}
 
+bool CM2Shared::Read(SFileImpl* file, ModelFileBytes& bytes, void (*parse)(void*), void (*loaded)(void*), uint8_t priority, bool urgent) {
+    STORM_ASSERT(!this->m_asyncObject);
+
+    if (!bytes.Make(SFileGetFileSize(file, nullptr))) {
+        return false;
+    }
+
+    CAsyncObject* const object = AsyncFileReadAllocObject();
+
+    if (!object) {
+        return false;
+    }
+
+    object->file = file;
+    object->buffer = bytes.bytes.get();
+    object->size = bytes.size;
+    object->userArg = this;
+    object->userPostloadCallback = loaded;
+    object->userPostUnloadCallback = &CM2Shared::LoadFailedCallback;
+    object->userParseCallback = parse;
+    object->userParseArg = this->m_load.get();
+    object->priority = priority;
+    this->m_asyncObject = object;
+    AsyncFileReadObject(object, urgent);
+
+    return true;
+}
+
+int32_t CM2Shared::Refuse(const std::string& reason) {
+    JOBS_ASSERT_SERIAL();
+    STORM_ASSERT(this->m_loadState == ModelLoadState::Loading);
+    CGxDevice::Log("Model refused: %s", reason.c_str());
+    // The models stay, and ask on: they find nothing.
+    this->FreeStockData();
+    this->m_flags &= ~SHARED_FLAGS::FLAG_MODEL_LOADED;
+    this->m_load.reset();
+    this->m_loadState = ModelLoadState::Refused;
+
+    return 0;
+}
+
+int32_t CM2Shared::LoadSkinProfile() {
+    const std::string& fileName = this->m_load->skinFileName;
     SFileImpl* file;
 
-    if (!SFile::OpenEx(nullptr, fileName, (this->m_flags & SHARED_FLAGS::FLAG_DIRECT_ACCESS) >> 2, &file)) {
-        DebugLog("Model2: File not found: %s\n", fileName);
-        return 0;
+    if (!SFile::OpenEx(nullptr, fileName.c_str(), (this->m_flags & SHARED_FLAGS::FLAG_DIRECT_ACCESS) >> 2, &file)) {
+        return this->Refuse(this->m_fileName + std::string(": its skin is not there: ") + fileName);
     }
 
-    uint32_t size = SFileGetFileSize(file, nullptr);
-    this->m_skinData = static_cast<M2SkinProfile*>(SIMD::AllocA16(size, __FILE__, __LINE__));
-
-    if (!this->m_skinData) {
+    if (!SFileGetFileSize(file, nullptr) || !this->Read(file, this->m_load->skinFile, &ModelFileLoad::ReadSkinFile, &CM2Shared::SkinProfileLoadedCallback, 125, true)) {
         SFileCloseFile(file);
-        return 0;
+        return this->Refuse(fileName + ": the file is empty, or there is no memory for it");
     }
-
-    this->m_asyncObject = AsyncFileReadAllocObject();
-
-    if (!this->m_asyncObject) {
-        SFileCloseFile(file);
-        SIMD::FreeA16(this->m_skinData);
-        this->m_skinData = nullptr;
-        return 0;
-    }
-
-    this->m_asyncObject->file = file;
-    this->m_asyncObject->buffer = this->m_skinData;
-    this->m_asyncObject->size = size;
-    this->m_asyncObject->userArg = this;
-    this->m_asyncObject->userPostloadCallback = &CM2Shared::SkinProfileLoadedCallback;
-    this->m_asyncObject->userPostUnloadCallback = &CM2Shared::LoadFailedCallback;
-    this->m_asyncObject->isRead = 0;
-    this->m_asyncObject->isProcessed = 0;
-    this->m_asyncObject->priority = 125;
-    AsyncFileReadObject(this->m_asyncObject, 1);
 
     return 1;
 }
 
-uint32_t CM2Shared::GetSkinProfileIndex(uint32_t maxBones) {
-    for (uint32_t i = 0; i < this->m_data->numSkinProfiles; i++) {
-        if (s_skinProfileBoneCounts[4 - this->m_data->numSkinProfiles + i] <= maxBones) {
-            return i;
-        }
-    }
-
-    return 0xFFFFFFFF;
-}
-
-int32_t CM2Shared::Initialize() {
+/// How many bones a draw of the programs of the original may name.
+static uint32_t GetNamedBones(const CM2Cache& cache) {
     uint32_t maxBones = 256;
 
-    if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS) {
+    if (cache.m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS) {
         uint32_t constants = g_theGxDevicePtr->Caps().m_shaderConstants[0];
         uint32_t bones = (constants > 0xC0 ? constants - 64 : constants - 32) / 3;
 
@@ -1534,39 +1573,25 @@ int32_t CM2Shared::Initialize() {
         }
     }
 
-    this->m_skinData = nullptr;
+    return maxBones;
+}
 
-    uint32_t profile = this->GetSkinProfileIndex(maxBones);
+void CM2Shared::CreateTextures() {
+    const ModelData& model = *this->m_load->model;
+    this->m_textureCount = static_cast<uint32_t>(model.textures.size());
+    this->m_textures = static_cast<HTEXTURE*>(SMemAlloc(sizeof(HTEXTURE) * this->m_textureCount, __FILE__, __LINE__, 8));
 
-    if (profile == 0xFFFFFFFF) {
-        DebugLog("Failed to choose skin profile: %s", this->m_fileName);
-        return 0;
-    }
+    for (uint32_t i = 0; i < this->m_textureCount; i++) {
+        const ModelFile& file = model.textures[i].file;
+        const char* name = model.Name(file);
+        char fallback[260];
 
-    if (!this->LoadSkinProfile(profile)) {
-        DebugLog("Failed to load skin profile: %s", this->m_fileName);
-        return 0;
-    }
-
-    this->m_textures = static_cast<HTEXTURE*>(SMemAlloc(sizeof(HTEXTURE) * this->m_data->textures.count, __FILE__, __LINE__, 8));
-
-    if (!this->m_textures) {
-        DebugLog("Failed to allocate texture array: %s", this->m_fileName);
-        return 0;
-    }
-
-    for (uint32_t i = 0; i < this->m_data->materials.count; i++) {
-        M2Material* material = &this->m_data->materials[i];
-
-        if (material->m_blendMode >= M2BLEND_MOD) {
-            material->m_flags |= M2Material::FLAGS::UNLIT;
+        if (!*name && file.id) {
+            WorldFileNames::Find(file.id, "blp", fallback, sizeof(fallback));
+            name = fallback;
         }
-    }
 
-    for (uint32_t i = 0; i < this->m_data->textures.count; i++) {
-        M2Texture* texture = &this->m_data->textures[i];
-
-        if (texture->m_filename.count > 1) {
+        if (*name) {
             CGxTexFlags texFlags;
             texFlags.m_filter = GxTex_LinearMipLinear;
             texFlags.m_wrapU = 1;
@@ -1578,10 +1603,28 @@ int32_t CM2Shared::Initialize() {
                 flags |= 0x30;
             }
 
-            this->m_textures[i] = TextureCreate(texture->m_filename.Data(), texFlags, &GetGlobalStatusObj(), flags);
+            this->m_textures[i] = TextureCreate(name, texFlags, &GetGlobalStatusObj(), flags);
         } else {
             static const uint32_t white = 0xFFFFFFFF;
             this->m_textures[i] = TextureCreateSolid(*reinterpret_cast<const CImVector*>(&white));
+        }
+    }
+}
+
+bool CM2Shared::UseStockModel(std::string& reason) {
+    this->m_fileSize = this->m_load->stockModel.size;
+    this->m_data = static_cast<M2Data*>(static_cast<void*>(this->m_load->stockModel.bytes.release()));
+
+    if (!M2Init(static_cast<uint8_t*>(static_cast<void*>(this->m_data)), this->m_fileSize, *this->m_data)) {
+        reason = "corrupt model data";
+        return false;
+    }
+
+    for (uint32_t i = 0; i < this->m_data->materials.count; i++) {
+        M2Material* material = &this->m_data->materials[i];
+
+        if (material->m_blendMode >= M2BLEND_MOD) {
+            material->m_flags |= M2Material::FLAGS::UNLIT;
         }
     }
 
@@ -1589,24 +1632,6 @@ int32_t CM2Shared::Initialize() {
         if (this->m_data->bones[i].flags & M2CompBone::FLAGS::DYNAMIC_TRANSFORM_MASK) {
             this->m_billboardBoneCount++;
         }
-    }
-
-    return 1;
-}
-
-int32_t CM2Shared::FinishLoading() {
-    if (this->m_flags & SHARED_FLAGS::FLAG_MODEL_LOADED) {
-        return 1;
-    }
-
-    if (!M2Init(reinterpret_cast<uint8_t*>(this->m_data), this->m_fileSize, *this->m_data)) {
-        DebugLog("Corrupt model data: %s", this->m_fileName);
-        return 0;
-    }
-
-    if (!this->Initialize()) {
-        DebugLog("Failed to initialize model: %s", this->m_fileName);
-        return 0;
     }
 
     uint32_t count = 0;
@@ -1619,16 +1644,41 @@ int32_t CM2Shared::FinishLoading() {
 
     this->m_lowPrioritySequenceBuffers = static_cast<uint8_t**>(SMemAlloc(sizeof(uint8_t*) * count, __FILE__, __LINE__, 8));
     this->m_lowPrioritySequenceCapacity = count;
-    this->m_flags |= SHARED_FLAGS::FLAG_MODEL_LOADED;
     this->m_lowPrioritySequenceCount = 0;
+
+    return true;
+}
+
+int32_t CM2Shared::FinishLoading() {
+    JOBS_ASSERT_SERIAL();
+    STORM_ASSERT(this->m_loadState == ModelLoadState::Loading);
+
+    if (this->m_load->Refused()) {
+        return this->Refuse(this->m_load->refusal);
+    }
+
+    std::string reason;
+
+    if (this->m_load->stockLayout && !this->UseStockModel(reason)) {
+        return this->Refuse(this->m_fileName + std::string(": ") + reason);
+    }
+
+    if (!this->LoadSkinProfile()) {
+        return 0;
+    }
+
+    this->CreateTextures();
+
+    if (this->m_load->stockLayout) {
+        this->m_flags |= SHARED_FLAGS::FLAG_MODEL_LOADED;
+    }
 
     return 1;
 }
 
 void CM2Shared::LoadSucceededCallback(void* param) {
     CM2Shared* shared = static_cast<CM2Shared*>(param);
-    AsyncFileReadDestroyObject(shared->m_asyncObject);
-    shared->m_asyncObject = nullptr;
+    EndRead(shared->m_asyncObject, *shared->m_load, shared->m_fileName);
     shared->FinishLoading();
 }
 
@@ -1649,34 +1699,20 @@ CM2SequenceLoad::~CM2SequenceLoad() {
 
 int32_t CM2Shared::Load(SFileImpl* file, int32_t flags, CAaBox* boundingBox) {
     this->m_flags = (this->m_flags & ~SHARED_FLAGS::FLAG_DIRECT_ACCESS) | (flags ? SHARED_FLAGS::FLAG_DIRECT_ACCESS : SHARED_FLAGS::FLAG_NONE);
-    this->m_fileSize = SFileGetFileSize(file, nullptr);
-    this->m_data = static_cast<M2Data*>(SIMD::AllocA16(this->m_fileSize, __FILE__, __LINE__));
-
-    if (!this->m_data) {
-        return 0;
-    }
 
     if (boundingBox) {
         this->m_boundingBox = *boundingBox;
     }
 
-    this->m_asyncObject = AsyncFileReadAllocObject();
+    this->m_load = std::make_unique<ModelFileLoad>(this->m_fileName, GetNamedBones(*this->m_cache));
 
-    if (!this->m_asyncObject) {
-        return 0;
+    if (!SFileGetFileSize(file, nullptr)) {
+        SFileCloseFile(file);
+        this->Refuse(this->m_fileName + std::string(": the file is empty"));
+        return 1;
     }
 
-    this->m_asyncObject->file = file;
-    this->m_asyncObject->buffer = this->m_data;
-    this->m_asyncObject->size = this->m_fileSize;
-    this->m_asyncObject->userArg = this;
-    this->m_asyncObject->userPostloadCallback = &CM2Shared::LoadSucceededCallback;
-    this->m_asyncObject->userPostUnloadCallback = &CM2Shared::LoadFailedCallback;
-    this->m_asyncObject->isRead = 0;
-    this->m_asyncObject->isProcessed = 0;
-    AsyncFileReadObject(this->m_asyncObject, 0);
-
-    return 1;
+    return this->Read(file, this->m_load->modelFile, &ModelFileLoad::ReadModelFile, &CM2Shared::LoadSucceededCallback, 126, false);
 }
 
 void CM2Shared::CancelAllDeferredSequences() {
@@ -1703,10 +1739,9 @@ CM2Shared::~CM2Shared() {
 
     this->CancelAllDeferredSequences();
 
-    int32_t pending = 0;
-
-    if (this->m_asyncObject) {
-        pending = !AsyncFile::Cancel(this->m_asyncObject, AsyncFileReadFreeA16);
+    if (this->m_asyncObject && !AsyncFile::Cancel(this->m_asyncObject, FreeCancelledLoad)) {
+        // A thread still parses the file: the load goes at the end of that read.
+        this->m_load.release();
     }
 
     if (this->m_cache) {
@@ -1724,7 +1759,7 @@ CM2Shared::~CM2Shared() {
     }
 
     if (this->m_textures) {
-        for (uint32_t i = 0; i < this->m_data->textures.count; i++) {
+        for (uint32_t i = 0; i < this->m_textureCount; i++) {
             if (this->m_textures[i]) {
                 HandleClose(reinterpret_cast<HOBJECT>(this->m_textures[i]));
             }
@@ -1739,14 +1774,6 @@ CM2Shared::~CM2Shared() {
         SMemFree(this->m_skinSections, __FILE__, __LINE__, 0);
     }
 
-    if (this->m_skinData) {
-        if (pending) {
-            pending = 0;
-        } else {
-            SIMD::FreeA16(this->m_skinData);
-        }
-    }
-
     if (this->m_lowPrioritySequenceCapacity) {
         for (uint32_t i = 0; i < this->m_lowPrioritySequenceCount; i++) {
             OsFreeNear(this->m_lowPrioritySequenceBuffers[i]);
@@ -1757,12 +1784,23 @@ CM2Shared::~CM2Shared() {
         this->m_lowPrioritySequenceCapacity = 0;
     }
 
-    if (this->m_flags & SHARED_FLAGS::FLAG_OWNS_REORDERED_VERTICES) {
-        OsFreeNear(this->m_data->vertices.Data());
+    this->FreeStockData();
+}
+
+void CM2Shared::FreeStockData() {
+    if (this->m_skinData != &s_noSkin) {
+        SIMD::FreeA16(this->m_skinData);
+        this->m_skinData = &s_noSkin;
     }
 
-    if (!pending) {
+    if (this->m_flags & SHARED_FLAGS::FLAG_OWNS_REORDERED_VERTICES) {
+        OsFreeNear(this->m_data->vertices.Data());
+        this->m_flags &= ~SHARED_FLAGS::FLAG_OWNS_REORDERED_VERTICES;
+    }
+
+    if (this->m_data != &s_noData) {
         SIMD::FreeA16(this->m_data);
+        this->m_data = &s_noData;
     }
 }
 
@@ -1899,7 +1937,7 @@ CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
 }
 
 std::span<const HTEXTURE> CM2Shared::GetTextures() const {
-    return this->m_model ? std::span<const HTEXTURE>(this->m_textures, this->m_model->textures.size()) : std::span<const HTEXTURE>();
+    return this->m_loadState == ModelLoadState::Ready ? std::span<const HTEXTURE>(this->m_textures, this->m_textureCount) : std::span<const HTEXTURE>();
 }
 
 void CM2Shared::Release() {
