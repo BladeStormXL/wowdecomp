@@ -50,7 +50,7 @@ struct ModelQuality {
     bool reflections = true;
     /// The second and third layers. Without, the first layer alone, a cheaper program. They stay where they make the
     /// alpha of a batch that is not opaque, and in the shaders that fade from one picture to another, those of tabards
-    /// and 34 and 35 of the pixel numbers.
+    /// and 34 to 36 of the pixel numbers.
     bool layers = true;
     /// Blended batches fade out where they come near what is behind them (ModelMaterial::softEdge). Without, a cheaper
     /// program that does not read SceneFrame::viewDepth, and a hard line there.
@@ -95,11 +95,13 @@ constexpr uint32_t MODEL_MAX_PICTURES = 4;
 /// For a texture that a file does not name or that cannot be read: the filling puts the flat picture that shows least.
 constexpr uint32_t MODEL_NO_PICTURE = UINT32_MAX;
 
-/// Where the colours of a surface that turns its edge to the eye start and end to fade: with c the cosine between the normal
-/// and the way to the eye, clamp((c - none) / (whole - none), 0, 1) ^ power multiplies the alpha, twice for pixel number 33.
-/// Only four files of vertex programs read it. Newer files may hold the three numbers for a batch; the defaults, for one that
-/// does not, fade with c itself. Neither the numbers of a file nor their place among its batches are described anywhere:
-/// these meanings are read from the programs.
+/// Where a surface that turns its edge to the eye starts and ends to fade. With c the cosine between the normal and the way to
+/// the eye, without its sign, clamp((c - none) / (whole - none), 0, 1) ^ power multiplies the alpha, twice for pixel numbers
+/// 33 and 36. With whole under none the edge stays and the middle fades.
+///
+/// Read by the shaders 0x8013, 0x8015, 0x8019 and 0x8021 to 0x8023 alone. Newer files hold these three numbers, in this
+/// order, in a record that names its material. The defaults, which fade with c itself, are for a batch without such a record:
+/// what the newer clients give those is not known.
 struct ModelEdgeFade {
     float whole = 1.0f;
     float none = 0.0f;
@@ -110,7 +112,8 @@ struct ModelEdgeFade {
  * What the file of a model says of a batch.
  */
 struct ModelMaterial {
-    /// The number of the shader in the batch, and how many textures it names, 1 to 4: both choose the programs.
+    /// The number of the shader in the batch, and how many textures it names: both choose the programs. Shader 0x801C comes with
+    /// six, of which its programs read three: the first ones are taken.
     uint16_t shader = 0;
     ModelNumbering numbering = ModelNumbering::Newer;
     uint8_t textureCount = 1;
@@ -140,8 +143,7 @@ struct ModelMaterial {
     float constantAlpha = 1.0f;
 };
 
-/// How a set of coordinates moves: two rows, x and y multiply the coordinates and move is added. The transform of the first
-/// texture goes to the first set and that of the second to the second: the programs have no more.
+/// How a set of coordinates moves: two rows, x and y multiply the coordinates and move is added.
 struct ModelTextureTransform {
     Vector2 rowU = { 1.0f, 0.0f };
     Vector2 rowV = { 0.0f, 1.0f };
@@ -161,6 +163,8 @@ struct ModelState {
     /// Numbers 20 and 23 take the second; 15, 25, 26 and 28 those of the second or the third. In 26 and 28 they lead
     /// from the first picture to the second and from there to the third.
     std::array<float, 3> weights = { 1.0f, 1.0f, 1.0f };
+    /// The first moves the first set of coordinates, the second the second. The programs have no more, so which texture of the
+    /// batch gives its own to which depends on the shader: ModelMovedPictures.
     std::array<ModelTextureTransform, 2> transforms;
     /// How much of the pixels is drawn, in a fine noise: a way to fade a batch that is not blended.
     /// 1: all of them. A pass that writes the depth of the batch before its colours does not leave the same holes.
@@ -204,8 +208,17 @@ struct ModelPlacement {
 /// How the vertices reach their place.
 enum class ModelVertices : uint8_t {
     /// By the placement alone. One copy a draw: the programs without bones give all copies the place of the first.
+    ///
+    /// Right for a frame where every bone that the vertices of the batch name moves nothing, in the space of the model: so always
+    /// for a model without bones, and for one whose bones have no animation and no flag that turns them to the eye. A bone
+    /// that faces the camera moves with it, even in a model at rest: never Still. Nor is a batch whose section names no
+    /// bones and follows one, unless that one moves nothing or is part of ModelPlacement::toGround. The bones of a block
+    /// are not read here, so batches of the same model may share it whatever each of them takes. With bonesToView the
+    /// placement holds nothing, and the model would stand at the eye.
     Still,
     /// Each by its first bone, whole. Also for several copies of a model without bones: all vertices name bone 0 then.
+    /// For a section that names no bones and follows one, every vertex has to name that one: the weights are not read, the
+    /// bone is.
     OneBone,
     /// Each by its four bones and their weights. The weights are not brought to a sum of 1.
     FourBones,
@@ -244,7 +257,7 @@ struct ModelKind {
     bool unfogged = false;
     bool softEdge = false;
     ModelVertices vertices = ModelVertices::OneBone;
-    /// With a ModelGlow: another program, which reads its block.
+    /// With a ModelGlow: another program, which reads its block. Pixel numbers 33 and 36 have none, and are drawn without the glow.
     bool glow = false;
     ModelQuality quality;
     SceneWays ways;
@@ -262,7 +275,7 @@ enum class ModelChoice : uint8_t {
     Chosen,
     /// A number past the last shader of the files.
     Shader,
-    /// No texture, or more than four.
+    /// No texture.
     Textures,
     /// A blend past the last one of the files.
     Blend,
@@ -284,16 +297,27 @@ enum class ModelChoice : uint8_t {
  */
 ModelChoice ChooseModelPrograms(const ModelKind& kind, ProgramPair& programs);
 
-/// The number of the combiner of a kind, 0 to 35, as the comments here call it: "pixel number". 36 for one that is refused.
+/// The number of the combiner of a kind, 0 to 36, as the comments here call it: "pixel number". 37 for one that is refused.
 /// It is that of the file, before the quality is counted in.
 uint32_t ModelPixelNumber(const ModelKind& kind);
 
 /// How many textures of the batch the programs of a kind read, the first ones; 0 for one ChooseModelPrograms refuses.
 uint32_t ModelPictureCount(const ModelKind& kind);
 
-/// Whether the programs of a kind take the light from the light block and not from each copy. Pixel number 33 does: all the copies
-/// of its draw have the light of the first, and it needs a block of FillModelLight when that is not the light of the frame.
+/// Whether the programs of a kind take the light from the light block and not from each copy. Pixel numbers 33 and 36 do: all the
+/// copies of their draw have the light of the first, and they need a block of FillModelLight when that is not the light of the frame.
 bool ModelLightIsOfDraw(const ModelKind& kind);
+
+/**
+ * Which textures of the batch, by their place in it, are laid by each of ModelState::transforms: the first one of each. No other
+ * texture moves by a transform of its own: those laid by the same set move with it, those that mirror the surroundings do not move.
+ *
+ * It is not always the first texture and the second. A lone texture on the second set moves by the second transform, one after a
+ * mirror by the first, and in shaders 0x8014 and 0x8018 the third, in 0x8016 the fourth, by the second.
+ *
+ * @return MODEL_MAX_PICTURES where no texture is, and for a refused kind
+ */
+std::array<uint32_t, 2> ModelMovedPictures(const ModelKind& kind);
 
 // ---------------------------------------------------------------------------------------------------------------
 // The vertices
@@ -373,6 +397,11 @@ constexpr size_t ModelPlacesBytes(size_t copies, size_t bones) {
     return MODEL_PLACES_START_BYTES + copies * ModelCopyMatrices(bones) * MODEL_MATRIX_BYTES;
 }
 
+/// Where the bones of copy @p i start in that block, @p bones times a ModelBone.
+constexpr size_t ModelBonesAt(size_t i, size_t bones) {
+    return ModelPlacesBytes(i, bones) + MODEL_MATRIX_BYTES;
+}
+
 /// Pixel stage, a block for the frame: the fogs, in view space, and the switches of the picture. It is that of the buildings
 /// with a white and a grey fog more, for what multiplies the picture; it serves the buildings as well.
 bool FillModelScene(const SceneFrame& frame, std::span<std::byte> to);
@@ -404,6 +433,17 @@ bool FillModelSurface(const SceneFrame& frame, const ModelMaterial& material, co
  *         matrices in all
  */
 bool FillModelPlaces(const SceneFrame& frame, const ModelState& state, std::span<const ModelPlacement> copies, uint32_t bonesOfCopy, std::span<const ModelBone> bones, std::span<std::byte> to);
+
+/**
+ * The same without the bones, for a caller that writes them itself, from several threads if it likes: those of copy i go to
+ * ModelBonesAt(i, bonesOfCopy), one ModelBone after the other. This writes what is around them, never a byte of theirs, so it may
+ * run before, after or during. What the two write is what the form with the bones writes. Each byte is written once and none is
+ * read back, as mapped memory wants it.
+ *
+ * @param bonesOfCopy  0: nobody has a bone to write, so the one that moves nothing is written here
+ * @param to           the whole block, ModelPlacesBytes(copies, bonesOfCopy), bones included
+ */
+bool FillModelPlacesWithoutBones(const SceneFrame& frame, const ModelState& state, std::span<const ModelPlacement> copies, uint32_t bonesOfCopy, std::span<std::byte> to);
 
 /// Pixel stage, a block for each material: the number of its combiner. Nothing to draw with for a refused one, but it is written.
 bool FillModelMaterial(const ModelMaterial& material, const ModelQuality& quality, std::span<std::byte> to);

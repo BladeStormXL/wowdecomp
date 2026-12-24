@@ -47,25 +47,29 @@ struct VertexProgram {
     /// The one that gives the first picture its coordinates and no other.
     VertexFile firstOnly;
     bool colour;
+    /// The first picture that each of the two transforms moves; NOT_MOVED for none.
+    uint8_t moved[2];
 };
 
+constexpr uint8_t NOT_MOVED = MODEL_MAX_PICTURES;
+
 constexpr VertexProgram VERTEX_PROGRAMS[] = {
-    { "diffuse_t1", 1, ModelMirror::None, VERTEX_T1, false },
-    { "diffuse_env", 1, ModelMirror::First, VERTEX_ENV, false },
-    { "diffuse_t2", 2, ModelMirror::None, VERTEX_T2, false },
-    { "diffuse_t1_t1", 1, ModelMirror::None, VERTEX_T1, false },
-    { "diffuse_t1_t2", 2, ModelMirror::None, VERTEX_T1, false },
-    { "diffuse_t1_env", 2, ModelMirror::Second, VERTEX_T1, false },
-    { "diffuse_env_t1", 1, ModelMirror::First, VERTEX_ENV, false },
-    { "diffuse_env_env", 0, ModelMirror::Both, VERTEX_ENV, false },
-    { "diffuse_t1_env_t1", 1, ModelMirror::Second, VERTEX_T1, false },
-    { "diffuse_t1_env_t2", 2, ModelMirror::Second, VERTEX_T1, false },
-    { "diffuse_t1_t2_t1", 2, ModelMirror::None, VERTEX_T1, false },
-    { "diffuse_t1_t2_t3", 3, ModelMirror::None, VERTEX_T1, false },
-    { "color_t1_t2_t3", 3, ModelMirror::None, VERTEX_T1, true },
-    { "diffuse_edgefade_t1", 1, ModelMirror::None, VERTEX_EDGE_T1, false },
-    { "diffuse_edgefade_env", 0, ModelMirror::First, VERTEX_EDGE_ENV, false },
-    { "diffuse_edgefade_t1_t2", 2, ModelMirror::None, VERTEX_EDGE_T1, false },
+    { "diffuse_t1", 1, ModelMirror::None, VERTEX_T1, false, { 0, NOT_MOVED } },
+    { "diffuse_env", 1, ModelMirror::First, VERTEX_ENV, false, { NOT_MOVED, NOT_MOVED } },
+    { "diffuse_t2", 2, ModelMirror::None, VERTEX_T2, false, { NOT_MOVED, 0 } },
+    { "diffuse_t1_t1", 1, ModelMirror::None, VERTEX_T1, false, { 0, NOT_MOVED } },
+    { "diffuse_t1_t2", 2, ModelMirror::None, VERTEX_T1, false, { 0, 1 } },
+    { "diffuse_t1_env", 2, ModelMirror::Second, VERTEX_T1, false, { 0, NOT_MOVED } },
+    { "diffuse_env_t1", 1, ModelMirror::First, VERTEX_ENV, false, { 1, NOT_MOVED } },
+    { "diffuse_env_env", 0, ModelMirror::Both, VERTEX_ENV, false, { NOT_MOVED, NOT_MOVED } },
+    { "diffuse_t1_env_t1", 1, ModelMirror::Second, VERTEX_T1, false, { 0, NOT_MOVED } },
+    { "diffuse_t1_env_t2", 2, ModelMirror::Second, VERTEX_T1, false, { 0, 2 } },
+    { "diffuse_t1_t2_t1", 2, ModelMirror::None, VERTEX_T1, false, { 0, 1 } },
+    { "diffuse_t1_t2_t3", 3, ModelMirror::None, VERTEX_T1, false, { 0, 1 } },
+    { "color_t1_t2_t3", 3, ModelMirror::None, VERTEX_T1, true, { NOT_MOVED, 0 } },
+    { "diffuse_edgefade_t1", 1, ModelMirror::None, VERTEX_EDGE_T1, false, { 0, NOT_MOVED } },
+    { "diffuse_edgefade_env", 0, ModelMirror::First, VERTEX_EDGE_ENV, false, { NOT_MOVED, NOT_MOVED } },
+    { "diffuse_edgefade_t1_t2", 2, ModelMirror::None, VERTEX_EDGE_T1, false, { 0, 1 } },
 };
 
 /// What a texture does, which says what stands for it when it is missing or switched off.
@@ -109,6 +113,7 @@ constexpr uint32_t NUMBER_DUAL_CROSSFADE = 26;
 constexpr uint32_t NUMBER_MASKED_CROSSFADE = 28;
 constexpr uint32_t NUMBER_DEPTH = 33;
 constexpr uint32_t NUMBER_CONSTANT = 35;
+constexpr uint32_t NUMBER_TWO_DEPTH = 36;
 
 /// By pixel number.
 constexpr Combiner COMBINERS[] = {
@@ -148,6 +153,7 @@ constexpr Combiner COMBINERS[] = {
     { "combiners_mod_depth", 1, {}, AlphaOf::Whole },
     { "illum", 2, { Role::Layer, Role::Over }, AlphaOf::Whole },
     { THREE_CONTAINER, 3, { Role::Layer, Role::Factor, Role::Factor }, AlphaOf::Whole },
+    { "combiners_mod_mod_depth", 2, { Role::Layer, Role::Factor }, AlphaOf::Whole },
 };
 
 /// One past the last pixel number: a refused shader.
@@ -194,6 +200,8 @@ constexpr Effect EFFECTS[] = {
     { NUMBER_CONSTANT, VERTEX_COLOUR_T1_T2_T3 },
     { NUMBER_OPAQUE, VERTEX_T1 },
     { 7, VERTEX_EDGE_T1_T2 },
+    { NUMBER_MOD, VERTEX_EDGE_T1 },
+    { NUMBER_TWO_DEPTH, VERTEX_EDGE_T1_T2 },
 };
 
 /// The number of a shader without SHADER_BY_NUMBER: how the first texture is combined, then how the second is.
@@ -277,7 +285,7 @@ struct Files {
 };
 
 ModelChoice FindFiles(uint32_t shader, uint32_t textures, ModelBlend blend, ModelNumbering numbering, Files& files) {
-    if (textures == 0 || textures > MODEL_MAX_PICTURES) {
+    if (textures == 0) {
         return ModelChoice::Textures;
     }
 
@@ -329,6 +337,11 @@ ModelChoice FindFiles(uint32_t shader, uint32_t textures, ModelBlend blend, Mode
 bool FirstLayerStands(uint32_t number, ModelBlend blend) {
     const AlphaOf alpha = COMBINERS[number].alpha;
     return alpha != AlphaOf::Whole && (blend == ModelBlend::Opaque || alpha == AlphaOf::One || alpha == AlphaOf::First);
+}
+
+/// The two whose files have no program for the light of each copy: they take that of the frame's block.
+bool HasOneLight(uint32_t number) {
+    return number == NUMBER_DEPTH || number == NUMBER_TWO_DEPTH;
 }
 
 /// The two programs once the quality is counted in.
@@ -510,6 +523,8 @@ constexpr float NEUTRAL_FACTOR = 1.0f;
 constexpr float NEUTRAL_TWICE = 0.5f;
 /// How near to dark and to bright the middle colour of a glow may be.
 constexpr float NEAREST_BRIGHTNESS = 1.0e-3f;
+/// Of an edge fade.
+constexpr float SMALLEST_POWER = 1.0e-6f;
 /// The places of the fogs of these colours in the scene block. They are there when the others leave room, and one that
 /// draws nothing.
 constexpr uint32_t WHITE_FOG = MAX_FOGS - 1;
@@ -635,8 +650,7 @@ ModelChoice ChooseModelPrograms(const ModelKind& kind, ProgramPair& programs) {
 
     const ModelQuality& quality = kind.quality;
     const bool blended = IsBlended(kind.blend);
-    // Its file has no program for the light of each copy: it takes that of the frame's block.
-    uint32_t entry = PIXEL_ALWAYS + (files.number == NUMBER_DEPTH ? 0 : PIXEL_COPIES);
+    uint32_t entry = PIXEL_ALWAYS + (HasOneLight(files.number) ? 0 : PIXEL_COPIES);
 
     if (!blended && kind.ways.lights == LightSource::Screen) {
         entry += quality.shadows || quality.occlusion ? PIXEL_SHADOW_MASK : 0;
@@ -649,7 +663,8 @@ ModelChoice ChooseModelPrograms(const ModelKind& kind, ProgramPair& programs) {
 
     entry += blended && kind.softEdge && quality.softEdges ? PIXEL_SOFT_EDGE : 0;
     entry += kind.unfogged || !quality.fogs ? PIXEL_NO_FOGS : 0;
-    entry += kind.glow ? PIXEL_GLOW : 0;
+    // The files of one light have no program that reads a glow.
+    entry += kind.glow && !HasOneLight(files.number) ? PIXEL_GLOW : 0;
     entry += quality.fullLight ? 0 : PIXEL_SIMPLE_LIGHT;
 
     programs.vertex = { VERTEX_PROGRAMS[files.vertex].container, VertexEntry(kind.vertices), Stage::Vertex };
@@ -668,7 +683,19 @@ uint32_t ModelPictureCount(const ModelKind& kind) {
 }
 
 bool ModelLightIsOfDraw(const ModelKind& kind) {
-    return ModelPixelNumber(kind) == NUMBER_DEPTH;
+    return HasOneLight(ModelPixelNumber(kind));
+}
+
+std::array<uint32_t, 2> ModelMovedPictures(const ModelKind& kind) {
+    const Files files = FindDrawn(kind);
+
+    if (files.number == NUMBER_NONE) {
+        return { MODEL_MAX_PICTURES, MODEL_MAX_PICTURES };
+    }
+
+    // The mask of this one, its fourth picture, is laid as the second of others is: the three it leads through lie alike.
+    const VertexProgram& program = VERTEX_PROGRAMS[files.vertex];
+    return { program.moved[0], files.number == NUMBER_MASKED_CROSSFADE ? 3u : program.moved[1] };
 }
 
 uint32_t ListModelVertexInputs(const ModelKind& kind, std::array<ModelVertexData, MODEL_MAX_VERTEX_INPUTS>& inputs) {
@@ -772,14 +799,14 @@ bool FillModelSurface(const SceneFrame& frame, const ModelMaterial& material, co
     return true;
 }
 
-bool FillModelPlaces(const SceneFrame& frame, const ModelState& state, std::span<const ModelPlacement> copies, uint32_t bonesOfCopy, std::span<const ModelBone> bones, std::span<std::byte> to) {
+bool FillModelPlacesWithoutBones(const SceneFrame& frame, const ModelState& state, std::span<const ModelPlacement> copies, uint32_t bonesOfCopy, std::span<std::byte> to) {
     if (copies.empty() || copies.size() > MODEL_MAX_COPIES || bonesOfCopy > MODEL_MAX_MATRICES) {
         return false;
     }
 
     const size_t matrices = ModelCopyMatrices(bonesOfCopy);
 
-    if (matrices * copies.size() > MODEL_MAX_MATRICES || bones.size() != copies.size() * bonesOfCopy || to.size() < ModelPlacesBytes(copies.size(), bonesOfCopy)) {
+    if (matrices * copies.size() > MODEL_MAX_MATRICES || to.size() < ModelPlacesBytes(copies.size(), bonesOfCopy)) {
         return false;
     }
 
@@ -798,21 +825,29 @@ bool FillModelPlaces(const SceneFrame& frame, const ModelState& state, std::span
     Give(start, to);
 
     for (size_t i = 0; i < copies.size(); i++) {
-        std::span<std::byte> at = to.subspan(ModelPlacesBytes(i, bonesOfCopy));
         MatrixRows placement;
 
         for (uint32_t row = 0; row < 3; row++) {
             placement.rows[row] = PlacementRow(frame, copies[i], row);
         }
 
-        Give(placement, at);
-        at = at.subspan(sizeof(placement));
+        Give(placement, to.subspan(ModelPlacesBytes(i, bonesOfCopy)));
 
         if (bonesOfCopy == 0) {
-            Give(ModelBone(), at);
-        } else {
-            std::memcpy(at.data(), bones.data() + i * bonesOfCopy, bonesOfCopy * sizeof(ModelBone));
+            Give(ModelBone(), to.subspan(ModelBonesAt(i, bonesOfCopy)));
         }
+    }
+
+    return true;
+}
+
+bool FillModelPlaces(const SceneFrame& frame, const ModelState& state, std::span<const ModelPlacement> copies, uint32_t bonesOfCopy, std::span<const ModelBone> bones, std::span<std::byte> to) {
+    if (bones.size() != copies.size() * bonesOfCopy || !FillModelPlacesWithoutBones(frame, state, copies, bonesOfCopy, to)) {
+        return false;
+    }
+
+    for (size_t i = 0; bonesOfCopy != 0 && i < copies.size(); i++) {
+        std::memcpy(to.data() + ModelBonesAt(i, bonesOfCopy), bones.data() + i * bonesOfCopy, bonesOfCopy * sizeof(ModelBone));
     }
 
     return true;
@@ -829,8 +864,8 @@ bool FillModelEdgeFade(const ModelMaterial& material, std::span<std::byte> to) {
     const ModelEdgeFade& fade = material.edgeFade;
     EdgeFadeBlock block;
 
-    // The two ends divide by their difference.
-    block.fade = fade.whole != fade.none ? Row{ fade.whole, fade.none, fade.power, 0.0f } : Row{ 1.0f, 0.0f, 1.0f, 0.0f };
+    // The program guards what divides itself, but 0 to the power 0 is no number.
+    block.fade = { fade.whole, fade.none, std::max(fade.power, SMALLEST_POWER), 0.0f };
     return Give(block, to);
 }
 
