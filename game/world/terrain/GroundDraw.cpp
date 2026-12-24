@@ -217,7 +217,7 @@ GroundCamera MakeCamera(const C44Matrix& toView) {
 }
 
 /**
- * The fog of the client, linear between two distances and of one colour, for programs with a fog of their own.
+ * The fog of the client for programs with a fog of their own: a straight line between two distances, raised to a power, of one colour.
  *
  * @return  no fog when the client draws none
  */
@@ -227,6 +227,8 @@ GroundFog MakeFog() {
     if (g_theGxDevicePtr->MasterEnable(GxMasterEnable_Fog)) {
         const DNFogInfo& now = DayNight::GetInfo()->fog;
         const ModernPrograms::GroundVector3 colour = Values(C3Vector(now.color));
+        fog.older = true;
+        fog.olderPower = now.density;
         fog.start = now.start;
         fog.end = now.end;
         fog.nearColour = colour;
