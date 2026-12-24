@@ -143,11 +143,13 @@ typedef struct ext_lua_api {
      * Keeps the value at `index` when it can be called: a function, or a table or a userdata whose metatable holds
      * a function under `__call`. The metatable is read raw, one hidden behind `__metatable` too, and no metamethod
      * runs. It is kept with the security it has at this moment: the taint of the code that runs just after the
-     * value was copied, an addon's when the code or the value is tainted, none otherwise. Answers a number that
-     * stands for it, never the same number twice, never 0; or 0 when the value at `index` is none of these, when
-     * `index` names no place of the stack (pseudo-indexes are refused), when `state` is not of the context in
-     * place, or when the memory runs out. `state` may be a coroutine. The taint of the code that runs is left as
-     * found. In what follows "the kept function" is this value, whatever its kind.
+     * value was copied or, when that is none, the one the value itself carries; so an addon's when the code or the
+     * value is tainted, none otherwise. It is the same where the taint of the code is set aside: inside `as_own`, in
+     * a load notice, in the functions of set_frame and set_receive. Answers a number that stands for it, never the
+     * same number twice, never 0; or 0 when the value at `index` is none of these, when `index` names no place of
+     * the stack (pseudo-indexes are refused), when `state` is not of the context in place, or when the memory runs
+     * out. `state` may be a coroutine. The taint of the code that runs is left as found. In what follows "the kept
+     * function" is this value, whatever its kind.
      *
      * A table or a userdata whose `__call` is gone when it is called: an ordinary script error of that call.
      *

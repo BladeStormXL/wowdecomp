@@ -509,6 +509,10 @@ namespace ExtensionTables {
         return number && slot < s_kept.size() && s_kept[slot].number == number ? &s_kept[slot] : nullptr;
     }
 
+    static const TValue* StackValue(lua_State* L, int index) {
+        return index > 0 ? L->base + (index - 1) : L->top + index;
+    }
+
     struct Keep {
         int index;
         int ref;
@@ -522,9 +526,10 @@ namespace ExtensionTables {
             return;
         }
 
-        // The copy is a read as any other: a tainted function taints the code that reads it.
+        // The copy is a read as any other: a tainted value taints the code that reads it. While the taint is set aside
+        // no read taints the code, and the copy still carries the taint of the value: that one is kept.
         lua_pushvalue(L, keep->index);
-        keep->taint = lua_tainted;
+        keep->taint = lua_tainted ? lua_tainted : StackValue(L, -1)->taint;
         // What is stored carries no taint of its own: the one kept is set at each call.
         lua_settaint(L, -1, nullptr);
         keep->ref = luaL_ref(L, LUA_REGISTRYINDEX);
@@ -534,10 +539,6 @@ namespace ExtensionTables {
         if (lua_checkstack(L, 2)) {
             luaL_unref(L, LUA_REGISTRYINDEX, *static_cast<int*>(user));
         }
-    }
-
-    static const TValue* StackValue(lua_State* L, int index) {
-        return index > 0 ? L->base + (index - 1) : L->top + index;
     }
 
     // A function, or a table or a userdata whose metatable holds a function under __call. Read in the metatable

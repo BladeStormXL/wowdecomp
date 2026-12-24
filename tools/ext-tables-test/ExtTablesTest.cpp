@@ -336,6 +336,14 @@ static int ClientTaint(lua_State* L) {
     return 1;
 }
 
+static std::vector<std::string> s_ranTaints;
+
+// A function of the client that notes the taint it runs with, and reads nothing of Lua.
+static int ClientNoteTaint(lua_State*) {
+    s_ranTaints.push_back(lua_tainted ? lua_tainted : "none");
+    return 0;
+}
+
 // A function of the client that refuses the code of an addon, as the protected ones do.
 static int ClientProtected(lua_State* L) {
     lua_pushstring(L, lua_tainted ? "blocked" : "done");
@@ -1776,7 +1784,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(WatchedCall(plain, nullptr, nullptr) == 1 && String("K_SEEN") == "nil nil 0 nilnilnil" && Number("K_CALLS") == 2);
 
         // The security kept. A clean function read by the code of an addon is kept with the taint of that code; read
-        // out of a tainted global by code that can be tainted, with the taint of the global.
+        // out of a tainted global, with the taint of the global, while the taint is set aside too.
         Run("K_KEPT_B = ProbeKeep(K_PLAIN)", "AddonB");
         uint64_t keptB = static_cast<uint64_t>(Number("K_KEPT_B"));
         CHECK(keptB != 0 && keptB != plain);
@@ -1784,15 +1792,15 @@ int wmain(int argc, wchar_t** argv) {
         ExtensionTables::Taint aside = ExtensionTables::TaintSetAside();
         lua_getglobal(L, "K_SLOT");
         CHECK((L->top - 1)->taint != nullptr);
-        uint64_t keptClean = lua.keep_function(L, -1);
-        CHECK(!lua_tainted);
+        uint64_t keptAside = lua.keep_function(L, -1);
+        CHECK(!lua_tainted && !lua_taintexpected && lua_gettop(L) == 1 && !strcmp((L->top - 1)->taint, "AddonD"));
         lua_taintexpected = 1;
         uint64_t keptD = lua.keep_function(L, -1);
         // The read is not left on the code that kept it.
         CHECK(!lua_tainted && lua_taintexpected == 1 && lua_gettop(L) == 1);
         lua_settop(L, 0);
         ExtensionTables::TaintSet(aside);
-        CHECK(WatchedCall(keptClean, nullptr, nullptr) == 1 && String("K_TAINT") == "none");
+        CHECK(WatchedCall(keptAside, nullptr, nullptr) == 1 && String("K_TAINT") == "AddonD" && String("K_PROTECTED") == "blocked");
         CHECK(WatchedCall(keptD, nullptr, nullptr) == 1 && String("K_TAINT") == "AddonD" && String("K_PROTECTED") == "blocked");
 
         // The four cases, in the open, inside as_own and inside protect: a taint kept is set whatever is in place;
@@ -2141,6 +2149,36 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Logged("recv opcode=1311 time=77 size=3 first=41 last=43 secure=1") == 1 && String("T_AFTER") == "Addon");
         ClientMessage(nullptr);
         CHECK(Logged("recv opcode=1311 time=77 size=3 first=41 last=43 secure=1") == 2);
+
+        // Kept from inside these calls, where the taint is set aside, and called from a later frame: a function of
+        // the client and a table that calls it run with the taint their global carried, and clean when it had none.
+        FrameScript_RegisterFunction("NoteTaint", ClientNoteTaint);
+        Run("T_CALLABLE = setmetatable({}, { __call = NoteTaint })");
+
+        for (const char* taint : { static_cast<const char*>(nullptr), "AddonN" }) {
+            Run("_G[1] = NoteTaint; _G[2] = T_CALLABLE", taint);
+            Run("ProbeDo('globals-keep')");
+            ExtensionTables::BeginFrame();
+            ClientLoad(nullptr);
+            ClientMessage(nullptr);
+            Run("ProbeDo('globals-call')");
+            s_ranTaints.clear();
+            Watch before = WatchNow();
+            ExtensionTables::BeginFrame();
+            CHECK(Same(before, WatchNow()));
+            const char* expected = taint ? taint : "none";
+            size_t right = 0;
+
+            for (const std::string& ran : s_ranTaints) {
+                right += ran == expected;
+            }
+
+            printf("    globals written by %s, kept in as_own, a frame, a load notice and a message: %zu calls, %zu with the taint %s\n", taint ? taint : "the client", s_ranTaints.size(), right, expected);
+            CHECK(s_ranTaints.size() == 8 && right == 8);
+        }
+
+        CHECK(Logged("ok globals kept in as_own") == 2 && Logged("ok globals kept in a frame") == 2 && Logged("ok globals kept in a load notice") == 2 && Logged("ok globals kept in a message") == 2 && Logged("ok globals called from a frame") == 2);
+        Run("_G[1], _G[2] = nil, nil");
         CHECK(Logged("FAIL") == 0 && Number("ERRS") == -12345);
     }
 

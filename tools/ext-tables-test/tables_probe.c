@@ -631,6 +631,54 @@ static void OnEventNames(uint32_t where, const char* const** names, uint32_t* co
     s_badNames = 0;
 }
 
+/* The globals 1 and 2, kept from the calls the client makes with the taint set aside, called later from a frame. */
+enum { IN_OWN, IN_FRAME, IN_LOAD, IN_MESSAGE, PLACES };
+enum { GLOBALS_OFF, GLOBALS_KEEP, GLOBALS_CALL };
+static const char* const s_placeNames[PLACES] = { "globals kept in as_own", "globals kept in a frame", "globals kept in a load notice", "globals kept in a message" };
+static uint64_t s_globals[PLACES][2];
+static int s_globalsWork;
+
+static void KeepGlobals(void* user) {
+    int place = *(const int*)user;
+    void* state = s_lua->state();
+    int top;
+    int i;
+
+    if (s_globalsWork != GLOBALS_KEEP) {
+        return;
+    }
+
+    top = s_lua->top(state);
+
+    for (i = 0; i < 2; i++) {
+        s_lua->raw_geti(state, -10002, i + 1); /* the table of the globals */
+        s_globals[place][i] = s_lua->keep_function(state, -1);
+        s_lua->set_top(state, top);
+    }
+
+    Check(s_globals[place][0] != 0 && s_globals[place][1] != 0 && s_lua->is_secure(state), s_placeNames[place]);
+}
+
+static void KeepGlobalsIn(int place) {
+    KeepGlobals(&place);
+}
+
+static void CallGlobals(void) {
+    int called = 0;
+    int place;
+    int i;
+
+    for (place = 0; place < PLACES; place++) {
+        for (i = 0; i < 2; i++) {
+            called += s_lua->call_function(s_globals[place][i], NULL, NULL);
+            s_lua->drop_function(s_globals[place][i]);
+        }
+    }
+
+    Check(called == PLACES * 2, "globals called from a frame");
+    s_globalsWork = GLOBALS_OFF;
+}
+
 static void OnLoad(uint32_t where, int after, const char* toc, const char* addon) {
     char line[400];
     void* state = s_lua->state();
@@ -659,6 +707,8 @@ static void OnLoad(uint32_t where, int after, const char* toc, const char* addon
     snprintf(line, sizeof(line), "load where=%u after=%d toc=%s addon=%s secure=%d", (unsigned)where, after, toc ? toc : "(null)", addon ? addon : "(null)", s_lua->is_secure(state));
     Say(line);
 
+    KeepGlobalsIn(IN_LOAD);
+
     if (!after) {
         s_interface->execute("PROBE_LOADS = (PROBE_LOADS or 0) + 1", "probe-load");
     }
@@ -669,6 +719,8 @@ static int OnReceive(uint32_t opcode, uint32_t time, const uint8_t* body, uint32
     void* state = s_lua->state();
     snprintf(line, sizeof(line), "recv opcode=%u time=%u size=%u first=%d last=%d secure=%d", (unsigned)opcode, (unsigned)time, (unsigned)size, size ? body[0] : -1, size ? body[size - 1] : -1, state ? s_lua->is_secure(state) : -1);
     Say(line);
+
+    KeepGlobalsIn(IN_MESSAGE);
 
     /* A long body is summed, to see that every byte came. */
     if (size > 1000) {
@@ -993,6 +1045,12 @@ static int Do(void* state, void* user) {
         Check(s_anyWidget == 0 || s_widgets->alive(s_anyWidget) == 1, "the widget is still alive");
     } else if (!strcmp(what, "frame-say")) {
         s_frameSay = 1;
+    } else if (!strcmp(what, "globals-keep")) {
+        int place = IN_OWN;
+        s_globalsWork = GLOBALS_KEEP;
+        s_lua->as_own(KeepGlobals, &place);
+    } else if (!strcmp(what, "globals-call")) {
+        s_globalsWork = GLOBALS_CALL;
     } else if (!strcmp(what, "reload")) {
         /* Once: the game interface is loaded again, as the code of the client asks for it. */
         if (!s_reloaded) {
@@ -1231,6 +1289,12 @@ static void OnFrame(void) {
         s_frameSay = 0;
     }
 
+    if (s_globalsWork == GLOBALS_CALL) {
+        CallGlobals();
+    }
+
+    KeepGlobalsIn(IN_FRAME);
+
     if (s_closing == 1) {
         s_closing = 2;
         AfterClosing("frame");
@@ -1272,6 +1336,7 @@ int32_t ext_host_start(const ext_host_api* api) {
     s_widgets = (const ext_widgets_api*)api->get("widgets", EXT_WIDGETS_VERSION);
     s_anyKept = 0;
     s_anyWidget = 0;
+    s_globalsWork = GLOBALS_OFF;
     s_frameSay = 0;
 
     s_progress = (const ext_progress_api*)api->get("progress", EXT_PROGRESS_VERSION);
