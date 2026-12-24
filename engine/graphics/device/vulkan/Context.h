@@ -89,7 +89,7 @@ class Context {
 #endif
     bool Refuses([[maybe_unused]] const char* name) const {
 #ifdef WOWDECOMP_DEBUG_FEATURES
-        return this->m_refuses && this->m_refuses(name);
+        return name && this->m_refuses && this->m_refuses(name);
 #else
         return false;
 #endif
