@@ -117,7 +117,7 @@ float4 GroundPs(GroundVaryings input) : SV_Target {
         second = SampleGround(pictures + GXVK_GROUND_SECOND_SET_SLOT, clamps, across);
     }
 
-    float weights[GXVK_GROUND_LAYERS] = { 0.0, first.r, first.g, first.b, second.r, second.g, second.b, second.a };
+    float weights[GXVK_GROUND_LAYERS] = { 0.0, first.r, first.g, first.b, second.a, second.r, second.g, second.b };
     float3 colors[GXVK_GROUND_LAYERS];
     float heights[GXVK_GROUND_LAYERS];
     float sum = 0.0;

@@ -817,7 +817,8 @@ bool Ground::WriteSquares(const GroundChunk& chunk, Chunk& kept) {
     }
 
     if (kept.values.kind.manyLayers) {
-        const std::span<const uint8_t> channels[4] = { weights(4), weights(5), weights(6), weights(7) };
+        // Like in the first square, where the first layer of the set would be in the alpha if it had weights of its own.
+        const std::span<const uint8_t> channels[4] = { weights(5), weights(6), weights(7), weights(4) };
         kept.squares[1] = this->m_squares.Take();
 
         if (!kept.squares[1] || !this->m_squares.Fill(kept.squares[1], channels, { 0, 0, 0, 0 })) {
