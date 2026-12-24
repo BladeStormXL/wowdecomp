@@ -15,8 +15,10 @@ struct M2Element;
  * them sorted next to each other. The elements of a pass are then prepared at once, before any is drawn, and each group is drawn at
  * the place of its first element. What cannot be drawn so is left to the programs of the game, which draw it at its place.
  *
- * Two programs do not promise the same depth for the same surface, and the layers of a model pass an equal depth: over one surface, a
- * model is drawn with the ones or with the others, whole.
+ * Two programs do not promise the same depth for the same surface, and the layers of a model pass an equal depth: what keeps a model
+ * out while the pass is prepared leaves the whole model to the programs of the game. What is only found while a group is drawn, as a
+ * texture replaced in the middle of the pass or a draw that is refused, leaves that group alone to them, for that frame: where it
+ * lies over others of the model, one of the two may then hide the other.
  *
  * Only for the main thread, but for CanGroup.
  */

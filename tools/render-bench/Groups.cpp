@@ -75,12 +75,38 @@ struct Seen {
     uint32_t blended = 0;
 };
 
+/// Why no batch of a file is marked for the groups.
+enum SKIP {
+    SKIP_NO_OPAQUE,
+    SKIP_NO_FORMULA,
+    /// ModelGroups::CanGroup.
+    SKIP_SHARED,
+    /// The records of the models are not there: a texture is missing, or there is no room.
+    SKIP_NO_MATERIAL,
+    /// The models are not drawn at all.
+    SKIP_HIDDEN,
+    /// No reason: a fault.
+    SKIP_WRONG,
+    SKIPS,
+};
+
+const std::array<const char*, SKIPS> SKIP_NAMES = {
+    "without an opaque batch",
+    "without a formula for one",
+    "with a surface the programs of the game draw a part of",
+    "WITHOUT MATERIALS",
+    "NOT DRAWN AT ALL",
+    "LEFT OUT WITHOUT A REASON",
+};
+
 std::vector<std::string> s_names;
 std::array<HTEXTURE, COPIES.size()> s_skins;
 size_t s_next;
 Shown s_shown;
 uint32_t s_frames;
 Seen s_seen;
+/// Files.
+std::array<uint32_t, SKIPS> s_skipped;
 uint32_t s_unread;
 uint32_t s_different;
 /// Of RepeatsInTwoWays, those that show it.
@@ -226,6 +252,39 @@ void Count(std::span<const M2Element* const> grouped, const ModelGroups::Counts&
     }
 }
 
+/// Why FindGrouped finds nothing.
+SKIP FindReason() {
+    if (std::ranges::none_of(s_shown.models, [](CM2Model* model) { return model->IsDrawable(0, 0) != 0; })) {
+        return SKIP_HIDDEN;
+    }
+
+    const CM2Scene& scene = *s_shown.scene;
+    SKIP reason = SKIP_NO_OPAQUE;
+
+    for (const TSGrowableArray<uint32_t>* const list : { &scene.m_passElements[M2PASS_0], &scene.m_doodadElements }) {
+        for (const uint32_t index : std::span(list->m_data, list->m_count)) {
+            const M2Element& element = scene.m_elements.m_data[index];
+
+            if (element.m_type != M2_ELEMENT_BATCH && element.m_type != M2_ELEMENT_DOODAD_BATCH) {
+                continue;
+            }
+
+            const CM2Model& model = *element.m_model;
+
+            // The last in the list above that is true of a batch is the one to know.
+            if (model.m_materialsFrame != g_theGxDevicePtr->m_frameCount) {
+                reason = std::max(reason, SKIP_NO_MATERIAL);
+            } else if (!model.GetMaterial(element.index, *element.m_skinSection).number.value) {
+                reason = std::max(reason, SKIP_NO_FORMULA);
+            } else {
+                reason = std::max(reason, ModelGroups::CanGroup(model, scene.m_projectTextureCallback != nullptr) ? SKIP_WRONG : SKIP_SHARED);
+            }
+        }
+    }
+
+    return reason;
+}
+
 /**
  * Whether a batch has one texture in both of its stages, and the file repeats it in one and not in the other. The programs of the
  * game repeat a texture in one way at a time, that of the last stage; ours do as the file says.
@@ -258,6 +317,13 @@ bool Compare(const std::string& out) {
     const std::vector<const M2Element*> grouped = FindGrouped();
 
     if (grouped.empty()) {
+        const SKIP reason = FindReason();
+        s_skipped[reason]++;
+
+        if (reason >= SKIP_NO_MATERIAL) {
+            printf("%s: %s\n", SKIP_NAMES[reason], s_shown.name.c_str());
+        }
+
         return true;
     }
 
@@ -344,7 +410,14 @@ GROUPS_STATE GroupsPaint(uint32_t every, const std::string& out) {
     }
 
     printf("%u files drawn in groups, one of %u of %zu, %u not read, %u with other pixels, and %u that repeat one texture in two ways\n", s_seen.files, every, s_names.size(), s_unread, s_different, s_twoWays);
+    printf("no group for");
+
+    for (uint32_t i = 0; i < SKIPS; i++) {
+        printf("%s %u %s", i ? "," : "", s_skipped[i], SKIP_NAMES[i]);
+    }
+
+    printf("\n");
     printf("%u batches: %u whose vertices name no bone, %u with a moving texture, %u blended over another, %u of these multiply, %u groups of joined parts, %u of one; %u batches left to the game's programs\n",
         s_seen.batches, s_seen.rigid, s_seen.moving, s_seen.blended, s_seen.multiplied, s_seen.joined, s_seen.alone, s_seen.left);
-    return s_different || s_seen.left || !s_seen.files ? GROUPS_DIFFERENT : GROUPS_ALIKE;
+    return s_different || s_skipped[SKIP_WRONG] || s_seen.left || !s_seen.files ? GROUPS_DIFFERENT : GROUPS_ALIKE;
 }

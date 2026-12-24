@@ -571,6 +571,8 @@ class CM2Model {
      */
     ModelMaterial GetMaterial(uint32_t batch, const M2SkinSection& section) const;
     void ReleaseMaterials();
+    /// How often a model of any scene gave its records back, as when one of its own textures is replaced. For the main thread.
+    static uint32_t MaterialReleases();
     BOOL IsBatchDoodadCompatible(M2Batch* batch);
     BOOL IsDrawable(int32_t a, int32_t b);
     void LinkToCallbackListTail();

@@ -21,6 +21,7 @@
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
 #include "engine/models/ModelMaterials.h"
+#include "engine/models/ModelSurfaces.h"
 #include "engine/models/Refusals.h"
 
 namespace {
@@ -82,8 +83,9 @@ ModelGroups::Counts s_counts;
 uint32_t s_pass;
 uint32_t s_view;
 uint32_t s_firstInstance;
-/// TextureReplacements when the pass was prepared.
+/// TextureReplacements and CM2Model::MaterialReleases when the pass was prepared.
 uint32_t s_replacements;
+uint32_t s_releases;
 /// The first group that Draw has not gone past.
 uint32_t s_cursor;
 /// RefusedEvery of the pass, for the models and for the draws of groups.
@@ -488,7 +490,7 @@ bool DrawGroup(const Group& group) {
     CM2Shared& shared = *model.m_shared;
     shared.m_cache->LinkToSharedUpdateList(&shared);
 
-    if (s_replacements != TextureReplacements() && !StillHasTextures(renderer, group)) {
+    if ((s_replacements != TextureReplacements() || s_releases != CM2Model::MaterialReleases()) && !StillHasTextures(renderer, group)) {
         return false;
     }
 
@@ -532,9 +534,7 @@ bool ModelGroups::CanGroup(const CM2Model& model, bool projects) {
 
     const M2ModelOptGeo* const joined = model.m_optGeo;
     const uint32_t count = joined ? joined->m_batchCount : skin.batches.count;
-    // The surfaces of what our programs draw, and of what those of the game do.
-    uint64_t ours = 0;
-    uint64_t theirs = 0;
+    SurfaceSides sides;
 
     for (uint32_t i = 0; i < count; i++) {
         const M2Batch& batch = joined ? joined->m_batches[i] : skin.batches[i];
@@ -560,11 +560,10 @@ bool ModelGroups::CanGroup(const CM2Model& model, bool projects) {
             surfaces |= materials.SharedSurfaces(part);
         }
 
-        const bool opaque = !CM2Model::IsBatchTransparent(data, batch, alpha) && model.GetMaterial(i, section).number.value;
-        (opaque ? ours : theirs) |= surfaces;
+        sides.Add(surfaces, !CM2Model::IsBatchTransparent(data, batch, alpha) && model.GetMaterial(i, section).number.value);
     }
 
-    return !(ours & theirs);
+    return sides.AreApart();
 }
 
 uint32_t ModelGroups::Write(const CM2Scene& scene, std::span<const M2Element> elements, std::span<const uint32_t> order) {
@@ -586,6 +585,7 @@ uint32_t ModelGroups::Write(const CM2Scene& scene, std::span<const M2Element> el
     }
 
     s_replacements = TextureReplacements();
+    s_releases = CM2Model::MaterialReleases();
     s_refusedModels = RefusedEvery("WOW_MODELS_NO_BONES");
     s_refusedGroups = RefusedEvery("WOW_MODELS_NO_DRAW");
     const ShadowNumbers shadows = AddShadowRecords(*renderer, C44Matrix());

@@ -815,12 +815,19 @@ ModelMaterial CM2Model::GetMaterial(uint32_t batch, const M2SkinSection& section
     return this->m_shared->m_materials->Find(*this->m_materials, inSkin, section.boneInfluences);
 }
 
+static uint32_t s_materialReleases;
+
+uint32_t CM2Model::MaterialReleases() {
+    return s_materialReleases;
+}
+
 void CM2Model::ReleaseMaterials() {
     if (!this->m_materials) {
         return;
     }
 
     JOBS_ASSERT_SERIAL();
+    s_materialReleases++;
     this->m_shared->m_materials->Release(g_theGxDevicePtr ? g_theGxDevicePtr->World() : nullptr, this->m_materials);
     this->m_materials = nullptr;
     this->m_materialsFrame = -1;

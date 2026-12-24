@@ -278,6 +278,21 @@ static void CheckSurfaces() {
     Expect(!shared[2], "an edge in common is no surface");
     Expect(shared[3] == shared[0] && shared[4] == shared[0], "and three that touch one another in turn are one");
     Expect(shared[5] && shared[5] == shared[6] && shared[5] != shared[0], "the layers of a section share another");
+
+    // Each batch on the side of its bit.
+    const auto areApart = [&shared](uint32_t ours) {
+        SurfaceSides sides;
+
+        for (uint32_t i = 0; i < shared.size(); i++) {
+            sides.Add(shared[i], ours >> i & 1);
+        }
+
+        return sides.AreApart();
+    };
+    Expect(areApart(0b1111111) && areApart(0b0000000), "one side may draw all the batches of a model");
+    Expect(!areApart(0b0111111) && !areApart(0b1011111), "but not one layer of a section and leave the other");
+    Expect(!areApart(0b1111110) && !areApart(0b0000010), "nor one of the sections with a triangle in common");
+    Expect(areApart(0b0011111) && areApart(0b1100000) && areApart(0b1111011), "a surface that is whole on its side is right, and so is a batch alone");
 }
 
 void CheckModelMaterials() {
