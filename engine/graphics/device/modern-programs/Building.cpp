@@ -36,6 +36,8 @@ enum class Role : uint8_t {
     /// Twice its value multiplies the layer under it.
     MirrorFactor,
     Glow,
+    /// Added to the light that the first layer takes, so black when it is missing.
+    Baked,
 };
 
 struct Shader {
@@ -92,7 +94,7 @@ constexpr Shader SHADERS[] = {
     { 19, 2, ONE_LAYER, FIRST_SECOND, TWO_LAYERS_NEED, 19, SHADER_DIFFUSE },
     { 20, 3, ONE_LAYER, FIRST_SECOND_THIRD, BUILDING_COORDINATES_2 | BUILDING_COORDINATES_3, 20, SHADER_DIFFUSE },
     // Its second texture is the baked light, all three on the first set.
-    { SHADER_BAKED, 3, { Role::Layer, Role::Layer, Role::Glow }, FIRST_ONLY, 0, SHADER_BAKED, SHADER_BAKED },
+    { SHADER_BAKED, 3, { Role::Layer, Role::Baked, Role::Glow }, FIRST_ONLY, 0, SHADER_BAKED, SHADER_BAKED },
     // The vertex program gives it the four sets of the vertex whatever the coordinates here.
     { SHADER_LAYERS_HEIGHTS, 9, { Role::Mirror, Role::Layer, Role::Layer }, FIRST_ONLY, BUILDING_COORDINATES_2 | BUILDING_COORDINATES_3 | BUILDING_COORDINATES_4 | BUILDING_WEIGHTS,
         SHADER_LAYERS_HEIGHTS, SHADER_OPAQUE },
@@ -163,6 +165,12 @@ bool IsBlended(BuildingBlend blend) {
     return blend == BuildingBlend::Blended || blend == BuildingBlend::Added;
 }
 
+/// Whether the program of the prepass takes a cut out batch for a whole one: it does not read the alpha that the program
+/// of the colours cuts by.
+bool IsUncutInPrepass(uint32_t drawnShader) {
+    return drawnShader == SHADER_TWO_LAYERS_TERRAIN || drawnShader == SHADER_BAKED || drawnShader == SHADER_LAST;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The blocks, row by row
 // ---------------------------------------------------------------------------------------------------------------
@@ -179,11 +187,12 @@ static_assert(sizeof(Words) == ROW_BYTES);
 
 /// Pixel stage, register 0.
 struct SurfaceBlock {
-    /// x: the number of the first fog to mix.
+    /// x: the number of the first fog to mix; z: that of the fog whose colours all of them take.
     Row firstFog;
     /// w not 0: the fog grid is read here.
     Row grid;
-    Row gridUse;
+    /// x: one of the two below.
+    Row fogUse;
     /// x, y, z: the numbers of the next three fogs; w: how many are mixed.
     Row otherFogs;
     Row unread0;
@@ -216,6 +225,9 @@ static_assert(offsetof(SurfaceBlock, skyAmbient) == 20 * ROW_BYTES);
 static_assert(offsetof(SurfaceBlock, fogShare) == 25 * ROW_BYTES);
 static_assert(offsetof(SurfaceBlock, modes) == 26 * ROW_BYTES);
 
+/// SurfaceBlock::fogUse.x: the fog mixes its colour in, or it only takes light away, from the alpha too.
+constexpr float FOG_MIXES = 0.0f;
+constexpr float FOG_DARKENS = 1.0f;
 /// SurfaceBlock::modes.x.
 constexpr uint32_t ALPHA_OF_TEXTURE = 0;
 constexpr uint32_t ALPHA_ONE = 1;
@@ -293,9 +305,9 @@ struct LampRecord {
     Row place;
     /// The way a cone shines, in view space.
     Row direction;
-    /// The colour near the light, then far from it; w: where the second is whole, and where the first ends.
-    Row nearColour;
+    /// The colour far from the light, then near it; w: where the first is whole, and where the second ends.
     Row farColour;
+    Row nearColour;
     /// x: where the light starts to fall; z: 1 / the distance over which it does; w: the power of the edge of a cone.
     Row fall;
     Row unread1;
@@ -375,6 +387,16 @@ constexpr float SHORTEST_COSINE_FALL = 1.0e-4f;
 
 Vector3 Sum(const Vector3& a, const Vector3& b) {
     return { a.x + b.x, a.y + b.y, a.z + b.z };
+}
+
+/// How many fogs of the scene block are those of the frame: one that draws nothing stands for none.
+uint32_t FrameFogs(const BuildingFrame& frame) {
+    return static_cast<uint32_t>(std::clamp<size_t>(frame.frame.fogs.size(), 1, MAX_FOGS));
+}
+
+/// How many it holds with those of the groups. Where there is room, one that draws nothing comes after them.
+uint32_t AllFogs(const BuildingFrame& frame) {
+    return static_cast<uint32_t>(std::min<size_t>(FrameFogs(frame) + frame.groupFogs.size(), MAX_FOGS));
 }
 
 /// What a surface adds to the ambient colours by itself.
@@ -461,6 +483,10 @@ BuildingChoice ChooseBuildingPrograms(const BuildingKind& kind, ProgramPair& pro
         }
 
         if (kind.blend == BuildingBlend::CutOut) {
+            if (IsUncutInPrepass(FindDrawn(kind.shader, kind.quality).shader->number)) {
+                return BuildingChoice::CutOutPrepass;
+            }
+
             programs.vertex = { COLOUR_CONTAINER, VERTEX_PREPASS + VERTEX_PLACES, Stage::Vertex };
             programs.pixel = { COLOUR_CONTAINER, PIXEL_ALWAYS + PIXEL_PREPASS, Stage::Pixel };
         } else {
@@ -501,12 +527,33 @@ uint32_t BuildingVertexNeeds(uint32_t shader) {
     return found ? found->vertexNeeds : 0;
 }
 
+uint32_t BuildingGroupFog(const BuildingFrame& frame, uint32_t i) {
+    return std::min(FrameFogs(frame) + std::min(i, MAX_FOGS), MAX_FOGS - 1);
+}
+
 bool FillBuildingScene(const BuildingFrame& frame, std::span<std::byte> to) {
     SceneBlock block = MakeSceneBlock(frame.frame);
+    const uint32_t first = FrameFogs(frame);
+    const uint32_t all = AllFogs(frame);
+
+    for (uint32_t i = first; i < all; i++) {
+        const Fog& fog = frame.groupFogs[i - first];
+        block.fogs[i] = MakeFogRecord(fog, std::max(fog.weight, 0.0f), frame.frame);
+    }
+
+    if (all < MAX_FOGS) {
+        block.fogs[all] = MakeFogRecord(Fog(), 1.0f, frame.frame);
+    }
+
+    if (all > first) {
+        // The switch of a frame without fogs would hide those of the groups as well.
+        block.gridAndSwitch.y = 0.0f;
+    }
 
     block.gridAndSwitch.x = frame.fogGridFar;
-    // The programs multiply the baked light by this and by the number of the light block.
-    block.lightMode.z = 1.0f;
+    // The programs multiply the baked light by this, and all but those of shaders 21 and 23 by a number of the light block
+    // too: the strength is here and that one is 1.
+    block.lightMode.z = frame.bakedLight;
     return Give(block, to);
 }
 
@@ -535,7 +582,7 @@ bool FillBuildingLight(const BuildingFrame& frame, const BuildingLight& light, c
         ambient->z += own.z;
     }
 
-    block.edgesAndHighlight.w = frame.bakedLight;
+    block.edgesAndHighlight.w = 1.0f;
     return Give(block, to);
 }
 
@@ -553,9 +600,13 @@ bool FillBuildingScreen(const BuildingFrame& frame, std::span<std::byte> to) {
 bool FillBuildingCells(const BuildingCells& cells, bool lights, std::span<std::byte> to) {
     CellsBlock block;
 
-    block.depth = { cells.nearest, 0.0f, cells.farthest / cells.nearest, 0.0f };
-    block.counts = { cells.across, cells.down, cells.slices, 0 };
-    block.on.x = lights ? 1 : 0;
+    // Off, the programs read no other number of the block. The two distances divide and go through a logarithm.
+    if (lights && cells.nearest > 0.0f && cells.farthest > cells.nearest) {
+        block.depth = { cells.nearest, 0.0f, cells.farthest / cells.nearest, 0.0f };
+        block.counts = { cells.across, cells.down, cells.slices, 0 };
+        block.on.x = 1;
+    }
+
     return Give(block, to);
 }
 
@@ -568,13 +619,14 @@ bool FillBuildingLamp(const BuildingFrame& frame, const BuildingLamp& lamp, std:
 
     record.place = { toView(0), toView(1), toView(2), 0.0f };
     record.direction = { 0.0f, 0.0f, 1.0f, 0.0f };
-    record.nearColour = WithW(lamp.colour, lamp.start + fall);
-    record.farColour = WithW(lamp.colour, lamp.start);
+    record.farColour = WithW(lamp.colour, lamp.start + fall);
+    record.nearColour = WithW(lamp.colour, lamp.start);
     record.fall = { lamp.start, 0.0f, 1.0f / fall, 1.0f };
     record.kind.x = LAMP_ALL_SIDES;
 
     if (lamp.cone) {
-        const float outer = std::cos(lamp.outerAngle);
+        // The programs take what is behind the lamp for a cosine of 0: under it, the back would be lit.
+        const float outer = std::max(std::cos(lamp.outerAngle), 0.0f);
         const float inner = std::max(std::cos(lamp.innerAngle), outer + SHORTEST_COSINE_FALL);
         record.direction = { turned(lamp.direction, 0), turned(lamp.direction, 1), turned(lamp.direction, 2), 0.0f };
         record.fall.w = lamp.edgePower;
@@ -647,18 +699,27 @@ bool FillBuildingSurface(const BuildingFrame& frame, const BuildingLight& light,
     SurfaceBlock block;
     std::array<uint32_t, MIXED_FOGS> fogs = light.fogs;
     uint32_t count = std::min(light.fogCount, MIXED_FOGS);
+    const float share = material.unfogged || !quality.fogs ? 0.0f : light.fogShare;
+    const uint32_t all = AllFogs(frame);
+    uint32_t last = all - 1;
 
-    // Never a count of 0, which draws black: without a fog the scene block holds a neutral one and switches them off.
-    if (count == 0) {
+    // Never a count of 0, which draws black.
+    if (share <= 0.0f && all < MAX_FOGS) {
+        // An older fog knows no share: the one that draws nothing takes the place of all.
+        fogs[0] = last = all;
+        count = 1;
+    } else if (count == 0) {
         fogs = { 0, 1, 2, 3 };
         count = std::max(MixedFogs(frame.frame), 1u);
     }
 
     // Whole numbers held as floats: the programs turn them into integers themselves.
-    const auto fog = [&](uint32_t i) { return i < count ? static_cast<float>(std::min(fogs[i], MAX_FOGS - 1)) : 0.0f; };
-    block.firstFog.x = fog(0);
+    const auto fog = [&](uint32_t i) { return i < count ? static_cast<float>(std::min(fogs[i], last)) : 0.0f; };
+    block.firstFog = { fog(0), 0.0f, fog(0), 0.0f };
     block.otherFogs = { fog(1), fog(2), fog(3), static_cast<float>(count) };
-    block.fogShare = { 1.0f, 1.0f, material.unfogged || !quality.fogs ? 0.0f : light.fogShare, 0.0f };
+    block.fogShare = { 1.0f, 1.0f, share, 0.0f };
+    // What is added to the screen must not bring the colour of the fog a second time.
+    block.fogUse.x = material.blend == BuildingBlend::Added ? FOG_DARKENS : FOG_MIXES;
     block.grid.w = IsBlended(material.blend) && !material.unfogged && quality.fogGrid ? SWITCH_ON : 0.0f;
 
     block.fade.y = 1.0f;
@@ -711,7 +772,7 @@ bool FillBuildingPixelRecord(const BuildingFrame& frame, const BuildingMaterial&
         const bool mirror = role == Role::Mirror || role == Role::MirrorFactor;
         const bool glowOff = role == Role::Glow && !quality.layers;
         const bool flat = given == BUILDING_NO_PICTURE || (mirror && !quality.reflections) || glowOff;
-        const uint32_t neutral = role == Role::Mirror || role == Role::Glow ? frame.black : frame.grey;
+        const uint32_t neutral = role == Role::Layer || role == Role::MirrorFactor ? frame.grey : frame.black;
         record.images[MATERIAL_IMAGES[i]] = flat ? neutral : given;
     }
 

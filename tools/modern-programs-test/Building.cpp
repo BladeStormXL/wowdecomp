@@ -293,6 +293,20 @@ void CheckChoice() {
     kind.blend = BuildingBlend::CutOut;
     Expect(ChooseBuildingPrograms(kind, programs) == BuildingChoice::Chosen && programs.vertex == ProgramName{ "uber", 10, Stage::Vertex } && programs.pixel == ProgramName{ "uber", 52, Stage::Pixel },
         "the prepass of a cut out batch");
+
+    for (const uint32_t shader : DRAWN) {
+        const bool uncut = shader == 8 || shader == 21 || shader == 24;
+        kind.shader = shader;
+        ExpectOf(ChooseBuildingPrograms(kind, programs) == (uncut ? BuildingChoice::CutOutPrepass : BuildingChoice::Chosen) && (programs == ProgramPair()) == uncut, "the prepass of a cut out shader", shader);
+    }
+
+    // Its first layer alone is shader 0, which the prepass cuts.
+    kind.shader = 8;
+    kind.quality.layers = false;
+    Expect(ChooseBuildingPrograms(kind, programs) == BuildingChoice::Chosen, "the prepass of a cut out batch without its second layer");
+    kind.quality = {};
+    kind.blend = BuildingBlend::Opaque;
+    Expect(ChooseBuildingPrograms(kind, programs) == BuildingChoice::Chosen, "the prepass of an opaque batch of shader 8");
     kind.blend = BuildingBlend::Blended;
     Expect(ChooseBuildingPrograms(kind, programs) == BuildingChoice::BlendedPrepass && programs == ProgramPair(), "no prepass of a blended batch");
     kind.blend = BuildingBlend::Opaque;
@@ -341,12 +355,22 @@ void CheckFrameBlocks() {
     // The ground's blocks, but for the rows that are the buildings' own.
     const Bytes scene = Filled(BUILDING_SCENE_BYTES, [&](std::span<std::byte> to) { return FillBuildingScene(frame, to); }, "scene");
     const Bytes groundScene = Filled(GROUND_SCENE_BYTES, [&](std::span<std::byte> to) { return FillGroundScene(frame.frame, to); }, "the ground's scene");
-    Expect(RowsThatDiffer(scene, groundScene) == std::set<size_t>{ 168, 172 }, "the scene is the ground's but for two rows");
-    Expect(RowIs(scene, 168, 700.0f, 0.0f, 0.0f, 0.0f) && RowIs(scene, 172, 0.0f, 0.0f, 1.0f, 0.0f), "the end of the fog grid, and the baked light");
+    const auto neutralRows = [&](size_t record) {
+        // Of a fog that draws nothing: its end, its plane, its thickness and its distances. The rest is 0, as an empty place.
+        std::set<size_t> rows = { 168, 172 };
+
+        for (const size_t row : { 0, 2, 6, 8, 9, 12 }) {
+            rows.insert(record * 14 + row);
+        }
+
+        return rows;
+    };
+    Expect(RowsThatDiffer(scene, groundScene) == neutralRows(2), "the scene is the ground's but for two rows and the fog that draws nothing");
+    Expect(RowIs(scene, 168, 700.0f, 0.0f, 0.0f, 0.0f) && RowIs(scene, 172, 0.0f, 0.0f, 0.75f, 0.0f), "the end of the fog grid, and the baked light");
 
     const Bytes light = LightOf(frame, {}, {});
     const Bytes groundLight = Filled(GROUND_LIGHT_BYTES, [&](std::span<std::byte> to) { return FillGroundLight(frame.frame, to); }, "the ground's light");
-    Expect(RowsThatDiffer(light, groundLight) == std::set<size_t>{ 8 } && RowIs(light, 8, 0.0f, 0.375f, 0.0f, 0.75f), "the light is the ground's but for the baked light");
+    Expect(RowsThatDiffer(light, groundLight) == std::set<size_t>{ 8 } && RowIs(light, 8, 0.0f, 0.375f, 0.0f, 1.0f), "the light is the ground's but for the baked light");
 
     Expect(Filled(BUILDING_PROJECTION_BYTES, [&](std::span<std::byte> to) { return FillBuildingProjection(frame, to); }, "projection") ==
             Filled(GROUND_PROJECTION_BYTES, [&](std::span<std::byte> to) { return FillGroundProjection(frame.frame, to); }, "the ground's projection"),
@@ -365,6 +389,63 @@ void CheckFrameBlocks() {
     const Bytes cells = Filled(BUILDING_CELLS_BYTES, [&](std::span<std::byte> to) { return FillBuildingCells(cut, true, to); }, "cells");
     Expect(RowIs(cells, 0, 2.0f, 0.0f, 250.0f, 0.0f) && WordsAre(cells, 1, 7, 5, 3, 0) && WordsAre(cells, 2, 1, 0, 0, 0), "the cells");
     Expect(WordsAre(Filled(BUILDING_CELLS_BYTES, [&](std::span<std::byte> to) { return FillBuildingCells(cut, false, to); }, "cells"), 2, 0, 0, 0, 0), "no light: the lists are switched off");
+
+    // Distances that would divide by 0 or go backwards.
+    for (const auto& [nearest, farthest] : { std::pair(0.0f, 500.0f), std::pair(-1.0f, 500.0f), std::pair(2.0f, 2.0f), std::pair(2.0f, 1.0f), std::pair(std::nanf(""), 500.0f), std::pair(2.0f, std::nanf("")) }) {
+        cut.nearest = nearest;
+        cut.farthest = farthest;
+        const Bytes off = Filled(BUILDING_CELLS_BYTES, [&](std::span<std::byte> to) { return FillBuildingCells(cut, true, to); }, "cells");
+        Expect(RowsAreZero(off, 0, 2), "cells without a depth switch the lists off");
+    }
+}
+
+/// The fogs of the groups in the block of the scene, and what names them.
+void CheckGroupFogs() {
+    BuildingFrame frame = SomeFrame();
+    const BuildingMaterial material = SomeMaterial(6);
+    BuildingLight light = SomeLight();
+    const auto sceneOf = [&] { return Filled(BUILDING_SCENE_BYTES, [&](std::span<std::byte> to) { return FillBuildingScene(frame, to); }, "scene"); };
+    const auto weightOf = [](const Bytes& scene, size_t record) { return FloatAt(scene, record * 14 + 12, 3); };
+    const auto densityOf = [](const Bytes& scene, size_t record) { return FloatAt(scene, record * 14, 2); };
+    Fog own[2];
+    own[0].density = 0.25f;
+    own[0].nearColour = { 0.5f, 0.0f, 0.0f };
+    own[1].density = 0.5f;
+    own[1].weight = 0.75f;
+
+    // One fog outside: the group's own comes after it and leaves its weight alone.
+    Fog outside[MAX_FOGS];
+    outside[0].weight = 0.5f;
+    outside[0].density = 0.125f;
+    frame.frame.fogs = std::span(outside).first(1);
+    const Bytes without = sceneOf();
+    frame.groupFogs = own;
+    Bytes scene = sceneOf();
+    Expect(weightOf(scene, 0) == 1.0f && densityOf(scene, 0) == 0.125f && weightOf(scene, 1) == 1.0f && densityOf(scene, 1) == 0.25f && RowIs(scene, 14 + 3, 0.5f, 0.0f, 0.0f, 0.0f) && weightOf(scene, 2) == 0.75f && densityOf(scene, 2) == 0.5f,
+        "the fogs of the groups after those of the frame");
+    Expect(weightOf(scene, 3) == 1.0f && densityOf(scene, 3) == 0.0f && weightOf(without, 1) == 1.0f && densityOf(without, 1) == 0.0f, "then one that draws nothing");
+    Expect(BuildingGroupFog(frame, 0) == 1 && BuildingGroupFog(frame, 1) == 2 && BuildingGroupFog(frame, UINT32_MAX) == 11, "the numbers of the fogs of the groups");
+    light.fogs[0] = BuildingGroupFog(frame, 1);
+    light.fogCount = 1;
+    Expect(RowIs(Surface(frame, light, material, {}), 0, 2.0f, 0.0f, 2.0f, 0.0f), "a group takes one, and its colours");
+
+    // No fog outside: the ground has none, the group has its own.
+    frame.frame.fogs = {};
+    scene = sceneOf();
+    Expect(BuildingGroupFog(frame, 0) == 1 && densityOf(scene, 0) == 0.0f && weightOf(scene, 0) == 1.0f && densityOf(scene, 1) == 0.25f && FloatAt(scene, 168, 1) == 0.0f, "a fog of a group in a frame without fogs");
+    frame.groupFogs = {};
+    Expect(FloatAt(sceneOf(), 168, 1) == 1.0f, "no fog at all: the switch");
+
+    // A full list: what does not fit is left out, and there is no place for the fog that draws nothing.
+    frame.frame.fogs = std::span(outside).first(MAX_FOGS - 1);
+    frame.groupFogs = own;
+    scene = sceneOf();
+    Expect(densityOf(scene, 11) == 0.25f, "the last place of the list");
+    light.fogs[0] = 11;
+    light.fogShare = 0.0f;
+    Expect(FloatAt(Surface(frame, light, material, {}), 0, 0) == 11.0f && FloatAt(Surface(frame, light, material, {}), 25, 2) == 0.0f, "no place left for a share of 0");
+    frame.groupFogs = {};
+    Expect(FloatAt(Surface(frame, light, material, {}), 0, 0) == 11.0f && weightOf(sceneOf(), 11) == 1.0f && densityOf(sceneOf(), 11) == 0.0f, "a share of 0 takes the fog that draws nothing");
 }
 
 void CheckGlow() {
@@ -426,6 +507,10 @@ void CheckLamps() {
     record = recordOf(lamp);
     Expect(std::isfinite(FloatAt(record, 8, 2)) && FloatAt(record, 6, 3) > FloatAt(record, 7, 3) && std::isfinite(FloatAt(record, 10, 2)) && FloatAt(record, 10, 0) > FloatAt(record, 10, 1),
         "a lamp and a cone that end where they start divide by no 0");
+    lamp.innerAngle = 1.0f;
+    lamp.outerAngle = 3.0f;
+    record = recordOf(lamp);
+    Expect(FloatAt(record, 10, 1) == 0.0f && Near(FloatAt(record, 10, 2), 1.0f / std::cos(1.0f)), "a cone past a quarter of a turn stops there");
 }
 
 void CheckShadows() {
@@ -502,7 +587,7 @@ void CheckSurface() {
     for (uint32_t i = 0; i < 4; i++) {
         material.blend = BLENDS[i];
         const Bytes surface = Surface(frame, light, material, quality);
-        ExpectOf(WordAt(surface, 26 * ROW) == ALPHAS[i] && FloatAt(surface, 1, 3) == (i >= 2 ? 1.0f : 0.0f), "the alpha and the fog grid of a blend", i);
+        ExpectOf(WordAt(surface, 26 * ROW) == ALPHAS[i] && FloatAt(surface, 1, 3) == (i >= 2 ? 1.0f : 0.0f) && RowIs(surface, 2, i == 3 ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f), "the alpha, the fog grid and the fog of a blend", i);
     }
 
     quality.fogGrid = false;
@@ -528,11 +613,21 @@ void CheckSurface() {
     Expect(RowIs(Surface(frame, light, material, quality), 3, 1.0f, 2.0f, 3.0f, 4.0f), "four fogs at most");
     light.fogs = { 5, 4, 0, 0 };
     light.fogCount = 1;
-    Expect(RowIs(Surface(frame, light, material, quality), 0, 5.0f, 0.0f, 0.0f, 0.0f) && RowIs(Surface(frame, light, material, quality), 3, 0.0f, 0.0f, 0.0f, 1.0f), "a fog of the group's own");
+    Expect(RowIs(Surface(frame, light, material, quality), 0, 5.0f, 0.0f, 5.0f, 0.0f) && RowIs(Surface(frame, light, material, quality), 3, 0.0f, 0.0f, 0.0f, 1.0f), "a fog of the group's own");
     light.fogCount = 2;
     Expect(RowIs(Surface(frame, light, material, quality), 3, 4.0f, 0.0f, 0.0f, 2.0f), "two of them");
     light.fogs[0] = 999;
-    Expect(FloatAt(Surface(frame, light, material, quality), 0, 0) == 11.0f, "a number past the last fog stays in the block");
+    Expect(FloatAt(Surface(frame, light, material, quality), 0, 0) == 5.0f, "a number past the last fog is taken as the last");
+    light.fogs[1] = 7;
+    Expect(FloatAt(Surface(frame, light, material, quality), 3, 0) == 5.0f, "in the other places too");
+
+    // No fog at all, by the share, the material or the quality: the one after the last, which draws nothing.
+    light.fogShare = 0.0f;
+    const Bytes bare = Surface(frame, light, material, quality);
+    Expect(RowIs(bare, 0, 6.0f, 0.0f, 6.0f, 0.0f) && RowIs(bare, 3, 0.0f, 0.0f, 0.0f, 1.0f) && FloatAt(bare, 25, 2) == 0.0f, "a share of 0");
+    light.fogShare = 1.0f;
+    material.unfogged = true;
+    Expect(FloatAt(Surface(frame, light, material, quality), 0, 0) == 6.0f, "a material without fog names it too");
 }
 
 /// What a shader of a file becomes, its sets of coordinates and the slots of its pictures by register.
@@ -680,6 +775,9 @@ void CheckRecords() {
     material.pictures.fill(BUILDING_NO_PICTURE);
     record = PixelRecord(frame, material, quality);
     Expect(ImageAt(record, 0) == 11 && ImageAt(record, 1) == 10 && ImageAt(record, 2) == 10, "a missing layer is grey, a missing mirror or glow black");
+    material.shader = 21;
+    record = PixelRecord(frame, material, quality);
+    Expect(ImageAt(record, 0) == 11 && ImageAt(record, 1) == 10 && ImageAt(record, 2) == 10, "a missing baked light is black");
     Expect(BuildingMaterial().pictures[8] == BUILDING_NO_PICTURE, "a texture that is not given is missing");
 
     record = Filled(RECORD_BYTES, [&](std::span<std::byte> to) { return FillBuildingVertexRecord(frame, { 1, 2, 3, 4 }, to); }, "vertex record");
@@ -892,6 +990,7 @@ uint32_t RunBuildingChecks() {
     CheckChoice();
     CheckSizes();
     CheckFrameBlocks();
+    CheckGroupFogs();
     CheckGlow();
     CheckLamps();
     CheckShadows();

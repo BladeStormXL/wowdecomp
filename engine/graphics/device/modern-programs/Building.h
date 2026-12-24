@@ -39,8 +39,10 @@ struct BuildingQuality {
     /// the lights themselves, from two buffers (BuildingCells). Without, or for a caller that has no such buffers, they
     /// take no local light, and no shadow of the sun. No other batch reads it.
     bool lightCells = true;
-    /// The light of the sky, of the horizon and of the ground, each on what faces it. Without, a cheaper program: the
-    /// light of the sky on all sides.
+    /// The light of the sky, of the horizon and of the ground, each on what faces it. Without, a cheaper program, which
+    /// draws another picture and not a cheap version of the same one: the light of the sky on all sides, the sum of that
+    /// light, the sun and Frame::light0 held at 1, no Frame::light1, and nothing that a material adds over its light, so
+    /// no mirror on shaders 3, 5, 7, 12, 23 and 24 and no glow on shaders 9, 12 and 21. The tone of the whole changes.
     bool fullLight = true;
     /// The fogs of the frame. Without, a cheaper program that has none.
     bool fogs = true;
@@ -75,8 +77,9 @@ enum class BuildingLightSource : uint8_t {
 struct BuildingWays {
     BuildingLightSource lights = BuildingLightSource::Screen;
     /// The batches that read no mask, the blended ones and all with BuildingLightSource::Cells, read the shadow of the sun from its
-    /// maps (BuildingShadows): one read of five points, where a mask may be softer. The rooms take none. Off, for a caller
-    /// that has no such maps, they have no shadow of the sun.
+    /// maps (BuildingShadows): one read of five points, where a mask may be softer. Where the vertices give any share of
+    /// the light of a room there is none, so in the doorways too. Off, for a caller that has no such maps, they have no
+    /// shadow of the sun.
     bool shadowMaps = false;
 
     bool operator==(const BuildingWays&) const = default;
@@ -87,8 +90,9 @@ struct BuildingFrame {
     /// The one of the ground serves as it is. The buildings read the mask, light0, light1 and the fog grid from it, and
     /// its two samplers: the one that repeats for their materials, the one that clamps for the pictures of the passes.
     Frame frame;
-    /// Slots in the shared image array: flat pictures. The first is 0 in all four numbers; the second is 0.5 in red, green
-    /// and blue, 0 in alpha.
+    /// Slots in the shared image array: flat pictures. The first is 0 in all four numbers; the second is, in red, green and
+    /// blue, what twice of is 1, and 0 in alpha: 0.5, or 0.73 (0.5 to the power 1 / 2.2) with Light::linear, for the
+    /// programs bring the pictures to linear light before they double them.
     uint32_t black = 0;
     uint32_t grey = 0;
     /// A flat picture of three dimensions, black. Read by blended batches with BuildingQuality::lightCells.
@@ -105,8 +109,11 @@ struct BuildingFrame {
     uint32_t shadowSampler = 0;
     /// The distance of the last slice of the fog grid. Above 0.
     float fogGridFar = 1000.0f;
-    /// How strong the light baked in the vertex colours is.
+    /// How strong the baked light is, that of the vertex colours and that of the picture of shader 21.
     float bakedLight = 1.0f;
+    /// The fogs that some groups alone take: no batch mixes one that its BuildingLight does not name. They come after those
+    /// of Frame::fogs in the block, MAX_FOGS in all, and the rest is left out. Their weights are kept as they are.
+    std::span<const Fog> groupFogs;
 };
 
 /**
@@ -137,14 +144,17 @@ struct BuildingLight {
     /// A light the whole building gives itself, as when the player points at it: added to the ambient colours, so the
     /// textures show in it. 0: none.
     Vector3 highlight;
-    /// Which fogs of Frame::fogs the group takes, the strongest first, and how many of the four. 0: the first ones of
-    /// the frame, as the ground does.
+    /// Which fogs the group takes, the strongest first, and how many of the four. 0: the first ones of the frame, as the
+    /// ground does. A number is a place in Frame::fogs, or what BuildingGroupFog gives for BuildingFrame::groupFogs; one
+    /// past the last fog is taken as the last. All of them take the colours of the first one named.
     ///
-    /// The weights of the frame's first MIXED_FOGS sum to 1. Any others keep their own: the weights of the fogs named
-    /// here must sum to 1, so a fog that is a group's alone has a weight of 1 and stands after the first MIXED_FOGS.
+    /// The weights of the fogs named must sum to 1, so the only fog of a group has a weight of 1. Those of the frame's
+    /// first MIXED_FOGS are brought to that sum among themselves, which is why the fogs of the groups have a list apart.
     std::array<uint32_t, MIXED_FOGS> fogs = {};
     uint32_t fogCount = 0;
-    /// How much of the fog the group takes: 1 all of it, as the ground, 0 none.
+    /// How much of the fog the group takes: 1 all of it, as the ground, 0 none. Between the two it does nothing to a fog
+    /// that is Fog::older, of which a group takes all or, with 0, none; 0 leaves such a fog only when the two lists of fogs
+    /// fill the MAX_FOGS places.
     float fogShare = 1.0f;
 };
 
@@ -155,7 +165,9 @@ enum class BuildingBlend : uint8_t {
     CutOut,
     /// By the alpha. Drawn after the opaque ones, without writing depth.
     Blended,
-    /// Added, times the alpha. Drawn after the opaque ones, without writing depth.
+    /// Added, times the alpha: the blending multiplies by it, not the program. Drawn after the opaque ones, without writing
+    /// depth. The fog, and the grid of lit fog, only darken it: what is behind has their colour already. That is a guess
+    /// by what the models added the same way need; the programs have both ways, and the files say nothing.
     Added,
 };
 
@@ -185,7 +197,8 @@ struct BuildingMaterial {
     Vector3 glow;
     /// The colour of the file that shader 23 mixes in by the alpha of the vertex's weights.
     Vector3 tint;
-    /// How far the first and the second set of coordinates have moved, in repeats. A layer that is mirrored does not.
+    /// How far the first and the second set of coordinates have moved, in repeats. A layer that is mirrored does not, nor
+    /// does any of shader 23.
     std::array<Vector2, 2> shift = {};
 };
 
@@ -210,9 +223,12 @@ constexpr uint32_t BUILDING_MAX_PLACEMENTS = 256;
 /// The lists of the local lights by cell. The view is cut in tiles, and in depth in slices that grow with the distance:
 /// slice s starts at nearest * (farthest / nearest) ^ (s / slices).
 ///
-/// The programs read two buffers at the bindings Layout.h gives registers 21 and 22: the lamps, BUILDING_LAMP_BYTES each, and
-/// the cells, BUILDING_CELL_WORDS whole numbers each: how many lamps reach the cell, then their numbers in the first buffer.
+/// The programs read two buffers of set 1 (Layout.h). At binding 22 a storage buffer, the lamps, BUILDING_LAMP_BYTES each. At
+/// binding 23 a texel buffer of whole numbers of 32 bits without a sign (R32_UINT), the cells, BUILDING_CELL_WORDS numbers
+/// each: how many lamps reach the cell, then their places in the first buffer. The programs take BUILDING_LAMPS_IN_A_CELL of
+/// them at most, and do not check that a place is in the buffer: the caller does.
 /// The cell of a tile is column + across * (row + down * slice), the rows counted from the bottom of the screen.
+/// What is nearer than nearest is in the first slice; past farthest there is none, so no lamp lights anything there.
 struct BuildingCells {
     float nearest = 1.0f;
     float farthest = 800.0f;
@@ -237,7 +253,8 @@ struct BuildingLamp {
     bool cone = false;
     /// The way it shines, in ground space, of length 1.
     Vector3 direction = { 0.0f, 0.0f, -1.0f };
-    /// From the axis, in radians, under half a turn: the whole colour up to the first angle, nothing from the second on.
+    /// From the axis, in radians, a quarter of a turn at most, as the programs light nothing behind the lamp: the whole
+    /// colour up to the first angle, nothing from the second on.
     float innerAngle = 0.0f;
     float outerAngle = 0.0f;
     /// The power of the fall between the two angles: 1 falls evenly with the cosine.
@@ -293,6 +310,9 @@ enum class BuildingChoice : uint8_t {
     Shader,
     /// Blended batches are not in the prepass.
     BlendedPrepass,
+    /// Cut out batches that are drawn with shaders 8, 21 and 24: the program of the prepass does not cut these, that of the
+    /// colours does. They write their depth with their colours.
+    CutOutPrepass,
     /// Not written yet.
     Motion,
 };
@@ -301,12 +321,16 @@ enum class BuildingChoice : uint8_t {
  * The programs of a kind of batch. Nothing is opened, printed or kept: the same kind gives the same programs.
  *
  * @return other than Chosen for a kind that cannot be drawn with these programs; @p programs is then empty, and the
- *         batch keeps the drawing it has
+ *         batch keeps the drawing it has. After the two results that name the prepass its colours can still be chosen
  */
 BuildingChoice ChooseBuildingPrograms(const BuildingKind& kind, ProgramPair& programs);
 
 /// How many textures of the file a shader reads, the first ones; 0 for one ChooseBuildingPrograms refuses.
 uint32_t BuildingPictureCount(uint32_t shader);
+
+/// The number in BuildingLight::fogs of fog @p i of BuildingFrame::groupFogs. It moves when the fogs of the frame become
+/// more or fewer. The last place of the block for one that has none.
+uint32_t BuildingGroupFog(const BuildingFrame& frame, uint32_t i);
 
 // ---------------------------------------------------------------------------------------------------------------
 // The vertices
@@ -320,7 +344,7 @@ uint32_t BuildingPictureCount(uint32_t shader);
 //     2  four numbers   the first colour: red, green, blue of the light baked at the vertex, half of what it adds, without
 //                       the ambient colour of the building; alpha the share of the light of outside (BuildingLight). They
 //                       are the colours of the file as they are read, before anything fades them toward the doors: the
-//                       programs add them whatever the alpha
+//                       programs multiply them by 1 - alpha + BuildingPlacement::bakedOutside, held between 0 and 1
 //     3  four numbers   the second colour; only its alpha is read, how much of the first layer shows
 //     4  two numbers    the first set of coordinates
 //     5  two numbers    the second
@@ -404,7 +428,8 @@ bool FillBuildingScreen(const BuildingFrame& frame, std::span<std::byte> to);
 
 /// Pixel stage, a block for the frame: how the view is cut in cells. Read by the batches that find their lights by cells.
 ///
-/// @param lights  false when there is no light: the programs then read neither list
+/// @param lights  false when there is no light: the programs then read neither list. The same without a nearest above 0 and
+///                a farthest above it
 bool FillBuildingCells(const BuildingCells& cells, bool lights, std::span<std::byte> to);
 
 /// A light of the list of lamps, BUILDING_LAMP_BYTES each, one after the other in the buffer the programs bind (Layout.h).
@@ -426,7 +451,8 @@ bool FillBuildingShadows(const BuildingFrame& frame, const BuildingShadows& shad
 bool FillBuildingPlaces(const BuildingFrame& frame, std::span<const BuildingPlacement> placements, const BuildingMaterial& material, std::span<std::byte> to);
 
 /// Pixel stage, a block for each pair of a group and a material: the light and the fogs of the group, how the alpha is
-/// used. Materials that agree on blend, unlit and unfogged share it. Of the frame it holds how many fogs there are, no more.
+/// used, and what the surface gives itself. Materials that agree on blend, unlit, unfogged and glow share it. Of the frame it
+/// holds how many fogs there are, no more.
 bool FillBuildingSurface(const BuildingFrame& frame, const BuildingLight& light, const BuildingMaterial& material, const BuildingQuality& quality, std::span<std::byte> to);
 
 /// Pixel stage, a block for each material: its shader and its tint.
