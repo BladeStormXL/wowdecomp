@@ -79,7 +79,7 @@ static void SetTerrainTextureOffset(CMapRenderChunk::SVertexShaderConstants& con
 
 /**
  * Gives the layer a pass draws the size of its texture, when the program does not hold it already. The program
- * multiplies the place of a vertex by one number for each texture; the pass draws with the second of them.
+ * multiplies the place of a vertex by one number for each texture; the pass draws with the first of them, m_texScale[1].
  */
 static void SetPassTextureScale(CMapRenderChunk::SVertexShaderConstants& consts, float textureScale) {
     const float scale = -CMapChunk::s_geoToTex / textureScale;
