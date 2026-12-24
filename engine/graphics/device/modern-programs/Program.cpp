@@ -24,12 +24,6 @@ constexpr uint32_t CODE_MAGIC_OFFSET = 8;
 /// The first word of LLVM bitcode: "BC", 0xC0, 0xDE.
 constexpr uint32_t BITCODE_MAGIC = 0xDEC04342;
 
-void Refuse(std::string* reason, const char* why) {
-    if (reason) {
-        *reason = why;
-    }
-}
-
 /**
  * The rounds of MD5 (RFC 1321) over blocks of 64 bytes. The digest of a program is these rounds with an ending of its
  * own, in Finish.

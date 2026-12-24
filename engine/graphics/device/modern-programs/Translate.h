@@ -29,7 +29,7 @@ struct TranslateOptions {
 struct Translation {
     std::vector<uint32_t> spirv;
     Stage stage = Stage::Unknown;
-    /// False for a program that reads no record: nothing has to be bound at the records' place for it.
+    /// False for a program that reads no record, in any form: nothing has to be bound at the records' place for it.
     bool readsRecords = false;
 };
 
@@ -42,9 +42,14 @@ struct Translation {
  *
  * May be called from any thread at the same time. Nothing is printed and nothing is kept between calls.
  *
+ * A program whose bytes changed by accident is refused for its digest. One that was altered on purpose, with its
+ * digest made right again, reaches the translator, which was not written for such code: it can end the process.
+ * Bytes that do not come from the player's own files should be translated in a process that may be lost.
+ *
  * @param program  a whole program, as Container::Program gives it
  * @return false with the reason in @p reason: a damaged program, a library, or a program that needs what this
- *         layout does not have; with NumberedByDraw, also a program of another stage than vertex and pixel
+ *         layout does not have (Layout.h) or whose code is for another stage than it says; with NumberedByDraw,
+ *         also a program of another stage than vertex and pixel
  */
 bool Translate(std::span<const std::byte> program, const TranslateOptions& options, Translation& translation, std::string* reason);
 
@@ -65,7 +70,7 @@ struct TranslationKey {
  * The key of a program's translation. It reads the first bytes of the program only: a program that Translate
  * refuses for its digest has a key too.
  *
- * @return false for bytes that are no program
+ * @return false for bytes that are no program, or that give a size no program can have
  */
 bool KeyOf(std::span<const std::byte> program, const TranslateOptions& options, TranslationKey& key);
 

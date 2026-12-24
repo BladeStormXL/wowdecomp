@@ -275,11 +275,36 @@ namespace Ecs {
             }
         }
 
+        // The copies the table found by name, before its systems read them.
+        for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+            if ((table->copies & ~table->copiesCounted) & (1u << copy)) {
+                table->copiesCounted |= 1u << copy;
+                CopyUse(copy);
+            }
+        }
+
+        uint32_t firstRead = 0;
+
         for (System* system : table->systems) {
             if (!system->active) {
                 system->active = true;
                 host->phaseSystems[system->phase].push_back(system);
                 host->transformReaders[system->phase] += system->readsTransform;
+
+                for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+                    if ((system->readsCopies >> copy) & 1) {
+                        firstRead |= host->copyReaders[copy] ? 0 : 1u << copy;
+                        host->copyReaders[copy]++;
+                    }
+                }
+            }
+        }
+
+        // No network poll wrote a copy that had no reader: its rows are empty, or hold what a `get` left. The first
+        // system to read it may run before the next poll, so they are written here.
+        for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+            if ((firstRead & (1u << copy)) && host->worldPresent) {
+                PublishCopy(copy);
             }
         }
 
@@ -315,6 +340,10 @@ namespace Ecs {
                 list.erase(std::find(list.begin(), list.end(), system));
                 host->transformReaders[system->phase] -= system->readsTransform;
 
+                for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+                    host->copyReaders[copy] -= (system->readsCopies >> copy) & 1;
+                }
+
                 // The next system of this phase starts with a delta of 0, as the first one did.
                 if (list.empty()) {
                     host->lastRun[system->phase] = 0;
@@ -330,6 +359,14 @@ namespace Ecs {
             ecs_delete(host->world, component.id);
         }
 
+        for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+            if (table->copiesCounted & (1u << copy)) {
+                CopyDrop(copy);
+            }
+        }
+
+        table->copies = 0;
+        table->copiesCounted = 0;
         table->systems.clear();
         table->components.clear();
         table->lifeWatches.clear();
@@ -519,6 +556,13 @@ namespace Ecs {
             return sizeof(ext_transform);
         }
 
+        // A copy is read by the tables that found its name.
+        for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+            if (component == host->copyIds[copy]) {
+                return (table->copies & (1u << copy)) ? CopySize(copy) : 0;
+            }
+        }
+
         const Component* own = OwnComponent(table, component);
         return own ? own->size : 0;
     }
@@ -622,6 +666,20 @@ namespace Ecs {
                 return s_host->transformId;
             }
 
+            // Only this version of each: another number is another layout, which this client does not have.
+            static const char* const copies[NUM_COPIES] = { "client.Auras.1", "client.Cast.1" };
+
+            for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+                if (!strcmp(name, copies[copy])) {
+                    if (!(table->copies & (1u << copy))) {
+                        table->copies |= 1u << copy;
+                        Registered(table);
+                    }
+
+                    return s_host->copyIds[copy];
+                }
+            }
+
             for (const Component& own : table->components) {
                 if (!strcmp(own.name, name)) {
                     return own.id;
@@ -714,6 +772,12 @@ namespace Ecs {
 
             system->sizes[i] = size;
             system->readsTransform |= terms[i].component == host->transformId && access != EXT_NOT;
+
+            for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+                if (terms[i].component == host->copyIds[copy] && access != EXT_NOT) {
+                    system->readsCopies |= 1u << copy;
+                }
+            }
             plain |= !(access & (EXT_OPTIONAL | EXT_NOT));
         }
 
@@ -853,6 +917,21 @@ namespace Ecs {
             }
 
             return transform;
+        }
+
+        for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+            if (component == host->copyIds[copy]) {
+                // True at the moment of the call, out of range too: the object is whole as long as its entity lives.
+                void* value = ecs_get_mut_id(host->world, entity, component);
+
+                if (value) {
+                    CopyFill(copy, ObjectOf(entity), value);
+                } else if (!(table->copiesCounted & (1u << copy))) {
+                    table->lastError = "this copy was found inside a phase or a callback: it serves from the next frame";
+                }
+
+                return value;
+            }
         }
 
         return ecs_get_id(host->world, entity, component);

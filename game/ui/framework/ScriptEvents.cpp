@@ -3344,14 +3344,14 @@ static int32_t Script_UnitCastingInfo(lua_State* L) {
     uint32_t now = OsGetAsyncTimeMs();
     SpellRec spell;
 
-    if (!g_spellDB.GetRecord(unit->m_castingSpellId, &spell) || static_cast<int32_t>(now - unit->m_castEndTime) >= 0) {
+    if (!g_spellDB.GetRecord(unit->Cast().m_castingSpellId, &spell) || static_cast<int32_t>(now - unit->Cast().m_castEndTime) >= 0) {
         return 0;
     }
 
     const char* name = spell.m_name_lang;
     const char* rank = spell.m_nameSubtext_lang;
     const char* displayName = spell.m_attributesExC & SPELL_ATTR3::SPELL_ATTR3_NO_CASTING_BAR_TEXT ? "" : spell.m_name_lang;
-    CGGameObject_C* gameObject = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(unit->m_castingObject, TYPE_OBJECT, __FILE__, __LINE__));
+    CGGameObject_C* gameObject = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(unit->Cast().m_castingObject, TYPE_OBJECT, __FILE__, __LINE__));
 
     if (gameObject && (gameObject->m_obj->m_type & TYPE_GAMEOBJECT)) {
         const char* text = "";
@@ -3399,8 +3399,8 @@ static int32_t Script_UnitCastingInfo(lua_State* L) {
     lua_pushstring(L, rank);
     lua_pushstring(L, displayName);
     lua_pushstring(L, icon);
-    lua_pushnumber(L, unit->m_castStartTime);
-    lua_pushnumber(L, unit->m_castEndTime);
+    lua_pushnumber(L, unit->Cast().m_castStartTime);
+    lua_pushnumber(L, unit->Cast().m_castEndTime);
     lua_pushboolean(L, isTradeSkill);
     lua_pushnumber(L, unit->m_castCount);
     lua_pushboolean(L, notInterruptible);
@@ -3732,7 +3732,7 @@ static int32_t Script_UnitChannelInfo(lua_State* L) {
     uint32_t now = OsGetAsyncTimeMs();
     SpellRec spell;
 
-    if (!g_spellDB.GetRecord(unit->m_channelSpellId, &spell) || static_cast<int32_t>(now - unit->m_channelEndTime) >= 0) {
+    if (!g_spellDB.GetRecord(unit->Cast().m_channelSpellId, &spell) || static_cast<int32_t>(now - unit->Cast().m_channelEndTime) >= 0) {
         return 0;
     }
 
@@ -3759,8 +3759,8 @@ static int32_t Script_UnitChannelInfo(lua_State* L) {
     lua_pushstring(L, rank);
     lua_pushstring(L, displayName);
     lua_pushstring(L, icon);
-    lua_pushnumber(L, unit->m_channelStartTime);
-    lua_pushnumber(L, unit->m_channelEndTime);
+    lua_pushnumber(L, unit->Cast().m_channelStartTime);
+    lua_pushnumber(L, unit->Cast().m_channelEndTime);
     lua_pushboolean(L, tradeSkill);
     lua_pushboolean(L, notInterruptible);
     return 8;

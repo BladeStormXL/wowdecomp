@@ -183,8 +183,9 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     CMapObj();
     ~CMapObj();
     void Clear();
-    float DistFromClosestExtPortal(CMapObjGroup* group, const C3Vector& pos, int32_t exteriorLit);
-    void DistFromClosestExtPortal(uint32_t depth, uint32_t flags, CMapObjGroup* group, CMapObjGroup* fromGroup, const C3Vector& pos, float* dist);
+    /// How far `pos` is from the nearest way out that is less than `limit` away, all in yards of the building; FLT_MAX for none.
+    float DistFromClosestExtPortal(CMapObjGroup* group, const C3Vector& pos, int32_t exteriorLit, float limit);
+    void DistFromClosestExtPortal(uint32_t depth, uint32_t flags, CMapObjGroup* group, CMapObjGroup* fromGroup, const C3Vector& pos, float limit, float* dist);
     void ExteriorRender(CMapObjGroup* group, uint32_t index);
     void InteriorRender(CMapObjGroup* group, uint32_t index);
     void RenderGroupCollisionFaces(CMapObjGroup* group, uint32_t index);

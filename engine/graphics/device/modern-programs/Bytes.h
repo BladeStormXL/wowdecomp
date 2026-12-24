@@ -21,6 +21,17 @@ inline bool ReadWord(std::span<const std::byte> bytes, uint64_t at, uint32_t& wo
     return true;
 }
 
+/// Gives the reason of a refusal to a caller that asked for it.
+///
+/// @return false, so that a refusal is one line
+inline bool Refuse(std::string* reason, const char* why) {
+    if (reason) {
+        *reason = why;
+    }
+
+    return false;
+}
+
 /// The four letters of a part's name as the number they make in a file.
 constexpr uint32_t FourLetters(char a, char b, char c, char d) {
     return static_cast<uint32_t>(static_cast<unsigned char>(a)) | static_cast<uint32_t>(static_cast<unsigned char>(b)) << 8

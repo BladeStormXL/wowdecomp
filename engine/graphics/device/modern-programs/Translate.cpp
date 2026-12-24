@@ -5,6 +5,7 @@
 #include "engine/graphics/device/modern-programs/Bytes.h"
 #include "engine/graphics/device/modern-programs/Layout.h"
 #include "engine/graphics/device/modern-programs/SpirvBarycentrics.h"
+#include "engine/graphics/device/modern-programs/SpirvModule.h"
 
 namespace ModernPrograms {
 
@@ -18,17 +19,54 @@ bool IsImage(dxil_spv_resource_kind kind) {
     return !IsBuffer(kind) && kind != DXIL_SPV_RESOURCE_KIND_TYPED_BUFFER;
 }
 
+/**
+ * What the translator is given along with each register it asks a place for: the first reason for which one has
+ * none in the layout.
+ */
+struct Places {
+    const char* outside = nullptr;
+};
+
+/**
+ * Whether a register is one of the first @p registers of space 0. If not, the reason is kept and the translation
+ * stops there.
+ */
+bool HasPlace(void* places, const dxil_spv_d3d_binding& from, uint32_t registers, const char* outside) {
+    if (from.register_space == 0 && from.register_index < registers) {
+        return true;
+    }
+
+    Places* kept = static_cast<Places*>(places);
+
+    if (!kept->outside) {
+        // A descriptor taken from the heap by its index has no register at all.
+        const bool fromHeap = from.register_space == UINT32_MAX && from.register_index == UINT32_MAX;
+        kept->outside = fromHeap ? "the program takes a descriptor from the heap by its index" : outside;
+    }
+
+    return false;
+}
+
 /// What a program reads: an image from the shared array, at the slot the record gives; a buffer at its own binding.
-dxil_spv_bool PlaceOfRead(void*, const dxil_spv_d3d_binding* from, dxil_spv_srv_vulkan_binding* to) {
+dxil_spv_bool PlaceOfRead(void* places, const dxil_spv_d3d_binding* from, dxil_spv_srv_vulkan_binding* to) {
     *to = {};
     dxil_spv_vulkan_binding& place = to->buffer_binding;
 
     if (IsImage(from->kind)) {
+        // Only the first register of a range is checked: its other images follow in the shared array, not in the record.
+        if (!HasPlace(places, *from, RECORD_IMAGES, "an image register outside the layout")) {
+            return DXIL_SPV_FALSE;
+        }
+
         place.set = SHARED_SET;
         place.binding = IMAGES_BINDING;
         place.bindless.use_heap = DXIL_SPV_TRUE;
         place.root_constant_index = RECORD_FIRST_IMAGE_WORD + from->register_index;
         return DXIL_SPV_TRUE;
+    }
+
+    if (!HasPlace(places, *from, BUFFER_REGISTERS, "a buffer register outside the layout")) {
+        return DXIL_SPV_FALSE;
     }
 
     place.set = RECORDS_SET;
@@ -41,8 +79,13 @@ dxil_spv_bool PlaceOfRead(void*, const dxil_spv_d3d_binding* from, dxil_spv_srv_
     return DXIL_SPV_TRUE;
 }
 
-dxil_spv_bool PlaceOfSampler(void*, const dxil_spv_d3d_binding* from, dxil_spv_vulkan_binding* to) {
+dxil_spv_bool PlaceOfSampler(void* places, const dxil_spv_d3d_binding* from, dxil_spv_vulkan_binding* to) {
     *to = {};
+
+    if (!HasPlace(places, *from, RECORD_SAMPLERS, "a sampler register outside the layout")) {
+        return DXIL_SPV_FALSE;
+    }
+
     to->set = SHARED_SET;
     to->binding = SAMPLERS_BINDING;
     to->bindless.use_heap = DXIL_SPV_TRUE;
@@ -50,14 +93,17 @@ dxil_spv_bool PlaceOfSampler(void*, const dxil_spv_d3d_binding* from, dxil_spv_v
     return DXIL_SPV_TRUE;
 }
 
-dxil_spv_bool PlaceOfWritten(void*, const dxil_spv_uav_d3d_binding* from, dxil_spv_uav_vulkan_binding* to) {
-    const uint32_t binding = from->d3d_binding.register_index + 1000 * from->d3d_binding.register_space;
-
+dxil_spv_bool PlaceOfWritten(void* places, const dxil_spv_uav_d3d_binding* from, dxil_spv_uav_vulkan_binding* to) {
     *to = {};
+
+    if (!HasPlace(places, from->d3d_binding, WRITTEN_REGISTERS, "a written register outside the layout")) {
+        return DXIL_SPV_FALSE;
+    }
+
     to->buffer_binding.set = WRITTEN_SET;
-    to->buffer_binding.binding = binding;
+    to->buffer_binding.binding = from->d3d_binding.register_index;
     to->counter_binding.set = WRITTEN_SET;
-    to->counter_binding.binding = COUNTERS_FIRST_BINDING + binding;
+    to->counter_binding.binding = COUNTERS_FIRST_BINDING + from->d3d_binding.register_index;
     to->counter_binding.descriptor_type = DXIL_SPV_VULKAN_DESCRIPTOR_TYPE_SSBO;
 
     if (IsBuffer(from->d3d_binding.kind)) {
@@ -68,11 +114,55 @@ dxil_spv_bool PlaceOfWritten(void*, const dxil_spv_uav_d3d_binding* from, dxil_s
 }
 
 /// A constant block is read through its address in the record.
-dxil_spv_bool PlaceOfConstants(void*, const dxil_spv_d3d_binding* from, dxil_spv_cbv_vulkan_binding* to) {
+dxil_spv_bool PlaceOfConstants(void* places, const dxil_spv_d3d_binding* from, dxil_spv_cbv_vulkan_binding* to) {
     *to = {};
+
+    if (!HasPlace(places, *from, RECORD_BLOCK_ADDRESSES, "a constant block register outside the layout")) {
+        return DXIL_SPV_FALSE;
+    }
+
     to->vulkan.uniform_binding.descriptor_type = DXIL_SPV_VULKAN_DESCRIPTOR_TYPE_BUFFER_DEVICE_ADDRESS;
     to->vulkan.uniform_binding.root_constant_index = from->register_index;
     return DXIL_SPV_TRUE;
+}
+
+/// The stage a module is for, as its one entry point says; Unknown without an entry point.
+Stage StageOfModule(std::span<const uint32_t> module) {
+    Stage stage = Stage::Unknown;
+
+    Spirv::ForEachInstruction(module, [&](const Spirv::Instruction& i) {
+        if (i.op != spv::Op::OpEntryPoint) {
+            return i.op != spv::Op::OpFunction;
+        }
+
+        switch (static_cast<spv::ExecutionModel>(i[1])) {
+            case spv::ExecutionModel::Fragment:
+                stage = Stage::Pixel;
+                break;
+            case spv::ExecutionModel::Vertex:
+                stage = Stage::Vertex;
+                break;
+            case spv::ExecutionModel::Geometry:
+                stage = Stage::Geometry;
+                break;
+            case spv::ExecutionModel::TessellationControl:
+                stage = Stage::Hull;
+                break;
+            case spv::ExecutionModel::TessellationEvaluation:
+                stage = Stage::Domain;
+                break;
+            case spv::ExecutionModel::GLCompute:
+                stage = Stage::Compute;
+                break;
+            default:
+                stage = Stage::Other;
+                break;
+        }
+
+        return false;
+    });
+
+    return stage;
 }
 
 /**
@@ -141,7 +231,8 @@ void AddOption(dxil_spv_converter converter, const Option& option) {
     dxil_spv_converter_add_option(converter, &option.base);
 }
 
-bool Refuse(std::string* reason, const TranslatorThread& thread, const char* step) {
+/// A refusal at a step of the translator, with what the translator said of it.
+bool RefuseStep(std::string* reason, const TranslatorThread& thread, const char* step) {
     if (reason) {
         *reason = step;
 
@@ -153,6 +244,9 @@ bool Refuse(std::string* reason, const TranslatorThread& thread, const char* ste
     return false;
 }
 
+/// What a program has before its first part: its name, its digest, a version, its size and the count of its parts.
+constexpr uint32_t PROGRAM_HEADER_BYTES = 32;
+
 uint32_t RecordsBinding(Stage stage) {
     return stage == Stage::Vertex ? VERTEX_RECORDS_BINDING : RECORDS_BINDING;
 }
@@ -163,20 +257,21 @@ uint32_t RecordsBinding(Stage stage) {
 bool TranslateBitcode(const ProgramParts& parts, std::vector<uint32_t>& spirv, std::string* reason) {
     const TranslatorThread thread;
     TranslatorObjects objects;
+    Places places;
 
     if (dxil_spv_parse_dxil(parts.bitcode.data(), parts.bitcode.size(), &objects.blob) != DXIL_SPV_SUCCESS) {
-        return Refuse(reason, thread, "the code of the program cannot be read");
+        return RefuseStep(reason, thread, "the code of the program cannot be read");
     }
 
     if (dxil_spv_create_converter(objects.blob, &objects.converter) != DXIL_SPV_SUCCESS) {
-        return Refuse(reason, thread, "the translator cannot start");
+        return RefuseStep(reason, thread, "the translator cannot start");
     }
 
     const dxil_spv_converter converter = objects.converter;
-    dxil_spv_converter_set_srv_remapper(converter, PlaceOfRead, nullptr);
-    dxil_spv_converter_set_sampler_remapper(converter, PlaceOfSampler, nullptr);
-    dxil_spv_converter_set_uav_remapper(converter, PlaceOfWritten, nullptr);
-    dxil_spv_converter_set_cbv_remapper(converter, PlaceOfConstants, nullptr);
+    dxil_spv_converter_set_srv_remapper(converter, PlaceOfRead, &places);
+    dxil_spv_converter_set_sampler_remapper(converter, PlaceOfSampler, &places);
+    dxil_spv_converter_set_uav_remapper(converter, PlaceOfWritten, &places);
+    dxil_spv_converter_set_cbv_remapper(converter, PlaceOfConstants, &places);
 
     AddOption(converter, dxil_spv_option_shader_demote_to_helper{ { DXIL_SPV_OPTION_SHADER_DEMOTE_TO_HELPER }, DXIL_SPV_TRUE });
     AddOption(converter, dxil_spv_option_physical_storage_buffer{ { DXIL_SPV_OPTION_PHYSICAL_STORAGE_BUFFER }, DXIL_SPV_TRUE });
@@ -191,12 +286,18 @@ bool TranslateBitcode(const ProgramParts& parts, std::vector<uint32_t>& spirv, s
 
     dxil_spv_compiled_spirv compiled = {};
 
-    if (dxil_spv_converter_run(converter) != DXIL_SPV_SUCCESS || dxil_spv_converter_get_compiled_spirv(converter, &compiled) != DXIL_SPV_SUCCESS) {
-        return Refuse(reason, thread, "the program cannot be translated");
+    const bool ran = dxil_spv_converter_run(converter) == DXIL_SPV_SUCCESS;
+
+    if (places.outside) {
+        return Refuse(reason, places.outside);
+    }
+
+    if (!ran || dxil_spv_converter_get_compiled_spirv(converter, &compiled) != DXIL_SPV_SUCCESS) {
+        return RefuseStep(reason, thread, "the program cannot be translated");
     }
 
     if (compiled.size == 0 || compiled.size % sizeof(uint32_t) != 0) {
-        return Refuse(reason, thread, "the translator gave no program");
+        return RefuseStep(reason, thread, "the translator gave no program");
     }
 
     // The words belong to the converter: they are copied before it goes.
@@ -218,12 +319,7 @@ bool Translate(std::span<const std::byte> program, const TranslateOptions& optio
 
     const auto refuse = [&](const char* why) {
         translation = {};
-
-        if (reason && why) {
-            *reason = why;
-        }
-
-        return false;
+        return why ? Refuse(reason, why) : false;
     };
 
     if (parts.stage == Stage::Library) {
@@ -236,7 +332,16 @@ bool Translate(std::span<const std::byte> program, const TranslateOptions& optio
 
     translation.stage = parts.stage;
 
-    if (!TranslateBitcode(parts, translation.spirv, reason) || !RemoveBarycentrics(translation.spirv, reason)) {
+    if (!TranslateBitcode(parts, translation.spirv, reason)) {
+        return refuse(nullptr);
+    }
+
+    // The code says its stage too, and the translator follows the code.
+    if (StageOfModule(translation.spirv) != parts.stage) {
+        return refuse("the code of the program is for another stage than the program says");
+    }
+
+    if (!RemoveBarycentrics(translation.spirv, reason)) {
         return refuse(nullptr);
     }
 
@@ -252,16 +357,11 @@ bool Translate(std::span<const std::byte> program, const TranslateOptions& optio
         return refuse(nullptr);
     }
 
-    if (options.form == RecordForm::Single) {
-        // The record is there when something is bound at its place.
-        translation.readsRecords = true;
-    } else {
-        if (records.recordBytes != 0 && records.recordBytes != RECORD_BYTES) {
-            return refuse("the record of the program has another size than the layout's");
-        }
-
-        translation.readsRecords = records.recordBytes != 0;
+    if (records.recordBytes != 0 && records.recordBytes != RECORD_BYTES) {
+        return refuse("the record of the program has another size than the layout's");
     }
+
+    translation.readsRecords = ReadsRecords(translation.spirv, place);
 
     return true;
 }
@@ -272,7 +372,7 @@ bool KeyOf(std::span<const std::byte> program, const TranslateOptions& options, 
     uint32_t magic = 0;
     uint32_t size = 0;
 
-    if (!ReadWord(program, 0, magic) || magic != FourLetters('D', 'X', 'B', 'C') || !ReadWord(program, 24, size) || size > program.size()) {
+    if (!ReadWord(program, 0, magic) || magic != FourLetters('D', 'X', 'B', 'C') || !ReadWord(program, 24, size) || size < PROGRAM_HEADER_BYTES || size > program.size()) {
         return false;
     }
 

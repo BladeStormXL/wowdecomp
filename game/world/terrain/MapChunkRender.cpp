@@ -344,8 +344,10 @@ void CMapRenderChunk::RenderSetup(BOOL useVertexShader) {
 int32_t CMapChunk::LoadDetailDoodadModels() {
     BOOL loaded = 1;
 
-    for (uint32_t i = 0; i < this->layers.size(); i++) {
-        int32_t effectId = this->layers[i].effect;
+    // All the layers of the chunk, those the drawing leaves out too: a cell takes its grass from the layer that
+    // shows most in it, whichever it is.
+    for (const TerrainLayer& layer : this->tile->Layers(*this->data)) {
+        int32_t effectId = layer.effect;
 
         if (!effectId) {
             continue;
