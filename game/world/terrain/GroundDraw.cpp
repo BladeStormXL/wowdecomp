@@ -55,6 +55,9 @@ class Teller final : public TerrainChunkListener {
 Teller s_teller;
 /// GroundRenderer::Generation when the living chunks were told.
 uint32_t s_generation;
+/// The setting mapShadows when the living chunks were told. A change of it has all of them told again before the next picture, and is
+/// seen at once, where the drawing of one chunk keeps the shadows a chunk has until its weights are made again.
+bool s_bakedShadows;
 
 /// The numbers of the view, in the order of the culling, and the chunk behind each number that is among them: null once it is drawn,
 /// given back or gone.
@@ -75,6 +78,10 @@ uint32_t s_faults;
 
 GroundRenderer* Renderer() {
     return g_theGxDevicePtr ? g_theGxDevicePtr->Ground() : nullptr;
+}
+
+bool ShowsBakedShadows() {
+    return (CWorld::enables & Enables::Enable_Shadow) != 0;
 }
 
 GroundMix MixOf(TerrainLayerMix mix) {
@@ -124,12 +131,13 @@ void Teller::ChunkMade(const TerrainChunkValues& values) {
     chunk.column = values.column;
     chunk.heights = values.heights;
     chunk.normals = values.normals;
-    chunk.colors = values.colors;
+    // A file may have colours on a map that does not ask for them: the drawing of one chunk leaves them out.
+    chunk.colors = CMap::s_map.flags & TerrainMap::F_VERTEX_COLORS ? values.colors : std::span<const CImVector>();
     chunk.holes = values.holes;
     chunk.layers = std::span<const GroundLayer>(layers).first(values.layers.size());
     chunk.mix = MixOf(values.mix);
     chunk.weights = values.weights;
-    chunk.bakedShadow = values.bakedShadow;
+    chunk.bakedShadow = s_bakedShadows ? values.bakedShadow : std::span<const uint8_t>();
     renderer->ChunkMade(chunk);
 }
 
@@ -372,8 +380,9 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
     s_counts.others = s_counts.visible - static_cast<uint32_t>(s_kept.size());
     GroundRenderer* const renderer = Renderer();
 
-    if (renderer && renderer->Generation() != s_generation) {
+    if (renderer && (renderer->Generation() != s_generation || ShowsBakedShadows() != s_bakedShadows)) {
         s_generation = renderer->Generation();
+        s_bakedShadows = ShowsBakedShadows();
         TerrainChunkNotices::TellAll(s_teller);
     }
 
