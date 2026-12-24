@@ -123,7 +123,7 @@ static_assert(offsetof(FogChoiceBlock, othersAndCount) == 3 * ROW_BYTES);
 struct FogRecord {
     /// start, end, density, offset.
     Row range;
-    /// x not 0: an older fog that reads nothing below.
+    /// x not 0: an older fog, clamp((y - distance) * z, 0, 1) ^ w, which reads neither the row before nor the heights.
     Row older;
     /// The plane of the height, in view space: the height of a place over it is its dot with (place, 1).
     Row plane;
@@ -387,6 +387,14 @@ FogRecord MakeFogRecord(const GroundFog& given, float weight, const GroundFrame&
 
     FogRecord record;
     record.range = { given.start, end, given.density, given.offset };
+
+    if (given.older) {
+        // A line without a length would divide by 0, and one that falls backwards is no fog of any map.
+        const float length = given.end - given.start;
+        const bool draws = length > 0.0f && given.olderPower > 0.0f;
+        record.older = draws ? Row{ SWITCH_ON, given.end, 1.0f / length, given.olderPower } : Row{ SWITCH_ON, neutral.end, 1.0f, 1.0f };
+    }
+
     // Both heights are taken over the origin: the eye's by the matrix, the plane's here.
     record.plane = WithW(up, EyeHeight(frame.groundToView) - (given.height - frame.origin.z));
     record.nearColourAndRange = WithW(given.nearColour, given.heightRange);

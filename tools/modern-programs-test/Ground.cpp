@@ -443,6 +443,23 @@ void CheckDefaultsAndTraps() {
     const Bytes halves = Filled(GROUND_SCENE_BYTES, [&](std::span<std::byte> to) { return FillGroundScene(frame, to); }, "scene");
     Expect(FloatAt(halves, 12, 3) == 0.5f && FloatAt(halves, 26, 3) == 0.5f, "weights that are all 0 become equal ones");
 
+    // The fog of older maps: a line from 200 to 1200, then lines that cannot be drawn. Their numbers must not divide by 0.
+    GroundFog line;
+    line.start = 200.0f;
+    line.end = 1200.0f;
+    line.nearColour = { 0.1f, 0.2f, 0.3f };
+    line.farColour = line.nearColour;
+    line.older = true;
+    GroundFog older[4] = { line, line, line, line };
+    older[1].olderPower = 2.5f;
+    older[2].end = older[2].start;
+    older[3].olderPower = 0.0f;
+    frame.fogs = older;
+    const Bytes lines = Filled(GROUND_SCENE_BYTES, [&](std::span<std::byte> to) { return FillGroundScene(frame, to); }, "scene");
+    Expect(RowIs(lines, 1, 1.0f, 1200.0f, 0.001f, 1.0f) && RowIs(lines, 14 + 1, 1.0f, 1200.0f, 0.001f, 2.5f), "an older fog: its switch, its end, 1 / its length, its power");
+    Expect(RowIs(lines, 28 + 1, 1.0f, 1.0e6f, 1.0f, 1.0f) && RowIs(lines, 42 + 1, 1.0f, 1.0e6f, 1.0f, 1.0f), "an older fog without a length or a power draws nothing");
+    Expect(RowIs(lines, 3, 0.1f, 0.2f, 0.3f, 0.0f) && RowIs(lines, 4, 0.0f, 0.1f, 0.2f, 0.3f), "an older fog keeps its colours");
+
     // More fogs than a frame holds: the rest is left out, nothing is written past the block.
     const std::vector<GroundFog> many(GROUND_MAX_FOGS + 5);
     frame.fogs = many;

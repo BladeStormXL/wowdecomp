@@ -93,6 +93,12 @@ struct GroundFog {
     float endNear = 0.0f;
     /// 1 = no end fog, 0 = the end fog alone.
     float endShare = 1.0f;
+    /// The fog of older maps in place of all the above but weight, the colours and the sun: what is seen through it is
+    /// a straight line from 1 at start to 0 at end, raised to olderPower. It is the same at all heights, so only
+    /// nearColour and farColour are taken: give both the same one for a fog of one colour. Without an end past start,
+    /// or without a power above 0, it draws nothing.
+    bool older = false;
+    float olderPower = 1.0f;
 };
 
 /**
@@ -168,8 +174,8 @@ constexpr uint32_t GROUND_WEIGHTS_SLOT = 0;
 /// The colour of layer 0 to 3, then their heights, in alpha (the colour picture again for a layer without heights).
 constexpr uint32_t GROUND_COLOURS_SLOT = 1;
 constexpr uint32_t GROUND_HEIGHTS_SLOT = 5;
-/// Layers 4 to 7 have the same three groups this much further. Their weights are red, green, blue and alpha, and 0 for
-/// a layer the chunk does not have.
+/// Layers 4 to 7 have the same three groups this much further. In their weights, alpha is layer 4, and red, green and
+/// blue are layers 5 to 7; 0 for a layer the chunk does not have.
 constexpr uint32_t GROUND_SECOND_SET_SLOT = 17;
 constexpr uint32_t GROUND_SLOTS_UP_TO_4_LAYERS = 9;
 constexpr uint32_t GROUND_SLOTS_UP_TO_8_LAYERS = 26;
