@@ -284,7 +284,6 @@ void CheckColumnsNotGiven() {
     Expect(Same(fog.farColour, Rgb(2, 2, 2)) && Same(fog.lowFarColour, Rgb(4, 4, 4)), "the fourth byte of a colour is not read");
 
     // Numbers whose sign means nothing, and a plane under 0, which is a place like any other.
-    row.fogDensity = -5.0f;
     row.fogHeightDensity = -5.0f;
     row.fogHeightScaler = -0.01f;
     row.fogHeight = -4000.0f;
@@ -292,7 +291,13 @@ void CheckColumnsNotGiven() {
     state.covers[0].data = row;
     Tell(state.covers[0]);
     fog = MakeGroundFogs(state).fogs[0];
-    Expect(fog.density == 0.0f && fog.heightDensity == 0.0f && fog.heightRange == 0.0f && fog.colourDistance == 1.0f && fog.height == -4000.0f, "signs");
+    Expect(fog.density == 1.0f && fog.heightDensity == 0.0f && fog.heightRange == 0.0f && fog.colourDistance == 1.0f && fog.height == -4000.0f, "signs");
+    row = FullRow();
+    row.fogDensity = -5.0f;
+    state.covers[0].data = row;
+    Tell(state.covers[0]);
+    fog = MakeGroundFogs(state).fogs[0];
+    Expect(!fog.older && fog.density == 0.0f && Near(fog.heightDensity, 0.0015f), "a density under 0 is none");
 
     // The columns whose use is not known change nothing.
     LightDataRow known = FullRow(), more = FullRow();
@@ -399,6 +404,66 @@ void CheckOlderBesideCovers() {
     state.covers[0].share = 0.9999f;
     const GroundFogList none = MakeGroundFogs(state);
     Expect(none.count == 1 && Near(little, none.fogs[0].nearColour, 1.0f / 255.0f), "no step in the colours where the older fog ends");
+}
+
+void CheckNoDensity() {
+    LightDataRow thin = FullRow();
+    thin.fogDensity = 0.0f;
+    thin.fogHeightDensity = 0.0f;
+    const GroundVector3 near = Rgb(0x5F, 0x4C, 0x5A), far = Rgb(0x76, 0x52, 0x43), other = Rgb(200, 30, 60);
+
+    // Alone, with and without an end, and with a share the rounding took something from.
+    for (const float end : { 0.0f, 3000.0f }) {
+        for (const float share : { 1.0f, 0.9999f }) {
+            LightState state = NewerMap();
+            thin.fogEnd = end;
+            AddCover(state, thin, share);
+            const GroundFogList list = MakeGroundFogs(state);
+            const GroundFog& fog = list.fogs[0];
+            Expect(list.count == 1 && fog.older && fog.weight == 1.0f && Near(fog.start, 200.0f, 1.0e-3f) && fog.end == 1000.0f && fog.olderPower == 2.5f, "a cover without a density: the older fog alone");
+            Expect(Same(fog.nearColour, near) && Same(fog.farColour, far), "a cover without a density keeps its colours");
+        }
+    }
+
+    // Beside a cover with a density: the colours are those of the same place when both have one.
+    LightState state = NewerMap();
+    AddCover(state, SunnyRow(), 0.25f);
+    AddCover(state, FullRow(), 0.75f);
+    const GroundFogList both = MakeGroundFogs(state);
+    state.covers[1].data = thin;
+    Tell(state.covers[1]);
+    GroundFogList list = MakeGroundFogs(state);
+    Expect(list.count == 2 && list.fogs[0].older && list.fogs[0].weight == 0.75f && !list.fogs[1].older && list.fogs[1].weight == 0.25f && Near(list.fogs[1].density, 0.006f), "its share goes to the older fog, the other cover keeps its own");
+    Expect(Same(list.fogs[0].nearColour, both.fogs[0].nearColour) && Same(list.fogs[0].farColour, both.fogs[0].farColour) && Same(list.fogs[0].lowNearColour, both.fogs[0].lowNearColour) &&
+            Same(list.fogs[0].lowFarColour, both.fogs[0].lowFarColour) && Same(list.fogs[0].sunColour, both.fogs[0].sunColour),
+        "the colours of the place do not jump when a density goes to 0");
+
+    // Beside a lack: one older fog for both, and the colour of the other lights from the lack alone.
+    state.covers[0].share = 0.3f;
+    state.covers[1].share = 0.5f;
+    const GroundVector3 sunnyNear = Rgb(0x20, 0x40, 0x60), sunnyFar = Rgb(0x60, 0x80, 0xA0);
+    const GroundVector3 blended = Mix(Mix(sunnyNear, 0.3f, near, 0.5f), 1.0f, other, 0.2f);
+    state.fog.color = Vector(blended);
+    list = MakeGroundFogs(state);
+    Expect(list.count == 2 && list.fogs[0].older && Near(list.fogs[0].weight, 0.7f) && Near(list.fogs[1].weight, 0.3f), "one older fog for the cover without a density and for the lack");
+    Expect(Near(list.fogs[0].nearColour, blended) && Near(list.fogs[0].farColour, Mix(Mix(sunnyFar, 0.3f, far, 0.5f), 1.0f, other, 0.2f)), "the lack alone gives the colour of the other lights");
+
+    // Alone beside a lack.
+    state.covers[0].share = 0.0f;
+    state.fog.color = Vector(Mix(near, 0.5f, other, 0.5f));
+    list = MakeGroundFogs(state);
+    Expect(list.count == 1 && list.fogs[0].older && list.fogs[0].weight == 1.0f && Near(list.fogs[0].nearColour, Mix(near, 0.5f, other, 0.5f)), "without any density the older fog is alone beside a lack too");
+
+    // A density of the high places alone is a fog over a band, and none without one.
+    state = NewerMap();
+    LightDataRow high = FullRow();
+    high.fogDensity = 0.0f;
+    AddCover(state, high, 1.0f);
+    list = MakeGroundFogs(state);
+    Expect(list.count == 1 && !list.fogs[0].older && list.fogs[0].density == 0.0f && Near(list.fogs[0].heightDensity, 0.0015f), "a density of the high places alone is a fog of its own");
+    state.covers[0].data.fogHeightScaler = 0.0f;
+    Tell(state.covers[0]);
+    Expect(MakeGroundFogs(state).fogs[0].older, "a density of the high places without a band draws nothing");
 }
 
 void CheckMoreThanFour() {
@@ -542,6 +607,7 @@ int main() {
     CheckSun();
     CheckTwoCovers();
     CheckOlderBesideCovers();
+    CheckNoDensity();
     CheckMoreThanFour();
     CheckOlderAlone();
     CheckAnyState();

@@ -55,6 +55,21 @@ float Number(const DayNight::LightCover& cover, uint64_t column, float value, fl
     return Gives(cover, column) && std::isfinite(value) ? value : neutral;
 }
 
+/// A density for one yard, 0 where the rows leave it out.
+float Density(const DayNight::LightCover& cover, uint64_t column, float value) {
+    return std::max(Number(cover, column, value, 0.0f), 0.0f) / YARDS_OF_A_DENSITY;
+}
+
+/**
+ * Whether the columns of a cover draw a fog. Without a density they draw none, even where the rows give an end: the
+ * state has a line for such rows. A density of the high places alone is a fog when there is a band to be over.
+ */
+bool HasFog(const DayNight::LightCover& cover) {
+    const LightDataRow& row = cover.data;
+    return Density(cover, Column::FOG_DENSITY, row.fogDensity) > 0.0f ||
+        (Density(cover, Column::FOG_HEIGHT_DENSITY, row.fogHeightDensity) > 0.0f && Number(cover, Column::FOG_HEIGHT_SCALER, row.fogHeightScaler, 0.0f) > 0.0f);
+}
+
 /// The colour of a column, 0x00RRGGBB, or the one that stands for it where the rows leave it out.
 GroundVector3 Colour(const DayNight::LightCover& cover, uint64_t column, uint32_t value, const GroundVector3& other) {
     if (!Gives(cover, column)) {
@@ -108,10 +123,10 @@ GroundFog FogOf(const DayNight::LightCover& cover, float share, const FogColours
     const LightDataRow& row = cover.data;
     GroundFog fog;
     fog.weight = share;
-    fog.density = std::max(Number(cover, Column::FOG_DENSITY, row.fogDensity, 0.0f), 0.0f) / YARDS_OF_A_DENSITY;
+    fog.density = Density(cover, Column::FOG_DENSITY, row.fogDensity);
     fog.height = Number(cover, Column::FOG_HEIGHT, row.fogHeight, neutral.height);
     fog.heightRange = std::max(Number(cover, Column::FOG_HEIGHT_SCALER, row.fogHeightScaler, neutral.heightRange), 0.0f);
-    fog.heightDensity = std::max(Number(cover, Column::FOG_HEIGHT_DENSITY, row.fogHeightDensity, 0.0f), 0.0f) / YARDS_OF_A_DENSITY;
+    fog.heightDensity = Density(cover, Column::FOG_HEIGHT_DENSITY, row.fogHeightDensity);
 
     const float colourDistance = Number(cover, Column::END_FOG_DISTANCE, row.endFogDistance, 0.0f);
     fog.colourDistance = colourDistance > 0.0f ? colourDistance : neutral.colourDistance;
@@ -179,7 +194,10 @@ GroundFogList MakeGroundFogs(const DayNight::LightState& state) {
     const uint32_t covers = state.newerMap && !state.liquidLight && !state.overrideLight ? std::min(state.coverCount, COVERS) : 0;
     std::array<FogPart, COVERS + 1> parts;
     uint32_t count = 0;
+    // The shares of all covers, for the colours.
     float sum = 0.0f;
+    // What the older fog weighs: the shares of the covers without a density, then what the shares lack.
+    float olderShare = 0.0f;
     // The colours of the place. Each cover goes over those before it by its part of the sum so far, so that one alone
     // is taken as it is.
     FogColours place;
@@ -192,8 +210,13 @@ GroundFogList MakeGroundFogs(const DayNight::LightState& state) {
         }
 
         const FogColours colours = ColoursOf(state.covers[i]);
-        parts[count++] = { share, i };
         sum += share;
+
+        if (HasFog(state.covers[i])) {
+            parts[count++] = { share, i };
+        } else {
+            olderShare += share;
+        }
 
         const float part = share / sum;
         Blend(place.near, colours.near, part);
@@ -212,7 +235,7 @@ GroundFogList MakeGroundFogs(const DayNight::LightState& state) {
 
     GroundFogList list;
 
-    if (count == 0) {
+    if (sum <= 0.0f) {
         list.fogs[0] = OlderFog(state.fog, 1.0f);
         SetColours(list.fogs[0], stateColours);
         list.count = 1;
@@ -230,7 +253,13 @@ GroundFogList MakeGroundFogs(const DayNight::LightState& state) {
         Blend(place.far, rest, lack);
         Blend(place.lowNear, rest, lack);
         Blend(place.lowFar, rest, lack);
-        parts[count++] = { lack, covers };
+        olderShare += lack;
+    }
+
+    if (olderShare > 0.0f) {
+        // Alone it has the whole place, whatever the rounding of the shares.
+        parts[count] = { count == 0 ? 1.0f : std::min(olderShare, 1.0f), covers };
+        count++;
     }
 
     std::sort(parts.begin(), parts.begin() + count, [](const FogPart& a, const FogPart& b) { return a.share != b.share ? a.share > b.share : a.cover < b.cover; });
