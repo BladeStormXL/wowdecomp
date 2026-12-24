@@ -145,7 +145,8 @@ float4 GroundPs(GroundVaryings input) : SV_Target {
 
     if (kMix == GXVK_GROUND_MIX_OVER) {
         MixOver(weights, layers);
-    } else if (kMix == GXVK_GROUND_MIX_HEIGHTS) {
+    } else {
+        // By the weights alone all heights are the same: the layer with the most weight still hides more than its share.
         MixHeights(weights, heights, layers);
     }
 
