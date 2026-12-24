@@ -1,5 +1,9 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+
 namespace GxVk {
 
 /**
@@ -13,8 +17,69 @@ namespace GxVk {
 void PrepareShaders(const char* locale);
 
 /**
- * Writes the pack again with the programs translated during the session. To be called once the device is gone.
+ * Writes the pack again with the programs translated since it was written.
  */
 void SaveShaders();
+
+/**
+ * SaveShaders, for the end of the client: once the device is gone and no extension asks for anything. PrepareShaders may be
+ * called again after it.
+ */
+void CloseShaders();
+
+// For the extensions: from any thread, before PrepareShaders too.
+
+enum class ShadersAgain {
+    /// The demand cannot be kept until the next start.
+    No,
+    ThisStart,
+    NextStart,
+};
+
+/**
+ * Asks for the pack to be made again from the archives: by PrepareShaders when it has not begun, else by the next start. The
+ * pack in use does not change.
+ */
+ShadersAgain MakeShadersAgain();
+
+struct ShadersHeld {
+    /// The pack was found or made; else PrepareShaders is still to make it.
+    bool ready = false;
+    /// PrepareShaders made it.
+    bool made = false;
+    /// It is to be made again.
+    bool again = false;
+    /// The distinct programs, then their modules, those of refused programs included.
+    uint32_t programs = 0;
+    uint32_t modules = 0;
+    uint32_t refused = 0;
+    /// The modules the file does not hold yet.
+    uint32_t added = 0;
+    /// The size of the file.
+    size_t bytes = 0;
+};
+
+ShadersHeld DescribeShaders();
+
+/// The most bytes of code AddShaders takes for a program. The game's largest has a twentieth of it.
+constexpr size_t SHADER_CODE_LIMIT = 0x10000;
+
+enum class ShadersAdded {
+    /// The pack holds them all.
+    All,
+    /// All but those that were refused.
+    Some,
+    /// Neither a program nor a whole .bls file; nothing was added.
+    NotShaders,
+    Stopped,
+};
+
+/**
+ * Has the pack hold a program, or all those of a .bls file, translated now when it does not. On the calling thread.
+ *
+ * @param refused  called for each program that cannot be translated, with its permutation in the file; no lock is held
+ * @param stop  asked before each program: true to leave the rest
+ */
+ShadersAdded AddShaders(const uint8_t* bytes, size_t size, const std::function<void(uint32_t permutation, const char* why)>& refused, const std::function<bool()>& stop);
 
 } // namespace GxVk

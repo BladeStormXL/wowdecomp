@@ -132,7 +132,7 @@ void ConsoleDeviceDestroy() {
     s_cvVideoOptionsVersion->Update();
     GxDevDestroy(s_device);
     s_device = nullptr;
-    GxVk::SaveShaders();
+    GxVk::CloseShaders();
     GxLogClose();
 }
 

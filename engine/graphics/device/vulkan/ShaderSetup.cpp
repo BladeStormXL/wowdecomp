@@ -1,8 +1,3 @@
-// The functions of windows for each monitor's DPI, for which Windows.h asks for Windows 10. Vulkan 1.3 does too.
-#ifndef _WIN32_WINNT
-#define _WIN32_WINNT 0x0A00
-#endif
-
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -26,7 +21,9 @@
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/vulkan/ShaderPack.h"
 #include "engine/graphics/device/vulkan/ShaderSetup.h"
+#include "engine/graphics/device/vulkan/WholeFile.h"
 #include "engine/platform/OsFile.h"
+#include "engine/platform/ProgressWindow.h"
 
 namespace GxVk {
 
@@ -34,9 +31,11 @@ using Clock = std::chrono::steady_clock;
 
 static const char* const s_packFolder = "Cache\\Vulkan";
 static const char* const s_packFile = "Cache\\Vulkan\\Shaders.pack";
+/// There when the next start is to make the pack again.
+static const char* const s_againFile = "Cache\\Vulkan\\Shaders.again";
 
 /// No window before this many milliseconds, nor when the rest should take less.
-static constexpr double WINDOW_DELAY_MS = 300.0;
+static constexpr uint32_t WINDOW_DELAY_MS = 300;
 
 static double MsSince(Clock::time_point start) {
     return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
@@ -71,6 +70,7 @@ struct ShaderFile {
 };
 
 struct ShaderProgram {
+    /// Null for a program an extension gives.
     const ShaderFile* file;
     uint32_t permutation;
     const uint8_t* code;
@@ -134,55 +134,71 @@ static void ListShaders(ShaderNames& names) {
     }
 }
 
+/// The start of a .bls file.
+struct ShaderFileHeader {
+    static constexpr uint32_t MAGIC = 0x47585348;
+    static constexpr uint32_t VERSION = 0x10003;
+
+    uint32_t magic;
+    uint32_t version;
+    uint32_t count;
+};
+
 /**
- * Cuts a .bls file into its programs: the magic, the version and a count, then for each permutation 12 bytes, the size of
- * its code and the code, padded to 4 bytes (CGxShader::Load).
+ * Cuts a .bls file into its programs: its header, then for each permutation 12 bytes, the size of its code and the code,
+ * padded to 4 bytes (CGxShader::Load).
  *
+ * @param whole  told whether the file holds what its header says and nothing else; may be null
  * @return false when IShaderLoad refuses the file and tries the next profile
  */
-static bool ReadPrograms(const ShaderFile& file, bool pixel, std::vector<ShaderProgram>& programs) {
-    const std::vector<uint8_t>& bytes = file.bytes;
-    uint32_t header[3];
+static bool ReadPrograms(const ShaderFile* file, const uint8_t* bytes, size_t size, bool pixel, std::vector<ShaderProgram>& programs, bool* whole) {
+    ShaderFileHeader header;
 
-    if (bytes.size() < sizeof(header)) {
+    if (size < sizeof(header)) {
         return false;
     }
 
-    memcpy(header, bytes.data(), sizeof(header));
+    memcpy(&header, bytes, sizeof(header));
 
-    if (header[0] != 0x47585348 || header[1] != 0x10003) {
+    if (header.magic != ShaderFileHeader::MAGIC || header.version != ShaderFileHeader::VERSION) {
         return false;
     }
 
     size_t at = sizeof(header);
+    uint32_t count = 0;
 
-    for (uint32_t i = 0; at + 16 <= bytes.size(); i++) {
-        uint32_t size;
-        memcpy(&size, bytes.data() + at + 12, sizeof(size));
-        at += 16;
+    for (; at + 16 <= size; count++) {
+        uint32_t codeSize;
+        memcpy(&codeSize, bytes + at + 12, sizeof(codeSize));
 
-        if (size > bytes.size() - at) {
+        if (codeSize > size - at - 16) {
             break;
         }
 
-        if (size) {
-            programs.push_back({ &file, i, bytes.data() + at, size, pixel });
+        at += 16;
+
+        if (codeSize) {
+            programs.push_back({ file, count, bytes + at, codeSize, pixel });
         }
 
-        at += (static_cast<size_t>(size) + 3) & ~static_cast<size_t>(3);
+        at += (static_cast<size_t>(codeSize) + 3) & ~static_cast<size_t>(3);
+    }
+
+    if (whole) {
+        *whole = count == header.count && at >= size;
     }
 
     return true;
 }
 
-static void ReadShaders(const ShaderNames& names, const std::atomic<bool>& stop, GameShaders& shaders) {
+static void ReadShaders(const ShaderNames& names, const ProgressWindow& window, GameShaders& shaders) {
     std::vector<ShaderProgram> programs;
 
     for (uint32_t folder = 0; folder < 2; folder++) {
         const bool pixel = s_folders[folder].target == GxSh_Pixel;
 
         for (const std::string& name : names.names[folder]) {
-            if (stop) {
+            if (window.ClosedByPlayer()) {
                 return;
             }
 
@@ -204,7 +220,7 @@ static void ReadShaders(const ShaderNames& names, const std::atomic<bool>& stop,
                 file->bytes.assign(static_cast<const uint8_t*>(data), static_cast<const uint8_t*>(data) + bytes);
                 SFile::Unload(data);
 
-                if (ReadPrograms(*file, pixel, programs)) {
+                if (ReadPrograms(file.get(), file->bytes.data(), file->bytes.size(), pixel, programs, nullptr)) {
                     shaders.files.push_back(std::move(file));
                     break;
                 }
@@ -226,291 +242,66 @@ static void ReadShaders(const ShaderNames& names, const std::atomic<bool>& stop,
 // The window.
 
 struct SetupTexts {
-    const wchar_t* heading;
-    const wchar_t* explanation;
-    const wchar_t* reading;
+    const char* heading;
+    const char* explanation;
+    const char* reading;
     /// The programs done, then all of them.
-    const wchar_t* count;
+    const char* count;
 };
 
 static const SetupTexts s_english = {
-    L"Preparing the shaders for Vulkan",
-    L"This is only done once. The game starts right after.",
-    L"Reading the game\u2019s files\u2026",
-    L"%u of %u shaders",
+    "Preparing the shaders for Vulkan",
+    "This is only done once. The game starts right after.",
+    "Reading the game\xE2\x80\x99s files\xE2\x80\xA6",
+    "%u of %u shaders",
 };
 
 static const SetupTexts s_french = {
-    L"Pr\u00E9paration des shaders pour Vulkan",
-    L"Cette op\u00E9ration n\u2019a lieu qu\u2019une seule fois. Le jeu d\u00E9marre juste apr\u00E8s.",
-    L"Lecture des fichiers du jeu\u2026",
-    L"%u shaders sur %u",
+    "Pr\xC3\xA9paration des shaders pour Vulkan",
+    "Cette op\xC3\xA9ration n\xE2\x80\x99" "a lieu qu\xE2\x80\x99une seule fois. Le jeu d\xC3\xA9marre juste apr\xC3\xA8s.",
+    "Lecture des fichiers du jeu\xE2\x80\xA6",
+    "%u shaders sur %u",
 };
 
 /**
- * What the job says and the window reads, at its own pace.
+ * What is done of the programs, and what the window shows of it.
  */
-struct SetupProgress {
-    std::atomic<uint32_t> done = 0;
-    /// 0 while the files are read.
-    std::atomic<uint32_t> total = 0;
-    /// The player closed the window: the job stops where it is.
-    std::atomic<bool> closed = false;
-};
-
-/**
- * The window of the setup, on a thread of its own: it opens when the job lasts, and answers whatever the job does. It draws
- * itself, in the system's colours and font.
- */
-class SetupWindow {
+class SetupProgress {
     public:
-    SetupWindow(const SetupTexts& texts, SetupProgress& progress);
-    /// Closes the window.
-    ~SetupWindow();
+    explicit SetupProgress(const SetupTexts& texts) :
+        m_texts(texts), m_window({ .heading = texts.heading, .message = texts.explanation, .line = texts.reading, .still = true, .delay = WINDOW_DELAY_MS }) {
+    }
 
-    bool Shown() const { return this->m_shown; }
+    /// The programs are read, all are still to do.
+    void Start(uint32_t total) {
+        std::lock_guard<std::mutex> lock(this->m_lock);
+        this->m_total = total;
+        this->Show();
+    }
+
+    void Step() {
+        std::lock_guard<std::mutex> lock(this->m_lock);
+        this->m_done++;
+        this->Show();
+    }
+
+    /// Once no thread is left that calls Step.
+    uint32_t Done() const { return this->m_done; }
+    const ProgressWindow& Window() const { return this->m_window; }
 
     private:
-    static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
-
-    void Run();
-    bool WaitUntilWorthShowing() const;
-    void Open();
-    void SetDpi(uint32_t dpi);
-    void Paint(HDC dc, const RECT& client) const;
-    int32_t Scale(int32_t pixels) const { return MulDiv(pixels, this->m_dpi, 96); }
-
-    /// Pixels at 96 dots per inch, as all sizes given to Scale.
-    static constexpr int32_t WIDTH = 460;
-    static constexpr int32_t HEIGHT = 140;
-    static constexpr DWORD STYLE = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    void Show() {
+        char line[128];
+        snprintf(line, sizeof(line), this->m_texts.count, this->m_done, this->m_total);
+        this->m_window.Update(this->m_done, this->m_total, nullptr, this->m_total ? line : nullptr);
+    }
 
     const SetupTexts& m_texts;
-    SetupProgress& m_progress;
-    const Clock::time_point m_start = Clock::now();
-    HANDLE m_finished = nullptr;
-    HWND m_window = nullptr;
-    HFONT m_font = nullptr;
-    HFONT m_headingFont = nullptr;
-    uint32_t m_dpi = 96;
-    uint32_t m_painted = 0;
-    std::atomic<bool> m_shown = false;
-    std::thread m_thread;
+    std::mutex m_lock;
+    uint32_t m_done = 0;
+    uint32_t m_total = 0;
+    ProgressWindow m_window;
 };
-
-SetupWindow::SetupWindow(const SetupTexts& texts, SetupProgress& progress) : m_texts(texts), m_progress(progress) {
-    this->m_finished = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-
-    if (this->m_finished) {
-        this->m_thread = std::thread(&SetupWindow::Run, this);
-    }
-}
-
-SetupWindow::~SetupWindow() {
-    if (this->m_finished) {
-        SetEvent(this->m_finished);
-        this->m_thread.join();
-        CloseHandle(this->m_finished);
-    }
-}
-
-bool SetupWindow::WaitUntilWorthShowing() const {
-    for (DWORD wait = static_cast<DWORD>(WINDOW_DELAY_MS); WaitForSingleObject(this->m_finished, wait) == WAIT_TIMEOUT; wait = 50) {
-        const uint32_t total = this->m_progress.total;
-        const uint32_t done = this->m_progress.done;
-
-        // Still reading: the archives are slow, and all is still to do.
-        if (!total) {
-            return true;
-        }
-
-        if (MsSince(this->m_start) * (total - done) > WINDOW_DELAY_MS * std::max(done, 1u)) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-void SetupWindow::Run() {
-    if (!this->WaitUntilWorthShowing()) {
-        return;
-    }
-
-    // Of this thread only: the game's own windows keep the mode of the process.
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    this->Open();
-
-    while (this->m_window) {
-        const DWORD woken = MsgWaitForMultipleObjects(1, &this->m_finished, FALSE, INFINITE, QS_ALLINPUT);
-
-        if (woken == WAIT_OBJECT_0 || woken == WAIT_FAILED) {
-            DestroyWindow(this->m_window);
-        }
-
-        MSG message;
-
-        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
-            TranslateMessage(&message);
-            DispatchMessageW(&message);
-        }
-    }
-
-    DeleteObject(this->m_font);
-    DeleteObject(this->m_headingFont);
-}
-
-void SetupWindow::Open() {
-    const HINSTANCE instance = GetModuleHandleW(nullptr);
-
-    WNDCLASSEXW windowClass = {};
-    windowClass.cbSize = sizeof(windowClass);
-    windowClass.lpfnWndProc = &SetupWindow::WindowProc;
-    windowClass.hInstance = instance;
-    windowClass.hIcon = static_cast<HICON>(LoadImageA(instance, "BlizzardIcon.ico", IMAGE_ICON, 0, 0, LR_DEFAULTSIZE));
-    windowClass.hCursor = LoadCursorA(nullptr, IDC_ARROW);
-    windowClass.lpszClassName = L"GxVkShaderSetup";
-    RegisterClassExW(&windowClass);
-
-    if (!CreateWindowExW(0, windowClass.lpszClassName, L"World of Warcraft", STYLE, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, nullptr, nullptr, instance, this)) {
-        return;
-    }
-
-    this->SetDpi(GetDpiForWindow(this->m_window));
-
-    RECT frame = { 0, 0, this->Scale(WIDTH), this->Scale(HEIGHT) };
-    AdjustWindowRectExForDpi(&frame, STYLE, FALSE, 0, this->m_dpi);
-    const int32_t width = frame.right - frame.left;
-    const int32_t height = frame.bottom - frame.top;
-
-    MONITORINFO monitor = {};
-    monitor.cbSize = sizeof(monitor);
-    GetMonitorInfoW(MonitorFromWindow(this->m_window, MONITOR_DEFAULTTOPRIMARY), &monitor);
-    const RECT& work = monitor.rcWork;
-
-    SetWindowPos(this->m_window, nullptr, (work.left + work.right - width) / 2, (work.top + work.bottom - height) / 2, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
-    SetTimer(this->m_window, 1, 33, nullptr);
-    ShowWindow(this->m_window, SW_SHOWNORMAL);
-    this->m_shown = true;
-}
-
-void SetupWindow::SetDpi(uint32_t dpi) {
-    this->m_dpi = dpi;
-    DeleteObject(this->m_font);
-    DeleteObject(this->m_headingFont);
-
-    NONCLIENTMETRICSW metrics = {};
-    metrics.cbSize = sizeof(metrics);
-    SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0, dpi);
-    this->m_font = CreateFontIndirectW(&metrics.lfMessageFont);
-    metrics.lfMessageFont.lfHeight = MulDiv(metrics.lfMessageFont.lfHeight, 4, 3);
-    metrics.lfMessageFont.lfWeight = FW_SEMIBOLD;
-    this->m_headingFont = CreateFontIndirectW(&metrics.lfMessageFont);
-}
-
-void SetupWindow::Paint(HDC dc, const RECT& client) const {
-    const uint32_t total = this->m_progress.total;
-    const uint32_t done = this->m_progress.done;
-    const int32_t margin = this->Scale(24);
-
-    FillRect(dc, &client, GetSysColorBrush(COLOR_WINDOW));
-    SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
-
-    const HGDIOBJ previous = SelectObject(dc, this->m_headingFont);
-    RECT text = { margin, this->Scale(18), client.right - margin, client.bottom };
-    text.top += DrawTextW(dc, this->m_texts.heading, -1, &text, DT_SINGLELINE | DT_NOPREFIX) + this->Scale(6);
-
-    SelectObject(dc, this->m_font);
-    DrawTextW(dc, this->m_texts.explanation, -1, &text, DT_WORDBREAK | DT_NOPREFIX);
-
-    RECT bar = { margin, this->Scale(84), client.right - margin, this->Scale(92) };
-    FillRect(dc, &bar, GetSysColorBrush(COLOR_BTNFACE));
-    text.top = bar.bottom + this->Scale(8);
-    bar.right = bar.left + (total ? MulDiv(bar.right - bar.left, done, total) : 0);
-    FillRect(dc, &bar, GetSysColorBrush(COLOR_HIGHLIGHT));
-
-    wchar_t count[128];
-    _snwprintf(count, 128, total ? this->m_texts.count : this->m_texts.reading, done, total);
-    DrawTextW(dc, count, -1, &text, DT_SINGLELINE | DT_NOPREFIX);
-    SelectObject(dc, previous);
-}
-
-LRESULT CALLBACK SetupWindow::WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
-    if (message == WM_NCCREATE) {
-        SetupWindow* created = static_cast<SetupWindow*>(reinterpret_cast<const CREATESTRUCTW*>(lParam)->lpCreateParams);
-        created->m_window = window;
-        SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(created));
-    }
-
-    SetupWindow* self = reinterpret_cast<SetupWindow*>(GetWindowLongPtrW(window, GWLP_USERDATA));
-
-    if (!self) {
-        return DefWindowProcW(window, message, wParam, lParam);
-    }
-
-    switch (message) {
-        case WM_TIMER: {
-            // One more than what is done, so that the total appears with nothing done yet.
-            const uint32_t step = self->m_progress.total ? self->m_progress.done + 1 : 0;
-
-            if (step != self->m_painted) {
-                self->m_painted = step;
-                InvalidateRect(window, nullptr, FALSE);
-            }
-
-            return 0;
-        }
-
-        case WM_ERASEBKGND: {
-            return 1;
-        }
-
-        case WM_PAINT: {
-            // Through a bitmap: text erased and drawn again at each step would flicker.
-            PAINTSTRUCT paint;
-            const HDC dc = BeginPaint(window, &paint);
-            RECT client;
-            GetClientRect(window, &client);
-            const HDC memory = CreateCompatibleDC(dc);
-            const HBITMAP bitmap = CreateCompatibleBitmap(dc, client.right, client.bottom);
-            const HGDIOBJ previous = SelectObject(memory, bitmap);
-            self->Paint(memory, client);
-            BitBlt(dc, 0, 0, client.right, client.bottom, memory, 0, 0, SRCCOPY);
-            SelectObject(memory, previous);
-            DeleteObject(bitmap);
-            DeleteDC(memory);
-            EndPaint(window, &paint);
-            return 0;
-        }
-
-        case WM_DPICHANGED: {
-            const RECT* place = reinterpret_cast<const RECT*>(lParam);
-            self->SetDpi(LOWORD(wParam));
-            SetWindowPos(window, nullptr, place->left, place->top, place->right - place->left, place->bottom - place->top, SWP_NOZORDER | SWP_NOACTIVATE);
-            InvalidateRect(window, nullptr, FALSE);
-            return 0;
-        }
-
-        case WM_CLOSE: {
-            self->m_progress.closed = true;
-            DestroyWindow(window);
-            return 0;
-        }
-
-        case WM_NCDESTROY: {
-            SetWindowLongPtrW(window, GWLP_USERDATA, 0);
-            self->m_window = nullptr;
-            break;
-        }
-
-        default: {
-            break;
-        }
-    }
-
-    return DefWindowProcW(window, message, wParam, lParam);
-}
 
 // The job.
 
@@ -533,9 +324,30 @@ static bool ReadsBones(const Translation& translation) {
 }
 
 /**
- * Translates all programs, a pixel program with and without the alpha test, a vertex program that can draw a model with its
- * bones in the registers and in the bone buffer, on every processor the client may use but one. The few vertex programs drawn
- * with a clip plane are translated at their first draw.
+ * Translates a program with each of the options its draws ask for: a pixel program with and without the alpha test, a vertex
+ * program that can draw a model with its bones in the registers and in the bone buffer. The few vertex programs drawn with a
+ * clip plane are translated at their first draw.
+ *
+ * @param translate  gives the translation for some options, or null when the program is refused
+ * @return false when it is refused
+ */
+template <typename T>
+static bool TranslateVariants(bool pixel, T&& translate) {
+    const Translation* first = translate(TranslateOptions{ .alphaTest = pixel });
+
+    if (!first) {
+        return false;
+    }
+
+    if (pixel) {
+        return translate(TranslateOptions{}) != nullptr;
+    }
+
+    return !ReadsBones(*first) || translate(TranslateOptions{ .bones = true }) != nullptr;
+}
+
+/**
+ * Translates all programs, on every processor the client may use but one.
  *
  * @return the number of threads
  */
@@ -546,25 +358,20 @@ static uint32_t TranslateShaders(const std::vector<ShaderProgram>& programs, Sha
     auto work = [&]() {
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
 
-        for (size_t i = next++; i < programs.size() && !progress.closed; i = next++) {
+        for (size_t i = next++; i < programs.size() && !progress.Window().ClosedByPlayer(); i = next++) {
             const ShaderProgram& program = programs[i];
             std::string error;
 
-            const Translation* first = pack.Add(program.code, program.size, { .alphaTest = program.pixel }, &error);
-            bool done = first != nullptr;
-
-            if (done && program.pixel) {
-                done = pack.Add(program.code, program.size, {}, &error);
-            } else if (done && ReadsBones(*first)) {
-                done = pack.Add(program.code, program.size, { .bones = true }, &error);
-            }
+            const bool done = TranslateVariants(program.pixel, [&](const TranslateOptions& options) {
+                return pack.Add(program.code, program.size, options, &error);
+            });
 
             if (!done) {
                 std::lock_guard<std::mutex> lock(refusalLock);
                 refusals.push_back({ &program, error });
             }
 
-            progress.done++;
+            progress.Step();
         }
     };
 
@@ -581,29 +388,85 @@ static uint32_t TranslateShaders(const std::vector<ShaderProgram>& programs, Sha
     return static_cast<uint32_t>(threads.size());
 }
 
+/**
+ * Where the pack is in the life of the client. An extension may ask for it before PrepareShaders and from any thread.
+ */
+struct Setup {
+    std::mutex lock;
+    bool opened = false;
+    ShaderPack::State state = ShaderPack::State::Missing;
+    /// PrepareShaders has begun: what is asked from now on is for the next start.
+    bool prepared = false;
+    /// The pack is to be made again: by PrepareShaders, and once it has begun, by the next start.
+    bool again = false;
+    bool made = false;
+};
+
+static Setup s_setup;
+
+/// Opens the pack, the first time.
+static ShaderPack::State OpenPack() {
+    std::lock_guard<std::mutex> lock(s_setup.lock);
+
+    if (!s_setup.opened) {
+        s_setup.opened = true;
+        s_setup.state = GetShaderPack().Open(s_packFile);
+        s_setup.again |= OsFileExists(s_againFile) != 0;
+    }
+
+    return s_setup.state;
+}
+
+/// @return whether the pack is to be made again, asked during this start or the one before
+static bool BeginSetup() {
+    std::lock_guard<std::mutex> lock(s_setup.lock);
+    s_setup.prepared = true;
+    const bool again = s_setup.again;
+    s_setup.again = false;
+    return again;
+}
+
+/// The pack was made: the demand of an earlier start is met once it is written, one that came meanwhile stays.
+static void EndSetup(bool written) {
+    std::lock_guard<std::mutex> lock(s_setup.lock);
+    s_setup.made = true;
+
+    if (written && !s_setup.again) {
+        OsDeleteFile(s_againFile);
+    }
+}
+
 void PrepareShaders(const char* locale) {
     ShaderPack& pack = GetShaderPack();
     const Clock::time_point start = Clock::now();
-    const ShaderPack::State state = pack.Open(s_packFile);
+    const ShaderPack::State state = OpenPack();
+    const bool again = BeginSetup();
 
-    if (state == ShaderPack::State::Ready) {
+    if (state == ShaderPack::State::Ready && !again) {
         CGxDevice::Log("Shader pack: %u modules, %.1f MB, opened in %.2f ms", pack.Count(), pack.Bytes() / 1048576.0, MsSince(start));
+
+        // What an extension added before this.
+        SaveShaders();
         return;
     }
 
-    CGxDevice::Log("Shader pack: %s, it is made from the game's archives", state == ShaderPack::State::Missing ? "none yet" : state == ShaderPack::State::Damaged ? "damaged" : "made by another version");
+    if (again) {
+        pack.StartAgain();
+    }
 
-    SetupProgress progress;
-    SetupWindow window(locale && !_stricmp(locale, "frFR") ? s_french : s_english, progress);
+    CGxDevice::Log("Shader pack: %s, it is made from the game's archives", state == ShaderPack::State::Missing ? "none yet" : state == ShaderPack::State::Damaged ? "damaged" : state == ShaderPack::State::OtherVersion ? "made by another version" : "asked for again");
+
+    SetupProgress progress(locale && !_stricmp(locale, "frFR") ? s_french : s_english);
+    const ProgressWindow& window = progress.Window();
 
     ShaderNames names;
     ListShaders(names);
     const double listed = MsSince(start);
 
     GameShaders shaders;
-    ReadShaders(names, progress.closed, shaders);
+    ReadShaders(names, window, shaders);
     const double read = MsSince(start);
-    progress.total = static_cast<uint32_t>(shaders.programs.size());
+    progress.Start(static_cast<uint32_t>(shaders.programs.size()));
 
     std::vector<Refusal> refusals;
     const uint32_t threads = TranslateShaders(shaders.programs, pack, progress, refusals);
@@ -615,19 +478,124 @@ void PrepareShaders(const char* locale) {
 
     OsCreateDirectory(s_packFolder, 1);
 
-    if (!pack.Save()) {
+    const bool written = pack.Save();
+
+    if (!written) {
         CGxDevice::Log("Shader pack: %s cannot be written, the next start makes it again", s_packFile);
     }
 
+    EndSetup(written);
     const double saved = MsSince(start);
-    CGxDevice::Log("Shader pack: %u files, %u of %u programs done, %u refused, %u modules, %.1f MB%s", static_cast<uint32_t>(shaders.files.size()), progress.done.load(), static_cast<uint32_t>(shaders.programs.size()), static_cast<uint32_t>(refusals.size()), pack.Count(), pack.Bytes() / 1048576.0, progress.closed ? ", closed by the player" : "");
+    CGxDevice::Log("Shader pack: %u files, %u of %u programs done, %u refused, %u modules, %.1f MB%s", static_cast<uint32_t>(shaders.files.size()), progress.Done(), static_cast<uint32_t>(shaders.programs.size()), static_cast<uint32_t>(refusals.size()), pack.Count(), pack.Bytes() / 1048576.0, window.ClosedByPlayer() ? ", closed by the player" : "");
     CGxDevice::Log("Shader pack: made in %.0f ms: names %.0f, files %.0f, translation %.0f on %u threads, writing %.0f; window %s", saved, listed, read - listed, translated - read, threads, saved - translated, window.Shown() ? "shown" : "not needed");
 }
 
 void SaveShaders() {
+    // The player may empty the Cache folder while the game runs.
+    OsCreateDirectory(s_packFolder, 1);
+
     if (!GetShaderPack().Save()) {
         CGxDevice::Log("Shader pack: %s cannot be written", s_packFile);
     }
+}
+
+void CloseShaders() {
+    SaveShaders();
+    std::lock_guard<std::mutex> lock(s_setup.lock);
+    GetShaderPack().Close();
+    s_setup.opened = false;
+    s_setup.prepared = false;
+    s_setup.again = false;
+    s_setup.made = false;
+}
+
+ShadersAgain MakeShadersAgain() {
+    std::lock_guard<std::mutex> lock(s_setup.lock);
+
+    if (s_setup.prepared) {
+        OsCreateDirectory(s_packFolder, 1);
+
+        if (!WriteWholeFile(s_againFile, s_packFile, strlen(s_packFile))) {
+            return ShadersAgain::No;
+        }
+    }
+
+    s_setup.again = true;
+    return s_setup.prepared ? ShadersAgain::NextStart : ShadersAgain::ThisStart;
+}
+
+ShadersHeld DescribeShaders() {
+    ShadersHeld held;
+    held.ready = OpenPack() == ShaderPack::State::Ready;
+    const ShaderPack::Contents contents = GetShaderPack().Describe();
+    held.programs = contents.programs;
+    held.modules = contents.modules;
+    held.refused = contents.refused;
+    held.added = contents.added;
+    held.bytes = contents.bytes;
+    std::lock_guard<std::mutex> lock(s_setup.lock);
+    held.ready |= s_setup.made;
+    held.made = s_setup.made;
+    held.again = s_setup.again;
+    return held;
+}
+
+ShadersAdded AddShaders(const uint8_t* bytes, size_t size, const std::function<void(uint32_t permutation, const char* why)>& refused, const std::function<bool()>& stop) {
+    uint32_t kind = 0;
+
+    if (size < sizeof(kind)) {
+        return ShadersAdded::NotShaders;
+    }
+
+    memcpy(&kind, bytes, sizeof(kind));
+    std::vector<ShaderProgram> programs;
+
+    if (kind == ShaderFileHeader::MAGIC) {
+        bool whole = false;
+
+        if (!ReadPrograms(nullptr, bytes, size, false, programs, &whole) || !whole || programs.empty()) {
+            return ShadersAdded::NotShaders;
+        }
+    } else if (kind >> 16 == 0xFFFE || kind >> 16 == 0xFFFF) {
+        if (size > UINT32_MAX) {
+            return ShadersAdded::NotShaders;
+        }
+
+        programs.push_back({ nullptr, 0, bytes, static_cast<uint32_t>(size), false });
+    } else {
+        return ShadersAdded::NotShaders;
+    }
+
+    OpenPack();
+    ShaderPack& pack = GetShaderPack();
+    ShadersAdded result = ShadersAdded::All;
+    Translation translation;
+
+    for (const ShaderProgram& program : programs) {
+        if (stop()) {
+            return ShadersAdded::Stopped;
+        }
+
+        std::string error;
+        bool done = false;
+
+        if (program.size > SHADER_CODE_LIMIT) {
+            error = "larger than any program of the game";
+        } else {
+            // Its first word names the stage. One that is neither is refused with either set of options.
+            const bool pixel = program.size >= 4 && program.code[2] == 0xFF && program.code[3] == 0xFF;
+            done = TranslateVariants(pixel, [&](const TranslateOptions& options) {
+                return pack.Want(program.code, program.size, options, translation, &error) ? &translation : nullptr;
+            });
+        }
+
+        if (!done) {
+            result = ShadersAdded::Some;
+            refused(program.permutation, error.c_str());
+        }
+    }
+
+    return result;
 }
 
 } // namespace GxVk
