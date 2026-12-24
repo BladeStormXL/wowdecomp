@@ -1,4 +1,7 @@
-file(GLOB_RECURSE PRIVATE_SOURCES CONFIGURE_DEPENDS "*.cpp")
+file(GLOB_RECURSE PRIVATE_SOURCES CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "*.cpp")
+# modern-programs is a library of its own, with its own CMakeLists.txt. The paths are taken from this folder, so that
+# a folder of that name above it excludes nothing.
+list(FILTER PRIVATE_SOURCES EXCLUDE REGEX "^modern-programs/")
 
 add_library(Gx STATIC
     ${PRIVATE_SOURCES}
