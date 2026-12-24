@@ -1,29 +1,13 @@
 #include "engine/graphics/device/vulkan/GroundRendererVulkan.h"
-#include <cstring>
 #include "engine/base/Jobs.h"
-#include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/vulkan/DrawState.h"
+#include "engine/graphics/device/vulkan/GameFile.h"
 #include "engine/graphics/device/vulkan/PlayerGroundPrograms.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/storm/storm.h"
 
 using namespace GxVk;
-
-/// A file of the game, loose in its folder or from the archives, whatever the case of its name. SFile is made for any thread.
-static bool ReadGameFile(const std::string& name, std::vector<std::byte>& bytes) {
-    void* data = nullptr;
-    uint32_t size = 0;
-
-    if (!SFile::ReadFile(nullptr, name.c_str(), &data, &size, 0, 1, nullptr)) {
-        return false;
-    }
-
-    bytes.resize(size);
-    memcpy(bytes.data(), data, size);
-    SFile::Unload(data);
-    return true;
-}
 
 void GroundRendererVulkan::Create() {
     if (!this->m_players) {
