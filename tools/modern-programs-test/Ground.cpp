@@ -5,8 +5,11 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <set>
 #include <thread>
+#include "engine/graphics/device/modern-programs/Container.h"
 #include "engine/graphics/device/modern-programs/Ground.h"
+#include "engine/graphics/device/modern-programs/Translate.h"
 #include "tools/modern-programs-test/Test.h"
 
 namespace ModernProgramsTest {
@@ -632,6 +635,80 @@ void CheckThreads() {
 }
 
 } // namespace
+
+uint32_t RunGroundFolderChecks(const std::filesystem::path& folder, const Validator& validator) {
+    namespace fs = std::filesystem;
+    constexpr uint32_t LAYER_COUNTS[] = { 1, 4, 5, 8 };
+    constexpr GroundMix MIXES[] = { GroundMix::Over, GroundMix::Weights, GroundMix::Heights };
+
+    g_failures = 0;
+    uint32_t translated = 0;
+
+    // The programs of every kind first: they say which file to look for.
+    std::vector<GroundPrograms> wanted;
+
+    for (const uint32_t layers : LAYER_COUNTS) {
+        for (const GroundMix mix : MIXES) {
+            GroundKind kind;
+            kind.layers = layers;
+            kind.mix = mix;
+            GroundPrograms programs;
+            Expect(ChooseGroundPrograms(kind, programs) == GroundChoice::Chosen, "a kind of the folder check is chosen");
+            wanted.push_back(programs);
+        }
+    }
+
+    // A folder may hold the file of a stage more than once, for several versions of the interface: all are checked.
+    for (const Stage stage : { Stage::Vertex, Stage::Pixel }) {
+        const std::string_view name = stage == Stage::Vertex ? wanted.front().vertex.container : wanted.front().pixel.container;
+        uint32_t files = 0;
+        std::error_code error;
+
+        for (const fs::directory_entry& entry : fs::recursive_directory_iterator(folder, error)) {
+            if (!entry.is_regular_file() || entry.path().extension() != ".bls" || entry.path().stem().string() != name) {
+                continue;
+            }
+
+            const Bytes bytes = ReadFile(entry.path());
+            Container container;
+
+            if (!container.Open(bytes, nullptr) || container.ProgramStage() != stage) {
+                continue;
+            }
+
+            files++;
+            std::set<uint32_t> entries;
+
+            for (const GroundPrograms& programs : wanted) {
+                const GroundProgram& program = stage == Stage::Vertex ? programs.vertex : programs.pixel;
+                Expect(program.container == name && program.stage == stage, "a chosen program names the file and the stage");
+                entries.insert(program.entry);
+            }
+
+            for (const uint32_t number : entries) {
+                std::vector<std::byte> program;
+                Translation translation;
+                std::string message;
+                const bool read = container.Present(number) && container.Program(number, program, nullptr);
+                Expect(read, "the folder has the entry a kind of ground takes");
+
+                if (!read) {
+                    continue;
+                }
+
+                const bool right = Translate(program, {}, translation, nullptr) && translation.stage == stage && translation.readsRecords;
+                Expect(right, "a chosen program translates, for its stage, and reads its record");
+                Expect(!right || !validator.Available() || validator.Validate(translation.spirv, message), "a chosen program is valid once translated");
+                translated += right;
+            }
+        }
+
+        Expect(files != 0, stage == Stage::Vertex ? "the folder has the vertex file of the ground" : "the folder has the pixel file of the ground");
+    }
+
+    printf("ground programs of the folder: %u translated\n", translated);
+    return g_failures;
+}
 
 uint32_t RunGroundChecks() {
     g_failures = 0;
