@@ -177,6 +177,8 @@ struct LightDataRow {
     uint32_t oceanFar = 0;
     uint32_t riverClose = 0;
     uint32_t riverFar = 0;
+    /// 0 in many rows, whose light still casts shadows at full strength in the client the file is made for: what the
+    /// column means there is not known, and 0 is not "no shadow".
     uint32_t shadowOpacity = 0;
     float fogEnd = 0.0f;
     float fogScaler = 0.0f;

@@ -82,6 +82,8 @@ struct CurrentLight {
     /// The Light row and the LightParams row with the most weight in what was blended; 0 for none.
     uint32_t lightId = 0;
     uint32_t paramsId = 0;
+    /// The row of `paramsId`: the 3.3.5 file and the newer one may both have a row of one id.
+    const LightParamsRow* params = nullptr;
 
     CurrentLight();
     CurrentLight& operator=(const CurrentLight& source);
@@ -287,15 +289,27 @@ namespace DayNight {
     void LightLoad(TSGrowableArray<LightRef>& lights, int32_t mapId);
     void ColorLerpBytes(CImVector* out, const CImVector* a, const CImVector* b, float t);
     void BlendOutputs(CurrentLight* dst, const CurrentLight* src, float t);
-    void BlendAreaLightColors(CurrentLight* dst, const LightRow* light, int32_t underwater);
+    /// The colours of one light at the time of day, with its storm. False when the light is left out: it has no set
+    /// of clear weather the tables have, and `dst` is as it was.
+    bool BlendAreaLightColors(CurrentLight* dst, const LightRow* light, int32_t underwater);
     void BlendAreaLight(CurrentLight* dst, const LightRow* light, int32_t underwater, float maxFade);
     void BlendZoneLight(CurrentLight* dst, const LightRow* light, int32_t underwater, float maxFade, float distPct);
     void DoAreaLights(CurrentLight* light, int32_t underwater);
     void UpdateFog();
+    /// The way the light of the sun travels at a time of the day, from 0 at midnight to 1 at the next, in the axes of
+    /// the world. Its length is near 1, not 1: it is made with the quick sine and cosine of the 3.3.5 client. It is
+    /// worked out here and nowhere else, for every map: the lights of the world and the state both take it from
+    /// SetDirection.
+    C3Vector SunDirection(float dayProgression);
     void SetDirection();
     void UpdateLighting();
+    /// The light of the frame for a camera in the liquid named, 0 for none, that deep in it. UpdateLighting asks the
+    /// world for the two.
+    void UpdateLightingIn(int32_t liquidStatus, float liquidDepth);
+    /// Writes the state the rest of the world reads, from the colours and the direction of this frame.
+    void PublishLightState();
     void Update(int32_t reset, const C3Vector* cameraPos);
-    void SetColors();
+    void SetColors(int32_t liquidStatus, float liquidDepth);
     void SetPlanets();
     CImVector DarkenColor(CImVector color, float scale);
     float InterpTable(const C2Vector* table, uint32_t count, float t);

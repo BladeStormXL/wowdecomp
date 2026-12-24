@@ -100,6 +100,11 @@ int32_t DayNight::LightQE::s_localSort;
 TSHashTable<DayNight::DNOverrideSky, HASHKEY_STRI> DayNight::g_overrideSky;
 
 static DayNight::LightState s_lightState;
+/** What is left of the base light of the frame once the lights of the place are blended over it. */
+static float s_baseLeft = 1.0f;
+/** The liquid the colours of the frame were worked out for, and whether they are the light of that liquid. */
+static bool s_frameUnderWater;
+static bool s_frameLiquidLight;
 static CDataAllocator s_lightAllocator(sizeof(LightRow), 16);
 
 TSGrowableArray<LightRef> DayNight::g_areaLights;
@@ -203,18 +208,22 @@ const LightParamsRow* DayNight::GetLightParams(const LightRow* light, int32_t pa
 
 CImVector DayNight::LoadLightIntBand(int32_t time, const LightParamsRow* params, int32_t band) {
     LightIntBandRec rec;
+    // A band the table does not have gives no row: the record then says it has no entry.
+    rec.m_num = 0;
     g_lightIntBandDB.GetRecord(band + 18 * params->id - 17, &rec);
     return InterpolateIntBand(rec, time);
 }
 
 float DayNight::CalcIndividualColorFromDBRec(int32_t time, const LightParamsRow* params, int32_t band) {
     LightFloatBandRec rec;
+    rec.m_num = 0;
     g_lightFloatBandDB.GetRecord(band + 6 * params->id - 5, &rec);
     return DayNight::InterpFloatBand(&rec, time, band);
 }
 
 void DayNight::LoadLightingBands(int32_t time, CurrentLight* light, const LightParamsRow* params) {
     light->paramsId = params->id;
+    light->params = params;
 
     if (DayNight::LoadLightData(time, light, params)) {
         return;
@@ -281,6 +290,7 @@ void DayNight::BlendColors(CurrentLight* dst, const CurrentLight* src, float t) 
 
     if (t >= 0.5f) {
         dst->paramsId = src->paramsId;
+        dst->params = src->params;
     }
 
     for (uint32_t i = 0; i < CurrentLight::NUM_SKY_COLORS; i++) {
@@ -612,6 +622,7 @@ void DayNight::BlendOutputs(CurrentLight* dst, const CurrentLight* src, float t)
     if (t >= 0.5f) {
         dst->lightId = src->lightId;
         dst->paramsId = src->paramsId;
+        dst->params = src->params;
     }
 
     DayNight::ColorLerpBytes(&color, &dst->diffuse, &src->diffuse, t);
@@ -754,6 +765,7 @@ DayNight::CurrentLight& DayNight::CurrentLight::operator=(const CurrentLight& so
     this->groundAmbient = source.groundAmbient;
     this->lightId = source.lightId;
     this->paramsId = source.paramsId;
+    this->params = source.params;
     return *this;
 }
 
@@ -935,27 +947,35 @@ DayNight::CurrentLight::CurrentLight() {
     this->oceanDeepAlpha = 0.0f;
 }
 
-void DayNight::BlendAreaLightColors(CurrentLight* dst, const LightRow* light, int32_t underwater) {
+bool DayNight::BlendAreaLightColors(CurrentLight* dst, const LightRow* light, int32_t underwater) {
+    const LightSets sets = DayNight::SetsOfLight(*light, underwater != 0);
+
+    if (!sets.clear) {
+        return false;
+    }
+
     float progression = DayNight::g_dnInfo.dayProgression * 2880.0f;
     int32_t time = CMath::fint_(progression - 0.5f);
-    const LightParamsRow* params = DayNight::GetLightParams(light, underwater != 0);
-    DayNight::CalcColors(time, dst, params);
+    DayNight::CalcColors(time, dst, sets.clear);
 
-    if (DayNight::g_dnInfo.stormBlend > 0.0f) {
+    if (DayNight::g_dnInfo.stormBlend > 0.0f && sets.storm) {
         CurrentLight storm;
         progression = DayNight::g_dnInfo.dayProgression * 2880.0f;
         time = CMath::fint_(progression - 0.5f);
-        params = DayNight::GetLightParams(light, (underwater != 0) + 2);
-        DayNight::CalcColors(time, &storm, params);
+        DayNight::CalcColors(time, &storm, sets.storm);
         DayNight::BlendColors(dst, &storm, DayNight::g_dnInfo.stormBlend);
     }
 
     dst->lightId = light->id;
+    return true;
 }
 
 void DayNight::BlendAreaLight(CurrentLight* dst, const LightRow* light, int32_t underwater, float maxFade) {
     CurrentLight blend;
-    DayNight::BlendAreaLightColors(&blend, light, underwater);
+
+    if (!DayNight::BlendAreaLightColors(&blend, light, underwater)) {
+        return;
+    }
 
     float dx = DayNight::g_dnInfo.lightRefPos.x - light->position[0];
     float dy = DayNight::g_dnInfo.lightRefPos.y - light->position[1];
@@ -968,12 +988,17 @@ void DayNight::BlendAreaLight(CurrentLight* dst, const LightRow* light, int32_t 
         weight = fade >= 0.0f ? fade : 0.0f;
     }
 
-    DayNight::BlendOutputs(dst, &blend, maxFade <= weight ? maxFade : weight);
+    const float part = maxFade <= weight ? maxFade : weight;
+    DayNight::BlendOutputs(dst, &blend, part);
+    s_baseLeft *= 1.0f - part;
 }
 
 void DayNight::BlendZoneLight(CurrentLight* dst, const LightRow* light, int32_t underwater, float maxFade, float distPct) {
     CurrentLight blend;
-    DayNight::BlendAreaLightColors(&blend, light, underwater);
+
+    if (!DayNight::BlendAreaLightColors(&blend, light, underwater)) {
+        return;
+    }
 
     float fade = (100.0f - distPct) * 0.01f;
     float weight;
@@ -988,7 +1013,9 @@ void DayNight::BlendZoneLight(CurrentLight* dst, const LightRow* light, int32_t 
         }
     }
 
-    DayNight::BlendOutputs(dst, &blend, maxFade <= weight ? maxFade : weight);
+    const float part = maxFade <= weight ? maxFade : weight;
+    DayNight::BlendOutputs(dst, &blend, part);
+    s_baseLeft *= 1.0f - part;
 }
 
 void DayNight::SetLightColors() {
@@ -1058,20 +1085,26 @@ static void ApplyFogEclipse(DNFogInfo* fog) {
     fog->color.b = static_cast<uint8_t>((fog->color.b * scale + 255) >> 8);
 }
 
-void DayNight::SetDirection() {
+C3Vector DayNight::SunDirection(float dayProgression) {
     static C2Vector s_elevationTable[4] = { C2Vector(0.0f, 2.2165682f), C2Vector(0.25f, 1.9198623f), C2Vector(0.5f, 2.2165682f), C2Vector(0.75f, 1.9198623f) };
     static C2Vector s_azimuthTable[4] = { C2Vector(0.0f, 3.926991f), C2Vector(0.25f, 3.926991f), C2Vector(0.5f, 3.926991f), C2Vector(0.75f, 3.926991f) };
 
-    float elevation = DayNight::InterpTable(s_elevationTable, 4, DayNight::g_dnInfo.dayProgression);
-    float azimuth = DayNight::InterpTable(s_azimuthTable, 4, DayNight::g_dnInfo.dayProgression);
+    float elevation = DayNight::InterpTable(s_elevationTable, 4, dayProgression);
+    float azimuth = DayNight::InterpTable(s_azimuthTable, 4, dayProgression);
     float sinElevation = CMath::sin_(elevation);
     float cosElevation = CMath::cos_(elevation);
     float sinAzimuth = CMath::sin_(azimuth);
     float cosAzimuth = CMath::cos_(azimuth);
 
-    DayNight::g_dnInfo.light1.dir.x = cosAzimuth * sinElevation;
-    DayNight::g_dnInfo.light1.dir.y = sinElevation * sinAzimuth;
-    DayNight::g_dnInfo.light1.dir.z = cosElevation;
+    C3Vector direction;
+    direction.x = cosAzimuth * sinElevation;
+    direction.y = sinElevation * sinAzimuth;
+    direction.z = cosElevation;
+    return direction;
+}
+
+void DayNight::SetDirection() {
+    DayNight::g_dnInfo.light1.dir = DayNight::SunDirection(DayNight::g_dnInfo.dayProgression);
 }
 
 void DayNight::SetPlanets() {
@@ -1966,7 +1999,8 @@ void DayNight::UpdateFog() {
         bool apply = true;
 
         if (liquidStatus) {
-            int32_t flags = liquid->m_flags;
+            // A liquid the table has no row for has no flag.
+            int32_t flags = liquid ? liquid->m_flags : 0;
             underwater = 1;
 
             if ((flags & LIQUID_TYPE_FLAG_WMO_FOG_CONTROL) && !(fog.flags & SMOFog::F_ALLOW_UNDERWATER_FOG)) {
@@ -2384,6 +2418,37 @@ static C3Vector StateColor(CImVector color) {
     return C3Vector(color.r * (1.0f / 255.0f), color.g * (1.0f / 255.0f), color.b * (1.0f / 255.0f));
 }
 
+/** The light of a map that has no light, and of a place whose base light has no set the tables have. */
+static void NoLight(DayNight::CurrentLight& bands) {
+    memset(&bands, 0xFF, sizeof(bands));
+    bands.FogEnd = 1.0e10f;
+    bands.ambient = CImVector(0x40, 0x40, 0x40, 0xFF);
+    bands.fogStartMul = DEFAULT_FOG_SCALER;
+    bands.cloudTypeId = 0;
+    bands.skyboxes[0].m_id = 0;
+    bands.fogRate = 4.0f;
+    bands.skyboxes[1].m_id = 0;
+    bands.skyboxes[2].m_id = 0;
+    bands.skyboxes[0].m_row = nullptr;
+    bands.skyboxes[1].m_row = nullptr;
+    bands.skyboxes[2].m_row = nullptr;
+    bands.horizonAmbient = bands.ambient;
+    bands.groundAmbient = bands.ambient;
+    bands.lightId = 0;
+    bands.paramsId = 0;
+    bands.params = nullptr;
+    bands.highlightSky = 0.0f;
+    bands.floatBand2 = 0.0f;
+    bands.cloudDensity = 0.0f;
+    bands.floatBand4 = 0.0f;
+    bands.floatBand5 = 0.0f;
+    bands.glow = 0.5f;
+    bands.oceanShallowAlpha = 0.75f;
+    bands.oceanDeepAlpha = 1.0f;
+    bands.waterDeepAlpha = 1.0f;
+    bands.waterShallowAlpha = 0.5f;
+}
+
 /** The light of the frame, as the numbers the rest of the world reads. */
 static void PublishState(const DayNight::CurrentLight& bands) {
     DayNight::LightState& state = s_lightState;
@@ -2417,17 +2482,39 @@ static void PublishState(const DayNight::CurrentLight& bands) {
     state.shadowOpacity = bands.ShadowOpacity.r * (1.0f / 255.0f);
     state.glow = bands.glow;
     state.skybox = 0;
+    state.skyboxRow = nullptr;
     float most = 0.0f;
 
     for (const DayNight::CurrentLight::SkyboxBlend& blend : bands.skyboxes) {
-        if (blend.m_row && blend.m_weight > most) {
+        if (blend.m_id && blend.m_row && blend.m_weight > most) {
             most = blend.m_weight;
             state.skybox = blend.m_id;
+            state.skyboxRow = blend.m_row;
         }
     }
 
+    // The light is asked of the table by its id: a light a script puts over another is a copy, freed when it ends.
     state.lightId = bands.lightId;
+    state.light = bands.lightId ? g_lightTable.Find(bands.lightId) : nullptr;
     state.paramsId = bands.paramsId;
+    state.params = bands.params;
+}
+
+void DayNight::PublishLightState() {
+    const DNInfo& info = DayNight::g_dnInfo;
+    DayNight::LightState& state = s_lightState;
+    PublishState(info.bands);
+    // The sine and cosine the lights of the world are worked out with are quick ones: their vector is near 1 long.
+    // The state gives the same way at length 1.
+    const C3Vector& way = info.light1.dir;
+    const float length = std::sqrt(way.x * way.x + way.y * way.y + way.z * way.z);
+    state.sunDirection = length > 0.0f ? C3Vector(way.x / length, way.y / length, way.z / length) : C3Vector(0.0f, 0.0f, -1.0f);
+    state.newerMap = DayNight::MapHasNewerLights(DayNight::s_mapId);
+    state.liquidLight = s_frameLiquidLight;
+    state.baseLight = DayNight::g_areaLights.m_count ? DayNight::g_areaLights.m_data[0].m_rec : nullptr;
+    state.baseParams = state.baseLight ? DayNight::SetsOfLight(*state.baseLight, s_frameUnderWater).clear : nullptr;
+    state.baseWeight = s_frameLiquidLight || !DayNight::g_areaLights.m_count ? 0.0f : s_baseLeft;
+    state.coverCount = DayNight::LightCoversAt(info.lightRefPos, CMath::fint_(info.dayProgression * 2880.0f - 0.5f), s_frameUnderWater, state.covers, LightState::COVERS);
 }
 
 const DayNight::LightState& DayNight::State() {
@@ -2458,12 +2545,16 @@ DayNight::DNOverrideSky* DayNight::GetOverrideSky(const char* path, uint32_t fla
     return sky;
 }
 
-void DayNight::SetColors() {
+void DayNight::SetColors(int32_t liquidStatus, float liquidDepth) {
     DNInfo& info = DayNight::g_dnInfo;
-    float liquidDepth = 0.0f;
-    int32_t liquidStatus = World::SceneCamLiquidStatus(&liquidDepth);
     const LiquidTypeRec* rec = liquidStatus ? g_liquidTypeDB.GetRecord(liquidStatus) : nullptr;
-    bool liquidLight = rec && rec->m_lightID != 0;
+    // A liquid may name a set of light of its own. One that names a set the tables do not have, or one without
+    // colours, is lit as the place is.
+    const LightParamsRow* liquidParams = rec && rec->m_lightID != 0 ? DayNight::ParamsOfId(rec->m_lightID) : nullptr;
+    bool liquidLight = liquidParams != nullptr;
+    s_frameUnderWater = liquidStatus != 0;
+    s_frameLiquidLight = liquidStatus && liquidLight;
+    s_baseLeft = 1.0f;
 
     for (int32_t i = 0; i < 3; i++) {
         info.blendSkyboxWeight[i] = 0.0f;
@@ -2476,34 +2567,29 @@ void DayNight::SetColors() {
 
     if (DayNight::g_areaLights.m_count) {
         if (liquidStatus && liquidLight) {
-            if (rec) {
-                STORM_ASSERT(rec->m_lightID);
-                const LightParamsRow* params = g_lightParamsTable.Find(rec->m_lightID);
-                float progression = info.dayProgression * 2880.0f;
-                DayNight::CalcColors(CMath::fint_(progression - 0.5f), &info.bands, params);
-            }
+            float progression = info.dayProgression * 2880.0f;
+            DayNight::CalcColors(CMath::fint_(progression - 0.5f), &info.bands, liquidParams);
+            // The colours are those of the liquid: no light of the map is in them.
+            info.bands.lightId = 0;
         } else {
             CurrentLight light;
             float progression = info.dayProgression * 2880.0f;
-            int32_t time = CMath::fint_(progression - 0.5f);
-            const LightParamsRow* params = DayNight::GetLightParams(DayNight::g_areaLights.m_data[0].m_rec, liquidStatus != 0);
-            DayNight::CalcColors(time, &light, params);
+            // The base light: that of the whole map, in clear weather then in the storm. One without a set the tables
+            // have gives what a map without a light has, and the lights of the place are blended over that.
+            const LightRow* base = DayNight::g_areaLights.m_data[0].m_rec;
 
-            if (info.stormBlend > 0.0f) {
-                CurrentLight storm;
-                progression = info.dayProgression * 2880.0f;
-                time = CMath::fint_(progression - 0.5f);
-                params = DayNight::GetLightParams(DayNight::g_areaLights.m_data[0].m_rec, (liquidStatus != 0) + 2);
-                DayNight::CalcColors(time, &storm, params);
-                DayNight::BlendColors(&light, &storm, info.stormBlend);
+            if (!base || !DayNight::BlendAreaLightColors(&light, base, liquidStatus)) {
+                NoLight(light);
+                // The same fog to the eye, past any far plane, but near enough for the lights of the place to be
+                // blended over it: taking a few hundred yards off the distance above is lost in the rounding.
+                light.FogEnd = 10000.0f;
             }
 
-            light.lightId = DayNight::g_areaLights.m_data[0].m_rec->id;
             DayNight::DoAreaLights(&light, liquidStatus);
 
             const LightParamsRow* override;
 
-            if (info.overrideLightParamsId == -1 || !(override = DayNight::GetLightParams(DayNight::g_areaLights.m_data[0].m_rec, info.overrideLightParamsId))) {
+            if (info.overrideLightParamsId == -1 || !base || !(override = DayNight::GetLightParams(base, info.overrideLightParamsId))) {
                 info.bands = light;
             } else {
                 progression = info.dayProgression * 2880.0f;
@@ -2529,32 +2615,7 @@ void DayNight::SetColors() {
             }
         }
     } else {
-        memset(&info.bands, 0xFF, sizeof(info.bands));
-        info.bands.FogEnd = 1.0e10f;
-        *reinterpret_cast<uint32_t*>(&info.bands.ambient) = 0xFF404040;
-        info.bands.fogStartMul = DEFAULT_FOG_SCALER;
-        info.bands.cloudTypeId = 0;
-        info.bands.skyboxes[0].m_id = 0;
-        info.bands.fogRate = 4.0f;
-        info.bands.skyboxes[1].m_id = 0;
-        info.bands.skyboxes[2].m_id = 0;
-        info.bands.skyboxes[0].m_row = nullptr;
-        info.bands.skyboxes[1].m_row = nullptr;
-        info.bands.skyboxes[2].m_row = nullptr;
-        info.bands.horizonAmbient = info.bands.ambient;
-        info.bands.groundAmbient = info.bands.ambient;
-        info.bands.lightId = 0;
-        info.bands.paramsId = 0;
-        info.bands.highlightSky = 0.0f;
-        info.bands.floatBand2 = 0.0f;
-        info.bands.cloudDensity = 0.0f;
-        info.bands.floatBand4 = 0.0f;
-        info.bands.floatBand5 = 0.0f;
-        info.bands.glow = 0.5f;
-        info.bands.oceanShallowAlpha = 0.75f;
-        info.bands.oceanDeepAlpha = 1.0f;
-        info.bands.waterDeepAlpha = 1.0f;
-        info.bands.waterShallowAlpha = 0.5f;
+        NoLight(info.bands);
     }
 
     DayNight::SetLightColors();
@@ -2661,12 +2722,15 @@ void DayNight::SetColors() {
 
     info.curve0 = DayNight::InterpTable(s_curveTable0, 4, info.dayProgression);
     info.curve1 = DayNight::InterpTable(s_curveTable1, 2, info.dayProgression);
-    PublishState(info.bands);
-    s_lightState.sunDirection = info.light1.dir;
-    s_lightState.coverCount = DayNight::LightCoversAt(info.lightRefPos, CMath::fint_(info.dayProgression * 2880.0f - 0.5f), liquidStatus != 0, s_lightState.covers, LightState::COVERS);
 }
 
 void DayNight::UpdateLighting() {
+    float liquidDepth = 0.0f;
+    const int32_t liquidStatus = World::SceneCamLiquidStatus(&liquidDepth);
+    DayNight::UpdateLightingIn(liquidStatus, liquidDepth);
+}
+
+void DayNight::UpdateLightingIn(int32_t liquidStatus, float liquidDepth) {
     DNInfo& info = DayNight::g_dnInfo;
     float x = info.cameraDir.x;
     float y = info.cameraDir.y;
@@ -2691,9 +2755,11 @@ void DayNight::UpdateLighting() {
     }
 
     info.stormBlend = storm;
-    DayNight::SetColors();
+    DayNight::SetColors(liquidStatus, liquidDepth);
     DayNight::SetDirection();
     DayNight::SetPlanets();
+    // Last: the state has the colours and the direction of the same frame.
+    DayNight::PublishLightState();
 }
 
 int32_t DayNight::GetFogOverride() {

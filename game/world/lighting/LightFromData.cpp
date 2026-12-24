@@ -7,7 +7,9 @@
 #include <unordered_map>
 #include <vector>
 #include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/console/IConsole.h"
 #include "engine/storm/storm.h"
+#include "game/data/db/DBClient.h"
 #include "game/data/tables/ClientTables.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/LightState.h"
@@ -33,6 +35,8 @@ std::vector<Stamp> s_stamps;
 std::vector<int32_t> s_newerMaps;
 /** The model of each skybox of the newer file that was asked for, an empty text for none. */
 std::unordered_map<const LightSkyboxRow*, std::string> s_models;
+/** The lights the console was told are left out, in order. */
+std::vector<uint32_t> s_leftOut;
 
 std::span<const Stamp> StampsOf(uint32_t paramsId) {
     const auto first = std::lower_bound(s_stamps.begin(), s_stamps.end(), paramsId, [](const Stamp& stamp, uint32_t id) { return stamp.paramsId < id; });
@@ -67,21 +71,16 @@ CImVector Pack(uint8_t r, uint8_t g, uint8_t b) {
     return CImVector(b, g, r, 0xFF);
 }
 
+/** A colour of a column, 0x00RRGGBB, as the day and night code holds one. */
+CImVector ColorOfColumn(uint32_t value) {
+    return Pack(static_cast<uint8_t>(value >> 16), static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value));
+}
+
 /** The rows around a time, and how far the time is from the first to the second. */
 struct Around {
     const LightDataRow* before;
     const LightDataRow* after;
     float t;
-
-    CImVector Color(uint32_t LightDataRow::* member) const {
-        const Rgb from = ColorOf(this->before->*member);
-        const Rgb to = ColorOf(this->after->*member);
-        return Pack(Byte(Mix(from.r, to.r, this->t)), Byte(Mix(from.g, to.g, this->t)), Byte(Mix(from.b, to.b, this->t)));
-    }
-
-    float Number(float LightDataRow::* member) const {
-        return Mix(this->before->*member, this->after->*member, this->t);
-    }
 };
 
 Around RowsAround(std::span<const Stamp> stamps, float time) {
@@ -120,41 +119,146 @@ uint32_t MixColor(uint32_t from, uint32_t to, float t) {
     return static_cast<uint32_t>(Byte(Mix(a.r, b.r, t))) << 16 | static_cast<uint32_t>(Byte(Mix(a.g, b.g, t))) << 8 | Byte(Mix(a.b, b.b, t));
 }
 
-/** The columns of LightData at a time, as the rows have them: see LightCover. */
-LightDataRow MixRows(const Around& rows, float time) {
-    static constexpr uint32_t LightDataRow::* COLORS[] = {
-        &LightDataRow::direct, &LightDataRow::ambient, &LightDataRow::skyTop, &LightDataRow::skyMiddle, &LightDataRow::skyBand1, &LightDataRow::skyBand2, &LightDataRow::skySmog,
-        &LightDataRow::skyFog, &LightDataRow::sun, &LightDataRow::cloudSun, &LightDataRow::cloudEmissive, &LightDataRow::cloudLayer1Ambient, &LightDataRow::cloudLayer2Ambient,
-        &LightDataRow::oceanClose, &LightDataRow::oceanFar, &LightDataRow::riverClose, &LightDataRow::riverFar, &LightDataRow::shadowOpacity, &LightDataRow::horizonAmbient,
-        &LightDataRow::groundAmbient, &LightDataRow::endFog, &LightDataRow::sunFog, &LightDataRow::fogHeightColor, &LightDataRow::endFogHeightColor,
-    };
-    static constexpr float LightDataRow::* NUMBERS[] = {
-        &LightDataRow::fogEnd, &LightDataRow::fogScaler, &LightDataRow::fogDensity, &LightDataRow::fogHeight, &LightDataRow::fogHeightScaler, &LightDataRow::fogHeightDensity,
-        &LightDataRow::fogZScalar, &LightDataRow::mainFogStartDist, &LightDataRow::mainFogEndDist, &LightDataRow::sunFogAngle, &LightDataRow::cloudDensity,
-        &LightDataRow::endFogDistance, &LightDataRow::fogStartOffset, &LightDataRow::sunFogStrength,
-    };
+namespace Column = DayNight::LightColumn;
 
-    // The files and the columns nothing names yet do not mix: those of the nearer row.
-    LightDataRow mixed = rows.t < 0.5f ? *rows.before : *rows.after;
-    mixed.id = rows.before->id;
-    mixed.paramsId = rows.before->paramsId;
-    mixed.time = static_cast<uint32_t>(time);
+struct ColorColumn {
+    uint32_t LightDataRow::* member;
+    uint64_t bit;
+};
 
-    for (const auto member : COLORS) {
-        mixed.*member = MixColor(rows.before->*member, rows.after->*member, rows.t);
+struct NumberColumn {
+    float LightDataRow::* member;
+    uint64_t bit;
+};
+
+struct ListColumn {
+    float (LightDataRow::* member)[4];
+    uint64_t bit;
+};
+
+constexpr ColorColumn COLORS[] = {
+    { &LightDataRow::direct, Column::DIRECT },
+    { &LightDataRow::ambient, Column::AMBIENT },
+    { &LightDataRow::skyTop, Column::SKY_TOP },
+    { &LightDataRow::skyMiddle, Column::SKY_MIDDLE },
+    { &LightDataRow::skyBand1, Column::SKY_BAND_1 },
+    { &LightDataRow::skyBand2, Column::SKY_BAND_2 },
+    { &LightDataRow::skySmog, Column::SKY_SMOG },
+    { &LightDataRow::skyFog, Column::SKY_FOG },
+    { &LightDataRow::sun, Column::SUN },
+    { &LightDataRow::cloudSun, Column::CLOUD_SUN },
+    { &LightDataRow::cloudEmissive, Column::CLOUD_EMISSIVE },
+    { &LightDataRow::cloudLayer1Ambient, Column::CLOUD_LAYER_1_AMBIENT },
+    { &LightDataRow::cloudLayer2Ambient, Column::CLOUD_LAYER_2_AMBIENT },
+    { &LightDataRow::oceanClose, Column::OCEAN_CLOSE },
+    { &LightDataRow::oceanFar, Column::OCEAN_FAR },
+    { &LightDataRow::riverClose, Column::RIVER_CLOSE },
+    { &LightDataRow::riverFar, Column::RIVER_FAR },
+    { &LightDataRow::shadowOpacity, Column::SHADOW_OPACITY },
+    { &LightDataRow::horizonAmbient, Column::HORIZON_AMBIENT },
+    { &LightDataRow::groundAmbient, Column::GROUND_AMBIENT },
+    { &LightDataRow::endFog, Column::END_FOG },
+    { &LightDataRow::sunFog, Column::SUN_FOG },
+    { &LightDataRow::fogHeightColor, Column::FOG_HEIGHT_COLOR },
+    { &LightDataRow::endFogHeightColor, Column::END_FOG_HEIGHT_COLOR },
+};
+
+constexpr NumberColumn NUMBERS[] = {
+    { &LightDataRow::fogEnd, Column::FOG_END },
+    { &LightDataRow::fogScaler, Column::FOG_SCALER },
+    { &LightDataRow::fogDensity, Column::FOG_DENSITY },
+    { &LightDataRow::fogHeight, Column::FOG_HEIGHT },
+    { &LightDataRow::fogHeightScaler, Column::FOG_HEIGHT_SCALER },
+    { &LightDataRow::fogHeightDensity, Column::FOG_HEIGHT_DENSITY },
+    { &LightDataRow::fogZScalar, Column::FOG_Z_SCALAR },
+    { &LightDataRow::mainFogStartDist, Column::MAIN_FOG_START_DIST },
+    { &LightDataRow::mainFogEndDist, Column::MAIN_FOG_END_DIST },
+    { &LightDataRow::sunFogAngle, Column::SUN_FOG_ANGLE },
+    { &LightDataRow::cloudDensity, Column::CLOUD_DENSITY },
+    { &LightDataRow::endFogDistance, Column::END_FOG_DISTANCE },
+    { &LightDataRow::fogStartOffset, Column::FOG_START_OFFSET },
+    { &LightDataRow::sunFogStrength, Column::SUN_FOG_STRENGTH },
+};
+
+constexpr ListColumn LISTS[] = {
+    { &LightDataRow::fogHeightCoefficients, Column::FOG_HEIGHT_COEFFICIENTS },
+    { &LightDataRow::mainFogCoefficients, Column::MAIN_FOG_COEFFICIENTS },
+    { &LightDataRow::heightDensityFogCoefficients, Column::HEIGHT_DENSITY_FOG_COEFFICIENTS },
+};
+
+/** The files of a row: they do not mix. */
+constexpr ColorColumn FILES[] = {
+    { &LightDataRow::colorGradingFile, Column::COLOR_GRADING_FILE },
+    { &LightDataRow::darkerColorGradingFile, Column::DARKER_COLOR_GRADING_FILE },
+};
+
+constexpr uint32_t COLOR_PARTS = 0x00FFFFFF;
+
+/** The columns of LightData at a time, and which of them the rows give: see LightCover. */
+struct Mixed {
+    LightDataRow row;
+    uint64_t given = 0;
+};
+
+/**
+ * A column where 0 says "not given" is mixed only when both rows give it. When one row leaves it out the value is
+ * that of the other row, for the whole of the time between the two: a colour never fades to a black that no row
+ * means, and a distance never shrinks to nothing.
+ */
+Mixed MixRows(const Around& rows, float time) {
+    const LightDataRow& before = *rows.before;
+    const LightDataRow& after = *rows.after;
+    // The columns nothing names yet do not mix: those of the nearer row.
+    const bool beforeIsNearer = rows.t < 0.5f;
+    Mixed mixed;
+    mixed.row = beforeIsNearer ? before : after;
+    mixed.row.id = before.id;
+    mixed.row.paramsId = before.paramsId;
+    mixed.row.time = static_cast<uint32_t>(time);
+
+    for (const ColorColumn& column : COLORS) {
+        const uint32_t from = before.*column.member;
+        const uint32_t to = after.*column.member;
+        const bool hasFrom = (from & COLOR_PARTS) != 0, hasTo = (to & COLOR_PARTS) != 0;
+        mixed.given |= hasFrom || hasTo ? column.bit : 0;
+        mixed.row.*column.member = (column.bit & Column::ZERO_IS_NOT_GIVEN) && hasFrom != hasTo ? (hasFrom ? from : to) : MixColor(from, to, rows.t);
     }
 
-    for (const auto member : NUMBERS) {
-        mixed.*member = Mix(rows.before->*member, rows.after->*member, rows.t);
+    for (const NumberColumn& column : NUMBERS) {
+        const float from = before.*column.member;
+        const float to = after.*column.member;
+        const bool hasFrom = from != 0.0f, hasTo = to != 0.0f;
+        mixed.given |= hasFrom || hasTo ? column.bit : 0;
+        mixed.row.*column.member = (column.bit & Column::ZERO_IS_NOT_GIVEN) && hasFrom != hasTo ? (hasFrom ? from : to) : Mix(from, to, rows.t);
     }
 
-    for (uint32_t i = 0; i < 4; i++) {
-        mixed.fogHeightCoefficients[i] = Mix(rows.before->fogHeightCoefficients[i], rows.after->fogHeightCoefficients[i], rows.t);
-        mixed.mainFogCoefficients[i] = Mix(rows.before->mainFogCoefficients[i], rows.after->mainFogCoefficients[i], rows.t);
-        mixed.heightDensityFogCoefficients[i] = Mix(rows.before->heightDensityFogCoefficients[i], rows.after->heightDensityFogCoefficients[i], rows.t);
+    for (const ListColumn& column : LISTS) {
+        for (uint32_t i = 0; i < 4; i++) {
+            const float from = (before.*column.member)[i];
+            const float to = (after.*column.member)[i];
+            mixed.given |= from != 0.0f || to != 0.0f ? column.bit : 0;
+            (mixed.row.*column.member)[i] = Mix(from, to, rows.t);
+        }
+    }
+
+    for (const ColorColumn& column : FILES) {
+        const uint32_t nearer = (beforeIsNearer ? before : after).*column.member;
+        const uint32_t other = (beforeIsNearer ? after : before).*column.member;
+        mixed.given |= nearer || other ? column.bit : 0;
+        mixed.row.*column.member = nearer ? nearer : other;
     }
 
     return mixed;
+}
+
+/** Whether a set has what a light is worked out from: LightData rows, or bands for a row of the 3.3.5 file. */
+bool HasColors(const LightParamsRow& params) {
+    if (g_lightParamsTable.KindOf(params) == Formats::SourceKind::Modern) {
+        return !StampsOf(params.id).empty();
+    }
+
+    // The bands of a set are rows of two tables, at ids made of the id of the set: the first of each is enough to tell.
+    return g_lightIntBandDB.RecordExists(static_cast<int32_t>(18 * params.id - 17)) && g_lightFloatBandDB.RecordExists(static_cast<int32_t>(6 * params.id - 5));
 }
 
 bool Black(CImVector color) {
@@ -193,6 +297,7 @@ void DayNight::IndexLightData() {
     s_stamps.clear();
     s_newerMaps.clear();
     s_models.clear();
+    s_leftOut.clear();
 
     for (const LightDataRow& row : g_lightDataTable.Rows()) {
         // The time is in the low half of its field; the files have one more bit set above it on every row.
@@ -218,13 +323,47 @@ bool DayNight::MapHasNewerLights(int32_t map) {
 const LightParamsRow* DayNight::ParamsOfLight(const LightRow& light, uint32_t set) {
     const uint32_t id = light.params[set];
 
+    if (!id) {
+        return nullptr;
+    }
+
     if (MapHasNewerLights(light.map)) {
-        if (const LightParamsRow* params = g_lightParamsTable.FindOf(Formats::SourceKind::Modern, id)) {
+        const LightParamsRow* params = g_lightParamsTable.FindOf(Formats::SourceKind::Modern, id);
+
+        if (params && HasColors(*params)) {
             return params;
         }
     }
 
-    return g_lightParamsTable.Find(id);
+    return ParamsOfId(id);
+}
+
+const LightParamsRow* DayNight::ParamsOfId(uint32_t id) {
+    const LightParamsRow* params = g_lightParamsTable.Find(id);
+    return params && HasColors(*params) ? params : nullptr;
+}
+
+DayNight::LightSets DayNight::SetsOfLight(const LightRow& light, bool underWater) {
+    LightSets sets;
+    sets.clear = underWater ? ParamsOfLight(light, 1) : nullptr;
+
+    if (!sets.clear) {
+        sets.clear = ParamsOfLight(light, 0);
+    }
+
+    if (!sets.clear) {
+        const auto at = std::lower_bound(s_leftOut.begin(), s_leftOut.end(), light.id);
+
+        if (at == s_leftOut.end() || *at != light.id) {
+            s_leftOut.insert(at, light.id);
+            ConsoleWriteA("Light %u of map %d is left out: its set of light %u is not in the tables, or has no colours", WARNING_COLOR, light.id, light.map, light.params[0]);
+        }
+
+        return sets;
+    }
+
+    sets.storm = ParamsOfLight(light, underWater ? 3 : 2);
+    return sets;
 }
 
 const LightSkyboxRow* DayNight::SkyboxOfParams(const LightParamsRow& params) {
@@ -271,25 +410,26 @@ void DayNight::SkyboxModel(const LightSkyboxRow& skybox, char* out, size_t outSi
     SStrCopy(out, path, outSize);
 }
 
-uint32_t DayNight::LightCoversAt(const C3Vector& place, int32_t time, uint32_t set, LightCover* out, uint32_t max) {
+uint64_t DayNight::GivenColumns(const LightDataRow& row) {
+    return MixRows({ &row, &row, 0.0f }, static_cast<float>(row.time & 0xFFFF)).given;
+}
+
+uint32_t DayNight::LightCoversAt(const C3Vector& place, int32_t time, bool underWater, LightCover* out, uint32_t max) {
     const float now = std::fmod(std::max(static_cast<float>(time), 0.0f), HALF_MINUTES_OF_A_DAY);
     uint32_t count = 0;
-    const auto fill = [&](LightCover& cover, const LightRow& light, float weight) {
+    const auto fill = [&](LightCover& cover, const LightRow& light, const LightParamsRow& params, float weight) {
         cover = LightCover();
         cover.light = &light;
         cover.weight = weight;
-        cover.params = ParamsOfLight(light, set);
-
-        if (!cover.params) {
-            return;
-        }
-
-        cover.skybox = SkyboxOfParams(*cover.params);
-        const std::span<const Stamp> stamps = g_lightParamsTable.KindOf(*cover.params) == Formats::SourceKind::Modern ? StampsOf(cover.params->id) : std::span<const Stamp>();
+        cover.params = &params;
+        cover.skybox = SkyboxOfParams(params);
+        const std::span<const Stamp> stamps = g_lightParamsTable.KindOf(params) == Formats::SourceKind::Modern ? StampsOf(params.id) : std::span<const Stamp>();
 
         if (!stamps.empty()) {
+            const Mixed mixed = MixRows(RowsAround(stamps, now), now);
             cover.hasData = true;
-            cover.data = MixRows(RowsAround(stamps, now), now);
+            cover.data = mixed.row;
+            cover.given = mixed.given;
         }
     };
 
@@ -303,7 +443,8 @@ uint32_t DayNight::LightCoversAt(const C3Vector& place, int32_t time, uint32_t s
     for (uint32_t i = 1; i < DayNight::g_areaLights.m_count; i++) {
         const LightRow* light = DayNight::g_areaLights.m_data[i].m_rec;
 
-        if (!MapHasNewerLights(light->map)) {
+        // A sphere of less than three yards is a zone light: the blend takes it from the ground of the map, not from here.
+        if (!MapHasNewerLights(light->map) || light->falloffEnd < 3.0f) {
             continue;
         }
 
@@ -321,6 +462,13 @@ uint32_t DayNight::LightCoversAt(const C3Vector& place, int32_t time, uint32_t s
             continue;
         }
 
+        // The same sets as the blend: a light the blend leaves out covers nothing.
+        const LightSets sets = SetsOfLight(*light, underWater);
+
+        if (!sets.clear) {
+            continue;
+        }
+
         uint32_t at = count;
 
         while (at > 0 && out[at - 1].weight < weight) {
@@ -335,14 +483,18 @@ uint32_t DayNight::LightCoversAt(const C3Vector& place, int32_t time, uint32_t s
             out[move] = out[move - 1];
         }
 
-        fill(out[at], *light, weight);
+        fill(out[at], *light, *sets.clear, weight);
         count = std::min(count + 1, room);
     }
 
     const LightRow* whole = DayNight::g_areaLights.m_data[0].m_rec;
 
     if (whole && MapHasNewerLights(whole->map)) {
-        fill(out[count++], *whole, 1.0f);
+        const LightSets sets = SetsOfLight(*whole, underWater);
+
+        if (sets.clear) {
+            fill(out[count++], *whole, *sets.clear, 1.0f);
+        }
     }
 
     return count;
@@ -359,7 +511,20 @@ bool DayNight::LoadLightData(int32_t time, CurrentLight* light, const LightParam
         return false;
     }
 
-    const Around rows = RowsAround(stamps, std::fmod(std::max(static_cast<float>(time), 0.0f), HALF_MINUTES_OF_A_DAY));
+    // The same columns as a cover gets: a 0 that says "not given" is not mixed with a value here either.
+    const float now = std::fmod(std::max(static_cast<float>(time), 0.0f), HALF_MINUTES_OF_A_DAY);
+    const LightDataRow row = MixRows(RowsAround(stamps, now), now).row;
+    const struct {
+        const LightDataRow& row;
+
+        CImVector Color(uint32_t LightDataRow::* member) const {
+            return ColorOfColumn(this->row.*member);
+        }
+
+        float Number(float LightDataRow::* member) const {
+            return this->row.*member;
+        }
+    } rows = { row };
     light->diffuse = rows.Color(&LightDataRow::direct);
     light->ambient = rows.Color(&LightDataRow::ambient);
 
@@ -392,7 +557,9 @@ bool DayNight::LoadLightData(int32_t time, CurrentLight* light, const LightParam
 
     light->skyColors[5] = fog;
 
-    // The shadows: the red of the colour is their opacity, and 0 is "none given", not "no shadow".
+    // The shadows: the red of the colour is their opacity. Many rows have 0 there and still cast shadows at full
+    // strength in the client they are made for: 0 is not "no shadow", and what the column means there is not known.
+    // Such a set gets the opacity of the 3.3.5 bands.
     const uint8_t shadow = rows.Color(&LightDataRow::shadowOpacity).r;
     const uint8_t opacity = shadow ? shadow : SHADOW_OPACITY;
     light->ShadowOpacity = Pack(opacity, opacity, opacity);
