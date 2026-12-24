@@ -35,6 +35,10 @@ class CGxDeviceVulkan : public CGxDevice {
         /// The last submission a draw sampled it in, or drew into it. Not told for the draws that name it by its number.
         uint64_t lastUse = 0;
         CGxTex* owner = nullptr;
+        /// What its image takes, unless it is a target; the block of TextureBlock it is in, or null, and its place there.
+        VkDeviceSize bytes = 0;
+        VkDeviceMemory memory = VK_NULL_HANDLE;
+        uint32_t place = 0;
         /// Its mips are made from mip 0 each time it changes.
         bool generateMips = false;
     };
@@ -100,6 +104,16 @@ class CGxDeviceVulkan : public CGxDevice {
     int32_t m_ownhwnd = 0;
     CreateStage m_createStage = CreateStage_None;
     uint64_t m_videoMemoryCheckedNs = 0;
+    /// A block of Context::m_textureMemory, and the textures in it.
+    struct TextureBlock {
+        VkDeviceMemory memory = VK_NULL_HANDLE;
+        VkDeviceSize used = 0;
+        std::vector<CGxTex*> textures;
+    };
+
+    /// Those that have a texture, and the bytes of the textures that are in none.
+    std::vector<TextureBlock> m_textureBlocks;
+    VkDeviceSize m_texturesOutside = 0;
     /// The block of memory whose textures are being moved to others.
     VkDeviceMemory m_emptiedBlock = VK_NULL_HANDLE;
     /// The device was lost this many times in a row, each less than a minute after the one before.
@@ -156,8 +170,7 @@ class CGxDeviceVulkan : public CGxDevice {
      */
     void ICheckVideoMemory();
     /**
-     * Looks at which blocks of memory the textures are in (GxVideoMemory::textures), and chooses one to empty when they leave more than
-     * a block's worth unused while memory is short.
+     * Chooses a block of memory to empty when the textures leave more than a block's worth unused while memory is short.
      */
     void ICheckTextureBlocks();
     /**
@@ -272,6 +285,14 @@ class CGxDeviceVulkan : public CGxDevice {
      */
     bool ITexUpload(CGxTex* texId);
     void ITexRelease(CGxTex* texId);
+    /**
+     * A texture has got an image: counts what it takes (GxVideoMemory::textures), in the block it is in.
+     */
+    void ITexPlaced(CGxTex* texId);
+    /**
+     * Its image is about to go.
+     */
+    void ITexTaken(Texture& texture);
     /**
      * Gives a texture another image, with texels, in place of the one it has. The draws already recorded keep the old one.
      */

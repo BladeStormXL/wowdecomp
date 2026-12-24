@@ -361,6 +361,7 @@ void CGxDeviceVulkan::ITexCreate(CGxTex* texId) {
     texture->generateMips = generateMips;
     texId->m_apiSpecificData = texture;
     texId->m_needsCreation = 0;
+    this->ITexPlaced(texId);
 
     if (target) {
         // The game may sample it before it draws into it.
@@ -697,6 +698,7 @@ void CGxDeviceVulkan::ITexRelease(CGxTex* texId) {
 
     this->ITargetForget(texId);
     this->m_bindless.RemoveImage(texture->slot);
+    this->ITexTaken(*texture);
     this->m_frames.Retire(texture->image);
     delete texture;
     texId->m_apiSpecificData = nullptr;
@@ -705,8 +707,10 @@ void CGxDeviceVulkan::ITexRelease(CGxTex* texId) {
 void CGxDeviceVulkan::ITexReplaceImage(CGxTex* texId, const GxVk::Image& image) {
     Texture& texture = *static_cast<Texture*>(texId->m_apiSpecificData);
     this->m_bindless.RemoveImage(texture.slot);
+    this->ITexTaken(texture);
     this->m_frames.Retire(texture.image);
     texture.image = image;
+    this->ITexPlaced(texId);
     texture.slot = this->m_bindless.AddImage(image.view);
     texture.stageWord = 0;
     this->ITexRebind(texId);

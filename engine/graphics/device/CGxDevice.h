@@ -86,6 +86,8 @@ struct GxVideoMemory {
     uint32_t clock = 0;
     /// There is little left: what the picture does without is not kept.
     bool isShort = false;
+    /// The window has the focus: without it the budget may be low for as long as another program is in front.
+    bool hasFocus = false;
 };
 
 class CGxDevice {

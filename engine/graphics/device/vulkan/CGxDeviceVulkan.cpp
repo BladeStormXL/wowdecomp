@@ -341,6 +341,7 @@ void CGxDeviceVulkan::IDestroyDevice() {
     }
 
     this->m_vk.Destroy();
+    this->m_emptiedBlock = VK_NULL_HANDLE;
 }
 
 void CGxDeviceVulkan::IRestoreDevice() {
@@ -545,12 +546,16 @@ void CGxDeviceVulkan::ICheckVideoMemory() {
         CGxDevice::Log("Vulkan: video memory is %s: %llu MB in use of the %llu Windows gives", isShort ? "short" : "no longer short", static_cast<unsigned long long>(use.used >> 20),
             static_cast<unsigned long long>(use.budget >> 20));
         memory.isShort = isShort;
-        this->m_frames.SetShort(isShort);
     }
+
+    // A device made again has forgotten it.
+    this->m_frames.SetShort(isShort);
 
     memory.used = use.used;
     memory.budget = use.budget;
-    memory.textureBlocks = use.textureBlocks;
+    memory.textureBlocks = use.textureBlocks + this->m_texturesOutside;
+    // The budget of a test is no other program's doing, and its window may never have the focus.
+    memory.hasFocus = this->m_windowFocus || use.forced;
     memory.textureBlockSize = this->m_vk.m_textureBlockBytes;
     memory.looks++;
     // A time without frames leaves no texture unused.
@@ -565,78 +570,53 @@ void CGxDeviceVulkan::ICheckVideoMemory() {
 }
 
 void CGxDeviceVulkan::ICheckTextureBlocks() {
-    struct Block {
-        VkDeviceMemory memory = VK_NULL_HANDLE;
-        VkDeviceSize used = 0;
-    };
-
-    GxVideoMemory& memory = this->m_videoMemory;
-    std::vector<Block> blocks;
-    uint64_t outside = 0;
-    memory.textures = 0;
-
-    for (CGxTex* texId = this->m_textures.Head(); texId; texId = this->m_textures.Next(texId)) {
-        const Texture* texture = static_cast<const Texture*>(texId->m_apiSpecificData);
-
-        if (!texture || texId->m_flags.m_renderTarget || texId->m_format == GxTex_D24X8) {
-            continue;
-        }
-
-        VmaAllocationInfo place = {};
-        vmaGetAllocationInfo(this->m_vk.m_allocator, texture->image.allocation, &place);
-
-        if (!texture->image.inTextureMemory) {
-            outside += place.size;
-            continue;
-        }
-
-        auto block = std::ranges::find(blocks, place.deviceMemory, &Block::memory);
-
-        if (block == blocks.end()) {
-            block = blocks.insert(block, { place.deviceMemory });
-        }
-
-        block->used += place.size;
-        memory.textures += place.size;
-    }
-
-    const uint64_t filled = memory.textures;
-    const uint64_t unused = memory.textureBlocks - std::min(memory.textureBlocks, filled);
-    memory.textures += outside;
-    memory.textureBlocks += outside;
+    const GxVideoMemory& memory = this->m_videoMemory;
     this->m_emptiedBlock = VK_NULL_HANDLE;
 
-    if (!memory.isShort || blocks.size() < 2 || unused < memory.textureBlockSize * 5 / 4) {
+    if (!memory.isShort || this->m_textureBlocks.size() < 2) {
+        return;
+    }
+
+    uint64_t filled = 0;
+
+    for (const TextureBlock& block : this->m_textureBlocks) {
+        filled += block.used;
+    }
+
+    if (memory.textureBlocks < this->m_texturesOutside + filled + memory.textureBlockSize * 5 / 4) {
         return;
     }
 
     // The others have to have room for all of it, and some to spare: a texture does not fit in every gap.
-    const Block& least = *std::ranges::min_element(blocks, {}, &Block::used);
+    const TextureBlock& least = *std::ranges::min_element(this->m_textureBlocks, {}, &TextureBlock::used);
 
-    if ((blocks.size() - 1) * memory.textureBlockSize - (filled - least.used) > least.used + least.used / 4) {
+    if ((this->m_textureBlocks.size() - 1) * memory.textureBlockSize - (filled - least.used) > least.used + least.used / 4) {
         this->m_emptiedBlock = least.memory;
     }
 }
 
 void CGxDeviceVulkan::IEmptyTextureBlock() {
     constexpr VkDeviceSize FRAME_BYTES = 4 * 1024 * 1024;
-    VkDeviceSize moved = 0;
 
     if (!this->m_emptiedBlock) {
         return;
     }
 
-    for (CGxTex* texId = this->m_textures.Head(); texId; texId = this->m_textures.Next(texId)) {
-        Texture* texture = static_cast<Texture*>(texId->m_apiSpecificData);
+    const auto block = std::ranges::find(this->m_textureBlocks, this->m_emptiedBlock, &TextureBlock::memory);
 
-        if (!texture || !texture->image.inTextureMemory || texture->image.layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
-            continue;
-        }
+    if (block == this->m_textureBlocks.end()) {
+        this->m_emptiedBlock = VK_NULL_HANDLE;
+        return;
+    }
 
-        VmaAllocationInfo place = {};
-        vmaGetAllocationInfo(this->m_vk.m_allocator, texture->image.allocation, &place);
+    // A copy: each one that moves leaves the list, which goes with the last of them.
+    const std::vector<CGxTex*> textures = block->textures;
+    VkDeviceSize moved = 0;
 
-        if (place.deviceMemory != this->m_emptiedBlock) {
+    for (CGxTex* texId : textures) {
+        const Texture* texture = static_cast<const Texture*>(texId->m_apiSpecificData);
+
+        if (texture->image.layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
             continue;
         }
 
@@ -644,14 +624,68 @@ void CGxDeviceVulkan::IEmptyTextureBlock() {
             return;
         }
 
+        const VkDeviceSize bytes = texture->bytes;
+
         if (!this->ITexMove(texId)) {
             break;
         }
 
-        moved += place.size;
+        moved += bytes;
     }
 
     this->m_emptiedBlock = VK_NULL_HANDLE;
+}
+
+void CGxDeviceVulkan::ITexPlaced(CGxTex* texId) {
+    Texture& texture = *static_cast<Texture*>(texId->m_apiSpecificData);
+
+    if (texId->m_flags.m_renderTarget || texId->m_format == GxTex_D24X8) {
+        return;
+    }
+
+    VmaAllocationInfo place = {};
+    vmaGetAllocationInfo(this->m_vk.m_allocator, texture.image.allocation, &place);
+    texture.bytes = place.size;
+    this->m_videoMemory.textures += place.size;
+
+    if (!texture.image.inTextureMemory) {
+        this->m_texturesOutside += place.size;
+        return;
+    }
+
+    auto block = std::ranges::find(this->m_textureBlocks, place.deviceMemory, &TextureBlock::memory);
+
+    if (block == this->m_textureBlocks.end()) {
+        block = this->m_textureBlocks.insert(block, { place.deviceMemory });
+    }
+
+    texture.memory = place.deviceMemory;
+    texture.place = static_cast<uint32_t>(block->textures.size());
+    block->used += place.size;
+    block->textures.push_back(texId);
+}
+
+void CGxDeviceVulkan::ITexTaken(Texture& texture) {
+    this->m_videoMemory.textures -= texture.bytes;
+
+    if (!texture.memory) {
+        this->m_texturesOutside -= texture.bytes;
+        texture.bytes = 0;
+        return;
+    }
+
+    const auto block = std::ranges::find(this->m_textureBlocks, texture.memory, &TextureBlock::memory);
+    CGxTex* last = block->textures.back();
+    static_cast<Texture*>(last->m_apiSpecificData)->place = texture.place;
+    block->textures[texture.place] = last;
+    block->textures.pop_back();
+    block->used -= texture.bytes;
+    texture.memory = VK_NULL_HANDLE;
+    texture.bytes = 0;
+
+    if (block->textures.empty()) {
+        this->m_textureBlocks.erase(block);
+    }
 }
 
 void CGxDeviceVulkan::ScenePresent() {
