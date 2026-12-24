@@ -36,6 +36,15 @@ namespace Ecs {
         uint64_t (*find)(uint64_t guid);
         /** A line of the host or of an extension; `name` is null for the host. */
         void (*log)(const char* name, int32_t level, const char* text);
+        /** The millisecond clock that the times of auras and casts are counted on. */
+        uint32_t (*now)();
+        /**
+         * The aura slots of a unit or a player that hold a spell, in the order of the slots: writes the first `most`
+         * of them and returns how many there are.
+         */
+        uint32_t (*auras)(void* object, ext_aura* out, uint32_t most);
+        /** The cast and the channel a unit or a player shows; now_ms and reserved are not its to fill. */
+        void (*cast)(void* object, ext_cast* out);
         /** Gives back the memory of a box, and nothing else: no object, no entity may be touched from here. */
         void (*freeBox)(uint32_t box, void* data);
     };

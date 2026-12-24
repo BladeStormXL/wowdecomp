@@ -3,6 +3,7 @@
 #include "engine/ui/script/FrameScript.h"
 #include "third-party/lua-5.1/src/lua.h"
 #include "game/data/db/DBClient.h"
+#include "game/ecs/Ecs.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/Types.h"
@@ -714,3 +715,178 @@ static void SceneAuraLoad(Script& script) {
 }
 
 static SceneEntry s_auraLoad("aura-load", "200 units, 10 then 40 auras on each, a cast on each: memory, time of an aura message and time of a frame, in the log", SceneAuraLoad);
+
+// ---- Scene "aura-copies": what an extension reads of the auras and of the cast of a unit, against what the server
+// sent. The scene is the extension: it opens a table as a loader would, and asks for "client.Auras.1" and
+// "client.Cast.1" through it.
+
+static const ext_api* s_api;
+static ext_component s_guidCopy, s_aurasCopy, s_castCopy;
+static std::map<uint64_t, ext_auras> s_readAuras; // what the system was given in its last run, by GUID
+static std::map<uint64_t, ext_cast> s_readCast;
+
+static void ReadCopies(const ext_rows* rows) {
+    for (uint32_t i = 0; i < rows->count; i++) {
+        uint64_t guid = EXT_AT(const ext_guid, rows->columns[0], i)->guid;
+        s_readAuras[guid] = *EXT_AT(const ext_auras, rows->columns[1], i);
+        s_readCast[guid] = *EXT_AT(const ext_cast, rows->columns[2], i);
+    }
+}
+
+static const ext_auras* AurasOf(uint64_t guid) {
+    return static_cast<const ext_auras*>(s_api->get(s_api, s_api->entity_of(s_api, guid), s_aurasCopy));
+}
+
+static const ext_cast* CastOf(uint64_t guid) {
+    return static_cast<const ext_cast*>(s_api->get(s_api, s_api->entity_of(s_api, guid), s_castCopy));
+}
+
+static void OpenCopies(const char* name) {
+    s_api = Ecs::Open(name);
+    Check(s_api != nullptr, "a table is open for %s", name);
+
+    if (!s_api) {
+        return;
+    }
+
+    s_guidCopy = s_api->component_find(s_api, "client.Guid.1");
+    s_aurasCopy = s_api->component_find(s_api, "client.Auras.1");
+    s_castCopy = s_api->component_find(s_api, "client.Cast.1");
+    Check(s_guidCopy && s_aurasCopy && s_castCopy, "client.Auras.1 and client.Cast.1 are found");
+    Check(!s_api->component_find(s_api, "client.Auras.2") && !s_api->component_find(s_api, "client.Cast.2") && !s_api->component_find(s_api, "client.Auras"),
+        "another version of them is not");
+}
+
+static bool SameAura(const ext_aura& aura, const AuraSlot& sent, uint64_t caster, uint32_t now) {
+    int32_t left = static_cast<int32_t>(aura.end_ms - now);
+    return aura.spell == sent.spell && aura.slot == sent.slot && aura.flags == sent.flags && aura.level == sent.level && aura.stacks == sent.stacks && aura.caster == caster
+        && aura.duration_ms == sent.durationMs && left > static_cast<int32_t>(sent.durationMs) - 2000 && left <= static_cast<int32_t>(sent.durationMs);
+}
+
+static void SceneAuraCopies(Script& script) {
+    static std::vector<AuraSlot> sent;
+    BuildPlayer(0, 1519, PLACE[0], PLACE[1], PLACE[2], PLACE[3]);
+    StepsEnterWorld(script);
+
+    script.After(1000, "people arrive", [] {
+        MakePeople(PLACE);
+        SendPeople();
+    });
+    script.When("they are there", [] { return Present({ &s_dummy, &s_crowded, &s_pet, &s_far, &s_mage, &s_doomed, &s_friend }); }, 10000, [] {
+        FindPlainBuffs(70);
+        Check(s_plain.size() == 70, "%u plain buffs were found in the spell records, of 70", static_cast<uint32_t>(s_plain.size()));
+    });
+    script.After(500, "an extension asks for the copies and reads them in a system", [] {
+        OpenCopies("scene-copies");
+
+        if (s_api) {
+            ext_term terms[3] = { { s_guidCopy, EXT_READ, 0 }, { s_aurasCopy, EXT_READ, 0 }, { s_castCopy, EXT_READ, 0 } };
+            Check(s_api->system_create(s_api, "read", s_api->phase(s_api, "Update"), terms, 3, ReadCopies, nullptr) == EXT_OK, "its system is made");
+        }
+    });
+    script.After(500, "nobody has an aura or a cast yet", [] {
+        const ext_auras* auras = AurasOf(s_dummy.guid);
+        const ext_cast* cast = CastOf(s_mage.guid);
+        Check(auras && auras->count == 0 && auras->total == 0 && auras->now_ms != 0, "a unit without aura: an empty list");
+        Check(cast && cast->spell == 0 && cast->channel_spell == 0 && cast->now_ms != 0, "a unit without cast: no spell");
+        Check(AurasOf(g_server.player.guid) && CastOf(g_server.player.guid) && AurasOf(s_friend.guid), "the character and another player have them too");
+        Check(s_readAuras.count(s_dummy.guid) && s_readAuras[s_dummy.guid].count == 0 && s_readCast.count(s_mage.guid) && s_readCast[s_mage.guid].spell == 0,
+            "the system was given the same, for %u units and players", static_cast<uint32_t>(s_readAuras.size()));
+
+        sent = {
+            { 0, SPELL_INTELLECT, BUFF, 80, 1, s_friend.guid, 600000 },
+            { 1, SPELL_MARK, BUFF, 80, 1, g_server.player.guid, 300000 },
+            { 2, SPELL_FORTITUDE, static_cast<uint8_t>(BUFF | AURA_FLAG_SELF_CAST), 80, 1, 0, 120000 },
+            { 5, SPELL_PAIN, DEBUFF, 70, 3, s_mage.guid, 18000 },
+        };
+        SendAuras(s_dummy.guid, sent, false);
+        SendSpellStart(s_mage.guid, 0, SPELL_FIREBALL, 3000, s_dummy.guid);
+        SetChannelFields(s_pet, SPELL_DRAIN_LIFE, s_mage.guid);
+        SendChannelStart(s_pet.guid, SPELL_DRAIN_LIFE, 8000);
+    });
+    script.After(500, "a unit has four auras, one casts, one channels", [] {
+        const ext_auras* auras = AurasOf(s_dummy.guid);
+        Check(auras && auras->count == 4 && auras->total == 4, "four auras are read (%u of %u)", auras ? auras->count : 0, auras ? auras->total : 0);
+
+        if (auras && auras->count == 4) {
+            Check(SameAura(auras->aura[0], sent[0], s_friend.guid, auras->now_ms) && SameAura(auras->aura[1], sent[1], g_server.player.guid, auras->now_ms)
+                && SameAura(auras->aura[2], sent[2], s_dummy.guid, auras->now_ms) && SameAura(auras->aura[3], sent[3], s_mage.guid, auras->now_ms),
+                "each is what the server sent: spell, slot, flags, level, doses, caster, duration, end");
+            const ext_auras& read = s_readAuras[s_dummy.guid];
+            Check(read.count == 4 && read.total == 4 && !memcmp(read.aura, auras->aura, 4 * sizeof(ext_aura)), "the system was given the same four");
+        }
+
+        const ext_cast* cast = CastOf(s_mage.guid);
+        Check(cast && cast->spell == SPELL_FIREBALL && cast->end_ms - cast->start_ms == 3000 && cast->now_ms - cast->start_ms < 2000 && cast->channel_spell == 0,
+            "the cast of the mage is read: spell %u, %u ms, started %u ms ago, aimed at %016llx", cast ? cast->spell : 0, cast ? cast->end_ms - cast->start_ms : 0,
+            cast ? cast->now_ms - cast->start_ms : 0, static_cast<unsigned long long>(cast ? cast->object : 0));
+        const ext_cast& readCast = s_readCast[s_mage.guid];
+        Check(cast && readCast.spell == cast->spell && readCast.start_ms == cast->start_ms && readCast.end_ms == cast->end_ms && readCast.object == cast->object, "the system was given the same cast");
+        const ext_cast* channel = CastOf(s_pet.guid);
+        Check(channel && channel->channel_spell == SPELL_DRAIN_LIFE && channel->channel_end_ms - channel->channel_start_ms == 8000 && channel->spell == 0,
+            "the channel of the pet is read: spell %u, %u ms", channel ? channel->channel_spell : 0, channel ? channel->channel_end_ms - channel->channel_start_ms : 0);
+        Check(CastOf(s_dummy.guid) && CastOf(s_dummy.guid)->spell == 0 && AurasOf(s_mage.guid) && AurasOf(s_mage.guid)->count == 0, "the others have none");
+
+        std::vector<AuraSlot> many;
+
+        for (uint32_t i = 0; i < 70; i++) {
+            many.push_back({ static_cast<uint8_t>(3 * i), s_plain[i], BUFF, 80, 1, s_friend.guid, 600000 });
+        }
+
+        SendAuras(s_crowded.guid, many, true);
+        SendSpellFailure(s_mage.guid, 0, SPELL_FIREBALL, static_cast<uint8_t>(SpellCastResult::SPELL_FAILED_INTERRUPTED));
+    });
+    script.After(500, "a unit has 70 auras, the cast of the mage has failed, the dummy goes out of range", [] {
+        const ext_auras* auras = AurasOf(s_crowded.guid);
+        Check(auras && auras->count == EXT_AURAS_MOST && auras->total == 70, "the list is full: %u of %u", auras ? auras->count : 0, auras ? auras->total : 0);
+
+        if (auras && auras->count == EXT_AURAS_MOST) {
+            bool inOrder = true;
+
+            for (uint32_t i = 0; i < EXT_AURAS_MOST; i++) {
+                inOrder &= auras->aura[i].slot == 3 * i && auras->aura[i].spell == s_plain[i];
+            }
+
+            Check(inOrder, "it holds the first 64, in the order of their slots");
+        }
+
+        const ext_auras& read = s_readAuras[s_crowded.guid];
+        Check(read.count == EXT_AURAS_MOST && read.total == 70, "the system was given the same");
+        const ext_cast* cast = CastOf(s_mage.guid);
+        Check(cast && cast->spell == 0, "the mage casts nothing any more");
+        Check(s_readCast[s_mage.guid].spell == 0, "the system was told too");
+        g_server.auras.erase(s_dummy.guid);
+        Update().OutOfRange({ s_dummy.guid }).Send();
+    });
+    script.After(500, "the dummy returns, and the server says nothing of its auras", [] {
+        Check(s_api && !s_api->entity_of(s_api, s_dummy.guid), "out of range, the extension does not know it");
+        Update().Create(s_dummy).Send();
+    });
+    script.After(500, "its auras are read as before; the extension goes", [] {
+        const ext_auras* auras = AurasOf(s_dummy.guid);
+        Check(auras && auras->count == 4 && auras->total == 4 && auras->aura[3].spell == SPELL_PAIN && auras->aura[3].slot == 5, "the four auras it kept are read");
+        Ecs::Close(s_api);
+        s_api = nullptr;
+        s_readAuras.clear();
+        s_readCast.clear();
+    });
+    script.After(500, "another extension comes and reads without a system", [] {
+        Check(s_readAuras.empty(), "the system of the first one runs no more");
+        OpenCopies("scene-again");
+    });
+    script.After(500, "it reads the same", [] {
+        const ext_auras* auras = s_api ? AurasOf(s_crowded.guid) : nullptr;
+        const ext_cast* channel = s_api ? CastOf(s_pet.guid) : nullptr;
+        Check(auras && auras->count == EXT_AURAS_MOST && auras->total == 70, "the 70 auras, a full list");
+        Check(channel && channel->channel_spell == SPELL_DRAIN_LIFE, "the channel of the pet");
+    });
+    // The table stays open through the logout: the entities must all leave with it there.
+    StepsLogout(script);
+    script.After(0, "the extension goes", [] {
+        Ecs::Close(s_api);
+        s_api = nullptr;
+    });
+    StepsQuit(script);
+}
+
+static SceneEntry s_auraCopies("aura-copies", "an extension reads client.Auras.1 and client.Cast.1 of units: four auras, a cast, a channel, a full list of 70, out of range and back", SceneAuraCopies);

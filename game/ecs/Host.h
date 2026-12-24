@@ -38,6 +38,14 @@ namespace Ecs {
         void* data;
     };
 
+    // What the client publishes of its units and players for the extensions that ask for it: a copy of data the client
+    // owns elsewhere. It is on no entity until a table has found its name, and leaves them all with the last such table.
+    enum Copy : uint32_t {
+        COPY_AURAS, // "client.Auras.1"
+        COPY_CAST,  // "client.Cast.1"
+        NUM_COPIES
+    };
+
     enum Mode : uint32_t {
         MODE_NONE,   // not in a callback: setup
         MODE_EVENT,  // enter, world enter, field changes: reads and writes
@@ -66,6 +74,7 @@ namespace Ecs {
         uint32_t sizes[MAX_TERMS]; // term i is field i of the query
         bool readsTransform;
         bool active;
+        uint32_t readsCopies; // one bit for each Copy in its terms
     };
 
     struct LifeWatch {
@@ -100,6 +109,8 @@ namespace Ecs {
         bool closing;     // closed inside a phase: freed at the next BeginFrame
         bool removed;     // nothing registered is left
         bool setupWaits;  // registered inside a phase: starts at the next BeginFrame
+        uint32_t copies;        // one bit for each Copy it found by name
+        uint32_t copiesCounted; // those that count in Host::copyUsers
         const char* lastError;
         std::vector<Component> components;
         std::vector<System*> systems;
@@ -133,6 +144,10 @@ namespace Ecs {
         ecs_entity_t lifeId;
         ecs_entity_t announcedId;
         ecs_entity_t boxIds[NUM_BOXES];
+        ecs_entity_t copyIds[NUM_COPIES];
+        ecs_query_t* copyQueries[NUM_COPIES];
+        uint32_t copyUsers[NUM_COPIES];   // tables that found it: it is on every unit and player while there is one
+        uint32_t copyReaders[NUM_COPIES]; // running systems that read it: it is written in each frame while there is one
         ecs_table_t* birthTables[NUM_TYPES];
         ecs_query_t* transformQuery;
 
@@ -180,6 +195,10 @@ namespace Ecs {
     void HostLog(int32_t level, const char* text);
     void ClientLog(const char* name, int32_t level, const char* text);
     void RefreshWork();
+    uint32_t CopySize(uint32_t copy);
+    void CopyUse(uint32_t copy);
+    void CopyDrop(uint32_t copy);
+    void CopyFill(uint32_t copy, void* object, void* out);
 
     // Extensions.cpp
     bool Invoke(Table* table, Mode mode, void (*thunk)(void* data), void* data);

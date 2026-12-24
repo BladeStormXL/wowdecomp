@@ -62,6 +62,13 @@ namespace Ecs {
         }
 
         g_phaseWork[PHASE_AFTER_NETWORK] += static_cast<uint32_t>(host->changed.size() + host->notes.size());
+
+        // A copy that a system of any phase reads is written at the end of the network poll.
+        if (host->worldPresent) {
+            for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+                g_phaseWork[PHASE_AFTER_NETWORK] += host->copyReaders[copy];
+            }
+        }
     }
 
     static FatalFunc s_fatal;
@@ -160,6 +167,10 @@ namespace Ecs {
 
         static const ecs_iter_action_t freeBox[NUM_BOXES] = { FreeAuras, FreeCast };
 
+        for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+            host->copyIds[copy] = NewComponent(world, CopySize(copy), 8);
+        }
+
         for (uint32_t box = 0; box < NUM_BOXES; box++) {
             host->boxIds[box] = NewComponent(world, sizeof(BoxSlot), alignof(BoxSlot));
             ecs_type_hooks_t hooks = {};
@@ -197,6 +208,11 @@ namespace Ecs {
         query.terms[2].inout = EcsInOutNone;
         host->transformQuery = ecs_query_init(world, &query);
 
+        for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+            query.terms[0].id = host->copyIds[copy];
+            host->copyQueries[copy] = ecs_query_init(world, &query);
+        }
+
         std::unique_lock<std::shared_mutex> lock(g_tablesLock);
         s_host = host;
     }
@@ -221,6 +237,10 @@ namespace Ecs {
         }
 
         ecs_query_fini(host->transformQuery);
+
+        for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+            ecs_query_fini(host->copyQueries[copy]);
+        }
         ecs_fini(host->world);
 
         {
@@ -266,6 +286,14 @@ namespace Ecs {
         if (HasBoxes(typeId)) {
             for (uint32_t box = 0; box < NUM_BOXES; box++) {
                 static_cast<BoxSlot*>(ecs_get_mut_id(world, entity, host->boxIds[box]))->data = nullptr;
+            }
+
+            // The object is not whole yet: its copies start empty.
+            for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+                if (host->copyUsers[copy]) {
+                    ecs_add_id(world, entity, host->copyIds[copy]);
+                    memset(ecs_get_mut_id(world, entity, host->copyIds[copy]), 0, CopySize(copy));
+                }
             }
         }
 
@@ -382,6 +410,86 @@ namespace Ecs {
 
     uint32_t ObjectCount() {
         return s_host ? s_host->objectCount : 0;
+    }
+
+    // ---- Copies of client data for extensions
+
+    uint32_t CopySize(uint32_t copy) {
+        return copy == COPY_AURAS ? sizeof(ext_auras) : sizeof(ext_cast);
+    }
+
+    // One more table uses the copy. The first one puts it, empty, on every unit and player, here or out of range.
+    void CopyUse(uint32_t copy) {
+        Host* host = s_host;
+
+        if (host->copyUsers[copy]++) {
+            return;
+        }
+
+        host->batch.clear();
+        ecs_iter_t it = ecs_each_id(host->world, host->boxIds[0]);
+
+        while (ecs_each_next(&it)) {
+            host->batch.insert(host->batch.end(), it.entities, it.entities + it.count);
+        }
+
+        for (ecs_entity_t entity : host->batch) {
+            ecs_add_id(host->world, entity, host->copyIds[copy]);
+            memset(ecs_get_mut_id(host->world, entity, host->copyIds[copy]), 0, CopySize(copy));
+        }
+
+        host->batch.clear();
+    }
+
+    // The last table that used the copy takes it off every entity.
+    void CopyDrop(uint32_t copy) {
+        Host* host = s_host;
+
+        if (!--host->copyUsers[copy]) {
+            ecs_remove_all(host->world, host->copyIds[copy]);
+        }
+    }
+
+    // Writes the copy of one object from what the client holds now.
+    void CopyFill(uint32_t copy, void* object, void* out) {
+        const Client& client = s_host->client;
+        uint32_t now = client.now ? client.now() : 0;
+
+        if (copy == COPY_AURAS) {
+            ext_auras* auras = static_cast<ext_auras*>(out);
+            uint32_t total = client.auras ? client.auras(object, auras->aura, EXT_AURAS_MOST) : 0;
+            auras->count = total < EXT_AURAS_MOST ? total : EXT_AURAS_MOST;
+            auras->total = total;
+            auras->now_ms = now;
+            auras->reserved = 0;
+        } else {
+            ext_cast* cast = static_cast<ext_cast*>(out);
+
+            if (client.cast) {
+                client.cast(object, cast);
+            } else {
+                memset(cast, 0, sizeof(*cast));
+            }
+
+            cast->now_ms = now;
+            cast->reserved = 0;
+        }
+    }
+
+    // The copy of every announced unit and player, written once for all the systems of the frame that read it.
+    static void PublishCopy(uint32_t copy) {
+        Host* host = s_host;
+        ecs_iter_t it = ecs_query_iter(host->world, host->copyQueries[copy]);
+        size_t size = CopySize(copy);
+
+        while (ecs_query_next(&it)) {
+            uint8_t* copies = static_cast<uint8_t*>(ecs_field_w_size(&it, size, 0));
+            const Legacy* objects = static_cast<const Legacy*>(ecs_field_w_size(&it, sizeof(Legacy), 1));
+
+            for (int32_t i = 0; i < it.count; i++) {
+                CopyFill(copy, objects[i].object, copies + size * static_cast<size_t>(i));
+            }
+        }
     }
 
     // ---- Boxes
@@ -706,6 +814,12 @@ namespace Ecs {
         if (phase == PHASE_AFTER_NETWORK) {
             GiveOutLives();
             GiveOutFields();
+
+            for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+                if (host->copyReaders[copy]) {
+                    PublishCopy(copy);
+                }
+            }
         }
 
         if (!host->phaseSystems[phase].empty()) {
