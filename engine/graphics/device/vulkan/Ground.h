@@ -47,8 +47,10 @@ struct GroundLeftOut {
     uint32_t noSlots = 0;
     /// No memory when it was made, or a number nobody told of.
     uint32_t noRoom = 0;
-    /// Its pipeline is on its way, or was refused.
+    /// Its programs or its pipeline are on their way, or were refused.
     uint32_t noPipeline = 0;
+    /// Its kind is not drawn before all the chunks a view shows of it are written, some of them in each submission.
+    uint32_t unwritten = 0;
 };
 
 /**
@@ -75,11 +77,15 @@ class Ground {
     uint32_t Generation() const { return this->m_generation; }
 
     /**
-     * Has the ground drawn by other programs from the next submission on. Those of before are no longer read once it has begun.
+     * Has the ground drawn by other programs from the next submission on, and by our own where these have none. Those of before are no
+     * longer read once it has begun.
      *
-     * @param programs  null for our own
+     * A kind of chunk goes to one of the two once it is known whether the others have programs for it: until then its chunks are
+     * given back, and also until all those a view shows are written. So a kind never changes from our programs to others.
+     *
+     * @param programs  null for our own alone
      */
-    void SetPrograms(std::shared_ptr<const GroundPrograms> programs);
+    void SetPrograms(std::shared_ptr<GroundPrograms> programs);
     /**
      * Gives the image behind one of the pictures the screen shares, such as after a new size of the screen. It waits for the card.
      *
@@ -120,6 +126,16 @@ class Ground {
 
     const GroundLeftOut& LeftOut() const { return this->m_leftOut; }
 
+    /// Which programs draw a kind.
+    enum class DrawnBy {
+        /// None yet: its chunks are given back.
+        Nobody,
+        Own,
+        Others,
+    };
+
+    DrawnBy WhoDraws(const GroundKind& kind) const;
+
     /** For the tools. */
     struct Use {
         /// Of the card.
@@ -144,6 +160,9 @@ class Ground {
     static constexpr uint32_t NONE = UINT32_MAX;
     /// The chunks of a page of blocks: a page stays where it is, since the records have the addresses.
     static constexpr uint32_t PAGE_CHUNKS = 256;
+    /// In m_drawers.
+    static constexpr uint32_t OWN = 0;
+    static constexpr uint32_t OTHERS = 1;
 
     /** The heights on the border of a chunk, from the west or from the north on. */
     struct Border {
@@ -174,8 +193,9 @@ class Ground {
         /// m_pictureChanges when its run was made, and when its pictures were last looked at.
         uint64_t runMade = 0;
         uint64_t looked = 0;
-        /// m_blockVersion when its blocks were written, 0 for not yet.
+        /// m_blockVersion when its blocks were written, 0 for not yet, and the drawer they were written for.
         uint32_t blockVersion = 0;
+        uint32_t drawer = OWN;
         /// The submission its moving layers were last written in.
         uint64_t moved = 0;
     };
@@ -190,6 +210,27 @@ class Ground {
         GroundPicture image;
         /// m_pictureChanges after its last change, 0 before it was looked at.
         uint64_t changed = 0;
+    };
+
+    /** Programs, and the blocks they read. */
+    struct Drawer {
+        /// Null for the others when there are none.
+        std::shared_ptr<GroundPrograms> programs;
+        GroundPrograms::Sizes sizes;
+        /// Its part of the block of the view.
+        VkDeviceSize viewOffset = 0;
+        /// The two blocks of each chunk it draws, one after the other: made when a view shows a chunk of the page.
+        std::vector<Buffer> pages;
+    };
+
+    /** What draws the chunks of a kind. */
+    struct KindState {
+        /// OWN or OTHERS, once it is decided.
+        std::optional<uint32_t> drawer;
+        const Program* vertex = nullptr;
+        const Program* pixel = nullptr;
+        /// Its chunks are drawn. Before that no frame reads what is written of them.
+        bool open = false;
     };
 
     /** The calls of one pipeline: a command for every place from the first to the last one that is drawn. */
@@ -239,14 +280,21 @@ class Ground {
     void MoveOrigin(const C3Vector& camera);
     /// To m_origin.
     bool MoveVertices(VkPipeline mover);
-    /// Makes a chunk ready to be drawn. @return false when it is not, and it is counted in m_leftOut
-    bool Refresh(Chunk& chunk);
+    /// Makes a chunk ready to be drawn by a drawer. @return false when it is not, and it is counted in m_leftOut
+    bool Refresh(Chunk& chunk, uint32_t drawer);
     bool MakeRun(Chunk& chunk);
     bool WriteBlocks(Chunk& chunk);
     bool WriteRecord(const Chunk& chunk);
     /// @param first  of the submission
     bool WriteView(bool first);
-    VkPipeline FindPipeline(const GroundKind& kind, const TargetFormats& targets);
+    /// Finds out who draws a kind, if that is known by now.
+    void Decide(const GroundKind& kind);
+    void GiveToOwn(const GroundKind& kind);
+    /// The kinds of the living chunks have to be written before they are drawn again.
+    void CloseKinds();
+    void SetDrawers();
+    /// @param first  of the submission
+    VkPipeline FindPipeline(const GroundKind& kind, const TargetFormats& targets, bool first);
     /// @return false without memory for them
     bool MakeCommands(const std::array<VkPipeline, GroundKind::COUNT>& pipelines);
     /// What the last Prepare kept is not drawn any more.
@@ -255,7 +303,8 @@ class Ground {
     void ReleaseMemory();
     /// Before the first write of a view to what draws of earlier submissions read.
     void BeginRewrite();
-    GroundAddresses Addresses(uint32_t place) const;
+    /// Of the blocks a chunk has now.
+    GroundAddresses Addresses(const Chunk& chunk) const;
 
     Context* m_context = nullptr;
     Frames* m_frames = nullptr;
@@ -267,11 +316,12 @@ class Ground {
     /// The limits of the card, once it is known.
     uint32_t m_mostPlaces = 0;
 
-    std::shared_ptr<const GroundPrograms> m_drawnBy;
-    std::shared_ptr<const GroundPrograms> m_nextDrawnBy;
-    GroundPrograms::Sizes m_sizes;
-    /// The programs of each kind, found once.
-    std::array<std::optional<GroundPrograms::Pair>, GroundKind::COUNT> m_pairs;
+    std::array<Drawer, 2> m_drawers;
+    /// The others from the next submission on, when that is to change.
+    std::optional<std::shared_ptr<GroundPrograms>> m_nextOthers;
+    std::array<KindState, GroundKind::COUNT> m_kinds;
+    /// What the chunks of kinds that are not open took in this submission.
+    std::chrono::steady_clock::duration m_writing = {};
     GroundPipelines m_pipelines;
     const Program* m_mover = nullptr;
 
@@ -285,8 +335,6 @@ class Ground {
     CardArray m_pixelRecords;
     CardArray m_vertexRecords;
     CardArray m_indices;
-    /// The two blocks of each chunk, one after the other: made when a view shows a chunk of the page.
-    std::vector<Buffer> m_pages;
     Buffer m_viewBlock;
     GroundSquares m_squares;
     Image m_zeros;

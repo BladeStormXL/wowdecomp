@@ -23,9 +23,10 @@ class GroundPipelines {
     /**
      * On the main thread. It never waits.
      *
+     * @param refused  set when the driver refused it, for who has another one to draw with: the log says nothing of it then
      * @return null while the pipeline is not ready: it is asked for; and always when the driver refused it
      */
-    VkPipeline Get(const PipelineDesc& desc);
+    VkPipeline Get(const PipelineDesc& desc, bool* refused = nullptr);
     VkPipeline GetCompute(const Program* program);
 
     /// Pipelines asked for that are not there yet.
@@ -36,6 +37,10 @@ class GroundPipelines {
         /// Without programs for a compute pipeline.
         PipelineDesc desc;
         const Program* compute = nullptr;
+        /// Whoever asked first has another one to draw with.
+        bool canBeRefused = false;
+        /// Of the main thread alone.
+        bool refused = false;
         /// Of the main thread alone.
         bool ready = false;
         VkPipeline pipeline = VK_NULL_HANDLE;

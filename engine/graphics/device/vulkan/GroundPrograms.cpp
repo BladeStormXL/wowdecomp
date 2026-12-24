@@ -41,14 +41,15 @@ class OwnPrograms final : public GroundPrograms {
         return { sizeof(GroundViewGpu), sizeof(GroundLayersGpu), sizeof(GroundPlacementGpu), offsetof(GroundPlacementGpu, corner) };
     }
 
-    Pair Find(Pipelines& pipelines, const GroundKind& kind) const override {
+    Found Find(Pipelines& pipelines, const GroundKind& kind) override {
         static_assert(static_cast<uint32_t>(GroundMix::Over) == GXVK_GROUND_MIX_OVER && static_cast<uint32_t>(GroundMix::Weights) == GXVK_GROUND_MIX_WEIGHTS
             && static_cast<uint32_t>(GroundMix::Heights) == GXVK_GROUND_MIX_HEIGHTS);
         uint32_t constants[GXVK_GROUND_CONSTANTS] = {};
         constants[GXVK_GROUND_CONSTANT_LAYERS] = kind.manyLayers ? GXVK_GROUND_LAYERS : GXVK_GROUND_LAYERS_PER_SET;
         constants[GXVK_GROUND_CONSTANT_MIX] = static_cast<uint32_t>(kind.mix);
-        return { pipelines.GetProgram(Shaders::GroundVs, sizeof(Shaders::GroundVs), "GroundVs", nullptr, 0),
-            pipelines.GetProgram(Shaders::GroundPs, sizeof(Shaders::GroundPs), "GroundPs", constants, GXVK_GROUND_CONSTANTS) };
+        const Program* const vertex = pipelines.GetProgram(Shaders::GroundVs, sizeof(Shaders::GroundVs), "GroundVs", nullptr, 0);
+        const Program* const pixel = pipelines.GetProgram(Shaders::GroundPs, sizeof(Shaders::GroundPs), "GroundPs", constants, GXVK_GROUND_CONSTANTS);
+        return { vertex && pixel ? Found::State::Ready : Found::State::Never, vertex, pixel };
     }
 
     void FillView(const GroundFrame& frame, std::span<uint8_t> to) const override {

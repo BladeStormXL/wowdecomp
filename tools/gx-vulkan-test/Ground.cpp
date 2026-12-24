@@ -834,7 +834,7 @@ void CheckFarPlaces(Test& test) {
 class LargeBlocks final : public GroundPrograms {
     public:
     Sizes BlockSizes() const override { return { 2880 + 256, 848, 288, 0 }; }
-    Pair Find(Pipelines& pipelines, const GroundKind& kind) const override { return kind.manyLayers ? Pair() : this->m_own->Find(pipelines, kind); }
+    Found Find(Pipelines& pipelines, const GroundKind& kind) override { return kind.manyLayers ? Found() : this->m_own->Find(pipelines, kind); }
 
     void FillView(const GroundFrame& frame, std::span<uint8_t> to) const override {
         this->m_own->FillView(frame, to);
