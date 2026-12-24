@@ -10,6 +10,10 @@ Liquid::CTerrainVertexData::CTerrainVertexData(const TerrainLiquid& liquid, uint
 }
 
 float Liquid::CTerrainVertexData::GetHeight(uint32_t index) {
+    if (this->liquid->flat) {
+        return this->liquid->minLevel;
+    }
+
     if (this->format > LIQUID_VERTEX_HEIGHT_TEXCOORD) {
         return 0.0f;
     }
@@ -18,6 +22,10 @@ float Liquid::CTerrainVertexData::GetHeight(uint32_t index) {
 }
 
 uint8_t Liquid::CTerrainVertexData::GetDepth(uint32_t index) {
+    if (this->liquid->flat) {
+        return 0xFF;
+    }
+
     if (this->format != LIQUID_VERTEX_HEIGHT_DEPTH && this->format != LIQUID_VERTEX_DEPTH_ONLY) {
         return 0;
     }
@@ -27,7 +35,7 @@ uint8_t Liquid::CTerrainVertexData::GetDepth(uint32_t index) {
 }
 
 const uint16_t* Liquid::CTerrainVertexData::GetTexCoord(uint32_t index) {
-    if (this->format == LIQUID_VERTEX_HEIGHT_TEXCOORD) {
+    if (this->format == LIQUID_VERTEX_HEIGHT_TEXCOORD && !this->liquid->flat) {
         return &this->liquid->coords[2 * index];
     }
 

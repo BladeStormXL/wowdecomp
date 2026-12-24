@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <vector>
 #include "engine/math/C3Vector.h"
 #include "engine/math/geometry/CAaBox.h"
 #include "engine/storm/stpl.h"
@@ -46,6 +48,8 @@ class CMapArea : public CMapBaseObj {
     C2iVector tileChunkIndex;
     /// One for each texture of the tile, in its order.
     TSGrowableArray<CMapAreaTexture> m_textures;
+    /// The names of those of them the tile names by number.
+    std::vector<std::string> m_textureNames;
     /// What the file of the tile says. Null until the tile is read; a tile that was refused has an empty one.
     std::unique_ptr<TerrainTile> tile;
     /// The read in progress, while asyncObject is set.

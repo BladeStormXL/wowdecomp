@@ -2,15 +2,19 @@
 #include <windows.h>
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/world/buildings/BuildingChunks.h"
+#include "game/world/map/CMap.h"
 #include "game/world/terrain/TerrainRead.h"
+#include "game/world/World.h"
 #include "tools/render-bench/Startup.h"
 
 // See Terrain.h.
@@ -277,6 +281,21 @@ struct Sums {
     uint64_t cellsWithoutLayer = 0;
     uint64_t groundWithoutLayer = 0;
     uint64_t chunksWithoutLayer = 0;
+    uint64_t chunksWithoutAnyLayer = 0;
+    uint64_t cellsOfChunksWithoutAnyLayer = 0;
+    uint64_t buildingsWithSets = 0;
+    uint64_t chunksOverDrawnLayers = 0;
+    uint64_t mostLayers = 0;
+    uint64_t texturesByNumber = 0;
+    uint64_t texturesWithHeight = 0;
+    uint64_t texturesWithScale = 0;
+    uint64_t tilesWithHeight = 0;
+    uint64_t doodadsByNumber = 0;
+    uint64_t buildingsByNumber = 0;
+    uint64_t buildingsScaled = 0;
+    uint64_t liquidsByObject = 0;
+    uint64_t liquidsOfKind[5] = {};
+    std::map<uint32_t, uint64_t> liquidTypes;
     uint64_t checksum = 0;
 };
 
@@ -363,10 +382,34 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
         return Fault("flying bounds of another size");
     }
 
+    bool height = false;
+
     for (const TerrainTexture& texture : tile.textures) {
-        if (!NameEnds(tile, texture.name)) {
+        if (texture.name != TerrainTexture::NO_NAME && (texture.file || !NameEnds(tile, texture.name))) {
             return Fault("a texture without a name");
         }
+
+        const bool withHeight = texture.heightScale != 0.0f || texture.heightOffset != 1.0f;
+        height = height || withHeight;
+        sums.texturesByNumber += texture.file != 0;
+        sums.texturesWithHeight += withHeight;
+        sums.texturesWithScale += texture.scale != 1.0f;
+    }
+
+    sums.tilesWithHeight += height;
+
+    for (const DoodadPlacement& doodad : tile.doodads) {
+        sums.doodadsByNumber += doodad.file != 0;
+    }
+
+    for (const BuildingPlacement& building : tile.buildings) {
+        sums.buildingsByNumber += building.file != 0;
+        sums.buildingsScaled += building.scale != 1.0f;
+        sums.buildingsWithSets += (building.flags & 0x80) != 0;
+    }
+
+    if (tile.predominantLayerHigh.size() % TERRAIN_CELLS_PER_SIDE) {
+        return Fault("main layers of another length");
     }
 
     uint64_t sum = 0;
@@ -389,8 +432,22 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
     sums.mostLiquidsOfTile = std::max<uint64_t>(sums.mostLiquidsOfTile, tile.liquids.size());
 
     for (const TerrainChunk& chunk : tile.chunks) {
-        if (static_cast<uint64_t>(chunk.firstLayer) + chunk.layerCount > tile.layers.size() || chunk.layerCount > TerrainChunk::MAX_LAYERS) {
+        if (static_cast<uint64_t>(chunk.firstLayer) + chunk.layerCount > tile.layers.size() || static_cast<uint64_t>(chunk.firstDrawnLayer) + chunk.drawnLayerCount > tile.layers.size()
+            || chunk.drawnLayerCount > TerrainChunk::MAX_LAYERS || chunk.drawnLayerCount > chunk.layerCount) {
             return Fault("layers past the end of the list");
+        }
+
+        if (chunk.predominantLayerHigh != TerrainChunk::NONE && static_cast<uint64_t>(chunk.predominantLayerHigh) + TERRAIN_CELLS_PER_SIDE > tile.predominantLayerHigh.size()) {
+            return Fault("main layers past the end of the list");
+        }
+
+        sums.chunksOverDrawnLayers += chunk.layerCount > chunk.drawnLayerCount;
+        sums.mostLayers = std::max<uint64_t>(sums.mostLayers, chunk.layerCount);
+
+        for (const TerrainLayer& layer : tile.DrawnLayers(chunk)) {
+            if (layer.texture >= tile.textures.size() || ((layer.flags & TerrainLayer::F_HAS_WEIGHTS) && layer.weights > tile.weights.size())) {
+                return Fault("a drawn layer with a texture or weights the tile does not have");
+            }
         }
 
         for (const TerrainLayer& layer : tile.Layers(chunk)) {
@@ -420,6 +477,8 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
 
         sums.cellsWithoutLayer += withoutLayer;
         sums.chunksWithoutLayer += withoutLayer != 0;
+        sums.chunksWithoutAnyLayer += chunk.layerCount == 0;
+        sums.cellsOfChunksWithoutAnyLayer += chunk.layerCount == 0 ? withoutLayer : 0;
 
         if (chunk.colors != TerrainChunk::NONE) {
             if (static_cast<uint64_t>(chunk.colors) + TERRAIN_HEIGHTS_PER_CHUNK > tile.colors.size()) {
@@ -454,7 +513,7 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
             const uint32_t ref = tile.refs[chunk.firstRef + i];
             const bool doodad = i < chunk.doodadCount;
 
-            if (ref >= (doodad ? tile.doodads.size() : tile.buildings.size()) || !NameEnds(tile, doodad ? tile.doodads[ref].name : tile.buildings[ref].name)) {
+            if (ref >= (doodad ? tile.doodads.size() : tile.buildings.size()) || (!(doodad ? tile.doodads[ref].file : tile.buildings[ref].file) && !NameEnds(tile, doodad ? tile.doodads[ref].name : tile.buildings[ref].name))) {
                 return Fault("a placement the tile does not have, or without a name");
             }
         }
@@ -474,9 +533,14 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
             }
 
             // What the client reads of a vertex depends on its kind; an old liquid may be of any.
-            const bool heights = liquid.oldKind || liquid.vertexKind <= TerrainLiquid::KIND_HEIGHT_COORDS;
-            const bool depths = liquid.oldKind || liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_DEPTH;
-            const bool coords = liquid.oldKind || liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_COORDS;
+            const bool all = liquid.oldKind || (liquid.object && liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_COORDS_DEPTH);
+            // A flat liquid has none of the lists its kind would have.
+            const bool heights = !liquid.flat && (all || liquid.vertexKind <= TerrainLiquid::KIND_HEIGHT_COORDS);
+            const bool depths = !liquid.flat && (all || liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_DEPTH);
+            const bool coords = !liquid.flat && (all || liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_COORDS);
+            sums.liquidsByObject += liquid.object != 0;
+            sums.liquidsOfKind[liquid.vertexKind < 4 ? liquid.vertexKind : 4] += liquid.object != 0;
+            sums.liquidTypes[liquid.type] += liquid.object != 0;
 
             if ((heights && liquid.heights.size() != vertices) || (depths && liquid.depths.size() != vertices) || (coords && liquid.coords.size() != vertices * 2)) {
                 return Fault("a liquid without all its vertices");
@@ -508,7 +572,7 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
                 sum += cell;
             }
 
-            sum += liquid.cells + liquid.type;
+            sum += liquid.cells + liquid.type + liquid.object;
         }
 
         for (uint32_t i = 0; i < chunk.emitterCount; i++) {
@@ -542,6 +606,84 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
     return true;
 }
 
+/** The heights two chunks share on their common side, which the files give twice. */
+struct SharedHeights {
+    uint64_t pairs = 0;
+    uint64_t unequal = 0;
+    double worst = 0.0;
+
+    void Add(float one, float other) {
+        this->pairs++;
+
+        if (memcmp(&one, &other, sizeof(one))) {
+            this->unequal++;
+            this->worst = std::max(this->worst, fabs(static_cast<double>(one) - static_cast<double>(other)));
+        }
+    }
+};
+
+/** The heights of the four sides of a tile, to compare with those of the tiles beside it once they are read. */
+struct TileSides {
+    static constexpr uint32_t COUNT = TERRAIN_CHUNKS_PER_SIDE * 9;
+    float left[COUNT];
+    float right[COUNT];
+    float top[COUNT];
+    float bottom[COUNT];
+    bool modern = false;
+};
+
+/** The height of a corner of the cells of a chunk, as the queries have it: the base of the chunk and its own. */
+float CornerHeight(const TerrainTile& tile, uint32_t chunkX, uint32_t chunkY, uint32_t row, uint32_t column) {
+    const size_t chunk = static_cast<size_t>(chunkY) * TERRAIN_CHUNKS_PER_SIDE + chunkX;
+    return tile.chunks[chunk].baseHeight + tile.heights[chunk * TERRAIN_HEIGHTS_PER_CHUNK + row * 17 + column];
+}
+
+/** Compares the sides the chunks of a tile share, and keeps the sides of the tile. */
+void ShareHeights(const TerrainTile& tile, SharedHeights& inside, TileSides& sides) {
+    if (tile.chunks.size() != TERRAIN_CHUNKS_PER_TILE || tile.heights.size() != static_cast<size_t>(TERRAIN_CHUNKS_PER_TILE) * TERRAIN_HEIGHTS_PER_CHUNK) {
+        return;
+    }
+
+    for (uint32_t chunkY = 0; chunkY < TERRAIN_CHUNKS_PER_SIDE; chunkY++) {
+        for (uint32_t chunkX = 0; chunkX < TERRAIN_CHUNKS_PER_SIDE; chunkX++) {
+            for (uint32_t i = 0; i < 9; i++) {
+                if (chunkX + 1 < TERRAIN_CHUNKS_PER_SIDE) {
+                    inside.Add(CornerHeight(tile, chunkX, chunkY, i, 8), CornerHeight(tile, chunkX + 1, chunkY, i, 0));
+                }
+
+                if (chunkY + 1 < TERRAIN_CHUNKS_PER_SIDE) {
+                    inside.Add(CornerHeight(tile, chunkX, chunkY, 8, i), CornerHeight(tile, chunkX, chunkY + 1, 0, i));
+                }
+            }
+        }
+    }
+
+    for (uint32_t chunk = 0; chunk < TERRAIN_CHUNKS_PER_SIDE; chunk++) {
+        for (uint32_t i = 0; i < 9; i++) {
+            sides.left[chunk * 9 + i] = CornerHeight(tile, 0, chunk, i, 0);
+            sides.right[chunk * 9 + i] = CornerHeight(tile, TERRAIN_CHUNKS_PER_SIDE - 1, chunk, i, 8);
+            sides.top[chunk * 9 + i] = CornerHeight(tile, chunk, 0, 0, i);
+            sides.bottom[chunk * 9 + i] = CornerHeight(tile, chunk, TERRAIN_CHUNKS_PER_SIDE - 1, 8, i);
+        }
+    }
+}
+
+/** The map and the place of a tile from its name, which ends in _<x>_<y>.adt. */
+bool TilePlace(const std::string& lower, std::string& map, int32_t& x, int32_t& y) {
+    const size_t dot = lower.rfind('.');
+    const size_t second = lower.rfind('_', dot);
+    const size_t first = second == std::string::npos || !second ? std::string::npos : lower.rfind('_', second - 1);
+
+    if (dot == std::string::npos || first == std::string::npos) {
+        return false;
+    }
+
+    map = lower.substr(0, first);
+    x = atoi(lower.c_str() + first + 1);
+    y = atoi(lower.c_str() + second + 1);
+    return x >= 0 && x < 64 && y >= 0 && y < 64;
+}
+
 bool Use(const LowDetailTerrain& terrain, uint64_t& tilesHeld) {
     if (terrain.tiles.size() != TERRAIN_TILES_PER_MAP || terrain.names.empty() || terrain.names.back()) {
         return Fault("low detail without the list of its tiles");
@@ -573,7 +715,39 @@ struct Sample {
     File file;
     Kind kind = Kind::Tile;
     TerrainMapFacts facts;
+    /// The other files of a tile of the newer kind: its textures, its placements, what is seen from far.
+    File others[3];
+    bool modern = false;
 };
+
+/** The name of one of the other files of a tile of the newer kind, from the name of its root. */
+std::string PartName(const std::string& root, const char* part) {
+    return root.substr(0, root.size() - 4) + part + ".adt";
+}
+
+bool IsMapPartName(const std::string& lower) {
+    for (const char* part : { "_lgt.wdt", "_occ.wdt", "_fogs.wdt", "_mpv.wdt", "_preload.wdt" }) {
+        const size_t length = strlen(part);
+
+        if (lower.size() >= length && !lower.compare(lower.size() - length, length, part)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool IsPartName(const std::string& lower) {
+    for (const char* part : { "_tex0.adt", "_tex1.adt", "_obj0.adt", "_obj1.adt", "_lod.adt" }) {
+        const size_t length = strlen(part);
+
+        if (lower.size() >= length && !lower.compare(lower.size() - length, length, part)) {
+            return true;
+        }
+    }
+
+    return false;
+}
 
 } // namespace
 
@@ -600,9 +774,15 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         }
     };
 
+    std::map<std::string, uint32_t> unread;
+
     const auto note = [&](const ReadReport& report) {
         if (report.unknownChunk) {
             unknown[TagText(report.unknownChunk)]++;
+        }
+
+        if (report.unreadChunk) {
+            unread[TagText(report.unreadChunk)]++;
         }
     };
 
@@ -610,14 +790,15 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         printf("%s refused: %s: %s, in %s\n", kind, name.c_str(), report.reason, TagText(report.chunk).c_str());
     };
 
-    uint32_t mapsRead = 0, mapsRefused = 0, mapsBig = 0, mapsColored = 0, mapsOneBuilding = 0;
+    uint32_t mapsRead = 0, mapsRefused = 0, mapsBig = 0, mapsColored = 0, mapsOneBuilding = 0, mapsByNumber = 0, mapsByHeight = 0;
     uint64_t tilesNamed = 0;
 
     for (const std::string& name : mapNames) {
         File file;
         ReadReport report;
 
-        if (!ReadFile(name, file)) {
+        // The other files of a newer map are not maps: its lights, its fogs and the like.
+        if (IsMapPartName(Lower(name)) || !ReadFile(name, file)) {
             continue;
         }
 
@@ -634,6 +815,8 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         mapsBig += map->BigWeights();
         mapsColored += (map->flags & TerrainMap::F_VERTEX_COLORS) != 0;
         mapsOneBuilding += (map->flags & TerrainMap::F_GLOBAL_BUILDING) != 0;
+        mapsByNumber += map->filesByNumber;
+        mapsByHeight += (map->flags & TerrainMap::F_BLEND_BY_HEIGHT) != 0;
 
         for (const bool tile : map->tiles) {
             tilesNamed += tile;
@@ -646,6 +829,7 @@ bool TerrainCheck(uint32_t damagedSeconds) {
 
     printf("maps: %u read, %u refused; %u with a byte a weight, %u with vertex colours, %u of one building; %llu tiles named\n", mapsRead, mapsRefused, mapsBig, mapsColored, mapsOneBuilding,
         static_cast<unsigned long long>(tilesNamed));
+    printf("maps of the newer kind: %u that name their files by number, %u that blend by height\n", mapsByNumber, mapsByHeight);
 
     uint32_t lowRead = 0, lowRefused = 0;
     uint64_t lowTiles = 0, lowBuildings = 0;
@@ -675,10 +859,17 @@ bool TerrainCheck(uint32_t damagedSeconds) {
 
     printf("low detail: %u read, %u refused; %llu tiles, %llu buildings\n", lowRead, lowRefused, static_cast<unsigned long long>(lowTiles), static_cast<unsigned long long>(lowBuildings));
 
-    uint32_t tilesRead = 0, tilesRefused = 0, tilesWithoutMap = 0;
+    uint32_t tilesRead = 0, tilesRefused = 0, tilesWithoutMap = 0, tilesModern = 0, tilesWithoutFar = 0;
     uint64_t fileBytes = 0, heldBytes = 0;
     TerrainReadNotes notes;
     Sums sums;
+
+    // The heights on the side two chunks share are in the files twice. [0] the tiles in one file, [1] those in several.
+    SharedHeights sharedInside[2];
+    SharedHeights sharedBetween[2];
+    std::map<std::pair<std::string, int32_t>, TileSides> sidesOfTiles;
+    int32_t tileX = 0;
+    int32_t tileY = 0;
 
     for (const std::string& name : tileNames) {
         File file;
@@ -689,6 +880,12 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         }
 
         const std::string lower = Lower(name);
+
+        // The other files of a tile are read with its root.
+        if (IsPartName(lower)) {
+            continue;
+        }
+
         const auto facts = factsOfFolder.find(lower.substr(0, lower.rfind('\\')));
 
         if (facts == factsOfFolder.end()) {
@@ -697,7 +894,27 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         }
 
         const TerrainMapFacts map = facts == factsOfFolder.end() ? TerrainMapFacts() : facts->second;
-        const std::unique_ptr<TerrainTile> tile = ReadTerrainTile(file.All(), map, report, &notes);
+        const bool modern = IsModernTerrainRoot(file.All());
+        File others[3];
+        std::unique_ptr<TerrainTile> tile;
+
+        if (modern) {
+            static const char* const PARTS[3] = { "_tex0", "_obj0", "_obj1" };
+
+            for (uint32_t part = 0; part < 3; part++) {
+                if (!ReadFile(PartName(name, PARTS[part]), others[part])) {
+                    others[part] = File();
+                }
+            }
+
+            tilesModern++;
+            tilesWithoutFar += !others[2].size;
+            fileBytes += others[0].size + others[1].size + others[2].size;
+            tile = ReadModernTerrainTile({ file.All(), others[0].All(), others[1].All(), others[2].All() }, map, report, &notes);
+        } else {
+            tile = ReadTerrainTile(file.All(), map, report, &notes);
+        }
+
         note(report);
 
         if (!tile) {
@@ -710,7 +927,21 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         fileBytes += file.size;
         heldBytes += tile->block.size;
         faults += !Use(*tile, map.bigWeights, sums);
-        keep(file, Kind::Tile, map);
+
+        if (std::string mapOfTile; TilePlace(lower, mapOfTile, tileX, tileY)) {
+            TileSides& sides = sidesOfTiles[{ mapOfTile, tileY * 64 + tileX }];
+            sides.modern = modern;
+            ShareHeights(*tile, sharedInside[modern], sides);
+        }
+
+        if (modern) {
+            if (damagedSeconds && filesTaken++ % 7 == 0 && sampleBytes + file.size + others[0].size + others[1].size + others[2].size <= 300u * 1024 * 1024) {
+                sampleBytes += file.size + others[0].size + others[1].size + others[2].size;
+                samples.push_back({ std::move(file), Kind::Tile, map, { std::move(others[0]), std::move(others[1]), std::move(others[2]) }, true });
+            }
+        } else {
+            keep(file, Kind::Tile, map);
+        }
     }
 
     const auto count = [](uint64_t value) { return static_cast<unsigned long long>(value); };
@@ -723,14 +954,56 @@ bool TerrainCheck(uint32_t damagedSeconds) {
     printf("liquids: %llu, %u of the old kinds, %u with heights and no vertices of their own\n", count(sums.liquids), notes.oldLiquids, notes.liquidsWithoutVertices);
     printf("notes: %u chunks not where the header says, %u counts without their bytes\n", notes.headerDisagrees, notes.promisedAndMissing);
     printf("most liquids: %llu in a chunk, %llu in a tile\n", count(sums.mostLiquids), count(sums.mostLiquidsOfTile));
-    printf("cells whose main layer is not there: %llu in %llu chunks, %llu of them not holes\n", count(sums.cellsWithoutLayer), count(sums.chunksWithoutLayer), count(sums.groundWithoutLayer));
+    printf("cells whose main layer is not there: %llu in %llu chunks, %llu of them not holes; %llu of the cells in the %llu chunks that have no layer at all\n", count(sums.cellsWithoutLayer),
+        count(sums.chunksWithoutLayer), count(sums.groundWithoutLayer), count(sums.cellsOfChunksWithoutAnyLayer), count(sums.chunksWithoutAnyLayer));
+    printf("buildings placed with a list of sets of models of their own (flag 0x80): %llu\n", count(sums.buildingsWithSets));
+    printf("newer tiles: %u in several files, %u of them without what is seen from far\n", tilesModern, tilesWithoutFar);
+    printf("newer ground: %llu chunks with more than %u layers (%llu at most), all held, the heaviest drawn\n", count(sums.chunksOverDrawnLayers), TerrainChunk::MAX_LAYERS, count(sums.mostLayers));
+    printf("newer textures: %llu named by number, %llu that blend by height in %llu tiles, %llu with a scale\n", count(sums.texturesByNumber), count(sums.texturesWithHeight), count(sums.tilesWithHeight),
+        count(sums.texturesWithScale));
+    printf("newer placements: %llu models and %llu buildings named by number, %llu buildings at a size other than 1, %u without a file\n", count(sums.doodadsByNumber), count(sums.buildingsByNumber),
+        count(sums.buildingsScaled), notes.placementsWithoutFile);
+    for (const auto& [place, sides] : sidesOfTiles) {
+        const auto right = sidesOfTiles.find({ place.first, place.second + 1 });
+        const auto below = sidesOfTiles.find({ place.first, place.second + 64 });
+
+        for (uint32_t i = 0; i < TileSides::COUNT; i++) {
+            if (place.second % 64 != 63 && right != sidesOfTiles.end()) {
+                sharedBetween[sides.modern].Add(sides.right[i], right->second.left[i]);
+            }
+
+            if (below != sidesOfTiles.end()) {
+                sharedBetween[sides.modern].Add(sides.bottom[i], below->second.top[i]);
+            }
+        }
+    }
+
+    for (uint32_t kind = 0; kind < 2; kind++) {
+        printf("heights two chunks share, %s: in one tile %llu of %llu not the same bits (%.6f apart at most); between two tiles %llu of %llu (%.6f at most)\n",
+            kind ? "newer tiles" : "tiles in one file", count(sharedInside[kind].unequal), count(sharedInside[kind].pairs), sharedInside[kind].worst, count(sharedBetween[kind].unequal),
+            count(sharedBetween[kind].pairs), sharedBetween[kind].worst);
+    }
+
+    printf("newer liquids: %llu named by object; vertices by their bytes: %llu height and depth, %llu height and coordinates, %llu depth or none, %llu all three, %llu unknown\n", count(sums.liquidsByObject),
+        count(sums.liquidsOfKind[0]), count(sums.liquidsOfKind[1]), count(sums.liquidsOfKind[2]), count(sums.liquidsOfKind[3]), count(sums.liquidsOfKind[4]));
+
+    for (const auto& [type, liquids] : sums.liquidTypes) {
+        if (liquids) {
+            printf("    liquid type %u: %llu\n", type, count(liquids));
+        }
+    }
+
     printf("sum of what was read: %016llx\n", count(sums.checksum));
 
     for (const auto& [tag, files] : unknown) {
         printf("chunk unknown %s in %u files\n", tag.c_str(), files);
     }
 
-    printf("chunks: %zu unknown tags\n", unknown.size());
+    for (const auto& [tag, files] : unread) {
+        printf("chunk known and not read %s in %u files\n", tag.c_str(), files);
+    }
+
+    printf("chunks: %zu unknown tags, %zu known and read by nobody\n", unknown.size(), unread.size());
 
     if (damagedSeconds && !samples.empty()) {
         Random random;
@@ -747,6 +1020,20 @@ bool TerrainCheck(uint32_t damagedSeconds) {
                 switch (sample.kind) {
                     case Kind::Tile: {
                         Sums unused;
+
+                        if (sample.modern) {
+                            // One of its files is damaged, the others are as they were.
+                            const uint32_t which = random.Below(4);
+                            const File& damagedFile = which ? sample.others[which - 1] : sample.file;
+                            const std::unique_ptr<GuardedBytes> part = Damage(damagedFile, random);
+                            TerrainTileFiles files = { sample.file.All(), sample.others[0].All(), sample.others[1].All(), sample.others[2].All() };
+                            (which == 0 ? files.root : which == 1 ? files.textures : which == 2 ? files.objects : files.farObjects) = part->All();
+                            const std::unique_ptr<TerrainTile> tile = ReadModernTerrainTile(files, sample.facts, report);
+                            accepted += tile != nullptr;
+                            faults += tile && !Use(*tile, sample.facts.bigWeights, unused);
+                            break;
+                        }
+
                         const std::unique_ptr<TerrainTile> tile = ReadTerrainTile(copy->All(), sample.facts, report);
                         accepted += tile != nullptr;
                         faults += tile && !Use(*tile, sample.facts.bigWeights, unused);
@@ -774,5 +1061,232 @@ bool TerrainCheck(uint32_t damagedSeconds) {
     }
 
     fflush(stdout);
-    return !mapsRefused && !lowRefused && !tilesRefused && !faults && unknown.empty();
+    return !mapsRefused && !lowRefused && !tilesRefused && !faults && unknown.empty() && unread.empty();
+}
+
+namespace {
+
+template <typename T>
+T Raw(const File& file, size_t at) {
+    T value{};
+
+    if (at + sizeof(T) <= file.size) {
+        memcpy(&value, file.bytes.get() + at, sizeof(T));
+    }
+
+    return value;
+}
+
+/** What the lines of one scene found of the heights of its files. */
+struct GroundLines {
+    uint32_t pass = 0;
+    uint32_t tiles = 0;
+    uint32_t chunks = 0;
+    uint32_t chunksWithHoles = 0;
+    uint64_t lines = 0;
+    uint64_t edgeLines = 0;
+    uint64_t missed = 0;
+    uint64_t off = 0;
+    uint64_t offShared = 0;
+    uint64_t holeLines = 0;
+    uint64_t holeHits = 0;
+    double worst = 0.0;
+};
+
+constexpr float GROUND_CELL = 100.0f / 3.0f / 8.0f;
+
+/** A line straight down through a point of the ground of the file: it must stop at the height of the file. */
+void GroundLine(float x, float y, float z, bool shared, GroundLines& out) {
+    C3Vector start(x, y, z + 40.0f);
+    C3Vector end(x, y, z - 40.0f);
+    C3Vector hit(0.0f, 0.0f, 0.0f);
+    float distance = 1.0f;
+    out.lines++;
+
+    if (!CMap::Intersect(&start, &end, &hit, &distance, WORLD_QUERY_TERRAIN, nullptr)) {
+        if (out.missed++ < 8) {
+            printf("ground: missed at %.3f %.3f %.3f\n", static_cast<double>(x), static_cast<double>(y), static_cast<double>(z));
+        }
+
+        return;
+    }
+
+    const double difference = fabs(static_cast<double>(start.z + (end.z - start.z) * distance) - static_cast<double>(z));
+    out.worst = std::max(out.worst, difference);
+
+    if (difference > 0.01) {
+        out.off++;
+        out.offShared += shared;
+    }
+}
+
+/** A line straight down through the middle of a cell that is a hole: it must not stop. */
+void HoleLine(float x, float y, float z, GroundLines& out) {
+    C3Vector start(x, y, z + 2.0f);
+    C3Vector end(x, y, z - 2.0f);
+    C3Vector hit(0.0f, 0.0f, 0.0f);
+    float distance = 1.0f;
+    out.holeLines++;
+
+    if (CMap::Intersect(&start, &end, &hit, &distance, WORLD_QUERY_TERRAIN, nullptr)) {
+        out.holeHits++;
+    }
+}
+
+/** The cells of the ground that are there and are not holes, by their row and column in the whole map. */
+using GroundCells = std::set<std::pair<int32_t, int32_t>>;
+
+void GroundOfChunk(const File& file, size_t header, size_t end, int32_t tileX, int32_t tileY, const C3Vector& camera, float reach, GroundCells* cells, GroundLines& out) {
+    const uint32_t flags = Raw<uint32_t>(file, header);
+    const int32_t firstRow = (tileY * 16 + static_cast<int32_t>(Raw<uint32_t>(file, header + 8) & 15)) * 8;
+    const int32_t firstColumn = (tileX * 16 + static_cast<int32_t>(Raw<uint32_t>(file, header + 4) & 15)) * 8;
+    const C3Vector corner(Raw<float>(file, header + 0x68), Raw<float>(file, header + 0x6C), Raw<float>(file, header + 0x70));
+    const float middleX = corner.x - 4.0f * GROUND_CELL;
+    const float middleY = corner.y - 4.0f * GROUND_CELL;
+
+    if (out.pass && (fabsf(middleX - camera.x) > reach || fabsf(middleY - camera.y) > reach)) {
+        return;
+    }
+
+    size_t heights = 0;
+
+    for (size_t at = header + 128; at + 8 <= end;) {
+        const uint32_t size = Raw<uint32_t>(file, at + 4);
+
+        if (Raw<uint32_t>(file, at) == 0x4D435654 && size >= 145 * 4) {
+            heights = at + 8;
+        }
+
+        at += 8 + static_cast<size_t>(size);
+    }
+
+    if (!heights) {
+        return;
+    }
+
+    // One bit a cell: those of the file when it has them, else each of its sixteen bits for four cells.
+    bool hole[8][8] = {};
+    bool anyHole = false;
+
+    for (uint32_t row = 0; row < 8; row++) {
+        for (uint32_t column = 0; column < 8; column++) {
+            if (flags & 0x10000) {
+                hole[row][column] = (Raw<uint8_t>(file, header + 0x14 + row) >> column) & 1;
+            } else {
+                hole[row][column] = (Raw<uint16_t>(file, header + 0x3C) >> ((row / 2) * 4 + column / 2)) & 1;
+            }
+
+            anyHole = anyHole || hole[row][column];
+        }
+    }
+
+    const auto outer = [&](uint32_t row, uint32_t column) { return corner.z + Raw<float>(file, heights + 4 * (row * 17 + column)); };
+    const auto inner = [&](uint32_t row, uint32_t column) { return corner.z + Raw<float>(file, heights + 4 * (row * 17 + 9 + column)); };
+    if (out.pass == 0) {
+        for (int32_t row = 0; row < 8; row++) {
+            for (int32_t column = 0; column < 8; column++) {
+                if (!hole[row][column]) {
+                    cells->insert({ firstRow + row, firstColumn + column });
+                }
+            }
+        }
+
+        return;
+    }
+
+    // Next to a hole or to the end of the ground the answer may be either: those are left out.
+    const auto isHole = [&](int32_t row, int32_t column) { return !cells->contains({ firstRow + row, firstColumn + column }); };
+    out.chunks++;
+    out.chunksWithHoles += anyHole;
+
+    for (int32_t row = 0; row <= 8; row++) {
+        for (int32_t column = 0; column <= 8; column++) {
+            const float x = corner.x - static_cast<float>(row) * GROUND_CELL;
+            const float y = corner.y - static_cast<float>(column) * GROUND_CELL;
+
+            // A corner of the cells, the edges and the corners of the chunk among them.
+            if (!isHole(row, column) && !isHole(row - 1, column) && !isHole(row, column - 1) && !isHole(row - 1, column - 1)) {
+                out.edgeLines += row == 0 || row == 8 || column == 0 || column == 8;
+                GroundLine(x, y, outer(row, column), row == 0 || row == 8 || column == 0 || column == 8, out);
+            }
+
+            // The middle of the side of a cell, which the next cell or the next chunk shares.
+            if (column < 8 && !isHole(row, column) && !isHole(row - 1, column)) {
+                GroundLine(x, y - 0.5f * GROUND_CELL, 0.5f * (outer(row, column) + outer(row, column + 1)), row == 0 || row == 8, out);
+            }
+
+            if (row < 8 && !isHole(row, column) && !isHole(row, column - 1)) {
+                GroundLine(x - 0.5f * GROUND_CELL, y, 0.5f * (outer(row, column) + outer(row + 1, column)), column == 0 || column == 8, out);
+            }
+
+            if (row < 8 && column < 8) {
+                const float z = inner(row, column);
+
+                if (hole[row][column]) {
+                    HoleLine(x - 0.5f * GROUND_CELL, y - 0.5f * GROUND_CELL, z, out);
+                } else {
+                    GroundLine(x - 0.5f * GROUND_CELL, y - 0.5f * GROUND_CELL, z, false, out);
+                }
+            }
+        }
+    }
+}
+
+} // namespace
+
+void TerrainCheckGround(const char* scene, float x, float y, float reach) {
+    GroundLines lines;
+    const C3Vector camera(x, y, 0.0f);
+    uint32_t tilesHeld = 0;
+
+    for (int32_t tileY = 0; tileY < 64; tileY++) {
+        for (int32_t tileX = 0; tileX < 64; tileX++) {
+            tilesHeld += CMap::GetLoadedArea(tileX, tileY) != nullptr;
+        }
+    }
+
+    printf("%s: ground: %u tiles held by the map\n", scene, tilesHeld);
+    const float tileSize = 1600.0f / 3.0f;
+    const float half = 32.0f * tileSize;
+
+    GroundCells cells;
+
+    // First which cells are there, then the lines.
+    for (lines.pass = 0; lines.pass < 2; lines.pass++) {
+        for (int32_t tileY = 0; tileY < 64; tileY++) {
+            for (int32_t tileX = 0; tileX < 64; tileX++) {
+                const float top = half - static_cast<float>(tileY) * tileSize;
+                const float left = half - static_cast<float>(tileX) * tileSize;
+
+                if (x > top + reach || x < top - tileSize - reach || y > left + reach || y < left - tileSize - reach) {
+                    continue;
+                }
+
+                char name[512];
+                File file;
+
+                if (!CMap::TileFileName(tileX, tileY, CMap::TILE_FILE_ROOT, name, sizeof(name)) || !ReadFile(name, file)) {
+                    continue;
+                }
+
+                lines.tiles += lines.pass;
+
+                for (size_t at = 0; at + 8 <= file.size;) {
+                    const size_t size = Raw<uint32_t>(file, at + 4);
+
+                    if (Raw<uint32_t>(file, at) == 0x4D434E4B && size >= 128 && at + 8 + size <= file.size) {
+                        GroundOfChunk(file, at + 8, at + 8 + size, tileX, tileY, camera, reach, &cells, lines);
+                    }
+
+                    at += 8 + size;
+                }
+            }
+        }
+    }
+
+    printf("%s: ground: %u tiles, %u chunks within %.0f yards, %u with holes; %llu lines down through the heights of the files, %llu of them on the corners of cells that two chunks share, %llu missed, %llu off by more than 0.01 (%llu of them on a side two chunks share, where the two may differ), worst %.5f; "
+           "%llu lines through holes, %llu stopped\n",
+        scene, lines.tiles, lines.chunks, static_cast<double>(reach), lines.chunksWithHoles, static_cast<unsigned long long>(lines.lines), static_cast<unsigned long long>(lines.edgeLines), static_cast<unsigned long long>(lines.missed),
+        static_cast<unsigned long long>(lines.off), static_cast<unsigned long long>(lines.offShared), lines.worst, static_cast<unsigned long long>(lines.holeLines), static_cast<unsigned long long>(lines.holeHits));
+    fflush(stdout);
 }
