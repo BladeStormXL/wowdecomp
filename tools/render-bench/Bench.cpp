@@ -44,6 +44,7 @@
 #include "game/world/shadows/shadow.h"
 #include "game/app/WowSysMessageOutput.h"
 #include "tools/render-bench/Buildings.h"
+#include "tools/render-bench/Chunks.h"
 #include "tools/render-bench/Terrain.h"
 #include "tools/render-bench/Clock.h"
 #include "tools/render-bench/Device.h"
@@ -98,6 +99,11 @@ static const char USAGE[] =
     "                     objects, then times both, on that many small objects and on a few large ones\n"
     "  -sizes <building>  places the building at size 1, 2 and 0.5 over each scene and compares what the world answers of it\n"
     "  -ground <yards>    checks the ground around the camera of each scene against the heights of its files\n"
+    "  -chunks <mode>     listens to the chunks of ground the world makes and frees, and checks all it is told against the\n"
+    "                     files: 1 from the start, 2 coming late, leaving and coming back; 3 prints the time of a notice,\n"
+    "                     4 keeps the squares of every chunk, for the time of a load and the memory\n"
+    "  -fly <x>,<y>       with -chunks 1 or 2: once a scene is loaded, the camera flies that many yards along the\n"
+    "                     world's x and y\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
     "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"
     "  -shadows 1         compares what the game's program and ours draw in the shadow of the maps of each scene, in place of\n"
@@ -275,6 +281,11 @@ struct Options {
     uint32_t queries = 0;
     /// Yards around the camera of each scene where the ground is checked against the heights of its files; 0 for none.
     float ground = 0.0f;
+    /// A listener of the chunks of ground (Chunks.h); 0 for none.
+    int32_t chunks = 0;
+    /// How far the camera flies once a scene is loaded, with chunks, along the world's x and y.
+    bool hasFly = false;
+    float fly[2] = {};
     /// A building placed at size 1 and 2 over each scene, to compare what the world answers about it; empty for none.
     std::string sizes;
     /// In place of the pictures of the scenes: their shadow maps, read by both programs (Shadows.h).
@@ -609,6 +620,15 @@ static void NextScene() {
             WorldPrintMemory("the end");
         }
 
+        if (s_options.chunks) {
+            WorldClose();
+            ChunksMapClosed("the end");
+
+            if (!ChunksEnd()) {
+                s_exitCode = EXIT_SCENE;
+            }
+        }
+
         EventPostCloseEx(s_context);
     }
 }
@@ -692,6 +712,11 @@ static void OpenScene() {
     if (s_options.memory) {
         WorldClose();
         WorldPrintMemory(scene.name.c_str());
+    }
+
+    if (s_options.chunks) {
+        WorldClose();
+        ChunksMapClosed(scene.name.c_str());
     }
 
     BuildingDraw::SetEnabled(!s_options.oldBuildings);
@@ -969,6 +994,11 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
                 }
             }
 
+            if (s_options.chunks && s_scenes[s_scene].building.empty()) {
+                ChunksSceneLoaded(s_scenes[s_scene].name.c_str(), s_scenes[s_scene].position[0], s_scenes[s_scene].position[1], s_scenes[s_scene].position[2], s_options.hasFly,
+                    s_scenes[s_scene].position[0] + s_options.fly[0], s_scenes[s_scene].position[1] + s_options.fly[1]);
+            }
+
             if (s_options.plain) {
                 ParticlesMakePlain(s_options.plain);
             }
@@ -976,6 +1006,14 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
             g_rndSeed.SetSeed(1);
             SetStep(STEP_WARM_UP);
         }
+    }
+
+    // The flight of -chunks comes before the warm-up, and its frames are not counted.
+    if (s_step == STEP_WARM_UP && s_options.chunks && ChunksFly()) {
+        AsyncFileReadWaitAll();
+        ClockAdvance(17);
+        WorldDrawFrame(FRAME_SEC);
+        return;
     }
 
     if (s_step == STEP_WARM_UP) {
@@ -1129,6 +1167,7 @@ static int32_t InitializeContext(const void* data, void* param) {
     GxuLightInitialize();
     GxuLightSetGridSize(16.665f);
     WorldInitialize();
+    ChunksStart(s_options.chunks);
     // Above the interface's layer (1), which it covers, and under the console's (6).
     ScrnLayerCreate(nullptr, 1.5f, SCRN_LAYER_FULLSCREEN_VIEWPORT, nullptr, PaintScene, &s_layer);
     ClockFixRandom();
@@ -1775,6 +1814,10 @@ static int Run(int argc, char** argv) {
             s_options.buildings = std::max(atoi(value), 0);
         } else if (option == "-sizes") {
             s_options.sizes = value;
+        } else if (option == "-chunks") {
+            s_options.chunks = atoi(value);
+        } else if (option == "-fly") {
+            s_options.hasFly = sscanf(value, "%f,%f", &s_options.fly[0], &s_options.fly[1]) == 2;
         } else if (option == "-ground") {
             s_options.ground = static_cast<float>(atof(value));
         } else if (option == "-queries") {
