@@ -153,8 +153,7 @@ std::optional<Reading> FindReading(const ModelSurface& surface) {
     return formula ? std::optional(Reading{ *formula, FindCoordinates(surface), FindUnread(surface, *formula) }) : std::nullopt;
 }
 
-/// In a newer model the matrix goes with the set of coordinates, not with the texture: that of the first texture moves the first set,
-/// and that of the second one the second set.
+/// Each texture has a set of coordinates and a matrix of its own, or a sphere map, which no matrix moves.
 std::optional<Reading> FindNewerReading(const ModelSurface& surface) {
     const std::optional<uint32_t> formula = FindNewerFormula(surface);
 
@@ -168,8 +167,8 @@ std::optional<Reading> FindNewerReading(const ModelSurface& surface) {
     const bool secondSphere = two && (numbered ? surface.shader != (ModelBatch::EFFECT_BY_NUMBER | 5) : (surface.shader & ModelBatch::EFFECT_ENVIRONMENT) != 0);
     const bool secondSet = !numbered && !firstSphere && !secondSphere && surface.shader & ModelBatch::EFFECT_SECOND_COORDINATES;
 
-    // Both textures are read with the first set: the parameters have no matrix for the second one that is that of the first.
-    if (two && !secondSphere && !secondSet && surface.moves[0]) {
+    // The second texture is read with the first set, whose matrix is the one of the first texture or of the second: nothing tells which.
+    if (two && !secondSphere && !secondSet && (surface.moves[0] || surface.moves[1])) {
         return std::nullopt;
     }
 

@@ -999,9 +999,12 @@ static void CheckModelSurfaces() {
         { { .shader = 0x401E, .textureCount = 2, .moves = { true, true } }, GXVK_FORMULA_MODEL_MOD_MOD2X_NA, MOVED, SPHERE },
         { { .shader = 0x4091, .textureCount = 2 }, GXVK_FORMULA_MODEL_MOD_MOD, SPHERE, 0 },
         { { .shader = 0x4014, .textureCount = 3 }, GXVK_FORMULA_MODEL_MOD_MOD2X, 0, 0, true },
-        // Two textures on the first set move with the matrix of the first: that of the second moves nothing, and the other none has for both.
-        { { .shader = 0x0014, .textureCount = 2, .moves = { false, true } }, GXVK_FORMULA_MODEL_MOD_MOD2X },
+        // Two textures on the first set: when one of them moves, nothing tells what the other does.
+        { { .shader = 0x0014, .textureCount = 2 }, GXVK_FORMULA_MODEL_MOD_MOD2X },
+        { { .shader = 0x0014, .textureCount = 2, .moves = { false, true } }, std::nullopt },
         { { .shader = 0x0014, .textureCount = 2, .moves = { true, false } }, std::nullopt },
+        { { .shader = 0x0091, .textureCount = 2, .moves = { false, true } }, std::nullopt },
+        { { .shader = 0x8005, .textureCount = 2, .moves = { false, true } }, std::nullopt },
         // A blend the game has not.
         { { .shader = 0x0010, .blend = M2BLEND_COUNT }, std::nullopt },
     };
