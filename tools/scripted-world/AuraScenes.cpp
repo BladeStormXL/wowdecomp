@@ -1,0 +1,566 @@
+#include "tools/scripted-world/ScriptedWorld.h"
+
+#include "engine/ui/script/FrameScript.h"
+#include "third-party/lua-5.1/src/lua.h"
+#include "game/data/db/DBClient.h"
+#include "game/entities/objects/Types.h"
+#include "game/entities/units/AuraData.h"
+#include "game/entities/units/Types.h"
+#include "game/network/Types.h"
+#include "game/spells/PendingSpellCastData.h"
+#include "game/spells/SpellEnums.h"
+#include "game/spells/Types.h"
+#include "game/ui/framework/GameUI.h"
+#include "tools/scripted-world/Fields.h"
+
+// Scene "auras": the auras and the casts of units, as an addon sees them. The server sends auras (applied, refreshed,
+// stacked, removed, a full update, 40 on one unit, on the character, its target, its pet, a unit that goes out of range
+// and returns) and casts (started, delayed, interrupted, channelled, finished, the caster gone in the middle). The addon
+// ScriptedWorldAuras writes what UnitAura, UnitBuff, UnitDebuff, UnitCastingInfo and UnitChannelInfo answer inside each
+// UNIT_AURA and UNIT_SPELLCAST event and each line of the combat log; the scene puts its lines in the trace.
+//
+// The steps after the entry into the world are all a multiple of 50 ms apart: three frames of the clock are 50 ms, so
+// the times the addon writes, counted from the moment it writes them, are the same in every run.
+
+static const float PLACE[4] = { -8833.38f, 628.63f, 94.01f, 0.6f };
+static const float OTHER_PLACE[4] = { 1629.36f, -4373.39f, 31.26f, 3.5f };
+
+enum : uint16_t {
+    F_UNIT_SUMMON = F_UNIT + CGUnitData::UNIT_FIELD_SUMMON,
+    F_UNIT_SUMMONEDBY = F_UNIT + CGUnitData::UNIT_FIELD_SUMMONEDBY,
+    F_UNIT_CREATEDBY = F_UNIT + CGUnitData::UNIT_FIELD_CREATEDBY,
+};
+
+// Spells of the stock data. Auras: three buffs, a debuff that stacks. Casts: two with a cast time, two channelled.
+enum : uint32_t {
+    SPELL_INTELLECT = 1459,
+    SPELL_MARK = 1126,
+    SPELL_FORTITUDE = 21562,
+    SPELL_PAIN = 589,
+    SPELL_FIREBALL = 133,
+    SPELL_HEAL = 2061,
+    SPELL_MIND_FLAY = 15407,
+    SPELL_DRAIN_LIFE = 689,
+};
+
+static const uint8_t BUFF = AURA_FLAG_EFFECT_0 | AURA_FLAG_CANCELABLE | AURA_FLAG_HAS_DURATION;
+static const uint8_t DEBUFF = AURA_FLAG_EFFECT_0 | AURA_FLAG_HARMFUL | AURA_FLAG_HAS_DURATION;
+
+static Thing s_dummy, s_crowded, s_pet, s_far, s_mage, s_doomed, s_friend, s_stranger;
+static std::vector<uint32_t> s_plain;
+
+// The lines the addon wrote since the last time, into the trace.
+static void Drain() {
+    lua_State* L = FrameScript_GetContext();
+
+    if (!L) {
+        return;
+    }
+
+    lua_getglobal(L, "ScriptedWorldAuras_Lines");
+
+    if (lua_istable(L, -1)) {
+        int32_t count = static_cast<int32_t>(lua_objlen(L, -1));
+
+        for (int32_t i = 1; i <= count; i++) {
+            lua_rawgeti(L, -1, i);
+            const char* text = lua_tostring(L, -1);
+            Trace("  addon: %s", text ? text : "(not a text)");
+            lua_pop(L, 1);
+        }
+
+        for (int32_t i = count; i >= 1; i--) {
+            lua_pushnil(L);
+            lua_rawseti(L, -2, i);
+        }
+    }
+
+    lua_pop(L, 1);
+}
+
+static uint32_t Counter(const char* name) {
+    std::string value;
+    return LuaGlobal(name, value) ? static_cast<uint32_t>(strtoul(value.c_str(), nullptr, 10)) : 0;
+}
+
+// What the server does, then 100 ms later what the addon wrote about it.
+static void Step(Script& script, uint32_t ms, const char* text, std::function<void()> action) {
+    script.After(ms, text, std::move(action));
+    script.After(100, "what the addon wrote", Drain);
+}
+
+// The addon is asked what the functions answer for these units, outside any event.
+static void Ask(Script& script, uint32_t ms, const char* units) {
+    std::string text = std::string("the addon is asked about: ") + units;
+    std::string source = std::string("ScriptedWorldAuras_Ask = '") + units + "'";
+    Step(script, ms, text.c_str(), [source] { RunLua(source.c_str()); });
+}
+
+// Buffs that change nothing a player sees but a number: one aura that raises a stat, a resistance or the attack power,
+// with a duration and an icon, and no visual. The first of the spell records, in their order.
+static void FindPlainBuffs(uint32_t count) {
+    s_plain.clear();
+
+    for (int32_t id = 1; id < 80000 && s_plain.size() < count; id++) {
+        SpellRec spell;
+
+        if (!g_spellDB.GetRecord(id, &spell)) {
+            continue;
+        }
+
+        int32_t aura = spell.m_effectAura[0];
+        bool plain = aura == SPELL_AURA_MOD_STAT || aura == SPELL_AURA_MOD_RESISTANCE || aura == SPELL_AURA_MOD_ATTACK_POWER;
+
+        if (spell.m_effect[0] == SPELL_EFFECT_APPLY_AURA && plain && !spell.m_effect[1] && !spell.m_effect[2] && !(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_PASSIVE)
+            && spell.m_durationIndex && spell.m_spellIconID > 1 && !spell.m_spellVisualID[0] && !spell.m_spellVisualID[1]) {
+            s_plain.push_back(static_cast<uint32_t>(id));
+        }
+    }
+}
+
+// ---- The messages of a cast. Each layout is the one its handler in the client reads.
+
+// Packet_Group_30 and PendingSpellCast::OnSpellStartPacket: the item the spell comes from (the caster when none), the
+// caster, the count of the cast, the spell, the flags, the cast time, then the target.
+static void SendSpellStart(uint64_t caster, uint8_t castCount, uint32_t spell, uint32_t castTimeMs, uint64_t target) {
+    Out out;
+    out.Packed(caster).Packed(caster).U8(castCount).U32(spell).U32(PendingSpellCastData::CAST_NONE).U32(castTimeMs);
+    out.U32(static_cast<uint32_t>(SPELL_TARGET_TYPE::TARGET_FLAG_UNIT)).Packed(target);
+    out.Send(SMSG_SPELL_START);
+}
+
+// PendingSpellCast::OnSpellGo: the same start, the time of the server, who was hit, who was missed, the target.
+static void SendSpellGo(uint64_t caster, uint8_t castCount, uint32_t spell, uint64_t target) {
+    Out out;
+    out.Packed(caster).Packed(caster).U8(castCount).U32(spell).U32(PendingSpellCastData::CAST_NONE).U32(ClockNow());
+    out.U8(1).U64(target).U8(0);
+    out.U32(static_cast<uint32_t>(SPELL_TARGET_TYPE::TARGET_FLAG_UNIT)).Packed(target);
+    out.Send(SMSG_SPELL_GO);
+}
+
+// Packet_SMSG_SPELL_FAILURE and Packet_SMSG_SPELL_FAILED_OTHER: the caster, the count of the cast, the spell, why.
+static void SendSpellFailure(uint64_t caster, uint8_t castCount, uint32_t spell, uint8_t reason) {
+    Out out;
+    out.Packed(caster).U8(castCount).U32(spell).U8(reason);
+    out.Send(SMSG_SPELL_FAILURE);
+    out.Send(SMSG_SPELL_FAILED_OTHER);
+}
+
+// Packet_SMSG_SPELL_DELAYED: the caster, by how much.
+static void SendSpellDelayed(uint64_t caster, uint32_t delayMs) {
+    Out out;
+    out.Packed(caster).U32(delayMs);
+    out.Send(SMSG_SPELL_DELAYED);
+}
+
+// Packet_MSG_CHANNEL_START: the caster, the spell, how long it lasts.
+static void SendChannelStart(uint64_t caster, uint32_t spell, uint32_t durationMs) {
+    Out out;
+    out.Packed(caster).U32(spell).U32(durationMs);
+    out.Send(MSG_CHANNEL_START);
+}
+
+// Packet_MSG_CHANNEL_UPDATE: the caster, what is left; nothing left ends it.
+static void SendChannelUpdate(uint64_t caster, uint32_t remainingMs) {
+    Out out;
+    out.Packed(caster).U32(remainingMs);
+    out.Send(MSG_CHANNEL_UPDATE);
+}
+
+// Packet_SMSG_UNIT_SPELLCAST_START: a cast already running, for who comes in range of it: the caster, the target, the
+// spell, what is left, how long it lasts in all.
+static void SendResumeCast(uint64_t caster, uint64_t target, uint32_t spell, uint32_t remainingMs, uint32_t durationMs) {
+    Out out;
+    out.Packed(caster).Packed(target).U32(spell).U32(remainingMs).U32(durationMs);
+    out.Send(SMSG_RESUME_CAST_BAR);
+}
+
+// The fields a server sets on who channels: the spell and who it is channelled on.
+static void SetChannelFields(Thing& unit, uint32_t spell, uint64_t target) {
+    unit.SetGuid(F_UNIT_CHANNEL_OBJECT, target).Set(F_UNIT_CHANNEL_SPELL, spell);
+    Update().Values(unit, { F_UNIT_CHANNEL_OBJECT, static_cast<uint16_t>(F_UNIT_CHANNEL_OBJECT + 1), F_UNIT_CHANNEL_SPELL }).Send();
+}
+
+static void Target(const Thing& unit) {
+    CGGameUI::Target(WOWGUID{ unit.guid });
+}
+
+static void Focus(const Thing& unit) {
+    CGGameUI::SetFocusTarget(WOWGUID{ unit.guid });
+}
+
+static bool Present(std::initializer_list<const Thing*> things) {
+    for (const Thing* thing : things) {
+        if (!HasObject(thing->guid)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// The people of the scene around a point, and the pet of the character.
+static void MakePeople(const float* place) {
+    s_dummy = MakeUnit(900011, 6000, "Aura Dummy", place[0] + 4.0f, place[1], place[2], 0.0f);
+    s_crowded = MakeUnit(900012, 6001, "Crowded Dummy", place[0] + 4.0f, place[1] + 3.0f, place[2], 0.0f);
+    s_pet = MakeUnit(900013, 6002, "Loyal Hound", place[0] - 2.0f, place[1] - 2.0f, place[2], 0.0f);
+    s_far = MakeUnit(900014, 6003, "Far Walker", place[0] + 6.0f, place[1] - 4.0f, place[2], 0.0f);
+    s_mage = MakeUnit(900015, 6004, "Patient Mage", place[0] - 5.0f, place[1] + 3.0f, place[2], 0.0f);
+    s_doomed = MakeUnit(900016, 6005, "Doomed Mage", place[0] - 6.0f, place[1] - 3.0f, place[2], 0.0f);
+    s_friend = MakePlayer(6100, "Auramaker", place[0] + 2.0f, place[1] + 5.0f, place[2], 0.0f);
+    s_pet.SetGuid(F_UNIT_SUMMONEDBY, g_server.player.guid).SetGuid(F_UNIT_CREATEDBY, g_server.player.guid);
+}
+
+static void SendPeople() {
+    Update update;
+    update.Create(s_dummy).Create(s_crowded).Create(s_pet).Create(s_far).Create(s_mage).Create(s_doomed).Create(s_friend);
+    g_server.player.SetGuid(F_UNIT_SUMMON, s_pet.guid);
+    update.Values(g_server.player, { F_UNIT_SUMMON, static_cast<uint16_t>(F_UNIT_SUMMON + 1) });
+    update.Send();
+}
+
+static void SceneAuras(Script& script) {
+    BuildPlayer(0, 1519, PLACE[0], PLACE[1], PLACE[2], PLACE[3]);
+    StepsEnterWorld(script);
+
+    script.After(1000, "people arrive: five units, the pet of the character, another player", [] {
+        MakePeople(PLACE);
+        SendPeople();
+    });
+    script.When("they are there", [] { return Present({ &s_dummy, &s_crowded, &s_pet, &s_far, &s_mage, &s_doomed, &s_friend }); }, 10000, [] {
+        std::string loaded;
+        Check(LuaGlobal("ScriptedWorldAuras_Loaded", loaded) && loaded == "loaded", "the addon ScriptedWorldAuras is loaded (run.sh --addon <tools/scripted-world/addon/ScriptedWorldAuras>)");
+        FindPlainBuffs(40);
+        Check(s_plain.size() == 40, "%u plain buffs were found in the spell records, of 40", static_cast<uint32_t>(s_plain.size()));
+    });
+
+    // From here on every step is a multiple of 50 ms after the one before.
+    Step(script, 1000, "the character takes the dummy as its target and the walker as its focus", [] {
+        Target(s_dummy);
+        Focus(s_far);
+    });
+
+    // ---- Auras on the target.
+    Step(script, 500, "the target gets three buffs and a debuff: by the other player, by the character, by itself, by the mage", [] {
+        SendAuras(s_dummy.guid, {
+            { 0, SPELL_INTELLECT, BUFF, 80, 1, s_friend.guid, 600000 },
+            { 1, SPELL_MARK, BUFF, 80, 1, g_server.player.guid, 300000 },
+            { 2, SPELL_FORTITUDE, static_cast<uint8_t>(BUFF | AURA_FLAG_SELF_CAST), 80, 1, 0, 120000 },
+            { 3, SPELL_PAIN, DEBUFF, 80, 1, s_mage.guid, 18000 },
+        }, false);
+    });
+    Step(script, 500, "the first buff is refreshed", [] {
+        SendAuras(s_dummy.guid, { { 0, SPELL_INTELLECT, BUFF, 80, 1, s_friend.guid, 600000 } }, false);
+    });
+    Step(script, 500, "the debuff goes to three doses", [] {
+        SendAuras(s_dummy.guid, { { 3, SPELL_PAIN, DEBUFF, 80, 3, s_mage.guid, 18000 } }, false);
+    });
+    Step(script, 250, "the debuff goes to five doses and the character puts its own debuff next to it", [] {
+        SendAuras(s_dummy.guid, { { 3, SPELL_PAIN, DEBUFF, 80, 5, s_mage.guid, 18000 }, { 4, SPELL_PAIN, DEBUFF, 80, 1, g_server.player.guid, 18000 } }, false);
+    });
+    Ask(script, 1000, "target");
+    Step(script, 250, "the second buff is removed", [] {
+        SendAuras(s_dummy.guid, { { 1, 0, 0, 0, 0, 0, 0 } }, false);
+    });
+    Step(script, 250, "the server empties the same slot again, and a slot that never held anything", [] {
+        SendAuras(s_dummy.guid, { { 1, 0, 0, 0, 0, 0, 0 }, { 9, 0, 0, 0, 0, 0, 0 } }, false);
+    });
+    Step(script, 250, "another spell takes the slot of the first buff, and the third buff loses its effects", [] {
+        SendAuras(s_dummy.guid, { { 0, SPELL_MARK, BUFF, 70, 1, s_friend.guid, 60000 }, { 2, SPELL_FORTITUDE, static_cast<uint8_t>(AURA_FLAG_CANCELABLE | AURA_FLAG_SELF_CAST), 80, 1, 0, 0 } }, false);
+    });
+    Step(script, 500, "a full update leaves the target two auras, in other slots", [] {
+        SendAuras(s_dummy.guid, { { 0, SPELL_FORTITUDE, BUFF, 80, 1, g_server.player.guid, 90000 }, { 5, SPELL_PAIN, DEBUFF, 80, 2, s_friend.guid, 12000 } }, true);
+    });
+    Step(script, 500, "a full update leaves the target nothing", [] {
+        SendAuras(s_dummy.guid, {}, true);
+    });
+    Step(script, 250, "an aura without a duration and one cast by somebody the client does not know", [] {
+        s_stranger = MakePlayer(6199, "Stranger", 0.0f, 0.0f, 0.0f, 0.0f);
+        SendAuras(s_dummy.guid, { { 7, SPELL_INTELLECT, AURA_FLAG_EFFECT_0, 80, 0, s_stranger.guid, 0 }, { 8, SPELL_MARK, BUFF, 80, 1, s_stranger.guid, 45000 } }, false);
+    });
+
+    // ---- Auras on the character.
+    Step(script, 500, "the character gets a buff of the other player, one of its own, and a debuff of the dummy", [] {
+        SendAuras(g_server.player.guid, {
+            { 0, SPELL_INTELLECT, BUFF, 80, 1, s_friend.guid, 600000 },
+            { 1, SPELL_FORTITUDE, static_cast<uint8_t>(BUFF | AURA_FLAG_SELF_CAST), 80, 1, 0, 300000 },
+            { 2, SPELL_PAIN, DEBUFF, 80, 1, s_dummy.guid, 18000 },
+        }, false);
+    });
+    Step(script, 500, "its debuff takes a second dose, its own buff is refreshed, a buff of its pet comes", [] {
+        SendAuras(g_server.player.guid, {
+            { 2, SPELL_PAIN, DEBUFF, 80, 2, s_dummy.guid, 18000 },
+            { 1, SPELL_FORTITUDE, static_cast<uint8_t>(BUFF | AURA_FLAG_SELF_CAST), 80, 1, 0, 300000 },
+            { 3, SPELL_MARK, BUFF, 80, 1, s_pet.guid, 30000 },
+        }, false);
+    });
+    Ask(script, 1000, "player");
+    Step(script, 250, "the buff of the other player is removed from the character", [] {
+        SendAuras(g_server.player.guid, { { 0, 0, 0, 0, 0, 0, 0 } }, false);
+    });
+    Step(script, 500, "a full update of the character: two buffs", [] {
+        SendAuras(g_server.player.guid, { { 0, SPELL_MARK, BUFF, 80, 1, s_friend.guid, 200000 }, { 1, SPELL_FORTITUDE, static_cast<uint8_t>(BUFF | AURA_FLAG_SELF_CAST), 80, 1, 0, 100000 } }, true);
+    });
+
+    // ---- Auras on the pet.
+    Step(script, 500, "the pet gets a buff of the character and a debuff", [] {
+        SendAuras(s_pet.guid, { { 0, SPELL_MARK, BUFF, 80, 1, g_server.player.guid, 300000 }, { 1, SPELL_PAIN, DEBUFF, 80, 1, s_mage.guid, 18000 } }, false);
+    });
+    Step(script, 500, "the debuff of the pet ends, a full update gives it one buff", [] {
+        SendAuras(s_pet.guid, { { 1, 0, 0, 0, 0, 0, 0 } }, false);
+        SendAuras(s_pet.guid, { { 3, SPELL_INTELLECT, BUFF, 80, 1, s_friend.guid, 500000 } }, true);
+    });
+
+    // ---- A unit with auras goes out of range and returns.
+    Step(script, 500, "the focus gets three auras", [] {
+        SendAuras(s_far.guid, {
+            { 0, SPELL_INTELLECT, BUFF, 80, 1, s_friend.guid, 600000 },
+            { 1, SPELL_MARK, BUFF, 80, 1, g_server.player.guid, 300000 },
+            { 2, SPELL_PAIN, DEBUFF, 80, 4, g_server.player.guid, 18000 },
+        }, false);
+    });
+    Step(script, 500, "the focus goes out of range", [] {
+        Update().OutOfRange({ s_far.guid }).Send();
+    });
+    Ask(script, 250, "focus");
+    Step(script, 1000, "the focus returns, and the server says nothing of its auras", [] {
+        Check(InLazyList(s_far.guid), "the focus waited out of range");
+        // A server sends the auras again with the creation: kept back here, to see what the client kept by itself.
+        g_server.auras.erase(s_far.guid);
+        Update().Create(s_far).Send();
+    });
+    // Going out of range took the focus away.
+    Step(script, 250, "the character takes the walker as its focus again", [] {
+        Focus(s_far);
+    });
+    Ask(script, 250, "focus");
+    Step(script, 250, "then one of its auras changes", [] {
+        SendAuras(s_far.guid, { { 1, SPELL_MARK, BUFF, 80, 1, g_server.player.guid, 150000 } }, false);
+    });
+    Step(script, 250, "then a full update of the focus", [] {
+        SendAuras(s_far.guid, { { 4, SPELL_FORTITUDE, BUFF, 80, 1, s_friend.guid, 100000 } }, true);
+    });
+    Step(script, 250, "the focus goes out of range and returns in one message, with its auras sent again", [] {
+        Update().OutOfRange({ s_far.guid }).Create(s_far, true).Send();
+    });
+    // Going out of range took the focus away.
+    Step(script, 250, "the character takes the walker as its focus again", [] {
+        Focus(s_far);
+    });
+    Ask(script, 250, "focus");
+
+    // ---- 40 auras on one unit.
+    Step(script, 250, "the character takes the crowded dummy as its target", [] {
+        Target(s_crowded);
+    });
+    Step(script, 500, "the target gets 40 auras in one message: 30 buffs, 10 of them by the character, and 10 debuffs", [] {
+        std::vector<AuraSlot> auras;
+
+        for (uint8_t slot = 0; slot < 40 && slot < s_plain.size(); slot++) {
+            uint64_t caster = slot % 3 == 0 ? g_server.player.guid : slot % 3 == 1 ? s_friend.guid : s_mage.guid;
+            auras.push_back({ slot, s_plain[slot], slot >= 30 ? DEBUFF : BUFF, static_cast<uint8_t>(60 + slot % 20), static_cast<uint8_t>(slot % 4), caster, 60000 + 1000u * slot });
+        }
+
+        SendAuras(s_crowded.guid, auras, false);
+    });
+    Step(script, 500, "the addon was given all of them", [] {
+        Check(Counter("ScriptedWorldAuras_LastCount") == 40, "the addon was given %u auras of the target, of 40", Counter("ScriptedWorldAuras_LastCount"));
+    });
+    Step(script, 250, "every second aura ends", [] {
+        std::vector<AuraSlot> auras;
+
+        for (uint8_t slot = 1; slot < 40; slot += 2) {
+            auras.push_back({ slot, 0, 0, 0, 0, 0, 0 });
+        }
+
+        SendAuras(s_crowded.guid, auras, false);
+    });
+    Step(script, 250, "an aura comes in slot 200 and one in slot 255", [] {
+        SendAuras(s_crowded.guid, { { 200, SPELL_INTELLECT, BUFF, 80, 1, g_server.player.guid, 30000 }, { 255, SPELL_PAIN, DEBUFF, 80, 1, s_friend.guid, 9000 } }, false);
+    });
+    Step(script, 500, "a full update gives it 40 again, in the slots 10 to 49, the other way round", [] {
+        std::vector<AuraSlot> auras;
+
+        for (uint8_t i = 0; i < 40 && i < s_plain.size(); i++) {
+            uint64_t caster = i % 2 ? g_server.player.guid : s_friend.guid;
+            auras.push_back({ static_cast<uint8_t>(10 + i), s_plain[39 - i], i < 12 ? DEBUFF : BUFF, 80, 1, caster, 20000 + 500u * i });
+        }
+
+        SendAuras(s_crowded.guid, auras, true);
+    });
+    Ask(script, 500, "target player pet focus");
+
+    // ---- Casts.
+    Step(script, 250, "the character takes the mage as its target", [] {
+        Target(s_mage);
+    });
+    Step(script, 500, "the mage starts a cast of 3 s on the dummy", [] {
+        SendSpellStart(s_mage.guid, 0, SPELL_FIREBALL, 3000, s_dummy.guid);
+    });
+    Ask(script, 900, "target");
+    Step(script, 250, "the cast is delayed by 500 ms", [] {
+        SendSpellDelayed(s_mage.guid, 500);
+    });
+    Ask(script, 400, "target");
+    Step(script, 1500, "the cast ends: the spell goes", [] {
+        SendSpellGo(s_mage.guid, 0, SPELL_FIREBALL, s_dummy.guid);
+    });
+    Step(script, 500, "the mage starts another cast, on the character", [] {
+        SendSpellStart(s_mage.guid, 0, SPELL_HEAL, 2500, g_server.player.guid);
+    });
+    Step(script, 900, "the cast is interrupted", [] {
+        SendSpellFailure(s_mage.guid, 0, SPELL_HEAL, static_cast<uint8_t>(SpellCastResult::SPELL_FAILED_INTERRUPTED));
+    });
+    Ask(script, 250, "target");
+    Step(script, 250, "the mage channels a spell of 5 s on the dummy", [] {
+        SetChannelFields(s_mage, SPELL_MIND_FLAY, s_dummy.guid);
+        SendChannelStart(s_mage.guid, SPELL_MIND_FLAY, 5000);
+    });
+    Ask(script, 900, "target");
+    Step(script, 250, "the channel is cut to 2 s", [] {
+        SendChannelUpdate(s_mage.guid, 2000);
+    });
+    Ask(script, 400, "target");
+    Step(script, 500, "the channel ends", [] {
+        SendChannelUpdate(s_mage.guid, 0);
+        SetChannelFields(s_mage, 0, 0);
+    });
+    Step(script, 500, "the server tells a cast of the mage that has run for 1 s of 4", [] {
+        SendResumeCast(s_mage.guid, s_dummy.guid, SPELL_FIREBALL, 3000, 4000);
+    });
+    Ask(script, 900, "target");
+    Step(script, 250, "the mage gets a debuff while it casts", [] {
+        SendAuras(s_mage.guid, { { 0, SPELL_PAIN, DEBUFF, 80, 1, g_server.player.guid, 18000 } }, false);
+    });
+    Step(script, 2500, "the time of that cast is over and the server said nothing", [] {
+        RunLua("ScriptedWorldAuras_Ask = 'target'");
+    });
+    Step(script, 250, "a channel of the mage that has run for 2 s of 6 is told the same way, then a cast starts over it", [] {
+        SendResumeCast(s_mage.guid, s_dummy.guid, SPELL_DRAIN_LIFE, 4000, 6000);
+        SendSpellStart(s_mage.guid, 0, SPELL_FIREBALL, 2000, s_dummy.guid);
+    });
+    Ask(script, 400, "target");
+    Step(script, 250, "that cast fails", [] {
+        SendSpellFailure(s_mage.guid, 0, SPELL_FIREBALL, static_cast<uint8_t>(SpellCastResult::SPELL_FAILED_INTERRUPTED));
+    });
+
+    // ---- The pet and the character cast.
+    Step(script, 500, "the pet starts a cast of 2 s on the mage", [] {
+        SendSpellStart(s_pet.guid, 0, SPELL_FIREBALL, 2000, s_mage.guid);
+    });
+    Ask(script, 900, "pet");
+    Step(script, 1500, "the spell of the pet goes", [] {
+        SendSpellGo(s_pet.guid, 0, SPELL_FIREBALL, s_mage.guid);
+    });
+    Step(script, 500, "the character starts a cast of 2 s on the mage", [] {
+        SendSpellStart(g_server.player.guid, 0, SPELL_FIREBALL, 2000, s_mage.guid);
+    });
+    Ask(script, 900, "player");
+    Step(script, 250, "it is delayed by 300 ms", [] {
+        SendSpellDelayed(g_server.player.guid, 300);
+    });
+    Step(script, 1500, "the spell of the character goes", [] {
+        SendSpellGo(g_server.player.guid, 0, SPELL_FIREBALL, s_mage.guid);
+    });
+    Step(script, 500, "the character channels a spell of 3 s on the mage, cut to 1 s, then ended", [] {
+        SetChannelFields(g_server.player, SPELL_MIND_FLAY, s_mage.guid);
+        SendChannelStart(g_server.player.guid, SPELL_MIND_FLAY, 3000);
+        SendChannelUpdate(g_server.player.guid, 1000);
+    });
+    Ask(script, 400, "player");
+    Step(script, 250, "the channel of the character ends", [] {
+        SendChannelUpdate(g_server.player.guid, 0);
+        SetChannelFields(g_server.player, 0, 0);
+    });
+
+    // ---- The caster goes in the middle.
+    Step(script, 500, "the character takes the doomed mage as its target; it starts a cast of 4 s", [] {
+        Target(s_doomed);
+        SendSpellStart(s_doomed.guid, 0, SPELL_FIREBALL, 4000, s_dummy.guid);
+    });
+    Step(script, 900, "the doomed mage is destroyed in the middle of its cast", [] {
+        SendDestroy(s_doomed.guid, false);
+    });
+    Ask(script, 250, "target");
+    Step(script, 250, "the focus starts a cast of 6 s, and goes out of range 400 ms later", [] {
+        SendSpellStart(s_far.guid, 0, SPELL_HEAL, 6000, s_far.guid);
+    });
+    Step(script, 300, "the focus goes out of range in the middle of its cast", [] {
+        Update().OutOfRange({ s_far.guid }).Send();
+    });
+    Step(script, 900, "the focus returns", [] {
+        Update().Create(s_far).Send();
+    });
+    // Going out of range took the focus away.
+    Step(script, 250, "the character takes the walker as its focus again", [] {
+        Focus(s_far);
+    });
+    Ask(script, 250, "focus");
+    Step(script, 250, "the pet channels a spell of 8 s, and goes out of range 400 ms later", [] {
+        SetChannelFields(s_pet, SPELL_DRAIN_LIFE, s_mage.guid);
+        SendChannelStart(s_pet.guid, SPELL_DRAIN_LIFE, 8000);
+    });
+    Step(script, 300, "the pet goes out of range in the middle of its channel", [] {
+        Update().OutOfRange({ s_pet.guid }).Send();
+    });
+    Step(script, 900, "the pet returns, still channelling for the server; the character takes the mage as its target", [] {
+        Target(s_mage);
+        Update().Create(s_pet).Send();
+    });
+    Ask(script, 250, "pet focus");
+    Step(script, 250, "the mage starts a cast and dies in the same poll; the pet stops its channel", [] {
+        SendSpellStart(s_mage.guid, 0, SPELL_FIREBALL, 3000, s_dummy.guid);
+        SendDestroy(s_mage.guid, true);
+        SendChannelUpdate(s_pet.guid, 0);
+        SetChannelFields(s_pet, 0, 0);
+    });
+    Ask(script, 250, "target pet focus player");
+
+    // ---- A change of map and a logout with auras on everybody and casts running.
+    Step(script, 250, "the dummy casts, the pet channels, the character casts: the server moves the character to another map", [] {
+        Target(s_dummy);
+        SendSpellStart(s_dummy.guid, 0, SPELL_HEAL, 5000, s_dummy.guid);
+        SendChannelStart(s_pet.guid, SPELL_DRAIN_LIFE, 8000);
+        SendSpellStart(g_server.player.guid, 0, SPELL_FIREBALL, 5000, s_dummy.guid);
+        ServerChangeMap(1, OTHER_PLACE[0], OTHER_PLACE[1], OTHER_PLACE[2], OTHER_PLACE[3]);
+    });
+    script.When("the character is on the other map", [] { return InWorld() && MapOfManager() == 1 && HasObject(g_server.player.guid); }, 120000, [] {
+        Drain();
+        Check(Entities() == ObjectsInManager() + ObjectsOutOfRange(), "%u entities for %u objects in range and %u out of range", Entities(), ObjectsInManager(), ObjectsOutOfRange());
+        Check(!HasObject(s_dummy.guid) && !HasObject(s_pet.guid), "nobody of the first map is in range");
+    });
+    Ask(script, 500, "player target pet focus");
+    Step(script, 500, "people arrive on the other map; the character has auras again", [] {
+        MakePeople(OTHER_PLACE);
+        SendPeople();
+        SendAuras(g_server.player.guid, { { 0, SPELL_MARK, BUFF, 80, 1, s_friend.guid, 200000 }, { 1, SPELL_PAIN, DEBUFF, 80, 2, s_dummy.guid, 18000 } }, true);
+    });
+    Step(script, 1000, "the character takes the dummy as its target and the walker as its focus; all get auras, all cast", [] {
+        Check(Present({ &s_dummy, &s_crowded, &s_pet, &s_far, &s_mage, &s_doomed, &s_friend }), "the people of the other map are in range");
+        Target(s_dummy);
+        Focus(s_far);
+
+        for (const Thing* unit : { &s_dummy, &s_pet, &s_far, &s_mage }) {
+            SendAuras(unit->guid, { { 0, SPELL_INTELLECT, BUFF, 80, 1, g_server.player.guid, 600000 }, { 1, SPELL_PAIN, DEBUFF, 80, 3, s_friend.guid, 18000 } }, false);
+        }
+
+        SendSpellStart(s_dummy.guid, 0, SPELL_HEAL, 8000, s_dummy.guid);
+        SendSpellStart(s_far.guid, 0, SPELL_FIREBALL, 8000, s_dummy.guid);
+        SetChannelFields(s_pet, SPELL_DRAIN_LIFE, s_dummy.guid);
+        SendChannelStart(s_pet.guid, SPELL_DRAIN_LIFE, 8000);
+        SendSpellStart(g_server.player.guid, 0, SPELL_FIREBALL, 8000, s_dummy.guid);
+    });
+    Ask(script, 400, "player target pet focus");
+    Step(script, 250, "the walker goes out of range with its cast running; the character leaves while all of them cast", [] {
+        Update().OutOfRange({ s_far.guid }).Send();
+        Trace("the addon was given %u events: %u of auras, %u of casts, %u lines of the combat log", Counter("ScriptedWorldAuras_Events"), Counter("ScriptedWorldAuras_AuraEvents"),
+            Counter("ScriptedWorldAuras_CastEvents"), Counter("ScriptedWorldAuras_LogEvents"));
+        Check(Counter("ScriptedWorldAuras_AuraEvents") > 20 && Counter("ScriptedWorldAuras_CastEvents") > 20 && Counter("ScriptedWorldAuras_LogEvents") > 20,
+            "the addon was given more than 20 events of auras, of casts and of the combat log");
+    });
+    // What the client gives out while the character leaves is not read: the interface that holds the lines goes with it.
+    StepsLogout(script);
+    StepsQuit(script);
+}
+
+static SceneEntry s_auras("auras", "auras and casts as an addon sees them: applied, refreshed, stacked, removed, 40 on a unit, out of range and back, casts started, delayed, interrupted, channelled, the caster gone", SceneAuras);

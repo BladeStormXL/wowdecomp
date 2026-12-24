@@ -24,7 +24,7 @@ usage() {
   --copy    a file or a folder copied into the run folder, next to the program, under its own name: a DLL the client
             loads from its folder, and the folder that goes with it. What an earlier run copied is removed first.
             A name the script or the client makes there itself is refused.
-  arguments -scene <name> (1 to 5, messages, way-out, memory, unread; default 1),
+  arguments -scene <name> (1 to 5, messages, auras, way-out, memory, unread; default 1),
             -pace 0 (frames as fast as they come), -clock real, -stay <ms>,
             -drop <auras|moves|values|destroy> (the server keeps these messages back: the scene must fail).
             An argument or a value the program does not know fails the run.
