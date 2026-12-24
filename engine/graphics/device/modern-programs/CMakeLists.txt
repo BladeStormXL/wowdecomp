@@ -4,6 +4,9 @@ add_library(ModernPrograms STATIC
     Bytes.h
     Container.cpp
     Container.h
+    Frame.h
+    FrameBlocks.cpp
+    FrameBlocks.h
     Ground.cpp
     Ground.h
     Layout.h
