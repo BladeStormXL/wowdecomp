@@ -93,6 +93,14 @@ struct GroundFog {
     float endNear = 0.0f;
     /// 1 = no end fog, 0 = the end fog alone.
     float endShare = 1.0f;
+    /// The fog of older maps in place of all the above but weight, the colours and the sun: what is seen through it is
+    /// a straight line from 1 at start to 0 at end, raised to olderPower. It is the same at all heights, so its low
+    /// colours do not show in it; near still becomes far by colourStart and colourDistance: give both the same colour
+    /// for a fog of one. Where it is the first of several fogs the others take their colours from it, the low ones
+    /// too. Without an end above 0 and past start, or without a power above 0, it draws nothing, and neither does one
+    /// whose end or power is infinite.
+    bool older = false;
+    float olderPower = 1.0f;
 };
 
 /**
@@ -128,8 +136,9 @@ struct GroundFrame {
     GroundMatrix groundToView;
     /// From view space on: it does not depend on the origin.
     GroundMatrix viewToClip;
-    /// The same two of the frame before, the first one in the ground space of that frame. Kept for the passes that
-    /// write motion: no block written here reads them yet.
+    /// The same two of the frame before, for the passes that write motion: no block written here reads them yet. The
+    /// programs take a place back from today's view space and put it through these, so the first one starts from the
+    /// ground space of this frame too: it is made from the eye of the frame before minus the origin of this one.
     GroundMatrix previousGroundToView;
     GroundMatrix previousViewToClip;
     uint32_t width = 0;
@@ -167,8 +176,8 @@ constexpr uint32_t GROUND_WEIGHTS_SLOT = 0;
 /// The colour of layer 0 to 3, then their heights, in alpha (the colour picture again for a layer without heights).
 constexpr uint32_t GROUND_COLOURS_SLOT = 1;
 constexpr uint32_t GROUND_HEIGHTS_SLOT = 5;
-/// Layers 4 to 7 have the same three groups this much further. Their weights are red, green, blue and alpha, and 0 for
-/// a layer the chunk does not have.
+/// Layers 4 to 7 have the same three groups this much further. In their weights, alpha is layer 4, and red, green and
+/// blue are layers 5 to 7; 0 for a layer the chunk does not have.
 constexpr uint32_t GROUND_SECOND_SET_SLOT = 17;
 constexpr uint32_t GROUND_SLOTS_UP_TO_4_LAYERS = 9;
 constexpr uint32_t GROUND_SLOTS_UP_TO_8_LAYERS = 26;
