@@ -1,7 +1,9 @@
 #include "tools/render-bench/Models.h"
 #include <windows.h>
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <bit>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
@@ -10,6 +12,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <unordered_set>
 #include <vector>
 #include "engine/blizzard-core/files/SFile2-Core.h"
@@ -316,32 +319,121 @@ struct ReadResult {
     std::vector<ModelVertex> vertices;
     std::vector<uint16_t> indices;
 
-    /// The block of an asset, which goes once it was compared; null for a refused one.
+    /// An asset, null for a refused one: what it holds outside its block, then the block, which leaves it. `holder`
+    /// is the block its lists lie in when it is not its own: the skeleton of a model lies in the block of the model.
     template <class T>
-    void Add(const std::unique_ptr<T>& asset) {
+    void Add(const std::unique_ptr<T>& asset, const ModelBlock* holder = nullptr) {
         numbers.push_back(asset != nullptr);
 
         if (asset) {
+            this->PutMembers(*asset, holder ? *holder : asset->block);
             blocks.push_back(std::move(asset->block));
         }
     }
 
-    bool Same(const ReadResult& other, std::string& why) const {
+    /// `inOneBlock`: see ModelSameBlock.
+    bool Same(const ReadResult& other, std::string& why, std::string& inOneBlock) const {
         if (numbers != other.numbers || blocks.size() != other.blocks.size()) {
-            why = "a count, a flag or a refusal";
+            const auto apart = std::ranges::mismatch(numbers, other.numbers);
+            const auto text = [](const std::vector<uint64_t>& of, auto at) { return at == of.end() ? std::string("none") : std::to_string(*at); };
+            why = "number " + std::to_string(apart.in1 - numbers.begin()) + " of those outside the blocks: " + text(numbers, apart.in1) + " and " + text(other.numbers, apart.in2);
             return false;
         }
 
         for (size_t i = 0; i < blocks.size(); i++) {
-            if (!ModelSameBlock(blocks[i], other.blocks[i], why)) {
+            const bool sure = inOneBlock.empty();
+
+            if (!ModelSameBlock(blocks[i], other.blocks[i], why, inOneBlock)) {
                 why = "block " + std::to_string(i) + ": " + why;
                 return false;
+            }
+
+            if (sure && !inOneBlock.empty()) {
+                inOneBlock += " in block " + std::to_string(i);
             }
         }
 
         why = "the geometry of the skin";
         return indices == other.indices && vertices.size() == other.vertices.size()
             && (vertices.empty() || !memcmp(vertices.data(), other.vertices.data(), vertices.size() * sizeof(ModelVertex)));
+    }
+
+    private:
+    /// A list: how long it is, and how far from the start of the block it lies.
+    template <class T>
+    void Put(const ModelBlock& block, std::span<T> list) {
+        numbers.push_back(list.size());
+
+        if (!list.empty()) {
+            this->PutPlace(block, list.data());
+        }
+    }
+
+    void Put(const ModelBlock& block, const ModelExtras* extras) {
+        numbers.push_back(extras != nullptr);
+
+        if (extras) {
+            this->PutPlace(block, extras);
+        }
+    }
+
+    template <class T>
+        requires std::is_arithmetic_v<T>
+    void Put(const ModelBlock&, T value) {
+        uint64_t bits = 0;
+        memcpy(&bits, &value, sizeof(value));
+        numbers.push_back(bits);
+    }
+
+    void Put(const ModelBlock&, const CAaBox& box) {
+        for (const uint32_t word : std::bit_cast<std::array<uint32_t, sizeof(CAaBox) / sizeof(uint32_t)>>(box)) {
+            numbers.push_back(word);
+        }
+    }
+
+    void Put(const ModelBlock&, const ModelTrackCounts& counts) {
+        const auto& [byKind, timeTracks] = counts;
+        numbers.insert(numbers.end(), std::begin(byKind), std::end(byKind));
+        numbers.push_back(timeTracks);
+    }
+
+    void Put(const ModelBlock& block, const ModelBones& bones) {
+        const auto& [keyBone, flags, parent, distanceToParent, nameHash, pivot, translation, rotation, scale] = bones;
+        this->PutAll(block, keyBone, flags, parent, distanceToParent, nameHash, pivot, translation, rotation, scale);
+    }
+
+    void PutPlace(const ModelBlock& block, const void* place) {
+        numbers.push_back(std::bit_cast<uintptr_t>(place) - std::bit_cast<uintptr_t>(block.bytes.get()));
+    }
+
+    template <class... T>
+    void PutAll(const ModelBlock& block, const T&... values) {
+        (this->Put(block, values), ...);
+    }
+
+    // Each names every member, so that a new one does not compile until it is compared too.
+    void PutMembers(const ModelData& model, const ModelBlock& block) {
+        const auto& [own, names, name, flags, filesByNumber, skeleton, ownSkeleton, skeletonFile, textures, textureReplacements, materials, materialExtras, colors, textureWeights, textureTransforms,
+            textureCombiners, events, lights, cameras, cameraLookup, ribbons, emitters, collisionIndices, collisionPositions, collisionNormals, bounds, radius, collisionBounds, collisionRadius, skinCount,
+            skinFiles, keysFiles, boneSetFiles, extras, tracks, lateKeys, vertexCount] = model;
+        this->PutAll(block, names, name, flags, filesByNumber, skeleton == ownSkeleton.get(), skeletonFile, textures, textureReplacements, materials, materialExtras, colors, textureWeights,
+            textureTransforms, textureCombiners, events, lights, cameras, cameraLookup, ribbons, emitters, collisionIndices, collisionPositions, collisionNormals, bounds, radius, collisionBounds,
+            collisionRadius, skinCount, skinFiles, keysFiles, boneSetFiles, extras, tracks, lateKeys, vertexCount);
+    }
+
+    void PutMembers(const SkeletonData& skeleton, const ModelBlock& block) {
+        const auto& [own, sequences, sequenceLookup, globalLoops, bones, keyBones, attachments, attachmentLookup, keysFiles, boneSetFiles, parentFile, keysInParts, tracks, lateKeys, drivenBones] = skeleton;
+        this->PutAll(block, sequences, sequenceLookup, globalLoops, bones, keyBones, attachments, attachmentLookup, keysFiles, boneSetFiles, parentFile, keysInParts, tracks, lateKeys, drivenBones);
+    }
+
+    void PutMembers(const ModelSkin& skin, const ModelBlock& block) {
+        const auto& [own, sections, batches, stages, shadowBatches, vertexCount, indexCount, firstModelVertex, boneCountMax] = skin;
+        this->PutAll(block, sections, batches, stages, shadowBatches, vertexCount, indexCount, firstModelVertex, boneCountMax);
+    }
+
+    void PutMembers(const ModelSequenceKeys& keys, const ModelBlock& block) {
+        const auto& [own, sequence, vectors, packedQuaternions, quaternions, floats, fixed16s, bytes, words, splineVectors, splineFloats, times] = keys;
+        this->PutAll(block, sequence, vectors, packedQuaternions, quaternions, floats, fixed16s, bytes, words, splineVectors, splineFloats, times);
     }
 };
 
@@ -1331,8 +1423,6 @@ void Check::Threads() {
             return result;
         }
 
-        result.numbers = { model->flags, model->vertexCount, model->skinCount };
-
         if (!item.skin.bytes.empty()) {
             ModelCheckSink sink;
             const std::unique_ptr<ModelSkin> skin = ReadModelSkin(item.skin.All(), item.file.All(), *model, &sink, report, &notes);
@@ -1360,7 +1450,7 @@ void Check::Threads() {
         }
 
         // The keys above were read with the blocks of these two.
-        result.Add(model->ownSkeleton);
+        result.Add(model->ownSkeleton, &model->block);
         result.Add(model);
         result.numbers.push_back(notes.blockBytes);
         return result;
@@ -1397,6 +1487,9 @@ void Check::Threads() {
     uint64_t reads = 0;
     uint64_t different = 0;
     std::string firstDifferent;
+    /// Reads compared with a third one, because a word they share with the read alone looks like an address of it.
+    uint64_t inDoubt = 0;
+    std::string firstInDoubt;
     const double start = Seconds();
     double aloneSeconds = 0.0;
     double togetherSeconds = 0.0;
@@ -1470,10 +1563,26 @@ void Check::Threads() {
             threads.emplace_back([&, t] {
                 for (size_t k = 0; k < items.size(); k++) {
                     const size_t i = (k + t * 7) % items.size();
-
+                    const ReadResult mine = read(items[i]);
                     std::string why;
+                    std::string inOneBlock;
+                    bool same = mine.Same(alone[i], why, inOneBlock);
 
-                    if (!read(items[i]).Same(alone[i], why)) {
+                    if (same && !inOneBlock.empty()) {
+                        // Data that looks like an address, or an address of the read alone: a third read tells.
+                        const ReadResult third = read(items[i]);
+                        std::string ofThird;
+                        same = mine.Same(third, why, ofThird);
+                        why = inOneBlock + ", and against a third read: " + why;
+                        const std::lock_guard lock(firstLock);
+                        inDoubt++;
+
+                        if (firstInDoubt.empty()) {
+                            firstInDoubt = items[i].name + ": " + inOneBlock;
+                        }
+                    }
+
+                    if (!same) {
                         wrong++;
                         const std::lock_guard lock(firstLock);
 
@@ -1498,6 +1607,7 @@ void Check::Threads() {
     printf("threads: with these models, %llu files of keys for their sequences, %llu skeletons of a file of their own, and %llu files of keys for those\n", U(keysFiles), U(skeletons), U(skeletonKeysFiles));
     printf("threads: %llu models and the first skin of %llu read alone, then by %u threads at once: %llu reads, %llu that do not give what the read alone gave%s%s; %.2f s alone, %.2f s together, %.1f s in all\n", U(models), U(skins),
         threadCount, U(reads), U(different), different ? ", first " : "", firstDifferent.c_str(), aloneSeconds, togetherSeconds, Seconds() - start);
+    printf("threads: %llu reads compared with a third one%s%s\n", U(inDoubt), inDoubt ? ", first " : "", firstInDoubt.c_str());
     m_faults += different != 0;
     fflush(stdout);
 }

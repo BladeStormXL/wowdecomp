@@ -619,7 +619,7 @@ bool ModelUse(const ModelSequenceKeys& keys, const ModelTrackCounts& counts) {
     return whole && sum + 1 != 0;
 }
 
-bool ModelSameBlock(const ModelBlock& a, const ModelBlock& b, std::string& why) {
+bool ModelSameBlock(const ModelBlock& a, const ModelBlock& b, std::string& why, std::string& inOneBlock) {
     if (a.size != b.size) {
         why = "a block of " + std::to_string(a.size) + " bytes and one of " + std::to_string(b.size);
         return false;
@@ -639,6 +639,12 @@ bool ModelSameBlock(const ModelBlock& a, const ModelBlock& b, std::string& why) 
             snprintf(text, sizeof(text), "%016llX and %016llX at byte %zu of %zu", static_cast<unsigned long long>(wordA), static_cast<unsigned long long>(wordB), at, a.size);
             why = text;
             return false;
+        }
+
+        if (wordA == wordB && inOneBlock.empty() && (wordA - firstA <= a.size || wordB - firstB <= b.size)) {
+            char text[128];
+            snprintf(text, sizeof(text), "%016llX at byte %zu of %zu", static_cast<unsigned long long>(wordA), at, a.size);
+            inOneBlock = text;
         }
     }
 

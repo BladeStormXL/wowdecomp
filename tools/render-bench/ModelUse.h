@@ -88,8 +88,12 @@ bool ModelUse(const BoneSetData& set);
 /**
  * Whether two reads of one file gave the same block. Two words are the same when their bytes are, or when each is an
  * address of its own block, as far from its start. `why` says where they part.
+ *
+ * The same bytes may be a fault still: an address of one of the blocks, which the other then points into. A word of
+ * data can look like one by chance. `inOneBlock` gets the first such word; a third read, compared with the one in
+ * doubt while all the blocks are there, tells the two apart: data is the same again, an address is not.
  */
-bool ModelSameBlock(const ModelBlock& a, const ModelBlock& b, std::string& why);
+bool ModelSameBlock(const ModelBlock& a, const ModelBlock& b, std::string& why, std::string& inOneBlock);
 
 /**
  * Reads small files made to ask for much memory or much time, each with a twin that is whole. False, with a line
