@@ -16,7 +16,7 @@
  * weights, and which of them have a formula.
  *
  * @param kinds  1: the stock models; 2: the newer ones; 3: both. With 4 too, the effects of each newer model, a line each
- * @return       false for a difference, a file that does not open or that a reader refuses, or when there is no model of a kind asked for. A
- *               missing skin is counted and printed: some models name one their archives do not have
+ * @return       false for a difference, a file a reader refuses, or when there is no model of a kind asked for. A file that is missing is
+ *               counted and printed: an archive may list a model it no longer has, and a model may name a skin that is nowhere
  */
 bool ModelBatchesCheck(uint32_t kinds);

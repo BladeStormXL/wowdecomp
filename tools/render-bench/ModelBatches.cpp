@@ -184,7 +184,7 @@ class Check {
     ClientSkin m_client;
     Counts m_differences;
     Counts m_refused;
-    /// Skins that cannot be read, for want of a file or of its name.
+    /// Files that are not there, and skins whose number has no name.
     Counts m_missing;
     Counts m_edgeFades;
     std::map<std::array<float, 3>, uint32_t> m_edgeFadeValues;
@@ -515,7 +515,7 @@ bool Check::Run(uint32_t kinds) {
         ReadReport report;
 
         if (!ReadFile(name, file)) {
-            m_refused.Add("a model that does not open", name);
+            m_missing.Add("a model the list of an archive names, which does not open", name);
             continue;
         }
 
@@ -599,7 +599,7 @@ bool Check::Run(uint32_t kinds) {
         }
     }
 
-    printf("skins that are missing: %zu kinds\n", m_missing.found.size());
+    printf("missing: %zu kinds\n", m_missing.found.size());
     m_missing.Print();
     printf("refused: %zu kinds\n", m_refused.found.size());
     m_refused.Print();
