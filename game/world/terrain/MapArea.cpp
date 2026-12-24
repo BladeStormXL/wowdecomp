@@ -20,6 +20,7 @@
 #include "game/world/map/CMapBaseObjLink.h"
 #include "game/world/map/CMap.h"
 #include "game/world/terrain/CMapChunk.h"
+#include "game/world/terrain/GroundDraw.h"
 #include "game/world/terrain/MapRenderChunk.h"
 #include "game/world/terrain/TerrainChunkNumbers.h"
 #include "game/world/terrain/TerrainSquares.h"
@@ -203,10 +204,12 @@ void CMapArea::BatchChunks(const C2iVector& pos) {
     CMapChunk* topRight = chunks[2];
     CMapChunk* bottomRight = chunks[3];
 
-    int32_t mergeLeft = CMapChunk::CanMergeChunkLayers(bottomLeft, topLeft);
-    int32_t mergeRight = CMapChunk::CanMergeChunkLayers(bottomRight, topRight);
-    int32_t mergeTop = CMapChunk::CanMergeChunkLayers(topRight, topLeft);
-    int32_t mergeBottom = CMapChunk::CanMergeChunkLayers(bottomRight, bottomLeft);
+    // Of two chunks the device may draw, one may be given back alone: they have to be drawn apart.
+    const auto canMerge = [](CMapChunk* a, CMapChunk* b) { return CMapChunk::CanMergeChunkLayers(a, b) && (!GroundDraw::g_on || (a->layers.empty() && b->layers.empty())); };
+    int32_t mergeLeft = canMerge(bottomLeft, topLeft);
+    int32_t mergeRight = canMerge(bottomRight, topRight);
+    int32_t mergeTop = canMerge(topRight, topLeft);
+    int32_t mergeBottom = canMerge(bottomRight, bottomLeft);
 
     int32_t vertical = mergeRight + mergeLeft;
     int32_t horizontal = mergeBottom + mergeTop;

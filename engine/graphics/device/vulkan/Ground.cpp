@@ -531,6 +531,8 @@ void Ground::ChunkMade(const GroundChunk& chunk) {
     values.column = chunk.column;
     values.cornerX = Line(chunk.row);
     values.cornerY = Line(chunk.column);
+    const auto [lowest, highest] = std::minmax_element(heights.begin(), heights.end());
+    values.middleZ = (*lowest + *highest) * 0.5f;
     values.layers = chunk.layers.size() > GROUND_MAX_LAYERS ? 0 : static_cast<uint32_t>(chunk.layers.size());
     // One without layers is kept for the heights it shares.
     this->m_byPlace[PlaceKey(chunk.row, chunk.column)] = chunk.number;

@@ -279,6 +279,8 @@ CiRect CWorld::gbChunkRectOld;
 
 C4Vector World::texVect[8];
 
+double World::texTime;
+
 uint32_t CWorld::shadowColor;
 
 float World::s_horizonFarClipScale = 1.0f;
@@ -1428,6 +1430,8 @@ void CWorld::Update(C3Vector* camPos, C3Vector* camTarget, C3Vector* position
         s_FrameCntCallback();
     }
 
+    World::texTime += FrameTime::s_tickTimeSec;
+
     for (uint32_t i = 0; i < sizeof(s_texVectSpeed) / sizeof(s_texVectSpeed[0]); i++) {
         World::texVect[i].x = s_texVectSpeed[i].x * FrameTime::s_tickTimeSec + World::texVect[i].x;
         World::texVect[i].y = s_texVectSpeed[i].y * FrameTime::s_tickTimeSec + World::texVect[i].y;
@@ -1614,6 +1618,7 @@ void CWorld::Initialize() {
     CWorld::bShowSimpleDoodads = 0;
     CWorld::bLoadSimpleDoodads = 0;
     World::s_m2Scene = M2CreateScene();
+    World::texTime = 0.0;
 
     for (uint32_t i = 0; i < 8; i++) {
         World::texVect[i].x = 0.0f;

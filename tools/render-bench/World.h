@@ -45,6 +45,11 @@ bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, 
 /** Puts the camera elsewhere, for the next WorldDrawFrame. The angles are those of WorldOpen. */
 void WorldMoveCamera(const C3Vector& position, float yaw, float pitch);
 void WorldClose();
+/**
+ * What the client draws on the ground after the world, in the next frames: a square of circles of a selected unit, and rows of
+ * footprints between them, ahead of the camera as WorldOpen or this left it.
+ */
+void WorldSetDecals(bool on);
 
 /**
  * Whether the groups of buildings are drawn only where the portals show them, as in the client. Off, every group in view is drawn.
