@@ -20,3 +20,15 @@ bool TerrainCheck(uint32_t damagedSeconds);
  * the middle of a cell that is a hole must not stop. Prints the counts.
  */
 void TerrainCheckGround(const char* scene, float x, float y, float reach);
+
+/**
+ * Places a building at size 1, then at size 2, at a place of the loaded map, and asks both the questions whose answers
+ * are lengths of the world: the height under a line, the light of a room, the sound of a liquid, the fog from inside.
+ * The answers at the two sizes must agree with the size. Prints the counts.
+ *
+ * @return    false when an answer does not agree, or the building could not be placed
+ */
+bool TerrainCheckSizes(const char* file, float x, float y, float z, uint32_t count);
+
+/** Says so when the ground of the loaded map is over the camera of a scene: such a picture shows the ground from below. */
+void TerrainCheckCamera(const char* scene, float x, float y, float z);

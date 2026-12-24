@@ -281,6 +281,9 @@ struct Sums {
     uint64_t cellsWithoutLayer = 0;
     uint64_t groundWithoutLayer = 0;
     uint64_t chunksWithoutLayer = 0;
+    uint64_t chunksWithoutAnyLayer = 0;
+    uint64_t cellsOfChunksWithoutAnyLayer = 0;
+    uint64_t buildingsWithSets = 0;
     uint64_t chunksOverDrawnLayers = 0;
     uint64_t mostLayers = 0;
     uint64_t texturesByNumber = 0;
@@ -382,7 +385,7 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
     bool height = false;
 
     for (const TerrainTexture& texture : tile.textures) {
-        if (!texture.file && !NameEnds(tile, texture.name)) {
+        if (texture.name != TerrainTexture::NO_NAME && (texture.file || !NameEnds(tile, texture.name))) {
             return Fault("a texture without a name");
         }
 
@@ -402,6 +405,7 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
     for (const BuildingPlacement& building : tile.buildings) {
         sums.buildingsByNumber += building.file != 0;
         sums.buildingsScaled += building.scale != 1.0f;
+        sums.buildingsWithSets += (building.flags & 0x80) != 0;
     }
 
     if (tile.predominantLayerHigh.size() % TERRAIN_CELLS_PER_SIDE) {
@@ -473,6 +477,8 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
 
         sums.cellsWithoutLayer += withoutLayer;
         sums.chunksWithoutLayer += withoutLayer != 0;
+        sums.chunksWithoutAnyLayer += chunk.layerCount == 0;
+        sums.cellsOfChunksWithoutAnyLayer += chunk.layerCount == 0 ? withoutLayer : 0;
 
         if (chunk.colors != TerrainChunk::NONE) {
             if (static_cast<uint64_t>(chunk.colors) + TERRAIN_HEIGHTS_PER_CHUNK > tile.colors.size()) {
@@ -528,9 +534,10 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
 
             // What the client reads of a vertex depends on its kind; an old liquid may be of any.
             const bool all = liquid.oldKind || (liquid.object && liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_COORDS_DEPTH);
-            const bool heights = all || liquid.vertexKind <= TerrainLiquid::KIND_HEIGHT_COORDS;
-            const bool depths = all || liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_DEPTH;
-            const bool coords = all || liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_COORDS;
+            // A flat liquid has none of the lists its kind would have.
+            const bool heights = !liquid.flat && (all || liquid.vertexKind <= TerrainLiquid::KIND_HEIGHT_COORDS);
+            const bool depths = !liquid.flat && (all || liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_DEPTH);
+            const bool coords = !liquid.flat && (all || liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_COORDS);
             sums.liquidsByObject += liquid.object != 0;
             sums.liquidsOfKind[liquid.vertexKind < 4 ? liquid.vertexKind : 4] += liquid.object != 0;
             sums.liquidTypes[liquid.type] += liquid.object != 0;
@@ -947,7 +954,9 @@ bool TerrainCheck(uint32_t damagedSeconds) {
     printf("liquids: %llu, %u of the old kinds, %u with heights and no vertices of their own\n", count(sums.liquids), notes.oldLiquids, notes.liquidsWithoutVertices);
     printf("notes: %u chunks not where the header says, %u counts without their bytes\n", notes.headerDisagrees, notes.promisedAndMissing);
     printf("most liquids: %llu in a chunk, %llu in a tile\n", count(sums.mostLiquids), count(sums.mostLiquidsOfTile));
-    printf("cells whose main layer is not there: %llu in %llu chunks, %llu of them not holes\n", count(sums.cellsWithoutLayer), count(sums.chunksWithoutLayer), count(sums.groundWithoutLayer));
+    printf("cells whose main layer is not there: %llu in %llu chunks, %llu of them not holes; %llu of the cells in the %llu chunks that have no layer at all\n", count(sums.cellsWithoutLayer),
+        count(sums.chunksWithoutLayer), count(sums.groundWithoutLayer), count(sums.cellsOfChunksWithoutAnyLayer), count(sums.chunksWithoutAnyLayer));
+    printf("buildings placed with a list of sets of models of their own (flag 0x80): %llu\n", count(sums.buildingsWithSets));
     printf("newer tiles: %u in several files, %u of them without what is seen from far\n", tilesModern, tilesWithoutFar);
     printf("newer ground: %llu chunks with more than %u layers (%llu at most), all held, the heaviest drawn\n", count(sums.chunksOverDrawnLayers), TerrainChunk::MAX_LAYERS, count(sums.mostLayers));
     printf("newer textures: %llu named by number, %llu that blend by height in %llu tiles, %llu with a scale\n", count(sums.texturesByNumber), count(sums.texturesWithHeight), count(sums.tilesWithHeight),
