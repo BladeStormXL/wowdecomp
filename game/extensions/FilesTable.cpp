@@ -1,9 +1,6 @@
 #include "game/extensions/Common.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "game/ecs/Ecs.h"
-#include <atomic>
-#include <chrono>
-#include <thread>
 #include <vector>
 
 // The table "files": a file of the client read whole as it is stored, whether it is there, the resolver of the
@@ -34,22 +31,38 @@ namespace ExtensionTables {
         }
     };
 
-    // The calls of `read` and `exists` that are running, on any thread: the client waits for them before it closes
-    // its archives.
-    static std::atomic<int> s_running;
+    static RunningCalls s_running;
 
-    struct Running {
-        Running() {
-            s_running.fetch_add(1);
+    int ReadClientFile(const char* name, uint32_t maxSize, std::vector<uint8_t>& bytes) {
+        OpenFile open;
+
+        if (!SFile::OpenEx(nullptr, name, 0, &open.m_file) || !open.m_file) {
+            return EXT_FILE_NOT_FOUND;
         }
 
-        ~Running() {
-            s_running.fetch_sub(1);
+        uint32_t sizeHigh = 0;
+        uint32_t size = SFileGetFileSize(open.m_file, &sizeHigh);
+
+        if (sizeHigh || size == 0xFFFFFFFF) {
+            return EXT_FILE_NOT_READ;
         }
-    };
+
+        if (size > maxSize) {
+            return EXT_FILE_TOO_LARGE;
+        }
+
+        bytes.resize(size);
+        uint32_t read = 0;
+
+        if (size && (!SFileReadFile(open.m_file, bytes.data(), size, &read, nullptr, 0) || read != size)) {
+            return EXT_FILE_NOT_READ;
+        }
+
+        return EXT_FILE_OK;
+    }
 
     static int ApiRead(const char* name, uint32_t flags, uint32_t maxSize, void (*write)(void* user, const void* bytes, uint32_t size), void* user) {
-        Running running;
+        RunningCalls::Scope running(s_running);
 
         if (!name || !*name || !write || !Serving()) {
             return EXT_FILE_NOT_FOUND;
@@ -59,32 +72,10 @@ namespace ExtensionTables {
 
         {
             RawNames raw((flags & EXT_FILE_RAW) != 0);
-            OpenFile open;
+            int result = ReadClientFile(name, maxSize, bytes);
 
-            if (!SFile::OpenEx(nullptr, name, 0, &open.m_file) || !open.m_file) {
-                return EXT_FILE_NOT_FOUND;
-            }
-
-            uint32_t sizeHigh = 0;
-            uint32_t size = SFileGetFileSize(open.m_file, &sizeHigh);
-
-            if (sizeHigh || size == 0xFFFFFFFF) {
-                return EXT_FILE_NOT_READ;
-            }
-
-            if (size > maxSize) {
-                return EXT_FILE_TOO_LARGE;
-            }
-
-            if (!size) {
-                return EXT_FILE_OK;
-            }
-
-            bytes.resize(size);
-            uint32_t read = 0;
-
-            if (!SFileReadFile(open.m_file, bytes.data(), size, &read, nullptr, 0) || read != size) {
-                return EXT_FILE_NOT_READ;
+            if (result != EXT_FILE_OK || bytes.empty()) {
+                return result;
             }
         }
 
@@ -94,7 +85,7 @@ namespace ExtensionTables {
     }
 
     static int ApiExists(const char* name, uint32_t flags) {
-        Running running;
+        RunningCalls::Scope running(s_running);
 
         if (!name || !*name || !Serving()) {
             return 0;
@@ -136,18 +127,9 @@ namespace ExtensionTables {
     void FilesForget() {
         StopServing();
 
-        // A call counted before the tables stopped may still be in a file or in the `write` of the DLL: the client
-        // waits for it before the archives close and the DLL goes, five seconds at most, as for the log function.
-        // One that comes later finds the tables stopped.
-        auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-
-        while (s_running.load() > 0) {
-            if (std::chrono::steady_clock::now() > limit) {
-                Ecs::ExtensionHostKeepLoaded("the extension host is still inside a read of a file on another thread: left loaded");
-                break;
-            }
-
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        // A call may still be in a file or in the `write` of the DLL.
+        if (!s_running.End()) {
+            Ecs::ExtensionHostKeepLoaded("the extension host is still inside a read of a file on another thread: left loaded");
         }
 
         SFile::SetFileProvider(nullptr);

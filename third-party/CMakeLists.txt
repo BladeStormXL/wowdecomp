@@ -296,3 +296,6 @@ target_link_libraries(miniaudio
         ole32
         winmm
 )
+
+# dxil-spirv, the translator of Direct3D 12 programs behind engine/graphics/device/modern-programs.
+add_subdirectory(dxil-spirv)

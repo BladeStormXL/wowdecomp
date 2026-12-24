@@ -12,11 +12,17 @@ add_library(Model2 STATIC
     M2ParticleBatches.cpp
     M2Scene.cpp
     M2Shared.cpp
+    ModelFormulas.cpp
+    ModelGroups.cpp
+    ModelMaterials.cpp
+    ModelSurfaces.cpp
 )
 
 target_include_directories(Model2
     PUBLIC
         ${CMAKE_SOURCE_DIR}
 )
+
+target_link_libraries(Model2 PRIVATE unordered_dense)
 
 add_subdirectory(data)

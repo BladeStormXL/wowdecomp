@@ -553,6 +553,7 @@ int main() {
         CheckParticles(test);
         CheckBlends(test);
         CheckWorldPipelines(test);
+        CheckModelMaterials();
         CheckDrawCost(test);
         LeaveWorldTables(test, tables);
         printf("  %u pipelines made in %.2f ms\n", test.pipelines.m_created, test.pipelines.m_createdMs);

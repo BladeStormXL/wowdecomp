@@ -132,7 +132,7 @@ void ConsoleDeviceDestroy() {
     s_cvVideoOptionsVersion->Update();
     GxDevDestroy(s_device);
     s_device = nullptr;
-    GxVk::SaveShaders();
+    GxVk::CloseShaders();
     GxLogClose();
 }
 
@@ -351,7 +351,7 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
     s_requestedFormat.window = window;
     s_desktopFormat.window = window;
 
-    GxVk::PrepareShaders(locale);
+    std::unique_ptr<ProgressWindow> shaderWindow = GxVk::PrepareShaders(locale);
 
     bool desktopTried = false;
     CGxFormat format = s_requestedFormat;
@@ -390,6 +390,17 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
         }
 
         ValidateFormatMonitor(format);
+    }
+
+    if (shaderWindow) {
+        const HWND gameWindow = static_cast<HWND>(g_theGxDevicePtr->DeviceWindow());
+
+        // While the other one still holds the front for this process: once it is closed the system may refuse.
+        if (gameWindow && IsWindowVisible(gameWindow) && !IsIconic(gameWindow)) {
+            SetForegroundWindow(gameWindow);
+        }
+
+        shaderWindow.reset();
     }
 
     s_requestedFormat = format;

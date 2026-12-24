@@ -4,7 +4,10 @@
 #include <cmath>
 #include <cstdio>
 #include <iterator>
+#include <optional>
 #include <span>
+#include <string>
+#include <string_view>
 #include <vector>
 #include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/device/CGxDevice.h"
@@ -18,6 +21,8 @@
 #include "engine/graphics/util/Gxu.h"
 #include "engine/math/C2Vector.h"
 #include "engine/math/CImVector.h"
+#include "engine/models/M2Data.h"
+#include "engine/models/ModelFormulas.h"
 #include "game/world/buildings/BuildingLights.h"
 #include "tools/render-bench/BuildingReference.h"
 #include "tools/render-bench/Clock.h"
@@ -72,12 +77,13 @@ struct Mesh {
     std::vector<Vertex> vertexData;
     std::vector<BuildingVertex> buildingData;
     std::vector<ColorlessVertex> colorlessData;
+    std::vector<M2Vertex> modelData;
     std::vector<uint16_t> indexData;
     /// What comes before the triangles.
     uint32_t firstIndex = 0;
     int32_t firstVertex = 0;
 
-    size_t VertexCount() const { return this->vertexData.size() + this->buildingData.size() + this->colorlessData.size(); }
+    size_t VertexCount() const { return this->vertexData.size() + this->buildingData.size() + this->colorlessData.size() + this->modelData.size(); }
     uint32_t IndexCount() const { return static_cast<uint32_t>(this->indexData.size()) - this->firstIndex; }
 };
 
@@ -156,6 +162,8 @@ struct Mixed {
     bool repeats = false;
 };
 
+struct ModelLook;
+
 /** What both programs are given for a picture. */
 struct Scene {
     Look look;
@@ -164,6 +172,8 @@ struct Scene {
     /// Our view and our objects are in the camera's space, as the game's program has them: the two then compute the same
     /// positions to the last bit. Else they are in the world, as the renderer will have them, and an edge may move.
     bool cameraSpace;
+    /// For models, in the place of the look.
+    const ModelLook* model = nullptr;
 };
 
 const Look LOOKS[] = {
@@ -422,6 +432,8 @@ constexpr double LARGEST_EDGE_SHARE = 0.00005;
 /// likely in a triangle seen almost edge-on, where a small shift changes the color a lot. A triangle that is missing gives 4 or
 /// more.
 constexpr uint32_t MOST_STRAYS = 1;
+/// Of a model in the shadow: there what is reflected and the edge of a shadow both change fast on such a triangle.
+constexpr uint32_t MOST_MODEL_STRAYS = 2;
 
 // ---- Resources
 
@@ -450,6 +462,9 @@ Mesh s_betweenSpheres[2];
 /// Few triangles with much between their corners, and the same without colors.
 Mesh s_patch;
 Mesh s_colorlessPatch;
+/// The ball of the models, its bones apart, and their triangle.
+Mesh s_modelSphere;
+Mesh s_modelWall;
 /// The patch with lamps on it, but for NO_LAMPS; [1] with a first color that is black.
 Mesh s_lampPatches[LAMP_KINDS][2];
 /// The small one again, behind triangles and vertices that are not to be drawn.
@@ -586,8 +601,13 @@ Mesh CreateSphere(uint32_t rings, uint32_t sectors) {
 }
 
 void CreateBuffers(Mesh& mesh, EGxPoolUsage usage) {
-    mesh.vertices = mesh.format == GxVBF_PNC2T2 ? CreateBuffer(GxPoolTarget_Vertex, usage, mesh.buildingData)
-        : mesh.format == GxVBF_PNT2 ? CreateBuffer(GxPoolTarget_Vertex, usage, mesh.colorlessData) : CreateBuffer(GxPoolTarget_Vertex, usage, mesh.vertexData);
+    switch (mesh.format) {
+        case GxVBF_PNC2T2: mesh.vertices = CreateBuffer(GxPoolTarget_Vertex, usage, mesh.buildingData); break;
+        case GxVBF_PNT2: mesh.vertices = CreateBuffer(GxPoolTarget_Vertex, usage, mesh.colorlessData); break;
+        case GxVBF_PBNT2: mesh.vertices = CreateBuffer(GxPoolTarget_Vertex, usage, mesh.modelData); break;
+        default: mesh.vertices = CreateBuffer(GxPoolTarget_Vertex, usage, mesh.vertexData); break;
+    }
+
     mesh.indices = CreateBuffer(GxPoolTarget_Index, usage, mesh.indexData);
 
     if (!mesh.layerData.empty()) {
@@ -634,6 +654,28 @@ Mesh MakeBuilding(const Mesh& mesh) {
     }
 
     return building;
+}
+
+/**
+ * The mesh of a model, its second coordinates as those of a building. Each vertex has a weight on four bones.
+ *
+ * @param still  they are the same one
+ */
+Mesh MakeModel(const Mesh& mesh, bool still) {
+    Mesh model;
+    model.format = GxVBF_PBNT2;
+    model.indexData = mesh.indexData;
+
+    for (const Vertex& vertex : mesh.vertexData) {
+        // Smooth over the ball, and never so few that a weight left out does not show.
+        const auto weight = [&](float at) { return static_cast<uint8_t>(60.0f + 25.0f * at); };
+        ubyte4 weights = { { weight(vertex.normal.x), weight(vertex.normal.y), weight(vertex.normal.z), 0 } };
+        weights.b[3] = static_cast<uint8_t>(255 - weights.b[0] - weights.b[1] - weights.b[2]);
+        const ubyte4 bones = still ? ubyte4{ { 0, 0, 0, 0 } } : ubyte4{ { 3, 1, 0, 2 } };
+        model.modelData.push_back({ vertex.position, weights, bones, vertex.normal, { vertex.texcoord, C2Vector(0.7f * vertex.texcoord.y - 0.3f, 1.3f * vertex.texcoord.x) } });
+    }
+
+    return model;
 }
 
 /** The second coordinates stay so far from the edge of the texture that no reading mixes with the other side, wide as it is at a slant. */
@@ -831,6 +873,8 @@ bool CreateBuildingResources(const CGxTexFlags& flags) {
     s_betweenSpheres[1] = WithOutside(s_buildingSphere, 0);
     s_patch = MakePatch();
     s_colorlessPatch = WithoutColors(s_patch);
+    s_modelSphere = MakeModel(s_sphere, false);
+    s_modelWall = MakeModel(s_wall, true);
 
     for (const LAMPS lamps : { TWO_POINTS, A_SPOT, NARROW_SPOTS, SHARP_SPOTS }) {
         for (uint32_t black = 0; black < 2; black++) {
@@ -839,7 +883,7 @@ bool CreateBuildingResources(const CGxTexFlags& flags) {
         }
     }
 
-    for (Mesh* mesh : { &s_buildingSphere, &s_buildingSphereForGame, &s_withinSphere, &s_withinSphereForGame, &s_buildingWall, &s_betweenSpheres[0], &s_betweenSpheres[1], &s_patch, &s_colorlessPatch }) {
+    for (Mesh* mesh : { &s_buildingSphere, &s_buildingSphereForGame, &s_withinSphere, &s_withinSphereForGame, &s_buildingWall, &s_betweenSpheres[0], &s_betweenSpheres[1], &s_patch, &s_colorlessPatch, &s_modelSphere, &s_modelWall }) {
         CreateBuffers(*mesh, GxPoolUsage_Static);
     }
 
@@ -896,6 +940,7 @@ void FillVertices(const Mesh& mesh) {
     switch (mesh.format) {
         case GxVBF_PNC2T2: FillBuffer(mesh.vertices, mesh.buildingData); break;
         case GxVBF_PNT2: FillBuffer(mesh.vertices, mesh.colorlessData); break;
+        case GxVBF_PBNT2: FillBuffer(mesh.vertices, mesh.modelData); break;
         default: FillBuffer(mesh.vertices, mesh.vertexData); break;
     }
 
@@ -906,7 +951,7 @@ void FillVertices(const Mesh& mesh) {
 
 /** Before each picture. */
 void Prepare() {
-    for (const Mesh* mesh : { &s_sphere, &s_whiteSphere, &s_smallSphere, &s_shiftedSphere, &s_wall, &s_buildingSphere, &s_buildingSphereForGame, &s_withinSphere, &s_withinSphereForGame, &s_buildingWall, &s_betweenSpheres[0], &s_betweenSpheres[1], &s_patch, &s_colorlessPatch }) {
+    for (const Mesh* mesh : { &s_sphere, &s_whiteSphere, &s_smallSphere, &s_shiftedSphere, &s_wall, &s_buildingSphere, &s_buildingSphereForGame, &s_withinSphere, &s_withinSphereForGame, &s_buildingWall, &s_betweenSpheres[0], &s_betweenSpheres[1], &s_patch, &s_colorlessPatch, &s_modelSphere, &s_modelWall }) {
         FillVertices(*mesh);
         FillBuffer(mesh->indices, mesh->indexData);
     }
@@ -1421,6 +1466,456 @@ void DrawWithOurs(const Scene& scene, MaterialNumber material, bool instanced) {
     }
 }
 
+// ---- The models
+
+/** One of the game's programs of vertices with one of its pixels, as its files ask for them. */
+struct ModelPrograms {
+    const char* vertices;
+    const char* pixels;
+    /// M2Batch::m_shader, which ours is found with.
+    uint16_t shader;
+    /// The blend most of the files have there.
+    M2BLEND blend;
+    uint32_t textures = 2;
+    /// ModelSurface::secondCoordinates.
+    bool second = false;
+};
+
+/// All the game's own files ask for, 22,111 models.
+const ModelPrograms MODEL_PROGRAMS[] = {
+    { "T1", "Opaque", 0x00, M2BLEND_OPAQUE, 1 },
+    { "T1", "Mod", 0x10, M2BLEND_ALPHA_KEY, 1 },
+    { "T1", "Mod2x", 0x40, M2BLEND_ADD, 1 },
+    { "T2", "Mod", 0x4010, M2BLEND_ALPHA, 1, true },
+    { "Env", "Opaque", 0x80, M2BLEND_OPAQUE, 1 },
+    { "Env", "Mod", 0x90, M2BLEND_ADD, 1 },
+    { "T1_T2", "Opaque_Opaque", 0x4000, M2BLEND_OPAQUE },
+    { "T1_T2", "Opaque_Mod", 0x4001, M2BLEND_OPAQUE },
+    { "T1_T2", "Opaque_Add", 0x4003, M2BLEND_OPAQUE },
+    { "T1_T2", "Opaque_Mod2x", 0x4004, M2BLEND_OPAQUE },
+    { "T1_T2", "Opaque_Mod2xNA", 0x4006, M2BLEND_OPAQUE },
+    { "T1_T2", "Opaque_AddNA", 0x4007, M2BLEND_OPAQUE },
+    { "T1_T2", "Mod_Opaque", 0x4010, M2BLEND_ADD },
+    { "T1_T2", "Mod_Mod", 0x4011, M2BLEND_ADD },
+    { "T1_T2", "Mod_Add", 0x4013, M2BLEND_ALPHA_KEY },
+    { "T1_T2", "Mod_Mod2x", 0x4014, M2BLEND_ALPHA },
+    { "T1_T2", "Mod_Mod2x", 0x4041, M2BLEND_ADD },
+    { "T1_T2", "Mod_Mod2xNA", 0x4016, M2BLEND_ALPHA_KEY },
+    { "T1_T2", "Mod_AddNA", 0x4017, M2BLEND_ADD },
+    { "T1_T2", "Mod2x_Mod2x", 0x4044, M2BLEND_ALPHA },
+    { "T1_Env", "Opaque_Opaque", 0x08, M2BLEND_OPAQUE },
+    { "T1_Env", "Opaque_Mod", 0x09, M2BLEND_OPAQUE },
+    { "T1_Env", "Opaque_Add", 0x0B, M2BLEND_OPAQUE },
+    { "T1_Env", "Opaque_Mod2x", 0x0C, M2BLEND_OPAQUE },
+    { "T1_Env", "Opaque_Mod2xNA", 0x0E, M2BLEND_OPAQUE },
+    { "T1_Env", "Opaque_AddNA", 0x0F, M2BLEND_OPAQUE },
+    { "T1_Env", "Opaque_Mod2xNA_Alpha", 0x8001, M2BLEND_OPAQUE },
+    { "T1_Env", "Opaque_AddAlpha", 0x8002, M2BLEND_OPAQUE },
+    { "T1_Env", "Opaque_AddAlpha_Alpha", 0x8003, M2BLEND_OPAQUE },
+    { "T1_Env", "Mod_Opaque", 0x18, M2BLEND_ALPHA },
+    { "T1_Env", "Mod_Mod", 0x19, M2BLEND_ALPHA },
+    { "T1_Env", "Mod_Add", 0x1B, M2BLEND_ALPHA },
+    { "T1_Env", "Mod_Mod2x", 0x1C, M2BLEND_ALPHA },
+    { "T1_Env", "Mod_Mod2xNA", 0x1E, M2BLEND_ADD },
+    { "T1_Env", "Mod_AddNA", 0x1F, M2BLEND_ADD },
+    { "T1_Env", "Add_Mod", 0x39, M2BLEND_ADD },
+    { "T1_Env", "Mod2x_Mod2x", 0x4C, M2BLEND_ALPHA },
+    { "Env_T2", "Mod_Mod", 0x4091, M2BLEND_ADD },
+    { "Env_T2", "Mod_Mod2x", 0x4094, M2BLEND_ALPHA },
+    { "Env_Env", "Mod_Opaque", 0x98, M2BLEND_ADD },
+    { "Env_Env", "Mod_Add", 0x9B, M2BLEND_ADD },
+};
+
+/** A way to draw a model, which both programs know. */
+struct ModelLook {
+    std::string name;
+    /// Of MODEL_PROGRAMS.
+    uint32_t programs = 0;
+    M2BLEND blend = M2BLEND_OPAQUE;
+    /// M2Material::m_flags.
+    uint16_t material = 0;
+    uint32_t influences = 4;
+    /// Whether the coordinates of each texture have a matrix.
+    bool moves[2] = { true, true };
+    /// M2Texture::m_flags of each: 1 to repeat it across, 2 down.
+    uint32_t wraps[2] = { 3, 3 };
+    /// The alpha a pixel needs, 0 to 1, in place of the one the blend gives; 0 for that one.
+    float limit = 0.0f;
+    /// The textures it has none for, a bit each: a file may ask for one that is not there.
+    uint32_t missing = 0;
+    /// The models of a picture share what makes a group of them, and differ in all else: colors, opacity, light, matrices, skin.
+    bool varied = true;
+    /// The one color of all models, for the pictures that only ask which program drew a pixel.
+    const C3Vector* paint = nullptr;
+    /// The lights, the fog, the shadows, what the surface gives and the depth. The rest is not read.
+    Look scene;
+};
+
+constexpr uint32_t MODEL_BONES = 4;
+/// The one a model without the numbers of bones follows.
+constexpr uint32_t SECTION_BONE = 2;
+/// The skins and the light settings of the models, in turns.
+constexpr uint32_t VARIATIONS = 2;
+
+uint32_t FindPrograms(std::string_view vertices, std::string_view pixels) {
+    const auto found = std::ranges::find_if(MODEL_PROGRAMS, [&](const ModelPrograms& programs) { return programs.vertices == vertices && programs.pixels == pixels; });
+    return static_cast<uint32_t>(found - std::begin(MODEL_PROGRAMS));
+}
+
+/** Every pair of programs, in the light and in the shadow, then what they all share, each on a pair that shows it. */
+std::vector<ModelLook> MakeModelLooks() {
+    std::vector<ModelLook> looks;
+
+    for (uint32_t i = 0; i < std::size(MODEL_PROGRAMS); i++) {
+        const ModelPrograms& programs = MODEL_PROGRAMS[i];
+        const std::string name = std::string(programs.vertices) + "-" + programs.pixels + (programs.shader == 0x4041 ? "-41" : "");
+        looks.push_back({ .name = name, .programs = i, .blend = programs.blend, .scene = { .localLights = 2, .fog = true, .emissive = true } });
+        // The blend shows the alpha, which most of them have no use for.
+        looks.push_back({ .name = name + "-shadow", .programs = i, .blend = M2BLEND_ALPHA, .scene = { .fog = true, .shadow = GXVK_SHADOW_BANDS } });
+    }
+
+    const uint32_t opaque = FindPrograms("T1", "Opaque");
+    const uint32_t mod = FindPrograms("T1", "Mod");
+    const uint32_t second = FindPrograms("T2", "Mod");
+    const uint32_t both = FindPrograms("T1_T2", "Mod_Add");
+    const uint32_t sphere = FindPrograms("T1_Env", "Opaque_Mod2xNA_Alpha");
+    const uint32_t sphereFirst = FindPrograms("Env_T2", "Mod_Mod2x");
+    const std::initializer_list<ModelLook> others = {
+        { .name = "bone-of-section", .programs = opaque, .influences = 0, .scene = { .localLights = 1 } },
+        { .name = "bone-of-section-shadow", .programs = sphere, .influences = 0, .scene = { .fog = true, .shadow = GXVK_SHADOW_NEAR } },
+        { .name = "one-bone", .programs = opaque, .influences = 1, .scene = { .localLights = 3 } },
+        { .name = "one-bone-shadow", .programs = sphere, .influences = 1, .scene = { .fog = true, .shadow = GXVK_SHADOW_BANDS } },
+        { .name = "two-bones", .programs = opaque, .influences = 2 },
+        { .name = "sun", .programs = opaque },
+        { .name = "three-lights", .programs = opaque, .scene = { .localLights = 3 } },
+        { .name = "four-lights", .programs = sphere, .scene = { .localLights = 4, .fog = true } },
+        { .name = "unlit", .programs = opaque, .material = M2Material::UNLIT, .scene = { .localLights = 2, .fog = true, .emissive = true } },
+        { .name = "unlit-shadow", .programs = opaque, .material = M2Material::UNLIT, .scene = { .fog = true, .shadow = GXVK_SHADOW_BANDS } },
+        { .name = "no-shadow-received", .programs = opaque, .material = M2Material::NO_SHADOW_RECEIVE, .scene = { .shadow = GXVK_SHADOW_BANDS } },
+        { .name = "unfogged", .programs = mod, .blend = M2BLEND_ADD, .material = M2Material::UNFOGGED, .scene = { .fog = true } },
+        { .name = "no-alpha-add", .programs = mod, .blend = M2BLEND_NO_ALPHA_ADD, .scene = { .fog = true } },
+        { .name = "mod", .programs = mod, .blend = M2BLEND_MOD, .scene = { .localLights = 2, .fog = true, .emissive = true } },
+        { .name = "mod2x", .programs = mod, .blend = M2BLEND_MOD2X, .scene = { .fog = true, .emissive = true } },
+        { .name = "mod-shadow", .programs = mod, .blend = M2BLEND_MOD, .scene = { .fog = true, .emissive = true, .shadow = GXVK_SHADOW_NEAR } },
+        { .name = "key", .programs = mod, .blend = M2BLEND_ALPHA_KEY, .scene = { .fog = true } },
+        { .name = "key-shadow", .programs = mod, .blend = M2BLEND_ALPHA_KEY, .scene = { .fog = true, .shadow = GXVK_SHADOW_BANDS } },
+        // Nearer to one whole number of 8 bits or to the other: the game rounds it.
+        { .name = "key-just-below", .programs = mod, .blend = M2BLEND_ALPHA_KEY, .limit = 99.9997f / 255.0f },
+        { .name = "key-over-half", .programs = mod, .blend = M2BLEND_ALPHA_KEY, .limit = 99.6f / 255.0f },
+        { .name = "key-under-half", .programs = mod, .blend = M2BLEND_ALPHA_KEY, .limit = 99.4f / 255.0f },
+        { .name = "key-two-textures", .programs = both, .blend = M2BLEND_ALPHA_KEY, .scene = { .shadow = GXVK_SHADOW_DYNAMIC_BANDS } },
+        { .name = "opaque-shadow", .programs = opaque, .scene = { .localLights = 2, .fog = true, .shadow = GXVK_SHADOW_BANDS } },
+        { .name = "shadow-cutoff", .programs = opaque, .scene = { .shadow = GXVK_SHADOW_NEAR, .cutoff = true } },
+        { .name = "shadow-dynamic", .programs = sphere, .scene = { .shadow = GXVK_SHADOW_DYNAMIC_BANDS } },
+        { .name = "shadow-distances", .programs = both, .blend = M2BLEND_ALPHA, .scene = { .shadow = GXVK_SHADOW_BANDS, .comparedByHardware = false } },
+        { .name = "still", .programs = both, .blend = M2BLEND_ALPHA, .moves = { false, false } },
+        { .name = "first-moves", .programs = both, .blend = M2BLEND_ALPHA, .moves = { true, false } },
+        { .name = "second-moves", .programs = both, .blend = M2BLEND_ALPHA, .moves = { false, true } },
+        { .name = "other-still", .programs = second, .blend = M2BLEND_ALPHA, .moves = { false, false } },
+        { .name = "sphere-still", .programs = sphereFirst, .blend = M2BLEND_ALPHA, .moves = { false, false } },
+        { .name = "clamped-first", .programs = both, .blend = M2BLEND_ALPHA, .wraps = { 0, 3 } },
+        { .name = "clamped-second", .programs = both, .blend = M2BLEND_ALPHA, .wraps = { 1, 2 } },
+        { .name = "clamped-sphere", .programs = sphere, .wraps = { 2, 0 } },
+        { .name = "no-texture", .programs = opaque, .missing = 1, .scene = { .fog = true, .emissive = true } },
+        { .name = "no-texture-blended", .programs = mod, .blend = M2BLEND_ALPHA, .missing = 1, .scene = { .fog = true } },
+        { .name = "no-first-texture", .programs = both, .blend = M2BLEND_ALPHA, .missing = 1, .scene = { .fog = true } },
+        { .name = "no-second-texture", .programs = both, .blend = M2BLEND_ALPHA, .missing = 2, .scene = { .fog = true } },
+        { .name = "no-second-of-sphere", .programs = sphere, .missing = 2 },
+        { .name = "no-textures", .programs = FindPrograms("T1_T2", "Opaque_Opaque"), .missing = 3, .scene = { .fog = true, .emissive = true } },
+    };
+    looks.insert(looks.end(), others);
+
+    for (ModelLook& look : looks) {
+        look.name.insert(0, "model-");
+        look.scene.depth = look.blend <= M2BLEND_ALPHA_KEY;
+        // What the client's own draws have in the pass of the opaque ones, which adds the others.
+        static constexpr EGxBlend BLENDS[M2BLEND_COUNT] = { GxBlend_Opaque, GxBlend_AlphaKey, GxBlend_Alpha, GxBlend_NoAlphaAdd, GxBlend_Add, GxBlend_Mod, GxBlend_Mod2x };
+        look.scene.blend = BLENDS[look.blend];
+        look.scene.name = look.name.c_str();
+        // The rule of a light is of the buildings: ours must not look at it.
+        look.scene.rule = GXVK_LIGHT_NONE;
+    }
+
+    return looks;
+}
+
+/** From the space of a model to that of its object. */
+C44Matrix ModelBone(uint32_t bone) {
+    const float turn = static_cast<float>(bone);
+    C44Matrix matrix;
+    matrix.Translate(C3Vector(0.12f * turn, -0.09f * turn, 0.1f * sinf(turn * 2.0f)));
+    matrix.RotateAroundZ(0.17f * turn);
+    matrix.RotateAroundX(0.11f * turn);
+    matrix.Scale(1.0f - 0.06f * turn);
+    return matrix;
+}
+
+/** What an object of a picture has of its own. */
+struct ModelObject {
+    /// Its light setting and its skin.
+    uint32_t variation = 0;
+    C4Vector diffuse;
+    C4Vector emissive;
+    /// The alpha a pixel needs, 0 to 1.
+    float alphaTest = 0.0f;
+    C44Matrix textures[2];
+};
+
+ModelObject MakeModelObject(const ModelLook& look, uint32_t object) {
+    const uint32_t number = look.varied ? object : 0;
+    ModelObject result;
+    result.variation = number % VARIATIONS;
+    result.diffuse = C4Vector(OBJECT_COLORS[number % std::size(OBJECT_COLORS)]);
+    result.emissive = Extend(look.scene.emissive ? EMISSIVE * (1.0f + 0.5f * static_cast<float>(number % 3)) : C3Vector(0.0f, 0.0f, 0.0f), 0.0f);
+
+    if (look.paint) {
+        result.diffuse = Extend(C3Vector(0.0f, 0.0f, 0.0f), 1.0f);
+        result.emissive = Extend(*look.paint, 0.0f);
+    }
+
+    // As the client has them for these blends.
+    if (look.blend == M2BLEND_OPAQUE) {
+        result.diffuse.w = 1.0f;
+    } else {
+        result.alphaTest = look.blend == M2BLEND_ALPHA_KEY ? result.diffuse.w * 0.87843138f : 1.0f / 255.0f;
+    }
+
+    if (look.limit > 0.0f) {
+        result.alphaTest = look.limit;
+    }
+
+    for (uint32_t i = 0; i < 2; i++) {
+        const float turn = static_cast<float>(number % 3 + i);
+        result.textures[i].Translate(C3Vector(0.21f * turn + 0.1f, 0.13f - 0.17f * turn, 0.0f));
+        result.textures[i].RotateAroundZ(0.4f + 0.3f * turn);
+        result.textures[i].Scale(0.8f + 0.2f * turn);
+    }
+
+    return result;
+}
+
+/** The light setting of a variation: the second has another count of lights, another fog and another shadow. */
+Look ModelScene(const ModelLook& look, uint32_t variation) {
+    Look scene = look.scene;
+
+    if (variation) {
+        scene.localLights = scene.localLights ? scene.localLights - 1 : 0;
+        scene.fog = false;
+        scene.shadow = 0;
+    }
+
+    return scene;
+}
+
+/** The textures of a model: the skin takes the place of the first one. */
+CGxTex* ModelTexture(const ModelLook& look, uint32_t stage, uint32_t variation) {
+    return look.missing >> stage & 1 ? nullptr : s_buildingTextures[look.scene.smooth].textures[stage ? 1 : 2 * variation];
+}
+
+void SetModelBones(std::span<C44Matrix, MODEL_BONES> bones, const C44Matrix& toScene) {
+    for (uint32_t i = 0; i < MODEL_BONES; i++) {
+        bones[i] = ModelBone(i) * toScene;
+    }
+}
+
+/** Draws one as the client does (CM2SceneRender::DrawBatch). */
+void DrawModelWithGame(const ModelLook& look, const Mesh& mesh, const C44Matrix& toWorld, const ModelObject& object) {
+    const ModelPrograms& programs = MODEL_PROGRAMS[look.programs];
+    const Look scene = ModelScene(look, object.variation);
+    const bool unlit = look.material & M2Material::UNLIT;
+    const bool lit = !unlit && look.blend != M2BLEND_MOD && look.blend != M2BLEND_MOD2X;
+    const bool special = programs.shader & M2Batch::SPECIAL;
+    GxRsSet(GxRs_BlendingMode, scene.blend);
+    GxRsSet(GxRs_DepthTest, scene.depth);
+    GxRsSet(GxRs_DepthWrite, scene.depth);
+    GxRsSet(GxRs_DepthFunc, scene.depthFunc);
+    GxRsSet(GxRs_PolygonOffset, scene.offset);
+    GxRsSet(GxRs_Culling, static_cast<int32_t>(scene.culling));
+
+    for (uint32_t i = 0; i < programs.textures; i++) {
+        CGxTex* texture = ModelTexture(look, i, object.variation);
+        if (texture) {
+            GxTexSetWrap(texture, look.wraps[i] & 1 ? GxTex_Wrap : GxTex_Clamp, look.wraps[i] & 2 ? GxTex_Wrap : GxTex_Clamp);
+        }
+
+        GxRsSet(static_cast<EGxRenderState>(GxRs_Texture0 + i), texture);
+        const uint32_t stage = programs.textures == 1 && programs.second ? 1 : i;
+
+        if (!special && programs.shader >> (i ? 0 : 4) & M2COMBINER_ENVMAP) {
+            CShaderEffect::SetTexMtx_SphereMap(stage);
+        } else if (look.moves[i]) {
+            CShaderEffect::SetTexMtx(object.textures[i], stage);
+        } else {
+            CShaderEffect::SetTexMtx_Identity(stage);
+        }
+    }
+
+    const std::string vertices = std::string("Diffuse_") + programs.vertices;
+    const std::string pixels = std::string("Combiners_") + programs.pixels;
+    CShaderEffect* effect = CShaderEffectManager::GetEffect((vertices + pixels).c_str());
+
+    if (!effect) {
+        effect = CShaderEffectManager::CreateEffect((vertices + pixels).c_str());
+        effect->InitEffect(vertices.c_str(), pixels.c_str());
+    }
+
+    Look shadowed = scene;
+    shadowed.shadow = unlit || look.material & M2Material::NO_SHADOW_RECEIVE ? 0 : scene.shadow;
+    effect->SetCurrent();
+    CShaderEffect::SetAlphaRef(object.alphaTest);
+    SetGameShadow(shadowed);
+    CShaderEffect::SetShaders((lit ? 1 : 0) + 2 * ((unlit ? 0 : scene.localLights) + 5 * (std::min(look.influences, 2u) + 3 * std::min(shadowed.shadow, 2u))), CShaderEffect::SelectShadowShader());
+    CShaderEffect::UpdateProjMatrix();
+
+    // CM2SceneRender::SetupLighting.
+    static const CImVector FOG_COLORS[M2BLEND_COUNT] = { FOG_COLOR, FOG_COLOR, FOG_COLOR, CImVector(0, 0, 0, 0), CImVector(0, 0, 0, 0), CImVector(255, 255, 255, 0), CImVector(128, 128, 128, 0) };
+    CShaderEffect::SetFogParams(FOG_START, FOG_END, FOG_DENSITY, FOG_COLORS[look.blend]);
+    CShaderEffect::SetFogEnabled(scene.fog && !(look.material & M2Material::UNFOGGED));
+    SetVertexConstants(10, { Extend(SUN_COLOR, 0.0f), Extend(AMBIENT, 0.0f), Extend(DirectionInView(SUN_DIRECTION), 0.0f) });
+    SetGameLocalLights(scene.localLights);
+    CShaderEffect::SetDiffuse(object.diffuse);
+    CShaderEffect::SetEmissive(object.emissive);
+    GxPrimVertexPtr(mesh.vertices, mesh.format);
+    g_theGxDevicePtr->PrimIndexPtr(mesh.indices);
+
+    std::array<C44Matrix, MODEL_BONES> bones;
+    SetModelBones(bones, toWorld * s_view);
+    GxBonePlace place;
+
+    if (g_theGxDevicePtr->PlaceBones(place, bones.data(), MODEL_BONES)) {
+        CGxBatch batch = { GxPrim_Triangles, 0, mesh.IndexCount(), 0, static_cast<uint16_t>(mesh.VertexCount() - 1) };
+        const uint32_t firstBone = place.first + (look.influences ? 0 : SECTION_BONE);
+        g_theGxDevicePtr->DrawBones(&batch, &firstBone, 1);
+    }
+}
+
+using ModelMaterials = std::array<MaterialNumber, VARIATIONS>;
+
+/** @return the program, with the record of a variation */
+ModelProgram SetModelRecord(WorldRenderer& renderer, const ModelLook& look, uint32_t variation, GxVk::MaterialGpu& record) {
+    const ModelPrograms& programs = MODEL_PROGRAMS[look.programs];
+    ModelSurface surface;
+    surface.shader = programs.shader;
+    surface.textureCount = programs.textures;
+    surface.secondCoordinates = programs.second;
+    surface.blend = look.blend;
+    surface.materialFlags = look.material;
+    surface.boneInfluences = look.influences;
+
+    for (uint32_t i = 0; i < 2; i++) {
+        surface.textures[i] = WrapTextureWord(renderer.TextureWord(ModelTexture(look, i, variation)), look.wraps[i] & 1, look.wraps[i] & 2);
+        surface.moves[i] = look.moves[i];
+    }
+
+    const std::optional<ModelProgram> program = SetModelMaterial(record, surface);
+    s_refused |= !program;
+    return program.value_or(ModelProgram());
+}
+
+ModelMaterials CreateModelMaterials(WorldRenderer& renderer, const ModelLook& look) {
+    ModelMaterials materials;
+
+    for (uint32_t i = 0; i < VARIATIONS; i++) {
+        GxVk::MaterialGpu record = {};
+        SetModelRecord(renderer, look, i, record);
+        materials[i] = renderer.CreateMaterial(record);
+    }
+
+    return materials;
+}
+
+void DestroyModelMaterials(WorldRenderer& renderer, const ModelMaterials& materials) {
+    for (const MaterialNumber material : materials) {
+        renderer.DestroyMaterial(material);
+    }
+}
+
+void DrawModelsWithOurs(const ModelLook& look, const Scene& scene, const ModelMaterials& materials, bool instanced) {
+    static std::vector<GxVk::ObjectGpu> s_objects;
+    static std::vector<GxVk::InstanceGpu> s_instances;
+    WorldRenderer& renderer = *g_theGxDevicePtr->World();
+    GxVk::MaterialGpu record = {};
+    WorldDraw draw;
+    const ModelProgram program = SetModelRecord(renderer, look, 0, record);
+    draw.pipeline.formula = program.formula;
+    draw.pipeline.unread = program.unread;
+    std::array<uint32_t, VARIATIONS> lights;
+
+    for (uint32_t i = 0; i < VARIATIONS; i++) {
+        lights[i] = AddLight(renderer, ModelScene(look, i), scene.cameraSpace);
+        s_refused |= !lights[i];
+    }
+
+    const uint32_t count = static_cast<uint32_t>(scene.objects.size());
+    s_objects.assign(count, {});
+    s_instances.resize(count);
+
+    for (uint32_t i = 0; i < count; i++) {
+        const ModelObject object = MakeModelObject(look, i);
+        std::array<C44Matrix, MODEL_BONES> bones;
+        SetModelBones(bones, scene.cameraSpace ? scene.objects[i] * s_view : scene.objects[i]);
+        GxBonePlace place;
+        s_refused |= !g_theGxDevicePtr->PlaceBones(place, bones.data(), MODEL_BONES);
+        s_objects[i].firstBone = place.first + (look.influences ? 0 : SECTION_BONE);
+
+        std::array<C4Vector, GXVK_MODEL_ROWS + 4> rows;
+        uint32_t rowCount = GXVK_MODEL_ROWS;
+        rows[0] = object.diffuse;
+        rows[1] = Extend(C3Vector(object.emissive.x, object.emissive.y, object.emissive.z), object.alphaTest);
+
+        for (uint32_t texture = 0; texture < 2; texture++) {
+            if (record.flags >> (GXVK_MODEL_COORDINATES_SHIFT + texture * GXVK_MODEL_COORDINATES_BITS) & GXVK_MODEL_COORDINATES_MOVED) {
+                const C44Matrix& matrix = object.textures[texture];
+                rows[rowCount++] = Extend(C3Vector(matrix.a0, matrix.b0, matrix.c0), matrix.d0);
+                rows[rowCount++] = Extend(C3Vector(matrix.a1, matrix.b1, matrix.c1), matrix.d1);
+            }
+        }
+
+        s_instances[i] = { 0, lights[object.variation], materials[object.variation].value, renderer.AddParameters(std::span(rows).first(rowCount)) };
+        s_refused |= !s_instances[i].parameters || !s_instances[i].material;
+    }
+
+    const uint32_t firstObject = renderer.AddObjects(s_objects);
+    s_refused |= !firstObject;
+
+    for (uint32_t i = 0; i < count; i++) {
+        s_instances[i].object = firstObject + i;
+    }
+
+    const uint32_t firstInstance = renderer.AddInstances(s_instances);
+
+    if (s_refused) {
+        return;
+    }
+
+    draw.pipeline.vertices = scene.mesh->format;
+    draw.pipeline.blend = look.scene.blend;
+    draw.pipeline.shadow = look.scene.shadow != 0;
+    draw.pipeline.depthTest = look.scene.depth;
+    draw.pipeline.depthWrite = look.scene.depth;
+    draw.pipeline.depthFunc = look.scene.depthFunc;
+    draw.pipeline.culling = look.scene.culling;
+    draw.vertices = scene.mesh->vertices;
+    draw.indices = scene.mesh->indices;
+    draw.indexCount = scene.mesh->IndexCount();
+    draw.view = AddView(renderer, scene.cameraSpace);
+
+    if (instanced) {
+        renderer.DrawWorld(draw, firstInstance, count);
+        return;
+    }
+
+    for (uint32_t i = 0; i < count; i++) {
+        renderer.DrawWorld(draw, firstInstance + i, 1);
+    }
+}
+
+void DrawModelsWithGame(const ModelLook& look, const Scene& scene) {
+    for (uint32_t i = 0; i < scene.objects.size(); i++) {
+        DrawModelWithGame(look, *scene.mesh, scene.objects[i], MakeModelObject(look, i));
+    }
+}
+
 // ---- The pictures
 
 /** Balls of several sizes, some through one another and some half out of the picture. */
@@ -1456,12 +1951,12 @@ bool ShowsSomething(const Image& image) {
 }
 
 /** Prints how far our picture is from the game's, and writes both when that is too far. */
-bool Compare(const char* name, bool cameraSpace, const Image& game, const Image& ours, const std::string& folder) {
+bool Compare(const char* name, bool cameraSpace, const Image& game, const Image& ours, const std::string& folder, uint32_t mostStrays = MOST_STRAYS) {
     ImageDifference result;
     Image difference;
     const bool drawn = !s_refused && ShowsSomething(game) && ImageCompare(game, ours, LARGEST_DIFFERENCE, 64, result, difference);
     const uint32_t strays = drawn && !cameraSpace ? ImageStrays(game, ours, LARGEST_DIFFERENCE) : 0;
-    const bool alike = drawn && (cameraSpace ? result.largest <= LARGEST_DIFFERENCE : result.share <= LARGEST_EDGE_SHARE && strays <= MOST_STRAYS);
+    const bool alike = drawn && (cameraSpace ? result.largest <= LARGEST_DIFFERENCE : result.share <= LARGEST_EDGE_SHARE && strays <= mostStrays);
 
     if (!drawn) {
         printf("%-20s no picture\n", name);
@@ -1514,6 +2009,112 @@ bool ComparePictures(const Look& look, bool cameraSpace, const std::string& fold
     const Image ours = ImageReadScreen();
     renderer.DestroyMaterial(material);
     return Compare(look.name, cameraSpace, game, ours, folder);
+}
+
+/** One draw of ours has all the models, whatever differs between them. */
+bool CompareModels(const ModelLook& given, bool cameraSpace, const std::string& folder) {
+    ModelLook look = given;
+    // As for the buildings.
+    look.scene.smooth = !cameraSpace;
+    const Scene scene = { look.scene, &s_modelSphere, PlaceBalls(), cameraSpace, &look };
+    WorldRenderer& renderer = *g_theGxDevicePtr->World();
+    Prepare();
+
+    if (look.scene.shadow) {
+        DrawShadowMaps(s_sphere, scene.objects, look.scene.comparedByHardware);
+        Prepare();
+    }
+
+    Clear();
+    DrawModelsWithGame(look, scene);
+    const Image game = ImageReadScreen();
+    Prepare();
+    Clear();
+    const ModelMaterials materials = CreateModelMaterials(renderer, look);
+    DrawModelsWithOurs(look, scene, materials, true);
+    const Image ours = ImageReadScreen();
+    DestroyModelMaterials(renderer, materials);
+    return Compare(look.name.c_str(), cameraSpace, game, ours, folder, look.scene.shadow ? MOST_MODEL_STRAYS : MOST_STRAYS);
+}
+
+/** Where the same models are drawn with both programs, one after the other. */
+struct DepthView {
+    C3Vector eye;
+    C3Vector target;
+    float fieldOfView;
+    float nearest;
+    float furthest;
+};
+
+/// No round numbers: those hide what is computed in another order.
+const DepthView DEPTH_VIEWS[] = {
+    { C3Vector(0.137f, -0.291f, 0.533f), C3Vector(11.317f, 0.773f, 0.119f), 1.1737f, 0.2137f, 911.73f },
+    { C3Vector(-7.913f, 3.371f, 4.717f), C3Vector(9.173f, -0.619f, 0.271f), 0.8713f, 0.4391f, 317.19f },
+    { C3Vector(13.379f, 21.113f, -2.957f), C3Vector(12.713f, 0.131f, 0.877f), 0.6133f, 0.1117f, 1777.7f },
+    { C3Vector(4.219f, 0.457f, 13.691f), C3Vector(13.177f, 0.923f, -0.313f), 1.3171f, 0.7333f, 73.37f },
+};
+
+const uint32_t DEPTH_INFLUENCES[] = { 0, 1, 4 };
+
+void SetDepthView(const DepthView& view) {
+    C44Matrix projection;
+    GxuXformCreateLookAtSgCompat(view.eye, view.target, C3Vector(0.0f, 0.0f, 1.0f), s_view);
+    GxuXformCreateProjection_SG(view.fieldOfView, 16.0f / 9.0f, view.nearest, view.furthest, projection);
+    GxXformSetProjection(projection);
+    GxXformSetView(s_view);
+}
+
+/**
+ * The layers of one model lie over one another and only pass a depth test that lets equal depths through: two programs that take
+ * turns on them have to give the same depth, to the last bit. One draws the models in red, then the other in green where the
+ * depth is equal.
+ */
+bool CompareDepths(uint32_t influences, bool gameFirst, const std::string& folder) {
+    static const C3Vector RED(1.0f, 0.0f, 0.0f);
+    static const C3Vector GREEN(0.0f, 1.0f, 0.0f);
+    WorldRenderer& renderer = *g_theGxDevicePtr->World();
+    size_t covered = 0;
+    size_t missed = 0;
+
+    for (const DepthView& view : DEPTH_VIEWS) {
+        ModelLook look = { .name = "depth", .programs = FindPrograms("T1", "Opaque"), .influences = influences, .paint = &RED };
+        look.scene.name = "depth";
+        look.scene.rule = GXVK_LIGHT_NONE;
+        ModelLook over = look;
+        over.paint = &GREEN;
+        over.scene.depthFunc = GxCmp_Equal;
+        const Scene scene = { look.scene, &s_modelSphere, PlaceBalls(), true, &look };
+        Prepare();
+        SetDepthView(view);
+        GxSceneClear(GxBufferBit_Color | GxBufferBit_Depth, CImVector(0, 0, 0, 255));
+        const ModelMaterials materials = CreateModelMaterials(renderer, look);
+
+        if (gameFirst) {
+            DrawModelsWithGame(look, scene);
+            DrawModelsWithOurs(over, scene, materials, true);
+        } else {
+            DrawModelsWithOurs(look, scene, materials, true);
+            DrawModelsWithGame(over, scene);
+        }
+
+        const Image image = ImageReadScreen();
+        DestroyModelMaterials(renderer, materials);
+        const size_t missedBefore = missed;
+
+        for (size_t i = 0; i + 4 <= image.pixels.size(); i += 4) {
+            const bool red = image.pixels[i + 2] != 0;
+            missed += red;
+            covered += red || image.pixels[i + 1];
+        }
+
+        if (missed != missedBefore) {
+            ImageWriteBmp((folder + "\\depth-" + std::to_string(influences) + (gameFirst ? "-ours-" : "-game-") + std::to_string(&view - DEPTH_VIEWS) + ".bmp").c_str(), image);
+        }
+    }
+
+    printf("equal depths, %u bones, %-10s %zu of %zu pixels missed%s\n", influences, gameFirst ? "ours last" : "game last", missed, covered, missed || !covered || s_refused ? ": DIFFERENT" : "");
+    fflush(stdout);
+    return !missed && covered && !s_refused;
 }
 
 /** A picture of ours alone. */
@@ -1811,6 +2412,47 @@ Scene MakeBuildingScene(const char* name, uint32_t shader) {
     return scene;
 }
 
+/** Those of the times: what a pixel of some costs, each its own way to mix the textures, then what a vertex does. */
+const std::vector<ModelLook>& TimedModels() {
+    static const std::vector<ModelLook> s_looks = [] {
+        std::vector<ModelLook> looks;
+
+        for (const auto& [name, vertices, pixels] : { std::array{ "walls-T1-Opaque", "T1", "Opaque" }, std::array{ "walls-T1-Mod", "T1", "Mod" }, std::array{ "walls-T1_T2-Mod_Mod2x", "T1_T2", "Mod_Mod2x" },
+                 std::array{ "walls-T1_Env-Mod2xNA_Alpha", "T1_Env", "Opaque_Mod2xNA_Alpha" }, std::array{ "walls-T1_Env-AddAlpha", "T1_Env", "Opaque_AddAlpha" } }) {
+            // The blend has them all seen.
+            looks.push_back({ .name = name, .programs = FindPrograms(vertices, pixels), .blend = M2BLEND_ALPHA, .moves = { false, false }, .varied = false, .scene = { .fog = true, .blend = GxBlend_Alpha, .depth = false, .culling = 0 } });
+        }
+
+        looks.push_back(looks.front());
+        looks.back().name = "walls-T1-Opaque-solid";
+        looks.back().blend = M2BLEND_OPAQUE;
+        looks.back().scene.blend = GxBlend_Opaque;
+        looks.push_back(looks[3]);
+        looks.back().name = "walls-T1_Env-Mod2xNA_Alpha-bands";
+        looks.back().scene.shadow = GXVK_SHADOW_BANDS;
+
+        for (const uint32_t influences : { 1, 4 }) {
+            looks.push_back({ .name = influences == 1 ? "vertices-1-bone" : "vertices-4-bones", .programs = FindPrograms("T1", "Opaque"), .influences = influences, .moves = { false, false }, .varied = false, .scene = { .fog = true } });
+        }
+
+        for (ModelLook& look : looks) {
+            look.scene.name = look.name.c_str();
+        }
+
+        return looks;
+    }();
+    return s_looks;
+}
+
+Scene MakeModelScene(const ModelLook& look) {
+    const bool walls = look.name.starts_with("walls");
+    Scene scene = walls ? MakeWallsScene("", GxBlend_Alpha, false) : MakeDrawsScene(1000);
+    scene.look = look.scene;
+    scene.mesh = walls ? &s_modelWall : &s_modelSphere;
+    scene.model = &look;
+    return scene;
+}
+
 /**
  * One frame of the times of a scene.
  *
@@ -1819,12 +2461,14 @@ Scene MakeBuildingScene(const char* name, uint32_t shader) {
 bool TimeScene(const Scene& scene, uint32_t frame) {
     static std::array<Times, PROGRAMS> s_times;
     static MaterialNumber s_material;
+    static ModelMaterials s_modelMaterials;
     static double s_start;
     const double start = ClockRealSeconds();
 
     if (frame == 0) {
         s_times = {};
         s_material = CreateMaterial(*g_theGxDevicePtr->World(), scene.look);
+        s_modelMaterials = scene.model ? CreateModelMaterials(*g_theGxDevicePtr->World(), *scene.model) : ModelMaterials();
 
         // Not those of the scene, whose balls the camera is in.
         if (scene.look.shadow) {
@@ -1847,6 +2491,7 @@ bool TimeScene(const Scene& scene, uint32_t frame) {
 
         fflush(stdout);
         g_theGxDevicePtr->World()->DestroyMaterial(s_material);
+        DestroyModelMaterials(*g_theGxDevicePtr->World(), s_modelMaterials);
         return true;
     }
 
@@ -1856,7 +2501,11 @@ bool TimeScene(const Scene& scene, uint32_t frame) {
     const uint32_t program = frame / TURN_FRAMES % PROGRAMS;
     const double before = ClockRealSeconds();
 
-    if (program == PROGRAM_GAME) {
+    if (scene.model && program == PROGRAM_GAME) {
+        DrawModelsWithGame(*scene.model, scene);
+    } else if (scene.model) {
+        DrawModelsWithOurs(*scene.model, scene, s_modelMaterials, program == PROGRAM_OURS_INSTANCED);
+    } else if (program == PROGRAM_GAME) {
         DrawWithGame(scene);
     } else {
         DrawWithOurs(scene, s_material, program == PROGRAM_OURS_INSTANCED);
@@ -1873,6 +2522,8 @@ bool TimeScene(const Scene& scene, uint32_t frame) {
 
 FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder) {
     static uint32_t s_picture;
+    static uint32_t s_modelPicture;
+    static uint32_t s_depths;
     static uint32_t s_between;
     static uint32_t s_referenced;
     static uint32_t s_mixed;
@@ -1880,6 +2531,7 @@ FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder) {
     static uint32_t s_frame;
     static bool s_alike = true;
     static std::vector<Scene> s_scenes;
+    static const std::vector<ModelLook> s_modelLooks = MakeModelLooks();
 
     if (!s_texture) {
         if (!g_theGxDevicePtr->World() || !CreateResources()) {
@@ -1893,6 +2545,10 @@ FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder) {
             // Where the game has no program, from 7 on, its times are those of its simplest one.
             MakeBuildingScene("walls-0", 0), MakeBuildingScene("walls-4", 4), MakeBuildingScene("walls-3", 3), MakeBuildingScene("walls-5", 5), MakeBuildingScene("walls-6", 6), MakeBuildingScene("walls-7", 7), MakeBuildingScene("walls-21", 21),
             MakeBuildingScene("walls-9", 9), MakeBuildingScene("walls-12", 12), MakeBuildingScene("walls-15", 15), MakeBuildingScene("walls-19", 19), MakeBuildingScene("walls-11", 11), MakeBuildingScene("walls-18", 18), MakeBuildingScene("walls-23", 23) };
+
+        for (const ModelLook& look : TimedModels()) {
+            s_scenes.push_back(MakeModelScene(look));
+        }
     }
 
     if (s_picture < 2 * (std::size(LOOKS) + std::size(BUILDING_LOOKS))) {
@@ -1906,6 +2562,23 @@ FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder) {
         }
 
         s_picture++;
+        return FORMULA_RUNNING;
+    }
+
+    if (s_modelPicture < 2 * s_modelLooks.size()) {
+        const bool cameraSpace = s_modelPicture % 2 == 0;
+
+        if (cameraSpace || g_theGxDevicePtr->m_format.multisampleCount <= 1) {
+            s_alike = CompareModels(s_modelLooks[s_modelPicture / 2], cameraSpace, folder) && s_alike;
+        }
+
+        s_modelPicture++;
+        return FORMULA_RUNNING;
+    }
+
+    if (s_depths < 2 * std::size(DEPTH_INFLUENCES)) {
+        s_alike = CompareDepths(DEPTH_INFLUENCES[s_depths / 2], s_depths % 2 == 0, folder) && s_alike;
+        s_depths++;
         return FORMULA_RUNNING;
     }
 

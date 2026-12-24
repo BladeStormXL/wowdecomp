@@ -68,19 +68,6 @@ uint TextureCount() {
     }
 }
 
-/// The way from the eye to a point, turned back by the surface, in the space of the view: x to the right, y up, z away from the eye.
-float3 Reflect(ViewGpu view, float3 position, float3 normal) {
-    const float3 way = SafeNormalize(mul(view.toView, float4(position, 1.0)));
-    const float3 facing = mul((float3x3)view.toView, normal);
-    return way - facing * (2.0 * dot(way, facing));
-}
-
-/// Where a map of what is around is read, from 0 to 1. In its middle is what is behind the eye, and all of its edge is what is
-/// straight ahead: a surface never shows that one.
-float2 FindSphere(float3 reflected) {
-    return SafeNormalize(float3(-reflected.xy, 1.0 - reflected.z)).xy * 0.5 + 0.5;
-}
-
 /// The light a vertex between inside and outside receives.
 /// @param outside  how much of it comes from outside
 LightGpu LightBetween(LightGpu light, LightGpu inside, float outside) {

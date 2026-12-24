@@ -25,14 +25,10 @@
 #undef private
 #undef protected
 #include "game/network/client-services/ClientServices.h"
+#include "tools/ext-tables-test/Checks.h"
 #include <winsock2.h>
 #include <filesystem>
 #include "third-party/lua-5.1/src/lstate.h"
-
-static int s_failures;
-static int s_checks;
-
-#define CHECK(condition) do { s_checks++; if (!(condition)) { s_failures++; printf("  FAIL line %d: %s\n", __LINE__, #condition); fflush(stdout); } } while (0)
 
 static std::wstring s_folder;
 static std::vector<std::string> s_log;
@@ -59,11 +55,6 @@ static void PrintLog(const char* text) {
             printf("    %s\n", line.c_str());
         }
     }
-}
-
-static void Case(const char* name) {
-    printf("%s\n", name);
-    fflush(stdout);
 }
 
 static void Frame() {
@@ -370,6 +361,10 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Load());
         CHECK(Logged("FAIL") == 0);
         CHECK(Logged("ok unknown names and versions answer null") == 1);
+        CHECK(Logged("ok progress size and version") == 1 && Logged("ok shaders size and version") == 1);
+        CHECK(Logged("ok progress start") == 1 && Logged("ok shaders start") == 1);
+        // It leaves one open.
+        CHECK(ProgressWindows() == 1);
         CHECK(Logged("ok lua size and version") == 1 && Logged("ok interface size and version") == 1 && Logged("ok net size and version") == 1 && Logged("ok files size and version") == 1);
         CHECK(Logged("start state=0 connected=0 first=1311") == 1);
         CHECK(Logged("ok register the functions") == 1);
@@ -503,7 +498,7 @@ int wmain(int argc, wchar_t** argv) {
             lua_taintexpected = 0;
         } else {
             printf("    newproxy is not there: the finalizer case is NOT RUN\n");
-            s_failures++;
+            g_failures++;
         }
 
         CHECK(Logged("FAIL") == 0);
@@ -1020,6 +1015,10 @@ int wmain(int argc, wchar_t** argv) {
         // Left in place: the client forgets it when it closes.
     }
 
+    ProgressCases();
+    ShaderCases();
+    CHECK(ProgressWindows() == 1);
+
     Case("every function from another thread does nothing");
     {
         s_log.clear();
@@ -1065,6 +1064,9 @@ int wmain(int argc, wchar_t** argv) {
         Ecs::ExtensionHostStage(EXT_HOST_STAGE_CLOSING);
         // During the call the tables still served.
         CHECK(Logged("stage 3") == 1 && Logged("read alias status=0 exists=1") == 2);
+        CHECK(Logged("ok progress closing") == 1 && Logged("ok shaders closing") == 1);
+        // The window the DLL opened at its start, and the one it opened during the call.
+        CHECK(ProgressWindows() == 0);
         CHECK(!ExtensionTables::g_eventNames && !ExtensionTables::g_loadWork && !ExtensionTables::g_characterCreate && !NetClient::s_unknownMessageHandler);
         CHECK(!SFile::FileExists("Probe\\Alias.txt") && !SFile::FileExists("Probe\\Given.txt") && SFile::FileExists("Interface\\GlueXML\\GlueXML.toc"));
         CHECK(Message(client, unknown, sizeof(unknown), &read) == 0);
@@ -1093,6 +1095,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(!Load());
         SetEnvironmentVariableA("EXT_TABLES_PROBE", nullptr);
         CHECK(Logged("refusing to start") == 1 && Logged("did not start") == 1);
+        CHECK(ProgressWindows() == 0);
         CHECK(!GetModuleHandleW((s_folder + L"\\tables_probe.dll").c_str()));
         CHECK(!ExtensionTables::g_eventNames && !ExtensionTables::g_loadWork && !ExtensionTables::g_characterCreate && !NetClient::s_unknownMessageHandler);
         CHECK(!SFile::FileExists("Probe\\Alias.txt") && !SFile::FileExists("Probe\\Given.txt"));
@@ -1125,6 +1128,20 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Logged("FAIL") == 0);
     }
 
+    Case("the function for refused programs blocks on another thread while the host is stopped");
+    {
+        s_log.clear();
+        CHECK(Load());
+        Run("ProbeDo('shader-block')");
+        Sleep(200);
+        auto start = std::chrono::steady_clock::now();
+        Ecs::ExtensionHostStop();
+        double waited = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        printf("    the stop took %.1f s\n", waited);
+        CHECK(waited > 0.5 && waited < 3.0 && ProgressWindows() == 0 && Logged("left loaded") == 0);
+        CHECK(!GetModuleHandleW((s_folder + L"\\tables_probe.dll").c_str()));
+    }
+
     Case("a read that blocks on another thread while the host is stopped");
     {
         s_log.clear();
@@ -1150,6 +1167,6 @@ int wmain(int argc, wchar_t** argv) {
     std::string remove = "cmd /c rmdir /s /q \"" + work + "\"";
     system(remove.c_str());
 
-    printf("RESULT %s: %d checks, %d failed\n", s_failures ? "FAIL" : "PASS", s_checks, s_failures);
-    return s_failures ? 1 : 0;
+    printf("RESULT %s: %d checks, %d failed\n", g_failures ? "FAIL" : "PASS", g_checks, g_failures);
+    return g_failures ? 1 : 0;
 }

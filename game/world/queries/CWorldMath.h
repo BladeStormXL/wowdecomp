@@ -14,6 +14,11 @@ class C4Plane;
 class CWorldMath {
     public:
     static void TransformAABox(C44Matrix& m, CAaBox& src, CAaBox& nBox);
+    /**
+     * The size a placement's matrix gives what it places: exactly 1 for a matrix that only turns and moves, so that
+     * what is multiplied by it keeps its bits; else the one size of a matrix that enlarges alike in all directions.
+     */
+    static float UniformScale(const C44Matrix& m);
     static void MakeAaBox(CAaBox& box, const C3Vector& center, const float* size);
     static void TransformAABoxInner(const float* row1, const float* row0, CAaBox& dst, CAaBox& src, const float* row2);
     static void TransformAABox(C33Matrix& m, CAaBox& src, CAaBox& nBox);

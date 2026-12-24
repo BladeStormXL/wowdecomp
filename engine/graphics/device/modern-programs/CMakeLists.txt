@@ -1,0 +1,33 @@
+# Reads the containers of Direct3D 12 programs a player has and translates a program to SPIR-V. It knows no graphics
+# device: it takes bytes and gives words. Nothing of the device, of the models or of the game is included here.
+add_library(ModernPrograms STATIC
+    Bytes.h
+    Container.cpp
+    Container.h
+    Layout.h
+    Program.cpp
+    Program.h
+    SpirvBarycentrics.cpp
+    SpirvBarycentrics.h
+    SpirvModule.h
+    SpirvRecords.cpp
+    SpirvRecords.h
+    Translate.cpp
+    Translate.h
+)
+
+target_include_directories(ModernPrograms
+    PUBLIC
+        ${CMAKE_SOURCE_DIR}
+)
+
+target_link_libraries(ModernPrograms
+    PRIVATE
+        dxil-spirv
+        spirv-headers
+        zlib
+)
+
+target_compile_features(ModernPrograms PRIVATE cxx_std_20)
+
+target_compile_options(ModernPrograms PRIVATE -Wall -Wextra)
