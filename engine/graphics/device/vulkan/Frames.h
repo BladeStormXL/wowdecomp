@@ -103,6 +103,8 @@ class Frames {
         std::vector<Buffer> blocks;
         size_t block = 0;
         VkDeviceSize blockOffset = 0;
+        /// For how many of its submissions in a row it had more of them than it keeps.
+        uint32_t spared = 0;
 #ifdef WOWDECOMP_DEBUG_FEATURES
         /// Timestamps: the start of the uploads, the start of the draws, their end.
         VkQueryPool times = VK_NULL_HANDLE;

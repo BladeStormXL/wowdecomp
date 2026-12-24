@@ -7,10 +7,13 @@
 namespace GxVk {
 
 static constexpr VkDeviceSize BLOCK_BYTES = 8ull * 1024 * 1024;
-/// Upload blocks a slot keeps above what its last submission filled: a loading screen's peak is given back.
+/// Upload blocks a slot keeps above what its last submissions filled: a loading screen's peak is given back.
 static constexpr size_t SPARE_BLOCKS = 4;
-/// While video memory is short.
-static constexpr size_t FEW_SPARE_BLOCKS = 1;
+/// While video memory is short: what the last submissions filled is enough.
+static constexpr size_t FEW_SPARE_BLOCKS = 0;
+/// For so many submissions of a slot in a row a block has to have been one too many: a scene that reads its files needs more of them
+/// at one time than at another, and would give them back only to take them again.
+static constexpr uint32_t SPARE_SUBMISSIONS = 120;
 static constexpr VkBufferUsageFlags BLOCK_USAGE = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT
     | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
 
@@ -228,7 +231,7 @@ Slice Frames::Upload(VkDeviceSize size, VkDeviceSize alignment) {
 
     if (slot.block == 0 || offset + size > BLOCK_BYTES) {
         if (slot.block == slot.blocks.size()) {
-            Buffer buffer = this->m_context->CreateBuffer(BLOCK_BYTES, BLOCK_USAGE, BufferMemory::Upload, "Upload");
+            Buffer buffer = this->m_context->CreateBuffer(BLOCK_BYTES, BLOCK_USAGE, BufferMemory::UploadBlock, "Upload");
 
             if (!buffer.handle) {
                 return slice;
@@ -460,7 +463,9 @@ uint64_t Frames::Submit(VkSemaphore wait, VkSemaphore signal) {
     this->Collect();
     Check(vkResetCommandPool(this->m_context->m_device, next.pool, 0), "vkResetCommandPool");
 
-    if (next.blocks.size() > next.block + (this->m_isShort ? FEW_SPARE_BLOCKS : SPARE_BLOCKS)) {
+    if (next.blocks.size() <= next.block + (this->m_isShort ? FEW_SPARE_BLOCKS : SPARE_BLOCKS)) {
+        next.spared = 0;
+    } else if (++next.spared > SPARE_SUBMISSIONS) {
         this->Release(next.blocks.back());
         next.blocks.pop_back();
     }

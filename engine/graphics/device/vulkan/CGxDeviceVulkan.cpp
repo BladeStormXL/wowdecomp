@@ -559,8 +559,8 @@ void CGxDeviceVulkan::ICheckVideoMemory() {
     this->m_world->MarkTextures(memory.clock);
 
     if (use.forced) {
-        CGxDevice::Log("Vulkan: %u ms, %llu MB in use of %llu, the textures fill %llu of %llu", memory.clock, static_cast<unsigned long long>(memory.used >> 20), static_cast<unsigned long long>(memory.budget >> 20),
-            static_cast<unsigned long long>(memory.textures >> 20), static_cast<unsigned long long>(memory.textureBlocks >> 20));
+        CGxDevice::Log("Vulkan: %u ms, %llu MB in use of %llu, the textures fill %llu of %llu, %llu for uploads", memory.clock, static_cast<unsigned long long>(memory.used >> 20), static_cast<unsigned long long>(memory.budget >> 20),
+            static_cast<unsigned long long>(memory.textures >> 20), static_cast<unsigned long long>(memory.textureBlocks >> 20), static_cast<unsigned long long>(use.uploadBlocks >> 20));
     }
 }
 

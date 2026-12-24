@@ -668,8 +668,10 @@ void Context::CreateTextureMemory() {
 }
 
 void Context::Destroy() {
-    if (this->m_textureMemory) {
-        vmaDestroyPool(this->m_allocator, this->m_textureMemory);
+    for (const VmaPool pool : { this->m_textureMemory, this->m_uploadMemory }) {
+        if (pool) {
+            vmaDestroyPool(this->m_allocator, pool);
+        }
     }
 
     if (this->m_allocator) {
@@ -716,7 +718,7 @@ Buffer Context::CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, Buffer
     VmaAllocationCreateInfo allocation = {};
     allocation.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
 
-    if (memory == BufferMemory::Upload) {
+    if (memory == BufferMemory::Upload || memory == BufferMemory::UploadBlock) {
         allocation.usage = this->m_features.mappedVideoMemory ? VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE : VMA_MEMORY_USAGE_AUTO_PREFER_HOST;
         allocation.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
         allocation.requiredFlags = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
@@ -726,7 +728,17 @@ Buffer Context::CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, Buffer
         allocation.requiredFlags = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
     }
 
-    if (info.size >= BLOCK_BYTES / 4) {
+    if (memory == BufferMemory::UploadBlock) {
+        if (!this->m_uploadMemory) {
+            VmaPoolCreateInfo pool = {};
+            pool.blockSize = info.size * 2;
+
+            if (!Check(vmaFindMemoryTypeIndexForBufferInfo(this->m_allocator, &info, &allocation, &pool.memoryTypeIndex), "vmaFindMemoryTypeIndexForBufferInfo")
+                || !Check(vmaCreatePool(this->m_allocator, &pool, &this->m_uploadMemory), "vmaCreatePool")) {
+                this->m_uploadMemory = VK_NULL_HANDLE;
+            }
+        }
+    } else if (info.size >= BLOCK_BYTES / 4) {
         // It would fill a block with another or two: its memory goes back to the driver with it.
         allocation.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
     }
@@ -734,7 +746,17 @@ Buffer Context::CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, Buffer
     Buffer buffer;
     VmaAllocationInfo allocated = {};
 
-    const auto create = [&] { return vmaCreateBufferWithAlignment(this->m_allocator, &info, &allocation, BUFFER_ALIGNMENT, &buffer.handle, &buffer.allocation, &allocated); };
+    const auto create = [&] {
+        allocation.pool = memory == BufferMemory::UploadBlock ? this->m_uploadMemory : VK_NULL_HANDLE;
+        const VkResult result = vmaCreateBufferWithAlignment(this->m_allocator, &info, &allocation, BUFFER_ALIGNMENT, &buffer.handle, &buffer.allocation, &allocated);
+
+        if (result == VK_SUCCESS || !allocation.pool) {
+            return result;
+        }
+
+        allocation.pool = VK_NULL_HANDLE;
+        return vmaCreateBufferWithAlignment(this->m_allocator, &info, &allocation, BUFFER_ALIGNMENT, &buffer.handle, &buffer.allocation, &allocated);
+    };
 
     if (info.size > this->m_maxBufferBytes || !Check(this->Allocate(allocation, allocation.usage == VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE, create), "vmaCreateBuffer")) {
         CGxDevice::Log("Vulkan: no buffer of %llu bytes (%s)", static_cast<unsigned long long>(size), name ? name : "?");
@@ -943,13 +965,19 @@ VideoMemoryUse Context::VideoMemoryInUse() {
     vmaSetCurrentFrameIndex(this->m_allocator, ++this->m_budgetNumber);
     vmaGetHeapBudgets(this->m_allocator, budgets);
     const std::string forced = Forced("WOW_VK_BUDGET");
-    VideoMemoryUse use = { budgets[heap].usage, forced.empty() ? budgets[heap].budget : strtoull(forced.c_str(), nullptr, 10) << 20, 0, !forced.empty() };
+    VideoMemoryUse use = { budgets[heap].usage, forced.empty() ? budgets[heap].budget : strtoull(forced.c_str(), nullptr, 10) << 20, 0, 0, !forced.empty() };
 
-    if (this->m_textureMemory) {
-        VmaStatistics textures = {};
-        vmaGetPoolStatistics(this->m_allocator, this->m_textureMemory, &textures);
-        use.textureBlocks = textures.blockBytes;
-    }
+    const auto bytes = [this](VmaPool pool) -> uint64_t {
+        VmaStatistics blocks = {};
+
+        if (pool) {
+            vmaGetPoolStatistics(this->m_allocator, pool, &blocks);
+        }
+
+        return blocks.blockBytes;
+    };
+    use.textureBlocks = bytes(this->m_textureMemory);
+    use.uploadBlocks = bytes(this->m_uploadMemory);
 
     return use;
 }

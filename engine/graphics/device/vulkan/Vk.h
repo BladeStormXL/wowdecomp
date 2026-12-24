@@ -63,6 +63,8 @@ enum class BufferMemory {
     Device,
     /// Mapped memory the CPU writes in order and the GPU reads: video memory when the CPU can map it (resizable BAR).
     Upload,
+    /// The same, for blocks of Frames that come and go: two of them share what is asked from the driver, which takes milliseconds.
+    UploadBlock,
     /// Mapped, cached memory the GPU writes and the CPU reads.
     Readback,
 };

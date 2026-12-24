@@ -43,6 +43,8 @@ struct VideoMemoryUse {
     uint64_t budget = 0;
     /// The part of it the blocks of the textures take (Context::m_textureMemory).
     uint64_t textureBlocks = 0;
+    /// The same for the blocks the uploads are written in (m_uploadMemory).
+    uint64_t uploadBlocks = 0;
     /// The budget is that of a test.
     bool forced = false;
 };
@@ -69,6 +71,8 @@ class Context {
      */
     VmaPool m_textureMemory = VK_NULL_HANDLE;
     VkDeviceSize m_textureBlockBytes = 0;
+    /// The one of BufferMemory::UploadBlock, once there is one.
+    VmaPool m_uploadMemory = VK_NULL_HANDLE;
     /// What the GPU is done with, some of it perhaps not destroyed yet: an object that finds no memory waits for it. Set by Frames.
     Releases* m_releases = nullptr;
     Features m_features;
