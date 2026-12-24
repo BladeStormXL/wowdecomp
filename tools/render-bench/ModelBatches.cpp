@@ -129,6 +129,20 @@ class ClientSkin {
     std::vector<std::byte> m_skin;
 };
 
+/// ModelTextureStage::coordinates of a texture, by the program of vertices CM2Shared::GetEffect names for the batch.
+uint8_t ClientCoordinates(const M2Data& data, const M2Batch& batch, uint32_t texture) {
+    const bool special = batch.m_shader & M2Batch::SHADER_ID::SPECIAL;
+    const bool spheres[2] = { !special && batch.m_shader & M2COMBINER_ENVMAP << 4, special || batch.m_shader & M2COMBINER_ENVMAP };
+
+    if (batch.m_textureCount == 1 && !special) {
+        // Diffuse_Env, Diffuse_T1 or Diffuse_T2.
+        return spheres[0] ? ModelTextureStage::ENVIRONMENT : data.textureCoordCombos[batch.m_textureCoordComboIndex] ? 1 : 0;
+    }
+
+    // Diffuse_T1_T2, Diffuse_T1_Env, Diffuse_Env_Env, and Diffuse_Env_T2, which reads the first set for its second texture.
+    return spheres[texture] ? ModelTextureStage::ENVIRONMENT : texture && !spheres[0] ? 1 : 0;
+}
+
 /// What is asked of one effect by the newer models.
 struct EffectUse {
     uint32_t models = 0;
@@ -170,6 +184,8 @@ class Check {
     ClientSkin m_client;
     Counts m_differences;
     Counts m_refused;
+    /// Skins that cannot be read, for want of a file or of its name.
+    Counts m_missing;
     Counts m_edgeFades;
     std::map<std::array<float, 3>, uint32_t> m_edgeFadeValues;
     const std::string* m_model = nullptr;
@@ -183,7 +199,6 @@ class Check {
     uint32_t m_newerModels = 0;
     uint32_t m_newerSkins = 0;
     uint32_t m_skinsWithoutName = 0;
-    uint32_t m_skinsMissing = 0;
     uint64_t m_newerBatches = 0;
     uint64_t m_newerWithFormula = 0;
     uint32_t m_newerWholeModels = 0;
@@ -300,11 +315,10 @@ void Check::Compare(const std::string& name, const ModelData& model, const Model
             same(stages[j].texture == texture, "a texture");
             same(stages[j].wrap == (texture < data.textures.count ? data.textures[texture].m_flags & 3 : 0), "a wrap");
             same(stages[j].transform == (transform < data.textureTransforms.count ? transform : ModelTextureStage::NONE), "a transform");
-        }
-
-        if (!stages.empty()) {
+            // The game has one for the whole batch.
             const uint16_t weight = data.textureWeightCombos[batch.m_textureWeightComboIndex];
-            same(stages[0].weight == (weight < data.textureWeights.count ? weight : ModelTextureStage::NONE), "the opacity");
+            same(stages[j].weight == (weight < data.textureWeights.count ? weight : ModelTextureStage::NONE), j ? "the opacity on a later texture" : "the opacity");
+            same(j > 1 || stages[j].coordinates == ClientCoordinates(data, batch, j), j ? "the coordinates of a later texture" : "the coordinates of the first texture");
         }
 
         same(surface.shared == oldSurface.shared, "the surfaces it shares");
@@ -456,7 +470,7 @@ void Check::Skin(const std::string& name, Bytes modelFile, const ModelData& mode
     std::vector<std::byte> file;
 
     if (!ReadFile(name, file)) {
-        m_skinsMissing++;
+        m_missing.Add(stock ? "a skin of a stock model" : "a skin of a newer model", name);
         return;
     }
 
@@ -500,7 +514,13 @@ bool Check::Run(uint32_t kinds) {
         ModelFileFacts facts;
         ReadReport report;
 
-        if (!ReadFile(name, file) || !ReadModelFacts(file, facts, report)) {
+        if (!ReadFile(name, file)) {
+            m_refused.Add("a model that does not open", name);
+            continue;
+        }
+
+        if (!ReadModelFacts(file, facts, report)) {
+            m_refused.Add("a file that is no model the readers know: " + report.Text(), name);
             continue;
         }
 
@@ -533,6 +553,10 @@ bool Check::Run(uint32_t kinds) {
                 this->Skin(std::string(m_names.Find(id)), file, *model, stock);
             } else {
                 m_skinsWithoutName += id != 0;
+
+                if (id) {
+                    m_missing.Add("a skin whose number has no name", name);
+                }
             }
         }
 
@@ -575,10 +599,19 @@ bool Check::Run(uint32_t kinds) {
         }
     }
 
-    printf("skins that are not in the archives: %u\nrefused: %zu kinds\n", m_skinsMissing, m_refused.found.size());
+    printf("skins that are missing: %zu kinds\n", m_missing.found.size());
+    m_missing.Print();
+    printf("refused: %zu kinds\n", m_refused.found.size());
     m_refused.Print();
+    // Nothing compared is nothing proved.
+    const bool found = (!(kinds & 1) || m_stockModels) && (!(kinds & 2) || m_newerModels);
+
+    if (!found) {
+        puts("no model of a kind that was asked for");
+    }
+
     fflush(stdout);
-    return m_differences.found.empty() && m_refused.found.empty();
+    return found && m_differences.found.empty() && m_refused.found.empty();
 }
 
 } // namespace

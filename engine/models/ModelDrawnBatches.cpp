@@ -40,6 +40,10 @@ class Merge {
                 Follow(this->m_candidates[i], this->m_candidates[i - 1]);
             }
         }
+
+        for (Candidate& candidate : this->m_candidates) {
+            SetCoordinates(candidate);
+        }
     }
 
     private:
@@ -126,7 +130,8 @@ class Merge {
             && !((material.flags ^ this->m_model.materials[this->m_first->batch.material].flags) & ModelFileMaterial::F_UNLIT);
     }
 
-    /// Gives a batch the effect and the textures of the one before. Its opacity, and with one texture its coordinates, stay its own.
+    /// Gives a batch the effect and the textures of the one before. Its opacity, which is that of every texture, and with one texture its
+    /// coordinates, stay its own.
     static void Follow(Candidate& candidate, const Candidate& before) {
         const std::vector<ModelTextureStage> own = std::move(candidate.stages);
         candidate.batch.effect = before.batch.effect;
@@ -136,11 +141,36 @@ class Merge {
             return;
         }
 
-        candidate.stages[0].weight = own[0].weight;
+        for (ModelTextureStage& stage : candidate.stages) {
+            stage.weight = own[0].weight;
+        }
 
-        if (candidate.stages.size() == 1 && candidate.stages[0].coordinates != ModelTextureStage::ENVIRONMENT) {
+        if (candidate.stages.size() == 1) {
+            candidate.stages[0].coordinates = own[0].coordinates;
+        }
+    }
+
+    /**
+     * Gives the textures the coordinates the program of the effect reads (CM2Shared::GetEffect), which is no longer always the one the
+     * batch had in the file.
+     */
+    static void SetCoordinates(Candidate& candidate) {
+        const uint16_t effect = candidate.batch.effect;
+        // Those all have Diffuse_T1_Env.
+        const bool byNumber = effect & ModelBatch::EFFECT_BY_NUMBER;
+        const bool firstSphere = !byNumber && effect & ModelBatch::EFFECT_ENVIRONMENT << 4;
+        const bool secondSphere = byNumber || effect & ModelBatch::EFFECT_ENVIRONMENT;
+        std::vector<ModelTextureStage>& stages = candidate.stages;
+
+        if (stages.size() == 1 && !byNumber && !firstSphere) {
             // What is laid by the environment lists neither of the two sets, which the client reads as the second one.
-            candidate.stages[0].coordinates = own[0].coordinates ? 1 : 0;
+            stages[0].coordinates = stages[0].coordinates ? 1 : 0;
+        } else if (!stages.empty()) {
+            stages[0].coordinates = firstSphere ? ModelTextureStage::ENVIRONMENT : 0;
+        }
+
+        if (stages.size() > 1) {
+            stages[1].coordinates = secondSphere ? ModelTextureStage::ENVIRONMENT : firstSphere ? 0 : 1;
         }
     }
 
@@ -152,7 +182,7 @@ class Merge {
     Layers m_layers = Layers::NONE;
 };
 
-/// The second number of a record is the material it is for.
+/// The second number of a record is the material it is for: no document says it, every file read agrees with it.
 const ModelExtras::EdgeFade* FindEdgeFade(const ModelData& model, uint16_t material) {
     if (!model.extras) {
         return nullptr;

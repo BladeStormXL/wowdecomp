@@ -13,8 +13,10 @@ struct ModelDrawnBatch {
     ModelBatch batch;
     /// The place in ModelSkin::batches of the one it is, which has its section, its material, its colour and its layer.
     uint32_t place = 0;
-    /// How its edges fade, for an effect that has them fade, when the file says it: the cosine with the eye where the surface is whole,
-    /// the one where it is gone, and the power between them (unknown0 and unknown8). It lives as long as the ModelData.
+    /// How the edges of its material fade, when the file says it. Whether they do is for the effect to say: some whose edges do not fade
+    /// come with it too. The three numbers are taken for the cosine with the eye where the surface is whole, the one where it is gone, and
+    /// the power between them (unknown0 and unknown8): deduced from their values in the files, and stated by no document. It lives as long
+    /// as the ModelData.
     const ModelExtras::EdgeFade* edgeFade = nullptr;
 };
 
