@@ -72,7 +72,7 @@ GroundMatrix LookAlongX() {
 
 GroundFrame SomeFrame() {
     GroundFrame frame;
-    frame.worldToView = LookAlongX();
+    frame.groundToView = LookAlongX();
     frame.viewToClip.m = { 1.5f, 0.0f, 0.0f, 0.0f, 0.0f, 2.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.25f, 1.0f, 0.0f, 0.0f, -0.5f, 0.0f };
     frame.width = 800;
     frame.height = 400;
@@ -330,8 +330,8 @@ void CheckFrameBlocks() {
     Expect(RowsAreZero(extra, 0, 1), "the extra light is dark");
 
     const Bytes place = Filled(GROUND_VERTEX_PLACE_BYTES, [&](std::span<std::byte> to) { return FillGroundVertexPlace(frame, true, to); }, "vertex place");
-    // A vertex at the origin (100, 200, 0) is 90 ahead of the eye, 180 to its left and 30 under it.
-    Expect(RowIs(place, 0, 0.0f, -1.0f, 0.0f, -180.0f) && RowIs(place, 1, 0.0f, 0.0f, 1.0f, -30.0f) && RowIs(place, 2, 1.0f, 0.0f, 0.0f, 90.0f), "from a vertex to view space, the origin included");
+    // The matrix starts from the space of the vertices already: it goes in as it is, whatever the origin.
+    Expect(RowIs(place, 0, 0.0f, -1.0f, 0.0f, 20.0f) && RowIs(place, 1, 0.0f, 0.0f, 1.0f, -30.0f) && RowIs(place, 2, 1.0f, 0.0f, 0.0f, -10.0f), "from a vertex to view space, the matrix as given");
     Expect(RowIs(place, 3, 0.0f, 0.0f, 0.0f, 1.0f) && RowIs(place, 4, 1.0f, 0.0f, 0.0f, 0.0f) && RowIs(place, 5, 0.0f, 1.0f, 0.0f, 0.0f) && RowIs(place, 6, 0.0f, 0.0f, 1.0f, 0.0f), "the rows after the three");
     Expect(RowIs(place, 8, 0.0f, 0.0f, 1.0e6f, 0.0f) && RowIs(place, 9, 1.0f, 0.0f, 0.0f, 0.0f) && RowsAreZero(place, 10, 10), "heights are not moved, colours are read");
     Expect(FloatAt(Filled(GROUND_VERTEX_PLACE_BYTES, [&](std::span<std::byte> to) { return FillGroundVertexPlace(frame, false, to); }, "vertex place"), 9, 0) == 0.0f, "no vertex colours");
@@ -460,14 +460,77 @@ void CheckDefaultsAndTraps() {
 
     // The eye's height comes out of the view's matrix: a view far from the world's centre keeps it.
     GroundFrame far;
-    far.worldToView = LookAlongX();
-    far.worldToView.m[12] = 17000.0f;
-    far.worldToView.m[13] = -52.75f;
-    far.worldToView.m[14] = 16000.0f;
+    far.groundToView = LookAlongX();
+    far.groundToView.m[12] = 17000.0f;
+    far.groundToView.m[13] = -52.75f;
+    far.groundToView.m[14] = 16000.0f;
     GroundFog flat;
     flat.height = 50.0f;
     far.fogs = std::span<const GroundFog>(&flat, 1);
     Expect(Near(FloatAt(Filled(GROUND_SCENE_BYTES, [&](std::span<std::byte> to) { return FillGroundScene(far, to); }, "scene"), 2, 3), 2.75f), "the height of the eye over the fog's plane");
+}
+
+/// Every block and both records of a chunk, one after the other.
+Bytes FillEverything(const GroundFrame& frame, const GroundChunk& chunk) {
+    const size_t sizes[] = { GROUND_LAYERS_BYTES, GROUND_PLACEMENT_BYTES, GROUND_FOG_CHOICE_BYTES, GROUND_SCENE_BYTES, GROUND_EXTRA_LIGHT_BYTES, GROUND_LIGHT_BYTES,
+        GROUND_VERTEX_PLACE_BYTES, GROUND_PROJECTION_BYTES, RECORD_BYTES, RECORD_BYTES };
+    size_t total = 0;
+
+    for (const size_t size : sizes) {
+        total += size;
+    }
+
+    Bytes all(total);
+    std::span<std::byte> rest(all);
+    size_t next = 0;
+    const auto take = [&]() {
+        const std::span<std::byte> part = rest.first(sizes[next]);
+        rest = rest.subspan(sizes[next++]);
+        return part;
+    };
+
+    bool right = FillGroundLayers(frame, chunk, take());
+    right = FillGroundPlacement(frame, chunk, take()) && right;
+    right = FillGroundFogChoice(frame, take()) && right;
+    right = FillGroundScene(frame, take()) && right;
+    right = FillGroundExtraLight(frame, take()) && right;
+    right = FillGroundLight(frame, take()) && right;
+    right = FillGroundVertexPlace(frame, chunk.vertexColours, take()) && right;
+    right = FillGroundProjection(frame, take()) && right;
+    right = FillGroundPixelRecord(frame, chunk, { 1, 2, 3, 4, 5, 6, 7 }, take()) && right;
+    right = FillGroundVertexRecord(frame, { 8, 9, 10 }, take()) && right;
+    return right ? all : Bytes();
+}
+
+void CheckOriginMoves() {
+    // The same view of the same ground, at the middle of the world and 15,000 units away and higher: the matrix
+    // starts from the origin, so it is the same; the origin, the corner and the fog's plane are world places and
+    // move together. Not one byte may change.
+    GroundFrame frame = SomeFrame();
+    GroundFog fogs[2] = { SomeFog(), SomeFog() };
+    fogs[1].height = -12.0f;
+    frame.fogs = fogs;
+    frame.origin = { 64.0f, -128.0f, 16.0f };
+    GroundChunk chunk = SomeChunk();
+    chunk.corner = { 97.0f, -62.0f, 20.0f };
+
+    const Bytes near = FillEverything(frame, chunk);
+    Expect(!near.empty(), "every block is filled");
+
+    const GroundVector3 move = { 15000.0f, -15000.0f, 256.0f };
+    GroundFrame farFrame = frame;
+    GroundFog farFogs[2] = { fogs[0], fogs[1] };
+    farFogs[0].height += move.z;
+    farFogs[1].height += move.z;
+    farFrame.fogs = farFogs;
+    farFrame.origin = { frame.origin.x + move.x, frame.origin.y + move.y, frame.origin.z + move.z };
+    GroundChunk farChunk = chunk;
+    farChunk.corner = { chunk.corner.x + move.x, chunk.corner.y + move.y, chunk.corner.z + move.z };
+
+    Expect(near == FillEverything(farFrame, farChunk), "the same scene far from the middle of the world gives the same bytes");
+
+    // And the check can fail: the origin moved alone changes the corner's row and the fogs' planes.
+    Expect(near != FillEverything(farFrame, chunk), "an origin that moves alone changes the bytes");
 }
 
 void CheckThreads() {
@@ -549,6 +612,7 @@ uint32_t RunGroundChecks() {
     CheckFrameBlocks();
     CheckRecords();
     CheckDefaultsAndTraps();
+    CheckOriginMoves();
     CheckThreads();
     return g_failures;
 }

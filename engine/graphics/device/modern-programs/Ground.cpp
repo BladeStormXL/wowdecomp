@@ -305,25 +305,25 @@ Row BlockRow(const GroundMatrix& matrix, uint32_t i) {
     return { At(matrix, 0, i), At(matrix, 1, i), At(matrix, 2, i), At(matrix, 3, i) };
 }
 
-/// A direction of the world in view space.
-GroundVector3 ToView(const GroundMatrix& worldToView, const GroundVector3& direction) {
+/// A direction of the world in view space. Moving the origin does not turn it.
+GroundVector3 ToView(const GroundMatrix& groundToView, const GroundVector3& direction) {
     GroundVector3 view;
-    view.x = direction.x * At(worldToView, 0, 0) + direction.y * At(worldToView, 1, 0) + direction.z * At(worldToView, 2, 0);
-    view.y = direction.x * At(worldToView, 0, 1) + direction.y * At(worldToView, 1, 1) + direction.z * At(worldToView, 2, 1);
-    view.z = direction.x * At(worldToView, 0, 2) + direction.y * At(worldToView, 1, 2) + direction.z * At(worldToView, 2, 2);
+    view.x = direction.x * At(groundToView, 0, 0) + direction.y * At(groundToView, 1, 0) + direction.z * At(groundToView, 2, 0);
+    view.y = direction.x * At(groundToView, 0, 1) + direction.y * At(groundToView, 1, 1) + direction.z * At(groundToView, 2, 1);
+    view.z = direction.x * At(groundToView, 0, 2) + direction.y * At(groundToView, 1, 2) + direction.z * At(groundToView, 2, 2);
     return view;
 }
 
-GroundVector3 UpInView(const GroundMatrix& worldToView) {
-    return { At(worldToView, MATRIX_UP_ROW, 0), At(worldToView, MATRIX_UP_ROW, 1), At(worldToView, MATRIX_UP_ROW, 2) };
+GroundVector3 UpInView(const GroundMatrix& groundToView) {
+    return { At(groundToView, MATRIX_UP_ROW, 0), At(groundToView, MATRIX_UP_ROW, 1), At(groundToView, MATRIX_UP_ROW, 2) };
 }
 
-/// The world height of the eye. Summed in double: the three products are large and nearly cancel.
-float EyeHeight(const GroundMatrix& worldToView) {
+/// The height of the eye over the origin. Summed in double: the three products nearly cancel.
+float EyeHeight(const GroundMatrix& groundToView) {
     double height = 0.0;
 
     for (uint32_t i = 0; i < 3; i++) {
-        height -= static_cast<double>(At(worldToView, MATRIX_MOVE_ROW, i)) * static_cast<double>(At(worldToView, MATRIX_UP_ROW, i));
+        height -= static_cast<double>(At(groundToView, MATRIX_MOVE_ROW, i)) * static_cast<double>(At(groundToView, MATRIX_UP_ROW, i));
     }
 
     return static_cast<float>(height);
@@ -375,8 +375,8 @@ float& OfLayer(Row* rows, uint32_t layer) {
  */
 FogRecord MakeFogRecord(const GroundFog& given, float weight, const GroundFrame& frame) {
     const GroundFog neutral;
-    const GroundVector3 up = UpInView(frame.worldToView);
-    const GroundVector3 sun = ToView(frame.worldToView, frame.light.sunDirection);
+    const GroundVector3 up = UpInView(frame.groundToView);
+    const GroundVector3 sun = ToView(frame.groundToView, frame.light.sunDirection);
     // An end of 0 would make the fog opaque from the eye on.
     const float end = given.end > 0.0f ? given.end : neutral.end;
     // Both divide.
@@ -385,7 +385,8 @@ FogRecord MakeFogRecord(const GroundFog& given, float weight, const GroundFrame&
 
     FogRecord record;
     record.range = { given.start, end, given.density, given.offset };
-    record.plane = WithW(up, EyeHeight(frame.worldToView) - given.height);
+    // Both heights are taken over the origin: the eye's by the matrix, the plane's here.
+    record.plane = WithW(up, EyeHeight(frame.groundToView) - (given.height - frame.origin.z));
     record.nearColourAndRange = WithW(given.nearColour, given.heightRange);
     record.lowDensityAndFarColour = { given.heightDensity, given.farColour.x, given.farColour.y, given.farColour.z };
     record.sunConeAndColour = { std::min(given.sunCone, MAX_SUN_CONE), given.sunColour.x, given.sunColour.y, given.sunColour.z };
@@ -545,7 +546,7 @@ bool FillGroundScene(const GroundFrame& frame, std::span<std::byte> to) {
     block.lightScreen = ScreenScale(frame);
     block.maskScreen = ScreenScale(frame);
     block.lightMode = { 0.0f, frame.light.linear ? SWITCH_ON : 0.0f, 0.0f, 0.0f };
-    block.up = WithW(UpInView(frame.worldToView), 0.0f);
+    block.up = WithW(UpInView(frame.groundToView), 0.0f);
     block.volume = { LIGHT_VOLUME_NEAR, 0.0f, LIGHT_VOLUME_DEPTH, 0.0f };
     block.volumeColour = { 0.0f, LIGHT_VOLUME_SATURATION, 0.0f, 0.0f };
     return Give(block, to);
@@ -562,11 +563,11 @@ bool FillGroundLight(const GroundFrame& frame, std::span<std::byte> to) {
     block.skyAmbient = WithW(light.skyAmbient, 0.0f);
     block.horizonAmbient = WithW(light.horizonAmbient, 0.0f);
     block.groundAmbient = WithW(light.groundAmbient, 0.0f);
-    block.sunDirection = WithW(ToView(frame.worldToView, light.sunDirection), 0.0f);
+    block.sunDirection = WithW(ToView(frame.groundToView, light.sunDirection), 0.0f);
     block.sunColour = WithW(light.sunColour, 0.0f);
     block.highlightColour = WithW(light.highlightColour, 0.0f);
     block.edgesAndHighlight = { 0.0f, light.highlightStrength, 0.0f, 0.0f };
-    block.up = WithW(UpInView(frame.worldToView), 0.0f);
+    block.up = WithW(UpInView(frame.groundToView), 0.0f);
     return Give(block, to);
 }
 
@@ -574,16 +575,8 @@ bool FillGroundVertexPlace(const GroundFrame& frame, bool vertexColours, std::sp
     VertexPlaceBlock block;
 
     for (uint32_t i = 0; i < MATRIX_SIDE; i++) {
-        block.toView[i] = BlockRow(frame.worldToView, i);
+        block.toView[i] = BlockRow(frame.groundToView, i);
         block.toReflection[i] = BlockRow(GroundMatrix(), i);
-    }
-
-    // A vertex is a world place minus the origin: the origin goes through the matrix and into the fourth number.
-    // Summed in double, since the eye and the origin are both far from the world's centre and close to each other.
-    for (uint32_t i = 0; i < MATRIX_SIDE - 1; i++) {
-        const double moved = static_cast<double>(block.toView[i].w) + static_cast<double>(frame.origin.x) * block.toView[i].x
-            + static_cast<double>(frame.origin.y) * block.toView[i].y + static_cast<double>(frame.origin.z) * block.toView[i].z;
-        block.toView[i].w = static_cast<float>(moved);
     }
 
     block.heightMove = { 0.0f, 0.0f, HEIGHT_MOVE_START, 0.0f };

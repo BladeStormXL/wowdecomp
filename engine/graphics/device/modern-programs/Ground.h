@@ -53,9 +53,9 @@ struct GroundFog {
     float end = 1.0e6f;
     float density = 0.0f;
     float offset = 0.0f;
-    /// The world height of the fog's plane.
+    /// The world height of the fog's plane, as the tables give it: never made relative to the origin by the caller.
     float height = 0.0f;
-    /// 1 / thickness of the band under the plane.
+    /// 1 / thickness of the band under the plane. A length, the same in every space.
     float heightRange = 0.0f;
     float heightDensity = 0.0f;
     float heightSlack = 0.0f;
@@ -86,7 +86,7 @@ struct GroundFog {
  * picture, so the defaults are white.
  */
 struct GroundLight {
-    /// The way the sunlight travels, unit length. Zero: no sun.
+    /// The way the sunlight travels, unit length, in the world's axes. Zero: no sun.
     GroundVector3 sunDirection;
     GroundVector3 sunColour;
     GroundVector3 skyAmbient = { 1.0f, 1.0f, 1.0f };
@@ -100,19 +100,28 @@ struct GroundLight {
 
 /**
  * What is the same for all chunks of a picture.
+ *
+ * The ground has a space of its own, ground space: the world, with its axes, moved so that GroundFrame::origin is at 0.
+ * The vertices are in it and the matrices start from it. Far from the middle of the world a matrix that starts from
+ * the world would hold the place of the eye rounded, and the ground would move by that rounding.
+ *
+ * The origin, the corners of the chunks and the heights of the fogs are given as world places. They are only used as
+ * differences with the origin, never put through a matrix. Directions are the same in both spaces.
  */
 struct GroundFrame {
-    /// World to view, where x is right, y is up and z is forward. It turns and moves, it does not scale.
-    GroundMatrix worldToView;
+    /// Ground space to view, where x is right, y is up and z is forward: the view matrix made from the eye minus the
+    /// origin, a subtraction the caller makes before the matrix. It turns and moves, it does not scale.
+    GroundMatrix groundToView;
+    /// From view space on: it does not depend on the origin.
     GroundMatrix viewToClip;
-    /// Kept for the passes that write motion. No block written here reads them yet.
-    GroundMatrix previousWorldToView;
+    /// The same two of the frame before, the first one in the ground space of that frame. Kept for the passes that
+    /// write motion: no block written here reads them yet.
+    GroundMatrix previousGroundToView;
     GroundMatrix previousViewToClip;
     uint32_t width = 0;
     uint32_t height = 0;
-    /// What all ground vertices of the view are relative to. A view matrix holds the eye's place in single precision,
-    /// which far from the world's centre is some ten thousandths of a unit. A caller that wants better gives a world
-    /// already moved by its origin, matrix and corners, and leaves this at 0.
+    /// A world place: what all ground vertices of the view are relative to. Only its difference with a chunk's
+    /// corner and with a fog's height is used.
     GroundVector3 origin;
     GroundLight light;
     /// At most GROUND_MAX_FOGS. Empty: the height fog is switched off.
@@ -143,7 +152,7 @@ constexpr uint32_t GROUND_SLOTS_UP_TO_8_LAYERS = 26;
  * A chunk.
  */
 struct GroundChunk {
-    /// The north west corner; only x and y are read.
+    /// The north west corner, a world place like the origin; only x and y are read, minus the origin's.
     GroundVector3 corner;
     /// 1 to GROUND_MAX_LAYERS.
     uint32_t layers = 1;
@@ -262,8 +271,8 @@ bool FillGroundPlacement(const GroundFrame& frame, const GroundChunk& chunk, std
 
 /**
  * The part of the placement block that depends on the origin, alone: 16 bytes to write at
- * GROUND_PLACEMENT_ORIGIN_OFFSET of a chunk's block when the origin has moved. Written forward in one copy, never
- * read.
+ * GROUND_PLACEMENT_ORIGIN_OFFSET of a chunk's block when the origin has moved. Both places are world places. Written
+ * forward in one copy, never read.
  */
 bool FillGroundPlacementOrigin(const GroundVector3& origin, const GroundVector3& corner, std::span<std::byte> to);
 
@@ -292,8 +301,9 @@ bool FillGroundExtraLight(const GroundFrame& frame, std::span<std::byte> to);
 bool FillGroundLight(const GroundFrame& frame, std::span<std::byte> to);
 
 /**
- * Vertex stage: from the vertices, which are relative to the origin, to view space, and whether the vertices carry
- * colours. One block serves all chunks that agree on @p vertexColours. Written forward in one copy, never read.
+ * Vertex stage: from the vertices, which are in ground space, to view space, and whether the vertices carry colours.
+ * The matrix goes in as it is given. One block serves all chunks that agree on @p vertexColours. Written forward in
+ * one copy, never read.
  */
 bool FillGroundVertexPlace(const GroundFrame& frame, bool vertexColours, std::span<std::byte> to);
 
