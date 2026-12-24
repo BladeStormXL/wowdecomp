@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <map>
 #include <set>
 #include <spirv/unified1/spirv.hpp11>
@@ -442,6 +443,47 @@ void CheckDefaultsAndTraps() {
     frame.fogs = weightless;
     const Bytes halves = Filled(GROUND_SCENE_BYTES, [&](std::span<std::byte> to) { return FillGroundScene(frame, to); }, "scene");
     Expect(FloatAt(halves, 12, 3) == 0.5f && FloatAt(halves, 26, 3) == 0.5f, "weights that are all 0 become equal ones");
+
+    // The fog of older maps: a line from 200 to 1200, then lines that cannot be drawn. Their numbers must not divide by 0.
+    GroundFog line;
+    line.start = 200.0f;
+    line.end = 1200.0f;
+    line.nearColour = { 0.1f, 0.2f, 0.3f };
+    line.farColour = line.nearColour;
+    line.older = true;
+    GroundFog older[4] = { line, line, line, line };
+    older[1].olderPower = 2.5f;
+    older[2].end = older[2].start;
+    older[3].olderPower = 0.0f;
+    frame.fogs = older;
+    const Bytes lines = Filled(GROUND_SCENE_BYTES, [&](std::span<std::byte> to) { return FillGroundScene(frame, to); }, "scene");
+    Expect(RowIs(lines, 1, 1.0f, 1200.0f, 0.001f, 1.0f) && RowIs(lines, 14 + 1, 1.0f, 1200.0f, 0.001f, 2.5f), "an older fog: its switch, its end, 1 / its length, its power");
+    Expect(RowIs(lines, 28 + 1, 1.0f, 1.0e6f, 1.0f, 1.0f) && RowIs(lines, 42 + 1, 1.0f, 1.0e6f, 1.0f, 1.0f), "an older fog without a length or a power draws nothing");
+    Expect(RowIs(lines, 3, 0.1f, 0.2f, 0.3f, 0.0f) && RowIs(lines, 4, 0.0f, 0.1f, 0.2f, 0.3f), "an older fog keeps its colours");
+
+    // More lines that cannot be drawn, each for a reason of its own.
+    constexpr float INFINITE = std::numeric_limits<float>::infinity();
+    std::vector<GroundFog> broken(7, line);
+    broken[0].end = 100.0f;
+    broken[1].end = INFINITE;
+    broken[2].end = std::numeric_limits<float>::max();
+    broken[3].end = std::numeric_limits<float>::quiet_NaN();
+    broken[4].start = -10.0f;
+    broken[4].end = -5.0f;
+    broken[5].olderPower = INFINITE;
+    broken[6].olderPower = std::numeric_limits<float>::quiet_NaN();
+    frame.fogs = broken;
+    const Bytes none = Filled(GROUND_SCENE_BYTES, [&](std::span<std::byte> to) { return FillGroundScene(frame, to); }, "scene");
+
+    for (uint32_t fog = 0; fog < broken.size(); ++fog) {
+        Expect(RowIs(none, fog * 14 + 1, 1.0f, 1.0e6f, 1.0f, 1.0f), "an older fog that cannot be drawn draws nothing");
+    }
+
+    // An older fog beside one of now: each has its own switch.
+    GroundFog both[2] = { line, GroundFog() };
+    frame.fogs = both;
+    const Bytes mixed = Filled(GROUND_SCENE_BYTES, [&](std::span<std::byte> to) { return FillGroundScene(frame, to); }, "scene");
+    Expect(FloatAt(mixed, 1, 0) == 1.0f && RowIs(mixed, 14 + 1, 0.0f, 0.0f, 0.0f, 0.0f), "an older fog does not switch the next one");
 
     // More fogs than a frame holds: the rest is left out, nothing is written past the block.
     const std::vector<GroundFog> many(GROUND_MAX_FOGS + 5);

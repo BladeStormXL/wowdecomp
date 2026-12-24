@@ -74,7 +74,8 @@ const LightSkyboxRow* SkyboxOfParams(const LightParamsRow& params);
 void SkyboxModel(const LightSkyboxRow& skybox, char* out, size_t outSize);
 
 /**
- * The lights of the loaded map that cover a place, when they are rows of the newer Light table: see LightCover.
+ * The lights of the loaded map that cover a place, when they are rows of the newer Light table: see LightCover. Their
+ * `share` is left at 0: it is known once the lights are blended.
  *
  * @param place         in the axes of the world
  * @param time          in half minutes from midnight

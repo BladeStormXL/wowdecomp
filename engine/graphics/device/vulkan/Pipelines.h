@@ -112,6 +112,16 @@ enum class PipelinePart {
 constexpr size_t PIPELINE_PARTS = 4;
 
 /**
+ * Finds the locations a vertex entry point reads, one bit each. An input is a scalar, a vector, or an array of
+ * them that takes one location for each element.
+ *
+ * A damaged module gives some answer: nothing is read or taken beyond it.
+ *
+ * @param integers  the locations read as signed (first) and unsigned (second) integers
+ */
+uint32_t VertexInputs(const uint32_t* spirv, size_t words, const char* entry, uint32_t integers[2]);
+
+/**
  * The graphics pipelines, one for each description, created the first time a draw asks and kept in a cache on disk.
  */
 class Pipelines {
@@ -187,6 +197,8 @@ class Pipelines {
 
     /// Whether a description may take VK_BLEND_FACTOR_SRC1_COLOR and those like it.
     bool HasDualSourceBlend() const { return this->m_context->m_features.dualSourceBlend; }
+    /// Those of the device.
+    const Features& GetFeatures() const { return this->m_context->m_features; }
 
     /// Pipelines made since the start, and the milliseconds they took.
     uint32_t m_created = 0;
