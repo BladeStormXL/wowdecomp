@@ -5,7 +5,8 @@
  *
  * Script functions it registers: ProbeAdd, ProbeFail, ProbeEcho, ProbeTable, ProbeSecure, ProbeSignal, ProbeNested,
  * ProbeBad, ProbeLog, ProbeOwn and ProbeDo(what), which runs one of the cases below; for the kept functions ProbeKeep,
- * ProbeCall, ProbeDrop.
+ * ProbeCall, ProbeDrop; for the widgets ProbeWidget, ProbeRead, ProbePush, ProbeIsType, ProbeFloat. points-probe.lua
+ * drives these in the real client.
  *
  * Environment variables: EXT_TABLES_PROBE "refuse" makes ext_host_start set everything and return 0;
  * EXT_TABLES_PROBE_DUMP names a file of the client whose bytes are written to probe-dump.bin once the archives are
@@ -24,6 +25,7 @@ static const ext_lua_api* s_lua;
 static const ext_interface_api* s_interface;
 static const ext_net_api* s_net;
 static const ext_files_api* s_files;
+static const ext_widgets_api* s_widgets;
 static unsigned s_frames;
 static unsigned s_creates;
 static int s_closing;
@@ -288,6 +290,7 @@ static int Own(void* state, void* user) {
 /* ---- Kept functions. A number of 64 bits travels as a script number: exact under 2^53, where the tests stay. */
 
 static uint64_t s_anyKept;   /* one left kept, for the cases where nothing must answer */
+static uint64_t s_anyWidget; /* one that was alive */
 static double s_callArgs[4];
 static int s_callCount;
 static int s_callMode;
@@ -371,12 +374,99 @@ static int Drop(void* state, void* user) {
     return 0;
 }
 
-/* ProbeDo('points', function): the wrong uses of the kept functions. */
+/* ---- Widgets */
+
+static int Widget(void* state, void* user) {
+    (void)user;
+    s_lua->push_number(state, (double)s_widgets->from_script(state, 1));
+    return 1;
+}
+
+static void PushText(void* state, const char* text) {
+    if (text) {
+        s_lua->push_lstring(state, text, strlen(text));
+    } else {
+        s_lua->push_nil(state);
+    }
+}
+
+/* ProbeRead(widget): alive, type, name, parent, shown, visible, rect, left, bottom, width, height, scale, alpha. */
+static int ReadBody(void* state, void* user) {
+    uint64_t widget = (uint64_t)s_lua->to_number(state, 1);
+    float rect[4] = { -1, -1, -1, -1 };
+    int has;
+    (void)user;
+
+    if (!s_lua->check_stack(state, 14)) {
+        return -1;
+    }
+
+    s_lua->push_boolean(state, s_widgets->alive(widget));
+    PushText(state, s_widgets->type(widget));
+    PushText(state, s_widgets->name(widget));
+    s_lua->push_number(state, (double)s_widgets->parent(widget));
+    s_lua->push_boolean(state, s_widgets->shown(widget));
+    s_lua->push_boolean(state, s_widgets->visible(widget));
+    has = s_widgets->rect(widget, &rect[0], &rect[1], &rect[2], &rect[3]);
+    s_lua->push_boolean(state, has);
+    s_lua->push_number(state, rect[0]);
+    s_lua->push_number(state, rect[1]);
+    s_lua->push_number(state, rect[2]);
+    s_lua->push_number(state, rect[3]);
+    s_lua->push_number(state, s_widgets->scale(widget));
+    s_lua->push_number(state, s_widgets->alpha(widget));
+    return 13;
+}
+
+static int ReadWidget(void* state, void* user) {
+    return s_lua->protect(state, s_lua->top(state), ReadBody, user);
+}
+
+/* ProbePush(widget): its script table, or nothing. */
+static int PushWidget(void* state, void* user) {
+    (void)user;
+    return s_widgets->push(state, (uint64_t)s_lua->to_number(state, 1));
+}
+
+static int IsType(void* state, void* user) {
+    (void)user;
+    s_lua->push_boolean(state, s_widgets->is_type((uint64_t)s_lua->to_number(state, 1), s_lua->to_lstring(state, 2, NULL)));
+    return 1;
+}
+
+/* The number a float holds: what a script method answered, to set against a float of the table. */
+static int Float(void* state, void* user) {
+    (void)user;
+    s_lua->push_number(state, (double)(float)s_lua->to_number(state, 1));
+    return 1;
+}
+
+/* Every read of a number that stands for nothing. */
+static int Dead(uint64_t widget) {
+    float rect[4] = { 7, 7, 7, 7 };
+    int failures = 0;
+
+    failures += s_widgets->alive(widget) != 0;
+    failures += s_widgets->type(widget) != NULL;
+    failures += s_widgets->is_type(widget, "Frame") != 0;
+    failures += s_widgets->name(widget) != NULL;
+    failures += s_widgets->parent(widget) != 0;
+    failures += s_widgets->shown(widget) != 0;
+    failures += s_widgets->visible(widget) != 0;
+    failures += s_widgets->rect(widget, &rect[0], &rect[1], &rect[2], &rect[3]) != 0;
+    failures += rect[0] != 7 || rect[1] != 7 || rect[2] != 7 || rect[3] != 7;
+    failures += s_widgets->scale(widget) != 0;
+    failures += s_widgets->alpha(widget) != 0;
+    return failures;
+}
+
+/* ProbeDo('points', function, script table or nil): the wrong uses of the kept functions and of the widgets. */
 static void Points(void* state) {
     int top = s_lua->top(state);
     int secure = s_lua->is_secure(state);
     uint64_t kept = s_lua->keep_function(state, 2);
     uint64_t again = s_lua->keep_function(state, 2);
+    uint64_t widget = s_lua->type(state, 3) == 5 ? s_widgets->from_script(state, 3) : 0;
     uint64_t later;
     uint64_t one = 1;
     char line[160];
@@ -399,6 +489,25 @@ static void Points(void* state) {
     snprintf(line, sizeof(line), "points kept slots %u %u %u", (unsigned)(kept & 0xFFFFFF), (unsigned)(again & 0xFFFFFF), (unsigned)(later & 0xFFFFFF));
     Say(line);
     s_anyKept = later;
+
+    Check(s_widgets->from_script(NULL, 3) == 0 && s_widgets->from_script(state, 0) == 0 && s_widgets->from_script(state, top + 1) == 0 && s_widgets->from_script(state, -top - 1) == 0, "from_script: no state, no such index");
+    Check(s_widgets->from_script(state, -10000) == 0 && s_widgets->from_script(state, -10002) == 0 && s_widgets->from_script(state, -10003) == 0, "from_script: pseudo-indexes");
+    Check(s_widgets->from_script(state, 1) == 0 && s_widgets->from_script(state, 2) == 0, "from_script: not a script table");
+    Check(Dead(0) == 0 && Dead(0x0123456789ABCDEF) == 0 && Dead(later) == 0 && Dead(kept) == 0, "widgets: numbers made up, and the number of a kept function");
+    Check(s_widgets->push(state, 0) == 0 && s_widgets->push(state, later) == 0 && s_widgets->push(NULL, widget) == 0 && s_lua->top(state) == top, "push: nothing pushed for nothing");
+
+    if (widget) {
+        Check(s_widgets->from_script(state, 3) == widget, "a widget has one number");
+        Check(s_widgets->alive(widget) == 1 && s_widgets->type(widget) != NULL && s_widgets->is_type(widget, NULL) == 0 && s_widgets->is_type(widget, "no such type") == 0, "a live widget");
+        Check(Dead(widget ^ (one << 24)) == 0 && Dead(widget + 1000) == 0 && Dead(widget | (one << 63)) == 0, "widgets: the numbers next to a live one");
+        Check(s_lua->call_function(widget, NULL, NULL) == 0, "call_function: the number of a widget");
+        s_lua->drop_function(widget);
+        Check(s_widgets->alive(widget) == 1, "drop_function: the number of a widget");
+        s_widgets->rect(widget, NULL, NULL, NULL, NULL);
+        Check(s_widgets->push(state, widget) == 1 && s_lua->top(state) == top + 1 && s_widgets->from_script(state, -1) == widget, "push gives the script table");
+        s_lua->set_top(state, top);
+        s_anyWidget = widget;
+    }
 
     Check(s_lua->top(state) == top && s_lua->is_secure(state) == secure, "points: stack and taint as found");
 }
@@ -446,9 +555,10 @@ static void OnLoad(uint32_t where, int after, const char* toc, const char* addon
     void* state = s_lua->state();
 
     /* A new interface, the first of the game or a reload: what was kept in the one before is unknown in it. */
-    if (!after && where != EXT_INTERFACE_ADDON && s_anyKept) {
-        Check(s_lua->call_function(s_anyKept, NULL, NULL) == 0, "a new interface: the numbers of the one before are dead");
+    if (!after && where != EXT_INTERFACE_ADDON && (s_anyKept || s_anyWidget)) {
+        Check(s_lua->call_function(s_anyKept, NULL, NULL) == 0 && Dead(s_anyWidget) == 0 && s_widgets->push(state, s_anyWidget) == 0, "a new interface: the numbers of the one before are dead");
         s_anyKept = 0;
+        s_anyWidget = 0;
     }
 
     if (s_loadPush == 2) {
@@ -711,6 +821,9 @@ static DWORD WINAPI Nothing(void* state) {
     *failures += s_lua->keep_function(context, 1) != 0;
     *failures += s_lua->call_function(s_anyKept, NULL, NULL) != 0;
     s_lua->drop_function(s_anyKept);
+    *failures += s_widgets->from_script(context, 1) != 0;
+    *failures += s_widgets->push(context, s_anyWidget) != 0;
+    *failures += Dead(s_anyWidget);
     /* These two belong to any thread: they still answer, the file is not there. Closed, they answer the same. */
     *failures += s_files->exists("Probe\\NoSuchFile.txt", 0) != 0;
     *failures += s_files->read("Probe\\NoSuchFile.txt", 0, 16, OnBytes, (void*)"nothing") != EXT_FILE_NOT_FOUND;
@@ -780,6 +893,7 @@ static int Do(void* state, void* user) {
     } else if (!strcmp(what, "points-alive")) {
         /* What another thread could not take away. */
         Check(s_lua->call_function(s_anyKept, NULL, NULL) == 1, "the kept function is still called");
+        Check(s_anyWidget == 0 || s_widgets->alive(s_anyWidget) == 1, "the widget is still alive");
     } else if (!strcmp(what, "frame-say")) {
         s_frameSay = 1;
     } else if (!strcmp(what, "reload")) {
@@ -939,6 +1053,11 @@ static void RegisterAll(void) {
     ok &= s_interface->register_function("ProbeKeep", Keep, NULL);
     ok &= s_interface->register_function("ProbeCall", Call, NULL);
     ok &= s_interface->register_function("ProbeDrop", Drop, NULL);
+    ok &= s_interface->register_function("ProbeWidget", Widget, NULL);
+    ok &= s_interface->register_function("ProbeRead", ReadWidget, NULL);
+    ok &= s_interface->register_function("ProbePush", PushWidget, NULL);
+    ok &= s_interface->register_function("ProbeIsType", IsType, NULL);
+    ok &= s_interface->register_function("ProbeFloat", Float, NULL);
     ok &= s_interface->register_function("ProbeDo", Do, NULL);
     Check(ok, "register the functions");
 }
@@ -1047,10 +1166,12 @@ int32_t ext_host_start(const ext_host_api* api) {
     s_interface = (const ext_interface_api*)api->get("interface", EXT_INTERFACE_VERSION);
     s_net = (const ext_net_api*)api->get("net", EXT_NET_VERSION);
     s_files = (const ext_files_api*)api->get("files", EXT_FILES_VERSION);
+    s_widgets = (const ext_widgets_api*)api->get("widgets", EXT_WIDGETS_VERSION);
     s_anyKept = 0;
+    s_anyWidget = 0;
     s_frameSay = 0;
 
-    if (!s_lua || !s_interface || !s_net || !s_files) {
+    if (!s_lua || !s_interface || !s_net || !s_files || !s_widgets) {
         Say("FAIL a table is missing");
         api->close(s_table);
         return 0;
@@ -1060,6 +1181,7 @@ int32_t ext_host_start(const ext_host_api* api) {
     Check(s_lua->version == EXT_LUA_VERSION && s_lua->struct_size >= EXT_TABLE_NEEDS(ext_lua_api, drop_function), "lua size and version");
     /* A host built before the kept functions tests 176 bytes and finds every member where it was. */
     Check(EXT_TABLE_NEEDS(ext_lua_api, as_own) == 176 && offsetof(ext_lua_api, keep_function) == 176 && EXT_TABLE_NEEDS(ext_lua_api, drop_function) == 200, "lua: the first 176 bytes are the table of before");
+    Check(s_widgets->version == EXT_WIDGETS_VERSION && s_widgets->struct_size >= EXT_TABLE_NEEDS(ext_widgets_api, alpha) && !api->get("widgets", 2), "widgets size and version");
     Check(s_interface->version == EXT_INTERFACE_VERSION && s_interface->struct_size >= EXT_TABLE_NEEDS(ext_interface_api, execute), "interface size and version");
     Check(s_net->version == EXT_NET_VERSION && s_net->struct_size >= EXT_TABLE_NEEDS(ext_net_api, set_character_create), "net size and version");
     Check(s_files->version == EXT_FILES_VERSION && s_files->struct_size >= EXT_TABLE_NEEDS(ext_files_api, set_provider), "files size and version");

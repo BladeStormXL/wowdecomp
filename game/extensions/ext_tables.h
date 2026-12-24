@@ -10,7 +10,7 @@ extern "C" {
 
 /*
  * The tables the client gives to its extension host DLL behind get(name, version) of ext_host_api.h: "lua",
- * "interface", "net" and "files", each with the version its section names. This header stands alone.
+ * "interface", "net", "files" and "widgets", each with the version its section names. This header stands alone.
  *
  * Every function is called on the main thread, the one that calls ext_host_start; from another thread it does nothing
  * and answers 0, null or -1. The few exceptions say so.
@@ -30,7 +30,7 @@ extern "C" {
 #define EXT_INTERFACE_VERSION 2u
 #define EXT_NET_VERSION 1u
 #define EXT_FILES_VERSION 2u
-
+#define EXT_WIDGETS_VERSION 1u
 
 /* ---- "lua", version 1: the Lua of the client as it is, and the things a DLL cannot do by itself. */
 
@@ -336,6 +336,76 @@ typedef struct ext_files_api {
     void (*set_provider)(ext_file_provider fn);
 } ext_files_api;
 
+/* ---- "widgets", version 1: the frames, regions, fonts, animations and animation groups behind the script tables. */
+
+/*
+ * A widget is a number, never an address: one for an object as long as it lives, never given again to another
+ * object, never 0. It is dead when the object is destroyed, when the context closes (each load of the interface)
+ * and when the DLL goes. On a dead number, a number made up, or one of another kind, every function answers 0 or
+ * null: a check tells them apart, not luck.
+ *
+ * Every function is called on the main thread. From another thread and after the closing stage each answers 0 or
+ * null and does nothing. None raises a script error.
+ *
+ * What a function reads is what the script method of the same name answers at that moment; where the object has no
+ * such method the answer is 0 or null.
+ */
+typedef struct ext_widgets_api {
+    uint32_t struct_size;
+    uint32_t version;
+
+    /*
+     * The frame, region (texture, font string, title region), font, animation, animation group or control point
+     * behind the script table at `index`; 0 when there is none. The rule is the one of the methods for `self`: a table
+     * that holds its object at the key 0, of one of these types. It raises nothing, runs no metamethod and leaves the
+     * taint as found. `state` may be a coroutine; a null state, one that is not of the context in place, and an index
+     * that names no place of the stack (pseudo-indexes are refused) answer 0.
+     */
+    uint64_t (*from_script)(void* state, int index);
+
+    /*
+     * Pushes the script table of the widget on `state`, which may be a coroutine: the very table the scripts hold.
+     * 1, or 0 with nothing pushed: a dead widget, a state that is not of the context in place, a stack that cannot
+     * grow. The value pushed carries the taint of the code that runs, as any value pushed.
+     */
+    int (*push)(void* state, uint64_t widget);
+
+    /* 1 while the number stands for an object. */
+    int (*alive)(uint64_t widget);
+
+    /* What GetObjectType answers: "Frame", "Button", "Texture", "FontString", "Font", "AnimationGroup"... Valid for good. */
+    const char* (*type)(uint64_t widget);
+
+    /* What IsObjectType answers, the types it comes from included; the case is ignored. A null type: 0. */
+    int (*is_type)(uint64_t widget, const char* type);
+
+    /* What GetName answers, null for none. Valid until the object is renamed or dead: copy it to keep it. */
+    const char* (*name)(uint64_t widget);
+
+    /* What GetParent answers: the frame of a region, the group of an animation, the region of a group; 0 for none and for a font. */
+    uint64_t (*parent)(uint64_t widget);
+
+    /* IsShown and IsVisible, 1 or 0: frames, textures and font strings. 0 for the others. */
+    int (*shown)(uint64_t widget);
+    int (*visible)(uint64_t widget);
+
+    /*
+     * What GetRect answers, in the units of GetLeft: left, bottom, width, height. A null pointer is not written.
+     * 1, or 0 with nothing written: not a region, or a region whose place is not known (no anchor).
+     *
+     * A layout that is pending is done first, as the methods do. It can run OnSizeChanged scripts, and so change or
+     * destroy widgets, the asked one included: then 0. Look every number you hold up again after this call.
+     * The taint is left as found.
+     */
+    int (*rect)(uint64_t widget, float* left, float* bottom, float* width, float* height);
+
+    /* What GetEffectiveScale answers: frames. 0 for the others. */
+    float (*scale)(uint64_t widget);
+
+    /* What GetAlpha answers: frames, textures, font strings and fonts. 0 for the others. */
+    float (*alpha)(uint64_t widget);
+} ext_widgets_api;
+
 /* ---- Sizes, x64. A packing option of your compiler that changes one of them stops the build here. */
 
 #define EXT_TABLE_SIZE_IS(type, size) typedef char type##_size_is_##size[sizeof(type) == (size) ? 1 : -1]
@@ -344,6 +414,7 @@ EXT_TABLE_SIZE_IS(ext_lua_api, 200);
 EXT_TABLE_SIZE_IS(ext_interface_api, 56);
 EXT_TABLE_SIZE_IS(ext_net_api, 48);
 EXT_TABLE_SIZE_IS(ext_files_api, 40);
+EXT_TABLE_SIZE_IS(ext_widgets_api, 104);
 
 /* The size of a table whose last used function is `member`: test it against struct_size. */
 #define EXT_TABLE_NEEDS(type, member) ((uint32_t)(offsetof(type, member) + sizeof(((type*)0)->member)))

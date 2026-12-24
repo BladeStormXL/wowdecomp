@@ -13,6 +13,9 @@
 #include "engine/base/CDataStore.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/platform/Time.h"
+#include "engine/ui/frames/CScriptObject.h"
+#include "engine/ui/frames/CScriptRegion.h"
+#include "engine/ui/regions/CSimpleFont.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/ecs/Ecs.h"
 #include "game/extensions/Common.h"
@@ -282,7 +285,7 @@ static std::string LongMessage(NetClient* client, WowConnection* connection, SOC
     return line;
 }
 
-// ---- Kept functions
+// ---- Kept functions and widgets
 
 // What a call into the tables must leave as it found it.
 struct Watch {
@@ -355,6 +358,104 @@ static int CallProtected(void*, void* user) {
     CallInside(user);
     return 0;
 }
+
+// A script object of the client, as little as the tables need: its type is the base type of the frames.
+struct TestObject : CScriptObject {
+    static int32_t s_meta;
+    CScriptObject* m_owner = nullptr;
+
+    int32_t GetScriptMetaTable() override {
+        return TestObject::s_meta;
+    }
+
+    CScriptObject* GetScriptObjectParent() override {
+        return this->m_owner;
+    }
+
+    // What a frame does when it goes: its script table forgets it.
+    ~TestObject() override {
+        while (this->lua_registered > 0) {
+            this->UnregisterScriptObject(nullptr);
+        }
+    }
+};
+
+int32_t TestObject::s_meta;
+
+// A region with the layout of the client and no frame around it.
+struct TestRegion : CScriptRegion {
+    static int32_t s_meta;
+    void (*m_onSize)(TestRegion* region) = nullptr;
+    int m_sized = 0;
+
+    int32_t GetScriptMetaTable() override {
+        return TestRegion::s_meta;
+    }
+
+    CLayoutFrame* GetLayoutParent() override {
+        return nullptr;
+    }
+
+    ~TestRegion() override {
+        while (this->lua_registered > 0) {
+            this->UnregisterScriptObject(nullptr);
+        }
+    }
+
+    protected:
+    void OnFrameSizeChanged(const CRect&) override {
+        this->m_sized++;
+
+        if (this->m_onSize) {
+            this->m_onSize(this);
+        }
+    }
+};
+
+int32_t TestRegion::s_meta;
+
+static void RegionMethods(lua_State* L) {
+    CScriptObject::RegisterScriptMethods(L);
+    CScriptRegion::RegisterScriptMethods(L);
+}
+
+// The metatables of the test objects, made again in each context.
+static void TestMetaTables() {
+    lua_State* L = FrameScript_GetContext();
+    CScriptObject::GetObjectType();
+    CScriptRegion::GetObjectType();
+    TestObject::s_meta = FrameScript_Object::CreateScriptMetaTable(L, CScriptObject::RegisterScriptMethods);
+    TestRegion::s_meta = FrameScript_Object::CreateScriptMetaTable(L, RegionMethods);
+}
+
+// An object that outlived its context, which the client never does: it forgets its script table before it goes.
+template <class T>
+static void DeleteOutOfContext(T* object) {
+    object->lua_registered = 0;
+    object->lua_objectRef = LUA_NOREF;
+    object->m_name.m_str = nullptr;
+    delete object;
+}
+
+static uint64_t WidgetOfGlobal(const char* name) {
+    lua_State* L = FrameScript_GetContext();
+    ExtensionTables::Taint found = ExtensionTables::TaintSetAside();
+    lua_getglobal(L, name);
+    uint64_t widget = ExtensionTables::g_widgets.from_script(L, -1);
+    lua_settop(L, -2);
+    ExtensionTables::TaintSet(found);
+    return widget;
+}
+
+// Every read of a number that stands for nothing answers nothing.
+static bool DeadWidget(uint64_t widget) {
+    const ext_widgets_api& widgets = ExtensionTables::g_widgets;
+    float rect[4] = { 7, 7, 7, 7 };
+    return !widgets.alive(widget) && !widgets.type(widget) && !widgets.is_type(widget, "Object") && !widgets.name(widget) && !widgets.parent(widget) && !widgets.shown(widget) && !widgets.visible(widget)
+        && !widgets.rect(widget, &rect[0], &rect[1], &rect[2], &rect[3]) && rect[0] == 7 && rect[3] == 7 && widgets.scale(widget) == 0 && widgets.alpha(widget) == 0;
+}
+
+static TestObject* s_victim;
 
 static NetClient* s_netClient;
 
@@ -1114,6 +1215,8 @@ int wmain(int argc, wchar_t** argv) {
         // Left in place: the client forgets it when it closes.
     }
 
+    TestObject* probeObject = nullptr;
+
     Case("lua: kept functions");
     {
         lua_State* L = FrameScript_GetContext();
@@ -1275,7 +1378,7 @@ int wmain(int argc, wchar_t** argv) {
         lua_State* other = lua_newstate(luaM_reallocPool, pool, 0);
         lua_pushcclosure(other, ClientTaint, 0);
         lua_newtable(other);
-        CHECK(lua.keep_function(other, 1) == 0 && lua_gettop(other) == 2);
+        CHECK(lua.keep_function(other, 1) == 0 && ExtensionTables::g_widgets.from_script(other, 2) == 0 && lua_gettop(other) == 2);
         lua_close(other);
         luaM_freePool(pool);
         uint64_t native = KeepGlobal("ClientTaint");
@@ -1296,6 +1399,185 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(lua.call_function(reload, nullptr, nullptr) == 0 && lua.call_function(plain, nullptr, nullptr) == 0);
         CHECK(Number("ERRS") == -12345 && Logged("FAIL") == 0);
         // The event table went with the context: the cases below signal none.
+    }
+
+    Case("widgets: a number for an object, what the methods answer, dead numbers");
+    {
+        lua_State* L = FrameScript_GetContext();
+        const ext_widgets_api& widgets = ExtensionTables::g_widgets;
+        printf("    an object of the script engine holds %u bytes\n", static_cast<unsigned>(sizeof(FrameScript_Object)));
+        TestMetaTables();
+
+        TestObject* owner = new TestObject();
+        TestObject* object = new TestObject();
+        object->m_owner = owner;
+        object->SetName("TestObject");
+        // No number asked: nothing is written in the object, and it goes as before.
+        CHECK(object->m_handle == 0 && owner->m_handle == 0);
+        delete new TestObject();
+
+        Watch before = WatchNow();
+        uint64_t widget = WidgetOfGlobal("TestObject");
+        CHECK(widget != 0 && WidgetOfGlobal("TestObject") == widget && object->m_handle != 0);
+        CHECK(widgets.alive(widget) == 1 && !strcmp(widgets.type(widget), "Object") && widgets.is_type(widget, "object") == 1 && widgets.is_type(widget, "OBJECT") == 1 && widgets.is_type(widget, "Frame") == 0 && widgets.is_type(widget, nullptr) == 0);
+        CHECK(!strcmp(widgets.name(widget), "TestObject") && widgets.name(widget) == object->GetName());
+        // Not a frame, not a region: nothing to say about what it shows.
+        float rect[4] = { 7, 7, 7, 7 };
+        CHECK(widgets.shown(widget) == 0 && widgets.visible(widget) == 0 && widgets.scale(widget) == 0 && widgets.alpha(widget) == 0 && widgets.rect(widget, &rect[0], &rect[1], &rect[2], &rect[3]) == 0 && rect[0] == 7);
+
+        // Its parent has no name and no script table yet: `push` makes the table, as GetParent does.
+        uint64_t parent = widgets.parent(widget);
+        CHECK(parent != 0 && parent != widget && widgets.alive(parent) == 1 && widgets.name(parent) == nullptr && widgets.parent(parent) == 0 && owner->lua_registered == 0);
+        CHECK(widgets.push(L, parent) == 1 && lua_gettop(L) == 1 && widgets.from_script(L, -1) == parent && widgets.from_script(L, 1) == parent && owner->lua_registered == 1);
+        lua_setglobal(L, "T_OWNER");
+        Run("T_SAME = (TestObject:GetParent() == T_OWNER and 1 or 0) + (ProbePush(ProbeWidget(TestObject)) == TestObject and 10 or 0) + (ProbeWidget(T_OWNER) == ProbeWidget(TestObject:GetParent()) and 100 or 0)");
+        CHECK(Number("T_SAME") == 111);
+        CHECK(Same(before, WatchNow()));
+
+        // The rule of the methods for `self`: a table with the object at 0. No metamethod runs, nothing is raised.
+        Run("T_COPY = { [0] = TestObject[0] }; T_EMPTY = setmetatable({}, { __index = function() error('a metamethod ran') end }); T_NUMBER = { [0] = 5 }; T_PROXY = { [0] = newproxy() }");
+        CHECK(WidgetOfGlobal("T_COPY") == widget && WidgetOfGlobal("T_EMPTY") == 0 && WidgetOfGlobal("T_NUMBER") == 0 && WidgetOfGlobal("T_PROXY") == 0 && WidgetOfGlobal("ProbeAdd") == 0 && WidgetOfGlobal("T_NO_SUCH") == 0);
+        // An object of the script engine that is not of these types: the frame of the events test.
+        TestFrame stranger;
+        lua_newtable(L);
+        lua_pushlightuserdata(L, static_cast<FrameScript_Object*>(&stranger));
+        lua_rawseti(L, -2, 0);
+        CHECK(widgets.from_script(L, -1) == 0 && stranger.m_handle == 0);
+        lua_settop(L, 0);
+        // A tainted table, read by code that can be tainted: it stays clean.
+        Run("T_TAINTED = TestObject", "AddonE");
+        lua_getglobal(L, "T_TAINTED");
+        lua_taintexpected = 1;
+        CHECK((L->top - 1)->taint != nullptr && !lua_tainted && widgets.from_script(L, -1) == widget && !lua_tainted);
+        CHECK(widgets.push(L, widget) == 1 && !lua_tainted && (L->top - 1)->taint == nullptr);
+        lua_taintexpected = 0;
+        lua_settop(L, 0);
+        // From a coroutine: the same number, and its table pushed on the coroutine.
+        Run("T_CO = coroutine.wrap(function() return (ProbeWidget(TestObject) == ProbeWidget(T_COPY) and 1 or 0) + (ProbePush(ProbeWidget(TestObject)) == TestObject and 10 or 0) end)()");
+        CHECK(Number("T_CO") == 11 && Number("ERRS") == -12345);
+
+        // What the probe reads is what the methods answer.
+        Run("local alive, kind, name, parent, shown, visible, has, l, b, w, h, scale, alpha = ProbeRead(ProbeWidget(TestObject))\n"
+            "T_READ = tostring(alive) .. ' ' .. tostring(kind == TestObject:GetObjectType()) .. ' ' .. tostring(name == TestObject:GetName()) .. ' ' .. tostring(parent == ProbeWidget(TestObject:GetParent())) .. ' ' .. tostring(shown) .. tostring(visible) .. tostring(has) .. ' ' .. scale .. alpha\n"
+            "T_TYPES = tostring(ProbeIsType(ProbeWidget(TestObject), 'oBjEcT')) .. tostring(TestObject:IsObjectType('oBjEcT') == 1) .. tostring(ProbeIsType(ProbeWidget(TestObject), 'Region'))");
+        printf("    %s, %s\n", String("T_READ").c_str(), String("T_TYPES").c_str());
+        CHECK(String("T_READ") == "true true true true falsefalsefalse 00" && String("T_TYPES") == "truetruefalse");
+
+        // A region: its rectangle after the layout that was pending, the same numbers as GetRect.
+        TestRegion* top = new TestRegion();
+        top->m_rect = { 0.0f, 0.0f, 0.75f, 1.0f };
+        top->m_layoutFlags |= CLayoutFrame::LAYOUT_RECT_VALID;
+        TestRegion* region = new TestRegion();
+        region->SetName("TestRegion");
+        TestRegion* loose = new TestRegion();
+        loose->SetName("TestLoose");
+        uint64_t regionWidget = WidgetOfGlobal("TestRegion");
+        uint64_t looseWidget = WidgetOfGlobal("TestLoose");
+        CHECK(regionWidget && looseWidget && !strcmp(widgets.type(regionWidget), "Region") && widgets.is_type(regionWidget, "OBJECT") == 1 && widgets.parent(regionWidget) == 0);
+        // No anchor: no rectangle.
+        CHECK(widgets.rect(looseWidget, &rect[0], &rect[1], &rect[2], &rect[3]) == 0 && rect[0] == 7 && widgets.rect(regionWidget, nullptr, nullptr, nullptr, nullptr) == 0);
+        region->SetLayoutScale(0.8f, true);
+        region->SetPoint(FRAMEPOINT_BOTTOMLEFT, top, FRAMEPOINT_BOTTOMLEFT, 0.125f, 0.0625f, 0);
+        region->SetWidth(0.3f);
+        region->SetHeight(0.11f);
+        CHECK(region->IsResizePending() && region->m_sized == 0);
+        // The layout runs what the client runs when a size changes: here it destroys another widget and taints.
+        s_victim = new TestObject();
+        s_victim->SetName("TestVictim");
+        uint64_t victim = WidgetOfGlobal("TestVictim");
+        CHECK(widgets.alive(victim) == 1);
+        region->m_onSize = [](TestRegion*) {
+            delete s_victim;
+            s_victim = nullptr;
+            lua_tainted = "OnSizeChanged";
+        };
+        before = WatchNow();
+        CHECK(widgets.rect(regionWidget, &rect[0], &rect[1], &rect[2], &rect[3]) == 1 && region->m_sized == 1 && !region->IsResizePending());
+        CHECK(Same(before, WatchNow()));
+        CHECK(DeadWidget(victim) && widgets.alive(regionWidget) == 1);
+        region->m_onSize = nullptr;
+        printf("    rect %.9g %.9g %.9g %.9g\n", rect[0], rect[1], rect[2], rect[3]);
+        Run("local l, b, w, h = TestRegion:GetRect(); local _, _, _, _, _, _, has, pl, pb, pw, ph = ProbeRead(ProbeWidget(TestRegion))\n"
+            "T_RECT = tostring(has) .. ' ' .. tostring(pl == ProbeFloat(l)) .. tostring(pb == ProbeFloat(b)) .. tostring(pw == ProbeFloat(w)) .. tostring(ph == ProbeFloat(h)) .. ' ' .. tostring(w > 0 and h > 0 and l > 0 and b > 0)\n"
+            "T_LEFT = tostring(pl == ProbeFloat(TestRegion:GetLeft())) .. tostring(pb == ProbeFloat(TestRegion:GetBottom())) .. tostring(pw == ProbeFloat(TestRegion:GetWidth())) .. tostring(ph == ProbeFloat(TestRegion:GetHeight()))");
+        printf("    against GetRect %s, against GetLeft, GetBottom, GetWidth, GetHeight %s\n", String("T_RECT").c_str(), String("T_LEFT").c_str());
+        CHECK(String("T_RECT") == "true truetruetruetrue true");
+        CHECK(widgets.rect(regionWidget, nullptr, &rect[1], nullptr, nullptr) == 1 && widgets.shown(regionWidget) == 0 && widgets.scale(regionWidget) == 0 && widgets.alpha(regionWidget) == 0);
+
+        // A font, which is not a script object as the others are.
+        CSimpleFont::CreateScriptMetaTable();
+        CSimpleFont* font = CSimpleFont::GetFont("TestFont", 1);
+        font->m_color.a = 0x80;
+        uint64_t fontWidget = WidgetOfGlobal("TestFont");
+        CHECK(fontWidget != 0 && font->m_handle != 0 && !strcmp(widgets.type(fontWidget), "Font") && widgets.is_type(fontWidget, "FONT") == 1 && widgets.is_type(fontWidget, "Object") == 0 && !strcmp(widgets.name(fontWidget), "TestFont"));
+        CHECK(widgets.parent(fontWidget) == 0 && widgets.shown(fontWidget) == 0 && widgets.visible(fontWidget) == 0 && widgets.scale(fontWidget) == 0 && widgets.rect(fontWidget, &rect[0], nullptr, nullptr, nullptr) == 0);
+        Run("local alive, kind, name, parent, shown, visible, has, l, b, w, h, scale, alpha = ProbeRead(ProbeWidget(TestFont))\n"
+            "T_FONT = tostring(kind == TestFont:GetObjectType()) .. tostring(name == TestFont:GetName()) .. tostring(alpha == ProbeFloat(TestFont:GetAlpha())) .. tostring(alpha > 0.4 and alpha < 0.6) .. tostring(ProbePush(ProbeWidget(TestFont)) == TestFont)");
+        CHECK(String("T_FONT") == "truetruetruetruetrue");
+
+        // The numbers made up, by the host; one function and one widget stay in its hands for the cases below.
+        s_log.clear();
+        Run("ProbeDo('points', function() end, TestObject)");
+        PrintLog("FAIL");
+        CHECK(Logged("FAIL") == 0 && Logged("ok push gives the script table") == 1 && Logged("ok widgets: the numbers next to a live one") == 1 && Logged("ok call_function: the number of a widget") == 1);
+
+        // Destroyed: the number is dead at once, and the slot it leaves serves another number.
+        uint32_t slot = loose->m_handle;
+        delete loose;
+        CHECK(DeadWidget(looseWidget) && widgets.push(L, looseWidget) == 0 && lua_gettop(L) == 0);
+        TestObject* next = new TestObject();
+        next->SetName("TestNext");
+        uint64_t nextWidget = WidgetOfGlobal("TestNext");
+        CHECK(next->m_handle == slot && nextWidget != looseWidget && widgets.alive(nextWidget) == 1 && DeadWidget(looseWidget));
+        Run("T_GONE = ProbeWidget(TestLoose)");
+        CHECK(Number("T_GONE") == 0);
+
+        // Thousands of objects, each with a number, born and destroyed.
+        {
+            std::vector<TestObject*> many(5000);
+            std::vector<uint64_t> numbers(5000);
+            bool good = true;
+
+            for (int round = 0; round < 3; round++) {
+                for (size_t i = 0; i < many.size(); i++) {
+                    many[i] = new TestObject();
+                    many[i]->m_owner = object;
+                    lua_rawgeti(L, LUA_REGISTRYINDEX, many[i]->GetLuaObjectRef());
+                    numbers[i] = widgets.from_script(L, -1);
+                    lua_settop(L, 0);
+                    good = good && numbers[i] && widgets.parent(numbers[i]) == widget && (numbers[i] & 0xFFFFFF) < 5100;
+                }
+
+                for (size_t i = 0; i < many.size(); i++) {
+                    delete many[i];
+                    good = good && !widgets.alive(numbers[i]);
+                }
+            }
+
+            CHECK(good && widgets.alive(widget) == 1);
+        }
+
+        // The context closes with objects still there, which the client never lets happen: their numbers are dead,
+        // and none is given again in the context that follows.
+        delete region;
+        delete top;
+        CHECK(DeadWidget(regionWidget));
+        CSimpleFont::Destroy();
+        CHECK(DeadWidget(fontWidget));
+        FrameScript_Flush();
+        Run("seterrorhandler(function(message) ERR = message; ERRS = (ERRS or 0) + 1 end)");
+        CHECK(DeadWidget(widget) && DeadWidget(parent) && DeadWidget(nextWidget) && object->m_handle == 0 && owner->m_handle == 0 && next->m_handle == 0);
+        DeleteOutOfContext(object);
+        DeleteOutOfContext(owner);
+        DeleteOutOfContext(next);
+        TestMetaTables();
+        probeObject = new TestObject();
+        probeObject->SetName("TestObject");
+        uint64_t reborn = WidgetOfGlobal("TestObject");
+        CHECK(reborn != 0 && reborn != widget && reborn != parent && reborn != nextWidget && widgets.alive(reborn) == 1 && DeadWidget(widget));
+        s_log.clear();
+        Run("ProbeDo('points', function() end, TestObject)");
+        CHECK(Logged("FAIL") == 0 && Logged("ok a live widget") == 1);
     }
 
     Case("no taint is in place when the client calls the host: frame, message, stage");
@@ -1326,15 +1608,13 @@ int wmain(int argc, wchar_t** argv) {
 
     Case("every function from another thread does nothing");
     {
-        // One function is kept, for the other thread to try.
-        Run("ProbeDo('points', function() end)");
         s_log.clear();
         Run("ProbeDo('threads')");
         PrintLog("threads");
         CHECK(Logged("ok threads failures=0") == 1);
-        // The other thread dropped a kept function: it was not touched.
+        // The other thread dropped a kept function and asked about a widget: neither was touched.
         Run("ProbeDo('points-alive')");
-        CHECK(Logged("ok the kept function is still called") == 1 && Logged("FAIL") == 0);
+        CHECK(Logged("ok the kept function is still called") == 1 && Logged("ok the widget is still alive") == 1 && Logged("FAIL") == 0);
         Run("T_THREAD = type(ProbeNothing) .. type(PROBE_NOTHING)");
         CHECK(String("T_THREAD") == "nilnil");
         // Nothing was taken away either.
@@ -1374,8 +1654,9 @@ int wmain(int argc, wchar_t** argv) {
         Ecs::ExtensionHostStage(EXT_HOST_STAGE_CLOSING);
         // During the call the tables still served.
         CHECK(Logged("stage 3") == 1 && Logged("read alias status=0 exists=1") == 2);
-        // The stage is told outside every script.
-        CHECK(Logged("stage 3 secure=1") == 1);
+        // The stage is told outside every script, and with it the widgets and the kept functions are gone.
+        CHECK(Logged("stage 3 secure=1") == 1 && probeObject->m_handle == 0);
+        delete probeObject;
         CHECK(!ExtensionTables::g_eventNames && !ExtensionTables::g_loadWork && !ExtensionTables::g_characterCreate && !NetClient::s_unknownMessageHandler);
         CHECK(!SFile::FileExists("Probe\\Alias.txt") && !SFile::FileExists("Probe\\Given.txt") && SFile::FileExists("Interface\\GlueXML\\GlueXML.toc"));
         CHECK(Message(client, unknown, sizeof(unknown), &read) == 0);

@@ -751,9 +751,11 @@ namespace ExtensionTables {
         s_mainThread = GetCurrentThreadId();
         s_serving.store(true);
         InterfacePublish();
+        WidgetsPublish();
         Ecs::ExtensionHostPublish("lua", EXT_LUA_VERSION, &g_lua, LuaForget);
         Ecs::ExtensionHostPublish("interface", EXT_INTERFACE_VERSION, &g_interface, InterfaceForget);
         Ecs::ExtensionHostPublish("net", EXT_NET_VERSION, &g_net, NetForget);
         Ecs::ExtensionHostPublish("files", EXT_FILES_VERSION, &g_files, FilesForget);
+        Ecs::ExtensionHostPublish("widgets", EXT_WIDGETS_VERSION, &g_widgets, WidgetsForget);
     }
 }

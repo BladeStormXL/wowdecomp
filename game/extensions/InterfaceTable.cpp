@@ -295,6 +295,7 @@ namespace ExtensionTables {
     // The context has closed: nothing kept of it is valid in the next one.
     static void ContextClosed() {
         KeptContextClosed();
+        WidgetsContextClosed();
     }
 
     void InterfacePublish() {

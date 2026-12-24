@@ -1746,12 +1746,19 @@ FrameScript_Object::ScriptIx::~ScriptIx() {
     }
 }
 
+void (*FrameScript_Object::s_handleEnd)(FrameScript_Object* object);
+
 FrameScript_Object::FrameScript_Object() {
     this->lua_registered = 0;
     this->lua_objectRef = LUA_NOREF;
+    this->m_handle = 0;
 }
 
-FrameScript_Object::~FrameScript_Object() = default;
+FrameScript_Object::~FrameScript_Object() {
+    if (this->m_handle) {
+        FrameScript_Object::s_handleEnd(this);
+    }
+}
 
 void FrameScript_Object::RegisterScriptObject(const char* name) {
     lua_State* L = FrameScript_GetContext();

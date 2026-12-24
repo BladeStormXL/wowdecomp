@@ -88,13 +88,17 @@ namespace ExtensionTables {
     extern const ext_interface_api g_interface;
     extern const ext_net_api g_net;
     extern const ext_files_api g_files;
+    extern const ext_widgets_api g_widgets;
 
     // What each table drops when the DLL goes.
     void InterfacePublish();
     void InterfaceForget();
     void NetForget();
     void FilesForget();
+    void WidgetsPublish();
+    void WidgetsForget();
 
-    // The script context has closed: the functions kept of it are forgotten.
+    // The script context has closed: what was kept of it, functions and widgets, is forgotten.
     void KeptContextClosed();
+    void WidgetsContextClosed();
 }
