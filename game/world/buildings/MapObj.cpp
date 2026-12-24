@@ -665,7 +665,7 @@ void CMapObj::CreateRefs(CMapObj* mapObj, CMapObjGroup* mapObjGroup, CMapObjDef*
     mapObjDefGroup->flags = static_cast<MapObjFlag>(mapObjDefGroup->flags | MAPOBJ_FLAG_REFS_CREATED);
 }
 
-void CMapObj::DistFromClosestExtPortal(uint32_t depth, uint32_t flags, CMapObjGroup* group, CMapObjGroup* fromGroup, const C3Vector& pos, float* dist) {
+void CMapObj::DistFromClosestExtPortal(uint32_t depth, uint32_t flags, CMapObjGroup* group, CMapObjGroup* fromGroup, const C3Vector& pos, float limit, float* dist) {
     if (depth > 3) {
         return;
     }
@@ -682,19 +682,19 @@ void CMapObj::DistFromClosestExtPortal(uint32_t depth, uint32_t flags, CMapObjGr
             const BuildingPortal& portal = this->root->portals[ref.portalIndex];
             float portalDist = NTempest::DistanceFromPolygon(pos, &this->root->portalVertices[portal.startVertex], portal.count, portal.plane);
 
-            if (portalDist < 25.0f && portalDist < *dist) {
+            if (portalDist < limit && portalDist < *dist) {
                 *dist = portalDist;
             }
         } else {
-            this->DistFromClosestExtPortal(depth + 1, flags, other, group, pos, dist);
+            this->DistFromClosestExtPortal(depth + 1, flags, other, group, pos, limit, dist);
         }
     }
 }
 
-float CMapObj::DistFromClosestExtPortal(CMapObjGroup* group, const C3Vector& pos, int32_t exteriorLit) {
+float CMapObj::DistFromClosestExtPortal(CMapObjGroup* group, const C3Vector& pos, int32_t exteriorLit, float limit) {
     uint32_t flags = exteriorLit ? BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK : BuildingGroup::F_EXTERIOR;
     float dist = FLT_MAX;
-    this->DistFromClosestExtPortal(0, flags, group, nullptr, pos, &dist);
+    this->DistFromClosestExtPortal(0, flags, group, nullptr, pos, limit, &dist);
 
     return dist;
 }

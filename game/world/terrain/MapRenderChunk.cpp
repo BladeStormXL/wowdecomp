@@ -1394,7 +1394,8 @@ void CMapRenderChunk::CreateShaderTexture() {
     layerAlphas[1].m_alpha = nullptr;
     layerAlphas[2].m_alpha = nullptr;
     layerAlphas[3].m_alpha = nullptr;
-    uint32_t chunkLayerCount = header->layerCount;
+    // The layers the chunk draws, which are not all it has when it has more than the drawing blends.
+    uint32_t chunkLayerCount = static_cast<uint32_t>(this->m_chunks[1]->layers.size());
 
     for (uint32_t chunkLayerIndex = 0; chunkLayerIndex < chunkLayerCount; chunkLayerIndex++) {
         const TerrainLayer* chunkLayer = &this->m_chunks[1]->layers[chunkLayerIndex];

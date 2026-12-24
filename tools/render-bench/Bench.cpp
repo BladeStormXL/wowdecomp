@@ -91,6 +91,8 @@ static const char USAGE[] =
     "                     can be repeated, for changes at once: the last may be gxRestart=\n"
     "  -formula <draws>   no scene: compares the first world program of our own with the game's, on pictures of the same\n"
     "                     objects, then times both, on that many small objects and on a few large ones\n"
+    "  -sizes <building>  places the building at size 1, 2 and 0.5 over each scene and compares what the world answers of it\n"
+    "  -ground <yards>    checks the ground around the camera of each scene against the heights of its files\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
     "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"
     "  -shadows 1         compares what the game's program and ours draw in the shadow of the maps of each scene, in place of\n"
@@ -257,6 +259,10 @@ struct Options {
     int32_t device = 0;
     /// Points asked around the camera of each scene; 0 for none.
     uint32_t queries = 0;
+    /// Yards around the camera of each scene where the ground is checked against the heights of its files; 0 for none.
+    float ground = 0.0f;
+    /// A building placed at size 1 and 2 over each scene, to compare what the world answers about it; empty for none.
+    std::string sizes;
     /// In place of the pictures of the scenes: their shadow maps, read by both programs (Shadows.h).
     int32_t shadows = 0;
     /// Reads the buildings in place of drawing; seconds of damaged copies.
@@ -867,6 +873,24 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
                 if (!QueriesWrite(path.c_str(), C3Vector(scene.position[0], scene.position[1], scene.position[2]), s_options.queries)) {
                     printf("%s: could not write %s\n", scene.name.c_str(), path.c_str());
                     s_exitCode = EXIT_SCENE;
+                }
+            }
+
+            if (s_scenes[s_scene].building.empty()) {
+                TerrainCheckCamera(s_scenes[s_scene].name.c_str(), s_scenes[s_scene].position[0], s_scenes[s_scene].position[1], s_scenes[s_scene].position[2]);
+
+                // High over the scene, where nothing else stands.
+                if (!s_options.sizes.empty() && !TerrainCheckSizes(s_options.sizes.c_str(), s_scenes[s_scene].position[0], s_scenes[s_scene].position[1],
+                        s_scenes[s_scene].position[2] + 800.0f, 4000)) {
+                    s_exitCode = EXIT_SCENE;
+                }
+            }
+
+            if (s_options.ground > 0.0f && s_scenes[s_scene].building.empty()) {
+                TerrainCheckGround(s_scenes[s_scene].name.c_str(), s_scenes[s_scene].position[0], s_scenes[s_scene].position[1], s_options.ground);
+
+                if (s_options.memory) {
+                    WorldPrintMemory(s_scenes[s_scene].name.c_str());
                 }
             }
 
@@ -1672,6 +1696,10 @@ static int Run(int argc, char** argv) {
             s_options.unready = atoi(value);
         } else if (option == "-buildings") {
             s_options.buildings = std::max(atoi(value), 0);
+        } else if (option == "-sizes") {
+            s_options.sizes = value;
+        } else if (option == "-ground") {
+            s_options.ground = static_cast<float>(atof(value));
         } else if (option == "-queries") {
             s_options.queries = static_cast<uint32_t>(atoi(value));
         } else if (option == "-pictures") {
