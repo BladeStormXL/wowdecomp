@@ -438,7 +438,8 @@ namespace ExtensionTables {
         }
 
         lua_settop(L, -2);
-        Aside aside = AsideBegin(L == FrameScript_GetContext() ? L : nullptr);
+        // A coroutine has the collector of its context: it is stopped for both.
+        Aside aside = AsideBegin(OfContext(L) ? FrameScript_GetContext() : nullptr);
         lua_pushlightuserdata(L, &s_protectedCallKey);
         lua_pushcclosure(L, ProtectedCall, 0);
         lua_rawset(L, LUA_REGISTRYINDEX);

@@ -512,6 +512,22 @@ static void RunThunk(lua_State*, void* user) {
     (*static_cast<std::function<void()>*>(user))();
 }
 
+struct FirstProtect {
+    void* state;
+    int inside;  // finalizers run when `fn` starts, -1: it was not reached
+    int results;
+};
+
+static int FirstProtectBody(void*, void* user) {
+    static_cast<FirstProtect*>(user)->inside = s_gcRan;
+    return 0;
+}
+
+static void FirstProtectCall(lua_State*, void* user) {
+    FirstProtect* first = static_cast<FirstProtect*>(user);
+    first->results = ExtensionTables::g_lua.protect(first->state, 0, FirstProtectBody, first);
+}
+
 // Calls `call` with the finalizer due: nothing is raised, no finalizer runs inside, frames, stack, taint and
 // threshold are as found; the finalizer then runs once, later.
 static void Armed(const char* name, const char* finalizer, const std::function<void()>& call) {
@@ -1936,6 +1952,24 @@ int wmain(int argc, wchar_t** argv) {
         uint64_t reload = static_cast<uint64_t>(Number("K_RELOAD"));
         CHECK(Number("K_R") == 1 && Number("K_WANTS_RELOAD") == 1);
         FrameScript_Flush();
+        {
+            // The first protected call of a context, made on a coroutine with a finalizer due: its closure is made
+            // with the collector stopped, so the finalizer waits for `fn` to return and is the error of the call.
+            lua_State* context = FrameScript_GetContext();
+            FrameScript_RegisterFunction("GcCount", ClientGcCount);
+            FirstProtect first = { lua_newthread(context), -1, 0 };
+            s_gcRan = 0;
+            CHECK(Arm(context, "GcCount() error('finalizer raised')"));
+            Quiet found = QuietNow(context);
+            int status = luaD_rawrunprotected(context, FirstProtectCall, &first);
+            Quiet left = QuietNow(context);
+            lua_State* co = static_cast<lua_State*>(first.state);
+            printf("    protect, the first of the context, on a coroutine: raised %d, finalizers before the function %d, answered %d\n", status, first.inside, first.results);
+            CHECK(status == 0 && first.inside == 0 && first.results == -1 && s_gcRan == 1 && lua_gettop(co) == 1 && strstr(lua_tostring(co, 1), "finalizer raised"));
+            CHECK(found.ci == left.ci && found.calls == left.calls && found.top == left.top && SameTaint(found.taint, left.taint) && CollectorRuns(context));
+            lua_settop(context, 0);
+        }
+
         Run("seterrorhandler(function(message) ERR = message; ERRS = (ERRS or 0) + 1 end)");
         CHECK(lua.call_function(reload, nullptr, nullptr) == 0 && lua.call_function(plain, PushTwo, nullptr) == 0 && lua.call_function(native, nullptr, nullptr) == 0);
         lua.drop_function(reload);
