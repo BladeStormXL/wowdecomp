@@ -174,6 +174,8 @@ struct TerrainLiquid {
     /// the tables, and all three lists of its vertices are filled.
     bool oldKind = false;
     uint8_t vertexKind = KIND_HEIGHT_DEPTH;
+    /// The liquid has no vertices of its own though its kind has heights: it lies flat at minLevel, deep everywhere.
+    bool flat = false;
     /// In cells of the chunk.
     uint8_t x = 0;
     uint8_t y = 0;
