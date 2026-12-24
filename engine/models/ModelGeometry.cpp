@@ -8,23 +8,33 @@
 // The vertices go to the card as they are.
 static_assert(sizeof(ModelVertex) == 48 && offsetof(ModelVertex, weights) == 12 && offsetof(ModelVertex, bones) == 16 && offsetof(ModelVertex, normal) == 20 && offsetof(ModelVertex, texCoords) == 32, "GxVBF_PBNT2");
 
+/// What GxBufCreate takes at most. The indices of 16 bits name less than a tenth of it in vertices.
+static constexpr size_t MAX_BUFFER_BYTES = 32 * 1024 * 1024;
+
 ModelGeometryStore::~ModelGeometryStore() {
-    this->m_vertexBuffer.Destroy();
-    this->m_indexBuffer.Destroy();
+    this->ReleaseBuffers();
 }
 
 std::span<ModelVertex> ModelGeometryStore::MakeVertices(uint32_t count) {
+    if (count > MAX_BUFFER_BYTES / sizeof(ModelVertex)) {
+        return {};
+    }
+
     this->m_vertices.resize(count);
     return this->m_vertices;
 }
 
 std::span<uint16_t> ModelGeometryStore::MakeIndices(uint32_t count) {
+    if (count > MAX_BUFFER_BYTES / sizeof(uint16_t)) {
+        return {};
+    }
+
     this->m_indices.resize(count);
     return this->m_indices;
 }
 
 void ModelGeometryStore::Take(const ModelSkin&, const ModelSkinGeometry&) {
-    // The reader wrote into the memory it was given. The device is not of this thread: the buffers wait for Finish.
+    // The reader wrote into the memory it was given. The buffers wait for the first draw.
 }
 
 void ModelGeometryStore::Drop() {
@@ -32,8 +42,11 @@ void ModelGeometryStore::Drop() {
     this->m_indices = {};
 }
 
-void ModelGeometryStore::Finish() {
-    this->FillBuffers();
+void ModelGeometryStore::Finish() {}
+
+void ModelGeometryStore::ReleaseBuffers() {
+    this->m_vertexBuffer.Destroy();
+    this->m_indexBuffer.Destroy();
 }
 
 bool ModelGeometryStore::FillBuffers() {
@@ -63,6 +76,7 @@ bool ModelGeometryStore::Buffer::Fill(EGxPoolTarget target, std::span<const std:
 
 void ModelGeometryStore::Buffer::Destroy() {
     if (this->buffer) {
+        JOBS_ASSERT_SERIAL();
         GxBufDestroy(this->buffer);
         g_theGxDevicePtr->PoolDestroy(this->pool);
         this->buffer = nullptr;

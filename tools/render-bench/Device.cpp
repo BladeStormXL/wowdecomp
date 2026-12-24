@@ -1,6 +1,8 @@
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
 #include <iterator>
+#include <memory>
 #include <string>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
@@ -10,6 +12,7 @@
 #include "engine/math/CImVector.h"
 #include "engine/math/geometry/CRect.h"
 #include "engine/math/geometry/CiRect.h"
+#include "engine/models/ModelGeometry.h"
 #include "tools/render-bench/Device.h"
 
 namespace {
@@ -118,6 +121,124 @@ void CheckDepthBias() {
     }
 }
 
+// ---- The buffers of a model
+
+/// A model is two squares of this side, that far apart.
+constexpr float SQUARE = 16.0f;
+constexpr float APART = 64.0f;
+constexpr float ROW = 24.0f;
+
+uint32_t PoolCount() {
+    uint32_t count = 0;
+
+    for (CGxPool* pool = g_theGxDevicePtr->m_poolList.Head(); pool; pool = g_theGxDevicePtr->m_poolList.Next(pool)) {
+        count++;
+    }
+
+    return count;
+}
+
+/// @param from  where the first square starts, on the left
+std::unique_ptr<ModelGeometryStore> MakeSquares(float from) {
+    std::unique_ptr<ModelGeometryStore> store = MakeModelGeometry("Squares.m2");
+    // The first vertices belong to no triangle: the indices are read, not only counted.
+    const std::span<ModelVertex> vertices = store->MakeVertices(12);
+    std::ranges::fill(vertices, ModelVertex());
+
+    for (uint32_t i = 0; i < 8; i++) {
+        const float x = from + (i < 4 ? 0.0f : APART) + (i & 1 ? SQUARE : 0.0f);
+        vertices[4 + i].position = C3Vector(x, i & 2 ? SQUARE : 0.0f, 0.5f);
+        vertices[4 + i].normal = C3Vector(0.0f, 0.0f, 1.0f);
+        vertices[4 + i].weights[0] = 255;
+    }
+
+    static const uint16_t INDICES[] = { 4, 6, 5, 5, 6, 7, 8, 10, 9, 9, 10, 11 };
+    std::ranges::copy(INDICES, store->MakeIndices(std::size(INDICES)).begin());
+    store->Take(ModelSkin(), ModelSkinGeometry());
+    store->Finish();
+    return store;
+}
+
+void DrawSquares(ModelGeometryStore& store, uint32_t row) {
+    C44Matrix world;
+    world.d1 = static_cast<float>(row) * ROW;
+    GxXformSet(GxXform_World, world);
+    GxPrimVertexPtr(store.VertexBuffer(), GxVBF_PBNT2);
+    g_theGxDevicePtr->PrimIndexPtr(store.IndexBuffer());
+    CGxBatch batch = { GxPrim_Triangles, 0, static_cast<uint32_t>(store.Indices().size()), 0, static_cast<uint16_t>(store.Vertices().size() - 1) };
+    GxDraw(&batch, 1);
+}
+
+void CheckModelBuffers() {
+    const uint32_t before = PoolCount();
+    CiRect rect = OpenPicture();
+    std::unique_ptr<ModelGeometryStore> store = MakeSquares(0.0f);
+    Expect(!store->VertexBuffer() && !store->IndexBuffer() && PoolCount() == before, "a model that is not drawn has nothing on the card");
+    Expect(store->FillBuffers() && store->VertexBuffer() && store->IndexBuffer() && PoolCount() == before + 2, "the first draw makes its buffers");
+    CGxBuf* const first = store->VertexBuffer();
+    Expect(store->FillBuffers() && store->VertexBuffer() == first && PoolCount() == before + 2, "and the next one finds them");
+    DrawSquares(*store, 0);
+
+    // While the first draw still has to run.
+    store->ReleaseBuffers();
+    Expect(!store->VertexBuffer() && !store->IndexBuffer() && PoolCount() == before && store->Vertices().size() == 12 && store->Indices().size() == 12,
+        "a model no longer drawn gives them back and keeps its geometry");
+    store->ReleaseBuffers();
+    Expect(store->FillBuffers() && PoolCount() == before + 2, "and has them again when it is drawn");
+    DrawSquares(*store, 1);
+
+    // As the device does with every pool when it is lost.
+    for (CGxBuf* buffer : { store->VertexBuffer(), store->IndexBuffer() }) {
+        g_theGxDevicePtr->PoolSizeSet(GxBufPool(buffer), GxPoolSize(GxBufPool(buffer)));
+        Expect(!GxBufValid(buffer), "a pool that loses its memory leaves its buffer empty");
+    }
+
+    Expect(store->FillBuffers() && GxBufValid(store->VertexBuffer()) && GxBufValid(store->IndexBuffer()), "it is filled again");
+    DrawSquares(*store, 2);
+    store.reset();
+    Expect(PoolCount() == before, "the end of a model gives its buffers back");
+    // It may take the memory of the others, if they gave it back too early.
+    store = MakeSquares(2.0f * SQUARE);
+    Expect(store->FillBuffers(), "another model takes its own");
+    DrawSquares(*store, 3);
+
+    const std::unique_ptr<ModelGeometryStore> empty = MakeModelGeometry("Empty.m2");
+    Expect(!empty->FillBuffers() && !empty->VertexBuffer(), "a skin without a triangle has no buffer");
+    // What a buffer holds at most, in vertices and in indices.
+    constexpr uint32_t MOST = 32 * 1024 * 1024;
+    Expect(empty->MakeVertices(MOST / sizeof(ModelVertex) + 1).empty() && empty->MakeIndices(MOST / sizeof(uint16_t) + 1).empty(), "a skin with more than a buffer holds gets no memory");
+    empty->Drop();
+
+    GxXformSet(GxXform_World, C44Matrix());
+    g_theGxDevicePtr->RsPop();
+    TSGrowableArray<CImVector> pixels;
+    GxReadPixels(rect, pixels);
+
+    if (pixels.Count() != static_cast<uint32_t>(rect.maxX * rect.maxY)) {
+        Expect(false, "the device gives a picture");
+        return;
+    }
+
+    static const char* const DRAWN[] = { "the first draw", "the one after the buffers were given back", "the one after they were emptied", "the one of another model" };
+
+    for (uint32_t row = 0; row < std::size(DRAWN); row++) {
+        const float from = row == 3 ? 2.0f * SQUARE : 0.0f;
+        uint32_t wrong = 0;
+
+        for (uint32_t y = 0; y < static_cast<uint32_t>(ROW); y++) {
+            for (uint32_t x = 0; x < 160; x++) {
+                const float place = static_cast<float>(x) + 0.5f - from;
+                const bool inside = static_cast<float>(y) < SQUARE && ((place > 0.0f && place < SQUARE) || (place > APART && place < APART + SQUARE));
+                const CImVector& pixel = pixels[(row * static_cast<uint32_t>(ROW) + y) * static_cast<uint32_t>(rect.maxX) + x];
+                // The background is a gray.
+                wrong += inside != (pixel.g > 0x80);
+            }
+        }
+
+        Expect(!wrong, std::string(DRAWN[row]) + " shows its two squares: " + std::to_string(wrong) + " pixels are wrong");
+    }
+}
+
 // ---- Occlusion queries
 
 constexpr uint32_t QUERIES = 3000;
@@ -191,6 +312,7 @@ DEVICE_STATE DevicePaint() {
     if (s_frame++ == 0) {
         if (!s_round) {
             CheckDepthBias();
+            CheckModelBuffers();
         }
 
         BeginQueries();
