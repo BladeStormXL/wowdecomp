@@ -1297,7 +1297,8 @@ void Ground::Decide(const GroundKind& kind) {
     KindState& state = this->m_kinds[kind.Number()];
     using State = GroundPrograms::Found::State;
 
-    if (state.drawer) {
+    // Those that are to come may have programs for it.
+    if (state.drawer || this->m_nextOthers) {
         return;
     }
 
