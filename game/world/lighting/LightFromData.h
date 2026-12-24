@@ -43,6 +43,8 @@ const LightSkyboxRow* SkyboxOfParams(const LightParamsRow& params);
  * The model of a skybox: its name when the row is of the 3.3.5 file. A row of the newer file names its model by
  * number; its name is then the one the tables of names give, else its own text when that is the path of a model.
  *
+ * The archives are asked once for a row: the answer is kept, "none" too.
+ *
  * @param out    the path, empty when the row names no model the archives have
  */
 void SkyboxModel(const LightSkyboxRow& skybox, char* out, size_t outSize);

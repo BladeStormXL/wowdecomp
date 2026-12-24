@@ -3,6 +3,8 @@
 #include <cmath>
 #include <cstring>
 #include <span>
+#include <string>
+#include <unordered_map>
 #include <vector>
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/storm/storm.h"
@@ -29,6 +31,8 @@ struct Stamp {
 std::vector<Stamp> s_stamps;
 /** The maps whose lights are rows of the newer table, in order. */
 std::vector<int32_t> s_newerMaps;
+/** The model of each skybox of the newer file that was asked for, an empty text for none. */
+std::unordered_map<const LightSkyboxRow*, std::string> s_models;
 
 std::span<const Stamp> StampsOf(uint32_t paramsId) {
     const auto first = std::lower_bound(s_stamps.begin(), s_stamps.end(), paramsId, [](const Stamp& stamp, uint32_t id) { return stamp.paramsId < id; });
@@ -188,6 +192,7 @@ bool Exists(const char* path) {
 void DayNight::IndexLightData() {
     s_stamps.clear();
     s_newerMaps.clear();
+    s_models.clear();
 
     for (const LightDataRow& row : g_lightDataTable.Rows()) {
         // The time is in the low half of its field; the files have one more bit set above it on every row.
@@ -244,15 +249,26 @@ void DayNight::SkyboxModel(const LightSkyboxRow& skybox, char* out, size_t outSi
         return;
     }
 
-    if (skybox.model && WorldFileNames::Find(skybox.model, "m2", out, outSize) && Exists(out)) {
+    // The sky asks on every frame: the archives are searched once for a row.
+    const auto known = s_models.find(&skybox);
+
+    if (known != s_models.end()) {
+        SStrCopy(out, known->second.c_str(), outSize);
         return;
     }
 
-    out[0] = '\0';
+    char path[MAX_PATH] = "";
 
-    if (IsModelPath(skybox.name) && Exists(skybox.name)) {
-        SStrCopy(out, skybox.name, outSize);
+    if (!(skybox.model && WorldFileNames::Find(skybox.model, "m2", path, sizeof(path)) && Exists(path))) {
+        path[0] = '\0';
+
+        if (IsModelPath(skybox.name) && Exists(skybox.name)) {
+            SStrCopy(path, skybox.name, sizeof(path));
+        }
     }
+
+    s_models.emplace(&skybox, path);
+    SStrCopy(out, path, outSize);
 }
 
 uint32_t DayNight::LightCoversAt(const C3Vector& place, int32_t time, uint32_t set, LightCover* out, uint32_t max) {
