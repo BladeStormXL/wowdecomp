@@ -23,7 +23,6 @@ class CFrustum;
 class CMapArea;
 class CiRect;
 namespace World { class FacetData; }
-struct SIffChunk;
 
 class C3Ray;
 class CM2Lighting;

@@ -75,8 +75,8 @@ bool CMap::QueryGroundTypeTerrain(C3Vector* pos, uint32_t* groundType) {
         return false;
     }
 
-    uint32_t layer = (CMap::s_2bitSplatMask[col] & chunk->data->predominantLayer[row]) >> CMap::s_2bitSplatShft[col];
-    GroundEffectTextureRec* rec = g_groundEffectTextureDB.GetRecord(chunk->layers[layer].effect);
+    const TerrainLayer* layer = chunk->tile->PredominantLayer(*chunk->data, static_cast<uint32_t>(col), static_cast<uint32_t>(row));
+    GroundEffectTextureRec* rec = layer ? g_groundEffectTextureDB.GetRecord(layer->effect) : nullptr;
 
     if (!rec) {
         return false;

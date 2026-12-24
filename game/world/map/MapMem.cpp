@@ -89,7 +89,6 @@
 #include "game/world/shadows/ProjectTex.h"
 #include "game/data/records/TerrainTypeRec.h"
 
-
 void CMap::FreeArea(CMapArea* area) {
     STORM_ASSERT(area);
 

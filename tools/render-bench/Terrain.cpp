@@ -272,6 +272,11 @@ struct Sums {
     uint64_t emitters = 0;
     uint64_t textures = 0;
     uint64_t flightBounds = 0;
+    uint64_t mostLiquids = 0;
+    uint64_t mostLiquidsOfTile = 0;
+    uint64_t cellsWithoutLayer = 0;
+    uint64_t groundWithoutLayer = 0;
+    uint64_t chunksWithoutLayer = 0;
     uint64_t checksum = 0;
 };
 
@@ -381,6 +386,7 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
     }
 
     const uint32_t side = 64u >> tile.weightsShift;
+    sums.mostLiquidsOfTile = std::max<uint64_t>(sums.mostLiquidsOfTile, tile.liquids.size());
 
     for (const TerrainChunk& chunk : tile.chunks) {
         if (static_cast<uint64_t>(chunk.firstLayer) + chunk.layerCount > tile.layers.size() || chunk.layerCount > TerrainChunk::MAX_LAYERS) {
@@ -400,6 +406,20 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
             sums.packedLayers += (layer.flags & TerrainLayer::F_HAS_WEIGHTS) && (layer.flags & TerrainLayer::F_WEIGHTS_PACKED);
             sum += layer.effect + layer.flags;
         }
+
+        uint32_t withoutLayer = 0;
+
+        for (uint32_t row = 0; row < TERRAIN_CELLS_PER_SIDE; row++) {
+            for (uint32_t column = 0; column < TERRAIN_CELLS_PER_SIDE; column++) {
+                if (!tile.PredominantLayer(chunk, column, row)) {
+                    withoutLayer++;
+                    sums.groundWithoutLayer += !TerrainIsHole(chunk.holes, column, row);
+                }
+            }
+        }
+
+        sums.cellsWithoutLayer += withoutLayer;
+        sums.chunksWithoutLayer += withoutLayer != 0;
 
         if (chunk.colors != TerrainChunk::NONE) {
             if (static_cast<uint64_t>(chunk.colors) + TERRAIN_HEIGHTS_PER_CHUNK > tile.colors.size()) {
@@ -442,6 +462,8 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
         if (static_cast<uint64_t>(chunk.firstLiquid) + chunk.liquidCount > tile.liquids.size() || static_cast<uint64_t>(chunk.firstEmitter) + chunk.emitterCount > tile.emitters.size()) {
             return Fault("liquids or sounds past the end of the list");
         }
+
+        sums.mostLiquids = std::max<uint64_t>(sums.mostLiquids, chunk.liquidCount);
 
         for (uint32_t i = 0; i < chunk.liquidCount; i++) {
             const TerrainLiquid& liquid = tile.liquids[chunk.firstLiquid + i];
@@ -700,6 +722,8 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         count(sums.flightBounds));
     printf("liquids: %llu, %u of the old kinds, %u with heights and no vertices of their own\n", count(sums.liquids), notes.oldLiquids, notes.liquidsWithoutVertices);
     printf("notes: %u chunks not where the header says, %u counts without their bytes\n", notes.headerDisagrees, notes.promisedAndMissing);
+    printf("most liquids: %llu in a chunk, %llu in a tile\n", count(sums.mostLiquids), count(sums.mostLiquidsOfTile));
+    printf("cells whose main layer is not there: %llu in %llu chunks, %llu of them not holes\n", count(sums.cellsWithoutLayer), count(sums.chunksWithoutLayer), count(sums.groundWithoutLayer));
     printf("sum of what was read: %016llx\n", count(sums.checksum));
 
     for (const auto& [tag, files] : unknown) {

@@ -61,7 +61,7 @@ constexpr uint32_t LOW_DETAIL_BUILDING_SIZE = 64;
 
 static_assert(sizeof(TerrainSoundEmitter) == 28 && sizeof(TerrainLayer) == 16);
 
-/** The chunk of each tag a file has once; a tag met again replaces the one before, as the last one always won. */
+/** The chunk of each tag a file has once; a tag met again replaces the one before. */
 struct Found {
     Bytes bytes;
     bool there = false;
@@ -112,6 +112,9 @@ struct LiquidParts {
     bool hasDepths = false;
     bool hasCoords = false;
 };
+
+/// Far above what ground has: two liquids in a chunk at most in the files of the game.
+constexpr uint32_t MAX_LIQUIDS_PER_CHUNK = 32;
 
 /** How many bytes of all three kinds the liquids of a tile take. */
 struct LiquidSizes {
@@ -252,6 +255,11 @@ const char* MeasureLiquids(Bytes liquids, uint32_t chunk, std::vector<LiquidPart
 
     if (instancesAt > liquids.size() || count > (liquids.size() - instancesAt) / LIQUID_INSTANCE_SIZE) {
         return "liquids past the end of their chunk";
+    }
+
+    // Every chunk may name the same liquids: without a limit, a small file would ask for a great deal of memory.
+    if (count > MAX_LIQUIDS_PER_CHUNK) {
+        return "more liquids in a chunk than any ground has";
     }
 
     for (uint32_t i = 0; i < count; i++) {
@@ -800,7 +808,8 @@ std::unique_ptr<TerrainTile> ReadTerrainTile(Bytes file, const TerrainMapFacts& 
 
     tile->textures = textures;
 
-    // A placement whose name the tile does not have keeps this: no ground may then refer to it.
+    // A placement keeps this when the tile does not have its name, or has it unclosed or too long for the name of a
+    // file: no ground may then refer to it.
     constexpr uint32_t NO_NAME = 0xFFFFFFFF;
 
     const auto nameOf = [](uint32_t nameId, Bytes offsets, size_t offsetCount, Bytes text, size_t base) {

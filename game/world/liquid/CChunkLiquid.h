@@ -26,8 +26,7 @@ namespace World { class TriData; }
 class CiRect;
 class CFrustum;
 
-// Runtime terrain-liquid instance in 3.3.5. The 0.5.3 CChunkLiquid embedded
-// the legacy payload now described by SMLiquidChunk; its runtime layout differs.
+// A liquid of a chunk of ground as it is drawn and asked about.
 class CChunkLiquid {
     private:
     friend class CMapChunk; // (inferred)

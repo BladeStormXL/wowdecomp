@@ -93,7 +93,6 @@ void CMapChunk::SelectLights(CM2Lighting* lighting) {
     lighting->SetFog(fogColor, info->fog.start, info->fog.end, info->fog.density);
 }
 
-
 void CMapChunk::InitializeVertexGrid() {
     C3Vector* vertex = CMapChunk::vertexList;
 
@@ -662,7 +661,6 @@ void CMapChunk::CreateSoundEmitters() {
     }
 }
 
-
 void CMapChunk::Create(const TerrainTile& tile, const TerrainChunk& data) {
     STORM_ASSERT(CMap::bActive);
 
@@ -757,8 +755,6 @@ void CMapChunk::CreateRefs() {
         }
     }
 }
-
-
 
 void CMapChunk::UpdateLights() {
     for (CMapBaseObjLink* link = this->doodadDefLinkList.Head(); link; link = this->doodadDefLinkList.Next(link)) {

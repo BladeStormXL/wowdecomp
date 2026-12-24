@@ -281,6 +281,12 @@ void CMapArea::Attach(std::unique_ptr<TerrainTile> read) {
     STORM_ASSERT(!this->tile);
 
     this->tile = read ? std::move(read) : MakeEmptyTerrainTile();
+
+    if (!this->tile) {
+        // Not even a tile without ground could be made: there is no memory left to go on with.
+        SErrDisplayAppFatal("No memory for the tile %d %d", this->index.x, this->index.y);
+    }
+
     this->LoadTextures();
 }
 
@@ -303,12 +309,20 @@ void CMapArea::ParseCallback(void* param) {
 void CMapArea::PostloadCallback(void* param) {
     CMapArea* area = static_cast<CMapArea*>(param);
 
+    const bool readFailed = area->asyncObject->readFailed != 0;
     AsyncFileReadDestroyObject(area->asyncObject);
     area->asyncObject = nullptr;
 
     std::unique_ptr<TerrainTileLoad> load(area->load);
     area->load = nullptr;
     load->Parse();
+
+    if (readFailed) {
+        // What was parsed is not the file: the reason is the read, not what the reader made of the buffer.
+        load->tile.reset();
+        load->report = ReadReport();
+        load->report.reason = "the file could not be read";
+    }
 
     char fileName[256];
     SStrPrintf(fileName, sizeof(fileName), "%s\\%s_%d_%d.adt", CMap::mapPath, CMap::mapName, area->index.x, area->index.y);
@@ -333,10 +347,21 @@ void CMapArea::Load(const char* fileName) {
 
     SFileImpl* file = nullptr;
     CMap::SafeOpen(fileName, &file);
+    const uint32_t size = SFileGetFileSize(file, nullptr);
+
+    if (!size) {
+        // Nothing to read: the file thread is not asked for it.
+        SFileCloseFile(file);
+        ReadReport report;
+        report.reason = "an empty file";
+        LogReport(fileName, report);
+        this->Attach(nullptr);
+        return;
+    }
 
     this->load = new TerrainTileLoad();
     this->load->facts = TerrainMapFacts(CMap::s_map);
-    this->load->size = SFileGetFileSize(file, nullptr);
+    this->load->size = size;
     this->load->file = std::make_unique_for_overwrite<std::byte[]>(this->load->size);
 
     this->asyncObject = AsyncFileReadAllocObject();

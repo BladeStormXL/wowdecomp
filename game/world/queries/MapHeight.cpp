@@ -125,7 +125,7 @@ int32_t CMap::GetFlightBounds(const C3Vector& pos, float* height, int32_t which)
 
     CMapArea* area = CMap::GetArea(cellY >> 1, cellX >> 1);
 
-    if (!area || area->asyncObject || area->tile->flightBounds.empty()) {
+    if (!area || area->asyncObject || !area->tile || area->tile->flightBounds.empty()) {
         return 0;
     }
 

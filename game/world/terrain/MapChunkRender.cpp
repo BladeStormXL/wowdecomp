@@ -34,11 +34,6 @@ static float s_texAnimRate[8] = { 64.0f, 48.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 
 
 static float s_layerChannel[4][4] = { { 0.0f, 0.0f, 0.0f, 1.0f }, { 1.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 0.0f } };
 
-static const uint16_t s_bitMask[8] = { 0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80 };
-
-static const uint32_t s_bitShift[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-
-
 #include <malloc.h>
 #include "game/world/terrain/CMapChunk.h"
 #include "game/world/doodads/DetailDoodad.h"
@@ -1128,8 +1123,8 @@ void CMapChunk::CreateDetailDoodads() {
             continue;
         }
 
-        uint32_t layer = (this->data->predominantLayer[y] & CMap::s_2bitSplatMask[x]) >> CMap::s_2bitSplatShft[x];
-        GroundEffectTextureRec* effectTex = g_groundEffectTextureDB.GetRecord(this->layers[layer].effect);
+        const TerrainLayer* layer = this->tile->PredominantLayer(*this->data, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+        GroundEffectTextureRec* effectTex = layer ? g_groundEffectTextureDB.GetRecord(layer->effect) : nullptr;
 
         if (!effectTex) {
             continue;

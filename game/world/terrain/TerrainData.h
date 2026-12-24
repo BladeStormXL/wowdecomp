@@ -240,6 +240,16 @@ struct TerrainTile {
     std::span<const TerrainLayer> Layers(const TerrainChunk& chunk) const {
         return this->layers.subspan(chunk.firstLayer, chunk.layerCount);
     }
+
+    /**
+     * The layer that shows most in a cell of a chunk: it gives the ground its sound and its grass.
+     *
+     * @return    null when the cell names a layer the chunk does not have
+     */
+    const TerrainLayer* PredominantLayer(const TerrainChunk& chunk, uint32_t column, uint32_t row) const {
+        const uint32_t layer = (chunk.predominantLayer[row] >> (column * 2)) & 3;
+        return layer < chunk.layerCount ? &this->layers[chunk.firstLayer + layer] : nullptr;
+    }
 };
 
 /** A map: which of its tiles exist, and what holds for all of them. */

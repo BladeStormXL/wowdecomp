@@ -339,6 +339,7 @@ CAsyncObject* AsyncFileReadAllocObject() {
     object->isCurrent = 0;
     object->m_char24 = 0;
     object->m_char25 = 0;
+    object->readFailed = 0;
     object->queuedFrame = 0;
     object->priority = 126;
 
@@ -445,6 +446,10 @@ static uint32_t STORMAPI AsyncFileReadThread(void* param) {
                     char error[512];
                     SErrGetErrorStr(SErrGetLastError(), error, sizeof(error));
                     DebugLog("AsyncFileReadThread() failed reading %s: %s", name, error);
+
+                    // Who asked for the file must not take what the buffer held before for the file.
+                    memset(object->buffer, 0, object->size);
+                    object->readFailed = 1;
                 }
             }
 

@@ -62,7 +62,6 @@ class CMapAreaEntry {
     float m_dist;
 };
 
-
 struct BuildingDoodad;
 
 struct CGxVertexPT0T1 {
@@ -218,8 +217,7 @@ class CMap {
 
     static int32_t s_subchunkIndices[8];
     static int32_t s_fanIndices[8];
-    static uint16_t s_2bitSplatMask[8];
-    static uint32_t s_2bitSplatShft[8];
+
     static TSHashTable<CMapObjDef, HASHKEY_NONE> mapObjDefHash;
     static TSExplicitList<CDestructibleProxy, offsetof(CDestructibleProxy, m_link)> destructibleProxies;
     static HASHKEY_NONE s_mapObjDefHashKey;

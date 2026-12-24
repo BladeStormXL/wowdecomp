@@ -178,7 +178,7 @@ void CMap::CreateImpassableFacets(CMapChunk* chunk, CAaBox* box, World::FacetDat
 bool CMap::CreateFlightBoundsFacets(int32_t areaX, int32_t areaY, CAaBox* box, World::FacetData* facets) {
     CMapArea* area = CMap::GetArea(areaX, areaY);
 
-    if (!area || area->asyncObject) {
+    if (!area || area->asyncObject || !area->tile) {
         return false;
     }
 
