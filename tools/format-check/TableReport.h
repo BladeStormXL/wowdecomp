@@ -155,6 +155,9 @@ void Print(const Formats::Table<Row>& table, std::span<const Formats::ReadReport
         totals.leftOut += source.leftOut;
         std::printf("    %s: %s, %u rows, %u taken, %u of an id the table had, %u left out by the rule of the table\n", source.file.c_str(),
                     source.kind == Formats::SourceKind::Stock ? "3.3.5 file" : "newer file", source.rows, source.taken, source.doubled, source.leftOut);
+        if (source.keptBack) {
+            std::printf("    %s: %u more rows are in parts of the file there is no key for\n", source.file.c_str(), source.keptBack);
+        }
     }
     for (const Formats::ReadReport& report : refused) {
         std::printf("    REFUSED %s\n", report.Text().c_str());

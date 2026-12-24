@@ -128,17 +128,27 @@ std::vector<std::byte> MakeStock(uint32_t fields, const std::vector<std::vector<
     return file.bytes;
 }
 
-std::vector<std::byte> MakeSkyboxes(const std::vector<std::tuple<uint32_t, std::string, uint32_t, uint32_t>>& rows, uint32_t layout = LightSkyboxRow::LAYOUT.hash) {
+/// @param locked    rows of a second part of the file, encrypted: a reader has no key for them
+std::vector<std::byte> MakeSkyboxes(const std::vector<std::tuple<uint32_t, std::string, uint32_t, uint32_t>>& rows, uint32_t layout = LightSkyboxRow::LAYOUT.hash,
+                                    const std::vector<std::tuple<uint32_t, std::string, uint32_t, uint32_t>>& locked = {}) {
     Built::Table spec;
     spec.layoutHash = layout;
     spec.fields = { Built::Field{ Built::Store::Plain, 32, 1, true }, Built::Field{}, Built::Field{}, Built::Field{} };
-    spec.sections.resize(1);
-    for (const auto& [id, name, flags, model] : rows) {
+    spec.sections.resize(locked.empty() ? 1 : 2);
+    const auto add = [&spec](size_t section, const std::tuple<uint32_t, std::string, uint32_t, uint32_t>& values) {
+        const auto& [id, name, flags, model] = values;
         Built::Row row;
         row.id = id;
         row.values = { {}, { flags }, { model }, { 0 } };
         row.texts = { name };
-        spec.sections[0].rows.push_back(row);
+        spec.sections[section].rows.push_back(row);
+    };
+    for (const auto& row : rows) {
+        add(0, row);
+    }
+    for (const auto& row : locked) {
+        spec.sections[1].key = 0x1122334455667788ull;
+        add(1, row);
     }
     return Built::Make(spec);
 }
@@ -273,6 +283,13 @@ void TestJoins() {
         CHECK(table.Load({ { "frFR", MakeSkyboxes({ { 1, "Chaman \xC3\xA9lite", 0, 0 }, { 2, "Guerrier", 0, 0 } }) }, { "base", MakeSkyboxes({ { 1, "Shaman", 0, 0 }, { 2, "Warrior", 0, 0 }, { 3, "Mage", 0, 0 } }) } }, {}, refused));
         CHECK(table.Rows().size() == 3 && Name(table.Find(1)) == "Chaman \xC3\xA9lite" && Name(table.Find(2)) == "Guerrier" && Name(table.Find(3)) == "Mage");
         CHECK(TableReport::IsUtf8(Name(table.Find(1))) && !TableReport::IsUtf8("Chaman \xE9lite") && !TableReport::IsUtf8("cut \xC3"));
+    }
+    // A part of a newer file the reader has no key for: its rows are not in the table, and the source says how many.
+    {
+        Table<LightSkyboxRow> table;
+        CHECK(table.Load({ { "stock", stock }, { "modern", MakeSkyboxes({ { 9, "nine", 0, 99 } }, LightSkyboxRow::LAYOUT.hash, { { 20, "locked", 0, 1 }, { 21, "locked too", 0, 2 } }) } }, {}, refused) && refused.empty());
+        CHECK(table.Rows().size() == 4 && table.Find(9) && !table.Find(20) && !table.Find(21));
+        CHECK(table.Sources().size() == 2 && table.Sources()[0].keptBack == 0 && table.Sources()[1].rows == 1 && table.Sources()[1].taken == 1 && table.Sources()[1].keptBack == 2);
     }
 }
 

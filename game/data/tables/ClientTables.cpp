@@ -63,6 +63,12 @@ void LoadTable(Formats::Table<Row>& table, const std::string& locale, bool needs
         ConsoleWriteA("Table refused: %s", ERROR_COLOR, report.Text().c_str());
     }
 
+    for (const Formats::SourceCount& source : table.Sources()) {
+        if (source.keptBack) {
+            ConsoleWriteA("Table read in part: %s: %u rows are in parts of the file the client has no key for", WARNING_COLOR, source.file.c_str(), source.keptBack);
+        }
+    }
+
     if (needsStock) {
         const std::span<const Formats::SourceCount> counts = table.Sources();
         const bool read = !counts.empty() && counts[0].kind == Formats::SourceKind::Stock && counts[0].read;

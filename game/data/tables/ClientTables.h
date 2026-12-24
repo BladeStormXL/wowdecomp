@@ -16,8 +16,12 @@
  * the 3.3.5 file, in its order.
  *
  * The rows are read when the client starts and stay where they are until it ends: a row pointer holds for the
- * session. They are read when something is made of them, a light, a liquid, a patch of ground; nothing looks a row up
- * for each frame.
+ * session. A liquid or a patch of ground reads its rows when it is made. The light of a frame finds the sets of the
+ * lights around the camera and their LightData rows by id, a search in a sorted list for each; no file is opened and
+ * no text is compared for a frame.
+ *
+ * A newer file may hold parts the client has no key for. Their rows are not in the table; the console says how many
+ * a file kept back, and Sources() counts them.
  */
 extern Formats::Table<LightRow> g_lightTable;
 extern Formats::Table<LightParamsRow> g_lightParamsTable;

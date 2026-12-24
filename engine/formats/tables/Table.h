@@ -107,6 +107,7 @@ struct SourceCount {
     uint32_t taken = 0;   ///< those that became rows of the table
     uint32_t doubled = 0; ///< those whose id an earlier source had given: the earlier row stays
     uint32_t leftOut = 0; ///< those the rule of the table left out
+    uint32_t keptBack = 0; ///< rows that are not in `rows`: those of the parts of a newer file there is no key for
 };
 
 /// The shape of the stock file of a row type: its fields of 32 bits, and which one is the id.
@@ -347,6 +348,9 @@ class Table {
         }
         const Marks marks = loading.Mark();
         count.rows = packed.Rows();
+        for (const SkippedSection& section : packed.Skipped()) {
+            count.keptBack += section.records;
+        }
         std::vector<TextUse> texts;
         for (uint32_t rowIndex = 0; rowIndex < packed.Rows(); ++rowIndex) {
             Row row{};
