@@ -19,7 +19,6 @@
 #include "engine/ui/script/FrameScript.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
-#include "engine/graphics/device/GroundRenderer.h"
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/WorldRenderer.h"
 #include "engine/graphics/util/GxuLight.h"
@@ -43,6 +42,7 @@
 #include "game/world/buildings/BuildingDraw.h"
 #include "game/world/WorldParam.h"
 #include "game/world/shadows/shadow.h"
+#include "game/world/terrain/GroundDraw.h"
 #include "game/app/WowSysMessageOutput.h"
 #include "tools/render-bench/Buildings.h"
 #include "tools/render-bench/Models.h"
@@ -136,6 +136,7 @@ static const char USAGE[] =
     "  -materials 1       no scene: the materials our programs draw some models of the game with, as their textures change\n"
     "  -groups <n>        no scene: each n-th model of the archives, three copies drawn in groups, compared with the same drawn one by\n"
     "                     one by the programs of the game; needs the debug features\n"
+    "  -decals 1          circles of selected units and footprints on the ground ahead of the camera of each scene\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
     "    map: its ID or its folder's name; yaw: degrees from north to west; pitch: degrees up; time: HH:MM\n"
@@ -175,7 +176,6 @@ static const char USAGE[] =
     "  can be repeated\n"
     "  -building-list <file>: more of them, one a line\n"
     "  -old-buildings 1: the newer buildings are drawn with the client's own programs, to compare\n"
-    "  -own-ground 1: so is the ground of the newer maps, even where the game has the programs of the newer client\n"
     "  -occlusion 0: nothing is left out because the ground or a hidden wall stands in front of it\n"
     "  -portals 0: the groups are drawn whatever the portals between them say; needs the debug features\n"
     "  -memory 1: prints the memory in use before each building is opened, and once the last is closed\n"
@@ -337,12 +337,13 @@ struct Options {
     /// Buildings drawn alone from inside their first liquid.
     std::vector<std::string> buildingLiquid;
     int32_t oldBuildings = 0;
-    int32_t ownGround = 0;
     int32_t portals = 1;
     bool occlusion = true;
     int32_t memory = 0;
     int32_t firstSight = 0;
     int32_t unready = 0;
+    /// Circles and footprints on the ground of each scene.
+    int32_t decals = 0;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -394,6 +395,9 @@ static WorldClouds s_clouds;
 /** Of the last frame, and since when there are some; 0 for none. */
 static UnreadyDraws s_unready;
 static double s_unreadyStart;
+/** How many chunks the renderer of the ground gave back in the last frame, and since when it is as many. */
+static uint32_t s_groundLeft;
+static double s_groundSince;
 /** Frames since the camera started to move. */
 static uint32_t s_moveFrames;
 static std::vector<Frame> s_frames;
@@ -540,6 +544,14 @@ static void WriteResults(const Scene& scene) {
     // Of the last frame.
     if (const ModelGroups::Counts& groups = ModelGroups::LastCounts(); groups.elements || groups.left) {
         printf("; %u batches of models in %u groups, %u of one, %u of these of joined parts; %u batches left to the game's programs", groups.elements, groups.groups, groups.alone, groups.joined, groups.left);
+    }
+
+    // Of the last frame too.
+    if (const GroundDraw::Counts& ground = GroundDraw::LastView(); ground.visible) {
+        printf("; ground: %u chunks in view, %u drawn from the card, %u given back, %u for the older drawing", ground.visible, ground.drawn, ground.left, ground.others);
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        printf(", %u faults so far", GroundDraw::Faults());
+#endif
     }
 
     putchar('\n');
@@ -759,11 +771,8 @@ static void OpenScene() {
     }
 
     BuildingDraw::SetEnabled(!s_options.oldBuildings);
-
-    if (GroundRenderer* const ground = g_theGxDevicePtr->Ground()) {
-        ground->UseOwnPrograms(s_options.ownGround != 0);
-    }
     WorldSetPortals(s_options.portals);
+    WorldSetDecals(s_options.decals != 0);
     WorldSetOcclusion(s_options.occlusion);
     const int32_t mapId = WorldFindMap(scene.map.c_str());
     const C3Vector position(scene.position[0], scene.position[1], scene.position[2]);
@@ -792,6 +801,7 @@ static void OpenScene() {
     s_held = false;
     s_unready = {};
     s_unreadyStart = 0.0;
+    s_groundLeft = 0;
     s_moveFrames = 0;
     SetStep(STEP_LOAD);
     s_longestFrame = 0.0;
@@ -806,7 +816,10 @@ static void OpenScene() {
 
 /** Whether the last frame was not yet what the scene looks like. */
 static bool WaitsForDraws() {
-    return !s_options.unready && (s_unready.plainer || s_unready.leftOut);
+    // Those whose textures are read become fewer. Others stay with the older drawing for good, and look right there.
+    constexpr double GROUND_SEC = 2.0;
+    const bool ground = s_groundLeft && ClockRealSeconds() - s_groundSince < GROUND_SEC;
+    return !s_options.unready && (s_unready.plainer || s_unready.leftOut || ground);
 }
 
 /** Puts the camera where the path of -move has it on this frame. */
@@ -1166,6 +1179,12 @@ void __real__Z14GxScenePresentv();
 /** The linker's --wrap: every present comes here (CMakeLists.txt). */
 void __wrap__Z14GxScenePresentv() {
     s_unready = g_theGxDevicePtr->World() ? g_theGxDevicePtr->World()->Unready() : UnreadyDraws();
+
+    if (const uint32_t left = GroundDraw::LastView().left; left != s_groundLeft) {
+        s_groundLeft = left;
+        s_groundSince = ClockRealSeconds();
+    }
+
     s_held = s_takePicture && WaitsForDraws();
     const bool picture = s_takePicture && !s_held;
 
@@ -1913,8 +1932,6 @@ static int Run(int argc, char** argv) {
             }
         } else if (option == "-old-buildings") {
             s_options.oldBuildings = atoi(value);
-        } else if (option == "-own-ground") {
-            s_options.ownGround = atoi(value);
         } else if (option == "-portals") {
             s_options.portals = atoi(value);
 
@@ -1960,6 +1977,8 @@ static int Run(int argc, char** argv) {
             s_options.queries = static_cast<uint32_t>(atoi(value));
         } else if (option == "-pictures") {
             s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
+        } else if (option == "-decals") {
+            s_options.decals = atoi(value);
         } else if (option == "-formula") {
             s_options.formula = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-shadows") {

@@ -108,7 +108,8 @@ struct GroundLayersGpu {
 
 /// Where a chunk is and how far its layers have moved.
 struct GroundPlacementGpu {
-    /// The north west corner in xy, relative to the origin of the ground: the one row that changes with it.
+    /// The north west corner in xy and the height of the middle in z, relative to the origin of the ground: the one row that changes
+    /// with it.
     float4 corner;
     /// In repeats, two a layer: along the columns, then along the rows.
     float4 shifts[4];
