@@ -1116,6 +1116,26 @@ static void ObjectCases() {
     CHECK(String("T_O") == "done" && Number("ERRS") == -12345 && s_peakBytes < start + (size_t(4) << 20) && s_peakSlot < 16384);
     Collect();
     CHECK(s_overCount == 1000000);
+
+    // The same beside what an interface with addons holds. A cycle of the collector is longer and more waits for it, but
+    // no more in the second million than in the first; with objects of a few bytes the list goes past 260000.
+    Run("O_HEAP = {}; for i = 1, 200000 do O_HEAP[i] = { i } end");
+    Collect();
+    start = G(L)->totalbytes;
+
+    for (int i = 0; i < 2; i++) {
+        s_peakBytes = 0;
+        s_peakSlot = 0;
+        from = std::chrono::steady_clock::now();
+        Run("T_O = ''; for i = 1, 1000000 do OMakeLost() end; T_O = 'done again'");
+        seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
+        printf("    a million beside a full Lua: %.2f s, Lua %.2f MB before, %.2f MB at most, %u slots\n", seconds, start / 1048576.0, s_peakBytes / 1048576.0, s_peakSlot + 1);
+        CHECK(String("T_O") == "done again" && Number("ERRS") == -12345 && s_peakBytes < start + (size_t(36) << 20) && s_peakSlot < 196608);
+    }
+
+    Run("O_HEAP = nil");
+    Collect();
+    CHECK(s_overCount == 3000000);
     CHECK(ExtensionTables::g_interface.register_function("OMakeLost", nullptr, nullptr) == 1);
     s_countOnly = false;
     lua_settop(L, 0);
