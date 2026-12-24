@@ -255,7 +255,7 @@ int32_t Apart(uint32_t a, uint32_t b) {
 /** The lights of the newer table that cover the place, each with what its rows give. */
 void WriteCovers(FILE* file, const C3Vector& at, int32_t time) {
     DayNight::LightCover covers[DayNight::LightState::COVERS];
-    const uint32_t count = DayNight::LightCoversAt(at, time, 0, covers, DayNight::LightState::COVERS);
+    const uint32_t count = DayNight::LightCoversAt(at, time, false, covers, DayNight::LightState::COVERS);
 
     for (uint32_t i = 0; i < count; i++) {
         const DayNight::LightCover& cover = covers[i];

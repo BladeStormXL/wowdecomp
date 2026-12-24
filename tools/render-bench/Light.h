@@ -30,3 +30,24 @@ bool LightAnswersWrite(const char* path, uint32_t count);
  * @return        false when the file cannot be written
  */
 bool LightPlacesWrite(const char* path, const char* maps);
+
+/**
+ * The light of the frame at every light of a map, read from the state the world publishes (DayNight::State) after
+ * the day and night code has updated a frame the way the world asks it to: at the middle and in the ring of each
+ * sphere, in clear weather and in a storm, above and under water, at eight times of the day, then at a place no
+ * sphere reaches and, for a few lights, in a liquid that has a light of its own. No map is loaded: the lights are
+ * those of the table.
+ *
+ * Each frame is checked: the numbers are numbers, the direction of the sun is of this frame and of length 1, each id
+ * has its row, the colours are those the blend gives when it is asked step by step, the covers and the base light
+ * are what the rows of the place say. The file has one line a frame, the same for two builds that answer the same,
+ * and before them how many sets of LightData have a column that is 0 in a row and a value in the next.
+ *
+ * @param path    the file written
+ * @param map     the map, by number or by the name of its folder
+ * @param less    empty, or a table to load again first without its newer file: "LightParams", "LightData" or
+ *                "LightSkybox"; with ":refused" after the name the newer file is there with a layout number its
+ *                reader was not written for
+ * @return        false when the file cannot be written, or a frame is not as it must be
+ */
+bool LightFramesWrite(const char* path, const char* map, const char* less);
