@@ -285,6 +285,29 @@ uint32_t KeysFileOf(std::span<const SkeletonData::KeysFile> files, const ModelSe
     return 0;
 }
 
+/// The list the files of the keys of a skeleton of its own file are looked for in: its own, or that of its parent.
+std::span<const SkeletonData::KeysFile> KeysFilesOf(const Skeleton& skeleton) {
+    const SkeletonData& data = *skeleton.data;
+    return !data.keysFiles.empty() || !skeleton.parent || !skeleton.parent->data ? data.keysFiles : skeleton.parent->data->keysFiles;
+}
+
+/// The same for the tracks of a model: its own list, or that of its skeleton.
+std::span<const SkeletonData::KeysFile> KeysFilesOf(const ModelData& model, const Skeleton* skeleton) {
+    return !model.keysFiles.empty() || !skeleton ? model.keysFiles : KeysFilesOf(*skeleton);
+}
+
+/// Whether the keys of a sequence are in a file of their own, and no other sequence stands for it.
+bool HasKeysFile(const ModelSequence& sequence) {
+    return !(sequence.flags & (ModelSequence::F_KEYS_HELD | ModelSequence::F_ALIAS));
+}
+
+/// The name of the file of the keys of a sequence, for a model whose files are named after it.
+std::string KeysNameAfter(const std::string& base, const ModelSequence& sequence) {
+    char suffix[32];
+    snprintf(suffix, sizeof(suffix), "%04d-%02d.anim", sequence.id, sequence.variation);
+    return base + suffix;
+}
+
 class Check {
     public:
     Check(uint32_t damagedSeconds, uint32_t kinds, const char* samplesFolder) : m_damagedSeconds(damagedSeconds), m_kinds(kinds), m_samplesFolder(samplesFolder ? samplesFolder : "") {}
@@ -597,15 +620,13 @@ void Check::Stock(const std::string& name, File& file, uint32_t index) {
         const std::span<const ModelSequence> sequences = context->model->skeleton->sequences;
 
         for (uint32_t i = 0; i < sequences.size(); i++) {
-            if (sequences[i].flags & (ModelSequence::F_KEYS_HELD | ModelSequence::F_ALIAS)) {
+            if (!HasKeysFile(sequences[i])) {
                 continue;
             }
 
             m_stock.sequencesLate++;
-            char suffix[32];
-            snprintf(suffix, sizeof(suffix), "%04d-%02d.anim", sequences[i].id, sequences[i].variation);
 
-            if (const File* keysFile = this->KeysFile(base + suffix, m_stock)) {
+            if (const File* keysFile = this->KeysFile(KeysNameAfter(base, sequences[i]), m_stock)) {
                 keys.push_back({ i, keysFile });
                 room = std::max(room, keysFile->bytes.size());
             }
@@ -757,7 +778,7 @@ std::shared_ptr<Skeleton> Check::SkeletonOf(uint32_t id) {
 void Check::ReadSkeletonKeys(const std::shared_ptr<Skeleton>& entry) {
     Skeleton& skeleton = *entry;
     const SkeletonData& data = *skeleton.data;
-    const std::span<const SkeletonData::KeysFile> files = !data.keysFiles.empty() || !skeleton.parent || !skeleton.parent->data ? data.keysFiles : skeleton.parent->data->keysFiles;
+    const std::span<const SkeletonData::KeysFile> files = KeysFilesOf(skeleton);
     auto context = std::make_shared<Context>();
     context->name = skeleton.name;
     context->skeleton = skeleton.data;
@@ -765,7 +786,7 @@ void Check::ReadSkeletonKeys(const std::shared_ptr<Skeleton>& entry) {
     uint32_t kept = 0;
 
     for (uint32_t i = 0; i < data.sequences.size(); i++) {
-        if (data.sequences[i].flags & (ModelSequence::F_KEYS_HELD | ModelSequence::F_ALIAS)) {
+        if (!HasKeysFile(data.sequences[i])) {
             continue;
         }
 
@@ -898,16 +919,11 @@ void Check::Newer(const std::string& name, File& file, const ModelFileFacts& fac
 
     // The keys of its own tracks: in the files its own list names, else in those of its skeleton.
     const SkeletonData& bones = *model.skeleton;
-    std::span<const SkeletonData::KeysFile> files = model.keysFiles;
-
-    if (files.empty() && skeleton) {
-        files = !bones.keysFiles.empty() || !skeleton->parent || !skeleton->parent->data ? bones.keysFiles : skeleton->parent->data->keysFiles;
-    }
-
+    const std::span<const SkeletonData::KeysFile> files = KeysFilesOf(model, skeleton.get());
     bool kept = false;
 
     for (uint32_t i = 0; i < bones.sequences.size(); i++) {
-        if (bones.sequences[i].flags & (ModelSequence::F_KEYS_HELD | ModelSequence::F_ALIAS)) {
+        if (!HasKeysFile(bones.sequences[i])) {
             continue;
         }
 
@@ -915,9 +931,7 @@ void Check::Newer(const std::string& name, File& file, const ModelFileFacts& fac
         std::string keysName;
 
         if (files.empty() && !model.filesByNumber) {
-            char suffix[32];
-            snprintf(suffix, sizeof(suffix), "%04d-%02d.anim", bones.sequences[i].id, bones.sequences[i].variation);
-            keysName = base + suffix;
+            keysName = KeysNameAfter(base, bones.sequences[i]);
         } else if (const uint32_t id = KeysFileOf(files, bones.sequences[i])) {
             keysName = this->NameOf(id);
         }
@@ -1249,16 +1263,26 @@ bool Check::Run() {
 }
 
 void Check::Threads() {
+    struct Keys {
+        uint32_t sequence;
+        File file;
+    };
     struct Item {
         std::string name;
         File file;
         /// Its first skin; empty when the archives do not have it.
         File skin;
         std::shared_ptr<const SkeletonData> skeleton;
+        /// Files of keys of its sequences: the first and the last there are.
+        std::vector<Keys> keys;
+        /// For the first model met with this skeleton of its own file: the file is read too, with files of its keys.
+        std::shared_ptr<const Skeleton> skeletonFile;
+        std::vector<Keys> skeletonKeys;
         uint64_t alone = 0;
     };
+    const auto keysDigest = [](const std::unique_ptr<ModelSequenceKeys>& keys) { return keys ? ModelBlockDigest(keys->block) * 31 + keys->sequence : 1; };
     // What a read gives, as one number: the bytes of its blocks and what lies beside them; 1 for a refusal.
-    const auto read = [this](const Item& item) -> uint64_t {
+    const auto read = [this, &keysDigest](const Item& item) -> uint64_t {
         ModelReadNotes notes;
         ModelReadContext context;
         context.names = &m_names;
@@ -1284,12 +1308,52 @@ void Check::Threads() {
             digest = digest * 31 + ModelBytesDigest(std::as_bytes(std::span(sink.indices)));
         }
 
+        for (const Keys& keys : item.keys) {
+            digest = digest * 31 + keysDigest(ReadModelSequenceKeys(keys.file.All(), *model, keys.sequence, report, &notes));
+
+            if (model->ownSkeleton) {
+                digest = digest * 31 + keysDigest(ReadSkeletonSequenceKeys(keys.file.All(), *model->skeleton, keys.sequence, report, &notes));
+            }
+        }
+
+        if (item.skeletonFile) {
+            const std::unique_ptr<SkeletonData> skeleton = ReadSkeleton(item.skeletonFile->file.All(), report, &notes);
+            digest = digest * 31 + (skeleton ? ModelBlockDigest(skeleton->block) : 1);
+
+            for (const Keys& keys : item.skeletonKeys) {
+                digest = digest * 31 + (skeleton ? keysDigest(ReadSkeletonSequenceKeys(keys.file.All(), *skeleton, keys.sequence, report, &notes)) : 1);
+            }
+        }
+
         digest = digest * 31 + notes.blockBytes;
         return digest | 2;
+    };
+    // Up to `most` files of keys of a list of sequences, from its two ends.
+    const auto keepKeys = [](std::span<const ModelSequence> sequences, size_t most, const auto& nameOf, std::vector<Keys>& out) {
+        std::vector<uint32_t> late;
+
+        for (uint32_t i = 0; i < sequences.size(); i++) {
+            if (HasKeysFile(sequences[i])) {
+                late.push_back(i);
+            }
+        }
+
+        for (size_t k = 0; k < late.size() && out.size() < most; k++) {
+            const uint32_t sequence = k % 2 ? late[late.size() - 1 - k / 2] : late[k / 2];
+            Keys keys{ sequence, {} };
+
+            if (ReadFile(nameOf(sequences[sequence]), keys.file)) {
+                out.push_back(std::move(keys));
+            }
+        }
     };
     std::vector<std::string> names;
     StartupListFiles(".m2", names);
     names.erase(std::unique(names.begin(), names.end()), names.end());
+    std::unordered_set<uint32_t> skeletonsMet;
+    uint64_t keysFiles = 0;
+    uint64_t skeletons = 0;
+    uint64_t skeletonKeysFiles = 0;
     const uint32_t threadCount = std::max<uint32_t>(std::thread::hardware_concurrency(), 2);
     uint64_t models = 0;
     uint64_t skins = 0;
@@ -1313,27 +1377,39 @@ void Check::Threads() {
                 continue;
             }
 
+            std::shared_ptr<Skeleton> skeleton;
+
             if (facts.skeletonFile) {
-                item.skeleton = this->SkeletonOf(facts.skeletonFile)->data;
+                skeleton = this->SkeletonOf(facts.skeletonFile);
+                item.skeleton = skeleton->data;
 
                 if (!item.skeleton) {
                     continue;
                 }
-            }
 
-            if (facts.version == Formats::Models::STOCK_VERSION) {
-                ReadFile(item.name.substr(0, item.name.size() - 3) + "00.skin", item.skin);
-            } else {
-                ModelReadContext context;
-                context.skeleton = item.skeleton.get();
-                const std::unique_ptr<ModelData> model = ReadModel(item.file.All(), context, report);
-
-                if (model && !model->skinFiles.empty()) {
-                    ReadFile(this->NameOf(model->skinFiles[0]), item.skin);
+                if (skeletonsMet.insert(facts.skeletonFile).second) {
+                    const std::span<const SkeletonData::KeysFile> files = KeysFilesOf(*skeleton);
+                    item.skeletonFile = skeleton;
+                    keepKeys(item.skeleton->sequences, 6, [&](const ModelSequence& sequence) { return this->NameOf(KeysFileOf(files, sequence)); }, item.skeletonKeys);
                 }
             }
 
+            const std::string base = item.name.substr(0, item.name.size() - 3);
+            ModelReadContext context;
+            context.skeleton = item.skeleton.get();
+            const std::unique_ptr<ModelData> model = ReadModel(item.file.All(), context, report);
+
+            if (model) {
+                const std::span<const SkeletonData::KeysFile> files = KeysFilesOf(*model, skeleton.get());
+                const bool after = files.empty() && !model->filesByNumber;
+                ReadFile(!model->skinFiles.empty() ? this->NameOf(model->skinFiles[0]) : base + "00.skin", item.skin);
+                keepKeys(model->skeleton->sequences, 2, [&](const ModelSequence& sequence) { return after ? KeysNameAfter(base, sequence) : this->NameOf(KeysFileOf(files, sequence)); }, item.keys);
+            }
+
             skins += !item.skin.bytes.empty();
+            keysFiles += item.keys.size();
+            skeletons += item.skeletonFile != nullptr;
+            skeletonKeysFiles += item.skeletonKeys.size();
             items.push_back(std::move(item));
         }
 
@@ -1379,6 +1455,7 @@ void Check::Threads() {
         }
     }
 
+    printf("threads: with these models, %llu files of keys for their sequences, %llu skeletons of a file of their own, and %llu files of keys for those\n", U(keysFiles), U(skeletons), U(skeletonKeysFiles));
     printf("threads: %llu models and the first skin of %llu read alone, then by %u threads at once: %llu reads, %llu that do not give what the read alone gave%s%s; %.2f s alone, %.2f s together, %.1f s in all\n", U(models), U(skins),
         threadCount, U(reads), U(different), different ? ", first " : "", firstDifferent.c_str(), aloneSeconds, togetherSeconds, Seconds() - start);
     m_faults += different != 0;
