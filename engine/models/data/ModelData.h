@@ -199,6 +199,9 @@ struct ModelLateKeys {
     uint8_t part = PART_MODEL;
     /// A ModelKeyKind, or TIMES_ALONE for a track without values.
     uint8_t kind = 0;
+    /// Always 0. The lists are copied whole: without it two bytes would hold whatever the memory held before, and two
+    /// reads of one file would not give the same bytes.
+    uint16_t unused = 0;
     uint32_t slot = 0;
     uint32_t timeCount = 0;
     uint32_t timeOffset = 0;

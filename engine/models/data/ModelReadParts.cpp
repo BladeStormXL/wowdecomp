@@ -249,6 +249,8 @@ bool CheckLifeTrack(TrackContext& context, size_t at, size_t valueSize, ArrayRef
     return true;
 }
 
+static_assert(std::has_unique_object_representations_v<ModelLateKeys>, "copied whole into the block of an asset: no byte without a value");
+
 std::span<const std::span<const ModelLateKeys>> FinishPending(Arena& arena, std::vector<PendingKeys>& pending, size_t sequenceCount) {
     if (pending.empty()) {
         return {};
