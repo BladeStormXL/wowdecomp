@@ -560,13 +560,18 @@ static void CheckFullMemory() {
 }
 #endif
 
-int main() {
+/// GxVulkanTest [folder with the shaders of a player's files]
+int main(int count, char** arguments) {
     setvbuf(stdout, nullptr, _IONBF, 0);
+
+    if (count == 4 && !strcmp(arguments[1], "-translate")) {
+        return TranslateOnly(arguments[2], arguments[3]);
+    }
 
     // A hang is a failure, not a wait.
     std::thread([] {
-        Sleep(45000);
-        printf("FAILED: still running after 45 seconds\n");
+        Sleep(150000);
+        printf("FAILED: still running after 150 seconds\n");
         TerminateProcess(GetCurrentProcess(), 3);
     }).detach();
 
@@ -603,6 +608,7 @@ int main() {
         CheckWorldPipelines(test);
         CheckModelMaterials();
         CheckGround(test);
+        CheckPlayerGround(test, count > 1 ? arguments[1] : nullptr);
         CheckDrawCost(test);
         LeaveWorldTables(test, tables);
         printf("  %u pipelines made in %.2f ms\n", test.pipelines.m_created, test.pipelines.m_createdMs);
