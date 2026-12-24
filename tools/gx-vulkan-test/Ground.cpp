@@ -156,6 +156,47 @@ void CheckOverlap(Test& test) {
     Expect(same, "the first layer shows between two of half the weight and more over each other");
 }
 
+/// Four lamps over a chunk that falls by 100 yards. The three red ones are the nearest to its middle, a blue one to its highest border.
+void CheckLamps(Test& test) {
+    constexpr uint32_t ROW = 530;
+    constexpr uint32_t FAR = 200;
+    Scene scene(test);
+    LightGpu light = {};
+    light.rule = GXVK_LIGHT_ADDED;
+    light.ambient[0] = light.ambient[1] = light.ambient[2] = 0.5f;
+    light.fogOffset = 1.0f;
+    light.fogDensity = 1.0f;
+    scene.SetLight(light);
+
+    const auto lamp = [](float north, float height, uint32_t channel) {
+        LocalLightGpu local = {};
+        local.position[0] = -CHUNK / 2.0f + north;
+        local.position[1] = -CHUNK / 2.0f;
+        local.position[2] = height;
+        local.color[channel] = 1.0f;
+        local.attenuation[0] = 1.0f;
+        return local;
+    };
+
+    scene.m_locals = { lamp(0.0f, 122.0f, 2), lamp(-1.0f, 60.0f, 0), lamp(0.0f, 60.0f, 0), lamp(1.0f, 60.0f, 0) };
+    HTEXTURE const grey = scene.AddPicture({ 200, 200, 200 });
+    Source slope(0, ROW, ROW);
+
+    for (uint32_t i = 0; i < GROUND_HEIGHTS; i++) {
+        slope.heights[i] = 100.0f - 12.5f * (static_cast<float>(i / 17) + (i % 17 > 8 ? 0.5f : 0.0f));
+    }
+
+    slope.Add(grey);
+    Source other(1, ROW + FAR, ROW);
+    other.Add(grey);
+    // It gives the first origin: the slope is moved to another one, and keeps its lamps.
+    scene.m_ground.ChunkMade(other.Chunk());
+    scene.m_ground.ChunkMade(slope.Chunk());
+    scene.WaitForPipelines(Camera::Above(ROW + FAR, ROW), std::array<uint32_t, 2>{ 0, 1 });
+    const bool drawn = scene.Show(Camera::Above(ROW, ROW), { 0, 1 }) == 2 && scene.m_ground.InUse().origins == 2;
+    Expect(drawn && scene.Shows(MIDDLE, 4, { 100, 100, 100 }) && scene.Shows(MIDDLE, SIDE - 8, { 200, 100, 100 }), "all of a steep chunk has the three lamps nearest to its middle");
+}
+
 void CheckPlaces(Test& test) {
     Scene scene(test);
     Source source(0, 40, 900);
@@ -961,6 +1002,7 @@ void CheckGround(Test& test) {
 
     CheckLayers(test);
     CheckOverlap(test);
+    CheckLamps(test);
     CheckPlaces(test);
     CheckMovement(test);
     CheckPictures(test);

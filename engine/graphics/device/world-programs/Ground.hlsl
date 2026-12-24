@@ -47,7 +47,7 @@ struct GroundVaryings {
 
 /// The sun, the ambient light and the local lights on one point, 1 at most. Of the local lights of the view a chunk receives those
 /// nearest to its middle, as the ground of the older maps: with all of them a place with many lamps would be brighter.
-/// @param middle  of the chunk, at the height of the point
+/// @param middle  of the box around the chunk: one place for all of its vertices, or those of one triangle would have different lights
 float3 GroundLightReceived(LightGpu light, float3 middle, float3 position, float3 normal) {
     uint nearest[GROUND_LIGHTS] = { 0, 0, 0 };
     float distances[GROUND_LIGHTS] = { 0.0, 0.0, 0.0 };
@@ -98,8 +98,7 @@ GroundVaryings GroundVs(GroundInput input) {
     output.place = input.position.xy;
     output.color = input.color.rgb;
     // Without a light the pictures are shown as they are.
-    const float2 corner = g_vertexRecords[output.record].placement.Get().corner.xy + ground.shift.xy;
-    const float3 middle = float3(corner - GXVK_GROUND_CHUNK_SIDE * 0.5, position.z);
+    const float3 middle = g_vertexRecords[output.record].placement.Get().corner.xyz - float3(GXVK_GROUND_CHUNK_SIDE * 0.5, GXVK_GROUND_CHUNK_SIDE * 0.5, 0.0) + ground.shift;
     const float3 received = light.rule == GXVK_LIGHT_NONE ? float3(1.0, 1.0, 1.0) : GroundLightReceived(light, middle, position, normal);
     output.lightFog = float4(received * input.color.rgb, FogFactor(light, distance));
     output.fogColor = PackColor(float4(light.fogColor, 1.0));
