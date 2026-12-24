@@ -110,7 +110,9 @@ struct GroundFrame {
     GroundMatrix previousViewToClip;
     uint32_t width = 0;
     uint32_t height = 0;
-    /// What all ground vertices of the view are relative to.
+    /// What all ground vertices of the view are relative to. A view matrix holds the eye's place in single precision,
+    /// which far from the world's centre is some ten thousandths of a unit. A caller that wants better gives a world
+    /// already moved by its origin, matrix and corners, and leaves this at 0.
     GroundVector3 origin;
     GroundLight light;
     /// At most GROUND_MAX_FOGS. Empty: the height fog is switched off.
