@@ -223,6 +223,7 @@ class CMap {
     static HASHKEY_NONE s_mapObjDefHashKey;
     static int32_t enableChunkBatching;
     static TSList<CChunkLiquid, TSGetExplicitLink<CChunkLiquid> > mapChunkLiquidUpdateList;
+    static TSList<CMapChunk, TSGetExplicitLink<CMapChunk> > chunkList;
 
     static void ClearAllRenderChunks();
     static void ClearChunkDetailDoodads();
@@ -444,7 +445,6 @@ class CMap {
     static int32_t uniqueId;
     static int32_t freeCounts[11];
     static int32_t counts[11];
-    static TSList<CMapChunk, TSGetExplicitLink<CMapChunk> > chunkList;
     static TSList<CMapObjDefGroup, TSGetExplicitLink<CMapObjDefGroup> > mapObjDefGroupList;
     static TSHashTable<CMapDoodadDef, HASHKEY_DWORD> doodadDefHash;
 
