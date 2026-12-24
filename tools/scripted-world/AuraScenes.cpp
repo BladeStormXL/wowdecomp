@@ -576,6 +576,7 @@ static std::vector<Thing> s_crowd;
 static uint64_t s_memoryBefore, s_memoryUnits;
 static std::chrono::steady_clock::time_point s_framesStart;
 static uint32_t s_framesClock;
+static ULONG64 s_framesCycles;
 
 static uint64_t MemoryNow() {
     PROCESS_MEMORY_COUNTERS_EX counters = {};
@@ -613,13 +614,19 @@ static void SendCrowdAuras(uint32_t count, bool all, uint32_t duration) {
 static void FramesStart() {
     s_framesStart = std::chrono::steady_clock::now();
     s_framesClock = ClockNow();
+    QueryThreadCycleTime(GetCurrentThread(), &s_framesCycles);
 }
 
 static void FramesEnd(const char* what) {
     uint64_t microseconds = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - s_framesStart).count());
     // Three frames of the clock are 50 ms.
     uint32_t frames = (ClockNow() - s_framesClock) * 3 / 50;
-    Log("measure: %s: %u frames, %u us each", what, frames, frames ? static_cast<uint32_t>(microseconds / frames) : 0);
+    // The time of a frame is the one of the screen when the picture waits for it: the work of the main thread is counted
+    // in cycles of the processor, which do not run while it waits.
+    ULONG64 cycles = 0;
+    QueryThreadCycleTime(GetCurrentThread(), &cycles);
+    Log("measure: %s: %u frames, %u us each, %u thousand cycles of the main thread each", what, frames, frames ? static_cast<uint32_t>(microseconds / frames) : 0,
+        frames ? static_cast<uint32_t>((cycles - s_framesCycles) / frames / 1000) : 0);
 }
 
 static void SceneAuraLoad(Script& script) {
