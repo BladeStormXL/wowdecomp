@@ -183,11 +183,11 @@ static uint32_t GetEmitterFlags(const CParticleMat& material, bool fog) {
     return flags;
 }
 
-/// The alpha a pixel needs, 0 to 255.
+/// The alpha a pixel needs, 0 to 255, rounded as CShaderEffect::SetAlphaRef does.
 static uint32_t GetAlphaTest(uint32_t blend, float alpha) {
     switch (blend) {
         case GxBlend_Opaque: return 0;
-        case GxBlend_AlphaKey: return static_cast<uint32_t>(std::clamp(alpha * ALPHA_KEY * 255.0f, 0.0f, 255.0f));
+        case GxBlend_AlphaKey: return static_cast<uint32_t>(CMath::fint_(std::clamp(alpha * ALPHA_KEY * 255.0f, 0.0f, 255.0f)));
         default: return 1;
     }
 }

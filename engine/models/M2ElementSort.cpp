@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include "engine/graphics/device/gpu-resources/CGxShader.h"
+#include "engine/graphics/device/world-programs/Formulas.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/graphics/textures/Texture.h"
@@ -214,6 +215,27 @@ void MakeOpaqueKey(const M2Element& element, M2SortItem& item, M2SortKey& key) {
     key.m_words[0] = PackWords(pixels, static_cast<uint32_t>(shared >> 32));
     key.m_words[1] = PackWords(static_cast<uint32_t>(shared), (element.m_flags & M2Element::FLAGS::OPTIMIZED) != 0);
     key.m_words[2] = PackWords(model->m_number, batchState);
+}
+
+void MakeGroupedKey(const M2Element& element, uint32_t formula, M2SortItem& item, M2SortKey& key) {
+    // All in the first word but the last bits of the hash: the neighbours that tie are then nearly always one group.
+    constexpr uint32_t FORMULA_SHIFT = 26;
+    constexpr uint32_t BLEND_SHIFT = 23;
+    constexpr uint32_t FLAGS_SHIFT = 18;
+    static_assert(GXVK_FORMULAS <= 1 << (32 - FORMULA_SHIFT) && M2Material::FLAGS::RENDER_STATE_MASK < 1 << (BLEND_SHIFT - FLAGS_SHIFT));
+
+    const CM2Model* model = element.m_model;
+    const M2Material& material = model->m_shared->m_data->materials[element.m_batch->m_materialIndex];
+    const uint32_t blend = material.m_blendMode & ((1 << (FORMULA_SHIFT - BLEND_SHIFT)) - 1);
+    const uint32_t state = formula << FORMULA_SHIFT | blend << BLEND_SHIFT | (material.m_flags & M2Material::FLAGS::RENDER_STATE_MASK) << FLAGS_SHIFT;
+    const bool joined = element.m_flags & M2Element::FLAGS::OPTIMIZED;
+    const uint64_t owner = joined ? static_cast<uint64_t>(model->m_number) + 1 : 0;
+    const uint64_t triangles = M2MixHash(M2MixHash(model->m_shared->GetSortKey(), owner), static_cast<uint32_t>(element.index));
+    item.m_word = PackWords(static_cast<uint32_t>(element.m_type) << 16 | element.m_batch->m_materialLayer, state | static_cast<uint32_t>(triangles >> (64 - FLAGS_SHIFT)));
+    item.m_additive = 0;
+    key.m_words[0] = triangles;
+    key.m_words[1] = model->m_number;
+    key.m_words[2] = 0;
 }
 
 void MakeTransparentKey(const M2Element& element, bool addParticles, M2SortItem& item, M2SortKey& key) {

@@ -1,6 +1,5 @@
 #include <algorithm>
 #include <cstdint>
-#include <cstdlib>
 #include <cstring>
 #include <iterator>
 #include <span>
@@ -20,6 +19,7 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2ParticleBatches.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/Refusals.h"
 #include "engine/graphics/particles/ParticleRecords.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
@@ -83,20 +83,6 @@ namespace {
     uint32_t s_pass;
     /// The first batch that Find has not gone past.
     uint32_t s_cursor;
-
-    /**
-     * Debug feature: refuses each n-th of what is counted, where an environment variable says n. These ways out are otherwise taken
-     * only for some textures, or when the memory of the card is full.
-     */
-    bool IsRefused([[maybe_unused]] const char* variable, [[maybe_unused]] uint32_t number) {
-#ifdef WOWDECOMP_DEBUG_FEATURES
-        const char* value = getenv(variable);
-        const uint32_t every = value ? strtoul(value, nullptr, 10) : 0;
-        return every && number % every == every - 1;
-#else
-        return false;
-#endif
-    }
 
     /** Takes a new piece of the stream for a batch, or gives nullptr. */
     uint8_t* LockStream(CGxBuf*& buf, uint32_t vertexSize, uint32_t vertices) {

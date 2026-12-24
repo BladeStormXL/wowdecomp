@@ -36,6 +36,7 @@ struct M2Element {
         DEPTH_ONLY = 0x1, // Depth-sorted copy of a transparent batch drawn with color writes off.
         LIQUID_CLIP = 0x2, // Transparent batch above and below liquid; clipped by the liquid plane.
         OPTIMIZED = 0x4, // Uses the model's own optimized vertex and index buffers.
+        GROUPED = 0x8, // ModelGroups may draw it with those of other models.
     };
 
     M2_ELEMENT_TYPE m_type;

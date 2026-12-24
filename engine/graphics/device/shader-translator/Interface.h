@@ -49,6 +49,8 @@
 // a depth texture read through a comparison.
 #define GXVK_STAGE_SAMPLER_SHIFT 16
 #define GXVK_STAGE_COMPARE 0x80000000u
+// The image of a stage without a texture, opaque black, where a pixel program reads it. Slot 0 is a white one.
+#define GXVK_BLACK_SLOT 1
 
 #ifdef __cplusplus
 namespace GxVk {
