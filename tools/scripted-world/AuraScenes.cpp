@@ -12,6 +12,10 @@
 #include "game/spells/Types.h"
 #include "game/ui/framework/GameUI.h"
 #include "tools/scripted-world/Fields.h"
+#include <chrono>
+#include <map>
+#include <windows.h>
+#include <psapi.h>
 
 // Scene "auras": the auras and the casts of units, as an addon sees them. The server sends auras (applied, refreshed,
 // stacked, removed, a full update, 40 on one unit, on the character, its target, its pet, a unit that goes out of range
@@ -564,3 +568,142 @@ static void SceneAuras(Script& script) {
 }
 
 static SceneEntry s_auras("auras", "auras and casts as an addon sees them: applied, refreshed, stacked, removed, 40 on a unit, out of range and back, casts started, delayed, interrupted, channelled, the caster gone", SceneAuras);
+
+// ---- Scene "aura-load": what 200 units cost, with and without auras, and what an aura message costs. It checks
+// nothing: its numbers go to the log, not to the trace, and are not the same in two runs.
+
+static std::vector<Thing> s_crowd;
+static uint64_t s_memoryBefore, s_memoryUnits;
+static std::chrono::steady_clock::time_point s_framesStart;
+static uint32_t s_framesClock;
+
+static uint64_t MemoryNow() {
+    PROCESS_MEMORY_COUNTERS_EX counters = {};
+    counters.cb = sizeof(counters);
+    GetProcessMemoryInfo(GetCurrentProcess(), static_cast<PROCESS_MEMORY_COUNTERS*>(static_cast<void*>(&counters)), sizeof(counters));
+    return counters.PrivateUsage;
+}
+
+static void LogHandler(const char* what, uint32_t opcode) {
+    static std::map<uint32_t, std::pair<uint64_t, uint32_t>> last;
+    uint64_t nanoseconds;
+    uint32_t calls;
+    HandlerTime(opcode, &nanoseconds, &calls);
+    std::pair<uint64_t, uint32_t>& before = last[opcode];
+
+    if (calls > before.second) {
+        Log("measure: %s: %u messages, %u ns each", what, calls - before.second, static_cast<uint32_t>((nanoseconds - before.first) / (calls - before.second)));
+    }
+
+    before = { nanoseconds, calls };
+}
+
+static void SendCrowdAuras(uint32_t count, bool all, uint32_t duration) {
+    std::vector<AuraSlot> auras;
+
+    for (uint32_t i = 0; i < count; i++) {
+        auras.push_back({ static_cast<uint8_t>(i), s_plain[i], BUFF, 80, 1, i % 2 ? g_server.player.guid : s_crowd[0].guid, duration });
+    }
+
+    for (const Thing& unit : s_crowd) {
+        SendAuras(unit.guid, auras, all);
+    }
+}
+
+static void FramesStart() {
+    s_framesStart = std::chrono::steady_clock::now();
+    s_framesClock = ClockNow();
+}
+
+static void FramesEnd(const char* what) {
+    uint64_t microseconds = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - s_framesStart).count());
+    // Three frames of the clock are 50 ms.
+    uint32_t frames = (ClockNow() - s_framesClock) * 3 / 50;
+    Log("measure: %s: %u frames, %u us each", what, frames, frames ? static_cast<uint32_t>(microseconds / frames) : 0);
+}
+
+static void SceneAuraLoad(Script& script) {
+    BuildPlayer(0, 1519, PLACE[0], PLACE[1], PLACE[2], PLACE[3]);
+    StepsEnterWorld(script);
+
+    script.After(5000, "200 units arrive", [] {
+        FindPlainBuffs(40);
+        s_memoryBefore = MemoryNow();
+        s_crowd.clear();
+        Update update;
+
+        for (uint32_t i = 0; i < 200; i++) {
+            s_crowd.push_back(MakeUnit(900011, 7000 + i, "Aura Dummy", PLACE[0] + 3.0f + 1.5f * static_cast<float>(i % 20), PLACE[1] - 7.0f + 1.5f * static_cast<float>(i / 20), PLACE[2], 0.0f));
+            update.Create(s_crowd.back());
+        }
+
+        update.Send();
+    });
+    script.When("they are there", [] { return HasObject(s_crowd.front().guid) && HasObject(s_crowd.back().guid); }, 20000, [] {});
+    script.After(5000, "frames with 200 units without auras", FramesStart);
+    script.After(5000, "each unit gets 10 auras", [] {
+        FramesEnd("a frame with 200 units without auras");
+        s_memoryUnits = MemoryNow();
+        Log("measure: 200 units without auras: %d bytes each", static_cast<int32_t>((static_cast<int64_t>(s_memoryUnits) - static_cast<int64_t>(s_memoryBefore)) / 200));
+        SendCrowdAuras(10, false, 600000);
+    });
+    script.After(3000, "frames with 200 units with 10 auras", [] {
+        LogHandler("the first 10 auras of a unit, SMSG_AURA_UPDATE", SMSG_AURA_UPDATE);
+        Log("measure: 10 auras: %d bytes more for each unit", static_cast<int32_t>((static_cast<int64_t>(MemoryNow()) - static_cast<int64_t>(s_memoryUnits)) / 200));
+        FramesStart();
+    });
+    script.After(5000, "the 10 auras are refreshed, 20 times", [] {
+        FramesEnd("a frame with 200 units with 10 auras");
+    });
+
+    for (uint32_t round = 0; round < 20; round++) {
+        script.After(50, "10 auras refreshed", [round] { SendCrowdAuras(10, false, 600000 - 1000 * round); });
+    }
+
+    script.After(1000, "full updates of 10 auras, 20 times", [] {
+        LogHandler("10 auras refreshed, SMSG_AURA_UPDATE", SMSG_AURA_UPDATE);
+    });
+
+    for (uint32_t round = 0; round < 20; round++) {
+        script.After(50, "a full update of 10 auras", [round] { SendCrowdAuras(10, true, 500000 - 1000 * round); });
+    }
+
+    script.After(1000, "each unit gets 40 auras", [] {
+        LogHandler("a full update of 10 auras, SMSG_AURA_UPDATE_ALL", SMSG_AURA_UPDATE_ALL);
+        SendCrowdAuras(40, true, 400000);
+    });
+    script.After(3000, "full updates of 40 auras, 10 times", [] {
+        LogHandler("the first 40 auras of a unit, SMSG_AURA_UPDATE_ALL", SMSG_AURA_UPDATE_ALL);
+        Log("measure: 40 auras: %d bytes more for each unit than without auras", static_cast<int32_t>((static_cast<int64_t>(MemoryNow()) - static_cast<int64_t>(s_memoryUnits)) / 200));
+    });
+
+    for (uint32_t round = 0; round < 10; round++) {
+        script.After(50, "a full update of 40 auras", [round] { SendCrowdAuras(40, true, 300000 - 1000 * round); });
+    }
+
+    script.After(1000, "every unit starts a cast", [] {
+        LogHandler("a full update of 40 auras, SMSG_AURA_UPDATE_ALL", SMSG_AURA_UPDATE_ALL);
+
+        for (const Thing& unit : s_crowd) {
+            SendSpellStart(unit.guid, 0, SPELL_FIREBALL, 20000, s_crowd[0].guid);
+        }
+    });
+    script.After(1000, "frames with 200 units with 40 auras and a cast", [] {
+        LogHandler("a cast starts, SMSG_SPELL_START", SMSG_SPELL_START);
+        FramesStart();
+    });
+    script.After(5000, "the units are destroyed", [] {
+        FramesEnd("a frame with 200 units with 40 auras and a cast");
+
+        for (const Thing& unit : s_crowd) {
+            SendDestroy(unit.guid, false);
+        }
+    });
+    script.After(3000, "they are gone", [] {
+        Log("measure: after the 200 units: %d bytes more than before them", static_cast<int32_t>(static_cast<int64_t>(MemoryNow()) - static_cast<int64_t>(s_memoryBefore)));
+    });
+    StepsLogout(script);
+    StepsQuit(script);
+}
+
+static SceneEntry s_auraLoad("aura-load", "200 units, 10 then 40 auras on each, a cast on each: memory, time of an aura message and time of a frame, in the log", SceneAuraLoad);
