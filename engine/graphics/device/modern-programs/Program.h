@@ -28,6 +28,10 @@ const char* StageName(Stage stage);
 
 using ProgramDigest = std::array<std::byte, 16>;
 
+/// What a program has before its first part: its name, its digest, a version, its size and the number of its parts.
+/// The offset of each part follows.
+constexpr uint32_t PROGRAM_HEADER_BYTES = 32;
+
 /**
  * What the parts of a Direct3D 12 program say of it.
  */

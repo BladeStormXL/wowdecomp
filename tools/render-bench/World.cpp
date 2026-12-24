@@ -183,6 +183,10 @@ bool WorldSetPortals([[maybe_unused]] bool on) {
 #endif
 }
 
+void WorldSetOcclusion(bool on) {
+    CWorld::enables = on ? CWorld::enables | Enables::Enable_Culling : CWorld::enables & ~Enables::Enable_Culling;
+}
+
 bool WorldAddBuilding(const char* file, const C3Vector& position, CAaBox& bounds) {
     if (!s_map || s_building || !SFile::FileExists(file)) {
         return false;

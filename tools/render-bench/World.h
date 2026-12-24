@@ -53,6 +53,9 @@ void WorldClose();
  */
 bool WorldSetPortals(bool on);
 
+/** Whether the ground and the hidden walls of buildings hide what is behind them, as in the client. */
+void WorldSetOcclusion(bool on);
+
 /**
  * Puts one building in the open map, read at once; its groups are read as they come into view.
  *
