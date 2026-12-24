@@ -31,6 +31,7 @@ ModelMaterials::ModelMaterials(std::span<const ModelBatchSurface> batches) {
         GxVk::MaterialGpu material = {};
         const std::optional<ModelProgram> program = SetModelMaterial(material, surface);
         Batch& batch = this->m_batches.emplace_back();
+        batch.shared = given.shared;
 
         if (!program) {
             continue;
@@ -43,7 +44,8 @@ ModelMaterials::ModelMaterials(std::span<const ModelBatchSurface> batches) {
             record.textures[i] = texture == ModelBatchSurface::MISSING ? 0 : FindOrAdd(this->m_textures, texture) + 1;
         }
 
-        batch = { FindOrAdd(this->m_records, record), *program };
+        batch.record = FindOrAdd(this->m_records, record);
+        batch.program = *program;
     }
 
     this->m_batches.shrink_to_fit();

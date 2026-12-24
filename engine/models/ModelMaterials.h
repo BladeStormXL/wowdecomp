@@ -19,6 +19,8 @@ struct ModelBatchSurface {
     ModelSurface surface;
     /// The place of each texture in M2Data::textures, or MISSING.
     uint32_t textures[2] = { MISSING, MISSING };
+    /// FindSharedSurfaces.
+    uint64_t shared = 0;
 };
 
 /**
@@ -90,6 +92,11 @@ class ModelMaterials {
      */
     ModelMaterial Find(const ModelMaterialSet& set, uint32_t batch, uint32_t boneInfluences) const;
 
+    /// The surfaces a batch shares with others of the file, a bit each.
+    uint64_t SharedSurfaces(uint32_t batch) const {
+        return this->m_batches[batch].shared;
+    }
+
     /// Whether Acquire would give this set for these words.
     static bool Matches(const ModelMaterialSet& set, std::span<const uint32_t> words) {
         return std::ranges::equal(set.m_words, words);
@@ -105,6 +112,7 @@ class ModelMaterials {
     struct Batch {
         uint32_t record = NO_RECORD;
         ModelProgram program;
+        uint64_t shared = 0;
     };
 
     /// MaterialGpu, without what the formulas of the models do not read.

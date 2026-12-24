@@ -109,7 +109,7 @@ struct WorldDraw {
  * way, no room. Each is counted once.
  */
 struct UnreadyDraws {
-    /// Drawn with WorldDraw::standIn.
+    /// Drawn with WorldDraw::standIn, or by the programs of the game since CanDraw said no.
     uint32_t plainer = 0;
     uint32_t leftOut = 0;
 };
@@ -153,6 +153,13 @@ class WorldRenderer {
     virtual uint32_t AddShadow(const GxVk::ShadowGpu& shadow) = 0;
     /// The renderer writes firstLocal and localCount.
     virtual uint32_t AddLight(const GxVk::LightGpu& light, std::span<const GxVk::LocalLightGpu> locals) = 0;
+    /**
+     * Several settings, in much less time than one by one.
+     *
+     * @param lights  firstLocal and localCount say where its lights are in `locals`; the renderer changes them
+     * @return the number of the first; the others follow
+     */
+    virtual uint32_t AddLights(std::span<GxVk::LightGpu> lights, std::span<const GxVk::LocalLightGpu> locals) = 0;
     /// The number of the first; the others follow.
     virtual uint32_t AddObjects(std::span<const GxVk::ObjectGpu> objects) = 0;
     virtual uint32_t AddParameters(std::span<const C4Vector> rows) = 0;
@@ -219,11 +226,18 @@ class WorldRenderer {
     virtual void FinishStandIns() = 0;
 
     /**
+     * Whether a draw to the targets of now would find its pipeline, for who has another way to draw. It never waits: a pipeline that
+     * is not ready is asked for. On the main thread.
+     */
+    virtual bool CanDraw(const WorldPipeline& pipeline) = 0;
+
+    /**
      * On the main thread.
      *
      * @param firstInstance  from AddInstances
+     * @return false when nothing was drawn
      */
-    virtual void DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) = 0;
+    virtual bool DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) = 0;
     /**
      * The calls of DrawWorld since the last present that drew something else, or nothing, and what CountLeftOut added. On the main thread.
      */

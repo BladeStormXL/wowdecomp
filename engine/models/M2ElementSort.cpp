@@ -216,6 +216,19 @@ void MakeOpaqueKey(const M2Element& element, M2SortItem& item, M2SortKey& key) {
     key.m_words[2] = PackWords(model->m_number, batchState);
 }
 
+void MakeGroupedKey(const M2Element& element, uint32_t formula, M2SortItem& item, M2SortKey& key) {
+    const CM2Model* model = element.m_model;
+    const M2Material& material = model->m_shared->m_data->materials[element.m_batch->m_materialIndex];
+    const uint32_t state = formula << 16 | static_cast<uint32_t>(material.m_blendMode) << 8 | (material.m_flags & M2Material::FLAGS::RENDER_STATE_MASK);
+    const uint64_t shared = model->m_shared->GetSortKey();
+    const bool joined = element.m_flags & M2Element::FLAGS::OPTIMIZED;
+    item.m_word = PackWords(static_cast<uint32_t>(element.m_type) << 16 | element.m_batch->m_materialLayer, state);
+    item.m_additive = 0;
+    key.m_words[0] = shared;
+    key.m_words[1] = PackWords(joined ? model->m_number : 0, joined);
+    key.m_words[2] = PackWords(static_cast<uint32_t>(element.index), model->m_number);
+}
+
 void MakeTransparentKey(const M2Element& element, bool addParticles, M2SortItem& item, M2SortKey& key) {
     const CM2Model* model = element.m_model;
     const M2Data* data = model->m_shared->m_data;

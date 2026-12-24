@@ -197,6 +197,8 @@ class CM2Model {
     public:
     // SetWorldTransform resolves this sentinel from the model file options.
     static const uint32_t USE_MODEL_ALIGNMENT = 0xFFFFFFFFu;
+    /// A batch with less is not drawn.
+    static constexpr float LEAST_ALPHA = 0.0001f;
 
     enum INSTANCE_FLAGS : uint32_t {
         // Instance interpretation of raw creation flags; names describe current behavior.
@@ -311,6 +313,9 @@ class CM2Model {
     uint32_t m_materialReplacements;
     /// CGxDevice::m_frameCount of the last frame they may be drawn with in; -1 for none.
     int32_t m_materialsFrame;
+    /// Of ModelGroups: the last pass it was in, and its place there.
+    uint32_t m_groupPass;
+    uint32_t m_groupNumber;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: which bounds the model shows (0.5.3 CModelBase::m_boundsModel, with m_flags bit 1 telling a
     // sphere from a box). Appended after the 3.3.5 layout.
@@ -540,6 +545,14 @@ class CM2Model {
     int32_t InitializeLoaded();
     /** Whether its batches that allow it may be drawn together with those of other models of its file. */
     bool CanGroupBatches() const;
+    /// With the color and the texture weight of the batch.
+    float GetBatchAlpha(const M2Batch& batch) const;
+    /**
+     * Whether a batch is drawn with those that are blended: its material is, or the one of the layer it lies on, or it fades.
+     *
+     * @param alpha  GetBatchAlpha
+     */
+    static bool IsBatchTransparent(const M2Data& data, const M2Batch& batch, float alpha);
     /**
      * Finds the records of its textures, for GetMaterial. In each frame it is drawn in, on the main thread, once its textures are there.
      *

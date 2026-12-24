@@ -89,13 +89,13 @@ CVar* M2RegisterGpuParticles() {
 
 static bool GroupModelsCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
     const bool enable = SetOption(CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS, value);
-    ConsoleWrite(enable ? "Records of the models enabled." : "Records of the models disabled.", DEFAULT_COLOR);
+    ConsoleWrite(enable ? "Models drawn in groups." : "Models drawn one by one.", DEFAULT_COLOR);
     return true;
 }
 
 CVar* M2RegisterGroupModels() {
     static constexpr char DEFAULT_VALUE[] = "0";
-    return CVar::Register("M2GroupModels", "make the records the models of a file will be drawn together with", CVAR_FLAGS::CVAR_NONE, DEFAULT_VALUE, GroupModelsCallback, CATEGORY_GRAPHICS, false, nullptr, false);
+    return CVar::Register("M2GroupModels", "draw the models that share a file together", CVAR_FLAGS::CVAR_NONE, DEFAULT_VALUE, GroupModelsCallback, CATEGORY_GRAPHICS, false, nullptr, false);
 }
 
 int32_t CM2Cache::Initialize(uint32_t flags) {

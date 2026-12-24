@@ -10,6 +10,7 @@
 #include "engine/graphics/device/world-programs/Formulas.h"
 #include "engine/models/M2Data.h"
 #include "engine/models/ModelMaterials.h"
+#include "engine/models/ModelSurfaces.h"
 #include "tools/gx-vulkan-test/Test.h"
 
 using namespace GxVk;
@@ -27,6 +28,7 @@ class MaterialKeeper final : public WorldRenderer {
     uint32_t AddView(const ViewGpu&) override { return 0; }
     uint32_t AddShadow(const ShadowGpu&) override { return 0; }
     uint32_t AddLight(const LightGpu&, std::span<const LocalLightGpu>) override { return 0; }
+    uint32_t AddLights(std::span<LightGpu>, std::span<const LocalLightGpu>) override { return 0; }
     uint32_t AddObjects(std::span<const ObjectGpu>) override { return 0; }
     uint32_t AddParameters(std::span<const C4Vector>) override { return 0; }
     uint32_t AddInstances(std::span<const InstanceGpu>) override { return 0; }
@@ -58,7 +60,8 @@ class MaterialKeeper final : public WorldRenderer {
     bool PreparePipeline(const WorldPipeline&, bool) override { return false; }
     void StartPipelines() override {}
     void FinishStandIns() override {}
-    void DrawWorld(const WorldDraw&, uint32_t, uint32_t) override {}
+    bool CanDraw(const WorldPipeline&) override { return false; }
+    bool DrawWorld(const WorldDraw&, uint32_t, uint32_t) override { return false; }
     UnreadyDraws Unready() const override { return {}; }
     void CountLeftOut(uint32_t) override {}
     bool DrawParticles(const ParticleDraw&, uint32_t, uint32_t) override { return false; }
@@ -223,7 +226,62 @@ static void CheckCrowd() {
     Expect(keeper.kept.empty() && !keeper.wrong, "and none is left once they are gone");
 }
 
+/// Squares side by side, of two triangles each, and what some sections make of them.
+static void CheckSurfaces() {
+    std::vector<M2Vertex> points;
+    std::vector<uint16_t> vertices;
+
+    // The corners of each square twice, as a file has those whose normals differ.
+    for (uint32_t i = 0; i < 40; i++) {
+        M2Vertex point = {};
+        point.m_position = C3Vector(static_cast<float>(i % 20 / 2), static_cast<float>(i % 2), i < 20 ? 0.0f : -0.0f);
+        points.push_back(point);
+        vertices.push_back(static_cast<uint16_t>(39 - i));
+    }
+
+    std::vector<uint16_t> indices;
+    std::vector<M2SkinSection> sections;
+    // The place in the list of vertices of a corner, of the first copy or the second.
+    const auto corner = [](uint32_t number, uint32_t copy) { return static_cast<uint16_t>(39 - number - 20 * copy); };
+    const auto add = [&](std::initializer_list<std::array<uint16_t, 3>> triangles) {
+        M2SkinSection section = {};
+        section.indexStart = static_cast<uint16_t>(indices.size());
+        section.indexCount = static_cast<uint16_t>(3 * triangles.size());
+
+        for (const std::array<uint16_t, 3>& triangle : triangles) {
+            indices.insert(indices.end(), triangle.begin(), triangle.end());
+        }
+
+        sections.push_back(section);
+    };
+    add({ { corner(0, 0), corner(1, 0), corner(2, 0) }, { corner(1, 0), corner(2, 0), corner(3, 0) } });
+    // Its second triangle is one of the first section, from the other copies and turned.
+    add({ { corner(6, 0), corner(7, 0), corner(8, 0) }, { corner(3, 1), corner(1, 1), corner(2, 1) } });
+    // An edge in common is nothing.
+    add({ { corner(2, 0), corner(3, 0), corner(4, 0) } });
+    add({ { corner(10, 0), corner(11, 0), corner(12, 0) } });
+    // One that joins the fourth section to the first two.
+    add({ { corner(6, 1), corner(8, 1), corner(7, 1) }, { corner(12, 1), corner(11, 1), corner(10, 1) } });
+    add({ { corner(14, 0), corner(15, 0), corner(16, 0) } });
+
+    const uint16_t drawn[] = { 0, 1, 2, 3, 4, 5, 5 };
+    std::vector<M2Batch> batches;
+
+    for (const uint16_t section : drawn) {
+        M2Batch batch = {};
+        batch.m_skinSectionIndex = section;
+        batches.push_back(batch);
+    }
+
+    const std::vector<uint64_t> shared = FindSharedSurfaces({ batches, sections, indices, vertices, points });
+    Expect(shared.size() == batches.size() && shared[0] && shared[0] == shared[1], "two sections with a triangle in common share a surface");
+    Expect(!shared[2], "an edge in common is no surface");
+    Expect(shared[3] == shared[0] && shared[4] == shared[0], "and three that touch one another in turn are one");
+    Expect(shared[5] && shared[5] == shared[6] && shared[5] != shared[0], "the layers of a section share another");
+}
+
 void CheckModelMaterials() {
+    CheckSurfaces();
     CheckSharing();
     CheckElement();
     CheckNoRoom();

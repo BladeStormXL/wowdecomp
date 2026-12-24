@@ -723,6 +723,25 @@ void CM2Model::ReplaceTexture(uint32_t type, HTEXTURE texture) {
     this->m_runtimeFlags &= ~M2_FLAGS::M2_UNKNOWN_10;
 }
 
+float CM2Model::GetBatchAlpha(const M2Batch& batch) const {
+    const M2Data& data = *this->m_shared->m_data;
+    float alpha = this->m_alpha;
+
+    if (batch.m_colorIndex < data.colors.count) {
+        alpha *= this->m_colors[batch.m_colorIndex].m_alphaTrack.m_currentValue;
+    }
+
+    if (batch.m_textureCount) {
+        alpha *= this->m_textureWeights[data.textureWeightCombos[batch.m_textureWeightComboIndex]].m_currentValue;
+    }
+
+    return alpha;
+}
+
+bool CM2Model::IsBatchTransparent(const M2Data& data, const M2Batch& batch, float alpha) {
+    return data.materials[batch.m_materialIndex - batch.m_materialLayer].m_blendMode > M2BLEND_ALPHA_KEY || alpha < 0.99999f;
+}
+
 void CM2Model::UpdateMaterials(WorldRenderer& renderer) {
     JOBS_ASSERT_SERIAL();
     STORM_ASSERT(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
@@ -3706,6 +3725,8 @@ CM2Model::CM2Model() {
     this->m_materials = nullptr;
     this->m_materialReplacements = 0;
     this->m_materialsFrame = -1;
+    this->m_groupPass = 0;
+    this->m_groupNumber = 0;
     this->m_hitTestMode = HIT_TEST_RENDER;
     this->m_hitTestPrev = nullptr;
     this->m_hitTestNext = nullptr;

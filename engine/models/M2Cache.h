@@ -32,7 +32,8 @@ class CM2Cache {
         CACHE_FORCE_ADDITIVE_PARTICLE_SORT = 0x100,
         /// A program makes the quads of the particles. Without CACHE_BATCH_PARTICLES it changes nothing.
         CACHE_GPU_PARTICLES = 0x200,
-        /// The models have the records our own programs need to draw those of a file together. Nothing is drawn with them yet.
+        /// Our own programs draw the opaque batches of the models of a file together: ModelGroups. Those of the first pass are in one
+        /// list then, and CACHE_BATCH_DOODADS is for what has to stay with the programs of the game.
         CACHE_GROUP_MODELS = 0x400,
         CACHE_RUNTIME_OPTIONS = 0x7A0,
         CACHE_OPT_TIER1 = 0x2000,
