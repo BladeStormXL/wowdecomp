@@ -4,7 +4,7 @@
 //
 // Without a folder: the checks on containers, programs and modules made by the test itself, right and wrong ones, and
 // on small programs it compiles.
-// With a folder: the programs chosen for the ground must be in it, and every program of its containers is also
+// With a folder: the programs chosen for the ground and the buildings must be in it, and every program of its containers is also
 // translated, on several threads, and each module validated for Vulkan 1.3. With a second folder, each module is
 // compared, byte for byte, with <stage>/<file>.<entry>.spv there.
 //
@@ -456,6 +456,12 @@ int main(int argc, char** argv) {
         wrong += failed;
     }
 
+    {
+        const uint32_t failed = RunBuildingChecks();
+        printf("checks on the buildings: %u wrong\n", failed);
+        wrong += failed;
+    }
+
     if (!arguments.folder.empty()) {
         if (ContainersOf(arguments.folder).empty()) {
             printf("no container in %s\n", arguments.folder.string().c_str());
@@ -466,6 +472,9 @@ int main(int argc, char** argv) {
             const uint32_t failedGround = RunGroundFolderChecks(arguments.folder, Validator(arguments.validatorDll));
             printf("checks on the ground's programs of the folder: %u wrong\n", failedGround);
             wrong += failedGround;
+            const uint32_t failedBuildings = RunBuildingFolderChecks(arguments.folder, Validator(arguments.validatorDll));
+            printf("checks on the buildings' programs of the folder: %u wrong\n", failedBuildings);
+            wrong += failedBuildings;
             wrong += RunFolder(arguments);
         } else {
             DamagedOptions options;
