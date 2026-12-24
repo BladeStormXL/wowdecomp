@@ -784,7 +784,7 @@ void CBarrier::AddBarrierConvexPoly(C3Vector* verts, uint32_t count, float radiu
     }
 }
 
-void CWorldView::AddOccluder(const C3Vector& a, const C3Vector& b) {
+void CWorldView::AddOccluder(const C3Vector& a, const C3Vector& b, float bottom) {
     if (CWorldScene::camVec.z < -0.9f || CWorldScene::camVec.z > 0.9f) {
         return;
     }
@@ -807,6 +807,7 @@ void CWorldView::AddOccluder(const C3Vector& a, const C3Vector& b) {
     CWorldOccluder* occluder = CWorldOccluder::Alloc();
     occluder->m_points[0] = a;
     occluder->m_points[1] = b;
+    occluder->m_bottom = bottom;
     int32_t bucket = bucketA;
 
     if (bucketA != bucketB) {
@@ -854,6 +855,7 @@ void CWorldView::AddOccluder(const C3Vector& a, const C3Vector& b) {
                 CWorldOccluder* piece = CWorldOccluder::Alloc();
                 piece->m_points[0] = nearPoint;
                 piece->m_points[1] = point;
+                piece->m_bottom = bottom;
                 CWorldScene::sortTable.table[i].occluderList.LinkToTail(piece);
                 nearPoint = point;
             }
@@ -1369,7 +1371,13 @@ void CWorldScene::UpdateOcclusion(CSortEntry* entry) {
 
     while (occluder) {
         CWorldOccluder* next = entry->occluderList.Next(occluder);
-        occluder->ClipBufferUpdate();
+
+        // From inside a building, what is outside is seen through its ways out. A wall nearer than them stands in the
+        // building, and what it would hide is seen through the opening: only the walls behind may hide. The ground
+        // above follows the same rule.
+        if (occluder->IsBeyond(CWorldScene::s_occlusionNearDepth)) {
+            occluder->ClipBufferUpdate();
+        }
 
         // The occluder display (Enable_ShowOccluders, never set in 3.3.5): CWorldScene::RenderOccluders draws the
         // occluders kept here.
@@ -2244,10 +2252,10 @@ void CWorldScene::RenderOccluders() {
         vertex[1].p = occluder->m_points[1];
         vertex[1].n = normal1;
         vertex[2].p = occluder->m_points[0];
-        vertex[2].p.z = occluder->m_points[0].z - 100.0f;
+        vertex[2].p.z = occluder->m_bottom;
         vertex[2].n = normal2;
         vertex[3].p = occluder->m_points[1];
-        vertex[3].p.z = occluder->m_points[1].z - 100.0f;
+        vertex[3].p.z = occluder->m_bottom;
         vertex[3].n = normal3;
         vertex += 4;
 
@@ -3194,12 +3202,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     CMapRenderChunk::UpdatePools();
     CMapObj::UpdatePools();
     CDetailDoodad::UpdatePools();
-    memset(CWorldScene::s_clipBufferMask, 0, sizeof(CWorldScene::s_clipBufferMask));
-
-    for (uint32_t i = 0; i < sizeof(CWorldScene::s_clipBuffer) / sizeof(CWorldScene::s_clipBuffer[0]); i++) {
-        CWorldScene::s_clipBuffer[i] = -1000000.0f;
-    }
-
+    CWorldOcclusion::ClearBuffer();
     CWorldOcclusion::ClearVolumes();
     CWorldScene::AddWorldOccluders();
 

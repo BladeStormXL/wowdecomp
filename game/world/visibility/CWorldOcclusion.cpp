@@ -1,8 +1,8 @@
 #include "game/world/visibility/CWorldOcclusion.h"
+#include <algorithm>
 #include <cfloat>
 #include <malloc.h>
 #include <cmath>
-#include <cstring>
 #include "engine/math/C44Matrix.h"
 #include "engine/math/geometry/CAaBox.h"
 #include "engine/math/geometry/CAaSphere.h"
@@ -36,6 +36,30 @@ static int32_t aabbCornerSelectY[8] = { 0, 0, 1, 1, 0, 0, 1, 1 };
 static int32_t aabbCornerSelectZ[8] = { 0, 0, 0, 0, 1, 1, 1, 1 };
 
 static C3Vector s_clipBufferVerts[9];
+
+static constexpr int32_t CLIP_COLUMNS = 384;
+
+/// The height under which nothing is hidden in a column of the view yet.
+static constexpr float NOTHING_HIDDEN = -1000000.0f;
+
+/**
+ * What the walls of buildings hide in one column of the view. The ground hides all that is under its upper edge, down to the
+ * bottom of the view. A wall may hang above an opening, like a tower on an arch: it hides only what is between its two ends.
+ */
+struct WallSpan {
+    float bottom = 0.0f;
+    float top = NOTHING_HIDDEN;
+};
+
+static WallSpan s_wallSpans[CLIP_COLUMNS];
+
+/** Whether what goes from `bottom` to `top` in a column is behind the ground, behind a wall, or behind a wall that stands on the ground. */
+static bool IsHidden(int32_t column, float bottom, float top) {
+    const float ground = CWorldScene::s_clipBuffer[column];
+    const WallSpan& wall = s_wallSpans[column];
+
+    return top <= ground || (top <= wall.top && (bottom >= wall.bottom || ground >= wall.bottom));
+}
 
 static int32_t s_occlusionVolumesInit;
 
@@ -289,9 +313,7 @@ void CWorldOcclusion::UpdateBufferChunk(const C3Vector* verts, const float* heig
             }
 
             for (; x0 <= x1; x0++) {
-                if (!(CWorldScene::s_clipBufferMask[x0] & 1)) {
-                    CWorldScene::s_clipBuffer[x0] = -1000001.0f;
-                }
+                CWorldScene::s_clipBuffer[x0] = NOTHING_HIDDEN;
             }
         }
 
@@ -332,67 +354,49 @@ void CWorldOcclusion::UpdateBufferChunk(const C3Vector* verts, const float* heig
     }
 }
 
-void CWorldOcclusion::UpdateBuffer(const C3Vector* points, int32_t count, uint32_t flags) {
+void CWorldOcclusion::ClearBuffer() {
+    std::fill_n(CWorldScene::s_clipBuffer, CLIP_COLUMNS, NOTHING_HIDDEN);
+    std::fill_n(s_wallSpans, CLIP_COLUMNS, WallSpan());
+}
+
+void CWorldOcclusion::UpdateBuffer(const C3Vector& a, const C3Vector& b, float bottom) {
     if (!(CWorld::enables & Enables::Enable_Culling) || CWorldScene::camVec.z < -0.9f || CWorldScene::camVec.z > 0.9f) {
         return;
     }
 
-    C3Vector* projected = s_clipBufferVerts;
+    const C3Vector topA = a * CWorldScene::s_clipBufferMatrix;
+    const C3Vector topB = b * CWorldScene::s_clipBufferMatrix;
 
-    for (int32_t i = 0; i < count; i++) {
-        *projected = *points * CWorldScene::s_clipBufferMatrix;
-
-        float inv = 1.0f / projected->z;
-
-        if (inv > 0.0f) {
-            projected->x = projected->x * inv;
-            projected->y = inv * projected->y;
-        }
-
-        points++;
-        projected++;
+    if (topA.z < 0.027777778f || topB.z < 0.027777778f) {
+        return;
     }
 
-    for (int32_t i = 0; i < count - 1; i++) {
-        const C3Vector& p0 = s_clipBufferVerts[i];
-        const C3Vector& p1 = s_clipBufferVerts[i + 1];
+    // The depth is measured level with the ground: both ends of an upright line have the same.
+    const C3Vector underA = C3Vector(a.x, a.y, bottom) * CWorldScene::s_clipBufferMatrix;
+    const C3Vector underB = C3Vector(b.x, b.y, bottom) * CWorldScene::s_clipBufferMatrix;
+    const float scaleA = 1.0f / topA.z;
+    const float scaleB = 1.0f / topB.z;
+    const float top = std::min(topA.y * scaleA, topB.y * scaleB);
+    const float under = std::max(underA.y * scaleA, underB.y * scaleB);
 
-        if (p0.z < 0.027777778f || p1.z < 0.027777778f) {
-            continue;
-        }
+    if (under >= top) {
+        return;
+    }
 
-        float height = p1.y <= p0.y ? p1.y : p0.y;
-        int32_t x0 = CMath::fint_(p0.x * CBSCALE - 0.5f) + 192;
-        int32_t x1 = CMath::fint_(p1.x * CBSCALE - 0.5f) + 192;
+    const int32_t columnA = CMath::fint_(topA.x * scaleA * CBSCALE - 0.5f) + CLIP_COLUMNS / 2;
+    const int32_t columnB = CMath::fint_(topB.x * scaleB * CBSCALE - 0.5f) + CLIP_COLUMNS / 2;
+    const int32_t last = std::min(std::max(columnA, columnB), CLIP_COLUMNS - 1);
 
-        if (x1 < x0) {
-            int32_t swap = x0;
-            x0 = x1;
-            x1 = swap;
-        }
+    for (int32_t column = std::max(std::min(columnA, columnB), 0); column <= last; column++) {
+        WallSpan& span = s_wallSpans[column];
 
-        if (x0 < 0) {
-            x0 = 0;
-        }
-
-        if (x1 >= 384) {
-            x1 = 383;
-        }
-
-        if (flags & UPDATE_FLAG_MARK_MASK) {
-            if (x0 <= x1) {
-                memset(&CWorldScene::s_clipBufferMask[x0], 1, x1 - x0 + 1);
-
-                for (int32_t x = x0; x <= x1; x++) {
-                    float& clip = CWorldScene::s_clipBuffer[x];
-                    clip = height > clip ? height : clip;
-                }
-            }
-        } else {
-            for (int32_t x = x0; x <= x1; x++) {
-                float& clip = CWorldScene::s_clipBuffer[x];
-                clip = height > clip ? height : clip;
-            }
+        // One span is kept for each column: walls that meet make one, else the taller stays.
+        if (under <= span.top && top >= span.bottom) {
+            span.bottom = std::min(span.bottom, under);
+            span.top = std::max(span.top, top);
+        } else if (top - under > span.top - span.bottom) {
+            span.bottom = under;
+            span.top = top;
         }
     }
 }
@@ -413,7 +417,9 @@ uint32_t CWorldOcclusion::QueryBuffer(const C3Vector& center, float radius, uint
     view.x *= invZ;
     extent.x *= invZ;
     extent.y *= invZ;
-    view.y = extent.x + invZ * view.y;
+    view.y *= invZ;
+    const float bottom = view.y - extent.y;
+    view.y = extent.x + view.y;
 
     int32_t first = CMath::fint_((view.x - extent.y) * CBSCALE - 0.5f) + 192;
     int32_t last = CMath::fint_((extent.y + view.x) * CBSCALE - 0.5f) + 193;
@@ -431,7 +437,7 @@ uint32_t CWorldOcclusion::QueryBuffer(const C3Vector& center, float radius, uint
     }
 
     for (int32_t i = first; i <= last; i++) {
-        if (view.y > CWorldScene::s_clipBuffer[i]) {
+        if (!IsHidden(i, bottom, view.y)) {
             return 0;
         }
     }
@@ -446,6 +452,7 @@ uint32_t CWorldOcclusion::QueryBuffer(CAaBox* box, uint8_t flags) {
 
     float minX = FLT_MAX;
     float maxX = -FLT_MAX;
+    float minY = FLT_MAX;
     float maxY = -FLT_MAX;
     const C3Vector* corners[2] = { &box->b, &box->t };
 
@@ -472,6 +479,9 @@ uint32_t CWorldOcclusion::QueryBuffer(CAaBox* box, uint8_t flags) {
         if (maxY < y) {
             maxY = y;
         }
+
+        // A corner behind the camera has no place in the view: its lower end is unknown, and taken as the lowest.
+        minY = corner.z > 0.0f ? std::min(minY, y) : -FLT_MAX;
     }
 
     int32_t first = CMath::fint_(minX * CBSCALE - 0.5f) + 192;
@@ -490,13 +500,16 @@ uint32_t CWorldOcclusion::QueryBuffer(CAaBox* box, uint8_t flags) {
     }
 
     for (int32_t i = first; i <= last; i++) {
-        if (maxY > CWorldScene::s_clipBuffer[i]) {
+        if (!IsHidden(i, minY, maxY)) {
             return 0;
         }
     }
 
     return 2;
 }
+
+/// The lines placed by hand on some maps have no lower edge: they go under any ground.
+static constexpr float TO_THE_GROUND = -100000.0f;
 
 void CWorldScene::AddWorldOccluders() {
     for (uint32_t i = 0; i < 5; i++) {
@@ -507,13 +520,30 @@ void CWorldScene::AddWorldOccluders() {
         }
 
         for (uint32_t j = 0; j < data.m_count; j += 2) {
-            CWorldView::AddOccluder(data.m_verts[j], data.m_verts[j + 1]);
+            CWorldView::AddOccluder(data.m_verts[j], data.m_verts[j + 1], TO_THE_GROUND);
         }
     }
 }
 
+bool CWorldOccluder::IsBeyond(float depth) const {
+    const C4Plane& plane = CWorldScene::camPlane;
+
+    // Under the eye a view turned up would find even a far wall near: what is lower than the eye counts at its height.
+    const float lowest = std::max(this->m_bottom, CWorldScene::s_activeWorldView.z);
+
+    for (const C3Vector& point : this->m_points) {
+        const float across = plane.n.x * point.x + plane.n.y * point.y + plane.d;
+
+        if (across + plane.n.z * point.z <= depth || across + plane.n.z * std::min(point.z, lowest) <= depth) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 void CWorldOccluder::ClipBufferUpdate() {
-    CWorldOcclusion::UpdateBuffer(this->m_points, 2, CWorldOcclusion::UPDATE_FLAG_MARK_MASK);
+    CWorldOcclusion::UpdateBuffer(this->m_points[0], this->m_points[1], this->m_bottom);
 }
 
 WorldOccluderData::WorldOccluderData(int32_t mapId, float depth, C3Vector* verts, uint32_t count) {

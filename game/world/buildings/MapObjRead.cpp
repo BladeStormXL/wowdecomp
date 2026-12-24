@@ -414,23 +414,21 @@ void CMapObjGroup::HandleAntiportal() {
         float height = (verts[1]->z + verts[2]->z + verts[0]->z) * 0.33333334f;
         uint32_t above[3];
         uint32_t count = 0;
+        float bottom = height;
 
-        if (height < verts[0]->z) {
-            above[count++] = 0;
-        }
-
-        if (height < verts[1]->z) {
-            above[count++] = 1;
-        }
-
-        if (height < verts[2]->z) {
-            above[count++] = 2;
+        for (uint32_t k = 0; k < 3; k++) {
+            if (height < verts[k]->z) {
+                above[count++] = k;
+            } else {
+                bottom = verts[k]->z;
+            }
         }
 
         if (count >= 2) {
             CMapObjOccluder* occluder = CMapObj::AllocOccluder();
             occluder->m_start = *verts[above[0]];
             occluder->m_end = *verts[above[1]];
+            occluder->m_bottom = bottom;
             this->m_occluderList.LinkToTail(occluder);
         }
     }

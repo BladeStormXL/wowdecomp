@@ -4,6 +4,7 @@
 #include "game/world/lighting/WorldLightingConstants.h"
 #include "game/world/map/MapDefs.h"
 #include "engine/graphics/shader-effects/ShadowCache.h"
+#include <algorithm>
 #include <cfloat>
 #include <malloc.h>
 #include <cstring>
@@ -814,7 +815,9 @@ void CMap::PrepareMapObjDefs(bool addToScene) {
             for (CMapObjOccluder* occluder = group->m_occluderList.Head(); occluder; occluder = group->m_occluderList.Next(occluder)) {
                 C3Vector a = occluder->m_start * mapObjDef->mat;
                 C3Vector b = occluder->m_end * mapObjDef->mat;
-                CWorldView::AddOccluder(a, b);
+                const C3Vector underA = C3Vector(occluder->m_start.x, occluder->m_start.y, occluder->m_bottom) * mapObjDef->mat;
+                const C3Vector underB = C3Vector(occluder->m_end.x, occluder->m_end.y, occluder->m_bottom) * mapObjDef->mat;
+                CWorldView::AddOccluder(a, b, std::max(underA.z, underB.z));
             }
         }
 

@@ -154,6 +154,7 @@ static const char USAGE[] =
     "  can be repeated\n"
     "  -building-list <file>: more of them, one a line\n"
     "  -old-buildings 1: the newer buildings are drawn with the client's own programs, to compare\n"
+    "  -occlusion 0: nothing is left out because the ground or a hidden wall stands in front of it\n"
     "  -portals 0: the groups are drawn whatever the portals between them say; needs the debug features\n"
     "  -memory 1: prints the memory in use before each building is opened, and once the last is closed\n"
     "  -first-sight 1: prints the longest frame of each building up to its picture, without the wait for the files and the\n"
@@ -299,6 +300,7 @@ struct Options {
     std::vector<std::string> buildingLiquid;
     int32_t oldBuildings = 0;
     int32_t portals = 1;
+    bool occlusion = true;
     int32_t memory = 0;
     int32_t firstSight = 0;
     int32_t unready = 0;
@@ -705,6 +707,7 @@ static void OpenScene() {
 
     BuildingDraw::SetEnabled(!s_options.oldBuildings);
     WorldSetPortals(s_options.portals);
+    WorldSetOcclusion(s_options.occlusion);
     const int32_t mapId = WorldFindMap(scene.map.c_str());
     const C3Vector position(scene.position[0], scene.position[1], scene.position[2]);
 
@@ -1778,6 +1781,8 @@ static int Run(int argc, char** argv) {
                 puts("-portals 0 needs a program built with the debug features");
                 return EXIT_ARGUMENTS;
             }
+        } else if (option == "-occlusion") {
+            s_options.occlusion = atoi(value) != 0;
         } else if (option == "-memory") {
             s_options.memory = atoi(value);
         } else if (option == "-first-sight") {
