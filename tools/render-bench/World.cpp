@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <psapi.h>
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <iterator>
 #include <span>
@@ -91,7 +92,7 @@ void WorldShutdown() {
     WorldClose();
 
     if (s_circleTexture) {
-        HandleClose(HOBJECT(s_circleTexture));
+        HandleClose(std::bit_cast<HOBJECT>(s_circleTexture));
         s_circleTexture = nullptr;
     }
 
