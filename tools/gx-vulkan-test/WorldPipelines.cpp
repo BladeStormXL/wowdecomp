@@ -963,6 +963,64 @@ static void CheckModelSurfaces() {
             // A sphere map of its own, then that of a second texture there is not.
             && leavesOut({ .shader = 0x90, .secondCoordinates = true }, SECOND) && leavesOut({ .shader = 0x18, .secondCoordinates = true }, 0),
         "a model reads of its vertices only what its bones and textures need");
+
+    struct Newer {
+        ModelSurface surface;
+        /// Nothing for one no formula draws.
+        std::optional<uint32_t> formula;
+        /// GXVK_MODEL_COORDINATES_* of the first texture, then of the second.
+        uint32_t first = 0;
+        uint32_t second = 0;
+        bool readsSecondSet = false;
+    };
+    constexpr uint32_t SPHERE = GXVK_MODEL_COORDINATES_SPHERE;
+    constexpr uint32_t MOVED = GXVK_MODEL_COORDINATES_MOVED;
+    const Newer newer[] = {
+        // The numbers of the stock client are other effects here.
+        { { .shader = 0x8000, .textureCount = 2 }, GXVK_FORMULA_MODEL_OPAQUE_MOD2X_NA_ALPHA, 0, SPHERE },
+        { { .shader = 0x8001, .textureCount = 2, .moves = { true, true } }, GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA, MOVED, SPHERE },
+        { { .shader = 0x8002, .textureCount = 2 }, GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA_ALPHA, 0, SPHERE },
+        { { .shader = 0x8003, .textureCount = 3 }, std::nullopt },
+        { { .shader = 0x8004, .textureCount = 2 }, std::nullopt },
+        { { .shader = 0x8005, .textureCount = 2 }, GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA },
+        { { .shader = 0x8015, .textureCount = 2 }, std::nullopt },
+        { { .shader = 0x8020 }, GXVK_FORMULA_MODEL_OPAQUE },
+        { { .shader = 0x8021, .textureCount = 2 }, std::nullopt },
+        { { .shader = 0x8022 }, std::nullopt },
+        // One texture.
+        { { .shader = 0x0010, .moves = { true } }, GXVK_FORMULA_MODEL_MOD, MOVED },
+        { { .shader = 0x4010, .moves = { true } }, GXVK_FORMULA_MODEL_MOD, MOVED, 0, true },
+        { { .shader = 0x4090 }, GXVK_FORMULA_MODEL_MOD, SPHERE },
+        // Two: the second set only where the number says it, and what an opaque surface adds has an alpha.
+        { { .shader = 0x4011, .textureCount = 2, .moves = { true, true } }, GXVK_FORMULA_MODEL_MOD_MOD, MOVED, MOVED, true },
+        { { .shader = 0x0011, .textureCount = 2 }, GXVK_FORMULA_MODEL_MOD_MOD },
+        { { .shader = 0x0003, .textureCount = 2 }, GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA },
+        { { .shader = 0x4007, .textureCount = 2 }, GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA, 0, 0, true },
+        { { .shader = 0x401E, .textureCount = 2, .moves = { true, true } }, GXVK_FORMULA_MODEL_MOD_MOD2X_NA, MOVED, SPHERE },
+        { { .shader = 0x4091, .textureCount = 2 }, GXVK_FORMULA_MODEL_MOD_MOD, SPHERE, 0 },
+        { { .shader = 0x4014, .textureCount = 3 }, GXVK_FORMULA_MODEL_MOD_MOD2X, 0, 0, true },
+        // Two textures on the first set move with the matrix of the first: that of the second moves nothing, and the other none has for both.
+        { { .shader = 0x0014, .textureCount = 2, .moves = { false, true } }, GXVK_FORMULA_MODEL_MOD_MOD2X },
+        { { .shader = 0x0014, .textureCount = 2, .moves = { true, false } }, std::nullopt },
+        // A blend the game has not.
+        { { .shader = 0x0010, .blend = M2BLEND_COUNT }, std::nullopt },
+    };
+    const bool read = std::ranges::all_of(newer, [](const Newer& wanted) {
+        MaterialGpu record = {};
+        ModelSurface surface = wanted.surface;
+        surface.newer = true;
+        surface.textures[0] = 100;
+        surface.textures[1] = 101;
+        const std::optional<ModelProgram> program = SetModelMaterial(record, surface);
+
+        if (!program || !wanted.formula) {
+            return program.has_value() == wanted.formula.has_value();
+        }
+
+        return program->formula == *wanted.formula && program->unread == (wanted.readsSecondSet ? 0 : SECOND) && record.flags >> GXVK_MODEL_COORDINATES_SHIFT == (wanted.first | wanted.second << GXVK_MODEL_COORDINATES_BITS)
+            && record.textures[0] == 100 && record.textures[1] == (*wanted.formula >= GXVK_FORMULA_MODELS_TWO_TEXTURES ? 101 : 0);
+    });
+    Expect(read, "the numbers of a newer model ask for the same formulas where one of them does what they say, and for none elsewhere");
 }
 
 static void CheckModelPipelines(Test& test) {

@@ -42,6 +42,7 @@ std::vector<ModelBatchSurface> FindBatchSurfaces(const ModelData& model, const M
         const std::span<const ModelTextureStage> stages = drawn.Stages(one.batch);
         ModelBatchSurface& found = surfaces.emplace_back();
         found.surface.shader = one.batch.effect;
+        found.surface.newer = !(one.batch.flags & ModelBatch::F_STOCK_EFFECT);
         found.surface.textureCount = one.batch.stageCount;
         found.surface.secondCoordinates = stages.size() == 1 && stages[0].coordinates == 1;
         found.surface.blend = static_cast<M2BLEND>(material.blend);
