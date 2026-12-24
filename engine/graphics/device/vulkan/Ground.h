@@ -67,7 +67,7 @@ class Ground {
     ~Ground();
 
     void Create(Context& context, Frames& frames, Bindless& bindless, Pipelines& pipelines, FindPicture find, void* param);
-    /// Forgets everything: the device goes away.
+    /// Forgets everything: the device goes away. What was recorded has been submitted.
     void Destroy();
     uint32_t Generation() const { return this->m_generation; }
 

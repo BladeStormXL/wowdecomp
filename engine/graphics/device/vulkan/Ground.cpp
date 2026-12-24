@@ -294,7 +294,7 @@ void Ground::SetScreenPicture(GroundScreenPicture picture, VkImageView view) {
     this->m_screenViews[number] = view;
 
     // Before there is a ground nobody reads the slot: Begin finds what it shows.
-    if (!this->m_viewBlock.handle) {
+    if (!this->m_recordsPool) {
         return;
     }
 
@@ -775,20 +775,28 @@ void Ground::LookAtPictures(bool all) {
         return;
     }
 
-    for (Picture& picture : this->m_pictures) {
-        if (!picture.users || (picture.changed && !all)) {
+    this->m_newPictures = false;
+
+    for (size_t i = 0; i < this->m_pictures.size(); i++) {
+        if (!this->m_pictures[i].users || (this->m_pictures[i].changed && !all)) {
             continue;
         }
 
-        const GroundPicture image = this->m_find(this->m_findParam, picture.texture);
+        // The first use of a texture may run functions of the game, and those may have chunks made or gone.
+        const HTEXTURE texture = this->m_pictures[i].texture;
+        const GroundPicture image = this->m_find(this->m_findParam, texture);
+
+        if (i >= this->m_pictures.size() || this->m_pictures[i].texture != texture) {
+            continue;
+        }
+
+        Picture& picture = this->m_pictures[i];
 
         if (!picture.changed || image.number != picture.image.number || image.view != picture.image.view) {
             picture.image = image;
             picture.changed = ++this->m_pictureChanges;
         }
     }
-
-    this->m_newPictures = false;
 }
 
 void Ground::BeginSubmission(const GroundView& view, const GroundTables& tables) {
