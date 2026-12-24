@@ -377,7 +377,7 @@ bool LightPlacesWrite(const char* path, const char* maps) {
                 const RuleLight rule = RuleAt(map, place.at, std::fmod(std::max(static_cast<float>(time), 0.0f), DAY));
                 fprintf(file, "    client: light %5u set %5u direct %06x ambient %06x horizon %06x ground %06x fog %06x, skybox %u\n", light.lightId, light.paramsId, Hex(light.diffuse),
                     Hex(light.ambient), Hex(light.horizonAmbient), Hex(light.groundAmbient), Hex(light.skyColors[5]), light.skyboxes[0].m_row ? light.skyboxes[0].m_id : 0);
-                fprintf(file, "    fog given: end %.1f start %.3f density %.2f\n", light.givenFog.end, light.givenFog.startFraction, light.givenFog.density);
+                fprintf(file, "    fog given: end %.1f start %.3f for a part of %.3f, density %.2f\n", light.givenFog.end, light.givenFog.startFraction, light.givenFog.endPart, light.givenFog.density);
 
                 for (const int32_t mode : { 0, 1 }) {
                     const DayNight::CurrentLight& fog = lights[mode];

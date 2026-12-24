@@ -6,6 +6,7 @@
 #include <cstring>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 #include "engine/math/cmath.h"
 #include "engine/storm/storm.h"
@@ -325,12 +326,16 @@ struct Faults {
     uint32_t base = 0;      ///< the base light or its weight is not what the spheres leave
     uint32_t liquid = 0;    ///< a liquid with a light of its own is not told as one
     uint32_t fog = 0;       ///< the fog is not of the shape its mode has, or not what the rows give
+    uint32_t given = 0;     ///< the fog the state says the rows give is not the one they give
     uint32_t override = 0;  ///< a set that takes the place of the light is not told, or its colours are not the frame's
 
     uint32_t All() const {
-        return this->numbers + this->direction + this->rows + this->blend + this->covers + this->base + this->liquid + this->fog + this->override;
+        return this->numbers + this->direction + this->rows + this->blend + this->covers + this->base + this->liquid + this->fog + this->given + this->override;
     }
 };
+
+/** How many frames asked for a fog without an end, for one the covers alone tell to have none, and for an end by part. */
+uint32_t g_noEnd, g_noEndInCovers, g_partEnd;
 
 float WeightOf(const LightRow& light, const C3Vector& place) {
     const float dx = place.x - light.position[0], dy = place.y - light.position[1], dz = place.z - light.position[2];
@@ -349,8 +354,94 @@ float WeightOf(const LightRow& light, const C3Vector& place) {
 }
 
 bool SameFog(const DayNight::GivenFog& a, const DayNight::GivenFog& b) {
-    return Bits(a.end) == Bits(b.end) && Bits(a.startFraction) == Bits(b.startFraction) && Bits(a.density) == Bits(b.density);
+    return Bits(a.end) == Bits(b.end) && Bits(a.startFraction) == Bits(b.startFraction) && Bits(a.density) == Bits(b.density) && Bits(a.endPart) == Bits(b.endPart);
 }
+
+/** The fog the rows of a place give, added up light by light, each by what is left of it in the end. */
+struct FogSum {
+    double part = 0.0;    ///< the parts of the rows that give an end
+    double end = 0.0;     ///< their ends, each by its part
+    double start = 0.0;   ///< their starts, each by its part
+    double density = 0.0; ///< the densities of all rows, each by its part
+
+    void Add(double share, double rowEnd, double rowStart, double rowDensity) {
+        if (rowEnd > 0.0) {
+            this->part += share;
+            this->end += share * rowEnd;
+            this->start += share * rowStart;
+        }
+
+        this->density += share * std::max(rowDensity, 0.0);
+    }
+
+    /** A set at a time of the day, in half minutes. */
+    void AddSet(const LightParamsRow& params, int32_t time, double share) {
+        if (g_lightParamsTable.KindOf(params) != Formats::SourceKind::Modern) {
+            this->Add(share, DayNight::CalcIndividualColorFromDBRec(time, &params, 0), std::clamp(DayNight::CalcIndividualColorFromDBRec(time, &params, 1), -1.0f, 1.0f), 0.0);
+            return;
+        }
+
+        // The last row at or before the time, and the first after it: the day goes round. Midnight may be asked as -1.
+        time = std::max(time, 0);
+        const LightDataRow *before = nullptr, *after = nullptr;
+        int32_t since = 0, until = 0;
+
+        for (const LightDataRow& row : g_lightDataTable.Rows()) {
+            if (row.paramsId != params.id) {
+                continue;
+            }
+
+            const int32_t at = static_cast<int32_t>(row.time & 0xFFFF);
+            const int32_t ago = (time - at + 2880) % 2880;
+            const int32_t ahead = 2880 - ago;
+
+            if (!before || ago < since) {
+                before = &row;
+                since = ago;
+            }
+
+            if (!after || ahead < until) {
+                after = &row;
+                until = ahead;
+            }
+        }
+
+        if (!before) {
+            return;
+        }
+
+        const double t = before == after ? 0.0 : static_cast<double>(since) / (since + until);
+
+        for (const auto& [row, part] : { std::pair(before, 1.0 - t), std::pair(after, t) }) {
+            this->Add(share * part, row->fogEnd > 0.0f ? row->fogEnd : row->mainFogEndDist, row->fogScaler, row->fogDensity);
+        }
+    }
+
+    /** A light, in clear weather and in the storm of the frame. */
+    void AddLight(const DayNight::LightSets& sets, int32_t time, double share) {
+        const double storm = sets.storm ? DayNight::GetInfo()->stormBlend : 0.0;
+        this->AddSet(*sets.clear, time, share * (1.0 - storm));
+
+        if (storm > 0.0) {
+            this->AddSet(*sets.storm, time, share * storm);
+        }
+    }
+
+    bool Agrees(const DayNight::GivenFog& given) const {
+        if (std::fabs(given.density - this->density) > 1.0e-4 * std::max(this->density, 1.0) || std::fabs(given.endPart - this->part) > 1.0e-5) {
+            return false;
+        }
+
+        // Nothing left that gives an end: no end, to the last bit.
+        if (this->part <= 0.0) {
+            return given.end == 0.0f && given.startFraction == 0.0f && given.endPart == 0.0f;
+        }
+
+        // A part near 0 is what the rounding leaves of numbers near 1: the mean over it is less exact.
+        const double loose = this->part < 1.0e-3 ? 0.01 : 1.0e-4;
+        return std::fabs(given.end - this->end / this->part) <= loose * this->end / this->part && std::fabs(given.startFraction - this->start / this->part) <= loose;
+    }
+};
 
 /** Whether the rows of a cover and the part between them are those of the time, and give the numbers of the cover. */
 bool RowsAgree(const DayNight::LightCover& cover, float progression) {
@@ -424,6 +515,8 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
     float left = 1.0f;
     uint32_t spheres = 0, fullSpheres = 0;
     bool askedIsLit = false;
+    const uint32_t room[2] = { 32, 32 };
+    DayNight::LightQueue order(room);
 
     for (uint32_t i = 1; i < DayNight::g_areaLights.m_count; i++) {
         const LightRow& light = *DayNight::g_areaLights.m_data[i].m_rec;
@@ -437,6 +530,55 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
         spheres++;
         fullSpheres += weight >= 1.0f;
         askedIsLit = askedIsLit || &light == asked;
+        const float dx = place.x - light.position[0], dy = place.y - light.position[1], dz = place.z - light.position[2];
+        DayNight::LightQE entry;
+        entry.dist = dx * dx + dz * dz + dy * dy;
+        entry.subscript = &DayNight::g_areaLights.m_data[i];
+        order.Push(entry);
+    }
+
+    // The fog the rows give: what is left of each light once those blended after it are over it, then the sums.
+    if (!liquidHasLight) {
+        const int32_t time = CMath::fint_(progression * 2880.0f - 0.5f);
+        std::vector<std::pair<const LightRow*, double>> shares;
+        shares.emplace_back(baseSets.clear ? base : nullptr, 1.0);
+
+        while (!order.Empty()) {
+            const LightRow* light = order.Pop().subscript->m_rec;
+            const double weight = WeightOf(*light, place);
+
+            for (auto& share : shares) {
+                share.second *= 1.0 - weight;
+            }
+
+            shares.emplace_back(light, weight);
+        }
+
+        FogSum sum;
+
+        if (override) {
+            sum.AddSet(*override, time, 1.0);
+        } else {
+            for (const auto& [light, share] : shares) {
+                if (light && share > 0.0) {
+                    sum.AddLight(DayNight::SetsOfLight(*light, underWater), time, share);
+                }
+            }
+        }
+
+        now.given += !sum.Agrees(state.fog.given);
+        g_noEnd += sum.part <= 0.0;
+        g_partEnd += sum.part > 0.0 && sum.part < 1.0;
+    }
+
+    // The same from the covers alone: with nothing left of the base light and no row that gives an end, there is none.
+    if (!liquidHasLight && !override && state.newerMap && weather == 0.0f && state.baseWeight == 0.0f && state.coverCount < DayNight::LightState::COVERS) {
+        const auto givesEnd = [](const DayNight::LightCover& cover) { return !cover.hasData || (cover.given & (Column::FOG_END | Column::MAIN_FOG_END_DIST)) != 0; };
+
+        if (std::none_of(state.covers, state.covers + state.coverCount, givesEnd)) {
+            now.given += state.fog.given.end != 0.0f || state.fog.given.startFraction != 0.0f || state.fog.given.endPart != 0.0f;
+            g_noEndInCovers++;
+        }
     }
 
     now.base += !(state.baseLight == base && state.baseParams == baseSets.clear);
@@ -522,6 +664,7 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
     faults.base += now.base;
     faults.liquid += now.liquid;
     faults.fog += now.fog;
+    faults.given += now.given;
     faults.override += now.override;
 
     fprintf(file, "mode %d ", DayNight::GetFogMode());
@@ -530,10 +673,10 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
         fprintf(file, "set %d in place of the light%s ", static_cast<int32_t>(info.overrideLightParamsId), state.overrideLight ? "" : " (none)");
     }
 
-    fprintf(file, "%u %s %08x %s %s %d: light %u set %u skybox %u direct %06x ambient %06x horizon %06x ground %06x fog %06x end %08x start %08x rate %08x given %g %g %g shadow %08x sun %08x %08x %08x base %u set %u left %08x covers %u", asked ? asked->id : 0,
+    fprintf(file, "%u %s %08x %s %s %d: light %u set %u skybox %u direct %06x ambient %06x horizon %06x ground %06x fog %06x end %08x start %08x rate %08x given %g %g %g %g shadow %08x sun %08x %08x %08x base %u set %u left %08x covers %u", asked ? asked->id : 0,
         middle ? "middle" : "ring", Bits(progression), weather > 0.0f ? "storm" : "clear", liquidHasLight ? "liquid-light" : underWater ? "under" : "above", liquid, state.lightId, state.paramsId, state.skybox, Hex(state.direct),
         Hex(state.ambient), Hex(state.horizonAmbient), Hex(state.groundAmbient), Hex(state.fog.color), Bits(state.fog.end), Bits(state.fog.startFraction), Bits(state.fog.rate), state.fog.given.end, state.fog.given.startFraction,
-        state.fog.given.density, Bits(state.shadowOpacity), Bits(state.sunDirection.x), Bits(state.sunDirection.y),
+        state.fog.given.density, state.fog.given.endPart, Bits(state.shadowOpacity), Bits(state.sunDirection.x), Bits(state.sunDirection.y),
         Bits(state.sunDirection.z), state.baseLight ? state.baseLight->id : 0, state.baseParams ? state.baseParams->id : 0, Bits(state.baseWeight), count);
 
     for (uint32_t i = 0; i < count; i++) {
@@ -724,9 +867,10 @@ bool LightFramesWrite(const char* path, const char* mapName, const char* less) {
     DayNight::UnloadMap();
     DayNight::g_areaLights.SetCount(0);
     char summary[512];
-    snprintf(summary, sizeof(summary), "light of frames: %u frames on map %d, %u lights; faults: %u numbers, %u direction, %u rows, %u blend, %u covers, %u base, %u liquid, %u fog, %u override", frames, map, lights, faults.numbers,
-        faults.direction, faults.rows, faults.blend, faults.covers, faults.base, faults.liquid, faults.fog, faults.override);
+    snprintf(summary, sizeof(summary), "light of frames: %u frames on map %d, %u lights; faults: %u numbers, %u direction, %u rows, %u blend, %u covers, %u base, %u liquid, %u fog, %u given fog, %u override", frames, map, lights, faults.numbers,
+        faults.direction, faults.rows, faults.blend, faults.covers, faults.base, faults.liquid, faults.fog, faults.given, faults.override);
     fprintf(file, "%s\n", summary);
+    fprintf(file, "the fog the rows give: %u frames without an end, %u of them told by the covers alone; %u with an end for a part of the blend\n", g_noEnd, g_noEndInCovers, g_partEnd);
     printf("%s\n", summary);
     return fclose(file) == 0 && faults.All() == 0;
 }
