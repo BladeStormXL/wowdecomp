@@ -90,7 +90,15 @@ std::unique_ptr<ModelData> ReadModel(Bytes file, const ModelReadContext& context
         return nullptr;
     }
 
-    return version == STOCK_VERSION ? ReadStockModel(source, context, notes) : ReadNewerModel(file, source, chunked, context, notes);
+    return ReadGuarded(report, "model", [&]() -> std::unique_ptr<ModelData> {
+        if (version == STOCK_VERSION) {
+            // A stock block inside a chunk is read as a stock file: what the chunks beside it say is not read.
+            notes.stockBlocksInChunks += chunked;
+            return ReadStockModel(source, context, notes);
+        }
+
+        return ReadNewerModel(file, source, chunked, context, notes);
+    });
 }
 
 std::unique_ptr<ModelSkin> ReadModelSkin(Bytes skinFile, Bytes modelFile, const ModelData& model, ModelGeometrySink* sink, ReadReport& report, ModelReadNotes* notes) {
@@ -105,15 +113,15 @@ std::unique_ptr<ModelSkin> ReadModelSkin(Bytes skinFile, Bytes modelFile, const 
     SkinLayout layout;
     layout.newer = IsNewer(version);
     layout.secondFlags = version >= LAST_MODERN_VERSION;
-    return ReadSkinFile(skinFile, needs, layout, model, sink, report, notes ? *notes : local);
+    return ReadGuarded(report, "skin", [&] { return ReadSkinFile(skinFile, needs, layout, model, sink, report, notes ? *notes : local); });
 }
 
 std::unique_ptr<ModelSequenceKeys> ReadModelSequenceKeys(Bytes file, const ModelData& model, uint32_t sequence, ReadReport& report, ModelReadNotes* notes) {
-    return ReadKeys(file, model.skeleton->sequences, model.lateKeys, model.tracks, sequence, report, notes);
+    return ReadGuarded(report, "keys", [&] { return ReadKeys(file, model.skeleton->sequences, model.lateKeys, model.tracks, sequence, report, notes); });
 }
 
 std::unique_ptr<ModelSequenceKeys> ReadSkeletonSequenceKeys(Bytes file, const SkeletonData& skeleton, uint32_t sequence, ReadReport& report, ModelReadNotes* notes) {
-    return ReadKeys(file, skeleton.sequences, skeleton.lateKeys, skeleton.tracks, sequence, report, notes);
+    return ReadGuarded(report, "keys", [&] { return ReadKeys(file, skeleton.sequences, skeleton.lateKeys, skeleton.tracks, sequence, report, notes); });
 }
 
 std::unique_ptr<BoneSetData> ReadBoneSet(Bytes file, ReadReport& report, ModelReadNotes* notes) {
@@ -151,11 +159,13 @@ std::unique_ptr<BoneSetData> ReadBoneSet(Bytes file, ReadReport& report, ModelRe
         return nullptr;
     }
 
-    Arena arena(bones.size() + matrices.size() + 64);
-    auto set = std::make_unique<BoneSetData>();
-    set->bones = arena.Copy<uint16_t>(bones, bones.size() / 2);
-    set->matrices = arena.Copy<float>(matrices, matrices.size() / sizeof(float));
-    set->block = arena.Finish();
-    all.blockBytes += set->block.size;
-    return set;
+    return ReadGuarded(report, "bone set", [&] {
+        Arena arena(bones.size() + matrices.size() + 64, MemoryCeiling(file.size()));
+        auto set = std::make_unique<BoneSetData>();
+        set->bones = arena.Copy<uint16_t>(bones, bones.size() / 2);
+        set->matrices = arena.Copy<float>(matrices, matrices.size() / sizeof(float));
+        set->block = arena.Finish();
+        all.blockBytes += set->block.size;
+        return set;
+    });
 }

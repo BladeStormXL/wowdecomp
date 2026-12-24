@@ -63,7 +63,7 @@ constexpr uint16_t LAST_NEWER_BLEND = 7;
 class BlockReader {
     public:
     BlockReader(const Source& source, const BlockLayout& layout, const ModelChunks* chunks, const ModelReadContext& context, ModelReadNotes& notes, Arena& arena)
-        : m_source(source), m_block(source.block), m_layout(layout), m_chunks(chunks), m_context(context), m_notes(notes), m_arena(arena) {}
+        : m_source(source), m_block(source.block), m_layout(layout), m_chunks(chunks), m_context(context), m_notes(notes), m_arena(arena), m_names(arena.Ceiling()) {}
 
     std::unique_ptr<ModelData> Read();
 
@@ -92,10 +92,15 @@ class BlockReader {
             return false;
         }
 
+        text = this->TextOf(array);
+        return true;
+    }
+
+    /// The same for an array that was checked.
+    std::string_view TextOf(ArrayRef array) const {
         const Bytes bytes = m_block.subspan(array.count ? array.offset : 0, array.count);
         const auto zero = std::find(bytes.begin(), bytes.end(), std::byte(0));
-        text = Formats::Characters(bytes.first(static_cast<size_t>(zero - bytes.begin())));
-        return true;
+        return Formats::Characters(bytes.first(static_cast<size_t>(zero - bytes.begin())));
     }
 
     /// A file named by number, with its name when a table gives one.
@@ -208,9 +213,9 @@ bool BlockReader::ReadTextures() {
         ModelTexture& texture = textures[i];
         texture.kind = Load<uint32_t>(m_block, at);
         texture.flags = Load<uint32_t>(m_block, at + 4);
-        std::string_view name;
+        const ArrayRef nameAt = LoadArray(m_block, at + 8);
 
-        if (!this->Text(LoadArray(m_block, at + 8), "textures", name)) {
+        if (!CheckArray(m_source, nameAt, 1, "textures")) {
             return false;
         }
 
@@ -219,7 +224,7 @@ bool BlockReader::ReadTextures() {
             m_notes.texturesWithoutNumber += !listed;
             texture.file = this->FileByNumber(listed ? Load<uint32_t>(numbers, static_cast<size_t>(i) * 4) : 0);
         } else {
-            texture.file.name = m_names.Add(name);
+            texture.file.name = m_names.Add(this->TextOf(nameAt));
         }
     }
 
@@ -893,8 +898,9 @@ std::unique_ptr<ModelData> ReadModelBlock(const Source& source, const BlockLayou
     const uint64_t vertexBytes = std::min<uint64_t>(static_cast<uint64_t>(vertices.count) * VERTEX_SIZE, block.size());
     size_t capacity = static_cast<size_t>(block.size() - vertexBytes) * 3 / 2 + 4096;
 
-    for (;;) {
-        Arena arena(capacity);
+    // The first size is a guess; the second is what the first read needed.
+    for (uint32_t pass = 0; pass < 2; pass++) {
+        Arena arena(capacity, MemoryCeiling(std::max(block.size(), chunks ? chunks->fileBytes : 0)));
         ModelReadNotes attempt = notes;
         BlockReader reader(source, layout, chunks, context, attempt, arena);
         std::unique_ptr<ModelData> model = reader.Read();
@@ -915,6 +921,9 @@ std::unique_ptr<ModelData> ReadModelBlock(const Source& source, const BlockLayou
         notes = attempt;
         return model;
     }
+
+    source.Refuse("memory", "the second read needed more than the first");
+    return nullptr;
 }
 
 bool FindModelBlock(Bytes file, Source& source, bool& chunked) {

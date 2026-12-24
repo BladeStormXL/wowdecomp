@@ -84,6 +84,15 @@ bool ModelUse(const ModelSkin& skin, const ModelCheckSink& sink, const ModelData
 bool ModelUse(const ModelSequenceKeys& keys, const ModelTrackCounts& counts);
 bool ModelUse(const BoneSetData& set);
 
+/** A number made of every byte of the block of an asset, the same wherever the block lies in memory. */
+uint64_t ModelBlockDigest(const ModelBlock& block);
+
+/**
+ * Reads small files made to ask for much memory or much time, each with a twin that is whole. False, with a line
+ * marked, when one is read, takes the memory it asks for, or when a twin is refused.
+ */
+bool ModelCrafted();
+
 namespace Formats {
 class FileNames;
 }

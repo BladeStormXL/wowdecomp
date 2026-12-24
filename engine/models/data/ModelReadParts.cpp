@@ -11,11 +11,11 @@ void ModelBlock::Free::operator()(std::byte* bytes) const {
 
 namespace ModelReading {
 
-Arena::Arena(size_t capacity) : m_capacity(std::max<size_t>(capacity, 64)) {
+Arena::Arena(size_t capacity, size_t ceiling) : m_capacity(std::max<size_t>(std::min(capacity, ceiling), 64)), m_ceiling(std::max<size_t>(ceiling, 64)) {
     m_bytes = static_cast<std::byte*>(calloc(1, m_capacity));
 
     if (!m_bytes) {
-        m_capacity = 0;
+        throw ArenaOut{ false };
     }
 }
 
@@ -29,6 +29,11 @@ Arena::~Arena() {
 
 void* Arena::Take(size_t size, size_t align) {
     const size_t at = (m_used + align - 1) & ~(align - 1);
+
+    if (size > m_ceiling || at > m_ceiling - size) {
+        throw ArenaOut{ true };
+    }
+
     m_used = at + size;
 
     if (m_spill.empty() && m_used <= m_capacity) {
@@ -39,7 +44,7 @@ void* Arena::Take(size_t size, size_t align) {
     std::byte* const piece = static_cast<std::byte*>(calloc(1, std::max<size_t>(size, 16)));
 
     if (!piece) {
-        throw std::bad_alloc();
+        throw ArenaOut{ false };
     }
 
     m_spill.push_back(piece);
@@ -88,6 +93,10 @@ uint32_t Names::Add(std::string_view text) {
         return 0;
     }
 
+    if (text.size() >= m_ceiling || m_text.size() >= m_ceiling - text.size()) {
+        throw ArenaOut{ true };
+    }
+
     const uint32_t at = static_cast<uint32_t>(m_text.size());
     m_text.append(text);
     m_text.push_back('\0');
@@ -128,7 +137,13 @@ bool ReadTrackHead(TrackContext& context, size_t at, bool hasValues, ModelKeyKin
     }
 
     raw.count = raw.times.count;
-    context.notes->loopTracksSeveralLists += out.loop != ModelTrackBase::NO_LOOP && raw.count > 1;
+
+    if (out.loop != ModelTrackBase::NO_LOOP && raw.count > 1) {
+        // The time of a loop reads the first list whatever the sequence is: the others are never played.
+        context.notes->loopTracksSeveralLists++;
+        raw.count = 1;
+    }
+
     return true;
 }
 
@@ -362,6 +377,14 @@ bool ReadSequences(const SkeletonArrays& arrays, Arena& arena, ModelReadNotes& n
         }
     }
 
+    // The chains and the rings of the files are a few sequences long. Long ones on every sequence would cost the
+    // square of their count.
+    constexpr uint64_t WALK_BASE = 1 << 20;
+    constexpr uint64_t WALK_TIMES = 64;
+    const uint64_t longest = WALK_BASE + static_cast<uint64_t>(count) * WALK_TIMES;
+    uint64_t walked = 0;
+    const auto tooLong = [&] { return arrays.sequences.Refuse("sequences", "the aliases and the shared keys of the sequences form chains too long to follow"); };
+
     for (uint32_t i = 0; i < count; i++) {
         const ModelSequence& sequence = sequences[i];
 
@@ -378,6 +401,12 @@ bool ReadSequences(const SkeletonArrays& arrays, Arena& arena, ModelReadNotes& n
             }
         }
 
+        walked += steps;
+
+        if (walked > longest) {
+            return tooLong();
+        }
+
         if (sequence.flags & ModelSequence::F_KEYS_HELD) {
             continue;
         }
@@ -391,6 +420,11 @@ bool ReadSequences(const SkeletonArrays& arrays, Arena& arena, ModelReadNotes& n
             }
         }
 
+        walked += steps;
+
+        if (walked > longest) {
+            return tooLong();
+        }
     }
 
     notes.blendOutFromIn += blendCopied;

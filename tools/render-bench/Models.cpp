@@ -1150,6 +1150,7 @@ void Check::WriteSamples() const {
 }
 
 bool Check::Run() {
+    m_faults += !ModelCrafted();
     this->LoadNames();
     std::vector<std::string> names;
     StartupListFiles(".skin", names);

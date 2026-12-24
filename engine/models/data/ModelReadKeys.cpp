@@ -75,6 +75,9 @@ std::unique_ptr<ModelSequenceKeys> ReadLateKeys(const Source parts[3], std::span
         capacity += count * sizeof(ModelKeys<float>) + 16;
     }
 
+    const size_t fileBytes = parts[0].block.size() + parts[1].block.size() + parts[2].block.size();
+    size_t keyBytes = 0;
+
     for (ModelLateKeys& list : checked) {
         if (!CheckList(parts, list, notes)) {
             if (!parts[0].report->Refused()) {
@@ -84,10 +87,22 @@ std::unique_ptr<ModelSequenceKeys> ReadLateKeys(const Source parts[3], std::span
             return nullptr;
         }
 
-        capacity += static_cast<size_t>(list.timeCount) * 4 + static_cast<size_t>(list.valueCount) * VALUE_SIZES[list.kind] + 32;
+        const size_t bytes = static_cast<size_t>(list.timeCount) * 4 + static_cast<size_t>(list.valueCount) * VALUE_SIZES[list.kind];
+        capacity += bytes + 32;
+        keyBytes += bytes;
+
+        // The lists may lie on one another: together they may not ask for much more than the file holds.
+        if (keyBytes > MemoryCeiling(fileBytes)) {
+            parts[0].report->Refuse("keys: memory: the lists ask for more than " + std::to_string(MEMORY_TIMES) + " times the size of the file");
+            return nullptr;
+        }
     }
 
-    Arena arena(capacity);
+    if (fileBytes) {
+        notes.mostKeyBytesPerFileByte = std::max(notes.mostKeyBytesPerFileByte, static_cast<double>(keyBytes) / static_cast<double>(fileBytes));
+    }
+
+    Arena arena(capacity, capacity);
     auto keys = std::make_unique<ModelSequenceKeys>();
     keys->sequence = sequence;
     Fill(parts, checked, counts, arena, keys->vectors);

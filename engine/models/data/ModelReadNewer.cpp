@@ -100,6 +100,7 @@ std::unique_ptr<ModelData> ReadNewerModel(Bytes file, const Source& source, bool
     }
 
     ModelChunks chunks;
+    chunks.fileBytes = file.size();
     const bool walked = Formats::WalkCatalog(file, 0, MODEL, nullptr, *source.report, [&](const Chunk& chunk) {
         switch (chunk.tag) {
             case T("MD21"): break;
@@ -220,25 +221,33 @@ std::unique_ptr<SkeletonData> ReadSkeleton(Bytes file, ReadReport& report, Model
         return nullptr;
     }
 
-    for (size_t capacity = file.size() * 3 / 2 + 4096;;) {
-        Arena arena(capacity);
-        ModelReadNotes attempt = all;
-        auto skeleton = std::make_unique<SkeletonData>();
+    return ReadGuarded(report, "skeleton", [&]() -> std::unique_ptr<SkeletonData> {
+        size_t capacity = file.size() * 3 / 2 + 4096;
 
-        if (!ReadSkeletonChunks(chunks, attempt, arena, *skeleton)) {
-            return nullptr;
+        // The first size is a guess; the second is what the first read needed.
+        for (uint32_t pass = 0; pass < 2; pass++) {
+            Arena arena(capacity, MemoryCeiling(file.size()));
+            ModelReadNotes attempt = all;
+            auto skeleton = std::make_unique<SkeletonData>();
+
+            if (!ReadSkeletonChunks(chunks, attempt, arena, *skeleton)) {
+                return nullptr;
+            }
+
+            if (arena.Spilled()) {
+                capacity = arena.Needed();
+                all.blocksMadeTwice++;
+                continue;
+            }
+
+            skeleton->block = arena.Finish();
+            attempt.blocksMadeTwice = all.blocksMadeTwice;
+            attempt.blockBytes += skeleton->block.size;
+            all = attempt;
+            return skeleton;
         }
 
-        if (arena.Spilled()) {
-            capacity = arena.Needed();
-            all.blocksMadeTwice++;
-            continue;
-        }
-
-        skeleton->block = arena.Finish();
-        attempt.blocksMadeTwice = all.blocksMadeTwice;
-        attempt.blockBytes += skeleton->block.size;
-        all = attempt;
-        return skeleton;
-    }
+        report.Refuse("skeleton: memory: the second read needed more than the first");
+        return nullptr;
+    });
 }

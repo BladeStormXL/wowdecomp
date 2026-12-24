@@ -19,13 +19,32 @@ using Formats::Fits;
 using Formats::Load;
 
 /**
+ * What an asset may take for a file of `fileBytes`. The lists of a file may lie on one another, so that a small file
+ * could ask for any amount: past this the file is refused. Of the files of the game, the model that holds the most
+ * for its size holds 1.5 times its file, a skeleton 1.1 times, and no file of keys gives more bytes of keys than it
+ * has.
+ */
+inline constexpr size_t MEMORY_TIMES = 4;
+inline constexpr size_t MEMORY_BASE = 64 * 1024;
+
+inline size_t MemoryCeiling(size_t fileBytes) {
+    return fileBytes * MEMORY_TIMES + MEMORY_BASE;
+}
+
+/** Thrown by an arena that may give no more, or that the system gave no memory. ReadGuarded makes a refusal of it. */
+struct ArenaOut {
+    bool overCeiling = false;
+};
+
+/**
  * The memory of one asset. It is one block whose size is first an estimate from the size of the file. When that was
- * too small the arena goes on in other pieces and counts what it needed: the reader then reads again into a block
- * of that size, so that an asset is always one block. A block larger than needed is cut in place.
+ * too small the arena goes on in other pieces and counts what it needed: the reader then reads once more into a block
+ * of that size, so that an asset is always one block. A block larger than needed is cut in place. It never gives
+ * more than `ceiling` in all.
  */
 class Arena {
     public:
-    explicit Arena(size_t capacity);
+    Arena(size_t capacity, size_t ceiling);
     ~Arena();
     Arena(const Arena&) = delete;
     Arena& operator=(const Arena&) = delete;
@@ -67,6 +86,10 @@ class Arena {
         return m_used;
     }
 
+    size_t Ceiling() const {
+        return m_ceiling;
+    }
+
     /// The block, cut to what was used. Only for an arena that did not spill.
     ModelBlock Finish();
 
@@ -75,9 +98,24 @@ class Arena {
 
     std::byte* m_bytes = nullptr;
     size_t m_capacity = 0;
+    size_t m_ceiling = 0;
     size_t m_used = 0;
     std::vector<std::byte*> m_spill;
 };
+
+/// Runs a reader and turns an arena that gave out, or a list the system has no memory for, into a refusal.
+template <class Read>
+auto ReadGuarded(ReadReport& report, std::string_view format, Read&& read) -> decltype(read()) {
+    try {
+        return read();
+    } catch (const ArenaOut& out) {
+        report.Refuse(std::string(format) + (out.overCeiling ? ": memory: the file asks for more than " + std::to_string(MEMORY_TIMES) + " times its size" : ": memory: there is none left for it"));
+    } catch (const std::bad_alloc&) {
+        report.Refuse(std::string(format) + ": memory: there is none left for it");
+    }
+
+    return nullptr;
+}
 
 /** A block whose arrays are a count and an offset from its start: a model block, a skin, the data of a chunk. */
 struct Source {
@@ -113,7 +151,8 @@ bool ReadWords(const Source& source, Arena& arena, ArrayRef array, std::string_v
 /** The texts an asset keeps: the names of its files. The first byte is a zero. */
 class Names {
     public:
-    Names() : m_text(1, '\0') {}
+    /// The records of a file may all name the same long text: the names take no more than the arena may give.
+    explicit Names(size_t ceiling) : m_text(1, '\0'), m_ceiling(ceiling) {}
 
     /// The offset of the text in the names; 0 for an empty text.
     uint32_t Add(std::string_view text);
@@ -121,6 +160,7 @@ class Names {
 
     private:
     std::string m_text;
+    size_t m_ceiling;
 };
 
 /** A list of keys that the file of the model does not hold: where it will be in the file of its sequence. */
@@ -266,6 +306,8 @@ struct BlockLayout {
 
 /** The chunks around the model block of a newer file, as their data; empty for those the file does not have. */
 struct ModelChunks {
+    /// The size of the whole file, for what the model may take.
+    size_t fileBytes = 0;
     Bytes textureFiles;
     Bytes skinFiles;
     Bytes keysFiles;

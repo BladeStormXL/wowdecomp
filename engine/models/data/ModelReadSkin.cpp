@@ -126,13 +126,14 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
 
     // What the skin keeps is known before it is made: one block of the exact size, with room for the alignment.
     const size_t capacity = sectionsAt.count * sizeof(ModelSection) + batchesAt.count * (sizeof(ModelBatch) + MAX_STAGES * sizeof(ModelTextureStage)) + shadowsAt.count * sizeof(ModelShadowBatch) + 256;
-    Arena arena(capacity);
+    Arena arena(capacity, capacity);
     auto skin = std::make_unique<ModelSkin>();
     skin->vertexCount = vertices.count;
     (layout.newer ? skin->firstModelVertex : skin->boneCountMax) = word;
 
     const std::span<ModelSection> sections = arena.Make<ModelSection>(sectionsAt.count);
     uint64_t indexTotal = 0;
+    uint64_t vertexTotal = 0;
 
     for (uint32_t i = 0; i < sectionsAt.count; i++) {
         const size_t at = sectionsAt.offset + static_cast<size_t>(i) * SKIN_SECTION_SIZE;
@@ -205,10 +206,12 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
         }
 
         indexTotal += section.indexCount;
+        vertexTotal += section.vertexCount;
     }
 
-    if (indexTotal > 0xFFFFFFFF) {
-        source.Refuse("sections", "the sections have more indices than 32 bits count");
+    // The sections may lie on one another too, and each has its own copy of its indices.
+    if (indexTotal > 0xFFFFFFFF || indexTotal * 2 > MemoryCeiling(file.size()) || vertexTotal * 4 > MemoryCeiling(file.size())) {
+        source.Refuse("memory", "the sections ask for " + std::to_string(indexTotal) + " indices and " + std::to_string(vertexTotal) + " vertices: more than " + std::to_string(MEMORY_TIMES) + " times the size of the file");
         return nullptr;
     }
 
