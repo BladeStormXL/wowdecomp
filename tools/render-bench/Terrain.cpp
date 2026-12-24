@@ -277,6 +277,18 @@ struct Sums {
     uint64_t cellsWithoutLayer = 0;
     uint64_t groundWithoutLayer = 0;
     uint64_t chunksWithoutLayer = 0;
+    uint64_t chunksOverDrawnLayers = 0;
+    uint64_t mostLayers = 0;
+    uint64_t texturesByNumber = 0;
+    uint64_t texturesWithHeight = 0;
+    uint64_t texturesWithScale = 0;
+    uint64_t tilesWithHeight = 0;
+    uint64_t doodadsByNumber = 0;
+    uint64_t buildingsByNumber = 0;
+    uint64_t buildingsScaled = 0;
+    uint64_t liquidsByObject = 0;
+    uint64_t liquidsOfKind[5] = {};
+    std::map<uint32_t, uint64_t> liquidTypes;
     uint64_t checksum = 0;
 };
 
@@ -363,10 +375,33 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
         return Fault("flying bounds of another size");
     }
 
+    bool height = false;
+
     for (const TerrainTexture& texture : tile.textures) {
-        if (!NameEnds(tile, texture.name)) {
+        if (!texture.file && !NameEnds(tile, texture.name)) {
             return Fault("a texture without a name");
         }
+
+        const bool withHeight = texture.heightScale != 0.0f || texture.heightOffset != 1.0f;
+        height = height || withHeight;
+        sums.texturesByNumber += texture.file != 0;
+        sums.texturesWithHeight += withHeight;
+        sums.texturesWithScale += texture.scale != 1.0f;
+    }
+
+    sums.tilesWithHeight += height;
+
+    for (const DoodadPlacement& doodad : tile.doodads) {
+        sums.doodadsByNumber += doodad.file != 0;
+    }
+
+    for (const BuildingPlacement& building : tile.buildings) {
+        sums.buildingsByNumber += building.file != 0;
+        sums.buildingsScaled += building.scale != 1.0f;
+    }
+
+    if (tile.predominantLayerHigh.size() % TERRAIN_CELLS_PER_SIDE) {
+        return Fault("main layers of another length");
     }
 
     uint64_t sum = 0;
@@ -389,8 +424,22 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
     sums.mostLiquidsOfTile = std::max<uint64_t>(sums.mostLiquidsOfTile, tile.liquids.size());
 
     for (const TerrainChunk& chunk : tile.chunks) {
-        if (static_cast<uint64_t>(chunk.firstLayer) + chunk.layerCount > tile.layers.size() || chunk.layerCount > TerrainChunk::MAX_LAYERS) {
+        if (static_cast<uint64_t>(chunk.firstLayer) + chunk.layerCount > tile.layers.size() || static_cast<uint64_t>(chunk.firstDrawnLayer) + chunk.drawnLayerCount > tile.layers.size()
+            || chunk.drawnLayerCount > TerrainChunk::MAX_LAYERS || chunk.drawnLayerCount > chunk.layerCount) {
             return Fault("layers past the end of the list");
+        }
+
+        if (chunk.predominantLayerHigh != TerrainChunk::NONE && static_cast<uint64_t>(chunk.predominantLayerHigh) + TERRAIN_CELLS_PER_SIDE > tile.predominantLayerHigh.size()) {
+            return Fault("main layers past the end of the list");
+        }
+
+        sums.chunksOverDrawnLayers += chunk.layerCount > chunk.drawnLayerCount;
+        sums.mostLayers = std::max<uint64_t>(sums.mostLayers, chunk.layerCount);
+
+        for (const TerrainLayer& layer : tile.DrawnLayers(chunk)) {
+            if (layer.texture >= tile.textures.size() || ((layer.flags & TerrainLayer::F_HAS_WEIGHTS) && layer.weights > tile.weights.size())) {
+                return Fault("a drawn layer with a texture or weights the tile does not have");
+            }
         }
 
         for (const TerrainLayer& layer : tile.Layers(chunk)) {
@@ -454,7 +503,7 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
             const uint32_t ref = tile.refs[chunk.firstRef + i];
             const bool doodad = i < chunk.doodadCount;
 
-            if (ref >= (doodad ? tile.doodads.size() : tile.buildings.size()) || !NameEnds(tile, doodad ? tile.doodads[ref].name : tile.buildings[ref].name)) {
+            if (ref >= (doodad ? tile.doodads.size() : tile.buildings.size()) || (!(doodad ? tile.doodads[ref].file : tile.buildings[ref].file) && !NameEnds(tile, doodad ? tile.doodads[ref].name : tile.buildings[ref].name))) {
                 return Fault("a placement the tile does not have, or without a name");
             }
         }
@@ -474,9 +523,13 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
             }
 
             // What the client reads of a vertex depends on its kind; an old liquid may be of any.
-            const bool heights = liquid.oldKind || liquid.vertexKind <= TerrainLiquid::KIND_HEIGHT_COORDS;
-            const bool depths = liquid.oldKind || liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_DEPTH;
-            const bool coords = liquid.oldKind || liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_COORDS;
+            const bool all = liquid.oldKind || (liquid.object && liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_COORDS_DEPTH);
+            const bool heights = all || liquid.vertexKind <= TerrainLiquid::KIND_HEIGHT_COORDS;
+            const bool depths = all || liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_DEPTH;
+            const bool coords = all || liquid.vertexKind == TerrainLiquid::KIND_HEIGHT_COORDS;
+            sums.liquidsByObject += liquid.object != 0;
+            sums.liquidsOfKind[liquid.vertexKind < 4 ? liquid.vertexKind : 4] += liquid.object != 0;
+            sums.liquidTypes[liquid.type] += liquid.object != 0;
 
             if ((heights && liquid.heights.size() != vertices) || (depths && liquid.depths.size() != vertices) || (coords && liquid.coords.size() != vertices * 2)) {
                 return Fault("a liquid without all its vertices");
@@ -508,7 +561,7 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
                 sum += cell;
             }
 
-            sum += liquid.cells + liquid.type;
+            sum += liquid.cells + liquid.type + liquid.object;
         }
 
         for (uint32_t i = 0; i < chunk.emitterCount; i++) {
@@ -573,7 +626,39 @@ struct Sample {
     File file;
     Kind kind = Kind::Tile;
     TerrainMapFacts facts;
+    /// The other files of a tile of the newer kind: its textures, its placements, what is seen from far.
+    File others[3];
+    bool modern = false;
 };
+
+/** The name of one of the other files of a tile of the newer kind, from the name of its root. */
+std::string PartName(const std::string& root, const char* part) {
+    return root.substr(0, root.size() - 4) + part + ".adt";
+}
+
+bool IsMapPartName(const std::string& lower) {
+    for (const char* part : { "_lgt.wdt", "_occ.wdt", "_fogs.wdt", "_mpv.wdt", "_preload.wdt" }) {
+        const size_t length = strlen(part);
+
+        if (lower.size() >= length && !lower.compare(lower.size() - length, length, part)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool IsPartName(const std::string& lower) {
+    for (const char* part : { "_tex0.adt", "_tex1.adt", "_obj0.adt", "_obj1.adt", "_lod.adt" }) {
+        const size_t length = strlen(part);
+
+        if (lower.size() >= length && !lower.compare(lower.size() - length, length, part)) {
+            return true;
+        }
+    }
+
+    return false;
+}
 
 } // namespace
 
@@ -600,9 +685,15 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         }
     };
 
+    std::map<std::string, uint32_t> unread;
+
     const auto note = [&](const ReadReport& report) {
         if (report.unknownChunk) {
             unknown[TagText(report.unknownChunk)]++;
+        }
+
+        if (report.unreadChunk) {
+            unread[TagText(report.unreadChunk)]++;
         }
     };
 
@@ -610,14 +701,15 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         printf("%s refused: %s: %s, in %s\n", kind, name.c_str(), report.reason, TagText(report.chunk).c_str());
     };
 
-    uint32_t mapsRead = 0, mapsRefused = 0, mapsBig = 0, mapsColored = 0, mapsOneBuilding = 0;
+    uint32_t mapsRead = 0, mapsRefused = 0, mapsBig = 0, mapsColored = 0, mapsOneBuilding = 0, mapsByNumber = 0, mapsByHeight = 0;
     uint64_t tilesNamed = 0;
 
     for (const std::string& name : mapNames) {
         File file;
         ReadReport report;
 
-        if (!ReadFile(name, file)) {
+        // The other files of a newer map are not maps: its lights, its fogs and the like.
+        if (IsMapPartName(Lower(name)) || !ReadFile(name, file)) {
             continue;
         }
 
@@ -634,6 +726,8 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         mapsBig += map->BigWeights();
         mapsColored += (map->flags & TerrainMap::F_VERTEX_COLORS) != 0;
         mapsOneBuilding += (map->flags & TerrainMap::F_GLOBAL_BUILDING) != 0;
+        mapsByNumber += map->filesByNumber;
+        mapsByHeight += (map->flags & TerrainMap::F_BLEND_BY_HEIGHT) != 0;
 
         for (const bool tile : map->tiles) {
             tilesNamed += tile;
@@ -646,6 +740,7 @@ bool TerrainCheck(uint32_t damagedSeconds) {
 
     printf("maps: %u read, %u refused; %u with a byte a weight, %u with vertex colours, %u of one building; %llu tiles named\n", mapsRead, mapsRefused, mapsBig, mapsColored, mapsOneBuilding,
         static_cast<unsigned long long>(tilesNamed));
+    printf("maps of the newer kind: %u that name their files by number, %u that blend by height\n", mapsByNumber, mapsByHeight);
 
     uint32_t lowRead = 0, lowRefused = 0;
     uint64_t lowTiles = 0, lowBuildings = 0;
@@ -675,7 +770,7 @@ bool TerrainCheck(uint32_t damagedSeconds) {
 
     printf("low detail: %u read, %u refused; %llu tiles, %llu buildings\n", lowRead, lowRefused, static_cast<unsigned long long>(lowTiles), static_cast<unsigned long long>(lowBuildings));
 
-    uint32_t tilesRead = 0, tilesRefused = 0, tilesWithoutMap = 0;
+    uint32_t tilesRead = 0, tilesRefused = 0, tilesWithoutMap = 0, tilesModern = 0, tilesWithoutFar = 0;
     uint64_t fileBytes = 0, heldBytes = 0;
     TerrainReadNotes notes;
     Sums sums;
@@ -689,6 +784,12 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         }
 
         const std::string lower = Lower(name);
+
+        // The other files of a tile are read with its root.
+        if (IsPartName(lower)) {
+            continue;
+        }
+
         const auto facts = factsOfFolder.find(lower.substr(0, lower.rfind('\\')));
 
         if (facts == factsOfFolder.end()) {
@@ -697,7 +798,27 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         }
 
         const TerrainMapFacts map = facts == factsOfFolder.end() ? TerrainMapFacts() : facts->second;
-        const std::unique_ptr<TerrainTile> tile = ReadTerrainTile(file.All(), map, report, &notes);
+        const bool modern = IsModernTerrainRoot(file.All());
+        File others[3];
+        std::unique_ptr<TerrainTile> tile;
+
+        if (modern) {
+            static const char* const PARTS[3] = { "_tex0", "_obj0", "_obj1" };
+
+            for (uint32_t part = 0; part < 3; part++) {
+                if (!ReadFile(PartName(name, PARTS[part]), others[part])) {
+                    others[part] = File();
+                }
+            }
+
+            tilesModern++;
+            tilesWithoutFar += !others[2].size;
+            fileBytes += others[0].size + others[1].size + others[2].size;
+            tile = ReadModernTerrainTile({ file.All(), others[0].All(), others[1].All(), others[2].All() }, map, report, &notes);
+        } else {
+            tile = ReadTerrainTile(file.All(), map, report, &notes);
+        }
+
         note(report);
 
         if (!tile) {
@@ -710,7 +831,15 @@ bool TerrainCheck(uint32_t damagedSeconds) {
         fileBytes += file.size;
         heldBytes += tile->block.size;
         faults += !Use(*tile, map.bigWeights, sums);
-        keep(file, Kind::Tile, map);
+
+        if (modern) {
+            if (damagedSeconds && filesTaken++ % 7 == 0 && sampleBytes + file.size + others[0].size + others[1].size + others[2].size <= 300u * 1024 * 1024) {
+                sampleBytes += file.size + others[0].size + others[1].size + others[2].size;
+                samples.push_back({ std::move(file), Kind::Tile, map, { std::move(others[0]), std::move(others[1]), std::move(others[2]) }, true });
+            }
+        } else {
+            keep(file, Kind::Tile, map);
+        }
     }
 
     const auto count = [](uint64_t value) { return static_cast<unsigned long long>(value); };
@@ -724,13 +853,32 @@ bool TerrainCheck(uint32_t damagedSeconds) {
     printf("notes: %u chunks not where the header says, %u counts without their bytes\n", notes.headerDisagrees, notes.promisedAndMissing);
     printf("most liquids: %llu in a chunk, %llu in a tile\n", count(sums.mostLiquids), count(sums.mostLiquidsOfTile));
     printf("cells whose main layer is not there: %llu in %llu chunks, %llu of them not holes\n", count(sums.cellsWithoutLayer), count(sums.chunksWithoutLayer), count(sums.groundWithoutLayer));
+    printf("newer tiles: %u in several files, %u of them without what is seen from far\n", tilesModern, tilesWithoutFar);
+    printf("newer ground: %llu chunks with more than %u layers (%llu at most), all held, the heaviest drawn\n", count(sums.chunksOverDrawnLayers), TerrainChunk::MAX_LAYERS, count(sums.mostLayers));
+    printf("newer textures: %llu named by number, %llu that blend by height in %llu tiles, %llu with a scale\n", count(sums.texturesByNumber), count(sums.texturesWithHeight), count(sums.tilesWithHeight),
+        count(sums.texturesWithScale));
+    printf("newer placements: %llu models and %llu buildings named by number, %llu buildings at a size other than 1, %u without a file\n", count(sums.doodadsByNumber), count(sums.buildingsByNumber),
+        count(sums.buildingsScaled), notes.placementsWithoutFile);
+    printf("newer liquids: %llu named by object; vertices by their bytes: %llu height and depth, %llu height and coordinates, %llu depth or none, %llu all three, %llu unknown\n", count(sums.liquidsByObject),
+        count(sums.liquidsOfKind[0]), count(sums.liquidsOfKind[1]), count(sums.liquidsOfKind[2]), count(sums.liquidsOfKind[3]), count(sums.liquidsOfKind[4]));
+
+    for (const auto& [type, liquids] : sums.liquidTypes) {
+        if (liquids) {
+            printf("    liquid type %u: %llu\n", type, count(liquids));
+        }
+    }
+
     printf("sum of what was read: %016llx\n", count(sums.checksum));
 
     for (const auto& [tag, files] : unknown) {
         printf("chunk unknown %s in %u files\n", tag.c_str(), files);
     }
 
-    printf("chunks: %zu unknown tags\n", unknown.size());
+    for (const auto& [tag, files] : unread) {
+        printf("chunk known and not read %s in %u files\n", tag.c_str(), files);
+    }
+
+    printf("chunks: %zu unknown tags, %zu known and read by nobody\n", unknown.size(), unread.size());
 
     if (damagedSeconds && !samples.empty()) {
         Random random;
@@ -747,6 +895,20 @@ bool TerrainCheck(uint32_t damagedSeconds) {
                 switch (sample.kind) {
                     case Kind::Tile: {
                         Sums unused;
+
+                        if (sample.modern) {
+                            // One of its files is damaged, the others are as they were.
+                            const uint32_t which = random.Below(4);
+                            const File& damagedFile = which ? sample.others[which - 1] : sample.file;
+                            const std::unique_ptr<GuardedBytes> part = Damage(damagedFile, random);
+                            TerrainTileFiles files = { sample.file.All(), sample.others[0].All(), sample.others[1].All(), sample.others[2].All() };
+                            (which == 0 ? files.root : which == 1 ? files.textures : which == 2 ? files.objects : files.farObjects) = part->All();
+                            const std::unique_ptr<TerrainTile> tile = ReadModernTerrainTile(files, sample.facts, report);
+                            accepted += tile != nullptr;
+                            faults += tile && !Use(*tile, sample.facts.bigWeights, unused);
+                            break;
+                        }
+
                         const std::unique_ptr<TerrainTile> tile = ReadTerrainTile(copy->All(), sample.facts, report);
                         accepted += tile != nullptr;
                         faults += tile && !Use(*tile, sample.facts.bigWeights, unused);
@@ -774,5 +936,5 @@ bool TerrainCheck(uint32_t damagedSeconds) {
     }
 
     fflush(stdout);
-    return !mapsRefused && !lowRefused && !tilesRefused && !faults && unknown.empty();
+    return !mapsRefused && !lowRefused && !tilesRefused && !faults && unknown.empty() && unread.empty();
 }

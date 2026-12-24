@@ -31,6 +31,13 @@ struct TerrainReadNotes {
     uint32_t liquidsWithoutVertices = 0;
     /// Grounds that count baked shadows or sounds their bytes do not have.
     uint32_t promisedAndMissing = 0;
+    /// Liquids that name a row of LiquidObject, and those of them whose bytes do not say what their vertices are.
+    uint32_t liquidsByObject = 0;
+    uint32_t liquidsOfUnknownKind = 0;
+    /// Chunks with more layers than the drawing blends.
+    uint32_t chunksOverDrawnLayers = 0;
+    /// Placements that name their file neither by number nor by a text of the tile: no chunk may use them.
+    uint32_t placementsWithoutFile = 0;
 };
 
 /** What the reader of the stock files does with a chunk of a tile, and with a chunk inside a chunk of its ground. */
@@ -46,6 +53,29 @@ ChunkUse LowDetailTerrainChunkUse(uint32_t tag);
  * @return          null for a refused file
  */
 std::unique_ptr<TerrainTile> ReadTerrainTile(Bytes file, const TerrainMapFacts& map, ReadReport& report, TerrainReadNotes* notes = nullptr);
+
+/** The files of one tile of the newer kind. The far objects may be missing: they are then empty. */
+struct TerrainTileFiles {
+    Bytes root;
+    Bytes textures;
+    Bytes objects;
+    Bytes farObjects;
+};
+
+/**
+ * Reads a tile of the newer kind from its files: the ground, its textures, what is set on it, and what is seen of
+ * it from far. It fills the same structure as the reader of the stock tiles. The reasons of a refusal start with
+ * the file the fault is in.
+ *
+ * @return    null for a refused tile
+ */
+std::unique_ptr<TerrainTile> ReadModernTerrainTile(const TerrainTileFiles& files, const TerrainMapFacts& map, ReadReport& report, TerrainReadNotes* notes = nullptr);
+
+/**
+ * Whether the bytes are the ground of a tile of the newer kind, which needs its other files: such a file has none of
+ * the lists a stock tile carries itself.
+ */
+bool IsModernTerrainRoot(Bytes file);
 
 /** A tile with no ground: every cell of every chunk is a hole. What stands in for a tile that was refused. */
 std::unique_ptr<TerrainTile> MakeEmptyTerrainTile();
