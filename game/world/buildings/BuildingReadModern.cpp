@@ -891,9 +891,9 @@ std::unique_ptr<BuildingGroup> ReadModernBuildingGroup(Bytes file, const Buildin
         BuildingPointLight& light = *new (&pointLightList[i]) BuildingPointLight();
         light.color = Load<CImVector>(record, 0x04);
         light.position = Load<C3Vector>(record, 0x08);
-        light.intensity = Load<float>(record, 0x14);
-        light.attenStart = Load<float>(record, 0x18);
-        light.attenEnd = Load<float>(record, 0x1C);
+        light.attenStart = Load<float>(record, 0x14);
+        light.attenEnd = Load<float>(record, 0x18);
+        light.intensity = Load<float>(record, 0x1C);
     }
 
     std::span<BuildingPointLightSet> pointLightSetList = Place<BuildingPointLightSet>(block, pointLightSetsAt, pointLightSetCount);
