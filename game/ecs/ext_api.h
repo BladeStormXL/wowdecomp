@@ -56,6 +56,73 @@ typedef struct ext_transform { /* "client.Transform.1", every kind but items and
     uint64_t transport; /* guid, 0: none */
 } ext_transform;
 
+/* "client.Auras.1" and "client.Cast.1" are copies of what the client keeps elsewhere. component_find makes them: before a
+ * table has found the name no entity carries the component. A name found while the client runs no phase and no callback
+ * of any extension serves at once; found inside one, it serves from the next frame, and until then `get` answers null
+ * for it and last_error says so. `get` also answers null, without a new last_error, for an entity that is neither a
+ * unit nor a player.
+ * A system is given, for the units and players in range, the values written at the end of the last network poll, or by
+ * a later `get` of that entity: `get` writes the row it returns at the call, for every reader. A BeginFrame system
+ * runs before the poll of its frame and so reads the values of the frame before. When no system read the copy before,
+ * it is written once when the first one starts, before that system runs. */
+
+/* An aura slot of a unit that holds a spell. */
+enum {
+    EXT_AURA_EFFECT_1 = 0x01,     /* the first effect of the spell is at work, then the second and the third */
+    EXT_AURA_EFFECT_2 = 0x02,
+    EXT_AURA_EFFECT_3 = 0x04,
+    EXT_AURA_SELF_CAST = 0x08,    /* the unit is the caster */
+    EXT_AURA_CANCELABLE = 0x10,   /* the player may cancel it */
+    EXT_AURA_HAS_DURATION = 0x20, /* duration_ms and end_ms are set */
+    EXT_AURA_HARMFUL = 0x80       /* a debuff */
+};
+
+typedef struct ext_aura {
+    uint64_t caster;      /* guid, 0: not told */
+    uint32_t spell;       /* spell id, never 0 */
+    uint8_t slot;         /* the number the server gave the slot, 0 to 255 */
+    uint8_t flags;        /* EXT_AURA_*; the byte is as the server sent it, other bits may be set */
+    uint8_t level;        /* level of the caster */
+    uint8_t stacks;       /* doses */
+    uint32_t duration_ms; /* whole duration, 0 without EXT_AURA_HAS_DURATION */
+    uint32_t end_ms;      /* when it ends, on the clock of now_ms; 0 without EXT_AURA_HAS_DURATION. Time left is
+                             (int32_t)(end_ms - now_ms), which holds when the clock wraps */
+} ext_aura;
+
+enum { EXT_AURAS_MOST = 64 };
+
+typedef struct ext_auras { /* "client.Auras.1", units and players */
+    uint32_t count;    /* entries of `aura` that are filled, in the order of their slots: EXT_AURAS_MOST at most */
+    uint32_t total;    /* slots of the unit that hold a spell; more than count: the list is full, the last slots are left out */
+    uint32_t now_ms;   /* the clock of the client when this was written, the one end_ms is counted on */
+    uint32_t reserved; /* 0 */
+    ext_aura aura[EXT_AURAS_MOST]; /* entries from count on hold nothing to read */
+} ext_auras;
+
+enum {
+    /* The client shows the cast or the channel of the unit as one that cannot be interrupted. One answer for the unit,
+     * cast or channel alike. It also depends on the interrupts and silences the player of this client has. */
+    EXT_CAST_NOT_INTERRUPTIBLE = 0x01
+};
+
+typedef struct ext_cast { /* "client.Cast.1", units and players: the cast and the channel the client shows for the unit */
+    uint64_t target;           /* guid the cast is aimed at, as its start told it; 0: none. To read only while spell is not 0 */
+    uint32_t spell;            /* spell with a cast time being cast, 0: none */
+    uint32_t start_ms;         /* start and end of that cast on the clock of now_ms; a delay moves both */
+    uint32_t end_ms;           /* time left is (int32_t)(end_ms - now_ms), which holds when the clock wraps. It may be 0 or
+                                  less: the client waits for the server to end a cast, and its script functions answer
+                                  nothing for the cast from then on */
+    uint32_t channel_spell;    /* spell being channelled, 0: none */
+    uint32_t channel_start_ms; /* start and end of the channel on the clock of now_ms */
+    uint32_t channel_end_ms;   /* time left and its sign: as for end_ms */
+    uint32_t now_ms;           /* the clock of the client when this was written */
+    uint8_t cast_count;        /* the number the caster gave the cast under way, the one the script functions give with
+                                  the cast; 0 while spell is 0. A cast of the same spell that starts while another is
+                                  under way keeps the number of the first */
+    uint8_t flags;             /* EXT_CAST_*; 0 while spell and channel_spell are 0 */
+    uint16_t reserved;         /* 0 */
+} ext_cast;
+
 /* ---- Systems */
 
 enum {
@@ -193,12 +260,42 @@ typedef struct ext_manifest {
 EXT_SIZE_IS(ext_term, 16);
 EXT_SIZE_IS(ext_column, 16);
 EXT_SIZE_IS(ext_transform, 32);
+EXT_SIZE_IS(ext_aura, 24);
+EXT_SIZE_IS(ext_auras, 1552);
+EXT_SIZE_IS(ext_cast, 40);
 EXT_SIZE_IS(ext_rows, 48);
 EXT_SIZE_IS(ext_life, 40);
 EXT_SIZE_IS(ext_field_change, 24);
 EXT_SIZE_IS(ext_field_changes, 32);
 EXT_SIZE_IS(ext_manifest, 24);
 EXT_SIZE_IS(ext_api, 184);
+
+#define EXT_OFFSET_IS(type, member, offset) typedef char type##_##member##_is_at_##offset[offsetof(type, member) == (offset) ? 1 : -1]
+
+EXT_OFFSET_IS(ext_aura, caster, 0);
+EXT_OFFSET_IS(ext_aura, spell, 8);
+EXT_OFFSET_IS(ext_aura, slot, 12);
+EXT_OFFSET_IS(ext_aura, flags, 13);
+EXT_OFFSET_IS(ext_aura, level, 14);
+EXT_OFFSET_IS(ext_aura, stacks, 15);
+EXT_OFFSET_IS(ext_aura, duration_ms, 16);
+EXT_OFFSET_IS(ext_aura, end_ms, 20);
+EXT_OFFSET_IS(ext_auras, count, 0);
+EXT_OFFSET_IS(ext_auras, total, 4);
+EXT_OFFSET_IS(ext_auras, now_ms, 8);
+EXT_OFFSET_IS(ext_auras, reserved, 12);
+EXT_OFFSET_IS(ext_auras, aura, 16);
+EXT_OFFSET_IS(ext_cast, target, 0);
+EXT_OFFSET_IS(ext_cast, spell, 8);
+EXT_OFFSET_IS(ext_cast, start_ms, 12);
+EXT_OFFSET_IS(ext_cast, end_ms, 16);
+EXT_OFFSET_IS(ext_cast, channel_spell, 20);
+EXT_OFFSET_IS(ext_cast, channel_start_ms, 24);
+EXT_OFFSET_IS(ext_cast, channel_end_ms, 28);
+EXT_OFFSET_IS(ext_cast, now_ms, 32);
+EXT_OFFSET_IS(ext_cast, cast_count, 36);
+EXT_OFFSET_IS(ext_cast, flags, 37);
+EXT_OFFSET_IS(ext_cast, reserved, 38);
 
 EXT_EXPORT const ext_manifest* ext_describe(void);
 EXT_EXPORT int32_t ext_load(const ext_api* api); /* EXT_OK, or anything else to refuse */
