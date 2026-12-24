@@ -3,6 +3,7 @@
 #include "game/world/map/MapDefs.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstring>
 #include <memory>
 #include <span>
@@ -38,7 +39,7 @@
  * to the area: its textures, and later its chunks as the camera comes near.
  *
  * A load belongs to its area while the read runs. When the area goes first, the read is cancelled and the load goes
- * with the file object, once the threads have let go of it.
+ * with the file object, once the threads have let go of it; no more squares are made for it.
  */
 struct TerrainTileLoad {
     /// The other files of a tile in several files: its textures, what is set on it, and what is seen of it from far.
@@ -91,6 +92,8 @@ struct TerrainTileLoad {
     TerrainSquares::ChunkSet squaresWanted;
     /// Null when no chunk was wanted.
     std::shared_ptr<TerrainSquares::Ahead> squares;
+    /// Set by the main thread when the area goes while the tile is read.
+    std::atomic<bool> dropped = false;
 
     /**
      * Makes the tile from its files, once the ground is read. The other files are read here, on the thread of the
@@ -103,9 +106,13 @@ struct TerrainTileLoad {
 
         this->ParseFiles();
 
-        if (this->tile && this->squaresWanted.any()) {
+        if (this->tile && this->squaresWanted.any() && !this->dropped) {
             this->squares = std::make_shared<TerrainSquares::Ahead>(this->tile, this->facts.bigWeights);
-            this->squares->Make(this->squares->Ask(this->squaresWanted));
+            this->squares->Make(this->squares->Ask(this->squaresWanted), &this->dropped);
+
+            if (this->dropped) {
+                this->squares.reset();
+            }
         }
 
         this->parsed = true;
@@ -453,7 +460,7 @@ void CMapArea::MakeSquaresAhead() {
     const TerrainSquares::ChunkSet asked = this->m_squares->Ask(wanted);
 
     if (asked.any()) {
-        JobThreads::Run([squares = this->m_squares, asked] { squares->Make(asked); });
+        JobThreads::Run([squares = this->m_squares, asked] { squares->Make(asked, nullptr); });
     }
 }
 
@@ -549,6 +556,8 @@ void CMapArea::Attach(std::shared_ptr<TerrainTile> read, std::shared_ptr<Terrain
 
 void CMapArea::CancelLoad() {
     if (this->asyncObject) {
+        this->load->dropped = true;
+
         // A read the file thread still holds frees its load itself, once the thread has let go of it.
         if (AsyncFile::Cancel(this->asyncObject, CMapArea::FreeAsyncObject)) {
             delete this->load;

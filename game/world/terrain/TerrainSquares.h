@@ -91,8 +91,11 @@ class Ahead {
      * Makes the squares Ask noted, but for those that were taken since. It leaves the rest missing once the squares made
      * ahead have all the memory they may have, and when the main thread waits for a file: the frame then makes what it
      * needs with its loops.
+     *
+     * @param dropped    set by the main thread when the tile goes before it has this: it then ends after the chunk it
+     *                   is at. May be null
      */
-    void Make(const ChunkSet& asked);
+    void Make(const ChunkSet& asked, const std::atomic<bool>* dropped);
 
     bool IsReady(uint32_t chunk) const;
 
