@@ -104,11 +104,8 @@
 #include "game/data/records/LfgDungeonExpansionRec.h"
 #include "game/data/records/LfgDungeonGroupRec.h"
 #include "game/data/records/LfgDungeonsRec.h"
-#include "game/data/records/LightRec.h"
 #include "game/data/records/LightFloatBandRec.h"
 #include "game/data/records/LightIntBandRec.h"
-#include "game/data/records/LightParamsRec.h"
-#include "game/data/records/LightSkyboxRec.h"
 #include "game/data/records/LiquidMaterialRec.h"
 #include "game/data/records/LiquidTypeRec.h"
 #include "game/data/records/LoadingScreenTaxiSplinesRec.h"
@@ -243,6 +240,7 @@
 #include "game/data/records/gtOCTRegenMPRec.h"
 #include "game/data/records/gtRegenHPPerSptRec.h"
 #include "game/data/records/gtRegenMPPerSptRec.h"
+#include "game/data/tables/ClientTables.h"
 
 enum STRINGLOOKUP : uint32_t {
     SLOOKUP_INVENTORYICONPATH = 3,
@@ -500,11 +498,8 @@ extern WowClientDB<ObjectEffectPackageRec> g_objectEffectPackageDB;
 extern WowClientDB<ObjectEffectPackageElemRec> g_objectEffectPackageElemDB;
 extern WowClientDB<SoundFilterRec> g_soundFilterDB;
 extern WowClientDB<SoundFilterElemRec> g_soundFilterElemDB;
-extern WowClientDB<LightSkyboxRec> g_lightSkyboxDB;
 extern WowClientDB_RLE<LightIntBandRec> g_lightIntBandDB;
 extern WowClientDB_RLE<LightFloatBandRec> g_lightFloatBandDB;
-extern WowClientDB<LightParamsRec> g_lightParamsDB;
-extern WowClientDB<LightRec> g_lightDB;
 
 uint32_t ClientDBGetNumWeaponSubclasses();
 int32_t ClientDBGetUnarmedWeapon();

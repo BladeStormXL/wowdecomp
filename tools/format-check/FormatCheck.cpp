@@ -21,7 +21,9 @@ void Usage() {
         "    prints the rows of one table: id, parent, then every field as the file stores it. --text names the text\n"
         "    fields, which a file that holds its texts inside the rows needs.\n"
         "FormatCheck fuzz <data folder> [--seconds <n>] [--seed <n>] [--threads <n>]\n"
-        "    feeds cut and altered copies of files of each kind to the readers, in memory.");
+        "    feeds cut and altered copies of files of each kind to the readers, in memory.\n"
+        "FormatCheck tables <folder> [--locale <four letters>] [--seconds <n>] [--seed <n>] [--threads <n>]\n"
+        "    reads the tables the client holds as rows, each from its 3.3.5 file and its newer files together.");
 }
 
 } // namespace
@@ -39,6 +41,9 @@ int main(int argc, char** argv) {
     }
     if (arguments[0] == "fuzz") {
         return CommandFuzz(std::vector<std::string>(arguments.begin() + 1, arguments.end()));
+    }
+    if (arguments[0] == "tables") {
+        return CommandTables(std::vector<std::string>(arguments.begin() + 1, arguments.end()));
     }
     return CommandCheck(arguments);
 }

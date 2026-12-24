@@ -324,7 +324,7 @@ void CCharacterSelection::GenericLightingCallback(CM2Model* model, CM2Lighting* 
             sphere.r = 0.0f;
             lighting->Initialize(model->m_scene, sphere);
 
-            LightParamsRec* paramsRec = g_lightParamsDB.GetRecord(LIGHT_PARAMS_ID_GHOST);
+            const LightParamsRow* paramsRec = g_lightParamsTable.Find(LIGHT_PARAMS_ID_GHOST);
             CImVector direct = DayNight::LoadLightIntBand(0, paramsRec, 0);
             CImVector ambient = DayNight::LoadLightIntBand(0, paramsRec, 1);
 

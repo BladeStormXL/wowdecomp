@@ -45,6 +45,7 @@
 #include "game/world/terrain/GroundDraw.h"
 #include "game/app/WowSysMessageOutput.h"
 #include "tools/render-bench/Buildings.h"
+#include "tools/render-bench/Models.h"
 #include "tools/render-bench/Chunks.h"
 #include "tools/render-bench/Terrain.h"
 #include "tools/render-bench/Clock.h"
@@ -56,6 +57,8 @@
 #include "tools/render-bench/Image.h"
 #include "tools/render-bench/Particles.h"
 #include "tools/render-bench/Queries.h"
+#include "tools/render-bench/Light.h"
+#include "tools/render-bench/Tables.h"
 #include "tools/render-bench/Shadows.h"
 #include "tools/render-bench/Startup.h"
 #include "tools/render-bench/Textures.h"
@@ -120,6 +123,16 @@ static const char USAGE[] =
     "  -particles 2       compares the quads of all the emitters of each scene, after its picture\n"
     "  -plain <n>         each n-th emitter of the scenes has one colour in place of its texture\n"
     "  -device 1          no scene: small drawings with one right answer for the depth bias and the occlusion queries\n"
+    "  -tables 1          no scene: prints what the client holds of the tables it reads as rows, from which files, and\n"
+    "                     writes those files under <out>\\tables\n"
+    "  -light-places <maps>  no scene: the light of ten places of each map at four hours, beside a second rule, written to\n"
+    "                     light-places.txt. The maps are numbers or names of folders, with commas between them\n"
+    "  -light-frames <map>  no scene: the light of the frame at every light of the map, as the world updates it, read\n"
+    "                     from the state it publishes and checked; written to light-frames.txt\n"
+    "  -light-less <table>  with -light-frames: LightParams, LightData or LightSkybox is first loaded again without\n"
+    "                     its newer file; <table>:refused loads it with a layout number its reader refuses\n"
+    "  -light <count>     no scene: asks the day and night code for the light of that many places, times and weathers of\n"
+    "                     the maps of the light table, and writes the answers to light-answers.txt\n"
     "  -materials 1       no scene: the materials our programs draw some models of the game with, as their textures change\n"
     "  -groups <n>        no scene: each n-th model of the archives, three copies drawn in groups, compared with the same drawn one by\n"
     "                     one by the programs of the game; needs the debug features\n"
@@ -140,6 +153,13 @@ static const char USAGE[] =
     "  reads every map, tile and low detail of the archives with the client's readers and prints the counts and the\n"
     "  refusals, then reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was\n"
     "  refused or has a chunk no reader knows\n"
+    "RenderBench64 -data <Data folder> -models <seconds> [-model-kinds 1|2|3] [-run <folder>]\n"
+    "  reads every model of the archives with its skins, skeleton and keys into the client's own structures, compares\n"
+    "  the stock ones with the client's reading of today, then reads damaged copies for that many seconds; draws\n"
+    "  nothing. -model-kinds: 1 the stock models, 2 the newer ones, 3 both; with 8 added, every model\n"
+    "  is read again by all the threads of the processor at once; with 4 added, the files\n"
+    "  kept for the damaged copies are written to the run folder. Exit code 4 for an unknown chunk, a difference\n"
+    "  without a reason or an unsafe copy\n"
     "RenderBench64 -data <Data folder> -buildings <seconds> [-run <folder>]\n"
     "  reads every building of the archives with the client's readers and prints the counts and the refusals, then\n"
     "  reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was refused\n"
@@ -277,6 +297,15 @@ struct Options {
     uint32_t plain = 0;
     /// In place of the scenes: the small drawings of Device.h.
     int32_t device = 0;
+    /// In place of the scenes: that many questions to the light of the day and night code (Light.h).
+    uint32_t light = 0;
+    /// In place of the scenes: the light of ten places of each of these maps (Light.h).
+    std::string lightPlaces;
+    /// In place of the scenes: the light of the frame at every light of this map, and the table it is asked without (Light.h).
+    std::string lightFrames;
+    std::string lightLess;
+    /// In place of the scenes: what the client holds of the tables it reads as rows (Tables.h).
+    bool tables = false;
     /// In place of the scenes: the checks of Materials.h.
     int32_t materials = 0;
     /// In place of the scenes: draws one of so many models (Groups.h); 0 for none.
@@ -300,6 +329,9 @@ struct Options {
     int32_t buildings = -1;
     /// Reads the ground in place of drawing; seconds of damaged copies.
     int32_t terrain = -1;
+    /// Reads the models in place of drawing; seconds of damaged copies, and which versions (Models.h).
+    int32_t models = -1;
+    uint32_t modelKinds = 3;
     /// Buildings drawn alone, in place of the scenes.
     std::vector<std::string> building;
     /// Buildings drawn alone from inside their first liquid.
@@ -817,6 +849,54 @@ static void PaintFormula() {
     }
 }
 
+/** The only frame of -tables. */
+static void PaintTables() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const std::string folder = s_options.out + "\\tables";
+    s_exitCode = TablesReport(folder.c_str()) ? EXIT_DONE : EXIT_SCENE;
+    SetStep(STEP_DONE);
+    EventPostCloseEx(s_context);
+}
+
+/** The only frame of -light-places. */
+static void PaintLightPlaces() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const std::string path = s_options.out + "\\light-places.txt";
+    s_exitCode = LightPlacesWrite(path.c_str(), s_options.lightPlaces.c_str()) ? EXIT_DONE : EXIT_SCENE;
+    SetStep(STEP_DONE);
+    EventPostCloseEx(s_context);
+}
+
+/** The only frame of -light-frames. */
+static void PaintLightFrames() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const std::string path = s_options.out + "\\light-frames.txt";
+    s_exitCode = LightFramesWrite(path.c_str(), s_options.lightFrames.c_str(), s_options.lightLess.c_str()) ? EXIT_DONE : EXIT_SCENE;
+    SetStep(STEP_DONE);
+    EventPostCloseEx(s_context);
+}
+
+/** The only frame of -light. */
+static void PaintLight() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const std::string path = s_options.out + "\\light-answers.txt";
+    s_exitCode = LightAnswersWrite(path.c_str(), s_options.light) ? EXIT_DONE : EXIT_SCENE;
+    SetStep(STEP_DONE);
+    EventPostCloseEx(s_context);
+}
+
 /** A frame of -device. */
 static void PaintDevice() {
     if (s_step == STEP_DONE) {
@@ -910,6 +990,26 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
 
     if (s_options.device) {
         PaintDevice();
+        return;
+    }
+
+    if (s_options.light) {
+        PaintLight();
+        return;
+    }
+
+    if (!s_options.lightPlaces.empty()) {
+        PaintLightPlaces();
+        return;
+    }
+
+    if (!s_options.lightFrames.empty()) {
+        PaintLightFrames();
+        return;
+    }
+
+    if (s_options.tables) {
+        PaintTables();
         return;
     }
 
@@ -1333,6 +1433,13 @@ static int RunEngine() {
 
     if (s_options.terrain >= 0) {
         const bool read = TerrainCheck(static_cast<uint32_t>(s_options.terrain), s_options.layers.empty() ? nullptr : s_options.layers.c_str());
+        StartupCloseData();
+        s_step = STEP_DONE;
+        return read ? EXIT_DONE : EXIT_SCENE;
+    }
+
+    if (s_options.models >= 0) {
+        const bool read = ModelsCheck(static_cast<uint32_t>(s_options.models), s_options.modelKinds & 11, (s_options.modelKinds & 4) ? (s_options.run + "\\model-samples").c_str() : nullptr);
         StartupCloseData();
         s_step = STEP_DONE;
         return read ? EXIT_DONE : EXIT_SCENE;
@@ -1840,8 +1947,22 @@ static int Run(int argc, char** argv) {
             s_options.firstSight = atoi(value);
         } else if (option == "-unready") {
             s_options.unready = atoi(value);
+        } else if (option == "-models") {
+            s_options.models = std::max(atoi(value), 0);
+        } else if (option == "-model-kinds") {
+            s_options.modelKinds = static_cast<uint32_t>(atoi(value));
         } else if (option == "-buildings") {
             s_options.buildings = std::max(atoi(value), 0);
+        } else if (option == "-tables") {
+            s_options.tables = atoi(value) != 0;
+        } else if (option == "-light-places") {
+            s_options.lightPlaces = value;
+        } else if (option == "-light-frames") {
+            s_options.lightFrames = value;
+        } else if (option == "-light-less") {
+            s_options.lightLess = value;
+        } else if (option == "-light") {
+            s_options.light = static_cast<uint32_t>(std::max(atoi(value), 0));
         } else if (option == "-layers") {
             s_options.layers = value;
         } else if (option == "-sizes") {

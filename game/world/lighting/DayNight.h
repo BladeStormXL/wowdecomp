@@ -13,9 +13,10 @@
 #include "engine/math/cpriorityq.h"
 #include "engine/storm/stpl.h"
 #include "engine/services/Types.h"
+#include "game/world/lighting/LightState.h"
 
 class LightFloatBandRec;
-class LightParamsRec;
+struct LightParamsRow;
 
 class C2Vector;
 class C3Vector;
@@ -26,12 +27,13 @@ class CGxQuery;
 class C44Matrix;
 class CPortalView;
 namespace DayNight { class DNPlanet; }
-class LightRec;
+struct LightRow;
+struct LightSkyboxRow;
 
 // 3.3.5 typeid name: g_areaLights is a TSGrowableArray<LightRef> of 4-byte
 // elements (member name inferred).
 struct LightRef {
-    const LightRec* m_rec;
+    const LightRow* m_rec;
 };
 
 struct DNKeyframe {
@@ -49,6 +51,8 @@ struct CurrentLight {
     struct SkyboxBlend {
         uint32_t m_id;
         float m_weight;
+        /// The row of the id. The 3.3.5 file and the newer one may both have a row of one id: the id alone does not say which.
+        const LightSkyboxRow* m_row = nullptr;
     };
 
     CImVector ambient;
@@ -73,6 +77,16 @@ struct CurrentLight {
     SkyboxBlend skyboxes [3];
     uint32_t cloudTypeId;
     float cloudWeight;
+    /// The ambient light from the horizon and from the ground. The 3.3.5 bands have one ambient: both are then that one.
+    CImVector horizonAmbient;
+    CImVector groundAmbient;
+    /// The Light row and the LightParams row with the most weight in what was blended; 0 for none.
+    uint32_t lightId = 0;
+    uint32_t paramsId = 0;
+    /// The row of `paramsId`: the 3.3.5 file and the newer one may both have a row of one id.
+    const LightParamsRow* params = nullptr;
+    /// The fog before CalcColors gave FogEnd, fogStartMul and fogRate the shape that is drawn. Nothing draws from it.
+    GivenFog givenFog;
 
     CurrentLight();
     CurrentLight& operator=(const CurrentLight& source);
@@ -266,27 +280,40 @@ class DNStars {
 
 namespace DayNight {
     float InterpFloatBand(const LightFloatBandRec* rec, int32_t now, int32_t bandIndex);
-    float CalcIndividualColorFromDBRec(int32_t time, const LightParamsRec* params, int32_t band);
-    void LoadLightingBands(int32_t time, CurrentLight* light, const LightParamsRec* params);
+    float CalcIndividualColorFromDBRec(int32_t time, const LightParamsRow* params, int32_t band);
+    /// True when the light comes from LightData rows: its fog then has the shape of the fog mode already.
+    bool LoadLightingBands(int32_t time, CurrentLight* light, const LightParamsRow* params);
     float CalcFogRate(float fogStart, float fogEnd);
-    void CalcColors(int32_t time, CurrentLight* light, const LightParamsRec* params);
+    void CalcColors(int32_t time, CurrentLight* light, const LightParamsRow* params);
     void BlendColors(CurrentLight* dst, const CurrentLight* src, float t);
-    const LightParamsRec* GetLightParams(const LightRec* light, int32_t param);
+    const LightParamsRow* GetLightParams(const LightRow* light, int32_t param);
     void SetLightColors();
     DNOverrideSky* GetOverrideSky(const char* path, uint32_t flags);
     void LoadMap(int32_t mapId);
     void LightLoad(TSGrowableArray<LightRef>& lights, int32_t mapId);
     void ColorLerpBytes(CImVector* out, const CImVector* a, const CImVector* b, float t);
     void BlendOutputs(CurrentLight* dst, const CurrentLight* src, float t);
-    void BlendAreaLightColors(CurrentLight* dst, const LightRec* light, int32_t underwater);
-    void BlendAreaLight(CurrentLight* dst, const LightRec* light, int32_t underwater, float maxFade);
-    void BlendZoneLight(CurrentLight* dst, const LightRec* light, int32_t underwater, float maxFade, float distPct);
+    /// The colours of one light at the time of day, with its storm. False when the light is left out: it has no set
+    /// of clear weather the tables have, and `dst` is as it was.
+    bool BlendAreaLightColors(CurrentLight* dst, const LightRow* light, int32_t underwater);
+    void BlendAreaLight(CurrentLight* dst, const LightRow* light, int32_t underwater, float maxFade);
+    void BlendZoneLight(CurrentLight* dst, const LightRow* light, int32_t underwater, float maxFade, float distPct);
     void DoAreaLights(CurrentLight* light, int32_t underwater);
     void UpdateFog();
+    /// The way the light of the sun travels at a time of the day, from 0 at midnight to 1 at the next, in the axes of
+    /// the world. Its length is near 1, not 1: it is made with the quick sine and cosine of the 3.3.5 client. It is
+    /// worked out here and nowhere else, for every map: the lights of the world and the state both take it from
+    /// SetDirection.
+    C3Vector SunDirection(float dayProgression);
     void SetDirection();
     void UpdateLighting();
+    /// The light of the frame for a camera in the liquid named, 0 for none, that deep in it. UpdateLighting asks the
+    /// world for the two.
+    void UpdateLightingIn(int32_t liquidStatus, float liquidDepth);
+    /// Writes the state the rest of the world reads, from the colours and the direction of this frame.
+    void PublishLightState();
     void Update(int32_t reset, const C3Vector* cameraPos);
-    void SetColors();
+    void SetColors(int32_t liquidStatus, float liquidDepth);
     void SetPlanets();
     CImVector DarkenColor(CImVector color, float scale);
     float InterpTable(const C2Vector* table, uint32_t count, float t);
@@ -295,6 +322,8 @@ namespace DayNight {
     void SetOverrideLightParamsID(uint32_t id);
     void ClearOverrideLightParamsID();
     void SetFogMode(int32_t mode);
+    /// 0 for a fog that is a straight line, 1 for one that is a curve to the far clip: see FogCurve.
+    int32_t GetFogMode();
     void UnloadMap();
     void ClearLightFlag(int32_t bit); // LIGHT_FLAG_BIT
     void ResetFogAccumulators(bool updateClouds);
@@ -359,7 +388,7 @@ struct AreaLightOverride {
     };
 
     uint32_t m_id;
-    LightRec* m_light;
+    LightRow* m_light;
     float m_fade;
     STATE m_state;
     uint32_t m_lastTime;
