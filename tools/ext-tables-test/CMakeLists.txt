@@ -8,6 +8,8 @@ set(EXT_TABLES_TEST_OUTPUT ${CMAKE_BINARY_DIR}/bin/ext-tables-test)
 
 add_executable(ExtTablesTest EXCLUDE_FROM_ALL
     ExtTablesTest.cpp
+    ProgressCases.cpp
+    ShaderCases.cpp
     $<TARGET_OBJECTS:WowClientMain>
 )
 
