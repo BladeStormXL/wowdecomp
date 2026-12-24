@@ -1,5 +1,6 @@
 #include "engine/graphics/device/vulkan/Context.h"
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cstdlib>
 #include <cstring>
@@ -8,6 +9,7 @@
 #include <vector>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
+#include "engine/graphics/device/vulkan/Releases.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
 
 namespace GxVk {
@@ -600,6 +602,16 @@ bool Context::Create() {
     allocator.vulkanApiVersion = API_VERSION;
     allocator.pVulkanFunctions = &functions;
     allocator.preferredLargeHeapBlockSize = BLOCK_BYTES;
+    std::array<VkDeviceSize, VK_MAX_MEMORY_HEAPS> limits;
+    limits.fill(VK_WHOLE_SIZE);
+
+    if (const std::string heap = Forced("WOW_VK_HEAP"); !heap.empty()) {
+        for (uint32_t i = 0; i < this->m_memory.memoryHeapCount; i++) {
+            limits[i] = this->m_memory.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT ? strtoull(heap.c_str(), nullptr, 10) << 20 : VK_WHOLE_SIZE;
+        }
+
+        allocator.pHeapSizeLimit = limits.data();
+    }
 
     if (!Check(vmaCreateAllocator(&allocator, &this->m_allocator), "vmaCreateAllocator")) {
         this->m_allocator = VK_NULL_HANDLE;
@@ -679,6 +691,24 @@ void Context::Destroy() {
     *this = Context();
 }
 
+template<typename Function>
+VkResult Context::Allocate(VmaAllocationCreateInfo& allocation, bool onCard, Function&& create) {
+    const VkMemoryPropertyFlags required = allocation.requiredFlags;
+    allocation.requiredFlags |= onCard ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : 0;
+    VkResult result = create();
+
+    if ((result == VK_ERROR_OUT_OF_DEVICE_MEMORY || result == VK_ERROR_OUT_OF_HOST_MEMORY) && this->m_releases && this->m_releases->Finish()) {
+        result = create();
+    }
+
+    if (result != VK_SUCCESS && onCard) {
+        allocation.requiredFlags = required;
+        result = create();
+    }
+
+    return result;
+}
+
 Buffer Context::CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, BufferMemory memory, const char* name) {
     VkBufferCreateInfo info = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
     info.size = std::max<VkDeviceSize>(size, 1);
@@ -704,8 +734,9 @@ Buffer Context::CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, Buffer
     Buffer buffer;
     VmaAllocationInfo allocated = {};
 
-    if (info.size > this->m_maxBufferBytes
-        || !Check(vmaCreateBufferWithAlignment(this->m_allocator, &info, &allocation, BUFFER_ALIGNMENT, &buffer.handle, &buffer.allocation, &allocated), "vmaCreateBuffer")) {
+    const auto create = [&] { return vmaCreateBufferWithAlignment(this->m_allocator, &info, &allocation, BUFFER_ALIGNMENT, &buffer.handle, &buffer.allocation, &allocated); };
+
+    if (info.size > this->m_maxBufferBytes || !Check(this->Allocate(allocation, allocation.usage == VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE, create), "vmaCreateBuffer")) {
         CGxDevice::Log("Vulkan: no buffer of %llu bytes (%s)", static_cast<unsigned long long>(size), name ? name : "?");
         return Buffer();
     }
@@ -819,22 +850,24 @@ Image Context::CreateImage(const ImageDesc& desc) {
     const bool dedicated = (desc.usage & TARGET) && desc.width * desc.height >= DEDICATED_PIXELS;
     allocation.flags = dedicated ? VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT : 0;
     allocation.flags |= desc.inUsedBlock ? VMA_ALLOCATION_CREATE_NEVER_ALLOCATE_BIT : 0;
-    allocation.pool = desc.texture ? this->m_textureMemory : VK_NULL_HANDLE;
-    VkResult result = vmaCreateImage(this->m_allocator, &info, &allocation, &image.handle, &image.allocation, nullptr);
+    const auto create = [&] {
+        allocation.pool = desc.texture ? this->m_textureMemory : VK_NULL_HANDLE;
+        VkResult result = vmaCreateImage(this->m_allocator, &info, &allocation, &image.handle, &image.allocation, nullptr);
+        image.inTextureMemory = result == VK_SUCCESS && allocation.pool;
 
-    image.inTextureMemory = result == VK_SUCCESS && allocation.pool;
+        if (result != VK_SUCCESS && allocation.pool && !desc.inUsedBlock) {
+            // Larger than a block, or of a format that needs another kind of memory.
+            allocation.pool = VK_NULL_HANDLE;
+            result = vmaCreateImage(this->m_allocator, &info, &allocation, &image.handle, &image.allocation, nullptr);
+        }
 
-    if (result != VK_SUCCESS && desc.inUsedBlock) {
-        return Image();
-    }
-
-    if (result != VK_SUCCESS && allocation.pool) {
-        // Larger than a block, or of a format that needs another kind of memory.
-        allocation.pool = VK_NULL_HANDLE;
-        result = vmaCreateImage(this->m_allocator, &info, &allocation, &image.handle, &image.allocation, nullptr);
-    }
-
-    if (!Check(result, "vmaCreateImage")) {
+        return result;
+    };
+    if (desc.inUsedBlock) {
+        if (create() != VK_SUCCESS) {
+            return Image();
+        }
+    } else if (!Check(this->Allocate(allocation, true, create), "vmaCreateImage")) {
         CGxDevice::Log("Vulkan: no image of %ux%u, format %d (%s)", desc.width, desc.height, static_cast<int32_t>(desc.format), desc.name ? desc.name : "?");
         return Image();
     }

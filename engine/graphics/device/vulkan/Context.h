@@ -47,6 +47,8 @@ struct VideoMemoryUse {
     bool forced = false;
 };
 
+class Releases;
+
 /**
  * The instance, the GPU, the device and its queue: everything that lives as long as the graphics device.
  */
@@ -67,6 +69,8 @@ class Context {
      */
     VmaPool m_textureMemory = VK_NULL_HANDLE;
     VkDeviceSize m_textureBlockBytes = 0;
+    /// What the GPU is done with, some of it perhaps not destroyed yet: an object that finds no memory waits for it. Set by Frames.
+    Releases* m_releases = nullptr;
     Features m_features;
     /// The largest buffer the GPU takes: CreateBuffer has none above it. A test lowers it to be without memory.
     VkDeviceSize m_maxBufferBytes = 0;
@@ -108,7 +112,8 @@ class Context {
     void DestroyImage(Image& image);
 
     /**
-     * Asks the driver: not for every frame. WOW_VK_BUDGET (debug features) is the budget in MB of a smaller card.
+     * Asks the driver: not for every frame. WOW_VK_BUDGET (debug features) is the budget in MB of a smaller card; WOW_VK_HEAP is the
+     * memory in MB of one that has no more, where an allocation above it fails.
      */
     VideoMemoryUse VideoMemoryInUse();
 
@@ -133,6 +138,15 @@ class Context {
     bool CreateInstance();
     bool ChooseGpu(Selection& selection);
     void CreateTextureMemory();
+    /**
+     * Has an object created in the memory of the card; when it is full, once more after what is being destroyed is gone; and then in
+     * the memory of the system rather than not at all.
+     *
+     * @param allocation  what `create` makes it with
+     * @param onCard  it belongs in the memory of the card
+     */
+    template<typename Function>
+    VkResult Allocate(VmaAllocationCreateInfo& allocation, bool onCard, Function&& create);
 
     VkDebugUtilsMessengerEXT m_messenger = VK_NULL_HANDLE;
     uint32_t m_budgetNumber = 0;

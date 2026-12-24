@@ -26,6 +26,7 @@ static bool Begin(VkCommandBuffer commands) {
 bool Frames::Create(Context& context) {
     this->m_context = &context;
     this->m_releases = std::make_unique<Releases>(context);
+    context.m_releases = this->m_releases.get();
     VkSemaphoreTypeCreateInfo type = { VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO };
     type.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
     VkSemaphoreCreateInfo semaphore = { VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
@@ -82,6 +83,7 @@ void Frames::Destroy() {
     // The commands being recorded never run: what they hold can go too.
     this->m_completed = this->m_current;
     this->Collect();
+    context.m_releases = nullptr;
     this->m_releases.reset();
 
     for (Slot& slot : this->m_slots) {

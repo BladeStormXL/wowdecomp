@@ -25,8 +25,12 @@ class Releases {
     void Add(VkImageView view);
     /// Something else to do in its turn, on the thread.
     void Add(std::function<void()> work);
-    /// Waits until everything given so far is destroyed.
-    void Finish();
+    /**
+     * Waits until everything given so far is destroyed.
+     *
+     * @return whether there was anything left to destroy
+     */
+    bool Finish();
 
     private:
     void Run();

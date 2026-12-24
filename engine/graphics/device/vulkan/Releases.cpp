@@ -43,9 +43,12 @@ void Releases::Add(std::function<void()> work) {
     this->m_added.notify_one();
 }
 
-void Releases::Finish() {
+bool Releases::Finish() {
     std::unique_lock lock(this->m_mutex);
-    this->m_finished.wait(lock, [this] { return this->m_work.empty() && !this->m_busy; });
+    const auto idle = [this] { return this->m_work.empty() && !this->m_busy; };
+    const bool worked = !idle();
+    this->m_finished.wait(lock, idle);
+    return worked;
 }
 
 void Releases::Run() {
