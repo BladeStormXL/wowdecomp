@@ -127,8 +127,9 @@ void FillValues(CMapChunk& chunk, TerrainChunkValues& values) {
         out.color = color.m_texture;
         out.heights = area->HeightTexture(layer.texture);
         out.scale = texture.scale;
-        out.heightScale = texture.heightScale;
-        out.heightOffset = texture.heightOffset;
+        // Without the texture its numbers have nothing to work on, and a scale and offset of 0 would take the layer away.
+        out.heightScale = out.heights ? texture.heightScale : 0.0f;
+        out.heightOffset = out.heights ? texture.heightOffset : 1.0f;
         out.movementX = 0.0f;
         out.movementY = 0.0f;
 

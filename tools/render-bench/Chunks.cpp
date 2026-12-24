@@ -262,6 +262,8 @@ struct Counts {
     uint64_t colorTexturesNamed = 0;
     uint64_t heightTextures = 0;
     uint64_t heightTexturesNull = 0;
+    /// Layers whose file has numbers for its heights, and which have no texture of heights: told as 0 and 1.
+    uint64_t heightNumbersAlone = 0;
     uint64_t joins = 0;
     uint64_t toldAgain = 0;
     uint64_t worldChecks = 0;
@@ -666,7 +668,11 @@ class Checker final : public TerrainChunkListener {
                 this->counts.movingLayers++;
             }
 
-            if (given.flags != layer.flags || given.scale != texture.scale || given.heightScale != texture.heightScale || given.heightOffset != texture.heightOffset || fabsf(given.movementX - movementX) > 1.0e-6f
+            const float heightScale = given.heights ? texture.heightScale : 0.0f;
+            const float heightOffset = given.heights ? texture.heightOffset : 1.0f;
+            this->counts.heightNumbersAlone += !given.heights && (texture.heightScale != 0.0f || texture.heightOffset != 1.0f);
+
+            if (given.flags != layer.flags || given.scale != texture.scale || given.heightScale != heightScale || given.heightOffset != heightOffset || fabsf(given.movementX - movementX) > 1.0e-6f
                 || fabsf(given.movementY - movementY) > 1.0e-6f || given.reflects != ((layer.flags & TerrainLayer::F_REFLECTION) != 0) || given.overbright != ((layer.flags & TerrainLayer::F_OVERBRIGHT) != 0)) {
                 Fault("chunk %u at row %u, column %u: layer %u is not the file's", number, values.row, values.column, i);
                 continue;
@@ -955,11 +961,11 @@ void PrintCounts(const char* scene, const char* when) {
            "%llu chunks told without memory, %llu chunks with weights of a byte not said complete\n",
         scene, when, Wide(now.squares - was.squares), Wide(now.squaresPacked - was.squaresPacked), Wide(now.squaresStretched - was.squaresStretched), Wide(now.placesNotZero - was.placesNotZero),
         Wide(now.pictures - was.pictures), Wide(now.withoutMemory - was.withoutMemory), Wide(now.bigNotComplete - was.bigNotComplete));
-    printf("chunks: %s: %s: textures: %llu of colours (%llu of the file named, %llu of one colour as their file is not there, %llu black, %llu null), %llu of heights (%llu null); "
+    printf("chunks: %s: %s: textures: %llu of colours (%llu of the file named, %llu of one colour as their file is not there, %llu black, %llu null), %llu of heights (%llu null), %llu layers with numbers for heights they do not have; "
            "come %llu times and told of %llu living chunks then or when all was lost; "
            "%llu checks against the world, %llu of the view with %llu chunks in it; %u chunks over the most layers said by the world; %u faults so far\n",
         scene, when, Wide(now.colorTextures - was.colorTextures), Wide(now.colorTexturesNamed - was.colorTexturesNamed), Wide(now.colorTexturesMissing - was.colorTexturesMissing), Wide(now.colorTexturesBlack - was.colorTexturesBlack),
-        Wide(now.colorTexturesNull - was.colorTexturesNull), Wide(now.heightTextures - was.heightTextures), Wide(now.heightTexturesNull - was.heightTexturesNull), Wide(now.joins - was.joins),
+        Wide(now.colorTexturesNull - was.colorTexturesNull), Wide(now.heightTextures - was.heightTextures), Wide(now.heightTexturesNull - was.heightTexturesNull), Wide(now.heightNumbersAlone - was.heightNumbersAlone), Wide(now.joins - was.joins),
         Wide(now.toldAgain - was.toldAgain), Wide(now.worldChecks - was.worldChecks), Wide(now.viewChecks - was.viewChecks), Wide(now.inView - was.inView), TerrainChunkNotices::ChunksOverMaxLayers(),
         s_faults);
     fflush(stdout);
