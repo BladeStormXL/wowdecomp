@@ -574,7 +574,7 @@ void GamePipelines::Run() {
         } else if (this->m_restore && this->m_backBuffer != TargetFormats()) {
             this->m_restore = false;
             this->Restore(lock);
-        } else if (this->m_restored && !this->m_guesses.empty()) {
+        } else if (this->m_restored && this->m_knownQueue.empty() && !this->m_guesses.empty()) {
             this->MakeGuess(lock);
         } else {
             std::deque<Entry*>& queue = this->m_knownQueue.empty() ? this->m_replacements : this->m_knownQueue;

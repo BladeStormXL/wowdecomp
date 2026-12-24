@@ -163,7 +163,8 @@ class GamePipelines {
     ankerl::unordered_dense::map<uint64_t, std::unique_ptr<Part>> m_parts;
     /// The programs of the known pipelines: their parts are of no use.
     ankerl::unordered_dense::set<const Program*> m_knownPrograms;
-    /// In the order the threads take them: a part a draw waits for, the guesses, the known pipelines, then those that replace a linked one.
+    /// In the order the threads take them: a part a draw waits for, the known pipelines, the guesses, then those that replace a linked
+    /// one.
     std::deque<Part*> m_wantedParts;
     std::deque<Guess> m_guesses;
     std::deque<Entry*> m_knownQueue;
