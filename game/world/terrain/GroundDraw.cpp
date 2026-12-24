@@ -39,7 +39,8 @@ bool GroundDraw::g_on;
 
 namespace {
 
-/// The most point lights a view gives its ground. Each vertex adds them all.
+/// The most point lights a view gives its ground: each vertex looks through them all for the nearest to its chunk. They are those of the
+/// nearest chunks, so past this many a chunk far away has fewer of its own, or none.
 constexpr size_t MOST_LIGHTS = 32;
 /// As the drawing of one chunk, which takes its three nearest.
 constexpr uint32_t LIGHTS_OF_CHUNK = 3;
@@ -71,6 +72,8 @@ GroundDraw::Counts s_counts;
 /// Of the last frame, when it had a view of this map.
 bool s_hasLastCamera;
 GroundCamera s_lastCamera;
+/// CGxDevice::m_frameCount then. The world may go undrawn for a while.
+int32_t s_lastCameraFrame;
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
 /// By number, how many times a chunk of the view was drawn.
@@ -301,7 +304,8 @@ bool MakeView(GroundView& view, GroundFog& fog) {
     view.light = world->AddLight(lightRecord, std::span<const GxVk::LocalLightGpu>(locals).first(lights));
     view.origin = CWorldScene::s_activeWorldView;
     view.camera = MakeCamera(toView);
-    const bool goesOn = s_hasLastCamera && (view.camera.place - s_lastCamera.place).SquaredMag() < CAMERA_JUMP * CAMERA_JUMP;
+    const int32_t frame = g_theGxDevicePtr->m_frameCount;
+    const bool goesOn = s_hasLastCamera && (frame == s_lastCameraFrame || frame == s_lastCameraFrame + 1) && (view.camera.place - s_lastCamera.place).SquaredMag() < CAMERA_JUMP * CAMERA_JUMP;
     view.lastCamera = goesOn ? s_lastCamera : view.camera;
     view.fogs = std::span<const GroundFog>(&fog, 1);
     view.time = World::texTime;
@@ -310,6 +314,7 @@ bool MakeView(GroundView& view, GroundFog& fog) {
     view.width = static_cast<uint32_t>(window.maxX - window.minX);
     view.height = static_cast<uint32_t>(window.maxY - window.minY);
     s_lastCamera = view.camera;
+    s_lastCameraFrame = frame;
     return view.view && view.light;
 }
 
