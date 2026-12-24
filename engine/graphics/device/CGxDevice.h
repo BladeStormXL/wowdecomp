@@ -80,6 +80,8 @@ struct GxVideoMemory {
     uint64_t textureBlocks = 0;
     uint64_t textures = 0;
     uint64_t textureBlockSize = 0;
+    /// How many textures lack levels, as it is now.
+    uint32_t lacking = 0;
     /// How many times it was looked at.
     uint32_t looks = 0;
     /// The milliseconds during which frames were made, at the last look.
@@ -295,6 +297,8 @@ class CGxDevice {
      * @return false when nothing changed: the texture has no image yet, or there is no memory for another
      */
     virtual bool TexSetDroppedLevels(CGxTex* texId, uint32_t dropped);
+    /// Tells how many levels the image of a texture lacks, or will when it is made. TexSetDroppedLevels does it itself.
+    void TexCountDropped(CGxTex* texId, uint32_t dropped);
     /// For how many milliseconds of GxVideoMemory::clock no draw has used a texture, to about a second.
     virtual uint32_t TexIdleTime(const CGxTex* texId);
     virtual void QueryCreate(CGxQuery*& query, EGxQueryType type);

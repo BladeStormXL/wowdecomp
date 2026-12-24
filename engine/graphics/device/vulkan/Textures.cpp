@@ -785,7 +785,7 @@ bool CGxDeviceVulkan::TexSetDroppedLevels(CGxTex* texId, uint32_t dropped) {
     }
 
     const uint8_t before = texId->m_droppedLevels;
-    texId->m_droppedLevels = static_cast<uint8_t>(dropped);
+    this->TexCountDropped(texId, dropped);
     uint32_t width;
     uint32_t height;
     uint32_t baseMip;
@@ -826,7 +826,7 @@ bool CGxDeviceVulkan::TexSetDroppedLevels(CGxTex* texId, uint32_t dropped) {
     }
 
     if (!image.handle) {
-        texId->m_droppedLevels = before;
+        this->TexCountDropped(texId, before);
         return false;
     }
 

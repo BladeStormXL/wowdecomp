@@ -1880,8 +1880,8 @@ int32_t PumpBlpTextureAsync(CTexture* texture, void* textureBuffer, uint32_t byt
 
         texture->m_gxTex->m_lastUsed = g_theGxDevicePtr->m_videoMemory.clock;
 
-        if (texture->m_gxTex->m_needsCreation) {
-            texture->m_gxTex->m_droppedLevels = static_cast<uint8_t>(TextureLevelsOfNew(*texture));
+        if (const uint32_t dropped = TextureLevelsOfNew(*texture); texture->m_gxTex->m_needsCreation) {
+            g_theGxDevicePtr->TexCountDropped(texture->m_gxTex, dropped);
         }
 
         GxTexUpdate(texture->m_gxTex, 0, 0, faceWidth, height, 1);
@@ -1911,10 +1911,16 @@ void AsyncTextureSuccessCallback(CTexture* texture) {
  * Gives a texture the levels it should have, from its file.
  */
 static void FillLevels(CTexture* texture, void* file, uint32_t bytes) {
+    // It may be asked to go without them again since. The next look at the memory then has it lose more: here, a draw may be about to
+    // use the image it has.
+    if (!TextureHasLevels(*texture) || texture->levels.wanted >= texture->m_gxTex->m_droppedLevels) {
+        return;
+    }
+
     CBLPFile image;
 
-    if (!TextureHasLevels(*texture) || !image.Source(file, bytes)) {
-        texture->levels.lost = true;
+    if (!image.Source(file, bytes)) {
+        TextureLevelsFailed(*texture);
         return;
     }
 
@@ -1928,7 +1934,7 @@ static void FillLevels(CTexture* texture, void* file, uint32_t bytes) {
 
     // The file is not the one the texture was made from.
     if (width != texture->gxWidth || height != texture->gxHeight || gxTexFormat != texture->gxTexFormat || s_pixelFormatToGxTexFormat[pixelFormat] != texture->dataFormat) {
-        texture->levels.lost = true;
+        TextureLevelsFailed(*texture);
         return;
     }
 
@@ -1939,9 +1945,9 @@ static void FillLevels(CTexture* texture, void* file, uint32_t bytes) {
     s_pumping = 1;
 
     if (!image.LockChain2(texture->filename, pixelFormat, s_mipBits, bestMip, 1)) {
-        texture->levels.lost = true;
-    } else {
-        g_theGxDevicePtr->TexSetDroppedLevels(texture->m_gxTex, texture->levels.wanted);
+        TextureLevelsFailed(*texture);
+    } else if (g_theGxDevicePtr->TexSetDroppedLevels(texture->m_gxTex, texture->levels.wanted)) {
+        TextureLevelsReturned(*texture);
     }
 
     s_pumping = 0;
@@ -1979,7 +1985,7 @@ bool TextureReadLevels(CTexture* texture) {
             SFileCloseFile(file);
         }
 
-        texture->levels.lost = true;
+        TextureLevelsFailed(*texture);
         return true;
     }
 
