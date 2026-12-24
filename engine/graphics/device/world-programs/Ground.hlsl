@@ -115,10 +115,10 @@ float4 SampleGround(uint slot, uint filter, float2 coordinates) {
 }
 
 /// The part of each layer in the color, by weights that say how much each hides of the ones below.
-void MixOver(inout float weights[GXVK_GROUND_LAYERS], uint layers) {
+void MixOver(inout float weights[GXVK_GROUND_LAYERS]) {
     float left = 1.0;
 
-    for (int i = int(layers) - 1; i > 0; i--) {
+    [unroll] for (int i = GXVK_GROUND_LAYERS - 1; i > 0; i--) {
         weights[i] *= left;
         left -= weights[i];
     }
@@ -127,33 +127,41 @@ void MixOver(inout float weights[GXVK_GROUND_LAYERS], uint layers) {
 }
 
 /// The higher a layer is where it has weight, the more it hides the others.
-void MixHeights(inout float weights[GXVK_GROUND_LAYERS], float heights[GXVK_GROUND_LAYERS], uint layers) {
+void MixHeights(inout float weights[GXVK_GROUND_LAYERS], float heights[GXVK_GROUND_LAYERS]) {
     float highest = 0.0;
     float sum = 0.0;
     uint i;
 
-    for (i = 0; i < layers; i++) {
+    [unroll] for (i = 0; i < GXVK_GROUND_LAYERS; i++) {
         weights[i] *= heights[i];
         highest = max(highest, weights[i]);
     }
 
-    for (i = 0; i < layers; i++) {
+    [unroll] for (i = 0; i < GXVK_GROUND_LAYERS; i++) {
         weights[i] *= 1.0 - saturate(highest - weights[i]);
         sum += weights[i];
     }
 
-    for (i = 0; i < layers; i++) {
+    [unroll] for (i = 0; i < GXVK_GROUND_LAYERS; i++) {
         weights[i] /= max(sum, 1e-6);
     }
 }
 
+/// Which of four weights are not 0 at a pixel or at one of the three beside it. The four pixels get the same answer, so a picture
+/// sampled where it is true has its derivatives.
+bool4 ShowBeside(float4 weights) {
+    const float4 across = weights + abs(ddx_fine(weights));
+    return across + abs(ddy_fine(across)) > 0.0;
+}
+
+/// The loops run over all the layers there can be and are unrolled: the layers a chunk does not have weigh nothing, and an array looked
+/// up by a number the compiler does not know costs far more than they do.
 float4 GroundPs(GroundVaryings input) : SV_Target {
     const GroundLayersGpu block = g_pixelRecords[input.record].layers.Get();
     const GroundPlacementGpu placement = g_pixelRecords[input.record].placement.Get();
     const uint pictures = g_pixelRecords[input.record].images[0];
     const uint repeats = g_pixelRecords[input.record].samplers[0];
     const uint clamps = g_pixelRecords[input.record].samplers[1];
-    const uint layers = min(block.layers, kMostLayers);
 
     // From the north west corner: along the columns, then along the rows.
     const float2 across = (placement.corner.yx - input.place.yx) / GXVK_GROUND_CHUNK_SIDE;
@@ -170,36 +178,44 @@ float4 GroundPs(GroundVaryings input) : SV_Target {
     float sum = 0.0;
     uint i;
 
-    for (i = 1; i < layers; i++) {
+    [unroll] for (i = 1; i < GXVK_GROUND_LAYERS; i++) {
         sum += weights[i];
     }
 
     weights[0] = 1.0 - saturate(sum);
+    const bool4 firstShow = ShowBeside(float4(weights[0], weights[1], weights[2], weights[3]));
+    const bool4 secondShow = ShowBeside(float4(weights[4], weights[5], weights[6], weights[7]));
 
-    for (i = 0; i < layers; i++) {
+    [unroll] for (i = 0; i < GXVK_GROUND_LAYERS; i++) {
         const uint set = i / GXVK_GROUND_LAYERS_PER_SET;
         const uint place = i % GXVK_GROUND_LAYERS_PER_SET;
         const uint slot = pictures + set * GXVK_GROUND_SECOND_SET_SLOT + place;
         const float2 shift = i % 2 ? placement.shifts[i / 2].zw : placement.shifts[i / 2].xy;
         const float2 coordinates = across * block.repeats[set][place] + shift;
-        colors[i] = SampleGround(slot + GXVK_GROUND_COLORS_SLOT, repeats, coordinates).rgb;
+        const bool exists = i < GXVK_GROUND_LAYERS_PER_SET || kMostLayers > GXVK_GROUND_LAYERS_PER_SET;
+        colors[i] = float3(0.0, 0.0, 0.0);
         heights[i] = 1.0;
 
-        if (kMix == GXVK_GROUND_MIX_HEIGHTS) {
-            heights[i] = SampleGround(slot + GXVK_GROUND_HEIGHTS_SLOT, repeats, coordinates).a * block.heightScale[set][place] + block.heightOffset[set][place];
+        // Most of a chunk shows one or two of its layers.
+        [branch] if (exists && (set ? secondShow[place] : firstShow[place])) {
+            colors[i] = SampleGround(slot + GXVK_GROUND_COLORS_SLOT, repeats, coordinates).rgb;
+
+            if (kMix == GXVK_GROUND_MIX_HEIGHTS) {
+                heights[i] = SampleGround(slot + GXVK_GROUND_HEIGHTS_SLOT, repeats, coordinates).a * block.heightScale[set][place] + block.heightOffset[set][place];
+            }
         }
     }
 
     if (kMix == GXVK_GROUND_MIX_OVER) {
-        MixOver(weights, layers);
+        MixOver(weights);
     } else if (kMix == GXVK_GROUND_MIX_HEIGHTS) {
-        MixHeights(weights, heights, layers);
+        MixHeights(weights, heights);
     }
 
     float3 lit = float3(0.0, 0.0, 0.0);
     float3 bright = float3(0.0, 0.0, 0.0);
 
-    for (i = 0; i < layers; i++) {
+    [unroll] for (i = 0; i < GXVK_GROUND_LAYERS; i++) {
         const float3 part = colors[i] * weights[i];
 
         if ((block.overbright >> i) & 1) {
