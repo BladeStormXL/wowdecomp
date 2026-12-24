@@ -183,7 +183,7 @@ void CMap::UpdateBarriers() {
         for (int32_t x = minX; x <= maxX; x++) {
             int32_t index = CMap::GetAreaIndex(x, y);
 
-            if (!(CMap::m_areaInfo[index].flags & SMAreaInfo::FLAG_EXISTS)) {
+            if (!CMap::s_map.tiles[index]) {
                 continue;
             }
 
@@ -570,7 +570,7 @@ void CMap::PreUpdateAreas(bool addToScene) {
         for (int32_t x = minX; x <= maxX; x++) {
             int32_t index = CMap::GetAreaIndex(x, y);
 
-            if ((CMap::m_areaInfo[index].flags & SMAreaInfo::FLAG_EXISTS) && !CMap::m_areaTable[index]) {
+            if (CMap::s_map.tiles[index] && !CMap::m_areaTable[index]) {
                 CMapArea* area = CMap::PrepareArea(x, y);
                 AddAreaToSortList(entries, sortCount, maxCount, area);
             }
@@ -588,7 +588,7 @@ void CMap::PreUpdateAreas(bool addToScene) {
     for (int32_t i = 0; i < sortCount; i++) {
         CMapArea* area = entries[i].m_area;
 
-        if (!area->rawAreaData) {
+        if (!area->IsRequested()) {
             CMap::LoadArea(area);
         }
 

@@ -22,6 +22,7 @@ class CGxTex;
 class CM2Lighting;
 class LiquidMaterialRec;
 class LiquidTypeRec;
+struct TerrainLiquid;
 
 namespace Liquid {
     class CInstance;
@@ -181,50 +182,17 @@ namespace Liquid {
         virtual const uint16_t* GetTexCoord(uint32_t index) = 0;
     };
 
-    class CChunkVertexData : public IVertexData {
+    /** The vertices of a liquid of the ground, read as the kind of vertices its material has. */
+    class CTerrainVertexData : public IVertexData {
         public:
-        const uint8_t* vtxData;
-        uint32_t format; // LIQUID_VERTEX_FORMAT values in the native unsigned DWORD carrier.
+        const TerrainLiquid* liquid;
+        uint32_t format; // LIQUID_VERTEX_FORMAT
 
         float GetHeight(uint32_t index) override;
         uint8_t GetDepth(uint32_t index) override;
         const uint16_t* GetTexCoord(uint32_t index) override;
 
-        CChunkVertexData(const uint8_t* data, uint32_t format);
-    };
-
-    class CAreaData;
-
-    class CInstanceVertexData : public IVertexData {
-        public:
-        const uint8_t* dataPtr;
-        const SMLiquidInstance* instDesc;
-        uint32_t vertexCount;
-
-        float GetHeight(uint32_t index) override;
-        uint8_t GetDepth(uint32_t index) override;
-        const uint16_t* GetTexCoord(uint32_t index) override;
-
-        CInstanceVertexData(const CAreaData* areaData, const SMLiquidInstance* instance);
-    };
-
-    class CAreaData {
-        public:
-        static uint8_t s_emptyTable[8];
-        static uint8_t s_fullTable[8];
-        static uint16_t s_defaultTexCoord[2];
-
-        uint32_t unused_0000;
-        const uint8_t* dataPtr;
-
-        CAreaData(const void* data);
-        void SetData(const void* data);
-        bool HasData() const;
-        const SMLiquidChunkDesc* GetChunkDesc(uint32_t cx, uint32_t cy) const;
-        const SMLiquidInstance* GetInstanceDesc(const SMLiquidChunkDesc* chunkDesc, uint32_t index) const;
-        const uint8_t* GetFishableTable(const SMLiquidChunkDesc* chunkDesc) const;
-        const uint8_t* GetDeepTable(const SMLiquidChunkDesc* chunkDesc) const;
-        const uint8_t* GetExistsTable(const SMLiquidInstance* instDesc) const;
+        CTerrainVertexData(const TerrainLiquid& liquid, uint32_t format);
     };
 
     class CMaterialSettings {

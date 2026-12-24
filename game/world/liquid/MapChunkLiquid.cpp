@@ -121,7 +121,7 @@ bool CChunkLiquid::GetTileInfo(const C2iVector& pos, int32_t* type, int32_t* fla
     }
 
     STORM_ASSERT(pos.x >= 0 && pos.x < Liquid::CHUNK_TILES_X && pos.y >= 0 && pos.y < Liquid::CHUNK_TILES_Y);
-    const uint8_t* entry = &reinterpret_cast<const uint8_t*>(this->tiles)[pos.x + Liquid::CHUNK_TILES_X * pos.y];
+    const uint8_t* entry = &this->tiles[pos.x + Liquid::CHUNK_TILES_X * pos.y];
     *type = *entry & 0xF;
     *flag6 = (*entry >> 6) & 1;
     *flag7 = *entry >> 7;
@@ -146,7 +146,7 @@ bool CChunkLiquid::TileExists(uint32_t x, uint32_t y) const {
         return false;
     }
 
-    return y >= static_cast<uint32_t>(this->tileBegin.x) && x < static_cast<uint32_t>(this->tileEnd.y) && y < static_cast<uint32_t>(this->tileEnd.x) && this->tileBits.Get(x + (this->tileEnd.y - this->tileBegin.y) * (y - this->tileBegin.x) - this->tileBegin.y);
+    return y >= static_cast<uint32_t>(this->tileBegin.x) && x < static_cast<uint32_t>(this->tileEnd.y) && y < static_cast<uint32_t>(this->tileEnd.x) && this->CellHasLiquid(x + (this->tileEnd.y - this->tileBegin.y) * (y - this->tileBegin.x) - this->tileBegin.y);
 }
 
 void CChunkLiquid::BuildIndices(uint16_t* indices, uint16_t baseVertex, CGxBatch* batch) const {

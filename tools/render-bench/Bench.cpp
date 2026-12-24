@@ -43,6 +43,7 @@
 #include "game/world/shadows/shadow.h"
 #include "game/app/WowSysMessageOutput.h"
 #include "tools/render-bench/Buildings.h"
+#include "tools/render-bench/Terrain.h"
 #include "tools/render-bench/Clock.h"
 #include "tools/render-bench/Device.h"
 #include "tools/render-bench/Entities.h"
@@ -115,6 +116,10 @@ static const char USAGE[] =
     "    * count x y z facing spacing columns scale display[:weapon] ...\n"
     "      a block of them. x y z: the middle of its first row, the next ones behind it; the displays, then four\n"
     "      animations (stand, run, walk, ready) and the phases, take turns\n"
+    "RenderBench64 -data <Data folder> -terrain <seconds> [-run <folder>]\n"
+    "  reads every map, tile and low detail of the archives with the client's readers and prints the counts and the\n"
+    "  refusals, then reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was\n"
+    "  refused or has a chunk no reader knows\n"
     "RenderBench64 -data <Data folder> -buildings <seconds> [-run <folder>]\n"
     "  reads every building of the archives with the client's readers and prints the counts and the refusals, then\n"
     "  reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was refused\n"
@@ -256,6 +261,8 @@ struct Options {
     int32_t shadows = 0;
     /// Reads the buildings in place of drawing; seconds of damaged copies.
     int32_t buildings = -1;
+    /// Reads the ground in place of drawing; seconds of damaged copies.
+    int32_t terrain = -1;
     /// Buildings drawn alone, in place of the scenes.
     std::vector<std::string> building;
     /// Buildings drawn alone from inside their first liquid.
@@ -1156,6 +1163,13 @@ static int RunEngine() {
         return EXIT_START;
     }
 
+    if (s_options.terrain >= 0) {
+        const bool read = TerrainCheck(static_cast<uint32_t>(s_options.terrain));
+        StartupCloseData();
+        s_step = STEP_DONE;
+        return read ? EXIT_DONE : EXIT_SCENE;
+    }
+
     if (s_options.buildings >= 0) {
         const bool read = BuildingsCheck(static_cast<uint32_t>(s_options.buildings));
         StartupCloseData();
@@ -1635,6 +1649,8 @@ static int Run(int argc, char** argv) {
             s_options.buildingLiquid.push_back(value);
         } else if (option == "-building") {
             s_options.building.push_back(value);
+        } else if (option == "-terrain") {
+            s_options.terrain = std::max(atoi(value), 0);
         } else if (option == "-building-list") {
             if (!ReadBuildingList(value)) {
                 return EXIT_ARGUMENTS;

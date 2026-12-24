@@ -33,7 +33,7 @@ void CMap::LoadArea(CMapArea* area) {
 }
 
 CMapArea* CMap::PrepareArea(int32_t areaIndexX, int32_t areaIndexY) {
-    STORM_ASSERT(CMap::m_areaInfo[areaIndexY * 64 + areaIndexX].flags & SMAreaInfo::FLAG_EXISTS);
+    STORM_ASSERT(CMap::s_map.tiles[areaIndexY * 64 + areaIndexX]);
 
     CMapArea* area = CMap::AllocArea();
     CMapBaseObjLink* areaLink = CMap::AllocBaseObjLink(area);

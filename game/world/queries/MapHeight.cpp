@@ -58,7 +58,7 @@ bool CMap::GetHeightTerrain(CMapChunk* chunk, C3Vector& pos, int32_t cellX, int3
     int32_t col = cellX & MAP_CELL_INDEX_MASK;
     int32_t row = cellY & MAP_CELL_INDEX_MASK;
 
-    if (chunk->header->holes & CMap::s_holeMask[4 * (row >> 1) + (col >> 1)]) {
+    if (chunk->IsHole(col, row)) {
         return false;
     }
 
@@ -78,7 +78,7 @@ bool CMap::GetHeightTerrain(CMapChunk* chunk, C3Vector& pos, int32_t cellX, int3
         fan += 2;
     }
 
-    float* height = &chunk->height[TERRAIN_CHUNK_VERTEX_ROW_STRIDE * row + col];
+    const float* height = &chunk->height[TERRAIN_CHUNK_VERTEX_ROW_STRIDE * row + col];
 
     C3Vector a(originX + CMap::s_subchunkCoords[CMap::s_subchunkIndices[2 * fan]].x, originY + CMap::s_subchunkCoords[CMap::s_subchunkIndices[2 * fan]].y, height[CMap::s_fanIndices[2 * fan]]);
     C3Vector b(originX + CMap::s_subchunkCoords[CMap::s_subchunkIndices[2 * fan + 1]].x, originY + CMap::s_subchunkCoords[CMap::s_subchunkIndices[2 * fan + 1]].y, height[CMap::s_fanIndices[2 * fan + 1]]);
@@ -125,11 +125,11 @@ int32_t CMap::GetFlightBounds(const C3Vector& pos, float* height, int32_t which)
 
     CMapArea* area = CMap::GetArea(cellY >> 1, cellX >> 1);
 
-    if (!area || area->asyncObject || !area->flyingBbox) {
+    if (!area || area->asyncObject || !area->tile || area->tile->flightBounds.empty()) {
         return 0;
     }
 
-    int16_t* bounds = area->flyingBbox;
+    const int16_t* bounds = area->tile->flightBounds.data();
     float dx = pos.x - area->topLeft2.x;
     float dy = pos.y - area->topLeft2.y;
     uint32_t triangle;

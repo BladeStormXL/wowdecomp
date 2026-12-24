@@ -17,7 +17,7 @@
 class CMapArea;
 class CM2Lighting;
 class CGxShader;
-struct SMLayer;
+struct TerrainLayer;
 
 struct CGxBuf;
 struct CGxPool;
@@ -133,24 +133,24 @@ class CMapRenderChunk {
     static void RenderMultiPassVertexPixelShaderBigAlpha(CMapRenderChunk* renderChunk);
     static void RenderMultiPassVertexPixelShader(CMapRenderChunk* renderChunk);
     static void SetVertexShader(CMapRenderChunk* renderChunk, int32_t nTextures, BOOL chunkSpecular);
-    static uint8_t* DecodeAlphaRLE(uint8_t* src, uint8_t* dst, int32_t count);
-    static void SetupAlphaRows(uint8_t** shadowCursor, uint8_t** shadowRow, SLayerAlpha* layers, uint32_t size, uint8_t** alphaRows);
-    static void SetupAlphaRows4444(uint32_t size, uint8_t** shadowRow, uint8_t** alphaRows, SLayerAlpha* layers, uint8_t** shadowCursor);
+    static const uint8_t* DecodeAlphaRLE(const uint8_t* src, uint8_t* dst, int32_t count);
+    static void SetupAlphaRows(const uint8_t** shadowCursor, const uint8_t** shadowRow, SLayerAlpha* layers, uint32_t size, const uint8_t** alphaRows);
+    static void SetupAlphaRows4444(uint32_t size, const uint8_t** shadowRow, const uint8_t** alphaRows, SLayerAlpha* layers, const uint8_t** shadowCursor);
     static void __stdcall UnpackAlphaBitsFixed4444Mip0(uint16_t* dst, uint32_t size, SLayerAlpha* layer);
     static void __stdcall UnpackAlphaBitsFixed4444Mip1(uint16_t* dst, uint32_t size, SLayerAlpha* layer);
     static void __stdcall UnpackAlphaBitsUnfixed4444Mip0(uint16_t* dst, uint32_t size, SLayerAlpha* layer);
     static void __stdcall UnpackAlphaBitsUnfixed4444Mip1(uint16_t* dst, uint32_t size, SLayerAlpha* layer);
-    static void __stdcall ExpandShadowBitsToTexels(uint16_t* dst, uint32_t size, uint8_t* shadowMap);
-    static void __stdcall ExpandShadowBitsToTexelsMip(uint16_t* dst, uint32_t size, uint8_t* shadowMap);
-    static void __stdcall UnpackAlphaShadowBitsFixed8888Mip0(CImVector* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, int32_t alphaSlot, uint8_t* shadowMap);
-    static void __stdcall UnpackAlphaShadowBitsFixed8888Mip1(CImVector* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, int32_t alphaSlot, uint8_t* shadowMap);
-    static void __stdcall UnpackAlphaShadowBitsFixed4444Mip0(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, uint8_t* shadowMap);
-    static void __stdcall UnpackAlphaShadowBitsFixed4444Mip1(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, uint8_t* shadowMap);
-    static void PackAlphaShadow4444(uint16_t* dst, uint8_t** alphaRows, uint8_t* shadowRow, uint32_t size);
-    static void __stdcall UnpackAlphaShadowBitsUnfixed4444Mip0(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, uint8_t* shadowMap);
-    static void __stdcall UnpackAlphaShadowBitsUnfixed4444Mip1(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, uint8_t* shadowMap);
-    static void __stdcall RecreateAlphaBitsFixed8888Mip0(CImVector* dst, uint32_t size, SLayerAlpha* layer, uint8_t* shadowMap);
-    static void __stdcall RecreateAlphaBitsFixed8888Mip1(CImVector* dst, uint32_t size, SLayerAlpha* layer, uint8_t* shadowMap);
+    static void __stdcall ExpandShadowBitsToTexels(uint16_t* dst, uint32_t size, const uint8_t* shadowMap);
+    static void __stdcall ExpandShadowBitsToTexelsMip(uint16_t* dst, uint32_t size, const uint8_t* shadowMap);
+    static void __stdcall UnpackAlphaShadowBitsFixed8888Mip0(CImVector* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, int32_t alphaSlot, const uint8_t* shadowMap);
+    static void __stdcall UnpackAlphaShadowBitsFixed8888Mip1(CImVector* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, int32_t alphaSlot, const uint8_t* shadowMap);
+    static void __stdcall UnpackAlphaShadowBitsFixed4444Mip0(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, const uint8_t* shadowMap);
+    static void __stdcall UnpackAlphaShadowBitsFixed4444Mip1(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, const uint8_t* shadowMap);
+    static void PackAlphaShadow4444(uint16_t* dst, const uint8_t** alphaRows, const uint8_t* shadowRow, uint32_t size);
+    static void __stdcall UnpackAlphaShadowBitsUnfixed4444Mip0(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, const uint8_t* shadowMap);
+    static void __stdcall UnpackAlphaShadowBitsUnfixed4444Mip1(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, const uint8_t* shadowMap);
+    static void __stdcall RecreateAlphaBitsFixed8888Mip0(CImVector* dst, uint32_t size, SLayerAlpha* layer, const uint8_t* shadowMap);
+    static void __stdcall RecreateAlphaBitsFixed8888Mip1(CImVector* dst, uint32_t size, SLayerAlpha* layer, const uint8_t* shadowMap);
 
     TSLink<CMapRenderChunk> m_renderChunkLink;
     uint8_t m_batchFlags; // BATCH_FLAGS
@@ -171,7 +171,7 @@ class CMapRenderChunk {
     void AddBatch(CMapChunk* chunk1, CMapChunk* chunk2, C3Vector* position, uint8_t flags);
     void RenderPrep();
     void CreateLayers();
-    void CreateLayer(CMapArea* area, SMLayer* layer, int32_t checkDuplicate);
+    void CreateLayer(CMapArea* area, const TerrainLayer* layer, int32_t checkDuplicate);
     void AllocLayerTextures();
     void AllocShaderTexture();
     void AllocLayerTexture(CMapRenderChunkLayer* layer);
@@ -183,10 +183,10 @@ class CMapRenderChunk {
     void CreateChunkLayerTex(CMapRenderChunkLayer* layer);
     void CreateShadowTex();
     void CollectLayerAlphaPtrs(CMapChunk* chunk, SLayerAlpha* layers);
-    void UnpackAlphaShadowBits(void* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, int32_t alphaSlot, uint8_t* shadowMap, int32_t genFormat, int32_t doNotFixAlphaMap);
-    void UnpackAlphaBitsFixed8888Mip0(CImVector* dst, uint32_t size, uint8_t* shadowMap);
-    void UnpackAlphaBitsFixed8888Mip1(CImVector* dst, uint32_t size, uint8_t* shadowMap);
-    void UnpackAlphaBits(void* pixels, uint32_t size, SLayerAlpha* layerAlpha, uint8_t* shadowMap, int32_t layerMode, int32_t bigAlpha);
+    void UnpackAlphaShadowBits(void* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, int32_t alphaSlot, const uint8_t* shadowMap, int32_t genFormat, int32_t doNotFixAlphaMap);
+    void UnpackAlphaBitsFixed8888Mip0(CImVector* dst, uint32_t size, const uint8_t* shadowMap);
+    void UnpackAlphaBitsFixed8888Mip1(CImVector* dst, uint32_t size, const uint8_t* shadowMap);
+    void UnpackAlphaBits(void* pixels, uint32_t size, SLayerAlpha* layerAlpha, const uint8_t* shadowMap, int32_t layerMode, int32_t bigAlpha);
     void RenderSetup(BOOL useVertexShader);
     void RenderSolid();
     void RenderSolidVertexPixelShader();
@@ -227,24 +227,8 @@ struct CMapRenderChunk::SVertexShaderConstants {
     SPointLight m_pointLights [3];
 };
 
-struct SMMapHeader {
-    enum MAP_FLAGS : int32_t {
-        HAS_GLOBAL_WMO = 1,
-        VERTEX_COLORS = 2,
-        BIG_ALPHA = 0x4,
-        UNKNOWN_8 = 0x8,
-    };
-
-    enum MAP_BITS : int32_t {
-        BIG_ALPHA_BIT_INDEX = 2,
-    };
-
-    uint32_t flags;
-    uint32_t something;
-    uint32_t unused [6];
-};
 
 struct CMapRenderChunk::SLayerAlpha {
     uint32_t m_flags;
-    uint8_t* m_alpha;
+    const uint8_t* m_alpha;
 };
