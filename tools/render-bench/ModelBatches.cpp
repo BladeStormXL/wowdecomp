@@ -1,0 +1,525 @@
+#include "tools/render-bench/ModelBatches.h"
+#include <windows.h>
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+#include "engine/base/SIMD.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/formats/layouts/ModelChunks.h"
+#include "engine/formats/names/FileNames.h"
+#include "engine/graphics/device/world-programs/Formulas.h"
+#include "engine/models/M2Data.h"
+#include "engine/models/M2Shared.h"
+#include "engine/models/ModelBatchSurfaces.h"
+#include "engine/models/data/ModelRead.h"
+#include "tools/render-bench/ModelUse.h"
+#include "tools/render-bench/Startup.h"
+
+// See ModelBatches.h.
+
+namespace {
+
+bool ReadFile(const std::string& name, std::vector<std::byte>& out) {
+    SFileImpl* file = nullptr;
+
+    if (name.empty() || !SFileOpenFile(name.c_str(), &file)) {
+        return false;
+    }
+
+    out.resize(SFileGetFileSize(file, nullptr));
+    const bool read = out.empty() || SFileReadFile(file, out.data(), static_cast<uint32_t>(out.size()), nullptr, nullptr, 0);
+    SFileCloseFile(file);
+    return read;
+}
+
+/// Counts by a text, with the first file of each.
+struct Counts {
+    std::map<std::string, std::pair<uint64_t, std::string>> found;
+
+    void Add(const std::string& what, const std::string& file) {
+        auto& entry = found[what];
+
+        if (!entry.first++) {
+            entry.second = file;
+        }
+    }
+
+    void Print() const {
+        for (const auto& [what, entry] : found) {
+            printf("  %llu x %s; first: %s\n", static_cast<unsigned long long>(entry.first), what.c_str(), entry.second.c_str());
+        }
+    }
+};
+
+/// A stock model and one of its skins in the structures of the file, as the client has them once the skin is loaded.
+class ClientSkin {
+    public:
+    ClientSkin() : m_shared(new CM2Shared(nullptr)) {}
+    ~ClientSkin() {
+        this->Free();
+        // The object of the client is left as it is: its destructor expects a cache.
+    }
+    ClientSkin(const ClientSkin&) = delete;
+    ClientSkin& operator=(const ClientSkin&) = delete;
+
+    /// The loading of the skin changes the lists of the model: each skin starts from the bytes of the file.
+    bool Load(Bytes model, Bytes skin) {
+        this->Free();
+        void* const memory = SIMD::AllocA16(static_cast<uint32_t>(model.size()), __FILE__, __LINE__);
+        memcpy(memory, model.data(), model.size());
+        this->m_shared->m_data = static_cast<M2Data*>(memory);
+        this->m_shared->m_fileSize = static_cast<uint32_t>(model.size());
+
+        if (model.size() < sizeof(M2Data) || skin.size() < sizeof(M2SkinProfile) || !M2Init(static_cast<uint8_t*>(memory), static_cast<uint32_t>(model.size()), *this->m_shared->m_data)) {
+            return false;
+        }
+
+        // As the client does once it has read the model, before its skin.
+        for (M2Material& material : std::span(this->m_shared->m_data->materials.Data(), this->m_shared->m_data->materials.count)) {
+            if (material.m_blendMode >= M2BLEND_MOD) {
+                material.m_flags |= M2Material::FLAGS::UNLIT;
+            }
+        }
+
+        this->m_skin.assign(skin.begin(), skin.end());
+        M2SkinProfile* const profile = static_cast<M2SkinProfile*>(static_cast<void*>(this->m_skin.data()));
+        const auto place = [&](auto& array, size_t stride) {
+            if (array.offset > skin.size() || array.offset + stride * array.count > skin.size()) {
+                return false;
+            }
+
+            array.Relocate(this->m_skin.data());
+            return true;
+        };
+
+        if (!place(profile->vertices, 2) || !place(profile->indices, 2) || !place(profile->bones, 4) || !place(profile->skinSections, sizeof(M2SkinSection)) || !place(profile->batches, sizeof(M2Batch))) {
+            return false;
+        }
+
+        this->m_shared->m_skinData = profile;
+        this->m_shared->SubstituteSimpleShaders();
+        this->m_shared->SubstituteSpecializedShaders();
+        return true;
+    }
+
+    const M2Data& Data() const {
+        return *this->m_shared->m_data;
+    }
+
+    const M2SkinProfile& Skin() const {
+        return *this->m_shared->m_skinData;
+    }
+
+    private:
+    void Free() {
+        if (this->m_shared->m_data) {
+            SIMD::FreeA16(this->m_shared->m_data);
+        }
+
+        this->m_shared->m_data = nullptr;
+        this->m_shared->m_skinData = nullptr;
+    }
+
+    CM2Shared* m_shared;
+    std::vector<std::byte> m_skin;
+};
+
+/// What is asked of one effect by the newer models.
+struct EffectUse {
+    uint32_t models = 0;
+    std::string lastModel;
+    std::string first;
+    uint64_t batches = 0;
+    uint64_t withFormula = 0;
+    std::map<std::string, uint64_t> blends;
+    std::map<std::string, uint64_t> laterWeights;
+    std::map<std::string, uint64_t> transforms;
+    std::map<std::string, uint64_t> flags;
+};
+
+std::string Text(const std::map<std::string, uint64_t>& counts) {
+    std::string text;
+
+    for (const auto& [what, count] : counts) {
+        text += (text.empty() ? "" : ", ") + what + ": " + std::to_string(count);
+    }
+
+    return text;
+}
+
+class Check {
+    public:
+    bool Run(uint32_t kinds);
+
+    private:
+    void LoadNames();
+    std::unique_ptr<ModelData> Read(const std::string& name, Bytes file, const ModelFileFacts& facts);
+    const SkeletonData* SkeletonOf(uint32_t id);
+    void Skin(const std::string& name, Bytes modelFile, const ModelData& model, bool stock);
+    void Compare(const std::string& name, const ModelData& model, const ModelSkin& skin, const ModelDrawnBatches& drawn, const std::vector<ModelBatchSurface>& surfaces);
+    void CountNewer(const std::string& name, const ModelData& model, const ModelDrawnBatches& drawn, const std::vector<ModelBatchSurface>& surfaces);
+
+    Formats::FileNames m_names;
+    std::map<uint32_t, std::unique_ptr<SkeletonData>> m_skeletons;
+    ClientSkin m_client;
+    Counts m_differences;
+    Counts m_refused;
+    const std::string* m_model = nullptr;
+    uint32_t m_stockModels = 0;
+    uint32_t m_stockSkins = 0;
+    uint64_t m_stockBatches = 0;
+    uint64_t m_stockDrawn = 0;
+    uint64_t m_stockMerged = 0;
+    uint64_t m_stockFollowers = 0;
+    uint64_t m_stockWithoutFormula = 0;
+    uint32_t m_newerModels = 0;
+    uint32_t m_newerSkins = 0;
+    uint32_t m_skinsWithoutName = 0;
+    uint32_t m_skinsMissing = 0;
+    uint64_t m_newerBatches = 0;
+    uint64_t m_newerWithFormula = 0;
+    uint32_t m_newerWholeModels = 0;
+    bool m_modelWhole = true;
+    /// By the number of textures and ModelBatch::effect.
+    std::map<std::pair<uint32_t, uint16_t>, EffectUse> m_effects;
+};
+
+void Check::LoadNames() {
+    for (const char* table : Formats::FileNames::TABLES) {
+        for (const std::string& candidate : Formats::FileNames::Candidates(table)) {
+            std::vector<std::byte> file;
+
+            if (ReadFile(candidate, file)) {
+                ReadReport report;
+                m_names.Add(std::move(file), table, report);
+                break;
+            }
+        }
+    }
+}
+
+const SkeletonData* Check::SkeletonOf(uint32_t id) {
+    const auto [found, added] = m_skeletons.try_emplace(id);
+
+    if (added) {
+        std::vector<std::byte> file;
+        ReadReport report;
+
+        if (ReadFile(std::string(m_names.Find(id)), file)) {
+            found->second = ReadSkeleton(file, report);
+        }
+    }
+
+    return found->second.get();
+}
+
+std::unique_ptr<ModelData> Check::Read(const std::string& name, Bytes file, const ModelFileFacts& facts) {
+    ModelReadContext context;
+    context.names = &m_names;
+    ReadReport report;
+    report.file = name;
+
+    if (facts.skeletonFile) {
+        context.skeleton = this->SkeletonOf(facts.skeletonFile);
+
+        if (!context.skeleton) {
+            m_refused.Add("its skeleton was not read", name);
+            return nullptr;
+        }
+    }
+
+    std::unique_ptr<ModelData> model = ReadModel(file, context, report);
+
+    if (!model) {
+        m_refused.Add("a model: " + report.Text(), name);
+    }
+
+    return model;
+}
+
+void Check::Compare(const std::string& name, const ModelData& model, const ModelSkin& skin, const ModelDrawnBatches& drawn, const std::vector<ModelBatchSurface>& surfaces) {
+    const M2Data& data = m_client.Data();
+    const M2SkinProfile& old = m_client.Skin();
+    const std::vector<ModelBatchSurface> oldSurfaces = FindBatchSurfaces(data, old);
+    const auto same = [&](bool condition, const char* what) {
+        if (!condition) {
+            m_differences.Add(what, name);
+        }
+
+        return condition;
+    };
+    size_t next = 0;
+    uint32_t material = UINT32_MAX;
+
+    for (uint32_t i = 0; i < old.batches.count; i++) {
+        const M2Batch& batch = old.batches[i];
+        const bool follows = batch.m_materialIndex == material;
+        material = batch.m_materialIndex;
+        m_stockBatches++;
+
+        // CM2Shared::GetEffect gives it no program.
+        if (batch.m_shader == M2Batch::SHADER_ID::SPECIAL_COMBINED) {
+            m_stockMerged++;
+            continue;
+        }
+
+        if (!same(next < drawn.batches.size() && drawn.batches[next].place == i, "which batches are drawn, and their order")) {
+            return;
+        }
+
+        const ModelBatch& mine = drawn.batches[next].batch;
+        const std::span<const ModelTextureStage> stages = drawn.Stages(mine);
+        const ModelBatchSurface& surface = surfaces[next];
+        const ModelBatchSurface& oldSurface = oldSurfaces[i];
+        next++;
+        m_stockDrawn++;
+        m_stockFollowers += follows;
+        same(mine.effect == batch.m_shader && mine.flags & ModelBatch::F_STOCK_EFFECT, "the effect");
+        same(mine.section == batch.m_skinSectionIndex && mine.layer == batch.m_materialLayer && mine.priority == batch.m_priorityPlane, "the section, the layer or the priority");
+        same(mine.color == (batch.m_colorIndex < data.colors.count ? batch.m_colorIndex : ModelBatch::NONE), "the colour");
+        const M2Material& oldMaterial = data.materials[batch.m_materialIndex];
+        same(model.materials[mine.material].blend == static_cast<uint16_t>(oldMaterial.m_blendMode) && model.materials[mine.material].flags == static_cast<uint16_t>(oldMaterial.m_flags), "the material");
+
+        if (!same(stages.size() == batch.m_textureCount, "the count of textures")) {
+            continue;
+        }
+
+        for (uint32_t j = 0; j < stages.size(); j++) {
+            const uint16_t texture = data.textureCombos[batch.m_textureComboIndex + j];
+            const uint16_t transform = data.textureTransformCombos[batch.m_textureTransformComboIndex + j];
+            same(stages[j].texture == texture, "a texture");
+            same(stages[j].wrap == (texture < data.textures.count ? data.textures[texture].m_flags & 3 : 0), "a wrap");
+            same(stages[j].transform == (transform < data.textureTransforms.count ? transform : ModelTextureStage::NONE), "a transform");
+        }
+
+        if (!stages.empty()) {
+            const uint16_t weight = data.textureWeightCombos[batch.m_textureWeightComboIndex];
+            same(stages[0].weight == (weight < data.textureWeights.count ? weight : ModelTextureStage::NONE), "the opacity");
+        }
+
+        same(surface.shared == oldSurface.shared, "the surfaces it shares");
+        same(surface.textures[0] == oldSurface.textures[0] && surface.textures[1] == oldSurface.textures[1], "the textures of the material");
+        GxVk::MaterialGpu record = {};
+        GxVk::MaterialGpu oldRecord = {};
+        // Any two words: which of them the formula reads is compared.
+        ModelSurface asked = surface.surface;
+        ModelSurface oldAsked = oldSurface.surface;
+        asked.boneInfluences = oldAsked.boneInfluences = skin.sections[mine.section].boneInfluences;
+        asked.textures[0] = oldAsked.textures[0] = 1;
+        asked.textures[1] = oldAsked.textures[1] = 2;
+        const std::optional<ModelProgram> program = SetModelMaterial(record, asked);
+        const std::optional<ModelProgram> oldProgram = SetModelMaterial(oldRecord, oldAsked);
+        m_stockWithoutFormula += !program;
+
+        if (same(program.has_value() == oldProgram.has_value(), "whether it has a formula") && program) {
+            same(program->formula == oldProgram->formula, "the formula");
+            same(program->unread == oldProgram->unread, "what is left unread");
+            same(!memcmp(&record, &oldRecord, sizeof(record)), "the record of the material");
+        }
+    }
+
+    same(next == drawn.batches.size(), "how many batches are drawn");
+}
+
+void Check::CountNewer(const std::string& name, const ModelData& model, const ModelDrawnBatches& drawn, const std::vector<ModelBatchSurface>& surfaces) {
+    for (size_t i = 0; i < drawn.batches.size(); i++) {
+        const ModelBatch& batch = drawn.batches[i].batch;
+        const std::span<const ModelTextureStage> stages = drawn.Stages(batch);
+        const ModelFileMaterial& material = model.materials[batch.material];
+        EffectUse& use = m_effects[{ batch.stageCount, batch.effect }];
+
+        if (use.lastModel != *m_model) {
+            use.lastModel = *m_model;
+            use.models++;
+        }
+
+        if (!use.batches++) {
+            use.first = name;
+        }
+
+        use.blends[std::to_string(material.blend)]++;
+        std::string moved;
+        std::string weights;
+
+        for (size_t j = 0; j < stages.size(); j++) {
+            moved += stages[j].transform != ModelTextureStage::NONE ? 'm' : '-';
+
+            if (!j) {
+                continue;
+            }
+
+            // A weight that is 1 at every key is as none.
+            char weight = '-';
+
+            if (stages[j].weight != ModelTextureStage::NONE) {
+                weight = '1';
+                int16_t value = 0;
+                bool any = false;
+
+                for (const ModelKeys<ModelFixed16>& keys : model.textureWeights[stages[j].weight].sequences) {
+                    for (const ModelFixed16 key : keys.values) {
+                        weight = any && key.value != value ? 'v' : weight == 'v' ? 'v' : key.value == 32767 ? '1' : 'c';
+                        value = key.value;
+                        any = true;
+                    }
+                }
+            }
+
+            weights += weight;
+        }
+
+        use.transforms[moved]++;
+
+        if (!weights.empty()) {
+            use.laterWeights[weights]++;
+        }
+
+        if (batch.flags & ModelBatch::F_EDGE_FADE) {
+            use.flags["edge fade"]++;
+        }
+
+        if (batch.flags & ModelBatch::F_PROJECTED_DECAL) {
+            use.flags["decal"]++;
+        }
+
+        if (material.flags & ModelFileMaterial::F_UNLIT) {
+            use.flags["unlit"]++;
+        }
+
+        if (material.flags & ~0x1F) {
+            char text[32];
+            snprintf(text, sizeof(text), "material 0x%X", material.flags & ~0x1F);
+            use.flags[text]++;
+        }
+
+        GxVk::MaterialGpu record = {};
+        const bool formula = SetModelMaterial(record, surfaces[i].surface).has_value();
+        use.withFormula += formula;
+        m_newerWithFormula += formula;
+        m_newerBatches++;
+        m_modelWhole = m_modelWhole && formula;
+    }
+}
+
+void Check::Skin(const std::string& name, Bytes modelFile, const ModelData& model, bool stock) {
+    std::vector<std::byte> file;
+
+    if (!ReadFile(name, file)) {
+        m_skinsMissing++;
+        return;
+    }
+
+    ModelCheckSink sink;
+    ReadReport report;
+    report.file = name;
+    const std::unique_ptr<ModelSkin> skin = ReadModelSkin(file, modelFile, model, &sink, report);
+
+    if (!skin) {
+        m_refused.Add("a skin: " + report.Text(), name);
+        return;
+    }
+
+    const ModelDrawnBatches drawn = FindDrawnBatches(model, *skin);
+    const std::vector<ModelBatchSurface> surfaces = FindBatchSurfaces(model, *skin, drawn, sink.geometry);
+
+    if (!stock) {
+        m_newerSkins++;
+        this->CountNewer(name, model, drawn, surfaces);
+        return;
+    }
+
+    m_stockSkins++;
+
+    if (!m_client.Load(modelFile, file)) {
+        m_differences.Add("a skin the client refuses", name);
+        return;
+    }
+
+    this->Compare(name, model, *skin, drawn, surfaces);
+}
+
+bool Check::Run(uint32_t kinds) {
+    this->LoadNames();
+    std::vector<std::string> names;
+    StartupListFiles(".m2", names);
+    names.erase(std::unique(names.begin(), names.end()), names.end());
+
+    for (const std::string& name : names) {
+        std::vector<std::byte> file;
+        ModelFileFacts facts;
+        ReadReport report;
+
+        if (!ReadFile(name, file) || !ReadModelFacts(file, facts, report)) {
+            continue;
+        }
+
+        const bool stock = facts.version == Formats::Models::STOCK_VERSION;
+
+        if (!(kinds & (stock ? 1 : 2))) {
+            continue;
+        }
+
+        const std::unique_ptr<ModelData> model = this->Read(name, file, facts);
+
+        if (!model) {
+            continue;
+        }
+
+        m_model = &name;
+        m_modelWhole = true;
+        (stock ? m_stockModels : m_newerModels)++;
+
+        if (model->skinFiles.empty()) {
+            for (uint32_t i = 0; i < model->skinCount; i++) {
+                char suffix[16];
+                snprintf(suffix, sizeof(suffix), "%02u.skin", i);
+                this->Skin(name.substr(0, name.size() - 3) + suffix, file, *model, stock);
+            }
+        }
+
+        for (const uint32_t id : model->skinFiles) {
+            if (!m_names.Find(id).empty()) {
+                this->Skin(std::string(m_names.Find(id)), file, *model, stock);
+            } else {
+                m_skinsWithoutName += id != 0;
+            }
+        }
+
+        m_newerWholeModels += !stock && m_modelWhole;
+    }
+
+    if (kinds & 1) {
+        printf("stock: %u models, %u skins, %llu batches: %llu drawn, %llu merged into another, %llu drawn that follow the one before, %llu without a formula\n", m_stockModels, m_stockSkins,
+            static_cast<unsigned long long>(m_stockBatches), static_cast<unsigned long long>(m_stockDrawn), static_cast<unsigned long long>(m_stockMerged), static_cast<unsigned long long>(m_stockFollowers),
+            static_cast<unsigned long long>(m_stockWithoutFormula));
+        printf("differences with what the client draws today: %zu kinds\n", m_differences.found.size());
+        m_differences.Print();
+    }
+
+    if (kinds & 2) {
+        printf("newer: %u models, %u skins (%u without a name), %llu batches, %llu with a formula; every batch has one in %u models\n", m_newerModels, m_newerSkins, m_skinsWithoutName,
+            static_cast<unsigned long long>(m_newerBatches), static_cast<unsigned long long>(m_newerWithFormula), m_newerWholeModels);
+        puts("textures|effect|models|batches|with a formula|blends|later weights (- none, 1 always one, c constant, v changes)|transforms (m moves)|flags|first");
+
+        for (const auto& [key, use] : m_effects) {
+            printf("%u|0x%04X|%u|%llu|%llu|%s|%s|%s|%s|%s\n", key.first, key.second, use.models, static_cast<unsigned long long>(use.batches), static_cast<unsigned long long>(use.withFormula),
+                Text(use.blends).c_str(), Text(use.laterWeights).c_str(), Text(use.transforms).c_str(), Text(use.flags).c_str(), use.first.c_str());
+        }
+    }
+
+    printf("skins that are not in the archives: %u\nrefused: %zu kinds\n", m_skinsMissing, m_refused.found.size());
+    m_refused.Print();
+    fflush(stdout);
+    return m_differences.found.empty() && m_refused.found.empty();
+}
+
+} // namespace
+
+bool ModelBatchesCheck(uint32_t kinds) {
+    return Check().Run(kinds);
+}

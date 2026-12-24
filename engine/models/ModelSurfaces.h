@@ -4,11 +4,12 @@
 #include <span>
 #include <vector>
 #include "engine/models/M2Data.h"
+#include "engine/models/data/ModelRead.h"
 
 /**
- * The geometry of a skin of a file.
+ * The geometry of a skin of a file, in the structures of the file.
  */
-struct ModelGeometry {
+struct M2SkinGeometry {
     std::span<const M2Batch> batches;
     std::span<const M2SkinSection> sections;
     /// Three for each triangle, in vertices.
@@ -25,7 +26,10 @@ struct ModelGeometry {
  *
  * @return for each batch, a bit for the surface it shares with others; 0 for one that is alone. Past 63 surfaces, some have the same bit
  */
-std::vector<uint64_t> FindSharedSurfaces(const ModelGeometry& geometry);
+std::vector<uint64_t> FindSharedSurfaces(const M2SkinGeometry& geometry);
+
+/// The same from the structures the readers make. The batches are those of the file, drawn or not.
+std::vector<uint64_t> FindSharedSurfaces(std::span<const ModelBatch> batches, const ModelSkinGeometry& geometry);
 
 /**
  * Who draws the surfaces of a model: our own programs or those of the game.

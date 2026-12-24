@@ -45,6 +45,7 @@
 #include "game/world/shadows/shadow.h"
 #include "game/app/WowSysMessageOutput.h"
 #include "tools/render-bench/Buildings.h"
+#include "tools/render-bench/ModelBatches.h"
 #include "tools/render-bench/Models.h"
 #include "tools/render-bench/Chunks.h"
 #include "tools/render-bench/Terrain.h"
@@ -159,6 +160,9 @@ static const char USAGE[] =
     "  is read again by all the threads of the processor at once; with 4 added, the files\n"
     "  kept for the damaged copies are written to the run folder. Exit code 4 for an unknown chunk, a difference\n"
     "  without a reason or an unsafe copy\n"
+    "RenderBench64 -data <Data folder> -model-batches 1|2|3 [-run <folder>]\n"
+    "  1: compares what each batch of the stock models is drawn with, from the client's own structures, with what the\n"
+    "  client draws today; 2: counts what the batches of the newer models ask for; 3: both. Exit code 4 for a difference\n"
     "RenderBench64 -data <Data folder> -buildings <seconds> [-run <folder>]\n"
     "  reads every building of the archives with the client's readers and prints the counts and the refusals, then\n"
     "  reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was refused\n"
@@ -332,6 +336,8 @@ struct Options {
     /// Reads the models in place of drawing; seconds of damaged copies, and which versions (Models.h).
     int32_t models = -1;
     uint32_t modelKinds = 3;
+    /// Follows what the models are drawn with in place of drawing (ModelBatches.h): which versions; 0 for none.
+    uint32_t modelBatches = 0;
     /// Buildings drawn alone, in place of the scenes.
     std::vector<std::string> building;
     /// Buildings drawn alone from inside their first liquid.
@@ -1426,6 +1432,13 @@ static int RunEngine() {
         return read ? EXIT_DONE : EXIT_SCENE;
     }
 
+    if (s_options.modelBatches) {
+        const bool same = ModelBatchesCheck(s_options.modelBatches);
+        StartupCloseData();
+        s_step = STEP_DONE;
+        return same ? EXIT_DONE : EXIT_SCENE;
+    }
+
     if (s_options.buildings >= 0) {
         const bool read = BuildingsCheck(static_cast<uint32_t>(s_options.buildings));
         StartupCloseData();
@@ -1934,6 +1947,8 @@ static int Run(int argc, char** argv) {
             s_options.models = std::max(atoi(value), 0);
         } else if (option == "-model-kinds") {
             s_options.modelKinds = static_cast<uint32_t>(atoi(value));
+        } else if (option == "-model-batches") {
+            s_options.modelBatches = static_cast<uint32_t>(atoi(value)) & 3;
         } else if (option == "-buildings") {
             s_options.buildings = std::max(atoi(value), 0);
         } else if (option == "-tables") {
