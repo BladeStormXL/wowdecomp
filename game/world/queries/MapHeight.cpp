@@ -1,5 +1,6 @@
 #include "game/world/map/CMap.h"
 #include "game/world/map/MapDefs.h"
+#include "game/world/queries/CWorldMath.h"
 #include "engine/graphics/shader-effects/ShadowCache.h"
 #include "engine/base/Handle.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
@@ -233,6 +234,8 @@ void CMap::VectorIntersectMapObjs(CMapChunk* chunk, const C3Vector& start, const
                     *t = hitT;
 
                     if (normalDot >= 0.0f) {
+                        // The length along the face's normal was measured in the building.
+                        normalDot *= CWorldMath::UniformScale(mapObjDef->mat);
                         *t = hitT - ((1.0f - normalDot * invHeight) * invHeight + invHeight);
 
                         if (*t < 0.0f) {
