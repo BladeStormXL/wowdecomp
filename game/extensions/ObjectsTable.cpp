@@ -15,9 +15,10 @@
 //
 // An object is a userdata that holds its number and nothing else a script or the DLL could use. Two tables of the
 // registry go with the list of the objects, by slot: `live` finds the userdata of a number and is weak, so that the
-// collector takes an object away from it in the very step that picks it; `held` keeps those the DLL holds. Both have
-// an entry for each slot, false when it is empty: holding and releasing an object allocate nothing. The slots are used
-// again, so the tables are as large as the most objects there were at once.
+// collector takes an object away from it in the very step that picks it, with its entry; the next object of the slot
+// makes the entry again. `held` keeps those the DLL holds and has an entry for each slot, false when nothing is held
+// there: holding and releasing an object allocate nothing. The slots are used again, so the tables are as large as the
+// most objects there were at once.
 
 namespace ExtensionTables {
     // What a userdata takes. The collector works by the bytes allocated, and each finalizer costs it more than its
@@ -51,7 +52,8 @@ namespace ExtensionTables {
         return hvalue(luaH_getnum(hvalue(registry(L)), ref));
     }
 
-    // The entry of a slot, which is there from the first object of the slot on.
+    // The entry of a slot. In `held` it is there from the first object of the slot on; in `live` it is nil, to be read
+    // only, once the collector has taken the object.
     static TValue* Entry(lua_State* L, int ref, uint32_t slot) {
         return const_cast<TValue*>(luaH_getnum(Registered(L, ref), static_cast<int>(slot) + 1));
     }

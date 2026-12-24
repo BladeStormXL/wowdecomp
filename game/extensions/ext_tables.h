@@ -73,7 +73,8 @@ extern "C" {
  * Inside `as_own` no finalizer runs: there the collector raises nothing, the other causes stay.
  *
  * The collector takes its turn when a script calls a registered function or the method of an object, before `fn` runs,
- * and in what the scripts do themselves: what the functions of the tables allocate is never left without one.
+ * and in what the scripts do themselves. What the functions of the tables allocate waits for one of these: a host that
+ * makes many things in one function of set_frame, or in one `as_own`, has them all in memory until then.
  *
  * next and raw_set want a table at `index`, raw_geti too: nothing checks it.
  *
@@ -278,8 +279,9 @@ typedef struct ext_interface_api {
      * answers -1, it raises the value on top as the script error. `fn` runs unprotected: call `protect` of "lua" first
      * thing in it. Again with the same name: replaces it, and a script that kept the old function gets a script error
      * when it calls it. Null: removes it, unless a script has put something else under the name; the function of the
-     * client that had this name comes back at the next load only. 1, or 0 (no name, nothing to remove, or the
-     * memory ran out: then nothing changed).
+     * client that had this name comes back at the next load only. 1, or 0: no name, nothing to remove, or something to
+     * register for which the memory ran out, and then nothing changed. A removal does not fail: when the memory runs
+     * out in it, what the scripts find under the name may stay, and raises a script error when it is called.
      *
      * "Table.Name", in a client that gives the table "objects": the entry `Name` of the global table `Table`. One dot,
      * with a text on each side; any other name with a dot answers 0. The table is made, without taint, when the global
@@ -554,11 +556,12 @@ typedef struct ext_objects_api {
      * empty name or one already used, a method without a name or a function, the same method twice. A method is no
      * metamethod, whatever its name.
      *
-     * `ended`, which may be null, is called once for each object that is over. It can come from inside any call that
-     * allocates in Lua, `create` included: no function of any table may be called in it, and it raises nothing. When
-     * the script context closes, at each load of the interface, it is called for every object, held or not, before the
-     * next context is made. It is never called once the call of EXT_HOST_STAGE_CLOSING has returned; a method called
-     * later raises the error of a function that was removed.
+     * `ended`, which may be null, is called once for each object that is over. It can come long after the last hold and
+     * the last script let go, when the collector gets there, and at the latest when the script context closes. It can
+     * come from inside any call that allocates in Lua, `create` included: no function of any table may be called in it,
+     * and it raises nothing. When the script context closes, at each load of the interface, it is called for every
+     * object, held or not, before the next context is made. It is never called once the call of EXT_HOST_STAGE_CLOSING
+     * has returned; a method called later raises the error of a function that was removed.
      */
     uint32_t (*add_type)(const char* name, const ext_method* methods, uint32_t count, void (*ended)(uint64_t object));
 
