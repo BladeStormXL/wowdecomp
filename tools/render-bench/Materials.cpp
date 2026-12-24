@@ -1,6 +1,7 @@
 #include "tools/render-bench/Materials.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstdio>
 #include <ranges>
 #include <span>
@@ -273,7 +274,7 @@ MATERIALS_STATE MaterialsPaint() {
     s_first->Release();
     s_person->Release();
     s_whole->Release();
-    HandleClose(reinterpret_cast<HOBJECT>(s_red));
-    HandleClose(reinterpret_cast<HOBJECT>(s_blue));
+    HandleClose(std::bit_cast<HOBJECT>(s_red));
+    HandleClose(std::bit_cast<HOBJECT>(s_blue));
     return s_right ? MATERIALS_RIGHT : MATERIALS_WRONG;
 }
