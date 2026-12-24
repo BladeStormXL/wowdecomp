@@ -257,7 +257,6 @@ class CWorldScene {
     static C44Matrix projMatrix;
     static C44Matrix s_clipBufferMatrix;
     static float s_clipBuffer[384];
-    static uint8_t s_clipBufferMask[384];
     static uint32_t s_chunksRendered;
     static float s_occlusionNearDepth;
     static float s_occlusionFarDepth;

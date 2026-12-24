@@ -641,6 +641,27 @@ static void CheckTextures(Test& test, WorldTables& tables) {
     Expect(gone.Results().image == 0 && kept.Results().image == 6, "one that is destroyed is white");
 }
 
+/// Which textures the materials of a frame used, at the time told for it.
+static void CheckMarks(WorldTables& tables) {
+    const uint32_t drawn = tables.CreateTexture();
+    const uint32_t other = tables.CreateTexture();
+    MaterialGpu material = {};
+    material.textures[2] = drawn | GXVK_SAMPLER_WRAP_U << GXVK_TEXTURE_SAMPLER_SHIFT;
+    InstanceGpu instance = {};
+    instance.material = tables.CreateMaterial(material);
+    material.textures[2] = other;
+    tables.CreateMaterial(material);
+    tables.MarkTextures(5000);
+    tables.EndFrame();
+    tables.AddInstances({ &instance, 1 });
+    tables.EndFrame();
+    Expect(tables.LastUse(drawn) == 5000 && tables.LastUse(other) == 0, "a texture is used when its material is drawn");
+    Expect(tables.LastUse(0) == 0, "and the words a material does not use tell nothing");
+    tables.AddInstances({ &instance, 1 });
+    tables.EndFrame();
+    Expect(tables.LastUse(drawn) == 5000, "the frames in between are not looked at");
+}
+
 void CheckWorldTables(Test& test) {
     WorldTables tables;
     tables.Create(test.context, test.frames);
@@ -657,6 +678,7 @@ void CheckWorldTables(Test& test) {
     CheckNumbers(test);
     CheckFrames(test, tables);
     CheckTextures(test, tables);
+    CheckMarks(tables);
 
 #ifdef WOWDECOMP_ASSERTIONS
     const uint32_t number = tables.AddView({});

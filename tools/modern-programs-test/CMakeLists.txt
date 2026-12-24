@@ -5,6 +5,7 @@ add_executable(ModernProgramsTest EXCLUDE_FROM_ALL
     Compiled.cpp
     Compiler.cpp
     Damaged.cpp
+    Ground.cpp
     Made.cpp
     ModernProgramsTest.cpp
     Validator.cpp

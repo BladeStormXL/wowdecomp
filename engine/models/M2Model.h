@@ -480,6 +480,8 @@ class CM2Model {
     BOOL HasLiveParticles();
     BOOL HasLiveRibbons();
     uint32_t IsLoaded(BOOL wait = 0, int32_t attachments = 0);
+    /// The levels its textures and those of the models attached to it lack together (TextureLackedLevels).
+    uint32_t LackedLevels() const;
 
     CM2Model* GetParent() const {
         return this->m_attachParent;

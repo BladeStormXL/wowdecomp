@@ -6,6 +6,7 @@
 #include "engine/base/Handle.h"
 #include "engine/base/Status.h"
 #include "engine/graphics/images/Types.h"
+#include "engine/graphics/textures/TextureLevels.h"
 #include "engine/graphics/device/gpu-resources/CGxTex.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
 #include "engine/graphics/device/Types.h"
@@ -76,6 +77,7 @@ class CTexture : public CHandleObject, public TSHashObject<CTexture, HASHKEY_TEX
     CGxTexFlags gxTexFlags;
     CTextureAtlas* atlas;
     int32_t atlasBlockIndex;
+    TextureLevels levels;
     TSLink<CTexture> link;
     char filename[260];
 
@@ -169,6 +171,10 @@ CGxTex* TextureGetGxTex(HTEXTURE texture, BOOL wait, CStatus* status);
  * that is not in an atlas.
  */
 uint32_t TextureReplacements();
+/**
+ * How many of its largest levels a texture lacks while video memory is short (TextureLevels).
+ */
+uint32_t TextureLackedLevels(HTEXTURE texture);
 int32_t TextureGetAtlasOffsetAndScale(HTEXTURE texture, C2Vector& offset, float& scale);
 uint32_t TextureGetBytesPerBlock(PIXEL_FORMAT format);
 int32_t TextureGetDimensions(HTEXTURE texture, uint32_t* width, uint32_t* height, BOOL wait);
@@ -198,6 +204,13 @@ void TextureSetFilterMode(EGxTexFilter filter);
 void TextureSetMaxAnisotropy(uint32_t maxAnisotropy);
 void TextureSetTextureSubstitutions(const char* from, const char* to);
 void TextureSetUserData(HTEXTURE texture, GxTexUserFunc userFunc, void* userArg);
+/**
+ * Starts to read a texture's file again, for the levels it lacks and should have (TextureLevels::wanted). They are there once it is
+ * read; until then the texture keeps what it has.
+ *
+ * @return false when other files come first: it has to be asked again
+ */
+bool TextureReadLevels(CTexture* texture);
 int32_t TextureUnloadBlob(const char* fileName);
 int32_t TextureUpdate(const void* data, void* param);
 void UpdateBlpTextureAsync(EGxTexCommand command, uint32_t width, uint32_t h, uint32_t d, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels);

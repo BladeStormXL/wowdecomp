@@ -380,8 +380,6 @@ float CWorldScene::s_occlusionNearDepth;
 
 float CWorldScene::s_occlusionFarDepth;
 
-uint8_t CWorldScene::s_clipBufferMask[384];
-
 CMapObjDef* CWorldScene::s_viewerMovedMapObjDef;
 
 TSGrowableArray<uint32_t> CWorldScene::s_viewerMovedMapObjGroups;

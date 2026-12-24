@@ -244,9 +244,6 @@ bool RefuseStep(std::string* reason, const TranslatorThread& thread, const char*
     return false;
 }
 
-/// What a program has before its first part: its name, its digest, a version, its size and the count of its parts.
-constexpr uint32_t PROGRAM_HEADER_BYTES = 32;
-
 uint32_t RecordsBinding(Stage stage) {
     return stage == Stage::Vertex ? VERTEX_RECORDS_BINDING : RECORDS_BINDING;
 }
