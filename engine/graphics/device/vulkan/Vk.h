@@ -75,6 +75,8 @@ struct ImageDesc {
     VkImageUsageFlags usage = 0;
     /// The image is one side of a resolve that averages light, not the numbers that stand for it.
     bool linearResolve = false;
+    /// It goes to the memory of the textures (Context::m_textureMemory).
+    bool texture = false;
     const char* name = nullptr;
 };
 

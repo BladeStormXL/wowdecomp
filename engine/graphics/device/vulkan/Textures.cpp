@@ -304,6 +304,7 @@ void CGxDeviceVulkan::ITexCreate(CGxTex* texId) {
     bool generateMips = texId->m_flags.m_generateMipMaps && !depth && !format.compressed;
 
     GxVk::ImageDesc desc;
+    desc.texture = !target;
     desc.format = depth ? this->m_vk.m_depthFormat : format.format;
     desc.width = std::max(width, 1u);
     desc.height = std::max(height, 1u);
@@ -518,6 +519,7 @@ bool CGxDeviceVulkan::ITexUpload(CGxTex* texId) {
 
         if (inOrder && whole) {
             GxVk::ImageDesc desc;
+            desc.texture = true;
             desc.format = texture.image.format;
             desc.width = texture.image.width;
             desc.height = texture.image.height;

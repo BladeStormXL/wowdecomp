@@ -57,6 +57,11 @@ class Context {
     uint32_t m_queueFamily = 0;
     VkQueue m_queue = VK_NULL_HANDLE;
     VmaAllocator m_allocator = VK_NULL_HANDLE;
+    /**
+     * Where the textures are (ImageDesc::texture), in small blocks: a block goes back to the driver once nothing is left in it. Null
+     * on a GPU that has no such memory; the textures are then with the rest, as is one larger than a block.
+     */
+    VmaPool m_textureMemory = VK_NULL_HANDLE;
     Features m_features;
     /// The largest buffer the GPU takes: CreateBuffer has none above it. A test lowers it to be without memory.
     VkDeviceSize m_maxBufferBytes = 0;
@@ -122,6 +127,7 @@ class Context {
     private:
     bool CreateInstance();
     bool ChooseGpu(Selection& selection);
+    void CreateTextureMemory();
 
     VkDebugUtilsMessengerEXT m_messenger = VK_NULL_HANDLE;
     uint32_t m_budgetNumber = 0;
