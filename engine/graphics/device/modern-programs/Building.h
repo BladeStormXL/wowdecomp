@@ -9,6 +9,7 @@
 #include <span>
 #include "engine/graphics/device/modern-programs/Frame.h"
 #include "engine/graphics/device/modern-programs/Layout.h"
+#include "engine/graphics/device/modern-programs/Scene.h"
 
 namespace ModernPrograms {
 
@@ -64,57 +65,14 @@ struct BuildingQuality {
 // What the caller gives
 // ---------------------------------------------------------------------------------------------------------------
 
-/// Where the opaque and the cut out batches find their local lights.
-enum class BuildingLightSource : uint8_t {
-    /// In two pictures of the size of the screen, Frame::light0 and light1, which a pass before made for all things at once.
-    Screen,
-    /// They add them up from the lists BuildingCells describes, as blended batches always do. For a caller without that pass.
-    /// These programs read no mask: no occlusion, and the shadow of the sun from its maps, or none.
-    Cells,
-};
+/// Where the opaque and the cut out batches find their local lights (Scene.h).
+using BuildingLightSource = LightSource;
 
-/// What the caller has to give, which is no quality: the defaults are the full picture.
-struct BuildingWays {
-    BuildingLightSource lights = BuildingLightSource::Screen;
-    /// The batches that read no mask, the blended ones and all with BuildingLightSource::Cells, read the shadow of the sun from its
-    /// maps (BuildingShadows): one read of five points, where a mask may be softer. Where the vertices give any share of
-    /// the light of a room there is none, so in the doorways too. Off, for a caller that has no such maps, they have no
-    /// shadow of the sun.
-    bool shadowMaps = false;
+/// What the caller has to give, which is no quality: the defaults are the full picture (Scene.h).
+using BuildingWays = SceneWays;
 
-    bool operator==(const BuildingWays&) const = default;
-};
-
-/// What is the same for all buildings of a picture.
-struct BuildingFrame {
-    /// The one of the ground serves as it is. The buildings read the mask, light0, light1 and the fog grid from it, and
-    /// its two samplers: the one that repeats for their materials, the one that clamps for the pictures of the passes.
-    Frame frame;
-    /// Slots in the shared image array: flat pictures. The first is 0 in all four numbers; the second is, in red, green and
-    /// blue, the value whose double is 1, and 0 in alpha: 0.5, or 0.73 (0.5 to the power 1 / 2.2) with Light::linear, for the
-    /// programs bring the pictures to linear light before they double them.
-    uint32_t black = 0;
-    uint32_t grey = 0;
-    /// A flat picture of three dimensions, black. Read by blended batches with BuildingQuality::lightCells.
-    uint32_t blackVolume = 0;
-    /// Slots in the shared sampler array, for the materials that do not repeat: clamped along the first axis only, along
-    /// the second only, and along both. They filter as Frame::layerSampler does, anisotropy included: the sampler of the
-    /// passes, Frame::clampSampler, blurs a clamped floor that goes away from the eye.
-    uint32_t clampUSampler = 0;
-    uint32_t clampVSampler = 0;
-    uint32_t clampBothSampler = 0;
-    /// With BuildingWays::shadowMaps: the slot of the maps, a picture of layers that holds depths, and of a sampler that clamps and
-    /// compares: 1 where the depth given is less than or equal to the one held. Not read otherwise.
-    uint32_t shadowMaps = 0;
-    uint32_t shadowSampler = 0;
-    /// The distance of the last slice of the fog grid. Above 0.
-    float fogGridFar = 1000.0f;
-    /// How strong the baked light is, that of the vertex colours and that of the picture of shader 21.
-    float bakedLight = 1.0f;
-    /// The fogs that some groups alone take: no batch mixes one that its BuildingLight does not name. They come after those
-    /// of Frame::fogs in the block, MAX_FOGS in all, and the rest is left out. Their weights are kept as they are.
-    std::span<const Fog> groupFogs;
-};
+/// What is the same for all buildings of a picture (Scene.h).
+using BuildingFrame = SceneFrame;
 
 /**
  * The light of a group: what the rooms of a building have in place of the light of the sky.
@@ -221,65 +179,14 @@ struct BuildingPlacement {
 /// How many places one block, and so one draw, may hold.
 constexpr uint32_t BUILDING_MAX_PLACEMENTS = 256;
 
-/// The lists of the local lights by cell. The view is cut in tiles, and in depth in slices that grow with the distance:
-/// slice s starts at nearest * (farthest / nearest) ^ (s / slices).
-///
-/// The programs read two buffers of set 1 (Layout.h). At binding 22 a storage buffer, the lamps, BUILDING_LAMP_BYTES each. At
-/// binding 23 a texel buffer of whole numbers of 32 bits without a sign (R32_UINT), the cells, BUILDING_CELL_WORDS numbers
-/// each: how many lamps reach the cell, then their places in the first buffer. The programs take BUILDING_LAMPS_IN_A_CELL of
-/// them at most, and do not check that a place is in the buffer: the caller does.
-/// The cell of a tile is column + across * (row + down * slice), the rows counted from the bottom of the screen.
-/// What is nearer than nearest is in the first slice; past farthest there is none, so no lamp lights anything there.
-struct BuildingCells {
-    float nearest = 1.0f;
-    float farthest = 800.0f;
-    uint32_t across = 16;
-    uint32_t down = 9;
-    uint32_t slices = 24;
-};
+/// The lists of the local lights by cell, a light of them, and the maps of the sun (Scene.h).
+using BuildingCells = LightCells;
+using BuildingLamp = Lamp;
+using BuildingShadows = SunShadows;
 
-constexpr uint32_t BUILDING_CELL_WORDS = 33;
-constexpr uint32_t BUILDING_LAMPS_IN_A_CELL = BUILDING_CELL_WORDS - 1;
-
-/// A local light: on all sides, or in a cone.
-struct BuildingLamp {
-    /// In ground space, so minus Frame::origin.
-    Vector3 place;
-    /// In linear light, times its strength.
-    Vector3 colour;
-    /// The whole colour up to the first distance, nothing from the second on.
-    float start = 0.0f;
-    float end = 1.0f;
-    /// The rest is for a cone. The two distances above are counted along its axis then.
-    bool cone = false;
-    /// The way it shines, in ground space, of length 1.
-    Vector3 direction = { 0.0f, 0.0f, -1.0f };
-    /// From the axis, in radians, a quarter of a turn at most, as the programs light nothing behind the lamp: the whole
-    /// colour up to the first angle, nothing from the second on.
-    float innerAngle = 0.0f;
-    float outerAngle = 0.0f;
-    /// The power of the fall between the two angles: 1 falls evenly with the cosine.
-    float edgePower = 1.0f;
-};
-
-/// How many maps of the sun there may be.
-constexpr uint32_t BUILDING_MAX_SHADOW_MAPS = 4;
-
-/// The maps of the sun, each a layer of BuildingFrame::shadowMaps, the nearest first.
-struct BuildingShadows {
-    struct Map {
-        /// From ground space to the map: -1 to 1 across and down it, and in z the depth it holds, 0 to 1.
-        Matrix toMap;
-        /// The distance along the view up to which it is read; the last one is read beyond as well, where it fades out.
-        float farthest = 0.0f;
-    };
-
-    std::array<Map, BUILDING_MAX_SHADOW_MAPS> maps;
-    /// 0: no shadow.
-    uint32_t count = 0;
-    /// How many texels a map is wide, and high. Above 0. The points read are one texel apart.
-    float size = 1.0f;
-};
+constexpr uint32_t BUILDING_CELL_WORDS = LIGHT_CELL_WORDS;
+constexpr uint32_t BUILDING_LAMPS_IN_A_CELL = LAMPS_IN_A_CELL;
+constexpr uint32_t BUILDING_MAX_SHADOW_MAPS = MAX_SHADOW_MAPS;
 
 // ---------------------------------------------------------------------------------------------------------------
 // The choice of programs
@@ -332,7 +239,9 @@ uint32_t BuildingPictureCount(uint32_t shader);
 
 /// The number in BuildingLight::fogs of fog @p i of BuildingFrame::groupFogs. It moves when the fogs of the frame become
 /// more or fewer. For one that has none, a number the filling takes as the last fog.
-uint32_t BuildingGroupFog(const BuildingFrame& frame, uint32_t i);
+inline uint32_t BuildingGroupFog(const BuildingFrame& frame, uint32_t i) {
+    return GroupFog(frame, i);
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // The vertices
@@ -393,10 +302,10 @@ constexpr size_t BUILDING_SCENE_BYTES = SCENE_BYTES;
 constexpr size_t BUILDING_EXTRA_LIGHT_BYTES = EXTRA_LIGHT_BYTES;
 constexpr size_t BUILDING_LIGHT_BYTES = LIGHT_BYTES;
 constexpr size_t BUILDING_PROJECTION_BYTES = PROJECTION_BYTES;
-constexpr size_t BUILDING_SCREEN_BYTES = 32;
-constexpr size_t BUILDING_CELLS_BYTES = 48;
-constexpr size_t BUILDING_LAMP_BYTES = 192;
-constexpr size_t BUILDING_SHADOWS_BYTES = 2288;
+constexpr size_t BUILDING_SCREEN_BYTES = SCREEN_BYTES;
+constexpr size_t BUILDING_CELLS_BYTES = LIGHT_CELLS_BYTES;
+constexpr size_t BUILDING_LAMP_BYTES = LAMP_BYTES;
+constexpr size_t BUILDING_SHADOWS_BYTES = SUN_SHADOWS_BYTES;
 constexpr size_t BUILDING_SURFACE_BYTES = 448;
 constexpr size_t BUILDING_MATERIAL_BYTES = 144;
 constexpr size_t BUILDING_COORDINATES_BYTES = 32;
@@ -413,7 +322,9 @@ constexpr size_t BuildingPlacesBytes(size_t placements) {
 bool FillBuildingScene(const BuildingFrame& frame, std::span<std::byte> to);
 
 /// Pixel stage, a block for the frame: a second light from a direction. Nothing gives one, so it is dark.
-bool FillBuildingExtraLight(const BuildingFrame& frame, std::span<std::byte> to);
+inline bool FillBuildingExtraLight(const BuildingFrame& frame, std::span<std::byte> to) {
+    return FillExtraLight(frame, to);
+}
 
 /// Pixel stage, a block for the frame: the sun and the three ambient colours of outside. Not the bytes of the ground's
 /// either. The one filled with a BuildingLight() and a BuildingMaterial() serves all batches but those BuildingLightIsOwn names.
@@ -423,22 +334,32 @@ bool FillBuildingLight(const BuildingFrame& frame, const BuildingLight& light, c
 bool BuildingLightIsOwn(const BuildingLight& light, const BuildingMaterial& material);
 
 /// Vertex stage, a block for the frame: from view space to the screen. The bytes of the ground's: one block serves both.
-bool FillBuildingProjection(const BuildingFrame& frame, std::span<std::byte> to);
+inline bool FillBuildingProjection(const BuildingFrame& frame, std::span<std::byte> to) {
+    return FillProjection(frame, to);
+}
 
 /// Pixel stage, a block for the frame: the size of the screen.
-bool FillBuildingScreen(const BuildingFrame& frame, std::span<std::byte> to);
+inline bool FillBuildingScreen(const BuildingFrame& frame, std::span<std::byte> to) {
+    return FillScreen(frame, to);
+}
 
 /// Pixel stage, a block for the frame: how the view is cut in cells. Read by the batches that find their lights by cells.
 ///
 /// @param lights  false when there is no light: the programs then read neither list. The same without a nearest above 0 and
 ///                a farthest above it
-bool FillBuildingCells(const BuildingCells& cells, bool lights, std::span<std::byte> to);
+inline bool FillBuildingCells(const BuildingCells& cells, bool lights, std::span<std::byte> to) {
+    return FillLightCells(cells, lights, to);
+}
 
 /// A light of the list of lamps, BUILDING_LAMP_BYTES each, one after the other in the buffer the programs bind (Layout.h).
-bool FillBuildingLamp(const BuildingFrame& frame, const BuildingLamp& lamp, std::span<std::byte> to);
+inline bool FillBuildingLamp(const BuildingFrame& frame, const BuildingLamp& lamp, std::span<std::byte> to) {
+    return FillLamp(frame, lamp, to);
+}
 
 /// Pixel stage, a block for the frame: the maps of the sun. Read with BuildingWays::shadowMaps only.
-bool FillBuildingShadows(const BuildingFrame& frame, const BuildingShadows& shadows, std::span<std::byte> to);
+inline bool FillBuildingShadows(const BuildingFrame& frame, const BuildingShadows& shadows, std::span<std::byte> to) {
+    return FillSunShadows(frame, shadows, to);
+}
 
 /**
  * Vertex stage, a block for each building in a frame, or for each draw of several: from the file to view space for each

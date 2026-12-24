@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include "engine/graphics/device/modern-programs/FrameBlocks.h"
+#include "engine/graphics/device/modern-programs/SceneBlocks.h"
 
 namespace ModernPrograms {
 
@@ -175,68 +175,6 @@ bool IsUncutInPrepass(uint32_t drawnShader) {
 // The blocks, row by row
 // ---------------------------------------------------------------------------------------------------------------
 
-/// Four whole numbers of a block.
-struct Words {
-    uint32_t x = 0;
-    uint32_t y = 0;
-    uint32_t z = 0;
-    uint32_t w = 0;
-};
-
-static_assert(sizeof(Words) == ROW_BYTES);
-
-/// Pixel stage, register 0.
-struct SurfaceBlock {
-    /// x: the number of the first fog to mix; z: that of the fog whose colours all of them take.
-    Row firstFog;
-    /// w not 0: the fog grid is read here.
-    Row grid;
-    /// x: one of the two below.
-    Row fogUse;
-    /// x, y, z: the numbers of the next three fogs; w: how many are mixed.
-    Row otherFogs;
-    Row unread0;
-    /// y: how much of the pixels is drawn, 1 all of them.
-    Row fade;
-    /// x: multiplies the alpha.
-    Row alpha;
-    Row unread1[11];
-    /// x multiplies the colour, y the alpha.
-    Row colour;
-    /// A flat colour; w: its share.
-    Row flat;
-    /// The rooms: what stands for the first three rows of the light block, then for the sun.
-    Row skyAmbient;
-    Row groundAmbient;
-    Row horizonAmbient;
-    Row sunColour;
-    Row unread2;
-    /// z: how much of the fog is taken.
-    Row fogShare;
-    /// x: what the alpha does; y: how the light is made; w: 1 mixes the light of the rooms in.
-    Words modes;
-    Words dither;
-};
-
-static_assert(sizeof(SurfaceBlock) == BUILDING_SURFACE_BYTES);
-static_assert(offsetof(SurfaceBlock, fade) == 5 * ROW_BYTES);
-static_assert(offsetof(SurfaceBlock, colour) == 18 * ROW_BYTES);
-static_assert(offsetof(SurfaceBlock, skyAmbient) == 20 * ROW_BYTES);
-static_assert(offsetof(SurfaceBlock, fogShare) == 25 * ROW_BYTES);
-static_assert(offsetof(SurfaceBlock, modes) == 26 * ROW_BYTES);
-
-/// SurfaceBlock::fogUse.x: the fog mixes its colour in, or it only takes light away, from the alpha too.
-constexpr float FOG_MIXES = 0.0f;
-constexpr float FOG_DARKENS = 1.0f;
-/// SurfaceBlock::modes.x.
-constexpr uint32_t ALPHA_OF_TEXTURE = 0;
-constexpr uint32_t ALPHA_ONE = 1;
-constexpr uint32_t ALPHA_TESTED = 2;
-constexpr uint32_t ALPHA_ADDED = 4;
-/// SurfaceBlock::modes.y.
-constexpr uint32_t LIGHT_NONE = 0;
-constexpr uint32_t LIGHT_WITH_BAKED = 2;
-
 /// Pixel stage, register 2.
 struct MaterialBlock {
     Row unread0[4];
@@ -246,29 +184,9 @@ struct MaterialBlock {
     Row unread1[3];
 };
 
+static_assert(SURFACE_ROWS * ROW_BYTES == BUILDING_SURFACE_BYTES);
 static_assert(sizeof(MaterialBlock) == BUILDING_MATERIAL_BYTES);
 static_assert(offsetof(MaterialBlock, shader) == 4 * ROW_BYTES);
-
-/// Pixel stage, register 4.
-struct CellsBlock {
-    /// x: where the first slice starts; z: the end of the last one over it.
-    Row depth;
-    Words counts;
-    /// x: 0 for no light at all.
-    Words on;
-};
-
-static_assert(sizeof(CellsBlock) == BUILDING_CELLS_BYTES);
-
-/// Pixel stage, register 6.
-struct ScreenBlock {
-    /// For the passes that write motion.
-    Row motion;
-    /// x and y: 1 / the size of the screen, for the fog grid.
-    Row screen;
-};
-
-static_assert(sizeof(ScreenBlock) == BUILDING_SCREEN_BYTES);
 
 /// Vertex stage, register 1: this, then a PlaceRows for each placement.
 struct PlacesStart {
@@ -298,79 +216,13 @@ struct CoordinatesBlock {
 
 static_assert(sizeof(CoordinatesBlock) == BUILDING_COORDINATES_BYTES);
 
-/// A light of the list: the names say what the programs read of it.
-struct LampRecord {
-    Row unread0[4];
-    /// In view space.
-    Row place;
-    /// The way a cone shines, in view space.
-    Row direction;
-    /// The colour far from the light, then near it; w: where the first is whole, and where the second ends.
-    Row farColour;
-    Row nearColour;
-    /// x: where the light starts to fall; z: 1 / the distance over which it does; w: the power of the edge of a cone.
-    Row fall;
-    Row unread1;
-    /// The cosines of a cone: x where its edge starts, y where it ends, z 1 / the difference.
-    Row cone;
-    /// x: one of the two below; z: flags.
-    Words kind;
-};
-
-constexpr uint32_t LAMP_ALL_SIDES = 0;
-constexpr uint32_t LAMP_CONE = 1;
-
-static_assert(sizeof(LampRecord) == BUILDING_LAMP_BYTES);
-static_assert(offsetof(LampRecord, place) == 4 * ROW_BYTES);
-static_assert(offsetof(LampRecord, cone) == 10 * ROW_BYTES);
-static_assert(offsetof(LampRecord, kind) == 11 * ROW_BYTES);
-
-struct ShadowMapRows {
-    /// From view space to the map; the last row divides.
-    Row toMap[4];
-    /// The part of the map that is read, in 0 to 1: its first corner, then its last.
-    Row part;
-    /// x: up to which distance along the view; y: the texels across.
-    Row farthestAndSize;
-};
-
-/// Pixel stage, register 9.
-struct ShadowsBlock {
-    ShadowMapRows maps[BUILDING_MAX_SHADOW_MAPS];
-    Row unread0[6];
-    /// Two points beside the middle one in each row.
-    Row points[2];
-    Row unread1[14];
-    /// x: how many maps; y not 0: the last one is for the rooms.
-    Words count;
-    Row unread2[95];
-    /// x: multiplies what the maps let through; as whole numbers, y not 0: the maps are read, z not 0: other maps, which stay.
-    float strength;
-    uint32_t mapsOn;
-    uint32_t stayingMapsOn;
-    uint32_t unread3;
-};
-
-static_assert(sizeof(ShadowsBlock) == BUILDING_SHADOWS_BYTES);
-static_assert(offsetof(ShadowsBlock, points) == 30 * ROW_BYTES);
-static_assert(offsetof(ShadowsBlock, count) == 46 * ROW_BYTES);
-static_assert(offsetof(ShadowsBlock, strength) == 142 * ROW_BYTES);
-
 /// The registers of the blocks.
-constexpr uint32_t PIXEL_SURFACE_REGISTER = 0;
 constexpr uint32_t PIXEL_MATERIAL_REGISTER = 2;
-constexpr uint32_t PIXEL_CELLS_REGISTER = 4;
-constexpr uint32_t PIXEL_SCREEN_REGISTER = 6;
-constexpr uint32_t PIXEL_SHADOWS_REGISTER = 9;
 constexpr uint32_t VERTEX_PLACES_REGISTER = 1;
 constexpr uint32_t VERTEX_COORDINATES_REGISTER = 2;
 
-/// The registers of the pictures: those of a material in the order of its textures, then the others.
+/// The registers of the pictures of a material, in the order of its textures.
 constexpr uint32_t MATERIAL_IMAGES[BUILDING_MAX_PICTURES] = { 0, 1, 2, 3, 4, 17, 18, 19, 20 };
-constexpr uint32_t LIGHT1_IMAGE = 23;
-constexpr uint32_t LIGHT_VOLUME_IMAGE = 24;
-constexpr uint32_t SHADOW_MAPS_IMAGE = 6;
-constexpr uint32_t SHADOW_MAPS_SAMPLER = 6;
 
 /// The samplers of a material; every other register clamps.
 constexpr uint32_t MATERIAL_SAMPLERS = 5;
@@ -381,41 +233,10 @@ constexpr uint32_t MATERIAL_SAMPLERS = 5;
 
 /// A layer that lies on the world repeats this often in a unit: 8 times over a chunk of ground.
 constexpr float GROUND_REPEATS = 0.24f;
-/// A light must fall over some distance.
-constexpr float SHORTEST_FALL = 1.0e-3f;
-constexpr float SHORTEST_COSINE_FALL = 1.0e-4f;
-
-Vector3 Sum(const Vector3& a, const Vector3& b) {
-    return { a.x + b.x, a.y + b.y, a.z + b.z };
-}
-
-/// How many fogs of the scene block are those of the frame: one that draws nothing stands for none.
-uint32_t FrameFogs(const BuildingFrame& frame) {
-    return static_cast<uint32_t>(std::clamp<size_t>(frame.frame.fogs.size(), 1, MAX_FOGS));
-}
-
-/// How many it holds with those of the groups. Where there is room, one that draws nothing comes after them.
-uint32_t AllFogs(const BuildingFrame& frame) {
-    return static_cast<uint32_t>(std::min<size_t>(FrameFogs(frame) + frame.groupFogs.size(), MAX_FOGS));
-}
 
 /// What a surface adds to the ambient colours by itself.
 Vector3 OwnLight(const BuildingLight& light, const BuildingMaterial& material) {
     return material.unlit ? Vector3() : Sum(light.highlight, material.glow);
-}
-
-/// Row @p i of a block for a place in view space that goes back to the ground, then through @p next.
-Row RowFromView(const Matrix& view, const Matrix& next, uint32_t i) {
-    // The view turns and moves: what brings a place back is its other side.
-    const auto along = [&](uint32_t axis) { return At(view, 0, axis) * At(next, 0, i) + At(view, 1, axis) * At(next, 1, i) + At(view, 2, axis) * At(next, 2, i); };
-    const Row row = { along(0), along(1), along(2), 0.0f };
-    return { row.x, row.y, row.z, At(next, MATRIX_MOVE_ROW, i) - At(view, MATRIX_MOVE_ROW, 0) * row.x - At(view, MATRIX_MOVE_ROW, 1) * row.y - At(view, MATRIX_MOVE_ROW, 2) * row.z };
-}
-
-/// Row @p i of the block for a place that goes through @p first, then @p second.
-Row BlockRowThrough(const Matrix& first, const Matrix& second, uint32_t i) {
-    const auto number = [&](uint32_t row) { return At(first, row, 0) * At(second, 0, i) + At(first, row, 1) * At(second, 1, i) + At(first, row, 2) * At(second, 2, i); };
-    return { number(0), number(1), number(2), number(MATRIX_MOVE_ROW) + At(second, MATRIX_MOVE_ROW, i) };
 }
 
 /// A place of the world as number @p axis of a place in view space, 0 at a repeat of the layers of the ground.
@@ -444,14 +265,6 @@ uint32_t AlphaMode(BuildingBlend blend) {
     }
 
     return ALPHA_ADDED;
-}
-
-uint32_t MaterialSampler(const BuildingFrame& frame, const BuildingMaterial& material) {
-    if (material.clampU) {
-        return material.clampV ? frame.clampBothSampler : frame.clampUSampler;
-    }
-
-    return material.clampV ? frame.clampVSampler : frame.frame.layerSampler;
 }
 
 } // namespace
@@ -527,38 +340,8 @@ uint32_t BuildingVertexNeeds(uint32_t shader) {
     return found ? found->vertexNeeds : 0;
 }
 
-uint32_t BuildingGroupFog(const BuildingFrame& frame, uint32_t i) {
-    return std::min(FrameFogs(frame) + std::min(i, MAX_FOGS), MAX_FOGS - 1);
-}
-
 bool FillBuildingScene(const BuildingFrame& frame, std::span<std::byte> to) {
-    SceneBlock block = MakeSceneBlock(frame.frame);
-    const uint32_t first = FrameFogs(frame);
-    const uint32_t all = AllFogs(frame);
-
-    for (uint32_t i = first; i < all; i++) {
-        const Fog& fog = frame.groupFogs[i - first];
-        block.fogs[i] = MakeFogRecord(fog, std::max(fog.weight, 0.0f), frame.frame);
-    }
-
-    if (all < MAX_FOGS) {
-        block.fogs[all] = MakeFogRecord(Fog(), 1.0f, frame.frame);
-    }
-
-    if (all > first) {
-        // The switch of a frame without fogs would hide those of the groups as well.
-        block.gridAndSwitch.y = 0.0f;
-    }
-
-    block.gridAndSwitch.x = frame.fogGridFar;
-    // The programs multiply the baked light by this, and all but those of shaders 21 and 23 by a number of the light block
-    // too: the strength is here and that one is 1.
-    block.lightMode.z = frame.bakedLight;
-    return Give(block, to);
-}
-
-bool FillBuildingExtraLight(const BuildingFrame&, std::span<std::byte> to) {
-    return Give(ExtraLightBlock(), to);
+    return Give(MakeSceneBlock(frame), to);
 }
 
 bool BuildingLightIsOwn(const BuildingLight& light, const BuildingMaterial& material) {
@@ -567,7 +350,7 @@ bool BuildingLightIsOwn(const BuildingLight& light, const BuildingMaterial& mate
 }
 
 bool FillBuildingLight(const BuildingFrame& frame, const BuildingLight& light, const BuildingMaterial& material, std::span<std::byte> to) {
-    LightBlock block = MakeLightBlock(frame.frame);
+    LightBlock block = MakeLightBlock(frame.frame.groundToView, frame.frame.light);
 
     if (light.ownOutside) {
         block.skyAmbient = block.horizonAmbient = block.groundAmbient = WithW(light.outsideAmbient, 0.0f);
@@ -583,81 +366,6 @@ bool FillBuildingLight(const BuildingFrame& frame, const BuildingLight& light, c
     }
 
     block.edgesAndHighlight.w = 1.0f;
-    return Give(block, to);
-}
-
-bool FillBuildingProjection(const BuildingFrame& frame, std::span<std::byte> to) {
-    return Give(MakeProjectionBlock(frame.frame), to);
-}
-
-bool FillBuildingScreen(const BuildingFrame& frame, std::span<std::byte> to) {
-    ScreenBlock block;
-
-    block.screen = ScreenScale(frame.frame);
-    return Give(block, to);
-}
-
-bool FillBuildingCells(const BuildingCells& cells, bool lights, std::span<std::byte> to) {
-    CellsBlock block;
-
-    // Off, the programs read no other number of the block. The two distances divide and go through a logarithm.
-    if (lights && cells.nearest > 0.0f && cells.farthest > cells.nearest) {
-        block.depth = { cells.nearest, 0.0f, cells.farthest / cells.nearest, 0.0f };
-        block.counts = { cells.across, cells.down, cells.slices, 0 };
-        block.on.x = 1;
-    }
-
-    return Give(block, to);
-}
-
-bool FillBuildingLamp(const BuildingFrame& frame, const BuildingLamp& lamp, std::span<std::byte> to) {
-    const Matrix& view = frame.frame.groundToView;
-    const auto turned = [&](const Vector3& v, uint32_t i) { return v.x * At(view, 0, i) + v.y * At(view, 1, i) + v.z * At(view, 2, i); };
-    const auto toView = [&](uint32_t i) { return turned(lamp.place, i) + At(view, MATRIX_MOVE_ROW, i); };
-    const float fall = std::max(lamp.end - lamp.start, SHORTEST_FALL);
-    LampRecord record;
-
-    record.place = { toView(0), toView(1), toView(2), 0.0f };
-    record.direction = { 0.0f, 0.0f, 1.0f, 0.0f };
-    record.farColour = WithW(lamp.colour, lamp.start + fall);
-    record.nearColour = WithW(lamp.colour, lamp.start);
-    record.fall = { lamp.start, 0.0f, 1.0f / fall, 1.0f };
-    record.kind.x = LAMP_ALL_SIDES;
-
-    if (lamp.cone) {
-        // The programs take what is behind the lamp for a cosine of 0: under it, the back would be lit.
-        const float outer = std::max(std::cos(lamp.outerAngle), 0.0f);
-        const float inner = std::max(std::cos(lamp.innerAngle), outer + SHORTEST_COSINE_FALL);
-        record.direction = { turned(lamp.direction, 0), turned(lamp.direction, 1), turned(lamp.direction, 2), 0.0f };
-        record.fall.w = lamp.edgePower;
-        record.cone = { inner, outer, 1.0f / (inner - outer), 0.0f };
-        record.kind.x = LAMP_CONE;
-    }
-
-    return Give(record, to);
-}
-
-bool FillBuildingShadows(const BuildingFrame& frame, const BuildingShadows& shadows, std::span<std::byte> to) {
-    ShadowsBlock block = {};
-    const uint32_t count = std::min(shadows.count, BUILDING_MAX_SHADOW_MAPS);
-
-    for (uint32_t i = 0; i < count; i++) {
-        ShadowMapRows& map = block.maps[i];
-
-        for (uint32_t row = 0; row < MATRIX_SIDE; row++) {
-            map.toMap[row] = RowFromView(frame.frame.groundToView, shadows.maps[i].toMap, row);
-        }
-
-        map.part = { 0.0f, 0.0f, 1.0f, 1.0f };
-        map.farthestAndSize = { shadows.maps[i].farthest, shadows.size, 0.0f, 0.0f };
-    }
-
-    const float texel = 1.0f / shadows.size;
-    block.points[0] = { -texel, -texel, texel, -texel };
-    block.points[1] = { -texel, texel, texel, texel };
-    block.count.x = std::max(count, 1u);
-    block.strength = 1.0f;
-    block.mapsOn = count ? 1 : 0;
     return Give(block, to);
 }
 
@@ -697,27 +405,8 @@ bool FillBuildingPlaces(const BuildingFrame& frame, std::span<const BuildingPlac
 
 bool FillBuildingSurface(const BuildingFrame& frame, const BuildingLight& light, const BuildingMaterial& material, const BuildingQuality& quality, std::span<std::byte> to) {
     SurfaceBlock block;
-    std::array<uint32_t, MIXED_FOGS> fogs = light.fogs;
-    uint32_t count = std::min(light.fogCount, MIXED_FOGS);
-    const float share = material.unfogged || !quality.fogs ? 0.0f : light.fogShare;
-    const uint32_t all = AllFogs(frame);
-    uint32_t last = all - 1;
 
-    // Never a count of 0, which draws black.
-    if (share <= 0.0f && all < MAX_FOGS) {
-        // An older fog knows no share: the one that draws nothing takes the place of all.
-        fogs[0] = last = all;
-        count = 1;
-    } else if (count == 0) {
-        fogs = { 0, 1, 2, 3 };
-        count = std::max(MixedFogs(frame.frame), 1u);
-    }
-
-    // Whole numbers held as floats: the programs turn them into integers themselves.
-    const auto fog = [&](uint32_t i) { return i < count ? static_cast<float>(std::min(fogs[i], last)) : 0.0f; };
-    block.firstFog = { fog(0), 0.0f, fog(0), 0.0f };
-    block.otherFogs = { fog(1), fog(2), fog(3), static_cast<float>(count) };
-    block.fogShare = { 1.0f, 1.0f, share, 0.0f };
+    TakeFogs(frame, light.fogs, light.fogCount, material.unfogged || !quality.fogs ? 0.0f : light.fogShare, block);
     // What is added to the screen must not bring the colour of the fog a second time.
     block.fogUse.x = material.blend == BuildingBlend::Added ? FOG_DARKENS : FOG_MIXES;
     block.grid.w = IsBlended(material.blend) && !material.unfogged && quality.fogGrid ? SWITCH_ON : 0.0f;
@@ -786,7 +475,7 @@ bool FillBuildingPixelRecord(const BuildingFrame& frame, const BuildingMaterial&
     record.images[SHADOW_MAPS_IMAGE] = frame.shadowMaps;
     record.samplers[SHADOW_MAPS_SAMPLER] = frame.shadowSampler;
 
-    std::fill_n(std::begin(record.samplers), MATERIAL_SAMPLERS, MaterialSampler(frame, material));
+    std::fill_n(std::begin(record.samplers), MATERIAL_SAMPLERS, PictureSampler(frame, material.clampU, material.clampV));
     return Give(record, to);
 }
 
