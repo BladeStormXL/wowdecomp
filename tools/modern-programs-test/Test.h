@@ -95,8 +95,8 @@ uint32_t RunMadeChecks(const Validator& validator);
 uint32_t RunGroundChecks();
 
 /**
- * With a player's files: the programs chosen for 1, 4, 5 and 8 layers and each way to mix them are in the folder,
- * translate for their stage, and are valid.
+ * With a player's files: the programs chosen for 1, 4, 5 and 8 layers and each way to mix them, with and without the
+ * shadow mask, are in the folder, translate for their stage, are valid, and read the slots of pictures the library names.
  *
  * @return the number of failed checks, each printed
  */

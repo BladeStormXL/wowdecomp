@@ -127,24 +127,26 @@ struct FogRecord {
     Row older;
     /// The plane of the height, in view space: the height of a place over it is its dot with (place, 1).
     Row plane;
-    /// The near colour; w: 1 / the thickness of the band under the plane.
+    /// The near colour; w: 1 / the thickness of the band over the plane.
     Row nearColourAndRange;
-    /// x: the density under the plane; y, z, w: the far colour.
+    /// x: the density over the band; y, z, w: the far colour.
     Row lowDensityAndFarColour;
     /// x: the cosine at which the sun's cone starts; y, z, w: the sun's colour in the fog.
     Row sunConeAndColour;
-    /// The low near colour; w: the distance from the near colour to the far one.
+    /// The near colour over the band; w: the distance from the near colour to the far one.
     Row lowNearColourAndDistance;
     /// x: the strength of the sun in the fog.
     Row sunStrength;
     /// Toward the sun, in view space; w: the slack of the height.
     Row towardSunAndSlack;
+    /// A cubic of 1 - the height in the band: 1 minus its result is the share of what is over the band.
     Row heightCurve;
+    /// The end fog on the plane, and over the band.
     Row endCurve;
     Row endLowCurve;
     /// The far and the near distance of the end fog, the share of the ordinary fog that is kept, the weight.
     Row endAndWeight;
-    /// The low far colour; w: where the colours start to change.
+    /// The far colour over the band; w: where the colours start to change.
     Row lowFarColourAndStart;
 };
 
@@ -401,7 +403,7 @@ FogRecord MakeFogRecord(const GroundFog& given, float weight, const GroundFrame&
     return record;
 }
 
-/// Copies a block over the memory of the caller, once and forward.
+/// Copies a block over the memory of the caller, once.
 template <typename Block>
 bool Give(const Block& block, std::span<std::byte> to) {
     static_assert(std::is_trivially_copyable_v<Block>);
