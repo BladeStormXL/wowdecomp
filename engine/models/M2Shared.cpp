@@ -20,8 +20,10 @@
 #include "engine/models/M2BoneError.h"
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2Model.h"
+#include "engine/models/ModelGeometry.h"
 #include "engine/models/ModelMaterials.h"
 #include "engine/models/ModelSurfaces.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/services/AsyncFile.h"
 #include "engine/graphics/textures/Texture.h"
@@ -1894,6 +1896,10 @@ CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
     AsyncFileReadObject(load->m_asyncObject, 0);
 
     return load;
+}
+
+std::span<const HTEXTURE> CM2Shared::GetTextures() const {
+    return this->m_model ? std::span<const HTEXTURE>(this->m_textures, this->m_model->textures.size()) : std::span<const HTEXTURE>();
 }
 
 void CM2Shared::Release() {

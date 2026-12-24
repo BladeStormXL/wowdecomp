@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
+#include <vector>
 #include "engine/models/M2Data.h"
 #include "engine/math/geometry/CAaBox.h"
 #include "engine/storm/stpl.h"
@@ -16,8 +18,12 @@ class CM2Model;
 struct CM2SequencePlayBack;
 class CM2Shared;
 class CShaderEffect;
+class ModelGeometryStore;
 class ModelMaterials;
 class SFileImpl;
+struct ModelData;
+struct ModelSequenceKeys;
+struct ModelSkin;
 
 class TextureComboList {
     public:
@@ -35,6 +41,19 @@ struct CM2SequenceLoad : public TSLinkedNode<CM2SequenceLoad> {
 
     CM2SequenceLoad();
     ~CM2SequenceLoad();
+};
+
+/** How far a file of models is. */
+enum class ModelLoadState : uint8_t {
+    /// Asked for; its file or its skin is not read yet.
+    Loading,
+    /// Read whole: everything a model needs to be drawn is there.
+    Ready,
+    /**
+     * The file or its skin is missing, damaged or of a version no reader knows. The file and its models stay alive and
+     * nothing of them is drawn. The reason is in the log, once.
+     */
+    Refused,
 };
 
 class CM2Shared {
@@ -138,6 +157,73 @@ class CM2Shared {
     int32_t SetVertices(uint32_t texCoordIndex);
     void SubstituteSimpleShaders();
     void SubstituteSpecializedShaders();
+
+    /*
+     * What the file holds once it is loaded, in the client's own structures.
+     *
+     * Nothing fills it yet: the state stays Loading, and m_data and m_skinData are what the client reads.
+     *
+     * The state leaves Loading once, on the main thread, for Ready or for Refused, and never changes again. All that
+     * follows is null or empty until it is Ready, then stays the same as long as the file lives, but for the keys that
+     * come later. It is read without a lock, from the main thread and from the loops of Jobs: the main thread runs
+     * those loops with the others and changes nothing here before they end, so a loop sees one state from its start to
+     * its end. JOBS_ASSERT_SERIAL guards what makes the changes.
+     */
+
+    ModelLoadState GetLoadState() const {
+        return this->m_loadState;
+    }
+
+    /// The model, with its skeleton in ModelData::skeleton, its own or one that other files use too.
+    const ModelData* GetModelData() const {
+        return this->m_model.get();
+    }
+
+    /// The skin the models are drawn with. Never null for a file that is Ready: one without a skin it can use is Refused.
+    const ModelSkin* GetSkin() const {
+        return this->m_skin.get();
+    }
+
+    /// The vertices and the indices of GetSkin. ModelGeometryStore::Finish has been called.
+    ModelGeometryStore* GetGeometry() const {
+        return this->m_geometry.get();
+    }
+
+    /**
+     * One for each of ModelData::textures, in their order; white for one the game replaces. The file holds them: who keeps one
+     * longer than the file takes a handle of its own.
+     */
+    std::span<const HTEXTURE> GetTextures() const;
+
+    /**
+     * The keys of a sequence that were read from a file of their own, for the tracks of the model: ModelTrackTime::late.
+     *
+     * Null while that file is not read, or when it is missing or refused. Null too for a sequence whose keys the model
+     * holds itself (ModelSequence::F_KEYS_HELD): its tracks have them. An alias has keys of its own here, under its own
+     * number. Once there, they stay as long as the file lives. They come on the main thread, between two loops.
+     *
+     * @param sequence    a number of SkeletonData::sequences; one past their end has no keys
+     */
+    const ModelSequenceKeys* GetSequenceKeys(uint32_t sequence) const {
+        return sequence < this->m_sequenceKeys.size() ? this->m_sequenceKeys[sequence].get() : nullptr;
+    }
+
+    /**
+     * The same for the tracks of the skeleton: its bones and its attachments. The two are never exchanged: a track finds its keys
+     * by its number among those of its own asset. A skeleton that several files use has one set of keys for all of them.
+     */
+    const ModelSequenceKeys* GetSkeletonKeys(uint32_t sequence) const {
+        return sequence < this->m_skeletonKeys.size() ? this->m_skeletonKeys[sequence].get() : nullptr;
+    }
+
+    // Read through the functions above. They are not private: the lists of files need the class to keep a standard layout.
+    ModelLoadState m_loadState = ModelLoadState::Loading;
+    std::unique_ptr<const ModelData> m_model;
+    std::unique_ptr<const ModelSkin> m_skin;
+    std::unique_ptr<ModelGeometryStore> m_geometry;
+    /// By the number of the sequence.
+    std::vector<std::unique_ptr<const ModelSequenceKeys>> m_sequenceKeys;
+    std::vector<std::unique_ptr<const ModelSequenceKeys>> m_skeletonKeys;
 };
 
 template <class T>
