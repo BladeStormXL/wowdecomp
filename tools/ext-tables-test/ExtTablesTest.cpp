@@ -516,6 +516,27 @@ static void RunThunk(lua_State*, void* user) {
     (*static_cast<std::function<void()>*>(user))();
 }
 
+// The Lua of the context without memory: every block that would grow is refused, until it is put back.
+static lua_Alloc s_alloc;
+
+static void* RefuseBlock(void* user, void* block, size_t before, size_t size) {
+    return size > before ? nullptr : s_alloc(user, block, before, size);
+}
+
+static void MemoryOut() {
+    global_State* g = G(FrameScript_GetContext());
+    s_alloc = g->frealloc;
+    g->frealloc = RefuseBlock;
+}
+
+static void MemoryBack() {
+    global_State* g = G(FrameScript_GetContext());
+
+    if (g->frealloc == RefuseBlock) {
+        g->frealloc = s_alloc;
+    }
+}
+
 struct FirstProtect {
     void* state;
     int inside;  // finalizers run when `fn` starts, -1: it was not reached
@@ -2541,6 +2562,32 @@ int wmain(int argc, wchar_t** argv) {
             lua_State* context = FrameScript_GetContext();
             FrameScript_RegisterFunction("GcCount", ClientGcCount);
             FirstProtect first = { lua_newthread(context), -1, 0 };
+
+            // Without the memory for that closure: -1 with the error on top in place of the arguments, nothing called,
+            // nothing raised, all as found.
+            for (lua_State* state : { context, static_cast<lua_State*>(first.state) }) {
+                int answer = 0;
+                int ran = 0;
+                int top = lua_gettop(state);
+                lua_tainted = "AddonB";
+                lua_taintexpected = 1;
+                Quiet found = QuietNow(context);
+                std::function<void()> call = [&]() {
+                    lua_pushnumber(state, 5);
+                    MemoryOut();
+                    answer = lua.protect(state, 1, [](void*, void* user) -> int { ++*static_cast<int*>(user); return 0; }, &ran);
+                };
+                int status = luaD_rawrunprotected(context, RunThunk, &call);
+                MemoryBack();
+                ExtensionTables::Taint left = ExtensionTables::TaintNow();
+                printf("    protect, the first of the context, without memory: raised %d, answered %d, threshold %s\n", status, answer, G(context)->GCthreshold == found.threshold ? "same" : "MOVED");
+                CHECK(status == 0 && answer == -1 && ran == 0 && lua_gettop(state) == top + 1 && lua_isstring(state, -1) && !strcmp(lua_tostring(state, -1), "not enough memory"));
+                CHECK(SameTaint(found.taint, left) && G(context)->GCthreshold == found.threshold && CollectorRuns(context) && !ExtensionTables::AsideActive());
+                lua_tainted = nullptr;
+                lua_taintexpected = 0;
+                lua_settop(state, top);
+            }
+
             s_gcRan = 0;
             CHECK(Arm(context, "GcCount() error('finalizer raised')"));
             Quiet found = QuietNow(context);
@@ -2651,16 +2698,19 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(String("T_OK") == "true" && Number("T_LARGE") == -1 && Number("G_HEARD") == 0 && Number("ERRS") == -12345 && CollectorRuns(L));
 
         // ---- The taint that leaves `protect`: found clean on code that a script runs.
+        lua_State* on = L;
         auto protect = [&](const char* found, int (*fn)(void* state, void* user), int results) {
             lua_tainted = found;
             lua_taintexpected = 1;
             lua_taintedclosure = 0;
-            int got = lua.protect(L, 0, fn, nullptr);
+            int got = lua.protect(on, 0, fn, nullptr);
+            MemoryBack();
             std::string taint = lua_tainted ? lua_tainted : "none";
             CHECK(got == results && lua_taintexpected == 1 && lua_taintedclosure == 0 && CollectorRuns(L));
+            CHECK(lua_gettop(on) == (results < 0 ? 1 : results));
             lua_tainted = nullptr;
             lua_taintexpected = 0;
-            lua_settop(L, 0);
+            lua_settop(on, 0);
             return taint;
         };
         auto nothing = [](void*, void*) -> int { return 0; };
@@ -2678,25 +2728,37 @@ int wmain(int argc, wchar_t** argv) {
         // The other two values of the state of the taint are put back whatever the function made of them.
         auto closure = [](void*, void*) -> int { lua_tainted = "Other"; lua_taintedclosure = 1; lua_taintexpected = 7; return 0; };
 
-        CHECK(protect(nullptr, nothing, 0) == "none" && protect(nullptr, clean, 1) == "none");
-        CHECK(protect(nullptr, global, 1) == "AddonA" && protect(nullptr, globalRaised, -1) == "AddonA" && protect(nullptr, globalMinus, -1) == "AddonA");
-        CHECK(protect(nullptr, field, 1) == "AddonA" && protect(nullptr, fieldRaised, -1) == "AddonA");
-        CHECK(protect(nullptr, readThenOwn, -1) == "AddonA" && protect(nullptr, ownReads, -1) == "none");
-        CHECK(protect(nullptr, nested, 1) == "AddonA" && protect(nullptr, nestedRaised, 0) == "AddonA");
-        CHECK(protect(nullptr, closure, 0) == "Other");
-        CHECK(protect("AddonB", global, 1) == "AddonB" && protect("AddonB", globalRaised, -1) == "AddonB" && protect("AddonB", nothing, 0) == "AddonB");
+        // Read, then an error without a taint of its own: the memory runs out.
+        auto readThenNoMemory = [](void* state, void*) -> int { ExtensionTables::g_lua.get_global(state, "G_ADDON"); MemoryOut(); ExtensionTables::g_lua.create_table(state, 0, 0); return 0; };
+        auto noMemory = [](void* state, void*) -> int { MemoryOut(); ExtensionTables::g_lua.create_table(state, 0, 0); return 0; };
 
-        // A finalizer of an addon that is due inside leaves nothing. When it raises, the function ends with that error,
-        // whose value is of the addon: the taint is the one of the value, as for any error.
-        auto allocates = [](void* state, void*) -> int { ExtensionTables::g_lua.push_lstring(state, "a text to make inside protect", 29); return 1; };
-        s_gcRan = 0;
-        CHECK(Arm(L, "GcCount() GC_X = GC_X"));
-        CHECK(protect(nullptr, allocates, 1) == "none" && s_gcRan == 1);
-        s_gcRan = 0;
-        CHECK(Arm(L, raises));
-        std::string raisedTaint = protect(nullptr, allocates, -1);
-        printf("    protect, a finalizer inside that raises: %s, %d run\n", raisedTaint.c_str(), s_gcRan);
-        CHECK(raisedTaint == "AddonG" && s_gcRan == 1);
+        lua_State* coroutine = lua_newthread(L);
+        lua_setglobal(L, "G_COROUTINE");
+
+        // The same on the context and on a coroutine.
+        for (lua_State* state : { L, coroutine }) {
+            on = state;
+            CHECK(protect(nullptr, nothing, 0) == "none" && protect(nullptr, clean, 1) == "none");
+            CHECK(protect(nullptr, global, 1) == "AddonA" && protect(nullptr, globalRaised, -1) == "AddonA" && protect(nullptr, globalMinus, -1) == "AddonA");
+            CHECK(protect(nullptr, field, 1) == "AddonA" && protect(nullptr, fieldRaised, -1) == "AddonA");
+            CHECK(protect(nullptr, readThenOwn, -1) == "AddonA" && protect(nullptr, ownReads, -1) == "none");
+            CHECK(protect(nullptr, readThenNoMemory, -1) == "AddonA" && protect(nullptr, noMemory, -1) == "none" && protect("AddonB", readThenNoMemory, -1) == "AddonB");
+            CHECK(protect(nullptr, nested, 1) == "AddonA" && protect(nullptr, nestedRaised, 0) == "AddonA");
+            CHECK(protect(nullptr, closure, 0) == "Other");
+            CHECK(protect("AddonB", global, 1) == "AddonB" && protect("AddonB", globalRaised, -1) == "AddonB" && protect("AddonB", nothing, 0) == "AddonB");
+
+            // A finalizer of an addon that is due inside leaves nothing. When it raises, the function ends with that error,
+            // whose value is of the addon: the taint is the one of the value, as for any error.
+            auto allocates = [](void* state, void*) -> int { ExtensionTables::g_lua.push_lstring(state, "a text to make inside protect", 29); return 1; };
+            s_gcRan = 0;
+            CHECK(Arm(L, "GcCount() GC_X = GC_X"));
+            CHECK(protect(nullptr, allocates, 1) == "none" && s_gcRan == 1);
+            s_gcRan = 0;
+            CHECK(Arm(L, raises));
+            std::string raisedTaint = protect(nullptr, allocates, -1);
+            printf("    protect%s, a finalizer inside that raises: %s, %d run\n", on == L ? "" : " on a coroutine", raisedTaint.c_str(), s_gcRan);
+            CHECK(raisedTaint == "AddonG" && s_gcRan == 1);
+        }
 
         // Where the taint is set aside nothing changes: as_own, a frame, a load notice, a message.
         Run("PROBE_OF_ADDON = 'of an addon'", "AddonA");
