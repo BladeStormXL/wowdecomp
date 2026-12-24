@@ -8,6 +8,7 @@ file(GLOB TRANSLATOR_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/engine/graph
 add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     GxVulkanTest.cpp
     Blends.cpp
+    Buildings.cpp
     GamePipelines.cpp
     Ground.cpp
     Layouts.cpp
@@ -18,6 +19,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     WorldPipelines.cpp
     WorldTables.cpp
     ${GX_VULKAN}/Bindless.cpp
+    ${GX_VULKAN}/Buildings.cpp
     ${GX_VULKAN}/Context.cpp
     ${GX_VULKAN}/Frames.cpp
     ${GX_VULKAN}/GamePipelines.cpp

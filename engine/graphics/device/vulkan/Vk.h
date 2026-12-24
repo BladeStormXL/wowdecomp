@@ -79,6 +79,8 @@ struct ImageDesc {
     bool cube = false;
     /// More than one: an array of images, and the view is of the array. Not for a cube nor for a target.
     uint32_t layers = 1;
+    /// It has three dimensions, and is one texel deep: for a program that wants such a picture where there is nothing to show.
+    bool volume = false;
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
     VkImageUsageFlags usage = 0;
     /// The image is one side of a resolve that averages light, not the numbers that stand for it.

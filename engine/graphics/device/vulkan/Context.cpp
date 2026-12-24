@@ -922,7 +922,7 @@ Image Context::CreateImage(const ImageDesc& desc) {
         info.pNext = &formatList;
     }
 
-    info.imageType = VK_IMAGE_TYPE_2D;
+    info.imageType = desc.volume ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
     info.format = desc.format;
     info.extent = { desc.width, desc.height, 1 };
     info.mipLevels = desc.mips;
@@ -965,7 +965,7 @@ Image Context::CreateImage(const ImageDesc& desc) {
     bool complete = true;
 
     if (desc.usage & (VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT)) {
-        view.viewType = desc.cube ? VK_IMAGE_VIEW_TYPE_CUBE : image.layers > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
+        view.viewType = desc.volume ? VK_IMAGE_VIEW_TYPE_3D : desc.cube ? VK_IMAGE_VIEW_TYPE_CUBE : image.layers > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
         view.subresourceRange = { image.aspect & ~static_cast<VkImageAspectFlags>(VK_IMAGE_ASPECT_STENCIL_BIT), 0, image.mips, 0, image.layers };
 
         // A storage image is written through its view, which may not move the channels.
