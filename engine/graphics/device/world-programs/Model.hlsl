@@ -35,8 +35,9 @@ struct ModelVertex {
 };
 
 struct ModelVaryings {
-    // 18: Invariant. The passes over one surface have to give the same depth.
-    [[vk::ext_decorate(18)]] precise float4 position : SV_Position;
+    // 18: Invariant. The passes over one surface have to give the same depth. Not precise: the translated programs are not, and what
+    // the card may do with the sums has to be the same for both.
+    [[vk::ext_decorate(18)]] float4 position : SV_Position;
     /// At the centroid, as the game has every color: at the centre of a pixel the triangle only touches, it would be one from outside of it.
     [[vk::location(0)]] centroid float4 color : COLOR0;
     /// Those of the first texture, then of the second.
@@ -58,6 +59,19 @@ bool HasSecondTexture() {
     return kFormula >= GXVK_FORMULA_MODELS_TWO_TEXTURES;
 }
 
+/// The dot products of the game's programs, one for each number. A layer of a model may be drawn with one of those over another drawn
+/// with ours, and only pixels of the same depth pass: the closer the two programs are, the less a card has to tell them apart.
+float3 FindPosition(float3x4 bone, float3 position) {
+    const float4 given = float4(position, 1.0);
+    return float3(dot(bone[0], given), dot(bone[1], given), dot(bone[2], given));
+}
+
+/// As FindPosition. The columns of viewProjection are what the game has in its registers.
+float4 Project(float4x4 viewProjection, float3 position) {
+    const float4 given = float4(position, 1.0);
+    return float4(dot(viewProjection._m00_m10_m20_m30, given), -dot(viewProjection._m01_m11_m21_m31, given), dot(viewProjection._m02_m12_m22_m32, given), dot(viewProjection._m03_m13_m23_m33, given));
+}
+
 /// The first bone of the object where the vertices name none, the one they name first where they have no weights, else the mix of four.
 float3x4 FindBone(uint firstBone, float4 weights, float4 numbers) {
     if (!HasInput(GXVK_INPUT_BLENDINDICES)) {
@@ -70,11 +84,20 @@ float3x4 FindBone(uint firstBone, float4 weights, float4 numbers) {
         return GetBone(bones.x);
     }
 
-    // In the order of the game's programs, for the same bits.
-    float3x4 mixed = GetBone(bones.y) * weights.y;
-    mixed = GetBone(bones.x) * weights.x + mixed;
-    mixed = GetBone(bones.z) * weights.z + mixed;
-    mixed = GetBone(bones.w) * weights.w + mixed;
+    const float3x4 first = GetBone(bones.x);
+    const float3x4 second = GetBone(bones.y);
+    const float3x4 third = GetBone(bones.z);
+    const float3x4 fourth = GetBone(bones.w);
+    float3x4 mixed;
+
+    // The sums of the game's programs, in their order.
+    [unroll] for (uint row = 0; row < 3; row++) {
+        mixed[row] = second[row] * weights.y;
+        mixed[row] = first[row] * weights.x + mixed[row];
+        mixed[row] = third[row] * weights.z + mixed[row];
+        mixed[row] = fourth[row] * weights.w + mixed[row];
+    }
+
     return mixed;
 }
 
@@ -115,13 +138,12 @@ ModelVaryings ModelVs(ModelVertex input) {
     const float4 diffuse = GetParameter(instance.parameters);
     const float4 emissive = GetParameter(instance.parameters + 1);
     const float3x4 bone = FindBone(GetObject(instance.object).firstBone, input.weights, input.bones);
-    const float3 position = mul(bone, float4(input.position, 1.0));
+    const float3 position = FindPosition(bone, input.position);
     const float3 normal = SafeNormalize(mul((float3x3)bone, input.normal));
     const float distance = dot(view.toView[2], float4(position, 1.0));
 
     ModelVaryings output;
-    output.position = mul(float4(position, 1.0), view.viewProjection);
-    output.position.y = -output.position.y;
+    output.position = Project(view.viewProjection, position);
 
     const float3 received = material.flags & GXVK_MODEL_UNLIT ? float3(1.0, 1.0, 1.0) : LightReceived(light, position, normal);
     output.color = saturate(float4(diffuse.rgb * received + emissive.rgb, diffuse.a));
@@ -138,16 +160,16 @@ ModelVaryings ModelVs(ModelVertex input) {
     const float2 last = HasInput(GXVK_INPUT_TEXCOORD0 + 1) ? input.texcoord1 : input.texcoord0;
     uint row = instance.parameters + GXVK_MODEL_ROWS;
     output.texcoords = float4(FindCoordinates(coordinates, HasSecondTexture() ? input.texcoord0 : last, sphere, row), 0.0, 0.0);
-    output.textures = uint2(GetTextureSlots(material.textures[0]), 0);
+    output.textures = uint2(GetTextureSlots(material.textures[0], GXVK_BLACK_SLOT), 0);
 
     if (HasSecondTexture()) {
         output.texcoords.zw = FindCoordinates(secondCoordinates, last, sphere, row);
-        output.textures.y = GetTextureSlots(material.textures[1]);
+        output.textures.y = GetTextureSlots(material.textures[1], GXVK_BLACK_SLOT);
     }
 
     output.fog = (material.flags & GXVK_MODEL_FOG_MASK) == GXVK_MODEL_FOG_NONE ? 1.0 : FogFactor(light, distance);
-    // The game's hardware cuts the limit to 8 bits. One that is a whole number stays one.
-    output.fogColorAlphaTest = PackColor(float4(FindFogColor(material.flags, light), floor(emissive.a * 255.0 + 0.001) / 255.0));
+    // The game cuts the limit to 8 bits (CShaderEffect::SetAlphaRef).
+    output.fogColorAlphaTest = PackColor(float4(FindFogColor(material.flags, light), 0.0)) | uint(saturate(emissive.a) * 255.0) << 24;
     output.shadow = FindShadow(kShadow && !(material.flags & GXVK_MODEL_SHADOWLESS) ? light.shadow : 0, position, normal, distance);
     output.shadow.alphaTest = emissive.a;
     return output;

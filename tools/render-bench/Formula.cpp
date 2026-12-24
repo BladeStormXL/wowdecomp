@@ -1539,8 +1539,14 @@ struct ModelLook {
     bool moves[2] = { true, true };
     /// M2Texture::m_flags of each: 1 to repeat it across, 2 down.
     uint32_t wraps[2] = { 3, 3 };
+    /// The alpha a pixel needs, 0 to 1, in place of the one the blend gives; 0 for that one.
+    float limit = 0.0f;
+    /// The textures it has none for, a bit each: a file may ask for one that is not there.
+    uint32_t missing = 0;
     /// The models of a picture share what makes a group of them, and differ in all else: colors, opacity, light, matrices, skin.
     bool varied = true;
+    /// The one color of all models, for the pictures that only ask which program drew a pixel.
+    const C3Vector* paint = nullptr;
     /// The lights, the fog, the shadows, what the surface gives and the depth. The rest is not read.
     Look scene;
 };
@@ -1593,6 +1599,8 @@ std::vector<ModelLook> MakeModelLooks() {
         { .name = "mod-shadow", .programs = mod, .blend = M2BLEND_MOD, .scene = { .fog = true, .emissive = true, .shadow = GXVK_SHADOW_NEAR } },
         { .name = "key", .programs = mod, .blend = M2BLEND_ALPHA_KEY, .scene = { .fog = true } },
         { .name = "key-shadow", .programs = mod, .blend = M2BLEND_ALPHA_KEY, .scene = { .fog = true, .shadow = GXVK_SHADOW_BANDS } },
+        // Almost a whole number of 8 bits: the game cuts it.
+        { .name = "key-just-below", .programs = mod, .blend = M2BLEND_ALPHA_KEY, .limit = 99.9997f / 255.0f },
         { .name = "key-two-textures", .programs = both, .blend = M2BLEND_ALPHA_KEY, .scene = { .shadow = GXVK_SHADOW_DYNAMIC_BANDS } },
         { .name = "opaque-shadow", .programs = opaque, .scene = { .localLights = 2, .fog = true, .shadow = GXVK_SHADOW_BANDS } },
         { .name = "shadow-cutoff", .programs = opaque, .scene = { .shadow = GXVK_SHADOW_NEAR, .cutoff = true } },
@@ -1606,6 +1614,12 @@ std::vector<ModelLook> MakeModelLooks() {
         { .name = "clamped-first", .programs = both, .blend = M2BLEND_ALPHA, .wraps = { 0, 3 } },
         { .name = "clamped-second", .programs = both, .blend = M2BLEND_ALPHA, .wraps = { 1, 2 } },
         { .name = "clamped-sphere", .programs = sphere, .wraps = { 2, 0 } },
+        { .name = "no-texture", .programs = opaque, .missing = 1, .scene = { .fog = true, .emissive = true } },
+        { .name = "no-texture-blended", .programs = mod, .blend = M2BLEND_ALPHA, .missing = 1, .scene = { .fog = true } },
+        { .name = "no-first-texture", .programs = both, .blend = M2BLEND_ALPHA, .missing = 1, .scene = { .fog = true } },
+        { .name = "no-second-texture", .programs = both, .blend = M2BLEND_ALPHA, .missing = 2, .scene = { .fog = true } },
+        { .name = "no-second-of-sphere", .programs = sphere, .missing = 2 },
+        { .name = "no-textures", .programs = FindPrograms("T1_T2", "Opaque_Opaque"), .missing = 3, .scene = { .fog = true, .emissive = true } },
     };
     looks.insert(looks.end(), others);
 
@@ -1652,11 +1666,20 @@ ModelObject MakeModelObject(const ModelLook& look, uint32_t object) {
     result.diffuse = C4Vector(OBJECT_COLORS[number % std::size(OBJECT_COLORS)]);
     result.emissive = Extend(look.scene.emissive ? EMISSIVE * (1.0f + 0.5f * static_cast<float>(number % 3)) : C3Vector(0.0f, 0.0f, 0.0f), 0.0f);
 
+    if (look.paint) {
+        result.diffuse = Extend(C3Vector(0.0f, 0.0f, 0.0f), 1.0f);
+        result.emissive = Extend(*look.paint, 0.0f);
+    }
+
     // As the client has them for these blends.
     if (look.blend == M2BLEND_OPAQUE) {
         result.diffuse.w = 1.0f;
     } else {
         result.alphaTest = look.blend == M2BLEND_ALPHA_KEY ? result.diffuse.w * 0.87843138f : 1.0f / 255.0f;
+    }
+
+    if (look.limit > 0.0f) {
+        result.alphaTest = look.limit;
     }
 
     for (uint32_t i = 0; i < 2; i++) {
@@ -1684,7 +1707,7 @@ Look ModelScene(const ModelLook& look, uint32_t variation) {
 
 /** The textures of a model: the skin takes the place of the first one. */
 CGxTex* ModelTexture(const ModelLook& look, uint32_t stage, uint32_t variation) {
-    return s_buildingTextures[look.scene.smooth].textures[stage ? 1 : 2 * variation];
+    return look.missing >> stage & 1 ? nullptr : s_buildingTextures[look.scene.smooth].textures[stage ? 1 : 2 * variation];
 }
 
 void SetModelBones(std::span<C44Matrix, MODEL_BONES> bones, const C44Matrix& toScene) {
@@ -1709,7 +1732,10 @@ void DrawModelWithGame(const ModelLook& look, const Mesh& mesh, const C44Matrix&
 
     for (uint32_t i = 0; i < programs.textures; i++) {
         CGxTex* texture = ModelTexture(look, i, object.variation);
-        GxTexSetWrap(texture, look.wraps[i] & 1 ? GxTex_Wrap : GxTex_Clamp, look.wraps[i] & 2 ? GxTex_Wrap : GxTex_Clamp);
+        if (texture) {
+            GxTexSetWrap(texture, look.wraps[i] & 1 ? GxTex_Wrap : GxTex_Clamp, look.wraps[i] & 2 ? GxTex_Wrap : GxTex_Clamp);
+        }
+
         GxRsSet(static_cast<EGxRenderState>(GxRs_Texture0 + i), texture);
         const uint32_t stage = programs.textures == 1 && programs.second ? 1 : i;
 
@@ -2007,6 +2033,86 @@ bool CompareModels(const ModelLook& given, bool cameraSpace, const std::string& 
     const Image ours = ImageReadScreen();
     DestroyModelMaterials(renderer, materials);
     return Compare(look.name.c_str(), cameraSpace, game, ours, folder, look.scene.shadow ? MOST_MODEL_STRAYS : MOST_STRAYS);
+}
+
+/** Where the same models are drawn with both programs, one after the other. */
+struct DepthView {
+    C3Vector eye;
+    C3Vector target;
+    float fieldOfView;
+    float nearest;
+    float furthest;
+};
+
+/// No round numbers: those hide what is computed in another order.
+const DepthView DEPTH_VIEWS[] = {
+    { C3Vector(0.137f, -0.291f, 0.533f), C3Vector(11.317f, 0.773f, 0.119f), 1.1737f, 0.2137f, 911.73f },
+    { C3Vector(-7.913f, 3.371f, 4.717f), C3Vector(9.173f, -0.619f, 0.271f), 0.8713f, 0.4391f, 317.19f },
+    { C3Vector(13.379f, 21.113f, -2.957f), C3Vector(12.713f, 0.131f, 0.877f), 0.6133f, 0.1117f, 1777.7f },
+    { C3Vector(4.219f, 0.457f, 13.691f), C3Vector(13.177f, 0.923f, -0.313f), 1.3171f, 0.7333f, 73.37f },
+};
+
+const uint32_t DEPTH_INFLUENCES[] = { 0, 1, 4 };
+
+void SetDepthView(const DepthView& view) {
+    C44Matrix projection;
+    GxuXformCreateLookAtSgCompat(view.eye, view.target, C3Vector(0.0f, 0.0f, 1.0f), s_view);
+    GxuXformCreateProjection_SG(view.fieldOfView, 16.0f / 9.0f, view.nearest, view.furthest, projection);
+    GxXformSetProjection(projection);
+    GxXformSetView(s_view);
+}
+
+/**
+ * The layers of one model lie over one another and only pass a depth test that lets equal depths through: two programs that take
+ * turns on them have to give the same depth, to the last bit. One draws the models in red, then the other in green where the
+ * depth is equal.
+ */
+bool CompareDepths(uint32_t influences, bool gameFirst, const std::string& folder) {
+    static const C3Vector RED(1.0f, 0.0f, 0.0f);
+    static const C3Vector GREEN(0.0f, 1.0f, 0.0f);
+    WorldRenderer& renderer = *g_theGxDevicePtr->World();
+    size_t covered = 0;
+    size_t missed = 0;
+
+    for (const DepthView& view : DEPTH_VIEWS) {
+        ModelLook look = { .name = "depth", .programs = FindPrograms("T1", "Opaque"), .influences = influences, .paint = &RED };
+        look.scene.name = "depth";
+        look.scene.rule = GXVK_LIGHT_NONE;
+        ModelLook over = look;
+        over.paint = &GREEN;
+        over.scene.depthFunc = GxCmp_Equal;
+        const Scene scene = { look.scene, &s_modelSphere, PlaceBalls(), true, &look };
+        Prepare();
+        SetDepthView(view);
+        GxSceneClear(GxBufferBit_Color | GxBufferBit_Depth, CImVector(0, 0, 0, 255));
+        const ModelMaterials materials = CreateModelMaterials(renderer, look);
+
+        if (gameFirst) {
+            DrawModelsWithGame(look, scene);
+            DrawModelsWithOurs(over, scene, materials, true);
+        } else {
+            DrawModelsWithOurs(look, scene, materials, true);
+            DrawModelsWithGame(over, scene);
+        }
+
+        const Image image = ImageReadScreen();
+        DestroyModelMaterials(renderer, materials);
+        const size_t missedBefore = missed;
+
+        for (size_t i = 0; i + 4 <= image.pixels.size(); i += 4) {
+            const bool red = image.pixels[i + 2] != 0;
+            missed += red;
+            covered += red || image.pixels[i + 1];
+        }
+
+        if (missed != missedBefore) {
+            ImageWriteBmp((folder + "\\depth-" + std::to_string(influences) + (gameFirst ? "-ours-" : "-game-") + std::to_string(&view - DEPTH_VIEWS) + ".bmp").c_str(), image);
+        }
+    }
+
+    printf("equal depths, %u bones, %-10s %zu of %zu pixels missed%s\n", influences, gameFirst ? "ours last" : "game last", missed, covered, missed || !covered || s_refused ? ": DIFFERENT" : "");
+    fflush(stdout);
+    return !missed && covered && !s_refused;
 }
 
 /** A picture of ours alone. */
@@ -2415,6 +2521,7 @@ bool TimeScene(const Scene& scene, uint32_t frame) {
 FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder) {
     static uint32_t s_picture;
     static uint32_t s_modelPicture;
+    static uint32_t s_depths;
     static uint32_t s_between;
     static uint32_t s_referenced;
     static uint32_t s_mixed;
@@ -2464,6 +2571,12 @@ FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder) {
         }
 
         s_modelPicture++;
+        return FORMULA_RUNNING;
+    }
+
+    if (s_depths < 2 * std::size(DEPTH_INFLUENCES)) {
+        s_alike = CompareDepths(DEPTH_INFLUENCES[s_depths / 2], s_depths % 2 == 0, folder) && s_alike;
+        s_depths++;
         return FORMULA_RUNNING;
     }
 

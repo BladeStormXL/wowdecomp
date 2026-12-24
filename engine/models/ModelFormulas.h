@@ -9,7 +9,8 @@
  * What a batch of a model asks of the program that draws it.
  */
 struct ModelSurface {
-    /// M2Batch::m_shader and m_textureCount, as CM2Shared leaves them: its special numbers stand for two textures.
+    /// M2Batch::m_shader and m_textureCount, as CM2Shared leaves them: its special numbers stand for two textures. As in
+    /// CM2Shared::GetEffect a count of 0 does too, both of them missing.
     uint16_t shader = 0;
     uint32_t textureCount = 1;
     /// Whether the file has its only texture read with other coordinates than the first ones (M2Data::textureCoordCombos).
@@ -20,7 +21,9 @@ struct ModelSurface {
     /// M2SkinSection::boneInfluences. For 0 the vertices name no bone: ObjectGpu::firstBone is then the one CM2Model::PlaceBones gives
     /// for the section, and the model needs an object of its own for it.
     uint32_t boneInfluences = 4;
-    /// Texture words (WorldRenderer::TextureWord), with the wrap of the M2Texture and not that of the texture, which models share.
+    /// Texture words (WorldRenderer::TextureWord), with the wrap of the M2Texture and not that of the texture, which models share. 0 for
+    /// one that is missing: the formulas of the models read it as opaque black, which is what the programs of the game get for a
+    /// number past the end of the file's textures, for one the model has nothing for, and for one without an image yet.
     uint32_t textures[2] = {};
     /// Whether the file has a matrix for the coordinates of each (M2Data::textureTransformCombos).
     bool moves[2] = {};

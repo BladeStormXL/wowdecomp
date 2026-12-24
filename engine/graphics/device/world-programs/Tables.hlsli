@@ -104,12 +104,13 @@ uint GetSamplerSlot(uint textureWord) {
 
 /// The slots of a texture's image and of its sampler, packed as those of a stage (Interface.h). They are the same for a whole
 /// triangle: the vertex program finds them, and the pixels do not go through the tables one by one.
-uint GetTextureSlots(uint textureWord) {
+/// @param missing  the image for a texture without one, or for no texture: white, or GXVK_BLACK_SLOT
+uint GetTextureSlots(uint textureWord, uint missing = 0) {
     const uint image = GetImageSlot(textureWord);
-    // A texture without an image is the white one: a color, which the hardware must not compare.
+    // What stands for a missing one is a color, which the hardware must not compare.
     const uint word = image ? textureWord : 0;
     const bool compared = (word >> GXVK_TEXTURE_SAMPLER_SHIFT) & GXVK_SAMPLER_COMPARE;
-    return image | GetSamplerSlot(word) << GXVK_STAGE_SAMPLER_SHIFT | (compared ? GXVK_STAGE_COMPARE : 0);
+    return (image ? image : missing) | GetSamplerSlot(word) << GXVK_STAGE_SAMPLER_SHIFT | (compared ? GXVK_STAGE_COMPARE : 0);
 }
 
 uint ImageOf(uint slots) {

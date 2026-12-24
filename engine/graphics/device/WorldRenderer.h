@@ -140,7 +140,7 @@ struct ParticleDraw {
  *
  * 0 is no number: there was no room, or no memory. A draw with no view or no first instance is not drawn, but nothing looks at
  * the numbers inside a record, where 0 has a meaning: without a light a surface has the colours of its vertices and no fog,
- * without a material it is white and has no alpha test, without an object it is a point, and without parameters these are
+ * without a material it is white, a model black, and has no alpha test, without an object it is a point, and without parameters these are
  * zeros. And 0 + i is the number of a record that belongs to something else. Whoever gets 0 for something it needs leaves the
  * draw out.
  *
@@ -192,7 +192,7 @@ class WorldRenderer {
 
     /**
      * The word that names a texture in a record: its number, which it keeps as long as it lives, and how it is sampled. From any
-     * thread. Null is white.
+     * thread. Null is white, and so is a texture without an image yet; in the formulas of the models both are black.
      *
      * A texture of a file is safe. One whose image is replaced while a frame is made (one the game writes again) is not: draws
      * already recorded would show what comes after them.

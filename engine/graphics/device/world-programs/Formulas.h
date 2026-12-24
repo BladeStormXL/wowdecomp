@@ -37,7 +37,7 @@
 //   WorldPipeline::unread      what of the vertices is left out. Without the weights they follow the first bone they name, and without
 //                              the numbers of bones the first one of the object. The last texture has the second coordinates, if any
 //   MaterialGpu::flags         GXVK_MODEL_*
-//   MaterialGpu::textures      one or two
+//   MaterialGpu::textures      one or two. 0, or a texture without an image yet, is opaque black as in the programs of the game
 //   InstanceGpu::parameters    GXVK_MODEL_ROWS rows, then two for each texture whose coordinates move (GXVK_MODEL_COORDINATES_MOVED), the
 //                              first texture first: those of its matrix, whose third column is not read
 //       row 0                  diffuse, and the opacity

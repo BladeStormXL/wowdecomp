@@ -96,9 +96,11 @@ uint32_t FindCoordinates(const ModelSurface& surface) {
 
 /// GXVK_INPUT_* the batch has no use for, a bit each.
 uint32_t FindUnread(const ModelSurface& surface, uint32_t formula) {
-    // Two textures have two sets of coordinates, unless one of them is a sphere map: the other then has the first set.
-    const bool sphere = surface.shader & (M2Batch::SHADER_ID::SPECIAL | M2COMBINER_ENVMAP << 4 | M2COMBINER_ENVMAP);
-    const bool second = !sphere && (formula >= GXVK_FORMULA_MODELS_TWO_TEXTURES || surface.secondCoordinates);
+    // Two textures have two sets of coordinates, unless one of them is a sphere map: the other then has the first set. With one
+    // texture, what the number says of a second is nothing.
+    const bool two = formula >= GXVK_FORMULA_MODELS_TWO_TEXTURES;
+    const uint32_t spheres = two ? M2Batch::SHADER_ID::SPECIAL | M2COMBINER_ENVMAP << 4 | M2COMBINER_ENVMAP : M2COMBINER_ENVMAP << 4;
+    const bool second = !(surface.shader & spheres) && (two || surface.secondCoordinates);
     const uint32_t bones = surface.boneInfluences > 1 ? 0 : 1u << GXVK_INPUT_BLENDWEIGHT | (surface.boneInfluences ? 0 : 1u << GXVK_INPUT_BLENDINDICES);
     return bones | (second ? 0 : 1u << (GXVK_INPUT_TEXCOORD0 + 1));
 }

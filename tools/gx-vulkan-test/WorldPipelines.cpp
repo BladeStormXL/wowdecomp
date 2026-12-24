@@ -918,6 +918,9 @@ static void CheckModelSurfaces() {
         { 0x41, 2, GXVK_FORMULA_MODEL_MOD_MOD2X },
         { 0x44, 2, GXVK_FORMULA_MODEL_MOD2X_MOD2X },
         { 0x31, 2, GXVK_FORMULA_MODEL_ADD_MOD },
+        // None at all are two that are missing.
+        { 0x00, 0, GXVK_FORMULA_MODEL_OPAQUE_OPAQUE },
+        { 0x10, 0, GXVK_FORMULA_MODEL_MOD_OPAQUE },
         { 0x8001, 2, GXVK_FORMULA_MODEL_OPAQUE_MOD2X_NA_ALPHA },
         { 0x8002, 2, GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA },
         { 0x8003, 2, GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA_ALPHA },
@@ -925,6 +928,17 @@ static void CheckModelSurfaces() {
         { 0x20, 1, std::nullopt },
         { 0x30, 1, std::nullopt },
         { 0x50, 1, std::nullopt },
+        { 0x20, 2, std::nullopt },
+        { 0x21, 2, std::nullopt },
+        { 0x30, 2, std::nullopt },
+        { 0x33, 2, std::nullopt },
+        { 0x34, 2, std::nullopt },
+        { 0x40, 2, std::nullopt },
+        { 0x43, 2, std::nullopt },
+        { 0x46, 2, std::nullopt },
+        { 0x51, 2, std::nullopt },
+        { 0x61, 2, std::nullopt },
+        { 0x71, 2, std::nullopt },
         { 0x8000, 2, std::nullopt },
         { 0x8004, 2, std::nullopt },
     };
@@ -932,7 +946,7 @@ static void CheckModelSurfaces() {
         MaterialGpu record = {};
         const std::optional<ModelProgram> program = SetModelMaterial(record, { .shader = combiner.shader, .textureCount = combiner.textures, .textures = { 100, 101 } });
         return program.has_value() == combiner.formula.has_value() && (!program || program->formula == *combiner.formula)
-            && (!combiner.formula || (record.textures[0] == 100 && record.textures[1] == (combiner.textures == 2 ? 101 : 0)));
+            && (!combiner.formula || (record.textures[0] == 100 && record.textures[1] == (combiner.textures != 1 ? 101 : 0)));
     });
     Expect(found, "each combiner of a model has its formula, and those no file asks for have none");
 
@@ -945,7 +959,9 @@ static void CheckModelSurfaces() {
     };
     Expect(leavesOut({ .shader = 0x10, .boneInfluences = 0 }, WEIGHTS | BONES | SECOND) && leavesOut({ .shader = 0x10, .boneInfluences = 1 }, WEIGHTS | SECOND) && leavesOut({ .shader = 0x10, .boneInfluences = 2 }, SECOND)
             && leavesOut({ .shader = 0x10, .secondCoordinates = true }, 0) && leavesOut({ .shader = 0x11, .textureCount = 2 }, 0) && leavesOut({ .shader = 0x18, .textureCount = 2 }, SECOND)
-            && leavesOut({ .shader = 0x91, .textureCount = 2 }, SECOND) && leavesOut({ .shader = 0x8001, .textureCount = 2 }, SECOND),
+            && leavesOut({ .shader = 0x91, .textureCount = 2 }, SECOND) && leavesOut({ .shader = 0x8001, .textureCount = 2 }, SECOND)
+            // A sphere map of its own, then that of a second texture there is not.
+            && leavesOut({ .shader = 0x90, .secondCoordinates = true }, SECOND) && leavesOut({ .shader = 0x18, .secondCoordinates = true }, 0),
         "a model reads of its vertices only what its bones and textures need");
 }
 
@@ -973,10 +989,58 @@ static void CheckModelPipelines(Test& test) {
     pipelines.Destroy();
 }
 
+/// What a vertex leaves out is part of what names a pipeline, up to the targets that come later.
+static void CheckUnreadInputs(Test& test) {
+    const TargetFormats targets = { test.desc.colorFormat, test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT };
+    const TargetFormats smooth = { test.desc.colorFormat, test.desc.depthFormat, test.context.Samples(4) };
+    static constexpr uint32_t UNREAD[] = { 1u << GXVK_INPUT_BLENDWEIGHT, 1u << GXVK_INPUT_BLENDWEIGHT | 1u << GXVK_INPUT_BLENDINDICES, 1u << (GXVK_INPUT_TEXCOORD0 + 1),
+        1u << GXVK_INPUT_BLENDWEIGHT | 1u << GXVK_INPUT_BLENDINDICES | 1u << (GXVK_INPUT_TEXCOORD0 + 1) };
+    constexpr uint32_t COUNT = static_cast<uint32_t>(std::size(UNREAD));
+    WorldPipelines pipelines;
+    pipelines.Create(test.pipelines);
+    pipelines.Update(targets);
+    std::array<WorldPipeline, COUNT> leaving;
+
+    for (uint32_t i = 0; i < COUNT; i++) {
+        leaving[i] = Building(GxVBF_PBNT2, GxBlend_Alpha);
+        leaving[i].formula = GXVK_FORMULA_MODEL_MOD;
+        leaving[i].unread = UNREAD[i];
+        pipelines.Prepare(leaving[i]);
+    }
+
+    // How many different ones there are, 0 when one is not ready.
+    const auto different = [&](const TargetFormats& backBuffer) {
+        std::vector<VkPipeline> found;
+
+        for (const WorldPipeline& pipeline : leaving) {
+            if (!Wait(pipelines, pipeline, backBuffer)) {
+                return size_t(0);
+            }
+
+            const std::optional<VkPipeline> ready = pipelines.TryGet(pipeline, backBuffer);
+
+            if (ready && *ready && std::ranges::find(found, *ready) == found.end()) {
+                found.push_back(*ready);
+            }
+        }
+
+        return found.size();
+    };
+    uint32_t created = test.pipelines.m_created;
+    pipelines.Update(targets);
+    Expect(different(targets) == COUNT && test.pipelines.m_created - created == COUNT, "each set of numbers a vertex leaves out has a pipeline, made once");
+    created = test.pipelines.m_created;
+    pipelines.Update(smooth);
+    pipelines.FinishStandIns();
+    Expect(different(smooth) == COUNT && test.pipelines.m_created - created == COUNT, "and another for the next targets, and no other than those");
+    pipelines.Destroy();
+}
+
 void CheckWorldPipelines(Test& test) {
     CheckBuildingNumbers();
     CheckModelSurfaces();
     CheckModelPipelines(test);
+    CheckUnreadInputs(test);
     CheckPreparation(test);
     CheckNoWait(test);
     CheckBackBuffers(test);
