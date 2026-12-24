@@ -9,6 +9,7 @@
 #include <cstring>
 #include <new>
 #include <string>
+#include <unordered_map>
 #include <vector>
 #include "engine/base/CDataStore.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
@@ -664,6 +665,463 @@ static int WatchedForward(uint64_t kept, int (*push)(void* state, void* user), l
     return result;
 }
 
+// ---- A global read raw, and what the conversion of a number keeps
+
+struct ReadGlobal {
+    const char* name;
+    int type;
+    int pushed;
+    std::string value; // the taint of the value
+    std::string code;  // the taint of the code after
+};
+
+// Reads a global as code that a script runs, clean before, or as the code in place.
+static ReadGlobal ReadTheGlobal(lua_State* L, const char* name, bool script = true) {
+    if (script) {
+        lua_tainted = nullptr;
+        lua_taintexpected = 1;
+    }
+
+    int top = lua_gettop(L);
+    int type = ExtensionTables::g_lua.get_global(L, name);
+    const char* value = (L->top - 1)->taint;
+    ReadGlobal read = { name, type, lua_gettop(L) - top, value ? value : "none", lua_tainted ? lua_tainted : "none" };
+    CHECK(lua_type(L, -1) == type);
+    lua_settop(L, top);
+
+    if (script) {
+        lua_tainted = nullptr;
+        lua_taintexpected = 0;
+    }
+
+    return read;
+}
+
+static const char* s_largeName;
+
+static int ClientLargeName(lua_State* L) {
+    lua_pushnumber(L, ExtensionTables::g_lua.get_global(L, s_largeName));
+    return 1;
+}
+
+static int s_convertIndex;
+
+static void ConvertNumber(void* state) {
+    ExtensionTables::g_lua.to_lstring(state, s_convertIndex, nullptr);
+}
+
+// ---- Entries of a global table
+
+static const int s_entryAnswers[] = { 0, 1, 2, 3, 4, 5, 6 };
+
+static int EntryAnswer(void* state, void* user) {
+    ExtensionTables::g_lua.push_number(state, *static_cast<const int*>(user));
+    return 1;
+}
+
+// DRegister(name, n): registers a function that answers n.
+static int ClientRegister(lua_State* L) {
+    int answer = static_cast<int>(lua_tonumber(L, 2));
+    lua_pushnumber(L, ExtensionTables::g_interface.register_function(lua_tostring(L, 1), EntryAnswer, const_cast<int*>(&s_entryAnswers[answer])));
+    return 1;
+}
+
+// ---- Objects
+
+static uint32_t s_objectType;
+static uint32_t s_plainType;
+// How many times each object was told over, and the context in place when it was.
+struct Told {
+    int count;
+    lua_State* context;
+};
+
+static std::unordered_map<uint64_t, Told> s_overs;
+static bool s_countOnly;
+static size_t s_overCount;
+
+static void ObjectOver(uint64_t object) {
+    s_overCount++;
+
+    if (!s_countOnly) {
+        Told& told = s_overs[object];
+        told.count++;
+        told.context = FrameScript_GetContext();
+    }
+}
+
+static int Overs(uint64_t object) {
+    auto found = s_overs.find(object);
+    return found == s_overs.end() ? 0 : found->second.count;
+}
+
+// Whether every one was told once.
+static bool OverOnce(const std::vector<uint64_t>& objects) {
+    for (uint64_t object : objects) {
+        if (Overs(object) != 1) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// object:Number(): its number, or 0.
+static int MethodNumber(void* state, void*) {
+    ExtensionTables::g_lua.push_number(state, static_cast<double>(ExtensionTables::g_objects.from_script(state, 1, s_objectType)));
+    return 1;
+}
+
+static int MethodTaint(void* state, void*) {
+    ExtensionTables::g_lua.push_boolean(state, ExtensionTables::g_lua.is_secure(state));
+    return 1;
+}
+
+static bool DeadObject(uint64_t object) {
+    const ext_objects_api& objects = ExtensionTables::g_objects;
+    lua_State* L = FrameScript_GetContext();
+    int top = lua_gettop(L);
+    objects.release(object);
+    return !objects.alive(object) && !objects.hold(object) && !objects.push(L, object) && lua_gettop(L) == top;
+}
+
+// OMake([held]): a new object of the test, which only its script holds unless asked.
+static int ClientMake(lua_State* L) {
+    const ext_objects_api& objects = ExtensionTables::g_objects;
+    bool held = lua_toboolean(L, 1) != 0;
+    uint64_t object = objects.create(s_objectType);
+    int pushed = objects.push(L, object);
+
+    if (!held) {
+        objects.release(object);
+    }
+
+    return pushed;
+}
+
+static size_t s_peakBytes;
+static uint32_t s_peakSlot;
+
+// The same as a function of a DLL; the most memory Lua had is noted.
+static int MakeLost(void* state, void*) {
+    const ext_objects_api& objects = ExtensionTables::g_objects;
+    lua_State* L = static_cast<lua_State*>(state);
+    uint64_t object = objects.create(s_objectType);
+    int pushed = objects.push(L, object);
+    objects.release(object);
+    s_peakBytes = G(L)->totalbytes > s_peakBytes ? G(L)->totalbytes : s_peakBytes;
+    uint32_t slot = ExtensionTables::NumberSlot(object);
+    s_peakSlot = slot > s_peakSlot ? slot : s_peakSlot;
+
+    if (!object) {
+        ExtensionTables::g_lua.push_lstring(L, "no object", 9);
+        return -1;
+    }
+
+    return pushed;
+}
+
+static uint64_t s_overAgain; // an object a finalizer of a script finds in its own end
+static int s_overAgainAlive;
+
+static int ClientSeeOver(lua_State* L) {
+    s_overAgainAlive = !DeadObject(s_overAgain) || ExtensionTables::g_objects.from_script(L, 1, s_objectType) != 0;
+    return 0;
+}
+
+static std::vector<uint64_t> s_madeLate;
+
+static int ClientMakeLate(lua_State*) {
+    s_madeLate.push_back(ExtensionTables::g_objects.create(s_objectType));
+    return 0;
+}
+
+static void CollectAll(lua_State* L, void*) {
+    luaC_fullgc(L);
+}
+
+// A collection, and a second one for what the first only finalized.
+static void Collect() {
+    lua_State* L = FrameScript_GetContext();
+    CHECK(luaD_rawrunprotected(L, CollectAll, nullptr) == 0);
+    CHECK(luaD_rawrunprotected(L, CollectAll, nullptr) == 0);
+}
+
+static void ObjectFunctions() {
+    FrameScript_RegisterFunction("ClientTaint", ClientTaint);
+    FrameScript_RegisterFunction("GcCount", ClientGcCount);
+    FrameScript_RegisterFunction("OMake", ClientMake);
+    FrameScript_RegisterFunction("OSeeOver", ClientSeeOver);
+    FrameScript_RegisterFunction("OMakeLate", ClientMakeLate);
+    Run("seterrorhandler(function(message) ERR = message; ERRS = (ERRS or 0) + 1 end)");
+}
+
+static void ObjectCases() {
+    const ext_objects_api& objects = ExtensionTables::g_objects;
+    const ext_lua_api& lua = ExtensionTables::g_lua;
+    const ext_method methods[] = { { "Number", MethodNumber, nullptr }, { "Secure", MethodTaint, nullptr }, { "__newindex", MethodNumber, nullptr } };
+    s_objectType = objects.add_type("TestObject", methods, 3, ObjectOver);
+    s_plainType = objects.add_type("TestPlain", nullptr, 0, nullptr);
+    CHECK(s_objectType && s_plainType && s_objectType != s_plainType && !objects.add_type("TestObject", nullptr, 0, nullptr));
+    CHECK(objects.struct_size == 64 && objects.version == 1);
+
+    // The first object of the type is made by the code of an addon, in a new context: the metatable and the methods
+    // it leaves behind taint nobody.
+    FrameScript_Flush();
+    ObjectFunctions();
+    lua_State* L = FrameScript_GetContext();
+    Run("O_FIRST = OMake(); O_FIRST_SECURE = O_FIRST:Secure()", "AddonA");
+    Run("local object = OMake(); local method = object.Number; local a = ClientTaint(); local number = object:Number(); T_O = a .. ' ' .. ClientTaint() .. ' ' .. tostring(object:Secure()) .. ' ' .. tostring(number > 0) .. ' ' .. tostring(issecure())");
+    printf("    methods used after an addon made the first object: %s\n", String("T_O").c_str());
+    CHECK(String("T_O") == "none none true true 1" && String("O_FIRST") == "userdata");
+    Run("O_FIRST = nil");
+
+    // What a script sees.
+    Run("local o = OMake(); O = o\n"
+        "local set = pcall(function() o.field = 1 end); local meta = pcall(setmetatable, o, {}); local proxy = pcall(newproxy, o); local each = pcall(pairs, o); local call = pcall(o)\n"
+        "T_O = type(o) .. ' ' .. tostring(getmetatable(o)) .. ' ' .. tostring(set) .. tostring(meta) .. tostring(proxy) .. tostring(each) .. tostring(call) .. ' ' .. tostring(o.Nothing) .. ' ' .. type(o.Number) .. ' ' .. tostring(o:__newindex() == o:Number()) .. ' ' .. tostring(pcall(string.dump, o.Number))");
+    printf("    an object in a script: %s\n", String("T_O").c_str());
+    CHECK(String("T_O").rfind("userdata false falsefalsefalsefalsefalse nil function true false", 0) == 0);
+
+    // The value of a number, on the context and on a coroutine; what is not it.
+    lua_getglobal(L, "O");
+    uint64_t object = objects.from_script(L, -1, s_objectType);
+    CHECK(object && objects.from_script(L, 1, s_objectType) == object && objects.from_script(L, 1, s_plainType) == 0 && objects.from_script(L, 1, 0) == 0 && objects.from_script(L, 1, 99) == 0);
+    lua_State* co = lua_newthread(L);
+    CHECK(objects.push(co, object) == 1 && objects.push(L, object) == 1 && lua_touserdata(co, 1) == lua_touserdata(L, 1) && lua_touserdata(L, 3) == lua_touserdata(L, 1) && objects.from_script(co, 1, s_objectType) == object);
+    // A userdata of the same size that holds the same number, one of another size, other values, no such index.
+    void* forged = lua_newuserdata(L, 64);
+    memcpy(forged, lua_touserdata(L, 1), 64);
+    lua_newuserdata(L, 8);
+    lua_newtable(L);
+    lua_pushnumber(L, static_cast<double>(object));
+
+    for (int index : { 2, 4, 5, 6, 7, 8, 0, -8, LUA_REGISTRYINDEX, LUA_GLOBALSINDEX, LUA_GLOBALSINDEX - 1 }) {
+        CHECK(objects.from_script(L, index, s_objectType) == 0);
+    }
+
+    void* pool = luaM_initPool();
+    lua_State* foreign = lua_newstate(luaM_reallocPool, pool, 0);
+    memcpy(lua_newuserdata(foreign, 64), lua_touserdata(L, 1), 64);
+    CHECK(objects.from_script(foreign, 1, s_objectType) == 0 && objects.push(foreign, object) == 0 && lua_gettop(foreign) == 1 && objects.push(nullptr, object) == 0 && objects.from_script(nullptr, 1, s_objectType) == 0);
+    lua_close(foreign);
+    luaM_freePool(pool);
+    lua_settop(L, 0);
+    CHECK(DeadObject(0) && DeadObject(object ^ (uint64_t(1) << 24)) && DeadObject(object + 5000) && DeadObject(object | (uint64_t(1) << 63)) && DeadObject(0x0123456789ABCDEF) && objects.alive(object) == 1);
+
+    // No function here moves the taint; the value pushed has the one of the code, and the next one pushed clean is so.
+    lua_tainted = "AddonB";
+    lua_taintexpected = 1;
+    uint64_t tainted = objects.create(s_objectType);
+    CHECK(tainted && objects.push(L, tainted) == 1 && L->base->taint && !strcmp(L->base->taint, "AddonB") && objects.from_script(L, 1, s_objectType) == tainted && objects.hold(tainted) == 1 && !strcmp(lua_tainted, "AddonB"));
+    lua_tainted = nullptr;
+    CHECK(objects.from_script(L, 1, s_objectType) == tainted && objects.push(L, tainted) == 1 && !(L->base + 1)->taint && !lua_tainted);
+    lua_settop(L, 0);
+    lua_taintexpected = 0;
+    // Held twice: once by its making, once more.
+    objects.release(tainted);
+    Collect();
+    CHECK(objects.alive(tainted) == 1 && Overs(tainted) == 0);
+    objects.release(tainted);
+    CHECK(objects.alive(tainted) == 1);
+    objects.release(tainted);
+    Collect();
+    CHECK(DeadObject(tainted) && Overs(tainted) == 1);
+
+    // Held by a script alone, by the DLL alone, by nobody; let go and held again.
+    Collect();
+    CHECK(objects.alive(object) == 1 && Overs(object) == 0);
+    CHECK(objects.hold(object) == 1);
+    Run("O = nil");
+    Collect();
+    CHECK(objects.alive(object) == 1 && Overs(object) == 0);
+    objects.release(object);
+    CHECK(objects.hold(object) == 1);
+    Collect();
+    CHECK(objects.push(L, object) == 1 && objects.from_script(L, 1, s_objectType) == object);
+    objects.release(object);
+    Collect();
+    CHECK(objects.alive(object) == 1);
+    lua_settop(L, 0);
+    // Above the top: the collector empties that part of the stack.
+    Collect();
+    CHECK(DeadObject(object) && Overs(object) == 1);
+
+    // Nothing is made for a type that is not there.
+    CHECK(objects.create(0) == 0 && objects.create(9999) == 0);
+
+    // A finalizer that raises is due inside create and push: it runs after them, and all is as found.
+    const char* raises = "GcCount() error('finalizer raised')";
+    uint64_t made = 0;
+    Armed("create", raises, [&]() {
+        made = objects.create(s_plainType);
+        CHECK(made != 0);
+    });
+    Armed("push, hold, alive, from_script, release", raises, [&]() {
+        CHECK(objects.push(L, made) == 1 && objects.hold(made) == 1 && objects.alive(made) == 1 && objects.from_script(L, -1, s_plainType) == made);
+        objects.release(made);
+        lua_settop(L, -2);
+    });
+    co = lua_newthread(L);
+    Armed("push on a coroutine whose stack grows", raises, [&]() {
+        for (int i = 0; i < 200; i++) {
+            CHECK(objects.push(co, made) == 1);
+        }
+
+        CHECK(lua_gettop(co) == 200 && objects.from_script(co, 200, s_plainType) == made);
+    });
+    lua_settop(L, 0);
+    // From the finalizer of a script itself, in the middle of a step of the collector.
+    s_gcRan = 0;
+    s_madeLate.clear();
+    CHECK(Arm(L, "GcCount() OMakeLate()"));
+    Fire();
+    CHECK(s_gcRan == 1 && s_madeLate.size() == 1 && objects.alive(s_madeLate[0]) == 1 && CollectorRuns(L));
+    objects.release(s_madeLate[0]);
+    objects.release(made);
+    Run("ERR, ERRS = nil, nil");
+
+    // Picked and not told yet: over already. The finalizer of a script that still reaches the object finds it so,
+    // whichever of the two is finalized first.
+    for (bool before : { false, true }) {
+        std::string proxy = "local p = newproxy(true); getmetatable(p).__gc = function(self) OSeeOver(getmetatable(self).object) end; ";
+        std::string source = before ? "local o = OMake(true); O_NUMBER = o:Number(); " + proxy + "getmetatable(p).object = o" : proxy + "local o = OMake(true); O_NUMBER = o:Number(); getmetatable(p).object = o";
+        Collect();
+        Run(source);
+        s_overAgain = static_cast<uint64_t>(Number("O_NUMBER"));
+        s_overAgainAlive = -1;
+        CHECK(objects.alive(s_overAgain) == 1);
+        objects.release(s_overAgain);
+        global_State* g = G(L);
+        int granularity = g->gcstepmul;
+        g->gcstepmul = 1;
+
+        for (int i = 0; i < 4000000 && !(g->gcstate >= GCSsweepstring && g->tmudata); i++) {
+            luaC_step(L);
+        }
+
+        g->gcstepmul = granularity;
+        CHECK(g->tmudata && Overs(s_overAgain) == 0 && DeadObject(s_overAgain) && s_overAgainAlive == -1);
+        Collect();
+        CHECK(Overs(s_overAgain) == 1 && s_overAgainAlive == 0);
+    }
+
+    // A finalizer that cannot be called, the script it interrupts having no C call left: the object is told over all
+    // the same, when the list of the objects would grow.
+    const char* deep = "local function nest() if not pcall(nest) then collectgarbage() end end nest()";
+    std::vector<uint64_t> lost;
+
+    for (int i = 0; i < 2; i++) {
+        lost.push_back(objects.create(s_objectType));
+        objects.release(lost.back());
+        Run(deep);
+    }
+
+    CHECK(DeadObject(lost[0]) && DeadObject(lost[1]) && Overs(lost[0]) == 0 && Overs(lost[1]) == 0);
+    std::vector<uint64_t> many;
+
+    for (int i = 0; i < 3000; i++) {
+        many.push_back(objects.create(s_objectType));
+    }
+
+    CHECK(OverOnce(lost));
+
+    for (uint64_t one : many) {
+        CHECK(objects.alive(one) == 1 && Overs(one) == 0);
+        objects.release(one);
+    }
+
+    Collect();
+    CHECK(OverOnce(many));
+
+    // The context closes: every object is told over once, held or not, in the context that closes; one whose finalizer
+    // could not be called and one made by a finalizer of that close are too.
+    many.clear();
+
+    for (int i = 0; i < 10; i++) {
+        many.push_back(objects.create(s_objectType));
+    }
+
+    lost.assign(1, objects.create(s_objectType));
+    objects.release(lost[0]);
+    Run(deep);
+    CHECK(Overs(lost[0]) == 0);
+    Run("O_KEPT = OMake(); O_NUMBER = O_KEPT:Number(); local p = newproxy(true); getmetatable(p).__gc = function() OMakeLate(); OSeeOver(O_KEPT) end; O_PROXY = p");
+    many.push_back(static_cast<uint64_t>(Number("O_NUMBER")));
+    s_overAgain = many[0];
+    s_overAgainAlive = -1;
+    s_madeLate.clear();
+    lua_State* old = L;
+    FrameScript_Flush();
+    CHECK(OverOnce(many) && OverOnce(lost) && s_madeLate.size() == 1 && OverOnce(s_madeLate) && s_overAgainAlive == 0);
+
+    for (uint64_t one : many) {
+        CHECK(DeadObject(one) && s_overs[one].context == old);
+    }
+
+    // The type holds: its metatable is made again.
+    ObjectFunctions();
+    L = FrameScript_GetContext();
+    Run("local o = OMake(); T_O = tostring(o:Number() > 0) .. tostring(getmetatable(o)) .. type(o.Secure)");
+    CHECK(String("T_O") == "truefalsefunction");
+    Collect();
+    int twice = 0;
+
+    for (const auto& over : s_overs) {
+        twice += over.second.count != 1;
+    }
+
+    printf("    %zu objects told over, %d of them more than once\n", s_overs.size(), twice);
+    CHECK(twice == 0);
+    s_countOnly = true;
+
+    // As many as the client can hold at once: then 0, no error, no error handler, and room again after.
+    std::vector<uint64_t> all;
+    Run("O_HEARD = 0");
+    s_overCount = 0;
+
+    while (uint64_t one = objects.create(s_objectType)) {
+        all.push_back(one);
+    }
+
+    lu_mem full = G(L)->totalbytes;
+    CHECK(objects.create(s_objectType) == 0 && Number("ERRS") == -12345 && CollectorRuns(L) && lua_gettop(L) == 0);
+
+    for (uint64_t one : all) {
+        objects.release(one);
+    }
+
+    Collect();
+    printf("    %zu objects held at once, %.1f MB of Lua; %zu told over once let go, %.1f MB left\n", all.size(), full / 1048576.0, s_overCount, G(L)->totalbytes / 1048576.0);
+    CHECK(all.size() == 524288 && s_overCount == all.size());
+    uint64_t again = objects.create(s_objectType);
+    CHECK(again != 0);
+    objects.release(again);
+    // The tables of that many are left behind with the context.
+    FrameScript_Flush();
+    ObjectFunctions();
+    L = FrameScript_GetContext();
+
+    // A million in one loop of a script that does nothing else, without a full collection.
+    CHECK(ExtensionTables::g_interface.register_function("OMakeLost", MakeLost, nullptr) == 1);
+    Collect();
+    size_t start = G(L)->totalbytes;
+    s_peakBytes = 0;
+    s_peakSlot = 0;
+    s_overCount = 0;
+    auto from = std::chrono::steady_clock::now();
+    Run("for i = 1, 1000000 do OMakeLost() end; T_O = 'done'");
+    double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
+    printf("    a million in a loop: %.2f s, Lua %.2f MB before, %.2f MB at most, %u slots, %zu told over by the end\n", seconds, start / 1048576.0, s_peakBytes / 1048576.0, s_peakSlot + 1, s_overCount);
+    CHECK(String("T_O") == "done" && Number("ERRS") == -12345 && s_peakBytes < start + (size_t(4) << 20) && s_peakSlot < 16384);
+    Collect();
+    CHECK(s_overCount == 1000000);
+    CHECK(ExtensionTables::g_interface.register_function("OMakeLost", nullptr, nullptr) == 1);
+    s_countOnly = false;
+    lua_settop(L, 0);
+    CHECK(CollectorRuns(L) && !lua_tainted && Logged("FAIL") == 0);
+}
+
 static TestObject* s_victim;
 
 static NetClient* s_netClient;
@@ -778,9 +1236,10 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Logged("ok progress start") == 1 && Logged("ok shaders start") == 1);
         // It leaves one open.
         CHECK(ProgressWindows() == 1);
-        CHECK(Logged("ok lua size and version") == 1 && Logged("ok interface size and version") == 1 && Logged("ok net size and version") == 1 && Logged("ok files size and version") == 1);
+        CHECK(Logged("ok lua size and version") == 1 && Logged("ok lua: the first 216 bytes too") == 1 && Logged("ok objects size and version") == 1 && Logged("ok interface size and version") == 1 && Logged("ok net size and version") == 1 && Logged("ok files size and version") == 1);
         CHECK(Logged("start state=0 connected=0 first=1311") == 1);
         CHECK(Logged("ok register the functions") == 1);
+        CHECK(Logged("ok objects: ") == 7 && Logged("ok objects: none without a script context") == 1 && Logged("ok names with a dot out of place answer 0") == 1 && Logged("ok an entry of a global that will be no table") == 1);
         CHECK(ExtensionTables::g_eventNames && ExtensionTables::g_loadWork && ExtensionTables::g_characterCreate && NetClient::s_unknownMessageHandler);
         // No archive is open: nothing is found, and nothing breaks.
         CHECK(Logged("read toc status=1 exists=0") == 1);
@@ -854,7 +1313,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Number("T_TAINTED_ADD") == 2 && Number("T_STILL") == 0);
         CHECK(SameTaint(before, ExtensionTables::TaintNow()));
 
-        // protect itself: found tainted, left tainted; found clean, left clean, whatever the function did.
+        // protect itself: found tainted, left as found; found clean, left with the taint the function ended with.
         lua_State* L = FrameScript_GetContext();
         lua_tainted = "Addon";
         lua_taintexpected = 1;
@@ -865,7 +1324,8 @@ int wmain(int argc, wchar_t** argv) {
         lua_tainted = nullptr;
         found = ExtensionTables::TaintNow();
         CHECK(ExtensionTables::g_lua.protect(L, 0, [](void*, void*) -> int { lua_tainted = "Other"; lua_taintedclosure = 1; return 0; }, nullptr) == 0);
-        CHECK(SameTaint(found, ExtensionTables::TaintNow()));
+        CHECK(lua_tainted && !strcmp(lua_tainted, "Other") && lua_taintexpected == found.expected && lua_taintedclosure == found.closure);
+        lua_tainted = nullptr;
         lua_taintexpected = 0;
 
         // as_own from an addon's code: what it runs and writes is the client's.
@@ -1981,6 +2441,307 @@ int wmain(int argc, wchar_t** argv) {
         // The event table went with the context: the cases below signal none.
     }
 
+    Case("lua: a global read raw, and the taint that leaves a protected call");
+    {
+        lua_State* L = FrameScript_GetContext();
+        const ext_lua_api& lua = ExtensionTables::g_lua;
+        FrameScript_RegisterFunction("ClientTaint", ClientTaint);
+        FrameScript_RegisterFunction("ClientProtected", ClientProtected);
+        FrameScript_RegisterFunction("GcCount", ClientGcCount);
+        Run("G_BOOL, G_NUM, G_STR, G_TAB, G_FN, G_CO, G_UD, G_NIL, G_OVER, G_FIELDS = false, 12.5, 'text', {}, function() end, coroutine.create(function() end), newproxy(), nil, 'client', {}");
+        lua_pushlightuserdata(L, L);
+        lua_setglobal(L, "G_LIGHT");
+        Run("G_ADDON = 'addon'; G_ADDON_NIL = 1; G_ADDON_NIL = nil; G_FIELDS[1] = 5", "AddonA");
+        Run("G_OVER = 'over'", "AddonB");
+
+        struct Global {
+            const char* name;
+            int type;
+            const char* taint;
+        };
+
+        // The type, the taint of the value, the taint of the code after: those of a script that reads the global.
+        for (const Global& global : { Global { "G_ABSENT", 0, nullptr }, { "G_NIL", 0, nullptr }, { "G_BOOL", 1, nullptr }, { "G_LIGHT", 2, nullptr }, { "G_NUM", 3, nullptr }, { "G_STR", 4, nullptr }, { "G_TAB", 5, nullptr }, { "G_FN", 6, nullptr },
+                 { "G_UD", 7, nullptr }, { "G_CO", 8, nullptr }, { "pcall", 6, nullptr }, { "G_ADDON", 4, "AddonA" }, { "G_ADDON_NIL", 0, "AddonA" }, { "G_OVER", 4, "AddonB" } }) {
+            const char* expected = global.taint ? global.taint : "none";
+            ReadGlobal read = ReadTheGlobal(L, global.name);
+            Run(std::string("local value = ") + global.name + "; local taint = ClientTaint(); T_TAINT, T_TYPE = taint, type(value)");
+            printf("    %-12s type %d, the value %s, the code after %s; in a script the code after %s, type %s\n", global.name, read.type, read.value.c_str(), read.code.c_str(), String("T_TAINT").c_str(), String("T_TYPE").c_str());
+            CHECK(read.type == global.type && read.pushed == 1 && read.value == expected && read.code == expected);
+            CHECK(String("T_TAINT") == expected && String("T_TYPE") == lua_typename(L, global.type));
+
+            // Where the taint is set aside the code takes none; the value carries its own.
+            ExtensionTables::g_lua.as_own([](void* user) {
+                *static_cast<ReadGlobal*>(user) = ReadTheGlobal(FrameScript_GetContext(), static_cast<ReadGlobal*>(user)->name, false);
+            }, &read);
+            CHECK(read.type == global.type && read.pushed == 1 && read.value == expected && read.code == "none" && !lua_tainted);
+        }
+
+        CHECK(lua_gettop(L) == 0);
+
+        // Code that is tainted already stays so, by the last one read as in a script, and a clean value gets its taint.
+        lua_tainted = "AddonC";
+        lua_taintexpected = 1;
+        CHECK(lua.get_global(L, "G_STR") == 4 && !strcmp(lua_tainted, "AddonC") && !strcmp((L->top - 1)->taint, "AddonC"));
+        lua_settop(L, 0);
+        lua_tainted = nullptr;
+        lua_taintexpected = 0;
+
+        // From a coroutine, from a function with an environment of its own, from a thread with other globals.
+        Run("local read = ProbeGlobal\n"
+            "local function other() setfenv(1, { G_NUM = 99 }); return read('G_NUM') end\n"
+            "local a, b = read('G_NUM'), other()\n"
+            "local c = coroutine.wrap(function() return (read('G_NUM')) end)()\n"
+            "local d = coroutine.wrap(function() setfenv(0, { G_NUM = 77 }); return (read('G_NUM')) end)()\n"
+            "T_READ = a .. ' ' .. b .. ' ' .. c .. ' ' .. d");
+        CHECK(String("T_READ") == "12.5 12.5 12.5 12.5");
+
+        // The metatable of the globals has no say.
+        Run("G_HITS = 0; setmetatable(_G, { __index = function() rawset(_G, 'G_HITS', rawget(_G, 'G_HITS') + 1) return 1 end })");
+        CHECK(lua.get_global(L, "G_NOT_THERE") == 0 && lua_type(L, -1) == LUA_TNIL && Number("G_HITS") == 0);
+        lua_settop(L, 0);
+        Run("setmetatable(_G, nil)");
+
+        const char* raises = "GcCount() error('finalizer raised')";
+        Armed("get_global, a key to make", raises, [&]() {
+            CHECK(lua.get_global(L, "G_A_KEY_NEVER_SEEN") == 0);
+            lua_settop(L, 0);
+        });
+        lua_State* co = lua_newthread(L);
+        Armed("get_global on a coroutine", raises, [&]() {
+            CHECK(lua.get_global(co, "G_ANOTHER_KEY_NEVER_SEEN") == 0 && lua.get_global(co, "G_NUM") == 3 && lua_gettop(co) == 2);
+        });
+        lua_settop(L, 0);
+        Run("ERR, ERRS = nil, nil");
+
+        // The wrong uses. A key larger than a block of the client: no error handler hears of it.
+        void* pool = luaM_initPool();
+        lua_State* foreign = lua_newstate(luaM_reallocPool, pool, 0);
+        CHECK(lua.get_global(foreign, "G_NUM") == -1 && lua_gettop(foreign) == 0 && lua.get_global(nullptr, "G_NUM") == -1 && lua.get_global(L, nullptr) == -1);
+        lua_close(foreign);
+        luaM_freePool(pool);
+        std::string large(size_t(17) << 20, 'x');
+        s_largeName = large.c_str();
+        CHECK(lua.get_global(L, large.c_str()) == -1 && lua_gettop(L) == 0);
+        FrameScript_RegisterFunction("ClientLargeName", ClientLargeName);
+        Run("G_HEARD = 0; T_OK = tostring(xpcall(function() T_LARGE = ClientLargeName() end, function() G_HEARD = G_HEARD + 1 end))", "AddonA");
+        CHECK(String("T_OK") == "true" && Number("T_LARGE") == -1 && Number("G_HEARD") == 0 && Number("ERRS") == -12345 && CollectorRuns(L));
+
+        // ---- The taint that leaves `protect`: found clean on code that a script runs.
+        auto protect = [&](const char* found, int (*fn)(void* state, void* user), int results) {
+            lua_tainted = found;
+            lua_taintexpected = 1;
+            lua_taintedclosure = 0;
+            int got = lua.protect(L, 0, fn, nullptr);
+            std::string taint = lua_tainted ? lua_tainted : "none";
+            CHECK(got == results && lua_taintexpected == 1 && lua_taintedclosure == 0 && CollectorRuns(L));
+            lua_tainted = nullptr;
+            lua_taintexpected = 0;
+            lua_settop(L, 0);
+            return taint;
+        };
+        auto nothing = [](void*, void*) -> int { return 0; };
+        auto clean = [](void* state, void*) -> int { ExtensionTables::g_lua.get_global(state, "G_STR"); return 1; };
+        auto global = [](void* state, void*) -> int { ExtensionTables::g_lua.get_global(state, "G_ADDON"); return 1; };
+        auto globalRaised = [](void* state, void*) -> int { ExtensionTables::g_lua.get_global(state, "G_ADDON"); ExtensionTables::g_lua.error(state, "x"); return 0; };
+        auto globalMinus = [](void* state, void*) -> int { ExtensionTables::g_lua.get_global(state, "G_ADDON"); return -1; };
+        auto field = [](void* state, void*) -> int { ExtensionTables::g_lua.get_global(state, "G_FIELDS"); ExtensionTables::g_lua.raw_geti(state, -1, 1); return 1; };
+        auto fieldRaised = [](void* state, void*) -> int { ExtensionTables::g_lua.get_global(state, "G_FIELDS"); ExtensionTables::g_lua.raw_geti(state, -1, 1); ExtensionTables::g_lua.error(state, "x"); return 0; };
+        // Read, then an error out of an as_own that reads nothing; and the read inside that as_own only.
+        auto readThenOwn = [](void* state, void*) -> int { ExtensionTables::g_lua.get_global(state, "G_ADDON"); ExtensionTables::g_lua.as_own([](void* inner) { ExtensionTables::g_lua.error(inner, "x"); }, state); return 0; };
+        auto ownReads = [](void* state, void*) -> int { ExtensionTables::g_lua.as_own([](void* inner) { ExtensionTables::g_lua.get_global(inner, "G_ADDON"); ExtensionTables::g_lua.error(inner, "x"); }, state); return 0; };
+        auto nested = [](void* state, void*) -> int { return ExtensionTables::g_lua.protect(state, 0, [](void* inner, void*) -> int { ExtensionTables::g_lua.get_global(inner, "G_ADDON"); return 1; }, nullptr); };
+        auto nestedRaised = [](void* state, void*) -> int { ExtensionTables::g_lua.protect(state, 0, [](void* inner, void*) -> int { ExtensionTables::g_lua.get_global(inner, "G_ADDON"); ExtensionTables::g_lua.error(inner, "x"); return 0; }, nullptr); return 0; };
+        // The other two values of the state of the taint are put back whatever the function made of them.
+        auto closure = [](void*, void*) -> int { lua_tainted = "Other"; lua_taintedclosure = 1; lua_taintexpected = 7; return 0; };
+
+        CHECK(protect(nullptr, nothing, 0) == "none" && protect(nullptr, clean, 1) == "none");
+        CHECK(protect(nullptr, global, 1) == "AddonA" && protect(nullptr, globalRaised, -1) == "AddonA" && protect(nullptr, globalMinus, -1) == "AddonA");
+        CHECK(protect(nullptr, field, 1) == "AddonA" && protect(nullptr, fieldRaised, -1) == "AddonA");
+        CHECK(protect(nullptr, readThenOwn, -1) == "AddonA" && protect(nullptr, ownReads, -1) == "none");
+        CHECK(protect(nullptr, nested, 1) == "AddonA" && protect(nullptr, nestedRaised, 0) == "AddonA");
+        CHECK(protect(nullptr, closure, 0) == "Other");
+        CHECK(protect("AddonB", global, 1) == "AddonB" && protect("AddonB", globalRaised, -1) == "AddonB" && protect("AddonB", nothing, 0) == "AddonB");
+
+        // A finalizer of an addon that is due inside leaves nothing. When it raises, the function ends with that error,
+        // whose value is of the addon: the taint is the one of the value, as for any error.
+        auto allocates = [](void* state, void*) -> int { ExtensionTables::g_lua.push_lstring(state, "a text to make inside protect", 29); return 1; };
+        s_gcRan = 0;
+        CHECK(Arm(L, "GcCount() GC_X = GC_X"));
+        CHECK(protect(nullptr, allocates, 1) == "none" && s_gcRan == 1);
+        s_gcRan = 0;
+        CHECK(Arm(L, raises));
+        std::string raisedTaint = protect(nullptr, allocates, -1);
+        printf("    protect, a finalizer inside that raises: %s, %d run\n", raisedTaint.c_str(), s_gcRan);
+        CHECK(raisedTaint == "AddonG" && s_gcRan == 1);
+
+        // Where the taint is set aside nothing changes: as_own, a frame, a load notice, a message.
+        Run("PROBE_OF_ADDON = 'of an addon'", "AddonA");
+        s_log.clear();
+        s_netClient = client;
+        Run("ProbeDo('protect-reads')");
+        Watch before = WatchNow();
+        ExtensionTables::BeginFrame();
+        ClientLoad(nullptr);
+        ClientMessage(nullptr);
+        CHECK(Same(before, WatchNow()));
+        Run("ProbeDo('protect-quiet')");
+        CHECK(Logged("ok protect leaves no taint in as_own") == 1 && Logged("ok protect leaves no taint in a frame") == 1 && Logged("ok protect leaves no taint in a load notice") == 1 && Logged("ok protect leaves no taint in a message") == 1 && Logged("FAIL") == 0);
+
+        // The script that called: what is refused to an addon is refused to it from then on, and not before.
+        Run("local b = ClientProtected(); ProbeGlobal('G_STR'); local c = ClientProtected(); ProbeGlobal('G_ADDON'); local d = ClientProtected(); T_ACTION = b .. ' ' .. c .. ' ' .. d");
+        printf("    a protected action of the client before a read, after one of a clean global, after one of an addon's: %s\n", String("T_ACTION").c_str());
+        CHECK(String("T_ACTION") == "done done blocked");
+        Run("local b = ClientProtected(); ProbeTable(G_FIELDS); T_ACTION = b .. ' ' .. ClientProtected()");
+        CHECK(String("T_ACTION") == "done blocked");
+        Run("T_ACTION = ClientProtected()");
+        CHECK(String("T_ACTION") == "done" && !lua_tainted);
+
+        // ---- to_lstring on a number: the text keeps the taint of the number.
+        for (int index : { 1, -1 }) {
+            for (bool own : { false, true }) {
+                for (const char* taint : { static_cast<const char*>(nullptr), "AddonA" }) {
+                    lua_pushnumber(L, 42);
+                    lua_settaint(L, -1, taint);
+                    lua_taintexpected = 1;
+                    s_convertIndex = index;
+                    own ? lua.as_own(ConvertNumber, L) : ConvertNumber(L);
+                    CHECK(lua_type(L, 1) == LUA_TSTRING && !strcmp(lua_tostring(L, 1), "42") && L->base->taint == taint && !lua_tainted);
+                    lua_taintexpected = 0;
+                    // A script that reads the text later is told.
+                    lua_setglobal(L, "G_TEXT");
+                    Run("local text = G_TEXT; T_TAINT = ClientTaint()");
+                    CHECK(String("T_TAINT") == (taint ? taint : "none"));
+                }
+            }
+        }
+
+        // Code that is tainted, a clean number: the text is made by that code.
+        lua_pushnumber(L, 42);
+        lua_tainted = "AddonB";
+        lua_taintexpected = 1;
+        CHECK(!strcmp(lua.to_lstring(L, 1, nullptr), "42") && L->base->taint && !strcmp(L->base->taint, "AddonB"));
+        lua_tainted = nullptr;
+        lua_taintexpected = 0;
+        lua_settop(L, 0);
+        // A finalizer that raises right after the conversion: the text on the stack has the taint all the same.
+        lua_pushnumber(L, 43.25);
+        lua_settaint(L, 1, "AddonA");
+        s_convertIndex = 1;
+        s_gcRan = 0;
+        CHECK(Arm(L, raises));
+        CallInfo* frame = L->ci;
+        CHECK(luaD_pcall(L, [](lua_State* state, void*) { ConvertNumber(state); }, nullptr, savestack(L, L->top), 0) != 0 && s_gcRan == 1 && L->ci == frame);
+        CHECK(lua_type(L, 1) == LUA_TSTRING && L->base->taint && !strcmp(L->base->taint, "AddonA"));
+        lua_settop(L, 0);
+        Run("ERR, ERRS = nil, nil");
+        // What is no number is as before.
+        lua_pushnil(L);
+        size_t length = 9;
+        CHECK(!lua.to_lstring(L, 1, &length) && length == 0 && !lua.to_lstring(L, 2, nullptr));
+        lua_settop(L, 0);
+        Run("G_FN, G_CO, G_UD, G_TAB, G_FIELDS, G_LIGHT, G_TEXT = nil; collectgarbage()");
+        CHECK(Number("ERRS") == -12345 && lua_gettop(L) == 0 && CollectorRuns(L));
+    }
+
+    Case("interface: an entry of a global table");
+    {
+        lua_State* L = FrameScript_GetContext();
+        const ext_interface_api& interface_ = ExtensionTables::g_interface;
+        FrameScript_RegisterFunction("DRegister", ClientRegister);
+        CHECK(interface_.struct_size == 56);
+
+        for (const char* wrong : { ".", ".Add", "DLib.", "DLib..Add", "DLib.Add.More", "a.b.c", ".DLib.Add" }) {
+            CHECK(interface_.register_function(wrong, TestTemp, nullptr) == 0 && interface_.register_function(wrong, nullptr, nullptr) == 0);
+        }
+
+        CHECK(String("DLib") == "nil");
+        // Registered while the code of an addon runs: the table, the entry and the function carry no taint.
+        Run("DRegister('DLib.One', 1)", "AddonA");
+        Run("T_D = type(DLib) .. (issecurevariable('DLib') and ' secure ' or ' tainted ') .. (issecurevariable(DLib, 'One') and 'secure ' or 'tainted ') .. DLib.One(); T_D = T_D .. ' ' .. ClientTaint()");
+        printf("    made by the code of an addon: %s\n", String("T_D").c_str());
+        CHECK(String("T_D") == "table secure secure 1 none");
+        Run("D_TABLE = DLib; DRegister('DLib.Two', 2); T_D = tostring(D_TABLE == DLib) .. DLib.One() .. DLib.Two()");
+        CHECK(String("T_D") == "true12");
+
+        // Replaced, removed: the table stays, and so does what a script has put there.
+        Run("D_OLD = DLib.One; DRegister('DLib.One', 3); T_D = DLib.One() .. ' ' .. select(2, pcall(D_OLD))");
+        CHECK(String("T_D") == "3 [string \"test\"]:1: the function DLib.One of an extension is no longer there");
+        CHECK(interface_.register_function("DLib.One", nullptr, nullptr) == 1 && interface_.register_function("DLib.One", nullptr, nullptr) == 0);
+        Run("DLib.Two = 'of a script'", "AddonA");
+        CHECK(interface_.register_function("DLib.Two", nullptr, nullptr) == 1);
+        Run("T_D = type(DLib) .. type(DLib.One) .. DLib.Two");
+        CHECK(String("T_D") == "tablenilof a script" && !lua_tainted);
+
+        // A global that is not a table: left alone, and nothing changed.
+        Run("DNumber, DText = 5, 'text'; DFunction = function() end");
+
+        for (const char* name : { "DNumber.One", "DText.One", "DFunction.One" }) {
+            CHECK(interface_.register_function(name, TestTemp, nullptr) == 0);
+        }
+
+        CHECK(Number("DNumber") == 5 && String("DText") == "text" && String("DFunction") == "function");
+        CHECK(interface_.register_function("DNumber.One", nullptr, nullptr) == 0);
+        // One registered before the global became something else goes on for who holds it.
+        Run("DRegister('DLost.One', 4); D_OLD = DLost.One; DLost = 5; T_D = tostring(DRegister('DLost.One', 6)) .. D_OLD()");
+        CHECK(String("T_D") == "04" && Number("DLost") == 5);
+        CHECK(interface_.register_function("DLost.One", nullptr, nullptr) == 1 && Number("DLost") == 5);
+
+        // Raw: the metatables of the globals and of the table have no say. A table of an addon taints nobody here.
+        Run("D_HITS = 0; local function hit() D_HITS = D_HITS + 1 end; DMeta = setmetatable({}, { __index = hit, __newindex = hit })", "AddonA");
+        lua_taintexpected = 1;
+        CHECK(interface_.register_function("DMeta.One", TestTemp, nullptr) == 1 && !lua_tainted);
+        CHECK(interface_.register_function("DMeta.One", nullptr, nullptr) == 1 && !lua_tainted);
+        CHECK(interface_.register_function("DMeta.One", TestTemp, nullptr) == 1 && !lua_tainted);
+        lua_taintexpected = 0;
+        CHECK(Number("D_HITS") == 0);
+        Run("T_D = type(rawget(DMeta, 'One'))");
+        CHECK(String("T_D") == "function");
+        const char* raises = "GcCount() error('finalizer raised')";
+        Armed("register_function, an entry and its table", raises, [&]() {
+            CHECK(interface_.register_function("DGc.One", TestTemp, nullptr) == 1);
+        });
+        Armed("register_function, an entry to remove", raises, [&]() {
+            CHECK(interface_.register_function("DGc.One", nullptr, nullptr) == 1);
+        });
+
+        Run("ERR, ERRS = nil, nil");
+
+        // A new context: written when it is made, and again before the first file, over what the client registered.
+        CHECK(interface_.register_function("DNew.One", TestTemp, nullptr) == 1 && interface_.register_function("DTaken.One", TestTemp, nullptr) == 1);
+        s_log.clear();
+        FrameScript_Flush();
+        L = FrameScript_GetContext();
+        Run("seterrorhandler(function(message) ERR = message; ERRS = (ERRS or 0) + 1 end)");
+        Run("T_D = type(DNew.One) .. type(ProbeLib.Add) .. ProbeLib.Add(1, 2) .. tostring(DLib) .. type(type)");
+        CHECK(String("T_D") == "functionfunction3nilfunction");
+        // The probe asked at its start for an entry of `type`, a function: one line in each context, nothing touched.
+        CHECK(Logged("type.Never is not written: the global type is not a table") == 1);
+        FrameScript_RegisterFunction("DTaken", ClientEcho);
+        Run("DNew.One = nil; DNew.Mine = 1");
+        ClientLoad(nullptr);
+        Run("T_D = type(DNew.One)");
+        CHECK(String("T_D") == "nil");
+        ExtensionTables::InterfaceLoad(EXT_INTERFACE_GAME, false, "Interface\\FrameXML\\FrameXML.toc", nullptr);
+        ExtensionTables::InterfaceLoad(EXT_INTERFACE_GAME, false, "Interface\\FrameXML\\FrameXML.toc", nullptr);
+        Run("T_D = type(DNew.One) .. DNew.Mine .. DTaken()");
+        CHECK(String("T_D") == "function1client");
+        CHECK(Logged("DTaken.One is not written: the global DTaken is not a table") == 1 && Logged("type.Never is not written") == 1);
+        PrintLog("is not written");
+        FrameScript_Flush();
+        CHECK(Logged("type.Never is not written") == 2 && Logged("DTaken.One is not written") == 1);
+
+        for (const char* name : { "DNew.One", "DTaken.One", "DMeta.One" }) {
+            CHECK(interface_.register_function(name, nullptr, nullptr) == 1);
+        }
+
+        Run("seterrorhandler(function(message) ERR = message; ERRS = (ERRS or 0) + 1 end)");
+        CHECK(Logged("FAIL") == 0 && lua_gettop(FrameScript_GetContext()) == 0);
+    }
+
+    Case("objects: made, held, let go, over");
+    ObjectCases();
+
     Case("widgets: a number for an object, what the methods answer, dead numbers");
     {
         lua_State* L = FrameScript_GetContext();
@@ -2223,12 +2984,12 @@ int wmain(int argc, wchar_t** argv) {
     Case("every function from another thread does nothing");
     {
         s_log.clear();
-        Run("ProbeDo('threads')");
+        Run("O_PROBE = ProbeObject(); O_BEFORE = O_PROBE:Number(); ProbeDo('object'); ProbeDo('threads')");
         PrintLog("threads");
         CHECK(Logged("ok threads failures=0") == 1);
         // The other thread dropped a kept function and asked about a widget: neither was touched.
         Run("ProbeDo('points-alive')");
-        CHECK(Logged("ok the kept function is still called") == 1 && Logged("ok the widget is still alive") == 1 && Logged("FAIL") == 0);
+        CHECK(Logged("ok the kept function is still called") == 1 && Logged("ok the widget is still alive") == 1 && Logged("ok the object is still alive") == 1 && Logged("ok objects: numbers made up, and those of a widget and of a function") == 1 && Logged("FAIL") == 0);
         Run("T_THREAD = type(ProbeNothing) .. type(PROBE_NOTHING)");
         CHECK(String("T_THREAD") == "nilnil");
         // Nothing was taken away either.
@@ -2281,6 +3042,10 @@ int wmain(int argc, wchar_t** argv) {
         printf("    %s\n", String("T_CLOSED").c_str());
         CHECK(String("T_CLOSED") == "false [string \"test\"]:1: the function ProbeAdd of an extension is no longer there");
         CHECK(String("T_CLOSED2") == "false [string \"test\"]:1: the function ProbeDo of an extension is no longer there");
+        // An object a script still holds: its methods raise, and nobody is told of its end, then or with the context.
+        Run("local ok, message = pcall(O_PROBE.Number, O_PROBE); T_CLOSED = tostring(ok) .. ' ' .. message .. ' ' .. type(O_PROBE) .. tostring(getmetatable(O_PROBE)); O_PROBE = nil; collectgarbage()");
+        printf("    %s\n", String("T_CLOSED").c_str());
+        CHECK(Number("O_BEFORE") > 0 && String("T_CLOSED") == "false [string \"test\"]:1: the function Probe.Number of an extension is no longer there userdatafalse");
         // A new context no longer gets them.
         FrameScript_Flush();
         Run("T_NONE = type(ProbeAdd) .. type(ProbeDo)");
@@ -2291,6 +3056,8 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Logged("ok after-closing frame failures=0") == 1 && Logged("ok after-closing world-leave failures=0") == 1);
         Ecs::ExtensionHostStop();
         CHECK(Logged("ok after-closing stop failures=0") == 1 && Logged("stopped") == 1);
+        PrintLog(" objects: ");
+        CHECK(Logged("twice 0, after the closing stage 0") == 1);
         CHECK(Logged("FAIL") == 0);
     }
 
