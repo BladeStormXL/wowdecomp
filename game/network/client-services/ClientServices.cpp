@@ -1294,6 +1294,11 @@ const char* ClientServices::GetLoginServer() {
     return ClientServices::s_realmListVar->m_stringValue.m_str;
 }
 
+bool ClientServices::HasLoginServer(const char* username) {
+    const char* server = ClientServices::s_realmListVar->m_stringValue.m_str;
+    return SStrChr(username, '@') || (server && *server);
+}
+
 void ClientConnection::CharacterAbortLogout() {
     CDataStore netMsg;
     netMsg.Put(static_cast<uint32_t>(CMSG_LOGOUT_CANCEL));
@@ -1544,7 +1549,7 @@ void ClientServices::InitLoginServerCVars(int32_t overwrite, const char* locale)
     }
 
     if (!ClientServices::s_realmListVar || overwrite) {
-        ClientServices::s_realmListVar = CVar::Register("realmList", "Address of realm list server", CVAR_FLAGS::CVAR_NONE, "us.logon.worldofwarcraft.com:3724", nullptr, CATEGORY_NET, false, nullptr, false);
+        ClientServices::s_realmListVar = CVar::Register("realmList", "Address of realm list server", CVAR_FLAGS::CVAR_NONE, "", nullptr, CATEGORY_NET, false, nullptr, false);
         SStrPrintf(path, sizeof(path), "%srealmlist.wtf", localeDir);
 
         if (!CVar::Load(path)) {
