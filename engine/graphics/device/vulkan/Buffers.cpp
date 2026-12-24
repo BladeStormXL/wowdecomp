@@ -75,10 +75,10 @@ static BufferBlock* BlockCreate(GxVk::Context& context, VkDeviceSize size) {
     return block;
 }
 
-static void BlockDestroy(GxVk::Context& context, BufferBlock* block) {
+static void BlockDestroy(GxVk::Frames& frames, BufferBlock* block) {
     vmaClearVirtualBlock(block->ranges);
     vmaDestroyVirtualBlock(block->ranges);
-    context.DestroyBuffer(block->buffer);
+    frames.Release(block->buffer);
     delete block;
 }
 
@@ -95,7 +95,7 @@ void CGxDeviceVulkan::IDestroyBufferState() {
     this->IReleasePools();
 
     for (BufferBlock* block : this->m_bufferState->blocks) {
-        BlockDestroy(this->m_vk, block);
+        BlockDestroy(this->m_frames, block);
     }
 
     delete this->m_bufferState;
@@ -106,7 +106,7 @@ void CGxDeviceVulkan::IDestroyBufferState() {
  * Gives ranges the GPU is done with back to their blocks, and an emptied block back to the system: one empty block is
  * kept, so that a buffer made and destroyed over and over does not create one each time.
  */
-static void RangesCollect(GxVk::Context& context, GxVk::Frames& frames, CGxDeviceVulkan::BufferState& state) {
+static void RangesCollect(GxVk::Frames& frames, CGxDeviceVulkan::BufferState& state) {
     while (!state.freeRanges.empty() && frames.Done(state.freeRanges.front().submission)) {
         BufferBlock* block = state.freeRanges.front().block;
         vmaVirtualFree(block->ranges, state.freeRanges.front().range);
@@ -128,7 +128,7 @@ static void RangesCollect(GxVk::Context& context, GxVk::Frames& frames, CGxDevic
             }
 
             std::erase(state.blocks, block);
-            BlockDestroy(context, block);
+            BlockDestroy(frames, block);
         }
     }
 }
@@ -138,7 +138,7 @@ static void RangesCollect(GxVk::Context& context, GxVk::Frames& frames, CGxDevic
  */
 bool CGxDeviceVulkan::IBufAllocate(CGxBuf* buf) {
     BufferState& state = *this->m_bufferState;
-    RangesCollect(this->m_vk, this->m_frames, state);
+    RangesCollect(this->m_frames, state);
 
     // The range starts on a multiple of the item size, which no allocator aligns to: it takes one item more.
     uint32_t itemSize = buf->m_itemSize ? buf->m_itemSize : 1;

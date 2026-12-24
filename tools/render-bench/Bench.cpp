@@ -93,6 +93,8 @@ static const char USAGE[] =
     "  -cvar <name=value> any setting of the client; can be repeated\n"
     "  -turn <name=value> changes a setting halfway through the frames measured, and prints how long the frames after take;\n"
     "                     can be repeated, for changes at once: the last may be gxRestart=\n"
+    "  -early <name=value> the same halfway through each warm-up, before the picture. Of both, a name that starts with WOW_\n"
+    "                     is a variable of the environment\n"
     "  -formula <draws>   no scene: compares the first world program of our own with the game's, on pictures of the same\n"
     "                     objects, then times both, on that many small objects and on a few large ones\n"
     "  -sizes <building>  places the building at size 1, 2 and 0.5 over each scene and compares what the world answers of it\n"
@@ -250,6 +252,7 @@ struct Options {
     std::string restart;
     /// Settings to change while frames are measured, as commands of the console.
     std::vector<std::string> turns;
+    std::vector<std::string> earlyTurns;
     std::string run = ".";
     std::string out;
     std::string scenes;
@@ -487,6 +490,8 @@ static void WriteResults(const Scene& scene) {
     printf("%-14s average %7.3f ms, median %7.3f, 99%% %7.3f; main thread %7.3f, present %7.3f, sleep %7.3f; GPU %7.3f; %5.0f draws, %8.0f primitives; loaded in %.1f s",
         scene.name.c_str(), total / count, median, slowest, (total - present - sleep) / count, present / count, sleep / count, gpu / count, draws / count, primitives / count, s_loadSeconds);
 
+    printf("; longest frame %.3f", totals.back());
+
     if (!scene.creatures.empty()) {
         printf("; %zu creatures: %.1f drawn, %.1f culled, %.1f not reached", scene.creatures.size(), drawn / count, culled / count, unseen / count);
     }
@@ -521,6 +526,18 @@ static void Restart() {
     SStrPrintf(command, sizeof(command), "gxResolution %s", s_options.restart.c_str());
     ConsoleCommandExecute(command, 0);
     ConsoleCommandExecute("gxRestart", 0);
+}
+
+/** Makes the changes of -turn or -early. */
+static void ChangeSettings(const std::vector<std::string>& changes) {
+    for (const std::string& change : changes) {
+        if (change.starts_with("WOW_")) {
+            const size_t space = change.find(' ');
+            SetEnvironmentVariableA(change.substr(0, space).c_str(), change.c_str() + space + 1);
+        } else {
+            ConsoleCommandExecute(change.c_str(), 0);
+        }
+    }
 }
 
 /** Prints how long the first frames after -turn were, between those before and those long after. */
@@ -1047,6 +1064,8 @@ void __wrap__Z14GxScenePresentv() {
 
         s_frames.clear();
         SetStep(STEP_MEASURE);
+    } else if (s_step == STEP_WARM_UP && s_stepFrames == s_options.warmup / 2 && !s_options.earlyTurns.empty()) {
+        ChangeSettings(s_options.earlyTurns);
     } else if (s_step == STEP_WARM_UP && !s_scene && s_stepFrames == s_options.warmup / 2 && !s_options.restart.empty()) {
         Restart();
     } else if (s_step == STEP_MEASURE) {
@@ -1064,9 +1083,7 @@ void __wrap__Z14GxScenePresentv() {
         }
 
         if (s_frames.size() == s_options.frames / 2) {
-            for (const std::string& command : s_options.turns) {
-                ConsoleCommandExecute(command.c_str(), 0);
-            }
+            ChangeSettings(s_options.turns);
         }
 
         if (s_frames.size() >= s_options.frames) {
@@ -1802,6 +1819,9 @@ static int Run(int argc, char** argv) {
         } else if (option == "-turn" && strchr(value, '=')) {
             s_options.turns.emplace_back(value);
             s_options.turns.back()[strchr(value, '=') - value] = ' ';
+        } else if (option == "-early" && strchr(value, '=')) {
+            s_options.earlyTurns.emplace_back(value);
+            s_options.earlyTurns.back()[strchr(value, '=') - value] = ' ';
         } else if (option == "-cvar" && strchr(value, '=')) {
             s_options.cvars.push_back(value);
         } else {

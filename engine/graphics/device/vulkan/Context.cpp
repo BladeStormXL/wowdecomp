@@ -1,5 +1,7 @@
 #include "engine/graphics/device/vulkan/Context.h"
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
@@ -7,6 +9,7 @@
 #include <vector>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
+#include "engine/graphics/device/vulkan/Releases.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
 
 namespace GxVk {
@@ -17,6 +20,10 @@ static constexpr VkDeviceSize LARGE_BAR_BYTES = 256ull * 1024 * 1024;
 static constexpr VkDeviceSize BUFFER_ALIGNMENT = 16;
 /// Smaller targets share memory blocks, like the textures.
 static constexpr uint32_t DEDICATED_PIXELS = 512 * 512;
+/// The most memory taken at once for small textures and for the other small objects. A block goes back to the driver once it is empty,
+/// which smaller ones are sooner. What is larger than half a block has memory of its own.
+static constexpr VkDeviceSize TEXTURE_BLOCK_BYTES = 16ull * 1024 * 1024;
+static constexpr VkDeviceSize BLOCK_BYTES = 32ull * 1024 * 1024;
 static constexpr char VALIDATION_LAYER[] = "VK_LAYER_KHRONOS_validation";
 
 static const char* ResultName(VkResult result) {
@@ -594,6 +601,17 @@ bool Context::Create() {
     allocator.instance = this->m_instance;
     allocator.vulkanApiVersion = API_VERSION;
     allocator.pVulkanFunctions = &functions;
+    allocator.preferredLargeHeapBlockSize = BLOCK_BYTES;
+    std::array<VkDeviceSize, VK_MAX_MEMORY_HEAPS> limits;
+    limits.fill(VK_WHOLE_SIZE);
+
+    if (const std::string heap = Forced("WOW_VK_HEAP"); !heap.empty()) {
+        for (uint32_t i = 0; i < this->m_memory.memoryHeapCount; i++) {
+            limits[i] = this->m_memory.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT ? strtoull(heap.c_str(), nullptr, 10) << 20 : VK_WHOLE_SIZE;
+        }
+
+        allocator.pHeapSizeLimit = limits.data();
+    }
 
     if (!Check(vmaCreateAllocator(&allocator, &this->m_allocator), "vmaCreateAllocator")) {
         this->m_allocator = VK_NULL_HANDLE;
@@ -601,6 +619,7 @@ bool Context::Create() {
         return false;
     }
 
+    this->CreateTextureMemory();
     constexpr VkMemoryPropertyFlags MAPPED_VIDEO = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 
     for (uint32_t i = 0; i < this->m_memory.memoryTypeCount; i++) {
@@ -625,7 +644,36 @@ bool Context::Create() {
     return true;
 }
 
+void Context::CreateTextureMemory() {
+    VkImageCreateInfo image = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
+    image.imageType = VK_IMAGE_TYPE_2D;
+    image.format = VK_FORMAT_BC3_UNORM_BLOCK;
+    image.extent = { 256, 256, 1 };
+    image.mipLevels = 1;
+    image.arrayLayers = 1;
+    image.samples = VK_SAMPLE_COUNT_1_BIT;
+    image.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    VmaAllocationCreateInfo allocation = {};
+    allocation.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+    VmaPoolCreateInfo pool = {};
+    // A small card still has 64 of them.
+    pool.blockSize = std::min(TEXTURE_BLOCK_BYTES, std::bit_floor(VideoMemory(this->m_memory) / 64));
+
+    if (!Check(vmaFindMemoryTypeIndexForImageInfo(this->m_allocator, &image, &allocation, &pool.memoryTypeIndex), "vmaFindMemoryTypeIndexForImageInfo")
+        || !Check(vmaCreatePool(this->m_allocator, &pool, &this->m_textureMemory), "vmaCreatePool")) {
+        this->m_textureMemory = VK_NULL_HANDLE;
+    }
+
+    this->m_textureBlockBytes = this->m_textureMemory ? pool.blockSize : 0;
+}
+
 void Context::Destroy() {
+    for (const VmaPool pool : { this->m_textureMemory, this->m_uploadMemory }) {
+        if (pool) {
+            vmaDestroyPool(this->m_allocator, pool);
+        }
+    }
+
     if (this->m_allocator) {
         vmaDestroyAllocator(this->m_allocator);
     }
@@ -645,6 +693,29 @@ void Context::Destroy() {
     *this = Context();
 }
 
+template<typename Function>
+VkResult Context::Allocate(VmaAllocationCreateInfo& allocation, bool onCard, Function&& create) {
+    const VkMemoryPropertyFlags required = allocation.requiredFlags;
+    allocation.requiredFlags |= onCard ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : 0;
+    VkResult result = create();
+
+    if ((result == VK_ERROR_OUT_OF_DEVICE_MEMORY || result == VK_ERROR_OUT_OF_HOST_MEMORY) && this->m_releases && this->m_releases->Finish()) {
+        result = create();
+    }
+
+    if (result != VK_SUCCESS && onCard) {
+        allocation.requiredFlags = required;
+        result = create();
+
+        if (result == VK_SUCCESS && !this->m_toldSystemMemory) {
+            this->m_toldSystemMemory = true;
+            CGxDevice::Log("Vulkan: video memory is full, some of the picture is kept in the system's and is slower to draw");
+        }
+    }
+
+    return result;
+}
+
 Buffer Context::CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, BufferMemory memory, const char* name) {
     VkBufferCreateInfo info = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
     info.size = std::max<VkDeviceSize>(size, 1);
@@ -652,7 +723,7 @@ Buffer Context::CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, Buffer
     VmaAllocationCreateInfo allocation = {};
     allocation.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
 
-    if (memory == BufferMemory::Upload) {
+    if (memory == BufferMemory::Upload || memory == BufferMemory::UploadBlock) {
         allocation.usage = this->m_features.mappedVideoMemory ? VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE : VMA_MEMORY_USAGE_AUTO_PREFER_HOST;
         allocation.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
         allocation.requiredFlags = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
@@ -662,11 +733,37 @@ Buffer Context::CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, Buffer
         allocation.requiredFlags = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
     }
 
+    if (memory == BufferMemory::UploadBlock) {
+        if (!this->m_uploadMemory) {
+            VmaPoolCreateInfo pool = {};
+            pool.blockSize = info.size * 2;
+
+            if (!Check(vmaFindMemoryTypeIndexForBufferInfo(this->m_allocator, &info, &allocation, &pool.memoryTypeIndex), "vmaFindMemoryTypeIndexForBufferInfo")
+                || !Check(vmaCreatePool(this->m_allocator, &pool, &this->m_uploadMemory), "vmaCreatePool")) {
+                this->m_uploadMemory = VK_NULL_HANDLE;
+            }
+        }
+    } else if (info.size >= BLOCK_BYTES / 4) {
+        // It would fill a block with another or two: its memory goes back to the driver with it.
+        allocation.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
+    }
+
     Buffer buffer;
     VmaAllocationInfo allocated = {};
 
-    if (info.size > this->m_maxBufferBytes
-        || !Check(vmaCreateBufferWithAlignment(this->m_allocator, &info, &allocation, BUFFER_ALIGNMENT, &buffer.handle, &buffer.allocation, &allocated), "vmaCreateBuffer")) {
+    const auto create = [&] {
+        allocation.pool = memory == BufferMemory::UploadBlock ? this->m_uploadMemory : VK_NULL_HANDLE;
+        const VkResult result = vmaCreateBufferWithAlignment(this->m_allocator, &info, &allocation, BUFFER_ALIGNMENT, &buffer.handle, &buffer.allocation, &allocated);
+
+        if (result == VK_SUCCESS || !allocation.pool) {
+            return result;
+        }
+
+        allocation.pool = VK_NULL_HANDLE;
+        return vmaCreateBufferWithAlignment(this->m_allocator, &info, &allocation, BUFFER_ALIGNMENT, &buffer.handle, &buffer.allocation, &allocated);
+    };
+
+    if (info.size > this->m_maxBufferBytes || !Check(this->Allocate(allocation, allocation.usage == VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE, create), "vmaCreateBuffer")) {
         CGxDevice::Log("Vulkan: no buffer of %llu bytes (%s)", static_cast<unsigned long long>(size), name ? name : "?");
         return Buffer();
     }
@@ -779,8 +876,25 @@ Image Context::CreateImage(const ImageDesc& desc) {
     // Drivers compress a large target better in memory of its own.
     const bool dedicated = (desc.usage & TARGET) && desc.width * desc.height >= DEDICATED_PIXELS;
     allocation.flags = dedicated ? VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT : 0;
+    allocation.flags |= desc.inUsedBlock ? VMA_ALLOCATION_CREATE_NEVER_ALLOCATE_BIT : 0;
+    const auto create = [&] {
+        allocation.pool = desc.texture ? this->m_textureMemory : VK_NULL_HANDLE;
+        VkResult result = vmaCreateImage(this->m_allocator, &info, &allocation, &image.handle, &image.allocation, nullptr);
+        image.inTextureMemory = result == VK_SUCCESS && allocation.pool;
 
-    if (!Check(vmaCreateImage(this->m_allocator, &info, &allocation, &image.handle, &image.allocation, nullptr), "vmaCreateImage")) {
+        if (result != VK_SUCCESS && allocation.pool && !desc.inUsedBlock) {
+            // Larger than a block, or of a format that needs another kind of memory.
+            allocation.pool = VK_NULL_HANDLE;
+            result = vmaCreateImage(this->m_allocator, &info, &allocation, &image.handle, &image.allocation, nullptr);
+        }
+
+        return result;
+    };
+    if (desc.inUsedBlock) {
+        if (create() != VK_SUCCESS) {
+            return Image();
+        }
+    } else if (!Check(this->Allocate(allocation, true, create), "vmaCreateImage")) {
         CGxDevice::Log("Vulkan: no image of %ux%u, format %d (%s)", desc.width, desc.height, static_cast<int32_t>(desc.format), desc.name ? desc.name : "?");
         return Image();
     }
@@ -856,7 +970,21 @@ VideoMemoryUse Context::VideoMemoryInUse() {
     vmaSetCurrentFrameIndex(this->m_allocator, ++this->m_budgetNumber);
     vmaGetHeapBudgets(this->m_allocator, budgets);
     const std::string forced = Forced("WOW_VK_BUDGET");
-    return { budgets[heap].usage, forced.empty() ? budgets[heap].budget : strtoull(forced.c_str(), nullptr, 10) << 20 };
+    VideoMemoryUse use = { budgets[heap].usage, forced.empty() ? budgets[heap].budget : strtoull(forced.c_str(), nullptr, 10) << 20, 0, 0, !forced.empty() };
+
+    const auto bytes = [this](VmaPool pool) -> uint64_t {
+        VmaStatistics blocks = {};
+
+        if (pool) {
+            vmaGetPoolStatistics(this->m_allocator, pool, &blocks);
+        }
+
+        return blocks.blockBytes;
+    };
+    use.textureBlocks = bytes(this->m_textureMemory);
+    use.uploadBlocks = bytes(this->m_uploadMemory);
+
+    return use;
 }
 
 VkSampleCountFlagBits Context::Samples(uint32_t count) const {
