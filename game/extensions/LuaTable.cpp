@@ -761,9 +761,10 @@ namespace ExtensionTables {
 
     static int ApiIsFunction(uint64_t kept, void* state, int index) {
         lua_State* L = OfContext(state);
-        const Kept* found = FindKept(kept);
+        // The list belongs to the main thread, which may move it: it is not read from another.
+        const Kept* found = L ? FindKept(kept) : nullptr;
 
-        if (!L || !found || !StackIndex(L, index)) {
+        if (!found || !StackIndex(L, index)) {
             return 0;
         }
 
