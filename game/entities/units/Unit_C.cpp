@@ -7,6 +7,7 @@
 #include "game/entities/objects/Types.h"
 #include "game/data/Types.h"
 #include "game/entities/units/Unit_C.h"
+#include "game/ecs/Ecs.h"
 #include <cfloat>
 #include <cmath>
 #include <new>
@@ -5390,11 +5391,17 @@ VehicleRec* CGUnit_C::GetVehicleRec() const {
 }
 
 uint32_t CGUnit_C::GetAuraCount() const {
-    return this->m_auraData.Count();
+    return this->m_auras ? this->m_auras->m_data.Count() : 0;
+}
+
+// Port: a unit that never had a slot has no array to read; what is asked of it is an empty slot.
+const AuraData& CGUnit_C::AuraAt(uint32_t index) const {
+    static const AuraData s_empty = {};
+    return this->m_auras ? this->m_auras->m_data[index] : s_empty;
 }
 
 int32_t CGUnit_C::GetAuraSpellId(uint32_t index) {
-    return this->m_auraData[index].m_spellId;
+    return this->AuraAt(index).m_spellId;
 }
 
 BOOL CGUnit_C::IsMounted() const {
@@ -5406,11 +5413,11 @@ AuraData* CGUnit_C::GetAura(uint32_t index) {
         return nullptr;
     }
 
-    return &this->m_auraData[index];
+    return &this->m_auras->m_data[index];
 }
 
 uint8_t CGUnit_C::GetAuraFlags(uint32_t index) {
-    return this->m_auraData[index].m_flags;
+    return this->AuraAt(index).m_flags;
 }
 
 BOOL CGUnit_C::IsControllable() const {
@@ -6941,7 +6948,7 @@ C44Matrix CGUnit_C::GetMatrix() const {
 }
 
 uint64_t CGUnit_C::GetAuraCaster(uint32_t index) {
-    const WOWGUID& creator = this->m_auraData[index].m_creator;
+    const WOWGUID& creator = this->AuraAt(index).m_creator;
     return creator.m_guid;
 }
 
@@ -7750,7 +7757,7 @@ bool CGUnit_C::HasAuraBySpellId(int32_t spellId) {
     uint32_t count = this->GetAuraCount();
 
     for (uint32_t i = 0; i < count; i++) {
-        if (this->m_auraData[i].m_spellId == spellId) {
+        if (this->m_auras->m_data[i].m_spellId == spellId) {
             return true;
         }
     }
@@ -7780,7 +7787,7 @@ int32_t CGUnit_C::GetAuraIndex(int32_t spellId) {
     uint32_t count = this->GetAuraCount();
 
     for (uint32_t i = 0; i < count; i++) {
-        if (this->m_auraData[i].m_spellId == spellId) {
+        if (this->m_auras->m_data[i].m_spellId == spellId) {
             return i;
         }
     }
@@ -8828,11 +8835,11 @@ void CGUnit_C::ResetKeyBoneSequences() {
 }
 
 uint8_t CGUnit_C::GetAuraLevel(uint32_t index) {
-    return this->m_auraData[index].m_level;
+    return this->AuraAt(index).m_level;
 }
 
 uint8_t CGUnit_C::GetAuraStackCount(uint32_t index) {
-    return this->m_auraData[index].m_stackCount;
+    return this->AuraAt(index).m_stackCount;
 }
 
 void CGUnit_C::GetAFKText(char* buffer, uint32_t size) const {
@@ -8934,6 +8941,7 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_channelEndTime(0),
       m_pendingModelAuraSpellId(0),
       m_scriptRegistration(0),
+      m_auras(nullptr),
       m_renderFacing(m_movementData.GetRawFacing()),
       m_facingVelocity(0.0f),
       m_facingBlend(1.0f),
@@ -9750,6 +9758,14 @@ CGUnit_C::~CGUnit_C() {
     if (this->m_vehiclePassenger) {
         this->m_vehiclePassenger->Free();
     }
+
+    // Port: the entity of the unit frees its boxes when it dies, at the end of the destructor of the object. A unit that
+    // has no entity frees them here.
+    if (!this->m_entity) {
+        delete this->m_auras;
+    }
+
+    this->m_auras = nullptr;
 }
 
 void CGUnit_C::Disable() {
@@ -9917,8 +9933,8 @@ void CGUnit_C::Disable() {
 
     this->ClearEffectList(2);
 
-    for (uint32_t i = 0; i < (this->m_handItemSpellIds.m_count == 0xFFFFFFFF ? this->m_handItemSpellIds.m_dynamic.m_count : this->m_handItemSpellIds.m_count); i++) {
-        this->m_handItemSpellIds[i] = 0;
+    for (uint32_t i = 0; i < this->GetAuraCount(); i++) {
+        this->m_auras->m_handItemSpellIds[i] = 0;
     }
 
     this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_CASTING_AUTO_REPEAT;
@@ -11248,8 +11264,8 @@ void CGUnit_C::ShowHandItemSpellEffects(BOOL show, BOOL force) {
     this->m_clientFlags = flags;
 
     if (visible) {
-        for (uint32_t i = 0; i < (this->m_handItemSpellIds.m_count == 0xFFFFFFFF ? this->m_handItemSpellIds.m_dynamic.m_count : this->m_handItemSpellIds.m_count); i++) {
-            if (!this->m_handItemSpellIds[i] || !g_spellDB.GetRecord(this->m_handItemSpellIds[i], &spell)) {
+        for (uint32_t i = 0; i < this->GetAuraCount(); i++) {
+            if (!this->m_auras->m_handItemSpellIds[i] || !g_spellDB.GetRecord(this->m_auras->m_handItemSpellIds[i], &spell)) {
                 continue;
             }
 
@@ -11274,8 +11290,8 @@ void CGUnit_C::ShowHandItemSpellEffects(BOOL show, BOOL force) {
     } else {
         this->m_clientFlags = flags & ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_HAND_ITEM_SPELL_EFFECTS_SHOWN;
 
-        for (uint32_t i = 0; i < (this->m_handItemSpellIds.m_count == 0xFFFFFFFF ? this->m_handItemSpellIds.m_dynamic.m_count : this->m_handItemSpellIds.m_count); i++) {
-            if (!this->m_handItemSpellIds[i] || !g_spellDB.GetRecord(this->m_handItemSpellIds[i], &spell)) {
+        for (uint32_t i = 0; i < this->GetAuraCount(); i++) {
+            if (!this->m_auras->m_handItemSpellIds[i] || !g_spellDB.GetRecord(this->m_auras->m_handItemSpellIds[i], &spell)) {
                 continue;
             }
 
@@ -11283,7 +11299,7 @@ void CGUnit_C::ShowHandItemSpellEffects(BOOL show, BOOL force) {
             const SpellVisualRec* visual = this->GetAppropriateSpellVisual(&spell, visualRec, 0, 0);
 
             if (visual && visual->m_stateKit && (visual->m_flags & SPELL_VISUAL_FLAG_HAND_EFFECTS_ACT_LIKE_ITEMS) && g_spellVisualKitDB.GetRecord(visual->m_stateKit)) {
-                this->ClearSpellEffect(this->m_handItemSpellIds[i], 1);
+                this->ClearSpellEffect(this->m_auras->m_handItemSpellIds[i], 1);
                 this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_HAS_HAND_ITEM_SPELL_EFFECTS;
             }
         }
@@ -12648,32 +12664,49 @@ void AuraData::Unpack(CGUnit_C* unit, uint32_t time, CDataStore* msg) {
     }
 }
 
+// Port: the box of the slots is made with the first slot, and stays to the end of the unit: the number of slots never
+// goes down, and an emptied slot keeps what it held but its spell. The entity of the unit owns the box when there is
+// one; a unit without entity frees it itself.
+void CGUnit_C::MakeAuras() {
+    this->m_auras = new UnitAuras();
+
+    if (this->m_entity) {
+        bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_AURAS, this->m_auras);
+        STORM_ASSERT(attached);
+        static_cast<void>(attached);
+    }
+}
+
 void CGUnit_C::AddAuraSlot(uint8_t slot) {
-    uint32_t count = this->m_auraData.m_count == 0xFFFFFFFF ? this->m_auraData.m_dynamic.m_count : this->m_auraData.m_count;
+    uint32_t count = this->GetAuraCount();
 
     if (count > slot) {
         return;
     }
 
-    this->m_auraData.SetCount(slot + 1);
-
-    for (uint32_t i = count; i <= slot; i++) {
-        this->m_auraData[i].m_spellId = 0;
+    if (!this->m_auras) {
+        this->MakeAuras();
     }
 
-    for (uint32_t j = 0; j < sizeof(this->m_sortedAuras) / sizeof(this->m_sortedAuras[0]); j++) {
-        this->m_sortedAuras[j].SetCount(slot + 1);
+    this->m_auras->m_data.SetCount(slot + 1);
+
+    for (uint32_t i = count; i <= slot; i++) {
+        this->m_auras->m_data[i].m_spellId = 0;
+    }
+
+    for (uint32_t j = 0; j < sizeof(this->m_auras->m_sorted) / sizeof(this->m_auras->m_sorted[0]); j++) {
+        this->m_auras->m_sorted[j].SetCount(slot + 1);
 
         for (uint32_t i = count; i <= slot; i++) {
-            this->m_sortedAuras[j][i].m_auraIndex = 256;
-            this->m_sortedAuras[j][i].m_spellId = 0;
+            this->m_auras->m_sorted[j][i].m_auraIndex = 256;
+            this->m_auras->m_sorted[j][i].m_spellId = 0;
         }
     }
 
-    this->m_handItemSpellIds.SetCount(slot + 1);
+    this->m_auras->m_handItemSpellIds.SetCount(slot + 1);
 
     for (uint32_t i = count; i <= slot; i++) {
-        this->m_handItemSpellIds[i] = 0;
+        this->m_auras->m_handItemSpellIds[i] = 0;
     }
 }
 
@@ -12681,11 +12714,17 @@ void CGUnit_C::OnAuraUpdate(CDataStore* msg, bool updateAll) {
     uint32_t time = OsGetAsyncTimeMs();
     uint32_t oldCount = this->GetAuraCount();
     AuraData* oldAuras = static_cast<AuraData*>(alloca(sizeof(AuraData) * oldCount));
-    memcpy(oldAuras, &this->m_auraData[0], sizeof(AuraData) * oldCount);
     uint8_t updated[256];
 
+    if (oldCount) {
+        memcpy(oldAuras, &this->m_auras->m_data[0], sizeof(AuraData) * oldCount);
+    }
+
     if (updateAll) {
-        memset(&this->m_auraData[0], 0, sizeof(AuraData) * this->GetAuraCount());
+        if (oldCount) {
+            memset(&this->m_auras->m_data[0], 0, sizeof(AuraData) * oldCount);
+        }
+
         memset(updated, 1, sizeof(updated));
     } else {
         memset(updated, 0, sizeof(updated));
@@ -12696,7 +12735,7 @@ void CGUnit_C::OnAuraUpdate(CDataStore* msg, bool updateAll) {
         msg->Get(slot);
         updated[slot] = 1;
         this->AddAuraSlot(slot);
-        this->m_auraData[slot].Unpack(this, time, msg);
+        this->m_auras->m_data[slot].Unpack(this, time, msg);
     }
 
     this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_SORTED_AURAS_VALID;
@@ -12710,9 +12749,9 @@ void CGUnit_C::OnAuraUpdate(CDataStore* msg, bool updateAll) {
 
         int32_t oldSpellId = oldAuras[i].m_spellId;
         uint32_t oldActive = oldAuras[i].m_flags & AURA_FLAG_EFFECT_MASK;
-        int32_t spellId = this->m_auraData[i].m_spellId;
+        int32_t spellId = this->m_auras->m_data[i].m_spellId;
         bool wasActive = oldSpellId && oldActive;
-        bool stillActive = oldSpellId == spellId && (this->m_auraData[i].m_flags & AURA_FLAG_EFFECT_MASK);
+        bool stillActive = oldSpellId == spellId && (this->m_auras->m_data[i].m_flags & AURA_FLAG_EFFECT_MASK);
 
         if ((wasActive && !stillActive) || !spellId) {
             if (updateAll) {
@@ -12736,7 +12775,7 @@ void CGUnit_C::OnAuraUpdate(CDataStore* msg, bool updateAll) {
         bool hadOld = i < oldCount;
         int32_t oldSpellId = hadOld ? oldAuras[i].m_spellId : 0;
         uint32_t oldActive = hadOld ? oldAuras[i].m_flags & AURA_FLAG_EFFECT_MASK : 0;
-        AuraData& aura = this->m_auraData[i];
+        AuraData& aura = this->m_auras->m_data[i];
         int32_t spellId = aura.m_spellId;
         bool same = oldSpellId == spellId && oldActive;
 
@@ -14521,7 +14560,7 @@ bool CGUnit_C::AffectedByAura(int32_t auraType, const SpellRec* spell) const {
     SpellRec auraSpell;
 
     for (uint32_t i = 0; i < this->GetAuraCount(); i++) {
-        const AuraData* aura = &const_cast<CGUnit_C*>(this)->m_auraData[i];
+        const AuraData* aura = &this->m_auras->m_data[i];
 
         if (!g_spellDB.GetRecord(aura->m_spellId, &auraSpell)) {
             continue;
@@ -14728,8 +14767,8 @@ bool CGUnit_C::HasDispellableAura(int32_t dispelType, int32_t harmful, bool mech
     }
 
     for (uint32_t i = 0; i < this->GetAuraCount(); i++) {
-        uint32_t count = this->m_auraData.m_count == 0xFFFFFFFF ? this->m_auraData.m_dynamic.m_count : this->m_auraData.m_count;
-        AuraData* aura = i < count ? &this->m_auraData[i] : nullptr;
+        uint32_t count = this->GetAuraCount();
+        AuraData* aura = i < count ? &this->m_auras->m_data[i] : nullptr;
 
         if (harmful == 1 && (aura->m_flags & AURA_FLAG_HARMFUL)) {
             continue;
@@ -14737,7 +14776,7 @@ bool CGUnit_C::HasDispellableAura(int32_t dispelType, int32_t harmful, bool mech
 
         SpellRec spell;
 
-        if (!g_spellDB.GetRecord(this->m_auraData[i].m_spellId, &spell) || (spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_PASSIVE)) {
+        if (!g_spellDB.GetRecord(this->m_auras->m_data[i].m_spellId, &spell) || (spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_PASSIVE)) {
             continue;
         }
 
@@ -14757,15 +14796,15 @@ bool CGUnit_C::HasDispellableAura(int32_t dispelType, int32_t harmful, bool mech
         if (charmed) {
             bool charm = false;
 
-            if ((spell.m_effect[0] == SPELL_AURA_MOD_CHARM || spell.m_effect[0] == SPELL_AURA_AOE_CHARM || spell.m_effect[0] == SPELL_AURA_MOD_POSSESS) && (this->m_auraData[i].m_flags & AURA_FLAG_EFFECT_0)) {
+            if ((spell.m_effect[0] == SPELL_AURA_MOD_CHARM || spell.m_effect[0] == SPELL_AURA_AOE_CHARM || spell.m_effect[0] == SPELL_AURA_MOD_POSSESS) && (this->m_auras->m_data[i].m_flags & AURA_FLAG_EFFECT_0)) {
                 charm = true;
             }
 
-            if ((spell.m_effect[1] == SPELL_AURA_MOD_CHARM || spell.m_effect[1] == SPELL_AURA_AOE_CHARM || spell.m_effect[1] == SPELL_AURA_MOD_POSSESS) && (this->m_auraData[i].m_flags & AURA_FLAG_EFFECT_1)) {
+            if ((spell.m_effect[1] == SPELL_AURA_MOD_CHARM || spell.m_effect[1] == SPELL_AURA_AOE_CHARM || spell.m_effect[1] == SPELL_AURA_MOD_POSSESS) && (this->m_auras->m_data[i].m_flags & AURA_FLAG_EFFECT_1)) {
                 charm = true;
             }
 
-            if ((spell.m_effect[2] == SPELL_AURA_MOD_CHARM || spell.m_effect[2] == SPELL_AURA_AOE_CHARM || spell.m_effect[2] == SPELL_AURA_MOD_POSSESS) && (this->m_auraData[i].m_flags & AURA_FLAG_EFFECT_2)) {
+            if ((spell.m_effect[2] == SPELL_AURA_MOD_CHARM || spell.m_effect[2] == SPELL_AURA_AOE_CHARM || spell.m_effect[2] == SPELL_AURA_MOD_POSSESS) && (this->m_auras->m_data[i].m_flags & AURA_FLAG_EFFECT_2)) {
                 charm = true;
             }
 
@@ -15204,12 +15243,12 @@ bool CGUnit_C::CheckAndReportSpellInhibitFlags(PendingSpellCast* cast, const Spe
 }
 
 void CGUnit_C::InsertSortedAura(uint32_t sortedAurasIndex, uint32_t auraSlot, int32_t sortedAurasSlot) {
-    STORM_ASSERT(auraSlot < m_auraData.Count());
-    STORM_ASSERT(static_cast<uint32_t>(sortedAurasSlot) < m_sortedAuras[sortedAurasIndex].Count());
+    STORM_ASSERT(auraSlot < this->GetAuraCount());
+    STORM_ASSERT(static_cast<uint32_t>(sortedAurasSlot) < m_auras->m_sorted[sortedAurasIndex].Count());
 
-    AuraData* aura = auraSlot < this->GetAuraCount() ? &this->m_auraData[auraSlot] : nullptr;
+    AuraData* aura = auraSlot < this->GetAuraCount() ? &this->m_auras->m_data[auraSlot] : nullptr;
     WOWGUID player = ClntObjMgrGetActivePlayer();
-    TSCGrowableArray<SortedAuraInfo, 16>& sorted = this->m_sortedAuras[sortedAurasIndex];
+    TSCGrowableArray<SortedAuraInfo, 16>& sorted = this->m_auras->m_sorted[sortedAurasIndex];
 
     if (sortedAurasSlot) {
         if (CGSpellBook::IsAuraCaster(player, &aura->m_creator)) {
@@ -15217,7 +15256,7 @@ void CGUnit_C::InsertSortedAura(uint32_t sortedAurasIndex, uint32_t auraSlot, in
 
             for (; i >= 0; i--) {
                 uint32_t otherIndex = sorted[i].m_auraIndex;
-                AuraData* other = otherIndex < this->GetAuraCount() ? &this->m_auraData[otherIndex] : nullptr;
+                AuraData* other = otherIndex < this->GetAuraCount() ? &this->m_auras->m_data[otherIndex] : nullptr;
 
                 if (CGSpellBook::IsAuraCaster(player, &other->m_creator)) {
                     break;
@@ -15249,12 +15288,18 @@ void CGUnit_C::InsertSortedAura(uint32_t sortedAurasIndex, uint32_t auraSlot, in
 }
 
 void CGUnit_C::SortAuras() {
+    if (!this->m_auras) {
+        // Port: no slot, nothing to sort.
+        this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_SORTED_AURAS_VALID;
+        return;
+    }
+
     for (uint32_t list = 0; list < 2; list++) {
-        TSCGrowableArray<SortedAuraInfo, 16>& sorted = this->m_sortedAuras[list];
+        TSCGrowableArray<SortedAuraInfo, 16>& sorted = this->m_auras->m_sorted[list];
         uint32_t i = 0;
 
         while (i < this->GetAuraCount() && sorted[i].m_spellId) {
-            AuraData& aura = this->m_auraData[sorted[i].m_auraIndex];
+            AuraData& aura = this->m_auras->m_data[sorted[i].m_auraIndex];
 
             if (aura.m_spellId == sorted[i].m_spellId && (aura.m_flags & AURA_FLAG_EFFECT_MASK)) {
                 i++;
@@ -15277,35 +15322,35 @@ void CGUnit_C::SortAuras() {
     for (uint32_t index = this->GetAuraCount(); index; ) {
         index--;
 
-        AuraData* aura = index < this->GetAuraCount() ? &this->m_auraData[index] : nullptr;
+        AuraData* aura = index < this->GetAuraCount() ? &this->m_auras->m_data[index] : nullptr;
 
         if (!aura->m_spellId || !(aura->m_flags & AURA_FLAG_EFFECT_MASK) || !g_spellDB.GetRecord(aura->m_spellId, &spell)) {
             continue;
         }
 
-        if (!CGSpellBook::CanShowAura(&spell, &aura->m_creator, (this->m_auraData[index].m_flags & AURA_FLAG_SELF_CAST) != 0)) {
+        if (!CGSpellBook::CanShowAura(&spell, &aura->m_creator, (this->m_auras->m_data[index].m_flags & AURA_FLAG_SELF_CAST) != 0)) {
             continue;
         }
 
         for (uint32_t j = 0; j < this->GetAuraCount(); j++) {
-            if (this->m_sortedAuras[0][j].m_spellId <= 0) {
+            if (this->m_auras->m_sorted[0][j].m_spellId <= 0) {
                 this->InsertSortedAura(0, index, j);
                 break;
             }
 
-            if (this->m_sortedAuras[0][j].m_spellId == aura->m_spellId && this->m_sortedAuras[0][j].m_auraIndex == index) {
+            if (this->m_auras->m_sorted[0][j].m_spellId == aura->m_spellId && this->m_auras->m_sorted[0][j].m_auraIndex == index) {
                 break;
             }
         }
 
         if ((!(aura->m_flags & AURA_FLAG_HARMFUL) && CGSpellBook::FindRaidBuff(aura->m_spellId)) || ((aura->m_flags & AURA_FLAG_HARMFUL) && CGSpellBook::FindRaidDispel(spell.m_dispelType))) {
             for (uint32_t j = 0; j < this->GetAuraCount(); j++) {
-                if (this->m_sortedAuras[1][j].m_spellId <= 0) {
+                if (this->m_auras->m_sorted[1][j].m_spellId <= 0) {
                     this->InsertSortedAura(1, index, j);
                     break;
                 }
 
-                if (this->m_sortedAuras[1][j].m_spellId == aura->m_spellId && this->m_sortedAuras[1][j].m_auraIndex == index) {
+                if (this->m_auras->m_sorted[1][j].m_spellId == aura->m_spellId && this->m_auras->m_sorted[1][j].m_auraIndex == index) {
                     break;
                 }
             }
@@ -15333,11 +15378,11 @@ uint32_t CGUnit_C::GetSortedAuraSlot(int32_t index, const char* name, const char
         return 0xFFFFFFFF;
     }
 
-    TSCGrowableArray<SortedAuraInfo, 16>& sorted = this->m_sortedAuras[(filter & BUFF_FILTER_RAID) != 0];
+    TSCGrowableArray<SortedAuraInfo, 16>& sorted = this->m_auras->m_sorted[(filter & BUFF_FILTER_RAID) != 0];
 
     for (uint32_t i = 0; i < this->GetAuraCount(); i++) {
         uint32_t auraIndex = sorted[i].m_auraIndex;
-        AuraData* aura = auraIndex < this->GetAuraCount() ? &this->m_auraData[auraIndex] : nullptr;
+        AuraData* aura = auraIndex < this->GetAuraCount() ? &this->m_auras->m_data[auraIndex] : nullptr;
 
         if (!aura || !aura->m_spellId || helpful != !(aura->m_flags & AURA_FLAG_HARMFUL)) {
             continue;
@@ -15444,7 +15489,7 @@ void CGUnit_C::AuraVisionUpdated(uint8_t vision) {
     for (uint32_t i = 0; i < this->GetAuraCount(); i++) {
         SpellRec spell;
 
-        if (!g_spellDB.GetRecord(this->m_auraData[i].m_spellId, &spell)) {
+        if (!g_spellDB.GetRecord(this->m_auras->m_data[i].m_spellId, &spell)) {
             continue;
         }
 
@@ -15479,7 +15524,7 @@ void CGUnit_C::ScanAuraSpellsOnDisplayUpdate() {
     for (uint32_t i = this->GetAuraCount(); i; ) {
         i--;
 
-        int32_t spellId = this->m_auraData[i].m_spellId;
+        int32_t spellId = this->m_auras->m_data[i].m_spellId;
 
         if (spellId && g_spellDB.GetRecord(spellId, &spell)) {
             this->AddAuraEffect(i, &spell);
@@ -15488,27 +15533,27 @@ void CGUnit_C::ScanAuraSpellsOnDisplayUpdate() {
 }
 
 void CGUnit_C::AddAuraEffect(uint32_t index, const SpellRec* spell) {
-    uint32_t count = this->m_handItemSpellIds.m_count == 0xFFFFFFFF ? this->m_handItemSpellIds.m_dynamic.m_count : this->m_handItemSpellIds.m_count;
+    uint32_t count = this->GetAuraCount();
 
     if (index >= count) {
         return;
     }
 
-    int32_t spellId = this->m_auraData[index].m_spellId;
+    int32_t spellId = this->m_auras->m_data[index].m_spellId;
     bool hasSpell = spell != nullptr;
 
-    if (this->m_handItemSpellIds[index]) {
+    if (this->m_auras->m_handItemSpellIds[index]) {
         if (!hasSpell) {
             goto store;
         }
 
-        if (this->m_handItemSpellIds[index] == static_cast<uint32_t>(spell->m_ID)) {
+        if (this->m_auras->m_handItemSpellIds[index] == static_cast<uint32_t>(spell->m_ID)) {
             return;
         }
 
         SpellRec current;
 
-        if (g_spellDB.GetRecord(this->m_handItemSpellIds[index], &current) && current.m_spellPriority > spell->m_spellPriority) {
+        if (g_spellDB.GetRecord(this->m_auras->m_handItemSpellIds[index], &current) && current.m_spellPriority > spell->m_spellPriority) {
             return;
         }
     }
@@ -15526,7 +15571,7 @@ void CGUnit_C::AddAuraEffect(uint32_t index, const SpellRec* spell) {
     }
 
 store:
-    this->m_handItemSpellIds[index] = spellId;
+    this->m_auras->m_handItemSpellIds[index] = spellId;
 
     if (!hasSpell) {
         return;
@@ -15627,7 +15672,7 @@ store:
 
     {
         PlaySpellVisuaKitData data(spell, kit, SPELL_VISUAL_KIT_STATE);
-        data.m_someGUID = this->m_auraData[index].m_creator;
+        data.m_someGUID = this->m_auras->m_data[index].m_creator;
         this->PlaySpellVisualKit(data);
     }
 
@@ -15638,7 +15683,7 @@ handItems:
 }
 
 void CGUnit_C::RemoveAuraEffect(uint32_t index, const SpellRec* spell) {
-    uint32_t count = this->m_handItemSpellIds.m_count == 0xFFFFFFFF ? this->m_handItemSpellIds.m_dynamic.m_count : this->m_handItemSpellIds.m_count;
+    uint32_t count = this->GetAuraCount();
 
     if (index >= count) {
         return;
@@ -15713,11 +15758,11 @@ void CGUnit_C::RemoveAuraEffect(uint32_t index, const SpellRec* spell) {
         }
     }
 
-    if (!this->m_handItemSpellIds[index]) {
+    if (!this->m_auras->m_handItemSpellIds[index]) {
         return;
     }
 
-    this->ReleaseAurasBySpell(this->m_handItemSpellIds[index]);
+    this->ReleaseAurasBySpell(this->m_auras->m_handItemSpellIds[index]);
 
     float alpha = this->GetBaseAlpha();
     uint32_t time = 1000;
@@ -15732,7 +15777,7 @@ void CGUnit_C::RemoveAuraEffect(uint32_t index, const SpellRec* spell) {
 
     this->DoFade(alpha, time);
 
-    uint32_t auraSpellId = this->m_handItemSpellIds[index];
+    uint32_t auraSpellId = this->m_auras->m_handItemSpellIds[index];
 
     for (CEffect* effect = this->m_procEffects; effect; ) {
         CEffect* next = effect->m_next;
@@ -15744,7 +15789,7 @@ void CGUnit_C::RemoveAuraEffect(uint32_t index, const SpellRec* spell) {
         effect = next;
     }
 
-    this->ClearSpellEffect(this->m_handItemSpellIds[index], 1);
+    this->ClearSpellEffect(this->m_auras->m_handItemSpellIds[index], 1);
 
     const SpellVisualRec* visual = GetSpellVisual(spell);
 
@@ -15757,7 +15802,7 @@ void CGUnit_C::RemoveAuraEffect(uint32_t index, const SpellRec* spell) {
         }
     }
 
-    this->m_handItemSpellIds[index] = 0;
+    this->m_auras->m_handItemSpellIds[index] = 0;
 }
 
 void CGUnit_C::SetUICastingSpell(int32_t spellId, const WOWGUID& target, int32_t castTime) {
@@ -15821,9 +15866,9 @@ void CGUnit_C::OnChannelSpellChanged(int32_t oldSpell) {
             this->m_fishingLineEffect = nullptr;
         }
 
-        for (uint32_t i = 0; i < (this->m_handItemSpellIds.m_count == 0xFFFFFFFF ? this->m_handItemSpellIds.m_dynamic.m_count : this->m_handItemSpellIds.m_count); i++) {
-            if (this->m_handItemSpellIds[i] && this->m_handItemSpellIds[i] == static_cast<uint32_t>(oldSpell)) {
-                this->m_handItemSpellIds[i] = 0;
+        for (uint32_t i = 0; i < this->GetAuraCount(); i++) {
+            if (this->m_auras->m_handItemSpellIds[i] && this->m_auras->m_handItemSpellIds[i] == static_cast<uint32_t>(oldSpell)) {
+                this->m_auras->m_handItemSpellIds[i] = 0;
             }
         }
     }
@@ -19019,7 +19064,7 @@ void CGUnit_C::CancelShapeshiftForMount() {
     SpellRec spell;
 
     for (uint32_t i = 0; i < this->GetAuraCount(); i++) {
-        AuraData& aura = this->m_auraData[i];
+        AuraData& aura = this->m_auras->m_data[i];
 
         if (!(aura.m_flags & AURA_FLAG_CANCELABLE) || !g_spellDB.GetRecord(aura.m_spellId, &spell)) {
             continue;
@@ -19278,8 +19323,8 @@ float CGUnit_C::GetHeightAboveGround() {
 }
 
 void CGUnit_C::RemoveChannelEffects(int32_t spellId) {
-    for (uint32_t i = 0; i < (this->m_handItemSpellIds.m_count == 0xFFFFFFFF ? this->m_handItemSpellIds.m_dynamic.m_count : this->m_handItemSpellIds.m_count); i++) {
-        if (this->m_handItemSpellIds[i] == static_cast<uint32_t>(spellId)) {
+    for (uint32_t i = 0; i < this->GetAuraCount(); i++) {
+        if (this->m_auras->m_handItemSpellIds[i] == static_cast<uint32_t>(spellId)) {
             return;
         }
     }
@@ -22225,7 +22270,7 @@ bool CGUnit_C::CheckSelfResurrect() {
     }
 
     for (uint32_t i = 0; i < this->GetAuraCount(); i++) {
-        if (!g_spellDB.GetRecord(this->m_auraData[i].m_spellId, &spell)) {
+        if (!g_spellDB.GetRecord(this->m_auras->m_data[i].m_spellId, &spell)) {
             continue;
         }
 
@@ -22245,7 +22290,7 @@ void CGUnit_C::CheckApplyPeriodicClientTriggers() {
     SpellRec spell;
 
     for (uint32_t i = 0; i < this->GetAuraCount(); i++) {
-        if (!g_spellDB.GetRecord(this->m_auraData[i].m_spellId, &spell)) {
+        if (!g_spellDB.GetRecord(this->m_auras->m_data[i].m_spellId, &spell)) {
             continue;
         }
 

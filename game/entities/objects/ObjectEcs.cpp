@@ -5,6 +5,7 @@
 #include "game/ecs/Ecs.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Object_C.h"
+#include "game/entities/units/UnitAuras.h"
 
 // Port: opened by the first line, so that a client with no extension has no such file.
 static HSLOG s_log;
@@ -58,6 +59,16 @@ static uint64_t Find(uint64_t guid) {
     return object ? object->m_entity : 0;
 }
 
+// The entity that owned a box died or released it: its memory goes, and nothing else is touched.
+static void FreeBox(uint32_t box, void* data) {
+    switch (box) {
+        case Ecs::BOX_AURAS: {
+            delete static_cast<UnitAuras*>(data);
+            break;
+        }
+    }
+}
+
 static void Log(const char* name, int32_t level, const char* text) {
     static const char* const levels[3] = { "", "warning: ", "error: " };
 
@@ -80,12 +91,13 @@ void EcsClientInitialize() {
     Ecs::SetFatal(Fatal);
 #endif
 
-    Ecs::Client client;
+    Ecs::Client client = {};
     client.ready = Ready;
     client.fieldCount = FieldCount;
     client.fields = Fields;
     client.transform = Transform;
     client.find = Find;
     client.log = Log;
+    client.freeBox = FreeBox;
     Ecs::SetClient(client);
 }

@@ -33,6 +33,11 @@ namespace Ecs {
         void* object;
     };
 
+    // One for each kind of box, on every unit and player from birth: null while there is no data.
+    struct BoxSlot {
+        void* data;
+    };
+
     enum Mode : uint32_t {
         MODE_NONE,   // not in a callback: setup
         MODE_EVENT,  // enter, world enter, field changes: reads and writes
@@ -127,6 +132,7 @@ namespace Ecs {
         ecs_entity_t legacyId;
         ecs_entity_t lifeId;
         ecs_entity_t announcedId;
+        ecs_entity_t boxIds[NUM_BOXES];
         ecs_table_t* birthTables[NUM_TYPES];
         ecs_query_t* transformQuery;
 

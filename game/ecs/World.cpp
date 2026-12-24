@@ -101,6 +101,29 @@ namespace Ecs {
         return ecs_component_init(world, &desc);
     }
 
+    // The entity loses its box: it dies, or the world ends. Only the memory goes; the table is locked meanwhile.
+    static void FreeBoxes(ecs_iter_t* it, uint32_t box) {
+        BoxSlot* slots = static_cast<BoxSlot*>(ecs_field_w_size(it, sizeof(BoxSlot), 0));
+
+        for (int32_t i = 0; i < it->count; i++) {
+            if (slots[i].data) {
+                if (s_host->client.freeBox) {
+                    s_host->client.freeBox(box, slots[i].data);
+                }
+
+                slots[i].data = nullptr;
+            }
+        }
+    }
+
+    static void FreeAuras(ecs_iter_t* it) {
+        FreeBoxes(it, BOX_AURAS);
+    }
+
+    static bool HasBoxes(uint32_t typeId) {
+        return typeId == 3 || typeId == 4;
+    }
+
     void Initialize() {
         if (s_host) {
             return;
@@ -131,6 +154,15 @@ namespace Ecs {
         host->lifeId = NewComponent(world, sizeof(Life), alignof(Life));
         host->announcedId = ecs_new_low_id(world);
 
+        static const ecs_iter_action_t freeBox[NUM_BOXES] = { FreeAuras };
+
+        for (uint32_t box = 0; box < NUM_BOXES; box++) {
+            host->boxIds[box] = NewComponent(world, sizeof(BoxSlot), alignof(BoxSlot));
+            ecs_type_hooks_t hooks = {};
+            hooks.on_remove = freeBox[box];
+            ecs_set_hooks_id(world, host->boxIds[box], &hooks);
+        }
+
         // One table for each kind of object: an entity is born with all its components, in one move. Items and
         // containers have no place in the world.
         for (uint32_t typeId = 0; typeId < NUM_TYPES; typeId++) {
@@ -141,6 +173,12 @@ namespace Ecs {
 
             if (typeId != 1 && typeId != 2) {
                 table = ecs_table_add_id(world, table, host->transformId);
+            }
+
+            if (HasBoxes(typeId)) {
+                for (uint32_t box = 0; box < NUM_BOXES; box++) {
+                    table = ecs_table_add_id(world, table, host->boxIds[box]);
+                }
             }
 
             host->birthTables[typeId] = table;
@@ -219,6 +257,12 @@ namespace Ecs {
 
         if (typeId != 1 && typeId != 2) {
             memset(ecs_get_mut_id(world, entity, host->transformId), 0, sizeof(ext_transform));
+        }
+
+        if (HasBoxes(typeId)) {
+            for (uint32_t box = 0; box < NUM_BOXES; box++) {
+                static_cast<BoxSlot*>(ecs_get_mut_id(world, entity, host->boxIds[box]))->data = nullptr;
+            }
         }
 
         Life* life = LifeOf(entity);
@@ -334,6 +378,53 @@ namespace Ecs {
 
     uint32_t ObjectCount() {
         return s_host ? s_host->objectCount : 0;
+    }
+
+    // ---- Boxes
+
+    static BoxSlot* SlotOf(uint64_t entity, Box box) {
+        Host* host = s_host;
+
+        if (!host || !entity || box >= NUM_BOXES || !ecs_is_alive(host->world, entity)) {
+            return nullptr;
+        }
+
+        return static_cast<BoxSlot*>(ecs_get_mut_id(host->world, entity, host->boxIds[box]));
+    }
+
+    bool BoxAttach(uint64_t entity, Box box, void* data) {
+        BoxSlot* slot = SlotOf(entity, box);
+
+        if (!slot || !data) {
+            return false;
+        }
+
+        if (slot->data) {
+            // Writing over it would lose the first one for good.
+            HostLog(2, "a box is attached to an entity that has one already: refused");
+            return false;
+        }
+
+        slot->data = data;
+        return true;
+    }
+
+    void BoxRelease(uint64_t entity, Box box) {
+        BoxSlot* slot = SlotOf(entity, box);
+
+        if (slot && slot->data) {
+            void* data = slot->data;
+            slot->data = nullptr;
+
+            if (s_host->client.freeBox) {
+                s_host->client.freeBox(box, data);
+            }
+        }
+    }
+
+    void* BoxOf(uint64_t entity, Box box) {
+        const BoxSlot* slot = SlotOf(entity, box);
+        return slot ? slot->data : nullptr;
     }
 
     // ---- The world of the game

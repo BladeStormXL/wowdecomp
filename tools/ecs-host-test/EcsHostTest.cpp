@@ -1214,6 +1214,102 @@ int main(int argc, char** argv) {
         s_log.clear();
     }
 
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("boxes: memory of the client that the entity of a unit owns");
+    {
+        static std::vector<std::pair<uint32_t, void*>> freed;
+        freed.clear();
+        s_log.clear();
+        Ecs::Client client = MakeClient();
+        client.freeBox = [](uint32_t box, void* data) {
+            freed.push_back({ box, data });
+            delete[] static_cast<uint32_t*>(data);
+        };
+        Ecs::SetClient(client);
+        Ecs::WorldEnter(1);
+        Object* unit = Create(0xB001, 3);
+        Object* player = Create(0xB002, 4);
+        Object* chest = Create(0xB003, 5);
+        Object* item = Create(0xB004, 1);
+        Frame();
+
+        // Null from birth, and only units and players have the place for one.
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == nullptr && Ecs::BoxOf(player->entity, Ecs::BOX_AURAS) == nullptr);
+        uint32_t* refused = new uint32_t[4];
+        CHECK(!Ecs::BoxAttach(0, Ecs::BOX_AURAS, refused));
+        CHECK(!Ecs::BoxAttach(chest->entity, Ecs::BOX_AURAS, refused));
+        CHECK(!Ecs::BoxAttach(item->entity, Ecs::BOX_AURAS, refused));
+        CHECK(!Ecs::BoxAttach(unit->entity, Ecs::NUM_BOXES, refused));
+        CHECK(!Ecs::BoxAttach(unit->entity, Ecs::BOX_AURAS, nullptr));
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == nullptr && s_log.empty());
+
+        uint32_t* first = new uint32_t[4];
+        CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_AURAS, first));
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == first);
+
+        // A second one would lose the first: refused, the first stays, the caller keeps the second.
+        CHECK(!Ecs::BoxAttach(unit->entity, Ecs::BOX_AURAS, refused));
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == first && LogLines("has one already") == 1);
+        delete[] refused;
+
+        // Out of range and back, and moved to other tables by a component of an extension: the box follows.
+        OutOfRange(unit);
+        Frame();
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == first);
+        Return(unit);
+        Frame();
+        const ext_api* table = Ecs::Open("boxes");
+        CHECK(table && table->component_register(table, "boxes.Data", 16, 8, EXT_KIND_UNIT | EXT_KIND_PLAYER) != 0);
+        Frame();
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == first);
+        OutOfRange(unit);
+        Frame();
+        Return(unit);
+        Frame();
+        Ecs::Close(table);
+        Frame();
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == first && freed.empty());
+
+        // Released: freed once, at once, and the place serves again.
+        Ecs::BoxRelease(unit->entity, Ecs::BOX_AURAS);
+        CHECK(freed.size() == 1 && freed[0].first == Ecs::BOX_AURAS && freed[0].second == first);
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == nullptr);
+        Ecs::BoxRelease(unit->entity, Ecs::BOX_AURAS);
+        Ecs::BoxRelease(chest->entity, Ecs::BOX_AURAS);
+        Ecs::BoxRelease(0, Ecs::BOX_AURAS);
+        CHECK(freed.size() == 1);
+        uint32_t* second = new uint32_t[4];
+        CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_AURAS, second));
+
+        // The death of the entity frees it, after the object said it was dying; out of range or not.
+        uint32_t* third = new uint32_t[4];
+        CHECK(Ecs::BoxAttach(player->entity, Ecs::BOX_AURAS, third));
+        Destroy(player);
+        CHECK(freed.size() == 2 && freed[1].second == third);
+        OutOfRange(unit);
+        Destroy(unit);
+        CHECK(freed.size() == 3 && freed[2].second == second);
+        Destroy(chest);
+        Destroy(item);
+        CHECK(freed.size() == 3);
+
+        // The world of the game ends and the box stays with its entity; the end of all the entities frees it.
+        Object* last = Create(0xB005, 3);
+        uint32_t* fourth = new uint32_t[4];
+        CHECK(Ecs::BoxAttach(last->entity, Ecs::BOX_AURAS, fourth));
+        Frame();
+        Ecs::WorldLeave();
+        CHECK(Ecs::BoxOf(last->entity, Ecs::BOX_AURAS) == fourth && freed.size() == 3);
+        Ecs::Shutdown();
+        CHECK(freed.size() == 4 && freed[3].second == fourth);
+        CHECK(Ecs::BoxOf(last->entity, Ecs::BOX_AURAS) == nullptr);
+        uint32_t* late = new uint32_t[4];
+        CHECK(!Ecs::BoxAttach(last->entity, Ecs::BOX_AURAS, late));
+        delete[] late;
+        s_objects.erase(last->guid);
+        delete last;
+        s_log.clear();
+    }
 
     printf("RESULT %s: %d failed of %d checks\n", s_failures.load() ? "FAIL" : "PASS", s_failures.load(), s_checks.load());
     return s_failures.load() ? 1 : 0;

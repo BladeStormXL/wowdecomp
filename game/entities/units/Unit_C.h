@@ -13,6 +13,7 @@
 #include "game/entities/units/Unit.h"
 #include "game/entities/units/Combat.h"
 #include "game/entities/units/AuraData.h"
+#include "game/entities/units/UnitAuras.h"
 #include "game/spells/SpellEnums.h"
 #include "game/spells/SpellTable.h"
 #include "game/data/records/SpellVisualKitRec.h"
@@ -448,9 +449,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     CGChatBubbleFrame* m_chatBubble;
     WOWGUID m_masterLooter;
     WOWGUID m_looter;
-    TSCGrowableArray<AuraData, 16> m_auraData;
-    TSCGrowableArray<SortedAuraInfo, 16> m_sortedAuras [2];
-    TSCGrowableArray<uint32_t, 16> m_handItemSpellIds;
+    UnitAuras* m_auras; // Port: its aura slots, null until the first one is made
     uint8_t m_auraEffectMask [(TOTAL_AURAS + 7) / 8]; // One bit per SPELL_AURA present
     TSGrowableArray<DelayedSpellVisualKit> m_delayedSpellVisualKits;
     uint32_t m_lightningSequence;
@@ -1038,6 +1037,8 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void OnKeyBoneAnimEnd(CM2Model* model, uint32_t boneId, uint32_t sequenceId);
     int32_t OnAttackIconPressed(WOWGUID target, BOOL useGiven);
     int32_t VerifyAttackIconPressed(WOWGUID* target, BOOL useGiven, int32_t checkRange, bool autoTarget, bool showErrors);
+    void MakeAuras();
+    const AuraData& AuraAt(uint32_t index) const;
     void AddAuraSlot(uint8_t slot);
     void SortAuras();
     void ReleaseAurasBySpell(int32_t spellId);
