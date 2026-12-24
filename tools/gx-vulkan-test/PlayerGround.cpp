@@ -1321,7 +1321,7 @@ void CheckFolder(Test& test, Files& files) {
         place.sunDirection = { light.sunDirection[0], light.sunDirection[1], light.sunDirection[2] };
         place.sunColour = { 0.5f, 0.5f, 0.5f };
         place.skyAmbient = place.horizonAmbient = place.groundAmbient = { 0.3f, 0.3f, 0.3f };
-        twice.Check("the sun, and a baked shadow", Camera::Above(40, 902), one, 15.0);
+        twice.Check("the sun, and a baked shadow", Camera::Above(40, 902), one, 1.5);
         const uint8_t* const north = test.Pixel(MIDDLE, 40);
         const uint8_t* const south = test.Pixel(MIDDLE, 200);
         printf("  in the shadow %u %u %u, in the light %u %u %u\n", north[2], north[1], north[0], south[2], south[1], south[0]);
@@ -1336,7 +1336,7 @@ void CheckFolder(Test& test, Files& files) {
         }
 
         twice.m_kinds = { { false, GroundMix::Heights } };
-        twice.Check("hills in the sun", Slanted(701, 1001), hills, 15.0);
+        twice.Check("hills in the sun", Slanted(701, 1001), hills, 1.5);
         twice.Expected("light and shadow");
         Expect(darker, "the baked shadow is where it is with ours");
     }
