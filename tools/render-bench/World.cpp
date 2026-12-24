@@ -16,6 +16,7 @@
 #include "engine/graphics/post-effects/FFX.h"
 #include "engine/ui/frames/CSimpleTop.h"
 #include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/GroundRenderer.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
@@ -634,6 +635,12 @@ static void UpdateWorld(CGCamera* camera, const CRect& window, float elapsedSec)
 
 void WorldSetDecals(bool on) {
     s_decals = on;
+}
+
+void WorldSetOwnGround(bool own) {
+    if (GroundRenderer* const ground = g_theGxDevicePtr->Ground()) {
+        ground->UseOwnPrograms(own);
+    }
 }
 
 /** A place on the ground from the camera of the decals; false where there is none. */

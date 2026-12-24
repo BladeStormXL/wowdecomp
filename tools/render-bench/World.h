@@ -51,6 +51,9 @@ void WorldClose();
  */
 void WorldSetDecals(bool on);
 
+/** Whether our own programs draw the ground of the newer maps where the player has those of the newer client too. For the next frames. */
+void WorldSetOwnGround(bool own);
+
 /**
  * Whether the groups of buildings are drawn only where the portals show them, as in the client. Off, every group in view is drawn.
  *

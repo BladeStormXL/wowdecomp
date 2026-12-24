@@ -137,6 +137,7 @@ static const char USAGE[] =
     "  -groups <n>        no scene: each n-th model of the archives, three copies drawn in groups, compared with the same drawn one by\n"
     "                     one by the programs of the game; needs the debug features\n"
     "  -decals 1          circles of selected units and footprints on the ground ahead of the camera of each scene\n"
+    "  -own-ground 1      our own programs draw the ground of the newer maps, whatever files of the newer client there are\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
     "    map: its ID or its folder's name; yaw: degrees from north to west; pitch: degrees up; time: HH:MM\n"
@@ -344,6 +345,7 @@ struct Options {
     int32_t unready = 0;
     /// Circles and footprints on the ground of each scene.
     int32_t decals = 0;
+    bool ownGround = false;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -773,6 +775,7 @@ static void OpenScene() {
     BuildingDraw::SetEnabled(!s_options.oldBuildings);
     WorldSetPortals(s_options.portals);
     WorldSetDecals(s_options.decals != 0);
+    WorldSetOwnGround(s_options.ownGround);
     WorldSetOcclusion(s_options.occlusion);
     const int32_t mapId = WorldFindMap(scene.map.c_str());
     const C3Vector position(scene.position[0], scene.position[1], scene.position[2]);
@@ -1977,6 +1980,8 @@ static int Run(int argc, char** argv) {
             s_options.queries = static_cast<uint32_t>(atoi(value));
         } else if (option == "-pictures") {
             s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
+        } else if (option == "-own-ground") {
+            s_options.ownGround = atoi(value) != 0;
         } else if (option == "-decals") {
             s_options.decals = atoi(value);
         } else if (option == "-formula") {
