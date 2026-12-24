@@ -2,8 +2,10 @@
 #include <cstdio>
 #include <cstring>
 #include <iterator>
+#include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/formats/layouts/ModelChunks.h"
 #include "engine/models/ModelGeometry.h"
+#include "engine/models/ModelSkeletonFile.h"
 #include "engine/models/data/ModelRead.h"
 #include "engine/services/WorldFileNames.h"
 
@@ -44,6 +46,19 @@ bool ModelFileBytes::Make(uint32_t count) {
     return this->bytes != nullptr;
 }
 
+bool ModelFileBytes::Read(const char* fileName) {
+    SFileImpl* file = nullptr;
+
+    if (!SFileOpenFile(fileName, &file)) {
+        return false;
+    }
+
+    const uint32_t count = SFileGetFileSize(file, nullptr);
+    const bool wasRead = count && this->Make(count) && SFileReadFile(file, this->bytes.get(), count, nullptr, nullptr, 0);
+    SFileCloseFile(file);
+    return wasRead;
+}
+
 ModelFileLoad::ModelFileLoad(const char* fileName, uint32_t namedBones)
     : fileName(fileName), m_namedBones(namedBones) {
 }
@@ -68,12 +83,18 @@ void ModelFileLoad::ReadModelFile() {
         return;
     }
 
+    ModelReadContext context;
+
     if (facts.skeletonFile) {
-        this->refusal = this->fileName + ": model: its skeleton is a file of its own (" + std::to_string(facts.skeletonFile) + ")";
-        return;
+        this->skeletonFile = GetModelSkeletonFile(facts.skeletonFile);
+        context.skeleton = this->skeletonFile->data.get();
+
+        if (!context.skeleton) {
+            this->refusal = this->fileName + ": its skeleton: " + this->skeletonFile->refusal;
+            return;
+        }
     }
 
-    ModelReadContext context;
     // Only a file made of chunks names others by number.
     context.names = facts.chunked ? &WorldFileNames::All() : nullptr;
     this->model = ReadModel(this->modelFile.All(), context, report);
@@ -81,6 +102,13 @@ void ModelFileLoad::ReadModelFile() {
     if (!this->model) {
         this->refusal = report.Text();
         return;
+    }
+
+    const SkeletonData& skeleton = *this->model->skeleton;
+
+    if (skeleton.parentFile && this->model->keysFiles.empty() && skeleton.keysFiles.empty()) {
+        // One that is missing leaves the model without the files of its keys: it has those it holds.
+        this->keysSkeletonFile = GetModelSkeletonFile(skeleton.parentFile);
     }
 
     const bool stock = facts.version == Formats::Models::STOCK_VERSION;

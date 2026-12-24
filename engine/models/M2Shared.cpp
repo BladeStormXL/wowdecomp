@@ -22,7 +22,9 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/ModelFileLoad.h"
 #include "engine/models/ModelGeometry.h"
+#include "engine/models/ModelKeysLoad.h"
 #include "engine/models/ModelMaterials.h"
+#include "engine/models/ModelSkeletonFile.h"
 #include "engine/models/ModelSurfaces.h"
 #include "engine/models/data/ModelData.h"
 #include "engine/platform/TimeManager.h"
@@ -56,10 +58,9 @@ static void FreeCancelledLoad(CAsyncObject* object) {
     AsyncFileReadDestroyObject(object);
 }
 
-static void AsyncFileReadFreeNear(CAsyncObject* object) {
-    void* buffer = object->buffer;
+static void FreeCancelledKeys(CAsyncObject* object) {
+    const std::unique_ptr<ModelKeysLoad> keys(static_cast<ModelKeysLoad*>(object->userParseArg));
     AsyncFileReadDestroyObject(object);
-    OsFreeNear(buffer);
 }
 
 uint32_t CM2Shared::AddRef() {
@@ -104,18 +105,6 @@ void CM2Shared::LoadFailedCallback(void* param) {
     CM2Shared* shared = static_cast<CM2Shared*>(param);
     AsyncFileReadDestroyObject(shared->m_asyncObject);
     shared->m_asyncObject = nullptr;
-}
-
-static void MakeAnimFileName(const char* fileName, uint32_t id, uint32_t variation, char* result) {
-    strcpy(result, fileName);
-
-    char* extension = strrchr(result, '.');
-
-    if (extension) {
-        *extension = '\0';
-    }
-
-    sprintf(&result[strlen(result)], "%04d-%02d.anim", id, variation);
 }
 
 #include "engine/models/M2DataInit.inl"
@@ -1214,10 +1203,26 @@ int32_t CM2Shared::FinishLoadingSkinProfile() {
     }
 
     this->m_load->geometry->Finish();
+    this->m_skeletonFile = std::move(this->m_load->skeletonFile);
+    this->m_keysSkeletonFile = std::move(this->m_load->keysSkeletonFile);
     this->m_model = std::move(this->m_load->model);
     this->m_skin = std::move(this->m_load->skin);
     this->m_geometry = std::move(this->m_load->geometry);
     this->m_load.reset();
+
+    const std::span<const ModelSequence> sequences = this->m_model->skeleton->sequences;
+    this->m_sequenceKeys.resize(sequences.size());
+
+    if (this->m_skeletonFile) {
+        this->m_skeletonKeys = &this->m_skeletonFile->keys;
+    } else {
+        this->m_ownSkeletonKeys.resize(sequences.size());
+    }
+
+    for (const ModelSequence& sequence : sequences) {
+        this->m_keysStates.push_back(sequence.flags & ModelSequence::F_KEYS_HELD ? ModelKeysState::Here : ModelKeysState::Apart);
+    }
+
     this->m_loadState = ModelLoadState::Ready;
 
     if (!stockLayout) {
@@ -1399,9 +1404,6 @@ CM2Shared::CM2Shared(CM2Cache* cache) {
     this->m_refCount = 1;
     this->m_asyncObject = nullptr;
     this->m_callbackListTail = &this->m_callbackList;
-    this->m_lowPrioritySequenceCapacity = 0;
-    this->m_lowPrioritySequenceBuffers = nullptr;
-    this->m_lowPrioritySequenceCount = 0;
     this->m_freePrev = nullptr;
     this->m_freeNext = nullptr;
     this->m_freeTime = 0;
@@ -1441,46 +1443,67 @@ int32_t M2Init(uint8_t* base, uint32_t size, M2Data& data) {
     return M2Init(base, size, data, data.name) && M2Init(base, size, data, data.loops) && M2Init(base, size, data, data.sequences) && M2Init(base, size, data, data.sequenceIdxHashById) && M2Init(base, size, data, data.bones) && M2Init(base, size, data, data.boneIndicesById) && M2Init(base, size, data, data.vertices) && M2Init(base, size, data, data.colors) && M2Init(base, size, data, data.textures) && M2Init(base, size, data, data.textureWeights) && M2Init(base, size, data, data.textureTransforms) && M2Init(base, size, data, data.textureIndicesById) && M2Init(base, size, data, data.materials) && M2Init(base, size, data, data.boneCombos) && M2Init(base, size, data, data.textureCombos) && M2Init(base, size, data, data.textureCoordCombos) && M2Init(base, size, data, data.textureWeightCombos) && M2Init(base, size, data, data.textureTransformCombos) && M2Init(base, size, data, data.collisionIndices) && M2Init(base, size, data, data.collisionPositions) && M2Init(base, size, data, data.collisionFaceNormals) && M2Init(base, size, data, data.attachments) && M2Init(base, size, data, data.attachmentIndicesById) && M2Init(base, size, data, data.events) && M2Init(base, size, data, data.lights) && M2Init(base, size, data, data.cameras) && M2Init(base, size, data, data.cameraIndicesById) && M2Init(base, size, data, data.ribbons) && M2Init(base, size, data, data.particles) && (!(data.flags & M2Data::FLAGS::HAS_TEXTURE_COMBINER_COMBOS) || M2Init(base, size, data, data.textureCombinerCombos));
 }
 
-int32_t CM2Shared::FinishLoadingLowPrioritySequence(uint32_t sequenceIndex, uint8_t* buffer, uint32_t size) {
+bool CM2Shared::UseStockKeys(uint32_t sequenceIndex, std::span<std::byte> file) {
     s_sequenceIndex = sequenceIndex;
-    s_sequenceData = buffer;
-    s_sequenceSize = size;
+    s_sequenceData = static_cast<uint8_t*>(static_cast<void*>(file.data()));
+    s_sequenceSize = static_cast<uint32_t>(file.size());
 
-    int32_t result = M2Init(reinterpret_cast<uint8_t*>(this->m_data), this->m_fileSize, *this->m_data);
-    M2Sequence* sequence = &this->m_data->sequences[sequenceIndex];
+    const int32_t result = M2Init(static_cast<uint8_t*>(static_cast<void*>(this->m_data)), this->m_fileSize, *this->m_data);
 
     s_sequenceIndex = 0xFFFFFFFF;
     s_sequenceData = nullptr;
     s_sequenceSize = 0;
 
     if (!result) {
-        DebugLog("Corrupt model sequence data: %s (%d)", this->m_fileName, sequenceIndex);
-        return 0;
+        return false;
     }
 
+    M2Sequence* const sequence = &this->m_data->sequences[sequenceIndex];
     sequence->flags = (sequence->flags & ~M2Sequence::FLAGS::LOAD_STATE_MASK) | M2Sequence::FLAGS::LOADED;
-
-    return 1;
+    return true;
 }
 
-int32_t CM2Shared::FinishLoadingLowPrioritySequence(uint32_t sequenceIndex, CAsyncObject* object) {
-    STORM_ASSERT(m_flags & SHARED_FLAGS::FLAG_MODEL_LOADED);
+bool CM2Shared::FinishLoadingLowPrioritySequence(CM2SequenceLoad& load) {
+    JOBS_ASSERT_SERIAL();
+    ModelKeysLoad& keys = *load.m_keys;
 
-    M2Sequence* sequence = &this->m_data->sequences[sequenceIndex];
-
-    STORM_ASSERT(sequence->flags & 0x00000010);
-
-    if (!this->FinishLoadingLowPrioritySequence(sequenceIndex, static_cast<uint8_t*>(object->buffer), object->size)) {
-        return 0;
+    if (load.m_asyncObject->readFailed) {
+        keys.refusal = keys.fileName + ": the file could not be read";
     }
 
-    for (uint16_t* alias = &sequence->aliasNext; *alias != sequenceIndex; alias = &this->m_data->sequences[*alias].aliasNext) {
-        if (!this->FinishLoadingLowPrioritySequence(*alias, static_cast<uint8_t*>(object->buffer), object->size)) {
-            return 0;
+    if (keys.stockFile) {
+        const std::span<std::byte> file(keys.stockFile.get(), keys.size);
+        this->m_stockKeysFiles.push_back(std::move(keys.stockFile));
+
+        for (const ModelKeysLoad::Part& part : keys.parts) {
+            if (keys.refusal.empty() && !this->UseStockKeys(part.sequence, file)) {
+                keys.refusal = keys.fileName + ": corrupt model sequence data";
+            }
         }
     }
 
-    return 1;
+    if (!keys.refusal.empty()) {
+        CGxDevice::Log("Model keys refused: %s", keys.refusal.c_str());
+    }
+
+    for (ModelKeysLoad::Part& part : keys.parts) {
+        STORM_ASSERT(this->m_keysStates[part.sequence] == ModelKeysState::Loading);
+
+        if (!keys.refusal.empty()) {
+            this->m_keysStates[part.sequence] = ModelKeysState::Refused;
+            continue;
+        }
+
+        this->m_keysStates[part.sequence] = ModelKeysState::Here;
+        this->m_sequenceKeys[part.sequence] = std::move(part.model);
+
+        // Another model may have brought those of a skeleton they share meanwhile: they stay where they are.
+        if (std::unique_ptr<const ModelSequenceKeys>& place = (*this->m_skeletonKeys)[part.sequence]; !place) {
+            place = std::move(part.skeleton);
+        }
+    }
+
+    return keys.refusal.empty();
 }
 
 /** Lets go of the read of a file, which may have failed: the load then says so, whatever was made of the bytes. */
@@ -1634,18 +1657,6 @@ bool CM2Shared::UseStockModel(std::string& reason) {
         }
     }
 
-    uint32_t count = 0;
-
-    for (uint32_t i = 0; i < this->m_data->sequences.count; i++) {
-        if (!(this->m_data->sequences[i].flags & M2Sequence::FLAGS::LOADED)) {
-            count++;
-        }
-    }
-
-    this->m_lowPrioritySequenceBuffers = static_cast<uint8_t**>(SMemAlloc(sizeof(uint8_t*) * count, __FILE__, __LINE__, 8));
-    this->m_lowPrioritySequenceCapacity = count;
-    this->m_lowPrioritySequenceCount = 0;
-
     return true;
 }
 
@@ -1686,7 +1697,6 @@ CM2SequenceLoad::CM2SequenceLoad() {
     this->m_asyncObject = nullptr;
     this->m_shared = nullptr;
     this->m_sequenceIndex = 0;
-    this->m_sequenceBufferIndex = 0;
 }
 
 CM2SequenceLoad::~CM2SequenceLoad() {
@@ -1717,20 +1727,15 @@ int32_t CM2Shared::Load(SFileImpl* file, int32_t flags, CAaBox* boundingBox) {
 
 void CM2Shared::CancelAllDeferredSequences() {
     for (CM2SequenceLoad* load = this->m_sequenceLoads.Head(); !this->m_sequenceLoads.IsEnd(load); load = this->m_sequenceLoads.RawNext(load)) {
-        if (load->m_asyncObject) {
-            if (!AsyncFile::Cancel(load->m_asyncObject, AsyncFileReadFreeNear)) {
-                this->m_lowPrioritySequenceBuffers[load->m_sequenceBufferIndex] = nullptr;
-            }
-
-            load->m_asyncObject = nullptr;
+        if (load->m_asyncObject && !AsyncFile::Cancel(load->m_asyncObject, FreeCancelledKeys)) {
+            // A thread still parses the file: what it works on goes at the end of that read.
+            load->m_keys.release();
         }
+
+        load->m_asyncObject = nullptr;
     }
 
-    if (this->m_flags & SHARED_FLAGS::FLAG_SEQUENCE_CALLBACK) {
-        this->m_flags |= SHARED_FLAGS::FLAG_SEQUENCE_CLEAR_PENDING;
-    } else {
-        this->m_sequenceLoads.Clear();
-    }
+    this->m_sequenceLoads.Clear();
 }
 
 CM2Shared::~CM2Shared() {
@@ -1774,16 +1779,6 @@ CM2Shared::~CM2Shared() {
         SMemFree(this->m_skinSections, __FILE__, __LINE__, 0);
     }
 
-    if (this->m_lowPrioritySequenceCapacity) {
-        for (uint32_t i = 0; i < this->m_lowPrioritySequenceCount; i++) {
-            OsFreeNear(this->m_lowPrioritySequenceBuffers[i]);
-        }
-
-        SMemFree(this->m_lowPrioritySequenceBuffers, __FILE__, __LINE__, 0);
-        this->m_lowPrioritySequenceBuffers = nullptr;
-        this->m_lowPrioritySequenceCapacity = 0;
-    }
-
     this->FreeStockData();
 }
 
@@ -1810,8 +1805,14 @@ void CM2Shared::LowPrioritySequenceLoadedCallback(void* param) {
 
     STORM_ASSERT(shared);
 
+    // The models it moves may let go of the file.
+    shared->AddRef();
     shared->m_flags |= SHARED_FLAGS::FLAG_SEQUENCE_CALLBACK;
-    shared->FinishLoadingLowPrioritySequence(load->m_sequenceIndex, load->m_asyncObject);
+
+    if (!shared->FinishLoadingLowPrioritySequence(*load)) {
+        // What plays goes on.
+        load->m_playbacks.Clear();
+    }
 
     CM2SequencePlayBack* playback = load->m_playbacks.Head();
 
@@ -1847,14 +1848,10 @@ void CM2Shared::LowPrioritySequenceLoadedCallback(void* param) {
         playback = next;
     }
 
-    if (shared->m_flags & SHARED_FLAGS::FLAG_SEQUENCE_CLEAR_PENDING) {
-        shared->m_sequenceLoads.Clear();
-        shared->m_flags &= ~SHARED_FLAGS::FLAG_SEQUENCE_CALLBACK_MASK;
-    } else {
-        load->~CM2SequenceLoad();
-        SMemFree(load, typeid(CM2SequenceLoad).name(), SLOG_OBJECT, 0);
-        shared->m_flags &= ~SHARED_FLAGS::FLAG_SEQUENCE_CALLBACK;
-    }
+    load->~CM2SequenceLoad();
+    SMemFree(load, typeid(CM2SequenceLoad).name(), SLOG_OBJECT, 0);
+    shared->m_flags &= ~SHARED_FLAGS::FLAG_SEQUENCE_CALLBACK;
+    shared->Release();
 }
 
 void CM2Shared::LowPrioritySequenceFailedCallback(void* param) {
@@ -1863,75 +1860,131 @@ void CM2Shared::LowPrioritySequenceFailedCallback(void* param) {
     SMemFree(load, typeid(CM2SequenceLoad).name(), SLOG_OBJECT, 0);
 }
 
+ModelKeysState CM2Shared::GetKeysState(uint32_t sequence) const {
+    if (sequence >= this->m_keysStates.size()) {
+        return ModelKeysState::Refused;
+    }
+
+    if (this->m_keysStates[sequence] == ModelKeysState::Apart && this->GetSkeletonKeys(sequence) && !this->HasLateKeys(sequence)) {
+        // Another model has brought those of the skeleton they share, and this one has none of its own.
+        return ModelKeysState::Here;
+    }
+
+    return this->m_keysStates[sequence];
+}
+
+bool CM2Shared::HasLateKeys(uint32_t sequence) const {
+    return sequence < this->m_model->lateKeys.size() && !this->m_model->lateKeys[sequence].empty();
+}
+
+bool CM2Shared::FindKeysFile(uint32_t index, std::string& fileName) const {
+    const SkeletonData& skeleton = *this->m_model->skeleton;
+
+    while (skeleton.sequences[index].flags & ModelSequence::F_ALIAS) {
+        index = skeleton.sequences[index].aliasNext;
+    }
+
+    const ModelSequence& sequence = skeleton.sequences[index];
+    std::span<const SkeletonData::KeysFile> files = this->m_model->keysFiles.empty() ? skeleton.keysFiles : this->m_model->keysFiles;
+
+    if (files.empty() && this->m_keysSkeletonFile && this->m_keysSkeletonFile->data) {
+        files = this->m_keysSkeletonFile->data->keysFiles;
+    }
+
+    char name[260];
+
+    if (files.empty()) {
+        const std::string_view model = this->m_fileName;
+        snprintf(name, sizeof(name), "%04d-%02d.anim", sequence.id, sequence.variation);
+        fileName = std::string(model.substr(0, model.rfind('.'))) + name;
+        return true;
+    }
+
+    for (const SkeletonData::KeysFile& file : files) {
+        if (file.id == sequence.id && file.variation == sequence.variation && file.file) {
+            WorldFileNames::Find(file.file, "anim", name, sizeof(name));
+            fileName = name;
+            return true;
+        }
+    }
+
+    return false;
+}
+
 CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
-    STORM_ASSERT(m_flags & SHARED_FLAGS::FLAG_MODEL_LOADED);
+    JOBS_ASSERT_SERIAL();
+    STORM_ASSERT(this->m_loadState == ModelLoadState::Ready);
+    STORM_ASSERT(this->GetKeysState(sequenceIndex) == ModelKeysState::Apart);
 
-    M2Sequence* sequence = &this->m_data->sequences[sequenceIndex];
-    STORM_ASSERT((sequence->flags & M2Sequence::FLAGS::LOAD_STATE_MASK) == 0);
-    CM2SequenceLoad* load = this->m_sequenceLoads.NewNode(TSLIST_LINK_BEFORE, 0, 0);
+    std::string fileName;
 
-    if (!load) {
+    if (!this->FindKeysFile(sequenceIndex, fileName)) {
+        DebugLog("Model2: %s names no file for the keys of its sequence %d\n", this->m_fileName, sequenceIndex);
         return nullptr;
     }
-
-    load->m_sequenceIndex = sequenceIndex;
-    load->m_shared = this;
-
-    M2Sequence* alias = sequence;
-
-    while (alias->flags & M2Sequence::FLAGS::ALIAS) {
-        STORM_ASSERT(alias->aliasNext != sequenceIndex);
-        alias = &this->m_data->sequences[alias->aliasNext];
-    }
-
-    char fileName[260];
-    MakeAnimFileName(this->m_fileName, alias->id, alias->variationIndex, fileName);
 
     SFileImpl* file;
 
-    if (!SFile::OpenEx(nullptr, fileName, (this->m_flags & SHARED_FLAGS::FLAG_DIRECT_ACCESS) >> 2, &file)) {
-        DebugLog("Model2: File not found: %s\n", fileName);
-        this->m_sequenceLoads.DeleteNode(load);
+    if (!SFile::OpenEx(nullptr, fileName.c_str(), (this->m_flags & SHARED_FLAGS::FLAG_DIRECT_ACCESS) >> 2, &file)) {
+        DebugLog("Model2: File not found: %s\n", fileName.c_str());
         return nullptr;
     }
 
-    uint32_t size = SFileGetFileSize(file, nullptr);
-    uint8_t* buffer = static_cast<uint8_t*>(OsAllocNear(this->m_data, size));
+    const uint32_t size = SFileGetFileSize(file, nullptr);
 
-    if (!buffer) {
-        this->m_sequenceLoads.DeleteNode(load);
+    if (!size) {
+        DebugLog("Model2: Empty file: %s\n", fileName.c_str());
         SFileCloseFile(file);
         return nullptr;
     }
 
-    load->m_asyncObject = AsyncFileReadAllocObject();
+    std::unique_ptr<ModelKeysLoad> keys = std::make_unique<ModelKeysLoad>(std::move(fileName), this->m_model, this->m_skeletonFile);
+    // The original's structures point into the file.
+    std::byte* const bytes = keys->Make(size, this->m_data != &s_noData ? this->m_data : nullptr);
+    CAsyncObject* const object = bytes ? AsyncFileReadAllocObject() : nullptr;
 
-    if (!load->m_asyncObject) {
+    if (!object) {
         SFileCloseFile(file);
-        OsFreeNear(buffer);
-        this->m_sequenceLoads.DeleteNode(load);
         return nullptr;
     }
 
-    load->m_sequenceBufferIndex = static_cast<uint16_t>(this->m_lowPrioritySequenceCount);
-    this->m_lowPrioritySequenceBuffers[this->m_lowPrioritySequenceCount++] = buffer;
+    const SkeletonData& skeleton = *this->m_model->skeleton;
+    uint16_t index = sequenceIndex;
 
-    sequence->flags |= M2Sequence::FLAGS::LOAD_PENDING;
+    do {
+        if (this->GetKeysState(index) == ModelKeysState::Apart) {
+            ModelKeysLoad::Part& part = keys->parts.emplace_back();
+            part.sequence = index;
+            part.wantsModel = this->HasLateKeys(index);
+            part.wantsSkeleton = !this->GetSkeletonKeys(index) && index < skeleton.lateKeys.size() && !skeleton.lateKeys[index].empty();
+            this->m_keysStates[index] = ModelKeysState::Loading;
 
-    for (uint16_t i = sequence->aliasNext; i != sequenceIndex; i = this->m_data->sequences[i].aliasNext) {
-        this->m_data->sequences[i].flags |= M2Sequence::FLAGS::LOAD_PENDING;
-    }
+            if (index < this->m_data->sequences.count) {
+                this->m_data->sequences[index].flags |= M2Sequence::FLAGS::LOAD_PENDING;
+            }
+        }
 
-    load->m_asyncObject->file = file;
-    load->m_asyncObject->buffer = buffer;
-    load->m_asyncObject->size = size;
-    load->m_asyncObject->userArg = load;
-    load->m_asyncObject->userPostloadCallback = &CM2Shared::LowPrioritySequenceLoadedCallback;
-    load->m_asyncObject->userPostUnloadCallback = &CM2Shared::LowPrioritySequenceFailedCallback;
-    load->m_asyncObject->isRead = 0;
-    load->m_asyncObject->isProcessed = 0;
-    load->m_asyncObject->priority = 125;
-    AsyncFileReadObject(load->m_asyncObject, 0);
+        index = skeleton.sequences[index].aliasNext;
+    } while (index != sequenceIndex);
+
+    CM2SequenceLoad* const load = this->m_sequenceLoads.NewNode(TSLIST_LINK_BEFORE, 0, 0);
+    load->m_sequenceIndex = sequenceIndex;
+    load->m_shared = this;
+    load->m_asyncObject = object;
+    load->m_keys = std::move(keys);
+
+    object->file = file;
+    object->buffer = bytes;
+    object->size = size;
+    object->userArg = load;
+    object->userPostloadCallback = &CM2Shared::LowPrioritySequenceLoadedCallback;
+    object->userPostUnloadCallback = &CM2Shared::LowPrioritySequenceFailedCallback;
+    object->userParseCallback = &ModelKeysLoad::Read;
+    object->userParseArg = load->m_keys.get();
+    object->isRead = 0;
+    object->isProcessed = 0;
+    object->priority = 125;
+    AsyncFileReadObject(object, 0);
 
     return load;
 }

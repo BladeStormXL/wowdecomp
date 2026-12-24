@@ -822,7 +822,7 @@ void ModelReference::CompareKeys(uint32_t sequence, Bytes file, const ModelData&
     }
 
     memcpy(m_bytes.data() + m_keysAt, file.data(), file.size());
-    m_shared->FinishLoadingLowPrioritySequence(sequence, static_cast<uint8_t*>(static_cast<void*>(m_bytes.data() + m_keysAt)), static_cast<uint32_t>(file.size()));
+    differences.Same(m_shared->UseStockKeys(sequence, std::span<std::byte>(m_bytes).subspan(m_keysAt, file.size())), "keys: the original reads the file of a sequence");
     Walk walk(Walk::LATE, differences, *m_data, model);
     walk.sequence = sequence;
     walk.modelKeys = modelKeys;

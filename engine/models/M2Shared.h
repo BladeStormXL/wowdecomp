@@ -20,13 +20,16 @@ struct CM2SequencePlayBack;
 class CM2Shared;
 class CShaderEffect;
 class ModelFileLoad;
+class ModelKeysLoad;
 struct ModelFileBytes;
 class ModelGeometryStore;
 class ModelMaterials;
 class SFileImpl;
 struct ModelData;
 struct ModelSequenceKeys;
+struct ModelSkeletonFile;
 struct ModelSkin;
+struct NearMemoryFree;
 
 class TextureComboList {
     public:
@@ -39,7 +42,8 @@ struct CM2SequenceLoad : public TSLinkedNode<CM2SequenceLoad> {
     CAsyncObject* m_asyncObject;
     CM2Shared* m_shared;
     uint16_t m_sequenceIndex;
-    uint16_t m_sequenceBufferIndex;
+    /// The argument of the read: a read that is cancelled too late keeps it.
+    std::unique_ptr<ModelKeysLoad> m_keys;
     TSList<CM2SequencePlayBack> m_playbacks;
 
     CM2SequenceLoad();
@@ -59,6 +63,18 @@ enum class ModelLoadState : uint8_t {
     Refused,
 };
 
+/** Where the keys of a sequence are. */
+enum class ModelKeysState : uint8_t {
+    /// In a file of their own that nothing has asked for: LoadLowPrioritySequence.
+    Apart,
+    /// On their way.
+    Loading,
+    /// There: in the tracks themselves, or in GetSequenceKeys and GetSkeletonKeys.
+    Here,
+    /// Their file is damaged: they will never come. The reason is in the log, once.
+    Refused,
+};
+
 class CM2Shared {
     public:
     enum SHARED_FLAGS : uint32_t {
@@ -68,9 +84,7 @@ class CM2Shared {
         FLAG_DIRECT_ACCESS = 4,
         FLAG_OWNS_REORDERED_VERTICES = 8,
         FLAG_SEQUENCE_CALLBACK = 0x10,
-        FLAG_SEQUENCE_CLEAR_PENDING = 0x20,
         FLAG_TEXTURE_PRIORITY_AND_DEFERRED_CANCEL = 0x40,
-        FLAG_SEQUENCE_CALLBACK_MASK = 0x30u,
         FLAG_INITIALIZATION_MASK = 0x7Fu,
     };
 
@@ -81,9 +95,8 @@ class CM2Shared {
     CM2Model* m_callbackList;
     CM2Model** m_callbackListTail;
     TSList<CM2SequenceLoad> m_sequenceLoads;
-    uint32_t m_lowPrioritySequenceCapacity;
-    uint8_t** m_lowPrioritySequenceBuffers;
-    uint32_t m_lowPrioritySequenceCount;
+    /// The files of keys m_data points into.
+    std::vector<std::unique_ptr<std::byte[], NearMemoryFree>> m_stockKeysFiles;
     CM2Shared** m_freePrev;
     CM2Shared* m_freeNext;
     uint32_t m_freeTime;
@@ -137,8 +150,12 @@ class CM2Shared {
         return static_cast<uint64_t>(this->m_fileNameHash) << 32 | this->m_number;
     }
     int32_t FinishLoading();
-    int32_t FinishLoadingLowPrioritySequence(uint32_t sequenceIndex, uint8_t* buffer, uint32_t size);
-    int32_t FinishLoadingLowPrioritySequence(uint32_t sequenceIndex, CAsyncObject* object);
+    /// Puts the keys of a file that was read at their place, in the original's structures too for a stock file. False when it is refused.
+    bool FinishLoadingLowPrioritySequence(CM2SequenceLoad& load);
+    /// The file of the keys of a sequence that is not in the file of the model. False when none is named for it.
+    bool FindKeysFile(uint32_t sequence, std::string& fileName) const;
+    /// Whether tracks of the model itself have keys in the file of a sequence.
+    bool HasLateKeys(uint32_t sequence) const;
     int32_t FinishLoadingSkinProfile();
     /**
      * Whether models of this file can be drawn as a group. The groups are drawn after the single models, so this decides the
@@ -157,6 +174,11 @@ class CM2Shared {
     void FreeStockData();
     int32_t InitializeSkinProfile();
     int32_t Load(SFileImpl* file, int32_t flags, CAaBox* boundingBox);
+    /**
+     * Has the file of the keys of a sequence read: ModelKeysState::Apart. All the sequences that share the file come with it.
+     *
+     * @return    where to say what plays once it is there; null when there is no such file, and the sequence stays Apart
+     */
     CM2SequenceLoad* LoadLowPrioritySequence(uint16_t sequenceIndex);
     int32_t LoadSkinProfile();
     /// Has a file read into `bytes`, then parsed on a thread of the loads, which has m_load meanwhile. False when it cannot start.
@@ -170,6 +192,7 @@ class CM2Shared {
     void SubstituteSpecializedShaders();
     /// Makes the original's structures of the bytes of a file, and of its skin.
     bool UseStockModel(std::string& reason);
+    bool UseStockKeys(uint32_t sequence, std::span<std::byte> file);
     bool UseStockSkin(std::string& reason);
 
     /*
@@ -212,8 +235,8 @@ class CM2Shared {
     /**
      * The keys of a sequence that were read from a file of their own, for the tracks of the model: ModelTrackTime::late.
      *
-     * Null while that file is not read, or when it is missing or refused. Null too for a sequence whose keys the model
-     * holds itself (ModelSequence::F_KEYS_HELD): its tracks have them. An alias has keys of its own here, under its own
+     * Null while that file is not read, when it is missing or refused, and when it has no key for these tracks. Null too for
+     * a sequence whose keys the model holds itself (ModelSequence::F_KEYS_HELD): its tracks have them. An alias has keys of its own here, under its own
      * number. Once there, they stay as long as the file lives. They come on the main thread, between two loops.
      *
      * @param sequence    a number of SkeletonData::sequences; one past their end has no keys
@@ -227,19 +250,29 @@ class CM2Shared {
      * by its number among those of its own asset. A skeleton that several files use has one set of keys for all of them.
      */
     const ModelSequenceKeys* GetSkeletonKeys(uint32_t sequence) const {
-        return sequence < this->m_skeletonKeys.size() ? this->m_skeletonKeys[sequence].get() : nullptr;
+        return sequence < this->m_skeletonKeys->size() ? (*this->m_skeletonKeys)[sequence].get() : nullptr;
     }
+
+    ModelKeysState GetKeysState(uint32_t sequence) const;
 
     // Read through the functions above. They are not private: the lists of files need the class to keep a standard layout.
     ModelLoadState m_loadState = ModelLoadState::Loading;
     /// While the state is Loading.
     std::unique_ptr<ModelFileLoad> m_load;
-    std::unique_ptr<const ModelData> m_model;
+    /// The skeleton of m_model when it is of a file of its own, and the one that names the files of the keys: ModelFileLoad.
+    std::shared_ptr<ModelSkeletonFile> m_skeletonFile;
+    std::shared_ptr<const ModelSkeletonFile> m_keysSkeletonFile;
+    /// Shared with the threads that parse files of keys.
+    std::shared_ptr<const ModelData> m_model;
     std::unique_ptr<const ModelSkin> m_skin;
     std::unique_ptr<ModelGeometryStore> m_geometry;
     /// By the number of the sequence.
-    std::vector<std::unique_ptr<const ModelSequenceKeys>> m_sequenceKeys;
-    std::vector<std::unique_ptr<const ModelSequenceKeys>> m_skeletonKeys;
+    using KeysList = std::vector<std::unique_ptr<const ModelSequenceKeys>>;
+    KeysList m_sequenceKeys;
+    /// Those of m_skeletonFile when there is one.
+    KeysList m_ownSkeletonKeys;
+    KeysList* m_skeletonKeys = &m_ownSkeletonKeys;
+    std::vector<ModelKeysState> m_keysStates;
 };
 
 template <class T>

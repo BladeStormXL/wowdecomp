@@ -11,6 +11,7 @@ class M2Data;
 class M2SkinProfile;
 class ModelGeometryStore;
 struct ModelData;
+struct ModelSkeletonFile;
 struct ModelSkin;
 
 /** The bytes of a file, at a place the original's structures and those of the processor may lie at. */
@@ -26,6 +27,8 @@ struct ModelFileBytes {
 
     /// False without memory for them.
     bool Make(uint32_t count);
+    /// Reads a file whole, now: not on the main thread. False for one that is missing, empty or cannot be read.
+    bool Read(const char* fileName);
     std::span<const std::byte> All() const {
         return std::span<const std::byte>(this->bytes.get(), this->size);
     }
@@ -69,6 +72,10 @@ class ModelFileLoad {
     /// Of ReadModelFile. The model is in the original's layout: M2Data and M2SkinProfile are made of its files too.
     bool stockLayout = false;
     ModelFileBytes stockModel;
+    /// The skeleton the model uses when it is of a file of its own; else null.
+    std::shared_ptr<ModelSkeletonFile> skeletonFile;
+    /// The skeleton whose list names the files of the keys, when neither the model nor its skeleton has one; else null.
+    std::shared_ptr<const ModelSkeletonFile> keysSkeletonFile;
     std::unique_ptr<const ModelData> model;
     std::string skinFileName;
 

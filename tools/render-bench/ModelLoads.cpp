@@ -24,6 +24,7 @@
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
 #include "engine/models/ModelGeometry.h"
+#include "engine/models/ModelSkeletonFile.h"
 #include "engine/models/data/ModelData.h"
 #include "engine/services/AsyncFile.h"
 #include "tools/render-bench/Clock.h"
@@ -34,6 +35,7 @@ namespace {
 /// Files of the list the cases are played with.
 constexpr size_t CASE_FILES = 48;
 constexpr uint32_t DAMAGED_COPIES = 400;
+constexpr uint32_t DAMAGED_KEYS = 200;
 
 CM2Scene* s_scene;
 bool s_right = true;
@@ -366,6 +368,155 @@ void PlayCases(const std::vector<std::string>& names) {
     Collect();
 }
 
+// ---- The keys that come later
+
+/// Asks for the keys of every sequence that has them in a file of its own. @return    how many files were asked for
+uint32_t AskForKeys(CM2Shared& shared, uint32_t& withoutFile) {
+    uint32_t asked = 0;
+
+    for (uint32_t i = 0; i < shared.GetModelData()->skeleton->sequences.size(); i++) {
+        if (shared.GetKeysState(i) == ModelKeysState::Apart) {
+            if (shared.LoadLowPrioritySequence(static_cast<uint16_t>(i))) {
+                asked++;
+            } else {
+                withoutFile++;
+            }
+        }
+    }
+
+    return asked;
+}
+
+/// Whether the keys that are there are where a track of the model, or of its skeleton, looks for them.
+bool KeysFit(const CM2Shared& shared) {
+    const ModelData& model = *shared.GetModelData();
+    const SkeletonData& skeleton = *model.skeleton;
+
+    for (uint32_t i = 0; i < skeleton.sequences.size(); i++) {
+        const ModelKeysState state = shared.GetKeysState(i);
+        const bool held = skeleton.sequences[i].flags & ModelSequence::F_KEYS_HELD;
+        const bool late = !held && state == ModelKeysState::Here;
+        const ModelSequenceKeys* const ofModel = shared.GetSequenceKeys(i);
+        const ModelSequenceKeys* const ofSkeleton = shared.GetSkeletonKeys(i);
+        const bool modelWants = i < model.lateKeys.size() && !model.lateKeys[i].empty();
+        const bool skeletonWants = i < skeleton.lateKeys.size() && !skeleton.lateKeys[i].empty();
+
+        if (state == ModelKeysState::Loading || (late && ((modelWants && !ofModel) || (skeletonWants && !ofSkeleton))) || (ofModel && ofModel->sequence != i) || (ofSkeleton && ofSkeleton->sequence != i)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/// @return    the files that name their keys after themselves
+std::vector<std::string> LoadKeys(const std::vector<std::string>& names) {
+    std::vector<std::string> byName;
+    std::set<uint32_t> skeletons;
+    uint32_t withSkeleton = 0;
+    uint32_t files = 0;
+    uint32_t withoutFile = 0;
+    uint32_t here = 0;
+    uint32_t refused = 0;
+    bool fit = true;
+    bool twice = true;
+    const double start = ClockRealSeconds();
+
+    for (const std::string& name : names) {
+        CM2Model* const model = Ask(name);
+
+        if (!model) {
+            continue;
+        }
+
+        Finish();
+        CM2Shared& shared = *model->m_shared;
+
+        if (IsReady(model)) {
+            uint32_t nameless = 0;
+            const uint32_t asked = AskForKeys(shared, nameless);
+            // While the first is on its way, a second request finds nothing to ask for.
+            uint32_t again = 0;
+            twice = twice && !AskForKeys(shared, again) && again == nameless;
+            Finish();
+            fit = fit && KeysFit(shared);
+            files += asked;
+            withoutFile += nameless;
+
+            if (asked && shared.GetModelData()->keysFiles.empty() && !shared.m_skeletonFile) {
+                byName.push_back(name);
+            }
+
+            if (shared.m_skeletonFile) {
+                withSkeleton++;
+                skeletons.insert(shared.m_skeletonFile->file);
+            }
+
+            const std::span<const ModelSequence> sequences = shared.GetModelData()->skeleton->sequences;
+
+            for (uint32_t i = 0; i < sequences.size(); i++) {
+                here += !(sequences[i].flags & ModelSequence::F_KEYS_HELD) && shared.GetKeysState(i) == ModelKeysState::Here;
+                refused += shared.GetKeysState(i) == ModelKeysState::Refused;
+            }
+        }
+
+        model->Release();
+        Collect();
+    }
+
+    printf("keys: %u files read in %.2f s for %u sequences; %u sequences without a file, %u refused; %u models use %zu skeletons of their own file\n", files, ClockRealSeconds() - start, here, withoutFile, refused, withSkeleton, skeletons.size());
+    Expect(fit, "the keys that came are where the tracks look for them");
+    Expect(twice, "keys asked for twice are read once");
+    return byName;
+}
+
+void PlayKeysCases(const std::vector<std::string>& names) {
+    std::mt19937 random(3);
+    bool fit = true;
+
+    for (uint32_t round = 0; round < 12; round++) {
+        for (const std::string& name : names) {
+            CM2Model* const model = Ask(name);
+            CM2Model* const other = Ask(name);
+
+            if (!model || !other) {
+                continue;
+            }
+
+            model->IsLoaded(1, 0);
+
+            if (IsReady(model)) {
+                uint32_t withoutFile = 0;
+                model->SetBoneSequence(M2_KEY_BONE_NONE, 26 + random() % 30, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
+                AskForKeys(*model->m_shared, withoutFile);
+                other->SetBoneSequence(M2_KEY_BONE_NONE, 26 + random() % 30, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
+            }
+
+            const double until = ClockRealSeconds() + (random() % 1500) * 0.000001;
+
+            while (ClockRealSeconds() < until) {
+                AsyncFileReadPollHandler(nullptr, nullptr);
+            }
+
+            model->Release();
+
+            if (random() & 1) {
+                // The other goes on, and gets its keys.
+                Finish();
+                fit = fit && (!IsReady(other) || KeysFit(*other->m_shared));
+                other->Animate();
+            }
+
+            other->Release();
+            Collect();
+        }
+    }
+
+    Finish();
+    Collect();
+    Expect(fit, "models released while the keys of their sequences load");
+}
+
 // ---- Files that miss, and damaged ones
 
 std::vector<char> ReadWhole(const std::string& name) {
@@ -468,6 +619,92 @@ void LoadDamaged(const std::vector<std::string>& names) {
     Expect(!counts[0] && untouchedReady == untouched && skinlessRefused == skinless, "copies with bytes missing or changed");
 }
 
+/// Stock models whose files of keys are damaged: the model stays, without them.
+void LoadDamagedKeys(const std::vector<std::string>& names) {
+    std::mt19937 random(4);
+    uint32_t made = 0;
+    uint32_t here = 0;
+    uint32_t refused = 0;
+    bool right = true;
+
+    for (uint32_t i = 0; i < DAMAGED_KEYS && !names.empty(); i++) {
+        const std::string& source = names[i % names.size()];
+        const std::string base = source.substr(0, source.size() - 3);
+        const std::string name = "keys" + std::to_string(i);
+        const std::string path = "model-loads\\" + name;
+        std::vector<std::string> written;
+        const auto copy = [&](const std::string& end, bool hurt) {
+            std::vector<char> bytes = ReadWhole(base + end);
+
+            if (bytes.empty()) {
+                return false;
+            }
+
+            if (hurt && random() & 1) {
+                bytes.resize(1 + random() % bytes.size());
+            } else if (hurt) {
+                for (uint32_t k = 0; k < 64; k++) {
+                    bytes[random() % bytes.size()] = static_cast<char>(random());
+                }
+            }
+
+            WriteWhole(path + end, bytes);
+            written.push_back(path + end);
+            return true;
+        };
+
+        copy(".m2", false);
+
+        for (const char* const skin : { "00.skin", "01.skin", "02.skin", "03.skin" }) {
+            copy(skin, false);
+        }
+
+        CM2Model* const model = Ask("\\\\model-loads\\" + name + ".m2");
+        Finish();
+
+        if (IsReady(model)) {
+            CM2Shared& shared = *model->m_shared;
+            const std::span<const ModelSequence> sequences = shared.GetModelData()->skeleton->sequences;
+
+            for (const ModelSequence& sequence : sequences) {
+                char end[32];
+                snprintf(end, sizeof(end), "%04d-%02d.anim", sequence.id, sequence.variation);
+
+                if (!(sequence.flags & (ModelSequence::F_KEYS_HELD | ModelSequence::F_ALIAS))) {
+                    copy(end, true);
+                }
+            }
+
+            uint32_t withoutFile = 0;
+            AskForKeys(shared, withoutFile);
+            model->SetBoneSequence(M2_KEY_BONE_NONE, 26, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
+            Finish();
+            right = right && KeysFit(shared);
+            made++;
+
+            for (uint32_t s = 0; s < sequences.size(); s++) {
+                here += !(sequences[s].flags & ModelSequence::F_KEYS_HELD) && shared.GetKeysState(s) == ModelKeysState::Here;
+                refused += shared.GetKeysState(s) == ModelKeysState::Refused;
+            }
+
+            Question(model);
+        }
+
+        if (model) {
+            model->Release();
+        }
+
+        Collect();
+
+        for (const std::string& file : written) {
+            DeleteFileA(file.c_str());
+        }
+    }
+
+    printf("%u models with damaged files of keys: %u sequences with their keys, %u refused\n", made, here, refused);
+    Expect(right, "files of keys with bytes missing or changed");
+}
+
 } // namespace
 
 MODEL_LOADS_STATE ModelLoadsPaint(const std::string& list, bool end) {
@@ -500,6 +737,10 @@ MODEL_LOADS_STATE ModelLoadsPaint(const std::string& list, bool end) {
 
     PlayCases(some);
     LoadAgain(some);
+    const std::vector<std::string> withKeys = LoadKeys(names);
+    PlayKeysCases(some);
+    PlayKeysCases(std::vector<std::string>(withKeys.begin(), withKeys.begin() + std::min(withKeys.size(), CASE_FILES)));
     LoadDamaged(some);
+    LoadDamagedKeys(withKeys);
     return s_right ? MODEL_LOADS_RIGHT : MODEL_LOADS_WRONG;
 }
