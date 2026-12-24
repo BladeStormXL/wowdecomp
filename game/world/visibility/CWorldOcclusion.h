@@ -16,9 +16,13 @@ class CWorldOccluder {
     static CWorldOccluder* Alloc();
 
     C3Vector m_points [2];
+    /// How low the wall goes, in the world.
+    float m_bottom;
     TSLink<CWorldOccluder> m_link;
 
     void ClipBufferUpdate();
+    /// Whether it is more than `depth` in front of the camera, at its top and at its foot.
+    bool IsBeyond(float depth) const;
     void Recycle();
 };
 
@@ -48,22 +52,20 @@ class CWorldOcclusion {
         QUERY_FLAG_UNKNOWN_20 = 0x20,
     };
 
-    enum UPDATE_FLAGS : uint32_t {
-        UPDATE_FLAG_NONE = 0x0,
-        UPDATE_FLAG_MARK_MASK = 0x1, // Also marks the covered columns in CWorldScene::s_clipBufferMask (inferred).
-    };
-
     static TSGrowableArray<C4Plane> planeArray;
     static TSGrowableArray<CClipVolume> clipVolumeArray;
 
     static void ClearVolumes();
+    /// Forgets what the ground and the walls hide, before each view.
+    static void ClearBuffer();
     static uint32_t GetClipVolumeCount();
     static uint32_t QueryVolumes(CAaSphere* sphere);
     static uint32_t QueryVolumes(C3Vector* sphere, uint32_t count);
     static uint32_t QueryBuffer(CAaBox* box, uint8_t flags);
     static uint32_t QueryBuffer(CAaSphere* box, uint8_t flags);
     static uint32_t QueryBuffer(const C3Vector& center, float radius, uint8_t flags);
-    static void UpdateBuffer(const C3Vector* points, int32_t count, uint32_t flags);
+    /// Hides what is behind a wall: between its upper edge, from `a` to `b`, and `bottom`, and not under it.
+    static void UpdateBuffer(const C3Vector& a, const C3Vector& b, float bottom);
     static void UpdateBufferChunk(const C3Vector* verts, const float* heights, const uint32_t* indices, int32_t count, const C3Vector* offset, int32_t holes);
     static void AddVolume(const C3Vector* eye, const C3Vector* verts, int32_t count, int32_t clipToView);
 };
