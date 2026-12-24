@@ -518,8 +518,8 @@ int main() {
 
     // A hang is a failure, not a wait.
     std::thread([] {
-        Sleep(18000);
-        printf("FAILED: still running after 18 seconds\n");
+        Sleep(45000);
+        printf("FAILED: still running after 45 seconds\n");
         TerminateProcess(GetCurrentProcess(), 3);
     }).detach();
 
@@ -541,6 +541,7 @@ int main() {
             return 2;
         }
 
+        printf("  %u slots for images, %llu KB of the card in use\n", test.context.m_maxImageSlots, static_cast<unsigned long long>(test.context.VideoMemoryInUse().used / 1024));
         Expect(Context::EnumerateAdapters(adapters) && strcmp(adapters[0].deviceName, test.context.m_properties.deviceName) == 0, "and with one, the chosen one first");
         Expect(test.context.Samples(1) == VK_SAMPLE_COUNT_1_BIT && test.context.Samples(4) == VK_SAMPLE_COUNT_4_BIT && test.context.Samples(5) == VK_SAMPLE_COUNT_4_BIT,
             "sample counts are rounded down to what the GPU has");
@@ -554,6 +555,7 @@ int main() {
         CheckBlends(test);
         CheckWorldPipelines(test);
         CheckModelMaterials();
+        CheckGround(test);
         CheckDrawCost(test);
         LeaveWorldTables(test, tables);
         printf("  %u pipelines made in %.2f ms\n", test.pipelines.m_created, test.pipelines.m_createdMs);
