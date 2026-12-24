@@ -60,7 +60,11 @@ struct ModelReadNotes {
     uint32_t emitterExtrasShort = 0;
     uint32_t emitterGeosetsShort = 0;
     uint32_t materialExtrasShort = 0;
-
+    /// Emitters past the end of the older chunk of extras (EXPT), left at their defaults, and of the chunks that name
+    /// their models by number (GPID, RPID), which keep the names of the block.
+    uint32_t emitterOldExtrasShort = 0;
+    uint32_t emitterGeometryShort = 0;
+    uint32_t emitterRecursionShort = 0;
     /// Models of the stock version inside a chunk: read as stock, the chunks beside them are not read.
     uint32_t stockBlocksInChunks = 0;
     /// Lists of keys of the chunks for the sequences of a parent that do not fit their chunk: left empty.

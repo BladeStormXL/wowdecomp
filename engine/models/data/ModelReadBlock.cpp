@@ -655,10 +655,14 @@ bool BlockReader::ReadEmitterChunks(std::span<ModelEmitter> emitters) {
 
         if (i * 4 + 4 <= chunks.emitterGeometry.size()) {
             emitter.geometryModel = this->FileByNumber(Load<uint32_t>(chunks.emitterGeometry, i * 4));
+        } else {
+            m_notes.emitterGeometryShort += !chunks.emitterGeometry.empty();
         }
 
         if (i * 4 + 4 <= chunks.emitterRecursion.size()) {
             emitter.recursionModel = this->FileByNumber(Load<uint32_t>(chunks.emitterRecursion, i * 4));
+        } else {
+            m_notes.emitterRecursionShort += !chunks.emitterRecursion.empty();
         }
 
         if ((materials + i) * 2 + 2 <= chunks.materialExtras.size()) {
@@ -668,10 +672,17 @@ bool BlockReader::ReadEmitterChunks(std::span<ModelEmitter> emitters) {
             m_notes.materialExtrasShort += !chunks.materialExtras.empty();
         }
 
-        if (chunks.emitterExtras.empty() && (i + 1) * EMITTER_OLD_EXTRA_SIZE <= chunks.emitterExtrasOld.size()) {
+        // The newer chunk of extras, below, stands for the older one.
+        if (!chunks.emitterExtras.empty()) {
+            continue;
+        }
+
+        if ((i + 1) * EMITTER_OLD_EXTRA_SIZE <= chunks.emitterExtrasOld.size()) {
             emitter.extraZSource = Load<float>(chunks.emitterExtrasOld, i * EMITTER_OLD_EXTRA_SIZE);
             emitter.colorScale = Load<float>(chunks.emitterExtrasOld, i * EMITTER_OLD_EXTRA_SIZE + 4);
             emitter.alphaScale = Load<float>(chunks.emitterExtrasOld, i * EMITTER_OLD_EXTRA_SIZE + 8);
+        } else {
+            m_notes.emitterOldExtrasShort += !chunks.emitterExtrasOld.empty();
         }
     }
 
