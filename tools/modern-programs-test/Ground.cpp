@@ -5,7 +5,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <set>
+#include <spirv/unified1/spirv.hpp11>
 #include <thread>
 #include "engine/graphics/device/modern-programs/Container.h"
 #include "engine/graphics/device/modern-programs/Ground.h"
@@ -634,6 +636,82 @@ void CheckThreads() {
     Expect(expected[0] != expected[1], "different chunks give different bytes");
 }
 
+/**
+ * The slots, from GroundChunk::pictures on, that a translated pixel program reads. Its record is one the library
+ * fills: the number of its first picture tells where the program finds it.
+ */
+std::set<uint32_t> PictureSlotsRead(const std::vector<uint32_t>& module) {
+    // A number no other slot of the record has.
+    constexpr uint32_t PICTURES = 4321;
+    GroundChunk chunk;
+    chunk.pictures = PICTURES;
+    const Bytes record = Filled(RECORD_BYTES, [&](std::span<std::byte> to) { return FillGroundPixelRecord(SomeFrame(), chunk, {}, to); }, "pixel record");
+    uint32_t place = 0;
+
+    while (place < RECORD_BYTES && WordAt(record, place) != PICTURES) {
+        place += sizeof(uint32_t);
+    }
+
+    std::map<uint32_t, uint32_t> constants;
+    std::map<std::pair<uint32_t, uint32_t>, uint32_t> offsets;
+    // Of a pointer or a number: whether it is the first picture's slot, and how far from it a slot is.
+    std::set<uint32_t> first;
+    std::map<uint32_t, uint32_t> slot;
+    std::set<uint32_t> read;
+    uint32_t recordType = 0;
+
+    for (size_t at = 5; at < module.size() && (module[at] >> 16) != 0; at += module[at] >> 16) {
+        const std::span<const uint32_t> i = std::span(module).subspan(at, std::min<size_t>(module[at] >> 16, module.size() - at));
+        const spv::Op op = static_cast<spv::Op>(i[0] & 0xFFFF);
+
+        if (op == spv::Op::OpConstant && i.size() == 4) {
+            constants[i[2]] = i[3];
+        } else if (op == spv::Op::OpMemberDecorate && i.size() == 5 && i[3] == static_cast<uint32_t>(spv::Decoration::Offset)) {
+            offsets[{ i[1], i[2] }] = i[4];
+        } else if (op == spv::Op::OpTypeRuntimeArray && offsets.count({ i[2], RECORD_BLOCK_ADDRESSES })) {
+            // The only array of blocks with that many members is the one of the records.
+            recordType = i[2];
+        } else if (op == spv::Op::OpAccessChain && i.size() == 7 && constants.count(i[6])) {
+            const auto offset = offsets.find({ recordType, constants[i[6]] });
+
+            if (offset != offsets.end() && offset->second == place) {
+                first.insert(i[2]);
+            }
+        } else if (op == spv::Op::OpLoad && first.count(i[3])) {
+            slot[i[2]] = 0;
+        } else if (op == spv::Op::OpIAdd && slot.count(i[3]) && constants.count(i[4])) {
+            slot[i[2]] = slot[i[3]] + constants[i[4]];
+        } else if (op == spv::Op::OpAccessChain && i.size() == 5 && slot.count(i[4])) {
+            read.insert(slot[i[4]]);
+        }
+    }
+
+    return read;
+}
+
+/// The slots the constants of the library name for a kind of chunk, as far as its program may read them.
+std::set<uint32_t> PictureSlotsNamed(const GroundKind& kind) {
+    std::set<uint32_t> named;
+
+    for (const uint32_t set : { 0u, GROUND_SECOND_SET_SLOT }) {
+        if (set != 0 && kind.layers <= 4) {
+            continue;
+        }
+
+        named.insert(set + GROUND_WEIGHTS_SLOT);
+
+        for (uint32_t layer = 0; layer < 4; layer++) {
+            named.insert(set + GROUND_COLOURS_SLOT + layer);
+
+            if (kind.mix == GroundMix::Heights) {
+                named.insert(set + GROUND_HEIGHTS_SLOT + layer);
+            }
+        }
+    }
+
+    return named;
+}
+
 } // namespace
 
 uint32_t RunGroundFolderChecks(const std::filesystem::path& folder, const Validator& validator) {
@@ -646,15 +724,21 @@ uint32_t RunGroundFolderChecks(const std::filesystem::path& folder, const Valida
 
     // The programs of every kind first: they say which file to look for.
     std::vector<GroundPrograms> wanted;
+    // The kind that takes a pixel program. Kinds that share one have the same number of sets and the same mix.
+    std::map<uint32_t, GroundKind> kindOf;
 
     for (const uint32_t layers : LAYER_COUNTS) {
         for (const GroundMix mix : MIXES) {
-            GroundKind kind;
-            kind.layers = layers;
-            kind.mix = mix;
-            GroundPrograms programs;
-            Expect(ChooseGroundPrograms(kind, programs) == GroundChoice::Chosen, "a kind of the folder check is chosen");
-            wanted.push_back(programs);
+            for (const bool shadowMask : { true, false }) {
+                GroundKind kind;
+                kind.layers = layers;
+                kind.mix = mix;
+                kind.shadowMask = shadowMask;
+                GroundPrograms programs;
+                Expect(ChooseGroundPrograms(kind, programs) == GroundChoice::Chosen, "a kind of the folder check is chosen");
+                wanted.push_back(programs);
+                kindOf.emplace(programs.pixel.entry, kind);
+            }
         }
     }
 
@@ -700,6 +784,14 @@ uint32_t RunGroundFolderChecks(const std::filesystem::path& folder, const Valida
                 Expect(right, "a chosen program translates, for its stage, and reads its record");
                 Expect(!right || !validator.Available() || validator.Validate(translation.spirv, message), "a chosen program is valid once translated");
                 translated += right;
+
+                if (right && stage == Stage::Pixel) {
+                    const GroundKind& kind = kindOf.at(number);
+                    const std::set<uint32_t> slots = PictureSlotsRead(translation.spirv);
+                    Expect(slots == PictureSlotsNamed(kind), "a chosen program reads the slots the constants name, and no other");
+                    Expect(!slots.empty() && *slots.rbegin() < (kind.layers <= 4 ? GROUND_SLOTS_UP_TO_4_LAYERS : GROUND_SLOTS_UP_TO_8_LAYERS), "a run of pictures is as long as the program reads");
+                    Expect(slots.empty() || kind.mix != GroundMix::Heights || *slots.rbegin() + 1 == (kind.layers <= 4 ? GROUND_SLOTS_UP_TO_4_LAYERS : GROUND_SLOTS_UP_TO_8_LAYERS), "a run of pictures is no longer than its last slot");
+                }
             }
         }
 
