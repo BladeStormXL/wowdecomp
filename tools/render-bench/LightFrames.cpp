@@ -448,6 +448,8 @@ struct FogSum {
 
 /** How many covers had a shape of the fog, or its end, from one of their two rows only. */
 uint32_t g_heldShapes;
+/** How many had a curve by height in one of their two rows and four zeros in the other. */
+uint32_t g_lineShapes;
 
 /** Whether the numbers that shape the fog of a cover are those of its rows: mixed, or held when one row has none. */
 bool ShapesAgree(const DayNight::LightCover& cover) {
@@ -468,8 +470,19 @@ bool ShapesAgree(const DayNight::LightCover& cover) {
     // The density by height fades, so it is mixed with a 0 too.
     compare(cover.data.fogHeightDensity, before.fogHeightDensity, after.fogHeightDensity, true, true);
 
-    for (const auto list : { &LightDataRow::fogHeightCoefficients, &LightDataRow::mainFogCoefficients, &LightDataRow::heightDensityFogCoefficients }) {
-        const auto shaped = [&](const LightDataRow& row) { return (row.*list)[0] != 0.0f || (row.*list)[1] != 0.0f || (row.*list)[2] != 0.0f || (row.*list)[3] != 0.0f; };
+    const auto isCurve = [](const float (&list)[4]) { return list[0] != 0.0f || list[1] != 0.0f || list[2] != 0.0f || list[3] != 0.0f; };
+    const bool curved = isCurve(before.fogHeightCoefficients), curvedAfter = isCurve(after.fogHeightCoefficients);
+    agree = agree && ((cover.given & Column::FOG_HEIGHT_COEFFICIENTS) != 0) == (curved || curvedAfter);
+    g_lineShapes += curved != curvedAfter;
+
+    // The curve by height: four zeros beside a curve are the straight line, whose third number is 1. It is never held.
+    for (uint32_t i = 0; i < 4; i++) {
+        const float line = i == 2 && curved != curvedAfter ? 1.0f : 0.0f;
+        compare(cover.data.fogHeightCoefficients[i], curved ? before.fogHeightCoefficients[i] : line, curvedAfter ? after.fogHeightCoefficients[i] : line, true, true);
+    }
+
+    for (const auto list : { &LightDataRow::mainFogCoefficients, &LightDataRow::heightDensityFogCoefficients }) {
+        const auto shaped = [&](const LightDataRow& row) { return isCurve(row.*list); };
 
         for (uint32_t i = 0; i < 4; i++) {
             compare((cover.data.*list)[i], (before.*list)[i], (after.*list)[i], shaped(before), shaped(after));
@@ -480,14 +493,15 @@ bool ShapesAgree(const DayNight::LightCover& cover) {
     return agree;
 }
 
+/** What a reader of a cover counts on: two rows and a part from 0 to 1 with data, no rows and 0 without. */
+bool RowsAreThere(const DayNight::LightCover& cover) {
+    return cover.hasData ? cover.before && cover.after && cover.t >= 0.0f && cover.t <= 1.0f : !cover.before && !cover.after && cover.t == 0.0f;
+}
+
 /** Whether the rows of a cover and the part between them are those of the time, and give the numbers of the cover. */
 bool RowsAgree(const DayNight::LightCover& cover, int32_t time) {
-    if (!cover.hasData) {
-        return !cover.before && !cover.after && cover.t == 0.0f;
-    }
-
-    if (!cover.before || !cover.after || !(cover.t >= 0.0f && cover.t < 1.0f)) {
-        return false;
+    if (!RowsAreThere(cover) || !cover.hasData) {
+        return RowsAreThere(cover);
     }
 
     const LightDataRow& before = *cover.before;
@@ -503,6 +517,52 @@ bool RowsAgree(const DayNight::LightCover& cover, int32_t time) {
 }
 
 /**
+ * The curve by height as the time passes each row of every set: just before the row and just after it, read the way
+ * LightCover asks for, 0, 0, 1, 0 when neither row has one.
+ *
+ * @return    how many rows the curve changes at once at
+ */
+uint32_t CheckCurvesMeet(FILE* file) {
+    std::map<uint32_t, std::vector<const LightDataRow*>> sets;
+
+    for (const LightDataRow& row : g_lightDataTable.Rows()) {
+        sets[row.paramsId].push_back(&row);
+    }
+
+    uint32_t asked = 0, bare = 0, jumps = 0, jumpingSets = 0;
+
+    for (auto& [id, rows] : sets) {
+        std::stable_sort(rows.begin(), rows.end(), [](const LightDataRow* a, const LightDataRow* b) { return (a->time & 0xFFFF) < (b->time & 0xFFFF); });
+        bool jumping = false;
+
+        for (size_t i = 0; rows.size() > 1 && i < rows.size(); i++) {
+            const LightDataRow& row = *rows[i];
+            uint64_t givenBefore = 0, givenAfter = 0;
+            const LightDataRow before = DayNight::ColumnsBetween(*rows[(i + rows.size() - 1) % rows.size()], row, 1.0f, givenBefore);
+            const LightDataRow after = DayNight::ColumnsBetween(row, *rows[(i + 1) % rows.size()], 0.0f, givenAfter);
+            bool apart = false;
+
+            for (uint32_t number = 0; number < 4; number++) {
+                const float line = number == 2 ? 1.0f : 0.0f;
+                const float last = givenBefore & Column::FOG_HEIGHT_COEFFICIENTS ? before.fogHeightCoefficients[number] : line;
+                const float next = givenAfter & Column::FOG_HEIGHT_COEFFICIENTS ? after.fogHeightCoefficients[number] : line;
+                apart = apart || !(std::fabs(last - next) <= 1.0e-5f * std::max({ std::fabs(last), std::fabs(next), 1.0f }));
+            }
+
+            asked++;
+            bare += !(DayNight::GivenColumns(row) & Column::FOG_HEIGHT_COEFFICIENTS) && ((givenBefore | givenAfter) & Column::FOG_HEIGHT_COEFFICIENTS);
+            jumps += apart;
+            jumping = jumping || apart;
+        }
+
+        jumpingSets += jumping;
+    }
+
+    fprintf(file, "curves by height at the rows of every set: %u asked, %u without a curve beside one that has; %u jump, in %u sets\n", asked, bare, jumps, jumpingSets);
+    return jumps;
+}
+
+/**
  * The covers at the middle of each light of the map, above and under water, at a quarter and at a half of the way
  * from each row of its set to the next: the frames ask a few hours only, and the rows that leave a column out may be
  * at others.
@@ -511,7 +571,7 @@ bool RowsAgree(const DayNight::LightCover& cover, int32_t time) {
  */
 uint32_t CheckBetweenRows(FILE* file) {
     uint32_t asked = 0, faults = 0;
-    const uint32_t heldBefore = g_heldShapes;
+    const uint32_t heldBefore = g_heldShapes, linesBefore = g_lineShapes;
 
     for (uint32_t i = 1; i < DayNight::g_areaLights.m_count; i++) {
         const LightRow& light = *DayNight::g_areaLights.m_data[i].m_rec;
@@ -546,7 +606,52 @@ uint32_t CheckBetweenRows(FILE* file) {
         }
     }
 
-    fprintf(file, "covers between the rows of their sets: %u asked, %u of them with a shape or an end of the fog from one row only, %u faults\n", asked, g_heldShapes - heldBefore, faults);
+    fprintf(file, "covers between the rows of their sets: %u asked, %u of them with a shape or an end of the fog from one row only, %u with a curve by height in one row only, %u faults\n", asked,
+        g_heldShapes - heldBefore, g_lineShapes - linesBefore, faults);
+    return faults;
+}
+
+/**
+ * The covers when rows of the table have a time past the end of the day, which no file seen so far has: all the rows, then
+ * those of the afternoon, then those of the morning are put a day later. The table is as before at the end.
+ *
+ * @return    how many covers have no rows or a part that is not from 0 to 1
+ */
+uint32_t CheckRowsPastTheDay(FILE* file) {
+    uint32_t asked = 0, faults = 0;
+
+    for (const auto& [from, to] : { std::pair(0u, 2880u), std::pair(1440u, 2880u), std::pair(0u, 1440u) }) {
+        std::vector<LightDataRow*> moved;
+
+        for (const LightDataRow& row : g_lightDataTable.Rows()) {
+            const uint32_t time = row.time & 0xFFFF;
+
+            if (time >= from && time < to) {
+                moved.push_back(const_cast<LightDataRow*>(&row));
+                moved.back()->time += 2880;
+            }
+        }
+
+        DayNight::IndexLightData();
+
+        for (uint32_t i = 1; i < DayNight::g_areaLights.m_count; i++) {
+            const LightRow& light = *DayNight::g_areaLights.m_data[i].m_rec;
+
+            for (int32_t time = 0; time < 2880; time += 90) {
+                DayNight::LightCover covers[DayNight::LightState::COVERS];
+                const uint32_t count = DayNight::LightCoversAt(C3Vector(light.position[0], light.position[1], light.position[2]), time, false, covers, DayNight::LightState::COVERS);
+                asked += count;
+                faults += static_cast<uint32_t>(std::count_if(covers, covers + count, [](const DayNight::LightCover& cover) { return !RowsAreThere(cover); }));
+            }
+        }
+
+        for (LightDataRow* row : moved) {
+            row->time -= 2880;
+        }
+    }
+
+    DayNight::IndexLightData();
+    fprintf(file, "covers with rows past the end of the day: %u asked, %u faults\n", asked, faults);
     return faults;
 }
 
@@ -885,6 +990,8 @@ bool LightFramesWrite(const char* path, const char* mapName, const char* less) {
     fprintf(file, "liquids: %d has no light of its own, %d has one\n", plainLiquid, litLiquid);
 
     faults.covers += CheckBetweenRows(file);
+    faults.covers += CheckCurvesMeet(file);
+    faults.covers += CheckRowsPastTheDay(file);
     uint32_t frames = 0;
 
     // The maps from 530 up are drawn with the fog of mode 1, those under it with mode 0: every map is asked in both.
