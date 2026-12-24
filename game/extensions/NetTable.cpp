@@ -25,7 +25,11 @@ namespace ExtensionTables {
         void* body = nullptr;
         msg->GetDataInSitu(body, size);
 
-        return s_receive(msgId, timeReceived, static_cast<const uint8_t*>(body), size) != 0;
+        // A message may be handled while a script runs: its taint is not the one of the function of the DLL.
+        Taint found = TaintSetAside();
+        bool taken = s_receive(msgId, timeReceived, static_cast<const uint8_t*>(body), size) != 0;
+        TaintSet(found);
+        return taken;
     }
 
     static void ApiSetReceive(int (*fn)(uint32_t opcode, uint32_t time, const uint8_t* body, uint32_t size)) {

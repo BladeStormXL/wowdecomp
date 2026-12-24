@@ -11,6 +11,12 @@ namespace ExtensionTables {
     /** Gives the tables to the extension host; before the DLL is loaded, on the main thread. */
     void Publish();
 
+    /**
+     * The start of a frame, told to the entities and to the extension host. The taint of a script that runs, when a
+     * frame starts inside one, is set aside for the call and put back after.
+     */
+    void BeginFrame();
+
     // ---- "interface"
 
     extern bool g_eventNames;

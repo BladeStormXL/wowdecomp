@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The tables in the real client, on its login screen, with tables_probe.dll as the extension host and a login
-# interface changed by a patch folder. Nothing is sent to a server. Git Bash.
+# interface changed by a patch folder: glue-probe.lua, then points-probe.lua for the kept functions and the widgets.
+# Nothing is sent to a server. Git Bash.
 #
 #   glue-check.sh <Wow64.exe> <tables_probe.dll> <Data folder> <Config.wtf> <work folder> [runner...]
 #
@@ -36,8 +37,9 @@ mv "$work/Logs/Extensions.log" "$work/first-run.log"
 
 # Second run: the same table of contents with one more file, in a patch folder of the locale.
 mkdir -p "$patch/Interface/GlueXML"
-{ cat "$work/probe-dump.bin"; printf '\r\nProbe.lua\r\n'; } > "$patch/Interface/GlueXML/GlueXML.toc"
+{ cat "$work/probe-dump.bin"; printf '\r\nProbe.lua\r\nPoints.lua\r\n'; } > "$patch/Interface/GlueXML/GlueXML.toc"
 cp "$here/glue-probe.lua" "$patch/Interface/GlueXML/Probe.lua"
+cp "$here/points-probe.lua" "$patch/Interface/GlueXML/Points.lua"
 # A loose file of the same name must never run.
 mkdir -p "$work/Interface/GlueXML"
 echo 'ProbeLog("glue: FAIL a loose file of the interface ran")' > "$work/Interface/GlueXML/Probe.lua"
