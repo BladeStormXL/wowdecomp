@@ -261,10 +261,6 @@ bool HasColors(const LightParamsRow& params) {
     return g_lightIntBandDB.RecordExists(static_cast<int32_t>(18 * params.id - 17)) && g_lightFloatBandDB.RecordExists(static_cast<int32_t>(6 * params.id - 5));
 }
 
-bool Black(CImVector color) {
-    return !color.r && !color.g && !color.b;
-}
-
 CImVector Scaled(CImVector color, float scale) {
     return Pack(Byte(color.r * scale / 255.0f), Byte(color.g * scale / 255.0f), Byte(color.b * scale / 255.0f));
 }
@@ -273,6 +269,78 @@ CImVector Scaled(CImVector color, float scale) {
 CImVector Peak(CImVector color) {
     const uint8_t top = std::max({ color.r, color.g, color.b });
     return top ? Scaled(color, 255.0f / top) : color;
+}
+
+uint32_t ColumnOf(CImVector color) {
+    return static_cast<uint32_t>(color.r) << 16 | static_cast<uint32_t>(color.g) << 8 | color.b;
+}
+
+/**
+ * A row with a value in every column this client draws with. What the row leaves at 0 for newer ways of drawing is
+ * worked out from its other columns. Two rows are filled before they are mixed, so the light passes from one to the
+ * other without a jump, whichever of them leaves a column out.
+ */
+LightDataRow Filled(const LightDataRow& row) {
+    LightDataRow full = row;
+    const auto black = [](uint32_t color) { return (color & COLOR_PARTS) == 0; };
+    const CImVector direct = ColorOfColumn(row.direct);
+    const CImVector fog = ColorOfColumn(row.skyFog);
+
+    // A row that gives no ambient for the horizon or the ground means the ambient itself.
+    full.horizonAmbient = black(row.horizonAmbient) ? row.ambient : row.horizonAmbient;
+    full.groundAmbient = black(row.groundAmbient) ? row.ambient : row.groundAmbient;
+
+    // The sky: a row leaves the colours of the dome at 0 where a skybox or the fog is to show. The dome of this client
+    // is drawn all the same: it then takes the colour of the fog, so the horizon meets the fog without a seam, or the
+    // ambient when the fog is black too.
+    for (const auto member : { &LightDataRow::skyTop, &LightDataRow::skyMiddle, &LightDataRow::skyBand1, &LightDataRow::skyBand2, &LightDataRow::skySmog }) {
+        if (black(row.*member)) {
+            full.*member = black(row.skyFog) ? row.ambient : row.skyFog;
+        }
+    }
+
+    // The shadows: the red of the colour is their opacity. Many rows have 0 there and still cast shadows at full
+    // strength in the client they are made for: 0 is not "no shadow", and what the column means there is not known.
+    // Such a row gets the opacity of the 3.3.5 bands.
+    if (!ColorOfColumn(row.shadowOpacity).r) {
+        full.shadowOpacity = ColumnOf(Pack(SHADOW_OPACITY, SHADOW_OPACITY, SHADOW_OPACITY));
+    }
+
+    // The sun and the clouds: a row leaves them at 0 when its sun is in the skybox. The sun then has the colour of the
+    // light it casts, at full strength, and the lit side of a cloud the light itself. The shades of the clouds keep
+    // their values: 0 is common in the 3.3.5 bands as well.
+    if (black(row.sun)) {
+        full.sun = ColumnOf(Peak(direct));
+    }
+
+    if (black(row.cloudSun)) {
+        full.cloudSun = row.direct;
+    }
+
+    // The water: a colour at 0 would draw black water. The far colour then follows the fog, the near one is darker.
+    for (const auto member : { &LightDataRow::oceanClose, &LightDataRow::riverClose }) {
+        if (black(row.*member)) {
+            full.*member = ColumnOf(Scaled(fog, 0.6f));
+        }
+    }
+
+    for (const auto member : { &LightDataRow::oceanFar, &LightDataRow::riverFar }) {
+        if (black(row.*member)) {
+            full.*member = row.skyFog;
+        }
+    }
+
+    // The fog, as one distance and where it starts: the end the row gives, else the end of its main fog, else a
+    // distance made of its density. The rest of what a row says of its fog is not drawn yet.
+    if (!(row.fogEnd > 0.0f)) {
+        full.fogEnd = row.mainFogEndDist > 0.0f ? row.mainFogEndDist : std::clamp(row.fogDensity > 0.0f ? 1000.0f / row.fogDensity : 1500.0f, 40.0f, 1500.0f);
+    }
+
+    if (!(row.fogScaler > 0.0f && row.fogScaler < 0.999f)) {
+        full.fogScaler = 0.2f;
+    }
+
+    return full;
 }
 
 bool IsModelPath(const char* name) {
@@ -511,92 +579,41 @@ bool DayNight::LoadLightData(int32_t time, CurrentLight* light, const LightParam
         return false;
     }
 
-    // The same columns as a cover gets: a 0 that says "not given" is not mixed with a value here either.
-    const float now = std::fmod(std::max(static_cast<float>(time), 0.0f), HALF_MINUTES_OF_A_DAY);
-    const LightDataRow row = MixRows(RowsAround(stamps, now), now).row;
-    const struct {
-        const LightDataRow& row;
+    const Around rows = RowsAround(stamps, std::fmod(std::max(static_cast<float>(time), 0.0f), HALF_MINUTES_OF_A_DAY));
+    const LightDataRow before = Filled(*rows.before);
+    const LightDataRow after = Filled(*rows.after);
+    const auto color = [&](uint32_t LightDataRow::* member) { return ColorOfColumn(MixColor(before.*member, after.*member, rows.t)); };
+    const auto number = [&](float LightDataRow::* member) { return Mix(before.*member, after.*member, rows.t); };
 
-        CImVector Color(uint32_t LightDataRow::* member) const {
-            return ColorOfColumn(this->row.*member);
-        }
+    light->diffuse = color(&LightDataRow::direct);
+    light->ambient = color(&LightDataRow::ambient);
+    light->horizonAmbient = color(&LightDataRow::horizonAmbient);
+    light->groundAmbient = color(&LightDataRow::groundAmbient);
+    light->skyColors[0] = color(&LightDataRow::skyTop);
+    light->skyColors[1] = color(&LightDataRow::skyMiddle);
+    light->skyColors[2] = color(&LightDataRow::skyBand1);
+    light->skyColors[3] = color(&LightDataRow::skyBand2);
+    light->skyColors[4] = color(&LightDataRow::skySmog);
+    light->skyColors[5] = color(&LightDataRow::skyFog);
 
-        float Number(float LightDataRow::* member) const {
-            return this->row.*member;
-        }
-    } rows = { row };
-    light->diffuse = rows.Color(&LightDataRow::direct);
-    light->ambient = rows.Color(&LightDataRow::ambient);
-
-    // A row that gives no ambient for the horizon or the ground means the ambient itself.
-    light->horizonAmbient = rows.Color(&LightDataRow::horizonAmbient);
-    light->groundAmbient = rows.Color(&LightDataRow::groundAmbient);
-
-    if (Black(light->horizonAmbient)) {
-        light->horizonAmbient = light->ambient;
-    }
-
-    if (Black(light->groundAmbient)) {
-        light->groundAmbient = light->ambient;
-    }
-
-    // The sky: a row leaves the colours of the dome at 0 where a skybox or the fog is to show. The dome of this client
-    // is drawn all the same: it then takes the colour of the fog, so the horizon meets the fog without a seam, or the
-    // ambient when the fog is black too.
-    const CImVector fog = rows.Color(&LightDataRow::skyFog);
-    const CImVector skyFallback = Black(fog) ? light->ambient : fog;
-    static constexpr uint32_t LightDataRow::* SKY[] = { &LightDataRow::skyTop, &LightDataRow::skyMiddle, &LightDataRow::skyBand1, &LightDataRow::skyBand2, &LightDataRow::skySmog };
-
-    for (uint32_t i = 0; i < std::size(SKY); i++) {
-        light->skyColors[i] = rows.Color(SKY[i]);
-
-        if (Black(light->skyColors[i])) {
-            light->skyColors[i] = skyFallback;
-        }
-    }
-
-    light->skyColors[5] = fog;
-
-    // The shadows: the red of the colour is their opacity. Many rows have 0 there and still cast shadows at full
-    // strength in the client they are made for: 0 is not "no shadow", and what the column means there is not known.
-    // Such a set gets the opacity of the 3.3.5 bands.
-    const uint8_t shadow = rows.Color(&LightDataRow::shadowOpacity).r;
-    const uint8_t opacity = shadow ? shadow : SHADOW_OPACITY;
+    const uint8_t opacity = color(&LightDataRow::shadowOpacity).r;
     light->ShadowOpacity = Pack(opacity, opacity, opacity);
 
-    // The sun and the clouds: a row leaves them at 0 when its sun is in the skybox. The sun then has the colour of the
-    // light it casts, at full strength, and the lit side of a cloud the light itself. The shades of the clouds keep
-    // their values: 0 is common in the 3.3.5 bands as well.
-    const CImVector sun = rows.Color(&LightDataRow::sun);
-    const CImVector cloudSun = rows.Color(&LightDataRow::cloudSun);
-    light->sunCloudColors[0] = Black(sun) ? Peak(light->diffuse) : sun;
-    light->sunCloudColors[1] = Black(cloudSun) ? light->diffuse : cloudSun;
-    light->sunCloudColors[2] = rows.Color(&LightDataRow::cloudEmissive);
-    light->sunCloudColors[3] = rows.Color(&LightDataRow::cloudLayer1Ambient);
-    light->sunCloudColors[4] = rows.Color(&LightDataRow::cloudLayer2Ambient);
+    light->sunCloudColors[0] = color(&LightDataRow::sun);
+    light->sunCloudColors[1] = color(&LightDataRow::cloudSun);
+    light->sunCloudColors[2] = color(&LightDataRow::cloudEmissive);
+    light->sunCloudColors[3] = color(&LightDataRow::cloudLayer1Ambient);
+    light->sunCloudColors[4] = color(&LightDataRow::cloudLayer2Ambient);
+    light->waterColors[0] = color(&LightDataRow::oceanClose);
+    light->waterColors[1] = color(&LightDataRow::oceanFar);
+    light->waterColors[2] = color(&LightDataRow::riverClose);
+    light->waterColors[3] = color(&LightDataRow::riverFar);
 
-    // The water: a colour at 0 would draw black water. The far colour then follows the fog, the near one is darker.
-    static constexpr uint32_t LightDataRow::* WATER[] = { &LightDataRow::oceanClose, &LightDataRow::oceanFar, &LightDataRow::riverClose, &LightDataRow::riverFar };
-
-    for (uint32_t i = 0; i < std::size(WATER); i++) {
-        light->waterColors[i] = rows.Color(WATER[i]);
-
-        if (Black(light->waterColors[i])) {
-            light->waterColors[i] = (i & 1) ? fog : Scaled(fog, 0.6f);
-        }
-    }
-
-    // The fog, as one distance and where it starts: the end the row gives, else the end of its main fog, else a
-    // distance made of its density. The rest of what a row says of its fog is not drawn yet.
-    const float fogEnd = rows.Number(&LightDataRow::fogEnd);
-    const float mainFogEnd = rows.Number(&LightDataRow::mainFogEndDist);
-    const float fogDensity = rows.Number(&LightDataRow::fogDensity);
-    const float fogScaler = rows.Number(&LightDataRow::fogScaler);
-    light->FogEnd = fogEnd > 0.0f ? fogEnd : mainFogEnd > 0.0f ? mainFogEnd : std::clamp(fogDensity > 0.0f ? 1000.0f / fogDensity : 1500.0f, 40.0f, 1500.0f);
-    light->fogStartMul = fogScaler > 0.0f && fogScaler < 0.999f ? fogScaler : 0.2f;
+    light->FogEnd = number(&LightDataRow::fogEnd);
+    light->fogStartMul = number(&LightDataRow::fogScaler);
     light->fogRate = 1.0f;
     light->floatBand2 = 1.0f;
-    light->cloudDensity = rows.Number(&LightDataRow::cloudDensity);
+    light->cloudDensity = number(&LightDataRow::cloudDensity);
     light->floatBand4 = 0.95f;
     light->floatBand5 = 1.0f;
     light->highlightSky = static_cast<float>(params->highlightSky);

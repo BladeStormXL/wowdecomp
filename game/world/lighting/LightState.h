@@ -102,7 +102,8 @@ struct LightCover {
     /// The columns at the time of day, between the row before and the row after: a colour is mixed part by part
     /// and stays 0x00RRGGBB, a number is mixed, a file and the columns nothing names yet are those of the nearer row.
     /// A column of LightColumn::ZERO_IS_NOT_GIVEN that one of the two rows leaves out is the value of the other row:
-    /// a 0 that says "not given" is never mixed with a value. `id` is the row before, `time` the time asked.
+    /// a 0 that says "not given" is never mixed with a value, but the column may then change at once when the time
+    /// passes a row. The colours of the state do not. `id` is the row before, `time` the time asked.
     ///
     /// `shadowOpacity` is 0 in many rows of the newer file, and such a row still has cast shadows at full strength
     /// in the client the file is made for: what the column means there is not known, and 0 is not "no shadow".

@@ -15,8 +15,8 @@ class C3Vector;
  *
  * A set of light has a few LightData rows, each with a time of day; the colours at a time are those of the row before
  * and of the row after, mixed by where the time is between them, round midnight too. What a row leaves at 0 because
- * newer clients draw it another way gets a colour the 3.3.5 sky, water and shadows can use: the rules are in
- * LoadLightData.
+ * newer clients draw it another way gets a colour the 3.3.5 sky, water and shadows can use, row by row and before the
+ * two are mixed: the rules are in LightFromData.cpp, at Filled.
  *
  * A light is blended only with sets that have colours: SetsOfLight is the one place that chooses them, for the blend
  * of the frame and for the covers alike.
