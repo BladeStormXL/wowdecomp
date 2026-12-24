@@ -243,6 +243,10 @@ enum LAMPS : uint32_t {
     NO_LAMPS,
     TWO_POINTS,
     A_SPOT,
+    /// The first in the middle of its cone, the second where it fades.
+    NARROW_SPOTS,
+    /// They fade nowhere.
+    SHARP_SPOTS,
     LAMP_KINDS,
 };
 
@@ -334,6 +338,8 @@ const Referenced REFERENCED[] = {
     { { .name = "lamps-20", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 20, .smooth = true, .faded = true }, false, TWO_POINTS },
     { { .name = "lamps-spot", .rule = GXVK_LIGHT_ADDED, .shader = 4, .inside = true, .smooth = true }, false, A_SPOT },
     { { .name = "lamps-spot-black", .rule = GXVK_LIGHT_ADDED, .shader = 4, .inside = true, .smooth = true }, false, A_SPOT, true },
+    { { .name = "lamps-narrow", .rule = GXVK_LIGHT_ADDED, .shader = 4, .inside = true, .smooth = true }, false, NARROW_SPOTS, true },
+    { { .name = "lamps-sharp", .rule = GXVK_LIGHT_ADDED, .shader = 4, .inside = true, .smooth = true }, false, SHARP_SPOTS, true },
     { { .name = "lamps-spot-between", .rule = GXVK_LIGHT_BETWEEN, .fog = true, .shader = 13, .smooth = true }, false, A_SPOT },
 };
 
@@ -699,8 +705,24 @@ const ReferenceLamp SPOT_LAMPS[] = {
     { .spot = true, .position = C3Vector(4.0f, -1.0f, 0.3f), .color = C3Vector(0.4f, 1.0f, 0.8f), .start = 4.0f, .end = 10.0f, .strength = 1.4f, .turns = C3Vector(0.2f, 1.45f, -0.1f), .inner = 0.5f, .outer = 1.6f, .falloff = 1.7f },
 };
 
+/// Each shines along x at a vertex in the middle of the patch, which no other one of its cone is near. The colors are whole bytes: a file has no other.
+const ReferenceLamp NARROW_LAMPS[] = {
+    { .spot = true, .position = C3Vector(5.0f, -0.45f, 1.45f), .color = C3Vector(1.0f, 0.4f, 0.2f), .start = 1.0f, .end = 14.0f, .strength = 1.6f, .turns = C3Vector(0.0f, 0.5f * PI, 0.0f), .inner = 0.1f, .outer = 0.24f },
+    { .spot = true, .position = C3Vector(5.0f, 2.03f, 1.42f), .color = C3Vector(0.2f, 0.6f, 1.0f), .start = 6.0f, .end = 14.0f, .strength = 1.6f, .turns = C3Vector(0.0f, 0.5f * PI, 0.0f), .inner = 0.06f, .outer = 0.22f },
+};
+const ReferenceLamp SHARP_LAMPS[] = {
+    { .spot = true, .position = C3Vector(5.0f, -0.45f, 1.45f), .color = C3Vector(0.2f, 1.0f, 0.2f), .start = 1.0f, .end = 14.0f, .strength = 1.6f, .turns = C3Vector(0.0f, 0.5f * PI, 0.0f), .inner = 0.1f, .outer = 0.1f },
+    { .spot = true, .position = C3Vector(5.0f, 2.03f, 1.42f), .color = C3Vector(1.0f, 0.2f, 0.8f), .start = 1.0f, .end = 14.0f, .strength = 1.6f, .turns = C3Vector(0.0f, 0.5f * PI, 0.0f), .inner = 1.2f, .outer = 1.2f, .falloff = 2.0f },
+};
+
 std::span<const ReferenceLamp> LampsOf(LAMPS lamps) {
-    return lamps == TWO_POINTS ? std::span<const ReferenceLamp>(POINT_LAMPS) : lamps == A_SPOT ? std::span<const ReferenceLamp>(SPOT_LAMPS) : std::span<const ReferenceLamp>();
+    switch (lamps) {
+        case TWO_POINTS: return POINT_LAMPS;
+        case A_SPOT: return SPOT_LAMPS;
+        case NARROW_SPOTS: return NARROW_LAMPS;
+        case SHARP_SPOTS: return SHARP_LAMPS;
+        default: return {};
+    }
 }
 
 CImVector InBytes(const C3Vector& color) {
@@ -718,7 +740,8 @@ Mesh WithLampsOf(const Mesh& building, LAMPS lamps, bool black) {
     std::vector<C3Vector> normals;
 
     for (const ReferenceLamp& lamp : LampsOf(lamps)) {
-        if (rootLights.empty()) {
+        if (lamp.spot || rootLights.empty()) {
+            numbers.push_back(static_cast<uint16_t>(rootLights.size()));
             BuildingNewLight& light = rootLights.emplace_back();
             light.type = lamp.spot ? BuildingNewLight::Kind::Spot : BuildingNewLight::Kind::Point;
             light.innerColor = InBytes(lamp.color);
@@ -731,7 +754,6 @@ Mesh WithLampsOf(const Mesh& building, LAMPS lamps, bool black) {
             light.innerAngle = lamp.inner;
             light.outerAngle = lamp.outer;
             light.falloff = lamp.falloff;
-            numbers.push_back(0);
         } else {
             points.push_back({ InBytes(lamp.color), lamp.position, lamp.start, lamp.end, lamp.strength });
         }
@@ -810,7 +832,7 @@ bool CreateBuildingResources(const CGxTexFlags& flags) {
     s_patch = MakePatch();
     s_colorlessPatch = WithoutColors(s_patch);
 
-    for (const LAMPS lamps : { TWO_POINTS, A_SPOT }) {
+    for (const LAMPS lamps : { TWO_POINTS, A_SPOT, NARROW_SPOTS, SHARP_SPOTS }) {
         for (uint32_t black = 0; black < 2; black++) {
             s_lampPatches[lamps][black] = WithLampsOf(s_patch, lamps, black);
             CreateBuffers(s_lampPatches[lamps][black], GxPoolUsage_Static);
@@ -889,7 +911,7 @@ void Prepare() {
         FillBuffer(mesh->indices, mesh->indexData);
     }
 
-    for (const LAMPS lamps : { TWO_POINTS, A_SPOT }) {
+    for (const LAMPS lamps : { TWO_POINTS, A_SPOT, NARROW_SPOTS, SHARP_SPOTS }) {
         for (const Mesh& mesh : s_lampPatches[lamps]) {
             FillVertices(mesh);
             FillBuffer(mesh.indices, mesh.indexData);

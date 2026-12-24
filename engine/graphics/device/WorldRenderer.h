@@ -103,7 +103,8 @@ struct WorldDraw {
 };
 
 /**
- * Draws that did not have what they ask for, whatever the reason: a pipeline that is late or refused, or no second stream.
+ * Draws that did not have what they ask for, whatever the reason: a pipeline that is late or refused, no second stream, a texture on its
+ * way, no room. Each is counted once.
  */
 struct UnreadyDraws {
     /// Drawn with WorldDraw::standIn.
@@ -222,9 +223,14 @@ class WorldRenderer {
      */
     virtual void DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) = 0;
     /**
-     * The calls of DrawWorld since the last present that drew something else, or nothing. On the main thread.
+     * The calls of DrawWorld since the last present that drew something else, or nothing, and what CountLeftOut added. On the main thread.
      */
     virtual UnreadyDraws Unready() const = 0;
+    /**
+     * For draws that are given up before DrawWorld is called for them: the textures of the material are not there, or its record or another
+     * has no room. On the main thread.
+     */
+    virtual void CountLeftOut(uint32_t draws) = 0;
 
     /**
      * On the main thread.

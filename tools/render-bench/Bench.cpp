@@ -129,6 +129,7 @@ static const char USAGE[] =
     "  ,at=<map>:<x>:<y>:<z> puts the building there, with the fog of the place; ,name=<name> of its picture\n"
     "  -building-list <file>: more of them, one a line\n"
     "  -old-buildings 1: the newer buildings are drawn with the client's own programs, to compare\n"
+    "  -portals 0: the groups are drawn whatever the portals between them say; needs the debug features\n"
     "  -memory 1: prints the memory in use before each building is opened, and once the last is closed\n"
     "  -first-sight 1: prints the longest frame of each building up to its picture, without the wait for the files and the\n"
     "  first frame, which opens the map, and how long the draws of the world waited for pipelines in the worst frame\n"
@@ -257,6 +258,7 @@ struct Options {
     /// Buildings drawn alone from inside their first liquid.
     std::vector<std::string> buildingLiquid;
     int32_t oldBuildings = 0;
+    int32_t portals = 1;
     int32_t memory = 0;
     int32_t firstSight = 0;
     int32_t unready = 0;
@@ -632,6 +634,7 @@ static void OpenScene() {
     }
 
     BuildingDraw::SetEnabled(!s_options.oldBuildings);
+    WorldSetPortals(s_options.portals);
     const int32_t mapId = WorldFindMap(scene.map.c_str());
     const C3Vector position(scene.position[0], scene.position[1], scene.position[2]);
 
@@ -795,16 +798,23 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
             s_placed = true;
             s_idleFrames = 0;
         } else if (s_idleFrames >= LOADED_IDLE_FRAMES && !s_redrawn) {
-            WorldRedrawClouds();
-
-            // The other scenes keep the maps of their load: the pictures others are compared with have them.
+            // The other scenes keep the shadow maps of their load, and the time of the clouds: the pictures others are compared with have them.
             if (!s_scenes[s_scene].building.empty()) {
+                WorldResetClouds();
                 WorldRedrawShadows();
             }
 
+            WorldRedrawClouds();
+
             s_redrawn = true;
         } else if (s_idleFrames >= LOADED_IDLE_FRAMES) {
-            WorldStartClouds(s_scenes[s_scene].creatures.empty() ? CLOUD_ROW : CLOUD_ROW_CREATURES);
+            if (s_scenes[s_scene].building.empty()) {
+                WorldStartClouds(s_scenes[s_scene].creatures.empty() ? CLOUD_ROW : CLOUD_ROW_CREATURES);
+            } else {
+                // The other of their two textures.
+                WorldRedrawClouds();
+            }
+
             s_loadSeconds = ClockRealSeconds() - s_sceneStart;
 
             if (s_options.queries && !s_scenes[s_scene].building.empty()) {
@@ -1602,6 +1612,13 @@ static int Run(int argc, char** argv) {
             }
         } else if (option == "-old-buildings") {
             s_options.oldBuildings = atoi(value);
+        } else if (option == "-portals") {
+            s_options.portals = atoi(value);
+
+            if (!WorldSetPortals(s_options.portals)) {
+                puts("-portals 0 needs a program built with the debug features");
+                return EXIT_ARGUMENTS;
+            }
         } else if (option == "-memory") {
             s_options.memory = atoi(value);
         } else if (option == "-first-sight") {

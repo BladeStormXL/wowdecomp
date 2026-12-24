@@ -105,6 +105,14 @@ void WorldSetClouds(const WorldClouds& clouds) {
     std::copy(clouds.lastRow.begin(), clouds.lastRow.end(), DayNight::g_clouds.m_prevRow.m_data);
 }
 
+void WorldResetClouds() {
+    DayNight::DNClouds& clouds = DayNight::g_clouds;
+    clouds.m_animTime = 0.0f;
+    clouds.m_animFrame = 0;
+    clouds.m_texIndex = 0;
+    std::fill_n(clouds.m_prevRow.m_data, clouds.m_prevRow.m_count, 0.0f);
+}
+
 void WorldRedrawClouds() {
     DayNight::g_clouds.m_fullUpdate = 1;
 }
@@ -158,14 +166,19 @@ bool WorldOpen(int32_t mapId, const C3Vector& position, float yaw, float pitch, 
     return true;
 }
 
+bool WorldSetPortals([[maybe_unused]] bool on) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    CWorld::SetNoPortalCulling(!on);
+    return true;
+#else
+    return on;
+#endif
+}
+
 bool WorldAddBuilding(const char* file, const C3Vector& position, CAaBox& bounds) {
     if (!s_map || s_building || !SFile::FileExists(file)) {
         return false;
     }
-
-#ifdef WOWDECOMP_DEBUG_FEATURES
-    CWorld::SetNoPortalCulling(true);
-#endif
 
     CMapBaseObj* const object = CWorld::ObjectCreate(file, position, 0.0f, 1, 0, 0, 0, nullptr, nullptr, 0);
     s_building = object;

@@ -47,8 +47,14 @@ void WorldMoveCamera(const C3Vector& position, float yaw, float pitch);
 void WorldClose();
 
 /**
- * Puts one building in the open map, read at once; its groups are read as they come into view. Every group is drawn
- * whatever the portals say when the program is built with the debug features; else only what is seen from outside.
+ * Whether the groups of buildings are drawn only where the portals show them, as in the client. Off, every group in view is drawn.
+ *
+ * @return  false when the program cannot turn them off: that is a debug feature
+ */
+bool WorldSetPortals(bool on);
+
+/**
+ * Puts one building in the open map, read at once; its groups are read as they come into view.
  *
  * @param bounds    the box around it, in the world
  * @return          false for a file that is missing or refused
@@ -121,7 +127,9 @@ struct WorldClouds {
 WorldClouds WorldGetClouds();
 /** Has the next frame draw the same rows as the one before which they were read. */
 void WorldSetClouds(const WorldClouds& clouds);
-/** Has the next frame draw all the rows. */
+/** Has the clouds start again, whatever was drawn before. Both their textures have to be redrawn after it. */
+void WorldResetClouds();
+/** Has the next frame draw all the rows of the texture that is not shown, and show it. */
 void WorldRedrawClouds();
 /**
  * Has the next frame draw the shadow maps anew. The client keeps them while nothing moves, and those of the load were drawn in

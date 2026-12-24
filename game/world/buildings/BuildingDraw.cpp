@@ -351,17 +351,16 @@ BuildingDrawData::Material* FindMaterial(WorldRenderer& renderer, CMapObj& build
         return drawn.ready ? &drawn : nullptr;
     }
 
-    const BuildingMaterial& material = materials[index];
-    std::array<uint32_t, BuildingMaterial::MAX_TEXTURES> words = {};
     const uint32_t replacements = TextureReplacements();
     drawn.frame = s_frame.number;
     drawn.glow = {};
 
     if (drawn.ready && drawn.replacements == replacements) {
-        STORM_ASSERT(FindTextures(renderer, material, words) && drawn.words == words);
         return &drawn;
     }
 
+    const BuildingMaterial& material = materials[index];
+    std::array<uint32_t, BuildingMaterial::MAX_TEXTURES> words = {};
     drawn.ready = false;
 
     if (!FindTextures(renderer, material, words)) {
@@ -456,6 +455,8 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
     WorldDraw draw;
     draw.standIn = PLAIN;
     GxVk::InstanceGpu instance = {};
+    bool lacksRoom = false;
+    uint32_t leftOut = 0;
 
     for (uint32_t i = 0; i < group.data->batches.size(); i++) {
         BuildingBatch& batch = group.data->batches[i];
@@ -471,16 +472,19 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
         }
 
         batch.flags |= BuildingBatch::F_RENDERED;
-        BuildingDrawData::Material* const drawn = FindMaterial(*renderer, building, batch.material);
+        BuildingDrawData::Material* const drawn = lacksRoom ? nullptr : FindMaterial(*renderer, building, batch.material);
 
         if (!drawn) {
+            leftOut++;
             continue;
         }
 
         if (!draw.vertices) {
             if (!PrepareFrame(*renderer) || !group.PrepareBuffers(draw.vertices, draw.indices)) {
-                s_frame.refused = true;
-                break;
+                // The others of the group are only counted.
+                lacksRoom = true;
+                leftOut++;
+                continue;
             }
 
             draw.view = s_frame.view;
@@ -497,6 +501,7 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
         // In a record 0 is the number of something else than what is meant.
         if (!instance.object || !instance.light || !FindGlow(*renderer, *drawn, material, lighting, instance.parameters)) {
             s_frame.refused = true;
+            leftOut++;
             continue;
         }
 
@@ -519,6 +524,8 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
         }
     }
 
+    s_frame.refused |= lacksRoom;
+    renderer->CountLeftOut(leftOut);
     return true;
 }
 
@@ -535,6 +542,7 @@ void BuildingDraw::End() {
         const uint32_t solid = static_cast<uint32_t>(s_frame.draws.size());
         s_frame.refused |= !first;
         s_frame.firstSeenThrough = first ? first + solid : 0;
+        renderer->CountLeftOut(first ? 0 : static_cast<uint32_t>(s_frame.instances.size()));
 
         for (uint32_t i = 0; first && i < solid; i++) {
             renderer->DrawWorld(s_frame.draws[i], first + i, 1);

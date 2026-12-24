@@ -9,8 +9,8 @@ namespace {
 
 /// Past any light a picture shows, and far from where a square is no longer finite.
 constexpr float MOST_LIGHT = 1.0e6f;
-/// A cone whose light would end where it starts to fade still fades over this much.
-constexpr float LEAST_FADE = 0.01f;
+/// A cone that fades over less than this, in cosines, does not fade: as much as a few steps of the numbers themselves.
+constexpr float LEAST_FADE = 1.0e-6f;
 
 float Dot(const C3Vector& a, const C3Vector& b) {
     return a.x * b.x + a.y * b.y + a.z * b.z;
@@ -48,7 +48,8 @@ bool SetSpot(BuildingLamp& lamp, const BuildingNewLight& light) {
         std::sin(turn.z) * std::cos(turn.x) * std::sin(turn.y) - std::cos(turn.z) * std::sin(turn.x), std::cos(turn.x) * std::cos(turn.y));
     // The file has the angle from side to side.
     lamp.cosInner = std::cos(light.innerAngle * 0.5f);
-    lamp.cosOuter = std::cos(light.outerAngle * 0.5f);
+    // One that ends before it starts to fade is whole up to where it would start.
+    lamp.cosOuter = std::min(std::cos(light.outerAngle * 0.5f), lamp.cosInner);
     lamp.falloff = std::max(light.falloff, 0.0f);
     // Nothing behind it is lit, so a cone as wide as that has an edge no distance bounds.
     lamp.reach = lamp.cosOuter > 0.0f ? std::min(lamp.end / lamp.cosOuter, FLT_MAX) : FLT_MAX;
@@ -61,8 +62,8 @@ float ConeLeaves(const BuildingLamp& lamp, float cosine) {
         return 0.0f;
     }
 
-    const float inside = std::min((cosine - lamp.cosOuter) / std::max(lamp.cosInner - lamp.cosOuter, LEAST_FADE), 1.0f);
-    return std::pow(inside, lamp.falloff);
+    const float fade = lamp.cosInner - lamp.cosOuter;
+    return fade > LEAST_FADE && cosine < lamp.cosInner ? std::pow((cosine - lamp.cosOuter) / fade, lamp.falloff) : 1.0f;
 }
 
 C3Vector LampSquare(const BuildingLamp& lamp, const C3Vector& point, const C3Vector& normal) {
