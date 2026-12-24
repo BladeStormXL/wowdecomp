@@ -176,7 +176,7 @@ Crafted ModelOfOneVertex() {
 
 /// Sections that all have the same indices. The twin: the first one alone.
 Crafted SkinOfSections(bool harm, uint64_t& asks) {
-    constexpr uint32_t SECTIONS = 3000;
+    constexpr uint32_t SECTIONS = 20000;
     constexpr uint32_t INDICES = 65535;
     Crafted file;
     file.More(SKIN_HEADER_SIZE);
@@ -197,11 +197,15 @@ Crafted SkinOfSections(bool harm, uint64_t& asks) {
     return file;
 }
 
-uint64_t PeakMemory() {
+PROCESS_MEMORY_COUNTERS Memory() {
     PROCESS_MEMORY_COUNTERS counters = {};
     counters.cb = sizeof(counters);
     K32GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters));
-    return counters.PeakPagefileUsage;
+    return counters;
+}
+
+uint64_t PeakMemory() {
+    return Memory().PeakPagefileUsage;
 }
 
 /// Reads one crafted file. `why`: what the reason of its refusal must hold, or null for a file that must be read.
@@ -230,18 +234,21 @@ bool ReadsModel(const Crafted& file, ReadReport& report) {
 
 bool ModelCrafted() {
     bool whole = true;
+    const PROCESS_MEMORY_COUNTERS memory = Memory();
+    // What a file takes shows once it is past the difference of the two.
+    printf("crafted: the process holds %.1f MB and has held %.1f MB\n", static_cast<double>(memory.PagefileUsage) / (1024.0 * 1024.0), static_cast<double>(memory.PeakPagefileUsage) / (1024.0 * 1024.0));
 
     for (const bool harm : { false, true }) {
-        const char* const memory = harm ? "memory" : nullptr;
+        const char* const limit = harm ? "memory" : nullptr;
         uint64_t asks = 0;
         Crafted file = ModelOfLists(harm, false, asks);
-        whole &= Outcome("lists of keys on one another", file.bytes.size(), harm ? asks : 0, memory, [&](ReadReport& report) { return ReadsModel(file, report); });
+        whole &= Outcome("lists of keys on one another", file.bytes.size(), harm ? asks : 0, limit, [&](ReadReport& report) { return ReadsModel(file, report); });
 
         file = ModelOfLists(harm, true, asks);
         whole &= Outcome("the same on a loop, whose first list alone is kept", file.bytes.size(), harm ? asks : 0, nullptr, [&](ReadReport& report) { return ReadsModel(file, report); });
 
         file = ModelOfNames(harm, asks);
-        whole &= Outcome("textures of one long name", file.bytes.size(), harm ? asks : 0, memory, [&](ReadReport& report) { return ReadsModel(file, report); });
+        whole &= Outcome("textures of one long name", file.bytes.size(), harm ? asks : 0, limit, [&](ReadReport& report) { return ReadsModel(file, report); });
 
         file = ModelOfAliases(harm, asks);
         whole &= Outcome("a chain of aliases", file.bytes.size(), 0, harm ? "chains" : nullptr, [&](ReadReport& report) { return ReadsModel(file, report); });
@@ -251,7 +258,7 @@ bool ModelCrafted() {
         const std::unique_ptr<ModelData> model = ReadModel(file.bytes, ModelReadContext(), modelReport);
         const std::vector<std::byte> keysFile(static_cast<size_t>(LATE_KEYS) * sizeof(C3Vector));
         asks = harm ? static_cast<uint64_t>(LATE_BONES) * LATE_KEYS * (4 + sizeof(C3Vector)) : 0;
-        whole &= Outcome("a file of keys whose lists lie on one another", keysFile.size(), asks, memory, [&](ReadReport& report) {
+        whole &= Outcome("a file of keys whose lists lie on one another", keysFile.size(), asks, limit, [&](ReadReport& report) {
             const std::unique_ptr<ModelSequenceKeys> keys = model ? ReadSkeletonSequenceKeys(keysFile, *model->skeleton, 0, report) : nullptr;
             return keys && ModelUse(*keys, model->skeleton->tracks);
         });
@@ -259,7 +266,7 @@ bool ModelCrafted() {
         const Crafted under = ModelOfOneVertex();
         const std::unique_ptr<ModelData> small = ReadModel(under.bytes, ModelReadContext(), modelReport);
         file = SkinOfSections(harm, asks);
-        whole &= Outcome("sections of a skin on one another", file.bytes.size(), harm ? asks : 0, memory, [&](ReadReport& report) {
+        whole &= Outcome("sections of a skin on one another", file.bytes.size(), harm ? asks : 0, limit, [&](ReadReport& report) {
             ModelCheckSink sink;
             const std::unique_ptr<ModelSkin> skin = small ? ReadModelSkin(file.bytes, under.bytes, *small, &sink, report) : nullptr;
             return skin && ModelUse(*skin, sink, *small);

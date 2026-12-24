@@ -633,6 +633,16 @@ uint64_t ModelBlockDigest(const ModelBlock& block) {
     return digest;
 }
 
+uint64_t ModelBytesDigest(Bytes bytes) {
+    uint64_t digest = 0xCBF29CE484222325ull ^ bytes.size();
+
+    for (const std::byte byte : bytes) {
+        digest = (digest ^ static_cast<uint8_t>(byte)) * 0x100000001B3ull;
+    }
+
+    return digest;
+}
+
 bool ModelUse(const BoneSetData& set) {
     if (set.matrices.size() != set.bones.size() * 16) {
         return Fault("a set of bones without a matrix for each");

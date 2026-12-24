@@ -1252,6 +1252,8 @@ void Check::Threads() {
     struct Item {
         std::string name;
         File file;
+        /// Its first skin; empty when the archives do not have it.
+        File skin;
         std::shared_ptr<const SkeletonData> skeleton;
         uint64_t alone = 0;
     };
@@ -1273,6 +1275,15 @@ void Check::Threads() {
         digest = digest * 31 + model->flags;
         digest = digest * 31 + model->vertexCount;
         digest = digest * 31 + model->skinCount;
+
+        if (!item.skin.bytes.empty()) {
+            ModelCheckSink sink;
+            const std::unique_ptr<ModelSkin> skin = ReadModelSkin(item.skin.All(), item.file.All(), *model, &sink, report, &notes);
+            digest = digest * 31 + (skin ? ModelBlockDigest(skin->block) : 1);
+            digest = digest * 31 + ModelBytesDigest(std::as_bytes(std::span(sink.vertices)));
+            digest = digest * 31 + ModelBytesDigest(std::as_bytes(std::span(sink.indices)));
+        }
+
         digest = digest * 31 + notes.blockBytes;
         return digest | 2;
     };
@@ -1281,6 +1292,7 @@ void Check::Threads() {
     names.erase(std::unique(names.begin(), names.end()), names.end());
     const uint32_t threadCount = std::max<uint32_t>(std::thread::hardware_concurrency(), 2);
     uint64_t models = 0;
+    uint64_t skins = 0;
     uint64_t reads = 0;
     uint64_t different = 0;
     std::string firstDifferent;
@@ -1309,6 +1321,19 @@ void Check::Threads() {
                 }
             }
 
+            if (facts.version == Formats::Models::STOCK_VERSION) {
+                ReadFile(item.name.substr(0, item.name.size() - 3) + "00.skin", item.skin);
+            } else {
+                ModelReadContext context;
+                context.skeleton = item.skeleton.get();
+                const std::unique_ptr<ModelData> model = ReadModel(item.file.All(), context, report);
+
+                if (model && !model->skinFiles.empty()) {
+                    ReadFile(this->NameOf(model->skinFiles[0]), item.skin);
+                }
+            }
+
+            skins += !item.skin.bytes.empty();
             items.push_back(std::move(item));
         }
 
@@ -1354,7 +1379,7 @@ void Check::Threads() {
         }
     }
 
-    printf("threads: %llu models read alone, then by %u threads at once: %llu reads, %llu that do not give what the read alone gave%s%s; %.2f s alone, %.2f s together, %.1f s in all\n", U(models),
+    printf("threads: %llu models and the first skin of %llu read alone, then by %u threads at once: %llu reads, %llu that do not give what the read alone gave%s%s; %.2f s alone, %.2f s together, %.1f s in all\n", U(models), U(skins),
         threadCount, U(reads), U(different), different ? ", first " : "", firstDifferent.c_str(), aloneSeconds, togetherSeconds, Seconds() - start);
     m_faults += different != 0;
     fflush(stdout);

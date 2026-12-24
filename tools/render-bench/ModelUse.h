@@ -86,6 +86,8 @@ bool ModelUse(const BoneSetData& set);
 
 /** A number made of every byte of the block of an asset, the same wherever the block lies in memory. */
 uint64_t ModelBlockDigest(const ModelBlock& block);
+/** The same for bytes that hold no address. */
+uint64_t ModelBytesDigest(Bytes bytes);
 
 /**
  * Reads small files made to ask for much memory or much time, each with a twin that is whole. False, with a line
