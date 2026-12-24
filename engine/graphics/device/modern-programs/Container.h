@@ -1,0 +1,72 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string>
+#include <vector>
+#include "engine/graphics/device/modern-programs/Program.h"
+
+namespace ModernPrograms {
+
+/**
+ * A file of Direct3D 12 programs: a table of entries, one for each variant of a shader, over a stream cut into
+ * blocks that are deflated one by one. Several entries may name the same program; some name none.
+ *
+ * It reads the bytes it was opened over and keeps nothing else: they must stay as they are while it is used. Once
+ * opened, every function may be called from any thread at the same time.
+ */
+class Container {
+    public:
+    /// A program larger than this is refused. The largest known one is under 200 KiB.
+    static constexpr uint32_t MAX_PROGRAM_BYTES = 16u << 20;
+
+    /**
+     * Checks the tables of a file: every offset and size in them is inside the file after it.
+     *
+     * @return false with the reason in @p reason; the container is then empty
+     */
+    bool Open(std::span<const std::byte> file, std::string* reason);
+
+    uint32_t EntryCount() const { return this->m_entryCount; }
+
+    /// False for an entry that names no program, and for a number that is no entry.
+    bool Present(uint32_t entry) const;
+
+    /**
+     * What the file says to tell programs apart: entries with the same bytes here share one program.
+     *
+     * @return zeros for an entry that is not present
+     */
+    std::array<std::byte, 16> Identity(uint32_t entry) const;
+
+    /// The stage of the first program of the file, which all its programs have. Unknown for a file without programs.
+    Stage ProgramStage() const { return this->m_stage; }
+
+    /**
+     * Gives the program of an entry, for ReadProgram or Translate. Only the blocks it lies in are inflated.
+     *
+     * @return false with the reason in @p reason: no such entry, an entry without a program, or damaged blocks
+     */
+    bool Program(uint32_t entry, std::vector<std::byte>& program, std::string* reason) const;
+
+    private:
+    struct Entry {
+        uint32_t offset;
+        uint32_t size;
+    };
+
+    bool ReadEntry(uint32_t entry, Entry& fields) const;
+    bool Check(std::string* reason);
+
+    std::span<const std::byte> m_file;
+    uint32_t m_entriesOffset = 0;
+    uint32_t m_entryCount = 0;
+    uint32_t m_blocksOffset = 0;
+    uint32_t m_blockCount = 0;
+    uint32_t m_dataOffset = 0;
+    Stage m_stage = Stage::Unknown;
+};
+
+} // namespace ModernPrograms
