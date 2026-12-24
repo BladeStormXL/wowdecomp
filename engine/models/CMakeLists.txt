@@ -24,3 +24,5 @@ target_include_directories(Model2
 )
 
 target_link_libraries(Model2 PRIVATE unordered_dense)
+
+add_subdirectory(data)

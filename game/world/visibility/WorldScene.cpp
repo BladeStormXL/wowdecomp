@@ -97,6 +97,7 @@
 #include "game/world/terrain/MapLowDetail.h"
 #include "game/world/buildings/MapObjGroup.h"
 #include "game/world/terrain/MapRenderChunk.h"
+#include "game/world/terrain/TerrainChunkNumbers.h"
 #include "game/world/weather/MapWeather.h"
 #include "game/world/liquid/Particulate.h"
 #include "game/world/shadows/ShadowQuery.h"
@@ -2985,6 +2986,7 @@ void CWorldScene::CullChunks(CSortEntry* sortEntry, uint32_t index) {
             if (CWorldScene::frustumStack[CWorldScene::frustumIndex].Cull(chunk->bbox2) && !CWorldOcclusion::QueryBuffer(&chunk->bbox2, CWorldOcclusion::QUERY_FLAG_NONE)) {
                 if (chunk->data->holes != TERRAIN_ALL_HOLES) {
                     CWorldScene::s_chunksRendered++;
+                    TerrainChunkNumbers::InView(chunk->number);
                     chunk->RenderPrep();
 
                     CMapRenderChunk* renderChunk = chunk->m_renderChunk;
@@ -3189,6 +3191,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
 
     CWorldScene::s_unused_CD8774 = 0;
     CWorldScene::s_chunksRendered = 0;
+    TerrainChunkNumbers::StartView();
     CWorldScene::nDoodadsRendered = 0;
     CWorldScene::s_unused_CD8624 = 0;
     CWorldScene::frustumStack[CWorldScene::frustumIndex].CalcPlanesFromCorners(CWorldScene::s_frustumCorners);

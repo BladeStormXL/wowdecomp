@@ -10,8 +10,8 @@
 #include "engine/storm/stpl.h"
 
 class CMapObjDef;
-class LightParamsRec;
-class LightRec;
+struct LightParamsRow;
+struct LightRow;
 
 struct DNFogInfo {
     CImVector color;
@@ -72,7 +72,7 @@ struct DNInfo {
     float curve1;
     uint32_t nearLightCount;
     uint32_t unused_01E8;
-    LightRec* nearLight [5];
+    const LightRow* nearLight [5];
     float nearLightBlend [5];
 
     DNInfo();
@@ -83,7 +83,7 @@ struct DNInfo {
 extern DNInfo g_dnInfo;
 
 DNInfo* GetInfo();
-CImVector LoadLightIntBand(int32_t time, const LightParamsRec* params, int32_t band);
+CImVector LoadLightIntBand(int32_t time, const LightParamsRow* params, int32_t band);
 void SetFlashColor(CImVector color, float blend);
 }
 
