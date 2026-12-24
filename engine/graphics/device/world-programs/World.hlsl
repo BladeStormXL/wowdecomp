@@ -123,7 +123,13 @@ Varyings WorldVs(VertexInput input) {
     if (light.rule != GXVK_LIGHT_NONE) {
         const float3 received = LightReceived(light, position, normal) * tint.rgb;
         const float3 given = GetParameter(instance.parameters).rgb;
-        output.color.rgb = saturate((light.rule >= GXVK_LIGHT_ADDED ? received * (127.0 / 255.0) + color.rgb : received * color.rgb) + given);
+        float3 sum = light.rule >= GXVK_LIGHT_ADDED ? received * (127.0 / 255.0) + color.rgb : received * color.rgb;
+
+        if (IsBuilding() && HasInput(GXVK_INPUT_COLOR0 + 1)) {
+            sum = WithLamps(sum, input.color1.rgb * tint.rgb);
+        }
+
+        output.color.rgb = saturate(sum + given);
     }
 
     return output;

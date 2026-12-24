@@ -49,7 +49,25 @@ struct ReferenceSurface {
     bool blended = false;
 };
 
+/** A lamp as the file has it. */
+struct ReferenceLamp {
+    bool spot = false;
+    C3Vector position;
+    C3Vector color;
+    float start = 0.0f;
+    float end = 0.0f;
+    float strength = 1.0f;
+    /// Of a spot: the turns around x, y and z of one that shines up, the two angles from side to side, and how fast it fades.
+    C3Vector turns;
+    float inner = 0.0f;
+    float outer = 0.0f;
+    float falloff = 1.0f;
+};
+
 struct ReferenceLight {
+    /// Only the first color of the vertices, without lamps nor what the surface gives.
+    bool unlit = false;
+    std::span<const ReferenceLamp> lamps;
     C3Vector sunDirection;
     C3Vector sunColor;
     C3Vector ambient;

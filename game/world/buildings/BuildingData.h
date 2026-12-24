@@ -188,8 +188,8 @@ struct BuildingLight {
 };
 
 /**
- * A light of the newer kind: a point or a spot with two colours, a flicker and a texture it projects. Nothing draws
- * them yet.
+ * A light of the newer kind: a point or a spot with two colours, a flicker and a texture it projects. BuildingLights.h
+ * says what is drawn of it.
  */
 struct BuildingNewLight {
     enum class Kind : uint32_t {
@@ -231,7 +231,7 @@ struct BuildingNewLight {
     Flicker flickerMode = Flicker::Off;
     /// The texture the light projects; a cube for a point. No file: none.
     FileRef cookie;
-    /// For a spot: how fast it fades from its middle, and the angles where the fade starts and ends, in radians.
+    /// For a spot: how fast it fades from its middle, and the angles where the fade starts and ends, in radians and from side to side.
     float falloff = 0.0f;
     float innerAngle = 0.0f;
     float outerAngle = 0.0f;
@@ -466,7 +466,7 @@ struct BuildingBatch {
     uint8_t flags = 0;
 };
 
-/** A light of a group itself, of the kind that came between the first lights and the newer ones. Nothing draws them yet. */
+/** A light of a group itself, of the kind that came between the first lights and the newer ones. See BuildingLights.h. */
 struct BuildingPointLight {
     CImVector color;
     C3Vector position;

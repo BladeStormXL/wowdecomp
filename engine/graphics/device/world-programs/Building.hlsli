@@ -89,6 +89,14 @@ LightGpu LightBetween(LightGpu light, LightGpu inside, float outside) {
     return light;
 }
 
+/// The light of a vertex with that of the lamps of its building: the root of the sum of the squares, so that a lamp shows in the dark
+/// and hardly does where it is bright already. Without lamps nothing changes, to the last bit. The client says the same in WithLamps
+/// of BuildingLights.h.
+/// @param lamps  what they give, half of what it is on the screen as the light is
+float3 WithLamps(float3 light, float3 lamps) {
+    return select(lamps > 0.0, sqrt(light * light + lamps * lamps), light);
+}
+
 /// What a formula reads. The others are left as they are: a number less for each vertex.
 /// @param layer  how much of the first layer is seen
 SurfacePlace FindSurface(MaterialGpu material, float2 texcoord0, float2 texcoord1, float layer) {

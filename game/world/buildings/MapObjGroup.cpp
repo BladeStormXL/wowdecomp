@@ -477,8 +477,20 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
     }
 
     CGxVertexPNC2T2* vertex = reinterpret_cast<CGxVertexPNC2T2*>(g_theGxDevicePtr->BufLock(buf));
+    const bool newer = this->parent->root->filesByNumber;
     // The programs of the newer buildings mix the second layer by the alpha of the second colour: without one the first layer shows alone.
-    const CImVector none(0, 0, 0, this->parent->root->filesByNumber ? 0xFF : 0);
+    const CImVector none(0, 0, 0, newer ? 0xFF : 0);
+    // The rest of it is read by none of them, whatever the file has there: it is the light of the lamps.
+    const auto secondColor = [&](uint32_t i) {
+        const CImVector file = this->data->colors2.empty() ? none : this->data->colors2[i];
+
+        if (!newer) {
+            return file;
+        }
+
+        const CImVector lamps = this->lampColors.empty() ? CImVector() : this->lampColors[i];
+        return CImVector(lamps.b, lamps.g, lamps.r, file.a);
+    };
 
     if (!this->data->colors.empty()) {
         for (uint32_t i = 0; i < static_cast<uint32_t>(this->data->positions.size()); i++, vertex++) {
@@ -497,7 +509,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
             }
 
             vertex->m_color[0] = color0;
-            const CImVector& extra = !this->data->colors2.empty() ? this->data->colors2[i] : none;
+            const CImVector extra = secondColor(i);
             CImVector color1;
 
             if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
@@ -546,7 +558,7 @@ void CMapObjGroup::FillVertexVB(CGxBuf* buf, EGxVertexBufferFormat format) {
             }
 
             vertex->m_color[0] = color0;
-            const CImVector& extra = !this->data->colors2.empty() ? this->data->colors2[i] : none;
+            const CImVector extra = secondColor(i);
             CImVector color1;
 
             if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
@@ -1194,6 +1206,7 @@ void CMapObjGroup::Clear() {
     this->portalStart = 0;
     this->portalCount = 0;
     this->data = std::make_unique<BuildingGroup>();
+    this->lampColors.clear();
 
     CMapObjOccluder* occluder = this->m_occluderList.Head();
 

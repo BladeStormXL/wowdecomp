@@ -18,6 +18,7 @@
 #include "engine/graphics/util/Gxu.h"
 #include "engine/math/C2Vector.h"
 #include "engine/math/CImVector.h"
+#include "game/world/buildings/BuildingLights.h"
 #include "tools/render-bench/BuildingReference.h"
 #include "tools/render-bench/Clock.h"
 #include "tools/render-bench/Formula.h"
@@ -237,11 +238,22 @@ const Look BUILDING_LOOKS[] = {
     { .name = "building-13-shadow", .rule = GXVK_LIGHT_ADDED, .localLights = 3, .shadow = GXVK_SHADOW_NEAR, .cutoff = true, .shader = 13 },
 };
 
+/// What shines on the patch.
+enum LAMPS : uint32_t {
+    NO_LAMPS,
+    TWO_POINTS,
+    A_SPOT,
+    LAMP_KINDS,
+};
+
 /** A surface of a newer building beside the same computed on the processor. */
 struct Referenced {
     Look look;
     /// Without the two colors.
     bool colorless = false;
+    LAMPS lamps = NO_LAMPS;
+    /// The first color is black where there are lamps.
+    bool black = false;
 };
 
 const Referenced REFERENCED[] = {
@@ -307,6 +319,22 @@ const Referenced REFERENCED[] = {
     { { .name = "reference-colorless-20", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 20, .smooth = true }, true },
     { { .name = "reference-colorless-13", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 13, .smooth = true }, true },
     { { .name = "reference-colorless-4", .rule = GXVK_LIGHT_BETWEEN, .shader = 4, .smooth = true }, true },
+    // The lamps of the building: outside, inside, between the two, on black vertices and on others, with a shadow over all, beside
+    // what the surface gives by itself, and an unlit surface, which has none.
+    { { .name = "lamps-outside", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 4, .smooth = true }, false, TWO_POINTS },
+    { { .name = "lamps-outside-black", .rule = GXVK_LIGHT_ADDED, .shader = 0, .smooth = true }, false, TWO_POINTS, true },
+    { { .name = "lamps-inside-black", .rule = GXVK_LIGHT_ADDED, .shader = 4, .inside = true, .smooth = true }, false, TWO_POINTS, true },
+    { { .name = "lamps-inside", .rule = GXVK_LIGHT_ADDED, .shader = 13, .inside = true, .smooth = true }, false, TWO_POINTS },
+    { { .name = "lamps-between", .rule = GXVK_LIGHT_BETWEEN, .fog = true, .shader = 4, .smooth = true }, false, TWO_POINTS },
+    { { .name = "lamps-between-black", .rule = GXVK_LIGHT_BETWEEN, .shader = 9, .smooth = true }, false, TWO_POINTS, true },
+    { { .name = "lamps-between-shadow", .rule = GXVK_LIGHT_BETWEEN, .shader = 13, .smooth = true, .allShadowed = true, .insideShadowed = true }, false, TWO_POINTS },
+    { { .name = "lamps-glow", .rule = GXVK_LIGHT_BETWEEN, .fog = true, .emissive = true, .shader = 7, .smooth = true }, false, TWO_POINTS },
+    { { .name = "lamps-unlit", .rule = GXVK_LIGHT_NONE, .shader = 4, .smooth = true }, false, TWO_POINTS },
+    { { .name = "lamps-23", .rule = GXVK_LIGHT_BETWEEN, .shader = 23, .smooth = true }, false, TWO_POINTS },
+    { { .name = "lamps-20", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 20, .smooth = true, .faded = true }, false, TWO_POINTS },
+    { { .name = "lamps-spot", .rule = GXVK_LIGHT_ADDED, .shader = 4, .inside = true, .smooth = true }, false, A_SPOT },
+    { { .name = "lamps-spot-black", .rule = GXVK_LIGHT_ADDED, .shader = 4, .inside = true, .smooth = true }, false, A_SPOT, true },
+    { { .name = "lamps-spot-between", .rule = GXVK_LIGHT_BETWEEN, .fog = true, .shader = 13, .smooth = true }, false, A_SPOT },
 };
 
 /// The light between inside and outside, all outside then all inside, beside the light it is then.
@@ -416,6 +444,8 @@ Mesh s_betweenSpheres[2];
 /// Few triangles with much between their corners, and the same without colors.
 Mesh s_patch;
 Mesh s_colorlessPatch;
+/// The patch with lamps on it, but for NO_LAMPS; [1] with a first color that is black.
+Mesh s_lampPatches[LAMP_KINDS][2];
 /// The small one again, behind triangles and vertices that are not to be drawn.
 Mesh s_shiftedSphere;
 
@@ -591,7 +621,8 @@ Mesh MakeBuilding(const Mesh& mesh) {
         CImVector light = vertex.color;
         // Low enough for what is added to it to show.
         light = CImVector(light.b / 3, light.g / 3, light.r / 3, static_cast<uint8_t>(i * 37));
-        const CImVector layers(static_cast<uint8_t>(i * 11), static_cast<uint8_t>(i * 71), static_cast<uint8_t>(i * 5), static_cast<uint8_t>(i * 53));
+        // Without lamps.
+        const CImVector layers(0, 0, 0, static_cast<uint8_t>(i * 53));
         building.buildingData.push_back({ vertex.position, vertex.normal, { light, layers }, { vertex.texcoord, C2Vector(0.7f * vertex.texcoord.y - 0.3f, 1.3f * vertex.texcoord.x) } });
         building.layerData.push_back({ { C2Vector(0.8f * vertex.texcoord.x, 0.9f * vertex.texcoord.y), C2Vector(1.1f * vertex.texcoord.y, 0.6f * vertex.texcoord.x) }, CImVector(60, 70, 80, 90) });
     }
@@ -637,7 +668,7 @@ Mesh MakePatch() {
             normal.Normalize();
             const auto shade = [i](uint32_t factor, uint32_t most) { return static_cast<uint8_t>((i + 1) * factor % (most + 1)); };
             mesh.buildingData.push_back({ C3Vector(8.0f + 3.0f * across + 2.0f * down, 5.0f - 11.0f * across, 3.5f - 6.0f * down), normal,
-                { CImVector(shade(31, 90), shade(47, 90), shade(13, 90), shade(83, 255)), CImVector(shade(7, 255), shade(201, 255), shade(77, 255), shade(119, 255)) },
+                { CImVector(shade(31, 90), shade(47, 90), shade(13, 90), shade(83, 255)), CImVector(0, 0, 0, shade(119, 255)) },
                 { C2Vector(1.2f * across - 0.1f, 1.1f * down - 0.15f), C2Vector(0.9f * down + 0.3f, 0.8f - 1.1f * across) } });
             // The three weights together give less than all of it, and more.
             mesh.layerData.push_back({ { C2Vector(0.7f * across + 0.2f * down, 1.2f * down - 0.1f), C2Vector(0.8f * down + 0.15f * across, 1.1f - 0.9f * across) },
@@ -654,6 +685,74 @@ Mesh MakePatch() {
                 mesh.indexData.push_back(static_cast<uint16_t>(index));
             }
         }
+    }
+
+    return mesh;
+}
+
+/// One that a root has, then one that a group has.
+const ReferenceLamp POINT_LAMPS[] = {
+    { .position = C3Vector(7.5f, 2.0f, 1.5f), .color = C3Vector(1.0f, 0.6f, 0.2f), .start = 1.0f, .end = 7.0f, .strength = 1.2f },
+    { .position = C3Vector(8.5f, -3.0f, -1.0f), .color = C3Vector(0.2f, 0.4f, 1.0f), .start = 2.5f, .end = 5.5f, .strength = 1.7f },
+};
+const ReferenceLamp SPOT_LAMPS[] = {
+    { .spot = true, .position = C3Vector(4.0f, -1.0f, 0.3f), .color = C3Vector(0.4f, 1.0f, 0.8f), .start = 4.0f, .end = 10.0f, .strength = 1.4f, .turns = C3Vector(0.2f, 1.45f, -0.1f), .inner = 0.5f, .outer = 1.6f, .falloff = 1.7f },
+};
+
+std::span<const ReferenceLamp> LampsOf(LAMPS lamps) {
+    return lamps == TWO_POINTS ? std::span<const ReferenceLamp>(POINT_LAMPS) : lamps == A_SPOT ? std::span<const ReferenceLamp>(SPOT_LAMPS) : std::span<const ReferenceLamp>();
+}
+
+CImVector InBytes(const C3Vector& color) {
+    const auto whole = [](float value) { return static_cast<uint8_t>(value * 255.0f + 0.5f); };
+    return CImVector(whole(color.z), whole(color.y), whole(color.x), 255);
+}
+
+/** The second color as the client fills it for a group with these lamps. */
+Mesh WithLampsOf(const Mesh& building, LAMPS lamps, bool black) {
+    Mesh mesh = building;
+    std::vector<BuildingNewLight> rootLights;
+    std::vector<BuildingPointLight> points;
+    std::vector<uint16_t> numbers;
+    std::vector<C3Vector> positions;
+    std::vector<C3Vector> normals;
+
+    for (const ReferenceLamp& lamp : LampsOf(lamps)) {
+        if (rootLights.empty()) {
+            BuildingNewLight& light = rootLights.emplace_back();
+            light.type = lamp.spot ? BuildingNewLight::Kind::Spot : BuildingNewLight::Kind::Point;
+            light.innerColor = InBytes(lamp.color);
+            light.position = lamp.position;
+            light.rotation = lamp.turns;
+            light.attenStart = lamp.start;
+            light.attenEnd = lamp.end;
+            light.intensity = lamp.strength * 0.5f;
+            light.intensityMultiplier = 2.0f;
+            light.innerAngle = lamp.inner;
+            light.outerAngle = lamp.outer;
+            light.falloff = lamp.falloff;
+            numbers.push_back(0);
+        } else {
+            points.push_back({ InBytes(lamp.color), lamp.position, lamp.start, lamp.end, lamp.strength });
+        }
+    }
+
+    for (const BuildingVertex& vertex : mesh.buildingData) {
+        positions.push_back(vertex.position);
+        normals.push_back(vertex.normal);
+    }
+
+    BuildingGroup group;
+    group.newLights = numbers;
+    group.pointLights = points;
+    group.positions = positions;
+    group.normals = normals;
+    const std::vector<CImVector> colors = BuildingLampColors(rootLights, group);
+
+    for (size_t i = 0; i < mesh.buildingData.size(); i++) {
+        CImVector* const both = mesh.buildingData[i].colors;
+        both[0] = black ? CImVector(0, 0, 0, both[0].a) : both[0];
+        both[1] = CImVector(colors[i].b, colors[i].g, colors[i].r, both[1].a);
     }
 
     return mesh;
@@ -710,6 +809,13 @@ bool CreateBuildingResources(const CGxTexFlags& flags) {
     s_betweenSpheres[1] = WithOutside(s_buildingSphere, 0);
     s_patch = MakePatch();
     s_colorlessPatch = WithoutColors(s_patch);
+
+    for (const LAMPS lamps : { TWO_POINTS, A_SPOT }) {
+        for (uint32_t black = 0; black < 2; black++) {
+            s_lampPatches[lamps][black] = WithLampsOf(s_patch, lamps, black);
+            CreateBuffers(s_lampPatches[lamps][black], GxPoolUsage_Static);
+        }
+    }
 
     for (Mesh* mesh : { &s_buildingSphere, &s_buildingSphereForGame, &s_withinSphere, &s_withinSphereForGame, &s_buildingWall, &s_betweenSpheres[0], &s_betweenSpheres[1], &s_patch, &s_colorlessPatch }) {
         CreateBuffers(*mesh, GxPoolUsage_Static);
@@ -781,6 +887,13 @@ void Prepare() {
     for (const Mesh* mesh : { &s_sphere, &s_whiteSphere, &s_smallSphere, &s_shiftedSphere, &s_wall, &s_buildingSphere, &s_buildingSphereForGame, &s_withinSphere, &s_withinSphereForGame, &s_buildingWall, &s_betweenSpheres[0], &s_betweenSpheres[1], &s_patch, &s_colorlessPatch }) {
         FillVertices(*mesh);
         FillBuffer(mesh->indices, mesh->indexData);
+    }
+
+    for (const LAMPS lamps : { TWO_POINTS, A_SPOT }) {
+        for (const Mesh& mesh : s_lampPatches[lamps]) {
+            FillVertices(mesh);
+            FillBuffer(mesh.indices, mesh.indexData);
+        }
     }
 
     C44Matrix projection;
@@ -1438,7 +1551,8 @@ NumberTextures TexturesOf(uint32_t shader) {
 bool CompareReference(const Referenced& referenced, const std::string& folder) {
     const Look& look = referenced.look;
     const C44Matrix place;
-    const Scene scene = { look, referenced.colorless ? &s_colorlessPatch : &s_patch, { place }, false };
+    const Mesh& mesh = referenced.lamps ? s_lampPatches[referenced.lamps][referenced.black] : s_patch;
+    const Scene scene = { look, referenced.colorless ? &s_colorlessPatch : &mesh, { place }, false };
     Prepare();
 
     if (look.allShadowed || look.insideShadowed) {
@@ -1470,9 +1584,11 @@ bool CompareReference(const Referenced& referenced, const std::string& folder) {
     }
 
     ReferenceLight light;
+    light.unlit = look.rule == GXVK_LIGHT_NONE;
+    light.lamps = LampsOf(referenced.lamps);
     light.sunDirection = SUN_DIRECTION;
-    light.sunColor = SUN_COLOR;
-    light.ambient = AMBIENT;
+    light.sunColor = look.inside ? C3Vector(0.0f, 0.0f, 0.0f) : SUN_COLOR;
+    light.ambient = look.inside ? AMBIENT_INSIDE : AMBIENT;
     light.ambientInside = AMBIENT_INSIDE;
     light.between = look.rule == GXVK_LIGHT_BETWEEN;
     light.emissive = look.emissive ? EMISSIVE : C3Vector(0.0f, 0.0f, 0.0f);
@@ -1490,7 +1606,7 @@ bool CompareReference(const Referenced& referenced, const std::string& folder) {
     std::vector<ReferenceVertex> vertices;
 
     for (size_t i = 0; i < s_patch.buildingData.size(); i++) {
-        const BuildingVertex& vertex = s_patch.buildingData[i];
+        const BuildingVertex& vertex = mesh.buildingData[i];
         const BuildingLayersVertex& layers = s_patch.layerData[i];
         ReferenceVertex reference = { vertex.position, vertex.normal, C4Vector(vertex.colors[0]), C4Vector(vertex.colors[1]).w, { vertex.texcoords[0], vertex.texcoords[1], layers.texcoords[0], layers.texcoords[1] },
             C4Vector(layers.weights) };

@@ -26,7 +26,8 @@
 // The surfaces of the newer buildings: these numbers are theirs up to the end. SetBuildingMaterial finds the one of a material.
 //
 //   colour = (D * (light + B) * 2 in the shadow, + E), in the fog. The light is as above; a vertex without a colour has no light
-//            made in advance.
+//            made in advance. The lamps of the building join it (WithLamps) after the light of the vertex and before what the surface
+//            gives by itself: c2.rgb is what they give the vertex, half of it. An unlit surface has none (GXVK_LIGHT_NONE).
 //   alpha  = that of the surface * the opacity of ObjectGpu::color. That of the vertex colour never is one: it says how much of
 //            the light comes from outside (GXVK_LIGHT_BETWEEN).
 //

@@ -115,12 +115,64 @@ Texel Sample(const ReferenceTexture& texture, float u, float v) {
     return Mix(Mix(texel(left, top), texel(left + 1, top), across), Mix(texel(left, top + 1), texel(left + 1, top + 1), across), y - static_cast<float>(top));
 }
 
+C3Vector TurnAround(const C3Vector& value, uint32_t axis, float angle) {
+    std::array<float, 3> parts = { value.x, value.y, value.z };
+    float& first = parts[(axis + 1) % 3];
+    float& second = parts[(axis + 2) % 3];
+    const float turned = first * cosf(angle) - second * sinf(angle);
+    second = first * sinf(angle) + second * cosf(angle);
+    first = turned;
+    return C3Vector(parts[0], parts[1], parts[2]);
+}
+
+/** What a lamp gives a vertex that faces it, 1 for a surface that shows its texture as it is. */
+C3Vector LampLight(const ReferenceLamp& lamp, const C3Vector& position) {
+    const C3Vector away = position - lamp.position;
+    float distance = away.Mag();
+    float cone = 1.0f;
+
+    if (lamp.spot) {
+        const C3Vector axis = TurnAround(TurnAround(TurnAround(C3Vector(0.0f, 0.0f, 1.0f), 0, lamp.turns.x), 1, lamp.turns.y), 2, lamp.turns.z);
+        const float angle = acosf(std::clamp(Dot(away, axis) / distance, -1.0f, 1.0f));
+        const float fade = (cosf(angle) - cosf(lamp.outer / 2.0f)) / (cosf(lamp.inner / 2.0f) - cosf(lamp.outer / 2.0f));
+        cone = angle >= lamp.outer / 2.0f ? 0.0f : angle <= lamp.inner / 2.0f ? 1.0f : powf(fade, lamp.falloff);
+        distance *= cosf(angle);
+    }
+
+    const float ramp = 1.0f - std::clamp((distance - lamp.start) / (lamp.end - lamp.start), 0.0f, 1.0f);
+    return lamp.color * (lamp.strength * ramp * cone);
+}
+
+/** The root of the squares of what all the lamps give a vertex, each less the more the vertex is turned from it. */
+C3Vector LampsLight(const ReferenceLight& light, const ReferenceVertex& vertex) {
+    C3Vector squares(0.0f, 0.0f, 0.0f);
+
+    for (const ReferenceLamp& lamp : light.lamps) {
+        const C3Vector toLamp = lamp.position - vertex.position;
+        const C3Vector given = LampLight(lamp, vertex.position);
+        squares = squares + Times(given, given) * std::max(Dot(toLamp, vertex.normal) / toLamp.Mag(), 0.0f);
+    }
+
+    return C3Vector(sqrtf(squares.x), sqrtf(squares.y), sqrtf(squares.z));
+}
+
 /** The light of a vertex, half of what it is on the screen. */
 C3Vector ReceiveLight(const ReferenceLight& light, const ReferenceVertex& vertex) {
+    if (light.unlit) {
+        return Color(vertex.light);
+    }
+
     const float outside = light.between ? vertex.light.w : 1.0f;
     const float facing = std::max(-Dot(light.sunDirection, vertex.normal), 0.0f);
     const C3Vector received = Saturate(Mix(light.ambientInside, light.ambient, outside) + light.sunColor * (outside * facing));
-    return Saturate(received * LIGHT_HALF + Color(vertex.light) + light.emissive);
+    C3Vector sum = received * LIGHT_HALF + Color(vertex.light);
+
+    if (!light.lamps.empty()) {
+        const C3Vector lamps = LampsLight(light, vertex) * 0.5f;
+        sum = C3Vector(hypotf(sum.x, lamps.x), hypotf(sum.y, lamps.y), hypotf(sum.z, lamps.z));
+    }
+
+    return Saturate(sum + light.emissive);
 }
 
 Corner Place(const ReferenceVertex& vertex, const ReferenceLight& light, const C44Matrix& view, const C44Matrix& projection, uint32_t width, uint32_t height) {

@@ -234,6 +234,9 @@ class CMapObjGroup {
     const char* groupName;
     /// What the group file holds. Never null: empty until the file is read and attached.
     std::unique_ptr<BuildingGroup> data;
+    /// What the lamps of a newer building give each vertex (BuildingLampColors): empty where none reaches one. It is made with the
+    /// group, off the main thread, and kept: the buffers go when the group is out of sight for a while, and the main thread fills them again.
+    std::vector<CImVector> lampColors;
     /// The read in progress, while asyncObject is set.
     BuildingGroupLoad* load;
     int32_t liquidVBRefCount;

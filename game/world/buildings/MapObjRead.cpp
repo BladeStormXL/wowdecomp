@@ -1,5 +1,6 @@
 #include "game/world/buildings/BuildingRead.h"
 #include "game/world/buildings/BuildingDraw.h"
+#include "game/world/buildings/BuildingLights.h"
 #include "engine/math/NTempest.h"
 #include "engine/math/geometry/C3Ray.h"
 #include "game/world/queries/AaBsp.h"
@@ -55,13 +56,22 @@ struct BuildingGroupLoad {
     uint32_t size = 0;
     bool parsed = false;
     BuildingRootFacts facts;
+    /// The lamps of a newer root: the group names those that shine in it.
+    std::vector<BuildingNewLight> rootLights;
     std::unique_ptr<BuildingGroup> group;
+    /// See CMapObjGroup::lampColors.
+    std::vector<CImVector> lampColors;
     ReadReport report;
 
     void Parse() {
         if (!this->parsed) {
             this->group = ReadBuildingGroup(Bytes(this->file.get(), this->size), this->facts, this->report);
             this->file.reset();
+
+            if (this->group) {
+                this->lampColors = BuildingLampColors(this->rootLights, *this->group);
+            }
+
             this->parsed = true;
         }
     }
@@ -88,6 +98,14 @@ static void LogReport(const char* fileName, const ReadReport& report) {
 
     if (report.unreadChunk) {
         ConsoleWriteA("Building file with a chunk that is not read yet: %s: %s", WARNING_COLOR, fileName, TagText(report.unreadChunk).text);
+    }
+}
+
+/** Says once for the file that some of its lamps never shine. */
+template<class Holder>
+static void LogLampsLeftOut(const char* fileName, const Holder& holder) {
+    if (HasLampsOfOtherSets(holder)) {
+        ConsoleWriteA("Building file with lights of a doodad set that is not the first: they are left out: %s", WARNING_COLOR, fileName);
     }
 }
 
@@ -344,6 +362,10 @@ void CMapObj::PostloadCallback(void* arg) {
 
     LogReport(mapObj->wmoName, load->report);
 
+    if (load->root) {
+        LogLampsLeftOut(mapObj->wmoName, *load->root);
+    }
+
     mapObj->AttachRoot(std::move(load->root));
 }
 
@@ -579,16 +601,21 @@ void CMapObjGroup::AsyncPostloadCallback(void* arg) {
     mapObjGroup->load = nullptr;
     load->Parse();
 
-    if (load->report.reason || load->report.unknownChunk || load->report.unreadChunk) {
+    if (load->report.reason || load->report.unknownChunk || load->report.unreadChunk || (load->group && HasLampsOfOtherSets(*load->group))) {
         char fileName[512];
         SFile::GetActualFileName(mapObjGroup->asyncObject->file, fileName, sizeof(fileName));
         LogReport(fileName, load->report);
+
+        if (load->group) {
+            LogLampsLeftOut(fileName, *load->group);
+        }
     }
 
     AsyncFileReadDestroyObject(mapObjGroup->asyncObject);
     mapObjGroup->asyncObject = nullptr;
     mapObjGroup->asyncLoadLink.Unlink();
 
+    mapObjGroup->lampColors = std::move(load->lampColors);
     mapObjGroup->Attach(std::move(load->group));
 }
 
@@ -622,6 +649,7 @@ void CMapObj::ReadGroup(uint32_t index) {
     group->load->size = SFileGetFileSize(file, nullptr);
     group->load->file = std::make_unique_for_overwrite<std::byte[]>(group->load->size);
     group->load->facts = BuildingRootFacts(*this->root);
+    group->load->rootLights.assign(this->root->newLights.begin(), this->root->newLights.end());
     group->parent = this;
 
     CAsyncObject* asyncObject = AsyncFileReadAllocObject();
