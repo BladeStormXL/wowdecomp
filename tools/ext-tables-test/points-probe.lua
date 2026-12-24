@@ -291,6 +291,14 @@ local function kept(frame)
     check(inner ~= 0 and result == 1 and seen == "coroutine 5" and same, "kept and called from a coroutine, a widget asked from it")
     ProbeDrop(inner)
 
+    -- A frame that can be called, kept as it is, and values forwarded to it from a coroutine.
+    local callable = setmetatable({}, { __call = function(self, ...) seen = select("#", ...) .. " " .. tostring(select(3, ...)) .. " " .. tostring(select(5, ...) == frame) end })
+    local held = ProbeKeep(callable)
+    check(held ~= 0 and ProbeKeep({}) == 0 and ProbeIs(held, callable) and not ProbeIs(held, {}), "a table with __call is kept, and known again")
+    local forwarded = coroutine.wrap(function(...) return ProbeForward(held, true, ...) end)("a", nil, frame)
+    check(forwarded == 1 and seen == "5 a true", "values forwarded from a coroutine, after those the host pushed: " .. tostring(seen))
+    ProbeDrop(held)
+
     -- The host itself: numbers made up, wrong indexes, another thread. It keeps one function and one widget.
     local calls = 0
     ProbeDo("points", function() calls = calls + 1 end, frame)

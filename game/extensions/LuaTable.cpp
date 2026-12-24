@@ -4,6 +4,7 @@
 #include "third-party/lua-5.1/src/ldebug.h"
 #include "third-party/lua-5.1/src/ldo.h"
 #include "third-party/lua-5.1/src/lstate.h"
+#include "third-party/lua-5.1/src/ltable.h"
 #include <atomic>
 #include <vector>
 #include <windows.h>
@@ -535,10 +536,27 @@ namespace ExtensionTables {
         }
     }
 
+    static const TValue* StackValue(lua_State* L, int index) {
+        return index > 0 ? L->base + (index - 1) : L->top + index;
+    }
+
+    // A function, or a table or a userdata whose metatable holds a function under __call. Read in the metatable
+    // itself, one hidden from the scripts too: nothing is pushed and no metamethod runs.
+    static bool Callable(lua_State* L, int index) {
+        const TValue* value = StackValue(L, index);
+
+        if (ttisfunction(value)) {
+            return true;
+        }
+
+        const Table* meta = ttistable(value) ? hvalue(value)->metatable : ttisuserdata(value) ? uvalue(value)->metatable : nullptr;
+        return meta && ttisfunction(luaH_getstr(const_cast<Table*>(meta), G(L)->tmname[TM_CALL]));
+    }
+
     static uint64_t ApiKeepFunction(void* state, int index) {
         lua_State* L = OfContext(state);
 
-        if (!L || !StackIndex(L, index) || lua_type(L, index) != LUA_TFUNCTION) {
+        if (!L || !StackIndex(L, index) || !Callable(L, index)) {
             return 0;
         }
 
@@ -583,6 +601,7 @@ namespace ExtensionTables {
         void* user;
         lu_mem threshold; // of the collector, as the call found it
         bool running;     // the collector was put back for the function
+        int forwarded;    // how many values wait under the function Lua calls
     };
 
     // The function Lua calls, one of the client: the kept function is at 1, the address of the call at 2. The DLL
@@ -608,13 +627,25 @@ namespace ExtensionTables {
             }
         }
 
-        if (!lua_checkstack(L, 1)) {
+        int forwarded = call->forwarded;
+
+        if (!lua_checkstack(L, forwarded + 1)) {
             return RaiseAtScript(L, "stack overflow");
         }
 
         // The function goes under its arguments, the top `count` values.
         lua_pushvalue(L, 1);
         lua_insert(L, -(count + 1));
+
+        // The forwarded values wait just under this function, where the DLL could not see them. They go after what
+        // it pushed, each as it is: a plain copy carries the taint of the value and leaves the one of the code,
+        // which a move of Lua would not.
+        for (int i = 0; i < forwarded; i++) {
+            *L->top = *(L->base - 1 - forwarded + i);
+            L->top++;
+        }
+
+        count += forwarded;
         // The script runs with the collector as it was found: its finalizers run during the call, as in any script.
         G(L)->GCthreshold = call->threshold;
         call->running = true;
@@ -646,6 +677,8 @@ namespace ExtensionTables {
         Taint taint;
         KeptCall call;
         int status;
+        lua_State* from; // the state whose values are forwarded, from the index `first` to its top
+        int first;
     };
 
     static void CallBody(lua_State* L, void* user) {
@@ -653,7 +686,7 @@ namespace ExtensionTables {
 
         // The collector is stopped while the call is prepared and while the DLL pushes the arguments: no finalizer
         // runs before the function is called.
-        if (!lua_checkstack(L, 6)) {
+        if (!lua_checkstack(L, 6 + work->call.forwarded)) {
             return;
         }
 
@@ -661,6 +694,18 @@ namespace ExtensionTables {
         TaintSet({ nullptr, 0, 0 });
         lua_rawgeti(L, LUA_REGISTRYINDEX, FrameScript_GetErrorHandlerReference());
         int handler = lua_gettop(L);
+
+        // The values to forward are copied now, while the indexes of the caller mean what it sees: `from` may be
+        // this very state. Each is a plain copy, with its own taint.
+        if (work->call.forwarded) {
+            const TValue* source = work->from->base + (work->first - 1);
+
+            for (int i = 0; i < work->call.forwarded; i++) {
+                *L->top = source[i];
+                L->top++;
+            }
+        }
+
         PushKeptRun(L);
         lua_rawgeti(L, LUA_REGISTRYINDEX, work->ref);
         lua_pushlightuserdata(L, &work->call);
@@ -668,11 +713,9 @@ namespace ExtensionTables {
         work->status = lua_pcall(L, 2, 0, handler);
     }
 
-    static int ApiCallFunction(uint64_t kept, int (*push)(void* state, void* user), void* user) {
-        if (!OnMainThread()) {
-            return 0;
-        }
-
+    // Calls a kept value, with the values of `from` from `first` to its top after those the DLL pushes; none when
+    // `from` is null.
+    static int CallKept(uint64_t kept, int (*push)(void* state, void* user), void* user, lua_State* from, int first) {
         lua_State* L = FrameScript_GetContext();
         const Kept* found = FindKept(kept);
 
@@ -683,10 +726,11 @@ namespace ExtensionTables {
         // The slot may be dropped, and the list may move, while the function runs: nothing of it is used after here.
         Taint before = TaintNow();
         int top = lua_gettop(L);
+        int forwarded = from && lua_gettop(from) >= first ? lua_gettop(from) - first + 1 : 0;
         // A taint kept is set whatever is in place; none kept leaves what is in place. The taint can rise during
         // the call, as in any script the client runs.
         global_State* g = G(L);
-        CallWork work = { found->ref, { found->taint ? found->taint : before.tainted, before.expected + 1, 0 }, { push, user, g->GCthreshold, false }, -1 };
+        CallWork work = { found->ref, { found->taint ? found->taint : before.tainted, before.expected + 1, 0 }, { push, user, g->GCthreshold, false, forwarded }, -1, from, first };
         uint32_t closed = s_contextsClosed;
         g->GCthreshold = MAX_LUMEM;
         luaD_pcall(L, CallBody, &work, savestack(L, L->top), L->errfunc);
@@ -703,6 +747,27 @@ namespace ExtensionTables {
         TaintSet(before);
         AsideKeep();
         return work.status == 0;
+    }
+
+    static int ApiCallFunction(uint64_t kept, int (*push)(void* state, void* user), void* user) {
+        return OnMainThread() ? CallKept(kept, push, user, nullptr, 1) : 0;
+    }
+
+    static int ApiForwardFunction(uint64_t kept, int (*push)(void* state, void* user), void* user, void* from, int first) {
+        lua_State* source = OfContext(from);
+        return source && first >= 1 ? CallKept(kept, push, user, source, first) : 0;
+    }
+
+    static int ApiIsFunction(uint64_t kept, void* state, int index) {
+        lua_State* L = OfContext(state);
+        const Kept* found = FindKept(kept);
+
+        if (!L || !found || !StackIndex(L, index)) {
+            return 0;
+        }
+
+        // Read in the registry itself: nothing is pushed, so no taint moves.
+        return luaO_rawequalObj(luaH_getnum(hvalue(registry(L)), found->ref), StackValue(L, index));
     }
 
     static void ApiDropFunction(uint64_t kept) {
@@ -789,6 +854,8 @@ namespace ExtensionTables {
         ApiKeepFunction,
         ApiCallFunction,
         ApiDropFunction,
+        ApiIsFunction,
+        ApiForwardFunction,
     };
 
     void Publish() {

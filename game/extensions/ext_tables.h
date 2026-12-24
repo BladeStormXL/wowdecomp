@@ -43,10 +43,11 @@ extern "C" {
  *
  * Which functions of this table may raise a script error, a jump that must only start under `protect`:
  *   never: state, top, set_top, type, to_boolean, to_number, raw_geti, push_nil, push_boolean, push_number, is_secure,
- *   keep_function, call_function, drop_function. These three stop the collector while they work, so that no
- *   finalizer of a script runs inside them, and put it back at the very threshold found; when the memory runs out
- *   they answer 0 or do nothing. call_function keeps it stopped while `push` runs and lets it run, at the threshold
- *   found, from the call of the kept function to its return, as for any script. Lua looks at the collector once
+ *   keep_function, call_function, drop_function, is_function, forward_function. is_function runs nothing of Lua
+ *   that allocates. The others stop the collector while they work, so that no finalizer of a script runs inside
+ *   them, and put it back at the very threshold found; when the memory runs out they answer 0 or do nothing.
+ *   call_function and forward_function keep it stopped while `push` runs and let it run, at the threshold found,
+ *   from the call of the kept function to its return, as for any script. Lua looks at the collector once
  *   more as a call returns: a finalizer that raises in that span, the return included, is an error of the call,
  *   answered 0 through the error handler, though the function may have run to its end;
  *   when the memory runs out only: check_stack, which answers 0 for a stack it will not grow to; protect, for the
@@ -132,15 +133,19 @@ typedef struct ext_lua_api {
      */
     void (*as_own)(void (*fn)(void* user), void* user);
 
-    /* ---- From here on: struct_size of 200 and more. A client that says 176 does not have them. */
+    /* ---- From here on: struct_size of 216 and more. A client that says 176 does not have them. */
 
     /*
-     * Keeps the function at `index` with the security it has at this moment: the taint of the code that runs just
-     * after the function was copied, an addon's when the code or the function is tainted, none otherwise. Answers a
-     * number that stands for it, never the same number twice, never 0; or 0 when the value at `index` is not a
-     * function, when `index` names no place of the stack (pseudo-indexes are refused), when `state` is not of the
-     * context in place, or when the memory runs out. `state` may be a coroutine. The taint of the code that runs is
-     * left as found.
+     * Keeps the value at `index` when it can be called: a function, or a table or a userdata whose metatable holds
+     * a function under `__call`. The metatable is read raw, one hidden behind `__metatable` too, and no metamethod
+     * runs. It is kept with the security it has at this moment: the taint of the code that runs just after the
+     * value was copied, an addon's when the code or the value is tainted, none otherwise. Answers a number that
+     * stands for it, never the same number twice, never 0; or 0 when the value at `index` is none of these, when
+     * `index` names no place of the stack (pseudo-indexes are refused), when `state` is not of the context in
+     * place, or when the memory runs out. `state` may be a coroutine. The taint of the code that runs is left as
+     * found. In what follows "the kept function" is this value, whatever its kind.
+     *
+     * A table or a userdata whose `__call` is gone when it is called: an ordinary script error of that call.
      *
      * All that is kept is forgotten when the context closes, at each load of the interface, and when the DLL goes:
      * the numbers are then unknown for good.
@@ -150,7 +155,8 @@ typedef struct ext_lua_api {
     /*
      * Calls a kept function on the context in place, whatever state the caller runs on. `push` is called once with
      * the context, inside the protected call: it pushes the arguments and answers how many they are, the top values;
-     * null for no argument. Answers 1 when the function returned; 0 when `kept` is unknown, dropped or of a context
+     * null for no argument. The stack `push` is given holds one value, the kept function at index 1: it leaves that
+     * one in place, pushes above it, and may read and write nothing else of the context. Answers 1 when the function returned; 0 when `kept` is unknown, dropped or of a context
      * that is gone, when the stack cannot grow, and when the function or `push` raised: the error then went to the
      * error handler of the interface, as an error of any script of a frame does. An error of `push`, the script error
      * it raises or lets through, -1 with the error value on top, more values than its stack holds: all the same 0
@@ -169,6 +175,31 @@ typedef struct ext_lua_api {
 
     /* Forgets a kept function; one that runs goes on to its end. An unknown number does nothing. */
     void (*drop_function)(uint64_t kept);
+
+    /*
+     * 1 when the value at `index` of `state` is the very one `kept` keeps, by raw equality: the same function, the
+     * same table, the same userdata. 0 for another value, a closure of the same code included, for an unknown or
+     * dropped number, a state that is not of the context in place, an index that names no place of the stack.
+     * `state` may be a coroutine. Raises nothing, runs no script, pushes nothing and leaves the taint as it was.
+     */
+    int (*is_function)(uint64_t kept, void* state, int index);
+
+    /*
+     * call_function, with the values of `from` from the index `first` to its top passed after those `push` pushed,
+     * as they are: any type, nil too, the same tables and functions, each copy with the taint of its value. None
+     * when `first` is past the top. `from` is the state of the registered function that runs, the context or a
+     * coroutine of it, and `first` an index as that function sees them: the values are copied before the protected
+     * call is entered. The copies taint neither each other nor the code that runs; the kept function learns the
+     * taint of a value when it reads it, as with any argument.
+     *
+     * `push` sees the very stack it sees under call_function: the kept function at index 1 and nothing else. The
+     * forwarded values are not on it.
+     *
+     * `from` is as found afterwards, its top, its values and their taint, also when the function raised. 0, and
+     * nothing called, when `from` is null or not of the context in place, when `first` is below 1, and when the
+     * stack of the context has no room for the values; the other answers are those of call_function.
+     */
+    int (*forward_function)(uint64_t kept, int (*push)(void* state, void* user), void* user, void* from, int first);
 } ext_lua_api;
 
 /* ---- "interface", version 2: functions, events and loads. */
@@ -435,7 +466,7 @@ typedef struct ext_widgets_api {
 
 #define EXT_TABLE_SIZE_IS(type, size) typedef char type##_size_is_##size[sizeof(type) == (size) ? 1 : -1]
 
-EXT_TABLE_SIZE_IS(ext_lua_api, 200);
+EXT_TABLE_SIZE_IS(ext_lua_api, 216);
 EXT_TABLE_SIZE_IS(ext_interface_api, 56);
 EXT_TABLE_SIZE_IS(ext_net_api, 48);
 EXT_TABLE_SIZE_IS(ext_files_api, 40);

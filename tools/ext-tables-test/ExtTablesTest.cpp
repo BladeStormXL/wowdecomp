@@ -90,6 +90,10 @@ static void Run(const char* source, const char* taint = nullptr) {
     FrameScript_Execute(source, "test", taint);
 }
 
+static void Run(const std::string& source, const char* taint = nullptr) {
+    Run(source.c_str(), taint);
+}
+
 static double Number(const char* name) {
     lua_State* L = FrameScript_GetContext();
     ExtensionTables::Taint found = ExtensionTables::TaintSetAside();
@@ -588,6 +592,61 @@ static int GcPushProtected(void* state, void* user) {
     push->result = ExtensionTables::g_widgets.push(state, push->widget);
     push->quiet = s_gcRan == 0 && G(L)->GCthreshold == threshold && L->ci == ci;
     return push->result;
+}
+
+// ---- Values forwarded to a kept function
+
+// The taint of each argument, as its value carries it.
+static int ClientArgTaints(lua_State* L) {
+    std::string text;
+
+    for (int i = 0; i < lua_gettop(L); i++) {
+        const char* taint = (L->base + i)->taint;
+        text += (i ? "," : "") + std::string(taint ? taint : "none");
+    }
+
+    lua_pushstring(L, text.c_str());
+    return 1;
+}
+
+static std::string s_argTaints;
+
+// A function of the client that is kept as it is: it notes the taint of each argument before any is read.
+static int ClientSeeTaints(lua_State* L) {
+    ClientArgTaints(L);
+    s_argTaints = lua_tostring(L, -1);
+    return 0;
+}
+
+// Each argument: a number, nil, a string, or the name of its type.
+static int ClientArgText(lua_State* L) {
+    std::string text;
+
+    for (int i = 1; i <= lua_gettop(L); i++) {
+        char number[40];
+        const char* part = lua_typename(L, lua_type(L, i));
+
+        if (lua_type(L, i) == LUA_TNUMBER) {
+            snprintf(number, sizeof(number), "%g", lua_tonumber(L, i));
+            part = number;
+        } else if (lua_type(L, i) == LUA_TSTRING) {
+            part = lua_tostring(L, i);
+        }
+
+        text += (i > 1 ? "," : "") + std::string(part);
+    }
+
+    lua_pushstring(L, text.c_str());
+    return 1;
+}
+
+// forward_function with the stack, the taint and the error handler looked at before and after.
+static int WatchedForward(uint64_t kept, int (*push)(void* state, void* user), lua_State* from, int first) {
+    Watch before = WatchNow();
+    int top = lua_gettop(from);
+    int result = ExtensionTables::g_lua.forward_function(kept, push, nullptr, from, first);
+    CHECK(Same(before, WatchNow()) && lua_gettop(from) == top);
+    return result;
 }
 
 static TestObject* s_victim;
@@ -1510,6 +1569,193 @@ int wmain(int argc, wchar_t** argv) {
         lua.drop_function(s_gcWork.kept);
         Run("collectgarbage(); ERR, ERRS = nil, nil");
         CHECK(lua_gettop(L) == 0 && CollectorRuns(L) && !lua_tainted);
+    }
+
+    Case("lua: values that can be called, the very value kept, values forwarded");
+    {
+        lua_State* L = FrameScript_GetContext();
+        const ext_lua_api& lua = ExtensionTables::g_lua;
+        FrameScript_RegisterFunction("ArgTaints", ClientArgTaints);
+        FrameScript_RegisterFunction("ArgText", ClientArgText);
+        Run("ERR, ERRS = nil, 0\n"
+            "F_FN = function(a) F_CALLED = 'function ' .. tostring(a) end\n"
+            "F_TABLE = setmetatable({}, { __call = function(self, a) F_CALLED = 'table ' .. tostring(self == F_TABLE) .. ' ' .. tostring(a) end })\n"
+            "F_UD = newproxy(true); getmetatable(F_UD).__call = function(self, a) F_CALLED = 'userdata ' .. tostring(self == F_UD) .. ' ' .. tostring(a) end\n"
+            "F_HIDDEN = setmetatable({}, { __call = function(self, a) F_CALLED = 'hidden ' .. tostring(a) end, __metatable = false })\n"
+            "F_PLAIN = setmetatable({}, {}); F_NUMBER = setmetatable({}, { __call = 5 }); F_BARE = {}; F_TEXT = 'text'; F_PROXY = newproxy()\n"
+            "local function make() return function() end end; F_A = make(); F_B = make()\n"
+            "function FSee(...) F_TAINTS = ArgTaints(...); F_N = select('#', ...); F_ARGS = ArgText(...); F_SAME = select('#', ...) > 0 and select(F_N, ...) == F_TABLE end\n"
+            "function FSum(...) local sum = 0; for i = 1, select('#', ...) do sum = sum + select(i, ...) end; F_N = select('#', ...); F_SUM = sum end\n"
+            "function FErr(...) error('forward raised ' .. select('#', ...)) end");
+
+        // The three kinds of value that can be called, a metatable hidden from the scripts, and what cannot be called.
+        uint64_t function = KeepGlobal("F_FN");
+        uint64_t table = KeepGlobal("F_TABLE");
+        uint64_t userdata = KeepGlobal("F_UD");
+        uint64_t hidden = KeepGlobal("F_HIDDEN");
+        CHECK(function && table && userdata && hidden);
+        CHECK(!KeepGlobal("F_PLAIN") && !KeepGlobal("F_NUMBER") && !KeepGlobal("F_BARE") && !KeepGlobal("F_TEXT") && !KeepGlobal("F_PROXY") && !KeepGlobal("F_NO_SUCH"));
+        CHECK(WatchedCall(function, PushTwo, nullptr) == 1 && String("F_CALLED") == "function 7");
+        CHECK(WatchedCall(table, PushTwo, nullptr) == 1 && String("F_CALLED") == "table true 7");
+        CHECK(WatchedCall(userdata, PushTwo, nullptr) == 1 && String("F_CALLED") == "userdata true 7");
+        CHECK(WatchedCall(hidden, PushTwo, nullptr) == 1 && String("F_CALLED") == "hidden 7");
+        printf("    kept and called: a function, a table, a userdata, a table with a hidden metatable (%s)\n", String("F_CALLED").c_str());
+        // Its __call gone: an error of the call as any other.
+        Run("getmetatable(F_TABLE).__call = nil");
+        CHECK(WatchedCall(table, PushTwo, nullptr) == 0 && Number("ERRS") == 1 && String("ERR").find("attempt to call") != std::string::npos);
+        printf("    __call gone: %s\n", String("ERR").c_str());
+        Run("ERR, ERRS = nil, 0");
+
+        // The very value kept.
+        uint64_t closure = KeepGlobal("F_A");
+        Watch before = WatchNow();
+        lua_getglobal(L, "F_A");
+        lua_getglobal(L, "F_B");
+        lua_getglobal(L, "F_TABLE");
+        lua_getglobal(L, "F_UD");
+        CHECK(lua.is_function(closure, L, 1) == 1 && lua.is_function(closure, L, -4) == 1 && lua.is_function(closure, L, 2) == 0 && lua.is_function(closure, L, 3) == 0);
+        CHECK(lua.is_function(table, L, 3) == 1 && lua.is_function(userdata, L, 4) == 1 && lua.is_function(table, L, 4) == 0 && lua.is_function(hidden, L, 3) == 0);
+        CHECK(lua.is_function(0, L, 1) == 0 && lua.is_function(closure + 1000, L, 1) == 0 && lua.is_function(closure ^ (uint64_t(1) << 24), L, 1) == 0);
+        CHECK(lua.is_function(closure, nullptr, 1) == 0 && lua.is_function(closure, L, 0) == 0 && lua.is_function(closure, L, 5) == 0 && lua.is_function(closure, L, -5) == 0 && lua.is_function(closure, L, LUA_GLOBALSINDEX) == 0);
+        lua_State* co = lua_newthread(L);
+        lua_getglobal(co, "F_A");
+        CHECK(lua.is_function(closure, co, 1) == 1 && lua.is_function(table, co, 1) == 0 && lua_gettop(co) == 1);
+        lua_settop(L, 0);
+        // A tainted copy of the value, read by code that can be tainted: the code stays clean.
+        Run("F_TAINTED = F_A", "AddonT");
+        lua_getglobal(L, "F_TAINTED");
+        lua_tainted = nullptr;
+        lua_taintexpected = 1;
+        CHECK((L->top - 1)->taint != nullptr && lua.is_function(closure, L, -1) == 1 && !lua_tainted && lua_gettop(L) == 1);
+        lua_taintexpected = 0;
+        lua_settop(L, 0);
+        CHECK(Same(before, WatchNow()));
+        Run("F_IS = tostring(ProbeIs(" + std::to_string(closure) + ", F_A)) .. tostring(ProbeIs(" + std::to_string(closure) + ", F_B)) .. tostring(coroutine.wrap(function() return ProbeIs(" + std::to_string(closure) + ", F_A) end)())");
+        CHECK(String("F_IS") == "truefalsetrue");
+        lua.drop_function(closure);
+        lua_getglobal(L, "F_A");
+        CHECK(lua.is_function(closure, L, 1) == 0);
+        lua_settop(L, 0);
+
+        // Values forwarded: none, one, with and without `push`, nil in the middle and at the end.
+        uint64_t see = KeepGlobal("FSee");
+        CHECK(WatchedForward(see, nullptr, L, 1) == 1 && Number("F_N") == 0 && String("F_ARGS") == "");
+        CHECK(WatchedForward(see, PushTwo, L, 1) == 1 && Number("F_N") == 2 && String("F_ARGS") == "7,12");
+        lua_pushnumber(L, 5);
+        CHECK(WatchedForward(see, nullptr, L, 1) == 1 && String("F_ARGS") == "5" && lua_tonumber(L, 1) == 5);
+        CHECK(WatchedForward(see, PushTwo, L, 1) == 1 && String("F_ARGS") == "7,12,5");
+        CHECK(WatchedForward(see, nullptr, L, 2) == 1 && Number("F_N") == 0 && WatchedForward(see, nullptr, L, 9) == 1 && Number("F_N") == 0);
+        lua_pushnil(L);
+        lua_pushstring(L, "x");
+        lua_pushnil(L);
+        CHECK(WatchedForward(see, nullptr, L, 1) == 1 && Number("F_N") == 4 && String("F_ARGS") == "5,nil,x,nil");
+        CHECK(WatchedForward(see, PushTwo, L, 2) == 1 && Number("F_N") == 5 && String("F_ARGS") == "7,12,nil,x,nil");
+        CHECK(lua_gettop(L) == 4 && lua_tonumber(L, 1) == 5 && lua_type(L, 2) == LUA_TNIL && !strcmp(lua_tostring(L, 3), "x") && lua_type(L, 4) == LUA_TNIL);
+        // The same table, not a copy of it.
+        lua_getglobal(L, "F_TABLE");
+        CHECK(WatchedForward(see, nullptr, L, 4) == 1 && Number("F_N") == 2 && String("F_ARGS") == "nil,table" && String("F_SAME") == "boolean");
+        Run("F_SAME_TEXT = tostring(F_SAME)");
+        CHECK(String("F_SAME_TEXT") == "true");
+        // Wrong uses: nothing is called.
+        Run("F_N = -1");
+        CHECK(lua.forward_function(see, nullptr, nullptr, nullptr, 1) == 0 && lua.forward_function(see, nullptr, nullptr, L, 0) == 0 && lua.forward_function(see, nullptr, nullptr, L, -1) == 0 && lua.forward_function(0, nullptr, nullptr, L, 1) == 0);
+        void* pool = luaM_initPool();
+        lua_State* other = lua_newstate(luaM_reallocPool, pool, 0);
+        lua_pushnumber(other, 1);
+        CHECK(lua.forward_function(see, nullptr, nullptr, other, 1) == 0 && lua.is_function(see, other, 1) == 0 && lua_gettop(other) == 1);
+        lua_close(other);
+        luaM_freePool(pool);
+        CHECK(Number("F_N") == -1 && lua_gettop(L) == 5);
+        lua_settop(L, 0);
+
+        // One tainted value among clean ones: the function is told which, the others and the code stay clean.
+        FrameScript_RegisterFunction("SeeTaints", ClientSeeTaints);
+        uint64_t taints = KeepGlobal("SeeTaints");
+        lua_pushnumber(L, 1);
+        lua_pushnumber(L, 2);
+        lua_pushnumber(L, 3);
+        lua_settaint(L, 2, "AddonT");
+        lua_tainted = nullptr;
+        lua_taintexpected = 1;
+        int result = lua.forward_function(taints, PushTwo, nullptr, L, 1);
+        const char* after = lua_tainted;
+        int seen = lua.forward_function(see, PushTwo, nullptr, L, 1);
+        lua_taintexpected = 0;
+        lua_tainted = nullptr;
+        // A script that reads the tainted one becomes tainted, and what it copies from there on with it: that is
+        // the reading of Lua, not the copy.
+        printf("    one tainted value among three, after two pushed: the function is given %s, the code is %s after; a script that reads them in turn sees %s\n", s_argTaints.c_str(), after ? after : "clean", String("F_TAINTS").c_str());
+        CHECK(result == 1 && !after && s_argTaints == "none,none,none,AddonT,none" && seen == 1 && String("F_ARGS") == "7,12,1,2,3");
+        CHECK(lua_gettop(L) == 3 && !(L->base)->taint && (L->base + 1)->taint && !strcmp((L->base + 1)->taint, "AddonT") && !(L->base + 2)->taint);
+        lua_settop(L, 0);
+
+        // Two hundred values.
+        uint64_t sum = KeepGlobal("FSum");
+        CHECK(lua_checkstack(L, 200));
+
+        for (int i = 1; i <= 200; i++) {
+            lua_pushnumber(L, i);
+        }
+
+        CHECK(WatchedForward(sum, nullptr, L, 1) == 1 && Number("F_N") == 200 && Number("F_SUM") == 20100);
+        CHECK(WatchedForward(sum, PushTwo, L, 101) == 1 && Number("F_N") == 102 && Number("F_SUM") == 15050 + 19);
+        CHECK(lua_gettop(L) == 200 && lua_tonumber(L, 1) == 1 && lua_tonumber(L, 200) == 200);
+        lua_settop(L, 0);
+
+        // From a coroutine, by the host and by a script.
+        co = lua_newthread(L);
+        lua_pushstring(co, "a");
+        lua_pushnil(co);
+        lua_pushstring(co, "c");
+        lua_settaint(co, 3, "AddonT");
+        CHECK(WatchedForward(taints, PushTwo, co, 1) == 1 && s_argTaints == "none,none,none,none,AddonT");
+        CHECK(WatchedForward(see, PushTwo, co, 1) == 1 && String("F_ARGS") == "7,12,a,nil,c");
+        CHECK(lua_gettop(co) == 3 && !strcmp(lua_tostring(co, 1), "a") && lua_type(co, 2) == LUA_TNIL && !strcmp((co->base + 2)->taint, "AddonT") && !lua_tainted);
+        lua_settop(L, 0);
+        Run("F_R = coroutine.wrap(function(...) return ProbeForward(" + std::to_string(see) + ", true, ...) end)('a', nil, 'c', nil)");
+        CHECK(Number("F_R") == 1 && Number("F_N") == 6 && String("F_ARGS") == "7,12,a,nil,c,nil");
+        Run("F_R = ProbeForward(" + std::to_string(see) + ", false, 'b', nil)");
+        CHECK(Number("F_R") == 1 && String("F_ARGS") == "b,nil");
+
+        // An error in the function: 0 through the error handler, `from` as found.
+        uint64_t raises = KeepGlobal("FErr");
+        lua_pushnumber(L, 1);
+        lua_pushnil(L);
+        lua_settaint(L, 1, "AddonT");
+        CHECK(WatchedForward(raises, PushTwo, L, 1) == 0 && Number("ERRS") == 1 && String("ERR").find("forward raised 4") != std::string::npos);
+        CHECK(lua_gettop(L) == 2 && lua_tonumber(L, 1) == 1 && !strcmp((L->base)->taint, "AddonT") && lua_type(L, 2) == LUA_TNIL);
+        lua_settop(L, 0);
+        Run("ERR, ERRS = nil, 0");
+
+        // The function drops itself while it runs with forwarded values.
+        Run("function FDrop(...) ProbeDrop(F_DROP); F_N = select('#', ...) end");
+        uint64_t drops = KeepGlobal("FDrop");
+        lua_pushnumber(L, static_cast<double>(drops));
+        lua_setglobal(L, "F_DROP");
+        lua_pushnumber(L, 1);
+        CHECK(WatchedForward(drops, nullptr, L, 1) == 1 && Number("F_N") == 1 && lua.forward_function(drops, nullptr, nullptr, L, 1) == 0);
+        lua_settop(L, 0);
+
+        // No room on the stack of the context for the values: nothing is called.
+        co = lua_newthread(L);
+        CHECK(lua_checkstack(co, LUAI_MAXCSTACK - 4));
+
+        for (int i = 0; i < LUAI_MAXCSTACK - 4; i++) {
+            lua_pushnumber(co, i);
+        }
+
+        Run("F_N = -1");
+        CHECK(WatchedForward(see, nullptr, co, 1) == 0 && Number("F_N") == -1 && Number("ERRS") == 0 && lua_gettop(co) == LUAI_MAXCSTACK - 4);
+        // One that fits.
+        CHECK(WatchedForward(sum, nullptr, co, LUAI_MAXCSTACK - 4 - 999) == 1 && Number("F_N") == 1000);
+        lua_settop(L, 0);
+
+        for (uint64_t kept : { function, table, userdata, hidden, see, sum, raises, taints }) {
+            lua.drop_function(kept);
+        }
+
+        Run("ERR, ERRS = nil, nil");
+        CHECK(lua_gettop(L) == 0 && !lua_tainted && CollectorRuns(L));
     }
 
     TestObject* probeObject = nullptr;

@@ -5,8 +5,8 @@
  *
  * Script functions it registers: ProbeAdd, ProbeFail, ProbeEcho, ProbeTable, ProbeSecure, ProbeSignal, ProbeNested,
  * ProbeBad, ProbeLog, ProbeOwn and ProbeDo(what), which runs one of the cases below; for the kept functions ProbeKeep,
- * ProbeCall, ProbeDrop; for the widgets ProbeWidget, ProbeRead, ProbePush, ProbeIsType, ProbeFloat. points-probe.lua
- * drives these in the real client.
+ * ProbeCall, ProbeDrop, ProbeIs, ProbeForward; for the widgets ProbeWidget, ProbeRead, ProbePush, ProbeIsType,
+ * ProbeFloat. points-probe.lua drives these in the real client.
  *
  * Environment variables: EXT_TABLES_PROBE "refuse" makes ext_host_start set everything and return 0;
  * EXT_TABLES_PROBE_DUMP names a file of the client whose bytes are written to probe-dump.bin once the archives are
@@ -372,6 +372,29 @@ static int Drop(void* state, void* user) {
     (void)user;
     s_lua->drop_function((uint64_t)s_lua->to_number(state, 1));
     return 0;
+}
+
+/* ProbeIs(kept, value): whether the value is the very one kept. */
+static int Is(void* state, void* user) {
+    (void)user;
+    s_lua->push_boolean(state, s_lua->is_function((uint64_t)s_lua->to_number(state, 1), state, 2));
+    return 1;
+}
+
+/* ProbeForward(kept, with push, values...): calls the kept function with 7 and 12 when asked, then with the values
+   as they are. Answers what forward_function answered. */
+static int Forward(void* state, void* user) {
+    uint64_t kept = (uint64_t)s_lua->to_number(state, 1);
+    int with = s_lua->to_boolean(state, 2);
+    (void)user;
+
+    s_callMode = 0;
+    s_callSelf = kept;
+    s_callCount = 2;
+    s_callArgs[0] = 7;
+    s_callArgs[1] = 12;
+    s_lua->push_number(state, s_lua->forward_function(kept, with ? CallPush : NULL, NULL, state, 3));
+    return 1;
 }
 
 /* ---- Widgets */
@@ -820,6 +843,8 @@ static DWORD WINAPI Nothing(void* state) {
     s_files->set_provider(NULL);
     *failures += s_lua->keep_function(context, 1) != 0;
     *failures += s_lua->call_function(s_anyKept, NULL, NULL) != 0;
+    *failures += s_lua->is_function(s_anyKept, context, 1) != 0;
+    *failures += s_lua->forward_function(s_anyKept, NULL, NULL, context, 1) != 0;
     s_lua->drop_function(s_anyKept);
     *failures += s_widgets->from_script(context, 1) != 0;
     *failures += s_widgets->push(context, s_anyWidget) != 0;
@@ -1053,6 +1078,8 @@ static void RegisterAll(void) {
     ok &= s_interface->register_function("ProbeKeep", Keep, NULL);
     ok &= s_interface->register_function("ProbeCall", Call, NULL);
     ok &= s_interface->register_function("ProbeDrop", Drop, NULL);
+    ok &= s_interface->register_function("ProbeIs", Is, NULL);
+    ok &= s_interface->register_function("ProbeForward", Forward, NULL);
     ok &= s_interface->register_function("ProbeWidget", Widget, NULL);
     ok &= s_interface->register_function("ProbeRead", ReadWidget, NULL);
     ok &= s_interface->register_function("ProbePush", PushWidget, NULL);
@@ -1178,9 +1205,9 @@ int32_t ext_host_start(const ext_host_api* api) {
     }
 
     Check(!api->get("lua", 2) && !api->get("interface", 1) && !api->get("files", 1) && !api->get("packets", 1), "unknown names and versions answer null");
-    Check(s_lua->version == EXT_LUA_VERSION && s_lua->struct_size >= EXT_TABLE_NEEDS(ext_lua_api, drop_function), "lua size and version");
+    Check(s_lua->version == EXT_LUA_VERSION && s_lua->struct_size >= EXT_TABLE_NEEDS(ext_lua_api, forward_function), "lua size and version");
     /* A host built before the kept functions tests 176 bytes and finds every member where it was. */
-    Check(EXT_TABLE_NEEDS(ext_lua_api, as_own) == 176 && offsetof(ext_lua_api, keep_function) == 176 && EXT_TABLE_NEEDS(ext_lua_api, drop_function) == 200, "lua: the first 176 bytes are the table of before");
+    Check(EXT_TABLE_NEEDS(ext_lua_api, as_own) == 176 && offsetof(ext_lua_api, keep_function) == 176 && EXT_TABLE_NEEDS(ext_lua_api, drop_function) == 200 && EXT_TABLE_NEEDS(ext_lua_api, forward_function) == 216, "lua: the first 176 bytes are the table of before");
     Check(s_widgets->version == EXT_WIDGETS_VERSION && s_widgets->struct_size >= EXT_TABLE_NEEDS(ext_widgets_api, alpha) && !api->get("widgets", 2), "widgets size and version");
     Check(s_interface->version == EXT_INTERFACE_VERSION && s_interface->struct_size >= EXT_TABLE_NEEDS(ext_interface_api, execute), "interface size and version");
     Check(s_net->version == EXT_NET_VERSION && s_net->struct_size >= EXT_TABLE_NEEDS(ext_net_api, set_character_create), "net size and version");
