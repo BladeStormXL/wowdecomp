@@ -27,6 +27,7 @@
 #include "game/world/map/MapLoad.h"
 #include "game/world/terrain/MapLowDetail.h"
 #include "game/world/terrain/MapRenderChunk.h"
+#include "game/world/terrain/TerrainChunkNumbers.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/memory/CDataAllocator.h"
 #include "game/sound/SoundInterface2.h"
@@ -123,6 +124,8 @@ void CMap::PurgeMapObjDef(CMapObjDef* mapObjDef) {
 }
 
 void CMapChunk::Purge() {
+    TerrainChunkNumbers::Gone(*this);
+
     if (this->m_renderChunk) {
         CMap::FreeRenderChunk(this->m_renderChunk);
         this->m_renderChunk = nullptr;
@@ -207,13 +210,23 @@ void CMapArea::Purge() {
         link = next;
     }
 
-    for (uint32_t i = 0; i < this->m_textures.m_count; i++) {
-        if (this->m_textures.m_data[i].m_texture) {
-            HandleClose(reinterpret_cast<HOBJECT>(this->m_textures.m_data[i].m_texture));
+    const auto close = [](HTEXTURE texture) {
+        if (texture) {
+            HandleClose(reinterpret_cast<HOBJECT>(texture));
         }
+    };
+
+    for (uint32_t i = 0; i < this->m_textures.m_count; i++) {
+        close(this->m_textures.m_data[i].m_texture);
     }
 
     this->m_textures.m_count = 0;
+
+    for (const HeightTextureSlot& slot : this->m_heightTextures) {
+        close(slot.texture);
+    }
+
+    this->m_heightTextures.clear();
 
     for (CMapBaseObjLink* link = this->m_parentLinkList.Head(); link;) {
         CMapBaseObjLink* next = this->m_parentLinkList.Next(link);

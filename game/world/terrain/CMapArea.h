@@ -7,6 +7,7 @@
 #include <vector>
 #include "engine/math/C3Vector.h"
 #include "engine/math/geometry/CAaBox.h"
+#include "engine/services/Types.h"
 #include "engine/storm/stpl.h"
 #include "engine/storm/storm.h"
 #include "game/world/liquid/Liquid.h"
@@ -50,6 +51,13 @@ class CMapArea : public CMapBaseObj {
     TSGrowableArray<CMapAreaTexture> m_textures;
     /// The names of those of them the tile names by number.
     std::vector<std::string> m_textureNames;
+    /// The texture with the heights of a texture of the tile.
+    struct HeightTextureSlot {
+        HTEXTURE texture = nullptr;
+        bool asked = false;
+    };
+    /// Empty until one is asked for, then one for each texture of the tile, in its order.
+    std::vector<HeightTextureSlot> m_heightTextures;
     /// What the file of the tile says. Null until the tile is read; a tile that was refused has an empty one.
     std::unique_ptr<TerrainTile> tile;
     /// The read in progress, while asyncObject is set.
@@ -79,6 +87,13 @@ class CMapArea : public CMapBaseObj {
     void Load(const char* fileName);
     void CancelLoad();
     void LoadTerrainTexture(CMapAreaTexture& mapAreaTexture, int32_t textureId);
+    /**
+     * The texture with the heights of a texture of the tile, opened when it is first asked for and closed with the
+     * tile. The world does not draw with it.
+     *
+     * @return    null for a texture without heights, and for one whose file no table names or is not there
+     */
+    HTEXTURE HeightTexture(uint32_t textureId);
     private:
     void LoadTextures();
     void Attach(std::unique_ptr<TerrainTile> read);

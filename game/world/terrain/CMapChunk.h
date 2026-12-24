@@ -105,6 +105,8 @@ class CMapChunk : public CMapBaseObj {
     /// The baked shadows, a bit a place; null for a chunk without.
     const uint8_t* shadowMap;
     std::span<const TerrainLayer> layers;
+    /// What the chunk is called while it lives, for who draws it from memory of its own: TerrainChunkNotices.h.
+    uint32_t number;
 
     void SelectLights(CM2Lighting* lighting) override;
 

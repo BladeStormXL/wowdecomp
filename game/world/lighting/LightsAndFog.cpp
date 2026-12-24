@@ -4,7 +4,7 @@
 #include "engine/math/cmath.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/LightIntBandRec.h"
-#include "game/data/records/LightParamsRec.h"
+#include "game/world/lighting/LightFromData.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/World.h"
 
@@ -66,13 +66,13 @@ CImVector InterpolateIntBand(const LightIntBandRec& rec, int32_t time) {
     return color;
 }
 
-static void TransformMapCoord(LightRec* rec, bool transform) {
-    if ((rec->m_gameCoords[0] != 0.0f || rec->m_gameCoords[1] != 0.0f || rec->m_gameCoords[2] != 0.0f) && transform) {
-        rec->m_gameCoords[0] *= 1.0f / 36.0f;
-        rec->m_gameCoords[1] *= 1.0f / 36.0f;
-        rec->m_gameCoords[2] *= 1.0f / 36.0f;
-        rec->m_gameFalloff.l *= 1.0f / 36.0f;
-        rec->m_gameFalloff.h *= 1.0f / 36.0f;
+static void TransformMapCoord(LightRow* rec, bool transform) {
+    if ((rec->position[0] != 0.0f || rec->position[1] != 0.0f || rec->position[2] != 0.0f) && transform) {
+        rec->position[0] *= 1.0f / 36.0f;
+        rec->position[1] *= 1.0f / 36.0f;
+        rec->position[2] *= 1.0f / 36.0f;
+        rec->falloffStart *= 1.0f / 36.0f;
+        rec->falloffEnd *= 1.0f / 36.0f;
 
         float offsetX = 0.0f;
         float offsetY = 0.0f;
@@ -82,23 +82,26 @@ static void TransformMapCoord(LightRec* rec, bool transform) {
             offsetY = 51200.0f / 3.0f;
         }
 
-        float x = -(rec->m_gameCoords[0] - offsetY);
-        float z = rec->m_gameCoords[1];
-        rec->m_gameCoords[0] = -(rec->m_gameCoords[2] - offsetX);
-        rec->m_gameCoords[1] = x;
-        rec->m_gameCoords[2] = z;
+        float x = -(rec->position[0] - offsetY);
+        float z = rec->position[1];
+        rec->position[0] = -(rec->position[2] - offsetX);
+        rec->position[1] = x;
+        rec->position[2] = z;
     }
 }
 
 static void TransformLights(bool transform) {
-    for (int32_t i = 0; i < g_lightDB.GetNumRecords(); i++) {
-        LightRec* rec = g_lightDB.GetRecordByIndex(i);
-        TransformMapCoord(rec, transform);
+    // The rows of the 3.3.5 file only: those of the newer file are in yards and in the axes of the game already.
+    for (LightRow& row : g_lightTable.Finish()) {
+        if (g_lightTable.KindOf(row) == Formats::SourceKind::Stock) {
+            TransformMapCoord(&row, transform);
+        }
     }
 }
 
 void InitLights(bool transform) {
     TransformLights(transform);
+    DayNight::IndexLightData();
 }
 
 float DayNight::InterpFloatBand(const LightFloatBandRec* rec, int32_t now, int32_t bandIndex) {

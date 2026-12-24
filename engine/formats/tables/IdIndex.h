@@ -50,6 +50,21 @@ class IdIndex {
         return found != this->m_sorted.end() && found->first == id ? found->second : NONE;
     }
 
+    /// Gives an id the index already has another row. An id it does not have is left alone.
+    void Set(uint32_t id, uint32_t row) {
+        if (!this->m_dense.empty()) {
+            const uint64_t slot = static_cast<uint64_t>(id) - this->m_first;
+            if (id >= this->m_first && slot < this->m_dense.size() && this->m_dense[static_cast<size_t>(slot)] != NONE) {
+                this->m_dense[static_cast<size_t>(slot)] = row;
+            }
+            return;
+        }
+        const auto found = std::lower_bound(this->m_sorted.begin(), this->m_sorted.end(), std::pair<uint32_t, uint32_t>(id, 0));
+        if (found != this->m_sorted.end() && found->first == id) {
+            found->second = row;
+        }
+    }
+
     private:
     std::vector<uint32_t> m_dense;
     std::vector<std::pair<uint32_t, uint32_t>> m_sorted;

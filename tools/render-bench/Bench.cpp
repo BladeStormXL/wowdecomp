@@ -45,6 +45,8 @@
 #include "game/world/shadows/shadow.h"
 #include "game/app/WowSysMessageOutput.h"
 #include "tools/render-bench/Buildings.h"
+#include "tools/render-bench/Models.h"
+#include "tools/render-bench/Chunks.h"
 #include "tools/render-bench/Terrain.h"
 #include "tools/render-bench/Clock.h"
 #include "tools/render-bench/Device.h"
@@ -55,6 +57,8 @@
 #include "tools/render-bench/Image.h"
 #include "tools/render-bench/Particles.h"
 #include "tools/render-bench/Queries.h"
+#include "tools/render-bench/Light.h"
+#include "tools/render-bench/Tables.h"
 #include "tools/render-bench/Shadows.h"
 #include "tools/render-bench/Startup.h"
 #include "tools/render-bench/Textures.h"
@@ -101,6 +105,11 @@ static const char USAGE[] =
     "                     that text, given in small letters\n"
     "  -sizes <building>  places the building at size 1, 2 and 0.5 over each scene and compares what the world answers of it\n"
     "  -ground <yards>    checks the ground around the camera of each scene against the heights of its files\n"
+    "  -chunks <mode>     listens to the chunks of ground the world makes and frees, and checks all it is told against the\n"
+    "                     files: 1 from the start, 2 coming late, leaving and coming back; 3 prints the time of a notice,\n"
+    "                     4 keeps the squares of every chunk, for the time of a load and the memory\n"
+    "  -fly <x>,<y>       with -chunks 1 or 2: once a scene is loaded, the camera flies that many yards along the\n"
+    "                     world's x and y\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
     "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"
     "  -shadows 1         compares what the game's program and ours draw in the shadow of the maps of each scene, in place of\n"
@@ -114,6 +123,16 @@ static const char USAGE[] =
     "  -particles 2       compares the quads of all the emitters of each scene, after its picture\n"
     "  -plain <n>         each n-th emitter of the scenes has one colour in place of its texture\n"
     "  -device 1          no scene: small drawings with one right answer for the depth bias and the occlusion queries\n"
+    "  -tables 1          no scene: prints what the client holds of the tables it reads as rows, from which files, and\n"
+    "                     writes those files under <out>\\tables\n"
+    "  -light-places <maps>  no scene: the light of ten places of each map at four hours, beside a second rule, written to\n"
+    "                     light-places.txt. The maps are numbers or names of folders, with commas between them\n"
+    "  -light-frames <map>  no scene: the light of the frame at every light of the map, as the world updates it, read\n"
+    "                     from the state it publishes and checked; written to light-frames.txt\n"
+    "  -light-less <table>  with -light-frames: LightParams, LightData or LightSkybox is first loaded again without\n"
+    "                     its newer file; <table>:refused loads it with a layout number its reader refuses\n"
+    "  -light <count>     no scene: asks the day and night code for the light of that many places, times and weathers of\n"
+    "                     the maps of the light table, and writes the answers to light-answers.txt\n"
     "  -materials 1       no scene: the materials our programs draw some models of the game with, as their textures change\n"
     "  -groups <n>        no scene: each n-th model of the archives, three copies drawn in groups, compared with the same drawn one by\n"
     "                     one by the programs of the game; needs the debug features\n"
@@ -133,6 +152,13 @@ static const char USAGE[] =
     "  reads every map, tile and low detail of the archives with the client's readers and prints the counts and the\n"
     "  refusals, then reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was\n"
     "  refused or has a chunk no reader knows\n"
+    "RenderBench64 -data <Data folder> -models <seconds> [-model-kinds 1|2|3] [-run <folder>]\n"
+    "  reads every model of the archives with its skins, skeleton and keys into the client's own structures, compares\n"
+    "  the stock ones with the client's reading of today, then reads damaged copies for that many seconds; draws\n"
+    "  nothing. -model-kinds: 1 the stock models, 2 the newer ones, 3 both; with 8 added, every model\n"
+    "  is read again by all the threads of the processor at once; with 4 added, the files\n"
+    "  kept for the damaged copies are written to the run folder. Exit code 4 for an unknown chunk, a difference\n"
+    "  without a reason or an unsafe copy\n"
     "RenderBench64 -data <Data folder> -buildings <seconds> [-run <folder>]\n"
     "  reads every building of the archives with the client's readers and prints the counts and the refusals, then\n"
     "  reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was refused\n"
@@ -271,6 +297,15 @@ struct Options {
     uint32_t plain = 0;
     /// In place of the scenes: the small drawings of Device.h.
     int32_t device = 0;
+    /// In place of the scenes: that many questions to the light of the day and night code (Light.h).
+    uint32_t light = 0;
+    /// In place of the scenes: the light of ten places of each of these maps (Light.h).
+    std::string lightPlaces;
+    /// In place of the scenes: the light of the frame at every light of this map, and the table it is asked without (Light.h).
+    std::string lightFrames;
+    std::string lightLess;
+    /// In place of the scenes: what the client holds of the tables it reads as rows (Tables.h).
+    bool tables = false;
     /// In place of the scenes: the checks of Materials.h.
     int32_t materials = 0;
     /// In place of the scenes: draws one of so many models (Groups.h); 0 for none.
@@ -279,6 +314,11 @@ struct Options {
     uint32_t queries = 0;
     /// Yards around the camera of each scene where the ground is checked against the heights of its files; 0 for none.
     float ground = 0.0f;
+    /// A listener of the chunks of ground (Chunks.h); 0 for none.
+    int32_t chunks = 0;
+    /// How far the camera flies once a scene is loaded, with chunks, along the world's x and y.
+    bool hasFly = false;
+    float fly[2] = {};
     /// A building placed at size 1 and 2 over each scene, to compare what the world answers about it; empty for none.
     std::string sizes;
     /// Part of the name of the tiles whose layers the check of the terrain prints; empty for none.
@@ -289,6 +329,9 @@ struct Options {
     int32_t buildings = -1;
     /// Reads the ground in place of drawing; seconds of damaged copies.
     int32_t terrain = -1;
+    /// Reads the models in place of drawing; seconds of damaged copies, and which versions (Models.h).
+    int32_t models = -1;
+    uint32_t modelKinds = 3;
     /// Buildings drawn alone, in place of the scenes.
     std::vector<std::string> building;
     /// Buildings drawn alone from inside their first liquid.
@@ -616,6 +659,15 @@ static void NextScene() {
             WorldPrintMemory("the end");
         }
 
+        if (s_options.chunks) {
+            WorldClose();
+            ChunksMapClosed("the end");
+
+            if (!ChunksEnd()) {
+                s_exitCode = EXIT_SCENE;
+            }
+        }
+
         EventPostCloseEx(s_context);
     }
 }
@@ -701,6 +753,11 @@ static void OpenScene() {
         WorldPrintMemory(scene.name.c_str());
     }
 
+    if (s_options.chunks) {
+        WorldClose();
+        ChunksMapClosed(scene.name.c_str());
+    }
+
     BuildingDraw::SetEnabled(!s_options.oldBuildings);
 
     if (GroundRenderer* const ground = g_theGxDevicePtr->Ground()) {
@@ -777,6 +834,54 @@ static void PaintFormula() {
         SetStep(STEP_DONE);
         EventPostCloseEx(s_context);
     }
+}
+
+/** The only frame of -tables. */
+static void PaintTables() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const std::string folder = s_options.out + "\\tables";
+    s_exitCode = TablesReport(folder.c_str()) ? EXIT_DONE : EXIT_SCENE;
+    SetStep(STEP_DONE);
+    EventPostCloseEx(s_context);
+}
+
+/** The only frame of -light-places. */
+static void PaintLightPlaces() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const std::string path = s_options.out + "\\light-places.txt";
+    s_exitCode = LightPlacesWrite(path.c_str(), s_options.lightPlaces.c_str()) ? EXIT_DONE : EXIT_SCENE;
+    SetStep(STEP_DONE);
+    EventPostCloseEx(s_context);
+}
+
+/** The only frame of -light-frames. */
+static void PaintLightFrames() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const std::string path = s_options.out + "\\light-frames.txt";
+    s_exitCode = LightFramesWrite(path.c_str(), s_options.lightFrames.c_str(), s_options.lightLess.c_str()) ? EXIT_DONE : EXIT_SCENE;
+    SetStep(STEP_DONE);
+    EventPostCloseEx(s_context);
+}
+
+/** The only frame of -light. */
+static void PaintLight() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const std::string path = s_options.out + "\\light-answers.txt";
+    s_exitCode = LightAnswersWrite(path.c_str(), s_options.light) ? EXIT_DONE : EXIT_SCENE;
+    SetStep(STEP_DONE);
+    EventPostCloseEx(s_context);
 }
 
 /** A frame of -device. */
@@ -872,6 +977,26 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
 
     if (s_options.device) {
         PaintDevice();
+        return;
+    }
+
+    if (s_options.light) {
+        PaintLight();
+        return;
+    }
+
+    if (!s_options.lightPlaces.empty()) {
+        PaintLightPlaces();
+        return;
+    }
+
+    if (!s_options.lightFrames.empty()) {
+        PaintLightFrames();
+        return;
+    }
+
+    if (s_options.tables) {
+        PaintTables();
         return;
     }
 
@@ -980,6 +1105,11 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
                 }
             }
 
+            if (s_options.chunks && s_scenes[s_scene].building.empty()) {
+                ChunksSceneLoaded(s_scenes[s_scene].name.c_str(), s_scenes[s_scene].position[0], s_scenes[s_scene].position[1], s_scenes[s_scene].position[2], s_options.hasFly,
+                    s_scenes[s_scene].position[0] + s_options.fly[0], s_scenes[s_scene].position[1] + s_options.fly[1]);
+            }
+
             if (s_options.plain) {
                 ParticlesMakePlain(s_options.plain);
             }
@@ -987,6 +1117,14 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
             g_rndSeed.SetSeed(1);
             SetStep(STEP_WARM_UP);
         }
+    }
+
+    // The flight of -chunks comes before the warm-up, and its frames are not counted.
+    if (s_step == STEP_WARM_UP && s_options.chunks && ChunksFly()) {
+        AsyncFileReadWaitAll();
+        ClockAdvance(17);
+        WorldDrawFrame(FRAME_SEC);
+        return;
     }
 
     if (s_step == STEP_WARM_UP) {
@@ -1140,6 +1278,7 @@ static int32_t InitializeContext(const void* data, void* param) {
     GxuLightInitialize();
     GxuLightSetGridSize(16.665f);
     WorldInitialize();
+    ChunksStart(s_options.chunks);
     // Above the interface's layer (1), which it covers, and under the console's (6).
     ScrnLayerCreate(nullptr, 1.5f, SCRN_LAYER_FULLSCREEN_VIEWPORT, nullptr, PaintScene, &s_layer);
     ClockFixRandom();
@@ -1275,6 +1414,13 @@ static int RunEngine() {
 
     if (s_options.terrain >= 0) {
         const bool read = TerrainCheck(static_cast<uint32_t>(s_options.terrain), s_options.layers.empty() ? nullptr : s_options.layers.c_str());
+        StartupCloseData();
+        s_step = STEP_DONE;
+        return read ? EXIT_DONE : EXIT_SCENE;
+    }
+
+    if (s_options.models >= 0) {
+        const bool read = ModelsCheck(static_cast<uint32_t>(s_options.models), s_options.modelKinds & 11, (s_options.modelKinds & 4) ? (s_options.run + "\\model-samples").c_str() : nullptr);
         StartupCloseData();
         s_step = STEP_DONE;
         return read ? EXIT_DONE : EXIT_SCENE;
@@ -1784,12 +1930,30 @@ static int Run(int argc, char** argv) {
             s_options.firstSight = atoi(value);
         } else if (option == "-unready") {
             s_options.unready = atoi(value);
+        } else if (option == "-models") {
+            s_options.models = std::max(atoi(value), 0);
+        } else if (option == "-model-kinds") {
+            s_options.modelKinds = static_cast<uint32_t>(atoi(value));
         } else if (option == "-buildings") {
             s_options.buildings = std::max(atoi(value), 0);
+        } else if (option == "-tables") {
+            s_options.tables = atoi(value) != 0;
+        } else if (option == "-light-places") {
+            s_options.lightPlaces = value;
+        } else if (option == "-light-frames") {
+            s_options.lightFrames = value;
+        } else if (option == "-light-less") {
+            s_options.lightLess = value;
+        } else if (option == "-light") {
+            s_options.light = static_cast<uint32_t>(std::max(atoi(value), 0));
         } else if (option == "-layers") {
             s_options.layers = value;
         } else if (option == "-sizes") {
             s_options.sizes = value;
+        } else if (option == "-chunks") {
+            s_options.chunks = atoi(value);
+        } else if (option == "-fly") {
+            s_options.hasFly = sscanf(value, "%f,%f", &s_options.fly[0], &s_options.fly[1]) == 2;
         } else if (option == "-ground") {
             s_options.ground = static_cast<float>(atof(value));
         } else if (option == "-queries") {

@@ -46,3 +46,6 @@ target_link_libraries(RenderBench PRIVATE volk vulkan-memory-allocator unordered
 
 # What the program of the particles makes, for Particles.cpp to compare.
 wowdecomp_add_hlsl(RenderBench ReadParticles.hlsl ENTRY ReadParticles PROFILE cs_6_6)
+
+# The check of the models (Models.cpp) reads them with the readers of the client's own structures.
+target_link_libraries(RenderBench PRIVATE ModelData)

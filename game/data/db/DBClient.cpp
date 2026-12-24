@@ -4,6 +4,7 @@
 #include "engine/storm/storm.h"
 #include "engine/storm/stpl.h"
 #include "game/data/records/MapDifficultyRec.h"
+#include "game/data/tables/ClientTables.h"
 
 const char* g_localeNames[NUM_DB_LOCALES] = { "deDE", "enGB", "enUS", "esES", "frFR", "koKR", "zhCN", "zhTW", "enCN", "enTW", "esMX", "ruRU" };
 
@@ -489,15 +490,10 @@ WowClientDB<SoundFilterRec> g_soundFilterDB;
 
 WowClientDB<SoundFilterElemRec> g_soundFilterElemDB;
 
-WowClientDB<LightSkyboxRec> g_lightSkyboxDB;
-
 WowClientDB_RLE<LightIntBandRec> g_lightIntBandDB;
 
 WowClientDB_RLE<LightFloatBandRec> g_lightFloatBandDB;
 
-WowClientDB<LightParamsRec> g_lightParamsDB;
-
-WowClientDB<LightRec> g_lightDB;
 
 static void StaticDBLoadAll(void (WowClientDB_Base::*loadFunction)(const char*, int32_t)) {
     (g_achievementDB.*loadFunction)(__FILE__, __LINE__);
@@ -612,11 +608,8 @@ static void StaticDBLoadAll(void (WowClientDB_Base::*loadFunction)(const char*, 
     (g_lfgDungeonExpansionDB.*loadFunction)(__FILE__, __LINE__);
     (g_lfgDungeonGroupDB.*loadFunction)(__FILE__, __LINE__);
     (g_lfgDungeonsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_lightDB.*loadFunction)(__FILE__, __LINE__);
     (g_lightFloatBandDB.*loadFunction)(__FILE__, __LINE__);
     (g_lightIntBandDB.*loadFunction)(__FILE__, __LINE__);
-    (g_lightParamsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_lightSkyboxDB.*loadFunction)(__FILE__, __LINE__);
     (g_liquidTypeDB.*loadFunction)(__FILE__, __LINE__);
     (g_liquidMaterialDB.*loadFunction)(__FILE__, __LINE__);
     (g_loadingScreensDB.*loadFunction)(__FILE__, __LINE__);
@@ -911,6 +904,7 @@ void ClientDBInitialize() {
     }
 
     StaticDBLoadAll(&WowClientDB_Base::Load);
+    ClientTables::Load();
     GameTablesInitialize();
     InitResistances();
     InitTerrainTypeFlags();

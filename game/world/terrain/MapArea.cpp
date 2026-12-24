@@ -272,6 +272,27 @@ void CMapArea::LoadTerrainTexture(CMapAreaTexture& mapAreaTexture, int32_t textu
     }
 }
 
+HTEXTURE CMapArea::HeightTexture(uint32_t textureId) {
+    if (this->m_heightTextures.empty()) {
+        this->m_heightTextures.resize(this->tile->textures.size());
+    }
+
+    HeightTextureSlot& slot = this->m_heightTextures[textureId];
+
+    if (!slot.asked) {
+        slot.asked = true;
+        const uint32_t file = this->tile->textures[textureId].heightFile;
+        char name[260];
+
+        // A file that is not there would give a texture of one colour, which says nothing of heights.
+        if (file && CMap::PlacedFileName(*this->tile, file, TerrainTexture::NO_NAME, "blp", this, name, sizeof(name)) && SFile::FileExists(name)) {
+            slot.texture = CMap::LoadTexture(name);
+        }
+    }
+
+    return slot.texture;
+}
+
 void CMapArea::PurgeChunks(CiRect* chunkRect) {
     int32_t minY = chunkRect->minY - this->tileChunkIndex.y;
     int32_t minX = chunkRect->minX - this->tileChunkIndex.x;
