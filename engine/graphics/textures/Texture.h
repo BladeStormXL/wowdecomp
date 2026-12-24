@@ -171,6 +171,10 @@ CGxTex* TextureGetGxTex(HTEXTURE texture, BOOL wait, CStatus* status);
  * that is not in an atlas.
  */
 uint32_t TextureReplacements();
+/**
+ * How many of its largest levels a texture lacks while video memory is short (TextureLevels).
+ */
+uint32_t TextureLackedLevels(HTEXTURE texture);
 int32_t TextureGetAtlasOffsetAndScale(HTEXTURE texture, C2Vector& offset, float& scale);
 uint32_t TextureGetBytesPerBlock(PIXEL_FORMAT format);
 int32_t TextureGetDimensions(HTEXTURE texture, uint32_t* width, uint32_t* height, BOOL wait);

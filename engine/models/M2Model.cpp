@@ -91,6 +91,20 @@ void CM2Model::DetachFromScene() {
     this->m_scene = nullptr;
 }
 
+uint32_t CM2Model::LackedLevels() const {
+    uint32_t levels = 0;
+
+    for (uint32_t i = 0; this->m_textures && i < this->m_shared->m_data->textures.count; i++) {
+        levels += TextureLackedLevels(this->m_textures[i]);
+    }
+
+    for (const CM2Model* model = this->m_attachList; model; model = model->m_attachNext) {
+        levels += model->LackedLevels();
+    }
+
+    return levels;
+}
+
 BOOL CM2Model::CanUpdateNonReadyTextures() {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         return 0;

@@ -1306,6 +1306,11 @@ uint32_t TextureReplacements() {
     return s_replacements;
 }
 
+uint32_t TextureLackedLevels(HTEXTURE texture) {
+    const CTexture* object = reinterpret_cast<const CTexture*>(texture);
+    return object && object->m_gxTex ? object->m_gxTex->m_droppedLevels : 0;
+}
+
 CGxTex* TextureGetGxTex(HTEXTURE texture, BOOL wait, CStatus* status) {
     CTexture* textureptr = reinterpret_cast<CTexture*>(texture);
 
