@@ -43,6 +43,7 @@
 #include "game/world/shadows/shadow.h"
 #include "game/app/WowSysMessageOutput.h"
 #include "tools/render-bench/Buildings.h"
+#include "tools/render-bench/Models.h"
 #include "tools/render-bench/Terrain.h"
 #include "tools/render-bench/Clock.h"
 #include "tools/render-bench/Device.h"
@@ -120,6 +121,12 @@ static const char USAGE[] =
     "  reads every map, tile and low detail of the archives with the client's readers and prints the counts and the\n"
     "  refusals, then reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was\n"
     "  refused or has a chunk no reader knows\n"
+    "RenderBench64 -data <Data folder> -models <seconds> [-model-kinds 1|2|3] [-run <folder>]\n"
+    "  reads every model of the archives with its skins, skeleton and keys into the client's own structures, compares\n"
+    "  the stock ones with the client's reading of today, then reads damaged copies for that many seconds; draws\n"
+    "  nothing. -model-kinds: 1 the stock models, 2 the newer ones, 3 both; with 4 added, the files\n"
+    "  kept for the damaged copies are written to the run folder. Exit code 4 for an unknown chunk, a difference\n"
+    "  without a reason or an unsafe copy\n"
     "RenderBench64 -data <Data folder> -buildings <seconds> [-run <folder>]\n"
     "  reads every building of the archives with the client's readers and prints the counts and the refusals, then\n"
     "  reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was refused\n"
@@ -263,6 +270,9 @@ struct Options {
     int32_t buildings = -1;
     /// Reads the ground in place of drawing; seconds of damaged copies.
     int32_t terrain = -1;
+    /// Reads the models in place of drawing; seconds of damaged copies, and which versions (Models.h).
+    int32_t models = -1;
+    uint32_t modelKinds = 3;
     /// Buildings drawn alone, in place of the scenes.
     std::vector<std::string> building;
     /// Buildings drawn alone from inside their first liquid.
@@ -1170,6 +1180,13 @@ static int RunEngine() {
         return read ? EXIT_DONE : EXIT_SCENE;
     }
 
+    if (s_options.models >= 0) {
+        const bool read = ModelsCheck(static_cast<uint32_t>(s_options.models), s_options.modelKinds & 3, (s_options.modelKinds & 4) ? (s_options.run + "\\model-samples").c_str() : nullptr);
+        StartupCloseData();
+        s_step = STEP_DONE;
+        return read ? EXIT_DONE : EXIT_SCENE;
+    }
+
     if (s_options.buildings >= 0) {
         const bool read = BuildingsCheck(static_cast<uint32_t>(s_options.buildings));
         StartupCloseData();
@@ -1670,6 +1687,10 @@ static int Run(int argc, char** argv) {
             s_options.firstSight = atoi(value);
         } else if (option == "-unready") {
             s_options.unready = atoi(value);
+        } else if (option == "-models") {
+            s_options.models = std::max(atoi(value), 0);
+        } else if (option == "-model-kinds") {
+            s_options.modelKinds = static_cast<uint32_t>(atoi(value));
         } else if (option == "-buildings") {
             s_options.buildings = std::max(atoi(value), 0);
         } else if (option == "-queries") {
