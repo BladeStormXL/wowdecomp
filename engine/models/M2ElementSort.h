@@ -44,6 +44,14 @@ inline uint64_t M2MixHash(uint64_t hash, uint64_t value) {
 void MakeOpaqueKey(const M2Element& element, M2SortItem& item, M2SortKey& key);
 
 /**
+ * The first pass, for an element that may be drawn in a group (M2Element::GROUPED). Layer after layer too, then those that share a
+ * pipeline, then those of one batch of a file: a model that joins its parts has triangles of its own, and keeps them together.
+ *
+ * @param formula  GXVK_FORMULA_*
+ */
+void MakeGroupedKey(const M2Element& element, uint32_t formula, M2SortItem& item, M2SortKey& key);
+
+/**
  * The blended passes: from far to near, and the copies that only write the depth before the others.
  *
  * Elements of one model that tie follow their place in its file. The sort of the original left them as its comparisons with

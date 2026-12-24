@@ -3,6 +3,7 @@
 #include <deque>
 #include <unordered_map>
 #include <vector>
+#include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/vulkan/Frames.h"
 
 namespace GxVk {
@@ -35,7 +36,7 @@ class Bindless {
     static constexpr uint32_t MAX_IMAGES = 65536;
     static constexpr uint32_t MAX_SAMPLERS = 1024;
     /// The slot of the opaque black texture; the white one has slot 0.
-    static constexpr uint32_t BLACK_SLOT = 1;
+    static constexpr uint32_t BLACK_SLOT = GXVK_BLACK_SLOT;
     /// The stages of the push constants: vkCmdPushConstants has to name them all, whatever stage reads them.
     static constexpr VkShaderStageFlags PUSH_STAGES = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_COMPUTE_BIT;
     /// The vertex binding that reads zeros, above those of the draws: bound here, used by Pipelines.

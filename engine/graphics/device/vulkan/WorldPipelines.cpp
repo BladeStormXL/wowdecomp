@@ -11,6 +11,8 @@
 #include "engine/graphics/device/gpu-resources/Buffer.h"
 #include "engine/graphics/device/vulkan/StateTables.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
+#include "Shaders/ModelPs.h"
+#include "Shaders/ModelVs.h"
 #include "Shaders/ParticleJoinedPs.h"
 #include "Shaders/ParticlePs.h"
 #include "Shaders/ParticleVs.h"
@@ -24,17 +26,23 @@ namespace GxVk {
 /// The most threads that make pipelines: a driver has locks of its own, and its compiler keeps memory for each of them, 17 MB on one card.
 static constexpr uint32_t MOST_THREADS = 4;
 
-/// A key: the formula (16 bits), the vertex format (8 bits), the blend (7 bits), whether there are shadows, then the number of
-/// the targets.
+/// A key: the formula (16 bits), the vertex format (8 bits), the blend (7 bits), whether there are shadows, the number of the
+/// targets (16 bits), then what is left out of the vertices (16 bits).
 static constexpr uint32_t KEY_VERTICES_SHIFT = 16;
 static constexpr uint32_t KEY_BLEND_SHIFT = 24;
 static constexpr uint32_t KEY_SHADOW_SHIFT = 31;
 static constexpr uint32_t KEY_TARGETS_SHIFT = 32;
+static constexpr uint32_t KEY_UNREAD_SHIFT = 48;
 
+static_assert(GXVK_INPUTS <= 64 - KEY_UNREAD_SHIFT);
 static_assert(GXVK_FORMULAS <= 1 << KEY_VERTICES_SHIFT && GxBlends_Last <= 1 << (KEY_SHADOW_SHIFT - KEY_BLEND_SHIFT));
 
 static bool IsOfParticles(uint32_t formula) {
     return formula == GXVK_FORMULA_PARTICLES || formula == GXVK_FORMULA_PARTICLES_JOINED;
+}
+
+static bool IsOfModels(uint32_t formula) {
+    return formula >= GXVK_FORMULA_MODELS_FIRST && formula <= GXVK_FORMULA_MODELS_LAST;
 }
 
 static bool IsOfNewerBuildings(uint32_t formula) {
@@ -74,11 +82,11 @@ static std::chrono::milliseconds Delay([[maybe_unused]] uint32_t formula) {
 bool WorldPipelines::Exists(const WorldPipeline& pipeline) {
     const bool hasVertices = pipeline.vertices < GxVertexBufferFormats_Last;
     return pipeline.formula < GXVK_FORMULAS && pipeline.blend < GxBlends_Last && hasVertices != IsOfParticles(pipeline.formula)
-        && (pipeline.formula != GXVK_FORMULA_PARTICLES_JOINED || pipeline.blend == GxBlend_Alpha);
+        && (pipeline.formula != GXVK_FORMULA_PARTICLES_JOINED || pipeline.blend == GxBlend_Alpha) && (!IsOfModels(pipeline.formula) || pipeline.vertices == GxVBF_PBNT2);
 }
 
 uint64_t WorldPipelines::Key(const WorldPipeline& pipeline, uint32_t targets) {
-    return static_cast<uint64_t>(targets) << KEY_TARGETS_SHIFT | static_cast<uint64_t>(pipeline.shadow) << KEY_SHADOW_SHIFT | static_cast<uint64_t>(pipeline.blend) << KEY_BLEND_SHIFT
+    return static_cast<uint64_t>(pipeline.unread) << KEY_UNREAD_SHIFT | static_cast<uint64_t>(targets) << KEY_TARGETS_SHIFT | static_cast<uint64_t>(pipeline.shadow) << KEY_SHADOW_SHIFT | static_cast<uint64_t>(pipeline.blend) << KEY_BLEND_SHIFT
         | static_cast<uint64_t>(pipeline.vertices) << KEY_VERTICES_SHIFT | pipeline.formula;
 }
 
@@ -88,6 +96,7 @@ WorldPipeline WorldPipelines::Pipeline(uint64_t key) {
     pipeline.vertices = static_cast<EGxVertexBufferFormat>(key >> KEY_VERTICES_SHIFT & 0xFF);
     pipeline.blend = static_cast<EGxBlend>(key >> KEY_BLEND_SHIFT & 0x7F);
     pipeline.shadow = key >> KEY_SHADOW_SHIFT & 1;
+    pipeline.unread = static_cast<uint32_t>(key >> KEY_UNREAD_SHIFT);
     return pipeline;
 }
 
@@ -198,7 +207,7 @@ bool WorldPipelines::Prepare(const WorldPipeline& pipeline, bool standsIn) {
  */
 void WorldPipelines::Describe(Entry& entry, uint64_t key) {
     const WorldPipeline pipeline = Pipeline(key);
-    const TargetFormats& targets = this->m_targets[static_cast<size_t>(key >> KEY_TARGETS_SHIFT)];
+    const TargetFormats& targets = this->m_targets[static_cast<size_t>(key >> KEY_TARGETS_SHIFT & 0xFFFF)];
     PipelineDesc& desc = entry.desc;
     entry.formula = pipeline.formula;
     const bool joined = pipeline.formula == GXVK_FORMULA_PARTICLES_JOINED;
@@ -227,7 +236,7 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
             inputs |= 1u << location;
         }
 
-        constants[GXVK_WORLD_CONSTANT_INPUTS] = inputs;
+        constants[GXVK_WORLD_CONSTANT_INPUTS] = inputs & ~pipeline.unread;
         desc.attributeCount = vertices.attribCount;
 
         if (ReadsTwoStreams(pipeline.formula)) {
@@ -236,6 +245,9 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
             desc.attributes[desc.attributeCount++] = { GXVK_INPUT_LAYERS, 1, offsetof(BuildingLayersVertex, weights), VK_FORMAT_B8G8R8A8_UNORM };
             desc.vertex = this->m_pipelines->GetProgram(Shaders::WorldTwoStreamsVs, sizeof(Shaders::WorldTwoStreamsVs), "WorldVs", constants, GXVK_WORLD_CONSTANTS);
             desc.pixel = this->m_pipelines->GetProgram(Shaders::WorldTwoStreamsPs, sizeof(Shaders::WorldTwoStreamsPs), "WorldPs", constants, GXVK_WORLD_CONSTANTS);
+        } else if (IsOfModels(pipeline.formula)) {
+            desc.vertex = this->m_pipelines->GetProgram(Shaders::ModelVs, sizeof(Shaders::ModelVs), "ModelVs", constants, GXVK_WORLD_CONSTANTS);
+            desc.pixel = this->m_pipelines->GetProgram(Shaders::ModelPs, sizeof(Shaders::ModelPs), "ModelPs", constants, GXVK_WORLD_CONSTANTS);
         } else {
             desc.vertex = this->m_pipelines->GetProgram(Shaders::WorldVs, sizeof(Shaders::WorldVs), "WorldVs", constants, GXVK_WORLD_CONSTANTS);
             desc.pixel = this->m_pipelines->GetProgram(Shaders::WorldPs, sizeof(Shaders::WorldPs), "WorldPs", constants, GXVK_WORLD_CONSTANTS);

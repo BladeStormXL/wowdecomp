@@ -60,7 +60,7 @@ struct ParticleRoom {
 struct WorldPipeline {
     /// GXVK_FORMULA_*: what the program computes.
     uint32_t formula = 0;
-    /// None (GxVertexBufferFormats_Last) for GXVK_FORMULA_PARTICLES and the joined one.
+    /// None (GxVertexBufferFormats_Last) for GXVK_FORMULA_PARTICLES and the joined one, GxVBF_PBNT2 for the models.
     EGxVertexBufferFormat vertices = GxVertexBufferFormats_Last;
     /// It says whether the alpha is tested too (MaterialGpu::alphaTest): not with GxBlend_Opaque, for the GPU to refuse early the
     /// pixels that are hidden.
@@ -68,6 +68,8 @@ struct WorldPipeline {
     /// Whether the lights of the instances may have a shadow (LightGpu::shadow): without this none is received. A program that
     /// looks for one takes longer for a pixel, even where there is none.
     bool shadow = false;
+    /// What the program does not take of the vertices though they have it: GXVK_INPUT_*, a bit each. A vertex takes less time without.
+    uint32_t unread = 0;
     /// As GxRs_Culling: 0 for both sides, 1 and 2 for the side culled.
     uint32_t culling = 1;
     bool depthTest = true;
@@ -107,7 +109,7 @@ struct WorldDraw {
  * way, no room. Each is counted once.
  */
 struct UnreadyDraws {
-    /// Drawn with WorldDraw::standIn.
+    /// Drawn with WorldDraw::standIn, or by the programs of the game since CanDraw said no.
     uint32_t plainer = 0;
     uint32_t leftOut = 0;
 };
@@ -138,7 +140,7 @@ struct ParticleDraw {
  *
  * 0 is no number: there was no room, or no memory. A draw with no view or no first instance is not drawn, but nothing looks at
  * the numbers inside a record, where 0 has a meaning: without a light a surface has the colours of its vertices and no fog,
- * without a material it is white and has no alpha test, without an object it is a point, and without parameters these are
+ * without a material it is white, a model black, and has no alpha test, without an object it is a point, and without parameters these are
  * zeros. And 0 + i is the number of a record that belongs to something else. Whoever gets 0 for something it needs leaves the
  * draw out.
  *
@@ -151,6 +153,13 @@ class WorldRenderer {
     virtual uint32_t AddShadow(const GxVk::ShadowGpu& shadow) = 0;
     /// The renderer writes firstLocal and localCount.
     virtual uint32_t AddLight(const GxVk::LightGpu& light, std::span<const GxVk::LocalLightGpu> locals) = 0;
+    /**
+     * Several settings, in much less time than one by one.
+     *
+     * @param lights  firstLocal and localCount say where its lights are in `locals`; the renderer changes them
+     * @return the number of the first; the others follow
+     */
+    virtual uint32_t AddLights(std::span<GxVk::LightGpu> lights, std::span<const GxVk::LocalLightGpu> locals) = 0;
     /// The number of the first; the others follow.
     virtual uint32_t AddObjects(std::span<const GxVk::ObjectGpu> objects) = 0;
     virtual uint32_t AddParameters(std::span<const C4Vector> rows) = 0;
@@ -190,7 +199,7 @@ class WorldRenderer {
 
     /**
      * The word that names a texture in a record: its number, which it keeps as long as it lives, and how it is sampled. From any
-     * thread. Null is white.
+     * thread. Null is white, and so is a texture without an image yet; in the formulas of the models both are black.
      *
      * A texture of a file is safe. One whose image is replaced while a frame is made (one the game writes again) is not: draws
      * already recorded would show what comes after them.
@@ -217,11 +226,18 @@ class WorldRenderer {
     virtual void FinishStandIns() = 0;
 
     /**
+     * Whether a draw to the targets of now would find its pipeline, for who has another way to draw. It never waits: a pipeline that
+     * is not ready is asked for. On the main thread.
+     */
+    virtual bool CanDraw(const WorldPipeline& pipeline) = 0;
+
+    /**
      * On the main thread.
      *
      * @param firstInstance  from AddInstances
+     * @return false when nothing was drawn
      */
-    virtual void DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) = 0;
+    virtual bool DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) = 0;
     /**
      * The calls of DrawWorld since the last present that drew something else, or nothing, and what CountLeftOut added. On the main thread.
      */

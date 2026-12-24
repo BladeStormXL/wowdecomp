@@ -82,9 +82,9 @@ Varyings WorldVs(VertexInput input) {
     output.fogOutside.x = FogFactor(light, distance);
     output.fogOutside.y = 1.0;
     output.surface = FindSurface(material, input.texcoord0, input.texcoord1, HasInput(GXVK_INPUT_COLOR0 + 1) ? input.color1.a : GXVK_LAYER_WITHOUT_COLOR);
-    // The game's hardware cuts the limit to 8 bits. One that is a whole number stays one.
+    // The game rounds the limit to 8 bits (CShaderEffect::SetAlphaRef).
     const float alphaTest = material.alphaTest * (material.flags & GXVK_MATERIAL_CUTOUT ? tint.a : 1.0);
-    output.fogColors = PackColor(float4(light.fogColor, floor(alphaTest * 255.0 + 0.001) / 255.0));
+    output.fogColors = PackColor(float4(light.fogColor, alphaTest));
     output.shadow = FindShadow(kShadow ? light.shadow : 0, position, normal, distance);
     output.shadow.alphaTest = alphaTest;
 

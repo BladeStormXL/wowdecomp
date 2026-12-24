@@ -30,6 +30,7 @@
 #include "engine/services/SysMessage.h"
 #include "engine/storm/storm.h"
 #include "engine/math/crandom.h"
+#include "engine/models/ModelGroups.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/app/Client.h"
 #include "game/app/console/ConsoleDevice.h"
@@ -46,6 +47,8 @@
 #include "tools/render-bench/Terrain.h"
 #include "tools/render-bench/Clock.h"
 #include "tools/render-bench/Device.h"
+#include "tools/render-bench/Groups.h"
+#include "tools/render-bench/Materials.h"
 #include "tools/render-bench/Entities.h"
 #include "tools/render-bench/Formula.h"
 #include "tools/render-bench/Image.h"
@@ -107,6 +110,9 @@ static const char USAGE[] =
     "  -particles 2       compares the quads of all the emitters of each scene, after its picture\n"
     "  -plain <n>         each n-th emitter of the scenes has one colour in place of its texture\n"
     "  -device 1          no scene: small drawings with one right answer for the depth bias and the occlusion queries\n"
+    "  -materials 1       no scene: the materials our programs draw some models of the game with, as their textures change\n"
+    "  -groups <n>        no scene: each n-th model of the archives, three copies drawn in groups, compared with the same drawn one by\n"
+    "                     one by the programs of the game; needs the debug features\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
     "    map: its ID or its folder's name; yaw: degrees from north to west; pitch: degrees up; time: HH:MM\n"
@@ -258,6 +264,10 @@ struct Options {
     uint32_t plain = 0;
     /// In place of the scenes: the small drawings of Device.h.
     int32_t device = 0;
+    /// In place of the scenes: the checks of Materials.h.
+    int32_t materials = 0;
+    /// In place of the scenes: draws one of so many models (Groups.h); 0 for none.
+    uint32_t groups = 0;
     /// Points asked around the camera of each scene; 0 for none.
     uint32_t queries = 0;
     /// Yards around the camera of each scene where the ground is checked against the heights of its files; 0 for none.
@@ -471,6 +481,11 @@ static void WriteResults(const Scene& scene) {
 
     if (!scene.creatures.empty()) {
         printf("; %zu creatures: %.1f drawn, %.1f culled, %.1f not reached", scene.creatures.size(), drawn / count, culled / count, unseen / count);
+    }
+
+    // Of the last frame.
+    if (const ModelGroups::Counts& groups = ModelGroups::LastCounts(); groups.elements || groups.left) {
+        printf("; %u batches of models in %u groups, %u of one, %u of these of joined parts; %u batches left to the game's programs", groups.elements, groups.groups, groups.alone, groups.joined, groups.left);
     }
 
     putchar('\n');
@@ -751,6 +766,36 @@ static void PaintDevice() {
     }
 }
 
+/** A frame of -materials. */
+static void PaintMaterials() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const MATERIALS_STATE state = MaterialsPaint();
+
+    if (state != MATERIALS_RUNNING) {
+        s_exitCode = state == MATERIALS_RIGHT ? EXIT_DONE : EXIT_SCENE;
+        SetStep(STEP_DONE);
+        EventPostCloseEx(s_context);
+    }
+}
+
+/** A frame of -groups. */
+static void PaintGroups() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const GROUPS_STATE state = GroupsPaint(s_options.groups, s_options.out);
+
+    if (state != GROUPS_RUNNING) {
+        s_exitCode = state == GROUPS_ALIKE ? EXIT_DONE : EXIT_SCENE;
+        SetStep(STEP_DONE);
+        EventPostCloseEx(s_context);
+    }
+}
+
 /** A frame of -particles 1. */
 static void PaintParticles() {
     if (s_step == STEP_DONE) {
@@ -799,6 +844,16 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
 
     if (s_options.device) {
         PaintDevice();
+        return;
+    }
+
+    if (s_options.materials) {
+        PaintMaterials();
+        return;
+    }
+
+    if (s_options.groups) {
+        PaintGroups();
         return;
     }
 
@@ -1721,6 +1776,10 @@ static int Run(int argc, char** argv) {
             s_options.plain = static_cast<uint32_t>(std::max(atoi(value), 0));
         } else if (option == "-device") {
             s_options.device = atoi(value);
+        } else if (option == "-materials") {
+            s_options.materials = atoi(value);
+        } else if (option == "-groups") {
+            s_options.groups = static_cast<uint32_t>(std::max(atoi(value), 0));
         } else if (option == "-move" && sscanf(value, "%f,%f,%f,%f", &s_options.move[0], &s_options.move[1], &s_options.move[2], &s_options.move[3]) == 4) {
             continue;
         } else if (option == "-turn" && strchr(value, '=')) {

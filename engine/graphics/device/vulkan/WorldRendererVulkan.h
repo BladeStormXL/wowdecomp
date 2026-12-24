@@ -38,6 +38,7 @@ class WorldRendererVulkan final : public WorldRenderer {
     uint32_t AddView(const GxVk::ViewGpu& view) override;
     uint32_t AddShadow(const GxVk::ShadowGpu& shadow) override;
     uint32_t AddLight(const GxVk::LightGpu& light, std::span<const GxVk::LocalLightGpu> locals) override;
+    uint32_t AddLights(std::span<GxVk::LightGpu> lights, std::span<const GxVk::LocalLightGpu> locals) override;
     uint32_t AddObjects(std::span<const GxVk::ObjectGpu> objects) override;
     uint32_t AddParameters(std::span<const C4Vector> rows) override;
     uint32_t AddInstances(std::span<const GxVk::InstanceGpu> instances) override;
@@ -53,7 +54,8 @@ class WorldRendererVulkan final : public WorldRenderer {
     bool PreparePipeline(const WorldPipeline& pipeline, bool standsIn) override;
     void StartPipelines() override;
     void FinishStandIns() override;
-    void DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) override;
+    bool CanDraw(const WorldPipeline& pipeline) override;
+    bool DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) override;
     UnreadyDraws Unready() const override { return this->m_unready; }
     void CountLeftOut(uint32_t draws) override { this->m_unready.leftOut += draws; }
     bool DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) override;
@@ -81,6 +83,8 @@ class WorldRendererVulkan final : public WorldRenderer {
     void AddChanged(CGxTex* texture);
     void SetSamplers();
     GxVk::TargetFormats BackBufferFormats() const;
+    /// Those the next draw goes to.
+    GxVk::TargetFormats CurrentFormats() const;
 
     CGxDeviceVulkan& m_device;
     GxVk::WorldTables m_tables;
