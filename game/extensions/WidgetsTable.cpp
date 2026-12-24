@@ -250,6 +250,10 @@ namespace ExtensionTables {
         return region && region->m_visible;
     }
 
+    static void ResizeBody(lua_State*, void* user) {
+        static_cast<CScriptRegion*>(user)->Resize(1);
+    }
+
     static int ApiRect(uint64_t widget, float* left, float* bottom, float* width, float* height) {
         CScriptRegion* region = Region(Find(widget));
 
@@ -259,9 +263,11 @@ namespace ExtensionTables {
 
         if (region->IsResizePending()) {
             // The layout runs the scripts of the frames whose size changes: they may destroy anything, this region
-            // included, and they run with their own taint.
+            // included, and they run with their own taint. The client prepares each of these calls outside any
+            // protected call, where a step of the collector could run a finalizer that raises: the collector is
+            // stopped for the layout, and what the memory running out would raise is caught.
             Taint found = TaintNow();
-            region->Resize(1);
+            Guarded(FrameScript_GetContext(), ResizeBody, region);
             TaintSet(found);
             AsideKeep();
             region = Region(Find(widget));

@@ -71,8 +71,9 @@ namespace ExtensionTables {
     lua_State* OfContext(void* state);
     // True when `index` names a place of the stack of `L`: no pseudo-index, nothing above the top.
     bool StackIndex(lua_State* L, int index);
-    // Runs fn(L, user) with a script error raised on `L` caught: false when one was. The stack is the one of the
-    // caller, left as the error found it.
+    // Runs fn(L, user) with the collector stopped, so that no finalizer of a script runs in it, and with a script
+    // error raised on `L` caught: false when one was, the stack and the taint then as found. The collector is put
+    // back at the very threshold found.
     bool Guarded(lua_State* L, void (*fn)(lua_State* L, void* user), void* user);
 
     // A number that stands for something of the client in the hands of the DLL: a slot in its low bits and, above,

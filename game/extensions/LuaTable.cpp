@@ -51,6 +51,8 @@ namespace ExtensionTables {
 
     // How many uses of Aside are open.
     static int s_asideDepth;
+    // How many contexts have closed: the address of a context does not tell it from the one before.
+    static uint32_t s_contextsClosed;
     // The coroutine a function of the DLL was called on, when it is not the script context itself.
     static lua_State* s_coroutine;
 
@@ -234,7 +236,31 @@ namespace ExtensionTables {
     }
 
     bool Guarded(lua_State* L, void (*fn)(lua_State* L, void* user), void* user) {
-        return luaD_rawrunprotected(L, fn, user) == 0;
+        global_State* g = G(L);
+        uint32_t closed = s_contextsClosed;
+        lu_mem threshold = g->GCthreshold;
+        Taint found = TaintNow();
+        ptrdiff_t top = savestack(L, L->top);
+        // No step of the collector falls due in `fn`: no finalizer of a script runs in the middle of it, so nothing
+        // but the memory running out can raise there.
+        g->GCthreshold = MAX_LUMEM;
+        // The protected call of Lua itself: an error puts the frames and the count of C calls of `L` back.
+        int status = luaD_pcall(L, fn, user, top, L->errfunc);
+
+        if (closed != s_contextsClosed) {
+            // The context closed inside: its collector and its stack went with it.
+            return false;
+        }
+
+        // The very value found: what `fn` allocated is counted at the next step, the pace is the same.
+        g->GCthreshold = threshold;
+
+        if (status) {
+            L->top = restorestack(L, top);
+            TaintSet(found);
+        }
+
+        return status == 0;
     }
 
     static uint64_t s_numbers;
@@ -395,6 +421,10 @@ namespace ExtensionTables {
         return results;
     }
 
+    static void WrongUseBody(lua_State* L, void* user) {
+        lua_pushstring(L, static_cast<const char*>(user));
+    }
+
     static int s_protectedCallKey;
 
     // The closure of ProtectedCall of this context, made once: a protected call allocates nothing.
@@ -428,7 +458,9 @@ namespace ExtensionTables {
         }
 
         if (!fn || args < 0 || args > lua_gettop(L)) {
-            lua_pushstring(L, !fn ? "protect: no function" : "protect: the stack does not hold that many arguments");
+            // The message is pushed with the collector stopped: a wrong use raises nothing.
+            const char* message = !fn ? "protect: no function" : "protect: the stack does not hold that many arguments";
+            Guarded(L, WrongUseBody, const_cast<char*>(message));
             return -1;
         }
 
@@ -470,8 +502,6 @@ namespace ExtensionTables {
 
     static std::vector<Kept> s_kept;
     static std::vector<uint32_t> s_keptFree;
-    // How many contexts have closed: the address of a context does not tell it from the one before.
-    static uint32_t s_contextsClosed;
 
     static Kept* FindKept(uint64_t number) {
         uint32_t slot = NumberSlot(number);
@@ -551,6 +581,8 @@ namespace ExtensionTables {
     struct KeptCall {
         int (*push)(void* state, void* user);
         void* user;
+        lu_mem threshold; // of the collector, as the call found it
+        bool running;     // the collector was put back for the function
     };
 
     // The function Lua calls, one of the client: the kept function is at 1, the address of the call at 2. The DLL
@@ -583,6 +615,9 @@ namespace ExtensionTables {
         // The function goes under its arguments, the top `count` values.
         lua_pushvalue(L, 1);
         lua_insert(L, -(count + 1));
+        // The script runs with the collector as it was found: its finalizers run during the call, as in any script.
+        G(L)->GCthreshold = call->threshold;
+        call->running = true;
         lua_call(L, count, 0);
         return 0;
     }
@@ -616,6 +651,8 @@ namespace ExtensionTables {
     static void CallBody(lua_State* L, void* user) {
         CallWork* work = static_cast<CallWork*>(user);
 
+        // The collector is stopped while the call is prepared and while the DLL pushes the arguments: no finalizer
+        // runs before the function is called.
         if (!lua_checkstack(L, 6)) {
             return;
         }
@@ -648,11 +685,18 @@ namespace ExtensionTables {
         int top = lua_gettop(L);
         // A taint kept is set whatever is in place; none kept leaves what is in place. The taint can rise during
         // the call, as in any script the client runs.
-        CallWork work = { found->ref, { found->taint ? found->taint : before.tainted, before.expected + 1, 0 }, { push, user }, -1 };
+        global_State* g = G(L);
+        CallWork work = { found->ref, { found->taint ? found->taint : before.tainted, before.expected + 1, 0 }, { push, user, g->GCthreshold, false }, -1 };
         uint32_t closed = s_contextsClosed;
-        Guarded(L, CallBody, &work);
+        g->GCthreshold = MAX_LUMEM;
+        luaD_pcall(L, CallBody, &work, savestack(L, L->top), L->errfunc);
 
         if (closed == s_contextsClosed) {
+            if (!work.call.running) {
+                // The function was not reached: the collector is as found.
+                g->GCthreshold = work.call.threshold;
+            }
+
             lua_settop(L, top);
         }
 

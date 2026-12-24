@@ -43,8 +43,16 @@ extern "C" {
  *
  * Which functions of this table may raise a script error, a jump that must only start under `protect`:
  *   never: state, top, set_top, type, to_boolean, to_number, raw_geti, push_nil, push_boolean, push_number, is_secure,
- *   keep_function, call_function, drop_function;
- *   when the memory runs out only: check_stack, which answers 0 for a stack it will not grow to;
+ *   keep_function, call_function, drop_function. These three stop the collector while they work, so that no
+ *   finalizer of a script runs inside them, and put it back at the very threshold found; when the memory runs out
+ *   they answer 0 or do nothing. call_function keeps it stopped while `push` runs and lets it run, at the threshold
+ *   found, from the call of the kept function to its return, as for any script. Lua looks at the collector once
+ *   more as a call returns: a finalizer that raises in that span, the return included, is an error of the call,
+ *   answered 0 through the error handler, though the function may have run to its end;
+ *   when the memory runs out only: check_stack, which answers 0 for a stack it will not grow to; protect, for the
+ *   stack it grows and for the closure it makes at its first use in a context. The errors of `fn` are its answer,
+ *   and so is what a finalizer raises when the collector is looked at as `fn` returns: -1, though `fn` returned;
+ *   as_own raises nothing of its own, and passes on what `fn` lets through, which the text below forbids;
  *   raw_set, when the key is nil or NaN, or when the memory runs out;
  *   `next`, when the key on top is not one of the table;
  *   push_lstring, create_table, and to_lstring on a number, which it turns into a string in place: each may run a
@@ -172,6 +180,17 @@ typedef struct ext_lua_api {
 typedef struct ext_interface_api {
     uint32_t struct_size;
     uint32_t version;
+
+    /*
+     * Which functions of this table may raise a script error:
+     *   never: set_event_names, event_index, set_load, and execute, where an error of the script goes to the error
+     *   handler of the interface;
+     *   when the memory runs out only: register_function, which writes the global with the collector stopped, so
+     *   that no finalizer of a script runs inside it;
+     *   signal_event: when the memory runs out, and when a step of the collector falls due while the client
+     *   prepares the call of a handler, outside any protected call, and runs the finalizer of a script that raises.
+     *   Inside `as_own` of "lua" no finalizer runs. The errors of the handlers go to the error handler.
+     */
 
     /*
      * A global function, written without taint into every new context when it is made, written again over the
@@ -345,7 +364,12 @@ typedef struct ext_files_api {
  * null: a check tells them apart, not luck.
  *
  * Every function is called on the main thread. From another thread and after the closing stage each answers 0 or
- * null and does nothing. None raises a script error.
+ * null and does nothing.
+ *
+ * No function of this table ever raises a script error. from_script, alive, type, is_type, name, parent, shown,
+ * visible, scale and alpha run nothing of Lua that allocates. push and rect stop the collector while they work, so
+ * that no finalizer of a script runs inside them, put it back at the very threshold found, and answer 0 when the
+ * memory runs out.
  *
  * What a function reads is what the script method of the same name answers at that moment; where the object has no
  * such method the answer is 0 or null.
@@ -395,7 +419,8 @@ typedef struct ext_widgets_api {
      *
      * A layout that is pending is done first, as the methods do. It can run OnSizeChanged scripts, and so change or
      * destroy widgets, the asked one included: then 0. Look every number you hold up again after this call.
-     * The taint is left as found.
+     * The taint is left as found. The collector is stopped while the layout runs, these scripts included: an error
+     * of such a script goes to the error handler, and nothing is raised.
      */
     int (*rect)(uint64_t widget, float* left, float* bottom, float* width, float* height);
 

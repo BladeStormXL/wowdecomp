@@ -30,7 +30,10 @@
 #include "game/network/client-services/ClientServices.h"
 #include <winsock2.h>
 #include <filesystem>
+#include <functional>
 #include "third-party/lua-5.1/src/lmemPool.h"
+#include "third-party/lua-5.1/src/ldo.h"
+#include "third-party/lua-5.1/src/lgc.h"
 #include "third-party/lua-5.1/src/lstate.h"
 
 static int s_failures;
@@ -453,6 +456,138 @@ static bool DeadWidget(uint64_t widget) {
     float rect[4] = { 7, 7, 7, 7 };
     return !widgets.alive(widget) && !widgets.type(widget) && !widgets.is_type(widget, "Object") && !widgets.name(widget) && !widgets.parent(widget) && !widgets.shown(widget) && !widgets.visible(widget)
         && !widgets.rect(widget, &rect[0], &rect[1], &rect[2], &rect[3]) && rect[0] == 7 && rect[3] == 7 && widgets.scale(widget) == 0 && widgets.alpha(widget) == 0;
+}
+
+// ---- The collector inside the functions that allocate
+
+static int s_gcRan;
+
+// What the finalizers of the test call, to be counted without a read of Lua.
+static int ClientGcCount(lua_State*) {
+    s_gcRan++;
+    return 0;
+}
+
+// What a function of the tables must leave as it found it, the threshold of the collector to the byte.
+struct Quiet {
+    CallInfo* ci;
+    unsigned short calls;
+    int top;
+    lu_mem threshold;
+    ExtensionTables::Taint taint;
+};
+
+static Quiet QuietNow(lua_State* L) {
+    return { L->ci, L->nCcalls, lua_gettop(L), G(L)->GCthreshold, ExtensionTables::TaintNow() };
+}
+
+// Garbage of an addon with a finalizer, and the collector brought to the very step that runs it, due at the next
+// allocation that looks at the collector.
+static bool Arm(lua_State* L, const char* finalizer) {
+    std::string source = std::string("local p = newproxy(true); getmetatable(p).__gc = function() ") + finalizer + " end";
+    Run(source.c_str(), "AddonG");
+    global_State* g = G(L);
+    int granularity = g->gcstepmul;
+    // One small step at a time: the sweep that ends a cycle returns before the first finalizer.
+    g->gcstepmul = 1;
+
+    for (int i = 0; i < 4000000 && !(g->gcstate == GCSfinalize && g->tmudata); i++) {
+        luaC_step(L);
+    }
+
+    g->gcstepmul = granularity;
+    g->GCthreshold = g->totalbytes;
+    return g->gcstate == GCSfinalize && g->tmudata != nullptr;
+}
+
+// An allocation of the client under a protected call: the finalizer that was due runs here.
+static void Fire() {
+    Run("local t = {}");
+}
+
+static void RunThunk(lua_State*, void* user) {
+    (*static_cast<std::function<void()>*>(user))();
+}
+
+// Calls `call` with the finalizer due: nothing is raised, no finalizer runs inside, frames, stack, taint and
+// threshold are as found; the finalizer then runs once, later.
+static void Armed(const char* name, const char* finalizer, const std::function<void()>& call) {
+    lua_State* L = FrameScript_GetContext();
+    s_gcRan = 0;
+    bool armed = Arm(L, finalizer);
+    Quiet before = QuietNow(L);
+    std::function<void()> body = call;
+    int status = luaD_rawrunprotected(L, RunThunk, &body);
+    Quiet after = QuietNow(L);
+    int inside = s_gcRan;
+    printf("    %-46s raised %d, finalizers inside %d, frames %s, stack %s, taint %s, threshold %s\n", name, status, inside, before.ci == after.ci && before.calls == after.calls ? "same" : "MOVED", before.top == after.top ? "same" : "MOVED",
+        SameTaint(before.taint, after.taint) ? "same" : "MOVED", before.threshold == after.threshold ? "same" : "MOVED");
+    CHECK(armed && status == 0 && inside == 0);
+    CHECK(before.ci == after.ci && before.calls == after.calls && before.top == after.top && SameTaint(before.taint, after.taint) && before.threshold == after.threshold);
+
+    if (before.ci != after.ci || before.calls != after.calls) {
+        // What an error that crossed left behind is put back, for the cases that follow.
+        L->ci = before.ci;
+        L->base = L->ci->base;
+        L->nCcalls = before.calls;
+        lua_settop(L, before.top);
+        ExtensionTables::TaintSet(before.taint);
+    }
+
+    Fire();
+    Fire();
+    CHECK(s_gcRan == 1);
+}
+
+struct GcWorkSeen {
+    bool ran;
+    uint64_t kept;
+    int registered;
+    int pushed;
+    bool threshold;
+    bool frames;
+};
+
+static GcWorkSeen s_gcWork;
+static uint64_t s_gcParent;
+
+// Called by a finalizer: the functions of the tables from inside a step of the collector.
+static int ClientGcWork(lua_State* L) {
+    global_State* g = G(L);
+    lu_mem threshold = g->GCthreshold;
+    CallInfo* ci = L->ci;
+    int top = lua_gettop(L);
+    s_gcWork.ran = true;
+    s_gcWork.kept = ExtensionTables::g_lua.keep_function(L, 1);
+    s_gcWork.registered = ExtensionTables::g_interface.register_function("GcMade", TestTemp, nullptr);
+    s_gcWork.pushed = ExtensionTables::g_widgets.push(L, s_gcParent);
+    lua_settop(L, top);
+    s_gcWork.threshold = g->GCthreshold == threshold;
+    s_gcWork.frames = L->ci == ci;
+    return 0;
+}
+
+struct GcPush {
+    uint64_t widget;
+    int result;
+    bool quiet;
+};
+
+static void GcPushOwn(void* user) {
+    GcPush* push = static_cast<GcPush*>(user);
+    lua_State* L = FrameScript_GetContext();
+    push->result = ExtensionTables::g_widgets.push(L, push->widget);
+    lua_settop(L, -1 - push->result);
+}
+
+static int GcPushProtected(void* state, void* user) {
+    GcPush* push = static_cast<GcPush*>(user);
+    lua_State* L = static_cast<lua_State*>(state);
+    lu_mem threshold = G(L)->GCthreshold;
+    CallInfo* ci = L->ci;
+    push->result = ExtensionTables::g_widgets.push(state, push->widget);
+    push->quiet = s_gcRan == 0 && G(L)->GCthreshold == threshold && L->ci == ci;
+    return push->result;
 }
 
 static TestObject* s_victim;
@@ -1213,6 +1348,168 @@ int wmain(int argc, wchar_t** argv) {
         Run("ProbeDo('provider-on')");
         CHECK(Logged("FAIL") == 0);
         // Left in place: the client forgets it when it closes.
+    }
+
+    Case("a step of the collector that is due, and a finalizer that raises, inside the functions that allocate");
+    {
+        lua_State* L = FrameScript_GetContext();
+        const ext_lua_api& lua = ExtensionTables::g_lua;
+        const ext_widgets_api& widgets = ExtensionTables::g_widgets;
+        const char* raises = "GcCount() error('finalizer raised')";
+        FrameScript_RegisterFunction("GcCount", ClientGcCount);
+        FrameScript_RegisterFunction("GcWork", ClientGcWork);
+        Run("ERR, ERRS = nil, 0; GC_KEPT = 0; function GcKept() GC_KEPT = GC_KEPT + 1 end; function GcAlloc() local t = {} end");
+        TestMetaTables();
+
+        // Objects without a script table: `push` has one to make for each.
+        TestObject* child = new TestObject();
+        child->SetName("GcObject");
+        uint64_t widget = WidgetOfGlobal("GcObject");
+        std::vector<TestObject*> owners;
+        auto fresh = [&]() {
+            owners.push_back(new TestObject());
+            child->m_owner = owners.back();
+            return widgets.parent(widget);
+        };
+
+        // The first call of a kept function in this context: the closure the client calls through is made in it.
+        uint64_t kept = KeepGlobal("GcKept");
+        s_gcRan = 0;
+        CHECK(Arm(L, raises));
+        Quiet found = QuietNow(L);
+        int first = lua.call_function(kept, nullptr, nullptr);
+        Quiet left = QuietNow(L);
+        printf("    call_function, the first of the context: %d, the function ran %g, finalizers %d, errors to the handler %g: %s\n", first, Number("GC_KEPT"), s_gcRan, Number("ERRS"), String("ERR").c_str());
+        // No finalizer ran while the call was prepared: the function was called. Lua looks at the collector as a
+        // call returns, inside the protected call: the finalizer raised there, an error of the call as any other.
+        CHECK(first == 0 && Number("GC_KEPT") == 1 && s_gcRan == 1 && Number("ERRS") == 1 && String("ERR").find("finalizer raised") != std::string::npos);
+        CHECK(found.ci == left.ci && found.calls == left.calls && found.top == left.top && SameTaint(found.taint, left.taint));
+        Run("ERR, ERRS = nil, 0");
+
+        uint64_t parent = fresh();
+        Armed("push, a script table to make", raises, [&]() {
+            CHECK(widgets.push(L, parent) == 1 && widgets.from_script(L, -1) == parent);
+            lua_settop(L, -2);
+        });
+
+        uint64_t made = 0;
+        lua_getglobal(L, "GcKept");
+        Armed("keep_function", raises, [&]() {
+            made = lua.keep_function(L, -1);
+            CHECK(made != 0);
+        });
+        lua_settop(L, 0);
+        Armed("drop_function", raises, [&]() {
+            lua.drop_function(made);
+        });
+        CHECK(lua.call_function(made, nullptr, nullptr) == 0);
+        Armed("register_function", raises, [&]() {
+            CHECK(ExtensionTables::g_interface.register_function("GcMade", TestTemp, nullptr) == 1);
+        });
+        Armed("register_function, to remove", raises, [&]() {
+            CHECK(ExtensionTables::g_interface.register_function("GcMade", nullptr, nullptr) == 1);
+        });
+        lua_getglobal(L, "GcObject");
+        Armed("from_script, parent, alive", raises, [&]() {
+            CHECK(widgets.from_script(L, -1) == widget && widgets.parent(widget) != 0 && widgets.alive(widget) == 1);
+        });
+        lua_settop(L, 0);
+
+        // A layout that is pending: the client pushes names for the script of a size that changes, outside any
+        // protected call.
+        TestRegion* top = new TestRegion();
+        top->m_rect = { 0.0f, 0.0f, 0.75f, 1.0f };
+        top->m_layoutFlags |= CLayoutFrame::LAYOUT_RECT_VALID;
+        TestRegion* region = new TestRegion();
+        region->SetName("GcRegion");
+        uint64_t regionWidget = WidgetOfGlobal("GcRegion");
+        region->SetPoint(FRAMEPOINT_BOTTOMLEFT, top, FRAMEPOINT_BOTTOMLEFT, 0.125f, 0.0625f, 0);
+        region->SetWidth(0.3f);
+        region->SetHeight(0.11f);
+        region->m_onSize = [](TestRegion*) {
+            lua_State* context = FrameScript_GetContext();
+            lua_pushstring(context, "a name the client pushes before the script of a size that changed");
+            lua_settop(context, -2);
+        };
+        CHECK(region->IsResizePending());
+        Armed("rect, a layout that is pending", raises, [&]() {
+            float rect[4] = { 7, 7, 7, 7 };
+            CHECK(widgets.rect(regionWidget, &rect[0], &rect[1], &rect[2], &rect[3]) == 1 && rect[2] > 0 && region->m_sized == 1);
+        });
+        region->m_onSize = nullptr;
+
+        // Nested: inside as_own, inside protect, on a coroutine.
+        GcPush own = { fresh(), 0, false };
+        Armed("push inside as_own", raises, [&]() {
+            lua.as_own(GcPushOwn, &own);
+            CHECK(own.result == 1);
+        });
+        GcPush guarded = { fresh(), 0, false };
+        // Inside protect the push is as quiet. The protected call itself looks at the collector as `fn` returns:
+        // the finalizer raises there, and protect answers it as the error of `fn`.
+        s_gcRan = 0;
+        CHECK(Arm(L, raises));
+        found = QuietNow(L);
+        int answer = lua.protect(L, 0, GcPushProtected, &guarded);
+        CHECK(guarded.result == 1 && guarded.quiet && answer == -1 && s_gcRan == 1 && lua_type(L, -1) == LUA_TSTRING && strstr(lua_tostring(L, -1), "finalizer raised"));
+        lua_settop(L, 0);
+        left = QuietNow(L);
+        CHECK(found.ci == left.ci && found.calls == left.calls && found.top == left.top && SameTaint(found.taint, left.taint));
+        lua_State* co = lua_newthread(L);
+        lua_getglobal(co, "GcKept");
+        CallInfo* coFrame = co->ci;
+        uint64_t coParent = fresh();
+        uint64_t coKept = 0;
+        Armed("push and keep_function on a coroutine", raises, [&]() {
+            coKept = lua.keep_function(co, 1);
+            CHECK(coKept != 0 && widgets.push(co, coParent) == 1 && lua_gettop(co) == 2 && widgets.from_script(co, 2) == coParent && co->ci == coFrame);
+            lua_settop(co, 1);
+        });
+        lua_settop(L, 0);
+        CHECK(lua.call_function(coKept, nullptr, nullptr) == 1 && Number("GC_KEPT") == 2);
+
+        // A finalizer that calls the tables itself, from inside the step of the collector: each works, and leaves
+        // the threshold the collector set for its finalizer.
+        s_gcParent = fresh();
+        s_gcWork = {};
+        s_gcRan = 0;
+        CHECK(Arm(L, "GcCount() GcWork(function() GC_KEPT = GC_KEPT + 10 end)"));
+        Fire();
+        printf("    a finalizer calls the tables: ran %d, kept %d, registered %d, pushed %d, threshold %s, frames %s\n", s_gcWork.ran, s_gcWork.kept != 0, s_gcWork.registered, s_gcWork.pushed, s_gcWork.threshold ? "same" : "MOVED", s_gcWork.frames ? "same" : "MOVED");
+        CHECK(s_gcRan == 1 && s_gcWork.ran && s_gcWork.kept != 0 && s_gcWork.registered == 1 && s_gcWork.pushed == 1 && s_gcWork.threshold && s_gcWork.frames && CollectorRuns(L));
+        CHECK(lua.call_function(s_gcWork.kept, nullptr, nullptr) == 1 && Number("GC_KEPT") == 12);
+        ExtensionTables::g_interface.register_function("GcMade", nullptr, nullptr);
+        CHECK(Number("ERRS") != -12345);
+
+        // call_function lets the collector run while the script runs: a finalizer runs during the call.
+        uint64_t allocates = KeepGlobal("GcAlloc");
+        s_gcRan = 0;
+        CHECK(Arm(L, "GcCount()"));
+        CHECK(lua.call_function(allocates, nullptr, nullptr) == 1 && s_gcRan == 1);
+        // One that raises there is an error of the call: 0, through the error handler, all else as found.
+        Run("ERR, ERRS = nil, 0");
+        s_gcRan = 0;
+        CHECK(Arm(L, raises));
+        Quiet before = QuietNow(L);
+        int result = lua.call_function(allocates, nullptr, nullptr);
+        Quiet after = QuietNow(L);
+        CHECK(result == 0 && s_gcRan == 1 && before.ci == after.ci && before.calls == after.calls && before.top == after.top && SameTaint(before.taint, after.taint));
+        printf("    a finalizer that raises during the script: %d, %s\n", result, String("ERR").c_str());
+        CHECK(Number("ERRS") == 1 && String("ERR").find("finalizer raised") != std::string::npos);
+
+        for (TestObject* owner : owners) {
+            delete owner;
+        }
+
+        delete child;
+        delete region;
+        delete top;
+        lua.drop_function(kept);
+        lua.drop_function(coKept);
+        lua.drop_function(allocates);
+        lua.drop_function(s_gcWork.kept);
+        Run("collectgarbage(); ERR, ERRS = nil, nil");
+        CHECK(lua_gettop(L) == 0 && CollectorRuns(L) && !lua_tainted);
     }
 
     TestObject* probeObject = nullptr;
