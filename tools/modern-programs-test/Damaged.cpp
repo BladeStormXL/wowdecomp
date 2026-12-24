@@ -198,6 +198,15 @@ char RunCase(const DamagedOptions& options, uint32_t number) {
 } // namespace
 
 int RunDamagedCases(const DamagedOptions& options, uint32_t first) {
+    // Damaged code can ask for any amount of memory: this program gets a limit of its own, and an allocation past it fails.
+    if (const HANDLE job = CreateJobObjectW(nullptr, nullptr)) {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {};
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY;
+        limits.ProcessMemoryLimit = static_cast<SIZE_T>(options.memoryLimit);
+        SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
+        AssignProcessToJobObject(job, GetCurrentProcess());
+    }
+
     std::atomic<int64_t> caseStarted{ 0 };
     const auto now = [] { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
 
@@ -237,7 +246,7 @@ uint32_t RunDamaged(const std::string& self, const DamagedOptions& options) {
     };
 
     Counts counts[DAMAGES];
-    uint32_t next = 0;
+    uint32_t next = options.first;
     uint32_t withoutReason = 0;
     uint32_t starts = 0;
     const std::string folder = options.files.empty() ? "" : options.files.front().string();
@@ -287,7 +296,7 @@ uint32_t RunDamaged(const std::string& self, const DamagedOptions& options) {
             count.died += !hung;
             printf("case %u (%s) %s\n", running, DAMAGE_NAMES[running % DAMAGES], hung ? "did not end" : "ended its program");
             next = running + 1;
-        } else if (next < options.cases && starts > options.cases + 1) {
+        } else if (next < options.cases && starts > options.cases - options.first + 1) {
             printf("the cases do not run\n");
             return UINT32_MAX;
         }

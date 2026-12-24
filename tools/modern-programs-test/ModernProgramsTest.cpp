@@ -11,7 +11,9 @@
 //   --threads <n>                   threads that translate; default: those of the processor
 //   --one-thread-too                translates everything again on one thread and compares the modules
 //   --dump <folder>                 writes each module as <stage>/<file>.<entry>.spv
-//   --damaged <n>                   then damages containers and programs of the folder n times (Damaged.cpp)
+//   --damaged <n>                   does not translate the folder: damages its containers and programs, cases 0 to
+//                                   n - 1 (Damaged.cpp)
+//   --damaged-first <n>             starts at this case, so that several runs can share the cases
 //   --seed <n>                      the damages are the same for the same seed
 //   --spirv-tools <dll>             the validator; default: the one of the SDK the client was built with
 //
@@ -47,6 +49,7 @@ struct Arguments {
     unsigned threads = std::max(1u, std::thread::hardware_concurrency());
     bool oneThreadToo = false;
     uint32_t damaged = 0;
+    uint32_t damagedFirst = 0;
     uint32_t damagedFrom = UINT32_MAX;
     uint64_t seed = 1;
 };
@@ -383,6 +386,8 @@ int main(int argc, char** argv) {
             arguments.oneThreadToo = true;
         } else if (argument == "--damaged" && hasValue) {
             arguments.damaged = static_cast<uint32_t>(strtoul(argv[++i], nullptr, 10));
+        } else if (argument == "--damaged-first" && hasValue) {
+            arguments.damagedFirst = static_cast<uint32_t>(strtoul(argv[++i], nullptr, 10));
         } else if (argument == "--damaged-from" && hasValue) {
             arguments.damagedFrom = static_cast<uint32_t>(strtoul(argv[++i], nullptr, 10));
         } else if (argument == "--damaged-list" && hasValue) {
@@ -390,7 +395,7 @@ int main(int argc, char** argv) {
         } else if (argument == "--seed" && hasValue) {
             arguments.seed = strtoull(argv[++i], nullptr, 10);
         } else if (argument.rfind("--", 0) == 0) {
-            printf("usage: ModernProgramsTest [--form natural|single|numbered] [--threads <n>] [--one-thread-too] [--dump <folder>] [--damaged <n>] [--seed <n>] [--spirv-tools <dll>] [<folder of containers> [<folder of expected modules>]]\n");
+            printf("usage: ModernProgramsTest [--form natural|single|numbered] [--threads <n>] [--one-thread-too] [--dump <folder>] [--damaged <n>] [--damaged-first <n>] [--seed <n>] [--spirv-tools <dll>] [<folder of containers> [<folder of expected modules>]]\n");
             return 2;
         } else {
             positional.push_back(argument);
@@ -434,11 +439,12 @@ int main(int argc, char** argv) {
             return 2;
         }
 
-        wrong += RunFolder(arguments);
-
-        if (arguments.damaged != 0) {
+        if (arguments.damaged == 0) {
+            wrong += RunFolder(arguments);
+        } else {
             DamagedOptions options;
             options.files = { arguments.folder };
+            options.first = arguments.damagedFirst;
             options.cases = arguments.damaged;
             options.seed = arguments.seed;
             wrong += RunDamaged(argv[0], options);

@@ -68,8 +68,12 @@ uint32_t RunMadeChecks(const Validator& validator);
 
 struct DamagedOptions {
     std::vector<std::filesystem::path> files;
+    /// The cases are numbered from first to cases - 1; the same number is the same damage.
+    uint32_t first = 0;
     uint32_t cases = 0;
     uint64_t seed = 1;
+    /// A program that runs cases may not hold more memory than this.
+    uint64_t memoryLimit = 2ull << 30;
     /// A case that takes longer ends the program that runs it.
     uint32_t secondsForACase = 20;
 };
