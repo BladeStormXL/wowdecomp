@@ -72,12 +72,12 @@ static bool WholePixels(const PipelineDesc& desc, const Features& features) {
     return desc.wholePixels && desc.samples != VK_SAMPLE_COUNT_1_BIT && (features.movableSamples & desc.samples);
 }
 
-static_assert(sizeof(PipelineDesc) == 192, "A new field of PipelineDesc has several places: see its comment");
-
 bool PipelineDesc::operator==(const PipelineDesc& other) const {
-    return this->vertex == other.vertex && this->pixel == other.pixel && this->attributeCount == other.attributeCount && this->topology == other.topology && this->polygonMode == other.polygonMode
-        && this->Targets() == other.Targets() && this->wholePixels == other.wholePixels && this->blend == other.blend && this->source == other.source && this->destination == other.destination
-        && this->writeMask == other.writeMask && std::equal(this->attributes, this->attributes + this->attributeCount, other.attributes);
+    // Every field has its name here, or this does not compile: a new one has several places, see the comment of PipelineDesc.
+    const auto& [vertex, pixel, attributeCount, attributes, topology, polygonMode, samples, wholePixels, colorFormat, depthFormat, blend, source, destination, writeMask] = other;
+    return this->vertex == vertex && this->pixel == pixel && this->attributeCount == attributeCount && this->topology == topology && this->polygonMode == polygonMode && this->samples == samples
+        && this->wholePixels == wholePixels && this->colorFormat == colorFormat && this->depthFormat == depthFormat && this->blend == blend && this->source == source && this->destination == destination
+        && this->writeMask == writeMask && std::equal(this->attributes, this->attributes + this->attributeCount, attributes);
 }
 
 void PipelineDesc::SetTargets(const TargetFormats& targets) {
