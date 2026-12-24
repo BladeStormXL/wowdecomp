@@ -574,7 +574,9 @@ struct ModelBatch {
     /// table of effects. Else the combiners: bits 4 to 7 for the first texture and bits 0 to 3 for the second, each
     /// an EFFECT_COMBINER_MASK and an EFFECT_ENVIRONMENT, with EFFECT_SECOND_COORDINATES. A newer file holds that
     /// value; for a stock file the reader computes it from the blend of the material, the combiners of the model
-    /// and the coordinates, as the stock client does when it loads a skin.
+    /// and the coordinates, as the stock client does when it loads a skin (CM2Shared::SubstituteSimpleShaders).
+    /// The client then draws some batches of a stock section together as one (SubstituteSpecializedShaders): that is
+    /// left to whoever draws, and the batches are here as the file has them.
     uint16_t effect = 0;
     uint16_t flags = 0;
     uint8_t stageCount = 0;
