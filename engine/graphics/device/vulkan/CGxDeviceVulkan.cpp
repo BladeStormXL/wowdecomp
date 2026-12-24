@@ -260,6 +260,7 @@ int32_t CGxDeviceVulkan::ICreateDevice(const CGxFormat& format) {
     }
 
     this->m_createStage = CreateStage_World;
+    this->ISyncPipelines();
 
     this->ISetCaps(format);
     this->Log(this->m_caps);
@@ -571,6 +572,7 @@ void CGxDeviceVulkan::ScenePresent() {
 
     if (this->m_createStage == CreateStage_Done) {
         this->m_world->EndFrame();
+        this->ISyncPipelines();
     }
 
     this->ISceneBegin();
@@ -590,6 +592,8 @@ void CGxDeviceVulkan::ShaderCreate(CGxShader** shaders, EGxShTarget target, cons
     if (permutations == 1 && !shaders[0]->loaded) {
         this->IShaderCreate(shaders[0]);
     }
+
+    this->IPrepareShaders(target, name, permutations);
 }
 
 void CGxDeviceVulkan::IShaderCreate(CGxShader* shader) {

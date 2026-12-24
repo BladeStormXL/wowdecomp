@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include "engine/graphics/device/vulkan/Bindless.h"
 #include "engine/graphics/device/vulkan/Context.h"
 #include "engine/graphics/device/vulkan/Frames.h"
@@ -50,6 +51,8 @@ void CheckWorldTables(Test& test);
 void CheckParticles(Test& test);
 /// Blends.cpp: two blends in one pipeline.
 void CheckBlends(Test& test);
+/// GamePipelines.cpp: the pipelines of the game, linked, replaced, and known from a file.
+void CheckGamePipelines(Test& test, const std::string& file);
 /// Leaves a material, a style and a texture in the tables, whose device goes away.
 void LeaveWorldTables(Test& test, GxVk::WorldTables& tables);
 /// Finds them again with another device.

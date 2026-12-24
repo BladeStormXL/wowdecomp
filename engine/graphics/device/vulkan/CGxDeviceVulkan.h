@@ -342,6 +342,14 @@ class CGxDeviceVulkan : public CGxDevice {
     void IShaderRelease(CGxShader* shader);
     void IReleaseShaders();
     /**
+     * Has the permutations of a name that was just loaded prepared, as far as those of other names were drawn.
+     */
+    void IPrepareShaders(EGxShTarget target, const char* name, uint32_t permutations);
+    /**
+     * Between two frames: takes the pipelines the threads made, and tells them what the back buffer is.
+     */
+    void ISyncPipelines();
+    /**
      * Records everything the next draw needs. False when it cannot be drawn (a refused program or pipeline).
      */
     bool IStateSync(EGxPrim primType, bool indexed);

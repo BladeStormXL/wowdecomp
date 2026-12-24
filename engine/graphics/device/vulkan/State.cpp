@@ -10,6 +10,7 @@
 #include "engine/graphics/device/vulkan/StateTables.h"
 #include "engine/graphics/device/vulkan/ViewportRect.h"
 #include "engine/graphics/device/vulkan/ShaderPack.h"
+#include "engine/graphics/device/vulkan/ShaderSetup.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 
 using namespace GxVk;
@@ -46,6 +47,81 @@ static void SetPipeline(CGxDeviceVulkan::DrawState& state, T& field, T value) {
     }
 }
 
+static TranslateOptions OptionsOf(bool pixel, uint32_t variant) {
+    TranslateOptions options;
+    options.alphaTest = pixel && variant;
+    options.clipPlanes = pixel ? 0 : static_cast<uint8_t>(variant % (GXVK_CLIP_PLANES + 1));
+    options.bones = !pixel && variant > GXVK_CLIP_PLANES;
+    return options;
+}
+
+/**
+ * Has the program of a permutation made before a draw needs it, if it can be drawn this way.
+ */
+static void PrepareVariant(CGxDeviceVulkan& device, bool pixel, const std::string& name, const CGxDeviceVulkan::DrawState::ProgramKinds::Use& use) {
+    const CGxShader* shader = device.m_shaderList[pixel ? GxSh_Pixel : GxSh_Vertex].Ptr((name + ":" + std::to_string(use.permutation)).c_str());
+
+    if (!shader || !shader->code.Count()) {
+        return;
+    }
+
+    const CGxDeviceVulkan::DrawState::Shader* known = static_cast<const CGxDeviceVulkan::DrawState::Shader*>(shader->apiSpecific);
+
+    if (known && (known->asked & (1u << use.variant))) {
+        return;
+    }
+
+    // The game may let go of the code before a thread reads it.
+    std::vector<uint8_t> code(shader->code.m_data, shader->code.m_data + shader->code.Count());
+    device.m_drawState->pipelines.Prepare(pixel, [&pipelines = device.m_pipelines, code = std::move(code), options = OptionsOf(pixel, use.variant)]() -> const Program* {
+        Translation translation;
+
+        if (!options.alphaTest && !GetShaderPack().Translate(code.data(), code.size(), {}, translation, nullptr)) {
+            return nullptr;
+        }
+
+        // The programs that read no bones are drawn otherwise than those that do.
+        if (!translation.pixel && !options.alphaTest && ReadsBones(translation) != options.bones) {
+            return nullptr;
+        }
+
+        if (options != TranslateOptions() && !GetShaderPack().Translate(code.data(), code.size(), options, translation, nullptr)) {
+            return nullptr;
+        }
+
+        return pipelines.GetProgram(translation.spirv.data(), translation.spirv.size() * sizeof(uint32_t), "main", nullptr, 0);
+    });
+}
+
+/**
+ * Remembers how a permutation is drawn, and has the same one of the names like its own prepared.
+ */
+static void NoteUse(CGxDeviceVulkan& device, const CGxShader& shader, uint32_t variant) {
+    const bool pixel = shader.target == GxSh_Pixel;
+    CGxDeviceVulkan::DrawState::ProgramKinds& kinds = device.m_drawState->programKinds[!pixel];
+    const std::string key = shader.m_key.m_str ? shader.m_key.m_str : "";
+    const size_t colon = key.rfind(':');
+    const auto own = std::ranges::find(kinds.names, key.substr(0, colon), &std::pair<std::string, uint32_t>::first);
+
+    if (colon == std::string::npos || own == kinds.names.end()) {
+        return;
+    }
+
+    const CGxDeviceVulkan::DrawState::ProgramKinds::Use use = { own->second, static_cast<uint32_t>(strtoul(key.c_str() + colon + 1, nullptr, 10)), variant };
+
+    if (std::ranges::find(kinds.uses, use) != kinds.uses.end()) {
+        return;
+    }
+
+    kinds.uses.push_back(use);
+
+    for (const auto& [name, permutations] : kinds.names) {
+        if (permutations == use.permutations) {
+            PrepareVariant(device, pixel, name, use);
+        }
+    }
+}
+
 /**
  * The variant of a program of the game for a draw, translated the first time. A refused one is remembered, so that it is
  * said once.
@@ -60,12 +136,10 @@ static const Program* ShaderVariant(CGxDeviceVulkan& device, CGxShader* gxShader
     const bool pixel = gxShader->target == GxSh_Pixel;
     shader->asked |= 1u << variant;
 
-    TranslateOptions options;
-    options.alphaTest = pixel && variant;
-    options.clipPlanes = pixel ? 0 : static_cast<uint8_t>(variant % (GXVK_CLIP_PLANES + 1));
-    options.bones = !pixel && variant > GXVK_CLIP_PLANES;
+    const TranslateOptions options = OptionsOf(pixel, variant);
     Translation translation;
     std::string error;
+    NoteUse(device, *gxShader, variant);
 
     if (!gxShader->code.Count()) {
         error = "no code";
@@ -124,6 +198,16 @@ bool CGxDeviceVulkan::ICreateDrawState() {
 
     this->m_hwMasterEnables = ~this->m_appMasterEnables;
 
+    this->m_drawState->pipelines.Create(this->m_pipelines, this->m_frames, "Cache\\VulkanPipelines.list", [](uint64_t hash) -> std::span<const uint32_t> {
+        for (const std::span<const uint32_t> words : { FixedVertexProgram(), FixedPixelProgram() }) {
+            if (Pipelines::Hash(words.data(), words.size_bytes()) == hash) {
+                return words;
+            }
+        }
+
+        return GetShaderPack().Module(hash);
+    });
+
     return true;
 }
 
@@ -135,6 +219,37 @@ void CGxDeviceVulkan::IDestroyDrawState() {
     this->IReleaseShaders();
     delete this->m_drawState;
     this->m_drawState = nullptr;
+}
+
+void CGxDeviceVulkan::ISyncPipelines() {
+    if (!this->m_drawState || !this->m_context) {
+        return;
+    }
+
+    if (this->m_drawState->pipelines.Update({ this->m_color.format, this->m_depth.format, this->m_color.samples })) {
+        this->m_drawState->dirty |= DrawState::DIRTY_PIPELINE;
+    }
+}
+
+void CGxDeviceVulkan::IPrepareShaders(EGxShTarget target, const char* name, uint32_t permutations) {
+    if (!this->m_drawState || permutations < 2 || (target != GxSh_Pixel && target != GxSh_Vertex)) {
+        return;
+    }
+
+    const bool pixel = target == GxSh_Pixel;
+    DrawState::ProgramKinds& kinds = this->m_drawState->programKinds[!pixel];
+
+    if (std::ranges::find(kinds.names, name, &std::pair<std::string, uint32_t>::first) != kinds.names.end()) {
+        return;
+    }
+
+    kinds.names.emplace_back(name, permutations);
+
+    for (const DrawState::ProgramKinds::Use& use : kinds.uses) {
+        if (use.permutations == permutations) {
+            PrepareVariant(*this, pixel, name, use);
+        }
+    }
 }
 
 void CGxDeviceVulkan::IReleaseShaders() {
@@ -1066,7 +1181,7 @@ bool CGxDeviceVulkan::IStateSync(EGxPrim primType, bool indexed) {
     }
 
     if (state.dirty & DrawState::DIRTY_PIPELINE) {
-        state.pipelineHandle = this->m_pipelines.Get(state.pipeline);
+        state.pipelineHandle = state.pipelines.Get(state.pipeline);
         state.dirty &= ~DrawState::DIRTY_PIPELINE;
     }
 

@@ -6,6 +6,7 @@ set(GX_VULKAN ${CMAKE_SOURCE_DIR}/engine/graphics/device/vulkan)
 add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     GxVulkanTest.cpp
     Blends.cpp
+    GamePipelines.cpp
     Layouts.cpp
     Particles.cpp
     WorldPipelines.cpp
@@ -13,7 +14,9 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/Bindless.cpp
     ${GX_VULKAN}/Context.cpp
     ${GX_VULKAN}/Frames.cpp
+    ${GX_VULKAN}/GamePipelines.cpp
     ${GX_VULKAN}/ParticleStyles.cpp
+    ${GX_VULKAN}/PipelineList.cpp
     ${GX_VULKAN}/Pipelines.cpp
     ${GX_VULKAN}/Swapchain.cpp
     ${GX_VULKAN}/Vma.cpp

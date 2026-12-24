@@ -1,6 +1,16 @@
 #pragma once
 
+#include "engine/graphics/device/shader-translator/Translator.h"
+
 namespace GxVk {
+
+/**
+ * Tells whether a vertex program can draw a model: it reads bones from c31 through a0, or one bone there by number. Those that
+ * have something else in these registers read more of them by number.
+ *
+ * @param translation  the program's, without any option
+ */
+bool ReadsBones(const Translation& translation);
 
 /**
  * Opens the pack of translated shaders; when there is none that can be used, makes it from the .bls files of the open
