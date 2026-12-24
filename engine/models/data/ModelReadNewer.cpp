@@ -65,7 +65,7 @@ bool ReadSkeletonChunks(const SkeletonChunks& chunks, ModelReadNotes& notes, Are
 
     std::vector<PendingKeys> pending;
 
-    if (!ReadSequences(arrays, arena, out) || !ReadBonesAndAttachments(arrays, arena, notes, pending, true, out)) {
+    if (!ReadSequences(arrays, arena, notes, out) || !ReadBonesAndAttachments(arrays, arena, notes, pending, true, out)) {
         return false;
     }
 

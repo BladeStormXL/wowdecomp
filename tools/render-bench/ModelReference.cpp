@@ -438,7 +438,7 @@ void ModelReference::Walk::Members() {
             d.Same(o.m_ribbonId == n.id && o.m_boneIndex == n.bone && o.unused_0006 == n.unknown && SameBytes(o.m_position, n.position) && SameList(o.m_textureIndices, n.textures)
                        && SameList(o.m_materialIndices, n.materials) && SameBytes(o.m_edgesPerSecond, n.edgesPerSecond) && SameBytes(o.m_edgeLifetime, n.edgeLifetime)
                        && SameBytes(o.m_gravity, n.gravity) && o.m_textureRows == n.textureRows && o.m_textureCols == n.textureCols && o.m_priorityPlane == n.priorityPlane
-                       && o.unused_00AE == n.unknownEnd, "a ribbon");
+                       && !n.colorNumber && n.textureTransform == 0xFFFF, "a ribbon");
         }
     }
 
@@ -712,7 +712,9 @@ void ModelReference::CompareSkin(const ModelSkin& skin, const ModelGeometry& geo
         }
 
         d.Same((section.skinSectionId & 0xFFFF) == mine.id && section.vertexStart == mine.firstVertex && section.vertexCount == mine.vertexCount && section.indexCount == mine.indexCount
-                   && section.boneCount == mine.boneCount && section.boneComboIndex == mine.bone && section.boneInfluences == mine.boneInfluences && section.centerBoneIndex == mine.centerBone
+                   && section.boneCount == mine.boneCount && section.boneComboIndex == mine.boneListPlace && section.boneInfluences == mine.boneInfluences && section.centerBoneIndex == mine.centerBone
+                   // The bone a section without influences follows, looked up as CM2Model::PlaceBones does.
+                   && mine.bone == (section.boneInfluences ? 0 : data.boneCombos[section.boneComboIndex])
                    && SameBytes(section.centerPosition, mine.center) && SameBytes(section.sortCenterPosition, mine.sortCenter) && SameBytes(section.sortRadius, mine.sortRadius),
             "a section");
 
@@ -743,10 +745,15 @@ void ModelReference::CompareSkin(const ModelSkin& skin, const ModelGeometry& geo
     d.Same(sameVertices, "a skin: its vertices");
     d.keyBytesCompared += old.vertices.count * sizeof(M2Vertex) + indices.size() * sizeof(uint16_t);
 
+    // The effects as the client computes them when it loads a skin: its own function, on its own structures.
+    m_shared->m_skinData = m_skin;
+    m_shared->SubstituteSimpleShaders();
+    m_shared->m_skinData = nullptr;
+
     for (uint32_t i = 0; i < old.batches.count; i++) {
         const M2Batch& o = old.batches[i];
         const ModelBatch& n = skin.batches[i];
-        const uint16_t flags = static_cast<uint16_t>(o.m_flags | ((data.flags & M2Data::FLAGS::HAS_TEXTURE_COMBINER_COMBOS) ? ModelBatch::F_OWN_COMBINERS : 0));
+        const uint16_t flags = o.m_flags;
         // The client draws a batch without a colour when the number is past the colours.
         const uint16_t color = o.m_colorIndex < data.colors.count ? o.m_colorIndex : ModelBatch::NONE;
         d.Same(flags == n.flags && o.m_priorityPlane == n.priority && o.m_shader == n.effect && o.m_skinSectionIndex == n.section && color == n.color && o.m_materialIndex == n.material

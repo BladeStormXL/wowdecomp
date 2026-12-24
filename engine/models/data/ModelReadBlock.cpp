@@ -183,7 +183,7 @@ bool BlockReader::ReadSkeleton() {
     arrays.newerSequences = m_layout.newer;
     std::vector<PendingKeys> pending;
 
-    if (!ReadSequences(arrays, m_arena, skeleton) || !ReadBonesAndAttachments(arrays, m_arena, m_notes, pending, false, skeleton)) {
+    if (!ReadSequences(arrays, m_arena, m_notes, skeleton) || !ReadBonesAndAttachments(arrays, m_arena, m_notes, pending, false, skeleton)) {
         return false;
     }
 
@@ -215,7 +215,9 @@ bool BlockReader::ReadTextures() {
         }
 
         if (!numbers.empty()) {
-            texture.file = this->FileByNumber(static_cast<size_t>(i) * 4 + 4 <= numbers.size() ? Load<uint32_t>(numbers, static_cast<size_t>(i) * 4) : 0);
+            const bool listed = static_cast<size_t>(i) * 4 + 4 <= numbers.size();
+            m_notes.texturesWithoutNumber += !listed;
+            texture.file = this->FileByNumber(listed ? Load<uint32_t>(numbers, static_cast<size_t>(i) * 4) : 0);
         } else {
             texture.file.name = m_names.Add(name);
         }
@@ -498,7 +500,29 @@ bool BlockReader::ReadRibbons() {
         ribbon.textureRows = Load<uint16_t>(m_block, at + 0x80);
         ribbon.textureCols = Load<uint16_t>(m_block, at + 0x82);
         ribbon.priorityPlane = Load<int16_t>(m_block, at + 0xAC);
-        ribbon.unknownEnd = Load<uint16_t>(m_block, at + 0xAE);
+
+        if (m_layout.newer) {
+            ribbon.colorNumber = Load<int8_t>(m_block, at + 0xAE);
+            const int8_t place = Load<int8_t>(m_block, at + 0xAF);
+
+            // The file names a place in the list of texture transforms of the batches, read when the model says so.
+            if ((m_model->flags & ModelData::F_RIBBON_TEXTURE_TRANSFORMS) && place >= 0) {
+                const ArrayRef combos = this->At(AT_TRANSFORM_COMBOS);
+
+                if (!CheckArray(m_source, combos, 2, "ribbons")) {
+                    return false;
+                }
+
+                const bool listed = static_cast<uint32_t>(place) < combos.count;
+                const uint16_t transform = listed ? Load<uint16_t>(m_block, combos.offset + static_cast<size_t>(place) * 2) : 0xFFFF;
+
+                if (transform < m_model->textureTransforms.size()) {
+                    ribbon.textureTransform = transform;
+                } else {
+                    m_notes.ribbonTransformsPastEnd += !listed || transform != 0xFFFF;
+                }
+            }
+        }
 
         if (!this->BoneExists(ribbon.bone)) {
             return m_source.Refuse("ribbons", "ribbon " + std::to_string(i) + " is on bone " + std::to_string(ribbon.bone) + " of " + std::to_string(m_model->skeleton->bones.Count()), at + 4);
@@ -635,6 +659,8 @@ bool BlockReader::ReadEmitterChunks(std::span<ModelEmitter> emitters) {
         if ((materials + i) * 2 + 2 <= chunks.materialExtras.size()) {
             emitter.materialExtra[0] = Load<uint8_t>(chunks.materialExtras, (materials + i) * 2);
             emitter.materialExtra[1] = Load<uint8_t>(chunks.materialExtras, (materials + i) * 2 + 1);
+        } else {
+            m_notes.materialExtrasShort += !chunks.materialExtras.empty();
         }
 
         if (chunks.emitterExtras.empty() && (i + 1) * EMITTER_OLD_EXTRA_SIZE <= chunks.emitterExtrasOld.size()) {
@@ -646,6 +672,8 @@ bool BlockReader::ReadEmitterChunks(std::span<ModelEmitter> emitters) {
 
     if (materials * 2 <= chunks.materialExtras.size() && !chunks.materialExtras.empty()) {
         m_model->materialExtras = m_arena.Copy<uint16_t>(chunks.materialExtras, materials);
+    } else {
+        m_notes.materialExtrasShort += !chunks.materialExtras.empty();
     }
 
     // The two chunks below are blocks of their own: an array at their start, with offsets from it.
@@ -667,6 +695,7 @@ bool BlockReader::ReadEmitterChunks(std::span<ModelEmitter> emitters) {
 
         TrackContext context = m_tracks;
         context.source = source;
+        m_notes.emitterExtrasShort += array.count < emitters.size() ? static_cast<uint32_t>(emitters.size() - array.count) : 0;
 
         for (size_t i = 0; i < std::min<size_t>(emitters.size(), array.count); i++) {
             const size_t at = array.offset + i * EMITTER_EXTRA_SIZE;
@@ -695,6 +724,8 @@ bool BlockReader::ReadEmitterChunks(std::span<ModelEmitter> emitters) {
         if (!CheckArray(source, array, 2, "emitter geosets")) {
             return false;
         }
+
+        m_notes.emitterGeosetsShort += array.count < emitters.size() ? static_cast<uint32_t>(emitters.size() - array.count) : 0;
 
         for (size_t i = 0; i < std::min<size_t>(emitters.size(), array.count); i++) {
             emitters[i].geoset = Load<uint16_t>(source.block, array.offset + i * 2);
@@ -815,6 +846,7 @@ bool BlockReader::ReadExtras() {
 std::unique_ptr<ModelData> BlockReader::Read() {
     m_model = std::make_unique<ModelData>();
     m_model->flags = Load<uint32_t>(m_block, HEADER_FLAGS);
+    m_notes.transformsByBone += m_layout.newer && (m_model->flags & ModelData::F_TEXTURE_TRANSFORMS_BY_BONE);
     m_model->skinCount = Load<uint32_t>(m_block, HEADER_SKIN_PROFILES);
     const ArrayRef vertices = this->At(AT_VERTICES);
     std::string_view name;

@@ -155,6 +155,8 @@ struct ModelSequence {
         /// Set by the reader on a sequence that does not loop, before it clears F_NOT_LOOPING on the sequences the
         /// game always loops (standing, walking, running, swimming and their kin).
         F_SECOND_NOT_LOOPING = 0x80,
+        /// A newer file gives the blend in and the blend out as two numbers of their own; a 0 is then a 0.
+        F_BLEND_TIMES_APART = 0x200,
     };
 
     uint16_t id = 0;
@@ -166,14 +168,18 @@ struct ModelSequence {
     uint32_t frequency = 0;
     uint32_t replayMin = 0;
     uint32_t replayMax = 0;
-    /// How long the blend from the sequence before lasts, and the blend to the next one. A stock file has one
-    /// number for both.
+    /// How long the blend from the sequence before lasts, and the blend to the next one, in milliseconds. A stock
+    /// file has one number for both. A newer file has two when F_BLEND_TIMES_APART is set; without it the second
+    /// is the first when the file leaves it at 0.
     uint16_t blendTimeIn = 0;
     uint16_t blendTimeOut = 0;
     CAaBox bounds;
     float radius = 0.0f;
     /// The next sequence of the same id, or 0xFFFF.
     uint16_t variationNext = 0xFFFF;
+    /// With F_ALIAS: the sequence whose keys this one plays; the chain ends on a sequence that is no alias (checked).
+    /// Without F_KEYS_HELD: the next of the sequences that share one file of keys, a ring that comes back to this
+    /// one (checked). Else as the file has it.
     uint16_t aliasNext = 0;
 };
 
@@ -222,7 +228,7 @@ struct ModelBones {
     /// What the bone is for the game (an arm, the head, the root), or -1.
     std::span<const int32_t> keyBone;
     std::span<const uint32_t> flags;
-    /// A bone earlier in the list, or NO_PARENT.
+    /// A bone earlier in the list, or NO_PARENT (checked: one pass in order can build every matrix).
     std::span<const uint16_t> parent;
     std::span<const uint16_t> distanceToParent;
     std::span<const uint32_t> nameHash;
@@ -268,7 +274,10 @@ struct SkeletonData {
     std::span<const uint16_t> keyBones;
     std::span<const ModelAttachment> attachments;
     std::span<const uint16_t> attachmentLookup;
-    /// The files of the keys of the sequences that are read later, when the files are named by number.
+    /// The files of the keys of the sequences that are read later, when the files are named by number. The file
+    /// of a sequence is looked for by its id and variation: in the list of the model when it has one, else in this
+    /// list, else in the list of the skeleton `parentFile` names. A stock model has no list: the file is named
+    /// after the model, its id in four digits and its variation in two (model0060-00.anim).
     struct KeysFile {
         uint16_t id;
         uint16_t variation;
@@ -362,7 +371,7 @@ struct ModelCamera {
     ModelTrack<ModelSplineKey<C3Vector>> targetPositions;
     C3Vector targetPositionBase;
     ModelTrack<ModelSplineKey<float>> roll;
-    /// Empty in a stock file.
+    /// Empty in a stock file. Like fieldOfView, the angle of the diagonal of the picture, in radians.
     ModelTrack<ModelSplineKey<float>> fieldOfViewTrack;
 };
 
@@ -379,6 +388,7 @@ struct ModelRibbon {
     ModelTrack<float> heightAbove;
     ModelTrack<float> heightBelow;
     float edgesPerSecond = 0.0f;
+    /// In seconds.
     float edgeLifetime = 0.0f;
     float gravity = 0.0f;
     uint16_t textureRows = 0;
@@ -386,7 +396,11 @@ struct ModelRibbon {
     ModelTrack<uint16_t> textureSlot;
     ModelTrack<uint8_t> visible;
     int16_t priorityPlane = 0;
-    uint16_t unknownEnd = 0;
+    /// Of a newer file, kept as the file has it: a number of a colour whose list is not known. 0 in a stock file.
+    int8_t colorNumber = 0;
+    /// A number of ModelData::textureTransforms that moves the texture of the ribbon, or NONE. Only a newer model
+    /// with ModelData::F_RIBBON_TEXTURE_TRANSFORMS names one.
+    uint16_t textureTransform = 0xFFFF;
 };
 
 struct ModelEmitter {
@@ -484,11 +498,15 @@ struct ModelSection {
     /// In the indices of the geometry of the skin, where the sections follow one another.
     uint32_t firstIndex = 0;
     uint32_t indexCount = 0;
-    /// The first bone of the list the file gave the section.
+    /// A bone of the skeleton (checked): the one every vertex follows when boneInfluences is 0. Else 0, and the
+    /// vertices name their bones themselves.
     uint16_t bone = 0;
-    /// How long that list was: the original draws in groups by it.
+    /// Where the list of bones the file gave the section started in the lists of the model, and how long it was.
+    /// Not a bone, and nothing is read through it: two sections with the same place shared a list, and the
+    /// original sorts its draws by it to change the bones of the card less often.
+    uint16_t boneListPlace = 0;
     uint16_t boneCount = 0;
-    /// The bone the sort point moves with.
+    /// The bone the sort point moves with (checked; one past the bones of the model is read as bone 0).
     uint16_t centerBone = 0;
     C3Vector center;
     C3Vector sortCenter;
@@ -503,10 +521,13 @@ struct ModelTextureStage {
     uint16_t texture = NONE;
     /// A number of ModelData::textureTransforms, or NONE.
     uint16_t transform = NONE;
-    /// A number of ModelData::textureWeights, or NONE.
+    /// A number of ModelData::textureWeights, or NONE, which counts as 1. The weight of the first stage is the
+    /// opacity of the whole batch. The weight of a later stage concerns its own texture alone, in the effects that
+    /// take one; that second part is read from the files and is not proved for every effect. A stock batch has one
+    /// weight, repeated on its stages. Most newer models list one weight: their later stages have NONE.
     uint16_t weight = NONE;
-    /// 0 or 1: a set of coordinates of the vertex. ENVIRONMENT: made from the normal. BY_EFFECT: a newer model
-    /// that lists no set for this stage, the effect of the batch says which one each texture reads.
+    /// 0 or 1: a set of coordinates of the vertex. ENVIRONMENT: made from the normal. BY_EFFECT: always in a newer
+    /// model, whose effect says which set each texture reads.
     uint8_t coordinates = 0;
     /// A copy of the wrap of the texture entry: ModelTexture::F_WRAP_U and F_WRAP_V.
     uint8_t wrap = 0;
@@ -517,8 +538,14 @@ struct ModelTextureStage {
 
 struct ModelBatch {
     static constexpr uint16_t NONE = 0xFFFF;
-    /// A number of a batch names an effect of the client's table when this bit of `effect` is set.
+    /// The rest of `effect` is a number of the table of effects of the newer client when this bit is set.
     static constexpr uint16_t EFFECT_BY_NUMBER = 0x8000;
+    /// In an effect without EFFECT_BY_NUMBER: the last texture reads the second set of coordinates.
+    static constexpr uint16_t EFFECT_SECOND_COORDINATES = 0x4000;
+    /// In an effect without EFFECT_BY_NUMBER: how a texture is combined (0 opaque, 1 modulate, 2 decal, 3 add,
+    /// 4 modulate twice, 5 fade, and so on), and the bit beside it for a texture laid by the environment.
+    static constexpr uint16_t EFFECT_COMBINER_MASK = 0x7;
+    static constexpr uint16_t EFFECT_ENVIRONMENT = 0x8;
 
     enum FLAGS : uint16_t {
         F_SORT_NEAR = 0x1,
@@ -528,8 +555,6 @@ struct ModelBatch {
         F_DRAWS_IN_GROUPS = 0x10,
         F_NO_PROJECTED_TEXTURE_RECEIVE = 0x20,
         F_FILE_MASK = 0xFF,
-        /// The model gives its own combiners: `effect` is then where they start in ModelData::textureCombiners.
-        F_OWN_COMBINERS = 0x100,
         /// A decal laid on what is under it.
         F_PROJECTED_DECAL = 0x200,
         /// The fade on the edges of ModelExtras::edgeFades applies.
@@ -542,7 +567,11 @@ struct ModelBatch {
     uint16_t color = NONE;
     int8_t priority = 0;
     uint8_t layer = 0;
-    /// What the file says. The renderer makes its formula of it.
+    /// How the textures are combined, in one form whatever the file was. With EFFECT_BY_NUMBER, a number of the
+    /// table of effects. Else the combiners: bits 4 to 7 for the first texture and bits 0 to 3 for the second, each
+    /// an EFFECT_COMBINER_MASK and an EFFECT_ENVIRONMENT, with EFFECT_SECOND_COORDINATES. A newer file holds that
+    /// value; for a stock file the reader computes it from the blend of the material, the combiners of the model
+    /// and the coordinates, as the stock client does when it loads a skin.
     uint16_t effect = 0;
     uint16_t flags = 0;
     uint8_t stageCount = 0;
@@ -562,7 +591,10 @@ struct ModelVertex {
     C2Vector texCoords[2];
 };
 
-/** What a batch that casts a shadow needs, when the file gives it: a newer skin. */
+/**
+ * What a batch that casts a shadow needs, when the file gives it: a newer skin. Only the section is checked; the
+ * texture, the colour and the weight are kept as the file has them.
+ */
 struct ModelShadowBatch {
     uint8_t flags = 0;
     uint8_t flags2 = 0;
@@ -633,14 +665,16 @@ struct ModelExtras {
     /// their own readers.
     std::span<const std::byte> physics;
     std::span<const std::byte> furnitureCollision;
-    /// Chunks whose meaning nobody has written down, as bytes: DBOC, DPIV, the waterfall, the alpha by distance.
+    /// Chunks kept as bytes for readers of their own: DBOC and DPIV, whose meaning is not known, the values of a
+    /// waterfall effect (WFV1 to WFV3) and the alpha by distance (NERF).
     std::span<const std::byte> unknownDboc;
     std::span<const std::byte> unknownDpiv;
     std::span<const std::byte> waterfall;
     uint32_t waterfallVersion = 0;
     std::span<const std::byte> alphaByDistance;
     /// What a model that borrows the sequences of another gives for them: bounds, the times of its events, the
-    /// sequences it leaves out, and its own texture weights.
+    /// ids of the animations it leaves out (ModelSequence::id, not places in the list of sequences), and its own
+    /// texture weights.
     std::span<const BoundsOfParent> parentSequenceBounds;
     std::span<const ModelTimeTrack> parentEvents;
     std::span<const uint16_t> parentSequencesLeftOut;
@@ -654,7 +688,10 @@ struct ModelData {
         F_TILT_X = 0x1,
         F_TILT_Y = 0x2,
         F_OWN_COMBINERS = 0x8,
+        /// The list of coordinates of the file names bones for the texture transforms. That list is not kept.
         F_TEXTURE_TRANSFORMS_BY_BONE = 0x800,
+        /// A ribbon may name a texture transform: ModelRibbon::textureTransform.
+        F_RIBBON_TEXTURE_TRANSFORMS = 0x20000,
     };
 
     ModelBlock block;
@@ -667,7 +704,8 @@ struct ModelData {
     /// The files are named by number: the textures, the skins, the keys.
     bool filesByNumber = false;
 
-    /// Never null. The model's own, or the one of the file `skeletonFile` names, which the caller gave the reader.
+    /// Never null. The model's own, or the one of the file `skeletonFile` names, which the caller gave the reader
+    /// and must keep alive as long as the model: the model does not own it.
     const SkeletonData* skeleton = nullptr;
     std::unique_ptr<SkeletonData> ownSkeleton;
     uint32_t skeletonFile = 0;
@@ -681,7 +719,8 @@ struct ModelData {
     std::span<const ModelColor> colors;
     std::span<const ModelTrack<ModelFixed16>> textureWeights;
     std::span<const ModelTextureTransform> textureTransforms;
-    /// What a batch with ModelBatch::F_OWN_COMBINERS names.
+    /// The combiners a stock model with F_OWN_COMBINERS lists. The reader of a skin has already put them into
+    /// ModelBatch::effect: nothing has to read this list to draw.
     std::span<const uint16_t> textureCombiners;
     std::span<const ModelEvent> events;
     std::span<const ModelLight> lights;
@@ -760,6 +799,7 @@ struct ModelSequenceKeys {
 struct BoneSetData {
     ModelBlock block;
 
+    /// Numbers of bones, kept as the file has them: the reader does not know the skeleton they are for.
     std::span<const uint16_t> bones;
     /// One for each bone: four rows of four numbers, as the file has them.
     std::span<const float> matrices;

@@ -145,7 +145,7 @@ bool ReadTrackKeys(TrackContext& context, const RawTrack& raw, uint32_t index, s
         // A list is here when it fits here.
         keys.held = (!times.count || Fits(block.size(), times.offset, static_cast<uint64_t>(times.count) * 4))
             && (!values.count || Fits(block.size(), values.offset, static_cast<uint64_t>(values.count) * valueSize));
-        context.notes->tracksPastSequences += !keys.held;
+        context.notes->parentKeysPastChunk += !keys.held;
     } else if (followsLoop) {
         keys.held = true;
     } else if (index < context.sequences.size()) {
@@ -304,7 +304,7 @@ bool CheckLookup(const Source& source, std::span<const uint16_t> lookup, size_t 
 
 } // namespace
 
-bool ReadSequences(const SkeletonArrays& arrays, Arena& arena, SkeletonData& out) {
+bool ReadSequences(const SkeletonArrays& arrays, Arena& arena, ModelReadNotes& notes, SkeletonData& out) {
     if (!CheckArray(arrays.loops, arrays.loopsAt, 4, "loops") || !CheckArray(arrays.sequences, arrays.sequencesAt, SEQUENCE_SIZE, "sequences")) {
         return false;
     }
@@ -313,6 +313,8 @@ bool ReadSequences(const SkeletonArrays& arrays, Arena& arena, SkeletonData& out
     const uint32_t count = arrays.sequencesAt.count;
     const std::span<ModelSequence> sequences = arena.Make<ModelSequence>(count);
     const Bytes block = arrays.sequences.block;
+    uint32_t blendKept = 0;
+    uint32_t blendCopied = 0;
 
     for (uint32_t i = 0; i < count; i++) {
         const size_t at = arrays.sequencesAt.offset + static_cast<size_t>(i) * SEQUENCE_SIZE;
@@ -328,13 +330,21 @@ bool ReadSequences(const SkeletonArrays& arrays, Arena& arena, SkeletonData& out
         sequence.blendTimeIn = Load<uint16_t>(block, at + 0x1C);
         sequence.blendTimeOut = Load<uint16_t>(block, at + 0x1E);
 
-        if (!arrays.newerSequences || !sequence.blendTimeOut) {
+        if (!arrays.newerSequences) {
             // One number of 32 bits for both. It is under 65,536 in every file read so far.
-            if (!arrays.newerSequences && sequence.blendTimeOut) {
+            if (sequence.blendTimeOut) {
                 return arrays.sequences.Refuse("sequences", "sequence " + std::to_string(i) + " blends for longer than 65,535 ms", at + 0x1C);
             }
 
             sequence.blendTimeOut = sequence.blendTimeIn;
+        } else if (!sequence.blendTimeOut) {
+            // The flag says that the two are numbers of their own, and then a 0 is asked for.
+            if (sequence.flags & ModelSequence::F_BLEND_TIMES_APART) {
+                blendKept += sequence.blendTimeIn != 0;
+            } else {
+                blendCopied += sequence.blendTimeIn != 0;
+                sequence.blendTimeOut = sequence.blendTimeIn;
+            }
         }
 
         sequence.bounds.b = Load<C3Vector>(block, at + 0x20);
@@ -383,6 +393,8 @@ bool ReadSequences(const SkeletonArrays& arrays, Arena& arena, SkeletonData& out
 
     }
 
+    notes.blendOutFromIn += blendCopied;
+    notes.blendOutZeroKept += blendKept;
     out.sequences = sequences;
     return ReadWords(arrays.sequences, arena, arrays.sequenceLookupAt, "sequence lookup", out.sequenceLookup) && CheckLookup(arrays.sequences, out.sequenceLookup, count, "sequence lookup");
 }
@@ -424,8 +436,9 @@ bool ReadBonesAndAttachments(const SkeletonArrays& arrays, Arena& arena, ModelRe
         pivot[i] = Load<C3Vector>(block, at + 0x4C);
         out.drivenBones = static_cast<uint16_t>(out.drivenBones + ((flags[i] & ModelBones::F_MOVES_WITHOUT_KEYS) != 0));
 
-        if (parent[i] != ModelBones::NO_PARENT && parent[i] >= count) {
-            return arrays.bones.Refuse("bones", "bone " + std::to_string(i) + " has the parent " + std::to_string(parent[i]) + " of " + std::to_string(count), at + 8);
+        // One pass in order builds the matrices: a parent comes before its bone.
+        if (parent[i] != ModelBones::NO_PARENT && parent[i] >= i) {
+            return arrays.bones.Refuse("bones", "bone " + std::to_string(i) + " has the parent " + std::to_string(parent[i]) + ", which does not come before it", at + 8);
         }
 
         if (!ReadTrack(context, at + 0x10, translation[i], "bones") || !ReadTrack(context, at + 0x24, rotation[i], "bones") || !ReadTrack(context, at + 0x38, scale[i], "bones")) {

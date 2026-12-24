@@ -145,7 +145,7 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
         section.firstIndex = Load<uint16_t>(file, at + 8);
         section.indexCount = Load<uint16_t>(file, at + 0xA);
         section.boneCount = Load<uint16_t>(file, at + 0xC);
-        section.bone = Load<uint16_t>(file, at + 0xE);
+        section.boneListPlace = Load<uint16_t>(file, at + 0xE);
         section.boneInfluences = Load<uint16_t>(file, at + 0x10);
         section.centerBone = Load<uint16_t>(file, at + 0x12);
         section.center = Load<C3Vector>(file, at + 0x14);
@@ -183,17 +183,25 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
 
         if (!section.boneInfluences) {
             // Its vertices name no bone: all follow the first of its list.
-            if (section.bone >= needs.boneCombos.count) {
-                source.Refuse("sections", "section " + std::to_string(i) + " has its list of bones at " + std::to_string(section.bone) + " of " + std::to_string(needs.boneCombos.count), at + 0xE);
+            if (section.boneListPlace >= needs.boneCombos.count) {
+                source.Refuse("sections", "section " + std::to_string(i) + " has its list of bones at " + std::to_string(section.boneListPlace) + " of " + std::to_string(needs.boneCombos.count), at + 0xE);
                 return nullptr;
             }
 
-            const uint16_t bone = Word(modelBlock, needs.boneCombos, section.bone);
+            const uint16_t bone = Word(modelBlock, needs.boneCombos, section.boneListPlace);
 
             if (bone >= boneCount) {
                 source.Refuse("sections", "section " + std::to_string(i) + " follows bone " + std::to_string(bone) + " of " + std::to_string(boneCount), at + 0xE);
                 return nullptr;
             }
+
+            section.bone = bone;
+        }
+
+        if (section.centerBone >= boneCount) {
+            // The original reads the matrix whatever the number is; no file of the game has one out of range.
+            notes.centerBonesPastEnd++;
+            section.centerBone = 0;
         }
 
         indexTotal += section.indexCount;
@@ -222,19 +230,19 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
         const uint16_t transformAt = Load<uint16_t>(file, at + 0x16);
         batch.flags = Load<uint8_t>(file, at);
         batch.priority = Load<int8_t>(file, at + 1);
-        batch.effect = Load<uint16_t>(file, at + 2);
+        const uint16_t fileEffect = Load<uint16_t>(file, at + 2);
+        batch.effect = fileEffect;
         batch.section = Load<uint16_t>(file, at + 4);
         batch.material = Load<uint16_t>(file, at + 0xA);
         batch.layer = static_cast<uint8_t>(layer);
         batch.firstStage = stageCount;
 
-        if (model.flags & ModelData::F_OWN_COMBINERS) {
-            batch.flags |= ModelBatch::F_OWN_COMBINERS;
-        }
-
         if (layout.secondFlags) {
             batch.flags |= (second & 0x2) ? ModelBatch::F_PROJECTED_DECAL : 0;
             batch.flags |= (second & 0x8) ? ModelBatch::F_EDGE_FADE : 0;
+            notes.secondFlagsLeftOut += (second & ~0xAu) != 0;
+        } else if (layout.newer) {
+            notes.secondFlagsLeftOut += second != 0;
         }
 
         if (batch.section >= sections.size()) {
@@ -259,10 +267,42 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
             batch.color = color;
         }
 
-        if ((batch.flags & ModelBatch::F_OWN_COMBINERS) && !(batch.effect & ModelBatch::EFFECT_BY_NUMBER) && textures > 1
-            && static_cast<size_t>(batch.effect) + textures > model.textureCombiners.size()) {
-            source.Refuse("batches", "batch " + std::to_string(i) + " has its combiners at " + std::to_string(batch.effect) + " of " + std::to_string(model.textureCombiners.size()), at + 2);
-            return nullptr;
+        // A stock file leaves the effect to the client, which computes it when it loads the skin: from the blend
+        // of the material and the first set of coordinates, or from the combiners the model lists, where the file
+        // gives the place of the first. A newer file holds the value already.
+        if (!layout.newer && !(fileEffect & ModelBatch::EFFECT_BY_NUMBER)) {
+            const bool opaque = model.materials[batch.material].blend == 0;
+            uint32_t packed = 0;
+
+            if (!(model.flags & ModelData::F_OWN_COMBINERS)) {
+                if (coordAt >= needs.coordCombos.count) {
+                    source.Refuse("batches", "batch " + std::to_string(i) + " reads past the end of the list of coordinates of the model", at + 0x12);
+                    return nullptr;
+                }
+
+                const uint16_t coordinates = Word(modelBlock, needs.coordCombos, coordAt);
+                packed = static_cast<uint32_t>((opaque ? 0u : 1u) | (coordinates > 2 ? ModelBatch::EFFECT_ENVIRONMENT : 0u)) << 4;
+                packed |= coordinates == 1 ? ModelBatch::EFFECT_SECOND_COORDINATES : 0u;
+            } else {
+                uint32_t ops[2] = { 0, 0 };
+
+                if (textures > 2 || static_cast<size_t>(fileEffect) + textures > model.textureCombiners.size() || static_cast<size_t>(coordAt) + textures > needs.coordCombos.count) {
+                    source.Refuse("batches", "batch " + std::to_string(i) + " has " + std::to_string(textures) + " textures with their combiners at " + std::to_string(fileEffect) + " of "
+                                                 + std::to_string(model.textureCombiners.size()) + ": the client combines two, each with a combiner and coordinates of the model", at + 2);
+                    return nullptr;
+                }
+
+                for (uint32_t k = 0; k < textures; k++) {
+                    const uint16_t coordinates = Word(modelBlock, needs.coordCombos, coordAt + k);
+                    ops[k] = k == 0 && opaque ? 0u : model.textureCombiners[fileEffect + k];
+                    ops[k] |= coordinates > 2 ? ModelBatch::EFFECT_ENVIRONMENT : 0u;
+                    packed |= coordinates == 1 && k + 1 == textures ? ModelBatch::EFFECT_SECOND_COORDINATES : 0u;
+                }
+
+                packed |= ops[1] | ops[0] << 4;
+            }
+
+            batch.effect = static_cast<uint16_t>(packed);
         }
 
         batch.stageCount = static_cast<uint8_t>(textures);
@@ -290,7 +330,8 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
             stage.texture = Word(modelBlock, needs.textureCombos, textureAt + k);
             const uint16_t coordinates = coordinatesListed ? Word(modelBlock, needs.coordCombos, coordAt + k) : 0;
             const uint16_t weight = weightListed ? Word(modelBlock, needs.weightCombos, weightIndex) : ModelTextureStage::NONE;
-            notes.weightsPastEnd += !weightListed;
+            uint32_t& weightsPastEnd = k ? notes.laterWeightsPastEnd : notes.firstWeightsPastEnd;
+            weightsPastEnd += !weightListed;
             const uint16_t transform = Word(modelBlock, needs.transformCombos, transformAt + k);
 
             if (stage.texture < model.textures.size()) {
@@ -299,9 +340,11 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
                 notes.texturesPastEnd++;
             }
 
-            if (!coordinatesListed) {
+            if (layout.newer) {
+                // The newer client does not read the list: the effect names the set of each texture.
                 stage.coordinates = ModelTextureStage::BY_EFFECT;
                 notes.coordinatesByEffect++;
+                notes.newerCoordinatesListed += coordinatesListed;
             } else if (coordinates <= 1) {
                 stage.coordinates = static_cast<uint8_t>(coordinates);
             } else if (coordinates == 2) {
@@ -313,7 +356,7 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
             if (weight < model.textureWeights.size()) {
                 stage.weight = weight;
             } else {
-                notes.weightsPastEnd += weight != ModelTextureStage::NONE;
+                weightsPastEnd += weightListed && weight != ModelTextureStage::NONE;
             }
 
             if (transform < model.textureTransforms.size()) {
@@ -375,7 +418,7 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
             const size_t vertexAt = needs.vertices.offset + static_cast<size_t>(vertexBase + Word(file, vertices, j)) * MODEL_VERTEX_SIZE;
 
             for (uint32_t k = 0; k < 4; k++) {
-                const uint32_t place = section.bone + Load<uint8_t>(file, bones.offset + static_cast<size_t>(j) * 4 + k);
+                const uint32_t place = section.boneListPlace + Load<uint8_t>(file, bones.offset + static_cast<size_t>(j) * 4 + k);
                 const uint8_t weight = Load<uint8_t>(modelBlock, vertexAt + VERTEX_WEIGHTS + k);
                 const uint8_t own = Load<uint8_t>(modelBlock, vertexAt + VERTEX_WEIGHTS + 4 + k);
                 uint16_t bone = 0;

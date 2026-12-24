@@ -309,8 +309,8 @@ bool ModelUse(const SkeletonData& skeleton, ModelRandom& random) {
     }
 
     for (uint32_t i = 0; i < count; i++) {
-        if (bones.parent[i] != ModelBones::NO_PARENT && bones.parent[i] >= count) {
-            return Fault("a bone whose parent is none");
+        if (bones.parent[i] != ModelBones::NO_PARENT && bones.parent[i] >= i) {
+            return Fault("a bone whose parent does not come before it");
         }
 
         user.Track(bones.translation[i], C3Vector(0.0f, 0.0f, 0.0f));
@@ -426,8 +426,8 @@ bool ModelUse(const ModelData& model, ModelRandom& random) {
     }
 
     for (const ModelRibbon& ribbon : model.ribbons) {
-        if (ribbon.bone >= bones) {
-            return Fault("a ribbon on a bone that is none");
+        if (ribbon.bone >= bones || (ribbon.textureTransform != 0xFFFF && ribbon.textureTransform >= model.textureTransforms.size())) {
+            return Fault("a ribbon on a bone, or with a texture transform, that is none");
         }
 
         user.sum += Touch(ribbon.textures) + Touch(ribbon.materials);
@@ -522,6 +522,11 @@ bool ModelUse(const ModelSkin& skin, const ModelCheckSink& sink, const ModelData
 
         firstIndex += section.indexCount;
 
+        // A model without bones still has the one matrix of the model itself.
+        if (section.bone >= std::max<uint32_t>(bones, 1) || section.centerBone >= std::max<uint32_t>(bones, 1)) {
+            return Fault("a section that follows a bone that is none");
+        }
+
         for (uint32_t j = section.firstVertex; j < section.firstVertex + section.vertexCount; j++) {
             for (uint32_t k = 0; k < 4; k++) {
                 if (section.boneInfluences && sink.vertices[j].weights[k] && sink.vertices[j].bones[k] >= bones) {
@@ -545,11 +550,6 @@ bool ModelUse(const ModelSkin& skin, const ModelCheckSink& sink, const ModelData
         if (batch.section >= skin.sections.size() || batch.material >= model.materials.size() || batch.firstStage + batch.stageCount > skin.stages.size()
             || (batch.color != ModelBatch::NONE && batch.color >= model.colors.size())) {
             return Fault("a batch that names a section, a material, a colour or a texture that is none");
-        }
-
-        if ((batch.flags & ModelBatch::F_OWN_COMBINERS) && !(batch.effect & ModelBatch::EFFECT_BY_NUMBER) && batch.stageCount > 1
-            && static_cast<size_t>(batch.effect) + batch.stageCount > model.textureCombiners.size()) {
-            return Fault("a batch whose combiners are outside the list");
         }
     }
 

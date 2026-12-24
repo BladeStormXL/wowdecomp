@@ -38,18 +38,46 @@ struct File {
     }
 };
 
-bool ReadFile(const std::string& name, File& out) {
+bool ReadFile(const std::string& name, File& out, std::string* why = nullptr) {
     SFileImpl* file = nullptr;
 
     if (name.empty() || !SFileOpenFile(name.c_str(), &file)) {
+        if (why) {
+            *why = name.empty() ? "no name" : "a list of an archive names it and no archive opens it (error " + std::to_string(GetLastError()) + ")";
+        }
+
         return false;
     }
 
     out.bytes.resize(SFileGetFileSize(file, nullptr));
     const bool read = out.bytes.empty() || SFileReadFile(file, out.bytes.data(), static_cast<uint32_t>(out.bytes.size()), nullptr, nullptr, 0);
+
+    if (!read && why) {
+        *why = "it opens with " + std::to_string(out.bytes.size()) + " bytes and the read fails (error " + std::to_string(GetLastError()) + ")";
+    }
+
     SFileCloseFile(file);
     return read;
 }
+
+/** Counts by a reason, with the first case of each. */
+struct Reasons {
+    std::map<std::string, std::pair<uint32_t, std::string>> byReason;
+
+    void Add(const std::string& reason, const std::string& first) {
+        auto& entry = byReason[reason];
+
+        if (!entry.first++) {
+            entry.second = first;
+        }
+    }
+
+    void Print(const char* what) const {
+        for (const auto& [reason, entry] : byReason) {
+            printf("  %s: %s: %u, first %s\n", what, reason.c_str(), entry.first, entry.second.c_str());
+        }
+    }
+};
 
 std::string Lower(std::string_view text) {
     std::string out(text);
@@ -139,6 +167,17 @@ struct Counts {
     std::string longestName;
     uint64_t largestHeld = 0;
     std::string largestName;
+    /// The most a model holds for a byte of its file, and the most it holds past the size of its file.
+    double mostHeldPerByte = 0.0;
+    std::string mostHeldPerByteName;
+    uint64_t mostHeldPastFile = 0;
+    std::string mostHeldPastFileName;
+    /// Sections whose bone was looked up again in the bytes of the two files, and those where the skin differs.
+    uint64_t sectionBonesChecked = 0;
+    uint64_t sectionBonesWrong = 0;
+    std::string sectionBoneWrongFirst;
+    Reasons withoutFile;
+    Reasons withoutName;
     ModelReadNotes notes;
     Refusals refusedModels;
     Refusals refusedSkins;
@@ -156,9 +195,21 @@ struct Counts {
             skinSeconds, keysSeconds, clientSeconds, longest * 1000.0, longestName.c_str(), U(largestHeld), largestName.c_str());
         printf("%s notes: %u files named by a number without a name; %u lists of keys past the sequences; %u lists whose counts of times and values differ; %u lists whose times do not go up; "
                "%u tracks that follow a loop with several lists\n", kind, notes.filesWithoutName, notes.tracksPastSequences, notes.keyCountsOff, notes.timesOutOfOrder, notes.loopTracksSeveralLists);
-        printf("%s notes: batches: %u colours, %u transforms, %u weights past the end, read as none; %u textures past the end, kept; %u coordinates 2, read as 0; %u coordinates left to the effect; "
-               "%u batches over 4 textures, most %u\n", kind, notes.colorsPastEnd,
-            notes.transformsPastEnd, notes.weightsPastEnd, notes.texturesPastEnd, notes.coordinatesOdd, notes.coordinatesByEffect, notes.batchesOverFourTextures, notes.mostTextures);
+        printf("%s memory: the most a model holds for a byte of its file: %.2f (%s); the most it holds past the size of its file: %llu bytes (%s); the most bytes of keys for a byte of their file: %.2f\n",
+            kind, mostHeldPerByte, mostHeldPerByteName.c_str(), U(mostHeldPastFile), mostHeldPastFileName.c_str(), notes.mostKeyBytesPerFileByte);
+        printf("%s sections: the bone of %llu sections looked up again in the bytes of the files, %llu not the one of the skin%s%s\n", kind, U(sectionBonesChecked), U(sectionBonesWrong),
+            sectionBonesWrong ? ", first in " : "", sectionBoneWrongFirst.c_str());
+        withoutFile.Print("sequences without a file");
+        withoutName.Print("skins without a name");
+        printf("%s notes: batches: %u colours, %u transforms past the end, read as none; weights past the end, read as none: %u of a first texture, %u of a later one; %u textures past the end, kept; "
+               "%u coordinates 2, read as 0; %u coordinates left to the effect, %u of them listed all the same; %u batches over 4 textures, most %u\n", kind, notes.colorsPastEnd,
+            notes.transformsPastEnd, notes.firstWeightsPastEnd, notes.laterWeightsPastEnd, notes.texturesPastEnd, notes.coordinatesOdd, notes.coordinatesByEffect, notes.newerCoordinatesListed,
+            notes.batchesOverFourTextures, notes.mostTextures);
+        printf("%s notes: %u centre bones past the end, read as 0; %u models whose coordinates name bones; %u batches with second flags left out; %u textures without a file number; "
+               "%u emitters past the extras, %u past the geosets, %u materials or emitters past the material extras; %u stock blocks inside a chunk; %u lists of a parent's chunk that do not fit; "
+               "%u ribbon transforms past the end; blend out of 0: %u take the blend in, %u kept at 0\n", kind, notes.centerBonesPastEnd, notes.transformsByBone, notes.secondFlagsLeftOut,
+            notes.texturesWithoutNumber, notes.emitterExtrasShort, notes.emitterGeosetsShort, notes.materialExtrasShort, notes.stockBlocksInChunks, notes.parentKeysPastChunk,
+            notes.ribbonTransformsPastEnd, notes.blendOutFromIn, notes.blendOutZeroKept);
         printf("%s notes: %u bones of vertices past the list of their section; %u sections of a stock skin with a level; %u sections whose indices are not whole triangles; %u weighted bones that differ from the vertex's own; "
                "%u stock emitters marked for several textures; %u blocks made twice\n", kind, notes.bonesPastPalette, notes.stockSectionsWithLevel, notes.sectionsNotWholeTriangles, notes.vertexBonesDiffer, notes.stockEmittersSeveralTextures,
             notes.blocksMadeTwice);
@@ -252,6 +303,8 @@ class Check {
     void Count(const ModelData& model, uint64_t fileBytes, double seconds, const std::string& name, Counts& counts);
     void Damaged();
     void Others();
+    void Threads();
+    bool Unreadable(const std::string& name, File& file);
 
     uint32_t m_damagedSeconds;
     uint32_t m_kinds;
@@ -286,6 +339,7 @@ class Check {
     uint32_t m_boneSets = 0;
     uint32_t m_valuesModels = 0;
     uint32_t m_unreadable = 0;
+    std::vector<std::string> m_unreadableNames;
     uint32_t m_modelsCompared = 0;
     uint32_t m_clientRefused = 0;
     uint32_t m_keysWithoutChunks = 0;
@@ -353,6 +407,30 @@ void Check::Count(const ModelData& model, uint64_t fileBytes, double seconds, co
         counts.largestHeld = model.block.size;
         counts.largestName = name;
     }
+
+    const uint64_t held = model.block.size + (model.ownSkeleton ? model.ownSkeleton->block.size : 0);
+
+    if (fileBytes && static_cast<double>(held) / static_cast<double>(fileBytes) > counts.mostHeldPerByte) {
+        counts.mostHeldPerByte = static_cast<double>(held) / static_cast<double>(fileBytes);
+        counts.mostHeldPerByteName = name;
+    }
+
+    if (held > fileBytes && held - fileBytes > counts.mostHeldPastFile) {
+        counts.mostHeldPastFile = held - fileBytes;
+        counts.mostHeldPastFileName = name;
+    }
+}
+
+bool Check::Unreadable(const std::string& name, File& file) {
+    std::string why;
+
+    if (ReadFile(name, file, &why)) {
+        return false;
+    }
+
+    m_unreadable++;
+    m_unreadableNames.push_back(name + ": " + why);
+    return true;
 }
 
 const File* Check::KeysFile(const std::string& name, Counts& counts) {
@@ -438,6 +516,34 @@ void Check::Skin(const std::string& skinName, const std::shared_ptr<Context>& co
         }
 
         return;
+    }
+
+    // The bone of each section, looked up again in the bytes of the two files without the readers: the place the
+    // skin gives, in the list of bones of the model.
+    {
+        Bytes block = context->modelFile.All();
+
+        if (block.size() >= 8 && Formats::Load<uint32_t>(block) == Formats::Tag("MD21", Formats::TagOrder::AsRead)) {
+            block = block.subspan(8);
+        }
+
+        const uint32_t comboCount = Formats::Load<uint32_t>(block, 0x78);
+        const uint32_t comboOffset = Formats::Load<uint32_t>(block, 0x7C);
+        const uint32_t sectionsOffset = Formats::Load<uint32_t>(file.All(), 0x20);
+
+        for (size_t i = 0; i < skin->sections.size(); i++) {
+            const size_t at = sectionsOffset + i * Formats::Models::SKIN_SECTION_SIZE;
+            const uint16_t place = Formats::Load<uint16_t>(file.All(), at + 0xE);
+            const uint16_t influences = Formats::Load<uint16_t>(file.All(), at + 0x10);
+            const uint16_t expected = influences || place >= comboCount ? 0 : Formats::Load<uint16_t>(block, comboOffset + static_cast<size_t>(place) * 2);
+            counts.sectionBonesChecked++;
+
+            if (skin->sections[i].bone != expected) {
+                if (!counts.sectionBonesWrong++) {
+                    counts.sectionBoneWrongFirst = skinName + " section " + std::to_string(i) + ": bone " + std::to_string(skin->sections[i].bone) + ", the files say " + std::to_string(expected);
+                }
+            }
+        }
     }
 
     counts.skins++;
@@ -765,6 +871,12 @@ void Check::Newer(const std::string& name, File& file, const ModelFileFacts& fac
 
         if (skinName.empty()) {
             m_newer.skinsWithoutName += id != 0;
+
+            if (id) {
+                m_newer.withoutName.Add("no table names the file " + std::to_string(id), name);
+                printf("skin without a name: file %u of %s\n", id, name.c_str());
+            }
+
             continue;
         }
 
@@ -810,6 +922,12 @@ void Check::Newer(const std::string& name, File& file, const ModelFileFacts& fac
 
         if (keysName.empty()) {
             m_newer.sequencesWithoutFile++;
+            // Why, and whether a list of keys of the model or of its skeleton waits for the file.
+            const bool waited = (i < model.lateKeys.size() && !model.lateKeys[i].empty()) || (i < bones.lateKeys.size() && !bones.lateKeys[i].empty());
+            const uint32_t id = KeysFileOf(files, bones.sequences[i]);
+            const std::string reason = std::string(id ? "its file has a number without a name" : files.empty() ? "the model lists no file of keys" : "the list of files has none for its id and variation")
+                + (bones.sequences[i].duration ? "" : ", and it lasts 0 ms") + (waited ? ", and lists of keys wait for it" : ", and no list of keys waits for it");
+            m_newer.withoutFile.Add(reason, name + " sequence " + std::to_string(i) + " (animation " + std::to_string(bones.sequences[i].id) + "-" + std::to_string(bones.sequences[i].variation) + ")");
             continue;
         }
 
@@ -866,8 +984,7 @@ void Check::Others() {
     for (const std::string& name : names) {
         File file;
 
-        if (!ReadFile(name, file)) {
-            m_unreadable++;
+        if (this->Unreadable(name, file)) {
             continue;
         }
 
@@ -905,8 +1022,7 @@ void Check::Others() {
         ReadReport report;
         report.file = name;
 
-        if (!ReadFile(name, file)) {
-            m_unreadable++;
+        if (this->Unreadable(name, file)) {
         } else if (const std::unique_ptr<SkeletonData> data = ReadSkeleton(file.All(), report, &m_newer.notes)) {
             m_faults += !ModelUse(*data, m_random);
         } else {
@@ -1047,8 +1163,7 @@ bool Check::Run() {
     for (const std::string& name : names) {
         File file;
 
-        if (!ReadFile(name, file)) {
-            m_unreadable++;
+        if (this->Unreadable(name, file)) {
             continue;
         }
 
@@ -1108,6 +1223,10 @@ bool Check::Run() {
     }
 
     const uint32_t unknown = m_stock.notes.unknownChunks + m_newer.notes.unknownChunks;
+    for (const std::string& line : m_unreadableNames) {
+        printf("  not read: %s\n", line.c_str());
+    }
+
     printf("unknown chunks: %u\n", unknown);
     fflush(stdout);
     this->Damaged();

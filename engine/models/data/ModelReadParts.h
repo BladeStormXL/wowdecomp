@@ -252,7 +252,7 @@ struct SkeletonArrays {
 };
 
 /// Reads the sequences and the loops: what every track of the model needs first.
-bool ReadSequences(const SkeletonArrays& arrays, Arena& arena, SkeletonData& out);
+bool ReadSequences(const SkeletonArrays& arrays, Arena& arena, ModelReadNotes& notes, SkeletonData& out);
 /// Reads the bones and the attachments, with their tracks.
 bool ReadBonesAndAttachments(const SkeletonArrays& arrays, Arena& arena, ModelReadNotes& notes, std::vector<PendingKeys>& pending, bool partsApart, SkeletonData& out);
 

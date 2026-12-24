@@ -20,7 +20,10 @@ class FileNames;
 using Formats::Bytes;
 using Formats::ReadReport;
 
-/** What a reader saw that is neither a fault nor in the structures; for the check tools. All are counts. */
+/**
+ * What a reader saw that is neither a fault nor in the structures; for the check tools. All are counts. A reader
+ * adds to the notes it is given without a lock: two reads at the same time take notes of their own.
+ */
 struct ModelReadNotes {
     /// Chunks no list of the reader knows, and the tag of the last one.
     uint32_t unknownChunks = 0;
@@ -33,12 +36,39 @@ struct ModelReadNotes {
     uint32_t keyCountsOff = 0;
     /// Lists of keys whose times do not go up.
     uint32_t timesOutOfOrder = 0;
-    /// Tracks that follow a loop and have more than one list of keys: the first is the one read.
+    /// Tracks that follow a loop and have more than one list of keys: the first is the one kept.
     uint32_t loopTracksSeveralLists = 0;
-    /// Batches that name a colour, a transform or a weight the model does not have: read as none.
+    /// Batches that name a colour or a transform the model does not have: read as none.
     uint32_t colorsPastEnd = 0;
     uint32_t transformsPastEnd = 0;
-    uint32_t weightsPastEnd = 0;
+    /// Stages without a weight in the model, read as none: the first stage of a batch, whose weight is the opacity
+    /// of the batch, and the later ones.
+    uint32_t firstWeightsPastEnd = 0;
+    uint32_t laterWeightsPastEnd = 0;
+    /// Sections whose sort point moves with a bone the model does not have: bone 0.
+    uint32_t centerBonesPastEnd = 0;
+    /// Newer models whose list of coordinates is said to name bones for the texture transforms: not kept.
+    uint32_t transformsByBone = 0;
+    /// Stages of a newer model that does list a set of coordinates for them: not read, the effect says it.
+    uint32_t newerCoordinatesListed = 0;
+    /// Batches of a newer skin with bits of their second flags that the reader does not keep; all of them count
+    /// for a version that does not say what they mean.
+    uint32_t secondFlagsLeftOut = 0;
+    /// Textures past the end of the list of file numbers: file 0.
+    uint32_t texturesWithoutNumber = 0;
+    /// Emitters or materials past the end of a chunk that gives each of them something: left at their defaults.
+    uint32_t emitterExtrasShort = 0;
+    uint32_t emitterGeosetsShort = 0;
+    uint32_t materialExtrasShort = 0;
+    /// Models of the stock version inside a chunk: read as stock, the chunks beside them are not read.
+    uint32_t stockBlocksInChunks = 0;
+    /// Lists of keys of the chunks for the sequences of a parent that do not fit their chunk: left empty.
+    uint32_t parentKeysPastChunk = 0;
+    /// Ribbons that name a texture transform past the end of a list: read as none.
+    uint32_t ribbonTransformsPastEnd = 0;
+    /// Sequences with a blend out of 0 that takes the time of the blend in, and sequences whose 0 is kept.
+    uint32_t blendOutFromIn = 0;
+    uint32_t blendOutZeroKept = 0;
     /// Stages whose texture is past the end of the list: kept, the game draws them black.
     uint32_t texturesPastEnd = 0;
     /// Stages that ask for a set of coordinates the vertex does not have (2): the first set.
@@ -58,6 +88,8 @@ struct ModelReadNotes {
     uint32_t vertexBonesDiffer = 0;
     /// Emitters of a stock file with the mark of several textures: read as one texture.
     uint32_t stockEmittersSeveralTextures = 0;
+    /// The most bytes of keys a file of keys gave for one byte of its own: above 1 when lists lie on one another.
+    double mostKeyBytesPerFileByte = 0.0;
     /// Bytes the readers took for the block of the asset, and how many times the first size was too small.
     uint64_t blockBytes = 0;
     uint32_t blocksMadeTwice = 0;
