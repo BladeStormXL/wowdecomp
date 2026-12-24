@@ -188,7 +188,11 @@ int32_t Apart(CImVector a, CImVector b) {
     return std::max({ std::abs(a.r - b.r), std::abs(a.g - b.g), std::abs(a.b - b.b) });
 }
 
-/** The sets whose light moves at once, from one half minute to the next, by more than the eye takes for a passing day. */
+/**
+ * The sets whose light moves at once, from one half minute to the next, by more than the eye takes for a passing day.
+ * One line a set names the first jump and how far apart the two rows around it are: two rows a few half minutes apart
+ * are a change the file asks for.
+ */
 void CountJumps(FILE* file) {
     static constexpr const char* NAMES[] = { "direct", "ambient", "horizon and ground", "sky", "fog", "sun and clouds", "water", "end of the fog" };
     constexpr int32_t DAY = 2880, SEEN = 16;
@@ -205,6 +209,7 @@ void CountJumps(FILE* file) {
 
         sets++;
         bool parts[std::size(NAMES)] = {};
+        bool told = false;
 
         for (int32_t time = 0; time < DAY; time++) {
             DayNight::CurrentLight now;
@@ -224,6 +229,24 @@ void CountJumps(FILE* file) {
 
             parts[4] = parts[4] || Apart(before.skyColors[5], now.skyColors[5]) > SEEN;
             parts[7] = parts[7] || std::fabs(before.FogEnd - now.FogEnd) > 0.1f * std::max(before.FogEnd, now.FogEnd);
+            if (!told && std::find(std::begin(parts), std::end(parts), true) != std::end(parts)) {
+                told = true;
+                int32_t last = -DAY, next = 2 * DAY;
+
+                for (const LightDataRow& data : g_lightDataTable.Rows()) {
+                    if (data.paramsId == params->id) {
+                        const int32_t at = static_cast<int32_t>(data.time & 0xFFFF);
+                        last = at < time ? std::max(last, at) : last;
+                        next = at >= time ? std::min(next, at) : next;
+                    }
+                }
+
+                fprintf(file, "  set %u jumps at %d, between the rows at %d and %d: direct %02x%02x%02x to %02x%02x%02x, sun %02x%02x%02x to %02x%02x%02x, lit cloud %02x%02x%02x to %02x%02x%02x, fog ends at %.1f then %.1f\n",
+                    params->id, time, last, next, before.diffuse.r, before.diffuse.g, before.diffuse.b, now.diffuse.r, now.diffuse.g, now.diffuse.b, before.sunCloudColors[0].r, before.sunCloudColors[0].g,
+                    before.sunCloudColors[0].b, now.sunCloudColors[0].r, now.sunCloudColors[0].g, now.sunCloudColors[0].b, before.sunCloudColors[1].r, before.sunCloudColors[1].g, before.sunCloudColors[1].b,
+                    now.sunCloudColors[1].r, now.sunCloudColors[1].g, now.sunCloudColors[1].b, before.FogEnd, now.FogEnd);
+            }
+
             before = now;
         }
 
