@@ -63,7 +63,7 @@ CGxDevice* g_theGxDevicePtr;
 
 ShadowConstants CGxDevice::s_shadowConstants[2];
 
-uint32_t CGxDevice::m_logBytes;
+std::atomic<uint32_t> CGxDevice::m_logBytes;
 
 HSLOG CGxDevice::m_log;
 

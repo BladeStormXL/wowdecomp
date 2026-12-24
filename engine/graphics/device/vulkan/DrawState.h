@@ -2,8 +2,11 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <utility>
 #include <vector>
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
+#include "engine/graphics/device/vulkan/GamePipelines.h"
 #include "engine/graphics/device/vulkan/StateTables.h"
 #include "engine/graphics/device/shader-translator/Fixed.h"
 #include "engine/graphics/device/shader-translator/Translator.h"
@@ -244,6 +247,7 @@ struct CGxDeviceVulkan::DrawState {
     uint32_t clipPlanes = 0;
     GxVk::PipelineDesc pipeline;
     VkPipeline pipelineHandle = VK_NULL_HANDLE;
+    GxVk::GamePipelines pipelines;
 
     // The vertex layout.
     EGxVertexBufferFormat layoutFormat = GxVertexBufferFormats_Last;

@@ -69,7 +69,7 @@ static void CheckPreparation(Test& test) {
     WorldPipelines pipelines;
     bool early = true;
     std::thread([&] { early = pipelines.Prepare(opaque); }).join();
-    pipelines.Create(test.pipelines);
+    pipelines.Create(test.pipelines, test.makers);
     pipelines.Update(targets);
     Expect(!early && Wait(pipelines, opaque, targets), "a pipeline that was asked for before there is a device is made with it");
     const uint32_t created = test.pipelines.m_created;
@@ -161,7 +161,7 @@ static void CheckNoWait(Test& test) {
     const TargetFormats smooth = { test.desc.colorFormat, test.desc.depthFormat, test.context.Samples(4) };
     const WorldPipeline wanted = NewerBuilding(GXVK_FORMULA_BUILDING_LAYERS_REFLECTION);
     WorldPipelines pipelines;
-    pipelines.Create(test.pipelines);
+    pipelines.Create(test.pipelines, test.makers);
     pipelines.Update(targets);
     const uint32_t created = test.pipelines.m_created;
     Expect(!pipelines.TryGet(wanted, targets) && !pipelines.TryGet(wanted, targets) && test.pipelines.m_created == created, "a pipeline nobody asked for is not ready, and the draw does not make it");
@@ -204,10 +204,10 @@ static void CheckNoWait(Test& test) {
     Expect(!early && plain && Clock::now() - start < std::chrono::seconds(20), "while one is slow the frames go on, the plain one is there, and the end does not wait for it");
 
     // The plain one may be slow too, or refused.
-    pipelines.Create(test.pipelines);
+    _putenv_s("WOW_VK_SLOW_BUILDINGS", "60000,plain");
+    pipelines.Create(test.pipelines, test.makers);
     pipelines.Update(smooth);
     const WorldPipeline plainer = NewerBuilding(GXVK_FORMULA_BUILDING_ONE_LAYER);
-    _putenv_s("WOW_VK_SLOW_BUILDINGS", "60000,plain");
     const Clock::time_point second = Clock::now();
     early = pipelines.TryGet(plainer, smooth).has_value();
 
@@ -230,7 +230,7 @@ static void CheckBackBuffers(Test& test) {
     const TargetFormats targets = { test.desc.colorFormat, test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT };
     const TargetFormats smooth = { test.desc.colorFormat, test.desc.depthFormat, test.context.Samples(4) };
     WorldPipelines pipelines;
-    pipelines.Create(test.pipelines);
+    pipelines.Create(test.pipelines, test.makers);
     pipelines.Update(targets);
 
     // Enough of them for the first ones not to be the last.
@@ -378,7 +378,7 @@ static void CheckPicture(Test& test) {
     WorldTables tables;
     WorldPipelines pipelines;
     tables.Create(test.context, test.frames);
-    pipelines.Create(test.pipelines);
+    pipelines.Create(test.pipelines, test.makers);
     SetSamplers(test, tables);
 
     ObjectGpu objects[4] = {};
@@ -507,7 +507,7 @@ static void CheckInstances(Test& test) {
     WorldTables tables;
     WorldPipelines pipelines;
     tables.Create(test.context, test.frames);
-    pipelines.Create(test.pipelines);
+    pipelines.Create(test.pipelines, test.makers);
     SetSamplers(test, tables);
 
     Image images[MAPS];
@@ -753,7 +753,7 @@ static void CheckBuildingSurfaces(Test& test) {
     WorldTables tables;
     WorldPipelines pipelines;
     tables.Create(test.context, test.frames);
-    pipelines.Create(test.pipelines);
+    pipelines.Create(test.pipelines, test.makers);
     SetSamplers(test, tables);
 
     Image images[TEXTURES];
@@ -968,7 +968,7 @@ static void CheckModelSurfaces() {
 static void CheckModelPipelines(Test& test) {
     const TargetFormats targets = { test.desc.colorFormat, test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT };
     WorldPipelines pipelines;
-    pipelines.Create(test.pipelines);
+    pipelines.Create(test.pipelines, test.makers);
     pipelines.Update(targets);
     bool made = true;
     bool refused = true;
@@ -997,7 +997,7 @@ static void CheckUnreadInputs(Test& test) {
         1u << GXVK_INPUT_BLENDWEIGHT | 1u << GXVK_INPUT_BLENDINDICES | 1u << (GXVK_INPUT_TEXCOORD0 + 1) };
     constexpr uint32_t COUNT = static_cast<uint32_t>(std::size(UNREAD));
     WorldPipelines pipelines;
-    pipelines.Create(test.pipelines);
+    pipelines.Create(test.pipelines, test.makers);
     pipelines.Update(targets);
     std::array<WorldPipeline, COUNT> leaving;
 
