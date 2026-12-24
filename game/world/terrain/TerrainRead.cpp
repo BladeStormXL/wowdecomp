@@ -154,7 +154,7 @@ bool EndsAfter(Bytes text, size_t at) {
 
 /**
  * Why the weights of a layer are not all there, null when they are, from a place of the chunk's weights on, for a square of the given
- * side: a row of half bytes or of bytes after the other, or runs that must each end with their row.
+ * side: a row of half bytes or of bytes after the other, or runs, of which the last of a row may go past its end.
  */
 const char* WeightsFault(Bytes weights, size_t at, uint32_t side, bool big, bool packed) {
     static const char* const SHORT = "the weights of a layer end before their square";
