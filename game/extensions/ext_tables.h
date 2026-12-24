@@ -162,11 +162,16 @@ typedef struct ext_lua_api {
      * Calls a kept function on the context in place, whatever state the caller runs on. `push` is called once with
      * the context, inside the protected call: it pushes the arguments and answers how many they are, the top values;
      * null for no argument. The stack `push` is given holds one value, the kept function at index 1: it leaves that
-     * one in place, pushes above it, and may read and write nothing else of the context. Answers 1 when the function returned; 0 when `kept` is unknown, dropped or of a context
-     * that is gone, when the stack cannot grow, and when the function or `push` raised: the error then went to the
-     * error handler of the interface, as an error of any script of a frame does. An error of `push`, the script error
-     * it raises or lets through, -1 with the error value on top, more values than its stack holds: all the same 0
-     * through the error handler. The results of the function are dropped. Nothing stays on the stack.
+     * one in place, pushes above it, and may read and write nothing else of the context. It raises an error only on
+     * the state it is given, never on the one its caller was given, which may be a coroutine.
+     *
+     * Answers 1 when the function returned, and 0 in two ways. Nothing was called and no handler is told: `kept` is
+     * unknown, dropped or of a context that is gone, or the stack has no room for the call before `push` is called.
+     * Or the error went to the error handler of the interface, as an error of any script of a frame does: the
+     * function raised; `push` raised or let an error through, answered -1 with the error value on top, or answered
+     * more values than its stack holds; or the stack has no room left after what `push` pushed. The memory running
+     * out is a 0 no handler is told of, whenever it happens. The results of the function are dropped. Nothing stays
+     * on the stack.
      *
      * Security. A function kept with a taint runs with that taint, whatever the taint in place. A function kept
      * without one changes nothing: the taint in place at the call stays, so the function runs secure only when no
@@ -195,15 +200,17 @@ typedef struct ext_lua_api {
      * as they are: any type, nil too, the same tables and functions, each copy with the taint of its value. None
      * when `first` is past the top. `from` is the state of the registered function that runs, the context or a
      * coroutine of it, and `first` an index as that function sees them: the values are copied before the protected
-     * call is entered. The copies taint neither each other nor the code that runs; the kept function learns the
-     * taint of a value when it reads it, as with any argument.
+     * call is entered. The copies taint neither each other nor the code that runs. A function of a script learns the
+     * taint of a value when it reads it, as with any argument. A function of the client that reads its arguments
+     * in place, as nearly all do, learns nothing: it runs with the taint the call began with, whatever they carry.
      *
      * `push` sees the very stack it sees under call_function: the kept function at index 1 and nothing else. The
-     * forwarded values are not on it.
+     * forwarded values are not on it. It raises an error only on the state it is given, never on `from`.
      *
-     * `from` is as found afterwards, its top, its values and their taint, also when the function raised. 0, and
-     * nothing called, when `from` is null or not of the context in place, when `first` is below 1, and when the
-     * stack of the context has no room for the values; the other answers are those of call_function.
+     * `from` is as found afterwards, its top, its values and their taint, also when the function raised. 0, nothing
+     * called and no handler told, when `from` is null or not of the context in place, when `first` is below 1, and
+     * when the stack of the context has no room for the values before `push` is called. When the room is missing
+     * after what `push` pushed, the 0 goes through the error handler; the other answers are those of call_function.
      */
     int (*forward_function)(uint64_t kept, int (*push)(void* state, void* user), void* user, void* from, int first);
 } ext_lua_api;
