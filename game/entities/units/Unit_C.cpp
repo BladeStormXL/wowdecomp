@@ -8992,6 +8992,9 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
     this->m_movement = &this->m_movementData;
     this->m_clientFlags2 = UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_NONE;
     this->m_clientFlags = UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING;
+    // Port: no aura effect before the first aura message. The original sets nothing here, and the memory of an object
+    // is not cleared.
+    memset(this->m_auraEffectMask, 0, sizeof(this->m_auraEffectMask));
 
     this->SetClientInitData(create, false);
 
