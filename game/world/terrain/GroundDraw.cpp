@@ -413,7 +413,12 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
 #endif
 
     for (uint32_t number : s_kept) {
-        if (s_byNumber[number]) {
+        if (CMapChunk* const chunk = s_byNumber[number]) {
+            // What it had for the other drawing, while its pictures were on their way: it is made again if the chunk is given back.
+            if (chunk->m_renderChunk && chunk->m_renderChunk->m_nLayers) {
+                chunk->m_renderChunk->FreeLayers();
+            }
+
             s_byNumber[number] = nullptr;
             s_counts.drawn++;
 #ifdef WOWDECOMP_DEBUG_FEATURES
