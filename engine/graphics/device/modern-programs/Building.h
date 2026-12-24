@@ -85,7 +85,7 @@ struct BuildingWays {
 /// What is the same for all buildings of a picture.
 struct BuildingFrame {
     /// The one of the ground serves as it is. The buildings read the mask, light0, light1 and the fog grid from it, and
-    /// its two samplers.
+    /// its two samplers: the one that repeats for their materials, the one that clamps for the pictures of the passes.
     Frame frame;
     /// Slots in the shared image array: flat pictures. The first is 0 in all four numbers; the second is 0.5 in red, green
     /// and blue, 0 in alpha.
@@ -93,10 +93,12 @@ struct BuildingFrame {
     uint32_t grey = 0;
     /// A flat picture of three dimensions, black. Read by blended batches with BuildingQuality::lightCells.
     uint32_t blackVolume = 0;
-    /// Slots in the shared sampler array: clamped along the first axis only, and along the second only. Frame has the
-    /// two others.
+    /// Slots in the shared sampler array, for the materials that do not repeat: clamped along the first axis only, along
+    /// the second only, and along both. They filter as Frame::layerSampler does, anisotropy included: the sampler of the
+    /// passes, Frame::clampSampler, blurs a clamped floor that goes away from the eye.
     uint32_t clampUSampler = 0;
     uint32_t clampVSampler = 0;
+    uint32_t clampBothSampler = 0;
     /// With BuildingWays::shadowMaps: the slot of the maps, a picture of layers that holds depths, and of a sampler that clamps and
     /// compares: 1 where the depth given is less than or equal to the one held. Not read otherwise.
     uint32_t shadowMaps = 0;

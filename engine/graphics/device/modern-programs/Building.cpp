@@ -426,7 +426,7 @@ uint32_t AlphaMode(BuildingBlend blend) {
 
 uint32_t MaterialSampler(const BuildingFrame& frame, const BuildingMaterial& material) {
     if (material.clampU) {
-        return material.clampV ? frame.frame.clampSampler : frame.clampUSampler;
+        return material.clampV ? frame.clampBothSampler : frame.clampUSampler;
     }
 
     return material.clampV ? frame.clampVSampler : frame.frame.layerSampler;

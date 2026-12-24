@@ -127,6 +127,7 @@ BuildingFrame SomeFrame() {
     building.blackVolume = 12;
     building.clampUSampler = 13;
     building.clampVSampler = 14;
+    building.clampBothSampler = 17;
     building.shadowMaps = 15;
     building.shadowSampler = 16;
     building.fogGridFar = 700.0f;
@@ -660,7 +661,7 @@ void CheckRecords() {
     Expect(SamplerAt(record, 0) == 8 && SamplerAt(record, 4) == 8 && SamplerAt(record, 5) == 9 && SamplerAt(record, 11) == 9 && SamplerAt(record, 15) == 9, "a material that repeats, and the clamped rest");
 
     for (uint32_t clamp = 0; clamp < 4; clamp++) {
-        constexpr uint32_t SAMPLERS[] = { 8, 13, 14, 9 };
+        constexpr uint32_t SAMPLERS[] = { 8, 13, 14, 17 };
         material.clampU = clamp & 1;
         material.clampV = clamp & 2;
         ExpectOf(SamplerAt(PixelRecord(frame, material, quality), 3) == SAMPLERS[clamp], "the sampler of a material", clamp);
