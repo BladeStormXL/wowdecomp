@@ -210,7 +210,8 @@ bool CGxDeviceVulkan::ICreateDrawState() {
             }
         }
 
-        return GetShaderPack().Module(hash);
+        std::vector<uint32_t> words = WorldPipelines::FindWords(hash);
+        return words.empty() ? GetShaderPack().Module(hash) : words;
     });
 
     return true;

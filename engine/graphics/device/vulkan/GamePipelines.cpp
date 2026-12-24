@@ -129,6 +129,7 @@ void GamePipelines::Destroy() {
     }
 
     this->m_work.notify_all();
+    this->m_made.notify_all();
 
     for (const std::unique_ptr<Worker>& worker : this->m_workers) {
         worker->thread.join();
@@ -281,14 +282,20 @@ void GamePipelines::MakeWhole(Lock& lock, Entry& entry, Worker* worker) {
     this->m_made.notify_all();
 }
 
-/// Gives a whole pipeline to Pipelines. On the main thread, under the lock.
+/**
+ * Gives a whole pipeline to Pipelines, if it is made. On the main thread, under the lock.
+ *
+ * @return null when it is not there, or was refused
+ */
 VkPipeline GamePipelines::Take(Entry& entry) {
     if (entry.stage == Stage::Made) {
         this->m_pipelines->Add(entry.desc, entry.made);
         entry.stage = Stage::Taken;
+    } else if (entry.stage < Stage::Making && this->m_pipelines->Has(entry.desc)) {
+        entry.stage = Stage::Taken;
     }
 
-    return this->m_pipelines->Get(entry.desc);
+    return entry.stage == Stage::Taken ? this->m_pipelines->Get(entry.desc) : VK_NULL_HANDLE;
 }
 
 /**
@@ -453,13 +460,56 @@ GamePipelines::Entry& GamePipelines::Know(const PipelineDesc& desc, uint32_t unu
 }
 
 /// Has a pipeline made that no draw needs yet. Under the lock.
-void GamePipelines::Ask(const PipelineDesc& desc, uint32_t unused) {
-    Entry& entry = this->Know(desc, unused);
-
+void GamePipelines::Queue(Entry& entry) {
     if (entry.stage == Stage::None) {
         entry.stage = Stage::Queued;
         this->m_knownQueue.push_back(&entry);
+        this->m_work.notify_one();
     }
+}
+
+bool GamePipelines::Ask(const PipelineDesc& desc, bool first, std::chrono::milliseconds delay) {
+    const std::lock_guard lock(this->m_mutex);
+    Entry& entry = this->Find(desc, this->m_pipelines->Key(desc));
+
+    if (entry.stage == Stage::None && !this->m_pipelines->Has(desc)) {
+        entry.delay = delay;
+        this->Queue(entry);
+    }
+
+    if (first && entry.stage == Stage::Queued) {
+        std::erase(this->m_knownQueue, &entry);
+        this->m_knownQueue.push_front(&entry);
+    }
+
+    this->Take(entry);
+    return entry.stage == Stage::Taken;
+}
+
+void GamePipelines::Forget(const PipelineDesc& desc) {
+    const std::lock_guard lock(this->m_mutex);
+    Entry& entry = this->Find(desc, this->m_pipelines->Key(desc));
+
+    if (entry.stage == Stage::Queued && entry.unused == NEVER_USED) {
+        std::erase(this->m_knownQueue, &entry);
+        entry.stage = Stage::None;
+        // A thread may be waiting before it makes it.
+        this->m_made.notify_all();
+    }
+}
+
+VkPipeline GamePipelines::Finish(const PipelineDesc& desc) {
+    Lock lock(this->m_mutex);
+    Entry& entry = this->Find(desc, this->m_pipelines->Key(desc));
+    entry.drawn = true;
+    entry.unused = 0;
+
+    if (entry.stage < Stage::Making && !this->m_pipelines->Has(desc)) {
+        this->MakeWhole(lock, entry);
+    }
+
+    this->WaitFor(lock, entry);
+    return this->Take(entry);
 }
 
 /// Asks for what there is for a former back buffer again, for this one. Under the lock.
@@ -492,7 +542,7 @@ void GamePipelines::AskForBackBuffer(const TargetFormats& former) {
         desc.SetTargets(this->m_backBuffer);
 
         if (this->m_pipelines->CanMake(desc)) {
-            this->Ask(desc, entry->unused);
+            this->Queue(this->Know(desc, entry->unused));
         }
     }
 }
@@ -517,10 +567,6 @@ bool GamePipelines::Update(const TargetFormats& backBuffer) {
     bool changed = false;
 
     for (Entry* entry : this->m_done) {
-        if (entry->stage != Stage::Made) {
-            continue;
-        }
-
         const VkPipeline whole = this->Take(*entry);
 
         // One that is refused leaves the linked one.
@@ -645,7 +691,7 @@ void GamePipelines::Restore(Lock& lock) {
 
     for (const Known& one : known) {
         if (one.makes) {
-            this->Ask(one.desc, one.unused);
+            this->Queue(this->Know(one.desc, one.unused));
             this->m_counts.known++;
             this->m_knownPrograms.insert(one.desc.vertex);
             this->m_knownPrograms.insert(one.desc.pixel);
@@ -792,7 +838,11 @@ void GamePipelines::Run(Worker& worker) {
             Entry& entry = *queue.front();
             queue.pop_front();
 
-            if (entry.stage == Stage::Queued) {
+            if (entry.delay.count()) {
+                this->m_made.wait_for(lock, entry.delay, [&] { return this->m_stop || entry.stage != Stage::Queued; });
+            }
+
+            if (entry.stage == Stage::Queued && !this->m_stop) {
                 this->MakeWhole(lock, entry, &worker);
                 this->m_done.push_back(&entry);
             }

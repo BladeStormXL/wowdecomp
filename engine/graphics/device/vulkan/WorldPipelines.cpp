@@ -1,11 +1,14 @@
 #include "engine/graphics/device/vulkan/WorldPipelines.h"
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <span>
 #include <string>
+#include <utility>
 #include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/gpu-resources/Buffer.h"
@@ -22,9 +25,6 @@
 #include "Shaders/WorldVs.h"
 
 namespace GxVk {
-
-/// The most threads that make pipelines: a driver has locks of its own, and its compiler keeps memory for each of them, 17 MB on one card.
-static constexpr uint32_t MOST_THREADS = 4;
 
 /// A key: the formula (16 bits), the vertex format (8 bits), the blend (7 bits), whether there are shadows, the number of the
 /// targets (16 bits), then what is left out of the vertices (16 bits).
@@ -67,7 +67,8 @@ static bool IsRefused([[maybe_unused]] const WorldPipeline& pipeline) {
 
 /**
  * Debug feature: how long a thread waits before it makes a pipeline. The environment variable WOW_VK_SLOW_BUILDINGS has the
- * milliseconds for each of the newer buildings, and ",plain" after them has the one that stands in for the others wait too.
+ * milliseconds for each of the newer buildings, and ",plain" after them has the one that stands in for the others wait too. Those a
+ * former session drew do not wait.
  */
 static std::chrono::milliseconds Delay([[maybe_unused]] uint32_t formula) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
@@ -100,46 +101,37 @@ WorldPipeline WorldPipelines::Pipeline(uint64_t key) {
     return pipeline;
 }
 
+std::vector<uint32_t> WorldPipelines::FindWords(uint64_t hash) {
+    using Words = std::span<const uint32_t>;
+    static const std::array MODULES = [] {
+        std::array modules = { Words(Shaders::WorldVs), Words(Shaders::WorldPs), Words(Shaders::WorldTwoStreamsVs), Words(Shaders::WorldTwoStreamsPs), Words(Shaders::ModelVs), Words(Shaders::ModelPs),
+            Words(Shaders::ParticleVs), Words(Shaders::ParticlePs), Words(Shaders::ParticleJoinedPs) };
+        std::array<std::pair<uint64_t, Words>, modules.size()> hashed;
+        std::ranges::transform(modules, hashed.begin(), [](Words words) { return std::pair(Pipelines::Hash(words.data(), words.size_bytes()), words); });
+        return hashed;
+    }();
+    const auto found = std::ranges::find(MODULES, hash, &std::pair<uint64_t, Words>::first);
+    return found == MODULES.end() ? std::vector<uint32_t>() : std::vector<uint32_t>(found->second.begin(), found->second.end());
+}
+
 WorldPipelines::~WorldPipelines() {
     this->Destroy();
 }
 
-void WorldPipelines::Create(Pipelines& pipelines) {
+void WorldPipelines::Create(Pipelines& pipelines, GamePipelines& makers) {
     this->m_pipelines = &pipelines;
+    this->m_makers = &makers;
 }
 
 void WorldPipelines::Destroy() {
-    {
-        const std::lock_guard lock(this->m_mutex);
-        this->m_stop = true;
-    }
-
-    this->m_work.notify_all();
-
-    for (std::thread& thread : this->m_threads) {
-        thread.join();
-    }
-
-    const std::lock_guard lock(this->m_mutex);
-    this->m_stop = false;
-    this->m_busy = 0;
-    this->m_threads.clear();
-
     if (!this->m_pipelines) {
         return;
     }
 
-    // Pipelines destroys them with its own.
-    for (Entry* entry : this->m_done) {
-        if (entry->stage == Stage::Made) {
-            this->Take(*entry);
-        }
-    }
-
+    const std::lock_guard lock(this->m_mutex);
+    this->Forget();
     this->m_pipelines = nullptr;
-    this->m_done.clear();
-    this->m_queue.clear();
-    this->m_asked.clear();
+    this->m_makers = nullptr;
     this->m_entries.clear();
     this->m_backBuffer = NO_TARGETS;
     this->m_targets.clear();
@@ -156,9 +148,13 @@ void WorldPipelines::Know(uint64_t known) {
 
 /// Leaves out what nobody makes yet: whoever needs it asks again. Under the lock.
 void WorldPipelines::Forget() {
+    for (const Entry* entry : this->m_queued) {
+        this->m_makers->Forget(entry->desc);
+    }
+
     std::erase_if(this->m_entries, [](const auto& entry) { return entry.second->stage == Stage::Asked || entry.second->stage == Stage::Queued; });
     this->m_asked.clear();
-    this->m_queue.clear();
+    this->m_queued.clear();
 }
 
 /// The entry of a key, made when there is none. Under the lock.
@@ -271,11 +267,19 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
     }
 }
 
-/// Takes what was made to Pipelines. Under the lock.
-void WorldPipelines::Take(Entry& entry) {
-    this->m_pipelines->Add(entry.desc, entry.made);
-    entry.pipeline = this->m_pipelines->Get(entry.desc);
-    entry.stage = Stage::Ready;
+/**
+ * Has the threads make a pipeline, once or more. Under the lock.
+ *
+ * @param first  before those that no draw needs yet
+ * @return whether it is made now
+ */
+bool WorldPipelines::Ask(Entry& entry, bool first) {
+    if (this->m_makers->Ask(entry.desc, first, Delay(entry.formula))) {
+        entry.pipeline = this->m_pipelines->Get(entry.desc);
+        entry.stage = Stage::Ready;
+    }
+
+    return entry.stage == Stage::Ready;
 }
 
 uint32_t WorldPipelines::FindTargets(const TargetFormats& targets) {
@@ -315,13 +319,7 @@ void WorldPipelines::Update(const TargetFormats& backBuffer) {
         }
     }
 
-    for (Entry* entry : this->m_done) {
-        if (entry->stage == Stage::Made) {
-            this->Take(*entry);
-        }
-    }
-
-    this->m_done.clear();
+    std::erase_if(this->m_queued, [this](Entry* entry) { return entry->stage == Stage::Ready || this->Ask(*entry, false); });
 
     for (const uint64_t key : this->m_asked) {
         Entry& entry = this->Find(key);
@@ -333,30 +331,13 @@ void WorldPipelines::Update(const TargetFormats& backBuffer) {
 
         this->Describe(entry, key);
 
-        if (entry.stage == Stage::Asked) {
+        if (entry.stage == Stage::Asked && !this->Ask(entry, entry.wanted)) {
             entry.stage = Stage::Queued;
-
-            if (entry.wanted) {
-                this->m_queue.push_front(&entry);
-            } else {
-                this->m_queue.push_back(&entry);
-            }
+            this->m_queued.push_back(&entry);
         }
     }
 
     this->m_asked.clear();
-
-    if (!this->m_queue.empty()) {
-        // Few enough to leave the others to the frames and to what loads meanwhile.
-        const size_t most = std::clamp(std::thread::hardware_concurrency() / 4, 1u, MOST_THREADS);
-
-        // One that makes a pipeline may take long: it does not count for what waits.
-        while (this->m_threads.size() < std::min(most, this->m_busy + this->m_queue.size())) {
-            this->m_threads.emplace_back(&WorldPipelines::Run, this);
-        }
-
-        this->m_work.notify_all();
-    }
 }
 
 void WorldPipelines::FinishStandIns() {
@@ -374,43 +355,6 @@ void WorldPipelines::FinishStandIns() {
 
     for (const uint64_t known : standIns) {
         this->Get(Pipeline(known), this->m_targets[this->m_backBuffer]);
-    }
-}
-
-void WorldPipelines::Run() {
-    std::unique_lock lock(this->m_mutex);
-
-    while (true) {
-        this->m_work.wait(lock, [this] { return this->m_stop || !this->m_queue.empty(); });
-
-        if (this->m_stop) {
-            return;
-        }
-
-        Entry& entry = *this->m_queue.front();
-        this->m_queue.pop_front();
-
-        // A draw made it itself.
-        if (entry.stage != Stage::Queued) {
-            continue;
-        }
-
-        entry.stage = Stage::Making;
-        this->m_busy++;
-        const std::chrono::milliseconds delay = Delay(entry.formula);
-
-        if (delay.count() && this->m_work.wait_for(lock, delay, [this] { return this->m_stop; })) {
-            return;
-        }
-
-        lock.unlock();
-        const Pipelines::Made made = this->m_pipelines->Make(entry.desc);
-        lock.lock();
-        entry.made = made;
-        entry.stage = Stage::Made;
-        this->m_busy--;
-        this->m_done.push_back(&entry);
-        this->m_made.notify_all();
     }
 }
 
@@ -437,20 +381,13 @@ VkPipeline WorldPipelines::Get(const WorldPipeline& pipeline, const TargetFormat
         this->Describe(entry, key);
     }
 
-    if (entry.stage == Stage::Asked || entry.stage == Stage::Queued) {
-        // Not under the lock: it can take long, and others may ask for theirs. The thread leaves this one alone.
-        entry.stage = Stage::Making;
+    if (entry.desc.vertex && entry.desc.pixel) {
+        // Not under the lock: it can take long, and others may ask for theirs.
         lock.unlock();
-        const VkPipeline made = this->m_pipelines->Get(entry.desc);
+        const VkPipeline made = this->m_makers->Finish(entry.desc);
         lock.lock();
         entry.pipeline = made;
         entry.stage = Stage::Ready;
-    }
-
-    this->m_made.wait(lock, [&entry] { return entry.stage != Stage::Making; });
-
-    if (entry.stage == Stage::Made) {
-        this->Take(entry);
     }
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
@@ -481,19 +418,19 @@ std::optional<VkPipeline> WorldPipelines::TryGet(const WorldPipeline& pipeline, 
         this->m_asked.push_back(key);
     }
 
-    if (!entry.wanted && entry.stage == Stage::Queued) {
-        std::erase(this->m_queue, &entry);
-        this->m_queue.push_front(&entry);
+    if (entry.stage == Stage::Queued) {
+        this->Ask(entry, !entry.wanted);
     }
 
     entry.wanted = true;
 
-    if (entry.stage == Stage::Made) {
-        this->Take(entry);
-    }
-
     if (entry.stage != Stage::Ready) {
         return std::nullopt;
+    }
+
+    // It is there: this only says that it is drawn.
+    if (entry.pipeline) {
+        this->m_makers->Finish(entry.desc);
     }
 
     this->m_ready.emplace(key, entry.pipeline);

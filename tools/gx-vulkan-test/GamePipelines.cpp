@@ -9,6 +9,8 @@
 #include <vector>
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/vulkan/GamePipelines.h"
+#include "engine/graphics/device/vulkan/WorldPipelines.h"
+#include "engine/graphics/device/world-programs/Formulas.h"
 #include "tools/gx-vulkan-test/Test.h"
 #include "tools/gx-vulkan-test/TriangleSpirv.h"
 
@@ -403,6 +405,87 @@ static void CheckMarker(Test& test, const std::string& file) {
     DeleteFileA(markerFile.c_str());
 }
 
+/// The threads make whole pipelines for others too, which wait in their own way.
+static void CheckOthers(Test& test, const std::string& file) {
+    using Clock = std::chrono::steady_clock;
+    static constexpr uint32_t MANY = 8;
+    // One that nobody made before.
+    const auto fresh = [&](uint32_t number) {
+        PipelineDesc desc = Variant(test, number);
+        desc.writeMask = 0x7;
+        return desc;
+    };
+
+    {
+        GamePipelines game;
+        game.Create(test.pipelines, test.frames, nullptr, FindTriangle);
+        game.Update(TargetsOf(test, 1));
+        const Clock::time_point start = Clock::now();
+        bool ready = false;
+
+        for (uint32_t i = 0; i < MANY; i++) {
+            ready = game.Ask(fresh(i), i & 1, std::chrono::seconds(60)) || ready;
+        }
+
+        // All threads have one to wait with.
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        const bool drawn = game.Get(fresh(MANY)) != VK_NULL_HANDLE;
+        Expect(!ready && drawn && game.GetCounts().waited == 1, "without a free thread a first draw makes the whole of its pipeline");
+        const VkPipeline finished = game.Finish(fresh(0));
+        Expect(finished && game.Ask(fresh(0), false), "a draw that waits for one makes it, and then it is there");
+
+        for (uint32_t i = 0; i < MANY; i++) {
+            game.Forget(fresh(i));
+        }
+
+        Expect(game.Idle() || Settle(game, TargetsOf(test, 1)), "what is no longer asked for keeps no thread");
+        const uint32_t made = test.pipelines.m_created;
+        const PipelineDesc last = fresh(MANY + 1);
+
+        while (!game.Ask(last, true) && Clock::now() - start < std::chrono::seconds(10)) {
+            std::this_thread::yield();
+        }
+
+        Expect(game.Finish(last) && test.pipelines.m_created == made + 1 && Clock::now() - start < std::chrono::seconds(10), "one that is asked for is made once, by a thread");
+        game.Destroy();
+    }
+
+    // Those of our world programs are in the file once a draw had them.
+    WorldPipeline pipeline;
+    pipeline.formula = GXVK_FORMULA_BUILDING_DIFFUSE;
+    pipeline.vertices = GxVBF_PNCT;
+    pipeline.blend = GxBlend_Opaque;
+    WorldPipeline notDrawn = pipeline;
+    notDrawn.vertices = GxVBF_PNT;
+    WorldPipeline tried = pipeline;
+    tried.vertices = GxVBF_PCT;
+    DeleteFileA(file.c_str());
+
+    for (uint32_t run = 0; run < 2; run++) {
+        GamePipelines game;
+        WorldPipelines world;
+        game.Create(test.pipelines, test.frames, file.c_str(), WorldPipelines::FindWords);
+        world.Create(test.pipelines, game);
+        world.Prepare(notDrawn);
+        world.Update(TargetsOf(test, 1));
+        game.Update(TargetsOf(test, 1));
+        const Clock::time_point start = Clock::now();
+        bool drawn = run || world.Get(pipeline, TargetsOf(test, 1));
+
+        while (!run && !world.TryGet(tried, TargetsOf(test, 1)) && Clock::now() - start < std::chrono::seconds(5)) {
+            world.Update(TargetsOf(test, 1));
+        }
+
+        drawn = Settle(game, TargetsOf(test, 1)) && drawn;
+        const uint32_t known = game.GetCounts().known;
+        world.Destroy();
+        game.Destroy();
+        PipelineList list;
+        Expect(drawn && known == run * 2 && list.Read(file) && list.pipelines.size() == 2 && list.pipelines[0].unused == run,
+            run ? "and are made ahead in the next session" : "the pipelines the world draws are in the file, those it only prepared are not");
+    }
+}
+
 /// A pipeline the driver's cache has is not linked.
 static void CheckCached(Test& test) {
     const PipelineDesc desc = Variant(test, 7);
@@ -424,6 +507,7 @@ void CheckGamePipelines(Test& test, const std::string& file) {
     CheckFirstDraws(test, file);
     CheckKnown(test, file);
     CheckMarker(test, file);
+    CheckOthers(test, file);
     CheckCached(test);
     test.context.m_features.cacheControl = cacheControl;
     CheckCached(test);

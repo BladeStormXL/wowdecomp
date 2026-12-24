@@ -104,6 +104,7 @@ bool Test::Create(HWND window, const char* cacheFile) {
         return false;
     }
 
+    this->makers.Create(this->pipelines, this->frames, nullptr, nullptr);
     this->frames.m_onBegin = [](VkCommandBuffer commands, void* param) { static_cast<Bindless*>(param)->Bind(commands); };
     this->frames.m_onBeginParam = &this->bindless;
     const uint32_t constants[1] = { 0 };
@@ -124,6 +125,7 @@ void Test::Destroy() {
     this->frames.Retire(this->color);
     this->frames.Retire(this->depth);
     this->swapchain.Destroy();
+    this->makers.Destroy();
     this->pipelines.Destroy();
     this->bindless.Destroy();
     this->frames.Destroy();

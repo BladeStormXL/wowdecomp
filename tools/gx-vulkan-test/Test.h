@@ -4,6 +4,7 @@
 #include "engine/graphics/device/vulkan/Bindless.h"
 #include "engine/graphics/device/vulkan/Context.h"
 #include "engine/graphics/device/vulkan/Frames.h"
+#include "engine/graphics/device/vulkan/GamePipelines.h"
 #include "engine/graphics/device/vulkan/Pipelines.h"
 #include "engine/graphics/device/vulkan/Swapchain.h"
 
@@ -15,6 +16,8 @@ struct Test {
     GxVk::Frames frames;
     GxVk::Bindless bindless;
     GxVk::Pipelines pipelines;
+    /// The threads that make those of the world.
+    GxVk::GamePipelines makers;
     GxVk::Swapchain swapchain;
     GxVk::Image color;
     GxVk::Image depth;

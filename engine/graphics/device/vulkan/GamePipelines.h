@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -26,6 +27,8 @@ namespace GxVk {
  * thread is free to make one of the two parts, the draw waits for the whole one.
  *
  * What the driver makes ahead of the draws is made at a lower priority, until a draw waits for it.
+ *
+ * The pipelines of our own world programs (WorldPipelines) are asked for whole here: they share the threads and the file.
  */
 class GamePipelines {
     public:
@@ -76,6 +79,21 @@ class GamePipelines {
      * Asking again for the last one is one comparison.
      */
     VkPipeline Get(const PipelineDesc& desc);
+    /**
+     * Has the whole pipeline of a description made for one that waits for it in its own way, on the main thread. It is asked again
+     * until it is there.
+     *
+     * @param first  before those that no draw needs yet
+     * @param delay  a thread waits this long before it makes it
+     * @return whether Pipelines has it now, refused or not
+     */
+    bool Ask(const PipelineDesc& desc, bool first, std::chrono::milliseconds delay = {});
+    /// Takes that back, but for what a thread began or a former session drew.
+    void Forget(const PipelineDesc& desc);
+    /**
+     * The whole pipeline of a draw, on the main thread, waited for if it must; null when the driver refuses it.
+     */
+    VkPipeline Finish(const PipelineDesc& desc);
     /**
      * Has the part of a program made, on the main thread: a draw may need it soon. Only once a draw had to link its pipeline.
      */
@@ -140,6 +158,7 @@ class GamePipelines {
         VkPipeline linked = VK_NULL_HANDLE;
         /// The sessions that ended since a draw used it; none did when it was only made ahead.
         uint32_t unused = NEVER_USED;
+        std::chrono::milliseconds delay = {};
         bool drawn = false;
     };
 
@@ -166,7 +185,7 @@ class GamePipelines {
     template <typename T>
     void WaitFor(Lock& lock, const T& made);
     Entry& Know(const PipelineDesc& desc, uint32_t unused);
-    void Ask(const PipelineDesc& desc, uint32_t unused);
+    void Queue(Entry& entry);
     void AskForBackBuffer(const TargetFormats& former);
     bool Guesses() const;
     bool HasWork() const;
