@@ -745,10 +745,16 @@ bool CM2Model::IsBatchTransparent(const M2Data& data, const M2Batch& batch, floa
 void CM2Model::UpdateMaterials(WorldRenderer& renderer) {
     JOBS_ASSERT_SERIAL();
     STORM_ASSERT(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
-    ModelMaterials& materials = this->m_shared->GetMaterials();
-    const M2Array<M2Texture>& textures = this->m_shared->m_data->textures;
     const uint32_t replacements = TextureReplacements();
     const int32_t frame = g_theGxDevicePtr->m_frameCount;
+
+    if (this->m_materials && this->m_materialsFixed && this->m_materialReplacements == replacements) {
+        this->m_materialsFrame = frame;
+        return;
+    }
+
+    ModelMaterials& materials = this->m_shared->GetMaterials();
+    const M2Array<M2Texture>& textures = this->m_shared->m_data->textures;
     this->m_materialsFrame = -1;
 
     if (!this->m_materials || this->m_materialReplacements != replacements) {
@@ -784,6 +790,7 @@ void CM2Model::UpdateMaterials(WorldRenderer& renderer) {
         }
 
         this->m_materialReplacements = replacements;
+        this->m_materialsFixed = std::ranges::none_of(materials.Textures(), [&](uint32_t place) { return textures[place].m_type && this->m_textures[place]; });
     }
 
     const bool settled = std::ranges::all_of(materials.Textures(), [&](uint32_t place) {
@@ -3725,6 +3732,7 @@ CM2Model::CM2Model() {
     this->m_materials = nullptr;
     this->m_materialReplacements = 0;
     this->m_materialsFrame = -1;
+    this->m_materialsFixed = false;
     this->m_groupPass = 0;
     this->m_groupNumber = 0;
     this->m_hitTestMode = HIT_TEST_RENDER;

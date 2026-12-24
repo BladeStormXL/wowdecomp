@@ -97,6 +97,11 @@ class ModelMaterials {
         return this->m_batches[batch].shared;
     }
 
+    /// Whether any batch does.
+    bool SharesSurfaces() const {
+        return this->m_sharesSurfaces;
+    }
+
     /// Whether Acquire would give this set for these words.
     static bool Matches(const ModelMaterialSet& set, std::span<const uint32_t> words) {
         return std::ranges::equal(set.m_words, words);
@@ -128,4 +133,5 @@ class ModelMaterials {
     std::vector<Record> m_records;
     std::vector<uint32_t> m_textures;
     std::vector<std::unique_ptr<ModelMaterialSet>> m_sets;
+    bool m_sharesSurfaces = false;
 };

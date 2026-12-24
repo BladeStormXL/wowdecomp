@@ -313,6 +313,8 @@ class CM2Model {
     uint32_t m_materialReplacements;
     /// CGxDevice::m_frameCount of the last frame they may be drawn with in; -1 for none.
     int32_t m_materialsFrame;
+    /// Every texture they read is one the file names: only a replacement changes them.
+    bool m_materialsFixed;
     /// Of ModelGroups: the last pass it was in, and its place there.
     uint32_t m_groupPass;
     uint32_t m_groupNumber;

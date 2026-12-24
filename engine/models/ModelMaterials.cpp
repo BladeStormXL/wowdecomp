@@ -32,6 +32,7 @@ ModelMaterials::ModelMaterials(std::span<const ModelBatchSurface> batches) {
         const std::optional<ModelProgram> program = SetModelMaterial(material, surface);
         Batch& batch = this->m_batches.emplace_back();
         batch.shared = given.shared;
+        this->m_sharesSurfaces |= given.shared != 0;
 
         if (!program) {
             continue;

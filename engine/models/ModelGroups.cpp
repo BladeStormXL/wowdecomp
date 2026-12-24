@@ -86,6 +86,9 @@ uint32_t s_firstInstance;
 uint32_t s_replacements;
 /// The first group that Draw has not gone past.
 uint32_t s_cursor;
+/// RefusedEvery of the pass, for the models and for the draws of groups.
+uint32_t s_refusedModels;
+uint32_t s_refusedGroups;
 
 bool IsJoined(const M2Element& element) {
     return element.m_flags & M2Element::FLAGS::OPTIMIZED;
@@ -113,7 +116,7 @@ Drawn& FindDrawn(WorldRenderer& renderer, CM2Model& model) {
 
         model.m_groupPass = s_pass;
         model.m_groupNumber = static_cast<uint32_t>(s_drawn.size());
-        s_drawn.push_back({ &model, lighting.m_groupNumber, NO_OBJECT, !HasMaterials(renderer, model) || IsRefused("WOW_MODELS_NO_BONES", model.m_groupNumber) });
+        s_drawn.push_back({ &model, lighting.m_groupNumber, NO_OBJECT, !HasMaterials(renderer, model) || IsNthRefused(s_refusedModels, model.m_groupNumber) });
     }
 
     return s_drawn[model.m_groupNumber];
@@ -504,7 +507,7 @@ bool DrawGroup(const Group& group) {
     draw.indexCount = element.m_skinSection->indexCount;
     draw.view = s_view;
 
-    if (IsRefused("WOW_MODELS_NO_DRAW", group.first) || !renderer.DrawWorld(draw, s_firstInstance + group.first, group.count)) {
+    if (IsNthRefused(s_refusedGroups, group.first) || !renderer.DrawWorld(draw, s_firstInstance + group.first, group.count)) {
         return false;
     }
 
@@ -522,12 +525,16 @@ bool ModelGroups::CanGroup(const CM2Model& model, bool projects) {
     const M2SkinProfile& skin = *model.m_shared->m_skinData;
     const M2Data& data = *model.m_shared->m_data;
     const ModelMaterials& materials = *model.m_shared->m_materials;
+
+    if (!materials.SharesSurfaces()) {
+        return true;
+    }
+
     const M2ModelOptGeo* const joined = model.m_optGeo;
     const uint32_t count = joined ? joined->m_batchCount : skin.batches.count;
     // The surfaces of what our programs draw, and of what those of the game do.
     uint64_t ours = 0;
     uint64_t theirs = 0;
-    bool any = false;
 
     for (uint32_t i = 0; i < count; i++) {
         const M2Batch& batch = joined ? joined->m_batches[i] : skin.batches[i];
@@ -555,10 +562,9 @@ bool ModelGroups::CanGroup(const CM2Model& model, bool projects) {
 
         const bool opaque = !CM2Model::IsBatchTransparent(data, batch, alpha) && model.GetMaterial(i, section).number.value;
         (opaque ? ours : theirs) |= surfaces;
-        any |= opaque;
     }
 
-    return any && !(ours & theirs);
+    return !(ours & theirs);
 }
 
 uint32_t ModelGroups::Write(const CM2Scene& scene, std::span<const M2Element> elements, std::span<const uint32_t> order) {
@@ -580,6 +586,8 @@ uint32_t ModelGroups::Write(const CM2Scene& scene, std::span<const M2Element> el
     }
 
     s_replacements = TextureReplacements();
+    s_refusedModels = RefusedEvery("WOW_MODELS_NO_BONES");
+    s_refusedGroups = RefusedEvery("WOW_MODELS_NO_DRAW");
     const ShadowNumbers shadows = AddShadowRecords(*renderer, C44Matrix());
     const bool shadowed = CShadowCache::GetShadowValue();
     const bool threads = scene.m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_ANIMATION_THREADS;
