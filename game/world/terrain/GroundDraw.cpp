@@ -71,7 +71,6 @@ GroundCamera s_lastCamera;
 /// By number, how many times a chunk of the view was drawn.
 std::vector<uint8_t> s_timesDrawn;
 uint32_t s_faults;
-uint32_t s_layersWithoutHeights;
 #endif
 
 GroundRenderer* Renderer() {
@@ -113,16 +112,6 @@ void Teller::ChunkMade(const TerrainChunkValues& values) {
         to.scale = from.scale;
         to.heightScale = from.heightScale;
         to.heightOffset = from.heightOffset;
-
-        // The file may give a scale to heights it does not have.
-        if (!from.heights) {
-#ifdef WOWDECOMP_DEBUG_FEATURES
-            s_layersWithoutHeights += from.heightScale != 0.0f;
-#endif
-            to.heightScale = 0.0f;
-            to.heightOffset = 1.0f;
-        }
-
         to.movementX = from.movementX;
         to.movementY = from.movementY;
         to.reflects = from.reflects;
@@ -445,9 +434,5 @@ void GroundDraw::CheckView() {
 
 uint32_t GroundDraw::Faults() {
     return s_faults;
-}
-
-uint32_t GroundDraw::LayersWithoutHeights() {
-    return s_layersWithoutHeights;
 }
 #endif

@@ -518,7 +518,7 @@ static void WriteResults(const Scene& scene) {
     if (const GroundDraw::Counts& ground = GroundDraw::LastView(); ground.visible) {
         printf("; ground: %u chunks in view, %u drawn from the card, %u given back, %u for the older drawing", ground.visible, ground.drawn, ground.left, ground.others);
 #ifdef WOWDECOMP_DEBUG_FEATURES
-        printf(", so far %u faults, %u layers with a scale for heights they do not have", GroundDraw::Faults(), GroundDraw::LayersWithoutHeights());
+        printf(", %u faults so far", GroundDraw::Faults());
 #endif
     }
 
