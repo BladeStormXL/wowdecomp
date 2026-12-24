@@ -471,5 +471,7 @@ namespace ExtensionTables {
         Ecs::ExtensionHostPublish("interface", EXT_INTERFACE_VERSION, &g_interface, InterfaceForget);
         Ecs::ExtensionHostPublish("net", EXT_NET_VERSION, &g_net, NetForget);
         Ecs::ExtensionHostPublish("files", EXT_FILES_VERSION, &g_files, FilesForget);
+        Ecs::ExtensionHostPublish("progress", EXT_PROGRESS_VERSION, &g_progress, ProgressForget);
+        Ecs::ExtensionHostPublish("shaders", EXT_SHADERS_VERSION, &g_shaders, ShadersForget);
     }
 }

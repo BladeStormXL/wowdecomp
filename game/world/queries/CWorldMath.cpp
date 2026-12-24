@@ -54,6 +54,13 @@ void CWorldMath::TransformAABox(C33Matrix& m, CAaBox& src, CAaBox& nBox) {
     CWorldMath::TransformAABoxInner(&m.b0, &m.a0, nBox, src, &m.c0);
 }
 
+float CWorldMath::UniformScale(const C44Matrix& m) {
+    const float scale = sqrtf(m.a0 * m.a0 + m.a1 * m.a1 + m.a2 * m.a2);
+
+    // A placement has its size in steps of one in 1024: nearer to 1 than half a step is the rounding of a turn.
+    return fabsf(scale - 1.0f) < 0.0005f ? 1.0f : scale;
+}
+
 void CWorldMath::TransformAABox(C44Matrix& m, CAaBox& src, CAaBox& nBox) {
     nBox.b = C3Vector(m.d0, m.d1, m.d2);
     nBox.t = C3Vector(m.d0, m.d1, m.d2);

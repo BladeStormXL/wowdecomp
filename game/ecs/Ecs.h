@@ -36,6 +36,28 @@ namespace Ecs {
         uint64_t (*find)(uint64_t guid);
         /** A line of the host or of an extension; `name` is null for the host. */
         void (*log)(const char* name, int32_t level, const char* text);
+        /** The millisecond clock that the times of auras and casts are counted on. */
+        uint32_t (*now)();
+        /**
+         * The aura slots of a unit or a player that hold a spell, in the order of the slots: writes the first `most`
+         * of them and returns how many there are.
+         */
+        uint32_t (*auras)(void* object, ext_aura* out, uint32_t most);
+        /** The cast and the channel a unit or a player shows; now_ms and reserved are not its to fill. */
+        void (*cast)(void* object, ext_cast* out);
+        /** Gives back the memory of a box, and nothing else: no object, no entity may be touched from here. */
+        void (*freeBox)(uint32_t box, void* data);
+    };
+
+    /**
+     * A box: memory of the client that hangs on the entity of a unit or of a player. The object keeps a plain pointer to
+     * it and reads it without asking here; the entity owns it and gives it back through Client::freeBox when the box is
+     * released or when the entity dies, after the destructors of the object.
+     */
+    enum Box : uint32_t {
+        BOX_AURAS, // the aura slots of a unit and what is sorted from them
+        BOX_CAST,  // the cast and the channel a unit shows
+        NUM_BOXES
     };
 
     /**
@@ -65,6 +87,18 @@ namespace Ecs {
     /** End of the destructor. */
     void ObjectDead(uint64_t entity);
     uint32_t ObjectCount();
+
+    // ---- Boxes.
+
+    /**
+     * Gives a box to the entity. False, and nothing is kept, when there is no world, when the entity is 0 or is not a
+     * unit or a player, or when it holds a box of this kind already: the caller still owns the memory.
+     */
+    bool BoxAttach(uint64_t entity, Box box, void* data);
+    /** Frees the box of the entity now, if it has one. */
+    void BoxRelease(uint64_t entity, Box box);
+    /** The box of the entity, null when it has none. For checks: the object has its own pointer. */
+    void* BoxOf(uint64_t entity, Box box);
 
     // ---- The world of the game: from the object manager of a map to its end.
 

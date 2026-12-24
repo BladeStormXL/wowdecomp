@@ -45,6 +45,11 @@ TargetFormats WorldRendererVulkan::BackBufferFormats() const {
     return { this->m_device.m_color.format, this->m_device.m_depth.format, this->m_device.m_color.samples };
 }
 
+TargetFormats WorldRendererVulkan::CurrentFormats() const {
+    const CGxDeviceVulkan::Targets& current = this->m_device.m_targets;
+    return { current.color.image ? current.color.image->format : VK_FORMAT_UNDEFINED, current.depth.image ? current.depth.image->format : VK_FORMAT_UNDEFINED, current.samples };
+}
+
 uint32_t WorldRendererVulkan::AddView(const ViewGpu& view) {
     return this->m_tables.AddView(view);
 }
@@ -55,6 +60,10 @@ uint32_t WorldRendererVulkan::AddShadow(const ShadowGpu& shadow) {
 
 uint32_t WorldRendererVulkan::AddLight(const LightGpu& light, std::span<const LocalLightGpu> locals) {
     return this->m_tables.AddLight(light, locals);
+}
+
+uint32_t WorldRendererVulkan::AddLights(std::span<LightGpu> lights, std::span<const LocalLightGpu> locals) {
+    return this->m_tables.AddLights(lights, locals);
 }
 
 uint32_t WorldRendererVulkan::AddObjects(std::span<const ObjectGpu> objects) {
@@ -246,8 +255,7 @@ VkPipeline WorldRendererVulkan::Prepare(const WorldPipeline& pipeline, std::opti
         device.m_drawState->dirty |= CGxDeviceVulkan::DrawState::DIRTY_SCISSOR;
     }
 
-    const CGxDeviceVulkan::Targets& current = device.m_targets;
-    const TargetFormats targets = { current.color.image ? current.color.image->format : VK_FORMAT_UNDEFINED, current.depth.image ? current.depth.image->format : VK_FORMAT_UNDEFINED, current.samples };
+    const TargetFormats targets = this->CurrentFormats();
     std::optional<VkPipeline> found = standIn ? this->m_pipelines.TryGet(pipeline, targets) : this->m_pipelines.Get(pipeline, targets);
     bool standsIn = false;
 
@@ -308,7 +316,19 @@ bool WorldRendererVulkan::Begin(VkCommandBuffer commands, VkPipeline handle, con
     return true;
 }
 
-void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) {
+bool WorldRendererVulkan::CanDraw(const WorldPipeline& pipeline) {
+    JOBS_ASSERT_SERIAL();
+
+    if (!this->m_device.m_context) {
+        return false;
+    }
+
+    const bool ready = this->m_pipelines.TryGet(pipeline, this->CurrentFormats()).value_or(VK_NULL_HANDLE) != VK_NULL_HANDLE;
+    this->m_unready.plainer += !ready;
+    return ready;
+}
+
+bool WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) {
     JOBS_ASSERT_SERIAL();
     CGxDeviceVulkan& device = this->m_device;
     WorldPush push = {};
@@ -317,7 +337,7 @@ void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstanc
     const uint32_t instance = this->m_tables.Resolve(firstInstance);
 
     if (!instance || !count || !draw.vertices || !draw.indices || !draw.indexCount) {
-        return;
+        return false;
     }
 
     WorldPipeline wanted = draw.pipeline;
@@ -333,7 +353,7 @@ void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstanc
 
     if (!pipeline) {
         this->m_unready.leftOut++;
-        return;
+        return false;
     }
 
     this->m_unready.plainer += lacksLayers;
@@ -345,7 +365,7 @@ void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstanc
 
     if (!vertices.buffer || !indices.buffer || (twoStreams && !layers.buffer) || !this->Begin(commands, pipeline, wanted, push, draw.blendFactor)) {
         this->m_unready.leftOut++;
-        return;
+        return false;
     }
 
     CGxDeviceVulkan::DrawState& state = *device.m_drawState;
@@ -367,6 +387,8 @@ void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstanc
     GxPerfAdd(GxPerf_Batches, 1);
     GxPerfAdd(GxPerf_Primitives, count * (draw.indexCount / 3));
 #endif
+
+    return true;
 }
 
 bool WorldRendererVulkan::JoinsParticles() const {

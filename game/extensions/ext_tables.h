@@ -10,7 +10,8 @@ extern "C" {
 
 /*
  * The tables the client gives to its extension host DLL behind get(name, version) of ext_host_api.h: "lua",
- * "interface", "net" and "files", each with the version its section names. This header stands alone.
+ * "interface", "net", "files", "progress" and "shaders", each with the version its section names. This header stands
+ * alone.
  *
  * Every function is called on the main thread, the one that calls ext_host_start; from another thread it does nothing
  * and answers 0, null or -1. The few exceptions say so.
@@ -30,6 +31,8 @@ extern "C" {
 #define EXT_INTERFACE_VERSION 2u
 #define EXT_NET_VERSION 1u
 #define EXT_FILES_VERSION 2u
+#define EXT_PROGRESS_VERSION 1u
+#define EXT_SHADERS_VERSION 1u
 
 /* ---- "lua", version 1: the Lua of the client as it is, and the things a DLL cannot do by itself. */
 
@@ -293,6 +296,165 @@ typedef struct ext_files_api {
     void (*set_provider)(ext_file_provider fn);
 } ext_files_api;
 
+/* ---- "progress", version 1: a window of the client that shows how far a job is. */
+
+/*
+ * Every function may be called from any thread, and two threads may be in them at once: `close` while an `update` runs is
+ * safe. Not from DllMain: `open` and `close` wait for a thread that starts or ends, which Windows holds back until DllMain
+ * returns. They work from ext_host_start on, before the game has a window or a graphics device and while it plays.
+ *
+ * The window lives and is drawn on a thread of its own: it needs no message of the thread that opened it, which may work
+ * without a pause. Several may be open at once; each is placed a step beside the others.
+ *
+ * It is made of the standard controls of the system, 440 by 134 pixels inside its frame at 96 dots per inch, more on a
+ * screen that is scaled: a message of four lines at most, the rest is cut, and under it a bar and a cancel button. Its
+ * place: the upper left corner of the screen without the taskbar, of the screen the game is on once the game has a window.
+ *
+ * While the game has a window this one takes no focus, not even when it is clicked, and it stays above a game that fills
+ * its screen.
+ *
+ * The player cancels, with EXT_PROGRESS_CANCEL, by the cancel button or the button of the title bar: the cancel button turns
+ * grey, is_cancelled answers 1 from then on, and it is yours to stop the job. The window stays until `close`. Without the
+ * flag the cancel button is grey from the start, and the player can only move or minimise the window.
+ *
+ * What is still open when the call of EXT_HOST_STAGE_CLOSING has returned is closed by the client, and so is what the DLL
+ * leaves open when it is unloaded.
+ */
+
+/* A window. 0 is none. A number is never used again. */
+typedef uint64_t ext_progress_handle;
+
+/* Flags of a description. */
+#define EXT_PROGRESS_CANCEL 1u   /* the player may cancel */
+#define EXT_PROGRESS_NO_TOTAL 2u /* the bar never has a total, whatever the totals given: it fills over and over */
+
+/*
+ * What `open` shows. The texts are UTF-8, copied during the call, at most 8192 bytes of each. Each may be null: the title
+ * and the label of the cancel button then get the default of the client, the message shows nothing.
+ */
+typedef struct ext_progress_desc {
+    uint32_t struct_size; /* sizeof(ext_progress_desc) */
+    uint32_t flags;       /* EXT_PROGRESS_* */
+    const char* title;    /* of the window */
+    const char* message;  /* above the bar; \n starts a new line */
+    const char* cancel_label; /* & underlines the next letter, && is one & */
+    uint32_t total; /* the steps of the job; 0: not known, as with EXT_PROGRESS_NO_TOTAL until an update gives a total */
+} ext_progress_desc;
+
+typedef struct ext_progress_api {
+    uint32_t struct_size;
+    uint32_t version;
+
+    /*
+     * Opens a window and returns once it exists. 0 when it cannot be made, or for a description that is null, smaller
+     * than the one of this version, or with a flag that is not one of those above.
+     */
+    ext_progress_handle (*open)(const ext_progress_desc* desc);
+
+    /*
+     * `current` steps of `total` are done; `total` 0: not known. `message` replaces the text, null leaves it as it is, ""
+     * empties it. It waits for nothing: the window shows the last state given, thirty times a second. 1; 0 for a handle
+     * that is not open.
+     */
+    int (*update)(ext_progress_handle handle, uint32_t current, uint32_t total, const char* message);
+
+    /* 1 once the player has cancelled, else 0; 0 for a handle that is not open. */
+    int (*is_cancelled)(ext_progress_handle handle);
+
+    /* Closes the window and returns once it is gone. 1; 0 for a handle that is not open. */
+    int (*close)(ext_progress_handle handle);
+} ext_progress_api;
+
+/* ---- "shaders", version 1: the translated Direct3D 9 programs of the client. */
+
+/*
+ * The client draws with Vulkan. The Direct3D 9 programs of the game (.bls files) are translated once and kept in a pack,
+ * Cache\Vulkan\Shaders.pack: the first start makes it from the .bls files of the open archives, behind a window, between
+ * EXT_HOST_STAGE_ENGINE and the graphics device. A program the pack does not hold is translated by its first draw, which
+ * waits for it. That is the case of the programs of a patch added after the pack was made, and of a file whose name is in
+ * no "(listfile)" of the archives: one in a patch folder without that file, or one that only a provider of "files" knows.
+ *
+ * Every function may be called from any thread, from ext_host_start on.
+ */
+
+/* The most bytes of code of one program, and of a whole .bls file. */
+#define EXT_SHADERS_CODE_MAX 0x10000u
+#define EXT_SHADERS_FILE_MAX 0x1000000u
+
+/* What `add` and `add_file` answer. */
+#define EXT_SHADERS_NOTHING 0      /* null or empty arguments, no memory, or the client closes: some may be added */
+#define EXT_SHADERS_ADDED 1        /* the pack holds them all, translated now or before */
+#define EXT_SHADERS_REFUSED 2      /* the pack holds all but those `refused` was called for */
+#define EXT_SHADERS_NOT_SHADERS 3  /* neither a program nor a whole .bls file; nothing added */
+#define EXT_SHADERS_NOT_FOUND 4    /* no such file, or the archives are not open yet */
+#define EXT_SHADERS_TOO_LARGE 5    /* more than EXT_SHADERS_FILE_MAX bytes; nothing added */
+#define EXT_SHADERS_NOT_READ 6     /* the file cannot be read whole */
+
+/* What `rebuild` answers; 0 when nothing is asked. */
+#define EXT_SHADERS_THIS_START 1
+#define EXT_SHADERS_NEXT_START 2
+
+/* Flags of ext_shaders_info. */
+#define EXT_SHADERS_READY 1u /* the pack was found or made; without it, it is still to be made at this start */
+#define EXT_SHADERS_MADE 2u  /* it was made at this start */
+#define EXT_SHADERS_AGAIN 4u /* `rebuild` was called for it and has not taken place */
+
+typedef struct ext_shaders_info {
+    uint32_t struct_size; /* sizeof(ext_shaders_info), set by you before the call */
+    uint32_t flags;       /* EXT_SHADERS_READY and the others */
+    uint32_t programs;    /* the distinct programs */
+    uint32_t modules;     /* their translations: a program has one for each way it is drawn */
+    uint32_t refused;     /* those of the modules that stand for a program that cannot be translated */
+    uint32_t added;       /* those of the modules that are not in the file yet: the end of the client writes them */
+    uint64_t bytes;       /* the size of the file */
+} ext_shaders_info;
+
+/*
+ * Called for each program that cannot be translated, during `add` or `add_file` and on their thread. `permutation` is its
+ * number in the .bls file, 0 for a program alone; `why` is a line in English, valid during the call.
+ */
+typedef void (*ext_shaders_refused)(void* user, uint32_t permutation, const char* why);
+
+typedef struct ext_shaders_api {
+    uint32_t struct_size;
+    uint32_t version;
+
+    /*
+     * What the pack holds. 1, or 0 for a null structure or a size smaller than this one. It waits while the pack is
+     * written, a few tenths of a second.
+     */
+    int (*info)(ext_shaders_info* info);
+
+    /*
+     * Asks for the pack to be made again from the archives. Until the call of EXT_HOST_STAGE_ENGINE has returned it is
+     * made at this start: EXT_SHADERS_THIS_START, and what was added at this start stays. Later it is made at the next
+     * start: EXT_SHADERS_NEXT_START; the pack in use does not change. 0 when the demand cannot be written in the Cache
+     * folder.
+     */
+    int (*rebuild)(void);
+
+    /*
+     * Has the pack hold programs: the bytecode of one (vs_1_1 to vs_3_0, ps_1_1 to ps_3_0), or a whole .bls file. Each
+     * is translated in the ways the client draws it, a pixel program with and without the alpha test, a vertex program
+     * with the bones of a model in registers and in a buffer when it can draw one: no draw waits for it later. One way is
+     * left to the first draw, a vertex program with clip planes.
+     *
+     * It only fills the pack. The program is drawn when the client loads the same bytes as a .bls file, from an archive
+     * or from the provider of "files". The pack is lost with a new version of the client or a `rebuild`: call it at each
+     * start, for a program that is there it costs a few microseconds.
+     *
+     * It works on the calling thread, a few milliseconds for a large program of the game: a whole file on the main thread
+     * during the game is a pause that can be seen. `refused` may be null; it must not block, as `write` of "files".
+     */
+    int (*add)(const void* bytes, uint32_t size, ext_shaders_refused refused, void* user);
+
+    /*
+     * `add` for a .bls file by its name (Shaders\Pixel\ps_3_0\Name.bls), read as the client would: the resolver and the
+     * provider of "files" are asked. From EXT_HOST_STAGE_ENGINE on for a file of the archives.
+     */
+    int (*add_file)(const char* name, ext_shaders_refused refused, void* user);
+} ext_shaders_api;
+
 /* ---- Sizes, x64. A packing option of your compiler that changes one of them stops the build here. */
 
 #define EXT_TABLE_SIZE_IS(type, size) typedef char type##_size_is_##size[sizeof(type) == (size) ? 1 : -1]
@@ -301,6 +463,10 @@ EXT_TABLE_SIZE_IS(ext_lua_api, 176);
 EXT_TABLE_SIZE_IS(ext_interface_api, 56);
 EXT_TABLE_SIZE_IS(ext_net_api, 48);
 EXT_TABLE_SIZE_IS(ext_files_api, 40);
+EXT_TABLE_SIZE_IS(ext_progress_desc, 40);
+EXT_TABLE_SIZE_IS(ext_progress_api, 40);
+EXT_TABLE_SIZE_IS(ext_shaders_info, 32);
+EXT_TABLE_SIZE_IS(ext_shaders_api, 40);
 
 /* The size of a table whose last used function is `member`: test it against struct_size. */
 #define EXT_TABLE_NEEDS(type, member) ((uint32_t)(offsetof(type, member) + sizeof(((type*)0)->member)))

@@ -436,6 +436,10 @@ static uint32_t GetModelCacheFlags() {
         flags |= CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES;
     }
 
+    if (M2RegisterGroupModels()->m_intValue) {
+        flags |= CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS;
+    }
+
     if (flag("M2ForceAdditiveParticleSort", "force all particles to sort as though they were additive", "0")) {
         flags |= CM2Cache::CACHE_FLAGS::CACHE_FORCE_ADDITIVE_PARTICLE_SORT;
     }

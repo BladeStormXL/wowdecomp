@@ -37,6 +37,8 @@ struct Object {
     bool ready;
     uint64_t entity;
     std::vector<uint32_t> fields;
+    std::vector<ext_aura> auras; // its slots that hold a spell
+    ext_cast cast;
 };
 
 static std::unordered_map<uint64_t, Object*> s_objects; // present
@@ -44,6 +46,9 @@ static std::unordered_map<uint64_t, Object*> s_lazy;    // out of range, kept fo
 static std::vector<std::string> s_log;
 static uint32_t s_logFromHostCode;
 static bool s_transportGone; // the place of an object cannot be worked out any more
+static uint32_t s_clock = 5000;
+static uint32_t s_auraCalls;
+static uint32_t s_castCalls;
 
 static uint32_t FieldCount(const Object* object) {
     static const uint32_t counts[8] = { 6, 64, 138, 148, 324, 18, 12, 36 };
@@ -76,6 +81,24 @@ static Ecs::Client MakeClient() {
         return found == s_objects.end() ? 0 : found->second->entity;
     };
     client.log = ClientLog;
+    client.now = [] { return s_clock; };
+    client.auras = [](void* object, ext_aura* out, uint32_t most) {
+        const Object* o = static_cast<Object*>(object);
+        s_auraCalls++;
+
+        for (size_t i = 0; i < o->auras.size() && i < most; i++) {
+            out[i] = o->auras[i];
+        }
+
+        return static_cast<uint32_t>(o->auras.size());
+    };
+    client.cast = [](void* object, ext_cast* out) {
+        s_castCalls++;
+        *out = static_cast<Object*>(object)->cast;
+        // Not the client's to fill: the host must write over them.
+        out->now_ms = 0xDEAD;
+        out->reserved = 0xDEAD;
+    };
     return client;
 }
 
@@ -1214,6 +1237,609 @@ int main(int argc, char** argv) {
         s_log.clear();
     }
 
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("boxes: memory of the client that the entity of a unit owns");
+    {
+        static std::vector<std::pair<uint32_t, void*>> freed;
+        freed.clear();
+        s_log.clear();
+        Ecs::Client client = MakeClient();
+        client.freeBox = [](uint32_t box, void* data) {
+            freed.push_back({ box, data });
+            delete[] static_cast<uint32_t*>(data);
+        };
+        Ecs::SetClient(client);
+        Ecs::WorldEnter(1);
+        Object* unit = Create(0xB001, 3);
+        Object* player = Create(0xB002, 4);
+        Object* chest = Create(0xB003, 5);
+        Object* item = Create(0xB004, 1);
+        Frame();
+
+        // Null from birth, and only units and players have the place for one.
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == nullptr && Ecs::BoxOf(player->entity, Ecs::BOX_AURAS) == nullptr);
+        uint32_t* refused = new uint32_t[4];
+        CHECK(!Ecs::BoxAttach(0, Ecs::BOX_AURAS, refused));
+        CHECK(!Ecs::BoxAttach(chest->entity, Ecs::BOX_AURAS, refused));
+        CHECK(!Ecs::BoxAttach(item->entity, Ecs::BOX_AURAS, refused));
+        CHECK(!Ecs::BoxAttach(unit->entity, Ecs::NUM_BOXES, refused));
+        CHECK(!Ecs::BoxAttach(unit->entity, Ecs::BOX_AURAS, nullptr));
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == nullptr && s_log.empty());
+
+        uint32_t* first = new uint32_t[4];
+        CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_AURAS, first));
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == first);
+
+        // A second one would lose the first: refused, the first stays, the caller keeps the second.
+        CHECK(!Ecs::BoxAttach(unit->entity, Ecs::BOX_AURAS, refused));
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == first && LogLines("has one already") == 1);
+        delete[] refused;
+
+        // Out of range and back, and moved to other tables by a component of an extension: the box follows.
+        OutOfRange(unit);
+        Frame();
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == first);
+        Return(unit);
+        Frame();
+        const ext_api* table = Ecs::Open("boxes");
+        CHECK(table && table->component_register(table, "boxes.Data", 16, 8, EXT_KIND_UNIT | EXT_KIND_PLAYER) != 0);
+        Frame();
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == first);
+        OutOfRange(unit);
+        Frame();
+        Return(unit);
+        Frame();
+        Ecs::Close(table);
+        Frame();
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == first && freed.empty());
+
+        // Released: freed once, at once, and the place serves again.
+        Ecs::BoxRelease(unit->entity, Ecs::BOX_AURAS);
+        CHECK(freed.size() == 1 && freed[0].first == Ecs::BOX_AURAS && freed[0].second == first);
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == nullptr);
+        Ecs::BoxRelease(unit->entity, Ecs::BOX_AURAS);
+        Ecs::BoxRelease(chest->entity, Ecs::BOX_AURAS);
+        Ecs::BoxRelease(0, Ecs::BOX_AURAS);
+        CHECK(freed.size() == 1);
+        uint32_t* second = new uint32_t[4];
+        CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_AURAS, second));
+
+        // Each kind of box has its own place: one comes and goes many times while the other stays.
+        for (uint32_t round = 0; round < 3; round++) {
+            uint32_t* cast = new uint32_t[4];
+            CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_CAST) == nullptr);
+            CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_CAST, cast));
+            CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_CAST) == cast && Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == second);
+            Ecs::BoxRelease(unit->entity, Ecs::BOX_CAST);
+            CHECK(freed.back().first == Ecs::BOX_CAST && freed.back().second == cast);
+        }
+
+        CHECK(freed.size() == 4 && Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == second);
+        freed.resize(1);
+        uint32_t* dying = new uint32_t[4];
+        CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_CAST, dying));
+
+        // The death of the entity frees it, after the object said it was dying; out of range or not.
+        uint32_t* third = new uint32_t[4];
+        CHECK(Ecs::BoxAttach(player->entity, Ecs::BOX_AURAS, third));
+        Destroy(player);
+        CHECK(freed.size() == 2 && freed[1].second == third);
+        OutOfRange(unit);
+        Destroy(unit);
+        CHECK(freed.size() == 4 && ((freed[2].second == second && freed[3].second == dying) || (freed[2].second == dying && freed[3].second == second)));
+        Destroy(chest);
+        Destroy(item);
+        CHECK(freed.size() == 4);
+        freed.resize(3);
+
+        // The world of the game ends and the box stays with its entity; the end of all the entities frees it.
+        Object* last = Create(0xB005, 3);
+        uint32_t* fourth = new uint32_t[4];
+        CHECK(Ecs::BoxAttach(last->entity, Ecs::BOX_AURAS, fourth));
+        Frame();
+        Ecs::WorldLeave();
+        CHECK(Ecs::BoxOf(last->entity, Ecs::BOX_AURAS) == fourth && freed.size() == 3);
+        Ecs::Shutdown();
+        CHECK(freed.size() == 4 && freed[3].second == fourth);
+        CHECK(Ecs::BoxOf(last->entity, Ecs::BOX_AURAS) == nullptr);
+        uint32_t* late = new uint32_t[4];
+        CHECK(!Ecs::BoxAttach(last->entity, Ecs::BOX_AURAS, late));
+        delete[] late;
+        s_objects.erase(last->guid);
+        delete last;
+        s_log.clear();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("client.Auras.1 and client.Cast.1: copies for the extensions that ask for them");
+    {
+        struct Seen {
+            std::unordered_map<uint64_t, uint32_t> auras; // entity to count
+            std::unordered_map<uint64_t, uint32_t> casts; // entity to spell
+            uint32_t rows;
+            uint32_t rowsWithoutAuras;
+        };
+        static Seen seen;
+        auto has = [](const Object* object, uint32_t copy) { return ecs_has_id(Ecs::s_host->world, object->entity, Ecs::s_host->copyIds[copy]); };
+        auto aura = [](uint32_t spell, uint8_t slot) {
+            ext_aura value = {};
+            value.caster = 0xCA57E4;
+            value.spell = spell;
+            value.slot = slot;
+            value.flags = EXT_AURA_EFFECT_1 | EXT_AURA_HAS_DURATION;
+            value.level = 80;
+            value.stacks = 2;
+            value.duration_ms = 30000;
+            value.end_ms = s_clock + 20000;
+            return value;
+        };
+
+        s_log.clear();
+        s_auraCalls = 0;
+        s_castCalls = 0;
+        Ecs::SetClient(MakeClient());
+        Ecs::WorldEnter(1);
+        Object* self = Create(0xC001, 4, true);
+        Object* unit = Create(0xC002, 3);
+        Object* plain = Create(0xC003, 3);
+        Object* chest = Create(0xC004, 5);
+        Object* away = Create(0xC005, 3);
+        unit->auras = { aura(100, 0), aura(200, 3), aura(300, 7) };
+        away->auras = { aura(900, 1) };
+        self->cast.spell = 133;
+        self->cast.start_ms = 4000;
+        self->cast.end_ms = 7000;
+        self->cast.target = 0xC002;
+        self->cast.cast_count = 9;
+        self->cast.flags = EXT_CAST_NOT_INTERRUPTIBLE;
+        unit->cast.channel_spell = 689;
+        unit->cast.channel_start_ms = 4500;
+        unit->cast.channel_end_ms = 9500;
+        Frame();
+        OutOfRange(away);
+        Frame();
+
+        // Nobody asked: the copies are on no entity and the client is asked nothing.
+        const ext_api* table = Ecs::Open("copies");
+        const ext_api* other = Ecs::Open("no-copies");
+        CHECK(table && other);
+        Frame();
+        CHECK(!has(unit, Ecs::COPY_AURAS) && !has(unit, Ecs::COPY_CAST) && !has(self, Ecs::COPY_AURAS) && s_auraCalls == 0 && s_castCalls == 0);
+
+        // Another version is another layout: this client has only the first.
+        CHECK(table->component_find(table, "client.Auras.2") == 0 && strstr(table->last_error(table), "no component"));
+        CHECK(table->component_find(table, "client.Cast.2") == 0 && table->component_find(table, "client.Auras.0") == 0);
+        CHECK(table->component_find(table, "client.Auras") == 0 && table->component_find(table, "client.Auras.10") == 0 && table->component_find(table, "client.Cast.1 ") == 0);
+        CHECK(!has(unit, Ecs::COPY_AURAS) && !has(unit, Ecs::COPY_CAST));
+
+        // Found by name: every unit and player gets one, here or out of range, empty; nothing else does.
+        ext_component aurasId = table->component_find(table, "client.Auras.1");
+        ext_component castId = table->component_find(table, "client.Cast.1");
+        CHECK(aurasId && castId && aurasId != castId && table->component_find(table, "client.Auras.1") == aurasId);
+        CHECK(has(unit, Ecs::COPY_AURAS) && has(unit, Ecs::COPY_CAST) && has(self, Ecs::COPY_AURAS) && has(plain, Ecs::COPY_CAST) && has(away, Ecs::COPY_AURAS));
+        CHECK(!has(chest, Ecs::COPY_AURAS) && !has(chest, Ecs::COPY_CAST));
+        CHECK(Ecs::s_host->copyUsers[Ecs::COPY_AURAS] == 1 && s_auraCalls == 0);
+        const ext_auras* raw = static_cast<const ext_auras*>(ecs_get_id(Ecs::s_host->world, unit->entity, aurasId));
+        CHECK(raw && raw->count == 0 && raw->total == 0);
+
+        // get: worked out for this one entity at the call.
+        const ext_auras* auras = static_cast<const ext_auras*>(table->get(table, unit->entity, aurasId));
+        CHECK(auras && auras->count == 3 && auras->total == 3 && auras->now_ms == s_clock && auras->reserved == 0 && s_auraCalls == 1);
+        CHECK(auras && auras->aura[0].spell == 100 && auras->aura[1].spell == 200 && auras->aura[1].slot == 3 && auras->aura[2].spell == 300 && auras->aura[2].slot == 7);
+        CHECK(auras && auras->aura[2].caster == 0xCA57E4 && auras->aura[2].flags == (EXT_AURA_EFFECT_1 | EXT_AURA_HAS_DURATION) && auras->aura[2].level == 80 && auras->aura[2].stacks == 2
+            && auras->aura[2].duration_ms == 30000 && auras->aura[2].end_ms == s_clock + 20000);
+        const ext_cast* cast = static_cast<const ext_cast*>(table->get(table, self->entity, castId));
+        CHECK(cast && cast->spell == 133 && cast->start_ms == 4000 && cast->end_ms == 7000 && cast->target == 0xC002 && cast->channel_spell == 0 && cast->now_ms == s_clock && cast->reserved == 0);
+        CHECK(cast && cast->cast_count == 9 && cast->flags == EXT_CAST_NOT_INTERRUPTIBLE);
+        cast = static_cast<const ext_cast*>(table->get(table, unit->entity, castId));
+        CHECK(cast && cast->spell == 0 && cast->channel_spell == 689 && cast->channel_start_ms == 4500 && cast->channel_end_ms == 9500 && cast->cast_count == 0 && cast->flags == 0 && cast->reserved == 0);
+
+        // Absent: a unit that has neither aura nor cast reads an empty list and no spell; a chest has no such component.
+        auras = static_cast<const ext_auras*>(table->get(table, plain->entity, aurasId));
+        cast = static_cast<const ext_cast*>(table->get(table, plain->entity, castId));
+        CHECK(auras && auras->count == 0 && auras->total == 0 && auras->now_ms == s_clock);
+        CHECK(cast && cast->spell == 0 && cast->channel_spell == 0 && cast->target == 0 && cast->cast_count == 0 && cast->flags == 0 && cast->now_ms == s_clock);
+        CHECK(table->get(table, chest->entity, aurasId) == nullptr && table->get(table, chest->entity, castId) == nullptr);
+        CHECK(table->get(table, away->entity, aurasId) == nullptr && strstr(table->last_error(table), "entity"));
+
+        // A table that did not find the name reads none of it.
+        CHECK(other->get(other, unit->entity, aurasId) == nullptr && strstr(other->last_error(other), "not a component"));
+        ext_term stolen = { aurasId, EXT_READ, 0 };
+        CHECK(other->system_create(other, "stolen", other->phase(other, "Update"), &stolen, 1, [](const ext_rows*) {}, nullptr) == EXT_ERR_ACCESS);
+        ext_term written = { aurasId, EXT_WRITE, 0 };
+        CHECK(table->system_create(table, "written", table->phase(table, "Update"), &written, 1, [](const ext_rows*) {}, nullptr) == EXT_ERR_ACCESS);
+        ext_auras forged = {};
+        CHECK(table->set(table, unit->entity, aurasId, &forged) != EXT_OK && table->edit(table, unit->entity, aurasId) == nullptr && table->unset(table, unit->entity, castId) != EXT_OK);
+        CHECK(has(unit, Ecs::COPY_CAST));
+
+        // True at the call: the client changed its data, the next get says so; without a system nothing else is written.
+        s_clock += 100;
+        unit->auras.erase(unit->auras.begin());
+        s_auraCalls = 0;
+        s_castCalls = 0;
+        Frame();
+        Frame();
+        CHECK(s_auraCalls == 0 && s_castCalls == 0);
+        auras = static_cast<const ext_auras*>(table->get(table, unit->entity, aurasId));
+        CHECK(auras && auras->count == 2 && auras->total == 2 && auras->aura[0].spell == 200 && auras->now_ms == s_clock && s_auraCalls == 1);
+
+        // The list is full: 64 are read, the total says how many there are.
+        plain->auras.clear();
+
+        for (uint32_t i = 0; i < 100; i++) {
+            plain->auras.push_back(aura(1000 + i, static_cast<uint8_t>(2 * i)));
+        }
+
+        auras = static_cast<const ext_auras*>(table->get(table, plain->entity, aurasId));
+        CHECK(auras && auras->count == EXT_AURAS_MOST && auras->total == 100 && auras->aura[0].spell == 1000 && auras->aura[63].spell == 1063 && auras->aura[63].slot == 126);
+        plain->auras.resize(64);
+        auras = static_cast<const ext_auras*>(table->get(table, plain->entity, aurasId));
+        CHECK(auras && auras->count == 64 && auras->total == 64);
+        plain->auras.resize(65);
+        auras = static_cast<const ext_auras*>(table->get(table, plain->entity, aurasId));
+        CHECK(auras && auras->count == 64 && auras->total == 65);
+
+        // A system reads them: written once for the frame at the end of the network poll, for those in range.
+        ext_term terms[3] = { { table->component_find(table, "client.Guid.1"), EXT_READ, 0 }, { aurasId, EXT_READ | EXT_OPTIONAL, 0 }, { castId, EXT_READ | EXT_OPTIONAL, 0 } };
+        auto read = [](const ext_rows* rows) {
+            for (uint32_t i = 0; i < rows->count; i++) {
+                seen.rows++;
+
+                if (!rows->columns[1].base) {
+                    seen.rowsWithoutAuras++;
+                    continue;
+                }
+
+                seen.auras[rows->entities[i]] = EXT_AT(const ext_auras, rows->columns[1], i)->count;
+                seen.casts[rows->entities[i]] = EXT_AT(const ext_cast, rows->columns[2], i)->spell;
+            }
+        };
+        CHECK(table->system_create(table, "read", table->phase(table, "Update"), terms, 3, read, nullptr) == EXT_OK);
+        CHECK(Ecs::s_host->copyReaders[Ecs::COPY_AURAS] == 1 && Ecs::s_host->copyReaders[Ecs::COPY_CAST] == 1);
+        seen = {};
+        s_auraCalls = 0;
+        s_castCalls = 0;
+        plain->auras.resize(5);
+        Frame();
+        // self, unit and plain are in range; the chest comes without the columns; the one out of range does not come.
+        CHECK(s_auraCalls == 3 && s_castCalls == 3 && seen.rows == 4 && seen.rowsWithoutAuras == 1);
+        CHECK(seen.auras[unit->entity] == 2 && seen.auras[plain->entity] == 5 && seen.auras[self->entity] == 0 && seen.casts[self->entity] == 133 && !seen.auras.count(away->entity));
+
+        // Not painted: the systems of Update do not run, the copies are written all the same, at their named place.
+        s_auraCalls = 0;
+        Frame([] {}, false);
+        CHECK(s_auraCalls == 3);
+
+        // Born later, back in range: they have their copies and the system is given them.
+        Object* late = Create(0xC006, 3);
+        late->auras = { aura(7, 0) };
+        CHECK(has(late, Ecs::COPY_AURAS) && has(late, Ecs::COPY_CAST));
+        raw = static_cast<const ext_auras*>(ecs_get_id(Ecs::s_host->world, late->entity, aurasId));
+        CHECK(raw && raw->count == 0 && raw->total == 0);
+        Return(away);
+        seen = {};
+        Frame();
+        CHECK(seen.rows == 6 && seen.auras[late->entity] == 1 && seen.auras[away->entity] == 1);
+        OutOfRange(unit);
+        seen = {};
+        s_auraCalls = 0;
+        Frame();
+        CHECK(seen.rows == 5 && !seen.auras.count(unit->entity) && s_auraCalls == 4 && has(unit, Ecs::COPY_AURAS));
+        Return(unit);
+        Frame();
+
+        // A box and a copy on one entity: each goes its own way.
+        uint32_t* box = new uint32_t[4];
+        Ecs::Client client = MakeClient();
+        client.freeBox = [](uint32_t, void* data) { delete[] static_cast<uint32_t*>(data); };
+        Ecs::SetClient(client);
+        CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_AURAS, box));
+
+        // A second table uses them; the first goes: they stay. The last one goes: they leave every entity.
+        CHECK(other->component_find(other, "client.Cast.1") == castId && Ecs::s_host->copyUsers[Ecs::COPY_CAST] == 2 && Ecs::s_host->copyUsers[Ecs::COPY_AURAS] == 1);
+        cast = static_cast<const ext_cast*>(other->get(other, self->entity, castId));
+        CHECK(cast && cast->spell == 133 && other->get(other, self->entity, aurasId) == nullptr);
+        Ecs::Close(table);
+        Frame();
+        CHECK(!has(unit, Ecs::COPY_AURAS) && !has(away, Ecs::COPY_AURAS) && has(unit, Ecs::COPY_CAST) && has(late, Ecs::COPY_CAST));
+        CHECK(Ecs::s_host->copyReaders[Ecs::COPY_AURAS] == 0 && Ecs::s_host->copyReaders[Ecs::COPY_CAST] == 0 && Ecs::s_host->copyUsers[Ecs::COPY_AURAS] == 0);
+        s_auraCalls = 0;
+        s_castCalls = 0;
+        Frame();
+        CHECK(s_auraCalls == 0 && s_castCalls == 0);
+        Object* later = Create(0xC007, 4);
+        CHECK(!has(later, Ecs::COPY_AURAS) && has(later, Ecs::COPY_CAST));
+        Ecs::Close(other);
+        Frame();
+        CHECK(!has(unit, Ecs::COPY_CAST) && !has(later, Ecs::COPY_CAST) && Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == box);
+
+        // Asked for again, with objects that die and a world that ends while a table holds them.
+        const ext_api* again = Ecs::Open("copies-again");
+        aurasId = again->component_find(again, "client.Auras.1");
+        CHECK(aurasId && has(unit, Ecs::COPY_AURAS) && has(later, Ecs::COPY_AURAS));
+        Frame();
+        auras = static_cast<const ext_auras*>(again->get(again, unit->entity, aurasId));
+        CHECK(auras && auras->count == 2);
+        Destroy(unit);
+        Destroy(late);
+        Frame();
+        Ecs::WorldLeave();
+        DestroyAll();
+        Ecs::Shutdown();
+        CHECK(Ecs::ObjectCount() == 0);
+        s_log.clear();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("copies: the first reader, a name found inside a callback, readers that stop");
+    {
+        struct Read {
+            uint32_t runs;
+            uint32_t auras; // of the unit
+            uint32_t aurasNow;
+            uint32_t spell; // of the player
+            uint32_t castNow;
+        };
+        struct State {
+            const ext_api* table;
+            ext_component guidId, aurasId, castId;
+            uint64_t unit, self;
+            Read read;
+            bool tick;        // the loader's tick has work
+            bool find;        // which is to find the names first
+            bool closeInside; // the system closes its table
+            bool fault;       // the system faults
+            bool foundInside;
+            const void* gotInside;
+            char errorInside[128];
+            uint32_t leaves;
+            uint32_t leaveAuras;
+            uint32_t leaveSpell;
+        };
+        static State s;
+        s = {};
+        auto has = [](const Object* object, uint32_t copy) { return ecs_has_id(Ecs::s_host->world, object->entity, Ecs::s_host->copyIds[copy]); };
+        auto find = [] {
+            s.guidId = s.table->component_find(s.table, "client.Guid.1");
+            s.aurasId = s.table->component_find(s.table, "client.Auras.1");
+            s.castId = s.table->component_find(s.table, "client.Cast.1");
+        };
+        static auto system = [](const char* phase) {
+            ext_term terms[3] = { { s.guidId, EXT_READ, 0 }, { s.aurasId, EXT_READ, 0 }, { s.castId, EXT_READ, 0 } };
+            return s.table->system_create(s.table, "first", s.table->phase(s.table, phase), terms, 3, [](const ext_rows* rows) {
+                s.read.runs++;
+
+                for (uint32_t i = 0; i < rows->count; i++) {
+                    if (rows->entities[i] == s.unit) {
+                        s.read.auras = EXT_AT(const ext_auras, rows->columns[1], i)->count;
+                        s.read.aurasNow = EXT_AT(const ext_auras, rows->columns[1], i)->now_ms;
+                    } else if (rows->entities[i] == s.self) {
+                        s.read.spell = EXT_AT(const ext_cast, rows->columns[2], i)->spell;
+                        s.read.castNow = EXT_AT(const ext_cast, rows->columns[2], i)->now_ms;
+                    }
+                }
+
+                if (s.closeInside) {
+                    s.closeInside = false;
+                    Ecs::Close(s.table);
+                }
+
+                if (s.fault) {
+                    s.fault = false;
+                    RaiseException(0xE0000001, 0, 0, nullptr);
+                }
+            }, nullptr);
+        };
+        auto readers = [] { return Ecs::s_host->copyReaders[Ecs::COPY_AURAS] + Ecs::s_host->copyReaders[Ecs::COPY_CAST]; };
+        auto users = [] { return Ecs::s_host->copyUsers[Ecs::COPY_AURAS] + Ecs::s_host->copyUsers[Ecs::COPY_CAST]; };
+
+        s_log.clear();
+        Ecs::SetClient(MakeClient());
+        Ecs::SetCall(Guard);
+        Ecs::WorldEnter(1);
+        Object* self = Create(0xD001, 4, true);
+        Object* unit = Create(0xD002, 3);
+        s.self = self->entity;
+        s.unit = unit->entity;
+        unit->auras.resize(2);
+        unit->auras[0].spell = 11;
+        unit->auras[1].spell = 12;
+        self->cast.spell = 133;
+        Ecs::SetFrame([] {
+            if (!s.tick) {
+                return;
+            }
+
+            s.tick = false;
+
+            if (s.find) {
+                s.guidId = s.table->component_find(s.table, "client.Guid.1");
+                s.aurasId = s.table->component_find(s.table, "client.Auras.1");
+                s.castId = s.table->component_find(s.table, "client.Cast.1");
+            }
+
+            CHECK(system("BeginFrame") == EXT_OK);
+        });
+
+        // A table in the world finds the names and starts a BeginFrame system from the tick of the loader: the system
+        // runs in that same call, before any network poll, and reads what the units hold.
+        s.table = Ecs::Open("first-tick");
+        Frame();
+        s.tick = true;
+        s.find = true;
+        s_clock += 10;
+        Ecs::RunPhase(Ecs::PHASE_BEGIN_FRAME);
+        CHECK(s.read.runs == 1 && s.read.auras == 2 && s.read.aurasNow == s_clock && s.read.spell == 133 && s.read.castNow == s_clock);
+        Ecs::RunPhase(Ecs::PHASE_AFTER_NETWORK);
+        Ecs::Close(s.table);
+        Frame();
+        CHECK(readers() == 0 && users() == 0 && !has(unit, Ecs::COPY_AURAS));
+
+        // The copy is there and was only read with `get`, long ago: the first system is not given that old row.
+        s.table = Ecs::Open("first-after-get");
+        Frame();
+        find();
+        const ext_auras* old = static_cast<const ext_auras*>(s.table->get(s.table, unit->entity, s.aurasId));
+        const ext_cast* oldCast = static_cast<const ext_cast*>(s.table->get(s.table, self->entity, s.castId));
+        CHECK(old && old->count == 2 && oldCast && oldCast->spell == 133);
+        uint32_t before = s_clock;
+        s_clock += 500;
+        unit->auras.resize(5);
+        self->cast.spell = 8936;
+        Frame();
+        CHECK(old->count == 2 && old->now_ms == before && oldCast->spell == 133);
+        s.read = {};
+        s.tick = true;
+        s.find = false;
+        Ecs::RunPhase(Ecs::PHASE_BEGIN_FRAME);
+        CHECK(s.read.runs == 1 && s.read.auras == 5 && s.read.aurasNow == s_clock && s.read.spell == 8936 && s.read.castNow == s_clock);
+        Ecs::RunPhase(Ecs::PHASE_AFTER_NETWORK);
+        Ecs::Close(s.table);
+        Frame();
+        CHECK(readers() == 0 && users() == 0);
+
+        // Found and started between two phases, after the network poll of the frame: the system of Update reads values
+        // of the moment it started.
+        s.table = Ecs::Open("first-between");
+        Frame();
+        Ecs::RunPhase(Ecs::PHASE_BEGIN_FRAME);
+        Ecs::RunPhase(Ecs::PHASE_AFTER_NETWORK);
+        Ecs::RunPhase(Ecs::PHASE_AFTER_MOVE);
+        s_clock += 20;
+        unit->auras.resize(3);
+        find();
+        s.read = {};
+        s_auraCalls = 0;
+        CHECK(system("Update") == EXT_OK && s_auraCalls == 2 && readers() == 2);
+        s_clock += 5;
+        unit->auras.resize(4);
+        Ecs::RunPhase(Ecs::PHASE_BEFORE_CAMERA);
+        Ecs::RunPhase(Ecs::PHASE_UPDATE);
+        CHECK(s.read.runs == 1 && s.read.auras == 3 && s.read.aurasNow == s_clock - 5 && s.read.spell == 8936);
+        Ecs::RunPhase(Ecs::PHASE_AFTER_ENTITIES);
+        Ecs::RunPhase(Ecs::PHASE_AFTER_ANIMATE);
+
+        // A second reader of a copy that has one is not a first reader: nothing more is written for it.
+        const ext_api* second = Ecs::Open("second-reader");
+        Frame();
+        ext_component secondId = second->component_find(second, "client.Auras.1");
+        ext_term secondTerm = { secondId, EXT_READ, 0 };
+        s_auraCalls = 0;
+        CHECK(second->system_create(second, "second", second->phase(second, "Update"), &secondTerm, 1, [](const ext_rows*) {}, nullptr) == EXT_OK);
+        CHECK(s_auraCalls == 0 && Ecs::s_host->copyReaders[Ecs::COPY_AURAS] == 2);
+        Ecs::Close(second);
+        Frame();
+        CHECK(readers() == 2 && users() == 2);
+
+        // The reader closes its table from inside its system: it is not called again, the copies are written until the
+        // next BeginFrame takes the table away, and with it they leave every entity.
+        s.read = {};
+        s.closeInside = true;
+        Ecs::RunPhase(Ecs::PHASE_BEGIN_FRAME);
+        Ecs::RunPhase(Ecs::PHASE_AFTER_NETWORK);
+        Ecs::RunPhase(Ecs::PHASE_AFTER_MOVE);
+        Ecs::RunPhase(Ecs::PHASE_BEFORE_CAMERA);
+        Ecs::RunPhase(Ecs::PHASE_UPDATE);
+        CHECK(s.read.runs == 1 && !s.closeInside && readers() == 2 && users() == 2 && has(unit, Ecs::COPY_AURAS));
+        Ecs::RunPhase(Ecs::PHASE_AFTER_ENTITIES);
+        Ecs::RunPhase(Ecs::PHASE_AFTER_ANIMATE);
+        s_auraCalls = 0;
+        s_castCalls = 0;
+        Frame();
+        CHECK(s.read.runs == 1 && readers() == 0 && users() == 0 && !has(unit, Ecs::COPY_AURAS) && !has(self, Ecs::COPY_CAST) && s_auraCalls == 0 && s_castCalls == 0);
+        Frame();
+        CHECK(s_auraCalls == 0 && s_castCalls == 0);
+
+        // The names are found while the host is inside a callback of another table: the copies wait for the next
+        // BeginFrame, `get` answers null and says why, and the system started there is given written values in its
+        // first run.
+        s.table = Ecs::Open("found-inside");
+        const ext_api* caller = Ecs::Open("caller");
+        Frame();
+        CHECK(caller->on_life(caller, EXT_KIND_UNIT, [](const ext_life* life) {
+            if (life->event != EXT_LIFE_ENTER || s.foundInside) {
+                return;
+            }
+
+            s.foundInside = true;
+            s.guidId = s.table->component_find(s.table, "client.Guid.1");
+            s.aurasId = s.table->component_find(s.table, "client.Auras.1");
+            s.castId = s.table->component_find(s.table, "client.Cast.1");
+            s.gotInside = s.aurasId ? s.table->get(s.table, s.unit, s.aurasId) : &s;
+            snprintf(s.errorInside, sizeof(s.errorInside), "%s", s.table->last_error(s.table));
+            CHECK(system("BeginFrame") == EXT_OK);
+        }, nullptr) == EXT_OK);
+        s.read = {};
+        Frame([] { Create(0xD003, 3); });
+        CHECK(s.foundInside && s.aurasId && s.castId && s.gotInside == nullptr && strstr(s.errorInside, "next frame"));
+        CHECK(s.read.runs == 0 && readers() == 0 && users() == 0 && !has(unit, Ecs::COPY_AURAS));
+        CHECK(s.table->get(s.table, unit->entity, s.aurasId) == nullptr && strstr(s.table->last_error(s.table), "next frame"));
+        s_clock += 30;
+        Ecs::RunPhase(Ecs::PHASE_BEGIN_FRAME);
+        CHECK(s.read.runs == 1 && s.read.auras == 4 && s.read.aurasNow == s_clock && s.read.spell == 8936 && s.read.castNow == s_clock);
+        CHECK(readers() == 2 && users() == 2 && has(unit, Ecs::COPY_AURAS) && has(s_objects[0xD003], Ecs::COPY_CAST));
+        const ext_auras* now = static_cast<const ext_auras*>(s.table->get(s.table, unit->entity, s.aurasId));
+        CHECK(now && now->count == 4);
+        Ecs::RunPhase(Ecs::PHASE_AFTER_NETWORK);
+        Ecs::Close(caller);
+
+        // `get` of a copy inside a leave callback, for a unit that goes out of range and for one that is destroyed:
+        // the object is whole, the copy is written at the call.
+        CHECK(s.table->on_life(s.table, EXT_KIND_UNIT, [](const ext_life* life) {
+            if (life->event != EXT_LIFE_LEAVE) {
+                return;
+            }
+
+            for (uint32_t i = 0; i < life->count; i++) {
+                const ext_auras* auras = static_cast<const ext_auras*>(life->api->get(life->api, life->entities[i], s.aurasId));
+                const ext_cast* cast = static_cast<const ext_cast*>(life->api->get(life->api, life->entities[i], s.castId));
+                s.leaves++;
+                s.leaveAuras = auras ? auras->count : 0xBAD;
+                s.leaveSpell = cast ? cast->channel_spell : 0xBAD;
+            }
+        }, nullptr) == EXT_OK);
+        Frame();
+        unit->auras.resize(6);
+        unit->cast.channel_spell = 689;
+        OutOfRange(unit);
+        Frame();
+        CHECK(s.leaves == 1 && s.leaveAuras == 6 && s.leaveSpell == 689);
+        Return(unit);
+        Frame();
+        unit->auras.resize(1);
+        unit->cast.channel_spell = 690;
+        s.unit = 0;
+        Destroy(unit);
+        CHECK(s.leaves == 2 && s.leaveAuras == 1 && s.leaveSpell == 690);
+        Frame();
+
+        // The system of the reader faults: the table is stopped, and what it read stops being written and leaves.
+        if (s_faults) {
+            uint32_t runs = s.read.runs;
+            s.fault = true;
+            s_faultExpected = true;
+            s_faultsCaught = 0;
+            Frame();
+            s_faultExpected = false;
+            CHECK(s_faultsCaught == 1 && !s.fault && s.read.runs == runs + 1 && !Ecs::IsRunning(s.table));
+            s_faultsCaught = 0;
+            s_auraCalls = 0;
+            s_castCalls = 0;
+            Frame();
+            CHECK(s.read.runs == runs + 1 && readers() == 0 && users() == 0 && !has(self, Ecs::COPY_AURAS) && !has(self, Ecs::COPY_CAST) && s_auraCalls == 0 && s_castCalls == 0);
+            // What a stopped table asks for again is refused, and brings nothing back.
+            CHECK(s.table->get(s.table, self->entity, s.castId) == nullptr && !has(self, Ecs::COPY_CAST));
+        }
+
+        Ecs::Close(s.table);
+        Ecs::SetFrame(nullptr);
+        Frame();
+        Ecs::WorldLeave();
+        DestroyAll();
+        Ecs::Shutdown();
+        CHECK(Ecs::ObjectCount() == 0);
+        s_log.clear();
+    }
 
     printf("RESULT %s: %d failed of %d checks\n", s_failures.load() ? "FAIL" : "PASS", s_failures.load(), s_checks.load());
     return s_failures.load() ? 1 : 0;

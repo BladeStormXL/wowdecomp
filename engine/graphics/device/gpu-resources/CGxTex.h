@@ -45,6 +45,8 @@ class CGxTex {
     TSLink<CGxTex> m_link2;
     /// When a draw last asked for it (GxVideoMemory::clock). Not told for the draws that name it in a record: see CGxDevice::TexIdleTime.
     std::atomic<uint32_t> m_lastUsed;
+    /// CGxDevice::m_frameCount when its texels were last changed, or when it was last made the target of draws.
+    int32_t m_writtenFrame;
     /// What the records of the world name it by, once one does (WorldRenderer::TextureWord); 0 before.
     uint32_t m_number;
     /// It waits in the renderer's list of the textures whose image changed: it is there once at most.

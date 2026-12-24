@@ -260,17 +260,26 @@ uint32_t WorldTables::AddShadow(const ShadowGpu& shadow) {
 }
 
 uint32_t WorldTables::AddLight(LightGpu light, std::span<const LocalLightGpu> locals) {
-    light.shadow = this->Resolve(light.shadow);
-    light.inside = this->Resolve(light.inside);
-    light.firstLocal = this->Add<LocalLightGpu>(&Frame::locals, locals);
-    light.localCount = light.firstLocal ? static_cast<uint32_t>(locals.size()) : 0;
+    light.firstLocal = 0;
+    light.localCount = static_cast<uint32_t>(locals.size());
+    return this->AddLights({ &light, 1 }, locals);
+}
 
-    // Without its local lights the setting would be another one.
-    if (!light.firstLocal && !locals.empty()) {
+uint32_t WorldTables::AddLights(std::span<LightGpu> lights, std::span<const LocalLightGpu> locals) {
+    const uint32_t firstLocal = this->Add<LocalLightGpu>(&Frame::locals, locals);
+
+    // Without its local lights a setting would be another one.
+    if (!firstLocal && !locals.empty()) {
         return 0;
     }
 
-    return this->Tagged(this->Add<LightGpu>(&Frame::lights, { &light, 1 }));
+    for (LightGpu& light : lights) {
+        light.shadow = this->Resolve(light.shadow);
+        light.inside = this->Resolve(light.inside);
+        light.firstLocal = light.localCount ? firstLocal + light.firstLocal : 0;
+    }
+
+    return this->Tagged(this->Add<LightGpu>(&Frame::lights, lights));
 }
 
 uint32_t WorldTables::AddObjects(std::span<const ObjectGpu> objects) {
@@ -595,6 +604,10 @@ bool WorldTables::SyncMaterials() {
         return true;
     }
 
+    // A number that came back and was taken again before any draw is there twice, and one copy may write a place only once.
+    std::ranges::sort(this->m_newMaterials);
+    const auto [left, end] = std::ranges::unique(this->m_newMaterials);
+    this->m_newMaterials.erase(left, end);
     const Slice slice = this->m_frames->Upload(this->m_newMaterials.size() * sizeof(MaterialGpu), alignof(MaterialGpu));
 
     if (!slice.data) {

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include "engine/models/M2Data.h"
 #include "engine/math/geometry/CAaBox.h"
 #include "engine/storm/stpl.h"
@@ -15,6 +16,7 @@ class CM2Model;
 struct CM2SequencePlayBack;
 class CM2Shared;
 class CShaderEffect;
+class ModelMaterials;
 class SFileImpl;
 
 class TextureComboList {
@@ -84,6 +86,8 @@ class CM2Shared {
     TSLink<CM2Shared> m_updateLink;
     /// In the order the files were asked for. It tells apart two that share a name: GetSortKey.
     uint32_t m_number;
+    /// Null until a model of the file asks for them: GetMaterials.
+    std::unique_ptr<ModelMaterials> m_materials;
 
     static void LoadFailedCallback(void* param);
     static void LoadSucceededCallback(void* param);
@@ -120,6 +124,10 @@ class CM2Shared {
     bool DrawsInGroups() const;
     CShaderEffect* GetEffect(M2Batch* batch);
     CShaderEffect* GetEffect(uint32_t textureCount, uint16_t shader, uint16_t textureCoordComboIndex);
+    /**
+     * What our own programs need to draw the batches of the skin, made the first time. On the main thread, once the skin is loaded.
+     */
+    ModelMaterials& GetMaterials();
     int32_t Initialize();
     int32_t InitializeSkinProfile();
     int32_t Load(SFileImpl* file, int32_t flags, CAaBox* boundingBox);

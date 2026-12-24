@@ -7,6 +7,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     GxVulkanTest.cpp
     Blends.cpp
     Layouts.cpp
+    ModelMaterials.cpp
     Particles.cpp
     WorldPipelines.cpp
     WorldTables.cpp
@@ -24,6 +25,9 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/engine/graphics/device/BuildingFormulas.cpp
     ${CMAKE_SOURCE_DIR}/engine/graphics/device/gpu-resources/Buffer.cpp
     ${CMAKE_SOURCE_DIR}/engine/math/C2Vector.cpp
+    ${CMAKE_SOURCE_DIR}/engine/models/ModelFormulas.cpp
+    ${CMAKE_SOURCE_DIR}/engine/models/ModelMaterials.cpp
+    ${CMAKE_SOURCE_DIR}/engine/models/ModelSurfaces.cpp
 )
 
 target_include_directories(GxVulkanTest
@@ -49,6 +53,8 @@ wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/World.hlsl ENTRY WorldPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/World.hlsl ENTRY WorldVs PROFILE vs_6_6 NAME WorldTwoStreamsVs DEFINITIONS WORLD_TWO_STREAMS=1)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/World.hlsl ENTRY WorldPs PROFILE ps_6_6 NAME WorldTwoStreamsPs DEFINITIONS WORLD_TWO_STREAMS=1)
+wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/Model.hlsl ENTRY ModelVs PROFILE vs_6_6)
+wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/Model.hlsl ENTRY ModelPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/Particle.hlsl ENTRY ParticleVs PROFILE vs_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/Particle.hlsl ENTRY ParticlePs PROFILE ps_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/Particle.hlsl ENTRY ParticleJoinedPs PROFILE ps_6_6)
