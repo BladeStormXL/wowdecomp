@@ -511,6 +511,7 @@ bool FillGroundFogChoice(const GroundFrame& frame, std::span<std::byte> to) {
     // then holds, and the scene block switches the fogs off as well.
     const uint32_t mixed = std::max(MixedFogs(frame), 1u);
 
+    // Whole numbers held as floats: the programs turn them into integers themselves.
     block.first.x = 0.0f;
     block.othersAndCount = { mixed > 1 ? 1.0f : 0.0f, mixed > 2 ? 2.0f : 0.0f, mixed > 3 ? 3.0f : 0.0f, static_cast<float>(mixed) };
     return Give(block, to);

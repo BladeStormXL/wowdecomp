@@ -533,6 +533,35 @@ void CheckOriginMoves() {
     Expect(near != FillEverything(farFrame, chunk), "an origin that moves alone changes the bytes");
 }
 
+void CheckMixedFogs() {
+    // Two fogs, then four, of different weights. The numbers of the choice are whole numbers held as floats: the
+    // programs turn them into integers themselves.
+    GroundFrame frame = SomeFrame();
+    GroundFog fogs[4];
+    fogs[0].weight = 1.0f;
+    fogs[1].weight = 3.0f;
+    fogs[2].weight = 2.0f;
+    fogs[3].weight = 2.0f;
+    fogs[1].density = 0.25f;
+    fogs[3].density = 0.5f;
+
+    frame.fogs = std::span<const GroundFog>(fogs, 2);
+    Bytes choice = Filled(GROUND_FOG_CHOICE_BYTES, [&](std::span<std::byte> to) { return FillGroundFogChoice(frame, to); }, "fog choice");
+    Bytes scene = Filled(GROUND_SCENE_BYTES, [&](std::span<std::byte> to) { return FillGroundScene(frame, to); }, "scene");
+    Expect(RowIs(choice, 0, 0.0f, 0.0f, 0.0f, 0.0f) && RowIs(choice, 3, 1.0f, 0.0f, 0.0f, 2.0f), "two fogs: numbers 0 and 1, a count of 2");
+    Expect(WordAt(choice, 3 * ROW + 12) == 0x40000000u && WordAt(choice, 3 * ROW) == 0x3F800000u, "two fogs: the count and the number are floats");
+    Expect(FloatAt(scene, 12, 3) == 0.25f && FloatAt(scene, 14 + 12, 3) == 0.75f && FloatAt(scene, 14, 2) == 0.25f, "two fogs: each record at its number, weights 1 and 3 as shares");
+    Expect(RowsAreZero(scene, 28, 167) && FloatAt(scene, 168, 1) == 0.0f, "two fogs: no third record, the fogs are on");
+
+    frame.fogs = fogs;
+    choice = Filled(GROUND_FOG_CHOICE_BYTES, [&](std::span<std::byte> to) { return FillGroundFogChoice(frame, to); }, "fog choice");
+    scene = Filled(GROUND_SCENE_BYTES, [&](std::span<std::byte> to) { return FillGroundScene(frame, to); }, "scene");
+    Expect(RowIs(choice, 0, 0.0f, 0.0f, 0.0f, 0.0f) && RowIs(choice, 3, 1.0f, 2.0f, 3.0f, 4.0f), "four fogs: numbers 0 to 3, a count of 4");
+    Expect(WordAt(choice, 3 * ROW + 12) == 0x40800000u && WordAt(choice, 3 * ROW + 8) == 0x40400000u, "four fogs: the count and the numbers are floats");
+    Expect(FloatAt(scene, 12, 3) == 0.125f && FloatAt(scene, 14 + 12, 3) == 0.375f && FloatAt(scene, 28 + 12, 3) == 0.25f && FloatAt(scene, 42 + 12, 3) == 0.25f, "four fogs: the weights as shares of their sum");
+    Expect(FloatAt(scene, 42, 2) == 0.5f && RowsAreZero(scene, 56, 167), "four fogs: the fourth record at its number, no fifth");
+}
+
 void CheckThreads() {
     // Many threads fill their own memory from the same frame: every result is the one a single thread gets.
     GroundFrame frame = SomeFrame();
@@ -613,6 +642,7 @@ uint32_t RunGroundChecks() {
     CheckRecords();
     CheckDefaultsAndTraps();
     CheckOriginMoves();
+    CheckMixedFogs();
     CheckThreads();
     return g_failures;
 }
