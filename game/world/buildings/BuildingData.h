@@ -470,9 +470,10 @@ struct BuildingBatch {
 struct BuildingPointLight {
     CImVector color;
     C3Vector position;
-    float intensity = 0.0f;
+    /// Full light up to here, none from attenEnd on.
     float attenStart = 0.0f;
     float attenEnd = 0.0f;
+    float intensity = 0.0f;
 };
 
 /** The point lights of a group that go with one set of lights. */

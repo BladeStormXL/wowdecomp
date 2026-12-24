@@ -543,9 +543,19 @@ struct GroupLight {
     uint64_t green = 0;
     uint64_t blue = 0;
     uint64_t outside = 0;
+    uint32_t points = 0;
+    uint32_t pointsInOrder = 0;
+    float brightestPoint = 0.0f;
 
     void Add(const BuildingGroup& group) {
         this->ownAmbient += group.hasAmbientColor;
+
+        for (const BuildingPointLight& light : group.pointLights) {
+            this->points++;
+            this->pointsInOrder += light.attenStart < light.attenEnd;
+            this->brightestPoint = std::max(this->brightestPoint, light.intensity);
+        }
+
         this->vertices += group.colors.size();
 
         for (const CImVector& color : group.colors) {
@@ -1061,6 +1071,8 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
         printf("newer groups with an ambient colour of their own: %u; first colours: %llu vertices, red %llu, green %llu, blue %llu, outside %llu\n", modernLight.ownAmbient,
             static_cast<unsigned long long>(modernLight.vertices), static_cast<unsigned long long>(modernLight.red), static_cast<unsigned long long>(modernLight.green),
             static_cast<unsigned long long>(modernLight.blue), static_cast<unsigned long long>(modernLight.outside));
+        printf("point lights of the newer groups: %u, %u of them end after they start, the brightest %.2f\n", modernLight.points, modernLight.pointsInOrder,
+            static_cast<double>(modernLight.brightestPoint));
         textures.Print("textures");
         models.Print("models");
     }
