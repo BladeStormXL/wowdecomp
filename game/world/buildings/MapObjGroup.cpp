@@ -2058,9 +2058,11 @@ bool CMapObjGroup::QueryLighting(const C3Vector& point, uint32_t face, uint32_t 
     const BuildingRoot& root = *this->parent->root;
     const bool known = face < this->data->faces.Count();
 
-    // A newer group may have no colours: black, as its walls are drawn.
+    // A newer group may have no colours. Its walls are drawn as black ones then, with all of the light of outside between the two.
     if (root.filesByNumber && (!known || this->data->colors.empty())) {
-        *color = LightInRoom(root, *this->data, doodadSet, CImVector(), point);
+        CImVector floor;
+        floor.a = known && this->data->transBatchCount ? 0xFF : 0;
+        *color = LightInRoom(root, *this->data, doodadSet, floor, point);
         *flag = known ? this->data->faces.flags[face] & BuildingFace::F_TRANSITION : 0;
         return true;
     }

@@ -829,7 +829,7 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
                     s_scenes[s_scene].name.c_str(), lines.rootFlags, lines.rootAmbient, lines.groupsInside, lines.groupsWithColors, lines.groupsWithColors2, lines.groupsWithOwnAmbient,
                     lines.colorCount ? static_cast<double>(lines.colorSum) / static_cast<double>(lines.colorCount) : 0.0);
 
-                printf("%s: light in the rooms: %u floors, %u with a lamp, %u unlike their floor, mean of the brightest colour %.1f of 255\n", s_scenes[s_scene].name.c_str(), lines.floors,
+                printf("%s: light in the rooms: %u floors, %u with a lamp, %u unlike the rule of the walls, mean of the brightest colour %.1f of 255\n", s_scenes[s_scene].name.c_str(), lines.floors,
                     lines.floorsWithLamps, lines.floorsDifferent, lines.floors ? static_cast<double>(lines.floorSum) / lines.floors : 0.0);
 
                 if (lines.different || lines.floorsDifferent) {
