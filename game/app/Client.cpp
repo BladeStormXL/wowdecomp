@@ -2043,6 +2043,7 @@ static CVar* s_M2ForceAdditiveParticleSortVar;
 
 static CVar* s_M2BatchParticlesVar;
 static CVar* s_M2GpuParticlesVar;
+static CVar* s_M2GroupModelsVar;
 
 static CVar* s_M2BatchDoodadsVar;
 
@@ -2622,6 +2623,7 @@ uint32_t GetM2CvarFlags() {
     s_M2BatchDoodadsVar = CVar::Register("M2BatchDoodads", "combine doodads to reduce batch count", CVAR_FLAGS::CVAR_NONE, "1", BatchDoodadsCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     s_M2BatchParticlesVar = CVar::Register("M2BatchParticles", "combine particle emitters to reduce batch count", CVAR_FLAGS::CVAR_NONE, "1", BatchParticlesCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     s_M2GpuParticlesVar = M2RegisterGpuParticles();
+    s_M2GroupModelsVar = M2RegisterGroupModels();
     s_M2ForceAdditiveParticleSortVar = CVar::Register("M2ForceAdditiveParticleSort", "force all particles to sort as though they were additive", CVAR_FLAGS::CVAR_NONE, "0", ForceAdditiveParticleSortCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     s_M2FasterVar = CVar::Register("M2Faster", "end user control of scene optimization mode - (0-3)", CVAR_FLAGS::CVAR_NONE, "1", M2FasterChanged, CATEGORY_GRAPHICS, false, nullptr, false);
     s_M2FasterDebugVar = CVar::Register("M2FasterDebug", "programmer control of scene optimization mode", CVAR_FLAGS::CVAR_NONE, "0", M2DebugFasterChanged, CATEGORY_GRAPHICS, false, nullptr, false);
@@ -2646,6 +2648,10 @@ uint32_t GetM2CvarFlags() {
 
     if (s_M2GpuParticlesVar->m_intValue) {
         flags |= CM2Cache::CACHE_FLAGS::CACHE_GPU_PARTICLES;
+    }
+
+    if (s_M2GroupModelsVar->m_intValue) {
+        flags |= CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS;
     }
 
     if (s_M2ForceAdditiveParticleSortVar->m_intValue) {
