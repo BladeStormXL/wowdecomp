@@ -6,359 +6,17 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <deque>
 #include <memory>
 #include <numeric>
 #include <string>
 #include <thread>
 #include <vector>
-#include "engine/graphics/device/vulkan/WorldTables.h"
-#include "engine/graphics/device/world-programs/Formulas.h"
-#include "tools/gx-vulkan-test/Test.h"
+#include "tools/gx-vulkan-test/GroundScene.h"
 
 using namespace GxVk;
-
-/// The client's own says nothing either.
-struct HTEXTURE__ {
-    int32_t unused;
-};
+using namespace GroundTest;
 
 namespace {
-
-using Clock = std::chrono::steady_clock;
-
-double MillisecondsSince(Clock::time_point start) {
-    return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
-}
-
-constexpr uint32_t SIDE = 256;
-constexpr float CHUNK = 33.333332f;
-/// Pixels of a cell when a chunk fills the picture.
-constexpr uint32_t CELL = SIDE / 8;
-
-float MapLine(uint32_t number) {
-    return 17066.666f - static_cast<float>(number) * CHUNK;
-}
-
-/// Always the same numbers, from 0 to 1.
-struct Noise {
-    uint32_t state = 1;
-
-    float Next() {
-        this->state = this->state * 1664525 + 1013904223;
-        return static_cast<float>(this->state >> 8) / 16777216.0f;
-    }
-};
-
-struct Color {
-    int32_t red = 0;
-    int32_t green = 0;
-    int32_t blue = 0;
-};
-
-/** A texture of the client, for the ground: it may have no image yet, and gets others. */
-struct Picture : HTEXTURE__ {
-    Image image;
-    /// How often the ground asked for it, and how often it said that a view shows it.
-    uint32_t asked = 0;
-    uint32_t shown = 0;
-};
-
-/** What a chunk is made of, with all the memory a GroundChunk points to. */
-struct Source {
-    uint32_t number = 0;
-    uint32_t row = 512;
-    uint32_t column = 512;
-    std::array<float, GROUND_HEIGHTS> heights = {};
-    std::array<int8_t, GROUND_HEIGHTS * 3> normals = {};
-    std::vector<CImVector> colors;
-    uint64_t holes = 0;
-    std::vector<GroundLayer> layers;
-    GroundMix mix = GroundMix::Weights;
-    std::vector<uint8_t> weights;
-    std::vector<uint8_t> bakedShadow;
-
-    Source(uint32_t number, uint32_t row, uint32_t column) : number(number), row(row), column(column) {
-        for (uint32_t i = 0; i < GROUND_HEIGHTS; i++) {
-            this->normals[i * 3 + 2] = 127;
-        }
-    }
-
-    /// @param weight  the same everywhere; that of the first layer is what is left
-    Source& Add(HTEXTURE color, uint8_t weight = 0) {
-        GroundLayer layer;
-        layer.color = color;
-
-        if (!this->layers.empty()) {
-            this->weights.resize(this->weights.size() + GROUND_SQUARE_BYTES, weight);
-        }
-
-        this->layers.push_back(layer);
-        return *this;
-    }
-
-    GroundChunk Chunk() const {
-        return { this->number, this->row, this->column, this->heights, this->normals, this->colors, this->holes, this->layers, this->mix, this->weights, this->bakedShadow };
-    }
-};
-
-/** Looks at a point from far away, without perspective. */
-struct Camera {
-    C3Vector right = { 0.0f, -1.0f, 0.0f };
-    C3Vector up = { 1.0f, 0.0f, 0.0f };
-    C3Vector back = { 0.0f, 0.0f, 1.0f };
-    /// What the records are relative to, in the world, and the point relative to that.
-    C3Vector origin = { 0.0f, 0.0f, 0.0f };
-    C3Vector point = { 0.0f, 0.0f, 0.0f };
-    /// Yards from the middle of the picture to its border.
-    float reach = CHUNK / 2.0f;
-
-    /// From above, north up, on the middle of a chunk.
-    static Camera Above(uint32_t row, uint32_t column) {
-        Camera camera;
-        camera.origin = { MapLine(row), MapLine(column), 0.0f };
-        camera.point = { -CHUNK / 2.0f, -CHUNK / 2.0f, 0.0f };
-        return camera;
-    }
-
-    /// The world's directions to right, up and forward.
-    GroundMatrix Turn() const {
-        const C3Vector axes[3] = { this->right, this->up, -this->back };
-        GroundMatrix turn;
-
-        for (uint32_t axis = 0; axis < 3; axis++) {
-            turn.m[axis] = axes[axis].x;
-            turn.m[4 + axis] = axes[axis].y;
-            turn.m[8 + axis] = axes[axis].z;
-        }
-
-        // Nobody reads these.
-        turn.m[12] = turn.m[3] = 1000.0f;
-        return turn;
-    }
-
-    ViewGpu View() const {
-        constexpr float DEPTH = 2000.0f;
-        const float axes[3][3] = { { this->right.x, this->right.y, this->right.z }, { this->up.x, this->up.y, this->up.z }, { -this->back.x, -this->back.y, -this->back.z } };
-        const float place[3] = { this->point.x, this->point.y, this->point.z };
-        const float scale[3] = { 1.0f / this->reach, 1.0f / this->reach, 1.0f / DEPTH };
-        const float middle[3] = { 0.0f, 0.0f, 0.5f };
-        ViewGpu view = {};
-
-        for (uint32_t axis = 0; axis < 3; axis++) {
-            const float along = axes[axis][0] * place[0] + axes[axis][1] * place[1] + axes[axis][2] * place[2];
-
-            for (uint32_t i = 0; i < 3; i++) {
-                view.viewProjection[i * 4 + axis] = axes[axis][i] * scale[axis];
-                view.toView[axis * 4 + i] = axes[axis][i];
-            }
-
-            view.viewProjection[12 + axis] = middle[axis] - along * scale[axis];
-            view.toView[axis * 4 + 3] = -along;
-        }
-
-        view.viewProjection[15] = 1.0f;
-        return view;
-    }
-};
-
-/** The ground, the tables of a frame and the textures of a check. */
-class Scene {
-    public:
-    explicit Scene(Test& test) : m_test(test) {
-        this->m_tables.Create(test.context, test.frames);
-        this->MakeGround();
-        SamplerDesc sampler;
-        sampler.mips = true;
-        this->m_clamps = test.bindless.Sampler(sampler);
-        sampler.wrapU = sampler.wrapV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-        this->m_repeats = test.bindless.Sampler(sampler);
-        test.MakeTargets(SIDE, SIDE);
-    }
-
-    ~Scene() {
-        this->m_ground.Destroy();
-        this->m_test.frames.Finish();
-        this->m_tables.Destroy();
-
-        for (Picture& picture : this->m_pictures) {
-            this->m_test.context.DestroyImage(picture.image);
-        }
-    }
-
-    Scene(const Scene&) = delete;
-    Scene& operator=(const Scene&) = delete;
-
-    void MakeGround() {
-        this->m_ground.Create(this->m_test.context, this->m_test.frames, this->m_test.bindless, this->m_test.pipelines,
-            [](void*, HTEXTURE texture, bool shown) {
-                Picture& picture = *static_cast<Picture*>(texture);
-                picture.asked++;
-                picture.shown += shown;
-                return GroundPicture{ picture.image.view, picture.image.number };
-            },
-            nullptr);
-    }
-
-    /// Gives a texture an image of `side` texels on a side, red first.
-    void Fill(Picture& picture, uint32_t side, const std::vector<uint8_t>& texels) {
-        ImageDesc desc;
-        desc.format = VK_FORMAT_R8G8B8A8_UNORM;
-        desc.width = desc.height = side;
-        desc.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-        this->m_test.frames.Retire(picture.image);
-        picture.image = this->m_test.context.CreateImage(desc);
-        const Slice slice = this->m_test.frames.Upload(texels.size(), 16);
-        memcpy(slice.data, texels.data(), texels.size());
-        const VkCommandBuffer uploads = this->m_test.frames.Uploads();
-        Transition(uploads, picture.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-        VkBufferImageCopy region = {};
-        region.bufferOffset = slice.offset;
-        region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-        region.imageExtent = { side, side, 1 };
-        vkCmdCopyBufferToImage(uploads, slice.buffer, picture.image.handle, picture.image.layout, 1, &region);
-        Transition(uploads, picture.image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-    }
-
-    void Fill(Picture& picture, const Color& color, uint8_t height = 255) {
-        this->Fill(picture, 1, { static_cast<uint8_t>(color.red), static_cast<uint8_t>(color.green), static_cast<uint8_t>(color.blue), height });
-    }
-
-    /// One without an image: it is loading.
-    Picture* AddPicture() { return &this->m_pictures.emplace_back(); }
-
-    Picture* AddPicture(const Color& color, uint8_t height = 255) {
-        Picture* const picture = this->AddPicture();
-        this->Fill(*picture, color, height);
-        return picture;
-    }
-
-    /// Four halves of a square of noise would be alike: every texel is another.
-    Picture* AddNoise(uint32_t seed) {
-        Noise noise = { seed };
-        std::vector<uint8_t> texels(32 * 32 * 4);
-        std::generate(texels.begin(), texels.end(), [&noise] { return static_cast<uint8_t>(noise.Next() * 255.0f); });
-        Picture* const picture = this->AddPicture();
-        this->Fill(*picture, 32, texels);
-        return picture;
-    }
-
-    std::span<const uint32_t> Prepare(const Camera& camera, std::span<const uint32_t> visible) {
-        GroundTables tables;
-        tables.view = this->m_tables.Resolve(this->m_tables.AddView(camera.View()));
-        tables.light = this->m_hasLight ? this->m_tables.Resolve(this->m_tables.AddLight(this->m_light, {})) : 0;
-        tables.tables = this->m_tables.Root();
-        tables.layerSampler = this->m_repeats;
-        tables.clampSampler = this->m_clamps;
-        GroundView view;
-        view.origin = camera.origin;
-        view.camera.place = { camera.origin.x + camera.point.x, camera.origin.y + camera.point.y, 100.0f };
-        view.camera.turn = camera.Turn();
-        view.lastCamera = view.camera;
-        view.lastCamera.place.x += 2.0f;
-        const GroundFog fogs[2] = { { .weight = 0.75f }, { .weight = 0.25f } };
-        view.fogs = fogs;
-        view.time = this->m_time;
-        view.width = this->m_test.color.width;
-        view.height = this->m_test.color.height;
-        return this->m_ground.Prepare(view, tables, { this->m_test.desc.colorFormat, this->m_test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT }, visible);
-    }
-
-    /// Draws what was prepared, on blue.
-    uint32_t Draw(VkCullModeFlags culling = VK_CULL_MODE_NONE) {
-        const VkCommandBuffer commands = this->m_test.BeginPass();
-        vkCmdSetCullMode(commands, culling);
-        const uint32_t drawn = this->m_ground.Draw(commands);
-        vkCmdEndRendering(commands);
-        return drawn;
-    }
-
-    void EndFrame() {
-        this->m_test.frames.Finish();
-        this->m_tables.EndFrame();
-    }
-
-    /// Frames until all the pipelines a view asks for are there, 10 seconds at most.
-    bool WaitForPipelines(const Camera& camera, std::span<const uint32_t> visible) {
-        const auto end = Clock::now() + std::chrono::seconds(10);
-
-        do {
-            this->Prepare(camera, visible);
-            this->EndFrame();
-
-            if (!this->m_ground.InUse().pipelinesWaiting) {
-                return true;
-            }
-
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        } while (Clock::now() < end);
-
-        return false;
-    }
-
-    /// A frame, once its pipelines are there, read back. @return the chunks drawn
-    uint32_t Show(const Camera& camera, std::span<const uint32_t> visible, VkCullModeFlags culling = VK_CULL_MODE_NONE) {
-        this->WaitForPipelines(camera, visible);
-        this->Prepare(camera, visible);
-        const uint32_t drawn = this->Draw(culling);
-        this->m_test.ReadBack();
-        this->m_tables.EndFrame();
-        return drawn;
-    }
-
-    uint32_t Show(const Camera& camera, std::initializer_list<uint32_t> visible, VkCullModeFlags culling = VK_CULL_MODE_NONE) {
-        return this->Show(camera, std::span(visible.begin(), visible.size()), culling);
-    }
-
-    std::vector<uint8_t> Pixels() const { return { this->m_test.readback.mapped, this->m_test.readback.mapped + SIDE * SIDE * 4 }; }
-
-    bool Shows(uint32_t x, uint32_t y, const Color& color, int32_t tolerance = 2) const {
-        const uint8_t* const pixel = this->m_test.Pixel(x, y);
-        const bool same = abs(pixel[2] - color.red) <= tolerance && abs(pixel[1] - color.green) <= tolerance && abs(pixel[0] - color.blue) <= tolerance;
-
-        if (!same) {
-            printf("  pixel %u %u is %u %u %u, not %d %d %d\n", x, y, pixel[2], pixel[1], pixel[0], color.red, color.green, color.blue);
-        }
-
-        return same;
-    }
-
-    /// The pixels nothing was drawn on.
-    uint32_t CountBackground() const {
-        uint32_t count = 0;
-
-        for (uint32_t i = 0; i < SIDE * SIDE; i++) {
-            const uint8_t* const pixel = this->m_test.Pixel(i % SIDE, i / SIDE);
-            count += pixel[0] == 255 && !pixel[1] && !pixel[2];
-        }
-
-        return count;
-    }
-
-    void SetLight(const LightGpu& light) {
-        this->m_light = light;
-        this->m_hasLight = true;
-    }
-
-    Test& m_test;
-    WorldTables m_tables;
-    Ground m_ground;
-    double m_time = 0.0;
-
-    private:
-    std::deque<Picture> m_pictures;
-    LightGpu m_light = {};
-    bool m_hasLight = false;
-    uint32_t m_repeats = 0;
-    uint32_t m_clamps = 0;
-};
-
-constexpr uint32_t MIDDLE = SIDE / 2 + 3;
-
-/// Colors no two of which are alike, none with much blue: the background is blue.
-constexpr Color COLORS[GROUND_MAX_LAYERS] = { { 200, 40, 20 }, { 20, 200, 60 }, { 90, 90, 100 }, { 240, 220, 10 }, { 10, 120, 80 }, { 160, 10, 90 }, { 60, 230, 30 }, { 120, 60, 0 } };
-constexpr uint8_t WEIGHTS[GROUND_MAX_LAYERS] = { 0, 40, 25, 50, 30, 20, 35, 15 };
-constexpr uint8_t LAYER_HEIGHTS[GROUND_MAX_LAYERS] = { 128, 255, 64, 200, 230, 100, 180, 250 };
 
 /// What the layers above give together, as the programs mix them.
 Color Mix(uint32_t layers, GroundMix mix) {
@@ -381,11 +39,12 @@ Color Mix(uint32_t layers, GroundMix mix) {
         parts[0] = left;
     }
 
-    if (mix == GroundMix::Heights) {
+    // By the weights alone, all layers are as high.
+    if (mix != GroundMix::Over) {
         float highest = 0.0f;
 
         for (uint32_t i = 0; i < layers; i++) {
-            parts[i] *= LAYER_HEIGHTS[i] / 255.0f * 2.0f + 0.25f;
+            parts[i] *= mix == GroundMix::Heights ? LAYER_HEIGHTS[i] / 255.0f * 2.0f + 0.25f : 1.0f;
             highest = std::max(highest, parts[i]);
         }
 
@@ -661,51 +320,6 @@ void CheckPictures(Test& test) {
     Expect(scene.Show(camera, both) == 2, "and the other chunk is drawn with the next one");
 }
 
-/// Ground that goes up and down. @param change  each chunk has its heights wrong by that much at most
-Source MakeHills(uint32_t number, uint32_t row, uint32_t column, uint32_t rowInScene, uint32_t columnInScene, HTEXTURE const (&pictures)[4], float change) {
-    Source source(number, row, column);
-    Noise noise = { rowInScene * 64 + columnInScene + 1 };
-    const float wrong = (noise.Next() - 0.5f) * 2.0f * change;
-
-    for (uint32_t i = 0; i < GROUND_HEIGHTS; i++) {
-        const bool centre = i % 17 > 8;
-        const float x = static_cast<float>(rowInScene * 8 + i / 17) + (centre ? 0.5f : 0.0f);
-        const float y = static_cast<float>(columnInScene * 8 + (centre ? i % 17 - 9 : i % 17)) + (centre ? 0.5f : 0.0f);
-        source.heights[i] = std::sin(x * 0.7f) * std::cos(y * 0.5f) * 1.5f + wrong;
-        source.normals[i * 3] = static_cast<int8_t>(std::cos(x * 0.7f) * 60.0f);
-        source.normals[i * 3 + 1] = static_cast<int8_t>(std::sin(y * 0.5f) * 60.0f);
-        source.normals[i * 3 + 2] = 100;
-    }
-
-    for (HTEXTURE picture : pictures) {
-        source.Add(picture);
-        source.layers.back().heightScale = 1.0f;
-        source.layers.back().heights = picture;
-    }
-
-    std::generate(source.weights.begin(), source.weights.end(), [&noise] { return static_cast<uint8_t>(noise.Next() * 85.0f); });
-    source.mix = GroundMix::Heights;
-    return source;
-}
-
-/// @param pictures  filled with noise without blue, so that the background is seen
-void MakePictures(Scene& scene, HTEXTURE (&pictures)[4]) {
-    for (uint32_t i = 0; i < 4; i++) {
-        pictures[i] = scene.AddNoise(i + 1);
-    }
-}
-
-LightGpu MakeSun() {
-    LightGpu light = {};
-    light.rule = GXVK_LIGHT_TINTED;
-    light.sunDirection[0] = -0.6f;
-    light.sunDirection[2] = -0.8f;
-    std::fill_n(light.sunColor, 3, 0.5f);
-    std::fill_n(light.ambient, 3, 0.3f);
-    light.fogOffset = 1.0f;
-    return light;
-}
-
 /// Looks along the borders of chunks from all four sides, low over the ground.
 void CheckBorders(Test& test, uint32_t firstRow, uint32_t firstColumn, const char* what) {
     Scene scene(test);
@@ -757,17 +371,6 @@ std::vector<uint8_t> ReadVertices(Scene& scene, uint32_t number) {
     std::vector<uint8_t> bytes(back.mapped, back.mapped + BYTES);
     test.context.DestroyBuffer(back);
     return bytes;
-}
-
-/// @return the pixels that differ by more than `tolerance` in a channel
-uint32_t CountDifferent(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b, int32_t tolerance) {
-    uint32_t count = 0;
-
-    for (size_t i = 0; i < a.size(); i += 4) {
-        count += abs(a[i] - b[i]) > tolerance || abs(a[i + 1] - b[i + 1]) > tolerance || abs(a[i + 2] - b[i + 2]) > tolerance;
-    }
-
-    return count;
 }
 
 /// A corner of a tile, with walls on two sides, seen after the camera has come from far away.
@@ -860,7 +463,7 @@ void CheckFarPlaces(Test& test) {
 class LargeBlocks final : public GroundPrograms {
     public:
     Sizes BlockSizes() const override { return { 2880 + 256, 848, 288, 0 }; }
-    Pair Find(Pipelines& pipelines, const GroundKind& kind) const override { return kind.manyLayers ? Pair() : this->m_own->Find(pipelines, kind); }
+    Found Find(Pipelines& pipelines, const GroundKind& kind) override { return kind.manyLayers ? Found() : this->m_own->Find(pipelines, kind); }
 
     void FillView(const GroundFrame& frame, std::span<uint8_t> to) const override {
         this->m_own->FillView(frame, to);
@@ -925,6 +528,9 @@ void CheckPrograms(Test& test) {
     scene.m_ground.ChunkMade(many.Chunk());
     const Camera camera = Camera::Above(300, 300);
     const uint32_t both[2] = { 0, 1 };
+    scene.Show(Camera::Above(300, 301), both);
+    const uint8_t* const pixel = test.Pixel(MIDDLE, MIDDLE);
+    const Color drawnByOwn = { pixel[2], pixel[1], pixel[0] };
     const bool own = scene.Show(camera, both) == 2;
     const auto others = std::make_shared<LargeBlocks>();
 
@@ -937,8 +543,11 @@ void CheckPrograms(Test& test) {
     test.ReadBack();
     scene.m_tables.EndFrame();
     Expect(own && kept && scene.Shows(MIDDLE, MIDDLE, { 200, 40, 20 }), "other programs wait for the next submission");
-    Expect(scene.Show(camera, both) == 1 && scene.m_ground.LeftOut().noPipeline == 1 && scene.Shows(MIDDLE, MIDDLE, { 200, 40, 20 }),
-        "then they draw, from blocks of their own sizes, and a chunk they have no program for is given back");
+    Expect(scene.Show(camera, both) == 2 && scene.Shows(MIDDLE, MIDDLE, { 200, 40, 20 }) && scene.m_ground.WhoDraws({ false, GroundMix::Weights }) == Ground::DrawnBy::Others,
+        "then they draw, from blocks of their own sizes");
+    scene.Show(Camera::Above(300, 301), both);
+    Expect(scene.Shows(MIDDLE, MIDDLE, drawnByOwn) && scene.m_ground.WhoDraws({ true, GroundMix::Weights }) == Ground::DrawnBy::Own, "and a chunk they have no program for is drawn by ours");
+    scene.Show(camera, both);
     Expect(others->m_addresses && others->m_addresses % 16 == 0, "their blocks are at multiples of 16");
     Expect(std::fabs(others->m_eye.x) <= CHUNK && std::fabs(others->m_eye.y) <= CHUNK, "the eye they get is near the origin of the ground");
     Expect(others->m_flat, "a layer that has neither a scale nor an offset for its heights has an offset of one");
@@ -971,7 +580,7 @@ void CheckPrograms(Test& test) {
         "each picture of the screen has a slot, and another image behind it writes no record");
     test.MakeTargets(SIDE, SIDE / 2);
     scene.Show(camera, both);
-    Expect(others->m_layers == layers + 2 && others->m_screen == slots, "a new size of the screen writes the blocks again, with the same slots");
+    Expect(others->m_layers == layers + 1 && others->m_screen == slots, "a new size of the screen writes the layers again, with the same slots");
     test.MakeTargets(SIDE, SIDE);
     scene.m_ground.SetPrograms(nullptr);
     Expect(scene.Show(camera, both) == 2, "ours come back");
