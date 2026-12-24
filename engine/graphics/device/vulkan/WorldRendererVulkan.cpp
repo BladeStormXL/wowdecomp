@@ -122,6 +122,7 @@ uint32_t WorldRendererVulkan::TextureWord(CGxTex* texture) {
         kind |= texture->m_format == GxTex_D24X8 ? GXVK_SAMPLER_COMPARE : 0;
         kind |= texture->m_format == GxTex_R32F ? GXVK_SAMPLER_NUMBERS : 0;
 
+        texture->m_lastUsed.store(this->m_device.m_videoMemory.clock, std::memory_order_relaxed);
         const std::lock_guard lock(this->m_textureMutex);
 
         if (!texture->m_number) {

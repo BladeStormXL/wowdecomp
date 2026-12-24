@@ -70,6 +70,29 @@ struct CGxAppRenderState {
 
 using GxDeviceCallback = void (__fastcall*)();
 
+/**
+ * How much video memory is in use, looked at once a second, and more often while it is short.
+ */
+struct GxVideoMemory {
+    uint64_t used = 0;
+    /// What the system lets the client have.
+    uint64_t budget = 0;
+    /// The part of what is used that is the memory of the textures, blocks of it for the most part, and what the textures fill of that.
+    uint64_t textureBlocks = 0;
+    uint64_t textures = 0;
+    uint64_t textureBlockSize = 0;
+    /// How many textures lack levels, as it is now.
+    uint32_t lacking = 0;
+    /// How many times it was looked at.
+    uint32_t looks = 0;
+    /// The milliseconds during which frames were made, at the last look.
+    uint32_t clock = 0;
+    /// There is little left: what the picture does without is not kept.
+    bool isShort = false;
+    /// The window has the focus: without it the budget may be low for as long as another program is in front.
+    bool hasFocus = false;
+};
+
 class CGxDevice {
     public:
     struct TextureTarget {
@@ -168,8 +191,7 @@ class CGxDevice {
     uint32_t m_cursor [1024];
     CGxTex* m_cursorTexture;
     float m_cursorDepth;
-    /// The card has little memory left: what the picture does without is not kept in it.
-    bool m_videoMemoryIsShort = false;
+    GxVideoMemory m_videoMemory;
 
     protected:
     virtual void ITexMarkAsUpdated(CGxTex* texId);
@@ -269,6 +291,19 @@ class CGxDevice {
     virtual int32_t TexCopy(CGxTex* dest, const C2iVector& destPos, const C2iVector& sourcePos, const C2iVector& size, uint32_t level, uint32_t plane) = 0;
     virtual int32_t TexStretch(CGxTex* dest, const CiRect* destRect, const CiRect* sourceRect, uint32_t level, uint32_t face) = 0;
     virtual void TexSetCacheSize(uint32_t size);
+    /**
+     * Gives a texture an image without its largest levels, or with them again. Between two frames, or while its own function has its
+     * texels ready. What the texture is stays the same for all who hold it: its size, its number and its CGxTex.
+     *
+     * The levels that stay are copied by the card. When it gets more than it has, all of them are asked from its function.
+     *
+     * @return false when nothing changed: the texture has no image yet, or there is no memory for another
+     */
+    virtual bool TexSetDroppedLevels(CGxTex* texId, uint32_t dropped);
+    /// Tells how many levels the image of a texture lacks, or will when it is made. TexSetDroppedLevels does it itself.
+    void TexCountDropped(CGxTex* texId, uint32_t dropped);
+    /// For how many milliseconds of GxVideoMemory::clock no draw has used a texture, to about a second.
+    virtual uint32_t TexIdleTime(const CGxTex* texId);
     virtual void QueryCreate(CGxQuery*& query, EGxQueryType type);
     virtual void QueryDestroy(CGxQuery*& query);
     virtual bool QueryBegin(CGxQuery* query) = 0;

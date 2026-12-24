@@ -30,6 +30,8 @@ struct CShadowBand {
     C3Vector m_dir;
     uint32_t m_updateCount;
     uint32_t m_current;
+    /// TextureLevelsReturns when it was last drawn: it is kept while the camera stays.
+    uint32_t m_returns;
     /// The light the map was drawn with: a map kept from an earlier frame is read with the light of its own time.
     C3Vector m_sunDir;
 

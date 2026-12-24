@@ -513,6 +513,53 @@ static void CheckDrawCost(Test& test) {
     Expect(TrianglePixels(test), "they drew the triangle");
 }
 
+#ifdef WOWDECOMP_DEBUG_FEATURES
+/// A card with room for one object of 64 MB: another one waits for the thread that destroys the first.
+static void CheckFullMemory() {
+    constexpr VkDeviceSize BYTES = 64ull * 1024 * 1024;
+    SetEnvironmentVariableA("WOW_VK_HEAP", "100");
+    Context context;
+    Frames frames;
+
+    if (!context.Create() || !frames.Create(context)) {
+        Expect(false, "a device with little memory is made");
+        return;
+    }
+
+    ImageDesc desc;
+    desc.format = VK_FORMAT_R8G8B8A8_UNORM;
+    desc.width = 4096;
+    desc.height = 4096;
+    desc.mips = 1;
+    desc.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    desc.texture = true;
+    desc.name = "Full memory";
+    const auto wait = [&] { context.m_releases->Add([] { Sleep(30); }); };
+    const auto onCard = [&](VmaAllocation allocation) {
+        VkMemoryPropertyFlags flags = 0;
+        vmaGetAllocationMemoryProperties(context.m_allocator, allocation, &flags);
+        return (flags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0;
+    };
+    Buffer buffer = context.CreateBuffer(BYTES, VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Device, "Full memory");
+    Expect(buffer.handle && onCard(buffer.allocation), "the first object has room");
+    Image image = context.CreateImage(desc);
+    Expect(!image.handle || !onCard(image.allocation), "the second has none while the first is in use");
+    context.DestroyImage(image);
+    wait();
+    frames.Release(buffer);
+    image = context.CreateImage(desc);
+    Expect(image.handle && onCard(image.allocation), "an image waits for what is being destroyed");
+    wait();
+    context.m_releases->Add(image);
+    buffer = context.CreateBuffer(BYTES, VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Device, "Full memory");
+    Expect(buffer.handle && onCard(buffer.allocation), "and so does a buffer");
+    frames.Release(buffer);
+    frames.Destroy();
+    context.Destroy();
+    SetEnvironmentVariableA("WOW_VK_HEAP", nullptr);
+}
+#endif
+
 int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
 
@@ -596,6 +643,9 @@ int main() {
         test.Destroy();
     }
 
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    CheckFullMemory();
+#endif
     DestroyWindow(window);
     DeleteFileA(cacheFile.c_str());
     Expect(s_validation == 0, "the validation layer said nothing");

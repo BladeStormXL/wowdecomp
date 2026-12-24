@@ -130,6 +130,20 @@ void CGxDevice::PrimLineWidth(float width) {
 void CGxDevice::TexSetCacheSize(uint32_t size) {
 }
 
+bool CGxDevice::TexSetDroppedLevels(CGxTex* texId, uint32_t dropped) {
+    return false;
+}
+
+void CGxDevice::TexCountDropped(CGxTex* texId, uint32_t dropped) {
+    this->m_videoMemory.lacking -= texId->m_droppedLevels != 0;
+    this->m_videoMemory.lacking += dropped != 0;
+    texId->m_droppedLevels = static_cast<uint8_t>(dropped);
+}
+
+uint32_t CGxDevice::TexIdleTime(const CGxTex* texId) {
+    return this->m_videoMemory.clock - texId->m_lastUsed.load(std::memory_order_relaxed);
+}
+
 int32_t CGxDevice::DeviceCreate(GxWindowProc windowProc, const CGxFormat& format) {
     this->m_windowProc = windowProc;
     return this->DeviceSetFormat(format);
@@ -887,6 +901,8 @@ void CGxDevice::TexDestroy(CGxTex* texId) {
     GxPerfSubtract(GxPerf_TextureBytes, this->ITexBitsSize(texId, 0xFFFFFFFF, 0xFFFFFFFF));
 #endif
 
+    this->TexCountDropped(texId, 0);
+
     // Port: a pop of the render states must not bring the texture back. The Direct3D 9 devices kept it for a while instead.
     for (uint32_t i = 0; i < this->m_pushedStates.Count(); i++) {
         CGxPushedRenderState& pushed = this->m_pushedStates[i];
@@ -1604,7 +1620,7 @@ void CGxDevice::ITexWHDStartEnd(CGxTex* texId, uint32_t& width, uint32_t& height
         }
     }
 
-    baseMip = this->m_baseMipLevel < mipCount - 1 ? this->m_baseMipLevel : mipCount - 1;
+    baseMip = std::min(this->m_baseMipLevel + texId->m_droppedLevels, mipCount - 1);
     width >>= baseMip;
     height >>= baseMip;
 

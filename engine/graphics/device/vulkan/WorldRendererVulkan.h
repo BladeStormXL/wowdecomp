@@ -32,6 +32,10 @@ class WorldRendererVulkan final : public WorldRenderer {
     /// The image or the texels of a texture that has a number are no longer those the next draw needs.
     void TextureChanged(CGxTex* texture);
     void TextureDestroyed(CGxTex* texture);
+    /// WorldTables::MarkTextures.
+    void MarkTextures(uint32_t time) { this->m_tables.MarkTextures(time); }
+    /// WorldTables::LastUse.
+    uint32_t LastUse(uint32_t texture) { return this->m_tables.LastUse(texture); }
     /// How all the textures of the world are sampled, whatever their own flags say.
     void SetTextureFilter(EGxTexFilter filter, uint32_t anisotropy);
 

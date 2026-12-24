@@ -344,6 +344,7 @@ void CGxDeviceVulkan::IDestroyDevice() {
     }
 
     this->m_vk.Destroy();
+    this->m_emptiedBlock = VK_NULL_HANDLE;
 }
 
 void CGxDeviceVulkan::IRestoreDevice() {
@@ -530,22 +531,166 @@ void CGxDeviceVulkan::ISceneBegin() {
 }
 
 void CGxDeviceVulkan::ICheckVideoMemory() {
-    constexpr uint64_t PERIOD_NS = 1000000000;
+    GxVideoMemory& memory = this->m_videoMemory;
+    const uint64_t period = memory.isShort ? 250000000 : 1000000000;
     const uint64_t now = OsGetTimeNs();
+    const uint64_t elapsed = now - this->m_videoMemoryCheckedNs;
 
-    if (now - this->m_videoMemoryCheckedNs < PERIOD_NS) {
+    if (elapsed < period) {
         return;
     }
 
     this->m_videoMemoryCheckedNs = now;
     const GxVk::VideoMemoryUse use = this->m_vk.VideoMemoryInUse();
     // Two limits, so that what is given back does not end the shortage that had it given back.
-    const bool isShort = use.used > use.budget / 100 * (this->m_videoMemoryIsShort ? 80 : 90);
+    const bool isShort = use.used > use.budget / 100 * (memory.isShort ? 80 : 90);
 
-    if (isShort != this->m_videoMemoryIsShort) {
+    if (isShort != memory.isShort) {
         CGxDevice::Log("Vulkan: video memory is %s: %llu MB in use of the %llu Windows gives", isShort ? "short" : "no longer short", static_cast<unsigned long long>(use.used >> 20),
             static_cast<unsigned long long>(use.budget >> 20));
-        this->m_videoMemoryIsShort = isShort;
+        memory.isShort = isShort;
+    }
+
+    // A device made again has forgotten it.
+    this->m_frames.SetShort(isShort);
+
+    memory.used = use.used;
+    memory.budget = use.budget;
+    memory.textureBlocks = use.textureBlocks + this->m_texturesOutside;
+    // The budget of a test is no other program's doing, and its window may never have the focus.
+    memory.hasFocus = this->m_windowFocus || use.forced;
+    memory.textureBlockSize = this->m_vk.m_textureBlockBytes;
+    memory.looks++;
+    // A time without frames leaves no texture unused, and a window that is not shown is given frames that draw nothing.
+    if (this->m_windowVisible) {
+        memory.clock += static_cast<uint32_t>(std::min<uint64_t>(elapsed, 2000000000) / 1000000);
+    }
+
+    this->ICheckTextureBlocks();
+    this->m_world->MarkTextures(memory.clock);
+
+    if (use.forced) {
+        CGxDevice::Log("Vulkan: %u ms, %llu MB in use of %llu, the textures fill %llu of %llu, %llu for uploads", memory.clock, static_cast<unsigned long long>(memory.used >> 20), static_cast<unsigned long long>(memory.budget >> 20),
+            static_cast<unsigned long long>(memory.textures >> 20), static_cast<unsigned long long>(memory.textureBlocks >> 20), static_cast<unsigned long long>(use.uploadBlocks >> 20));
+    }
+}
+
+void CGxDeviceVulkan::ICheckTextureBlocks() {
+    const GxVideoMemory& memory = this->m_videoMemory;
+    this->m_emptiedBlock = VK_NULL_HANDLE;
+
+    if (!memory.isShort || this->m_textureBlocks.size() < 2) {
+        return;
+    }
+
+    uint64_t filled = 0;
+
+    for (const TextureBlock& block : this->m_textureBlocks) {
+        filled += block.used;
+    }
+
+    if (memory.textureBlocks < this->m_texturesOutside + filled + memory.textureBlockSize * 5 / 4) {
+        return;
+    }
+
+    // The others have to have room for all of it, and some to spare: a texture does not fit in every gap.
+    const TextureBlock& least = *std::ranges::min_element(this->m_textureBlocks, {}, &TextureBlock::used);
+
+    if ((this->m_textureBlocks.size() - 1) * memory.textureBlockSize - (filled - least.used) > least.used + least.used / 4) {
+        this->m_emptiedBlock = least.memory;
+    }
+}
+
+void CGxDeviceVulkan::IEmptyTextureBlock() {
+    constexpr VkDeviceSize FRAME_BYTES = 4 * 1024 * 1024;
+
+    if (!this->m_emptiedBlock) {
+        return;
+    }
+
+    const auto block = std::ranges::find(this->m_textureBlocks, this->m_emptiedBlock, &TextureBlock::memory);
+
+    if (block == this->m_textureBlocks.end()) {
+        this->m_emptiedBlock = VK_NULL_HANDLE;
+        return;
+    }
+
+    // A copy: each one that moves leaves the list, which goes with the last of them.
+    const std::vector<CGxTex*> textures = block->textures;
+    VkDeviceSize moved = 0;
+
+    for (CGxTex* texId : textures) {
+        const Texture* texture = static_cast<const Texture*>(texId->m_apiSpecificData);
+
+        if (texture->image.layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+            continue;
+        }
+
+        if (moved >= FRAME_BYTES) {
+            return;
+        }
+
+        const VkDeviceSize bytes = texture->bytes;
+
+        if (!this->ITexMove(texId)) {
+            break;
+        }
+
+        moved += bytes;
+    }
+
+    this->m_emptiedBlock = VK_NULL_HANDLE;
+}
+
+void CGxDeviceVulkan::ITexPlaced(CGxTex* texId) {
+    Texture& texture = *static_cast<Texture*>(texId->m_apiSpecificData);
+
+    if (texId->m_flags.m_renderTarget || texId->m_format == GxTex_D24X8) {
+        return;
+    }
+
+    VmaAllocationInfo place = {};
+    vmaGetAllocationInfo(this->m_vk.m_allocator, texture.image.allocation, &place);
+    texture.bytes = place.size;
+    this->m_videoMemory.textures += place.size;
+
+    if (!texture.image.inTextureMemory) {
+        this->m_texturesOutside += place.size;
+        return;
+    }
+
+    auto block = std::ranges::find(this->m_textureBlocks, place.deviceMemory, &TextureBlock::memory);
+
+    if (block == this->m_textureBlocks.end()) {
+        block = this->m_textureBlocks.insert(block, { place.deviceMemory });
+    }
+
+    texture.memory = place.deviceMemory;
+    texture.place = static_cast<uint32_t>(block->textures.size());
+    block->used += place.size;
+    block->textures.push_back(texId);
+}
+
+void CGxDeviceVulkan::ITexTaken(Texture& texture) {
+    this->m_videoMemory.textures -= texture.bytes;
+
+    if (!texture.memory) {
+        this->m_texturesOutside -= texture.bytes;
+        texture.bytes = 0;
+        return;
+    }
+
+    const auto block = std::ranges::find(this->m_textureBlocks, texture.memory, &TextureBlock::memory);
+    CGxTex* last = block->textures.back();
+    static_cast<Texture*>(last->m_apiSpecificData)->place = texture.place;
+    block->textures[texture.place] = last;
+    block->textures.pop_back();
+    block->used -= texture.bytes;
+    texture.memory = VK_NULL_HANDLE;
+    texture.bytes = 0;
+
+    if (block->textures.empty()) {
+        this->m_textureBlocks.erase(block);
     }
 }
 
@@ -562,6 +707,7 @@ void CGxDeviceVulkan::ScenePresent() {
         }
 
         this->IPassEnd();
+        this->IEmptyTextureBlock();
 
         // One frame of lag at most: the GPU has finished the last frame before it is given this one.
         if (this->m_format.fixLag) {

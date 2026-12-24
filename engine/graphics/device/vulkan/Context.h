@@ -45,7 +45,15 @@ struct Features {
 struct VideoMemoryUse {
     uint64_t used = 0;
     uint64_t budget = 0;
+    /// The part of it the blocks of the textures take (Context::m_textureMemory).
+    uint64_t textureBlocks = 0;
+    /// The same for the blocks the uploads are written in (m_uploadMemory).
+    uint64_t uploadBlocks = 0;
+    /// The budget is that of a test.
+    bool forced = false;
 };
+
+class Releases;
 
 /**
  * The instance, the GPU, the device and its queue: everything that lives as long as the graphics device.
@@ -61,6 +69,18 @@ class Context {
     uint32_t m_queueFamily = 0;
     VkQueue m_queue = VK_NULL_HANDLE;
     VmaAllocator m_allocator = VK_NULL_HANDLE;
+    /**
+     * Where the textures are (ImageDesc::texture), in small blocks: a block goes back to the driver once nothing is left in it. Null
+     * on a GPU that has no such memory; the textures are then with the rest, as is one larger than a block.
+     */
+    VmaPool m_textureMemory = VK_NULL_HANDLE;
+    VkDeviceSize m_textureBlockBytes = 0;
+    /// The one of BufferMemory::UploadBlock, once there is one.
+    VmaPool m_uploadMemory = VK_NULL_HANDLE;
+    /// The log has said once that video memory is full.
+    bool m_toldSystemMemory = false;
+    /// What the GPU is done with, some of it perhaps not destroyed yet: an object that finds no memory waits for it. Set by Frames.
+    Releases* m_releases = nullptr;
     Features m_features;
     /// The largest buffer the GPU takes: CreateBuffer has none above it. A test lowers it to be without memory.
     VkDeviceSize m_maxBufferBytes = 0;
@@ -105,7 +125,8 @@ class Context {
     void DestroyImage(Image& image);
 
     /**
-     * Asks the driver: not for every frame. WOW_VK_BUDGET (debug features) is the budget in MB of a smaller card.
+     * Asks the driver: not for every frame. WOW_VK_BUDGET (debug features) is the budget in MB of a smaller card; WOW_VK_HEAP is the
+     * memory in MB of one that has no more, where an allocation above it fails.
      */
     VideoMemoryUse VideoMemoryInUse();
 
@@ -129,6 +150,16 @@ class Context {
     private:
     bool CreateInstance();
     bool ChooseGpu(Selection& selection);
+    void CreateTextureMemory();
+    /**
+     * Has an object created in the memory of the card; when it is full, once more after what is being destroyed is gone; and then in
+     * the memory of the system rather than not at all.
+     *
+     * @param allocation  what `create` makes it with
+     * @param onCard  it belongs in the memory of the card
+     */
+    template<typename Function>
+    VkResult Allocate(VmaAllocationCreateInfo& allocation, bool onCard, Function&& create);
 
     VkDebugUtilsMessengerEXT m_messenger = VK_NULL_HANDLE;
     uint32_t m_budgetNumber = 0;
