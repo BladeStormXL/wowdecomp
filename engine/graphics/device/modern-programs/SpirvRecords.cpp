@@ -4,6 +4,7 @@
 #include <map>
 #include <set>
 #include <utility>
+#include "engine/graphics/device/modern-programs/Bytes.h"
 #include "engine/graphics/device/modern-programs/SpirvModule.h"
 
 namespace ModernPrograms {
@@ -42,6 +43,8 @@ struct Declarations {
     std::set<uint32_t> samplers;
     std::set<uint32_t> blocks;
     std::set<uint32_t> capabilities;
+    /// What the module already marks as not uniform.
+    std::set<uint32_t> nonUniform;
     spv::ExecutionModel model = spv::ExecutionModel::Max;
     uint32_t entryPoint = 0;
     uint32_t entryPoints = 0;
@@ -81,6 +84,8 @@ struct Declarations {
                     this->bindingOf[i[1]] = i[3];
                 } else if (i[2] == Word(spv::Decoration::Location)) {
                     this->locationOf[i[1]] = i[3];
+                } else if (i[2] == Word(spv::Decoration::NonUniform)) {
+                    this->nonUniform.insert(i[1]);
                 }
 
                 break;
@@ -179,14 +184,6 @@ uint32_t NonUniformCapability(const Declarations& declared, uint32_t element, ui
     }
 
     return 0;
-}
-
-bool Refuse(std::string* reason, const char* why) {
-    if (reason) {
-        *reason = why;
-    }
-
-    return false;
 }
 
 } // namespace
@@ -343,6 +340,12 @@ bool NumberRecords(std::vector<uint32_t>& module, RecordForm form, const Records
         }
 
         if (chain) {
+            // A chain that goes on from a marked one reaches the same descriptor.
+            if (nonUniform.count(i[3])) {
+                nonUniform.insert(i[2]);
+                return true;
+            }
+
             const auto storage = declared.storageOfVariable.find(i[3]);
 
             if (storage == declared.storageOfVariable.end() || i[3] == records) {
@@ -461,7 +464,10 @@ bool NumberRecords(std::vector<uint32_t>& module, RecordForm form, const Records
             }
 
             for (const uint32_t id : nonUniform) {
-                Emit(changed, spv::Op::OpDecorate, { id, Word(spv::Decoration::NonUniform) });
+                // A decoration may be given once only.
+                if (!declared.nonUniform.count(id)) {
+                    Emit(changed, spv::Op::OpDecorate, { id, Word(spv::Decoration::NonUniform) });
+                }
             }
         }
 
@@ -587,6 +593,39 @@ bool NumberRecords(std::vector<uint32_t>& module, RecordForm form, const Records
     module = std::move(changed);
     result.changed = true;
     return true;
+}
+
+bool ReadsRecords(std::span<const uint32_t> module, const RecordsPlace& place) {
+    std::map<uint32_t, uint32_t> setOf;
+    std::map<uint32_t, uint32_t> bindingOf;
+    uint32_t records = 0;
+    bool reads = false;
+
+    ForEachInstruction(module, [&](const Instruction& i) {
+        if (i.Count() < FewestWords(i.op)) {
+            return false;
+        }
+
+        if (i.op == spv::Op::OpDecorate && i[2] == Word(spv::Decoration::DescriptorSet)) {
+            setOf[i[1]] = i[3];
+        } else if (i.op == spv::Op::OpDecorate && i[2] == Word(spv::Decoration::Binding)) {
+            bindingOf[i[1]] = i[3];
+        } else if (i.op == spv::Op::OpVariable && (i[3] == Word(spv::StorageClass::Uniform) || i[3] == Word(spv::StorageClass::StorageBuffer))) {
+            const auto set = setOf.find(i[2]);
+            const auto binding = bindingOf.find(i[2]);
+
+            if (set != setOf.end() && binding != bindingOf.end() && set->second == place.set && binding->second == place.binding) {
+                records = i[2];
+            }
+        } else if ((i.op == spv::Op::OpAccessChain || i.op == spv::Op::OpInBoundsAccessChain) && records != 0 && i[3] == records) {
+            reads = true;
+            return false;
+        }
+
+        return true;
+    });
+
+    return reads;
 }
 
 } // namespace ModernPrograms

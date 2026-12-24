@@ -23,12 +23,6 @@ constexpr uint32_t BLOCK_BYTES = 16384;
 /// A program follows a short header of its own in an entry; its start is looked for this far.
 constexpr uint32_t ENTRY_HEADER_LIMIT = 256;
 
-void Refuse(std::string* reason, const char* why) {
-    if (reason) {
-        *reason = why;
-    }
-}
-
 /// zlib reads bytes as unsigned char.
 const unsigned char* ZlibBytes(const std::byte* bytes) {
     return static_cast<const unsigned char*>(static_cast<const void*>(bytes));

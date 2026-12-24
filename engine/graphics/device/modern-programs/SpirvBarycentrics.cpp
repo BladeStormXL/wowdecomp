@@ -1,9 +1,10 @@
 #include "engine/graphics/device/modern-programs/SpirvBarycentrics.h"
 
+#include <algorithm>
 #include <cstring>
 #include <map>
 #include <set>
-#include <string_view>
+#include "engine/graphics/device/modern-programs/Bytes.h"
 #include "engine/graphics/device/modern-programs/SpirvModule.h"
 
 namespace ModernPrograms {
@@ -21,13 +22,21 @@ std::string ExtensionName(const Instruction& instruction) {
     return name;
 }
 
+bool IsChain(spv::Op op) {
+    return op == spv::Op::OpAccessChain || op == spv::Op::OpInBoundsAccessChain;
+}
+
 } // namespace
 
 bool RemoveBarycentrics(std::vector<uint32_t>& module, std::string* reason) {
     std::set<uint32_t> barycentrics;
+    // The coordinates and every pointer into them.
+    std::set<uint32_t> pointers;
     std::map<uint32_t, uint32_t> pointeeOfPointer;
     std::map<uint32_t, uint32_t> componentOfVector;
     bool shortInstruction = false;
+    bool perVertex = false;
+    bool interpolated = false;
 
     const bool whole = ForEachInstruction(module, [&](const Instruction& i) {
         if (i.Count() < FewestWords(i.op)) {
@@ -38,21 +47,34 @@ bool RemoveBarycentrics(std::vector<uint32_t>& module, std::string* reason) {
         if (i.op == spv::Op::OpDecorate && i.Count() == 4 && i[2] == Word(spv::Decoration::BuiltIn)
             && (i[3] == Word(spv::BuiltIn::BaryCoordKHR) || i[3] == Word(spv::BuiltIn::BaryCoordNoPerspKHR))) {
             barycentrics.insert(i[1]);
+            pointers.insert(i[1]);
+        } else if (i.op == spv::Op::OpDecorate && i[2] == Word(spv::Decoration::PerVertexKHR)) {
+            perVertex = true;
         } else if (i.op == spv::Op::OpTypePointer) {
             pointeeOfPointer[i[1]] = i[3];
         } else if (i.op == spv::Op::OpTypeVector) {
             componentOfVector[i[1]] = i[2];
+        } else if (IsChain(i.op) && pointers.count(i[3])) {
+            pointers.insert(i[2]);
+        } else if (i.op == spv::Op::OpExtInst) {
+            // An interpolation function takes the input itself, which a private variable cannot stand for.
+            interpolated |= std::any_of(i.words.begin() + 5, i.words.end(), [&](uint32_t operand) { return pointers.count(operand) != 0; });
         }
 
         return true;
     });
 
     if (!whole || shortInstruction) {
-        if (reason) {
-            *reason = "the translated program is not whole";
-        }
+        return Refuse(reason, "the translated program is not whole");
+    }
 
-        return false;
+    // An input read at each vertex asks a device for the same feature as the coordinates, and stays when they go.
+    if (perVertex) {
+        return Refuse(reason, "the program reads an input at the vertices of its triangle");
+    }
+
+    if (interpolated) {
+        return Refuse(reason, "the program interpolates the barycentric coordinates itself");
     }
 
     if (barycentrics.empty()) {
@@ -111,7 +133,7 @@ bool RemoveBarycentrics(std::vector<uint32_t>& module, std::string* reason) {
         const size_t at = changed.size();
         changed.insert(changed.end(), i.words.begin(), i.words.end());
 
-        if ((i.op == spv::Op::OpAccessChain || i.op == spv::Op::OpInBoundsAccessChain) && barycentrics.count(i[3])) {
+        if (IsChain(i.op) && barycentrics.count(i[3])) {
             const auto pointee = pointeeOfPointer.find(i[1]);
             const auto pointer = pointee != pointeeOfPointer.end() ? privatePointerTo.find(pointee->second) : privatePointerTo.end();
 
@@ -127,11 +149,7 @@ bool RemoveBarycentrics(std::vector<uint32_t>& module, std::string* reason) {
     });
 
     if (unknownType) {
-        if (reason) {
-            *reason = "the barycentric coordinates are read in a way that is not known";
-        }
-
-        return false;
+        return Refuse(reason, "the barycentric coordinates are read in a way that is not known");
     }
 
     changed[BOUND_WORD] = nextId;

@@ -85,6 +85,7 @@ inline size_t FewestWords(spv::Op op) {
             return 4;
         case spv::Op::OpFunction:
         case spv::Op::OpSampledImage:
+        case spv::Op::OpExtInst:
             return 5;
         case spv::Op::OpTypeImage:
             return 9;

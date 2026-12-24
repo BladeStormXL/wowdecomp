@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -40,11 +41,18 @@ struct RecordsResult {
  * into a read of one record of the array.
  *
  * With NumberedByDraw, what is reached through an array of images or of samplers is marked as not uniform, since two
- * draws of one call may read different slots; and a vertex program hands the number on even when it reads no record.
+ * draws of one call may read different slots; what the module marks itself is not marked again. A vertex program
+ * hands the number on even when it reads no record.
  *
  * @param module  a module with one entry point, as the translator writes them
  * @return false with the reason in @p reason; the module is then as it was
  */
 bool NumberRecords(std::vector<uint32_t>& module, RecordForm form, const RecordsPlace& place, RecordsResult& result, std::string* reason);
+
+/**
+ * Whether a module reads the block or the array of records at a place, in any of the forms. A program that reads
+ * none may still declare it.
+ */
+bool ReadsRecords(std::span<const uint32_t> module, const RecordsPlace& place);
 
 } // namespace ModernPrograms
