@@ -1,9 +1,11 @@
 #include "engine/math/cmath.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/entities/units/Types.h"
+#include <algorithm>
 #include <cmath>
 #include <new>
 #include <typeinfo>
+#include <vector>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -102,6 +104,16 @@ TSHashTable<DayNight::DNOverrideSky, HASHKEY_STRI> DayNight::g_overrideSky;
 static DayNight::LightState s_lightState;
 /** What is left of the base light of the frame once the lights of the place are blended over it. */
 static float s_baseLeft = 1.0f;
+
+/** A light the frame blended over the base light, and what is left of it once those blended after it are over it. */
+struct BlendedLight {
+    /// Null for a zone light. For a light a script set it is a copy the script may free: compared, never read.
+    const LightRow* light;
+    float share;
+};
+
+/** The lights of the last blend, in its order. */
+static std::vector<BlendedLight> s_blendedLights;
 /** The liquid the colours of the frame were worked out for, and whether they are the light of that liquid. */
 static bool s_frameUnderWater;
 static bool s_frameLiquidLight;
@@ -1020,6 +1032,16 @@ bool DayNight::BlendAreaLightColors(CurrentLight* dst, const LightRow* light, in
     return true;
 }
 
+/** Notes that a light went over what was blended so far by a part from 0 to 1: less is left of all the others. */
+static void NoteBlend(const LightRow* light, float part) {
+    for (BlendedLight& blended : s_blendedLights) {
+        blended.share *= 1.0f - part;
+    }
+
+    s_blendedLights.push_back({ light, part });
+    s_baseLeft *= 1.0f - part;
+}
+
 void DayNight::BlendAreaLight(CurrentLight* dst, const LightRow* light, int32_t underwater, float maxFade) {
     CurrentLight blend;
 
@@ -1040,7 +1062,7 @@ void DayNight::BlendAreaLight(CurrentLight* dst, const LightRow* light, int32_t 
 
     const float part = maxFade <= weight ? maxFade : weight;
     DayNight::BlendOutputs(dst, &blend, part);
-    s_baseLeft *= 1.0f - part;
+    NoteBlend(light, part);
 }
 
 void DayNight::BlendZoneLight(CurrentLight* dst, const LightRow* light, int32_t underwater, float maxFade, float distPct) {
@@ -1065,7 +1087,8 @@ void DayNight::BlendZoneLight(CurrentLight* dst, const LightRow* light, int32_t 
 
     const float part = maxFade <= weight ? maxFade : weight;
     DayNight::BlendOutputs(dst, &blend, part);
-    s_baseLeft *= 1.0f - part;
+    // The row may be that of a sphere too: what the sphere has left is told apart.
+    NoteBlend(nullptr, part);
 }
 
 void DayNight::SetLightColors() {
@@ -1921,6 +1944,7 @@ DayNight::LightQE DayNight::LightQueue::Pop() {
 void DayNight::DoAreaLights(CurrentLight* light, int32_t underwater) {
     uint32_t params[2] = { 32, 32 };
     LightQueue queue(params);
+    s_blendedLights.clear();
 
     if (DayNight::g_dnInfo.nearLightCount) {
         if (s_useZoneLights) {
@@ -2574,6 +2598,20 @@ void DayNight::PublishLightState() {
     state.baseParams = state.baseLight ? DayNight::SetsOfLight(*state.baseLight, s_frameUnderWater).clear : nullptr;
     state.baseWeight = s_frameLiquidLight || !DayNight::g_areaLights.m_count ? 0.0f : s_baseLeft;
     state.coverCount = DayNight::LightCoversAt(info.lightRefPos, CMath::fint_(info.dayProgression * 2880.0f - 0.5f), s_frameUnderWater, state.covers, LightState::COVERS);
+
+    for (uint32_t i = 0; i < state.coverCount; i++) {
+        DayNight::LightCover& cover = state.covers[i];
+
+        if (cover.light == state.baseLight) {
+            cover.share = state.baseWeight;
+            continue;
+        }
+
+        // A light the blend did not take has nothing in the colours. A light of a script is a copy with an address of
+        // its own, so it is never taken for the row it was made from.
+        const auto blended = std::find_if(s_blendedLights.begin(), s_blendedLights.end(), [&](const BlendedLight& entry) { return entry.light == cover.light; });
+        cover.share = blended != s_blendedLights.end() ? blended->share : 0.0f;
+    }
 }
 
 const DayNight::LightState& DayNight::State() {
@@ -2614,6 +2652,7 @@ void DayNight::SetColors(int32_t liquidStatus, float liquidDepth) {
     s_frameUnderWater = liquidStatus != 0;
     s_frameLiquidLight = liquidStatus && liquidLight;
     s_baseLeft = 1.0f;
+    s_blendedLights.clear();
     s_frameOverride = nullptr;
     s_frameOverrideSkybox = nullptr;
 
