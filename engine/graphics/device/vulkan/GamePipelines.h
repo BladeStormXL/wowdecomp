@@ -20,7 +20,7 @@ namespace GxVk {
  * milliseconds for each, and a draw cannot be left out.
  *
  * Those that former sessions drew are in a file (PipelineList) and are made from the start. A new one is linked from its parts when
- * the GPU can do that (Features::pipelineParts): the parts of a vertex and a pixel program are made when the game is likely to
+ * the GPU can do that (Features::pipelineParts) and the driver's cache does not have it whole: the parts of a vertex and a pixel program are made when the game is likely to
  * draw with them, and the whole pipeline, which the GPU may run faster, replaces the linked one later. On another GPU the
  * draw waits for the whole one.
  */
@@ -37,8 +37,10 @@ class GamePipelines {
         /// of another back buffer are there twice.
         uint32_t listed = 0;
         uint32_t known = 0;
-        /// First draws that found their pipeline ready, that linked it, and that waited for all of it.
+        /// First draws that found their pipeline ready, that took it from the driver's cache, that linked it, and that waited for all
+        /// of it.
         uint32_t ready = 0;
+        uint32_t cached = 0;
         uint32_t linked = 0;
         uint32_t waited = 0;
         /// Programs whose part was made before a draw asked, and those of them that a draw then linked.

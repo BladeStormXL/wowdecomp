@@ -116,6 +116,10 @@ class Pipelines {
      */
     Made Make(const PipelineDesc& desc) const;
     /**
+     * The same, but only when the cache has it (Features::cacheControl). If not, its result is VK_PIPELINE_COMPILE_REQUIRED.
+     */
+    Made MakeCached(const PipelineDesc& desc) const;
+    /**
      * Makes a part of the pipelines of a description, from any thread. The caller destroys it.
      *
      * @param desc  what the other parts are made of is ignored, and their programs may be null

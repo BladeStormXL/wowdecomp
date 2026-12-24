@@ -109,8 +109,8 @@ void GamePipelines::Destroy() {
 
     this->m_threads.clear();
     const Counts& counts = this->m_counts;
-    CGxDevice::Log("Vulkan: pipelines of the game: %u in the file, %u made ahead; first draws: %u ready, %u linked, %u waited, %.2f ms in all, the longest %.2f; %u parts made ahead, %u of them drawn",
-        counts.listed, counts.known, counts.ready, counts.linked, counts.waited, counts.totalMs, counts.longestMs, counts.guessed, counts.guessedRight);
+    CGxDevice::Log("Vulkan: pipelines of the game: %u in the file, %u made ahead; first draws: %u ready, %u in the cache, %u linked, %u waited, %.2f ms in all, the longest %.2f; %u parts made ahead, %u of them drawn",
+        counts.listed, counts.known, counts.ready, counts.cached, counts.linked, counts.waited, counts.totalMs, counts.longestMs, counts.guessed, counts.guessedRight);
 
     // Pipelines destroys these with its own.
     for (const auto& [key, entry] : this->m_entries) {
@@ -276,20 +276,34 @@ VkPipeline GamePipelines::FirstDraw(const PipelineDesc& desc, uint64_t key) {
     }
 
     // What a thread makes already is there sooner than two parts would be.
-    if (desc.pixel && this->m_pipelines->LinksParts() && entry.stage != Stage::Making) {
+    const bool links = desc.pixel && this->m_pipelines->LinksParts() && entry.stage != Stage::Making;
+
+    // The driver may know the whole one, and not the parts: an earlier version of the client made it.
+    if (links && !IsAsked("WOW_VK_KEEP_LINKED")) {
+        const Pipelines::Made made = this->m_pipelines->MakeCached(desc);
+
+        if (made.pipeline) {
+            entry.made = made;
+            entry.stage = Stage::Made;
+            pipeline = this->Take(entry);
+            this->m_counts.cached++;
+        }
+    }
+
+    if (links && !pipeline) {
         entry.linked = this->LinkNow(lock, desc);
         pipeline = entry.linked;
         this->m_counts.linked += pipeline != VK_NULL_HANDLE;
     }
 
-    if (pipeline) {
+    if (entry.linked) {
         // It may have been queued, or even made, meanwhile.
         if (entry.stage == Stage::None && !IsAsked("WOW_VK_KEEP_LINKED")) {
             entry.stage = Stage::Queued;
             this->m_replacements.push_back(&entry);
             this->m_work.notify_one();
         }
-    } else {
+    } else if (!pipeline) {
         this->m_counts.waited++;
 
         if (entry.stage == Stage::None || entry.stage == Stage::Queued) {

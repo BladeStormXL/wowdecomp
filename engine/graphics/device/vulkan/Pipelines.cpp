@@ -625,6 +625,17 @@ Pipelines::Made Pipelines::Make(const PipelineDesc& desc) const {
     return MakeTimed(this->m_context->m_device, this->m_cache, graphics.info);
 }
 
+Pipelines::Made Pipelines::MakeCached(const PipelineDesc& desc) const {
+    if (!this->m_context->m_features.cacheControl) {
+        return { VK_NULL_HANDLE, VK_PIPELINE_COMPILE_REQUIRED, 0.0 };
+    }
+
+    const GraphicsInfo graphics(desc, this->m_context->m_features, this->m_bindless->Layout());
+    VkGraphicsPipelineCreateInfo info = graphics.info;
+    info.flags = VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT;
+    return MakeTimed(this->m_context->m_device, this->m_cache, info);
+}
+
 Pipelines::Made Pipelines::MakePart(const PipelineDesc& desc, PipelinePart part) const {
     const GraphicsInfo graphics(desc, this->m_context->m_features, this->m_bindless->Layout());
     VkGraphicsPipelineLibraryCreateInfoEXT library = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT, &graphics.rendering };

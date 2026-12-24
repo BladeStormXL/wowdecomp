@@ -4,6 +4,7 @@
 #include <cstring>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/vulkan/GamePipelines.h"
@@ -287,10 +288,28 @@ static void CheckKnown(Test& test, const std::string& file) {
     Expect(list.Read(file) && list.pipelines.size() == 1, "and a good one takes its place");
 }
 
+/// A pipeline the driver's cache has is not linked.
+static void CheckCached(Test& test) {
+    const PipelineDesc desc = Variant(test, 7);
+    test.pipelines.Get(desc);
+    GamePipelines game;
+    game.Create(test.pipelines, test.frames, nullptr, FindTriangle);
+    game.Update(TargetsOf(test, 1));
+    const VkPipeline pipeline = game.Get(desc);
+    const GamePipelines::Counts& counts = game.GetCounts();
+    const bool asks = test.context.m_features.cacheControl && test.pipelines.LinksParts();
+    Expect(pipeline && counts.cached == asks && counts.linked == (!asks && test.pipelines.LinksParts()), asks ? "a first draw takes what the driver's cache has" : "without a word on the cache a first draw does as if it was empty");
+}
+
 void CheckGamePipelines(Test& test, const std::string& file) {
     CheckListFile(test, file);
+    // The cache of the driver may know the pipelines from another run: the checks of the links do not ask it.
+    const bool cacheControl = std::exchange(test.context.m_features.cacheControl, false);
     CheckFirstDraws(test, file);
     CheckKnown(test, file);
+    CheckCached(test);
+    test.context.m_features.cacheControl = cacheControl;
+    CheckCached(test);
     test.frames.Finish();
     DeleteFileA(file.c_str());
 }

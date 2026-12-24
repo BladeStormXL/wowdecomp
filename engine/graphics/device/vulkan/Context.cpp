@@ -349,7 +349,7 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     std::vector<VkExtensionProperties> extensions(count);
     vkEnumerateDeviceExtensionProperties(candidate.handle, nullptr, &count, extensions.data());
     extensions.resize(count);
-    // Debug feature: the names of the extensions the GPU is to be without, or DualSourceBlend, whatever stands between them.
+    // Debug feature: the names of the extensions the GPU is to be without, or DualSourceBlend or CacheControl, whatever stands between them.
     const std::string without = Forced("WOW_VK_WITHOUT");
     std::erase_if(extensions, [&without](const VkExtensionProperties& extension) { return without.find(extension.extensionName) != std::string::npos; });
 
@@ -413,6 +413,8 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     enabled.v12.drawIndirectCount = offered.v12.drawIndirectCount;
     features.fillModeNonSolid = offered.core.features.fillModeNonSolid;
     features.drawIndirectCount = offered.v12.drawIndirectCount;
+    features.cacheControl = offered.v13.pipelineCreationCacheControl && without.find("CacheControl") == std::string::npos;
+    enabled.v13.pipelineCreationCacheControl = features.cacheControl;
     features.dynamicBlend = hasDynamic3 && offered.dynamic3.extendedDynamicState3ColorBlendEnable && offered.dynamic3.extendedDynamicState3ColorBlendEquation
         && offered.dynamic3.extendedDynamicState3ColorWriteMask;
     features.dynamicVertexInput = hasVertexInput && offered.vertexInput.vertexInputDynamicState;
