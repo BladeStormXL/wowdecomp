@@ -144,6 +144,19 @@ uint32_t PackNormal(const int8_t* normal) {
     return static_cast<uint8_t>(normal[0]) | static_cast<uint8_t>(normal[1]) << 8 | static_cast<uint8_t>(normal[2]) << 16;
 }
 
+/// The view from a place, both in the space of the ground: a point times the matrix is (point - place) turned.
+GroundMatrix LookFrom(const GroundMatrix& turn, const C3Vector& place) {
+    GroundMatrix look = turn;
+
+    for (uint32_t i = 0; i < 3; i++) {
+        look.m[12 + i] = -(place.x * turn.m[i] + place.y * turn.m[4 + i] + place.z * turn.m[8 + i]);
+        look.m[i * 4 + 3] = 0.0f;
+    }
+
+    look.m[15] = 1.0f;
+    return look;
+}
+
 /// Of the world's grid, as a key.
 uint32_t PlaceKey(uint32_t row, uint32_t column) {
     return row * GROUND_CHUNKS_PER_MAP_SIDE + column;
@@ -263,6 +276,7 @@ void Ground::Destroy() {
 
     this->m_recordsPool = VK_NULL_HANDLE;
     this->m_recordsSet = VK_NULL_HANDLE;
+    this->m_oldSets.clear();
     this->m_pages.clear();
     this->m_chunks.clear();
     this->m_byPlace.clear();
@@ -278,11 +292,67 @@ void Ground::Destroy() {
     this->m_placesUsed = 0;
     this->m_hasOrigin = false;
     this->m_submission = 0;
+    this->m_emptySince.reset();
+    this->ForgetView();
+    this->m_context = nullptr;
+    this->m_generation++;
+}
+
+void Ground::Clear() {
+    for (Chunk& chunk : this->m_chunks) {
+        this->LeavePlace(chunk);
+    }
+
+    this->m_chunks.clear();
+    this->m_byPlace.clear();
+    this->m_pictures.clear();
+    this->m_freePictures.clear();
+    this->m_pictureOf.clear();
+    this->m_newPictures = false;
+
+    if (this->m_context) {
+        this->ReleaseMemory();
+    }
+}
+
+void Ground::ReleaseMemory() {
+    this->ForgetView();
+
+    for (CardArray* array : { &this->m_vertices, &this->m_pixelRecords, &this->m_vertexRecords, &this->m_indices }) {
+        array->Retire(*this->m_frames);
+    }
+
+    for (Buffer& page : this->m_pages) {
+        this->m_frames->Retire(page);
+    }
+
+    this->m_frames->Retire(this->m_viewBlock);
+    this->LeaveRecordsSet();
+    this->m_pages.clear();
+    this->m_squares.Retire();
+    // They name places in the memory that goes: the next one has none that is still read.
+    this->m_places.Create(1, this->m_mostPlaces);
+    this->m_holeLists.Create(SHARED_LIST_COUNT, this->m_mostPlaces);
+    this->m_emptySince.reset();
+}
+
+void Ground::Update(std::chrono::steady_clock::time_point now) {
+    constexpr std::chrono::seconds KEEP_EMPTY(10);
+
+    if (this->m_placesUsed || !this->m_vertices.Capacity()) {
+        this->m_emptySince.reset();
+    } else if (!this->m_emptySince) {
+        this->m_emptySince = now;
+    } else if (now - *this->m_emptySince >= KEEP_EMPTY) {
+        this->ReleaseMemory();
+    }
+}
+
+void Ground::ForgetView() {
     this->m_visible.clear();
     this->m_commands.clear();
     this->m_batches.clear();
-    this->m_context = nullptr;
-    this->m_generation++;
+    this->m_commandSlice = {};
 }
 
 void Ground::SetPrograms(std::shared_ptr<const GroundPrograms> programs) {
@@ -455,17 +525,13 @@ bool Ground::Begin() {
         return true;
     }
 
-    // Two sets for each time the records grow, which doubles their number: more than there can be.
+    // One for each time one of the two buffers grows, which doubles it: more than may be in use together. They are used again.
     constexpr uint32_t SETS = 32;
     const VkDescriptorPoolSize size = { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, SETS * 2 };
     VkDescriptorPoolCreateInfo pool = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     pool.maxSets = SETS;
     pool.poolSizeCount = 1;
     pool.pPoolSizes = &size;
-
-    if (!this->m_viewBlock.handle) {
-        this->m_viewBlock = this->m_context->CreateBuffer(AlignBlock(this->m_sizes.view), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Device, "Ground view");
-    }
 
     if (!this->m_zeros.handle) {
         ImageDesc desc;
@@ -484,7 +550,7 @@ bool Ground::Begin() {
         }
     }
 
-    if (!this->m_viewBlock.handle || !this->m_zeros.handle || !Check(vkCreateDescriptorPool(this->m_context->m_device, &pool, nullptr, &this->m_recordsPool), "vkCreateDescriptorPool")) {
+    if (!this->m_zeros.handle || !Check(vkCreateDescriptorPool(this->m_context->m_device, &pool, nullptr, &this->m_recordsPool), "vkCreateDescriptorPool")) {
         return false;
     }
 
@@ -497,29 +563,47 @@ bool Ground::Begin() {
 }
 
 bool Ground::ReserveRecords(uint32_t count) {
-    if (count <= std::min(this->m_pixelRecords.Capacity(), this->m_vertexRecords.Capacity())) {
-        return true;
-    }
-
+    const VkBuffer pixelsBefore = this->m_pixelRecords.Memory().handle;
+    const VkBuffer verticesBefore = this->m_vertexRecords.Memory().handle;
     const bool pixels = this->m_pixelRecords.Reserve(*this->m_context, *this->m_frames, count, this->m_mostPlaces);
     const bool vertices = this->m_vertexRecords.Reserve(*this->m_context, *this->m_frames, count, this->m_mostPlaces);
 
-    // The first time, with one of the two alone, there is nothing to draw yet.
+    // One of the two may have grown alone.
+    if (this->m_pixelRecords.Memory().handle != pixelsBefore || this->m_vertexRecords.Memory().handle != verticesBefore) {
+        this->LeaveRecordsSet();
+        this->RenewRecordsSet();
+    }
+
+    return pixels && vertices;
+}
+
+void Ground::LeaveRecordsSet() {
+    if (this->m_recordsSet) {
+        this->m_oldSets.push_back({ this->m_frames->Current(), this->m_recordsSet });
+        this->m_recordsSet = VK_NULL_HANDLE;
+    }
+}
+
+bool Ground::RenewRecordsSet() {
     if (!this->m_pixelRecords.Memory().handle || !this->m_vertexRecords.Memory().handle) {
         return false;
     }
 
-    const VkDescriptorSetLayout setLayout = this->m_bindless->RecordsSetLayout();
-    VkDescriptorSetAllocateInfo info = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
-    info.descriptorPool = this->m_recordsPool;
-    info.descriptorSetCount = 1;
-    info.pSetLayouts = &setLayout;
     VkDescriptorSet set = VK_NULL_HANDLE;
 
-    if (!Check(vkAllocateDescriptorSets(this->m_context->m_device, &info, &set), "vkAllocateDescriptorSets")) {
-        // The set of now may name a buffer that goes away.
-        this->m_recordsSet = VK_NULL_HANDLE;
-        return false;
+    if (!this->m_oldSets.empty() && this->m_frames->Done(this->m_oldSets.front().submission)) {
+        set = this->m_oldSets.front().set;
+        this->m_oldSets.pop_front();
+    } else {
+        const VkDescriptorSetLayout setLayout = this->m_bindless->RecordsSetLayout();
+        VkDescriptorSetAllocateInfo info = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+        info.descriptorPool = this->m_recordsPool;
+        info.descriptorSetCount = 1;
+        info.pSetLayouts = &setLayout;
+
+        if (!Check(vkAllocateDescriptorSets(this->m_context->m_device, &info, &set), "vkAllocateDescriptorSets")) {
+            return false;
+        }
     }
 
     const VkDescriptorBufferInfo buffers[2] = { { this->m_pixelRecords.Memory().handle, 0, VK_WHOLE_SIZE }, { this->m_vertexRecords.Memory().handle, 0, VK_WHOLE_SIZE } };
@@ -537,7 +621,14 @@ bool Ground::ReserveRecords(uint32_t count) {
 
     vkUpdateDescriptorSets(this->m_context->m_device, 2, writes, 0, nullptr);
     this->m_recordsSet = set;
-    return pixels && vertices;
+    return true;
+}
+
+bool Ground::MakeViewBlock() {
+    this->m_viewBlock = this->m_context->CreateBuffer(AlignBlock(this->m_sizes.view), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Device, "Ground view");
+    // The records have its address, and are written with the blocks.
+    this->m_blockVersion++;
+    return this->m_viewBlock.handle != VK_NULL_HANDLE;
 }
 
 bool Ground::TakePlace(const GroundChunk& chunk, const Heights& heights, Chunk& kept) {
@@ -838,9 +929,8 @@ void Ground::LookAtPictures(bool all) {
 void Ground::BeginSubmission(const GroundView& view, const GroundTables& tables) {
     this->m_submission = this->m_frames->Current();
     this->m_rewriting = false;
-    const GroundView& last = this->m_frame.view;
 
-    if (last.width != view.width || last.height != view.height || this->m_frame.layerSampler != tables.layerSampler || this->m_frame.clampSampler != tables.clampSampler) {
+    if (this->m_blockWidth != view.width || this->m_blockHeight != view.height || this->m_frame.layerSampler != tables.layerSampler || this->m_frame.clampSampler != tables.clampSampler) {
         this->m_blockVersion++;
     }
 
@@ -857,13 +947,14 @@ void Ground::BeginSubmission(const GroundView& view, const GroundTables& tables)
 
         this->m_pages.clear();
         this->m_frames->Retire(this->m_viewBlock);
-        this->m_viewBlock = this->m_context->CreateBuffer(AlignBlock(this->m_sizes.view), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Device, "Ground view");
     }
 
+    this->m_blockWidth = view.width;
+    this->m_blockHeight = view.height;
     this->m_frame.layerSampler = tables.layerSampler;
     this->m_frame.clampSampler = tables.clampSampler;
     this->LookAtPictures(true);
-    this->MoveOrigin(view.camera);
+    this->MoveOrigin(view.camera.place);
 }
 
 void Ground::MoveOrigin(const C3Vector& camera) {
@@ -1140,7 +1231,7 @@ VkPipeline Ground::FindPipeline(const GroundKind& kind, const TargetFormats& tar
     return this->m_pipelines.Get(desc);
 }
 
-void Ground::MakeCommands(const std::array<VkPipeline, GroundKind::COUNT>& pipelines) {
+bool Ground::MakeCommands(const std::array<VkPipeline, GroundKind::COUNT>& pipelines) {
     struct Range {
         uint32_t first = UINT32_MAX;
         uint32_t last = 0;
@@ -1173,23 +1264,36 @@ void Ground::MakeCommands(const std::array<VkPipeline, GroundKind::COUNT>& pipel
         const Range& range = ranges[chunk.kind];
         this->m_commands[range.command + chunk.place - range.first] = { chunk.indexCount, 1, chunk.indexList * LIST_INDICES, static_cast<int32_t>(chunk.place * GXVK_GROUND_VERTEX_ROOM), 0 };
     }
+
+    if (this->m_commands.empty()) {
+        return true;
+    }
+
+    const VkDeviceSize bytes = this->m_commands.size() * sizeof(VkDrawIndexedIndirectCommand);
+    this->m_commandSlice = this->m_frames->Upload(bytes, 16);
+
+    if (this->m_commandSlice.data) {
+        memcpy(this->m_commandSlice.data, this->m_commands.data(), bytes);
+    }
+
+    return this->m_commandSlice.data != nullptr;
 }
 
 std::span<const uint32_t> Ground::Prepare(const GroundView& view, const GroundTables& tables, const TargetFormats& targets, std::span<const uint32_t> visible) {
+    // It may be what the last call gave back.
+    this->m_asked.assign(visible.begin(), visible.end());
     this->m_left.clear();
     this->m_leftOut = {};
-    this->m_visible.clear();
-    this->m_commands.clear();
-    this->m_batches.clear();
+    this->ForgetView();
 
     if (!this->m_context || !this->m_placesUsed || !tables.tables) {
-        this->m_leftOut.noRoom = static_cast<uint32_t>(visible.size());
-        this->m_left.assign(visible.begin(), visible.end());
+        this->m_leftOut.noRoom = static_cast<uint32_t>(this->m_asked.size());
+        this->m_left = this->m_asked;
         return this->m_left;
     }
 
     const bool first = !this->HasViewInSubmission();
-    this->WantPictures(visible, first);
+    this->WantPictures(this->m_asked, first);
 
     if (first) {
         this->BeginSubmission(view, tables);
@@ -1201,16 +1305,21 @@ std::span<const uint32_t> Ground::Prepare(const GroundView& view, const GroundTa
     this->m_frame.view = view;
     this->m_frame.light = tables.light;
     this->m_frame.origin = this->m_origin;
-    this->m_frame.eye = { view.camera.x - this->m_origin.x, view.camera.y - this->m_origin.y, view.camera.z - this->m_origin.z };
-    this->m_frame.scene = { view.origin.x - this->m_origin.x, view.origin.y - this->m_origin.y, view.origin.z - this->m_origin.z };
+    this->m_frame.eye = view.camera.place - this->m_origin;
+    this->m_frame.scene = view.origin - this->m_origin;
+    this->m_frame.groundToView = LookFrom(view.camera.turn, this->m_frame.eye);
+    this->m_frame.lastGroundToView = LookFrom(view.lastCamera.turn, view.lastCamera.place - this->m_origin);
     this->m_push.view = tables.view;
     this->m_push.tables.address = tables.tables;
 
     std::array<VkPipeline, GroundKind::COUNT> pipelines = {};
     std::array<bool, GroundKind::COUNT> asked = {};
-    const bool canDraw = this->m_recordsSet && this->WriteView(first);
+    // What could not be made before may be now.
+    const bool canDraw = (this->m_recordsSet || this->RenewRecordsSet()) && (this->m_viewBlock.handle || this->MakeViewBlock()) && this->WriteView(first);
+    this->m_frame.view.width = this->m_blockWidth;
+    this->m_frame.view.height = this->m_blockHeight;
 
-    for (uint32_t number : visible) {
+    for (uint32_t number : this->m_asked) {
         Chunk* const chunk = number < this->m_chunks.size() && this->m_chunks[number].living ? &this->m_chunks[number] : nullptr;
 
         if (chunk && !chunk->values.layers) {
@@ -1226,7 +1335,7 @@ std::span<const uint32_t> Ground::Prepare(const GroundView& view, const GroundTa
             }
 
             if (pipelines[kind]) {
-                this->m_visible.push_back({ kind, chunk->place, chunk->indexList, chunk->indexCount });
+                this->m_visible.push_back({ number, kind, chunk->place, chunk->indexList, chunk->indexCount });
                 continue;
             }
 
@@ -1236,24 +1345,28 @@ std::span<const uint32_t> Ground::Prepare(const GroundView& view, const GroundTa
         this->m_left.push_back(number);
     }
 
-    this->MakeCommands(pipelines);
+    if (!this->MakeCommands(pipelines)) {
+        for (const Visible& chunk : this->m_visible) {
+            this->m_left.push_back(chunk.number);
+        }
+
+        this->m_leftOut.noRoom += this->Kept();
+        this->ForgetView();
+    }
+
+    // It is the caller's.
+    this->m_frame.view.fogs = {};
     return this->m_left;
 }
 
 uint32_t Ground::Draw(VkCommandBuffer commands) {
-    if (this->m_commands.empty()) {
+    // What the commands and the tables of another submission lay in may be another's by now, and the origin may move before this one's draws.
+    if (this->m_commands.empty() || !this->HasViewInSubmission()) {
         return 0;
     }
 
     constexpr uint32_t COMMAND_BYTES = sizeof(VkDrawIndexedIndirectCommand);
-    const VkDeviceSize bytes = this->m_commands.size() * COMMAND_BYTES;
-    const Slice slice = this->m_frames->Upload(bytes, 16);
-
-    if (!slice.data) {
-        return 0;
-    }
-
-    memcpy(slice.data, this->m_commands.data(), bytes);
+    const Slice& slice = this->m_commandSlice;
     const VkPipelineLayout layout = this->m_bindless->RecordsLayout();
     const VkBuffer vertices = this->m_vertices.Memory().handle;
     const VkDeviceSize offset = 0;

@@ -3,6 +3,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <span>
@@ -90,6 +91,13 @@ class Ground {
     std::span<uint8_t> Squares(uint32_t count);
     void ChunkMade(const GroundChunk& chunk);
     void ChunkGone(uint32_t number);
+    void Clear();
+
+    /**
+     * Once a frame: gives the memory back when there has been no chunk for a while. A world that is left is most often followed by
+     * another one, which would ask for it again.
+     */
+    void Update(std::chrono::steady_clock::time_point now);
 
     /**
      * GroundRenderer::Prepare. No pass may be open when HasViewInSubmission.
@@ -101,12 +109,12 @@ class Ground {
      * Records the draws of the last Prepare. The caller has set the dynamic states but the strides; the pipeline, the first vertex
      * buffer, the index buffer and the push constants are others afterwards.
      *
-     * @return the chunks drawn
+     * @return the chunks drawn: those the last Prepare kept, or none when that was in another submission
      */
     uint32_t Draw(VkCommandBuffer commands);
 
-    /// Draw would draw something.
-    bool HasDraws() const { return !this->m_commands.empty(); }
+    /// The chunks the last Prepare kept.
+    uint32_t Kept() const { return static_cast<uint32_t>(this->m_visible.size()); }
     /// The submission being recorded already has a view: only for the next one does Prepare need that no pass is open.
     bool HasViewInSubmission() const { return this->m_context && this->m_submission == this->m_frames->Current(); }
 
@@ -193,6 +201,7 @@ class Ground {
     };
 
     struct Visible {
+        uint32_t number = 0;
         uint32_t kind = 0;
         uint32_t place = 0;
         uint32_t indexList = 0;
@@ -209,6 +218,10 @@ class Ground {
     bool Begin();
     bool TakePlace(const GroundChunk& chunk, const Heights& heights, Chunk& kept);
     bool ReserveRecords(uint32_t count);
+    /// Has the draws read the buffers the records are in now.
+    bool RenewRecordsSet();
+    void LeaveRecordsSet();
+    bool MakeViewBlock();
     bool WriteVertices(const GroundChunk& chunk, const Heights& heights, const Chunk& kept);
     bool WriteIndices(const GroundChunk& chunk, Chunk& kept);
     bool WriteSquares(const GroundChunk& chunk, Chunk& kept);
@@ -234,7 +247,12 @@ class Ground {
     /// @param first  of the submission
     bool WriteView(bool first);
     VkPipeline FindPipeline(const GroundKind& kind, const TargetFormats& targets);
-    void MakeCommands(const std::array<VkPipeline, GroundKind::COUNT>& pipelines);
+    /// @return false without memory for them
+    bool MakeCommands(const std::array<VkPipeline, GroundKind::COUNT>& pipelines);
+    /// What the last Prepare kept is not drawn any more.
+    void ForgetView();
+    /// All that chunks need, once none has a place: what is recorded still reads it.
+    void ReleaseMemory();
     /// Before the first write of a view to what draws of earlier submissions read.
     void BeginRewrite();
     GroundAddresses Addresses(uint32_t place) const;
@@ -276,8 +294,19 @@ class Ground {
     SlotRuns m_places;
     SlotRuns m_holeLists;
     uint32_t m_placesUsed = 0;
+    /// When Update first saw that no chunk has a place, with memory to give back.
+    std::optional<std::chrono::steady_clock::time_point> m_emptySince;
     VkDescriptorPool m_recordsPool = VK_NULL_HANDLE;
+    /// Null while the buffers of the records are not both there, or without a set for them: a view asks again.
     VkDescriptorSet m_recordsSet = VK_NULL_HANDLE;
+
+    struct OldSet {
+        /// The last one that may read it.
+        uint64_t submission = 0;
+        VkDescriptorSet set = VK_NULL_HANDLE;
+    };
+
+    std::deque<OldSet> m_oldSets;
 
     std::vector<Picture> m_pictures;
     std::vector<uint32_t> m_freePictures;
@@ -300,13 +329,20 @@ class Ground {
     GroundFrame m_frame;
     GroundPush m_push = {};
     uint32_t m_blockVersion = 1;
+    /// The size the blocks of this version have.
+    uint32_t m_blockWidth = 0;
+    uint32_t m_blockHeight = 0;
     /// The last submission a view was made ready in.
     uint64_t m_submission = 0;
     bool m_rewriting = false;
+    /// What the caller asked for: finding a texture may run functions of the game, which may change the caller's own list.
+    std::vector<uint32_t> m_asked;
     std::vector<uint32_t> m_left;
     GroundLeftOut m_leftOut;
     std::vector<Visible> m_visible;
     std::vector<VkDrawIndexedIndirectCommand> m_commands;
+    /// The commands as the card reads them, good for the submission they were made in.
+    Slice m_commandSlice;
     std::vector<Batch> m_batches;
     uint32_t m_recordsWritten = 0;
     uint32_t m_origins = 0;

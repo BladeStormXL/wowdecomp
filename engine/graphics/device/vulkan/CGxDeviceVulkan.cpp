@@ -697,6 +697,7 @@ void CGxDeviceVulkan::ITexTaken(Texture& texture) {
 void CGxDeviceVulkan::ScenePresent() {
     if (this->m_context) {
         this->ICheckVideoMemory();
+        this->m_ground->Update();
         int32_t scrShotClick = this->m_scrShotClick;
 
         CGxDevice::ScenePresent();

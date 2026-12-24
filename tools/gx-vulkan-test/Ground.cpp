@@ -231,7 +231,7 @@ class Scene {
         tables.clampSampler = this->m_clamps;
         GroundView view;
         view.origin = camera.origin;
-        view.camera = { camera.origin.x + camera.point.x, camera.origin.y + camera.point.y, 100.0f };
+        view.camera.place = { camera.origin.x + camera.point.x, camera.origin.y + camera.point.y, 100.0f };
         view.time = this->m_time;
         view.width = this->m_test.color.width;
         view.height = this->m_test.color.height;
