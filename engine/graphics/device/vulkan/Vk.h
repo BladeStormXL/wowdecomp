@@ -51,6 +51,8 @@ struct Image {
     VkImageView targetViews[6] = {};
     /// The same colors as sRGB, for ImageDesc::linearResolve. Null for a format without an sRGB twin.
     VkImageView srgbView = VK_NULL_HANDLE;
+    /// It is in Context::m_textureMemory.
+    bool inTextureMemory = false;
     VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
     VkPipelineStageFlags2 stages = VK_PIPELINE_STAGE_2_NONE;
     VkAccessFlags2 access = VK_ACCESS_2_NONE;
@@ -61,6 +63,8 @@ enum class BufferMemory {
     Device,
     /// Mapped memory the CPU writes in order and the GPU reads: video memory when the CPU can map it (resizable BAR).
     Upload,
+    /// The same, for blocks of Frames that come and go: two of them share what is asked from the driver, which takes milliseconds.
+    UploadBlock,
     /// Mapped, cached memory the GPU writes and the CPU reads.
     Readback,
 };
@@ -75,6 +79,10 @@ struct ImageDesc {
     VkImageUsageFlags usage = 0;
     /// The image is one side of a resolve that averages light, not the numbers that stand for it.
     bool linearResolve = false;
+    /// It goes to the memory of the textures (Context::m_textureMemory), where what is left of a block can be moved out.
+    bool texture = false;
+    /// There is no image rather than one that takes more memory from the driver.
+    bool inUsedBlock = false;
     const char* name = nullptr;
 };
 
