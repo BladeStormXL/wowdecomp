@@ -300,6 +300,7 @@ void CMapRenderChunk::CreateLayer(CMapArea* area, const TerrainLayer* layer, int
 
     renderLayer->diffuseTexture = areaTexture->m_texture;
     renderLayer->textureId = layer->texture;
+    renderLayer->textureScale = area->tile->textures[layer->texture].scale;
     renderLayer->blendTexture = nullptr;
     renderLayer->owner = this;
 
@@ -565,6 +566,7 @@ CMapRenderChunkLayer::CMapRenderChunkLayer() {
     this->textureId = -1;
     this->blendTexture = nullptr;
     this->owner = nullptr;
+    this->textureScale = 1.0f;
 }
 
 #if defined(WOWDECOMP_ASSERTIONS)
