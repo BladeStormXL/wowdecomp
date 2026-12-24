@@ -23,6 +23,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/PlayerGroundPrograms.cpp
     ${GX_VULKAN}/ProgramNeeds.cpp
     ${GX_VULKAN}/TranslatedPrograms.cpp
+    ${GX_VULKAN}/TranslationMarker.cpp
     ${GX_VULKAN}/Releases.cpp
     ${GX_VULKAN}/ParticleStyles.cpp
     ${GX_VULKAN}/Pipelines.cpp

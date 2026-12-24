@@ -276,9 +276,9 @@ class Scene {
         view.placeLight = this->m_placeLight;
         view.fogs = this->m_fogs;
         view.time = this->m_time;
-        view.width = this->m_test.color.width;
+        view.width = this->m_width ? this->m_width : this->m_test.color.width;
         view.height = this->m_test.color.height;
-        return this->m_ground.Prepare(view, tables, { this->m_test.desc.colorFormat, this->m_test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT }, visible);
+        return this->m_ground.Prepare(view, tables, { this->m_format ? this->m_format : this->m_test.desc.colorFormat, this->m_test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT }, visible);
     }
 
     /// Draws what was prepared, on blue.
@@ -361,6 +361,9 @@ class Scene {
     WorldTables m_tables;
     Ground m_ground;
     double m_time = 0.0;
+    /// What Prepare says of the target, where a check wants something else than the one Draw has.
+    uint32_t m_width = 0;
+    VkFormat m_format = VK_FORMAT_UNDEFINED;
     /// What programs of others read. The light of the place says nothing until a check sets it, nor do the fogs.
     GroundLight m_placeLight;
     std::vector<GroundFog> m_fogs = { { .weight = 0.75f }, { .weight = 0.25f } };

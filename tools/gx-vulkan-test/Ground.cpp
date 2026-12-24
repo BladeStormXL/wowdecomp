@@ -39,11 +39,12 @@ Color Mix(uint32_t layers, GroundMix mix) {
         parts[0] = left;
     }
 
-    if (mix == GroundMix::Heights) {
+    // By the weights alone, all layers are as high.
+    if (mix != GroundMix::Over) {
         float highest = 0.0f;
 
         for (uint32_t i = 0; i < layers; i++) {
-            parts[i] *= LAYER_HEIGHTS[i] / 255.0f * 2.0f + 0.25f;
+            parts[i] *= mix == GroundMix::Heights ? LAYER_HEIGHTS[i] / 255.0f * 2.0f + 0.25f : 1.0f;
             highest = std::max(highest, parts[i]);
         }
 
@@ -579,7 +580,7 @@ void CheckPrograms(Test& test) {
         "each picture of the screen has a slot, and another image behind it writes no record");
     test.MakeTargets(SIDE, SIDE / 2);
     scene.Show(camera, both);
-    Expect(others->m_layers == layers + 1 && others->m_screen == slots, "a new size of the screen writes the blocks again, with the same slots");
+    Expect(others->m_layers == layers + 1 && others->m_screen == slots, "a new size of the screen writes the layers again, with the same slots");
     test.MakeTargets(SIDE, SIDE);
     scene.m_ground.SetPrograms(nullptr);
     Expect(scene.Show(camera, both) == 2, "ours come back");

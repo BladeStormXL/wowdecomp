@@ -77,13 +77,14 @@ class Files {
     const Bytes& Get(Stage stage) { return this->m_files[TranslatedPrograms::FileName("terrain", stage)]; }
 
     TranslatedPrograms::ReadFile Reader() {
-        return [this](const std::string& name, std::vector<std::byte>& bytes) {
+        return [this](const std::string& name, size_t most, std::vector<std::byte>& bytes) {
             std::unique_lock lock(this->m_mutex);
             this->m_reads++;
+            this->m_low |= GetThreadPriority(GetCurrentThread()) < THREAD_PRIORITY_NORMAL;
             this->m_changed.notify_all();
             this->m_changed.wait(lock, [this] { return this->m_open; });
             const auto found = this->m_files.find(name);
-            bytes = found != this->m_files.end() ? found->second : Bytes();
+            bytes = found != this->m_files.end() && found->second.size() <= most ? found->second : Bytes();
             return !bytes.empty();
         };
     }
@@ -99,6 +100,9 @@ class Files {
         std::unique_lock lock(this->m_mutex);
         return this->m_changed.wait_for(lock, std::chrono::seconds(10), [this] { return this->m_reads != 0; });
     }
+
+    /// A read came from a thread that others go before.
+    bool m_low = false;
 
     private:
     std::mutex m_mutex;
@@ -180,7 +184,8 @@ struct Change {
 };
 
 /// Frames until all chunks are drawn, 20 seconds at most.
-Change WaitForChange(Scene& scene, const Camera& camera, std::span<const uint32_t> visible, std::span<const GroundKind> kinds) {
+/// @param turns  each frame has a target of another size than the one before
+Change WaitForChange(Scene& scene, const Camera& camera, std::span<const uint32_t> visible, std::span<const GroundKind> kinds, bool turns = false) {
     Change change;
     std::vector<Ground::DrawnBy> before;
     const Clock::time_point start = Clock::now();
@@ -190,6 +195,7 @@ Change WaitForChange(Scene& scene, const Camera& camera, std::span<const uint32_
     }
 
     while (!change.done && change.milliseconds < 20000.0) {
+        scene.m_width = turns ? 640 + change.frames % 2 * 640 : 0;
         const Clock::time_point frame = Clock::now();
         const std::span<const uint32_t> left = scene.Prepare(camera, visible);
         change.worst = std::max(change.worst, MillisecondsSince(frame));
@@ -211,6 +217,7 @@ Change WaitForChange(Scene& scene, const Camera& camera, std::span<const uint32_
         }
     }
 
+    scene.m_width = 0;
     return change;
 }
 
@@ -490,6 +497,50 @@ void CheckChange(Test& test, const Made& made) {
         "ours can be asked for alone, and the others come back without a translation");
 }
 
+#ifdef WOWDECOMP_DEBUG_FEATURES
+/// The driver refuses the pipelines of the second view of each submission alone, which has a target of another format.
+void CheckRefusedLater(Test& test, const Made& made) {
+    constexpr VkFormat OTHER = VK_FORMAT_R16G16B16A16_SFLOAT;
+    Files files;
+    made.Give(files);
+    Scene scene(test);
+    const std::vector<GroundKind> kinds = AllKinds();
+    const Camera camera = Camera::Above(300, 300);
+    const uint32_t lines = s_logLines;
+    _putenv_s("WOW_VK_REFUSE_GROUND", std::to_string(OTHER).c_str());
+    scene.m_ground.SetPrograms(MakePlayerGroundPrograms(MakePrograms(files)));
+    const std::vector<uint32_t> all = MakeEachKind(scene);
+    const Clock::time_point start = Clock::now();
+    bool lost = false;
+    bool wereTheirs = false;
+    bool changedWithin = false;
+    bool done = false;
+
+    while (!done && MillisecondsSince(start) < 20000.0) {
+        const auto prepare = [&](VkFormat format) {
+            scene.m_format = format;
+            const std::span<const uint32_t> left = scene.Prepare(camera, all);
+            lost |= left.size() + scene.m_ground.Kept() != all.size();
+            return left.empty();
+        };
+        const bool first = prepare(VK_FORMAT_UNDEFINED);
+        const bool theirs = AllDrawnBy(scene, kinds, Ground::DrawnBy::Others);
+        wereTheirs |= theirs;
+        scene.Draw();
+        const bool second = prepare(OTHER);
+        changedWithin |= theirs && !AllDrawnBy(scene, kinds, Ground::DrawnBy::Others);
+        done = first && second && AllDrawnBy(scene, kinds, Ground::DrawnBy::Own);
+        scene.EndFrame();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    scene.m_format = VK_FORMAT_UNDEFINED;
+    _putenv_s("WOW_VK_REFUSE_GROUND", "");
+    Expect(done && wereTheirs && !lost && !changedWithin && scene.Show(camera, all) == all.size() && scene.Shows(MIDDLE, MIDDLE, COLORS[0]) && s_logLines == lines,
+        "a refusal only a second view meets gives the kinds to ours, in the next submission");
+}
+#endif
+
 /// Everything a player's disk may hold instead.
 void CheckRefused(Test& test, const Made& made) {
     struct Case {
@@ -598,13 +649,14 @@ void CheckRefused(Test& test, const Made& made) {
     made.Give(files);
     Scene scene(test);
     const uint32_t lines = s_logLines;
-    _putenv_s("WOW_VK_REFUSE_GROUND", "1");
+    _putenv_s("WOW_VK_REFUSE_GROUND", "all");
     scene.m_ground.SetPrograms(MakePlayerGroundPrograms(MakePrograms(files)));
     const std::vector<uint32_t> all = MakeEachKind(scene);
     const Change change = WaitForChange(scene, camera, all, kinds);
     _putenv_s("WOW_VK_REFUSE_GROUND", "");
     Expect(change.done && !change.lost && AllDrawnBy(scene, kinds, Ground::DrawnBy::Own) && scene.Show(camera, all) == all.size() && scene.Shows(MIDDLE, MIDDLE, COLORS[0]) && s_logLines == lines,
         "nor when the driver refuses their pipelines");
+    CheckRefusedLater(test, made);
 #endif
 }
 
@@ -762,6 +814,23 @@ void CheckCache(const Made& made) {
     fs::remove_all(Work("programs"));
 }
 
+/// This program once more. @return null when it does not start
+HANDLE StartSelf(const char* what, const fs::path& files, const fs::path& cache) {
+    char self[MAX_PATH] = {};
+    GetModuleFileNameA(nullptr, self, sizeof(self));
+    std::string command = "\"" + std::string(self) + "\" " + what + " \"" + files.string() + "\" \"" + cache.string() + "\"";
+    STARTUPINFOA start = {};
+    start.cb = sizeof(start);
+    PROCESS_INFORMATION process = {};
+
+    if (!CreateProcessA(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &start, &process)) {
+        return nullptr;
+    }
+
+    CloseHandle(process.hThread);
+    return process.hProcess;
+}
+
 /// Two clients that start at once, again and again.
 void CheckTwoClients(const Made& made) {
     constexpr uint32_t ROUNDS = 12;
@@ -771,8 +840,6 @@ void CheckTwoClients(const Made& made) {
     fs::create_directories(folder / "files");
     Save(folder / "files" / "vertex", MakeFile(Stage::Vertex, { made.vertex }));
     Save(folder / "files" / "pixel", MakeFile(Stage::Pixel, made.pixels));
-    char self[MAX_PATH] = {};
-    GetModuleFileNameA(nullptr, self, sizeof(self));
     std::vector<std::vector<uint32_t>> right;
     uint32_t failed = 0;
     uint32_t wrong = 0;
@@ -794,15 +861,7 @@ void CheckTwoClients(const Made& made) {
         HANDLE clients[CLIENTS] = {};
 
         for (HANDLE& client : clients) {
-            std::string command = "\"" + std::string(self) + "\" -translate \"" + (folder / "files").string() + "\" \"" + cache.string() + "\"";
-            STARTUPINFOA start = {};
-            start.cb = sizeof(start);
-            PROCESS_INFORMATION process = {};
-
-            if (CreateProcessA(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &start, &process)) {
-                CloseHandle(process.hThread);
-                client = process.hProcess;
-            }
+            client = StartSelf("-translate", folder / "files", cache);
         }
 
         for (HANDLE client : clients) {
@@ -838,6 +897,227 @@ void CheckTwoClients(const Made& made) {
     printf("  %u clients: %u failed, %u starts after them wrong, %u caches with something else in them, %u programs to make again\n", ROUNDS * CLIENTS, failed, wrong, left, missing);
     Expect(!failed && !wrong && !left, "clients that start at the same time each have their programs, and leave a cache that is right");
     fs::remove_all(folder);
+}
+
+/// Changes the third word of the marker of a program, or of an older translator: it has the mark, the version, and whether it ended.
+void ChangeMarker(const fs::path& marker, size_t word, uint32_t value) {
+    Bytes bytes = ModernProgramsTest::ReadFile(marker);
+    memcpy(&bytes[word * sizeof(value)], &value, sizeof(value));
+    Save(marker, bytes);
+}
+
+/// A translator that ends the client, that never comes back, or that finds no memory.
+void CheckBadTranslator(const Made& made) {
+    const fs::path folder = Work("bad");
+    const fs::path cache = folder / "cache";
+    fs::remove_all(folder);
+    fs::create_directories(folder / "files");
+    Save(folder / "files" / "vertex", MakeFile(Stage::Vertex, { made.vertex }));
+    Save(folder / "files" / "pixel", MakeFile(Stage::Pixel, made.pixels));
+    Files files;
+    made.Give(files);
+    std::vector<std::vector<uint32_t>> words;
+
+    const auto run = [&] {
+        const auto programs = MakePrograms(files, cache.string());
+        FindAll(*programs, words);
+        return programs->GetCounts();
+    };
+
+    DWORD code = 0;
+    const HANDLE client = StartSelf("-die", folder / "files", cache);
+    const bool died = client && WaitForSingleObject(client, 20000) == WAIT_OBJECT_0 && GetExitCodeProcess(client, &code) && code == 7;
+
+    if (client) {
+        CloseHandle(client);
+    }
+
+    const std::vector<fs::path> left = CacheFiles(cache);
+    Expect(died && left.size() == 1 && left[0].extension() == ".now", "a translator that ends the client leaves a file that says which program it was at");
+
+    if (left.size() != 1) {
+        return;
+    }
+
+    TranslatedPrograms::Counts counts = run();
+    const bool once = counts.refused == 1 && counts.translated == 6 && std::count_if(words.begin(), words.end(), [](const std::vector<uint32_t>& module) { return module.empty(); }) >= 1;
+    counts = run();
+    Expect(once && counts.refused == 1 && counts.fromCache == 6, "that program is left alone at the next starts, the others are not");
+
+    // What says nothing of this translator, or of a client that crashed.
+    const Bytes marker = ModernProgramsTest::ReadFile(left[0]);
+    ChangeMarker(left[0], 1, 0);
+    counts = run();
+    bool again = counts.translated == 1 && !counts.refused && !fs::exists(left[0]);
+    const fs::path translation = fs::path(left[0]).replace_extension();
+    fs::remove(translation);
+    Save(left[0], marker);
+    ChangeMarker(left[0], 2, 1);
+    counts = run();
+    again &= counts.translated == 1 && !counts.refused && !fs::exists(left[0]);
+    fs::remove(translation);
+    Save(left[0], Bytes(marker.begin(), marker.begin() + 5));
+    counts = run();
+    again &= counts.translated == 1 && !counts.refused && !fs::exists(left[0]);
+    Expect(again, "not what an older translator left, nor what ended and could not be deleted, nor a file cut short");
+
+    fs::remove(translation);
+    Save(left[0], marker);
+    const HANDLE other = CreateFileA(left[0].string().c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    counts = run();
+    CloseHandle(other);
+    Expect(counts.translated == 1 && !counts.refused, "nor what another client is at");
+    fs::remove_all(folder);
+
+    // Of six programs one takes too much memory.
+    uint32_t calls = 0;
+    {
+        TranslatedPrograms programs(files.Reader(), cache.string(), [&calls](std::span<const std::byte> program, ModernPrograms::Translation& translation, std::string* reason) {
+            if (calls++ == 2) {
+                throw std::bad_alloc();
+            }
+
+            return ModernPrograms::Translate(program, {}, translation, reason);
+        });
+        FindAll(programs, words);
+        counts = programs.GetCounts();
+    }
+    Expect(counts.refused == 1 && counts.translated == 6 && CacheFiles(cache).size() == 6, "a translation that finds no memory is refused, the others are not, and no file of it stays");
+    fs::remove_all(folder);
+
+    // One that does not come back: the end leaves it alone.
+    struct Gate {
+        std::mutex mutex;
+        std::condition_variable changed;
+        bool begun = false;
+        bool open = false;
+    };
+
+    // At once, or once the ground has gone on without them.
+    for (const bool waits : { false, true }) {
+        const auto gate = std::make_shared<Gate>();
+        auto stuck = std::make_unique<TranslatedPrograms>(files.Reader(), cache.string(), [gate](std::span<const std::byte>, ModernPrograms::Translation&, std::string*) {
+            std::unique_lock lock(gate->mutex);
+            gate->begun = true;
+            gate->changed.notify_all();
+            gate->changed.wait(lock, [&gate] { return gate->open; });
+            return false;
+        });
+        ModernPrograms::GroundPrograms chosen;
+        ModernPrograms::ChooseGroundPrograms({ 4u, GroundMix::Over }, chosen);
+        stuck->Find(chosen.vertex);
+        stuck->Find(chosen.pixel);
+
+        {
+            std::unique_lock lock(gate->mutex);
+            gate->changed.wait_for(lock, std::chrono::seconds(10), [&gate] { return gate->begun; });
+        }
+
+        Clock::time_point start = Clock::now();
+
+        if (waits) {
+            while (!stuck->Find(chosen.pixel) && MillisecondsSince(start) < 10000.0) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
+
+            const double answered = MillisecondsSince(start);
+            const std::optional<std::span<const uint32_t>> vertex = stuck->Find(chosen.vertex);
+            Expect(answered > 4000.0 && answered < 6000.0 && vertex && vertex->empty(), "whoever waits for a translation that does not end is told that there is none after five seconds");
+            start = Clock::now();
+        }
+
+        stuck.reset();
+        const double waited = MillisecondsSince(start);
+        printf("  the end waited %.0f ms for a translation that does not end\n", waited);
+        const bool marked = CacheFiles(cache).size() == 1;
+
+        {
+            const std::lock_guard lock(gate->mutex);
+            gate->open = true;
+        }
+
+        gate->changed.notify_all();
+
+        // The thread left behind takes its file away once it does come back.
+        for (uint32_t i = 0; i < 1000 && !CacheFiles(cache).empty(); i++) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+
+        Expect(marked && CacheFiles(cache).empty() && waited < (waits ? 200.0 : 2500.0), "the end of the client waits two seconds for it at most, and it leaves its mark");
+    }
+
+    fs::remove_all(folder);
+}
+
+/// Translations nobody uses any more.
+void CheckOldFiles(const Made& made) {
+    using std::chrono::hours;
+    const fs::path cache = Work("old");
+    fs::remove_all(cache);
+    Files files;
+    made.Give(files);
+    std::vector<std::vector<uint32_t>> words;
+    const auto run = [&] { return FindAll(*MakePrograms(files, cache.string()), words); };
+    bool right = run();
+    const std::vector<fs::path> kept = CacheFiles(cache);
+    const auto now = fs::file_time_type::clock::now();
+    const auto age = [&now](const fs::path& path) { return std::chrono::duration_cast<hours>(now - fs::last_write_time(path)).count(); };
+    const fs::path unused = cache / "0-1-2.spv";
+    const fs::path temporary = cache / "0-1-2.spv.tmp";
+    const fs::path young = cache / "3-1-2.spv";
+
+    for (const fs::path& path : { unused, temporary, young }) {
+        Save(path, Bytes(10));
+        fs::last_write_time(path, now - hours(24 * (path == young ? 100 : 200)));
+    }
+
+    // Used, but not for months; used some days ago.
+    fs::last_write_time(kept[0], now - hours(24 * 200));
+    fs::last_write_time(kept[1], now - hours(24 * 3));
+    right &= run();
+    const bool marked = age(kept[0]) < 1 && age(kept[1]) >= 71 && fs::exists(unused);
+    // One is made again, so this run writes.
+    fs::remove(kept[2]);
+    right &= run();
+    Expect(right && marked && !fs::exists(unused) && !fs::exists(temporary) && fs::exists(young) && CacheFiles(cache).size() == kept.size() + 1,
+        "a run that writes a translation deletes those of half a year ago; a use marks a file once a week");
+    fs::remove_all(cache);
+}
+
+/// What the device reads of a program before the driver does, on modules that are not whole.
+void CheckInputs(const Made& made) {
+    const std::vector<uint32_t> right = TranslateHere(made.vertex);
+    uint32_t integers[2] = {};
+    const uint32_t inputs = VertexInputs(right.data(), right.size(), "main", integers);
+    uint32_t state = 7;
+    const auto next = [&state] { return state = state * 1664525u + 1013904223u; };
+
+    for (uint32_t i = 0; i < 20000; i++) {
+        std::vector<uint32_t> words = right;
+
+        for (uint32_t changes = 1 + next() % 4; changes; changes--) {
+            const uint32_t value = next() >> 7;
+            words[3 + (next() >> 8) % (words.size() - 3)] = value % 3 ? value % 200 : value * 97;
+        }
+
+        // At its end stands what can be read no further.
+        words.resize(5 + (next() >> 8) % (words.size() - 4));
+        words.shrink_to_fit();
+        VertexInputs(words.data(), words.size(), "main", integers);
+    }
+
+    std::vector<uint32_t> large = right;
+    large[3] = UINT32_MAX;
+    // A name without an end, and an instruction without operands, at the end of the module.
+    const std::vector<uint32_t> nameless = { spv::MagicNumber, 0x10600, 0, 10, 0, 4u << 16 | static_cast<uint32_t>(spv::Op::OpEntryPoint), 0, 1, 0x6E69616D };
+    const std::vector<uint32_t> bare = { spv::MagicNumber, 0x10600, 0, 10, 0, 1u << 16 | static_cast<uint32_t>(spv::Op::OpTypeInt) };
+    // A vector of itself.
+    const std::vector<uint32_t> circle = { spv::MagicNumber, 0x10600, 0, 10, 0, 6u << 16 | static_cast<uint32_t>(spv::Op::OpEntryPoint), 0, 1, 0x6E69616D, 0, 3,
+        4u << 16 | static_cast<uint32_t>(spv::Op::OpDecorate), 3, static_cast<uint32_t>(spv::Decoration::Location), 1, 4u << 16 | static_cast<uint32_t>(spv::Op::OpTypeVector), 2, 2, 4,
+        4u << 16 | static_cast<uint32_t>(spv::Op::OpVariable), 2, 3, static_cast<uint32_t>(spv::StorageClass::Input) };
+    Expect(inputs == 7 && !VertexInputs(large.data(), large.size(), "main", integers) && !VertexInputs(nameless.data(), nameless.size(), "main", integers)
+            && !VertexInputs(bare.data(), bare.size(), "main", integers) && VertexInputs(circle.data(), circle.size(), "main", integers) == 2,
+        "the inputs of a program are found, and a damaged one is read no further than it goes");
 }
 
 /// A card without something the programs need.
@@ -963,8 +1243,7 @@ void CheckFolder(Test& test, Files& files) {
                 twice.m_kinds = { { layers > GXVK_GROUND_LAYERS_PER_SET, mix } };
                 const std::string what = std::to_string(layers) + " layers " + NAMES[static_cast<uint32_t>(mix)];
                 const uint32_t one[1] = { number++ };
-                // Theirs sharpen the weights without heights as well, ours do not.
-                twice.Check(what.c_str(), Camera::Above(source.row, source.column), one, mix == GroundMix::Weights ? 12.0 : 1.5);
+                twice.Check(what.c_str(), Camera::Above(source.row, source.column), one, 1.5);
             }
         }
 
@@ -1072,6 +1351,43 @@ void CheckTimes(Test& test, Files& files, const char* what) {
     fs::remove_all(folder);
 }
 
+/** Other programs, and which size of the target the blocks of each chunk have. */
+class Watched final : public GroundPrograms {
+    public:
+    explicit Watched(std::shared_ptr<GroundPrograms> programs) : m_programs(std::move(programs)) {}
+
+    Sizes BlockSizes() const override { return this->m_programs->BlockSizes(); }
+    Found Find(Pipelines& pipelines, const GroundKind& kind) override { return this->m_programs->Find(pipelines, kind); }
+    void FillView(const GroundFrame& frame, std::span<uint8_t> to) const override { this->m_programs->FillView(frame, to); }
+
+    void FillLayers(const GroundFrame& frame, const GroundChunkValues& chunk, std::span<uint8_t> to) const override {
+        this->m_widths[{ chunk.row, chunk.column }] = frame.view.width;
+        this->m_written++;
+        this->m_programs->FillLayers(frame, chunk, to);
+    }
+
+    void FillPlacement(const GroundFrame& frame, const GroundChunkValues& chunk, std::span<uint8_t> to) const override { this->m_programs->FillPlacement(frame, chunk, to); }
+    std::array<float, 4> CornerRow(const C3Vector& origin, const GroundChunkValues& chunk) const override { return this->m_programs->CornerRow(origin, chunk); }
+
+    void FillPixelRecord(const GroundFrame& frame, const GroundChunkValues& chunk, const GroundAddresses& blocks, std::span<uint8_t> to) const override {
+        this->m_programs->FillPixelRecord(frame, chunk, blocks, to);
+    }
+
+    void FillVertexRecord(const GroundFrame& frame, const GroundChunkValues& chunk, const GroundAddresses& blocks, std::span<uint8_t> to) const override {
+        this->m_programs->FillVertexRecord(frame, chunk, blocks, to);
+    }
+
+    bool AllHave(uint32_t width, size_t chunks) const {
+        return this->m_widths.size() == chunks && std::all_of(this->m_widths.begin(), this->m_widths.end(), [width](const auto& chunk) { return chunk.second == width; });
+    }
+
+    mutable std::map<std::pair<uint32_t, uint32_t>, uint32_t> m_widths;
+    mutable uint32_t m_written = 0;
+
+    private:
+    std::shared_ptr<GroundPrograms> m_programs;
+};
+
 /// As many as the farthest view shows, by both programs.
 void CheckManyChunks(Test& test, Files& files, const char* what) {
     constexpr uint32_t ROWS = 64;
@@ -1121,6 +1437,29 @@ void CheckManyChunks(Test& test, Files& files, const char* what) {
             card += MillisecondsSince(start);
         }
 
+        // Once more from the start, with targets of two sizes that take turns.
+        const auto watched = run ? std::make_shared<Watched>(MakePlayerGroundPrograms(programs)) : nullptr;
+        scene.m_ground.SetPrograms(watched);
+        const Change turns = WaitForChange(scene, camera, all, kinds, true);
+        bool right = turns.done && !turns.lost && (!watched || watched->AllHave(640 + (turns.frames - 1) % 2 * 640, all.size()));
+        const uint32_t written = watched ? watched->m_written : 0;
+        const uint32_t records = scene.m_ground.InUse().recordsWritten;
+        double longest = 0.0;
+
+        for (uint32_t i = 0; i < 4; i++) {
+            scene.m_width = 700 + i;
+            const Clock::time_point start = Clock::now();
+            right &= scene.Prepare(camera, all).empty() && (!watched || watched->AllHave(scene.m_width, all.size()));
+            longest = std::max(longest, MillisecondsSince(start));
+            scene.Draw(VK_CULL_MODE_FRONT_BIT);
+            scene.EndFrame();
+        }
+
+        scene.m_width = 0;
+        right &= scene.m_ground.InUse().recordsWritten == records;
+        printf("  the size of the target changes each frame: drawn after %u frames, the longest Prepare %.2f ms; then %.2f ms\n", turns.frames, turns.worst, longest);
+        Expect(right && (!watched || (written < 2 * all.size() + 1 && watched->m_written == written + 4 * all.size())), "chunks written ahead stay written when the target has another size, and are drawn with the right one");
+
         printf("  %u chunks, %s: drawn after %u frames and %.0f ms, the longest Prepare %.2f ms; then %.3f ms to prepare, %.2f ms for the card and the wait, %.1f MB\n", count, names[run],
             change.frames, change.milliseconds, change.worst, prepared / FRAMES, card / FRAMES, static_cast<double>(scene.m_ground.InUse().bytes) / (1024.0 * 1024.0));
         Expect(change.done && !change.lost && count == all.size() && scene.m_ground.WhoDraws(kinds[0]) == (run ? Ground::DrawnBy::Others : Ground::DrawnBy::Own),
@@ -1144,7 +1483,10 @@ void CheckPlayerGround(Test& test, const char* folder) {
     }
 
     CheckNeeds(made);
+    CheckInputs(made);
     CheckCache(made);
+    CheckOldFiles(made);
+    CheckBadTranslator(made);
     CheckTwoClients(made);
     Files files;
     made.Give(files);
@@ -1163,6 +1505,7 @@ void CheckPlayerGround(Test& test, const char* folder) {
     CheckChange(test, made);
     CheckRefused(test, made);
     CheckLeaving(test, made);
+    Expect(!files.m_low, "files are read by a thread nobody goes before");
 
     {
         Twice twice(test, MakePlayerGroundPrograms(MakePrograms(files)));
@@ -1192,4 +1535,17 @@ int TranslateOnly(const char* files, const char* cache) {
     std::vector<std::vector<uint32_t>> words;
     std::vector<std::vector<uint32_t>> right;
     return FindAll(*kept, words) && FindAll(*here, right) && words == right ? 0 : 1;
+}
+
+int TranslateAndDie(const char* files, const char* cache) {
+    Files given;
+    given.Set(Stage::Vertex, ModernProgramsTest::ReadFile(fs::path(files) / "vertex"));
+    given.Set(Stage::Pixel, ModernProgramsTest::ReadFile(fs::path(files) / "pixel"));
+    TranslatedPrograms programs(given.Reader(), cache, [](std::span<const std::byte>, ModernPrograms::Translation&, std::string*) {
+        TerminateProcess(GetCurrentProcess(), 7);
+        return false;
+    });
+    std::vector<std::vector<uint32_t>> words;
+    FindAll(programs, words);
+    return 0;
 }

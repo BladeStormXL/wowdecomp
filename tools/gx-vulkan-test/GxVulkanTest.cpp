@@ -568,10 +568,14 @@ int main(int count, char** arguments) {
         return TranslateOnly(arguments[2], arguments[3]);
     }
 
+    if (count == 4 && !strcmp(arguments[1], "-die")) {
+        return TranslateAndDie(arguments[2], arguments[3]);
+    }
+
     // A hang is a failure, not a wait.
     std::thread([] {
-        Sleep(150000);
-        printf("FAILED: still running after 150 seconds\n");
+        Sleep(180000);
+        printf("FAILED: still running after 180 seconds\n");
         TerminateProcess(GetCurrentProcess(), 3);
     }).detach();
 
