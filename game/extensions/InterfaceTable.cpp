@@ -292,8 +292,15 @@ namespace ExtensionTables {
         RefreshWork();
     }
 
+    // The context has closed: nothing kept of it is valid in the next one.
+    static void ContextClosed() {
+        KeptContextClosed();
+        WidgetsContextClosed();
+    }
+
     void InterfacePublish() {
         FrameScript_SetContextCallback(WriteAll);
+        FrameScript_SetContextClosedCallback(ContextClosed);
     }
 
     const ext_interface_api g_interface = {

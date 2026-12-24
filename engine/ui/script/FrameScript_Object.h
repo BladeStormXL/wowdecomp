@@ -28,6 +28,10 @@ class FrameScript_Object {
     int32_t lua_registered;
     int32_t lua_objectRef;
     FrameScript_Object::ScriptIx m_onEvent;
+    /** Nonzero once a handle was given out for this object: what the giver needs to find it again. */
+    uint32_t m_handle;
+    /** Called by the destructor of an object that has a handle; set by whoever gives handles out. */
+    static void (*s_handleEnd)(FrameScript_Object* object);
 
     static int32_t CreateScriptMetaTable(lua_State* L, void (*registerFunc)(lua_State*));
     static void FillScriptMethodTable(lua_State* L, FrameScript_Method* methods, int32_t count);
