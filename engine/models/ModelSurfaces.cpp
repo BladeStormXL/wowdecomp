@@ -42,7 +42,7 @@ class Unions {
     }
 
     void Join(uint32_t a, uint32_t b) {
-        const auto [least, most] = std::minmax(this->Find(a), this->Find(b));
+        const auto [least, most] = std::minmax({ this->Find(a), this->Find(b) });
         this->m_parents[most] = least;
     }
 
