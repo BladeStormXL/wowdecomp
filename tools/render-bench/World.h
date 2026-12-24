@@ -84,6 +84,12 @@ struct BuildingLines {
     uint32_t groupsWithOwnAmbient = 0;
     uint64_t colorSum = 0;
     uint64_t colorCount = 0;
+    /// The light on what stands on the floors of the rooms of a newer building: how many floors were asked, how many
+    /// receive a lamp, how many differ from the light of the floor itself, and the sum of the brightest colour of each.
+    uint32_t floors = 0;
+    uint32_t floorsWithLamps = 0;
+    uint32_t floorsDifferent = 0;
+    uint64_t floorSum = 0;
 };
 
 /**

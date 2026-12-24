@@ -32,7 +32,6 @@ class CMapObjDefGroup : public CMapBaseObj {
     uint32_t groupNum;
     uint32_t unkFlags;
     int32_t unused_0058;
-    uint32_t ambientColor;
     const char* subzoneName;
     int32_t unused_0064;
     Liquid::CInstance* liquidInstance;
@@ -87,7 +86,6 @@ class CMapObjDef : public CMapBaseObj, public TSHashObject<CMapObjDef, HASHKEY_N
     TSExplicitList<CMapBaseObjLink, offsetof(CMapBaseObjLink, refLink)> groupLinkList;
     TSCGrowableArray<CMapObjDefGroup*, 4> defGroups;
     TSGrowableArray<CMapLight*> lightsArray;
-    uint32_t argbColor;
     WOWGUID objectGuid;
     uint16_t doodadSetOverrides[3];
     uint8_t unused_0156[2];

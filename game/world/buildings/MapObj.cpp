@@ -773,7 +773,7 @@ bool CMapObj::TestGroupBounds(CAaBox& box, uint32_t groupNum, BOOL requireLoaded
     return (!requireLoaded || (this->isGroupLoaded && (this->groups[groupNum]->IsLoaded()))) && this->root->groups[groupNum].boundingBox.Intersects(box);
 }
 
-bool CMapObj::QueryLighting(uint32_t groupNum, const C3Vector& point, uint32_t face, CImVector* color, uint8_t* flag) {
+bool CMapObj::QueryLighting(uint32_t groupNum, const C3Vector& point, uint32_t face, uint32_t doodadSet, CImVector* color, uint8_t* flag) {
     if (!this->isGroupLoaded) {
         return false;
     }
@@ -784,10 +784,10 @@ bool CMapObj::QueryLighting(uint32_t groupNum, const C3Vector& point, uint32_t f
         return false;
     }
 
-    return group->QueryLighting(point, face, color, flag);
+    return group->QueryLighting(point, face, doodadSet, color, flag);
 }
 
-bool CMapObj::QueryLighting(uint32_t groupNum, const C3Segment& seg, CImVector* color, uint8_t* flag) {
+bool CMapObj::QueryLighting(uint32_t groupNum, const C3Segment& seg, uint32_t doodadSet, CImVector* color, uint8_t* flag) {
     float dist = 1.0f;
 
     if (!this->isGroupLoaded) {
@@ -808,7 +808,7 @@ bool CMapObj::QueryLighting(uint32_t groupNum, const C3Segment& seg, CImVector* 
     }
 
     C3Vector point = C3Vector((seg.end.x - seg.start.x) * dist + seg.start.x, (seg.end.y - seg.start.y) * dist + seg.start.y, (seg.end.z - seg.start.z) * dist + seg.start.z);
-    return group->QueryLighting(point, World::TriData::batches[0].faceIndices[0], color, flag);
+    return group->QueryLighting(point, World::TriData::batches[0].faceIndices[0], doodadSet, color, flag);
 }
 
 bool CMapObj::GetTris(const CWFrustum& frustum, uint32_t flags, World::TriData* triData, CMapObjDef* mapObjDef) {

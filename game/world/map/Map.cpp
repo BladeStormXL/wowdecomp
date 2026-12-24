@@ -827,7 +827,6 @@ void CMap::CreateMapObjDefGroups(CMapObj* mapObj, CMapObjDef* mapObjDef) {
         STORM_ASSERT(mapObjDefGroup->aaBox.b != mapObjDefGroup->aaBox.t);
 
         mapObjDefGroup->groupNum = i;
-        mapObjDefGroup->ambientColor = mapObjDef->argbColor;
         mapObjDefGroup->flags = MAPOBJ_FLAG_NONE;
         mapObjDefGroup->flags = static_cast<MapObjFlag>(mapObjDefGroup->flags | ((mapObj->GetGroupFlags(i) & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK) ? MAPOBJ_FLAG_EXTERIOR : MAPOBJ_FLAG_INTERIOR));
     }

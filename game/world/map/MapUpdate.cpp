@@ -645,7 +645,6 @@ void CMap::PrepareMapObjDef(CMapObjDef* mapObjDef, CMapObj* mapObj) {
     mapObj->GetBounds(&aaBox);
     CWorldMath::TransformAABox(mapObjDef->mat, aaBox, mapObjDef->bbox);
     CShadowMaps::OnMapObjDefPlace(mapObjDef);
-    mapObjDef->argbColor = *reinterpret_cast<uint32_t*>(&mapObj->argbColor);
     mapObjDef->lightsArray.SetCount(mapObj->LightCount());
 
     for (uint32_t i = 0; i < mapObjDef->lightsArray.Count(); i++) {

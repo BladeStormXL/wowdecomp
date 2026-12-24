@@ -34,8 +34,10 @@
 #include "engine/math/cmath.h"
 #include "engine/math/geometry/C3Ray.h"
 #include "engine/math/geometry/C3Segment.h"
+#include "game/world/buildings/BuildingAmbient.h"
 #include "game/world/buildings/BuildingData.h"
 #include "game/world/buildings/BuildingDraw.h"
+#include "game/world/buildings/BuildingLights.h"
 #include "game/world/buildings/CMapObj.h"
 #include "game/world/buildings/MapObjGroup.h"
 #include "game/world/buildings/MapObjDef.h"
@@ -210,6 +212,46 @@ class QueryRandom {
 
 } // namespace
 
+/** Asks for the light over the middle of each floor of a room, and compares it with that of the floor by the rule of the walls. */
+static void CheckRoomLight(CMapObj* mapObj, uint32_t index, uint32_t doodadSet, BuildingLines& lines) {
+    const BuildingRoot& root = *mapObj->root;
+    const BuildingGroup& data = *mapObj->groups[index]->data;
+
+    if (!root.filesByNumber || data.flags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK) {
+        return;
+    }
+
+    const C3Vector ambient(BuildingAmbient(root, data, doodadSet));
+
+    for (uint32_t face = 0; face < data.faces.Count(); face++) {
+        const uint32_t corners[3] = { data.faces.Corner(3 * face), data.faces.Corner(3 * face + 1), data.faces.Corner(3 * face + 2) };
+
+        if (std::min({ data.normals[corners[0]].z, data.normals[corners[1]].z, data.normals[corners[2]].z }) < 0.7f) {
+            continue;
+        }
+
+        C3Vector middle(0.0f, 0.0f, 0.0f);
+        C3Vector floor = ambient;
+
+        for (const uint32_t corner : corners) {
+            middle += data.positions[corner] * (1.0f / 3.0f);
+            floor += data.colors.empty() ? C3Vector(0.0f, 0.0f, 0.0f) : C3Vector(data.colors[corner]) * (2.0f / 3.0f);
+        }
+
+        const C3Vector lamps = BuildingLightAt(root, data, middle, C3Vector(0.0f, 0.0f, 1.0f));
+        const C3Vector expected = WithLamps(floor, lamps);
+        CImVector color;
+        uint8_t flag = 0;
+        const bool answered = mapObj->QueryLighting(index, middle, face, doodadSet, &color, &flag);
+        const C3Vector light(color);
+        const auto differs = [](float a, float b) { return fabsf(a - std::min(b, 1.0f)) > 4.0f / 255.0f; };
+        lines.floors++;
+        lines.floorsWithLamps += lamps.x + lamps.y + lamps.z > 0.0f;
+        lines.floorsDifferent += !answered || differs(light.x, expected.x) || differs(light.y, expected.y) || differs(light.z, expected.z);
+        lines.floorSum += std::max({ color.r, color.g, color.b });
+    }
+}
+
 bool WorldCheckBuildingLines(uint32_t count, BuildingLines& lines) {
     // Not asked: the faces that are blended only (WORLD_QUERY_WMO_NON_OPAQUE). The two ways the client walks a
     // leaf, with and without its cache, do not skip the same faces for that question, in the stock buildings too.
@@ -255,6 +297,8 @@ bool WorldCheckBuildingLines(uint32_t count, BuildingLines& lines) {
             lines.colorSum += static_cast<uint64_t>(color.r) + color.g + color.b;
             lines.colorCount += 3;
         }
+
+        CheckRoomLight(mapObj, index, static_cast<CMapObjDef*>(s_building)->doodadSet, lines);
 
         if (data.nodes.empty()) {
             lines.groupsWithoutTree++;
