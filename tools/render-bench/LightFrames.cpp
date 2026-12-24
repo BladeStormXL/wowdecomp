@@ -446,8 +446,42 @@ struct FogSum {
     }
 };
 
+/** How many covers had a shape of the fog, or its end, from one of their two rows only. */
+uint32_t g_heldShapes;
+
+/** Whether the numbers that shape the fog of a cover are those of its rows: mixed, or held when one row has none. */
+bool ShapesAgree(const DayNight::LightCover& cover) {
+    const LightDataRow& before = *cover.before;
+    const LightDataRow& after = *cover.after;
+    bool agree = true, held = false;
+    // `from` and `to` tell whether the two rows have what the number is a part of. A held number is the row's own, to the bit.
+    const auto compare = [&](float number, float first, float second, bool from, bool to) {
+        const float mixed = first + (second - first) * cover.t;
+        held = held || from != to;
+        agree = agree && (from != to ? number == (from ? first : second) : std::fabs(number - mixed) <= 1.0e-4f * std::max({ std::fabs(first), std::fabs(second), 1.0e-6f }));
+    };
+
+    const bool scaled = before.fogHeightScaler != 0.0f, scaledAfter = after.fogHeightScaler != 0.0f;
+    compare(cover.data.fogHeightScaler, before.fogHeightScaler, after.fogHeightScaler, scaled, scaledAfter);
+    compare(cover.data.fogHeight, before.fogHeight, after.fogHeight, scaled, scaledAfter);
+    compare(cover.data.endFogDistance, before.endFogDistance, after.endFogDistance, before.endFogDistance != 0.0f, after.endFogDistance != 0.0f);
+    // The density by height fades, so it is mixed with a 0 too.
+    compare(cover.data.fogHeightDensity, before.fogHeightDensity, after.fogHeightDensity, true, true);
+
+    for (const auto list : { &LightDataRow::fogHeightCoefficients, &LightDataRow::mainFogCoefficients, &LightDataRow::heightDensityFogCoefficients }) {
+        const auto shaped = [&](const LightDataRow& row) { return (row.*list)[0] != 0.0f || (row.*list)[1] != 0.0f || (row.*list)[2] != 0.0f || (row.*list)[3] != 0.0f; };
+
+        for (uint32_t i = 0; i < 4; i++) {
+            compare((cover.data.*list)[i], (before.*list)[i], (after.*list)[i], shaped(before), shaped(after));
+        }
+    }
+
+    g_heldShapes += held;
+    return agree;
+}
+
 /** Whether the rows of a cover and the part between them are those of the time, and give the numbers of the cover. */
-bool RowsAgree(const DayNight::LightCover& cover, float progression) {
+bool RowsAgree(const DayNight::LightCover& cover, int32_t time) {
     if (!cover.hasData) {
         return !cover.before && !cover.after && cover.t == 0.0f;
     }
@@ -460,12 +494,60 @@ bool RowsAgree(const DayNight::LightCover& cover, float progression) {
     const LightDataRow& after = *cover.after;
     const float from = static_cast<float>(before.time & 0xFFFF);
     const float span = std::fmod(static_cast<float>(after.time & 0xFFFF) - from + 2880.0f, 2880.0f);
-    const float asked = static_cast<float>(std::max(CMath::fint_(progression * 2880.0f - 0.5f), 0));
+    const float asked = static_cast<float>(std::max(time, 0));
     const float away = std::fmod(from + span * cover.t - asked + 2880.0f, 2880.0f);
     const bool density = before.fogDensity > 0.0f && after.fogDensity > 0.0f;
     const float mixed = before.fogDensity + (after.fogDensity - before.fogDensity) * cover.t;
     return before.paramsId == cover.params->id && after.paramsId == cover.params->id && (&before != &after || cover.t == 0.0f) && (&before == &after || away < 0.01f || away > 2879.99f) &&
-        cover.given == (DayNight::GivenColumns(before) | DayNight::GivenColumns(after)) && (!density || std::fabs(cover.data.fogDensity - mixed) <= 1.0e-4f * mixed);
+        cover.given == (DayNight::GivenColumns(before) | DayNight::GivenColumns(after)) && (!density || std::fabs(cover.data.fogDensity - mixed) <= 1.0e-4f * mixed) && ShapesAgree(cover);
+}
+
+/**
+ * The covers at the middle of each light of the map, above and under water, at a quarter and at a half of the way
+ * from each row of its set to the next: the frames ask a few hours only, and the rows that leave a column out may be
+ * at others.
+ *
+ * @return    how many covers do not give what their rows give
+ */
+uint32_t CheckBetweenRows(FILE* file) {
+    uint32_t asked = 0, faults = 0;
+    const uint32_t heldBefore = g_heldShapes;
+
+    for (uint32_t i = 1; i < DayNight::g_areaLights.m_count; i++) {
+        const LightRow& light = *DayNight::g_areaLights.m_data[i].m_rec;
+        const C3Vector middle(light.position[0], light.position[1], light.position[2]);
+
+        for (const bool underWater : { false, true }) {
+            const LightParamsRow* params = DayNight::SetsOfLight(light, underWater).clear;
+            std::vector<int32_t> times;
+
+            for (const LightDataRow& row : g_lightDataTable.Rows()) {
+                if (params && row.paramsId == params->id) {
+                    times.push_back(static_cast<int32_t>(row.time & 0xFFFF));
+                }
+            }
+
+            std::sort(times.begin(), times.end());
+
+            for (size_t row = 0; row < times.size(); row++) {
+                const int32_t span = (times[(row + 1) % times.size()] - times[row] + 2880) % 2880;
+
+                for (const int32_t part : { span / 4, span / 2 }) {
+                    const int32_t time = (times[row] + part) % 2880;
+                    DayNight::LightCover covers[DayNight::LightState::COVERS];
+                    const uint32_t count = DayNight::LightCoversAt(middle, time, underWater, covers, DayNight::LightState::COVERS);
+                    asked += count;
+
+                    for (uint32_t cover = 0; cover < count; cover++) {
+                        faults += !RowsAgree(covers[cover], time);
+                    }
+                }
+            }
+        }
+    }
+
+    fprintf(file, "covers between the rows of their sets: %u asked, %u of them with a shape or an end of the fog from one row only, %u faults\n", asked, g_heldShapes - heldBefore, faults);
+    return faults;
 }
 
 /** One frame: the light as the world updates it, then the state against what it must say. */
@@ -652,7 +734,7 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
         // A set of the newer file has LightData rows, or SetsOfLight would not give it; a set of the 3.3.5 file has bands.
         now.covers += cover.hasData != (g_lightParamsTable.KindOf(*cover.params) == Formats::SourceKind::Modern);
         now.covers += !cover.hasData && cover.given != 0;
-        now.covers += !RowsAgree(cover, progression);
+        now.covers += !RowsAgree(cover, CMath::fint_(progression * 2880.0f - 0.5f));
 
         for (const auto& column : NOT_GIVEN_COLORS) {
             now.covers += ((cover.given & column.bit) != 0) != ((cover.data.*column.member & 0x00FFFFFF) != 0);
@@ -802,6 +884,7 @@ bool LightFramesWrite(const char* path, const char* mapName, const char* less) {
         leftOutIds.empty() ? "" : ": ", leftOutIds.c_str(), noStorm, noUnderWater, noStormUnderWater);
     fprintf(file, "liquids: %d has no light of its own, %d has one\n", plainLiquid, litLiquid);
 
+    faults.covers += CheckBetweenRows(file);
     uint32_t frames = 0;
 
     // The maps from 530 up are drawn with the fog of mode 1, those under it with mode 0: every map is asked in both.
