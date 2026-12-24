@@ -78,9 +78,10 @@ static bool Settle(GamePipelines& game, const TargetFormats& targets) {
     return idle;
 }
 
-/// What the triangle looks like with a pipeline, all of the picture.
+/// What the triangle looks like with a pipeline, all of the picture. Each vertex has two positions: a layout that takes the second
+/// one draws the other half.
 static std::vector<uint8_t> Picture(Test& test, VkPipeline pipeline) {
-    static constexpr float VERTICES[3][3] = { { -1.0f, -1.0f, 0.5f }, { -1.0f, 1.0f, 0.5f }, { 1.0f, 1.0f, 0.5f } };
+    static constexpr float VERTICES[3][6] = { { -1.0f, -1.0f, 0.5f, -1.0f, -1.0f, 0.5f }, { -1.0f, 1.0f, 0.5f, 1.0f, -1.0f, 0.5f }, { 1.0f, 1.0f, 0.5f, 1.0f, 1.0f, 0.5f } };
     static constexpr float REGISTERS[2][4] = { { 0.0f, 0.0f, 0.0f, 0.0f }, { 1.0f, 0.5f, 0.0f, 1.0f } };
     static constexpr float PIXEL[4] = { 0.5f, 0.5f, 0.5f, 0.5f };
     const VkCommandBuffer commands = test.BeginPass();
@@ -182,8 +183,23 @@ static void CheckFirstDraws(Test& test, const std::string& file) {
     Expect(settled && whole && (whole != first) == links && whole == test.pipelines.Get(desc), "the whole one stands for it later");
     Expect(!drawn.empty() && drawn == Picture(test, whole) && drawn[(static_cast<size_t>(test.color.height) * 3 / 4 * test.color.width + test.color.width / 4) * 4 + 2] != 0, "both draw the same picture");
 
-    // What the draw needs next was asked for ahead.
+    // The same programs and target with another vertex layout, then with more samples: they share the other parts.
     PipelineDesc other = desc;
+    other.attributes[0].offset = 3 * sizeof(float);
+    other.source = VK_BLEND_FACTOR_ZERO;
+    game.Get(other);
+    other.attributes[0].offset = 0;
+    game.Get(other);
+    other.source = desc.source;
+    other.attributes[0].offset = 3 * sizeof(float);
+    const std::vector<uint8_t> moved = Picture(test, game.Get(other));
+    Expect(moved != drawn && moved == Picture(test, test.pipelines.Get(other)), "pipelines that share a part keep a vertex layout each");
+    other.samples = test.context.Samples(4);
+    Expect(game.Get(other) != VK_NULL_HANDLE, "and one of another number of samples shares it too");
+    Settle(game, targets);
+
+    // What the draw needs next was asked for ahead.
+    other = desc;
     const uint32_t one = 1;
     game.Prepare(true, [&test, one] { return test.pipelines.GetProgram(TRIANGLE_FRAGMENT, sizeof(TRIANGLE_FRAGMENT), "main", &one, 1); });
     game.Prepare(true, [] { return static_cast<const Program*>(nullptr); });
@@ -209,9 +225,10 @@ static void CheckFirstDraws(Test& test, const std::string& file) {
 static void CheckKnown(Test& test, const std::string& file) {
     const TargetFormats targets = TargetsOf(test, 1);
     const TargetFormats smooth = TargetsOf(test, 4);
+    // The sixteen, the one with another pixel program, and three with another layout, one of them with four samples.
+    static constexpr uint32_t KNOWN = 20;
     PipelineList list;
-    // The sixteen, and the one with another pixel program.
-    Expect(list.Read(file) && list.pipelines.size() == 17 && list.programs.size() == 3, "the draws' pipelines are in the file when it ends");
+    Expect(list.Read(file) && list.pipelines.size() == KNOWN && list.programs.size() == 3, "the draws' pipelines are in the file when it ends");
 
     {
         GamePipelines game;
@@ -225,7 +242,7 @@ static void CheckKnown(Test& test, const std::string& file) {
         }
 
         const GamePipelines::Counts& counts = game.GetCounts();
-        Expect(ready && counts.known == 17 && counts.ready == 16 && !counts.linked && !counts.waited, "the next session makes them ahead of the draws");
+        Expect(ready && counts.known == KNOWN && counts.ready == 16 && !counts.linked && !counts.waited, "the next session makes them ahead of the draws");
 
         // The player changes the number of samples.
         game.Update(smooth);
@@ -236,12 +253,12 @@ static void CheckKnown(Test& test, const std::string& file) {
     }
 
     {
-        // The last back buffer had four samples; this one has one, and nobody has the programs' code any more.
+        // All but the one that had four samples are there twice. The last back buffer had four samples; this one has one, and nobody has the programs' code any more.
         GamePipelines game;
         game.Create(test.pipelines, test.frames, file.c_str(), [](uint64_t) { return std::span<const uint32_t>(); });
         game.Update(targets);
         const bool settled = Settle(game, targets);
-        Expect(settled && game.GetCounts().listed == 34 && game.GetCounts().known == 0 && game.Get(Variant(test, 1)), "programs that are gone are left out");
+        Expect(settled && game.GetCounts().listed == 2 * (KNOWN - 1) && game.GetCounts().known == 0 && game.Get(Variant(test, 1)), "programs that are gone are left out");
     }
 
     // It ends while the threads work, at every moment of their work.
@@ -258,7 +275,7 @@ static void CheckKnown(Test& test, const std::string& file) {
         }
     }
 
-    Expect(list.Read(file) && list.pipelines.size() >= 17, "it can end while they are made, and forgets none");
+    Expect(list.Read(file) && list.pipelines.size() >= KNOWN, "it can end while they are made, and forgets none");
     std::vector<uint8_t> damaged = ReadBytes(file);
     damaged[WORDS_AT + 40] ^= 1;
     WriteBytes(file, damaged);

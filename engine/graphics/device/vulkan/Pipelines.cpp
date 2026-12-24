@@ -626,21 +626,41 @@ Pipelines::Made Pipelines::Make(const PipelineDesc& desc) const {
 }
 
 Pipelines::Made Pipelines::MakePart(const PipelineDesc& desc, PipelinePart part) const {
-    static constexpr VkGraphicsPipelineLibraryFlagsEXT PARTS[] = {
-        VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT,
-        VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT,
-        VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT,
-        VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT,
-    };
     const GraphicsInfo graphics(desc, this->m_context->m_features, this->m_bindless->Layout());
     VkGraphicsPipelineLibraryCreateInfoEXT library = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT, &graphics.rendering };
-    library.flags = PARTS[static_cast<size_t>(part)];
-    // The driver ignores what belongs to the other parts.
-    VkGraphicsPipelineCreateInfo info = graphics.info;
-    info.pNext = &library;
+    VkGraphicsPipelineCreateInfo info = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &library };
     info.flags = VK_PIPELINE_CREATE_LIBRARY_BIT_KHR;
-    info.stageCount = part == PipelinePart::Vertex || part == PipelinePart::Pixel;
-    info.pStages = &graphics.stages[part == PipelinePart::Pixel];
+    info.pDynamicState = graphics.info.pDynamicState;
+    info.layout = graphics.info.layout;
+
+    // Nothing of the other parts: a driver was seen to link the vertex layout it was given with the output part, and the samples
+    // of a pixel part would have to be those of every output part it is linked with.
+    switch (part) {
+        case PipelinePart::Input:
+            library.flags = VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT;
+            info.pVertexInputState = graphics.info.pVertexInputState;
+            info.pInputAssemblyState = graphics.info.pInputAssemblyState;
+            break;
+        case PipelinePart::Vertex:
+            library.flags = VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT;
+            info.stageCount = 1;
+            info.pStages = &graphics.stages[0];
+            info.pViewportState = graphics.info.pViewportState;
+            info.pRasterizationState = graphics.info.pRasterizationState;
+            break;
+        case PipelinePart::Pixel:
+            library.flags = VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT;
+            info.stageCount = 1;
+            info.pStages = &graphics.stages[1];
+            info.pDepthStencilState = graphics.info.pDepthStencilState;
+            break;
+        case PipelinePart::Output:
+            library.flags = VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT;
+            info.pMultisampleState = graphics.info.pMultisampleState;
+            info.pColorBlendState = graphics.info.pColorBlendState;
+            break;
+    }
+
     return MakeTimed(this->m_context->m_device, this->m_cache, info);
 }
 
