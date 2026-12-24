@@ -20,6 +20,9 @@ bool IsBuilding() {
 [[vk::binding(GXVK_PIXEL_RECORDS_BINDING, GXVK_RECORDS_SET)]] StructuredBuffer<GroundRecordGpu> g_pixelRecords;
 [[vk::binding(GXVK_VERTEX_RECORDS_BINDING, GXVK_RECORDS_SET)]] StructuredBuffer<GroundRecordGpu> g_vertexRecords;
 
+/// The most local lights a chunk receives.
+static const uint GROUND_LIGHTS = 3;
+
 struct GroundInput {
     [[vk::location(GXVK_GROUND_POSITION)]] float3 position : POSITION;
     [[vk::location(GXVK_GROUND_NORMAL)]] float3 normal : NORMAL;
@@ -42,6 +45,45 @@ struct GroundVaryings {
     ShadowPlace shadow;
 };
 
+/// The sun, the ambient light and the local lights on one point, 1 at most. Of the local lights of the view a chunk receives those
+/// nearest to its middle, as the ground of the older maps: with all of them a place with many lamps would be brighter.
+/// @param middle  of the chunk, at the height of the point
+float3 GroundLightReceived(LightGpu light, float3 middle, float3 position, float3 normal) {
+    uint nearest[GROUND_LIGHTS] = { 0, 0, 0 };
+    float distances[GROUND_LIGHTS] = { 0.0, 0.0, 0.0 };
+    const uint count = min(light.localCount, GROUND_LIGHTS);
+    uint i;
+
+    for (i = 0; i < light.localCount; i++) {
+        const float3 away = GetLocalLight(light.firstLocal + i).position - middle;
+        uint number = i;
+        float distance = dot(away, away);
+
+        for (uint j = 0; j < count; j++) {
+            if (j >= i || distance < distances[j]) {
+                const uint otherNumber = nearest[j];
+                const float otherDistance = distances[j];
+                nearest[j] = number;
+                distances[j] = distance;
+                number = otherNumber;
+                distance = otherDistance;
+
+                if (j >= i) {
+                    break;
+                }
+            }
+        }
+    }
+
+    float3 sum = light.ambient + saturate(dot(-light.sunDirection, normal)) * light.sunColor;
+
+    for (i = 0; i < count; i++) {
+        sum += LocalLightReceived(GetLocalLight(light.firstLocal + nearest[i]), position, normal);
+    }
+
+    return saturate(sum);
+}
+
 GroundVaryings GroundVs(GroundInput input) {
     GroundVaryings output;
     output.record = g_push.firstRecord + input.draw;
@@ -56,7 +98,9 @@ GroundVaryings GroundVs(GroundInput input) {
     output.place = input.position.xy;
     output.color = input.color.rgb;
     // Without a light the pictures are shown as they are.
-    const float3 received = light.rule == GXVK_LIGHT_NONE ? float3(1.0, 1.0, 1.0) : LightReceived(light, position, normal);
+    const float2 corner = g_vertexRecords[output.record].placement.Get().corner.xy + ground.shift.xy;
+    const float3 middle = float3(corner - GXVK_GROUND_CHUNK_SIDE * 0.5, position.z);
+    const float3 received = light.rule == GXVK_LIGHT_NONE ? float3(1.0, 1.0, 1.0) : GroundLightReceived(light, middle, position, normal);
     output.lightFog = float4(received * input.color.rgb, FogFactor(light, distance));
     output.fogColor = PackColor(float4(light.fogColor, 1.0));
     output.shadow = FindShadow(light.shadow, position, normal, distance);
