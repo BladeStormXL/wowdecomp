@@ -88,11 +88,23 @@ typedef struct ext_host_api {
     /*
      * Called once in every frame at BeginFrame, after the removals, in the world or not, login screen included.
      * Outside a phase: close there is immediate. Null: the default, none.
+     *
+     * No taint of a script is in place during the call: a frame starts outside every script, and where one starts
+     * while a script runs the client sets the taint aside around the call and puts it back after.
      */
     void (*set_frame)(ext_host_frame_fn frame);
-    /* 1 while a function of an extension table runs for the calling thread. Any thread. */
+    /*
+     * 1 while a function of an extension table, the table of entities of ext_api.h, runs for the calling thread. Any
+     * thread. It covers the functions of that table only, not those of the other tables: this one, and the ones `get`
+     * returns.
+     */
     int32_t (*in_host_code)(void);
-    /* Called once for each stage that comes after this call; a stage already passed is not told again. Null: none. */
+    /*
+     * Called once for each stage that comes after this call; a stage already passed is not told again. Null: none.
+     *
+     * No taint of a script is in place during the call, for any stage: the first two are told before a script
+     * context exists, and the closing one once the loop of the client has ended, outside every script.
+     */
     void (*set_stage)(ext_host_stage_fn stage);
 
     /*

@@ -97,6 +97,8 @@ static const char USAGE[] =
     "                     is a variable of the environment\n"
     "  -formula <draws>   no scene: compares the first world program of our own with the game's, on pictures of the same\n"
     "                     objects, then times both, on that many small objects and on a few large ones\n"
+    "  -layers <tile>     needs -terrain: prints the textures of the layers of each chunk of the tiles whose name holds\n"
+    "                     that text, given in small letters\n"
     "  -sizes <building>  places the building at size 1, 2 and 0.5 over each scene and compares what the world answers of it\n"
     "  -ground <yards>    checks the ground around the camera of each scene against the heights of its files\n"
     "  -chunks <mode>     listens to the chunks of ground the world makes and frees, and checks all it is told against the\n"
@@ -288,6 +290,8 @@ struct Options {
     float fly[2] = {};
     /// A building placed at size 1 and 2 over each scene, to compare what the world answers about it; empty for none.
     std::string sizes;
+    /// Part of the name of the tiles whose layers the check of the terrain prints; empty for none.
+    std::string layers;
     /// In place of the pictures of the scenes: their shadow maps, read by both programs (Shadows.h).
     int32_t shadows = 0;
     /// Reads the buildings in place of drawing; seconds of damaged copies.
@@ -1302,7 +1306,7 @@ static int RunEngine() {
     }
 
     if (s_options.terrain >= 0) {
-        const bool read = TerrainCheck(static_cast<uint32_t>(s_options.terrain));
+        const bool read = TerrainCheck(static_cast<uint32_t>(s_options.terrain), s_options.layers.empty() ? nullptr : s_options.layers.c_str());
         StartupCloseData();
         s_step = STEP_DONE;
         return read ? EXIT_DONE : EXIT_SCENE;
@@ -1812,6 +1816,8 @@ static int Run(int argc, char** argv) {
             s_options.unready = atoi(value);
         } else if (option == "-buildings") {
             s_options.buildings = std::max(atoi(value), 0);
+        } else if (option == "-layers") {
+            s_options.layers = value;
         } else if (option == "-sizes") {
             s_options.sizes = value;
         } else if (option == "-chunks") {
