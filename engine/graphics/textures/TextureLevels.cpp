@@ -105,6 +105,7 @@ bool CanChange(const CTexture& texture) {
 }
 
 void See(CTexture& texture) {
+    const GxVideoMemory& memory = g_theGxDevicePtr->m_videoMemory;
     TextureLevels& levels = texture.levels;
     LevelsCandidate candidate;
     candidate.side = SideOf(texture);
@@ -119,7 +120,7 @@ void See(CTexture& texture) {
 
     candidate.bytes = levels.bytes;
     candidate.idle = g_theGxDevicePtr->TexIdleTime(texture.m_gxTex);
-    candidate.unused = LevelsChoice::IsUnused(candidate.idle, levels.patience);
+    candidate.unused = LevelsChoice::IsUnused(candidate.idle, levels.patience, memory.used > memory.budget);
     candidate.lacks = texture.m_gxTex->m_droppedLevels;
     s_filled += candidate.bytes[std::min<size_t>(candidate.lacks, candidate.bytes.size() - 1)];
     levels.candidate = static_cast<uint32_t>(s_seen.size());

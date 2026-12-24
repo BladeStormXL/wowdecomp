@@ -44,6 +44,9 @@ class LevelsChoice {
     static constexpr uint32_t USED_SIDE = 256;
     /// Without use for this long, in milliseconds, a texture may leave.
     static constexpr uint32_t UNUSED_MS = 10000;
+    /// The same while more is in use than the budget: the system then moves memory out of the card itself, which costs more than a
+    /// texture that comes back.
+    static constexpr uint32_t UNUSED_OVER_MS = 2500;
     /// Back within this time, it left too early.
     static constexpr uint32_t SOON_MS = 60000;
     /// How many times the time without use may double.
@@ -52,7 +55,7 @@ class LevelsChoice {
     static constexpr uint32_t TIGHT_MS = 2000;
     static constexpr uint32_t LOOK_MS = 500;
 
-    static bool IsUnused(uint32_t idle, uint8_t patience) { return idle > UNUSED_MS << patience; }
+    static bool IsUnused(uint32_t idle, uint8_t patience, bool isOver) { return idle > (isOver ? UNUSED_OVER_MS : UNUSED_MS) << patience; }
     /// How many levels a texture has above a side.
     static uint32_t LevelsAbove(uint32_t side, uint32_t limit);
 

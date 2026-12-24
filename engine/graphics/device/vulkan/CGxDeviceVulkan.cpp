@@ -558,8 +558,11 @@ void CGxDeviceVulkan::ICheckVideoMemory() {
     memory.hasFocus = this->m_windowFocus || use.forced;
     memory.textureBlockSize = this->m_vk.m_textureBlockBytes;
     memory.looks++;
-    // A time without frames leaves no texture unused.
-    memory.clock += static_cast<uint32_t>(std::min<uint64_t>(elapsed, 2000000000) / 1000000);
+    // A time without frames leaves no texture unused, and a window that is not shown is given frames that draw nothing.
+    if (this->m_windowVisible) {
+        memory.clock += static_cast<uint32_t>(std::min<uint64_t>(elapsed, 2000000000) / 1000000);
+    }
+
     this->ICheckTextureBlocks();
     this->m_world->MarkTextures(memory.clock);
 

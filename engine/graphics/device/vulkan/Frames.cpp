@@ -468,6 +468,7 @@ uint64_t Frames::Submit(VkSemaphore wait, VkSemaphore signal) {
     } else if (++next.spared > SPARE_SUBMISSIONS) {
         this->Release(next.blocks.back());
         next.blocks.pop_back();
+        next.spared = 0;
     }
 
     next.block = 0;

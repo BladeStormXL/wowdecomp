@@ -73,6 +73,8 @@ class Context {
     VkDeviceSize m_textureBlockBytes = 0;
     /// The one of BufferMemory::UploadBlock, once there is one.
     VmaPool m_uploadMemory = VK_NULL_HANDLE;
+    /// The log has said once that video memory is full.
+    bool m_toldSystemMemory = false;
     /// What the GPU is done with, some of it perhaps not destroyed yet: an object that finds no memory waits for it. Set by Frames.
     Releases* m_releases = nullptr;
     Features m_features;

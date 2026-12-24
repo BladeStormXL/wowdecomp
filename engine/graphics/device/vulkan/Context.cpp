@@ -706,6 +706,11 @@ VkResult Context::Allocate(VmaAllocationCreateInfo& allocation, bool onCard, Fun
     if (result != VK_SUCCESS && onCard) {
         allocation.requiredFlags = required;
         result = create();
+
+        if (result == VK_SUCCESS && !this->m_toldSystemMemory) {
+            this->m_toldSystemMemory = true;
+            CGxDevice::Log("Vulkan: video memory is full, some of the picture is kept in the system's and is slower to draw");
+        }
     }
 
     return result;

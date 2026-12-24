@@ -26,7 +26,7 @@ LevelsCandidate Texture(uint32_t side, uint32_t idle = 0, uint8_t lacks = 0) {
     LevelsCandidate texture;
     texture.side = side;
     texture.idle = idle;
-    texture.unused = LevelsChoice::IsUnused(idle, 0);
+    texture.unused = LevelsChoice::IsUnused(idle, 0, false);
     texture.lacks = lacks;
 
     for (uint32_t dropped = 0; dropped < texture.bytes.size(); dropped++) {
@@ -86,10 +86,14 @@ void TestSizes() {
     CHECK(LevelsChoice::LevelsAbove(1u << 20, 64) == LevelsCandidate::MOST_DROPPED);
     CHECK(LevelsChoice::LevelsAbove(0, 64) == 0);
 
-    CHECK(!LevelsChoice::IsUnused(10000, 0));
-    CHECK(LevelsChoice::IsUnused(10001, 0));
-    CHECK(!LevelsChoice::IsUnused(10001, 1));
-    CHECK(LevelsChoice::IsUnused(160001, LevelsChoice::MOST_PATIENCE));
+    CHECK(!LevelsChoice::IsUnused(10000, 0, false));
+    CHECK(LevelsChoice::IsUnused(10001, 0, false));
+    CHECK(!LevelsChoice::IsUnused(10001, 1, false));
+    CHECK(LevelsChoice::IsUnused(160001, LevelsChoice::MOST_PATIENCE, false));
+    // Sooner while more is in use than the budget.
+    CHECK(!LevelsChoice::IsUnused(2500, 0, true));
+    CHECK(LevelsChoice::IsUnused(2501, 0, true));
+    CHECK(!LevelsChoice::IsUnused(40000, LevelsChoice::MOST_PATIENCE, true));
 }
 
 /// Those in use lose levels after two seconds, no smaller than 256, whatever the room.
