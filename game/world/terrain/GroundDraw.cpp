@@ -43,6 +43,8 @@ namespace {
 constexpr size_t MOST_LIGHTS = 32;
 /// As the drawing of one chunk, which takes its three nearest.
 constexpr uint32_t LIGHTS_OF_CHUNK = 3;
+/// In yards. Nothing that moves goes that far from one frame to the next: the camera was put elsewhere.
+constexpr float CAMERA_JUMP = 100.0f;
 
 /** Hands the notices of the world over to the device. */
 class Teller final : public TerrainChunkListener {
@@ -66,7 +68,7 @@ std::vector<CMapChunk*> s_byNumber;
 std::vector<CMapChunk*> s_left;
 GroundDraw::Counts s_counts;
 
-/// Of the last view of this map.
+/// Of the last frame, when it had a view of this map.
 bool s_hasLastCamera;
 GroundCamera s_lastCamera;
 
@@ -297,7 +299,8 @@ bool MakeView(GroundView& view, GroundFog& fog) {
     view.light = world->AddLight(lightRecord, std::span<const GxVk::LocalLightGpu>(locals).first(lights));
     view.origin = CWorldScene::s_activeWorldView;
     view.camera = MakeCamera(toView);
-    view.lastCamera = s_hasLastCamera ? s_lastCamera : view.camera;
+    const bool goesOn = s_hasLastCamera && (view.camera.place - s_lastCamera.place).SquaredMag() < CAMERA_JUMP * CAMERA_JUMP;
+    view.lastCamera = goesOn ? s_lastCamera : view.camera;
     view.fogs = std::span<const GroundFog>(&fog, 1);
     view.time = World::texTime;
     CRect window = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -305,7 +308,6 @@ bool MakeView(GroundView& view, GroundFog& fog) {
     view.width = static_cast<uint32_t>(window.maxX - window.minX);
     view.height = static_cast<uint32_t>(window.maxY - window.minY);
     s_lastCamera = view.camera;
-    s_hasLastCamera = true;
     return view.view && view.light;
 }
 
@@ -320,12 +322,17 @@ void Leave(uint32_t number) {
 } // namespace
 
 void GroundDraw::Load() {
+    // A map may be loaded over one that was never unloaded.
+    Unload();
     GroundRenderer* const renderer = Renderer();
     g_on = renderer && CMap::s_map.filesByNumber && CWorldParam::cvar_modernGround->m_intValue;
 
     if (g_on) {
+        // The renderer lives as long as the device object, through a lost device too. A new device object in the middle of a map, which
+        // the client never makes, would need this again.
         renderer->SetTextures([](HTEXTURE texture) { return TextureGetGxTex(texture, 0, nullptr); });
         s_generation = renderer->Generation();
+        s_bakedShadows = ShowsBakedShadows();
         s_hasLastCamera = false;
         TerrainChunkNotices::Add(s_teller);
     }
@@ -393,9 +400,10 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
 
     GroundView view;
     GroundFog fog;
+    const bool hasView = !s_kept.empty() && renderer && MakeView(view, fog);
     bool drawn = false;
 
-    if (!s_kept.empty() && renderer && MakeView(view, fog)) {
+    if (hasView) {
         // What Prepare makes ready is for the submission of now: nothing may come between the two.
         const std::span<const uint32_t> left = renderer->Prepare(view, s_kept);
         drawn = renderer->Draw();
@@ -405,6 +413,9 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
     if (!drawn) {
         std::ranges::for_each(s_kept, Leave);
     }
+
+    // Without a view there is no picture for the next one to follow.
+    s_hasLastCamera = hasView;
 
     s_counts.left = static_cast<uint32_t>(s_left.size());
 
