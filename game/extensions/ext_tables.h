@@ -449,8 +449,8 @@ typedef struct ext_shaders_api {
      * or from the provider of "files". The pack is lost with a new version of the client or a `rebuild`: call it at each
      * start, for a program that is there it costs a few microseconds.
      *
-     * It works on the calling thread, a few milliseconds for a large program of the game: on the main thread during the game a
-     * whole file is a pause that can be seen. `refused` may be null; it must not block, as `write` of "files".
+     * It works on the calling thread, a few milliseconds for a large program of the game: a whole file on the main thread
+     * during the game is a pause that can be seen. `refused` may be null; it must not block, as `write` of "files".
      */
     int (*add)(const void* bytes, uint32_t size, ext_shaders_refused refused, void* user);
 
