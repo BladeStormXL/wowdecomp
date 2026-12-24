@@ -15,6 +15,7 @@ add_library(Model2 STATIC
     ModelBatchSurfaces.cpp
     ModelDrawnBatches.cpp
     ModelFormulas.cpp
+    ModelGeometry.cpp
     ModelGroups.cpp
     ModelMaterials.cpp
     ModelSurfaces.cpp
@@ -25,6 +26,6 @@ target_include_directories(Model2
         ${CMAKE_SOURCE_DIR}
 )
 
-target_link_libraries(Model2 PRIVATE unordered_dense)
+target_link_libraries(Model2 PRIVATE unordered_dense ModelData)
 
 add_subdirectory(data)
