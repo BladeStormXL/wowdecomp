@@ -283,6 +283,8 @@ namespace Ecs {
             }
         }
 
+        uint32_t firstRead = 0;
+
         for (System* system : table->systems) {
             if (!system->active) {
                 system->active = true;
@@ -290,8 +292,19 @@ namespace Ecs {
                 host->transformReaders[system->phase] += system->readsTransform;
 
                 for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
-                    host->copyReaders[copy] += (system->readsCopies >> copy) & 1;
+                    if ((system->readsCopies >> copy) & 1) {
+                        firstRead |= host->copyReaders[copy] ? 0 : 1u << copy;
+                        host->copyReaders[copy]++;
+                    }
                 }
+            }
+        }
+
+        // No network poll wrote a copy that had no reader: its rows are empty, or hold what a `get` left. The first
+        // system to read it may run before the next poll, so they are written here.
+        for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
+            if ((firstRead & (1u << copy)) && host->worldPresent) {
+                PublishCopy(copy);
             }
         }
 
@@ -913,6 +926,8 @@ namespace Ecs {
 
                 if (value) {
                     CopyFill(copy, ObjectOf(entity), value);
+                } else if (!(table->copiesCounted & (1u << copy))) {
+                    table->lastError = "this copy was found inside a phase or a callback: it serves from the next frame";
                 }
 
                 return value;

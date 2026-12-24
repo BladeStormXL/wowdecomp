@@ -4,9 +4,11 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "game/data/db/DBClient.h"
 #include "game/ecs/Ecs.h"
+#include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/Types.h"
+#include "game/entities/units/Unit_C.h"
 #include "game/network/Types.h"
 #include "game/spells/PendingSpellCastData.h"
 #include "game/spells/SpellEnums.h"
@@ -741,6 +743,14 @@ static const ext_cast* CastOf(uint64_t guid) {
     return static_cast<const ext_cast*>(s_api->get(s_api, s_api->entity_of(s_api, guid), s_castCopy));
 }
 
+// What the client itself answers for the cast of a unit: the number of its cast and whether it shows as one that cannot
+// be interrupted, as an extension is to read them.
+static bool SameCastState(const ext_cast* cast, uint64_t guid) {
+    const CGUnit_C* unit = static_cast<const CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_UNIT, __FILE__, __LINE__));
+    return cast && unit && cast->cast_count == (cast->spell ? unit->m_castCount : 0)
+        && cast->flags == ((cast->spell || cast->channel_spell) && unit->IsCastNotInterruptible() ? EXT_CAST_NOT_INTERRUPTIBLE : 0) && cast->reserved == 0;
+}
+
 static void OpenCopies(const char* name) {
     s_api = Ecs::Open(name);
     Check(s_api != nullptr, "a table is open for %s", name);
@@ -789,6 +799,7 @@ static void SceneAuraCopies(Script& script) {
         const ext_cast* cast = CastOf(s_mage.guid);
         Check(auras && auras->count == 0 && auras->total == 0 && auras->now_ms != 0, "a unit without aura: an empty list");
         Check(cast && cast->spell == 0 && cast->channel_spell == 0 && cast->now_ms != 0, "a unit without cast: no spell");
+        Check(cast && cast->cast_count == 0 && cast->flags == 0 && cast->reserved == 0, "and no number of a cast, no flag");
         Check(AurasOf(g_server.player.guid) && CastOf(g_server.player.guid) && AurasOf(s_friend.guid), "the character and another player have them too");
         Check(s_readAuras.count(s_dummy.guid) && s_readAuras[s_dummy.guid].count == 0 && s_readCast.count(s_mage.guid) && s_readCast[s_mage.guid].spell == 0,
             "the system was given the same, for %u units and players", static_cast<uint32_t>(s_readAuras.size()));
@@ -800,7 +811,7 @@ static void SceneAuraCopies(Script& script) {
             { 5, SPELL_PAIN, DEBUFF, 70, 3, s_mage.guid, 18000 },
         };
         SendAuras(s_dummy.guid, sent, false);
-        SendSpellStart(s_mage.guid, 0, SPELL_FIREBALL, 3000, s_dummy.guid);
+        SendSpellStart(s_mage.guid, 7, SPELL_FIREBALL, 3000, s_dummy.guid);
         SetChannelFields(s_pet, SPELL_DRAIN_LIFE, s_mage.guid);
         SendChannelStart(s_pet.guid, SPELL_DRAIN_LIFE, 8000);
     });
@@ -819,12 +830,16 @@ static void SceneAuraCopies(Script& script) {
         const ext_cast* cast = CastOf(s_mage.guid);
         Check(cast && cast->spell == SPELL_FIREBALL && cast->end_ms - cast->start_ms == 3000 && cast->now_ms - cast->start_ms < 2000 && cast->channel_spell == 0,
             "the cast of the mage is read: spell %u, %u ms, started %u ms ago, aimed at %016llx", cast ? cast->spell : 0, cast ? cast->end_ms - cast->start_ms : 0,
-            cast ? cast->now_ms - cast->start_ms : 0, static_cast<unsigned long long>(cast ? cast->object : 0));
+            cast ? cast->now_ms - cast->start_ms : 0, static_cast<unsigned long long>(cast ? cast->target : 0));
+        Check(cast && cast->target == s_dummy.guid, "it is aimed at the dummy");
+        Check(cast && cast->cast_count == 7 && SameCastState(cast, s_mage.guid), "it carries the number the server gave the cast, 7, and the flags the client answers: %u, %u", cast ? cast->cast_count : 0, cast ? cast->flags : 0);
         const ext_cast& readCast = s_readCast[s_mage.guid];
-        Check(cast && readCast.spell == cast->spell && readCast.start_ms == cast->start_ms && readCast.end_ms == cast->end_ms && readCast.object == cast->object, "the system was given the same cast");
+        Check(cast && readCast.spell == cast->spell && readCast.start_ms == cast->start_ms && readCast.end_ms == cast->end_ms && readCast.target == cast->target && readCast.cast_count == cast->cast_count && readCast.flags == cast->flags,
+            "the system was given the same cast");
         const ext_cast* channel = CastOf(s_pet.guid);
         Check(channel && channel->channel_spell == SPELL_DRAIN_LIFE && channel->channel_end_ms - channel->channel_start_ms == 8000 && channel->spell == 0,
             "the channel of the pet is read: spell %u, %u ms", channel ? channel->channel_spell : 0, channel ? channel->channel_end_ms - channel->channel_start_ms : 0);
+        Check(channel && channel->cast_count == 0 && SameCastState(channel, s_pet.guid), "a channel has no number of a cast; its flags are those the client answers: %u", channel ? channel->flags : 0);
         Check(CastOf(s_dummy.guid) && CastOf(s_dummy.guid)->spell == 0 && AurasOf(s_mage.guid) && AurasOf(s_mage.guid)->count == 0, "the others have none");
 
         std::vector<AuraSlot> many;
@@ -834,7 +849,7 @@ static void SceneAuraCopies(Script& script) {
         }
 
         SendAuras(s_crowded.guid, many, true);
-        SendSpellFailure(s_mage.guid, 0, SPELL_FIREBALL, static_cast<uint8_t>(SpellCastResult::SPELL_FAILED_INTERRUPTED));
+        SendSpellFailure(s_mage.guid, 7, SPELL_FIREBALL, static_cast<uint8_t>(SpellCastResult::SPELL_FAILED_INTERRUPTED));
     });
     script.After(500, "a unit has 70 auras, the cast of the mage has failed, the dummy goes out of range", [] {
         const ext_auras* auras = AurasOf(s_crowded.guid);
@@ -853,7 +868,7 @@ static void SceneAuraCopies(Script& script) {
         const ext_auras& read = s_readAuras[s_crowded.guid];
         Check(read.count == EXT_AURAS_MOST && read.total == 70, "the system was given the same");
         const ext_cast* cast = CastOf(s_mage.guid);
-        Check(cast && cast->spell == 0, "the mage casts nothing any more");
+        Check(cast && cast->spell == 0 && cast->cast_count == 0 && cast->flags == 0, "the mage casts nothing any more");
         Check(s_readCast[s_mage.guid].spell == 0, "the system was told too");
         g_server.auras.erase(s_dummy.guid);
         Update().OutOfRange({ s_dummy.guid }).Send();

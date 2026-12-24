@@ -103,15 +103,19 @@ static uint32_t Auras(void* object, ext_aura* out, uint32_t most) {
 
 // What the unit shows of its cast and of its channel, as the cast bars read it.
 static void Cast(void* object, ext_cast* out) {
-    const UnitCast& cast = static_cast<const CGUnit_C*>(static_cast<const CGObject_C*>(object))->Cast();
+    const CGUnit_C* unit = static_cast<const CGUnit_C*>(static_cast<const CGObject_C*>(object));
+    const UnitCast& cast = unit->Cast();
 
-    out->object = cast.m_castingObject.m_guid;
+    out->target = cast.m_castingObject.m_guid;
     out->spell = cast.m_castingSpellId;
     out->start_ms = cast.m_castStartTime;
     out->end_ms = cast.m_castEndTime;
     out->channel_spell = cast.m_channelSpellId;
     out->channel_start_ms = cast.m_channelStartTime;
     out->channel_end_ms = cast.m_channelEndTime;
+    // The number of the cast the unit is in, as the script functions give it with the cast shown.
+    out->cast_count = cast.m_castingSpellId ? unit->m_castCount : 0;
+    out->flags = (cast.m_castingSpellId || cast.m_channelSpellId) && unit->IsCastNotInterruptible() ? EXT_CAST_NOT_INTERRUPTIBLE : 0;
 }
 
 // The entity that owned a box died or released it: its memory goes, and nothing else is touched.

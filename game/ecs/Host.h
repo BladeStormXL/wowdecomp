@@ -199,6 +199,7 @@ namespace Ecs {
     void CopyUse(uint32_t copy);
     void CopyDrop(uint32_t copy);
     void CopyFill(uint32_t copy, void* object, void* out);
+    void PublishCopy(uint32_t copy);
 
     // Extensions.cpp
     bool Invoke(Table* table, Mode mode, void (*thunk)(void* data), void* data);

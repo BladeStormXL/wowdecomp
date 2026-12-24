@@ -476,8 +476,9 @@ namespace Ecs {
         }
     }
 
-    // The copy of every announced unit and player, written once for all the systems of the frame that read it.
-    static void PublishCopy(uint32_t copy) {
+    // The copy of every announced unit and player, written once for all the systems that read it: at the end of each
+    // network poll while a system reads it, and when its first reader starts.
+    void PublishCopy(uint32_t copy) {
         Host* host = s_host;
         ecs_iter_t it = ecs_query_iter(host->world, host->copyQueries[copy]);
         size_t size = CopySize(copy);
