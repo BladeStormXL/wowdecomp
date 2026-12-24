@@ -208,6 +208,7 @@ class GamePipelines {
     bool TryLackingAgain();
     bool Guesses() const;
     bool IsForDraws() const;
+    bool TakesKnown() const;
     bool HasWork() const;
     void Restore(Lock& lock);
     bool ForgetLeft(PipelineList& list, const TargetFormats& backBuffer);

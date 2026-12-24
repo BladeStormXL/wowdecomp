@@ -869,6 +869,11 @@ bool GamePipelines::IsForDraws() const {
     return this->m_drawsWait && this->m_busy + 1 >= this->m_workers.size();
 }
 
+/// Whether a thread may take a known pipeline. A single thread always may: the draws would soon wait for these. Under the lock.
+bool GamePipelines::TakesKnown() const {
+    return !this->m_knownQueue.empty() && (this->m_workers.size() == 1 || !this->IsForDraws());
+}
+
 /// Whether the marker has to go: all that is known is made. Under the lock.
 bool GamePipelines::EndsMarker() const {
     return this->m_marks && this->m_knownQueue.empty() && !this->m_marked;
@@ -877,7 +882,7 @@ bool GamePipelines::EndsMarker() const {
 /// Under the lock.
 bool GamePipelines::HasWork() const {
     const bool restores = this->m_restore && this->m_backBuffer != TargetFormats();
-    return restores || !this->m_wantedParts.empty() || !this->m_knownQueue.empty() || this->EndsMarker() || (!this->IsForDraws() && (!this->m_replacements.empty() || this->Guesses()));
+    return restores || !this->m_wantedParts.empty() || this->TakesKnown() || this->EndsMarker() || (!this->IsForDraws() && (!this->m_replacements.empty() || this->Guesses()));
 }
 
 void GamePipelines::Run(Worker& worker) {
