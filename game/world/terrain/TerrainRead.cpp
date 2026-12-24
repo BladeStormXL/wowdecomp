@@ -190,10 +190,7 @@ const char* WeightsFault(Bytes weights, size_t at, uint32_t side, bool big, bool
                 return SHORT;
             }
 
-            if (out + run > side) {
-                return "a run of weights longer than its row";
-            }
-
+            // A run longer than what is left of its row is accepted: the drawing cuts it at the end of the row.
             in += taken;
             out += run;
         }

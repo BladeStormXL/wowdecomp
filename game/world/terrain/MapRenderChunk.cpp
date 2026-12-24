@@ -579,26 +579,23 @@ const uint8_t* CMapRenderChunk::DecodeAlphaRLE(const uint8_t* src, uint8_t* dst,
     int32_t srcIndex = 0;
     int32_t dstIndex = 0;
 
+    // A run may be longer than what is left of the row. The row keeps the part that fits and the run is passed whole, so
+    // that the next row starts after it.
     while (dstIndex < count) {
-        int8_t header = static_cast<int8_t>(src[srcIndex]);
+        const uint8_t header = src[srcIndex];
+        const int32_t runLength = header & 0x7F;
+        const int32_t kept = runLength < count - dstIndex ? runLength : count - dstIndex;
         srcIndex++;
 
-        if (header < 0) {
-            uint32_t runLength = header & 0x7F;
-            uint8_t value = src[srcIndex];
+        if (header & 0x80) {
+            memset(&dst[dstIndex], src[srcIndex], static_cast<size_t>(kept));
             srcIndex++;
-
-            if (runLength) {
-                memset(&dst[dstIndex], value, runLength);
-                dstIndex += runLength;
-            }
         } else {
-            for (uint32_t i = static_cast<uint8_t>(header); i; i--) {
-                dst[dstIndex] = src[srcIndex];
-                srcIndex++;
-                dstIndex++;
-            }
+            memcpy(&dst[dstIndex], &src[srcIndex], static_cast<size_t>(kept));
+            srcIndex += runLength;
         }
+
+        dstIndex += runLength;
     }
 
     return &src[srcIndex];

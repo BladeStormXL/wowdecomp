@@ -328,7 +328,7 @@ bool WalkWeights(const TerrainTile& tile, const TerrainLayer& layer, bool big, u
             const uint32_t run = head & 0x7F;
             const size_t taken = (head & 0x80) ? 1 : run;
 
-            if (in.size() - 1 < taken || out + run > side) {
+            if (in.size() - 1 < taken) {
                 return false;
             }
 
