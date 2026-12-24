@@ -200,7 +200,16 @@ bool WorldRendererVulkan::PreparePipeline(const WorldPipeline& pipeline) {
     return this->m_pipelines.Prepare(pipeline);
 }
 
-VkPipeline WorldRendererVulkan::Prepare(const WorldPipeline& pipeline, WorldPush& push) {
+void WorldRendererVulkan::FinishPipeline(const WorldPipeline& pipeline) {
+    JOBS_ASSERT_SERIAL();
+
+    // Without a back buffer it is made with the next one.
+    if (this->m_device.m_context) {
+        this->m_pipelines.Get(pipeline, this->BackBufferFormats());
+    }
+}
+
+VkPipeline WorldRendererVulkan::Prepare(const WorldPipeline& pipeline, std::optional<uint32_t> standIn, WorldPush& push) {
     CGxDeviceVulkan& device = this->m_device;
 
     if (!device.m_context || device.m_intF5C || !device.m_drawState || !push.view) {
@@ -220,9 +229,17 @@ VkPipeline WorldRendererVulkan::Prepare(const WorldPipeline& pipeline, WorldPush
         device.m_drawState->dirty |= CGxDeviceVulkan::DrawState::DIRTY_SCISSOR;
     }
 
-    const CGxDeviceVulkan::Targets& targets = device.m_targets;
-    const VkPipeline handle = this->m_pipelines.Get(pipeline,
-        { targets.color.image ? targets.color.image->format : VK_FORMAT_UNDEFINED, targets.depth.image ? targets.depth.image->format : VK_FORMAT_UNDEFINED, targets.samples });
+    const CGxDeviceVulkan::Targets& current = device.m_targets;
+    const TargetFormats targets = { current.color.image ? current.color.image->format : VK_FORMAT_UNDEFINED, current.depth.image ? current.depth.image->format : VK_FORMAT_UNDEFINED, current.samples };
+    const bool waits = !standIn || *standIn == pipeline.formula;
+    VkPipeline handle = waits ? this->m_pipelines.Get(pipeline, targets) : this->m_pipelines.TryGet(pipeline, targets).value_or(VK_NULL_HANDLE);
+
+    if (!handle && !waits) {
+        WorldPipeline plainer = pipeline;
+        plainer.formula = *standIn;
+        handle = this->m_pipelines.Get(plainer, targets);
+    }
+
     push.tables.address = handle ? this->m_tables.Root() : 0;
     return push.tables.address ? handle : VK_NULL_HANDLE;
 }
@@ -278,7 +295,7 @@ void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstanc
         return;
     }
 
-    const VkPipeline pipeline = this->Prepare(draw.pipeline, push);
+    const VkPipeline pipeline = this->Prepare(draw.pipeline, draw.standIn, push);
 
     if (!pipeline) {
         return;
@@ -331,7 +348,7 @@ bool WorldRendererVulkan::DrawParticles(const ParticleDraw& draw, uint32_t first
         return false;
     }
 
-    const VkPipeline pipeline = this->Prepare(draw.pipeline, push);
+    const VkPipeline pipeline = this->Prepare(draw.pipeline, std::nullopt, push);
 
     if (!pipeline) {
         return false;

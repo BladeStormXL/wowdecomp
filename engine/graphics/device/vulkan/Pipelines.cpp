@@ -412,7 +412,7 @@ void Pipelines::Add(const PipelineDesc& desc, const Made& made) {
     } else if (Check(made.result, "vkCreateGraphicsPipelines")) {
         this->m_created++;
     } else {
-        CGxDevice::Log("Vulkan: no pipeline for programs %016llx and %016llx: their draws are skipped", static_cast<unsigned long long>(desc.vertex->hash),
+        CGxDevice::Log("Vulkan: no pipeline for programs %016llx and %016llx: their draws are left out, or plainer", static_cast<unsigned long long>(desc.vertex->hash),
             static_cast<unsigned long long>(desc.pixel ? desc.pixel->hash : 0));
     }
 }

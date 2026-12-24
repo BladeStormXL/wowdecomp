@@ -49,6 +49,7 @@ class WorldRendererVulkan final : public WorldRenderer {
     void DestroyParticleStyle(ParticleStyleNumber number) override;
     uint32_t TextureWord(CGxTex* texture) override;
     bool PreparePipeline(const WorldPipeline& pipeline) override;
+    void FinishPipeline(const WorldPipeline& pipeline) override;
     void DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) override;
     bool DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) override;
     bool JoinsParticles() const override;
@@ -57,10 +58,11 @@ class WorldRendererVulkan final : public WorldRenderer {
     /**
      * The first part of a draw: all that may record an upload or close the pass.
      *
+     * @param standIn  WorldDraw::standIn
      * @param push  its view, as the programs know it, and its pass; gets where the tables are
      * @return the pipeline, or null when nothing can be drawn
      */
-    VkPipeline Prepare(const WorldPipeline& pipeline, GxVk::WorldPush& push);
+    VkPipeline Prepare(const WorldPipeline& pipeline, std::optional<uint32_t> standIn, GxVk::WorldPush& push);
     /**
      * The second part: opens the pass and records what differs from the state of the command buffer, but for the buffers. The
      * states it shares with the client's draws are dirty for them afterwards.

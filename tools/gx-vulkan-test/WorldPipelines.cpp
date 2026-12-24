@@ -2,9 +2,12 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <optional>
 #include <span>
+#include <string>
 #include <thread>
 #include <vector>
 #include "engine/graphics/device/BuildingFormulas.h"
@@ -127,6 +130,74 @@ static void CheckPreparation(Test& test) {
     unknown.formula = GXVK_FORMULAS;
     Expect(pipelines.Prepare(unknown) && !pipelines.Get(unknown, smooth), "a formula there is not draws nothing");
     // With the thread at work.
+    pipelines.Destroy();
+}
+
+static WorldPipeline NewerBuilding(uint32_t formula) {
+    WorldPipeline pipeline = Building(GxVBF_PNC2T2, GxBlend_Opaque);
+    pipeline.formula = formula;
+    return pipeline;
+}
+
+/// Goes on with frames whose draws do not wait, until one has an answer, 5 seconds at most.
+static std::optional<VkPipeline> DrawUntilReady(WorldPipelines& pipelines, const WorldPipeline& pipeline, const TargetFormats& targets) {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    std::optional<VkPipeline> answer = pipelines.TryGet(pipeline, targets);
+
+    while (!answer && std::chrono::steady_clock::now() < end) {
+        pipelines.Update(targets);
+        std::this_thread::yield();
+        answer = pipelines.TryGet(pipeline, targets);
+    }
+
+    return answer;
+}
+
+/** A draw that has something else to draw with does not wait for its pipeline. */
+static void CheckNoWait(Test& test) {
+    const TargetFormats targets = { test.desc.colorFormat, test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT };
+    const TargetFormats smooth = { test.desc.colorFormat, test.desc.depthFormat, test.context.Samples(4) };
+    const WorldPipeline wanted = NewerBuilding(GXVK_FORMULA_BUILDING_LAYERS_REFLECTION);
+    WorldPipelines pipelines;
+    pipelines.Create(test.pipelines);
+    pipelines.Update(targets);
+    const uint32_t created = test.pipelines.m_created;
+    Expect(!pipelines.TryGet(wanted, targets) && !pipelines.TryGet(wanted, targets) && test.pipelines.m_created == created, "a pipeline nobody asked for is not ready, and the draw does not make it");
+    const std::optional<VkPipeline> made = DrawUntilReady(pipelines, wanted, targets);
+    Expect(made && *made && *made == pipelines.Get(wanted, targets) && test.pipelines.m_created == created + 1, "it is made once for the draws that go on");
+    Expect(!pipelines.TryGet(wanted, smooth), "for another target it is not ready");
+    const std::optional<VkPipeline> smoothed = DrawUntilReady(pipelines, wanted, smooth);
+    Expect(smoothed && *smoothed && *smoothed != *made, "and is made for that one too");
+    const std::optional<VkPipeline> unknown = pipelines.TryGet(NewerBuilding(GXVK_FORMULAS), targets);
+    Expect(unknown && !*unknown, "one without a program is refused at once");
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    const WorldPipeline refused = NewerBuilding(GXVK_FORMULA_BUILDING_BAKED);
+    _putenv_s("WOW_VK_REFUSE_BUILDINGS", std::to_string(GXVK_FORMULA_BUILDING_BAKED).c_str());
+    const std::optional<VkPipeline> answer = DrawUntilReady(pipelines, refused, targets);
+    _putenv_s("WOW_VK_REFUSE_BUILDINGS", "");
+    pipelines.Update(targets);
+    const std::optional<VkPipeline> again = pipelines.TryGet(refused, targets);
+    Expect(answer && !*answer && again && !*again && pipelines.Prepare(refused), "one the card refuses is refused for good, and nobody waits for it");
+
+    using Clock = std::chrono::steady_clock;
+    _putenv_s("WOW_VK_SLOW_BUILDINGS", "60000");
+    const WorldPipeline slow = NewerBuilding(GXVK_FORMULA_BUILDING_REFLECTION);
+    const Clock::time_point start = Clock::now();
+    bool early = pipelines.TryGet(slow, targets).has_value();
+
+    for (uint32_t i = 0; i < 100; i++) {
+        pipelines.Update(targets);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        early |= pipelines.TryGet(slow, targets).has_value();
+    }
+
+    const bool plain = pipelines.Get(NewerBuilding(GXVK_FORMULA_BUILDING_ONE_LAYER), targets) != VK_NULL_HANDLE;
+    pipelines.Destroy();
+    _putenv_s("WOW_VK_SLOW_BUILDINGS", "");
+    Expect(!early && plain && Clock::now() - start < std::chrono::seconds(20), "while one is slow the frames go on, the plain one is there, and the end does not wait for it");
+#endif
+
     pipelines.Destroy();
 }
 
@@ -736,6 +807,7 @@ static void CheckBuildingSurfaces(Test& test) {
 void CheckWorldPipelines(Test& test) {
     CheckBuildingNumbers();
     CheckPreparation(test);
+    CheckNoWait(test);
     CheckPicture(test);
     CheckInstances(test);
     CheckBuildingSurfaces(test);

@@ -1,8 +1,10 @@
 #include "engine/graphics/device/vulkan/WorldPipelines.h"
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <iterator>
 #include <string>
+#include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/gpu-resources/Buffer.h"
 #include "engine/graphics/device/vulkan/StateTables.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
@@ -21,23 +23,45 @@ static constexpr uint32_t KEY_BLEND_SHIFT = 24;
 static constexpr uint32_t KEY_SHADOW_SHIFT = 31;
 static constexpr uint32_t KEY_TARGETS_SHIFT = 32;
 
+/// The most threads that make pipelines: a driver has locks of its own.
+static constexpr uint32_t MOST_THREADS = 4;
+
 static_assert(GXVK_FORMULAS <= 1 << KEY_VERTICES_SHIFT && GxBlends_Last <= 1 << (KEY_SHADOW_SHIFT - KEY_BLEND_SHIFT));
 
 static bool IsOfParticles(uint32_t formula) {
     return formula == GXVK_FORMULA_PARTICLES || formula == GXVK_FORMULA_PARTICLES_JOINED;
 }
 
+static bool IsOfNewerBuildings(uint32_t formula) {
+    return formula >= GXVK_FORMULA_BUILDINGS_FIRST && formula <= GXVK_FORMULA_BUILDINGS_LAST;
+}
+
 /**
- * Debug feature: whether the environment variable WOW_VK_REFUSE_PARTICLES names a pipeline of the particles, which is then refused as
- * by a card without memory. It has the numbers of blends (EGxBlend) and "joined", separated by commas.
+ * Debug feature: whether an environment variable names a pipeline, which is then refused as by a card without memory. Names are
+ * separated by commas. WOW_VK_REFUSE_PARTICLES has the numbers of blends (EGxBlend) and "joined", WOW_VK_REFUSE_BUILDINGS those of
+ * the formulas of the newer buildings (GXVK_FORMULA_BUILDING_*).
  */
 static bool IsRefused([[maybe_unused]] const WorldPipeline& pipeline) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
-    const char* value = IsOfParticles(pipeline.formula) ? getenv("WOW_VK_REFUSE_PARTICLES") : nullptr;
-    const std::string name = pipeline.formula == GXVK_FORMULA_PARTICLES_JOINED ? "joined" : std::to_string(static_cast<int>(pipeline.blend));
+    const bool ofBuildings = IsOfNewerBuildings(pipeline.formula);
+    const char* value = ofBuildings ? getenv("WOW_VK_REFUSE_BUILDINGS") : IsOfParticles(pipeline.formula) ? getenv("WOW_VK_REFUSE_PARTICLES") : nullptr;
+    const std::string name = pipeline.formula == GXVK_FORMULA_PARTICLES_JOINED ? "joined" : std::to_string(ofBuildings ? pipeline.formula : static_cast<uint32_t>(pipeline.blend));
     return value && ("," + std::string(value) + ",").find("," + name + ",") != std::string::npos;
 #else
     return false;
+#endif
+}
+
+/**
+ * Debug feature: how long a thread waits before it makes a pipeline. The environment variable WOW_VK_SLOW_BUILDINGS has the
+ * milliseconds for each of the newer buildings, but for the plain one that stands in for the others.
+ */
+static std::chrono::milliseconds Delay([[maybe_unused]] uint32_t formula) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    const char* value = IsOfNewerBuildings(formula) && formula != GXVK_FORMULA_BUILDING_ONE_LAYER ? getenv("WOW_VK_SLOW_BUILDINGS") : nullptr;
+    return std::chrono::milliseconds(value ? atoi(value) : 0);
+#else
+    return {};
 #endif
 }
 
@@ -70,21 +94,25 @@ void WorldPipelines::Create(Pipelines& pipelines) {
 }
 
 void WorldPipelines::Destroy() {
-    if (this->m_thread.joinable()) {
-        {
-            const std::lock_guard lock(this->m_mutex);
-            this->m_stop = true;
-        }
-
-        this->m_work.notify_one();
-        this->m_thread.join();
+    {
+        const std::lock_guard lock(this->m_mutex);
+        this->m_stop = true;
     }
+
+    this->m_work.notify_all();
+
+    for (std::thread& thread : this->m_threads) {
+        thread.join();
+    }
+
+    this->m_threads.clear();
+
+    const std::lock_guard lock(this->m_mutex);
+    this->m_stop = false;
 
     if (!this->m_pipelines) {
         return;
     }
-
-    const std::lock_guard lock(this->m_mutex);
 
     // Pipelines destroys them with its own.
     for (Entry* entry : this->m_done) {
@@ -94,7 +122,6 @@ void WorldPipelines::Destroy() {
     }
 
     this->m_pipelines = nullptr;
-    this->m_stop = false;
     this->m_done.clear();
     this->m_queue.clear();
     this->m_asked.clear();
@@ -157,6 +184,7 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
     const WorldPipeline pipeline = Pipeline(key);
     const TargetFormats& targets = this->m_targets[static_cast<size_t>(key >> KEY_TARGETS_SHIFT)];
     PipelineDesc& desc = entry.desc;
+    entry.formula = pipeline.formula;
     const bool joined = pipeline.formula == GXVK_FORMULA_PARTICLES_JOINED;
 
     uint32_t constants[GXVK_WORLD_CONSTANTS] = {};
@@ -271,18 +299,26 @@ void WorldPipelines::Update(const TargetFormats& backBuffer) {
 
         if (entry.stage == Stage::Asked) {
             entry.stage = Stage::Queued;
-            this->m_queue.push_back(&entry);
+
+            if (entry.wanted) {
+                this->m_queue.push_front(&entry);
+            } else {
+                this->m_queue.push_back(&entry);
+            }
         }
     }
 
     this->m_asked.clear();
 
     if (!this->m_queue.empty()) {
-        if (!this->m_thread.joinable()) {
-            this->m_thread = std::thread(&WorldPipelines::Run, this);
+        // Few enough to leave the others to the frames and to what loads meanwhile.
+        const size_t threads = std::clamp(std::thread::hardware_concurrency() / 4, 1u, MOST_THREADS);
+
+        while (this->m_threads.size() < threads) {
+            this->m_threads.emplace_back(&WorldPipelines::Run, this);
         }
 
-        this->m_work.notify_one();
+        this->m_work.notify_all();
     }
 }
 
@@ -305,6 +341,12 @@ void WorldPipelines::Run() {
         }
 
         entry.stage = Stage::Making;
+        const std::chrono::milliseconds delay = Delay(entry.formula);
+
+        if (delay.count() && this->m_work.wait_for(lock, delay, [this] { return this->m_stop; })) {
+            return;
+        }
+
         lock.unlock();
         const Pipelines::Made made = this->m_pipelines->Make(entry.desc);
         lock.lock();
@@ -327,6 +369,10 @@ VkPipeline WorldPipelines::Get(const WorldPipeline& pipeline, const TargetFormat
         return found->second;
     }
 
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    const auto start = std::chrono::steady_clock::now();
+#endif
+
     std::unique_lock lock(this->m_mutex);
     Entry& entry = this->Find(key);
 
@@ -348,6 +394,49 @@ VkPipeline WorldPipelines::Get(const WorldPipeline& pipeline, const TargetFormat
 
     if (entry.stage == Stage::Made) {
         this->Take(entry);
+    }
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    GxPerfAdd(GxPerf_PipelineMicroseconds, static_cast<uint32_t>(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count()));
+#endif
+
+    this->m_ready.emplace(key, entry.pipeline);
+    return entry.pipeline;
+}
+
+std::optional<VkPipeline> WorldPipelines::TryGet(const WorldPipeline& pipeline, const TargetFormats& targets) {
+    if (!this->m_pipelines || !Exists(pipeline)) {
+        return VK_NULL_HANDLE;
+    }
+
+    const uint64_t key = Key(pipeline, this->FindTargets(targets));
+    const auto found = this->m_ready.find(key);
+
+    if (found != this->m_ready.end()) {
+        return found->second;
+    }
+
+    const std::lock_guard lock(this->m_mutex);
+    const bool asked = this->m_entries.contains(key);
+    Entry& entry = this->Find(key);
+
+    if (!asked) {
+        this->m_asked.push_back(key);
+    }
+
+    if (!entry.wanted && entry.stage == Stage::Queued) {
+        std::erase(this->m_queue, &entry);
+        this->m_queue.push_front(&entry);
+    }
+
+    entry.wanted = true;
+
+    if (entry.stage == Stage::Made) {
+        this->Take(entry);
+    }
+
+    if (entry.stage != Stage::Ready) {
+        return std::nullopt;
     }
 
     this->m_ready.emplace(key, entry.pipeline);

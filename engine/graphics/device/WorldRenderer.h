@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include "engine/graphics/device/Types.h"
 #include "engine/graphics/device/world-programs/Records.h"
@@ -81,6 +82,9 @@ struct WorldPipeline {
  */
 struct WorldDraw {
     WorldPipeline pipeline;
+    /// GXVK_FORMULA_*, to draw with while the pipeline is not ready, and where the card refuses it: one that reads the same vertices
+    /// and records. Without it the draw waits, and one that is refused is not drawn.
+    std::optional<uint32_t> standIn;
     CGxBuf* vertices = nullptr;
     /// Indices of 16 bits.
     CGxBuf* indices = nullptr;
@@ -187,9 +191,13 @@ class WorldRenderer {
     /**
      * Has a pipeline made ahead of its first draw, when what needs it is loaded. From any thread.
      *
-     * @return true once it is ready; a draw that comes before waits for it
+     * @return true once it is ready; a draw that comes before waits for it, or is drawn with WorldDraw::standIn
      */
     virtual bool PreparePipeline(const WorldPipeline& pipeline) = 0;
+    /**
+     * Waits for a pipeline, on the main thread, where a wait does no harm: behind a loading screen.
+     */
+    virtual void FinishPipeline(const WorldPipeline& pipeline) = 0;
 
     /**
      * On the main thread.
