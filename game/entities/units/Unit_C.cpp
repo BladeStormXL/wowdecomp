@@ -12732,8 +12732,9 @@ void CGUnit_C::AddAuraSlot(uint8_t slot) {
 
     this->m_auras->m_data.SetCount(slot + 1);
 
+    // A new slot holds no spell, and nothing of what its memory held before.
     for (uint32_t i = count; i <= slot; i++) {
-        this->m_auras->m_data[i].m_spellId = 0;
+        this->m_auras->m_data[i] = AuraData{};
     }
 
     for (uint32_t j = 0; j < sizeof(this->m_auras->m_sorted) / sizeof(this->m_auras->m_sorted[0]); j++) {
