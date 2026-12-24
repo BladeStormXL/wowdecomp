@@ -87,6 +87,22 @@ Bytes NoiseAsCode(size_t count, uint64_t seed);
 uint32_t RunMadeChecks(const Validator& validator);
 
 /**
+ * The checks of the ground: the choice of programs, the sizes and the places of what the blocks hold, the values
+ * that could break a picture, and fills from several threads.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunGroundChecks();
+
+/**
+ * With a player's files: the programs chosen for 1, 4, 5 and 8 layers and each way to mix them, with and without the
+ * shadow mask, are in the folder, translate for their stage, are valid, and read the slots of pictures the library names.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunGroundFolderChecks(const std::filesystem::path& folder, const Validator& validator);
+
+/**
  * The checks on small programs written in the test and compiled when it runs: what the layout has no place for is
  * refused, and a translated program reads the record of its draw, at the bytes of the layout, from the binding of
  * its stage.
