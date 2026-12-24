@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -61,7 +62,8 @@ struct GroundLeftOut {
  */
 class Ground {
     public:
-    using FindPicture = GroundPicture (*)(void* param, HTEXTURE texture);
+    /// @param shown  a view shows the texture, or has lately: said some times a second, for who counts how long a texture has not been
+    using FindPicture = GroundPicture (*)(void* param, HTEXTURE texture, bool shown);
 
     Ground();
     ~Ground();
@@ -155,6 +157,8 @@ class Ground {
         uint32_t indexCount = 0;
         std::array<uint32_t, 2> squares = {};
         bool hasPictures = false;
+        /// A view has shown it: its pictures are looked at from then on.
+        bool wanted = false;
         /// In m_pictures: the colors of its layers, then their heights.
         std::array<uint32_t, 2 * GROUND_MAX_LAYERS> pictures = {};
         /// The slots of its run, 0 without one.
@@ -172,6 +176,9 @@ class Ground {
     struct Picture {
         HTEXTURE texture = nullptr;
         uint32_t users = 0;
+        /// A chunk a view has shown has it; one a view has shown since the last look that said so.
+        bool wanted = false;
+        bool shown = false;
         GroundPicture image;
         /// m_pictureChanges after its last change, 0 before it was looked at.
         uint64_t changed = 0;
@@ -210,6 +217,8 @@ class Ground {
     void LeavePlace(Chunk& kept);
 
     // A view.
+    /// Before the pictures are looked at: which of them the view shows. @param first  of the submission
+    void WantPictures(std::span<const uint32_t> visible, bool first);
     /// What changes for all chunks, at the first view of a submission: what is recorded in it already keeps what it reads.
     void BeginSubmission(const GroundView& view, const GroundTables& tables);
     /// @param all  otherwise those nobody has looked at yet
@@ -274,8 +283,11 @@ class Ground {
     std::vector<uint32_t> m_freePictures;
     ankerl::unordered_dense::map<HTEXTURE, uint32_t> m_pictureOf;
     uint64_t m_pictureChanges = 0;
-    /// Some were never looked at.
+    /// Some that are wanted were never looked at.
     bool m_newPictures = false;
+    /// When the pictures of all visible chunks were last marked, and whether those of this submission are.
+    std::chrono::steady_clock::time_point m_lastShown;
+    bool m_marksShown = false;
 
     /// Those that were given, or null.
     std::array<VkImageView, GROUND_SCREEN_PICTURES> m_screenViews = {};

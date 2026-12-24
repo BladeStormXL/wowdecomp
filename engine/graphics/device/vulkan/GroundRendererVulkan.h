@@ -28,7 +28,7 @@ class GroundRendererVulkan final : public GroundRenderer {
     void Draw() override;
 
     private:
-    GxVk::GroundPicture FindPicture(HTEXTURE texture);
+    GxVk::GroundPicture FindPicture(HTEXTURE texture, bool shown);
 
     CGxDeviceVulkan& m_device;
     GxVk::Ground m_ground;

@@ -8,11 +8,17 @@ using namespace GxVk;
 
 void GroundRendererVulkan::Create() {
     this->m_ground.Create(this->m_device.m_vk, this->m_device.m_frames, this->m_device.m_bindless, this->m_device.m_pipelines,
-        [](void* param, HTEXTURE texture) { return static_cast<GroundRendererVulkan*>(param)->FindPicture(texture); }, this);
+        [](void* param, HTEXTURE texture, bool shown) { return static_cast<GroundRendererVulkan*>(param)->FindPicture(texture, shown); }, this);
 }
 
-GroundPicture GroundRendererVulkan::FindPicture(HTEXTURE texture) {
+GroundPicture GroundRendererVulkan::FindPicture(HTEXTURE texture, bool shown) {
     CGxTex* const gxTexture = this->m_find && texture ? this->m_find(texture) : nullptr;
+
+    // One nobody has seen for a while may lose its first levels when memory is short.
+    if (gxTexture && shown) {
+        gxTexture->m_lastUsed.store(this->m_device.m_videoMemory.clock, std::memory_order_relaxed);
+    }
+
     const CGxDeviceVulkan::Texture* const data = gxTexture ? this->m_device.ITexture(gxTexture) : nullptr;
     return data ? GroundPicture{ data->image.view, data->image.number } : GroundPicture();
 }

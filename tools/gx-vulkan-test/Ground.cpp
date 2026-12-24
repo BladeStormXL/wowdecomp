@@ -58,6 +58,9 @@ struct Color {
 /** A texture of the client, for the ground: it may have no image yet, and gets others. */
 struct Picture : HTEXTURE__ {
     Image image;
+    /// How often the ground asked for it, and how often it said that a view shows it.
+    uint32_t asked = 0;
+    uint32_t shown = 0;
 };
 
 /** What a chunk is made of, with all the memory a GroundChunk points to. */
@@ -148,9 +151,11 @@ class Scene {
     explicit Scene(Test& test) : m_test(test) {
         this->m_tables.Create(test.context, test.frames);
         this->m_ground.Create(test.context, test.frames, test.bindless, test.pipelines,
-            [](void*, HTEXTURE texture) {
-                const Image& image = static_cast<const Picture*>(texture)->image;
-                return GroundPicture{ image.view, image.number };
+            [](void*, HTEXTURE texture, bool shown) {
+                Picture& picture = *static_cast<Picture*>(texture);
+                picture.asked++;
+                picture.shown += shown;
+                return GroundPicture{ picture.image.view, picture.image.number };
             },
             nullptr);
         SamplerDesc sampler;
@@ -563,6 +568,25 @@ void CheckPictures(Test& test) {
         "a chunk whose picture is loading waits, and takes no slots");
     scene.EndFrame();
     scene.Fill(*loading, { 10, 200, 30 });
+
+    // The next marks come a quarter of a second after the last ones.
+    Picture* const unseen = scene.AddPicture({ 1, 2, 3 });
+    Source hidden(2, 100, 102);
+    hidden.Add(unseen);
+    scene.m_ground.ChunkMade(hidden.Chunk());
+    const uint32_t shown = shared->shown;
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    scene.Prepare(camera, both);
+    scene.EndFrame();
+    scene.Prepare(camera, both);
+    scene.EndFrame();
+    const uint32_t seen = shared->shown - shown;
+    const bool hiddenStays = !unseen->asked;
+    const uint32_t third[1] = { 2 };
+    scene.Prepare(camera, third);
+    scene.EndFrame();
+    Expect(seen == 1 && hiddenStays && unseen->asked && unseen->shown == 1, "a picture is asked for once a view shows its chunk, and some times a second the ground says that it is shown");
+    scene.m_ground.ChunkGone(2);
     Expect(scene.Show(camera, both) == 2 && scene.Shows(MIDDLE, MIDDLE, { 10, 200, 30 }), "it is drawn once the picture is there");
 
     // Another image, while the last draws may still run: the picture they read stays.
@@ -1035,7 +1059,8 @@ void CheckManyChunks(Test& test) {
     }
 
     test.frames.Finish();
-    Expect(scene.m_ground.InUse().bytes == use.bytes && scene.m_ground.InUse().places == use.places, "chunks that come and go take no more memory");
+    // Without slots for all of them some have no blocks yet.
+    Expect((!fits || scene.m_ground.InUse().bytes == use.bytes) && scene.m_ground.InUse().places == use.places, "chunks that come and go take no more memory");
 
     for (uint32_t number : all) {
         scene.m_ground.ChunkGone(number);

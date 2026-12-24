@@ -689,7 +689,6 @@ uint32_t Ground::AddPicture(HTEXTURE texture) {
         }
 
         this->m_pictures[found->second] = { texture };
-        this->m_newPictures = true;
     }
 
     this->m_pictures[found->second].users++;
@@ -770,6 +769,39 @@ void Ground::BeginRewrite() {
     }
 }
 
+void Ground::WantPictures(std::span<const uint32_t> visible, bool first) {
+    if (first) {
+        // Often enough for who counts in seconds.
+        constexpr std::chrono::milliseconds MARK_TIME(250);
+        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+        this->m_marksShown = now - this->m_lastShown >= MARK_TIME;
+        this->m_lastShown = this->m_marksShown ? now : this->m_lastShown;
+    }
+
+    for (uint32_t number : visible) {
+        if (number >= this->m_chunks.size()) {
+            continue;
+        }
+
+        Chunk& chunk = this->m_chunks[number];
+
+        if (chunk.place == NONE || (chunk.wanted && !this->m_marksShown)) {
+            continue;
+        }
+
+        for (uint32_t i = 0; i < chunk.values.layers; i++) {
+            for (uint32_t index : { chunk.pictures[i], chunk.pictures[GROUND_MAX_LAYERS + i] }) {
+                Picture& picture = this->m_pictures[index];
+                this->m_newPictures |= !picture.wanted;
+                picture.wanted = true;
+                picture.shown = true;
+            }
+        }
+
+        chunk.wanted = true;
+    }
+}
+
 void Ground::LookAtPictures(bool all) {
     if (!all && !this->m_newPictures) {
         return;
@@ -778,13 +810,15 @@ void Ground::LookAtPictures(bool all) {
     this->m_newPictures = false;
 
     for (size_t i = 0; i < this->m_pictures.size(); i++) {
-        if (!this->m_pictures[i].users || (this->m_pictures[i].changed && !all)) {
+        if (!this->m_pictures[i].wanted || (this->m_pictures[i].changed && !all)) {
             continue;
         }
 
         // The first use of a texture may run functions of the game, and those may have chunks made or gone.
         const HTEXTURE texture = this->m_pictures[i].texture;
-        const GroundPicture image = this->m_find(this->m_findParam, texture);
+        const bool shown = this->m_pictures[i].shown;
+        this->m_pictures[i].shown = false;
+        const GroundPicture image = this->m_find(this->m_findParam, texture, shown);
 
         if (i >= this->m_pictures.size() || this->m_pictures[i].texture != texture) {
             continue;
@@ -1153,6 +1187,7 @@ std::span<const uint32_t> Ground::Prepare(const GroundView& view, const GroundTa
     }
 
     const bool first = !this->HasViewInSubmission();
+    this->WantPictures(visible, first);
 
     if (first) {
         this->BeginSubmission(view, tables);

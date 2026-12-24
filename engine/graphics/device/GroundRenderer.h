@@ -100,8 +100,8 @@ struct GroundView {
  */
 class GroundRenderer {
     public:
-    /// The texture of the device behind one of the client. It is asked for every picture of the ground once a frame, and starts what a
-    /// first use starts. Null while there is none.
+    /// The texture of the device behind one of the client. It is asked for the pictures of a chunk once a view has shown it, then in every
+    /// frame, and starts what a first use starts. Null while there is none.
     using FindTexture = CGxTex* (*)(HTEXTURE texture);
 
     /// Once, before the first chunk.
