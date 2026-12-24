@@ -82,11 +82,18 @@ add_library(DB STATIC
     data/db/DBClient.cpp
     data/db/WowClientDB.cpp
     data/db/sdbItemSubclass.cpp
+    data/tables/ClientTables.cpp
 )
 
 target_include_directories(DB
     PUBLIC
         ${CMAKE_SOURCE_DIR}
+)
+
+# The tables read as rows, from the 3.3.5 file and from the newer one.
+target_link_libraries(DB
+    PUBLIC
+        Formats
 )
 
 # ---- Ecs

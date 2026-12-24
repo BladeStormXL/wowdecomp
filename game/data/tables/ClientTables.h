@@ -1,0 +1,54 @@
+#pragma once
+
+#include <string>
+#include <vector>
+#include "engine/formats/tables/Table.h"
+#include "game/data/tables/GroundEffectRows.h"
+#include "game/data/tables/LightRows.h"
+#include "game/data/tables/LiquidRows.h"
+
+/**
+ * The tables the client reads from its 3.3.5 file (.dbc) and from a newer file (.db2) together, as rows of one type.
+ *
+ * The row of the 3.3.5 file wins and the newer file adds the ids it lacks; Light has a rule of its own (TableRules.h).
+ * A newer file whose layout is not the one its row type was written for is left out, with one line in the console
+ * that names the table and both layout numbers; so is a damaged one. Without any newer file a table holds the rows of
+ * the 3.3.5 file, in its order.
+ *
+ * The rows are read when the client starts and stay where they are until it ends: a row pointer holds for the
+ * session. They are read when something is made of them, a light, a liquid, a patch of ground; nothing looks a row up
+ * for each frame.
+ */
+extern Formats::Table<LightRow> g_lightTable;
+extern Formats::Table<LightParamsRow> g_lightParamsTable;
+extern Formats::Table<LightDataRow> g_lightDataTable;
+extern Formats::Table<LightSkyboxRow> g_lightSkyboxTable;
+extern Formats::Table<LiquidTypeRow> g_liquidTypeTable;
+extern Formats::Table<LiquidObjectRow> g_liquidObjectTable;
+extern Formats::Table<LiquidMaterialRow> g_liquidMaterialTable;
+extern Formats::Table<GroundEffectTextureRow> g_groundEffectTextureTable;
+extern Formats::Table<GroundEffectDoodadRow> g_groundEffectDoodadTable;
+
+namespace ClientTables {
+
+/**
+ * Reads the tables from the open archives. The three tables of light the 3.3.5 client cannot start without stop it
+ * as before when their 3.3.5 file is missing or refused; nothing else here does.
+ */
+void Load();
+
+/**
+ * The files of a table as Load reads them, in its order: the 3.3.5 file when the client has one, then the newer file
+ * of the language, then the newer file. A newer file is looked for in DB2FilesClient, then in DBFilesClient. A file
+ * the archives do not hold is not in the list.
+ *
+ * @param table     the name of the table, as its files have it
+ * @param stock     whether the 3.3.5 client has a file for it
+ * @param locale    the four letters of the language, or an empty text for none
+ */
+std::vector<Formats::TableSource> ReadSources(const char* table, bool stock, const std::string& locale);
+
+/** The four letters of the language of the client, or an empty text when it has none yet. */
+std::string Locale();
+
+} // namespace ClientTables

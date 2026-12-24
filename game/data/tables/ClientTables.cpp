@@ -1,0 +1,116 @@
+#include "game/data/tables/ClientTables.h"
+#include <cstring>
+#include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/console/ConsoleVar.h"
+#include "engine/console/IConsole.h"
+#include "engine/storm/storm.h"
+#include "game/data/tables/TableRules.h"
+
+// See ClientTables.h.
+
+Formats::Table<LightRow> g_lightTable;
+Formats::Table<LightParamsRow> g_lightParamsTable;
+Formats::Table<LightDataRow> g_lightDataTable;
+Formats::Table<LightSkyboxRow> g_lightSkyboxTable;
+Formats::Table<LiquidTypeRow> g_liquidTypeTable;
+Formats::Table<LiquidObjectRow> g_liquidObjectTable;
+Formats::Table<LiquidMaterialRow> g_liquidMaterialTable;
+Formats::Table<GroundEffectTextureRow> g_groundEffectTextureTable;
+Formats::Table<GroundEffectDoodadRow> g_groundEffectDoodadTable;
+
+namespace {
+
+bool ReadWhole(const std::string& name, std::vector<std::byte>& bytes) {
+    SFileImpl* file = nullptr;
+
+    if (!SFileOpenFile(name.c_str(), &file)) {
+        return false;
+    }
+
+    bytes.resize(SFileGetFileSize(file, nullptr));
+    const bool read = bytes.empty() || SFileReadFile(file, bytes.data(), static_cast<uint32_t>(bytes.size()), nullptr, nullptr, 0);
+    SFileCloseFile(file);
+    return read;
+}
+
+/** The first of the two folders of the newer files that holds the file. */
+void AddNewer(const std::string& file, std::vector<Formats::TableSource>& sources) {
+    for (const char* folder : { "DB2FilesClient\\", "DBFilesClient\\" }) {
+        Formats::TableSource source;
+        source.file = folder + file;
+
+        if (ReadWhole(source.file, source.bytes)) {
+            sources.push_back(std::move(source));
+            return;
+        }
+    }
+}
+
+/**
+ * @param needsStock    the client stops when the 3.3.5 file of the table gave no row, as it did when it could not read it
+ */
+template <class Row>
+void LoadTable(Formats::Table<Row>& table, const std::string& locale, bool needsStock = false, const Formats::TableRule<Row>& rule = {}) {
+    std::vector<Formats::TableSource> sources = ClientTables::ReadSources(Row::LAYOUT.name, Formats::ReadsStock<Row>, locale);
+    std::vector<Formats::ReadReport> refused;
+    table = Formats::Table<Row>();
+
+    if (!sources.empty()) {
+        table.Load(std::move(sources), rule, refused);
+    }
+
+    for (const Formats::ReadReport& report : refused) {
+        ConsoleWriteA("Table refused: %s", ERROR_COLOR, report.Text().c_str());
+    }
+
+    if (needsStock) {
+        const std::span<const Formats::SourceCount> counts = table.Sources();
+        const bool read = !counts.empty() && counts[0].kind == Formats::SourceKind::Stock && counts[0].read;
+
+        if (!read) {
+            SErrDisplayAppFatalCustom(0x85100079, "Unable to open DBFilesClient\\%s.dbc%s%s", Row::LAYOUT.name, refused.empty() ? "" : ": ", refused.empty() ? "" : refused[0].reason.c_str());
+        }
+    }
+}
+
+} // namespace
+
+std::vector<Formats::TableSource> ClientTables::ReadSources(const char* table, bool stock, const std::string& locale) {
+    std::vector<Formats::TableSource> sources;
+
+    if (stock) {
+        Formats::TableSource source;
+        source.file = std::string("DBFilesClient\\") + table + ".dbc";
+
+        if (ReadWhole(source.file, source.bytes)) {
+            sources.push_back(std::move(source));
+        }
+    }
+
+    if (!locale.empty()) {
+        AddNewer(locale + "\\" + table + ".db2", sources);
+    }
+
+    AddNewer(std::string(table) + ".db2", sources);
+    return sources;
+}
+
+std::string ClientTables::Locale() {
+    const CVar* locale = CVar::Lookup("locale");
+    const char* name = locale ? locale->m_stringValue.m_str : nullptr;
+    return name && strlen(name) == 4 && strcmp(name, "****") ? name : "";
+}
+
+void ClientTables::Load() {
+    const std::string locale = Locale();
+    LoadTable(g_lightTable, locale, true, TableRules::Light());
+    LoadTable(g_lightParamsTable, locale, true);
+    LoadTable(g_lightDataTable, locale);
+    LoadTable(g_lightSkyboxTable, locale, true);
+    LoadTable(g_liquidTypeTable, locale);
+    LoadTable(g_liquidObjectTable, locale);
+    LoadTable(g_liquidMaterialTable, locale);
+    LoadTable(g_groundEffectTextureTable, locale);
+    LoadTable(g_groundEffectDoodadTable, locale);
+}
+
