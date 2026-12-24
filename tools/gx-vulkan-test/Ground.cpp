@@ -882,7 +882,7 @@ void CheckRefusals(Test& test) {
     }
 
     {
-        // More of them than a page has squares.
+        // More of them than a page has squares, and none is free again when the next one asks: the card is not done with that submission.
         Scene scene(test);
         refused = "Ground weights";
         Source source(0, 100, 100);
@@ -891,12 +891,9 @@ void CheckRefusals(Test& test) {
         for (uint32_t i = 0; i < 600; i++) {
             source.number = i;
             scene.m_ground.ChunkMade(source.Chunk());
-
-            if (i % 200 == 199) {
-                test.frames.Submit();
-            }
         }
 
+        test.frames.Submit();
         refused.clear();
         scene.m_ground.ChunkMade(source.Chunk());
         const Camera camera = Camera::Above(100, 100);
