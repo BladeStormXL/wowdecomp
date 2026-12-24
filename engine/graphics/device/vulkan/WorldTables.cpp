@@ -298,7 +298,7 @@ void WorldTables::MarkTextures(uint32_t time) {
 
 uint32_t WorldTables::LastUse(uint32_t texture) {
     const std::lock_guard lock(this->m_mutex);
-    return texture < this->m_textureUses.size() ? this->m_textureUses[texture] : 0;
+    return texture && texture < this->m_textureUses.size() ? this->m_textureUses[texture] : 0;
 }
 
 void WorldTables::MarkMaterials(std::span<const InstanceGpu> instances) {
@@ -325,7 +325,10 @@ void WorldTables::EndMarks() {
             }
 
             for (const uint32_t word : this->m_materials[material].textures) {
-                this->m_textureUses[word & GXVK_TEXTURE_NUMBER_MASK] = this->m_markTime;
+                // Zero is the word of a texture the material does not have.
+                if (const uint32_t texture = word & GXVK_TEXTURE_NUMBER_MASK) {
+                    this->m_textureUses[texture] = this->m_markTime;
+                }
             }
         }
 

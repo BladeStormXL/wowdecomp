@@ -113,7 +113,8 @@ class WorldTables {
      * cost nothing.
      */
     void MarkTextures(uint32_t time);
-    /// The time of the last frame of MarkTextures in which a material used a texture; 0 when none did.
+    /// The time of the last frame of MarkTextures in which a material used a texture; 0 when none did, as for the number 0 of the
+    /// textures no record names.
     uint32_t LastUse(uint32_t texture);
     /// @param kind  GXVK_SAMPLER_*, or'ed
     void SetSampler(uint32_t kind, uint32_t slot);

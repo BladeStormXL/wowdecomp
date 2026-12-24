@@ -769,7 +769,8 @@ bool CGxDeviceVulkan::ITexMove(CGxTex* texId) {
 }
 
 uint32_t CGxDeviceVulkan::TexIdleTime(const CGxTex* texId) {
-    return std::min(CGxDevice::TexIdleTime(texId), this->m_videoMemory.clock - this->m_world->LastUse(texId->m_number));
+    const uint32_t idle = CGxDevice::TexIdleTime(texId);
+    return texId->m_number ? std::min(idle, this->m_videoMemory.clock - this->m_world->LastUse(texId->m_number)) : idle;
 }
 
 bool CGxDeviceVulkan::TexSetDroppedLevels(CGxTex* texId, uint32_t dropped) {
