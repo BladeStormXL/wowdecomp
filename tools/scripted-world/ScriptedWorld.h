@@ -42,6 +42,8 @@ void NoteAssertion(const char* file, int32_t line, const char* text);
 void NoteUnread(uint32_t opcode, uint32_t read, uint32_t size);
 /** Puts a watcher around every handler of the client that has none yet (Handlers.cpp). */
 void WatchHandlers();
+/** The time the client spent in its handlers of a message since the start, and the number of these messages. */
+void HandlerTime(uint32_t opcode, uint64_t* nanoseconds, uint32_t* calls);
 /** An address the client asked the internet for, by a function that is answered "no" (Network.cpp). */
 void NoteUrl(const char* how, const char* url);
 /** A call of the system that would leave the computer: refused, and the scene fails. From any thread. */

@@ -1,5 +1,7 @@
 #include "tools/scripted-world/ScriptedWorld.h"
 
+#include <chrono>
+
 #include "engine/base/CDataStore.h"
 #include "game/network/client-services/ClientServices.h"
 #include "game/network/connection/NetClient.h"
@@ -29,6 +31,9 @@ template struct MemberOf<HandlersTag, &NetClient::m_handlers>;
 
 static MESSAGE_HANDLER s_original[NUM_MSG_TYPES];
 static uint32_t s_unread;
+// The time the client spent in the handlers of each message, and how many times it was given one.
+static uint64_t s_nanoseconds[NUM_MSG_TYPES];
+static uint32_t s_calls[NUM_MSG_TYPES];
 
 static int32_t Watch(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     MESSAGE_HANDLER original = msgId < NUM_MSG_TYPES ? s_original[msgId] : nullptr;
@@ -38,7 +43,10 @@ static int32_t Watch(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* m
     }
 
     uint32_t size = msg->m_size;
+    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
     int32_t result = original(param, msgId, time, msg);
+    s_nanoseconds[msgId] += static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count());
+    s_calls[msgId]++;
 
     // Some handlers rewind the message (CDataStore::Reset) for a second reader: nothing can be said then. A handler that
     // reads nothing leaves the place after the opcode, and is told.
@@ -48,6 +56,11 @@ static int32_t Watch(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* m
     }
 
     return result;
+}
+
+void HandlerTime(uint32_t opcode, uint64_t* nanoseconds, uint32_t* calls) {
+    *nanoseconds = opcode < NUM_MSG_TYPES ? s_nanoseconds[opcode] : 0;
+    *calls = opcode < NUM_MSG_TYPES ? s_calls[opcode] : 0;
 }
 
 void WatchHandlers() {
