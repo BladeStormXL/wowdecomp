@@ -9,6 +9,7 @@
 #include <cstring>
 #include <new>
 #include <string>
+#include <thread>
 #include <vector>
 #include "engine/base/CDataStore.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
@@ -323,6 +324,15 @@ int wmain(int argc, wchar_t** argv) {
     CreateDirectoryA("Interface\\GlueXML", nullptr);
     WriteFile("archive.MPQ\\Interface\\GlueXML\\GlueXML.toc", s_tocBytes);
     WriteFile("Probe\\Loose.lua", "LOOSE = 1");
+    // Names as a player's disk has them, some of them in other letters than the client asks for.
+    CreateDirectoryA("archive.MPQ\\sHADERS", nullptr);
+    CreateDirectoryA("archive.MPQ\\sHADERS\\pixel", nullptr);
+    CreateDirectoryA("archive.MPQ\\sHADERS\\pixel\\DX_6_0", nullptr);
+    WriteFile("archive.MPQ\\sHADERS\\pixel\\DX_6_0\\MadeUp.BLS", "in the folder of an archive");
+    CreateDirectoryA("shaders", nullptr);
+    CreateDirectoryA("shaders\\VERTEX", nullptr);
+    CreateDirectoryA("shaders\\VERTEX\\Dx_6_0", nullptr);
+    WriteFile("shaders\\VERTEX\\Dx_6_0\\MADEUP.bls", "loose");
     WriteFile("Interface\\GlueXML\\ProbeCode.lua", "LOOSE_CODE = 1");
 
     OsTimeStartup(OsTimeManager::BestAvailable);
@@ -860,6 +870,25 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(!SFile::FileExists("Probe\\Alias.txt") && SFile::FileExists("Interface\\GlueXML\\GlueXML.toc"));
         Run("ProbeDo('resolver-on')");
         CHECK(SFile::FileExists("Probe\\Alias.txt"));
+
+        // Whatever the case of a name, and on any thread, as the programs of the ground are read.
+        const auto holds = [](const char* name, const char* text) {
+            void* bytes = nullptr;
+            uint32_t count = 0;
+            const bool right = SFile::LoadFile(name, &bytes, &count, 0, nullptr) && count == strlen(text) && !memcmp(bytes, text, count);
+
+            if (bytes) {
+                SFile::Unload(bytes);
+            }
+
+            return right;
+        };
+        CHECK(holds("Shaders\\Pixel\\dx_6_0\\madeup.bls", "in the folder of an archive"));
+        CHECK(holds("Shaders\\Vertex\\dx_6_0\\madeup.bls", "loose"));
+        CHECK(!holds("Shaders\\Pixel\\dx_6_0\\madeup2.bls", ""));
+        bool onThread = false;
+        std::thread([&] { onThread = holds("SHADERS\\pixel\\DX_6_0\\Madeup.bls", "in the folder of an archive") && holds("shaders\\vertex\\dx_6_0\\madeup.BLS", "loose"); }).join();
+        CHECK(onThread);
 
         // Two threads in the resolver at once, while the main thread takes it away and puts it back.
         static volatile LONG stop;
