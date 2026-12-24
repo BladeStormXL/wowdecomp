@@ -159,7 +159,7 @@ void CheckOverlap(Test& test) {
 /// Four lamps over a chunk that falls by 100 yards. The three red ones are the nearest to its middle, a blue one to its highest border.
 void CheckLamps(Test& test) {
     constexpr uint32_t ROW = 530;
-    constexpr uint32_t FAR = 200;
+    constexpr uint32_t AWAY = 200;
     Scene scene(test);
     LightGpu light = {};
     light.rule = GXVK_LIGHT_ADDED;
@@ -187,12 +187,12 @@ void CheckLamps(Test& test) {
     }
 
     slope.Add(grey);
-    Source other(1, ROW + FAR, ROW);
+    Source other(1, ROW + AWAY, ROW);
     other.Add(grey);
     // It gives the first origin: the slope is moved to another one, and keeps its lamps.
     scene.m_ground.ChunkMade(other.Chunk());
     scene.m_ground.ChunkMade(slope.Chunk());
-    scene.WaitForPipelines(Camera::Above(ROW + FAR, ROW), std::array<uint32_t, 2>{ 0, 1 });
+    scene.WaitForPipelines(Camera::Above(ROW + AWAY, ROW), std::array<uint32_t, 2>{ 0, 1 });
     const bool drawn = scene.Show(Camera::Above(ROW, ROW), { 0, 1 }) == 2 && scene.m_ground.InUse().origins == 2;
     Expect(drawn && scene.Shows(MIDDLE, 4, { 100, 100, 100 }) && scene.Shows(MIDDLE, SIDE - 8, { 200, 100, 100 }), "all of a steep chunk has the three lamps nearest to its middle");
 }
