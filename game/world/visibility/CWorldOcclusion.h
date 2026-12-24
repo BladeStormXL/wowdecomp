@@ -19,6 +19,8 @@ class CWorldOccluder {
     TSLink<CWorldOccluder> m_link;
 
     void ClipBufferUpdate();
+    /// Whether both its ends are more than `depth` in front of the camera.
+    bool IsBeyond(float depth) const;
     void Recycle();
 };
 

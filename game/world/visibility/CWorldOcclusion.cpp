@@ -512,6 +512,18 @@ void CWorldScene::AddWorldOccluders() {
     }
 }
 
+bool CWorldOccluder::IsBeyond(float depth) const {
+    const C4Plane& plane = CWorldScene::camPlane;
+
+    for (const C3Vector& point : this->m_points) {
+        if (plane.n.x * point.x + plane.n.y * point.y + plane.n.z * point.z + plane.d <= depth) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 void CWorldOccluder::ClipBufferUpdate() {
     CWorldOcclusion::UpdateBuffer(this->m_points, 2, CWorldOcclusion::UPDATE_FLAG_MARK_MASK);
 }

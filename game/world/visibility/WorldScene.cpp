@@ -1369,7 +1369,13 @@ void CWorldScene::UpdateOcclusion(CSortEntry* entry) {
 
     while (occluder) {
         CWorldOccluder* next = entry->occluderList.Next(occluder);
-        occluder->ClipBufferUpdate();
+
+        // From inside a building, what is outside is seen through its ways out. A wall nearer than them stands in the
+        // building, and what it would hide is seen through the opening: only the walls behind may hide. The ground
+        // above follows the same rule.
+        if (occluder->IsBeyond(CWorldScene::s_occlusionNearDepth)) {
+            occluder->ClipBufferUpdate();
+        }
 
         // The occluder display (Enable_ShowOccluders, never set in 3.3.5): CWorldScene::RenderOccluders draws the
         // occluders kept here.
