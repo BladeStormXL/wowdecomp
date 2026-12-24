@@ -23,10 +23,12 @@ struct ReferenceVertex {
     C4Vector light;
     /// How much of the first texture is over the second: the alpha of the second color.
     float layer = 1.0f;
-    C2Vector texcoords[2];
+    C2Vector texcoords[4];
+    /// Of the first three layers of number 23, then of its tint.
+    C4Vector weights;
 };
 
-/** A square one, with one level: the picture has to show it larger than it is. */
+/** A square one, with one level: the picture has to show it larger than it is. Without texels it is missing. */
 struct ReferenceTexture {
     std::span<const CImVector> texels;
     uint32_t size = 0;
@@ -38,7 +40,10 @@ struct ReferenceTexture {
 struct ReferenceSurface {
     /// The number the file gives.
     uint32_t shader = 0;
-    ReferenceTexture textures[3];
+    /// In the order of the file.
+    ReferenceTexture textures[9];
+    /// Of number 23.
+    C3Vector tint;
     float opacity = 1.0f;
     /// Whether it is mixed with what is behind it.
     bool blended = false;

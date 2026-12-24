@@ -1,5 +1,11 @@
 // The programs the world is drawn with, from the records of Records.h. A pipeline is made for one formula (Formulas.h) and one
 // vertex format: they are constants, and what the others need is left out.
+//
+// A location is no constant: what a program takes from the vertices and gives to the pixels is there for all its formulas. So the
+// few that read a second stream of vertices are compiled apart, with WORLD_TWO_STREAMS, and cost the others nothing.
+#ifndef WORLD_TWO_STREAMS
+#define WORLD_TWO_STREAMS 0
+#endif
 
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
@@ -24,6 +30,12 @@ struct VertexInput {
     [[vk::location(GXVK_INPUT_COLOR0 + 1)]] float4 color1 : COLOR1;
     [[vk::location(GXVK_INPUT_TEXCOORD0)]] float2 texcoord0 : TEXCOORD0;
     [[vk::location(GXVK_INPUT_TEXCOORD0 + 1)]] float2 texcoord1 : TEXCOORD1;
+#if WORLD_TWO_STREAMS
+    // The second stream, a BuildingLayersVertex.
+    [[vk::location(GXVK_INPUT_TEXCOORD0 + 2)]] float2 texcoord2 : TEXCOORD2;
+    [[vk::location(GXVK_INPUT_TEXCOORD0 + 3)]] float2 texcoord3 : TEXCOORD3;
+    [[vk::location(GXVK_INPUT_LAYERS)]] float4 layers : TEXCOORD4;
+#endif
     uint instance : SV_InstanceID;
 };
 
@@ -34,7 +46,12 @@ struct Varyings {
     /// be a light from outside of the triangle, often far too bright.
     [[vk::location(0)]] centroid float4 color : COLOR0;
     /// What is left of a color in the fog, and how much of the light comes from outside: 1 but between the two.
+#if WORLD_TWO_STREAMS
+    /// Then where the eye sees something reflected.
+    [[vk::location(2)]] float4 fogOutside : FOG;
+#else
     [[vk::location(2)]] float2 fogOutside : FOG;
+#endif
     // What the pixels of a triangle share is read from the tables once a vertex, not once a pixel. It is packed: each number that
     // goes to a pixel costs it more than the work to take it apart.
     SurfacePlace surface;
@@ -62,7 +79,8 @@ Varyings WorldVs(VertexInput input) {
     Varyings output;
     output.position = mul(float4(position, 1.0), view.viewProjection);
     output.position.y = -output.position.y;
-    output.fogOutside = float2(FogFactor(light, distance), 1.0);
+    output.fogOutside.x = FogFactor(light, distance);
+    output.fogOutside.y = 1.0;
     output.surface = FindSurface(material, input.texcoord0, input.texcoord1, HasInput(GXVK_INPUT_COLOR0 + 1) ? input.color1.a : GXVK_LAYER_WITHOUT_COLOR);
     // The game's hardware cuts the limit to 8 bits. One that is a whole number stays one.
     const float alphaTest = material.alphaTest * (material.flags & GXVK_MATERIAL_CUTOUT ? tint.a : 1.0);
@@ -70,9 +88,23 @@ Varyings WorldVs(VertexInput input) {
     output.shadow = FindShadow(kShadow ? light.shadow : 0, position, normal, distance);
     output.shadow.alphaTest = alphaTest;
 
-    if (IsReflecting()) {
-        output.surface.reflected = Reflect(view, position, normal);
+#if WORLD_TWO_STREAMS
+    output.surface.moreTexcoords = float4(input.texcoord2, input.texcoord3);
+    output.fogOutside.zw = float2(0.0, 0.0);
+
+    if (kFormula == GXVK_FORMULA_BUILDING_LAYERS_HEIGHTS) {
+        output.surface.textures.x = instance.material;
+        output.surface.layers = input.layers;
+        output.fogOutside.zw = FindSphere(Reflect(view, position, normal));
     }
+#else
+    if (IsReflecting()) {
+        // Read from -1 to 1.
+        output.surface.reflected = Reflect(view, position, normal).xy;
+    } else if (IsReflectingSphere()) {
+        output.surface.reflected = FindSphere(Reflect(view, position, normal));
+    }
+#endif
 
     if (IsBuilding()) {
         if (light.rule == GXVK_LIGHT_BETWEEN) {
@@ -98,7 +130,11 @@ Varyings WorldVs(VertexInput input) {
 }
 
 float4 WorldPs(Varyings input) : SV_Target {
+#if WORLD_TWO_STREAMS
+    const Surface surface = GetSurface(input.surface, input.fogOutside.zw);
+#else
     const Surface surface = GetSurface(input.surface);
+#endif
     float4 color = float4(surface.color * (input.color.rgb + surface.baked), surface.alpha * input.color.a);
     const bool receivesShadow = kShadow && input.shadow.ruleInside.x != 0;
     float3 fogColor = UnpackColor(input.fogColors.x).rgb;

@@ -7,6 +7,10 @@
 #include "engine/math/geometry/CFacet.h"
 #include <cfloat>
 #include <cstring>
+#include <iterator>
+#include <span>
+#include <vector>
+#include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/device/gpu-resources/CGxBuf.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "game/world/buildings/CMapObj.h"
@@ -647,6 +651,7 @@ void CMapObjGroup::Init() {
     this->liquidCorner.z = 0.0f;
     this->liquidMaterialId = BuildingLiquid::NO_MATERIAL;
     this->vertsBlock = nullptr;
+    this->layersBlock = nullptr;
     this->transparencyVertsBlock = nullptr;
     this->indicesBlock = nullptr;
     this->liquidVertsBlock = nullptr;
@@ -716,6 +721,44 @@ bool CMapObjGroup::PrepareBuffers(CGxBuf*& vertices, CGxBuf*& indices) {
 
     // Without room on the card the content is written where no draw reads it.
     return vertices->m_valid && indices->m_valid;
+}
+
+void CMapObjGroup::FillLayers(CGxBuf* buf) const {
+    // Without weights the first layer shows alone.
+    static constexpr uint32_t THIRD_SET = 2;
+    std::vector<BuildingLayersVertex> vertices(this->data->positions.size(), { {}, CImVector(0, 0, 0xFF, 0) });
+
+    for (size_t set = 0; set < std::size(vertices[0].texcoords); set++) {
+        const std::span<const C2Vector> texcoords = this->data->texCoords[THIRD_SET + set];
+
+        for (size_t i = 0; i < texcoords.size(); i++) {
+            vertices[i].texcoords[set] = texcoords[i];
+        }
+    }
+
+    for (size_t i = 0; i < this->data->layerColors.size(); i++) {
+        vertices[i].weights = this->data->layerColors[i];
+    }
+
+    GxBufData(buf, vertices.data(), static_cast<uint32_t>(vertices.size() * sizeof(BuildingLayersVertex)), 0);
+}
+
+bool CMapObjGroup::PrepareLayers(CGxBuf*& layers) {
+    if (!this->layersBlock) {
+        CMapObjGroup::vertexVBList.AllocVBB(&this->layersBlock, sizeof(BuildingLayersVertex), this->VertexCount());
+    }
+
+    if (!this->layersBlock) {
+        return false;
+    }
+
+    layers = this->layersBlock->buf;
+
+    if (!layers->m_hasData || !layers->m_valid) {
+        this->FillLayers(layers);
+    }
+
+    return layers->m_valid;
 }
 
 bool CMapObjGroup::GetTris(const C3Segment& seg, float* dist, uint32_t flags, uint16_t faceIgnoreFlags, World::TriData* triData, CMapObjDef* mapObjDef) {
@@ -1087,6 +1130,10 @@ void CMapObjGroup::FreeVB() {
         CMapObjGroup::vertexVBList.FreeVBB(this->vertsBlock);
     }
 
+    if (this->layersBlock) {
+        CMapObjGroup::vertexVBList.FreeVBB(this->layersBlock);
+    }
+
     if (this->transparencyVertsBlock) {
         CMapObjGroup::vertexVBList.FreeVBB(this->transparencyVertsBlock);
     }
@@ -1096,6 +1143,7 @@ void CMapObjGroup::FreeVB() {
     }
 
     this->vertsBlock = nullptr;
+    this->layersBlock = nullptr;
     this->transparencyVertsBlock = nullptr;
     this->indicesBlock = nullptr;
 }

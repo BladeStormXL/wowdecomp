@@ -16,6 +16,8 @@
 #include "Shaders/ParticleVs.h"
 #include "Shaders/ReadTables.h"
 #include "Shaders/WorldPs.h"
+#include "Shaders/WorldTwoStreamsPs.h"
+#include "Shaders/WorldTwoStreamsVs.h"
 #include "Shaders/WorldVs.h"
 
 using namespace GxVk;
@@ -208,9 +210,14 @@ void CheckLayouts() {
     size_t fixed = 0;
     size_t world = 0;
     size_t particles = 0;
+    size_t twoStreams = 0;
     Expect(SameLayouts("ReadTables", Shaders::ReadTables, tables) && tables == 11, "the records are laid out alike in C++ and in a program");
     Expect(SameLayouts("WorldVs", Shaders::WorldVs, world) && world == 12, "so are they in a program of the world, and its push constants");
     Expect(SameLayouts("ParticleVs", Shaders::ParticleVs, particles) && particles == 12, "and in that of the particles");
     Expect(SameLayouts("FixedVs", Shaders::FixedVs, fixed) && SameLayouts("FixedPs", Shaders::FixedPs, fixed) && fixed == 8, "so are the blocks of the fixed function programs");
+    Expect(SameLayouts("WorldTwoStreamsVs", Shaders::WorldTwoStreamsVs, twoStreams) && twoStreams == 12, "and in the one of two streams");
+    twoStreams = 0;
+    Expect(SameLayouts("WorldTwoStreamsPs", Shaders::WorldTwoStreamsPs, twoStreams) && twoStreams, "whose pixels read records too");
     Expect(SlotsMayDiffer(Shaders::WorldPs), "the instances of a draw may have different textures and maps, for the program too");
+    Expect(SlotsMayDiffer(Shaders::WorldTwoStreamsPs), "and for the one of two streams");
 }

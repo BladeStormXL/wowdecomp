@@ -1,6 +1,7 @@
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include <algorithm>
 #include "engine/base/Jobs.h"
+#include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/gpu-resources/Buffer.h"
 #include "engine/graphics/device/vulkan/DrawState.h"
@@ -313,6 +314,12 @@ void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstanc
         return;
     }
 
+    const bool twoStreams = ReadsTwoStreams(draw.pipeline.formula);
+
+    if (twoStreams && !draw.layers) {
+        return;
+    }
+
     const VkPipeline pipeline = this->Prepare(draw.pipeline, draw.standIn, push);
 
     if (!pipeline) {
@@ -322,28 +329,26 @@ void WorldRendererVulkan::DrawWorld(const WorldDraw& draw, uint32_t firstInstanc
     const VkCommandBuffer commands = device.m_frames.Commands();
     const CGxDeviceVulkan::BufferPlace vertices = device.IBufPlace(draw.vertices);
     const CGxDeviceVulkan::BufferPlace indices = device.IBufPlace(draw.indices);
+    const CGxDeviceVulkan::BufferPlace layers = twoStreams ? device.IBufPlace(draw.layers) : CGxDeviceVulkan::BufferPlace();
 
-    if (!vertices.buffer || !indices.buffer || !this->Begin(commands, pipeline, draw.pipeline, push, draw.blendFactor)) {
+    if (!vertices.buffer || !indices.buffer || (twoStreams && !layers.buffer) || !this->Begin(commands, pipeline, draw.pipeline, push, draw.blendFactor)) {
         return;
     }
 
     CGxDeviceVulkan::DrawState& state = *device.m_drawState;
-    CGxDeviceVulkan::DrawState::Bound& bound = state.bound;
 
-    // The binding stays at the start of the pool, as for the other draws, which then share it.
+    // The binding stays at the start of the pool, as for the other draws, which then share it. With a second stream that is
+    // not possible: the two are not at the same number of vertices from the start of their pools.
     const VkDeviceSize stride = ::Buffer::s_vertexBufDesc[draw.pipeline.vertices].size;
-    const VkDeviceSize offset = vertices.offset % stride;
+    const VkDeviceSize before = twoStreams ? 0 : vertices.offset / stride;
+    state.BindVertexBuffer(commands, 0, vertices.buffer, vertices.offset - before * stride, stride);
 
-    if (bound.vertexBuffers[0] != vertices.buffer || bound.vertexOffsets[0] != offset || bound.vertexStrides[0] != stride) {
-        vkCmdBindVertexBuffers2(commands, 0, 1, &vertices.buffer, &offset, nullptr, &stride);
-        bound.vertexBuffers[0] = vertices.buffer;
-        bound.vertexOffsets[0] = offset;
-        bound.vertexStrides[0] = stride;
+    if (twoStreams) {
+        state.BindVertexBuffer(commands, 1, layers.buffer, layers.offset, sizeof(BuildingLayersVertex));
     }
 
     state.BindIndexBuffer(commands, indices.buffer, 0);
-    vkCmdDrawIndexed(commands, draw.indexCount, count, static_cast<uint32_t>(indices.offset / sizeof(uint16_t)) + draw.firstIndex, static_cast<int32_t>(vertices.offset / stride) + draw.firstVertex,
-        instance);
+    vkCmdDrawIndexed(commands, draw.indexCount, count, static_cast<uint32_t>(indices.offset / sizeof(uint16_t)) + draw.firstIndex, static_cast<int32_t>(before) + draw.firstVertex, instance);
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
     GxPerfAdd(GxPerf_Batches, 1);

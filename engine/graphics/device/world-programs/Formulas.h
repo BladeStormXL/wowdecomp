@@ -30,7 +30,7 @@
 //   alpha  = that of the surface * the opacity of ObjectGpu::color. That of the vertex colour never is one: it says how much of
 //            the light comes from outside (GXVK_LIGHT_BETWEEN).
 //
-// t1, t2, t3: the textures, in the order of the file, with their alpha; mix: from t2 to t1 by the alpha of the second colour.
+// t1, t2, t3: the textures, in the order of the file, with their alpha; c2: the second colour; mix: from t2 to t1 by c2.a.
 //
 //                                                    D            E                    B           alpha     coordinates
 #define GXVK_FORMULA_BUILDING_TWO_LAYERS 32         // mix          0                    0           mix.a     two sets
@@ -38,6 +38,33 @@
 #define GXVK_FORMULA_BUILDING_REFLECTION 34         // t1           t2 * t1.a            0           t1.a      one set, reflected
 #define GXVK_FORMULA_BUILDING_LAYERS_REFLECTION 35  // mix          mix * mix.a * t3     0           t1.a      two sets, reflected
 #define GXVK_FORMULA_BUILDING_BAKED 36              // t1 * 0.875   0                    t2 * 1.38   t1.a      one set
+#define GXVK_FORMULA_BUILDING_GLOW 37               // t1           t2 * t2.a * c2.a     0           t1.a      two sets
+//
+// The ones below have no B, and their alpha is t1.a. "sphere": t2 is read where the eye sees something reflected (FindSphere), and t3
+// has the second set.
+//
+// D = t1, E = t1 * t1.a * t2 + t3 * t3.a * c2.a, sphere.
+#define GXVK_FORMULA_BUILDING_GLOW_SPHERE 38
+// D = from t2 * (1 - t2.a) to t1 by c2.a, E = t2 * t2.a * (1 - c2.a), two sets.
+#define GXVK_FORMULA_BUILDING_LAYERS_GLOW 39
+// D = from t1 to t1 * t2 * 2 by c2.a, E = 0, two sets.
+#define GXVK_FORMULA_BUILDING_LAYERS_DOUBLED 40
+// D = from t1 * t2 * 2 to t3 by t3.a * c2.a, then to t1 by t1.a, E = 0, sphere.
+#define GXVK_FORMULA_BUILDING_LAYERS_SPHERE 41
+//
+// These have more coordinates than the first vertices hold: they read a second stream (BuildingLayersVertex), and are drawn with
+// World.hlsl compiled for it (WORLD_TWO_STREAMS).
+#define GXVK_FORMULA_BUILDINGS_TWO_STREAMS 44 // the first of them
+// D = (from t1 to t2 by t2.a, then back to t1 by c2.a, or by t3.a with GXVK_MATERIAL_BACK_BY_THIRD) * t3 * 2, E = 0, three sets.
+#define GXVK_FORMULA_BUILDING_LAYERS_TINTED 44
+// Up to four layers, each with a set of its own, and a height that is the alpha of another texture. m, their mix, has the weights of
+// the vertices, and more of the layers that are the higher ones there.
+// D = from m to the tint by the last weight, E = m * m.a * what is reflected (sphere), alpha = 1.
+//   MaterialGpu::textures   the layers, the heights, then what is reflected. A word of 0 for a missing one: a layer that weighs
+//                           nothing, a height of 0, nothing reflected
+//   MaterialGpu::colors[0]  the tint
+#define GXVK_FORMULA_BUILDING_LAYERS_HEIGHTS 45
+
 #define GXVK_FORMULA_BUILDINGS_FIRST 32
 #define GXVK_FORMULA_BUILDINGS_LAST 47
 #define GXVK_FORMULAS 48
@@ -48,6 +75,12 @@
 // Of the newer buildings.
 #define GXVK_MATERIAL_SOLID 0x2u // the alpha of the surface is 1, whatever its textures hold
 #define GXVK_MATERIAL_METAL 0x4u // GXVK_FORMULA_BUILDING_REFLECTION: what is reflected takes the colour of t1
+#define GXVK_MATERIAL_BACK_BY_THIRD 0x8u // GXVK_FORMULA_BUILDING_LAYERS_TINTED
+
+// GXVK_FORMULA_BUILDING_LAYERS_HEIGHTS: where each kind of texture starts in the record.
+#define GXVK_BUILDING_LAYERS 4
+#define GXVK_BUILDING_HEIGHTS 4
+#define GXVK_BUILDING_REFLECTED 8
 
 // How much of t1 a vertex without a second colour shows: all of it.
 #define GXVK_LAYER_WITHOUT_COLOR 1.0

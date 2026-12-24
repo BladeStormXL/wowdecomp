@@ -314,7 +314,9 @@ bool FindGlow(WorldRenderer& renderer, BuildingDrawData::Material& drawn, const 
 
 /** @return false while one of them is on its way */
 bool FindTextures(WorldRenderer& renderer, const BuildingMaterial& material, std::array<uint32_t, BuildingMaterial::MAX_TEXTURES>& words) {
-    for (uint32_t i = 0; i < words.size(); i++) {
+    const bool lacksFirst = material.fileShader == static_cast<uint32_t>(BuildingMaterial::FileShader::NineTextures) && !material.textureFiles[0].id;
+
+    for (uint32_t i = lacksFirst; i < words.size(); i++) {
         if (material.textures[i]) {
             CGxTex* const texture = TextureGetGxTex(material.textures[i], 0, nullptr);
 
@@ -373,7 +375,7 @@ BuildingDrawData::Material* FindMaterial(WorldRenderer& renderer, CMapObj& build
         record.flags = blend == GxBlend_Opaque ? GXVK_MATERIAL_SOLID : 0;
         // To the last bit what the game gives its own programs, for the alphas that are the limit itself.
         record.alphaTest = static_cast<float>(CGxDevice::s_alphaRef[blend]) * (1.0f / 255.0f);
-        const uint32_t formula = SetBuildingMaterial(record, { material.fileShader, words, !(material.flags & BuildingMaterial::F_CLAMP_S), !(material.flags & BuildingMaterial::F_CLAMP_T) });
+        const uint32_t formula = SetBuildingMaterial(record, { material.fileShader, words, !(material.flags & BuildingMaterial::F_CLAMP_S), !(material.flags & BuildingMaterial::F_CLAMP_T), material.diffColor });
         drawn.pipeline = PipelineOf(formula, blend);
         drawn.pipeline.culling = material.flags & BuildingMaterial::F_UNCULLED ? 0 : 1;
         drawn.words = words;
@@ -494,6 +496,12 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
 
         // In a record 0 is the number of something else than what is meant.
         if (!instance.object || !instance.light || !FindGlow(*renderer, *drawn, material, lighting, instance.parameters)) {
+            s_frame.refused = true;
+            continue;
+        }
+
+        if (ReadsTwoStreams(drawn->pipeline.formula) && !draw.layers && !group.PrepareLayers(draw.layers)) {
+            draw.layers = nullptr;
             s_frame.refused = true;
             continue;
         }

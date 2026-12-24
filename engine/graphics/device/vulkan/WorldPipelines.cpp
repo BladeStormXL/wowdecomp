@@ -1,10 +1,12 @@
 #include "engine/graphics/device/vulkan/WorldPipelines.h"
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
 #include <string>
+#include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/gpu-resources/Buffer.h"
 #include "engine/graphics/device/vulkan/StateTables.h"
@@ -13,6 +15,8 @@
 #include "Shaders/ParticlePs.h"
 #include "Shaders/ParticleVs.h"
 #include "Shaders/WorldPs.h"
+#include "Shaders/WorldTwoStreamsPs.h"
+#include "Shaders/WorldTwoStreamsVs.h"
 #include "Shaders/WorldVs.h"
 
 namespace GxVk {
@@ -224,8 +228,17 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
 
         constants[GXVK_WORLD_CONSTANT_INPUTS] = inputs;
         desc.attributeCount = vertices.attribCount;
-        desc.vertex = this->m_pipelines->GetProgram(Shaders::WorldVs, sizeof(Shaders::WorldVs), "WorldVs", constants, GXVK_WORLD_CONSTANTS);
-        desc.pixel = this->m_pipelines->GetProgram(Shaders::WorldPs, sizeof(Shaders::WorldPs), "WorldPs", constants, GXVK_WORLD_CONSTANTS);
+
+        if (ReadsTwoStreams(pipeline.formula)) {
+            desc.attributes[desc.attributeCount++] = { GXVK_INPUT_TEXCOORD0 + 2, 1, offsetof(BuildingLayersVertex, texcoords), VK_FORMAT_R32G32_SFLOAT };
+            desc.attributes[desc.attributeCount++] = { GXVK_INPUT_TEXCOORD0 + 3, 1, offsetof(BuildingLayersVertex, texcoords) + sizeof(C2Vector), VK_FORMAT_R32G32_SFLOAT };
+            desc.attributes[desc.attributeCount++] = { GXVK_INPUT_LAYERS, 1, offsetof(BuildingLayersVertex, weights), VK_FORMAT_B8G8R8A8_UNORM };
+            desc.vertex = this->m_pipelines->GetProgram(Shaders::WorldTwoStreamsVs, sizeof(Shaders::WorldTwoStreamsVs), "WorldVs", constants, GXVK_WORLD_CONSTANTS);
+            desc.pixel = this->m_pipelines->GetProgram(Shaders::WorldTwoStreamsPs, sizeof(Shaders::WorldTwoStreamsPs), "WorldPs", constants, GXVK_WORLD_CONSTANTS);
+        } else {
+            desc.vertex = this->m_pipelines->GetProgram(Shaders::WorldVs, sizeof(Shaders::WorldVs), "WorldVs", constants, GXVK_WORLD_CONSTANTS);
+            desc.pixel = this->m_pipelines->GetProgram(Shaders::WorldPs, sizeof(Shaders::WorldPs), "WorldPs", constants, GXVK_WORLD_CONSTANTS);
+        }
     }
 
     desc.colorFormat = targets.color;

@@ -175,6 +175,12 @@ void CMapObj::CreateMaterial(uint16_t materialId) {
 
     if (!*texture1) {
         texture1 = "createcrappygreentexture.blp";
+
+        // Its first texture is not a layer but what it reflects, and it may reflect nothing: the green one shows only where the
+        // programs of the game draw it.
+        if (material.fileShader == static_cast<uint32_t>(BuildingMaterial::FileShader::NineTextures)) {
+            material.textureFiles[BuildingMaterial::MAPID_DIFFUSE] = FileRef();
+        }
     }
 
     if (!CShaderEffect::s_enableShaders) {

@@ -23,8 +23,18 @@ struct Corner {
         V0,
         U1,
         V1,
+        U2,
+        V2,
+        U3,
+        V3,
         REFLECTED_X,
         REFLECTED_Y,
+        SPHERE_X,
+        SPHERE_Y,
+        WEIGHT_R,
+        WEIGHT_G,
+        WEIGHT_B,
+        WEIGHT_A,
         FOG,
         FACING,
         OUTSIDE,
@@ -87,6 +97,10 @@ C3Vector Turn(const C3Vector& direction, const C44Matrix& view) {
 }
 
 Texel Sample(const ReferenceTexture& texture, float u, float v) {
+    if (texture.texels.empty()) {
+        return { C3Vector(0.0f, 0.0f, 0.0f), 0.0f };
+    }
+
     const int32_t size = static_cast<int32_t>(texture.size);
     const float x = u * static_cast<float>(size) - 0.5f;
     const float y = v * static_cast<float>(size) - 0.5f;
@@ -122,11 +136,58 @@ Corner Place(const ReferenceVertex& vertex, const ReferenceLight& light, const C
     const C3Vector received = ReceiveLight(light, vertex);
     const C3Vector way = seen * (1.0f / seen.Mag());
     const C3Vector reflected = way - normal * (2.0f * Dot(way, normal));
+    // The same turned back to the eye, and half of it as in the map of a sphere.
+    const C3Vector back = way * -1.0f;
+    C3Vector sphere = back - normal * (2.0f * Dot(back, normal));
+    sphere.z += 1.0f;
+    sphere = sphere * (1.0f / sphere.Mag());
     const float fog = powf(std::max((light.fogEnd - seen.z) / (light.fogEnd - light.fogStart), 0.0f), light.fogDensity);
-    corner.values = { received.x, received.y, received.z, vertex.layer, vertex.texcoords[0].x, vertex.texcoords[0].y, vertex.texcoords[1].x, vertex.texcoords[1].y, reflected.x, reflected.y, std::min(fog, 1.0f),
+    corner.values = { received.x, received.y, received.z, vertex.layer, vertex.texcoords[0].x, vertex.texcoords[0].y, vertex.texcoords[1].x, vertex.texcoords[1].y, vertex.texcoords[2].x, vertex.texcoords[2].y,
+        vertex.texcoords[3].x, vertex.texcoords[3].y, reflected.x, reflected.y, sphere.x * 0.5f + 0.5f, sphere.y * 0.5f + 0.5f, vertex.weights.x, vertex.weights.y, vertex.weights.z, vertex.weights.w, std::min(fog, 1.0f),
         Dot(light.shadowDirection, vertex.normal), light.between ? vertex.light.w : 1.0f,
         light.cutoff.x * vertex.position.x + light.cutoff.y * vertex.position.y + light.cutoff.z * vertex.position.z + light.cutoff.w };
     return corner;
+}
+
+struct Layers {
+    C3Vector color;
+    C3Vector added;
+};
+
+/** Number 23: a texture that is reflected, four layers, then the height of each in the alpha of another. */
+Layers MixLayers(const ReferenceSurface& surface, const std::array<float, Corner::VALUES>& at) {
+    constexpr size_t LAYERS = 4;
+    constexpr size_t FIRST_LAYER = 1;
+    constexpr size_t FIRST_HEIGHT = 5;
+    constexpr Corner::VALUE SETS[LAYERS] = { Corner::U0, Corner::U1, Corner::U2, Corner::U3 };
+    const float given = at[Corner::WEIGHT_R] + at[Corner::WEIGHT_G] + at[Corner::WEIGHT_B];
+    std::array<float, LAYERS> shares = { at[Corner::WEIGHT_R], at[Corner::WEIGHT_G], at[Corner::WEIGHT_B], 1.0f - std::clamp(given, 0.0f, 1.0f) };
+
+    for (size_t i = 0; i < LAYERS; i++) {
+        const bool there = !surface.textures[FIRST_LAYER + i].texels.empty();
+        const float height = Sample(surface.textures[FIRST_HEIGHT + i], at[SETS[i]], at[SETS[i] + 1]).alpha;
+        shares[i] = there ? shares[i] * std::max(height, 0.004f) : 0.0f;
+    }
+
+    const float highest = *std::max_element(shares.begin(), shares.end());
+    float sum = 0.0f;
+
+    for (float& share : shares) {
+        share *= 1.0f - std::clamp(highest - share, 0.0f, 1.0f);
+        sum += share;
+    }
+
+    C3Vector color(0.0f, 0.0f, 0.0f);
+    float alpha = 0.0f;
+
+    for (size_t i = 0; i < LAYERS && sum > 0.0f; i++) {
+        const Texel layer = Sample(surface.textures[FIRST_LAYER + i], at[SETS[i]], at[SETS[i] + 1]);
+        color = color + layer.color * (shares[i] / sum);
+        alpha += layer.alpha * (shares[i] / sum);
+    }
+
+    const C3Vector around = Sample(surface.textures[0], at[Corner::SPHERE_X], at[Corner::SPHERE_Y]).color;
+    return { Mix(color, surface.tint, at[Corner::WEIGHT_A]), Times(color * alpha, around) };
 }
 
 /** The table of the numbers. */
@@ -160,6 +221,53 @@ C4Vector Shade(const ReferenceSurface& surface, const ReferenceLight& light, con
             layer = Mix(read(1, Corner::U1), first, at[Corner::LAYER]);
             added = Times(layer.color * layer.alpha, read(2, Corner::REFLECTED_X).color);
             break;
+
+        case 9: {
+            const Texel second = read(1, Corner::U1);
+            added = second.color * (second.alpha * at[Corner::LAYER]);
+            break;
+        }
+
+        case 11: {
+            const Texel third = read(2, Corner::U1);
+            const C3Vector shining = Times(first.color, read(1, Corner::SPHERE_X).color) * 2.0f;
+            layer.color = Mix(Mix(shining, third.color, std::clamp(third.alpha * at[Corner::LAYER], 0.0f, 1.0f)), first.color, first.alpha);
+            break;
+        }
+
+        case 12: {
+            const Texel third = read(2, Corner::U1);
+            added = Times(first.color * first.alpha, read(1, Corner::SPHERE_X).color) + third.color * (third.alpha * at[Corner::LAYER]);
+            break;
+        }
+
+        case 15: {
+            const Texel second = read(1, Corner::U1);
+            layer.color = Mix(second.color * (1.0f - second.alpha), first.color, at[Corner::LAYER]);
+            added = second.color * (second.alpha * (1.0f - at[Corner::LAYER]));
+            break;
+        }
+
+        case 18:
+        case 20: {
+            const Texel second = read(1, Corner::U1);
+            const Texel third = read(2, Corner::U2);
+            const C3Vector covered = Mix(first.color, second.color, second.alpha);
+            layer.color = Times(Mix(covered, first.color, surface.shader == 18 ? at[Corner::LAYER] : third.alpha), third.color) * 2.0f;
+            break;
+        }
+
+        case 19:
+            layer.color = Mix(first.color, Times(first.color, read(1, Corner::U1).color) * 2.0f, at[Corner::LAYER]);
+            break;
+
+        case 23: {
+            const Layers layers = MixLayers(surface, at);
+            layer.color = layers.color;
+            added = layers.added;
+            alpha = 1.0f;
+            break;
+        }
 
         case 21:
             layer.color = first.color * 0.875f;

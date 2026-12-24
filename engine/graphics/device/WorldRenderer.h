@@ -86,6 +86,8 @@ struct WorldDraw {
     /// and records. While that one is not ready either nothing is drawn, and the draw never waits. Without it the draw waits.
     std::optional<uint32_t> standIn;
     CGxBuf* vertices = nullptr;
+    /// A BuildingLayersVertex for each of them, for a formula that reads it (ReadsTwoStreams): without it such a draw is left out.
+    CGxBuf* layers = nullptr;
     /// Indices of 16 bits.
     CGxBuf* indices = nullptr;
     uint32_t firstIndex = 0;

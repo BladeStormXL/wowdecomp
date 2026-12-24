@@ -278,6 +278,9 @@ static constexpr uint32_t GREEN = 51;
 static constexpr uint32_t BLUE = 26;
 static constexpr uint32_t ALPHA = 204;
 
+/// The weights of the layers of these vertices, red first: the fourth layer has the rest, and the tint nothing.
+static constexpr uint32_t LAYER_WEIGHTS[3] = { 102, 51, 0 };
+
 /// Draws a square for each instance, in one draw, and waits for the picture.
 static void DrawSquares(Test& test, WorldTables& tables, WorldPipelines& pipelines, const WorldPipeline& pipeline, std::span<const InstanceGpu> instances) {
     const TargetFormats targets = { test.desc.colorFormat, test.desc.depthFormat, VK_SAMPLE_COUNT_1_BIT };
@@ -298,6 +301,11 @@ static void DrawSquares(Test& test, WorldTables& tables, WorldPipelines& pipelin
     memcpy(vertices.data, square, sizeof(square));
     memcpy(indices.data, order, sizeof(order));
 
+    BuildingLayersVertex layers[4];
+    std::fill(std::begin(layers), std::end(layers), BuildingLayersVertex{ {}, CImVector(LAYER_WEIGHTS[2], LAYER_WEIGHTS[1], LAYER_WEIGHTS[0], 0) });
+    const Slice secondStream = test.frames.Upload(sizeof(layers), sizeof(BuildingLayersVertex));
+    memcpy(secondStream.data, layers, sizeof(layers));
+
     const uint32_t firstInstance = tables.AddInstances(instances);
     WorldPush push = {};
     push.view = tables.Resolve(tables.AddView(view));
@@ -307,6 +315,12 @@ static void DrawSquares(Test& test, WorldTables& tables, WorldPipelines& pipelin
     const VkDeviceSize stride = sizeof(Vertex);
     vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, made);
     vkCmdBindVertexBuffers2(commands, 0, 1, &vertices.buffer, &vertices.offset, nullptr, &stride);
+
+    if (ReadsTwoStreams(pipeline.formula)) {
+        const VkDeviceSize secondStride = sizeof(BuildingLayersVertex);
+        vkCmdBindVertexBuffers2(commands, 1, 1, &secondStream.buffer, &secondStream.offset, nullptr, &secondStride);
+    }
+
     vkCmdBindIndexBuffer(commands, indices.buffer, indices.offset, VK_INDEX_TYPE_UINT16);
     vkCmdPushConstants(commands, test.bindless.Layout(), Bindless::PUSH_STAGES, 0, offsetof(WorldPush, spare), &push);
     vkCmdDrawIndexed(commands, 6, static_cast<uint32_t>(instances.size()), 0, 0, tables.Resolve(firstInstance));
@@ -623,11 +637,20 @@ static void CheckBuildingNumbers() {
     static constexpr uint32_t SOLID = GXVK_MATERIAL_SOLID;
     static constexpr Number NUMBERS[] = {
         { 0, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, 0 },
+        { 1, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
+        { 2, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
         { 3, 0x3, GXVK_FORMULA_BUILDING_REFLECTION, SOLID },
         { 4, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
         { 5, 0x3, GXVK_FORMULA_BUILDING_REFLECTION, SOLID | GXVK_MATERIAL_METAL },
         { 6, 0x3, GXVK_FORMULA_BUILDING_TWO_LAYERS, 0 },
         { 7, 0x7, GXVK_FORMULA_BUILDING_LAYERS_REFLECTION, 0 },
+        { 9, 0x3, GXVK_FORMULA_BUILDING_GLOW, 0 },
+        { 11, 0x7, GXVK_FORMULA_BUILDING_LAYERS_SPHERE, 0 },
+        { 12, 0x7, GXVK_FORMULA_BUILDING_GLOW_SPHERE, 0 },
+        { 15, 0x3, GXVK_FORMULA_BUILDING_LAYERS_GLOW, 0 },
+        { 18, 0x7, GXVK_FORMULA_BUILDING_LAYERS_TINTED, 0 },
+        { 19, 0x3, GXVK_FORMULA_BUILDING_LAYERS_DOUBLED, 0 },
+        { 20, 0x7, GXVK_FORMULA_BUILDING_LAYERS_TINTED, GXVK_MATERIAL_BACK_BY_THIRD },
         { 10, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, 0 },
         { 13, 0x3, GXVK_FORMULA_BUILDING_TWO_LAYERS, SOLID },
         { 16, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, 0 },
@@ -640,9 +663,11 @@ static void CheckBuildingNumbers() {
         { 7, 0x3, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
         { 7, 0x5, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
         { 13, 0x0, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
-        // Its layers are not drawn yet: the first one, never what it reflects.
-        { 23, 0x7F, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID, 1 },
-        { 23, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID, 1 },
+        { 18, 0x3, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID },
+        // The first of the record is its first layer, never what it reflects, and it needs no other.
+        { 23, 0x1FF, GXVK_FORMULA_BUILDING_LAYERS_HEIGHTS, SOLID, 1 },
+        { 23, 0x2, GXVK_FORMULA_BUILDING_LAYERS_HEIGHTS, SOLID, 1 },
+        { 23, 0x1FD, GXVK_FORMULA_BUILDING_ONE_LAYER, SOLID, 1 },
         // A number no file has.
         { 1000, 0x1, GXVK_FORMULA_BUILDING_ONE_LAYER, 0 },
     };
@@ -676,21 +701,15 @@ static void CheckBuildingNumbers() {
 
     Expect(enough, "the textures a number is said to need are all it reads");
 
-    // What each number of a file is made of. Those without a formula of their own yet read no more than that.
+    // What each number of a file is made of.
     struct Needed {
         uint32_t shader;
         uint32_t textures;
-        bool hasFormula = true;
     };
 
-    static constexpr Needed NEEDED[] = { { 0, 1 }, { 1, 1 }, { 2, 1 }, { 3, 2 }, { 4, 1 }, { 5, 2 }, { 6, 2 }, { 7, 3 }, { 9, 2, false }, { 10, 1 }, { 11, 3, false }, { 12, 3, false }, { 13, 2 }, { 15, 2, false },
-        { 16, 1 }, { 18, 3, false }, { 19, 2, false }, { 20, 3, false }, { 21, 2 }, { 23, 9, false } };
-    bool known = true;
-
-    for (const Needed& needed : NEEDED) {
-        const uint32_t count = BuildingTextureCount(needed.shader);
-        known &= needed.hasFormula ? count == needed.textures : count && count <= needed.textures;
-    }
+    static constexpr Needed NEEDED[] = { { 0, 1 }, { 1, 1 }, { 2, 1 }, { 3, 2 }, { 4, 1 }, { 5, 2 }, { 6, 2 }, { 7, 3 }, { 9, 2 }, { 10, 1 }, { 11, 3 }, { 12, 3 }, { 13, 2 }, { 15, 2 }, { 16, 1 }, { 18, 3 }, { 19, 2 },
+        { 20, 3 }, { 21, 2 }, { 23, 9 } };
+    const bool known = std::all_of(std::begin(NEEDED), std::end(NEEDED), [](const Needed& needed) { return BuildingTextureCount(needed.shader) == needed.textures; });
 
     Expect(known, "a number reads the textures the files say it is made of");
 
@@ -776,11 +795,13 @@ static void CheckBuildingSurfaces(Test& test) {
         MaterialGpu material = {};
         material.alphaTest = LIMIT;
         material.flags = (kind / TEXTURES % FLAGS) & 1 ? GXVK_MATERIAL_SOLID : 0;
-        material.flags |= (kind / TEXTURES % FLAGS) & 2 ? GXVK_MATERIAL_METAL : 0;
+        material.flags |= (kind / TEXTURES % FLAGS) & 2 ? GXVK_MATERIAL_METAL | GXVK_MATERIAL_BACK_BY_THIRD : 0;
 
         for (uint32_t i = 0; i < 3; i++) {
             material.textures[i] = words[(kind + i) % TEXTURES];
         }
+
+        material.textures[GXVK_BUILDING_REFLECTED] = words[(kind + 3) % TEXTURES];
 
         materials[kind] = tables.CreateMaterial(material);
     }
@@ -806,7 +827,9 @@ static void CheckBuildingSurfaces(Test& test) {
     }
 
     // The squares have no second color: of two layers, only the first shows.
-    static constexpr uint32_t FORMULAS[] = { GXVK_FORMULA_BUILDING_ONE_LAYER, GXVK_FORMULA_BUILDING_TWO_LAYERS, GXVK_FORMULA_BUILDING_REFLECTION, GXVK_FORMULA_BUILDING_LAYERS_REFLECTION, GXVK_FORMULA_BUILDING_BAKED };
+    static constexpr uint32_t FORMULAS[] = { GXVK_FORMULA_BUILDING_ONE_LAYER, GXVK_FORMULA_BUILDING_TWO_LAYERS, GXVK_FORMULA_BUILDING_REFLECTION, GXVK_FORMULA_BUILDING_LAYERS_REFLECTION, GXVK_FORMULA_BUILDING_BAKED,
+        GXVK_FORMULA_BUILDING_GLOW, GXVK_FORMULA_BUILDING_GLOW_SPHERE, GXVK_FORMULA_BUILDING_LAYERS_GLOW, GXVK_FORMULA_BUILDING_LAYERS_DOUBLED, GXVK_FORMULA_BUILDING_LAYERS_SPHERE, GXVK_FORMULA_BUILDING_LAYERS_TINTED,
+        GXVK_FORMULA_BUILDING_LAYERS_HEIGHTS };
     static constexpr float HALF = 127.0f / 255.0f;
     static constexpr float WEIGHT = ALPHA / 255.0f;
     bool right = true;
@@ -822,16 +845,26 @@ static void CheckBuildingSurfaces(Test& test) {
             const float (&first)[4] = COLORS[kind % TEXTURES];
             const float (&second)[4] = COLORS[(kind + 1) % TEXTURES];
             const float (&third)[4] = COLORS[(kind + 2) % TEXTURES];
-            const bool solid = (kind / TEXTURES % FLAGS) & 1;
+            const float (&fourth)[4] = COLORS[(kind + 3) % TEXTURES];
+            const bool solid = (kind / TEXTURES % FLAGS) & 1 || formula == GXVK_FORMULA_BUILDING_LAYERS_HEIGHTS;
             const bool metal = (kind / TEXTURES % FLAGS) & 2;
             const float received = kind / (TEXTURES * FLAGS) ? HALF * (INSIDE + (OUTSIDE - INSIDE) * WEIGHT) : 0.0f;
             const auto channel = [&](uint32_t vertex, uint32_t c) {
                 const float light = static_cast<float>(vertex) / 255.0f + received;
+                const auto mix = [](float from, float to, float share) { return from + (to - from) * share; };
+                // Of the first two layers alone: the third has no weight, and the fourth is missing.
+                const auto layers = [&](uint32_t i) { return mix(first[i], second[i], static_cast<float>(LAYER_WEIGHTS[1]) / static_cast<float>(LAYER_WEIGHTS[0] + LAYER_WEIGHTS[1])); };
 
                 switch (formula) {
                     case GXVK_FORMULA_BUILDING_REFLECTION: return first[c] * light * 2.0f + second[c] * first[3] * (metal ? first[c] : 1.0f);
                     case GXVK_FORMULA_BUILDING_LAYERS_REFLECTION: return first[c] * light * 2.0f + first[c] * first[3] * third[c];
                     case GXVK_FORMULA_BUILDING_BAKED: return first[c] * 0.875f * (light + second[c] * 1.38f) * 2.0f;
+                    case GXVK_FORMULA_BUILDING_GLOW: return first[c] * light * 2.0f + second[c] * second[3];
+                    case GXVK_FORMULA_BUILDING_GLOW_SPHERE: return first[c] * light * 2.0f + first[c] * first[3] * second[c] + third[c] * third[3];
+                    case GXVK_FORMULA_BUILDING_LAYERS_DOUBLED: return first[c] * second[c] * 2.0f * light * 2.0f;
+                    case GXVK_FORMULA_BUILDING_LAYERS_SPHERE: return mix(mix(first[c] * second[c] * 2.0f, third[c], third[3]), first[c], first[3]) * light * 2.0f;
+                    case GXVK_FORMULA_BUILDING_LAYERS_TINTED: return mix(mix(first[c], second[c], second[3]), first[c], metal ? third[3] : 1.0f) * third[c] * 2.0f * light * 2.0f;
+                    case GXVK_FORMULA_BUILDING_LAYERS_HEIGHTS: return layers(c) * light * 2.0f + layers(c) * layers(3) * fourth[c];
                     default: return first[c] * light * 2.0f;
                 }
             };

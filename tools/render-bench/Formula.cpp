@@ -64,6 +64,9 @@ struct Mesh {
     CGxBuf* vertices = nullptr;
     CGxBuf* indices = nullptr;
     EGxVertexBufferFormat format = GxVBF_PNCT;
+    /// Beside them, of a newer building.
+    CGxBuf* layers = nullptr;
+    std::vector<BuildingLayersVertex> layerData;
     /// Those of the format are filled.
     std::vector<Vertex> vertexData;
     std::vector<BuildingVertex> buildingData;
@@ -87,7 +90,9 @@ struct LocalLight {
 
 /// Look::shader of an older building.
 constexpr uint32_t OLDER_BUILDING = 0xFFFFFFFF;
-constexpr uint32_t BUILDING_TEXTURES = 3;
+constexpr uint32_t BUILDING_TEXTURES = 9;
+/// Of number 23.
+const CImVector TINT(90, 200, 140, 255);
 
 /** One way to draw, which both programs know. */
 struct Look {
@@ -120,7 +125,7 @@ struct Look {
     /// The number a file of the newer buildings gives. The game has programs for 0 to 6.
     uint32_t shader = OLDER_BUILDING;
     /// Those textures of the newer building its file has, a bit each.
-    uint32_t textures = 0x7;
+    uint32_t textures = 0x1FF;
     /// Whether its material repeats the textures.
     bool wrapU = true;
     bool wrapV = true;
@@ -221,6 +226,13 @@ const Look BUILDING_LOOKS[] = {
     // The game repeats the second texture, where ours follows the material: the same only while its coordinates stay within it.
     { .name = "building-6-clamped", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 6, .wrapU = false, .wrapV = false, .secondWithin = true },
     { .name = "building-6-key", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_AlphaKey, .shadow = GXVK_SHADOW_DYNAMIC_BANDS, .shader = 6 },
+    // Not the color of what shines, which their vertices have and their pixels never read.
+    { .name = "building-1", .rule = GXVK_LIGHT_ADDED, .localLights = 1, .fog = true, .emissive = true, .shader = 1 },
+    { .name = "building-1-alpha", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .depth = false, .shader = 1 },
+    { .name = "building-1-shadow", .rule = GXVK_LIGHT_ADDED, .fog = true, .shadow = GXVK_SHADOW_BANDS, .shader = 1 },
+    { .name = "building-2", .rule = GXVK_LIGHT_ADDED, .localLights = 2, .fog = true, .shader = 2 },
+    { .name = "building-2-key", .rule = GXVK_LIGHT_ADDED, .emissive = true, .blend = GxBlend_AlphaKey, .shader = 2 },
+    { .name = "building-2-shadow", .rule = GXVK_LIGHT_ADDED, .fog = true, .shadow = GXVK_SHADOW_NEAR, .comparedByHardware = false, .shader = 2 },
     { .name = "building-13", .rule = GXVK_LIGHT_ADDED, .fog = true, .emissive = true, .shader = 13 },
     { .name = "building-13-shadow", .rule = GXVK_LIGHT_ADDED, .localLights = 3, .shadow = GXVK_SHADOW_NEAR, .cutoff = true, .shader = 13 },
 };
@@ -260,8 +272,39 @@ const Referenced REFERENCED[] = {
     // A texture is missing: the number is as 4.
     { { .name = "reference-13-lacking", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 13, .textures = 0x1, .smooth = true } },
     { { .name = "reference-7-lacking", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 7, .textures = 0x3, .smooth = true } },
-    // Its first texture is what it reflects: until its layers are drawn, the second one is there.
-    { { .name = "reference-23", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 23, .smooth = true } },
+    { { .name = "reference-9", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 9, .smooth = true } },
+    { { .name = "reference-9-alpha", .rule = GXVK_LIGHT_ADDED, .emissive = true, .blend = GxBlend_Alpha, .shader = 9, .smooth = true, .faded = true } },
+    { { .name = "reference-9-shadow", .rule = GXVK_LIGHT_ADDED, .shader = 9, .wrapV = false, .smooth = true, .allShadowed = true } },
+    { { .name = "reference-9-lacking", .rule = GXVK_LIGHT_ADDED, .blend = GxBlend_Alpha, .shader = 9, .textures = 0x1, .smooth = true } },
+    { { .name = "reference-11", .rule = GXVK_LIGHT_ADDED, .shader = 11, .smooth = true } },
+    { { .name = "reference-11-alpha", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_Alpha, .shader = 11, .wrapU = false, .wrapV = false, .smooth = true } },
+    { { .name = "reference-12", .rule = GXVK_LIGHT_ADDED, .shader = 12, .smooth = true } },
+    { { .name = "reference-12-alpha", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_Alpha, .shader = 12, .wrapU = false, .wrapV = false, .smooth = true } },
+    { { .name = "reference-12-shadow", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 12, .smooth = true, .allShadowed = true } },
+    { { .name = "reference-15", .rule = GXVK_LIGHT_ADDED, .shader = 15, .smooth = true } },
+    { { .name = "reference-15-alpha", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_Alpha, .shader = 15, .wrapU = false, .smooth = true } },
+    { { .name = "reference-18", .rule = GXVK_LIGHT_ADDED, .shader = 18, .smooth = true } },
+    { { .name = "reference-18-alpha", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_Alpha, .shader = 18, .wrapU = false, .wrapV = false, .smooth = true } },
+    { { .name = "reference-19", .rule = GXVK_LIGHT_ADDED, .shader = 19, .smooth = true } },
+    { { .name = "reference-19-alpha", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_Alpha, .shader = 19, .wrapV = false, .smooth = true } },
+    { { .name = "reference-20", .rule = GXVK_LIGHT_ADDED, .shader = 20, .smooth = true } },
+    { { .name = "reference-20-alpha", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_Alpha, .shader = 20, .smooth = true, .faded = true } },
+    { { .name = "reference-20-shadow", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 20, .smooth = true, .allShadowed = true } },
+    { { .name = "reference-23", .rule = GXVK_LIGHT_ADDED, .shader = 23, .smooth = true } },
+    { { .name = "reference-23-alpha", .rule = GXVK_LIGHT_ADDED, .fog = true, .blend = GxBlend_Alpha, .shader = 23, .wrapU = false, .wrapV = false, .smooth = true, .faded = true } },
+    { { .name = "reference-23-shadow", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 23, .smooth = true, .allShadowed = true } },
+    // What its files leave out: what is reflected, layers, heights.
+    { { .name = "reference-23-no-sphere", .rule = GXVK_LIGHT_ADDED, .shader = 23, .textures = 0x1FE, .smooth = true } },
+    { { .name = "reference-23-two-layers", .rule = GXVK_LIGHT_ADDED, .shader = 23, .textures = 0x66, .smooth = true } },
+    { { .name = "reference-23-a-height", .rule = GXVK_LIGHT_ADDED, .shader = 23, .textures = 0x6F, .smooth = true } },
+    { { .name = "reference-23-no-height", .rule = GXVK_LIGHT_ADDED, .shader = 23, .textures = 0x6, .smooth = true } },
+    { { .name = "reference-between-9", .rule = GXVK_LIGHT_BETWEEN, .fog = true, .shader = 9, .smooth = true } },
+    { { .name = "reference-between-18", .rule = GXVK_LIGHT_BETWEEN, .fog = true, .shader = 18, .smooth = true, .allShadowed = true, .insideShadowed = true } },
+    { { .name = "reference-between-23", .rule = GXVK_LIGHT_BETWEEN, .fog = true, .emissive = true, .shader = 23, .smooth = true } },
+    { { .name = "reference-colorless-9", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 9, .smooth = true }, true },
+    { { .name = "reference-colorless-15", .rule = GXVK_LIGHT_ADDED, .shader = 15, .smooth = true }, true },
+    { { .name = "reference-colorless-19", .rule = GXVK_LIGHT_ADDED, .shader = 19, .smooth = true }, true },
+    { { .name = "reference-colorless-20", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 20, .smooth = true }, true },
     { { .name = "reference-colorless-13", .rule = GXVK_LIGHT_ADDED, .fog = true, .shader = 13, .smooth = true }, true },
     { { .name = "reference-colorless-4", .rule = GXVK_LIGHT_BETWEEN, .shader = 4, .smooth = true }, true },
 };
@@ -379,7 +422,7 @@ Mesh s_shiftedSphere;
 using TextureLevel = std::vector<CImVector>;
 std::vector<TextureLevel> s_levels;
 
-/** The three textures of a newer building, each unlike the others. */
+/** The textures of a newer building, each unlike the others. */
 struct BuildingTextures {
     std::vector<TextureLevel> levels[BUILDING_TEXTURES];
     CGxTex* textures[BUILDING_TEXTURES] = {};
@@ -510,6 +553,10 @@ void CreateBuffers(Mesh& mesh, EGxPoolUsage usage) {
     mesh.vertices = mesh.format == GxVBF_PNC2T2 ? CreateBuffer(GxPoolTarget_Vertex, usage, mesh.buildingData)
         : mesh.format == GxVBF_PNT2 ? CreateBuffer(GxPoolTarget_Vertex, usage, mesh.colorlessData) : CreateBuffer(GxPoolTarget_Vertex, usage, mesh.vertexData);
     mesh.indices = CreateBuffer(GxPoolTarget_Index, usage, mesh.indexData);
+
+    if (!mesh.layerData.empty()) {
+        mesh.layers = CreateBuffer(GxPoolTarget_Vertex, usage, mesh.layerData);
+    }
 }
 
 /** Puts a large triangle in front of a mesh, a few times: to start anywhere else than after it would show it. */
@@ -546,6 +593,7 @@ Mesh MakeBuilding(const Mesh& mesh) {
         light = CImVector(light.b / 3, light.g / 3, light.r / 3, static_cast<uint8_t>(i * 37));
         const CImVector layers(static_cast<uint8_t>(i * 11), static_cast<uint8_t>(i * 71), static_cast<uint8_t>(i * 5), static_cast<uint8_t>(i * 53));
         building.buildingData.push_back({ vertex.position, vertex.normal, { light, layers }, { vertex.texcoord, C2Vector(0.7f * vertex.texcoord.y - 0.3f, 1.3f * vertex.texcoord.x) } });
+        building.layerData.push_back({ { C2Vector(0.8f * vertex.texcoord.x, 0.9f * vertex.texcoord.y), C2Vector(1.1f * vertex.texcoord.y, 0.6f * vertex.texcoord.x) }, CImVector(60, 70, 80, 90) });
     }
 
     return building;
@@ -591,6 +639,9 @@ Mesh MakePatch() {
             mesh.buildingData.push_back({ C3Vector(8.0f + 3.0f * across + 2.0f * down, 5.0f - 11.0f * across, 3.5f - 6.0f * down), normal,
                 { CImVector(shade(31, 90), shade(47, 90), shade(13, 90), shade(83, 255)), CImVector(shade(7, 255), shade(201, 255), shade(77, 255), shade(119, 255)) },
                 { C2Vector(1.2f * across - 0.1f, 1.1f * down - 0.15f), C2Vector(0.9f * down + 0.3f, 0.8f - 1.1f * across) } });
+            // The three weights together give less than all of it, and more.
+            mesh.layerData.push_back({ { C2Vector(0.7f * across + 0.2f * down, 1.2f * down - 0.1f), C2Vector(0.8f * down + 0.15f * across, 1.1f - 0.9f * across) },
+                CImVector(shade(61, 160), shade(109, 140), shade(37, 180), shade(89, 230)) });
         }
     }
 
@@ -612,6 +663,7 @@ Mesh WithoutColors(const Mesh& building) {
     Mesh mesh;
     mesh.format = GxVBF_PNT2;
     mesh.indexData = building.indexData;
+    mesh.layerData = building.layerData;
 
     for (const BuildingVertex& vertex : building.buildingData) {
         mesh.colorlessData.push_back({ vertex.position, vertex.normal, { vertex.texcoords[0], vertex.texcoords[1] } });
@@ -663,7 +715,7 @@ bool CreateBuildingResources(const CGxTexFlags& flags) {
         CreateBuffers(*mesh, GxPoolUsage_Static);
     }
 
-    for (const char* name : { "MapObjUOpaque", "MapObjUEnv", "MapObjUEnvMetal", "MapObjUComposite" }) {
+    for (const char* name : { "MapObjUOpaque", "MapObjUEnv", "MapObjUEnvMetal", "MapObjUComposite", "MapObjUSpecular", "MapObjUMetal" }) {
         created = created && CShaderEffectManager::GetEffect(name);
     }
 
@@ -717,6 +769,10 @@ void FillVertices(const Mesh& mesh) {
         case GxVBF_PNC2T2: FillBuffer(mesh.vertices, mesh.buildingData); break;
         case GxVBF_PNT2: FillBuffer(mesh.vertices, mesh.colorlessData); break;
         default: FillBuffer(mesh.vertices, mesh.vertexData); break;
+    }
+
+    if (mesh.layers) {
+        FillBuffer(mesh.layers, mesh.layerData);
     }
 }
 
@@ -951,6 +1007,8 @@ const char* GameEffect(const Look& look) {
     }
 
     switch (look.shader) {
+        case 1: return "MapObjUSpecular";
+        case 2: return "MapObjUMetal";
         case 3: return "MapObjUEnv";
         case 4: return "MapObjUOpaque";
         case 5: return "MapObjUEnvMetal";
@@ -1152,7 +1210,7 @@ uint32_t SetMaterial(WorldRenderer& renderer, const Look& look, GxVk::MaterialGp
         words[i] = look.textures & 1u << i ? renderer.TextureWord(textures[i]) : 0;
     }
 
-    return SetBuildingMaterial(material, { look.shader, words, look.wrapU, look.wrapV });
+    return SetBuildingMaterial(material, { look.shader, words, look.wrapU, look.wrapV, TINT });
 }
 
 MaterialNumber CreateMaterial(WorldRenderer& renderer, const Look& look) {
@@ -1211,6 +1269,7 @@ void DrawWithOurs(const Scene& scene, MaterialNumber material, bool instanced) {
     draw.pipeline.culling = look.culling;
     draw.blendFactor = static_cast<float>(look.factor) / 255.0f;
     draw.vertices = scene.mesh->vertices;
+    draw.layers = scene.mesh->layers;
     draw.indices = scene.mesh->indices;
     draw.firstIndex = scene.mesh->firstIndex;
     draw.firstVertex = scene.mesh->firstVertex;
@@ -1358,6 +1417,23 @@ bool CompareBetween(const Look& look, bool inside, const std::string& folder) {
     return Compare((std::string(look.name) + (inside ? "-inside" : "-outside")).c_str(), true, alone, DrawOurs(scene), folder);
 }
 
+/** What a number of the newer buildings is made of, in the order of the file. */
+struct NumberTextures {
+    uint32_t shader;
+    uint32_t count;
+    /// The one that is read where the eye sees something reflected.
+    uint32_t reflected = BUILDING_TEXTURES;
+    /// Those it cannot be drawn without, a bit each. 0 for all.
+    uint32_t needed = 0;
+};
+
+const NumberTextures NUMBER_TEXTURES[] = { { 3, 2, 1 }, { 5, 2, 1 }, { 6, 2 }, { 7, 3, 2 }, { 9, 2 }, { 11, 3, 1 }, { 12, 3, 1 }, { 13, 2 }, { 15, 2 }, { 18, 3 }, { 19, 2 }, { 20, 3 }, { 21, 2 }, { 23, 9, 0, 0x2 } };
+
+NumberTextures TexturesOf(uint32_t shader) {
+    const auto found = std::ranges::find(NUMBER_TEXTURES, shader, &NumberTextures::shader);
+    return found != std::end(NUMBER_TEXTURES) ? *found : NumberTextures{ shader, 1 };
+}
+
 /** All that is drawn of a picture is what the processor computes, away from the edges. */
 bool CompareReference(const Referenced& referenced, const std::string& folder) {
     const Look& look = referenced.look;
@@ -1378,18 +1454,19 @@ bool CompareReference(const Referenced& referenced, const std::string& folder) {
     }
 
     Image ours = DrawOurs(scene);
-    // Those a number reads, and the one it reads where the eye sees something reflected.
-    const uint32_t reflected = look.shader == 7 ? 2 : look.shader == 3 || look.shader == 5 ? 1 : BUILDING_TEXTURES;
-    const uint32_t read = look.shader == 7 ? 3 : look.shader == 3 || look.shader == 5 || look.shader == 6 || look.shader == 13 || look.shader == 21 ? 2 : 1;
-    const bool complete = look.shader != 23 && std::popcount(look.textures & ((1u << read) - 1)) == static_cast<int>(read);
+    const NumberTextures number = TexturesOf(look.shader);
+    const uint32_t needed = number.needed ? number.needed : (1u << number.count) - 1;
     ReferenceSurface surface;
-    surface.shader = complete ? look.shader : 4;
+    surface.shader = (look.textures & needed) == needed ? look.shader : 4;
+    const C4Vector tint(TINT);
+    surface.tint = C3Vector(tint.x, tint.y, tint.z);
     surface.opacity = static_cast<float>(ObjectColor(look, 0).a) / 255.0f;
     surface.blended = look.blend == GxBlend_Alpha;
 
     for (uint32_t i = 0; i < BUILDING_TEXTURES; i++) {
-        const uint32_t ofFile = look.shader == 23 ? (i + 1) % BUILDING_TEXTURES : i;
-        surface.textures[i] = { s_buildingTextures[look.smooth].levels[ofFile][0], TEXTURE_SIZE, look.wrapU || i == reflected, look.wrapV || i == reflected };
+        if (look.textures & 1u << i) {
+            surface.textures[i] = { s_buildingTextures[look.smooth].levels[i][0], TEXTURE_SIZE, look.wrapU || i == number.reflected, look.wrapV || i == number.reflected };
+        }
     }
 
     ReferenceLight light;
@@ -1412,8 +1489,11 @@ bool CompareReference(const Referenced& referenced, const std::string& folder) {
     light.fogColorInside = C3Vector(fogColorInside.x, fogColorInside.y, fogColorInside.z);
     std::vector<ReferenceVertex> vertices;
 
-    for (const BuildingVertex& vertex : s_patch.buildingData) {
-        ReferenceVertex reference = { vertex.position, vertex.normal, C4Vector(vertex.colors[0]), C4Vector(vertex.colors[1]).w, { vertex.texcoords[0], vertex.texcoords[1] } };
+    for (size_t i = 0; i < s_patch.buildingData.size(); i++) {
+        const BuildingVertex& vertex = s_patch.buildingData[i];
+        const BuildingLayersVertex& layers = s_patch.layerData[i];
+        ReferenceVertex reference = { vertex.position, vertex.normal, C4Vector(vertex.colors[0]), C4Vector(vertex.colors[1]).w, { vertex.texcoords[0], vertex.texcoords[1], layers.texcoords[0], layers.texcoords[1] },
+            C4Vector(layers.weights) };
 
         if (referenced.colorless) {
             reference.light = Extend(C3Vector(0.0f, 0.0f, 0.0f), 1.0f);
@@ -1672,8 +1752,9 @@ FORMULA_STATE FormulaPaint(uint32_t draws, const std::string& folder) {
         s_scenes = { MakeDrawsScene(draws), MakePixelsScene("pixels", 0), MakeWallsScene("walls", GxBlend_Alpha, false),
             MakeWallsScene("walls-near-first", GxBlend_Opaque, true), MakeWallsScene("walls-far-first", GxBlend_Opaque, false), MakePixelsScene("pixels-near", GXVK_SHADOW_NEAR), MakePixelsScene("pixels-bands", GXVK_SHADOW_BANDS),
             MakePixelsScene("pixels-dynamic", GXVK_SHADOW_DYNAMIC_BANDS),
-            // Where the game has no program, 7 and 21, its times are those of its simplest one.
-            MakeBuildingScene("walls-0", 0), MakeBuildingScene("walls-4", 4), MakeBuildingScene("walls-3", 3), MakeBuildingScene("walls-5", 5), MakeBuildingScene("walls-6", 6), MakeBuildingScene("walls-7", 7), MakeBuildingScene("walls-21", 21) };
+            // Where the game has no program, from 7 on, its times are those of its simplest one.
+            MakeBuildingScene("walls-0", 0), MakeBuildingScene("walls-4", 4), MakeBuildingScene("walls-3", 3), MakeBuildingScene("walls-5", 5), MakeBuildingScene("walls-6", 6), MakeBuildingScene("walls-7", 7), MakeBuildingScene("walls-21", 21),
+            MakeBuildingScene("walls-9", 9), MakeBuildingScene("walls-12", 12), MakeBuildingScene("walls-15", 15), MakeBuildingScene("walls-19", 19), MakeBuildingScene("walls-11", 11), MakeBuildingScene("walls-18", 18), MakeBuildingScene("walls-23", 23) };
     }
 
     if (s_picture < 2 * (std::size(LOOKS) + std::size(BUILDING_LOOKS))) {
