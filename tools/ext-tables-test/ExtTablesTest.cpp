@@ -871,11 +871,13 @@ int wmain(int argc, wchar_t** argv) {
         Run("ProbeDo('resolver-on')");
         CHECK(SFile::FileExists("Probe\\Alias.txt"));
 
-        // Whatever the case of a name, and on any thread, as the programs of the ground are read.
+        // Whatever the case of a name, and on any thread, as the programs of the ground are read. The client does not look
+        // for loose files unless it is asked to.
+        SFile::EnableDirectAccess(0);
         const auto holds = [](const char* name, const char* text) {
             void* bytes = nullptr;
             uint32_t count = 0;
-            const bool right = SFile::LoadFile(name, &bytes, &count, 0, nullptr) && count == strlen(text) && !memcmp(bytes, text, count);
+            const bool right = SFile::ReadFile(nullptr, name, &bytes, &count, 0, 1, nullptr) && count == strlen(text) && !memcmp(bytes, text, count);
 
             if (bytes) {
                 SFile::Unload(bytes);
@@ -889,6 +891,7 @@ int wmain(int argc, wchar_t** argv) {
         bool onThread = false;
         std::thread([&] { onThread = holds("SHADERS\\pixel\\DX_6_0\\Madeup.bls", "in the folder of an archive") && holds("shaders\\vertex\\dx_6_0\\madeup.BLS", "loose"); }).join();
         CHECK(onThread);
+        SFile::EnableDirectAccess(1);
 
         // Two threads in the resolver at once, while the main thread takes it away and puts it back.
         static volatile LONG stop;

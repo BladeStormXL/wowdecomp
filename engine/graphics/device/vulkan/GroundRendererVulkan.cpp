@@ -10,12 +10,12 @@
 
 using namespace GxVk;
 
-/// A file of the game, from the archives or loose, whatever the case of its name. SFile is made for any thread.
+/// A file of the game, loose in its folder or from the archives, whatever the case of its name. SFile is made for any thread.
 static bool ReadGameFile(const std::string& name, std::vector<std::byte>& bytes) {
     void* data = nullptr;
     uint32_t size = 0;
 
-    if (!SFile::LoadFile(name.c_str(), &data, &size, 0, nullptr)) {
+    if (!SFile::ReadFile(nullptr, name.c_str(), &data, &size, 0, 1, nullptr)) {
         return false;
     }
 
