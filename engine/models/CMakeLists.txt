@@ -18,3 +18,5 @@ target_include_directories(Model2
     PUBLIC
         ${CMAKE_SOURCE_DIR}
 )
+
+add_subdirectory(data)
