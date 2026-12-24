@@ -42,7 +42,7 @@ struct BuildingQuality {
     /// The light of the sky, of the horizon and of the ground, each on what faces it. Without, a cheaper program, which
     /// draws another picture and not a cheap version of the same one: the light of the sky on all sides, the sum of that
     /// light, the sun and Frame::light0 held at 1, no Frame::light1, and nothing that a material adds over its light, so
-    /// no mirror on shaders 3, 5, 7, 12, 23 and 24 and no glow on shaders 9, 12 and 21. The tone of the whole changes.
+    /// no mirror on shaders 3, 5, 7, 12, 23 and 24 and no glow on shaders 9, 12, 15 and 21. The tone of the whole changes.
     bool fullLight = true;
     /// The fogs of the frame. Without, a cheaper program that has none.
     bool fogs = true;
@@ -91,7 +91,7 @@ struct BuildingFrame {
     /// its two samplers: the one that repeats for their materials, the one that clamps for the pictures of the passes.
     Frame frame;
     /// Slots in the shared image array: flat pictures. The first is 0 in all four numbers; the second is, in red, green and
-    /// blue, what twice of is 1, and 0 in alpha: 0.5, or 0.73 (0.5 to the power 1 / 2.2) with Light::linear, for the
+    /// blue, the value whose double is 1, and 0 in alpha: 0.5, or 0.73 (0.5 to the power 1 / 2.2) with Light::linear, for the
     /// programs bring the pictures to linear light before they double them.
     uint32_t black = 0;
     uint32_t grey = 0;
@@ -166,9 +166,9 @@ enum class BuildingBlend : uint8_t {
     /// By the alpha. Drawn after the opaque ones, without writing depth.
     Blended,
     /// Added, times the alpha: the blending multiplies by it, not the program. Drawn after the opaque ones, without writing
-    /// depth. The fog, and the grid of lit fog, only darken it: what is behind has their colour already. The
-    /// programs have both ways and the files name none: this one is taken from the models that are added, and a pane of glass
-    /// far in the fog has its own hue with it, where the other makes it white.
+    /// depth. The fogs and the grid of lit fog only darken it: what is behind has their colour already. The programs
+    /// have both ways and the files name none; the client fogs the models it adds with black, and this is the same. The
+    /// fogs lessen the alpha as well, the grid the colour alone.
     Added,
 };
 
@@ -312,7 +312,8 @@ enum class BuildingChoice : uint8_t {
     /// Blended batches are not in the prepass.
     BlendedPrepass,
     /// Cut out batches that are drawn with shaders 8, 21 and 24: the program of the prepass does not cut these, that of the
-    /// colours does. They write their depth with their colours.
+    /// colours does. They write their depth with their colours. The pictures a pass makes from the prepass, Frame::shadowMask,
+    /// light0 and light1, then hold what is behind them: their colours are better chosen with BuildingLightSource::Cells.
     CutOutPrepass,
     /// Not written yet.
     Motion,
@@ -330,7 +331,7 @@ BuildingChoice ChooseBuildingPrograms(const BuildingKind& kind, ProgramPair& pro
 uint32_t BuildingPictureCount(uint32_t shader);
 
 /// The number in BuildingLight::fogs of fog @p i of BuildingFrame::groupFogs. It moves when the fogs of the frame become
-/// more or fewer. The last place of the block for one that has none.
+/// more or fewer. For one that has none, a number the filling takes as the last fog.
 uint32_t BuildingGroupFog(const BuildingFrame& frame, uint32_t i);
 
 // ---------------------------------------------------------------------------------------------------------------
