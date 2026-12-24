@@ -10,16 +10,9 @@
 namespace ExtensionTables {
     static RunningCalls s_running;
 
-    struct Progress {
-        ProgressWindow m_window;
-        const bool m_canCancel;
-
-        explicit Progress(const ProgressWindow::Description& description) : m_window(description), m_canCancel(description.cancelButton) {}
-    };
-
     struct Windows {
         std::mutex m_lock;
-        std::unordered_map<ext_progress_handle, std::shared_ptr<Progress>> m_open;
+        std::unordered_map<ext_progress_handle, std::shared_ptr<ProgressWindow>> m_open;
         ext_progress_handle m_last = 0;
     };
 
@@ -29,7 +22,7 @@ namespace ExtensionTables {
         return *s_windows;
     }
 
-    static std::shared_ptr<Progress> Find(ext_progress_handle handle) {
+    static std::shared_ptr<ProgressWindow> Find(ext_progress_handle handle) {
         Windows& windows = AllWindows();
         std::lock_guard<std::mutex> lock(windows.m_lock);
         auto found = windows.m_open.find(handle);
@@ -45,18 +38,16 @@ namespace ExtensionTables {
 
         try {
             auto text = [](const char* bytes) { return std::string(bytes ? bytes : ""); };
-            auto progress = std::make_shared<Progress>(ProgressWindow::Description {
+            auto window = std::make_shared<ProgressWindow>(ProgressWindow::Description {
                 .title = text(desc->title),
-                .heading = text(desc->heading),
                 .message = text(desc->message),
-                .line = text(desc->line),
                 .cancelLabel = text(desc->cancel_label),
                 .total = desc->total,
-                .cancelButton = (desc->flags & EXT_PROGRESS_CANCEL) != 0,
+                .canCancel = (desc->flags & EXT_PROGRESS_CANCEL) != 0,
                 .noTotal = (desc->flags & EXT_PROGRESS_NO_TOTAL) != 0,
             });
 
-            if (!progress->m_window.Shown()) {
+            if (!window->Shown()) {
                 return 0;
             }
 
@@ -68,24 +59,24 @@ namespace ExtensionTables {
                 return 0;
             }
 
-            windows.m_open.emplace(++windows.m_last, std::move(progress));
+            windows.m_open.emplace(++windows.m_last, std::move(window));
             return windows.m_last;
         } catch (const std::exception&) {
             return 0;
         }
     }
 
-    static int ApiUpdate(ext_progress_handle handle, uint32_t current, uint32_t total, const char* message, const char* line) {
+    static int ApiUpdate(ext_progress_handle handle, uint32_t current, uint32_t total, const char* message) {
         RunningCalls::Scope running(s_running);
 
-        std::shared_ptr<Progress> progress = Serving() ? Find(handle) : nullptr;
+        const std::shared_ptr<ProgressWindow> window = Serving() ? Find(handle) : nullptr;
 
-        if (!progress) {
+        if (!window) {
             return 0;
         }
 
         try {
-            progress->m_window.Update(current, total, message, line);
+            window->Update(current, total, message);
         } catch (const std::exception&) {
             // Without memory for its text the window shows what it had.
         }
@@ -96,14 +87,14 @@ namespace ExtensionTables {
     static int ApiIsCancelled(ext_progress_handle handle) {
         RunningCalls::Scope running(s_running);
 
-        std::shared_ptr<Progress> progress = Serving() ? Find(handle) : nullptr;
-        return progress && progress->m_canCancel && progress->m_window.ClosedByPlayer();
+        const std::shared_ptr<ProgressWindow> window = Serving() ? Find(handle) : nullptr;
+        return window && window->Cancelled();
     }
 
     static int ApiClose(ext_progress_handle handle) {
         RunningCalls::Scope running(s_running);
 
-        std::shared_ptr<Progress> progress;
+        std::shared_ptr<ProgressWindow> window;
 
         {
             Windows& windows = AllWindows();
@@ -114,18 +105,18 @@ namespace ExtensionTables {
                 return 0;
             }
 
-            progress = std::move(found->second);
+            window = std::move(found->second);
             windows.m_open.erase(found);
         }
 
         // Out of the lock: it waits for the window's thread. An update that still runs keeps what it writes to.
-        progress->m_window.Close();
+        window->Close();
         return 1;
     }
 
     void ProgressForget() {
         StopServing();
-        std::unordered_map<ext_progress_handle, std::shared_ptr<Progress>> open;
+        std::unordered_map<ext_progress_handle, std::shared_ptr<ProgressWindow>> open;
 
         {
             Windows& windows = AllWindows();
@@ -133,8 +124,8 @@ namespace ExtensionTables {
             open.swap(windows.m_open);
         }
 
-        for (auto& [handle, progress] : open) {
-            progress->m_window.Close();
+        for (auto& [handle, window] : open) {
+            window->Close();
         }
 
         if (!s_running.End()) {

@@ -198,7 +198,7 @@ static void ReadShaders(const ShaderNames& names, const ProgressWindow& window, 
         const bool pixel = s_folders[folder].target == GxSh_Pixel;
 
         for (const std::string& name : names.names[folder]) {
-            if (window.ClosedByPlayer()) {
+            if (window.Cancelled()) {
                 return;
             }
 
@@ -242,25 +242,26 @@ static void ReadShaders(const ShaderNames& names, const ProgressWindow& window, 
 // The window.
 
 struct SetupTexts {
-    const char* heading;
+    /// What stays, above the line that changes.
     const char* explanation;
     const char* reading;
     /// The programs done, then all of them.
     const char* count;
+    const char* cancel;
 };
 
 static const SetupTexts s_english = {
-    "Preparing the shaders for Vulkan",
-    "This is only done once. The game starts right after.",
+    "Preparing the shaders for Vulkan\nThis is only done once. The game starts right after.\n",
     "Reading the game\xE2\x80\x99s files\xE2\x80\xA6",
     "%u of %u shaders",
+    "Cancel",
 };
 
 static const SetupTexts s_french = {
-    "Pr\xC3\xA9paration des shaders pour Vulkan",
-    "Cette op\xC3\xA9ration n\xE2\x80\x99" "a lieu qu\xE2\x80\x99une seule fois. Le jeu d\xC3\xA9marre juste apr\xC3\xA8s.",
+    "Pr\xC3\xA9paration des shaders pour Vulkan\nCette op\xC3\xA9ration n\xE2\x80\x99" "a lieu qu\xE2\x80\x99une seule fois. Le jeu d\xC3\xA9marre juste apr\xC3\xA8s.\n",
     "Lecture des fichiers du jeu\xE2\x80\xA6",
     "%u shaders sur %u",
+    "Annuler",
 };
 
 /**
@@ -269,7 +270,7 @@ static const SetupTexts s_french = {
 class SetupProgress {
     public:
     explicit SetupProgress(const SetupTexts& texts) :
-        m_texts(texts), m_window({ .heading = texts.heading, .message = texts.explanation, .line = texts.reading, .still = true, .delay = WINDOW_DELAY_MS }) {
+        m_texts(texts), m_window(new ProgressWindow({ .message = std::string(texts.explanation) + texts.reading, .cancelLabel = texts.cancel, .canCancel = true, .delay = WINDOW_DELAY_MS })) {
     }
 
     /// The programs are read, all are still to do.
@@ -287,20 +288,22 @@ class SetupProgress {
 
     /// Once no thread is left that calls Step.
     uint32_t Done() const { return this->m_done; }
-    const ProgressWindow& Window() const { return this->m_window; }
+    const ProgressWindow& Window() const { return *this->m_window; }
+    /// The window, when the player has seen it. The last call.
+    std::unique_ptr<ProgressWindow> TakeWindow() { return this->m_window->Shown() ? std::move(this->m_window) : nullptr; }
 
     private:
     void Show() {
         char line[128];
         snprintf(line, sizeof(line), this->m_texts.count, this->m_done, this->m_total);
-        this->m_window.Update(this->m_done, this->m_total, nullptr, this->m_total ? line : nullptr);
+        this->m_window->Update(this->m_done, this->m_total, (std::string(this->m_texts.explanation) + line).c_str());
     }
 
     const SetupTexts& m_texts;
     std::mutex m_lock;
     uint32_t m_done = 0;
     uint32_t m_total = 0;
-    ProgressWindow m_window;
+    std::unique_ptr<ProgressWindow> m_window;
 };
 
 // The job.
@@ -358,7 +361,7 @@ static uint32_t TranslateShaders(const std::vector<ShaderProgram>& programs, Sha
     auto work = [&]() {
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
 
-        for (size_t i = next++; i < programs.size() && !progress.Window().ClosedByPlayer(); i = next++) {
+        for (size_t i = next++; i < programs.size() && !progress.Window().Cancelled(); i = next++) {
             const ShaderProgram& program = programs[i];
             std::string error;
 
@@ -436,7 +439,7 @@ static void EndSetup(bool written) {
     }
 }
 
-void PrepareShaders(const char* locale) {
+std::unique_ptr<ProgressWindow> PrepareShaders(const char* locale) {
     ShaderPack& pack = GetShaderPack();
     const Clock::time_point start = Clock::now();
     const ShaderPack::State state = OpenPack();
@@ -447,7 +450,7 @@ void PrepareShaders(const char* locale) {
 
         // What an extension added before this.
         SaveShaders();
-        return;
+        return nullptr;
     }
 
     if (again) {
@@ -486,8 +489,9 @@ void PrepareShaders(const char* locale) {
 
     EndSetup(written);
     const double saved = MsSince(start);
-    CGxDevice::Log("Shader pack: %u files, %u of %u programs done, %u refused, %u modules, %.1f MB%s", static_cast<uint32_t>(shaders.files.size()), progress.Done(), static_cast<uint32_t>(shaders.programs.size()), static_cast<uint32_t>(refusals.size()), pack.Count(), pack.Bytes() / 1048576.0, window.ClosedByPlayer() ? ", closed by the player" : "");
+    CGxDevice::Log("Shader pack: %u files, %u of %u programs done, %u refused, %u modules, %.1f MB%s", static_cast<uint32_t>(shaders.files.size()), progress.Done(), static_cast<uint32_t>(shaders.programs.size()), static_cast<uint32_t>(refusals.size()), pack.Count(), pack.Bytes() / 1048576.0, window.Cancelled() ? ", stopped by the player" : "");
     CGxDevice::Log("Shader pack: made in %.0f ms: names %.0f, files %.0f, translation %.0f on %u threads, writing %.0f; window %s", saved, listed, read - listed, translated - read, threads, saved - translated, window.Shown() ? "shown" : "not needed");
+    return progress.TakeWindow();
 }
 
 void SaveShaders() {

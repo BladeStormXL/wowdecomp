@@ -12,6 +12,8 @@
 #include <thread>
 #include <utility>
 #include <windows.h>
+// It needs the types of Windows.h.
+#include <commctrl.h>
 #include "engine/platform/Gui.h"
 #include "engine/platform/ProgressWindow.h"
 
@@ -69,7 +71,7 @@ class Place {
         }
     }
 
-    /// How far from the middle of the screen, in steps of the height of a title bar.
+    /// How far from the corner of the screen, in steps of the height of a title bar.
     int32_t Right() const { return static_cast<int32_t>(this->m_number % 8 + this->m_number / 8); }
     int32_t Down() const { return static_cast<int32_t>(this->m_number % 8); }
 
@@ -115,17 +117,16 @@ class ProgressWindow::Window {
     explicit Window(const Description& description);
     ~Window();
 
-    void Update(uint32_t done, uint32_t total, const char* message, const char* line);
+    void Update(uint32_t done, uint32_t total, const char* message);
     void Close();
 
     std::atomic<bool> m_shown = false;
-    std::atomic<bool> m_closedByPlayer = false;
+    std::atomic<bool> m_cancelled = false;
 
     private:
     /// What the job says and the window shows, at its own pace.
     struct State {
         std::wstring message;
-        std::wstring line;
         uint32_t done = 0;
         uint32_t total = 0;
         /// One more at each change.
@@ -143,35 +144,35 @@ class ProgressWindow::Window {
     void Tick();
     /// Follows the game's window, which may come, go and fill the screen while this one is open.
     void FollowGame();
-    void Measure();
-    void Resize();
-    void PlaceButton() const;
-    void Paint(HDC dc, const RECT& client) const;
-    void PaintButton(const DRAWITEMSTRUCT& item) const;
-    RECT BarRect() const;
+    void PlaceControls() const;
+    void ShowProgress() const;
     SIZE FrameSize() const;
     RECT WorkArea() const;
-    void ClosePlayer();
+    void Cancel();
     int32_t Scale(int32_t pixels) const { return MulDiv(pixels, this->m_dpi, 96); }
 
     /// Pixels at 96 dots per inch, as all sizes given to Scale.
-    static constexpr int32_t WIDTH = 460;
-    static constexpr int32_t MARGIN = 24;
-    static constexpr int32_t BAR_HEIGHT = 8;
+    static constexpr int32_t WIDTH = 440;
+    static constexpr int32_t HEIGHT = 134;
+    static constexpr int32_t MARGIN = 16;
+    static constexpr int32_t GAP = 12;
+    static constexpr int32_t BAR_HEIGHT = 22;
     static constexpr int32_t BUTTON_WIDTH = 92;
-    static constexpr int32_t BUTTON_HEIGHT = 26;
+    static constexpr int32_t BUTTON_HEIGHT = 24;
+    /// From the corner of the screen to the first window.
+    static constexpr int32_t CORNER = 24;
     static constexpr DWORD STYLE = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
     static constexpr UINT_PTR TIMER = 1;
     static constexpr UINT TICK_MS = 33;
-    /// How long the moving part of a bar without a total takes from one end to the other.
-    static constexpr uint32_t SWEEP_MS = 1500;
+    /// What a full bar is to its control.
+    static constexpr uint32_t BAR_STEPS = 1000;
+    /// How long a bar without a total takes to fill, over and over.
+    static constexpr uint32_t SWEEP_MS = 2000;
 
     const std::wstring m_title;
-    const std::wstring m_heading;
     const std::wstring m_cancelLabel;
-    const bool m_cancelButton;
+    const bool m_canCancel;
     const bool m_noTotal;
-    const bool m_still;
     const uint32_t m_delay;
     const Clock::time_point m_start = Clock::now();
 
@@ -188,26 +189,21 @@ class ProgressWindow::Window {
     // Of the window's thread.
     State m_painted;
     HWND m_window = nullptr;
+    HWND m_label = nullptr;
+    HWND m_bar = nullptr;
     HWND m_button = nullptr;
     /// The button of the title bar the player holds down, or HTNOWHERE.
     WPARAM m_held = HTNOWHERE;
     HFONT m_font = nullptr;
-    HFONT m_headingFont = nullptr;
     uint32_t m_dpi = 96;
-    int32_t m_messageTop = 0;
-    int32_t m_messageHeight = 0;
-    int32_t m_barTop = 0;
-    /// Of the client area. It only grows.
-    int32_t m_height = 0;
     bool m_beside = false;
     bool m_above = false;
 };
 
 ProgressWindow::Window::Window(const Description& description) :
-    m_title(description.title.empty() ? L"World of Warcraft" : Wide(description.title)), m_heading(Wide(description.heading)), m_cancelLabel(CancelLabel(description.cancelLabel)),
-    m_cancelButton(description.cancelButton), m_noTotal(description.noTotal), m_still(description.still), m_delay(description.delay) {
+    m_title(description.title.empty() ? L"World of Warcraft" : Wide(description.title)), m_cancelLabel(CancelLabel(description.cancelLabel)), m_canCancel(description.canCancel),
+    m_noTotal(description.noTotal), m_delay(description.delay) {
     this->m_state.message = Wide(description.message);
-    this->m_state.line = Wide(description.line);
     this->m_state.total = this->m_noTotal ? 0 : description.total;
     this->m_finished = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     this->m_ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -251,10 +247,9 @@ void ProgressWindow::Window::Close() {
     }
 }
 
-void ProgressWindow::Window::Update(uint32_t done, uint32_t total, const char* message, const char* line) {
+void ProgressWindow::Window::Update(uint32_t done, uint32_t total, const char* message) {
     // Converted before the lock: the window waits for it to draw.
     std::wstring wideMessage = message ? Wide({ message, strnlen(message, TEXT_LIMIT + 1) }) : std::wstring();
-    std::wstring wideLine = line ? Wide({ line, strnlen(line, TEXT_LIMIT + 1) }) : std::wstring();
     std::lock_guard<std::mutex> lock(this->m_lock);
     State& state = this->m_state;
 
@@ -264,10 +259,6 @@ void ProgressWindow::Window::Update(uint32_t done, uint32_t total, const char* m
 
     if (message) {
         state.message.swap(wideMessage);
-    }
-
-    if (line) {
-        state.line.swap(wideLine);
     }
 }
 
@@ -308,11 +299,10 @@ void ProgressWindow::Window::Run() {
         if (this->m_window) {
             const RECT work = this->WorkArea();
             const SIZE frame = this->FrameSize();
-            const int32_t step = this->Scale(32);
-            const int32_t x = (work.left + work.right - frame.cx) / 2 + step * place.Right();
-            const int32_t y = (work.top + work.bottom - frame.cy) / 2 + step * place.Down();
+            const int32_t x = work.left + this->Scale(CORNER + 32 * place.Right());
+            const int32_t y = work.top + this->Scale(CORNER + 32 * place.Down());
             SetWindowPos(this->m_window, nullptr, std::max<int32_t>(work.left, std::min<int32_t>(x, work.right - frame.cx)), std::max<int32_t>(work.top, std::min<int32_t>(y, work.bottom - frame.cy)), frame.cx, frame.cy, SWP_NOZORDER | SWP_NOACTIVATE);
-            this->PlaceButton();
+            this->PlaceControls();
             SetTimer(this->m_window, TIMER, TICK_MS, nullptr);
         }
 
@@ -320,7 +310,8 @@ void ProgressWindow::Window::Run() {
         SetEvent(this->m_ready);
 
         if (this->m_window) {
-            ShowWindow(this->m_window, this->m_beside ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL);
+            // Not ShowWindow: its first call takes the state that a shortcut asks for, which is meant for the game's window.
+            SetWindowPos(this->m_window, HWND_TOP, 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE | (this->m_beside ? SWP_NOACTIVATE | SWP_NOZORDER : 0));
         }
 
         while (this->m_window) {
@@ -333,16 +324,13 @@ void ProgressWindow::Window::Run() {
             MSG message;
 
             while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
-                if (!this->m_button || !this->m_window || !IsDialogMessageW(this->m_window, &message)) {
-                    TranslateMessage(&message);
-                    DispatchMessageW(&message);
-                }
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
             }
         }
     }
 
     DeleteObject(this->m_font);
-    DeleteObject(this->m_headingFont);
 }
 
 void ProgressWindow::Window::Open() {
@@ -354,41 +342,51 @@ void ProgressWindow::Window::Open() {
     windowClass.hInstance = instance;
     windowClass.hIcon = static_cast<HICON>(LoadImageA(instance, "BlizzardIcon.ico", IMAGE_ICON, 0, 0, LR_DEFAULTSIZE | LR_SHARED));
     windowClass.hCursor = LoadCursorA(nullptr, IDC_ARROW);
+    windowClass.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
     windowClass.lpszClassName = L"ProgressWindow";
     RegisterClassExW(&windowClass);
+
+    INITCOMMONCONTROLSEX controls = { sizeof(controls), ICC_PROGRESS_CLASS };
+    InitCommonControlsEx(&controls);
 
     {
         std::lock_guard<std::mutex> lock(this->m_lock);
         this->m_painted = this->m_state;
     }
 
-    if (!CreateWindowExW(0, windowClass.lpszClassName, this->m_title.c_str(), STYLE, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, nullptr, nullptr, instance, this)) {
+    // Composited: a text that changes at each step would flicker.
+    if (!CreateWindowExW(WS_EX_COMPOSITED, windowClass.lpszClassName, this->m_title.c_str(), STYLE, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, nullptr, nullptr, instance, this)) {
         return;
     }
 
-    if (this->m_cancelButton) {
-        this->m_button = CreateWindowExW(0, L"BUTTON", this->m_cancelLabel.c_str(), WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, 0, 0, 0, 0, this->m_window, reinterpret_cast<HMENU>(IDCANCEL), instance, nullptr);
-    }
+    auto control = [&](const wchar_t* name, const std::wstring& text, DWORD style, HMENU id) {
+        return CreateWindowExW(0, name, text.c_str(), WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, this->m_window, id, instance, nullptr);
+    };
+    this->m_label = control(WC_STATICW, this->m_painted.message, SS_LEFT | SS_NOPREFIX, nullptr);
+    this->m_bar = control(PROGRESS_CLASSW, {}, PBS_SMOOTH, nullptr);
+    this->m_button = control(WC_BUTTONW, this->m_cancelLabel, BS_PUSHBUTTON | (this->m_canCancel ? 0 : WS_DISABLED), reinterpret_cast<HMENU>(IDCANCEL));
+    SendMessageW(this->m_bar, PBM_SETRANGE32, 0, BAR_STEPS);
 
     this->FollowGame();
     this->SetDpi(GetDpiForWindow(this->m_window));
-    this->Measure();
+    this->ShowProgress();
     this->m_shown = true;
 }
 
 void ProgressWindow::Window::SetDpi(uint32_t dpi) {
     this->m_dpi = dpi;
-    this->m_height = 0;
-    DeleteObject(this->m_font);
-    DeleteObject(this->m_headingFont);
+    const HFONT previous = this->m_font;
 
     NONCLIENTMETRICSW metrics = {};
     metrics.cbSize = sizeof(metrics);
     SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0, dpi);
     this->m_font = CreateFontIndirectW(&metrics.lfMessageFont);
-    metrics.lfMessageFont.lfHeight = MulDiv(metrics.lfMessageFont.lfHeight, 4, 3);
-    metrics.lfMessageFont.lfWeight = FW_SEMIBOLD;
-    this->m_headingFont = CreateFontIndirectW(&metrics.lfMessageFont);
+
+    for (const HWND control : { this->m_label, this->m_button }) {
+        SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(this->m_font), TRUE);
+    }
+
+    DeleteObject(previous);
 }
 
 RECT ProgressWindow::Window::WorkArea() const {
@@ -401,124 +399,28 @@ RECT ProgressWindow::Window::WorkArea() const {
 }
 
 SIZE ProgressWindow::Window::FrameSize() const {
-    RECT frame = { 0, 0, this->Scale(WIDTH), this->m_height };
+    RECT frame = { 0, 0, this->Scale(WIDTH), this->Scale(HEIGHT) };
     AdjustWindowRectExForDpi(&frame, STYLE, FALSE, static_cast<DWORD>(GetWindowLongPtrW(this->m_window, GWL_EXSTYLE)), this->m_dpi);
     return { frame.right - frame.left, frame.bottom - frame.top };
 }
 
-RECT ProgressWindow::Window::BarRect() const {
-    const int32_t margin = this->Scale(MARGIN);
-    return { margin, this->m_barTop, this->Scale(WIDTH) - margin, this->m_barTop + this->Scale(BAR_HEIGHT) };
+void ProgressWindow::Window::PlaceControls() const {
+    // The message above; the bar and the button in one row, along the lower edge.
+    constexpr int32_t ROW = HEIGHT - MARGIN - BUTTON_HEIGHT;
+    constexpr int32_t BUTTON = WIDTH - MARGIN - BUTTON_WIDTH;
+
+    auto place = [this](HWND control, int32_t left, int32_t top, int32_t width, int32_t height) {
+        SetWindowPos(control, nullptr, this->Scale(left), this->Scale(top), this->Scale(width), this->Scale(height), SWP_NOZORDER | SWP_NOACTIVATE);
+    };
+    place(this->m_label, MARGIN, MARGIN, WIDTH - 2 * MARGIN, ROW - MARGIN - 10);
+    place(this->m_bar, MARGIN, ROW + (BUTTON_HEIGHT - BAR_HEIGHT) / 2, BUTTON - GAP - MARGIN, BAR_HEIGHT);
+    place(this->m_button, BUTTON, ROW, BUTTON_WIDTH, BUTTON_HEIGHT);
 }
 
-void ProgressWindow::Window::Measure() {
-    const HDC dc = GetDC(this->m_window);
-    const int32_t width = this->Scale(WIDTH) - 2 * this->Scale(MARGIN);
-    const HGDIOBJ previous = SelectObject(dc, this->m_headingFont);
-    this->m_messageTop = this->Scale(18);
-
-    if (!this->m_heading.empty()) {
-        RECT text = { 0, 0, width, 0 };
-        this->m_messageTop += DrawTextW(dc, this->m_heading.c_str(), -1, &text, DT_SINGLELINE | DT_NOPREFIX | DT_CALCRECT) + this->Scale(6);
-    }
-
-    SelectObject(dc, this->m_font);
-    RECT text = { 0, 0, width, 0 };
-    this->m_messageHeight = this->m_painted.message.empty() ? 0 : DrawTextW(dc, this->m_painted.message.c_str(), -1, &text, DT_WORDBREAK | DT_NOPREFIX | DT_EDITCONTROL | DT_CALCRECT);
-    SelectObject(dc, previous);
-    ReleaseDC(this->m_window, dc);
-
-    const RECT work = this->WorkArea();
-    this->m_messageHeight = std::min<int32_t>(this->m_messageHeight, (work.bottom - work.top) / 2);
-
-    // The usual texts leave the bar where it is; a window without a heading is smaller.
-    this->m_barTop = std::max(this->Scale(this->m_heading.empty() ? 54 : 84), this->m_messageTop + this->m_messageHeight + this->Scale(16));
-    const int32_t below = this->m_button || !this->m_painted.line.empty() ? 48 : 28;
-    const int32_t height = this->m_barTop + this->Scale(BAR_HEIGHT + below);
-
-    if (height < this->m_height) {
-        this->m_barTop += this->m_height - height;
-    } else {
-        this->m_height = height;
-    }
-}
-
-void ProgressWindow::Window::Resize() {
-    RECT client;
-    GetClientRect(this->m_window, &client);
-    this->PlaceButton();
-
-    if (client.bottom == this->m_height || IsIconic(this->m_window)) {
-        return;
-    }
-
-    // It grows downwards, and up only when the screen ends.
-    RECT window;
-    GetWindowRect(this->m_window, &window);
-    const RECT work = this->WorkArea();
-    const SIZE frame = this->FrameSize();
-    const int32_t top = window.top + frame.cy > work.bottom ? std::max<int32_t>(work.top, work.bottom - frame.cy) : window.top;
-    SetWindowPos(this->m_window, nullptr, window.left, std::min<int32_t>(top, window.top), frame.cx, frame.cy, SWP_NOZORDER | SWP_NOACTIVATE);
-}
-
-void ProgressWindow::Window::PlaceButton() const {
-    if (this->m_button) {
-        const RECT bar = this->BarRect();
-        const int32_t width = this->Scale(BUTTON_WIDTH);
-        SetWindowPos(this->m_button, nullptr, bar.right - width, bar.bottom + this->Scale(11), width, this->Scale(BUTTON_HEIGHT), SWP_NOZORDER | SWP_NOACTIVATE);
-    }
-}
-
-void ProgressWindow::Window::Paint(HDC dc, const RECT& client) const {
+void ProgressWindow::Window::ShowProgress() const {
     const State& state = this->m_painted;
-    const int32_t margin = this->Scale(MARGIN);
-
-    FillRect(dc, &client, GetSysColorBrush(COLOR_WINDOW));
-    SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
-
-    const HGDIOBJ previous = SelectObject(dc, this->m_headingFont);
-    RECT text = { margin, this->Scale(18), client.right - margin, client.bottom };
-    DrawTextW(dc, this->m_heading.c_str(), -1, &text, DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
-
-    SelectObject(dc, this->m_font);
-    text.top = this->m_messageTop;
-    text.bottom = text.top + this->m_messageHeight;
-    DrawTextW(dc, state.message.c_str(), -1, &text, DT_WORDBREAK | DT_NOPREFIX | DT_EDITCONTROL);
-
-    RECT bar = this->BarRect();
-    FillRect(dc, &bar, GetSysColorBrush(COLOR_BTNFACE));
-    text.top = bar.bottom + this->Scale(8);
-    text.right = this->m_button ? bar.right - this->Scale(BUTTON_WIDTH + 12) : bar.right;
-    text.bottom = client.bottom;
-    const int32_t width = bar.right - bar.left;
-
-    if (state.total) {
-        bar.right = bar.left + static_cast<int32_t>((static_cast<uint64_t>(width) * state.done + state.total / 2) / state.total);
-        FillRect(dc, &bar, GetSysColorBrush(COLOR_HIGHLIGHT));
-    } else if (!this->m_still) {
-        // To and fro.
-        const int32_t part = width / 4;
-        const uint32_t time = static_cast<uint32_t>(GetTickCount64() % (2 * SWEEP_MS));
-        bar.left += MulDiv(width - part, static_cast<int>(time < SWEEP_MS ? time : 2 * SWEEP_MS - time), SWEEP_MS);
-        bar.right = bar.left + part;
-        FillRect(dc, &bar, GetSysColorBrush(COLOR_HIGHLIGHT));
-    }
-
-    DrawTextW(dc, state.line.c_str(), -1, &text, DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
-    SelectObject(dc, previous);
-}
-
-void ProgressWindow::Window::PaintButton(const DRAWITEMSTRUCT& item) const {
-    RECT rect = item.rcItem;
-    const bool pressed = (item.itemState & ODS_SELECTED) != 0;
-    const HGDIOBJ previous = SelectObject(item.hDC, this->m_font);
-    FillRect(item.hDC, &rect, GetSysColorBrush(pressed ? COLOR_HIGHLIGHT : COLOR_BTNFACE));
-    FrameRect(item.hDC, &rect, GetSysColorBrush(item.itemState & ODS_FOCUS ? COLOR_HIGHLIGHT : COLOR_BTNSHADOW));
-    SetBkMode(item.hDC, TRANSPARENT);
-    SetTextColor(item.hDC, GetSysColor(pressed ? COLOR_HIGHLIGHTTEXT : COLOR_BTNTEXT));
-    DrawTextW(item.hDC, this->m_cancelLabel.c_str(), -1, &rect, DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
-    SelectObject(item.hDC, previous);
+    const uint64_t done = state.total ? state.done : GetTickCount64() % SWEEP_MS;
+    SendMessageW(this->m_bar, PBM_SETPOS, static_cast<WPARAM>(done * BAR_STEPS / (state.total ? state.total : SWEEP_MS)), 0);
 }
 
 void ProgressWindow::Window::FollowGame() {
@@ -555,27 +457,26 @@ void ProgressWindow::Window::Tick() {
         changed = this->m_state.version != this->m_painted.version;
 
         if (changed) {
-            text = this->m_state.message != this->m_painted.message || this->m_state.line.empty() != this->m_painted.line.empty();
+            text = this->m_state.message != this->m_painted.message;
             this->m_painted = this->m_state;
         }
     }
 
     if (text) {
-        this->Measure();
-        this->Resize();
+        SetWindowTextW(this->m_label, this->m_painted.message.c_str());
     }
 
-    if (changed) {
-        InvalidateRect(this->m_window, nullptr, FALSE);
-    } else if (!this->m_painted.total && !this->m_still) {
-        const RECT bar = this->BarRect();
-        InvalidateRect(this->m_window, &bar, FALSE);
+    if (changed || !this->m_painted.total) {
+        this->ShowProgress();
     }
 }
 
-void ProgressWindow::Window::ClosePlayer() {
-    this->m_closedByPlayer = true;
-    DestroyWindow(this->m_window);
+void ProgressWindow::Window::Cancel() {
+    // The window stays until the job, which may take a moment to stop, closes it.
+    if (this->m_canCancel) {
+        this->m_cancelled = true;
+        EnableWindow(this->m_button, FALSE);
+    }
 }
 
 LRESULT CALLBACK ProgressWindow::Window::WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -597,36 +498,9 @@ LRESULT CALLBACK ProgressWindow::Window::WindowProc(HWND window, UINT message, W
             return 0;
         }
 
-        case WM_ERASEBKGND: {
-            return 1;
-        }
-
-        case WM_PAINT: {
-            // Through a bitmap: text erased and drawn again at each step would flicker.
-            PAINTSTRUCT paint;
-            const HDC dc = BeginPaint(window, &paint);
-            RECT client;
-            GetClientRect(window, &client);
-            const HDC memory = CreateCompatibleDC(dc);
-            const HBITMAP bitmap = CreateCompatibleBitmap(dc, client.right, client.bottom);
-            const HGDIOBJ previous = SelectObject(memory, bitmap);
-            self->Paint(memory, client);
-            BitBlt(dc, 0, 0, client.right, client.bottom, memory, 0, 0, SRCCOPY);
-            SelectObject(memory, previous);
-            DeleteObject(bitmap);
-            DeleteDC(memory);
-            EndPaint(window, &paint);
-            return 0;
-        }
-
-        case WM_DRAWITEM: {
-            self->PaintButton(*reinterpret_cast<const DRAWITEMSTRUCT*>(lParam));
-            return TRUE;
-        }
-
         case WM_COMMAND: {
-            if (LOWORD(wParam) == IDCANCEL && self->m_button) {
-                self->ClosePlayer();
+            if (LOWORD(wParam) == IDCANCEL) {
+                self->Cancel();
             }
 
             return 0;
@@ -670,16 +544,14 @@ LRESULT CALLBACK ProgressWindow::Window::WindowProc(HWND window, UINT message, W
         case WM_DPICHANGED: {
             const RECT* place = reinterpret_cast<const RECT*>(lParam);
             self->SetDpi(LOWORD(wParam));
-            self->Measure();
             const SIZE frame = self->FrameSize();
             SetWindowPos(window, nullptr, place->left, place->top, frame.cx, frame.cy, SWP_NOZORDER | SWP_NOACTIVATE);
-            self->PlaceButton();
-            InvalidateRect(window, nullptr, FALSE);
+            self->PlaceControls();
             return 0;
         }
 
         case WM_CLOSE: {
-            self->ClosePlayer();
+            self->Cancel();
             return 0;
         }
 
@@ -707,12 +579,12 @@ bool ProgressWindow::Shown() const {
     return this->m_window->m_shown;
 }
 
-bool ProgressWindow::ClosedByPlayer() const {
-    return this->m_window->m_closedByPlayer;
+bool ProgressWindow::Cancelled() const {
+    return this->m_window->m_cancelled;
 }
 
-void ProgressWindow::Update(uint32_t done, uint32_t total, const char* message, const char* line) {
-    this->m_window->Update(done, total, message, line);
+void ProgressWindow::Update(uint32_t done, uint32_t total, const char* message) {
+    this->m_window->Update(done, total, message);
 }
 
 void ProgressWindow::Close() {

@@ -351,7 +351,7 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
     s_requestedFormat.window = window;
     s_desktopFormat.window = window;
 
-    GxVk::PrepareShaders(locale);
+    std::unique_ptr<ProgressWindow> shaderWindow = GxVk::PrepareShaders(locale);
 
     bool desktopTried = false;
     CGxFormat format = s_requestedFormat;
@@ -391,6 +391,9 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
 
         ValidateFormatMonitor(format);
     }
+
+    // The game's window has taken the front from it.
+    shaderWindow.reset();
 
     s_requestedFormat = format;
     s_lastGoodFormat = format;

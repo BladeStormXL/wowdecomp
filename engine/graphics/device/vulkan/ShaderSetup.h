@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
+#include "engine/platform/ProgressWindow.h"
 
 namespace GxVk {
 
@@ -10,11 +12,13 @@ namespace GxVk {
  * Opens the pack of translated shaders; when there is none that can be used, makes it from the .bls files of the open
  * archives, behind a window that shows the progress. To be called once, with the archives open and before the device.
  *
- * A player who closes the window goes on to the game: the programs left are translated at their first draw.
+ * A player who cancels goes on to the game: the programs left are translated at their first draw.
  *
  * @param locale  the client's, "frFR" for the French texts
+ * @return the window when there was one, to be closed once the game's window is there: without any window the system gives
+ *         the front to another program, and the game opens behind it
  */
-void PrepareShaders(const char* locale);
+std::unique_ptr<ProgressWindow> PrepareShaders(const char* locale);
 
 /**
  * Writes the pack again with the programs translated since it was written.

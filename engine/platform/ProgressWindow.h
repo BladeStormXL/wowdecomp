@@ -6,12 +6,12 @@
 #include <string>
 
 /**
- * A window that shows how far a job is, in the colours and the font of the system: a heading, a message, a bar, a line under
- * the bar and a cancel button, each optional but the bar. It lives and is drawn on a thread of its own: it answers whatever
- * the job does, and needs neither the game's window nor its messages. All texts are UTF-8.
+ * A window that shows how far a job is, made of the standard controls of the system: a message, a bar and a cancel button. It
+ * lives on a thread of its own: it answers whatever the job does, and needs neither the game's window nor its messages. All
+ * texts are UTF-8.
  *
- * The player may close it, by its button or its title bar: the window goes, the job decides what that means
- * (ClosedByPlayer). While the game has a window it takes no focus, and it stays above a game that fills the screen.
+ * The player may cancel, by the button or the title bar, when the job allows it: the button turns grey and the window stays
+ * until the job closes it. While the game has a window it takes no focus, and it stays above a game that fills the screen.
  *
  * All members may be called from any thread, the destructor excepted.
  */
@@ -20,20 +20,16 @@ class ProgressWindow {
     struct Description {
         /// Empty: the game's name.
         std::string title;
-        std::string heading;
-        /// May have several lines. The window grows with it, up to half the screen.
+        /// Above the bar, four lines at most: the rest is cut.
         std::string message;
-        /// Under the bar.
-        std::string line;
         /// Of the cancel button; empty: "Cancel", in French on a French system.
         std::string cancelLabel;
-        /// The steps of the job; 0 when they are not known yet: a part of the bar moves to and fro.
+        /// The steps of the job; 0 when they are not known yet: the bar fills over and over.
         uint32_t total = 0;
-        bool cancelButton = false;
+        /// Without it the button is grey and the one of the title bar does nothing.
+        bool canCancel = false;
         /// The bar never has a total, whatever Update says.
         bool noTotal = false;
-        /// The bar stays empty while there is no total.
-        bool still = false;
         /// No window before this many milliseconds, nor when the rest of the job should take less. 0: at once.
         uint32_t delay = 0;
     };
@@ -49,16 +45,16 @@ class ProgressWindow {
 
     /// True once there was a window.
     bool Shown() const;
-    /// True once the player closed the window; the end of the job does not count.
-    bool ClosedByPlayer() const;
+    /// True once the player asked to stop the job.
+    bool Cancelled() const;
 
     /**
      * What the window shows from its next picture on.
      *
      * @param total  0: not known
-     * @param message, line  null to leave the text as it is
+     * @param message  null to leave the text as it is
      */
-    void Update(uint32_t done, uint32_t total, const char* message, const char* line);
+    void Update(uint32_t done, uint32_t total, const char* message);
 
     /**
      * Closes the window and returns once it is gone. Again: nothing.

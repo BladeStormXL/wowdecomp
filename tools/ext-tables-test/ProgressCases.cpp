@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <windows.h>
+#include <commctrl.h>
 #include <atomic>
 #include <chrono>
 #include <string>
@@ -50,6 +51,15 @@ static HWND OpenedAfter(const std::vector<HWND>& before) {
     return nullptr;
 }
 
+/// Waits until the window is minimised, or no longer is: the first time in a program takes the system half a second.
+static bool BecomesIconic(HWND window, bool iconic) {
+    for (int i = 0; i < 300 && (IsIconic(window) != FALSE) != iconic; i++) {
+        Sleep(10);
+    }
+
+    return IsWindow(window) && (IsIconic(window) != FALSE) == iconic;
+}
+
 static std::wstring Text(HWND window) {
     wchar_t text[256] = L"";
     GetWindowTextW(window, text, 256);
@@ -65,46 +75,29 @@ static ext_progress_desc Description(uint32_t flags, const char* message, uint32
     return desc;
 }
 
-// The client area, and its height in pixels at 96 dots per inch.
-static int Height(HWND window) {
-    RECT client = {};
-    GetClientRect(window, &client);
-    return MulDiv(client.bottom, 96, GetDpiForWindow(window));
+static HWND Control(HWND window, const wchar_t* name) {
+    return FindWindowExW(window, nullptr, name, nullptr);
 }
 
-// How much of the bar is filled, in hundredths, as the window has drawn it; -1 when the bar is not found.
+static std::wstring Message(HWND window) {
+    return Text(Control(window, WC_STATICW));
+}
+
+// The place of a control in its window, in pixels at 96 dots per inch.
+static bool IsAt(HWND window, HWND control, int left, int top, int right, int bottom) {
+    RECT place = {};
+    GetWindowRect(control, &place);
+    MapWindowPoints(nullptr, window, reinterpret_cast<POINT*>(&place), 2);
+    const int dpi = GetDpiForWindow(window);
+    auto near96 = [dpi](int pixels, int expected) { return abs(MulDiv(pixels, 96, dpi) - expected) <= 1; };
+    return near96(place.left, left) && near96(place.top, top) && near96(place.right, right) && near96(place.bottom, bottom);
+}
+
+// How much of the bar is filled, in hundredths.
 static int BarFilled(HWND window) {
-    RECT client = {};
-    GetClientRect(window, &client);
-    const HDC screen = GetDC(window);
-    const HDC memory = CreateCompatibleDC(screen);
-    const HBITMAP bitmap = CreateCompatibleBitmap(screen, client.right, client.bottom);
-    const HGDIOBJ previous = SelectObject(memory, bitmap);
-    PrintWindow(window, memory, PW_CLIENTONLY | 2);
-    const int margin = MulDiv(24, GetDpiForWindow(window), 96);
-    const int width = client.right - 2 * margin;
-    int filled = -1;
-
-    for (int y = 0; y < client.bottom && filled < 0; y++) {
-        const COLORREF left = GetPixel(memory, margin, y);
-        const COLORREF right = GetPixel(memory, client.right - margin - 1, y);
-
-        if ((left == GetSysColor(COLOR_HIGHLIGHT) || left == GetSysColor(COLOR_BTNFACE)) && (right == GetSysColor(COLOR_HIGHLIGHT) || right == GetSysColor(COLOR_BTNFACE))) {
-            int count = 0;
-
-            for (int x = 0; x < width; x++) {
-                count += GetPixel(memory, margin + x, y) == GetSysColor(COLOR_HIGHLIGHT);
-            }
-
-            filled = (count * 100 + width / 2) / width;
-        }
-    }
-
-    SelectObject(memory, previous);
-    DeleteObject(bitmap);
-    DeleteDC(memory);
-    ReleaseDC(window, screen);
-    return filled;
+    const HWND bar = Control(window, PROGRESS_CLASSW);
+    const LRESULT full = SendMessageW(bar, PBM_GETRANGE, FALSE, 0);
+    return full ? static_cast<int>(SendMessageW(bar, PBM_GETPOS, 0, 0) * 100 / full) : -1;
 }
 
 static double SecondsOf(const std::chrono::steady_clock::time_point& start) {
@@ -150,120 +143,113 @@ void ProgressCases() {
         CHECK(Text(window) == L"Titre \u00E9t\u00E9");
         CHECK(GetWindowThreadProcessId(window, nullptr) != GetCurrentThreadId());
         // This thread handles no message in between.
-        CHECK(s_api.update(handle, 50, 200, nullptr, nullptr) == 1);
+        CHECK(s_api.update(handle, 50, 200, nullptr) == 1);
         Sleep(150);
         CHECK(BarFilled(window) == 25);
-        CHECK(s_api.update(handle, 150, 200, "Another message", "150 of 200") == 1);
+        CHECK(s_api.update(handle, 150, 200, "Another message\n150 of 200") == 1);
         Sleep(150);
-        CHECK(BarFilled(window) == 75);
+        CHECK(BarFilled(window) == 75 && Message(window) == L"Another message\n150 of 200");
         // More than the total is the total.
-        s_api.update(handle, 900, 200, nullptr, nullptr);
+        s_api.update(handle, 900, 200, nullptr);
         Sleep(150);
         CHECK(BarFilled(window) == 100);
-        s_api.update(handle, 4000000000u, 4294967295u, nullptr, nullptr);
+        s_api.update(handle, 4000000000u, 4294967295u, nullptr);
         Sleep(150);
         CHECK(BarFilled(window) == 93);
         CHECK(s_api.is_cancelled(handle) == 0 && s_api.close(handle) == 1 && !IsWindow(window));
     }
 
-    Case("progress: the defaults, the sizes, a bar without a total, long and damaged texts");
+    Case("progress: the defaults, the places, a bar without a total, long and damaged texts");
     {
         ext_progress_desc desc = Description(0, "A job", 0);
         ext_progress_handle handle = s_api.open(&desc);
         HWND window = OpenedAfter(before);
-        CHECK(Text(window) == L"World of Warcraft" && Height(window) == 90);
-        CHECK(!GetDlgItem(window, IDCANCEL));
-        // A part of the bar moves, until an update gives a total.
-        Sleep(100);
-        CHECK(BarFilled(window) == 25);
-        s_api.update(handle, 1, 2, nullptr, nullptr);
-        Sleep(100);
-        CHECK(BarFilled(window) == 50);
-        s_api.update(handle, 1, 0, nullptr, nullptr);
-        Sleep(100);
-        CHECK(BarFilled(window) == 25);
-        s_api.update(handle, 0, 0, nullptr, "A line");
-        Sleep(100);
-        CHECK(Height(window) == 110);
-        s_api.update(handle, 0, 0, "One\nTwo\nThree\nFour\nFive", nullptr);
-        Sleep(100);
-        const int grown = Height(window);
-        CHECK(grown > 130);
-        // It does not get smaller.
-        s_api.update(handle, 0, 0, "", "");
-        Sleep(100);
-        CHECK(Height(window) == grown);
-        std::string lines;
-
-        for (int i = 0; i < 100000; i++) {
-            lines += "line\n";
-        }
-
-        s_api.update(handle, 0, 0, lines.c_str(), lines.c_str());
-        Sleep(100);
-        RECT place;
+        CHECK(Text(window) == L"World of Warcraft" && Message(window) == L"A job");
+        RECT client, place;
         MONITORINFO monitor = { sizeof(monitor), {}, {}, 0 };
+        GetClientRect(window, &client);
         GetWindowRect(window, &place);
         GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor);
-        CHECK(Height(window) > grown && place.top >= monitor.rcWork.top && place.bottom <= monitor.rcWork.bottom);
-        // Bytes that are no UTF-8, and one word wider than the window.
-        s_api.update(handle, 0, 0, "\xFF\xFE\x80 \xC3", std::string(5000, 'w').c_str());
-        s_api.update(handle, 0, 0, std::string(8190, '\xE2').c_str(), "\xF0\x9F");
+        const int dpi = GetDpiForWindow(window);
+        CHECK(client.right == MulDiv(440, dpi, 96) && client.bottom == MulDiv(134, dpi, 96));
+        // One step further for each window that was open.
+        const int corner = MulDiv(24 + 32 * static_cast<int>(before.size()), dpi, 96);
+        CHECK(place.left == monitor.rcWork.left + corner && place.top == monitor.rcWork.top + corner);
+        CHECK(IsAt(window, Control(window, WC_STATICW), 16, 16, 424, 84));
+        CHECK(IsAt(window, Control(window, PROGRESS_CLASSW), 16, 95, 320, 117));
+        CHECK(IsAt(window, Control(window, WC_BUTTONW), 332, 94, 424, 118));
+        const std::wstring label = Text(GetDlgItem(window, IDCANCEL));
+        CHECK(label == L"Cancel" || label == L"Annuler");
+        CHECK(!IsWindowEnabled(GetDlgItem(window, IDCANCEL)));
+
+        // The bar fills over and over, until an update gives a total.
+        auto moves = [&] {
+            Sleep(100);
+            const int first = BarFilled(window);
+            Sleep(300);
+            return BarFilled(window) != first;
+        };
+        CHECK(moves());
+        s_api.update(handle, 1, 2, nullptr);
+        CHECK(!moves() && BarFilled(window) == 50);
+        s_api.update(handle, 1, 0, nullptr);
+        CHECK(moves());
+
+        s_api.update(handle, 0, 0, "One\nTwo\nThree\nFour\nFive");
+        Sleep(100);
+        CHECK(Message(window) == L"One\nTwo\nThree\nFour\nFive");
+        s_api.update(handle, 0, 0, "");
+        Sleep(100);
+        CHECK(Message(window).empty());
+        s_api.update(handle, 0, 0, std::string(500000, 'w').c_str());
+        Sleep(100);
+        CHECK(GetWindowTextLengthW(Control(window, WC_STATICW)) == 8192);
+        // Bytes that are no UTF-8.
+        s_api.update(handle, 0, 0, "\xFF\xFE\x80 \xC3");
+        Sleep(50);
+        s_api.update(handle, 0, 0, std::string(8190, '\xE2').c_str());
         Sleep(100);
         CHECK(IsWindow(window) && s_api.close(handle) == 1);
 
         // No total, whatever the totals.
         desc = Description(EXT_PROGRESS_NO_TOTAL | EXT_PROGRESS_CANCEL, "A job", 10);
-        desc.heading = "A heading";
-        desc.line = "A line";
-        handle = s_api.open(&desc);
-        window = OpenedAfter(before);
-        CHECK(Height(window) == 140);
-        s_api.update(handle, 10, 10, nullptr, nullptr);
-        Sleep(100);
-        CHECK(BarFilled(window) == 25);
-        const std::wstring label = Text(GetDlgItem(window, IDCANCEL));
-        CHECK(label == L"Cancel" || label == L"Annuler");
-        CHECK(s_api.close(handle) == 1);
-
         desc.cancel_label = "Arr\xC3\xAAter";
         handle = s_api.open(&desc);
-        CHECK(Text(GetDlgItem(OpenedAfter(before), IDCANCEL)) == L"Arr\u00EAter");
+        window = OpenedAfter(before);
+        s_api.update(handle, 10, 10, nullptr);
+        CHECK(moves());
+        CHECK(Text(GetDlgItem(window, IDCANCEL)) == L"Arr\u00EAter" && IsWindowEnabled(GetDlgItem(window, IDCANCEL)));
         CHECK(s_api.close(handle) == 1);
     }
 
-    Case("progress: closed by the player");
+    Case("progress: cancelled by the player");
     {
-        for (int way = 0; way < 3; way++) {
+        for (const bool byButton : { true, false }) {
             const ext_progress_desc desc = Description(EXT_PROGRESS_CANCEL, "A job", 10);
             const ext_progress_handle handle = s_api.open(&desc);
             const HWND window = OpenedAfter(before);
             CHECK(s_api.is_cancelled(handle) == 0);
 
-            if (way == 0) {
+            if (byButton) {
                 SendMessageW(GetDlgItem(window, IDCANCEL), BM_CLICK, 0, 0);
-            } else if (way == 1) {
-                SendMessageW(window, WM_CLOSE, 0, 0);
             } else {
-                PostMessageW(GetDlgItem(window, IDCANCEL), WM_KEYDOWN, VK_ESCAPE, 0);
+                SendMessageW(window, WM_CLOSE, 0, 0);
             }
 
+            // The window stays until the job closes it.
             Sleep(100);
-            CHECK(!IsWindow(window) && s_api.is_cancelled(handle) == 1);
-            // The handle is still the caller's.
-            CHECK(s_api.update(handle, 5, 10, "more", "more") == 1 && s_api.is_cancelled(handle) == 1);
-            CHECK(s_api.close(handle) == 1 && s_api.is_cancelled(handle) == 0);
+            CHECK(IsWindow(window) && !IsWindowEnabled(GetDlgItem(window, IDCANCEL)) && s_api.is_cancelled(handle) == 1);
+            CHECK(s_api.update(handle, 5, 10, "more") == 1 && s_api.is_cancelled(handle) == 1);
+            CHECK(s_api.close(handle) == 1 && !IsWindow(window) && s_api.is_cancelled(handle) == 0);
         }
 
-        // Without a cancel button the window goes and nothing is cancelled.
+        // A job that cannot be cancelled.
         const ext_progress_desc desc = Description(0, "A job", 10);
         const ext_progress_handle handle = s_api.open(&desc);
         const HWND window = OpenedAfter(before);
-        PostMessageW(window, WM_KEYDOWN, VK_ESCAPE, 0);
-        Sleep(100);
-        CHECK(IsWindow(window));
         SendMessageW(window, WM_CLOSE, 0, 0);
-        CHECK(!IsWindow(window) && s_api.is_cancelled(handle) == 0 && s_api.update(handle, 1, 1, nullptr, nullptr) == 1 && s_api.close(handle) == 1);
+        SendMessageW(window, WM_COMMAND, IDCANCEL, 0);
+        CHECK(IsWindow(window) && s_api.is_cancelled(handle) == 0 && s_api.update(handle, 1, 1, nullptr) == 1 && s_api.close(handle) == 1);
     }
 
     Case("progress: wrong handles and descriptions");
@@ -273,7 +259,7 @@ void ProgressCases() {
         CHECK(s_api.close(first) == 1);
 
         for (const ext_progress_handle wrong : { first, ext_progress_handle(0), first + 1, ~ext_progress_handle(0) }) {
-            CHECK(s_api.update(wrong, 1, 2, "x", "x") == 0 && s_api.is_cancelled(wrong) == 0 && s_api.close(wrong) == 0);
+            CHECK(s_api.update(wrong, 1, 2, "x") == 0 && s_api.is_cancelled(wrong) == 0 && s_api.close(wrong) == 0);
         }
 
         const ext_progress_handle second = s_api.open(&desc);
@@ -330,7 +316,7 @@ void ProgressCases() {
 
             for (int i = 0; i < 6; i++) {
                 threads.emplace_back([&, i] {
-                    for (uint32_t step = 0; s_api.update(handle, step, 1000, i & 1 ? "One\nTwo" : "One", "line"); step++) {
+                    for (uint32_t step = 0; s_api.update(handle, step, 1000, i & 1 ? "One\nTwo" : "One"); step++) {
                         s_api.is_cancelled(handle);
                     }
                 });
@@ -410,15 +396,13 @@ void ProgressCases() {
         CHECK(IsWindow(window) && !s_api.is_cancelled(handle));
         PostMessageW(window, WM_NCLBUTTONDOWN, HTMINBUTTON, 0);
         PostMessageW(window, WM_NCLBUTTONUP, HTMINBUTTON, 0);
-        Sleep(400);
-        CHECK(IsWindow(window) && IsIconic(window));
+        CHECK(BecomesIconic(window, true));
         ShowWindowAsync(window, SW_SHOWNOACTIVATE);
-        Sleep(400);
-        CHECK(!IsIconic(window));
+        CHECK(BecomesIconic(window, false));
         PostMessageW(window, WM_NCLBUTTONDOWN, HTCLOSE, 0);
         PostMessageW(window, WM_NCLBUTTONUP, HTCLOSE, 0);
         Sleep(400);
-        CHECK(!IsWindow(window) && s_api.is_cancelled(handle) == 1);
+        CHECK(IsWindow(window) && s_api.is_cancelled(handle) == 1);
         CHECK(s_api.close(handle) == 1);
     }
 

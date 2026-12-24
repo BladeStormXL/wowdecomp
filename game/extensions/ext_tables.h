@@ -306,19 +306,16 @@ typedef struct ext_files_api {
  * The window lives and is drawn on a thread of its own: it needs no message of the thread that opened it, which may work
  * without a pause. Several may be open at once; each is placed a step beside the others.
  *
- * Its size: the client area, the part inside the frame, is 460 pixels wide at 96 dots per inch, more on a screen that is
- * scaled. It is 140 high with a heading, a message of one line and a line or a cancel button under the bar, 110 with a
- * message of one line and a line or a button, 90 with that message alone. A message of several lines makes the window
- * higher, up to half the screen; the rest of the text is cut. It never gets smaller. Its place: the middle of the screen
- * without the taskbar, of the screen the game is on once the game has a window.
+ * It is made of the standard controls of the system, 440 by 134 pixels inside its frame at 96 dots per inch, more on a
+ * screen that is scaled: a message of four lines at most, the rest is cut, and under it a bar and a cancel button. Its
+ * place: the upper left corner of the screen without the taskbar, of the screen the game is on once the game has a window.
  *
  * While the game has a window this one takes no focus, not even when it is clicked, and it stays above a game that fills
  * its screen.
  *
- * Closed by the player: the window goes, at once and for good. With EXT_PROGRESS_CANCEL, by its cancel button, the button
- * of its title bar or Escape: is_cancelled answers 1 from then on, and it is yours to stop the job. Without it, by the
- * button of its title bar only: the player no longer wants to see the window, is_cancelled still answers 0 and the job
- * goes on. The handle stays open in both cases, until `close`.
+ * The player cancels, with EXT_PROGRESS_CANCEL, by the cancel button or the button of the title bar: the cancel button turns
+ * grey, is_cancelled answers 1 from then on, and it is yours to stop the job. The window stays until `close`. Without the
+ * flag the cancel button is grey from the start, and the player can only minimise the window.
  *
  * What is still open when the call of EXT_HOST_STAGE_CLOSING has returned is closed by the client, and so is what the DLL
  * leaves open when it is unloaded.
@@ -328,21 +325,18 @@ typedef struct ext_files_api {
 typedef uint64_t ext_progress_handle;
 
 /* Flags of a description. */
-#define EXT_PROGRESS_CANCEL 1u   /* a cancel button */
-#define EXT_PROGRESS_NO_TOTAL 2u /* the bar never has a total, whatever the totals given: a part of it moves to and fro */
+#define EXT_PROGRESS_CANCEL 1u   /* the player may cancel */
+#define EXT_PROGRESS_NO_TOTAL 2u /* the bar never has a total, whatever the totals given: it fills over and over */
 
 /*
  * What `open` shows. The texts are UTF-8, copied during the call, at most 8192 bytes of each. Each may be null: the title
- * and the label of the cancel button then get the default of the client, the others show nothing. A caller that has one
- * text gives it as `message`.
+ * and the label of the cancel button then get the default of the client, the message shows nothing.
  */
 typedef struct ext_progress_desc {
     uint32_t struct_size; /* sizeof(ext_progress_desc) */
     uint32_t flags;       /* EXT_PROGRESS_* */
     const char* title;    /* of the window */
-    const char* heading;  /* larger, above the message */
     const char* message;  /* above the bar; \n starts a new line */
-    const char* line;     /* one line under the bar, such as "12 of 40 files" */
     const char* cancel_label;
     uint32_t total; /* the steps of the job; 0: not known, as with EXT_PROGRESS_NO_TOTAL until an update gives a total */
 } ext_progress_desc;
@@ -358,11 +352,11 @@ typedef struct ext_progress_api {
     ext_progress_handle (*open)(const ext_progress_desc* desc);
 
     /*
-     * `current` steps of `total` are done; `total` 0: not known. `message` and `line` replace the texts, null leaves each
-     * as it is, "" empties it. It waits for nothing: the window shows the last state given, thirty times a second. 1; 0
-     * for a handle that is not open.
+     * `current` steps of `total` are done; `total` 0: not known. `message` replaces the text, null leaves it as it is, ""
+     * empties it. It waits for nothing: the window shows the last state given, thirty times a second. 1; 0 for a handle
+     * that is not open.
      */
-    int (*update)(ext_progress_handle handle, uint32_t current, uint32_t total, const char* message, const char* line);
+    int (*update)(ext_progress_handle handle, uint32_t current, uint32_t total, const char* message);
 
     /* 1 once the player has cancelled, else 0; 0 for a handle that is not open. */
     int (*is_cancelled)(ext_progress_handle handle);
@@ -469,7 +463,7 @@ EXT_TABLE_SIZE_IS(ext_lua_api, 176);
 EXT_TABLE_SIZE_IS(ext_interface_api, 56);
 EXT_TABLE_SIZE_IS(ext_net_api, 48);
 EXT_TABLE_SIZE_IS(ext_files_api, 40);
-EXT_TABLE_SIZE_IS(ext_progress_desc, 56);
+EXT_TABLE_SIZE_IS(ext_progress_desc, 40);
 EXT_TABLE_SIZE_IS(ext_progress_api, 40);
 EXT_TABLE_SIZE_IS(ext_shaders_info, 32);
 EXT_TABLE_SIZE_IS(ext_shaders_api, 40);

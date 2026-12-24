@@ -278,13 +278,11 @@ static void Progress(const char* when) {
     memset(&desc, 0, sizeof(desc));
     desc.struct_size = sizeof(desc);
     desc.flags = EXT_PROGRESS_CANCEL;
-    desc.heading = "Probe";
     desc.message = "A job of the probe";
-    desc.line = "0 of 3";
     desc.total = 3;
     handle = s_progress->open(&desc);
     ok = handle != 0;
-    ok &= s_progress->update(handle, 1, 3, NULL, "1 of 3") == 1;
+    ok &= s_progress->update(handle, 1, 3, "1 of 3") == 1;
     ok &= s_progress->is_cancelled(handle) == 0;
     ok &= s_progress->close(handle) == 1 && s_progress->close(handle) == 0;
     desc.flags = EXT_PROGRESS_NO_TOTAL;
@@ -657,7 +655,7 @@ static DWORD WINAPI Nothing(void* state) {
         desc.struct_size = sizeof(desc);
         info.struct_size = sizeof(info);
         *failures += s_progress->open(&desc) != 0;
-        *failures += s_progress->update(1, 1, 1, "x", "x") != 0 || s_progress->is_cancelled(1) != 0 || s_progress->close(1) != 0;
+        *failures += s_progress->update(1, 1, 1, "x") != 0 || s_progress->is_cancelled(1) != 0 || s_progress->close(1) != 0;
         *failures += s_shaders->info(&info) != 0 || s_shaders->rebuild() != 0;
         *failures += s_shaders->add(s_pixelProgram, sizeof(s_pixelProgram), NULL, NULL) != EXT_SHADERS_NOTHING;
         *failures += s_shaders->add_file("Extension\\Own.bls", NULL, NULL) != EXT_SHADERS_NOTHING;
