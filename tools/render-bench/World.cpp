@@ -17,6 +17,7 @@
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
+#include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/models/M2Scene.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/storm/storm.h"
@@ -434,6 +435,8 @@ void WorldPrintMemory(const char* name) {
     vmaCalculateStatistics(static_cast<CGxDeviceVulkan*>(g_theGxDevicePtr)->m_vk.m_allocator, &card);
     printf("memory: %s: %.1f MB in the program, %.1f MB on the card in %u pieces\n", name, static_cast<double>(process.PagefileUsage) / 1048576.0,
         static_cast<double>(card.total.statistics.allocationBytes) / 1048576.0, card.total.statistics.allocationCount);
+    const GxVk::WorldTables::Counts counts = static_cast<WorldRendererVulkan*>(g_theGxDevicePtr->World())->Tables().Count();
+    printf("memory: %s: %u materials and %u textures with a number, room for %u lights\n", name, counts.materials, counts.textures, counts.lightRoom);
 }
 
 void WorldSeeAsFarAs(float distance) {

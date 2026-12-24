@@ -85,7 +85,8 @@ static const char USAGE[] =
     "  -restart <W>x<H>   changes the window's size with gxRestart, halfway through the first warm-up: the pictures then\n"
     "                     compare with those of a run that starts at that size\n"
     "  -cvar <name=value> any setting of the client; can be repeated\n"
-    "  -turn <name=value> changes a setting halfway through the frames measured, and prints how long the frames after take\n"
+    "  -turn <name=value> changes a setting halfway through the frames measured, and prints how long the frames after take;\n"
+    "                     can be repeated, for changes at once: the last may be gxRestart=\n"
     "  -formula <draws>   no scene: compares the first world program of our own with the game's, on pictures of the same\n"
     "                     objects, then times both, on that many small objects and on a few large ones\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
@@ -128,6 +129,8 @@ static const char USAGE[] =
     "  -building-list <file>: more of them, one a line\n"
     "  -old-buildings 1: the newer buildings are drawn with the client's own programs, to compare\n"
     "  -memory 1: prints the memory in use before each building is opened, and once the last is closed\n"
+    "  -first-sight 1: prints the longest frame of each building up to its picture, without the wait for the files and the\n"
+    "  first frame, which opens the map, and how long the draws of the world waited for pipelines in the worst frame\n"
     "RenderBench64 -compare <a.bmp> <b.bmp> [<difference.bmp>] [-threshold <0 to 255>]\n"
     "  prints the mean absolute difference (0 to 255) and the share of the pixels over the threshold (default 8);\n"
     "  the difference picture is 8 times brighter than the difference\n"
@@ -217,8 +220,8 @@ struct Options {
     std::string data;
     std::string size = "1600x900";
     std::string restart;
-    /// A setting to change while frames are measured, as a command of the console.
-    std::string turn;
+    /// Settings to change while frames are measured, as commands of the console.
+    std::vector<std::string> turns;
     std::string run = ".";
     std::string out;
     std::string scenes;
@@ -252,6 +255,7 @@ struct Options {
     std::vector<std::string> buildingLiquid;
     int32_t oldBuildings = 0;
     int32_t memory = 0;
+    int32_t firstSight = 0;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -271,6 +275,7 @@ struct Frame {
     uint32_t draws;
     uint32_t primitives;
     double gpu; // of the frame the GPU ended meanwhile, 0 when the device does not count it
+    double pipelines; // the wait of the draws of the world for theirs, as above
     EntityCounts entities;
 };
 
@@ -297,6 +302,13 @@ static bool s_takePicture;
 /** Frames since the camera started to move. */
 static uint32_t s_moveFrames;
 static std::vector<Frame> s_frames;
+/** When the frame started to draw, and the longest of the scene so far (-first-sight). */
+static double s_drawStart;
+static double s_longestFrame;
+static uint32_t s_longestFrameNumber;
+static uint32_t s_sightFrames;
+static uint32_t s_longestPipelineWait;
+static uint32_t s_pipelineWaits;
 /** Set while frames are measured, for a profiler outside: "RenderBench.Measure.<process id>". */
 static HANDLE s_measureEvent;
 
@@ -453,13 +465,47 @@ static void WriteTurn() {
     };
     const size_t turn = s_options.frames / 2;
     const size_t settled = std::min(turn + 10, s_frames.size());
-    printf("  %s: median before %.3f ms, then", s_options.turn.c_str(), median(milliseconds(0, turn)));
+    double wait = 0.0;
+
+    for (size_t i = turn; i < s_frames.size(); i++) {
+        wait = std::max(wait, s_frames[i].pipelines * 1000.0);
+    }
+
+    printf(" ");
+
+    for (const std::string& command : s_options.turns) {
+        printf(" %s", command.c_str());
+    }
+
+    printf(": median before %.3f ms, then", median(milliseconds(0, turn)));
 
     for (const double time : milliseconds(turn, settled)) {
         printf(" %.3f", time);
     }
 
-    printf(", median after %.3f\n", median(milliseconds(settled, s_frames.size())));
+    printf(", median after %.3f; longest wait for pipelines %.3f\n", median(milliseconds(settled, s_frames.size())), wait);
+}
+
+/** Counts a frame of -first-sight that was presented. */
+static void CountSight(double end) {
+    const double frame = end - s_drawStart;
+    s_sightFrames++;
+
+    if (s_sightFrames > 1 && frame > s_longestFrame) {
+        s_longestFrame = frame;
+        s_longestFrameNumber = s_sightFrames;
+    }
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    const uint32_t wait = GxPerfCounter(GxPerf_PipelineMicroseconds);
+    s_longestPipelineWait = std::max(s_longestPipelineWait, wait);
+    s_pipelineWaits += wait > 0;
+#endif
+}
+
+static void WriteSight(const Scene& scene) {
+    printf("%s: first sight: longest frame %.2f ms, the %u. of %u; %u frames waited for pipelines, the longest %.2f ms\n", scene.name.c_str(), s_longestFrame * 1000.0, s_longestFrameNumber,
+        s_sightFrames, s_pipelineWaits, s_longestPipelineWait * 0.001);
 }
 
 static void NextScene() {
@@ -579,6 +625,11 @@ static void OpenScene() {
     s_placed = false;
     s_moveFrames = 0;
     SetStep(STEP_LOAD);
+    s_longestFrame = 0.0;
+    s_longestFrameNumber = 0;
+    s_sightFrames = 0;
+    s_longestPipelineWait = 0;
+    s_pipelineWaits = 0;
 }
 
 /** Puts the camera where the path of -move has it on this frame. */
@@ -754,6 +805,7 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
     }
 
     if (s_step != STEP_DONE) {
+        s_drawStart = ClockRealSeconds();
         WorldDrawFrame(worldSec, s_options.shadows && s_takePicture ? CompareShadows : nullptr);
     }
 }
@@ -779,7 +831,15 @@ void __wrap__Z14GxScenePresentv() {
     __real__Z14GxScenePresentv();
     const double end = ClockRealSeconds();
 
+    if (s_options.firstSight && !picture && (s_step == STEP_LOAD || s_step == STEP_WARM_UP)) {
+        CountSight(end);
+    }
+
     if (picture && s_stepFrames >= s_options.warmup) {
+        if (s_options.firstSight) {
+            WriteSight(s_scenes[s_scene]);
+        }
+
         s_frames.clear();
         SetStep(STEP_MEASURE);
     } else if (s_step == STEP_WARM_UP && !s_scene && s_stepFrames == s_options.warmup / 2 && !s_options.restart.empty()) {
@@ -788,24 +848,27 @@ void __wrap__Z14GxScenePresentv() {
         // The first few frames after the picture pay for its read back.
         if (++s_stepFrames > 10) {
             SetEvent(s_measureEvent);
-            Frame frame = { end - s_lastPresentEnd, end - start, s_slept, 0, 0, 0.0, EntitiesCount() };
+            Frame frame = { end - s_lastPresentEnd, end - start, s_slept, 0, 0, 0.0, 0.0, EntitiesCount() };
 #ifdef WOWDECOMP_DEBUG_FEATURES
             frame.draws = GxPerfCounter(GxPerf_Batches);
             frame.primitives = GxPerfCounter(GxPerf_Primitives);
             frame.gpu = GxPerfCounter(GxPerf_GpuMicroseconds) * 0.000001;
+            frame.pipelines = GxPerfCounter(GxPerf_PipelineMicroseconds) * 0.000001;
 #endif
             s_frames.push_back(frame);
         }
 
-        if (!s_options.turn.empty() && s_frames.size() == s_options.frames / 2) {
-            ConsoleCommandExecute(s_options.turn.c_str(), 0);
+        if (s_frames.size() == s_options.frames / 2) {
+            for (const std::string& command : s_options.turns) {
+                ConsoleCommandExecute(command.c_str(), 0);
+            }
         }
 
         if (s_frames.size() >= s_options.frames) {
             ResetEvent(s_measureEvent);
             WriteResults(s_scenes[s_scene]);
 
-            if (!s_options.turn.empty()) {
+            if (!s_options.turns.empty()) {
                 WriteTurn();
             }
 
@@ -1464,6 +1527,8 @@ static int Run(int argc, char** argv) {
             s_options.oldBuildings = atoi(value);
         } else if (option == "-memory") {
             s_options.memory = atoi(value);
+        } else if (option == "-first-sight") {
+            s_options.firstSight = atoi(value);
         } else if (option == "-buildings") {
             s_options.buildings = std::max(atoi(value), 0);
         } else if (option == "-queries") {
@@ -1485,8 +1550,8 @@ static int Run(int argc, char** argv) {
         } else if (option == "-move" && sscanf(value, "%f,%f,%f,%f", &s_options.move[0], &s_options.move[1], &s_options.move[2], &s_options.move[3]) == 4) {
             continue;
         } else if (option == "-turn" && strchr(value, '=')) {
-            s_options.turn = value;
-            s_options.turn[s_options.turn.find('=')] = ' ';
+            s_options.turns.emplace_back(value);
+            s_options.turns.back()[strchr(value, '=') - value] = ' ';
         } else if (option == "-cvar" && strchr(value, '=')) {
             s_options.cvars.push_back(value);
         } else {

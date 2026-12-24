@@ -41,6 +41,8 @@ class Numbers {
     void Collect(Frames& frames);
     /// All the numbers ever given are below this one.
     uint32_t End() const { return this->m_end; }
+    /// Those that did not come back yet.
+    uint32_t Taken() const { return this->m_end - 1 - static_cast<uint32_t>(this->m_free.size()); }
 
     private:
     struct Leaving {
@@ -128,6 +130,15 @@ class WorldTables {
      * one of another frame stops the client.
      */
     uint32_t Resolve(uint32_t number) const;
+
+    /** For the tools: what has a number, and the room for the light settings of all the frames under way. */
+    struct Counts {
+        uint32_t materials = 0;
+        uint32_t textures = 0;
+        uint32_t lightRoom = 0;
+    };
+
+    Counts Count();
 
     private:
     struct Frame {
