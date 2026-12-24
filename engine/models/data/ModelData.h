@@ -311,7 +311,7 @@ struct ModelTexture {
     ModelFile file;
 };
 
-struct ModelMaterial {
+struct ModelFileMaterial {
     enum FLAGS : uint16_t {
         F_UNLIT = 0x1,
         F_UNFOGGED = 0x2,
@@ -713,7 +713,7 @@ struct ModelData {
     std::span<const ModelTexture> textures;
     /// The first texture of each kind the game replaces; 0xFFFF for none.
     std::span<const uint16_t> textureReplacements;
-    std::span<const ModelMaterial> materials;
+    std::span<const ModelFileMaterial> materials;
     /// Two bytes the file gives each material, when it gives them: empty in most models.
     std::span<const uint16_t> materialExtras;
     std::span<const ModelColor> colors;

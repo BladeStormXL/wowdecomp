@@ -127,7 +127,7 @@ std::unique_ptr<ModelData> ReadModel(Bytes file, const ModelReadContext& context
 std::unique_ptr<SkeletonData> ReadSkeleton(Bytes file, ReadReport& report, ModelReadNotes* notes = nullptr);
 
 /** The vertices, the indices and the sections of a skin, as they go to the graphics card. */
-struct ModelGeometry {
+struct ModelSkinGeometry {
     /// In the order of the skin. Each names its bones by their number in the model.
     std::span<const ModelVertex> vertices;
     /// Section after section; each is a number of `vertices`.
@@ -146,7 +146,7 @@ class ModelGeometrySink {
     /// Memory for the vertices and for the indices: a buffer to send to the card, or the sink's own.
     virtual std::span<ModelVertex> MakeVertices(uint32_t count) = 0;
     virtual std::span<uint16_t> MakeIndices(uint32_t count) = 0;
-    virtual void Take(const ModelSkin& skin, const ModelGeometry& geometry) = 0;
+    virtual void Take(const ModelSkin& skin, const ModelSkinGeometry& geometry) = 0;
     /// The skin was refused: what was made is not used.
     virtual void Drop() = 0;
 };

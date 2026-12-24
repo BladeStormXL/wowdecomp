@@ -252,7 +252,7 @@ bool BlockReader::ReadMaterials() {
         return false;
     }
 
-    const std::span<ModelMaterial> materials = m_arena.Make<ModelMaterial>(array.count);
+    const std::span<ModelFileMaterial> materials = m_arena.Make<ModelFileMaterial>(array.count);
     const uint16_t lastBlend = m_layout.newer ? LAST_NEWER_BLEND : LAST_STOCK_BLEND;
 
     for (uint32_t i = 0; i < array.count; i++) {
@@ -265,7 +265,7 @@ bool BlockReader::ReadMaterials() {
         }
 
         if (materials[i].blend >= 5) {
-            materials[i].flags |= ModelMaterial::F_UNLIT;
+            materials[i].flags |= ModelFileMaterial::F_UNLIT;
         }
     }
 

@@ -70,7 +70,7 @@ class ModelReference {
     /// Reads a copy of a skin as the client does. False when the client refuses it; `why` is then its reason.
     bool LoadSkin(Bytes file, const char*& why);
     /// The sections, the batches, and the vertices and indices as the client sends them to the card.
-    void CompareSkin(const ModelSkin& skin, const ModelGeometry& geometry, const ModelData& model, ModelDifferences& differences);
+    void CompareSkin(const ModelSkin& skin, const ModelSkinGeometry& geometry, const ModelData& model, ModelDifferences& differences);
     /// Puts the keys of a sequence in place from its file as the client does, and compares the lists of that sequence.
     void CompareKeys(uint32_t sequence, Bytes file, const ModelData& model, const ModelSequenceKeys* modelKeys, const ModelSequenceKeys* skeletonKeys, ModelDifferences& differences);
     /// The value of every track at several times of several sequences, by the client's functions and by

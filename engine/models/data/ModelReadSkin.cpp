@@ -470,7 +470,7 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
     notes.blockBytes += skin->block.size;
 
     if (sink) {
-        ModelGeometry geometry;
+        ModelSkinGeometry geometry;
         geometry.vertices = outVertices;
         geometry.indices = outIndices;
         geometry.sections = skin->sections;

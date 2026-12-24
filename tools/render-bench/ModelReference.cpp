@@ -671,7 +671,7 @@ bool ModelReference::LoadSkin(Bytes file, const char*& why) {
     return true;
 }
 
-void ModelReference::CompareSkin(const ModelSkin& skin, const ModelGeometry& geometry, const ModelData& model, ModelDifferences& d) {
+void ModelReference::CompareSkin(const ModelSkin& skin, const ModelSkinGeometry& geometry, const ModelData& model, ModelDifferences& d) {
     const M2Data& data = *m_data;
     const M2SkinProfile& old = *m_skin;
     d.Same(old.vertices.count == skin.vertexCount && old.boneCountMax == skin.boneCountMax && !skin.firstModelVertex && skin.shadowBatches.empty(), "a skin: its counts");

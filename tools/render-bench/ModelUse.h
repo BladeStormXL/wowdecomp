@@ -61,12 +61,12 @@ class ModelCheckSink : public ModelGeometrySink {
     public:
     std::span<ModelVertex> MakeVertices(uint32_t count) override;
     std::span<uint16_t> MakeIndices(uint32_t count) override;
-    void Take(const ModelSkin& skin, const ModelGeometry& geometry) override;
+    void Take(const ModelSkin& skin, const ModelSkinGeometry& geometry) override;
     void Drop() override;
 
     std::vector<ModelVertex> vertices;
     std::vector<uint16_t> indices;
-    ModelGeometry geometry;
+    ModelSkinGeometry geometry;
     uint32_t taken = 0;
     uint32_t dropped = 0;
     uint32_t asked = 0;

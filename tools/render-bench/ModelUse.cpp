@@ -285,7 +285,7 @@ std::span<uint16_t> ModelCheckSink::MakeIndices(uint32_t count) {
     return indices;
 }
 
-void ModelCheckSink::Take(const ModelSkin& skin, const ModelGeometry& given) {
+void ModelCheckSink::Take(const ModelSkin& skin, const ModelSkinGeometry& given) {
     taken++;
     geometry = given;
     fault = fault || given.vertices.data() != vertices.data() || given.vertices.size() != vertices.size() || given.indices.data() != indices.data() || given.indices.size() != indices.size()
@@ -376,7 +376,7 @@ bool ModelUse(const ModelData& model, ModelRandom& random) {
         return Fault("a lookup of a model that names nothing");
     }
 
-    for (const ModelMaterial& material : model.materials) {
+    for (const ModelFileMaterial& material : model.materials) {
         if (material.blend > 7) {
             return Fault("a material with a blend that is none");
         }
