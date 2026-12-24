@@ -12,13 +12,15 @@ namespace GxVk {
 
 /** What chooses the programs of a chunk. */
 struct GroundKind {
-    static constexpr uint32_t COUNT = 6;
+    static constexpr uint32_t COUNT = 12;
 
     /// More than GXVK_GROUND_LAYERS_PER_SET: its pictures take the longer run.
     bool manyLayers = false;
     GroundMix mix = GroundMix::Heights;
+    /// One of its layers reflects what is around.
+    bool reflects = false;
 
-    uint32_t Number() const { return (this->manyLayers ? 3 : 0) + static_cast<uint32_t>(this->mix); }
+    uint32_t Number() const { return (this->reflects ? 6 : 0) + (this->manyLayers ? 3 : 0) + static_cast<uint32_t>(this->mix); }
 };
 
 /** The pictures all of the screen shares. Each has one slot as long as the device lives, whatever image is behind it. */
@@ -104,9 +106,21 @@ class GroundPrograms {
         /// Of the row of 16 bytes in the placement that has the corner of the chunk relative to the origin: when that moves nothing
         /// else is written again.
         uint32_t cornerRow = 0;
+        /// The block of the layers holds the size of the target: with another size it is written again.
+        bool sizeInLayers = true;
     };
 
-    struct Pair {
+    struct Found {
+        enum class State {
+            Ready,
+            /// Ask again: they are on their way.
+            Later,
+            /// There are none for this kind, and there will be none for this device.
+            Never,
+        };
+
+        State state = State::Never;
+        /// Both, when they are ready.
         const Program* vertex = nullptr;
         const Program* pixel = nullptr;
     };
@@ -115,14 +129,13 @@ class GroundPrograms {
 
     virtual Sizes BlockSizes() const = 0;
     /**
-     * On the main thread.
-     *
-     * @return null ones when there is no program for this kind: its chunks are not drawn here
+     * The programs of a kind, on the main thread. It never waits: the first call has them made ready.
      */
-    virtual Pair Find(Pipelines& pipelines, const GroundKind& kind) const = 0;
+    virtual Found Find(Pipelines& pipelines, const GroundKind& kind) = 0;
 
     virtual void FillView(const GroundFrame& frame, std::span<uint8_t> to) const = 0;
-    /// It may depend on the size of the target, and on nothing else of the frame. That size is the one of the first view of the submission.
+    /// It may depend on the size of the target, with Sizes::sizeInLayers, and on nothing else of the frame. That size is the one of the first
+    /// view of the submission.
     virtual void FillLayers(const GroundFrame& frame, const GroundChunkValues& chunk, std::span<uint8_t> to) const = 0;
     virtual void FillPlacement(const GroundFrame& frame, const GroundChunkValues& chunk, std::span<uint8_t> to) const = 0;
     /// The row at Sizes::cornerRow alone.
@@ -132,7 +145,7 @@ class GroundPrograms {
     virtual void FillVertexRecord(const GroundFrame& frame, const GroundChunkValues& chunk, const GroundAddresses& blocks, std::span<uint8_t> to) const = 0;
 };
 
-/// Our own (Ground.hlsl): they draw every kind.
+/// Our own (Ground.hlsl): they draw every kind, and are always ready.
 std::unique_ptr<GroundPrograms> MakeOwnGroundPrograms();
 
 /// How far a layer has moved after a time, in repeats, from 0 to 1: a picture is the same after a whole one.

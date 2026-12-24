@@ -1,7 +1,22 @@
 #include "engine/graphics/device/vulkan/GroundPipelines.h"
 #include <algorithm>
+#include <cstdlib>
+#include <cstring>
 
 namespace GxVk {
+
+/**
+ * Debug feature: which pipelines their owner has another for the driver refuses. WOW_VK_REFUSE_GROUND is "all", or the number of the
+ * color format of those.
+ */
+static bool IsRefused([[maybe_unused]] bool canBeRefused, [[maybe_unused]] const PipelineDesc& desc) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    const char* const refused = canBeRefused ? getenv("WOW_VK_REFUSE_GROUND") : nullptr;
+    return refused && *refused && (strcmp(refused, "all") == 0 || atoi(refused) == desc.colorFormat);
+#else
+    return false;
+#endif
+}
 
 /// The rest of the description is the same for all of them.
 static bool Same(const PipelineDesc& a, const PipelineDesc& b) {
@@ -40,16 +55,23 @@ void GroundPipelines::Destroy() {
     this->m_pipelines = nullptr;
 }
 
-VkPipeline GroundPipelines::Get(const PipelineDesc& desc) {
+VkPipeline GroundPipelines::Get(const PipelineDesc& desc, bool* refused) {
     auto entry = std::find_if(this->m_entries.begin(), this->m_entries.end(), [&desc](const Entry& other) { return !other.compute && Same(other.desc, desc); });
 
     if (entry == this->m_entries.end()) {
         this->m_entries.emplace_back().desc = desc;
+        this->m_entries.back().canBeRefused = refused != nullptr;
         this->Ask(this->m_entries.back());
         return VK_NULL_HANDLE;
     }
 
-    return this->Take(*entry);
+    const VkPipeline pipeline = this->Take(*entry);
+
+    if (refused) {
+        *refused = entry->refused;
+    }
+
+    return pipeline;
 }
 
 VkPipeline GroundPipelines::GetCompute(const Program* program) {
@@ -91,6 +113,8 @@ VkPipeline GroundPipelines::Take(Entry& entry) {
         if (entry.ready && entry.compute) {
             this->m_pipelines->AddCompute(entry.compute, entry.result);
             entry.pipeline = this->m_pipelines->GetCompute(entry.compute);
+        } else if (entry.ready && entry.canBeRefused && entry.result.result != VK_SUCCESS) {
+            entry.refused = true;
         } else if (entry.ready) {
             this->m_pipelines->Add(entry.desc, entry.result);
             entry.pipeline = this->m_pipelines->Get(entry.desc);
@@ -126,7 +150,8 @@ void GroundPipelines::Run() {
         Entry& entry = *this->m_queue.front();
         this->m_queue.pop_front();
         lock.unlock();
-        const Pipelines::Made made = entry.compute ? this->m_pipelines->MakeCompute(entry.compute) : this->m_pipelines->Make(entry.desc);
+        const Pipelines::Made made = entry.compute ? this->m_pipelines->MakeCompute(entry.compute)
+            : IsRefused(entry.canBeRefused, entry.desc) ? Pipelines::Made{ VK_NULL_HANDLE, VK_ERROR_UNKNOWN } : this->m_pipelines->Make(entry.desc);
         lock.lock();
         entry.result = made;
         entry.made = true;

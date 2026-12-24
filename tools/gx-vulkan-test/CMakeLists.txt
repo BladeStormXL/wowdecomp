@@ -13,6 +13,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     Layouts.cpp
     ModelMaterials.cpp
     Particles.cpp
+    PlayerGround.cpp
     WorldPipelines.cpp
     WorldTables.cpp
     ${GX_VULKAN}/Bindless.cpp
@@ -23,6 +24,10 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/GroundMemory.cpp
     ${GX_VULKAN}/GroundPipelines.cpp
     ${GX_VULKAN}/GroundPrograms.cpp
+    ${GX_VULKAN}/PlayerGroundPrograms.cpp
+    ${GX_VULKAN}/ProgramNeeds.cpp
+    ${GX_VULKAN}/TranslatedPrograms.cpp
+    ${GX_VULKAN}/TranslationMarker.cpp
     ${GX_VULKAN}/Releases.cpp
     ${GX_VULKAN}/ParticleStyles.cpp
     ${GX_VULKAN}/PipelineList.cpp
@@ -34,6 +39,10 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/WholeFile.cpp
     ${GX_VULKAN}/WorldPipelines.cpp
     ${GX_VULKAN}/WorldTables.cpp
+    # What makes and compiles small programs.
+    ${CMAKE_SOURCE_DIR}/tools/modern-programs-test/Compiler.cpp
+    ${CMAKE_SOURCE_DIR}/tools/modern-programs-test/Made.cpp
+    ${CMAKE_SOURCE_DIR}/tools/modern-programs-test/Validator.cpp
     ${TRANSLATOR_SOURCES}
     ${CMAKE_SOURCE_DIR}/engine/graphics/device/BuildingFormulas.cpp
     ${CMAKE_SOURCE_DIR}/engine/graphics/device/gpu-resources/Buffer.cpp
@@ -51,11 +60,15 @@ target_include_directories(GxVulkanTest
 
 target_link_libraries(GxVulkanTest
     PRIVATE
+        ModernPrograms
         volk
         vulkan-memory-allocator
         spirv-headers
         unordered_dense
+        zlib
 )
+
+target_compile_definitions(GxVulkanTest PRIVATE DXC_EXECUTABLE="${DXC_EXECUTABLE}")
 
 target_compile_features(GxVulkanTest PRIVATE cxx_std_20)
 
