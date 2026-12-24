@@ -166,8 +166,9 @@ enum class BuildingBlend : uint8_t {
     /// By the alpha. Drawn after the opaque ones, without writing depth.
     Blended,
     /// Added, times the alpha: the blending multiplies by it, not the program. Drawn after the opaque ones, without writing
-    /// depth. The fog, and the grid of lit fog, only darken it: what is behind has their colour already. That is a guess
-    /// by what the models added the same way need; the programs have both ways, and the files say nothing.
+    /// depth. The fog, and the grid of lit fog, only darken it: what is behind has their colour already. The
+    /// programs have both ways and the files name none: this one is taken from the models that are added, and a pane of glass
+    /// far in the fog has its own hue with it, where the other makes it white.
     Added,
 };
 
