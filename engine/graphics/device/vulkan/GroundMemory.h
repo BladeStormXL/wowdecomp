@@ -32,7 +32,8 @@ class CardArray {
      * Makes room for the items 0 to count - 1.
      *
      * @param most  never more than this many
-     * @return false without memory for them: what there was is still there
+     * @return false without memory for them: what there was is still there. After that the driver is not asked again before the next
+     *     submission, since a whole tile asks one chunk after the other.
      */
     bool Reserve(Context& context, Frames& frames, uint32_t count, uint32_t most);
     void Destroy(Context& context);
@@ -53,6 +54,8 @@ class CardArray {
     const char* m_name;
     Buffer m_buffer;
     uint32_t m_capacity = 0;
+    /// The submission memory was refused in, 0 for none.
+    uint64_t m_refusedIn = 0;
 };
 
 /**
@@ -99,6 +102,8 @@ class GroundSquares {
     std::vector<Page> m_pages;
     /// From 1 on.
     SlotRuns m_numbers;
+    /// The submission memory was refused in, 0 for none: it is not asked for again before the next one.
+    uint64_t m_refusedIn = 0;
 };
 
 } // namespace GxVk

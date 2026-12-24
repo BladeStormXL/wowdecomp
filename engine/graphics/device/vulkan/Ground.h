@@ -214,8 +214,9 @@ class Ground {
     const Chunk* FindNeighbour(const GroundChunk& chunk, int32_t rows, int32_t columns) const;
     /// Gives the border the heights of the living chunks of the same tile that share it.
     Heights Weld(const GroundChunk& chunk) const;
-    /// The first memory, when there is none yet.
+    /// What every chunk needs, when it is not there yet.
     bool Begin();
+    bool MakeCommon();
     bool TakePlace(const GroundChunk& chunk, const Heights& heights, Chunk& kept);
     bool ReserveRecords(uint32_t count);
     /// Has the draws read the buffers the records are in now.
@@ -307,6 +308,8 @@ class Ground {
     };
 
     std::deque<OldSet> m_oldSets;
+    /// The submission in which one of the small things was refused, 0 for none: no other is asked for before the next one.
+    uint64_t m_refusedIn = 0;
 
     std::vector<Picture> m_pictures;
     std::vector<uint32_t> m_freePictures;

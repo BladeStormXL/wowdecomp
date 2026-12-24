@@ -19,6 +19,8 @@ class SlotRuns {
     /// @return the first number of the run, 0 without a free one that long
     uint32_t Take(uint32_t count, Frames& frames);
     void Free(uint32_t first, uint32_t count, const Frames& frames);
+    /// The same for a run nothing was recorded with: it is free at once.
+    void Return(uint32_t first, uint32_t count);
 
     /// Those neither given out nor on their way back.
     uint32_t Left(Frames& frames) {
