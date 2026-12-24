@@ -67,6 +67,23 @@ namespace ExtensionTables {
     // Raises `message` as a script error with the position of the nearest script on the call stack. Does not return.
     int RaiseAtScript(lua_State* L, const char* message);
 
+    // `state` when it is the script context in place or one of its coroutines, on the main thread; null otherwise.
+    lua_State* OfContext(void* state);
+    // True when `index` names a place of the stack of `L`: no pseudo-index, nothing above the top.
+    bool StackIndex(lua_State* L, int index);
+    // Runs fn(L, user) with a script error raised on `L` caught: false when one was. The stack is the one of the
+    // caller, left as the error found it.
+    bool Guarded(lua_State* L, void (*fn)(lua_State* L, void* user), void* user);
+
+    // A number that stands for something of the client in the hands of the DLL: a slot in its low bits and, above,
+    // a count that never comes back, shared by every kind of number. Never 0; 0 when the slot is out of range.
+    const uint32_t NUMBER_SLOT_BITS = 24;
+    uint64_t NewNumber(size_t slot);
+
+    inline uint32_t NumberSlot(uint64_t number) {
+        return static_cast<uint32_t>(number & ((1u << NUMBER_SLOT_BITS) - 1));
+    }
+
     extern const ext_lua_api g_lua;
     extern const ext_interface_api g_interface;
     extern const ext_net_api g_net;
@@ -77,4 +94,7 @@ namespace ExtensionTables {
     void InterfaceForget();
     void NetForget();
     void FilesForget();
+
+    // The script context has closed: the functions kept of it are forgotten.
+    void KeptContextClosed();
 }

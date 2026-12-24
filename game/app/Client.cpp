@@ -399,7 +399,7 @@ static void MovementInit() {
 
 static int32_t PollNet(const void* data, void* param) {
     PROFILE_ZONE_N("Net poll");
-    Ecs::RunPhase(Ecs::PHASE_BEGIN_FRAME);
+    ExtensionTables::BeginFrame();
     RealmConnection::PollNet(nullptr, nullptr);
     WardenClient_Process();
     Ecs::RunPhase(Ecs::PHASE_AFTER_NETWORK);

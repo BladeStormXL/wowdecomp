@@ -31,6 +31,7 @@ extern "C" {
 #define EXT_NET_VERSION 1u
 #define EXT_FILES_VERSION 2u
 
+
 /* ---- "lua", version 1: the Lua of the client as it is, and the things a DLL cannot do by itself. */
 
 /*
@@ -41,7 +42,8 @@ extern "C" {
  * `state` of this table answers: values are read and pushed on the one, an event is signalled on the other.
  *
  * Which functions of this table may raise a script error, a jump that must only start under `protect`:
- *   never: state, top, set_top, type, to_boolean, to_number, raw_geti, push_nil, push_boolean, push_number, is_secure;
+ *   never: state, top, set_top, type, to_boolean, to_number, raw_geti, push_nil, push_boolean, push_number, is_secure,
+ *   keep_function, call_function, drop_function;
  *   when the memory runs out only: check_stack, which answers 0 for a stack it will not grow to;
  *   raw_set, when the key is nil or NaN, or when the memory runs out;
  *   `next`, when the key on top is not one of the table;
@@ -121,6 +123,44 @@ typedef struct ext_lua_api {
      * found before it goes on.
      */
     void (*as_own)(void (*fn)(void* user), void* user);
+
+    /* ---- From here on: struct_size of 200 and more. A client that says 176 does not have them. */
+
+    /*
+     * Keeps the function at `index` with the security it has at this moment: the taint of the code that runs just
+     * after the function was copied, an addon's when the code or the function is tainted, none otherwise. Answers a
+     * number that stands for it, never the same number twice, never 0; or 0 when the value at `index` is not a
+     * function, when `index` names no place of the stack (pseudo-indexes are refused), when `state` is not of the
+     * context in place, or when the memory runs out. `state` may be a coroutine. The taint of the code that runs is
+     * left as found.
+     *
+     * All that is kept is forgotten when the context closes, at each load of the interface, and when the DLL goes:
+     * the numbers are then unknown for good.
+     */
+    uint64_t (*keep_function)(void* state, int index);
+
+    /*
+     * Calls a kept function on the context in place, whatever state the caller runs on. `push` is called once with
+     * the context, inside the protected call: it pushes the arguments and answers how many they are, the top values;
+     * null for no argument. Answers 1 when the function returned; 0 when `kept` is unknown, dropped or of a context
+     * that is gone, when the stack cannot grow, and when the function or `push` raised: the error then went to the
+     * error handler of the interface, as an error of any script of a frame does. An error of `push`, the script error
+     * it raises or lets through, -1 with the error value on top, more values than its stack holds: all the same 0
+     * through the error handler. The results of the function are dropped. Nothing stays on the stack.
+     *
+     * Security. A function kept with a taint runs with that taint, whatever the taint in place. A function kept
+     * without one changes nothing: the taint in place at the call stays, so the function runs secure only when no
+     * taint is in place, and a function of the client called by way of tainted code runs tainted. `push` runs with
+     * the same taint, and what it pushes carries it. After the call the taint is what it was before, in every case,
+     * inside `as_own` and `protect` too.
+     *
+     * No global is set for the call: no `this`, `event` or `arg1`. The function may drop itself, keep and drop
+     * others, and call others, while it runs.
+     */
+    int (*call_function)(uint64_t kept, int (*push)(void* state, void* user), void* user);
+
+    /* Forgets a kept function; one that runs goes on to its end. An unknown number does nothing. */
+    void (*drop_function)(uint64_t kept);
 } ext_lua_api;
 
 /* ---- "interface", version 2: functions, events and loads. */
@@ -198,6 +238,9 @@ typedef struct ext_net_api {
      * `fn` gets every whole message (two bytes of opcode at least) from first_opcode() on: its body after the opcode,
      * already marked read, valid during the call. Nonzero: taken; 0: dropped as without you. `time` is the time of
      * reception of the client. It outlives a connection.
+     *
+     * No taint is in place during the call, also when the message is handled while a script runs: the client sets
+     * the taint aside around it and puts it back after.
      *
      * Size: the client reads a message of up to 0x7FFFFF bytes, on a size of two bytes up to 0x7FFF and of three
      * above; the body comes whole whatever the receives it was cut into.
@@ -297,7 +340,7 @@ typedef struct ext_files_api {
 
 #define EXT_TABLE_SIZE_IS(type, size) typedef char type##_size_is_##size[sizeof(type) == (size) ? 1 : -1]
 
-EXT_TABLE_SIZE_IS(ext_lua_api, 176);
+EXT_TABLE_SIZE_IS(ext_lua_api, 200);
 EXT_TABLE_SIZE_IS(ext_interface_api, 56);
 EXT_TABLE_SIZE_IS(ext_net_api, 48);
 EXT_TABLE_SIZE_IS(ext_files_api, 40);

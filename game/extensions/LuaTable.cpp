@@ -5,10 +5,11 @@
 #include "third-party/lua-5.1/src/ldo.h"
 #include "third-party/lua-5.1/src/lstate.h"
 #include <atomic>
+#include <vector>
 #include <windows.h>
 
-// The table "lua": the Lua of the client as it is, a protected call that may carry a function of the DLL, and the
-// taint.
+// The table "lua": the Lua of the client as it is, a protected call that may carry a function of the DLL, the taint,
+// and the functions of scripts the DLL keeps to call them later.
 //
 // A script error is a long jump. It runs no destructor on its way, so the functions here that may be jumped over (the
 // dispatchers and all that calls into the DLL under a protected call) keep no object with a destructor.
@@ -219,6 +220,27 @@ namespace ExtensionTables {
 
     static lua_State* State(void* state) {
         return OnMainThread() ? static_cast<lua_State*>(state) : nullptr;
+    }
+
+    lua_State* OfContext(void* state) {
+        lua_State* L = State(state);
+        lua_State* context = FrameScript_GetContext();
+        return L && context && G(L) == G(context) ? L : nullptr;
+    }
+
+    bool StackIndex(lua_State* L, int index) {
+        int top = lua_gettop(L);
+        return index > 0 ? index <= top : index < 0 && index >= -top;
+    }
+
+    bool Guarded(lua_State* L, void (*fn)(lua_State* L, void* user), void* user) {
+        return luaD_rawrunprotected(L, fn, user) == 0;
+    }
+
+    static uint64_t s_numbers;
+
+    uint64_t NewNumber(size_t slot) {
+        return slot < (size_t(1) << NUMBER_SLOT_BITS) ? (++s_numbers << NUMBER_SLOT_BITS) | slot : 0;
     }
 
     // ---- lua.h
@@ -437,6 +459,265 @@ namespace ExtensionTables {
         RunAside(fn, user);
     }
 
+    // ---- Kept functions
+
+    // A function of a script the DLL keeps: its place in the registry of the context and the taint it was kept with.
+    struct Kept {
+        uint64_t number; // 0: the slot is free
+        int ref;
+        const char* taint;
+    };
+
+    static std::vector<Kept> s_kept;
+    static std::vector<uint32_t> s_keptFree;
+    // How many contexts have closed: the address of a context does not tell it from the one before.
+    static uint32_t s_contextsClosed;
+
+    static Kept* FindKept(uint64_t number) {
+        uint32_t slot = NumberSlot(number);
+        return number && slot < s_kept.size() && s_kept[slot].number == number ? &s_kept[slot] : nullptr;
+    }
+
+    struct Keep {
+        int index;
+        int ref;
+        const char* taint;
+    };
+
+    static void KeepBody(lua_State* L, void* user) {
+        Keep* keep = static_cast<Keep*>(user);
+
+        if (!lua_checkstack(L, 3)) {
+            return;
+        }
+
+        // The copy is a read as any other: a tainted function taints the code that reads it.
+        lua_pushvalue(L, keep->index);
+        keep->taint = lua_tainted;
+        // What is stored carries no taint of its own: the one kept is set at each call.
+        lua_settaint(L, -1, nullptr);
+        keep->ref = luaL_ref(L, LUA_REGISTRYINDEX);
+    }
+
+    static void UnrefBody(lua_State* L, void* user) {
+        if (lua_checkstack(L, 2)) {
+            luaL_unref(L, LUA_REGISTRYINDEX, *static_cast<int*>(user));
+        }
+    }
+
+    static uint64_t ApiKeepFunction(void* state, int index) {
+        lua_State* L = OfContext(state);
+
+        if (!L || !StackIndex(L, index) || lua_type(L, index) != LUA_TFUNCTION) {
+            return 0;
+        }
+
+        Taint found = TaintNow();
+        int top = lua_gettop(L);
+        Keep keep = { index, LUA_NOREF, nullptr };
+        bool done = Guarded(L, KeepBody, &keep);
+        lua_settop(L, top);
+        TaintSet(found);
+
+        if (!done || keep.ref == LUA_NOREF) {
+            return 0;
+        }
+
+        size_t slot = s_kept.size();
+
+        if (!s_keptFree.empty()) {
+            slot = s_keptFree.back();
+        }
+
+        uint64_t number = NewNumber(slot);
+
+        if (!number) {
+            Guarded(L, UnrefBody, &keep.ref);
+            lua_settop(L, top);
+            return 0;
+        }
+
+        if (slot == s_kept.size()) {
+            s_kept.push_back({ number, keep.ref, keep.taint });
+        } else {
+            s_keptFree.pop_back();
+            s_kept[slot] = { number, keep.ref, keep.taint };
+        }
+
+        return number;
+    }
+
+    // What the call hands to its function of C, by address: it lives in the frame of ApiCallFunction.
+    struct KeptCall {
+        int (*push)(void* state, void* user);
+        void* user;
+    };
+
+    // The function Lua calls, one of the client: the kept function is at 1, the address of the call at 2. The DLL
+    // pushes the arguments in here, so that its error is caught with the one of the function.
+    static int KeptRun(lua_State* L) {
+        KeptCall* call = static_cast<KeptCall*>(lua_touserdata(L, 2));
+        lua_settop(L, 1);
+        int count = 0;
+
+        if (call->push) {
+            count = call->push(L, call->user);
+
+            if (count < 0) {
+                if (lua_gettop(L) == 1) {
+                    lua_pushstring(L, "error without a value");
+                }
+
+                return lua_error(L);
+            }
+
+            if (count > lua_gettop(L) - 1) {
+                return RaiseAtScript(L, "a function of the extension host answered more arguments than its stack holds");
+            }
+        }
+
+        if (!lua_checkstack(L, 1)) {
+            return RaiseAtScript(L, "stack overflow");
+        }
+
+        // The function goes under its arguments, the top `count` values.
+        lua_pushvalue(L, 1);
+        lua_insert(L, -(count + 1));
+        lua_call(L, count, 0);
+        return 0;
+    }
+
+    static int s_keptRunKey;
+
+    // The closure of KeptRun of this context, made once: a call allocates nothing.
+    static void PushKeptRun(lua_State* L) {
+        lua_pushlightuserdata(L, &s_keptRunKey);
+        lua_rawget(L, LUA_REGISTRYINDEX);
+
+        if (lua_type(L, -1) == LUA_TFUNCTION) {
+            return;
+        }
+
+        lua_settop(L, -2);
+        lua_pushlightuserdata(L, &s_keptRunKey);
+        lua_pushcclosure(L, KeptRun, 0);
+        lua_rawset(L, LUA_REGISTRYINDEX);
+        lua_pushlightuserdata(L, &s_keptRunKey);
+        lua_rawget(L, LUA_REGISTRYINDEX);
+    }
+
+    struct CallWork {
+        int ref;
+        Taint taint;
+        KeptCall call;
+        int status;
+    };
+
+    static void CallBody(lua_State* L, void* user) {
+        CallWork* work = static_cast<CallWork*>(user);
+
+        if (!lua_checkstack(L, 6)) {
+            return;
+        }
+
+        // Pushed as the code of the client: the error handler of the interface, the closure, the function, the call.
+        TaintSet({ nullptr, 0, 0 });
+        lua_rawgeti(L, LUA_REGISTRYINDEX, FrameScript_GetErrorHandlerReference());
+        int handler = lua_gettop(L);
+        PushKeptRun(L);
+        lua_rawgeti(L, LUA_REGISTRYINDEX, work->ref);
+        lua_pushlightuserdata(L, &work->call);
+        TaintSet(work->taint);
+        work->status = lua_pcall(L, 2, 0, handler);
+    }
+
+    static int ApiCallFunction(uint64_t kept, int (*push)(void* state, void* user), void* user) {
+        if (!OnMainThread()) {
+            return 0;
+        }
+
+        lua_State* L = FrameScript_GetContext();
+        const Kept* found = FindKept(kept);
+
+        if (!L || !found) {
+            return 0;
+        }
+
+        // The slot may be dropped, and the list may move, while the function runs: nothing of it is used after here.
+        Taint before = TaintNow();
+        int top = lua_gettop(L);
+        // A taint kept is set whatever is in place; none kept leaves what is in place. The taint can rise during
+        // the call, as in any script the client runs.
+        CallWork work = { found->ref, { found->taint ? found->taint : before.tainted, before.expected + 1, 0 }, { push, user }, -1 };
+        uint32_t closed = s_contextsClosed;
+        Guarded(L, CallBody, &work);
+
+        if (closed == s_contextsClosed) {
+            lua_settop(L, top);
+        }
+
+        TaintSet(before);
+        AsideKeep();
+        return work.status == 0;
+    }
+
+    static void ApiDropFunction(uint64_t kept) {
+        if (!OnMainThread()) {
+            return;
+        }
+
+        Kept* found = FindKept(kept);
+
+        if (!found) {
+            return;
+        }
+
+        int ref = found->ref;
+        found->number = 0;
+        s_keptFree.push_back(NumberSlot(kept));
+
+        if (lua_State* L = FrameScript_GetContext()) {
+            int top = lua_gettop(L);
+            Guarded(L, UnrefBody, &ref);
+            lua_settop(L, top);
+        }
+    }
+
+    static void KeptClear() {
+        s_kept.clear();
+        s_keptFree.clear();
+    }
+
+    // The context they were kept in is gone, and its registry with it.
+    void KeptContextClosed() {
+        s_contextsClosed++;
+        KeptClear();
+    }
+
+    // The DLL goes: the context stays, and gets its places in the registry back.
+    static void LuaForget() {
+        StopServing();
+
+        if (lua_State* L = FrameScript_GetContext()) {
+            int top = lua_gettop(L);
+
+            for (Kept& kept : s_kept) {
+                if (kept.number) {
+                    Guarded(L, UnrefBody, &kept.ref);
+                    lua_settop(L, top);
+                }
+            }
+        }
+
+        KeptClear();
+    }
+
+    void BeginFrame() {
+        Taint found = TaintSetAside();
+        Ecs::RunPhase(Ecs::PHASE_BEGIN_FRAME);
+        TaintSet(found);
+    }
+
     const ext_lua_api g_lua = {
         sizeof(ext_lua_api),
         EXT_LUA_VERSION,
@@ -461,13 +742,16 @@ namespace ExtensionTables {
         ApiProtect,
         ApiIsSecure,
         ApiAsOwn,
+        ApiKeepFunction,
+        ApiCallFunction,
+        ApiDropFunction,
     };
 
     void Publish() {
         s_mainThread = GetCurrentThreadId();
         s_serving.store(true);
         InterfacePublish();
-        Ecs::ExtensionHostPublish("lua", EXT_LUA_VERSION, &g_lua, StopServing);
+        Ecs::ExtensionHostPublish("lua", EXT_LUA_VERSION, &g_lua, LuaForget);
         Ecs::ExtensionHostPublish("interface", EXT_INTERFACE_VERSION, &g_interface, InterfaceForget);
         Ecs::ExtensionHostPublish("net", EXT_NET_VERSION, &g_net, NetForget);
         Ecs::ExtensionHostPublish("files", EXT_FILES_VERSION, &g_files, FilesForget);

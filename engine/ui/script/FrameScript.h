@@ -84,6 +84,8 @@ void FrameScript_UnregisterScriptEvent(FrameScript_Object* object, FrameScript_E
 
 /** Called at the end of FrameScript_Initialize with each new context, before anything of the interface runs. Null: none. */
 void FrameScript_SetContextCallback(void (*callback)(lua_State* L));
+/** Called at the end of FrameScript_Destroy, once the context is closed and none is in place. Null: none. */
+void FrameScript_SetContextClosedCallback(void (*callback)());
 /** How many indexes the event table in place has; 0 when there is none. */
 uint32_t FrameScript_GetEventCount();
 /** The index of an event of the table in place, by name without case, or -1. `hint` is looked at first; -1 for none. */

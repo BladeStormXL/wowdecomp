@@ -4,7 +4,8 @@
  * fact the test program reads. Valid in C99 and in C++.
  *
  * Script functions it registers: ProbeAdd, ProbeFail, ProbeEcho, ProbeTable, ProbeSecure, ProbeSignal, ProbeNested,
- * ProbeBad, ProbeLog, ProbeOwn and ProbeDo(what), which runs one of the cases below.
+ * ProbeBad, ProbeLog, ProbeOwn and ProbeDo(what), which runs one of the cases below; for the kept functions ProbeKeep,
+ * ProbeCall, ProbeDrop.
  *
  * Environment variables: EXT_TABLES_PROBE "refuse" makes ext_host_start set everything and return 0;
  * EXT_TABLES_PROBE_DUMP names a file of the client whose bytes are written to probe-dump.bin once the archives are
@@ -30,6 +31,8 @@ static unsigned s_quit;
 static int s_badNames; /* how the next answer about event names is wrong: 1 shorter, 2 moved, 3 null */
 static const char** s_names;
 static volatile LONG s_resolves;
+static int s_frameSay;
+static int s_reloaded;
 
 static void Say(const char* text) {
     s_table->log(s_table, EXT_LOG_INFO, text);
@@ -282,6 +285,124 @@ static int Own(void* state, void* user) {
     return 0;
 }
 
+/* ---- Kept functions. A number of 64 bits travels as a script number: exact under 2^53, where the tests stay. */
+
+static uint64_t s_anyKept;   /* one left kept, for the cases where nothing must answer */
+static double s_callArgs[4];
+static int s_callCount;
+static int s_callMode;
+static uint64_t s_callSelf;
+
+static int Keep(void* state, void* user) {
+    (void)user;
+    s_lua->push_number(state, (double)s_lua->keep_function(state, 1));
+    return 1;
+}
+
+/* What ProbeCall asked for: 1 raises, 2 answers -1 with a value, 3 answers more than it pushed, 4 pushes more than it
+   says, 6 drops the function about to run, 7 answers -1 with nothing. Else the numbers of the call. */
+static int CallPush(void* state, void* user) {
+    int mode = s_callMode;
+    int count = s_callCount;
+    double args[4];
+    int i;
+    (void)user;
+
+    memcpy(args, s_callArgs, sizeof(args));
+
+    switch (mode) {
+    case 1:
+        s_lua->error(state, "push raised");
+        return 0;
+    case 2:
+        s_lua->push_lstring(state, "push answered -1", 16);
+        return -1;
+    case 3:
+        return 9;
+    case 4:
+        s_lua->push_number(state, 101);
+        s_lua->push_number(state, 102);
+        s_lua->push_number(state, 103);
+        return 1;
+    case 6:
+        s_lua->drop_function(s_callSelf);
+        break;
+    case 7:
+        return -1;
+    default:
+        break;
+    }
+
+    for (i = 0; i < count; i++) {
+        s_lua->push_number(state, args[i]);
+    }
+
+    return count;
+}
+
+/* ProbeCall(kept, mode, numbers...): mode 5 gives no `push`. Answers what call_function answered. */
+static int Call(void* state, void* user) {
+    uint64_t kept = (uint64_t)s_lua->to_number(state, 1);
+    int top = s_lua->top(state);
+    int result;
+    int i;
+    (void)user;
+
+    s_callMode = (int)s_lua->to_number(state, 2);
+    s_callSelf = kept;
+    s_callCount = top > 2 ? top - 2 : 0;
+
+    if (s_callCount > 4) {
+        s_callCount = 4;
+    }
+
+    for (i = 0; i < s_callCount; i++) {
+        s_callArgs[i] = s_lua->to_number(state, 3 + i);
+    }
+
+    result = s_lua->call_function(kept, s_callMode == 5 ? NULL : CallPush, NULL);
+    s_lua->push_number(state, result);
+    return 1;
+}
+
+static int Drop(void* state, void* user) {
+    (void)user;
+    s_lua->drop_function((uint64_t)s_lua->to_number(state, 1));
+    return 0;
+}
+
+/* ProbeDo('points', function): the wrong uses of the kept functions. */
+static void Points(void* state) {
+    int top = s_lua->top(state);
+    int secure = s_lua->is_secure(state);
+    uint64_t kept = s_lua->keep_function(state, 2);
+    uint64_t again = s_lua->keep_function(state, 2);
+    uint64_t later;
+    uint64_t one = 1;
+    char line[160];
+
+    Check(kept != 0 && again != 0 && kept != again, "a function kept twice has two numbers");
+    Check(s_lua->keep_function(NULL, 2) == 0 && s_lua->keep_function(state, 0) == 0 && s_lua->keep_function(state, top + 1) == 0 && s_lua->keep_function(state, -top - 1) == 0, "keep_function: no state, no such index");
+    Check(s_lua->keep_function(state, -10000) == 0 && s_lua->keep_function(state, -10002) == 0 && s_lua->keep_function(state, -10003) == 0, "keep_function: pseudo-indexes");
+    Check(s_lua->keep_function(state, 1) == 0, "keep_function: not a function");
+    Check(s_lua->call_function(0, NULL, NULL) == 0 && s_lua->call_function(kept ^ (one << 24), NULL, NULL) == 0 && s_lua->call_function(kept + 1000, NULL, NULL) == 0 && s_lua->call_function(kept | (one << 63), NULL, NULL) == 0 && s_lua->call_function(0x0123456789ABCDEF, NULL, NULL) == 0, "call_function: numbers made up");
+    s_lua->drop_function(0);
+    s_lua->drop_function(kept ^ (one << 24));
+    s_lua->drop_function(0x0123456789ABCDEF);
+    Check(s_lua->call_function(kept, NULL, NULL) == 1 && s_lua->call_function(again, NULL, NULL) == 1, "dropping a number made up drops nothing");
+    s_lua->drop_function(kept);
+    Check(s_lua->call_function(kept, NULL, NULL) == 0 && s_lua->call_function(again, NULL, NULL) == 1, "a dropped function is not called, the other is");
+    s_lua->drop_function(kept);
+    later = s_lua->keep_function(state, 2);
+    Check(later != 0 && later != kept && later != again && s_lua->call_function(kept, NULL, NULL) == 0 && s_lua->call_function(later, NULL, NULL) == 1, "a slot used again has another number");
+    s_lua->drop_function(again);
+    snprintf(line, sizeof(line), "points kept slots %u %u %u", (unsigned)(kept & 0xFFFFFF), (unsigned)(again & 0xFFFFFF), (unsigned)(later & 0xFFFFFF));
+    Say(line);
+    s_anyKept = later;
+
+    Check(s_lua->top(state) == top && s_lua->is_secure(state) == secure, "points: stack and taint as found");
+}
+
 /* ---- The other tables */
 
 static void OnEventNames(uint32_t where, const char* const** names, uint32_t* count) {
@@ -324,6 +445,12 @@ static void OnLoad(uint32_t where, int after, const char* toc, const char* addon
     char line[400];
     void* state = s_lua->state();
 
+    /* A new interface, the first of the game or a reload: what was kept in the one before is unknown in it. */
+    if (!after && where != EXT_INTERFACE_ADDON && s_anyKept) {
+        Check(s_lua->call_function(s_anyKept, NULL, NULL) == 0, "a new interface: the numbers of the one before are dead");
+        s_anyKept = 0;
+    }
+
     if (s_loadPush == 2) {
         s_lua->error(state, "raised inside a load notice");
     }
@@ -348,7 +475,8 @@ static void OnLoad(uint32_t where, int after, const char* toc, const char* addon
 
 static int OnReceive(uint32_t opcode, uint32_t time, const uint8_t* body, uint32_t size) {
     char line[160];
-    snprintf(line, sizeof(line), "recv opcode=%u time=%u size=%u first=%d last=%d", (unsigned)opcode, (unsigned)time, (unsigned)size, size ? body[0] : -1, size ? body[size - 1] : -1);
+    void* state = s_lua->state();
+    snprintf(line, sizeof(line), "recv opcode=%u time=%u size=%u first=%d last=%d secure=%d", (unsigned)opcode, (unsigned)time, (unsigned)size, size ? body[0] : -1, size ? body[size - 1] : -1, state ? s_lua->is_secure(state) : -1);
     Say(line);
 
     /* A long body is summed, to see that every byte came. */
@@ -580,6 +708,9 @@ static DWORD WINAPI Nothing(void* state) {
     s_net->set_character_create(NULL);
     s_files->set_resolver(NULL);
     s_files->set_provider(NULL);
+    *failures += s_lua->keep_function(context, 1) != 0;
+    *failures += s_lua->call_function(s_anyKept, NULL, NULL) != 0;
+    s_lua->drop_function(s_anyKept);
     /* These two belong to any thread: they still answer, the file is not there. Closed, they answer the same. */
     *failures += s_files->exists("Probe\\NoSuchFile.txt", 0) != 0;
     *failures += s_files->read("Probe\\NoSuchFile.txt", 0, 16, OnBytes, (void*)"nothing") != EXT_FILE_NOT_FOUND;
@@ -644,7 +775,21 @@ static int Do(void* state, void* user) {
         return 0;
     }
 
-    if (!strcmp(what, "replace")) {
+    if (!strcmp(what, "points")) {
+        Points(state);
+    } else if (!strcmp(what, "points-alive")) {
+        /* What another thread could not take away. */
+        Check(s_lua->call_function(s_anyKept, NULL, NULL) == 1, "the kept function is still called");
+    } else if (!strcmp(what, "frame-say")) {
+        s_frameSay = 1;
+    } else if (!strcmp(what, "reload")) {
+        /* Once: the game interface is loaded again, as the code of the client asks for it. */
+        if (!s_reloaded) {
+            s_reloaded = 1;
+            Say("asks for the interface again");
+            s_interface->execute("ReloadUI()", "probe-reload");
+        }
+    } else if (!strcmp(what, "replace")) {
         Check(s_interface->register_function("ProbeAdd", Add, (void*)&s_frames) == 1, "replace ProbeAdd");
     } else if (!strcmp(what, "remove")) {
         Check(s_interface->register_function("ProbeAdd", NULL, NULL) == 1, "remove ProbeAdd");
@@ -791,6 +936,9 @@ static void RegisterAll(void) {
     ok &= s_interface->register_function("ProbeLog", Log, NULL);
     ok &= s_interface->register_function("ProbeOwn", Own, NULL);
     ok &= s_interface->register_function("ProbeInside", Inside, NULL);
+    ok &= s_interface->register_function("ProbeKeep", Keep, NULL);
+    ok &= s_interface->register_function("ProbeCall", Call, NULL);
+    ok &= s_interface->register_function("ProbeDrop", Drop, NULL);
     ok &= s_interface->register_function("ProbeDo", Do, NULL);
     Check(ok, "register the functions");
 }
@@ -809,7 +957,8 @@ static void OnDump(void* user, const void* bytes, uint32_t size) {
 
 static void OnStage(uint32_t stage) {
     char line[80];
-    snprintf(line, sizeof(line), "stage %u", (unsigned)stage);
+    void* state = s_lua->state();
+    snprintf(line, sizeof(line), "stage %u secure=%d", (unsigned)stage, state ? s_lua->is_secure(state) : -1);
     Say(line);
 
     if (stage == EXT_HOST_STAGE_ENGINE) {
@@ -852,6 +1001,14 @@ static void SignalWork(void* user) {
 static void OnFrame(void) {
     s_frames++;
 
+    if (s_frameSay || s_frames == 100) {
+        char line[80];
+        void* state = s_lua->state();
+        snprintf(line, sizeof(line), "frame secure=%d", state ? s_lua->is_secure(state) : -1);
+        Say(line);
+        s_frameSay = 0;
+    }
+
     if (s_closing == 1) {
         s_closing = 2;
         AfterClosing("frame");
@@ -890,6 +1047,8 @@ int32_t ext_host_start(const ext_host_api* api) {
     s_interface = (const ext_interface_api*)api->get("interface", EXT_INTERFACE_VERSION);
     s_net = (const ext_net_api*)api->get("net", EXT_NET_VERSION);
     s_files = (const ext_files_api*)api->get("files", EXT_FILES_VERSION);
+    s_anyKept = 0;
+    s_frameSay = 0;
 
     if (!s_lua || !s_interface || !s_net || !s_files) {
         Say("FAIL a table is missing");
@@ -898,7 +1057,9 @@ int32_t ext_host_start(const ext_host_api* api) {
     }
 
     Check(!api->get("lua", 2) && !api->get("interface", 1) && !api->get("files", 1) && !api->get("packets", 1), "unknown names and versions answer null");
-    Check(s_lua->version == EXT_LUA_VERSION && s_lua->struct_size >= EXT_TABLE_NEEDS(ext_lua_api, as_own), "lua size and version");
+    Check(s_lua->version == EXT_LUA_VERSION && s_lua->struct_size >= EXT_TABLE_NEEDS(ext_lua_api, drop_function), "lua size and version");
+    /* A host built before the kept functions tests 176 bytes and finds every member where it was. */
+    Check(EXT_TABLE_NEEDS(ext_lua_api, as_own) == 176 && offsetof(ext_lua_api, keep_function) == 176 && EXT_TABLE_NEEDS(ext_lua_api, drop_function) == 200, "lua: the first 176 bytes are the table of before");
     Check(s_interface->version == EXT_INTERFACE_VERSION && s_interface->struct_size >= EXT_TABLE_NEEDS(ext_interface_api, execute), "interface size and version");
     Check(s_net->version == EXT_NET_VERSION && s_net->struct_size >= EXT_TABLE_NEEDS(ext_net_api, set_character_create), "net size and version");
     Check(s_files->version == EXT_FILES_VERSION && s_files->struct_size >= EXT_TABLE_NEEDS(ext_files_api, set_provider), "files size and version");

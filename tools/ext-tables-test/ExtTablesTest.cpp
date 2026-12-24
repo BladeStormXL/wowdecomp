@@ -27,6 +27,7 @@
 #include "game/network/client-services/ClientServices.h"
 #include <winsock2.h>
 #include <filesystem>
+#include "third-party/lua-5.1/src/lmemPool.h"
 #include "third-party/lua-5.1/src/lstate.h"
 
 static int s_failures;
@@ -279,6 +280,99 @@ static std::string LongMessage(NetClient* client, WowConnection* connection, SOC
     char line[120];
     snprintf(line, sizeof(line), "recv-big opcode=%u size=%u sum=%08x", static_cast<unsigned>(NUM_MSG_TYPES), static_cast<unsigned>(size - 2), static_cast<unsigned>(sum));
     return line;
+}
+
+// ---- Kept functions
+
+// What a call into the tables must leave as it found it.
+struct Watch {
+    ExtensionTables::Taint taint;
+    int top;
+    ptrdiff_t errfunc;
+    int32_t handlerRef;
+    int32_t handlerFunc;
+    bool collector;
+};
+
+static Watch WatchNow() {
+    lua_State* L = FrameScript_GetContext();
+    return { ExtensionTables::TaintNow(), lua_gettop(L), L->errfunc, s_errorHandlerRef, s_errorHandlerFunc, CollectorRuns(L) };
+}
+
+static bool Same(const Watch& a, const Watch& b) {
+    return SameTaint(a.taint, b.taint) && a.top == b.top && a.errfunc == b.errfunc && a.handlerRef == b.handlerRef && a.handlerFunc == b.handlerFunc && a.collector == b.collector;
+}
+
+// call_function, with the taint, the stack and the error handler looked at before and after.
+static int WatchedCall(uint64_t kept, int (*push)(void* state, void* user), void* user) {
+    Watch before = WatchNow();
+    int result = ExtensionTables::g_lua.call_function(kept, push, user);
+    CHECK(Same(before, WatchNow()));
+    return result;
+}
+
+// The function of a global, kept by the code of the client.
+static uint64_t KeepGlobal(const char* name) {
+    lua_State* L = FrameScript_GetContext();
+    ExtensionTables::Taint found = ExtensionTables::TaintSetAside();
+    lua_getglobal(L, name);
+    uint64_t kept = ExtensionTables::g_lua.keep_function(L, -1);
+    lua_settop(L, -2);
+    ExtensionTables::TaintSet(found);
+    return kept;
+}
+
+static int PushTwo(void* state, void*) {
+    ExtensionTables::g_lua.push_number(state, 7);
+    ExtensionTables::g_lua.push_number(state, 12);
+    return 2;
+}
+
+// The taint of the code that runs, by its name.
+static int ClientTaint(lua_State* L) {
+    const char* taint = lua_tainted;
+    lua_pushstring(L, taint ? taint : "none");
+    return 1;
+}
+
+// A function of the client that refuses the code of an addon, as the protected ones do.
+static int ClientProtected(lua_State* L) {
+    lua_pushstring(L, lua_tainted ? "blocked" : "done");
+    return 1;
+}
+
+struct KeptCase {
+    uint64_t kept;
+    int result;
+};
+
+static void CallInside(void* user) {
+    KeptCase* test = static_cast<KeptCase*>(user);
+    test->result = WatchedCall(test->kept, nullptr, nullptr);
+}
+
+static int CallProtected(void*, void* user) {
+    CallInside(user);
+    return 0;
+}
+
+static NetClient* s_netClient;
+
+static int ClientFrame(lua_State*) {
+    ExtensionTables::BeginFrame();
+    return 0;
+}
+
+static int ClientRawFrame(lua_State*) {
+    Ecs::RunPhase(Ecs::PHASE_BEGIN_FRAME);
+    return 0;
+}
+
+static int ClientMessage(lua_State*) {
+    uint8_t unknown[] = { static_cast<uint8_t>(NUM_MSG_TYPES & 0xFF), static_cast<uint8_t>(NUM_MSG_TYPES >> 8), 41, 42, 43 };
+    uint32_t read = 0;
+    Message(s_netClient, unknown, sizeof(unknown), &read);
+    return 0;
 }
 
 int wmain(int argc, wchar_t** argv) {
@@ -1020,12 +1114,227 @@ int wmain(int argc, wchar_t** argv) {
         // Left in place: the client forgets it when it closes.
     }
 
+    Case("lua: kept functions");
+    {
+        lua_State* L = FrameScript_GetContext();
+        const ext_lua_api& lua = ExtensionTables::g_lua;
+        FrameScript_RegisterFunction("ClientTaint", ClientTaint);
+        FrameScript_RegisterFunction("ClientProtected", ClientProtected);
+        Run("ERR, ERRS = nil, nil");
+        Run("function K_PLAIN(...) local a, b = ...; K_SEEN = tostring(a) .. ' ' .. tostring(b) .. ' ' .. select('#', ...) .. ' ' .. tostring(this) .. tostring(event) .. tostring(arg1); K_TAINT = ClientTaint(); K_PROTECTED = ClientProtected(); K_ISSECURE = issecure() and 1 or 0; K_CALLS = (K_CALLS or 0) + 1; return 1, 2, 3 end");
+
+        // From the code of the client, outside every script: arguments, no global, results dropped, nothing left.
+        uint64_t plain = KeepGlobal("K_PLAIN");
+        CHECK(plain != 0 && KeepGlobal("K_PLAIN") != plain);
+        lua_pushstring(L, "below");
+        CHECK(WatchedCall(plain, PushTwo, nullptr) == 1);
+        CHECK(lua_gettop(L) == 1 && lua_type(L, -1) == LUA_TSTRING);
+        lua_settop(L, 0);
+        printf("    %s, taint %s\n", String("K_SEEN").c_str(), String("K_TAINT").c_str());
+        CHECK(String("K_SEEN") == "7 12 2 nilnilnil" && String("K_TAINT") == "none" && String("K_PROTECTED") == "done" && Number("K_ISSECURE") == 1 && Number("K_CALLS") == 1);
+        CHECK(WatchedCall(plain, nullptr, nullptr) == 1 && String("K_SEEN") == "nil nil 0 nilnilnil" && Number("K_CALLS") == 2);
+
+        // The security kept. A clean function read by the code of an addon is kept with the taint of that code; read
+        // out of a tainted global by code that can be tainted, with the taint of the global.
+        Run("K_KEPT_B = ProbeKeep(K_PLAIN)", "AddonB");
+        uint64_t keptB = static_cast<uint64_t>(Number("K_KEPT_B"));
+        CHECK(keptB != 0 && keptB != plain);
+        Run("K_SLOT = K_PLAIN", "AddonD");
+        ExtensionTables::Taint aside = ExtensionTables::TaintSetAside();
+        lua_getglobal(L, "K_SLOT");
+        CHECK((L->top - 1)->taint != nullptr);
+        uint64_t keptClean = lua.keep_function(L, -1);
+        CHECK(!lua_tainted);
+        lua_taintexpected = 1;
+        uint64_t keptD = lua.keep_function(L, -1);
+        // The read is not left on the code that kept it.
+        CHECK(!lua_tainted && lua_taintexpected == 1 && lua_gettop(L) == 1);
+        lua_settop(L, 0);
+        ExtensionTables::TaintSet(aside);
+        CHECK(WatchedCall(keptClean, nullptr, nullptr) == 1 && String("K_TAINT") == "none");
+        CHECK(WatchedCall(keptD, nullptr, nullptr) == 1 && String("K_TAINT") == "AddonD" && String("K_PROTECTED") == "blocked");
+
+        // The four cases, in the open, inside as_own and inside protect: a taint kept is set whatever is in place;
+        // none kept leaves what is in place. as_own sets the taint in place aside, so nothing is in place in it.
+        for (const char* place : { "open", "as_own", "protect" }) {
+            for (const char* inPlace : { static_cast<const char*>(nullptr), "AddonA" }) {
+                for (uint64_t kept : { plain, keptB }) {
+                    KeptCase test = { kept, -1 };
+                    lua_tainted = inPlace;
+                    lua_taintexpected = inPlace ? 1 : 0;
+                    Watch before = WatchNow();
+
+                    if (!strcmp(place, "open")) {
+                        CallInside(&test);
+                    } else if (!strcmp(place, "as_own")) {
+                        lua.as_own(CallInside, &test);
+                    } else {
+                        CHECK(lua.protect(L, 0, CallProtected, &test) == 0);
+                    }
+
+                    CHECK(Same(before, WatchNow()));
+                    lua_tainted = nullptr;
+                    lua_taintexpected = 0;
+                    std::string expected = kept == keptB ? "AddonB" : (inPlace && strcmp(place, "as_own") ? inPlace : "none");
+                    printf("    %-7s kept %-6s in place %-6s: runs %-6s, a protected function answers %s\n", place, kept == keptB ? "AddonB" : "none", inPlace ? inPlace : "none", String("K_TAINT").c_str(), String("K_PROTECTED").c_str());
+                    CHECK(test.result == 1 && String("K_TAINT") == expected && String("K_PROTECTED") == (expected == "none" ? "done" : "blocked") && Number("K_ISSECURE") == (expected == "none" ? 1 : 0));
+                }
+            }
+        }
+
+        // The same from scripts: the code of an addon that calls a function kept without taint runs it tainted, and
+        // stays what it was.
+        Run((std::string("K_R = ProbeCall(") + std::to_string(keptB) + ", 0); K_AFTER = ClientTaint()").c_str());
+        printf("    from a script: %g %s %s\n", Number("K_R"), String("K_TAINT").c_str(), String("K_AFTER").c_str());
+        CHECK(Number("K_R") == 1 && String("K_TAINT") == "AddonB" && String("K_AFTER") == "none");
+        Run((std::string("K_R = ProbeCall(") + std::to_string(plain) + ", 0); K_AFTER = ClientTaint()").c_str(), "AddonA");
+        CHECK(Number("K_R") == 1 && String("K_TAINT") == "AddonA" && String("K_AFTER") == "AddonA");
+        Run((std::string("K_R = ProbeCall(") + std::to_string(plain) + ", 0); K_AFTER = ClientTaint()").c_str());
+        CHECK(Number("K_R") == 1 && String("K_TAINT") == "none" && String("K_AFTER") == "none");
+
+        // A function of an addon carries its taint in itself: it runs tainted however it was kept.
+        Run("function K_ADDON() K_TAINT = ClientTaint(); K_PROTECTED = ClientProtected() end", "AddonC");
+        uint64_t addon = KeepGlobal("K_ADDON");
+        CHECK(WatchedCall(addon, nullptr, nullptr) == 1 && String("K_TAINT") == "AddonC" && String("K_PROTECTED") == "blocked");
+        CHECK(!lua_tainted);
+
+        // Arguments from a script, and the errors of `push`: each a 0 through the error handler, the function not
+        // called, nothing left.
+        Run("K_CALLS = 0");
+        Run((std::string("K = ") + std::to_string(plain) + "; K_R = ProbeCall(K, 0, 1.5, -2)").c_str());
+        CHECK(Number("K_R") == 1 && String("K_SEEN") == "1.5 -2 2 nilnilnil");
+        Run("K_R = ProbeCall(K, 5)");
+        CHECK(Number("K_R") == 1 && String("K_SEEN") == "nil nil 0 nilnilnil");
+        Run("K_R = ProbeCall(K, 4)");
+        CHECK(Number("K_R") == 1 && String("K_SEEN") == "103 nil 1 nilnilnil" && Number("K_CALLS") == 3 && Number("ERRS") == -12345);
+
+        int errors = 0;
+
+        for (const auto& bad : { std::pair<int, const char*>(1, "push raised"), { 2, "push answered -1" }, { 3, "answered more arguments than its stack holds" }, { 7, "error without a value" } }) {
+            Watch before = WatchNow();
+            Run((std::string("K_R = ProbeCall(K, ") + std::to_string(bad.first) + ", 1, 2)").c_str());
+            CHECK(Same(before, WatchNow()));
+            errors++;
+            printf("    push %d: %s\n", bad.first, String("ERR").c_str());
+            CHECK(Number("K_R") == 0 && Number("ERRS") == errors && String("ERR").find(bad.second) != std::string::npos && Number("K_CALLS") == 3);
+        }
+
+        // A function that raises: 0, the error handler once, and the next call works.
+        Run("K_RAISES = ProbeKeep(function(a) error('kept raised ' .. tostring(a)) end)");
+        Run("K_R = ProbeCall(K_RAISES, 0, 9)");
+        errors++;
+        printf("    %s\n", String("ERR").c_str());
+        CHECK(Number("K_R") == 0 && Number("ERRS") == errors && String("ERR").find("kept raised 9") != std::string::npos);
+        Run("K_R = ProbeCall(K_RAISES, 0, 9)", "AddonA");
+        errors++;
+        CHECK(Number("K_R") == 0 && Number("ERRS") == errors);
+        CHECK(WatchedCall(static_cast<uint64_t>(Number("K_RAISES")), PushTwo, nullptr) == 0);
+        errors++;
+        CHECK(Number("ERRS") == errors && WatchedCall(plain, nullptr, nullptr) == 1);
+        // A yield across the call is an error as any other.
+        Run("K_YIELDS = ProbeKeep(function() coroutine.yield() end); K_R = coroutine.wrap(function() return ProbeCall(K_YIELDS, 0) end)()");
+        errors++;
+        CHECK(Number("K_R") == 0 && Number("ERRS") == errors);
+
+        // Kept and called from a coroutine: it runs on the context.
+        Run("local co = coroutine.wrap(function() K_CO = ProbeKeep(function(a) K_SEEN = 'co ' .. tostring(a) end); coroutine.yield(); K_CO_R = ProbeCall(K_CO, 0, 5); K_CO_SEEN = K_SEEN end)\nco() co()\nK_R = ProbeCall(K_CO, 0, 6)");
+        CHECK(Number("K_CO") > 0 && Number("K_CO_R") == 1 && String("K_CO_SEEN") == "co 5" && Number("K_R") == 1 && String("K_SEEN") == "co 6");
+
+        // Dropped inside its own call, by itself and by `push`: it runs to its end, once.
+        Run("K_SELF = ProbeKeep(function() ProbeDrop(K_SELF); K_INSIDE = ProbeCall(K_SELF, 0); K_RAN = (K_RAN or 0) + 1 end)\nK_R = ProbeCall(K_SELF, 0); K_R2 = ProbeCall(K_SELF, 0)");
+        CHECK(Number("K_R") == 1 && Number("K_INSIDE") == 0 && Number("K_RAN") == 1 && Number("K_R2") == 0);
+        Run("K_SELF = ProbeKeep(function(a) K_RAN = K_RAN + a end)\nK_R = ProbeCall(K_SELF, 6, 10); K_R2 = ProbeCall(K_SELF, 0, 10)");
+        CHECK(Number("K_R") == 1 && Number("K_RAN") == 11 && Number("K_R2") == 0);
+
+        // Thousands kept, called and dropped inside a call, which moves the list the running one is in; the slots
+        // are used again and no number comes back.
+        Run("K_SUM, K_SEEN_NUMBERS, K_TWICE, K_HIGH = 0, {}, 0, 0\n"
+            "local function round()\n"
+            "  local t = {}\n"
+            "  for i = 1, 3000 do t[i] = ProbeKeep(function(a) K_SUM = K_SUM + a end); if K_SEEN_NUMBERS[t[i]] then K_TWICE = K_TWICE + 1 end; K_SEEN_NUMBERS[t[i]] = true; K_HIGH = math.max(K_HIGH, t[i] % 16777216) end\n"
+            "  for i = 1, 3000 do if ProbeCall(t[i], 0, i) ~= 1 then K_SUM = -1e9 end end\n"
+            "  for i = 1, 3000 do ProbeDrop(t[i]) end\n"
+            "  for i = 1, 3000 do if ProbeCall(t[i], 0, i) ~= 0 then K_SUM = -1e9 end end\n"
+            "end\n"
+            "K_OUTER = ProbeKeep(function() for n = 1, 4 do round() end end)\n"
+            "K_R = ProbeCall(K_OUTER, 0)");
+        printf("    12000 kept and dropped inside a call: sum %.0f, numbers seen twice %.0f, highest slot %.0f\n", Number("K_SUM"), Number("K_TWICE"), Number("K_HIGH"));
+        CHECK(Number("K_R") == 1 && Number("K_SUM") == 4 * 4501500.0 && Number("K_TWICE") == 0 && Number("K_HIGH") < 3100);
+        CHECK(Number("ERRS") == errors);
+
+        // The wrong uses, by the host itself.
+        s_log.clear();
+        Run("K_P = 0; ProbeDo('points', function() K_P = K_P + 1 end)");
+        PrintLog("points");
+        CHECK(Logged("FAIL") == 0 && Logged("ok a slot used again has another number") == 1 && Logged("ok points: stack and taint as found") == 1 && Number("K_P") == 4);
+        Run("K_P = 0; ProbeDo('points', function() K_P = K_P + 1 end)", "AddonA");
+        CHECK(Logged("FAIL") == 0 && Logged("ok points: stack and taint as found") == 2);
+
+        // A state of another Lua, and a function of the client itself.
+        void* pool = luaM_initPool();
+        lua_State* other = lua_newstate(luaM_reallocPool, pool, 0);
+        lua_pushcclosure(other, ClientTaint, 0);
+        lua_newtable(other);
+        CHECK(lua.keep_function(other, 1) == 0 && lua_gettop(other) == 2);
+        lua_close(other);
+        luaM_freePool(pool);
+        uint64_t native = KeepGlobal("ClientTaint");
+        CHECK(native != 0 && WatchedCall(native, nullptr, nullptr) == 1);
+
+        // The context closes. A script asks for it and the client does it once no script runs: nothing kept is
+        // known after it, in the new context either.
+        Run("K_RELOAD = ProbeKeep(function() K_WANTS_RELOAD = 1 end); K_R = ProbeCall(K_RELOAD, 0)");
+        uint64_t reload = static_cast<uint64_t>(Number("K_RELOAD"));
+        CHECK(Number("K_R") == 1 && Number("K_WANTS_RELOAD") == 1);
+        FrameScript_Flush();
+        Run("seterrorhandler(function(message) ERR = message; ERRS = (ERRS or 0) + 1 end)");
+        CHECK(lua.call_function(reload, nullptr, nullptr) == 0 && lua.call_function(plain, PushTwo, nullptr) == 0 && lua.call_function(native, nullptr, nullptr) == 0);
+        lua.drop_function(reload);
+        lua.drop_function(plain);
+        Run("K_NEW = ProbeKeep(function() K_NEW_RAN = 1 end); K_R = ProbeCall(K_NEW, 0)");
+        CHECK(Number("K_R") == 1 && Number("K_NEW_RAN") == 1 && Number("K_NEW") != static_cast<double>(reload) && Number("K_NEW") != static_cast<double>(plain));
+        CHECK(lua.call_function(reload, nullptr, nullptr) == 0 && lua.call_function(plain, nullptr, nullptr) == 0);
+        CHECK(Number("ERRS") == -12345 && Logged("FAIL") == 0);
+        // The event table went with the context: the cases below signal none.
+    }
+
+    Case("no taint is in place when the client calls the host: frame, message, stage");
+    {
+        s_netClient = client;
+        FrameScript_RegisterFunction("ClientTaint", ClientTaint);
+        FrameScript_RegisterFunction("ClientFrame", ClientFrame);
+        FrameScript_RegisterFunction("ClientRawFrame", ClientRawFrame);
+        FrameScript_RegisterFunction("ClientMessage", ClientMessage);
+        s_log.clear();
+        // A frame that starts while the code of an addon runs: the client sets the taint aside around it.
+        Run("ProbeDo('frame-say'); ClientFrame(); T_AFTER = ClientTaint()", "Addon");
+        CHECK(Logged("frame secure=1") == 1 && String("T_AFTER") == "Addon");
+        // Without that care the taint is there: the test would see it.
+        Run("ProbeDo('frame-say'); ClientRawFrame()", "Addon");
+        CHECK(Logged("frame secure=0") == 1);
+        Run("ProbeDo('frame-say')");
+        ExtensionTables::BeginFrame();
+        CHECK(Logged("frame secure=1") == 2);
+        // A message handled while the code of an addon runs.
+        Run("ClientMessage(); T_AFTER = ClientTaint()", "Addon");
+        PrintLog("recv ");
+        CHECK(Logged("recv opcode=1311 time=77 size=3 first=41 last=43 secure=1") == 1 && String("T_AFTER") == "Addon");
+        ClientMessage(nullptr);
+        CHECK(Logged("recv opcode=1311 time=77 size=3 first=41 last=43 secure=1") == 2);
+        CHECK(Logged("FAIL") == 0 && Number("ERRS") == -12345);
+    }
+
     Case("every function from another thread does nothing");
     {
+        // One function is kept, for the other thread to try.
+        Run("ProbeDo('points', function() end)");
         s_log.clear();
         Run("ProbeDo('threads')");
         PrintLog("threads");
         CHECK(Logged("ok threads failures=0") == 1);
+        // The other thread dropped a kept function: it was not touched.
+        Run("ProbeDo('points-alive')");
+        CHECK(Logged("ok the kept function is still called") == 1 && Logged("FAIL") == 0);
         Run("T_THREAD = type(ProbeNothing) .. type(PROBE_NOTHING)");
         CHECK(String("T_THREAD") == "nilnil");
         // Nothing was taken away either.
@@ -1065,6 +1374,8 @@ int wmain(int argc, wchar_t** argv) {
         Ecs::ExtensionHostStage(EXT_HOST_STAGE_CLOSING);
         // During the call the tables still served.
         CHECK(Logged("stage 3") == 1 && Logged("read alias status=0 exists=1") == 2);
+        // The stage is told outside every script.
+        CHECK(Logged("stage 3 secure=1") == 1);
         CHECK(!ExtensionTables::g_eventNames && !ExtensionTables::g_loadWork && !ExtensionTables::g_characterCreate && !NetClient::s_unknownMessageHandler);
         CHECK(!SFile::FileExists("Probe\\Alias.txt") && !SFile::FileExists("Probe\\Given.txt") && SFile::FileExists("Interface\\GlueXML\\GlueXML.toc"));
         CHECK(Message(client, unknown, sizeof(unknown), &read) == 0);
