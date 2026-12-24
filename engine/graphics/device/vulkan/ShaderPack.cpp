@@ -232,6 +232,18 @@ bool ShaderPack::Find(const Key& key, Translation& translation, std::string* err
     return true;
 }
 
+std::span<const uint32_t> ShaderPack::Module(uint64_t wordsHash) const {
+    for (const Record& record : std::span<const Record>(this->m_records, this->m_count)) {
+        const void* words = this->WordsOf(record);
+
+        if (record.wordsHash == wordsHash && !(record.flags & Record::FLAG_REFUSED) && HashBytes(words, record.bytes) == wordsHash) {
+            return { static_cast<const uint32_t*>(words), record.bytes / sizeof(uint32_t) };
+        }
+    }
+
+    return {};
+}
+
 const ShaderPack::Added& ShaderPack::Keep(const Key& key, const uint8_t* code, size_t size, const TranslateOptions& options) {
     {
         std::lock_guard<std::mutex> lock(this->m_addedLock);

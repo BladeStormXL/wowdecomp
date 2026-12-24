@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <string>
 #include <ankerl/unordered_dense.h>
 #include "engine/graphics/device/shader-translator/Translator.h"
@@ -53,6 +54,12 @@ class ShaderPack {
      * @return null for a program that cannot be translated, with the reason in @p error
      */
     const Translation* Add(const uint8_t* code, size_t size, const TranslateOptions& options, std::string* error);
+
+    /**
+     * The module of the file whose words have this hash (Pipelines::Hash); empty when there is none, or when it is damaged. It
+     * stays until Open or Save. Thread-safe.
+     */
+    std::span<const uint32_t> Module(uint64_t wordsHash) const;
 
     /**
      * Writes the file again when programs were added since it was opened. Not while another thread uses the pack.
