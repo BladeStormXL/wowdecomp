@@ -103,6 +103,22 @@ uint32_t RunGroundChecks();
 uint32_t RunGroundFolderChecks(const std::filesystem::path& folder, const Validator& validator);
 
 /**
+ * The checks of the buildings: the choice of programs for every shader, blend, quality and way, the sizes and the places of
+ * what the blocks hold, what stands for a picture that is missing or switched off, and fills from several threads.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunBuildingChecks();
+
+/**
+ * With a player's files: every program the choice can give for a building is in the folder, translates for its stage, is
+ * valid, and reads no register, no list and no vertex location but those the library names.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunBuildingFolderChecks(const std::filesystem::path& folder, const Validator& validator);
+
+/**
  * The checks on small programs written in the test and compiled when it runs: what the layout has no place for is
  * refused, and a translated program reads the record of its draw, at the bytes of the layout, from the binding of
  * its stage.
