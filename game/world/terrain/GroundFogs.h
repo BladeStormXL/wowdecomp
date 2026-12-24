@@ -42,7 +42,7 @@ struct GroundFogList {
  *
  * The lights of the state that are not covers enter by what the shares lack: the state has the colour of all lights
  * together, and what the covers do not explain of it goes into the four colours by that part. A storm is not in the covers
- * either and enters the same way, so where the covers have the whole place it does not show.
+ * either and enters the same way, so where the covers have the whole place its colours do not show.
  *
  * A row that has a far colour and a distance of 0 for it shows that colour almost from the eye on.
  *
