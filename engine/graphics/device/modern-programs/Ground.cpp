@@ -1,6 +1,7 @@
 #include "engine/graphics/device/modern-programs/Ground.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <type_traits>
 
@@ -123,7 +124,7 @@ static_assert(offsetof(FogChoiceBlock, othersAndCount) == 3 * ROW_BYTES);
 struct FogRecord {
     /// start, end, density, offset.
     Row range;
-    /// x not 0: an older fog that reads nothing below.
+    /// x not 0: an older fog, clamp((y - distance) * z, 0, 1) ^ w, which reads neither the row before nor the heights.
     Row older;
     /// The plane of the height, in view space: the height of a place over it is its dot with (place, 1).
     Row plane;
@@ -387,6 +388,16 @@ FogRecord MakeFogRecord(const GroundFog& given, float weight, const GroundFrame&
 
     FogRecord record;
     record.range = { given.start, end, given.density, given.offset };
+
+    if (given.older) {
+        // A line without a length would divide by 0, and one that falls backwards is no fog of any map. One without
+        // an end has a slope of 0, which the program would take as fog everywhere.
+        const float length = given.end - given.start;
+        const float slope = 1.0f / length;
+        const bool draws = given.end > 0.0f && length > 0.0f && std::isnormal(slope) && given.olderPower > 0.0f && std::isfinite(given.olderPower);
+        record.older = draws ? Row{ SWITCH_ON, given.end, slope, given.olderPower } : Row{ SWITCH_ON, neutral.end, 1.0f, 1.0f };
+    }
+
     // Both heights are taken over the origin: the eye's by the matrix, the plane's here.
     record.plane = WithW(up, EyeHeight(frame.groundToView) - (given.height - frame.origin.z));
     record.nearColourAndRange = WithW(given.nearColour, given.heightRange);
