@@ -111,6 +111,8 @@ class Pipelines {
 
     /// Whether a description may take VK_BLEND_FACTOR_SRC1_COLOR and those like it.
     bool HasDualSourceBlend() const { return this->m_context->m_features.dualSourceBlend; }
+    /// Those of the device.
+    const Features& GetFeatures() const { return this->m_context->m_features; }
 
     /// Pipelines made since the start, and the milliseconds they took.
     uint32_t m_created = 0;

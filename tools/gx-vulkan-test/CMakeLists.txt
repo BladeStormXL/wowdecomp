@@ -19,6 +19,8 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/GroundMemory.cpp
     ${GX_VULKAN}/GroundPipelines.cpp
     ${GX_VULKAN}/GroundPrograms.cpp
+    ${GX_VULKAN}/ProgramNeeds.cpp
+    ${GX_VULKAN}/TranslatedPrograms.cpp
     ${GX_VULKAN}/Releases.cpp
     ${GX_VULKAN}/ParticleStyles.cpp
     ${GX_VULKAN}/Pipelines.cpp
@@ -31,6 +33,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/engine/graphics/device/BuildingFormulas.cpp
     ${CMAKE_SOURCE_DIR}/engine/graphics/device/gpu-resources/Buffer.cpp
     ${CMAKE_SOURCE_DIR}/engine/math/C2Vector.cpp
+    ${CMAKE_SOURCE_DIR}/engine/math/C3Vector.cpp
     ${CMAKE_SOURCE_DIR}/engine/models/ModelFormulas.cpp
     ${CMAKE_SOURCE_DIR}/engine/models/ModelMaterials.cpp
     ${CMAKE_SOURCE_DIR}/engine/models/ModelSurfaces.cpp
@@ -43,6 +46,7 @@ target_include_directories(GxVulkanTest
 
 target_link_libraries(GxVulkanTest
     PRIVATE
+        ModernPrograms
         volk
         vulkan-memory-allocator
         spirv-headers
