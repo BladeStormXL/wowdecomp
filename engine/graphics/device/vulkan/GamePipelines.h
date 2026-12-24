@@ -258,7 +258,7 @@ class GamePipelines {
     bool m_marks = false;
     /// How many pipelines that are being made have their place in it.
     uint32_t m_marked = 0;
-    /// The list this session left alone, because a former one did not end.
+    /// What this session left alone of the list: all of it when a former one did not end, else those whose programs are not found.
     PipelineList m_setAside;
     std::atomic<bool> m_stop = false;
     /// How many of the threads are at work.

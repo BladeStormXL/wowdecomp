@@ -247,7 +247,9 @@ std::vector<uint32_t> ShaderPack::Module(uint64_t wordsHash) {
         }
     }
 
-    return {};
+    const std::lock_guard<std::mutex> lock(this->m_addedLock);
+    const auto added = std::ranges::find_if(this->m_added, [wordsHash](const auto& one) { return one.second->wordsHash == wordsHash; });
+    return added == this->m_added.end() ? std::vector<uint32_t>() : added->second->translation.spirv;
 }
 
 const ShaderPack::Added& ShaderPack::Keep(const Key& key, const uint8_t* code, size_t size, const TranslateOptions& options) {
@@ -268,6 +270,7 @@ const ShaderPack::Added& ShaderPack::Keep(const Key& key, const uint8_t* code, s
 
     // Kept until the end: without the room the emitter left to grow.
     added->translation.spirv.shrink_to_fit();
+    added->wordsHash = HashBytes(added->translation.spirv.data(), added->translation.spirv.size() * sizeof(uint32_t));
 
     std::lock_guard<std::mutex> lock(this->m_addedLock);
     return *this->m_added.try_emplace(key, std::move(added)).first->second;
@@ -321,6 +324,7 @@ void ShaderPack::StartAgain() {
         bool translated;
 
         if (this->Find(key, added->translation, &added->error, translated)) {
+            added->wordsHash = HashBytes(added->translation.spirv.data(), added->translation.spirv.size() * sizeof(uint32_t));
             this->m_added.try_emplace(key, std::move(added));
         }
     }

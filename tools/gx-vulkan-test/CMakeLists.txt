@@ -3,6 +3,8 @@
 # that is not shown, where it works the same.
 set(GX_VULKAN ${CMAKE_SOURCE_DIR}/engine/graphics/device/vulkan)
 
+file(GLOB TRANSLATOR_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/engine/graphics/device/shader-translator/*.cpp")
+
 add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     GxVulkanTest.cpp
     Blends.cpp
@@ -20,11 +22,13 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/ParticleStyles.cpp
     ${GX_VULKAN}/PipelineList.cpp
     ${GX_VULKAN}/Pipelines.cpp
+    ${GX_VULKAN}/ShaderPack.cpp
     ${GX_VULKAN}/Swapchain.cpp
     ${GX_VULKAN}/Vma.cpp
     ${GX_VULKAN}/WholeFile.cpp
     ${GX_VULKAN}/WorldPipelines.cpp
     ${GX_VULKAN}/WorldTables.cpp
+    ${TRANSLATOR_SOURCES}
     ${CMAKE_SOURCE_DIR}/engine/graphics/device/BuildingFormulas.cpp
     ${CMAKE_SOURCE_DIR}/engine/graphics/device/gpu-resources/Buffer.cpp
     ${CMAKE_SOURCE_DIR}/engine/math/C2Vector.cpp

@@ -60,8 +60,8 @@ class ShaderPack {
     const Translation* Add(const uint8_t* code, size_t size, const TranslateOptions& options, std::string* error);
 
     /**
-     * A copy of the module of the file whose words have this hash (Pipelines::Hash); empty when there is none, or when it is
-     * damaged.
+     * A copy of the module whose words have this hash (Pipelines::Hash), of the file or added since; empty when there is none, or
+     * when it is damaged.
      */
     std::vector<uint32_t> Module(uint64_t wordsHash);
 
@@ -129,6 +129,8 @@ class ShaderPack {
     struct Added {
         Translation translation;
         std::string error;
+        /// Of its module, as Record::wordsHash.
+        uint64_t wordsHash = 0;
     };
 
     static Key MakeKey(const uint8_t* code, size_t size, const TranslateOptions& options);

@@ -56,7 +56,7 @@ struct PipelineList {
      */
     bool Write(const std::string& file);
 
-    /// What a pipeline is from one session to the next, never 0: of the list, or of a description with its programs.
+    /// What a pipeline is from one session to the next, never 0 nor UINT64_MAX: of the list, or of a description with its programs.
     uint64_t Identity(const ListedPipeline& pipeline) const;
     static uint64_t Identity(const PipelineDesc& desc);
 };
@@ -84,6 +84,7 @@ class ListMarker {
     std::optional<std::vector<uint64_t>> Open(const std::string& file);
     /// Says what is made from now on, 0 for nothing. From any thread, each with a slot of its own.
     void Set(uint32_t slot, uint64_t pipeline);
+    /// All is made. A file that cannot be deleted says so too.
     void Remove();
 
     private:

@@ -691,6 +691,7 @@ void GamePipelines::Restore(Lock& lock) {
     list.Read(this->m_listFile);
     const uint32_t count = static_cast<uint32_t>(list.pipelines.size());
     std::vector<const Program*> programs;
+    std::vector<bool> isFound;
 
     // Not even its programs, then: what crashes the driver may be one of them.
     if (this->ForgetLeft(list, backBuffer)) {
@@ -703,6 +704,7 @@ void GamePipelines::Restore(Lock& lock) {
         }
 
         const std::vector<uint32_t> words = this->m_findWords(listed.words);
+        isFound.push_back(!words.empty());
         programs.push_back(words.empty() ? nullptr
             : this->m_pipelines->GetProgram(words.data(), words.size() * sizeof(uint32_t), listed.entry.c_str(), listed.constants.data(), static_cast<uint32_t>(listed.constants.size())));
     }
@@ -722,6 +724,12 @@ void GamePipelines::Restore(Lock& lock) {
     std::vector<Known> known;
 
     for (const ListedPipeline& pipeline : list.pipelines) {
+        // The next session may find them.
+        if (!isFound[pipeline.vertex] || !isFound[pipeline.pixel]) {
+            this->m_setAside.pipelines.push_back(pipeline);
+            continue;
+        }
+
         PipelineDesc desc = pipeline.desc;
         desc.vertex = programs[pipeline.vertex];
         desc.pixel = programs[pipeline.pixel];
@@ -738,6 +746,11 @@ void GamePipelines::Restore(Lock& lock) {
         if (isFormer && this->m_pipelines->CanMake(desc)) {
             known.push_back({ desc, pipeline.unused + 1, true });
         }
+    }
+
+    if (!this->m_setAside.pipelines.empty() && !list.pipelines.empty()) {
+        this->m_setAside.programs = list.programs;
+        this->m_setAside.backBuffer = list.backBuffer;
     }
 
     lock.lock();
@@ -791,17 +804,22 @@ void GamePipelines::Save() {
     }
 
     // What this session left alone stays, but for what it drew.
-    ankerl::unordered_dense::set<uint64_t> drawn;
+    ankerl::unordered_dense::set<uint64_t> written;
 
     for (const ListedPipeline& pipeline : list.pipelines) {
-        drawn.insert(list.Identity(pipeline));
+        written.insert(list.Identity(pipeline));
     }
 
     const uint32_t first = static_cast<uint32_t>(list.programs.size());
     list.programs.insert(list.programs.end(), this->m_setAside.programs.begin(), this->m_setAside.programs.end());
 
     for (ListedPipeline pipeline : this->m_setAside.pipelines) {
-        if (!drawn.contains(this->m_setAside.Identity(pipeline))) {
+        // The next session takes those of the last back buffer for its own.
+        if (pipeline.desc.Targets() == this->m_setAside.backBuffer) {
+            pipeline.desc.SetTargets(this->m_backBuffer);
+        }
+
+        if (written.insert(this->m_setAside.Identity(pipeline)).second) {
             pipeline.vertex += first;
             pipeline.pixel += first;
             pipeline.unused++;

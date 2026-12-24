@@ -11,6 +11,7 @@
 #include <vector>
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/vulkan/GamePipelines.h"
+#include "engine/graphics/device/vulkan/ShaderPack.h"
 #include "engine/graphics/device/vulkan/WorldPipelines.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
 #include "tools/gx-vulkan-test/Test.h"
@@ -324,6 +325,13 @@ static void CheckKnown(Test& test, const std::string& file) {
         Expect(settled && game.GetCounts().listed == 2 * (KNOWN - 1) && game.GetCounts().known == 0 && game.Get(Variant(test, 1)), "programs that are gone are left out");
     }
 
+    {
+        GamePipelines game;
+        game.Create(test.pipelines, test.frames, file.c_str(), FindTriangle);
+        game.Update(targets);
+        Expect(Settle(game, targets) && game.GetCounts().known == KNOWN - 1, "but stay in the file, and are made once they are found again");
+    }
+
     // It ends while the threads work, at every moment of their work.
     for (uint32_t i = 0; i < 40; i++) {
         GamePipelines game;
@@ -356,7 +364,7 @@ static bool Exists(const std::string& file) {
 
 /// A session that ends while the pipelines of the file are made, as when the driver crashes.
 static void CheckMarker(Test& test, const std::string& file) {
-    const TargetFormats targets = TargetsOf(test, 1);
+    TargetFormats targets = TargetsOf(test, 1);
     const std::string markerFile = GamePipelines::MarkerOf(file);
     const uint64_t crashes = PipelineList::Identity(Variant(test, 2));
     const auto play = [&](std::initializer_list<uint32_t> draws) {
@@ -406,6 +414,25 @@ static void CheckMarker(Test& test, const std::string& file) {
     CloseHandle(taken);
     Expect(beside.known == 3 && Exists(markerFile), "with another client at work they are made as well, and its marker stays");
     DeleteFileA(markerFile.c_str());
+
+    {
+        ListMarker marker;
+        marker.Open(markerFile);
+        SetFileAttributesA(markerFile.c_str(), FILE_ATTRIBUTE_READONLY);
+        marker.Set(0, crashes);
+        marker.Set(1, crashes);
+        marker.Remove();
+        const bool stays = Exists(markerFile);
+        SetFileAttributesA(markerFile.c_str(), FILE_ATTRIBUTE_NORMAL);
+        ListMarker next;
+        Expect(stays && !next.Open(markerFile), "one that cannot be deleted is not that of a session that did not end");
+        // This session does not end.
+    }
+
+    targets = TargetsOf(test, 4);
+    const bool ignored = !play({}).known && list.Read(file) && list.pipelines.size() >= 3;
+    const bool ofBackBuffer = std::ranges::all_of(list.pipelines, [&](const ListedPipeline& pipeline) { return pipeline.desc.Targets() == targets; });
+    Expect(ignored && ofBackBuffer && list.backBuffer == targets && play({}).known == list.pipelines.size(), "what a session with another back buffer left alone is made for it by the next one");
 }
 
 /// The threads make whole pipelines for others too, which wait in their own way.
@@ -557,6 +584,26 @@ static void CheckLack([[maybe_unused]] Test& test) {
 #endif
 }
 
+/// The code of a program that was translated in this session is found before it is in a file, and after.
+static void CheckTranslated(const std::string& file) {
+    // A vertex program of version 3.0 that hands its position on.
+    static constexpr uint32_t WORDS[] = { 0xFFFE0300, 0x0200001F, 0x80000000, 0x900F0000, 0x0200001F, 0x80000000, 0xE00F0000, 0x02000001, 0xE00F0000, 0x90E40000, 0x0000FFFF };
+    uint8_t code[sizeof(WORDS)];
+    memcpy(code, WORDS, sizeof(WORDS));
+    DeleteFileA(file.c_str());
+    ShaderPack pack;
+    pack.Open(file.c_str());
+    Translation translation;
+    std::string error;
+    const bool translated = pack.Translate(code, sizeof(code), TranslateOptions(), translation, &error);
+    const uint64_t hash = Pipelines::Hash(translation.spirv.data(), translation.spirv.size() * sizeof(uint32_t));
+    const bool added = pack.Module(hash) == translation.spirv && pack.Module(hash + 1).empty();
+    const bool saved = pack.Save() && pack.Count() == 1 && pack.Module(hash) == translation.spirv;
+    Expect(translated && added && saved, "the code of a program is found by its hash before its file is written, and after");
+    pack.Close();
+    DeleteFileA(file.c_str());
+}
+
 /// A pipeline the driver's cache has is not linked.
 static void CheckCached(Test& test) {
     const PipelineDesc desc = Variant(test, 7);
@@ -580,6 +627,7 @@ void CheckGamePipelines(Test& test, const std::string& file) {
     CheckMarker(test, file);
     CheckOthers(test, file);
     CheckLack(test);
+    CheckTranslated(file + ".pack");
     CheckCached(test);
     test.context.m_features.cacheControl = cacheControl;
     CheckCached(test);

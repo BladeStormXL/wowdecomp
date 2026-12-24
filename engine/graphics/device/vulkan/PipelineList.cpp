@@ -31,6 +31,9 @@ static constexpr uint32_t MOST_CONSTANTS = 256;
 /// Two for each pipeline.
 static constexpr uint32_t MOST_PROGRAMS = 2 * PipelineList::MOST;
 
+/// In the first slot of a marker whose session ended.
+static constexpr uint64_t ENDED = UINT64_MAX;
+
 using AttributeWords = std::array<uint32_t, 2>;
 static_assert(sizeof(AttributeWords) == sizeof(VertexAttribute));
 
@@ -250,7 +253,7 @@ bool PipelineList::Write(const std::string& file) {
 static uint64_t IdentityOf(uint64_t vertex, uint64_t pixel, const PipelineDesc& desc) {
     std::vector<uint32_t> words = { static_cast<uint32_t>(vertex), static_cast<uint32_t>(vertex >> 32), static_cast<uint32_t>(pixel), static_cast<uint32_t>(pixel >> 32) };
     Append(words, desc);
-    return std::max<uint64_t>(Pipelines::Hash(words.data(), words.size() * sizeof(uint32_t)), 1);
+    return std::clamp<uint64_t>(Pipelines::Hash(words.data(), words.size() * sizeof(uint32_t)), 1, ENDED - 1);
 }
 
 uint64_t PipelineList::Identity(const PipelineDesc& desc) {
@@ -293,7 +296,7 @@ std::optional<std::vector<uint64_t>> ListMarker::Open(const std::string& file) {
         this->Set(i, 0);
     }
 
-    if (!isLeft) {
+    if (!isLeft || slots[0] == ENDED) {
         return std::nullopt;
     }
 
@@ -314,6 +317,8 @@ void ListMarker::Set(uint32_t slot, uint64_t pipeline) {
 
 void ListMarker::Remove() {
     if (this->m_file) {
+        // Another client may open it before it is gone, and it may not go at all.
+        this->Set(0, ENDED);
         CloseHandle(std::exchange(this->m_file, nullptr));
         DeleteFileA(this->m_fileName.c_str());
     }
