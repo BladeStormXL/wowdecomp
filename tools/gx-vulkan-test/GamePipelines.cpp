@@ -56,10 +56,10 @@ static PipelineDesc Variant(const Test& test, uint32_t number) {
     return desc;
 }
 
-static std::span<const uint32_t> FindTriangle(uint64_t hash) {
+static std::vector<uint32_t> FindTriangle(uint64_t hash) {
     for (const std::span<const uint32_t> words : { std::span<const uint32_t>(TRIANGLE_VERTEX), std::span<const uint32_t>(TRIANGLE_FRAGMENT) }) {
         if (Pipelines::Hash(words.data(), words.size_bytes()) == hash) {
-            return words;
+            return { words.begin(), words.end() };
         }
     }
 
@@ -256,7 +256,7 @@ static void CheckKnown(Test& test, const std::string& file) {
     {
         // All but the one that had four samples are there twice. The last back buffer had four samples; this one has one, and nobody has the programs' code any more.
         GamePipelines game;
-        game.Create(test.pipelines, test.frames, file.c_str(), [](uint64_t) { return std::span<const uint32_t>(); });
+        game.Create(test.pipelines, test.frames, file.c_str(), [](uint64_t) { return std::vector<uint32_t>(); });
         game.Update(targets);
         const bool settled = Settle(game, targets);
         Expect(settled && game.GetCounts().listed == 2 * (KNOWN - 1) && game.GetCounts().known == 0 && game.Get(Variant(test, 1)), "programs that are gone are left out");

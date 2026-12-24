@@ -199,7 +199,7 @@ void CMapRenderChunk::FreeLayers() {
         CMapRenderChunkLayer& layer = this->m_layers[i];
         layer.diffuseTexture = nullptr;
         layer.textureId = -1;
-        layer.flags = SMLayer::LAYER_FLAGS::NONE;
+        layer.flags = TerrainLayer::F_NONE;
 
         if (layer.blendTexture) {
             HandleClose(reinterpret_cast<HOBJECT>(layer.blendTexture));
@@ -234,7 +234,7 @@ void CMapRenderChunk::UpdateLoaded() {
 HTEXTURE CMapRenderChunk::AllocTexture(uint32_t width, uint32_t height, void* userArg, GxTexUserFunc userFunc, EGxTexFormat format, EGxTexFormat dataFormat) {
     EGxTexFormat texFormat;
 
-    if (CMap::header.flags & SMMapHeader::MAP_FLAGS::BIG_ALPHA) {
+    if (CMap::s_map.BigWeights()) {
         texFormat = static_cast<EGxTexFormat>((CWorld::terrainAlphaBitDepth != 8) + 2);
     } else {
         texFormat = format;
@@ -274,13 +274,13 @@ void CMapRenderChunk::SelectLights(CM2Lighting* lighting) {
     lighting->SetFog(fogColor, info->fog.start, info->fog.end, info->fog.density);
 }
 
-void CMapRenderChunk::CreateLayer(CMapArea* area, SMLayer* layer, int32_t checkDuplicate) {
+void CMapRenderChunk::CreateLayer(CMapArea* area, const TerrainLayer* layer, int32_t checkDuplicate) {
     STORM_ASSERT(area);
     STORM_ASSERT(layer);
 
     if (checkDuplicate) {
         for (int32_t i = 0; i < this->m_nLayers; i++) {
-            if (this->m_layers[i].textureId == layer->textureId) {
+            if (this->m_layers[i].textureId == layer->texture) {
                 return;
             }
         }
@@ -292,22 +292,22 @@ void CMapRenderChunk::CreateLayer(CMapArea* area, SMLayer* layer, int32_t checkD
     renderLayer->flags = layer->flags;
     renderLayer->layerIndex = this->m_nLayers;
 
-    CMapAreaTexture* areaTexture = &area->m_textures[layer->textureId];
+    CMapAreaTexture* areaTexture = &area->m_textures[layer->texture];
 
     if (!areaTexture->m_texture) {
-        area->LoadTerrainTexture(*areaTexture, layer->textureId);
+        area->LoadTerrainTexture(*areaTexture, layer->texture);
     }
 
     renderLayer->diffuseTexture = areaTexture->m_texture;
-    renderLayer->textureId = layer->textureId;
+    renderLayer->textureId = layer->texture;
     renderLayer->blendTexture = nullptr;
     renderLayer->owner = this;
 
-    if (renderLayer->flags & SMLayer::LAYER_FLAGS::OVERBRIGHT) {
+    if (renderLayer->flags & TerrainLayer::F_OVERBRIGHT) {
         this->m_layerFlags |= RENDER_FLAGS::FLAG_UNLIT_LAYERS;
     }
 
-    if (g_theGxDevicePtr->Caps().m_texTarget[1] && g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Vertex] && g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] && (renderLayer->flags & SMLayer::LAYER_FLAGS::USE_CUBE_MAP_REFLECTION)) {
+    if (g_theGxDevicePtr->Caps().m_texTarget[1] && g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Vertex] && g_theGxDevicePtr->Caps().m_shaderTargets[GxSh_Pixel] && (renderLayer->flags & TerrainLayer::F_REFLECTION)) {
         this->m_layerFlags |= RENDER_FLAGS::FLAG_SPECULAR;
     }
 
@@ -450,7 +450,7 @@ CMapRenderChunk::CMapRenderChunk() {
 void CMapRenderChunk::CreateLayers() {
     int32_t chunkCount = 1;
 
-    if (CMap::header.flags & SMMapHeader::MAP_FLAGS::BIG_ALPHA) {
+    if (CMap::s_map.BigWeights()) {
         chunkCount = 2;
     }
 
@@ -462,15 +462,13 @@ void CMapRenderChunk::CreateLayers() {
         }
 
         CMapArea* area = static_cast<CMapArea*>(chunk->m_parentLinkList.Head()->ref);
-        SMChunk* header = chunk->header;
-
-        if (!header->nLayers) {
+        if (chunk->layers.empty()) {
             continue;
         }
 
-        SMLayer* layer = chunk->layers;
+        const TerrainLayer* layer = chunk->layers.data();
 
-        for (uint32_t j = 0; j < header->nLayers; j++) {
+        for (uint32_t j = 0; j < chunk->layers.size(); j++) {
             this->CreateLayer(area, layer, i != 0);
             layer++;
         }
@@ -561,7 +559,7 @@ void CMapRenderChunk::UpdatePools() {
 }
 
 CMapRenderChunkLayer::CMapRenderChunkLayer() {
-    this->flags = SMLayer::LAYER_FLAGS::NONE;
+    this->flags = TerrainLayer::F_NONE;
     this->layerIndex = 0;
     this->diffuseTexture = nullptr;
     this->textureId = -1;
@@ -577,36 +575,33 @@ CMapRenderChunkLayer::~CMapRenderChunkLayer() {
 }
 #endif
 
-uint8_t* CMapRenderChunk::DecodeAlphaRLE(uint8_t* src, uint8_t* dst, int32_t count) {
+const uint8_t* CMapRenderChunk::DecodeAlphaRLE(const uint8_t* src, uint8_t* dst, int32_t count) {
     int32_t srcIndex = 0;
     int32_t dstIndex = 0;
 
+    // A run may be longer than what is left of the row. The row keeps the part that fits and the run is passed whole, so
+    // that the next row starts after it.
     while (dstIndex < count) {
-        int8_t header = static_cast<int8_t>(src[srcIndex]);
+        const uint8_t header = src[srcIndex];
+        const int32_t runLength = header & 0x7F;
+        const int32_t kept = runLength < count - dstIndex ? runLength : count - dstIndex;
         srcIndex++;
 
-        if (header < 0) {
-            uint32_t runLength = header & 0x7F;
-            uint8_t value = src[srcIndex];
+        if (header & 0x80) {
+            memset(&dst[dstIndex], src[srcIndex], static_cast<size_t>(kept));
             srcIndex++;
-
-            if (runLength) {
-                memset(&dst[dstIndex], value, runLength);
-                dstIndex += runLength;
-            }
         } else {
-            for (uint32_t i = static_cast<uint8_t>(header); i; i--) {
-                dst[dstIndex] = src[srcIndex];
-                srcIndex++;
-                dstIndex++;
-            }
+            memcpy(&dst[dstIndex], &src[srcIndex], static_cast<size_t>(kept));
+            srcIndex += runLength;
         }
+
+        dstIndex += runLength;
     }
 
     return &src[srcIndex];
 }
 
-void CMapRenderChunk::SetupAlphaRows(uint8_t** shadowCursor, uint8_t** shadowRow, SLayerAlpha* layers, uint32_t size, uint8_t** alphaRows) {
+void CMapRenderChunk::SetupAlphaRows(const uint8_t** shadowCursor, const uint8_t** shadowRow, SLayerAlpha* layers, uint32_t size, const uint8_t** alphaRows) {
     if (*shadowCursor) {
         *shadowRow = *shadowCursor;
         *shadowCursor += size >> 3;
@@ -617,7 +612,7 @@ void CMapRenderChunk::SetupAlphaRows(uint8_t** shadowCursor, uint8_t** shadowRow
     for (int32_t i = 0; i < 4; i++) {
         if (!layers[i].m_alpha) {
             alphaRows[i] = s_defaultAlphaRow;
-        } else if (layers[i].m_flags & SMLayer::LAYER_FLAGS::ALPHA_MAP_COMPRESSED) {
+        } else if (layers[i].m_flags & TerrainLayer::F_WEIGHTS_PACKED) {
             alphaRows[i] = s_alphaRowBuf[i];
             layers[i].m_alpha = CMapRenderChunk::DecodeAlphaRLE(layers[i].m_alpha, s_alphaRowBuf[i], size);
         } else {
@@ -627,7 +622,7 @@ void CMapRenderChunk::SetupAlphaRows(uint8_t** shadowCursor, uint8_t** shadowRow
     }
 }
 
-void CMapRenderChunk::SetupAlphaRows4444(uint32_t size, uint8_t** shadowRow, uint8_t** alphaRows, SLayerAlpha* layers, uint8_t** shadowCursor) {
+void CMapRenderChunk::SetupAlphaRows4444(uint32_t size, const uint8_t** shadowRow, const uint8_t** alphaRows, SLayerAlpha* layers, const uint8_t** shadowCursor) {
     if (*shadowCursor) {
         *shadowRow = *shadowCursor;
         *shadowCursor += size >> 3;
@@ -646,7 +641,7 @@ void CMapRenderChunk::SetupAlphaRows4444(uint32_t size, uint8_t** shadowRow, uin
 }
 
 void __stdcall CMapRenderChunk::UnpackAlphaBitsFixed4444Mip0(uint16_t* dst, uint32_t size, SLayerAlpha* layer) {
-    uint8_t* alphaData = layer->m_alpha;
+    const uint8_t* alphaData = layer->m_alpha;
     uint32_t i = 0;
 
     for (uint32_t y = 0; y < size; y++) {
@@ -659,7 +654,7 @@ void __stdcall CMapRenderChunk::UnpackAlphaBitsFixed4444Mip0(uint16_t* dst, uint
 }
 
 void __stdcall CMapRenderChunk::UnpackAlphaBitsFixed4444Mip1(uint16_t* dst, uint32_t size, SLayerAlpha* layer) {
-    uint8_t* alphaData = layer->m_alpha;
+    const uint8_t* alphaData = layer->m_alpha;
     uint32_t i = 0;
 
     for (uint32_t y = 0; y < size; y += 2) {
@@ -683,7 +678,7 @@ void __stdcall CMapRenderChunk::UnpackAlphaBitsFixed4444Mip1(uint16_t* dst, uint
 }
 
 void __stdcall CMapRenderChunk::UnpackAlphaBitsUnfixed4444Mip0(uint16_t* dst, uint32_t size, SLayerAlpha* layer) {
-    uint8_t* alphaData = layer->m_alpha;
+    const uint8_t* alphaData = layer->m_alpha;
     uint32_t i = 0;
     uint16_t texel = 0xFFF;
 
@@ -713,7 +708,7 @@ void __stdcall CMapRenderChunk::UnpackAlphaBitsUnfixed4444Mip0(uint16_t* dst, ui
 }
 
 void __stdcall CMapRenderChunk::UnpackAlphaBitsUnfixed4444Mip1(uint16_t* dst, uint32_t size, SLayerAlpha* layer) {
-    uint8_t* alphaData = layer->m_alpha;
+    const uint8_t* alphaData = layer->m_alpha;
     uint32_t i = 0;
 
     for (uint32_t y = 0; y < size - 1; y += 2) {
@@ -732,10 +727,10 @@ void CMapRenderChunk::CollectLayerAlphaPtrs(CMapChunk* chunk, SLayerAlpha* layer
         layers[i].m_alpha = nullptr;
 
         if (this->m_nLayers > i) {
-            SMLayer* layer = &chunk->layers[i];
+            const TerrainLayer* layer = &chunk->layers[i];
 
-            if (layer->flags & SMLayer::LAYER_FLAGS::USE_ALPHA_MAP) {
-                layers[i].m_alpha = &chunk->additionalShadowmap[layer->offsetInMCAL];
+            if (layer->flags & TerrainLayer::F_HAS_WEIGHTS) {
+                layers[i].m_alpha = chunk->Weights(*layer);
             }
 
             layers[i].m_flags = layer->flags;
@@ -743,7 +738,7 @@ void CMapRenderChunk::CollectLayerAlphaPtrs(CMapChunk* chunk, SLayerAlpha* layer
     }
 }
 
-void __stdcall CMapRenderChunk::ExpandShadowBitsToTexels(uint16_t* dst, uint32_t size, uint8_t* shadowMap) {
+void __stdcall CMapRenderChunk::ExpandShadowBitsToTexels(uint16_t* dst, uint32_t size, const uint8_t* shadowMap) {
     uint32_t i = 0;
 
     for (uint32_t y = 0; y < size; y++) {
@@ -755,7 +750,7 @@ void __stdcall CMapRenderChunk::ExpandShadowBitsToTexels(uint16_t* dst, uint32_t
     }
 }
 
-void __stdcall CMapRenderChunk::ExpandShadowBitsToTexelsMip(uint16_t* dst, uint32_t size, uint8_t* shadowMap) {
+void __stdcall CMapRenderChunk::ExpandShadowBitsToTexelsMip(uint16_t* dst, uint32_t size, const uint8_t* shadowMap) {
     uint32_t i = 0;
 
     for (uint32_t y = 0; y < size; y += 2) {
@@ -778,12 +773,12 @@ void __stdcall CMapRenderChunk::ExpandShadowBitsToTexelsMip(uint16_t* dst, uint3
     }
 }
 
-void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed8888Mip0(CImVector* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, int32_t alphaSlot, uint8_t* shadowMap) {
+void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed8888Mip0(CImVector* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, int32_t alphaSlot, const uint8_t* shadowMap) {
     CImVector* dst = dstBase + dstOffset;
 
     for (uint32_t y = 0; y < size; y++) {
-        uint8_t* shadowRow;
-        uint8_t* alphaRows[4];
+        const uint8_t* shadowRow;
+        const uint8_t* alphaRows[4];
         CMapRenderChunk::SetupAlphaRows(&shadowMap, &shadowRow, cursors, size, alphaRows);
 
         for (uint32_t x = 0; x < size; x++) {
@@ -812,12 +807,12 @@ void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed8888Mip0(CImVector* ds
     }
 }
 
-void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed8888Mip1(CImVector* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, int32_t alphaSlot, uint8_t* shadowMap) {
+void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed8888Mip1(CImVector* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, int32_t alphaSlot, const uint8_t* shadowMap) {
     CImVector* dst = dstBase + dstOffset;
 
     for (uint32_t y = 0; y < size; y += 2) {
-        uint8_t* shadowRow;
-        uint8_t* alphaRows[4];
+        const uint8_t* shadowRow;
+        const uint8_t* alphaRows[4];
         CMapRenderChunk::SetupAlphaRows(&shadowMap, &shadowRow, cursors, size, alphaRows);
 
         uint32_t x = 0;
@@ -880,12 +875,12 @@ void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed8888Mip1(CImVector* ds
     }
 }
 
-void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed4444Mip0(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, uint8_t* shadowMap) {
+void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed4444Mip0(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, const uint8_t* shadowMap) {
     uint16_t* dst = dstBase + dstOffset;
 
     for (uint32_t y = 0; y < size; y++) {
-        uint8_t* shadowRow;
-        uint8_t* alphaRows[4];
+        const uint8_t* shadowRow;
+        const uint8_t* alphaRows[4];
         CMapRenderChunk::SetupAlphaRows4444(size, &shadowRow, alphaRows, cursors, &shadowMap);
 
         for (uint32_t x = 0; x < size; x++) {
@@ -902,12 +897,12 @@ void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed4444Mip0(uint16_t* dst
     }
 }
 
-void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed4444Mip1(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, uint8_t* shadowMap) {
+void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed4444Mip1(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, const uint8_t* shadowMap) {
     uint16_t* dst = dstBase + dstOffset;
 
     for (uint32_t y = 0; y < size; y += 2) {
-        uint8_t* shadowRow;
-        uint8_t* alphaRows[4];
+        const uint8_t* shadowRow;
+        const uint8_t* alphaRows[4];
         CMapRenderChunk::SetupAlphaRows4444(size, &shadowRow, alphaRows, cursors, &shadowMap);
 
         uint32_t x = 0;
@@ -944,7 +939,7 @@ void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsFixed4444Mip1(uint16_t* dst
     }
 }
 
-void CMapRenderChunk::PackAlphaShadow4444(uint16_t* dst, uint8_t** alphaRows, uint8_t* shadowRow, uint32_t size) {
+void CMapRenderChunk::PackAlphaShadow4444(uint16_t* dst, const uint8_t** alphaRows, const uint8_t* shadowRow, uint32_t size) {
     uint16_t texel = 0;
     uint32_t x = 0;
 
@@ -962,10 +957,10 @@ void CMapRenderChunk::PackAlphaShadow4444(uint16_t* dst, uint8_t** alphaRows, ui
     dst[x] = texel;
 }
 
-void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsUnfixed4444Mip0(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, uint8_t* shadowMap) {
+void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsUnfixed4444Mip0(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, const uint8_t* shadowMap) {
     uint16_t* dst = dstBase + dstOffset;
-    uint8_t* shadowRow = nullptr;
-    uint8_t* alphaRows[4];
+    const uint8_t* shadowRow = nullptr;
+    const uint8_t* alphaRows[4];
 
     for (uint32_t y = 0; y < size - 1; y++) {
         CMapRenderChunk::SetupAlphaRows4444(size, &shadowRow, alphaRows, cursors, &shadowMap);
@@ -976,12 +971,12 @@ void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsUnfixed4444Mip0(uint16_t* d
     CMapRenderChunk::PackAlphaShadow4444(dst, alphaRows, shadowRow, size);
 }
 
-void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsUnfixed4444Mip1(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, uint8_t* shadowMap) {
+void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsUnfixed4444Mip1(uint16_t* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, const uint8_t* shadowMap) {
     uint16_t* dst = dstBase + dstOffset;
 
     for (uint32_t y = 0; y < size - 1; y += 2) {
-        uint8_t* shadowRow;
-        uint8_t* alphaRows[4];
+        const uint8_t* shadowRow;
+        const uint8_t* alphaRows[4];
         CMapRenderChunk::SetupAlphaRows4444(size, &shadowRow, alphaRows, cursors, &shadowMap);
 
         uint16_t* texel = dst;
@@ -1003,7 +998,7 @@ void __stdcall CMapRenderChunk::UnpackAlphaShadowBitsUnfixed4444Mip1(uint16_t* d
     }
 }
 
-void CMapRenderChunk::UnpackAlphaShadowBits(void* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, int32_t alphaSlot, uint8_t* shadowMap, int32_t genFormat, int32_t doNotFixAlphaMap) {
+void CMapRenderChunk::UnpackAlphaShadowBits(void* dstBase, int32_t dstOffset, int32_t dstPitch, uint32_t size, SLayerAlpha* cursors, int32_t alphaSlot, const uint8_t* shadowMap, int32_t genFormat, int32_t doNotFixAlphaMap) {
     if (doNotFixAlphaMap) {
         if (genFormat == 3) {
             if (this->m_layerFlags & RENDER_FLAGS::FLAG_BLEND_MIP1) {
@@ -1033,9 +1028,9 @@ void CMapRenderChunk::UnpackAlphaShadowBits(void* dstBase, int32_t dstOffset, in
     }
 }
 
-void __stdcall CMapRenderChunk::RecreateAlphaBitsFixed8888Mip0(CImVector* dst, uint32_t size, SLayerAlpha* layer, uint8_t* shadowMap) {
+void __stdcall CMapRenderChunk::RecreateAlphaBitsFixed8888Mip0(CImVector* dst, uint32_t size, SLayerAlpha* layer, const uint8_t* shadowMap) {
     for (uint32_t y = 0; y < size; y++) {
-        uint8_t* shadowRow;
+        const uint8_t* shadowRow;
 
         if (shadowMap) {
             shadowRow = shadowMap;
@@ -1044,9 +1039,9 @@ void __stdcall CMapRenderChunk::RecreateAlphaBitsFixed8888Mip0(CImVector* dst, u
             shadowRow = s_defaultShadowRow;
         }
 
-        uint8_t* alphaRow;
+        const uint8_t* alphaRow;
 
-        if (layer->m_flags & SMLayer::LAYER_FLAGS::ALPHA_MAP_COMPRESSED) {
+        if (layer->m_flags & TerrainLayer::F_WEIGHTS_PACKED) {
             alphaRow = s_alphaRowBuf[0];
             layer->m_alpha = CMapRenderChunk::DecodeAlphaRLE(layer->m_alpha, s_alphaRowBuf[0], size);
         } else {
@@ -1072,9 +1067,9 @@ void __stdcall CMapRenderChunk::RecreateAlphaBitsFixed8888Mip0(CImVector* dst, u
     }
 }
 
-void __stdcall CMapRenderChunk::RecreateAlphaBitsFixed8888Mip1(CImVector* dst, uint32_t size, SLayerAlpha* layer, uint8_t* shadowMap) {
+void __stdcall CMapRenderChunk::RecreateAlphaBitsFixed8888Mip1(CImVector* dst, uint32_t size, SLayerAlpha* layer, const uint8_t* shadowMap) {
     for (uint32_t y = 0; y < size; y += 2) {
-        uint8_t* shadowRow;
+        const uint8_t* shadowRow;
 
         if (shadowMap) {
             shadowRow = shadowMap;
@@ -1083,9 +1078,9 @@ void __stdcall CMapRenderChunk::RecreateAlphaBitsFixed8888Mip1(CImVector* dst, u
             shadowRow = s_defaultShadowRow;
         }
 
-        uint8_t* alphaRow;
+        const uint8_t* alphaRow;
 
-        if (layer->m_flags & SMLayer::LAYER_FLAGS::ALPHA_MAP_COMPRESSED) {
+        if (layer->m_flags & TerrainLayer::F_WEIGHTS_PACKED) {
             alphaRow = s_alphaRowBuf[0];
             layer->m_alpha = CMapRenderChunk::DecodeAlphaRLE(layer->m_alpha, s_alphaRowBuf[0], size);
         } else {
@@ -1132,7 +1127,7 @@ void __stdcall CMapRenderChunk::RecreateAlphaBitsFixed8888Mip1(CImVector* dst, u
                 shadowMap += size >> 3;
             }
 
-            if (layer->m_flags & SMLayer::LAYER_FLAGS::ALPHA_MAP_COMPRESSED) {
+            if (layer->m_flags & TerrainLayer::F_WEIGHTS_PACKED) {
                 layer->m_alpha = CMapRenderChunk::DecodeAlphaRLE(layer->m_alpha, s_alphaRowBuf[0], size);
             } else {
                 layer->m_alpha += size;
@@ -1144,7 +1139,7 @@ void __stdcall CMapRenderChunk::RecreateAlphaBitsFixed8888Mip1(CImVector* dst, u
                 shadowMap += size >> 3;
             }
 
-            if (layer->m_flags & SMLayer::LAYER_FLAGS::ALPHA_MAP_COMPRESSED) {
+            if (layer->m_flags & TerrainLayer::F_WEIGHTS_PACKED) {
                 layer->m_alpha = CMapRenderChunk::DecodeAlphaRLE(layer->m_alpha, s_alphaRowBuf[0], size);
             } else {
                 layer->m_alpha += size;
@@ -1153,13 +1148,13 @@ void __stdcall CMapRenderChunk::RecreateAlphaBitsFixed8888Mip1(CImVector* dst, u
     }
 }
 
-void CMapRenderChunk::UnpackAlphaBitsFixed8888Mip0(CImVector* dst, uint32_t size, uint8_t* shadowMap) {
+void CMapRenderChunk::UnpackAlphaBitsFixed8888Mip0(CImVector* dst, uint32_t size, const uint8_t* shadowMap) {
     SLayerAlpha layers[4];
     this->CollectLayerAlphaPtrs(this->m_chunks[0], layers);
 
     for (uint32_t y = 0; y < size; y++) {
-        uint8_t* shadowRow;
-        uint8_t* alphaRows[4];
+        const uint8_t* shadowRow;
+        const uint8_t* alphaRows[4];
         CMapRenderChunk::SetupAlphaRows(&shadowMap, &shadowRow, layers, size, alphaRows);
 
         for (uint32_t x = 0; x < size; x++) {
@@ -1180,13 +1175,13 @@ void CMapRenderChunk::UnpackAlphaBitsFixed8888Mip0(CImVector* dst, uint32_t size
     }
 }
 
-void CMapRenderChunk::UnpackAlphaBitsFixed8888Mip1(CImVector* dst, uint32_t size, uint8_t* shadowMap) {
+void CMapRenderChunk::UnpackAlphaBitsFixed8888Mip1(CImVector* dst, uint32_t size, const uint8_t* shadowMap) {
     SLayerAlpha layers[4];
     this->CollectLayerAlphaPtrs(this->m_chunks[0], layers);
 
     for (uint32_t y = 0; y < size; y += 2) {
-        uint8_t* shadowRow;
-        uint8_t* alphaRows[4];
+        const uint8_t* shadowRow;
+        const uint8_t* alphaRows[4];
         CMapRenderChunk::SetupAlphaRows(&shadowMap, &shadowRow, layers, size, alphaRows);
 
         uint32_t x = 0;
@@ -1233,7 +1228,7 @@ void CMapRenderChunk::UnpackAlphaBitsFixed8888Mip1(CImVector* dst, uint32_t size
     }
 }
 
-void CMapRenderChunk::UnpackAlphaBits(void* pixels, uint32_t size, SLayerAlpha* layerAlpha, uint8_t* shadowMap, int32_t layerMode, int32_t bigAlpha) {
+void CMapRenderChunk::UnpackAlphaBits(void* pixels, uint32_t size, SLayerAlpha* layerAlpha, const uint8_t* shadowMap, int32_t layerMode, int32_t bigAlpha) {
     STORM_ASSERT(pixels);
 
 #if defined(WOWDECOMP_ASSERTIONS)
@@ -1290,23 +1285,23 @@ void CMapRenderChunk::CreateChunkLayerTex(CMapRenderChunkLayer* layer) {
 
     int32_t genFormat = 3;
 
-    if (CMap::header.flags & SMMapHeader::MAP_FLAGS::BIG_ALPHA) {
+    if (CMap::s_map.BigWeights()) {
         genFormat = 2;
     }
 
     CMapChunk* chunk = this->m_chunks[0];
-    SMLayer* chunkLayer = &chunk->layers[static_cast<uint16_t>(layer->layerIndex)];
+    const TerrainLayer* chunkLayer = &chunk->layers[static_cast<uint16_t>(layer->layerIndex)];
     uint32_t layerFlags = chunkLayer->flags;
-    uint8_t* alphaData = nullptr;
+    const uint8_t* alphaData = nullptr;
 
-    if (layerFlags & SMLayer::LAYER_FLAGS::USE_ALPHA_MAP) {
-        alphaData = &chunk->additionalShadowmap[chunkLayer->offsetInMCAL];
+    if (layerFlags & TerrainLayer::F_HAS_WEIGHTS) {
+        alphaData = chunk->Weights(*chunkLayer);
     }
 
-    uint32_t chunkFlags = chunk->header->flags;
-    uint8_t* shadowMap = nullptr;
+    uint32_t chunkFlags = chunk->data->flags;
+    const uint8_t* shadowMap = nullptr;
 
-    if ((chunkFlags & SMChunk::FLAGS::HAS_SHADOW_MAP) && (CWorld::enables & Enables::Enable_Shadow)) {
+    if ((chunkFlags & TerrainChunk::F_SHADOWS) && (CWorld::enables & Enables::Enable_Shadow)) {
         shadowMap = chunk->shadowMap;
     }
 
@@ -1315,10 +1310,10 @@ void CMapRenderChunk::CreateChunkLayerTex(CMapRenderChunkLayer* layer) {
     layerAlpha.m_alpha = alphaData;
 
     CMapArea* area = static_cast<CMapArea*>(chunk->m_parentLinkList.Head()->ref);
-    this->UnpackAlphaBits(CMapRenderChunk::s_defaultTex, 64 >> area->header->mampValue, &layerAlpha, shadowMap, genFormat, chunkFlags & SMChunk::FLAGS::DO_NOT_FIX_ALPHA_MAP);
+    this->UnpackAlphaBits(CMapRenderChunk::s_defaultTex, 64 >> area->tile->weightsShift, &layerAlpha, shadowMap, genFormat, chunkFlags & TerrainChunk::F_WEIGHTS_COMPLETE);
 }
 
-static inline void UnpackShadowBits(CMapRenderChunk* renderChunk, uint16_t* pixels, uint32_t size, uint8_t* shadow) {
+static inline void UnpackShadowBits(CMapRenderChunk* renderChunk, uint16_t* pixels, uint32_t size, const uint8_t* shadow) {
     STORM_ASSERT(pixels);
     STORM_ASSERT(shadow);
 
@@ -1331,14 +1326,14 @@ static inline void UnpackShadowBits(CMapRenderChunk* renderChunk, uint16_t* pixe
 
 void CMapRenderChunk::CreateShadowTex() {
     CMapChunk* chunk = this->m_chunks[0];
-    uint8_t* shadowMap = nullptr;
+    const uint8_t* shadowMap = nullptr;
 
-    if (chunk->header->flags & SMChunk::FLAGS::HAS_SHADOW_MAP) {
+    if (chunk->data->flags & TerrainChunk::F_SHADOWS) {
         shadowMap = chunk->shadowMap;
     }
 
     CMapArea* area = static_cast<CMapArea*>(chunk->m_parentLinkList.Head()->ref);
-    uint32_t size = 64 >> area->header->mampValue;
+    uint32_t size = 64 >> area->tile->weightsShift;
 
     UnpackShadowBits(this, reinterpret_cast<uint16_t*>(CMapRenderChunk::s_defaultTex), size, shadowMap);
 }
@@ -1346,13 +1341,13 @@ void CMapRenderChunk::CreateShadowTex() {
 void CMapRenderChunk::CreateShaderTexture() {
     int32_t genFormat = 3;
 
-    if (CMap::header.flags & SMMapHeader::MAP_FLAGS::BIG_ALPHA) {
+    if (CMap::s_map.BigWeights()) {
         genFormat = 2;
     }
 
     CMapChunk* chunk = this->m_chunks[0];
-    uint32_t layerCount = chunk->header->nLayers;
-    uint8_t* shadowMap = nullptr;
+    uint32_t layerCount = chunk->layers.size();
+    const uint8_t* shadowMap = nullptr;
     SLayerAlpha layerAlphas[4];
     layerAlphas[0].m_alpha = nullptr;
     layerAlphas[1].m_alpha = nullptr;
@@ -1362,21 +1357,21 @@ void CMapRenderChunk::CreateShaderTexture() {
     for (uint32_t i = 0; i < layerCount; i++) {
         uint32_t layerFlags = chunk->layers[i].flags;
 
-        if (layerFlags & SMLayer::LAYER_FLAGS::USE_ALPHA_MAP) {
-            layerAlphas[i].m_alpha = &chunk->additionalShadowmap[chunk->layers[i].offsetInMCAL];
+        if (layerFlags & TerrainLayer::F_HAS_WEIGHTS) {
+            layerAlphas[i].m_alpha = chunk->Weights(chunk->layers[i]);
         }
 
         layerAlphas[i].m_flags = layerFlags;
     }
 
-    uint32_t chunkFlags = chunk->header->flags;
+    uint32_t chunkFlags = chunk->data->flags;
 
-    if ((chunkFlags & SMChunk::FLAGS::HAS_SHADOW_MAP) && (CWorld::enables & Enables::Enable_Shadow)) {
+    if ((chunkFlags & TerrainChunk::F_SHADOWS) && (CWorld::enables & Enables::Enable_Shadow)) {
         shadowMap = chunk->shadowMap;
     }
 
     CMapArea* area = static_cast<CMapArea*>(chunk->m_parentLinkList.Head()->ref);
-    int32_t size = 64 >> area->header->mampValue;
+    int32_t size = 64 >> area->tile->weightsShift;
     int32_t pitch = size;
 
     if (this->m_batchFlags & BATCH_FLAGS::BATCH_PAIR_HORIZONTAL) {
@@ -1387,32 +1382,33 @@ void CMapRenderChunk::CreateShaderTexture() {
         pitch >>= 1;
     }
 
-    this->UnpackAlphaShadowBits(CMapRenderChunk::s_defaultTex, 0, pitch, size, layerAlphas, 0, shadowMap, genFormat, chunkFlags & SMChunk::FLAGS::DO_NOT_FIX_ALPHA_MAP);
+    this->UnpackAlphaShadowBits(CMapRenderChunk::s_defaultTex, 0, pitch, size, layerAlphas, 0, shadowMap, genFormat, chunkFlags & TerrainChunk::F_WEIGHTS_COMPLETE);
 
     if (!this->m_chunks[1]) {
         return;
     }
 
-    SMChunk* header = this->m_chunks[1]->header;
+    const TerrainChunk* header = this->m_chunks[1]->data;
     int32_t alphaSlot = 0;
     layerAlphas[0].m_alpha = nullptr;
     layerAlphas[1].m_alpha = nullptr;
     layerAlphas[2].m_alpha = nullptr;
     layerAlphas[3].m_alpha = nullptr;
-    uint32_t chunkLayerCount = header->nLayers;
+    // The layers the chunk draws, which are not all it has when it has more than the drawing blends.
+    uint32_t chunkLayerCount = static_cast<uint32_t>(this->m_chunks[1]->layers.size());
 
     for (uint32_t chunkLayerIndex = 0; chunkLayerIndex < chunkLayerCount; chunkLayerIndex++) {
-        SMLayer* chunkLayer = &this->m_chunks[1]->layers[chunkLayerIndex];
+        const TerrainLayer* chunkLayer = &this->m_chunks[1]->layers[chunkLayerIndex];
 
         for (uint32_t j = 0; j < this->m_nLayers; j++) {
-            if (this->m_layers[j].textureId != chunkLayer->textureId) {
+            if (this->m_layers[j].textureId != chunkLayer->texture) {
                 continue;
             }
 
             uint32_t layerFlags = chunkLayer->flags;
 
-            if (layerFlags & SMLayer::LAYER_FLAGS::USE_ALPHA_MAP) {
-                layerAlphas[j].m_alpha = &this->m_chunks[1]->additionalShadowmap[chunkLayer->offsetInMCAL];
+            if (layerFlags & TerrainLayer::F_HAS_WEIGHTS) {
+                layerAlphas[j].m_alpha = this->m_chunks[1]->Weights(*chunkLayer);
             }
 
             layerAlphas[j].m_flags = layerFlags;
@@ -1427,9 +1423,9 @@ void CMapRenderChunk::CreateShaderTexture() {
     }
 
     uint32_t chunk2Flags = header->flags;
-    uint8_t* shadowMap2 = nullptr;
+    const uint8_t* shadowMap2 = nullptr;
 
-    if ((chunk2Flags & SMChunk::FLAGS::HAS_SHADOW_MAP) && (CWorld::enables & Enables::Enable_Shadow)) {
+    if ((chunk2Flags & TerrainChunk::F_SHADOWS) && (CWorld::enables & Enables::Enable_Shadow)) {
         shadowMap2 = this->m_chunks[1]->shadowMap;
     }
 
@@ -1449,7 +1445,7 @@ void CMapRenderChunk::CreateShaderTexture() {
         }
     }
 
-    this->UnpackAlphaShadowBits(CMapRenderChunk::s_defaultTex, offset, pitch, size, layerAlphas, alphaSlot, shadowMap2, genFormat, chunk2Flags & SMChunk::FLAGS::DO_NOT_FIX_ALPHA_MAP);
+    this->UnpackAlphaShadowBits(CMapRenderChunk::s_defaultTex, offset, pitch, size, layerAlphas, alphaSlot, shadowMap2, genFormat, chunk2Flags & TerrainChunk::F_WEIGHTS_COMPLETE);
 }
 
 void CMapRenderChunk::UpdateLayerGxTexture(EGxTexCommand cmd, uint32_t w, uint32_t h, uint32_t d, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
@@ -1466,7 +1462,7 @@ void CMapRenderChunk::UpdateLayerGxTexture(EGxTexCommand cmd, uint32_t w, uint32
 
     uint32_t stride = 4 * w;
 
-    if (!(CMap::header.flags & SMMapHeader::MAP_FLAGS::BIG_ALPHA)) {
+    if (!CMap::s_map.BigWeights()) {
         stride = 2 * w;
     }
 
@@ -1500,7 +1496,7 @@ void CMapRenderChunk::UpdateShaderGxTexture(EGxTexCommand cmd, uint32_t w, uint3
 
     uint32_t stride = 4 * w;
 
-    if (!(CMap::header.flags & SMMapHeader::MAP_FLAGS::BIG_ALPHA)) {
+    if (!CMap::s_map.BigWeights()) {
         stride = 2 * w;
     }
 
@@ -1516,16 +1512,16 @@ void CMapRenderChunk::AllocLayerTexture(CMapRenderChunkLayer* layer) {
 
     layer->blendTexture = nullptr;
 
-    uint32_t bigAlpha = (CMap::header.flags & SMMapHeader::MAP_FLAGS::BIG_ALPHA) != 0;
+    uint32_t bigAlpha = CMap::s_map.BigWeights();
     int32_t baseLayer = bigAlpha && layer->layerIndex == 0;
 
-    if (!(layer->flags & SMLayer::LAYER_FLAGS::USE_ALPHA_MAP) && !baseLayer) {
+    if (!(layer->flags & TerrainLayer::F_HAS_WEIGHTS) && !baseLayer) {
         return;
     }
 
     CMapChunk* chunk = this->m_chunks[0];
-    int32_t width = 64 >> static_cast<CMapArea*>(chunk->m_parentLinkList.Head()->ref)->header->mampValue;
-    int32_t height = 64 >> static_cast<CMapArea*>(chunk->m_parentLinkList.Head()->ref)->header->mampValue;
+    int32_t width = 64 >> chunk->tile->weightsShift;
+    int32_t height = 64 >> chunk->tile->weightsShift;
 
     if (this->m_layerFlags & RENDER_FLAGS::FLAG_BLEND_MIP1) {
         width /= 2;
@@ -1559,11 +1555,11 @@ void CMapRenderChunk::AllocShadowTexture() {
 
     CMapChunk* chunk = this->m_chunks[0];
 
-    if (!(chunk->header->flags & SMChunk::FLAGS::HAS_SHADOW_MAP)) {
+    if (!(chunk->data->flags & TerrainChunk::F_SHADOWS)) {
         return;
     }
 
-    int32_t width = 64 >> static_cast<CMapArea*>(chunk->m_parentLinkList.Head()->ref)->header->mampValue;
+    int32_t width = 64 >> chunk->tile->weightsShift;
     int32_t height = width;
 
     if (this->m_layerFlags & RENDER_FLAGS::FLAG_BLEND_MIP1) {
@@ -1583,7 +1579,7 @@ void CMapRenderChunk::AllocShaderTexture() {
 
     this->m_shaderTexture = nullptr;
 
-    int32_t width = 64 >> static_cast<CMapArea*>(this->m_chunks[0]->m_parentLinkList.Head()->ref)->header->mampValue;
+    int32_t width = 64 >> this->m_chunks[0]->tile->weightsShift;
     int32_t height = width;
 
     if (this->m_layerFlags & RENDER_FLAGS::FLAG_BLEND_MIP1) {
@@ -1599,7 +1595,7 @@ void CMapRenderChunk::AllocShaderTexture() {
 
     HTEXTURE texture;
 
-    if (CMap::header.flags & SMMapHeader::MAP_FLAGS::BIG_ALPHA) {
+    if (CMap::s_map.BigWeights()) {
         texture = CMapRenderChunk::AllocTexture(width, height, this, CMapRenderChunk::UpdateShaderGxTexture, GxTex_Argb8888, GxTex_Argb8888);
     } else {
         texture = CMapRenderChunk::AllocTexture(width, height, this, CMapRenderChunk::UpdateShaderGxTexture, GxTex_Argb4444, GxTex_Argb4444);
@@ -1629,7 +1625,7 @@ void CMapRenderChunk::AllocLayerTextures() {
                     this->AllocLayerTexture(&this->m_layers[i]);
                 }
 
-                if (!(CMap::header.flags & SMMapHeader::MAP_FLAGS::BIG_ALPHA)) {
+                if (!CMap::s_map.BigWeights()) {
                     this->AllocShadowTexture();
                 }
             }

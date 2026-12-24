@@ -30,6 +30,7 @@
 #include "engine/services/SysMessage.h"
 #include "engine/storm/storm.h"
 #include "engine/math/crandom.h"
+#include "engine/models/ModelGroups.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/app/Client.h"
 #include "game/app/console/ConsoleDevice.h"
@@ -43,8 +44,11 @@
 #include "game/world/shadows/shadow.h"
 #include "game/app/WowSysMessageOutput.h"
 #include "tools/render-bench/Buildings.h"
+#include "tools/render-bench/Terrain.h"
 #include "tools/render-bench/Clock.h"
 #include "tools/render-bench/Device.h"
+#include "tools/render-bench/Groups.h"
+#include "tools/render-bench/Materials.h"
 #include "tools/render-bench/Entities.h"
 #include "tools/render-bench/Formula.h"
 #include "tools/render-bench/Image.h"
@@ -88,8 +92,12 @@ static const char USAGE[] =
     "  -cvar <name=value> any setting of the client; can be repeated\n"
     "  -turn <name=value> changes a setting halfway through the frames measured, and prints how long the frames after take;\n"
     "                     can be repeated, for changes at once: the last may be gxRestart=\n"
+    "  -early <name=value> the same halfway through each warm-up, before the picture. Of both, a name that starts with WOW_\n"
+    "                     is a variable of the environment\n"
     "  -formula <draws>   no scene: compares the first world program of our own with the game's, on pictures of the same\n"
     "                     objects, then times both, on that many small objects and on a few large ones\n"
+    "  -sizes <building>  places the building at size 1, 2 and 0.5 over each scene and compares what the world answers of it\n"
+    "  -ground <yards>    checks the ground around the camera of each scene against the heights of its files\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
     "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"
     "  -shadows 1         compares what the game's program and ours draw in the shadow of the maps of each scene, in place of\n"
@@ -103,6 +111,9 @@ static const char USAGE[] =
     "  -particles 2       compares the quads of all the emitters of each scene, after its picture\n"
     "  -plain <n>         each n-th emitter of the scenes has one colour in place of its texture\n"
     "  -device 1          no scene: small drawings with one right answer for the depth bias and the occlusion queries\n"
+    "  -materials 1       no scene: the materials our programs draw some models of the game with, as their textures change\n"
+    "  -groups <n>        no scene: each n-th model of the archives, three copies drawn in groups, compared with the same drawn one by\n"
+    "                     one by the programs of the game; needs the debug features\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
     "    map: its ID or its folder's name; yaw: degrees from north to west; pitch: degrees up; time: HH:MM\n"
@@ -115,6 +126,10 @@ static const char USAGE[] =
     "    * count x y z facing spacing columns scale display[:weapon] ...\n"
     "      a block of them. x y z: the middle of its first row, the next ones behind it; the displays, then four\n"
     "      animations (stand, run, walk, ready) and the phases, take turns\n"
+    "RenderBench64 -data <Data folder> -terrain <seconds> [-run <folder>]\n"
+    "  reads every map, tile and low detail of the archives with the client's readers and prints the counts and the\n"
+    "  refusals, then reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was\n"
+    "  refused or has a chunk no reader knows\n"
     "RenderBench64 -data <Data folder> -buildings <seconds> [-run <folder>]\n"
     "  reads every building of the archives with the client's readers and prints the counts and the refusals, then\n"
     "  reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was refused\n"
@@ -229,6 +244,7 @@ struct Options {
     std::string restart;
     /// Settings to change while frames are measured, as commands of the console.
     std::vector<std::string> turns;
+    std::vector<std::string> earlyTurns;
     std::string run = ".";
     std::string out;
     std::string scenes;
@@ -250,12 +266,22 @@ struct Options {
     uint32_t plain = 0;
     /// In place of the scenes: the small drawings of Device.h.
     int32_t device = 0;
+    /// In place of the scenes: the checks of Materials.h.
+    int32_t materials = 0;
+    /// In place of the scenes: draws one of so many models (Groups.h); 0 for none.
+    uint32_t groups = 0;
     /// Points asked around the camera of each scene; 0 for none.
     uint32_t queries = 0;
+    /// Yards around the camera of each scene where the ground is checked against the heights of its files; 0 for none.
+    float ground = 0.0f;
+    /// A building placed at size 1 and 2 over each scene, to compare what the world answers about it; empty for none.
+    std::string sizes;
     /// In place of the pictures of the scenes: their shadow maps, read by both programs (Shadows.h).
     int32_t shadows = 0;
     /// Reads the buildings in place of drawing; seconds of damaged copies.
     int32_t buildings = -1;
+    /// Reads the ground in place of drawing; seconds of damaged copies.
+    int32_t terrain = -1;
     /// Buildings drawn alone, in place of the scenes.
     std::vector<std::string> building;
     /// Buildings drawn alone from inside their first liquid.
@@ -453,8 +479,15 @@ static void WriteResults(const Scene& scene) {
     printf("%-14s average %7.3f ms, median %7.3f, 99%% %7.3f; main thread %7.3f, present %7.3f, sleep %7.3f; GPU %7.3f; %5.0f draws, %8.0f primitives; loaded in %.1f s",
         scene.name.c_str(), total / count, median, slowest, (total - present - sleep) / count, present / count, sleep / count, gpu / count, draws / count, primitives / count, s_loadSeconds);
 
+    printf("; longest frame %.3f", totals.back());
+
     if (!scene.creatures.empty()) {
         printf("; %zu creatures: %.1f drawn, %.1f culled, %.1f not reached", scene.creatures.size(), drawn / count, culled / count, unseen / count);
+    }
+
+    // Of the last frame.
+    if (const ModelGroups::Counts& groups = ModelGroups::LastCounts(); groups.elements || groups.left) {
+        printf("; %u batches of models in %u groups, %u of one, %u of these of joined parts; %u batches left to the game's programs", groups.elements, groups.groups, groups.alone, groups.joined, groups.left);
     }
 
     putchar('\n');
@@ -482,6 +515,18 @@ static void Restart() {
     SStrPrintf(command, sizeof(command), "gxResolution %s", s_options.restart.c_str());
     ConsoleCommandExecute(command, 0);
     ConsoleCommandExecute("gxRestart", 0);
+}
+
+/** Makes the changes of -turn or -early. */
+static void ChangeSettings(const std::vector<std::string>& changes) {
+    for (const std::string& change : changes) {
+        if (change.starts_with("WOW_")) {
+            const size_t space = change.find(' ');
+            SetEnvironmentVariableA(change.substr(0, space).c_str(), change.c_str() + space + 1);
+        } else {
+            ConsoleCommandExecute(change.c_str(), 0);
+        }
+    }
 }
 
 /** Prints how long the first frames after -turn were, between those before and those long after. */
@@ -735,6 +780,36 @@ static void PaintDevice() {
     }
 }
 
+/** A frame of -materials. */
+static void PaintMaterials() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const MATERIALS_STATE state = MaterialsPaint();
+
+    if (state != MATERIALS_RUNNING) {
+        s_exitCode = state == MATERIALS_RIGHT ? EXIT_DONE : EXIT_SCENE;
+        SetStep(STEP_DONE);
+        EventPostCloseEx(s_context);
+    }
+}
+
+/** A frame of -groups. */
+static void PaintGroups() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    const GROUPS_STATE state = GroupsPaint(s_options.groups, s_options.out);
+
+    if (state != GROUPS_RUNNING) {
+        s_exitCode = state == GROUPS_ALIKE ? EXIT_DONE : EXIT_SCENE;
+        SetStep(STEP_DONE);
+        EventPostCloseEx(s_context);
+    }
+}
+
 /** A frame of -particles 1. */
 static void PaintParticles() {
     if (s_step == STEP_DONE) {
@@ -783,6 +858,16 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
 
     if (s_options.device) {
         PaintDevice();
+        return;
+    }
+
+    if (s_options.materials) {
+        PaintMaterials();
+        return;
+    }
+
+    if (s_options.groups) {
+        PaintGroups();
         return;
     }
 
@@ -860,6 +945,24 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
                 if (!QueriesWrite(path.c_str(), C3Vector(scene.position[0], scene.position[1], scene.position[2]), s_options.queries)) {
                     printf("%s: could not write %s\n", scene.name.c_str(), path.c_str());
                     s_exitCode = EXIT_SCENE;
+                }
+            }
+
+            if (s_scenes[s_scene].building.empty()) {
+                TerrainCheckCamera(s_scenes[s_scene].name.c_str(), s_scenes[s_scene].position[0], s_scenes[s_scene].position[1], s_scenes[s_scene].position[2]);
+
+                // High over the scene, where nothing else stands.
+                if (!s_options.sizes.empty() && !TerrainCheckSizes(s_options.sizes.c_str(), s_scenes[s_scene].position[0], s_scenes[s_scene].position[1],
+                        s_scenes[s_scene].position[2] + 800.0f, 4000)) {
+                    s_exitCode = EXIT_SCENE;
+                }
+            }
+
+            if (s_options.ground > 0.0f && s_scenes[s_scene].building.empty()) {
+                TerrainCheckGround(s_scenes[s_scene].name.c_str(), s_scenes[s_scene].position[0], s_scenes[s_scene].position[1], s_options.ground);
+
+                if (s_options.memory) {
+                    WorldPrintMemory(s_scenes[s_scene].name.c_str());
                 }
             }
 
@@ -950,6 +1053,8 @@ void __wrap__Z14GxScenePresentv() {
 
         s_frames.clear();
         SetStep(STEP_MEASURE);
+    } else if (s_step == STEP_WARM_UP && s_stepFrames == s_options.warmup / 2 && !s_options.earlyTurns.empty()) {
+        ChangeSettings(s_options.earlyTurns);
     } else if (s_step == STEP_WARM_UP && !s_scene && s_stepFrames == s_options.warmup / 2 && !s_options.restart.empty()) {
         Restart();
     } else if (s_step == STEP_MEASURE) {
@@ -967,9 +1072,7 @@ void __wrap__Z14GxScenePresentv() {
         }
 
         if (s_frames.size() == s_options.frames / 2) {
-            for (const std::string& command : s_options.turns) {
-                ConsoleCommandExecute(command.c_str(), 0);
-            }
+            ChangeSettings(s_options.turns);
         }
 
         if (s_frames.size() >= s_options.frames) {
@@ -1154,6 +1257,13 @@ static int RunEngine() {
     if (!StartupOpenData((s_options.data + "\\").c_str())) {
         printf("no game data in %s\\Data\n", s_options.data.c_str());
         return EXIT_START;
+    }
+
+    if (s_options.terrain >= 0) {
+        const bool read = TerrainCheck(static_cast<uint32_t>(s_options.terrain));
+        StartupCloseData();
+        s_step = STEP_DONE;
+        return read ? EXIT_DONE : EXIT_SCENE;
     }
 
     if (s_options.buildings >= 0) {
@@ -1635,6 +1745,8 @@ static int Run(int argc, char** argv) {
             s_options.buildingLiquid.push_back(value);
         } else if (option == "-building") {
             s_options.building.push_back(value);
+        } else if (option == "-terrain") {
+            s_options.terrain = std::max(atoi(value), 0);
         } else if (option == "-building-list") {
             if (!ReadBuildingList(value)) {
                 return EXIT_ARGUMENTS;
@@ -1656,6 +1768,10 @@ static int Run(int argc, char** argv) {
             s_options.unready = atoi(value);
         } else if (option == "-buildings") {
             s_options.buildings = std::max(atoi(value), 0);
+        } else if (option == "-sizes") {
+            s_options.sizes = value;
+        } else if (option == "-ground") {
+            s_options.ground = static_cast<float>(atof(value));
         } else if (option == "-queries") {
             s_options.queries = static_cast<uint32_t>(atoi(value));
         } else if (option == "-pictures") {
@@ -1672,11 +1788,18 @@ static int Run(int argc, char** argv) {
             s_options.plain = static_cast<uint32_t>(std::max(atoi(value), 0));
         } else if (option == "-device") {
             s_options.device = atoi(value);
+        } else if (option == "-materials") {
+            s_options.materials = atoi(value);
+        } else if (option == "-groups") {
+            s_options.groups = static_cast<uint32_t>(std::max(atoi(value), 0));
         } else if (option == "-move" && sscanf(value, "%f,%f,%f,%f", &s_options.move[0], &s_options.move[1], &s_options.move[2], &s_options.move[3]) == 4) {
             continue;
         } else if (option == "-turn" && strchr(value, '=')) {
             s_options.turns.emplace_back(value);
             s_options.turns.back()[strchr(value, '=') - value] = ' ';
+        } else if (option == "-early" && strchr(value, '=')) {
+            s_options.earlyTurns.emplace_back(value);
+            s_options.earlyTurns.back()[strchr(value, '=') - value] = ' ';
         } else if (option == "-cvar" && strchr(value, '=')) {
             s_options.cvars.push_back(value);
         } else {

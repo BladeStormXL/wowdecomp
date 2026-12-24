@@ -156,6 +156,7 @@ void WorldTables::EndFrame() {
             numbers->Collect(*this->m_frames);
         }
 
+        this->EndMarks();
         this->m_styles.EndFrame(lastUse);
         this->m_styles.Collect(*this->m_frames);
     }
@@ -259,17 +260,26 @@ uint32_t WorldTables::AddShadow(const ShadowGpu& shadow) {
 }
 
 uint32_t WorldTables::AddLight(LightGpu light, std::span<const LocalLightGpu> locals) {
-    light.shadow = this->Resolve(light.shadow);
-    light.inside = this->Resolve(light.inside);
-    light.firstLocal = this->Add<LocalLightGpu>(&Frame::locals, locals);
-    light.localCount = light.firstLocal ? static_cast<uint32_t>(locals.size()) : 0;
+    light.firstLocal = 0;
+    light.localCount = static_cast<uint32_t>(locals.size());
+    return this->AddLights({ &light, 1 }, locals);
+}
 
-    // Without its local lights the setting would be another one.
-    if (!light.firstLocal && !locals.empty()) {
+uint32_t WorldTables::AddLights(std::span<LightGpu> lights, std::span<const LocalLightGpu> locals) {
+    const uint32_t firstLocal = this->Add<LocalLightGpu>(&Frame::locals, locals);
+
+    // Without its local lights a setting would be another one.
+    if (!firstLocal && !locals.empty()) {
         return 0;
     }
 
-    return this->Tagged(this->Add<LightGpu>(&Frame::lights, { &light, 1 }));
+    for (LightGpu& light : lights) {
+        light.shadow = this->Resolve(light.shadow);
+        light.inside = this->Resolve(light.inside);
+        light.firstLocal = light.localCount ? firstLocal + light.firstLocal : 0;
+    }
+
+    return this->Tagged(this->Add<LightGpu>(&Frame::lights, lights));
 }
 
 uint32_t WorldTables::AddObjects(std::span<const ObjectGpu> objects) {
@@ -290,7 +300,59 @@ uint32_t WorldTables::AddParameters(std::span<const C4Vector> rows) {
     return this->Tagged(this->Add(&Frame::parameters, rows));
 }
 
+void WorldTables::MarkTextures(uint32_t time) {
+    this->m_markTime = time;
+    this->m_markNext = true;
+}
+
+uint32_t WorldTables::LastUse(uint32_t texture) {
+    const std::lock_guard lock(this->m_mutex);
+    return texture && texture < this->m_textureUses.size() ? this->m_textureUses[texture] : 0;
+}
+
+void WorldTables::MarkMaterials(std::span<const InstanceGpu> instances) {
+    const std::lock_guard lock(this->m_mutex);
+    this->m_drawnMaterials.resize(this->m_materials.size());
+
+    for (const InstanceGpu& instance : instances) {
+        if (instance.material < this->m_drawnMaterials.size()) {
+            this->m_drawnMaterials[instance.material] = true;
+        }
+    }
+}
+
+/**
+ * At the end of a frame, with m_mutex held.
+ */
+void WorldTables::EndMarks() {
+    if (this->m_marking) {
+        this->m_textureUses.resize(this->m_textures.size());
+
+        for (size_t material = 0; material < this->m_drawnMaterials.size(); material++) {
+            if (!this->m_drawnMaterials[material]) {
+                continue;
+            }
+
+            for (const uint32_t word : this->m_materials[material].textures) {
+                // Zero is the word of a texture the material does not have.
+                if (const uint32_t texture = word & GXVK_TEXTURE_NUMBER_MASK) {
+                    this->m_textureUses[texture] = this->m_markTime;
+                }
+            }
+        }
+
+        this->m_drawnMaterials.clear();
+    }
+
+    this->m_marking = this->m_markNext;
+    this->m_markNext = false;
+}
+
 uint32_t WorldTables::AddInstances(std::span<const InstanceGpu> instances) {
+    if (this->m_marking.load(std::memory_order_relaxed)) {
+        this->MarkMaterials(instances);
+    }
+
 #ifdef WOWDECOMP_ASSERTIONS
     std::vector<InstanceGpu> resolved(instances.begin(), instances.end());
 
@@ -542,6 +604,10 @@ bool WorldTables::SyncMaterials() {
         return true;
     }
 
+    // A number that came back and was taken again before any draw is there twice, and one copy may write a place only once.
+    std::ranges::sort(this->m_newMaterials);
+    const auto [left, end] = std::ranges::unique(this->m_newMaterials);
+    this->m_newMaterials.erase(left, end);
     const Slice slice = this->m_frames->Upload(this->m_newMaterials.size() * sizeof(MaterialGpu), alignof(MaterialGpu));
 
     if (!slice.data) {

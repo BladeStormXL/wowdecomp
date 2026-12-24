@@ -62,6 +62,8 @@ const float AHEAD = 0.4f;
 const uint32_t s_checkMs[CShadowCache::NUM_MAPS] = { 100, 100, 500, 500 };
 /// Milliseconds between two drawings of a map of the many far casters, that some enter or leave at each step of the camera.
 const uint32_t FAR_MS = 1000;
+/// The same for a map drawn again because levels of its textures came back.
+const uint32_t SHARPER_MS = 1000;
 /// The first of those maps.
 const uint32_t FAR_MAP = CShadowCache::NUM_MAPS - CShadowCache::NUM_FAR_MAPS;
 /// The bands move by steps of this many yards, as the original's do.
@@ -89,6 +91,8 @@ struct StaticMap {
     /// Of the casters it was drawn with, and of the map objects alone, that the camera does not change.
     uint64_t signature = 0;
     uint64_t groups = 0;
+    /// The levels the textures of these casters lacked together (TextureLackedLevels): the holes of the leaves were rounder.
+    uint32_t lacked = 0;
     /// The addresses of the doodads around it that are drawn each frame, in order.
     std::vector<uintptr_t> animated;
     /// The map objects it was drawn with, and those of them that have started to move since: their shadow is still there,
@@ -308,8 +312,8 @@ void ApplyEvents(StaticMap& map, const std::vector<uintptr_t>& events) {
     std::sort(animated.begin(), animated.end());
 }
 
-/// The textures of the casters gathered: without its texture, a caster is not drawn.
-uint64_t LoadedTextures(const CModelBatchList& textured, uint32_t first) {
+/// The textures of the casters gathered: without its texture, a caster is not drawn. Adds to `lacked` the levels they lack.
+uint64_t LoadedTextures(const CModelBatchList& textured, uint32_t first, uint32_t& lacked) {
     uint64_t loaded = 0;
 
     for (uint32_t i = first; i < textured.m_count; i++) {
@@ -318,7 +322,10 @@ uint64_t LoadedTextures(const CModelBatchList& textured, uint32_t first) {
         const M2Batch* batch = model->m_optGeo ? &model->m_optGeo->m_batches[index] : &model->m_shared->m_skinData->batches[index];
         const M2Data* data = model->m_shared->m_data;
         const uint16_t texture = data->textureCombos[batch->m_textureComboIndex];
-        loaded += texture < data->textures.count && model->m_textures[texture] && TextureGetGxTex(model->m_textures[texture], 0, nullptr);
+        if (texture < data->textures.count && model->m_textures[texture] && TextureGetGxTex(model->m_textures[texture], 0, nullptr)) {
+            loaded++;
+            lacked += TextureLackedLevels(model->m_textures[texture]);
+        }
     }
 
     return loaded;
@@ -378,11 +385,11 @@ uint64_t GatherDoodad(CMapDoodadDef* doodad, Gathering& gathering) {
     const uint32_t textured = buffers.m_textured.m_count;
     model->GatherModelBatchesShadowMap(buffers.m_untextured, buffers.m_textured);
     uint64_t hash = Mix(reinterpret_cast<uintptr_t>(model), buffers.m_untextured.m_count - untextured);
-    hash = Mix(hash, (buffers.m_textured.m_count - textured) | LoadedTextures(buffers.m_textured, textured) << 32);
+    hash = Mix(hash, (buffers.m_textured.m_count - textured) | LoadedTextures(buffers.m_textured, textured, gathering.map.lacked) << 32);
     return Mix(hash, model->m_worldTransform);
 }
 
-uint64_t GroupSignature(const CMapObjDef* def, CMapObjGroup* group) {
+uint64_t GroupSignature(const CMapObjDef* def, CMapObjGroup* group, uint32_t& lacked) {
     uint64_t hash = Mix(reinterpret_cast<uintptr_t>(group), group->BatchCount());
     hash = Mix(hash, def->mat);
 
@@ -395,6 +402,7 @@ uint64_t GroupSignature(const CMapObjDef* def, CMapObjGroup* group) {
     for (int32_t i = 0; i < group->BatchCount(); i++) {
         BuildingMaterial& material = group->parent->root->materials[group->data->batches[i].material];
         loaded += TextureGetGxTex(material.textures[BuildingMaterial::MAPID_DIFFUSE], 0, nullptr) != nullptr;
+        lacked += TextureLackedLevels(material.textures[BuildingMaterial::MAPID_DIFFUSE]);
     }
 
     return Mix(hash, loaded);
@@ -451,7 +459,7 @@ bool GatherMapObjDefs(Gathering& gathering, uint32_t& casters, uint32_t limit) {
             if (buffers.m_groupCount < 0x800) {
                 buffers.m_groupMatrices[buffers.m_groupCount] = &def->mat;
                 buffers.m_groups[buffers.m_groupCount++] = group;
-                gathering.map.groups += GroupSignature(def, group);
+                gathering.map.groups += GroupSignature(def, group, gathering.map.lacked);
             }
 
             for (CMapBaseObjLink* link = defGroup->doodadDefLinkList.Head(); link; link = defGroup->doodadDefLinkList.Next(link)) {
@@ -547,6 +555,7 @@ void StartGathering(Gathering& gathering, uint32_t index, HTEXTURE texture, cons
     gathering.events.clear();
     map.signature = 0;
     map.groups = 0;
+    map.lacked = 0;
     map.animated.clear();
     map.mapObjDefs.clear();
     map.departed.clear();
@@ -704,7 +713,9 @@ void StartCheck(Gathering& gathering, uint32_t index, const C3Vector& farthest) 
 bool EndCheck(Gathering& gathering) {
     ShadowMap& map = s_maps[gathering.index];
     std::vector<uintptr_t>& animated = gathering.map.animated;
-    const bool changed = map.signature != gathering.map.signature || map.groups != gathering.map.groups;
+    // Drawn with fewer levels than there are now, though not again for each of those that come back one after the other.
+    const bool sharper = gathering.map.lacked < map.lacked && World::s_m2Scene->m_time - map.changed >= SHARPER_MS;
+    const bool changed = map.signature != gathering.map.signature || map.groups != gathering.map.groups || sharper;
 
     if (changed) {
         // One that has become still keeps its shadow until the static map has it.

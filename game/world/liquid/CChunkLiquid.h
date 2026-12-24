@@ -25,10 +25,8 @@ namespace Liquid {
 namespace World { class TriData; }
 class CiRect;
 class CFrustum;
-struct SLTiles;
 
-// Runtime terrain-liquid instance in 3.3.5. The 0.5.3 CChunkLiquid embedded
-// the legacy payload now described by SMLiquidChunk; its runtime layout differs.
+// A liquid of a chunk of ground as it is drawn and asked about.
 class CChunkLiquid {
     private:
     friend class CMapChunk; // (inferred)
@@ -50,8 +48,10 @@ class CChunkLiquid {
     Liquid::IVertexData* m_vtxData;
 
     public:
-    CBitArray tileBits;
-    SLTiles* tiles;
+    /// The cells of its rectangle that have liquid, a bit each, a row after the other.
+    uint64_t cells;
+    /// For one of the old kinds, what each of the 64 cells of the chunk is; else null.
+    const uint8_t* tiles;
     private:
     Liquid::CInstance* m_instance;
 
@@ -76,6 +76,10 @@ class CChunkLiquid {
     void RenderPrep();
     Liquid::CInstance* GetInstance() const { return this->m_instance; } // (inferred)
     bool TileExists(uint32_t x, uint32_t y) const;
+    /// Whether a cell of its rectangle, counted along the rows, has liquid; not for one of the old kinds.
+    bool CellHasLiquid(uint32_t cell) const {
+        return cell < 64 && ((this->cells >> cell) & 1);
+    }
     bool GetTris(World::TriData* triData, const CAaBox& box, const CiRect& rect);
     bool GetTris(World::TriData* triData, uint8_t* codes, const C2iVector& start, const C2iVector& size) const;
     bool GetTris(World::TriData* triData, const CFrustum& frustum, const CiRect& rect) const;

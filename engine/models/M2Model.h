@@ -37,6 +37,9 @@ class CShaderEffect;
 class M2Batch;
 class M2SkinSection;
 class M2VertexPNT2;
+struct ModelMaterial;
+class ModelMaterialSet;
+class WorldRenderer;
 class CM2ModelCall;
 class CM2Scene;
 class CM2Shared;
@@ -194,6 +197,8 @@ class CM2Model {
     public:
     // SetWorldTransform resolves this sentinel from the model file options.
     static const uint32_t USE_MODEL_ALIGNMENT = 0xFFFFFFFFu;
+    /// A batch with less is not drawn.
+    static constexpr float LEAST_ALPHA = 0.0001f;
 
     enum INSTANCE_FLAGS : uint32_t {
         // Instance interpretation of raw creation flags; names describe current behavior.
@@ -302,6 +307,17 @@ class CM2Model {
     GxBonePlace m_bonePlace;
     /// In the order the models were made: what tells two models of the same file apart in the sorts of a frame.
     uint32_t m_number;
+    /// The records of its textures, held; null until UpdateMaterials finds them.
+    const ModelMaterialSet* m_materials;
+    /// TextureReplacements when they were found: they hold until it changes.
+    uint32_t m_materialReplacements;
+    /// CGxDevice::m_frameCount of the last frame they may be drawn with in; -1 for none.
+    int32_t m_materialsFrame;
+    /// Every texture they read is one the file names: only a replacement changes them.
+    bool m_materialsFixed;
+    /// Of ModelGroups: the last pass it was in, and its place there.
+    uint32_t m_groupPass;
+    uint32_t m_groupNumber;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: which bounds the model shows (0.5.3 CModelBase::m_boundsModel, with m_flags bit 1 telling a
     // sphere from a box). Appended after the 3.3.5 layout.
@@ -464,6 +480,8 @@ class CM2Model {
     BOOL HasLiveParticles();
     BOOL HasLiveRibbons();
     uint32_t IsLoaded(BOOL wait = 0, int32_t attachments = 0);
+    /// The levels its textures and those of the models attached to it lack together (TextureLackedLevels).
+    uint32_t LackedLevels() const;
 
     CM2Model* GetParent() const {
         return this->m_attachParent;
@@ -531,6 +549,32 @@ class CM2Model {
     int32_t InitializeLoaded();
     /** Whether its batches that allow it may be drawn together with those of other models of its file. */
     bool CanGroupBatches() const;
+    /// With the color and the texture weight of the batch.
+    float GetBatchAlpha(const M2Batch& batch) const;
+    /**
+     * Whether a batch is drawn with those that are blended: its material is, or the one of the layer it lies on, or it fades.
+     *
+     * @param alpha  GetBatchAlpha
+     */
+    static bool IsBatchTransparent(const M2Data& data, const M2Batch& batch, float alpha);
+    /**
+     * Finds the records of its textures, for GetMaterial. In each frame it is drawn in, on the main thread, once its textures are there.
+     *
+     * The records are left alone in a frame one of the textures it was given is written again in: that shows in all the draws of the
+     * frame, the ones before too.
+     */
+    void UpdateMaterials(WorldRenderer& renderer);
+    /**
+     * What our own programs draw a batch with, on any thread, between UpdateMaterials and the next change of the model or the end of
+     * the frame.
+     *
+     * @param batch  in the skin, or in m_optGeo where there is one
+     * @return with number 0 when the programs of the game have to draw it, as in a frame without UpdateMaterials
+     */
+    ModelMaterial GetMaterial(uint32_t batch, const M2SkinSection& section) const;
+    void ReleaseMaterials();
+    /// How often a model of any scene gave its records back, as when one of its own textures is replaced. For the main thread.
+    static uint32_t MaterialReleases();
     BOOL IsBatchDoodadCompatible(M2Batch* batch);
     BOOL IsDrawable(int32_t a, int32_t b);
     void LinkToCallbackListTail();

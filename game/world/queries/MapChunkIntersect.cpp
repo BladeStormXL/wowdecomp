@@ -56,7 +56,7 @@ static const int32_t s_subVertexIndexFlat[5] = { 0, 9, 17, 1, 18 };
 int32_t CMapChunk::Intersect(int32_t subX, int32_t subY, const C3Ray& ray, float* t) {
     BOOL hit = 0;
 
-    if (this->header->holes & CMap::s_holeMask[4 * (subY >> 1) + (subX >> 1)]) {
+    if (this->IsHole(subX, subY)) {
         return 0;
     }
 
@@ -85,13 +85,13 @@ void CMapChunk::Intersect(CiRect* rect, CAaBox* box, TSGrowableArray<CFacet>* fa
     STORM_ASSERT(s_subVertexIndexFlat[4] == 18);
 
     int32_t base = TERRAIN_CHUNK_VERTEX_ROW_STRIDE * rect->minY + rect->minX;
-    float* height = &this->height[base];
+    const float* height = &this->height[base];
     C3Vector* vertices = &CMapChunk::vertexList[base];
     int32_t rowSkip = TERRAIN_CHUNK_VERTEX_ROW_STRIDE - (rect->maxX - rect->minX + 1);
 
     for (int32_t y = rect->minY; y <= rect->maxY; y++) {
         for (int32_t x = rect->minX; x <= rect->maxX; x++, height++, vertices++) {
-            if (this->header->holes & CMap::s_holeMask[4 * (y >> 1) + (x >> 1)]) {
+            if (this->IsHole(x, y)) {
                 continue;
             }
 
@@ -180,12 +180,12 @@ void CMapChunk::Intersect(CiRect* rect, const CFrustum* frustum, TSGrowableArray
 
     int32_t base = TERRAIN_CHUNK_VERTEX_ROW_STRIDE * rect->minY + rect->minX;
     C3Vector* vertices = &CMapChunk::vertexList[base];
-    float* height = &this->height[base];
+    const float* height = &this->height[base];
     int32_t rowSkip = TERRAIN_CHUNK_VERTEX_ROW_STRIDE - (rect->maxX - rect->minX + 1);
 
     for (int32_t y = rect->minY; y <= rect->maxY; y++) {
         for (int32_t x = rect->minX; x <= rect->maxX; x++, vertices++, height++) {
-            if (this->header->holes & CMap::s_holeMask[4 * (y >> 1) + (x >> 1)]) {
+            if (this->IsHole(x, y)) {
                 continue;
             }
 

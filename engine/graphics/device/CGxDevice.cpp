@@ -126,6 +126,20 @@ void CGxDevice::PrimLineWidth(float width) {
 void CGxDevice::TexSetCacheSize(uint32_t size) {
 }
 
+bool CGxDevice::TexSetDroppedLevels(CGxTex* texId, uint32_t dropped) {
+    return false;
+}
+
+void CGxDevice::TexCountDropped(CGxTex* texId, uint32_t dropped) {
+    this->m_videoMemory.lacking -= texId->m_droppedLevels != 0;
+    this->m_videoMemory.lacking += dropped != 0;
+    texId->m_droppedLevels = static_cast<uint8_t>(dropped);
+}
+
+uint32_t CGxDevice::TexIdleTime(const CGxTex* texId) {
+    return this->m_videoMemory.clock - texId->m_lastUsed.load(std::memory_order_relaxed);
+}
+
 int32_t CGxDevice::DeviceCreate(GxWindowProc windowProc, const CGxFormat& format) {
     this->m_windowProc = windowProc;
     return this->DeviceSetFormat(format);
@@ -227,6 +241,10 @@ void CGxDevice::DeviceSetRenderTarget(EGxBuffer buffer, CGxTex* texture, uint32_
     CGxDevice::TextureTarget& target = this->m_textureTarget[buffer];
     target.m_plane = plane;
     target.m_texture = texture;
+
+    if (texture) {
+        texture->m_writtenFrame = this->m_frameCount;
+    }
 
     if (texture && (this->m_textureTarget[GxBuffers_Color].m_texture || this->m_textureTarget[GxBuffers_Depth].m_texture)) {
         this->m_curWindowRect.minY = 0.0f;
@@ -789,6 +807,7 @@ CGxBuf* CGxDevice::BufStream(EGxPoolTarget target, uint32_t itemSize, uint32_t i
 
 void CGxDevice::TexMarkForUpdate(CGxTex* texId, const CiRect& updateRect, BOOL immediate) {
     texId->m_needsUpdate = 1;
+    texId->m_writtenFrame = this->m_frameCount;
 
     if (updateRect.minY >= updateRect.maxY || updateRect.minX >= updateRect.maxX) {
         texId->m_updateRect.minY = 0;
@@ -816,6 +835,7 @@ void CGxDevice::TexSetUserData(CGxTex* texId, GxTexUserFunc userFunc, void* user
     texId->m_updateRect.maxY = texId->m_height;
     texId->m_updateRect.maxX = texId->m_width;
     texId->m_needsUpdate = 1;
+    texId->m_writtenFrame = this->m_frameCount;
 
     if (texId->m_number) {
         this->ITexChanged(texId);
@@ -876,6 +896,8 @@ void CGxDevice::TexDestroy(CGxTex* texId) {
     GxPerfSubtract(GxPerf_Textures, 1);
     GxPerfSubtract(GxPerf_TextureBytes, this->ITexBitsSize(texId, 0xFFFFFFFF, 0xFFFFFFFF));
 #endif
+
+    this->TexCountDropped(texId, 0);
 
     // Port: a pop of the render states must not bring the texture back. The Direct3D 9 devices kept it for a while instead.
     for (uint32_t i = 0; i < this->m_pushedStates.Count(); i++) {
@@ -1594,7 +1616,7 @@ void CGxDevice::ITexWHDStartEnd(CGxTex* texId, uint32_t& width, uint32_t& height
         }
     }
 
-    baseMip = this->m_baseMipLevel < mipCount - 1 ? this->m_baseMipLevel : mipCount - 1;
+    baseMip = std::min(this->m_baseMipLevel + texId->m_droppedLevels, mipCount - 1);
     width >>= baseMip;
     height >>= baseMip;
 

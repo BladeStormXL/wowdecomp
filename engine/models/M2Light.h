@@ -75,6 +75,9 @@ class CM2Lighting {
     float m_fogDensity;
     C3Vector m_fogColor;
     C4Plane m_liquidPlane; // CameraSpace transforms this split plane when both liquid-side bits are set.
+    /// Of ModelGroups: the last pass it was in, and its place there.
+    uint32_t m_groupPass = 0;
+    uint32_t m_groupNumber = 0;
 
     CM2Lighting();
     CM2Lighting(const CAaSphere& sphere);

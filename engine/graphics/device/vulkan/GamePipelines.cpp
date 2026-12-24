@@ -448,9 +448,9 @@ void GamePipelines::Restore(Lock& lock) {
     std::vector<const Program*> programs;
 
     for (const ListedProgram& listed : list.programs) {
-        const std::span<const uint32_t> words = this->m_findWords(listed.words);
+        const std::vector<uint32_t> words = this->m_findWords(listed.words);
         programs.push_back(words.empty() ? nullptr
-            : this->m_pipelines->GetProgram(words.data(), words.size_bytes(), listed.entry.c_str(), listed.constants.data(), static_cast<uint32_t>(listed.constants.size())));
+            : this->m_pipelines->GetProgram(words.data(), words.size() * sizeof(uint32_t), listed.entry.c_str(), listed.constants.data(), static_cast<uint32_t>(listed.constants.size())));
     }
 
     std::vector<ListedPipeline> known;

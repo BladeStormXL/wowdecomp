@@ -192,6 +192,9 @@ CMapEntity::CMapEntity() {
     this->AddType(CMapBaseObj::Type_Entity);
 }
 
+/// The fog of a building is whole this far from its ways out, in yards of the world.
+static constexpr float FOG_WHOLE_AT = 25.0f;
+
 int32_t CMapEntity::QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t* found, TSGrowableArray<uint32_t>** groups, float* distance) {
     if (!CWorldScene::s_viewerMapObjDef) {
         return 0;
@@ -204,6 +207,8 @@ int32_t CMapEntity::QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t*
     }
 
     C3Vector localPos = CWorldScene::s_activeWorldView * CWorldScene::s_viewerMapObjDef->invMat;
+    // Distances are measured in the building: at another size they are that many times longer in the world.
+    const float scale = CWorldMath::UniformScale(CWorldScene::s_viewerMapObjDef->mat);
     *found = 0;
 
     for (uint32_t i = 0; i < CWorldScene::s_viewerMapObjGroups.m_count; i++) {
@@ -211,7 +216,7 @@ int32_t CMapEntity::QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t*
 
         if (group && !(group->flags & BuildingGroup::F_EXTERIOR_CLASSIFICATION_MASK)) {
             *found = 1;
-            float portalDistance = owner->DistFromClosestExtPortal(group, localPos, 1);
+            float portalDistance = owner->DistFromClosestExtPortal(group, localPos, 1, FOG_WHOLE_AT / scale) * scale;
 
             if (portalDistance < *distance) {
                 *distance = portalDistance;
@@ -484,7 +489,17 @@ void CMapEntity::QueryLiquidSounds(TSGrowableArray<World::LiquidQueryResult>& re
         CMapObj* mapObj = mapObjDef->mapObj;
         STORM_ASSERT(mapObj);
         C3Vector position = this->position * mapObjDef->invMat;
+        const uint32_t before = results.Count();
         mapObj->QueryLiquidSounds(mapObjDefGroup->groupNum, mapObjDefGroup->groupNum, 0, distance, position, results);
+
+        // What was found is that far in the building: at another size it is that many times farther in the world.
+        if (const float scale = CWorldMath::UniformScale(mapObjDef->mat); scale != 1.0f) {
+            for (uint32_t i = before; i < results.Count(); i++) {
+                results[i].m_offset.x *= scale;
+                results[i].m_offset.y *= scale;
+                results[i].m_offset.z *= scale;
+            }
+        }
     }
 }
 
@@ -669,8 +684,10 @@ bool CMapEntity::QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNum, 
     } else {
         C3Vector local = this->position * mapObjDef->invMat;
         C3Segment seg;
-        seg.start = C3Vector(local.x, local.y, local.z + 1.0f);
-        seg.end = C3Vector(local.x, local.y, local.z - 12.0f);
+        // A yard over the place and twelve under it, in yards of the world.
+        const float toBuilding = 1.0f / CWorldMath::UniformScale(mapObjDef->mat);
+        seg.start = C3Vector(local.x, local.y, local.z + 1.0f * toBuilding);
+        seg.end = C3Vector(local.x, local.y, local.z - 12.0f * toBuilding);
         result = mapObjDef->mapObj->QueryLighting(groupNum, seg, mapObjDef->doodadSet, &color, &flag);
     }
 

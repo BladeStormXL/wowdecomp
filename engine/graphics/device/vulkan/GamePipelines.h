@@ -27,7 +27,7 @@ namespace GxVk {
 class GamePipelines {
     public:
     /// The SPIR-V with a hash (Pipelines::Hash), empty when there is none. From any thread, until Destroy.
-    using FindWords = std::function<std::span<const uint32_t>(uint64_t hash)>;
+    using FindWords = std::function<std::vector<uint32_t>(uint64_t hash)>;
     /// Gives a program, or null. On a thread.
     using FindProgram = std::function<const Program*()>;
 

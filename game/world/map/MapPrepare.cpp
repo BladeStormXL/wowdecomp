@@ -1,6 +1,9 @@
 #include "game/world/map/CMap.h"
 #include "game/world/map/MapDefs.h"
+#include <unordered_set>
+#include "engine/console/IConsole.h"
 #include "engine/graphics/shader-effects/ShadowCache.h"
+#include "game/world/map/WorldFileNames.h"
 #include "engine/base/Handle.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/util/GxuLight.h"
@@ -26,14 +29,62 @@
 #include "engine/console/ConsoleVar.h"
 #include "engine/graphics/device/gpu-resources/CGxShader.h"
 
+bool CMap::TileFileName(int32_t tileX, int32_t tileY, TILE_FILE kind, char* out, size_t outSize) {
+    static const char* const PARTS[] = { "", "_tex0", "_obj0", "_obj1" };
+    out[0] = 0;
+
+    if (CMap::s_map.filesByNumber) {
+        const TerrainMap::TileFiles& files = CMap::s_map.tileFiles[tileY * TERRAIN_TILES_PER_SIDE + tileX];
+        const uint32_t ids[] = { files.root, files.textures, files.objects, files.farObjects };
+
+        if (!ids[kind]) {
+            return false;
+        }
+
+        // The tables of names name models, textures and sounds. A tile they do not name keeps its usual name.
+        if (WorldFileNames::Find(ids[kind], "adt", out, outSize)) {
+            return true;
+        }
+    }
+
+    SStrPrintf(out, outSize, "%s\\%s_%d_%d%s.adt", CMap::mapPath, CMap::mapName, tileX, tileY, PARTS[kind]);
+    return true;
+}
+
+bool CMap::PlacedFileName(const TerrainTile& tile, uint32_t file, uint32_t name, const char* extension, const CMapArea* area, char* out, size_t outSize) {
+    if (!file) {
+        if (name == DoodadPlacement::NO_NAME) {
+            out[0] = 0;
+            return false;
+        }
+
+        SStrCopy(out, tile.Name(name), outSize);
+        return true;
+    }
+
+    if (WorldFileNames::Find(file, extension, out, outSize)) {
+        return true;
+    }
+
+    // Said once for each number: the same file is asked for by every chunk and every tile that uses it.
+    static std::unordered_set<uint32_t> s_said;
+
+    if (s_said.insert(file).second) {
+        ConsoleWriteA("File %u has no name in the tables: left out of tile %d %d of %s", WARNING_COLOR, file, area ? area->index.x : -1, area ? area->index.y : -1, CMap::mapName);
+    }
+
+    out[0] = 0;
+    return false;
+}
+
 void CMap::LoadArea(CMapArea* area) {
     char fileName[256];
-    SStrPrintf(fileName, sizeof(fileName), "%s\\%s_%d_%d.adt", CMap::mapPath, CMap::mapName, area->index.x, area->index.y);
+    CMap::TileFileName(area->index.x, area->index.y, TILE_FILE_ROOT, fileName, sizeof(fileName));
     area->Load(fileName);
 }
 
 CMapArea* CMap::PrepareArea(int32_t areaIndexX, int32_t areaIndexY) {
-    STORM_ASSERT(CMap::m_areaInfo[areaIndexY * 64 + areaIndexX].flags & SMAreaInfo::FLAG_EXISTS);
+    STORM_ASSERT(CMap::s_map.tiles[areaIndexY * 64 + areaIndexX]);
 
     CMapArea* area = CMap::AllocArea();
     CMapBaseObjLink* areaLink = CMap::AllocBaseObjLink(area);

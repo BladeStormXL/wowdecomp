@@ -191,6 +191,22 @@ static void WriteTexels(std::vector<uint8_t>& scratch, const CGxTex* texId, cons
     }
 }
 
+/**
+ * What an image like this one of a texture is made from.
+ */
+static GxVk::ImageDesc Twin(const GxVk::Image& image) {
+    GxVk::ImageDesc desc;
+    desc.format = image.format;
+    desc.width = image.width;
+    desc.height = image.height;
+    desc.mips = image.mips;
+    desc.cube = image.layers > 1;
+    desc.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    desc.texture = true;
+    desc.name = "Texture";
+    return desc;
+}
+
 void CGxDeviceVulkan::IImageClear(VkCommandBuffer commands, GxVk::Image& image) {
     GxVk::Transition(commands, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
     VkImageSubresourceRange range = { image.aspect, 0, image.mips, 0, image.layers };
@@ -304,6 +320,7 @@ void CGxDeviceVulkan::ITexCreate(CGxTex* texId) {
     bool generateMips = texId->m_flags.m_generateMipMaps && !depth && !format.compressed;
 
     GxVk::ImageDesc desc;
+    desc.texture = !target;
     desc.format = depth ? this->m_vk.m_depthFormat : format.format;
     desc.width = std::max(width, 1u);
     desc.height = std::max(height, 1u);
@@ -344,6 +361,7 @@ void CGxDeviceVulkan::ITexCreate(CGxTex* texId) {
     texture->generateMips = generateMips;
     texId->m_apiSpecificData = texture;
     texId->m_needsCreation = 0;
+    this->ITexPlaced(texId);
 
     if (target) {
         // The game may sample it before it draws into it.
@@ -517,26 +535,12 @@ bool CGxDeviceVulkan::ITexUpload(CGxTex* texId) {
         bool inOrder = !empty && texture.lastUse == this->m_frames.Current();
 
         if (inOrder && whole) {
-            GxVk::ImageDesc desc;
-            desc.format = texture.image.format;
-            desc.width = texture.image.width;
-            desc.height = texture.image.height;
-            desc.mips = texture.image.mips;
-            desc.cube = texId->m_target == GxTex_CubeMap;
-            desc.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
-            desc.name = "Texture";
-            GxVk::Image image = this->m_vk.CreateImage(desc);
+            const GxVk::Image image = this->m_vk.CreateImage(Twin(texture.image));
 
             if (image.handle) {
-                this->m_bindless.RemoveImage(texture.slot);
-                this->m_frames.Retire(texture.image);
-                texture.image = image;
-                texture.slot = this->m_bindless.AddImage(image.view);
-                texture.stageWord = 0;
+                this->ITexReplaceImage(texId, image);
                 texture.lastUse = 0;
                 inOrder = false;
-
-                this->ITexRebind(texId);
             }
         }
 
@@ -615,6 +619,10 @@ uint32_t CGxDeviceVulkan::ITexStageWord(CGxTex* texId) {
     TextureState& state = *this->m_textureState;
     Texture* texture = texId ? this->ITexture(texId) : nullptr;
 
+    if (texId) {
+        texId->m_lastUsed.store(this->m_videoMemory.clock, std::memory_order_relaxed);
+    }
+
     // Direct3D leaves reading the target being drawn undefined, and Vulkan forbids it. The game only leaves such a
     // texture bound to a stage nothing reads; DeviceSetRenderTarget has the stage ask again when that changes.
     if (!texture || this->ITargetIsCurrent(texture->image)) {
@@ -690,9 +698,140 @@ void CGxDeviceVulkan::ITexRelease(CGxTex* texId) {
 
     this->ITargetForget(texId);
     this->m_bindless.RemoveImage(texture->slot);
+    this->ITexTaken(*texture);
     this->m_frames.Retire(texture->image);
     delete texture;
     texId->m_apiSpecificData = nullptr;
+}
+
+void CGxDeviceVulkan::ITexReplaceImage(CGxTex* texId, const GxVk::Image& image) {
+    Texture& texture = *static_cast<Texture*>(texId->m_apiSpecificData);
+    this->m_bindless.RemoveImage(texture.slot);
+    this->ITexTaken(texture);
+    this->m_frames.Retire(texture.image);
+    texture.image = image;
+    this->ITexPlaced(texId);
+    texture.slot = this->m_bindless.AddImage(image.view);
+    texture.stageWord = 0;
+    this->ITexRebind(texId);
+
+    if (texId->m_number) {
+        this->ITexChanged(texId);
+    }
+}
+
+void CGxDeviceVulkan::ITexCopyInto(CGxTex* texId, GxVk::Image& target) {
+    Texture& texture = *static_cast<Texture*>(texId->m_apiSpecificData);
+    GxVk::Image& source = texture.image;
+    const uint32_t first = source.mips - target.mips;
+    std::vector<VkImageCopy> copies(target.mips);
+
+    for (uint32_t level = 0; level < target.mips; level++) {
+        copies[level].srcSubresource = { source.aspect, first + level, 0, source.layers };
+        copies[level].dstSubresource = { target.aspect, level, 0, target.layers };
+        copies[level].extent = { std::max(target.width >> level, 1u), std::max(target.height >> level, 1u), 1 };
+    }
+
+    if (this->m_inPass) {
+        this->IPassEnd();
+    }
+
+    const VkCommandBuffer commands = this->m_frames.Commands();
+    GxVk::Transition(commands, source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+    GxVk::Transition(commands, target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    vkCmdCopyImage(commands, source.handle, source.layout, target.handle, target.layout, target.mips, copies.data());
+
+    GxVk::Transition(commands, target, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, SAMPLING_STAGES, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    this->ITexReplaceImage(texId, target);
+    // New texels have to come after the copy.
+    texture.lastUse = this->m_frames.Current();
+}
+
+bool CGxDeviceVulkan::ITexMove(CGxTex* texId) {
+    Texture& texture = *static_cast<Texture*>(texId->m_apiSpecificData);
+    GxVk::ImageDesc desc = Twin(texture.image);
+    desc.inUsedBlock = true;
+    GxVk::Image image = this->m_vk.CreateImage(desc);
+
+    if (!image.handle) {
+        return false;
+    }
+
+    VmaAllocationInfo before = {};
+    VmaAllocationInfo after = {};
+    vmaGetAllocationInfo(this->m_vk.m_allocator, texture.image.allocation, &before);
+    vmaGetAllocationInfo(this->m_vk.m_allocator, image.allocation, &after);
+
+    // The allocator looks in the fullest blocks first.
+    if (after.deviceMemory == before.deviceMemory) {
+        this->m_vk.DestroyImage(image);
+        return false;
+    }
+
+    this->ITexCopyInto(texId, image);
+    return true;
+}
+
+uint32_t CGxDeviceVulkan::TexIdleTime(const CGxTex* texId) {
+    const uint32_t idle = CGxDevice::TexIdleTime(texId);
+    return texId->m_number ? std::min(idle, this->m_videoMemory.clock - this->m_world->LastUse(texId->m_number)) : idle;
+}
+
+bool CGxDeviceVulkan::TexSetDroppedLevels(CGxTex* texId, uint32_t dropped) {
+    Texture* texture = static_cast<Texture*>(texId->m_apiSpecificData);
+
+    if (!texture || !this->m_context || texId->m_needsCreation || texId->m_needsUpdate || texture->image.layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+        return false;
+    }
+
+    const uint8_t before = texId->m_droppedLevels;
+    this->TexCountDropped(texId, dropped);
+    uint32_t width;
+    uint32_t height;
+    uint32_t baseMip;
+    uint32_t mipCount;
+    this->ITexWHDStartEnd(texId, width, height, baseMip, mipCount);
+    GxVk::ImageDesc desc = Twin(texture->image);
+    desc.width = std::max(width, 1u);
+    desc.height = std::max(height, 1u);
+    desc.mips = mipCount - baseMip;
+
+    if (desc.mips == texture->image.mips) {
+        return true;
+    }
+
+    GxVk::Image image = this->m_vk.CreateImage(desc);
+
+    if (image.handle && image.mips < texture->image.mips) {
+        this->ITexCopyInto(texId, image);
+        return true;
+    }
+
+    if (image.handle) {
+        // Filled as a new one, while the old one waits.
+        texId->m_needsUpdate = 1;
+        std::swap(texture->image, image);
+        texId->m_updateRect.minX = 0;
+        texId->m_updateRect.minY = 0;
+        texId->m_updateRect.maxX = static_cast<int32_t>(texId->m_width);
+        texId->m_updateRect.maxY = static_cast<int32_t>(texId->m_height);
+        this->ITexUpload(texId);
+        CGxDevice::ITexMarkAsUpdated(texId);
+        std::swap(texture->image, image);
+
+        if (image.layout == VK_IMAGE_LAYOUT_UNDEFINED) {
+            // It got no texels, for want of memory to bring them: nothing was recorded with it.
+            this->m_vk.DestroyImage(image);
+        }
+    }
+
+    if (!image.handle) {
+        this->TexCountDropped(texId, before);
+        return false;
+    }
+
+    this->ITexReplaceImage(texId, image);
+    return true;
 }
 
 void CGxDeviceVulkan::TexDestroy(CGxTex* texId) {

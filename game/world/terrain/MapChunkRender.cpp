@@ -34,11 +34,6 @@ static float s_texAnimRate[8] = { 64.0f, 48.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 
 
 static float s_layerChannel[4][4] = { { 0.0f, 0.0f, 0.0f, 1.0f }, { 1.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 0.0f } };
 
-static const uint16_t s_bitMask[8] = { 0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80 };
-
-static const uint32_t s_bitShift[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-
-
 #include <malloc.h>
 #include "game/world/terrain/CMapChunk.h"
 #include "game/world/doodads/DetailDoodad.h"
@@ -94,7 +89,7 @@ void CMapChunk::ClipBufferUpdate() {
         indices[i] = i + base;
     }
 
-    CWorldOcclusion::UpdateBufferChunk(CMapChunk::vertexList, this->height, indices, TERRAIN_VERTICES_PER_CHUNK_AXIS, &this->topLeftCoords, this->header->holes);
+    CWorldOcclusion::UpdateBufferChunk(CMapChunk::vertexList, this->height, indices, TERRAIN_VERTICES_PER_CHUNK_AXIS, &this->topLeftCoords, this->data->holes != TERRAIN_NO_HOLE);
 
     base = 0;
 
@@ -107,7 +102,7 @@ void CMapChunk::ClipBufferUpdate() {
         base += TERRAIN_CHUNK_VERTEX_ROW_STRIDE;
     }
 
-    CWorldOcclusion::UpdateBufferChunk(CMapChunk::vertexList, this->height, indices, TERRAIN_VERTICES_PER_CHUNK_AXIS, &this->topLeftCoords, this->header->holes);
+    CWorldOcclusion::UpdateBufferChunk(CMapChunk::vertexList, this->height, indices, TERRAIN_VERTICES_PER_CHUNK_AXIS, &this->topLeftCoords, this->data->holes != TERRAIN_NO_HOLE);
 }
 
 void CMapRenderChunk::InitializeVertexShaderConstants(const C44Matrix& world, const C44Matrix& view) {
@@ -349,8 +344,10 @@ void CMapRenderChunk::RenderSetup(BOOL useVertexShader) {
 int32_t CMapChunk::LoadDetailDoodadModels() {
     BOOL loaded = 1;
 
-    for (uint32_t i = 0; i < this->header->nLayers; i++) {
-        int32_t effectId = this->layers[i].effectId;
+    // All the layers of the chunk, those the drawing leaves out too: a cell takes its grass from the layer that
+    // shows most in it, whichever it is.
+    for (const TerrainLayer& layer : this->tile->Layers(*this->data)) {
+        int32_t effectId = layer.effect;
 
         if (!effectId) {
             continue;
@@ -430,13 +427,13 @@ void CMapRenderChunk::RenderMultiPassAdditive(CMapRenderChunk* renderChunk) {
             GxRsSet(GxRs_TextureShader0, 0);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::OVERBRIGHT) {
+        if (layer->flags & TerrainLayer::F_OVERBRIGHT) {
             GxRsSet(GxRs_Lighting, 0);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::ANIMATED) {
-            C3Vector move(World::texVect[layer->flags & SMLayer::LAYER_FLAGS::ANIMATION_DIRECTION_MASK]);
-            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> SMLayer::LAYER_BITS::ANIMATION_SPEED_SHIFT) & SMLayer::LAYER_FLAGS::ANIMATION_SPEED_INDEX_MASK];
+        if (layer->flags & TerrainLayer::F_ANIMATED) {
+            C3Vector move(World::texVect[layer->flags & TerrainLayer::ANIMATION_DIRECTION_MASK]);
+            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK];
             move.x *= moveScale;
             move.y *= moveScale;
             move.z *= moveScale;
@@ -468,11 +465,11 @@ void CMapRenderChunk::RenderMultiPassAdditive(CMapRenderChunk* renderChunk) {
             GxRsSet(GxRs_TextureShader0, 1);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::OVERBRIGHT) {
+        if (layer->flags & TerrainLayer::F_OVERBRIGHT) {
             GxRsSet(GxRs_Lighting, 1);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::ANIMATED) {
+        if (layer->flags & TerrainLayer::F_ANIMATED) {
             GxXformSet(GxXform_Tex0, layerMatrix);
         }
     }
@@ -506,13 +503,13 @@ void CMapRenderChunk::RenderMultiPassAlpha(CMapRenderChunk* renderChunk) {
             GxRsSet(GxRs_TextureShader0, 0);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::OVERBRIGHT) {
+        if (layer->flags & TerrainLayer::F_OVERBRIGHT) {
             GxRsSet(GxRs_Lighting, 0);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::ANIMATED) {
-            C3Vector move(World::texVect[layer->flags & SMLayer::LAYER_FLAGS::ANIMATION_DIRECTION_MASK]);
-            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> SMLayer::LAYER_BITS::ANIMATION_SPEED_SHIFT) & SMLayer::LAYER_FLAGS::ANIMATION_SPEED_INDEX_MASK];
+        if (layer->flags & TerrainLayer::F_ANIMATED) {
+            C3Vector move(World::texVect[layer->flags & TerrainLayer::ANIMATION_DIRECTION_MASK]);
+            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK];
             move.x *= moveScale;
             move.y *= moveScale;
             move.z *= moveScale;
@@ -537,11 +534,11 @@ void CMapRenderChunk::RenderMultiPassAlpha(CMapRenderChunk* renderChunk) {
             GxRsSet(GxRs_TextureShader0, 1);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::OVERBRIGHT) {
+        if (layer->flags & TerrainLayer::F_OVERBRIGHT) {
             GxRsSet(GxRs_Lighting, 1);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::ANIMATED) {
+        if (layer->flags & TerrainLayer::F_ANIMATED) {
             GxXformSet(GxXform_Tex0, layerMatrix);
         }
     }
@@ -585,13 +582,13 @@ void CMapRenderChunk::RenderMultiPassPixelShaderBigAlpha(CMapRenderChunk* render
             GxRsSet(GxRs_TextureShader0, 0);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::OVERBRIGHT) {
+        if (layer->flags & TerrainLayer::F_OVERBRIGHT) {
             GxRsSet(GxRs_Lighting, 0);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::ANIMATED) {
-            C3Vector move(World::texVect[layer->flags & SMLayer::LAYER_FLAGS::ANIMATION_DIRECTION_MASK]);
-            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> SMLayer::LAYER_BITS::ANIMATION_SPEED_SHIFT) & SMLayer::LAYER_FLAGS::ANIMATION_SPEED_INDEX_MASK];
+        if (layer->flags & TerrainLayer::F_ANIMATED) {
+            C3Vector move(World::texVect[layer->flags & TerrainLayer::ANIMATION_DIRECTION_MASK]);
+            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK];
             move.x *= moveScale;
             move.y *= moveScale;
             move.z *= moveScale;
@@ -629,11 +626,11 @@ void CMapRenderChunk::RenderMultiPassPixelShaderBigAlpha(CMapRenderChunk* render
             GxRsSet(GxRs_TextureShader0, 1);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::OVERBRIGHT) {
+        if (layer->flags & TerrainLayer::F_OVERBRIGHT) {
             GxRsSet(GxRs_Lighting, 1);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::ANIMATED) {
+        if (layer->flags & TerrainLayer::F_ANIMATED) {
             GxXformSet(GxXform_Tex0, layerMatrix);
         }
     }
@@ -678,13 +675,13 @@ void CMapRenderChunk::RenderMultiPassPixelShader(CMapRenderChunk* renderChunk) {
             GxRsSet(GxRs_TextureShader0, 0);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::OVERBRIGHT) {
+        if (layer->flags & TerrainLayer::F_OVERBRIGHT) {
             GxRsSet(GxRs_Lighting, 0);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::ANIMATED) {
-            C3Vector move(World::texVect[layer->flags & SMLayer::LAYER_FLAGS::ANIMATION_DIRECTION_MASK]);
-            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> SMLayer::LAYER_BITS::ANIMATION_SPEED_SHIFT) & SMLayer::LAYER_FLAGS::ANIMATION_SPEED_INDEX_MASK];
+        if (layer->flags & TerrainLayer::F_ANIMATED) {
+            C3Vector move(World::texVect[layer->flags & TerrainLayer::ANIMATION_DIRECTION_MASK]);
+            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK];
             move.x *= moveScale;
             move.y *= moveScale;
             move.z *= moveScale;
@@ -705,11 +702,11 @@ void CMapRenderChunk::RenderMultiPassPixelShader(CMapRenderChunk* renderChunk) {
             GxRsSet(GxRs_TextureShader0, 1);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::OVERBRIGHT) {
+        if (layer->flags & TerrainLayer::F_OVERBRIGHT) {
             GxRsSet(GxRs_Lighting, 1);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::ANIMATED) {
+        if (layer->flags & TerrainLayer::F_ANIMATED) {
             GxXformSet(GxXform_Tex0, layerMatrix);
         }
     }
@@ -744,13 +741,13 @@ void CMapRenderChunk::RenderMultiPassVertexPixelShaderBigAlpha(CMapRenderChunk* 
         g_theGxDevicePtr->RsSet(GxRs_Texture0, gxTex);
         GxTexSetWrap(gxTex, GxTex_Wrap, GxTex_Wrap);
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::OVERBRIGHT) {
+        if (layer->flags & TerrainLayer::F_OVERBRIGHT) {
             GxShaderConstantsSet(GxSh_Vertex, 25, &white.x, 1);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::ANIMATED) {
-            C4Vector dir = World::texVect[layer->flags & SMLayer::LAYER_FLAGS::ANIMATION_DIRECTION_MASK];
-            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> SMLayer::LAYER_BITS::ANIMATION_SPEED_SHIFT) & SMLayer::LAYER_FLAGS::ANIMATION_SPEED_INDEX_MASK];
+        if (layer->flags & TerrainLayer::F_ANIMATED) {
+            C4Vector dir = World::texVect[layer->flags & TerrainLayer::ANIMATION_DIRECTION_MASK];
+            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK];
             consts.m_texOffset[0].x = -(dir.x * moveScale * 0.125f);
             consts.m_texOffset[0].y = -(dir.y * moveScale * 0.125f);
             GxShaderConstantsSet(GxSh_Vertex, 13, &consts.m_texOffset[0].x, 1);
@@ -786,11 +783,11 @@ void CMapRenderChunk::RenderMultiPassVertexPixelShaderBigAlpha(CMapRenderChunk* 
         GxShaderConstantsSet(GxSh_Pixel, 0, s_layerChannel[i], 1);
         g_theGxDevicePtr->Draw(&renderChunk->m_batch, 1);
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::OVERBRIGHT) {
+        if (layer->flags & TerrainLayer::F_OVERBRIGHT) {
             GxShaderConstantsSet(GxSh_Vertex, 25, &consts.m_sunAmbient.x, 1);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::ANIMATED) {
+        if (layer->flags & TerrainLayer::F_ANIMATED) {
             consts.m_texOffset[0].x = 0.0f;
             consts.m_texOffset[0].y = 0.0f;
             GxShaderConstantsSet(GxSh_Vertex, 13, &consts.m_texOffset[0].x, 1);
@@ -834,13 +831,13 @@ void CMapRenderChunk::RenderMultiPassVertexPixelShader(CMapRenderChunk* renderCh
         g_theGxDevicePtr->RsSet(GxRs_Texture0, gxTex);
         GxTexSetWrap(gxTex, GxTex_Wrap, GxTex_Wrap);
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::OVERBRIGHT) {
+        if (layer->flags & TerrainLayer::F_OVERBRIGHT) {
             GxShaderConstantsSet(GxSh_Vertex, 25, &white.x, 1);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::ANIMATED) {
-            C4Vector dir = World::texVect[layer->flags & SMLayer::LAYER_FLAGS::ANIMATION_DIRECTION_MASK];
-            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> SMLayer::LAYER_BITS::ANIMATION_SPEED_SHIFT) & SMLayer::LAYER_FLAGS::ANIMATION_SPEED_INDEX_MASK];
+        if (layer->flags & TerrainLayer::F_ANIMATED) {
+            C4Vector dir = World::texVect[layer->flags & TerrainLayer::ANIMATION_DIRECTION_MASK];
+            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK];
             consts.m_texOffset[0].x = -(dir.x * moveScale * 0.125f);
             consts.m_texOffset[0].y = -(dir.y * moveScale * 0.125f);
             GxShaderConstantsSet(GxSh_Vertex, 13, &consts.m_texOffset[0].x, 1);
@@ -859,11 +856,11 @@ void CMapRenderChunk::RenderMultiPassVertexPixelShader(CMapRenderChunk* renderCh
         GxShaderConstantsSet(GxSh_Pixel, 0, s_layerChannel[i], 1);
         g_theGxDevicePtr->Draw(&renderChunk->m_batch, 1);
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::OVERBRIGHT) {
+        if (layer->flags & TerrainLayer::F_OVERBRIGHT) {
             GxShaderConstantsSet(GxSh_Vertex, 25, &consts.m_sunAmbient.x, 1);
         }
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::ANIMATED) {
+        if (layer->flags & TerrainLayer::F_ANIMATED) {
             consts.m_texOffset[0].x = 0.0f;
             consts.m_texOffset[0].y = 0.0f;
             GxShaderConstantsSet(GxSh_Vertex, 13, &consts.m_texOffset[0].x, 1);
@@ -889,7 +886,7 @@ void CMapRenderChunk::RenderSinglePassPixelShader() {
         float lighting[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 
         for (uint32_t i = 0; i < this->m_nLayers; i++) {
-            if (this->m_layers[i].flags & SMLayer::LAYER_FLAGS::OVERBRIGHT) {
+            if (this->m_layers[i].flags & TerrainLayer::F_OVERBRIGHT) {
                 lighting[i] = 0.0f;
             }
         }
@@ -912,9 +909,9 @@ void CMapRenderChunk::RenderSinglePassPixelShader() {
         } else {
             GxXformSet(static_cast<EGxXform>(GxXform_Tex0 + i), layerMatrix);
 
-            if (layer->flags & SMLayer::LAYER_FLAGS::ANIMATED) {
-                C4Vector move = World::texVect[layer->flags & SMLayer::LAYER_FLAGS::ANIMATION_DIRECTION_MASK];
-                float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> SMLayer::LAYER_BITS::ANIMATION_SPEED_SHIFT) & SMLayer::LAYER_FLAGS::ANIMATION_SPEED_INDEX_MASK];
+            if (layer->flags & TerrainLayer::F_ANIMATED) {
+                C4Vector move = World::texVect[layer->flags & TerrainLayer::ANIMATION_DIRECTION_MASK];
+                float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK];
                 move.x *= moveScale;
                 move.y *= moveScale;
                 move.z *= moveScale;
@@ -943,7 +940,7 @@ void CMapRenderChunk::RenderSinglePassVertexPixelShader() {
         float lighting[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 
         for (uint32_t i = 0; i < this->m_nLayers; i++) {
-            if (this->m_layers[i].flags & SMLayer::LAYER_FLAGS::OVERBRIGHT) {
+            if (this->m_layers[i].flags & TerrainLayer::F_OVERBRIGHT) {
                 lighting[i] = 0.0f;
             }
         }
@@ -960,9 +957,9 @@ void CMapRenderChunk::RenderSinglePassVertexPixelShader() {
         g_theGxDevicePtr->RsSet(static_cast<EGxRenderState>(GxRs_Texture0 + i), gxTex);
         GxTexSetWrap(gxTex, GxTex_Wrap, GxTex_Wrap);
 
-        if (layer->flags & SMLayer::LAYER_FLAGS::ANIMATED) {
-            C4Vector dir = World::texVect[layer->flags & SMLayer::LAYER_FLAGS::ANIMATION_DIRECTION_MASK];
-            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> SMLayer::LAYER_BITS::ANIMATION_SPEED_SHIFT) & SMLayer::LAYER_FLAGS::ANIMATION_SPEED_INDEX_MASK];
+        if (layer->flags & TerrainLayer::F_ANIMATED) {
+            C4Vector dir = World::texVect[layer->flags & TerrainLayer::ANIMATION_DIRECTION_MASK];
+            float moveScale = 1.0f / CMapChunk::s_geoToTex / s_texAnimRate[(layer->flags >> TerrainLayer::ANIMATION_SPEED_SHIFT) & TerrainLayer::ANIMATION_SPEED_INDEX_MASK];
             SetTerrainTextureOffset(consts, i, -(dir.x * moveScale * 0.125f), -(dir.y * moveScale * 0.125f));
         }
     }
@@ -974,7 +971,7 @@ void CMapRenderChunk::RenderSinglePassVertexPixelShader() {
     g_theGxDevicePtr->Draw(&this->m_batch, 1);
 
     for (uint32_t j = 0; j < this->m_nLayers; j++) {
-        if (this->m_layers[j].flags & SMLayer::LAYER_FLAGS::ANIMATED) {
+        if (this->m_layers[j].flags & TerrainLayer::F_ANIMATED) {
             SetTerrainTextureOffset(consts, j, 0.0f, 0.0f);
             GxShaderConstantsSet(GxSh_Vertex, 13 + j, &consts.m_texOffset[j].x, 1);
         }
@@ -1031,7 +1028,7 @@ void CMapRenderChunk::RenderSolidVertexPixelShader() {
 }
 
 void CMapChunk::CreateDetailDoodads() {
-    if (!this->header->nLayers || !this->LoadDetailDoodadModels()) {
+    if (!this->layers.size() || !this->LoadDetailDoodadModels()) {
         return;
     }
 
@@ -1069,13 +1066,13 @@ void CMapChunk::CreateDetailDoodads() {
         used[y] |= 1 << x;
 
         uint32_t cell = x + 8 * y;
-        float* height = &this->height[17 * y + x];
-        uint8_t* shadeCorner = nullptr;
-        uint8_t* shadeCenter = nullptr;
+        const float* height = &this->height[17 * y + x];
+        const CImVector* shadeCorner = nullptr;
+        const CImVector* shadeCenter = nullptr;
 
         if (this->vertexShading) {
-            shadeCorner = reinterpret_cast<uint8_t*>(&this->vertexShading[17 * y + x]);
-            shadeCenter = shadeCorner + 9 * sizeof(uint32_t);
+            shadeCorner = &this->vertexShading[17 * y + x];
+            shadeCenter = shadeCorner + 9;
         }
 
         float offsetX = y * -SMOLTILE_SIZE;
@@ -1098,13 +1095,13 @@ void CMapChunk::CreateDetailDoodads() {
             s_planes[4 * cell + j].From3Pos(verts[0], verts[2], verts[1]);
 
             if (this->vertexShading) {
-                uint8_t* shadeA = shadeCorner + fanA * sizeof(uint32_t);
-                uint8_t* shadeB = shadeCorner + fanB * sizeof(uint32_t);
+                const CImVector& shadeA = shadeCorner[fanA];
+                const CImVector& shadeB = shadeCorner[fanB];
                 uint32_t k = 4 * cell + j;
 
-                s_colorBase[k] = C3Vector(shadeCenter[2], shadeCenter[1], shadeCenter[0]);
-                s_colorEdgeA[k] = C3Vector(shadeA[2] - shadeCenter[2], shadeA[1] - shadeCenter[1], shadeA[0] - shadeCenter[0]);
-                s_colorEdgeB[k] = C3Vector(shadeB[2] - shadeA[2], shadeB[1] - shadeA[1], shadeB[0] - shadeA[0]);
+                s_colorBase[k] = C3Vector(shadeCenter->r, shadeCenter->g, shadeCenter->b);
+                s_colorEdgeA[k] = C3Vector(shadeA.r - shadeCenter->r, shadeA.g - shadeCenter->g, shadeA.b - shadeCenter->b);
+                s_colorEdgeB[k] = C3Vector(shadeB.r - shadeA.r, shadeB.g - shadeA.g, shadeB.b - shadeA.b);
 
                 s_colorBase[k] *= 2.0f;
                 s_colorEdgeA[k] *= 2.0f;
@@ -1120,16 +1117,16 @@ void CMapChunk::CreateDetailDoodads() {
         int32_t x = s_cells[i].x;
         int32_t y = s_cells[i].y;
 
-        if ((this->noEffectDoodad[y] & s_bitMask[x]) >> s_bitShift[x]) {
+        if (TerrainIsHole(this->data->noGrass, x, y)) {
             continue;
         }
 
-        if (this->header->holes & CMap::s_holeMask[4 * (y >> 1) + (x >> 1)]) {
+        if (this->IsHole(x, y)) {
             continue;
         }
 
-        uint32_t layer = (this->predTex[y] & CMap::s_2bitSplatMask[x]) >> CMap::s_2bitSplatShft[x];
-        GroundEffectTextureRec* effectTex = g_groundEffectTextureDB.GetRecord(this->layers[layer].effectId);
+        const TerrainLayer* layer = this->tile->PredominantLayer(*this->data, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+        GroundEffectTextureRec* effectTex = layer ? g_groundEffectTextureDB.GetRecord(layer->effect) : nullptr;
 
         if (!effectTex) {
             continue;
@@ -1277,7 +1274,7 @@ void CMapRenderChunk::SetShaders(int32_t specular, int32_t unlitLayers) {
     }
 
     if (!CMap::gTerrainPixelShadersValid) {
-        if (CMap::header.flags & SMMapHeader::MAP_FLAGS::BIG_ALPHA) {
+        if (CMap::s_map.BigWeights()) {
             CMapRenderChunk::s_renderLayersFunc = CMapRenderChunk::RenderMultiPassAdditive;
         } else {
             CMapRenderChunk::s_renderLayersFunc = CMapRenderChunk::RenderMultiPassAlpha;
@@ -1286,7 +1283,7 @@ void CMapRenderChunk::SetShaders(int32_t specular, int32_t unlitLayers) {
         return;
     }
 
-    int32_t bigAlpha = (CMap::header.flags & SMMapHeader::MAP_FLAGS::BIG_ALPHA) != 0;
+    int32_t bigAlpha = CMap::s_map.BigWeights();
     int32_t shadowMode = CShadowCache::GetShadowValue();
     CMapRenderChunk::s_pixelShader[1] = CMap::GetPixelShader(bigAlpha, true, specular);
     CMapRenderChunk::s_pixelShader[0] = CMap::GetPixelShader(bigAlpha, false, specular);
@@ -1299,7 +1296,7 @@ void CMapRenderChunk::SetShaders(int32_t specular, int32_t unlitLayers) {
         }
     }
 
-    if (CMap::header.flags & SMMapHeader::MAP_FLAGS::BIG_ALPHA) {
+    if (CMap::s_map.BigWeights()) {
         if (CMap::enableTerrainShaderVertex) {
             CMapRenderChunk::s_renderLayersFunc = CMapRenderChunk::RenderMultiPassVertexPixelShaderBigAlpha;
         } else {

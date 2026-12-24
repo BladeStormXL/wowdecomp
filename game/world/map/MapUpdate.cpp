@@ -183,7 +183,7 @@ void CMap::UpdateBarriers() {
         for (int32_t x = minX; x <= maxX; x++) {
             int32_t index = CMap::GetAreaIndex(x, y);
 
-            if (!(CMap::m_areaInfo[index].flags & SMAreaInfo::FLAG_EXISTS)) {
+            if (!CMap::s_map.tiles[index]) {
                 continue;
             }
 
@@ -570,7 +570,7 @@ void CMap::PreUpdateAreas(bool addToScene) {
         for (int32_t x = minX; x <= maxX; x++) {
             int32_t index = CMap::GetAreaIndex(x, y);
 
-            if ((CMap::m_areaInfo[index].flags & SMAreaInfo::FLAG_EXISTS) && !CMap::m_areaTable[index]) {
+            if (CMap::s_map.tiles[index] && !CMap::m_areaTable[index]) {
                 CMapArea* area = CMap::PrepareArea(x, y);
                 AddAreaToSortList(entries, sortCount, maxCount, area);
             }
@@ -588,7 +588,7 @@ void CMap::PreUpdateAreas(bool addToScene) {
     for (int32_t i = 0; i < sortCount; i++) {
         CMapArea* area = entries[i].m_area;
 
-        if (!area->rawAreaData) {
+        if (!area->IsRequested()) {
             CMap::LoadArea(area);
         }
 
@@ -642,6 +642,7 @@ void CMap::PrepareMapObjDef(CMapObjDef* mapObjDef, CMapObj* mapObj) {
     mapObjDef->flags = static_cast<MapObjFlag>(mapObjDef->flags | MAPOBJ_FLAG_PREPARED);
     mapObj->GetBounds(mapObjDef->sphere);
     mapObjDef->sphere.c *= mapObjDef->mat;
+    mapObjDef->sphere.r *= CWorldMath::UniformScale(mapObjDef->mat);
     mapObj->GetBounds(&aaBox);
     CWorldMath::TransformAABox(mapObjDef->mat, aaBox, mapObjDef->bbox);
     CShadowMaps::OnMapObjDefPlace(mapObjDef);
@@ -843,6 +844,7 @@ void CMapObjDef::UpdateMoved(CMapObjDef* mapObjDef) {
     box.t = C3Vector(0.0f, 0.0f, 0.0f);
     owner->GetBounds(mapObjDef->sphere);
     mapObjDef->sphere.c *= mapObjDef->mat;
+    mapObjDef->sphere.r *= CWorldMath::UniformScale(mapObjDef->mat);
     owner->GetBounds(&box);
     CWorldMath::TransformAABox(mapObjDef->mat, box, mapObjDef->bbox);
 
@@ -870,6 +872,7 @@ void CMapObjDef::UpdateMoved(CMapObjDef* mapObjDef) {
         groupBox.t = C3Vector(0.0f, 0.0f, 0.0f);
         owner->GetGroupBounds(&defGroup->sphere, defGroup->groupNum);
         defGroup->sphere.c *= mapObjDef->mat;
+        defGroup->sphere.r *= CWorldMath::UniformScale(mapObjDef->mat);
         owner->GetGroupBounds(&groupBox, defGroup->groupNum);
         CWorldMath::TransformAABox(mapObjDef->mat, groupBox, defGroup->aaBox);
         defGroup->Update(mapObjDef->mat);

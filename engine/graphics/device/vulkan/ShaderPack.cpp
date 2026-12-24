@@ -3,6 +3,7 @@
 #include <iterator>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 #include <windows.h>
 #include "engine/graphics/device/vulkan/ShaderPack.h"
@@ -117,6 +118,7 @@ const uint8_t* ShaderPack::WordsOf(const Record& record) const {
 }
 
 ShaderPack::State ShaderPack::Open(const char* file) {
+    std::unique_lock<std::shared_mutex> fileLock(this->m_fileLock);
     this->Unmap();
     this->m_fileName = file;
     const State state = this->Map();
@@ -232,12 +234,16 @@ bool ShaderPack::Find(const Key& key, Translation& translation, std::string* err
     return true;
 }
 
-std::span<const uint32_t> ShaderPack::Module(uint64_t wordsHash) const {
+std::vector<uint32_t> ShaderPack::Module(uint64_t wordsHash) {
+    const std::shared_lock<std::shared_mutex> fileLock(this->m_fileLock);
+
     for (const Record& record : std::span<const Record>(this->m_records, this->m_count)) {
         const void* words = this->WordsOf(record);
 
         if (record.wordsHash == wordsHash && !(record.flags & Record::FLAG_REFUSED) && HashBytes(words, record.bytes) == wordsHash) {
-            return { static_cast<const uint32_t*>(words), record.bytes / sizeof(uint32_t) };
+            std::vector<uint32_t> module(record.bytes / sizeof(uint32_t));
+            memcpy(module.data(), words, record.bytes);
+            return module;
         }
     }
 
@@ -268,6 +274,8 @@ const ShaderPack::Added& ShaderPack::Keep(const Key& key, const uint8_t* code, s
 }
 
 bool ShaderPack::Translate(const uint8_t* code, size_t size, const TranslateOptions& options, Translation& translation, std::string* error) {
+    std::shared_lock<std::shared_mutex> fileLock(this->m_fileLock);
+
     if (this->m_fileName.empty()) {
         return GxVk::Translate(code, size, options, translation, error);
     }
@@ -289,7 +297,74 @@ bool ShaderPack::Translate(const uint8_t* code, size_t size, const TranslateOpti
     return !translation.spirv.empty();
 }
 
+bool ShaderPack::Want(const uint8_t* code, size_t size, const TranslateOptions& options, Translation& translation, std::string* error) {
+    {
+        std::shared_lock<std::shared_mutex> fileLock(this->m_fileLock);
+        const Key key = MakeKey(code, size, options);
+        bool translated;
+
+        if (this->Find(key, translation, error, translated)) {
+            std::lock_guard<std::mutex> lock(this->m_addedLock);
+            this->m_wanted.insert(key);
+            return translated;
+        }
+    }
+
+    return this->Translate(code, size, options, translation, error);
+}
+
+void ShaderPack::StartAgain() {
+    std::unique_lock<std::shared_mutex> fileLock(this->m_fileLock);
+
+    for (const Key& key : this->m_wanted) {
+        auto added = std::make_unique<Added>();
+        bool translated;
+
+        if (this->Find(key, added->translation, &added->error, translated)) {
+            this->m_added.try_emplace(key, std::move(added));
+        }
+    }
+
+    this->m_wanted.clear();
+    this->Unmap();
+}
+
+void ShaderPack::Close() {
+    std::unique_lock<std::shared_mutex> fileLock(this->m_fileLock);
+    this->m_added.clear();
+    this->m_wanted.clear();
+    this->m_fileName.clear();
+    this->Unmap();
+}
+
+ShaderPack::Contents ShaderPack::Describe() {
+    std::shared_lock<std::shared_mutex> fileLock(this->m_fileLock);
+    std::lock_guard<std::mutex> lock(this->m_addedLock);
+    Contents contents;
+    ankerl::unordered_dense::set<std::pair<uint64_t, uint32_t>> programs;
+
+    for (const Record& record : std::span<const Record>(this->m_records, this->m_count)) {
+        if (!this->m_added.contains(KeyOf(record))) {
+            programs.emplace(record.hash, record.size);
+            contents.modules++;
+            contents.refused += (record.flags & Record::FLAG_REFUSED) != 0;
+        }
+    }
+
+    for (const auto& [key, added] : this->m_added) {
+        programs.emplace(key.hash, key.size);
+        contents.modules++;
+        contents.refused += added->translation.spirv.empty();
+        contents.added++;
+    }
+
+    contents.programs = static_cast<uint32_t>(programs.size());
+    contents.bytes = this->m_bytes;
+    return contents;
+}
+
 const Translation* ShaderPack::Add(const uint8_t* code, size_t size, const TranslateOptions& options, std::string* error) {
+    std::shared_lock<std::shared_mutex> fileLock(this->m_fileLock);
     const Added& added = this->Keep(MakeKey(code, size, options), code, size, options);
 
     if (error) {
@@ -300,6 +375,8 @@ const Translation* ShaderPack::Add(const uint8_t* code, size_t size, const Trans
 }
 
 bool ShaderPack::Save() {
+    std::unique_lock<std::shared_mutex> fileLock(this->m_fileLock);
+
     if (this->m_added.empty() || this->m_fileName.empty()) {
         return true;
     }

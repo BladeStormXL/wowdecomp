@@ -232,6 +232,8 @@ void OsGuiBeep();
 OsGuiHandle OsGuiGetWindow(int32_t type);
 int32_t OsGuiIsModifierKeyDown(int32_t inKey);
 int32_t OsGuiProcessMessage(void* message);
+/// The window given to OsGuiSetGxWindow, or null while there is none; it may have been destroyed since. Any thread.
+OsGuiHandle OsGuiFindGxWindow();
 void OsGuiSetGxWindow(OsGuiHandle window);
 int32_t OsGuiMessageBox(OsGuiHandle parentWindow, int32_t style, const char* message, const char* title);
 void OsGuiSetWindowTitle(OsGuiHandle window, const char* title);

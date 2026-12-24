@@ -198,10 +198,10 @@ bool CGxDeviceVulkan::ICreateDrawState() {
 
     this->m_hwMasterEnables = ~this->m_appMasterEnables;
 
-    this->m_drawState->pipelines.Create(this->m_pipelines, this->m_frames, "Cache\\VulkanPipelines.list", [](uint64_t hash) -> std::span<const uint32_t> {
+    this->m_drawState->pipelines.Create(this->m_pipelines, this->m_frames, "Cache\\VulkanPipelines.list", [](uint64_t hash) {
         for (const std::span<const uint32_t> words : { FixedVertexProgram(), FixedPixelProgram() }) {
             if (Pipelines::Hash(words.data(), words.size_bytes()) == hash) {
-                return words;
+                return std::vector<uint32_t>(words.begin(), words.end());
             }
         }
 

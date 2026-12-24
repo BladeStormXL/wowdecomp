@@ -610,6 +610,11 @@ bool CMap::VectorIntersect(C3Vector* start, C3Vector* end, uint32_t flags, uint3
             float y = localStart.y >= box.b.y ? (box.t.y >= localStart.y ? localStart.y : box.t.y) : box.b.y;
             float z = localStart.z >= box.b.z ? (box.t.z >= localStart.z ? localStart.z : box.t.z) : box.b.z;
             candidate.t = CMath::sqrt_((localStart.x - x) * (localStart.x - x) + (localStart.z - z) * (localStart.z - z) + (localStart.y - y) * (localStart.y - y)) / length;
+
+            // The distance was measured in the building: at another size it is that many times longer in the world.
+            if (const float scale = CWorldMath::UniformScale(def->mat); scale != 1.0f) {
+                candidate.t *= scale;
+            }
         }
     }
 

@@ -1,8 +1,10 @@
 #pragma once
 
 #include <deque>
+#include <memory>
 #include <vector>
 #include "engine/graphics/device/vulkan/Context.h"
+#include "engine/graphics/device/vulkan/Releases.h"
 
 namespace GxVk {
 
@@ -49,11 +51,13 @@ class Frames {
      */
     Slice Upload(VkDeviceSize size, VkDeviceSize alignment);
 
-    /// Destroys an object once the current submission has run.
+    /// Destroys an object once the current submission has run, without a wait for the driver: see Releases.
     void Retire(Buffer& buffer);
     void Retire(Image& image);
     void Retire(VkImageView view);
     void Retire(VkPipeline pipeline);
+    /// The same for a buffer the GPU is done with already.
+    void Release(Buffer& buffer);
 
     /**
      * Submits what is recorded. At most FRAMES_IN_FLIGHT submissions wait: it blocks until the oldest one has run.
@@ -73,6 +77,9 @@ class Frames {
      * every submission counts as done, and the device has to be made again.
      */
     bool Lost() const { return this->m_lost; }
+
+    /// Video memory is short: fewer upload blocks wait for the next peak.
+    void SetShort(bool isShort) { this->m_isShort = isShort; }
 
     /// Called at the start of each draws' command buffer (the bindless set and other state that has to be bound again).
     void (*m_onBegin)(VkCommandBuffer commands, void* param) = nullptr;
@@ -98,6 +105,8 @@ class Frames {
         std::vector<Buffer> blocks;
         size_t block = 0;
         VkDeviceSize blockOffset = 0;
+        /// For how many of its submissions in a row it had more of them than it keeps.
+        uint32_t spared = 0;
 #ifdef WOWDECOMP_DEBUG_FEATURES
         /// Timestamps: the start of the uploads, the start of the draws, their end.
         VkQueryPool times = VK_NULL_HANDLE;
@@ -122,7 +131,9 @@ class Frames {
     Slot m_slots[FRAMES_IN_FLIGHT];
     uint32_t m_slot = 0;
     std::deque<Retired> m_retired;
+    std::unique_ptr<Releases> m_releases;
     bool m_lost = false;
+    bool m_isShort = false;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     /// When the GPU ended the last submission counted: the next one is counted from there at the earliest.
     uint64_t m_timesEnd = 0;

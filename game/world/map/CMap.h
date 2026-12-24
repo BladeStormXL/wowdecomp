@@ -19,6 +19,7 @@
 #include "game/world/map/Types.h"
 #include "game/entities/objects/WGUID.h"
 #include "engine/services/Types.h"
+#include "game/world/terrain/TerrainData.h"
 
 class C2Vector;
 class C44Matrix;
@@ -52,53 +53,13 @@ class FVBBList;
 class CMapAreaMed;
 struct CMapEntity;
 class LiquidTypeRec;
-struct SMMapHeader;
+struct DoodadPlacement;
+struct BuildingPlacement;
 
 class CMapAreaEntry {
     public:
     CMapArea* m_area;
     float m_dist;
-};
-
-// WDT MAIN entry, one per map area.
-struct SMAreaInfo {
-    enum FLAGS : uint32_t {
-        FLAG_EXISTS = 0x1, // The area has terrain data to load.
-    };
-
-    uint32_t flags; // FLAGS
-    uint32_t unused;
-};
-
-// ADT MDDF entry.
-struct SMDoodadDef {
-    enum FLAGS : uint16_t {
-        F_BIODOME = 0x1, // Placed with MAPOBJ_FLAG_BIODOME.
-    };
-
-    uint32_t nameId;
-    uint32_t uniqueId;
-    C3Vector pos;
-    C3Vector rot;
-    uint16_t scale;
-    uint16_t flags; // FLAGS
-};
-
-// ADT MODF entry.
-struct SMMapObjDef {
-    enum FLAGS : uint16_t {
-        F_DESTROYABLE = 0x1, // Destructible building: registered as a CDestructibleProxy instead of a CMapObjDef.
-    };
-
-    uint32_t nameId;
-    uint32_t uniqueId;
-    C3Vector pos;
-    C3Vector rot;
-    CAaBox extents;
-    uint16_t flags; // FLAGS
-    uint16_t doodadSet;
-    uint16_t nameSet;
-    uint16_t scale;
 };
 
 struct BuildingDoodad;
@@ -177,10 +138,11 @@ class CMap {
     static TSGrowableArray<uint16_t> debugIndexArray;
     static CMapLight* s_mapLight;
     static CMapLowDetail s_lowDetail;
-    static SMMapHeader header;
+    /// The map that is loaded: which tiles it has and what holds for all of them.
+    static TerrainMap s_map;
     static bool gTerrainPixelShadersValid;
     static bool enableTerrainShaderVertex;
-    static uint32_t version;
+
     static int32_t bPreload;
     static BOOL s_isStreamingMode;
     static bool enableSpecular;
@@ -210,7 +172,7 @@ class CMap {
     static CMapAreaMed* areaMedArray[MAP_AREA_COUNT]; // (inferred)
 
     public:
-    static SMAreaInfo m_areaInfo[MAP_AREA_COUNT];
+
     static TSGrowableArray<uint32_t> scCollideList;
     // Capacity set by CMap::Initialize; the DX/DY walks stop 4 entries early because one step appends up to two cells.
     static const uint32_t COLLIDE_LIST_SIZE = 2048;
@@ -252,11 +214,10 @@ class CMap {
     static char mapName[256];
     static char mapPath[256];
     static C3Vector s_subchunkCoords[5];
-    static uint32_t s_holeMask[16];
+
     static int32_t s_subchunkIndices[8];
     static int32_t s_fanIndices[8];
-    static uint16_t s_2bitSplatMask[8];
-    static uint32_t s_2bitSplatShft[8];
+
     static TSHashTable<CMapObjDef, HASHKEY_NONE> mapObjDefHash;
     static TSExplicitList<CDestructibleProxy, offsetof(CDestructibleProxy, m_link)> destructibleProxies;
     static HASHKEY_NONE s_mapObjDefHashKey;
@@ -280,6 +241,7 @@ class CMap {
     static void Load(const char* mapName, int32_t zoneID);
     static void LoadTex();
     static void LoadWdt();
+    static void PlaceGlobalBuilding(const TerrainMap& map);
     static HTEXTURE LoadTexture(const char* fileName);
     static int32_t SafeOpen(const char* fileName, SFileImpl** file);
     static int32_t SafeRead(const char* fileName, SFileImpl* file, void* buffer, uint32_t size);
@@ -337,8 +299,8 @@ class CMap {
     static CMapObjGroup* AllocMapObjGroup();
     static CMapObjDefGroup* AllocMapObjDefGroup();
     static CMapLight* AllocLight();
-    static CMapObjDef* CreateMapObjDef(char* fileName, SMMapObjDef* mapObjectDef, C3Vector* center, bool cached);
-    static CMapDoodadDef* CreateDoodadDef(const char* fileName, SMDoodadDef* doodadDef, C3Vector* center);
+    static CMapObjDef* CreateMapObjDef(const char* fileName, const BuildingPlacement& placement, C3Vector* center, bool cached);
+    static CMapDoodadDef* CreateDoodadDef(const char* fileName, const DoodadPlacement& placement, C3Vector* center);
     static CMapDoodadDef* CreateDoodadDef(const char* fileName, const C3Vector* position, float facing, BOOL waitForLoad);
     static CMapLight* CreateLight(uint8_t dynamic, uint8_t excludeFromMapObjLighting);
     static CMapDoodadDef* CreateDoodadDef(uint32_t doodadRef, const BuildingDoodad* doodadDef, const char* name, uint32_t key, C44Matrix* mat, uint16_t doodadSet);
@@ -347,6 +309,30 @@ class CMap {
     static void LinkDoodadDefToMapObjDefs(CMapDoodadDef* doodadDef, CMapObjDef* skip);
     static void Preload();
     static void LoadArea(CMapArea* area);
+
+    /// The files of a tile.
+    enum TILE_FILE : uint32_t {
+        TILE_FILE_ROOT,
+        TILE_FILE_TEXTURES,
+        TILE_FILE_OBJECTS,
+        TILE_FILE_FAR_OBJECTS,
+    };
+
+    /**
+     * Writes the name of a file of a tile of the loaded map. On a map that names its files by number, the name is
+     * the one the tables give that number; a number no table names is the file with the usual name beside the map.
+     *
+     * @return    false for a file the tile does not have: out is then empty
+     */
+    static bool TileFileName(int32_t tileX, int32_t tileY, TILE_FILE kind, char* out, size_t outSize);
+    /**
+     * Writes the name of a file something of a tile names, by number or by a text of the tile. A number no table
+     * names is said once in the console, with the tile.
+     *
+     * @param extension    of the files of this kind, without its dot
+     * @return             false when nothing names the file: what needs it is then left out
+     */
+    static bool PlacedFileName(const TerrainTile& tile, uint32_t file, uint32_t name, const char* extension, const CMapArea* area, char* out, size_t outSize);
     static void PrepareUpdate(bool addToScene);
     static uint32_t ComputeDoodadLoadProgress(CMapChunk* chunk, float* progress, uint32_t total);
     static uint32_t ComputeMapObjLoadProgress(CMapChunk* chunk, float* progress, uint32_t total);

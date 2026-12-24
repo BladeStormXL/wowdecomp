@@ -59,6 +59,20 @@ int32_t CMapChunk::farCornerIndex;
 
 int32_t CMapChunk::nearCornerIndex;
 
+/**
+ * The colour of a vertex in the order of bytes the device takes; grey for a chunk without colours.
+ *
+ * @param shading    where the walk over the chunk's colours is; the chunk's own list tells whether it has any
+ */
+static inline CImVector VertexColor(const CImVector* chunkColors, const CImVector* shading, bool redFirst) {
+    if (!chunkColors) {
+        return CImVector(0x7F, 0x7F, 0x7F, 0xFF);
+    }
+
+    const CImVector color = *shading;
+    return redFirst ? CImVector(color.r, color.g, color.b, color.a) : color;
+}
+
 void CMapChunk::GetVertexPosition(int32_t index, C3Vector* pos) {
     pos->x = CMapChunk::vertexList[index].x + this->topLeftCoords.x;
     pos->y = CMapChunk::vertexList[index].y + this->topLeftCoords.y;
@@ -77,84 +91,6 @@ void CMapChunk::SelectLights(CM2Lighting* lighting) {
     C3Vector fogColor(info->fog.color);
 
     lighting->SetFog(fogColor, info->fog.start, info->fog.end, info->fog.density);
-}
-
-void CMapChunk::ProcessIffChunks(bool firstUse) {
-    SIffChunk* iffChunk = reinterpret_cast<SIffChunk*>(this->chunkInfoBeginPtr);
-    STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MCNK);
-    this->header = reinterpret_cast<SMChunk*>(&iffChunk->data);
-
-    SMChunk* smChunk = this->header;
-
-    int32_t dataSize = iffChunk->size - sizeof(SMChunk);
-    SIffChunk* chunk = reinterpret_cast<SIffChunk*>(reinterpret_cast<uint8_t*>(this->header) + sizeof(SMChunk));
-
-    while (dataSize > 0) {
-        uint8_t* data = reinterpret_cast<uint8_t*>(&chunk->data);
-        dataSize -= offsetof(SIffChunk, data);
-
-        switch (chunk->token) {
-            case SIffChunk::TOKEN_MCNR:
-                this->normals = reinterpret_cast<int8_t*>(data);
-
-                if (firstUse) {
-                    STORM_ASSERT(smChunk->sizeAlpha >= offsetof(SIffChunk, data));
-                    chunk->size = 448;
-                }
-
-                break;
-
-            case SIffChunk::TOKEN_MCSH:
-                this->shadowMap = data;
-                break;
-
-            case SIffChunk::TOKEN_MCVT:
-                this->height = reinterpret_cast<float*>(data);
-                break;
-
-            case SIffChunk::TOKEN_MCRF:
-                this->mcrfPtr = data;
-                break;
-
-            case SIffChunk::TOKEN_MCSE:
-                if (smChunk->nSndEmitters) {
-                    this->soundEmitters = reinterpret_cast<CWSoundEmitter*>(data);
-                }
-
-                break;
-
-            case SIffChunk::TOKEN_MCLY:
-                this->layers = reinterpret_cast<SMLayer*>(data);
-                break;
-
-            case SIffChunk::TOKEN_MCLQ:
-                if (smChunk->sizeLiquid > 8) {
-                    this->liquid = reinterpret_cast<SMLiquidChunk*>(data);
-                    chunk->size = smChunk->sizeLiquid - 8;
-                }
-
-                break;
-
-            case SIffChunk::TOKEN_MCAL:
-                this->additionalShadowmap = data;
-
-                if (firstUse) {
-                    STORM_ASSERT(smChunk->sizeAlpha >= offsetof(SIffChunk, data));
-                    chunk->size = smChunk->sizeAlpha - 8;
-                }
-
-                break;
-
-            case SIffChunk::TOKEN_MCCV:
-                this->vertexShading = reinterpret_cast<uint32_t*>(data);
-                break;
-        }
-
-        dataSize -= chunk->size;
-        chunk = reinterpret_cast<SIffChunk*>(data + chunk->size);
-    }
-
-    STORM_ASSERT(dataSize == 0);
 }
 
 void CMapChunk::InitializeVertexGrid() {
@@ -201,8 +137,7 @@ int16_t CMapChunk::CreateIndices(char* buf, int32_t baseVertex) {
 
     for (int row = 0; row < TERRAIN_TILES_PER_CHUNK_AXIS; ++row) {
         for (int col = 0; col < TERRAIN_TILES_PER_CHUNK_AXIS; ++col) {
-            int holeMaskIndex = (row / 2) * 4 + (col / 2);
-            if (this->header->holes & CMap::s_holeMask[holeMaskIndex])
+            if (this->IsHole(col, row))
                 continue;
 
             uint16_t TL = baseVertex + col;
@@ -240,7 +175,7 @@ void __fastcall CWorldScene::AddMapChunk(CMapChunk* mapChunk) {
 
     C3Vector nearest(0.0f, 0.0f, 0.0f);
     CWorldScene::GetNearestCornerToCamera(&mapChunk->bbox, &nearest);
-    float* height = mapChunk->height;
+    const float* height = mapChunk->height;
     mapChunk->distToCamera = CWorldScene::camPlane.n.z * nearest.z + CWorldScene::camPlane.n.y * nearest.y + CWorldScene::camPlane.n.x * nearest.x + CWorldScene::camPlane.d;
 
     int32_t index = CMapChunk::cornerVertexIndex[CMapChunk::farCornerIndex];
@@ -277,8 +212,8 @@ void CMapChunk::CreateVerticesWorld(CGxVertexPN* v, const C3Vector& offset) {
     rows[8] = 17066.666f - 33.333332f * (this->cOffset.y + 1);
     cols[8] = 17066.666f - (this->cOffset.x + 1) * 33.333332f;
 
-    float* height = this->height;
-    int8_t* normals = this->normals;
+    const float* height = this->height;
+    const int8_t* normals = this->normals;
 
     for (int32_t row = 0; row < TERRAIN_VERTICES_PER_CHUNK_AXIS; row++) {
         for (int32_t col = 0; col < TERRAIN_VERTICES_PER_CHUNK_AXIS; col++) {
@@ -336,9 +271,10 @@ void CMapChunk::CreateVerticesWorld(CGxVertexPNC* v, const C3Vector& offset) {
     rows[8] = 17066.666f - 33.333332f * (this->cOffset.y + 1);
     cols[8] = 17066.666f - (this->cOffset.x + 1) * 33.333332f;
 
-    int8_t* normals = this->normals;
-    uint32_t* shading = this->vertexShading;
-    float* height = this->height;
+    const int8_t* normals = this->normals;
+    const CImVector* shading = this->vertexShading;
+    const float* height = this->height;
+    const bool redFirst = g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba;
 
     for (int32_t row = 0; row < TERRAIN_VERTICES_PER_CHUNK_AXIS; row++) {
         for (int32_t col = 0; col < TERRAIN_VERTICES_PER_CHUNK_AXIS; col++) {
@@ -349,19 +285,8 @@ void CMapChunk::CreateVerticesWorld(CGxVertexPNC* v, const C3Vector& offset) {
             v->m_normal.y = normals[1] * 0.0078740157f;
             v->m_normal.z = normals[2] * 0.0078740157f;
 
-            uint32_t color;
-
-            if (!this->vertexShading) {
-                color = 0xFF7F7F7F;
-            } else if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
-                const uint8_t* src = reinterpret_cast<const uint8_t*>(shading);
-                color = src[2] | (src[1] << 8) | (src[0] << 16) | (static_cast<uint32_t>(src[3]) << 24);
-            } else {
-                color = *shading;
-            }
-
+            v->m_color = VertexColor(this->vertexShading, shading, redFirst);
             height++;
-            *reinterpret_cast<uint32_t*>(&v->m_color) = color;
             v++;
             normals += 3;
             shading++;
@@ -376,19 +301,8 @@ void CMapChunk::CreateVerticesWorld(CGxVertexPNC* v, const C3Vector& offset) {
                 v->m_normal.y = normals[1] * 0.0078740157f;
                 v->m_normal.z = normals[2] * 0.0078740157f;
 
-                uint32_t color;
-
-                if (!this->vertexShading) {
-                    color = 0xFF7F7F7F;
-                } else if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
-                    const uint8_t* src = reinterpret_cast<const uint8_t*>(shading);
-                    color = src[2] | (src[1] << 8) | (src[0] << 16) | (static_cast<uint32_t>(src[3]) << 24);
-                } else {
-                    color = *shading;
-                }
-
+                v->m_color = VertexColor(this->vertexShading, shading, redFirst);
                 height++;
-                *reinterpret_cast<uint32_t*>(&v->m_color) = color;
                 v++;
                 normals += 3;
                 shading++;
@@ -403,8 +317,8 @@ void CMapChunk::CreateVerticesLocal(CGxVertexPN* v) {
 
     const float halfStepX = stepX * 0.5f;
 
-    float* height = this->height;
-    int8_t* normals = this->normals;
+    const float* height = this->height;
+    const int8_t* normals = this->normals;
 
     for (int row = 0; row < TERRAIN_VERTICES_PER_CHUNK_AXIS; row++) {
         const float outerX = (float)row * stepY;
@@ -447,9 +361,10 @@ void CMapChunk::CreateVerticesLocal(CGxVertexPNC* v) {
     float halfStepX = stepX * 0.5f;
     float halfStepY = 0.5f * stepY;
 
-    float* height = this->height;
-    int8_t* normals = this->normals;
-    uint32_t* shading = this->vertexShading;
+    const float* height = this->height;
+    const int8_t* normals = this->normals;
+    const CImVector* shading = this->vertexShading;
+    const bool redFirst = g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba;
 
     for (int32_t row = 0; row < TERRAIN_VERTICES_PER_CHUNK_AXIS; row++) {
         for (int32_t col = 0; col < TERRAIN_VERTICES_PER_CHUNK_AXIS; col++) {
@@ -460,23 +375,7 @@ void CMapChunk::CreateVerticesLocal(CGxVertexPNC* v) {
             v->m_normal.y = normals[1] * 0.0078740157f;
             v->m_normal.z = normals[2] * 0.0078740157f;
 
-            if (this->vertexShading) {
-                CImVector color = *reinterpret_cast<CImVector*>(shading);
-
-                if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
-                    CImVector swapped;
-                    swapped.b = color.r;
-                    swapped.g = color.g;
-                    swapped.r = color.b;
-                    swapped.a = color.a;
-                    v->m_color = swapped;
-                } else {
-                    v->m_color = color;
-                }
-            } else {
-                *reinterpret_cast<uint32_t*>(&v->m_color) = COLOR_GRAY_127_ARGB;
-            }
-
+            v->m_color = VertexColor(this->vertexShading, shading, redFirst);
             height++;
             v++;
             normals += 3;
@@ -494,23 +393,7 @@ void CMapChunk::CreateVerticesLocal(CGxVertexPNC* v) {
                 v->m_normal.y = normals[1] * 0.0078740157f;
                 v->m_normal.z = normals[2] * 0.0078740157f;
 
-                if (this->vertexShading) {
-                    CImVector color = *reinterpret_cast<CImVector*>(shading);
-
-                    if (g_theGxDevicePtr->Caps().m_colorFormat == GxCF_rgba) {
-                        CImVector swapped;
-                        swapped.b = color.r;
-                        swapped.g = color.g;
-                        swapped.r = color.b;
-                        swapped.a = color.a;
-                        v->m_color = swapped;
-                    } else {
-                        v->m_color = color;
-                    }
-                } else {
-                    *reinterpret_cast<uint32_t*>(&v->m_color) = COLOR_GRAY_127_ARGB;
-                }
-
+                v->m_color = VertexColor(this->vertexShading, shading, redFirst);
                 height++;
                 v++;
                 normals += 3;
@@ -553,7 +436,7 @@ void CMapChunk::CreateBounds() {
     this->bbox.b.z = FLT_MAX;
     this->bbox.t.z = -FLT_MAX;
 
-    float* h = this->height;
+    const float* h = this->height;
     int count = 29;
     do {
         for (int i = 0; i < 5; i++) {
@@ -652,7 +535,7 @@ bool CMapChunk::GetLiquidHeight(const C2Vector& pos, float* height) const {
     return false;
 }
 
-void CMapChunk::CreateLiquids(bool firstUse) {
+void CMapChunk::CreateLiquids() {
     CChunkLiquid* liquid = this->liquidsList.Head();
 
     while (liquid) {
@@ -662,81 +545,49 @@ void CMapChunk::CreateLiquids(bool firstUse) {
         liquid = this->liquidsList.Next(liquid);
     }
 
-    SMLiquidChunk* mclq = this->liquid;
+    for (const TerrainLiquid& data : this->tile->liquids.subspan(this->data->firstLiquid, this->data->liquidCount)) {
+        // A liquid that names a row of LiquidObject is what the tables say it is. Until they are read it is held and
+        // not made: it is neither drawn nor found by the queries.
+        if (data.object) {
+            continue;
+        }
 
-    if (mclq) {
-        uint32_t flag = SMChunk::FLAGS::LIQUID_WATER;
+        CChunkLiquid* chunkLiquid = CMap::AllocChunkLiquid();
+        this->liquidsList.LinkToTail(chunkLiquid);
+        chunkLiquid->owner = this;
+        chunkLiquid->topLeftCoords = this->topLeftCoords;
+        chunkLiquid->m_height.l = data.minLevel;
+        chunkLiquid->m_height.h = data.maxLevel;
+        chunkLiquid->tileBegin.x = data.y;
+        chunkLiquid->tileBegin.y = data.x;
+        chunkLiquid->tileEnd.x = data.y + data.height;
+        chunkLiquid->tileEnd.y = data.x + data.width;
 
-        for (uint32_t i = 0; i < 4; i++) {
-            if (flag & this->header->flags) {
-                uint32_t type = LIQUID_TYPE_WATER + i;
+        if (data.oldKind) {
+            // One of the four old kinds: its row is the kind's own, but for the lava of one map, and its vertices are
+            // of the kind its material draws.
+            uint32_t type = LIQUID_TYPE_WATER + data.type - 1;
 
-                if (s_mapId == MAP_EXPANSION01 && i == LIQUID_BASIC_TYPE_MAGMA) {
-                    type = LIQUID_TYPE_GREEN_LAVA;
-                }
-
-                LiquidTypeRec* typeRec = g_liquidTypeDB.GetRecord(type);
-                LiquidMaterialRec* materialRec = g_liquidMaterialDB.GetRecord(typeRec->m_materialID);
-
-                CChunkLiquid* chunkLiquid = CMap::AllocChunkLiquid();
-                this->liquidsList.LinkToTail(chunkLiquid);
-                chunkLiquid->type = type;
-                chunkLiquid->owner = this;
-                chunkLiquid->vertexFormat = materialRec->m_lvf;
-                chunkLiquid->topLeftCoords = this->topLeftCoords;
-                chunkLiquid->m_height = mclq->m_height;
-
-                uint8_t* verts = reinterpret_cast<uint8_t*>(mclq->m_verts);
-                chunkLiquid->tileBegin.x = 0;
-                chunkLiquid->tileBegin.y = 0;
-                chunkLiquid->tileEnd.x = LIQUID_TILES_PER_CHUNK_AXIS;
-                chunkLiquid->tileEnd.y = LIQUID_TILES_PER_CHUNK_AXIS;
-
-                void* mem = SMemAlloc(sizeof(Liquid::CChunkVertexData), __FILE__, __LINE__, 0);
-                Liquid::CChunkVertexData* vertexData = mem ? new (mem) Liquid::CChunkVertexData(verts, chunkLiquid->vertexFormat) : nullptr;
-                chunkLiquid->tiles = &mclq->m_tiles;
-                chunkLiquid->m_vtxData = vertexData;
-                mclq++;
-
-                chunkLiquid->CreateVertXY();
+            if (s_mapId == MAP_EXPANSION01 && data.type - 1 == LIQUID_BASIC_TYPE_MAGMA) {
+                type = LIQUID_TYPE_GREEN_LAVA;
             }
 
-            flag *= 2;
+            LiquidTypeRec* typeRec = g_liquidTypeDB.GetRecord(type);
+            LiquidMaterialRec* materialRec = g_liquidMaterialDB.GetRecord(typeRec->m_materialID);
+            chunkLiquid->type = type;
+            chunkLiquid->vertexFormat = materialRec->m_lvf;
+            chunkLiquid->tiles = data.oldCells.data();
+            chunkLiquid->cells = 0;
+        } else {
+            chunkLiquid->type = KnownLiquidType(data.type);
+            chunkLiquid->vertexFormat = data.vertexKind;
+            chunkLiquid->tiles = nullptr;
+            chunkLiquid->cells = data.cells;
         }
-    }
 
-    CMapArea* area = static_cast<CMapArea*>(this->m_parentLinkList.Head()->ref);
-
-    if (area->liquid && area->liquid->HasData()) {
-        const SMLiquidChunkDesc* chunkDesc = area->liquid->GetChunkDesc(this->aIndex.x, this->aIndex.y);
-        this->deepBits.SetRawData(const_cast<char*>(reinterpret_cast<const char*>(area->liquid->GetDeepTable(chunkDesc))), 64, false);
-        this->fishableBits.SetRawData(const_cast<char*>(reinterpret_cast<const char*>(area->liquid->GetFishableTable(chunkDesc))), 64, false);
-
-        for (uint32_t i = 0; i < chunkDesc->m_layerCount; i++) {
-            const SMLiquidInstance* instance = area->liquid->GetInstanceDesc(chunkDesc, i);
-
-            CChunkLiquid* chunkLiquid = CMap::AllocChunkLiquid();
-            this->liquidsList.LinkToTail(chunkLiquid);
-            chunkLiquid->owner = this;
-            chunkLiquid->type = KnownLiquidType(instance->liquidType);
-            chunkLiquid->vertexFormat = instance->vertexFormat;
-            chunkLiquid->topLeftCoords = this->topLeftCoords;
-            chunkLiquid->m_height = instance->heightRange;
-
-            uint8_t yOffset = instance->yOffset;
-            uint8_t xOffset = instance->xOffset;
-            chunkLiquid->tileBegin.x = yOffset;
-            chunkLiquid->tileBegin.y = xOffset;
-            chunkLiquid->tileEnd.x = yOffset + instance->height;
-            chunkLiquid->tileEnd.y = xOffset + instance->width;
-
-            void* mem = SMemAlloc(sizeof(Liquid::CInstanceVertexData), __FILE__, __LINE__, 0);
-            chunkLiquid->m_vtxData = mem ? new (mem) Liquid::CInstanceVertexData(area->liquid, instance) : nullptr;
-
-            uint32_t tileCount = instance->width * instance->height;
-            chunkLiquid->tileBits.SetRawData(const_cast<char*>(reinterpret_cast<const char*>(area->liquid->GetExistsTable(instance))), tileCount, false);
-            chunkLiquid->CreateVertXY();
-        }
+        void* mem = SMemAlloc(sizeof(Liquid::CTerrainVertexData), __FILE__, __LINE__, 0);
+        chunkLiquid->m_vtxData = mem ? new (mem) Liquid::CTerrainVertexData(data, chunkLiquid->vertexFormat) : nullptr;
+        chunkLiquid->CreateVertXY();
     }
 
     if (!this->liquidsList.Head()) {
@@ -790,56 +641,82 @@ CMapChunk::CMapChunk() {
     this->flags = static_cast<MapObjFlag>(this->flags | MAPOBJ_FLAG_UNPLACED);
     this->detailDoodadInst = nullptr;
     this->m_renderChunk = nullptr;
-    this->chunkInfoBeginPtr = nullptr;
-    this->header = nullptr;
-    this->predTex = nullptr;
-    this->noEffectDoodad = nullptr;
+    this->tile = nullptr;
+    this->data = nullptr;
     this->height = nullptr;
     this->vertexShading = nullptr;
     this->normals = nullptr;
     this->shadowMap = nullptr;
-    this->layers = nullptr;
-    this->additionalShadowmap = nullptr;
-    this->mcrfPtr = nullptr;
-    this->liquid = nullptr;
-    this->soundEmitters = nullptr;
     this->bLoaded = 0;
 }
 
-void CMapChunk::CreateSoundEmitters(bool firstUse) {
+void CMapChunk::CreateSoundEmitters() {
     if (!this->soundHandleList.IsEnd(this->soundHandleList.Head())) {
         return;
     }
 
-    CWSoundEmitter* emitter = this->soundEmitters;
-
-    if (!emitter) {
-        return;
-    }
-
-    for (uint32_t i = 0; i < this->header->nSndEmitters; i++, emitter++) {
+    for (const TerrainSoundEmitter& emitter : this->tile->emitters.subspan(this->data->firstEmitter, this->data->emitterCount)) {
         SI2SoundHandle* object = new (__FILE__, __LINE__) SI2SoundHandle();
         this->soundHandleList.LinkToTail(object);
 
         SE2SoundKitProperties properties;
         properties.ResetToDefaults();
-        properties.m_coneOrientation = &emitter->size;
+        properties.m_coneOrientation = &emitter.size;
         properties.m_forceLoop = 1;
-        SI2::PlaySoundKit(emitter->entryId, &emitter->position, object, &properties, 0, nullptr, 1, 0);
+        SI2::PlaySoundKit(emitter.sound, &emitter.position, object, &properties, 0, nullptr, 1, 0);
     }
 }
 
-void CMapChunk::CreateRefs(CMapArea* area, uint32_t* ref, uint32_t doodadCnt, uint32_t mapObjCnt) {
-    STORM_ASSERT(area);
-    STORM_ASSERT(ref);
+void CMapChunk::Create(const TerrainTile& tile, const TerrainChunk& data) {
+    STORM_ASSERT(CMap::bActive);
 
+    const size_t index = static_cast<size_t>(&data - tile.chunks.data());
+    this->tile = &tile;
+    this->data = &data;
+    this->height = tile.heights.data() + index * TERRAIN_HEIGHTS_PER_CHUNK;
+    this->normals = tile.normals.data() + index * TERRAIN_HEIGHTS_PER_CHUNK * 3;
+    this->vertexShading = data.colors != TerrainChunk::NONE ? tile.colors.data() + data.colors : nullptr;
+    this->shadowMap = data.shadows != TerrainChunk::NONE ? tile.shadows.data() + data.shadows : nullptr;
+    this->layers = tile.DrawnLayers(data);
+
+    this->areaId = data.area;
+    this->topLeftCoords.x = 17066.666f - this->cOffset.y * 33.333332f;
+    this->topLeftCoords.y = 17066.666f - this->cOffset.x * 33.333332f;
+    this->topLeftCoords.z = data.baseHeight;
+
+    this->CreateBounds();
+    this->CreateLiquids();
+    this->CreateSoundEmitters();
+
+    this->flags = MAPOBJ_FLAG_NONE;
+
+    if (data.flags & TerrainChunk::F_IMPASSABLE) {
+        this->flags = MAPOBJ_FLAG_IMPASSABLE;
+    }
+
+    CMapArea* area = static_cast<CMapArea*>(this->m_parentLinkList.Head()->ref);
+    this->CreateRefs();
+    area->SetChunk(this->aIndex.x, this->aIndex.y, this);
+    this->flags = static_cast<MapObjFlag>(this->flags | MAPOBJ_FLAG_PREPARED);
+}
+
+void CMapChunk::CreateRefs() {
+    const TerrainTile& tile = *this->tile;
     C3Vector center(17066.666f, 17066.666f, 0.0f);
-    uint32_t* mapObjRefList = &ref[doodadCnt];
+    const std::span<const uint32_t> doodadRefs = tile.refs.subspan(this->data->firstRef, this->data->doodadCount);
+    const std::span<const uint32_t> buildingRefs = tile.refs.subspan(this->data->firstRef + this->data->doodadCount, this->data->buildingCount);
+    const CMapArea* const area = static_cast<CMapArea*>(this->m_parentLinkList.Head()->ref);
+    char fileName[260];
 
-    for (uint32_t i = 0; i < mapObjCnt; i++) {
-        SMMapObjDef* def = &area->mapObjDef[mapObjRefList[i]];
+    for (const uint32_t ref : buildingRefs) {
+        const BuildingPlacement* def = &tile.buildings[ref];
 
-        if (def->flags & SMMapObjDef::F_DESTROYABLE) {
+        // A building whose file nothing names is left out, and nothing else with it.
+        if (!CMap::PlacedFileName(tile, def->file, def->name, "wmo", area, fileName, sizeof(fileName))) {
+            continue;
+        }
+
+        if (def->flags & BuildingPlacement::F_DESTROYABLE) {
             if (def->uniqueId != 0x5476ED || CMap::mapObjDefHash.Ptr(0x5476ED, CMap::s_mapObjDefHashKey)) {
                 continue;
             }
@@ -864,21 +741,27 @@ void CMapChunk::CreateRefs(CMapArea* area, uint32_t* ref, uint32_t doodadCnt, ui
 
             if (proxy.m_sphere.r < 0.001f) {
                 proxy.m_sphere.r = 50.0f;
-                SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "Destructible building WMO(%s) has invalid geobox", &area->wmoFileNames[area->wmoFilenamesOffsets[def->nameId]]);
+                SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "Destructible building WMO(%s) has invalid geobox", fileName);
             }
 
             World::FindOrCreateDestructibleProxy(&proxy);
         } else {
-            CMapObjDef* mapObjDef = CMap::CreateMapObjDef(&area->wmoFileNames[area->wmoFilenamesOffsets[def->nameId]], def, &center, true);
+            CMapObjDef* mapObjDef = CMap::CreateMapObjDef(fileName, *def, &center, true);
             CMapBaseObjLink* link = CMap::AllocBaseObjLink(mapObjDef);
             link->ref = this;
             this->mapObjDefLinkList.LinkToTail(link);
         }
     }
 
-    for (uint32_t i = 0; i < doodadCnt; i++) {
-        SMDoodadDef* def = &area->doodadDef[ref[i]];
-        CMapDoodadDef* doodadDef = CMap::CreateDoodadDef(&area->m2FileNames[area->modelFilenamesOffsets[def->nameId]], def, &center);
+    for (const uint32_t ref : doodadRefs) {
+        const DoodadPlacement& def = tile.doodads[ref];
+
+        // A model named by number is of the newer kind, which waits for its reader: it is held and not made.
+        if (def.file) {
+            continue;
+        }
+
+        CMapDoodadDef* doodadDef = CMap::CreateDoodadDef(tile.Name(def.name), def, &center);
         STORM_ASSERT(doodadDef);
         CMapBaseObjLink* link = CMap::AllocBaseObjLink(doodadDef);
         link->ref = this;
@@ -890,43 +773,6 @@ void CMapChunk::CreateRefs(CMapArea* area, uint32_t* ref, uint32_t doodadCnt, ui
             CMapDoodadDef::ExtendBounds(doodadDef, this);
         }
     }
-}
-
-void CMapChunk::Create(SIffChunk* data, bool firstUse) {
-    STORM_ASSERT(data);
-    STORM_ASSERT(CMap::bActive);
-
-    this->chunkInfoBeginPtr = reinterpret_cast<uint8_t*>(data);
-    this->ProcessIffChunks(firstUse);
-
-    this->areaId = this->header->areaid;
-    this->topLeftCoords.x = 17066.666f - this->cOffset.y * 33.333332f;
-    this->topLeftCoords.y = 17066.666f - this->cOffset.x * 33.333332f;
-    this->topLeftCoords.z = 0.0f;
-    this->topLeftCoords.z = this->header->position.z;
-    this->predTex = this->header->predTex;
-    this->noEffectDoodad = this->header->noEffectDoodad;
-
-    this->CreateBounds();
-    this->CreateLiquids(firstUse);
-    this->CreateSoundEmitters(firstUse);
-
-    this->flags = MAPOBJ_FLAG_NONE;
-
-    if (this->header->flags & SMChunk::FLAGS::IMPASSABLE) {
-        this->flags = MAPOBJ_FLAG_IMPASSABLE;
-    }
-
-#if defined(WOWDECOMP_ASSERTIONS)
-    const SMChunk* smChunk = this->header;
-    STORM_ASSERT(smChunk->indexX == static_cast<uint32_t>(aIndex.x));
-    STORM_ASSERT(smChunk->indexY == static_cast<uint32_t>(aIndex.y));
-#endif
-
-    CMapArea* area = static_cast<CMapArea*>(this->m_parentLinkList.Head()->ref);
-    this->CreateRefs(area, reinterpret_cast<uint32_t*>(this->mcrfPtr), this->header->nDoodadRefs, this->header->nMapObjRefs);
-    area->SetChunk(this->aIndex.x, this->aIndex.y, this);
-    this->flags = static_cast<MapObjFlag>(this->flags | MAPOBJ_FLAG_PREPARED);
 }
 
 void CMapChunk::UpdateLights() {
@@ -943,24 +789,22 @@ bool CMapChunk::CanMergeChunkLayers(CMapChunk* chunkA, CMapChunk* chunkB) {
     chunkB->bLoaded = 1;
     chunkA->bLoaded = 1;
 
-    if (CMap::header.flags & SMMapHeader::MAP_FLAGS::BIG_ALPHA) {
-        uint32_t count = chunkB->header->nLayers;
-        SMLayer* layerA = chunkA->layers;
+    if (CMap::s_map.BigWeights()) {
+        size_t count = chunkB->layers.size();
 
-        for (uint32_t i = 0; i < chunkA->header->nLayers; i++, layerA++) {
-            if (layerA->flags & SMLayer::LAYER_FLAGS::BIG_ALPHA_MERGE_BLOCK_MASK) {
+        for (const TerrainLayer& layerA : chunkA->layers) {
+            if (layerA.flags & TerrainLayer::F_NO_MERGE_MASK) {
                 return false;
             }
 
-            SMLayer* layerB = chunkB->layers;
             bool found = false;
 
-            for (uint32_t j = 0; j < chunkB->header->nLayers; j++, layerB++) {
-                if (layerB->flags & SMLayer::LAYER_FLAGS::BIG_ALPHA_MERGE_BLOCK_MASK) {
+            for (const TerrainLayer& layerB : chunkB->layers) {
+                if (layerB.flags & TerrainLayer::F_NO_MERGE_MASK) {
                     return false;
                 }
 
-                if (layerB->textureId == layerA->textureId) {
+                if (layerB.texture == layerA.texture) {
                     found = true;
                     break;
                 }
@@ -974,17 +818,17 @@ bool CMapChunk::CanMergeChunkLayers(CMapChunk* chunkA, CMapChunk* chunkB) {
         return count <= 4;
     }
 
-    uint32_t layerCount = chunkA->header->nLayers;
+    const size_t layerCount = chunkA->layers.size();
 
-    if (chunkB->header->nLayers != layerCount) {
+    if (chunkB->layers.size() != layerCount) {
         return false;
     }
 
-    for (uint32_t i = 0; i < layerCount; i++) {
-        SMLayer& layerA = chunkA->layers[i];
-        SMLayer& layerB = chunkB->layers[i];
+    for (size_t i = 0; i < layerCount; i++) {
+        const TerrainLayer& layerA = chunkA->layers[i];
+        const TerrainLayer& layerB = chunkB->layers[i];
 
-        if ((layerA.flags & SMLayer::LAYER_FLAGS::ANIMATED_OR_OVERBRIGHT) || (layerB.flags & SMLayer::LAYER_FLAGS::ANIMATED_OR_OVERBRIGHT) || layerB.textureId != layerA.textureId) {
+        if ((layerA.flags & TerrainLayer::F_ANIMATED_OR_OVERBRIGHT) || (layerB.flags & TerrainLayer::F_ANIMATED_OR_OVERBRIGHT) || layerB.texture != layerA.texture) {
             return false;
         }
     }

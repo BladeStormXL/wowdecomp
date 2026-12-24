@@ -195,20 +195,12 @@ void CMapArea::PurgeChunk(CMapChunk* chunk) {
 }
 
 void CMapArea::Purge() {
-    if (this->asyncObject) {
-        if (!AsyncFile::Cancel(this->asyncObject, CMapArea::FreeAsyncObject)) {
-            this->rawAreaData = nullptr;
-        }
-
-        this->asyncObject = nullptr;
-        this->adtFile = nullptr;
-    }
+    this->CancelLoad();
 
     for (CMapBaseObjLink* link = this->chunkLinkList.Head(); link;) {
         CMapChunk* chunk = static_cast<CMapChunk*>(link->owner);
         CMapBaseObjLink* next = this->chunkLinkList.Next(link);
         this->chunkTable[MAP_CHUNKS_PER_AREA_AXIS * chunk->aIndex.y + chunk->aIndex.x] = nullptr;
-        this->chunkInfo[MAP_CHUNKS_PER_AREA_AXIS * chunk->aIndex.y + chunk->aIndex.x].flags = 0;
         CMap::FreeBaseObjLink(link);
         chunk->Purge();
         CMap::FreeChunk(chunk);

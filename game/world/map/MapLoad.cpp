@@ -1,5 +1,9 @@
 #include "game/world/buildings/BuildingData.h"
+#include "game/world/terrain/TerrainRead.h"
 #include "game/world/map/MapLoad.h"
+#include <memory>
+#include "game/world/map/WorldFileNames.h"
+#include "engine/console/IConsole.h"
 #include "engine/math/cmath.h"
 #include "engine/math/NTempest.h"
 #include "engine/models/M2Model.h"
@@ -236,7 +240,8 @@ CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, const C3Vector* posit
     return doodadDef;
 }
 
-CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, SMDoodadDef* def, C3Vector* center) {
+CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, const DoodadPlacement& placement, C3Vector* center) {
+    const DoodadPlacement* def = &placement;
     STORM_ASSERT(bActive);
 
     HASHKEY_DWORD key = { 0 };
@@ -252,9 +257,9 @@ CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, SMDoodadDef* def, C3V
     CMap::doodadDefHash.Insert(doodadDef, def->uniqueId, insertKey);
     CMap::doodadDefList.LinkToTail(doodadDef);
 
-    doodadDef->position.x = -def->pos.z;
-    doodadDef->position.y = -def->pos.x;
-    doodadDef->position.z = def->pos.y;
+    doodadDef->position.x = -def->position.z;
+    doodadDef->position.y = -def->position.x;
+    doodadDef->position.z = def->position.y;
     doodadDef->position.x = doodadDef->position.x + center->x;
     doodadDef->position.y = center->y + doodadDef->position.y;
     doodadDef->position.z = center->z + doodadDef->position.z;
@@ -262,19 +267,19 @@ CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, SMDoodadDef* def, C3V
     doodadDef->sphere.c = doodadDef->position;
     doodadDef->bbox.b = doodadDef->position;
     doodadDef->bbox.t = doodadDef->position;
-    doodadDef->scale = def->scale * 0.0009765625f;
+    doodadDef->scale = def->scale;
     doodadDef->sphere.r = 0.0f;
     doodadDef->flags = MAPOBJ_FLAG_UNPLACED;
 
-    if (def->flags & SMDoodadDef::F_BIODOME) {
+    if (def->flags & DoodadPlacement::F_BIODOME) {
         doodadDef->flags = static_cast<MapObjFlag>(MAPOBJ_FLAG_BIODOME | MAPOBJ_FLAG_UNPLACED);
     }
 
     doodadDef->model = nullptr;
 
-    float rotX = def->rot.z * DEG_TO_RAD;
-    float rotY = def->rot.x * DEG_TO_RAD;
-    float rotZ = DEG_TO_RAD * def->rot.y;
+    float rotX = def->rotation.z * DEG_TO_RAD;
+    float rotY = def->rotation.x * DEG_TO_RAD;
+    float rotZ = DEG_TO_RAD * def->rotation.y;
 
     doodadDef->mat = C44Matrix();
     doodadDef->mat.d0 = doodadDef->position.x;
@@ -435,7 +440,8 @@ CMapObjDef* CMap::CreateMapObjDef(const char* fileName, const C3Vector* position
     return mapObjDef;
 }
 
-CMapObjDef* CMap::CreateMapObjDef(char* fileName, SMMapObjDef* mapObjectDef, C3Vector* center, bool cached) {
+CMapObjDef* CMap::CreateMapObjDef(const char* fileName, const BuildingPlacement& placement, C3Vector* center, bool cached) {
+    const BuildingPlacement* mapObjectDef = &placement;
     CMapObjDef* mapObjDef;
 
     if (cached && (mapObjDef = CMap::mapObjDefHash.Ptr(mapObjectDef->uniqueId, CMap::s_mapObjDefHashKey)) != nullptr) {
@@ -450,19 +456,20 @@ CMapObjDef* CMap::CreateMapObjDef(char* fileName, SMMapObjDef* mapObjectDef, C3V
         CMap::mapObjDefHash.Insert(mapObjDef, mapObjectDef->uniqueId, CMap::s_mapObjDefHashKey);
     }
 
-    mapObjDef->position.x = -mapObjectDef->pos.z;
-    mapObjDef->position.y = -mapObjectDef->pos.x;
-    mapObjDef->position.z = mapObjectDef->pos.y;
+    mapObjDef->position.x = -mapObjectDef->position.z;
+    mapObjDef->position.y = -mapObjectDef->position.x;
+    mapObjDef->position.z = mapObjectDef->position.y;
     mapObjDef->position.x = center->x + mapObjDef->position.x;
     mapObjDef->position.y = mapObjDef->position.y + center->y;
     mapObjDef->position.z = center->z + mapObjDef->position.z;
 
-    float rotX = mapObjectDef->rot.z * DEG_TO_RAD;
-    float rotY = mapObjectDef->rot.x * DEG_TO_RAD;
-    float rotZ = DEG_TO_RAD * mapObjectDef->rot.y;
+    float rotX = mapObjectDef->rotation.z * DEG_TO_RAD;
+    float rotY = mapObjectDef->rotation.x * DEG_TO_RAD;
+    float rotZ = DEG_TO_RAD * mapObjectDef->rotation.y;
 
     mapObjDef->flags = MAPOBJ_FLAG_NONE;
-    mapObjDef->nameId = mapObjectDef->nameId;
+    // Nothing reads the place of the name in its tile once the building is made.
+    mapObjDef->nameId = 0;
     mapObjDef->doodadSet = mapObjectDef->doodadSet;
     mapObjDef->nameSet = mapObjectDef->nameSet;
     mapObjDef->objectGuid = WOWGUID();
@@ -477,7 +484,13 @@ CMapObjDef* CMap::CreateMapObjDef(char* fileName, SMMapObjDef* mapObjectDef, C3V
     mapObjDef->mat.RotateAroundZ(rotZ + PI);
     mapObjDef->mat.RotateAroundY(rotY);
     mapObjDef->mat.RotateAroundX(rotX);
-    mapObjDef->invMat = mapObjDef->mat.AffineInverse();
+
+    // A building at the size of its file keeps the matrix it always had, to the bit.
+    if (mapObjectDef->scale != 1.0f) {
+        mapObjDef->mat.Scale(mapObjectDef->scale);
+    }
+
+    mapObjDef->invMat = mapObjDef->mat.AffineInverse(mapObjectDef->scale);
 
     mapObjDef->bbox.b.x = -mapObjectDef->extents.t.z;
     mapObjDef->bbox.b.y = -mapObjectDef->extents.t.x;
@@ -501,9 +514,83 @@ CMapObjDef* CMap::CreateMapObjDef(char* fileName, SMMapObjDef* mapObjectDef, C3V
     mapObjDef->sphere.r = CMath::sqrt_(dx * dx + dy * dy + dz * dz);
 
     mapObjDef->lightsArray.m_count = 0;
-    mapObjDef->mapObj = CMapObj::Create(fileName);
+    mapObjDef->mapObj = CMapObj::Create(const_cast<char*>(fileName));
 
     return mapObjDef;
+}
+
+/** Places the one building of a map that is a building. Its number is the map's own: no tile names it. */
+void CMap::PlaceGlobalBuilding(const TerrainMap& map) {
+    const BuildingPlacement& placement = map.globalBuilding;
+    const uint32_t uniqueId = CMap::uniqueId--;
+    CMapObjDef* mapObjDef = CMap::mapObjDefHash.Ptr(uniqueId, CMap::s_mapObjDefHashKey);
+
+    if (!mapObjDef) {
+        mapObjDef = CMap::AllocMapObjDef();
+        CMap::mapObjDefHash.Insert(mapObjDef, uniqueId, CMap::s_mapObjDefHashKey);
+
+        mapObjDef->position.x = -placement.position.z;
+        mapObjDef->position.y = -placement.position.x;
+        mapObjDef->position.z = placement.position.y;
+
+        float rotX = placement.rotation.z * DEG_TO_RAD;
+        float rotY = placement.rotation.x * DEG_TO_RAD;
+        float rotZ = DEG_TO_RAD * placement.rotation.y;
+
+        mapObjDef->flags = MAPOBJ_FLAG_NONE;
+        // The names of a map of one building are its own: the place of this one in them is the first.
+        mapObjDef->nameId = 0;
+        mapObjDef->doodadSet = placement.doodadSet;
+        mapObjDef->nameSet = placement.nameSet;
+        mapObjDef->objectGuid = WOWGUID();
+        mapObjDef->doodadSetOverrides[0] = 0;
+        mapObjDef->doodadSetOverrides[1] = 0;
+        mapObjDef->doodadSetOverrides[2] = 0;
+
+        mapObjDef->mat.Identity();
+        mapObjDef->mat.d0 = mapObjDef->position.x;
+        mapObjDef->mat.d1 = mapObjDef->position.y;
+        mapObjDef->mat.d2 = mapObjDef->position.z;
+        mapObjDef->mat.RotateAroundZ(rotZ + PI);
+        mapObjDef->mat.RotateAroundY(rotY);
+        mapObjDef->mat.RotateAroundX(rotX);
+
+        if (placement.scale != 1.0f) {
+            mapObjDef->mat.Scale(placement.scale);
+        }
+
+        mapObjDef->invMat = mapObjDef->mat.AffineInverse(placement.scale);
+
+        mapObjDef->bbox.b.x = -placement.extents.t.z;
+        mapObjDef->bbox.b.y = -placement.extents.t.x;
+        mapObjDef->bbox.b.z = placement.extents.b.y;
+        mapObjDef->bbox.t.x = -placement.extents.b.z;
+        mapObjDef->bbox.t.y = -placement.extents.b.x;
+        mapObjDef->bbox.t.z = placement.extents.t.y;
+
+        mapObjDef->sphere.c.x = (mapObjDef->bbox.b.x + mapObjDef->bbox.t.x) * 0.5f;
+        mapObjDef->sphere.c.y = (mapObjDef->bbox.t.y + mapObjDef->bbox.b.y) * 0.5f;
+        mapObjDef->sphere.c.z = 0.5f * (mapObjDef->bbox.t.z + mapObjDef->bbox.b.z);
+        float dz = mapObjDef->bbox.t.z - mapObjDef->sphere.c.z;
+        float dy = mapObjDef->bbox.t.y - mapObjDef->sphere.c.y;
+        float dx = mapObjDef->bbox.t.x - mapObjDef->sphere.c.x;
+        mapObjDef->sphere.r = CMath::sqrt_(dx * dx + dy * dy + dz * dz);
+
+        mapObjDef->lightsArray.m_count = 0;
+        char name[sizeof(map.globalBuildingName)];
+        SStrCopy(name, map.globalBuildingName, sizeof(name));
+
+        if (placement.file) {
+            WorldFileNames::Find(placement.file, "wmo", name, sizeof(name));
+        }
+
+        mapObjDef->mapObj = CMapObj::Create(name);
+    }
+
+    CMapBaseObjLink* link = CMap::AllocBaseObjLink(mapObjDef);
+    link->ref = nullptr;
+    CMap::mapObjDefLinkList.LinkToTail(link);
+    CMap::bDungeon = 1;
 }
 
 void CMap::LoadWdt() {
@@ -514,98 +601,39 @@ void CMap::LoadWdt() {
         SErrDisplayAppFatal("CMap::LoadWdt() failed %s\n", CMap::wdtFilename);
     }
 
-    SIffChunk iffChunk;
-    iffChunk.token = 0;
-    iffChunk.size = 0;
+    const uint32_t size = SFileGetFileSize(file, nullptr);
+    const std::unique_ptr<std::byte[]> bytes = std::make_unique_for_overwrite<std::byte[]>(size ? size : 1);
+    const bool wasRead = SFileReadFile(file, bytes.get(), size, nullptr, nullptr, 0) != 0;
+    SFileCloseFile(file);
 
-    SFileReadFile(file, &iffChunk, offsetof(SIffChunk, data), nullptr, nullptr, 0);
-    STORM_ASSERT(iffChunk.token == SIffChunk::TOKEN_MVER);
-    SFileReadFile(file, &CMap::version, sizeof(CMap::version), nullptr, nullptr, 0);
-    SFileReadFile(file, &iffChunk, offsetof(SIffChunk, data), nullptr, nullptr, 0);
-    STORM_ASSERT(iffChunk.token == SIffChunk::TOKEN_MPHD);
-    SFileReadFile(file, &CMap::header, sizeof(CMap::header), nullptr, nullptr, 0);
-    SFileReadFile(file, &iffChunk, offsetof(SIffChunk, data), nullptr, nullptr, 0);
-    STORM_ASSERT(iffChunk.token == SIffChunk::TOKEN_MAIN);
-    SFileReadFile(file, CMap::m_areaInfo, sizeof(CMap::m_areaInfo), nullptr, nullptr, 0);
+    ReadReport report;
+    std::unique_ptr<TerrainMap> map;
 
-    if (CMap::header.flags & SMMapHeader::MAP_FLAGS::HAS_GLOBAL_WMO) {
-        char fileName[256];
-        SFileReadFile(file, &iffChunk, offsetof(SIffChunk, data), nullptr, nullptr, 0);
-        STORM_ASSERT(iffChunk.token == SIffChunk::TOKEN_MWMO);
-        SFileReadFile(file, fileName, iffChunk.size, nullptr, nullptr, 0);
-        SFileReadFile(file, &iffChunk, offsetof(SIffChunk, data), nullptr, nullptr, 0);
-
-        STORM_ASSERT(iffChunk.token == SIffChunk::TOKEN_MODF);
-
-        SMMapObjDef smMapObjDef;
-        SFileReadFile(file, &smMapObjDef, sizeof(smMapObjDef), nullptr, nullptr, 0);
-        smMapObjDef.uniqueId = CMap::uniqueId--;
-
-        CMapObjDef* mapObjDef = CMap::mapObjDefHash.Ptr(smMapObjDef.uniqueId, CMap::s_mapObjDefHashKey);
-
-        if (!mapObjDef) {
-            mapObjDef = CMap::AllocMapObjDef();
-            CMap::mapObjDefHash.Insert(mapObjDef, smMapObjDef.uniqueId, CMap::s_mapObjDefHashKey);
-
-            mapObjDef->position.x = -smMapObjDef.pos.z;
-            mapObjDef->position.y = -smMapObjDef.pos.x;
-            mapObjDef->position.z = smMapObjDef.pos.y;
-
-            float rotX = smMapObjDef.rot.z * DEG_TO_RAD;
-            float rotY = smMapObjDef.rot.x * DEG_TO_RAD;
-            float rotZ = DEG_TO_RAD * smMapObjDef.rot.y;
-
-            mapObjDef->flags = MAPOBJ_FLAG_NONE;
-            mapObjDef->nameId = smMapObjDef.nameId;
-            mapObjDef->doodadSet = smMapObjDef.doodadSet;
-            mapObjDef->nameSet = smMapObjDef.nameSet;
-            mapObjDef->objectGuid = WOWGUID();
-            mapObjDef->doodadSetOverrides[0] = 0;
-            mapObjDef->doodadSetOverrides[1] = 0;
-            mapObjDef->doodadSetOverrides[2] = 0;
-
-            mapObjDef->mat.Identity();
-            mapObjDef->mat.d0 = mapObjDef->position.x;
-            mapObjDef->mat.d1 = mapObjDef->position.y;
-            mapObjDef->mat.d2 = mapObjDef->position.z;
-            mapObjDef->mat.RotateAroundZ(rotZ + PI);
-            mapObjDef->mat.RotateAroundY(rotY);
-            mapObjDef->mat.RotateAroundX(rotX);
-            mapObjDef->invMat = mapObjDef->mat.AffineInverse();
-
-            mapObjDef->bbox.b.x = -smMapObjDef.extents.t.z;
-            mapObjDef->bbox.b.y = -smMapObjDef.extents.t.x;
-            mapObjDef->bbox.b.z = smMapObjDef.extents.b.y;
-            mapObjDef->bbox.t.x = -smMapObjDef.extents.b.z;
-            mapObjDef->bbox.t.y = -smMapObjDef.extents.b.x;
-            mapObjDef->bbox.t.z = smMapObjDef.extents.t.y;
-
-            mapObjDef->sphere.c.x = (mapObjDef->bbox.b.x + mapObjDef->bbox.t.x) * 0.5f;
-            mapObjDef->sphere.c.y = (mapObjDef->bbox.t.y + mapObjDef->bbox.b.y) * 0.5f;
-            mapObjDef->sphere.c.z = 0.5f * (mapObjDef->bbox.t.z + mapObjDef->bbox.b.z);
-            float dz = mapObjDef->bbox.t.z - mapObjDef->sphere.c.z;
-            float dy = mapObjDef->bbox.t.y - mapObjDef->sphere.c.y;
-            float dx = mapObjDef->bbox.t.x - mapObjDef->sphere.c.x;
-            mapObjDef->sphere.r = CMath::sqrt_(dx * dx + dy * dy + dz * dz);
-
-            mapObjDef->lightsArray.m_count = 0;
-            mapObjDef->mapObj = CMapObj::Create(fileName);
-        }
-
-        CMapBaseObjLink* link = CMap::AllocBaseObjLink(mapObjDef);
-        link->ref = nullptr;
-        CMap::mapObjDefLinkList.LinkToTail(link);
-        CMap::bDungeon = 1;
+    if (wasRead) {
+        map = ReadTerrainMap(Bytes(bytes.get(), size), report);
+    } else {
+        report.reason = "the file could not be read";
     }
 
-    if (CMap::header.flags & SMMapHeader::MAP_FLAGS::VERTEX_COLORS) {
+    // A map that was refused is a map without tiles.
+    if (!map) {
+        ConsoleWriteA("Map refused: %s: %s", ERROR_COLOR, CMap::wdtFilename, report.reason);
+        map = std::make_unique<TerrainMap>();
+    }
+
+    CMap::s_map = *map;
+
+    if (CMap::s_map.flags & TerrainMap::F_GLOBAL_BUILDING) {
+        PlaceGlobalBuilding(CMap::s_map);
+    }
+
+    if (CMap::s_map.flags & TerrainMap::F_VERTEX_COLORS) {
         CMapRenderChunk::SetVertexFormat(GxVBF_PNC);
     } else {
         CMapRenderChunk::SetVertexFormat(GxVBF_PN);
     }
 
     CMap::ValidateShaders();
-    SFileCloseFile(file);
 }
 
 void CMapStaticEntity::SelectUnderwater(CM2Lighting* lighting) {
