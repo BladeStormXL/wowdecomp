@@ -13,6 +13,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/Bindless.cpp
     ${GX_VULKAN}/Context.cpp
     ${GX_VULKAN}/Frames.cpp
+    ${GX_VULKAN}/Releases.cpp
     ${GX_VULKAN}/ParticleStyles.cpp
     ${GX_VULKAN}/Pipelines.cpp
     ${GX_VULKAN}/Swapchain.cpp

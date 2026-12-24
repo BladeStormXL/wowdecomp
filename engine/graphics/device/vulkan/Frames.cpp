@@ -23,6 +23,7 @@ static bool Begin(VkCommandBuffer commands) {
 
 bool Frames::Create(Context& context) {
     this->m_context = &context;
+    this->m_releases = std::make_unique<Releases>(context);
     VkSemaphoreTypeCreateInfo type = { VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO };
     type.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
     VkSemaphoreCreateInfo semaphore = { VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
@@ -79,6 +80,7 @@ void Frames::Destroy() {
     // The commands being recorded never run: what they hold can go too.
     this->m_completed = this->m_current;
     this->Collect();
+    this->m_releases.reset();
 
     for (Slot& slot : this->m_slots) {
         for (Buffer& block : slot.blocks) {
@@ -272,16 +274,17 @@ void Frames::Retire(VkImageView view) {
     }
 }
 
+void Frames::Release(Buffer& buffer) {
+    this->m_releases->Add(buffer);
+    buffer = Buffer();
+}
+
 void Frames::Collect() {
     while (!this->m_retired.empty() && this->m_retired.front().submission <= this->m_completed) {
-        Retired& retired = this->m_retired.front();
-
-        if (retired.view) {
-            vkDestroyImageView(this->m_context->m_device, retired.view, nullptr);
-        }
-
-        this->m_context->DestroyImage(retired.image);
-        this->m_context->DestroyBuffer(retired.buffer);
+        const Retired& retired = this->m_retired.front();
+        this->m_releases->Add(retired.view);
+        this->m_releases->Add(retired.image);
+        this->m_releases->Add(retired.buffer);
         this->m_retired.pop_front();
     }
 }
@@ -454,7 +457,7 @@ uint64_t Frames::Submit(VkSemaphore wait, VkSemaphore signal) {
     Check(vkResetCommandPool(this->m_context->m_device, next.pool, 0), "vkResetCommandPool");
 
     if (next.blocks.size() > next.block + SPARE_BLOCKS) {
-        this->m_context->DestroyBuffer(next.blocks.back());
+        this->Release(next.blocks.back());
         next.blocks.pop_back();
     }
 
@@ -466,6 +469,7 @@ uint64_t Frames::Submit(VkSemaphore wait, VkSemaphore signal) {
 void Frames::Finish() {
     this->Wait(this->Submit());
     this->Collect();
+    this->m_releases->Finish();
 }
 
 void Transition(VkCommandBuffer commands, Image& image, VkImageLayout layout, VkPipelineStageFlags2 stages, VkAccessFlags2 access) {

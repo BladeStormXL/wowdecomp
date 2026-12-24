@@ -1,8 +1,10 @@
 #pragma once
 
 #include <deque>
+#include <memory>
 #include <vector>
 #include "engine/graphics/device/vulkan/Context.h"
+#include "engine/graphics/device/vulkan/Releases.h"
 
 namespace GxVk {
 
@@ -49,10 +51,12 @@ class Frames {
      */
     Slice Upload(VkDeviceSize size, VkDeviceSize alignment);
 
-    /// Destroys an object once the current submission has run.
+    /// Destroys an object once the current submission has run, without a wait for the driver: see Releases.
     void Retire(Buffer& buffer);
     void Retire(Image& image);
     void Retire(VkImageView view);
+    /// The same for a buffer the GPU is done with already.
+    void Release(Buffer& buffer);
 
     /**
      * Submits what is recorded. At most FRAMES_IN_FLIGHT submissions wait: it blocks until the oldest one has run.
@@ -120,6 +124,7 @@ class Frames {
     Slot m_slots[FRAMES_IN_FLIGHT];
     uint32_t m_slot = 0;
     std::deque<Retired> m_retired;
+    std::unique_ptr<Releases> m_releases;
     bool m_lost = false;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     /// When the GPU ended the last submission counted: the next one is counted from there at the earliest.
