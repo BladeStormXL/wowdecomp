@@ -207,11 +207,29 @@ GroundCamera MakeCamera(const C44Matrix& toView) {
 }
 
 /**
- * The light and the fog the drawing of one chunk gives its programs, in the two forms GroundView has.
+ * The fog of the client, linear between two distances and of one colour, for programs with a fog of their own.
  *
- * @param[out] fog  no fog when the client draws none
+ * @return  no fog when the client draws none
  */
-void SetLight(GxVk::LightGpu& record, GroundLight& light, GroundFog& fog) {
+GroundFog MakeFog() {
+    GroundFog fog;
+
+    if (g_theGxDevicePtr->MasterEnable(GxMasterEnable_Fog)) {
+        const DNFogInfo& now = DayNight::GetInfo()->fog;
+        const ModernPrograms::GroundVector3 colour = Values(C3Vector(now.color));
+        fog.start = now.start;
+        fog.end = now.end;
+        fog.nearColour = colour;
+        fog.farColour = colour;
+        fog.lowNearColour = colour;
+        fog.lowFarColour = colour;
+    }
+
+    return fog;
+}
+
+/** The light the drawing of one chunk gives its programs, in the two forms GroundView has. The record has the fog too. */
+void SetLight(GxVk::LightGpu& record, GroundLight& light) {
     CM2Lighting lighting(C3Vector(0.0f, 0.0f, 0.0f));
     lighting.AddLight(&CMap::s_mapLight->light);
     C3Vector direction;
@@ -234,18 +252,11 @@ void SetLight(GxVk::LightGpu& record, GroundLight& light, GroundFog& fog) {
 
     if (g_theGxDevicePtr->MasterEnable(GxMasterEnable_Fog)) {
         const DNFogInfo& now = DayNight::GetInfo()->fog;
-        const C3Vector color(now.color);
         const float scale = 1.0f / (now.end - now.start);
         record.fogScale = -(CShaderEffect::s_fogMul * scale);
         record.fogOffset = now.end * scale;
         record.fogDensity = now.density;
-        Set(record.fogColor, color);
-        fog.start = now.start;
-        fog.end = now.end;
-        fog.nearColour = Values(color);
-        fog.farColour = Values(color);
-        fog.lowNearColour = Values(color);
-        fog.lowFarColour = Values(color);
+        Set(record.fogColor, C3Vector(now.color));
     }
 }
 
@@ -267,7 +278,8 @@ bool MakeView(GroundView& view, GroundFog& fog) {
     std::copy_n(&clip.a0, std::size(viewRecord.viewProjection), viewRecord.viewProjection);
     SetRows(viewRecord.toView, toView);
     GxVk::LightGpu lightRecord = {};
-    SetLight(lightRecord, view.placeLight, fog);
+    SetLight(lightRecord, view.placeLight);
+    fog = MakeFog();
     // Without room for them the ground has no shadows, for one frame.
     lightRecord.shadow = AddShadowRecords(*world, toView).outside;
     std::array<GxVk::LocalLightGpu, MOST_LIGHTS> locals = {};
