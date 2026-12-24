@@ -2,6 +2,7 @@
 
 #include "engine/event/Event.h"
 #include "engine/models/M2Model.h"
+#include "game/ecs/Ecs.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/players/Player_C.h"
@@ -186,8 +187,44 @@ static uint32_t Shown() {
     return LuaGlobal("ScriptedWorldPlates_Shown", value) ? static_cast<uint32_t>(strtoul(value.c_str(), nullptr, 10)) : 0;
 }
 
+static uint32_t s_boxesSeen;
+
+// What a unit keeps for its plate belongs to its entity, and goes when the unit goes out of range. Only a fault is
+// written: the trace says what a player sees.
+static void CheckBoxes() {
+    ObjectMgr* mgr = ClntObjMgrGetCurrent();
+
+    if (!mgr) {
+        return;
+    }
+
+    auto look = [](CGObject_C* object, bool inRange) {
+        if (!object->IsA(TYPE_UNIT)) {
+            return;
+        }
+
+        CGUnit_C* unit = static_cast<CGUnit_C*>(object);
+        void* box = Ecs::BoxOf(unit->m_entity, Ecs::BOX_NAME_PLATE);
+
+        if (box != unit->m_namePlate || (box && (!inRange || !unit->GetNamePlateFrame()))) {
+            Check(false, "the plate of a unit %s is the one of its entity", inRange ? "in range" : "out of range");
+        }
+
+        s_boxesSeen += box ? 1 : 0;
+    };
+
+    for (CGObject_C* object = mgr->m_objects.Head(); object; object = mgr->m_objects.Next(object)) {
+        look(object, true);
+    }
+
+    for (CGObject_C* object = mgr->m_lazyCleanupObjects.Head(); object; object = mgr->m_lazyCleanupObjects.Next(object)) {
+        look(object, false);
+    }
+}
+
 static void Drain() {
     TraceLines("ScriptedWorldPlates_Lines");
+    CheckBoxes();
 }
 
 // What happens, then `watch` ms of frames, then what the addon saw meanwhile.
@@ -554,7 +591,10 @@ static void ScenePlates(Script& script) {
         MakePeople();
         SendPeople();
     });
-    Step(script, 200, "they are looked at", [] { Check(Shown() > 8, "%u plates are shown, more than 8", Shown()); });
+    Step(script, 200, "they are looked at", [] {
+        Check(Shown() > 8, "%u plates are shown, more than 8", Shown());
+        Log("the plate of a unit was looked at %u times", s_boxesSeen);
+    });
     StepsLogout(script);
     StepsQuit(script);
 }
