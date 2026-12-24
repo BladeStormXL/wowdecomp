@@ -392,8 +392,16 @@ void ConsoleDeviceInitialize(const char* title, bool unused2, bool unused3) {
         ValidateFormatMonitor(format);
     }
 
-    // The game's window has taken the front from it.
-    shaderWindow.reset();
+    if (shaderWindow) {
+        const HWND gameWindow = static_cast<HWND>(g_theGxDevicePtr->DeviceWindow());
+
+        // While the other one still holds the front for this process: once it is closed the system may refuse.
+        if (gameWindow && IsWindowVisible(gameWindow) && !IsIconic(gameWindow)) {
+            SetForegroundWindow(gameWindow);
+        }
+
+        shaderWindow.reset();
+    }
 
     s_requestedFormat = format;
     s_lastGoodFormat = format;
