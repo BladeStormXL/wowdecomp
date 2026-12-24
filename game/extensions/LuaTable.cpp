@@ -53,6 +53,16 @@ namespace ExtensionTables {
 
     // ---- The taint set aside
 
+    // The taint an error leaves on code found at `found`, whose own is still in place: a clean one that can be tainted
+    // keeps what rose, any other is as found.
+    static Taint TaintRisen(Taint found) {
+        if (!found.tainted && found.expected) {
+            found.tainted = lua_tainted;
+        }
+
+        return found;
+    }
+
     // How many uses of Aside are open.
     static int s_asideDepth;
     // How many contexts have closed: the address of a context does not tell it from the one before.
@@ -217,6 +227,7 @@ namespace ExtensionTables {
         s_coroutine = outer;
 
         if (status) {
+            found.taint = TaintRisen(found.taint);
             AsideEnd(found);
             luaD_throw(raised, status);
         }
@@ -476,24 +487,35 @@ namespace ExtensionTables {
 
     static int s_protectedCallKey;
 
-    // The closure of ProtectedCall of this context, made once: a protected call allocates nothing.
-    static void PushProtectedCall(lua_State* L) {
+    static void MakeProtectedCall(lua_State* L, void*) {
+        lua_pushlightuserdata(L, &s_protectedCallKey);
+        lua_pushcclosure(L, ProtectedCall, 0);
+        lua_rawset(L, LUA_REGISTRYINDEX);
+    }
+
+    // The closure of ProtectedCall of this context, made once: a protected call allocates nothing. False with nothing
+    // pushed when the memory runs out.
+    static bool PushProtectedCall(lua_State* L) {
         lua_pushlightuserdata(L, &s_protectedCallKey);
         lua_rawget(L, LUA_REGISTRYINDEX);
 
         if (lua_type(L, -1) == LUA_TFUNCTION) {
-            return;
+            return true;
         }
 
         lua_settop(L, -2);
-        // A coroutine has the collector of its context: it is stopped for both.
-        Aside aside = AsideBegin(OfContext(L) ? FrameScript_GetContext() : nullptr);
-        lua_pushlightuserdata(L, &s_protectedCallKey);
-        lua_pushcclosure(L, ProtectedCall, 0);
-        lua_rawset(L, LUA_REGISTRYINDEX);
-        AsideEnd(aside);
+        // Made as the code of the client: it serves every caller after this one.
+        Taint found = TaintSetAside();
+        bool made = Guarded(L, MakeProtectedCall, nullptr);
+        TaintSet(found);
+
+        if (!made) {
+            return false;
+        }
+
         lua_pushlightuserdata(L, &s_protectedCallKey);
         lua_rawget(L, LUA_REGISTRYINDEX);
+        return true;
     }
 
     static int ApiProtect(void* state, int args, ext_lua_fn fn, void* user) {
@@ -518,7 +540,13 @@ namespace ExtensionTables {
         int base = lua_gettop(L) - args;
         Protected call = { fn, user };
 
-        PushProtectedCall(L);
+        if (!PushProtectedCall(L)) {
+            // The text Lua gives to this error is made with the context: it takes no memory.
+            lua_settop(L, base);
+            Guarded(L, WrongUseBody, const_cast<char*>("not enough memory"));
+            return -1;
+        }
+
         lua_insert(L, base + 1);
         lua_pushlightuserdata(L, &call);
 
@@ -526,13 +554,7 @@ namespace ExtensionTables {
 
         // As after the protected call of the scripts: what `fn` read that was tainted, error or not, taints the code
         // that called. Where the taint is set aside none can rise, and all goes back as found.
-        const char* risen = lua_tainted;
-        TaintSet(found);
-
-        if (!found.tainted && found.expected) {
-            lua_tainted = risen;
-        }
-
+        TaintSet(TaintRisen(found));
         AsideKeep();
         return status ? -1 : lua_gettop(L) - base;
     }

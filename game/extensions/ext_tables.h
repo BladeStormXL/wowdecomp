@@ -57,8 +57,9 @@ extern "C" {
  *   more as a call returns: a finalizer that raises in that span, the return included, is an error of the call,
  *   answered 0 through the error handler, though the function may have run to its end;
  *   when the memory runs out only: check_stack, which answers 0 for a stack it will not grow to; protect, for the
- *   stack it grows and for the closure it makes at its first use in a context. The errors of `fn` are its answer,
- *   and so is what a finalizer raises when the collector is looked at as `fn` returns: -1, though `fn` returned;
+ *   stack it grows. The errors of `fn` are its answer, and so is what a finalizer raises when the collector is
+ *   looked at as `fn` returns: -1, though `fn` returned. It is -1 too, and `fn` is not called, when there is no
+ *   memory for what its first use in a context makes;
  *   as_own raises nothing of its own, and passes on what `fn` lets through, which the text below forbids;
  *   raw_set, when the key is nil or NaN, or when the memory runs out;
  *   `next`, when the key on top is not one of the table;
