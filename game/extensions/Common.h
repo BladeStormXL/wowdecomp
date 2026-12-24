@@ -2,7 +2,11 @@
 
 // Inner header of the tables.
 
+#include <atomic>
+#include <chrono>
 #include <cstdint>
+#include <thread>
+#include <vector>
 #include "game/extensions/Tables.h"
 #include "third-party/lua-5.1/src/lua.h"
 
@@ -14,6 +18,48 @@ namespace ExtensionTables {
     bool Serving();
     // The client closes, or the DLL goes: the tables answer nothing from here on.
     void StopServing();
+
+    // The calls that are running, on any thread, of a function that reads the archives or calls the DLL: the client waits
+    // for them before it closes its archives and the DLL goes.
+    class RunningCalls {
+        public:
+        struct Scope {
+            RunningCalls& m_calls;
+
+            explicit Scope(RunningCalls& calls) : m_calls(calls) {
+                calls.m_running.fetch_add(1);
+            }
+
+            Scope(const Scope&) = delete;
+            Scope& operator=(const Scope&) = delete;
+
+            ~Scope() {
+                this->m_calls.m_running.fetch_sub(1);
+            }
+        };
+
+        // Waits for those counted before the tables stopped, five seconds at most, as for the log function; one that
+        // comes later finds the tables stopped. False when one is still running.
+        bool End() {
+            auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+
+            while (this->m_running.load() > 0) {
+                if (std::chrono::steady_clock::now() > limit) {
+                    return false;
+                }
+
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+
+            return true;
+        }
+
+        private:
+        std::atomic<int> m_running;
+    };
+
+    // Reads a file of the client whole, as it is stored. Answers EXT_FILE_OK or why not.
+    int ReadClientFile(const char* name, uint32_t maxSize, std::vector<uint8_t>& bytes);
 
     // The taint of the code that runs, as the three globals of the Lua of the client hold it.
     struct Taint {
@@ -90,6 +136,8 @@ namespace ExtensionTables {
     extern const ext_net_api g_net;
     extern const ext_files_api g_files;
     extern const ext_widgets_api g_widgets;
+    extern const ext_progress_api g_progress;
+    extern const ext_shaders_api g_shaders;
 
     // What each table drops when the DLL goes.
     void InterfacePublish();
@@ -102,4 +150,6 @@ namespace ExtensionTables {
     // The script context has closed: what was kept of it, functions and widgets, is forgotten.
     void KeptContextClosed();
     void WidgetsContextClosed();
+    void ProgressForget();
+    void ShadersForget();
 }

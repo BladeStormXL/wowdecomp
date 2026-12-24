@@ -1,5 +1,5 @@
 /*
- * The extension host DLL of the tests of ext_tables.h. It uses every function of the four tables, wrong uses
+ * The extension host DLL of the tests of ext_tables.h. It uses every function of the six tables, wrong uses
  * included, and says what it saw through the log of a table of its own, one line each: "ok ...", "FAIL ..." or a
  * fact the test program reads. Valid in C99 and in C++.
  *
@@ -26,6 +26,8 @@ static const ext_interface_api* s_interface;
 static const ext_net_api* s_net;
 static const ext_files_api* s_files;
 static const ext_widgets_api* s_widgets;
+static const ext_progress_api* s_progress;
+static const ext_shaders_api* s_shaders;
 static unsigned s_frames;
 static unsigned s_creates;
 static int s_closing;
@@ -252,6 +254,62 @@ static DWORD WINAPI BlockThread(void* user) {
     (void)user;
     s_files->read("Interface\\GlueXML\\GlueXML.toc", 0, 1u << 20, BlockWrite, NULL);
     return 0;
+}
+
+/* The same for a refused program, for a shorter time. */
+static void BlockRefused(void* user, uint32_t permutation, const char* why) {
+    (void)user;
+    (void)permutation;
+    (void)why;
+    Sleep(1000);
+}
+
+static const uint32_t s_pixelProgram[5] = { 0xFFFF0200u, 0x02000001u, 0x800F0800u, 0xA0E40000u, 0x0000FFFFu };
+
+static DWORD WINAPI ShaderBlockThread(void* user) {
+    (void)user;
+    /* Without its end. */
+    s_shaders->add(s_pixelProgram, 16, BlockRefused, NULL);
+    return 0;
+}
+
+/* A window from its opening to its end, and one that is left open: the client closes it. */
+static void Progress(const char* when) {
+    ext_progress_desc desc;
+    ext_progress_handle handle, left;
+    char line[80];
+    int ok;
+
+    memset(&desc, 0, sizeof(desc));
+    desc.struct_size = sizeof(desc);
+    desc.flags = EXT_PROGRESS_CANCEL;
+    desc.message = "A job of the probe";
+    desc.total = 3;
+    handle = s_progress->open(&desc);
+    ok = handle != 0;
+    ok &= s_progress->update(handle, 1, 3, "1 of 3") == 1;
+    ok &= s_progress->is_cancelled(handle) == 0;
+    ok &= s_progress->close(handle) == 1 && s_progress->close(handle) == 0;
+    desc.flags = EXT_PROGRESS_NO_TOTAL;
+    left = s_progress->open(&desc);
+    ok &= left != 0 && left != handle;
+    snprintf(line, sizeof(line), "%s progress %s", ok ? "ok" : "FAIL", when);
+    Say(line);
+}
+
+static void Shaders(const char* when) {
+    ext_shaders_info info;
+    char line[80];
+    int ok;
+
+    memset(&info, 0, sizeof(info));
+    info.struct_size = sizeof(info);
+    ok = s_shaders->info(&info) == 1;
+    ok &= s_shaders->add(s_pixelProgram, sizeof(s_pixelProgram), NULL, NULL) == EXT_SHADERS_ADDED;
+    ok &= s_shaders->add(s_pixelProgram, 16, NULL, NULL) == EXT_SHADERS_REFUSED;
+    ok &= s_shaders->add_file("Probe\\NoSuchFile.bls", NULL, NULL) == EXT_SHADERS_NOT_FOUND;
+    snprintf(line, sizeof(line), "%s shaders %s", ok ? "ok" : "FAIL", when);
+    Say(line);
 }
 
 static int SameState(void* state, void* user) {
@@ -858,6 +916,20 @@ static DWORD WINAPI Nothing(void* state) {
         *failures += s_files->read("Interface\\GlueXML\\GlueXML.toc", 0, 1u << 20, OnBytes, (void*)"nothing") != EXT_FILE_NOT_FOUND;
     }
 
+    /* Those of "progress" and "shaders" too: only once the client closes do they answer nothing. */
+    if (!serving) {
+        ext_progress_desc desc;
+        ext_shaders_info info;
+        memset(&desc, 0, sizeof(desc));
+        desc.struct_size = sizeof(desc);
+        info.struct_size = sizeof(info);
+        *failures += s_progress->open(&desc) != 0;
+        *failures += s_progress->update(1, 1, 1, "x") != 0 || s_progress->is_cancelled(1) != 0 || s_progress->close(1) != 0;
+        *failures += s_shaders->info(&info) != 0 || s_shaders->rebuild() != 0;
+        *failures += s_shaders->add(s_pixelProgram, sizeof(s_pixelProgram), NULL, NULL) != EXT_SHADERS_NOTHING;
+        *failures += s_shaders->add_file("Extension\\Own.bls", NULL, NULL) != EXT_SHADERS_NOTHING;
+    }
+
     return 0;
 }
 
@@ -1024,6 +1096,8 @@ static int Do(void* state, void* user) {
         s_badNames = 2;
     } else if (!strcmp(what, "names-null")) {
         s_badNames = 3;
+    } else if (!strcmp(what, "shader-block")) {
+        CloseHandle(CreateThread(NULL, 0, ShaderBlockThread, NULL, 0, NULL));
     } else if (!strcmp(what, "net")) {
         snprintf(line, sizeof(line), "net first=%u connected=%d send=%d", (unsigned)s_net->first_opcode(), s_net->connected(), s_net->send(s_net->first_opcode(), "abc", 3));
         Say(line);
@@ -1120,6 +1194,8 @@ static void OnStage(uint32_t stage) {
     if (stage == EXT_HOST_STAGE_CLOSING) {
         /* The tables serve for the last time. */
         Files("closing");
+        Progress("closing");
+        Shaders("closing");
         s_closing = 1;
     }
 }
@@ -1198,7 +1274,10 @@ int32_t ext_host_start(const ext_host_api* api) {
     s_anyWidget = 0;
     s_frameSay = 0;
 
-    if (!s_lua || !s_interface || !s_net || !s_files || !s_widgets) {
+    s_progress = (const ext_progress_api*)api->get("progress", EXT_PROGRESS_VERSION);
+    s_shaders = (const ext_shaders_api*)api->get("shaders", EXT_SHADERS_VERSION);
+
+    if (!s_lua || !s_interface || !s_net || !s_files || !s_widgets || !s_progress || !s_shaders) {
         Say("FAIL a table is missing");
         api->close(s_table);
         return 0;
@@ -1212,6 +1291,8 @@ int32_t ext_host_start(const ext_host_api* api) {
     Check(s_interface->version == EXT_INTERFACE_VERSION && s_interface->struct_size >= EXT_TABLE_NEEDS(ext_interface_api, execute), "interface size and version");
     Check(s_net->version == EXT_NET_VERSION && s_net->struct_size >= EXT_TABLE_NEEDS(ext_net_api, set_character_create), "net size and version");
     Check(s_files->version == EXT_FILES_VERSION && s_files->struct_size >= EXT_TABLE_NEEDS(ext_files_api, set_provider), "files size and version");
+    Check(s_progress->version == EXT_PROGRESS_VERSION && s_progress->struct_size >= EXT_TABLE_NEEDS(ext_progress_api, close), "progress size and version");
+    Check(s_shaders->version == EXT_SHADERS_VERSION && s_shaders->struct_size >= EXT_TABLE_NEEDS(ext_shaders_api, add_file), "shaders size and version");
 
     snprintf(line, sizeof(line), "start state=%d connected=%d first=%u", s_lua->state() != NULL, s_net->connected(), (unsigned)s_net->first_opcode());
     Say(line);
@@ -1223,6 +1304,8 @@ int32_t ext_host_start(const ext_host_api* api) {
     s_net->set_character_create(OnCharacterCreate);
     s_files->set_resolver(OnResolve);
     Files("start");
+    Progress("start");
+    Shaders("start");
     api->set_stage(OnStage);
     api->set_frame(OnFrame);
     Check(s_table->on_life(s_table, EXT_KIND_UNIT, OnLife, NULL) == EXT_OK, "on_life");

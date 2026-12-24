@@ -1,356 +1,9 @@
 #include "game/world/terrain/TerrainRead.h"
-#include <vector>
-#include "game/world/buildings/BuildingReadParts.h"
+#include "game/world/terrain/TerrainReadParts.h"
 
 // See TerrainRead.h.
 
-using namespace BuildingReadParts;
-
-namespace {
-
-constexpr uint32_t TERRAIN_FILE_VERSION = 18;
-
-constexpr uint32_t MVER = ChunkTag("MVER");
-constexpr uint32_t MHDR = ChunkTag("MHDR");
-constexpr uint32_t MCIN = ChunkTag("MCIN");
-constexpr uint32_t MTEX = ChunkTag("MTEX");
-constexpr uint32_t MMDX = ChunkTag("MMDX");
-constexpr uint32_t MMID = ChunkTag("MMID");
-constexpr uint32_t MWMO = ChunkTag("MWMO");
-constexpr uint32_t MWID = ChunkTag("MWID");
-constexpr uint32_t MDDF = ChunkTag("MDDF");
-constexpr uint32_t MODF = ChunkTag("MODF");
-constexpr uint32_t MH2O = ChunkTag("MH2O");
-constexpr uint32_t MCNK = ChunkTag("MCNK");
-constexpr uint32_t MFBO = ChunkTag("MFBO");
-constexpr uint32_t MTXF = ChunkTag("MTXF");
-constexpr uint32_t MCVT = ChunkTag("MCVT");
-constexpr uint32_t MCNR = ChunkTag("MCNR");
-constexpr uint32_t MCLY = ChunkTag("MCLY");
-constexpr uint32_t MCRF = ChunkTag("MCRF");
-constexpr uint32_t MCSH = ChunkTag("MCSH");
-constexpr uint32_t MCAL = ChunkTag("MCAL");
-constexpr uint32_t MCLQ = ChunkTag("MCLQ");
-constexpr uint32_t MCSE = ChunkTag("MCSE");
-constexpr uint32_t MCCV = ChunkTag("MCCV");
-constexpr uint32_t MPHD = ChunkTag("MPHD");
-constexpr uint32_t MAIN = ChunkTag("MAIN");
-constexpr uint32_t MAOF = ChunkTag("MAOF");
-constexpr uint32_t MARE = ChunkTag("MARE");
-constexpr uint32_t MAHO = ChunkTag("MAHO");
-
-constexpr size_t CHUNK_HEADER_SIZE = 8;
-constexpr size_t TILE_HEADER_SIZE = 64;
-constexpr size_t GROUND_HEADER_SIZE = 128;
-constexpr size_t LAYER_SIZE = 16;
-constexpr size_t PLACED_DOODAD_SIZE = 36;
-constexpr size_t PLACED_BUILDING_SIZE = 64;
-constexpr size_t NORMALS_SIZE = TERRAIN_HEIGHTS_PER_CHUNK * 3;
-/// What a file says the normals take: thirteen bytes more than they do, which the size written in most files leaves out.
-constexpr size_t NORMALS_SIZE_IN_FILE = 448;
-constexpr size_t LIQUID_CHUNK_SIZE = 12;
-constexpr size_t LIQUID_INSTANCE_SIZE = 24;
-constexpr uint32_t OLD_LIQUID_KINDS = 4;
-constexpr uint32_t OLD_LIQUID_FIRST_FLAG = 0x4;
-constexpr uint32_t OLD_LIQUID_VERTICES = 9 * 9;
-constexpr uint32_t OLD_LIQUID_CELLS = 8 * 8;
-/// The levels, the vertices and the cells of an old liquid; two flows follow, which nothing reads.
-constexpr size_t OLD_LIQUID_READ_SIZE = 8 + OLD_LIQUID_VERTICES * 8 + OLD_LIQUID_CELLS;
-constexpr size_t OLD_LIQUID_SIZE = OLD_LIQUID_READ_SIZE + 4 + 2 * 40;
-constexpr uint32_t LOW_DETAIL_BUILDING_SIZE = 64;
-
-static_assert(sizeof(TerrainSoundEmitter) == 28 && sizeof(TerrainLayer) == 16);
-
-/** The chunk of each tag a file has once; a tag met again replaces the one before. */
-struct Found {
-    Bytes bytes;
-    bool there = false;
-    /// Where its eight bytes of tag and size start in the file.
-    size_t at = 0;
-
-    void Set(Bytes chunk, const std::byte* fileStart) {
-        this->bytes = chunk;
-        this->there = true;
-        this->at = static_cast<size_t>(chunk.data() - fileStart) - CHUNK_HEADER_SIZE;
-    }
-};
-
-/** What the first pass keeps of a chunk of ground. */
-struct GroundParts {
-    Bytes header;
-    Bytes heights;
-    Bytes normals;
-    Bytes layers;
-    Bytes refs;
-    Bytes shadows;
-    Bytes weights;
-    Bytes oldLiquids;
-    Bytes emitters;
-    Bytes colors;
-    bool hasShadows = false;
-    bool hasColors = false;
-    bool hasWeights = false;
-    bool hasOldLiquids = false;
-    bool there = false;
-    uint32_t layerCount = 0;
-    uint32_t doodadCount = 0;
-    uint32_t buildingCount = 0;
-    uint32_t emitterCount = 0;
-    uint32_t oldLiquidCount = 0;
-    uint32_t liquidCount = 0;
-    /// Where its liquids of the newer kind start in the tile's chunk of liquids.
-    size_t liquidsAt = 0;
-};
-
-/** The rectangle and the lists of one liquid of the newer kind, checked against its chunk. */
-struct LiquidParts {
-    TerrainLiquid liquid;
-    size_t heightsAt = 0;
-    size_t depthsAt = 0;
-    size_t coordsAt = 0;
-    bool hasHeights = false;
-    bool hasDepths = false;
-    bool hasCoords = false;
-};
-
-/// Far above what ground has: two liquids in a chunk at most in the files of the game.
-constexpr uint32_t MAX_LIQUIDS_PER_CHUNK = 32;
-
-/** How many bytes of all three kinds the liquids of a tile take. */
-struct LiquidSizes {
-    size_t floats = 0;
-    size_t bytes = 0;
-    size_t words = 0;
-};
-
-/** The holes of a stock chunk, a bit for two cells by two, as a bit a cell. */
-TerrainHoles WidenHoles(uint16_t holes) {
-    TerrainHoles wide = TERRAIN_NO_HOLE;
-
-    for (uint32_t row = 0; row < TERRAIN_CELLS_PER_SIDE; row++) {
-        for (uint32_t column = 0; column < TERRAIN_CELLS_PER_SIDE; column++) {
-            if ((holes >> (4 * (row >> 1) + (column >> 1))) & 1) {
-                wide |= TerrainHoles(1) << (row * TERRAIN_CELLS_PER_SIDE + column);
-            }
-        }
-    }
-
-    return wide;
-}
-
-/// A name of a file is copied into buffers of the length of a path, with room left for what is added to it.
-constexpr size_t MAX_NAME_LENGTH = 240;
-
-/** Whether a text has a closing zero at or after a place, near enough for the name of a file. */
-bool EndsAfter(Bytes text, size_t at) {
-    for (size_t i = at; i < text.size() && i - at <= MAX_NAME_LENGTH; i++) {
-        if (text[i] == std::byte(0)) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-/**
- * Why the weights of a layer are not all there, null when they are, from a place of the chunk's weights on, for a square of the given
- * side: a row of half bytes or of bytes after the other, or runs, of which the last of a row may go past its end.
- */
-const char* WeightsFault(Bytes weights, size_t at, uint32_t side, bool big, bool packed) {
-    static const char* const SHORT = "the weights of a layer end before their square";
-
-    if (at > weights.size()) {
-        return SHORT;
-    }
-
-    const size_t left = weights.size() - at;
-
-    if (!big) {
-        return left >= static_cast<size_t>(side) * (side >> 1) ? nullptr : SHORT;
-    }
-
-    if (!packed) {
-        return left >= static_cast<size_t>(side) * side ? nullptr : SHORT;
-    }
-
-    size_t in = at;
-
-    for (uint32_t row = 0; row < side; row++) {
-        uint32_t out = 0;
-
-        while (out < side) {
-            if (in >= weights.size()) {
-                return SHORT;
-            }
-
-            const uint8_t head = static_cast<uint8_t>(weights[in++]);
-            const uint32_t run = head & 0x7F;
-
-            // A run of one value takes one byte more, a run of values as many as it is long.
-            const size_t taken = (head & 0x80) ? 1 : run;
-
-            if (taken > weights.size() - in) {
-                return SHORT;
-            }
-
-            // A run longer than what is left of its row is accepted: the drawing cuts it at the end of the row.
-            in += taken;
-            out += run;
-        }
-    }
-
-    return nullptr;
-}
-
-/**
- * Walks the chunks inside a chunk of ground. The sizes three of them have in the files are not what they take: the
- * header of the ground says it for the weights and for the old liquids, and the normals always take the same.
- *
- * @return    false for a chunk that goes on past the end
- */
-template <class Visit>
-bool WalkGround(Bytes body, uint32_t weightsSize, uint32_t oldLiquidsSize, Visit&& visit) {
-    while (body.size() >= CHUNK_HEADER_SIZE) {
-        const uint32_t tag = Load<uint32_t>(body, 0);
-        size_t size = Load<uint32_t>(body, 4);
-        body = body.subspan(CHUNK_HEADER_SIZE);
-
-        if (tag == MCNR) {
-            // The thirteen bytes after the normals are left out of the size by the files of this version.
-            size = NORMALS_SIZE_IN_FILE <= body.size() ? NORMALS_SIZE_IN_FILE : NORMALS_SIZE;
-        } else if (tag == MCAL) {
-            if (weightsSize < CHUNK_HEADER_SIZE) {
-                return false;
-            }
-
-            size = weightsSize - CHUNK_HEADER_SIZE;
-        } else if (tag == MCLQ && oldLiquidsSize > CHUNK_HEADER_SIZE) {
-            size = oldLiquidsSize - CHUNK_HEADER_SIZE;
-        }
-
-        if (size > body.size()) {
-            return false;
-        }
-
-        visit(tag, body.first(size));
-        body = body.subspan(size);
-    }
-
-    return true;
-}
-
-/**
- * Reads the liquids of the newer kind of one chunk of ground from the tile's chunk of liquids.
- *
- * @return    null when they fit, else why they do not
- */
-const char* MeasureLiquids(Bytes liquids, uint32_t chunk, std::vector<LiquidParts>& out, LiquidSizes& sizes, TerrainReadNotes* notes) {
-    const size_t entry = static_cast<size_t>(chunk) * LIQUID_CHUNK_SIZE;
-    const uint32_t instancesAt = Load<uint32_t>(liquids, entry);
-    const uint32_t count = Load<uint32_t>(liquids, entry + 4);
-
-    if (!count) {
-        return nullptr;
-    }
-
-    if (instancesAt > liquids.size() || count > (liquids.size() - instancesAt) / LIQUID_INSTANCE_SIZE) {
-        return "liquids past the end of their chunk";
-    }
-
-    // Every chunk may name the same liquids: without a limit, a small file would ask for a great deal of memory.
-    if (count > MAX_LIQUIDS_PER_CHUNK) {
-        return "more liquids in a chunk than any ground has";
-    }
-
-    for (uint32_t i = 0; i < count; i++) {
-        const size_t at = instancesAt + static_cast<size_t>(i) * LIQUID_INSTANCE_SIZE;
-        LiquidParts parts;
-        TerrainLiquid& liquid = parts.liquid;
-        const uint16_t kind = Load<uint16_t>(liquids, at + 2);
-        liquid.type = Load<uint16_t>(liquids, at);
-        liquid.vertexKind = static_cast<uint8_t>(kind < 0xFF ? kind : 0xFF);
-        liquid.minLevel = Load<float>(liquids, at + 4);
-        liquid.maxLevel = Load<float>(liquids, at + 8);
-        liquid.x = Load<uint8_t>(liquids, at + 12);
-        liquid.y = Load<uint8_t>(liquids, at + 13);
-        liquid.width = Load<uint8_t>(liquids, at + 14);
-        liquid.height = Load<uint8_t>(liquids, at + 15);
-        const uint32_t cellsAt = Load<uint32_t>(liquids, at + 16);
-        const uint32_t verticesAt = Load<uint32_t>(liquids, at + 20);
-
-        if (liquid.x + liquid.width > TERRAIN_CELLS_PER_SIDE || liquid.y + liquid.height > TERRAIN_CELLS_PER_SIDE) {
-            return "a liquid wider than its chunk";
-        }
-
-        liquid.cells = ~uint64_t(0);
-
-        if (cellsAt) {
-            const size_t cellBytes = (static_cast<size_t>(liquid.width) * liquid.height + 7) / 8;
-
-            if (cellsAt > liquids.size() || cellBytes > liquids.size() - cellsAt) {
-                return "the cells of a liquid past the end of their chunk";
-            }
-
-            liquid.cells = 0;
-            memcpy(&liquid.cells, liquids.data() + cellsAt, cellBytes);
-        }
-
-        const size_t vertices = liquid.VertexCount();
-        size_t needed = 0;
-
-        // Without vertices of its own, a liquid with heights has always taken them from the start of the chunk.
-        switch (liquid.vertexKind) {
-            case TerrainLiquid::KIND_HEIGHT_DEPTH:
-                parts.hasHeights = true;
-                parts.hasDepths = true;
-                parts.heightsAt = verticesAt;
-                parts.depthsAt = verticesAt + vertices * sizeof(float);
-                needed = vertices * (sizeof(float) + 1);
-                break;
-
-            case TerrainLiquid::KIND_HEIGHT_COORDS:
-                parts.hasHeights = true;
-                parts.hasCoords = true;
-                parts.heightsAt = verticesAt;
-                parts.coordsAt = verticesAt + vertices * sizeof(float);
-                needed = vertices * (sizeof(float) + 2 * sizeof(uint16_t));
-                break;
-
-            case TerrainLiquid::KIND_DEPTH:
-                parts.hasDepths = verticesAt != 0;
-                parts.depthsAt = verticesAt;
-                needed = parts.hasDepths ? vertices : 0;
-                break;
-
-            default:
-                break;
-        }
-
-        if (verticesAt > liquids.size() || needed > liquids.size() - verticesAt) {
-            return "the vertices of a liquid past the end of their chunk";
-        }
-
-        sizes.floats += parts.hasHeights ? vertices : 0;
-        sizes.bytes += parts.hasDepths ? vertices : 0;
-        sizes.words += parts.hasCoords ? vertices * 2 : 0;
-
-        if (notes) {
-            notes->liquids++;
-            notes->liquidsWithoutVertices += parts.hasHeights && !verticesAt;
-        }
-
-        out.push_back(parts);
-    }
-
-    return nullptr;
-}
-
-template <class T>
-size_t AddList(Layout& layout, size_t count) {
-    return layout.Add<T>(count);
-}
-
-} // namespace
+using namespace TerrainReadParts;
 
 ChunkUse TerrainTileChunkUse(uint32_t tag) {
     switch (tag) {
@@ -401,9 +54,14 @@ ChunkUse TerrainMapChunkUse(uint32_t tag) {
         case MVER:
         case MPHD:
         case MAIN:
+        case MAID:
         case MWMO:
         case MODF:
             return ChunkUse::Held;
+
+        // The client finds no path itself.
+        case MANM:
+            return ChunkUse::NotNeeded;
 
         default:
             return ChunkUse::Unknown;
@@ -420,6 +78,15 @@ ChunkUse LowDetailTerrainChunkUse(uint32_t tag) {
         case MARE:
         case MAHO:
             return ChunkUse::Held;
+
+        // The level of the sea and what is seen from far in the newer files: nothing reads them yet.
+        case MAOE:
+        case MLDD:
+        case MLDX:
+        case MLMD:
+        case MLMX:
+        case MLMB:
+            return ChunkUse::NotNeeded;
 
         default:
             return ChunkUse::Unknown;
@@ -802,6 +469,7 @@ std::unique_ptr<TerrainTile> ReadTerrainTile(Bytes file, const TerrainMapFacts& 
     const size_t textureFlagCount = useTextureFlags && textureFlags.there ? textureFlags.bytes.size() / sizeof(uint32_t) : 0;
 
     for (size_t i = 0; i < textures.size(); i++) {
+        new (&textures[i]) TerrainTexture();
         textures[i].name = textureAt[i];
         textures[i].flags = i < textureFlagCount ? Load<uint32_t>(textureFlags.bytes, i * sizeof(uint32_t)) : 0;
     }
@@ -923,6 +591,8 @@ std::unique_ptr<TerrainTile> ReadTerrainTile(Bytes file, const TerrainMapFacts& 
 
         chunk.firstLayer = nextLayer;
         chunk.layerCount = parts.layerCount;
+        chunk.firstDrawnLayer = chunk.firstLayer;
+        chunk.drawnLayerCount = chunk.layerCount;
 
         for (uint32_t layer = 0; layer < parts.layerCount; layer++) {
             const size_t at = static_cast<size_t>(layer) * LAYER_SIZE;
@@ -1075,22 +745,28 @@ static void FillBuilding(BuildingPlacement& building, Bytes in) {
     building.flags = Load<uint16_t>(in, 56);
     building.doodadSet = Load<uint16_t>(in, 58);
     building.nameSet = Load<uint16_t>(in, 60);
+
+    if (building.flags & PLACED_BUILDING_SCALED) {
+        const uint16_t scale = Load<uint16_t>(in, 62);
+        building.scale = scale ? scale * 0.0009765625f : 1.0f;
+    }
 }
 
 std::unique_ptr<TerrainMap> ReadTerrainMap(Bytes file, ReadReport& report) {
     report = ReadReport();
-    Found version, header, tiles, buildingName, building;
+    Found version, header, tiles, tileFiles, buildingName, building;
 
     const bool whole = WalkChunks(file, [&](uint32_t tag, Bytes bytes) {
         switch (tag) {
             case MVER: version.Set(bytes, file.data()); break;
             case MPHD: header.Set(bytes, file.data()); break;
             case MAIN: tiles.Set(bytes, file.data()); break;
+            case MAID: tileFiles.Set(bytes, file.data()); break;
             case MWMO: buildingName.Set(bytes, file.data()); break;
             case MODF: building.Set(bytes, file.data()); break;
 
             default:
-                if (!report.unknownChunk) {
+                if (!report.unknownChunk && TerrainMapChunkUse(tag) == ChunkUse::Unknown) {
                     report.unknownChunk = tag;
                 }
 
@@ -1117,21 +793,46 @@ std::unique_ptr<TerrainMap> ReadTerrainMap(Bytes file, ReadReport& report) {
     auto map = std::make_unique<TerrainMap>();
     map->flags = Load<uint32_t>(header.bytes, 0);
 
+    // A map with the list of the numbers of its files names them all so: a tile is then there when it has ground.
+    if (tileFiles.there) {
+        if (tileFiles.bytes.size() < TERRAIN_TILES_PER_MAP * MAP_TILE_FILES_SIZE) {
+            return Refuse(report, MAID, "a map without the files of all its tiles");
+        }
+
+        map->filesByNumber = true;
+    }
+
     for (uint32_t i = 0; i < TERRAIN_TILES_PER_MAP; i++) {
         map->tiles[i] = (Load<uint32_t>(tiles.bytes, static_cast<size_t>(i) * 8) & 0x1) != 0;
+
+        if (map->filesByNumber) {
+            const size_t at = static_cast<size_t>(i) * MAP_TILE_FILES_SIZE;
+            TerrainMap::TileFiles& ids = map->tileFiles[i];
+            ids.root = Load<uint32_t>(tileFiles.bytes, at);
+            ids.objects = Load<uint32_t>(tileFiles.bytes, at + 4);
+            ids.farObjects = Load<uint32_t>(tileFiles.bytes, at + 8);
+            ids.textures = Load<uint32_t>(tileFiles.bytes, at + 12);
+            map->tiles[i] = map->tiles[i] && ids.root != 0;
+        }
     }
 
     if (map->flags & TerrainMap::F_GLOBAL_BUILDING) {
-        if (!buildingName.there || buildingName.bytes.size() >= sizeof(map->globalBuildingName) || !EndsAfter(buildingName.bytes, 0)) {
-            return Refuse(report, MWMO, "a map of one building without its name");
-        }
-
         if (!building.there || building.bytes.size() < PLACED_BUILDING_SIZE) {
             return Refuse(report, MODF, "a map of one building without its place");
         }
 
-        memcpy(map->globalBuildingName, buildingName.bytes.data(), buildingName.bytes.size());
         FillBuilding(map->globalBuilding, building.bytes);
+
+        if (map->globalBuilding.flags & PLACED_BUILDING_BY_NUMBER) {
+            map->globalBuilding.file = Load<uint32_t>(building.bytes, 0);
+            map->globalBuilding.name = BuildingPlacement::NO_NAME;
+        } else {
+            if (!buildingName.there || buildingName.bytes.size() >= sizeof(map->globalBuildingName) || !EndsAfter(buildingName.bytes, 0)) {
+                return Refuse(report, MWMO, "a map of one building without its name");
+            }
+
+            memcpy(map->globalBuildingName, buildingName.bytes.data(), buildingName.bytes.size());
+        }
     }
 
     return map;
@@ -1152,8 +853,9 @@ std::unique_ptr<LowDetailTerrain> ReadLowDetailTerrain(Bytes file, ReadReport& r
     bool afterHeights = false;
 
     const bool whole = WalkChunks(file, [&](uint32_t tag, Bytes bytes) {
+        // The level of the sea of a newer file lies between the heights of a tile and its holes.
         const bool followsHeights = afterHeights;
-        afterHeights = false;
+        afterHeights = afterHeights && tag == MAOE;
 
         switch (tag) {
             case MVER: version.Set(bytes, file.data()); break;
@@ -1175,7 +877,7 @@ std::unique_ptr<LowDetailTerrain> ReadLowDetailTerrain(Bytes file, ReadReport& r
                 break;
 
             default:
-                if (!report.unknownChunk) {
+                if (!report.unknownChunk && LowDetailTerrainChunkUse(tag) == ChunkUse::Unknown) {
                     report.unknownChunk = tag;
                 }
 

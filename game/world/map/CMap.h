@@ -309,6 +309,30 @@ class CMap {
     static void LinkDoodadDefToMapObjDefs(CMapDoodadDef* doodadDef, CMapObjDef* skip);
     static void Preload();
     static void LoadArea(CMapArea* area);
+
+    /// The files of a tile.
+    enum TILE_FILE : uint32_t {
+        TILE_FILE_ROOT,
+        TILE_FILE_TEXTURES,
+        TILE_FILE_OBJECTS,
+        TILE_FILE_FAR_OBJECTS,
+    };
+
+    /**
+     * Writes the name of a file of a tile of the loaded map. On a map that names its files by number, the name is
+     * the one the tables give that number; a number no table names is the file with the usual name beside the map.
+     *
+     * @return    false for a file the tile does not have: out is then empty
+     */
+    static bool TileFileName(int32_t tileX, int32_t tileY, TILE_FILE kind, char* out, size_t outSize);
+    /**
+     * Writes the name of a file something of a tile names, by number or by a text of the tile. A number no table
+     * names is said once in the console, with the tile.
+     *
+     * @param extension    of the files of this kind, without its dot
+     * @return             false when nothing names the file: what needs it is then left out
+     */
+    static bool PlacedFileName(const TerrainTile& tile, uint32_t file, uint32_t name, const char* extension, const CMapArea* area, char* out, size_t outSize);
     static void PrepareUpdate(bool addToScene);
     static uint32_t ComputeDoodadLoadProgress(CMapChunk* chunk, float* progress, uint32_t total);
     static uint32_t ComputeMapObjLoadProgress(CMapChunk* chunk, float* progress, uint32_t total);
