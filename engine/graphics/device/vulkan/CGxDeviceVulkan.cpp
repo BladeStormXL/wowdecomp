@@ -6,6 +6,7 @@
 #include <windows.h>
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/vulkan/GroundRendererVulkan.h"
 #include "engine/graphics/device/vulkan/Notice.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/platform/OsFile.h"
@@ -22,7 +23,7 @@ CGxDevice* CreateCGxDeviceVulkan() {
     return new (mem) CGxDeviceVulkan();
 }
 
-CGxDeviceVulkan::CGxDeviceVulkan() : m_world(std::make_unique<WorldRendererVulkan>(*this)) {
+CGxDeviceVulkan::CGxDeviceVulkan() : m_world(std::make_unique<WorldRendererVulkan>(*this)), m_ground(std::make_unique<GroundRendererVulkan>(*this)) {
     this->m_caps.m_colorFormat = GxCF_argb;
     this->m_caps.m_buffering = 1;
     this->DeviceCreatePools();
@@ -261,6 +262,7 @@ int32_t CGxDeviceVulkan::ICreateDevice(const CGxFormat& format) {
         return 0;
     }
 
+    this->m_ground->Create();
     this->m_createStage = CreateStage_World;
     this->ISyncPipelines();
 
@@ -297,6 +299,7 @@ void CGxDeviceVulkan::IDestroyDevice() {
     }
 
     if (stage >= CreateStage_World) {
+        this->m_ground->Destroy();
         this->m_world->Destroy();
     }
 
@@ -697,6 +700,7 @@ void CGxDeviceVulkan::ITexTaken(Texture& texture) {
 void CGxDeviceVulkan::ScenePresent() {
     if (this->m_context) {
         this->ICheckVideoMemory();
+        this->m_ground->Update();
         int32_t scrShotClick = this->m_scrShotClick;
 
         CGxDevice::ScenePresent();
@@ -728,6 +732,10 @@ void CGxDeviceVulkan::ScenePresent() {
 
 WorldRenderer* CGxDeviceVulkan::World() {
     return this->m_world.get();
+}
+
+GroundRenderer* CGxDeviceVulkan::Ground() {
+    return this->m_ground.get();
 }
 
 void CGxDeviceVulkan::WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy) {

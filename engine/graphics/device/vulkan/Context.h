@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <vector>
 #include "engine/graphics/device/vulkan/Vk.h"
 
@@ -12,8 +13,8 @@ struct Selection;
  *
  * Required, and refused at creation when missing: Vulkan 1.3, dynamic rendering, synchronization2, buffer device
  * addresses, timeline semaphores, maintenance4, descriptor indexing (update after bind, partially bound, update unused
- * while pending, runtime arrays, non uniform sampled images), demote to helper invocation, multi draw indirect with a first
- * instance, BC textures, anisotropy, clip distances, scalar block layout, shader draw parameters,
+ * while pending, runtime arrays, non uniform sampled images), the Vulkan memory model, demote to helper invocation, multi draw
+ * indirect with a first instance, BC textures, anisotropy, clip distances, scalar block layout, shader draw parameters,
  * independent blend, precise occlusion queries, host query reset, and two of the types of the game's vertices
  * (R8G8B8A8_USCALED, R16G16_SSCALED). Depth clamp is enabled when present.
  */
@@ -37,6 +38,10 @@ struct Features {
     bool cacheControl = false;
     /// VK_EXT_sample_locations: the sample counts whose samples can be moved, 0 without it.
     VkSampleCountFlags movableSamples = 0;
+    /// A program may index the images by a number that is the same for a whole draw, without saying that it is not.
+    bool dynamicImageIndexing = false;
+    /// A program may run once for each sample.
+    bool sampleRateShading = false;
 };
 
 /**
@@ -82,8 +87,23 @@ class Context {
     /// What the GPU is done with, some of it perhaps not destroyed yet: an object that finds no memory waits for it. Set by Frames.
     Releases* m_releases = nullptr;
     Features m_features;
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    /// For a test: whether an object is to be refused, by the name it is created with, as by a driver without memory.
+    std::function<bool(const char* name)> m_refuses;
+#endif
+    bool Refuses([[maybe_unused]] const char* name) const {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        return name && this->m_refuses && this->m_refuses(name);
+#else
+        return false;
+#endif
+    }
+
     /// The largest buffer the GPU takes: CreateBuffer has none above it. A test lowers it to be without memory.
     VkDeviceSize m_maxBufferBytes = 0;
+    /// The images one descriptor set may hold, beside as many samplers as Bindless wants. WOW_VK_IMAGE_SLOTS (debug features) is the
+    /// limit of a smaller card, and a test lowers it.
+    uint32_t m_maxImageSlots = 0;
     /// D24_UNORM_S8_UINT; D32_SFLOAT_S8_UINT, then D16_UNORM_S8_UINT, on a GPU without it.
     VkFormat m_depthFormat = VK_FORMAT_UNDEFINED;
     /// Whether m_depthFormat is read with a linear filter; if not, a shadow map is read by its nearest texel.

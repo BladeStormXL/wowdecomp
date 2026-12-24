@@ -54,6 +54,8 @@ void CheckModelMaterials();
 void CheckWorldTables(Test& test);
 /// Particles.cpp: the styles of the particles, their room in a frame, and quads drawn from them.
 void CheckParticles(Test& test);
+/// Ground.cpp: the ground of the newer maps. It leaves other targets.
+void CheckGround(Test& test);
 /// Blends.cpp: two blends in one pipeline.
 void CheckBlends(Test& test);
 /// GamePipelines.cpp: the pipelines of the game, linked, replaced, and known from a file.

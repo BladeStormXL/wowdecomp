@@ -380,7 +380,7 @@ VkPipeline GamePipelines::LinkNow(Lock& lock, const PipelineDesc& desc) {
         return VK_NULL_HANDLE;
     }
 
-    const Pipelines::Made made = this->m_pipelines->Link(parts);
+    const Pipelines::Made made = this->m_pipelines->Link(desc, parts);
     return Check(made.result, "vkCreateGraphicsPipelines (link)") ? made.pipeline : VK_NULL_HANDLE;
 }
 

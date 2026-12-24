@@ -1,6 +1,7 @@
 #include "engine/graphics/device/vulkan/Context.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bit>
 #include <cstdlib>
 #include <cstring>
@@ -356,7 +357,8 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     std::vector<VkExtensionProperties> extensions(count);
     vkEnumerateDeviceExtensionProperties(candidate.handle, nullptr, &count, extensions.data());
     extensions.resize(count);
-    // Debug feature: the names of the extensions the GPU is to be without, or DualSourceBlend or CacheControl, whatever stands between them.
+    // Debug feature: the names of the extensions the GPU is to be without, or DualSourceBlend, CacheControl, DynamicImageIndexing or
+    // SampleRateShading, whatever stands between them.
     const std::string without = Forced("WOW_VK_WITHOUT");
     std::erase_if(extensions, [&without](const VkExtensionProperties& extension) { return without.find(extension.extensionName) != std::string::npos; });
 
@@ -402,6 +404,7 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     REQUIRE(v12, descriptorBindingSampledImageUpdateAfterBind)
     REQUIRE(v12, descriptorBindingUpdateUnusedWhilePending)
     REQUIRE(v12, shaderSampledImageArrayNonUniformIndexing)
+    REQUIRE(v12, vulkanMemoryModel)
     REQUIRE(v13, dynamicRendering)
     REQUIRE(v13, synchronization2)
     REQUIRE(v13, maintenance4)
@@ -418,6 +421,10 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     features.dualSourceBlend = offered.core.features.dualSrcBlend && candidate.properties.limits.maxFragmentDualSrcAttachments && without.find("DualSourceBlend") == std::string::npos;
     enabled.core.features.dualSrcBlend = features.dualSourceBlend;
     enabled.v12.drawIndirectCount = offered.v12.drawIndirectCount;
+    features.dynamicImageIndexing = offered.core.features.shaderSampledImageArrayDynamicIndexing && without.find("DynamicImageIndexing") == std::string::npos;
+    enabled.core.features.shaderSampledImageArrayDynamicIndexing = features.dynamicImageIndexing;
+    features.sampleRateShading = offered.core.features.sampleRateShading && without.find("SampleRateShading") == std::string::npos;
+    enabled.core.features.sampleRateShading = features.sampleRateShading;
     features.fillModeNonSolid = offered.core.features.fillModeNonSolid;
     features.drawIndirectCount = offered.v12.drawIndirectCount;
     features.cacheControl = offered.v13.pipelineCreationCacheControl && without.find("CacheControl") == std::string::npos;
@@ -577,6 +584,22 @@ bool Context::Supported() {
     return supported;
 }
 
+/**
+ * All the kinds of resources a stage reads count together: the samplers are on that count too, and the few buffers that are bound
+ * beside the images.
+ */
+static uint32_t MaxImageSlots(const VkPhysicalDeviceVulkan12Properties& limits) {
+    constexpr uint32_t OTHERS = 1024 + 64;
+    const uint32_t resources = limits.maxPerStageUpdateAfterBindResources;
+    uint32_t slots = std::min({ limits.maxDescriptorSetUpdateAfterBindSampledImages, limits.maxPerStageDescriptorUpdateAfterBindSampledImages, resources - std::min(resources, OTHERS) });
+
+    if (const std::string smaller = Forced("WOW_VK_IMAGE_SLOTS"); !smaller.empty()) {
+        slots = std::min(slots, static_cast<uint32_t>(strtoul(smaller.c_str(), nullptr, 10)));
+    }
+
+    return slots;
+}
+
 bool Context::Create() {
     Selection selection;
 
@@ -589,9 +612,11 @@ bool Context::Create() {
     this->m_queueFamily = selection.queueFamily;
     vkGetPhysicalDeviceMemoryProperties(this->m_physicalDevice, &this->m_memory);
     VkPhysicalDeviceVulkan13Properties v13 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_PROPERTIES };
-    VkPhysicalDeviceProperties2 properties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &v13 };
+    VkPhysicalDeviceVulkan12Properties v12 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES, &v13 };
+    VkPhysicalDeviceProperties2 properties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &v12 };
     vkGetPhysicalDeviceProperties2(this->m_physicalDevice, &properties);
     this->m_maxBufferBytes = v13.maxBufferSize;
+    this->m_maxImageSlots = MaxImageSlots(v12);
 
     const float priority = 1.0f;
     VkDeviceQueueCreateInfo queue = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO };
@@ -662,10 +687,10 @@ bool Context::Create() {
     CGxDevice::Log("Vulkan: %s, API %u.%u.%u, driver %08x, %llu MB of video memory", this->m_properties.deviceName, VK_API_VERSION_MAJOR(this->m_properties.apiVersion),
         VK_API_VERSION_MINOR(this->m_properties.apiVersion), VK_API_VERSION_PATCH(this->m_properties.apiVersion), this->m_properties.driverVersion,
         static_cast<unsigned long long>(VideoMemory(this->m_memory) >> 20));
-    CGxDevice::Log("Vulkan: dynamic blend %d, dynamic vertex input %d, mapped video memory %d, mesh shader %d, indirect count %d, depth of %d bits, filtered %d, exact depth bias %d, dual source blend %d, pipelines in parts %d",
+    CGxDevice::Log("Vulkan: dynamic blend %d, dynamic vertex input %d, mapped video memory %d, mesh shader %d, indirect count %d, depth of %d bits, filtered %d, exact depth bias %d, dual source blend %d, pipelines in parts %d, dynamic image indexing %d, sample rate shading %d, %u image slots",
         this->m_features.dynamicBlend, this->m_features.dynamicVertexInput, this->m_features.mappedVideoMemory, this->m_features.meshShader,
         this->m_features.drawIndirectCount, this->m_depthFormat == VK_FORMAT_D24_UNORM_S8_UINT ? 24 : this->m_depthFormat == VK_FORMAT_D32_SFLOAT_S8_UINT ? 32 : 16, this->m_depthFiltered,
-        this->m_features.exactDepthBias, this->m_features.dualSourceBlend, this->m_features.pipelineParts);
+        this->m_features.exactDepthBias, this->m_features.dualSourceBlend, this->m_features.pipelineParts, this->m_features.dynamicImageIndexing, this->m_features.sampleRateShading, this->m_maxImageSlots);
     return true;
 }
 
@@ -742,6 +767,10 @@ VkResult Context::Allocate(VmaAllocationCreateInfo& allocation, bool onCard, Fun
 }
 
 Buffer Context::CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, BufferMemory memory, const char* name) {
+    if (this->Refuses(name)) {
+        return {};
+    }
+
     VkBufferCreateInfo info = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
     info.size = std::max<VkDeviceSize>(size, 1);
     info.usage = usage | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
@@ -859,13 +888,19 @@ static VkFormat SrgbTwin(VkFormat format) {
 }
 
 Image Context::CreateImage(const ImageDesc& desc) {
+    if (this->Refuses(desc.name)) {
+        return {};
+    }
+
     constexpr VkImageUsageFlags TARGET = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+    static std::atomic<uint64_t> s_images = 0;
     Image image;
+    image.number = ++s_images;
     image.format = desc.format;
     image.width = desc.width;
     image.height = desc.height;
     image.mips = desc.mips;
-    image.layers = desc.cube ? 6 : 1;
+    image.layers = desc.cube ? 6 : desc.layers;
     image.samples = desc.samples;
     image.aspect = AspectOf(desc.format);
 
@@ -931,7 +966,7 @@ Image Context::CreateImage(const ImageDesc& desc) {
     bool complete = true;
 
     if (desc.usage & (VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT)) {
-        view.viewType = desc.cube ? VK_IMAGE_VIEW_TYPE_CUBE : VK_IMAGE_VIEW_TYPE_2D;
+        view.viewType = desc.cube ? VK_IMAGE_VIEW_TYPE_CUBE : image.layers > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
         view.subresourceRange = { image.aspect & ~static_cast<VkImageAspectFlags>(VK_IMAGE_ASPECT_STENCIL_BIT), 0, image.mips, 0, image.layers };
 
         // A storage image is written through its view, which may not move the channels.

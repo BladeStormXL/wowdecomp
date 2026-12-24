@@ -53,6 +53,7 @@ static int32_t s_recursiveTableHash = -1;
 static const char* s_savedVariablesTaint = "SavedVariables";
 
 static void (*s_contextCallback)(lua_State* L);
+static void (*s_contextClosedCallback)();
 
 static const char* s_compatLua =
     "-------------------------------------------------------------------\n"
@@ -1236,6 +1237,10 @@ void FrameScript_SetContextCallback(void (*callback)(lua_State* L)) {
     s_contextCallback = callback;
 }
 
+void FrameScript_SetContextClosedCallback(void (*callback)()) {
+    s_contextClosedCallback = callback;
+}
+
 uint32_t FrameScript_GetEventCount() {
     return s_scriptEvents.Count();
 }
@@ -1492,6 +1497,10 @@ void FrameScript_Destroy() {
     s_mempool = nullptr;
     s_scriptEventsHash.Clear();
     s_scriptEvents.Clear();
+
+    if (s_contextClosedCallback) {
+        s_contextClosedCallback();
+    }
 }
 
 void FrameScript_SignalEvent(uint32_t index, lua_State* L, int32_t argCount) {
@@ -1737,12 +1746,19 @@ FrameScript_Object::ScriptIx::~ScriptIx() {
     }
 }
 
+void (*FrameScript_Object::s_handleEnd)(FrameScript_Object* object);
+
 FrameScript_Object::FrameScript_Object() {
     this->lua_registered = 0;
     this->lua_objectRef = LUA_NOREF;
+    this->m_handle = 0;
 }
 
-FrameScript_Object::~FrameScript_Object() = default;
+FrameScript_Object::~FrameScript_Object() {
+    if (this->m_handle) {
+        FrameScript_Object::s_handleEnd(this);
+    }
+}
 
 void FrameScript_Object::RegisterScriptObject(const char* name) {
     lua_State* L = FrameScript_GetContext();

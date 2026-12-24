@@ -60,14 +60,16 @@ struct TargetFormats {
  * (vkCmdBindVertexBuffers2). A draw has to set every one of them on its command buffer. There is no stencil: a
  * depth format that has one is attached for its depth alone.
  *
- * All pipelines have the layout of Bindless. A second one is a field here. As any new field, it has its place in operator==, in
- * PipelineKey and Pipelines::Key, in GraphicsInfo, in PartKey (GamePipelines.cpp) for the parts it is given to, and among the words
- * of PipelineList.cpp, whose version then changes. A layout is given to the vertex and the pixel part, and to Pipelines::Link too.
+ * A new field has its place in operator==, in PipelineKey and Pipelines::Key, in GraphicsInfo, in PartKey (GamePipelines.cpp) for the
+ * parts it is given to, and among the words of PipelineList.cpp, whose version then changes. Another layout is one more value of
+ * LayoutOf, which every part and Pipelines::Link are given.
  */
 struct PipelineDesc {
     const Program* vertex = nullptr;
     /// Null: depth only.
     const Program* pixel = nullptr;
+    /// The programs read arrays of records: the pipeline has Bindless::RecordsLayout, not Layout.
+    bool records = false;
     /// Bindings 0 to 7. A location the program reads and that is not here reads zeros; one it does not read is ignored.
     uint32_t attributeCount = 0;
     VertexAttribute attributes[16] = {};
@@ -156,10 +158,10 @@ class Pipelines {
      */
     Made MakePart(const PipelineDesc& desc, PipelinePart part) const;
     /**
-     * Links a pipeline from its parts, in the order of PipelinePart. It draws the same as one made whole, but the GPU may take
+     * Links the pipeline of a description from its parts, in the order of PipelinePart. It draws the same as one made whole, but the GPU may take
      * longer. The caller destroys it.
      */
-    Made Link(std::span<const VkPipeline, PIPELINE_PARTS> parts) const;
+    Made Link(const PipelineDesc& desc, std::span<const VkPipeline, PIPELINE_PARTS> parts) const;
     /**
      * Whether a description that comes from a file has programs of the right stages, a vertex layout that can be, and formats of the
      * client, samples and blend factors that the GPU has.
@@ -179,6 +181,9 @@ class Pipelines {
     bool Has(const PipelineDesc& desc) const;
 
     VkPipeline GetCompute(const Program* program);
+    /// As Make and Add, for a compute program.
+    Made MakeCompute(const Program* program) const;
+    void AddCompute(const Program* program, const Made& made);
 
     /// Whether a description may take VK_BLEND_FACTOR_SRC1_COLOR and those like it.
     bool HasDualSourceBlend() const { return this->m_context->m_features.dualSourceBlend; }
@@ -192,6 +197,8 @@ class Pipelines {
         using is_avalanching = void;
         uint64_t operator()(uint64_t key) const noexcept { return key; }
     };
+
+    VkPipelineLayout LayoutOf(const PipelineDesc& desc) const;
 
     Context* m_context = nullptr;
     Bindless* m_bindless = nullptr;

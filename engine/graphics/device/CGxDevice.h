@@ -36,6 +36,7 @@ class CGxQuery;
 class CGxStateBom;
 class CGxTex;
 class CImVector;
+class GroundRenderer;
 class WorldRenderer;
 
 class ShadowConstants {
@@ -265,6 +266,8 @@ class CGxDevice {
      * device object. Null when the device has none.
      */
     virtual WorldRenderer* World();
+    /// What draws the ground of the newer maps (GroundRenderer.h), as World.
+    virtual GroundRenderer* Ground();
     /**
      * How the textures of the world are sampled where our own programs draw them: the player's setting, in place of the flags
      * each texture was made with.

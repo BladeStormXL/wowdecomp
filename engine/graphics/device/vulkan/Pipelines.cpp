@@ -55,6 +55,9 @@ static_assert(offsetof(PipelineKey, attributes) == 24);
 /// Set in PipelineKey::samples when every sample is at the centre of its pixel. The greatest count is 64.
 static constexpr uint8_t KEY_WHOLE_PIXELS = 0x80;
 
+/// Set in PipelineKey::topologyClass for PipelineDesc::records.
+static constexpr uint8_t KEY_RECORDS = 0x80;
+
 /// The pipeline fixes only the class of the topology; the topology within it is dynamic.
 static uint8_t TopologyClass(VkPrimitiveTopology topology) {
     switch (topology) {
@@ -74,8 +77,8 @@ static bool WholePixels(const PipelineDesc& desc, const Features& features) {
 
 bool PipelineDesc::operator==(const PipelineDesc& other) const {
     // Every field has its name here, or this does not compile: a new one has several places, see the comment of PipelineDesc.
-    const auto& [vertex, pixel, attributeCount, attributes, topology, polygonMode, samples, wholePixels, colorFormat, depthFormat, blend, source, destination, writeMask] = other;
-    return this->vertex == vertex && this->pixel == pixel && this->attributeCount == attributeCount && this->topology == topology && this->polygonMode == polygonMode && this->samples == samples
+    const auto& [vertex, pixel, records, attributeCount, attributes, topology, polygonMode, samples, wholePixels, colorFormat, depthFormat, blend, source, destination, writeMask] = other;
+    return this->vertex == vertex && this->pixel == pixel && this->records == records && this->attributeCount == attributeCount && this->topology == topology && this->polygonMode == polygonMode && this->samples == samples
         && this->wholePixels == wholePixels && this->colorFormat == colorFormat && this->depthFormat == depthFormat && this->blend == blend && this->source == source && this->destination == destination
         && this->writeMask == writeMask && std::equal(this->attributes, this->attributes + this->attributeCount, attributes);
 }
@@ -470,7 +473,7 @@ uint64_t Pipelines::Key(const PipelineDesc& desc) const {
     key.pixel = desc.pixel ? desc.pixel->id : 0;
     key.colorFormat = desc.colorFormat;
     key.depthFormat = desc.depthFormat;
-    key.topologyClass = TopologyClass(desc.topology);
+    key.topologyClass = static_cast<uint8_t>(TopologyClass(desc.topology) | (desc.records ? KEY_RECORDS : 0));
     key.polygonMode = this->m_context->m_features.fillModeNonSolid ? desc.polygonMode : VK_POLYGON_MODE_FILL;
     key.samples = static_cast<uint8_t>(desc.samples | (WholePixels(desc, this->m_context->m_features) ? KEY_WHOLE_PIXELS : 0));
 
@@ -714,12 +717,16 @@ static Pipelines::Made MakeTimed(VkDevice device, VkPipelineCache cache, const V
     return made;
 }
 
+VkPipelineLayout Pipelines::LayoutOf(const PipelineDesc& desc) const {
+    return desc.records ? this->m_bindless->RecordsLayout() : this->m_bindless->Layout();
+}
+
 Pipelines::Made Pipelines::Make(const PipelineDesc& desc) const {
     if (IsWithoutMemory("whole")) {
         return { .result = VK_ERROR_OUT_OF_DEVICE_MEMORY };
     }
 
-    const GraphicsInfo graphics(desc, this->m_context->m_features, this->m_bindless->Layout());
+    const GraphicsInfo graphics(desc, this->m_context->m_features, this->LayoutOf(desc));
     return MakeTimed(this->m_context->m_device, this->m_cache, graphics.info);
 }
 
@@ -728,7 +735,7 @@ Pipelines::Made Pipelines::MakeCached(const PipelineDesc& desc) const {
         return { VK_NULL_HANDLE, VK_PIPELINE_COMPILE_REQUIRED, 0.0 };
     }
 
-    const GraphicsInfo graphics(desc, this->m_context->m_features, this->m_bindless->Layout());
+    const GraphicsInfo graphics(desc, this->m_context->m_features, this->LayoutOf(desc));
     VkGraphicsPipelineCreateInfo info = graphics.info;
     info.flags = VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT;
     return MakeTimed(this->m_context->m_device, this->m_cache, info);
@@ -739,7 +746,7 @@ Pipelines::Made Pipelines::MakePart(const PipelineDesc& desc, PipelinePart part)
         return { .result = VK_ERROR_OUT_OF_DEVICE_MEMORY };
     }
 
-    const GraphicsInfo graphics(desc, this->m_context->m_features, this->m_bindless->Layout());
+    const GraphicsInfo graphics(desc, this->m_context->m_features, this->LayoutOf(desc));
     VkGraphicsPipelineLibraryCreateInfoEXT library = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT, &graphics.rendering };
     VkGraphicsPipelineCreateInfo info = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &library };
     info.flags = VK_PIPELINE_CREATE_LIBRARY_BIT_KHR;
@@ -777,12 +784,12 @@ Pipelines::Made Pipelines::MakePart(const PipelineDesc& desc, PipelinePart part)
     return MakeTimed(this->m_context->m_device, this->m_cache, info);
 }
 
-Pipelines::Made Pipelines::Link(std::span<const VkPipeline, PIPELINE_PARTS> parts) const {
+Pipelines::Made Pipelines::Link(const PipelineDesc& desc, std::span<const VkPipeline, PIPELINE_PARTS> parts) const {
     VkPipelineLibraryCreateInfoKHR libraries = { VK_STRUCTURE_TYPE_PIPELINE_LIBRARY_CREATE_INFO_KHR };
     libraries.libraryCount = static_cast<uint32_t>(parts.size());
     libraries.pLibraries = parts.data();
     VkGraphicsPipelineCreateInfo info = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &libraries };
-    info.layout = this->m_bindless->Layout();
+    info.layout = this->LayoutOf(desc);
     // Without the cache: a link takes less time than a look into it.
     return MakeTimed(this->m_context->m_device, VK_NULL_HANDLE, info);
 }
@@ -794,26 +801,35 @@ VkPipeline Pipelines::GetCompute(const Program* program) {
         return found->second;
     }
 
+    this->AddCompute(program, this->MakeCompute(program));
+    return this->m_computePipelines.at(program->hash);
+}
+
+Pipelines::Made Pipelines::MakeCompute(const Program* program) const {
     VkSpecializationInfo specialization;
     std::vector<VkSpecializationMapEntry> entries;
     VkComputePipelineCreateInfo info = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
     Stage(info.stage, specialization, entries, VK_SHADER_STAGE_COMPUTE_BIT, *program);
     info.layout = this->m_bindless->Layout();
 
+    Made made;
     const auto start = std::chrono::steady_clock::now();
-    VkPipeline pipeline = VK_NULL_HANDLE;
-    const VkResult result = vkCreateComputePipelines(this->m_context->m_device, this->m_cache, 1, &info, nullptr, &pipeline);
-    this->m_createdMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    made.result = vkCreateComputePipelines(this->m_context->m_device, this->m_cache, 1, &info, nullptr, &made.pipeline);
+    made.milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    return made;
+}
 
-    if (Check(result, "vkCreateComputePipelines")) {
+void Pipelines::AddCompute(const Program* program, const Made& made) {
+    this->m_createdMs += made.milliseconds;
+
+    // A refused one is remembered too.
+    if (!this->m_computePipelines.emplace(program->hash, made.pipeline).second) {
+        vkDestroyPipeline(this->m_context->m_device, made.pipeline, nullptr);
+    } else if (Check(made.result, "vkCreateComputePipelines")) {
         this->m_created++;
     } else {
         CGxDevice::Log("Vulkan: no compute pipeline for program %016llx", static_cast<unsigned long long>(program->hash));
-        pipeline = VK_NULL_HANDLE;
     }
-
-    this->m_computePipelines.emplace(program->hash, pipeline);
-    return pipeline;
 }
 
 } // namespace GxVk

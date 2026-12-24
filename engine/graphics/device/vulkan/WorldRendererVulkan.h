@@ -39,6 +39,21 @@ class WorldRendererVulkan final : public WorldRenderer {
     /// How all the textures of the world are sampled, whatever their own flags say.
     void SetTextureFilter(EGxTexFilter filter, uint32_t anisotropy);
 
+    // For the ground, which has its own pipelines and buffers.
+    /// Opens the command buffer and brings the tables up to date. @return false when nothing can be drawn
+    bool CanRecord();
+    /// Those the next draw goes to.
+    GxVk::TargetFormats CurrentFormats() const;
+    /**
+     * Opens the pass and records the dynamic states that differ from those of the command buffer. The states it shares with the
+     * client's draws are dirty for them afterwards.
+     *
+     * @return false when there is no pass to draw in
+     */
+    bool BeginStates(VkCommandBuffer commands, const WorldPipeline& pipeline);
+    /// The slot of the sampler of its layers, which repeat, or of its weights, which do not.
+    uint32_t GroundSampler(bool repeats) const;
+
     uint32_t AddView(const GxVk::ViewGpu& view) override;
     uint32_t AddShadow(const GxVk::ShadowGpu& shadow) override;
     uint32_t AddLight(const GxVk::LightGpu& light, std::span<const GxVk::LocalLightGpu> locals) override;
@@ -75,8 +90,7 @@ class WorldRendererVulkan final : public WorldRenderer {
      */
     VkPipeline Prepare(const WorldPipeline& pipeline, std::optional<uint32_t> standIn, GxVk::WorldPush& push);
     /**
-     * The second part: opens the pass and records what differs from the state of the command buffer, but for the buffers. The
-     * states it shares with the client's draws are dirty for them afterwards.
+     * The second part: BeginStates, then the pipeline and the push constants.
      *
      * @param blendFactor  of GxBlend_ConstantAlpha
      * @return false when there is no pass to draw in
@@ -87,8 +101,6 @@ class WorldRendererVulkan final : public WorldRenderer {
     void AddChanged(CGxTex* texture);
     void SetSamplers();
     GxVk::TargetFormats BackBufferFormats() const;
-    /// Those the next draw goes to.
-    GxVk::TargetFormats CurrentFormats() const;
 
     CGxDeviceVulkan& m_device;
     GxVk::WorldTables m_tables;
