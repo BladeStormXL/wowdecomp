@@ -38,7 +38,7 @@ void Copy(const Block& block, std::span<uint8_t> to) {
 class OwnPrograms final : public GroundPrograms {
     public:
     Sizes BlockSizes() const override {
-        return { sizeof(GroundViewGpu), sizeof(GroundLayersGpu), sizeof(GroundPlacementGpu), offsetof(GroundPlacementGpu, corner) };
+        return { sizeof(GroundViewGpu), sizeof(GroundLayersGpu), sizeof(GroundPlacementGpu), offsetof(GroundPlacementGpu, corner), false };
     }
 
     Found Find(Pipelines& pipelines, const GroundKind& kind) override {

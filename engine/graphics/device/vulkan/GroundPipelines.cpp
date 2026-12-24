@@ -1,13 +1,18 @@
 #include "engine/graphics/device/vulkan/GroundPipelines.h"
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 
 namespace GxVk {
 
-/// Debug feature: with WOW_VK_REFUSE_GROUND the pipelines their owner has another for are refused, as a driver may do.
-static bool IsRefused([[maybe_unused]] bool canBeRefused) {
+/**
+ * Debug feature: which pipelines their owner has another for the driver refuses. WOW_VK_REFUSE_GROUND is "all", or the number of the
+ * color format of those.
+ */
+static bool IsRefused([[maybe_unused]] bool canBeRefused, [[maybe_unused]] const PipelineDesc& desc) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
-    return canBeRefused && getenv("WOW_VK_REFUSE_GROUND") != nullptr;
+    const char* const refused = canBeRefused ? getenv("WOW_VK_REFUSE_GROUND") : nullptr;
+    return refused && *refused && (strcmp(refused, "all") == 0 || atoi(refused) == desc.colorFormat);
 #else
     return false;
 #endif
@@ -130,7 +135,7 @@ void GroundPipelines::Run() {
         this->m_queue.pop_front();
         lock.unlock();
         const Pipelines::Made made = entry.compute ? this->m_pipelines->MakeCompute(entry.compute)
-            : IsRefused(entry.canBeRefused) ? Pipelines::Made{ VK_NULL_HANDLE, VK_ERROR_UNKNOWN } : this->m_pipelines->Make(entry.desc);
+            : IsRefused(entry.canBeRefused, entry.desc) ? Pipelines::Made{ VK_NULL_HANDLE, VK_ERROR_UNKNOWN } : this->m_pipelines->Make(entry.desc);
         lock.lock();
         entry.result = made;
         entry.made = true;

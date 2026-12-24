@@ -992,8 +992,19 @@ void Ground::BeginSubmission(const GroundView& view, const GroundTables& tables)
     this->m_rewriting = false;
     this->m_writing = {};
 
-    if (this->m_blockWidth != view.width || this->m_blockHeight != view.height || this->m_frame.layerSampler != tables.layerSampler || this->m_frame.clampSampler != tables.clampSampler) {
+    if (this->m_frame.layerSampler != tables.layerSampler || this->m_frame.clampSampler != tables.clampSampler) {
         this->m_blockVersion++;
+    }
+
+    if (this->m_blockWidth != view.width || this->m_blockHeight != view.height) {
+        this->m_sizeVersion++;
+    }
+
+    // What a view of a former submission found out. Nothing of this one is written yet.
+    for (const KindState& state : this->m_kinds) {
+        if (const std::optional<GroundKind> refused = state.refused) {
+            this->GiveToOwn(*refused);
+        }
     }
 
     if (this->m_nextOthers) {
@@ -1144,7 +1155,7 @@ bool Ground::MakeRun(Chunk& chunk) {
     return true;
 }
 
-bool Ground::WriteBlocks(Chunk& chunk) {
+bool Ground::WriteBlocks(Chunk& chunk, bool layersAlone) {
     Drawer& drawer = this->m_drawers[chunk.drawer];
     const uint32_t number = chunk.place / PAGE_CHUNKS;
     const VkDeviceSize layers = AlignBlock(drawer.sizes.layers);
@@ -1169,14 +1180,19 @@ bool Ground::WriteBlocks(Chunk& chunk) {
         }
     }
 
-    const std::span<uint8_t> to = CopyTo(*this->m_frames, this->m_frames->Uploads(), page, chunk.place % PAGE_CHUNKS * bytes, static_cast<uint32_t>(bytes));
+    const std::span<uint8_t> to = CopyTo(*this->m_frames, this->m_frames->Uploads(), page, chunk.place % PAGE_CHUNKS * bytes, static_cast<uint32_t>(layersAlone ? layers : bytes));
 
     if (to.empty()) {
         return false;
     }
 
     drawer.programs->FillLayers(this->m_frame, chunk.values, to.first(drawer.sizes.layers));
-    drawer.programs->FillPlacement(this->m_frame, chunk.values, to.subspan(layers, drawer.sizes.placement));
+    chunk.sizeVersion = this->m_sizeVersion;
+
+    if (!layersAlone) {
+        drawer.programs->FillPlacement(this->m_frame, chunk.values, to.subspan(layers, drawer.sizes.placement));
+    }
+
     return true;
 }
 
@@ -1196,7 +1212,16 @@ bool Ground::WriteRecord(const Chunk& chunk) {
     return true;
 }
 
-bool Ground::Refresh(Chunk& chunk, uint32_t drawer) {
+bool Ground::RefreshSize(Chunk& chunk) {
+    if (chunk.sizeVersion == this->m_sizeVersion || !this->m_drawers[chunk.drawer].sizes.sizeInLayers) {
+        return true;
+    }
+
+    this->BeginRewrite();
+    return this->WriteBlocks(chunk, true);
+}
+
+bool Ground::Refresh(Chunk& chunk, uint32_t drawer, bool drawn) {
     bool recordIsOld = false;
 
     if (chunk.looked != this->m_pictureChanges || !chunk.runSlots) {
@@ -1242,15 +1267,20 @@ bool Ground::Refresh(Chunk& chunk, uint32_t drawer) {
         }
     }
 
+    if (drawn && !this->RefreshSize(chunk)) {
+        this->m_leftOut.noRoom++;
+        return false;
+    }
+
     if (chunk.moved != this->m_submission && chunk.values.Moves()) {
-        const Drawer& drawn = this->m_drawers[drawer];
-        const Buffer& page = drawn.pages[chunk.place / PAGE_CHUNKS];
+        const Drawer& from = this->m_drawers[drawer];
+        const Buffer& page = from.pages[chunk.place / PAGE_CHUNKS];
         this->BeginRewrite();
-        const std::span<uint8_t> to = CopyTo(*this->m_frames, this->m_frames->Uploads(), page, this->Addresses(chunk).placement - page.address, drawn.sizes.placement);
+        const std::span<uint8_t> to = CopyTo(*this->m_frames, this->m_frames->Uploads(), page, this->Addresses(chunk).placement - page.address, from.sizes.placement);
 
         // Without memory for it the layers stay where they were.
         if (!to.empty()) {
-            drawn.programs->FillPlacement(this->m_frame, chunk.values, to);
+            from.programs->FillPlacement(this->m_frame, chunk.values, to);
         }
 
         chunk.moved = this->m_submission;
@@ -1339,9 +1369,14 @@ VkPipeline Ground::FindPipeline(const GroundKind& kind, const TargetFormats& tar
     bool refused = false;
     const VkPipeline pipeline = this->m_pipelines.Get(desc, &refused);
 
-    // What an earlier view of this submission draws reads the blocks as they are.
-    if (!refused || (state.open && !first)) {
+    if (!refused) {
         return pipeline;
+    }
+
+    // What an earlier view of this submission has written is not written once more in it.
+    if (!first) {
+        this->m_kinds[kind.Number()].refused = kind;
+        return VK_NULL_HANDLE;
     }
 
     this->GiveToOwn(kind);
@@ -1460,7 +1495,7 @@ std::span<const uint32_t> Ground::Prepare(const GroundView& view, const GroundTa
             } else if (!state.open && !isWritten && this->m_writing >= MOST_WRITING) {
                 late[kind] = true;
                 (pipelines[kind] ? this->m_leftOut.unwritten : this->m_leftOut.noPipeline)++;
-            } else if (const auto start = std::chrono::steady_clock::now(); this->Refresh(*chunk, *state.drawer)) {
+            } else if (const auto start = std::chrono::steady_clock::now(); this->Refresh(*chunk, *state.drawer, state.open)) {
                 this->m_writing += state.open || isWritten ? std::chrono::steady_clock::duration() : std::chrono::steady_clock::now() - start;
 
                 if (pipelines[kind]) {
@@ -1481,12 +1516,15 @@ std::span<const uint32_t> Ground::Prepare(const GroundView& view, const GroundTa
     }
 
     std::erase_if(this->m_visible, [this, &late](const Visible& chunk) {
-        if (late[chunk.kind]) {
-            this->m_leftOut.unwritten++;
+        // Those written ahead may have a former size.
+        const bool hasSize = !late[chunk.kind] && this->RefreshSize(this->m_chunks[chunk.number]);
+
+        if (!hasSize) {
+            (late[chunk.kind] ? this->m_leftOut.unwritten : this->m_leftOut.noRoom)++;
             this->m_left.push_back(chunk.number);
         }
 
-        return late[chunk.kind];
+        return !hasSize;
     });
 
     if (!this->MakeCommands(pipelines)) {

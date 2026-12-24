@@ -106,6 +106,8 @@ class GroundPrograms {
         /// Of the row of 16 bytes in the placement that has the corner of the chunk relative to the origin: when that moves nothing
         /// else is written again.
         uint32_t cornerRow = 0;
+        /// The block of the layers holds the size of the target: with another size it is written again.
+        bool sizeInLayers = true;
     };
 
     struct Found {
@@ -132,7 +134,8 @@ class GroundPrograms {
     virtual Found Find(Pipelines& pipelines, const GroundKind& kind) = 0;
 
     virtual void FillView(const GroundFrame& frame, std::span<uint8_t> to) const = 0;
-    /// It may depend on the size of the target, and on nothing else of the frame. That size is the one of the first view of the submission.
+    /// It may depend on the size of the target, with Sizes::sizeInLayers, and on nothing else of the frame. That size is the one of the first
+    /// view of the submission.
     virtual void FillLayers(const GroundFrame& frame, const GroundChunkValues& chunk, std::span<uint8_t> to) const = 0;
     virtual void FillPlacement(const GroundFrame& frame, const GroundChunkValues& chunk, std::span<uint8_t> to) const = 0;
     /// The row at Sizes::cornerRow alone.

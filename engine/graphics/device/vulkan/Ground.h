@@ -195,6 +195,8 @@ class Ground {
         uint64_t looked = 0;
         /// m_blockVersion when its blocks were written, 0 for not yet, and the drawer they were written for.
         uint32_t blockVersion = 0;
+        /// m_sizeVersion when the block of its layers was written.
+        uint32_t sizeVersion = 0;
         uint32_t drawer = OWN;
         /// The submission its moving layers were last written in.
         uint64_t moved = 0;
@@ -231,6 +233,8 @@ class Ground {
         const Program* pixel = nullptr;
         /// Its chunks are drawn. Before that no frame reads what is written of them.
         bool open = false;
+        /// The kind itself, once the driver has refused a pipeline of the others: ours have it from the next submission on.
+        std::optional<GroundKind> refused;
     };
 
     /** The calls of one pipeline: a command for every place from the first to the last one that is drawn. */
@@ -281,10 +285,18 @@ class Ground {
     void MoveOrigin(const C3Vector& camera);
     /// To m_origin.
     bool MoveVertices(VkPipeline mover);
-    /// Makes a chunk ready to be drawn by a drawer. @return false when it is not, and it is counted in m_leftOut
-    bool Refresh(Chunk& chunk, uint32_t drawer);
+    /**
+     * Makes a chunk ready to be drawn by a drawer.
+     *
+     * @param drawn  otherwise it is written ahead, and the size of the target in it may be a former one
+     * @return       false when it is not ready, and it is counted in m_leftOut
+     */
+    bool Refresh(Chunk& chunk, uint32_t drawer, bool drawn);
+    /// Writes the size of the target into a chunk that is to be drawn, if it has another one. @return false without memory
+    bool RefreshSize(Chunk& chunk);
     bool MakeRun(Chunk& chunk);
-    bool WriteBlocks(Chunk& chunk);
+    /// @param layersAlone  the first of the two
+    bool WriteBlocks(Chunk& chunk, bool layersAlone = false);
     bool WriteRecord(const Chunk& chunk);
     /// @param first  of the submission
     bool WriteView(bool first);
@@ -380,7 +392,9 @@ class Ground {
     GroundFrame m_frame;
     GroundPush m_push = {};
     uint32_t m_blockVersion = 1;
-    /// The size the blocks of this version have.
+    /// The size of the target in the blocks, which a window that is resized or two views in turns change in each frame. It has a
+    /// version of its own, so that chunks written ahead stay written.
+    uint32_t m_sizeVersion = 1;
     uint32_t m_blockWidth = 0;
     uint32_t m_blockHeight = 0;
     /// The last submission a view was made ready in.
