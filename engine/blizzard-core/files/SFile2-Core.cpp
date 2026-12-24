@@ -66,6 +66,73 @@ void SFile::SetNameResolver(SFile::NAME_RESOLVER resolver) {
     }
 }
 
+static std::atomic<SFile::FILE_PROVIDER> s_fileProvider;
+static std::atomic<uint32_t> s_fileProviding; // threads inside the provider, or about to enter it
+
+namespace {
+
+/** What a provider gave: a block of Blizzard::Memory, null for an empty file. */
+struct ProvidedFile {
+    uint8_t* m_data = nullptr;
+    uint32_t m_size = 0;
+};
+
+} // namespace
+
+static void WriteProvidedFile(void* user, const void* bytes, uint32_t size) {
+    auto* file = static_cast<ProvidedFile*>(user);
+
+    // The whole file comes in one call: another one has nothing to add.
+    if (file->m_data || !bytes || !size) {
+        return;
+    }
+
+    file->m_data = static_cast<uint8_t*>(Blizzard::Memory::Allocate(size, 0, __FILE__, __LINE__));
+    file->m_size = size;
+    memcpy(file->m_data, bytes, size);
+}
+
+static bool AskProviderWork(const char* asked, const char* name, ProvidedFile* file) {
+    // The code of the interface is taken from the archives only.
+    if (t_rawNames || !asked || System_SFile::IsInterfaceCodeName(asked) || (name != asked && System_SFile::IsInterfaceCodeName(name))) {
+        return false;
+    }
+
+    s_fileProviding++;
+    SFile::FILE_PROVIDER provider = s_fileProvider.load();
+    bool provided = false;
+
+    if (provider) {
+        // What the provider itself asks of the files does not come back to it.
+        t_rawNames = true;
+        provided = provider(name, file ? WriteProvidedFile : nullptr, file) != 0;
+        t_rawNames = false;
+    }
+
+    s_fileProviding--;
+
+    if (!provided && file && file->m_data) {
+        Blizzard::Memory::Free(file->m_data);
+        *file = ProvidedFile();
+    }
+
+    return provided;
+}
+
+// Whether the provider has the file, and its bytes when `file` is not null. `asked` is the name before the resolver changed it into
+// `name`. One test when there is no provider.
+static inline bool AskProvider(const char* asked, const char* name, ProvidedFile* file) {
+    return s_fileProvider.load(std::memory_order_relaxed) && AskProviderWork(asked, name, file);
+}
+
+void SFile::SetFileProvider(SFile::FILE_PROVIDER provider) {
+    s_fileProvider.store(provider);
+
+    while (s_fileProviding.load()) {
+        std::this_thread::yield();
+    }
+}
+
 bool SFile::SetRawNames(bool raw) {
     bool before = t_rawNames;
     t_rawNames = raw;
@@ -393,12 +460,10 @@ int32_t STORMAPI SFile::SetFilePointer(SFileImpl* file, int32_t distance, int32_
         }
 
         case SFILE_MEMORY: {
-            if (method == 0) {
-                file->m_position = distance;
-            } else if (method == 1) {
-                file->m_position += distance;
-            } else if (method == 2) {
-                file->m_position = file->m_size - distance;
+            // From the start, from here or from the end, never before the start.
+            if (method <= 2) {
+                const int64_t from = method == 0 ? 0 : method == 1 ? file->m_position : file->m_size;
+                file->m_position = static_cast<uint32_t>(std::max<int64_t>(from + distance, 0));
             }
 
             result = file->m_position;
@@ -546,7 +611,13 @@ int32_t STORMAPI SFileCloseArchive(SArchive* archive) {
 
 int32_t STORMAPI SFile::FileExistsInArchives(const char* name) {
     char other[SFile::NAME_RESOLVER_SIZE];
+    const char* asked = name;
     name = ResolveName(name, other);
+
+    if (AskProvider(asked, name, nullptr)) {
+        return 1;
+    }
+
     int32_t result = Blizzard::Mopaq::SFileFileExists(nullptr, name, 0, nullptr);
 
     if (result) {
@@ -765,6 +836,10 @@ uint32_t STORMAPI SFileGetFileSize(SFileImpl* file, uint32_t* sizeHigh) {
 
         case SFILE_COMPRESSED:
         case SFILE_MEMORY: {
+            if (sizeHigh) {
+                *sizeHigh = 0;
+            }
+
             return file->m_size;
         }
 
@@ -924,18 +999,30 @@ bool System_SFile2::FindFile(const char* name, char* path, uint32_t size, uint32
 
 int32_t STORMAPI SFile::FileExistsEx(const char* name, uint32_t flags) {
     char other[SFile::NAME_RESOLVER_SIZE];
+    const char* asked = name;
     name = ResolveName(name, other);
     char path[260];
     SFILE_TYPE type;
 
-    return System_SFile2::FindFile(name, path, sizeof(path), flags, &type, nullptr);
+    return AskProvider(asked, name, nullptr) || System_SFile2::FindFile(name, path, sizeof(path), flags, &type, nullptr);
 }
 
 int32_t STORMAPI SFile::OpenEx(SArchive* archive, const char* name, uint32_t flags, SFileImpl** result) {
     char other[SFile::NAME_RESOLVER_SIZE];
 
     if (!archive) {
+        const char* asked = name;
         name = ResolveName(name, other);
+        ProvidedFile provided;
+
+        if (AskProvider(asked, name, &provided)) {
+            *result = new (0u, __FILE__, __LINE__) SFileImpl(SFILE_MEMORY);
+            (*result)->m_name = Blizzard::String::Duplicate(name);
+            (*result)->m_data = provided.m_data;
+            (*result)->m_size = provided.m_size;
+            (*result)->m_position = 0;
+            return 1;
+        }
     }
 
     Blizzard::File::SetLastErrorStack(nullptr);
@@ -1043,11 +1130,12 @@ fail:
 
 int32_t STORMAPI SFile::FileExists(const char* name) {
     char other[SFile::NAME_RESOLVER_SIZE];
+    const char* asked = name;
     name = ResolveName(name, other);
     char path[260];
     SFILE_TYPE type;
 
-    return System_SFile2::FindFile(name, path, sizeof(path), 0, &type, nullptr);
+    return AskProvider(asked, name, nullptr) || System_SFile2::FindFile(name, path, sizeof(path), 0, &type, nullptr);
 }
 
 int32_t STORMAPI SFile::ReadFile(SArchive* archive, const char* name, void** data, uint32_t* size, uint32_t extra, uint32_t flags, SOVERLAPPED* overlapped) {
@@ -1160,7 +1248,8 @@ int32_t STORMAPI SFile::MakeFileLocal(const char* name, int32_t priority, bool w
 }
 
 int32_t STORMAPI SFile::MakeFileLocal(SFileImpl* file, int32_t priority, bool wait) {
-    return Blizzard::Mopaq::SFileMakeFileLocal(file->m_file->GetPath(), priority, wait);
+    // A file of the disk or of a provider is here already.
+    return !file->m_file || Blizzard::Mopaq::SFileMakeFileLocal(file->m_file->GetPath(), priority, wait);
 }
 
 bool System_SFile2::VerifyAndCacheFile(const char* name) {

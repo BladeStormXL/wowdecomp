@@ -1071,7 +1071,8 @@ void CMap::PrepareUpdate(bool addToScene) {
             SFile::FileGetIsLocalAmount(fileName, local, total);
             AsyncFileReadPollHandler(nullptr, nullptr);
 
-            if (World::s_loadProgressCallback) {
+            // A file that is in no archive has no share to tell.
+            if (World::s_loadProgressCallback && total > 0) {
                 World::s_loadProgressCallback(static_cast<float>(local) / static_cast<float>(total) * 0.2f, World::s_loadProgressParam);
             }
 
