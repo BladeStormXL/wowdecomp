@@ -260,6 +260,7 @@ uint32_t Count(const std::vector<uint32_t>& module, spv::Op op, uint32_t second 
 void ExpectValid(const Validator& validator, const std::vector<uint32_t>& module, const char* what) {
     std::string message;
 
+    // A validator that is missing is counted once, by the caller.
     if (validator.Available() && !validator.Validate(module, message)) {
         g_failures++;
         printf("wrong: %s is not valid: %s\n", what, message.c_str());
@@ -359,6 +360,21 @@ void CheckModules(const Validator& validator) {
 
     module = pixel;
     Expect(RemoveBarycentrics(module, &reason) && module == pixel, "no barycentric coordinates: left as it is");
+
+    // An input read at each vertex needs the feature the coordinates need, whether they are there or not.
+    for (const std::vector<uint32_t>& from : { pixel, withBarycentrics }) {
+        Module perVertex;
+        perVertex.words = from;
+        perVertex.Add(spv::Op::OpDecorate, { ID_OUTPUT, W(spv::Decoration::PerVertexKHR) });
+        module = perVertex.words;
+        reason.clear();
+        Expect(!RemoveBarycentrics(module, &reason) && !reason.empty() && module == perVertex.words, "an input read at each vertex: refused, the module left as it was");
+    }
+
+    // The records of a stage are looked for at its own binding, in the block of one record and in the array.
+    module = pixel;
+    Expect(NumberRecords(module, RecordForm::NumberedByDraw, pixelPlace, result, &reason) && ReadsRecords(module, pixelPlace) && !ReadsRecords(module, vertexPlace), "pixel, by draw: reads its records, not those of the vertex stage");
+    Expect(ReadsRecords(pixel, pixelPlace) && !ReadsRecords(pixel, vertexPlace), "pixel, single: reads its records, not those of the vertex stage");
 }
 
 void CheckPrograms() {
@@ -419,6 +435,17 @@ void CheckPrograms() {
     Expect(KeyOf(program, { RecordForm::Single }, otherKey) && !(key == otherKey), "another form, another key");
     Expect(KeyOf(MakeProgram(1, NoiseAsCode(1000, 8)), {}, otherKey) && !(key == otherKey), "another program, another key");
     Expect(!KeyOf(std::span(program).first(20), {}, key), "no key for bytes that are no program");
+
+    // A size under what a program has before its first part is the size of no program.
+    for (const uint32_t size : { 0u, 31u }) {
+        Bytes small = program;
+        PutWord(small, 24, size);
+        Expect(!KeyOf(small, {}, key) && key == TranslationKey(), "no key for a program that says it is smaller than its own header");
+    }
+
+    Bytes header(program.begin(), program.begin() + 32);
+    PutWord(header, 24, 32);
+    Expect(KeyOf(header, {}, key) && key.programBytes == 32, "a key for the smallest size a program can say");
 }
 
 /// Opens some bytes as a container and asks for every entry: whatever the bytes, this must come back.

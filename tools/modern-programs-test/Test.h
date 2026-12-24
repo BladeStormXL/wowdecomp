@@ -6,6 +6,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 #include "engine/graphics/device/modern-programs/Program.h"
 
@@ -34,6 +35,25 @@ class Validator {
     std::unique_ptr<Functions> m_functions;
     void* m_context = nullptr;
     void* m_options = nullptr;
+};
+
+/**
+ * The HLSL compiler the client is built with, started once for each program.
+ */
+class Compiler {
+    public:
+    explicit Compiler(std::string executable) : m_executable(std::move(executable)) {}
+
+    /**
+     * Compiles a program whose entry is "main".
+     *
+     * @param profile  "ps_6_0", "vs_6_0"...
+     * @return false with the reason in @p message
+     */
+    bool Compile(const char* source, const char* profile, Bytes& program, std::string& message) const;
+
+    private:
+    std::string m_executable;
 };
 
 /// What a container made here holds at one entry: the number of one of the programs, or NO_PROGRAM.
@@ -65,6 +85,15 @@ Bytes NoiseAsCode(size_t count, uint64_t seed);
  * @return the number of failed checks, each printed
  */
 uint32_t RunMadeChecks(const Validator& validator);
+
+/**
+ * The checks on small programs written in the test and compiled when it runs: what the layout has no place for is
+ * refused, and a translated program reads the record of its draw, at the bytes of the layout, from the binding of
+ * its stage.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunCompiledChecks(const Validator& validator, const Compiler& compiler);
 
 struct DamagedOptions {
     std::vector<std::filesystem::path> files;

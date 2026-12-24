@@ -2,7 +2,8 @@
 //
 //   ModernProgramsTest [options] [<folder of containers> [<folder of expected modules>]]
 //
-// Without a folder: the checks on containers, programs and modules made by the test itself, right and wrong ones.
+// Without a folder: the checks on containers, programs and modules made by the test itself, right and wrong ones, and
+// on small programs it compiles.
 // With a folder: every program of its containers is also translated, on several threads, and each module validated for
 // Vulkan 1.3. With a second folder, each module is compared, byte for byte, with <stage>/<file>.<entry>.spv there.
 //
@@ -16,8 +17,10 @@
 //   --damaged-first <n>             starts at this case, so that several runs can share the cases
 //   --seed <n>                      the damages are the same for the same seed
 //   --spirv-tools <dll>             the validator; default: the one of the SDK the client was built with
+//   --dxc <exe>                     the HLSL compiler; default: the one the client was built with
 //
-// Returns 0 when every check passed, no module is invalid, none differs and no damaged case ended its program.
+// Returns 0 when every check passed, no module is invalid, none differs and no damaged case ended its program. A
+// validator or a compiler that cannot be started is a failed check: nothing is passed over.
 
 #include <algorithm>
 #include <atomic>
@@ -42,6 +45,7 @@ using namespace ModernProgramsTest;
 
 struct Arguments {
     std::string validatorDll = SPIRV_TOOLS_DLL;
+    std::string compiler = DXC_EXECUTABLE;
     std::string form = "natural";
     fs::path folder;
     fs::path expected;
@@ -166,7 +170,14 @@ std::vector<Outcome> TranslateAll(const Arguments& arguments, const std::vector<
 
             outcome.hash = HashWords(translation.spirv);
             outcome.words = static_cast<uint32_t>(translation.spirv.size());
-            outcome.kind = !validate || !validator.Available() || validator.Validate(translation.spirv, outcome.reason) ? Outcome::Valid : Outcome::Invalid;
+            if (!validate) {
+                outcome.kind = Outcome::Valid;
+            } else if (!validator.Available()) {
+                outcome.kind = Outcome::Invalid;
+                outcome.reason = "no validator";
+            } else {
+                outcome.kind = validator.Validate(translation.spirv, outcome.reason) ? Outcome::Valid : Outcome::Invalid;
+            }
 
             const fs::path name = fs::path(StageName(outcome.stage)) / (LowerStem(file.path) + "." + std::to_string(jobs[i].entry) + ".spv");
 
@@ -376,6 +387,8 @@ int main(int argc, char** argv) {
 
         if (argument == "--spirv-tools" && hasValue) {
             arguments.validatorDll = argv[++i];
+        } else if (argument == "--dxc" && hasValue) {
+            arguments.compiler = argv[++i];
         } else if (argument == "--form" && hasValue) {
             arguments.form = argv[++i];
         } else if (argument == "--threads" && hasValue) {
@@ -395,7 +408,7 @@ int main(int argc, char** argv) {
         } else if (argument == "--seed" && hasValue) {
             arguments.seed = strtoull(argv[++i], nullptr, 10);
         } else if (argument.rfind("--", 0) == 0) {
-            printf("usage: ModernProgramsTest [--form natural|single|numbered] [--threads <n>] [--one-thread-too] [--dump <folder>] [--damaged <n>] [--damaged-first <n>] [--seed <n>] [--spirv-tools <dll>] [<folder of containers> [<folder of expected modules>]]\n");
+            printf("usage: ModernProgramsTest [--form natural|single|numbered] [--threads <n>] [--one-thread-too] [--dump <folder>] [--damaged <n>] [--damaged-first <n>] [--seed <n>] [--spirv-tools <dll>] [--dxc <exe>] [<folder of containers> [<folder of expected modules>]]\n");
             return 2;
         } else {
             positional.push_back(argument);
@@ -425,12 +438,15 @@ int main(int argc, char** argv) {
         const Validator validator(arguments.validatorDll);
 
         if (!validator.Available()) {
-            printf("the validator cannot be loaded, the modules are not validated: %s\n", arguments.validatorDll.c_str());
+            printf("wrong: the validator cannot be loaded, no module is validated: %s\n", arguments.validatorDll.c_str());
+            wrong++;
         }
 
         const uint32_t failed = RunMadeChecks(validator);
         printf("checks on what the test makes: %u wrong\n", failed);
-        wrong += failed;
+        const uint32_t failedCompiled = RunCompiledChecks(validator, Compiler(arguments.compiler));
+        printf("checks on what the test compiles: %u wrong\n", failedCompiled);
+        wrong += failed + failedCompiled;
     }
 
     if (!arguments.folder.empty()) {
