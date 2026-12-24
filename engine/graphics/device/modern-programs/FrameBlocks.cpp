@@ -56,11 +56,8 @@ Row FromCurve(const std::array<float, 4>& curve) {
     return { curve[0], curve[1], curve[2], curve[3] };
 }
 
-/**
- * The record of a fog, with every value that could break the picture brought back to one that cannot.
- *
- * @param weight  its share, the shares of the mixed fogs already summing to 1
- */
+} // namespace
+
 FogRecord MakeFogRecord(const Fog& given, float weight, const Frame& frame) {
     const Fog neutral;
     const Vector3 up = UpInView(frame.groundToView);
@@ -98,8 +95,6 @@ FogRecord MakeFogRecord(const Fog& given, float weight, const Frame& frame) {
     record.lowFarColourAndStart = WithW(given.lowFarColour, given.colourStart);
     return record;
 }
-
-} // namespace
 
 Row ScreenScale(const Frame& frame) {
     // A frame without a size must not divide by 0.

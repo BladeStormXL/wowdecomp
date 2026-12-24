@@ -108,7 +108,8 @@ struct LightBlock {
     /// x not 0: the edges of the triangles are darkened; y: the strength of the highlight; w: that of the light baked in the
     /// vertices of buildings.
     Row edgesAndHighlight;
-    Row unread;
+    /// Added to the light by the programs with the simple light alone: 0 here.
+    Row added;
     /// The world's up, in view space.
     Row up;
 };
@@ -172,6 +173,11 @@ Row ScreenScale(const Frame& frame);
 
 /// How many fogs a pixel mixes.
 uint32_t MixedFogs(const Frame& frame);
+
+/// The record of a fog, with every value that could break the picture brought back to one that cannot.
+///
+/// @param weight  its share, the shares of the mixed fogs already summing to 1
+FogRecord MakeFogRecord(const Fog& given, float weight, const Frame& frame);
 
 /// The fogs in view space, and the switches of the picture.
 SceneBlock MakeSceneBlock(const Frame& frame);

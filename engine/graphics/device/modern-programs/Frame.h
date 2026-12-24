@@ -124,7 +124,8 @@ struct Light {
  * place of the eye rounded, and what is drawn would move by that rounding.
  *
  * The origin, the places of what is drawn and the heights of the fogs are given as world places. They are only used as
- * differences with the origin, never put through a matrix. Directions are the same in both spaces.
+ * differences with the origin, never put through a matrix. One thing needs the origin itself: a layer of a building that
+ * lies on the world, as those of the ground do. Directions are the same in both spaces.
  */
 struct Frame {
     /// Ground space to view, where x is right, y is up and z is forward: the view matrix made from the eye minus the
@@ -140,7 +141,7 @@ struct Frame {
     uint32_t width = 0;
     uint32_t height = 0;
     /// A world place: what all places of ground space are relative to. Only its difference with the place
-    /// of what is drawn and with a fog's height is used.
+    /// of what is drawn and with a fog's height is used, and where it falls between two repeats of a layer on the world.
     Vector3 origin;
     Light light;
     /// At most MAX_FOGS. Empty: the height fog is switched off.
