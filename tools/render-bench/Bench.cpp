@@ -363,8 +363,9 @@ static WorldClouds s_clouds;
 /** Of the last frame, and since when there are some; 0 for none. */
 static UnreadyDraws s_unready;
 static double s_unreadyStart;
-/** Since when a picture waits for the chunks the renderer of the ground gives back; 0 for none. */
-static double s_groundStart;
+/** How many chunks the renderer of the ground gave back in the last frame, and since when it is as many. */
+static uint32_t s_groundLeft;
+static double s_groundSince;
 /** Frames since the camera started to move. */
 static uint32_t s_moveFrames;
 static std::vector<Frame> s_frames;
@@ -769,7 +770,7 @@ static void OpenScene() {
     s_held = false;
     s_unready = {};
     s_unreadyStart = 0.0;
-    s_groundStart = 0.0;
+    s_groundLeft = 0;
     s_moveFrames = 0;
     SetStep(STEP_LOAD);
     s_longestFrame = 0.0;
@@ -784,9 +785,9 @@ static void OpenScene() {
 
 /** Whether the last frame was not yet what the scene looks like. */
 static bool WaitsForDraws() {
-    // Some chunks stay with the older drawing for good, and look right there: they are waited for a while only.
-    constexpr double GROUND_SEC = 5.0;
-    const bool ground = GroundDraw::LastView().left && (!s_groundStart || ClockRealSeconds() - s_groundStart < GROUND_SEC);
+    // Those whose textures are read become fewer. Others stay with the older drawing for good, and look right there.
+    constexpr double GROUND_SEC = 2.0;
+    const bool ground = s_groundLeft && ClockRealSeconds() - s_groundSince < GROUND_SEC;
     return !s_options.unready && (s_unready.plainer || s_unready.leftOut || ground);
 }
 
@@ -1080,8 +1081,9 @@ void __real__Z14GxScenePresentv();
 void __wrap__Z14GxScenePresentv() {
     s_unready = g_theGxDevicePtr->World() ? g_theGxDevicePtr->World()->Unready() : UnreadyDraws();
 
-    if (s_takePicture && !s_groundStart && GroundDraw::LastView().left) {
-        s_groundStart = ClockRealSeconds();
+    if (const uint32_t left = GroundDraw::LastView().left; left != s_groundLeft) {
+        s_groundLeft = left;
+        s_groundSince = ClockRealSeconds();
     }
 
     s_held = s_takePicture && WaitsForDraws();
