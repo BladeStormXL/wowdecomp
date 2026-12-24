@@ -92,7 +92,10 @@ class Bindless {
     void Bind(VkCommandBuffer commands) const;
 
     private:
+    /// The set, its pool and the two pipeline layouts. @param runImages  behind the single ones. @return false with nothing of it made
+    bool CreateSet(uint32_t runImages);
     bool CreateRecordsLayout();
+    void DestroySet();
     void WriteImages(uint32_t first, std::span<const VkDescriptorImageInfo> views);
 
     static constexpr VkDeviceSize ZERO_BYTES = 16;

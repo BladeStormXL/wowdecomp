@@ -9,6 +9,7 @@
 #include <deque>
 #include <memory>
 #include <numeric>
+#include <string>
 #include <thread>
 #include <vector>
 #include "engine/graphics/device/vulkan/WorldTables.h"
@@ -120,6 +121,22 @@ struct Camera {
         return camera;
     }
 
+    /// The world's directions to right, up and forward.
+    GroundMatrix Turn() const {
+        const C3Vector axes[3] = { this->right, this->up, -this->back };
+        GroundMatrix turn;
+
+        for (uint32_t axis = 0; axis < 3; axis++) {
+            turn.m[axis] = axes[axis].x;
+            turn.m[4 + axis] = axes[axis].y;
+            turn.m[8 + axis] = axes[axis].z;
+        }
+
+        // Nobody reads these.
+        turn.m[12] = turn.m[3] = 1000.0f;
+        return turn;
+    }
+
     ViewGpu View() const {
         constexpr float DEPTH = 2000.0f;
         const float axes[3][3] = { { this->right.x, this->right.y, this->right.z }, { this->up.x, this->up.y, this->up.z }, { -this->back.x, -this->back.y, -this->back.z } };
@@ -150,14 +167,7 @@ class Scene {
     public:
     explicit Scene(Test& test) : m_test(test) {
         this->m_tables.Create(test.context, test.frames);
-        this->m_ground.Create(test.context, test.frames, test.bindless, test.pipelines,
-            [](void*, HTEXTURE texture, bool shown) {
-                Picture& picture = *static_cast<Picture*>(texture);
-                picture.asked++;
-                picture.shown += shown;
-                return GroundPicture{ picture.image.view, picture.image.number };
-            },
-            nullptr);
+        this->MakeGround();
         SamplerDesc sampler;
         sampler.mips = true;
         this->m_clamps = test.bindless.Sampler(sampler);
@@ -178,6 +188,17 @@ class Scene {
 
     Scene(const Scene&) = delete;
     Scene& operator=(const Scene&) = delete;
+
+    void MakeGround() {
+        this->m_ground.Create(this->m_test.context, this->m_test.frames, this->m_test.bindless, this->m_test.pipelines,
+            [](void*, HTEXTURE texture, bool shown) {
+                Picture& picture = *static_cast<Picture*>(texture);
+                picture.asked++;
+                picture.shown += shown;
+                return GroundPicture{ picture.image.view, picture.image.number };
+            },
+            nullptr);
+    }
 
     /// Gives a texture an image of `side` texels on a side, red first.
     void Fill(Picture& picture, uint32_t side, const std::vector<uint8_t>& texels) {
@@ -232,6 +253,11 @@ class Scene {
         GroundView view;
         view.origin = camera.origin;
         view.camera.place = { camera.origin.x + camera.point.x, camera.origin.y + camera.point.y, 100.0f };
+        view.camera.turn = camera.Turn();
+        view.lastCamera = view.camera;
+        view.lastCamera.place.x += 2.0f;
+        const GroundFog fogs[2] = { { .weight = 0.75f }, { .weight = 0.25f } };
+        view.fogs = fogs;
         view.time = this->m_time;
         view.width = this->m_test.color.width;
         view.height = this->m_test.color.height;
@@ -839,12 +865,17 @@ class LargeBlocks final : public GroundPrograms {
     void FillView(const GroundFrame& frame, std::span<uint8_t> to) const override {
         this->m_own->FillView(frame, to);
         this->m_eye = frame.eye;
+        this->m_origin = frame.origin;
+        this->m_look = frame.groundToView;
+        this->m_lastLook = frame.lastGroundToView;
+        this->m_fogs = frame.view.fogs.size() == 2 ? frame.view.fogs[0].weight : 0.0f;
         this->m_views++;
     }
 
     void FillLayers(const GroundFrame& frame, const GroundChunkValues& chunk, std::span<uint8_t> to) const override {
         this->m_own->FillLayers(frame, chunk, to);
         this->m_layers++;
+        this->m_flat = chunk.heightScale[0] == 0.0f && chunk.heightOffset[0] == 1.0f;
     }
 
     void FillPlacement(const GroundFrame& frame, const GroundChunkValues& chunk, std::span<uint8_t> to) const override { this->m_own->FillPlacement(frame, chunk, to); }
@@ -861,6 +892,13 @@ class LargeBlocks final : public GroundPrograms {
     }
 
     mutable C3Vector m_eye = { 0.0f, 0.0f, 0.0f };
+    mutable C3Vector m_origin = { 0.0f, 0.0f, 0.0f };
+    mutable GroundMatrix m_look;
+    mutable GroundMatrix m_lastLook;
+    /// The weight of the first of the two fogs a scene has.
+    mutable float m_fogs = 0.0f;
+    /// The first layer of the last chunk has no height and shows all the same.
+    mutable bool m_flat = false;
     mutable uint32_t m_views = 0;
     mutable uint32_t m_layers = 0;
     /// The bits any address had.
@@ -876,6 +914,7 @@ void CheckPrograms(Test& test) {
     Source few(0, 300, 300);
     few.Add(scene.AddPicture({ 200, 40, 20 }));
     few.colors.assign(GROUND_HEIGHTS, CImVector(0x7F, 0x7F, 0x7F, 0x00));
+    few.layers[0].heightOffset = 0.0f;
     Source many(1, 300, 301);
 
     for (const Color& color : COLORS) {
@@ -902,6 +941,17 @@ void CheckPrograms(Test& test) {
         "then they draw, from blocks of their own sizes, and a chunk they have no program for is given back");
     Expect(others->m_addresses && others->m_addresses % 16 == 0, "their blocks are at multiples of 16");
     Expect(std::fabs(others->m_eye.x) <= CHUNK && std::fabs(others->m_eye.y) <= CHUNK, "the eye they get is near the origin of the ground");
+    Expect(others->m_flat, "a layer that has neither a scale nor an offset for its heights has an offset of one");
+
+    // The north west corner of the chunk, seen from above its middle: half a chunk to the left and up, a hundred yards away.
+    const float x = MapLine(300) - others->m_origin.x;
+    const float y = MapLine(300) - others->m_origin.y;
+    const auto seen = [x, y](const GroundMatrix& look, uint32_t axis) { return x * look.m[axis] + y * look.m[4 + axis] + look.m[12 + axis]; };
+    const auto close = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
+    Expect(close(seen(others->m_look, 0), -CHUNK / 2.0f) && close(seen(others->m_look, 1), CHUNK / 2.0f) && close(seen(others->m_look, 2), 100.0f) && others->m_look.m[3] == 0.0f
+            && close(seen(others->m_lastLook, 1), CHUNK / 2.0f - 2.0f),
+        "their matrix goes from the vertices to the view, and that of the last picture too");
+    Expect(others->m_fogs == 0.75f, "they get the fogs of the view");
 
     const std::vector<uint8_t> bytes = ReadVertices(scene, 0);
     std::array<GroundVertexGpu, GXVK_GROUND_VERTICES> vertices;
@@ -1089,9 +1139,187 @@ void CheckNoSlots(Test& test) {
     Expect(scene.Show(Camera::Above(100, 100), { 0 }) == 0 && scene.m_ground.LeftOut().noSlots == 1 && scene.CountBackground() == SIDE * SIDE, "without any slots every chunk is given back to the caller");
 }
 
+/// What the world does beside walking: it goes away, and the device with it.
+void CheckLeaving(Test& test) {
+    Scene scene(test);
+    Source source(0, 100, 100);
+    source.Add(scene.AddPicture({ 200, 40, 20 })).Add(scene.AddPicture({ 10, 200, 30 }), 0);
+    source.holes = 1;
+    scene.m_ground.ChunkMade(source.Chunk());
+    Source second(1, 100, 101);
+    second.Add(scene.AddPicture({ 1, 2, 3 }));
+    second.number = UINT32_MAX;
+    scene.m_ground.ChunkMade(second.Chunk());
+    const Camera camera = Camera::Above(100, 100);
+    const uint32_t generation = scene.m_ground.Generation();
+    const auto shows = [&] { return scene.Show(camera, { 0 }) == 1 && scene.Shows(MIDDLE, MIDDLE, { 200, 40, 20 }); };
+    const std::vector<uint32_t> odd = { 0, UINT32_MAX, 7 };
+    scene.WaitForPipelines(camera, odd);
+    const std::span<const uint32_t> left = scene.Prepare(camera, odd);
+    Expect(left.size() == 2 && left[0] == UINT32_MAX && left[1] == 7, "a chunk whose number is none is not kept");
+    // What was given back may be asked for again.
+    Expect(scene.Prepare(camera, left).size() == 2 && !scene.m_ground.Kept(), "the list of the last call may be that of the next one");
+    scene.EndFrame();
+
+    // As when something between the two needs an answer of the card.
+    scene.Prepare(camera, std::array<uint32_t, 1>{ 0 });
+    const uint32_t kept = scene.m_ground.Kept();
+    test.frames.Submit();
+    const uint32_t late = scene.Draw();
+    test.ReadBack();
+    scene.m_tables.EndFrame();
+    Expect(kept == 1 && !late && scene.CountBackground() == SIDE * SIDE, "nothing is drawn in another submission than it was prepared in");
+    Expect(shows(), "and the next view is drawn");
+
+    // The draws read what is let go here.
+    scene.Prepare(camera, std::array<uint32_t, 1>{ 0 });
+    scene.Draw();
+    scene.m_ground.Clear();
+    const bool empty = !scene.m_ground.InUse().bytes && !scene.m_ground.InUse().places && !scene.m_ground.Kept();
+    // In the same submission.
+    scene.m_ground.ChunkMade(source.Chunk());
+    test.ReadBack();
+    scene.m_tables.EndFrame();
+    Expect(empty && scene.Shows(MIDDLE, MIDDLE, { 200, 40, 20 }), "a ground that is cleared has no memory, and what was drawn before is there");
+    Expect(shows() && scene.m_ground.Generation() == generation, "a chunk told of since is drawn");
+
+    const Clock::time_point now = Clock::now();
+    scene.m_ground.Update(now);
+    scene.m_ground.ChunkGone(0);
+    scene.m_ground.Update(now + std::chrono::seconds(20));
+    scene.m_ground.Update(now + std::chrono::seconds(29));
+    const bool waits = scene.m_ground.InUse().bytes != 0;
+    scene.m_ground.Update(now + std::chrono::seconds(30));
+    Expect(waits && !scene.m_ground.InUse().bytes, "the memory goes some seconds after the last chunk");
+    scene.m_ground.ChunkMade(source.Chunk());
+    Expect(shows(), "and comes back with the next one");
+
+    scene.m_ground.Destroy();
+    scene.m_ground.ChunkMade(source.Chunk());
+    scene.MakeGround();
+    const bool lost = scene.m_ground.Generation() != generation && scene.Prepare(camera, std::array<uint32_t, 1>{ 0 }).size() == 1;
+    scene.EndFrame();
+    scene.m_ground.ChunkMade(source.Chunk());
+    Expect(lost && shows(), "with another device the ground says that it forgot, and is told again");
+}
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+/// A card that has no memory for a while, for one thing after the other.
+void CheckRefusals(Test& test) {
+    std::string refused;
+    uint32_t refusals = 0;
+    test.context.m_refuses = [&refused, &refusals](const char* name) {
+        const bool refuses = refused == name;
+        refusals += refuses;
+        return refuses;
+    };
+
+    for (const char* name : { "Ground zeros", "Ground vertices", "Ground indices", "Ground pixel records", "Ground vertex records", "Ground weights", "Ground view", "Ground blocks" }) {
+        Scene scene(test);
+        Source source(0, 100, 100);
+        source.Add(scene.AddPicture({ 200, 40, 20 })).Add(scene.AddPicture({ 10, 200, 30 }), 0);
+        const Camera camera = Camera::Above(100, 100);
+        refused = name;
+        refusals = 0;
+
+        // Often enough to use up what each of them would leave behind.
+        for (uint32_t i = 0; i < 40; i++) {
+            scene.m_ground.ChunkMade(source.Chunk());
+            source.number = 1;
+            scene.m_ground.ChunkMade(source.Chunk());
+            source.number = 0;
+            scene.Prepare(camera, std::array<uint32_t, 2>{ 0, 1 });
+            scene.EndFrame();
+        }
+
+        const uint32_t asked = refusals;
+        const bool none = !scene.Show(camera, { 0 }) && scene.CountBackground() == SIDE * SIDE && scene.m_ground.LeftOut().noRoom == 1;
+        refused.clear();
+        scene.m_ground.ChunkMade(source.Chunk());
+        scene.WaitForPipelines(camera, std::array<uint32_t, 1>{ 0 });
+        printf("  without %s\n", name);
+        Expect(asked && asked <= 41 && none, "a chunk is given back, and the memory asked for once in a submission");
+        Expect(scene.Show(camera, { 0 }) == 1 && scene.Shows(MIDDLE, MIDDLE, { 200, 40, 20 }), "and is drawn once there is memory");
+    }
+
+    {
+        // One of the two arrays of records alone cannot grow.
+        constexpr uint32_t FULL = 1024;
+        Scene scene(test);
+        HTEXTURE const picture = scene.AddPicture({ 200, 40, 20 });
+
+        const auto make = [&](uint32_t number) {
+            Source source(number, 100 + number / 512, 100 + number % 512);
+            source.Add(picture);
+            scene.m_ground.ChunkMade(source.Chunk());
+        };
+
+        for (uint32_t i = 0; i < FULL; i++) {
+            make(i);
+        }
+
+        const Camera camera = Camera::Above(100, 100);
+        const Camera later = Camera::Above(102, 100);
+        bool stays = scene.WaitForPipelines(camera, std::array<uint32_t, 1>{ 0 });
+        refused = "Ground vertex records";
+
+        for (uint32_t i = 0; i < 40; i++) {
+            make(FULL);
+            stays &= scene.Show(camera, { 0, FULL }) == 1 && scene.Shows(MIDDLE, MIDDLE, { 200, 40, 20 });
+        }
+
+        refused.clear();
+        make(FULL);
+        Expect(stays && scene.Show(later, { 0, FULL }) == 2 && scene.Shows(MIDDLE, MIDDLE, { 200, 40, 20 }), "the ground there is stays while its records cannot grow, and grows later");
+    }
+
+    {
+        // More of them than a page has squares.
+        Scene scene(test);
+        refused = "Ground weights";
+        Source source(0, 100, 100);
+        source.Add(scene.AddPicture({ 200, 40, 20 })).Add(scene.AddPicture({ 10, 200, 30 }), 0);
+
+        for (uint32_t i = 0; i < 600; i++) {
+            source.number = i;
+            scene.m_ground.ChunkMade(source.Chunk());
+
+            if (i % 200 == 199) {
+                test.frames.Submit();
+            }
+        }
+
+        refused.clear();
+        scene.m_ground.ChunkMade(source.Chunk());
+        const Camera camera = Camera::Above(100, 100);
+        scene.WaitForPipelines(camera, std::array<uint32_t, 1>{ 599 });
+        Expect(scene.Show(camera, { 0, 599 }) == 1 && scene.Shows(MIDDLE, MIDDLE, { 200, 40, 20 }), "hundreds that found no page of weights leave no hole in their numbers");
+    }
+
+    test.context.m_refuses = nullptr;
+}
+
+/// A driver that refuses the long table of images.
+void CheckShortTable() {
+    Context context;
+    Frames frames;
+    Bindless bindless;
+    bool made = context.Create() && frames.Create(context);
+    context.m_refuses = [](const char* name) { return !strcmp(name, "Runs of images"); };
+    made = made && bindless.Create(context, frames);
+    Expect(made && !bindless.RunSlotsLeft() && bindless.Layout() && bindless.RecordsLayout(), "without a table for runs there is one for the other pictures");
+    bindless.Destroy();
+    frames.Destroy();
+    context.Destroy();
+}
+#endif
+
 } // namespace
 
 void CheckGround(Test& test) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    CheckShortTable();
+#endif
     const uint32_t slots = test.bindless.RunSlotsLeft();
 
     if (!slots) {
@@ -1110,5 +1338,9 @@ void CheckGround(Test& test) {
     CheckPrograms(test);
     CheckTwoViews(test);
     CheckManyChunks(test);
+    CheckLeaving(test);
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    CheckRefusals(test);
+#endif
     Expect(test.bindless.RunSlotsLeft() == slots, "all slots came back");
 }

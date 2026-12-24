@@ -33,7 +33,7 @@ bool CardArray::Reserve(Context& context, Frames& frames, uint32_t count, uint32
         return true;
     }
 
-    if (count > most) {
+    if (count > most || this->m_refusedIn == frames.Current()) {
         return false;
     }
 
@@ -42,6 +42,7 @@ bool CardArray::Reserve(Context& context, Frames& frames, uint32_t count, uint32
         BufferMemory::Device, this->m_name);
 
     if (!buffer.handle) {
+        this->m_refusedIn = frames.Current();
         return false;
     }
 
@@ -63,6 +64,7 @@ bool CardArray::Reserve(Context& context, Frames& frames, uint32_t count, uint32
 void CardArray::Destroy(Context& context) {
     context.DestroyBuffer(this->m_buffer);
     this->m_capacity = 0;
+    this->m_refusedIn = 0;
 }
 
 void CardArray::Retire(Frames& frames) {
@@ -105,13 +107,21 @@ void GroundSquares::Retire() {
 uint32_t GroundSquares::Take() {
     const uint32_t square = this->m_numbers.Take(1, *this->m_frames);
 
-    // The numbers are given from the lowest: the next one is in the next page at most.
-    if (square && (square - 1) / this->m_pageSquares >= this->m_pages.size() && !this->AddPage()) {
-        this->Free(square);
-        return 0;
+    if (!square || (square - 1) / this->m_pageSquares < this->m_pages.size()) {
+        return square;
     }
 
-    return square;
+    // The numbers are given from the lowest, and one without a page goes back at once: so this one is in the next page.
+    if (this->m_refusedIn != this->m_frames->Current()) {
+        if (this->AddPage()) {
+            return square;
+        }
+
+        this->m_refusedIn = this->m_frames->Current();
+    }
+
+    this->m_numbers.Return(square, 1);
+    return 0;
 }
 
 void GroundSquares::Free(uint32_t square) {
