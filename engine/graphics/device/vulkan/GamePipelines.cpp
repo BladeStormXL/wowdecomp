@@ -68,7 +68,8 @@ class GamePipelines::LowPriority {
 
 /// What a part is made of, hashed. What does not change the part may still make two of them: it costs a second one.
 static uint64_t PartKey(const PipelineDesc& desc, PipelinePart kind) {
-    std::vector<uint64_t> words = { static_cast<uint64_t>(kind) };
+    // All of the parts of a pipeline have its layout.
+    std::vector<uint64_t> words = { static_cast<uint64_t>(kind), desc.records };
 
     switch (kind) {
         case PipelinePart::Input:

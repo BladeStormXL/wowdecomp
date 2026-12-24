@@ -23,7 +23,8 @@ class GroundPipelines {
     /**
      * On the main thread. It never waits.
      *
-     * @return null while the pipeline is not ready: it is asked for; and always when the driver refused it
+     * @return null while the pipeline is not ready: it is asked for, again now and then when the driver had no memory for it; and
+     *         always when the driver refused it
      */
     VkPipeline Get(const PipelineDesc& desc);
     VkPipeline GetCompute(const Program* program);
@@ -42,7 +43,12 @@ class GroundPipelines {
         /// With m_mutex held, until it is made.
         bool made = false;
         Pipelines::Made result;
+        /// The calls since the driver had no memory for it.
+        uint32_t lacked = 0;
     };
+
+    /// The calls of Get or GetCompute until one the driver had no memory for is made again.
+    static constexpr uint32_t LACK_CALLS = 60;
 
     VkPipeline Take(Entry& entry);
     void Ask(Entry& entry);

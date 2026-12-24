@@ -22,7 +22,7 @@ struct ListHeader {
 static_assert(sizeof(ListHeader) == 24);
 
 /// Its last two characters are the version of the layout: raise it when that changes.
-static constexpr char s_listMagic[8] = { 'G', 'x', 'V', 'k', 'P', 'L', '0', '1' };
+static constexpr char s_listMagic[8] = { 'G', 'x', 'V', 'k', 'P', 'L', '0', '2' };
 
 /// More than any file of the client has.
 static constexpr long MOST_BYTES = 16 << 20;
@@ -99,7 +99,7 @@ static ListedProgram TakeProgram(WordReader& reader) {
 static void Append(std::vector<uint32_t>& words, const PipelineDesc& desc) {
     Append(words, desc.Targets());
     words.insert(words.end(), { static_cast<uint32_t>(desc.topology), static_cast<uint32_t>(desc.polygonMode), desc.wholePixels, desc.blend, static_cast<uint32_t>(desc.source),
-        static_cast<uint32_t>(desc.destination), desc.writeMask, desc.attributeCount });
+        static_cast<uint32_t>(desc.destination), desc.writeMask, desc.records, desc.attributeCount });
 
     for (uint32_t i = 0; i < desc.attributeCount; i++) {
         const AttributeWords attribute = std::bit_cast<AttributeWords>(desc.attributes[i]);
@@ -129,6 +129,7 @@ static std::optional<ListedPipeline> TakePipeline(WordReader& reader, uint32_t p
     desc.source = static_cast<VkBlendFactor>(reader.Take(VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA));
     desc.destination = static_cast<VkBlendFactor>(reader.Take(VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA));
     desc.writeMask = reader.Take(0xF);
+    desc.records = reader.Take(1);
     desc.attributeCount = reader.Take(static_cast<uint32_t>(std::size(desc.attributes)));
     bool good = pipeline.vertex < programs && pipeline.pixel < programs && std::has_single_bit(static_cast<uint32_t>(desc.samples));
 

@@ -11,6 +11,7 @@
 #include <vector>
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/vulkan/GamePipelines.h"
+#include "engine/graphics/device/vulkan/GroundPipelines.h"
 #include "engine/graphics/device/vulkan/ShaderPack.h"
 #include "engine/graphics/device/vulkan/WorldPipelines.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
@@ -50,7 +51,7 @@ static void WriteBytes(const std::string& file, const std::vector<uint8_t>& byte
 /// Writes a file of these words, whose head is right.
 static void WriteWords(const std::string& file, const std::vector<uint32_t>& words) {
     const uint64_t head[2] = { words.size(), Pipelines::Hash(words.data(), words.size() * sizeof(uint32_t)) };
-    std::vector<uint8_t> bytes = { 'G', 'x', 'V', 'k', 'P', 'L', '0', '1' };
+    std::vector<uint8_t> bytes = { 'G', 'x', 'V', 'k', 'P', 'L', '0', '2' };
     bytes.resize(WORDS_AT + words.size() * sizeof(uint32_t));
     memcpy(&bytes[8], head, sizeof(head));
     memcpy(&bytes[WORDS_AT], words.data(), words.size() * sizeof(uint32_t));
@@ -167,16 +168,16 @@ static void CheckListFile(Test& test, const std::string& file) {
     WriteBytes(file, newer);
     Expect(!read.Read(file) && read.pipelines.empty(), "and so is one of another version");
 
-    // Its hash is right, what it says is not: the number of its programs, then of the first pipeline a program, the samples and the
-    // binding of the first attribute.
+    // Its hash is right, what it says is not: the number of its programs, then of the first pipeline a program, the samples, the
+    // layout and the binding of the first attribute.
     std::vector<uint32_t> words((whole.size() - WORDS_AT) / sizeof(uint32_t));
     memcpy(words.data(), &whole[WORDS_AT], words.size() * sizeof(uint32_t));
     WriteWords(file, words);
-    bool good = read.Read(file) && words[3] == 2 && words[25] == 1 && words[29] == 1 && words[37] == 2 && (words[38] >> 8 & 0xFF) == 0;
+    bool good = read.Read(file) && words[3] == 2 && words[25] == 1 && words[29] == 1 && words[37] == 0 && words[38] == 2 && (words[39] >> 8 & 0xFF) == 0;
     Expect(good, "the checks know where the words are");
     good = false;
 
-    for (const auto& [place, word] : { std::pair<size_t, uint32_t>(3, 3), { 25, 2 }, { 29, 3 }, { 38, words[38] | 31 << 8 } }) {
+    for (const auto& [place, word] : { std::pair<size_t, uint32_t>(3, 3), { 25, 2 }, { 29, 3 }, { 37, 2 }, { 39, words[39] | 31 << 8 } }) {
         std::vector<uint32_t> wrong = words;
         wrong[place] = word;
         WriteWords(file, wrong);
@@ -581,7 +582,57 @@ static void CheckLack([[maybe_unused]] Test& test) {
     Expect(all && world.Get(pipeline, targets) && game.Get(fresh(0)) && game.Finish(fresh(5)).value_or(VK_NULL_HANDLE), "and later they all have theirs");
     world.Destroy();
     game.Destroy();
+
+    // The ground has a thread of its own, and is drawn without what is not there.
+    GroundPipelines ground;
+    ground.Create(test.pipelines);
+    const auto until = [&](auto done) {
+        for (uint32_t i = 0; i < 5000 && !done(); i++) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
+        return done();
+    };
+    lack("whole");
+    const bool early = ground.Get(fresh(6)) != VK_NULL_HANDLE;
+    const bool refused = until([&] { return !ground.Waiting(); }) && !ground.Get(fresh(6));
+    lack("");
+    const bool later = !ground.Get(fresh(6)) && until([&] { return ground.Get(fresh(6)) != VK_NULL_HANDLE; });
+    Expect(!early && refused && later, "a pipeline of the ground is made later too");
+    lack("whole");
+    ground.Get(fresh(7));
+    until([&] { return !ground.Waiting(); });
+    ground.Destroy();
+    lack("");
 #endif
+}
+
+/// Two pipelines that differ in their layout alone.
+static void CheckRecords(Test& test, const std::string& file) {
+    const TargetFormats targets = TargetsOf(test, 1);
+    PipelineDesc plain = Variant(test, 2 * 4);
+    plain.writeMask = 0x5;
+    PipelineDesc records = plain;
+    records.records = true;
+    DeleteFileA(file.c_str());
+
+    for (uint32_t run = 0; run < 2; run++) {
+        GamePipelines game;
+        game.Create(test.pipelines, test.frames, file.c_str(), FindTriangle);
+        game.Update(targets);
+        Settle(game, targets);
+        const GamePipelines::Counts& counts = game.GetCounts();
+        const uint32_t known = counts.known;
+        const VkPipeline first = game.Get(plain);
+        const VkPipeline second = game.Get(records);
+        const bool same = first && second && first != second && Picture(test, first) == Picture(test, second);
+        const bool whole = Settle(game, targets) && game.Get(plain) == test.pipelines.Get(plain) && game.Get(records) == test.pipelines.Get(records) && game.Get(plain) != game.Get(records);
+        Expect(same && whole && known == run * 2 && counts.linked == (run ? 0 : 2 * test.pipelines.LinksParts()),
+            run ? "and both are known to the next session, each with its own" : "pipelines of the two layouts are linked and made apart");
+        game.Destroy();
+        PipelineList list;
+        Expect(list.Read(file) && list.pipelines.size() == 2 && list.pipelines[0].desc.records != list.pipelines[1].desc.records, "the file says which layout one has");
+    }
 }
 
 /// The code of a program that was translated in this session is found before it is in a file, and after.
@@ -627,6 +678,7 @@ void CheckGamePipelines(Test& test, const std::string& file) {
     CheckMarker(test, file);
     CheckOthers(test, file);
     CheckLack(test);
+    CheckRecords(test, file);
     CheckTranslated(file + ".pack");
     CheckCached(test);
     test.context.m_features.cacheControl = cacheControl;
