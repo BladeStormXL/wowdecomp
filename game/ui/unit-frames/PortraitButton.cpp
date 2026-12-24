@@ -132,9 +132,43 @@ static BOOL IsPortraitDrawable(CGUnit_C* unit) {
     return unit->m_worldModel->IsDrawable(0, 1);
 }
 
+/// Whether some of the portraits kept were drawn while their textures lacked levels.
+static bool PortraitsLackLevels() {
+    for (const PORTRAITCACHE* cache : { s_playerPortraitCache, s_unitPortraitCache }) {
+        for (; cache; cache = cache->m_next) {
+            if (cache->m_lacked) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/// Whether a portrait kept shows the unit as it is. One drawn while textures of the unit lacked levels is drawn again when some of
+/// them have come back.
+static bool PortraitIsCurrent(const PORTRAITCACHE& cache, const CGUnit_C& unit) {
+    if (cache.m_dirty) {
+        return false;
+    }
+
+    return !cache.m_lacked || cache.m_returns == TextureLevelsReturns() || !unit.m_worldModel || unit.m_worldModel->LackedLevels() >= cache.m_lacked;
+}
+
 void UpdatePendingPortraits() {
+    static uint32_t s_returns = 0;
+
     if (!g_theGxDevicePtr || !g_theGxDevicePtr->CapsIsWindowVisible(-1) || !g_theGxDevicePtr || !g_theGxDevicePtr->CapsHasContext(-1)) {
         return;
+    }
+
+    // Once a second at most: see TextureLevelsReturns.
+    if (const uint32_t returns = TextureLevelsReturns(); returns != s_returns) {
+        s_returns = returns;
+
+        if (PortraitsLackLevels()) {
+            Script_SendUniqueSignalToAllUnits(SCRIPT_EVENT_UNIT_PORTRAIT_UPDATE);
+        }
     }
 
     DIRTYFACE* next;
@@ -190,7 +224,7 @@ void UpdateModelForUI(const WOWGUID& guid, uint32_t flags) {
 
 const char* s_sexNames[3] = { "Male", "Female", "NOSEX" };
 
-PORTRAITCACHE::PORTRAITCACHE() : m_dirty(1), m_texture(nullptr), m_prev(nullptr), m_next(nullptr) {
+PORTRAITCACHE::PORTRAITCACHE() : m_dirty(1), m_lacked(0), m_returns(0), m_texture(nullptr), m_prev(nullptr), m_next(nullptr) {
 }
 
 PORTRAITCACHE::~PORTRAITCACHE() {
@@ -505,7 +539,7 @@ void RenderPortraitTexture(CSimpleTexture* texture, CGUnit_C* unit) {
         WOWGUID guid = unit->m_obj->m_guid;
         PLAYERPORTRAIT* portrait = s_playerPortraits.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid));
 
-        if (portrait && !portrait->cache.m_dirty) {
+        if (portrait && PortraitIsCurrent(portrait->cache, *unit)) {
             texture->SetTexture(portrait->cache.m_texture);
             PortraitCacheTouch(&s_playerPortraitCache, &portrait->cache);
             return;
@@ -514,7 +548,7 @@ void RenderPortraitTexture(CSimpleTexture* texture, CGUnit_C* unit) {
         uint32_t displayId = unit->GetPortraitDisplayId();
         UNITPORTRAIT* portrait = s_unitPortraits.Ptr(displayId, HASHKEY_NONE());
 
-        if (portrait && !portrait->cache.m_dirty) {
+        if (portrait && PortraitIsCurrent(portrait->cache, *unit)) {
             texture->SetTexture(portrait->cache.m_texture);
             PortraitCacheTouch(&s_unitPortraitCache, &portrait->cache);
             return;
@@ -793,6 +827,8 @@ void RenderPortraitTexture(CSimpleTexture* texture, CGUnit_C* unit) {
 
     if (cache) {
         cache->m_dirty = 0;
+        cache->m_lacked = unit->m_worldModel->LackedLevels();
+        cache->m_returns = TextureLevelsReturns();
     }
 }
 

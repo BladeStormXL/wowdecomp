@@ -110,6 +110,14 @@ class WorldTables {
     /// Where the commands of the particles are for a draw recorded now, by their numbers.
     VkBuffer ParticleCommands() const { return this->m_frame ? this->m_frame->particleCommands.Memory().handle : VK_NULL_HANDLE; }
     void SetTexture(uint32_t number, uint32_t slot);
+    /**
+     * Has the textures of the materials drawn in the next frame known as used at this time. One frame in many is enough, and the others
+     * cost nothing.
+     */
+    void MarkTextures(uint32_t time);
+    /// The time of the last frame of MarkTextures in which a material used a texture; 0 when none did, as for the number 0 of the
+    /// textures no record names.
+    uint32_t LastUse(uint32_t texture);
     /// @param kind  GXVK_SAMPLER_*, or'ed
     void SetSampler(uint32_t kind, uint32_t slot);
     /**
@@ -182,6 +190,8 @@ class WorldTables {
     uint32_t Tagged(uint32_t number) const;
     void Begin(Frame& frame, const Frame* before);
     void DestroyFrame(Frame& frame);
+    void MarkMaterials(std::span<const InstanceGpu> instances);
+    void EndMarks();
     bool SyncMaterials();
     bool SyncTextures(Frame& frame);
     bool WriteRoot(Frame& frame);
@@ -206,6 +216,12 @@ class WorldTables {
     std::vector<uint32_t> m_textures { 0 };
     Numbers m_textureNumbers;
     ParticleStyles m_styles;
+    /// The materials drawn in the frame of MarkTextures, and the last use of each texture they told.
+    std::vector<bool> m_drawnMaterials;
+    std::vector<uint32_t> m_textureUses;
+    uint32_t m_markTime = 0;
+    bool m_markNext = false;
+    std::atomic<bool> m_marking = false;
 
     Buffer m_materialBuffer;
     uint32_t m_materialCapacity = 0;

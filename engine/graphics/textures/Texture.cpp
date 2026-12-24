@@ -1243,7 +1243,7 @@ void AsyncTextureHandler() {
 
 void TextureCacheUpdate() {
     // Nothing on the screen uses these textures: a card that runs out of memory keeps none.
-    const int32_t maxSize = g_theGxDevicePtr->m_videoMemoryIsShort ? 0 : s_gxTexCacheMaxSize;
+    const int32_t maxSize = g_theGxDevicePtr->m_videoMemory.isShort ? 0 : s_gxTexCacheMaxSize;
     int32_t destroyed = 0;
     int32_t pressure;
 
@@ -1304,6 +1304,11 @@ void TextureIncreasePriority(HTEXTURE texture) {
 
 uint32_t TextureReplacements() {
     return s_replacements;
+}
+
+uint32_t TextureLackedLevels(HTEXTURE texture) {
+    const CTexture* object = reinterpret_cast<const CTexture*>(texture);
+    return object && object->m_gxTex ? object->m_gxTex->m_droppedLevels : 0;
 }
 
 CGxTex* TextureGetGxTex(HTEXTURE texture, BOOL wait, CStatus* status) {
@@ -1434,7 +1439,8 @@ void TextureFreeGxTex(CGxTex* gxTex, const char* name) {
     CGxTexParms parms;
     GxTexParameters(gxTex, parms);
 
-    if (GxTexReusable(gxTex) && parms.width - 32 <= 480 && parms.height - 32 <= 480) {
+    // One that lacks levels is smaller than the next to use it would expect.
+    if (GxTexReusable(gxTex) && !gxTex->m_droppedLevels && parms.width - 32 <= 480 && parms.height - 32 <= 480) {
         uint32_t w = parms.width >> 5;
         uint32_t h = parms.height >> 5;
         uint32_t x = 0;
@@ -1479,6 +1485,7 @@ int32_t TextureUpdate(const void* data, void* param) {
     PROFILE_ZONE_N("Texture update");
     s_currentTime = OsGetAsyncTimeMs();
     TextureCacheUpdate();
+    TextureLevelsUpdate(s_textureList.Head());
 
     if (s_mipBitsSize > MippedImgCalcSize(PIXEL_ARGB8888, 1024, 1024)) {
         ResetMipBits();
@@ -1876,6 +1883,12 @@ int32_t PumpBlpTextureAsync(CTexture* texture, void* textureBuffer, uint32_t byt
             return 0;
         }
 
+        texture->m_gxTex->m_lastUsed = g_theGxDevicePtr->m_videoMemory.clock;
+
+        if (const uint32_t dropped = TextureLevelsOfNew(*texture); texture->m_gxTex->m_needsCreation) {
+            g_theGxDevicePtr->TexCountDropped(texture->m_gxTex, dropped);
+        }
+
         GxTexUpdate(texture->m_gxTex, 0, 0, faceWidth, height, 1);
     }
 
@@ -1897,6 +1910,100 @@ void AsyncTextureSuccessCallback(CTexture* texture) {
     texture->asyncObject->file = nullptr;
     AsyncTextureDestroyedCallback(texture->asyncObject);
     texture->asyncObject = nullptr;
+}
+
+/**
+ * Gives a texture the levels it should have, from its file.
+ */
+static void FillLevels(CTexture* texture, void* file, uint32_t bytes) {
+    // It may be asked to go without them again since. The next look at the memory then has it lose more: here, a draw may be about to
+    // use the image it has.
+    if (!TextureHasLevels(*texture) || texture->levels.wanted >= texture->m_gxTex->m_droppedLevels) {
+        return;
+    }
+
+    CBLPFile image;
+
+    if (!image.Source(file, bytes)) {
+        TextureLevelsFailed(*texture);
+        return;
+    }
+
+    uint32_t width = image.m_header.width;
+    uint32_t height = image.m_header.height;
+    uint32_t bestMip = 0;
+    RequestImageDimensions(&width, &height, &bestMip);
+    PIXEL_FORMAT pixelFormat;
+    EGxTexFormat gxTexFormat;
+    TextureGetTextureFormats(pixelFormat, gxTexFormat, static_cast<PIXEL_FORMAT>(image.m_header.preferredFormat), image.m_header.alphaSize);
+
+    // The file is not the one the texture was made from.
+    if (width != texture->gxWidth || height != texture->gxHeight || gxTexFormat != texture->gxTexFormat || s_pixelFormatToGxTexFormat[pixelFormat] != texture->dataFormat) {
+        TextureLevelsFailed(*texture);
+        return;
+    }
+
+    if (image.m_header.colorEncoding == COLOR_PAL || (image.m_header.colorEncoding == COLOR_DXT && !s_pixelFormatBytesPerBlock[pixelFormat])) {
+        ReserveMipBits(pixelFormat, width, height);
+    }
+
+    s_pumping = 1;
+
+    if (!image.LockChain2(texture->filename, pixelFormat, s_mipBits, bestMip, 1)) {
+        TextureLevelsFailed(*texture);
+    } else if (g_theGxDevicePtr->TexSetDroppedLevels(texture->m_gxTex, texture->levels.wanted)) {
+        TextureLevelsReturned(*texture);
+    }
+
+    s_pumping = 0;
+}
+
+static void LevelsReadCallback(void* userArg) {
+    CTexture* texture = static_cast<CTexture*>(userArg);
+    CAsyncObject* object = texture->levels.read;
+    FillLevels(texture, object->buffer, object->size);
+    SFileCloseFile(object->file);
+    object->file = nullptr;
+    texture->levels.read = nullptr;
+    AsyncTextureDestroyedCallback(object);
+}
+
+static void LevelsUnloadCallback(void* userArg) {
+    CTexture* texture = static_cast<CTexture*>(userArg);
+    AsyncTextureDestroyedCallback(texture->levels.read);
+    texture->levels.read = nullptr;
+}
+
+bool TextureReadLevels(CTexture* texture) {
+    // The textures that have nothing yet come first, and leave half of the room.
+    if (s_asyncLoadList.Head() || s_asyncTextureList.Head() || s_asyncLoadBufferUsed >= ASYNC_LOAD_BYTES / 2) {
+        return false;
+    }
+
+    char fileName[sizeof(texture->filename) + 4];
+    SStrPrintf(fileName, sizeof(fileName), "%s.blp", texture->filename);
+    SFileImpl* file = TextureCreateOpenFile(fileName, texture->flags & CTexture::FLAGS::UNKNOWN_2);
+    const uint32_t size = file ? SFileGetFileSize(file, nullptr) : 0;
+
+    if (!size || !TextureFileSizeIsValid(fileName, size)) {
+        if (file) {
+            SFileCloseFile(file);
+        }
+
+        TextureLevelsFailed(*texture);
+        return true;
+    }
+
+    CAsyncObject* object = AsyncFileReadAllocObject();
+    object->userArg = texture;
+    object->userPostloadCallback = LevelsReadCallback;
+    object->userPostUnloadCallback = LevelsUnloadCallback;
+    object->file = file;
+    object->size = size;
+    object->priority = 130;
+    texture->levels.read = object;
+    AsyncTextureProcess(object, 0);
+    return true;
 }
 
 int32_t AsyncTextureStatus() {
@@ -2111,6 +2218,12 @@ const char* CTexture::GetObjectName() {
 }
 
 CTexture::~CTexture() {
+    TextureLevelsForget(this);
+
+    if (this->levels.read && AsyncFile::Cancel(this->levels.read, AsyncTextureDestroyedCallback)) {
+        AsyncLoadRelease(this->levels.read);
+    }
+
     if (this->m_gxTex) {
         TextureFreeGxTex(this->m_gxTex, this->filename);
     }
