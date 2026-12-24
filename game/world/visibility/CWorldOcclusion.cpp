@@ -3,7 +3,6 @@
 #include <cfloat>
 #include <malloc.h>
 #include <cmath>
-#include <cstring>
 #include "engine/math/C44Matrix.h"
 #include "engine/math/geometry/CAaBox.h"
 #include "engine/math/geometry/CAaSphere.h"
@@ -481,7 +480,7 @@ uint32_t CWorldOcclusion::QueryBuffer(CAaBox* box, uint8_t flags) {
             maxY = y;
         }
 
-        // A corner behind the camera has no place in the view: only the ground may then hide the box.
+        // A corner behind the camera has no place in the view: its lower end is unknown, and taken as the lowest.
         minY = corner.z > 0.0f ? std::min(minY, y) : -FLT_MAX;
     }
 
@@ -529,8 +528,13 @@ void CWorldScene::AddWorldOccluders() {
 bool CWorldOccluder::IsBeyond(float depth) const {
     const C4Plane& plane = CWorldScene::camPlane;
 
+    // Under the eye a view turned up would find even a far wall near: what is lower than the eye counts at its height.
+    const float lowest = std::max(this->m_bottom, CWorldScene::s_activeWorldView.z);
+
     for (const C3Vector& point : this->m_points) {
-        if (plane.n.x * point.x + plane.n.y * point.y + plane.n.z * point.z + plane.d <= depth) {
+        const float across = plane.n.x * point.x + plane.n.y * point.y + plane.d;
+
+        if (across + plane.n.z * point.z <= depth || across + plane.n.z * std::min(point.z, lowest) <= depth) {
             return false;
         }
     }
