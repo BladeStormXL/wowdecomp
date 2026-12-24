@@ -44,6 +44,8 @@ struct PipelineDesc {
     const Program* vertex = nullptr;
     /// Null: depth only.
     const Program* pixel = nullptr;
+    /// The programs read arrays of records: the pipeline has Bindless::RecordsLayout, not Layout.
+    bool records = false;
     /// Bindings 0 to 7. A location the program reads and that is not here reads zeros; one it does not read is ignored.
     uint32_t attributeCount = 0;
     VertexAttribute attributes[16] = {};
@@ -103,6 +105,9 @@ class Pipelines {
     bool Has(const PipelineDesc& desc) const;
 
     VkPipeline GetCompute(const Program* program);
+    /// As Make and Add, for a compute program.
+    Made MakeCompute(const Program* program) const;
+    void AddCompute(const Program* program, const Made& made);
 
     /// Whether a description may take VK_BLEND_FACTOR_SRC1_COLOR and those like it.
     bool HasDualSourceBlend() const { return this->m_context->m_features.dualSourceBlend; }

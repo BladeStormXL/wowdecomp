@@ -1,0 +1,42 @@
+#pragma once
+
+#include <chrono>
+#include "engine/graphics/device/GroundRenderer.h"
+#include "engine/graphics/device/vulkan/Ground.h"
+
+class CGxDeviceVulkan;
+
+/**
+ * Draws the ground (Ground.h) in the passes of the Vulkan device, between its other draws. It lives as long as the device object;
+ * what it was told of is lost with each device (Generation).
+ */
+class GroundRendererVulkan final : public GroundRenderer {
+    public:
+    explicit GroundRendererVulkan(CGxDeviceVulkan& device) : m_device(device) {}
+
+    void Create();
+    void Destroy() { this->m_ground.Destroy(); }
+    /// Once a frame.
+    void Update() { this->m_ground.Update(std::chrono::steady_clock::now()); }
+
+    /// GxVk::Ground::SetPrograms and SetScreenPicture.
+    GxVk::Ground& Ground() { return this->m_ground; }
+
+    void SetTextures(FindTexture find) override;
+    std::span<uint8_t> Squares(uint32_t count) override;
+    void ChunkMade(const GroundChunk& chunk) override;
+    void ChunkGone(uint32_t number) override;
+    void Clear() override;
+    uint32_t Generation() const override { return this->m_ground.Generation(); }
+    std::span<const uint32_t> Prepare(const GroundView& view, std::span<const uint32_t> visible) override;
+    [[nodiscard]] bool Draw() override;
+
+    private:
+    GxVk::GroundPicture FindPicture(HTEXTURE texture, bool shown);
+
+    CGxDeviceVulkan& m_device;
+    GxVk::Ground m_ground;
+    FindTexture m_find = nullptr;
+    /// Those of the last Prepare.
+    GxVk::TargetFormats m_targets;
+};
