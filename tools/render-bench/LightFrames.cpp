@@ -305,10 +305,10 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
 
     // The direction: of this frame, not of the one before.
     const C3Vector direction = DayNight::SunDirection(progression);
-    const float asked = std::sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
+    const float askedLength = std::sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
     const float length = std::sqrt(state.sunDirection.x * state.sunDirection.x + state.sunDirection.y * state.sunDirection.y + state.sunDirection.z * state.sunDirection.z);
-    now.direction += !(std::fabs(length - 1.0f) < 1.0e-5f && std::fabs(state.sunDirection.x - direction.x / asked) < 1.0e-5f && std::fabs(state.sunDirection.y - direction.y / asked) < 1.0e-5f &&
-        std::fabs(state.sunDirection.z - direction.z / asked) < 1.0e-5f && info.light1.dir.x == direction.x && info.light1.dir.y == direction.y && info.light1.dir.z == direction.z);
+    now.direction += !(std::fabs(length - 1.0f) < 1.0e-5f && std::fabs(state.sunDirection.x - direction.x / askedLength) < 1.0e-5f && std::fabs(state.sunDirection.y - direction.y / askedLength) < 1.0e-5f &&
+        std::fabs(state.sunDirection.z - direction.z / askedLength) < 1.0e-5f && info.light1.dir.x == direction.x && info.light1.dir.y == direction.y && info.light1.dir.z == direction.z);
 
     // Ids and rows.
     now.rows += !((state.params ? state.params->id : 0) == state.paramsId && (state.light ? state.light->id : 0) == state.lightId && (state.skyboxRow ? state.skyboxRow->id : 0) == state.skybox);
