@@ -12,8 +12,13 @@ frame:SetScript("OnEvent", function(self, event, a, b)
     seen = seen + 1
     ProbeLog("glue: event " .. seen .. " " .. tostring(event) .. " " .. tostring(a) .. " " .. tostring(b) .. ", secure " .. tostring(issecure()))
 
-    -- The second one from the host: leave, so that the client closes as a player closes it.
+    -- The second one from the host: leave, so that the client closes as a player closes it. The widgets of the screen
+    -- are checked first, if the frames came faster than the wait of points-probe.lua.
     if a == 42 and seen >= 3 then
+        if PointsWalk then
+            PointsWalk()
+        end
+
         QuitGame()
     end
 end)
