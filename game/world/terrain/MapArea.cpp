@@ -46,18 +46,26 @@ struct TerrainTileLoad {
         std::string name;
         std::unique_ptr<std::byte[]> bytes;
         uint32_t size = 0;
+        /// The part has a name, and its file could not be opened or read.
+        bool unread = false;
 
         /** Reads the whole file. A file that is not there, or cannot be read, leaves the part empty. */
         void Read() {
             SFileImpl* file = nullptr;
 
-            if (this->name.empty() || !SFileOpenFile(this->name.c_str(), &file)) {
+            if (this->name.empty()) {
+                return;
+            }
+
+            if (!SFileOpenFile(this->name.c_str(), &file)) {
+                this->unread = true;
                 return;
             }
 
             const uint32_t fileSize = SFileGetFileSize(file, nullptr);
             this->bytes = std::make_unique_for_overwrite<std::byte[]>(fileSize ? fileSize : 1);
             this->size = SFileReadFile(file, this->bytes.get(), fileSize, nullptr, nullptr, 0) ? fileSize : 0;
+            this->unread = fileSize && !this->size;
             SFileCloseFile(file);
         }
     };
@@ -65,6 +73,8 @@ struct TerrainTileLoad {
     std::unique_ptr<std::byte[]> file;
     uint32_t size = 0;
     bool parsed = false;
+    /// The map names the files of its tiles by number: a part with a name is then a file the map says is there.
+    bool partsByNumber = false;
     Part parts[PART_COUNT];
     TerrainMapFacts facts;
     std::unique_ptr<TerrainTile> tile;
@@ -425,6 +435,16 @@ void CMapArea::PostloadCallback(void* param) {
     CMap::TileFileName(area->index.x, area->index.y, CMap::TILE_FILE_ROOT, fileName, sizeof(fileName));
     LogReport(fileName, load->report);
 
+    // The ground is shown without what a file that could not be read sets on it, and the console says so. On a map
+    // that names its tiles by their place, a tile without the file of what is seen from far is usual.
+    static const char* const PART_TEXT[TerrainTileLoad::PART_COUNT] = { "textures", "buildings and models", "buildings and models seen from far" };
+
+    for (uint32_t part = TerrainTileLoad::PART_OBJECTS; part < TerrainTileLoad::PART_COUNT; part++) {
+        if (load->parts[part].unread && (part == TerrainTileLoad::PART_OBJECTS || load->partsByNumber)) {
+            ConsoleWriteA("Tile without its %s: %s could not be read", WARNING_COLOR, PART_TEXT[part], load->parts[part].name.c_str());
+        }
+    }
+
     area->Attach(std::move(load->tile));
 }
 
@@ -462,6 +482,8 @@ void CMapArea::Load(const char* fileName) {
 
     this->load = new TerrainTileLoad();
     this->load->facts = TerrainMapFacts(CMap::s_map);
+
+    this->load->partsByNumber = CMap::s_map.filesByNumber;
 
     // The names of the other files, should the ground turn out to be that of a tile in several files.
     static constexpr CMap::TILE_FILE KINDS[TerrainTileLoad::PART_COUNT] = { CMap::TILE_FILE_TEXTURES, CMap::TILE_FILE_OBJECTS, CMap::TILE_FILE_FAR_OBJECTS };
