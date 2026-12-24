@@ -1,0 +1,140 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+#include "engine/graphics/device/modern-programs/Program.h"
+
+namespace ModernProgramsTest {
+
+using Bytes = std::vector<std::byte>;
+
+/**
+ * The validator of SPIRV-Tools, through its C interface (libspirv.h), for Vulkan 1.3 with the scalar block layout the
+ * translated programs use. One for each thread.
+ */
+class Validator {
+    public:
+    explicit Validator(const std::string& dll);
+    ~Validator();
+    Validator(const Validator&) = delete;
+    Validator& operator=(const Validator&) = delete;
+
+    bool Available() const { return this->m_context != nullptr; }
+
+    bool Validate(std::span<const uint32_t> module, std::string& message) const;
+
+    private:
+    struct Functions;
+
+    std::unique_ptr<Functions> m_functions;
+    void* m_context = nullptr;
+    void* m_options = nullptr;
+};
+
+/**
+ * The HLSL compiler the client is built with, started once for each program.
+ */
+class Compiler {
+    public:
+    explicit Compiler(std::string executable) : m_executable(std::move(executable)) {}
+
+    /**
+     * Compiles a program whose entry is "main".
+     *
+     * @param profile  "ps_6_0", "vs_6_0"...
+     * @return false with the reason in @p message
+     */
+    bool Compile(const char* source, const char* profile, Bytes& program, std::string& message) const;
+
+    private:
+    std::string m_executable;
+};
+
+/// What a container made here holds at one entry: the number of one of the programs, or NO_PROGRAM.
+constexpr uint32_t NO_PROGRAM = UINT32_MAX;
+
+/**
+ * A program as a container holds it, around any bytes for code, with the digest such bytes must have.
+ *
+ * @param kind  0 pixel, 1 vertex, 5 compute, 6 library
+ */
+Bytes MakeProgram(uint32_t kind, std::span<const std::byte> code);
+
+/// Writes the digest of a program again after its bytes were changed.
+void SignProgram(Bytes& program);
+
+/// A container of the given programs, the stream cut and deflated as in a player's file.
+Bytes MakeContainer(const std::vector<Bytes>& programs, const std::vector<uint32_t>& entries);
+
+/// Bytes that do not deflate well, the same for the same seed.
+Bytes Noise(size_t count, uint64_t seed);
+
+/// Such bytes behind the first word of bitcode: what a program made here has for code. No translator can read it.
+Bytes NoiseAsCode(size_t count, uint64_t seed);
+
+/**
+ * The checks on what the test makes: containers and programs, right and wrong, and SPIR-V modules given to the steps
+ * that follow the translator.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunMadeChecks(const Validator& validator);
+
+/**
+ * The checks on small programs written in the test and compiled when it runs: what the layout has no place for is
+ * refused, and a translated program reads the record of its draw, at the bytes of the layout, from the binding of
+ * its stage.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunCompiledChecks(const Validator& validator, const Compiler& compiler);
+
+struct DamagedOptions {
+    std::vector<std::filesystem::path> files;
+    /// The cases are numbered from first to cases - 1; the same number is the same damage.
+    uint32_t first = 0;
+    uint32_t cases = 0;
+    uint64_t seed = 1;
+    /// A program that runs cases may not hold more memory than this.
+    uint64_t memoryLimit = 2ull << 30;
+    /// A case that takes longer ends the program that runs it.
+    uint32_t secondsForACase = 20;
+};
+
+/**
+ * Damages the containers and the programs of the files, case after case, in programs started from this one, so that
+ * a case that ends its program is counted and the next ones still run.
+ *
+ * @param self  the path of this executable
+ * @return the number of cases that ended their program
+ */
+uint32_t RunDamaged(const std::string& self, const DamagedOptions& options);
+
+/// What a program started by RunDamaged does: the cases from @p first on, each named on the standard output first.
+int RunDamagedCases(const DamagedOptions& options, uint32_t first);
+
+Bytes ReadFile(const std::filesystem::path& path);
+
+/// A random number generator that gives the same numbers everywhere (SplitMix64).
+struct Random {
+    uint64_t state;
+
+    uint64_t Next() {
+        this->state += 0x9E3779B97F4A7C15ull;
+        uint64_t z = this->state;
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+        return z ^ (z >> 31);
+    }
+
+    /// A number under @p limit; 0 when the limit is 0.
+    uint64_t Under(uint64_t limit) { return limit ? this->Next() % limit : 0; }
+};
+
+} // namespace ModernProgramsTest
