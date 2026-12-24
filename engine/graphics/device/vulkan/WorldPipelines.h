@@ -1,46 +1,37 @@
 #pragma once
 
-#include <condition_variable>
 #include <cstdint>
-#include <deque>
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <thread>
 #include <vector>
 #include <ankerl/unordered_dense.h>
 #include "engine/graphics/device/WorldRenderer.h"
-#include "engine/graphics/device/vulkan/Pipelines.h"
+#include "engine/graphics/device/vulkan/GamePipelines.h"
 
 namespace GxVk {
-
-/**
- * What the targets of a draw are to its pipeline.
- */
-struct TargetFormats {
-    VkFormat color = VK_FORMAT_UNDEFINED;
-    VkFormat depth = VK_FORMAT_UNDEFINED;
-    VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
-
-    bool operator==(const TargetFormats&) const = default;
-};
 
 /**
  * The pipelines of our world programs, one for each formula, vertex format, blend and kind of target, with and without shadows;
  * what is culled and the depth test are dynamic.
  *
- * Those that are asked for ahead are made for the back buffer by threads of their own, which start with the first one: a
- * driver takes from one to hundreds of milliseconds for each. A draw that waits makes its own.
+ * Those that are asked for ahead are made for the back buffer by the threads of GamePipelines, which also know those of former
+ * sessions: a driver takes from one to hundreds of milliseconds for each. A draw that waits makes its own.
  */
 class WorldPipelines {
     public:
     ~WorldPipelines();
 
-    void Create(Pipelines& pipelines);
+    /// @param makers  it outlives this, or its Destroy
+    void Create(Pipelines& pipelines, GamePipelines& makers);
     /**
-     * Ends the threads. What was asked for or drawn is asked for again with the next device.
+     * What was asked for or drawn is asked for again with the next device.
      */
     void Destroy();
+    /**
+     * One of the modules of our world programs, by its hash (GamePipelines::FindWords).
+     */
+    static std::vector<uint32_t> FindWords(uint64_t hash);
 
     /**
      * From any thread, with or without a device.
@@ -77,12 +68,8 @@ class WorldPipelines {
     enum class Stage {
         /// The main thread has to find its programs.
         Asked,
-        /// Waits for a thread.
+        /// The threads were asked for it.
         Queued,
-        /// A thread or a draw makes it.
-        Making,
-        /// Pipelines does not have it yet.
-        Made,
         Ready,
     };
 
@@ -92,7 +79,6 @@ class WorldPipelines {
         bool wanted = false;
         uint32_t formula = 0;
         PipelineDesc desc;
-        Pipelines::Made made;
         /// Null in Ready: it was refused.
         VkPipeline pipeline = VK_NULL_HANDLE;
     };
@@ -106,12 +92,12 @@ class WorldPipelines {
     uint32_t FindTargets(const TargetFormats& targets);
     Entry& Find(uint64_t key);
     void Describe(Entry& entry, uint64_t key);
-    void Take(Entry& entry);
+    bool Ask(Entry& entry, bool first);
     void Know(uint64_t known);
     void Forget();
-    void Run();
 
     Pipelines* m_pipelines = nullptr;
+    GamePipelines* m_makers = nullptr;
 
     // Of the main thread.
     std::vector<TargetFormats> m_targets;
@@ -121,22 +107,15 @@ class WorldPipelines {
 
     /// Over what follows.
     std::mutex m_mutex;
-    std::condition_variable m_work;
-    std::condition_variable m_made;
     ankerl::unordered_dense::map<uint64_t, std::unique_ptr<Entry>> m_entries;
     /// The targets of what is made ahead.
     uint32_t m_backBuffer = NO_TARGETS;
     std::vector<uint64_t> m_asked;
-    std::deque<Entry*> m_queue;
-    std::vector<Entry*> m_done;
+    std::vector<Entry*> m_queued;
     /// All that was asked for or drawn, without its targets.
     std::vector<uint64_t> m_known;
     /// Those of them that stand in for others.
     std::vector<uint64_t> m_standIns;
-    bool m_stop = false;
-    std::vector<std::thread> m_threads;
-    /// How many of them make a pipeline.
-    size_t m_busy = 0;
 };
 
 } // namespace GxVk
