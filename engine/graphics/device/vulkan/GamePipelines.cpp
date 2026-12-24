@@ -294,6 +294,8 @@ VkPipeline GamePipelines::FirstDraw(const PipelineDesc& desc, uint64_t key) {
         entry.linked = this->LinkNow(lock, desc);
         pipeline = entry.linked;
         this->m_counts.linked += pipeline != VK_NULL_HANDLE;
+        // The guesses are now worth making.
+        this->m_work.notify_all();
     }
 
     if (entry.linked) {
@@ -544,10 +546,18 @@ void GamePipelines::MakeGuess(Lock& lock) {
     }
 }
 
-/// Under the lock. A guess waits for the known programs, among which it may be.
+/**
+ * Whether a guess is worth making: not when the draws find all they need, known from the file or by the driver, which would then
+ * be busy with the guesses. It waits for the known programs, among which it may be. Under the lock.
+ */
+bool GamePipelines::Guesses() const {
+    return this->m_restored && this->m_counts.linked && !this->m_guesses.empty();
+}
+
+/// Under the lock.
 bool GamePipelines::HasWork() const {
     const bool restores = this->m_restore && this->m_backBuffer != TargetFormats();
-    return restores || !this->m_wantedParts.empty() || (this->m_restored && !this->m_guesses.empty()) || !this->m_knownQueue.empty() || !this->m_replacements.empty();
+    return restores || !this->m_wantedParts.empty() || this->Guesses() || !this->m_knownQueue.empty() || !this->m_replacements.empty();
 }
 
 void GamePipelines::Run() {
@@ -574,7 +584,7 @@ void GamePipelines::Run() {
         } else if (this->m_restore && this->m_backBuffer != TargetFormats()) {
             this->m_restore = false;
             this->Restore(lock);
-        } else if (this->m_restored && this->m_knownQueue.empty() && !this->m_guesses.empty()) {
+        } else if (this->Guesses() && this->m_knownQueue.empty()) {
             this->MakeGuess(lock);
         } else {
             std::deque<Entry*>& queue = this->m_knownQueue.empty() ? this->m_replacements : this->m_knownQueue;

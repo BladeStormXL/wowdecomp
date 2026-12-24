@@ -71,7 +71,7 @@ class GamePipelines {
      */
     VkPipeline Get(const PipelineDesc& desc);
     /**
-     * Has the part of a program made, on the main thread: a draw may need it soon.
+     * Has the part of a program made, on the main thread: a draw may need it soon. Only once a draw had to link its pipeline.
      */
     void Prepare(bool pixel, FindProgram find);
     /**
@@ -137,6 +137,7 @@ class GamePipelines {
     void MakeGuess(Lock& lock);
     void Ask(const PipelineDesc& desc, uint32_t unused);
     void AskForBackBuffer(const TargetFormats& former);
+    bool Guesses() const;
     bool HasWork() const;
     void Restore(Lock& lock);
     void Save();
