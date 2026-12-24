@@ -89,14 +89,6 @@
 #include "game/world/shadows/ProjectTex.h"
 #include "game/data/records/TerrainTypeRec.h"
 
-void* CMapArea::AllocAsyncLoadBuffer(int32_t fileSize) {
-    return SMemAlloc(fileSize, __FILE__, __LINE__, 0);
-}
-
-void CMapArea::FreeAsyncLoadBuffer(void* buffer, int32_t size) {
-    SMemFree(buffer, __FILE__, __LINE__, 0);
-}
-
 void CMap::FreeArea(CMapArea* area) {
     STORM_ASSERT(area);
 

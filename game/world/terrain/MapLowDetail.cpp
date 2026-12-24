@@ -1,5 +1,7 @@
 #include "game/world/buildings/BuildingData.h"
 #include "game/world/terrain/MapLowDetail.h"
+#include "game/world/terrain/TerrainRead.h"
+#include "engine/console/IConsole.h"
 #include "engine/math/Color.h"
 #include "game/world/map/MapDefs.h"
 #include <cmath>
@@ -33,18 +35,11 @@ CMapAreaLow::CMapAreaLow() {
 }
 
 CMapLowDetail::CMapLowDetail() {
-    this->m_data = nullptr;
-    this->m_mapObjNames = nullptr;
-    this->m_mapObjNameOffsets = nullptr;
-    this->m_mapObjDefs = nullptr;
-    this->m_mapObjDefCount = 0;
-    this->m_areaOffsets = nullptr;
     memset(this->m_areaTable, 0, sizeof(this->m_areaTable));
 }
 
-#if defined(WOWDECOMP_ASSERTIONS)
 CMapLowDetail::~CMapLowDetail() {
-    STORM_ASSERT(m_data == nullptr);
+    STORM_ASSERT(m_terrain == nullptr);
 
     for (uint32_t i = 0; i < MAP_AREA_COUNT; i++) {
         STORM_ASSERT(m_areaTable[i] == nullptr);
@@ -52,7 +47,6 @@ CMapLowDetail::~CMapLowDetail() {
 
     STORM_ASSERT(m_mapObjDefList.Count() == 0);
 }
-#endif
 
 void CMapLowDetail::Purge() {
     for (uint32_t i = 0; i < 4096; i++) {
@@ -133,58 +127,37 @@ void CMapLowDetail::Load(const char* mapPath, const char* mapName) {
         return;
     }
 
-    uint32_t size = SFileGetFileSize(file, nullptr);
-    this->m_data = static_cast<char*>(SMemAlloc(size, __FILE__, __LINE__, 0));
-    STORM_ASSERT(m_data);
-    SFileReadFile(file, this->m_data, size, nullptr, nullptr, 0);
+    const uint32_t size = SFileGetFileSize(file, nullptr);
+    const std::unique_ptr<std::byte[]> bytes = std::make_unique_for_overwrite<std::byte[]>(size ? size : 1);
+    const bool wasRead = SFileReadFile(file, bytes.get(), size, nullptr, nullptr, 0) != 0;
     SFileCloseFile(file);
 
-    auto* iffChunk = reinterpret_cast<const SIffChunk*>(this->m_data);
-    STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MVER);
-#if defined(WOWDECOMP_ASSERTIONS)
-    const auto* adtVersion = reinterpret_cast<const uint32_t*>(this->m_data + 8);
-#endif
-    STORM_ASSERT(*adtVersion == 0x0012);
+    ReadReport report;
 
-    char* data = this->m_data + iffChunk->size + 8;
-    iffChunk = reinterpret_cast<const SIffChunk*>(data);
-    data += 8;
-
-    if (iffChunk->token == SIffChunk::TOKEN_MWMO) {
-        this->m_mapObjNames = data;
-        data += iffChunk->size;
-        iffChunk = reinterpret_cast<const SIffChunk*>(data);
-        STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MWID);
-        data += 8;
-        this->m_mapObjNameOffsets = reinterpret_cast<const uint32_t*>(data);
-
-        data += iffChunk->size;
-        iffChunk = reinterpret_cast<const SIffChunk*>(data);
-        STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MODF);
-        data += 8;
-        this->m_mapObjDefs = reinterpret_cast<SMMapObjDef*>(data);
-        this->m_mapObjDefCount = iffChunk->size >> 6;
-        data += iffChunk->size;
-        iffChunk = reinterpret_cast<const SIffChunk*>(data);
-        data += 8;
+    if (wasRead) {
+        this->m_terrain = ReadLowDetailTerrain(Bytes(bytes.get(), size), report);
+    } else {
+        report.reason = "the file could not be read";
     }
 
-    STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MAOF);
-    this->m_areaOffsets = reinterpret_cast<const uint32_t*>(data);
+    // A map whose low detail was refused has none, as a map without the file.
+    if (!this->m_terrain) {
+        ConsoleWriteA("Low detail refused: %s: %s", ERROR_COLOR, fileName, report.reason);
+        return;
+    }
 
+    const LowDetailTerrain& terrain = *this->m_terrain;
     uint32_t index = 0;
 
     for (uint32_t y = 0; y < MAP_CHUNKS_PER_MAP_AXIS; y += MAP_CHUNKS_PER_AREA_AXIS) {
         for (uint32_t x = 0; x < MAP_CHUNKS_PER_MAP_AXIS; x += MAP_CHUNKS_PER_AREA_AXIS) {
-            if (this->m_areaOffsets[index]) {
-                const char* mare = this->m_data + this->m_areaOffsets[index];
-                iffChunk = reinterpret_cast<const SIffChunk*>(mare);
-                STORM_ASSERT(iffChunk->token == SIffChunk::TOKEN_MARE);
+            const uint16_t tile = terrain.tiles[index];
+
+            if (tile != LowDetailTerrain::NONE) {
                 CMapAreaLow* mapAreaLow = CMap::AllocAreaLow();
                 STORM_ASSERT(mapAreaLow);
                 this->m_areaTable[index] = mapAreaLow;
-                mapAreaLow->heights = reinterpret_cast<const int16_t*>(mare + 8);
-                const auto* next = reinterpret_cast<const SIffChunk*>(mare + iffChunk->size + 8);
+                mapAreaLow->heights = terrain.heights.data() + static_cast<size_t>(tile) * LowDetailTerrain::HEIGHTS_PER_TILE;
 
                 int32_t minHeight = 100000;
                 int32_t maxHeight = -100000;
@@ -224,8 +197,8 @@ void CMapLowDetail::Load(const char* mapPath, const char* mapName) {
                 float dx = mapAreaLow->bbox.t.x - mapAreaLow->sphere.c.x;
                 mapAreaLow->sphere.r = CMath::sqrt_(dx * dx + dy * dy + dz * dz);
 
-                if (next->token == SIffChunk::TOKEN_MAHO) {
-                    const auto* holes = reinterpret_cast<const uint16_t*>(reinterpret_cast<const char*>(next) + 8);
+                if (terrain.hasHoles[tile]) {
+                    const uint16_t* holes = terrain.holes.data() + static_cast<size_t>(tile) * LowDetailTerrain::HOLE_ROWS;
                     mapAreaLow->holes = holes;
                     mapAreaLow->indexCount = 0;
 
@@ -247,11 +220,11 @@ void CMapLowDetail::Load(const char* mapPath, const char* mapName) {
     }
 
     C3Vector center(17066.666f, 17066.666f, 0.0f);
-    this->m_mapObjDefList.SetCount(this->m_mapObjDefCount);
+    this->m_mapObjDefList.SetCount(static_cast<uint32_t>(terrain.buildings.size()));
 
-    for (uint32_t i = 0; i < this->m_mapObjDefCount; i++) {
-        SMMapObjDef* def = &this->m_mapObjDefs[i];
-        CMapObjDef* mapObjDef = CMap::CreateMapObjDef(this->m_mapObjNames + this->m_mapObjNameOffsets[def->nameId], def, &center, false);
+    for (uint32_t i = 0; i < terrain.buildings.size(); i++) {
+        const BuildingPlacement& def = terrain.buildings[i];
+        CMapObjDef* mapObjDef = CMap::CreateMapObjDef(terrain.names.data() + def.name, def, &center, false);
 
         if (!CMap::s_isStreamingMode) {
             CMapObj* mapObj = mapObjDef->mapObj;
@@ -290,14 +263,5 @@ void CMapLowDetail::Unload() {
     }
 
     this->m_mapObjDefList.m_count = 0;
-    this->m_mapObjNames = nullptr;
-    this->m_mapObjNameOffsets = nullptr;
-    this->m_mapObjDefs = nullptr;
-    this->m_mapObjDefCount = 0;
-    this->m_areaOffsets = nullptr;
-
-    if (this->m_data) {
-        SMemFree(this->m_data, nullptr, 0, 0);
-        this->m_data = nullptr;
-    }
+    this->m_terrain.reset();
 }

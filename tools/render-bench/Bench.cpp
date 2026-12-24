@@ -44,6 +44,7 @@
 #include "game/world/shadows/shadow.h"
 #include "game/app/WowSysMessageOutput.h"
 #include "tools/render-bench/Buildings.h"
+#include "tools/render-bench/Terrain.h"
 #include "tools/render-bench/Clock.h"
 #include "tools/render-bench/Device.h"
 #include "tools/render-bench/Groups.h"
@@ -121,6 +122,10 @@ static const char USAGE[] =
     "    * count x y z facing spacing columns scale display[:weapon] ...\n"
     "      a block of them. x y z: the middle of its first row, the next ones behind it; the displays, then four\n"
     "      animations (stand, run, walk, ready) and the phases, take turns\n"
+    "RenderBench64 -data <Data folder> -terrain <seconds> [-run <folder>]\n"
+    "  reads every map, tile and low detail of the archives with the client's readers and prints the counts and the\n"
+    "  refusals, then reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was\n"
+    "  refused or has a chunk no reader knows\n"
     "RenderBench64 -data <Data folder> -buildings <seconds> [-run <folder>]\n"
     "  reads every building of the archives with the client's readers and prints the counts and the refusals, then\n"
     "  reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was refused\n"
@@ -133,6 +138,8 @@ static const char USAGE[] =
     "  ,time=<HH:MM>, ,yaw=<degrees> and ,pitch=<degrees> as for a scene; ,near=<times> the usual distance;\n"
     "  ,eye=<x>:<y>:<z> puts the camera there from the origin of the building, looking along yaw and pitch;\n"
     "  ,at=<map>:<x>:<y>:<z> puts the building there, with the fog of the place; ,name=<name> of its picture\n"
+    "  ,creature=<display>:<forward>:<left> puts a creature on the floor there, in yards from the camera, turned to it;\n"
+    "  can be repeated\n"
     "  -building-list <file>: more of them, one a line\n"
     "  -old-buildings 1: the newer buildings are drawn with the client's own programs, to compare\n"
     "  -portals 0: the groups are drawn whatever the portals between them say; needs the debug features\n"
@@ -207,6 +214,7 @@ struct Scene {
     float yaw;
     float pitch;
     int32_t timeOfDay;
+    /// With a building, x and y are yards forward and to the left of the camera until it is opened.
     std::vector<Creature> creatures;
     WorldLook look;
     /// A building drawn alone: the place and the angles are then set from its bounds when it is opened.
@@ -263,6 +271,8 @@ struct Options {
     int32_t shadows = 0;
     /// Reads the buildings in place of drawing; seconds of damaged copies.
     int32_t buildings = -1;
+    /// Reads the ground in place of drawing; seconds of damaged copies.
+    int32_t terrain = -1;
     /// Buildings drawn alone, in place of the scenes.
     std::vector<std::string> building;
     /// Buildings drawn alone from inside their first liquid.
@@ -342,6 +352,8 @@ static double s_missingSeconds;
 static HANDLE s_measureEvent;
 
 static const float DEGREE = 3.14159265f / 180.0f;
+/// How high above a floor the camera is, in yards.
+static const float EYES = 1.8f;
 /** How far the camera of a building drawn alone is from its middle, in times the half of its diagonal. */
 static const float BUILDING_DISTANCE = 2.0f;
 /** How far from the camera the world still sorts a group of a building to draw it, in yards, with a margin. */
@@ -631,6 +643,15 @@ static bool OpenBuilding(Scene& scene) {
 
     WorldMoveCamera(C3Vector(scene.position[0], scene.position[1], scene.position[2]), scene.yaw * DEGREE, pitch);
     WorldSeeAsFarAs(distance + radius + 50.0f);
+
+    for (Creature& creature : scene.creatures) {
+        const float forward = creature.position.x;
+        const float left = creature.position.y;
+        const float facing = scene.yaw * DEGREE;
+        creature.position = C3Vector(scene.position[0] + cosf(facing) * forward - sinf(facing) * left, scene.position[1] + sinf(facing) * forward + cosf(facing) * left, scene.position[2] - EYES);
+        creature.facing = facing + 180.0f * DEGREE;
+    }
+
     printf("%s: box %.0f by %.0f by %.0f yards\n", scene.name.c_str(), bounds.t.x - bounds.b.x, bounds.t.y - bounds.b.y, bounds.t.z - bounds.b.z);
     return true;
 }
@@ -849,6 +870,10 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
         AsyncFileReadWaitAll();
 
         if (s_idleFrames >= LOADED_IDLE_FRAMES && !s_placed) {
+            for (const Creature& creature : s_scenes[s_scene].creatures) {
+                WorldStandInBuilding(creature.position);
+            }
+
             EntitiesPlace();
             s_placed = true;
             s_idleFrames = 0;
@@ -884,7 +909,10 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
                     s_scenes[s_scene].name.c_str(), lines.rootFlags, lines.rootAmbient, lines.groupsInside, lines.groupsWithColors, lines.groupsWithColors2, lines.groupsWithOwnAmbient,
                     lines.colorCount ? static_cast<double>(lines.colorSum) / static_cast<double>(lines.colorCount) : 0.0);
 
-                if (lines.different) {
+                printf("%s: light in the rooms: %u floors, %u with a lamp, %u unlike the rule of the walls, mean of the brightest colour %.1f of 255\n", s_scenes[s_scene].name.c_str(), lines.floors,
+                    lines.floorsWithLamps, lines.floorsDifferent, lines.floors ? static_cast<double>(lines.floorSum) / lines.floors : 0.0);
+
+                if (lines.different || lines.floorsDifferent) {
                     s_exitCode = EXIT_SCENE;
                 }
             } else if (s_options.queries) {
@@ -1190,6 +1218,13 @@ static int RunEngine() {
         return EXIT_START;
     }
 
+    if (s_options.terrain >= 0) {
+        const bool read = TerrainCheck(static_cast<uint32_t>(s_options.terrain));
+        StartupCloseData();
+        s_step = STEP_DONE;
+        return read ? EXIT_DONE : EXIT_SCENE;
+    }
+
     if (s_options.buildings >= 0) {
         const bool read = BuildingsCheck(static_cast<uint32_t>(s_options.buildings));
         StartupCloseData();
@@ -1395,6 +1430,14 @@ static bool ParseBuildingWord(const std::string& word, Scene& scene) {
     if (sscanf(text, "at=%63[^:]:%f:%f:%f", map, &scene.position[0], &scene.position[1], &scene.position[2]) == 4) {
         scene.map = map;
         scene.withFog = true;
+        return true;
+    }
+
+    Creature creature = {};
+
+    if (sscanf(text, "creature=%d:%f:%f", &creature.display, &creature.position.x, &creature.position.y) == 3) {
+        creature.scale = 1.0f;
+        scene.creatures.push_back(creature);
         return true;
     }
 
@@ -1661,6 +1704,8 @@ static int Run(int argc, char** argv) {
             s_options.buildingLiquid.push_back(value);
         } else if (option == "-building") {
             s_options.building.push_back(value);
+        } else if (option == "-terrain") {
+            s_options.terrain = std::max(atoi(value), 0);
         } else if (option == "-building-list") {
             if (!ReadBuildingList(value)) {
                 return EXIT_ARGUMENTS;

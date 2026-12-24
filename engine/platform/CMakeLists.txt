@@ -12,6 +12,7 @@ target_include_directories(Os
 if(WIN32)
     target_link_libraries(Os
         PUBLIC
+            comctl32
             imm32
             wininet
             ws2_32

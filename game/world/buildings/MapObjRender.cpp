@@ -798,7 +798,7 @@ void CMapObjGroup::SetLighting(CMapObjGroup* group, uint32_t mode) {
             break;
 
         case CMapObj::LIGHTING_MODE::PARENT_COLOR: {
-            CImVector& color = group->parent->argbColor;
+            const CImVector& color = group->parent->root->ambientColor;
             ambient = C3Vector(color.r * ONE_OVER_255, color.g * ONE_OVER_255, ONE_OVER_255 * color.b);
             break;
         }

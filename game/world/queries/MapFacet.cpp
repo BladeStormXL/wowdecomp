@@ -178,11 +178,11 @@ void CMap::CreateImpassableFacets(CMapChunk* chunk, CAaBox* box, World::FacetDat
 bool CMap::CreateFlightBoundsFacets(int32_t areaX, int32_t areaY, CAaBox* box, World::FacetData* facets) {
     CMapArea* area = CMap::GetArea(areaX, areaY);
 
-    if (!area || area->asyncObject) {
+    if (!area || area->asyncObject || !area->tile) {
         return false;
     }
 
-    const int16_t* heights = area->flyingBbox;
+    const int16_t* heights = area->tile->flightBounds.data();
 
     if (!heights) {
         return true;
@@ -642,7 +642,7 @@ bool CMap::GetChunkFacets(int32_t chunkX, int32_t chunkY, CiRect* subRect, CAaBo
         return true;
     }
 
-    if (!(CMap::m_areaInfo[areaIndex].flags & SMAreaInfo::FLAG_EXISTS)) {
+    if (!CMap::s_map.tiles[areaIndex]) {
         return true;
     }
 

@@ -200,7 +200,6 @@ void CMapObjDef::RenderWithCallback(const TSGrowableArray<uint32_t>& inGroups) {
 
 CMapObjDefGroup::CMapObjDefGroup() {
     this->sphere.r = 0.0f;
-    this->ambientColor = 0;
     this->doodadDefLinkList.SetLinkOffset(offsetof(CMapBaseObjLink, refLink));
     this->entityLinkList.SetLinkOffset(offsetof(CMapBaseObjLink, refLink));
     this->lightLinkList.SetLinkOffset(offsetof(CMapBaseObjLink, refLink));
@@ -254,7 +253,6 @@ void CMapObjDefGroup::UpdateLights() {
 CMapObjDef::CMapObjDef() {
     this->sphere.c = C3Vector();
     this->sphere.r = 0.0f;
-    this->argbColor = 0;
     this->nameId = 0;
     this->mapObj = nullptr;
     this->unused_00F8 = 0;

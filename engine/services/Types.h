@@ -33,7 +33,9 @@ class CAsyncObject {
     int8_t isCurrent;
     int8_t m_char24;
     int8_t m_char25;
-    uint16_t m_padding;
+    /// Set when the read was given up: the buffer then holds zeros, never what the memory held before.
+    int8_t readFailed;
+    uint8_t m_padding;
     TSLink<CAsyncObject> link;
 
     BOOL IsPending() const;

@@ -25,14 +25,10 @@
 #undef private
 #undef protected
 #include "game/network/client-services/ClientServices.h"
+#include "tools/ext-tables-test/Checks.h"
 #include <winsock2.h>
 #include <filesystem>
 #include "third-party/lua-5.1/src/lstate.h"
-
-static int s_failures;
-static int s_checks;
-
-#define CHECK(condition) do { s_checks++; if (!(condition)) { s_failures++; printf("  FAIL line %d: %s\n", __LINE__, #condition); fflush(stdout); } } while (0)
 
 static std::wstring s_folder;
 static std::vector<std::string> s_log;
@@ -59,11 +55,6 @@ static void PrintLog(const char* text) {
             printf("    %s\n", line.c_str());
         }
     }
-}
-
-static void Case(const char* name) {
-    printf("%s\n", name);
-    fflush(stdout);
 }
 
 static void Frame() {
@@ -370,6 +361,10 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Load());
         CHECK(Logged("FAIL") == 0);
         CHECK(Logged("ok unknown names and versions answer null") == 1);
+        CHECK(Logged("ok progress size and version") == 1 && Logged("ok shaders size and version") == 1);
+        CHECK(Logged("ok progress start") == 1 && Logged("ok shaders start") == 1);
+        // It leaves one open.
+        CHECK(ProgressWindows() == 1);
         CHECK(Logged("ok lua size and version") == 1 && Logged("ok interface size and version") == 1 && Logged("ok net size and version") == 1 && Logged("ok files size and version") == 1);
         CHECK(Logged("start state=0 connected=0 first=1311") == 1);
         CHECK(Logged("ok register the functions") == 1);
@@ -503,7 +498,7 @@ int wmain(int argc, wchar_t** argv) {
             lua_taintexpected = 0;
         } else {
             printf("    newproxy is not there: the finalizer case is NOT RUN\n");
-            s_failures++;
+            g_failures++;
         }
 
         CHECK(Logged("FAIL") == 0);
@@ -816,9 +811,10 @@ int wmain(int argc, wchar_t** argv) {
         client->m_serverConnection = nullptr;
     }
 
+    SArchive* archive = nullptr;
+
     Case("files: a folder opened as an archive, the resolver of names, the code of the interface");
     {
-        SArchive* archive = nullptr;
         int32_t opened = SFile::OpenArchive("archive.MPQ", 100, 0, &archive);
         CHECK(opened && archive);
         s_log.clear();
@@ -899,6 +895,130 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Logged("FAIL") == 0);
     }
 
+    Case("files: the provider of files that are in no archive");
+    {
+        CHECK(!SFile::FileExists("Probe\\Given.txt"));
+        s_log.clear();
+        Run("ProbeDo('provider-on')");
+        Run("ProbeDo('provided')");
+        PrintLog("read ");
+        CHECK(Logged("read given status=0 exists=1") == 1 && Logged("bytes given size=10") == 1);
+        CHECK(Logged("read given-raw status=1 exists=0") == 1);
+        CHECK(Logged("read given-small status=2 exists=1") == 1 && Logged("bytes given-small") == 0);
+        CHECK(Logged("read renamed status=0 exists=1") == 1 && Logged("bytes renamed size=10") == 1);
+        CHECK(Logged("read hollow status=0 exists=1") == 1 && Logged("bytes hollow") == 0);
+        CHECK(Logged("read refused status=1 exists=0") == 1 && Logged("bytes refused") == 0);
+        CHECK(Logged("read within status=1 exists=0") == 1);
+        CHECK(Logged("read toc-kept status=0 exists=1") == 1 && Logged("read alias-kept status=0 exists=1") == 1);
+        // Two questions each for given, given-small, renamed, hollow, refused and within; none for the raw name and the code.
+        CHECK(Logged("provides 12") == 1);
+
+        // The file layer itself: parts, places, the end, and a file read into memory when it is opened.
+        CHECK(SFile::FileExists("Probe\\Given.txt") && SFile::FileExistsEx("Probe\\Given.txt", 0) && SFile::FileExistsInArchives("Probe\\Given.txt"));
+
+        for (const uint32_t flags : { 0u, 1u, 0x20000u }) {
+            SFileImpl* file = nullptr;
+            char part[16] = {};
+            uint32_t read = 0;
+            uint32_t high = 1;
+            CHECK(SFile::OpenEx(nullptr, "Probe\\Given.txt", flags, &file) && file);
+            CHECK(SFileGetFileSize(file, &high) == 10 && high == 0);
+            CHECK(SFileReadFile(file, part, 4, &read, nullptr, 0) && read == 4 && !memcmp(part, "0123", 4));
+            CHECK(SFile::SetFilePointer(file, 2, nullptr, 1) == 6 && SFileReadFile(file, part, 4, &read, nullptr, 0) && !memcmp(part, "6789", 4));
+            CHECK(!SFileReadFile(file, part, 1, &read, nullptr, 0) && read == 0);
+            CHECK(SFile::SetFilePointer(file, -3, nullptr, 2) == 7 && !SFileReadFile(file, part, 16, &read, nullptr, 0) && read == 3 && !memcmp(part, "789", 3));
+            CHECK(SFile::SetFilePointer(file, -99, nullptr, 1) == 0 && SFileReadFile(file, part, 10, &read, nullptr, 0) && read == 10);
+            CHECK(SFile::FileIsLocal(file, 6) == SFILE_LOCAL_YES && SFile::MakeFileLocal(file, 1, true));
+            char name[64];
+            SFile::GetActualFileName(file, name, sizeof(name));
+            CHECK(!strcmp(name, "Probe\\Given.txt"));
+            CHECK(SFileCloseFile(file));
+            CHECK(SFile::OpenEx(nullptr, "Probe\\Hollow.txt", flags, &file) && file && SFileGetFileSize(file, nullptr) == 0);
+            CHECK(SFileReadFile(file, part, 0, &read, nullptr, 0) && !SFileReadFile(file, part, 1, &read, nullptr, 0) && read == 0);
+            CHECK(SFile::SetFilePointer(file, 0, nullptr, 0) == 0 && SFileCloseFile(file));
+        }
+
+        void* data = nullptr;
+        uint32_t size = 0;
+        CHECK(SFile::ReadFile(nullptr, "Probe\\Given.txt", &data, &size, 1, 1, nullptr) && size == 10 && !strcmp(static_cast<char*>(data), "0123456789"));
+
+        if (data) {
+            SFile::Unload(data);
+        }
+
+        // Two threads read the file while the main thread takes the provider away and puts it back.
+        static volatile LONG stop;
+        static volatile LONG found;
+        static volatile LONG wrong;
+        stop = 0;
+        found = 0;
+        wrong = 0;
+        HANDLE threads[2];
+
+        for (HANDLE& thread : threads) {
+            thread = CreateThread(nullptr, 0, [](void*) -> DWORD {
+                while (!stop) {
+                    void* bytes = nullptr;
+                    uint32_t count = 0;
+
+                    if (SFile::ReadFile(nullptr, "Probe\\Given.txt", &bytes, &count, 0, 1, nullptr)) {
+                        InterlockedIncrement(count == 10 && !memcmp(bytes, "0123456789", 10) ? &found : &wrong);
+                        SFile::Unload(bytes);
+                    }
+                }
+
+                return 0;
+            }, nullptr, 0, nullptr);
+        }
+
+        for (int i = 0; i < 200; i++) {
+            Run("ProbeDo('provider-off')");
+            CHECK(!SFile::FileExists("Probe\\Given.txt"));
+            Run("ProbeDo('provider-on')");
+        }
+
+        Sleep(50);
+        stop = 1;
+        CHECK(WaitForMultipleObjects(2, threads, TRUE, 10000) == WAIT_OBJECT_0);
+        CloseHandle(threads[0]);
+        CloseHandle(threads[1]);
+        printf("    two threads read the file %ld times\n", static_cast<long>(found));
+        CHECK(found > 0 && wrong == 0);
+
+        // One provider replaced by another: only the new one is asked. It wins over the disk, and has no say in a named archive.
+        auto holds = [](const char* name, const char* bytes) {
+            void* got = nullptr;
+            uint32_t count = 0;
+            bool same = SFile::ReadFile(nullptr, name, &got, &count, 0, 1, nullptr) && count == strlen(bytes) && !memcmp(got, bytes, count);
+
+            if (got) {
+                SFile::Unload(got);
+            }
+
+            return same;
+        };
+
+        CHECK(holds("Probe\\Loose.lua", "LOOSE = 1") && holds("Probe\\Given.txt", "0123456789"));
+        Run("ProbeDo('provider-other'); ProbeDo('provider-counts')");
+        s_log.clear();
+        CHECK(holds("Probe\\Loose.lua", "other") && holds("Probe\\Given.txt", "other") && holds("PROBE\\GIVEN.TXT", "other"));
+        SFileImpl* named = nullptr;
+        CHECK(!SFile::OpenEx(archive, "Probe\\Given.txt", 0, &named) && !named);
+        Run("ProbeDo('provider-counts')");
+        CHECK(Logged("provider counts 0 3") == 1);
+        Run("ProbeDo('provider-off')");
+        CHECK(holds("Probe\\Loose.lua", "LOOSE = 1") && !SFile::FileExists("Probe\\Given.txt"));
+        Run("ProbeDo('provider-counts')");
+        CHECK(Logged("provider counts 0 0") == 1);
+        Run("ProbeDo('provider-on')");
+        CHECK(Logged("FAIL") == 0);
+        // Left in place: the client forgets it when it closes.
+    }
+
+    ProgressCases();
+    ShaderCases();
+    CHECK(ProgressWindows() == 1);
+
     Case("every function from another thread does nothing");
     {
         s_log.clear();
@@ -908,7 +1028,7 @@ int wmain(int argc, wchar_t** argv) {
         Run("T_THREAD = type(ProbeNothing) .. type(PROBE_NOTHING)");
         CHECK(String("T_THREAD") == "nilnil");
         // Nothing was taken away either.
-        CHECK(ExtensionTables::g_eventNames && ExtensionTables::g_loadWork && NetClient::s_unknownMessageHandler && SFile::FileExists("Probe\\Alias.txt"));
+        CHECK(ExtensionTables::g_eventNames && ExtensionTables::g_loadWork && NetClient::s_unknownMessageHandler && SFile::FileExists("Probe\\Alias.txt") && SFile::FileExists("Probe\\Given.txt"));
     }
 
     Case("cost of a call");
@@ -944,8 +1064,11 @@ int wmain(int argc, wchar_t** argv) {
         Ecs::ExtensionHostStage(EXT_HOST_STAGE_CLOSING);
         // During the call the tables still served.
         CHECK(Logged("stage 3") == 1 && Logged("read alias status=0 exists=1") == 2);
+        CHECK(Logged("ok progress closing") == 1 && Logged("ok shaders closing") == 1);
+        // The window the DLL opened at its start, and the one it opened during the call.
+        CHECK(ProgressWindows() == 0);
         CHECK(!ExtensionTables::g_eventNames && !ExtensionTables::g_loadWork && !ExtensionTables::g_characterCreate && !NetClient::s_unknownMessageHandler);
-        CHECK(!SFile::FileExists("Probe\\Alias.txt") && SFile::FileExists("Interface\\GlueXML\\GlueXML.toc"));
+        CHECK(!SFile::FileExists("Probe\\Alias.txt") && !SFile::FileExists("Probe\\Given.txt") && SFile::FileExists("Interface\\GlueXML\\GlueXML.toc"));
         CHECK(Message(client, unknown, sizeof(unknown), &read) == 0);
         Run("local ok, message = pcall(T_HELD, 2, 3); T_CLOSED = tostring(ok) .. ' ' .. message; local ok2, message2 = pcall(ProbeDo, 'files'); T_CLOSED2 = tostring(ok2) .. ' ' .. message2");
         printf("    %s\n", String("T_CLOSED").c_str());
@@ -972,9 +1095,10 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(!Load());
         SetEnvironmentVariableA("EXT_TABLES_PROBE", nullptr);
         CHECK(Logged("refusing to start") == 1 && Logged("did not start") == 1);
+        CHECK(ProgressWindows() == 0);
         CHECK(!GetModuleHandleW((s_folder + L"\\tables_probe.dll").c_str()));
         CHECK(!ExtensionTables::g_eventNames && !ExtensionTables::g_loadWork && !ExtensionTables::g_characterCreate && !NetClient::s_unknownMessageHandler);
-        CHECK(!SFile::FileExists("Probe\\Alias.txt"));
+        CHECK(!SFile::FileExists("Probe\\Alias.txt") && !SFile::FileExists("Probe\\Given.txt"));
         // It registered at once into the context in place: the closures are there and reach nothing.
         Run("local ok, message = pcall(ProbeAdd, 2, 3); T_REFUSED = tostring(ok) .. ' ' .. message");
         CHECK(String("T_REFUSED") == "false [string \"test\"]:1: the function ProbeAdd of an extension is no longer there");
@@ -1004,6 +1128,20 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Logged("FAIL") == 0);
     }
 
+    Case("the function for refused programs blocks on another thread while the host is stopped");
+    {
+        s_log.clear();
+        CHECK(Load());
+        Run("ProbeDo('shader-block')");
+        Sleep(200);
+        auto start = std::chrono::steady_clock::now();
+        Ecs::ExtensionHostStop();
+        double waited = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        printf("    the stop took %.1f s\n", waited);
+        CHECK(waited > 0.5 && waited < 3.0 && ProgressWindows() == 0 && Logged("left loaded") == 0);
+        CHECK(!GetModuleHandleW((s_folder + L"\\tables_probe.dll").c_str()));
+    }
+
     Case("a read that blocks on another thread while the host is stopped");
     {
         s_log.clear();
@@ -1029,6 +1167,6 @@ int wmain(int argc, wchar_t** argv) {
     std::string remove = "cmd /c rmdir /s /q \"" + work + "\"";
     system(remove.c_str());
 
-    printf("RESULT %s: %d checks, %d failed\n", s_failures ? "FAIL" : "PASS", s_checks, s_failures);
-    return s_failures ? 1 : 0;
+    printf("RESULT %s: %d checks, %d failed\n", g_failures ? "FAIL" : "PASS", g_checks, g_failures);
+    return g_failures ? 1 : 0;
 }

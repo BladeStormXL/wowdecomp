@@ -557,7 +557,7 @@ void CMapArea::QueryLiquidSounds(C3Vector* pos, float radius, TSGrowableArray<Wo
 
             for (uint32_t row = 0; row < LIQUID_TILES_PER_CHUNK_AXIS; row++) {
                 for (uint32_t col = 0; col < LIQUID_TILES_PER_CHUNK_AXIS; col++) {
-                    if ((reinterpret_cast<const uint8_t*>(liquid->tiles)[row * LIQUID_TILES_PER_CHUNK_AXIS + col] & 0xF) != 0xF) {
+                    if ((liquid->tiles[row * LIQUID_TILES_PER_CHUNK_AXIS + col] & 0xF) != 0xF) {
                         if (dx * dx + dy * dy + dz * dz > radiusSq) {
                             continue;
                         }
@@ -627,7 +627,7 @@ void CMapArea::QueryLiquidSounds(C3Vector* pos, float radius, TSGrowableArray<Wo
 
             for (int32_t rows = rowLast - rowFirst; rows; rows--) {
                 for (int32_t col = colBegin; col < colEnd; col++) {
-                    if (liquid->tileBits.Get(bitIndex + col) && dy * dy + dx * dx + dz * dz <= radiusSq) {
+                    if (liquid->CellHasLiquid(bitIndex + col) && dy * dy + dx * dx + dz * dz <= radiusSq) {
                         World::LiquidQueryResult* result = results.New();
                         result->m_liquidType = liquid->type;
                         result->m_offset.x = dx;

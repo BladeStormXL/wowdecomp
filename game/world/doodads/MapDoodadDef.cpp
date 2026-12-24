@@ -466,7 +466,7 @@ bool CMapDoodadDef::QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNu
 
     if (faceIndex) {
         C3Vector local = *pos * mapObjDef->invMat;
-        result = mapObjDef->mapObj->QueryLighting(groupNum, local, *faceIndex, &color, &flag);
+        result = mapObjDef->mapObj->QueryLighting(groupNum, local, *faceIndex, mapObjDef->doodadSet, &color, &flag);
     } else {
         C3Vector top(this->position.x, this->position.y, this->position.z + 1.5f);
         C3Vector start = top * mapObjDef->invMat;
@@ -475,7 +475,7 @@ bool CMapDoodadDef::QueryInteriorLighting(CMapObjDef* mapObjDef, int32_t groupNu
         C3Segment seg;
         seg.start = start;
         seg.end = end;
-        result = mapObjDef->mapObj->QueryLighting(groupNum, seg, &color, &flag);
+        result = mapObjDef->mapObj->QueryLighting(groupNum, seg, mapObjDef->doodadSet, &color, &flag);
     }
 
     if (!result) {

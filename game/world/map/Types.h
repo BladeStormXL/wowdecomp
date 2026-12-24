@@ -28,7 +28,7 @@ class CMapObjDefMapObjDefGroupLink;
 
 class CMapAreaTexture {
     public:
-    char* m_texName;
+    const char* m_texName;
     HTEXTURE m_texture;
 };
 
@@ -187,69 +187,6 @@ enum MapObjFlag {
     MAPOBJ_FLAG_INT_FOG = 0x8000,
     MAPOBJ_FLAG_MAPOBJDEF = 0x10000,
     MAPOBJ_FLAG_SHADOW_20000 = 0x20000,
-};
-
-struct SIffChunk {
-    // Chunk tags the client compares; the file stores each tag byte-reversed, so the dword reads as the tag.
-    enum TOKEN : uint32_t {
-        TOKEN_MAHO = 0x4D41484F, // 'MAHO'
-        TOKEN_MAOF = 0x4D414F46, // 'MAOF'
-        TOKEN_MARE = 0x4D415245, // 'MARE'
-        TOKEN_MCAL = 0x4D43414C, // 'MCAL'
-        TOKEN_MCCV = 0x4D434356, // 'MCCV'
-        TOKEN_MCLQ = 0x4D434C51, // 'MCLQ'
-        TOKEN_MCLY = 0x4D434C59, // 'MCLY'
-        TOKEN_MCNK = 0x4D434E4B, // 'MCNK'
-        TOKEN_MCNR = 0x4D434E52, // 'MCNR'
-        TOKEN_MCRF = 0x4D435246, // 'MCRF'
-        TOKEN_MCSE = 0x4D435345, // 'MCSE'
-        TOKEN_MCSH = 0x4D435348, // 'MCSH'
-        TOKEN_MCVP = 0x4D435650, // 'MCVP'
-        TOKEN_MCVT = 0x4D435654, // 'MCVT'
-        TOKEN_MHDR = 0x4D484452, // 'MHDR'
-        TOKEN_MH2O = 0x4D48324F, // 'MH2O'
-        TOKEN_MTXF = 0x4D545846, // 'MTXF'
-        TOKEN_MCIN = 0x4D43494E, // 'MCIN'
-        TOKEN_MTEX = 0x4D544558, // 'MTEX'
-        TOKEN_MMDX = 0x4D4D4458, // 'MMDX'
-        TOKEN_MMID = 0x4D4D4944, // 'MMID'
-        TOKEN_MWID = 0x4D574944, // 'MWID'
-        TOKEN_MDDF = 0x4D444446, // 'MDDF'
-        TOKEN_MFBO = 0x4D46424F, // 'MFBO'
-        TOKEN_MVER = 0x4D564552, // 'MVER'
-        TOKEN_MPHD = 0x4D504844, // 'MPHD'
-        TOKEN_MAIN = 0x4D41494E, // 'MAIN'
-        TOKEN_MODF = 0x4D4F4446, // 'MODF'
-        TOKEN_MWMO = 0x4D574D4F, // 'MWMO'
-    };
-
-    uint32_t token; // TOKEN
-    uint32_t size;
-    void* data;
-};
-
-struct SMLayer {
-    enum LAYER_FLAGS : int32_t {
-        NONE = 0,
-        ANIMATION_DIRECTION_MASK = 7,
-        ANIMATION_SPEED_INDEX_MASK = 7,
-        ANIMATED = 0x40,
-        OVERBRIGHT = 0x80,
-        USE_ALPHA_MAP = 0x100,
-        ALPHA_MAP_COMPRESSED = 0x200,
-        USE_CUBE_MAP_REFLECTION = 0x400,
-        ANIMATED_OR_OVERBRIGHT = 0xC0,
-        BIG_ALPHA_MERGE_BLOCK_MASK = 0x4C0,
-    };
-
-    enum LAYER_BITS : int32_t {
-        ANIMATION_SPEED_SHIFT = 3,
-    };
-
-    uint32_t textureId;
-    uint32_t flags;
-    uint32_t offsetInMCAL;
-    uint32_t effectId; // GroundEffectTexture ID; remains 32-bit in 3.3.5.
 };
 
 typedef float DepthCoordTable[256];

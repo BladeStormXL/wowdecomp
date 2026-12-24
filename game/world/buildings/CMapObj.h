@@ -112,8 +112,8 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     };
 
     static void RenderMapObjGroupsShadowMap(CMapObjGroup** groups, uint32_t count, C44Matrix** groupMatrices, const C44Matrix& translation, CFrustum& frustum);
-    bool QueryLighting(uint32_t groupNum, const C3Vector& point, uint32_t face, CImVector* color, uint8_t* flag);
-    bool QueryLighting(uint32_t groupNum, const C3Segment& seg, CImVector* color, uint8_t* flag);
+    bool QueryLighting(uint32_t groupNum, const C3Vector& point, uint32_t face, uint32_t doodadSet, CImVector* color, uint8_t* flag);
+    bool QueryLighting(uint32_t groupNum, const C3Segment& seg, uint32_t doodadSet, CImVector* color, uint8_t* flag);
     static TSList<CMapObj, TSGetExplicitLink<CMapObj> > s_asyncLoadQueue;
     static TSList<CMapObjGroup, TSGetExplicitLink<CMapObjGroup> > s_loadedGroups;
     static int32_t bPoolsDirty;
@@ -166,7 +166,6 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     std::unique_ptr<BuildingDrawData> drawData;
     /// The read in progress, while asyncObject is set.
     BuildingRootLoad* load;
-    CImVector argbColor;
     int32_t unused_01A4;
     CAaBox bbox;
     float distToCamera;

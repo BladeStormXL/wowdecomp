@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include "engine/storm/stpl.h"
 #include "engine/math/C2iVector.h"
 #include "engine/math/C3Vector.h"
@@ -11,7 +12,7 @@
 #include "game/world/map/MapDefs.h"
 
 class CMapObjDef;
-struct SMMapObjDef;
+struct LowDetailTerrain;
 
 class CMapAreaLow {
     public:
@@ -27,6 +28,7 @@ class CMapAreaLow {
     C3Vector topLeft;
     C2iVector index;
     uint32_t indexCount;
+    /// The heights of the tile and its holes, a word a row, in the low detail of the map; no holes for null.
     const int16_t* heights;
     const uint16_t* holes;
     TSLink<CMapAreaLow> horizonLink;
@@ -45,20 +47,14 @@ class CMapAreaLowHeap {
 
 class CMapLowDetail {
     private:
-    char* m_data;
-    char* m_mapObjNames;
-    const uint32_t* m_mapObjNameOffsets;
-    SMMapObjDef* m_mapObjDefs;
-    uint32_t m_mapObjDefCount;
-    const uint32_t* m_areaOffsets;
+    /// What the file says; null for a map without low detail.
+    std::unique_ptr<LowDetailTerrain> m_terrain;
     CMapAreaLow* m_areaTable [MAP_AREA_COUNT];
     TSGrowableArray<CMapObjDef*> m_mapObjDefList;
 
     public:
     CMapLowDetail();
-#if defined(WOWDECOMP_ASSERTIONS)
     ~CMapLowDetail();
-#endif
     void CullHorizonAreas(const C3Vector* pos);
     void Load(const char* mapPath, const char* mapName);
     void Purge();

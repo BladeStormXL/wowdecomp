@@ -83,7 +83,7 @@ static bool GpuParticlesCallback(CVar* var, const char* oldValue, const char* va
 }
 
 CVar* M2RegisterGpuParticles() {
-    static constexpr char DEFAULT_VALUE[] = "0";
+    static constexpr char DEFAULT_VALUE[] = "1";
     return CVar::Register("M2GpuParticles", "make the quads of particles on the graphics card", CVAR_FLAGS::CVAR_NONE, DEFAULT_VALUE, GpuParticlesCallback, CATEGORY_GRAPHICS, false, nullptr, false);
 }
 

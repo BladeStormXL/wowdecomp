@@ -1,10 +1,13 @@
+#include "game/world/buildings/BuildingAmbient.h"
 #include "game/world/buildings/BuildingData.h"
+#include "game/world/buildings/BuildingLights.h"
 #include "game/world/buildings/MapObjGroup.h"
 #include "engine/storm/storm.h"
 #include "game/world/map/MapDefs.h"
 #include "game/world/queries/BspQuery_SegmentLink.h"
 #include "game/world/map/CMap.h"
 #include "engine/math/geometry/CFacet.h"
+#include <algorithm>
 #include <cfloat>
 #include <cstring>
 #include <iterator>
@@ -2031,9 +2034,41 @@ bool CMapObjGroup::GetFacesForLinking(C3Segment& seg, float* t0, int32_t* face0,
     return query.GetHits(t0, face0, t1, face1);
 }
 
-bool CMapObjGroup::QueryLighting(const C3Vector& point, uint32_t face, CImVector* color, uint8_t* flag) {
-    if (face >= this->data->faces.Count()) {
-        *color = this->parent->argbColor;
+/**
+ * The light on what stands in a room of a newer building: that of its floor, by the rule of the walls. The files leave the ambient
+ * colour and the lamps out of the colours of the vertices.
+ *
+ * @param floor  the colour of the floor under it; its alpha, the share of the light of outside, is kept
+ * @param point  in the space of the building
+ */
+static CImVector LightInRoom(const BuildingRoot& root, const BuildingGroup& group, uint32_t doodadSet, CImVector floor, const C3Vector& point) {
+    const CImVector ambient = BuildingAmbient(root, group, doodadSet);
+    const C3Vector light(static_cast<float>(ambient.r + 2 * floor.r) * ONE_OVER_255, static_cast<float>(ambient.g + 2 * floor.g) * ONE_OVER_255,
+        static_cast<float>(ambient.b + 2 * floor.b) * ONE_OVER_255);
+    const C3Vector lit = WithLamps(light, BuildingLightAt(root, group, point, C3Vector(0.0f, 0.0f, 1.0f)));
+    const auto toByte = [](float value) { return static_cast<uint8_t>(std::min(value, 1.0f) * 255.0f + 0.5f); };
+
+    floor.r = toByte(lit.x);
+    floor.g = toByte(lit.y);
+    floor.b = toByte(lit.z);
+    return floor;
+}
+
+bool CMapObjGroup::QueryLighting(const C3Vector& point, uint32_t face, uint32_t doodadSet, CImVector* color, uint8_t* flag) {
+    const BuildingRoot& root = *this->parent->root;
+    const bool known = face < this->data->faces.Count();
+
+    // A newer group may have no colours. Its walls are drawn as black ones then, with all of the light of outside between the two.
+    if (root.filesByNumber && (!known || this->data->colors.empty())) {
+        CImVector floor;
+        floor.a = known && this->data->transBatchCount ? 0xFF : 0;
+        *color = LightInRoom(root, *this->data, doodadSet, floor, point);
+        *flag = known ? this->data->faces.flags[face] & BuildingFace::F_TRANSITION : 0;
+        return true;
+    }
+
+    if (!known) {
+        *color = root.ambientColor;
         *flag = 0;
         return true;
     }
@@ -2100,21 +2135,26 @@ bool CMapObjGroup::QueryLighting(const C3Vector& point, uint32_t face, CImVector
     color->g = static_cast<uint8_t>((weight1 * colors[indices[1]].g + weight0 * colors[indices[0]].g + weight2 * colors[indices[2]].g) >> 8);
     color->b = static_cast<uint8_t>((weight1 * colors[indices[1]].b + weight0 * colors[indices[0]].b + weight2 * colors[indices[2]].b) >> 8);
 
+    *flag = this->data->faces.flags[face] & BuildingFace::F_TRANSITION;
+
+    if (root.filesByNumber) {
+        *color = LightInRoom(root, *this->data, doodadSet, *color, point);
+        return true;
+    }
+
     uint32_t r = 2 * color->r;
     uint32_t g = 2 * color->g;
     uint32_t b = 2 * color->b;
-    CMapObj* parent = this->parent;
 
-    if (parent->root->flags & BuildingRoot::UNIFIED_RENDER) {
-        r += parent->argbColor.r;
-        g += parent->argbColor.g;
-        b += parent->argbColor.b;
+    if (root.flags & BuildingRoot::UNIFIED_RENDER) {
+        r += root.ambientColor.r;
+        g += root.ambientColor.g;
+        b += root.ambientColor.b;
     }
 
     color->r = r >= 0xFF ? 0xFF : static_cast<uint8_t>(r);
     color->g = g >= 0xFF ? 0xFF : static_cast<uint8_t>(g);
     color->b = b >= 0xFF ? 0xFF : static_cast<uint8_t>(b);
-    *flag = this->data->faces.flags[face] & BuildingFace::F_TRANSITION;
     return true;
 }
 

@@ -60,6 +60,11 @@ bool WorldSetPortals(bool on);
  * @return          false for a file that is missing or refused
  */
 bool WorldAddBuilding(const char* file, const C3Vector& position, CAaBox& bounds);
+/**
+ * Makes the land at a place know the building of WorldAddBuilding, as it knows those of the map: what stands there is then on the
+ * floors of the building and in its rooms. Once the land is loaded.
+ */
+void WorldStandInBuilding(const C3Vector& position);
 /** What WorldCheckBuildingLines counted. */
 struct BuildingLines {
     uint32_t groups = 0;
@@ -84,6 +89,12 @@ struct BuildingLines {
     uint32_t groupsWithOwnAmbient = 0;
     uint64_t colorSum = 0;
     uint64_t colorCount = 0;
+    /// The light on what stands on the floors of the rooms of a newer building: how many floors were asked, how many
+    /// receive a lamp, how many differ from the rule of the walls at the same point, and the sum of the brightest colour of each.
+    uint32_t floors = 0;
+    uint32_t floorsWithLamps = 0;
+    uint32_t floorsDifferent = 0;
+    uint64_t floorSum = 0;
 };
 
 /**

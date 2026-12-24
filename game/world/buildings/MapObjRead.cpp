@@ -332,7 +332,6 @@ CMapObjGroup* CMapObj::AttenTransVerts(CMapObjGroup* group) {
 /** Makes the building of a root that was read; an empty building of a root that was refused. */
 void CMapObj::AttachRoot(std::unique_ptr<BuildingRoot> read) {
     this->root = read ? std::move(read) : std::make_unique<BuildingRoot>();
-    this->argbColor = this->root->ambientColor;
     this->bbox = this->root->bounds;
     BuildingDraw::Prepare(*this->root);
 

@@ -91,6 +91,11 @@ void GruntLogin::Logon(const char* loginServer, const char* portal) {
         return;
     }
 
+    if (!loginServer || !*loginServer) {
+        this->m_loginResponse->UpdateLoginStatus(LOGIN_STATE_FAILED, LOGIN_FAILED, nullptr, 0);
+        return;
+    }
+
     this->m_reconnect = false;
     this->m_logonStatus = LOGON_STATUS_PENDING;
     this->m_pinEnabled = false;
@@ -99,7 +104,7 @@ void GruntLogin::Logon(const char* loginServer, const char* portal) {
     this->m_token[0] = '\0';
 
     this->m_loginResponse->UpdateLoginStatus(LOGIN_STATE_CONNECTING, LOGIN_OK, nullptr, 0);
-    this->m_clientLink->Connect(loginServer ? loginServer : "us.logon.worldofwarcraft.com:3724");
+    this->m_clientLink->Connect(loginServer);
 }
 
 GruntLogin::~GruntLogin() {

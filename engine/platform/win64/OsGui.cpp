@@ -149,6 +149,10 @@ OsGuiHandle OsGuiGetWindow(int32_t type) {
     }
 }
 
+OsGuiHandle OsGuiFindGxWindow() {
+    return s_GxDevWindow;
+}
+
 void OsGuiSetGxWindow(OsGuiHandle window) {
     s_GxDevWindow = static_cast<HWND>(window);
 }

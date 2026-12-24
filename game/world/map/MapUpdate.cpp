@@ -183,7 +183,7 @@ void CMap::UpdateBarriers() {
         for (int32_t x = minX; x <= maxX; x++) {
             int32_t index = CMap::GetAreaIndex(x, y);
 
-            if (!(CMap::m_areaInfo[index].flags & SMAreaInfo::FLAG_EXISTS)) {
+            if (!CMap::s_map.tiles[index]) {
                 continue;
             }
 
@@ -570,7 +570,7 @@ void CMap::PreUpdateAreas(bool addToScene) {
         for (int32_t x = minX; x <= maxX; x++) {
             int32_t index = CMap::GetAreaIndex(x, y);
 
-            if ((CMap::m_areaInfo[index].flags & SMAreaInfo::FLAG_EXISTS) && !CMap::m_areaTable[index]) {
+            if (CMap::s_map.tiles[index] && !CMap::m_areaTable[index]) {
                 CMapArea* area = CMap::PrepareArea(x, y);
                 AddAreaToSortList(entries, sortCount, maxCount, area);
             }
@@ -588,7 +588,7 @@ void CMap::PreUpdateAreas(bool addToScene) {
     for (int32_t i = 0; i < sortCount; i++) {
         CMapArea* area = entries[i].m_area;
 
-        if (!area->rawAreaData) {
+        if (!area->IsRequested()) {
             CMap::LoadArea(area);
         }
 
@@ -645,7 +645,6 @@ void CMap::PrepareMapObjDef(CMapObjDef* mapObjDef, CMapObj* mapObj) {
     mapObj->GetBounds(&aaBox);
     CWorldMath::TransformAABox(mapObjDef->mat, aaBox, mapObjDef->bbox);
     CShadowMaps::OnMapObjDefPlace(mapObjDef);
-    mapObjDef->argbColor = *reinterpret_cast<uint32_t*>(&mapObj->argbColor);
     mapObjDef->lightsArray.SetCount(mapObj->LightCount());
 
     for (uint32_t i = 0; i < mapObjDef->lightsArray.Count(); i++) {
@@ -1072,7 +1071,8 @@ void CMap::PrepareUpdate(bool addToScene) {
             SFile::FileGetIsLocalAmount(fileName, local, total);
             AsyncFileReadPollHandler(nullptr, nullptr);
 
-            if (World::s_loadProgressCallback) {
+            // A file that is in no archive has no share to tell.
+            if (World::s_loadProgressCallback && total > 0) {
                 World::s_loadProgressCallback(static_cast<float>(local) / static_cast<float>(total) * 0.2f, World::s_loadProgressParam);
             }
 
