@@ -1,4 +1,5 @@
 #include "game/world/buildings/BuildingRead.h"
+#include "game/world/buildings/BuildingDraw.h"
 #include "engine/math/NTempest.h"
 #include "engine/math/geometry/C3Ray.h"
 #include "game/world/queries/AaBsp.h"
@@ -309,6 +310,7 @@ void CMapObj::AttachRoot(std::unique_ptr<BuildingRoot> read) {
     this->root = read ? std::move(read) : std::make_unique<BuildingRoot>();
     this->argbColor = this->root->ambientColor;
     this->bbox = this->root->bounds;
+    BuildingDraw::Prepare(*this->root);
 
     STORM_ASSERT(this->groups.empty());
     this->groups.resize(this->root->groups.size());

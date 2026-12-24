@@ -57,6 +57,9 @@ struct SeenThrough {
     GxVk::InstanceGpu instance;
 };
 
+/** What is drawn while the program of a surface is not ready: it reads the same record, and no more than its first texture. */
+constexpr uint32_t PLAIN = GXVK_FORMULA_BUILDING_ONE_LAYER;
+
 /** What the visible buildings of a frame have in common. */
 struct BuildingsInView {
     uint32_t number = 0;
@@ -120,6 +123,29 @@ bool PrepareFrame(WorldRenderer& renderer) {
     }
 
     return s_frame.view != 0;
+}
+
+WorldPipeline PipelineOf(uint32_t formula, EGxBlend blend) {
+    WorldPipeline pipeline;
+    pipeline.formula = formula;
+    pipeline.vertices = GxVBF_PNC2T2;
+    pipeline.blend = blend;
+    pipeline.depthWrite = blend <= GxBlend_AlphaKey;
+    return pipeline;
+}
+
+EGxBlend BlendOf(const BuildingMaterial& material) {
+    return material.blendMode < GxBlends_Last ? static_cast<EGxBlend>(material.blendMode) : GxBlend_Opaque;
+}
+
+/** Calls a function with each of the plain pipelines. A file may name any blend, and the setting of the shadows can change in game. */
+template<typename Function>
+void ForEachPlain(Function&& function) {
+    for (uint32_t i = 0; i < GxBlends_Last * 2; i++) {
+        WorldPipeline pipeline = PipelineOf(PLAIN, static_cast<EGxBlend>(i / 2));
+        pipeline.shadow = i % 2 == 0;
+        function(pipeline);
+    }
 }
 
 /** The placed building, relative to the camera. */
@@ -340,17 +366,15 @@ BuildingDrawData::Material* FindMaterial(WorldRenderer& renderer, CMapObj& build
     }
 
     if (!drawn.number.value || drawn.words != words) {
-        const EGxBlend blend = material.blendMode < GxBlends_Last ? static_cast<EGxBlend>(material.blendMode) : GxBlend_Opaque;
+        const EGxBlend blend = BlendOf(material);
         GxVk::MaterialGpu record = {};
         // What nothing is seen through leaves an alpha of 1 on the target.
         record.flags = blend == GxBlend_Opaque ? GXVK_MATERIAL_SOLID : 0;
         // To the last bit what the game gives its own programs, for the alphas that are the limit itself.
         record.alphaTest = static_cast<float>(CGxDevice::s_alphaRef[blend]) * (1.0f / 255.0f);
-        drawn.pipeline.formula = SetBuildingMaterial(record, { material.fileShader, words, !(material.flags & BuildingMaterial::F_CLAMP_S), !(material.flags & BuildingMaterial::F_CLAMP_T) });
-        drawn.pipeline.vertices = GxVBF_PNC2T2;
-        drawn.pipeline.blend = blend;
+        const uint32_t formula = SetBuildingMaterial(record, { material.fileShader, words, !(material.flags & BuildingMaterial::F_CLAMP_S), !(material.flags & BuildingMaterial::F_CLAMP_T) });
+        drawn.pipeline = PipelineOf(formula, blend);
         drawn.pipeline.culling = material.flags & BuildingMaterial::F_UNCULLED ? 0 : 1;
-        drawn.pipeline.depthWrite = blend <= GxBlend_AlphaKey;
         drawn.words = words;
         renderer.ReplaceMaterial(drawn.number, record);
     }
@@ -369,6 +393,39 @@ BuildingDrawData::~BuildingDrawData() {
     if (renderer) {
         for (const Material& material : this->materials) {
             renderer->DestroyMaterial(material.number);
+        }
+    }
+}
+
+void BuildingDraw::Initialize() {
+    if (WorldRenderer* const renderer = g_theGxDevicePtr->World()) {
+        ForEachPlain([renderer](const WorldPipeline& pipeline) { renderer->PreparePipeline(pipeline); });
+    }
+}
+
+void BuildingDraw::FinishPlain() {
+    if (WorldRenderer* const renderer = g_theGxDevicePtr->World()) {
+        ForEachPlain([renderer](const WorldPipeline& pipeline) { renderer->FinishPipeline(pipeline); });
+    }
+}
+
+void BuildingDraw::Prepare(const BuildingRoot& root) {
+    WorldRenderer* const renderer = g_theGxDevicePtr->World();
+
+    if (!root.filesByNumber || !renderer) {
+        return;
+    }
+
+    for (const BuildingMaterial& material : root.materials) {
+        // Any number for those the file names. One the archives do not have makes the surface a plain one.
+        std::array<uint32_t, BuildingMaterial::MAX_TEXTURES> words = {};
+        std::ranges::transform(material.textureFiles, words.begin(), [](const FileRef& file) { return file.id ? 1u : 0u; });
+        GxVk::MaterialGpu record = {};
+        WorldPipeline pipeline = PipelineOf(SetBuildingMaterial(record, { material.fileShader, words }), BlendOf(material));
+
+        for (const bool shadow : { true, false }) {
+            pipeline.shadow = shadow;
+            renderer->PreparePipeline(pipeline);
         }
     }
 }
@@ -398,6 +455,7 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
 
     group.timer = 0.0f;
     WorldDraw draw;
+    draw.standIn = PLAIN;
     GxVk::InstanceGpu instance = {};
 
     for (uint32_t i = 0; i < group.data->batches.size(); i++) {

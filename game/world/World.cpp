@@ -1,4 +1,5 @@
 #include "game/world/buildings/BuildingData.h"
+#include "game/world/buildings/BuildingDraw.h"
 #include "engine/base/Profile.h"
 #include "game/world/World.h"
 #include "game/world/map/MapDefs.h"
@@ -1287,6 +1288,7 @@ void CWorld::LoadMap(const char* mapName, C3Vector* position, int32_t zoneID, in
 
     World::PrepareAreaOfInterest(*position);
     CWorld::gbChunkRectOld = CWorld::gbChunkRect;
+    BuildingDraw::FinishPlain();
     CMap::Load(mapName, zoneID);
 
     int32_t shaders = 1;
@@ -1640,6 +1642,7 @@ void CWorld::Initialize() {
     CShadowQuery::Initialize();
     CWorldScene::Initialize();
     CMap::Initialize();
+    BuildingDraw::Initialize();
 
     CWorld::chunkRect = CiRect();
     CWorld::gbChunkRect = CiRect();
