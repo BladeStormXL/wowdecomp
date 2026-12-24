@@ -128,8 +128,9 @@ struct GroundFrame {
     GroundMatrix groundToView;
     /// From view space on: it does not depend on the origin.
     GroundMatrix viewToClip;
-    /// The same two of the frame before, the first one in the ground space of that frame. Kept for the passes that
-    /// write motion: no block written here reads them yet.
+    /// The same two of the frame before, for the passes that write motion: no block written here reads them yet. The
+    /// programs take a place back from today's view space and put it through these, so the first one starts from the
+    /// ground space of this frame too: it is made from the eye of the frame before minus the origin of this one.
     GroundMatrix previousGroundToView;
     GroundMatrix previousViewToClip;
     uint32_t width = 0;
