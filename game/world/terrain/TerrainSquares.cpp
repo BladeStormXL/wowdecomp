@@ -339,28 +339,41 @@ TerrainSquares::Ahead::~Ahead() {
     s_aheadBytes.fetch_sub(bytes, std::memory_order_relaxed);
 }
 
-void TerrainSquares::Ahead::Make(const ChunkSet& chunks, const std::atomic<bool>* enough) {
+TerrainSquares::ChunkSet TerrainSquares::Ahead::Ask(const ChunkSet& chunks) {
+    ChunkSet asked;
+
     for (uint32_t chunk = 0; chunk < TERRAIN_CHUNKS_PER_TILE; chunk++) {
-        if (!chunks[chunk]) {
+        uint8_t state = STATE_MISSING;
+        asked[chunk] = chunks[chunk] && TerrainSquares::Count(m_tile->chunks[chunk]) && m_states[chunk].compare_exchange_strong(state, STATE_ASKED, std::memory_order_acq_rel, std::memory_order_relaxed);
+    }
+
+    return asked;
+}
+
+void TerrainSquares::Ahead::Make(const ChunkSet& asked, const std::atomic<bool>* enough) {
+    bool stop = false;
+
+    for (uint32_t chunk = 0; chunk < TERRAIN_CHUNKS_PER_TILE; chunk++) {
+        if (!asked[chunk]) {
             continue;
         }
 
-        if (m_abandoned.load(std::memory_order_relaxed) || (enough && enough->load(std::memory_order_relaxed))) {
-            return;
+        stop = stop || m_abandoned.load(std::memory_order_relaxed) || (enough && enough->load(std::memory_order_relaxed));
+        uint8_t state = STATE_ASKED;
+
+        // It may have been made with the frame's loops since, or be far from the view by now.
+        if (!m_states[chunk].compare_exchange_strong(state, stop ? STATE_MISSING : STATE_MAKING, std::memory_order_acq_rel, std::memory_order_relaxed) || stop) {
+            continue;
         }
 
         const TerrainChunk& data = m_tile->chunks[chunk];
         const size_t bytes = TerrainSquares::Count(data) * static_cast<size_t>(TERRAIN_SQUARE_BYTES);
-        uint8_t state = STATE_MISSING;
-
-        if (!bytes || !m_states[chunk].compare_exchange_strong(state, STATE_MAKING, std::memory_order_acquire, std::memory_order_relaxed)) {
-            continue;
-        }
 
         if (s_aheadBytes.fetch_add(bytes, std::memory_order_relaxed) + bytes > MOST_AHEAD_BYTES) {
             s_aheadBytes.fetch_sub(bytes, std::memory_order_relaxed);
             m_states[chunk].store(STATE_MISSING, std::memory_order_release);
-            return;
+            stop = true;
+            continue;
         }
 
         Memory memory = std::make_shared_for_overwrite<uint8_t[]>(bytes);
@@ -376,10 +389,6 @@ void TerrainSquares::Ahead::Make(const ChunkSet& chunks, const std::atomic<bool>
     }
 }
 
-bool TerrainSquares::Ahead::IsMissing(uint32_t chunk) const {
-    return m_states[chunk].load(std::memory_order_relaxed) == STATE_MISSING;
-}
-
 bool TerrainSquares::Ahead::IsReady(uint32_t chunk) const {
     return m_states[chunk].load(std::memory_order_relaxed) == STATE_READY;
 }
@@ -387,9 +396,11 @@ bool TerrainSquares::Ahead::IsReady(uint32_t chunk) const {
 TerrainSquares::Memory TerrainSquares::Ahead::Take(uint32_t chunk) {
     uint8_t state = m_states[chunk].load(std::memory_order_acquire);
 
-    // Being made: who makes them is told, or was done meanwhile.
-    if (state == STATE_MAKING && m_states[chunk].compare_exchange_strong(state, STATE_UNWANTED, std::memory_order_acquire, std::memory_order_acquire)) {
-        return nullptr;
+    // Who makes them is told that they are not wanted, unless it went on meanwhile.
+    while (state == STATE_ASKED || state == STATE_MAKING) {
+        if (m_states[chunk].compare_exchange_weak(state, state == STATE_ASKED ? STATE_MISSING : STATE_UNWANTED, std::memory_order_acq_rel, std::memory_order_acquire)) {
+            return nullptr;
+        }
     }
 
     if (state != STATE_READY) {

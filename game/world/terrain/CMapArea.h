@@ -90,8 +90,8 @@ class CMapArea : public CMapBaseObj {
     /** Has the tile read now, while its read is on its way. The rest of its thread's work is left to the frame. */
     void WaitLoad();
     /**
-     * Has the squares made of the chunks the view is about to cover, and drops those of the chunks it left. Before the
-     * chunks of the area are made; it does something only while the chunks are listened to and once the view moved.
+     * Has the squares made of the chunks the view is about to cover, and drops those of the chunks far from it. Once the
+     * chunks in view are made; it does something only while the chunks are listened to and when the view has moved.
      */
     void MakeSquaresAhead();
     /** The squares made ahead of a chunk that is being made; null when they are not there. */

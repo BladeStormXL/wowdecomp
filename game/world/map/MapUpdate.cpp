@@ -615,8 +615,8 @@ void CMap::PreUpdateAreas(bool addToScene) {
             rect.minY = area->tileChunkIndex.y;
             rect.maxX = area->tileChunkIndex.x + 15;
             rect.maxY = area->tileChunkIndex.y + 15;
-            area->MakeSquaresAhead();
             CMap::UpdateArea(addToScene, area, &rect, 0);
+            area->MakeSquaresAhead();
         }
     }
 

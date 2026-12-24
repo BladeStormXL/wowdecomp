@@ -108,7 +108,7 @@ struct TerrainTileLoad {
 
         if (this->tile && this->squaresWanted.any() && !this->hurry) {
             this->squares = std::make_shared<TerrainSquares::Ahead>(this->tile, this->facts.bigWeights);
-            this->squares->Make(this->squaresWanted, &this->hurry);
+            this->squares->Make(this->squares->Ask(this->squaresWanted), &this->hurry);
         }
 
         this->parsed = true;
@@ -436,16 +436,12 @@ void CMapArea::MakeSquaresAhead() {
 
     for (int32_t index = 0; index < MAP_CHUNKS_PER_AREA; index++) {
         const size_t chunk = static_cast<size_t>(index);
-        const int32_t x = this->tileChunkIndex.x + index % MAP_CHUNKS_PER_AREA_AXIS;
-        const int32_t y = this->tileChunkIndex.y + index / MAP_CHUNKS_PER_AREA_AXIS;
 
-        if (!wanted[chunk]) {
-            if (this->m_squares) {
-                TerrainSquares::FreeLater(this->m_squares->Take(static_cast<uint32_t>(index)));
-            }
-        } else if (this->chunkTable[index] || (x >= view.minX && x <= view.maxX && y >= view.minY && y <= view.maxY) || (this->m_squares && !this->m_squares->IsMissing(static_cast<uint32_t>(index)))) {
-            // It lives, or is made with this very view, or has them or is about to.
+        if (this->chunkTable[index]) {
+            // Its notice took them.
             wanted.reset(chunk);
+        } else if (!wanted[chunk] && this->m_squares) {
+            TerrainSquares::FreeLater(this->m_squares->Take(static_cast<uint32_t>(index)));
         }
     }
 
@@ -457,7 +453,11 @@ void CMapArea::MakeSquaresAhead() {
         this->m_squares = std::make_shared<TerrainSquares::Ahead>(this->tile, CMap::s_map.BigWeights());
     }
 
-    JobThreads::Run([squares = this->m_squares, wanted] { squares->Make(wanted, nullptr); });
+    const TerrainSquares::ChunkSet asked = this->m_squares->Ask(wanted);
+
+    if (asked.any()) {
+        JobThreads::Run([squares = this->m_squares, asked] { squares->Make(asked, nullptr); });
+    }
 }
 
 /** Has the squares made of the chunks of a rectangle that are made next and have none. */

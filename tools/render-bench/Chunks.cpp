@@ -1,6 +1,6 @@
 #include "tools/render-bench/Chunks.h"
-#include <windows.h>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 #include "engine/blizzard-core/files/SFile2-Core.h"
@@ -1165,11 +1166,8 @@ bool ChunksFly() {
 
     uint32_t reading = 0;
 
-    for (int32_t y = 0; y < static_cast<int32_t>(TERRAIN_TILES_PER_SIDE); y++) {
-        for (int32_t x = 0; x < static_cast<int32_t>(TERRAIN_TILES_PER_SIDE); x++) {
-            const CMapArea* const area = CMap::m_areaTable[CMap::GetAreaIndex(x, y)];
-            reading += area && area->asyncObject;
-        }
+    for (CMapBaseObjLink* link = CMap::areaLinkList.Head(); link; link = CMap::areaLinkList.Next(link)) {
+        reading += static_cast<CMapArea*>(link->owner)->asyncObject != nullptr;
     }
 
     s_flight.framesReading += reading != 0;
@@ -1231,7 +1229,7 @@ void ChunksMapClosed(const char* scene) {
     const double start = ClockRealSeconds();
 
     while (TerrainSquares::AheadBytes() && ClockRealSeconds() - start < 1.0) {
-        Sleep(1);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 
     if (TerrainSquares::AheadBytes()) {

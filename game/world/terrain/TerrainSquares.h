@@ -73,8 +73,9 @@ using ChunkSet = std::bitset<TERRAIN_CHUNKS_PER_TILE>;
 /**
  * The squares made ahead of the chunks of one tile.
  *
- * Make runs on another thread than the main one and holds the tile, so the area may go in the middle of it: it says so
- * with Abandon and leaves. All the rest is for the main thread, and none of it waits.
+ * Make runs on another thread than the main one, and who runs it holds this and the tile, so the area may go in the
+ * middle of it: it says so with Abandon and leaves. Ask is for who made this, before any other thread has it, then for
+ * the main thread like all the rest, and none of it waits.
  */
 class Ahead {
     public:
@@ -83,19 +84,20 @@ class Ahead {
     Ahead(const Ahead&) = delete;
     Ahead& operator=(const Ahead&) = delete;
 
+    /** Notes that the squares of these chunks are to be made. The ones that have none and are not asked for already. */
+    ChunkSet Ask(const ChunkSet& chunks);
+
     /**
-     * Makes the squares of these chunks, but for those that have them. It ends early once the squares made ahead have
-     * all the memory they may have.
+     * Makes the squares Ask noted, but for those that were taken since. It leaves the rest missing once the squares made
+     * ahead have all the memory they may have.
      *
      * @param enough    set by another thread: it then ends after the chunk it is at. May be null
      */
-    void Make(const ChunkSet& chunks, const std::atomic<bool>* enough);
+    void Make(const ChunkSet& asked, const std::atomic<bool>* enough);
 
-    /** Whether the chunk has no squares and nothing makes them. */
-    bool IsMissing(uint32_t chunk) const;
     bool IsReady(uint32_t chunk) const;
 
-    /** Takes the squares of a chunk away; null when they are not there. Those being made are thrown away once made. */
+    /** Takes the squares of a chunk away; null when they are not there. They are then no longer asked for. */
     Memory Take(uint32_t chunk);
 
     /** Nothing here is needed any more. */
@@ -104,6 +106,7 @@ class Ahead {
     private:
     enum STATE : uint8_t {
         STATE_MISSING,
+        STATE_ASKED,
         STATE_MAKING,
         /// Being made, and no longer needed: who makes them throws them away.
         STATE_UNWANTED,
