@@ -2,8 +2,13 @@
 # device: it takes bytes and gives words. Nothing of the device, of the models or of the game is included here.
 add_library(ModernPrograms STATIC
     Bytes.h
+    Building.cpp
+    Building.h
     Container.cpp
     Container.h
+    Frame.h
+    FrameBlocks.cpp
+    FrameBlocks.h
     Ground.cpp
     Ground.h
     Layout.h
