@@ -1,3 +1,4 @@
+#include "game/data/tables/CreatureLooks.h"
 #include "game/ui/character-select/CharacterSelection.h"
 #include "game/ui/login/Types.h"
 #include "game/data/Types.h"
@@ -404,8 +405,8 @@ void CCharacterSelection::ShowCharacter() {
         return;
     }
 
-    CreatureDisplayInfoRec* displayRec = nullptr;
-    CreatureModelDataRec* modelRec = nullptr;
+    const CreatureDisplayRow* displayRec = nullptr;
+    const CreatureModelRow* modelRec = nullptr;
     ComponentData data;
 
     if (CCharacterSelection::m_modelFrame && CCharacterSelection::m_modelFrame->m_model) {
@@ -423,9 +424,9 @@ void CCharacterSelection::ShowCharacter() {
     if (!CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_component) {
         newComponent = 1;
 
-        CreatureModelDataRec* playerRec = GetModelDataRec(CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_characterInfo.raceID, CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_characterInfo.sexID);
+        const CreatureModelRow* playerRec = GetModelDataRec(CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_characterInfo.raceID, CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_characterInfo.sexID);
 
-        if (!playerRec || !playerRec->m_ModelName) {
+        if (!playerRec || !playerRec->modelName) {
             return;
         }
 
@@ -440,7 +441,7 @@ void CCharacterSelection::ShowCharacter() {
         data.preferences.m_hairStyleId = info.hairStyleID;
         data.preferences.m_hairColorId = info.hairColorID;
         data.preferences.m_facialHairId = info.facialHairStyleID;
-        data.model2 = CCharacterSelection::m_modelFrame->GetScene()->CreateModel(playerRec->m_ModelName, 0);
+        data.model2 = CCharacterSelection::m_modelFrame->GetScene()->CreateModel(playerRec->modelName, 0);
         data.flags |= ComponentData::DATA_FLAGS::HIGH_RESOLUTION;
 
         CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_component->Init(&data, nullptr);
@@ -529,17 +530,17 @@ void CCharacterSelection::ShowCharacter() {
         CharacterSelectionDisplay* display = &CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex];
 
         if (display->m_characterInfo.petDisplayInfoID) {
-            displayRec = g_creatureDisplayInfoDB.GetRecord(display->m_characterInfo.petDisplayInfoID);
+            displayRec = CreatureLooks::FindDisplay(display->m_characterInfo.petDisplayInfoID);
 
             if (displayRec) {
-                modelRec = g_creatureModelDataDB.GetRecord(displayRec->m_modelID);
+                modelRec = CreatureLooks::ModelOf(*displayRec);
 
                 if (modelRec) {
                     if (display->m_petModel) {
                         display->m_petModel->Release();
                     }
 
-                    CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_petModel = CCharacterSelection::m_modelFrame->GetScene()->CreateModel(modelRec->m_ModelName, 0);
+                    CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_petModel = CCharacterSelection::m_modelFrame->GetScene()->CreateModel(modelRec->modelName, 0);
                 }
             }
         }
@@ -548,7 +549,7 @@ void CCharacterSelection::ShowCharacter() {
         CM2Model* petModel = current->m_petModel;
 
         if (petModel) {
-            float scale = modelRec->m_modelScale * displayRec->m_creatureModelScale;
+            float scale = modelRec->modelScale * displayRec->modelScale;
             CreatureFamilyRec* familyRec = g_creatureFamilyDB.GetRecord(current->m_characterInfo.petCreatureFamilyID);
 
             if (familyRec) {
@@ -571,7 +572,7 @@ void CCharacterSelection::ShowCharacter() {
             C44Matrix matrix(scale);
             CM2Model* scaledModel = CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_petModel;
             scaledModel->SetWorldTransform(matrix);
-            CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_petAlpha = displayRec->m_creatureModelAlpha * (1.0f / 255.0f);
+            CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_petAlpha = displayRec->modelAlpha * (1.0f / 255.0f);
             CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_petModel->SetFadeAlpha(CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_petAlpha);
         }
 

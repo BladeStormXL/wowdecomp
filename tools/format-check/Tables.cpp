@@ -5,6 +5,7 @@
 
 #include "tools/formats-test/Built.h"
 
+#include "game/data/tables/CreatureRows.h"
 #include "game/data/tables/GroundEffectRows.h"
 #include "game/data/tables/LightRows.h"
 #include "game/data/tables/LiquidRows.h"
@@ -54,6 +55,9 @@ void EachTable(Each&& each) {
     each(TableRules::NewerWins<LiquidMaterialRow>());
     each(TableRules::NewerWins<GroundEffectTextureRow>());
     each(TableRules::NewerWins<GroundEffectDoodadRow>());
+    each(TableRules::NewerWins<CreatureModelRow>());
+    each(TableRules::NewerWins<CreatureDisplayRow>());
+    each(TableRule<CreatureDisplayGeosetRow>{});
 }
 
 /// The files of a table in a folder, in the order the client reads them: the 3.3.5 file, the newer file of the
@@ -376,52 +380,29 @@ unsigned StockRowsChanged(const std::filesystem::path& folder, const Table<Row>&
     return differ;
 }
 
-/// A row with members only one of two files has, element by element.
-struct HalvesRow {
-    uint32_t id = 0;
-    uint32_t both = 0;
-    uint32_t list[4] = {};
-    const char* onlyStock = "";
-    const char* onlyNewer = "";
-    float newerNumber = 0.0f;
-};
-
-/// Where the newer file wins: its row, with what it has no column for taken from the row of the 3.3.5 file.
-void TestFilling() {
+/// Where the newer file wins: its row, as its file has it, and the row of the 3.3.5 file kept apart, whole.
+void TestNewerWins() {
     std::vector<ReadReport> refused;
     TableRule<GroundEffectDoodadRow> wins;
     wins.modernWins = true;
 
-    // One row and another, member by member: an element the file of the row has stays, a 0 too.
-    {
-        static constexpr RowColumn NEWER[] = {
-            { offsetof(HalvesRow, id), COLUMN_ID, 1, ColumnKind::U32 },   { offsetof(HalvesRow, both), 0, 1, ColumnKind::U32 },        { offsetof(HalvesRow, list), 1, 2, ColumnKind::U32 },
-            { offsetof(HalvesRow, onlyNewer), 2, 1, ColumnKind::Text },  { offsetof(HalvesRow, newerNumber), 3, 1, ColumnKind::F32 },
-        };
-        static constexpr RowColumn STOCK[] = {
-            { offsetof(HalvesRow, id), 0, 1, ColumnKind::U32 }, { offsetof(HalvesRow, both), 1, 1, ColumnKind::U32 }, { offsetof(HalvesRow, list), 2, 4, ColumnKind::U32 }, { offsetof(HalvesRow, onlyStock), 6, 1, ColumnKind::Text },
-        };
-        HalvesRow newer{ 7, 0, { 0, 12, 0, 0 }, "", "newer", 2.5f };
-        const HalvesRow stock{ 7, 31, { 21, 22, 23, 24 }, "stock", "", 0.0f };
-        FillLacking<HalvesRow>(newer, NEWER, stock, STOCK);
-        CHECK(newer.id == 7 && newer.both == 0 && newer.list[0] == 0 && newer.list[1] == 12 && newer.list[2] == 23 && newer.list[3] == 24);
-        CHECK(newer.onlyStock == stock.onlyStock && std::string_view(newer.onlyNewer) == "newer" && newer.newerNumber == 2.5f);
-        // The other way: nothing of the newer row but what the 3.3.5 file lacks.
-        HalvesRow old = stock;
-        FillLacking<HalvesRow>(old, STOCK, HalvesRow{ 7, 99, { 1, 2, 3, 4 }, "x", "newer", 2.5f }, NEWER);
-        CHECK(old.both == 31 && old.list[0] == 21 && old.list[3] == 24 && std::string_view(old.onlyStock) == "stock" && std::string_view(old.onlyNewer) == "newer" && old.newerNumber == 2.5f);
-    }
+    // The newer files of the lights, of the liquids and of the textures of ground effects give every member the 3.3.5
+    // files give: the newer row says all its 3.3.5 row says. The models and the looks of creatures have members only the 3.3.5 file gives, and a ground
+    // effect has its path: there a newer row leaves them empty, and the 3.3.5 row is asked.
+    CHECK(NewerCoversStock<LightRow>() && NewerCoversStock<LightParamsRow>() && NewerCoversStock<LightSkyboxRow>());
+    CHECK(NewerCoversStock<LiquidTypeRow>() && NewerCoversStock<LiquidMaterialRow>() && NewerCoversStock<GroundEffectTextureRow>());
+    CHECK(!NewerCoversStock<GroundEffectDoodadRow>() && !NewerCoversStock<CreatureModelRow>() && !NewerCoversStock<CreatureDisplayRow>());
     const std::vector<std::byte> stock = MakeStock(3, { { 1, "one.m2", 4 }, { 5, "five.m2", 2 }, { 3, "", 1 } });
     const std::vector<std::byte> modern = MakeDoodads({ { 5, 555, 0, 1.5f }, { 9, 999, 6, 2.0f } });
-    // Both files: the row of the id both have is the newer one, its path that of the 3.3.5 row; a flag at 0 in the
-    // newer file is 0. A row one file has is the row of that file.
+    // Both files: the row of the id both have is the newer one, as its file has it: no path, which only the 3.3.5
+    // file has, and a flag at 0 in the newer file is 0. A row one file has is the row of that file.
     {
         Table<GroundEffectDoodadRow> table, alone;
         CHECK(table.Load({ { "stock", stock }, { "modern", modern } }, wins, refused) && refused.empty());
         CHECK(alone.Load({ { "stock", stock } }, wins, refused) && refused.empty());
         const GroundEffectDoodadRow* five = table.Find(5);
         CHECK(table.Rows().size() == 4 && five && table.KindOf(*five) == SourceKind::Modern && five->model == 555 && five->flags == 0 && five->animScale == 1.5f && five->pushScale == 0.5f);
-        CHECK(five && std::string_view(five->path) == "five.m2");
+        CHECK(five && std::string_view(five->path).empty());
         // The row that lost the id is whole, and its own.
         const GroundEffectDoodadRow* lost = table.FindOf(SourceKind::Stock, 5);
         CHECK(lost && lost != five && lost->flags == 2 && lost->model == 0 && lost->animScale == 0.0f && std::string_view(lost->path) == "five.m2" && SameMembers(*lost, *alone.Find(5)));
@@ -475,11 +456,11 @@ void TestFilling() {
             }
         }
     }
-    // Two records of one id in the 3.3.5 file: the newer row takes from the last, the one the id finds in that file.
+    // Two records of one id in the 3.3.5 file: the newer row takes from neither, and the id finds the last in that file.
     {
         Table<GroundEffectDoodadRow> table;
         CHECK(table.Load({ { "stock", MakeStock(3, { { 5, "first.m2", 1 }, { 6, "six.m2", 0 }, { 5, "last.m2", 2 } }) }, { "modern", modern } }, wins, refused));
-        CHECK(std::string_view(table.Find(5)->path) == "last.m2" && table.Find(5)->model == 555 && std::string_view(table.Find(6)->path) == "six.m2");
+        CHECK(std::string_view(table.Find(5)->path).empty() && table.Find(5)->model == 555 && std::string_view(table.Find(6)->path) == "six.m2");
         // The row that lost the id is the same record: the last one.
         const GroundEffectDoodadRow* lost = table.FindOf(SourceKind::Stock, 5);
         CHECK(lost && std::string_view(lost->path) == "last.m2" && lost->flags == 2 && lost->model == 0);
@@ -490,11 +471,12 @@ void TestFilling() {
         CHECK(table.Load({ { "stock", stock }, { "modern", modern } }, {}, refused));
         CHECK(table.Find(5)->model == 0 && table.Find(5)->flags == 2 && table.FindOf(SourceKind::Modern, 5)->model == 555 && std::string_view(table.FindOf(SourceKind::Modern, 5)->path).empty());
     }
-    // A language and the 3.3.5 file: the row of the language wins, and is filled like any newer row.
+    // A language and the 3.3.5 file: the row of the language wins, as its file has it like any newer row.
     {
         Table<GroundEffectDoodadRow> table;
         CHECK(table.Load({ { "stock", stock }, { "frFR", MakeDoodads({ { 5, 50, 1, 1.0f } }) }, { "base", modern } }, wins, refused));
-        CHECK(table.Rows().size() == 4 && table.Find(5)->model == 50 && std::string_view(table.Find(5)->path) == "five.m2" && table.Find(9)->model == 999);
+        CHECK(table.Rows().size() == 4 && table.Find(5)->model == 50 && std::string_view(table.Find(5)->path).empty() && table.Find(9)->model == 999);
+        CHECK(std::string_view(table.FindOf(SourceKind::Stock, 5)->path) == "five.m2");
     }
 }
 
@@ -657,9 +639,16 @@ int CommandTables(const std::vector<std::string>& arguments) {
         }
     }
 
+    // What a newer row says of what its 3.3.5 row says, for the tables read from both kinds of file.
+    EachTable([&]<class Row>(const TableRule<Row>&) {
+        if constexpr (ReadsStock<Row>) {
+            std::printf("%s: the newer file %s\n", Row::LAYOUT.name, NewerCoversStock<Row>() ? "gives every member the 3.3.5 file gives" : "has no column for some members the 3.3.5 file gives; a newer row keeps them empty");
+        }
+    });
+
     std::printf("joins on tables made in code\n");
     TestJoins();
-    TestFilling();
+    TestNewerWins();
     std::printf("    %d checks failed\n", s_failed);
 
     if (seconds != 0) {

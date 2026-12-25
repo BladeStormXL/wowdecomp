@@ -81,8 +81,8 @@ class NameCache;
 struct SpellCastTargetPoint;
 class PendingSpellCastData;
 class CreatureDisplayInfoExtraRec;
-class CreatureDisplayInfoRec;
-class CreatureModelDataRec;
+struct CreatureDisplayRow;
+struct CreatureModelRow;
 class CreatureSoundDataRec;
 class CreatureStats_C;
 class UnitBloodLevelsRec;
@@ -571,7 +571,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     uint32_t GetCurrentMountAnimId() const;
     void GetCurrentAnimationInfo(M2BoneSequenceInfo* mount, M2BoneSequenceInfo* base, M2BoneSequenceInfo* torso, BOOL keepFinished) const;
     int32_t FindDefaultAnimForTier(int32_t tier, uint32_t* anim) const;
-    CreatureModelDataRec* GetModelData() const;
+    const CreatureModelRow* GetModelData() const;
     BOOL CanBeLooted(uint32_t time) const;
     void ModifyPredictedHealth(int32_t delta);
     void InitPredictedPower();
@@ -813,8 +813,8 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     const char* GetVisibleUnitName(const char** realm, int32_t followOverride);
     void SetCharacterModel(CM2Model* model);
     float GetModelScale(uint32_t displayId);
-    float GetScaledModelScale(const CreatureDisplayInfoRec* displayInfo, const CreatureModelDataRec* modelData, float* modelScale);
-    float GetModelScale(const CreatureDisplayInfoRec* displayInfo, const CreatureModelDataRec* modelData);
+    float GetScaledModelScale(const CreatureDisplayRow* displayInfo, const CreatureModelRow* modelData, float* modelScale);
+    float GetModelScale(const CreatureDisplayRow* displayInfo, const CreatureModelRow* modelData);
     void OnMoveUpdate(uint32_t time, int32_t spline, BOOL postInit);
     void UpdateFlightStatus(uint32_t time);
     void UpdateSwimmingStatus(uint32_t time, int32_t spline);
@@ -836,6 +836,9 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void ApplyModelFade();
     void ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32_t flying);
     int32_t InitializeComponent();
+    /// Sees whether the model the unit loaded can be drawn here, and takes its look again when the look means another
+    /// model now. False when that is not known yet.
+    bool SettleLook();
     void MountTransitionSetCharacterTransform(float elapsed);
     void UpdateMountTransitionModel();
     int32_t DisplayInfoNeedsUpdate();
@@ -877,7 +880,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void SetPredictedPower(POWER_TYPE powerType, int32_t value);
     void SetSheatheState(WEAPONMODE weaponMode, BOOL instant, BOOL noSend);
     void UpdateClientStandState(UNITSTANDSTATE standState);
-    void UpdateModelScale(const CreatureModelDataRec* modelRec);
+    void UpdateModelScale(const CreatureModelRow* modelRec);
     void UpdateScriptRegistration();
     void UpdateUnitNameColor();
     void UpdateBreathState(uint32_t time);

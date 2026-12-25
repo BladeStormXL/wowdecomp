@@ -394,9 +394,9 @@ static KeptFade FadeKeptBy(const CGObject_C* object) {
 
 static Kept KeptBy(const CGUnit_C* unit) {
     Kept kept = {};
-    kept.display = unit->m_appearance->m_displayInfo ? unit->m_appearance->m_displayInfo->m_ID : 0;
+    kept.display = unit->m_appearance->m_displayInfo ? unit->m_appearance->m_displayInfo->id : 0;
     kept.extra = unit->m_appearance->m_displayInfoExtra ? unit->m_appearance->m_displayInfoExtra->m_ID : 0;
-    kept.modelData = unit->m_appearance->m_modelData ? unit->m_appearance->m_modelData->m_ID : 0;
+    kept.modelData = unit->m_appearance->m_modelData ? unit->m_appearance->m_modelData->id : 0;
     kept.sound = unit->m_appearance->m_soundData ? unit->m_appearance->m_soundData->m_ID : 0;
     kept.soundOverride = unit->m_appearance->m_soundDataOverride ? unit->m_appearance->m_soundDataOverride->m_ID : 0;
     kept.blood = unit->m_appearance->m_bloodRec ? unit->m_appearance->m_bloodRec->m_ID : 0;

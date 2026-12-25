@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <span>
 #include <vector>
@@ -30,6 +31,7 @@
 #include "game/data/cache/CreatureStats_C.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/db/DBClient.h"
+#include "game/data/tables/CreatureLooks.h"
 #include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/AreaGroupRec.h"
 #include "game/data/records/AreaTableRec.h"
@@ -916,8 +918,8 @@ void CGUnit_C::UpdateDisplay(uint32_t now) {
     }
 }
 
-static float GetExtraDisplayScale(const CreatureDisplayInfoRec* displayInfo) {
-    CreatureDisplayInfoExtraRec* extra = g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->m_extendedDisplayInfoID);
+static float GetExtraDisplayScale(const CreatureDisplayRow* displayInfo) {
+    CreatureDisplayInfoExtraRec* extra = g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->extendedDisplayInfoId);
 
     if (!extra) {
         return 1.0f;
@@ -943,17 +945,17 @@ static float GetExtraDisplayScale(const CreatureDisplayInfoRec* displayInfo) {
         }
     }
 
-    CreatureDisplayInfoRec* rec = g_creatureDisplayInfoDB.GetRecord(displayId);
+    const CreatureDisplayRow* rec = CreatureLooks::FindDisplay(displayId);
 
-    return rec ? rec->m_creatureModelScale : 1.0f;
+    return rec ? rec->modelScale : 1.0f;
 }
 
-float CGUnit_C::GetModelScale(const CreatureDisplayInfoRec* displayInfo, const CreatureModelDataRec* modelData) {
+float CGUnit_C::GetModelScale(const CreatureDisplayRow* displayInfo, const CreatureModelRow* modelData) {
     STORM_ASSERT(displayInfo);
     STORM_ASSERT(modelData);
 
     CreatureFamilyRec* family = g_creatureFamilyDB.GetRecord(this->m_stats ? this->m_stats->m_family : 0);
-    float scale = GetExtraDisplayScale(displayInfo) * displayInfo->m_creatureModelScale * modelData->m_modelScale;
+    float scale = GetExtraDisplayScale(displayInfo) * displayInfo->modelScale * modelData->modelScale;
     float fraction = 0.0f;
 
     if (scale <= 0.0f) {
@@ -1060,7 +1062,7 @@ int32_t CGUnit_C::DisplayInfoNeedsUpdate() {
         displayId = this->m_unit->unitFieldDisplayid;
     }
 
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(displayId);
+    const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(displayId);
 
     if (!displayInfo) {
         SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "NOUNITDISPLAYID|%d|%s", displayId, this->GetUnitName(nullptr, 1));
@@ -1071,8 +1073,9 @@ int32_t CGUnit_C::DisplayInfoNeedsUpdate() {
         return 0;
     }
 
-    if (displayInfo->m_extendedDisplayInfoID == this->m_appearance->m_displayInfo->m_extendedDisplayInfoID && g_creatureModelDataDB.GetRecord(displayInfo->m_modelID) == this->m_appearance->m_modelData) {
-        return g_creatureSoundDataDB.GetRecord(displayInfo->m_soundID) != this->m_appearance->m_soundData;
+    if (displayInfo->extendedDisplayInfoId == this->m_appearance->m_displayInfo->extendedDisplayInfoId && CreatureLooks::ModelOf(*displayInfo) == this->m_appearance->m_modelData) {
+        const CreatureDisplayRow* stockDisplay = CreatureLooks::Stock(displayInfo);
+        return g_creatureSoundDataDB.GetRecord(stockDisplay ? stockDisplay->soundId : 0) != this->m_appearance->m_soundData;
     }
 
     return 1;
@@ -1101,7 +1104,7 @@ void CGUnit_C::UpdateDisplayInfo(BOOL force) {
 
     this->KillCreatureLoopSound();
 
-    const CreatureModelDataRec* oldModelData = this->m_appearance->m_modelData;
+    const CreatureModelRow* oldModelData = this->m_appearance->m_modelData;
     this->RefreshDataPointers();
     this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TORSO_BONES;
     this->m_splitBone = -1;
@@ -1129,7 +1132,7 @@ void CGUnit_C::UpdateDisplayInfo(BOOL force) {
     model->SetEventCallback(&CGUnit_C::AnimEventCallback, this->m_obj->m_guid.m_guid);
     this->SetCharacterModel(model);
     model->Release();
-    model->m_runtimeFlags = (model->m_runtimeFlags & ~M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES) | ((this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::FORCE_PROJECTED_TEXTURES) ? M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES : M2_FLAGS::M2_NONE);
+    model->m_runtimeFlags = (model->m_runtimeFlags & ~M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES) | ((this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::FORCE_PROJECTED_TEXTURES) ? M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES : M2_FLAGS::M2_NONE);
     this->UpdateModelScale(oldModelData);
     this->Animate(0.0f);
     model->ForceAnimate();
@@ -1137,11 +1140,12 @@ void CGUnit_C::UpdateDisplayInfo(BOOL force) {
     CCharacterComponent::ApplyMonsterGeosets(this->m_worldModel, this->m_appearance->m_displayInfo);
     CCharacterComponent::ReplaceMonsterSkin(this->m_worldModel, this->m_appearance->m_displayInfo, this->m_appearance->m_modelData);
 
-    const CreatureModelDataRec* modelData = this->m_appearance->m_modelData;
-    this->m_footprintTextureId = modelData->m_footprintTextureID;
-    this->m_footprintLength = modelData->m_footprintTextureWidth * 0.027777778f;
-    this->m_footprintWidth = 0.027777778f * modelData->m_footprintTextureLength;
-    this->m_footprintParticleScale = modelData->m_footprintParticleScale;
+    const CreatureModelRow* modelData = this->m_appearance->m_modelData;
+    const CreatureModelRow* stockModel = CreatureLooks::Stock(this->m_appearance->m_displayInfo, modelData);
+    this->m_footprintTextureId = stockModel ? stockModel->footprintTextureId : 0;
+    this->m_footprintLength = modelData->footprintTextureWidth * 0.027777778f;
+    this->m_footprintWidth = 0.027777778f * modelData->footprintTextureLength;
+    this->m_footprintParticleScale = modelData->footprintParticleScale;
     this->CheckLoopSound();
 
     if (this->m_obj->m_guid == CGWorldFrame::GetActiveCamera()->m_targetGUID) {
@@ -1168,7 +1172,7 @@ void CGUnit_C::UpdateDisplayInfo(BOOL force) {
     this->m_smoothFacingTarget = facing;
     this->m_smoothSwimRoll = 0.0f;
 
-    if (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_TORSO_SPLIT) {
+    if (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::NO_TORSO_SPLIT) {
         this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_NO_TORSO_SPLIT;
     } else {
         this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_NO_TORSO_SPLIT;
@@ -1177,7 +1181,7 @@ void CGUnit_C::UpdateDisplayInfo(BOOL force) {
     this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_RESET_ON_DISPLAY_CHANGE;
     this->m_specialIdleAnim = INVALID_ANIMATION;
 
-    if (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::DISABLE_HIGHLIGHT) {
+    if (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::DISABLE_HIGHLIGHT) {
         this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_HIGHLIGHT_SUPPRESSED;
     } else {
         this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_HIGHLIGHT_SUPPRESSED;
@@ -5833,7 +5837,7 @@ const char* CGUnit_C::GetDisplayBakeName() const {
 
 const char* CGUnit_C::GetPortraitTextureName() const {
     if (this->m_appearance->m_displayInfo) {
-        return this->m_appearance->m_displayInfo->m_portraitTextureName;
+        return this->m_appearance->m_displayInfo->portraitTextureName;
     }
 
     return nullptr;
@@ -5875,7 +5879,7 @@ void CGUnit_C::SetCastingAnim(bool enable) {
 
 float CGUnit_C::GetBaseAlpha() const {
     if (this->m_appearance->m_displayInfo) {
-        return this->m_appearance->m_displayInfo->m_creatureModelAlpha * (1.0f / 255.0f);
+        return this->m_appearance->m_displayInfo->modelAlpha * (1.0f / 255.0f);
     }
 
     return 1.0f;
@@ -6157,20 +6161,22 @@ void CGUnit_C::UpdateInteractIconScale() {
 }
 
 const CreatureSoundDataRec* CGUnit_C::GetMountSoundDataRec() const {
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->Mount().m_displayId);
+    const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(this->Mount().m_displayId);
 
     if (!displayInfo) {
         return nullptr;
     }
 
-    CreatureSoundDataRec* soundData = g_creatureSoundDataDB.GetRecord(displayInfo->m_soundID);
+    // The sounds are those the 3.3.5 files give the look: the newer files name rows of a table the client does not read.
+    const CreatureDisplayRow* stockDisplay = CreatureLooks::Stock(displayInfo);
+    CreatureSoundDataRec* soundData = stockDisplay ? g_creatureSoundDataDB.GetRecord(stockDisplay->soundId) : nullptr;
 
     if (soundData) {
         return soundData;
     }
 
-    CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
-    return g_creatureSoundDataDB.GetRecord(modelData->m_soundID);
+    const CreatureModelRow* stockModel = CreatureLooks::Stock(displayInfo, CreatureLooks::ModelOf(*displayInfo));
+    return stockModel ? g_creatureSoundDataDB.GetRecord(stockModel->soundId) : nullptr;
 }
 
 int32_t __stdcall CGUnit_C::GetRecordForTitle(int32_t maskId) {
@@ -6222,7 +6228,7 @@ UNITSTANDSTATE CGUnit_C::GetClientStandState() const {
 }
 
 BOOL CGUnit_C::HasBakedNpcTexture() const {
-    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->m_flags & CreatureDisplayInfoExtraRec::EXTRA_FLAGS::HAS_BAKED_TEXTURE)) {
+    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->m_flags & CreatureDisplayInfoExtraRec::EXTRA_FLAGS::HAS_BAKED_TEXTURE)) {
         return TRUE;
     }
 
@@ -6664,24 +6670,24 @@ int32_t CGUnit_C::FindDefaultAnimForTier(int32_t tier, uint32_t* anim) const {
     return 1;
 }
 
-CreatureModelDataRec* CGUnit_C::GetModelData() const {
+const CreatureModelRow* CGUnit_C::GetModelData() const {
     int32_t displayId = this->m_appearance->m_displayId;
 
     if (!displayId || this->m_unit->unitFieldNativedisplayid != this->m_unit->unitFieldDisplayid) {
         displayId = this->m_unit->unitFieldDisplayid;
     }
 
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(displayId);
+    const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(displayId);
 
     if (!displayInfo) {
         SysMsgPrintf(SYSMSG_WARNING, SYSMSG_FILTER_WORLD, "NOCREATUREDISPLAYIDFOUND|%d", displayId);
         return nullptr;
     }
 
-    CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
+    const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
 
     if (!modelData) {
-        SysMsgPrintf(SYSMSG_WARNING, SYSMSG_FILTER_MODELS, "INVALIDDISPLAYMODELRECORD|%d|%d", displayInfo->m_modelID, displayInfo->m_ID);
+        SysMsgPrintf(SYSMSG_WARNING, SYSMSG_FILTER_MODELS, "INVALIDDISPLAYMODELRECORD|%d|%d", displayInfo->modelId, displayInfo->id);
         return nullptr;
     }
 
@@ -6736,11 +6742,11 @@ BOOL CGUnit_C::UsesNpcBakedTexture() const {
         return FALSE;
     }
 
-    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->m_flags & CreatureDisplayInfoExtraRec::EXTRA_FLAGS::HAS_BAKED_TEXTURE)) {
+    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->m_flags & CreatureDisplayInfoExtraRec::EXTRA_FLAGS::HAS_BAKED_TEXTURE)) {
         return TRUE;
     }
 
-    if (!this->m_appearance->m_displayInfoExtra && (this->m_obj->m_type & TYPE_PLAYER) && (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL)) {
+    if (!this->m_appearance->m_displayInfoExtra && (this->m_obj->m_type & TYPE_PLAYER) && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL)) {
         return TRUE;
     }
 
@@ -6835,7 +6841,7 @@ BOOL CGUnit_C::IsControlledByViewer() const {
 }
 
 BOOL CGUnit_C::CanEquipItemsInThisForm() const {
-    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->m_flags & CreatureDisplayInfoExtraRec::EXTRA_FLAGS::HAS_BAKED_TEXTURE)) {
+    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->m_flags & CreatureDisplayInfoExtraRec::EXTRA_FLAGS::HAS_BAKED_TEXTURE)) {
         return TRUE;
     }
 
@@ -7068,10 +7074,10 @@ BOOL Packet_SMSG_PET_DISMISS_SOUND(void* param, NETMESSAGE msgId, uint32_t time,
     msg->Get(position.y);
     msg->Get(position.z);
 
-    CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(modelId);
+    const CreatureModelRow* modelData = CreatureLooks::Stock(nullptr, CreatureLooks::FindModel(static_cast<int32_t>(modelId)));
 
     if (modelData) {
-        CreatureSoundDataRec* soundData = g_creatureSoundDataDB.GetRecord(modelData->m_soundID);
+        CreatureSoundDataRec* soundData = g_creatureSoundDataDB.GetRecord(modelData->soundId);
 
         if (soundData && soundData->m_soundPetDismissID) {
             position.z = position.z + 1.0f;
@@ -7473,7 +7479,7 @@ BOOL CGUnit_C::ChooseMovementAnim(uint32_t selectionMask, uint32_t* anim) const 
 }
 
 float CGUnit_C::GetStandHeight() const {
-    const CreatureModelDataRec* modelData = this->m_appearance->m_modelData;
+    const CreatureModelRow* modelData = this->m_appearance->m_modelData;
 
     if (!modelData) {
         modelData = this->GetModelData();
@@ -7483,15 +7489,15 @@ float CGUnit_C::GetStandHeight() const {
         }
     }
 
-    float height = modelData->m_geoBoxMaxZ - modelData->m_geoBoxMinZ;
+    float height = modelData->geoBox[5] - modelData->geoBox[2];
     return this->GetTrueScale() * height;
 }
 
 int32_t CGUnit_C::GetModelFileName(const char** name) const {
-    CreatureModelDataRec* modelData = this->GetModelData();
+    const CreatureModelRow* modelData = this->GetModelData();
 
     if (modelData) {
-        *name = modelData->m_ModelName;
+        *name = modelData->modelName;
         return *name != nullptr;
     }
 
@@ -7634,23 +7640,23 @@ CAaBox CGUnit_C::GetStandBox() const {
     box.t.y = 0.0f;
     box.t.z = 0.0f;
 
-    const CreatureModelDataRec* modelData = this->m_appearance->m_modelData;
+    const CreatureModelRow* modelData = this->m_appearance->m_modelData;
 
     if (modelData || (modelData = this->GetModelData())) {
-        box = *reinterpret_cast<const CAaBox*>(&modelData->m_geoBoxMinX);
+        box = CAaBox(C3Vector(modelData->geoBox[0], modelData->geoBox[1], modelData->geoBox[2]), C3Vector(modelData->geoBox[3], modelData->geoBox[4], modelData->geoBox[5]));
     }
 
     if (this->m_unit->unitFieldMountdisplayid > 0) {
-        CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->Mount().m_displayId);
+        const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(this->Mount().m_displayId);
 
         if (displayInfo) {
-            CreatureModelDataRec* mountModel = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
+            const CreatureModelRow* mountModel = CreatureLooks::ModelOf(*displayInfo);
 
             if (mountModel) {
-                float offset = mountModel->m_mountHeight - (box.t.z - box.b.z) * 0.5f;
+                float offset = mountModel->mountHeight - (box.t.z - box.b.z) * 0.5f;
                 box.b.z = box.b.z + offset;
                 box.t.z = offset + box.t.z;
-                box |= *reinterpret_cast<const CAaBox*>(&mountModel->m_geoBoxMinX);
+                box |= CAaBox(C3Vector(mountModel->geoBox[0], mountModel->geoBox[1], mountModel->geoBox[2]), C3Vector(mountModel->geoBox[3], mountModel->geoBox[4], mountModel->geoBox[5]));
             }
         }
     }
@@ -7999,7 +8005,8 @@ void CGUnit_C::PlayNPCSound(bool greeting) {
         return;
     }
 
-    NPCSoundsRec* sounds = g_npcSoundsDB.GetRecord(this->m_appearance->m_displayInfo->m_npcsoundID);
+    const CreatureDisplayRow* stockDisplay = CreatureLooks::Stock(this->m_appearance->m_displayInfo);
+    NPCSoundsRec* sounds = g_npcSoundsDB.GetRecord(stockDisplay ? stockDisplay->npcSoundId : 0);
 
     if (!sounds) {
         return;
@@ -8019,17 +8026,17 @@ bool CGUnit_C::CanCurrentFormMount() const {
         return true;
     }
 
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->m_unit->unitFieldDisplayid);
-    CreatureDisplayInfoExtraRec* extra = displayInfo ? g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->m_extendedDisplayInfoID) : nullptr;
+    const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(this->m_unit->unitFieldDisplayid);
+    CreatureDisplayInfoExtraRec* extra = displayInfo ? g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->extendedDisplayInfoId) : nullptr;
 
     if (!extra) {
         return false;
     }
 
     if (displayInfo) {
-        CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
+        const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
 
-        if (modelData && (modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::CAN_MOUNT_WHILE_TRANSFORMED)) {
+        if (modelData && (modelData->flags & CreatureModelDataRec::MODEL_FLAGS::CAN_MOUNT_WHILE_TRANSFORMED)) {
             return true;
         }
     }
@@ -9164,32 +9171,42 @@ void CGUnit_C::RefreshDataPointers() {
         displayId = this->m_unit->unitFieldDisplayid;
     }
 
-    this->m_appearance->m_displayInfo = g_creatureDisplayInfoDB.GetRecord(displayId);
+    this->m_appearance->m_displayInfo = CreatureLooks::FindDisplay(displayId);
 
     if (!this->m_appearance->m_displayInfo) {
         SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "NOUNITDISPLAYID|%d|%s", displayId, this->GetUnitName(nullptr, 1));
-        this->m_appearance->m_displayInfo = g_creatureDisplayInfoDB.GetNumRecords() > 0 ? g_creatureDisplayInfoDB.m_records : nullptr;
+        this->m_appearance->m_displayInfo = CreatureLooks::First().display;
     }
 
     STORM_ASSERT(m_appearance->m_displayInfo);
 
-    const CreatureDisplayInfoRec* displayInfo = this->m_appearance->m_displayInfo;
-    this->m_appearance->m_displayInfoExtra = g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->m_extendedDisplayInfoID);
+    const CreatureDisplayRow* displayInfo = this->m_appearance->m_displayInfo;
+    this->m_appearance->m_displayInfoExtra = g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->extendedDisplayInfoId);
 
-    CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
+    // The race and the sex of the row are indexes into the tables of the looks of characters: a row that names a
+    // race the client has no row for, or a sex it does not know, is taken as no row.
+    if (this->m_appearance->m_displayInfoExtra && (!g_chrRacesDB.GetRecord(this->m_appearance->m_displayInfoExtra->m_DisplayRaceID) || this->m_appearance->m_displayInfoExtra->m_DisplaySexID >= UNITSEX_NONE || this->m_appearance->m_displayInfoExtra->m_DisplaySexID < 0)) {
+        this->m_appearance->m_displayInfoExtra = nullptr;
+    }
+
+    const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
     this->m_appearance->m_modelData = modelData;
     STORM_ASSERT(m_appearance->m_modelData);
 
-    this->m_appearance->m_soundData = g_creatureSoundDataDB.GetRecord(displayInfo->m_soundID);
+    // The sounds and the blood are those the 3.3.5 files give the look: the newer files name rows of tables the
+    // client does not read.
+    const CreatureDisplayRow* stockDisplay = CreatureLooks::Stock(displayInfo);
+    const CreatureModelRow* stockModel = CreatureLooks::Stock(displayInfo, modelData);
+    this->m_appearance->m_soundData = stockDisplay ? g_creatureSoundDataDB.GetRecord(stockDisplay->soundId) : nullptr;
 
     if (!this->m_appearance->m_soundData) {
-        this->m_appearance->m_soundData = g_creatureSoundDataDB.GetRecord(modelData->m_soundID);
+        this->m_appearance->m_soundData = stockModel ? g_creatureSoundDataDB.GetRecord(stockModel->soundId) : nullptr;
     }
 
-    this->m_appearance->m_bloodRec = g_unitBloodLevelsDB.GetRecord(displayInfo->m_bloodID);
+    this->m_appearance->m_bloodRec = stockDisplay ? g_unitBloodLevelsDB.GetRecord(stockDisplay->bloodId) : nullptr;
 
     if (!this->m_appearance->m_bloodRec) {
-        this->m_appearance->m_bloodRec = g_unitBloodLevelsDB.GetRecord(modelData->m_bloodID);
+        this->m_appearance->m_bloodRec = stockModel ? g_unitBloodLevelsDB.GetRecord(stockModel->bloodId) : nullptr;
 
         if (!this->m_appearance->m_bloodRec) {
             this->m_appearance->m_bloodRec = g_unitBloodLevelsDB.GetNumRecords() > 0 ? g_unitBloodLevelsDB.m_records : nullptr;
@@ -9208,13 +9225,13 @@ void CGUnit_C::RefreshDataPointers() {
         this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_USING_NATIVE_DISPLAY;
     }
 
-    if (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_TORSO_SPLIT) {
+    if (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::NO_TORSO_SPLIT) {
         this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_NO_TORSO_SPLIT;
     } else {
         this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_NO_TORSO_SPLIT;
     }
 
-    if (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::DISABLE_HIGHLIGHT) {
+    if (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::DISABLE_HIGHLIGHT) {
         this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_HIGHLIGHT_SUPPRESSED;
     } else {
         this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_HIGHLIGHT_SUPPRESSED;
@@ -9228,7 +9245,7 @@ void CGUnit_C::InitializeActivePlayerComponent() {
         return;
     }
 
-    if (this->m_appearance->m_modelData && (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && CGPlayer_C::s_displayId == this->m_unit->unitFieldDisplayid) {
+    if (this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && CGPlayer_C::s_displayId == this->m_unit->unitFieldDisplayid) {
         this->SetCharacterModel(CCharacterComponent::m_activePlayerComponent->m_data.model2);
         this->m_appearance->m_characterComponent = component;
         CCharacterComponent::m_activePlayerComponent = nullptr;
@@ -9263,7 +9280,7 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
         CCharacterComponent::ReplaceMonsterSkin(this->m_worldModel, this->m_appearance->m_displayInfo, this->m_appearance->m_modelData);
 
         if (this->m_appearance->m_modelData) {
-            this->m_worldModel->m_runtimeFlags = (this->m_worldModel->m_runtimeFlags & ~M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES) | ((this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::FORCE_PROJECTED_TEXTURES) ? M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES : M2_FLAGS::M2_NONE);
+            this->m_worldModel->m_runtimeFlags = (this->m_worldModel->m_runtimeFlags & ~M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES) | ((this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::FORCE_PROJECTED_TEXTURES) ? M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES : M2_FLAGS::M2_NONE);
         }
     }
 
@@ -9271,15 +9288,16 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
 
     STORM_ASSERT(m_appearance->m_modelData);
 
-    const CreatureModelDataRec* modelData = this->m_appearance->m_modelData;
-    this->m_footprintTextureId = modelData->m_footprintTextureID;
-    this->m_footprintLength = modelData->m_footprintTextureWidth * 0.027777778f;
-    this->m_footprintWidth = modelData->m_footprintTextureLength * 0.027777778f;
-    this->m_footprintParticleScale = modelData->m_footprintParticleScale;
+    const CreatureModelRow* modelData = this->m_appearance->m_modelData;
+    const CreatureModelRow* stockModel = CreatureLooks::Stock(this->m_appearance->m_displayInfo, modelData);
+    this->m_footprintTextureId = stockModel ? stockModel->footprintTextureId : 0;
+    this->m_footprintLength = modelData->footprintTextureWidth * 0.027777778f;
+    this->m_footprintWidth = modelData->footprintTextureLength * 0.027777778f;
+    this->m_footprintParticleScale = modelData->footprintParticleScale;
 
     this->CheckLoopSound();
 
-    if ((create.updateFlags & OBJECT_UPDATE_FLAGS::UPDATEFLAG_SELF) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && CGPlayer_C::s_displayId == this->m_unit->unitFieldDisplayid && this->m_appearance->m_characterComponent) {
+    if ((create.updateFlags & OBJECT_UPDATE_FLAGS::UPDATEFLAG_SELF) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && CGPlayer_C::s_displayId == this->m_unit->unitFieldDisplayid && this->m_appearance->m_characterComponent) {
         this->m_clientFlags &= ~(UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_MIRROR_IMAGE_DATA_PENDING | UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING);
         static_cast<CGPlayer_C*>(this)->RefreshVisibleItems();
     } else {
@@ -9418,13 +9436,13 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
 }
 
 float CGUnit_C::GetModelScale(uint32_t displayId) {
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(displayId);
+    const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(displayId);
 
     if (!displayInfo) {
         return 1.0f;
     }
 
-    CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
+    const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
 
     if (!modelData) {
         return 1.0f;
@@ -9565,6 +9583,8 @@ void CGUnit_C::Reenable() {
     this->UpdateObjectEffectMovementStates();
 }
 
+static void SettleLookLater(WOWGUID guid);
+
 void CGUnit_C::PostReenable() {
     CGObject_C::PostReenable();
     this->CheckLoopSound();
@@ -9578,6 +9598,11 @@ void CGUnit_C::PostReenable() {
     this->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
     this->DestroyUnitMount(1);
     this->UpdateDisplayInfo(0);
+
+    // A unit that left while it was not known whether its newer model can be drawn is asked again.
+    if (this->m_appearance->m_modelData && CreatureLooks::IsNewer(*this->m_appearance->m_modelData)) {
+        SettleLookLater(this->m_obj->m_guid);
+    }
 
     if (static_cast<int32_t>(this->m_unit->unitFieldMountdisplayid) > 0) {
         this->CreateUnitMount(1, 1);
@@ -10219,10 +10244,10 @@ void CGUnit_C::TryJumpOrAscend(uint32_t eventTime) {
 
     this->OnMovementInitiated(false, false);
 
-    CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(this->Mount().m_displayId);
-    CreatureModelDataRec* modelRec = displayRec ? g_creatureModelDataDB.GetRecord(displayRec->m_modelID) : nullptr;
+    const CreatureDisplayRow* displayRec = CreatureLooks::FindDisplay(this->Mount().m_displayId);
+    const CreatureModelRow* modelRec = displayRec ? CreatureLooks::ModelOf(*displayRec) : nullptr;
 
-    if ((modelRec && (modelRec->m_flags & CreatureModelDataRec::MODEL_FLAGS::CAN_JUMP_IN_PLACE_AS_MOUNT)) || this->Mount().m_displayId <= 0 || (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING) || (this->GetCanFly()) || ((this->m_movement->m_flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK) && !this->m_movementData.IsGravityDisabled())) {
+    if ((modelRec && (modelRec->flags & CreatureModelDataRec::MODEL_FLAGS::CAN_JUMP_IN_PLACE_AS_MOUNT)) || this->Mount().m_displayId <= 0 || (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING) || (this->GetCanFly()) || ((this->m_movement->m_flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK) && !this->m_movementData.IsGravityDisabled())) {
         this->m_movementData.OnJumpLocal(eventTime);
         return;
     }
@@ -13192,7 +13217,6 @@ void CGUnit_C::SetLocalClientControl(bool control) {
 }
 
 int32_t CGUnit_C::InitializeExtendedDisplay(CGPlayer_C* player, BOOL hasDisplayInfo) {
-    this->m_appearance->m_characterComponent = CCharacterComponent::AllocComponent();
     ComponentData data;
 
     if (hasDisplayInfo) {
@@ -13246,6 +13270,8 @@ int32_t CGUnit_C::InitializeExtendedDisplay(CGPlayer_C* player, BOOL hasDisplayI
         CCharacterComponent::ValidateComponentData(&data, COMPONENT_CONTEXT_2);
     }
 
+    // Made only here: a way out above leaves the unit without a component, not with one that has no model.
+    this->m_appearance->m_characterComponent = CCharacterComponent::AllocComponent();
     this->m_appearance->m_characterComponent->Init(&data, nullptr);
     return 1;
 }
@@ -13260,6 +13286,69 @@ void CGUnit_C::ApplyComponentItemsFromEffects() {
 
         effect = next;
     }
+}
+
+// The units that loaded a model of the newer file of which it is not known yet whether it can be drawn on this map.
+// Each is asked between two frames, where a unit may change its model, and no more than four times a second.
+static std::vector<WOWGUID> s_looksToSettle;
+
+static int32_t SettleLooks(const void* data, void* param) {
+    static uint32_t s_asked = 0;
+    const uint32_t now = OsGetAsyncTimeMs();
+
+    if (s_looksToSettle.empty() || now - s_asked < 250) {
+        return 1;
+    }
+
+    s_asked = now;
+    std::vector<WOWGUID> units;
+    units.swap(s_looksToSettle);
+
+    for (const WOWGUID guid : units) {
+        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+
+        if (unit && !unit->SettleLook()) {
+            s_looksToSettle.push_back(guid);
+        }
+    }
+
+    return 1;
+}
+
+static void SettleLookLater(WOWGUID guid) {
+    static bool registered = false;
+
+    if (!registered) {
+        registered = true;
+        EventRegisterEx(EVENT_ID_POLL, &SettleLooks, nullptr, EVENT_PRIORITY_NORMAL);
+    }
+
+    // A unit that comes back in range may still wait from before it left.
+    if (std::find(s_looksToSettle.begin(), s_looksToSettle.end(), guid) == s_looksToSettle.end()) {
+        s_looksToSettle.push_back(guid);
+    }
+}
+
+bool CGUnit_C::SettleLook() {
+    const CreatureDisplayRow* display = this->m_appearance->m_displayInfo;
+    const CreatureModelRow* model = this->m_appearance->m_modelData;
+
+    if (!display || !model || !this->m_worldModel) {
+        return true;
+    }
+
+    if (CreatureLooks::Watch(*model, *this->m_worldModel) == CreatureLooks::Watched::AskAgain) {
+        return false;
+    }
+
+    // The model the unit loaded is no longer the one of its look: it takes its look again.
+    const CreatureLook look = CreatureLooks::Find(static_cast<int32_t>(display->id));
+
+    if (look && look.model != model) {
+        this->UpdateDisplayInfo(1);
+    }
+
+    return true;
 }
 
 int32_t CGUnit_C::InitializeComponent() {
@@ -13291,7 +13380,7 @@ int32_t CGUnit_C::InitializeComponent() {
         if (!result) {
             return result;
         }
-    } else if ((this->m_obj->m_type & TYPE_PLAYER) && (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL)) {
+    } else if ((this->m_obj->m_type & TYPE_PLAYER) && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL)) {
         this->InitializeExtendedDisplay(static_cast<CGPlayer_C*>(this), 0);
     }
 
@@ -13312,6 +13401,12 @@ int32_t CGUnit_C::InitializeComponent() {
     }
 
     this->ApplyComponentItemsFromEffects();
+
+    // A model of the newer file: whether it can be drawn here is seen once it is loaded, between two frames.
+    if (this->m_appearance->m_modelData && CreatureLooks::IsNewer(*this->m_appearance->m_modelData)) {
+        SettleLookLater(this->m_obj->m_guid);
+    }
+
     CGGameUI::UnitModelUpdate(this->m_obj->m_guid, UI_MODEL_UPDATE_ALL);
     return 1;
 }
@@ -13332,7 +13427,7 @@ void CGUnit_C::BowModelLoaded(CM2Model* model, void* arg) {
 }
 
 BOOL CGUnit_C::ShowRangedWeapon(bool sheathed, bool* rightHand) {
-    if (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS) {
+    if (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS) {
         return FALSE;
     }
 
@@ -14456,7 +14551,7 @@ void CGUnit_C::ApplyModelFade() {
     this->DoFade(alpha, time);
 }
 
-void CGUnit_C::UpdateModelScale(const CreatureModelDataRec* modelRec) {
+void CGUnit_C::UpdateModelScale(const CreatureModelRow* modelRec) {
     float oldScale = this->m_appearance->m_modelScale;
     this->m_appearance->m_modelScale = this->GetModelScale(this->m_unit->unitFieldDisplayid);
     float scale;
@@ -16177,7 +16272,7 @@ void CGUnit_C::PlaySpellVisualKit_HandleWeapons(const SpellRec* spell, const Spe
     }
 #endif
 
-    if (effectName && !(this->GetModelData()->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS)) {
+    if (effectName && !(this->GetModelData()->flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS)) {
         if (!spell || !(spell->m_attributes & SPELL_ATTR0::SPELL_ATTR0_DO_NOT_SHEATH)) {
             this->SetSheatheState(WEAPONMODE_SHEATHEDMODE, TRUE, FALSE);
         }
@@ -16194,7 +16289,7 @@ void CGUnit_C::PlaySpellVisualKit_HandleWeapons(const SpellRec* spell, const Spe
     }
 #endif
 
-    if (effectName && !(this->GetModelData()->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS)) {
+    if (effectName && !(this->GetModelData()->flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS)) {
         if (!spell || !(spell->m_attributes & SPELL_ATTR0::SPELL_ATTR0_DO_NOT_SHEATH)) {
             this->SetSheatheState(WEAPONMODE_SHEATHEDMODE, TRUE, FALSE);
         }
@@ -17940,7 +18035,7 @@ void CGUnit_C::HandleAnimEvent(uint32_t boneId, uint32_t eventId, uint32_t data,
             return;
 
         case M2_EVENT_ID::Breath_BTH: {
-            if (ClntObjMgrGetPlayerType() == PLAYER_BOT || !this->m_appearance->m_modelData || (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_BREATH_PARTICLES)) {
+            if (ClntObjMgrGetPlayerType() == PLAYER_BOT || !this->m_appearance->m_modelData || (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::NO_BREATH_PARTICLES)) {
                 return;
             }
 
@@ -18826,7 +18921,7 @@ BOOL CGUnit_C::IsPlayingUnarmedAnim() {
 }
 
 void CGUnit_C::AddHandItem(int32_t hand) {
-    if ((this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS) || !this->m_worldModel) {
+    if ((this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS) || !this->m_worldModel) {
         return;
     }
 
@@ -19372,10 +19467,10 @@ void CGUnit_C::CancelShapeshiftForMount() {
                     continue;
                 }
 
-                CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecord(form->m_creatureDisplayID[d]);
-                CreatureModelDataRec* model = display ? g_creatureModelDataDB.GetRecord(display->m_modelID) : nullptr;
+                const CreatureDisplayRow* display = CreatureLooks::FindDisplay(form->m_creatureDisplayID[d]);
+                const CreatureModelRow* model = display ? CreatureLooks::ModelOf(*display) : nullptr;
 
-                if (model && model->m_flags >= 0) {
+                if (model && static_cast<int32_t>(model->flags) >= 0) {
                     Spell_C_CancelAura(&spell, this, -1);
                     break;
                 }
@@ -19781,7 +19876,7 @@ void CGUnit_C::SetWeaponTrail(CM2Model* model, uint32_t hand) {
     }
 }
 
-float CGUnit_C::GetScaledModelScale(const CreatureDisplayInfoRec* displayInfo, const CreatureModelDataRec* modelData, float* modelScale) {
+float CGUnit_C::GetScaledModelScale(const CreatureDisplayRow* displayInfo, const CreatureModelRow* modelData, float* modelScale) {
     float scale = this->GetScale();
 
     if (scale < 1.0f) {
@@ -19802,9 +19897,9 @@ int32_t CGUnit_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
         return static_cast<CGPlayer_C*>(this)->UpdateUnitCollisionBox(skipFitCheck, force);
     }
 
-    CreatureDisplayInfoRec* displayInfo;
+    const CreatureDisplayRow* displayInfo;
 
-    if (!this->m_stats || !(this->m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_USE_MODEL_COLLISION_SIZE) || !(displayInfo = g_creatureDisplayInfoDB.GetRecord(this->m_unit->unitFieldNativedisplayid))) {
+    if (!this->m_stats || !(this->m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_USE_MODEL_COLLISION_SIZE) || !(displayInfo = CreatureLooks::FindDisplay(this->m_unit->unitFieldNativedisplayid))) {
         this->m_movementData.SetCollisionBox(0.6666667f, 2.0277777f, 1.0f, 1.0f, 0);
         return 1;
     }
@@ -19813,7 +19908,7 @@ int32_t CGUnit_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
     float height;
     float scale;
     float modelScale;
-    CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
+    const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
 
     if (modelData) {
         float objectScale = this->GetScale();
@@ -19824,8 +19919,8 @@ int32_t CGUnit_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
 
         modelScale = this->GetModelScale(this->m_unit->unitFieldNativedisplayid);
         scale = modelScale * objectScale;
-        height = modelData->m_collisionHeight;
-        width = modelData->m_collisionWidth;
+        height = modelData->collisionHeight;
+        width = modelData->collisionWidth;
     } else {
         modelScale = 1.0f;
         scale = 1.0f;
@@ -19961,8 +20056,8 @@ void CGUnit_C::CreateOrDestroyObjectEffectManager() {
         }
     }
 
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(displayId);
-    int32_t packageId = displayInfo ? displayInfo->m_objectEffectPackageID : 0;
+    const CreatureDisplayRow* displayInfo = CreatureLooks::Stock(CreatureLooks::FindDisplay(displayId));
+    int32_t packageId = displayInfo ? displayInfo->objectEffectPackageId : 0;
 
     if (this->m_effectManager && this->m_effectManager->m_packageId != packageId) {
         this->m_animEffectStates[0] = OBJECT_EFFECT_STATE_INVALID;
@@ -19979,7 +20074,7 @@ void CGUnit_C::CreateOrDestroyObjectEffectManager() {
     void* mem = SMemAlloc(sizeof(CObjectEffectManager), __FILE__, __LINE__, 0);
     this->m_effectManager = mem ? new (mem) CObjectEffectManager() : nullptr;
 
-    if (this->m_effectManager->Init(displayInfo->m_objectEffectPackageID, this)) {
+    if (this->m_effectManager->Init(displayInfo->objectEffectPackageId, this)) {
         this->m_animEffectStates[0] = OBJECT_EFFECT_STATE_INVALID;
         this->m_animEffectStates[1] = OBJECT_EFFECT_STATE_INVALID;
         this->m_animEffectStates[2] = OBJECT_EFFECT_STATE_INVALID;
@@ -20443,20 +20538,20 @@ void CGUnit_C::CreateUnitMount(BOOL force, int32_t updateCollisionBox) {
     this->m_wheelMask = 0;
 
     if (!this->Mount().m_model) {
-        CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->Mount().m_displayId);
+        const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(this->Mount().m_displayId);
 
         if (!displayInfo) {
             return;
         }
 
-        CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
+        const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
 
         if (!modelData) {
             return;
         }
 
-        this->m_mountScale = displayInfo->m_creatureModelScale;
-        CM2Model* mountModel = World::s_m2Scene->CreateModel(modelData->m_ModelName, 0);
+        this->m_mountScale = displayInfo->modelScale;
+        CM2Model* mountModel = World::s_m2Scene->CreateModel(modelData->modelName, 0);
         STORM_ASSERT(mountModel);
         mountModel->SetSequenceCallback(&CGUnit_C::MountAnimEndCallback, this->m_obj->m_guid.m_guid);
         mountModel->SetEventCallback(&CGUnit_C::AnimEventCallback, this->m_obj->m_guid.m_guid);
@@ -20467,9 +20562,10 @@ void CGUnit_C::CreateUnitMount(BOOL force, int32_t updateCollisionBox) {
         this->SetMountModel(mountModel);
         mountModel->Release();
         UnitMount& mount = this->MakeMount();
-        mount.m_footprintTextureId = modelData->m_footprintTextureID;
-        mount.m_footprintLength = modelData->m_footprintTextureWidth * 0.027777778f;
-        mount.m_footprintWidth = 0.027777778f * modelData->m_footprintTextureLength;
+        const CreatureModelRow* stockModel = CreatureLooks::Stock(displayInfo, modelData);
+        mount.m_footprintTextureId = stockModel ? stockModel->footprintTextureId : 0;
+        mount.m_footprintLength = modelData->footprintTextureWidth * 0.027777778f;
+        mount.m_footprintWidth = 0.027777778f * modelData->footprintTextureLength;
         this->m_appearance->m_soundDataOverride = this->GetMountSoundDataRec();
         this->Mount().m_model->m_runtimeFlags ^= (this->Mount().m_model->m_runtimeFlags ^ this->m_worldModel->m_runtimeFlags) & M2_FLAGS::M2_IGNORE_PARENT_EMISSIVE;
         this->m_worldModel->m_runtimeFlags &= ~M2_FLAGS::M2_IGNORE_PARENT_EMISSIVE;
@@ -20494,7 +20590,7 @@ void CGUnit_C::CreateUnitMount(BOOL force, int32_t updateCollisionBox) {
         this->m_worldModel->SetDiffuseTint(C3Vector(1.0f, 1.0f, 1.0f));
         this->m_worldModel->SetEmissiveTint(C3Vector(0.0f, 0.0f, 0.0f));
 
-        if ((this->m_obj->m_type & TYPE_PLAYER) && updateCollisionBox && !static_cast<CGPlayer_C*>(this)->UpdateMountedCollisionBox(modelData->m_mountHeight, force)) {
+        if ((this->m_obj->m_type & TYPE_PLAYER) && updateCollisionBox && !static_cast<CGPlayer_C*>(this)->UpdateMountedCollisionBox(modelData->mountHeight, force)) {
             this->Dismount();
         }
     }
@@ -20601,7 +20697,7 @@ void CGUnit_C::FootstepAnimEventHit(const C3Vector* position, int32_t left) {
 
     STORM_ASSERT(m_appearance->m_modelData);
 
-    if ((CWorld::enables & Enables::Enable_Footprints) && !(this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_FOOTPRINT_TRAIL_TEXTURES)) {
+    if ((CWorld::enables & Enables::Enable_Footprints) && !(this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::NO_FOOTPRINT_TRAIL_TEXTURES)) {
         float size[2];
         size[0] = 0.0f;
         size[1] = 0.0f;
@@ -20612,8 +20708,10 @@ void CGUnit_C::FootstepAnimEventHit(const C3Vector* position, int32_t left) {
         World::NewFootprint(textureId, size, position, this->GetFacing(), left == 0, this->m_terrainTypeId, activePlayer);
     }
 
-    if (this->m_appearance->m_modelData->m_footstepShakeSize) {
-        CGWorldFrame::GetActiveCamera()->AddShakeById(this->m_appearance->m_modelData->m_footstepShakeSize, position);
+    const CreatureModelRow* stockModel = CreatureLooks::Stock(this->m_appearance->m_displayInfo, this->m_appearance->m_modelData);
+
+    if (stockModel && stockModel->footstepShakeSize) {
+        CGWorldFrame::GetActiveCamera()->AddShakeById(stockModel->footstepShakeSize, position);
     }
 
 #if defined(WOWDECOMP_ASSERTIONS)
@@ -20622,7 +20720,7 @@ void CGUnit_C::FootstepAnimEventHit(const C3Vector* position, int32_t left) {
     }
 #endif
 
-    if (distanceSquared > FOOTSTEP_PARTICLE_MAX_DIST_SQ || (this->m_movement->m_flags & MOVEMENTFLAG_BACKWARD) || (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_FOOTPRINT_PARTICLES) || !CGUnit_C::s_showFootPrintParticles->m_intValue) {
+    if (distanceSquared > FOOTSTEP_PARTICLE_MAX_DIST_SQ || (this->m_movement->m_flags & MOVEMENTFLAG_BACKWARD) || (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::NO_FOOTPRINT_PARTICLES) || !CGUnit_C::s_showFootPrintParticles->m_intValue) {
         return;
     }
 
@@ -22602,13 +22700,13 @@ void CGUnit_C::HandleScaleUpdate(float scale) {
     if (mountDisplayId <= 0 || !(this->m_obj->m_type & TYPE_PLAYER)) {
         updated = this->UpdateUnitCollisionBox(growing, 0);
     } else {
-        CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(mountDisplayId);
+        const CreatureDisplayRow* displayRec = CreatureLooks::FindDisplay(mountDisplayId);
 
         if (displayRec) {
-            CreatureModelDataRec* modelRec = g_creatureModelDataDB.GetRecord(displayRec->m_modelID);
+            const CreatureModelRow* modelRec = CreatureLooks::ModelOf(*displayRec);
 
             if (modelRec) {
-                updated = static_cast<CGPlayer_C*>(this)->UpdateMountedCollisionBox(modelRec->m_mountHeight, growing);
+                updated = static_cast<CGPlayer_C*>(this)->UpdateMountedCollisionBox(modelRec->mountHeight, growing);
             }
         }
     }
@@ -22788,13 +22886,14 @@ void CGUnit_C::OnReceiveMirrorImageDataFromServer(CDataStore* msg) {
             }
         }
     } else if (this->m_appearance->m_displayInfoExtra) {
-        this->m_appearance->m_characterComponent = CCharacterComponent::AllocComponent();
         const char* textureName = this->GetDisplayBakeName();
         STORM_ASSERT(textureName);
 
         if (!textureName || !*textureName) {
             return;
         }
+
+        this->m_appearance->m_characterComponent = CCharacterComponent::AllocComponent();
 
         const CreatureDisplayInfoExtraRec* extra = this->m_appearance->m_displayInfoExtra;
         data.preferences.m_raceID = extra->m_DisplayRaceID;
