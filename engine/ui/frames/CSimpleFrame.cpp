@@ -2024,6 +2024,10 @@ void CSimpleFrame::LoadXML(XMLNode* node, CStatus* status) {
 
     CScriptRegion::LoadXML(node, status);
 
+    if (!LoadListener::Base(this, node, status)) {
+        return;
+    }
+
     const char* hidden = node->GetAttributeByName("hidden");
 
     if (hidden && *hidden) {
@@ -2137,7 +2141,7 @@ void CSimpleFrame::LoadXML(XMLNode* node, CStatus* status) {
             CSimpleTitleRegion* titleRegion = mem ? new (mem) CSimpleTitleRegion : nullptr;
 
             titleRegion->SetParent(this);
-            LoadListener::Level(titleRegion, child, status);
+            LoadListener::BaseLevel(titleRegion, child, status);
             this->m_titleRegion = titleRegion;
             titleRegion->SetDeferredResize((this->m_layoutFlags >> 8) & (CLayoutFrame::LayoutFlags::LAYOUT_DEFERRED_RESIZE >> 8));
             LoadListener::Whole(titleRegion, child, status);

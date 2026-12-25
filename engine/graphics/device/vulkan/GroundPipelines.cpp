@@ -47,18 +47,24 @@ void GroundPipelines::Destroy() {
 
     this->m_entries.clear();
     this->m_queue.clear();
+    this->m_later.clear();
     this->m_stop = false;
     this->m_pipelines = nullptr;
 }
 
-VkPipeline GroundPipelines::Get(const PipelineDesc& desc, bool* refused) {
+VkPipeline GroundPipelines::Get(const PipelineDesc& desc, bool* refused, bool ahead) {
     auto entry = std::find_if(this->m_entries.begin(), this->m_entries.end(), [&desc](const Entry& other) { return !other.compute && other.spirv.empty() && other.desc == desc; });
 
     if (entry == this->m_entries.end()) {
         this->m_entries.emplace_back().desc = desc;
         this->m_entries.back().canBeRefused = refused != nullptr;
+        this->m_entries.back().ahead = ahead;
         this->Ask(this->m_entries.back());
         return VK_NULL_HANDLE;
+    }
+
+    if (entry->ahead && !ahead) {
+        this->Hurry(*entry);
     }
 
     const VkPipeline pipeline = this->Take(*entry);
@@ -140,7 +146,7 @@ VkPipeline GroundPipelines::Take(Entry& entry) {
 void GroundPipelines::Ask(Entry& entry) {
     {
         const std::lock_guard lock(this->m_mutex);
-        this->m_queue.push_back(&entry);
+        (entry.ahead ? this->m_later : this->m_queue).push_back(&entry);
     }
 
     if (!this->m_thread.joinable()) {
@@ -150,18 +156,31 @@ void GroundPipelines::Ask(Entry& entry) {
     this->m_work.notify_one();
 }
 
+void GroundPipelines::Hurry(Entry& entry) {
+    entry.ahead = false;
+    const std::lock_guard lock(this->m_mutex);
+    const auto place = std::ranges::find(this->m_later, &entry);
+
+    // One that is not there is made, or being made.
+    if (place != this->m_later.end()) {
+        this->m_later.erase(place);
+        this->m_queue.push_back(&entry);
+    }
+}
+
 void GroundPipelines::Run() {
     std::unique_lock lock(this->m_mutex);
 
     while (true) {
-        this->m_work.wait(lock, [this] { return this->m_stop || !this->m_queue.empty(); });
+        this->m_work.wait(lock, [this] { return this->m_stop || !this->m_queue.empty() || !this->m_later.empty(); });
 
         if (this->m_stop) {
             return;
         }
 
-        Entry& entry = *this->m_queue.front();
-        this->m_queue.pop_front();
+        std::deque<Entry*>& queue = this->m_queue.empty() ? this->m_later : this->m_queue;
+        Entry& entry = *queue.front();
+        queue.pop_front();
         lock.unlock();
 
         if (!entry.spirv.empty()) {

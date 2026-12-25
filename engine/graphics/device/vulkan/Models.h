@@ -44,6 +44,9 @@ struct ModelItem {
     VkBuffer indices = VK_NULL_HANDLE;
     uint32_t firstIndex = 0;
     uint32_t indexCount = 0;
+    ModelCover cover = ModelCover::Whole;
+    /// As ModelPart::shown.
+    float shown = 1.0f;
 };
 
 /** What the models of a pass have in common. */
@@ -111,7 +114,10 @@ class Models {
     /**
      * Whether an item of this kind would be drawn, with the quality that was last set. It asks for what is missing and never waits.
      */
-    ModelRenderer::Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, const TargetFormats& targets);
+    ModelRenderer::Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets);
+
+    /// Asks ahead for what an item of this kind needs to fade (ModelRenderer::AskFaded).
+    void AskFaded(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, const TargetFormats& targets);
 
     /**
      * Makes a pass ready, in the uploads of the submission: it never ends the pass under way.
@@ -123,7 +129,8 @@ class Models {
     /// Of the last Prepare, whether Draw draws an item: for the submission it was called in.
     bool CanDraw(uint32_t item) const;
 
-    /// Before the first Draw, and after another draw. The dynamic states are the caller's: triangles, the depth and the culling.
+    /// Before the first Draw, and after another draw. The dynamic states are the caller's: triangles, the depth and the culling. The blend
+    /// constants are set here for a faded item.
     void Begin(VkCommandBuffer commands);
     void Draw(VkCommandBuffer commands, uint32_t item);
 
@@ -164,6 +171,8 @@ class Models {
         VkBuffer indices = VK_NULL_HANDLE;
         uint32_t firstIndex = 0;
         uint32_t indexCount = 0;
+        /// Below 0 for one that is not faded.
+        float shown = -1.0f;
     };
 
     struct Set {
@@ -207,10 +216,11 @@ class Models {
     bool MakeCommon();
     bool MakeFlatPictures();
     void ReleaseMemory();
-    Choice FindChoice(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, const TargetFormats& targets);
+    /// @param ahead  as for GroundPipelines::Get
+    Choice FindChoice(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead = false);
     /// One line in the log, for the first kind that these programs do not draw.
     void Say(const ModernPrograms::ModelMaterial& material, const char* why);
-    PipelineDesc Describe(const FoundPrograms& programs, const ModernPrograms::ModelKind& kind, bool namesBones, const TargetFormats& targets) const;
+    PipelineDesc Describe(const FoundPrograms& programs, const ModernPrograms::ModelKind& kind, bool namesBones, ModelCover cover, const TargetFormats& targets) const;
     /// @return nothing without room
     std::span<std::byte> Allocate(size_t bytes, VkDeviceAddress& address);
     VkDescriptorSet FindSet(const SceneOfPicture& scene);
