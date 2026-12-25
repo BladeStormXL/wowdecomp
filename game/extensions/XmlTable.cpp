@@ -11,29 +11,50 @@
 #include "game/ecs/Ecs.h"
 #include "third-party/lua-5.1/src/ldo.h"
 #include "third-party/lua-5.1/src/lstate.h"
+#include <algorithm>
 #include <cstring>
+#include <deque>
 #include <string>
 #include <string_view>
 #include <vector>
 
 // The table "xml": the interface files while the client loads them. The tree of a file after its parse, the moments of
-// each object made from an element, one more template on an object, another source for a script file.
+// each object made from an element, one more template on an object, another source for a script file, the taint of a
+// level and the end of each load.
 
 namespace ExtensionTables {
     struct XmlCall {
         // set_parsed: the tree that may be changed, and what was taken out of it. Null in the other calls.
         XMLNode* root = nullptr;
         std::vector<XMLNode*> removed;
-        // set_element: the moment, 0 in the other calls, its object, and what was in place where the client told it.
+        // set_element: the moment, 0 in the other calls, its object, the element of the level, and what was in place
+        // where the client told it.
         uint32_t moment = 0;
         uint64_t widget = 0;
+        XMLNode* node = nullptr;
         CStatus* status = nullptr;
         Taint taint = {};
+        // set_done.
+        bool done = false;
+        // How many stacks the calls of run_with around this one had noted.
+        size_t tops = 0;
     };
 
     static void (*s_parsed)(const char* file, ext_xml_node* root);
     static void (*s_element)(uint32_t moment, uint64_t widget, const ext_xml_node* node);
     static int (*s_source)(const char* file, const char* text, size_t size, const char** other, size_t* otherSize);
+    static void (*s_done)(uint64_t widget, int complete);
+
+    // A stack as a call of run_with found it. Those of the calls that run, one call after the other: kept, so that a
+    // call allocates nothing.
+    struct StackTop {
+        lua_State* L;
+        int top;
+    };
+
+    static std::vector<StackTop> s_tops;
+    // How many script contexts have closed: the stacks noted before are gone with them.
+    static uint32_t s_contextsClosed;
 
     // The DLL knows a node by its address only.
     static ext_xml_node* Handle(XMLNode* node) {
@@ -64,8 +85,16 @@ namespace ExtensionTables {
         Work* work = static_cast<Work*>(user);
         std::string text;
         g_xmlCall = &work->call;
+        work->call.tops = s_tops.size();
+        const char* tag = lua_gctag;
+        bool returned = CatchEverywhere(work->body, work->user, text);
+        // A function of run_with the error left had set the tag of what is made.
+        lua_gctag = tag;
+        // The error may have left a function of run_with: what that one had noted goes. Its taint goes with the
+        // one set aside, as this returns.
+        s_tops.resize(work->call.tops);
 
-        if (!CatchEverywhere(work->body, work->user, text)) {
+        if (!returned) {
             std::string line = std::string("xml: a script error left the function of ") + work->what + ": " + text;
             Ecs::ExtensionHostLog(EXT_LOG_ERROR, line.c_str());
         }
@@ -134,11 +163,37 @@ namespace ExtensionTables {
         XmlCall call;
         call.moment = moment;
         call.widget = widget;
+        call.node = node;
         call.status = status;
         call.taint = TaintNow();
         ElementWork work = { moment, widget, node };
         Tell(call, "set_element", ElementBody, &work);
         return Alive(widget);
+    }
+
+    struct DoneWork {
+        uint64_t widget;
+        int complete;
+    };
+
+    static void DoneBody(void* user) {
+        DoneWork* work = static_cast<DoneWork*>(user);
+        s_done(work->widget, work->complete);
+    }
+
+    // The load that began while no other ran is over. After a script error that jumped over it, this runs where the
+    // error was caught, before the protected call of Lua has put its state back: the frames and the stack are still
+    // those of the place the error was raised at, as for an error handler, and the call below leaves them so.
+    static void Ended(uint64_t widget, bool jumped) {
+        if (!s_done || !OnMainThread()) {
+            return;
+        }
+
+        XmlCall call;
+        call.done = true;
+        call.widget = widget;
+        DoneWork work = { widget, !jumped && Alive(widget) };
+        Tell(call, "set_done", DoneBody, &work);
     }
 
     // True for a name that leads into the folder WTF: there lies what the scripts of the player saved, and no code. The
@@ -253,6 +308,13 @@ namespace ExtensionTables {
         if (OnMainThread()) {
             s_source = fn;
             LoadListener::g_source = fn ? Source : nullptr;
+        }
+    }
+
+    static void ApiSetDone(void (*fn)(uint64_t widget, int complete)) {
+        if (OnMainThread()) {
+            s_done = fn;
+            LoadListener::g_loads = fn != nullptr;
         }
     }
 
@@ -509,10 +571,143 @@ namespace ExtensionTables {
         return work.done;
     }
 
+    // ---- The taint of a level
+
+    // A taint the DLL was given a number for. The client knows a taint by the address of its name, which lives as long
+    // as the script context at least; the number is of the name, and outlives a reload of the interface.
+    struct KnownTaint {
+        uint64_t number;
+        // Never freed and never moved: what runs with the taint after a reload carries this address.
+        std::string name;
+        // The address the client itself has for the name in the script context in place; null until it shows it.
+        const char* seen;
+    };
+
+    static std::deque<KnownTaint> s_taints;
+
+    static uint64_t TaintNumber(const char* taint) {
+        if (!taint) {
+            return EXT_XML_CLEAN;
+        }
+
+        for (KnownTaint& known : s_taints) {
+            if (known.name == taint) {
+                // The address of the client is kept, never the one of the copy.
+                if (taint != known.name.c_str()) {
+                    known.seen = taint;
+                }
+
+                return known.number;
+            }
+        }
+
+        uint64_t number = NewNumber(s_taints.size());
+
+        if (number) {
+            s_taints.push_back({ number, taint, taint });
+        }
+
+        return number;
+    }
+
+    static const KnownTaint* TaintOfNumber(uint64_t number) {
+        uint32_t slot = NumberSlot(number);
+        return slot < s_taints.size() && s_taints[slot].number == number ? &s_taints[slot] : nullptr;
+    }
+
+    static uint64_t ApiLevelTaint(uint64_t widget) {
+        const XmlCall* call = OnMainThread() ? g_xmlCall : nullptr;
+
+        if (!call || call->widget != widget || (call->moment != EXT_XML_BEFORE && call->moment != EXT_XML_BASE && call->moment != EXT_XML_AFTER)) {
+            return 0;
+        }
+
+        // The client puts the taint of a template in place for a frame only; a template of an addon is of that addon
+        // on any object, and so is every element inside it. A template is kept out of any tree: the outermost node
+        // above an element of one is the template.
+        const char* taint = nullptr;
+        const XMLNode* root = call->node;
+
+        while (root && root->m_parent) {
+            root = root->m_parent;
+        }
+
+        if (!root || !FrameXML_BusyNodeTaint(root, taint) || !taint) {
+            taint = call->taint.tainted;
+        }
+
+        return TaintNumber(taint);
+    }
+
+    static int ApiRunWith(uint64_t number, void (*fn)(void* data), void* data) {
+        const XmlCall* call = OnMainThread() ? g_xmlCall : nullptr;
+
+        if (!call || !fn || (!call->moment && !call->done)) {
+            return 0;
+        }
+
+        const KnownTaint* known = number == EXT_XML_CLEAN ? nullptr : TaintOfNumber(number);
+
+        if (!known && number != EXT_XML_CLEAN) {
+            return 0;
+        }
+
+        Taint found = TaintNow();
+        const char* tag = lua_gctag;
+        uint32_t closed = s_contextsClosed;
+        size_t first = s_tops.size();
+
+        // Every state that runs: `fn` may push on any of them.
+        for (const lua_Protected* running = luaD_protected; running; running = running->outer) {
+            lua_State* L = running->L;
+
+            if (std::none_of(s_tops.begin() + first, s_tops.end(), [L](const StackTop& top) { return top.L == L; })) {
+                s_tops.push_back({ L, lua_gettop(L) });
+            }
+        }
+
+        size_t last = s_tops.size();
+
+        // A value read can taint the code from here on, as it does for the code of the client. No number takes a
+        // taint away: the one for none leaves what is in place.
+        if (known) {
+            const char* name = known->seen ? known->seen : known->name.c_str();
+            TaintSet({ name, found.expected + 1, 0 });
+            // What is made is of that taint too, whatever the client was loading for.
+            lua_gctag = name;
+        } else {
+            TaintSet({ found.tainted, found.expected + 1, found.closure });
+        }
+
+        // A script error that leaves `fn` goes on to the one who called the function of the DLL, which puts all back.
+        fn(data);
+
+        // Its own only: a call inside `fn` that an error left, caught inside `fn` too, may have left some after them.
+        if (closed == s_contextsClosed) {
+            for (size_t index = first; index < last; index++) {
+                lua_settop(s_tops[index].L, s_tops[index].top);
+            }
+        }
+
+        s_tops.resize(first);
+        lua_gctag = tag;
+        TaintSet(found);
+        return 1;
+    }
+
     // ---- The start and the end
 
     void XmlPublish() {
-        LoadListener::g_calls = { WidgetNumber, Alive, Element };
+        LoadListener::g_calls = { WidgetNumber, Alive, Element, Ended };
+    }
+
+    // The addresses the client had for the names of the taints may go with the context.
+    void XmlContextClosed() {
+        s_contextsClosed++;
+
+        for (KnownTaint& known : s_taints) {
+            known.seen = nullptr;
+        }
     }
 
     void XmlForget() {
@@ -520,9 +715,11 @@ namespace ExtensionTables {
         s_parsed = nullptr;
         s_element = nullptr;
         s_source = nullptr;
+        s_done = nullptr;
         LoadListener::g_parsed = nullptr;
         LoadListener::g_elements = false;
         LoadListener::g_source = nullptr;
+        LoadListener::g_loads = false;
     }
 
     const ext_xml_api g_xml = {
@@ -546,5 +743,9 @@ namespace ExtensionTables {
         ApiMove,
         ApiRemove,
         ApiLoadTemplate,
+        ApiLevelTaint,
+        ApiRunWith,
+        ApiSetDone,
+        1u << EXT_XML_BEFORE | 1u << EXT_XML_AFTER | 1u << EXT_XML_WHOLE | 1u << EXT_XML_BASE,
     };
 }
