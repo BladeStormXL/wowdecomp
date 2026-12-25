@@ -1,6 +1,5 @@
 #include "game/entities/game-objects/GameObjects.h"
 #include "engine/base/CDataStore.h"
-#include "engine/base/Handle.h"
 #include "engine/base/Status.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
@@ -247,8 +246,7 @@ static void ApplyArtKit(CM2Model* model, int32_t artKit) {
 
             if (texture) {
                 model->ReplaceTexture(i + M2TEX_MONSTER_1, texture);
-                // The handle of a texture is one of every handle, under a name of its own.
-                HandleClose(static_cast<HOBJECT>(static_cast<void*>(texture)));
+                TextureClose(texture);
             }
         }
     }

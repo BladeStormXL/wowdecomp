@@ -353,7 +353,7 @@ bool AnyType::Use(GameObject object) {
     if (GameObjects::IsLocked(object, &spellId, nullptr, nullptr, &key, &entry)) {
         LockRec* lock = GameObjects::GetLockRec(object);
         STORM_ASSERT(lock);
-    
+
         if (!GameObjects::IsValidOpenAction(object, lock->m_Action[0])) {
             if (object.Fields().m_typeID == TYPE_CHEST && !object.State().m_displayState) {
                 CGGameUI::DisplayError(ERR_CHEST_IN_USE);
