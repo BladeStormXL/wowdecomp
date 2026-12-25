@@ -30,10 +30,6 @@ static const ext_files_api* s_files;
 static const ext_widgets_api* s_widgets;
 static const ext_objects_api* s_objects;
 static const ext_xml_api* s_xml;
-
-static void RunNothing(void* data) {
-    (void)data;
-}
 static const ext_progress_api* s_progress;
 static const ext_shaders_api* s_shaders;
 static unsigned s_frames;
@@ -45,6 +41,10 @@ static const char** s_names;
 static volatile LONG s_resolves;
 static int s_frameSay;
 static int s_reloaded;
+
+static void RunNothing(void* data) {
+    (void)data;
+}
 
 static void Say(const char* text) {
     s_table->log(s_table, EXT_LOG_INFO, text);

@@ -694,6 +694,32 @@ static void MomentCases() {
             SetNothing();
         }
 
+        // What is made next takes the place the dead one had in memory: nothing of the element of the dead one may
+        // reach it, neither the blend mode a texture reads after its BASE nor the side a text is set to.
+        {
+            int dead = 0;
+            SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+                const char* name = s_widgets.name(widget);
+
+                if (moment != EXT_XML_BASE || !name) {
+                    return;
+                }
+
+                if (!strcmp(name, "XHeirOfTex")) {
+                    Run("XDrop:SetNormalTexture(XHeirOfTex); XDrop:SetNormalTexture(XDrop:CreateTexture()); X_HEIRS = {} for i = 1, 8 do X_HEIRS[i] = XDrop:CreateTexture() end");
+                    dead += !s_widgets.alive(widget);
+                } else if (!strcmp(name, "XHeirOfText")) {
+                    Run("XDrop:SetFontString(XHeirOfText); XDrop:SetFontString(XDrop:CreateFontString()); X_TEXT_HEIRS = {} for i = 1, 8 do X_TEXT_HEIRS[i] = XDrop:CreateFontString() end");
+                    dead += !s_widgets.alive(widget);
+                }
+            });
+            LoadUi("<Frame><Layers><Layer><Texture name=\"XHeirOfTex\" alphaMode=\"ADD\"/><FontString name=\"XHeirOfText\" justifyH=\"LEFT\"/></Layer></Layers></Frame>");
+            SetNothing();
+            Run("X_R = '' for i = 1, 8 do X_R = X_R .. X_HEIRS[i]:GetBlendMode() .. ' ' .. X_TEXT_HEIRS[i]:GetJustifyH() .. ' ' end");
+            printf("    made after the dead ones: %s\n", String("X_R").c_str());
+            CHECK(dead == 2 && !String("X_R").empty() && String("X_R").find("ADD") == std::string::npos && String("X_R").find("LEFT") == std::string::npos);
+        }
+
         CHECK(Number("ERRS") == -12345);
     }
 }
@@ -1676,6 +1702,77 @@ static void TaintCases() {
         CHECK(Number("ERRS") == -12345);
     }
 
+    Case("xml: the elements inside a template of an addon are of that addon, on any object");
+    {
+        // The client puts no taint in place for these templates: the animations inside are loaded with the one of
+        // the file or of the script, and are of the addon of the template all the same.
+        LoadUi("<Texture name=\"XtInTexT\" virtual=\"true\"><Animations><AnimationGroup name=\"$parentG\"><Alpha name=\"$parentA\" change=\"1\" duration=\"1\"/></AnimationGroup></Animations></Texture>"
+               "<FontString name=\"XtInTextT\" virtual=\"true\"><Animations><AnimationGroup name=\"$parentG\"><Alpha name=\"$parentA\" change=\"1\" duration=\"1\"/></AnimationGroup></Animations></FontString>"
+               "<AnimationGroup name=\"XtInGroupT\" virtual=\"true\"><Alpha name=\"$parentA\" change=\"1\" duration=\"1\"/></AnimationGroup>", "AddonT");
+        NoteTaints();
+        // A file of the client.
+        LoadUi("<Frame name=\"XtInF\"><Animations><AnimationGroup name=\"XtInC\" inherits=\"XtInGroupT\"/></Animations>"
+               "<Layers><Layer><Texture name=\"XtInA\" inherits=\"XtInTexT\"/><FontString name=\"XtInB\" inherits=\"XtInTextT\"/></Layer></Layers></Frame>");
+        CHECK(Expect(Seen(),
+            "XtInF : XtInF = clean\n"
+            "XtInC : XtInC = clean\nXtInC : XtInGroupT = AddonT\nXtInCA : $parentA = AddonT\n"
+            "XtInA : XtInA = clean\nXtInA : XtInTexT = AddonT\nXtInAG : $parentG = AddonT\nXtInAGA : $parentA = AddonT\n"
+            "XtInB : XtInB = clean\nXtInB : XtInTextT = AddonT\nXtInBG : $parentG = AddonT\nXtInBGA : $parentA = AddonT\n"));
+        // A script of the client, and one of another addon.
+        for (const char* by : { "", "AddonS" }) {
+            std::string n = *by ? "S" : "C";
+            Run("X_F:CreateTexture('XtIn" + n + "D', 'ARTWORK', 'XtInTexT'); X_F:CreateFontString('XtIn" + n + "E', 'ARTWORK', 'XtInTextT'); X_F:CreateAnimationGroup('XtIn" + n + "G', 'XtInGroupT')", *by ? by : nullptr);
+            CHECK(Expect(Seen(),
+                "XtIn" + n + "D : XtInTexT = AddonT\nXtIn" + n + "DG : $parentG = AddonT\nXtIn" + n + "DGA : $parentA = AddonT\n"
+                "XtIn" + n + "E : XtInTextT = AddonT\nXtIn" + n + "EG : $parentG = AddonT\nXtIn" + n + "EGA : $parentA = AddonT\n"
+                "XtIn" + n + "G : XtInGroupT = AddonT\nXtIn" + n + "GA : $parentA = AddonT\n"));
+        }
+
+        SetNothing();
+        CHECK(Number("ERRS") == -12345);
+    }
+
+    Case("xml: what is made in a function run with a taint is of that taint, whatever the client loads for");
+    {
+        lua_State* L = FrameScript_GetContext();
+        // The tag the client sets while it loads the files of an addon: what is made then is of that addon.
+        static const char s_tag[] = "AddonG";
+        const char* found = lua_gctag;
+        const char* inside = nullptr;
+        std::string made;
+        int runs = 0;
+        ClearLog();
+        lua_gctag = s_tag;
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            uint64_t number = s_xml.level_taint(widget);
+
+            if (moment == EXT_XML_BEFORE) {
+                runs += RunWith(number, [&] {
+                    inside = lua_gctag;
+                    CHECK(luaL_loadstring(L, "X_MADE_SAID = ClientTaint()") == 0);
+                    const char* taint = gcvalue(L->top - 1)->gch.taint;
+                    made = taint ? taint : "none";
+                    lua_setglobal(L, "X_MADE");
+                });
+                CHECK(lua_gctag == s_tag);
+                // The number for none leaves the tag as it does the taint.
+                runs += RunWith(EXT_XML_CLEAN, [&] { CHECK(lua_gctag == s_tag); });
+            } else if (moment == EXT_XML_AFTER) {
+                // A script error that leaves the function: the tag is put back as well.
+                RunWith(number, [&] { luaL_error(L, "out with a tag"); });
+                CHECK(false);
+            }
+        });
+        LoadUi("<Frame name=\"XtTag\"/>", "AddonA");
+        SetNothing();
+        CHECK(lua_gctag == s_tag);
+        lua_gctag = found;
+        CHECK(runs == 2 && inside && !strcmp(inside, "AddonA") && made == "AddonA" && Logged("out with a tag") == 1);
+        // The function that was made runs as the addon of the level, not as the one the client loaded for.
+        Run("X_MADE()");
+        CHECK(String("X_MADE_SAID") == "AddonA" && Number("ERRS") == -12345);
+    }
+
     Case("xml: one number for a taint, across the end of a script context too");
     {
         std::vector<uint64_t> numbers;
@@ -2045,6 +2142,36 @@ static void DoneCases() {
         LoadUi("<Frame name=\"XdLate\"><Frames><Frame name=\"XdLateIn\"/></Frames></Frame><Frame name=\"XdNext\"/>");
         SetNothing();
         CHECK(Expect(Seen(), "done XdLateIn 1\ndone XdNext 1\n") && !lua_hostdepth);
+    }
+
+    Case("xml: what a finalizer makes while a script makes an object without a template has its end");
+    {
+        // An object without a template loads nothing, so nothing made meanwhile is inside it. The one script that can
+        // run there is a finalizer: the collector may work when the table of the new object is made.
+        NoteDone();
+        LoadUi("<Font name=\"XdFont\"/>");
+        Run("X_GCS = 0; X_GROUP = X_D:CreateAnimationGroup() "
+            "function XdFin() X_GCS = X_GCS + 1; X_D:CreateTexture('XdGc' .. X_GCS, 'ARTWORK', 'XTexU') end "
+            "function XdUnder(make, ...) collectgarbage('stop'); local p = newproxy(true); getmetatable(p).__gc = XdFin; p = nil "
+            "collectgarbage('setstepmul', 100000000); collectgarbage('restart'); make(...); X_INSIDE = X_GCS; collectgarbage('setstepmul', 200) end");
+        const char* const makers[] = {
+            "XdUnder(X_D.CreateTexture, X_D, 'XdBareT')",
+            "XdUnder(X_D.CreateFontString, X_D, 'XdBareS')",
+            // A font in the place of the template loads nothing either.
+            "XdUnder(X_D.CreateFontString, X_D, 'XdBareF', 'ARTWORK', 'XdFont')",
+            "XdUnder(X_D.CreateAnimationGroup, X_D, 'XdBareG')",
+            "XdUnder(X_GROUP.CreateAnimation, X_GROUP, 'Alpha', 'XdBareA')",
+        };
+
+        for (int index = 0; index < 5; index++) {
+            Run(makers[index]);
+            // The finalizer ran inside the function that makes the object, and what it made was told.
+            CHECK(Number("X_INSIDE") == index + 1);
+            CHECK(Expect(Seen(), "done XdGc" + std::to_string(index + 1) + " 1\n") && !lua_hostdepth);
+        }
+
+        SetNothing();
+        CHECK(Number("ERRS") == -12345);
     }
 
     Case("xml: the end of a load whose object is destroyed, or whose script fails");
