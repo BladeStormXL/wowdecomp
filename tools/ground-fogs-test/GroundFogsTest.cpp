@@ -865,6 +865,71 @@ void CheckSweeps() {
     Expect(Difference(At(near, far, 0.0f, Beside::Nothing), At(near, far, 1.0f / 64.0f, Beside::Nothing)) <= 1.0f / 64.0f, "a far colour without a distance comes gradually");
 }
 
+/// The fog of a room: a line from 10 to 60 yards, of one colour.
+GroundFog Room(const GroundVector3& colour) {
+    GroundFog fog;
+    fog.older = true;
+    fog.start = 10.0f;
+    fog.end = 60.0f;
+    fog.olderPower = 1.5f;
+    fog.nearColour = fog.farColour = fog.lowNearColour = fog.lowFarColour = colour;
+    return fog;
+}
+
+/// The way from the door of a room into it, and out again.
+void CheckRoom() {
+    LightDataRow full = OtherFullRow();
+    const GroundVector3 colour = Rgb(200, 30, 60);
+    const GroundFog room = Room(colour);
+
+    for (const uint32_t covers : { 0u, 1u, 2u, 3u, 4u }) {
+        // A place with as many fogs, or with the older one alone.
+        Place state = NewerMap();
+
+        for (uint32_t i = 0; i < covers; i++) {
+            LightDataRow row = i % 2 ? SunnyRow() : full;
+            row.fogDensity += static_cast<float>(i);
+            AddCover(state, row, 1.0f / static_cast<float>(covers));
+        }
+
+        const GroundFogList place = FogsOf(state);
+        const auto at = [&place, &room](float share) { return MixGroundFogs(place, room, share); };
+        const Picture outside = PictureOf(place);
+        const GroundFogList inside = at(1.0f);
+        Expect(Difference(PictureOf(at(0.0f)), outside) == 0.0f && Difference(PictureOf(at(-1.0f)), outside) == 0.0f && Difference(PictureOf(at(NOT_A_NUMBER)), outside) == 0.0f, "at the door the fogs are those of the place");
+        Expect(inside.count == 1 && inside.fogs[0].weight == 1.0f && inside.fogs[0].end == room.end && Same(inside.fogs[0].nearColour, colour) && at(2.0f).count == 1, "far from it the one of the room is alone");
+        Expect(Difference(outside, PictureOf(inside)) > 0.1f, "the two are not the same");
+
+        constexpr uint32_t PARTS = 1000;
+        // Where the place has all four the smallest one leaves when the other one comes.
+        const uint32_t most = std::min(place.count + 1, ModernPrograms::GROUND_MIXED_FOGS);
+        float largest = 0.0f;
+        bool sound = true;
+        Picture last = outside;
+
+        for (uint32_t i = 1; i <= PARTS; i++) {
+            const float share = static_cast<float>(i) / PARTS;
+            const GroundFogList list = at(share);
+            float sum = 0.0f, older = 0.0f;
+
+            for (const GroundFog& fog : list.View()) {
+                sum += fog.weight;
+                older += fog.older && fog.end == room.end ? fog.weight : 0.0f;
+            }
+
+            sound = sound && IsSound(list) && BlockIsFinite(list) && list.count <= most && (covers == 4 || (Near(sum, 1.0f) && Near(older, share)));
+            const Picture now = PictureOf(list);
+            largest = std::max(largest, Difference(last, now));
+            last = now;
+        }
+
+        Expect(sound, "on the way: sound, with the share of the room");
+        Expect(covers == 4 || largest <= 3.0f / PARTS, "on the way: no step is larger than its part of the way");
+        Expect(covers != 4 || largest <= 0.2f, "on the way: a fog that leaves is a small one");
+        printf("a room beside %u fogs: the largest step of %u is %.4f\n", place.count, PARTS, largest);
+    }
+}
+
 void CheckRandomSweeps() {
     std::mt19937 random(863);
     const auto below = [&](uint32_t count) { return static_cast<uint32_t>(random() % count); };
@@ -967,6 +1032,7 @@ int main() {
     CheckTimes();
     CheckFarClip();
     CheckSweeps();
+    CheckRoom();
     CheckRandomSweeps();
     CheckAnyState();
     printf("%u checks, %u failed\n", s_checks, s_failed);

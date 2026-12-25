@@ -300,10 +300,10 @@ namespace DayNight {
     void BlendZoneLight(CurrentLight* dst, const LightRow* light, int32_t underwater, float maxFade, float distPct);
     void DoAreaLights(CurrentLight* light, int32_t underwater);
     void UpdateFog();
-    /// Whether the fog of the last UpdateFog, DNInfo::fog, is that of the light of the place alone, which State tells too. It is
-    /// not where a script gives the fog, where the room the camera is in has a part in it, in a liquid that makes it denser, nor
-    /// under an effect that changes its colour.
-    bool FogIsOfPlace();
+    /// The part the light of the place has in the fog of the last UpdateFog, DNInfo::fog, from 0 to 1: State tells that light too.
+    /// The rest is that of the room the camera is in, DNInfo::fogGroup, which grows with the way from the door. It is 0 where a
+    /// script gives the fog, in a liquid that makes it denser or has it from the room, and under an effect that changes its colour.
+    float FogPartOfPlace();
     /// The way the light of the sun travels at a time of the day, from 0 at midnight to 1 at the next, in the axes of
     /// the world. Its length is near 1, not 1: it is made with the quick sine and cosine of the 3.3.5 client. It is
     /// worked out here and nowhere else, for every map: the lights of the world and the state both take it from
