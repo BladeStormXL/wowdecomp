@@ -36,6 +36,8 @@ wowdecomp_add_hlsl(Gx world-programs/World.hlsl ENTRY WorldVs PROFILE vs_6_6 NAM
 wowdecomp_add_hlsl(Gx world-programs/World.hlsl ENTRY WorldDepthPs PROFILE ps_6_6 NAME WorldTwoStreamsDepthPs DEFINITIONS WORLD_TWO_STREAMS=1 WORLD_DEPTH_NORMALS=1)
 wowdecomp_add_hlsl(Gx world-programs/Model.hlsl ENTRY ModelVs PROFILE vs_6_6)
 wowdecomp_add_hlsl(Gx world-programs/Model.hlsl ENTRY ModelPs PROFILE ps_6_6)
+wowdecomp_add_hlsl(Gx world-programs/Model.hlsl ENTRY ModelVs PROFILE vs_6_6 NAME ModelDepthVs DEFINITIONS MODEL_DEPTH_NORMALS=1)
+wowdecomp_add_hlsl(Gx world-programs/Model.hlsl ENTRY ModelDepthPs PROFILE ps_6_6 DEFINITIONS MODEL_DEPTH_NORMALS=1)
 wowdecomp_add_hlsl(Gx world-programs/Particle.hlsl ENTRY ParticleVs PROFILE vs_6_6)
 wowdecomp_add_hlsl(Gx world-programs/Particle.hlsl ENTRY ParticlePs PROFILE ps_6_6)
 wowdecomp_add_hlsl(Gx world-programs/Particle.hlsl ENTRY ParticleJoinedPs PROFILE ps_6_6)

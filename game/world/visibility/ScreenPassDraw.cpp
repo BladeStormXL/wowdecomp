@@ -5,6 +5,8 @@
 #include "engine/console/Types.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/ScreenPassRenderer.h"
+#include "engine/models/M2Scene.h"
+#include "game/world/World.h"
 #include "game/world/WorldParam.h"
 #include "game/world/buildings/BuildingScene.h"
 #include "game/world/map/CMap.h"
@@ -36,6 +38,8 @@ ModernPrograms::PassSettings ReadSettings() {
     // Without maps of the sun there is nothing for the mask to read.
     settings.shadowMaps = s_shadowMode->m_intValue > 0 && CWorldParam::cvar_extShadowQuality->m_intValue > 0 ? ModernPrograms::MAX_SHADOW_MAPS : 0;
     settings.shadowBlendCascades = s_shadowBlendCascades->m_intValue != 0;
+    // The shadow maps of the client leave no margin around what they hold for the wider read.
+    settings.shadowSoft = false;
     // One light is the sun.
     settings.localLights = s_localLights->m_intValue != 0 && CWorldParam::cvar_maxLights->m_intValue > 1;
     settings.lightFormat = s_lightBufferPacked->m_intValue ? ModernPrograms::LightImageFormat::Packed : ModernPrograms::LightImageFormat::Float16;
@@ -105,6 +109,11 @@ bool ScreenPassDraw::Begin() {
 }
 
 void ScreenPassDraw::End(BuildingScene& scene) {
+    // The models are drawn after the world: their depths and normals come here, ahead of their colours.
+    if (CM2Scene* const models = World::s_m2Scene) {
+        models->DrawDepths();
+    }
+
     ScreenPassFrame frame;
     frame.frame = scene.Frame();
     frame.sun = scene.Sun();
