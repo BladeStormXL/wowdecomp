@@ -25,7 +25,7 @@ usage() {
             loads from its folder, and the folder that goes with it. What an earlier run copied is removed first.
             A name the script or the client makes there itself is refused.
   arguments -scene <name> (1 to 5, messages, auras, aura-copies, aura-load, plates, plate-load, way-out, memory, unread; default 1),
-            -pace 0 (frames as fast as they come), -clock real, -stay <ms>,
+            -pace 0 (frames as fast as they come), -clock real, -stay <ms>, -helm 0 (the character is bare-headed), -hair <style> (its hair style), -hour <0 to 23> (noon without it),
             -drop <auras|moves|values|destroy> (the server keeps these messages back: the scene must fail).
             An argument or a value the program does not know fails the run.
 
