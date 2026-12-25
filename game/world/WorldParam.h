@@ -41,6 +41,7 @@ class CWorldParam {
     static CVar* cvar_modernGround;
     /// Read when a tile or a building sets its models: CMap::FindModelByNumber.
     static CVar* cvar_modernModels;
+    static CVar* cvar_modernGroundLightScale;
 
     static bool BspCacheCallback(CVar* var, const char* oldValue, const char* value, void* arg);
     static bool CloudLODCallback(CVar* var, const char* oldValue, const char* value, void* arg);

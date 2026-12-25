@@ -150,7 +150,7 @@ class Merge {
     }
 
     /**
-     * Gives the textures the coordinates the program of the effect reads (CM2Shared::GetEffect), which is no longer always the one the
+     * Gives the textures the coordinates the program of the effect reads (GetModelEffect), which is no longer always the one the
      * batch had in the file.
      */
     static void SetCoordinates(Candidate& candidate) {

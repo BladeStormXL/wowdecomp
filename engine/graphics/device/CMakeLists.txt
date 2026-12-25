@@ -37,4 +37,8 @@ wowdecomp_add_hlsl(Gx world-programs/Particle.hlsl ENTRY ParticlePs PROFILE ps_6
 wowdecomp_add_hlsl(Gx world-programs/Particle.hlsl ENTRY ParticleJoinedPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(Gx world-programs/Ground.hlsl ENTRY GroundVs PROFILE vs_6_6)
 wowdecomp_add_hlsl(Gx world-programs/Ground.hlsl ENTRY GroundPs PROFILE ps_6_6)
+wowdecomp_add_hlsl(Gx world-programs/GroundLighting.hlsl ENTRY GroundShadowVs PROFILE vs_6_6)
+wowdecomp_add_hlsl(Gx world-programs/GroundLighting.hlsl ENTRY GroundShadowPs PROFILE ps_6_6)
+wowdecomp_add_hlsl(Gx world-programs/GroundLighting.hlsl ENTRY GroundLampsVs PROFILE vs_6_6)
+wowdecomp_add_hlsl(Gx world-programs/GroundLighting.hlsl ENTRY GroundLampsPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(Gx world-programs/GroundMove.hlsl ENTRY GroundMove PROFILE cs_6_6)

@@ -117,7 +117,6 @@
 #include "engine/math/NTempest.h"
 #include "engine/base/Status.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
-#include "engine/models/M2Data.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
 #include "engine/graphics/shader-effects/Types.h"
 #ifdef WOWDECOMP_DEBUG_FEATURES
@@ -136,7 +135,6 @@
 #include "engine/math/NTempest.h"
 #include "engine/base/Status.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
-#include "engine/models/M2Data.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
 #include "engine/graphics/shader-effects/Types.h"
 #include "game/world/visibility/WorldView.h"

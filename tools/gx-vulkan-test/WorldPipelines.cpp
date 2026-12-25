@@ -910,7 +910,7 @@ static void CheckModelSurfaces() {
         { 0x00, 1, GXVK_FORMULA_MODEL_OPAQUE },
         { 0x10, 1, GXVK_FORMULA_MODEL_MOD },
         { 0x40, 1, GXVK_FORMULA_MODEL_MOD2X },
-        // As CM2Shared::GetEffect: a number no file has is Mod.
+        // As GetModelEffect: a number no file has is Mod.
         { 0x60, 1, GXVK_FORMULA_MODEL_MOD },
         { 0x01, 2, GXVK_FORMULA_MODEL_OPAQUE_MOD },
         { 0x05, 2, GXVK_FORMULA_MODEL_OPAQUE_MOD },

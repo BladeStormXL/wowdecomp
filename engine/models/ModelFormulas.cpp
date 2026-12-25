@@ -1,7 +1,6 @@
 #include "engine/models/ModelFormulas.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/data/ModelData.h"
 
 namespace {
@@ -29,11 +28,11 @@ constexpr CombinerFormula TWO_TEXTURES[] = {
 };
 
 std::optional<uint32_t> FindFormula(const ModelSurface& surface) {
-    if (surface.shader & M2Batch::SHADER_ID::SPECIAL) {
+    if (surface.shader & ModelBatch::EFFECT_BY_NUMBER) {
         switch (surface.shader) {
-            case M2Batch::SHADER_ID::SPECIAL_OPAQUE_MOD2XNA_ALPHA: return GXVK_FORMULA_MODEL_OPAQUE_MOD2X_NA_ALPHA;
-            case M2Batch::SHADER_ID::SPECIAL_OPAQUE_ADDALPHA: return GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA;
-            case M2Batch::SHADER_ID::SPECIAL_OPAQUE_ADDALPHA_ALPHA: return GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA_ALPHA;
+            case ModelBatch::EFFECT_STOCK_OPAQUE_MOD2X_NA_ALPHA: return GXVK_FORMULA_MODEL_OPAQUE_MOD2X_NA_ALPHA;
+            case ModelBatch::EFFECT_STOCK_OPAQUE_ADD_ALPHA: return GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA;
+            case ModelBatch::EFFECT_STOCK_OPAQUE_ADD_ALPHA_ALPHA: return GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA_ALPHA;
             default: return std::nullopt;
         }
     }
@@ -66,7 +65,7 @@ std::optional<uint32_t> FindFormula(const ModelSurface& surface) {
 }
 
 uint32_t FindFog(const ModelSurface& surface) {
-    if (surface.materialFlags & M2Material::FLAGS::UNFOGGED) {
+    if (surface.materialFlags & ModelFileMaterial::F_UNFOGGED) {
         return GXVK_MODEL_FOG_NONE;
     }
 
@@ -81,7 +80,7 @@ uint32_t FindFog(const ModelSurface& surface) {
 
 /// GXVK_MODEL_COORDINATES_* of both textures.
 uint32_t FindCoordinates(const ModelSurface& surface) {
-    const bool special = surface.shader & M2Batch::SHADER_ID::SPECIAL;
+    const bool special = surface.shader & ModelBatch::EFFECT_BY_NUMBER;
     const bool firstSphere = !special && surface.shader & M2COMBINER_ENVMAP << 4;
     const uint32_t firstMoved = surface.moves[0] ? GXVK_MODEL_COORDINATES_MOVED : 0;
 
@@ -100,7 +99,7 @@ uint32_t FindUnread(const ModelSurface& surface, uint32_t formula) {
     // Two textures have two sets of coordinates, unless one of them is a sphere map: the other then has the first set. With one
     // texture, what the number says of a second is nothing.
     const bool two = formula >= GXVK_FORMULA_MODELS_TWO_TEXTURES;
-    const uint32_t spheres = two ? M2Batch::SHADER_ID::SPECIAL | M2COMBINER_ENVMAP << 4 | M2COMBINER_ENVMAP : M2COMBINER_ENVMAP << 4;
+    const uint32_t spheres = two ? ModelBatch::EFFECT_BY_NUMBER | M2COMBINER_ENVMAP << 4 | M2COMBINER_ENVMAP : M2COMBINER_ENVMAP << 4;
     const bool second = !(surface.shader & spheres) && (two || surface.secondCoordinates);
     return FindUnreadBones(surface.boneInfluences) | (second ? 0 : 1u << (GXVK_INPUT_TEXCOORD0 + 1));
 }
@@ -190,12 +189,12 @@ std::optional<ModelProgram> SetModelMaterial(GxVk::MaterialGpu& record, const Mo
         return std::nullopt;
     }
 
-    const bool unlit = surface.materialFlags & M2Material::FLAGS::UNLIT;
+    const bool unlit = surface.materialFlags & ModelFileMaterial::F_UNLIT;
     // These take what the blend makes of the picture below, whose light it is. They are in the shadow all the same.
     const bool unlitByBlend = surface.blend == M2BLEND_MOD || surface.blend == M2BLEND_MOD2X;
     record.flags = FindFog(surface) | reading->coordinates << GXVK_MODEL_COORDINATES_SHIFT;
     record.flags |= unlit || unlitByBlend ? GXVK_MODEL_UNLIT : 0;
-    record.flags |= unlit || surface.materialFlags & M2Material::FLAGS::NO_SHADOW_RECEIVE ? GXVK_MODEL_SHADOWLESS : 0;
+    record.flags |= unlit || surface.materialFlags & ModelFileMaterial::F_NO_SHADOW_RECEIVE ? GXVK_MODEL_SHADOWLESS : 0;
     record.textures[0] = surface.textures[0];
     record.textures[1] = reading->formula >= GXVK_FORMULA_MODELS_TWO_TEXTURES ? surface.textures[1] : 0;
     return ModelProgram{ reading->formula, reading->unread };

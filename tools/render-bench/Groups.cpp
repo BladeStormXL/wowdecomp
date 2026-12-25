@@ -17,7 +17,6 @@
 #include "engine/graphics/util/Gxu.h"
 #include "engine/math/CImVector.h"
 #include "engine/models/M2Cache.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Light.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"

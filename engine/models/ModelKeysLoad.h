@@ -7,19 +7,9 @@
 #include <string>
 #include <vector>
 #include "engine/models/ModelFileLoad.h"
-#include "engine/platform/OsMemory.h"
 
 struct ModelSequenceKeys;
 struct ModelSkeletonFile;
-
-/** The bytes of a file near the structures of the original that will point into them. */
-struct NearMemoryFree {
-    void operator()(std::byte* bytes) const {
-        OsFreeNear(bytes);
-    }
-};
-
-using NearBytes = std::unique_ptr<std::byte[], NearMemoryFree>;
 
 /**
  * What it takes to load the file of the keys of a sequence (.anim).
@@ -46,8 +36,6 @@ class ModelKeysLoad {
     ModelKeysLoad(const ModelKeysLoad&) = delete;
     ModelKeysLoad& operator=(const ModelKeysLoad&) = delete;
 
-    /// Room for the file, near `anchor` when the original's structures there will point into it. Null without memory.
-    std::byte* Make(uint32_t size, const void* anchor);
     void Read();
     /// The same, as a read calls it.
     static void Read(void* load);
@@ -58,8 +46,6 @@ class ModelKeysLoad {
     std::string refusal;
 
     ModelFileBytes file;
-    NearBytes stockFile;
-    uint32_t size = 0;
 
     private:
     const std::shared_ptr<const ModelData> m_model;

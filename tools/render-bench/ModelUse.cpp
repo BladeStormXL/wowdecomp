@@ -465,7 +465,7 @@ bool ModelUse(const ModelData& model, ModelRandom& random) {
         user.sum += Touch(emitter.spline);
     }
 
-    if (model.collisionIndices.size() % 3 || model.collisionNormals.size() < model.collisionIndices.size() / 3) {
+    if (model.collisionIndices.size() % 3 || model.collisionNormals.size() != model.collisionIndices.size() / 3) {
         return Fault("a collision that is not three corners and a normal a face");
     }
 

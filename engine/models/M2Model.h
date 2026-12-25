@@ -62,7 +62,7 @@ class M2ModelTextureTransform;
 static const uint32_t M2_KEY_BONE_NONE = 0xFFFFFFFF;
 static const uint32_t M2_RANDOM_VARIATION = 0xFFFFFFFF;
 
-// M2 key bone IDs (M2CompBone::m_boneId and boneId arguments). Bones named after a $ model
+// M2 key bone IDs (ModelBones::keyBone and boneId arguments). Bones named after a $ model
 // marker use that marker's M2_EVENT_ID name; $CHD has no event name here.
 enum KEY_BONE_ID : uint32_t {
     KEY_BONE_ARM_L = 0,
@@ -193,7 +193,7 @@ class CM2Model {
     // Geometry a model is tested against once linked into CM2Scene's hit-test list.
     enum HIT_TEST_MODE : uint32_t {
         HIT_TEST_RENDER = 0, // All hit-testable render batches.
-        HIT_TEST_OPAQUE = 1, // Skips blended materials without M2Material::HIT_TEST_NON_OPAQUE.
+        HIT_TEST_OPAQUE = 1, // Skips blended materials without ModelFileMaterial::F_HIT_TEST_BLENDED.
         HIT_TEST_NON_OPAQUE = 2, // Skips opaque materials.
         HIT_TEST_COLLISION = 3, // Collision bounds and collision mesh.
         HIT_TEST_UNKNOWN_4 = 4, // Set by CGWorldFrame for HIT_TEST_UNKNOWN_8000000; no reader distinguishes it from HIT_TEST_RENDER.
@@ -641,7 +641,7 @@ class M2SequenceFallback {
 
 struct CM2SequencePlayBack : public TSLinkedNode<CM2SequencePlayBack> {
     public:
-    // Deferred request flags; distinct from M2Sequence flags and retained as a raw 16-bit word.
+    // Deferred request flags; distinct from the flags of ModelSequence and retained as a raw 16-bit word.
     enum FLAGS : uint16_t {
         NONE = 0,
         BLEND = 1,

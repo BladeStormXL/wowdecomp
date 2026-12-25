@@ -25,9 +25,9 @@ struct GroundKind {
 
 /** The pictures all of the screen shares. Each has one slot as long as the device lives, whatever image is behind it. */
 enum class GroundScreenPicture : uint32_t {
-    /// White without one.
+    /// White without one. From GroundLighting: in red the share of the sun the shadow maps leave, in green that of the ambient light.
     ShadowMask,
-    /// Black without one, as the next two.
+    /// Black without one, as the next two. From GroundLighting too: the linear light of the lamps.
     Light0,
     Light1,
     Reflection,

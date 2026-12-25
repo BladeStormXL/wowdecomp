@@ -11,23 +11,12 @@ ModelKeysLoad::ModelKeysLoad(std::string fileName, std::shared_ptr<const ModelDa
 
 ModelKeysLoad::~ModelKeysLoad() = default;
 
-std::byte* ModelKeysLoad::Make(uint32_t count, const void* anchor) {
-    this->size = count;
-
-    if (anchor) {
-        this->stockFile.reset(static_cast<std::byte*>(OsAllocNear(anchor, count)));
-        return this->stockFile.get();
-    }
-
-    return this->file.Make(count) ? this->file.bytes.get() : nullptr;
-}
-
 void ModelKeysLoad::Read(void* load) {
     static_cast<ModelKeysLoad*>(load)->Read();
 }
 
 void ModelKeysLoad::Read() {
-    const std::span<const std::byte> bytes(this->stockFile ? this->stockFile.get() : this->file.bytes.get(), this->size);
+    const std::span<const std::byte> bytes = this->file.All();
     Formats::ReadReport report;
     report.file = this->fileName;
 

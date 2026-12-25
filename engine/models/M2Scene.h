@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
-#include "engine/models/M2Data.h"
 #include "engine/models/Types.h"
 #include "engine/math/C3Vector.h"
 #include "engine/math/C44Matrix.h"

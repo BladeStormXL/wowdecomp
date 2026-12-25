@@ -519,8 +519,8 @@ int32_t UnitCharmedUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fi
             PlayerNameTriggerNameRegenerate(unit->m_nameDesc);
         }
 
-        if (unit->m_namePlateFrame) {
-            unit->m_namePlateFrame->UpdateNameDisplay(unit);
+        if (CGNamePlateFrame* namePlate = unit->GetNamePlateFrame()) {
+            namePlate->UpdateNameDisplay(unit);
         }
 
         unit->UpdateReaction(false);
@@ -706,8 +706,8 @@ int32_t UnitHealthUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fie
 
     int32_t oldHealth = *static_cast<const int32_t*>(oldValue);
 
-    if (oldHealth > unitPtr->m_unit->unitFieldHealth && unitPtr->m_namePlateFrame) {
-        unitPtr->m_namePlateFrame->TriggerDamageFeedback();
+    if (oldHealth > unitPtr->m_unit->unitFieldHealth) {
+        unitPtr->TriggerDamageFeedback();
     }
 
     int32_t health = unitPtr->m_unit->unitFieldHealth;
@@ -791,18 +791,48 @@ int32_t DynamicFlagsChangeHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t f
     return 1;
 }
 
-void CGUnit_C::DestroyNamePlate() {
-    if (!this->m_namePlateFrame) {
+// Port: what a unit keeps for its name plate is in a box that exists only while it shows one. The entity of the unit owns
+// the box when there is one; a unit without entity frees it itself.
+void CGUnit_C::MakeNamePlate(CGNamePlateFrame* frame) {
+    this->m_namePlate = new UnitNamePlate();
+    this->m_namePlate->m_frame = frame;
+
+    if (this->m_entity) {
+        bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_NAME_PLATE, this->m_namePlate);
+        STORM_ASSERT(attached);
+        static_cast<void>(attached);
+    }
+}
+
+void CGUnit_C::ReleaseNamePlate() {
+    if (!this->m_namePlate) {
         return;
     }
 
-    if (CGUnit_C::s_namePlateFocus == this->m_namePlateFrame) {
+    if (this->m_entity) {
+        Ecs::BoxRelease(this->m_entity, Ecs::BOX_NAME_PLATE);
+    } else {
+        delete this->m_namePlate;
+    }
+
+    this->m_namePlate = nullptr;
+}
+
+void CGUnit_C::DestroyNamePlate() {
+    CGNamePlateFrame* frame = this->GetNamePlateFrame();
+
+    if (!frame) {
+        return;
+    }
+
+    if (CGUnit_C::s_namePlateFocus == frame) {
         CGUnit_C::s_namePlateFocus = nullptr;
     }
 
-    s_unusedNamePlates.LinkToTail(this->m_namePlateFrame);
-    this->m_namePlateFrame->Hide();
-    this->m_namePlateFrame = nullptr;
+    s_unusedNamePlates.LinkToTail(frame);
+    // The scripts of the interface run inside: the unit still has its plate for them.
+    frame->Hide();
+    this->ReleaseNamePlate();
     this->ObjectNameVisibilityChanged();
 }
 
@@ -1548,7 +1578,7 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
                 }
 
                 float angle = delta < 0.0f ? -twist : twist;
-                this->m_worldModel->SetBoneFlags(KEY_BONE_SPINE_LOW, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM);
+                this->m_worldModel->SetBoneFlags(KEY_BONE_SPINE_LOW, ModelBones::F_PROCEDURAL, ModelBones::F_PROCEDURAL);
                 CM2Model* model = this->m_worldModel;
                 C3Vector axis(0.0f, 0.0f, 1.0f);
                 model->SetBoneProceduralTransform(KEY_BONE_SPINE_LOW, C44Matrix::Rotation(angle, axis, true));
@@ -1558,7 +1588,7 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
             if (this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_HAS_HEAD_BONE) {
                 float twist = 0.7853982f <= remaining ? 0.7853982f : remaining;
                 float angle = delta < 0.0f ? -twist : twist;
-                this->m_worldModel->SetBoneFlags(KEY_BONE_HEAD, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM);
+                this->m_worldModel->SetBoneFlags(KEY_BONE_HEAD, ModelBones::F_PROCEDURAL, ModelBones::F_PROCEDURAL);
                 CM2Model* model = this->m_worldModel;
                 C3Vector axis(0.0f, 0.0f, 1.0f);
                 model->SetBoneProceduralTransform(KEY_BONE_HEAD, C44Matrix::Rotation(angle, axis, true));
@@ -1567,12 +1597,12 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
     }
 
     if (clearTwist) {
-        this->m_worldModel->SetBoneFlags(KEY_BONE_SPINE_LOW, M2CompBone::FLAGS::NONE, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM);
-        this->m_worldModel->SetBoneFlags(KEY_BONE_HEAD, M2CompBone::FLAGS::NONE, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM);
+        this->m_worldModel->SetBoneFlags(KEY_BONE_SPINE_LOW, 0, ModelBones::F_PROCEDURAL);
+        this->m_worldModel->SetBoneFlags(KEY_BONE_HEAD, 0, ModelBones::F_PROCEDURAL);
     }
 
     if (pitchBone) {
-        this->m_worldModel->SetBoneFlags(KEY_BONE_SPINE_LOW, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM);
+        this->m_worldModel->SetBoneFlags(KEY_BONE_SPINE_LOW, ModelBones::F_PROCEDURAL, ModelBones::F_PROCEDURAL);
         C3Vector axis(0.0f, 1.0f, 0.0f);
         CM2Model* model = this->m_worldModel;
         model->SetBoneProceduralTransform(KEY_BONE_SPINE_LOW, C44Matrix::Rotation(-this->GetPitch(), axis, true));
@@ -1898,7 +1928,7 @@ void CGUnit_C::RotateWheels() {
     if ((spline && !(spline->flags & SPLINEFLAG_NO_SPLINE) && (spline->flags & SPLINEFLAG_FLYING)) || (flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) {
         for (int32_t i = 0; i < NUM_WHEEL_KEY_BONES; i++) {
             if ((1 << i) & this->m_wheelMask) {
-                model->SetBoneFlags(KEY_BONE_WHEEL1 + i, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM);
+                model->SetBoneFlags(KEY_BONE_WHEEL1 + i, ModelBones::F_PROCEDURAL, ModelBones::F_PROCEDURAL);
                 C3Vector axis(0.0f, 1.0f, 0.0f);
                 model->SetBoneProceduralTransform(KEY_BONE_WHEEL1 + i, C44Matrix::Rotation(this->m_wheelAngles[i], axis, true));
             }
@@ -1925,7 +1955,7 @@ void CGUnit_C::RotateWheels() {
                     }
                 }
 
-                model->SetBoneFlags(KEY_BONE_WHEEL1 + i, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM);
+                model->SetBoneFlags(KEY_BONE_WHEEL1 + i, ModelBones::F_PROCEDURAL, ModelBones::F_PROCEDURAL);
                 C3Vector axis(0.0f, 1.0f, 0.0f);
                 model->SetBoneProceduralTransform(KEY_BONE_WHEEL1 + i, C44Matrix::Rotation(this->m_wheelAngles[i], axis, true));
             }
@@ -3138,7 +3168,7 @@ void CGUnit_C::ObjectNameVisibilityChanged() {
         return;
     }
 
-    if (PlayerNameShowing(this->m_nameDesc) || this->m_namePlateFrame) {
+    if (PlayerNameShowing(this->m_nameDesc) || this->m_namePlate) {
         this->m_interactIcon->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_STAND_HIGH, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
     } else {
         this->m_interactIcon->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_STAND, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
@@ -4568,7 +4598,7 @@ BOOL CGUnit_C::ShouldRenderObjectName(uint32_t flags) const {
         controller = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*controllerGuid, TYPE_UNIT, __FILE__, __LINE__));
     }
 
-    if (!this->CanBeTargetted() || (CGGameUI::m_visible && (this->m_namePlateFrame || this->m_chatBubble))) {
+    if (!this->CanBeTargetted() || (CGGameUI::m_visible && (this->m_namePlate || this->m_chatBubble))) {
         return FALSE;
     }
 
@@ -8970,7 +9000,7 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_meleeAttackAnimId(INVALID_ANIMATION),
       m_pendingAnimId(INVALID_ANIMATION),
       m_awaitingEndAnimId(INVALID_ANIMATION),
-      m_namePlateFrame(nullptr),
+      m_namePlate(nullptr),
       m_chatBubble(nullptr),
       m_masterLooter(),
       m_looter(),
@@ -9798,17 +9828,7 @@ void CGUnit_C::Disable() {
     this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_LOW_HEALTH_BLOOD_POOL;
     this->ClearThreatList();
 
-    if (this->m_namePlateFrame) {
-        if (CGUnit_C::s_namePlateFocus == this->m_namePlateFrame) {
-            CGUnit_C::s_namePlateFocus = nullptr;
-        }
-
-        s_unusedNamePlates.LinkToTail(this->m_namePlateFrame);
-        this->m_namePlateFrame->Hide();
-        this->m_namePlateFrame = nullptr;
-        this->ObjectNameVisibilityChanged();
-    }
-
+    this->DestroyNamePlate();
     this->ChatBubbleRemove();
 
     if (this->m_nameDesc) {
@@ -10786,8 +10806,8 @@ void CGUnit_C::UnregisterScript(uint32_t flags) {
 }
 
 void CGUnit_C::StopNamePlateSpellbar() {
-    if (this->m_namePlateFrame) {
-        this->m_namePlateFrame->SetCastBarValues(0.0f, 0.0f, 0.0f, 0, false, false);
+    if (CGNamePlateFrame* namePlate = this->GetNamePlateFrame()) {
+        namePlate->SetCastBarValues(0.0f, 0.0f, 0.0f, 0, false, false);
     }
 }
 
@@ -10816,7 +10836,7 @@ bool CGUnit_C::CanAutoDismount() const {
 }
 
 void CGUnit_C::UpdateSpellCastBars(uint32_t time) {
-    CGNamePlateFrame* namePlate = this->m_namePlateFrame;
+    CGNamePlateFrame* namePlate = this->GetNamePlateFrame();
 
     if (!namePlate || this->m_obj->m_guid != CGGameUI::m_lockedTarget) {
         return;
@@ -16202,8 +16222,8 @@ void CGUnit_C::PlayWoundAnimKit(int32_t crit) {
 }
 
 void CGUnit_C::TriggerDamageFeedback() {
-    if (this->m_namePlateFrame) {
-        this->m_namePlateFrame->TriggerDamageFeedback();
+    if (CGNamePlateFrame* namePlate = this->GetNamePlateFrame()) {
+        namePlate->TriggerDamageFeedback();
     }
 }
 
@@ -17023,8 +17043,8 @@ void CGUnit_C::OnLevelChange() {
         this->UpdateModelScale(nullptr);
     }
 
-    if (this->m_namePlateFrame) {
-        this->m_namePlateFrame->UpdateLevelDisplay(this);
+    if (CGNamePlateFrame* namePlate = this->GetNamePlateFrame()) {
+        namePlate->UpdateLevelDisplay(this);
     }
 }
 
@@ -18510,7 +18530,7 @@ void CGUnit_C::ChatBubbleRemove() {
 }
 
 void CGUnit_C::ChatBubbleShow(int32_t type, const char* text) {
-    if (this->m_namePlateFrame || !text || !*text || !this->m_worldObject) {
+    if (this->m_namePlate || !text || !*text || !this->m_worldObject) {
         return;
     }
 
@@ -18793,8 +18813,8 @@ void CGUnit_C::UpdateUnitNameText() {
         PlayerNameTriggerNameRegenerate(this->m_nameDesc);
     }
 
-    if (this->m_namePlateFrame) {
-        this->m_namePlateFrame->UpdateNameDisplay(this);
+    if (CGNamePlateFrame* namePlate = this->GetNamePlateFrame()) {
+        namePlate->UpdateNameDisplay(this);
     }
 }
 
@@ -18987,8 +19007,8 @@ void CGUnit_C::ClearNamePlateFocus() {
 }
 
 void CGUnit_C::NamePlateUpdateRaidTarget() {
-    if (this->m_namePlateFrame) {
-        this->m_namePlateFrame->UpdateRaidTargetDisplay(GetRaidTargetIndexFromGuid(this->m_obj->m_guid));
+    if (CGNamePlateFrame* namePlate = this->GetNamePlateFrame()) {
+        namePlate->UpdateRaidTargetDisplay(GetRaidTargetIndexFromGuid(this->m_obj->m_guid));
     }
 }
 
@@ -19032,12 +19052,15 @@ static void NamePlateSort(CGNamePlateFrame* frame) {
 void CGUnit_C::NamePlateAddOrUpdate(const C3Vector& position, CGWorldFrame* worldFrame) {
     STORM_ASSERT(worldFrame);
 
-    if (!this->m_namePlateFrame) {
-        this->m_namePlateFrame = CGNamePlateFrame::GetNewNameplateFrame(worldFrame);
-        this->m_namePlateFrame->Initialize(this);
-        this->m_namePlateFrame->Show();
-        this->m_namePlateFrame->m_position = position;
-        NamePlateSort(this->m_namePlateFrame);
+    CGNamePlateFrame* frame = this->GetNamePlateFrame();
+
+    if (!frame) {
+        frame = CGNamePlateFrame::GetNewNameplateFrame(worldFrame);
+        this->MakeNamePlate(frame);
+        frame->Initialize(this);
+        frame->Show();
+        frame->m_position = position;
+        NamePlateSort(frame);
         worldFrame->SetNamePlateUpdate();
 
         this->ChatBubbleRemove();
@@ -19048,20 +19071,20 @@ void CGUnit_C::NamePlateAddOrUpdate(const C3Vector& position, CGWorldFrame* worl
     }
 
     if (CGUnit_C::s_namePlateFlags & NAMEPLATE_FLAG_UPDATE_LEVELS) {
-        this->m_namePlateFrame->UpdateLevelDisplay(this);
+        frame->UpdateLevelDisplay(this);
     }
 
     if (CGUnit_C::s_namePlateFlags & NAMEPLATE_FLAG_UPDATE_COLOR) {
-        this->m_namePlateFrame->UpdateColorDisplay(this);
+        frame->UpdateColorDisplay(this);
     }
 
-    C3Vector oldPosition = this->m_namePlateFrame->m_position;
+    C3Vector oldPosition = frame->m_position;
     C3Vector delta(position.x - oldPosition.x, position.y - oldPosition.y, position.z - oldPosition.z);
     C2Vector delta2(delta);
 
     if ((CGUnit_C::s_namePlateFlags & NAMEPLATE_FLAG_RESORT_ALL) || delta2.y * delta2.y + delta2.x * delta2.x != 0.0f) {
-        this->m_namePlateFrame->m_position = position;
-        NamePlateSort(this->m_namePlateFrame);
+        frame->m_position = position;
+        NamePlateSort(frame);
         worldFrame->SetNamePlateUpdate();
     }
 }
@@ -19164,15 +19187,8 @@ void CGUnit_C::NamePlateClearAll() {
         CGNamePlateFrame* next = s_namePlates.Next(frame);
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(frame->m_guid, TYPE_UNIT, __FILE__, __LINE__));
 
-        if (unit && unit->m_namePlateFrame) {
-            if (CGUnit_C::s_namePlateFocus == unit->m_namePlateFrame) {
-                CGUnit_C::s_namePlateFocus = nullptr;
-            }
-
-            s_unusedNamePlates.LinkToTail(unit->m_namePlateFrame);
-            unit->m_namePlateFrame->Hide();
-            unit->m_namePlateFrame = nullptr;
-            unit->ObjectNameVisibilityChanged();
+        if (unit) {
+            unit->DestroyNamePlate();
         }
 
         frame = next;
@@ -21156,8 +21172,8 @@ BOOL Packet_SMSG_CANCEL_AUTO_REPEAT(void* param, NETMESSAGE msgId, uint32_t time
 void CGUnit_C::UpdateUnitNameColor() {
     PlayerNameTriggerColorUpdate(this->m_nameDesc);
 
-    if (this->m_namePlateFrame) {
-        this->m_namePlateFrame->UpdateColorDisplay(this);
+    if (CGNamePlateFrame* namePlate = this->GetNamePlateFrame()) {
+        namePlate->UpdateColorDisplay(this);
     }
 }
 

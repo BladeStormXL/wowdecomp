@@ -426,7 +426,7 @@ void CParticleEmitter2::ProjectParticle(CParticle2& particle) {
         return;
     }
 
-    float life = particle.m_lifeSeed.m_value * this->m_particle.lifeVariation * 0.000030518509f + this->m_particle.life;
+    float life = particle.m_lifeSeed.value * this->m_particle.lifeVariation * 0.000030518509f + this->m_particle.life;
 
     if (life <= 0.001f) {
         life = 0.001f;
@@ -441,11 +441,20 @@ void CParticleEmitter2::ProjectParticle(CParticle2& particle) {
     }
 }
 
+/// A number from -1 to 1 in 16 bits.
+static ModelFixed16 PackUnit(float value) {
+    if (value >= 1.0f) {
+        return { 0x7FFF };
+    }
+
+    return { static_cast<int16_t>(value > -1.0f ? value * 32767.0f + 0.5f : -32767.0f) };
+}
+
 void CParticleEmitter2::CreateParticle(CParticle2& particle, float time, const C44Matrix& transform) {
     float age = CRandom::ufloat_(this->m_random) * time;
     float lifeSeed = CRandom::sfloat_(this->m_random);
 
-    particle.m_lifeSeed = fixed16(lifeSeed);
+    particle.m_lifeSeed = PackUnit(lifeSeed);
 
     if (age < 0.0f) {
         age = 0.0f;
@@ -608,7 +617,7 @@ void CParticleEmitter2::InterpolateAllTracksSimple(const CParticle2& particle, C
 }
 
 void CParticleEmitter2::InterpolateAllTracks(const CParticle2& particle, CImVector* color, C2Vector* scale, int32_t* headCell, int32_t* tailCell) {
-    float life = particle.m_lifeSeed.m_value * this->m_particle.lifeVariation * 0.000030518509f + this->m_particle.life;
+    float life = particle.m_lifeSeed.value * this->m_particle.lifeVariation * 0.000030518509f + this->m_particle.life;
 
     if (life <= 0.001f) {
         life = 0.001f;
@@ -819,7 +828,7 @@ int32_t CParticleEmitter2::RenderParticle(CParticle2_Model& particle, const C44M
         return 0;
     }
 
-    float life = particle.m_lifeSeed.m_value * this->m_particle.lifeVariation * 0.000030518509f + this->m_particle.life;
+    float life = particle.m_lifeSeed.value * this->m_particle.lifeVariation * 0.000030518509f + this->m_particle.life;
 
     if (life <= 0.001f) {
         life = 0.001f;
@@ -1881,7 +1890,7 @@ void CParticleEmitter2::StepUpdate(float elapsedTime, int32_t child) {
             CParticle2* particle = this->m_particle.particleType ? static_cast<CParticle2*>(&this->m_particleModels[index]) : &this->m_particles[index];
             particle->m_age = particle->m_age + elapsedTime;
 
-            float particleLife = particle->m_lifeSeed.m_value * this->m_particle.lifeVariation * 0.000030518509f + this->m_particle.life;
+            float particleLife = particle->m_lifeSeed.value * this->m_particle.lifeVariation * 0.000030518509f + this->m_particle.life;
 
             if (particleLife > 0.001f) {
                 life = particleLife;

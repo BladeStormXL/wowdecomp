@@ -21,7 +21,7 @@
 #include "engine/graphics/util/Gxu.h"
 #include "engine/math/C2Vector.h"
 #include "engine/math/CImVector.h"
-#include "engine/models/M2Data.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/models/ModelFormulas.h"
 #include "game/world/buildings/BuildingLights.h"
 #include "tools/render-bench/BuildingReference.h"
@@ -77,7 +77,7 @@ struct Mesh {
     std::vector<Vertex> vertexData;
     std::vector<BuildingVertex> buildingData;
     std::vector<ColorlessVertex> colorlessData;
-    std::vector<M2Vertex> modelData;
+    std::vector<ModelVertex> modelData;
     std::vector<uint16_t> indexData;
     /// What comes before the triangles.
     uint32_t firstIndex = 0;
@@ -669,10 +669,9 @@ Mesh MakeModel(const Mesh& mesh, bool still) {
     for (const Vertex& vertex : mesh.vertexData) {
         // Smooth over the ball, and never so few that a weight left out does not show.
         const auto weight = [&](float at) { return static_cast<uint8_t>(60.0f + 25.0f * at); };
-        ubyte4 weights = { { weight(vertex.normal.x), weight(vertex.normal.y), weight(vertex.normal.z), 0 } };
-        weights.b[3] = static_cast<uint8_t>(255 - weights.b[0] - weights.b[1] - weights.b[2]);
-        const ubyte4 bones = still ? ubyte4{ { 0, 0, 0, 0 } } : ubyte4{ { 3, 1, 0, 2 } };
-        model.modelData.push_back({ vertex.position, weights, bones, vertex.normal, { vertex.texcoord, C2Vector(0.7f * vertex.texcoord.y - 0.3f, 1.3f * vertex.texcoord.x) } });
+        const uint8_t weights[3] = { weight(vertex.normal.x), weight(vertex.normal.y), weight(vertex.normal.z) };
+        const std::array<uint8_t, 4> bones = still ? std::array<uint8_t, 4>{} : std::array<uint8_t, 4>{ 3, 1, 0, 2 };
+        model.modelData.push_back({ vertex.position, { weights[0], weights[1], weights[2], static_cast<uint8_t>(255 - weights[0] - weights[1] - weights[2]) }, { bones[0], bones[1], bones[2], bones[3] }, vertex.normal, { vertex.texcoord, C2Vector(0.7f * vertex.texcoord.y - 0.3f, 1.3f * vertex.texcoord.x) } });
     }
 
     return model;
@@ -1472,7 +1471,7 @@ void DrawWithOurs(const Scene& scene, MaterialNumber material, bool instanced) {
 struct ModelPrograms {
     const char* vertices;
     const char* pixels;
-    /// M2Batch::m_shader, which ours is found with.
+    /// ModelBatch::effect, which ours is found with.
     uint16_t shader;
     /// The blend most of the files have there.
     M2BLEND blend;
@@ -1532,12 +1531,12 @@ struct ModelLook {
     /// Of MODEL_PROGRAMS.
     uint32_t programs = 0;
     M2BLEND blend = M2BLEND_OPAQUE;
-    /// M2Material::m_flags.
+    /// ModelFileMaterial::flags.
     uint16_t material = 0;
     uint32_t influences = 4;
     /// Whether the coordinates of each texture have a matrix.
     bool moves[2] = { true, true };
-    /// M2Texture::m_flags of each: 1 to repeat it across, 2 down.
+    /// ModelTexture::flags of each: 1 to repeat it across, 2 down.
     uint32_t wraps[2] = { 3, 3 };
     /// The alpha a pixel needs, 0 to 1, in place of the one the blend gives; 0 for that one.
     float limit = 0.0f;
@@ -1589,10 +1588,10 @@ std::vector<ModelLook> MakeModelLooks() {
         { .name = "sun", .programs = opaque },
         { .name = "three-lights", .programs = opaque, .scene = { .localLights = 3 } },
         { .name = "four-lights", .programs = sphere, .scene = { .localLights = 4, .fog = true } },
-        { .name = "unlit", .programs = opaque, .material = M2Material::UNLIT, .scene = { .localLights = 2, .fog = true, .emissive = true } },
-        { .name = "unlit-shadow", .programs = opaque, .material = M2Material::UNLIT, .scene = { .fog = true, .shadow = GXVK_SHADOW_BANDS } },
-        { .name = "no-shadow-received", .programs = opaque, .material = M2Material::NO_SHADOW_RECEIVE, .scene = { .shadow = GXVK_SHADOW_BANDS } },
-        { .name = "unfogged", .programs = mod, .blend = M2BLEND_ADD, .material = M2Material::UNFOGGED, .scene = { .fog = true } },
+        { .name = "unlit", .programs = opaque, .material = ModelFileMaterial::F_UNLIT, .scene = { .localLights = 2, .fog = true, .emissive = true } },
+        { .name = "unlit-shadow", .programs = opaque, .material = ModelFileMaterial::F_UNLIT, .scene = { .fog = true, .shadow = GXVK_SHADOW_BANDS } },
+        { .name = "no-shadow-received", .programs = opaque, .material = ModelFileMaterial::F_NO_SHADOW_RECEIVE, .scene = { .shadow = GXVK_SHADOW_BANDS } },
+        { .name = "unfogged", .programs = mod, .blend = M2BLEND_ADD, .material = ModelFileMaterial::F_UNFOGGED, .scene = { .fog = true } },
         { .name = "no-alpha-add", .programs = mod, .blend = M2BLEND_NO_ALPHA_ADD, .scene = { .fog = true } },
         { .name = "mod", .programs = mod, .blend = M2BLEND_MOD, .scene = { .localLights = 2, .fog = true, .emissive = true } },
         { .name = "mod2x", .programs = mod, .blend = M2BLEND_MOD2X, .scene = { .fog = true, .emissive = true } },
@@ -1722,9 +1721,9 @@ void SetModelBones(std::span<C44Matrix, MODEL_BONES> bones, const C44Matrix& toS
 void DrawModelWithGame(const ModelLook& look, const Mesh& mesh, const C44Matrix& toWorld, const ModelObject& object) {
     const ModelPrograms& programs = MODEL_PROGRAMS[look.programs];
     const Look scene = ModelScene(look, object.variation);
-    const bool unlit = look.material & M2Material::UNLIT;
+    const bool unlit = look.material & ModelFileMaterial::F_UNLIT;
     const bool lit = !unlit && look.blend != M2BLEND_MOD && look.blend != M2BLEND_MOD2X;
-    const bool special = programs.shader & M2Batch::SPECIAL;
+    const bool special = programs.shader & ModelBatch::EFFECT_BY_NUMBER;
     GxRsSet(GxRs_BlendingMode, scene.blend);
     GxRsSet(GxRs_DepthTest, scene.depth);
     GxRsSet(GxRs_DepthWrite, scene.depth);
@@ -1760,7 +1759,7 @@ void DrawModelWithGame(const ModelLook& look, const Mesh& mesh, const C44Matrix&
     }
 
     Look shadowed = scene;
-    shadowed.shadow = unlit || look.material & M2Material::NO_SHADOW_RECEIVE ? 0 : scene.shadow;
+    shadowed.shadow = unlit || look.material & ModelFileMaterial::F_NO_SHADOW_RECEIVE ? 0 : scene.shadow;
     effect->SetCurrent();
     CShaderEffect::SetAlphaRef(object.alphaTest);
     SetGameShadow(shadowed);
@@ -1770,7 +1769,7 @@ void DrawModelWithGame(const ModelLook& look, const Mesh& mesh, const C44Matrix&
     // CM2SceneRender::SetupLighting.
     static const CImVector FOG_COLORS[M2BLEND_COUNT] = { FOG_COLOR, FOG_COLOR, FOG_COLOR, CImVector(0, 0, 0, 0), CImVector(0, 0, 0, 0), CImVector(255, 255, 255, 0), CImVector(128, 128, 128, 0) };
     CShaderEffect::SetFogParams(FOG_START, FOG_END, FOG_DENSITY, FOG_COLORS[look.blend]);
-    CShaderEffect::SetFogEnabled(scene.fog && !(look.material & M2Material::UNFOGGED));
+    CShaderEffect::SetFogEnabled(scene.fog && !(look.material & ModelFileMaterial::F_UNFOGGED));
     SetVertexConstants(10, { Extend(SUN_COLOR, 0.0f), Extend(AMBIENT, 0.0f), Extend(DirectionInView(SUN_DIRECTION), 0.0f) });
     SetGameLocalLights(scene.localLights);
     CShaderEffect::SetDiffuse(object.diffuse);

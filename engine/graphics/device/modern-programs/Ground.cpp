@@ -282,7 +282,7 @@ bool FillGroundExtraLight(const GroundFrame&, std::span<std::byte> to) {
 }
 
 bool FillGroundLight(const GroundFrame& frame, std::span<std::byte> to) {
-    return Give(MakeLightBlock(frame), to);
+    return Give(MakeLightBlock(frame.groundToView, frame.light), to);
 }
 
 bool FillGroundVertexPlace(const GroundFrame& frame, bool vertexColours, std::span<std::byte> to) {

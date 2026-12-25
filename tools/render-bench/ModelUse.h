@@ -1,8 +1,11 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 #include "engine/models/data/ModelRead.h"
 
@@ -59,6 +62,37 @@ class ModelRandom {
  * @param chunksStart    where the chunks of the file start, or SIZE_MAX for a file without chunks
  */
 std::unique_ptr<ModelGuardedBytes> ModelDamage(Bytes file, size_t chunksStart, ModelRandom& random);
+
+/** A number made of what was read, the same in every run and for every build whose readers give the same. */
+class ModelDigest {
+    public:
+    template <class T>
+        requires std::is_arithmetic_v<T> || std::is_enum_v<T>
+    void Add(T value) {
+        uint64_t word = 0;
+        memcpy(&word, &value, sizeof(value));
+        m_value = (m_value ^ word) * 1099511628211ull;
+        m_value ^= m_value >> 29;
+    }
+
+    /// Eight bytes at a time. A word that is an address of the block `base` starts counts as its distance from there.
+    void Add(Bytes bytes, uintptr_t base = 0) {
+        for (size_t at = 0; at < bytes.size(); at += 8) {
+            uint64_t word = 0;
+            memcpy(&word, bytes.data() + at, std::min<size_t>(8, bytes.size() - at));
+            this->Add(base && word - base <= bytes.size() ? word - base : word);
+        }
+
+        this->Add(bytes.size());
+    }
+
+    uint64_t Value() const {
+        return m_value;
+    }
+
+    private:
+    uint64_t m_value = 14695981039346656037ull;
+};
 
 /** Receives the geometry of a skin in memory of its own, and checks what it is given. */
 class ModelCheckSink : public ModelGeometrySink {

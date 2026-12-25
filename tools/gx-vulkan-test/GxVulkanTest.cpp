@@ -16,7 +16,6 @@
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/vulkan/WorldTables.h"
-#include "engine/models/M2BoneError.h"
 #include "engine/storm/storm.h"
 #include "tools/gx-vulkan-test/Test.h"
 #include "tools/gx-vulkan-test/TriangleSpirv.h"
@@ -123,6 +122,7 @@ bool Test::Create(HWND window, const char* cacheFile) {
 void Test::Destroy() {
     this->context.DestroyBuffer(this->readback);
     this->frames.Retire(this->color);
+    this->frames.Retire(this->samples);
     this->frames.Retire(this->depth);
     this->swapchain.Destroy();
     this->makers.Destroy();
@@ -132,9 +132,10 @@ void Test::Destroy() {
     this->context.Destroy();
 }
 
-void Test::MakeTargets(uint32_t width, uint32_t height) {
+void Test::MakeTargets(uint32_t width, uint32_t height, VkSampleCountFlagBits samples) {
     this->frames.Retire(this->color);
     this->frames.Retire(this->depth);
+    this->frames.Retire(this->samples);
     this->frames.Retire(this->readback);
     ImageDesc image;
     image.width = width;
@@ -143,6 +144,14 @@ void Test::MakeTargets(uint32_t width, uint32_t height) {
     image.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
     image.name = "Back buffer";
     this->color = this->context.CreateImage(image);
+    image.samples = samples;
+
+    if (samples != VK_SAMPLE_COUNT_1_BIT) {
+        image.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        image.name = "Samples";
+        this->samples = this->context.CreateImage(image);
+    }
+
     image.format = this->context.m_depthFormat;
     image.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
     image.name = "Depth";
@@ -164,6 +173,16 @@ VkCommandBuffer Test::BeginPass() {
     color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
     color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     color.clearValue.color = { { 0.0f, 0.0f, 1.0f, 1.0f } };
+
+    if (this->samples.handle) {
+        Transition(commands, this->samples, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+            VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+        color.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
+        color.resolveImageView = color.imageView;
+        color.resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        color.imageView = this->samples.targetViews[0];
+    }
+
     VkRenderingAttachmentInfo depth = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
     depth.imageView = this->depth.targetViews[0];
     depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
@@ -387,71 +406,6 @@ static void CheckBindless(Test& test) {
     Expect(wrapped == test.bindless.Sampler(sampler), "a description keeps its sampler");
 }
 
-/**
- * A model file of one triangle, as it is in memory once loaded.
- */
-struct ModelFile {
-    M2Data data = {};
-    M2SkinProfile skin = {};
-    M2Vertex vertices[3] = {};
-    uint16_t combos[2] = { 0, 1 };
-    uint16_t skinVertices[3] = { 0, 1, 2 };
-    ubyte4 skinBones[3] = {};
-    M2SkinSection section = {};
-    uint32_t number = 0;
-
-    explicit ModelFile(uint32_t bones) {
-        this->data.bones.count = bones;
-        this->data.vertices.count = 3;
-        this->data.vertices.Set(this->vertices);
-        this->data.boneCombos.count = 2;
-        this->data.boneCombos.Set(this->combos);
-        this->skin.vertices.count = 3;
-        this->skin.vertices.Set(this->skinVertices);
-        this->skin.bones.count = 3;
-        this->skin.bones.Set(this->skinBones);
-        this->skin.skinSections.count = 1;
-        this->skin.skinSections.Set(&this->section);
-        this->section.vertexCount = 3;
-        this->section.boneCount = 2;
-        this->section.boneInfluences = 1;
-
-        // Each vertex has all its weight on the second bone of the palette.
-        for (uint32_t i = 0; i < 3; i++) {
-            this->vertices[i].m_weights.b[0] = 255;
-            this->skinBones[i].b[0] = 1;
-        }
-    }
-
-    bool Refused() {
-        this->number = 0;
-        return M2FindBoneError(this->data, this->skin, this->number) != nullptr;
-    }
-};
-
-static void CheckModelFiles() {
-    Expect(!ModelFile(2).Refused(), "a model file is taken");
-    ModelFile large(300);
-    large.combos[1] = 255;
-    Expect(!large.Refused(), "so is one of more than 256 bones whose vertices name the first 256");
-    large.combos[1] = 256;
-    Expect(large.Refused() && large.number == 256, "one whose vertices name a bone past them is refused");
-    large.vertices[0].m_weights = large.vertices[1].m_weights = large.vertices[2].m_weights = {};
-    Expect(!large.Refused(), "unless they have no weight on it");
-    large.skinVertices[1] = 3;
-    Expect(large.Refused(), "one that names a vertex past the end is refused");
-
-    ModelFile still(2);
-    still.section.boneInfluences = 0;
-    still.section.boneComboIndex = 1;
-    Expect(!still.Refused(), "a section can follow one bone");
-    still.combos[1] = 2;
-    Expect(still.Refused(), "but not one the model does not have");
-    still.combos[1] = 0;
-    still.section.boneComboIndex = 2;
-    Expect(still.Refused(), "nor one past the end of the palettes");
-}
-
 static void CheckPipelines(Test& test) {
     PipelineDesc desc = test.desc;
     desc.blend = false;
@@ -606,7 +560,6 @@ int main(int count, char** arguments) {
         CheckWindow(test, window);
         CheckUploads(test);
         CheckBindless(test);
-        CheckModelFiles();
         CheckPipelines(test);
         CheckWorldTables(test);
         CheckParticles(test);
@@ -616,6 +569,7 @@ int main(int count, char** arguments) {
         CheckModelDrawnBatches();
         CheckModelMaterials();
         CheckGround(test);
+        CheckGroundLighting(test);
         CheckPlayerGround(test, count > 1 ? arguments[1] : nullptr);
         CheckDrawCost(test);
         LeaveWorldTables(test, tables);

@@ -8,7 +8,6 @@
 #include <vector>
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/ModelMaterials.h"
 #include "engine/models/ModelSurfaces.h"
 #include "tools/gx-vulkan-test/Test.h"
@@ -234,25 +233,24 @@ static void CheckCrowd() {
 
 /// Squares side by side, of two triangles each, and what some sections make of them.
 static void CheckSurfaces() {
-    std::vector<M2Vertex> points;
-    std::vector<uint16_t> vertices;
+    std::vector<ModelVertex> vertices;
 
     // The corners of each square twice, as a file has those whose normals differ.
     for (uint32_t i = 0; i < 40; i++) {
-        M2Vertex point = {};
-        point.m_position = C3Vector(static_cast<float>(i % 20 / 2), static_cast<float>(i % 2), i < 20 ? 0.0f : -0.0f);
-        points.push_back(point);
-        vertices.push_back(static_cast<uint16_t>(39 - i));
+        const uint32_t number = 39 - i;
+        ModelVertex vertex = {};
+        vertex.position = C3Vector(static_cast<float>(number % 20 / 2), static_cast<float>(number % 2), number < 20 ? 0.0f : -0.0f);
+        vertices.push_back(vertex);
     }
 
     std::vector<uint16_t> indices;
-    std::vector<M2SkinSection> sections;
+    std::vector<ModelSection> sections;
     // The place in the list of vertices of a corner, of the first copy or the second.
     const auto corner = [](uint32_t number, uint32_t copy) { return static_cast<uint16_t>(39 - number - 20 * copy); };
     const auto add = [&](std::initializer_list<std::array<uint16_t, 3>> triangles) {
-        M2SkinSection section = {};
-        section.indexStart = static_cast<uint16_t>(indices.size());
-        section.indexCount = static_cast<uint16_t>(3 * triangles.size());
+        ModelSection section = {};
+        section.firstIndex = static_cast<uint32_t>(indices.size());
+        section.indexCount = static_cast<uint32_t>(3 * triangles.size());
 
         for (const std::array<uint16_t, 3>& triangle : triangles) {
             indices.insert(indices.end(), triangle.begin(), triangle.end());
@@ -271,15 +269,15 @@ static void CheckSurfaces() {
     add({ { corner(14, 0), corner(15, 0), corner(16, 0) } });
 
     const uint16_t drawn[] = { 0, 1, 2, 3, 4, 5, 5 };
-    std::vector<M2Batch> batches;
+    std::vector<ModelBatch> batches;
 
     for (const uint16_t section : drawn) {
-        M2Batch batch = {};
-        batch.m_skinSectionIndex = section;
+        ModelBatch batch = {};
+        batch.section = section;
         batches.push_back(batch);
     }
 
-    const std::vector<uint64_t> shared = FindSharedSurfaces({ batches, sections, indices, vertices, points });
+    const std::vector<uint64_t> shared = FindSharedSurfaces(batches, { vertices, indices, sections });
     Expect(shared.size() == batches.size() && shared[0] && shared[0] == shared[1], "two sections with a triangle in common share a surface");
     Expect(!shared[2], "an edge in common is no surface");
     Expect(shared[3] == shared[0] && shared[4] == shared[0], "and three that touch one another in turn are one");

@@ -111,8 +111,9 @@ static const char USAGE[] =
     "  -ground <yards>    checks the ground around the camera of each scene against the heights of its files\n"
     "  -chunks <mode>     listens to the chunks of ground the world makes and frees, and checks all it is told against the\n"
     "                     files: 1 from the start, 2 coming late, leaving and coming back; 3 prints the time of a notice,\n"
-    "                     4 keeps the squares of every chunk, for the time of a load and the memory\n"
-    "  -fly <x>,<y>       with -chunks 1 or 2: once a scene is loaded, the camera flies that many yards along the\n"
+    "                     4 keeps the squares of every chunk, for the time of a load and the memory, 5 makes and checks the\n"
+    "                     squares of every tile of the map of each scene\n"
+    "  -fly <x>,<y>       with -chunks 1, 2 or 4: once a scene is loaded, the camera flies that many yards along the\n"
     "                     world's x and y\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
     "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"
@@ -151,6 +152,7 @@ static const char USAGE[] =
     "  -groups <n>        no scene: each n-th model of the archives, three copies drawn in groups, compared with the same drawn one by\n"
     "                     one by the programs of the game; needs the debug features\n"
     "  -decals 1          circles of selected units and footprints on the ground ahead of the camera of each scene\n"
+    "  -own-ground 1      our own programs draw the ground of the newer maps, whatever files of the newer client there are\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
     "    map: its ID or its folder's name; yaw: degrees from north to west; pitch: degrees up; time: HH:MM\n"
@@ -168,16 +170,16 @@ static const char USAGE[] =
     "  refusals, then reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was\n"
     "  refused or has a chunk no reader knows\n"
     "RenderBench64 -data <Data folder> -models <seconds> [-model-kinds 1|2|3] [-run <folder>]\n"
-    "  reads every model of the archives with its skins, skeleton and keys into the client's own structures, compares\n"
-    "  the stock ones with the client's reading of today, then reads damaged copies for that many seconds; draws\n"
+    "  reads every model of the archives with its skins, skeleton and keys into the client's own structures and writes\n"
+    "  a number for each to model-reads.txt, to compare two builds, then reads damaged copies for that many seconds; draws\n"
     "  nothing. -model-kinds: 1 the stock models, 2 the newer ones, 3 both; with 8 added, every model\n"
     "  is read again by all the threads of the processor at once; with 4 added, the files\n"
-    "  kept for the damaged copies are written to the run folder. Exit code 4 for an unknown chunk, a difference\n"
-    "  without a reason or an unsafe copy\n"
+    "  kept for the damaged copies are written to the run folder. Exit code 4 for an unknown chunk\n"
+    "  or an unsafe copy\n"
     "RenderBench64 -data <Data folder> -model-batches 1|2|3|6 [-run <folder>]\n"
-    "  1: compares what each batch of the stock models is drawn with, from the client's own structures, with what the\n"
-    "  client draws today; 2: counts what the batches of the newer models ask for; 3: both; 6: 2 and the\n"
-    "  effects of each model. Exit code 4 for a difference\n"
+    "  writes a number for what the batches of each skin are drawn with to model-batches.txt, to compare two builds.\n"
+    "  1: the stock models; 2: the newer ones, and counts what their batches ask for; 3: both; 6: 2 and the\n"
+    "  effects of each model. Exit code 4 for a refused file\n"
     "RenderBench64 -data <Data folder> -buildings <seconds> [-run <folder>]\n"
     "  reads every building of the archives with the client's readers and prints the counts and the refusals, then\n"
     "  reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was refused\n"
@@ -372,6 +374,7 @@ struct Options {
     int32_t unready = 0;
     /// Circles and footprints on the ground of each scene.
     int32_t decals = 0;
+    bool ownGround = false;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -805,6 +808,7 @@ static void OpenScene() {
     BuildingDraw::SetEnabled(!s_options.oldBuildings);
     WorldSetPortals(s_options.portals);
     WorldSetDecals(s_options.decals != 0);
+    WorldSetOwnGround(s_options.ownGround);
     WorldSetOcclusion(s_options.occlusion);
     const int32_t mapId = WorldFindMap(scene.map.c_str());
     const C3Vector position(scene.position[0], scene.position[1], scene.position[2]);
@@ -1197,10 +1201,16 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
     }
 
     // The flight of -chunks comes before the warm-up, and its frames are not counted.
-    if (s_step == STEP_WARM_UP && s_options.chunks && ChunksFly()) {
-        AsyncFileReadWaitAll();
-        ClockAdvance(17);
-        WorldDrawFrame(FRAME_SEC);
+    // It does not wait for the files: tiles are on their way while it goes on.
+    if (s_step == STEP_WARM_UP && s_options.chunks && ChunksFlying()) {
+        if (ChunksFly()) {
+            ClockAdvance(17);
+            WorldDrawFrame(FRAME_SEC);
+        } else {
+            // The map is closed as it is, and the scene has no picture.
+            NextScene();
+        }
+
         return;
     }
 
@@ -2065,6 +2075,8 @@ static int Run(int argc, char** argv) {
             s_options.seen = atoi(value) != 0;
         } else if (option == "-pictures") {
             s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
+        } else if (option == "-own-ground") {
+            s_options.ownGround = atoi(value) != 0;
         } else if (option == "-decals") {
             s_options.decals = atoi(value);
         } else if (option == "-formula") {

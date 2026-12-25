@@ -1,6 +1,5 @@
 #include "engine/models/ModelFileLoad.h"
 #include <cstdio>
-#include <cstring>
 #include <iterator>
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/formats/layouts/ModelChunks.h"
@@ -128,19 +127,6 @@ void ModelFileLoad::ReadModelFile() {
         char number[16];
         snprintf(number, sizeof(number), "%02u.skin", skinNumber);
         this->skinFileName = BaseOf(this->fileName) + number;
-    }
-
-    this->stockLayout = stock && !facts.chunked;
-
-    if (this->stockLayout) {
-        // The places of the original's structures are written over their offsets: they have bytes of their own, for the
-        // reader of the skin finds the vertices in those of the file.
-        if (!this->stockModel.Make(this->modelFile.size)) {
-            this->refusal = this->fileName + ": model: no memory";
-            return;
-        }
-
-        memcpy(this->stockModel.bytes.get(), this->modelFile.bytes.get(), this->modelFile.size);
     }
 }
 

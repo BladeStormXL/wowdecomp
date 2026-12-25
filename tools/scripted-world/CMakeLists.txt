@@ -14,9 +14,10 @@ set_target_properties(ScriptedWorld PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin/Win
 )
 
-# The linker's --wrap sends these to Link.cpp and Clock.cpp: the three functions of the connection that touch a socket,
+# The linker's --wrap sends these to the files of the tool: the three functions of the connection that touch a socket,
 # the clock, the start of the glue (where the tool's frame handler is registered), the client's main (the exit code)
-# the error display (an assertion is logged, with no message box) and the entry of a message handler (Handlers.cpp).
+# the error display (an assertion is logged, with no message box), the entry of a message handler (Handlers.cpp), the
+# two passes over the name plates (PlateScenes.cpp, which times them) and the end of all objects (PlateScenes.cpp too).
 target_link_options(ScriptedWorld PRIVATE
     "-Wl,--entry=start"
     "-Wl,--wrap=_ZN13WowConnection7ConnectEPKcti"
@@ -27,6 +28,9 @@ target_link_options(ScriptedWorld PRIVATE
     "-Wl,--wrap=_Z10CommonMainv"
     "-Wl,--wrap=_Z16SErrDisplayErrorjPKciS0_ijj"
     "-Wl,--wrap=_ZN9NetClient17SetMessageHandlerE10NETMESSAGEPFiPvS0_jP10CDataStoreES1_"
+    "-Wl,--wrap=_ZN8CGUnit_C11PostAnimateEP12CGWorldFrame"
+    "-Wl,--wrap=_ZN8CGUnit_C24UnitNameplatesRepositionEP12CGWorldFrame"
+    "-Wl,--wrap=_Z17ClntObjMgrDestroyv"
 )
 
 target_link_libraries(ScriptedWorld

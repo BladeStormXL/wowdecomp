@@ -1,5 +1,6 @@
-// Our programs of the ground of the newer maps: up to eight layers, with the light, the fog and the shadows of the other programs
-// of the world. What they read is in GroundRecords.h.
+// Our programs of the ground of the newer maps: up to eight layers, with the fog and the shadow maps of the other programs of the world.
+// Older maps are never drawn by them, so their light is that of the newer client: it is not cut at 1 before the target, and a shadow
+// takes the sun alone, and all of it. What they read is in GroundRecords.h.
 #include "engine/graphics/device/world-programs/Formulas.h"
 #include "engine/graphics/device/world-programs/GroundRecords.h"
 
@@ -8,20 +9,10 @@
 [[vk::constant_id(GXVK_GROUND_CONSTANT_LAYERS)]] const uint kMostLayers = 8;
 [[vk::constant_id(GXVK_GROUND_CONSTANT_MIX)]] const uint kMix = GXVK_GROUND_MIX_HEIGHTS;
 
-/// For Shadow.hlsli: the ground is never between inside and outside.
-bool IsBuilding() {
-    return false;
-}
-
-#include "engine/graphics/device/world-programs/Tables.hlsli"
-#include "engine/graphics/device/world-programs/Light.hlsli"
-#include "engine/graphics/device/world-programs/Shadow.hlsli"
+#include "engine/graphics/device/world-programs/GroundLight.hlsli"
 
 [[vk::binding(GXVK_PIXEL_RECORDS_BINDING, GXVK_RECORDS_SET)]] StructuredBuffer<GroundRecordGpu> g_pixelRecords;
 [[vk::binding(GXVK_VERTEX_RECORDS_BINDING, GXVK_RECORDS_SET)]] StructuredBuffer<GroundRecordGpu> g_vertexRecords;
-
-/// The most local lights a chunk receives.
-static const uint GROUND_LIGHTS = 3;
 
 struct GroundInput {
     [[vk::location(GXVK_GROUND_POSITION)]] float3 position : POSITION;
@@ -35,53 +26,22 @@ struct GroundVaryings {
     // 18: Invariant. The passes over one surface have to give the same depth.
     [[vk::ext_decorate(18)]] precise float4 position : SV_Position;
     [[vk::location(0)]] nointerpolation uint record : RECORD;
-    /// The light times the color, at the centroid as in the other programs of the world; what is left of a color in the fog in w.
-    [[vk::location(1)]] centroid float4 lightFog : COLOR0;
+    /// At the centroid as in the other programs of the world; what is left of a color in the fog in w.
+    [[vk::location(1)]] centroid float4 colorFog : COLOR0;
     /// Relative to the origin of the ground.
-    [[vk::location(2)]] float2 place : PLACE;
-    [[vk::location(3)]] nointerpolation uint fogColor : FOGCOLOR;
-    /// The color without the light, for the layers it does not darken.
-    [[vk::location(4)]] centroid float3 color : COLOR1;
+    [[vk::location(2)]] float3 place : PLACE;
+    /// As the file has it: the newer client does not make it one long either.
+    [[vk::location(3)]] centroid float3 normal : NORMAL;
+    /// Of NearestLamps.
+    [[vk::location(4)]] nointerpolation uint2 lamps : LAMPS;
     ShadowPlace shadow;
 };
 
-/// The sun, the ambient light and the local lights on one point, 1 at most. Of the local lights of the view a chunk receives those
-/// nearest to its middle, as the ground of the older maps: with all of them a place with many lamps would be brighter.
-/// @param middle  of the box around the chunk: one place for all of its vertices, or those of one triangle would have different lights
-float3 GroundLightReceived(LightGpu light, float3 middle, float3 position, float3 normal) {
-    uint nearest[GROUND_LIGHTS] = { 0, 0, 0 };
-    float distances[GROUND_LIGHTS] = { 0.0, 0.0, 0.0 };
-    const uint count = min(light.localCount, GROUND_LIGHTS);
-    uint i;
-
-    for (i = 0; i < light.localCount; i++) {
-        const float3 away = GetLocalLight(light.firstLocal + i).position - middle;
-        uint number = i;
-        float distance = dot(away, away);
-
-        for (uint j = 0; j < count; j++) {
-            if (j >= i || distance < distances[j]) {
-                const uint otherNumber = nearest[j];
-                const float otherDistance = distances[j];
-                nearest[j] = number;
-                distances[j] = distance;
-                number = otherNumber;
-                distance = otherDistance;
-
-                if (j >= i) {
-                    break;
-                }
-            }
-        }
-    }
-
-    float3 sum = light.ambient + saturate(dot(-light.sunDirection, normal)) * light.sunColor;
-
-    for (i = 0; i < count; i++) {
-        sum += LocalLightReceived(GetLocalLight(light.firstLocal + nearest[i]), position, normal);
-    }
-
-    return saturate(sum);
+/// The sun and the ambient light on one point. What faces the sun has more of the ambient light too.
+/// @param sunShare  what the shadows leave of the sun
+float3 SunReceived(LightGpu light, float3 normal, float sunShare) {
+    const float facing = dot(-light.sunDirection, normal);
+    return light.ambient * (0.7 + 0.4 * (facing * 0.5 + 0.5)) + light.sunColor * (max(facing, 0.0) * sunShare);
 }
 
 GroundVaryings GroundVs(GroundInput input) {
@@ -95,17 +55,12 @@ GroundVaryings GroundVs(GroundInput input) {
     const float distance = dot(view.toView[2], float4(position, 1.0));
     output.position = mul(float4(position, 1.0), view.viewProjection);
     output.position.y = -output.position.y;
-    output.place = input.position.xy;
-    output.color = input.color.rgb;
-    // Without a light the pictures are shown as they are.
+    output.place = input.position;
+    output.normal = input.normal;
+    output.colorFog = float4(input.color.rgb, FogFactor(light, distance));
     const float3 middle = g_vertexRecords[output.record].placement.Get().corner.xyz - float3(GXVK_GROUND_CHUNK_SIDE * 0.5, GXVK_GROUND_CHUNK_SIDE * 0.5, 0.0) + ground.shift;
-    const float3 received = light.rule == GXVK_LIGHT_NONE ? float3(1.0, 1.0, 1.0) : GroundLightReceived(light, middle, position, normal);
-    output.lightFog = float4(received * input.color.rgb, FogFactor(light, distance));
-    output.fogColor = PackColor(float4(light.fogColor, 1.0));
-    output.shadow = FindShadow(light.shadow, position, normal, distance);
-    // The ground of the older maps has its shadows on slopes along the light too, and at every height.
-    output.shadow.band0Height.w = 0.0;
-    output.shadow.band1Facing.w = 1.2;
+    output.lamps = NearestLamps(light, g_push.lampsOfChunk, middle);
+    output.shadow = FindGroundShadow(light.shadow, position, normal, distance);
     return output;
 }
 
@@ -229,16 +184,25 @@ float4 GroundPs(GroundVaryings input) : SV_Target {
         }
     }
 
-    // As the ground of the older maps. The bands hold the shadows of all that stands around, near and far: with them the baked one is
-    // left out. The near map alone holds what moves: there the darker of the two counts, and none darkens twice.
-    const uint rule = input.shadow.ruleInside.x;
-    const bool shows = block.bakedShadow && (rule == 0 || rule == GXVK_SHADOW_NEAR);
-    float leaves = shows ? lerp(1.0 - SHADOW_STRENGTH, 1.0, first.a) : 1.0;
+    // The darker of the baked shadow and of the maps: none darkens twice.
+    float sunShare = block.bakedShadow ? first.a : 1.0;
 
-    [branch] if (rule != 0) {
-        leaves = min(leaves, ShadowLeaves(input.shadow, 1.0));
+    [branch] if (input.shadow.ruleInside.x != 0) {
+        sunShare = min(sunShare, ShadowShare(input.shadow, 1.0));
     }
 
-    const float3 color = (lit * input.lightFog.rgb * leaves + bright * input.color) * 2.0;
-    return float4(lerp(UnpackColor(input.fogColor).rgb, color, input.lightFog.w), 1.0);
+    const GroundViewGpu ground = g_pixelRecords[input.record].view.Get();
+    const LightGpu light = GetLight(ground.light);
+    const float3 tint = input.colorFog.rgb * 2.0;
+    // Without a light the pictures are shown as they are.
+    const float3 received = light.rule == GXVK_LIGHT_NONE ? float3(1.0, 1.0, 1.0) : SunReceived(light, input.normal, sunShare);
+    float3 color = (lit * received + bright) * tint;
+
+    // As the newer client: the lamps are added in linear light, the sun and the ambient light are not.
+    [branch] if (input.lamps.x != GROUND_NO_LAMPS) {
+        const float3 lamps = pow(lit * tint, GROUND_GAMMA) * LampsReceived(light, input.lamps, input.place + ground.shift, SafeNormalize(input.normal));
+        color = pow(pow(color, GROUND_GAMMA) + lamps, 1.0 / GROUND_GAMMA);
+    }
+
+    return float4(lerp(light.fogColor, color, input.colorFog.w), 1.0);
 }

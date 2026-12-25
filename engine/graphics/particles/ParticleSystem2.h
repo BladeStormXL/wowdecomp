@@ -5,7 +5,7 @@
 #include <windows.h>
 #include "engine/graphics/device/Types.h"
 #include "engine/graphics/particles/ParticleStyle.h"
-#include "engine/models/M2Data.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/storm/stpl.h"
 #include "engine/math/geometry/C3Spline_Bezier3.h"
 #include "engine/math/C33Matrix.h"
@@ -33,7 +33,7 @@ class CParticle2 {
     float m_age;
     C3Vector m_position;
     C3Vector m_velocity;
-    fixed16 m_lifeSeed;
+    ModelFixed16 m_lifeSeed;
     uint16_t m_randomSeed;
 };
 
@@ -49,7 +49,7 @@ class CParticle2_Model : public CParticle2 {
 };
 
 struct CParticleMat {
-    // Positive particle material enables; M2Material uses separate inverted flags.
+    // Positive particle material enables; ModelFileMaterial uses separate inverted flags.
     enum FLAGS : uint32_t {
         NONE = 0,
         LIT = 1,
@@ -83,7 +83,7 @@ class CParticleEmitter2 {
     static const float MIN_ZSOURCE;
 
     public:
-    // First render contribution to GetNumBatches; not an M2Batch file flag.
+    // First render contribution to GetNumBatches; not a flag of ModelBatch.
     enum BATCH_FLAGS : int32_t {
         BATCH_FIRST_RENDER = 0x1,
     };

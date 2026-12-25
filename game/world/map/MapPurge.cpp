@@ -1,5 +1,4 @@
 #include "game/world/doodads/MapDoodadDef.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Light.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Shared.h"
@@ -199,6 +198,7 @@ void CMapArea::PurgeChunk(CMapChunk* chunk) {
 
 void CMapArea::Purge() {
     this->CancelLoad();
+    this->DropSquares();
 
     for (CMapBaseObjLink* link = this->chunkLinkList.Head(); link;) {
         CMapChunk* chunk = static_cast<CMapChunk*>(link->owner);
@@ -262,4 +262,5 @@ void CMap::PurgeMaps() {
     }
 
     CMap::s_lowDetail.Purge();
+    TerrainSquares::Free();
 }

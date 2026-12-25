@@ -214,12 +214,14 @@ Crafted ModelOfFourBones(bool harm) {
     return file;
 }
 
-/// One triangle of the vertex above, which names the four places of the list.
-Crafted SkinOfFourBones() {
+/// One triangle of a vertex of the model, which names the four places of the list of bones from `bone` on.
+Crafted SkinOfFourBones(uint16_t modelVertex = 0, uint16_t influences = 4, uint16_t bone = 0) {
     Crafted file;
     file.More(SKIN_HEADER_SIZE);
     file.Put<uint32_t>(0, MAGIC_SKIN);
-    file.Array(0x04, 1, file.More(4));
+    const size_t vertices = file.More(4);
+    file.Array(0x04, 1, vertices);
+    file.Put<uint16_t>(vertices, modelVertex);
     file.Array(0x0C, 3, file.More(8));
     const size_t bones = file.More(4);
     file.Array(0x14, 1, bones);
@@ -233,7 +235,65 @@ Crafted SkinOfFourBones() {
     file.Put<uint16_t>(section + 6, 1);
     file.Put<uint16_t>(section + 0xA, 3);
     file.Put<uint16_t>(section + 0xC, 4);
-    file.Put<uint16_t>(section + 0x10, 4);
+    file.Put<uint16_t>(section + 0xE, bone);
+    file.Put<uint16_t>(section + 0x10, influences);
+    return file;
+}
+
+/// A model of 300 bones and a vertex that moves with the first of its list.
+Crafted ModelOfManyBones(uint16_t named) {
+    Crafted file = Model();
+    Bones(file, 300);
+    const size_t vertex = file.More(VERTEX_SIZE);
+    file.Array(0x3C, 1, vertex);
+    file.Put<uint8_t>(vertex + 0xC, 255);
+    const size_t list = file.More(8);
+    file.Array(0x78, 4, list);
+    file.Put<uint16_t>(list, named);
+    return file;
+}
+
+/// A collision of one face, with as many normals.
+Crafted ModelOfNormals(uint32_t normals) {
+    Crafted file = Model();
+    file.Array(0xD8, 3, file.More(8));
+    file.Array(0xE0, 1, file.More(sizeof(C3Vector)));
+    file.Array(0xE8, normals, file.More(normals * sizeof(C3Vector)));
+    return file;
+}
+
+/// Two ribbons and two emitters, of one texture and one material. `harm`: the first of each names what is not there.
+Crafted ModelOfEmitters(bool harm) {
+    Crafted file = Model();
+    Bones(file, 1);
+    file.Array(0x50, 1, file.More(TEXTURE_SIZE));
+    file.Array(0x70, 1, file.More(4));
+    const size_t numbers = file.More(8);
+    file.Put<uint16_t>(numbers + 2, harm ? 1 : 0);
+    const size_t ribbons = file.More(2 * RIBBON_SIZE);
+    file.Array(0x120, 2, ribbons);
+    const size_t emitters = file.More(2 * STOCK_PARTICLE_SIZE);
+    file.Array(0x128, 2, emitters);
+
+    for (uint32_t i = 0; i < 2; i++) {
+        const size_t ribbon = ribbons + i * RIBBON_SIZE;
+        file.Put<uint32_t>(ribbon, i);
+        file.Array(ribbon + 0x14, 1, i ? numbers : numbers + 2);
+        file.Array(ribbon + 0x1C, 1, numbers);
+        const size_t emitter = emitters + i * STOCK_PARTICLE_SIZE;
+        file.Put<uint32_t>(emitter, i);
+        file.Put<uint8_t>(emitter + 0x29, harm && !i ? 0 : ModelEmitter::TYPE_SPHERE);
+        file.Put<uint16_t>(emitter + 0x16, harm ? 1 : 0);
+
+        for (const size_t track : { 0x24, 0x38, 0x4C, 0x60, 0x84, 0x98 }) {
+            file.Put<uint16_t>(ribbon + track + 2, ModelTrackBase::NO_LOOP);
+        }
+
+        for (const size_t track : { 0x34, 0x48, 0x5C, 0x70, 0x84, 0x98, 0xB0, 0xC8, 0xDC, 0xF0, 0x1C8 }) {
+            file.Put<uint16_t>(emitter + track + 2, ModelTrackBase::NO_LOOP);
+        }
+    }
+
     return file;
 }
 
@@ -322,6 +382,34 @@ bool ModelCrafted() {
             constexpr uint8_t EXPECTED[4] = { 1, 0, 0, 0 };
             return skin && ModelUse(*skin, sink, *four) && notes.idleBonesPastEnd == 2 && !memcmp(sink.vertices[0].bones, EXPECTED, sizeof(EXPECTED));
         });
+
+        file = ModelOfNormals(harm ? 5 : 1);
+        whole &= Outcome("a collision with more normals than faces", file.bytes.size(), 0, nullptr, [&](ReadReport& report) {
+            const std::unique_ptr<ModelData> solid = ReadModel(file.bytes, ModelReadContext(), report);
+            return solid && solid->collisionIndices.size() == 3 && solid->collisionNormals.size() == 1;
+        });
+
+        file = ModelOfEmitters(harm);
+        whole &= Outcome("a ribbon with a texture the model does not have, an emitter of no type", file.bytes.size(), 0, nullptr, [&](ReadReport& report) {
+            const std::unique_ptr<ModelData> left = ReadModel(file.bytes, ModelReadContext(), report);
+            const size_t expected = harm ? 1 : 2;
+            return left && left->ribbons.size() == expected && left->ribbons.back().id == 1 && left->emitters.size() == expected && left->emitters.back().id == 1
+                && left->emitters.back().textures[0] == (harm ? ModelEmitter::NO_TEXTURE : 0);
+        });
+
+        const auto drawn = [&](const char* what, uint16_t named, const Crafted& skinFile, const char* why) {
+            const Crafted large = ModelOfManyBones(named);
+            const std::unique_ptr<ModelData> many = ReadModel(large.bytes, ModelReadContext(), modelReport);
+            whole &= Outcome(what, skinFile.bytes.size(), 0, harm ? why : nullptr, [&](ReadReport& report) {
+                ModelCheckSink sink;
+                const std::unique_ptr<ModelSkin> skin = many ? ReadModelSkin(skinFile.bytes, large.bytes, *many, &sink, report) : nullptr;
+                return skin && ModelUse(*skin, sink, *many);
+            });
+        };
+        drawn("a vertex that moves with a bone past the first 256", harm ? 256 : 255, SkinOfFourBones(), "a weight on bone 256");
+        drawn("a vertex past the end of the model", 0, SkinOfFourBones(harm ? 3 : 0), "vertex 0 is the vertex 3");
+        drawn("a section that follows a bone the model does not have", harm ? 300 : 299, SkinOfFourBones(0, 0), "300");
+        drawn("a section that follows a place past the list of bones", 0, SkinOfFourBones(0, 0, harm ? 4 : 0), "its list of bones at 4 of 4");
     }
 
     fflush(stdout);

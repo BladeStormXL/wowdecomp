@@ -108,14 +108,6 @@ std::vector<uint64_t> FindShared(std::span<const IndexRange> sections, std::span
 
 } // namespace
 
-std::vector<uint64_t> FindSharedSurfaces(const M2SkinGeometry& geometry) {
-    std::vector<IndexRange> sections;
-    std::vector<uint32_t> batches;
-    std::ranges::transform(geometry.sections, std::back_inserter(sections), [](const M2SkinSection& section) { return IndexRange{ section.indexStart, section.indexCount }; });
-    std::ranges::transform(geometry.batches, std::back_inserter(batches), &M2Batch::m_skinSectionIndex);
-    return FindShared(sections, batches, geometry.indices.size(), [&geometry](uint32_t index) -> const C3Vector& { return geometry.points[geometry.vertices[geometry.indices[index]]].m_position; });
-}
-
 std::vector<uint64_t> FindSharedSurfaces(std::span<const ModelBatch> batches, const ModelSkinGeometry& geometry) {
     std::vector<IndexRange> sections;
     std::vector<uint32_t> places;

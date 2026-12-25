@@ -74,7 +74,6 @@ void ConsoleDetectSetDefaults(DefaultSettings& defaults, const Hardware& hardwar
     defaults.detailDoodadAlpha = video->m_detailDoodadAlpha;
     defaults.animatingDoodads = s_animatingDoodads[2 * video->m_animatingDoodadIdx + cpu->animatingDoodadIdx];
     defaults.trilinear = video->m_trilinear != 0;
-    defaults.numLights = video->m_numLights;
     defaults.specular = video->m_specularity != 0;
     defaults.specularity = video->m_specularity != 0;
     defaults.waterLOD = s_waterLOD[2 * video->m_waterLODIdx + cpu->waterLODIdx];

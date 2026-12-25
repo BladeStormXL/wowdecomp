@@ -87,7 +87,6 @@
 #include "game/world/shadows/ProjectTex.h"
 #include "game/data/records/TerrainTypeRec.h"
 #include "game/world/doodads/MapDoodadDef.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Shared.h"
 #include "game/world/map/CMap.h"
 #include "game/world/buildings/MapObjDef.h"
@@ -616,8 +615,11 @@ void CMap::PreUpdateAreas(bool addToScene) {
             rect.maxX = area->tileChunkIndex.x + 15;
             rect.maxY = area->tileChunkIndex.y + 15;
             CMap::UpdateArea(addToScene, area, &rect, 0);
+            area->MakeSquaresAhead();
         }
     }
+
+    TerrainSquares::Free();
 
     if (CMap::s_isStreamingMode) {
         AsyncFile::EnterQueueLock();
