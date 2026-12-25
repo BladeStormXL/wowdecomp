@@ -1614,6 +1614,8 @@ void CGGameUI::InitializeFrameXML() {
     input->m_forceCursorOn = 0;
     input->UpdateMouseMode(1);
 
+    // The templates hold compiled scripts by their number in the context: they go before it does.
+    FrameXML_FreeHashNodes();
     FrameScript_Destroy();
     FrameScript_Initialize(g_scriptProfileCVar->m_intValue);
     LoadScriptFunctions();
@@ -1648,6 +1650,7 @@ void CGGameUI::InitializeFrameXML() {
     SFile::Unload(toc);
 
     FrameXML_RegisterLoadProgressCallback(LoadingScreenXMLCallback, nullptr, LoadAddOnFileCount() + numFiles);
+    // No template passes from one context to the next.
     FrameXML_FreeHashNodes();
     ExtensionTables::InterfaceLoad(EXT_INTERFACE_GAME, false, "Interface\\FrameXML\\FrameXML.toc", nullptr);
     FrameXML_CreateFrames("Interface\\FrameXML\\FrameXML.toc", nullptr, &md5, &status);
@@ -3404,7 +3407,7 @@ void CGGameUI::EnterWorld() {
     STORM_ASSERT_FATAL(model);
 
     model->IsLoaded(1, 1);
-    CCharacterComponent* component = player->m_characterComponent;
+    CCharacterComponent* component = player->m_appearance->m_characterComponent;
 
     if (component) {
         component->RenderPrep(1);
@@ -6638,6 +6641,8 @@ void CGGameUI::ShutdownGame() {
     CGAutoCompleteName::m_list.Clear();
     CGGMTicketInfo::ShutdownGame();
     CGGMSurveyInfo::ShutdownGame();
+    // The templates hold compiled scripts by their number in the context: they go before it does.
+    FrameXML_FreeHashNodes();
     FrameScript_Flush();
 
     for (uint32_t i = 0; i < sizeof(s_readOnlyCVars) / sizeof(s_readOnlyCVars[0]); i++) {

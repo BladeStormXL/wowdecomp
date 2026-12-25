@@ -4,8 +4,8 @@
 // each of them is translated with. Nothing here opens a file or knows a graphics device.
 //
 // The list is made by asking the functions that choose: ChooseGroundPrograms, ChooseBuildingPrograms, ChooseModelPrograms,
-// ChooseSunCasterPrograms, PlanOcclusion, ShadowMaskPrograms, LightImagePrograms, NameMotionPrograms, PlanFog and
-// FogScreenPrograms, over their inputs.
+// ChooseSunCasterPrograms, PlanOcclusion, ShadowMaskPrograms, LightImagePrograms, NameMotionPrograms, PlanFog,
+// FogScreenPrograms and SkyPrograms, over their inputs.
 // So it holds nothing they cannot give.
 //
 // The first call of any function here asks them once, about 5 ms on a fast processor, and other threads that call meanwhile

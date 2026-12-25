@@ -1,4 +1,5 @@
 #include "game/data/tables/ClientTables.h"
+#include <algorithm>
 #include <cstring>
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/console/ConsoleVar.h"
@@ -53,7 +54,7 @@ void AddNewer(const std::string& file, std::vector<Formats::TableSource>& source
  * @param needsStock    the client stops when the 3.3.5 file of the table gave no row, as it did when it could not read it
  */
 template <class Row>
-void LoadTable(Formats::Table<Row>& table, const std::string& locale, bool needsStock = false, const Formats::TableRule<Row>& rule = {}) {
+void LoadTable(Formats::Table<Row>& table, const std::string& locale, bool needsStock = false, const Formats::TableRule<Row>& rule = TableRules::NewerWins<Row>()) {
     std::vector<Formats::TableSource> sources = ClientTables::ReadSources(Row::LAYOUT.name, Formats::ReadsStock<Row>, locale);
     std::vector<Formats::ReadReport> refused;
     table = Formats::Table<Row>();
@@ -74,7 +75,7 @@ void LoadTable(Formats::Table<Row>& table, const std::string& locale, bool needs
 
     if (needsStock) {
         const std::span<const Formats::SourceCount> counts = table.Sources();
-        const bool read = !counts.empty() && counts[0].kind == Formats::SourceKind::Stock && counts[0].read;
+        const bool read = std::any_of(counts.begin(), counts.end(), [](const Formats::SourceCount& count) { return count.kind == Formats::SourceKind::Stock && count.read; });
 
         if (!read) {
             SErrDisplayAppFatalCustom(0x85100079, "Unable to open DBFilesClient\\%s.dbc%s%s", Row::LAYOUT.name, refused.empty() ? "" : ": ", refused.empty() ? "" : refused[0].reason.c_str());

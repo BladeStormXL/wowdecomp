@@ -11,13 +11,16 @@
 /**
  * The tables the client reads from its 3.3.5 file (.dbc) and from a newer file (.db2) together, as rows of one type.
  *
- * The row of the 3.3.5 file wins and the newer file adds the ids it lacks; Light has a rule of its own (TableRules.h).
- * A newer file whose layout is not the one its row type was written for is left out, with one line in the console
+ * When a newer file is present its data are used (TableRules.h): for an id both files have the row of the newer file
+ * wins, column by column, and what the newer file has no column for is taken from the row of the 3.3.5 file. A row
+ * only one file has is the row of that file. The rows of the newer files come first, then those the 3.3.5 file alone
+ * has. A newer file whose layout is not the one its row type was written for is left out, with one line in the console
  * that names the table and both layout numbers; so is a damaged one. Without any newer file a table holds the rows of
  * the 3.3.5 file, in its order.
  *
  * The rows are read when the client starts and stay where they are until it ends: a row pointer holds for the
- * session. A liquid or a patch of ground reads its rows when it is made. The light of a frame finds the sets of the
+ * session. The rows of liquids and of ground effects are loaded and joined, but nothing draws from them yet: the client
+ * still reads its 3.3.5 tables for both. The light of a frame finds the sets of the
  * lights around the camera and their LightData rows by id, a search in a sorted list for each; no file is opened and
  * no text is compared for a frame.
  *

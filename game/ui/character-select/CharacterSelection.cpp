@@ -36,6 +36,7 @@
 #include "game/entities/players/Player_C.h"
 #include "game/ui/framework/AddOns.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
+#include "game/world/lighting/LightFromData.h"
 #include "game/world/World.h"
 #include "game/network/client-services/ClientServices.h"
 #include <cstdint>
@@ -325,8 +326,22 @@ void CCharacterSelection::GenericLightingCallback(CM2Model* model, CM2Lighting* 
             lighting->Initialize(model->m_scene, sphere);
 
             const LightParamsRow* paramsRec = g_lightParamsTable.Find(LIGHT_PARAMS_ID_GHOST);
-            CImVector direct = DayNight::LoadLightIntBand(0, paramsRec, 0);
-            CImVector ambient = DayNight::LoadLightIntBand(0, paramsRec, 1);
+            CImVector direct;
+            CImVector ambient;
+            DayNight::CurrentLight ghost;
+
+            // The row of the newer file has its colours in LightData rows, the row of the 3.3.5 file in the bands.
+            if (paramsRec && DayNight::LoadLightData(0, &ghost, paramsRec)) {
+                direct = ghost.diffuse;
+                ambient = ghost.ambient;
+            } else {
+                if (const LightParamsRow* older = g_lightParamsTable.FindOf(Formats::SourceKind::Stock, LIGHT_PARAMS_ID_GHOST)) {
+                    paramsRec = older;
+                }
+
+                direct = DayNight::LoadLightIntBand(0, paramsRec, 0);
+                ambient = DayNight::LoadLightIntBand(0, paramsRec, 1);
+            }
 
             CM2Light light;
             light.SetLightType(M2LIGHT_DIRECT);
