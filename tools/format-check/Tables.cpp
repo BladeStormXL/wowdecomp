@@ -480,6 +480,9 @@ void TestFilling() {
         Table<GroundEffectDoodadRow> table;
         CHECK(table.Load({ { "stock", MakeStock(3, { { 5, "first.m2", 1 }, { 6, "six.m2", 0 }, { 5, "last.m2", 2 } }) }, { "modern", modern } }, wins, refused));
         CHECK(std::string_view(table.Find(5)->path) == "last.m2" && table.Find(5)->model == 555 && std::string_view(table.Find(6)->path) == "six.m2");
+        // The row that lost the id is the same record: the last one.
+        const GroundEffectDoodadRow* lost = table.FindOf(SourceKind::Stock, 5);
+        CHECK(lost && std::string_view(lost->path) == "last.m2" && lost->flags == 2 && lost->model == 0);
     }
     // A table where the 3.3.5 file wins mixes nothing.
     {

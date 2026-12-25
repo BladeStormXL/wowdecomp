@@ -329,11 +329,92 @@ struct Faults {
     uint32_t fog = 0;       ///< the fog is not of the shape its mode has, or not what the rows give
     uint32_t given = 0;     ///< the fog the state says the rows give is not the one they give
     uint32_t override = 0;  ///< a set that takes the place of the light is not told, or its colours are not the frame's
+    uint32_t newer = 0;     ///< a set both files have, with LightData rows, is not the row of the newer file, or not the set with the most left
+    uint32_t sky = 0;       ///< the sun, the moons or the stars are shown against the flags of the set, or hidden without them
 
     uint32_t All() const {
-        return this->numbers + this->direction + this->rows + this->blend + this->covers + this->shares + this->base + this->liquid + this->fog + this->given + this->override;
+        return this->numbers + this->direction + this->rows + this->blend + this->covers + this->shares + this->base + this->liquid + this->fog + this->given + this->override + this->newer + this->sky;
     }
 };
+
+/**
+ * The row of a set, read from the tables alone and not asked of the day and night code: the row of the newer file
+ * when a LightData row names the id, else the row of the 3.3.5 file when the id has its bands, else none.
+ */
+const LightParamsRow* OwnSet(uint32_t id) {
+    static const std::vector<uint32_t> withData = [] {
+        std::vector<uint32_t> ids;
+
+        for (const LightDataRow& row : g_lightDataTable.Rows()) {
+            ids.push_back(row.paramsId);
+        }
+
+        std::sort(ids.begin(), ids.end());
+        return ids;
+    }();
+
+    if (!id) {
+        return nullptr;
+    }
+
+    const LightParamsRow* newer = g_lightParamsTable.FindOf(Formats::SourceKind::Modern, id);
+
+    if (newer && std::binary_search(withData.begin(), withData.end(), id)) {
+        return newer;
+    }
+
+    const LightParamsRow* older = g_lightParamsTable.FindOf(Formats::SourceKind::Stock, id);
+    return older && g_lightIntBandDB.RecordExists(static_cast<int32_t>(18 * id - 17)) && g_lightFloatBandDB.RecordExists(static_cast<int32_t>(6 * id - 5)) ? older : nullptr;
+}
+
+/** The set a light is lit by in a frame, read from the tables alone: under water, and in a storm at its strongest. */
+const LightParamsRow* OwnSetOfLight(const LightRow& light, bool underWater, bool storm) {
+    const LightParamsRow* clear = underWater ? OwnSet(light.params[1]) : nullptr;
+    clear = clear ? clear : OwnSet(light.params[0]);
+    const LightParamsRow* stormy = clear && storm ? OwnSet(light.params[underWater ? 3 : 2]) : nullptr;
+    return stormy ? stormy : clear;
+}
+
+/**
+ * The ids both files have a set for, with LightData rows: the set asked by the id is the row of the newer file, and
+ * its colours at the time of a row are those of that row.
+ *
+ * @return    how many ids give another row, or other colours
+ */
+uint32_t CheckSetsOfBothFiles(FILE* file) {
+    uint32_t both = 0, faults = 0;
+
+    for (const LightParamsRow& row : g_lightParamsTable.Rows()) {
+        const LightParamsRow* newer = g_lightParamsTable.FindOf(Formats::SourceKind::Modern, row.id);
+
+        if (!newer || !g_lightParamsTable.FindOf(Formats::SourceKind::Stock, row.id) || OwnSet(row.id) != newer) {
+            continue;
+        }
+
+        both++;
+        bool wrong = DayNight::ParamsOfId(row.id) != newer;
+
+        for (const LightDataRow& data : g_lightDataTable.Rows()) {
+            const int32_t time = static_cast<int32_t>(data.time & 0xFFFF);
+            DayNight::CurrentLight now;
+
+            // A colour at 0 may be filled from another column: only one the row gives is compared.
+            if (wrong || data.paramsId != row.id || time >= 2880 || !data.direct || !data.ambient) {
+                continue;
+            }
+
+            DayNight::CalcColors(time, &now, DayNight::ParamsOfId(row.id));
+            const uint32_t direct = static_cast<uint32_t>(now.diffuse.r) << 16 | static_cast<uint32_t>(now.diffuse.g) << 8 | now.diffuse.b;
+            const uint32_t ambient = static_cast<uint32_t>(now.ambient.r) << 16 | static_cast<uint32_t>(now.ambient.g) << 8 | now.ambient.b;
+            wrong = direct != (data.direct & 0x00FFFFFF) || ambient != (data.ambient & 0x00FFFFFF) || now.params != newer;
+        }
+
+        faults += wrong;
+    }
+
+    fprintf(file, "sets both files have, with LightData rows: %u, %u faults\n", both, faults);
+    return faults;
+}
 
 /** How many frames asked for a fog without an end, for one the covers alone tell to have none, and for an end by part. */
 uint32_t g_noEnd, g_noEndInCovers, g_partEnd;
@@ -445,6 +526,9 @@ struct FogSum {
         return std::fabs(given.end - this->end / this->part) <= loose * this->end / this->part && std::fabs(given.startFraction - this->start / this->part) <= loose;
     }
 };
+
+/** How many frames had a set read from the tables alone, a newer one of an id both files have, and one that hides a part of the sky. */
+uint32_t g_ownSets, g_ownNewerOfBoth, g_hidingFrames;
 
 /** How many covers had a shape of the fog, or its end, from one of their two rows only. */
 uint32_t g_heldShapes;
@@ -763,6 +847,31 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
         g_partEnd += sum.part > 0.0 && sum.part < 1.0;
     }
 
+    // The set of the frame, read from the tables alone: the set in place of the light, else the set of the light with
+    // the most left in the blend, of two with as much the one blended last. Then what the sky shows, by its flags.
+    if (!liquidHasLight) {
+        const bool storm = weather > 0.0f && info.stormBlend >= 0.5f;
+        const LightRow* most = nullptr;
+        double mostShare = -1.0;
+
+        for (const auto& [light, share] : shares) {
+            if (share >= mostShare && (share > 0.0 || mostShare < 0.0)) {
+                most = light;
+                mostShare = share;
+            }
+        }
+
+        const LightParamsRow* own = asksOverride ? OwnSet(asksOverride->params[info.overrideLightParamsId]) : nullptr;
+        own = own ? own : most ? OwnSetOfLight(*most, underWater, storm) : nullptr;
+        g_ownSets += own != nullptr;
+        g_ownNewerOfBoth += own && g_lightParamsTable.KindOf(*own) == Formats::SourceKind::Modern && g_lightParamsTable.FindOf(Formats::SourceKind::Stock, own->id);
+        now.newer += (most || asksOverride) && state.params != own;
+        const uint32_t flags = own ? own->flags : 0;
+        const DayNight::SkyParts shown = DayNight::ShownInSky();
+        g_hidingFrames += (flags & 0x1C) != 0;
+        now.sky += shown.sun != !(flags & 0x4) || shown.moons != !(flags & 0x8) || shown.stars != !(flags & 0x10);
+    }
+
     // The same from the covers alone: with nothing left of the base light and no row that gives an end, there is none.
     if (!liquidHasLight && !override && state.newerMap && weather == 0.0f && state.baseWeight == 0.0f && state.coverCount < DayNight::LightState::COVERS) {
         const auto givesEnd = [](const DayNight::LightCover& cover) { return !cover.hasData || (cover.given & (Column::FOG_END | Column::MAIN_FOG_END_DIST)) != 0; };
@@ -877,6 +986,8 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
     faults.fog += now.fog;
     faults.given += now.given;
     faults.override += now.override;
+    faults.newer += now.newer;
+    faults.sky += now.sky;
 
     fprintf(file, "mode %d ", DayNight::GetFogMode());
 
@@ -949,6 +1060,7 @@ bool LightFramesWrite(const char* path, const char* mapName, const char* less) {
     }
 
     faults.fog += CheckDensities(file);
+    faults.newer += CheckSetsOfBothFiles(file);
 
     // A liquid without a light of its own, and one with.
     int32_t plainLiquid = 0, litLiquid = 0;
@@ -1088,9 +1200,10 @@ bool LightFramesWrite(const char* path, const char* mapName, const char* less) {
     DayNight::UnloadMap();
     DayNight::g_areaLights.SetCount(0);
     char summary[512];
-    snprintf(summary, sizeof(summary), "light of frames: %u frames on map %d, %u lights; faults: %u numbers, %u direction, %u rows, %u blend, %u covers, %u shares, %u base, %u liquid, %u fog, %u given fog, %u override", frames, map, lights, faults.numbers,
-        faults.direction, faults.rows, faults.blend, faults.covers, faults.shares, faults.base, faults.liquid, faults.fog, faults.given, faults.override);
+    snprintf(summary, sizeof(summary), "light of frames: %u frames on map %d, %u lights; faults: %u numbers, %u direction, %u rows, %u blend, %u covers, %u shares, %u base, %u liquid, %u fog, %u given fog, %u override, %u newer set, %u sky", frames, map, lights, faults.numbers,
+        faults.direction, faults.rows, faults.blend, faults.covers, faults.shares, faults.base, faults.liquid, faults.fog, faults.given, faults.override, faults.newer, faults.sky);
     fprintf(file, "%s\n", summary);
+    fprintf(file, "sets of the frames read from the tables alone: %u frames with one, %u of them a newer row of an id both files have, %u with a flag that hides a part of the sky\n", g_ownSets, g_ownNewerOfBoth, g_hidingFrames);
     fprintf(file, "shares of the covers: %u compared, %u of them neither 0 nor the weight of the cover\n", g_shares, g_partShares);
     fprintf(file, "the fog the rows give: %u frames without an end, %u of them told by the covers alone; %u with an end for a part of the blend\n", g_noEnd, g_noEndInCovers, g_partEnd);
     printf("%s\n", summary);

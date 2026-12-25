@@ -110,6 +110,9 @@ struct BlendedLight {
     /// Null for a zone light. For a light a script set it is a copy the script may free: compared, never read.
     const LightRow* light;
     float share;
+    /// The light and the set its colours were those of, the set of the storm when the storm is the stronger.
+    uint32_t lightId;
+    const LightParamsRow* params;
 };
 
 /** The lights of the last blend, in its order. */
@@ -399,7 +402,14 @@ void DayNight::LightLoad(TSGrowableArray<LightRef>& lights, int32_t mapId) {
         if (light->position[0] == 0.0f && light->position[1] == 0.0f && light->position[2] == 0.0f) {
             // Of two lights of the whole map the last one of the table counts, and a row of the newer file before
             // one of the 3.3.5 file, whose rows come after it in the table.
-            if (!hasDefault || g_lightTable.KindOf(*light) == Formats::SourceKind::Modern || g_lightTable.KindOf(*lights.m_data[0].m_rec) == Formats::SourceKind::Stock) {
+            // A row of the newer file whose set has no colours does not take the place of one that has: the light of
+            // the map would be none.
+            const LightRow* current = hasDefault ? lights.m_data[0].m_rec : nullptr;
+            const bool newer = g_lightTable.KindOf(*light) == Formats::SourceKind::Modern;
+            const bool currentNewer = current && g_lightTable.KindOf(*current) == Formats::SourceKind::Modern;
+            const auto usable = [](const LightRow* row) { return DayNight::ParamsOfLight(*row, 0) != nullptr; };
+
+            if (!current || (newer ? usable(light) || !usable(current) : !currentNewer || !usable(current))) {
                 lights.m_data[0].m_rec = light;
             }
 
@@ -1041,12 +1051,12 @@ bool DayNight::BlendAreaLightColors(CurrentLight* dst, const LightRow* light, in
 }
 
 /** Notes that a light went over what was blended so far by a part from 0 to 1: less is left of all the others. */
-static void NoteBlend(const LightRow* light, float part) {
+static void NoteBlend(const LightRow* light, float part, const DayNight::CurrentLight& colors) {
     for (BlendedLight& blended : s_blendedLights) {
         blended.share *= 1.0f - part;
     }
 
-    s_blendedLights.push_back({ light, part });
+    s_blendedLights.push_back({ light, part, colors.lightId, colors.params });
     s_baseLeft *= 1.0f - part;
 }
 
@@ -1070,7 +1080,7 @@ void DayNight::BlendAreaLight(CurrentLight* dst, const LightRow* light, int32_t 
 
     const float part = maxFade <= weight ? maxFade : weight;
     DayNight::BlendOutputs(dst, &blend, part);
-    NoteBlend(light, part);
+    NoteBlend(light, part, blend);
 }
 
 void DayNight::BlendZoneLight(CurrentLight* dst, const LightRow* light, int32_t underwater, float maxFade, float distPct) {
@@ -1096,7 +1106,7 @@ void DayNight::BlendZoneLight(CurrentLight* dst, const LightRow* light, int32_t 
     const float part = maxFade <= weight ? maxFade : weight;
     DayNight::BlendOutputs(dst, &blend, part);
     // The row may be that of a sphere too: what the sphere has left is told apart.
-    NoteBlend(nullptr, part);
+    NoteBlend(nullptr, part, blend);
 }
 
 void DayNight::SetLightColors() {
@@ -1762,13 +1772,14 @@ void DayNight::DrawSky(DNOverrideSky* sky, float weight) {
     }
 }
 
-/**
- * The bits of the set kept by the blend of the frame, the one the last blend of half or more brought in: what it hides
- * of the sky; 0 without a set.
- */
-static uint32_t HiddenBySet() {
+DayNight::SkyParts DayNight::ShownInSky() {
     const LightParamsRow* params = DayNight::g_dnInfo.bands.params;
-    return params ? params->flags : 0;
+    const uint32_t hidden = params ? params->flags : 0;
+    SkyParts shown;
+    shown.stars = !(hidden & LightParamsFlag::HIDE_STARS);
+    shown.sun = !(hidden & LightParamsFlag::HIDE_SUN);
+    shown.moons = !(hidden & LightParamsFlag::HIDE_MOON);
+    return shown;
 }
 
 void DayNight::RenderSky(CPortalView* view) {
@@ -1816,17 +1827,17 @@ void DayNight::RenderSky(CPortalView* view) {
     }
 
     if (drawObjects) {
-        const uint32_t hidden = HiddenBySet();
+        const SkyParts shown = DayNight::ShownInSky();
 
-        if (!(hidden & DayNight::LightParamsFlag::HIDE_STARS)) {
+        if (shown.stars) {
             DayNight::g_stars.Render();
         }
 
-        if (!(hidden & DayNight::LightParamsFlag::HIDE_SUN)) {
+        if (shown.sun) {
             DayNight::g_planets.m_sun.Render();
         }
 
-        if (!(hidden & DayNight::LightParamsFlag::HIDE_MOON)) {
+        if (shown.moons) {
             DayNight::g_planets.m_moon.Render();
             DayNight::g_planets.m_moon2.Render();
         }
@@ -1973,6 +1984,9 @@ void DayNight::DoAreaLights(CurrentLight* light, int32_t underwater) {
     uint32_t params[2] = { 32, 32 };
     LightQueue queue(params);
     s_blendedLights.clear();
+    // What the light is before anything is blended over it: the base light.
+    const uint32_t baseLightId = light->lightId;
+    const LightParamsRow* baseParams = light->params;
 
     if (DayNight::g_dnInfo.nearLightCount) {
         if (s_useZoneLights) {
@@ -2055,6 +2069,30 @@ void DayNight::DoAreaLights(CurrentLight* light, int32_t underwater) {
             i--;
         }
     }
+
+    // The rows of the light are those of the light with the most left in the colours, of two with as much the one
+    // blended last. A step of the blend alone cannot tell: a light blended by less than a half may still be the one
+    // with the most left once three are mixed.
+    float most = 1.0f;
+
+    for (const BlendedLight& blended : s_blendedLights) {
+        most -= blended.share;
+    }
+
+    uint32_t lightId = baseLightId;
+    const LightParamsRow* set = baseParams;
+
+    for (const BlendedLight& blended : s_blendedLights) {
+        if (blended.share > 0.0f && blended.share >= most) {
+            most = blended.share;
+            lightId = blended.lightId;
+            set = blended.params;
+        }
+    }
+
+    light->lightId = lightId;
+    light->params = set;
+    light->paramsId = set ? set->id : 0;
 }
 
 float DayNight::FogPartOfPlace() {
@@ -2997,7 +3035,7 @@ void DayNight::DNGlare::Update(float deltaSec) {
     float target = (1.0f - skyboxWeight) * this->m_fadeTarget;
 
     // The glare of a sun or of a moon the set hides fades out as it does behind a cloud.
-    if (HiddenBySet() & (this->m_planet == &DayNight::g_planets.m_sun ? DayNight::LightParamsFlag::HIDE_SUN : DayNight::LightParamsFlag::HIDE_MOON)) {
+    if (const SkyParts shown = DayNight::ShownInSky(); !(this->m_planet == &DayNight::g_planets.m_sun ? shown.sun : shown.moons)) {
         target = 0.0f;
     }
 
