@@ -1711,7 +1711,7 @@ void CSimpleFontString::LoadXML(XMLNode* node, CStatus* status) {
 
     this->CScriptRegion::LoadXML(node, status);
 
-    if (life.Gone()) {
+    if (life.Gone() || !LoadListener::Base(this, node, status)) {
         return;
     }
 
@@ -2341,7 +2341,7 @@ void CSimpleTexture::LoadXML(XMLNode* node, CStatus* status) {
 
     this->CScriptRegion::LoadXML(node, status);
 
-    if (life.Gone()) {
+    if (life.Gone() || !LoadListener::Base(this, node, status)) {
         return;
     }
 
