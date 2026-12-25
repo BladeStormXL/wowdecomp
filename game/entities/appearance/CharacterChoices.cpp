@@ -57,7 +57,8 @@ CCharacterComponent* CharacterOf(uint64_t subject) {
 /// Puts a list in place of the one of the subject, and has its characters follow it.
 uint32_t Change(uint64_t subject, std::span<const GivenChoice> choices) {
     Given& given = s_lists[subject];
-    given.choices.assign(choices.begin(), choices.end());
+    // A new vector: an empty one gives the memory back.
+    given.choices = std::vector<GivenChoice>(choices.begin(), choices.end());
     given.revision = ++s_revision;
 
     for (CCharacterComponent* character : s_characters) {

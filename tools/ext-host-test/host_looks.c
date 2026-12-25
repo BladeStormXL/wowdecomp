@@ -25,7 +25,7 @@ static void OnFrame(void) {
     ext_look_choice list[EXT_LOOK_CHOICES_MAX];
     uint32_t fates[EXT_LOOK_CHOICES_MAX] = { 0 };
     ext_look_state state;
-    uint32_t revision, count;
+    uint32_t revision, count, cleared;
     char text[160];
 
     if (s_done) {
@@ -44,7 +44,9 @@ static void OnFrame(void) {
     snprintf(text, sizeof(text), "revision %d drawn %u newer %u set %u kept %u fates %u %u %u last %u:%u", state.revision == revision, (unsigned)state.drawn, (unsigned)state.newer,
         (unsigned)state.set_count, (unsigned)state.kept_count, (unsigned)fates[0], (unsigned)fates[1], (unsigned)fates[2], (unsigned)list[2].option, (unsigned)list[2].choice);
     s_table->log(s_table, EXT_LOG_INFO, text);
-    snprintf(text, sizeof(text), "cleared %d left %u", s_looks->clear(s_player) > revision, (unsigned)s_looks->list(s_player, NULL, NULL, 0));
+    cleared = s_looks->clear(s_player);
+    count = s_looks->list(s_player, NULL, NULL, 0);
+    snprintf(text, sizeof(text), "cleared %d left %u", cleared > revision, (unsigned)count);
     s_table->log(s_table, EXT_LOG_INFO, text);
 }
 

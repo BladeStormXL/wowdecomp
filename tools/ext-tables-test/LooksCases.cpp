@@ -11,6 +11,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -277,6 +278,8 @@ void LooksCases() {
     {
         s_news.clear();
         s_api.set_shown(OnShown);
+        // Another thread does not take it away.
+        std::thread([] { s_api.set_shown(nullptr); }).join();
         const uint32_t before = Set(EXT_LOOK_CREATION, { { 0, DARK } });
         const std::unique_ptr<TestCharacter> character(new TestCharacter(EXT_LOOK_CREATION, true));
         CharacterChoices::GoOn();
