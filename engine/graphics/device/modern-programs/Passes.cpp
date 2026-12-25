@@ -24,6 +24,8 @@ constexpr std::string_view OCCLUSION_APPLY = "assao_apply";
 /// By PassSettings::ssao less one.
 constexpr std::string_view OCCLUSION_LAYER[] = { "assao_generateq0", "assao_generateq1", "assao_generateq2", "assao_generateq3" };
 constexpr std::string_view MASK_CONTAINER = "shadowmask";
+constexpr std::string_view LAMP_VERTEX = "lightbuffer";
+constexpr std::string_view LAMP_PIXEL = "lightbufferomni";
 /// The files of the prepass that have an entry with motion one further, in both stages.
 constexpr std::string_view WITH_MOTION[] = { "prepassterrain", "prepassmapobj", "prepassmodel2" };
 
@@ -127,6 +129,40 @@ struct MaskViewBlock {
 
 static_assert(sizeof(MaskViewBlock) == SHADOW_MASK_VIEW_BYTES);
 
+/// Vertex stage, register 1, of a lamp.
+struct LampScreenBlock {
+    /// A place on the screen times x and y, plus z and w: where it reads the pictures.
+    Row toPicture;
+};
+
+static_assert(sizeof(LampScreenBlock) == LIGHT_IMAGE_SCREEN_BYTES);
+
+/// Pixel stage, register 1, of a lamp.
+struct LampBlock {
+    Row unread[3];
+    /// x: what brings the depth of the picture to the units of view space.
+    Row depthScale;
+    /// The colour far from the lamp, then near it.
+    Row farColour;
+    Row nearColour;
+    /// In view space.
+    Row place;
+    /// x: where the light starts to fall; z: 1 / the distance over which it does; w not 0: outside only.
+    Row fall;
+    /// x: where the far colour is whole; y: where the near one ends.
+    Row colourDistances;
+};
+
+static_assert(sizeof(LampBlock) == LIGHT_IMAGE_LAMP_BYTES);
+static_assert(offsetof(LampBlock, place) == 6 * ROW_BYTES);
+
+struct LampVertex {
+    float place[3];
+    float ray[3];
+};
+
+static_assert(sizeof(LampVertex) == LIGHT_IMAGE_VERTEX_BYTES);
+
 /// The registers.
 constexpr uint32_t OCCLUSION_BLOCK_REGISTER = 0;
 constexpr uint32_t OCCLUSION_DEPTH_IMAGE = 0;
@@ -154,6 +190,13 @@ constexpr uint32_t MASK_NEAREST_SAMPLER = 0;
 constexpr uint32_t MASK_COMPARING_SAMPLER = 1;
 constexpr uint32_t MASK_REPEATING_SAMPLER = 2;
 
+constexpr uint32_t LAMP_BLOCK_REGISTER = 1;
+constexpr uint32_t LAMP_NORMALS_IMAGE = 1;
+constexpr uint32_t LAMP_DEPTH_IMAGE = 2;
+constexpr uint32_t LAMP_NEAREST_SAMPLER = 0;
+
+/// Nearer than this, a ball around a lamp has no rectangle of its own: it takes the whole picture.
+constexpr float LAMP_NEAREST = 0.3f;
 /// A light must fall over some distance.
 constexpr float SHORTEST_FALL = 1.0e-3f;
 
@@ -640,6 +683,120 @@ bool FillShadowMaskVertexRecord(const ShadowMaskBlocks& blocks, std::span<std::b
     Record record = MakeUnreadRecord(blocks.unread, 0, 0);
 
     record.blocks[MASK_VIEW_REGISTER] = blocks.view;
+    return Give(record, to);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The light image
+// ---------------------------------------------------------------------------------------------------------------
+
+ProgramPair LightImagePrograms() {
+    return Screen(LAMP_VERTEX, LAMP_PIXEL);
+}
+
+LampOnScreen PlaceLamp(const SceneFrame& frame, const PassView& view, const Lamp& lamp, PlacedLamp& placed) {
+    placed = {};
+
+    if (lamp.cone) {
+        return LampOnScreen::Cone;
+    }
+
+    const Matrix& toView = frame.frame.groundToView;
+    const auto inView = [&](uint32_t i) {
+        return lamp.place.x * At(toView, 0, i) + lamp.place.y * At(toView, 1, i) + lamp.place.z * At(toView, 2, i) + At(toView, MATRIX_MOVE_ROW, i);
+    };
+
+    placed.place = { inView(0), inView(1), inView(2) };
+
+    const float reach = lamp.end;
+    const float z = placed.place.z;
+    const float tanX = view.tangentAcross;
+    const float tanY = view.tangentUp;
+
+    if (z + reach <= LAMP_NEAREST) {
+        return LampOnScreen::OutOfView;
+    }
+
+    // Wholly outside one of the four planes that bound the view.
+    const float lengthX = std::sqrt(1.0f + tanX * tanX);
+    const float lengthY = std::sqrt(1.0f + tanY * tanY);
+
+    if ((tanX * z - std::fabs(placed.place.x)) / lengthX <= -reach || (tanY * z - std::fabs(placed.place.y)) / lengthY <= -reach) {
+        return LampOnScreen::OutOfView;
+    }
+
+    const auto span = [&](float centre, float tangent, float& low, float& high) {
+        if (z - reach <= LAMP_NEAREST) {
+            low = -1.0f;
+            high = 1.0f;
+            return;
+        }
+
+        const float nearest = z - reach;
+        const float farthest = z + reach;
+        low = std::max(-1.0f, std::min((centre - reach) / nearest, (centre - reach) / farthest) / tangent);
+        high = std::min(1.0f, std::max((centre + reach) / nearest, (centre + reach) / farthest) / tangent);
+    };
+
+    span(placed.place.x, tanX, placed.rectangle[0], placed.rectangle[2]);
+    span(placed.place.y, tanY, placed.rectangle[1], placed.rectangle[3]);
+
+    if (placed.rectangle[0] >= placed.rectangle[2] || placed.rectangle[1] >= placed.rectangle[3]) {
+        return LampOnScreen::OutOfView;
+    }
+
+    return LampOnScreen::Drawn;
+}
+
+bool FillLightImageScreen(std::span<std::byte> to) {
+    LampScreenBlock block;
+
+    // The pictures have their first line at the top, the screen its y up.
+    block.toPicture = { 0.5f, -0.5f, 0.5f, 0.5f };
+    return Give(block, to);
+}
+
+bool FillLightImageLamp(const Lamp& lamp, const PlacedLamp& placed, std::span<std::byte> to) {
+    const float fall = std::max(lamp.end - lamp.start, SHORTEST_FALL);
+    LampBlock block;
+
+    block.depthScale = { 1.0f, 0.0f, 0.0f, 0.0f };
+    block.farColour = WithW(lamp.colour, 0.0f);
+    block.nearColour = block.farColour;
+    block.place = WithW(placed.place, 0.0f);
+    block.fall = { lamp.start, 0.0f, 1.0f / fall, 0.0f };
+    // The two must differ: the programs divide by their difference.
+    block.colourDistances = { lamp.start + fall, lamp.start, 0.0f, 0.0f };
+    return Give(block, to);
+}
+
+bool FillLightImageRectangle(const PassView& view, const PlacedLamp& placed, std::span<std::byte> to) {
+    const std::array<float, 4>& r = placed.rectangle;
+    const float xs[LIGHT_IMAGE_VERTICES] = { r[0], r[2], r[2], r[0], r[2], r[0] };
+    const float ys[LIGHT_IMAGE_VERTICES] = { r[1], r[1], r[3], r[1], r[3], r[3] };
+    std::array<LampVertex, LIGHT_IMAGE_VERTICES> vertices;
+
+    for (uint32_t i = 0; i < LIGHT_IMAGE_VERTICES; i++) {
+        vertices[i] = { { xs[i], ys[i], 0.0f }, { xs[i] * view.tangentAcross, ys[i] * view.tangentUp, 1.0f } };
+    }
+
+    return Give(vertices, to);
+}
+
+bool FillLightImagePixelRecord(const SceneFrame& frame, const PassSlots& slots, uint64_t lamp, uint64_t unread, std::span<std::byte> to) {
+    Record record = MakeUnreadRecord(unread, frame.black, frame.nearestSampler);
+
+    record.blocks[LAMP_BLOCK_REGISTER] = lamp;
+    record.images[LAMP_NORMALS_IMAGE] = slots.normals;
+    record.images[LAMP_DEPTH_IMAGE] = frame.viewDepth;
+    record.samplers[LAMP_NEAREST_SAMPLER] = frame.nearestSampler;
+    return Give(record, to);
+}
+
+bool FillLightImageVertexRecord(uint64_t screen, uint64_t unread, std::span<std::byte> to) {
+    Record record = MakeUnreadRecord(unread, 0, 0);
+
+    record.blocks[LAMP_BLOCK_REGISTER] = screen;
     return Give(record, to);
 }
 

@@ -523,6 +523,86 @@ void CheckMask() {
     Expect(AddressAt(vertex, 8) == 0x5000 && AddressAt(vertex, 0) == UNREAD, "the view of the mask in its record");
 }
 
+void CheckLamps() {
+    const SceneFrame frame = SomeFrame();
+    const PassSlots slots = SomeSlots();
+
+    Expect(LightImagePrograms().vertex == ProgramName{ "lightbuffer", 0, Stage::Vertex } && LightImagePrograms().pixel == ProgramName{ "lightbufferomni", 0, Stage::Pixel }, "the programs of a lamp");
+
+    const PassView view = { 1.0f, 0.5f };
+    PlacedLamp placed;
+    Lamp lamp;
+    // The eye of SomeFrame is at (10, 20, 30) and looks along x: 20 in front of it.
+    lamp.place = { 30.0f, 20.0f, 30.0f };
+    lamp.colour = { 2.0f, 1.0f, 0.5f };
+    lamp.start = 1.0f;
+    lamp.end = 5.0f;
+
+    Expect(PlaceLamp(frame, view, lamp, placed) == LampOnScreen::Drawn, "a lamp in front is drawn");
+    Expect(Near(placed.place.x, 0.0f) && Near(placed.place.y, 0.0f) && Near(placed.place.z, 20.0f), "its place in view space");
+    Expect(Near(placed.rectangle[0], -1.0f / 3) && Near(placed.rectangle[2], 1.0f / 3) && Near(placed.rectangle[1], -2.0f / 3) && Near(placed.rectangle[3], 2.0f / 3), "the rectangle around its ball");
+
+    // To the left by 10: right is -y.
+    lamp.place = { 30.0f, 30.0f, 30.0f };
+    Expect(PlaceLamp(frame, view, lamp, placed) == LampOnScreen::Drawn && Near(placed.place.x, -10.0f), "a lamp to the left");
+    Expect(Near(placed.rectangle[0], -1.0f) && Near(placed.rectangle[2], -5.0f / 25) && placed.rectangle[0] < placed.rectangle[2], "its rectangle is on the left and held in the picture");
+
+    lamp.place = { 0.0f, 20.0f, 30.0f };
+    Expect(PlaceLamp(frame, view, lamp, placed) == LampOnScreen::OutOfView, "a lamp behind the eye");
+    // In a narrow view the sides do not leave it out: its ball ends before the nearest distance that is drawn.
+    lamp.place = { 5.1f, 20.0f, 30.0f };
+    Expect(PlaceLamp(frame, { 0.2f, 0.2f }, lamp, placed) == LampOnScreen::OutOfView, "a lamp whose light ends behind the eye");
+    lamp.place = { 30.0f, 60.0f, 30.0f };
+    Expect(PlaceLamp(frame, view, lamp, placed) == LampOnScreen::OutOfView, "a lamp beside the picture");
+    lamp.place = { 30.0f, 20.0f, 50.0f };
+    Expect(PlaceLamp(frame, view, lamp, placed) == LampOnScreen::OutOfView, "a lamp over the picture");
+    lamp.place = { 12.0f, 20.0f, 30.0f };
+    Expect(PlaceLamp(frame, view, lamp, placed) == LampOnScreen::Drawn && placed.rectangle == std::array<float, 4>{ -1.0f, -1.0f, 1.0f, 1.0f }, "a lamp around the eye takes the whole picture");
+    lamp.place = { 8.0f, 20.0f, 30.0f };
+    Expect(PlaceLamp(frame, view, lamp, placed) == LampOnScreen::Drawn && placed.rectangle == std::array<float, 4>{ -1.0f, -1.0f, 1.0f, 1.0f }, "a lamp just behind the eye still lights in front");
+    lamp.cone = true;
+    Expect(PlaceLamp(frame, view, lamp, placed) == LampOnScreen::Cone, "a cone is not drawn");
+    lamp.cone = false;
+
+    lamp.place = { 30.0f, 20.0f, 30.0f };
+    PlaceLamp(frame, view, lamp, placed);
+    const Bytes block = Filled(LIGHT_IMAGE_LAMP_BYTES, [&](std::span<std::byte> to) { return FillLightImageLamp(lamp, placed, to); }, "the block of a lamp");
+    Expect(RowsAreZero(block, 0, 2) && RowIs(block, 3, 1.0f, 0.0f, 0.0f, 0.0f), "the depth is in the units of the view");
+    Expect(RowIs(block, 4, 2.0f, 1.0f, 0.5f, 0.0f) && RowIs(block, 5, 2.0f, 1.0f, 0.5f, 0.0f), "the two colours of a lamp");
+    Expect(RowIsNear(block, 6, 0.0f, 0.0f, 20.0f, 0.0f) && RowIs(block, 7, 1.0f, 0.0f, 0.25f, 0.0f) && RowIs(block, 8, 5.0f, 1.0f, 0.0f, 0.0f), "the place and the fall of a lamp");
+
+    lamp.end = lamp.start;
+    Bytes flat(LIGHT_IMAGE_LAMP_BYTES);
+    Expect(FillLightImageLamp(lamp, placed, flat) && std::isfinite(FloatAt(flat, 7, 2)) && FloatAt(flat, 8, 0) != FloatAt(flat, 8, 1), "a lamp without a fall divides by nothing");
+    lamp.end = 5.0f;
+
+    const Bytes rectangle = Filled(LIGHT_IMAGE_RECTANGLE_BYTES, [&](std::span<std::byte> to) { return FillLightImageRectangle(view, placed, to); }, "the rectangle of a lamp");
+    float area = 0.0f;
+    float values[6][6];
+    std::memcpy(values, rectangle.data(), sizeof(values));
+
+    for (uint32_t triangle = 0; triangle < 2; triangle++) {
+        const float* a = values[triangle * 3];
+        const float* b = values[triangle * 3 + 1];
+        const float* c = values[triangle * 3 + 2];
+        area += 0.5f * std::fabs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]));
+    }
+
+    Expect(Near(area, (2.0f / 3) * (4.0f / 3)), "two triangles cover the rectangle once");
+
+    for (const auto& vertex : values) {
+        Expect(vertex[2] == 0.0f && Near(vertex[3], vertex[0] * 1.0f) && Near(vertex[4], vertex[1] * 0.5f) && vertex[5] == 1.0f, "the ray of a corner goes through it");
+    }
+
+    const Bytes screen = Filled(LIGHT_IMAGE_SCREEN_BYTES, [](std::span<std::byte> to) { return FillLightImageScreen(to); }, "the screen of the lamps");
+    Expect(RowIs(screen, 0, 0.5f, -0.5f, 0.5f, 0.5f), "from the screen to the pictures");
+
+    const Bytes pixel = Filled(RECORD_BYTES, [&](std::span<std::byte> to) { return FillLightImagePixelRecord(frame, slots, 0x6000, UNREAD, to); }, "the pixel record of a lamp");
+    Expect(AddressAt(pixel, 8) == 0x6000 && AddressAt(pixel, 0) == UNREAD && ImageAt(pixel, 1) == 40 && ImageAt(pixel, 2) == 18 && SamplerAt(pixel, 0) == 19, "what a lamp reads");
+    const Bytes vertex = Filled(RECORD_BYTES, [&](std::span<std::byte> to) { return FillLightImageVertexRecord(0x7000, UNREAD, to); }, "the vertex record of a lamp");
+    Expect(AddressAt(vertex, 8) == 0x7000 && AddressAt(vertex, 0) == UNREAD, "the screen of the lamps in its record");
+}
+
 ModelKind ModelKindOf(uint16_t shader, ModelBlend blend, ModelVertices vertices) {
     ModelMaterial material;
     material.shader = shader;
@@ -654,6 +734,7 @@ uint32_t RunPassChecks() {
     CheckOcclusionBlock();
     CheckOcclusionRecords();
     CheckMask();
+    CheckLamps();
     CheckPrepassChoice();
     return g_failures;
 }
@@ -711,6 +792,11 @@ uint32_t RunPassFolderChecks(const std::filesystem::path& folder, const Validato
 
         wanted.push_back({ ShadowMaskPrograms().pixel, may, { 1, 2, 100, 101, 102, 104, 200, 201 }, false, "the pixel program of the mask" });
         wanted.push_back({ ShadowMaskPrograms().vertex, Named(vertex, 0), { 1 }, false, "the vertex program of the mask" });
+
+        FillLightImagePixelRecord(frame, slots, 0x6000, UNREAD, pixel);
+        FillLightImageVertexRecord(0x7000, UNREAD, vertex);
+        wanted.push_back({ LightImagePrograms().pixel, with(Named(pixel, frame.black), { 200 }), { 1, 101, 102, 200 }, false, "the pixel program of a lamp" });
+        wanted.push_back({ LightImagePrograms().vertex, with(Named(vertex, 0), { 300, 301 }), { 1, 300, 301 }, false, "the vertex program of a lamp" });
     }
 
     // The prepass of the ground: the two blocks of its vertex stage and three locations; its pixels read nothing.

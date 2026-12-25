@@ -476,4 +476,64 @@ struct ShadowMaskBlocks {
 bool FillShadowMaskPixelRecord(const SceneFrame& frame, const PassSlots& slots, const ShadowMaskBlocks& blocks, std::span<std::byte> to);
 bool FillShadowMaskVertexRecord(const ShadowMaskBlocks& blocks, std::span<std::byte> to);
 
+// ---------------------------------------------------------------------------------------------------------------
+// The light image
+// ---------------------------------------------------------------------------------------------------------------
+//
+// Picture::LightImage is cleared to 0, then each lamp adds its light: one draw of a rectangle a lamp, six vertices of a
+// stream, blending one plus one for the colours, no depth. The lamps are those of the lists of LightCells (Scene.h), the
+// same Lamp records. A pixel gets the lamps of the opaque thing the prepass saw there, whatever its material: the programs
+// of unlit materials do not read the picture.
+//
+// A cone is not drawn: its program is not written yet.
+
+/// The two programs of a lamp.
+ProgramPair LightImagePrograms();
+
+enum class LampOnScreen : uint8_t {
+    Drawn,
+    /// It lights nothing in the view: wholly behind the eye or beside the picture.
+    OutOfView,
+    /// Lamp::cone: not written yet.
+    Cone,
+};
+
+/// A lamp as the view sees it.
+struct PlacedLamp {
+    /// Its place in view space.
+    Vector3 place;
+    /// The rectangle around all it lights, -1 to 1 across and up the picture: left, bottom, right, top.
+    std::array<float, 4> rectangle = {};
+};
+
+/// Where a lamp falls in the picture. A lamp nearer to the eye than its reach takes the whole of it.
+LampOnScreen PlaceLamp(const SceneFrame& frame, const PassView& view, const Lamp& lamp, PlacedLamp& placed);
+
+constexpr size_t LIGHT_IMAGE_SCREEN_BYTES = 16;
+constexpr size_t LIGHT_IMAGE_LAMP_BYTES = 144;
+constexpr size_t LIGHT_IMAGE_VERTEX_BYTES = 24;
+constexpr uint32_t LIGHT_IMAGE_VERTICES = 6;
+constexpr size_t LIGHT_IMAGE_RECTANGLE_BYTES = LIGHT_IMAGE_VERTICES * LIGHT_IMAGE_VERTEX_BYTES;
+
+/// The locations of a vertex of a rectangle: three numbers each, the place on the screen and the way from the eye through it.
+constexpr uint32_t LIGHT_IMAGE_PLACE_LOCATION = 0;
+constexpr uint32_t LIGHT_IMAGE_RAY_LOCATION = 1;
+
+/// Vertex stage, a block for the frame: from the screen to the pictures.
+bool FillLightImageScreen(std::span<std::byte> to);
+
+/// Pixel stage, a block for each lamp: its place, its colour and how it falls with the distance. It lights rooms and
+/// outside alike: which lamps the newer client keeps out of rooms is not known.
+bool FillLightImageLamp(const Lamp& lamp, const PlacedLamp& placed, std::span<std::byte> to);
+
+/// The six vertices of the rectangle of a lamp, two triangles.
+bool FillLightImageRectangle(const PassView& view, const PlacedLamp& placed, std::span<std::byte> to);
+
+/// The records of the draw of a lamp, RECORD_BYTES each.
+///
+/// @param lamp    the address of the block of the lamp, a multiple of 16; for the vertex stage, that of the screen
+/// @param unread  given to the registers these programs do not read
+bool FillLightImagePixelRecord(const SceneFrame& frame, const PassSlots& slots, uint64_t lamp, uint64_t unread, std::span<std::byte> to);
+bool FillLightImageVertexRecord(uint64_t screen, uint64_t unread, std::span<std::byte> to);
+
 } // namespace ModernPrograms
