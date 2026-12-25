@@ -28,6 +28,7 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/platform/System.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/services/AsyncFile.h"
@@ -2581,7 +2582,7 @@ bool World::ObjectTestConvexVolume(CMapEntity* baseObj, const C3Vector& point) {
         model->WaitForLoad(nullptr);
     }
 
-    CAaBox bounds = model->m_shared->m_data->collisionBounds.m_extent;
+    CAaBox bounds = model->m_shared->Model().collisionBounds;
     C4Plane planes[6];
     planes[0].n = C3Vector(1.0f, 0.0f, 0.0f);
     planes[0].d = -bounds.t.x;

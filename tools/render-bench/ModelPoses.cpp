@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <span>
 #include <type_traits>
 #include <vector>
 #include "engine/graphics/camera/Camera.h"
@@ -242,6 +243,26 @@ void AddFrame(Poses& poses, CM2Model& model, const ModelData& data) {
     AddSphere(poses.bounds, model.GetCurrentBoundingSphere());
 }
 
+/// Whether an event comes in every sequence of an id, in the keys that are here.
+bool HasMoments(const CM2Shared& shared, const ModelData& data, uint32_t sequenceId, uint32_t eventId) {
+    const auto event = std::find_if(data.events.begin(), data.events.end(), [eventId](const ModelEvent& one) { return one.id == eventId; });
+    const std::span<const ModelSequence> sequences = data.skeleton->sequences;
+
+    for (uint32_t i = 0; i < sequences.size(); i++) {
+        if (sequences[i].id != sequenceId) {
+            continue;
+        }
+
+        const ModelSequenceKeys* const late = shared.GetSequenceKeys(i);
+
+        if (event->enabled.loop != ModelTrackBase::NO_LOOP || i >= event->enabled.sequences.size() || (late ? late->times[event->enabled.slot] : event->enabled.sequences[i]).empty()) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 /// What does not change with the time.
 void AddStill(Poses& poses, CM2Model& model, const ModelData& data) {
     const SkeletonData& skeleton = *data.skeleton;
@@ -305,7 +326,10 @@ void AddStill(Poses& poses, CM2Model& model, const ModelData& data) {
         poses.sequences.Add(info.m_fallbackMode);
 
         for (const ModelEvent& event : data.events) {
-            poses.events.Add(model.GetEventSequenceTime(sequence.id, event.id));
+            // The original reads what lies there for an event that never comes in the sequence, or whose moments are not read yet.
+            if (HasMoments(*model.m_shared, data, sequence.id, event.id)) {
+                poses.events.Add(model.GetEventSequenceTime(sequence.id, event.id));
+            }
         }
     }
 

@@ -9,10 +9,10 @@
 #include "engine/base/Types.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/services/AsyncFile.h"
 #include "engine/services/SysMessage.h"
@@ -1786,7 +1786,7 @@ void CGGameObject_C::PostInit(uint32_t time, const CClientObjCreate& create, boo
                 worldModel->WaitForLoad(nullptr);
             }
 
-            CAaBox bounds = worldModel->m_shared->m_data->collisionBounds.m_extent;
+            CAaBox bounds = worldModel->m_shared->Model().collisionBounds;
             CWorldMath::TransformAABox(this->m_matrix, bounds, this->m_worldBounds);
 
             if (this->m_baseObj->CanBeSolid()) {
@@ -2345,7 +2345,7 @@ void CGGameObject_C::UpdateWorldObject(int32_t skipEntityUpdate) {
                 model->WaitForLoad(nullptr);
             }
 
-            CAaBox bounds = model->m_shared->m_data->collisionBounds.m_extent;
+            CAaBox bounds = model->m_shared->Model().collisionBounds;
             CWorldMath::TransformAABox(this->m_matrix, bounds, this->m_worldBounds);
             box = model->GetBoundingBox();
             sphere = model->GetBoundingSphere();

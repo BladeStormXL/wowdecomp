@@ -8,10 +8,10 @@
 #include "engine/console/ConsoleCommand.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/graphics/util/Gxu.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/graphics/camera/Camera.h"
 #include "engine/services/SysMessage.h"
@@ -594,7 +594,7 @@ int32_t CGCamera::FinishLoadingTarget(CGObject_C* target) {
                 worldModel->WaitForLoad(nullptr);
             }
 
-            CAaBox bounds = worldModel->m_shared->m_data->collisionBounds.m_extent;
+            CAaBox bounds = worldModel->m_shared->Model().collisionBounds;
             height = (bounds.t.z - bounds.b.z) * scale * 0.9f;
         }
 

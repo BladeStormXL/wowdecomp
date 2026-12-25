@@ -172,6 +172,8 @@ class CM2Shared {
     void CreateTextures();
     /// Gives back m_data and m_skinData, which then hold nothing.
     void FreeStockData();
+    /// The name of the file of one of ModelData::textures, empty for one the game replaces. `buffer` holds one made from a number.
+    static const char* TextureName(const ModelData& model, uint32_t texture, char (&buffer)[260]);
     int32_t InitializeSkinProfile();
     int32_t Load(SFileImpl* file, int32_t flags, CAaBox* boundingBox);
     /**
@@ -215,6 +217,10 @@ class CM2Shared {
     const ModelData* GetModelData() const {
         return this->m_model.get();
     }
+
+    /// The same, from the moment the file of the model is read, a little before the state leaves Loading. A model that
+    /// holds nothing before, and for a file that is Refused.
+    const ModelData& Model() const;
 
     /// The skin the models are drawn with. Never null for a file that is Ready: one without a skin it can use is Refused.
     const ModelSkin* GetSkin() const {

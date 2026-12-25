@@ -30,8 +30,8 @@
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/time/FrameTime.h"
 #include "game/world/World.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/math/geometry/CAaSphere.h"
 #include "game/world/map/CMap.h"
 #include "game/entities/corpses/Corpse_C.h"
@@ -462,7 +462,7 @@ void CGObject_C::UpdateWorldObject(int32_t skipEntityUpdate) {
             model->WaitForLoad(nullptr);
         }
 
-        CAaBox bounds = model->m_shared->m_data->collisionBounds.m_extent;
+        CAaBox bounds = model->m_shared->Model().collisionBounds;
         vec = C3Vector((bounds.t.x + bounds.b.x) * 0.5f, (bounds.t.y + bounds.b.y) * 0.5f, (bounds.t.z + bounds.b.z) * 0.5f);
         box = this->m_worldModel->GetBoundingBox();
         sphere = this->m_worldModel->GetBoundingSphere();

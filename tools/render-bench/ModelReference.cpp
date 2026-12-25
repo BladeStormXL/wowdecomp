@@ -46,41 +46,575 @@ bool SameList(const M2Array<T>& old, std::span<const U> mine) {
     return old.count == mine.size() && (!old.count || !memcmp(old.Data(), mine.data(), old.count * sizeof(T)));
 }
 
-// The client's function for each kind of track.
-void Old(CM2Model* model, M2ModelBone* bone, const M2Track<C3Vector>& track, M2ModelTrack<C3Vector>& state, const C3Vector& value) {
-    M2AnimateTrack<C3Vector, C3Vector>(model, bone, track, state, value);
+// How the original finds the keys of a track and blends them, for each kind of track.
+
+void FindKey(CM2Model* model, M2ModelBoneSeq* sequence, const M2TrackBase& track, uint32_t& key0, uint32_t& key1, float& ratio) {
+    uint32_t time = sequence->m_currentTime;
+    uint32_t animIndex = sequence->m_animIndex;
+    uint32_t animCount = track.m_sequenceTimes.count;
+
+    if (!animCount) {
+        key1 = 0;
+        key0 = 0;
+        ratio = 0.0f;
+        return;
+    }
+
+    if (track.m_loopIndex != 0xFFFF) {
+        time = model->m_loops[track.m_loopIndex];
+        animIndex = 0;
+    } else if (animIndex >= animCount) {
+        animIndex = 0;
+    }
+
+    M2Array<uint32_t>& times = track.m_sequenceTimes[animIndex];
+    uint32_t count = times.count;
+
+    if (count <= 1) {
+        key1 = 0;
+        key0 = 0;
+        ratio = 0.0f;
+        return;
+    }
+
+    if (key0 >= count) {
+        key0 = 0;
+    }
+
+    uint32_t* keys = times.Data();
+    uint32_t key = key0;
+    uint32_t delta = time - keys[key];
+
+    if (delta < 500) {
+        while (key < count - 1 && keys[key + 1] <= time) {
+            key++;
+        }
+    } else if (delta >= 0xFFFFFE0C) {
+        while (key && keys[key] > time) {
+            key--;
+        }
+    } else {
+        key = 0;
+
+        if (time < 500) {
+            while (key < count - 1 && keys[key + 1] <= time) {
+                key++;
+            }
+        } else {
+            uint32_t high = count;
+
+            while (key < high) {
+                uint32_t keyIndexMid = (high + key) >> 1;
+
+                if (time < keys[keyIndexMid]) {
+                    STORM_ASSERT(keyIndexMid > 0);
+                    high = keyIndexMid - 1;
+                } else {
+                    key = keyIndexMid + 1;
+
+                    if (key >= count || time < keys[key]) {
+                        key = keyIndexMid;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    if (key + 1 >= times.count) {
+        key1 = key;
+        key0 = key;
+        ratio = 0.0f;
+    } else {
+        key0 = key;
+        key1 = key + 1;
+        ratio = static_cast<float>(time - keys[key]) / static_cast<float>(keys[key + 1] - keys[key]);
+    }
 }
 
-void Old(CM2Model* model, M2ModelBone* bone, const M2Track<M2CompQuat>& track, M2ModelTrack<C4Quaternion>& state, const C4Quaternion& value) {
-    M2AnimateTrack<M2CompQuat, C4Quaternion>(model, bone, track, state, value);
+void Old(CM2Model* model, M2ModelBone* bone, const M2Track<M2CompQuat>& track, M2ModelTrack<C4Quaternion>& modelTrack, const C4Quaternion& defaultValue) {
+    uint32_t animIndex = bone->sequence.m_animIndex;
+    M2Array<M2CompQuat>& keys = track.m_sequenceKeys[animIndex < track.m_sequenceKeys.count ? animIndex : 0];
+
+    if (keys.count) {
+        uint32_t key1;
+        float ratio;
+        FindKey(model, &bone->sequence, track, modelTrack.m_currentKey, key1, ratio);
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            M2CompQuat& key = keys[modelTrack.m_currentKey];
+            modelTrack.m_currentValue.x = key.m_values[0] * 0.000030518044f - 1.0f;
+            modelTrack.m_currentValue.y = key.m_values[1] * 0.000030518044f - 1.0f;
+            modelTrack.m_currentValue.z = key.m_values[2] * 0.000030518044f - 1.0f;
+            modelTrack.m_currentValue.w = key.m_values[3] * 0.000030518044f - 1.0f;
+            return;
+        }
+
+        M2CompQuat& k0 = keys[modelTrack.m_currentKey];
+        M2CompQuat& k1 = keys[key1];
+        C4Quaternion q0;
+        q0.x = k0.m_values[0] * 0.000030518044f - 1.0f;
+        q0.y = k0.m_values[1] * 0.000030518044f - 1.0f;
+        q0.z = k0.m_values[2] * 0.000030518044f - 1.0f;
+        q0.w = k0.m_values[3] * 0.000030518044f - 1.0f;
+        C4Quaternion q1;
+        q1.x = k1.m_values[0] * 0.000030518044f - 1.0f;
+        q1.y = k1.m_values[1] * 0.000030518044f - 1.0f;
+        q1.z = k1.m_values[2] * 0.000030518044f - 1.0f;
+        q1.w = k1.m_values[3] * 0.000030518044f - 1.0f;
+        modelTrack.m_currentValue = C4Quaternion::Nlerp(ratio, q0, q1);
+    } else {
+        modelTrack.m_currentValue = defaultValue;
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            return;
+        }
+    }
+
+    if (bone->blendFactor != 0.0f && track.m_loopIndex == 0xFFFF) {
+        uint32_t blendIndex = bone->secondarySequence.m_animIndex;
+        M2Array<M2CompQuat>& blendKeys = track.m_sequenceKeys[blendIndex < track.m_sequenceKeys.count ? blendIndex : 0];
+        C4Quaternion blend;
+
+        if (blendKeys.count) {
+            uint32_t key1;
+            float ratio;
+            FindKey(model, &bone->secondarySequence, track, modelTrack.m_secondaryKey, key1, ratio);
+            M2CompQuat& k0 = blendKeys[modelTrack.m_secondaryKey];
+            M2CompQuat& k1 = blendKeys[key1];
+            C4Quaternion q0;
+            q0.x = k0.m_values[0] * 0.000030518044f - 1.0f;
+            q0.y = k0.m_values[1] * 0.000030518044f - 1.0f;
+            q0.z = k0.m_values[2] * 0.000030518044f - 1.0f;
+            q0.w = k0.m_values[3] * 0.000030518044f - 1.0f;
+            C4Quaternion q1;
+            q1.x = k1.m_values[0] * 0.000030518044f - 1.0f;
+            q1.y = k1.m_values[1] * 0.000030518044f - 1.0f;
+            q1.z = k1.m_values[2] * 0.000030518044f - 1.0f;
+            q1.w = k1.m_values[3] * 0.000030518044f - 1.0f;
+            blend = C4Quaternion::Nlerp(ratio, q0, q1);
+        } else {
+            blend = defaultValue;
+        }
+
+        modelTrack.m_currentValue = C4Quaternion::Slerp(bone->blendFactor, modelTrack.m_currentValue, blend);
+    }
 }
 
-void Old(CM2Model* model, M2ModelBone* bone, const M2Track<C4Quaternion>& track, M2ModelTrack<C4Quaternion>& state, const C4Quaternion& value) {
-    M2AnimateTrack<C4Quaternion, C4Quaternion>(model, bone, track, state, value);
+void Old(CM2Model* model, M2ModelBone* bone, const M2Track<C4Quaternion>& track, M2ModelTrack<C4Quaternion>& modelTrack, const C4Quaternion& defaultValue) {
+    uint32_t animIndex = bone->sequence.m_animIndex;
+    M2Array<C4Quaternion>& keys = track.m_sequenceKeys[animIndex < track.m_sequenceKeys.count ? animIndex : 0];
+
+    if (keys.count) {
+        uint32_t key1;
+        float ratio;
+        FindKey(model, &bone->sequence, track, modelTrack.m_currentKey, key1, ratio);
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            modelTrack.m_currentValue = keys[modelTrack.m_currentKey];
+            return;
+        }
+
+        modelTrack.m_currentValue = C4Quaternion::Nlerp(ratio, keys[modelTrack.m_currentKey], keys[key1]);
+    } else {
+        modelTrack.m_currentValue = defaultValue;
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            return;
+        }
+    }
+
+    if (bone->blendFactor != 0.0f && track.m_loopIndex == 0xFFFF) {
+        uint32_t blendIndex = bone->secondarySequence.m_animIndex;
+        M2Array<C4Quaternion>& blendKeys = track.m_sequenceKeys[blendIndex < track.m_sequenceKeys.count ? blendIndex : 0];
+        C4Quaternion blend;
+
+        if (blendKeys.count) {
+            uint32_t key1;
+            float ratio;
+            FindKey(model, &bone->secondarySequence, track, modelTrack.m_secondaryKey, key1, ratio);
+            blend = C4Quaternion::Nlerp(ratio, blendKeys[modelTrack.m_secondaryKey], blendKeys[key1]);
+        } else {
+            blend = defaultValue;
+        }
+
+        modelTrack.m_currentValue = C4Quaternion::Slerp(bone->blendFactor, modelTrack.m_currentValue, blend);
+    }
 }
 
-void Old(CM2Model* model, M2ModelBone* bone, const M2Track<float>& track, M2ModelTrack<float>& state, const float& value) {
-    M2AnimateTrack<float, float>(model, bone, track, state, value);
+void Old(CM2Model* model, M2ModelBone* bone, const M2Track<fixed16>& track, M2ModelTrack<float>& modelTrack, const float& defaultValue) {
+    uint32_t animIndex = bone->sequence.m_animIndex;
+    M2Array<fixed16>& keys = track.m_sequenceKeys[animIndex < track.m_sequenceKeys.count ? animIndex : 0];
+
+    if (keys.count) {
+        uint32_t key1;
+        float ratio;
+        FindKey(model, &bone->sequence, track, modelTrack.m_currentKey, key1, ratio);
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            modelTrack.m_currentValue = keys[modelTrack.m_currentKey].m_value * 0.000030518509f;
+            return;
+        }
+
+        float value0 = keys[modelTrack.m_currentKey].m_value * 0.000030518509f;
+        modelTrack.m_currentValue = value0 + (keys[key1].m_value * 0.000030518509f - value0) * ratio;
+    } else {
+        modelTrack.m_currentValue = defaultValue;
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            return;
+        }
+    }
+
+    if (bone->blendFactor != 0.0f && track.m_loopIndex == 0xFFFF) {
+        uint32_t blendIndex = bone->secondarySequence.m_animIndex;
+        M2Array<fixed16>& blendKeys = track.m_sequenceKeys[blendIndex < track.m_sequenceKeys.count ? blendIndex : 0];
+        float blend;
+
+        if (blendKeys.count) {
+            uint32_t key1;
+            float ratio;
+            FindKey(model, &bone->secondarySequence, track, modelTrack.m_secondaryKey, key1, ratio);
+            float value0 = blendKeys[modelTrack.m_secondaryKey].m_value * 0.000030518509f;
+            blend = value0 + (blendKeys[key1].m_value * 0.000030518509f - value0) * ratio;
+        } else {
+            blend = defaultValue;
+        }
+
+        modelTrack.m_currentValue = modelTrack.m_currentValue + (blend - modelTrack.m_currentValue) * bone->blendFactor;
+    }
 }
 
-void Old(CM2Model* model, M2ModelBone* bone, const M2Track<fixed16>& track, M2ModelTrack<float>& state, const float& value) {
-    M2AnimateTrack<fixed16, float>(model, bone, track, state, value);
+void Old(CM2Model* model, M2ModelBone* bone, const M2Track<C3Vector>& track, M2ModelTrack<C3Vector>& modelTrack, const C3Vector& defaultValue) {
+    uint32_t animIndex = bone->sequence.m_animIndex;
+    M2Array<C3Vector>& keys = track.m_sequenceKeys[animIndex < track.m_sequenceKeys.count ? animIndex : 0];
+
+    if (keys.count) {
+        uint32_t key1;
+        float ratio;
+        FindKey(model, &bone->sequence, track, modelTrack.m_currentKey, key1, ratio);
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            modelTrack.m_currentValue = keys[modelTrack.m_currentKey];
+            return;
+        }
+
+        C3Vector& value0 = keys[modelTrack.m_currentKey];
+        C3Vector& value1 = keys[key1];
+        modelTrack.m_currentValue.x = (value1.x - value0.x) * ratio + value0.x;
+        modelTrack.m_currentValue.y = (value1.y - value0.y) * ratio + value0.y;
+        modelTrack.m_currentValue.z = ratio * (value1.z - value0.z) + value0.z;
+    } else {
+        modelTrack.m_currentValue = defaultValue;
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            return;
+        }
+    }
+
+    if (bone->blendFactor != 0.0f && track.m_loopIndex == 0xFFFF) {
+        uint32_t blendIndex = bone->secondarySequence.m_animIndex;
+        M2Array<C3Vector>& blendKeys = track.m_sequenceKeys[blendIndex < track.m_sequenceKeys.count ? blendIndex : 0];
+        C3Vector blend;
+
+        if (blendKeys.count) {
+            uint32_t key1;
+            float ratio;
+            FindKey(model, &bone->secondarySequence, track, modelTrack.m_secondaryKey, key1, ratio);
+            C3Vector& value0 = blendKeys[modelTrack.m_secondaryKey];
+            C3Vector& value1 = blendKeys[key1];
+            blend.x = (value1.x - value0.x) * ratio + value0.x;
+            blend.y = (value1.y - value0.y) * ratio + value0.y;
+            blend.z = ratio * (value1.z - value0.z) + value0.z;
+        } else {
+            blend = defaultValue;
+        }
+
+        float factor = bone->blendFactor;
+        modelTrack.m_currentValue.x = (blend.x - modelTrack.m_currentValue.x) * factor + modelTrack.m_currentValue.x;
+        modelTrack.m_currentValue.y = (blend.y - modelTrack.m_currentValue.y) * factor + modelTrack.m_currentValue.y;
+        modelTrack.m_currentValue.z = factor * (blend.z - modelTrack.m_currentValue.z) + modelTrack.m_currentValue.z;
+    }
 }
 
-void Old(CM2Model* model, M2ModelBone* bone, const M2Track<uint8_t>& track, M2ModelTrack<uint8_t>& state, const uint8_t& value) {
-    M2AnimateTrack<uint8_t, uint8_t>(model, bone, track, state, value);
+void Old(CM2Model* model, M2ModelBone* bone, const M2Track<uint8_t>& track, M2ModelTrack<uint8_t>& modelTrack, const uint8_t& defaultValue) {
+    uint32_t animIndex = bone->sequence.m_animIndex;
+    M2Array<uint8_t>& keys = track.m_sequenceKeys[animIndex < track.m_sequenceKeys.count ? animIndex : 0];
+    uint32_t key1;
+    float ratio;
+
+    if (keys.count) {
+        FindKey(model, &bone->sequence, track, modelTrack.m_currentKey, key1, ratio);
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            modelTrack.m_currentValue = keys[modelTrack.m_currentKey];
+            return;
+        }
+
+        modelTrack.m_currentValue = keys[modelTrack.m_currentKey];
+    } else {
+        modelTrack.m_currentValue = defaultValue;
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            return;
+        }
+    }
+
+    if (bone->blendFactor != 0.0f && track.m_loopIndex == 0xFFFF) {
+        uint32_t blendIndex = bone->secondarySequence.m_animIndex;
+
+        if (track.m_sequenceKeys[blendIndex < track.m_sequenceKeys.count ? blendIndex : 0].count) {
+            FindKey(model, &bone->secondarySequence, track, modelTrack.m_secondaryKey, key1, ratio);
+        }
+    }
 }
 
-void Old(CM2Model* model, M2ModelBone* bone, const M2Track<uint16_t>& track, M2ModelTrack<uint16_t>& state, const uint16_t& value) {
-    M2AnimateTrack<uint16_t, uint16_t>(model, bone, track, state, value);
+void Old(CM2Model* model, M2ModelBone* bone, const M2Track<float>& track, M2ModelTrack<float>& modelTrack, const float& defaultValue) {
+    uint32_t animIndex = bone->sequence.m_animIndex;
+    M2Array<float>& keys = track.m_sequenceKeys[animIndex < track.m_sequenceKeys.count ? animIndex : 0];
+    uint32_t key1;
+    float ratio;
+
+    if (keys.count) {
+        FindKey(model, &bone->sequence, track, modelTrack.m_currentKey, key1, ratio);
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            modelTrack.m_currentValue = keys[modelTrack.m_currentKey];
+            return;
+        }
+
+        float value0 = keys[modelTrack.m_currentKey];
+        modelTrack.m_currentValue = value0 + (keys[key1] - value0) * ratio;
+    } else {
+        modelTrack.m_currentValue = defaultValue;
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            return;
+        }
+    }
+
+    if (bone->blendFactor != 0.0f && track.m_loopIndex == 0xFFFF) {
+        uint32_t blendIndex = bone->secondarySequence.m_animIndex;
+        M2Array<float>& blendKeys = track.m_sequenceKeys[blendIndex < track.m_sequenceKeys.count ? blendIndex : 0];
+        float blend;
+
+        if (blendKeys.count) {
+            FindKey(model, &bone->secondarySequence, track, modelTrack.m_secondaryKey, key1, ratio);
+            float value0 = blendKeys[modelTrack.m_secondaryKey];
+            blend = value0 + (blendKeys[key1] - value0) * ratio;
+        } else {
+            blend = defaultValue;
+        }
+
+        modelTrack.m_currentValue = modelTrack.m_currentValue + (blend - modelTrack.m_currentValue) * bone->blendFactor;
+    }
 }
 
-void Old(CM2Model* model, M2ModelBone* bone, const M2Track<M2SplineKey<C3Vector>>& track, M2ModelTrack<C3Vector>& state, const C3Vector& value) {
-    M2AnimateSplineTrack<M2SplineKey<C3Vector>, C3Vector>(model, bone, track, state, value);
+void Old(CM2Model* model, M2ModelBone* bone, const M2Track<M2SplineKey<C3Vector> >& track, M2ModelTrack<C3Vector>& modelTrack, const C3Vector& defaultValue) {
+    uint32_t animIndex = bone->sequence.m_animIndex;
+    M2Array<M2SplineKey<C3Vector> >& keys = track.m_sequenceKeys[animIndex < track.m_sequenceKeys.count ? animIndex : 0];
+    uint32_t key1;
+    float ratio;
+
+    if (keys.count) {
+        FindKey(model, &bone->sequence, track, modelTrack.m_currentKey, key1, ratio);
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            modelTrack.m_currentValue = keys[modelTrack.m_currentKey].m_value;
+            return;
+        }
+
+        M2SplineKey<C3Vector>& k0 = keys[modelTrack.m_currentKey];
+        M2SplineKey<C3Vector>& k1 = keys[key1];
+
+        switch (track.m_trackType) {
+            case M2TRACK_LINEAR: {
+                modelTrack.m_currentValue.x = (k1.m_value.x - k0.m_value.x) * ratio + k0.m_value.x;
+                modelTrack.m_currentValue.y = (k1.m_value.y - k0.m_value.y) * ratio + k0.m_value.y;
+                modelTrack.m_currentValue.z = ratio * (k1.m_value.z - k0.m_value.z) + k0.m_value.z;
+                break;
+            }
+
+            case M2TRACK_BEZIER: {
+                float r2 = ratio * ratio;
+                float r3 = ratio * ratio * ratio;
+                float b0 = ratio * ratio * 3.0f - r3 - ratio * 3.0f + 1.0f;
+                float b1 = ratio * 3.0f + 3.0f * r3 - r2 * 6.0f;
+                float b2 = ratio * ratio * 3.0f - 3.0f * r3;
+                modelTrack.m_currentValue.x = k0.m_outTan.x * b1 + k1.m_value.x * r3 + k1.m_inTan.x * b2 + k0.m_value.x * b0;
+                modelTrack.m_currentValue.y = k1.m_inTan.y * b2 + k0.m_outTan.y * b1 + k0.m_value.y * b0 + k1.m_value.y * r3;
+                modelTrack.m_currentValue.z = b0 * k0.m_value.z + (b1 * k0.m_outTan.z + b2 * k1.m_inTan.z) + r3 * k1.m_value.z;
+                break;
+            }
+
+            case M2TRACK_HERMITE: {
+                float r2 = ratio * ratio;
+                float r2x3 = ratio * ratio * 3.0f;
+                float r3 = ratio * ratio * ratio;
+                float h3 = ratio + r3 - 2.0f * (ratio * ratio);
+                float h4 = r3 - r2;
+                float h1 = r3 * 2.0f - r2x3 + 1.0f;
+                float h2 = r2x3 - r3 * 2.0f;
+                modelTrack.m_currentValue.x = k0.m_outTan.x * h3 + k1.m_inTan.x * h4 + k1.m_value.x * h2 + k0.m_value.x * h1;
+                modelTrack.m_currentValue.y = k1.m_inTan.y * h4 + k0.m_outTan.y * h3 + k1.m_value.y * h2 + k0.m_value.y * h1;
+                modelTrack.m_currentValue.z = h1 * k0.m_value.z + (h2 * k1.m_value.z + (h3 * k0.m_outTan.z + h4 * k1.m_inTan.z));
+                break;
+            }
+        }
+    } else {
+        modelTrack.m_currentValue = defaultValue;
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            return;
+        }
+    }
+
+    if (bone->blendFactor != 0.0f && track.m_loopIndex == 0xFFFF) {
+        uint32_t blendIndex = bone->secondarySequence.m_animIndex;
+        M2Array<M2SplineKey<C3Vector> >& blendKeys = track.m_sequenceKeys[blendIndex < track.m_sequenceKeys.count ? blendIndex : 0];
+        C3Vector blend;
+
+        if (blendKeys.count) {
+            FindKey(model, &bone->secondarySequence, track, modelTrack.m_secondaryKey, key1, ratio);
+            M2SplineKey<C3Vector>& k0 = blendKeys[modelTrack.m_secondaryKey];
+            M2SplineKey<C3Vector>& k1 = blendKeys[key1];
+
+            if (track.m_trackType == M2TRACK_BEZIER) {
+                float r2 = ratio * ratio;
+                float r3 = ratio * ratio * ratio;
+                float b0 = ratio * ratio * 3.0f - r3 - ratio * 3.0f + 1.0f;
+                float b1 = ratio * 3.0f + 3.0f * r3 - r2 * 6.0f;
+                float b2 = ratio * ratio * 3.0f - 3.0f * r3;
+                blend.x = k1.m_value.x * r3 + k0.m_value.x * b0 + b1 * k0.m_outTan.x + b2 * k1.m_inTan.x;
+                blend.y = k1.m_inTan.y * b2 + k0.m_outTan.y * b1 + k0.m_value.y * b0 + k1.m_value.y * r3;
+                blend.z = r3 * k1.m_value.z + (b0 * k0.m_value.z + b1 * k0.m_outTan.z + b2 * k1.m_inTan.z);
+            } else if (track.m_trackType == M2TRACK_HERMITE) {
+                float r2 = ratio * ratio;
+                float r2x3 = ratio * ratio * 3.0f;
+                float r3 = ratio * ratio * ratio;
+                float h3 = ratio + r3 - 2.0f * (ratio * ratio);
+                float h4 = r3 - r2;
+                float h1 = r3 * 2.0f - r2x3 + 1.0f;
+                float h2 = r2x3 - r3 * 2.0f;
+                blend.x = k1.m_value.x * h2 + k1.m_inTan.x * h4 + k0.m_outTan.x * h3 + k0.m_value.x * h1;
+                blend.y = k0.m_outTan.y * h3 + k1.m_inTan.y * h4 + k1.m_value.y * h2 + k0.m_value.y * h1;
+                blend.z = h1 * k0.m_value.z + h2 * k1.m_value.z + (h4 * k1.m_inTan.z + h3 * k0.m_outTan.z);
+            } else {
+                blend.x = (k1.m_value.x - k0.m_value.x) * ratio + k0.m_value.x;
+                blend.y = (k1.m_value.y - k0.m_value.y) * ratio + k0.m_value.y;
+                blend.z = ratio * (k1.m_value.z - k0.m_value.z) + k0.m_value.z;
+            }
+        } else {
+            blend = defaultValue;
+        }
+
+        float factor = bone->blendFactor;
+        modelTrack.m_currentValue.x = (blend.x - modelTrack.m_currentValue.x) * factor + modelTrack.m_currentValue.x;
+        modelTrack.m_currentValue.y = (blend.y - modelTrack.m_currentValue.y) * factor + modelTrack.m_currentValue.y;
+        modelTrack.m_currentValue.z = factor * (blend.z - modelTrack.m_currentValue.z) + modelTrack.m_currentValue.z;
+    }
 }
 
-void Old(CM2Model* model, M2ModelBone* bone, const M2Track<M2SplineKey<float>>& track, M2ModelTrack<float>& state, const float& value) {
-    M2AnimateSplineTrack<M2SplineKey<float>, float>(model, bone, track, state, value);
+void Old(CM2Model* model, M2ModelBone* bone, const M2Track<M2SplineKey<float> >& track, M2ModelTrack<float>& modelTrack, const float& defaultValue) {
+    uint32_t animIndex = bone->sequence.m_animIndex;
+    M2Array<M2SplineKey<float> >& keys = track.m_sequenceKeys[animIndex < track.m_sequenceKeys.count ? animIndex : 0];
+    uint32_t key1;
+    float ratio;
+
+    if (keys.count) {
+        FindKey(model, &bone->sequence, track, modelTrack.m_currentKey, key1, ratio);
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            modelTrack.m_currentValue = keys[modelTrack.m_currentKey].m_value;
+            return;
+        }
+
+        M2SplineKey<float>& k0 = keys[modelTrack.m_currentKey];
+        M2SplineKey<float>& k1 = keys[key1];
+
+        switch (track.m_trackType) {
+            case M2TRACK_LINEAR: {
+                modelTrack.m_currentValue = k0.m_value + (k1.m_value - k0.m_value) * ratio;
+                break;
+            }
+
+            case M2TRACK_BEZIER: {
+                float r3 = ratio * ratio * ratio;
+                modelTrack.m_currentValue = r3 * k1.m_value + (r3 * 3.0f - ratio * ratio * 6.0f + ratio * 3.0f) * k0.m_outTan + (3.0f * (ratio * ratio) - r3 * 3.0f) * k1.m_inTan + (3.0f * (ratio * ratio) - r3 - ratio * 3.0f + 1.0f) * k0.m_value;
+                break;
+            }
+
+            case M2TRACK_HERMITE: {
+                float r3 = ratio * ratio * ratio;
+                modelTrack.m_currentValue = (ratio + r3 - 2.0f * (ratio * ratio)) * k0.m_outTan + (r3 - ratio * ratio) * k1.m_inTan + (r3 * 2.0f - ratio * ratio * 3.0f + 1.0f) * k0.m_value + (ratio * ratio * 3.0f - r3 * 2.0f) * k1.m_value;
+                break;
+            }
+        }
+    } else {
+        modelTrack.m_currentValue = defaultValue;
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            return;
+        }
+    }
+
+    if (bone->blendFactor != 0.0f && track.m_loopIndex == 0xFFFF) {
+        uint32_t blendIndex = bone->secondarySequence.m_animIndex;
+        M2Array<M2SplineKey<float> >& blendKeys = track.m_sequenceKeys[blendIndex < track.m_sequenceKeys.count ? blendIndex : 0];
+        float blend;
+
+        if (blendKeys.count) {
+            FindKey(model, &bone->secondarySequence, track, modelTrack.m_secondaryKey, key1, ratio);
+            M2SplineKey<float>& k0 = blendKeys[modelTrack.m_secondaryKey];
+            M2SplineKey<float>& k1 = blendKeys[key1];
+
+            if (track.m_trackType == M2TRACK_BEZIER) {
+                float r3 = ratio * ratio * ratio;
+                blend = r3 * k1.m_value + (r3 * 3.0f - ratio * ratio * 6.0f + ratio * 3.0f) * k0.m_outTan + (3.0f * (ratio * ratio) - r3 * 3.0f) * k1.m_inTan + (3.0f * (ratio * ratio) - r3 - ratio * 3.0f + 1.0f) * k0.m_value;
+            } else if (track.m_trackType == M2TRACK_HERMITE) {
+                float r3 = ratio * ratio * ratio;
+                blend = (ratio + r3 - 2.0f * (ratio * ratio)) * k0.m_outTan + (r3 - ratio * ratio) * k1.m_inTan + (r3 * 2.0f - ratio * ratio * 3.0f + 1.0f) * k0.m_value + (ratio * ratio * 3.0f - r3 * 2.0f) * k1.m_value;
+            } else {
+                blend = k0.m_value + (k1.m_value - k0.m_value) * ratio;
+            }
+        } else {
+            blend = defaultValue;
+        }
+
+        modelTrack.m_currentValue = modelTrack.m_currentValue + (blend - modelTrack.m_currentValue) * bone->blendFactor;
+    }
+}
+
+void Old(CM2Model* model, M2ModelBone* bone, const M2Track<uint16_t>& track, M2ModelTrack<uint16_t>& modelTrack, const uint16_t& defaultValue) {
+    uint32_t animIndex = bone->sequence.m_animIndex;
+    M2Array<uint16_t>& keys = track.m_sequenceKeys[animIndex < track.m_sequenceKeys.count ? animIndex : 0];
+    uint32_t key1;
+    float ratio;
+
+    if (keys.count) {
+        FindKey(model, &bone->sequence, track, modelTrack.m_currentKey, key1, ratio);
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            modelTrack.m_currentValue = keys[modelTrack.m_currentKey];
+            return;
+        }
+
+        modelTrack.m_currentValue = keys[modelTrack.m_currentKey];
+    } else {
+        modelTrack.m_currentValue = defaultValue;
+
+        if (track.m_trackType == M2TRACK_NONE) {
+            return;
+        }
+    }
+
+    if (bone->blendFactor != 0.0f && track.m_loopIndex == 0xFFFF) {
+        uint32_t blendIndex = bone->secondarySequence.m_animIndex;
+
+        if (track.m_sequenceKeys[blendIndex < track.m_sequenceKeys.count ? blendIndex : 0].count) {
+            FindKey(model, &bone->secondarySequence, track, modelTrack.m_secondaryKey, key1, ratio);
+        }
+    }
 }
 
 class Random {
@@ -172,7 +706,7 @@ struct ModelReference::Walk {
     // VALUES.
     CM2Model* instance = nullptr;
     std::span<const Point> points;
-    std::span<int32_t> loops;
+    std::span<const uint32_t> loops;
     M2ModelBone bone;
 
     Walk(MODE mode, ModelDifferences& d, const M2Data& old, const ModelData& model) : mode(mode), d(d), old(old), model(model) {
@@ -298,7 +832,7 @@ struct ModelReference::Walk {
             ModelTrackTime at;
             at.sequence = point.sequence;
             at.time = point.time;
-            at.loopTimes = { static_cast<const uint32_t*>(static_cast<const void*>(loops.data())), loops.size() };
+            at.loopTimes = loops;
             at.late = sequence >= 0 ? this->Keys() : nullptr;
             const V mine = ModelSampleTrack(n, at, key, defaultValue);
             d.valuesCompared++;
@@ -876,7 +1410,7 @@ void ModelReference::CompareValues(const ModelData& model, int64_t sequence, con
     m_loops.assign(data.loops.count + 1, 0);
 
     for (uint32_t i = 0; i < data.loops.count; i++) {
-        m_loops[i] = static_cast<int32_t>(random.Below(data.loops[i].m_length + 1));
+        m_loops[i] = random.Below(data.loops[i].m_length + 1);
     }
 
     m_instance->m_loops = m_loops.data();

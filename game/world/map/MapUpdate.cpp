@@ -986,7 +986,7 @@ void CMapObjDef::SetDoodadEmittersIgnoresDistance(CMapObjDef* mapObjDef, BOOL ig
 
                 model->EnsureInitialized();
 
-                if (i >= model->m_shared->m_data->particles.count) {
+                if (i >= model->GetParticleEmitterCount()) {
                     break;
                 }
 

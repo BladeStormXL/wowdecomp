@@ -94,5 +94,5 @@ class ModelReference {
     M2SkinProfile* m_skin = nullptr;
     CM2Shared* m_shared = nullptr;
     CM2Model* m_instance = nullptr;
-    std::vector<int32_t> m_loops;
+    std::vector<uint32_t> m_loops;
 };

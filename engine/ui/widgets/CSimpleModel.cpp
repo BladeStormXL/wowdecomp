@@ -15,10 +15,10 @@
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/models/M2Cache.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/graphics/camera/Camera.h"
 #include "engine/graphics/camera/CameraInt.h"
 #include "engine/services/SysMessage.h"
@@ -289,7 +289,7 @@ void CSimpleModel::SetCameraByIndex(uint32_t index) {
 
     model->EnsureInitialized();
 
-    if (index < model->m_shared->m_data->cameras.count) {
+    if (index < model->m_shared->Model().cameras.size()) {
         this->SetCamera(this->m_model->GetCameraByIndex(index));
         return;
     }

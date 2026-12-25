@@ -19,6 +19,7 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/services/SysMessage.h"
 #include "engine/storm/storm.h"
@@ -13153,7 +13154,8 @@ void CGUnit_C::BowModelLoaded(CM2Model* model, void* arg) {
 
     model->EnsureInitialized();
 
-    SysMsgPrintf(SYSMSG_WARNING, "Bow model '%s' equipped without proper events.  Bowstring won't draw.", model->m_shared->m_data->name.Data());
+    const ModelData& data = model->m_shared->Model();
+    SysMsgPrintf(SYSMSG_WARNING, "Bow model '%s' equipped without proper events.  Bowstring won't draw.", data.names.data() + data.name);
 }
 
 BOOL CGUnit_C::ShowRangedWeapon(bool sheathed, bool* rightHand) {
@@ -22247,11 +22249,11 @@ void CGUnit_C::MountTransitionSetCharacterTransform(float elapsed) {
 
     mountModel->EnsureInitialized();
 
-    uint32_t modelFlags = mountModel->m_shared->m_data->flags;
+    uint32_t modelFlags = mountModel->m_shared->Model().flags;
     CM2Model* model = this->GetObjectModel();
 
     if (model) {
-        model->SetWorldTransform(this->GetPosition(), this->GetRenderFacing(), this->GetTrueScale(), this->m_groundNormal, modelFlags & M2Data::FLAGS::UP_ALIGNMENT_MASK);
+        model->SetWorldTransform(this->GetPosition(), this->GetRenderFacing(), this->GetTrueScale(), this->m_groundNormal, modelFlags & (ModelData::F_TILT_X | ModelData::F_TILT_Y));
     }
 
     C44Matrix transform = this->GetObjectModel()->m_worldTransform;

@@ -4,6 +4,7 @@
 #include <psapi.h>
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -490,6 +491,161 @@ void PlayCases(const std::vector<std::string>& names) {
     Collect();
 }
 
+// ---- What the game asks of a model that is Ready
+
+/** What became of the models of one kind of file. */
+struct Asked {
+    uint32_t models = 0;
+    uint32_t withoutBones = 0;
+    uint32_t withoutSequences = 0;
+    uint32_t manyBones = 0;
+    uint32_t mostBones = 0;
+    uint32_t withCollision = 0;
+    uint32_t rays = 0;
+    uint32_t hits = 0;
+    /// The first that are wrong, and how.
+    std::vector<std::string> wrong;
+
+    void Wrong(const std::string& name, const char* what) {
+        if (this->wrong.size() < 12) {
+            this->wrong.push_back(name + ": " + what);
+        }
+    }
+
+    void Print(const char* kind) const {
+        printf("%s: %u models moved, %u without bones, %u without sequences, %u with more than 256 bones (%u at most); %u with collision, %u of %u rays to their triangles hit\n", kind, this->models, this->withoutBones, this->withoutSequences,
+            this->manyBones, this->mostBones, this->withCollision, this->hits, this->rays);
+
+        for (const std::string& line : this->wrong) {
+            printf("  WRONG: %s\n", line.c_str());
+        }
+    }
+};
+
+bool IsFinite(const C44Matrix& matrix) {
+    float values[16];
+    memcpy(values, &matrix, sizeof(values));
+    return std::all_of(std::begin(values), std::end(values), [](float value) { return std::isfinite(value); });
+}
+
+/// Sends rays from outside the model to the middle of some of its triangles, on both sides: something is hit on the way, or they are.
+void SendRays(CM2Model& model, const ModelData& data, Asked& asked) {
+    const size_t triangles = data.collisionIndices.size() / 3;
+    const size_t every = std::max<size_t>(triangles / 8, 1);
+
+    for (size_t i = 0; i < triangles; i += every) {
+        const C3Vector a = data.collisionPositions[data.collisionIndices[i * 3]] * model.m_worldTransform;
+        const C3Vector b = data.collisionPositions[data.collisionIndices[i * 3 + 1]] * model.m_worldTransform;
+        const C3Vector c = data.collisionPositions[data.collisionIndices[i * 3 + 2]] * model.m_worldTransform;
+        const C3Vector middle((a.x + b.x + c.x) / 3.0f, (a.y + b.y + c.y) / 3.0f, (a.z + b.z + c.z) / 3.0f);
+        const C3Vector u(b.x - a.x, b.y - a.y, b.z - a.z);
+        const C3Vector v(c.x - a.x, c.y - a.y, c.z - a.z);
+        C3Vector normal(u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x);
+        const float length = std::sqrt(normal.x * normal.x + normal.y * normal.y + normal.z * normal.z);
+
+        // A sliver is hit or not as the rounding goes.
+        if (!(length > 0.001f)) {
+            continue;
+        }
+
+        const float reach = 5.0f / length;
+        normal = C3Vector(normal.x * reach, normal.y * reach, normal.z * reach);
+        const C3Vector front(middle.x + normal.x, middle.y + normal.y, middle.z + normal.z);
+        const C3Vector back(middle.x - normal.x, middle.y - normal.y, middle.z - normal.z);
+        void* hit = nullptr;
+
+        for (uint32_t side = 0; side < 2 && !hit; side++) {
+            float at = 1.0f;
+            s_scene->BeginHitTest();
+            model.AddToHitList(CM2Model::HIT_TEST_COLLISION, 0, &model);
+            hit = s_scene->EndHitTestCollisionWorld(side ? back : front, side ? front : back, at);
+        }
+
+        asked.rays++;
+        asked.hits += hit == &model;
+    }
+}
+
+/// All that moves, that culls and that collides, of each model of the list.
+void MoveAll(const std::vector<std::string>& names) {
+    Asked asked[2];
+    double seconds = 0.0;
+    CAaBox everywhere;
+    everywhere.b = C3Vector(-1.0e6f, -1.0e6f, -1.0e6f);
+    everywhere.t = C3Vector(1.0e6f, 1.0e6f, 1.0e6f);
+
+    for (const std::string& name : names) {
+        CM2Model* const model = Ask(name);
+
+        if (!model) {
+            continue;
+        }
+
+        Finish();
+
+        if (IsReady(model)) {
+            const ModelData& data = model->m_shared->Model();
+            const uint32_t bones = data.skeleton->bones.Count();
+            Asked& kind = asked[model->m_shared->m_data->vertices.count == 0];
+            kind.models++;
+            kind.withoutBones += !bones;
+            kind.withoutSequences += data.skeleton->sequences.empty();
+            kind.manyBones += bones > 256;
+            kind.mostBones = std::max(kind.mostBones, bones);
+
+            if (!(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
+                kind.Wrong(name, "not initialized");
+            }
+
+            Question(model);
+            model->SetWorldTransform(C3Vector(40.0f, -20.0f, 8.0f), 0.4f, 1.0f);
+
+            for (size_t i = 0; i < std::min<size_t>(data.skeleton->sequences.size(), 4) + 1; i++) {
+                for (const uint32_t delta : { 1u, 40u, 900u }) {
+                    model->SetAnimating(1);
+                    s_scene->AdvanceTime(delta);
+                    const double start = ClockRealSeconds();
+                    s_scene->Animate(C3Vector(0.0f, 0.0f, 0.0f));
+                    seconds += ClockRealSeconds() - start;
+                }
+
+                for (uint32_t bone = 0; bone < std::max(bones, 1u); bone++) {
+                    if (!IsFinite(model->m_boneMatrices[bone])) {
+                        kind.Wrong(name, "a bone matrix is not a number");
+                        break;
+                    }
+                }
+
+                if (i < data.skeleton->sequences.size()) {
+                    model->SetBoneSequence(M2_KEY_BONE_NONE, data.skeleton->sequences[i].id, data.skeleton->sequences[i].variation, 0, 1.0f, 1, 1);
+                    Finish();
+                }
+            }
+
+            TSGrowableArray<CFacet> facets;
+            model->GetCollisionFacets(everywhere, C44Matrix(), facets);
+
+            if (facets.Count() != data.collisionIndices.size() / 3) {
+                kind.Wrong(name, "the triangles a box around it meets are not all of its collision");
+            }
+
+            if (!data.collisionIndices.empty()) {
+                kind.withCollision++;
+                SendRays(*model, data, kind);
+            }
+        }
+
+        model->Release();
+        Collect();
+    }
+
+    asked[0].Print("stock files");
+    asked[1].Print("newer files");
+    printf("  %.3f s to animate them, 3 frames a sequence\n", seconds);
+    Expect(asked[0].wrong.empty() && asked[1].wrong.empty(), "models that are ready move, and have their collision");
+    Expect(asked[0].hits == asked[0].rays && asked[1].hits == asked[1].rays, "rays find the collision of the models");
+}
+
 // ---- The keys that come later
 
 /// Asks for the keys of every sequence that has them in a file of its own. @return    how many files were asked for
@@ -959,6 +1115,7 @@ MODEL_LOADS_STATE ModelLoadsPaint(const std::string& list, bool end) {
         some.push_back(names[i]);
     }
 
+    MoveAll(names);
     PlayCases(some);
     LoadAgain(some);
     const std::vector<std::string> withKeys = LoadKeys(names);

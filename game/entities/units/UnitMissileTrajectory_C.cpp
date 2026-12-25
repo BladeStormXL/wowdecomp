@@ -33,6 +33,8 @@
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/M2Shared.h"
+#include "engine/models/data/ModelData.h"
 #include "game/data/cache/CreatureStats_C.h"
 #include "engine/base/Status.h"
 #include "engine/math/crandom.h"
@@ -1115,7 +1117,7 @@ int32_t CGUnit_C::ComputeMissileTrajectory(const SpellRec* spell, float* pitch, 
             rootModel->WaitForLoad(nullptr);
         }
 
-        center = rootModel->m_shared->m_data->collisionBounds.m_extent.Center();
+        center = rootModel->m_shared->Model().collisionBounds.Center();
     } else {
         center.x = 0.0f;
         center.y = 0.0f;

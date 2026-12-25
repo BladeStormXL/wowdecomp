@@ -6,11 +6,12 @@
 #include "engine/graphics/device/gpu-resources/CGxBuf.h"
 #include "engine/graphics/device/CGxMatrixStack.h"
 #include "engine/graphics/device/gpu-resources/CGxPool.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Light.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelGeometry.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
 #include "engine/graphics/device/Gx.h"
@@ -184,13 +185,13 @@ void CDetailDoodadInstBatch::FillIndices() {
 
         model->EnsureInitialized();
 
-        M2SkinProfile* skin = model->m_shared->m_skinData;
+        const ModelGeometryStore* const geometry = model->m_shared->GetGeometry();
 
-        for (uint32_t j = 0; j < skin->indices.count; j++) {
-            indices[index++] = static_cast<uint16_t>(base + skin->indices[j]);
+        for (const uint16_t vertex : geometry->Indices()) {
+            indices[index++] = static_cast<uint16_t>(base + vertex);
         }
 
-        base += skin->vertices.count;
+        base += static_cast<uint32_t>(geometry->Vertices().size());
     }
 
     CGxBuf* buf = this->m_indexBuf;
@@ -288,17 +289,16 @@ void CDetailDoodad::InitializeShaderConstants() {
 inline void CDetailDoodadData::CheckGeometry() {
     this->model->EnsureInitialized();
 
-    const M2Data* data = this->model->m_shared->m_data;
-    STORM_ASSERT(data->textures.count == 1);
-    this->texture = CMap::LoadTexture(data->textures[0].m_filename.Data());
-    STORM_ASSERT(texture);
+    // All of the model is drawn with its first texture, as it stands in the file.
+    const ModelData& data = this->model->m_shared->Model();
 
-#if defined(WOWDECOMP_ASSERTIONS)
-    const M2SkinProfile* skinProfile = this->model->m_shared->m_skinData;
-    STORM_ASSERT(skinProfile);
-    STORM_ASSERT(skinProfile->batches.count == 1);
-    STORM_ASSERT(data->bones.count == 1);
-#endif
+    if (data.textures.empty()) {
+        return;
+    }
+
+    char buffer[260];
+    this->texture = CMap::LoadTexture(CM2Shared::TextureName(data, 0, buffer));
+    STORM_ASSERT(texture);
 }
 
 void CDetailDoodadData::ModelLoadedCallback(CM2Model* model, void* arg) {
@@ -328,13 +328,7 @@ void CDetailDoodadInstBatch::FillVertices() {
 
         model->EnsureInitialized();
 
-        M2Data* m2Data = model->m_shared->m_data;
-        model = data->model;
-
-        model->EnsureInitialized();
-
-        M2SkinProfile* skin = model->m_shared->m_skinData;
-        uint32_t vertexCount = skin->vertices.count;
+        const std::span<const ModelVertex> vertices = model->m_shared->GetGeometry()->Vertices();
         CImVector color = add.m_color;
 
         if (!CDetailDoodad::s_bUseShaders) {
@@ -374,29 +368,27 @@ void CDetailDoodadInstBatch::FillVertices() {
 
             const C33Matrix& matrix = matrices[fan];
 
-            for (uint32_t j = 0; j < vertexCount; j++) {
-                const M2Vertex& source = m2Data->vertices[skin->vertices[j]];
-                C3Vector position = source.m_position * matrix;
+            for (const ModelVertex& source : vertices) {
+                C3Vector position = source.position * matrix;
                 vertex->m_position.x = position.x * add.m_scale + add.m_position.x;
                 vertex->m_position.y = position.y * add.m_scale + add.m_position.y;
                 vertex->m_position.z = position.z * add.m_scale + add.m_position.z;
                 vertex->m_normal = add.m_normal;
                 vertex->m_color = color;
-                vertex->m_texture = source.m_texcoord[0];
+                vertex->m_texture = source.texCoords[0];
                 vertex++;
             }
         } else {
             float c = cos(add.m_rotation);
             float s = sin(add.m_rotation);
 
-            for (uint32_t j = 0; j < vertexCount; j++) {
-                const M2Vertex& source = m2Data->vertices[skin->vertices[j]];
-                vertex->m_position.x = (source.m_position.x * c - source.m_position.y * s) * add.m_scale + add.m_position.x;
-                vertex->m_position.y = (source.m_position.y * c + source.m_position.x * s) * add.m_scale + add.m_position.y;
-                vertex->m_position.z = source.m_position.z * add.m_scale + add.m_position.z;
+            for (const ModelVertex& source : vertices) {
+                vertex->m_position.x = (source.position.x * c - source.position.y * s) * add.m_scale + add.m_position.x;
+                vertex->m_position.y = (source.position.y * c + source.position.x * s) * add.m_scale + add.m_position.y;
+                vertex->m_position.z = source.position.z * add.m_scale + add.m_position.z;
                 vertex->m_normal = add.m_normal;
                 vertex->m_color = color;
-                vertex->m_texture = source.m_texcoord[0];
+                vertex->m_texture = source.texCoords[0];
                 vertex++;
             }
         }
@@ -627,9 +619,15 @@ void CDetailDoodadInst::AddDoodad(uint32_t id, const C3Vector& position, float r
 
     model->EnsureInitialized();
 
-    M2SkinProfile* skin = model->m_shared->m_skinData;
-    uint32_t vertexCount = skin->vertices.count;
-    uint32_t indexCount = skin->indices.count;
+    const ModelGeometryStore* const geometry = model->m_shared->GetGeometry();
+
+    // Without its geometry or its texture, there is nothing to draw.
+    if (!geometry || !doodadData->texture) {
+        return;
+    }
+
+    const uint32_t vertexCount = static_cast<uint32_t>(geometry->Vertices().size());
+    const uint32_t indexCount = static_cast<uint32_t>(geometry->Indices().size());
 
     uint32_t i;
 

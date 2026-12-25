@@ -1223,12 +1223,8 @@ int32_t CM2Shared::FinishLoadingSkinProfile() {
         this->m_keysStates.push_back(sequence.flags & ModelSequence::F_KEYS_HELD ? ModelKeysState::Here : ModelKeysState::Apart);
     }
 
+    this->m_billboardBoneCount = this->m_model->skeleton->drivenBones;
     this->m_loadState = ModelLoadState::Ready;
-
-    if (!stockLayout) {
-        // What moves and draws the models reads m_data and m_skinData, where a newer file has nothing: its models wait.
-        return 1;
-    }
 
     this->m_flags |= SHARED_FLAGS::FLAG_SKIN_LOADED;
 
@@ -1599,20 +1595,26 @@ static uint32_t GetNamedBones(const CM2Cache& cache) {
     return maxBones;
 }
 
+const char* CM2Shared::TextureName(const ModelData& model, uint32_t texture, char (&buffer)[260]) {
+    const ModelFile& file = model.textures[texture].file;
+    const char* const name = model.Name(file);
+
+    if (*name || !file.id) {
+        return name;
+    }
+
+    WorldFileNames::Find(file.id, "blp", buffer, sizeof(buffer));
+    return buffer;
+}
+
 void CM2Shared::CreateTextures() {
     const ModelData& model = *this->m_load->model;
     this->m_textureCount = static_cast<uint32_t>(model.textures.size());
     this->m_textures = static_cast<HTEXTURE*>(SMemAlloc(sizeof(HTEXTURE) * this->m_textureCount, __FILE__, __LINE__, 8));
 
     for (uint32_t i = 0; i < this->m_textureCount; i++) {
-        const ModelFile& file = model.textures[i].file;
-        const char* name = model.Name(file);
-        char fallback[260];
-
-        if (!*name && file.id) {
-            WorldFileNames::Find(file.id, "blp", fallback, sizeof(fallback));
-            name = fallback;
-        }
+        char buffer[260];
+        const char* const name = TextureName(model, i, buffer);
 
         if (*name) {
             CGxTexFlags texFlags;
@@ -1651,12 +1653,6 @@ bool CM2Shared::UseStockModel(std::string& reason) {
         }
     }
 
-    for (uint32_t i = 0; i < this->m_data->bones.count; i++) {
-        if (this->m_data->bones[i].flags & M2CompBone::FLAGS::DYNAMIC_TRANSFORM_MASK) {
-            this->m_billboardBoneCount++;
-        }
-    }
-
     return true;
 }
 
@@ -1680,9 +1676,7 @@ int32_t CM2Shared::FinishLoading() {
 
     this->CreateTextures();
 
-    if (this->m_load->stockLayout) {
-        this->m_flags |= SHARED_FLAGS::FLAG_MODEL_LOADED;
-    }
+    this->m_flags |= SHARED_FLAGS::FLAG_MODEL_LOADED;
 
     return 1;
 }
@@ -1987,6 +1981,22 @@ CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
     AsyncFileReadObject(object, 0);
 
     return load;
+}
+
+const ModelData& CM2Shared::Model() const {
+    static const SkeletonData noSkeleton;
+    static const ModelData none = [] {
+        ModelData model;
+        model.skeleton = &noSkeleton;
+        return model;
+    }();
+
+    if (this->m_model) {
+        return *this->m_model;
+    }
+
+    // Between the file of the model and that of its skin.
+    return this->m_load && (this->m_flags & SHARED_FLAGS::FLAG_MODEL_LOADED) ? *this->m_load->model : none;
 }
 
 std::span<const HTEXTURE> CM2Shared::GetTextures() const {

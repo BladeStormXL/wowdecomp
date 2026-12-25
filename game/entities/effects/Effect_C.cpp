@@ -124,7 +124,7 @@ void CEffect::SetEmissionRateIgnoresDistance(BOOL ignore) {
 
         model->EnsureInitialized();
 
-        if (i >= model->m_shared->m_data->particles.count) {
+        if (i >= model->GetParticleEmitterCount()) {
             break;
         }
 

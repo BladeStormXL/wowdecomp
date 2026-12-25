@@ -225,6 +225,11 @@ struct ModelBones {
         F_BILLBOARD_LOCK_Z = 0x40,
         F_PROCEDURAL = 0x80,
         F_TRANSFORMED = 0x200,
+        F_IGNORE_PARENT_ROTATION_SCALE = 0x6,
+        F_IGNORE_PARENT_PARTS = 0x7,
+        F_BILLBOARDS = 0x78,
+        /// The bone has keys, or a matrix the game gives it.
+        F_MOVES = 0x280,
         F_MOVES_WITHOUT_KEYS = 0x2F8,
     };
 
@@ -300,6 +305,43 @@ struct SkeletonData {
     std::span<const std::span<const ModelLateKeys>> lateKeys;
     /// Bones that move without a key: the billboards and the bones the game drives.
     uint16_t drivenBones = 0;
+
+    static constexpr uint16_t NONE = 0xFFFF;
+
+    /// The first sequence of an id, or NONE.
+    uint16_t FindSequence(uint32_t id) const {
+        const uint32_t places = static_cast<uint32_t>(sequenceLookup.size());
+
+        if (!places) {
+            for (uint32_t i = 0; i < sequences.size(); i++) {
+                if (sequences[i].id == id) {
+                    return static_cast<uint16_t>(i);
+                }
+            }
+
+            return NONE;
+        }
+
+        uint32_t place = id % places;
+
+        // The walk is back at its start after 6 times the places: a list without a free place has no other end.
+        for (uint64_t step = 1; step <= uint64_t{ 6 } * places; step++) {
+            const uint16_t index = sequenceLookup[place];
+
+            if (index >= sequences.size() || sequences[index].id == id) {
+                return index < sequences.size() ? index : NONE;
+            }
+
+            place = static_cast<uint32_t>((place + step * step) % places);
+        }
+
+        return NONE;
+    }
+
+    /// The place in attachments of the one with a meaning, or NONE.
+    uint16_t FindAttachment(uint32_t id) const {
+        return id < attachmentLookup.size() && attachmentLookup[id] < attachments.size() ? attachmentLookup[id] : NONE;
+    }
 };
 
 struct ModelTexture {
@@ -800,6 +842,17 @@ struct ModelData {
 
     const char* Name(ModelFile file) const {
         return names.data() + file.name;
+    }
+
+    /// The first event with an id, or null.
+    const ModelEvent* FindEvent(uint32_t id) const {
+        for (const ModelEvent& event : events) {
+            if (event.id == id) {
+                return &event;
+            }
+        }
+
+        return nullptr;
     }
 };
 
