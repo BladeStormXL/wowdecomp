@@ -988,7 +988,8 @@ void CheckRepairs() {
     lacking.translate = [&](std::span<const std::byte> program, const TranslateOptions& options, ModernPrograms::Translation& translation, std::string* reason) {
         const bool isUnlucky = program.size() == unlucky.size() && !memcmp(program.data(), unlucky.data(), unlucky.size());
 
-        if (always ? isUnlucky : thrown++ < 3) {
+        // Once: the threads stop at the first lack, and a second one while the rest is done alone would end the start.
+        if (always ? isUnlucky : thrown++ < 1) {
             throw std::bad_alloc();
         }
 
@@ -1004,7 +1005,7 @@ void CheckRepairs() {
         "a program that gets no memory even alone is left without a record");
     pack.Close();
     always = false;
-    thrown = 3;
+    thrown = 1;
     second.calls = 0;
     result = ProgramSetup::Run(pack, usualList, lacking);
     Expect(result.outcome == Outcome::Made && !result.memoryLacked && second.calls >= 1 && AllRight(pack, usual), "and the next start translates it");
