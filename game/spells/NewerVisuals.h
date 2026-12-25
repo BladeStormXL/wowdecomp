@@ -9,6 +9,7 @@ class CGObject_C;
 class CGUnit_C;
 class SpellRec;
 struct SpellVisualRow;
+enum MISS_REASON : int32_t;
 
 /**
  * The visuals of spells of the newer tables, played from their own rows.
@@ -34,6 +35,12 @@ struct SpellVisualRow;
  *  - with the object that holds it, and when the client clears the effects of the spell on it, as it does for any
  *    effect.
  * `Ends`, in NewerVisuals.cpp, is that rule.
+ *
+ * On whom, and how often. A row for the caster at the impact or for an aura is the one of the caster who is himself hit
+ * or himself bears the aura; everyone else has the row for the target. When a visual has no other row for its impact
+ * than one for the caster, it shows on him, once for the cast. A row at a place shows once for the cast, whatever the
+ * number of people hit. An aura shows once on its bearer, whoever gave it, for as long as one of them lasts. `Concerns`,
+ * in NewerVisuals.cpp, is that rule.
  *
  * What the tables ask and the client cannot do is left out, counted by reason and named once in the console: the
  * types of effect whose table the data does not have, a model or a sound that is not there, a place the model of the
@@ -97,12 +104,13 @@ struct Moment {
     const SpellVisualRow* visual = nullptr;
     uint32_t spellId = 0;
     uint32_t event = 0;        ///< SpellVisualEventRow::Event
-    WOWGUID caster;
-    WOWGUID target;
+    WOWGUID caster{};
+    WOWGUID target{};
     bool hasPlace = false;
     C3Vector place;
-    WOWGUID transport;
+    WOWGUID transport{};
     bool failed = false;       ///< for End: the cast failed
+    bool ofCast = true;        ///< for Start: what the cast shows once is part of it, false after the first target
 };
 
 /** Starts the kits of the events of the visual that start at this moment. */
@@ -115,22 +123,33 @@ void End(const Moment& moment);
 void PrecastStart(CGUnit_C* caster, const SpellRec* spell, WOWGUID target);
 void PrecastEnd(CGUnit_C* caster, int32_t spellId, WOWGUID target, bool failed);
 
-/// What the cast of a spell hit, for Go.
+/// What the cast of a spell hit and missed, for Go.
 struct GoTargets {
     const WOWGUID* hits = nullptr;
     uint32_t hitCount = 0;
+    const WOWGUID* misses = nullptr;
+    const MISS_REASON* missReasons = nullptr;    ///< one for each miss
+    const MISS_REASON* reflectResults = nullptr; ///< one for each miss
+    uint32_t missCount = 0;
     bool hasPlace = false;
     C3Vector place;
-    WOWGUID transport;
+    WOWGUID transport{};
 };
 
 /** The cast went: the kits of the cast, the missiles, and the impact at once when the spell has no speed. */
 void Go(CGUnit_C* caster, const SpellRec* spell, const GoTargets& targets);
 void AuraStart(CGUnit_C* unit, const SpellRec* spell, WOWGUID caster);
-void AuraEnd(CGUnit_C* unit, const SpellRec* spell, WOWGUID caster);
+/** @param last  the unit has no other aura of this spell: what the aura shows ends */
+void AuraEnd(CGUnit_C* unit, const SpellRec* spell, WOWGUID caster, bool last);
 void ChannelStart(CGUnit_C* caster, const SpellRec* spell, WOWGUID target);
 void ChannelEnd(CGUnit_C* caster, int32_t spellId);
-void AreaStart(CGObject_C* area, const SpellRec* spell, WOWGUID caster);
+/**
+ * An area begins. Its object updates no effect itself and may be without any model: its effects are among those no
+ * object holds, and know the area as their starter.
+ */
+void AreaStart(CGObject_C* area, const SpellRec* spell);
+/** The area leaves, for good or out of sight: what it started ends, each model with its own end when it has one. */
+void AreaEnd(CGObject_C* area);
 /**
  * The animation a unit holds while it casts or channels a spell of a newer visual.
  *
@@ -143,14 +162,17 @@ bool CastingAnim(const SpellRec* spell, bool casting, uint32_t* anim);
 void Tick();
 
 /**
- * The unit leaves the sight of the player, whole, and may return: what it still had to do is dropped, and of its
- * effects only those of its auras stay, as the auras do.
+ * The object leaves the sight of the player, whole, and may return: what it still had to do is dropped. Its effects
+ * are cleared by the object itself, those of its auras too: they start again when it returns with its auras.
  */
-void Gone(CGUnit_C* unit);
+void Gone(CGObject_C* object);
 
 // ---- For checks.
 
-/** How many effects of newer visuals the object holds now; `lasting`: only those that do not end by themselves. */
+/**
+ * How many effects of newer visuals the object holds now, or started when it is an area; `lasting`: only those that do
+ * not end by themselves.
+ */
 uint32_t EffectsOn(const CGObject_C* object, bool lasting);
 /** How many objects have something waiting now. */
 uint32_t Waiting();

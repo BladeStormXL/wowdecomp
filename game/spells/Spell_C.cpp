@@ -2120,10 +2120,15 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
                 }
             }
         }
-    } else if (unit && !this->m_isTrajectoryCast) {
+    } else if (unit) {
+        // A cast that follows a trajectory has shown nothing yet either: its newer visual starts here too.
         NewerVisuals::GoTargets went;
         went.hits = hits.m_data;
         went.hitCount = hits.m_count;
+        went.misses = misses.m_data;
+        went.missReasons = missReasons.m_data;
+        went.reflectResults = reflectResults.m_data;
+        went.missCount = missCount;
         went.hasPlace = (this->m_data.m_targetFlags & SPELL_TARGET_TYPE::TARGET_FLAG_DEST_LOCATION) != 0;
         went.place = destLocation;
         NewerVisuals::Go(unit, &spell, went);

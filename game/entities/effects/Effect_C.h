@@ -37,7 +37,8 @@ struct NewerModel {
     uint32_t flags = 0; ///< CEffect::EFFECT_FLAGS
     void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t) = nullptr;
     uint32_t tag = 0;   ///< a number to find the effect again by, 0: none
-    WOWGUID starter;    ///< the object whose cast or channel holds the effect on another object; it ends without it
+    WOWGUID starter{};    ///< the object whose cast or channel holds the effect on another object; it ends without it
+    WOWGUID caster{};     ///< who cast the spell: two casters of one spell each end their own effects. None for an aura
 };
 
 enum UNITEFFECTSPECIALS : int32_t {
@@ -159,6 +160,8 @@ class CEffect {
     /// Set on an effect that the cast or the channel of another object keeps on this one: it ends when that object
     /// is no longer there to end it.
     WOWGUID m_newerStarter;
+    WOWGUID m_newerCaster; ///< NewerModel::caster
+    uint32_t m_newerBorn;  ///< when the model was asked for, in milliseconds
 
     CEffect();
     ~CEffect();
@@ -176,6 +179,8 @@ class CEffect {
     void AddNewerInWorld(CGObject_C* object, const NewerModel& what, const C3Vector& position, float facing, WOWGUID transport);
     /** Moves a model made by AddNewerInWorld. */
     void MoveInWorld(const C3Vector& position, float facing);
+    /** The first of the effects no object holds (MoveToOrphanList), which the frame updates itself. */
+    static CEffect* FirstOrphan();
     /** The size the newer rows give the model, from the size it would have without them. */
     float NewerScale(float scale, float worldScale) const;
     void AddSpecialEffect(int32_t type, const WOWGUID& target, void (*callback)(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param));

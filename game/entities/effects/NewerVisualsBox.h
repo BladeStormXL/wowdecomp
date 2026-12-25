@@ -25,11 +25,19 @@ struct RunningNewerVisuals {
         const SpellVisualEventRow* event = nullptr;
         const SpellVisualKitModelAttachRow* attach = nullptr; ///< this model alone, null: the whole kit
         uint32_t spellId = 0;
-        WOWGUID caster;
-        WOWGUID target;
+        WOWGUID caster{};
+        WOWGUID target{};
         bool hasPlace = false;
         C3Vector place;
-        WOWGUID transport;
+        WOWGUID transport{};
+    };
+
+    /// Whom the spell reached when a missile lands.
+    struct Struck {
+        WOWGUID guid{};
+        bool missed = false;
+        bool reflected = false; ///< missed, and sent back at the caster
+        int32_t reason = 0;     ///< MISS_REASON, when it was missed
     };
 
     /// A missile in flight from this unit.
@@ -38,18 +46,21 @@ struct RunningNewerVisuals {
         const SpellVisualRow* visual = nullptr;
         const SpellVisualMissileRow* missile = nullptr;
         uint32_t spellId = 0;
-        WOWGUID target;
+        WOWGUID target{}; ///< whom it follows, none: it flies to a place
         C3Vector from;
         C3Vector to;
         uint32_t start = 0;
         uint32_t duration = 0;
-        bool impact = false; ///< the first missile of a set towards a target brings the impact
+        bool leads = false;         ///< the first missile of a set: what happens on arrival happens with it
+        bool flightOfCast = false;  ///< it starts and ends what the cast shows once for its flight
+        bool impactOfCast = false;  ///< its impact shows what the cast shows once for its impact
+        std::vector<Struck> struck; ///< on whom it has an impact
     };
 
     /// A channel of this unit: whom it started on, for its end.
     struct Channel {
         uint32_t spellId = 0;
-        WOWGUID target;
+        WOWGUID target{};
     };
 
     std::vector<Later> later;

@@ -272,13 +272,19 @@ CEffect::CEffect() {
     this->m_newerName = nullptr;
     this->m_newerTag = 0;
     this->m_newerStarter = WOWGUID();
+    this->m_newerCaster = WOWGUID();
+    this->m_newerBorn = 0;
+}
+
+CEffect* CEffect::FirstOrphan() {
+    return s_orphanedEffects;
 }
 
 void CEffect::AddNewerAttached(CGObject_C* object, const NewerModel& what, int32_t attachment) {
     for (CEffect* effect = object->m_effectList; effect;) {
         CEffect* next = effect->m_next;
 
-        if (effect->m_newerAttach && effect->m_newerAttach == what.attach && effect->m_newerEvent == what.event && effect->m_spellId == what.spellId && effect->m_attachmentId == attachment) {
+        if (effect->m_newerAttach && effect->m_newerAttach == what.attach && effect->m_newerEvent == what.event && effect->m_spellId == what.spellId && effect->m_attachmentId == attachment && effect->m_newerCaster == what.caster) {
             effect->MoveToDestroyList();
         }
 
@@ -290,6 +296,8 @@ void CEffect::AddNewerAttached(CGObject_C* object, const NewerModel& what, int32
     this->m_targetGuid = object->m_obj->m_guid;
     this->m_spellId = what.spellId;
     this->m_flags = what.flags;
+    this->m_newerCaster = what.caster;
+    this->m_newerBorn = OsGetAsyncTimeMs();
     this->m_newerEvent = what.event;
     this->m_newerAttach = what.attach;
     this->m_newerName = what.name;
@@ -316,6 +324,8 @@ void CEffect::AddNewerInWorld(CGObject_C* object, const NewerModel& what, const 
     // No start time: the model animates from its first frame, seen or not, and so reaches its end.
     this->m_startTime = 0;
     this->m_facing = facing;
+    this->m_newerCaster = what.caster;
+    this->m_newerBorn = OsGetAsyncTimeMs();
     this->m_newerEvent = what.event;
     this->m_newerAttach = what.attach;
     this->m_newerName = what.name;
@@ -360,10 +370,12 @@ void CEffect::MoveInWorld(const C3Vector& position, float facing) {
 }
 
 float CEffect::NewerScale(float scale, float worldScale) const {
-    scale *= this->m_newerName->scale;
+    // A size that is no size (not a number, without end, none or less) counts as 1.
+    const auto sane = [](float size) { return std::isfinite(size) && size > 0.0f ? size : 1.0f; };
+    scale *= sane(this->m_newerName->scale);
 
     if (this->m_newerAttach) {
-        scale *= this->m_newerAttach->scale;
+        scale *= sane(this->m_newerAttach->scale);
     }
 
     // The two bounds are sizes in the world. A row that sets none has 0 in both.
@@ -377,7 +389,7 @@ float CEffect::NewerScale(float scale, float worldScale) const {
         }
     }
 
-    return scale;
+    return sane(scale);
 }
 
 void CEffect::MoveToOrphanList() {
@@ -1134,6 +1146,12 @@ int32_t CEffect::UpdateAttachment() {
 
         this->DetachFromParent();
 
+        if (this->m_newerName) {
+            // The model of the object comes later: the effect waits for it, and is placed again then.
+            this->m_flags &= ~EFFECT_FLAGS::EFFECT_POST_INITIALIZED;
+            return 0;
+        }
+
         this->MoveToDestroyList();
         return 0;
     }
@@ -1223,6 +1241,13 @@ void CEffect::EffectUpdate() {
             SI2::StopSound(&this->m_soundKitObject, 0, 0.3f, 1);
         }
 
+        this->MoveToDestroyList();
+        return;
+    }
+
+    // A model that plays once and whose file never comes would wait for ever: half a minute is its most.
+    if (this->m_newerName && (this->m_flags & EFFECT_FLAGS::EFFECT_CALLBACK_LIFETIME) && !(this->m_flags & EFFECT_FLAGS::EFFECT_DESTROY_PENDING) && this->m_model && !this->m_model->IsLoaded(0, 0)
+        && OsGetAsyncTimeMs() - this->m_newerBorn > 30000) {
         this->MoveToDestroyList();
         return;
     }

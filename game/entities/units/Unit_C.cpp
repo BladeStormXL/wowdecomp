@@ -16059,7 +16059,11 @@ void CGUnit_C::RemoveAuraEffect(uint32_t index, const SpellRec* spell) {
         effect = next;
     }
 
-    this->ClearSpellEffect(this->m_auras->m_handItemSpellIds[index], 1);
+    // What a newer visual shows ends below, by its own rule: on this unit, the spell may also show what another one
+    // still channels on it.
+    if (!NewerVisuals::Of(spell)) {
+        this->ClearSpellEffect(this->m_auras->m_handItemSpellIds[index], 1);
+    }
 
     const SpellVisualRec* visual = GetSpellVisual(spell);
 
@@ -16071,7 +16075,13 @@ void CGUnit_C::RemoveAuraEffect(uint32_t index, const SpellRec* spell) {
             this->PlaySpellVisualKit(data);
         }
     } else {
-        NewerVisuals::AuraEnd(this, spell, this->m_auras->m_data[index].m_creator);
+        bool last = true;
+
+        for (uint32_t i = 0; i < count; i++) {
+            last = last && (i == index || this->m_auras->m_handItemSpellIds[i] != auraSpellId);
+        }
+
+        NewerVisuals::AuraEnd(this, spell, this->m_auras->m_data[index].m_creator, last);
     }
 
     this->m_auras->m_handItemSpellIds[index] = 0;
@@ -22355,6 +22365,11 @@ const SpellVisualRec* CGUnit_C::GetAppropriateSpellVisual(const SpellRec* spellR
     const SpellVisualRec* weapon = nullptr;
     const SpellVisualRec* base;
     const SpellVisualRec* primary = nullptr;
+
+    // A spell of a newer visual is played from its own rows: neither an other visual nor the one of the weapon.
+    if (NewerVisuals::Of(spellRec)) {
+        return nullptr;
+    }
 
     if (visualId) {
         if (ViolenceGetLevel() < VIOLENCELEVEL_HIGH && lowViolenceVisualId) {

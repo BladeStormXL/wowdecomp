@@ -24,12 +24,15 @@
 #include "game/entities/effects/ViolenceLevels.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Object_C.h"
+#include "game/entities/units/UnitCombatLog_C.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/sound/SoundInterface2.h"
+#include "game/ui/framework/GameUI.h"
 
 namespace {
 
 using Event = SpellVisualEventRow::Event;
+using Struck = RunningNewerVisuals::Struck;
 
 // ---- The lists: the events of a visual, the effects of a kit, the missiles of a set.
 
@@ -189,6 +192,64 @@ bool Ends(const SpellVisualEventRow& row, uint32_t event, bool loopedSound, bool
     return failed || (OneShot(row) && loopedSound);
 }
 
+// ---- The rule of whom and how often (NewerVisuals.h).
+
+bool OfAura(uint32_t event) {
+    return event == Event::EVENT_AURA_START || event == Event::EVENT_AURA_END;
+}
+
+/// Whether the kit has an effect of a type the client plays.
+bool Shows(int32_t kitId) {
+    const std::span<const SpellVisualKitEffectRow* const> effects = EffectsOf(static_cast<uint32_t>(kitId));
+    return std::any_of(effects.begin(), effects.end(), [](const SpellVisualKitEffectRow* effect) {
+        return effect->effectType == SpellVisualKitEffectRow::TYPE_MODEL_ATTACH || effect->effectType == SpellVisualKitEffectRow::TYPE_SOUND || effect->effectType == SpellVisualKitEffectRow::TYPE_ANIMATION;
+    });
+}
+
+bool ForTarget(const SpellVisualEventRow& row) {
+    return row.targetType == SpellVisualEventRow::TARGET_TARGET || row.targetType == SpellVisualEventRow::TARGET_TARGET_NOT_CASTER;
+}
+
+/// Whether the visual starts a row at this moment for the target, or one for the caster that shows something.
+bool HasRowFor(const SpellVisualRow& visual, uint32_t event, bool target) {
+    const std::span<const SpellVisualEventRow* const> rows = EventsOf(visual);
+    return std::any_of(rows.begin(), rows.end(), [&](const SpellVisualEventRow* row) {
+        return row->startEvent == event && (target ? ForTarget(*row) : row->targetType == SpellVisualEventRow::TARGET_CASTER && Shows(row->kitId));
+    });
+}
+
+bool Concerns(const NewerVisuals::Moment& moment, const SpellVisualEventRow& row) {
+    if (row.targetType == SpellVisualEventRow::TARGET_AREA || row.targetType == SpellVisualEventRow::TARGET_MISSILE_DESTINATION) {
+        return moment.ofCast;
+    }
+
+    if (ForTarget(row) && !moment.target) {
+        return false;
+    }
+
+    if (moment.event != Event::EVENT_IMPACT && !OfAura(moment.event)) {
+        return true;
+    }
+
+    const bool self = moment.target && moment.target == moment.caster;
+
+    if (row.targetType == SpellVisualEventRow::TARGET_CASTER) {
+        return OfAura(moment.event) || HasRowFor(*moment.visual, moment.event, true) ? self : moment.ofCast;
+    }
+
+    return row.targetType != SpellVisualEventRow::TARGET_TARGET || !self || !HasRowFor(*moment.visual, moment.event, false);
+}
+
+/// Who alone ends what the row starts: the caster of the spell. An aura is of its bearer, whoever gave it.
+WOWGUID OwnerOf(const SpellVisualEventRow& row, WOWGUID caster) {
+    return OfAura(row.startEvent) ? WOWGUID() : caster;
+}
+
+/// A time of a row or of a flight in milliseconds: 0 when it is no time, an hour at most.
+uint32_t Milliseconds(float seconds) {
+    return seconds > 0.0f ? static_cast<uint32_t>(std::min(seconds, 3600.0f) * 1000.0f) : 0;
+}
+
 // ---- Objects.
 
 CGObject_C* ObjectOf(WOWGUID guid) {
@@ -197,6 +258,11 @@ CGObject_C* ObjectOf(WOWGUID guid) {
 
 CGUnit_C* UnitOf(CGObject_C* object) {
     return object && (object->m_obj->m_type & TYPE_UNIT) ? static_cast<CGUnit_C*>(object) : nullptr;
+}
+
+/// An area: its object updates no effect, so its effects are among those no object holds.
+bool IsArea(const CGObject_C* object) {
+    return (object->m_obj->m_type & TYPE_DYNAMICOBJECT) != 0;
 }
 
 float FacingOf(CGObject_C* object) {
@@ -230,7 +296,7 @@ struct Where {
     CGObject_C* holder = nullptr;
     bool inWorld = false;
     C3Vector place;
-    WOWGUID transport;
+    WOWGUID transport{};
 };
 
 bool Resolve(const NewerVisuals::Moment& moment, const SpellVisualEventRow& row, Where& where, bool count) {
@@ -291,9 +357,14 @@ bool Resolve(const NewerVisuals::Moment& moment, const SpellVisualEventRow& row,
 
 /**
  * Who keeps the effect of a row on another object than itself: the caster, for what its cast, its channel or its
- * missile holds on its target until it ends them. The effect ends by itself when the caster is gone (CEffect).
+ * missile holds on its target until it ends them. The effect ends by itself when the caster is gone (CEffect). An area
+ * keeps all it starts.
  */
 WOWGUID StarterOf(const NewerVisuals::Moment& moment, const SpellVisualEventRow& row, const Where& where) {
+    if (IsArea(where.holder)) {
+        return where.holder->m_obj->m_guid;
+    }
+
     const bool held = row.startEvent == Event::EVENT_PRECAST_START || row.startEvent == Event::EVENT_CHANNEL_START || row.startEvent == Event::EVENT_TRAVEL_START;
 
     if (!held || OneShot(row) || !moment.caster || where.holder->m_obj->m_guid == moment.caster) {
@@ -330,6 +401,7 @@ void ShowModel(const NewerVisuals::Moment& moment, const SpellVisualEventRow& ro
     what.file = file;
     what.spellId = moment.spellId;
     what.starter = StarterOf(moment, row, where);
+    what.caster = OwnerOf(row, moment.caster);
     CGUnit_C* unit = UnitOf(where.holder);
 
     if (OneShot(row)) {
@@ -365,7 +437,7 @@ void ShowModel(const NewerVisuals::Moment& moment, const SpellVisualEventRow& ro
         effect->AddNewerInWorld(where.holder, what, where.place, FacingOf(where.holder), where.transport);
     } else if (none) {
         C3Vector place = where.holder->GetRawPosition();
-        WOWGUID transport;
+        WOWGUID transport{};
         transport.m_guid = where.holder->GetTransportGUID();
         what.flags |= CEffect::EFFECT_FLAGS::EFFECT_SCALE_TO_TARGET;
 
@@ -376,6 +448,10 @@ void ShowModel(const NewerVisuals::Moment& moment, const SpellVisualEventRow& ro
         effect->AddNewerInWorld(where.holder, what, place, FacingOf(where.holder), transport);
     } else {
         effect->AddNewerAttached(where.holder, what, attach.attachmentId);
+    }
+
+    if (IsArea(where.holder)) {
+        effect->MoveToOrphanList();
     }
 
     effect->Release();
@@ -398,6 +474,7 @@ void PlaySound(const NewerVisuals::Moment& moment, const SpellVisualEventRow& ro
     CEffect* effect = new (SMemAlloc(sizeof(CEffect), __FILE__, __LINE__, 0)) CEffect();
     effect->m_newerEvent = &row;
     effect->m_newerStarter = StarterOf(moment, row, where);
+    effect->m_newerCaster = OwnerOf(row, moment.caster);
 
     if (looping) {
         effect->m_flags |= CEffect::EFFECT_FLAGS::EFFECT_SOUND_LOOPING;
@@ -408,11 +485,16 @@ void PlaySound(const NewerVisuals::Moment& moment, const SpellVisualEventRow& ro
     }
 
     effect->AddSoundEffect(static_cast<int32_t>(soundId), 0, static_cast<int32_t>(moment.spellId), where.inWorld ? &where.place : nullptr, where.holder, 0);
+
+    if (IsArea(where.holder)) {
+        effect->MoveToOrphanList();
+    }
+
     effect->Release();
     s_counts.sounds++;
 }
 
-void PlayAnimation(const SpellVisualEventRow& row, uint32_t animId, const Where& where) {
+void PlayAnimation(const NewerVisuals::Moment& moment, const SpellVisualEventRow& row, uint32_t animId, const Where& where) {
     const SpellVisualAnimRow* anim = g_spellVisualAnimTable.Find(animId);
 
     if (!anim) {
@@ -436,10 +518,22 @@ void PlayAnimation(const SpellVisualEventRow& row, uint32_t animId, const Where&
     }
 
     switch (row.startEvent) {
-        case Event::EVENT_PRECAST_START:
-            // The unit asks CastingAnim for it while it casts.
+        case Event::EVENT_PRECAST_START: {
+            if (unit->m_obj->m_guid != moment.caster) {
+                return;
+            }
+
+            // The unit asks CastingAnim for it while it casts. A spell without cast time goes to the animation of its
+            // cast at once.
             unit->SetCastingAnim(true);
+            SpellRec spell;
+
+            if (g_spellDB.GetRecord(static_cast<int32_t>(moment.spellId), &spell) && unit->GetSpellCastingTime(&spell) > 0) {
+                unit->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
+            }
+
             break;
+        }
 
         case Event::EVENT_CHANNEL_START:
             // The same while it channels.
@@ -490,7 +584,7 @@ const char* MissingTable(uint32_t type) {
 void PlayKit(const NewerVisuals::Moment& moment, const SpellVisualEventRow& row, const SpellVisualKitModelAttachRow* only, const Where& where);
 
 bool PutOff(const NewerVisuals::Moment& moment, const SpellVisualEventRow& row, const SpellVisualKitModelAttachRow* only, uint32_t delayMs, bool end) {
-    CGObject_C* holder = ObjectOf(moment.caster);
+    CGObject_C* holder = OfAura(row.startEvent) ? nullptr : ObjectOf(moment.caster);
 
     if (!holder) {
         holder = ObjectOf(moment.target);
@@ -534,12 +628,12 @@ void EndEffect(CGObject_C* holder, CEffect* effect) {
     s_counts.ended++;
 }
 
-/// Ends at once what this row started for the spell on the object: before the row starts again.
-void Drop(CGObject_C* holder, const SpellVisualEventRow& row, uint32_t spellId) {
+/// Ends at once what this row started for the spell of this caster on the object: before the row starts again.
+void Drop(CGObject_C* holder, const SpellVisualEventRow& row, uint32_t spellId, WOWGUID caster) {
     for (CEffect* effect = holder->m_effectList; effect;) {
         CEffect* next = effect->m_next;
 
-        if (effect->m_newerEvent == &row && effect->m_spellId == spellId && !(effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_DESTROY_PENDING)) {
+        if (effect->m_newerEvent == &row && effect->m_spellId == spellId && effect->m_newerCaster == OwnerOf(row, caster) && !(effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_DESTROY_PENDING)) {
             if (effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_SOUND_ONLY) {
                 SI2::StopSound(&effect->m_soundKitObject, 1, 0.0f, 1);
             }
@@ -570,7 +664,7 @@ void PlayKit(const NewerVisuals::Moment& moment, const SpellVisualEventRow& row,
     }
 
     if (!OneShot(row)) {
-        Drop(where.holder, row, moment.spellId);
+        Drop(where.holder, row, moment.spellId, moment.caster);
     }
 
     s_counts.events++;
@@ -582,7 +676,7 @@ void PlayKit(const NewerVisuals::Moment& moment, const SpellVisualEventRow& row,
 
                 if (!attach) {
                     LeftOut(NewerVisuals::REASON_ROW_MISSING, effect->effect, "the row of a model on a kit");
-                } else if (!(attach->startDelay > 0.0f) || !PutOff(moment, row, attach, static_cast<uint32_t>(attach->startDelay * 1000.0f), false)) {
+                } else if (!Milliseconds(attach->startDelay) || !PutOff(moment, row, attach, Milliseconds(attach->startDelay), false)) {
                     ShowModel(moment, row, *attach, where);
                 }
 
@@ -594,7 +688,7 @@ void PlayKit(const NewerVisuals::Moment& moment, const SpellVisualEventRow& row,
                 break;
 
             case SpellVisualKitEffectRow::TYPE_ANIMATION:
-                PlayAnimation(row, effect->effect, where);
+                PlayAnimation(moment, row, effect->effect, where);
                 break;
 
             case SpellVisualKitEffectRow::TYPE_PROCEDURE: {
@@ -629,9 +723,13 @@ void StartRow(const NewerVisuals::Moment& moment, const SpellVisualEventRow& row
     }
 }
 
-/// Ends on the object the effects of the spell the test picks.
+bool IsLoopedSound(const CEffect& effect) {
+    return (effect.m_flags & CEffect::EFFECT_FLAGS::EFFECT_SOUND_ONLY) && (effect.m_flags & CEffect::EFFECT_FLAGS::EFFECT_SOUND_LOOPING);
+}
+
+/// Ends on the object the effects of the spell of this caster the test picks.
 template <class Test>
-void EndOn(CGObject_C* holder, uint32_t spellId, const Test& test) {
+void EndOn(CGObject_C* holder, uint32_t spellId, WOWGUID caster, const Test& test) {
     if (!holder) {
         return;
     }
@@ -639,17 +737,27 @@ void EndOn(CGObject_C* holder, uint32_t spellId, const Test& test) {
     for (CEffect* effect = holder->m_effectList; effect;) {
         CEffect* next = effect->m_next;
 
-        if (effect->m_newerEvent && effect->m_spellId == spellId && !(effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_DESTROY_PENDING)) {
-            const bool loopedSound = (effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_SOUND_ONLY) && (effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_SOUND_LOOPING);
-
-            if (test(*effect->m_newerEvent, loopedSound)) {
-                EndEffect(holder, effect);
-            }
+        if (effect->m_newerEvent && effect->m_spellId == spellId && effect->m_newerCaster == OwnerOf(*effect->m_newerEvent, caster) && !(effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_DESTROY_PENDING)
+            && test(*effect->m_newerEvent, IsLoopedSound(*effect))) {
+            EndEffect(holder, effect);
         }
 
         effect = next;
     }
 }
+
+/// The objects a moment can end something on: the caster and the target, the bearer alone for an aura.
+struct Holders {
+    CGObject_C* caster;
+    CGObject_C* target;
+
+    explicit Holders(const NewerVisuals::Moment& moment)
+        : caster(OfAura(moment.event) ? nullptr : ObjectOf(moment.caster)), target(ObjectOf(moment.target)) {
+        if (this->target == this->caster) {
+            this->target = nullptr;
+        }
+    }
+};
 
 // ---- Missiles.
 
@@ -691,34 +799,31 @@ void Arrive(CGObject_C* caster, const RunningNewerVisuals::Flight& flight);
  * Sends the missiles of the visual from the caster to one target, or to the place when there is none. A missile flies
  * straight at the speed of the spell, towards where its target is now. Without a box to keep the flight in, and for a
  * spell without speed, it arrives at once.
+ *
+ * @param plan  what the flight does for the cast, whom it follows, whom it strikes, and the place when it follows nobody
  */
-void Launch(CGUnit_C* caster, const SpellVisualRow& visual, const SpellRec& spell, WOWGUID targetGuid, const NewerVisuals::GoTargets& targets) {
+void Launch(CGUnit_C* caster, const SpellVisualRow& visual, const SpellRec& spell, const RunningNewerVisuals::Flight& plan) {
     const std::span<const SpellVisualMissileRow* const> missiles = MissilesOf(visual.missileSetId);
-    CGObject_C* target = ObjectOf(targetGuid);
+    CGObject_C* target = ObjectOf(plan.target);
     RunningNewerVisuals* box = BoxOf(caster, true);
     const float none[3] = {};
     const uint32_t now = OsGetAsyncTimeMs();
-    bool first = true;
 
     for (size_t index = 0; index < std::max<size_t>(missiles.size(), 1); index++) {
         const SpellVisualMissileRow* missile = missiles.empty() ? nullptr : missiles[index];
-        RunningNewerVisuals::Flight flight;
+        RunningNewerVisuals::Flight flight = plan;
         flight.visual = &visual;
         flight.missile = missile;
         flight.spellId = static_cast<uint32_t>(spell.m_ID);
-        flight.target = targetGuid;
         flight.from = PointOf(caster, missile ? (missile->attachment >= 0 ? missile->attachment : visual.missileAttachment) : -1, missile ? missile->castOffset : none);
 
         if (target) {
             flight.to = PointOf(target, missile ? missile->destinationAttachment : -1, missile ? missile->impactOffset : none);
-        } else {
-            flight.to = targets.hasPlace ? targets.place : flight.from;
         }
 
         flight.start = now;
-        flight.duration = spell.m_speed > 0.0f ? static_cast<uint32_t>((flight.to - flight.from).Mag() / spell.m_speed * 1000.0f) : 0;
-        flight.impact = first;
-        first = false;
+        flight.duration = spell.m_speed > 0.0f ? Milliseconds((flight.to - flight.from).Mag() / spell.m_speed) : 0;
+        flight.leads = index == 0;
 
         if (missile && box && flight.duration) {
             const SpellVisualEffectNameRow* name = g_spellVisualEffectNameTable.Find(missile->effectNameId);
@@ -760,13 +865,13 @@ void Launch(CGUnit_C* caster, const SpellVisualRow& visual, const SpellRec& spel
             }
         }
 
-        if (flight.impact) {
+        if (flight.leads && flight.flightOfCast) {
             NewerVisuals::Moment moment;
             moment.visual = &visual;
             moment.spellId = flight.spellId;
             moment.event = Event::EVENT_TRAVEL_START;
             moment.caster = caster->m_obj->m_guid;
-            moment.target = targetGuid;
+            moment.target = flight.target;
             moment.hasPlace = true;
             moment.place = flight.to;
             NewerVisuals::Start(moment);
@@ -780,6 +885,27 @@ void Launch(CGUnit_C* caster, const SpellVisualRow& visual, const SpellRec& spel
     }
 }
 
+/// The spell flew to a target it missed: what the client says of it then, as when a 3.3.5 missile arrives. For a spell
+/// without speed the packet of the cast said it.
+void Missed(CGObject_C* caster, uint32_t spellId, const Struck& struck) {
+    CGUnit_C* target = UnitOf(ObjectOf(struck.guid));
+    SpellRec spell;
+
+    if (!target || !g_spellDB.GetRecord(static_cast<int32_t>(spellId), &spell) || spell.m_speed == 0.0f) {
+        return;
+    }
+
+    const MISS_REASON reason = static_cast<MISS_REASON>(struck.reason);
+
+    if (!(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_DO_NOT_LOG)) {
+        target->AddWorldText(caster->m_obj->m_guid, reason, &spell, false);
+        CGGameUI::ShowSpellMissFeedback(struck.guid, reason);
+        UnitCombatLogSpellMissed(caster->m_obj->m_guid, struck.guid, spell.m_ID, reason, false, false, 0);
+    }
+
+    target->PlayCombatSpellMissEffects(static_cast<uint32_t>(reason), caster->m_obj->m_guid);
+}
+
 void Arrive(CGObject_C* caster, const RunningNewerVisuals::Flight& flight) {
     if (flight.tag) {
         if (CEffect* model = Tagged(caster, flight.tag)) {
@@ -787,7 +913,7 @@ void Arrive(CGObject_C* caster, const RunningNewerVisuals::Flight& flight) {
         }
     }
 
-    if (!flight.impact) {
+    if (!flight.leads) {
         return;
     }
 
@@ -798,14 +924,41 @@ void Arrive(CGObject_C* caster, const RunningNewerVisuals::Flight& flight) {
     moment.target = flight.target;
     moment.hasPlace = true;
     moment.place = flight.to;
-    moment.event = Event::EVENT_TRAVEL_END;
-    NewerVisuals::End(moment);
-    NewerVisuals::Start(moment);
-    // An impact on a target that is gone has nobody to show on; the one at the place still shows.
-    moment.hasPlace = !ObjectOf(flight.target);
+
+    if (flight.flightOfCast) {
+        moment.event = Event::EVENT_TRAVEL_END;
+        NewerVisuals::End(moment);
+        NewerVisuals::Start(moment);
+    }
+
     moment.event = Event::EVENT_IMPACT;
-    NewerVisuals::End(moment);
-    NewerVisuals::Start(moment);
+    moment.ofCast = flight.impactOfCast;
+
+    if (!flight.target) {
+        // The impact at the place, once, then the one on each of those who were hit there.
+        NewerVisuals::End(moment);
+        NewerVisuals::Start(moment);
+        moment.ofCast = false;
+    }
+
+    for (const Struck& struck : flight.struck) {
+        // An impact on a target that is gone has nobody to show on; the one at the place still shows.
+        moment.target = struck.guid;
+        moment.hasPlace = !ObjectOf(struck.guid);
+        NewerVisuals::End(moment);
+
+        if (struck.missed) {
+            Missed(caster, flight.spellId, struck);
+        }
+
+        if (struck.reflected) {
+            moment.target = moment.caster;
+        }
+
+        if (!struck.missed || struck.reflected) {
+            NewerVisuals::Start(moment);
+        }
+    }
 }
 
 NewerVisuals::Moment MomentOf(const SpellVisualRow* visual, uint32_t spellId, uint32_t event, WOWGUID caster, WOWGUID target) {
@@ -900,7 +1053,7 @@ void NewerVisuals::Start(const Moment& moment) {
     }
 
     for (const SpellVisualEventRow* row : EventsOf(*moment.visual)) {
-        if (row->startEvent != moment.event) {
+        if (row->startEvent != moment.event || !Concerns(moment, *row)) {
             continue;
         }
 
@@ -918,31 +1071,26 @@ void NewerVisuals::End(const Moment& moment) {
     }
 
     const SpellVisualRow* visual = moment.visual;
-    CGObject_C* caster = ObjectOf(moment.caster);
-    CGObject_C* target = ObjectOf(moment.target);
-    const SpellVisualEventRow* delayed = nullptr;
+    const Holders holders(moment);
+    std::vector<const SpellVisualEventRow*> delayed;
 
     // An end that has its own delay comes later, for its row alone.
     for (const SpellVisualEventRow* row : EventsOf(*visual)) {
         if (row->endEvent == moment.event && row->endMinOffsetMs > 0 && !moment.failed && PutOff(moment, *row, nullptr, static_cast<uint32_t>(row->endMinOffsetMs), true)) {
-            delayed = row;
+            delayed.push_back(row);
         }
     }
 
-    const auto test = [&](const SpellVisualEventRow& row, bool loopedSound) {
-        return row.visualId == visual->id && &row != delayed && Ends(row, moment.event, loopedSound, moment.failed);
-    };
+    for (CGObject_C* holder : { holders.caster, holders.target }) {
+        EndOn(holder, moment.spellId, moment.caster, [&](const SpellVisualEventRow& row, bool loopedSound) {
+            return row.visualId == visual->id && std::find(delayed.begin(), delayed.end(), &row) == delayed.end() && Ends(row, moment.event, loopedSound, moment.failed);
+        });
 
-    EndOn(caster, moment.spellId, test);
-
-    if (target != caster) {
-        EndOn(target, moment.spellId, test);
-    }
-
-    // What waited to start and would end now never starts.
-    for (CGObject_C* holder : { caster, target }) {
+        // What waited to start and would end now never starts.
         if (RunningNewerVisuals* box = BoxOf(holder, false)) {
-            std::erase_if(box->later, [&](const RunningNewerVisuals::Later& later) { return !later.end && later.spellId == moment.spellId && later.visual == visual && Ends(*later.event, moment.event, true, moment.failed); });
+            std::erase_if(box->later, [&](const RunningNewerVisuals::Later& later) {
+                return !later.end && later.spellId == moment.spellId && later.visual == visual && OwnerOf(*later.event, later.caster) == OwnerOf(*later.event, moment.caster) && Ends(*later.event, moment.event, true, moment.failed);
+            });
         }
     }
 }
@@ -983,23 +1131,59 @@ void NewerVisuals::Go(CGUnit_C* caster, const SpellRec* spell, const GoTargets& 
         return;
     }
 
+    // Whom the client does not know has no part in it.
+    std::vector<Struck> struck;
+
+    for (uint32_t index = 0; index < targets.hitCount; index++) {
+        if (ObjectOf(targets.hits[index])) {
+            struck.push_back({ targets.hits[index] });
+        }
+    }
+
+    for (uint32_t index = 0; index < targets.missCount; index++) {
+        if (ObjectOf(targets.misses[index])) {
+            const bool reflected = targets.missReasons[index] == MISS_REFLECTED && !targets.reflectResults[index] && !(spell->m_attributesExG & SPELL_ATTR7::SPELL_ATTR7_REFLECTION_ONLY_DEFENDS);
+            struck.push_back({ targets.misses[index], true, reflected, targets.missReasons[index] });
+        }
+    }
+
     const uint32_t spellId = static_cast<uint32_t>(spell->m_ID);
-    Moment cast = MomentOf(visual, spellId, Event::EVENT_CAST, caster->m_obj->m_guid, targets.hitCount ? targets.hits[0] : WOWGUID());
+    Moment cast = MomentOf(visual, spellId, Event::EVENT_CAST, caster->m_obj->m_guid, struck.empty() ? WOWGUID() : struck[0].guid);
     cast.hasPlace = targets.hasPlace;
     cast.place = targets.place;
     cast.transport = targets.transport;
     End(cast);
     Start(cast);
 
-    if (!targets.hitCount && !targets.hasPlace) {
+    RunningNewerVisuals::Flight flight;
+    flight.flightOfCast = true;
+
+    if (targets.hasPlace) {
+        // One flight to the place, and there the impact on all those who were hit.
+        flight.to = targets.place;
+        flight.impactOfCast = true;
+        flight.struck = std::move(struck);
+        Launch(caster, *visual, *spell, flight);
+        return;
+    }
+
+    if (struck.empty()) {
         // Nothing was hit and nothing flies: what waited for the impact ends here.
         cast.event = Event::EVENT_IMPACT;
         End(cast);
         return;
     }
 
-    for (uint32_t index = 0; index < std::max<uint32_t>(targets.hitCount, 1); index++) {
-        Launch(caster, *visual, *spell, targets.hitCount ? targets.hits[index] : WOWGUID(), targets);
+    bool impactOfCast = true;
+
+    for (const Struck& one : struck) {
+        const bool impact = !one.missed || one.reflected;
+        flight.target = one.guid;
+        flight.struck = { one };
+        flight.impactOfCast = impact && impactOfCast;
+        Launch(caster, *visual, *spell, flight);
+        flight.flightOfCast = false;
+        impactOfCast = impactOfCast && !impact;
     }
 }
 
@@ -1009,10 +1193,14 @@ void NewerVisuals::AuraStart(CGUnit_C* unit, const SpellRec* spell, WOWGUID cast
     }
 }
 
-void NewerVisuals::AuraEnd(CGUnit_C* unit, const SpellRec* spell, WOWGUID caster) {
+void NewerVisuals::AuraEnd(CGUnit_C* unit, const SpellRec* spell, WOWGUID caster, bool last) {
     if (const SpellVisualRow* visual = Of(spell)) {
         const Moment moment = MomentOf(visual, static_cast<uint32_t>(spell->m_ID), Event::EVENT_AURA_END, caster ? caster : unit->m_obj->m_guid, unit->m_obj->m_guid);
-        End(moment);
+
+        if (last) {
+            End(moment);
+        }
+
         Start(moment);
     }
 }
@@ -1042,7 +1230,7 @@ void NewerVisuals::ChannelEnd(CGUnit_C* caster, int32_t spellId) {
     }
 
     // The unit no longer says whom it channelled on: the box kept it.
-    WOWGUID target;
+    WOWGUID target{};
 
     if (RunningNewerVisuals* box = BoxOf(caster, false)) {
         for (const RunningNewerVisuals::Channel& channel : box->channels) {
@@ -1059,25 +1247,40 @@ void NewerVisuals::ChannelEnd(CGUnit_C* caster, int32_t spellId) {
     Start(moment);
 }
 
-void NewerVisuals::AreaStart(CGObject_C* area, const SpellRec* spell, WOWGUID caster) {
+void NewerVisuals::AreaStart(CGObject_C* area, const SpellRec* spell) {
     const SpellVisualRow* visual = Of(spell);
 
     if (!visual) {
         return;
     }
 
-    // The area holds its own effects and takes them with it: its end needs no moment.
-    for (const CEffect* effect = area->m_effectList; effect; effect = effect->m_next) {
-        if (effect->m_newerEvent && effect->m_newerEvent->visualId == visual->id) {
-            return;
-        }
+    if (EffectsOn(area, false)) {
+        return;
     }
 
     Moment moment = MomentOf(visual, static_cast<uint32_t>(spell->m_ID), Event::EVENT_AREA_START, area->m_obj->m_guid, WOWGUID());
     moment.hasPlace = true;
     moment.place = area->GetPosition();
     Start(moment);
-    static_cast<void>(caster);
+}
+
+void NewerVisuals::AreaEnd(CGObject_C* area) {
+    Gone(area);
+
+    for (CEffect* effect = CEffect::FirstOrphan(); effect;) {
+        CEffect* next = effect->m_next;
+
+        if (effect->m_newerStarter == area->m_obj->m_guid) {
+            if (effect->m_newerEvent && Ends(*effect->m_newerEvent, Event::EVENT_AREA_END, IsLoopedSound(*effect), false)) {
+                EndEffect(area, effect);
+            } else {
+                // It ends by itself, without the area.
+                effect->m_newerStarter = WOWGUID();
+            }
+        }
+
+        effect = next;
+    }
 }
 
 bool NewerVisuals::CastingAnim(const SpellRec* spell, bool casting, uint32_t* anim) {
@@ -1122,7 +1325,7 @@ void NewerVisuals::Tick() {
 
     // What is done below may give a box to another object: the list grows at its end while it is walked.
     for (size_t index = 0; index < s_active.size();) {
-        WOWGUID guid;
+        WOWGUID guid{};
         guid.m_guid = s_active[index];
         CGObject_C* holder = ObjectOf(guid);
         RunningNewerVisuals* box = BoxOf(holder, false);
@@ -1169,11 +1372,10 @@ void NewerVisuals::Tick() {
             moment.transport = later.transport;
 
             if (later.end) {
-                const auto test = [&](const SpellVisualEventRow& row, bool) { return &row == later.event; };
-                EndOn(ObjectOf(later.caster), later.spellId, test);
+                const Holders holders(moment);
 
-                if (later.target != later.caster) {
-                    EndOn(ObjectOf(later.target), later.spellId, test);
+                for (CGObject_C* on : { holders.caster, holders.target }) {
+                    EndOn(on, later.spellId, later.caster, [&](const SpellVisualEventRow& row, bool) { return &row == later.event; });
                 }
             } else {
                 StartRow(moment, *later.event, later.attach);
@@ -1197,40 +1399,25 @@ void NewerVisuals::Tick() {
     }
 }
 
-void NewerVisuals::Gone(CGUnit_C* unit) {
-    if (unit->m_entity && Ecs::BoxOf(unit->m_entity, Ecs::BOX_NEWER_VISUALS)) {
-        Ecs::BoxRelease(unit->m_entity, Ecs::BOX_NEWER_VISUALS);
-        std::erase(s_active, unit->m_obj->m_guid.m_guid);
-    }
-
-    for (CEffect* effect = unit->m_effectList; effect;) {
-        CEffect* next = effect->m_next;
-        const bool newer = effect->m_newerEvent || effect->m_newerName;
-        const bool ofAura = effect->m_newerEvent && effect->m_newerEvent->startEvent == Event::EVENT_AURA_START && !OneShot(*effect->m_newerEvent);
-
-        if (newer && !ofAura && !(effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_DESTROY_PENDING)) {
-            if (effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_SOUND_ONLY) {
-                SI2::StopSound(&effect->m_soundKitObject, 1, 0.0f, 1);
-            }
-
-            effect->MoveToDestroyList();
-        }
-
-        effect = next;
+void NewerVisuals::Gone(CGObject_C* object) {
+    if (object->m_entity && Ecs::BoxOf(object->m_entity, Ecs::BOX_NEWER_VISUALS)) {
+        Ecs::BoxRelease(object->m_entity, Ecs::BOX_NEWER_VISUALS);
+        std::erase(s_active, object->m_obj->m_guid.m_guid);
     }
 }
 
 uint32_t NewerVisuals::EffectsOn(const CGObject_C* object, bool lasting) {
     uint32_t count = 0;
+    const bool area = IsArea(object);
 
-    for (const CEffect* effect = object->m_effectList; effect; effect = effect->m_next) {
-        if (!(effect->m_newerEvent || effect->m_newerName) || (effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_DESTROY_PENDING)) {
+    for (const CEffect* effect = area ? CEffect::FirstOrphan() : object->m_effectList; effect; effect = effect->m_next) {
+        if (!(effect->m_newerEvent || effect->m_newerName) || (effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_DESTROY_PENDING) || (area && effect->m_newerStarter != object->m_obj->m_guid)) {
             continue;
         }
 
         // A sound that does not loop ends with its file, a model of a one shot event with its animation.
         const bool sound = (effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_SOUND_ONLY) != 0;
-        const bool ends = sound ? !(effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_SOUND_LOOPING) : (effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_CALLBACK_LIFETIME) != 0;
+        const bool ends = sound ? !IsLoopedSound(*effect) : (effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_CALLBACK_LIFETIME) != 0;
 
         if (!lasting || !ends) {
             count++;
