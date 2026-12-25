@@ -454,6 +454,10 @@ class Making {
     /// With m_lock.
     ProgramSetup::Progress m_progress;
     std::vector<Deferred> m_deferred;
+    /// The programs the threads are at now. With m_flightLock.
+    std::mutex m_flightLock;
+    std::condition_variable m_flightDone;
+    std::vector<TranslationKey> m_inFlight;
     /// For a file of this run that has damage: its entries that could not be read. With m_lock.
     std::map<const Wanted*, std::vector<uint32_t>> m_damagedEntries;
     /// When the index was last written.
@@ -774,12 +778,42 @@ uint32_t Making::Make(const Work& work, uint32_t option, std::span<const std::by
         return ProgramPack::NO_RECORD;
     }
 
-    // The same program in another file, or of a run before.
-    if (const uint32_t record = this->m_pack.RecordOf(key); record != ProgramPack::NO_RECORD) {
-        this->m_known++;
-        return record;
+    // The same program in another file, or of a run before. One that another thread is at is waited for, not made twice.
+    {
+        std::unique_lock lock(this->m_flightLock);
+
+        while (std::find(this->m_inFlight.begin(), this->m_inFlight.end(), key) != this->m_inFlight.end()) {
+            this->m_flightDone.wait_for(lock, std::chrono::milliseconds(100));
+
+            if (this->m_abandoned) {
+                return ProgramPack::NO_RECORD;
+            }
+        }
+
+        if (const uint32_t record = this->m_pack.RecordOf(key); record != ProgramPack::NO_RECORD) {
+            this->m_known++;
+            return record;
+        }
+
+        this->m_inFlight.push_back(key);
     }
 
+    /** Says, when the thread leaves, that it is no longer at the program. */
+    struct Landing {
+        Making& making;
+        const TranslationKey& key;
+
+        ~Landing() {
+            {
+                const std::lock_guard lock(this->making.m_flightLock);
+                std::erase(this->making.m_inFlight, this->key);
+            }
+
+            this->making.m_flightDone.notify_all();
+        }
+    };
+
+    const Landing landing{ *this, key };
     std::vector<uint32_t> words;
 
     if (!this->m_job.oldFolder.empty() && TranslatedPrograms::ReadCacheFile(this->m_job.oldFolder, key, file.stage, words)) {
