@@ -421,7 +421,12 @@ void TranslatedPrograms::Worker::Run() {
             lock.lock();
             this->lastReason = reason;
             this->queue.push_back(&entry);
-            this->work.wait_for(lock, AFTER_SHORTAGE, [this] { return this->stop; });
+
+            // The others first, which may need less: the thread waits once a round, not once a program.
+            if (this->queue.front()->shortages >= entry.shortages) {
+                this->work.wait_for(lock, AFTER_SHORTAGE, [this] { return this->stop; });
+            }
+
             continue;
         }
 

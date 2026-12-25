@@ -238,7 +238,8 @@ uint32_t WriteEmitter(CParticleEmitter2& emitter, const ModelEmitter& data, floa
     const bool isSolid = blend <= Modern::ModelBlend::CutOut;
     const bool isFading = shown < 1.0f;
     const float colourFactor = (!layers ? 1.0f : (data.flags & F_COLOURS_TWICE) ? 4.0f : 2.0f) * data.colorScale;
-    const float alphaFactor = (!layers ? 1.0f : (data.flags & F_ALPHA_TWICE) ? 4.0f : 2.0f) * data.alphaScale;
+    const float programFactor = !layers ? 1.0f : (data.flags & F_ALPHA_TWICE) ? 4.0f : 2.0f;
+    const float alphaFactor = programFactor * data.alphaScale;
     const size_t before = s_vertices.size();
     uint32_t corner = 0;
 
@@ -271,7 +272,7 @@ uint32_t WriteEmitter(CParticleEmitter2& emitter, const ModelEmitter& data, floa
                 float alpha = plain.colour.a / 255.0f * data.alphaScale;
 
                 if (isSolid) {
-                    alpha = FadeOf(shown, alphaFactor);
+                    alpha = FadeOf(shown, programFactor);
                 } else if (isFading && shown > 0.0f) {
                     alpha *= FadeOf(shown, alphaFactor * plain.colour.a / 255.0f / shown) / shown;
 

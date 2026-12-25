@@ -208,10 +208,10 @@ FileParticleRenderer::State FileParticleRendererVulkan::FindPipeline(const FileP
     const bool isSoft = hasViewDepth && HasSoftEdge(draw.blend);
     Choice choice = this->FindChoice(draw, targets, isSoft);
 
-    // A hard edge until the soft one is there.
-    if (isSoft && choice.state != State::Ready) {
+    // A hard edge until the soft one is there. It is asked for all the same: a view without a depth must not wait for it.
+    if (isSoft) {
         const Choice hard = this->FindChoice(draw, targets, false);
-        choice = hard.state == State::Refused ? choice : hard;
+        choice = choice.state == State::Ready || hard.state == State::Refused ? choice : hard;
     }
 
     if (choice.state != State::Ready) {
