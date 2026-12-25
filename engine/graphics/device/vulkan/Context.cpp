@@ -483,6 +483,13 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
         selection.extensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     }
 
+    // It builds on an extension of the instance, whose functions are there when the loader has it.
+    features.sharedScreen = vkGetPhysicalDeviceSurfaceCapabilities2KHR && Has(extensions, VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME);
+
+    if (features.sharedScreen) {
+        selection.extensions.push_back(VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME);
+    }
+
     enabled.Link(features.dynamicBlend, features.dynamicVertexInput, features.meshShader, features.exactDepthBias, features.pipelineParts);
     return true;
 }
@@ -506,6 +513,14 @@ bool Context::CreateInstance() {
 
     std::vector<const char*> extensions = { VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME };
     const char* layers[] = { VALIDATION_LAYER };
+    uint32_t known = 0;
+    vkEnumerateInstanceExtensionProperties(nullptr, &known, nullptr);
+    std::vector<VkExtensionProperties> instanceExtensions(known);
+    vkEnumerateInstanceExtensionProperties(nullptr, &known, instanceExtensions.data());
+
+    if (Has(instanceExtensions, VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME)) {
+        extensions.push_back(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
+    }
 
     if (validation) {
         extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
