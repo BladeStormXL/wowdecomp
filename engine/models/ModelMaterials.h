@@ -30,7 +30,7 @@ struct ModelMaterial {
     /// 0 for a batch without a formula: the programs of the game draw it, unless it is leftOut.
     MaterialNumber number;
     /// Nothing draws it: the effect of a newer file no formula has, which the programs of the game must not be given either. Whoever draws
-    /// must ask it of every batch, goes past one that has it, and counts it (WorldRenderer::CountLeftOut). It is also for the batches that
+    /// must ask it of every batch, goes past one that has it, and counts it (WorldRenderer::CountWithoutProgram). It is also for the batches that
     /// are transparent or project their texture: these go to the programs of the game without CM2Model::GetMaterial being called.
     bool leftOut = false;
     ModelProgram program;

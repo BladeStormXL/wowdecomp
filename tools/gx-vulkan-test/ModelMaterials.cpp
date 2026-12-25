@@ -64,6 +64,7 @@ class MaterialKeeper final : public WorldRenderer {
     bool DrawWorld(const WorldDraw&, uint32_t, uint32_t) override { return false; }
     UnreadyDraws Unready() const override { return {}; }
     void CountLeftOut(uint32_t) override {}
+    void CountWithoutProgram(uint32_t) override {}
     bool DrawParticles(const ParticleDraw&, uint32_t, uint32_t) override { return false; }
     bool JoinsParticles() const override { return false; }
 };

@@ -229,7 +229,7 @@ ModelMaterials& CM2Shared::GetMaterials() {
 
 void CM2Shared::MakeDraws() {
     if (!this->m_draws) {
-        this->m_draws = MakeModelDraws(*this->m_model, *this->m_skin);
+        this->m_draws = MakeModelDraws(*this->m_model, *this->m_skin, this->m_fileName);
     }
 }
 

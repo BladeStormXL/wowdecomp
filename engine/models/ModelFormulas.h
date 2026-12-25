@@ -55,3 +55,18 @@ uint32_t FindUnreadBones(uint32_t boneInfluences);
  *         batch no formula draws, which those programs do not draw either
  */
 std::optional<ModelProgram> SetModelMaterial(GxVk::MaterialGpu& record, const ModelSurface& surface);
+
+/// How the programs of the game are asked for: GetModelEffect.
+struct StockEffect {
+    /// ModelBatch::effect with ModelBatch::F_STOCK_EFFECT.
+    uint16_t effect = 0;
+    uint32_t textureCount = 1;
+};
+
+/**
+ * Finds the stock effect that does what a newer batch asks, for the programs of the game to draw it where no formula can.
+ *
+ * @return nothing for a batch without a formula either, and for one whose textures none of these programs reads with the coordinates it
+ *         asks for: they give two textures without an environment a set each
+ */
+std::optional<StockEffect> FindStockEffect(const ModelSurface& surface);

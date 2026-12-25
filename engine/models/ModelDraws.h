@@ -18,8 +18,10 @@ struct ModelDraws {
     static constexpr uint32_t NONE = UINT32_MAX;
 
     ModelDrawnBatches drawn;
-    /// The programs of the game for each of drawn.batches. Null for one they do not draw.
+    /// The programs of the game for each of drawn.batches. Null for one they do not draw: a formula may do it (CM2Model::GetMaterial).
     std::vector<CShaderEffect*> effects;
+    /// For each of drawn.batches, whether nothing draws it: no formula and no program, or none for what is transparent.
+    std::vector<bool> leftOut;
     /// For each of ModelSkin::batches, its number in drawn.batches, or NONE for one that is drawn as a part of another.
     std::vector<uint32_t> numbers;
     /// The emitters and the ribbons its models have: those of a stock file. A newer file has none of them drawn yet.
@@ -50,7 +52,6 @@ struct M2ModelOptGeo {
     std::vector<ModelSection> m_skinSections;
     /// What each joins. The parts that are not seen are among them.
     std::vector<M2BatchRange> m_batchRanges;
-    std::vector<CShaderEffect*> m_effects;
     CGxPool* m_indexPool = nullptr;
     CGxBuf* m_indexBuf = nullptr;
 };
@@ -59,8 +60,9 @@ struct M2ModelOptGeo {
  * On the main thread: it makes the programs that no other file asked for before.
  *
  * @param model  must live as long as what is returned
+ * @param name   of its file, for the line the log has of what is not drawn of it
  */
-std::unique_ptr<const ModelDraws> MakeModelDraws(const ModelData& model, const ModelSkin& skin);
+std::unique_ptr<const ModelDraws> MakeModelDraws(const ModelData& model, const ModelSkin& skin, const char* name);
 
 /**
  * The programs of the game for a batch, as the stock client numbers its effects.

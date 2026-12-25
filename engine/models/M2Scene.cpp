@@ -888,6 +888,7 @@ namespace {
         uint32_t firstItem;
         uint32_t counts[ELEMENT_LIST_COUNT];
         uint32_t additiveCount;
+        uint32_t withoutProgram; // Batches that would be seen, but that nothing draws.
     };
 
     /**
@@ -1357,8 +1358,15 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
         s_items[list].m_count = count;
     }
 
+    uint32_t withoutProgram = 0;
+
     for (uint32_t i = 0; i < blocks; i++) {
         additiveCount += s_elementBlocks.m_data[i].additiveCount;
+        withoutProgram += s_elementBlocks.m_data[i].withoutProgram;
+    }
+
+    if (WorldRenderer* const renderer = g_theGxDevicePtr->World()) {
+        renderer->CountWithoutProgram(withoutProgram);
     }
 }
 
@@ -1394,7 +1402,6 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
     const bool depthSort = CanCopyDepth(this->m_cache, model);
     const std::span<const ModelDrawnBatch> batches = model->GetDrawnBatches();
     const std::span<const ModelSection> sections = model->GetDrawnSections();
-    const std::span<CShaderEffect* const> effects = model->GetDrawnEffects();
     const bool grouped = this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS && ModelGroups::CanGroup(*model, this->m_projectTextureCallback != nullptr);
 
     for (uint32_t i = 0; i < batches.size(); i++) {
@@ -1414,15 +1421,17 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         const ModelFileMaterial& material = data.materials[batch.material];
         BOOL projected = (batch.flags & ModelBatch::F_PROJECTED_TEXTURE) && this->m_projectTextureCallback;
         int32_t transparent = CM2Model::IsBatchTransparent(data, batch, alpha);
-        CShaderEffect* effect = effects[i];
+        CShaderEffect* effect = draws.effects[model->GetDrawnPart(i)];
+        const ModelMaterial record = grouped && !projected && !transparent ? model->GetMaterial(i, section) : ModelMaterial();
 
-        if (!effect) {
+        // The formulas are for those that go to the groups alone.
+        if (!effect && !record.number.value) {
+            writer.m_block.withoutProgram++;
             continue;
         }
 
         const uint32_t index = writer.New();
         M2Element* element = &writer.Get(index);
-        const ModelMaterial record = grouped && !projected && !transparent ? model->GetMaterial(i, section) : ModelMaterial();
 
         if (projected) {
             element->m_type = M2_ELEMENT_PROJECTED_BATCH;
@@ -1968,8 +1977,9 @@ void CM2SceneRender::SetupTextures() {
 
     const std::span<const ModelTextureStage> stages = this->m_curShared->GetDraws().drawn.Stages(*this->m_curBatch);
     const uint16_t effect = this->m_curBatch->effect;
-    const uint32_t count = static_cast<uint32_t>(stages.size());
-    const bool envSecond = (effect & ModelBatch::EFFECT_SECOND_COORDINATES) && count == 1;
+    // No program reads a third.
+    const uint32_t count = std::min<uint32_t>(static_cast<uint32_t>(stages.size()), 2);
+    const bool envSecond = (effect & ModelBatch::EFFECT_SECOND_COORDINATES) && !(effect & ModelBatch::EFFECT_ENVIRONMENT << 4) && count == 1;
 
     uint32_t i = 0;
 
@@ -2692,6 +2702,12 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
                 this->m_prevType = M2_ELEMENT_UNSET;
                 continue;
             }
+        }
+
+        // No program of the game does what it asks, and its group could not be drawn.
+        if (element->m_type <= M2_ELEMENT_DOODAD_BATCH && !element->m_effect) {
+            g_theGxDevicePtr->World()->CountLeftOut(1);
+            continue;
         }
 
         this->m_curElement = element;

@@ -200,3 +200,40 @@ std::optional<ModelProgram> SetModelMaterial(GxVk::MaterialGpu& record, const Mo
     record.textures[1] = reading->formula >= GXVK_FORMULA_MODELS_TWO_TEXTURES ? surface.textures[1] : 0;
     return ModelProgram{ reading->formula, reading->unread };
 }
+
+std::optional<StockEffect> FindStockEffect(const ModelSurface& surface) {
+    const std::optional<Reading> reading = FindNewerReading(surface);
+
+    if (!reading) {
+        return std::nullopt;
+    }
+
+    const bool firstSphere = reading->coordinates & GXVK_MODEL_COORDINATES_SPHERE;
+    const bool secondSphere = reading->coordinates >> GXVK_MODEL_COORDINATES_BITS & GXVK_MODEL_COORDINATES_SPHERE;
+    const bool secondSet = !(reading->unread & 1u << (GXVK_INPUT_TEXCOORD0 + 1));
+
+    switch (reading->formula) {
+        case GXVK_FORMULA_MODEL_OPAQUE_MOD2X_NA_ALPHA: return StockEffect{ M2Batch::SHADER_ID::SPECIAL_OPAQUE_MOD2XNA_ALPHA, 2 };
+        case GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA: return secondSphere && !firstSphere ? std::optional(StockEffect{ M2Batch::SHADER_ID::SPECIAL_OPAQUE_ADDALPHA, 2 }) : std::nullopt;
+        case GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA_ALPHA: return StockEffect{ M2Batch::SHADER_ID::SPECIAL_OPAQUE_ADDALPHA_ALPHA, 2 };
+        default: break;
+    }
+
+    // The combiners that are left have one meaning for both clients, but that the first is a Mod for any number but 0.
+    const bool numbered = surface.shader & ModelBatch::EFFECT_BY_NUMBER;
+    uint16_t effect = !numbered && surface.shader >> 4 & ModelBatch::EFFECT_COMBINER_MASK ? M2COMBINER_MOD << 4 : M2COMBINER_OPAQUE << 4;
+    effect |= firstSphere ? ModelBatch::EFFECT_ENVIRONMENT << 4 : 0;
+    effect |= secondSet ? ModelBatch::EFFECT_SECOND_COORDINATES : 0;
+
+    if (reading->formula < GXVK_FORMULA_MODELS_TWO_TEXTURES) {
+        return StockEffect{ effect, 1 };
+    }
+
+    if (!firstSphere && !secondSphere && !secondSet) {
+        return std::nullopt;
+    }
+
+    effect |= surface.shader & ModelBatch::EFFECT_COMBINER_MASK;
+    effect |= secondSphere ? ModelBatch::EFFECT_ENVIRONMENT : 0;
+    return StockEffect{ effect, 2 };
+}

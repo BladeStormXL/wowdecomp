@@ -886,8 +886,8 @@ std::span<const ModelSection> CM2Model::GetDrawnSections() const {
     return this->m_optGeo ? std::span<const ModelSection>(this->m_optGeo->m_skinSections) : this->m_shared->GetSkin()->sections;
 }
 
-std::span<CShaderEffect* const> CM2Model::GetDrawnEffects() const {
-    return this->m_optGeo ? this->m_optGeo->m_effects : this->m_shared->GetDraws().effects;
+uint32_t CM2Model::GetDrawnPart(uint32_t batch) const {
+    return this->m_optGeo ? this->m_optGeo->m_batchRanges[batch].m_first : batch;
 }
 
 bool CM2Model::IsBatchShown(const ModelBatch& batch) const {
@@ -988,8 +988,7 @@ ModelMaterial CM2Model::GetMaterial(uint32_t batch, const ModelSection& section)
     }
 
     // One made of several has what they share.
-    const uint32_t inFile = this->m_optGeo ? this->m_optGeo->m_batchRanges[batch].m_first : batch;
-    return this->m_shared->m_materials->Find(*this->m_materials, inFile, section.boneInfluences);
+    return this->m_shared->m_materials->Find(*this->m_materials, this->GetDrawnPart(batch), section.boneInfluences);
 }
 
 static uint32_t s_materialReleases;
@@ -2936,7 +2935,6 @@ void CM2Model::OptimizeVisibleGeometry() {
             joined->m_skinSections.back().id = number;
             joined->m_skinSections.back().firstIndex = firstIndex;
             joined->m_batchRanges.push_back({ part, part });
-            joined->m_effects.push_back(draws.effects[part]);
             last = part;
         }
 
@@ -6120,6 +6118,11 @@ void CM2Model::GatherModelBatchesShadowMap(CModelBatchList& untextured, CModelBa
         const ModelBatch& batch = batches[i].batch;
 
         if (!this->IsBatchShown(batch) || (batch.flags & ModelBatch::F_PROJECTED_TEXTURE) || batch.layer) {
+            continue;
+        }
+
+        // What is not seen has no shadow.
+        if (this->m_shared->GetDraws().leftOut[this->GetDrawnPart(i)]) {
             continue;
         }
 

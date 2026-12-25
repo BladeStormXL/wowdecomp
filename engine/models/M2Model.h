@@ -537,8 +537,8 @@ class CM2Model {
     std::span<const ModelDrawnBatch> GetDrawnBatches() const;
     /// The sections ModelBatch::section names in GetDrawnBatches.
     std::span<const ModelSection> GetDrawnSections() const;
-    /// The programs of the game for each of GetDrawnBatches: ModelDraws::effects.
-    std::span<CShaderEffect* const> GetDrawnEffects() const;
+    /// The number in ModelDraws::drawn of one of GetDrawnBatches. All the parts it may join ask for the same.
+    uint32_t GetDrawnPart(uint32_t batch) const;
     /// Whether the game shows the part a batch of GetDrawnBatches draws.
     bool IsBatchShown(const ModelBatch& batch) const;
     /**

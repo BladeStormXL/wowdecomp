@@ -546,8 +546,8 @@ bool ModelGroups::CanGroup(const CM2Model& model, bool projects) {
 
         const float alpha = model.GetBatchAlpha(batch);
 
-        // What is projected is drawn on the triangles of the ground.
-        if (alpha < CM2Model::LEAST_ALPHA || (projects && batch.flags & ModelBatch::F_PROJECTED_TEXTURE)) {
+        // What is projected is drawn on the triangles of the ground, and what no program does is on none.
+        if (alpha < CM2Model::LEAST_ALPHA || (projects && batch.flags & ModelBatch::F_PROJECTED_TEXTURE) || model.m_shared->GetDraws().leftOut[model.GetDrawnPart(i)]) {
             continue;
         }
 

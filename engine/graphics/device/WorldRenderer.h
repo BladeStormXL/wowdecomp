@@ -112,6 +112,8 @@ struct UnreadyDraws {
     /// Drawn with WorldDraw::standIn, or by the programs of the game since CanDraw said no.
     uint32_t plainer = 0;
     uint32_t leftOut = 0;
+    /// Those that no program does, which the next frames do not draw either: CountWithoutProgram.
+    uint32_t withoutProgram = 0;
 };
 
 /**
@@ -247,6 +249,10 @@ class WorldRenderer {
      * has no room. On the main thread.
      */
     virtual void CountLeftOut(uint32_t draws) = 0;
+    /**
+     * For draws that ask for what neither a formula nor a program of the game does. On the main thread.
+     */
+    virtual void CountWithoutProgram(uint32_t draws) = 0;
 
     /**
      * On the main thread.

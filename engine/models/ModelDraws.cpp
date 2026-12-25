@@ -1,9 +1,15 @@
 #include "engine/models/ModelDraws.h"
+#include <algorithm>
+#include <cstdio>
 #include <iterator>
 #include <string>
 #include "engine/base/Jobs.h"
+#include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/graphics/shader-effects/ShaderEffectManager.h"
+#include "engine/models/M2Model.h"
+#include "engine/models/ModelBatchSurfaces.h"
+#include "engine/models/ModelFormulas.h"
 #include "engine/models/Types.h"
 
 namespace {
@@ -192,18 +198,42 @@ CShaderEffect* GetModelEffect(uint32_t textureCount, uint16_t effect, bool secon
     return GetCombinedEffect(textureCount, M2COMBINER_MOD << 4 | M2COMBINER_MOD, secondCoordinates);
 }
 
-std::unique_ptr<const ModelDraws> MakeModelDraws(const ModelData& model, const ModelSkin& skin) {
+std::unique_ptr<const ModelDraws> MakeModelDraws(const ModelData& model, const ModelSkin& skin, const char* name) {
     JOBS_ASSERT_SERIAL();
     auto draws = std::make_unique<ModelDraws>();
     draws->drawn = FindDrawnBatches(model, skin);
     draws->effects.reserve(draws->drawn.batches.size());
+    draws->leftOut.reserve(draws->drawn.batches.size());
     draws->numbers.assign(skin.batches.size(), ModelDraws::NONE);
+    std::string leftOut;
 
     for (uint32_t i = 0; i < draws->drawn.batches.size(); i++) {
         const ModelBatch& batch = draws->drawn.batches[i].batch;
         const std::span<const ModelTextureStage> stages = draws->drawn.Stages(batch);
         draws->numbers[draws->drawn.batches[i].place] = i;
-        draws->effects.push_back(batch.flags & ModelBatch::F_STOCK_EFFECT ? GetModelEffect(batch.stageCount, batch.effect, stages.size() == 1 && stages[0].coordinates) : nullptr);
+
+        if (batch.flags & ModelBatch::F_STOCK_EFFECT) {
+            draws->effects.push_back(GetModelEffect(batch.stageCount, batch.effect, stages.size() == 1 && stages[0].coordinates));
+            draws->leftOut.push_back(false);
+            continue;
+        }
+
+        const ModelSurface surface = MakeBatchSurface(model, draws->drawn, batch);
+        const std::optional<StockEffect> effect = FindStockEffect(surface);
+        GxVk::MaterialGpu material = {};
+        draws->effects.push_back(effect ? GetModelEffect(effect->textureCount, effect->effect, effect->effect & ModelBatch::EFFECT_SECOND_COORDINATES) : nullptr);
+        // The formulas are for what hides what is behind it.
+        draws->leftOut.push_back(!SetModelMaterial(material, surface) || (!draws->effects.back() && CM2Model::IsBatchTransparent(model, batch, 1.0f)));
+
+        if (draws->leftOut.back()) {
+            char text[64];
+            snprintf(text, sizeof(text), "%s%u textures, effect 0x%04X, blend %u", leftOut.empty() ? "" : "; ", batch.stageCount, batch.effect, static_cast<uint32_t>(surface.blend));
+            leftOut += leftOut.find(text) == std::string::npos ? text : "";
+        }
+    }
+
+    if (!leftOut.empty()) {
+        CGxDevice::Log("Model: %s: %u of %u batches are not drawn: %s", name, static_cast<uint32_t>(std::ranges::count(draws->leftOut, true)), static_cast<uint32_t>(draws->leftOut.size()), leftOut.c_str());
     }
 
     // Only a stock skin says how many bones a draw may name.
