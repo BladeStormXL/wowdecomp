@@ -56,7 +56,8 @@ struct Translation {
  * shared arrays (Layout.h). The barycentric coordinates read as zero. A pixel program that discards keeps its
  * derivatives (it demotes itself to a helper).
  *
- * May be called from any thread at the same time. Nothing is printed and nothing is kept between calls.
+ * May be called from any thread at the same time. Nothing is printed, and nothing of a program is kept for the next: only
+ * memory to work in, bounded (MAX_KEPT_TRANSLATOR_MEMORY).
  *
  * A program whose bytes changed by accident is refused for its digest. One that was altered on purpose, with its
  * digest made right again, reaches the translator, which was not written for such code: it can end the process.
@@ -68,6 +69,22 @@ struct Translation {
  *         also a program of another stage than vertex and pixel
  */
 bool Translate(std::span<const std::byte> program, const TranslateOptions& options, Translation& translation, std::string* reason);
+
+/**
+ * A thread that translates keeps the memory the translator worked in for its next program, this much at most. It gives
+ * it back when it ends, or when it calls ReleaseTranslatorMemory. Only the thread itself can give back what it keeps: a
+ * pool of threads that has no more to translate for a while calls ReleaseTranslatorMemory from each of its workers.
+ *
+ * Translate is not to be called from the destructor of a thread_local object: what the thread then keeps may not be given
+ * back.
+ */
+constexpr size_t MAX_KEPT_TRANSLATOR_MEMORY = size_t{ 8 } << 20;
+
+/// The bytes all the threads keep so at this time.
+size_t KeptTranslatorMemory();
+
+/// Gives back what the calling thread keeps: for a thread that goes on living and has nothing more to translate for a while.
+void ReleaseTranslatorMemory();
 
 /**
  * What tells a translation from every other one: the program, the options and VERSION. The same on every machine
