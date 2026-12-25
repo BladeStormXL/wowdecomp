@@ -10,7 +10,7 @@
 #include "game/data/names/NameCache.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/items/Bag_C.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/GameUI.h"
@@ -237,7 +237,7 @@ static void AucNotifyCallback(int32_t id, const WOWGUID& guid, void* param, bool
 
     if (success) {
         char name[256];
-        CGItem_C::BuildItemName(name, sizeof(name), id, info->m_randomPropertyID);
+        Items::BuildItemName(name, sizeof(name), id, info->m_randomPropertyID);
         CGGameUI::DisplayError(static_cast<UIErrors>(info->m_error), name);
     }
 
@@ -1042,35 +1042,35 @@ void CGAuctionHouse::SortBidderList(int32_t column) {
     CGAuctionHouse::ApplyBidderSort();
 }
 
-bool CGAuctionHouse::IsSellItemValid(CGItem_C* item, BOOL showError) {
+bool CGAuctionHouse::IsSellItemValid(Item item, BOOL showError) {
     UIErrors error;
     WOWGUID none = WOWGUID();
-    ItemStats_C* stats = g_itemDBCache.GetRecord(item->m_obj->m_entryID, none, nullptr, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), none, nullptr, nullptr, false);
 
     if (!stats) {
         error = ERR_ITEM_NOT_FOUND;
-    } else if (item->GetMaxDurability() && item->GetDurability() < item->GetMaxDurability()) {
+    } else if (Items::GetMaxDurability(item) && Items::GetDurability(item) < Items::GetMaxDurability(item)) {
         error = ERR_AUCTION_REPAIR_ITEM;
-    } else if (stats->m_spellId[0] && item->m_item->m_itemFieldSpellCharges[0] != stats->m_spellCharges[0]) {
+    } else if (stats->m_spellId[0] && item.Fields().m_itemFieldSpellCharges[0] != stats->m_spellCharges[0]) {
         error = ERR_AUCTION_USED_CHARGES;
-    } else if (item->IsBound()) {
+    } else if (Items::IsBound(item)) {
         error = stats->m_bonding != ITEM_BINDING::ITEM_BINDING_QUEST ? ERR_AUCTION_BOUND_ITEM : ERR_AUCTION_QUEST_ITEM;
-    } else if (item->GetItemStaticFlags(0) & ITEM_STATIC_FLAGS::ITEM_FLAG_CONJURED) {
+    } else if (Items::GetItemStaticFlags(item, 0) & ITEM_STATIC_FLAGS::ITEM_FLAG_CONJURED) {
         error = ERR_AUCTION_CONJURED_ITEM;
-    } else if (((item->GetItemStaticFlags(0) & ITEM_STATIC_FLAGS::ITEM_FLAG_REAL_DURATION) && static_cast<int32_t>(stats->m_duration) > 0) || stats->m_holidayId) {
+    } else if (((Items::GetItemStaticFlags(item, 0) & ITEM_STATIC_FLAGS::ITEM_FLAG_REAL_DURATION) && static_cast<int32_t>(stats->m_duration) > 0) || stats->m_holidayId) {
         error = ERR_AUCTION_LIMITED_DURATION_ITEM;
-    } else if (item->m_item->m_itemFieldDuration) {
+    } else if (item.Fields().m_itemFieldDuration) {
         error = ERR_AUCTION_LIMITED_DURATION_ITEM;
-    } else if (item->IsZoneBound() || item->IsInstanceBound()) {
+    } else if (Items::IsZoneBound(item) || Items::IsInstanceBound(item)) {
         error = ERR_AUCTION_CONJURED_ITEM;
     } else {
-        const CGBag_C* bag;
+        const CGBag_C* bag = item.Bag();
 
-        if ((item->m_obj->m_type & TYPE_CONTAINER) && (bag = static_cast<const CGItem_C*>(item)->GetBag()) && bag->GetNumItems()) {
+        if (bag && bag->GetNumItems()) {
             error = ERR_AUCTION_BAG;
-        } else if (item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
+        } else if (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
             error = ERR_AUCTION_WRAPPED_ITEM;
-        } else if (item->GetItemStaticFlags(0) & ITEM_STATIC_FLAGS::ITEM_FLAG_HAS_LOOT) {
+        } else if (Items::GetItemStaticFlags(item, 0) & ITEM_STATIC_FLAGS::ITEM_FLAG_HAS_LOOT) {
             error = ERR_AUCTION_LOOT_ITEM;
         } else {
             return true;
@@ -1529,14 +1529,14 @@ void CGAuctionHouse::AuctionItemExpired(int32_t auctionID) {
     }
 }
 
-static int32_t FindSellItemsCallback(const CGItem_C* item, void* param) {
+static int32_t FindSellItemsCallback(Item item, void* param) {
     AuctionFindItemsParam* find = static_cast<AuctionFindItemsParam*>(param);
 
-    if (static_cast<int32_t>(item->m_obj->m_entryID) != find->m_itemId || !CGAuctionHouse::IsSellItemValid(const_cast<CGItem_C*>(item), 0)) {
+    if (static_cast<int32_t>(item.Entry()) != find->m_itemId || !CGAuctionHouse::IsSellItemValid(item, 0)) {
         return 0;
     }
 
-    find->m_total += item->m_item->m_itemFieldStackCount;
+    find->m_total += item.Fields().m_itemFieldStackCount;
 
     if (find->m_collect) {
         if (CGAuctionHouse::m_numSellItems >= CGAuctionHouse::MAX_SELL_ITEMS) {
@@ -1544,8 +1544,8 @@ static int32_t FindSellItemsCallback(const CGItem_C* item, void* param) {
             return 1;
         }
 
-        CGAuctionHouse::m_sellItems[CGAuctionHouse::m_numSellItems].m_guid = item->m_obj->m_guid;
-        CGAuctionHouse::m_sellItems[CGAuctionHouse::m_numSellItems].m_count = item->m_item->m_itemFieldStackCount;
+        CGAuctionHouse::m_sellItems[CGAuctionHouse::m_numSellItems].m_guid = item.Guid();
+        CGAuctionHouse::m_sellItems[CGAuctionHouse::m_numSellItems].m_count = item.Fields().m_itemFieldStackCount;
         CGAuctionHouse::m_numSellItems++;
     }
 
@@ -1563,14 +1563,14 @@ int32_t FindItemForAuction(WOWGUID item, uint32_t count) {
         return 0;
     }
 
-    CGItem_C* sellItem = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__));
+    Item sellItem = Item::Find(item);
 
     if (!sellItem) {
         return 0;
     }
 
     AuctionFindItemsParam find;
-    find.m_itemId = sellItem->m_obj->m_entryID;
+    find.m_itemId = sellItem.Entry();
     find.m_wanted = count;
     find.m_total = 0;
     find.m_collect = true;
@@ -1794,7 +1794,7 @@ int32_t CGAuctionHouse::OnBidderNotification(void* param, NETMESSAGE msgId, uint
     }
 
     char name[256];
-    CGItem_C::BuildItemName(name, sizeof(name), itemID, randomPropertyID);
+    Items::BuildItemName(name, sizeof(name), itemID, randomPropertyID);
 
     if (bid) {
         if (stats) {
@@ -1913,7 +1913,7 @@ int32_t CGAuctionHouse::OnOwnerNotification(void* param, NETMESSAGE msgId, uint3
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemID, none, nullptr, nullptr, false);
     if (stats) {
         char name[256];
-        CGItem_C::BuildItemName(name, sizeof(name), itemID, randomPropertyID);
+        Items::BuildItemName(name, sizeof(name), itemID, randomPropertyID);
 
         if (bid) {
             CGGameUI::DisplayError(ERR_AUCTION_SOLD_S, name);
@@ -1947,7 +1947,7 @@ int32_t CGAuctionHouse::OnAuctionRemovedNotification(void* param, NETMESSAGE msg
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemID, none, nullptr, nullptr, false);
     if (stats) {
         char name[256];
-        CGItem_C::BuildItemName(name, sizeof(name), itemID, randomPropertyID);
+        Items::BuildItemName(name, sizeof(name), itemID, randomPropertyID);
         CGGameUI::DisplayError(ERR_AUCTION_REMOVED_S, name);
     } else {
         AuctionNotifyInfo* info = static_cast<AuctionNotifyInfo*>(SMemAlloc(sizeof(AuctionNotifyInfo), __FILE__, __LINE__, 0));
@@ -2704,10 +2704,10 @@ static int32_t Script_CalculateAuctionDeposit(lua_State* L) {
 
     const AuctionHouseRec* rec = g_auctionHouseDB.GetRecord(CGAuctionHouse::m_auctionHouseID);
     WOWGUID sellItem;
-    CGItem_C* item;
+    Item item;
     ItemStats_C* stats;
 
-    if (!rec || !(sellItem = CGAuctionHouse::m_sellItem) || !(item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGAuctionHouse::m_sellItem, TYPE_ITEM, __FILE__, __LINE__))) || !(stats = g_itemDBCache.GetRecord(item->m_obj->m_entryID, sellItem, AuctionSellItemQueryCallback, nullptr, false))) {
+    if (!rec || !(sellItem = CGAuctionHouse::m_sellItem) || !(item = Item::Find(CGAuctionHouse::m_sellItem)) || !(stats = g_itemDBCache.GetRecord(item.Entry(), sellItem, AuctionSellItemQueryCallback, nullptr, false))) {
         lua_pushnumber(L, 0.0);
         return 1;
     }
@@ -2719,7 +2719,7 @@ static int32_t Script_CalculateAuctionDeposit(lua_State* L) {
     if (lua_isnumber(L, 2)) {
         count = static_cast<int32_t>(lua_tonumber(L, 2));
     } else {
-        count = item->m_item->m_itemFieldStackCount;
+        count = item.Fields().m_itemFieldStackCount;
     }
 
     lua_pushnumber(L, CalculateAuctionDeposit(rec->m_depositRate, count * stats->m_sellPrice, runTime));
@@ -2732,7 +2732,7 @@ static int32_t Script_ClickAuctionSellItemButton(lua_State* L) {
     uint32_t slot;
     CGGameUI::GetCursorItem(item, container, slot);
 
-    CGItem_C* object = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__));
+    Item object = Item::Find(item);
 
     if (object && !CGAuctionHouse::IsSellItemValid(object, 1)) {
         return 0;
@@ -2828,11 +2828,11 @@ static int32_t Script_GetAuctionItemInfo(lua_State* L) {
     }
 
     char name[256];
-    CGItem_C::BuildItemName(name, sizeof(name), auction->m_itemID, auction->m_randomPropertyID);
+    Items::BuildItemName(name, sizeof(name), auction->m_itemID, auction->m_randomPropertyID);
     lua_pushstring(L, name);
 
     char texture[260];
-    CGItem_C::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
+    Items::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
     lua_pushstring(L, texture);
 
     lua_pushnumber(L, auction->m_count);
@@ -2999,10 +2999,10 @@ static int32_t Script_CloseAuctionHouse(lua_State* L) {
 
 static int32_t Script_GetAuctionSellItemInfo(lua_State* L) {
     WOWGUID sellItem = CGAuctionHouse::m_sellItem;
-    CGItem_C* item;
+    Item item;
     ItemStats_C* stats;
 
-    if (!sellItem || !(item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGAuctionHouse::m_sellItem, TYPE_ITEM, __FILE__, __LINE__))) || !(stats = g_itemDBCache.GetRecord(item->m_obj->m_entryID, sellItem, AuctionSellItemQueryCallback, nullptr, false))) {
+    if (!sellItem || !(item = Item::Find(CGAuctionHouse::m_sellItem)) || !(stats = g_itemDBCache.GetRecord(item.Entry(), sellItem, AuctionSellItemQueryCallback, nullptr, false))) {
         lua_pushnil(L);
         lua_pushnil(L);
         lua_pushnumber(L, 1.0);
@@ -3016,14 +3016,14 @@ static int32_t Script_GetAuctionSellItemInfo(lua_State* L) {
     }
 
     char name[256];
-    item->GetFullItemName(name, sizeof(name));
+    Items::GetFullItemName(item, name, sizeof(name));
     lua_pushstring(L, name);
 
     char texture[260];
-    CGItem_C::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
+    Items::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
     lua_pushstring(L, texture);
 
-    lua_pushnumber(L, item->m_item->m_itemFieldStackCount);
+    lua_pushnumber(L, item.Fields().m_itemFieldStackCount);
     lua_pushnumber(L, stats->m_quality);
 
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
@@ -3035,10 +3035,10 @@ static int32_t Script_GetAuctionSellItemInfo(lua_State* L) {
         lua_pushnil(L);
     }
 
-    lua_pushnumber(L, stats->m_sellPrice * item->m_item->m_itemFieldStackCount);
+    lua_pushnumber(L, stats->m_sellPrice * item.Fields().m_itemFieldStackCount);
     lua_pushnumber(L, stats->m_sellPrice);
     lua_pushnumber(L, stats->m_stackable);
-    lua_pushnumber(L, FindSellableItems(item->m_obj->m_entryID));
+    lua_pushnumber(L, FindSellableItems(item.Entry()));
     return CGAuctionHouse::NUM_SELL_ITEM_INFO_RESULTS;
 }
 
@@ -3055,25 +3055,25 @@ static int32_t Script_StartAuction(lua_State* L) {
         return 0;
     }
 
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGAuctionHouse::m_sellItem, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(CGAuctionHouse::m_sellItem);
 
     if (!item) {
         return 0;
     }
 
     WOWGUID none = WOWGUID();
-    ItemStats_C* stats = g_itemDBCache.GetRecord(item->m_obj->m_entryID, none, nullptr, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), none, nullptr, nullptr, false);
 
     if (!stats) {
         return 0;
     }
 
-    if (item->GetMaxDurability() && item->GetDurability() < item->GetMaxDurability()) {
+    if (Items::GetMaxDurability(item) && Items::GetDurability(item) < Items::GetMaxDurability(item)) {
         CGGameUI::DisplayError(ERR_AUCTION_REPAIR_ITEM);
         return 0;
     }
 
-    if (stats->m_spellId[0] && item->m_item->m_itemFieldSpellCharges[0] != stats->m_spellCharges[0]) {
+    if (stats->m_spellId[0] && item.Fields().m_itemFieldSpellCharges[0] != stats->m_spellCharges[0]) {
         CGGameUI::DisplayError(ERR_AUCTION_USED_CHARGES);
         return 0;
     }
@@ -3099,7 +3099,7 @@ static int32_t Script_StartAuction(lua_State* L) {
         numStacks = static_cast<uint32_t>(lua_tonumber(L, 5));
     }
 
-    if (static_cast<uint32_t>(item->m_item->m_itemFieldStackCount) >= stackSize && numStacks <= 1) {
+    if (static_cast<uint32_t>(item.Fields().m_itemFieldStackCount) >= stackSize && numStacks <= 1) {
         CDataStore msg;
         msg.Put(static_cast<uint32_t>(CMSG_AUCTION_SELL_ITEM));
         msg.Put(auctioneer.m_guid);

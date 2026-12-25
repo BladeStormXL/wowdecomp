@@ -85,11 +85,11 @@ enum class ModelBlend : uint8_t {
     AddedOver = 7,
 };
 
-/// The two clients number the shaders of their files alike but do not mean the same by them.
+/// The files of the two games number their shaders alike but do not mean the same by them.
 enum class ModelNumbering : uint8_t {
-    /// The files of the newer clients.
+    /// The files of the newer game.
     Newer,
-    /// Those of 3.3.5, where the client itself makes the number from the blend, the combiners and the coordinates.
+    /// Those of 3.3.5, which name a blend, a combiner for each texture and its coordinates: the number is made from them.
     Stock,
 };
 
@@ -136,12 +136,12 @@ struct ModelMaterial {
     ModelNumbering numbering = ModelNumbering::Newer;
     uint8_t textureCount = 1;
     ModelBlend blend = ModelBlend::Opaque;
-    /// The flags of the material: 0x1 no light. The 3.3.5 client sets it for every blend from Multiplied on, whatever the file
-    /// says; the filling does what is given here. That client ends at MultipliedTwice, so no light on AddedOver is a guess.
+    /// The flags of the material: 0x1 no light. In 3.3.5 every blend from Multiplied on is drawn without light, whatever the
+    /// file says; the filling does what is given here. Its blends end at MultipliedTwice, so no light on AddedOver is a guess.
     bool unlit = false;
-    /// 0x2: none of the fogs of the frame or of the group. The 3.3.5 client does so; that the newer ones do is a guess. The grid
-    /// of lit fog stays: a pass puts it over all that writes a depth whatever its flags, so the batches that read it
-    /// themselves do as well.
+    /// 0x2: none of the fogs of the frame or of the group. It is so in 3.3.5; for the newer files it is a
+    /// guess. The grid of lit fog stays: a pass puts it over all that writes a depth whatever its flags, so the batches that
+    /// read it themselves do as well.
     bool unfogged = false;
     /// 0x1000: the edge fades where it comes near what is behind it. Blended batches alone. The records of
     /// the files that say how it fades name materials with this flag and no other.
@@ -207,7 +207,7 @@ struct ModelState {
     float fogShare = 1.0f;
 };
 
-/// Three rows of four: what gives number i of a place is row i multiplied with (place, 1), as the client lays its bones.
+/// Three rows of four: what gives number i of a place is row i multiplied with (place, 1).
 struct ModelBone {
     std::array<float, 12> rows = { 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f };
 };
@@ -325,7 +325,7 @@ enum class ModelChoice : uint8_t {
     Textures,
     /// A blend past the last one of the files.
     Blend,
-    /// Stock files: the client merged the batch into another one and draws nothing for it.
+    /// Stock files: the number 0x8000, which marks a batch that another one draws with its own. Nothing is drawn for it.
     Merged,
     /// Stock files: a way to combine that no newer shader has. One texture that is a decal, added, doubled or faded; two
     /// where the second is added whole on a batch that is not opaque, or that go by Add_Mod or Mod2x_Mod2x.
@@ -466,8 +466,8 @@ bool FillModelLight(const SceneFrame& frame, const ModelPlacement& copy, std::sp
 /**
  * Pixel stage, a block for each draw: how the alpha is used, the fogs, the weights of the textures, and the light of each copy.
  *
- * What multiplies the picture leads to white, or to the grey that changes nothing, as the client has it: by the fogs of the
- * list where the frame or the state has some, and the grid of lit fog is not read then; by the grid else.
+ * What multiplies the picture leads to white, or to the grey that changes nothing, so that it fades away in the fog:
+ * by the fogs of the list where the frame or the state has some, and the grid of lit fog is not read then; by the grid else.
  *
  * @param copies  1 to MODEL_MAX_COPIES; ModelSurfaceBytes(count) are written
  * @return false also when there are none or too many

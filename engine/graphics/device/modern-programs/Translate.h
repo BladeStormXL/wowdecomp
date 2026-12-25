@@ -72,7 +72,7 @@ struct Translation {
  *   every program;
  * - all else comes from operator new: what holds the parsed program and the converter, the lists of the pieces, the words
  *   given and what the steps after the translator keep, the reason. One that lacks leaves by std::bad_alloc where operator
- *   new throws. Where it ends the process instead, as the client's does (engine/storm/SMem.cpp), the process ends there.
+ *   new throws. Where the caller has replaced it by one that ends the process instead, the process ends there.
  * Neither covers a system that ends the process instead of refusing memory, nor the stack, which is not memory that is
  * asked for.
  *
@@ -102,8 +102,8 @@ size_t KeptTranslatorMemory();
 void ReleaseTranslatorMemory();
 
 /**
- * Takes the translator's pieces from other functions than malloc and free: for a test that makes a piece lack. The client
- * never calls it. To call while no thread translates or keeps a piece, since a piece goes back to the functions of the time
+ * Takes the translator's pieces from other functions than malloc and free: for a test that makes a piece lack, and for
+ * nothing else. To call while no thread translates or keeps a piece, since a piece goes back to the functions of the time
  * it is given back.
  *
  * @param take  gives null when it has no memory; null in its place: malloc

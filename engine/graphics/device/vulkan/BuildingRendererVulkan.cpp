@@ -57,6 +57,8 @@ SunMapsView BuildingRendererVulkan::FindSunMaps(const BuildingSunMaps& sun) {
 
     view.count = sun.count;
     view.isFirstForMoving = sun.isFirstForMoving;
+    view.isWhole = sun.isWhole;
+    view.farthest = sun.farthest;
     return view;
 }
 

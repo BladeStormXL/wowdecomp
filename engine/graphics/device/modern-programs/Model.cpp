@@ -279,7 +279,7 @@ ModelChoice FromStock(uint32_t shader, uint32_t textures, ModelBlend blend, uint
         return ModelChoice::Chosen;
     }
 
-    // The client draws every other pair as a plain product, and drops the mirrors with the rest of the number.
+    // In 3.3.5 every other pair is drawn as a plain product, without its mirrors.
     newer = OPERATION_MOD << SHADER_FIRST_SHIFT | OPERATION_MOD | SHADER_SECOND_SET;
     return ModelChoice::Chosen;
 }

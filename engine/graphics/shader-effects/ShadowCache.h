@@ -69,6 +69,30 @@ struct CShadowCacheQueryData {
     CShadowCacheQueryData();
 };
 
+/**
+ * Maps fitted to what the camera sees, in place of squares around the player: each is read up to a distance along the
+ * view, and holds all that casts on its part of the view.
+ */
+struct ShadowFit {
+    bool on = false;
+    /// 1 to CShadowCache::NUM_MAPS.
+    uint32_t maps = 0;
+    /// Texels on a side of each map.
+    uint32_t size = 0;
+    /// The readers take many points around a place, for a soft edge, and mix two maps where they meet.
+    bool soft = false;
+    bool blend = false;
+    /// How wide a soft edge is across the light, in yards, from a tenth of the shadow to nine tenths: the same whatever the map,
+    /// its size and the distance.
+    float softEdge = 0.0f;
+    /// That of a straight edge read in a disc of radius 1.
+    static constexpr float DISC_EDGE = 1.374f;
+    /// The distance along the view at which the last map ends, in yards.
+    float reach = 0.0f;
+
+    bool operator==(const ShadowFit&) const = default;
+};
+
 class CShadowCache {
     public:
     static const float s_bandRadius[3];
@@ -91,6 +115,12 @@ class CShadowCache {
     static ShadowRenderCallback s_renderCallback;
     static EShadowMode s_shadowMode;
     static C4Vector s_shadowMatrices[12];
+    /// Fitted to the view: the square of the map of the interiors, around the player, and what it is read with. Otherwise it
+    /// is that of the detail map.
+    static CShadowBand s_intSquare;
+    static C4Vector s_intShadowMatrix[3];
+    /// The number of that square for the matrix callback.
+    static constexpr int32_t INTERIOR_BAND = -2;
     /// The number of shadow maps an exterior has: the detail map (s_extDynShadow), then the bands.
     static const uint32_t NUM_MAPS = 4;
     /// The last of them, drawn over several frames: each has a spare static map, to be drawn while the other is in use.
@@ -101,10 +131,30 @@ class CShadowCache {
     static uint32_t s_staticMargin;
     /// Whether to keep them apart, for the modes that draw every caster each frame.
     static BOOL s_useStaticShadows;
+    /// How many maps fitted to the view, from the nearest on, have no static map and are drawn whole each frame.
+    static uint32_t s_wholeEachFrame;
     /// Draws the maps in place of Update when there are static ones.
     static ShadowUpdateCallback s_updateCallback;
     /// Grows each time the content of the maps is lost.
     static uint32_t s_generation;
+    /// What is asked of the maps fitted to the view, and whether they are in use: only for the modes with maps of the
+    /// world, with depth maps and an update callback.
+    static ShadowFit s_fit;
+    static bool IsFitted();
+    /// The depth texture of a map of the outside, the one that is whole. One that is not in use is where the last one is, and has
+    /// none: it is that of the last one.
+    static HTEXTURE GetOutsideMap(uint32_t map);
+    /// The update callback draws the maps: they are fitted to the view, or they have static ones.
+    static bool UsesUpdateCallback();
+    /// The maps in use, the smallest part of the world first. NUM_MAPS unless they are fitted to the view.
+    static uint32_t s_mapCount;
+    /// The first of the maps of many casters, drawn over several frames, each with a spare static map: the last
+    /// NUM_FAR_MAPS, but never the first map. s_mapCount when there is none.
+    static uint32_t FirstFarMap();
+    /// Fitted to the view: up to which distance along the view each map is read.
+    static float s_splits[NUM_MAPS];
+    /// Fitted to the view: what a reader takes off its depth in each map, in the units of the world.
+    static float s_depthOffsets[NUM_MAPS];
     static float s_shadowScale;
     static uint32_t s_shadowSize;
     static const char* s_shadowModeDescs[NUM_SHADOW_MODES + 1];
@@ -131,7 +181,10 @@ class CShadowCache {
     static void SetFrustumCallback(ShadowFrustumCallback callback);
     static void SetMatrixCallback(ShadowMatrixCallback callback);
     static void SetUpdateCallback(ShadowUpdateCallback callback);
-    static void SetUseStaticShadows(BOOL use);
+    /// @param wholeEachFrame  see s_wholeEachFrame
+    static void SetUseStaticShadows(BOOL use, uint32_t wholeEachFrame);
+    /// The maps are made again when it changes what they are.
+    static void SetFit(const ShadowFit& fit);
     static void SetQueryCallback(ShadowQueryCallback callback);
     static void SetRenderCallback(ShadowRenderCallback callback);
     static void SetShadowMapDetailDoodad();

@@ -125,7 +125,7 @@ enum class BuildingBlend : uint8_t {
     Blended,
     /// Added, times the alpha: the blending multiplies by it, not the program. Drawn after the opaque ones, without writing
     /// depth. The fogs and the grid of lit fog only darken it: what is behind has their colour already. The programs
-    /// have both ways and the files name none; the client fogs the models it adds with black, and this is the same. The
+    /// have both ways and the files name none: a fog of black is taken, which adds nothing where it is whole. The
     /// fogs lessen the alpha as well, the grid the colour alone.
     Added,
 };

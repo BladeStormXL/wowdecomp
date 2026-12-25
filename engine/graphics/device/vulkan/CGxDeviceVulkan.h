@@ -149,6 +149,8 @@ class CGxDeviceVulkan : public CGxDevice {
     Targets m_targets;
     /// Rendering is open on the draws' command buffer.
     bool m_inPass = false;
+    /// DeviceSetDepthSlopeBias.
+    float m_depthSlopeBias = 0.0f;
     /**
      * The prepass of the passes over the screen. While it is open IPassBegin opens a rendering into its two pictures, with the depth of
      * the targets or one of its own, in place of the pass of the targets.
@@ -360,6 +362,7 @@ class CGxDeviceVulkan : public CGxDevice {
     void DeviceResolveDepthBuffer(CGxTex* texture) override;
     void DeviceCopyTex(CGxTex* source, uint32_t sourcePlane, CGxTex* dest, uint32_t destPlane) override;
     void DeviceCopyDepth(CGxTex* source, CGxTex* dest, const DepthCopy* copies, uint32_t count) override;
+    void DeviceSetDepthSlopeBias(float texels) override;
     int32_t TexCopy(CGxTex* dest, const C2iVector& destPos, const C2iVector& sourcePos, const C2iVector& size, uint32_t level, uint32_t plane) override;
     int32_t TexStretch(CGxTex* dest, const CiRect* destRect, const CiRect* sourceRect, uint32_t level, uint32_t face) override;
     void DeviceReadPixels(CiRect& rect, TSGrowableArray<CImVector>& pixels) override;

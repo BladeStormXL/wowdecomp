@@ -8,7 +8,7 @@
 #include "game/data/cache/PageTextCache.h"
 #include "game/entities/items/Bag_C.h"
 #include "game/entities/game-objects/GameObject_C.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/chat/ChatFrame.h"
@@ -87,8 +87,8 @@ void CGItemText::DisplayText(const WOWGUID& guid, int32_t translate) {
     WOWGUID player = ClntObjMgrGetActivePlayer();
     QuestParserParseText(page->m_text, buffer, sizeof(buffer), player, nullptr, 0);
 
-    if (object->m_obj->m_type & TYPE_ITEM) {
-        if (static_cast<CGItem_C*>(object)->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_TRANSLATED) {
+    if (Item item = Item::From(object)) {
+        if (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_TRANSLATED) {
             SStrCopy(CGItemText::m_text, buffer, sizeof(CGItemText::m_text));
         } else {
             WOWGUID none = WOWGUID();
@@ -151,7 +151,8 @@ void CGItemText::SetItem(const WOWGUID& guid, BOOL refresh) {
     }
 
     int32_t page = object->GetPageTextID(CGItemText::ItemTextCallback);
-    bool hasText = (object->m_obj->m_type & TYPE_ITEM) && (static_cast<CGItem_C*>(object)->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_HAS_ITEM_TEXT);
+    Item item = Item::From(object);
+    bool hasText = item && (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_HAS_ITEM_TEXT);
     CGItemText::m_hasItemText = hasText;
 
     if (!page && !hasText) {
@@ -175,7 +176,7 @@ void CGItemText::SetItem(const WOWGUID& guid, BOOL refresh) {
     CGGameUI::SetInteractTarget(guid);
     FrameScript_SignalEvent(SCRIPT_EVENT_ITEM_TEXT_BEGIN, nullptr);
 
-    if (!(object->m_obj->m_type & TYPE_ITEM) || CGItemText::m_hasItemText || (static_cast<CGItem_C*>(object)->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_TRANSLATED)) {
+    if (!item || CGItemText::m_hasItemText || (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_TRANSLATED)) {
         CGItemText::DisplayText(guid, 1);
         return;
     }
@@ -186,7 +187,8 @@ void CGItemText::SetItem(const WOWGUID& guid, BOOL refresh) {
         return;
     }
 
-    CGItem_C* container = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(static_cast<CGItem_C*>(object)->m_item->m_itemFieldContained, TYPE_OBJECT, __FILE__, __LINE__));
+    // A bag, or the player themselves.
+    CGObject_C* container = ClntObjMgrObjectPtr(item.Fields().m_itemFieldContained, TYPE_OBJECT, __FILE__, __LINE__);
 
     if (!container) {
         return;
@@ -195,7 +197,7 @@ void CGItemText::SetItem(const WOWGUID& guid, BOOL refresh) {
     int32_t slot = container->GetBag()->FindItemSlot(object->m_obj->m_guid);
 
     if (slot >= 0) {
-        player->ReadItem(static_cast<CGItem_C*>(object)->m_item->m_itemFieldContained, slot);
+        player->ReadItem(item.Fields().m_itemFieldContained, slot);
     }
 }
 
@@ -242,10 +244,10 @@ static int32_t Script_ItemTextHasNextPage(lua_State* L) {
 }
 
 static int32_t Script_ItemTextGetCreator(lua_State* L) {
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGItemText::m_itemGUID, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(CGItemText::m_itemGUID);
     NameCache* name;
 
-    if (item && item->m_item->m_itemFieldCreator && (name = g_nameDBCache.GetRecord(item->m_item->m_itemFieldCreator.m_guid, item->m_obj->m_guid, CGItemText::ItemTextCallback, nullptr, false))) {
+    if (item && item.Fields().m_itemFieldCreator && (name = g_nameDBCache.GetRecord(item.Fields().m_itemFieldCreator.m_guid, item.Guid(), CGItemText::ItemTextCallback, nullptr, false))) {
         lua_pushstring(L, name->m_name);
         return 1;
     }
