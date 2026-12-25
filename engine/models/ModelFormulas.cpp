@@ -212,9 +212,9 @@ std::optional<StockEffect> FindStockEffect(const ModelSurface& surface) {
     const bool secondSet = !(reading->unread & 1u << (GXVK_INPUT_TEXCOORD0 + 1));
 
     switch (reading->formula) {
-        case GXVK_FORMULA_MODEL_OPAQUE_MOD2X_NA_ALPHA: return StockEffect{ M2Batch::SHADER_ID::SPECIAL_OPAQUE_MOD2XNA_ALPHA, 2 };
-        case GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA: return secondSphere && !firstSphere ? std::optional(StockEffect{ M2Batch::SHADER_ID::SPECIAL_OPAQUE_ADDALPHA, 2 }) : std::nullopt;
-        case GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA_ALPHA: return StockEffect{ M2Batch::SHADER_ID::SPECIAL_OPAQUE_ADDALPHA_ALPHA, 2 };
+        case GXVK_FORMULA_MODEL_OPAQUE_MOD2X_NA_ALPHA: return StockEffect{ ModelBatch::EFFECT_STOCK_OPAQUE_MOD2X_NA_ALPHA, 2 };
+        case GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA: return secondSphere && !firstSphere ? std::optional(StockEffect{ ModelBatch::EFFECT_STOCK_OPAQUE_ADD_ALPHA, 2 }) : std::nullopt;
+        case GXVK_FORMULA_MODEL_OPAQUE_ADD_ALPHA_ALPHA: return StockEffect{ ModelBatch::EFFECT_STOCK_OPAQUE_ADD_ALPHA_ALPHA, 2 };
         default: break;
     }
 
