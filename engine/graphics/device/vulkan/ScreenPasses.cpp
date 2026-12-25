@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstring>
 #include <iterator>
+#include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/vulkan/GroundMemory.h"
 #include "engine/graphics/device/vulkan/TranslatedPrograms.h"
 #include "engine/graphics/device/world-programs/GroundRecords.h"
@@ -27,6 +28,10 @@ static_assert(Modern::RECORDS_SET == GXVK_RECORDS_SET && Modern::RECORDS_BINDING
 static_assert(Modern::RECORD_NUMBER_PUSH_OFFSET == 0);
 static_assert(Modern::PREPASS_DEPTH_TARGET == 0 && Modern::PREPASS_NORMALS_TARGET == 1);
 static_assert(Modern::OCCLUSION_LAYERS <= 1 + MORE_COLOR_TARGETS);
+static_assert(Modern::OCCLUSION_COUNT_READ_BINDING == Bindless::COUNT_BINDING && Modern::WRITTEN_SET == Bindless::WRITTEN_SET && Modern::OCCLUSION_COUNT_WRITTEN_BINDING == Bindless::WRITTEN_COUNT_BINDING);
+
+/// One whole number of 32 bits without a sign.
+constexpr VkFormat COUNT_FORMAT = VK_FORMAT_R32_UINT;
 
 VkFormat FormatOf(Modern::PictureFormat format) {
     switch (format) {
@@ -131,6 +136,10 @@ void ScreenPasses::Create(Context& context, Frames& frames, Bindless& bindless, 
     this->m_maker.Create(pipelines);
     constexpr VkFormatFeatureFlags NEEDED = VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
     this->m_hasPackedLight = (context.ImageFeatures(VK_FORMAT_B10G11R11_UFLOAT_PACK32, "R11G11B10") & NEEDED) == NEEDED;
+    constexpr VkFormatFeatureFlags COUNTED = VK_FORMAT_FEATURE_UNIFORM_TEXEL_BUFFER_BIT | VK_FORMAT_FEATURE_STORAGE_TEXEL_BUFFER_BIT;
+    VkFormatProperties count = {};
+    vkGetPhysicalDeviceFormatProperties(context.m_physicalDevice, COUNT_FORMAT, &count);
+    this->m_hasCount = (count.bufferFeatures & COUNTED) == COUNTED;
 }
 
 void ScreenPasses::Destroy() {
@@ -153,6 +162,10 @@ void ScreenPasses::Destroy() {
     this->m_context->DestroyImage(this->m_ownDepth);
     this->m_context->DestroyImage(this->m_noMaps);
     this->m_context->DestroyBuffer(this->m_records);
+    // Null ones are nothing to destroy.
+    vkDestroyBufferView(device, this->m_countView, nullptr);
+    this->m_context->DestroyBuffer(this->m_count);
+    vkDestroyDescriptorPool(device, this->m_writtenPool, nullptr);
 
     if (this->m_pool) {
         vkDestroyDescriptorPool(device, this->m_pool, nullptr);
@@ -162,6 +175,10 @@ void ScreenPasses::Destroy() {
     this->m_pairs.clear();
     this->m_made.clear();
     this->m_records = {};
+    this->m_count = {};
+    this->m_countView = VK_NULL_HANDLE;
+    this->m_writtenPool = VK_NULL_HANDLE;
+    this->m_writtenSet = VK_NULL_HANDLE;
     this->m_pool = VK_NULL_HANDLE;
     this->m_set = VK_NULL_HANDLE;
     this->m_isSetWritten = false;
@@ -240,8 +257,16 @@ void ScreenPasses::Update(std::chrono::steady_clock::time_point now) {
 }
 
 Modern::PassSettings ScreenPasses::Possible(Modern::PassSettings settings) const {
-    // The highest level counts its points in a buffer the pipelines here have no place for.
-    settings.ssao = std::min(settings.ssao, 3u);
+    if (settings.ssao > 3 && !this->m_hasCount) {
+        if (!this->m_hasSaidNoCount) {
+            this->m_hasSaidNoCount = true;
+            CGxDevice::Log("Vulkan: the card has no buffer of whole numbers a pixel program can write, the occlusion is drawn at level 3 in place of %u", settings.ssao);
+        }
+
+        settings.ssao = 3;
+    }
+
+    settings.ssao = std::min(settings.ssao, 4u);
     settings.ssaoBlur = std::min(settings.ssaoBlur, 2u);
     settings.shadowMaps = std::min(settings.shadowMaps, Modern::MAX_SHADOW_MAPS);
 
@@ -381,6 +406,84 @@ bool ScreenPasses::MakePictures(uint32_t width, uint32_t height, VkSampleCountFl
     return isMade && count != 0;
 }
 
+bool ScreenPasses::MakeCount() {
+    if (!this->m_hasCount || this->m_writtenSet) {
+        return true;
+    }
+
+    const VkDevice device = this->m_context->m_device;
+
+    if (!this->m_count.handle) {
+        constexpr VkBufferUsageFlags USAGE = VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+        this->m_count = this->m_context->CreateBuffer(Modern::OCCLUSION_COUNT_BYTES, USAGE, BufferMemory::Device, "Occlusion count");
+    }
+
+    if (this->m_count.handle && !this->m_countView) {
+        VkBufferViewCreateInfo view = { VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO };
+        view.buffer = this->m_count.handle;
+        view.format = COUNT_FORMAT;
+        view.range = VK_WHOLE_SIZE;
+
+        if (!Check(vkCreateBufferView(device, &view, nullptr, &this->m_countView), "vkCreateBufferView")) {
+            this->m_countView = VK_NULL_HANDLE;
+        }
+    }
+
+    if (this->m_countView && !this->m_writtenPool) {
+        const VkDescriptorPoolSize size = { VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 1 };
+        VkDescriptorPoolCreateInfo pool = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
+        pool.maxSets = 1;
+        pool.poolSizeCount = 1;
+        pool.pPoolSizes = &size;
+
+        if (!Check(vkCreateDescriptorPool(device, &pool, nullptr, &this->m_writtenPool), "vkCreateDescriptorPool")) {
+            this->m_writtenPool = VK_NULL_HANDLE;
+        }
+    }
+
+    if (!this->m_writtenPool) {
+        return false;
+    }
+
+    const VkDescriptorSetLayout setLayout = this->m_bindless->WrittenSetLayout();
+    VkDescriptorSetAllocateInfo info = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+    info.descriptorPool = this->m_writtenPool;
+    info.descriptorSetCount = 1;
+    info.pSetLayouts = &setLayout;
+
+    if (!Check(vkAllocateDescriptorSets(device, &info, &this->m_writtenSet), "vkAllocateDescriptorSets")) {
+        this->m_writtenSet = VK_NULL_HANDLE;
+        return false;
+    }
+
+    VkWriteDescriptorSet written = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+    written.dstSet = this->m_writtenSet;
+    written.dstBinding = Bindless::WRITTEN_COUNT_BINDING;
+    written.descriptorCount = 1;
+    written.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER;
+    written.pTexelBufferView = &this->m_countView;
+    vkUpdateDescriptorSets(device, 1, &written, 0, nullptr);
+    return true;
+}
+
+void ScreenPasses::CountBecomes(VkCommandBuffer commands, CountUse from, CountUse to) {
+    constexpr VkPipelineStageFlags2 STAGES[] = { VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT };
+    constexpr VkAccessFlags2 ACCESSES[] = { VK_ACCESS_2_SHADER_READ_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT };
+    VkBufferMemoryBarrier2 barrier = { VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2 };
+    barrier.srcStageMask = STAGES[static_cast<size_t>(from)];
+    barrier.srcAccessMask = ACCESSES[static_cast<size_t>(from)];
+    barrier.dstStageMask = STAGES[static_cast<size_t>(to)];
+    barrier.dstAccessMask = ACCESSES[static_cast<size_t>(to)];
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.buffer = this->m_count.handle;
+    barrier.size = VK_WHOLE_SIZE;
+    VkDependencyInfo dependency = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
+    dependency.bufferMemoryBarrierCount = 1;
+    dependency.pBufferMemoryBarriers = &barrier;
+    vkCmdPipelineBarrier2(commands, &dependency);
+}
+
 bool ScreenPasses::MakeCommon() {
     if (this->m_isSetWritten) {
         return true;
@@ -434,7 +537,7 @@ bool ScreenPasses::MakeCommon() {
         }
     }
 
-    const bool hasAll = this->m_maskSlot && this->m_lightSlot && this->m_noMapsSlot && this->m_records.handle && this->m_pool;
+    const bool hasAll = this->m_maskSlot && this->m_lightSlot && this->m_noMapsSlot && this->m_records.handle && this->m_pool && this->MakeCount();
 
     if (hasAll) {
         const VkDescriptorSetLayout setLayout = this->m_bindless->RecordsSetLayout();
@@ -458,6 +561,17 @@ bool ScreenPasses::MakeCommon() {
             }
 
             vkUpdateDescriptorSets(this->m_context->m_device, 2, writes, 0, nullptr);
+
+            if (this->m_countView) {
+                VkWriteDescriptorSet read = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+                read.dstSet = this->m_set;
+                read.dstBinding = Bindless::COUNT_BINDING;
+                read.descriptorCount = 1;
+                read.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER;
+                read.pTexelBufferView = &this->m_countView;
+                vkUpdateDescriptorSets(this->m_context->m_device, 1, &read, 0, nullptr);
+            }
+
             this->m_isSetWritten = true;
         } else {
             this->m_set = VK_NULL_HANDLE;
@@ -819,7 +933,20 @@ bool ScreenPasses::Draw(VkCommandBuffer commands, const ScreenPassView& view) {
             targets[target] = this->TargetOf(draw.targets[target]);
         }
 
+        if (draw.writesCount) {
+            // The count starts at nothing in every frame.
+            this->CountBecomes(commands, CountUse::Read, CountUse::Cleared);
+            vkCmdFillBuffer(commands, this->m_count.handle, 0, VK_WHOLE_SIZE, 0);
+            this->CountBecomes(commands, CountUse::Cleared, CountUse::Written);
+            vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, this->m_bindless->RecordsLayout(), Bindless::WRITTEN_SET, 1, &this->m_writtenSet, 0, nullptr);
+        }
+
         this->DrawOver(commands, std::span(targets).first(draw.targetCount), draw.width, draw.height, this->m_planPipelines[i], i);
+
+        if (draw.writesCount) {
+            this->CountBecomes(commands, CountUse::Written, CountUse::Read);
+        }
+
         this->m_counts.occlusionDraws++;
     }
 

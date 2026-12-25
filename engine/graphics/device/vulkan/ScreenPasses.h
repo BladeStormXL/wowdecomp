@@ -154,6 +154,11 @@ class ScreenPasses {
     void LeavePicture(PictureState& state);
     void LeavePictures();
     bool MakeCommon();
+    /// The buffer of the count and the set it is written through. @return false when the card has them and one could not be made
+    bool MakeCount();
+    /// What the count is to the commands around it.
+    enum class CountUse : uint8_t { Read, Cleared, Written };
+    void CountBecomes(VkCommandBuffer commands, CountUse from, CountUse to);
     /// Null while it is on its way, and for good once it was refused.
     VkPipeline FindPipeline(const ModernPrograms::ProgramPair& names, std::span<const VkFormat> formats, bool isLamp);
     VkPipeline FindPipeline(const ModernPrograms::OcclusionDraw& draw);
@@ -172,6 +177,10 @@ class ScreenPasses {
     std::vector<Pair> m_pairs;
     std::vector<Made> m_made;
     bool m_hasPackedLight = false;
+    /// The card reads and writes a buffer of whole numbers as the highest level of the occlusion counts with.
+    bool m_hasCount = false;
+    /// The log has said that it does not.
+    mutable bool m_hasSaidNoCount = false;
 
     ModernPrograms::PassSettings m_settings;
     std::array<PictureState, ModernPrograms::PICTURES> m_pictures;
@@ -185,6 +194,11 @@ class ScreenPasses {
     VkDescriptorSet m_set = VK_NULL_HANDLE;
     /// It names m_records.
     bool m_isSetWritten = false;
+    /// What the highest level of the occlusion counts in, read through m_set and written through m_writtenSet.
+    Buffer m_count;
+    VkBufferView m_countView = VK_NULL_HANDLE;
+    VkDescriptorPool m_writtenPool = VK_NULL_HANDLE;
+    VkDescriptorSet m_writtenSet = VK_NULL_HANDLE;
     uint32_t m_maskSlot = 0;
     uint32_t m_lightSlot = 0;
     VkImageView m_shownMask = VK_NULL_HANDLE;
