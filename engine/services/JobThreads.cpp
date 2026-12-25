@@ -48,7 +48,9 @@ namespace {
 }
 
 uint32_t JobThreads::Count() {
-    // A job takes some hundredths of a millisecond, far less than the read before it: one thread keeps up.
+    // Most jobs take some hundredths of a millisecond, far less than the read before them, and the squares of the
+    // ground (TerrainSquares.h) up to about two milliseconds in one go, which end early when the main thread waits for a
+    // file: one thread keeps up.
     constexpr uint32_t NEEDED = 1;
     return std::max<uint32_t>(1, std::min(NEEDED, Processor::GetBackgroundThreadCount()));
 }

@@ -1,12 +1,17 @@
 #include "game/world/terrain/CMapArea.h"
 #include "game/world/terrain/TerrainRead.h"
 #include "game/world/map/MapDefs.h"
+#include <algorithm>
+#include <array>
+#include <atomic>
 #include <cstring>
 #include <memory>
+#include <span>
 #include <string>
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/console/IConsole.h"
 #include "engine/services/AsyncFile.h"
+#include "engine/services/JobThreads.h"
 #include "engine/storm/storm.h"
 #include "engine/math/geometry/CiRect.h"
 #include "engine/math/CImVector.h"
@@ -17,6 +22,8 @@
 #include "game/world/terrain/CMapChunk.h"
 #include "game/world/terrain/GroundDraw.h"
 #include "game/world/terrain/MapRenderChunk.h"
+#include "game/world/terrain/TerrainChunkNumbers.h"
+#include "game/world/terrain/TerrainSquares.h"
 #include "game/world/map/Types.h"
 #include "game/world/World.h"
 #include <cmath>
@@ -27,11 +34,12 @@
  * How a tile comes in.
  *
  * The file thread reads the bytes of its file into a block that a load owns. A job thread turns them into the
- * structures of the client, from that block and a copy of what it needs of the map, touching nothing else. The main
- * thread then attaches the result to the area: its textures, and later its chunks as the camera comes near.
+ * structures of the client, from that block and a copy of what it needs of the map, touching nothing else; while the
+ * chunks are listened to it also makes the squares of those the view covers. The main thread then attaches the result
+ * to the area: its textures, and later its chunks as the camera comes near.
  *
  * A load belongs to its area while the read runs. When the area goes first, the read is cancelled and the load goes
- * with the file object, once the threads have let go of it.
+ * with the file object, once the threads have let go of it; no more squares are made for it.
  */
 struct TerrainTileLoad {
     /// The other files of a tile in several files: its textures, what is set on it, and what is seen of it from far.
@@ -78,8 +86,14 @@ struct TerrainTileLoad {
     bool partsByNumber = false;
     Part parts[PART_COUNT];
     TerrainMapFacts facts;
-    std::unique_ptr<TerrainTile> tile;
+    std::shared_ptr<TerrainTile> tile;
     ReadReport report;
+    /// The chunks to make the squares of once the tile is read: none while nobody listens to the chunks.
+    TerrainSquares::ChunkSet squaresWanted;
+    /// Null when no chunk was wanted.
+    std::shared_ptr<TerrainSquares::Ahead> squares;
+    /// Set by the main thread when the area goes while the tile is read.
+    std::atomic<bool> dropped = false;
 
     /**
      * Makes the tile from its files, once the ground is read. The other files are read here, on the thread of the
@@ -89,6 +103,23 @@ struct TerrainTileLoad {
         if (this->parsed) {
             return;
         }
+
+        this->ParseFiles();
+
+        if (this->tile && this->squaresWanted.any() && !this->dropped) {
+            this->squares = std::make_shared<TerrainSquares::Ahead>(this->tile, this->facts.bigWeights);
+            this->squares->Make(this->squares->Ask(this->squaresWanted), &this->dropped);
+
+            if (this->dropped) {
+                this->squares.reset();
+            }
+        }
+
+        this->parsed = true;
+    }
+
+    private:
+    void ParseFiles() {
 
         const Bytes root(this->file.get(), this->size);
 
@@ -118,7 +149,6 @@ struct TerrainTileLoad {
         }
 
         this->file.reset();
-        this->parsed = true;
     }
 };
 
@@ -339,6 +369,7 @@ CMapChunk* CMapArea::PrepareChunk(int32_t x, int32_t y) {
 }
 
 void CMapArea::Update(int32_t addToScene, CiRect* chunkRect) {
+    bool squaresMade = !TerrainChunkNumbers::g_listened;
 
     for (int32_t chunkY = chunkRect->minY; chunkY <= chunkRect->maxY; chunkY++) {
         int32_t localY = chunkY & MAP_CHUNK_INDEX_MASK;
@@ -351,6 +382,11 @@ void CMapArea::Update(int32_t addToScene, CiRect* chunkRect) {
                 CMapChunk* chunk = *slot;
 
                 if (!chunk) {
+                    if (!squaresMade) {
+                        this->MakeSquaresNow(*chunkRect);
+                        squaresMade = true;
+                    }
+
                     this->PrepareChunk(localX, localY);
                     chunk = *slot;
                 }
@@ -370,6 +406,96 @@ void CMapArea::Update(int32_t addToScene, CiRect* chunkRect) {
             }
         }
     }
+
+    TerrainSquares::EndNow();
+}
+
+/** The chunks of the area the view covers, and those it covers next. */
+TerrainSquares::ChunkSet CMapArea::ChunksNearView() const {
+    const CiRect& view = CWorld::gbChunkRect;
+    const int32_t minX = std::max(view.minX - TerrainSquares::AHEAD - this->tileChunkIndex.x, 0);
+    const int32_t minY = std::max(view.minY - TerrainSquares::AHEAD - this->tileChunkIndex.y, 0);
+    const int32_t maxX = std::min(view.maxX + TerrainSquares::AHEAD - this->tileChunkIndex.x, MAP_CHUNKS_PER_AREA_AXIS - 1);
+    const int32_t maxY = std::min(view.maxY + TerrainSquares::AHEAD - this->tileChunkIndex.y, MAP_CHUNKS_PER_AREA_AXIS - 1);
+    TerrainSquares::ChunkSet around;
+
+    for (int32_t y = minY; y <= maxY; y++) {
+        for (int32_t x = minX; x <= maxX; x++) {
+            around.set(static_cast<size_t>(MAP_CHUNKS_PER_AREA_AXIS * y + x));
+        }
+    }
+
+    return around;
+}
+
+void CMapArea::MakeSquaresAhead() {
+    const CiRect& view = CWorld::gbChunkRect;
+
+    if (!TerrainChunkNumbers::g_listened || !this->tile || (view.minX == this->m_squaresView.minX && view.minY == this->m_squaresView.minY && view.maxX == this->m_squaresView.maxX && view.maxY == this->m_squaresView.maxY)) {
+        return;
+    }
+
+    this->m_squaresView = view;
+    TerrainSquares::ChunkSet wanted = this->ChunksNearView();
+
+    for (int32_t index = 0; index < MAP_CHUNKS_PER_AREA; index++) {
+        const size_t chunk = static_cast<size_t>(index);
+
+        if (this->chunkTable[index]) {
+            // Its notice took them.
+            wanted.reset(chunk);
+        } else if (!wanted[chunk] && this->m_squares) {
+            TerrainSquares::FreeLater(this->m_squares->Take(static_cast<uint32_t>(index)));
+        }
+    }
+
+    if (wanted.none()) {
+        return;
+    }
+
+    if (!this->m_squares) {
+        this->m_squares = std::make_shared<TerrainSquares::Ahead>(this->tile, CMap::s_map.BigWeights());
+    }
+
+    const TerrainSquares::ChunkSet asked = this->m_squares->Ask(wanted);
+
+    if (asked.any()) {
+        JobThreads::Run([squares = this->m_squares, asked] { squares->Make(asked, nullptr); });
+    }
+}
+
+/** Has the squares made of the chunks of a rectangle that are made next and have none. */
+void CMapArea::MakeSquaresNow(const CiRect& chunkRect) {
+    const CiRect& view = CWorld::gbChunkRect;
+    std::array<uint32_t, TerrainSquares::MOST_AT_ONCE> missing;
+    uint32_t count = 0;
+
+    for (int32_t y = std::max(chunkRect.minY, view.minY); y <= std::min(chunkRect.maxY, view.maxY); y++) {
+        for (int32_t x = std::max(chunkRect.minX, view.minX); x <= std::min(chunkRect.maxX, view.maxX); x++) {
+            const uint32_t index = static_cast<uint32_t>(MAP_CHUNKS_PER_AREA_AXIS * (y & MAP_CHUNK_INDEX_MASK) + (x & MAP_CHUNK_INDEX_MASK));
+
+            if (!this->chunkTable[index] && TerrainSquares::Count(this->tile->chunks[index]) && !(this->m_squares && this->m_squares->IsReady(index)) && count < missing.size()) {
+                missing[count++] = index;
+            }
+        }
+    }
+
+    if (count) {
+        TerrainSquares::MakeNow(*this->tile, std::span<const uint32_t>(missing.data(), count), CMap::s_map.BigWeights());
+    }
+}
+
+TerrainSquares::Memory CMapArea::TakeSquares(const CMapChunk& chunk) {
+    return this->m_squares ? this->m_squares->Take(static_cast<uint32_t>(MAP_CHUNKS_PER_AREA_AXIS * chunk.aIndex.y + chunk.aIndex.x)) : nullptr;
+}
+
+void CMapArea::DropSquares() {
+    if (this->m_squares) {
+        this->m_squares->Abandon();
+        TerrainSquares::FreeLater(std::move(this->m_squares));
+    }
+
+    this->m_squaresView.minX = NO_VIEW;
 }
 
 void CMapArea::LoadTextures() {
@@ -407,7 +533,7 @@ void CMapArea::LoadTextures() {
 }
 
 /** Makes the area of a tile that was read; an area without ground of a tile that was refused. */
-void CMapArea::Attach(std::unique_ptr<TerrainTile> read) {
+void CMapArea::Attach(std::shared_ptr<TerrainTile> read, std::shared_ptr<TerrainSquares::Ahead> squares) {
     STORM_ASSERT(CMap::bActive);
     STORM_ASSERT(!this->tile);
 
@@ -418,11 +544,20 @@ void CMapArea::Attach(std::unique_ptr<TerrainTile> read) {
         SErrDisplayAppFatal("No memory for the tile %d %d", this->index.x, this->index.y);
     }
 
+    this->m_squares = std::move(squares);
+
+    if (!TerrainChunkNumbers::g_listened) {
+        // Who listened left while the tile was read.
+        this->DropSquares();
+    }
+
     this->LoadTextures();
 }
 
 void CMapArea::CancelLoad() {
     if (this->asyncObject) {
+        this->load->dropped = true;
+
         // A read the file thread still holds frees its load itself, once the thread has let go of it.
         if (AsyncFile::Cancel(this->asyncObject, CMapArea::FreeAsyncObject)) {
             delete this->load;
@@ -451,6 +586,7 @@ void CMapArea::PostloadCallback(void* param) {
     if (readFailed) {
         // What was parsed is not the file: the reason is the read, not what the reader made of the buffer.
         load->tile.reset();
+        load->squares.reset();
         load->report = ReadReport();
         load->report.reason = "the file could not be read";
     }
@@ -469,7 +605,7 @@ void CMapArea::PostloadCallback(void* param) {
         }
     }
 
-    area->Attach(std::move(load->tile));
+    area->Attach(std::move(load->tile), std::move(load->squares));
 }
 
 CMapArea::CMapArea() {
@@ -480,6 +616,7 @@ CMapArea::CMapArea() {
     this->chunkLinkList.SetLinkOffset(offsetof(CMapBaseObjLink, refLink));
     this->load = nullptr;
     this->asyncObject = nullptr;
+    this->m_squaresView.minX = NO_VIEW;
     memset(this->chunkTable, 0, sizeof(this->chunkTable));
 }
 
@@ -500,12 +637,16 @@ void CMapArea::Load(const char* fileName) {
         }
 
         LogReport(fileName, report);
-        this->Attach(nullptr);
+        this->Attach(nullptr, nullptr);
         return;
     }
 
     this->load = new TerrainTileLoad();
     this->load->facts = TerrainMapFacts(CMap::s_map);
+
+    if (TerrainChunkNumbers::g_listened) {
+        this->load->squaresWanted = this->ChunksNearView();
+    }
 
     this->load->partsByNumber = CMap::s_map.filesByNumber;
 

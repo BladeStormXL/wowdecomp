@@ -107,8 +107,9 @@ static const char USAGE[] =
     "  -ground <yards>    checks the ground around the camera of each scene against the heights of its files\n"
     "  -chunks <mode>     listens to the chunks of ground the world makes and frees, and checks all it is told against the\n"
     "                     files: 1 from the start, 2 coming late, leaving and coming back; 3 prints the time of a notice,\n"
-    "                     4 keeps the squares of every chunk, for the time of a load and the memory\n"
-    "  -fly <x>,<y>       with -chunks 1 or 2: once a scene is loaded, the camera flies that many yards along the\n"
+    "                     4 keeps the squares of every chunk, for the time of a load and the memory, 5 makes and checks the\n"
+    "                     squares of every tile of the map of each scene\n"
+    "  -fly <x>,<y>       with -chunks 1, 2 or 4: once a scene is loaded, the camera flies that many yards along the\n"
     "                     world's x and y\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
     "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"
@@ -1136,10 +1137,16 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
     }
 
     // The flight of -chunks comes before the warm-up, and its frames are not counted.
-    if (s_step == STEP_WARM_UP && s_options.chunks && ChunksFly()) {
-        AsyncFileReadWaitAll();
-        ClockAdvance(17);
-        WorldDrawFrame(FRAME_SEC);
+    // It does not wait for the files: tiles are on their way while it goes on.
+    if (s_step == STEP_WARM_UP && s_options.chunks && ChunksFlying()) {
+        if (ChunksFly()) {
+            ClockAdvance(17);
+            WorldDrawFrame(FRAME_SEC);
+        } else {
+            // The map is closed as it is, and the scene has no picture.
+            NextScene();
+        }
+
         return;
     }
 

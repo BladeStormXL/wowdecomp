@@ -199,6 +199,7 @@ void CMapArea::PurgeChunk(CMapChunk* chunk) {
 
 void CMapArea::Purge() {
     this->CancelLoad();
+    this->DropSquares();
 
     for (CMapBaseObjLink* link = this->chunkLinkList.Head(); link;) {
         CMapChunk* chunk = static_cast<CMapChunk*>(link->owner);
@@ -262,4 +263,5 @@ void CMap::PurgeMaps() {
     }
 
     CMap::s_lowDetail.Purge();
+    TerrainSquares::Free();
 }
