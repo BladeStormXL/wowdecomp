@@ -752,9 +752,10 @@ typedef struct ext_xml_api {
      * none.
      *
      * The client changes what is in place for a frame only: while it loads a template into a frame, the taint in
-     * place is the one of the template, none for a template of its own, unless a tainted script is what makes the
-     * frame or loads the file. So a template of the client answers EXT_XML_CLEAN in a frame of the file of an addon,
-     * and the taint of the addon in a texture of that file.
+     * place is the one of the template, none for a template of its own, whoever makes the frame, and what the client
+     * writes for that level is clean. So a template of the client answers EXT_XML_CLEAN in a frame an addon makes,
+     * in a file or by CreateFrame, as does an element inside that template; in a texture or another object an addon
+     * makes it answers the taint of the addon.
      *
      * 0 for no answer: another moment, another widget, another function of this table or none, or no number is
      * left (sixteen million taints). One taint has one number, the same at each call. A number is good until the
@@ -768,9 +769,10 @@ typedef struct ext_xml_api {
     /*
      * Runs `fn(data)` once, before it returns, with the taint `taint` stands for, a number level_taint answered: what
      * `fn` pushes and writes carries that taint, and a script it calls runs with it, as if the addon itself ran
-     * there. As for any script, a tainted value `fn` reads taints it further, for the rest of `fn`. With
-     * EXT_XML_CLEAN the taint in place stays, and can rise the same way: in the function of set_element that is
-     * none, inside another `fn` of run_with it is the one of that `fn`. So run_with never takes a taint away.
+     * there. A tainted value `fn` reads puts its own taint in place for the rest of `fn`, as it does for the code of
+     * the client that reads it: what is written from there on carries the taint of that value. With EXT_XML_CLEAN
+     * the taint in place stays, and changes the same way: in the function of set_element that is none, inside
+     * another `fn` of run_with it is the one of that `fn`. So run_with never takes a taint away.
      *
      * Only in the functions given to set_element, at any of the three moments, and to set_done, and in what they
      * call. 1, or 0 with `fn` not called: a number level_taint never answered, a null `fn`, any other place.
