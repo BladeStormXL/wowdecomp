@@ -11,6 +11,7 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelDraws.h"
 
 namespace {
     // Under it, a sort by comparison costs less than the counts of a sort by digits.
@@ -193,14 +194,14 @@ void MakeOpaqueKey(const M2Element& element, M2SortItem& item, M2SortKey& key) {
     uint32_t batchState = 0;
 
     if (element.m_type <= M2_ELEMENT_DOODAD_BATCH) {
-        const M2Material& material = model->m_shared->m_data->materials[element.m_batch->m_materialIndex];
-        const uint32_t drawState = static_cast<uint32_t>(material.m_blendMode) << 8 | (material.m_flags & M2Material::FLAGS::RENDER_STATE_MASK);
-        layer = element.m_batch->m_materialLayer;
+        const ModelFileMaterial& material = model->m_shared->Model().materials[element.m_batch->material];
+        const uint32_t drawState = static_cast<uint32_t>(material.blend) << 8 | (material.flags & M2Material::FLAGS::RENDER_STATE_MASK);
+        layer = element.m_batch->layer;
 
         if (element.m_type == M2_ELEMENT_BATCH) {
             state = ProgramSortNumber(element.m_effect->GetVertexShader(element.m_vertexPermute));
             pixels = ProgramSortNumber(element.m_effect->GetPixelShader(element.m_pixelPermute));
-            batchState = static_cast<uint32_t>(element.m_skinSection->boneComboIndex) << 16 | drawState;
+            batchState = static_cast<uint32_t>(element.m_skinSection->boneListPlace) << 16 | drawState;
         } else {
             state = drawState;
         }
@@ -225,13 +226,14 @@ void MakeGroupedKey(const M2Element& element, uint32_t formula, M2SortItem& item
     static_assert(GXVK_FORMULAS <= 1 << (32 - FORMULA_SHIFT) && M2Material::FLAGS::RENDER_STATE_MASK < 1 << (BLEND_SHIFT - FLAGS_SHIFT));
 
     const CM2Model* model = element.m_model;
-    const M2Material& material = model->m_shared->m_data->materials[element.m_batch->m_materialIndex];
-    const uint32_t blend = material.m_blendMode & ((1 << (FORMULA_SHIFT - BLEND_SHIFT)) - 1);
-    const uint32_t state = formula << FORMULA_SHIFT | blend << BLEND_SHIFT | (material.m_flags & M2Material::FLAGS::RENDER_STATE_MASK) << FLAGS_SHIFT;
+    const ModelFileMaterial& material = model->m_shared->Model().materials[element.m_batch->material];
+    const uint32_t blend = material.blend & ((1 << (FORMULA_SHIFT - BLEND_SHIFT)) - 1);
+    const uint32_t state = formula << FORMULA_SHIFT | blend << BLEND_SHIFT | (material.flags & M2Material::FLAGS::RENDER_STATE_MASK) << FLAGS_SHIFT;
     const bool joined = element.m_flags & M2Element::FLAGS::OPTIMIZED;
     const uint64_t owner = joined ? static_cast<uint64_t>(model->m_number) + 1 : 0;
-    const uint64_t triangles = M2MixHash(M2MixHash(model->m_shared->GetSortKey(), owner), static_cast<uint32_t>(element.index));
-    item.m_word = PackWords(static_cast<uint32_t>(element.m_type) << 16 | element.m_batch->m_materialLayer, state | static_cast<uint32_t>(triangles >> (64 - FLAGS_SHIFT)));
+    const uint32_t part = joined ? static_cast<uint32_t>(element.index) : model->GetDrawnBatches()[element.index].place;
+    const uint64_t triangles = M2MixHash(M2MixHash(model->m_shared->GetSortKey(), owner), part);
+    item.m_word = PackWords(static_cast<uint32_t>(element.m_type) << 16 | element.m_batch->layer, state | static_cast<uint32_t>(triangles >> (64 - FLAGS_SHIFT)));
     item.m_additive = 0;
     key.m_words[0] = triangles;
     key.m_words[1] = model->m_number;
@@ -240,17 +242,17 @@ void MakeGroupedKey(const M2Element& element, uint32_t formula, M2SortItem& item
 
 void MakeTransparentKey(const M2Element& element, bool addParticles, M2SortItem& item, M2SortKey& key) {
     const CM2Model* model = element.m_model;
-    const M2Data* data = model->m_shared->m_data;
+    const ModelData& data = model->m_shared->Model();
     const uint32_t notDepthOnly = !(element.m_flags & M2Element::FLAGS::DEPTH_ONLY);
     uint32_t layer = 0;
     uint32_t blend = M2BLEND_OPAQUE;
     uint32_t particle = M2SortItem::NOT_PARTICLE;
 
     if (element.m_type <= M2_ELEMENT_DOODAD_BATCH) {
-        layer = element.m_batch->m_materialLayer;
-        blend = data->materials[element.m_batch->m_materialIndex].m_blendMode;
+        layer = element.m_batch->layer;
+        blend = data.materials[element.m_batch->material].blend;
     } else if (element.m_type == M2_ELEMENT_RIBBON) {
-        blend = data->materials[data->ribbons[element.index].m_materialIndices[0]].m_blendMode;
+        blend = ModelDraws::RibbonMaterial(data, model->m_shared->GetDraws().ribbons[element.index]).blend;
     } else if (element.m_type == M2_ELEMENT_PARTICLE) {
         const CParticleEmitter2* emitter = element.emitter;
         blend = addParticles ? static_cast<uint32_t>(M2BLEND_ADD) : ParticleBlendToM2Blend(emitter->m_particle.material.blendMode);
@@ -269,7 +271,7 @@ void MakeTransparentKey(const M2Element& element, bool addParticles, M2SortItem&
 
 void MakeDoodadKey(const M2Element& element, uint32_t group, M2SortItem& item, M2SortKey& key) {
     const uint64_t shared = element.m_model->m_shared->GetSortKey();
-    item.m_word = PackWords(element.m_batch->m_materialLayer, static_cast<uint32_t>(shared >> 32));
+    item.m_word = PackWords(element.m_batch->layer, static_cast<uint32_t>(shared >> 32));
     item.m_additive = 0;
     key.m_words[0] = PackWords(static_cast<uint32_t>(shared), element.index);
     key.m_words[1] = PackWords(group, element.m_model->m_number);

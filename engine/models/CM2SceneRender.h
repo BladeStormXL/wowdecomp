@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include "engine/graphics/device/Types.h"
-#include "engine/models/M2Data.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/models/Types.h"
 #include "engine/math/C44Matrix.h"
 
@@ -33,7 +33,7 @@ class CM2SceneRender {
     C44Matrix m_matrix;
     CM2Scene* m_scene;
     CM2Cache* m_cache;
-    M2Data* m_data;
+    const ModelData* m_data;
     M2PASS m_pass;
     M2Element* m_curElement;
     M2Element* m_prevElement;
@@ -49,18 +49,18 @@ class CM2SceneRender {
     int32_t m_prevLocalLighting;
     FOG_MODE m_curFogMode;
     FOG_MODE m_prevFogMode;
-    M2Batch* m_curBatch;
-    M2Batch* m_prevBatch;
-    M2SkinSection* m_skinSection;
-    M2Material* m_curMaterial;
-    M2Material* m_prevMaterial;
+    const ModelBatch* m_curBatch;
+    const ModelBatch* m_prevBatch;
+    const ModelSection* m_skinSection;
+    const ModelFileMaterial* m_curMaterial;
+    const ModelFileMaterial* m_prevMaterial;
     CShaderEffect* m_hParticleEffect;
     CShaderEffect* m_hParticleUnlitEffect;
     CShaderEffect* m_hProjOpaqueEffect;
     CShaderEffect* m_hProjOpaqueUnlitEffect;
     CShaderEffect* m_hProjAddEffect;
     CShaderEffect* m_hProjAddUnlitEffect;
-    M2Material m_defaultMaterial;
+    ModelFileMaterial m_defaultMaterial;
     bool m_buffersSet; // Those of the model of the last batch could be.
     uint32_t m_particlePass; // The pass of CM2ParticleBatches being drawn.
 

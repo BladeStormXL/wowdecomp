@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <windows.h>
 #include "engine/models/Types.h"
 #include "engine/graphics/device/Types.h"
@@ -33,9 +34,10 @@ struct CM2SequencePlayBack;
 class CParticleEmitter2;
 class CRibbonEmitter;
 class CShaderEffect;
-class M2Batch;
-class M2SkinSection;
+struct M2ModelOptGeo;
 struct ModelBatch;
+struct ModelData;
+struct ModelDrawnBatch;
 struct ModelMaterial;
 class ModelMaterialSet;
 struct ModelSection;
@@ -171,26 +173,6 @@ class M2BoneSequenceInfo {
     uint32_t m_endTime;
     uint32_t m_finished;
     uint32_t m_complete;
-};
-
-class M2BatchRange {
-    public:
-    uint32_t m_first;
-    uint32_t m_last;
-
-    M2BatchRange();
-};
-
-class M2ModelOptGeo {
-    public:
-    M2Batch* m_batches;
-    uint32_t m_batchCount;
-    M2SkinSection* m_skinSections;
-    uint32_t m_skinSectionCount;
-    M2BatchRange* m_batchRanges;
-    CGxPool* m_indexPool;
-    CGxBuf* m_indexBuf;
-    CShaderEffect** m_effects;
 };
 
 class CM2Model {
@@ -372,7 +354,7 @@ class CM2Model {
      * @param firstBone  receives the number of the bone that the program of a skin section takes for bone 0
      * @return false when there is no memory for them
      */
-    bool PlaceBones(const M2SkinSection* section, uint32_t& firstBone);
+    bool PlaceBones(const ModelSection& section, uint32_t& firstBone);
     void DetachAllChildrenById(uint32_t id);
     void DetachFromParent();
     /// The place of the bone with a meaning, the first bone for M2_KEY_BONE_NONE; 0xFFFF for none.
@@ -537,7 +519,7 @@ class CM2Model {
         return (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) != 0;
     }
     CParticleEmitter2* GetParticleEmitter(uint32_t particleIndex); // M2Model.inl
-    /// How many there are: none before the model is initialized, and none yet for a newer file.
+    /// How many there are: none before the model is initialized, and none for a file whose emitters are not drawn: ModelDraws::emitters.
     uint32_t GetParticleEmitterCount() const;
     void AddToHitList(uint32_t mode, uint32_t group, void* owner); // M2Model.inl
     void AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C3Vector& emissive, float parentEffectiveAlpha, float parentAlpha);
@@ -549,24 +531,35 @@ class CM2Model {
     /** Whether the state of its attachment point keeps an attached model from being animated and drawn. */
     bool IsAttachmentHidden(const CM2Model* child) const; // M2Model.inl
     /**
-     * The opacity of a batch of the file: that of the model, of its colour and of its first texture. Of a model that is initialized.
-     *
-     * @param batch    one of CM2Shared::GetSkin
+     * The batches the model is drawn in: those of its file, or its own where it joins its parts. Of a model that is initialized, as all
+     * that follows.
      */
+    std::span<const ModelDrawnBatch> GetDrawnBatches() const;
+    /// The sections ModelBatch::section names in GetDrawnBatches.
+    std::span<const ModelSection> GetDrawnSections() const;
+    /// The programs of the game for each of GetDrawnBatches: ModelDraws::effects.
+    std::span<CShaderEffect* const> GetDrawnEffects() const;
+    /// Whether the game shows the part a batch of GetDrawnBatches draws.
+    bool IsBatchShown(const ModelBatch& batch) const;
+    /**
+     * The opacity of a batch: that of the model, of its colour and of its first texture.
+     *
+     * @param batch  one of GetDrawnBatches
+     */
+    float GetBatchAlpha(const ModelBatch& batch) const;
+    /// The same for one of CM2Shared::GetSkin.
     float GetFileBatchAlpha(const ModelBatch& batch) const;
     int32_t GetRegionBounds(const ModelSection& section, CAaBox& box, C44Matrix& matrix);
     int32_t Initialize(CM2Scene* scene, CM2Shared* shared, CM2Model* source, uint32_t flags);
     int32_t InitializeLoaded();
     /** Whether its batches that allow it may be drawn together with those of other models of its file. */
     bool CanGroupBatches() const;
-    /// With the color and the texture weight of the batch.
-    float GetBatchAlpha(const M2Batch& batch) const;
     /**
      * Whether a batch is drawn with those that are blended: its material is, or the one of the layer it lies on, or it fades.
      *
      * @param alpha  GetBatchAlpha
      */
-    static bool IsBatchTransparent(const M2Data& data, const M2Batch& batch, float alpha);
+    static bool IsBatchTransparent(const ModelData& data, const ModelBatch& batch, float alpha);
     /**
      * Finds the records of its textures, for GetMaterial. In each frame it is drawn in, on the main thread, once its textures are there.
      *
@@ -578,19 +571,19 @@ class CM2Model {
      * What our own programs draw a batch with, on any thread, between UpdateMaterials and the next change of the model or the end of
      * the frame.
      *
-     * @param batch  in the skin, or in m_optGeo where there is one
+     * @param batch  in GetDrawnBatches
      * @return with number 0 when the programs of the game have to draw it, as in a frame without UpdateMaterials
      */
-    ModelMaterial GetMaterial(uint32_t batch, const M2SkinSection& section) const;
+    ModelMaterial GetMaterial(uint32_t batch, const ModelSection& section) const;
     void ReleaseMaterials();
     /// How often a model of any scene gave its records back, as when one of its own textures is replaced. For the main thread.
     static uint32_t MaterialReleases();
-    BOOL IsBatchDoodadCompatible(M2Batch* batch);
+    BOOL IsBatchDoodadCompatible(const ModelBatch& batch);
     BOOL IsDrawable(int32_t a, int32_t b);
     void LinkToCallbackListTail();
     int32_t OnSequenceInterrupted(uint32_t boneId, uint16_t boneIndex);
     void ProcessCallbacksRecursive();
-    void RenderBatchShadowMap(int32_t untextured, M2Batch* batch, const CModelBatchList& list, uint32_t index, M2SkinSection* section, M2SkinSection* prevSection);
+    void RenderBatchShadowMap(int32_t untextured, const ModelBatch& batch, const CModelBatchList& list, uint32_t index, const ModelSection& section, const ModelSection* prevSection);
     void RenderModelBatchesForProjectedTexture();
     int32_t Release();
     /**

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstdio>
+#include <iterator>
 #include <ranges>
 #include <span>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelDraws.h"
 #include "engine/models/ModelMaterials.h"
 #include "game/world/World.h"
 
@@ -52,7 +54,7 @@ CM2Model* CreateModel(const char* file) {
     if (model) {
         model->WaitForLoad(nullptr);
 
-        for (uint32_t i = 0; i < model->m_shared->m_data->textures.count; i++) {
+        for (uint32_t i = 0; i < model->m_shared->Model().textures.size(); i++) {
             if (model->m_textures[i]) {
                 Fill(model->m_textures[i]);
             }
@@ -64,13 +66,11 @@ CM2Model* CreateModel(const char* file) {
 
 /// The numbers of the materials of its batches, in order. 0 for a batch the programs of the game have to draw.
 std::vector<uint32_t> Numbers(const CM2Model& model) {
-    const M2SkinProfile& skin = *model.m_shared->m_skinData;
-    const uint32_t count = model.m_optGeo ? model.m_optGeo->m_batchCount : skin.batches.count;
+    const std::span<const ModelDrawnBatch> batches = model.GetDrawnBatches();
     std::vector<uint32_t> numbers;
 
-    for (uint32_t i = 0; i < count; i++) {
-        const M2SkinSection& section = model.m_optGeo ? model.m_optGeo->m_skinSections[model.m_optGeo->m_batches[i].m_skinSectionIndex] : skin.skinSections[skin.batches[i].m_skinSectionIndex];
-        numbers.push_back(model.GetMaterial(i, section).number.value);
+    for (uint32_t i = 0; i < batches.size(); i++) {
+        numbers.push_back(model.GetMaterial(i, model.GetDrawnSections()[batches[i].batch.section]).number.value);
     }
 
     return numbers;
@@ -92,16 +92,10 @@ void Update(CM2Model& model) {
 
 /// The words the records of a batch should name: the texture the old draws read, repeated as the file asks.
 bool NamesItsTextures(const CM2Model& model) {
-    const M2Data& data = *model.m_shared->m_data;
-    const M2SkinProfile& skin = *model.m_shared->m_skinData;
     const std::span<const uint32_t> places = model.m_shared->GetMaterials().Textures();
+    const std::span<const ModelTextureStage> stages = model.m_shared->GetDraws().drawn.stages;
     std::vector<uint32_t> read;
-
-    for (uint32_t i = 0; i < skin.batches.count; i++) {
-        for (uint32_t texture = 0; texture < skin.batches[i].m_textureCount; texture++) {
-            read.push_back(data.textureCombos[skin.batches[i].m_textureComboIndex + texture]);
-        }
-    }
+    std::ranges::transform(stages, std::back_inserter(read), &ModelTextureStage::texture);
 
     return std::ranges::all_of(read, [&](uint32_t place) { return std::ranges::find(places, place) != places.end(); })
         && std::ranges::all_of(places, [&](uint32_t place) { return std::ranges::find(read, place) != read.end(); });
@@ -180,29 +174,29 @@ void CheckJoined() {
 
     Update(*s_person);
     Update(*s_whole);
-    const M2SkinProfile& skin = *s_whole->m_shared->m_skinData;
+    const ModelDrawnBatches& drawn = s_whole->m_shared->GetDraws().drawn;
+    const std::span<const ModelSection> sections = s_whole->m_shared->GetSkin()->sections;
     const std::vector<uint32_t> whole = Numbers(*s_whole);
     const std::vector<uint32_t> joined = Numbers(*s_person);
     // Those of the parts that show, one for each run of the same.
     std::vector<uint32_t> expected;
-    const M2Batch* last = nullptr;
+    const ModelBatch* last = nullptr;
 
-    for (uint32_t i = 0; i < skin.batches.count; i++) {
-        const M2Batch& batch = skin.batches[i];
+    for (uint32_t i = 0; i < drawn.batches.size(); i++) {
+        const ModelBatch& batch = drawn.batches[i].batch;
 
-        if (!s_whole->m_skinSections[batch.m_skinSectionIndex]) {
+        if (!s_whole->m_skinSections[batch.section]) {
             continue;
         }
 
-        if (!last || last->m_materialIndex != batch.m_materialIndex || last->m_textureComboIndex != batch.m_textureComboIndex || last->m_shader != batch.m_shader || last->m_colorIndex != batch.m_colorIndex
-            || last->m_textureWeightComboIndex != batch.m_textureWeightComboIndex) {
+        if (!last || !CanBeJoined(drawn, *last, batch, sections)) {
             expected.push_back(whole[i]);
         }
 
         last = &batch;
     }
 
-    printf("joined parts: %zu of %u batches; their materials:", joined.size(), skin.batches.count);
+    printf("joined parts: %zu of %zu batches; their materials:", joined.size(), drawn.batches.size());
 
     for (const uint32_t number : joined) {
         printf(" %u", number);

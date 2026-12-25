@@ -13,6 +13,7 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelDraws.h"
 #include "engine/graphics/textures/Texture.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/graphics/shader-effects/ShadowCache.h"
@@ -318,11 +319,9 @@ uint64_t LoadedTextures(const CModelBatchList& textured, uint32_t first, uint32_
 
     for (uint32_t i = first; i < textured.m_count; i++) {
         CM2Model* model = textured.m_batches[i].m_model;
-        const uint32_t index = textured.m_batches[i].m_batchIndex;
-        const M2Batch* batch = model->m_optGeo ? &model->m_optGeo->m_batches[index] : &model->m_shared->m_skinData->batches[index];
-        const M2Data* data = model->m_shared->m_data;
-        const uint16_t texture = data->textureCombos[batch->m_textureComboIndex];
-        if (texture < data->textures.count && model->m_textures[texture] && TextureGetGxTex(model->m_textures[texture], 0, nullptr)) {
+        const uint16_t texture = model->m_shared->GetDraws().FirstTexture(model->GetDrawnBatches()[textured.m_batches[i].m_batchIndex].batch);
+
+        if (texture < model->m_shared->Model().textures.size() && model->m_textures[texture] && TextureGetGxTex(model->m_textures[texture], 0, nullptr)) {
             loaded++;
             lacked += TextureLackedLevels(model->m_textures[texture]);
         }

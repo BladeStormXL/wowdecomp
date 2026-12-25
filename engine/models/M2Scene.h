@@ -21,6 +21,7 @@ class M2ElementWriter;
 class CParticleEmitter2;
 class CShaderEffect;
 
+struct ModelBatch;
 struct ModelSection;
 struct ModelVertex;
 
@@ -56,8 +57,8 @@ struct M2Element {
     uint32_t m_count;
     uint32_t m_doodadKey; // The group it is in. Before the groups are made, where what it has in common with them is kept.
     int32_t m_priorityPlane;
-    M2Batch* m_batch;
-    M2SkinSection* m_skinSection;
+    const ModelBatch* m_batch;
+    const ModelSection* m_skinSection;
     CShaderEffect* m_effect;
     uint32_t m_vertexPermute;
     uint32_t m_pixelPermute;

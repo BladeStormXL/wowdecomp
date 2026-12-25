@@ -24,6 +24,9 @@ class CParticleEmitter2;
 class CRange;
 struct CGxBuf;
 struct CGxPool;
+struct ModelFixed16;
+template <class T>
+struct ModelLifeTrack;
 
 class CParticle2 {
     public:
@@ -167,13 +170,13 @@ class CParticleEmitter2 {
         float spin;
         float spinVariation;
         CParticleMat material; // Same blend/flag pair accepted by SetMaterial.
-        const M2PartTrack<C3Vector>* colorTrack;
-        const M2PartTrack<fixed16>* alphaTrack;
-        const M2PartTrack<C2Vector>* scaleTrack;
+        const ModelLifeTrack<C3Vector>* colorTrack;
+        const ModelLifeTrack<ModelFixed16>* alphaTrack;
+        const ModelLifeTrack<C2Vector>* scaleTrack;
         float scaleVariationX;
         float scaleVariationY;
-        const M2PartTrack<uint16_t>* headCellTrack;
-        const M2PartTrack<uint16_t>* tailCellTrack;
+        const ModelLifeTrack<uint16_t>* headCellTrack;
+        const ModelLifeTrack<uint16_t>* tailCellTrack;
         C3Vector replacementColors [3];
         float simpleMidTime;
         SimpleKey* simpleKeys;

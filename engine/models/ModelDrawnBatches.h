@@ -39,3 +39,11 @@ struct ModelDrawnBatches {
  * textures.
  */
 ModelDrawnBatches FindDrawnBatches(const ModelData& model, const ModelSkin& skin);
+
+/**
+ * Whether a batch may be drawn with one that comes before it, as one: they ask for the same, and the lists of bones of their sections start
+ * at the same place.
+ *
+ * @param sections  of the skin
+ */
+bool CanBeJoined(const ModelDrawnBatches& drawn, const ModelBatch& a, const ModelBatch& b, std::span<const ModelSection> sections);

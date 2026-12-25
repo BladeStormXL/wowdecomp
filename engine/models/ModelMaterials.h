@@ -17,7 +17,7 @@ struct ModelBatchSurface {
 
     /// Its words and its influences are not read.
     ModelSurface surface;
-    /// The place of each texture in M2Data::textures, or MISSING.
+    /// The place of each texture in ModelData::textures, or MISSING.
     uint32_t textures[2] = { MISSING, MISSING };
     /// FindSharedSurfaces.
     uint64_t shared = 0;

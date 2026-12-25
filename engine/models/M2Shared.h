@@ -24,6 +24,7 @@ class ModelGeometryStore;
 class ModelMaterials;
 class SFileImpl;
 struct ModelData;
+struct ModelDraws;
 struct ModelSequenceKeys;
 struct ModelSkeletonFile;
 struct ModelSkin;
@@ -110,8 +111,6 @@ class CM2Shared {
     M2SkinProfile* m_skinData;
     HTEXTURE* m_textures;
     uint32_t m_textureCount;
-    CShaderEffect** m_effects;
-    M2SkinSection* m_skinSections;
     uint16_t m_billboardBoneCount;
     uint32_t m_lastUsedTime;
     TSLink<CM2Shared> m_updateLink;
@@ -119,6 +118,8 @@ class CM2Shared {
     uint32_t m_number;
     /// Null until a model of the file asks for them: GetMaterials.
     std::unique_ptr<ModelMaterials> m_materials;
+    /// Null before MakeDraws.
+    std::unique_ptr<const ModelDraws> m_draws;
 
     static void LoadFailedCallback(void* param);
     static void LoadSucceededCallback(void* param);
@@ -158,7 +159,12 @@ class CM2Shared {
      */
     bool DrawsInGroups() const;
     CShaderEffect* GetEffect(M2Batch* batch);
-    CShaderEffect* GetEffect(uint32_t textureCount, uint16_t shader, uint16_t textureCoordComboIndex);
+    /// Finds what the models are drawn with, once the file is Ready and before the first of them is initialized. On the main thread.
+    void MakeDraws();
+    /// Of a file that has a model that is initialized.
+    const ModelDraws& GetDraws() const {
+        return *this->m_draws;
+    }
     /**
      * What our own programs need to draw the batches of the skin, made the first time. On the main thread, once the skin is loaded.
      */
