@@ -2,6 +2,7 @@
 # "ModernProgramsTest" for the checks on what the test makes and compiles itself, or "ModernProgramsTest <folder>" to translate
 # every program of a player's files as well. ModernProgramsTest.cpp lists the other arguments.
 add_executable(ModernProgramsTest EXCLUDE_FROM_ALL
+    Allocations.cpp
     Blocks.cpp
     Bones.cpp
     Building.cpp

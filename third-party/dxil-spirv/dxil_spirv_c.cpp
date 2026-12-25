@@ -517,6 +517,7 @@ dxil_spv_result dxil_spv_parse_dxil(const void *data, size_t size, dxil_spv_pars
 	if (!parsed)
 		return DXIL_SPV_ERROR_OUT_OF_MEMORY;
 
+	try { /* Local change, not upstream: block functions that throw when memory lacks must not lose the blob. */
 	if (!parsed->bc.parse(data, size))
 	{
 		delete parsed;
@@ -532,6 +533,7 @@ dxil_spv_result dxil_spv_parse_dxil(const void *data, size_t size, dxil_spv_pars
 			Converter::get_node_outputs(parsed->bc, name.c_str())
 		});
 	}
+	} catch (...) { delete parsed; throw; } /* Local change, not upstream. */
 
 	*blob = parsed;
 	return DXIL_SPV_SUCCESS;

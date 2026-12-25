@@ -610,6 +610,8 @@ void CheckAgainst(const Names& names, const ListChoices& choices, bool print) {
         }
 
         Expect(wanted.size() <= MAX_OPTIONS_OF_A_CONTAINER && count == wanted.size() && std::equal(wanted.begin(), wanted.end(), options.begin()), "the options of a file are those of its lines", Text(use));
+        Expect(ContainerOptions(choices, Lower(use.container), use.stage) == wanted && ContainerOptions(choices, use.container, use.stage) == wanted, "every set of options of a file is one of its lines, and every line one of them", Text(use));
+        Expect(std::set<uint32_t>{ wanted.empty() ? 0 : wanted.front().Key(), wanted.empty() ? 0 : wanted.back().Key() }.size() == wanted.size(), "no set of options comes twice for a file", Text(use));
     }
 
     Expect(given.size() == lines.size(), "the list has as many lines as the functions give");
@@ -630,6 +632,8 @@ void CheckStrangers() {
     Expect(ListOptions(choices, "no such file", Stage::Vertex, several) == 1 && several[0] == TranslateOptions(), "a file that is not listed has the choices alone");
     Expect(ListOptions(choices, "no such file", Stage::Compute, several) == 1 && several[0] == TranslateOptions{ RecordForm::Numbered }, "a file of another stage is not numbered by draw");
     Expect(ListOptions({ RecordForm::Single, true }, "no such file", Stage::Compute, several) == 1 && several[0] == TranslateOptions{ RecordForm::Single }, "a file of another stage keeps any other form");
+    Expect(ContainerOptions(choices, "no such file", Stage::Vertex) == std::vector{ TranslateOptions() }, "every set of a file that is not listed is the choices alone");
+    Expect(ContainerOptions(choices, "no such file", Stage::Compute) == std::vector{ TranslateOptions{ RecordForm::Numbered } }, "and for another stage, not numbered by draw");
 
     if (uses.empty()) {
         return;

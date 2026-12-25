@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <vector>
 #include "engine/graphics/device/modern-programs/Frame.h"
 #include "engine/graphics/device/modern-programs/Translate.h"
 
@@ -52,12 +53,25 @@ struct ContainerUse {
  */
 std::span<const ContainerUse> ListContainers(const ListChoices& choices);
 
+/**
+ * Every set of options the programs of a file are translated with, for a caller that goes over the files by itself. All of
+ * them are here, the plain set of the client's choices among them when it is one: the caller translates each program of the
+ * file with each set given and adds none of its own. For a file of the list they are the options of its lines, in the order
+ * of the list, so the plain set is missing where every listed program of the file reads bones apart. A file the library does
+ * not name has the plain set alone.
+ *
+ * ListContainers, ListOptions and this function read the same lines: they cannot say different things of a file.
+ *
+ * @param container  as in ProgramName: no folder, no extension; capitals do not count
+ * @return one set at least, no set twice
+ */
+std::vector<TranslateOptions> ContainerOptions(const ListChoices& choices, std::string_view container, Stage stage);
+
 /// A file of the list has at most this many sets of options.
 constexpr uint32_t MAX_OPTIONS_OF_A_CONTAINER = 2;
 
 /**
- * Every set of options a file is translated with, for a caller that goes over the files by itself: those of its uses in the
- * list, in the order of the list. A file the library does not name has the client's choices alone.
+ * What ContainerOptions gives, in an array, for a caller that allocates nothing.
  *
  * @param container  as in ProgramName; capitals do not count
  * @return how many, 1 at least
