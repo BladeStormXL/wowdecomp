@@ -22,7 +22,7 @@ namespace {
 // What is gathered
 // ---------------------------------------------------------------------------------------------------------------
 
-/// The bones a vertex program reads: all that the options of a program depend on beside the client's choices.
+/// The bones a vertex program reads: all that the options of a program depend on beside the caller's choices.
 enum class Bones : uint8_t {
     None,
     OfModel,

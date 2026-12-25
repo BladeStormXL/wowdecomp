@@ -18,7 +18,7 @@
 
 class CGGameObject_C;
 class CGUnit_C;
-class CGCorpse_C;
+class Corpse;
 class CGCamera;
 class CGObject_C;
 class CKeyEvent;
@@ -238,8 +238,8 @@ class CGWorldFrame : public CSimpleFrame {
     void PerformDefaultAction(MOUSEBUTTON button);
     void UpdateDayNight(float deltaSec);
     int32_t HandleSpriteTrack(WOWGUID guid);
-    BOOL CanTargetCorpseSelection(const CGCorpse_C* corpse, uint32_t flags);
-    static void __stdcall CursorTrackCorpse(CGCorpse_C* corpse);
+    BOOL CanTargetCorpseSelection(Corpse corpse, uint32_t flags);
+    static void __stdcall CursorTrackCorpse(Corpse corpse);
     void SetNamePlateUpdate();
     void SetPlayerFadeCameraValue(uint8_t value);
     void UnitClear();

@@ -4,7 +4,7 @@
 #include "engine/sound/SoundEngine.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/ItemGroupSoundsRec.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/sound/SoundInterface2.h"
 #include "engine/math/crandom.h"
 #include "game/entities/units/Unit_C.h"

@@ -16,13 +16,6 @@ constexpr float HALF_TURN = 3.14159265358979f;
 /// a half turn from the top is the horizon.
 constexpr float CENTRE_DEPTH = 0.70710678f;
 
-/// The rings of the dome, in half turns from the top.
-constexpr float DOME_RINGS[SKY_DOME_RINGS] = { 0.17f, 0.2f, 0.23f, 0.24f, 0.25f };
-
-/// The rows of the clouds, the same way, and how much of them is seen: they fade out on the horizon.
-constexpr float CLOUD_ROWS[SKY_CLOUD_ROWS] = { 0.0f, 0.025f, 0.05f, 0.075f, 0.1f, 0.125f, 0.15f, 0.175f, 0.205f, 0.23f, 0.245f, 0.25f };
-constexpr float CLOUD_ALPHAS[SKY_CLOUD_ROWS] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 128.0f / 255.0f, 0.0f, 0.0f };
-
 /// A planet is whole from this height on, at a distance of 1.
 constexpr float PLANET_FADE_HEIGHT = 1.0f / 30.0f;
 
@@ -147,6 +140,13 @@ Vector3 OnSphere(float turn, float around) {
     return { std::sin(phi) * ring, std::cos(phi) * ring, std::cos(theta) - CENTRE_DEPTH };
 }
 
+/// Whether heights go down the sphere: from its top on, each a number and greater than the one before, none past the bottom.
+bool GoDown(std::span<const float> heights) {
+    // What is no number is not greater than anything.
+    return !heights.empty() && heights.front() == 0.0f && heights.back() <= 1.0f
+        && std::adjacent_find(heights.begin(), heights.end(), [](float upper, float lower) { return !(lower > upper); }) == heights.end();
+}
+
 /// The triangles between a point and a ring of @p segments vertices.
 uint16_t* Fan(uint16_t* indices, uint32_t point, uint32_t ring, uint32_t segments) {
     for (uint32_t i = 0; i < segments; i++) {
@@ -174,14 +174,19 @@ uint16_t* Strip(uint16_t* indices, uint32_t upper, uint32_t lower, uint32_t segm
 }
 
 /// Copies vertices over the memory of the caller, once.
-template <typename Vertex, size_t Count>
-bool GiveAll(const std::array<Vertex, Count>& vertices, std::span<std::byte> to) {
-    if (to.size() < sizeof(vertices)) {
+template <typename Vertex>
+bool GiveAll(std::span<const Vertex> vertices, std::span<std::byte> to) {
+    if (to.size() < vertices.size_bytes()) {
         return false;
     }
 
-    std::memcpy(to.data(), vertices.data(), sizeof(vertices));
+    std::memcpy(to.data(), vertices.data(), vertices.size_bytes());
     return true;
+}
+
+template <typename Vertex, size_t Count>
+bool GiveAll(const std::array<Vertex, Count>& vertices, std::span<std::byte> to) {
+    return GiveAll(std::span<const Vertex>(vertices), to);
 }
 
 float FlatDepth(const SkyView& view) {
@@ -354,8 +359,8 @@ void PlanSky(const SkySettings& settings, const SkyInputs& inputs, SkyPlan& plan
 // The meshes
 // ---------------------------------------------------------------------------------------------------------------
 
-bool MakeSkyDome(std::span<Vector3> places, std::span<uint16_t> indices) {
-    if (places.size() < SKY_DOME_VERTICES || indices.size() < SKY_DOME_INDICES) {
+bool MakeSkyDome(std::span<const float> heights, std::span<Vector3> places, std::span<uint16_t> indices) {
+    if (heights.size() != SKY_DOME_HEIGHTS || !GoDown(heights) || heights.back() != 1.0f || places.size() < SKY_DOME_VERTICES || indices.size() < SKY_DOME_INDICES) {
         return false;
     }
 
@@ -365,7 +370,7 @@ bool MakeSkyDome(std::span<Vector3> places, std::span<uint16_t> indices) {
 
     for (uint32_t ring = 0; ring < SKY_DOME_RINGS; ring++) {
         for (uint32_t i = 0; i < SKY_DOME_SEGMENTS; i++) {
-            places[1 + ring * SKY_DOME_SEGMENTS + i] = OnSphere(DOME_RINGS[ring], 2.0f * static_cast<float>(i) / SKY_DOME_SEGMENTS);
+            places[1 + ring * SKY_DOME_SEGMENTS + i] = OnSphere(heights[1 + ring], 2.0f * static_cast<float>(i) / SKY_DOME_SEGMENTS);
         }
     }
 
@@ -427,29 +432,41 @@ bool FillSkyBandColours(const SkyLight& light, float alpha, std::span<std::byte>
     return GiveAll(vertices, to);
 }
 
-bool MakeSkyClouds(std::span<Vector3> places, std::span<uint16_t> indices) {
-    if (places.size() < SKY_CLOUD_VERTICES || indices.size() < SKY_CLOUD_INDICES) {
+bool MakeSkyClouds(std::span<const float> heights, std::span<Vector3> places, std::span<uint16_t> indices) {
+    if (heights.size() < 2 || heights.size() > SKY_MOST_CLOUD_ROWS || !GoDown(heights) || heights.back() == 1.0f) {
+        return false;
+    }
+
+    const uint32_t rows = static_cast<uint32_t>(heights.size());
+
+    if (places.size() < SkyCloudVertices(rows) || indices.size() < SkyCloudIndices(rows)) {
         return false;
     }
 
     places[0] = OnSphere(0.0f, 0.0f);
 
-    for (uint32_t row = 1; row < SKY_CLOUD_ROWS; row++) {
+    for (uint32_t row = 1; row < rows; row++) {
         for (uint32_t i = 0; i < SKY_CLOUD_SEGMENTS; i++) {
-            places[1 + (row - 1) * SKY_CLOUD_SEGMENTS + i] = OnSphere(CLOUD_ROWS[row], 2.0f * static_cast<float>(i) / SKY_CLOUD_SEGMENTS);
+            places[1 + (row - 1) * SKY_CLOUD_SEGMENTS + i] = OnSphere(heights[row], 2.0f * static_cast<float>(i) / SKY_CLOUD_SEGMENTS);
         }
     }
 
     uint16_t* next = Fan(indices.data(), 0, 1, SKY_CLOUD_SEGMENTS);
 
-    for (uint32_t row = 1; row + 1 < SKY_CLOUD_ROWS; row++) {
+    for (uint32_t row = 1; row + 1 < rows; row++) {
         next = Strip(next, 1 + (row - 1) * SKY_CLOUD_SEGMENTS, 1 + row * SKY_CLOUD_SEGMENTS, SKY_CLOUD_SEGMENTS);
     }
 
     return true;
 }
 
-bool FillSkyCloudVertices(const SkyLight& light, Vector2 drift, std::span<std::byte> to) {
+bool FillSkyCloudVertices(const SkyLight& light, std::span<const float> alphas, Vector2 drift, std::span<std::byte> to) {
+    const bool shares = std::all_of(alphas.begin(), alphas.end(), [](float alpha) { return alpha >= 0.0f && alpha <= 1.0f; });
+
+    if (alphas.size() < 2 || alphas.size() > SKY_MOST_CLOUD_ROWS || !shares) {
+        return false;
+    }
+
     struct Vertex {
         Colour colour;
         Vector2 coordinates;
@@ -457,26 +474,26 @@ bool FillSkyCloudVertices(const SkyLight& light, Vector2 drift, std::span<std::b
 
     static_assert(sizeof(Vertex) == SKY_CLOUD_VERTEX_BYTES);
 
-    std::array<Vertex, SKY_CLOUD_VERTICES> vertices;
+    const uint32_t rows = static_cast<uint32_t>(alphas.size());
+    std::array<Vertex, SkyCloudVertices(SKY_MOST_CLOUD_ROWS)> vertices;
     const float density = Share(light.cloudDensity);
     const Vector3 colour = BeforeRaised(light.cloudColour, light.linear);
 
-    // The picture lies flat over the eye: its middle at the top, its edge on the horizon.
     const auto vertex = [&](uint32_t row, float around) {
-        const float reach = 0.5f * static_cast<float>(row) / (SKY_CLOUD_ROWS - 1);
+        const float reach = 0.5f * static_cast<float>(row) / static_cast<float>(rows - 1);
         const float phi = around * HALF_TURN;
-        return Vertex{ ColourOf(colour, CLOUD_ALPHAS[row] * density), { std::sin(phi) * reach + 0.5f + drift.x, std::cos(phi) * reach + 0.5f + drift.y } };
+        return Vertex{ ColourOf(colour, alphas[row] * density), { std::sin(phi) * reach + 0.5f + drift.x, std::cos(phi) * reach + 0.5f + drift.y } };
     };
 
     vertices[0] = vertex(0, 0.0f);
 
-    for (uint32_t row = 1; row < SKY_CLOUD_ROWS; row++) {
+    for (uint32_t row = 1; row < rows; row++) {
         for (uint32_t i = 0; i < SKY_CLOUD_SEGMENTS; i++) {
             vertices[1 + (row - 1) * SKY_CLOUD_SEGMENTS + i] = vertex(row, 2.0f * static_cast<float>(i) / SKY_CLOUD_SEGMENTS);
         }
     }
 
-    return GiveAll(vertices, to);
+    return GiveAll(std::span<const Vertex>(vertices).first(SkyCloudVertices(rows)), to);
 }
 
 bool FillSkyPlanetVertices(const SkyPlanet& planet, float alpha, bool linear, std::span<std::byte> to) {

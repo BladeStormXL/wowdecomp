@@ -3,7 +3,7 @@
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/cache/ItemStats.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/inventory/CGBankInfo.h"
 #include "game/ui/framework/GameUI.h"
@@ -15,21 +15,21 @@
 
 static const BAGSLOTRANGE s_bagSlotRanges[8] = { { BACKPACK_FIRST, BACKPACK_LAST }, { INVSLOT_BAG0, INVSLOT_BAG3 }, { KEYRING_FIRST, KEYRING_LAST }, { BANKGENERIC_FIRST, BANKGENERIC_LAST }, { BANKBAG_FIRST, BANKBAG_LAST }, { CURRENCYTOKEN_FIRST, CURRENCYTOKEN_LAST }, { INVSLOT_HEAD, INVSLOT_TABARD }, { BUYBACK_FIRST, BUYBACK_LAST } };
 
-static int32_t FindBagFamilyCallback(const CGItem_C* item, void* param) {
-    return *static_cast<uint32_t*>(param) & item->GetBagFamily();
+static int32_t FindBagFamilyCallback(Item item, void* param) {
+    return *static_cast<uint32_t*>(param) & Items::GetBagFamily(item);
 }
 
-static int32_t UnlockItemTypeCallback(const CGItem_C* item, void* param) {
+static int32_t UnlockItemTypeCallback(Item item, void* param) {
     ItemTypeCountParam* count = static_cast<ItemTypeCountParam*>(param);
 
-    if ((static_cast<int32_t>(item->m_obj->m_entryID) != count->m_itemId && count->m_itemId != -1) || CGTradeInfo::IsItemBeingTraded(item->m_obj->m_guid)) {
+    if ((static_cast<int32_t>(item.Entry()) != count->m_itemId && count->m_itemId != -1) || CGTradeInfo::IsItemBeingTraded(item.Guid())) {
         return 0;
     }
 
-    WOWGUID guid = item->m_obj->m_guid;
+    WOWGUID guid = item.Guid();
 
     if (!CGMailInfo::IsSendItem(guid) && guid != CGAuctionHouse::m_sellItem && !CGAuctionHouse::IsItemForSell(guid)) {
-        const_cast<CGItem_C*>(item)->Unlock();
+        Items::Unlock(item);
     }
 
     return 0;
@@ -45,7 +45,7 @@ int32_t CGBag_C::FindItemSlot(WOWGUID guid) const {
     return -1;
 }
 
-int32_t CGBag_C::FindItemSlot(const CGItem_C* item) const {
+int32_t CGBag_C::FindItemSlot(Item item) const {
     if (!item) {
         return -1;
     }
@@ -53,7 +53,7 @@ int32_t CGBag_C::FindItemSlot(const CGItem_C* item) const {
     for (uint32_t slot = 0; slot < static_cast<uint32_t>(this->m_numSlots); slot++) {
         WOWGUID guid = WOWGUID{ this->GetItemGuid(slot) };
 
-        if (ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__) == item) {
+        if (Item::Find(guid) == item) {
             return slot;
         }
     }
@@ -61,24 +61,14 @@ int32_t CGBag_C::FindItemSlot(const CGItem_C* item) const {
     return -1;
 }
 
-const CGItem_C* CGBag_C::GetItemPointer(int32_t slot) const {
+Item CGBag_C::GetItemPointer(int32_t slot) const {
     if ((this->m_hasBank && ((slot >= BANKGENERIC_FIRST && slot <= BANKGENERIC_LAST) || static_cast<uint32_t>(slot - BANKBAG_FIRST) <= BANKBAG_LAST - BANKBAG_FIRST) && !CGBankInfo::m_banker) || slot >= this->m_numSlots) {
         return nullptr;
     }
 
     WOWGUID guid = WOWGUID{ this->GetItemGuid(slot) };
 
-    return static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
-}
-
-CGItem_C* CGBag_C::GetItemPointer(int32_t slot) {
-    if ((this->m_hasBank && ((slot >= BANKGENERIC_FIRST && slot <= BANKGENERIC_LAST) || static_cast<uint32_t>(slot - BANKBAG_FIRST) <= BANKBAG_LAST - BANKBAG_FIRST) && !CGBankInfo::m_banker) || slot >= this->m_numSlots) {
-        return nullptr;
-    }
-
-    WOWGUID guid = WOWGUID{ this->GetItemGuid(slot) };
-
-    return static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+    return Item::Find(guid);
 }
 
 int32_t CGBag_C::GetNumFreeInvSlots() {
@@ -92,10 +82,10 @@ int32_t CGBag_C::GetNumFreeInvSlots() {
 
             if (slot - INVSLOT_BAG0 <= INVSLOT_BAG3 - INVSLOT_BAG0) {
                 WOWGUID guid = WOWGUID{ this->GetItemGuid(slot) };
-                CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+                Item item = Item::Find(guid);
 
-                if (item && item->GetClassID() == ITEM_CLASS::ITEM_CLASS_CONTAINER) {
-                    freeSlots += item->GetBag()->GetNumFreeInvSlots();
+                if (item && Items::GetClassID(item) == ITEM_CLASS::ITEM_CLASS_CONTAINER) {
+                    freeSlots += item.Bag()->GetNumFreeInvSlots();
                 }
 
                 continue;
@@ -110,11 +100,11 @@ int32_t CGBag_C::GetNumFreeInvSlots() {
     return freeSlots;
 }
 
-int32_t GetItemTypeCountCallback(const CGItem_C* item, void* param) {
+int32_t GetItemTypeCountCallback(Item item, void* param) {
     ItemTypeCountParam* count = static_cast<ItemTypeCountParam*>(param);
 
-    if (static_cast<int32_t>(item->m_obj->m_entryID) == count->m_itemId || count->m_itemId == -1) {
-        count->m_count += item->m_item->m_itemFieldStackCount;
+    if (static_cast<int32_t>(item.Entry()) == count->m_itemId || count->m_itemId == -1) {
+        count->m_count += item.Fields().m_itemFieldStackCount;
     }
 
     return 0;
@@ -130,14 +120,14 @@ uint32_t CGBag_C::GetAvgEquippedDurability() const {
         }
 
         WOWGUID guid = WOWGUID{ this->GetItemGuid(slot) };
-        CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+        Item item = Item::Find(guid);
 
         if (!item) {
             continue;
         }
 
-        durability += (item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) != 0 ? 0 : item->m_item->m_itemFieldDurability;
-        maxDurability += (item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) != 0 ? 0 : item->m_item->m_itemFieldMaxdurability;
+        durability += (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) != 0 ? 0 : item.Fields().m_itemFieldDurability;
+        maxDurability += (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) != 0 ? 0 : item.Fields().m_itemFieldMaxdurability;
     }
 
     if (!maxDurability) {
@@ -163,9 +153,9 @@ static int32_t __stdcall SlotMatchesSearchFlags(uint32_t slot, uint32_t flags) {
     return (slot <= INVSLOT_TABARD && (flags & BAG_SEARCH_EQUIPMENT)) || (slot - BACKPACK_FIRST <= BACKPACK_LAST - BACKPACK_FIRST && (flags & BAG_SEARCH_BACKPACK)) || (slot - INVSLOT_BAG0 <= INVSLOT_BAG3 - INVSLOT_BAG0 && (flags & BAG_SEARCH_BAG_SLOTS)) || (((slot >= BANKGENERIC_FIRST && slot <= BANKGENERIC_LAST) || slot - BANKBAG_FIRST <= BANKBAG_LAST - BANKBAG_FIRST) && (flags & BAG_SEARCH_BANK)) || (slot - KEYRING_FIRST <= KEYRING_LAST - KEYRING_FIRST && (flags & BAG_SEARCH_KEYRING)) || (slot - CURRENCYTOKEN_FIRST <= CURRENCYTOKEN_LAST - CURRENCYTOKEN_FIRST && (flags & BAG_SEARCH_CURRENCY));
 }
 
-static int32_t FindItemFullNameCallback(const CGItem_C* item, void* param) {
+static int32_t FindItemFullNameCallback(Item item, void* param) {
     char fullName[1024];
-    item->GetFullItemName(fullName, sizeof(fullName));
+    Items::GetFullItemName(item, fullName, sizeof(fullName));
     return SStrCmpUTF8I(static_cast<const char*>(param), fullName, STORM_MAX_STR) == 0;
 }
 
@@ -417,11 +407,11 @@ int32_t GetDisplayErrorByInventoryError(int32_t error) {
     }
 }
 
-int32_t GetItemTypeChargesCallback(const CGItem_C* item, void* param) {
+int32_t GetItemTypeChargesCallback(Item item, void* param) {
     ItemTypeCountParam* count = static_cast<ItemTypeCountParam*>(param);
 
-    if ((static_cast<int32_t>(item->m_obj->m_entryID) == count->m_itemId || count->m_itemId == -1) && const_cast<CGItem_C*>(item)->GetEnchantmentSpell(SPELL_EFFECT_NONE)) {
-        int32_t charges = const_cast<CGItem_C*>(item)->GetCurrentSpellCharges();
+    if ((static_cast<int32_t>(item.Entry()) == count->m_itemId || count->m_itemId == -1) && Items::GetEnchantmentSpell(item, SPELL_EFFECT_NONE)) {
+        int32_t charges = Items::GetCurrentSpellCharges(item);
 
         if (charges <= 0) {
             charges = -charges;
@@ -433,8 +423,8 @@ int32_t GetItemTypeChargesCallback(const CGItem_C* item, void* param) {
     return 0;
 }
 
-int32_t FindItemIDCallback(const CGItem_C* item, void* param) {
-    return static_cast<int32_t>(item->m_obj->m_entryID) == *static_cast<int32_t*>(param);
+int32_t FindItemIDCallback(Item item, void* param) {
+    return static_cast<int32_t>(item.Entry()) == *static_cast<int32_t*>(param);
 }
 
 bool CGBag_C::FindTotemCategory(int32_t type, int32_t& mask, bool recurse, uint32_t flags) {
@@ -447,11 +437,11 @@ bool CGBag_C::FindTotemCategory(int32_t type, int32_t& mask, bool recurse, uint3
     while (slot < static_cast<uint32_t>(this->m_numSlots)) {
         if (!this->m_hasBank || SlotMatchesSearchFlags(slot, flags)) {
             WOWGUID guid = WOWGUID{ this->GetItemGuid(slot) };
-            CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+            Item item = Item::Find(guid);
 
             if (item && (!this->m_hasBank || slot < BUYBACK_FIRST || slot > BUYBACK_LAST)) {
                 WOWGUID none = { 0 };
-                ItemStats_C* stats = g_itemDBCache.GetRecord(item->m_obj->m_entryID, none, nullptr, nullptr, false);
+                ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), none, nullptr, nullptr, false);
 
                 if (stats && stats->m_totemCategory) {
                     TotemCategoryRec* category = g_totemCategoryDB.GetRecord(stats->m_totemCategory);
@@ -465,7 +455,7 @@ bool CGBag_C::FindTotemCategory(int32_t type, int32_t& mask, bool recurse, uint3
                     }
                 }
 
-                if (recurse && (item->m_obj->m_type & TYPE_CONTAINER) && item->GetBag() && item->GetBag()->FindTotemCategory(type, mask, false, flags)) {
+                if (recurse && item.IsBag() && item.Bag() && item.Bag()->FindTotemCategory(type, mask, false, flags)) {
                     return true;
                 }
             }
@@ -502,7 +492,7 @@ bool CGBag_C::ContainsItem(WOWGUID guid, bool recurse, uint32_t flags) const {
     while (slot < static_cast<uint32_t>(this->m_numSlots)) {
         if (!hasBank || SlotMatchesSearchFlags(slot, flags)) {
             WOWGUID slotGuid = WOWGUID{ this->GetItemGuid(slot) };
-            CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(slotGuid, TYPE_ITEM, __FILE__, __LINE__));
+            Item item = Item::Find(slotGuid);
 
             if (item && (!hasBank || slot < BUYBACK_FIRST || slot > BUYBACK_LAST)) {
                 WOWGUID itemGuid = WOWGUID{ this->GetItemGuid(slot) };
@@ -511,7 +501,7 @@ bool CGBag_C::ContainsItem(WOWGUID guid, bool recurse, uint32_t flags) const {
                     return true;
                 }
 
-                if (recurse && (item->m_obj->m_type & TYPE_CONTAINER) && item->GetBag() && item->GetBag()->ContainsItem(guid, false, flags)) {
+                if (recurse && item.IsBag() && item.Bag() && item.Bag()->ContainsItem(guid, false, flags)) {
                     return true;
                 }
             }
@@ -552,13 +542,13 @@ bool CGBag_C::FindTotemCategory(int32_t category, uint32_t flags) {
     return this->FindTotemCategory(rec->m_totemCategoryType, mask, true, flags);
 }
 
-CGItem_C* CGBag_C::FindItemOfType(int32_t itemId, uint32_t flags) {
+Item CGBag_C::FindItemOfType(int32_t itemId, uint32_t flags) {
     WOWGUID container;
     uint32_t slot;
     return this->FindItem(FindItemIDCallback, &itemId, container, slot, flags);
 }
 
-CGItem_C* CGBag_C::FindItemOfType(int32_t itemId, WOWGUID& container, uint32_t& slot, uint32_t flags) {
+Item CGBag_C::FindItemOfType(int32_t itemId, WOWGUID& container, uint32_t& slot, uint32_t flags) {
     return this->FindItem(FindItemIDCallback, &itemId, container, slot, flags);
 }
 
@@ -586,12 +576,12 @@ int32_t CGBag_C::GetItemTypeCharges(int32_t itemId, uint32_t flags) {
     return param.m_count;
 }
 
-int32_t FindItemClassCallback(const CGItem_C* item, void* param) {
+int32_t FindItemClassCallback(Item item, void* param) {
     const uint32_t* classParam = static_cast<const uint32_t*>(param);
-    return item->GetClassID() == classParam[0] && (!classParam[1] || ((1 << item->GetSubtypeID()) & classParam[1]));
+    return Items::GetClassID(item) == classParam[0] && (!classParam[1] || ((1 << Items::GetSubtypeID(item)) & classParam[1]));
 }
 
-CGItem_C* CGBag_C::FindItemOfClass(int32_t classId, uint32_t subclassMask, uint32_t flags) {
+Item CGBag_C::FindItemOfClass(int32_t classId, uint32_t subclassMask, uint32_t flags) {
     uint32_t param[2];
     param[0] = classId;
     param[1] = subclassMask;
@@ -608,15 +598,14 @@ uint64_t CGBag_C::GetItemGuid(uint32_t slot) const {
     return 0;
 }
 
-static int32_t FindItemLinkCallback(const CGItem_C* item, void* param) {
+static int32_t FindItemLinkCallback(Item item, void* param) {
     const ItemLinkInfo* link = static_cast<const ItemLinkInfo*>(param);
-    CGItem_C* object = const_cast<CGItem_C*>(item);
 
-    if (static_cast<int32_t>(link->m_itemId) != object->m_obj->m_entryID) {
+    if (link->m_itemId != item.Entry()) {
         return 0;
     }
 
-    if (object->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
+    if (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
         if (link->m_enchants[CGItemData::ENCHANTMENT_SLOT::PERMANENT]) {
             return 0;
         }
@@ -634,36 +623,36 @@ static int32_t FindItemLinkCallback(const CGItem_C* item, void* param) {
         return !link->m_propertySeed;
     }
 
-    if (link->m_enchants[CGItemData::ENCHANTMENT_SLOT::PERMANENT] && link->m_enchants[CGItemData::ENCHANTMENT_SLOT::PERMANENT] != object->GetEnchantmentId(CGItemData::ENCHANTMENT_SLOT::PERMANENT)) {
+    if (link->m_enchants[CGItemData::ENCHANTMENT_SLOT::PERMANENT] && link->m_enchants[CGItemData::ENCHANTMENT_SLOT::PERMANENT] != Items::GetEnchantmentId(item, CGItemData::ENCHANTMENT_SLOT::PERMANENT)) {
         return 0;
     }
 
     for (uint32_t i = 0; i < 3; i++) {
-        if (link->m_enchants[CGItemData::ENCHANTMENT_SLOT::SOCKET_1 + i] && link->m_enchants[CGItemData::ENCHANTMENT_SLOT::SOCKET_1 + i] != object->GetEnchantmentId(CGItemData::ENCHANTMENT_SLOT::SOCKET_1 + i)) {
+        if (link->m_enchants[CGItemData::ENCHANTMENT_SLOT::SOCKET_1 + i] && link->m_enchants[CGItemData::ENCHANTMENT_SLOT::SOCKET_1 + i] != Items::GetEnchantmentId(item, CGItemData::ENCHANTMENT_SLOT::SOCKET_1 + i)) {
             return 0;
         }
     }
 
-    if (link->m_randomPropertiesId && link->m_randomPropertiesId != object->m_item->m_itemFieldRandomPropertiesId) {
+    if (link->m_randomPropertiesId && link->m_randomPropertiesId != item.Fields().m_itemFieldRandomPropertiesId) {
         return 0;
     }
 
-    if (link->m_propertySeed && link->m_propertySeed != object->m_item->m_itemFieldPropertySeed) {
+    if (link->m_propertySeed && link->m_propertySeed != item.Fields().m_itemFieldPropertySeed) {
         return 0;
     }
 
     return 1;
 }
 
-static int32_t FindItemNameCallback(const CGItem_C* item, void* param) {
+static int32_t FindItemNameCallback(Item item, void* param) {
     const char* name = static_cast<const char*>(param);
     int32_t length = SStrLenUTF8(name);
     char fullName[1024];
-    item->GetFullItemName(fullName, sizeof(fullName));
+    Items::GetFullItemName(item, fullName, sizeof(fullName));
     return SStrCmpUTF8I(name, fullName, length) == 0;
 }
 
-CGItem_C* CGBag_C::FindItemByName(const char* name, uint32_t flags) {
+Item CGBag_C::FindItemByName(const char* name, uint32_t flags) {
     if (!name || !*name) {
         return nullptr;
     }
@@ -681,7 +670,7 @@ CGItem_C* CGBag_C::FindItemByName(const char* name, uint32_t flags) {
     return this->FindItem(&FindItemLinkCallback, &link, container, slot, flags);
 }
 
-CGItem_C* CGBag_C::GetItemIdByName(const char* name, WOWGUID& container, uint32_t& slot, uint32_t flags) {
+Item CGBag_C::GetItemIdByName(const char* name, WOWGUID& container, uint32_t& slot, uint32_t flags) {
     if (!name || !*name) {
         return nullptr;
     }
@@ -696,7 +685,7 @@ CGItem_C* CGBag_C::GetItemIdByName(const char* name, WOWGUID& container, uint32_
     return this->FindItem(&FindItemLinkCallback, &link, container, slot, flags);
 }
 
-CGItem_C* CGBag_C::FindItemByFullName(const char* name, uint32_t flags) {
+Item CGBag_C::FindItemByFullName(const char* name, uint32_t flags) {
     if (!name || !*name) {
         return nullptr;
     }
@@ -711,12 +700,12 @@ CGItem_C* CGBag_C::FindItemByFullName(const char* name, uint32_t flags) {
     return this->FindItem(&FindItemLinkCallback, &link, flags);
 }
 
-CGItem_C* CGBag_C::FindItem(int32_t (*callback)(const CGItem_C* item, void* param), void* param, uint32_t flags) {
+Item CGBag_C::FindItem(int32_t (*callback)(Item item, void* param), void* param, uint32_t flags) {
     WOWGUID container;
     return this->FindItem(callback, param, container, flags, flags);
 }
 
-CGItem_C* CGBag_C::FindItem(int32_t (*func)(const CGItem_C* item, void* param), void* param, WOWGUID& container, uint32_t& slot, uint32_t flags) {
+Item CGBag_C::FindItem(int32_t (*func)(Item item, void* param), void* param, WOWGUID& container, uint32_t& slot, uint32_t flags) {
     STORM_ASSERT(func);
 
     if (this->m_hasBank && !(flags & BAG_SEARCH_DEFAULT_LOCATIONS)) {
@@ -726,7 +715,7 @@ CGItem_C* CGBag_C::FindItem(int32_t (*func)(const CGItem_C* item, void* param), 
     container = WOWGUID();
     slot = 0;
     uint32_t numSlots = this->m_numSlots;
-    CGItem_C* best = nullptr;
+    Item best;
     uint32_t index = this->m_hasBank ? 23 : 0;
 
     if (index >= numSlots) {
@@ -736,17 +725,17 @@ CGItem_C* CGBag_C::FindItem(int32_t (*func)(const CGItem_C* item, void* param), 
     while (true) {
         if (!this->m_hasBank || SlotMatchesSearchFlags(index, flags)) {
             WOWGUID guid = index < numSlots ? this->m_slots[index] : WOWGUID();
-            CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+            Item item = Item::Find(guid);
 
             if (item
-                && !(item->m_modelFlags & OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_DISABLED)
-                && ((flags & BAG_SEARCH_IGNORE_ITEM_STATE) || (((item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) || !item->m_item->m_itemFieldMaxdurability || item->m_item->m_itemFieldDurability) && !(item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_UNUSABLE)))
-                && (!(flags & BAG_SEARCH_REQUIRE_CHARGES) || (item->GetBag() && !(flags & BAG_SEARCH_NO_RECURSE)) || (item->GetEnchantmentSpell(SPELL_EFFECT_NONE) && item->GetCurrentSpellCharges()))) {
+                && !(item.Object()->m_modelFlags & OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_DISABLED)
+                && ((flags & BAG_SEARCH_IGNORE_ITEM_STATE) || (((item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) || !item.Fields().m_itemFieldMaxdurability || item.Fields().m_itemFieldDurability) && !(item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_UNUSABLE)))
+                && (!(flags & BAG_SEARCH_REQUIRE_CHARGES) || (item.Bag() && !(flags & BAG_SEARCH_NO_RECURSE)) || (Items::GetEnchantmentSpell(item, SPELL_EFFECT_NONE) && Items::GetCurrentSpellCharges(item)))) {
                 if (func(item, param)) {
                     container = this->m_guid;
                     slot = index;
-                } else if (item->GetBag() && !(flags & BAG_SEARCH_NO_RECURSE)) {
-                    item = item->GetBag()->FindItem(func, param, container, slot, flags);
+                } else if (item.Bag() && !(flags & BAG_SEARCH_NO_RECURSE)) {
+                    item = item.Bag()->FindItem(func, param, container, slot, flags);
                 } else {
                     item = nullptr;
                 }
@@ -756,7 +745,7 @@ CGItem_C* CGBag_C::FindItem(int32_t (*func)(const CGItem_C* item, void* param), 
                         return item;
                     }
 
-                    if (!best || item->m_item->m_itemFieldStackCount < best->m_item->m_itemFieldStackCount) {
+                    if (!best || item.Fields().m_itemFieldStackCount < best.Fields().m_itemFieldStackCount) {
                         best = item;
                     }
                 }
@@ -793,11 +782,11 @@ CGItem_C* CGBag_C::FindItem(int32_t (*func)(const CGItem_C* item, void* param), 
     }
 }
 
-int32_t GetItemLimitCategoryCallback(const CGItem_C* item, void* param) {
+int32_t GetItemLimitCategoryCallback(Item item, void* param) {
     int32_t* data = static_cast<int32_t*>(param);
 
-    if (item && item->GetStats() && static_cast<int32_t>(item->GetStats()->m_itemLimitCategory) == data[0]) {
-        data[1] += item->m_item->m_itemFieldStackCount;
+    if (item && Items::GetStats(item) && static_cast<int32_t>(Items::GetStats(item)->m_itemLimitCategory) == data[0]) {
+        data[1] += item.Fields().m_itemFieldStackCount;
     }
 
     return 0;
@@ -854,7 +843,7 @@ void CGBag_C::UnlockItemsOfType(int32_t itemId, uint32_t flags) {
     this->FindItem(UnlockItemTypeCallback, &param, container, slot, flags);
 }
 
-CGItem_C* CGBag_C::FindItemOfBagFamily(uint32_t bagFamily, uint32_t flags) {
+Item CGBag_C::FindItemOfBagFamily(uint32_t bagFamily, uint32_t flags) {
     WOWGUID container;
     uint32_t slot;
     return this->FindItem(FindBagFamilyCallback, &bagFamily, container, slot, flags);

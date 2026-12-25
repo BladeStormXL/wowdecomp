@@ -14,7 +14,7 @@
 #include "game/spells/Spell_C.h"
 #include "game/spells/SpellEnums.h"
 #include "game/data/cache/ItemStats.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/sound/SoundInterface2.h"
@@ -117,8 +117,8 @@ int32_t CGActionBar::GetItem(uint32_t slot) {
     return 0;
 }
 
-CGItem_C* CGActionBar::FindUseEnchantItemPtr(int32_t itemId) {
-    if (CGItem_C::GetUseSpell(itemId)) {
+Item CGActionBar::FindUseEnchantItemPtr(int32_t itemId) {
+    if (Items::GetUseSpell(itemId)) {
         return nullptr;
     }
 
@@ -128,7 +128,7 @@ CGItem_C* CGActionBar::FindUseEnchantItemPtr(int32_t itemId) {
         return nullptr;
     }
 
-    CGItem_C* item = player->m_bag.FindItemOfType(itemId, BAG_SEARCH_IGNORE_ITEM_STATE | BAG_SEARCH_REQUIRE_CHARGES | BAG_SEARCH_EQUIPMENT);
+    Item item = player->m_bag.FindItemOfType(itemId, BAG_SEARCH_IGNORE_ITEM_STATE | BAG_SEARCH_REQUIRE_CHARGES | BAG_SEARCH_EQUIPMENT);
 
     if (!item) {
         return player->m_bag.FindItemOfType(itemId, BAG_SEARCH_IGNORE_ITEM_STATE | BAG_SEARCH_EQUIPMENT);
@@ -263,18 +263,18 @@ int32_t CGActionBar::UpdateUsableAction(uint32_t slot, int32_t& noMana) {
             MapRec* map = g_mapDB.GetRecord(CGGameUI::m_iCurrentMapID);
 
             if (map && map->m_instanceType == MAP_INSTANCE_TYPE::MAP_INSTANCE_TYPE_ARENA_BATTLEFIELD && !(stats->m_flags[0] & ITEM_STATIC_FLAGS::ITEM_FLAG_IGNORE_DEFAULT_ARENA_RESTRICTIONS)) {
-                CGItem_C* item = CGActionBar::FindUseEnchantItemPtr(itemId);
+                Item item = CGActionBar::FindUseEnchantItemPtr(itemId);
                 int32_t charges;
                 uint32_t cooldown;
                 uint32_t categoryCooldown;
                 uint32_t category;
 
                 if (item) {
-                    charges = item->GetUsableSpellCharges();
-                    item->GetSpellCooldownInfo(cooldown, categoryCooldown, category);
+                    charges = Items::GetUsableSpellCharges(item);
+                    Items::GetSpellCooldownInfo(item, cooldown, categoryCooldown, category);
                 } else {
-                    charges = CGItem_C::NumBaseCharges(itemId);
-                    CGItem_C::GetCooldowns(itemId, cooldown, categoryCooldown, category);
+                    charges = Items::NumBaseCharges(itemId);
+                    Items::GetCooldowns(itemId, cooldown, categoryCooldown, category);
                 }
 
                 if (charges < 0 || cooldown > 900000 || categoryCooldown > 900000) {
@@ -434,19 +434,19 @@ int32_t CGActionBar::GetPetActionSpell(uint32_t slot) {
 
 int32_t CGActionBar::GetItemSpell(uint32_t slot) {
     int32_t itemId = CGActionBar::GetItem(slot);
-    int32_t spell = CGItem_C::GetUseSpell(itemId);
+    int32_t spell = Items::GetUseSpell(itemId);
 
     if (spell) {
         return spell;
     }
 
-    CGItem_C* item = CGActionBar::FindUseEnchantItemPtr(itemId);
+    Item item = CGActionBar::FindUseEnchantItemPtr(itemId);
 
     if (!item) {
         return 0;
     }
 
-    return item->GetEnchantmentSpell(SPELL_EFFECT_NONE);
+    return Items::GetEnchantmentSpell(item, SPELL_EFFECT_NONE);
 }
 
 int32_t CGActionBar::GetMacroSpell(uint32_t slot, int32_t& petSpell) {
@@ -601,14 +601,14 @@ const char* CGActionBar::GetAttackTexture() {
 
     CGBag_C* bag = player->GetBag();
     WOWGUID guid = WOWGUID{ bag->GetItemGuid(15) };
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(guid);
 
     if (!item) {
         return "Interface\\Buttons\\Spell-Reset";
     }
 
     static char s_texture[260];
-    item->GetInventoryArtPath(s_texture, sizeof(s_texture));
+    Items::GetInventoryArtPath(item, s_texture, sizeof(s_texture));
     return s_texture;
 }
 
@@ -625,14 +625,14 @@ const char* CGActionBar::GetRangedTexture() {
 
     CGBag_C* bag = player->GetBag();
     WOWGUID guid = WOWGUID{ bag->GetItemGuid(17) };
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(guid);
 
-    if (!item || item->GetSubtypeID() == ITEM_SUBCLASS_WEAPON::ITEM_SUBCLASS_WEAPON_THROWN) {
+    if (!item || Items::GetSubtypeID(item) == ITEM_SUBCLASS_WEAPON::ITEM_SUBCLASS_WEAPON_THROWN) {
         return nullptr;
     }
 
     static char s_texture[260];
-    item->GetInventoryArtPath(s_texture, sizeof(s_texture));
+    Items::GetInventoryArtPath(item, s_texture, sizeof(s_texture));
     return s_texture;
 }
 
@@ -656,14 +656,14 @@ int32_t CGActionBar::CalculateItemCount(int32_t itemId) {
         return count;
     }
 
-    CGItem_C* item = CGActionBar::FindUseEnchantItemPtr(itemId);
-    int32_t charges = item ? item->GetUsableSpellCharges() : CGItem_C::NumBaseCharges(itemId);
+    Item item = CGActionBar::FindUseEnchantItemPtr(itemId);
+    int32_t charges = item ? Items::GetUsableSpellCharges(item) : Items::NumBaseCharges(itemId);
 
     if (charges < 0) {
         return player->GetBag()->GetItemTypeCharges(itemId, BAG_SEARCH_NONE);
     }
 
-    int32_t spellId = item ? item->GetEnchantmentSpell(SPELL_EFFECT_NONE) : CGItem_C::GetUseSpell(itemId);
+    int32_t spellId = item ? Items::GetEnchantmentSpell(item, SPELL_EFFECT_NONE) : Items::GetUseSpell(itemId);
     SpellRec spell;
 
     if (!g_spellDB.GetRecord(spellId, &spell)) {
@@ -693,7 +693,7 @@ void CGActionBar::GetCooldown(int32_t slot, uint32_t& start, uint32_t& duration,
         WOWGUID none = { 0 };
 
         if (g_itemDBCache.GetRecord(itemId, none, nullptr, nullptr, false)) {
-            CGItem_C* item = CGActionBar::FindUseEnchantItemPtr(itemId);
+            Item item = CGActionBar::FindUseEnchantItemPtr(itemId);
 
             if (item) {
                 Spell_C_GetItemCooldown(item, &duration, &start, &enable);
@@ -739,7 +739,7 @@ const char* CGActionBar::GetTexture(int32_t slot) {
     if (CGActionBar::IsItem(slot)) {
         ItemRec* item = g_itemDB.GetRecord(CGActionBar::GetItem(slot));
         int32_t displayId = item ? item->m_displayInfoID : 0;
-        SStrPrintf(s_texture, sizeof(s_texture), "%s%s%s", s_iconPath, *s_iconPath ? "\\" : "", CGItem_C::GetInventoryArt(displayId));
+        SStrPrintf(s_texture, sizeof(s_texture), "%s%s%s", s_iconPath, *s_iconPath ? "\\" : "", Items::GetInventoryArt(displayId));
         return s_texture;
     }
 
@@ -989,14 +989,14 @@ void CGActionBar::PutActionInSlot(int32_t slot) {
 
     int32_t cursorSpell = CGGameUI::GetCursorSpell();
     int32_t itemId = CGGameUI::m_cursorItemType == UICURSOR_ACTIONBAR ? CGGameUI::GetCursorVirtualItem() : 0;
-    CGItem_C* item = nullptr;
+    Item item;
     int32_t cursorMacro = CGGameUI::m_cursorMacro;
 
     if (!itemId && CGGameUI::GetCursorItem()) {
-        item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGGameUI::GetCursorItem(), TYPE_ITEM, __FILE__, __LINE__));
+        item = Item::Find(CGGameUI::GetCursorItem());
 
         if (item) {
-            itemId = item->m_obj->m_entryID;
+            itemId = item.Entry();
         }
     }
 
@@ -1078,7 +1078,7 @@ void CGActionBar::PutActionInSlot(int32_t slot) {
             return;
         }
 
-        if (!CGItem_C::GetUseSpell(itemId) && ((!item && !(item = CGActionBar::FindUseEnchantItemPtr(itemId))) || !item->GetEnchantmentSpell(SPELL_EFFECT_NONE))) {
+        if (!Items::GetUseSpell(itemId) && ((!item && !(item = CGActionBar::FindUseEnchantItemPtr(itemId))) || !Items::GetEnchantmentSpell(item, SPELL_EFFECT_NONE))) {
             if ((itemRec->m_inventoryType == INVTYPE_NON_EQUIP) || itemRec->m_inventoryType == INVTYPE_BAG) {
                 return;
             }
@@ -1243,9 +1243,9 @@ void CGActionBar::UseAction(int32_t slot, const WOWGUID& target, const char* but
             return;
         }
 
-        CGItem_C* enchantItem = CGActionBar::FindUseEnchantItemPtr(itemId);
-        int32_t charges = enchantItem ? enchantItem->GetUsableSpellCharges() : CGItem_C::NumBaseCharges(itemId);
-        CGItem_C* item;
+        Item enchantItem = CGActionBar::FindUseEnchantItemPtr(itemId);
+        int32_t charges = enchantItem ? Items::GetUsableSpellCharges(enchantItem) : Items::NumBaseCharges(itemId);
+        Item item;
 
         if (rec->m_inventoryType) {
             uint32_t flags = charges != -1 && charges ? 161 : 129;
@@ -1255,7 +1255,7 @@ void CGActionBar::UseAction(int32_t slot, const WOWGUID& target, const char* but
                 WOWGUID container;
                 uint32_t itemSlot = 0;
 
-                if ((((flags & BAG_SEARCH_REQUIRE_CHARGES) && (item = player->m_bag.FindItemOfType(itemId, container, itemSlot, BAG_SEARCH_REQUIRE_CHARGES)) != nullptr) || (item = player->m_bag.FindItemOfType(itemId, container, itemSlot, BAG_SEARCH_IGNORE_ITEM_STATE)) != nullptr) && !(item->m_itemFlags & CGItem_C::ITEM_CLIENT_FLAGS::ITEM_CLIENT_LOCKED)) {
+                if ((((flags & BAG_SEARCH_REQUIRE_CHARGES) && (item = player->m_bag.FindItemOfType(itemId, container, itemSlot, BAG_SEARCH_REQUIRE_CHARGES)) != nullptr) || (item = player->m_bag.FindItemOfType(itemId, container, itemSlot, BAG_SEARCH_IGNORE_ITEM_STATE)) != nullptr) && !item.State().m_locked) {
                     player->AutoEquipItem(container, itemSlot, 0);
                 }
 
@@ -1274,7 +1274,7 @@ void CGActionBar::UseAction(int32_t slot, const WOWGUID& target, const char* but
             }
         }
 
-        item->UseItem(const_cast<WOWGUID*>(&target), 0);
+        Items::UseItem(item, target, false);
     } else if (CGActionBar::IsMacro(slot)) {
         CGUIMacros::RunMacro(CGActionBar::GetMacroID(slot), button);
     } else if (CGActionBar::IsEquipmentSet(slot)) {
@@ -1410,8 +1410,8 @@ BOOL CGActionBar::IsEquippedAction(uint32_t slot) {
         return 0;
     }
 
-    CGItem_C* enchantItem = CGActionBar::FindUseEnchantItemPtr(itemId);
-    int32_t charges = enchantItem ? enchantItem->GetUsableSpellCharges() : CGItem_C::NumBaseCharges(itemId);
+    Item enchantItem = CGActionBar::FindUseEnchantItemPtr(itemId);
+    int32_t charges = enchantItem ? Items::GetUsableSpellCharges(enchantItem) : Items::NumBaseCharges(itemId);
     uint32_t flags = charges != -1 && charges ? 161 : 129;
     CGBag_C* bag = &player->m_bag;
     return bag->FindItemOfType(itemId, flags) || ((flags & BAG_SEARCH_REQUIRE_CHARGES) && !bag->FindItemOfType(itemId, BAG_SEARCH_REQUIRE_CHARGES) && bag->FindItemOfType(itemId, flags & ~BAG_SEARCH_REQUIRE_CHARGES));
@@ -1431,8 +1431,8 @@ BOOL CGActionBar::IsConsumableAction(uint32_t slot) {
             return 1;
         }
 
-        CGItem_C* enchantItem = CGActionBar::FindUseEnchantItemPtr(itemId);
-        int32_t charges = enchantItem ? enchantItem->GetUsableSpellCharges() : CGItem_C::NumBaseCharges(itemId);
+        Item enchantItem = CGActionBar::FindUseEnchantItemPtr(itemId);
+        int32_t charges = enchantItem ? Items::GetUsableSpellCharges(enchantItem) : Items::NumBaseCharges(itemId);
 
         if (charges < 0) {
             return 1;
@@ -1807,14 +1807,14 @@ void CGActionBar::UpdateItem(int32_t itemId) {
             continue;
         }
 
-        CGItem_C* enchantItem = CGActionBar::FindUseEnchantItemPtr(item);
-        int32_t charges = enchantItem ? enchantItem->GetUsableSpellCharges() : CGItem_C::NumBaseCharges(item);
+        Item enchantItem = CGActionBar::FindUseEnchantItemPtr(item);
+        int32_t charges = enchantItem ? Items::GetUsableSpellCharges(enchantItem) : Items::NumBaseCharges(item);
 
         if (charges < 0) {
             continue;
         }
 
-        int32_t spellId = enchantItem ? enchantItem->GetEnchantmentSpell(SPELL_EFFECT_NONE) : CGItem_C::GetUseSpell(item);
+        int32_t spellId = enchantItem ? Items::GetEnchantmentSpell(enchantItem, SPELL_EFFECT_NONE) : Items::GetUseSpell(item);
 
         if (!spellId) {
             continue;

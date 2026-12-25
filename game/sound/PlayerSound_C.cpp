@@ -3,7 +3,7 @@
 #include "engine/console/ConsoleVar.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/MaterialRec.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/sound/UnitSound_C.h"
@@ -13,8 +13,8 @@
 uint32_t CGPlayer_C::GetImpactType() const {
     const CGBag_C* bag = this->GetBag();
     WOWGUID guid = static_cast<uint32_t>(bag->m_numSlots) > 4 ? bag->m_slots[4] : WOWGUID();
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
-    const CGUnitVirtualItem* chest = item ? &item->m_virtualItem : nullptr;
+    Item item = Item::Find(guid);
+    const CGUnitVirtualItem* chest = item ? &item.State().m_look : nullptr;
 
     if (!chest || chest->m_classID != ITEM_CLASS::ITEM_CLASS_ARMOR) {
         return 0;

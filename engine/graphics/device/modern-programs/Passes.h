@@ -359,8 +359,9 @@ struct PassSlots {
 // Occlusion
 // ---------------------------------------------------------------------------------------------------------------
 //
-// The programs are those of a published method, adaptive screen space ambient occlusion: the picture is cut in four, one
-// pixel in four each, the occlusion of each quarter is made at half the size, smoothed, and the four are put together.
+// The programs are those of ASSAO, Intel's adaptive screen space ambient occlusion (MIT, the notice is in Passes.cpp): the
+// picture is cut in four, one pixel in four each, the occlusion of each quarter is made at half the size, smoothed, and
+// the four are put together.
 //
 // Every draw is three vertices without a stream, numbers 0 to 2, which cover the target; no depth, no blending, and no
 // face is culled.
@@ -378,16 +379,16 @@ struct OcclusionValues {
     float multiplier = 1.1f;
     float power = 1.34f;
     float clamp = 0.98f;
-    /// Multiplies the multiplier: 1 as the table gives it. 2 is what this client has chosen.
+    /// Multiplies the multiplier: 1 as the table gives it. 2 is chosen here.
     float strength = 2.0f;
-    /// The occlusion fades between these two distances. A guess.
+    /// The occlusion fades between these two distances: the defaults of ASSAO, a guess for the newer client.
     float fadeFrom = 50.0f;
     float fadeTo = 300.0f;
-    /// The defaults of the published method: a guess for the newer client.
+    /// The defaults of ASSAO as well.
     float horizon = 0.06f;
     float sharpness = 0.98f;
     float detail = 0.5f;
-    /// Level 4: the share of its points the whole picture may take.
+    /// Level 4: the share of its points the whole picture may take. The default of ASSAO.
     float adaptiveLimit = 0.45f;
 };
 

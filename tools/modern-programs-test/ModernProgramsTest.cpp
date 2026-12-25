@@ -23,8 +23,8 @@
 //   --backwards                     with --translate-only: the last program first
 //   --list                          only the checks of the list of programs, with the folder if one is given
 //   --seed <n>                      the damages are the same for the same seed
-//   --spirv-tools <dll>             the validator; default: the one of the SDK the client was built with
-//   --dxc <exe>                     the HLSL compiler; default: the one the client was built with
+//   --spirv-tools <dll>             the validator; default: the one of the SDK the test was built with
+//   --dxc <exe>                     the HLSL compiler; default: the one the test was built with
 //
 // Returns 0 when every check passed, no module is invalid, none differs and no damaged case ended its program. A
 // validator or a compiler that cannot be started is a failed check: nothing is passed over.

@@ -3,7 +3,7 @@
 #include "game/entities/objects/Object.h"
 #include "game/entities/game-objects/GameObject_C.h"
 #include "game/entities/objects/Types.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include <cmath>
 #include <cstring>
 #include "engine/base/CDataStore.h"

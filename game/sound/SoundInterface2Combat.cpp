@@ -4,7 +4,7 @@
 #include "engine/storm/stpl.h"
 #include "engine/storm/storm.h"
 #include "game/data/db/DBClient.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/sound/SoundInterface2.h"
 
@@ -50,7 +50,7 @@ static inline void GetWeaponTypeAndMaterial(const CGUnitVirtualItem* item, uint3
     if (item) {
         STORM_ASSERT(item->m_classID == ITEM_CLASS::ITEM_CLASS_WEAPON);
         *weaponType = item->m_soundOverrideSubclassID == 0xFF ? item->m_subclassID : item->m_soundOverrideSubclassID;
-        *material = static_cast<PARRYMATERIALS>(CGItem_C::IsMetal(item->m_material));
+        *material = static_cast<PARRYMATERIALS>(Items::IsMetal(item->m_material));
     } else {
         *material = PARRYMATERIAL_WOOD;
         *weaponType = ClientDBGetUnarmedWeapon();
@@ -70,9 +70,9 @@ void SI2::PlayParrySound(const CGUnitVirtualItem* weapon, const CGUnitVirtualIte
 
     if (defender) {
         if (defender->m_classID == ITEM_CLASS::ITEM_CLASS_WEAPON) {
-            type = 6 - CGItem_C::IsMetal(defender->m_material);
+            type = 6 - Items::IsMetal(defender->m_material);
         } else if (defender->m_classID == ITEM_CLASS::ITEM_CLASS_ARMOR) {
-            type = 4 - CGItem_C::IsMetal(defender->m_material);
+            type = 4 - Items::IsMetal(defender->m_material);
         } else {
             STORM_ASSERT(!"parrying object is not a weapon or armor..something is wrong here!");
         }

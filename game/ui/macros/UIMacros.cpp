@@ -5,7 +5,7 @@
 #include "game/data/db/DBClient.h"
 #include "game/data/records/SpellRec.h"
 #include "game/data/cache/ItemStats.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/action-bars/PetInfo.h"
@@ -158,7 +158,7 @@ void CGUIMacros::GetFullIconPath(uint32_t id, char* buffer, uint32_t size) {
             WOWGUID none = WOWGUID();
             ItemStats_C* stats = g_itemDBCache.GetRecord(macro->itemID, none, nullptr, nullptr, false);
             int32_t displayId = stats ? stats->m_displayId : 0;
-            CGItem_C::GetInventoryArtPath(buffer, size, displayId);
+            Items::GetInventoryArtPath(buffer, size, displayId);
             return;
         }
 
@@ -949,10 +949,10 @@ int32_t MACRONODE::FindSpellID() {
                     }
                 }
 
-                CGItem_C* item = (bag && slot >= 0 && slot <= maxSlot) ? bag->GetItemPointer(slot) : nullptr;
+                Item item = (bag && slot >= 0 && slot <= maxSlot) ? bag->GetItemPointer(slot) : nullptr;
 
                 if (item) {
-                    itemId = item->m_obj->m_entryID;
+                    itemId = item.Entry();
                     spellId = 0;
                 } else {
                     spellId = -1;
@@ -1496,16 +1496,16 @@ static int32_t Script_GetMacroItem(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        CGItem_C* item = player->m_bag.FindItemOfType(macro->itemID, BAG_SEARCH_NONE);
+        Item item = player->m_bag.FindItemOfType(macro->itemID, BAG_SEARCH_NONE);
 
         if (item) {
-            lua_pushstring(L, item->GetFullItemName(name, sizeof(name)));
+            lua_pushstring(L, Items::GetFullItemName(item, name, sizeof(name)));
             lua_pushstring(L, CGTooltip::GetItemHyperlinkString(item));
             return 2;
         }
     }
 
-    lua_pushstring(L, CGItem_C::BuildItemName(name, sizeof(name), macro->itemID, 0));
+    lua_pushstring(L, Items::BuildItemName(name, sizeof(name), macro->itemID, 0));
     lua_pushstring(L, CGTooltip::GetItemHyperlinkString(macro->itemID, stats->m_quality, 0, 0, 0));
     return 2;
 }

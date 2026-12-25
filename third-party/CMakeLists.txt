@@ -298,4 +298,5 @@ target_link_libraries(miniaudio
 )
 
 # dxil-spirv, the translator of Direct3D 12 programs behind engine/graphics/device/modern-programs.
+set(DXIL_SPIRV_THIN_LTO_IN_RELEASE ${WOWDECOMP_THIN_LTO})
 add_subdirectory(dxil-spirv)

@@ -396,7 +396,7 @@ void CheckShaders() {
         { 0x0041, 2, ModelBlend::Blended, ModelChoice::Chosen, 7, "diffuse_t1_t2" },
         { 0x0044, 2, ModelBlend::Blended, ModelChoice::StockCombiner, REFUSED, {} },
         { 0x0031, 2, ModelBlend::Blended, ModelChoice::StockCombiner, REFUSED, {} },
-        // Twice the first keeps its mirror; the pairs the client has no combiner for lose it.
+        // Twice the first keeps its mirror; the pairs drawn as a plain product lose it.
         { 0x0049, 2, ModelBlend::Blended, ModelChoice::Chosen, 7, "diffuse_t1_env" },
         { 0x00C1, 2, ModelBlend::Blended, ModelChoice::Chosen, 7, "diffuse_env_t1" },
         { 0x0021, 2, ModelBlend::Blended, ModelChoice::Chosen, 6, "diffuse_t1_t2" },
