@@ -1203,6 +1203,7 @@ int32_t STORMAPI SFile::List(SArchive* archive, int32_t (*callback)(const char* 
     char name[512];
     char* dest = name;
     name[0] = '\0';
+    bool stopped = false;
 
     for (char* src = data; src < end; src++) {
         char c = *src;
@@ -1212,6 +1213,7 @@ int32_t STORMAPI SFile::List(SArchive* archive, int32_t (*callback)(const char* 
 
             if (name[0]) {
                 if (!Blizzard::String::EqualI(Blizzard::String::FindExtension(name), "md5") && !callback(name, param)) {
+                    stopped = true;
                     break;
                 }
 
@@ -1219,6 +1221,15 @@ int32_t STORMAPI SFile::List(SArchive* archive, int32_t (*callback)(const char* 
             }
         } else if (dest < &name[sizeof(name) - 1]) {
             *dest++ = c;
+        }
+    }
+
+    // The last name of a list that does not end with an end of line.
+    if (!stopped && dest != name) {
+        *dest = '\0';
+
+        if (!Blizzard::String::EqualI(Blizzard::String::FindExtension(name), "md5")) {
+            callback(name, param);
         }
     }
 
