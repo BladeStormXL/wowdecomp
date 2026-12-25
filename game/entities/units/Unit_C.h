@@ -20,6 +20,7 @@
 #include "game/entities/units/UnitSound.h"
 #include "game/entities/units/UnitNamePlate.h"
 #include "game/entities/units/UnitThreats.h"
+#include "game/entities/units/UnitTint.h"
 #include "game/spells/SpellEnums.h"
 #include "game/spells/SpellTable.h"
 #include "game/data/records/SpellVisualKitRec.h"
@@ -348,10 +349,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     C3Vector m_animEventPosition;
     uint32_t unknown_0B00 [3];
     float m_selectionRadius;
-    uint32_t m_flashStartTime;
-    CImVector m_flashColor;
-    uint32_t m_flashDelay;
-    uint32_t m_flashDuration;
+    UnitTint* m_tint; // Port: the colour it flashes with, null while it does not flash
     uint8_t m_proceduralFadeAlpha;
     uint8_t unknown_0B21 [3];
     uint32_t m_proceduralFadeType;
@@ -743,6 +741,8 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     BOOL HasAttachmentForEffect(uint32_t id, int32_t raw) const;
     C3Vector GetAttachmentPositionForEffect(uint32_t id, const C3Vector& offset, int32_t raw);
     bool GetFlashColor(uint32_t time, CImVector& color);
+    UnitTint& MakeTint();
+    void ReleaseTint();
     BOOL IsFacingUnchangedSinceSent() const;
     bool ShouldKneelForLoot() const;
     void SetVehicleExitVoluntary(BOOL enable);

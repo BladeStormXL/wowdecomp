@@ -347,12 +347,11 @@ static Kept KeptBy(const CGUnit_C* unit) {
     kept.mountAnim = unit->m_mountAnimBehaviorId;
     kept.fadesByItself = unit->m_proceduralFadeStart != 0;
     kept.skipsMountAlpha = unit->m_skipMountAlpha;
-    kept.flash = unit->m_flashStartTime != 0;
-    // The colour and the times of the last flash stay in the unit, and are read only during a flash.
-    const CImVector& colour = unit->m_flashColor;
-    kept.flashColor = kept.flash ? (static_cast<uint32_t>(colour.a) << 24 | static_cast<uint32_t>(colour.r) << 16 | static_cast<uint32_t>(colour.g) << 8 | colour.b) : 0;
-    kept.flashDelay = kept.flash ? unit->m_flashDelay : 0;
-    kept.flashDuration = kept.flash ? unit->m_flashDuration : 0;
+    const UnitTint* tint = unit->m_tint;
+    kept.flash = tint != nullptr;
+    kept.flashColor = tint ? (static_cast<uint32_t>(tint->m_flashColor.a) << 24 | static_cast<uint32_t>(tint->m_flashColor.r) << 16 | static_cast<uint32_t>(tint->m_flashColor.g) << 8 | tint->m_flashColor.b) : 0;
+    kept.flashDelay = tint ? tint->m_flashDelay : 0;
+    kept.flashDuration = tint ? tint->m_flashDuration : 0;
     return kept;
 }
 
@@ -384,8 +383,57 @@ static void EachObject(const std::function<void(CGObject_C*, bool)>& look) {
     }
 }
 
+// One kind of box of units: the entity of each unit holds the one its unit points at and no other, and the world counts
+// as many as there are units with one. `needed` says whether the unit must have one (1), must have none (0), or may be
+// on its way from one to the other (-1); it must not look at the box.
+static void CheckBoxesOf(Ecs::Box box, const char* name, const std::function<void*(CGUnit_C*)>& pointer, const std::function<int32_t(CGUnit_C*, bool)>& needed) {
+    uint32_t held = 0;
+    EachObject([&](CGObject_C* object, bool inRange) {
+        if (!object->IsA(TYPE_UNIT)) {
+            return;
+        }
+
+        CGUnit_C* unit = static_cast<CGUnit_C*>(object);
+        void* data = pointer(unit);
+        held += data ? 1 : 0;
+        std::string who = NameOf(unit->m_obj->m_guid.m_guid) + (inRange ? "" : " (out of range)");
+        Fault(unit->m_entity != 0, "%s has an entity", who.c_str());
+        Fault(Ecs::BoxOf(unit->m_entity, box) == data, "%s: the box of %s of its entity is the one the unit points at", who.c_str(), name);
+        int32_t need = needed(unit, inRange);
+        Fault(need < 0 || (data != nullptr) == (need == 1), "%s: it has a box of %s (%s) exactly while it has something to keep there (%s)", who.c_str(), name, data ? "yes" : "no", need == 1 ? "yes" : "no");
+    });
+    Fault(Ecs::BoxCount(box) == held, "%u boxes of %s in the world for %u units that hold one", Ecs::BoxCount(box), name, held);
+}
+
+// The flashes the scene asked for: the entity the unit had then, when, and for how long.
+struct Flashed {
+    uint64_t entity;
+    uint32_t at;
+    uint32_t lastsMs;
+};
+
+static std::map<uint64_t, Flashed> s_flashed;
+
+// A flash lasts from the frame its message is read to the first frame the unit is drawn after its end.
+static int32_t FlashNeeded(CGUnit_C* unit, bool inRange) {
+    auto flashed = s_flashed.find(unit->m_obj->m_guid.m_guid);
+
+    if (flashed == s_flashed.end() || flashed->second.entity != unit->m_entity) {
+        return 0;
+    }
+
+    uint32_t since = SceneTime() - flashed->second.at;
+
+    if (since >= 60 && since + 250 < flashed->second.lastsMs) {
+        return 1;
+    }
+
+    return since > flashed->second.lastsMs + 500 && inRange ? 0 : -1;
+}
+
 // What must hold of the boxes of every object, in range or not. Only a fault is written.
 static void CheckBoxes() {
+    CheckBoxesOf(Ecs::BOX_TINT, "tint", [](CGUnit_C* unit) -> void* { return unit->m_tint; }, FlashNeeded);
 }
 
 // What must hold once the character has left the world: nothing of any object is left. Only a fault is written.
@@ -540,6 +588,11 @@ static void StepsPeople(Script& script) {
 static const uint8_t AURA_SHOWN = AURA_FLAG_EFFECT_0 | AURA_FLAG_SELF_CAST;
 
 static void SendKit(uint64_t unit, uint32_t kit) {
+    if (kit == s_flashKit) {
+        CGUnit_C* flashed = UnitOf(unit);
+        s_flashed[unit] = { flashed ? flashed->m_entity : 0, SceneTime(), s_flashMs };
+    }
+
     Out out;
     out.U64(unit).U32(kit);
     out.Send(SMSG_PLAY_SPELL_VISUAL);

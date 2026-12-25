@@ -64,6 +64,7 @@ namespace Ecs {
         BOX_VEHICLE,    // what a unit is as a vehicle: its seats and who sits there
         BOX_PASSENGER,  // what a unit is as a passenger, from its way in to the end of its way out
         BOX_EFFECTS,    // the effects and the missiles a unit holds
+        BOX_TINT,       // the colour a unit flashes with, until the flash is over
         NUM_BOXES
     };
 

@@ -11,6 +11,7 @@
 #include "game/entities/units/UnitSound.h"
 #include "game/entities/units/UnitNamePlate.h"
 #include "game/entities/units/UnitThreats.h"
+#include "game/entities/units/UnitTint.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
 #include "game/entities/vehicles/Vehicle_C.h"
 #include "game/entities/units/Unit_C.h"
@@ -155,6 +156,10 @@ static void FreeBox(uint32_t box, void* data) {
         case Ecs::BOX_EFFECTS: {
             // The unit released its effects and deleted its missiles before: only the heads of the lists go.
             delete static_cast<UnitEffects*>(data);
+            break;
+        }
+        case Ecs::BOX_TINT: {
+            delete static_cast<UnitTint*>(data);
             break;
         }
         case Ecs::BOX_COMBAT_ROUND: {

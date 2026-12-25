@@ -8422,28 +8422,61 @@ C3Vector CGUnit_C::GetAttachmentPositionForEffect(uint32_t id, const C3Vector& o
     return this->GetAttachmentPosition(s_effectAttachmentIds[4], &offset);
 }
 
+// Port: the colour a unit flashes with is in a box that exists only from the start of a flash to the first frame the
+// unit is drawn after its end. The entity of the unit owns the box when there is one; a unit without entity frees it
+// itself.
+UnitTint& CGUnit_C::MakeTint() {
+    if (!this->m_tint) {
+        this->m_tint = new UnitTint();
+
+        if (this->m_entity) {
+            bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_TINT, this->m_tint);
+            STORM_ASSERT(attached);
+            static_cast<void>(attached);
+        }
+    }
+
+    return *this->m_tint;
+}
+
+void CGUnit_C::ReleaseTint() {
+    if (!this->m_tint) {
+        return;
+    }
+
+    if (this->m_entity) {
+        Ecs::BoxRelease(this->m_entity, Ecs::BOX_TINT);
+    } else {
+        delete this->m_tint;
+    }
+
+    this->m_tint = nullptr;
+}
+
 bool CGUnit_C::GetFlashColor(uint32_t time, CImVector& color) {
-    if (!this->m_flashStartTime) {
+    const UnitTint* tint = this->m_tint;
+
+    if (!tint) {
         return false;
     }
 
-    uint32_t start = this->m_flashStartTime + this->m_flashDelay;
+    uint32_t start = tint->m_flashStartTime + tint->m_flashDelay;
     uint32_t elapsed = time - start;
 
     if (static_cast<int32_t>(elapsed) < 0) {
-        color = this->m_flashColor;
+        color = tint->m_flashColor;
         return true;
     }
 
-    uint32_t duration = this->m_flashDuration;
+    uint32_t duration = tint->m_flashDuration;
 
     if (static_cast<int32_t>(time - duration - start) >= 0) {
-        this->m_flashStartTime = 0;
+        this->ReleaseTint();
         return false;
     }
 
     int32_t t = static_cast<int32_t>((1.0f - static_cast<float>(elapsed) / static_cast<float>(duration)) * 255.0f);
-    CImVector flash = this->m_flashColor;
+    CImVector flash = tint->m_flashColor;
 
     if (t) {
         color.InterpColor(t, &flash);
@@ -8978,7 +9011,7 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_animEventPosition(0.0f, 0.0f, 0.0f),
       unknown_0B00(),
       m_selectionRadius(0.0f),
-      m_flashStartTime(0),
+      m_tint(nullptr),
       m_proceduralFadeAlpha(0xFF),
       m_proceduralFadeType(0),
       m_proceduralFadeStart(0),
@@ -9808,6 +9841,7 @@ CGUnit_C::~CGUnit_C() {
         delete this->m_attackRound;
         delete this->m_sound;
         delete this->m_effects;
+        delete this->m_tint;
     }
 
     this->m_auras = nullptr;
@@ -9816,6 +9850,7 @@ CGUnit_C::~CGUnit_C() {
     this->m_attackRound = nullptr;
     this->m_sound = nullptr;
     this->m_effects = nullptr;
+    this->m_tint = nullptr;
 }
 
 void CGUnit_C::Disable() {
@@ -20039,10 +20074,18 @@ void CGUnit_C::CreateProceduralEffect(const SpellRec* spell, const SpellVisualRe
                 uint32_t color = static_cast<int32_t>(param0) | 0xFF000000;
                 int32_t duration = FloatToInt64(param2 * 1000.0f);
                 int32_t delay = FloatToInt64(param1 * 1000.0f);
-                this->m_flashStartTime = FrameTime::s_curTimeMs;
-                *reinterpret_cast<uint32_t*>(&this->m_flashColor) = color;
-                this->m_flashDelay = delay;
-                this->m_flashDuration = duration;
+
+                // A flash that starts when the clock of the frames reads 0 is none.
+                if (!FrameTime::s_curTimeMs) {
+                    this->ReleaseTint();
+                    break;
+                }
+
+                UnitTint& tint = this->MakeTint();
+                tint.m_flashStartTime = FrameTime::s_curTimeMs;
+                tint.m_flashColor = CImVector(static_cast<uint8_t>(color), static_cast<uint8_t>(color >> 8), static_cast<uint8_t>(color >> 16), static_cast<uint8_t>(color >> 24));
+                tint.m_flashDelay = delay;
+                tint.m_flashDuration = duration;
                 break;
             }
 
