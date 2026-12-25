@@ -59,6 +59,8 @@ struct PassSettings {
     /// newer client's shadow settings give the number and the size of the maps; nothing here makes them.
     uint32_t shadowMaps = MAX_SHADOW_MAPS;
     /// How many texels a map is wide and high, held between SMALLEST_SHADOW_MAP and LARGEST_SHADOW_MAP (SunMaps.h).
+    /// 4096 is sharper than 2048, and costs four times the memory and the texels. The points the readers take around a place
+    /// are counted in texels: they lie closer in the world then, and the soft edge of a shadow is half as wide.
     uint32_t shadowTextureSize = 2048;
     /// The mask reads 32 points of a map around each place, spread wider in the near maps, where it reads 5 without.
     /// The batches that read the maps themselves always read 5.

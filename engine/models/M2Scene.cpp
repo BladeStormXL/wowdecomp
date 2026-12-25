@@ -1004,8 +1004,8 @@ namespace {
     }
 
     /**
-     * Whether the blended batches of a model that write the depth get a copy that only writes it, drawn before the others of
-     * their pass.
+     * Whether what the programs of the game draw of a model among the blended things, and that writes the depth, gets a copy that
+     * only writes it, drawn before the others of their pass.
      */
     bool CanCopyDepth(const CM2Cache* cache, const CM2Model* model) {
         return (cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_Z_FILL) && !(model->m_creationFlags & CM2Model::INSTANCE_FLAGS::INSTANCE_DISABLE_DEPTH_SORT_AND_CHILD_INHERITANCE) && (model->m_runtimeFlags & M2_FLAGS::M2_DEPTH_SORT_ALLOWED);
@@ -1162,7 +1162,7 @@ void CM2Scene::AddParticleElement(CParticleEmitter2* emitter, CM2Model* model, f
         writer.m_block.additiveCount++;
     }
 
-    if (blend > 1 || alpha < 0.99999f) {
+    if (blend > 1 || alpha < CM2Model::WHOLE_ALPHA) {
         writer.AddToPass((!split || (emitter->m_flags & CParticleEmitter2::RUNTIME_FLAGS::PROJECT)) ? 2 : 1, index);
     } else {
         writer.AddToPass(0, index);
@@ -1294,7 +1294,7 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
         // One more for the callback.
         const uint32_t batches = static_cast<uint32_t>(model->GetDrawnBatches().size());
         const uint32_t ribbons = static_cast<uint32_t>(model->m_shared->GetDraws().ribbons.size());
-        elements += (CanCopyDepth(this->m_cache, model) ? 2 * batches : batches) + ribbons + 1;
+        elements += (CanCopyDepth(this->m_cache, model) || ModelFilePrograms::IsTaken(*model) ? 2 * batches : batches) + ribbons + 1;
         doodads += model->CanGroupBatches() ? batches : 0;
     }
 
@@ -1579,7 +1579,14 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
 
         element->m_sortDepth = sortDepth;
 
-        const bool depthCopy = depthSort && !filePrograms && !projected && transparent >= 1 && !(material.flags & ModelFileMaterial::F_NO_DEPTH_WRITE);
+        // Of what the programs of the player's files draw, only what is not blended writes a depth. It gives one whenever it fades, the
+        // models that fade with the distance too: without, their insides would show.
+        const bool fadesByFile = filePrograms && material.blend <= M2BLEND_ALPHA_KEY && alpha < CM2Model::WHOLE_ALPHA;
+        const bool depthCopy = (filePrograms ? fadesByFile : depthSort) && !projected && transparent >= 1 && !(material.flags & ModelFileMaterial::F_NO_DEPTH_WRITE);
+
+        if (depthCopy && fadesByFile) {
+            element->m_sortDepth = model->m_scaleSq;
+        }
 
         if (depthCopy) {
             element->m_depth = FLT_MAX;
@@ -1618,11 +1625,11 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
             *copy = *element;
             copy->m_flags |= M2Element::FLAGS::DEPTH_ONLY;
 
-            if (above) {
+            if (isAbove) {
                 writer.AddToPass(1, copyIndex);
             }
 
-            if (below) {
+            if (isBelow) {
                 writer.AddToPass(2, copyIndex);
             }
         }
@@ -1656,7 +1663,7 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         element->m_pixelPermute = 0xFFFFFFFF;
         element->m_shadowValue = 0;
 
-        if (ModelDraws::RibbonMaterial(data, ribbon).blend > M2BLEND_ALPHA_KEY || alpha < 0.99999f) {
+        if (ModelDraws::RibbonMaterial(data, ribbon).blend > M2BLEND_ALPHA_KEY || alpha < CM2Model::WHOLE_ALPHA) {
             if (above) {
                 writer.AddToPass(1, index);
             } else {

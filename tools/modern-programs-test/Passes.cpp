@@ -821,6 +821,9 @@ void CheckSunMaps() {
     settings.shadowMaps = 3;
     Expect(DescribeSunMaps(settings, picture) && picture.size == LARGEST_SHADOW_MAP && picture.layers == 3, "the largest map");
     settings = {};
+    settings.shadowTextureSize = 4096;
+    Expect(DescribeSunMaps(settings, picture) && picture.size == 4096 && picture.layers == 4 && picture.bytes == 256u << 20, "the picture of four maps of 4096");
+    settings = {};
 
     // The plan at the highest settings.
     Expect(PlanSunMaps(frame, tangents, settings, values, {}, maps) && maps.count == 4 && maps.size == 2048 && maps.shadows.count == 4 && maps.shadows.size == 2048.0f && AllFinite(maps), "four maps");
@@ -1045,7 +1048,7 @@ void CheckSunMaps() {
             "the plans for the slope bias");
 
         for (uint32_t i = 0; i < 4; i++) {
-            ExpectOf(Near(drawn.maps[i].slopeBias, 1.9142f) && Near(fewDrawn.maps[i].slopeBias, 1.9142f), "at the largest size the slope bias is the reach of five points", i);
+            ExpectOf(Near(drawn.maps[i].slopeBias, 1.9142f) && Near(fewDrawn.maps[i].slopeBias, 1.9142f), "at the default size the slope bias is the reach of five points", i);
             ExpectOf(coarseDrawn.maps[i].slopeBias >= 1.9142f - 1.0e-4f && coarseDrawn.maps[i].slopeBias <= 4.5f, "the slope bias of a small map", i);
         }
 
@@ -1074,17 +1077,18 @@ void CheckSunMaps() {
         }
     }
 
-    // Smaller maps, five points, no mixing: every square still holds its part.
-    for (const uint32_t size : { 256u, 512u, 1024u }) {
+    // Smaller maps and a larger one, one of them with five points, the two smallest without mixing: every square still holds
+    // its part.
+    for (const uint32_t size : { 256u, 512u, 1024u, 4096u }) {
         PassSettings low;
         low.shadowTextureSize = size;
         low.shadowSoft = size != 512;
-        low.shadowBlendCascades = size == 1024;
+        low.shadowBlendCascades = size >= 1024;
         SunMaps small;
-        Expect(PlanSunMaps(frame, tangents, low, values, {}, small) && small.size == size && small.shadows.size == static_cast<float>(size), "the plan of smaller maps");
+        Expect(PlanSunMaps(frame, tangents, low, values, {}, small) && small.size == size && small.shadows.size == static_cast<float>(size), "the plan of maps of another size");
 
         for (uint32_t i = 0; i < small.count; i++) {
-            ExpectOf(SunMapCovers(frame, tangents, low, small.maps[i].groundToMap, i, small.count, small.maps[i].nearest, small.maps[i].farthest), "a smaller map covers", size + i);
+            ExpectOf(SunMapCovers(frame, tangents, low, small.maps[i].groundToMap, i, small.count, small.maps[i].nearest, small.maps[i].farthest), "a map of another size covers", size + i);
             ExpectOf(low.shadowBlendCascades || i == 0 || small.maps[i].nearest == small.maps[i - 1].farthest, "without the mixing a map starts at the split before", size + i);
         }
     }
