@@ -16,11 +16,16 @@ constexpr uint32_t VERSION = 1;
 
 struct TranslateOptions {
     RecordForm form = RecordForm::NumberedByDraw;
+    /// The vertex program of a model reads the bones of its copies from the bones of the frame, through the addresses of its
+    /// record (Layout.h), and no longer from the block of the places. A program whose reads by the bones are not what this
+    /// expects is refused. Programs of other stages, and vertex programs without the input of the bones, are what they are
+    /// without it.
+    bool bonesApart = false;
 
     bool operator==(const TranslateOptions&) const = default;
 
     /// All the options in one number.
-    uint32_t Key() const { return static_cast<uint32_t>(this->form); }
+    uint32_t Key() const { return static_cast<uint32_t>(this->form) | (this->bonesApart ? 0x100u : 0u); }
 };
 
 /**
@@ -33,6 +38,10 @@ struct Translation {
     /// Its module still declares the records and, in the forms that push it, the record number: the layout of its
     /// pipeline keeps the binding and the push constant.
     bool readsRecords = false;
+    /// With TranslateOptions::bonesApart: the program reads the bones of the frame and the first bones of its draw through the
+    /// addresses of its record, and those of the frame before. False for a program the option left as it was.
+    bool readsBonesApart = false;
+    bool readsPreviousBonesApart = false;
 };
 
 /**

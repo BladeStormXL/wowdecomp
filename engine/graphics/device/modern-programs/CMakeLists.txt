@@ -21,6 +21,8 @@ add_library(ModernPrograms STATIC
     SceneBlocks.h
     SpirvBarycentrics.cpp
     SpirvBarycentrics.h
+    SpirvBones.cpp
+    SpirvBones.h
     SpirvModule.h
     SpirvRecords.cpp
     SpirvRecords.h
