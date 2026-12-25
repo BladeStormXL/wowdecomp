@@ -218,7 +218,7 @@ void AddFrame(Poses& poses, CM2Model& model, const ModelData& data) {
         poses.emitters.Add(particle.m_zsourceTrack);
         poses.emitters.Add(particle.m_visibilityTrack);
         poses.emitters.Add(particle.m_emitting);
-        poses.emitters.Add(particle.m_active);
+        // Not whether it is active: that is so as long as a particle lives, which chance decides.
         poses.emitters.Add(particle.m_burstFired);
     }
 
@@ -404,8 +404,7 @@ double Play(CM2Scene& scene, CM2Model& model, const std::string& name, FILE* fil
     const double begin = ClockRealSeconds();
 
     for (uint32_t i = 0; i < FRAMES_TIMED; i++) {
-        scene.AdvanceTime(17);
-        model.ForceAnimate();
+        Step(scene, model, 17);
     }
 
     const double seconds = ClockRealSeconds() - begin;

@@ -43,6 +43,13 @@ constexpr size_t CASE_FILES = 48;
 constexpr uint32_t DAMAGED_COPIES = 400;
 constexpr uint32_t DAMAGED_KEYS = 200;
 
+/// The making of the original's structures stops a build with assertions on a damaged file, where the others refuse it.
+#if defined(WOWDECOMP_ASSERTIONS)
+constexpr bool STOCK_DAMAGE = false;
+#else
+constexpr bool STOCK_DAMAGE = true;
+#endif
+
 CM2Scene* s_scene;
 bool s_right = true;
 
@@ -836,11 +843,15 @@ ModelLoadState LoadLoose(const std::string& name) {
     return state;
 }
 
-void LoadDamaged(const std::vector<std::string>& names) {
+/// Lets the client read the copies that are written to model-loads in the run folder.
+void OpenCopies() {
     CreateDirectoryA("model-loads", nullptr);
     char folder[MAX_PATH] = {};
     GetCurrentDirectoryA(sizeof(folder), folder);
     SFile::SetBasePath((std::string(folder) + "\\").c_str());
+}
+
+void LoadDamaged(const std::vector<std::string>& names) {
     std::mt19937 random(2);
     uint32_t made = 0;
     uint32_t counts[3] = {};
@@ -1121,8 +1132,15 @@ MODEL_LOADS_STATE ModelLoadsPaint(const std::string& list, bool end) {
     const std::vector<std::string> withKeys = LoadKeys(names);
     PlayKeysCases(some);
     PlayKeysCases(std::vector<std::string>(withKeys.begin(), withKeys.begin() + std::min(withKeys.size(), CASE_FILES)));
-    LoadDamaged(some);
+    OpenCopies();
     LoadDamagedNewer(names);
-    LoadDamagedKeys(withKeys);
+
+    if (STOCK_DAMAGE) {
+        LoadDamaged(some);
+        LoadDamagedKeys(withKeys);
+    } else {
+        puts("damaged stock files: not in a build with assertions");
+    }
+
     return s_right ? MODEL_LOADS_RIGHT : MODEL_LOADS_WRONG;
 }
