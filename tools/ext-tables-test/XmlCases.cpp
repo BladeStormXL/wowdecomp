@@ -1417,6 +1417,25 @@ static void CallCases() {
         CHECK(s_reached == 36 && Logged("out of the function") == 36 && Logged("xml: a script error left the function of ") == 36);
         CHECK(String("X_AT") == "true221endoverdeaddead" && Number("X_HANDLED") == 0 && Number("ERRS") == -12345);
 
+        // A closure over the locals of a script the error jumped over keeps their values: raised past the coroutine it
+        // ran on, then on that coroutine.
+        FrameScript_RegisterFunction("XmlJumped", [](lua_State* L) {
+            s_raise = lua_toboolean(L, 1) ? FrameScript_GetContext() : L;
+            SetElement([&](uint32_t, uint64_t, const ext_xml_node*) {
+                lua_getglobal(L, "X_CLOSE");
+                lua_call(L, 0, 0);
+            });
+            CHECK(LoadListener::g_calls.tell(LoadListener::BEFORE_LEVEL, WidgetOfGlobal("X_F"), nullptr, nullptr));
+            SetNothing();
+            return 0;
+        });
+        Run("function X_CLOSE() local a, b, c = 'a', 'b', 'c'; X_GET = function() return a .. b .. c end; XmlRaise() end");
+
+        for (const char* past : { "true", "false" }) {
+            Run(std::string("X_GET = nil; X_R = select(2, coroutine.resume(coroutine.create(function() XmlJumped(") + past + "); local x, y, z, u, v, w = 1, 2, 3, 4, 5, 6; return X_GET() .. x .. y .. z .. u .. v .. w end)))");
+            CHECK(String("X_R") == "abc123456");
+        }
+
         // A whole object made in a coroutine, with functions that raise on it.
         SetElement([&](uint32_t, uint64_t, const ext_xml_node*) { luaL_error(s_outer, "out of the function"); });
         Run("X_R = select(2, coroutine.resume(coroutine.create(function() XmlOuter(); local t = X_F:CreateTexture(nil, 'ARTWORK', 'XTexU'); return type(t) .. floor(t:GetWidth() + 0.5) end)))");
