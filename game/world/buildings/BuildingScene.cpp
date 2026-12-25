@@ -77,7 +77,7 @@ void BuildingScene::Open(const C44Matrix& toView) {
     this->m_places.clear();
     this->m_surfaces.clear();
     this->m_lights.clear();
-    this->m_view.Open(toView);
+    this->m_view = &ViewFrame::OfView(toView);
 }
 
 uint32_t BuildingScene::AddPlace(const C44Matrix& toWorld) {
@@ -110,7 +110,7 @@ uint32_t BuildingScene::AddSurface(const BuildingMaterial& material, uint32_t sh
 }
 
 uint32_t BuildingScene::AddLight(const GroupLight& group) {
-    const ModernPrograms::Light& outside = this->m_view.Frame().frame.light;
+    const ModernPrograms::Light& outside = this->m_view->Frame().frame.light;
     const DNLightInfo& day = DayNight::GetInfo()->light1;
     ModernPrograms::BuildingLight& light = this->m_lights.emplace_back();
     light.skyAmbient = light.horizonAmbient = light.groundAmbient = Values(group.room);
@@ -140,10 +140,10 @@ uint32_t BuildingScene::AddLight(const GroupLight& group) {
 
     if (group.hasRoomFog) {
         // Without any the room has those of the view.
-        light.fogCount = this->m_view.RoomFogCount();
+        light.fogCount = this->m_view->RoomFogCount();
 
         for (uint32_t i = 0; i < light.fogCount; i++) {
-            light.fogs[i] = ModernPrograms::BuildingGroupFog(this->m_view.Frame(), i);
+            light.fogs[i] = ModernPrograms::BuildingGroupFog(this->m_view->Frame(), i);
         }
     }
 
@@ -152,15 +152,15 @@ uint32_t BuildingScene::AddLight(const GroupLight& group) {
 
 void BuildingScene::Prepare(BuildingRenderer& renderer, std::span<const BuildingPart> parts) {
     BuildingView view;
-    view.frame = this->m_view.Frame();
-    ViewFrame::FindQuality(this->m_view.Sun().count != 0, view.quality, view.ways);
+    view.frame = this->m_view->Frame();
+    ViewFrame::FindQuality(this->m_view->Sun().count != 0, view.quality, view.ways);
     view.quality.occlusion = this->m_passes.drawn && this->m_passes.occlusion;
 
     view.passes = this->m_passes.drawn;
     view.depthEqual = this->m_passes.depthEqual;
     view.lamps = this->Lamps();
 
-    view.sun = this->m_view.Sun();
+    view.sun = this->m_view->Sun();
     view.places = this->m_places;
     view.surfaces = this->m_surfaces;
     view.lights = this->m_lights;

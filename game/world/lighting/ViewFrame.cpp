@@ -41,6 +41,24 @@ bool HasLamps() {
 
 } // namespace
 
+ViewFrame& ViewFrame::OfView(const C44Matrix& toView) {
+    static ViewFrame s_view;
+    static int32_t s_frame = -1;
+    static C44Matrix s_toView;
+    static C3Vector s_origin;
+    const C3Vector& origin = CWorldScene::s_activeWorldView;
+    const int32_t frame = g_theGxDevicePtr->m_frameCount;
+
+    if (s_frame != frame || !std::equal(&toView.a0, &toView.a0 + 16, &s_toView.a0) || origin.x != s_origin.x || origin.y != s_origin.y || origin.z != s_origin.z) {
+        s_frame = frame;
+        s_toView = toView;
+        s_origin = origin;
+        s_view.Open(toView);
+    }
+
+    return s_view;
+}
+
 void ViewFrame::Open(const C44Matrix& toView) {
     this->m_hasLamps = false;
     this->m_lamps.clear();

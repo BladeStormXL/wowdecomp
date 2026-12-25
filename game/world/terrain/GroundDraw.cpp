@@ -71,9 +71,6 @@ std::vector<CMapChunk*> s_byNumber;
 std::vector<CMapChunk*> s_left;
 GroundDraw::Counts s_counts;
 
-/// The light and the fogs of the view, as the buildings and the models have them.
-ViewFrame s_frame;
-
 /// The colours of the last view wait for DrawWaiting.
 bool s_waits;
 
@@ -255,7 +252,7 @@ void SetLight(GxVk::LightGpu& record, const GroundLight& light) {
 }
 
 /**
- * @param[out] view  its fogs are those of s_frame
+ * @param[out] view  its fogs are those of ViewFrame::OfView
  * @return           false when there is no room for what the programs read
  */
 bool MakeView(GroundView& view) {
@@ -272,9 +269,10 @@ bool MakeView(GroundView& view) {
     std::copy_n(&clip.a0, std::size(viewRecord.viewProjection), viewRecord.viewProjection);
     SetRows(viewRecord.toView, toView);
     GxVk::LightGpu lightRecord = {};
-    s_frame.Open(toView);
-    view.placeLight = s_frame.Frame().frame.light;
-    view.fogs = s_frame.Frame().frame.fogs;
+    // The light and the fogs of the view, as the buildings and the models have them.
+    const ModernPrograms::Frame& shared = ViewFrame::OfView(toView).Frame().frame;
+    view.placeLight = shared.light;
+    view.fogs = shared.fogs;
     SetLight(lightRecord, view.placeLight);
     // Without room for them the ground has no shadows, for one frame.
     lightRecord.shadow = ScreenPassDraw::ShowsSunShadows() ? AddShadowRecords(*world, toView).outside : 0;
