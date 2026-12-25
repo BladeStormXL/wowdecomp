@@ -7,6 +7,7 @@
 #include "game/data/tables/GroundEffectRows.h"
 #include "game/data/tables/LightRows.h"
 #include "game/data/tables/LiquidRows.h"
+#include "game/data/tables/SpellVisualRows.h"
 
 /**
  * The tables the client reads from its 3.3.5 file (.dbc) and from a newer file (.db2) together, as rows of one type.
@@ -42,6 +43,20 @@ extern Formats::Table<GroundEffectDoodadRow> g_groundEffectDoodadTable;
 extern Formats::Table<CreatureModelRow> g_creatureModelTable;
 extern Formats::Table<CreatureDisplayRow> g_creatureDisplayTable;
 extern Formats::Table<CreatureDisplayGeosetRow> g_creatureDisplayGeosetTable;
+/// The newer visuals of spells, where the data has their newer files: empty without them. Each holds the rows of its
+/// newer file alone, and the 3.3.5 files of the same names stay with the records the client reads them into.
+/// NewerVisuals.h says how they are played. The two tables of sounds are those a newer visual names its sounds in.
+extern Formats::Table<SpellVisualRow> g_spellVisualTable;
+extern Formats::Table<SpellVisualKitRow> g_spellVisualKitTable;
+extern Formats::Table<SpellVisualKitModelAttachRow> g_spellVisualKitModelAttachTable;
+extern Formats::Table<SpellVisualEffectNameRow> g_spellVisualEffectNameTable;
+extern Formats::Table<SpellVisualEventRow> g_spellVisualEventTable;
+extern Formats::Table<SpellVisualKitEffectRow> g_spellVisualKitEffectTable;
+extern Formats::Table<SpellVisualMissileRow> g_spellVisualMissileTable;
+extern Formats::Table<SpellVisualAnimRow> g_spellVisualAnimTable;
+extern Formats::Table<SpellProceduralEffectRow> g_spellProceduralEffectTable;
+extern Formats::Table<SoundKitRow> g_soundKitTable;
+extern Formats::Table<SoundKitEntryRow> g_soundKitEntryTable;
 
 namespace ClientTables {
 

@@ -499,6 +499,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void SetCastImmunities(int32_t immunities);
     void SetCastingAutoRepeat(bool enable);
     void SetCastingAnim(bool enable);
+    void PlayAnimationOfVisual(uint32_t animId, bool keep);
     bool IsBossMob() const;
     bool IsLinkAll() const;
     bool HasNoShadowBlob() const;

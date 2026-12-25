@@ -71,6 +71,7 @@ namespace Ecs {
         BOX_FADE,       // how opaque an object is and where its fade goes: every object has one, from its birth
         BOX_FACING,     // the way a unit is shown to face, which follows the way it faces: every unit has one, from its birth
         BOX_MOVEMENT,   // how a unit moves: where it is, its flags, its speeds, its path and its queue; every unit has one, from its birth
+        BOX_NEWER_VISUALS, // what the newer spell visuals of a unit have still to do
         NUM_BOXES
     };
 
