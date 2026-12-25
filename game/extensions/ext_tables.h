@@ -760,10 +760,11 @@ typedef struct ext_xml_api {
      * A number that stands for the taint of the level the function of set_element is told of. Only in that function,
      * at BEFORE, BASE or AFTER of this very widget and not while the function runs for another one inside it.
      *
-     * The taint of a level is the one of the template, when the level is a template that has one: a template an
-     * addon defined. Else it is the one that was in place where the client called the function: the one of the file
-     * that is loaded, or of the script that makes the object when that script is tainted. EXT_XML_CLEAN when there is
-     * none.
+     * The taint of a level is the one of the template, when the level is a template that has one, a template an
+     * addon defined, or an element written inside such a template, at any depth: the animations in a template of a
+     * texture are of the addon of that template. Else it is the one that was in place where the client called the
+     * function: the one of the file that is loaded, or of the script that makes the object when that script is
+     * tainted. EXT_XML_CLEAN when there is none.
      *
      * The client changes what is in place for a frame only: while it loads a template into a frame, the taint in
      * place is the one of the template, none for a template of its own, whoever makes the frame, and what the client
@@ -782,8 +783,9 @@ typedef struct ext_xml_api {
 
     /*
      * Runs `fn(data)` once, before it returns, with the taint `taint` stands for, a number level_taint answered: what
-     * `fn` pushes and writes carries that taint, and a script it calls runs with it, as if the addon itself ran
-     * there. A tainted value `fn` reads puts its own taint in place for the rest of `fn`, as it does for the code of
+     * `fn` pushes, writes and makes carries that taint, and a script it calls runs with it, as if the addon itself ran
+     * there; a script run by `execute` of "interface" or inside `as_own` of "lua" does not, since these put the taint
+     * aside. A tainted value `fn` reads puts its own taint in place for the rest of `fn`, as it does for the code of
      * the client that reads it: what is written from there on carries the taint of that value. With EXT_XML_CLEAN
      * the taint in place stays, and changes the same way: in the function of set_element that is none, inside
      * another `fn` of run_with it is the one of that `fn`. So run_with never takes a taint away.

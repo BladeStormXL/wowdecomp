@@ -19,7 +19,10 @@ namespace LoadListener {
         BASE_LEVEL = 4,   // inside a level of a frame or a region: what every region reads of it is loaded, no more
     };
 
-    /** Set once and for good by who listens; called only while `g_elements` is set, or for a number it gave. */
+    /**
+     * Set once and for good by who listens; called only while `g_elements` or `g_loads` is set, or for a number it
+     * gave.
+     */
     struct Elements {
         /** The number of an object, 0 when it can have none. */
         uint64_t (*number)(FrameScript_Object* object);
@@ -115,10 +118,11 @@ namespace LoadListener {
      */
     class Outermost {
         public:
-        Outermost() : m_counted(g_loads && BeginLoad()) {
+        /** `wanted`: false for what loads nothing, such as an object a script makes without a template. */
+        explicit Outermost(bool wanted) : m_counted(wanted && g_loads && BeginLoad()) {
         }
 
-        explicit Outermost(FrameScript_Object* object) : Outermost() {
+        explicit Outermost(FrameScript_Object* object) : Outermost(true) {
             this->Of(object);
         }
 

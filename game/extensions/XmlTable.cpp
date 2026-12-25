@@ -86,7 +86,10 @@ namespace ExtensionTables {
         std::string text;
         g_xmlCall = &work->call;
         work->call.tops = s_tops.size();
+        const char* tag = lua_gctag;
         bool returned = CatchEverywhere(work->body, work->user, text);
+        // A function of run_with the error left had set the tag of what is made.
+        lua_gctag = tag;
         // The error may have left a function of run_with: what that one had noted goes. Its taint goes with the
         // one set aside, as this returns.
         s_tops.resize(work->call.tops);
@@ -620,10 +623,16 @@ namespace ExtensionTables {
         }
 
         // The client puts the taint of a template in place for a frame only; a template of an addon is of that addon
-        // on any object.
+        // on any object, and so is every element inside it. A template is kept out of any tree: the outermost node
+        // above an element of one is the template.
         const char* taint = nullptr;
+        const XMLNode* root = call->node;
 
-        if (!call->node || !FrameXML_BusyNodeTaint(call->node, taint) || !taint) {
+        while (root && root->m_parent) {
+            root = root->m_parent;
+        }
+
+        if (!root || !FrameXML_BusyNodeTaint(root, taint) || !taint) {
             taint = call->taint.tainted;
         }
 
@@ -644,6 +653,7 @@ namespace ExtensionTables {
         }
 
         Taint found = TaintNow();
+        const char* tag = lua_gctag;
         uint32_t closed = s_contextsClosed;
         size_t first = s_tops.size();
 
@@ -661,7 +671,10 @@ namespace ExtensionTables {
         // A value read can taint the code from here on, as it does for the code of the client. No number takes a
         // taint away: the one for none leaves what is in place.
         if (known) {
-            TaintSet({ known->seen ? known->seen : known->name.c_str(), found.expected + 1, 0 });
+            const char* name = known->seen ? known->seen : known->name.c_str();
+            TaintSet({ name, found.expected + 1, 0 });
+            // What is made is of that taint too, whatever the client was loading for.
+            lua_gctag = name;
         } else {
             TaintSet({ found.tainted, found.expected + 1, found.closure });
         }
@@ -677,6 +690,7 @@ namespace ExtensionTables {
         }
 
         s_tops.resize(first);
+        lua_gctag = tag;
         TaintSet(found);
         return 1;
     }
