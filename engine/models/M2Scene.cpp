@@ -21,6 +21,7 @@
 #include "engine/models/M2Shared.h"
 #include "engine/models/ModelGroups.h"
 #include "engine/models/ModelMaterials.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/models/CM2SceneRender.h"
 #include "engine/graphics/particles/GfxSingletonManager.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
@@ -251,15 +252,26 @@ uint32_t CM2Scene::SphereTestModels(const C3Vector& start, const C3Vector& dir, 
             model->m_matrixF4 = model->m_worldTransform * this->m_view;
         }
 
-        M2Data* data = model->m_shared->m_data;
-        const M2Bounds* bounds = model->m_hitTestMode == CM2Model::HIT_TEST_COLLISION ? &data->collisionBounds : &data->sequences[model->m_bones->sequence.m_sequenceIndex].bounds;
+        const ModelData& data = model->m_shared->Model();
+        const std::span<const ModelSequence> sequences = data.skeleton->sequences;
+        const uint32_t sequence = model->m_bones->sequence.m_sequenceIndex;
+        const CAaBox* bounds = &data.bounds;
+        float boundsRadius = data.radius;
 
-        if (fabsf(bounds->m_radius) < 0.00000023841858f) {
+        if (model->m_hitTestMode == CM2Model::HIT_TEST_COLLISION) {
+            bounds = &data.collisionBounds;
+            boundsRadius = data.collisionRadius;
+        } else if (sequence < sequences.size()) {
+            bounds = &sequences[sequence].bounds;
+            boundsRadius = sequences[sequence].radius;
+        }
+
+        if (fabsf(boundsRadius) < 0.00000023841858f) {
             continue;
         }
 
         const C44Matrix& matrix = model->m_matrixF4;
-        C3Vector center((bounds->m_extent.t.x + bounds->m_extent.b.x) * 0.5f, (bounds->m_extent.t.y + bounds->m_extent.b.y) * 0.5f, 0.5f * (bounds->m_extent.t.z + bounds->m_extent.b.z));
+        C3Vector center((bounds->t.x + bounds->b.x) * 0.5f, (bounds->t.y + bounds->b.y) * 0.5f, 0.5f * (bounds->t.z + bounds->b.z));
         C3Vector position = center * matrix;
         float vx = position.x - start.x;
         float vy = position.y - start.y;
@@ -268,7 +280,7 @@ uint32_t CM2Scene::SphereTestModels(const C3Vector& start, const C3Vector& dir, 
         float px = dir.x * proj - vx;
         float py = dir.y * proj - vy;
         float pz = dir.z * proj - vz;
-        float radiusSq = bounds->m_radius * ((matrix.a2 * matrix.a2 + matrix.a1 * matrix.a1 + matrix.a0 * matrix.a0) * bounds->m_radius);
+        float radiusSq = boundsRadius * ((matrix.a2 * matrix.a2 + matrix.a1 * matrix.a1 + matrix.a0 * matrix.a0) * boundsRadius);
         float distSq = px * px + py * py + pz * pz;
 
         if (distSq > radiusSq) {
@@ -521,24 +533,26 @@ M2HitRec* CM2Scene::HitTestGeometry(const CM2Model* model, uint32_t pass, const 
 }
 
 M2HitRec* CM2Scene::HitTestCollision(const CM2Model* model, uint32_t pass, const C3Vector& dir, float d, const C3Vector& start, M2HitRec* rec, float& t, M2HitRec* best) {
-    M2Data* data = model->m_shared->m_data;
+    const ModelData& data = model->m_shared->Model();
+    const std::span<const C3Vector> positions = data.collisionPositions;
+    const std::span<const uint16_t> indices = data.collisionIndices;
 
-    if (data->collisionPositions.count > this->m_hitVertCapacity) {
+    if (positions.size() > this->m_hitVertCapacity) {
         delete[] this->m_hitVerts;
 
         if (!this->m_hitVertCapacity) {
             this->m_hitVertCapacity = 1;
         }
 
-        while (this->m_hitVertCapacity < data->collisionPositions.count) {
+        while (this->m_hitVertCapacity < positions.size()) {
             this->m_hitVertCapacity *= 2;
         }
 
         this->m_hitVerts = new (__FILE__, __LINE__) C3Vector[this->m_hitVertCapacity];
     }
 
-    for (uint32_t i = 0; i < data->collisionPositions.count; i++) {
-        C3Vector p = data->collisionPositions[i] * model->m_matrixF4;
+    for (size_t i = 0; i < positions.size(); i++) {
+        C3Vector p = positions[i] * model->m_matrixF4;
         C3Vector* out = &this->m_hitVerts[i];
         float dist = dir.y * p.y + dir.x * p.x + dir.z * p.z - d;
         out->x = p.x - dir.x * dist;
@@ -546,9 +560,7 @@ M2HitRec* CM2Scene::HitTestCollision(const CM2Model* model, uint32_t pass, const
         out->z = dist;
     }
 
-    const uint16_t* indices = data->collisionIndices.Data();
-
-    return this->IntersectHitTestTriangles(indices, indices + data->collisionIndices.count, 0, start, pass, rec, t, best);
+    return this->IntersectHitTestTriangles(indices.data(), indices.data() + indices.size(), 0, start, pass, rec, t, best);
 }
 
 void* CM2Scene::EndHitTest(const C3Vector& start, const C3Vector& end, float& t, int32_t twoPass) {
@@ -660,7 +672,7 @@ void* CM2Scene::EndHitTestCollisionWorld(const C3Vector& start, const C3Vector& 
         }
 
         CM2Model* model = rec->m_model;
-        M2Data* data = model->m_shared->m_data;
+        const ModelData& data = model->m_shared->Model();
 
         if (model->m_hitTestMode != CM2Model::HIT_TEST_COLLISION) {
             continue;
@@ -680,13 +692,13 @@ void* CM2Scene::EndHitTestCollisionWorld(const C3Vector& start, const C3Vector& 
         ray.dir.y = dy * invLength;
         ray.dir.z = invLength * dz;
 
-        const uint16_t* indices = data->collisionIndices.Data();
-        const uint16_t* indicesEnd = indices + data->collisionIndices.count;
+        const uint16_t* indices = data.collisionIndices.data();
+        const uint16_t* const indicesEnd = indices + data.collisionIndices.size();
 
         for (; indices < indicesEnd; indices += 3) {
             float hitT;
 
-            if (NTempest::Intersect(ray, data->collisionPositions.Data(), indices, &hitT, nullptr, 0.000001f) && hitT >= 0.0f) {
+            if (NTempest::Intersect(ray, data.collisionPositions.data(), indices, &hitT, nullptr, 0.000001f) && hitT >= 0.0f) {
                 float dist = hitT * invLength * length;
 
                 if (tMax >= dist) {
