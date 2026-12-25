@@ -22,8 +22,6 @@ CVar* s_localLights;
 CVar* s_lightBufferPacked;
 CVar* s_depthEqual;
 bool s_isOpen;
-/// The last view whose passes were drawn had the occlusion, and no view was opened since.
-bool s_hadOcclusion;
 ModernPrograms::PassSettings s_settings;
 
 CVar* Add(const char* name, const char* help, const char* value) {
@@ -71,7 +69,6 @@ void ScreenPassDraw::Register() {
 
 bool ScreenPassDraw::Open() {
     s_isOpen = false;
-    s_hadOcclusion = false;
     ScreenPassRenderer* const renderer = Renderer();
 
     if (!renderer || !s_ssao || !CMap::s_map.filesByNumber) {
@@ -111,10 +108,6 @@ bool ScreenPassDraw::HasOcclusion() {
     return s_settings.ssao != 0;
 }
 
-bool ScreenPassDraw::HadOcclusion() {
-    return s_hadOcclusion;
-}
-
 bool ScreenPassDraw::TestsDepthEqual() {
     ScreenPassRenderer* const renderer = Renderer();
 
@@ -141,7 +134,6 @@ void ScreenPassDraw::End(BuildingScene& scene) {
     frame.sun = scene.Sun();
     frame.lamps = s_settings.localLights ? scene.Lamps() : std::span<const ModernPrograms::Lamp>();
     Renderer()->End(frame);
-    s_hadOcclusion = HasOcclusion();
 }
 
 void ScreenPassDraw::Close() {

@@ -140,7 +140,7 @@ bool PrepareFrame(WorldRenderer& renderer) {
         SetRows(record.toView, view);
         s_frame.view = renderer.AddView(record);
         // Where they have no room the walls are drawn without shadows, for one frame.
-        s_frame.shadows = AddShadowRecords(renderer, view);
+        s_frame.shadows = ScreenPassDraw::ShowsSunShadows() ? AddShadowRecords(renderer, view) : ShadowNumbers();
         BuildingRenderer* const players = s_playersPrograms ? g_theGxDevicePtr->Buildings() : nullptr;
         s_frame.hasScene = players && players->HasPrograms();
 

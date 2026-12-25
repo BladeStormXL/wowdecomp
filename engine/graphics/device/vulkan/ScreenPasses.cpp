@@ -117,7 +117,6 @@ void BecomeReadWhole(VkCommandBuffer commands, const Image& image) {
     vkCmdPipelineBarrier2(commands, &dependency);
 }
 
-/// Clip space with y up, as the programs of the passes have it, over a target whose first line is its top.
 /**
  * Debug feature: with WOW_VK_REFUSE_PASSES set to a number, every draw of the passes whose count is a multiple of it is refused, as
  * when the memory of a frame is full.
@@ -135,6 +134,7 @@ bool IsRefusedForTools() {
 #endif
 }
 
+/// Clip space with y up, as the programs of the passes have it, over a target whose first line is its top.
 VkViewport TurnedViewport(uint32_t width, uint32_t height) {
     return { 0.0f, static_cast<float>(height), static_cast<float>(width), -static_cast<float>(height), 0.0f, 1.0f };
 }
@@ -854,7 +854,13 @@ void ScreenPasses::FillUndrawn(VkCommandBuffer commands, bool mask, bool light) 
 bool ScreenPasses::Draw(VkCommandBuffer commands, const ScreenPassView& view) {
     this->m_counts = {};
 
-    if (!this->IsReady() || this->m_drawnIn == this->m_frames->Current()) {
+    if (!this->IsReady()) {
+        return false;
+    }
+
+    // A second view of the submission: the pictures are those of the first one, which this one must not read.
+    if (this->m_drawnIn == this->m_frames->Current()) {
+        this->FillUndrawn(commands, true, true);
         return false;
     }
 
