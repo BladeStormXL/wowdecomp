@@ -579,6 +579,12 @@ int main(int argc, char** argv) {
         wrong += failed;
     }
 
+    {
+        const uint32_t failed = RunWaterChecks();
+        printf("checks on the water: %u wrong\n", failed);
+        wrong += failed;
+    }
+
     if (!arguments.folder.empty()) {
         if (ContainersOf(arguments.folder).empty()) {
             printf("no container in %s\n", arguments.folder.string().c_str());
@@ -614,6 +620,10 @@ int main(int argc, char** argv) {
             const uint32_t failedGrass = RunGrassFolderChecks(arguments.folder, Validator(arguments.validatorDll));
             printf("checks on the grass's programs of the folder: %u wrong\n", failedGrass);
             wrong += failedGrass;
+
+            const uint32_t failedWater = RunWaterFolderChecks(arguments.folder, Validator(arguments.validatorDll));
+            printf("checks on the water's programs of the folder: %u wrong\n", failedWater);
+            wrong += failedWater;
             wrong += RunFolder(arguments);
         } else {
             DamagedOptions options;
