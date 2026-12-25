@@ -255,7 +255,7 @@ int32_t System_SComp::PkwareDecompress(void* dest, uint32_t* destSize, const voi
     buffer.m_input = static_cast<const uint8_t*>(source);
     buffer.m_inputSize = sourceSize;
 
-    if (blast(PkwareBufferRead, &buffer, PkwareBufferWrite, &buffer)) {
+    if (blast(PkwareBufferRead, &buffer, PkwareBufferWrite, &buffer, nullptr, nullptr)) {
         return 0;
     }
 

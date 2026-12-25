@@ -1,10 +1,9 @@
+# zlib 1.4 and its reader of PKWARE data, unchanged from the release (zlib/README.md).
 add_library(zlib STATIC
     zlib/adler32.c
     zlib/compress.c
     zlib/crc32.c
     zlib/deflate.c
-    zlib/gzio.c
-    zlib/infback.c
     zlib/inffast.c
     zlib/inflate.c
     zlib/inftrees.c
@@ -27,6 +26,7 @@ target_include_directories(blast
         ${CMAKE_CURRENT_SOURCE_DIR}/zlib/contrib/blast
 )
 
+# bzip2 1.0.8, unchanged from the release (bzip2/README.md).
 add_library(bzip2 STATIC
     bzip2/blocksort.c
     bzip2/bzlib.c
