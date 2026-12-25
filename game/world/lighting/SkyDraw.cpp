@@ -253,7 +253,7 @@ void FillInputs(ViewSky& view) {
 } // namespace
 
 void SkyDraw::Register() {
-    s_modernSky = Add("modernSky", "On the newer maps, draws the sky with the programs of the player's files (0-1), 0 for the sky of the game", "1");
+    s_modernSky = Add("modernSky", "On the maps the programs of the newer client draw, draws the sky too with the programs of the player's files (0-1), 0 for the sky of the game", "1");
     s_sky = Add("sky", "With modernSky: a sky (0-1), 0 for the colour of the horizon alone", "1");
     s_domeOnly = Add("domeOnly", "With modernSky: the colours of the sky alone, without anything on them (0-1). The cheapest sky", "0");
     s_skyBoxes = Add("skyBoxes", "With modernSky: the skies that are models (0-1)", "1");

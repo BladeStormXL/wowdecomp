@@ -5,8 +5,8 @@
 class CImVector;
 
 /**
- * Has the sky of the newer maps drawn with the programs of the player's files (SkyRenderer.h): the dome with the glow of the sun, the
- * clouds, the sun and the moons and the band of fog, and between them the models of the sky, the stars and the sky boxes. It takes the
+ * Has the sky of the maps of CMap::DrawsNewer drawn with the programs of the player's files (SkyRenderer.h): the dome with the glow of the
+ * sun, the clouds, the sun and the moons and the band of fog, and between them the models of the sky, the stars and the sky boxes. It takes the
  * light of the frame from the day and night code (DayNight), which keeps what it always had: where the sun and the moons are, the
  * picture of the clouds, which sky boxes there are and how much each weighs.
  *
