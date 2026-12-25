@@ -222,9 +222,12 @@ void StartFrame() {
         return;
     }
 
-    // One line when what is left out changes, not one a frame: the count of particles and of drawn emitters moves all the time.
-    ModelFileParticles::Counts left = s_counts;
-    left.emitters = left.drawn = left.late = left.particles = 0;
+    // One line when the kinds of what is drawn and left out change, not one a frame: the counts themselves move all the time.
+    ModelFileParticles::Counts left = {};
+    left.drawn = s_counts.drawn != 0;
+    left.refused = s_counts.refused != 0;
+    left.noTexture = s_counts.noTexture != 0;
+    left.otherBlend = s_counts.otherBlend != 0;
 
     if (s_frameOfCounts != -1 && left != s_said) {
         s_said = left;
@@ -274,7 +277,8 @@ uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toVie
 
     PROFILE_ZONE_N("M2 file particles");
     StartFrame();
-    FileParticleRenderer* const renderer = s_enabled && (!s_setting || s_setting()) ? g_theGxDevicePtr->FileParticles() : nullptr;
+    const bool wanted = s_enabled && (!s_setting || s_setting());
+    FileParticleRenderer* const renderer = wanted ? g_theGxDevicePtr->FileParticles() : nullptr;
     WorldRenderer* const world = g_theGxDevicePtr->World();
     FileParticleView view;
     const bool hasFrame = renderer && world && renderer->HasPrograms() && ModelFilePrograms::FindFrame(scene, toView, view.frame);
@@ -285,7 +289,8 @@ uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toVie
     for (uint32_t place = 0; place < order.size(); place++) {
         const M2Element& element = elements[order[place]];
 
-        if (!(element.m_flags & M2Element::FLAGS::FILE_PARTICLES)) {
+        if (!(element.m_flags & M2Element::FLAGS::FILE_PARTICLES) || !wanted) {
+            // Turned off by the player: nothing is left out against their wish, so nothing is counted.
             continue;
         }
 

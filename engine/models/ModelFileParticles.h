@@ -25,7 +25,7 @@ namespace ModelFileParticles {
         uint32_t drawn = 0;
         /// Their programs or a picture were on their way.
         uint32_t late = 0;
-        /// Nothing draws them: no programs of the player, the card refused, the setting is off, or no frame of the view.
+        /// Nothing draws them: no programs of the player, the card refused, or no frame of the view.
         uint32_t refused = 0;
         /// The file names no first texture for them, or one that the model does not have.
         uint32_t noTexture = 0;
