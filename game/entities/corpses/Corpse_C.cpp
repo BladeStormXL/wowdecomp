@@ -343,6 +343,18 @@ int32_t CGCorpse_C::CorpseDynamicFlagUpdateHandler(WOWGUID guid, uint32_t fieldO
     return 1;
 }
 
+C3Vector CGCorpse_C::GetPosition() const {
+    return this->m_passenger.GetPosition(this->m_passenger.m_position);
+}
+
+C3Vector CGCorpse_C::GetRawPosition() const {
+    return this->m_passenger.m_position;
+}
+
+uint64_t CGCorpse_C::GetTransportGUID() const {
+    return this->m_passenger.GetTransportGUID().m_guid;
+}
+
 float CGCorpse_C::GetFacing() const {
     return this->m_passenger.GetFacing();
 }
