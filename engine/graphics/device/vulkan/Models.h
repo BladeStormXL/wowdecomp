@@ -62,6 +62,8 @@ struct ModelPass {
     std::span<const ModernPrograms::ModelPlacement> places;
     std::span<const C44Matrix* const> bones;
     std::span<const ModelRun> runs;
+    /// The view of a sky the items are models of, after SetSky: they then take no fog, and their depth is that of the sky. Null for the world.
+    const ModernPrograms::SkyView* sky = nullptr;
     /// The items are drawn into the pass that writes depth and normals before the colours, with the programs the files have for it.
     bool prepass = false;
     /// Blended items fade out where they come near what is behind them, in the picture of viewDepth where it is not 0.
@@ -117,6 +119,8 @@ class Models {
 
     /// What the next pass will ask, when it is known before: the kinds are then judged with it. A pass sets its own.
     void SetQuality(const ModernPrograms::BuildingQuality& quality, const ModernPrograms::SceneWays& ways, bool softEdges);
+    /// Whether what is asked and prepared from now on is of the sky, which has less to ask of the programs than the world.
+    void SetSky(bool isSky) { this->m_isSky = isSky; }
     /// Gives the memory of the blocks and of the records back once nothing was drawn with it for a while.
     void Update(std::chrono::steady_clock::time_point now);
 
@@ -254,6 +258,8 @@ class Models {
     VkDeviceAddress WritePlaces(const ModelPass& pass, const ModelItem& item);
     bool WriteItem(const ModelPass& pass, const ModelItem& item, const Choice& choice, std::span<std::byte> pixelRecord, std::span<std::byte> vertexRecord);
     void WaitOnce();
+    /// What the programs are asked for: that of the world, or what of it a sky has.
+    ModernPrograms::ModelQuality Quality() const { return this->m_isSky ? ModernPrograms::SkyBoxQuality(this->m_quality) : this->m_quality; }
 
     Context* m_context = nullptr;
     Frames* m_frames = nullptr;
@@ -301,10 +307,13 @@ class Models {
     VkDeviceSize m_written = 0;
     VkDeviceSize m_writtenBefore = 0;
     ModernPrograms::SceneFrame m_frame;
+    /// Of the world: see Quality.
     ModernPrograms::ModelQuality m_quality;
+    bool m_isSky = false;
     ModernPrograms::SceneWays m_ways;
     const SceneOfPicture* m_scene = nullptr;
     VkDeviceAddress m_sceneBlock = 0;
+    VkDeviceAddress m_projection = 0;
     VkDescriptorSet m_set = VK_NULL_HANDLE;
     /// Where what several items share was written: the places by run and by what they take of a state, the material and the edge fade
     /// by material.

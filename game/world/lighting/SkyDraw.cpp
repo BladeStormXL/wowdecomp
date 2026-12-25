@@ -10,6 +10,7 @@
 #include "engine/graphics/textures/Texture.h"
 #include "engine/math/C44Matrix.h"
 #include "engine/models/M2Model.h"
+#include "engine/models/ModelFilePrograms.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/map/CMap.h"
@@ -302,13 +303,17 @@ void SkyDraw::Draw() {
         const ModernPrograms::SkyStep& step = picture.plan.steps[i];
 
         switch (step.part) {
-            case SkyPart::Stars:
+            case SkyPart::Stars: {
+                const ModelFilePrograms::SkyScope sky(picture.view, step.alpha);
                 DayNight::g_stars.Render();
                 break;
+            }
 
-            case SkyPart::Box:
+            case SkyPart::Box: {
+                const ModelFilePrograms::SkyScope sky(picture.view, step.alpha);
                 DayNight::DrawSky(s_view.boxes[step.index], step.alpha);
                 break;
+            }
 
             // No row has its model loaded.
             case SkyPart::CelestialBox:

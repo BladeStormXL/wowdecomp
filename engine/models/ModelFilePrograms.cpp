@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <deque>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 #include "engine/base/Jobs.h"
@@ -65,8 +66,9 @@ struct ModelFileSurfaces {
     int32_t fadedFrame = -1;
     /// A texture is given by the game, so two models may have two.
     bool hasGivenTextures = false;
-    /// The frame `kind` and `words` were asked in.
+    /// The frame `kind` and `words` were asked in, and whether it was for a sky.
     int32_t frame = -1;
+    bool isOfSky = false;
     ModelRenderer::Kind kind = ModelRenderer::Kind::Never;
     bool hasWords = false;
     /// One for each of ModelData::textures, for the models that have the textures of the file.
@@ -100,6 +102,14 @@ struct Part {
 };
 
 ModelFilePrograms::Source s_source;
+
+struct Sky {
+    Modern::SkyView view;
+    float alpha = 1.0f;
+};
+
+/// Of the SkyScope there is.
+std::optional<Sky> s_sky;
 bool s_enabled = true;
 bool s_fails = false;
 /// So many frames in a row left for later, and the log names what a file waits for.
@@ -133,6 +143,14 @@ int32_t s_frameOfCounts = -1;
 uint32_t s_cursor;
 /// The place in the order after the last draw.
 uint32_t s_drawnUpTo;
+
+bool Applies(const CM2Scene& scene) {
+    return s_sky || s_source.applies(scene);
+}
+
+bool TakesStockFiles() {
+    return s_sky || (s_source.stockToo && s_source.stockToo());
+}
 
 Modern::Vector3 Values(const C3Vector& value) {
     return { value.x, value.y, value.z };
@@ -319,7 +337,8 @@ Modern::ModelTextureTransform TransformOf(const C44Matrix& matrix) {
     return { { matrix.a0, matrix.b0 }, { matrix.a1, matrix.b1 }, { matrix.d0, matrix.d1 } };
 }
 
-Modern::ModelState MakeState(const M2Element& element, const ModelFileBatch& batch) {
+/// @param alpha  how much of the batch is seen
+Modern::ModelState MakeState(const M2Element& element, const ModelFileBatch& batch, float alpha) {
     const CM2Model& model = *element.m_model;
     const ModelData& data = model.m_shared->Model();
     Modern::ModelState state;
@@ -331,11 +350,11 @@ Modern::ModelState MakeState(const M2Element& element, const ModelFileBatch& bat
     }
 
     // What is not blended fades as a whole (ModelPart::shown): its holes stay as they are.
-    state.alpha = batch.material.blend > Modern::ModelBlend::CutOut ? element.m_alpha : 1.0f;
+    state.alpha = batch.material.blend > Modern::ModelBlend::CutOut ? alpha : 1.0f;
 
     // What is added whole is not faded by the alpha.
     if (batch.material.blend == Modern::ModelBlend::AddedWhole || batch.material.blend == Modern::ModelBlend::AddedOver) {
-        colour = colour * element.m_alpha;
+        colour = colour * alpha;
     }
 
     state.colour = Values(colour);
@@ -366,6 +385,23 @@ Modern::ModelState MakeState(const M2Element& element, const ModelFileBatch& bat
     }
 
     return state;
+}
+
+/// What a batch of a sky asks of the programs, by how much of it is seen: a batch that hides what is behind it is blended to fade.
+Modern::ModelMaterial SkyMaterial(const Modern::ModelMaterial& material, float alpha) {
+    return Modern::MakeSkyBoxMaterial(material, alpha >= CM2Model::WHOLE_ALPHA ? 1.0f : alpha);
+}
+
+/// How much of an element of a sky is seen by its own keys, without the fade of the whole sky.
+float OwnAlpha(const M2Element& element) {
+    return std::clamp(element.m_alpha / s_sky->alpha, 0.0f, 1.0f);
+}
+
+/// The state of an element of a sky. What fades by its own keys fades as a sky does, but for what multiplies: its keys are for its programs.
+Modern::ModelState MakeSkyState(const M2Element& element, const ModelFileBatch& batch) {
+    const bool isSolid = batch.material.blend <= Modern::ModelBlend::CutOut;
+    const float own = OwnAlpha(element);
+    return Modern::MakeSkyBoxState(MakeState(element, batch, own), batch.material.blend, isSolid ? own * s_sky->alpha : s_sky->alpha);
 }
 
 /// Whether a batch that is not blended can fade by the card: its depth first, then its colours. It asks for what is missing.
@@ -419,6 +455,11 @@ Modern::Vector3 AsideOf(const Modern::Vector3& side, const Modern::Vector3& sky,
 
 /// The light of a model in a room, or of one outside where it is that of its own lighting. Null: that of the frame.
 const Modern::Light* FindLight(const CM2Lighting& lighting) {
+    // Nothing in a sky stands in a room or near a lamp.
+    if (s_sky) {
+        return nullptr;
+    }
+
     const bool inRoom = (lighting.m_flags & CM2Lighting::INTERIOR) != 0;
 
     if (!inRoom && !(s_source.ownLight && s_source.ownLight())) {
@@ -462,7 +503,8 @@ uint32_t FindSurface(WorldRenderer& world, const M2Element& element, ModelFileSu
     ModelFileBatch& batch = file.batches[number];
     const bool isOfFile = !file.hasGivenTextures;
 
-    if (isOfFile && batch.surfacePass == s_pass) {
+    // In a sky the material goes with how much of it is seen.
+    if (isOfFile && !s_sky && batch.surfacePass == s_pass) {
         return batch.surface;
     }
 
@@ -475,7 +517,7 @@ uint32_t FindSurface(WorldRenderer& world, const M2Element& element, ModelFileSu
     }
 
     ModelViewSurface& surface = s_surfaces.emplace_back();
-    surface.material = batch.material;
+    surface.material = s_sky ? SkyMaterial(batch.material, element.m_alpha) : batch.material;
 
     for (uint32_t i = 0; i < batch.textures.size(); i++) {
         surface.textures[i] = batch.textures[i] < words->size() ? (*words)[batch.textures[i]] : 0;
@@ -604,8 +646,8 @@ void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2
         const ModelFileBatch& batch = file.batches[number];
         const bool isJoined = element.m_flags & M2Element::FLAGS::OPTIMIZED;
         const Skinning skinning = SkinningOf(file, model, static_cast<uint32_t>(element.index));
-        Modern::ModelState state = MakeState(element, batch);
-        const ModelCover cover = CoverOf(renderer, element, batch, skinning, prepass, state);
+        Modern::ModelState state = s_sky ? MakeSkyState(element, batch) : MakeState(element, batch, element.m_alpha);
+        const ModelCover cover = s_sky ? ModelCover::Whole : CoverOf(renderer, element, batch, skinning, prepass, state);
         const float shown = cover == ModelCover::Faded ? element.m_alpha : 1.0f;
         const uint32_t surface = FindSurface(world, element, file, number);
         const Modern::Light* const light = FindLight(*model.m_currentLighting);
@@ -636,7 +678,8 @@ void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2
             part.firstIndex = element.m_skinSection->firstIndex;
             part.indexCount = element.m_skinSection->indexCount;
             part.culling = !(settings.flags & ModelFileMaterial::F_TWO_SIDED);
-            part.depthTest = !(settings.flags & ModelFileMaterial::F_NO_DEPTH_TEST);
+            // A sky is behind all, whatever its files say.
+            part.depthTest = s_sky || !(settings.flags & ModelFileMaterial::F_NO_DEPTH_TEST);
             part.cover = cover;
             part.shown = shown;
             s_drawn.push_back({ place, 0, &shared, static_cast<uint32_t>(element.index), isJoined });
@@ -741,6 +784,18 @@ ModelRenderer::Kind WorldKindOf(ModelRenderer& renderer, const CM2Model& model, 
     return kind;
 }
 
+/// Whether the programs draw a batch in a sky, whole and as it fades: both, so that no frame of a fade is without it.
+ModelRenderer::Kind FindSkyKind(ModelRenderer& renderer, const ModelFileBatch& batch) {
+    const ModelRenderer::Kind whole = renderer.FindKind(SkyMaterial(batch.material, 1.0f), batch.vertices, batch.namesBones, ModelCover::Whole);
+
+    if (batch.material.blend > Modern::ModelBlend::CutOut || whole == ModelRenderer::Kind::Never) {
+        return whole;
+    }
+
+    const ModelRenderer::Kind faded = renderer.FindKind(SkyMaterial(batch.material, 0.0f), batch.vertices, batch.namesBones, ModelCover::Whole);
+    return faded == ModelRenderer::Kind::Ready ? whole : faded;
+}
+
 /// Asks ahead for what a model needs once it fades.
 void AskFaded(ModelRenderer& renderer, const CM2Model& model, const ModelFileSurfaces& file) {
     for (const ModelFileBatch& batch : file.batches) {
@@ -774,14 +829,15 @@ ModelRenderer::Kind KindOf(ModelRenderer& renderer, WorldRenderer& world, const 
         s_qualityFrame = frame;
     }
 
-    if (file.frame != frame) {
+    if (file.frame != frame || file.isOfSky != s_sky.has_value()) {
         file.frame = frame;
+        file.isOfSky = s_sky.has_value();
         file.kind = ModelRenderer::Kind::Ready;
         file.hasWords = false;
 
         for (const ModelFileBatch& batch : file.batches) {
             const bool isRefused = IsRefusedShader(batch.material.shader);
-            const ModelRenderer::Kind kind = isRefused ? ModelRenderer::Kind::Never : renderer.FindKind(batch.material, batch.vertices, batch.namesBones, ModelCover::Whole);
+            const ModelRenderer::Kind kind = isRefused ? ModelRenderer::Kind::Never : s_sky ? FindSkyKind(renderer, batch) : renderer.FindKind(batch.material, batch.vertices, batch.namesBones, ModelCover::Whole);
 
             if (isRefused) {
                 SayStockRefused(model, batch.material, static_cast<uint32_t>(&batch - file.batches.data()));
@@ -812,7 +868,8 @@ ModelRenderer::Kind KindOf(ModelRenderer& renderer, WorldRenderer& world, const 
             }
 
             const Skinning skinning = SkinningOf(file, range.m_first, range.m_last);
-            const ModelRenderer::Kind joined = renderer.FindKind(file.batches[range.m_first].material, skinning.vertices, skinning.namesBones, ModelCover::Whole);
+            const ModelFileBatch& first = file.batches[range.m_first];
+            const ModelRenderer::Kind joined = renderer.FindKind(s_sky ? SkyMaterial(first.material, 1.0f) : first.material, skinning.vertices, skinning.namesBones, ModelCover::Whole);
 
             if (joined == ModelRenderer::Kind::Never) {
                 return joined;
@@ -826,7 +883,7 @@ ModelRenderer::Kind KindOf(ModelRenderer& renderer, WorldRenderer& world, const 
 
     // What fades needs pipelines of its own: they are on their way before a model fades. Those of the models that are joined in another
     // way than this one may still be asked for by the first fade, which begins with a noise then.
-    if (kind == ModelRenderer::Kind::Ready && (file.fadedFrame < 0 || frame - file.fadedFrame >= ASK_FADED_EVERY)) {
+    if (!s_sky && kind == ModelRenderer::Kind::Ready && (file.fadedFrame < 0 || frame - file.fadedFrame >= ASK_FADED_EVERY)) {
         file.fadedFrame = frame;
         AskFaded(renderer, model, file);
     }
@@ -876,6 +933,28 @@ void ModelFilePrograms::SetSource(const Source& source) {
     s_source = source;
 }
 
+ModelFilePrograms::SkyScope::SkyScope(const Modern::SkyView& view, float alpha) {
+    JOBS_ASSERT_SERIAL();
+    STORM_ASSERT(!s_sky && alpha > 0.0f);
+    s_sky = { view, alpha };
+
+    if (ModelRenderer* const renderer = g_theGxDevicePtr->Models()) {
+        renderer->SetSky(&view);
+    }
+}
+
+ModelFilePrograms::SkyScope::~SkyScope() {
+    s_sky.reset();
+
+    if (ModelRenderer* const renderer = g_theGxDevicePtr->Models()) {
+        renderer->SetSky(nullptr);
+    }
+}
+
+bool ModelFilePrograms::IsSky() {
+    return s_sky.has_value();
+}
+
 bool ModelFilePrograms::FindFrame(const CM2Scene& scene, const C44Matrix& toView, Modern::SceneFrame& frame) {
     return s_source.applies && s_source.frame && s_source.applies(scene) && s_source.frame(toView, frame);
 }
@@ -896,7 +975,7 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
     model.m_fileProgramsFrame = -1;
     model.m_lastFilePrograms = CM2Model::FilePrograms::No;
 
-    if (!renderer || !world || !s_source.applies(scene)) {
+    if (!renderer || !world || !Applies(scene)) {
         return false;
     }
 
@@ -908,7 +987,7 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
         return false;
     }
 
-    if (file.isStock && !(s_source.stockToo && s_source.stockToo())) {
+    if (file.isStock && !TakesStockFiles()) {
         SayRefused(model, file, true, "it is a file of the stock client, and those keep the programs of the game on this map");
         return false;
     }
@@ -1014,7 +1093,7 @@ void WriteParts(const CM2Scene& scene, const C44Matrix& toView, std::span<const 
     s_frame = {};
     s_toView = toView;
 
-    if (!s_source.applies(scene)) {
+    if (!Applies(scene)) {
         return;
     }
 
