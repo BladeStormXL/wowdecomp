@@ -15,9 +15,10 @@
  * row of the newer file that an id of the 3.3.5 file filled holds both, and the number is the one that counts.
  *
  * A column of the newer file that names a row of a table the client reads from its 3.3.5 file alone is not read: the
- * blood, the footprints, the sounds and the camera shakes of a model, the sounds, the blood and the particle colours
- * of a display. Their ids are those of the newer tables, and mean something else in the 3.3.5 ones; the members here
- * are those of the 3.3.5 file.
+ * blood, the footprints and the camera shakes of a model, the blood and the particle colours of a display. Their ids
+ * are those of the newer tables, and mean something else in the 3.3.5 ones; the members here are those of the 3.3.5
+ * file. The sounds are read apart (newerSoundId): their table keeps its ids, so one the 3.3.5 table has is the same
+ * row.
  */
 
 /** A model of creature: its file, its size and what it collides with. */
@@ -53,6 +54,9 @@ struct CreatureModelRow {
     int32_t footstepShakeSize = 0;
     int32_t deathThudShakeSize = 0;
     int32_t soundId = 0;
+    /// The sounds of the model as a newer file names them: a row of its own table of sounds, which keeps the ids of
+    /// the rows the 3.3.5 table has. 0 in a 3.3.5 file.
+    uint32_t newerSoundId = 0;
 
     static std::span<const Formats::RowColumn> Columns() {
         using enum Formats::ColumnKind;
@@ -64,6 +68,7 @@ struct CreatureModelRow {
             { offsetof(CreatureModelRow, footprintTextureLength), 7, 1, F32 },
             { offsetof(CreatureModelRow, footprintTextureWidth), 8, 1, F32 },
             { offsetof(CreatureModelRow, footprintParticleScale), 9, 1, F32 },
+            { offsetof(CreatureModelRow, newerSoundId), 13, 1, U32 },
             { offsetof(CreatureModelRow, sizeClass), 14, 1, I32, 8 },
             { offsetof(CreatureModelRow, collisionWidth), 15, 1, F32 },
             { offsetof(CreatureModelRow, collisionHeight), 16, 1, F32 },
@@ -142,12 +147,15 @@ struct CreatureDisplayRow {
     int32_t npcSoundId = 0;
     int32_t particleColorId = 0;
     int32_t objectEffectPackageId = 0;
+    /// The sounds of the look as a newer file names them, as CreatureModelRow::newerSoundId. 0: those of the model.
+    uint32_t newerSoundId = 0;
 
     static std::span<const Formats::RowColumn> Columns() {
         using enum Formats::ColumnKind;
         static constexpr Formats::RowColumn COLUMNS[] = {
             { offsetof(CreatureDisplayRow, id), Formats::COLUMN_ID, 1, U32 },
             { offsetof(CreatureDisplayRow, modelId), 1, 1, U32, 16 },
+            { offsetof(CreatureDisplayRow, newerSoundId), 2, 1, U32 },
             { offsetof(CreatureDisplayRow, sizeClass), 3, 1, I32, 8 },
             { offsetof(CreatureDisplayRow, modelScale), 4, 1, F32 },
             { offsetof(CreatureDisplayRow, modelAlpha), 5, 1, U32, 8 },

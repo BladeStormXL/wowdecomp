@@ -278,7 +278,11 @@ static bool PlayBatches() {
 
         for (size_t i = s_next; i < end; i++) {
             const size_t place = i - s_next;
-            s_batch.push_back(MakeLook(930000 + static_cast<uint32_t>(i), 50000 + static_cast<uint32_t>(i), s_list[i], PLACE[0] + 6.0f + 4.0f * static_cast<float>(place % 8), PLACE[1] - 10.0f + 4.0f * static_cast<float>(place / 8), 3.7f));
+            // In front of the character, eight to a row, so that each is drawn while it stays.
+            const float ahead[2] = { std::cos(PLACE[3]), std::sin(PLACE[3]) };
+            const float distance = 10.0f + 4.0f * static_cast<float>(place / 8);
+            const float side = (static_cast<float>(place % 8) - 3.5f) * 4.0f;
+            s_batch.push_back(MakeLook(930000 + static_cast<uint32_t>(i), 50000 + static_cast<uint32_t>(i), s_list[i], PLACE[0] + ahead[0] * distance - ahead[1] * side, PLACE[1] + ahead[1] * distance + ahead[0] * side, PLACE[3] + 3.14159f));
             update.Create(s_batch.back());
         }
 

@@ -13,8 +13,12 @@
  *
  *  - an id the 3.3.5 file lacks gets a row of its own, which GetRecord finds like any other;
  *  - an id both files have keeps its row where it is, and each member the newer file has a column for takes the value
- *    of the newer row. The members it has no column for keep the value of the 3.3.5 file: the sounds, the blood, the
- *    footprints, the camera shakes and the particle colours, whose ids are those of 3.3.5 tables.
+ *    of the newer row. The members it has no column for keep the value of the 3.3.5 file: the blood, the footprints,
+ *    the camera shakes and the particle colours, whose ids are those of 3.3.5 tables.
+ *
+ * The sounds are the one such member a newer row can give: its table of sounds keeps the ids of the 3.3.5 one, so a
+ * sound the 3.3.5 table has a row for is taken, and any other leaves the member as it is. A look both files have whose
+ * newer row names another model, one without these members, gives that model those of its 3.3.5 model.
  *
  * A newer row names its model and its textures by number. The names come from the tables of file names. A model that
  * has no name, whose name is longer than the 259 bytes the client keeps for a path, or that no archive holds, is

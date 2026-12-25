@@ -122,6 +122,20 @@ void TakeText(const char*& member, std::string_view value, const char* name, std
     }
 }
 
+/// The sounds a newer row names, when the 3.3.5 table of sounds has the row. A newer row that names none, or one the
+/// client cannot find, leaves the member as it is.
+void TakeSound(int32_t& member, uint32_t sound, const char* unknown, int32_t id, std::string& changes) {
+    if (!sound) {
+        return;
+    }
+
+    if (g_creatureSoundDataDB.GetRecord(static_cast<int32_t>(sound))) {
+        Take(member, static_cast<int32_t>(sound), "m_soundID", changes);
+    } else {
+        Refuse(unknown, id);
+    }
+}
+
 /// A 3.3.5 row with nothing in it: the members no column of the newer file fills stay so.
 template <class Rec>
 Rec Blank() {
@@ -155,6 +169,7 @@ void FillModel(const CreatureModelRow& row, const char* modelName, CreatureModel
     Take(rec.m_missileCollisionRadius, row.missileCollisionRadius, "m_missileCollisionRadius", changes);
     Take(rec.m_missileCollisionPush, row.missileCollisionPush, "m_missileCollisionPush", changes);
     Take(rec.m_missileCollisionRaise, row.missileCollisionRaise, "m_missileCollisionRaise", changes);
+    TakeSound(rec.m_soundID, row.newerSoundId, "models whose newer sounds have no row in the 3.3.5 table of sounds: those of the 3.3.5 row stay", rec.m_ID, changes);
 }
 
 void JoinModels(const Formats::FileNames& names) {
@@ -268,6 +283,7 @@ void FillDisplay(const CreatureDisplayRow& row, const Formats::FileNames& names,
     Take(rec.m_creatureModelScale, row.modelScale, "m_creatureModelScale", changes);
     Take(rec.m_creatureModelAlpha, static_cast<int32_t>(row.modelAlpha), "m_creatureModelAlpha", changes);
     Take(rec.m_sizeClass, row.sizeClass, "m_sizeClass", changes);
+    TakeSound(rec.m_soundID, row.newerSoundId, "looks whose newer sounds have no row in the 3.3.5 table of sounds: those of the 3.3.5 row stay", id, changes);
 
     for (uint32_t i = 0; i < NUM_CREATURE_TEXTURE_VARIATIONS; i++) {
         std::string name;
