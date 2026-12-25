@@ -202,6 +202,7 @@ CVar* CWorldParam::cvar_environmentDetail;
 CVar* CWorldParam::cvar_modernGround;
 CVar* CWorldParam::cvar_modernModels;
 CVar* CWorldParam::cvar_modernStockModels;
+CVar* CWorldParam::cvar_modernModelsEverywhere;
 CVar* CWorldParam::cvar_modernParticles;
 
 CVar* CWorldParam::cvar_modernGroundLightScale;
@@ -706,6 +707,7 @@ void CWorldParam::Initialize() {
     CWorldParam::cvar_modernModels = CVar::Register("modernModels", "Shows the models that the newer maps and buildings name by number, from the next map loaded on", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_modernPlayerLamp = CVar::Register("modernPlayerLamp", "On the newer maps, the character of the player carries a light, as in the newer client (0-1). There is none with MaxLights 1", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_modernStockModels = CVar::Register("modernStockModels", "On the newer maps, draws the models of the stock files with the programs that draw the newer ones (0-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    CWorldParam::cvar_modernModelsEverywhere = CVar::Register("modernModelsEverywhere", "On the stock maps too, draws the models of the newer files with the programs of the player's files (0-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_modernParticles = CVar::Register("modernParticles", "Draws the particles of the newer models, with the particle programs of the player's files (0-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     ModelFileParticles::SetSetting([] { return CWorldParam::cvar_modernParticles->m_intValue != 0; });
     CVar::Register("spellEffectLevel", "Video Option: Spell Effects", CVAR_FLAGS::CVAR_ARCHIVE, "9", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);

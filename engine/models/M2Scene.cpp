@@ -468,6 +468,7 @@ M2HitRec* CM2Scene::HitTestGeometry(const CM2Model* model, uint32_t pass, const 
     const ModelSkin& skin = *model->m_shared->GetSkin();
     const ModelGeometryStore& geometry = *model->m_shared->GetGeometry();
     const ModelDraws& draws = model->m_shared->GetDraws();
+    const bool byFile = ModelFilePrograms::WasTaken(*model);
 
     // The batches as the file has them: those the drawing merges into another are among them, and count.
     for (const ModelBatch& batch : skin.batches) {
@@ -479,7 +480,7 @@ M2HitRec* CM2Scene::HitTestGeometry(const CM2Model* model, uint32_t pass, const 
         // it; one drawn as a part of another has no answer of its own and is hit.
         const uint32_t drawn = draws.numbers[&batch - skin.batches.data()];
 
-        if (drawn != ModelDraws::NONE && draws.leftOut[drawn]) {
+        if (!byFile && drawn != ModelDraws::NONE && draws.leftOut[drawn]) {
             continue;
         }
 

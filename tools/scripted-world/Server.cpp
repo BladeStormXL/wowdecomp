@@ -1,5 +1,6 @@
 #include "tools/scripted-world/ScriptedWorld.h"
 
+#include <algorithm>
 #include <cmath>
 #include <set>
 #include "engine/base/CDataStore.h"
@@ -171,6 +172,11 @@ static void PlayerLooks(Thing& player, uint8_t race, uint8_t classId, uint8_t se
     player.SetBytes(F_PLAYER_BYTES_3, sex, 0, 0, 0);
 }
 
+/// "-helm 0": the character of the scenes has nothing on its head. "-hair <style>": its hair style, 0 when not given. "-hour <0 to 23>": the hour the world is entered at, noon when not given.
+static ArgumentEntry s_helm("helm");
+static ArgumentEntry s_hair("hair");
+static ArgumentEntry s_hour("hour");
+
 Thing MakePlayer(uint32_t low, const char* name, float x, float y, float z, float facing) {
     static const uint8_t races[] = { 1, 2, 3, 4, 5, 6, 7, 8, 10, 11 };
     Thing player;
@@ -262,6 +268,11 @@ void BuildPlayer(uint32_t mapId, uint32_t zoneId, float x, float y, float z, flo
     player.place.facing = facing;
     player.SetGuid(F_GUID, player.guid).Set(F_TYPE, HEIR_TYPE_PLAYER);
     PlayerLooks(player, 1, 1, 0, 7);
+
+    // The look 7 is the hair style 0, which is a bare scalp on a human: another one when asked.
+    if (const uint32_t hair = static_cast<uint32_t>(atoi(Option("hair", "0")))) {
+        player.SetBytes(F_PLAYER_BYTES, 7 % 5, (7 / 5) % 5, static_cast<uint8_t>(hair), 0);
+    }
     player.Set(F_PLAYER_NEXT_LEVEL_XP, 1000).Set(F_PLAYER_MAX_LEVEL, 80).Set(F_PLAYER_COINAGE, 1234567);
     player.Set(F_PLAYER_WATCHED_FACTION_INDEX, 0xFFFFFFFF);
 
@@ -284,6 +295,7 @@ void BuildPlayer(uint32_t mapId, uint32_t zoneId, float x, float y, float z, flo
     };
 
     uint32_t low = 100;
+    const bool wearsHelm = strcmp(Option("helm", "1"), "0") != 0;
 
     for (uint16_t slot = 0; slot < 19; slot++) {
         // The fortieth of its kind: the first ones of Item.dbc are test items without a look.
@@ -291,6 +303,12 @@ void BuildPlayer(uint32_t mapId, uint32_t zoneId, float x, float y, float z, flo
         uint32_t entry = ItemEntryFor(equipment[slot].inventoryType, nth, equipment[slot].name);
 
         if (!entry) {
+            continue;
+        }
+
+        // Bare-headed when asked, so that the hair of the character is seen. The other pieces keep their numbers.
+        if (slot == 0 && !wearsHelm) {
+            low++;
             continue;
         }
 
@@ -429,9 +447,9 @@ void ServerSendLogin() {
 
     tutorial.Send(SMSG_TUTORIAL_FLAGS);
 
-    // Packet_SMSG_LOGIN_SETTIMESPEED: noon, one game minute a real minute.
+    // Packet_SMSG_LOGIN_SETTIMESPEED: noon, or the hour of "-hour", one game minute a real minute.
     uint32_t encoded;
-    WowTime::WowEncodeTime(encoded, 0, 12, 3, 14, 5, 9, 0);
+    WowTime::WowEncodeTime(encoded, 0, std::min(atoi(Option("hour", "12")), 23), 3, 14, 5, 9, 0);
     Out time;
     time.U32(encoded).F32(0.01666667f).U32(0);
     time.Send(SMSG_LOGIN_SET_TIME_SPEED);

@@ -444,6 +444,7 @@ add_library(WorldClient STATIC
     world/lighting/DayNight_Debug.cpp
     world/lighting/MapLight.cpp
     world/lighting/PlayerLamp.cpp
+    world/lighting/ViewFrame.cpp
     world/liquid/LiquidEnvironment.cpp
     world/liquid/LiquidGeomFactories.cpp
     world/liquid/LiquidWaveManager.cpp
