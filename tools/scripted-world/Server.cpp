@@ -519,7 +519,7 @@ static void AnswerCreature(uint32_t entry) {
     out.Send(SMSG_QUERY_CREATURE_RESPONSE);
 }
 
-static void AnswerGameObject(uint32_t entry) {
+void ServerTellGameObject(uint32_t entry) {
     Out out;
     auto found = g_server.gameObjects.find(entry);
 
@@ -534,8 +534,8 @@ static void AnswerGameObject(uint32_t entry) {
     stats.m_typeID = found->second.type;
     stats.m_displayID = found->second.displayId;
     stats.m_name[0] = Dup(found->second.name);
-    stats.m_iconName = Dup("");
-    stats.m_castBarCaption = Dup("");
+    stats.m_iconName = Dup(found->second.icon);
+    stats.m_castBarCaption = Dup(found->second.caption);
     stats.m_closeText = Dup("");
     memcpy(stats.m_propValue, found->second.prop, sizeof(stats.m_propValue));
     stats.m_scale = 1.0f;
@@ -672,7 +672,12 @@ void ServerReceive(uint32_t opcode, const uint8_t* data, uint32_t size) {
         }
 
         case CMSG_QUERY_GAME_OBJECT: {
-            AnswerGameObject(in.Get<uint32_t>());
+            uint32_t entry = in.Get<uint32_t>();
+
+            if (!g_server.gameObjectsKeptBack.count(entry)) {
+                ServerTellGameObject(entry);
+            }
+
             break;
         }
 

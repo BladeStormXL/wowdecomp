@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include "engine/math/C3Vector.h"
@@ -52,6 +54,25 @@ class CPassenger {
     float GetRawFacing() const { // (inferred)
         STORM_ASSERT(!UsesQuat());
         return this->m_facing;
+    }
+
+    /** Only of a passenger whose facing is a rotation. */
+    C4QuaternionCompressed GetPackedRotation() const {
+        return std::bit_cast<C4QuaternionCompressed>(std::array<float, 2>{ this->m_facing, this->m_pitch });
+    }
+
+    /** Its facing is a rotation from now on, which takes the place of the facing and of the pitch. */
+    void SetRotation(const C4QuaternionCompressed& rotation) {
+        std::array<float, 2> packed = std::bit_cast<std::array<float, 2>>(rotation);
+        this->m_facing = packed[0];
+        this->m_pitch = packed[1];
+        this->m_passengerFlags |= PASSENGER_QUATERNION_FACING;
+    }
+
+    void SetRotation(const C4Quaternion& rotation) {
+        C4QuaternionCompressed packed;
+        packed = rotation;
+        this->SetRotation(packed);
     }
 
     float GetPitch() const { // (inferred)

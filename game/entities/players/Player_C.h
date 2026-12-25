@@ -19,6 +19,7 @@ class CGPartyMemberState;
 struct CClientObjCreate;
 class CDataStore;
 class CGPetition;
+class GameObject;
 struct CreatureModelRow;
 class SpellRec;
 class SpellVisualKitRec;
@@ -384,7 +385,7 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
 
     void AutoBankItem(WOWGUID bagGuid, uint32_t slot);
     void AutoStoreBankItem(WOWGUID bagGuid, uint32_t slot);
-    bool CanTrackObject(CGObject_C* object);
+    bool CanTrackObject(GameObject object);
     bool CanTrackUnit(const CGUnit_C* unit);
     int32_t CheckBinderDistance();
     int32_t CheckSpiritHealerDistance();

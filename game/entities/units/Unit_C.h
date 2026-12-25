@@ -41,7 +41,7 @@ class CGPlayer_C;
 class CGWorldFrame;
 class CGPartyPetState;
 class CGChatBubbleFrame;
-class CGGameObject_C;
+class GameObject;
 class CGNamePlateFrame;
 class CM2Model;
 class CMovementShared;
@@ -506,7 +506,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     bool IsForceGossip() const;
     bool CanInteractWhileDead() const;
     bool IsTracked() const;
-    bool CanInteract(const CGGameObject_C* gameObject) const;
+    bool CanInteract(GameObject gameObject) const;
     void OnFlagChangedActivePlayer(uint32_t oldFlags, uint32_t changed);
     uint32_t GetSkinningType() const; // SKINNING_TYPE
     void GetCursorFile(int32_t unable, char* buffer, uint32_t size) const;
