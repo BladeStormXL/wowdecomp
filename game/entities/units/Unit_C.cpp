@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <span>
 #include <vector>
@@ -9581,6 +9582,8 @@ void CGUnit_C::Reenable() {
     this->UpdateObjectEffectMovementStates();
 }
 
+static void SettleLookLater(WOWGUID guid);
+
 void CGUnit_C::PostReenable() {
     CGObject_C::PostReenable();
     this->CheckLoopSound();
@@ -9594,6 +9597,11 @@ void CGUnit_C::PostReenable() {
     this->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
     this->DestroyUnitMount(1);
     this->UpdateDisplayInfo(0);
+
+    // A unit that left while it was not known whether its newer model can be drawn is asked again.
+    if (this->m_appearance->m_modelData && CreatureLooks::IsNewer(*this->m_appearance->m_modelData)) {
+        SettleLookLater(this->m_obj->m_guid);
+    }
 
     if (static_cast<int32_t>(this->m_unit->unitFieldMountdisplayid) > 0) {
         this->CreateUnitMount(1, 1);
@@ -13312,7 +13320,10 @@ static void SettleLookLater(WOWGUID guid) {
         EventRegisterEx(EVENT_ID_POLL, &SettleLooks, nullptr, EVENT_PRIORITY_NORMAL);
     }
 
-    s_looksToSettle.push_back(guid);
+    // A unit that comes back in range may still wait from before it left.
+    if (std::find(s_looksToSettle.begin(), s_looksToSettle.end(), guid) == s_looksToSettle.end()) {
+        s_looksToSettle.push_back(guid);
+    }
 }
 
 bool CGUnit_C::SettleLook() {

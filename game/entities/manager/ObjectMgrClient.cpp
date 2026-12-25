@@ -1082,6 +1082,8 @@ void ClntObjMgrDestroy() {
     STORM_ASSERT(s_curMgr->m_movement == nullptr);
     ObjectMgr* mgr = s_curMgr;
     s_curMgr = nullptr;
+    // What was seen of the models of creatures holds for the world that is left.
+    CreatureLooks::ForgetMap();
     delete mgr;
 }
 
