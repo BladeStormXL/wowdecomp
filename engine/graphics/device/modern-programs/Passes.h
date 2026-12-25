@@ -134,8 +134,14 @@ enum class Picture : uint8_t {
     ShadowMask,
     /// The sum of the local lights, in linear light: above 1 at places.
     LightImage,
+    /// The grid of lit fog and the two that are kept from frame to frame for its blend: of three dimensions and of a size of
+    /// their own. They are not among those of DescribePictures: ScreenFog.h describes them.
+    FogGrid,
+    FogGridKeptA,
+    FogGridKeptB,
 };
 
+/// Those of DescribePictures: all but the pictures of the fog.
 constexpr uint32_t PICTURES = 15;
 constexpr uint32_t OCCLUSION_LAYERS = 4;
 constexpr uint32_t OCCLUSION_DEPTH_LEVELS = 4;
@@ -163,6 +169,8 @@ enum class PictureScale : uint8_t {
     Screen,
     Half,
     Quarter,
+    /// A size of its own, which its settings give.
+    Own,
 };
 
 /// A step of the frame, as a bit: who writes a picture, who reads it.
@@ -174,9 +182,15 @@ constexpr uint32_t PASS_LIGHT_IMAGE = 1u << 3;
 constexpr uint32_t PASS_COLOURS = 1u << 4;
 /// What comes later in the frame and is not written here: the fog over the screen, the soft edges of blended models, water.
 constexpr uint32_t PASS_LATER = 1u << 5;
+/// The compute steps that fill the grid of lit fog, the draw that lays it over the screen, and the blended things, the
+/// liquids and the particles, which read it themselves (ScreenFog.h).
+constexpr uint32_t PASS_FOG_GRID = 1u << 6;
+constexpr uint32_t PASS_FOG_SCREEN = 1u << 7;
+constexpr uint32_t PASS_BLENDED = 1u << 8;
 
 /**
- * A picture the passes need. None is kept from the frame before: each is written whole in its frame before it is read.
+ * A picture the passes need. Those of DescribePictures are never kept from the frame before: each is written whole in its
+ * frame before it is read. Those with PictureDescription::kept are.
  */
 struct PictureDescription {
     Picture picture = Picture::LinearDepth;
@@ -189,6 +203,11 @@ struct PictureDescription {
     /// Each level is half the one before, rounded down, 1 at least.
     uint32_t levels = 1;
     uint32_t layers = 1;
+    /// Above 1: a picture of three dimensions, this many slices deep.
+    uint32_t depth = 1;
+    /// It holds what the next frame reads: never cleared or freed between two frames. What it holds when nothing was kept
+    /// does not matter, the frame that starts again does not read it.
+    bool kept = false;
     /// PASS_ bits.
     uint32_t writer = 0;
     uint32_t readers = 0;
@@ -197,7 +216,7 @@ struct PictureDescription {
     /// nothing reads them.
     std::array<float, 4> neutral = {};
     bool hasNeutral = false;
-    /// All its levels and layers.
+    /// All its levels, layers and slices.
     uint64_t bytes = 0;
 };
 
@@ -206,6 +225,7 @@ struct PictureDescription {
 constexpr float NEUTRAL_DEPTH = 6000.0f;
 
 /// What describes a picture whatever the settings and the screen: its name, format, scale, writer, readers and neutral value.
+/// For a picture of the fog: only its number, no name and no size (DescribeFogPictures has them).
 PictureDescription DescribePicture(Picture picture, const PassSettings& settings);
 
 /**
