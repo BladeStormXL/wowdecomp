@@ -19,7 +19,8 @@
  * which file the ground came from.
  *
  * A tile, the low detail of a map and the map itself each own one block of memory; their spans point into it. A
- * reader makes them on any thread. From then on they belong to the main thread and do not change.
+ * reader makes them on any thread, and from then on they do not change. The main thread holds them; a job may read a
+ * tile too, and holds it meanwhile: the last to let go of a tile frees it, on its own thread.
  */
 
 /** The sides of a chunk, in cells and in the vertices of its heights. */
