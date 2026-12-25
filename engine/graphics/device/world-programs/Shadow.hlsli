@@ -46,7 +46,8 @@ static const float FITTED_PLAIN_TEXELS = 1.41421356;
 static const uint FITTED_POINTS = 16;
 static const uint FITTED_WIDE_POINTS = 32;
 static const float FITTED_WIDE_TEXELS = 5.0;
-/// Of these, the outer ones that are read first, with the one in the middle. Where they agree, all lit or all dark, so would the others.
+/// Of these, the outer ones that are read first, with the one in the middle. Where they agree, all lit or all dark, the others are taken
+/// to agree too: true of what casts over three texels or more; a thinner thing, a twig or a rope, may lose a speck of its shadow.
 static const uint FITTED_OUTER_POINTS = 5;
 /// Each point of the disc is this angle further than the one before: they never fall in lines.
 static const float FITTED_GOLDEN_ANGLE = 2.39996323;

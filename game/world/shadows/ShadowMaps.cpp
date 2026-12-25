@@ -685,8 +685,8 @@ void StartGathering(Gathering& gathering, uint32_t index, HTEXTURE texture, cons
 
     for (uint32_t level = 0; level < std::size(gathering.covered); level++) {
         if (fitted) {
-            // A fitted map is read from a distance along the view on, and a static one serves until the camera has gone
-            // its margin.
+            // A fitted map is read from a distance along the view on, and a static one serves until the viewer has gone
+            // its margin. What the fade of the doodads lets in when the camera alone moves comes with the next check of the map.
             const float reach = (CWorldScene::s_fadeDistMin[level] + CWorldView::s_fadeSize[level]) * (1.0f + SHADOW_REACH) + margin;
             gathering.covered[level] = index && level < 4 && reach < s_squares.nearest[index];
             continue;
@@ -1277,8 +1277,8 @@ float FirstSplit(float zoom) {
  * wide, along which axes, up to where it is read, and the offsets of its readers.
  *
  * A near map takes the square of the plan. A far map takes a square of its own around the viewer, wide enough to hold its part
- * of the view from wherever the camera is around it and whichever way it looks: neither a turn, nor a zoom, nor a wall that
- * pushes the camera draws its many casters again.
+ * of the view from wherever the camera is around it and whichever way it looks: neither a turn, nor a wall that pushes the
+ * camera draws its many casters again, nor a zoom but for the first time it goes past CAMERA_ROOM and each step after it.
  *
  * @param viewer  the player, or the camera without one
  * @param jump    the viewer or the camera did not go where it is, it was put there: no map is ahead of another
