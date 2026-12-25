@@ -1,3 +1,4 @@
+#include "game/data/tables/CreatureLooks.h"
 #include "game/entities/players/Player_C.h"
 #include "game/data/db/tables.h"
 #include "game/data/Types.h"
@@ -955,7 +956,7 @@ uint32_t GetDisplayIdFromRaceAndGender(uint32_t race, uint32_t sex) {
     }
 }
 
-CreatureModelDataRec* GetModelDataRec(uint32_t race, uint32_t sex) {
+const CreatureModelRow* GetModelDataRec(uint32_t race, uint32_t sex) {
     STORM_ASSERT_FATAL(sex < UNITSEX_LAST);
 
     uint32_t displayID = GetDisplayIdFromRaceAndGender(race, sex);
@@ -964,16 +965,16 @@ CreatureModelDataRec* GetModelDataRec(uint32_t race, uint32_t sex) {
         return nullptr;
     }
 
-    CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(displayID);
+    const CreatureDisplayRow* displayRec = CreatureLooks::FindDisplay(displayID);
 
     if (!displayRec) {
         DebugLog("Error, unknown displayInfo %d specified for player race %d sex %d!", displayID, race, sex);
     }
 
-    CreatureModelDataRec* modelRec = g_creatureModelDataDB.GetRecord(displayRec->m_modelID);
+    const CreatureModelRow* modelRec = CreatureLooks::ModelOf(*displayRec);
 
     if (!modelRec) {
-        DebugLog("Error, unknown model record %d specified for player race %d sex %d!", displayRec->m_modelID, race, sex);
+        DebugLog("Error, unknown model record %d specified for player race %d sex %d!", displayRec->modelId, race, sex);
     }
 
     return modelRec;
@@ -10228,8 +10229,8 @@ int32_t __stdcall CGPlayer_C::CanSummonFriend(WOWGUID guid) {
 }
 
 int32_t CGPlayer_C::UpdateMountedCollisionBox(float mountHeight, BOOL force) {
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->m_unit->unitFieldNativedisplayid);
-    CreatureModelDataRec* modelData = displayInfo ? g_creatureModelDataDB.GetRecord(displayInfo->m_modelID) : nullptr;
+    const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(this->m_unit->unitFieldNativedisplayid);
+    const CreatureModelRow* modelData = displayInfo ? CreatureLooks::ModelOf(*displayInfo) : nullptr;
 
     if (!modelData) {
         SErrDisplayAppFatalMessage("", "", 0);
@@ -10237,10 +10238,10 @@ int32_t CGPlayer_C::UpdateMountedCollisionBox(float mountHeight, BOOL force) {
 
     float modelScale;
     float scale = this->GetScaledModelScale(displayInfo, modelData, &modelScale);
-    float height = this->m_mountScale * mountHeight + modelData->m_collisionHeight * 0.5f;
+    float height = this->m_mountScale * mountHeight + modelData->collisionHeight * 0.5f;
 
-    if (height <= modelData->m_collisionHeight) {
-        height = modelData->m_collisionHeight;
+    if (height <= modelData->collisionHeight) {
+        height = modelData->collisionHeight;
     } else if (!force && this->IsActivePlayer()) {
         C3Vector position = this->GetPosition();
         CAaBox box(position);
@@ -10262,8 +10263,8 @@ int32_t CGPlayer_C::UpdateMountedCollisionBox(float mountHeight, BOOL force) {
 }
 
 int32_t CGPlayer_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->m_unit->unitFieldNativedisplayid);
-    CreatureModelDataRec* modelData = displayInfo ? g_creatureModelDataDB.GetRecord(displayInfo->m_modelID) : nullptr;
+    const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(this->m_unit->unitFieldNativedisplayid);
+    const CreatureModelRow* modelData = displayInfo ? CreatureLooks::ModelOf(*displayInfo) : nullptr;
 
     if (!modelData) {
         SErrDisplayAppFatalMessage("", "", 0);
@@ -10272,8 +10273,8 @@ int32_t CGPlayer_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
     float modelScale;
     float scale = this->GetScaledModelScale(displayInfo, modelData, &modelScale);
 
-    if (fabsf(modelData->m_collisionWidth) < 0.00000095367432f || fabsf(modelData->m_collisionHeight) < 0.00000095367432f) {
-        SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_MODELS, "NOCOLLISIONBOX|%s", modelData->m_ModelName);
+    if (fabsf(modelData->collisionWidth) < 0.00000095367432f || fabsf(modelData->collisionHeight) < 0.00000095367432f) {
+        SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_MODELS, "NOCOLLISIONBOX|%s", modelData->modelName);
         return 1;
     }
 
@@ -10282,15 +10283,15 @@ int32_t CGPlayer_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
         return 1;
     }
 
-    if (modelData->m_collisionWidth + 0.00000011920929f < 0.4167f) {
-        SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "CreatureModelData record %d (%s) collision width is too small.", displayInfo->m_modelID, modelData->m_ModelName);
+    if (modelData->collisionWidth + 0.00000011920929f < 0.4167f) {
+        SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "CreatureModelData record %d (%s) collision width is too small.", displayInfo->modelId, modelData->modelName);
     }
 
-    if (!skipFitCheck && this->IsActivePlayer() && this->m_movementData.CollisionBoxDoesntFit(modelData->m_collisionWidth, modelData->m_collisionHeight, scale)) {
+    if (!skipFitCheck && this->IsActivePlayer() && this->m_movementData.CollisionBoxDoesntFit(modelData->collisionWidth, modelData->collisionHeight, scale)) {
         return 0;
     }
 
-    this->m_movementData.SetCollisionBox(modelData->m_collisionWidth, modelData->m_collisionHeight, scale, modelScale, force);
+    this->m_movementData.SetCollisionBox(modelData->collisionWidth, modelData->collisionHeight, scale, modelScale, force);
     return 1;
 }
 

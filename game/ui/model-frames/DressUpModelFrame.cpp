@@ -1,3 +1,4 @@
+#include "game/data/tables/CreatureLooks.h"
 #include "game/ui/model-frames/DressUpModelFrame.h"
 #include "game/data/Types.h"
 #include <new>
@@ -158,19 +159,19 @@ CM2Model* CGDressUpModelFrame::GetDuplicateUnitCharacterModel(CGUnit_C* unit) {
         return nullptr;
     }
 
-    CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecord(unit->m_unit->unitFieldNativedisplayid);
+    const CreatureDisplayRow* display = CreatureLooks::FindDisplay(unit->m_unit->unitFieldNativedisplayid);
 
     if (!display) {
         return nullptr;
     }
 
-    CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(display->m_modelID);
+    const CreatureModelRow* modelData = CreatureLooks::ModelOf(*display);
 
     if (!modelData) {
         return nullptr;
     }
 
-    const char* modelName = modelData->m_ModelName;
+    const char* modelName = modelData->modelName;
 
     if (!modelName || !*modelName) {
         return nullptr;
@@ -568,13 +569,13 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
         return;
     }
 
-    CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecord(this->m_creatureStats->m_displayId[0]);
+    const CreatureDisplayRow* display = CreatureLooks::FindDisplay(this->m_creatureStats->m_displayId[0]);
 
     if (!display) {
         return;
     }
 
-    CreatureDisplayInfoExtraRec* extra = g_creatureDisplayInfoExtraDB.GetRecord(display->m_extendedDisplayInfoID);
+    CreatureDisplayInfoExtraRec* extra = g_creatureDisplayInfoExtraDB.GetRecord(display->extendedDisplayInfoId);
 
     if (!extra) {
         return;

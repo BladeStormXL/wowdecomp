@@ -83,19 +83,6 @@ void LoadTable(Formats::Table<Row>& table, const std::string& locale, bool needs
     }
 }
 
-/**
- * A table the client reads only where the data has its newer file: the newer row then wins an id both files have.
- * Without a newer file the table stays empty, and its 3.3.5 file is not read here.
- */
-template <class Row>
-void LoadWhereNewer(Formats::Table<Row>& table, const std::string& locale) {
-    table = Formats::Table<Row>();
-
-    if (!ClientTables::ReadSources(Row::LAYOUT.name, false, locale).empty()) {
-        LoadTable(table, locale, false, TableRules::NewerWins<Row>());
-    }
-}
-
 } // namespace
 
 std::vector<Formats::TableSource> ClientTables::ReadSources(const char* table, bool stock, const std::string& locale) {
@@ -135,8 +122,8 @@ void ClientTables::Load() {
     LoadTable(g_liquidMaterialTable, locale);
     LoadTable(g_groundEffectTextureTable, locale);
     LoadTable(g_groundEffectDoodadTable, locale);
-    LoadWhereNewer(g_creatureModelTable, locale);
-    LoadWhereNewer(g_creatureDisplayTable, locale);
+    LoadTable(g_creatureModelTable, locale, true, TableRules::NewerWins<CreatureModelRow>());
+    LoadTable(g_creatureDisplayTable, locale, true, TableRules::NewerWins<CreatureDisplayRow>());
     LoadTable(g_creatureDisplayGeosetTable, locale);
 }
 

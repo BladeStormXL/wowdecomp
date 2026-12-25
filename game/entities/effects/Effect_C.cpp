@@ -1,4 +1,5 @@
 #include "engine/platform/TimeManager.h"
+#include "game/data/tables/CreatureLooks.h"
 #include "game/entities/effects/Effect_C.h"
 #include "game/entities/objects/Types.h"
 #include <cstring>
@@ -855,10 +856,10 @@ float __stdcall CEffect::ComputeModelScaleFromTarget(CGObject_C* target) {
     float scale = 1.0f;
 
     if (target->m_obj->m_type & TYPE_UNIT) {
-        CreatureModelDataRec* modelData = static_cast<CGUnit_C*>(target)->GetModelData();
+        const CreatureModelRow* modelData = static_cast<CGUnit_C*>(target)->GetModelData();
 
         if (modelData) {
-            scale = modelData->m_worldEffectScale;
+            scale = modelData->worldEffectScale;
         }
     }
 
@@ -1017,12 +1018,12 @@ int32_t CEffect::UpdateAttachment() {
         return 0;
     }
 
-    CreatureModelDataRec* modelData = (object->m_obj->m_type & TYPE_UNIT) ? static_cast<CGUnit_C*>(object)->GetModelData() : nullptr;
+    const CreatureModelRow* modelData = (object->m_obj->m_type & TYPE_UNIT) ? static_cast<CGUnit_C*>(object)->GetModelData() : nullptr;
 
     if ((this->m_attachmentId == MODEL_ATTACHMENT_ID::ATTACH_HANDL || this->m_attachmentId == MODEL_ATTACHMENT_ID::ATTACH_HANDR) && modelData) {
-        CreatureModelDataRec* data = static_cast<CGUnit_C*>(object)->GetModelData();
+        const CreatureModelRow* data = static_cast<CGUnit_C*>(object)->GetModelData();
 
-        if (data && (data->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS)) {
+        if (data && (data->flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS)) {
             this->DetachFromParent();
             return 0;
         }
@@ -1038,7 +1039,7 @@ int32_t CEffect::UpdateAttachment() {
     float scale = 1.0f;
 
     if (modelData) {
-        scale = modelData->m_attachedEffectScale;
+        scale = modelData->attachedEffectScale;
     }
 
     if (this->m_effectRec) {
@@ -1472,19 +1473,19 @@ int32_t CEffect::LoadMountTransitionModel() {
         return 0;
     }
 
-    CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecord(this->m_displayId);
+    const CreatureDisplayRow* display = CreatureLooks::FindDisplay(this->m_displayId);
 
     if (!display) {
         return 0;
     }
 
-    CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(display->m_modelID);
+    const CreatureModelRow* modelData = CreatureLooks::ModelOf(*display);
 
     if (!modelData) {
         return 0;
     }
 
-    this->m_model = World::s_m2Scene->CreateModel(modelData->m_ModelName, 0);
+    this->m_model = World::s_m2Scene->CreateModel(modelData->modelName, 0);
     STORM_ASSERT(m_model);
     this->m_model->SetSequenceCallback(&MountTransitionSequenceCB, reinterpret_cast<uintptr_t>(this));
     this->m_model->SetEventCallback(&CEffect::EffectEvent, reinterpret_cast<uintptr_t>(this));

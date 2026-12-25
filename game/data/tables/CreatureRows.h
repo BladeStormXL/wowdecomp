@@ -7,18 +7,17 @@
 
 /**
  * The rows of the tables of creatures, each filled from the 3.3.5 file (.dbc) or from the newer one (.db2), from its
- * own fields. Where both files have an id the newer row is the row, and takes from the 3.3.5 row the members its own
- * file has no column for. The 3.3.5 client reads its creatures as CreatureModelDataRec and CreatureDisplayInfoRec;
- * CreatureTables.h says how these rows reach them.
+ * own fields. A row is as its file has it: a member its file has no column for keeps the value written below, and
+ * nothing of a row of the other file is put into it. CreatureLooks.h says which row an id means and how the game
+ * reads these rows.
  *
- * Two members can say one thing in two ways: a file by its path in the 3.3.5 row, by its number in the newer one. A
- * row of the newer file that an id of the 3.3.5 file filled holds both, and the number is the one that counts.
+ * Two members can say one thing in two ways: a file by its path in the 3.3.5 row, by its number in the newer one.
+ * CreatureLooks::Load works out the path of the model of a newer row once, into `modelName`.
  *
- * A column of the newer file that names a row of a table the client reads from its 3.3.5 file alone is not read: the
- * blood, the footprints and the camera shakes of a model, the blood and the particle colours of a display. Their ids
- * are those of the newer tables, and mean something else in the 3.3.5 ones; the members here are those of the 3.3.5
- * file. The sounds are read apart (newerSoundId): their table keeps its ids, so one the 3.3.5 table has is the same
- * row.
+ * A column of the newer file that names a row of a newer table the data does not have is not read: the blood, the
+ * footprints and the camera shakes of a model, the blood and the particle colours of a display. Their ids are those
+ * of the newer tables, and mean something else in the 3.3.5 ones; the members here are those of the 3.3.5 file, and
+ * stay 0 in a newer row. The sounds are read apart (newerSoundId).
  */
 
 /** A model of creature: its file, its size and what it collides with. */

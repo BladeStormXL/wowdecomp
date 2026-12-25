@@ -1,3 +1,4 @@
+#include "game/data/tables/CreatureLooks.h"
 #include "game/entities/units/UnitCombat_C.h"
 #include "engine/storm/storm.h"
 #include "game/entities/objects/Types.h"
@@ -50,10 +51,10 @@ int32_t CGUnit_C::GetUnitSize() const {
 
     STORM_ASSERT(m_appearance->m_modelData);
 
-    int32_t size = this->m_appearance->m_displayInfo->m_sizeClass;
+    int32_t size = this->m_appearance->m_displayInfo->sizeClass;
 
     if (size == -1) {
-        size = this->m_appearance->m_modelData->m_sizeClass;
+        size = this->m_appearance->m_modelData->sizeClass;
     }
 
     STORM_ASSERT(size >= MONSTERSIZECLASS_SMALL);
@@ -293,7 +294,8 @@ void CGUnit_C::ShakeCameraOnHit() {
         return;
     }
 
-    int32_t shakeId = this->m_appearance->m_modelData->m_deathThudShakeSize;
+    const CreatureModelRow* stockModel = CreatureLooks::Stock(this->m_appearance->m_displayInfo, this->m_appearance->m_modelData);
+    int32_t shakeId = stockModel ? stockModel->deathThudShakeSize : 0;
 
     if (shakeId) {
         C3Vector position = this->GetPosition();

@@ -406,6 +406,8 @@ int32_t ClientDisplayState(uint64_t guid);
 uint32_t ClientHealthObserved(uint64_t guid);
 /** The display the model of a unit or a player was made for, 0 when it has none. */
 uint32_t ClientModelDisplay(uint64_t guid);
+/// The file of the model a unit holds, as the model names it. Empty without a model.
+std::string ClientModelFile(uint64_t guid);
 bool ClientDead(uint64_t guid);
 uint32_t Entities();
 /** Objects the client keeps aside after they went out of range. */

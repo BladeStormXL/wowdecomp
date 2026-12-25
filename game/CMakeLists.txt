@@ -84,7 +84,7 @@ add_library(DB STATIC
     data/db/WowClientDB.cpp
     data/db/sdbItemSubclass.cpp
     data/tables/ClientTables.cpp
-    data/tables/CreatureTables.cpp
+    data/tables/CreatureLooks.cpp
 )
 
 target_include_directories(DB

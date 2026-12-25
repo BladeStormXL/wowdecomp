@@ -1,3 +1,4 @@
+#include "game/data/tables/CreatureLooks.h"
 #include "game/sound/UnitSound_C.h"
 #include "game/data/Types.h"
 #include "game/ecs/Ecs.h"
@@ -389,7 +390,8 @@ int32_t CGUnit_C::GetNewNPCSoundCount(int32_t count, int32_t* soundKitId, int32_
         return -1;
     }
 
-    NPCSoundsRec* sounds = g_npcSoundsDB.GetRecord(this->m_appearance->m_displayInfo->m_npcsoundID);
+    const CreatureDisplayRow* stockDisplay = CreatureLooks::Stock(this->m_appearance->m_displayInfo);
+    NPCSoundsRec* sounds = g_npcSoundsDB.GetRecord(stockDisplay ? stockDisplay->npcSoundId : 0);
 
     if (!sounds || !sounds->m_SoundID[NPCSOUND_HELLO]) {
         return -1;
@@ -541,7 +543,8 @@ void CGUnit_C::PlayFoleySound() {
 
     if (s_enableArmorFoley && s_enableArmorFoley->m_intValue) {
         C3Vector position = this->GetPosition();
-        SI2::PlayFoleySound(this->m_appearance->m_modelData->m_foleyMaterialID, &position, 0);
+        const CreatureModelRow* stockModel = CreatureLooks::Stock(this->m_appearance->m_displayInfo, this->m_appearance->m_modelData);
+        SI2::PlayFoleySound(stockModel ? stockModel->foleyMaterialId : 0, &position, 0);
     }
 }
 

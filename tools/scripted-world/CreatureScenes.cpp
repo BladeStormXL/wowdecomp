@@ -8,34 +8,43 @@
 #include <map>
 #include <set>
 #include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/formats/names/FileNames.h"
+#include "engine/services/WorldFileNames.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/tables/ClientTables.h"
-#include "game/data/tables/CreatureTables.h"
+#include "game/data/tables/CreatureLooks.h"
 #include "game/entities/units/Types.h"
 #include "game/ui/framework/GameUI.h"
 #include "tools/scripted-world/Fields.h"
 
-// Scenes about the rows of creatures: what the client holds of CreatureModelData and CreatureDisplayInfo once the
-// newer tables joined the 3.3.5 ones, and every look made once.
+// Scenes about the looks of creatures: the rows the client holds of CreatureModelData and CreatureDisplayInfo, from the
+// 3.3.5 files and from the newer ones, and every look made once.
 //
-// "creature-rows" reads the two 3.3.5 files again, alone, and compares every row with the one the client holds: a row
-// the newer file has no row for must be the row of the 3.3.5 file, member by member. It names the models the 3.3.5
-// looks ask for that only the newer file has, writes what each row both files have took from the newer one, and counts
-// the looks whose model or texture no archive holds. Then it makes a creature of each look of its part of the list
-// (-part 3/20: the third twentieth), a batch at a time, waits for its model and lets it go.
+// "creature-rows" reads the two 3.3.5 files again, alone, and compares every record with the row of the 3.3.5 file the
+// table holds and with the record of the client's own 3.3.5 table: nothing of a newer file may be in either. It then
+// works out, apart from the client, which row each id means and which model goes with it, and compares that with what
+// the client finds; it compares what the newer rows say of a model with what the 3.3.5 rows say of the same file;
+// and it counts the looks whose model or texture no archive holds. Then it makes a creature of each look of its part
+// of the list (-part 3/20: the third twentieth), a batch at a time, waits for its model and lets it go: each must hold
+// the file its look names.
 //
 // "creature-looks" puts creatures of the looks of -displays (ids with commas) in front of the character: they appear,
-// are the target in turn, walk, carry the character as a mount, and die.
+// are the target in turn, walk, carry the character as a mount, and die. -newer-alone 1: nothing of the 3.3.5 files is
+// read for a look of the newer file.
+
+using Formats::SourceKind;
 
 static const float PLACE[4] = { -8833.38f, 628.63f, 94.01f, 0.6f };
 static ArgumentEntry s_part("part");
 static ArgumentEntry s_displays("displays");
 static ArgumentEntry s_hold("hold");
-static ArgumentEntry s_assumeDrawn("assume-drawn");
+static ArgumentEntry s_newerAlone("newer-alone");
 static ArgumentEntry s_from("from");
 static ArgumentEntry s_to("to");
 static ArgumentEntry s_without("without");
 static ArgumentEntry s_stay("stay");
+static ArgumentEntry s_ahead("ahead");
+static ArgumentEntry s_apart("apart");
 
 /// The numbers of a list written 1,2,3.
 static std::vector<int32_t> Numbers(const char* list) {
@@ -49,42 +58,64 @@ static std::vector<int32_t> Numbers(const char* list) {
 
     return numbers;
 }
-static ArgumentEntry s_ahead("ahead");
-static ArgumentEntry s_apart("apart");
 
 // ---- The rows
 
-/// Whether an archive holds the model a row names: a 3.3.5 row writes .mdx or .mdl for a file that ends in .m2.
-static bool ModelExists(const char* name) {
-    std::string path = name;
-    const size_t dot = path.rfind('.');
+/// A model path as the 3.3.5 files and the newer ones both write it: lower case, without its extension.
+static std::string ModelKey(const char* name) {
+    std::string key = name;
+    const size_t dot = key.rfind('.');
 
-    if (dot != std::string::npos && (!_stricmp(path.c_str() + dot, ".mdx") || !_stricmp(path.c_str() + dot, ".mdl"))) {
-        path.replace(dot, std::string::npos, ".m2");
+    if (dot != std::string::npos && key.find_first_of("\\/", dot) == std::string::npos) {
+        key.resize(dot);
     }
 
-    return SFile::FileExists(path.c_str()) != 0;
+    std::transform(key.begin(), key.end(), key.begin(), [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
+    return key;
 }
 
-static bool TextureExists(const char* model, const char* texture) {
-    std::string path = model;
-    const size_t cut = path.find_last_of("\\/");
-    path.resize(cut == std::string::npos ? 0 : cut + 1);
-    path += texture;
-    path += ".blp";
-    return SFile::FileExists(path.c_str()) != 0;
+/// Whether an archive holds the model a row names: a 3.3.5 row writes .mdx or .mdl for a file that ends in .m2.
+static bool ModelExists(const char* name) {
+    return *name && SFile::FileExists((ModelKey(name) + ".m2").c_str()) != 0;
 }
 
+/// Whether an archive holds a texture as the client asks for it: a path without an extension is a .blp.
+static bool TextureExists(const char* path) {
+    const char* dot = strrchr(path, '.');
+    const bool extension = dot && !strpbrk(dot, "\\/");
+    return SFile::FileExists(extension ? path : (std::string(path) + ".blp").c_str()) != 0;
+}
+
+#define SAME(row, rec) (a.row == b.rec)
+
+static bool SameModel(const CreatureModelRow& a, const CreatureModelDataRec& b) {
+    return a.id == static_cast<uint32_t>(b.m_ID) && a.flags == static_cast<uint32_t>(b.m_flags) && !strcmp(a.modelName, b.m_ModelName) && SAME(sizeClass, m_sizeClass) && SAME(modelScale, m_modelScale) && SAME(bloodId, m_bloodID)
+        && SAME(footprintTextureId, m_footprintTextureID) && SAME(footprintTextureLength, m_footprintTextureLength) && SAME(footprintTextureWidth, m_footprintTextureWidth) && SAME(footprintParticleScale, m_footprintParticleScale)
+        && SAME(foleyMaterialId, m_foleyMaterialID) && SAME(footstepShakeSize, m_footstepShakeSize) && SAME(deathThudShakeSize, m_deathThudShakeSize) && SAME(soundId, m_soundID) && SAME(collisionWidth, m_collisionWidth)
+        && SAME(collisionHeight, m_collisionHeight) && SAME(mountHeight, m_mountHeight) && SAME(geoBox[0], m_geoBoxMinX) && SAME(geoBox[1], m_geoBoxMinY) && SAME(geoBox[2], m_geoBoxMinZ) && SAME(geoBox[3], m_geoBoxMaxX)
+        && SAME(geoBox[4], m_geoBoxMaxY) && SAME(geoBox[5], m_geoBoxMaxZ) && SAME(worldEffectScale, m_worldEffectScale) && SAME(attachedEffectScale, m_attachedEffectScale) && SAME(missileCollisionRadius, m_missileCollisionRadius)
+        && SAME(missileCollisionPush, m_missileCollisionPush) && SAME(missileCollisionRaise, m_missileCollisionRaise) && a.file == 0 && a.newerSoundId == 0;
+}
+
+static bool SameDisplay(const CreatureDisplayRow& a, const CreatureDisplayInfoRec& b) {
+    return a.id == static_cast<uint32_t>(b.m_ID) && a.modelId == static_cast<uint32_t>(b.m_modelID) && SAME(soundId, m_soundID) && SAME(extendedDisplayInfoId, m_extendedDisplayInfoID) && SAME(modelScale, m_creatureModelScale)
+        && a.modelAlpha == static_cast<uint32_t>(b.m_creatureModelAlpha) && !strcmp(a.textureVariation[0], b.m_textureVariation[0]) && !strcmp(a.textureVariation[1], b.m_textureVariation[1])
+        && !strcmp(a.textureVariation[2], b.m_textureVariation[2]) && !strcmp(a.portraitTextureName, b.m_portraitTextureName) && SAME(sizeClass, m_sizeClass) && SAME(bloodId, m_bloodID) && SAME(npcSoundId, m_npcsoundID)
+        && SAME(particleColorId, m_particleColorID) && SAME(creatureGeosetData, m_creatureGeosetData) && SAME(objectEffectPackageId, m_objectEffectPackageID) && a.portraitTextureFile == 0 && a.textureFile[0] == 0
+        && a.textureFile[1] == 0 && a.textureFile[2] == 0 && a.textureFile[3] == 0 && a.newerSoundId == 0;
+}
+
+#undef SAME
 #define SAME(member) (a.member == b.member)
 
-static bool SameModel(const CreatureModelDataRec& a, const CreatureModelDataRec& b) {
+static bool SameModelRec(const CreatureModelDataRec& a, const CreatureModelDataRec& b) {
     return SAME(m_ID) && SAME(m_flags) && !strcmp(a.m_ModelName, b.m_ModelName) && SAME(m_sizeClass) && SAME(m_modelScale) && SAME(m_bloodID) && SAME(m_footprintTextureID) && SAME(m_footprintTextureLength)
         && SAME(m_footprintTextureWidth) && SAME(m_footprintParticleScale) && SAME(m_foleyMaterialID) && SAME(m_footstepShakeSize) && SAME(m_deathThudShakeSize) && SAME(m_soundID) && SAME(m_collisionWidth)
         && SAME(m_collisionHeight) && SAME(m_mountHeight) && SAME(m_geoBoxMinX) && SAME(m_geoBoxMinY) && SAME(m_geoBoxMinZ) && SAME(m_geoBoxMaxX) && SAME(m_geoBoxMaxY) && SAME(m_geoBoxMaxZ) && SAME(m_worldEffectScale)
         && SAME(m_attachedEffectScale) && SAME(m_missileCollisionRadius) && SAME(m_missileCollisionPush) && SAME(m_missileCollisionRaise);
 }
 
-static bool SameDisplay(const CreatureDisplayInfoRec& a, const CreatureDisplayInfoRec& b) {
+static bool SameDisplayRec(const CreatureDisplayInfoRec& a, const CreatureDisplayInfoRec& b) {
     return SAME(m_ID) && SAME(m_modelID) && SAME(m_soundID) && SAME(m_extendedDisplayInfoID) && SAME(m_creatureModelScale) && SAME(m_creatureModelAlpha) && !strcmp(a.m_textureVariation[0], b.m_textureVariation[0])
         && !strcmp(a.m_textureVariation[1], b.m_textureVariation[1]) && !strcmp(a.m_textureVariation[2], b.m_textureVariation[2]) && !strcmp(a.m_portraitTextureName, b.m_portraitTextureName) && SAME(m_sizeClass)
         && SAME(m_bloodID) && SAME(m_npcsoundID) && SAME(m_particleColorID) && SAME(m_creatureGeosetData) && SAME(m_objectEffectPackageID);
@@ -102,7 +133,8 @@ static std::string Ids(const std::vector<int32_t>& ids, size_t most = 12) {
     return ids.size() > most ? text + ", ..." : text;
 }
 
-/// The looks the scene makes: those of the 3.3.5 file in its order, then those only the newer file has.
+/// The looks the scene makes: those of the 3.3.5 file in its order, then those only the newer file has that the client
+/// gives a look for.
 static std::vector<int32_t> AllDisplays() {
     std::vector<int32_t> ids;
 
@@ -110,9 +142,32 @@ static std::vector<int32_t> AllDisplays() {
         ids.push_back(g_creatureDisplayInfoDB.GetRecordByIndex(i)->m_ID);
     }
 
-    const std::vector<int32_t>& added = CreatureTables::Last().addedDisplays;
-    ids.insert(ids.end(), added.begin(), added.end());
+    for (const CreatureDisplayRow& row : g_creatureDisplayTable.Rows()) {
+        if (g_creatureDisplayTable.KindOf(row) == SourceKind::Modern && !g_creatureDisplayTable.FindOf(SourceKind::Stock, row.id) && CreatureLooks::Find(static_cast<int32_t>(row.id))) {
+            ids.push_back(static_cast<int32_t>(row.id));
+        }
+    }
+
     return ids;
+}
+
+/// Two numbers a 3.3.5 row and a newer row give for one model, when they say the same: the newer files round a little.
+static bool Close(float a, float b) {
+    return std::fabs(a - b) <= 0.02f * std::max(std::fabs(a), std::fabs(b)) + 0.001f;
+}
+
+/// The model the client must find for a look, worked out here from the two sets of rows.
+static const CreatureModelRow* ExpectedModel(const CreatureDisplayRow& display, bool newer) {
+    const CreatureModelRow* ofNewer = g_creatureModelTable.FindOf(SourceKind::Modern, display.modelId);
+    const CreatureModelRow* ofStock = g_creatureModelTable.FindOf(SourceKind::Stock, display.modelId);
+    const std::string_view name = ofNewer ? WorldFileNames::All().Find(ofNewer->file) : std::string_view();
+    const bool opens = !name.empty() && name.size() <= 259 && SFile::FileExists(std::string(name).c_str());
+
+    if (newer) {
+        return ofNewer ? (opens ? ofNewer : nullptr) : ofStock;
+    }
+
+    return ofStock ? ofStock : opens ? ofNewer : nullptr;
 }
 
 static void CheckRows() {
@@ -121,118 +176,237 @@ static void CheckRows() {
     static WowClientDB<CreatureDisplayInfoRec> stockDisplays;
     stockModels.Load(__FILE__, __LINE__);
     stockDisplays.Load(__FILE__, __LINE__);
-    const CreatureTables::Joined& joined = CreatureTables::Last();
 
-    Check(stockModels.GetNumRecords() == g_creatureModelDataDB.GetNumRecords() && stockDisplays.GetNumRecords() == g_creatureDisplayInfoDB.GetNumRecords(), "the client counts the rows of the 3.3.5 files: %d models, %d looks",
-        g_creatureModelDataDB.GetNumRecords(), g_creatureDisplayInfoDB.GetNumRecords());
-
-    std::vector<int32_t> changedModels, changedDisplays, standIns;
-    uint32_t sameModels = 0, sameDisplays = 0, newerModels = 0, newerDisplays = 0, wrongRows = 0;
+    // Each set whole, as its file has it: the rows of the 3.3.5 files.
+    std::vector<int32_t> otherModels, otherDisplays, writtenModels, writtenDisplays;
 
     for (int32_t i = 0; i < stockModels.GetNumRecords(); i++) {
         const CreatureModelDataRec& stock = *stockModels.GetRecordByIndex(i);
-        const CreatureModelDataRec& held = *g_creatureModelDataDB.GetRecordByIndex(i);
+        const CreatureModelRow* row = g_creatureModelTable.FindOf(SourceKind::Stock, static_cast<uint32_t>(stock.m_ID));
+        const CreatureModelDataRec* held = g_creatureModelDataDB.GetRecord(stock.m_ID);
 
-        if (const CreatureModelRow* row = CreatureTables::Model(stock.m_ID)) {
-            newerModels++;
-            wrongRows += row->id != static_cast<uint32_t>(stock.m_ID) || g_creatureModelTable.KindOf(*row) != Formats::SourceKind::Modern || !row->file ? 1 : 0;
-        } else if (SameModel(stock, held) && g_creatureModelDataDB.GetRecord(stock.m_ID) == &held) {
-            sameModels++;
-        } else {
-            changedModels.push_back(stock.m_ID);
+        if (!row || !SameModel(*row, *stockModels.GetRecord(stock.m_ID))) {
+            otherModels.push_back(stock.m_ID);
+        }
+
+        if (!held || !SameModelRec(*held, *stockModels.GetRecord(stock.m_ID))) {
+            writtenModels.push_back(stock.m_ID);
         }
     }
-
-    // The models the looks of the 3.3.5 file ask for and its own table of models lacks.
-    std::map<int32_t, uint32_t> askedFor;
 
     for (int32_t i = 0; i < stockDisplays.GetNumRecords(); i++) {
         const CreatureDisplayInfoRec& stock = *stockDisplays.GetRecordByIndex(i);
-        const CreatureDisplayInfoRec& held = *g_creatureDisplayInfoDB.GetRecordByIndex(i);
-        const bool lacks = !stockModels.GetRecord(stock.m_modelID);
+        const CreatureDisplayRow* row = g_creatureDisplayTable.FindOf(SourceKind::Stock, static_cast<uint32_t>(stock.m_ID));
+        const CreatureDisplayInfoRec* held = g_creatureDisplayInfoDB.GetRecord(stock.m_ID);
 
-        if (lacks) {
-            askedFor[stock.m_modelID]++;
+        if (!row || !SameDisplay(*row, *stockDisplays.GetRecord(stock.m_ID))) {
+            otherDisplays.push_back(stock.m_ID);
         }
 
-        if (const CreatureDisplayRow* row = CreatureTables::Display(stock.m_ID)) {
-            newerDisplays++;
-            wrongRows += row->id != static_cast<uint32_t>(stock.m_ID) || g_creatureDisplayTable.KindOf(*row) != Formats::SourceKind::Modern ? 1 : 0;
-        } else if (SameDisplay(stock, held) && g_creatureDisplayInfoDB.GetRecord(stock.m_ID) == &held) {
-            sameDisplays++;
-        } else if (lacks && !g_creatureModelDataDB.GetRecord(stock.m_modelID)) {
-            standIns.push_back(stock.m_ID);
-        } else {
-            changedDisplays.push_back(stock.m_ID);
+        if (!held || !SameDisplayRec(*held, *stockDisplays.GetRecord(stock.m_ID))) {
+            writtenDisplays.push_back(stock.m_ID);
         }
     }
 
-    Check(wrongRows == 0, "the rows of the newer files are found by id, each with its id, for the %u models and %u looks both files have; not so: %u", newerModels,
-        newerDisplays, wrongRows);
-    Check(changedModels.empty(), "the %u models the newer file has no row for are the rows of the 3.3.5 file, member by member (%u others have a newer row); not so: %s", sameModels, newerModels, Ids(changedModels).c_str());
-    Check(changedDisplays.empty(), "the %u looks the newer file has no row for are the rows of the 3.3.5 file, member by member (%u others have a newer row, %u have a stand-in); not so: %s", sameDisplays, newerDisplays,
-        static_cast<uint32_t>(standIns.size()), Ids(changedDisplays).c_str());
+    Check(otherModels.empty() && otherDisplays.empty(), "the rows of the 3.3.5 files are those of the files read alone, member by member, with nothing of a newer file: %d models, %d looks; not so: models %s, looks %s",
+        stockModels.GetNumRecords(), stockDisplays.GetNumRecords(), Ids(otherModels).c_str(), Ids(otherDisplays).c_str());
+    Check(writtenModels.empty() && writtenDisplays.empty() && stockModels.GetNumRecords() == g_creatureModelDataDB.GetNumRecords() && stockDisplays.GetNumRecords() == g_creatureDisplayInfoDB.GetNumRecords(),
+        "the 3.3.5 tables of the client hold what their files hold and no row more: %d models, %d looks; not so: models %s, looks %s", g_creatureModelDataDB.GetNumRecords(), g_creatureDisplayInfoDB.GetNumRecords(),
+        Ids(writtenModels).c_str(), Ids(writtenDisplays).c_str());
 
-    for (const auto& [model, looks] : askedFor) {
-        const CreatureModelDataRec* row = g_creatureModelDataDB.GetRecord(model);
-        Check(row && ModelExists(row->m_ModelName), "model %d, which %u looks of the 3.3.5 file ask for and its models lack: %s", model, looks, row ? row->m_ModelName : "no row");
-    }
+    // The rows of the newer files: found by id, and what they say of a model against what the 3.3.5 row says of the
+    // same file. A column read from the wrong field, or a number changed on the way, shows here.
+    uint32_t newerModels = 0, newerDisplays = 0, wrongIds = 0, sameFile = 0, agree = 0, sameModel = 0, agreeLooks = 0;
+    std::vector<int32_t> disagree;
 
-    Check(standIns.empty(), "no look of the 3.3.5 file has a stand-in: %s", Ids(standIns).c_str());
-
-    // What the rows both files have took from the newer one.
-    for (const CreatureTables::Renewed& renewed : joined.renewedModels) {
-        if (!renewed.changes.empty()) {
-            Trace("model %d of both files: %s", renewed.id, renewed.changes.c_str());
-        }
-    }
-
-    for (const CreatureTables::Renewed& renewed : joined.renewedDisplays) {
-        if (!renewed.changes.empty()) {
-            Trace("look %d of both files: %s", renewed.id, renewed.changes.c_str());
-        }
-    }
-
-    Trace("rows of their own: %u models, %u looks; rows of both files: %u models, %u looks", static_cast<uint32_t>(joined.addedModels.size()), static_cast<uint32_t>(joined.addedDisplays.size()),
-        static_cast<uint32_t>(joined.renewedModels.size()), static_cast<uint32_t>(joined.renewedDisplays.size()));
-
-    Trace("the newer rows were joined in %u ms at the start", joined.milliseconds);
-
-    for (const CreatureTables::Refusal& refusal : joined.refusals) {
-        Trace("left as they were: %u %s (%s)", refusal.rows, refusal.reason.c_str(), Ids(refusal.examples).c_str());
-    }
-
-    for (const int32_t id : joined.addedModels) {
-        const CreatureModelDataRec* row = g_creatureModelDataDB.GetRecord(id);
-        Check(row && row->m_ID == id && ModelExists(row->m_ModelName), "the model %d of the newer file has a row and a file", id);
-    }
-
-    // Every look the client can be asked for: its model and its textures, in the archives or not.
-    std::vector<int32_t> noModelRow, noModelFile, noTexture;
-
-    for (const int32_t id : AllDisplays()) {
-        const CreatureDisplayInfoRec* look = g_creatureDisplayInfoDB.GetRecord(id);
-        const CreatureModelDataRec* model = look ? g_creatureModelDataDB.GetRecord(look->m_modelID) : nullptr;
-
-        if (!model) {
-            noModelRow.push_back(id);
+    for (const CreatureModelRow& row : g_creatureModelTable.Rows()) {
+        if (g_creatureModelTable.KindOf(row) != SourceKind::Modern) {
             continue;
         }
 
-        if (!ModelExists(model->m_ModelName)) {
+        newerModels++;
+        wrongIds += g_creatureModelTable.FindOf(SourceKind::Modern, row.id) != &row || !row.file ? 1 : 0;
+        const CreatureModelRow* stock = g_creatureModelTable.FindOf(SourceKind::Stock, row.id);
+
+        if (stock && *row.modelName && ModelKey(row.modelName) == ModelKey(stock->modelName)) {
+            sameFile++;
+            bool close = Close(row.collisionWidth, stock->collisionWidth) && Close(row.collisionHeight, stock->collisionHeight) && Close(row.modelScale, stock->modelScale) && Close(row.mountHeight, stock->mountHeight)
+                && row.sizeClass == stock->sizeClass;
+
+            for (uint32_t i = 0; i < 6; i++) {
+                close = close && Close(row.geoBox[i], stock->geoBox[i]);
+            }
+
+            agree += close ? 1 : 0;
+
+            if (!close) {
+                disagree.push_back(static_cast<int32_t>(row.id));
+            }
+        }
+    }
+
+    for (const CreatureDisplayRow& row : g_creatureDisplayTable.Rows()) {
+        if (g_creatureDisplayTable.KindOf(row) != SourceKind::Modern) {
+            continue;
+        }
+
+        newerDisplays++;
+        wrongIds += g_creatureDisplayTable.FindOf(SourceKind::Modern, row.id) != &row ? 1 : 0;
+        const CreatureDisplayRow* stock = g_creatureDisplayTable.FindOf(SourceKind::Stock, row.id);
+
+        if (stock && stock->modelId == row.modelId) {
+            sameModel++;
+            agreeLooks += Close(row.modelScale, stock->modelScale) && row.modelAlpha == stock->modelAlpha && row.sizeClass == stock->sizeClass ? 1 : 0;
+        }
+    }
+
+    Check(wrongIds == 0, "the rows of the newer files are found by id, each with its id and its file: %u models, %u looks; not so: %u", newerModels, newerDisplays, wrongIds);
+    Check(agree * 4 >= sameFile * 3, "of %u models both files have for one file, %u have the same size, collision, mount height and box in both, within two parts in a hundred; not so: %s", sameFile, agree, Ids(disagree).c_str());
+    Check(agreeLooks * 4 >= sameModel * 3, "of %u looks both files have for one model, %u have the same scale, alpha and size class in both", sameModel, agreeLooks);
+
+    // Which row an id means, worked out here and asked from the client.
+    std::set<int32_t> ids;
+
+    for (const std::span<const CreatureDisplayRow> rows : { g_creatureDisplayTable.Rows(), g_creatureDisplayTable.Shadowed() }) {
+        for (const CreatureDisplayRow& row : rows) {
+            ids.insert(static_cast<int32_t>(row.id));
+        }
+    }
+
+    uint32_t fromNewer = 0, fromStock = 0, none = 0, newerOnNewer = 0, newerOnStock = 0, stockOnNewer = 0, stockRows = 0;
+    std::vector<int32_t> wrongLooks, wrongStock, noModelFile, noTexture;
+    std::map<uint32_t, uint32_t> modelsOnlyNewer;
+
+    for (const int32_t id : ids) {
+        const CreatureDisplayRow* newer = g_creatureDisplayTable.FindOf(SourceKind::Modern, static_cast<uint32_t>(id));
+        const CreatureDisplayRow* stock = g_creatureDisplayTable.FindOf(SourceKind::Stock, static_cast<uint32_t>(id));
+        CreatureLook expected;
+
+        if (newer && !newer->extendedDisplayInfoId && !(stock && stock->extendedDisplayInfoId)) {
+            expected = { newer, ExpectedModel(*newer, true) };
+        }
+
+        if (!expected && stock) {
+            expected = { stock, ExpectedModel(*stock, false) };
+        }
+
+        // A look whose model has no row is no look: who asks takes the first look of the tables in its place.
+        if (!expected) {
+            expected = {};
+        }
+
+        const CreatureLook found = CreatureLooks::Find(id);
+
+        if (found.display != expected.display || found.model != expected.model || CreatureLooks::FindDisplay(id) != expected.display || (found && CreatureLooks::ModelOf(*found.display) != found.model)) {
+            wrongLooks.push_back(id);
+            continue;
+        }
+
+        if (!found) {
+            none++;
+            continue;
+        }
+
+        const bool newerLook = g_creatureDisplayTable.KindOf(*found.display) == SourceKind::Modern;
+        const bool newerModel = g_creatureModelTable.KindOf(*found.model) == SourceKind::Modern;
+        fromNewer += newerLook ? 1 : 0;
+        fromStock += newerLook ? 0 : 1;
+        newerOnNewer += newerLook && newerModel ? 1 : 0;
+        newerOnStock += newerLook && !newerModel ? 1 : 0;
+        stockOnNewer += !newerLook && newerModel ? 1 : 0;
+
+        if (!newerLook && newerModel) {
+            modelsOnlyNewer[found.model->id]++;
+        }
+
+        // What only the 3.3.5 files say is asked from the 3.3.5 rows: the row itself, or the one of the same id.
+        const CreatureDisplayRow* stockDisplay = CreatureLooks::Stock(found.display);
+        const CreatureModelRow* stockModel = CreatureLooks::Stock(found.display, found.model);
+        const CreatureModelRow* expectedStockModel = !newerModel ? found.model : stock && g_creatureModelTable.FindOf(SourceKind::Stock, stock->modelId) ? g_creatureModelTable.FindOf(SourceKind::Stock, stock->modelId)
+            : g_creatureModelTable.FindOf(SourceKind::Stock, found.model->id);
+        stockRows += stockDisplay ? 1 : 0;
+
+        if (stockDisplay != (newerLook ? stock : found.display) || stockModel != expectedStockModel) {
+            wrongStock.push_back(id);
+        }
+
+        if (!ModelExists(found.model->modelName)) {
             noModelFile.push_back(id);
             continue;
         }
 
-        for (const char* texture : look->m_textureVariation) {
-            if (*texture && !TextureExists(model->m_ModelName, texture)) {
+        char path[260];
+
+        for (uint32_t i = 0; i < CreatureLooks::TEXTURES; i++) {
+            if (CreatureLooks::TexturePath(*found.display, *found.model, i, path, sizeof(path)) && !TextureExists(path)) {
                 noTexture.push_back(id);
                 break;
             }
         }
     }
 
-    Check(noModelRow.empty(), "every look has the row of its model; not so: %u (%s)", static_cast<uint32_t>(noModelRow.size()), Ids(noModelRow).c_str());
+    Check(wrongLooks.empty(), "the client finds for each id the row the rule gives, with its model: %u looks from the newer file (%u on a model of the newer file, %u on a model only the 3.3.5 file has), %u from the 3.3.5 file "
+        "(%u of them on a model only the newer file has), %u with no look; not so: %s", fromNewer, newerOnNewer, newerOnStock, fromStock, stockOnNewer, none, Ids(wrongLooks).c_str());
+    Check(wrongStock.empty(), "what only the 3.3.5 files say is asked from the 3.3.5 row of the look and of its model: %u looks have one; not so: %s", stockRows, Ids(wrongStock).c_str());
+
+    for (const auto& [model, looks] : modelsOnlyNewer) {
+        const CreatureModelRow* row = g_creatureModelTable.FindOf(SourceKind::Modern, model);
+        Check(row && ModelExists(row->modelName), "model %u, which %u looks of the 3.3.5 file ask for and its models lack: %s", model, looks, row ? row->modelName : "no row");
+    }
+
+    // The textures and the groups of meshes of the looks of the newer file, each against its own table read here.
+    uint32_t textures = 0, fourth = 0, wrongTextures = 0, geosetLooks = 0, geosetRows = 0, wrongGeosets = 0;
+
+    for (const CreatureDisplayRow& row : g_creatureDisplayTable.Rows()) {
+        if (g_creatureDisplayTable.KindOf(row) != SourceKind::Modern) {
+            continue;
+        }
+
+        const CreatureLook found = CreatureLooks::Find(static_cast<int32_t>(row.id));
+
+        if (found.display != &row) {
+            continue;
+        }
+
+        char path[260];
+
+        for (uint32_t i = 0; i < CreatureLooks::TEXTURES; i++) {
+            const std::string_view name = row.textureFile[i] ? WorldFileNames::All().Find(row.textureFile[i]) : std::string_view();
+            const bool has = CreatureLooks::TexturePath(row, *found.model, i, path, sizeof(path));
+            textures += has ? 1 : 0;
+            fourth += has && i == 3 ? 1 : 0;
+            wrongTextures += has != (!name.empty() && name.size() <= 259) || (has && name != path) ? 1 : 0;
+        }
+
+        std::vector<std::pair<uint32_t, uint32_t>> expected, given;
+
+        for (const CreatureDisplayGeosetRow& geoset : g_creatureDisplayGeosetTable.Rows()) {
+            if (geoset.displayId == row.id && geoset.value) {
+                expected.emplace_back(geoset.index, geoset.value);
+            }
+        }
+
+        CreatureGeoset geosets[CreatureLooks::GEOSETS];
+        const uint32_t count = CreatureLooks::Geosets(row, geosets);
+
+        for (uint32_t i = 0; i < count; i++) {
+            given.emplace_back(geosets[i].index, geosets[i].mesh);
+        }
+
+        std::sort(expected.begin(), expected.end());
+        std::sort(given.begin(), given.end());
+        geosetLooks += expected.empty() ? 0 : 1;
+        geosetRows += static_cast<uint32_t>(expected.size());
+        wrongGeosets += expected != given ? 1 : 0;
+    }
+
+    Check(wrongTextures == 0, "the textures of the looks of the newer file are the files their rows name by number: %u textures, %u of them a fourth one; not so: %u", textures, fourth, wrongTextures);
+    Check(wrongGeosets == 0, "the groups of meshes of the looks of the newer file are the rows of their own table: %u rows for %u looks; not so: %u", geosetRows, geosetLooks, wrongGeosets);
+
+    for (const CreatureLooks::LeftOut& leftOut : CreatureLooks::LastLeftOut()) {
+        Trace("not given: %u %s (%s)", leftOut.rows, leftOut.reason.c_str(), Ids(leftOut.examples).c_str());
+    }
+
     Trace("looks whose model no archive holds: %u (%s)", static_cast<uint32_t>(noModelFile.size()), Ids(noModelFile).c_str());
     Trace("looks with a texture no archive holds: %u (%s)", static_cast<uint32_t>(noTexture.size()), Ids(noTexture).c_str());
 }
@@ -245,6 +419,7 @@ static size_t s_next;
 static uint32_t s_since;
 static uint32_t s_made;
 static uint32_t s_otherModel;
+static std::vector<int32_t> s_otherFile;
 static enum { IDLE, THERE, LEAVING, DONE } s_state;
 static const size_t BATCH = 40;
 
@@ -263,6 +438,13 @@ static bool AllThere(bool there) {
     }
 
     return true;
+}
+
+/// Whether a unit holds the file the look it was made for names now. A look with no row, or whose file no archive
+/// holds, is not judged.
+static bool HoldsItsFile(const Thing& unit) {
+    const CreatureLook look = CreatureLooks::Find(static_cast<int32_t>(unit.Get(F_UNIT_DISPLAYID)));
+    return !look || !ModelExists(look.model->modelName) || ModelKey(ClientModelFile(unit.guid).c_str()) == ModelKey(look.model->modelName);
 }
 
 /// One turn of the batches; true when the whole part was made and let go.
@@ -299,6 +481,11 @@ static bool PlayBatches() {
         for (const Thing& unit : s_batch) {
             s_made++;
             s_otherModel += ClientModelDisplay(unit.guid) != unit.Get(F_UNIT_DISPLAYID) ? 1 : 0;
+
+            if (!HoldsItsFile(unit)) {
+                s_otherFile.push_back(static_cast<int32_t>(unit.Get(F_UNIT_DISPLAYID)));
+            }
+
             guids.push_back(unit.guid);
         }
 
@@ -332,14 +519,15 @@ static void SceneCreatureRows(Script& script) {
     });
     script.When("a creature of each look was made and let go", PlayBatches, 900000, [] {
         Check(s_made == s_list.size(), "%u creatures were made for %u looks", s_made, static_cast<uint32_t>(s_list.size()));
-        Check(s_otherModel == 0, "each had the model of its look when it left; not so: %u", s_otherModel);
+        Check(s_otherModel == 0, "each had the look it was made for when it left; not so: %u", s_otherModel);
+        Check(s_otherFile.empty(), "each held the file its look names when it left; not so: %u (%s)", static_cast<uint32_t>(s_otherFile.size()), Ids(s_otherFile).c_str());
         Check(InWorld(), "still in the world");
     });
     StepsLogout(script);
     StepsQuit(script);
 }
 
-static SceneEntry s_creatureRows("creature-rows", "the rows of creatures against the 3.3.5 files read alone, then a creature of every look of -part n/m made and let go", SceneCreatureRows);
+static SceneEntry s_creatureRows("creature-rows", "the rows of creatures of both kinds of file, which one each id means, then a creature of every look of -part n/m made and let go", SceneCreatureRows);
 
 // ---- Scene "creature-looks"
 
@@ -355,13 +543,30 @@ static void EachLook(const std::function<void(Thing&, Update&)>& change) {
     update.Send();
 }
 
+/// What a unit shows, in words: the rows it was given and the file it holds.
+static void TraceLook(const Thing& unit, const char* when) {
+    const CreatureLook look = CreatureLooks::Find(static_cast<int32_t>(unit.Get(F_UNIT_DISPLAYID)));
+    const CreatureDisplayRow* stockDisplay = look ? CreatureLooks::Stock(look.display) : nullptr;
+    const CreatureModelRow* stockModel = look ? CreatureLooks::Stock(look.display, look.model) : nullptr;
+    char texture[260] = "";
+
+    if (look) {
+        CreatureLooks::TexturePath(*look.display, *look.model, 0, texture, sizeof(texture));
+    }
+
+    Trace("%s %s: a look of the %s file on a model of the %s file, %s; it holds %s; texture '%s', scale %g x %g, collision %g x %g, sound %d", unit.name.c_str(), when,
+        look && CreatureLooks::IsNewer(*look.display) ? "newer" : "3.3.5", look && CreatureLooks::IsNewer(*look.model) ? "newer" : "3.3.5", look ? look.model->modelName : "no row", ClientModelFile(unit.guid).c_str(), texture,
+        look ? look.display->modelScale : 0.0f, look ? look.model->modelScale : 0.0f, look ? look.model->collisionWidth : 0.0f, look ? look.model->collisionHeight : 0.0f,
+        stockDisplay && stockDisplay->soundId ? stockDisplay->soundId : stockModel ? stockModel->soundId : 0);
+}
+
 static void SceneCreatureLooks(Script& script) {
     BuildPlayer(0, 1519, PLACE[0], PLACE[1], PLACE[2], PLACE[3]);
     StepsEnterWorld(script);
     script.After(500, "creatures of the looks stand in front of the character", [] {
         const std::vector<int32_t> displays = Numbers(Option("displays", ""));
-        // -assume-drawn 1: every newer model is taken as one that can be drawn, so none goes back to its 3.3.5 one.
-        CreatureTables::AssumeDrawn(atoi(Option("assume-drawn", "0")) != 0);
+        // -newer-alone 1: nothing of the 3.3.5 files is read for a look of the newer file.
+        CreatureLooks::ReadNewerAlone(atoi(Option("newer-alone", "0")) != 0);
 
         Check(!displays.empty(), "-displays names looks");
         Update update;
@@ -381,11 +586,8 @@ static void SceneCreatureLooks(Script& script) {
     });
     script.When("they are there", [] { return std::all_of(s_looks.begin(), s_looks.end(), [](const Thing& unit) { return HasObject(unit.guid); }); }, 20000, [] {
         for (const Thing& unit : s_looks) {
-            const CreatureDisplayInfoRec* look = g_creatureDisplayInfoDB.GetRecord(static_cast<int32_t>(unit.Get(F_UNIT_DISPLAYID)));
-            const CreatureModelDataRec* model = look ? g_creatureModelDataDB.GetRecord(look->m_modelID) : nullptr;
-            Check(look && model && ClientModelDisplay(unit.guid) == unit.Get(F_UNIT_DISPLAYID), "%s has the model of its look: %s, textures '%s' '%s' '%s', scale %g x %g, collision %g x %g, sound %d", unit.name.c_str(),
-                model ? model->m_ModelName : "no row", look ? look->m_textureVariation[0] : "", look ? look->m_textureVariation[1] : "", look ? look->m_textureVariation[2] : "", look ? look->m_creatureModelScale : 0.0f,
-                model ? model->m_modelScale : 0.0f, model ? model->m_collisionWidth : 0.0f, model ? model->m_collisionHeight : 0.0f, look && look->m_soundID ? look->m_soundID : model ? model->m_soundID : 0);
+            Check(CreatureLooks::Find(static_cast<int32_t>(unit.Get(F_UNIT_DISPLAYID))) && ClientModelDisplay(unit.guid) == unit.Get(F_UNIT_DISPLAYID), "%s has the look it was made for", unit.name.c_str());
+            TraceLook(unit, "is there");
         }
     });
 
@@ -427,12 +629,9 @@ static void SceneCreatureLooks(Script& script) {
     script.After(4000, "they are dead for the client, and go", [] {
         std::vector<uint64_t> guids;
 
-        Trace("newer models nothing of which could be drawn, whose looks went back to the 3.3.5 model: %s", Ids(CreatureTables::Last().fellBack).c_str());
-
         for (const Thing& unit : s_looks) {
-            const CreatureDisplayInfoRec* look = g_creatureDisplayInfoDB.GetRecord(static_cast<int32_t>(unit.Get(F_UNIT_DISPLAYID)));
-            const CreatureModelDataRec* model = look ? g_creatureModelDataDB.GetRecord(look->m_modelID) : nullptr;
-            Trace("%s ends with the model %s, texture '%s', sound %d", unit.name.c_str(), model ? model->m_ModelName : "no row", look ? look->m_textureVariation[0] : "", look && look->m_soundID ? look->m_soundID : model ? model->m_soundID : 0);
+            TraceLook(unit, "ends");
+            Check(HoldsItsFile(unit), "%s holds the file its look names", unit.name.c_str());
             Check(ClientDead(unit.guid), "%s is dead", unit.name.c_str());
             guids.push_back(unit.guid);
         }
