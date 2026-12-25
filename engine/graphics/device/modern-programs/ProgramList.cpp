@@ -153,11 +153,126 @@ class Gathering {
 // switch against every other, and look for a name that is missing here.
 // ---------------------------------------------------------------------------------------------------------------
 
-// A kind that grows has a new switch to walk, here and in the checks.
-static_assert(sizeof(GroundKind) == 12);
-static_assert(sizeof(BuildingQuality) == 9 && sizeof(BuildingKind) == 20);
-static_assert(sizeof(ModelQuality) == 10 && sizeof(ModelKind) == 24);
-static_assert(sizeof(SceneWays) == 2 && sizeof(SunCasterKind) == 5);
+// What the walks below take for the whole of an input: how many fields each of its structures has, and every value of each
+// of its enumerations. A structure that gains a field, of any size, or an enumeration that gains a value, does not build
+// until it is counted here: it is to be walked below, and asked in the checks, first.
+
+/// Stands for a field of any type.
+struct AnyField {
+    template <typename Type>
+    operator Type() const;
+};
+
+/// How many fields a structure has: the most values it can be made of. Padding hides none.
+template <typename Structure, typename... Fields>
+constexpr size_t FieldCount() {
+    if constexpr (requires { Structure{ Fields()..., AnyField() }; }) {
+        return FieldCount<Structure, Fields..., AnyField>();
+    } else {
+        return sizeof...(Fields);
+    }
+}
+
+static_assert(FieldCount<GroundKind>() == 6);
+static_assert(FieldCount<BuildingKind>() == 7 && FieldCount<BuildingQuality>() == 9);
+static_assert(FieldCount<ModelKind>() == 13 && FieldCount<ModelQuality>() == 10);
+static_assert(FieldCount<SceneWays>() == 2 && FieldCount<SunCasterKind>() == 5);
+static_assert(FieldCount<PassSettings>() == 14);
+static_assert(FieldCount<FogSettings>() == 11 && FieldCount<FogInputs>() == 6 && FieldCount<FogBody>() == 27);
+
+// A switch that leaves a value out is an error here, whatever the warnings of the build are.
+#pragma clang diagnostic push
+#pragma clang diagnostic error "-Wswitch"
+
+[[maybe_unused]] constexpr void EveryValueIsWalked(GroundMix mix, BuildingBlend buildingBlend, LightSource lights, ModelNumbering numbering, ModelBlend modelBlend, ModelVertices vertices,
+    SunCasterPlaces places, SunCasterCover cover, FogScreenFilter filter, FogBlend fogBlend, LightImageFormat lightFormat) {
+    switch (mix) {
+        case GroundMix::Over:
+        case GroundMix::Weights:
+        case GroundMix::Heights:
+            break;
+    }
+
+    switch (buildingBlend) {
+        case BuildingBlend::Opaque:
+        case BuildingBlend::CutOut:
+        case BuildingBlend::Blended:
+        case BuildingBlend::Added:
+            break;
+    }
+
+    switch (lights) {
+        case LightSource::Screen:
+        case LightSource::Cells:
+            break;
+    }
+
+    switch (numbering) {
+        case ModelNumbering::Newer:
+        case ModelNumbering::Stock:
+            break;
+    }
+
+    switch (modelBlend) {
+        case ModelBlend::Opaque:
+        case ModelBlend::CutOut:
+        case ModelBlend::Blended:
+        case ModelBlend::AddedWhole:
+        case ModelBlend::Added:
+        case ModelBlend::Multiplied:
+        case ModelBlend::MultipliedTwice:
+        case ModelBlend::AddedOver:
+            break;
+    }
+
+    switch (vertices) {
+        case ModelVertices::Still:
+        case ModelVertices::OneBone:
+        case ModelVertices::FourBones:
+        case ModelVertices::InView:
+            break;
+    }
+
+    switch (places) {
+        case SunCasterPlaces::One:
+        case SunCasterPlaces::Numbered:
+        case SunCasterPlaces::Copies:
+        case SunCasterPlaces::CopiesOneBone:
+        case SunCasterPlaces::CopiesFourBones:
+            break;
+    }
+
+    switch (cover) {
+        case SunCasterCover::Opaque:
+        case SunCasterCover::CutOut:
+        case SunCasterCover::Blended:
+            break;
+    }
+
+    switch (filter) {
+        case FogScreenFilter::Linear:
+        case FogScreenFilter::CubicAcross:
+        case FogScreenFilter::Cubic:
+        case FogScreenFilter::CubicFifth:
+            break;
+    }
+
+    switch (fogBlend) {
+        case FogBlend::Off:
+        case FogBlend::Plain:
+        case FogBlend::Near:
+        case FogBlend::NearInDepth:
+            break;
+    }
+
+    switch (lightFormat) {
+        case LightImageFormat::Float16:
+        case LightImageFormat::Packed:
+            break;
+    }
+}
+
+#pragma clang diagnostic pop
 
 bool Bit(uint32_t bits, uint32_t number) {
     return (bits >> number & 1) != 0;
@@ -547,7 +662,8 @@ struct Lists {
 };
 
 const List* ListOf(const ListChoices& choices) {
-    static const Lists lists;
+    // Never destroyed: a thread that outlives the end of the program may still read it.
+    static const Lists& lists = *new Lists();
 
     const auto form = std::ranges::find(FORMS, choices.form);
     return form == std::end(FORMS) ? nullptr : &lists.lists[static_cast<size_t>(form - FORMS) * 2 + (choices.bonesApart ? 1 : 0)];

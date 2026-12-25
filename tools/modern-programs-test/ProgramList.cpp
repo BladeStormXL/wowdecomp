@@ -7,6 +7,7 @@
 #include <bit>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <map>
 #include <set>
@@ -581,6 +582,51 @@ void CheckStrangers() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// The list when the program ends
+// ---------------------------------------------------------------------------------------------------------------
+
+size_t g_linesBefore = 0;
+size_t g_lettersBefore = 0;
+
+size_t LettersOf(std::span<const ContainerUse> uses) {
+    size_t letters = 0;
+
+    for (const ContainerUse& use : uses) {
+        letters += Lower(use.container).size() + use.options.Key();
+    }
+
+    return letters;
+}
+
+/// Run when the program ends, after what was made later than its registration is destroyed: a thread left behind reads the
+/// list as late as this. Each step is announced first, so that a fault says where it is.
+void ReadListAtTheEnd() {
+    const auto say = [](const char* what) {
+        fprintf(stderr, "list at the end: %s\n", what);
+        fflush(stderr);
+    };
+
+    const ListChoices choices = { RecordForm::NumberedByDraw, true };
+    say("asking for the list");
+    const std::span<const ContainerUse> uses = ListContainers(choices);
+    say("reading its lines");
+    const size_t letters = LettersOf(uses);
+    say("asking for the options of a draw");
+    TranslateOptions options;
+    const bool named = OptionsOf(choices, ShadowMaskPrograms().pixel, options);
+    say("asking for the options of a file");
+    std::array<TranslateOptions, MAX_OPTIONS_OF_A_CONTAINER> several;
+    const uint32_t count = ListOptions(choices, "shadowmap", Stage::Vertex, several);
+
+    if (uses.size() != g_linesBefore || letters != g_lettersBefore || !named || count != 2) {
+        say("wrong: not what it held before");
+        std::_Exit(1);
+    }
+
+    say("the same as before");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // With a player's files
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -793,6 +839,10 @@ uint32_t RunListChecks() {
     g_failures = 0;
     g_printed.clear();
 
+    // Registered before the list is made: it runs after everything made since is destroyed.
+    static const int registered = std::atexit(ReadListAtTheEnd);
+    Expect(registered == 0, "the reader of the end is registered");
+
     // The first call asks every function that chooses; the others find the answer.
     auto start = std::chrono::steady_clock::now();
     const std::span<const ContainerUse> first = ListContainers({});
@@ -816,6 +866,8 @@ uint32_t RunListChecks() {
     }
 
     CheckStrangers();
+    g_linesBefore = ListContainers({ RecordForm::NumberedByDraw, true }).size();
+    g_lettersBefore = LettersOf(ListContainers({ RecordForm::NumberedByDraw, true }));
     return g_failures;
 }
 

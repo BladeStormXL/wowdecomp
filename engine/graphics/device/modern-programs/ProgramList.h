@@ -6,7 +6,11 @@
 // The list is made by asking the functions that choose: ChooseGroundPrograms, ChooseBuildingPrograms, ChooseModelPrograms,
 // ChooseSunCasterPrograms, PlanOcclusion, ShadowMaskPrograms, LightImagePrograms, NameMotionPrograms, PlanFog and
 // FogScreenPrograms, over their inputs.
-// So it holds nothing they cannot give. The first call asks them once, a few milliseconds; the answer is kept.
+// So it holds nothing they cannot give.
+//
+// The first call of any function here asks them once, about 5 ms on a fast processor, and other threads that call meanwhile
+// wait for it; the answer is kept and every later call only reads it. A client asks for the list once when it starts, so
+// that this time never falls in its first draw.
 
 #include <array>
 #include <cstdint>
@@ -43,8 +47,8 @@ struct ContainerUse {
  * Every file a function of the library can name, once for each set of options some of its programs need: a file whose vertex
  * programs read bones in some entries only comes twice with ListChoices::bonesApart, once plain and once with the bones apart.
  *
- * The same list in the same order in every run and on every machine. It stays where it is until the program ends. May be
- * called from any thread at the same time.
+ * The same list in the same order in every run and on every machine. It is never freed: a thread still running while the
+ * program ends may read it. May be called from any thread at the same time.
  */
 std::span<const ContainerUse> ListContainers(const ListChoices& choices);
 
