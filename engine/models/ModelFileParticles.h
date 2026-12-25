@@ -15,7 +15,7 @@ struct ModelEmitter;
  *
  * The elements of a pass are prepared at once, before any is drawn, and each emitter is drawn at the place of its element.
  *
- * Only for the main thread, but for Gravity.
+ * Only for the main thread, but for Gravity and IsWanted.
  */
 namespace ModelFileParticles {
     /// Of a frame.
@@ -36,14 +36,14 @@ namespace ModelFileParticles {
         uint32_t particles = 0;
         /// Drawn emitters that the colours of a room light.
         uint32_t roomLit = 0;
-
-        bool operator==(const Counts&) const = default;
     };
 
     /// Whether the player wants them at all. Null: yes.
     void SetSetting(bool (*enabled)());
     /// For the tools: false draws no particle of a newer file.
     void SetEnabled(bool enabled);
+    /// False when the player turned them off: they get no elements, and are only moved. From any thread.
+    bool IsWanted();
     /// Counts emitters that Counts::withoutQuads is about.
     void CountWithoutQuads(uint32_t emitters);
 

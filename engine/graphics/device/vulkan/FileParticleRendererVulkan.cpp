@@ -146,9 +146,13 @@ void FileParticleRendererVulkan::ReleaseMemory() {
     }
 
     this->m_blocksUsed = this->m_verticesUsed = 0;
-    this->m_drawn.clear();
+    this->m_drawn = {};
     this->m_set = VK_NULL_HANDLE;
     this->m_unusedSince.reset();
+}
+
+bool FileParticleRendererVulkan::HoldsMemory() const {
+    return this->m_blocks.handle || this->m_vertices.handle || this->m_pixelRecords.Capacity() || this->m_vertexRecords.Capacity();
 }
 
 void FileParticleRendererVulkan::Update() {
@@ -160,7 +164,7 @@ void FileParticleRendererVulkan::Update() {
 
     const auto now = std::chrono::steady_clock::now();
 
-    if (this->m_isUsed || (!this->m_blocks.handle && !this->m_vertices.handle && !this->m_pixelRecords.Capacity())) {
+    if (this->m_isUsed || !this->HoldsMemory()) {
         this->m_isUsed = false;
         this->m_unusedSince.reset();
     } else if (!this->m_unusedSince) {
@@ -174,7 +178,35 @@ bool FileParticleRendererVulkan::HasPrograms() {
     return this->m_created && this->m_device.m_context && this->m_device.m_translated && (!this->m_hasNone || this->m_device.m_frames.Current() >= this->m_askedIn + ASK_EVERY);
 }
 
-FileParticleRendererVulkan::Choice& FileParticleRendererVulkan::FindChoice(const FileParticleDraw& draw, const TargetFormats& targets) {
+FileParticleRenderer::State FileParticleRendererVulkan::Find(const FileParticleDraw& draw) {
+    if (!this->m_created || !this->m_device.m_context) {
+        return State::Refused;
+    }
+
+    VkPipeline pipeline = VK_NULL_HANDLE;
+    return this->FindPipeline(draw, this->m_device.m_world->CurrentFormats(), pipeline);
+}
+
+FileParticleRenderer::State FileParticleRendererVulkan::FindPipeline(const FileParticleDraw& draw, const TargetFormats& targets, VkPipeline& pipeline) {
+    const Choice choice = this->FindChoice(draw, targets);
+
+    if (choice.state != State::Ready) {
+        return choice.state;
+    }
+
+    WorldTables& tables = this->m_device.m_world->Tables();
+
+    for (uint32_t texture = 0; texture < (draw.threeTextures ? 3u : 1u); texture++) {
+        if (!tables.TextureSlot(draw.textures[texture] & GXVK_TEXTURE_NUMBER_MASK)) {
+            return State::Loading;
+        }
+    }
+
+    pipeline = choice.pipeline;
+    return State::Ready;
+}
+
+FileParticleRendererVulkan::Choice FileParticleRendererVulkan::FindChoice(const FileParticleDraw& draw, const TargetFormats& targets) {
     auto seen = std::ranges::find(this->m_targetsSeen, targets);
 
     if (seen == this->m_targetsSeen.end()) {
@@ -193,12 +225,13 @@ FileParticleRendererVulkan::Choice& FileParticleRendererVulkan::FindChoice(const
 
     Choice& choice = *found;
     const uint64_t now = this->m_device.m_frames.Current();
-    const bool wasRefused = choice.state == Choice::State::Refused;
+    const bool wasRefused = choice.state == State::Refused;
 
-    if (choice.state == Choice::State::Ready || (choice.state != Choice::State::Unasked && choice.askedIn == now) || (wasRefused && now < choice.askedIn + ASK_EVERY)) {
+    if (choice.state == State::Ready || (choice.isAsked && choice.askedIn == now) || (wasRefused && now < choice.askedIn + ASK_EVERY)) {
         return choice;
     }
 
+    choice.isAsked = true;
     choice.askedIn = now;
     Modern::ProgramPair names;
     names.vertex = { draw.threeTextures ? VERTEX_THREE : VERTEX_ONE, 0, Modern::Stage::Vertex };
@@ -271,15 +304,17 @@ FileParticleRendererVulkan::Choice& FileParticleRendererVulkan::FindChoice(const
         choice.pipeline = this->m_maker.Get(desc, &isRefused);
     }
 
-    choice.state = choice.pipeline ? Choice::State::Ready : isRefused ? Choice::State::Refused : Choice::State::Loading;
+    choice.state = choice.pipeline ? State::Ready : isRefused ? State::Refused : State::Loading;
 
-    if (choice.state == Choice::State::Refused && !this->m_said) {
+    if (choice.state == State::Refused && !this->m_said) {
         this->m_said = true;
         CGxDevice::Log("Vulkan: some particles of the newer models are left out. The first kind: %u textures and blend %u, its programs are missing or refused", draw.threeTextures ? 3u : 1u, static_cast<uint32_t>(draw.blend));
     }
 
     this->m_askedIn = now;
-    this->m_hasNone = std::ranges::all_of(this->m_pairs, [](const Pair& one) { return one.found.state == FoundPrograms::State::Never; });
+    // The programs of one texture may be missing without those of three.
+    const auto isAsked = [&](std::string_view container) { return std::ranges::any_of(this->m_pairs, [&](const Pair& one) { return one.names.pixel.container == container; }); };
+    this->m_hasNone = isAsked(PIXEL_ONE) && isAsked(PIXEL_THREE) && std::ranges::all_of(this->m_pairs, [](const Pair& one) { return one.found.state == FoundPrograms::State::Never; });
     return choice;
 }
 
@@ -361,11 +396,11 @@ std::span<std::byte> FileParticleRendererVulkan::Allocate(Buffer& buffer, VkDevi
     Frames& frames = this->m_device.m_frames;
 
     if (!buffer.handle || used + bytes > buffer.size) {
-        const VkDeviceSize wanted = std::max<VkDeviceSize>({ FIRST_BYTES, buffer.size * 2, bytes });
-
-        if (wanted > MOST_BYTES) {
+        if (bytes > MOST_BYTES) {
             return {};
         }
+
+        const VkDeviceSize wanted = std::min(std::max<VkDeviceSize>({ FIRST_BYTES, buffer.size * 2, bytes }), MOST_BYTES);
 
         // What was recorded reads the old memory until the submission has run.
         if (buffer.handle) {
@@ -402,17 +437,20 @@ uint32_t FileParticleRendererVulkan::Prepare(const FileParticleView& view) {
     JOBS_ASSERT_SERIAL();
     WorldRendererVulkan& world = *this->m_device.m_world;
     Frames& frames = this->m_device.m_frames;
-    const uint32_t count = static_cast<uint32_t>(view.draws.size());
+    const uint32_t asked = static_cast<uint32_t>(view.draws.size());
+    const uint32_t count = std::min(asked, MOST_DRAWS);
     this->m_drawn.assign(count, {});
     this->m_counts = {};
     this->m_set = VK_NULL_HANDLE;
     this->m_begins = true;
     const SceneOfPicture* const scene = this->m_created && this->m_device.m_context && world.CanRecord() ? this->m_device.m_buildings->Buildings().Scene() : nullptr;
 
-    if (!scene || !count || count > MOST_DRAWS || view.vertices.empty()) {
-        this->m_counts.notReady = count;
+    if (!scene || !count || view.vertices.empty()) {
+        this->m_counts.notReady = asked;
         return 0;
     }
+
+    this->m_counts.notReady = asked - count;
 
     if (this->m_submission != frames.Current()) {
         this->m_submission = frames.Current();
@@ -430,26 +468,13 @@ uint32_t FileParticleRendererVulkan::Prepare(const FileParticleView& view) {
     WorldTables& tables = world.Tables();
 
     // Which are drawn, before anything is written: the records of a pass are one copy.
-    std::vector<VkPipeline> pipelines(count, VK_NULL_HANDLE);
     uint32_t wanted = 0;
 
     for (uint32_t i = 0; i < count; i++) {
-        const FileParticleDraw& draw = view.draws[i];
-        const Choice& choice = this->FindChoice(draw, this->m_targets);
-        bool hasPictures = draw.vertexCount != 0;
-
-        for (uint32_t texture = 0; texture < (draw.threeTextures ? 3u : 1u); texture++) {
-            hasPictures &= tables.TextureSlot(draw.textures[texture] & GXVK_TEXTURE_NUMBER_MASK) != 0;
-        }
-
-        if (choice.state != Choice::State::Ready) {
-            (choice.state == Choice::State::Refused ? this->m_counts.refused : this->m_counts.loading)++;
-        } else if (!hasPictures) {
-            this->m_counts.loading++;
-        } else {
-            pipelines[i] = choice.pipeline;
-            wanted++;
-        }
+        const State state = this->FindPipeline(view.draws[i], this->m_targets, this->m_drawn[i].pipeline);
+        this->m_counts.loading += state == State::Loading;
+        this->m_counts.refused += state == State::Refused;
+        wanted += state == State::Ready;
     }
 
     if (!wanted) {
@@ -460,7 +485,17 @@ uint32_t FileParticleRendererVulkan::Prepare(const FileParticleView& view) {
     this->m_device.m_buildings->ShareScene();
     Context& context = this->m_device.m_vk;
     const uint32_t first = this->m_nextRecord;
+    const VkBuffer pixelsBefore = this->m_pixelRecords.Memory().handle;
+    const VkBuffer verticesBefore = this->m_vertexRecords.Memory().handle;
     const bool hasRoom = first + wanted <= MOST_RECORDS && this->m_pixelRecords.Reserve(context, frames, first + wanted, MOST_RECORDS) && this->m_vertexRecords.Reserve(context, frames, first + wanted, MOST_RECORDS);
+    // A buffer that has grown is another one, and a later one may be given the handle of one that is gone: no set is known to name
+    // the records any more.
+    if (pixelsBefore != this->m_pixelRecords.Memory().handle || verticesBefore != this->m_vertexRecords.Memory().handle) {
+        for (Set& set : this->m_sets) {
+            set.pixelRecords = set.vertexRecords = VK_NULL_HANDLE;
+        }
+    }
+
     VkDeviceSize blocksAt = 0;
     VkDeviceSize verticesAt = 0;
     const size_t sceneBytes = Aligned(Modern::MODEL_SCENE_BYTES);
@@ -472,7 +507,7 @@ uint32_t FileParticleRendererVulkan::Prepare(const FileParticleView& view) {
 
     if (!this->m_set || !Modern::FillModelScene(this->m_frame, blocks.first(Modern::MODEL_SCENE_BYTES))) {
         this->m_set = VK_NULL_HANDLE;
-        this->m_counts.notReady = wanted;
+        this->m_counts.notReady += wanted;
         this->m_frame.frame.fogs = {};
         this->m_frame.groupFogs = {};
         return 0;
@@ -488,7 +523,9 @@ uint32_t FileParticleRendererVulkan::Prepare(const FileParticleView& view) {
     uint32_t record = 0;
 
     for (uint32_t i = 0; i < count; i++) {
-        if (!pipelines[i]) {
+        Drawn& drawn = this->m_drawn[i];
+
+        if (!drawn.pipeline) {
             continue;
         }
 
@@ -535,6 +572,7 @@ uint32_t FileParticleRendererVulkan::Prepare(const FileParticleView& view) {
             // The records stay empty: nothing is drawn with them.
             memset(pixelRecord.data(), 0, pixelRecord.size());
             memset(vertexRecord.data(), 0, vertexRecord.size());
+            drawn.pipeline = VK_NULL_HANDLE;
             this->m_counts.notReady++;
             record++;
             continue;
@@ -562,7 +600,7 @@ uint32_t FileParticleRendererVulkan::Prepare(const FileParticleView& view) {
         const uint64_t sceneAddress = blocksAddress;
         memcpy(vertexRecord.data() + VERTEX_SCENE_REGISTER * 8, &sceneAddress, sizeof(sceneAddress));
 
-        this->m_drawn[i] = { pipelines[i], first + record, firstVertex + draw.firstVertex, draw.vertexCount };
+        drawn = { drawn.pipeline, first + record, firstVertex + draw.firstVertex, draw.vertexCount };
         this->m_counts.drawn++;
         record++;
     }

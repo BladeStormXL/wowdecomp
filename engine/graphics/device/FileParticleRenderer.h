@@ -76,8 +76,26 @@ struct FileParticleCounts {
  */
 class FileParticleRenderer {
     public:
+    /// The most draws of one pass: those after are left out.
+    static constexpr uint32_t MOST_DRAWS = 4096;
+
+    /// What there is to draw an emitter with.
+    enum class State : uint8_t {
+        Ready,
+        /// Its programs, their pipeline or a picture are on their way.
+        Loading,
+        /// The player has no such programs, or the card refused them.
+        Refused,
+    };
+
     /// False once it is known that the player has no such programs, or none for this device. It is asked for again now and then.
     virtual bool HasPrograms() = 0;
+    /**
+     * Asks for what draws an emitter in the pass that is about to be prepared, so that its corners are written for good.
+     *
+     * @param draw  without its vertices and its light
+     */
+    virtual State Find(const FileParticleDraw& draw) = 0;
     /**
      * Makes the draws of a pass ready, before any of them is drawn. What `view` points to is read during the call alone.
      *
@@ -91,6 +109,8 @@ class FileParticleRenderer {
     /// One that CanDraw says yes to.
     virtual void Draw(uint32_t draw) = 0;
     virtual FileParticleCounts Counts() const = 0;
+    /// False once it has given back the memory of its draws, because there were none for a while.
+    virtual bool HoldsMemory() const = 0;
 
     protected:
     ~FileParticleRenderer() = default;

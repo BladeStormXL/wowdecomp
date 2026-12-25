@@ -1142,6 +1142,10 @@ void CM2Scene::AddParticleElement(CParticleEmitter2* emitter, CM2Model* model, f
         return;
     }
 
+    if (emitter->m_fileEmitter && !ModelFileParticles::IsWanted()) {
+        return;
+    }
+
     if (!emitter->m_vertsPerParticle) {
         writer.m_block.withoutQuads++;
         return;

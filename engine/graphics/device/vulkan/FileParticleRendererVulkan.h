@@ -24,8 +24,6 @@ class CGxDeviceVulkan;
  */
 class FileParticleRendererVulkan final : public FileParticleRenderer {
     public:
-    /// The most draws of one pass.
-    static constexpr uint32_t MOST_DRAWS = 4096;
     /// Submissions after which programs that are missing are asked for again.
     static constexpr uint64_t ASK_EVERY = 600;
 
@@ -39,19 +37,20 @@ class FileParticleRendererVulkan final : public FileParticleRenderer {
     void Update();
 
     bool HasPrograms() override;
+    State Find(const FileParticleDraw& draw) override;
     uint32_t Prepare(const FileParticleView& view) override;
     bool CanDraw(uint32_t draw) const override;
     void Begin() override { this->m_begins = true; }
     void Draw(uint32_t draw) override;
     FileParticleCounts Counts() const override { return this->m_counts; }
+    bool HoldsMemory() const override;
 
     private:
     /// What an emitter is drawn with: by its count of textures, its blend and the targets.
     struct Choice {
-        enum class State : uint8_t { Unasked, Ready, Loading, Refused };
-
         uint64_t key = 0;
-        State state = State::Unasked;
+        State state = State::Loading;
+        bool isAsked = false;
         VkPipeline pipeline = VK_NULL_HANDLE;
         uint64_t askedIn = 0;
     };
@@ -78,7 +77,13 @@ class FileParticleRendererVulkan final : public FileParticleRenderer {
         uint64_t usedIn = 0;
     };
 
-    Choice& FindChoice(const FileParticleDraw& draw, const GxVk::TargetFormats& targets);
+    /**
+     * What draws an emitter as things are now, its pictures counted.
+     *
+     * @param pipeline  written when it is ready
+     */
+    State FindPipeline(const FileParticleDraw& draw, const GxVk::TargetFormats& targets, VkPipeline& pipeline);
+    Choice FindChoice(const FileParticleDraw& draw, const GxVk::TargetFormats& targets);
     VkDescriptorSet FindSet(const GxVk::SceneOfPicture& scene);
     /// Room in the memory of the submission. @return nothing without room
     std::span<std::byte> Allocate(GxVk::Buffer& buffer, VkDeviceSize& used, VkBufferUsageFlags usage, const char* name, size_t bytes, VkDeviceSize* offset);

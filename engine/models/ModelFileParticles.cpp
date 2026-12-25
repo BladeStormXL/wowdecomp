@@ -77,7 +77,8 @@ std::vector<CSortableParticleRecord> s_records;
 std::deque<Modern::Light> s_roomLights;
 std::vector<const CM2Lighting*> s_roomLightings;
 ModelFileParticles::Counts s_counts;
-ModelFileParticles::Counts s_said;
+/// What the log has its line of, one bit a kind (StartFrame).
+uint32_t s_said = 0;
 int32_t s_frameOfCounts = -1;
 
 /// The scale of the second or of the third texture: a signed byte, 32 for 1. That the byte has a sign is a guess.
@@ -304,22 +305,29 @@ void StartFrame() {
         return;
     }
 
-    // One line when the kinds of what is drawn and left out change, not one a frame: the counts themselves move all the time.
-    ModelFileParticles::Counts left = {};
-    left.drawn = s_counts.drawn != 0;
-    left.refused = s_counts.refused != 0;
-    left.noTexture = s_counts.noTexture != 0;
-    left.otherBlend = s_counts.otherBlend != 0;
-    left.withoutQuads = s_counts.withoutQuads != 0;
+    // One line the first time something is drawn, and the first time something is left out for each reason.
+    const uint32_t kinds = (s_counts.drawn ? 1u : 0u) | (s_counts.refused ? 2u : 0u) | (s_counts.noTexture ? 4u : 0u) | (s_counts.otherBlend ? 8u : 0u) | (s_counts.withoutQuads ? 16u : 0u);
 
-    if (s_frameOfCounts != -1 && left != s_said) {
-        s_said = left;
-        CGxDevice::Log("Models: particles of the newer files: %u emitters in sight, %u drawn (%u particles), %u late; left out: %u without programs or frame, %u without a texture, %u of another blend; of all files: %u emitters with neither a head nor a tail",
+    if (kinds & ~s_said) {
+        s_said |= kinds;
+        CGxDevice::Log("Models: particles of the newer files: %u emitters in sight, %u drawn (%u particles), %u late; left out: %u without programs, memory or frame, %u without a texture, %u of another blend; of all files: %u emitters with neither a head nor a tail",
             s_counts.emitters, s_counts.drawn, s_counts.particles, s_counts.late, s_counts.refused, s_counts.noTexture, s_counts.otherBlend, s_counts.withoutQuads);
     }
 
     s_frameOfCounts = g_theGxDevicePtr->m_frameCount;
     s_counts = {};
+}
+
+/// Gives back what the passes were written in.
+void FreeMemory() {
+    s_vertices = {};
+    s_draws = {};
+    s_drawn = {};
+    s_corners = {};
+    s_sources = {};
+    s_records = {};
+    s_roomLights = {};
+    s_roomLightings = {};
 }
 
 } // namespace
@@ -330,6 +338,10 @@ void ModelFileParticles::SetSetting(bool (*enabled)()) {
 
 void ModelFileParticles::SetEnabled(bool enabled) {
     s_enabled = enabled;
+}
+
+bool ModelFileParticles::IsWanted() {
+    return s_enabled && (!s_setting || s_setting());
 }
 
 void ModelFileParticles::CountWithoutQuads(uint32_t emitters) {
@@ -360,15 +372,19 @@ uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toVie
     s_drawn.clear();
     s_roomLights.clear();
     s_roomLightings.clear();
+    FileParticleRenderer* const renderer = g_theGxDevicePtr->FileParticles();
 
     if (std::ranges::none_of(order, [&](uint32_t element) { return (elements[element].m_flags & M2Element::FLAGS::FILE_PARTICLES) != 0; })) {
+        // The renderer gives the memory of the card back once nothing was drawn for a while.
+        if (s_vertices.capacity() && !(renderer && renderer->HoldsMemory())) {
+            FreeMemory();
+        }
+
         return s_pass;
     }
 
     PROFILE_ZONE_N("M2 file particles");
     StartFrame();
-    const bool wanted = s_enabled && (!s_setting || s_setting());
-    FileParticleRenderer* const renderer = wanted ? g_theGxDevicePtr->FileParticles() : nullptr;
     WorldRenderer* const world = g_theGxDevicePtr->World();
     FileParticleView view;
     const bool hasFrame = renderer && world && renderer->HasPrograms() && ModelFilePrograms::FindFrame(scene, toView, view.frame);
@@ -379,8 +395,7 @@ uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toVie
     for (uint32_t place = 0; place < order.size(); place++) {
         const M2Element& element = elements[order[place]];
 
-        if (!(element.m_flags & M2Element::FLAGS::FILE_PARTICLES) || !wanted) {
-            // Turned off by the player: nothing is left out against their wish, so nothing is counted.
+        if (!(element.m_flags & M2Element::FLAGS::FILE_PARTICLES)) {
             continue;
         }
 
@@ -389,7 +404,7 @@ uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toVie
         const ModelEmitter& data = *emitter.m_fileEmitter;
         const CM2Model& model = *element.m_model;
 
-        if (!hasFrame) {
+        if (!hasFrame || s_draws.size() == FileParticleRenderer::MOST_DRAWS) {
             s_counts.refused++;
             continue;
         }
@@ -429,6 +444,21 @@ uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toVie
         draw.clampV = !(textureFlags & ModelTexture::F_WRAP_V);
         draw.doubled = ((data.flags & F_COLOURS_TWICE) ? 1u : 0u) | ((data.flags & F_ALPHA_TWICE) ? 2u : 0u);
         draw.colourScale = data.colorScale;
+
+        // Before its corners are written.
+        switch (renderer->Find(draw)) {
+            case FileParticleRenderer::State::Ready:
+                break;
+
+            case FileParticleRenderer::State::Loading:
+                s_counts.late++;
+                continue;
+
+            case FileParticleRenderer::State::Refused:
+                s_counts.refused++;
+                continue;
+        }
+
         draw.inRoom = model.m_currentLighting && (model.m_currentLighting->m_flags & CM2Lighting::INTERIOR) != 0;
         // A particle without light of its own reads none.
         draw.light = model.m_currentLighting && !draw.unlit ? FindRoomLight(*model.m_currentLighting, view.frame.frame.light, toView) : nullptr;
