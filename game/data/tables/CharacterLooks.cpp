@@ -30,8 +30,13 @@ constexpr uint32_t GROUP_SIZE = 100;
 /// Rows found by a number they name: the number, then the place of the row in its table. Sorted.
 using RowsBy = std::vector<std::pair<uint32_t, uint32_t>>;
 
-RowsBy s_choicesByOption;
-RowsBy s_optionsByModel;
+/// The choices of each option and the options of each model, in the order the game offers them.
+std::unordered_map<uint32_t, std::vector<const CharacterChoiceRow*>> s_choicesByOption;
+std::unordered_map<uint32_t, std::vector<const CharacterOptionRow*>> s_optionsByModel;
+/// Every mesh the options of a model can show, sorted.
+std::unordered_map<uint32_t, std::vector<uint32_t>> s_meshesByModel;
+/// The file of the colours of each material that was asked for; empty when no archive holds it.
+std::unordered_map<uint32_t, std::string> s_pathByMaterial;
 RowsBy s_elementsByChoice;
 RowsBy s_layersByLayout;
 RowsBy s_requiredByRequirement;
@@ -91,16 +96,21 @@ std::string PathKey(std::string_view path) {
 }
 
 /// The path of the colours of a material, or an empty text when no archive holds them.
-std::string_view MaterialFile(uint32_t material) {
-    for (const auto& [key, file] : Of(s_fileByMaterial, material)) {
-        const std::string_view path = WorldFileNames::All().Find(file);
+const std::string& MaterialFile(uint32_t material) {
+    const auto [known, isNew] = s_pathByMaterial.try_emplace(material);
 
-        if (!path.empty() && path.size() <= LONGEST_PATH && SFile::FileExists(std::string(path).c_str())) {
-            return path;
+    if (isNew) {
+        for (const auto& [key, file] : Of(s_fileByMaterial, material)) {
+            std::string path(WorldFileNames::All().Find(file));
+
+            if (!path.empty() && path.size() <= LONGEST_PATH && SFile::FileExists(path.c_str())) {
+                known->second = std::move(path);
+                break;
+            }
         }
     }
 
-    return {};
+    return known->second;
 }
 
 CharacterBlend BlendOf(uint32_t mode) {
@@ -132,18 +142,24 @@ bool Holds(const std::vector<Taken>& taken, uint32_t choiceId) {
 }
 
 int32_t ClassBit(uint32_t classId) {
-    // A creature without a class, and the screens that have none to give, take what a warrior may.
-    return 1 << ((classId ? classId : 1) - 1);
+    // Of what nothing names, a character without a class takes what a warrior may.
+    const uint32_t bit = (classId ? classId : 1) - 1;
+    return bit < 32 ? static_cast<int32_t>(1u << bit) : 0;
 }
 
-bool IsAllowed(const CharacterChoiceRow& choice, uint32_t classId, const std::vector<Taken>& taken) {
+/**
+ * Whether a character may have a choice.
+ *
+ * @param named    its numbers or its list name the choice: without a class, it says something of the class it has
+ */
+bool IsAllowed(const CharacterChoiceRow& choice, uint32_t classId, const std::vector<Taken>& taken, bool named = false) {
     const CharacterRequirementRow* asked = choice.requirementId ? g_characterRequirementTable.Find(choice.requirementId) : nullptr;
 
     if (!asked) {
         return true;
     }
 
-    if (asked->classMask != 0 && asked->classMask != -1 && !(asked->classMask & ClassBit(classId))) {
+    if ((classId || !named) && asked->classMask != 0 && asked->classMask != -1 && !(asked->classMask & ClassBit(classId))) {
         return false;
     }
 
@@ -158,10 +174,13 @@ bool IsForPlayers(const CharacterChoiceRow& choice) {
     return !asked || (asked->type & CharacterRequirementRow::TYPE::PLAYER);
 }
 
+const CharacterGeosetRow* GeosetOf(const CharacterElementRow& element) {
+    return element.geosetId ? g_characterGeosetTable.Find(element.geosetId) : nullptr;
+}
+
 bool ShowsEyeGlow(const CharacterChoiceRow& choice) {
     for (const auto& [key, row] : Of(s_elementsByChoice, choice.id)) {
-        const uint32_t geosetId = g_characterElementTable.Rows()[row].geosetId;
-        const CharacterGeosetRow* geoset = geosetId ? g_characterGeosetTable.Find(geosetId) : nullptr;
+        const CharacterGeosetRow* geoset = GeosetOf(g_characterElementTable.Rows()[row]);
 
         if (geoset && geoset->group == EYE_GLOW) {
             return true;
@@ -171,28 +190,62 @@ bool ShowsEyeGlow(const CharacterChoiceRow& choice) {
     return false;
 }
 
-/// The choices of an option, in the order the game offers them.
-std::vector<const CharacterChoiceRow*> ChoicesOf(const CharacterOptionRow& option) {
-    std::vector<const CharacterChoiceRow*> choices;
+template <class Row, class Key>
+void ListInOrder(const Formats::Table<Row>& table, std::unordered_map<uint32_t, std::vector<const Row*>>& lists, Key key) {
+    lists.clear();
 
-    for (const auto& [key, row] : Of(s_choicesByOption, option.id)) {
-        choices.push_back(&g_characterChoiceTable.Rows()[row]);
+    for (const Row& row : table.Rows()) {
+        lists[key(row)].push_back(&row);
     }
 
-    std::sort(choices.begin(), choices.end(), [](const CharacterChoiceRow* a, const CharacterChoiceRow* b) { return a->order != b->order ? a->order < b->order : a->id < b->id; });
-    return choices;
+    for (auto& [id, list] : lists) {
+        std::sort(list.begin(), list.end(), [](const Row* a, const Row* b) { return a->order != b->order ? a->order < b->order : a->id < b->id; });
+    }
+}
+
+/// The list of a number, empty when it has none.
+template <class Value>
+std::span<const Value> ListOf(const std::unordered_map<uint32_t, std::vector<Value>>& lists, uint32_t id) {
+    const auto list = lists.find(id);
+    return list == lists.end() ? std::span<const Value>() : std::span<const Value>(list->second);
+}
+
+/// The choices of an option, in the order the game offers them.
+std::span<const CharacterChoiceRow* const> ChoicesOf(const CharacterOptionRow& option) {
+    return ListOf(s_choicesByOption, option.id);
 }
 
 /// Every option of the model, without a choice.
 std::vector<Taken> OptionsOf(const CharacterModelRow& model) {
     std::vector<Taken> taken;
 
-    for (const auto& [key, row] : Of(s_optionsByModel, model.id)) {
-        taken.push_back({ &g_characterOptionTable.Rows()[row], nullptr });
+    for (const CharacterOptionRow* option : ListOf(s_optionsByModel, model.id)) {
+        taken.push_back({ option, nullptr });
     }
 
-    std::sort(taken.begin(), taken.end(), [](const Taken& a, const Taken& b) { return a.option->order != b.option->order ? a.option->order < b.option->order : a.option->id < b.option->id; });
     return taken;
+}
+
+/// Lists the meshes the options of each model can show.
+void ListMeshes() {
+    s_meshesByModel.clear();
+
+    for (const auto& [model, options] : s_optionsByModel) {
+        std::vector<uint32_t>& meshes = s_meshesByModel[model];
+
+        for (const CharacterOptionRow* option : options) {
+            for (const CharacterChoiceRow* choice : ChoicesOf(*option)) {
+                for (const auto& [key, row] : Of(s_elementsByChoice, choice->id)) {
+                    if (const CharacterGeosetRow* geoset = GeosetOf(g_characterElementTable.Rows()[row])) {
+                        meshes.push_back(geoset->group * GROUP_SIZE + geoset->mesh);
+                    }
+                }
+            }
+        }
+
+        std::sort(meshes.begin(), meshes.end());
+        meshes.erase(std::unique(meshes.begin(), meshes.end()), meshes.end());
+    }
 }
 
 /// Gives a choice to its option, when the option is one of the model.
@@ -285,6 +338,12 @@ void Settle(std::vector<Taken>& taken, uint32_t classId, Given* given = nullptr)
     // A choice may ask for that of an option after it: the second round sees them all. What was given is asked what it
     // needs once every option has a choice, and one more round follows what is taken away.
     const int32_t rounds = given && !given->choices.empty() ? 3 : 2;
+    // What the numbers of the character name: under what was given, what the option had before.
+    std::vector<const CharacterChoiceRow*> named;
+
+    for (size_t option = 0; option < taken.size(); option++) {
+        named.push_back(given && given->entries[option] != NOT_GIVEN ? given->before[option] : taken[option].choice);
+    }
 
     for (int32_t round = 0; round < rounds; round++) {
         for (Taken& one : taken) {
@@ -300,7 +359,7 @@ void Settle(std::vector<Taken>& taken, uint32_t classId, Given* given = nullptr)
                 one.choice = given->before[option];
             }
 
-            if (one.choice && IsAllowed(*one.choice, classId, taken)) {
+            if (one.choice && IsAllowed(*one.choice, classId, taken, one.choice == named[option])) {
                 continue;
             }
 
@@ -320,7 +379,7 @@ void Settle(std::vector<Taken>& taken, uint32_t classId, Given* given = nullptr)
 /// 3.3.5 model, and not to a model without a skin.
 bool CanBeChosen(const CharacterModelRow& model) {
     const auto layout = s_layouts.find(model.layoutId);
-    return layout != s_layouts.end() && !layout->second.rectangles.empty() && !Of(s_optionsByModel, model.id).empty() && !Of(s_layersByLayout, model.layoutId).empty() && !s_choicesByOption.empty() && !s_elementsByChoice.empty() && !s_fileByMaterial.empty() && !g_characterGeosetTable.Rows().empty() && !g_characterMaterialTable.Rows().empty();
+    return layout != s_layouts.end() && !layout->second.rectangles.empty() && !ListOf(s_optionsByModel, model.id).empty() && !Of(s_layersByLayout, model.layoutId).empty() && !s_choicesByOption.empty() && !s_elementsByChoice.empty() && !s_fileByMaterial.empty() && !g_characterGeosetTable.Rows().empty() && !g_characterMaterialTable.Rows().empty();
 }
 
 /// The meshes and the textures of the choices.
@@ -329,60 +388,54 @@ CharacterLook LookOf(const CharacterModelRow& model, const std::vector<Taken>& t
     look.model = &model;
     const auto layout = s_layouts.find(model.layoutId);
     look.layout = layout == s_layouts.end() ? nullptr : &layout->second;
+    look.governed = ListOf(s_meshesByModel, model.id);
 
     // The texture laid on each target.
     std::unordered_map<uint32_t, uint32_t> materials;
 
     for (const Taken& one : taken) {
-        for (const CharacterChoiceRow* choice : ChoicesOf(*one.option)) {
-            for (const auto& [key, row] : Of(s_elementsByChoice, choice->id)) {
-                const CharacterElementRow& element = g_characterElementTable.Rows()[row];
+        if (!one.choice) {
+            continue;
+        }
 
-                if (const CharacterGeosetRow* geoset = element.geosetId ? g_characterGeosetTable.Find(element.geosetId) : nullptr) {
-                    look.governed.push_back(geoset->group * GROUP_SIZE + geoset->mesh);
+        look.choices.push_back(one.choice->id);
+
+        for (const auto& [key, row] : Of(s_elementsByChoice, one.choice->id)) {
+            const CharacterElementRow& element = g_characterElementTable.Rows()[row];
+
+            if (element.relatedChoiceId && !Holds(taken, element.relatedChoiceId)) {
+                continue;
+            }
+
+            if (const CharacterGeosetRow* geoset = GeosetOf(element)) {
+                look.geosets.push_back(geoset->group * GROUP_SIZE + geoset->mesh);
+            }
+
+            if (const CharacterMaterialRow* material = element.materialId ? g_characterMaterialTable.Find(element.materialId) : nullptr) {
+                materials[material->target] = material->material;
+            }
+
+            if (const CharacterBoneSetRow* boneSet = element.boneSetId ? g_characterBoneSetTable.Find(element.boneSetId) : nullptr) {
+                look.parts.boneSets.push_back(boneSet->file);
+            }
+
+            if (const CharacterSkinnedModelRow* skinned = element.skinnedModelId ? g_characterSkinnedModelTable.Find(element.skinnedModelId) : nullptr) {
+                std::vector<CharacterExtraModel>& models = look.parts.models;
+                auto extra = std::find_if(models.begin(), models.end(), [skinned](const CharacterExtraModel& one) { return one.file == skinned->file; });
+
+                if (extra == models.end()) {
+                    models.push_back({ skinned->file, {} });
+                    extra = models.end() - 1;
                 }
 
-                if (choice != one.choice || (element.relatedChoiceId && !Holds(taken, element.relatedChoiceId))) {
-                    continue;
-                }
+                extra->geosets.push_back(skinned->group * GROUP_SIZE + skinned->mesh);
+            }
 
-                if (const CharacterGeosetRow* geoset = element.geosetId ? g_characterGeosetTable.Find(element.geosetId) : nullptr) {
-                    look.geosets.push_back(geoset->group * GROUP_SIZE + geoset->mesh);
-                }
-
-                if (const CharacterMaterialRow* material = element.materialId ? g_characterMaterialTable.Find(element.materialId) : nullptr) {
-                    materials[material->target] = material->material;
-                }
-
-                if (const CharacterBoneSetRow* boneSet = element.boneSetId ? g_characterBoneSetTable.Find(element.boneSetId) : nullptr) {
-                    look.parts.boneSets.push_back(boneSet->file);
-                }
-
-                if (const CharacterSkinnedModelRow* skinned = element.skinnedModelId ? g_characterSkinnedModelTable.Find(element.skinnedModelId) : nullptr) {
-                    std::vector<CharacterExtraModel>& models = look.parts.models;
-                    auto extra = std::find_if(models.begin(), models.end(), [skinned](const CharacterExtraModel& one) { return one.file == skinned->file; });
-
-                    if (extra == models.end()) {
-                        models.push_back({ skinned->file, {} });
-                        extra = models.end() - 1;
-                    }
-
-                    extra->geosets.push_back(skinned->group * GROUP_SIZE + skinned->mesh);
-                }
-
-                if (const CharacterItemGeosetRow* item = element.itemGeosetId ? g_characterItemGeosetTable.Find(element.itemGeosetId) : nullptr) {
-                    look.itemGeosets.push_back(item);
-                }
+            if (const CharacterItemGeosetRow* item = element.itemGeosetId ? g_characterItemGeosetTable.Find(element.itemGeosetId) : nullptr) {
+                look.itemGeosets.push_back(item);
             }
         }
-
-        if (one.choice) {
-            look.choices.push_back(one.choice->id);
-        }
     }
-
-    std::sort(look.governed.begin(), look.governed.end());
-    look.governed.erase(std::unique(look.governed.begin(), look.governed.end()), look.governed.end());
 
     std::vector<const CharacterLayerRow*> layers;
 
@@ -394,7 +447,7 @@ CharacterLook LookOf(const CharacterModelRow& model, const std::vector<Taken>& t
 
     for (const CharacterLayerRow* layer : layers) {
         const auto material = materials.find(layer->targets[0]);
-        const std::string_view file = material == materials.end() ? std::string_view() : MaterialFile(material->second);
+        const std::string file = material == materials.end() ? std::string() : MaterialFile(material->second);
 
         if (file.empty()) {
             continue;
@@ -407,7 +460,7 @@ CharacterLook LookOf(const CharacterModelRow& model, const std::vector<Taken>& t
             texture = look.textures.end() - 1;
         }
 
-        texture->layers.push_back({ std::string(file), layer->targets[0], layer->sections, BlendOf(layer->blendMode) });
+        texture->layers.push_back({ file, layer->targets[0], layer->sections, BlendOf(layer->blendMode) });
     }
 
     return look;
@@ -423,9 +476,10 @@ void CharacterLooks::Load() {
     }
 
     s_racesAreNewer = setting->m_intValue != 0;
-    List(g_characterChoiceTable, s_choicesByOption, [](const CharacterChoiceRow& row) { return row.optionId; });
-    List(g_characterOptionTable, s_optionsByModel, [](const CharacterOptionRow& row) { return row.modelId; });
+    ListInOrder(g_characterChoiceTable, s_choicesByOption, [](const CharacterChoiceRow& row) { return row.optionId; });
+    ListInOrder(g_characterOptionTable, s_optionsByModel, [](const CharacterOptionRow& row) { return row.modelId; });
     List(g_characterElementTable, s_elementsByChoice, [](const CharacterElementRow& row) { return row.choiceId; });
+    ListMeshes();
     List(g_characterLayerTable, s_layersByLayout, [](const CharacterLayerRow& row) { return row.layoutId; });
     List(g_characterRequiredChoiceTable, s_requiredByRequirement, [](const CharacterRequiredChoiceRow& row) { return row.requirementId; });
     List(g_characterConversionTable, s_conversionsByRace, [](const CharacterConversionRow& row) { return Pair(row.raceId, row.sexId); });
@@ -434,6 +488,7 @@ void CharacterLooks::Load() {
     s_layouts.clear();
     s_modelByPath.clear();
     s_fileByMaterial.clear();
+    s_pathByMaterial.clear();
     s_raceDisplays.clear();
 
     for (const TextureFileRow& row : g_textureFileTable.Rows()) {
@@ -445,7 +500,7 @@ void CharacterLooks::Load() {
     std::sort(s_fileByMaterial.begin(), s_fileByMaterial.end());
 
     // A skin larger than this is a damaged row: the largest of the game is 2048 pixels wide.
-    constexpr uint32_t LARGEST = 8192;
+    constexpr uint32_t LARGEST = 4096;
 
     for (const CharacterLayoutRow& row : g_characterLayoutTable.Rows()) {
         const auto isSide = [](uint32_t side) { return side >= 64 && side <= LARGEST && !(side & (side - 1)); };
@@ -523,6 +578,11 @@ void CharacterLooks::FinishModels() {
 }
 
 const CharacterModelRow* CharacterLooks::Find(uint32_t raceId, uint32_t sexId) {
+    // Who has a sex the game does not know has no model: the sex is an index for its helmet and its voice.
+    if (sexId > 1) {
+        return nullptr;
+    }
+
     for (const CharacterRaceModelRow& row : g_characterRaceModelTable.Rows()) {
         if (row.raceId == raceId && row.sexId == sexId) {
             return g_characterModelTable.Find(row.modelId);
@@ -688,11 +748,10 @@ CharacterLook CharacterLooks::ChooseCreature(const CharacterModelRow& model, con
 
 bool CharacterLooks::BakedSkin(const CreatureExtraRow& extra, char* path, size_t pathSize) {
     for (const uint32_t material : { extra.bakeMaterialHD, extra.bakeMaterial }) {
-        const std::string_view file = material ? MaterialFile(material) : std::string_view();
+        const std::string file = material ? MaterialFile(material) : std::string();
 
         if (!file.empty() && file.size() < pathSize) {
-            memcpy(path, file.data(), file.size());
-            path[file.size()] = '\0';
+            memcpy(path, file.c_str(), file.size() + 1);
             return true;
         }
     }

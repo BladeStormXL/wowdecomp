@@ -28,7 +28,7 @@ struct CreatureModelRow;
  * The setting hdPlayerModels is read by Load: 0 gives the races their 3.3.5 models back. A creature that only the newer
  * files have keeps its look.
  *
- * What Load joins stays as it is from then on, so any thread may ask.
+ * Main thread only: which files of textures an archive holds is asked once for each, as looks need them.
  */
 
 /// How a layer is laid on what is under it.
@@ -91,10 +91,11 @@ struct CharacterExtraModel {
     bool operator==(const CharacterExtraModel&) const = default;
 };
 
-/// What the choices of a character ask of who draws its model. Nothing shows it yet.
+/// What the choices of a character ask of who draws its model.
 struct CharacterParts {
     /// The numbers of the files that give bones another place, in the order they apply.
     std::vector<uint32_t> boneSets;
+    /// Nothing shows these yet.
     std::vector<CharacterExtraModel> models;
 
     bool operator==(const CharacterParts&) const = default;
@@ -136,7 +137,7 @@ struct CharacterLook {
     /// The meshes shown, as group * 100 + mesh.
     std::vector<uint32_t> geosets;
     /// Every mesh the options of the model can show: those that are not in `geosets` are hidden.
-    std::vector<uint32_t> governed;
+    std::span<const uint32_t> governed;
     std::vector<CharacterTexture> textures;
     std::vector<const CharacterItemGeosetRow*> itemGeosets;
     CharacterParts parts;
@@ -150,6 +151,7 @@ struct CharacterLook {
 struct CharacterValues {
     uint32_t raceId = 0;
     uint32_t sexId = 0;
+    /// 0: not known, as for a corpse. The other numbers may then name what only one class has.
     uint32_t classId = 0;
     uint32_t skin = 0;
     uint32_t face = 0;
