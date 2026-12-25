@@ -496,16 +496,19 @@ bool CorpseHas(const char* model) {
     return worn && worn->IsLoaded(0, 0) && strstr(worn->m_shared->m_fileName, model);
 }
 
+/// A path in small letters, without its extension.
+std::string PathKeyOf(const char* file) {
+    std::string path(file);
+    path.resize(std::min(path.rfind('.'), path.size()));
+    std::transform(path.begin(), path.end(), path.begin(), [](unsigned char letter) { return letter == '/' ? '\\' : static_cast<char>(std::tolower(letter)); });
+    return path;
+}
+
 /// The rows of the 3.3.5 file are of no newer model, also those whose file has the path of one.
 void CheckBodies() {
     std::map<std::string, const CreatureModelRow*> bodies;
     uint32_t newer = 0, shared = 0, wrong = 0;
-    const auto pathOf = [](const CreatureModelRow& row) {
-        std::string path(row.modelName);
-        path.resize(std::min(path.rfind('.'), path.size()));
-        std::transform(path.begin(), path.end(), path.begin(), [](unsigned char letter) { return letter == '/' ? '\\' : static_cast<char>(std::tolower(letter)); });
-        return path;
-    };
+    const auto pathOf = [](const CreatureModelRow& row) { return PathKeyOf(row.modelName); };
 
     for (const CreatureModelRow& row : g_creatureModelTable.Rows()) {
         if (CharacterLooks::OfBody(&row)) {
@@ -706,7 +709,67 @@ void SceneCharacterChoices(Script& script) {
     StepsQuit(script);
 }
 
+// ---- "character-damaged": the file of one of the two bodies of an orc, or one of the poses of its face, is damaged in the
+// data the scene runs on. -shows: the file of the model that the orcs asked to stand upright end with, among those that can
+// be read.
+
+ArgumentEntry s_shownModel("shows");
+
+/// Whether a character is finished, with the model of -shows.
+bool IsFinished(const CCharacterComponent* component) {
+    return component && component->m_data.model2 && component->m_data.model2->IsLoaded(0, 0) && !(component->m_flags & CCharacterComponent::FLAGS::TEXTURES_AND_GEOSETS_DIRTY) && component->GetBaseTexture() && strstr(PathKeyOf(component->m_data.model2->m_shared->m_fileName).c_str(), Option("shows", ORC));
+}
+
+const CCharacterComponent* ComponentOfCorpse(const Thing& thing) {
+    const Corpse corpse = Corpse::Find(WOWGUID{ thing.guid });
+    return corpse ? corpse.State().m_component : nullptr;
+}
+
+void SceneCharacterDamaged(Script& script) {
+    BuildPlayer(0, 1519, SPOT[0], SPOT[1], SPOT[2], SPOT[3]);
+    static uint64_t s_player;
+    s_player = g_server.player.guid;
+    const uint32_t display = static_cast<uint32_t>(g_chrRacesDB.GetRecord(2)->m_MaleDisplayId);
+    g_server.player.Set(F_UNIT_DISPLAYID, display).Set(F_UNIT_NATIVEDISPLAYID, display).SetBytes(F_UNIT_BYTES_0, 2, 1, 0, 1);
+    g_server.names[s_player].race = 2;
+    StepsLogin(script);
+    script.When("the character list is there", AtCharacterList, 60000, [] {
+        SetChoices(s_player, { { POSTURE, UPRIGHT } });
+        RunLua("SelectCharacter(1)");
+    });
+    script.When("the character of the list has a body that can be read", [] { return IsFinished(SelectedComponent()); }, 30000);
+    StepsEnterWorldFromList(script);
+    script.When("the character has one in the world", [] { return IsFinished(ComponentOf(s_player)); }, 30000, [] {
+        const float ahead[2] = { std::cos(SPOT[3]), std::sin(SPOT[3]) };
+        s_orc = MakePerson(701, "2:0:1:4:3:2:1", SPOT[0] + ahead[0] * 2.0f, SPOT[1] + ahead[1] * 2.0f, SPOT[3] + 3.14159f);
+        s_orcCorpse = MakeCorpse(801, s_orc, SPOT[0] - ahead[0] * 2.0f, SPOT[1] - ahead[1] * 2.0f);
+        Update().Create(s_orc).Create(s_orcCorpse).Send();
+    });
+    script.When("an orc and its corpse are there", [] { return HasObject(s_orc.guid) && ComponentOf(s_orc.guid) && !(ComponentOf(s_orc.guid)->m_flags & CCharacterComponent::FLAGS::TEXTURES_AND_GEOSETS_DIRTY); }, 30000, [] {
+        SetChoices(s_orc.guid, { { 0, UPRIGHT }, { 0, FACE_OF_DEATH_KNIGHT } });
+    });
+    script.When("asked to stand upright, both have a body that can be read", [] {
+        const CharacterChoices::State state = CharacterChoices::Read(s_orc.guid);
+        return IsFinished(ComponentOf(s_orc.guid)) && (!state.isNewer || state.shownRevision == state.revision) && IsFinished(ComponentOfCorpse(s_orcCorpse)); }, 30000, [] {
+        TraceLook(s_orc.guid, ComponentOf(s_orc.guid));
+        Trace("bone sets%s", BoneSetsOf(*ComponentOf(s_orc.guid)).c_str());
+        Update().OutOfRange({ s_orc.guid, s_orcCorpse.guid }).Send();
+    });
+    script.After(200, "they go", [] { Update().Create(s_orc).Create(s_orcCorpse).Send(); });
+    script.When("they come back finished", [] { return IsFinished(ComponentOf(s_orc.guid)) && IsFinished(ComponentOfCorpse(s_orcCorpse)); }, 30000, [] {
+        // Another player with the same list, who was never seen.
+        const float ahead[2] = { std::cos(SPOT[3]), std::sin(SPOT[3]) };
+        s_knight = MakePerson(702, "2:0:1:4:3:2:1", SPOT[0] + ahead[0] * 4.0f, SPOT[1] + ahead[1] * 4.0f, SPOT[3] + 3.14159f);
+        SetChoices(s_knight.guid, { { 0, UPRIGHT } });
+        Update().Create(s_knight).Send();
+    });
+    script.When("so does one who arrives later", [] { return IsFinished(ComponentOf(s_knight.guid)); }, 30000);
+    StepsLogout(script);
+    StepsQuit(script);
+}
+
 } // namespace
 
+static SceneEntry s_characterDamaged("character-damaged", "orcs with a damaged body or a damaged pose of the face are finished all the same", SceneCharacterDamaged);
 static SceneEntry s_characterChoices("character-choices", "lists of choices change the characters of the list, of the creation screen and of the world", SceneCharacterChoices);
 static SceneEntry s_characters("characters", "players of the races, the sexes and the looks of -people appear, and their corpses", SceneCharacters);
