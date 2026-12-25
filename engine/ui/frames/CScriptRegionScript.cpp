@@ -627,6 +627,9 @@ static int32_t Script_CreateAnimationGroup(lua_State* L) {
         name = lua_tolstring(L, 2, nullptr);
     }
 
+    // Counted before the template is held, so that the template is released first.
+    LoadListener::Outermost load;
+
     if (lua_type(L, 3) == LUA_TSTRING) {
         const char* inherits = lua_tolstring(L, 3, nullptr);
         const char* taint;
@@ -655,6 +658,7 @@ static int32_t Script_CreateAnimationGroup(lua_State* L) {
     if (inheritNode) {
         CStatus status;
         LoadListener::Life life(group);
+        load.Of(group);
 
         if (LoadListener::Level(group, inheritNode, &status)) {
             group->PostLoadXML(inheritNode, &status);

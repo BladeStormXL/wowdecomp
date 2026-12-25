@@ -26,9 +26,13 @@ namespace LoadListener {
         bool (*alive)(uint64_t number);
         /** Tells a moment of the object of a number. False when the object is destroyed: nothing of it may be used. */
         bool (*tell)(Moment moment, uint64_t number, XMLNode* node, CStatus* status);
+        /** The load that was counted for the object of a number is over. `jumped`: a script error went past it. */
+        void (*ended)(uint64_t number, bool jumped);
     };
 
     extern bool g_elements;
+    /** Set while somebody asks for the end of each load that begins while no other runs. */
+    extern bool g_loads;
     extern Elements g_calls;
     /** A file is parsed and nothing of it is loaded: its tree may be changed. */
     extern void (*g_parsed)(const char* file, XMLNode* root);
@@ -71,4 +75,45 @@ namespace LoadListener {
     inline bool Whole(FrameScript_Object* object, XMLNode* node, CStatus* status) {
         return !g_elements || g_calls.tell(OBJECT_WHOLE, g_calls.number(object), node, status);
     }
+
+    /** Counts a load from here on, when none is counted. False when one is: this one runs inside it. */
+    bool BeginLoad();
+    /** The object of the load that is counted, once it is made. */
+    void LoadOf(FrameScript_Object* object);
+    /** The load that is counted is over, and is told so. */
+    void EndLoad();
+
+    /**
+     * The load of an object, from before its first level to after its OnLoad. The one that begins while no other
+     * runs is counted among what the client holds for the Lua, with the templates that are being loaded. So its end
+     * is told once, whatever ends it: here, or where a script error that jumps over this function is caught, since
+     * the protected call that catches it gives back all that was held after it was entered.
+     */
+    class Outermost {
+        public:
+        Outermost() : m_counted(g_loads && BeginLoad()) {
+        }
+
+        explicit Outermost(FrameScript_Object* object) : Outermost() {
+            this->Of(object);
+        }
+
+        Outermost(const Outermost&) = delete;
+        Outermost& operator=(const Outermost&) = delete;
+
+        void Of(FrameScript_Object* object) {
+            if (this->m_counted) {
+                LoadOf(object);
+            }
+        }
+
+        ~Outermost() {
+            if (this->m_counted) {
+                EndLoad();
+            }
+        }
+
+        private:
+        bool m_counted;
+    };
 }
