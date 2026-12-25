@@ -190,7 +190,8 @@ static uint32_t Shown() {
 static uint32_t s_boxesSeen;
 
 // What a unit keeps for its plate belongs to its entity, and goes when the unit goes out of range. Only a fault is
-// written: the trace says what a player sees.
+// written: the trace says what a player sees. The scenes do not see whether the box goes before or after the scripts of
+// OnHide.
 static void CheckBoxes() {
     ObjectMgr* mgr = ClntObjMgrGetCurrent();
 
@@ -225,6 +226,15 @@ static void CheckBoxes() {
 static void Drain() {
     TraceLines("ScriptedWorldPlates_Lines");
     CheckBoxes();
+}
+
+// The linker's --wrap: all the units are freed here, at a change of map and at the logout, where the interface goes right
+// after them. The plates still shown are hidden inside, and what the addon saw of it is read before it is lost. A scene
+// without this addon has no such lines.
+extern "C" void __real__Z17ClntObjMgrDestroyv();
+extern "C" void __wrap__Z17ClntObjMgrDestroyv() {
+    __real__Z17ClntObjMgrDestroyv();
+    TraceLines("ScriptedWorldPlates_Lines");
 }
 
 // What happens, then `watch` ms of frames, then what the addon saw meanwhile.
@@ -560,15 +570,17 @@ static void ScenePlates(Script& script) {
 
     // ---- Another map, with plates shown, a target, and one under the mouse.
     script.After(50, "the server moves the character to another map", [] {
+        RunLua("ScriptedWorldPlates_Since = GetTime()");
         s_place = OTHER_PLACE;
         ServerChangeMap(1, OTHER_PLACE[0], OTHER_PLACE[1], OTHER_PLACE[2], OTHER_PLACE[3]);
     });
     script.When("the character is on the other map", [] { return InWorld() && MapOfManager() == 1 && HasObject(g_server.player.guid); }, 120000, [] {
+        Drain();
         CheckEntities("on the other map");
     });
     StepsKeepers(script);
     Step(script, 1500, "people arrive there", [] {
-        Trace("%u plates are shown", Shown());
+        Check(Shown() == 0, "%u plates of the other map are still shown, of 0", Shown());
         MakePeople();
         SendPeople();
     });
@@ -593,6 +605,7 @@ static void ScenePlates(Script& script) {
     });
     Step(script, 200, "they are looked at", [] {
         Check(Shown() > 8, "%u plates are shown, more than 8", Shown());
+        Check(s_boxesSeen > 0, "the plates of units were looked at in their entities");
         Log("the plate of a unit was looked at %u times", s_boxesSeen);
     });
     StepsLogout(script);
