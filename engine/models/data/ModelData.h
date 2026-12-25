@@ -669,7 +669,8 @@ struct ModelBatch {
 
 /**
  * The vertex the reader hands over: 48 bytes, the layout of the file. A bone is named by its number in the model, in
- * a byte: a bone a vertex has a weight on is one of the first 256.
+ * a byte. Each of the four numbers is a bone of the model, also where the weight is 0: they can be read without a check.
+ * In a model without bones they are 0.
  */
 struct ModelVertex {
     C3Vector position;

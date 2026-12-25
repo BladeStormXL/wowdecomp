@@ -86,6 +86,8 @@ struct ModelReadNotes {
     uint32_t stockEffectsByNumber = 0;
     /// Vertices that name a place past the end of the list of bones of their section: bone 0.
     uint32_t bonesPastPalette = 0;
+    /// Bones of vertices, without a weight, that are none of the model or are past the first 256: bone 0.
+    uint32_t idleBonesPastEnd = 0;
     /// Sections of a stock skin with a level: the stock client reads their first index in 16 bits.
     uint32_t stockSectionsWithLevel = 0;
     /// Sections whose count of indices is not whole triangles: the count of a section past 65,535 indices, cut.

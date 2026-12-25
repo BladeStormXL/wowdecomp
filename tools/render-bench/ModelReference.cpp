@@ -1265,7 +1265,14 @@ void ModelReference::CompareSkin(const ModelSkin& skin, const ModelSkinGeometry&
 
             for (uint32_t k = 0; k < 4; k++) {
                 const uint32_t combo = section.boneComboIndex + old.bones[j].b[k];
-                vertices[j].m_indices.b[k] = combo < data.boneCombos.count ? static_cast<uint8_t>(data.boneCombos[combo]) : 0;
+                const uint16_t bone = combo < data.boneCombos.count ? data.boneCombos[combo] : 0;
+                const bool there = bone < std::min<uint32_t>(data.bones.count, 256);
+
+                if (!there && bone) {
+                    d.Explain("a vertex names, without a weight, a bone that is none of the model: read as bone 0");
+                }
+
+                vertices[j].m_indices.b[k] = there ? static_cast<uint8_t>(bone) : 0;
             }
         }
 
