@@ -32,6 +32,8 @@ namespace ModelFileParticles {
         /// A blend the programs are not known to draw.
         uint32_t otherBlend = 0;
         uint32_t particles = 0;
+        /// Drawn emitters that the colours of a room light.
+        uint32_t roomLit = 0;
 
         bool operator==(const Counts&) const = default;
     };

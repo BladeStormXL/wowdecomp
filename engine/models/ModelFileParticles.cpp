@@ -421,6 +421,7 @@ bool ModelFileParticles::Draw(uint32_t pass, uint32_t index) {
     s_drawnUpTo = index + 1;
     s_counts.drawn++;
     s_counts.particles += s_draws[draw].vertexCount / 6;
+    s_counts.roomLit += s_draws[draw].light ? 1 : 0;
     return true;
 }
 
