@@ -1,6 +1,7 @@
 #include <cstdint>
 #include "engine/storm/storm.h"
 #include <cstring>
+#include <iterator>
 #include "engine/graphics/device/gpu-resources/Blit.h"
 #include "engine/math/C2iVector.h"
 #include "engine/math/CImVector.h"
@@ -421,7 +422,7 @@ static void Blit_generic16_generic16(const C2iVector& size, const void* in, uint
 }
 
 void DxtDecodeBlock(const Dxt3Block* block, CImVector** rows, const DxtRect& rect, uint8_t (*alpha)(uint32_t)) {
-    static CImVector colors[4];
+    CImVector colors[4];
 
     DxtMakeTable(&block->color, colors);
 
@@ -446,7 +447,7 @@ void DxtDecodeBlock(const Dxt3Block* block, CImVector** rows, const DxtRect& rec
 }
 
 void DxtDecodeBlock(const Dxt3Block* block, CArgb4444** rows, const DxtRect& rect, uint8_t (*alpha)(uint32_t)) {
-    static CArgb4444 colors[4];
+    CArgb4444 colors[4];
 
     DxtMakeTable(&block->color, colors);
 
@@ -465,7 +466,7 @@ void DxtDecodeBlock(const Dxt3Block* block, CArgb4444** rows, const DxtRect& rec
 }
 
 void DxtDecodeBlock(const Dxt5Block* block, CImVector** rows, const DxtRect& rect, uint8_t (*alpha)(uint32_t)) {
-    static CImVector colors[4];
+    CImVector colors[4];
 
     DxtMakeTable(&block->m_color, colors);
 
@@ -500,7 +501,7 @@ void DxtDecodeBlock(const Dxt5Block* block, CImVector** rows, const DxtRect& rec
 }
 
 void DxtDecodeBlock(const Dxt5Block* block, CArgb4444** rows, const DxtRect& rect, uint8_t (*alpha)(uint32_t)) {
-    static CArgb4444 colors[4];
+    CArgb4444 colors[4];
 
     DxtMakeTable(&block->m_color, colors);
 
@@ -528,7 +529,7 @@ void DxtDecodeBlock(const Dxt5Block* block, CArgb4444** rows, const DxtRect& rec
 }
 
 void DxtDecodeBlock(const Dxt1Block* block, CRgb565** rows, const DxtRect& rect) {
-    static CRgb565 colors[4];
+    CRgb565 colors[4];
 
     DxtMakeTableAlpha(&block->color, colors);
 
@@ -545,7 +546,7 @@ void DxtDecodeBlock(const Dxt1Block* block, CRgb565** rows, const DxtRect& rect)
 }
 
 void DxtDecodeBlock(const Dxt1Block* block, CArgb1555** rows, const DxtRect& rect) {
-    static CArgb1555 colors[4];
+    CArgb1555 colors[4];
 
     DxtMakeTableAlpha(&block->color, colors);
 
@@ -562,7 +563,7 @@ void DxtDecodeBlock(const Dxt1Block* block, CArgb1555** rows, const DxtRect& rec
 }
 
 void DxtDecodeBlock(const Dxt1Block* block, CImVector** rows, const DxtRect& rect) {
-    static CImVector colors[4];
+    CImVector colors[4];
 
     DxtMakeTableAlpha(&block->color, colors);
 
@@ -582,8 +583,6 @@ template <class Block, class Pixel>
 static void Blit_DxtUnaligned(const C2iVector& size, const Block* in, uint32_t inStride, Pixel* out, uint32_t outStride) {
     STORM_ASSERT(in);
 
-    static Pixel colors[4];
-
     int32_t height = size.y;
     bool cube = size.x == 6 * size.y;
     int32_t faces = cube ? 6 : 1;
@@ -592,11 +591,12 @@ static void Blit_DxtUnaligned(const C2iVector& size, const Block* in, uint32_t i
     for (int32_t face = 0; face < faces; face++) {
         for (int32_t y = 0; y < height; y += 4) {
             const Block* block = reinterpret_cast<const Block*>(reinterpret_cast<const uint8_t*>(in) + inStride * (y >> 2));
+            uint8_t* const top = static_cast<uint8_t*>(static_cast<void*>(out)) + static_cast<size_t>(outStride) * y;
             Pixel* rows[4];
-            rows[0] = out;
-            rows[1] = reinterpret_cast<Pixel*>(reinterpret_cast<uint8_t*>(out) + outStride);
-            rows[2] = reinterpret_cast<Pixel*>(reinterpret_cast<uint8_t*>(out) + 2 * outStride);
-            rows[3] = reinterpret_cast<Pixel*>(reinterpret_cast<uint8_t*>(out) + 3 * outStride);
+
+            for (uint32_t row = 0; row < std::size(rows); row++) {
+                rows[row] = static_cast<Pixel*>(static_cast<void*>(top + static_cast<size_t>(outStride) * row));
+            }
 
             for (int32_t x = 0; x < width; x += 4) {
                 int32_t right = width - 1 - x;
@@ -622,8 +622,6 @@ static void Blit_DxtUnaligned(const C2iVector& size, const Block* in, uint32_t i
 
 template <class Block, class Pixel>
 static void Blit_Dxt(const C2iVector& size, const Block* in, uint32_t inStride, Pixel* out, uint32_t outStride) {
-    static Pixel colors[4];
-
     for (int32_t y = 0; y < size.y; y += 4) {
         Pixel* rows[4];
         rows[0] = out;

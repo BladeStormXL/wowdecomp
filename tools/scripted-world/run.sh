@@ -30,6 +30,9 @@ usage() {
             characters with -people <race>:<sex>:<skin>:<face>:<hair>:<colour>:<beard>:<class>/... [-dressed 1] [-corpses 1] [-self <look>] [-becomes <look>] [-in-turn 1] [-hold <ms>] [-ahead <yards>] [-apart <yards>],
             spell-visuals with -part <n>/<of> [-frames <n>], spell-visual-show with -spells <id>,<id>... -moment <cast|missile|impact|state|area|channel> [-hold <ms>] [-at <the seconds of --at>], spell-visual-cases, spell-visual-rules; default 1),
             -pace 0 (frames as fast as they come), -clock real, -stay <ms>,
+            -helm 0 (scenes 1 to 5: the character is bare-headed), -hair <style> (its hair style), -hour <0 to 23> (noon without it),
+            -looks <displays> (scene 1: creatures of these displays, numbers between commas, stand beside the character),
+            -spot <x>,<y>,<z> (scene 1: where the character stands), -list <ms> (stay at the character list before the world),
             -drop <auras|moves|values|destroy> (the server keeps these messages back: the scene must fail).
             An argument or a value the program does not know fails the run.
 

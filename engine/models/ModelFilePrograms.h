@@ -23,12 +23,12 @@ struct ModelDrawnBatches;
  * a pass are then prepared at once, before any is drawn, and each draw is made at the place of its first element. What cannot be drawn
  * then is left to the programs of the game where they have something for it.
  *
- * Only for the main thread, but for IsTaken.
+ * Only for the main thread, but for IsTaken and WasTaken.
  */
 namespace ModelFilePrograms {
     /** What the world says of a scene of models. */
     struct Source {
-        /// Whether the models of the scene may go this way at all: those of the world, on a map of the newer files.
+        /// Whether the models of the scene may go this way at all: those of the world, on the maps the settings allow.
         bool (*applies)(const CM2Scene& scene) = nullptr;
         /**
          * The frame of the view that is drawn now, as the buildings of the view were given it. The buildings have made their picture
@@ -42,6 +42,13 @@ namespace ModelFilePrograms {
         bool (*stockToo)() = nullptr;
         /// What the buildings will ask of the picture of this frame, known before anything of it is made. Null: that of the last one.
         void (*quality)(ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways) = nullptr;
+        /**
+         * Makes the light of a model that stands outside from that of its own lighting, for a map where what stands around it is drawn by
+         * the programs of the game. It is given the light of the frame with the sun and the ambient colours of the lighting in it.
+         *
+         * @return false on the other maps: the model takes the light of the frame. Null: always so
+         */
+        bool (*fitLight)(ModernPrograms::Light& light) = nullptr;
         /// Whether the models give their depth and their normal to the pass before the colours, where there is one. Null: never.
         bool (*prepass)() = nullptr;
     };
@@ -104,6 +111,11 @@ namespace ModelFilePrograms {
     bool Decide(const CM2Scene& scene, CM2Model& model);
     /// What Decide said for this frame. From any thread.
     bool IsTaken(const CM2Model& model);
+    /**
+     * What Decide said the last time, of the model or else of its file, for what does not come in the order of the drawing: the shadows
+     * and the clicks. A model behind the camera casts its shadow as it was last seen. From any thread, while no Decide runs.
+     */
+    bool WasTaken(const CM2Model& model);
 
     /**
      * Prepares the marked elements of a pass that is about to be drawn, and forgets the pass before.

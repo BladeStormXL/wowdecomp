@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstdarg>
 #include <cstdio>
+#include <cctype>
 #include <cstdlib>
 #include <map>
 #include <mutex>
@@ -586,6 +587,8 @@ void Script::When(const char* text, std::function<bool()> test, uint32_t timeout
     this->steps.push_back({ 0, timeoutMs, text, std::move(test), std::move(action) });
 }
 
+static ArgumentEntry s_list("list");
+
 void StepsEnterWorld(Script& script) {
     script.When("the login screen is there: log in", AtLogin, 120000, [] {
         LinkInstallLogin();
@@ -598,6 +601,13 @@ void StepsEnterWorld(Script& script) {
         CGlueMgr::m_acceptedEULA = 1;
         RunLua("DefaultServerLogin('SCRIPT', 'x')");
     });
+    if (const uint32_t stay = atoi(Option("list", "0"))) {
+        script.When("the character list is there: stay", AtCharacterList, 60000, [] {
+            RunLua("SelectCharacter(1)");
+        });
+        script.After(stay, "the stay at the character list is over", [] {});
+    }
+
     script.When("the character list is there: enter the world", AtCharacterList, 60000, [] {
         RunLua("SelectCharacter(1) EnterWorld()");
     });
@@ -708,8 +718,12 @@ ArgumentEntry::ArgumentEntry(const char* name) {
 static bool ValueUnderstood(const std::string& name, const std::string& value) {
     bool digits = !value.empty() && value.size() <= 9 && value.find_first_not_of("0123456789") == std::string::npos;
 
-    if (name == "stay" || name == "memory") {
+    if (name == "stay" || name == "memory" || name == "hair" || name == "hour") {
         return digits;
+    }
+
+    if (name == "looks") {
+        return !value.empty() && value.find_first_not_of("0123456789,") == std::string::npos;
     }
 
     if (name == "pace") {
@@ -781,7 +795,7 @@ static bool CheckArguments() {
         if (!found) {
             Trace("argument not understood: %s", words[i].c_str());
             ok = false;
-        } else if (i + 1 >= words.size() || words[i + 1][0] == '-') {
+        } else if (i + 1 >= words.size() || (words[i + 1][0] == '-' && !isdigit(static_cast<uint8_t>(words[i + 1][1])))) {
             Trace("argument not understood: %s has no value", words[i].c_str());
             ok = false;
             i--;
