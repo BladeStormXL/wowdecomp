@@ -181,6 +181,8 @@ class CM2Model {
     static const uint32_t USE_MODEL_ALIGNMENT = 0xFFFFFFFFu;
     /// A batch with less is not drawn.
     static constexpr float LEAST_ALPHA = 0.0001f;
+    /// A batch with less lets what is behind it through.
+    static constexpr float WHOLE_ALPHA = 0.99999f;
 
     enum INSTANCE_FLAGS : uint32_t {
         // Instance interpretation of raw creation flags; names describe current behavior.
