@@ -91,9 +91,9 @@ struct ModelReadNotes {
     uint32_t mostTextures = 0;
     /// Batches of a stock skin whose file gives the effect by its number: kept.
     uint32_t stockEffectsByNumber = 0;
-    /// Vertices that name a place past the end of the list of bones of their section: bone 0.
+    /// Vertices that name a place past the end of the list of bones of their section: bone 0, or the one they all follow.
     uint32_t bonesPastPalette = 0;
-    /// Bones of vertices, without a weight, that are none of the model or are past the first 256: bone 0.
+    /// Bones of vertices, without a weight, that are none of the model or cannot be named (MODEL_NAMED_BONES): bone 0.
     uint32_t idleBonesPastEnd = 0;
     /// Sections of a stock skin with a level: the stock client reads their first index in 16 bits.
     uint32_t stockSectionsWithLevel = 0;

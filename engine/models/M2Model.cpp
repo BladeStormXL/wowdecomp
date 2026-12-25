@@ -2427,12 +2427,22 @@ bool CM2Model::PlaceBones(const ModelSection& section, uint32_t& firstBone) {
         return false;
     }
 
-    // The program of a section whose vertices name no bone reads the first of its palette.
+    // The program of a section that needs no bone reads the first one, whatever its vertices name.
     firstBone = this->m_bonePlace.first + (section.boneInfluences ? 0 : section.bone);
     return true;
 }
 
 void CM2Model::RenderBatchShadowMap(int32_t untextured, const ModelBatch& batch, const CModelBatchList& list, uint32_t index, const ModelSection& section, const ModelSection* prevSection) {
+    // The program without bones is the one of the buildings, whose matrices already lead to the light. Those of a model lead to the
+    // camera: drawn with it, a shadow would be where the camera was. A section that needs no bone is drawn by the one its vertices have.
+    ModelSection named = section;
+    named.boneInfluences = std::max<uint16_t>(section.boneInfluences, 1);
+
+    // Chosen before the batch may be left out: the next one counts on it.
+    if (!prevSection || named.boneInfluences != std::max<uint16_t>(prevSection->boneInfluences, 1)) {
+        CShaderEffect::SetDefaultShaders(named.boneInfluences);
+    }
+
     if (!untextured) {
         const uint16_t textureIndex = this->m_shared->GetDraws().FirstTexture(batch);
 
@@ -2459,15 +2469,6 @@ void CM2Model::RenderBatchShadowMap(int32_t untextured, const ModelBatch& batch,
 
     if (total > 1 && !this->m_shared->SetBuffers()) {
         return;
-    }
-
-    // The program without bones is the one of the buildings, whose matrices already lead to the light. Those of a model lead to the
-    // camera: drawn with it, a shadow would be where the camera was. A section that needs no bone is drawn by the one its vertices have.
-    ModelSection named = section;
-    named.boneInfluences = std::max<uint16_t>(section.boneInfluences, 1);
-
-    if (!prevSection || named.boneInfluences != std::max<uint16_t>(prevSection->boneInfluences, 1)) {
-        CShaderEffect::SetDefaultShaders(named.boneInfluences);
     }
 
     CGxBatch gxBatch;

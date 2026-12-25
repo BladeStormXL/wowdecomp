@@ -206,7 +206,7 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
         }
 
         if (!section.boneInfluences) {
-            // Its vertices name no bone: all follow the first of its list.
+            // All its vertices follow the first bone of its list.
             if (section.boneListPlace >= needs.boneCombos.count) {
                 source.Refuse("sections", "section " + std::to_string(i) + " has its list of bones at " + std::to_string(section.boneListPlace) + " of " + std::to_string(needs.boneCombos.count), at + 0xE);
                 return nullptr;
