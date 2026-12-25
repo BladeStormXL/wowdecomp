@@ -15,6 +15,7 @@ add_executable(ModernProgramsTest EXCLUDE_FROM_ALL
     Passes.cpp
     ProgramList.cpp
     ScreenFog.cpp
+    Sky.cpp
     Validator.cpp
 )
 
