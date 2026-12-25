@@ -448,6 +448,8 @@ static UnreadyDraws s_unready;
 static BuildingCounts s_buildings;
 /// The newer models of the last frame: the draws of its three passes, and when the count of those that wait last changed.
 static ModelFilePrograms::Counts s_models;
+/// The particles of the newer models of the last frame.
+static ModelFileParticles::Counts s_particles;
 static uint32_t s_modelsLate;
 static double s_modelsSince;
 static double s_unreadyStart;
@@ -622,6 +624,11 @@ static void WriteResults(const Scene& scene) {
     if (s_models.draws || s_models.left || s_models.late) {
         printf("; models: %u draws by the player's programs for %u batches, %u batches left, %u models wait, %llu bytes written", s_models.draws, s_models.elements, s_models.left, s_models.late,
             static_cast<unsigned long long>(g_theGxDevicePtr->Models() ? g_theGxDevicePtr->Models()->Counts().bytes : 0));
+    }
+
+    if (s_particles.emitters) {
+        printf("; particles: %u emitters of the newer models, %u drawn by the player's programs with %u particles, %u wait, %u without programs, %u without a texture, %u of another blend", s_particles.emitters, s_particles.drawn,
+            s_particles.particles, s_particles.late, s_particles.refused, s_particles.noTexture, s_particles.otherBlend);
     }
 
     if (s_buildings.drawn || s_buildings.loading || s_buildings.refused || s_buildings.notReady) {
@@ -1329,6 +1336,7 @@ void __wrap__Z14GxScenePresentv() {
     s_unready = g_theGxDevicePtr->World() ? g_theGxDevicePtr->World()->Unready() : UnreadyDraws();
     s_buildings = s_options.playersBuildings && g_theGxDevicePtr->Buildings() ? g_theGxDevicePtr->Buildings()->Counts() : BuildingCounts();
     s_models = ModelFilePrograms::FrameCounts();
+    s_particles = ModelFileParticles::FrameCounts();
 
     if (s_options.fade < 1.0f && World::s_m2Scene) {
         for (CM2Model* model = World::s_m2Scene->m_modelList; model; model = model->m_sceneNext) {
