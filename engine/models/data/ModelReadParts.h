@@ -325,11 +325,11 @@ struct ModelChunks {
     uint64_t emitterGeosetsPlace = 0;
     Bytes level;
     Bytes edgeFades;
+    Bytes depthFades;
     Bytes lightDetails;
     Bytes texturedLights;
     Bytes physics;
     Bytes furnitureCollision;
-    Bytes dboc;
     Bytes dpiv;
     Bytes waterfall;
     uint32_t waterfallVersion = 0;

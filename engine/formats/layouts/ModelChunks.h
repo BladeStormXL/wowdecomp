@@ -117,7 +117,7 @@ inline constexpr std::array MODEL_RULES{
     Row("NERF", 0, 0, "AlphaByDistance", ChunkMark::Held, "no file read so far has one: its size is not proved, and not checked"),
     Row("DETL", 0, 0, "LightDetails", ChunkMark::Held, ""),
     Row("TEXL", 16, 0, "TexturedLights", ChunkMark::Held, ""),
-    Row("DBOC", 16, 0, "Dboc", ChunkMark::Held, ""),
+    Row("DBOC", 16, 0, "DepthFade", ChunkMark::Held, ""),
     Row("AFRA", 0, 0, "Afra", ChunkMark::NotNeeded, "no file read so far has one, and nobody has written what it holds"),
     Row("DPIV", 32, 0, "Dpiv", ChunkMark::Held, ""),
     Row("PCOL", 0, 0, "HousingCollision", ChunkMark::Held, ""),
