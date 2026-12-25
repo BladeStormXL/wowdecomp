@@ -2,11 +2,18 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include "engine/models/M2Model.h"
+#include "engine/models/M2Shared.h"
+#include "engine/models/ModelFilePrograms.h"
 #include "game/entities/manager/CClientObjCreate.h"
+#include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/Types.h"
+#include "game/entities/units/Unit_C.h"
 #include "game/network/Types.h"
+#include "game/world/World.h"
 #include "tools/scripted-world/Fields.h"
 
 // The scenes. Each one is a list of steps, played one after the other; what a step sends in one go reaches the client
@@ -25,9 +32,63 @@ static std::vector<const Thing*> Own();
 
 // ---- Scene 1: enter a map as a level 80 character with full equipment and bags, stay, leave.
 
+/// "-looks <display>,<display>...": the creatures that stand beside the character of scene 1.
+static ArgumentEntry s_looksArgument("looks");
+static std::vector<Thing> s_looks;
+
+/// In a row on the left of the character, turned as it is.
+static void MakeLooks() {
+    constexpr float APART = 2.0f;
+    s_looks.clear();
+
+    for (const char* text = Option("looks", ""); *text;) {
+        char* end = nullptr;
+        const uint32_t display = strtoul(text, &end, 10);
+        text = *end ? end + 1 : end;
+
+        if (!display) {
+            continue;
+        }
+
+        const uint32_t number = static_cast<uint32_t>(s_looks.size());
+        const float side = APART * static_cast<float>(number + 1);
+        const uint32_t entry = 940000 + number;
+        g_server.creatures[entry] = { "Scripted Look", "", 7, display };
+        s_looks.push_back(MakeUnit(entry, 500 + number, "Scripted Look", CITY.x - side * sinf(CITY.facing), CITY.y + side * cosf(CITY.facing), CITY.z, CITY.facing));
+    }
+}
+
+/// Which programs draw the model of a thing, by batches.
+static void TraceDrawing(const Thing& thing) {
+    CGUnit_C* const unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ thing.guid }, TYPE_UNIT, __FILE__, __LINE__));
+    CM2Model* const model = unit ? unit->GetObjectModel() : nullptr;
+
+    if (!model || !model->m_shared || !model->IsLoaded(0, 0)) {
+        Trace("%s: no model yet", thing.name.c_str());
+        return;
+    }
+
+    const ModelFilePrograms::Drawable drawable = ModelFilePrograms::FindDrawable(*World::s_m2Scene, *model);
+    Trace("%s: %s, %u batches: %u by the programs of the player's files, %u by those of the game", thing.name.c_str(), model->m_shared->m_fileName, drawable.batches, drawable.byFilePrograms, drawable.byGamePrograms);
+}
+
 static void Scene1(Script& script) {
     BuildPlayer(CITY.map, CITY.zone, CITY.x, CITY.y, CITY.z, CITY.facing);
+    MakeLooks();
     StepsEnterWorld(script);
+
+    if (!s_looks.empty()) {
+        script.After(500, "the creatures of the looks arrive", [] {
+            Update update;
+
+            for (const Thing& look : s_looks) {
+                update.Create(look);
+            }
+
+            update.Send();
+        });
+    }
+
     script.After(1000, "the character has its equipment and its bags", [] {
         uint32_t present = 0;
 
@@ -45,6 +106,12 @@ static void Scene1(Script& script) {
     script.After(atoi(Option("stay", "60000")), "the stay is over", [] {
         Check(InWorld(), "still in the world");
         Trace("objects %u, entities %u", ObjectsInManager(), Entities());
+        TraceDrawing(g_server.player);
+
+        for (const Thing& look : s_looks) {
+            TraceDrawing(look);
+        }
+
         CheckWorld("at the end", Own(), true);
     });
     StepsLogout(script);

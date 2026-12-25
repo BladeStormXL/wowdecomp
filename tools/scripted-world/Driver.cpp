@@ -686,6 +686,10 @@ static bool ValueUnderstood(const std::string& name, const std::string& value) {
         return digits;
     }
 
+    if (name == "looks") {
+        return !value.empty() && value.find_first_not_of("0123456789,") == std::string::npos;
+    }
+
     if (name == "pace") {
         return value == "0" || value == "1";
     }
