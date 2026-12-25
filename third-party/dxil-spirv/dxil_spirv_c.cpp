@@ -1822,6 +1822,12 @@ void dxil_spv_reset_thread_allocator_context(void)
 	reset_thread_allocator_context();
 }
 
+/* Local change, not upstream. */
+void dxil_spv_set_thread_allocator_block_functions(void *(*take)(size_t), void (*give)(void *))
+{
+	set_block_functions(take, give);
+}
+
 static thread_local dxil_spv_log_cb c_callback_wrapper;
 static void c_callback_wrapper_trampoline(void *userdata, dxil_spv::LogLevel level, const char *msg)
 {

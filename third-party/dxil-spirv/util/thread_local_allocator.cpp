@@ -31,6 +31,16 @@ namespace dxil_spv
 {
 static constexpr size_t BLOCK_SIZE = 64 * 1024;
 
+// Local change, not upstream: the blocks are taken from and given back to functions the embedder may set.
+static void *(*block_take)(size_t) = malloc;
+static void (*block_give)(void *) = free;
+
+void set_block_functions(void *(*take)(size_t), void (*give)(void *))
+{
+	block_take = take;
+	block_give = give;
+}
+
 class ChainAllocator
 {
 public:
@@ -42,7 +52,7 @@ private:
 	{
 		void operator()(void *ptr)
 		{
-			free(ptr);
+			block_give(ptr); // Local change, not upstream: was free.
 		}
 	};
 
@@ -64,7 +74,7 @@ private:
 };
 
 ChainAllocator::Block::Block(size_t size)
-	: block(static_cast<uint8_t *>(malloc(size))), block_size(size)
+	: block(static_cast<uint8_t *>(block_take(size))), block_size(size) // Local change, not upstream: was malloc.
 {
 }
 
