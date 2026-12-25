@@ -420,7 +420,7 @@ Modern::Vector3 AsideOf(const Modern::Vector3& side, const Modern::Vector3& sky,
 const Modern::Light* FindLight(const CM2Lighting& lighting) {
     const bool inRoom = (lighting.m_flags & CM2Lighting::INTERIOR) != 0;
 
-    if (!inRoom && !s_source.fitLight) {
+    if (!inRoom && !(s_source.ownLight && s_source.ownLight())) {
         return nullptr;
     }
 
@@ -443,8 +443,8 @@ const Modern::Light* FindLight(const CM2Lighting& lighting) {
         light.groundAmbient = AsideOf(light.groundAmbient, light.skyAmbient, lighting.m_sunAmbient);
         light.skyAmbient = Values(lighting.m_sunAmbient);
 
-        if (!s_source.fitLight(light)) {
-            return nullptr;
+        if (s_source.fitLight) {
+            s_source.fitLight(light);
         }
     }
 

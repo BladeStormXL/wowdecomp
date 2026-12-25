@@ -120,7 +120,7 @@ void* TextureCacheGetMip(HTEXTURECACHE handle, uint32_t mipLevel) {
 BlpPalPixel* TextureCacheGetPal(HTEXTURECACHE handle) {
     CACHEENTRY* entry = handle;
 
-    if (!entry || entry->m_loadFailed || !entry->m_data || entry->m_data->colorEncoding != COLOR_PAL) {
+    if (!entry || entry->m_loadFailed || !entry->m_data || entry->m_data->colorEncoding != COLOR_PAL || entry->m_size < sizeof(BLPHeader)) {
         return nullptr;
     }
 

@@ -42,13 +42,12 @@ namespace ModelFilePrograms {
         bool (*stockToo)() = nullptr;
         /// What the buildings will ask of the picture of this frame, known before anything of it is made. Null: that of the last one.
         void (*quality)(ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways) = nullptr;
-        /**
-         * Makes the light of a model that stands outside from that of its own lighting, for a map where what stands around it is drawn by
-         * the programs of the game. It is given the light of the frame with the sun and the ambient colours of the lighting in it.
-         *
-         * @return false on the other maps: the model takes the light of the frame. Null: always so
-         */
-        bool (*fitLight)(ModernPrograms::Light& light) = nullptr;
+        /// Whether a model that stands outside has the light of its own lighting, on a map where what stands around it is drawn by the
+        /// programs of the game. Null: never, it has the light of the frame.
+        bool (*ownLight)() = nullptr;
+        /// Makes that light like the one of what stands around. It is given the light of the frame with the sun and the ambient colours
+        /// of the lighting in it.
+        void (*fitLight)(ModernPrograms::Light& light) = nullptr;
         /// Whether the models give their depth and their normal to the pass before the colours, where there is one. Null: never.
         bool (*prepass)() = nullptr;
     };

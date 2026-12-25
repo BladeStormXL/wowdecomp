@@ -31,16 +31,14 @@ bool TakesStockModels() {
 }
 
 /// On a stock map a model outside has the light of a stock one: the sun its place lets through, and the ambient colour of a unit.
-bool FitLight(ModernPrograms::Light& light) {
-    if (CMap::s_map.filesByNumber) {
-        return false;
-    }
+bool HasOwnLight() {
+    return !CMap::s_map.filesByNumber;
+}
 
+void FitLight(ModernPrograms::Light& light) {
     if (HasSunMaps() && ScreenPassDraw::ShowsSunShadows()) {
         ViewFrame::FitToGameShadows(light);
     }
-
-    return true;
 }
 
 bool FindFrame(const C44Matrix& toView, ModernPrograms::SceneFrame& frame) {
@@ -83,5 +81,5 @@ void ModelScene::Register() {
             // As the renderer of the buildings has it: no maps of the sun without its shadow.
             ways.shadowMaps = ways.shadowMaps && quality.shadows;
         },
-        FitLight, ScreenPassDraw::HasModels });
+        HasOwnLight, FitLight, ScreenPassDraw::HasModels });
 }
