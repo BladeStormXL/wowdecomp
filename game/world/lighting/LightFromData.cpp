@@ -32,12 +32,14 @@ struct Stamp {
 
 /** Every LightData row, by set then by time. */
 std::vector<Stamp> s_stamps;
-/** The maps whose lights are rows of the newer table, in order. */
+/** The maps that have a light whose set of clear weather, above or under water, has LightData rows, in order. */
 std::vector<int32_t> s_newerMaps;
 /** The model of each skybox of the newer file that was asked for, an empty text for none. */
 std::unordered_map<const LightSkyboxRow*, std::string> s_models;
 /** The lights the console was told are left out, in order. */
 std::vector<uint32_t> s_leftOut;
+/** The sets the console was told keep the light of the 3.3.5 bands, in order. */
+std::vector<uint32_t> s_keptBands;
 
 std::span<const Stamp> StampsOf(uint32_t paramsId) {
     const auto first = std::lower_bound(s_stamps.begin(), s_stamps.end(), paramsId, [](const Stamp& stamp, uint32_t id) { return stamp.paramsId < id; });
@@ -419,6 +421,7 @@ void DayNight::IndexLightData() {
     s_newerMaps.clear();
     s_models.clear();
     s_leftOut.clear();
+    s_keptBands.clear();
 
     for (const LightDataRow& row : g_lightDataTable.Rows()) {
         // The time is in the low half of its field; the files have one more bit set above it on every row.
@@ -428,8 +431,13 @@ void DayNight::IndexLightData() {
     std::stable_sort(s_stamps.begin(), s_stamps.end(), [](const Stamp& a, const Stamp& b) { return a.paramsId != b.paramsId ? a.paramsId < b.paramsId : a.time < b.time; });
 
     for (const LightRow& row : g_lightTable.Rows()) {
-        if (g_lightTable.KindOf(row) == Formats::SourceKind::Modern) {
-            s_newerMaps.push_back(row.map);
+        for (const uint32_t set : { 0u, 1u }) {
+            const LightParamsRow* params = ParamsOfLight(row, set);
+
+            if (params && g_lightParamsTable.KindOf(*params) == Formats::SourceKind::Modern) {
+                s_newerMaps.push_back(row.map);
+                break;
+            }
         }
     }
 
@@ -444,24 +452,32 @@ bool DayNight::MapHasNewerLights(int32_t map) {
 const LightParamsRow* DayNight::ParamsOfLight(const LightRow& light, uint32_t set) {
     const uint32_t id = light.params[set];
 
-    if (!id) {
-        return nullptr;
-    }
-
-    if (MapHasNewerLights(light.map)) {
-        const LightParamsRow* params = g_lightParamsTable.FindOf(Formats::SourceKind::Modern, id);
-
-        if (params && HasColors(*params)) {
-            return params;
-        }
-    }
-
-    return ParamsOfId(id);
+    return id ? ParamsOfId(id) : nullptr;
 }
 
 const LightParamsRow* DayNight::ParamsOfId(uint32_t id) {
     const LightParamsRow* params = g_lightParamsTable.Find(id);
-    return params && HasColors(*params) ? params : nullptr;
+
+    if (!params || HasColors(*params)) {
+        return params;
+    }
+
+    // A row of the newer file without a LightData row has no light of its own: the row the 3.3.5 file has for the
+    // id, and its bands, stay the light.
+    const LightParamsRow* older = g_lightParamsTable.FindOf(Formats::SourceKind::Stock, id);
+
+    if (!older || older == params || !HasColors(*older)) {
+        return nullptr;
+    }
+
+    const auto at = std::lower_bound(s_keptBands.begin(), s_keptBands.end(), id);
+
+    if (at == s_keptBands.end() || *at != id) {
+        s_keptBands.insert(at, id);
+        ConsoleWriteA("Set of light %u: its row of the newer table has no LightData row, the bands of the 3.3.5 tables stay its light", WARNING_COLOR, id);
+    }
+
+    return older;
 }
 
 DayNight::LightSets DayNight::SetsOfLight(const LightRow& light, bool underWater) {
@@ -492,10 +508,9 @@ const LightSkyboxRow* DayNight::SkyboxOfParams(const LightParamsRow& params) {
         return nullptr;
     }
 
-    if (g_lightParamsTable.KindOf(params) == Formats::SourceKind::Modern) {
-        if (const LightSkyboxRow* skybox = g_lightSkyboxTable.FindOf(Formats::SourceKind::Modern, params.lightSkyboxId)) {
-            return skybox;
-        }
+    // The row of the same kind of file as the set first: a set of the 3.3.5 file names its skybox by a path.
+    if (const LightSkyboxRow* skybox = g_lightSkyboxTable.FindOf(g_lightParamsTable.KindOf(params), params.lightSkyboxId)) {
+        return skybox;
     }
 
     return g_lightSkyboxTable.Find(params.lightSkyboxId);
@@ -620,7 +635,8 @@ uint32_t DayNight::LightCoversAt(const C3Vector& place, int32_t time, bool under
 
     const LightRow* whole = DayNight::g_areaLights.m_data[0].m_rec;
 
-    if (whole && MapHasNewerLights(whole->map)) {
+    // The light of the whole map when it is one of the map itself: light 1 stands in on a map that has none.
+    if (whole && whole->map == DayNight::s_mapId && MapHasNewerLights(whole->map)) {
         const LightSets sets = SetsOfLight(*whole, underWater);
 
         if (sets.clear) {
