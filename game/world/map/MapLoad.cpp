@@ -1,6 +1,7 @@
 #include "game/world/buildings/BuildingData.h"
 #include "game/world/terrain/TerrainRead.h"
 #include "game/world/map/MapLoad.h"
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -383,7 +384,17 @@ CMapDoodadDef* CMap::CreateDoodadDef(uint32_t doodadRef, const BuildingDoodad* d
 
     CImVector limit;
     *reinterpret_cast<uint32_t*>(&limit) = MIN_DOODAD_DIRCOLOR;
-    doodadDef->AdjustLightmap(&def->color, &doodadDef->m2DiffuseColor, limit, &doodadDef->m2AmbientColor, MAX_AMBIENT);
+    // The colour the furniture of a room is lit with, multiplied by what a newer building gives for it. The alpha is not a colour.
+    CImVector color = def->color;
+
+    if (def->colorScale != 1.0f) {
+        const auto scaled = [def](uint8_t value) { return static_cast<uint8_t>(std::clamp(static_cast<float>(value) * def->colorScale, 0.0f, 255.0f)); };
+        color.r = scaled(color.r);
+        color.g = scaled(color.g);
+        color.b = scaled(color.b);
+    }
+
+    doodadDef->AdjustLightmap(&color, &doodadDef->m2DiffuseColor, limit, &doodadDef->m2AmbientColor, MAX_AMBIENT);
 
     CM2Model* model = World::s_m2Scene->CreateModel(name, CM2Model::INSTANCE_INITIALIZE_ON_DEMAND);
     doodadDef->model = model;
