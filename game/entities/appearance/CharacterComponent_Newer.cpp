@@ -252,6 +252,7 @@ void CCharacterComponent::ChooseNewer() {
         }
     }
 
+    this->m_data.model2->SetBoneSets(newer.look.parts.boneSets);
     newer.chosen = true;
 }
 

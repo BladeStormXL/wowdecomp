@@ -973,12 +973,12 @@ struct ModelSequenceKeys {
     }
 };
 
-/** A set of bones (.bone): matrices that take the place of those of some bones, for a look of a character. */
+/** A set of bones (.bone): a pose of some of the bones of a skeleton, for a look of a character. */
 struct BoneSetData {
     ModelBlock block;
 
-    /// Numbers of bones, kept as the file has them: the reader does not know the skeleton they are for.
+    /// Numbers of bones in the skeleton, each more than the one before. The reader does not know the skeleton: one may be past its end.
     std::span<const uint16_t> bones;
-    /// One for each bone: four rows of four numbers, as the file has them.
+    /// One for each bone: four rows of four numbers, the last one the move. The last column is 0, 0, 0, 1.
     std::span<const float> matrices;
 };
