@@ -4,7 +4,10 @@
 #include "game/data/db/DBClient.h"
 #include "game/ecs/Ecs.h"
 #include "game/entities/manager/ObjectMgrClient.h"
+#include "game/entities/effects/Effect_C.h"
+#include "game/entities/effects/Missile_C.h"
 #include "game/entities/objects/Types.h"
+#include "game/entities/units/AuraData.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/UnitCombat_C.h"
@@ -12,6 +15,9 @@
 #include "game/entities/vehicles/VehiclePassenger_C.h"
 #include "game/entities/vehicles/Vehicle_C.h"
 #include "game/network/Types.h"
+#include "game/spells/PendingSpellCastData.h"
+#include "game/spells/SpellEnums.h"
+#include "game/spells/Types.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/sound/SoundInterface2Internal.h"
 #include "game/ui/framework/GameUI.h"
@@ -49,6 +55,7 @@ static Thing s_wolf, s_bear, s_spirit, s_guard, s_hound, s_friend;
 static std::vector<Thing> s_pack;
 static Thing s_cart, s_rider;
 static bool s_listening;
+static bool s_showEffects;
 
 // A point in front of the character, `front` yards away and `side` to its left.
 static void At(float front, float side, float& x, float& y) {
@@ -242,6 +249,21 @@ static const ATTACKROUNDINFO& RoundOf(CGUnit_C* unit) {
     return unit->AttackRound();
 }
 
+// The effects and the missiles a unit holds: the heads of its lists, and how many spell visuals wait for their time.
+struct Held {
+    const CEffect* fishingLine;
+    const CEffect* auras;
+    const CEffect* procs;
+    const CMissile* toFire;
+    const CMissile* stuck;
+    const CEffect* mount;
+    uint32_t later;
+};
+
+static Held HeldBy(CGUnit_C* unit) {
+    return { unit->m_fishingLineEffect, unit->m_auraEffects, unit->m_procEffects, unit->m_missileList, unit->m_pendingMissiles, unit->m_mountTransitionEffect, unit->m_delayedSpellVisualKits.m_count };
+}
+
 static const char* const SOUND_NAMES[5] = { "the greeting", "the cry", "the order", "the emote", "the hum" };
 
 // One of the five sounds a unit holds.
@@ -365,6 +387,44 @@ static void Show() {
                 if (round.attacker.m_guid || round.victim.m_guid) {
                     Trace("  round of %s%s: %s on %s, hit %08X, damage %d, state %u, blocked %u", NameOf(guid).c_str(), where, NameOf(round.attacker.m_guid).c_str(), NameOf(round.victim.m_guid).c_str(),
                         round.hitInfo, round.damage, static_cast<uint32_t>(round.victimState), round.blocked);
+                }
+
+                if (s_showEffects) {
+                    Held held = HeldBy(unit);
+                    std::string text;
+                    char one[64];
+
+                    for (const CEffect* effect = held.auras; effect; effect = effect->m_next) {
+                        snprintf(one, sizeof(one), " [fade of spell %u to %.2f]", effect->m_spellId, effect->m_alpha);
+                        text += one;
+                    }
+
+                    for (const CEffect* effect = held.procs; effect; effect = effect->m_next) {
+                        snprintf(one, sizeof(one), " [tint of spell %u]", effect->m_spellId);
+                        text += one;
+                    }
+
+                    for (const CMissile* missile = held.toFire; missile; missile = missile->m_next) {
+                        snprintf(one, sizeof(one), " [missile to fire of spell %u, cast %u]", missile->m_spellID, missile->m_castID);
+                        text += one;
+                    }
+
+                    for (const CMissile* missile = held.stuck; missile; missile = missile->m_next) {
+                        snprintf(one, sizeof(one), " [missile stuck of spell %u]", missile->m_spellID);
+                        text += one;
+                    }
+
+                    if (held.fishingLine) {
+                        text += " [a fishing line]";
+                    }
+
+                    if (held.mount) {
+                        text += " [a mount that appears]";
+                    }
+
+                    if (!text.empty()) {
+                        Trace("  %s%s holds:%s", NameOf(guid).c_str(), where, text.c_str());
+                    }
                 }
 
                 if (const CVehicle_C* vehicle = unit->m_vehicle) {
@@ -1174,5 +1234,158 @@ static void SceneRare(Script& script) {
     StepsQuit(script);
 }
 
+// ---- Effects and missiles.
+
+// PendingSpellCast::OnSpellStartPacket and OnSpellGo, as the scene of the auras sends them.
+static void SendCast(uint64_t caster, uint32_t spell, uint32_t castTimeMs, uint64_t target) {
+    Out out;
+    out.Packed(caster).Packed(caster).U8(0).U32(spell).U32(PendingSpellCastData::CAST_NONE).U32(castTimeMs);
+    out.U32(static_cast<uint32_t>(SPELL_TARGET_TYPE::TARGET_FLAG_UNIT)).Packed(target);
+    out.Send(SMSG_SPELL_START);
+}
+
+static void SendGo(uint64_t caster, uint32_t spell, uint64_t target) {
+    Out out;
+    out.Packed(caster).Packed(caster).U8(0).U32(spell).U32(PendingSpellCastData::CAST_NONE).U32(ClockNow());
+    out.U8(1).U64(target).U8(0);
+    out.U32(static_cast<uint32_t>(SPELL_TARGET_TYPE::TARGET_FLAG_UNIT)).Packed(target);
+    out.Send(SMSG_SPELL_GO);
+}
+
+// The first spell that applies an aura whose visual, while the aura lasts, does this to the model of the unit.
+static uint32_t AuraThatDoes(SPELL_VISUAL_CHAR_PROC what) {
+    for (int32_t id = 1; id < 80000; id++) {
+        SpellRec spell;
+
+        if (!g_spellDB.GetRecord(id, &spell) || spell.m_effect[0] != SPELL_EFFECT_APPLY_AURA || !spell.m_spellVisualID[0] || (spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_PASSIVE)) {
+            continue;
+        }
+
+        const SpellVisualRec* visual = g_spellVisualDB.GetRecord(spell.m_spellVisualID[0]);
+        const SpellVisualKitRec* kit = visual && visual->m_stateKit ? g_spellVisualKitDB.GetRecord(visual->m_stateKit) : nullptr;
+
+        if (!kit || visual->m_hasMissile || visual->m_precastKit || visual->m_castKit || visual->m_impactKit) {
+            continue;
+        }
+
+        uint32_t procs = 0;
+        bool found = false;
+
+        for (int32_t i = 0; i < NUM_SPELL_VISUAL_CHAR_PROCS; i++) {
+            procs += kit->m_charProc[i] != SPELL_VISUAL_CHAR_PROC_NONE ? 1 : 0;
+            found = found || kit->m_charProc[i] == what;
+        }
+
+        if (found && procs == 1) {
+            return static_cast<uint32_t>(id);
+        }
+    }
+
+    return 0;
+}
+
+static const uint32_t SPELL_WITH_MISSILE = 133;
+static const uint8_t AURA_SHOWN = AURA_FLAG_EFFECT_0 | AURA_FLAG_SELF_CAST;
+static uint32_t s_fadeSpell, s_tintSpell;
+
+static void GiveEffects() {
+    SendCast(s_wolf.guid, SPELL_WITH_MISSILE, 30000, s_bear.guid);
+    SendAuras(s_spirit.guid, { { 0, s_fadeSpell, AURA_SHOWN, 80, 1, 0, 0 }, { 1, s_tintSpell, AURA_SHOWN, 80, 1, 0, 0 } }, true);
+    SendAuras(s_hound.guid, { { 0, s_tintSpell, AURA_SHOWN, 80, 1, 0, 0 } }, true);
+
+    for (const Thing& one : s_pack) {
+        SendCast(one.guid, SPELL_WITH_MISSILE, 30000, s_bear.guid);
+        SendAuras(one.guid, { { 0, s_fadeSpell, AURA_SHOWN, 80, 1, 0, 0 } }, true);
+    }
+}
+
+static void SceneRareEffects(Script& script) {
+    BuildPlayer(0, 1519, PLACE[0], PLACE[1], PLACE[2], PLACE[3]);
+    s_place = PLACE;
+    s_listening = false;
+    s_showEffects = true;
+    s_cart = Thing();
+    s_rider = Thing();
+    StepsEnterWorld(script);
+    script.After(500, "the settings of the scene", [] {
+        SetUp();
+        s_fadeSpell = AuraThatDoes(SPELL_VISUAL_CHAR_PROC_ALPHA);
+        s_tintSpell = AuraThatDoes(SPELL_VISUAL_CHAR_PROC_COLOR_TINT);
+        Trace("spells: an aura that fades its unit %u, one that tints it %u", s_fadeSpell, s_tintSpell);
+        Check(s_fadeSpell && s_tintSpell, "the files of the game have an aura for each");
+    });
+    StepsPeople(script);
+    uint64_t self = g_server.player.guid;
+
+    // ---- Missiles.
+    Step(script, 1000, "the wolf starts a cast of 3 s on the bear", [] { SendCast(s_wolf.guid, SPELL_WITH_MISSILE, 3000, s_bear.guid); });
+    Step(script, 100, "the spell goes", [] { SendGo(s_wolf.guid, SPELL_WITH_MISSILE, s_bear.guid); });
+    Step(script, 5000, "the missile has landed", [] {});
+    Step(script, 100, "the spell goes again, with no cast before", [] { SendGo(s_wolf.guid, SPELL_WITH_MISSILE, s_bear.guid); });
+    Step(script, 5000, "the missile has landed", [] {});
+    Step(script, 1000, "the wolf starts a cast and goes out of range", [] {
+        SendCast(s_wolf.guid, SPELL_WITH_MISSILE, 3000, s_bear.guid);
+        Update().OutOfRange({ s_wolf.guid }).Send();
+    });
+    Step(script, 3000, "the wolf returns", [] { Update().Create(s_wolf).Send(); });
+    Step(script, 1000, "the wolf starts a cast, then is destroyed", [] { SendCast(s_wolf.guid, SPELL_WITH_MISSILE, 3000, s_bear.guid); });
+    Step(script, 1000, "destroyed", [] { SendDestroy(s_wolf.guid, false); });
+    Step(script, 3000, "a new wolf", [] { Update().Create(s_wolf, true).Send(); });
+    Step(script, 100, "the bear casts at the wolf, which goes out of range while the missile flies", [] { SendGo(s_bear.guid, SPELL_WITH_MISSILE, s_wolf.guid); });
+    Step(script, 5000, "out of range", [] { Update().OutOfRange({ s_wolf.guid }).Send(); });
+    Step(script, 3000, "the wolf returns", [] { Update().Create(s_wolf).Send(); });
+    Step(script, 100, "the bear casts at the wolf, and is destroyed while the missile flies", [] { SendGo(s_bear.guid, SPELL_WITH_MISSILE, s_wolf.guid); });
+    Step(script, 5000, "destroyed", [] { SendDestroy(s_bear.guid, false); });
+    Step(script, 3000, "a new bear", [] { Update().Create(s_bear, true).Send(); });
+    Step(script, 100, "the wolf casts at the character", [self] { SendGo(s_wolf.guid, SPELL_WITH_MISSILE, self); });
+    Step(script, 5000, "the missile has landed", [] {});
+    Step(script, 1000, "the wolf dies in the middle of a cast", [] {
+        SendCast(s_wolf.guid, SPELL_WITH_MISSILE, 3000, s_bear.guid);
+        Change(s_wolf, F_UNIT_HEALTH, 0);
+    });
+    Step(script, 3000, "and lives again", [] { Change(s_wolf, F_UNIT_HEALTH, s_wolf.Get(F_UNIT_MAXHEALTH)); });
+
+    // ---- What an aura does to the model of its unit.
+    Step(script, 1000, "the spirit gets an aura that fades it", [] { SendAuras(s_spirit.guid, { { 0, s_fadeSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false); });
+    Step(script, 1000, "and one that tints it", [] { SendAuras(s_spirit.guid, { { 1, s_tintSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false); });
+    Step(script, 1000, "the one that fades it goes", [] { SendAuras(s_spirit.guid, { { 0, 0, 0, 0, 0, 0, 0 } }, false); });
+    Step(script, 1000, "and the other", [] { SendAuras(s_spirit.guid, { { 1, 0, 0, 0, 0, 0, 0 } }, false); });
+    Step(script, 1000, "both again", [] { SendAuras(s_spirit.guid, { { 0, s_fadeSpell, AURA_SHOWN, 80, 1, 0, 0 }, { 1, s_tintSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false); });
+    Step(script, 1000, "the spirit goes out of range with both", [] { Update().OutOfRange({ s_spirit.guid }).Send(); });
+    Step(script, 3000, "the spirit returns with both", [] {
+        Update().Create(s_spirit).Send();
+        SendAuras(s_spirit.guid, { { 0, s_fadeSpell, AURA_SHOWN, 80, 1, 0, 0 }, { 1, s_tintSpell, AURA_SHOWN, 80, 1, 0, 0 } }, true);
+    });
+    Step(script, 1000, "the spirit is destroyed with both", [] { SendDestroy(s_spirit.guid, false); });
+    Step(script, 3000, "a new spirit, with none", [] { Update().Create(s_spirit, true).Send(); });
+    Step(script, 1000, "the character gets both", [self] { SendAuras(self, { { 0, s_fadeSpell, AURA_SHOWN, 80, 1, 0, 0 }, { 1, s_tintSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false); });
+    Step(script, 1000, "and loses both", [self] { SendAuras(self, { { 0, 0, 0, 0, 0, 0, 0 }, { 1, 0, 0, 0, 0, 0, 0 } }, false); });
+
+    // ---- Another map, then away, while units hold all of it.
+    Step(script, 1000, "units cast and have their auras", GiveEffects);
+    script.After(50, "the server moves the character to another map", [] {
+        Drain();
+        s_place = OTHER_PLACE;
+        ServerChangeMap(1, OTHER_PLACE[0], OTHER_PLACE[1], OTHER_PLACE[2], OTHER_PLACE[3]);
+    });
+    script.When("the character is on the other map", [] { return InWorld() && MapOfManager() == 1 && HasObject(g_server.player.guid); }, 120000, [] {
+        Drain();
+        CheckEntities("on the other map");
+    });
+    StepsPeople(script);
+    Step(script, 1000, "units cast and have their auras; two are out of range", [] {
+        GiveEffects();
+        Update().OutOfRange({ s_pack[0].guid, s_spirit.guid }).Send();
+    });
+    script.After(50, "the character leaves", [] {
+        Drain();
+        s_listening = false;
+    });
+    StepsLogout(script);
+    script.After(200, "nothing of the units is left", CheckNothingLeft);
+    StepsQuit(script);
+}
+
 static ArgumentEntry s_part("part");
+static SceneEntry s_rareEffects("rare-effects", "the effects and the missiles units hold: casts with a missile, auras that fade or tint their unit; units that go, return, die; another map; a character that leaves", SceneRareEffects);
 static SceneEntry s_rare("rare", "what few units have, as an addon and a player meet it: threat lists, rounds of a fight, sounds; units that go, return, die; the interface loaded again; another map; a logout", SceneRare);
