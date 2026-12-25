@@ -17,6 +17,7 @@
 #include "engine/ui/xml/FrameXML.h"
 #include "engine/ui/xml/LoadListener.h"
 #include "engine/ui/xml/XMLTree.h"
+#include "third-party/lua-5.1/src/ldo.h"
 #include "third-party/lua-5.1/src/lstate.h"
 #include "tools/ext-tables-test/Checks.h"
 #include "tools/ext-tables-test/Scripts.h"
@@ -655,6 +656,193 @@ static void MomentCases() {
     }
 }
 
+// The node of a template that is in place, with its taint, and whether it is being loaded.
+struct Template {
+    XMLNode* node = nullptr;
+    const char* taint = nullptr;
+    bool locked = false;
+
+    explicit Template(const char* name) {
+        this->node = FrameXML_AcquireHashNode(name, this->taint, this->locked);
+
+        if (this->node && !this->locked) {
+            FrameXML_ReleaseHashNode(name);
+        }
+    }
+};
+
+// What takes the memory of an object destroyed: the next one of its kind. The load must leave it alone.
+static void DestroyedCases() {
+    Case("xml: a texture destroyed in its own animations, a group between two of them");
+    {
+        for (const char* type : { "AnimationGroup", "Alpha" }) {
+            for (uint32_t when = EXT_XML_BEFORE; when <= EXT_XML_WHOLE; when++) {
+                bool done = false;
+                int after = 0;
+                SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+                    after += done && strcmp(s_widgets.type(widget), "Frame") != 0;
+
+                    if (!done && moment == when && !strcmp(s_widgets.type(widget), type)) {
+                        done = true;
+                        Run("local dead = XDeadIn[0]; XDrop:SetNormalTexture(XDeadIn); XDrop:SetNormalTexture(XDrop:CreateTexture()); X_HEIR = XDrop:CreateTexture(); X_SAME = tostring(dead == X_HEIR[0])");
+                    }
+                });
+                LoadUi("<Frame><Layers><Layer><Texture name=\"XDeadIn\" hidden=\"true\"><Animations><AnimationGroup><Alpha change=\"1\"/><Alpha change=\"1\"/></AnimationGroup><AnimationGroup/></Animations></Texture></Layer></Layers></Frame>");
+                SetNothing();
+                Run("X_R = tostring(X_HEIR:IsShown())");
+                // Nothing more of the texture is told, and nothing of its element is given to the other one.
+                CHECK(done && String("X_SAME") == "true" && after == 0 && String("X_R") == "1");
+            }
+        }
+
+        CHECK(Number("ERRS") == -12345);
+    }
+
+    Case("xml: the text of a button destroyed after its load");
+    {
+        bool done = false;
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            if (!done && moment == EXT_XML_BEFORE && s_widgets.name(widget) && !strcmp(s_widgets.name(widget), "XBareTex")) {
+                done = true;
+                Run("local dead = XBareText[0]; XDrop:SetFontString(XBareText); XDrop:SetFontString(XDrop:CreateFontString()); X_HEIR = XDrop:CreateFontString(); X_SAME = tostring(dead == X_HEIR[0])");
+            }
+        });
+        LoadUi("<Button name=\"XBare\"><ButtonText name=\"XBareText\"/><NormalTexture name=\"XBareTex\"/></Button>");
+        SetNothing();
+        Run("X_R = type(XBare:GetFontString()) .. type(XBare:GetNormalTexture())");
+        CHECK(done && String("X_SAME") == "true" && String("X_R") == "niltable");
+        CHECK(Number("ERRS") == -12345);
+    }
+
+    Case("xml: a texture replaced during its load, the other one kept");
+    {
+        // The value texture of a ColorSelect needs a device that makes textures.
+        struct Place { const char* frame; const char* element; const char* methods; };
+
+        for (const Place& place : { Place{ "Button", "NormalTexture", "NormalTexture" }, Place{ "Button", "PushedTexture", "PushedTexture" }, Place{ "Button", "DisabledTexture", "DisabledTexture" }, Place{ "Button", "HighlightTexture", "HighlightTexture" }, Place{ "CheckButton", "CheckedTexture", "CheckedTexture" }, Place{ "CheckButton", "DisabledCheckedTexture", "DisabledCheckedTexture" }, Place{ "Slider", "ThumbTexture", "ThumbTexture" }, Place{ "StatusBar", "BarTexture", "StatusBarTexture" }, Place{ "ColorSelect", "ColorWheelTexture", "ColorWheelTexture" }, Place{ "ColorSelect", "ColorWheelThumbTexture", "ColorWheelThumbTexture" }, Place{ "ColorSelect", "ColorValueThumbTexture", "ColorValueThumbTexture" } }) {
+            for (uint32_t when = EXT_XML_BEFORE; when <= EXT_XML_WHOLE; when++) {
+                uint64_t dead = 0;
+                uint64_t other = 0;
+                std::string set = std::string("XKeeper:Set") + place.methods;
+                // The first object of a name keeps it.
+                Run("XKeeper, XKeeperOld = nil, nil");
+                SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+                    if (!dead && moment == when && !strcmp(s_widgets.type(widget), "Texture")) {
+                        dead = widget;
+                        Run(set + "(XKeeperOld); X_NEW = XKeeper:CreateTexture(); " + set + "(X_NEW)");
+                        other = WidgetOfGlobal("X_NEW");
+                    }
+                });
+                LoadUi(std::string("<") + place.frame + " name=\"XKeeper\"><" + place.element + " name=\"XKeeperOld\"/></" + place.frame + ">");
+                SetNothing();
+                Run(std::string("X_R = tostring(XKeeper:Get") + place.methods + "() == X_NEW)");
+
+                if (s_widgets.alive(dead) || !s_widgets.alive(other) || String("X_R") != "true") {
+                    printf("    %s %s, moment %u: %s\n", place.frame, place.element, when, String("X_R").c_str());
+                }
+
+                CHECK(dead && !s_widgets.alive(dead) && s_widgets.alive(other) && String("X_R") == "true");
+            }
+        }
+
+        CHECK(Number("ERRS") == -12345);
+    }
+}
+
+// ---- A template while it is loaded
+
+static std::function<void()> s_inside;
+
+static int Inside(lua_State*) {
+    s_inside();
+    return 0;
+}
+
+static void DefineOther(const char* elements, const char* taint) {
+    LoadText("Interface\\Xml\\Other.xml", std::string("<Ui>") + elements + "</Ui>", taint);
+}
+
+static void BusyCases() {
+    FrameScript_RegisterFunction("XmlInside", Inside);
+
+    Case("xml: a template of an addon that the client defines while it is loaded");
+    {
+        LoadUi("<Frame name=\"XSwap\" virtual=\"true\"><Frames><Frame name=\"XSwapA\"><Scripts><OnLoad>XmlInside()</OnLoad></Scripts></Frame><Frame name=\"XSwapB\"/></Frames></Frame>", "AddonW");
+        XMLNode* old = Template("XSwap").node;
+        int calls = 0;
+        s_inside = [&] {
+            calls++;
+            DefineOther("<Frame name=\"XSwap\" virtual=\"true\"><Frames><Frame name=\"XSwapNew\"/></Frames></Frame>", nullptr);
+            // The one that is loaded stays, and no later one takes the place of the one that waits.
+            CHECK(Template("XSwap").node == old && Template("XSwap").locked);
+            DefineOther("<Frame name=\"XSwap\" virtual=\"true\"><Frames><Frame name=\"XSwapThird\"/></Frames></Frame>", nullptr);
+            DefineOther("<Frame name=\"XSwap\" virtual=\"true\"><Frames><Frame name=\"XSwapThird\"/></Frames></Frame>", "AddonZ");
+            CHECK(Template("XSwap").node == old && Template("XSwap").locked);
+        };
+        Run("CreateFrame('Frame', 'XSwapUser', nil, 'XSwap'); X_R = type(XSwapA) .. type(XSwapB) .. type(XSwapNew)");
+        CHECK(calls == 1 && String("X_R") == "tabletablenil");
+        Template found("XSwap");
+        CHECK(found.node && found.node != old && !found.taint && !found.locked);
+        Run("CreateFrame('Frame', 'XSwapUser2', nil, 'XSwap'); X_R = type(XSwapNew) .. type(XSwapThird); X_R2 = tostring(issecurevariable('XSwapNew'))");
+        CHECK(calls == 1 && String("X_R") == "tablenil" && String("X_R2") == "1");
+        // One of an addon takes the place of none, loaded or not.
+        XMLNode* kept = found.node;
+        DefineOther("<Frame name=\"XSwap\" virtual=\"true\"/>", "AddonW");
+        DefineOther("<Frame name=\"XSwap\" virtual=\"true\"/>", nullptr);
+        CHECK(Template("XSwap").node == kept);
+        CHECK(Number("ERRS") == -12345);
+    }
+
+    Case("xml: a script error that jumps over the load of a template leaves none locked");
+    {
+        // The script of the first group makes the table of the texture refuse the key of the second one.
+        const char* refuse = "<AnimationGroup><Scripts><OnLoad>XmlInside(); local t = self:GetParent(); setmetatable(t, { __newindex = function() error('no key') end, __index = getmetatable(t).__index })</OnLoad></Scripts></AnimationGroup><AnimationGroup parentKey=\"x_key\"/>";
+        LoadUi(std::string("<Texture name=\"XBadIn\" virtual=\"true\"><Animations>") + refuse + "</Animations></Texture>", "AddonW");
+        LoadUi("<Texture name=\"XBadOut\" virtual=\"true\" inherits=\"XBadIn\"/>");
+        XMLNode* old = Template("XBadIn").node;
+        s_inside = [] { CHECK(Template("XBadIn").locked && Template("XBadOut").locked); };
+
+        // The client alone, a script that catches it.
+        for (int run = 0; run < 2; run++) {
+            Run("local ok, message = pcall(X_F.CreateTexture, X_F, nil, 'ARTWORK', 'XBadOut'); X_R = tostring(ok) .. ' ' .. tostring(message)");
+            CHECK(String("X_R").find("false") == 0 && String("X_R").find("no key") != std::string::npos);
+            CHECK(!Template("XBadIn").locked && !Template("XBadOut").locked && !lua_hostdepth);
+        }
+
+        // One more template: the outer ones of the load that goes on stay locked.
+        int result = -1;
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            if (result == -1 && moment == EXT_XML_AFTER) {
+                result = -2;
+                result = s_xml.load_template(widget, "XBadOut");
+                CHECK(!Template("XBadIn").locked && !Template("XBadOut").locked && Template("XHidden").locked && lua_hostdepth == 1);
+            }
+        });
+        Run("X_T = X_F:CreateTexture(nil, 'ARTWORK', 'XHidden'); X_R = type(X_T)");
+        SetNothing();
+        CHECK(result == 0 && String("X_R") == "table" && Number("ERRS") == 1 && !Template("XHidden").locked && !lua_hostdepth);
+        Run("ERRS, ERR = nil, nil");
+
+        // Caught by a script inside the load of another one.
+        LoadUi("<Texture name=\"XRound2\" virtual=\"true\"><Animations><AnimationGroup><Scripts><OnLoad>X_OK = pcall(X_F.CreateTexture, X_F, nil, 'ARTWORK', 'XBadOut'); X_OK2, X_R = pcall(X_F.CreateTexture, X_F, nil, 'ARTWORK', 'XRound2')</OnLoad></Scripts></AnimationGroup></Animations></Texture>");
+        Run("X_T = type(X_F:CreateTexture(nil, 'ARTWORK', 'XRound2'))");
+        CHECK(String("X_T") == "table" && String("X_R").find("Recursively inherited node \"XRound2\"") != std::string::npos);
+        CHECK(!Template("XRound2").locked && !Template("XBadOut").locked && !Template("XBadIn").locked);
+
+        // And one that waited is put in place all the same.
+        s_inside = [&] {
+            DefineOther("<Texture name=\"XBadIn\" virtual=\"true\" hidden=\"true\"/>", nullptr);
+            CHECK(Template("XBadIn").node == old);
+        };
+        Run("X_OK = tostring(pcall(X_F.CreateTexture, X_F, nil, 'ARTWORK', 'XBadOut'))");
+        Template found("XBadIn");
+        CHECK(String("X_OK") == "false" && found.node != old && !found.taint && !found.locked);
+        Run("X_R = tostring(X_F:CreateTexture(nil, 'ARTWORK', 'XBadOut'):IsShown())");
+        CHECK(String("X_R") == "nil" && Number("ERRS") == -12345);
+        Seen();
+    }
+}
+
 // ---- One more template
 
 static uint64_t s_target;
@@ -1078,6 +1266,10 @@ static void SourceCases() {
 
 // ---- What a call leaves as found
 
+static lua_State* s_outer;
+static lua_State* s_raise;
+static int s_reached;
+
 static void CallCases() {
     Case("xml: the functions run as the code of the client, and the taint is put back");
     {
@@ -1148,6 +1340,88 @@ static void CallCases() {
         Run("local f = CreateFrame('Frame', 'XV', nil, 'XFrameT'); X_R = type(f) .. ' ' .. ClientTaint()", "AddonY");
         SetNothing();
         CHECK(Expect(Seen(), "load XV\n") && String("X_R") == "table AddonY" && Number("ERRS") == -12345);
+    }
+
+    Case("xml: a script error raised on a coroutine in the functions");
+    {
+        // The client told by a script that runs in a coroutine, itself resumed by another one: each of the three states
+        // may raise, from the function or from a script it called there.
+        FrameScript_RegisterFunction("XmlOuter", [](lua_State* L) { s_outer = L; return 0; });
+        FrameScript_RegisterFunction("XmlRaise", [](lua_State*) { luaL_error(s_raise, "out of the function"); return 0; });
+        FrameScript_RegisterFunction("XmlInner", [](lua_State* L) {
+            static XMLTree* tree = XMLTree_Load("<Ui><One/></Ui>", 15);
+            XMLNode* root = XMLTree_GetRoot(tree);
+            uint64_t frame = WidgetOfGlobal("X_F");
+            lua_State* states[] = { FrameScript_GetContext(), s_outer, L };
+            CHECK(states[0] != states[1] && states[1] != states[2] && states[0] != states[2]);
+
+            for (lua_State* state : states) {
+                for (lua_State* caller : { static_cast<lua_State*>(nullptr), states[0], states[1], states[2] }) {
+                    for (int which = 0; which < 3; which++) {
+                        struct Now { ptrdiff_t frame; int top; lua_longjmp* handler; ptrdiff_t errfunc; int calls; };
+                        Now before[3];
+
+                        for (int i = 0; i < 3; i++) {
+                            before[i] = { saveci(states[i], states[i]->ci), lua_gettop(states[i]), states[i]->errorJmp, states[i]->errfunc, states[i]->nCcalls };
+                        }
+
+                        Taint taint = TaintNow();
+                        lua_Protected* calls = luaD_protected;
+                        s_raise = state;
+                        auto raise = [&] {
+                            lua_pushstring(L, "left");
+
+                            if (caller) {
+                                lua_getglobal(caller, "X_RAISE");
+                                lua_call(caller, 0, 0);
+                            }
+
+                            luaL_error(state, "out of the function");
+                        };
+                        SetParsed([&](const char*, ext_xml_node*) { raise(); });
+                        SetElement([&](uint32_t, uint64_t, const ext_xml_node*) { raise(); });
+                        SetSource([&](const char*, const char*, size_t, const char**, size_t*) { raise(); return 1; });
+                        size_t size;
+
+                        if (which == 0) {
+                            LoadListener::g_parsed("a.xml", root);
+                        } else if (which == 1) {
+                            CHECK(LoadListener::g_calls.tell(LoadListener::BEFORE_LEVEL, frame, root, nullptr));
+                        } else {
+                            CHECK(!LoadListener::g_source("a.lua", "x", 1, &size));
+                        }
+
+                        s_reached++;
+
+                        for (int i = 0; i < 3; i++) {
+                            CHECK(saveci(states[i], states[i]->ci) == before[i].frame && lua_gettop(states[i]) == before[i].top && states[i]->errorJmp == before[i].handler && states[i]->errfunc == before[i].errfunc && states[i]->nCcalls == before[i].calls);
+                        }
+
+                        CHECK(SameTaint(taint, TaintNow()) && luaD_protected == calls && !ExtensionTables::g_xmlCall && !ExtensionTables::AsideActive());
+                        SetNothing();
+                    }
+                }
+            }
+
+            return 0;
+        });
+        Run("function X_RAISE() local kept = {}; local function deep(n) if n == 0 then XmlRaise() else deep(n - 1); kept[n] = n end end; deep(20) end");
+        ClearLog();
+        s_reached = 0;
+        // The error handler of a script around it is not told.
+        Run("X_HANDLED = 0; X_AT = ''\n"
+            "local inner = coroutine.create(function(a) local b = a + 1; local ok = xpcall(XmlInner, function(e) X_HANDLED = X_HANDLED + 1; return e end); X_AT = X_AT .. tostring(ok) .. b; coroutine.yield(b); X_AT = X_AT .. a; return 'end' end)\n"
+            "local outer = coroutine.create(function() XmlOuter(); local r = tostring(select(2, coroutine.resume(inner, 1))); X_AT = X_AT .. r; r = tostring(select(2, coroutine.resume(inner))); X_AT = X_AT .. r; return 'over' end)\n"
+            "local r = tostring(select(2, coroutine.resume(outer))); X_AT = X_AT .. r .. coroutine.status(outer) .. coroutine.status(inner)");
+        printf("    %d errors caught, the scripts: %s\n", s_reached, String("X_AT").c_str());
+        CHECK(s_reached == 36 && Logged("out of the function") == 36 && Logged("xml: a script error left the function of ") == 36);
+        CHECK(String("X_AT") == "true221endoverdeaddead" && Number("X_HANDLED") == 0 && Number("ERRS") == -12345);
+
+        // A whole object made in a coroutine, with functions that raise on it.
+        SetElement([&](uint32_t, uint64_t, const ext_xml_node*) { luaL_error(s_outer, "out of the function"); });
+        Run("X_R = select(2, coroutine.resume(coroutine.create(function() XmlOuter(); local t = X_F:CreateTexture(nil, 'ARTWORK', 'XTexU'); return type(t) .. floor(t:GetWidth() + 0.5) end)))");
+        SetNothing();
+        CHECK(String("X_R") == "table8" && !lua_hostdepth);
     }
 
     Case("xml: no memory in the functions");
@@ -1262,7 +1536,9 @@ void XmlCases() {
 
     TreeCases();
     MomentCases();
+    DestroyedCases();
     TemplateCases();
+    BusyCases();
     SourceCases();
     CallCases();
     ThreadCases();
