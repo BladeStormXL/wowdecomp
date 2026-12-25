@@ -466,10 +466,19 @@ M2HitRec* CM2Scene::HitTestGeometry(const CM2Model* model, uint32_t pass, const 
     const ModelData& data = model->m_shared->Model();
     const ModelSkin& skin = *model->m_shared->GetSkin();
     const ModelGeometryStore& geometry = *model->m_shared->GetGeometry();
+    const ModelDraws& draws = model->m_shared->GetDraws();
 
     // The batches as the file has them: those the drawing merges into another are among them, and count.
     for (const ModelBatch& batch : skin.batches) {
         if (batch.layer || (batch.flags & ModelBatch::F_NO_HIT_TEST)) {
+            continue;
+        }
+
+        // What nothing draws is not hit: a click would land on a surface the player does not see. Asked of the batch that draws
+        // it; one drawn as a part of another has no answer of its own and is hit.
+        const uint32_t drawn = draws.numbers[&batch - skin.batches.data()];
+
+        if (drawn != ModelDraws::NONE && draws.leftOut[drawn]) {
             continue;
         }
 
@@ -904,7 +913,8 @@ namespace {
         uint32_t firstItem;
         uint32_t counts[ELEMENT_LIST_COUNT];
         uint32_t additiveCount;
-        uint32_t withoutProgram; // Batches that would be seen, but that nothing draws.
+        uint32_t withoutProgram; // Batches that would be seen, but that nothing draws as the model is now.
+        uint32_t late; // Batches a group draws, whose record was not there yet.
     };
 
     /**
@@ -1376,14 +1386,17 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
     }
 
     uint32_t withoutProgram = 0;
+    uint32_t late = 0;
 
     for (uint32_t i = 0; i < blocks; i++) {
         additiveCount += s_elementBlocks.m_data[i].additiveCount;
         withoutProgram += s_elementBlocks.m_data[i].withoutProgram;
+        late += s_elementBlocks.m_data[i].late;
     }
 
     if (WorldRenderer* const renderer = g_theGxDevicePtr->World()) {
         renderer->CountWithoutProgram(withoutProgram);
+        renderer->CountLeftOut(late);
     }
 }
 
@@ -1439,7 +1452,8 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         const ModelFileMaterial& material = data.materials[batch.material];
         BOOL projected = (batch.flags & ModelBatch::F_PROJECTED_TEXTURE) && this->m_projectTextureCallback;
         int32_t transparent = CM2Model::IsBatchTransparent(data, batch, alpha);
-        CShaderEffect* effect = draws.effects[model->GetDrawnPart(i)];
+        const uint32_t part = model->GetDrawnPart(i);
+        CShaderEffect* effect = draws.effects[part];
         const ModelMaterial record = grouped && !projected && !transparent ? model->GetMaterial(i, section) : ModelMaterial();
         const bool filePrograms = byFile && !projected;
 
@@ -1448,9 +1462,11 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
             transparent = 1;
         }
 
-        // The formulas are for those that go to the groups alone.
+        // The formulas are for those that go to the groups alone. One of them whose record is only late is drawn by a later frame; the
+        // others are not, as long as the model fades or stands outside the groups.
         if (!filePrograms && !effect && !record.number.value) {
-            writer.m_block.withoutProgram++;
+            const bool late = grouped && !projected && !transparent && !draws.leftOut[part];
+            (late ? writer.m_block.late : writer.m_block.withoutProgram)++;
             continue;
         }
 

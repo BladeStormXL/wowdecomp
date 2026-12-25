@@ -55,6 +55,7 @@ class Frames {
     void Retire(Buffer& buffer);
     void Retire(Image& image);
     void Retire(VkImageView view);
+    void Retire(VkBufferView view);
     void Retire(VkPipeline pipeline);
     /// The same for a buffer the GPU is done with already.
     void Release(Buffer& buffer);
@@ -91,6 +92,7 @@ class Frames {
         Buffer buffer;
         Image image;
         VkImageView view = VK_NULL_HANDLE;
+        VkBufferView bufferView = VK_NULL_HANDLE;
         VkPipeline pipeline = VK_NULL_HANDLE;
     };
 

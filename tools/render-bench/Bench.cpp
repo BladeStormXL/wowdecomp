@@ -831,6 +831,8 @@ static void OpenScene() {
     s_sceneStart = ClockRealSeconds();
 
     if (s_options.memory) {
+        // What the place before holds while it is shown, then what stays once it is left.
+        WorldPrintMemory("before leaving");
         WorldClose();
         WorldPrintMemory(scene.name.c_str());
     }

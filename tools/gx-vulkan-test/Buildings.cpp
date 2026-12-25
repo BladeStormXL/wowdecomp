@@ -416,29 +416,6 @@ void CheckBegin(Test& test, const Files& files) {
     test.frames.Submit();
 }
 
-void CheckNoFiles(Test& test, const Bytes& vertex) {
-    const uint32_t lines = s_logLines;
-
-    // No file, one of the two, and one that is no program at all.
-    for (const Files& files : { Files(), Files{ { TranslatedPrograms::FileName("uber", Stage::Vertex), vertex } }, Files{ { TranslatedPrograms::FileName("uber", Stage::Vertex), vertex }, { TranslatedPrograms::FileName("uber", Stage::Pixel), Bytes(100) } } }) {
-        Scene scene(test, MakePrograms(files));
-        Wall* const walls[] = { &scene.AddWall() };
-        const Clock::time_point start = Clock::now();
-
-        while (scene.m_buildings.LeftOut().refused != 1 && MillisecondsSince(start) < 20000.0) {
-            scene.Prepare(walls);
-            test.frames.Submit();
-        }
-
-        if (scene.m_buildings.LeftOut().refused != 1 || scene.m_buildings.CanDraw(0)) {
-            Expect(false, "without the player's files every wall is left to the caller, and nothing is said");
-            return;
-        }
-    }
-
-    Expect(s_logLines == lines, "without the player's files every wall is left to the caller, and nothing is said");
-}
-
 void CheckVertices(Test& test, const Files& files) {
     Scene scene(test, MakePrograms(files));
     Wall& wall = scene.AddWall();
@@ -548,6 +525,9 @@ void CheckLampCells() {
     uint32_t reached = 0;
     uint32_t missed = 0;
     uint32_t listed = 0;
+    uint32_t leftOut = 0;
+    const auto comes = [&](const Modern::BuildingLamp& lamp) { return ReachesView(frame, lamp); };
+    const auto coming = std::ranges::count_if(lamps, comes);
 
     for (uint32_t i = 0; i < 400000; i++) {
         const float column = next();
@@ -570,6 +550,7 @@ void CheckLampCells() {
             const float away = std::sqrt((along(0) - x) * (along(0) - x) + (along(1) - y) * (along(1) - y) + (along(2) - z) * (along(2) - z));
             const bool isListed = std::find(list + 1, list + 1 + list[0], number) != list + 1 + list[0];
             reached += away < lamps[number].end * 0.999f;
+            leftOut += away < lamps[number].end * 0.999f && !comes(lamps[number]);
             missed += away < lamps[number].end * 0.999f && !isListed;
             missed += isListed && (slice < slices.first || slice >= slices.last);
             listed += isListed;
@@ -578,6 +559,7 @@ void CheckLampCells() {
 
     printf("  %u places in reach of a lamp, %u in a cell that names one\n", reached, listed);
     Expect(reached > 1000 && !missed && listed < reached * 3, "a cell names each lamp that reaches a place of it, and few others");
+    Expect(!leftOut && coming > 0 && coming < std::ssize(lamps), "a lamp that lights a place in view comes into the view, and some of them do not");
 
     // More than a cell holds.
     lamps = std::vector<Modern::BuildingLamp>(40, lamps[0]);
@@ -693,6 +675,65 @@ class Maps {
     std::array<Image, SunMapsView::MOST> m_images;
 };
 
+/// Frames without a picture. @return whether the memory of the last one went, and not before its time
+bool GivesMemoryBack(Scene& scene) {
+    const Clock::time_point now = Clock::now();
+    // The first one still sees the last picture.
+    scene.m_buildings.Update(now);
+    scene.m_buildings.Update(now);
+    scene.m_buildings.Update(now + std::chrono::seconds(9));
+    const Buildings::Use kept = scene.m_buildings.InUse();
+    const VkDeviceSize maps = scene.m_buildings.Sun().Bytes();
+    scene.m_buildings.Update(now + std::chrono::seconds(10));
+    const Buildings::Use left = scene.m_buildings.InUse();
+    printf("  %.1f MB, %.1f of them the maps of the sun; %u bytes after 10 seconds\n", static_cast<double>(kept.bytes) / (1 << 20), static_cast<double>(maps) / (1 << 20), static_cast<uint32_t>(left.bytes));
+    // What stands for the lists vertices do not have stays.
+    constexpr VkDeviceSize LITTLE = 1024;
+    return kept.bytes > LITTLE && maps && left.bytes < LITTLE && !left.items && !scene.m_buildings.Sun().Bytes();
+}
+
+void CheckNoFiles(Test& test, const Bytes& vertex) {
+    const uint32_t lines = s_logLines;
+    Maps maps(test);
+
+    // No file, one of the two, and one that is no program at all.
+    for (const Files& files : { Files(), Files{ { TranslatedPrograms::FileName("uber", Stage::Vertex), vertex } }, Files{ { TranslatedPrograms::FileName("uber", Stage::Vertex), vertex }, { TranslatedPrograms::FileName("uber", Stage::Pixel), Bytes(100) } } }) {
+        Scene scene(test, MakePrograms(files));
+        Wall* const walls[] = { &scene.AddWall() };
+        scene.m_picture.ways.shadowMaps = true;
+        scene.m_picture.sun = maps.view;
+        const Clock::time_point start = Clock::now();
+        // They may be known to be missing in the first frame already.
+        bool hadMemory = false;
+
+        while (scene.m_buildings.LeftOut().refused != 1 && MillisecondsSince(start) < 20000.0) {
+            scene.Prepare(walls);
+            hadMemory |= scene.m_buildings.Sun().Bytes() != 0;
+            test.frames.Submit();
+        }
+
+        scene.Prepare(walls);
+        test.frames.Submit();
+        const bool hasNone = hadMemory ? GivesMemoryBack(scene) : !scene.m_buildings.InUse().bytes;
+        // One picture now and then asks again.
+        scene.Prepare(walls);
+        test.frames.Submit();
+
+        if (!hasNone || scene.m_buildings.Sun().Bytes()) {
+            Expect(false, "without the player's files the buildings keep no memory");
+            return;
+        }
+
+        if (scene.m_buildings.LeftOut().refused != 1 || scene.m_buildings.CanDraw(0)) {
+            Expect(false, "without the player's files every wall is left to the caller, and nothing is said");
+            return;
+        }
+    }
+
+    Expect(s_logLines == lines, "without the player's files every wall is left to the caller, and nothing is said");
+    Expect(true, "without the player's files the buildings keep no memory");
+}
+
 void CheckSunMaps(Test& test, const Files& files) {
     const uint32_t lines = s_logLines;
     Maps maps(test);
@@ -743,6 +784,8 @@ void CheckSunMaps(Test& test, const Files& files) {
     scene.m_picture.sun.count = 1;
     maps.Fill(0, std::array{ Maps::Box{ { { 0, 0 }, { SIDE, SIDE } }, 0.25f } });
     Expect(isNear(layer(0, 32, 32), 64) && isNear(layer(0, 0, 32), 255), "one map alone is there too");
+
+    Expect(GivesMemoryBack(scene) && isNear(layer(0, 32, 32), 64), "the memory goes some seconds after the last picture, and comes back with the next one");
 
     // The camera looks along the light, one yard before the ground.
     Modern::Frame& frame = scene.m_picture.frame.frame;
@@ -855,6 +898,7 @@ void CheckWrites(Test& test, const Files& files) {
     for (uint64_t i = 0; i < Buildings::KEPT_FOR + 200; i++) {
         scene.Prepare(walls);
         test.frames.Submit();
+        scene.m_buildings.Update(Clock::now());
     }
 
     const bool after = Is(scene.Show(walls), { 0, 255, 0, 128 });
@@ -899,6 +943,22 @@ void CheckRefused(Test& test, const Files& files) {
     }
 
     Expect(true, "without memory a wall is left to the caller, and drawn once there is some");
+
+    // The lists grow in the middle of a picture, and nothing names the new ones to the programs.
+    Scene scene(test, MakePrograms(files));
+    std::vector<Wall*> walls;
+
+    for (uint32_t i = 0; i < 3000; i++) {
+        walls.push_back(&scene.AddWall());
+        walls.back()->Show(TINT, 1.0f, 1.0f);
+    }
+
+    const bool one = Is(scene.Show(*walls[0]), { 255, 255, 0, 128 });
+    test.context.m_refuses = [](const char* name) { return name && !strcmp(name, "Building lists"); };
+    const bool none = !scene.Prepare(walls) && scene.m_buildings.LeftOut().noRoom == walls.size() && !scene.m_buildings.CanDraw(0);
+    test.frames.Submit();
+    test.context.m_refuses = {};
+    Expect(one && none && Is(scene.Show(walls), { 255, 255, 0, 128 }), "nor is any wall of a picture drawn whose lists grew and cannot be read");
 }
 #endif
 

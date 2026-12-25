@@ -37,6 +37,8 @@ class SunMaps {
 
     void Create(Context& context, Frames& frames, Bindless& bindless, Pipelines& programs, GroundPipelines& pipelines);
     void Destroy();
+    /// Gives the memory back, once the card is done with it. The next Prepare makes it again.
+    void Leave();
 
     /**
      * Makes the picture for a view. A view without maps leaves it, and after a while its memory is given back.
@@ -79,7 +81,6 @@ class SunMaps {
     };
 
     bool Takes(uint32_t layer, uint32_t map) const;
-    void Leave();
 
     Context* m_context = nullptr;
     Frames* m_frames = nullptr;

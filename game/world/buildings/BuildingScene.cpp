@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <tuple>
 #include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/LampCells.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/math/c4vector.h"
 #include "engine/graphics/shader-effects/ShadowRecords.h"
@@ -12,6 +13,8 @@
 #include "game/world/WorldParam.h"
 #include "game/world/buildings/BuildingLamps.h"
 #include "game/world/buildings/BuildingLights.h"
+#include "game/world/buildings/CMapObj.h"
+#include "game/world/buildings/MapObjDef.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/lighting/MapLight.h"
@@ -62,6 +65,9 @@ bool HasLamps() {
 /// No file has it, and no program is for it.
 constexpr uint32_t NO_SHADER = UINT32_MAX;
 
+/// The ambient light that shows a texture as it is.
+constexpr ModernPrograms::Vector3 UNLIT = { 1.0f, 1.0f, 1.0f };
+
 } // namespace
 
 bool BuildingScene::ReadsLayers(const BuildingMaterial& material) {
@@ -70,7 +76,6 @@ bool BuildingScene::ReadsLayers(const BuildingMaterial& material) {
 
 void BuildingScene::Open(const C44Matrix& toView) {
     this->m_isPrepared = false;
-    this->m_lamps.clear();
     this->m_places.clear();
     this->m_surfaces.clear();
     this->m_lights.clear();
@@ -116,14 +121,14 @@ uint32_t BuildingScene::AddPlace(const C44Matrix& toWorld) {
     return static_cast<uint32_t>(this->m_places.size() - 1);
 }
 
-uint32_t BuildingScene::AddSurface(const BuildingMaterial& material, EGxBlend blend, std::span<const uint32_t> textures, bool fogged) {
+uint32_t BuildingScene::AddSurface(const BuildingMaterial& material, EGxBlend blend, std::span<const uint32_t> textures, const SurfaceUse& use) {
     BuildingViewSurface& surface = this->m_surfaces.emplace_back();
     ModernPrograms::BuildingMaterial& to = surface.material;
     // The programs have nothing for the other ways to mix.
     to.shader = blend <= GxBlend_Add ? material.fileShader : NO_SHADER;
     to.blend = BlendOf(blend);
-    to.unlit = material.flags & BuildingMaterial::F_UNLIT;
-    to.unfogged = !fogged;
+    to.unlit = use.isUnlit;
+    to.unfogged = !use.isFogged;
     to.clampU = material.flags & BuildingMaterial::F_CLAMP_S;
     to.clampV = material.flags & BuildingMaterial::F_CLAMP_T;
     to.tint = Values(material.diffColor);
@@ -147,10 +152,18 @@ uint32_t BuildingScene::AddLight(const GroupLight& group) {
         light.horizonAmbient = outside.horizonAmbient;
         light.groundAmbient = outside.groundAmbient;
         light.sunColour = outside.sunColour;
+    } else if (group.isBetween && group.isUnlit) {
+        light.ownOutside = true;
+        light.outsideAmbient = UNLIT;
     } else if (group.isWindow) {
         light.ownOutside = true;
-        light.outsideAmbient = light.skyAmbient = light.horizonAmbient = light.groundAmbient = Values(day.mid1);
-        light.outsideSunColour = light.sunColour = Values(day.mid0);
+        light.outsideAmbient = Values(day.mid1);
+        light.outsideSunColour = Values(day.mid0);
+
+        if (!group.isBetween) {
+            light.skyAmbient = light.horizonAmbient = light.groundAmbient = light.outsideAmbient;
+            light.sunColour = light.outsideSunColour;
+        }
     }
 
     if (group.isHighlighted) {
@@ -169,18 +182,25 @@ uint32_t BuildingScene::AddLight(const GroupLight& group) {
     return static_cast<uint32_t>(this->m_lights.size() - 1);
 }
 
-void BuildingScene::AddLamps(const BuildingRoot& root, const BuildingGroup& group, const C44Matrix& toWorld) {
-    if (!HasLamps()) {
-        return;
-    }
-
-    for (const BuildingLamp& lamp : BuildingLamps(root.newLights, group)) {
-        AddBuildingLamp(lamp, toWorld, this->m_lamps);
-    }
-}
-
 void BuildingScene::FindLamps() {
     const C3Vector& eye = CWorldScene::s_activeWorldView;
+    this->m_lamps.clear();
+
+    for (CMapObjDef* def = CMap::mapObjDefHash.m_fulllist.Head(); def; def = CMap::mapObjDefHash.Next(def)) {
+        if (!def->mapObj || def->mapObj->lamps.empty()) {
+            continue;
+        }
+
+        C44Matrix toWorld = def->mat;
+        toWorld.d0 -= eye.x;
+        toWorld.d1 -= eye.y;
+        toWorld.d2 -= eye.z;
+
+        for (const BuildingLamp& lamp : def->mapObj->lamps) {
+            AddBuildingLamp(lamp, toWorld, this->m_lamps);
+        }
+    }
+
     this->m_pointLights.clear();
     World::s_m2Scene->GatherPointLights(this->m_pointLights);
 
@@ -188,14 +208,12 @@ void BuildingScene::FindLamps() {
         AddBuildingLamps(*light, light->m_pos - eye, this->m_lamps);
     }
 
-    const auto key = [](const ModernPrograms::BuildingLamp& lamp) {
+    // Only so many are taken: those behind the camera must not have the places.
+    std::erase_if(this->m_lamps, [this](const ModernPrograms::BuildingLamp& lamp) { return !ReachesView(this->m_frame.frame, lamp); });
+    std::ranges::sort(this->m_lamps, {}, [](const ModernPrograms::BuildingLamp& lamp) {
         const ModernPrograms::Vector3& place = lamp.place;
         return std::tuple(place.x * place.x + place.y * place.y + place.z * place.z, place.x, place.y, place.z, lamp.end, lamp.colour.x, lamp.colour.y, lamp.colour.z);
-    };
-    // Each group names the lamps of its building that reach it, so several may have named the same one.
-    std::ranges::sort(this->m_lamps, {}, key);
-    const auto twice = std::ranges::unique(this->m_lamps, {}, key);
-    this->m_lamps.erase(twice.begin(), twice.end());
+    });
 }
 
 void BuildingScene::Prepare(BuildingRenderer& renderer, std::span<const BuildingPart> parts) {

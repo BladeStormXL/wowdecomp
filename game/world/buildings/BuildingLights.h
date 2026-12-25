@@ -35,6 +35,8 @@ struct BuildingLamp {
     float cosInner = 0.0f;
     float cosOuter = 0.0f;
     float falloff = 0.0f;
+
+    bool operator==(const BuildingLamp&) const = default;
 };
 
 /**

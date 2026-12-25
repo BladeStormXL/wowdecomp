@@ -37,7 +37,37 @@ CellRange FindCells(float from, float to, float nearest, float farthest, float s
     return { static_cast<int32_t>(first), static_cast<int32_t>(last) };
 }
 
+/// The radius of the ball a lamp lights, which for a cone is around its point as well.
+float ReachOf(const ModernPrograms::BuildingLamp& lamp) {
+    return lamp.cone ? lamp.end / std::max(std::cos(lamp.outerAngle), LEAST_COSINE) : lamp.end;
+}
+
+/// Along an axis of the view.
+float Along(const ModernPrograms::Frame& frame, const ModernPrograms::BuildingLamp& lamp, uint32_t axis) {
+    const std::array<float, 16>& view = frame.groundToView.m;
+    return lamp.place.x * view[axis] + lamp.place.y * view[4 + axis] + lamp.place.z * view[8 + axis] + view[12 + axis];
+}
+
 } // namespace
+
+bool ReachesView(const ModernPrograms::Frame& frame, const ModernPrograms::BuildingLamp& lamp) {
+    const std::array<float, 16>& clip = frame.viewToClip.m;
+    const float z = Along(frame, lamp, 2);
+    const float reach = ReachOf(lamp);
+
+    if (!(reach > 0.0f) || !(z + reach > 0.0f)) {
+        return false;
+    }
+
+    // The two sides of the view along an axis go through the eye.
+    const auto isWithin = [&](uint32_t axis) {
+        const float place = Along(frame, lamp, axis);
+        const float scale = clip[axis * 5] / clip[11];
+        const float shift = clip[8 + axis] / clip[11];
+        return z * (1.0f - shift) - place * scale >= -reach * std::hypot(1.0f - shift, scale) && z * (1.0f + shift) + place * scale >= -reach * std::hypot(1.0f + shift, scale);
+    };
+    return isWithin(0) && isWithin(1);
+}
 
 LampSlices FillLampCells(const ModernPrograms::Frame& frame, const ModernPrograms::BuildingCells& cells, std::span<const ModernPrograms::BuildingLamp> lamps, std::span<uint32_t> to) {
     LampSlices touched = { cells.slices, 0 };
@@ -50,7 +80,6 @@ LampSlices FillLampCells(const ModernPrograms::Frame& frame, const ModernProgram
         to[i] = 0;
     }
 
-    const std::array<float, 16>& view = frame.groundToView.m;
     const std::array<float, 16>& clip = frame.viewToClip.m;
     const float slicesOfLog = static_cast<float>(cells.slices) / std::log(cells.farthest / cells.nearest);
     const auto sliceOf = [&](float distance) { return distance <= cells.nearest ? 0.0f : std::log(distance / cells.nearest) * slicesOfLog; };
@@ -58,11 +87,10 @@ LampSlices FillLampCells(const ModernPrograms::Frame& frame, const ModernProgram
 
     for (uint32_t number = 0; number < lamps.size(); number++) {
         const ModernPrograms::BuildingLamp& lamp = lamps[number];
-        const auto along = [&](uint32_t axis) { return lamp.place.x * view[axis] + lamp.place.y * view[4 + axis] + lamp.place.z * view[8 + axis] + view[12 + axis]; };
-        const float x = along(0);
-        const float y = along(1);
-        const float z = along(2);
-        const float reach = lamp.cone ? lamp.end / std::max(std::cos(lamp.outerAngle), LEAST_COSINE) : lamp.end;
+        const float x = Along(frame, lamp, 0);
+        const float y = Along(frame, lamp, 1);
+        const float z = Along(frame, lamp, 2);
+        const float reach = ReachOf(lamp);
 
         if (!(reach > 0.0f) || !(z + reach > 0.0f) || !(z - reach < cells.farthest)) {
             continue;

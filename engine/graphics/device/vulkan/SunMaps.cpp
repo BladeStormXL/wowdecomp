@@ -208,6 +208,7 @@ void SunMaps::Leave() {
 
     this->m_slot = 0;
     this->m_layers = {};
+    this->m_hasWork = false;
 }
 
 bool SunMaps::Takes(uint32_t layer, uint32_t map) const {

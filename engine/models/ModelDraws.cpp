@@ -206,6 +206,15 @@ std::unique_ptr<const ModelDraws> MakeModelDraws(const ModelData& model, const M
     draws->leftOut.reserve(draws->drawn.batches.size());
     draws->numbers.assign(skin.batches.size(), ModelDraws::NONE);
     std::string leftOut;
+    std::string groupsOnly;
+    uint32_t groupsOnlyCount = 0;
+    // One entry for each kind of batch, however many have it.
+    const auto add = [](std::string& list, const char* text) {
+        if (list.find(text) == std::string::npos) {
+            list += list.empty() ? "" : "; ";
+            list += text;
+        }
+    };
 
     for (uint32_t i = 0; i < draws->drawn.batches.size(); i++) {
         const ModelBatch& batch = draws->drawn.batches[i].batch;
@@ -225,15 +234,21 @@ std::unique_ptr<const ModelDraws> MakeModelDraws(const ModelData& model, const M
         // The formulas are for what hides what is behind it.
         draws->leftOut.push_back(!SetModelMaterial(material, surface) || (!draws->effects.back() && CM2Model::IsBatchTransparent(model, batch, 1.0f)));
 
-        if (draws->leftOut.back()) {
+        // One that only a formula draws is seen in a group alone: not while its model fades or stands outside the groups.
+        if (draws->leftOut.back() || !draws->effects.back()) {
             char text[64];
-            snprintf(text, sizeof(text), "%s%u textures, effect 0x%04X, blend %u", leftOut.empty() ? "" : "; ", batch.stageCount, batch.effect, static_cast<uint32_t>(surface.blend));
-            leftOut += leftOut.find(text) == std::string::npos ? text : "";
+            snprintf(text, sizeof(text), "%u textures, effect 0x%04X, blend %u", batch.stageCount, batch.effect, static_cast<uint32_t>(surface.blend));
+            add(draws->leftOut.back() ? leftOut : groupsOnly, text);
+            groupsOnlyCount += !draws->leftOut.back();
         }
     }
 
     if (!leftOut.empty()) {
         CGxDevice::Log("Model: %s: %u of %u batches are not drawn: %s", name, static_cast<uint32_t>(std::ranges::count(draws->leftOut, true)), static_cast<uint32_t>(draws->leftOut.size()), leftOut.c_str());
+    }
+
+    if (!groupsOnly.empty()) {
+        CGxDevice::Log("Model: %s: %u of %u batches are drawn in groups only, not while the model fades: %s", name, groupsOnlyCount, static_cast<uint32_t>(draws->leftOut.size()), groupsOnly.c_str());
     }
 
     // Only a stock skin says how many bones a draw may name.

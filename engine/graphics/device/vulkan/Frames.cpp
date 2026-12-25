@@ -283,6 +283,14 @@ void Frames::Retire(VkImageView view) {
     }
 }
 
+void Frames::Retire(VkBufferView view) {
+    if (view) {
+        Retired& retired = this->m_retired.emplace_back();
+        retired.submission = this->m_current;
+        retired.bufferView = view;
+    }
+}
+
 void Frames::Retire(VkPipeline pipeline) {
     if (pipeline) {
         Retired& retired = this->m_retired.emplace_back();
@@ -300,6 +308,7 @@ void Frames::Collect() {
     while (!this->m_retired.empty() && this->m_retired.front().submission <= this->m_completed) {
         const Retired& retired = this->m_retired.front();
         this->m_releases->Add(retired.view);
+        this->m_releases->Add(retired.bufferView);
         this->m_releases->Add(retired.image);
         this->m_releases->Add(retired.buffer);
         this->m_releases->Add(retired.pipeline);

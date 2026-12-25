@@ -778,7 +778,9 @@ bool CMapObjGroup::PrepareLayers(CGxBuf*& layers) {
 }
 
 void CMapObjGroup::FillFirstColors(CGxBuf* buf) const {
-    std::vector<CImVector> colors(this->data->colors.begin(), this->data->colors.end());
+    // The reader refuses a file with fewer than its vertices, and keeps one with more.
+    const std::span<const CImVector> all = this->data->colors.first(this->VertexCount());
+    std::vector<CImVector> colors(all.begin(), all.end());
     std::ranges::copy(this->doorColors, colors.begin());
     GxBufData(buf, colors.data(), static_cast<uint32_t>(colors.size() * sizeof(CImVector)), 0);
 }

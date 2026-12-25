@@ -1,8 +1,10 @@
 #include "game/world/buildings/BuildingData.h"
 #include "game/world/buildings/BuildingDraw.h"
 #include "game/world/buildings/CMapObj.h"
+#include "game/world/buildings/BuildingLights.h"
 #include "engine/math/Color.h"
 #include "game/world/map/MapDefs.h"
+#include <algorithm>
 #include <cfloat>
 #include <cstdlib>
 #include <malloc.h>
@@ -161,7 +163,21 @@ void CMapObj::Clear() {
     }
 
     this->groups.clear();
+    this->lamps.clear();
     this->root = std::make_unique<BuildingRoot>();
+}
+
+void CMapObj::AddLamps(const BuildingGroup& group) {
+    if (!this->root->filesByNumber) {
+        return;
+    }
+
+    // Each group names the lamps that reach it: two may name the same one.
+    for (const BuildingLamp& lamp : BuildingLamps(this->root->newLights, group)) {
+        if (std::ranges::find(this->lamps, lamp) == this->lamps.end()) {
+            this->lamps.push_back(lamp);
+        }
+    }
 }
 
 BOOL CMapObj::IsGroupLoaded(int32_t index) const {
@@ -637,10 +653,10 @@ void CMapObj::CreateRefs(CMapObj* mapObj, CMapObjGroup* mapObjGroup, CMapObjDef*
 
         const BuildingDoodad* def = &mapObj->root->doodads[doodadRef];
 
-        char byNumber[260];
+        const char* const byNumber = def->model.id ? CMap::FindModelByNumber(def->model.id) : nullptr;
 
         // One that names nothing is not made.
-        if (def->model.id ? !CMap::FindModelByNumber(def->model.id, byNumber) : def->model.name == FileRef::NO_NAME) {
+        if (def->model.id ? !byNumber : def->model.name == FileRef::NO_NAME) {
             continue;
         }
 

@@ -16,6 +16,11 @@ constexpr uint32_t LampCellWords(const ModernPrograms::BuildingCells& cells) {
 }
 
 /**
+ * Whether the light of a lamp may come into a view, at any distance. A lamp that is in a cell of FillLampCells does.
+ */
+bool ReachesView(const ModernPrograms::Frame& frame, const ModernPrograms::BuildingLamp& lamp);
+
+/**
  * Finds which lamps reach each part of a view, as ModernPrograms::BuildingCells describes the lists. A lamp is in every cell its light
  * reaches, and in some around it. Where more reach a cell than it holds, the first ones are in it: the caller gives the nearest first.
  *

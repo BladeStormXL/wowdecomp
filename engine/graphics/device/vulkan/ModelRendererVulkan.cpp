@@ -33,7 +33,14 @@ bool ModelRendererVulkan::HasPrograms() {
 
 ModelRenderer::Kind ModelRendererVulkan::FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) {
     JOBS_ASSERT_SERIAL();
-    return this->m_device.m_context ? this->m_models.FindKind(material, vertices, namesBones, this->m_device.m_world->CurrentFormats()) : Kind::Never;
+    const Kind kind = this->m_device.m_context ? this->m_models.FindKind(material, vertices, namesBones, this->m_device.m_world->CurrentFormats()) : Kind::Never;
+
+    // The models are drawn with the scene the buildings make ready for the picture.
+    if (kind == Kind::Ready) {
+        this->m_device.m_buildings->ShareScene();
+    }
+
+    return kind;
 }
 
 uint32_t ModelRendererVulkan::Prepare(const ModelView& view) {

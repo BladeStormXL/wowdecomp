@@ -196,7 +196,9 @@ void Buildings::Destroy() {
     this->m_kept.clear();
     this->m_placeOf.clear();
     this->m_drawn.clear();
-    this->m_submission = this->m_refusedIn = this->m_sweptIn = 0;
+    this->m_submission = this->m_refusedIn = this->m_sweptIn = this->m_sharedIn = 0;
+    this->m_isUsed = false;
+    this->m_unusedSince.reset();
     this->m_programs.reset();
     this->m_hasNone = false;
     this->m_context = nullptr;
@@ -340,7 +342,7 @@ bool Buildings::RenewSet(PictureMemory& memory) {
         info.descriptorSetCount = 1;
         info.pSetLayouts = &setLayout;
 
-        if (!Check(vkAllocateDescriptorSets(this->m_context->m_device, &info, &set), "vkAllocateDescriptorSets")) {
+        if (this->m_context->Refuses("Building lists") || !Check(vkAllocateDescriptorSets(this->m_context->m_device, &info, &set), "vkAllocateDescriptorSets")) {
             return false;
         }
     }
@@ -467,6 +469,10 @@ Buildings::Choice Buildings::FindChoice(const Modern::BuildingMaterial& material
     return choice;
 }
 
+void Buildings::LeaveOut(Choice::State state) {
+    (state == Choice::State::Loading ? this->m_leftOut.loading : state == Choice::State::Refused ? this->m_leftOut.refused : this->m_leftOut.otherShader)++;
+}
+
 void Buildings::SetFrame(const BuildingPicture& picture) {
     Modern::BuildingFrame& frame = this->m_frame;
     frame = picture.frame;
@@ -475,12 +481,15 @@ void Buildings::SetFrame(const BuildingPicture& picture) {
     frame.black = this->m_blackSlot;
     frame.grey = frame.frame.light.linear ? this->m_linearGreySlot : this->m_greySlot;
     frame.blackVolume = this->m_blackVolumeSlot;
-    this->m_quality = picture.quality;
-    this->m_ways = picture.ways;
     this->m_places = picture.places;
     this->m_lamps = picture.lamps.first(std::min<size_t>(picture.lamps.size(), MOST_LAMPS));
-    // Without room for the maps there is no shadow, for a frame.
-    this->m_ways.shadowMaps = this->m_sunMaps.Prepare(picture.ways.shadowMaps && picture.quality.shadows ? picture.sun : SunMapsView()) && picture.ways.shadowMaps;
+
+    if (!this->m_sunMaps.Prepare(this->m_ways.shadowMaps ? picture.sun : SunMapsView()) && this->m_ways.shadowMaps) {
+        // Without room for the maps there is no shadow, for a frame: other programs.
+        this->m_ways.shadowMaps = false;
+        this->m_choices.fill({});
+    }
+
     frame.shadowMaps = this->m_ways.shadowMaps ? this->m_sunMaps.Slot() : 0;
 
     std::array<uint32_t, std::tuple_size_v<decltype(PictureMemory::frameWords)>> words = {};
@@ -511,13 +520,35 @@ uint32_t Buildings::Prepare(const BuildingPicture& picture, const TargetFormats&
         this->m_submission = this->m_frames->Current();
         this->m_picture = 0;
         this->m_rewriting = false;
-        this->Sweep();
     } else {
         this->m_picture++;
     }
 
     this->m_targets = targets;
+    this->m_quality = picture.quality;
+    this->m_ways = picture.ways;
+    this->m_ways.shadowMaps = picture.ways.shadowMaps && picture.quality.shadows && picture.sun.count;
     this->m_choices.fill({});
+    const bool isAsked = std::ranges::any_of(items, [this](const BuildingItem& item) {
+        const Choice::State state = this->FindChoice(*item.material).state;
+        return state == Choice::State::Ready || state == Choice::State::Loading;
+    });
+    // The picture is made ready for who shares its scene, whatever the buildings draw.
+    const bool isShared = this->m_sharedIn && this->m_submission - this->m_sharedIn <= 1;
+    const bool isUsed = isAsked || isShared;
+    this->m_askedIn = this->m_submission;
+    this->m_hasNone = !isAsked && !this->m_pairs.empty() && std::ranges::all_of(this->m_pairs, [](const Pair& pair) { return pair.found.state == FoundPrograms::State::Never; });
+
+    if (!isUsed) {
+        // No memory for what nothing is drawn with.
+        for (const BuildingItem& item : items) {
+            this->LeaveOut(this->FindChoice(*item.material).state);
+        }
+
+        return 0;
+    }
+
+    this->m_isUsed = true;
     const bool hasRoom = this->m_picture < MOST_PICTURES && this->m_refusedIn != this->m_submission && this->MakeCommon() && this->ReserveRecords(1) && this->MakePicture(this->m_pictures[this->m_picture]);
 
     if (!hasRoom) {
@@ -534,7 +565,7 @@ uint32_t Buildings::Prepare(const BuildingPicture& picture, const TargetFormats&
         const Choice choice = this->FindChoice(*item.material);
 
         if (choice.state != Choice::State::Ready) {
-            (choice.state == Choice::State::Loading ? this->m_leftOut.loading : choice.state == Choice::State::Refused ? this->m_leftOut.refused : this->m_leftOut.otherShader)++;
+            this->LeaveOut(choice.state);
             continue;
         }
 
@@ -563,10 +594,10 @@ uint32_t Buildings::Prepare(const BuildingPicture& picture, const TargetFormats&
         drawn++;
     }
 
-    this->m_askedIn = this->m_submission;
-    this->m_hasNone = !this->m_pairs.empty() && std::ranges::all_of(this->m_pairs, [](const Pair& pair) { return pair.found.state == FoundPrograms::State::Never; });
+    // The lists of the records may have grown without a new set for this picture: its next Prepare asks for one again.
+    const bool isWritten = (drawn || isShared) && this->m_pictures[this->m_picture].set && this->WriteView();
 
-    if (!this->WriteView()) {
+    if (!isWritten) {
         this->m_drawn.assign(items.size(), {});
         this->m_leftOut.noRoom += drawn;
         drawn = 0;
@@ -754,15 +785,73 @@ bool Buildings::WriteLamps() {
     return true;
 }
 
-void Buildings::Sweep() {
-    if (this->m_submission < this->m_sweptIn + SWEEP_EVERY) {
+void Buildings::Update(std::chrono::steady_clock::time_point now) {
+    constexpr std::chrono::seconds KEEP_UNUSED(10);
+
+    if (!this->m_context) {
         return;
     }
 
-    this->m_sweptIn = this->m_submission;
-    const auto sweep = [this](auto& all, SlotRuns& numbers) {
-        std::erase_if(all, [this, &numbers](const auto& entry) {
-            const bool isOld = entry.second.shownIn + KEPT_FOR < this->m_submission;
+    this->Sweep();
+
+    // The records come with the first memory of a picture, and go with it.
+    if (this->m_isUsed || (!this->m_pixelRecords.Capacity() && !this->m_vertexRecords.Capacity())) {
+        this->m_isUsed = false;
+        this->m_unusedSince.reset();
+    } else if (!this->m_unusedSince) {
+        this->m_unusedSince = now;
+    } else if (now - *this->m_unusedSince >= KEEP_UNUSED) {
+        this->ReleaseMemory();
+    }
+}
+
+void Buildings::ReleaseMemory() {
+    const uint64_t submission = this->m_frames->Current();
+
+    for (PictureMemory& memory : this->m_pictures) {
+        if (memory.set) {
+            this->m_oldSets.push_back({ submission, memory.set });
+            memory.set = VK_NULL_HANDLE;
+        }
+
+        this->m_frames->Retire(memory.cellsView);
+        memory.cellsView = VK_NULL_HANDLE;
+
+        for (Buffer* const buffer : { &memory.view, &memory.places, &memory.lamps, &memory.cells }) {
+            this->m_frames->Retire(*buffer);
+        }
+
+        memory.slices = {};
+    }
+
+    for (Buffer& page : this->m_pages) {
+        this->m_frames->Retire(page);
+    }
+
+    this->m_pages.clear();
+    this->m_pixelRecords.Retire(*this->m_frames);
+    this->m_vertexRecords.Retire(*this->m_frames);
+    this->m_sunMaps.Leave();
+    // They name places in the memory that goes: the next one has none that is still read.
+    this->m_kept.clear();
+    this->m_placeOf.clear();
+    this->m_numbers.Create(1, MOST_ITEMS - 1);
+    this->m_placeNumbers.Create(1, MOST_PLACES - 1);
+    this->m_drawn.clear();
+    this->m_unusedSince.reset();
+}
+
+void Buildings::Sweep() {
+    const uint64_t submission = this->m_frames->Current();
+
+    if (submission < this->m_sweptIn + SWEEP_EVERY) {
+        return;
+    }
+
+    this->m_sweptIn = submission;
+    const auto sweep = [this, submission](auto& all, SlotRuns& numbers) {
+        std::erase_if(all, [this, &numbers, submission](const auto& entry) {
+            const bool isOld = entry.second.shownIn + KEPT_FOR < submission;
 
             if (isOld && entry.second.number) {
                 numbers.Free(entry.second.number, 1, *this->m_frames);
@@ -773,6 +862,12 @@ void Buildings::Sweep() {
     };
     sweep(this->m_kept, this->m_numbers);
     sweep(this->m_placeOf, this->m_placeNumbers);
+}
+
+void Buildings::ShareScene() {
+    if (this->m_context) {
+        this->m_sharedIn = this->m_frames->Current();
+    }
 }
 
 const SceneOfPicture* Buildings::Scene() const {

@@ -1,8 +1,10 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 #include <ankerl/unordered_dense.h>
@@ -152,6 +154,11 @@ class Buildings {
      * @return how many of the items Draw draws
      */
     uint32_t Prepare(const BuildingPicture& picture, const TargetFormats& targets, std::span<const BuildingItem> items);
+    /**
+     * Once a frame, after its draws. Batches that are not shown any more give their room back, and all memory goes some seconds after the
+     * last picture that had programs, there or on their way: a world without newer buildings keeps none, nor one whose programs are missing.
+     */
+    void Update(std::chrono::steady_clock::time_point now);
     /// Of the last Prepare, whether Draw draws an item: for the submission it was called in.
     bool CanDraw(uint32_t item) const;
 
@@ -165,6 +172,8 @@ class Buildings {
     const BuildingsLeftOut& LeftOut() const { return this->m_leftOut; }
     /// Of the last Prepare, for the submission it was called in: null when it wrote no picture.
     const SceneOfPicture* Scene() const;
+    /// Somebody else draws with the scene of the pictures: Prepare makes one ready in this frame and the next, even when no building is drawn.
+    void ShareScene();
 
     struct Use {
         VkDeviceSize bytes = 0;
@@ -261,6 +270,7 @@ class Buildings {
     bool RenewSet(PictureMemory& memory);
     void SetFrame(const BuildingPicture& picture);
     Choice FindChoice(const ModernPrograms::BuildingMaterial& material);
+    void LeaveOut(Choice::State state);
     /// @return the number of the place, NONE without room
     uint32_t FindPlace(const BuildingItem& item);
     /// @return the number of the records, 0 without room
@@ -271,6 +281,7 @@ class Buildings {
     /// @return false when there is none to read
     bool WriteLamps();
     void Sweep();
+    void ReleaseMemory();
     std::span<uint8_t> Write(const Buffer& buffer, VkDeviceSize offset, size_t bytes);
     VkDeviceAddress BlockAddress(uint32_t number) const;
     PipelineDesc Describe(const FoundPrograms& programs, ModernPrograms::BuildingBlend blend) const;
@@ -318,6 +329,12 @@ class Buildings {
     /// The submission memory was refused in, 0 for none.
     uint64_t m_refusedIn = 0;
     uint64_t m_sweptIn = 0;
+    /// A picture since the last Update had programs, there or on their way.
+    bool m_isUsed = false;
+    /// The submission ShareScene was last called in, 0 for none.
+    uint64_t m_sharedIn = 0;
+    /// When Update first saw no such picture, with memory to give back.
+    std::optional<std::chrono::steady_clock::time_point> m_unusedSince;
     bool m_hasNone = false;
     /// The last submission Prepare was called in.
     uint64_t m_askedIn = 0;

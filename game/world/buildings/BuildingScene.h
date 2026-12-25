@@ -22,14 +22,24 @@ class BuildingScene {
     struct GroupLight {
         /// The ambient colour of the rooms.
         CImVector room;
-        /// A window: outside and in a room it has a light of its own.
+        /// A window has a light of its own. Between inside and outside that is the light of outside alone, and the room keeps its own.
         bool isWindow = false;
+        /// Each vertex says how much of it is outside.
+        bool isBetween = false;
+        /// A surface without light. Between inside and outside only its part outside is: the room lights the rest.
+        bool isUnlit = false;
         /// Its rooms have the light of outside.
         bool isLitAsOutside = false;
         /// The player points at the building.
         bool isHighlighted = false;
         /// It has the fog of the rooms in place of that of outside.
         bool hasRoomFog = false;
+    };
+
+    /** What the flags of a material do to a batch. The material alone does not say it: the game hears them for some batches only. */
+    struct SurfaceUse {
+        bool isUnlit = false;
+        bool isFogged = false;
     };
 
     /// Whether the shader the file names reads a BuildingLayersVertex.
@@ -44,15 +54,8 @@ class BuildingScene {
     /// @param toWorld  of the building, relative to the camera
     uint32_t AddPlace(const C44Matrix& toWorld);
     /// @param textures  WorldRenderer::TextureWord of each, 0 for none
-    ///  fogged    the material alone does not say it: the game reads its flag for some batches only
-    uint32_t AddSurface(const BuildingMaterial& material, EGxBlend blend, std::span<const uint32_t> textures, bool fogged);
+    uint32_t AddSurface(const BuildingMaterial& material, EGxBlend blend, std::span<const uint32_t> textures, const SurfaceUse& use);
     uint32_t AddLight(const GroupLight& group);
-    /**
-     * The lamps the files of a building give one of its groups. Two groups may give the same one.
-     *
-     * @param toWorld  of the building, relative to the camera
-     */
-    void AddLamps(const BuildingRoot& root, const BuildingGroup& group, const C44Matrix& toWorld);
 
     void Prepare(BuildingRenderer& renderer, std::span<const BuildingPart> parts);
     bool IsPrepared() const { return this->m_isPrepared; }
@@ -60,7 +63,10 @@ class BuildingScene {
     const ModernPrograms::BuildingFrame& Frame() const { return this->m_frame; }
 
     private:
-    /// Joins the lamps of the models to those of the buildings, the nearest first.
+    /**
+     * The lamps of the models and those of the files of the buildings whose light comes into the view, the nearest first. What gives a lamp
+     * may be out of sight itself.
+     */
     void FindLamps();
 
     bool m_isPrepared = false;

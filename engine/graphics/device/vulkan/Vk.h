@@ -79,7 +79,7 @@ struct ImageDesc {
     uint32_t height = 1;
     uint32_t mips = 1;
     bool cube = false;
-    /// More than one: an array of images, and the view is of the array. Not for a cube nor for a target.
+    /// More than one: an array of images, and the view is of the array. Not for a cube, and 6 at most for a target, which has a view of each.
     uint32_t layers = 1;
     /// It has three dimensions, and is one texel deep: for a program that wants such a picture where there is nothing to show.
     bool volume = false;

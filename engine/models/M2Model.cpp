@@ -2395,8 +2395,14 @@ void CM2Model::RenderModelBatchesForProjectedTexture() {
         return;
     }
 
+    const ModelDraws& draws = shared->GetDraws();
+
     for (const ModelBatch& batch : skin.batches) {
-        if (!batch.layer && !(batch.flags & ModelBatch::F_NO_PROJECTED_TEXTURE_RECEIVE)) {
+        // What nothing draws receives nothing: the texture would lie on a surface that is not there. One drawn as a part of another has
+        // no answer of its own.
+        const uint32_t drawn = draws.numbers[&batch - skin.batches.data()];
+
+        if (!batch.layer && !(batch.flags & ModelBatch::F_NO_PROJECTED_TEXTURE_RECEIVE) && (drawn == ModelDraws::NONE || !draws.leftOut[drawn])) {
             const ModelSection& section = skin.sections[batch.section];
 
             CGxBatch gxBatch;
@@ -6139,6 +6145,12 @@ void CM2Model::GatherModelBatchesShadowMap(CModelBatchList& untextured, CModelBa
 
         // What is not seen has no shadow.
         if (this->m_shared->GetDraws().leftOut[this->GetDrawnPart(i)]) {
+            continue;
+        }
+
+        // Nor has one that only a group draws, while the groups are off or the model fades: CM2Scene::MakeModelElements.
+        if (!this->m_shared->GetDraws().effects[this->GetDrawnPart(i)]
+            && (!(this->m_scene->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS) || CM2Model::IsBatchTransparent(this->m_shared->Model(), batch, this->GetBatchAlpha(batch)))) {
             continue;
         }
 
