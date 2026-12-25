@@ -207,13 +207,16 @@ HashedNode::~HashedNode() {
 
 /** Releases the busy nodes down to `depth`, the innermost first. */
 static void ReleaseHashNodes(int32_t depth) {
+    XMLNode* replaced = nullptr;
+
     while (s_busyNodes.size() > static_cast<size_t>(depth)) {
         HashedNode* hashed = s_busyNodes.back();
         s_busyNodes.pop_back();
         hashed->busy = false;
 
         if (hashed->replacement) {
-            delete hashed->node;
+            hashed->node->m_next = replaced;
+            replaced = hashed->node;
             hashed->node = hashed->replacement;
             hashed->taint = nullptr;
             hashed->replacement = nullptr;
@@ -221,6 +224,9 @@ static void ReleaseHashNodes(int32_t depth) {
     }
 
     lua_hostdepth = static_cast<int32_t>(s_busyNodes.size());
+
+    // Last, once all is in place: a node gives its compiled script back to the Lua. It deletes the next one too.
+    delete replaced;
 }
 
 void FrameXML_FreeHashNodes() {
