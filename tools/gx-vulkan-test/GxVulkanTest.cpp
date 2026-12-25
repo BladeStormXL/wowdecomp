@@ -516,6 +516,24 @@ static void CheckFullMemory() {
 }
 #endif
 
+/// A folder for the temporary files of this run and of the programs it starts, so that two runs at once do not meet.
+class TemporaryFolder {
+    public:
+    TemporaryFolder() : m_folder(std::filesystem::temp_directory_path() / ("GxVulkanTest-" + std::to_string(GetCurrentProcessId()))) {
+        std::error_code error;
+        std::filesystem::create_directories(this->m_folder / "GxVulkanTest", error);
+        SetEnvironmentVariableA("TMP", this->m_folder.string().c_str());
+    }
+
+    ~TemporaryFolder() {
+        std::error_code error;
+        std::filesystem::remove_all(this->m_folder, error);
+    }
+
+    private:
+    std::filesystem::path m_folder;
+};
+
 /// GxVulkanTest [folder with the shaders of a player's files]
 int main(int count, char** arguments) {
     setvbuf(stdout, nullptr, _IONBF, 0);
@@ -531,6 +549,8 @@ int main(int count, char** arguments) {
     if (count == 4 && !strncmp(arguments[1], "-pack-", 6)) {
         return RunProgramPackChild(arguments[1], arguments[2], arguments[3]);
     }
+
+    const TemporaryFolder temporary;
 
     // The checks that need no device, alone.
     if (count == 2 && !strcmp(arguments[1], "-packs")) {
