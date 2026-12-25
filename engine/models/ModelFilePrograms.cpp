@@ -77,6 +77,8 @@ uint32_t s_late = 0;
 
 uint32_t s_pass;
 Modern::SceneFrame s_frame;
+/// Of the pass: from what is relative to the camera to the view.
+C44Matrix s_toView;
 std::vector<ModelViewSurface> s_surfaces;
 std::vector<Modern::ModelState> s_states;
 std::vector<Modern::ModelPlacement> s_places;
@@ -277,6 +279,10 @@ const Modern::Light* FindRoomLight(const CM2Lighting& lighting) {
 
     Modern::Light& light = s_roomLights.emplace_back(s_frame.frame.light);
     light.sunColour = Values(lighting.m_sunDiffuse);
+    // The light of a room has its own way, which the lighting keeps in the space of the view.
+    const C3Vector& way = lighting.m_sunDir;
+    const C44Matrix& view = s_toView;
+    light.sunDirection = { view.a0 * way.x + view.a1 * way.y + view.a2 * way.z, view.b0 * way.x + view.b1 * way.y + view.b2 * way.z, view.c0 * way.x + view.c1 * way.y + view.c2 * way.z };
     light.skyAmbient = light.horizonAmbient = light.groundAmbient = Values(lighting.m_sunAmbient);
     s_roomLightings.push_back(&lighting);
     return &light;
@@ -545,6 +551,7 @@ uint32_t ModelFilePrograms::Write(const CM2Scene& scene, const C44Matrix& toView
     s_counts = {};
     s_counts.late = LateModels();
     s_frame = {};
+    s_toView = toView;
 
     if (!s_source.applies(scene) || !s_source.frame(toView, s_frame)) {
         return s_pass;
