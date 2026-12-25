@@ -2610,6 +2610,7 @@ static void PublishState(const DayNight::CurrentLight& bands) {
         state.skyboxRow = s_frameOverrideSkybox;
     }
 
+    state.skyboxFlags = state.skyboxRow ? state.skyboxRow->flags : 0;
     // The light is asked of the table by its id: a light a script puts over another is a copy, freed when it ends.
     state.lightId = bands.lightId;
     state.light = bands.lightId ? g_lightTable.Find(bands.lightId) : nullptr;

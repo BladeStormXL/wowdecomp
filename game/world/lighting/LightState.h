@@ -280,6 +280,9 @@ struct LightState {
     float sunAzimuth = 0.0f;
     float sunAttenuationStart = 0.0f;
     float sunAttenuationEnd = 0.0f;
+    /// LightSkybox.flags of `skyboxRow`, all its bits as the file has them, 0 without a skybox. The day and night code
+    /// follows 0x1 and 0x2 where it draws the skybox. Nothing follows the others yet.
+    uint32_t skyboxFlags = 0;
 
     /// The way the light of the sun travels, of length 1, in the axes of the world, from the time of day of this
     /// frame: DayNight::SunDirection, brought to length 1.
