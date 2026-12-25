@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <type_traits>
@@ -183,6 +184,8 @@ struct Counts {
     uint64_t sectionBonesChecked = 0;
     uint64_t sectionBonesWrong = 0;
     std::string sectionBoneWrongFirst;
+    /// The models with a skin that names, without a weight, a bone that is none of theirs.
+    std::set<std::string> idleBonesModels;
     Reasons withoutFile;
     Reasons withoutName;
     ModelReadNotes notes;
@@ -206,6 +209,8 @@ struct Counts {
             kind, mostHeldPerByte, mostHeldPerByteName.c_str(), U(mostHeldPastFile), mostHeldPastFileName.c_str(), notes.mostKeyBytesPerFileByte);
         printf("%s sections: the bone of %llu sections looked up again in the bytes of the files, %llu not the one of the skin%s%s\n", kind, U(sectionBonesChecked), U(sectionBonesWrong),
             sectionBonesWrong ? ", first in " : "", sectionBoneWrongFirst.c_str());
+        printf("%s notes: %u bones of vertices without a weight that are no bone of the model, read as 0, in %zu models%s%s\n", kind, notes.idleBonesPastEnd, idleBonesModels.size(), idleBonesModels.empty() ? "" : ", first ",
+            idleBonesModels.empty() ? "" : idleBonesModels.begin()->c_str());
         withoutFile.Print("sequences without a file");
         withoutName.Print("skins without a name");
         printf("%s notes: batches: %u colours, %u transforms past the end, read as none; weights past the end, read as none: %u of a first texture, %u of a later one; %u textures past the end, kept; "
@@ -643,9 +648,15 @@ void Check::Skin(const std::string& skinName, const std::shared_ptr<Context>& co
     ModelCheckSink sink;
     ReadReport report;
     report.file = skinName;
+    const uint32_t idleBones = counts.notes.idleBonesPastEnd;
     const double start = Seconds();
     const std::unique_ptr<ModelSkin> skin = ReadModelSkin(file.All(), context->modelFile.All(), model, &sink, report, &counts.notes);
     counts.skinSeconds += Seconds() - start;
+
+    if (counts.notes.idleBonesPastEnd != idleBones) {
+        counts.idleBonesModels.insert(context->name);
+    }
+
     const char* why = nullptr;
     const bool clientReads = compare && m_reference.LoadSkin(file.All(), why);
 
