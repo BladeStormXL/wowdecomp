@@ -67,8 +67,15 @@ struct ModelReadNotes {
     uint32_t stockBlocksInChunks = 0;
     /// Lists of keys of the chunks for the sequences of a parent that do not fit their chunk: left empty.
     uint32_t parentKeysPastChunk = 0;
+    /// Normals of a collision past those of its faces: left out.
+    uint32_t collisionNormalsPastFaces = 0;
     /// Ribbons that name a texture transform past the end of a list: read as none.
     uint32_t ribbonTransformsPastEnd = 0;
+    /// Ribbons with a texture or a material the model does not have, and emitters of no known type: not in the lists.
+    uint32_t ribbonsLeftOut = 0;
+    uint32_t emittersLeftOut = 0;
+    /// Textures of emitters past the end of the list: ModelEmitter::NO_TEXTURE.
+    uint32_t emitterTexturesPastEnd = 0;
     /// Sequences with a blend out of 0 that takes the time of the blend in, and sequences whose 0 is kept.
     uint32_t blendOutFromIn = 0;
     uint32_t blendOutZeroKept = 0;
@@ -86,6 +93,8 @@ struct ModelReadNotes {
     uint32_t stockEffectsByNumber = 0;
     /// Vertices that name a place past the end of the list of bones of their section: bone 0.
     uint32_t bonesPastPalette = 0;
+    /// Bones of vertices, without a weight, that are none of the model or are past the first 256: bone 0.
+    uint32_t idleBonesPastEnd = 0;
     /// Sections of a stock skin with a level: the stock client reads their first index in 16 bits.
     uint32_t stockSectionsWithLevel = 0;
     /// Sections whose count of indices is not whole triangles: the count of a section past 65,535 indices, cut.

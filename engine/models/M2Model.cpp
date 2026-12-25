@@ -75,7 +75,7 @@ class TrackReader {
 
     /// @param wasDrawn    whether the values were read once: those that never change are then not read again
     TrackReader(const LateKeys& late, const uint32_t* loopTimes, size_t loops, bool wasDrawn)
-        : m_late(late), m_loopTimes(loopTimes, loops), m_keysOfStill(wasDrawn) {
+        : m_late(late), m_first(late.empty() ? nullptr : late.front().get()), m_loopTimes(loopTimes, loops), m_keysOfStill(wasDrawn) {
     }
 
     /// Whether the value of a track has to be read.
@@ -87,7 +87,7 @@ class TrackReader {
             return count > 1;
         }
 
-        const ModelSequenceKeys* const late = track.loop == ModelTrackBase::NO_LOOP ? this->Late(0) : nullptr;
+        const ModelSequenceKeys* const late = track.loop == ModelTrackBase::NO_LOOP ? m_first : nullptr;
         return (late ? late->Keys(track) : track.sequences[0]).times.size() > m_keysOfStill;
     }
 
@@ -118,10 +118,12 @@ class TrackReader {
     }
 
     ModelTrackTime At(const M2ModelBoneSeq& sequence) const {
-        return { sequence.m_animIndex, sequence.m_currentTime, m_loopTimes, this->Late(sequence.m_animIndex), this->Late(0) };
+        return { sequence.m_animIndex, sequence.m_currentTime, m_loopTimes, this->Late(sequence.m_animIndex), m_first };
     }
 
     const LateKeys& m_late;
+    /// The keys of the first sequence.
+    const ModelSequenceKeys* const m_first;
     const std::span<const uint32_t> m_loopTimes;
     const size_t m_keysOfStill;
 };
@@ -1973,13 +1975,17 @@ void CM2Model::SetEmittersEnabled(BOOL enabled) {
 }
 
 uint32_t CM2Model::GetNumGeometryBatches() {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return 0;
+    }
 
     return static_cast<uint32_t>(std::ranges::count_if(this->GetDrawnBatches(), [this](const ModelDrawnBatch& drawn) { return this->IsBatchShown(drawn.batch) && this->GetBatchAlpha(drawn.batch) >= LEAST_ALPHA; }));
 }
 
 uint32_t CM2Model::GetNumCombinableDoodadBatches() {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return 0;
+    }
 
     return static_cast<uint32_t>(std::ranges::count_if(this->GetDrawnBatches(), [this](const ModelDrawnBatch& drawn) {
         return this->IsBatchShown(drawn.batch) && this->GetBatchAlpha(drawn.batch) >= LEAST_ALPHA && this->IsBatchDoodadCompatible(drawn.batch);
@@ -1987,7 +1993,9 @@ uint32_t CM2Model::GetNumCombinableDoodadBatches() {
 }
 
 uint32_t CM2Model::GetNumPrimitives() {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return 0;
+    }
 
     const ModelDraws& draws = this->m_shared->GetDraws();
     const std::span<const ModelSection> sections = this->GetDrawnSections();
@@ -2212,12 +2220,8 @@ bool CM2Model::SetBuffers() {
     CGxBuf* const buf = this->m_optGeo->m_indexBuf;
 
     if (!GxBufValid(buf)) {
-        uint16_t* indices = static_cast<uint16_t*>(static_cast<void*>(g_theGxDevicePtr->BufLock(buf)));
-
-        if (!indices) {
-            return false;
-        }
-
+        std::vector<uint16_t> indices;
+        indices.reserve(buf->m_itemCount);
         const std::span<const ModelDrawnBatch> parts = this->m_shared->GetDraws().drawn.batches;
         const std::span<const uint16_t> source = this->m_shared->GetGeometry()->Indices();
 
@@ -2227,13 +2231,18 @@ bool CM2Model::SetBuffers() {
 
                 if (this->m_skinSections[number]) {
                     const ModelSection& section = this->m_shared->GetSkin()->sections[number];
-                    indices = std::ranges::copy(source.subspan(section.firstIndex, section.indexCount), indices).out;
+                    const std::span<const uint16_t> own = source.subspan(section.firstIndex, section.indexCount);
+                    indices.insert(indices.end(), own.begin(), own.end());
                 }
             }
         }
 
-        g_theGxDevicePtr->BufUnlock(buf, 0);
-        buf->m_hasData = 1;
+        STORM_ASSERT(indices.size() == buf->m_itemCount);
+        GxBufData(buf, indices.data(), static_cast<uint32_t>(std::span(indices).size_bytes()), 0);
+
+        if (!GxBufValid(buf)) {
+            return false;
+        }
     }
 
     g_theGxDevicePtr->PrimIndexPtr(buf);
@@ -2507,7 +2516,7 @@ M2ModelBone::M2ModelBone() {
     this->invBlendDuration = 0.0f;
     this->blendFactor = 0.0f;
     this->proceduralTransform = nullptr;
-    this->flags = M2CompBone::FLAGS::NONE;
+    this->flags = 0;
     this->blendWeightMax = 1.0f;
     this->sequenceId = INVALID_ANIMATION;
     this->variationIndex = 0;
@@ -2971,7 +2980,7 @@ void CM2Model::GetSequenceInfo(uint32_t id, uint32_t variation, M2SequenceInfo& 
 
     if (index == 0xFFFF) {
         info.m_moveSpeed = 0.0f;
-        info.m_flags = M2Sequence::FLAGS::NONE;
+        info.m_flags = 0;
         info.m_duration = 0;
         info.m_bounds.b = C3Vector(0.0f, 0.0f, 0.0f);
         info.m_bounds.t = C3Vector(0.0f, 0.0f, 0.0f);
@@ -3008,7 +3017,9 @@ void CM2Model::GetSequenceInfo(uint32_t id, uint32_t variation, M2SequenceInfo& 
 }
 
 uint32_t CM2Model::GetNumBatches() {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return 0;
+    }
 
     uint32_t batches = this->GetNumGeometryBatches();
     const ModelDraws& draws = this->m_shared->GetDraws();
@@ -3139,8 +3150,8 @@ void CM2Model::SetWorldTransform(const C3Vector& position, float rotation, float
     C3Vector& rowB = *reinterpret_cast<C3Vector*>(&transform.b0);
     C3Vector& rowC = *reinterpret_cast<C3Vector*>(&transform.c0);
 
-    switch (modelFlags & M2Data::FLAGS::UP_ALIGNMENT_MASK) {
-        case M2Data::FLAGS::ALIGN_UP_KEEP_Y_HORIZONTAL: {
+    switch (modelFlags & ModelData::F_TILT_MASK) {
+        case ModelData::F_TILT_X: {
             float x = rowA.x;
             rowB.x = -rowA.y;
             rowB.y = x;
@@ -3160,7 +3171,7 @@ void CM2Model::SetWorldTransform(const C3Vector& position, float rotation, float
             break;
         }
 
-        case M2Data::FLAGS::UP_ALIGNMENT_MASK: {
+        case ModelData::F_TILT_MASK: {
             ComputeWorldTransformBasis(&transform, up);
             break;
         }
@@ -3179,10 +3190,10 @@ void CM2Model::SetWorldTransform(const C3Vector& position, float rotation, float
             this->GetSequenceInfo(state.m_sequenceId, state.m_variationIndex, info);
 
             float blend = 0.0f;
-            uint32_t alignmentFlags = info.m_flags & M2Sequence::FLAGS::UP_VECTOR_MASK;
+            uint32_t alignmentFlags = info.m_flags & ModelSequence::F_UP_MASK;
             BOOL apply = FALSE;
 
-            if (alignmentFlags == M2Sequence::FLAGS::BLEND_TO_UP || alignmentFlags == M2Sequence::FLAGS::BLEND_FROM_UP) {
+            if (alignmentFlags == ModelSequence::F_BLEND_TO_UP || alignmentFlags == ModelSequence::F_BLEND_FROM_UP) {
                 float speed = state.m_speed;
 
                 if (speed == 0.0f) {
@@ -3200,12 +3211,12 @@ void CM2Model::SetWorldTransform(const C3Vector& position, float rotation, float
                     blend = t;
                 }
 
-                if (info.m_flags & M2Sequence::FLAGS::BLEND_FROM_UP) {
+                if (info.m_flags & ModelSequence::F_BLEND_FROM_UP) {
                     blend = 1.0f - blend;
                 }
 
                 apply = blend > 0.0f;
-            } else if (alignmentFlags == M2Sequence::FLAGS::ALIGN_TO_UP) {
+            } else if (alignmentFlags == ModelSequence::F_ALIGN_TO_UP) {
                 blend = 1.0f;
                 apply = TRUE;
             }
@@ -3275,7 +3286,7 @@ void CM2Model::AnimateMTSimple(const C44Matrix* view, const C3Vector& diffuse, c
         this->m_frameOfReference = parent->m_frameOfReference;
     }
 
-    if (data.flags & M2Data::FLAGS::LOCAL_TINT_ONLY) {
+    if (data.flags & ModelData::F_OWN_TINT_ONLY) {
         this->m_effectiveAlpha = this->m_fadeAlpha;
         this->m_diffuseColor.x = this->m_diffuseTintR;
         this->m_diffuseColor.y = this->m_diffuseTintG;
@@ -3601,7 +3612,7 @@ void CM2Model::AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C
         this->m_frameOfReference = parent->m_frameOfReference;
     }
 
-    if (data.flags & M2Data::FLAGS::LOCAL_TINT_ONLY) {
+    if (data.flags & ModelData::F_OWN_TINT_ONLY) {
         this->m_effectiveAlpha = this->m_fadeAlpha;
         this->m_diffuseColor.x = this->m_diffuseTintR;
         this->m_diffuseColor.y = this->m_diffuseTintG;
@@ -4080,7 +4091,7 @@ void CM2Model::AnimateParticleEmitter(uint32_t index) {
     CParticleEmitter2* emitter = this->m_particleEmitters[index];
     M2ModelParticle* particle = &this->m_particles[index];
 
-    if (!(emitterData.flags & M2Particle::FLAGS::BURST)) {
+    if (!(emitterData.flags & ModelEmitter::F_BURST)) {
         if (particle->m_emitting) {
             emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::DATA_EMITTING;
         } else {
@@ -4713,6 +4724,10 @@ void CM2Model::CallSequenceCallback(M2ModelCallback* entry) {
     const std::span<const ModelSequence> sequences = this->m_shared->Model().skeleton->sequences;
     const uint32_t boneId = entry->m_boneId;
     const uint16_t boneIndex = this->FindBone(boneId);
+
+    if (boneIndex >= this->GetBoneCount()) {
+        return;
+    }
 
     M2ModelBone* bone = &this->m_bones[boneIndex];
     uint16_t sequenceIdx = bone->sequence.m_sequenceIndex;
@@ -5353,15 +5368,15 @@ int32_t CM2Model::InitializeLoaded() {
 
     for (const ModelEmitter& emitter : draws.emitters) {
         switch (emitter.emitterType) {
-            case M2Particle::EMITTER_TYPE::PET_PLANE:
+            case ModelEmitter::TYPE_PLANE:
                 emitterBytes += sizeof(CPlaneParticleEmitter);
                 break;
 
-            case M2Particle::EMITTER_TYPE::PET_SPHERE:
+            case ModelEmitter::TYPE_SPHERE:
                 emitterBytes += sizeof(CSphereParticleEmitter);
                 break;
 
-            case M2Particle::EMITTER_TYPE::PET_SPLINE:
+            case ModelEmitter::TYPE_SPLINE:
                 emitterBytes += sizeof(CSplineParticleEmitter);
                 break;
         }
@@ -5630,13 +5645,13 @@ int32_t CM2Model::InitializeLoaded() {
         for (uint32_t i = 0; i < draws.emitters.size(); i++) {
             const ModelEmitter& particleData = draws.emitters[i];
 
-            if (particleData.emitterType == M2Particle::EMITTER_TYPE::PET_PLANE) {
+            if (particleData.emitterType == ModelEmitter::TYPE_PLANE) {
                 this->m_particleEmitters[i] = new (emitterMemory) CPlaneParticleEmitter();
                 emitterMemory += sizeof(CPlaneParticleEmitter);
-            } else if (particleData.emitterType == M2Particle::EMITTER_TYPE::PET_SPHERE) {
+            } else if (particleData.emitterType == ModelEmitter::TYPE_SPHERE) {
                 this->m_particleEmitters[i] = new (emitterMemory) CSphereParticleEmitter();
                 emitterMemory += sizeof(CSphereParticleEmitter);
-            } else if (particleData.emitterType == M2Particle::EMITTER_TYPE::PET_SPLINE) {
+            } else if (particleData.emitterType == ModelEmitter::TYPE_SPLINE) {
                 this->m_particleEmitters[i] = new (emitterMemory) CSplineParticleEmitter();
                 emitterMemory += sizeof(CSplineParticleEmitter);
             }
@@ -5690,59 +5705,59 @@ int32_t CM2Model::InitializeLoaded() {
 
             const uint32_t particleFlags = particleData.flags;
 
-            if (particleFlags & M2Particle::FLAGS::LOCAL_SPACE) {
+            if (particleFlags & ModelEmitter::F_LOCAL_SPACE) {
                 emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::LOCAL_SPACE;
             } else {
                 emitter->m_flags &= ~CParticleEmitter2::RUNTIME_FLAGS::LOCAL_SPACE;
             }
 
-            if (particleFlags & M2Particle::FLAGS::INHERIT_VELOCITY) {
+            if (particleFlags & ModelEmitter::F_INHERIT_VELOCITY) {
                 emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::INHERIT_VELOCITY;
             }
 
-            if (particleFlags & M2Particle::FLAGS::TRANSFORM_SCALE) {
+            if (particleFlags & ModelEmitter::F_TRANSFORM_SCALE) {
                 emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::TRANSFORM_SCALE;
             }
 
-            if (particleFlags & M2Particle::FLAGS::EMIT_ALONG_MOTION) {
+            if (particleFlags & ModelEmitter::F_EMIT_ALONG_MOTION) {
                 emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::EMIT_ALONG_MOTION;
             }
 
-            if (particleFlags & M2Particle::FLAGS::USE_BILLBOARD_AXIS) {
+            if (particleFlags & ModelEmitter::F_USE_BILLBOARD_AXIS) {
                 emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::USE_BILLBOARD_AXIS;
             }
 
-            if (particleData.emitterType == M2Particle::EMITTER_TYPE::PET_SPHERE) {
-                if (particleFlags & M2Particle::FLAGS::KILL_OUTWARD_PARTICLES) {
+            if (particleData.emitterType == ModelEmitter::TYPE_SPHERE) {
+                if (particleFlags & ModelEmitter::F_KILL_OUTWARD_PARTICLES) {
                     emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::KILL_OUTWARD_PARTICLES;
                 }
 
-                if (particleFlags & M2Particle::FLAGS::SPHERE_Z_VELOCITY) {
+                if (particleFlags & ModelEmitter::F_SPHERE_Z_VELOCITY) {
                     emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::SPHERE_Z_VELOCITY;
                 }
             }
 
-            if (particleFlags & M2Particle::FLAGS::RANDOM_SPIN_DIRECTION) {
+            if (particleFlags & ModelEmitter::F_RANDOM_SPIN_DIRECTION) {
                 emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::RANDOM_SPIN_DIRECTION;
             }
 
-            if (particleFlags & M2Particle::FLAGS::PROJECT) {
+            if (particleFlags & ModelEmitter::F_PROJECT) {
                 emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::PROJECT;
             }
 
-            if (particleFlags & M2Particle::FLAGS::FOLLOW) {
+            if (particleFlags & ModelEmitter::F_FOLLOW) {
                 emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::FOLLOW;
             }
 
-            if (particleFlags & M2Particle::FLAGS::BURST) {
+            if (particleFlags & ModelEmitter::F_BURST) {
                 emitter->m_flags &= ~CParticleEmitter2::RUNTIME_FLAGS::DATA_EMITTING;
             }
 
-            if (particleFlags & M2Particle::FLAGS::SCALE_VARIATION) {
+            if (particleFlags & ModelEmitter::F_SCALE_VARIATION) {
                 emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::SCALE_VARIATION;
             }
 
-            emitter->SetParticleStyle(particleFlags & M2Particle::FLAGS::HEAD, particleFlags & M2Particle::FLAGS::TAIL, particleData.tailLength, particleFlags & M2Particle::FLAGS::CLAMP_TAIL);
+            emitter->SetParticleStyle(particleFlags & ModelEmitter::F_HEAD, particleFlags & ModelEmitter::F_TAIL, particleData.tailLength, particleFlags & ModelEmitter::F_CLAMP_TAIL);
 
             CParticleMat material;
             material.flags = CParticleMat::FLAGS::DEFAULT;
@@ -5785,20 +5800,20 @@ int32_t CM2Model::InitializeLoaded() {
                     break;
             }
 
-            material.flags = (material.flags & ~CParticleMat::FLAGS::LIT) | ((particleFlags & M2Particle::FLAGS::UNLIT) ? CParticleMat::FLAGS::NONE : CParticleMat::FLAGS::LIT);
-            material.flags = (material.flags & ~CParticleMat::FLAGS::FOGGED) | ((particleFlags & M2Particle::FLAGS::UNFOGGED) ? CParticleMat::FLAGS::NONE : CParticleMat::FLAGS::FOGGED);
+            material.flags = (material.flags & ~CParticleMat::FLAGS::LIT) | ((particleFlags & ModelEmitter::F_UNLIT) ? CParticleMat::FLAGS::NONE : CParticleMat::FLAGS::LIT);
+            material.flags = (material.flags & ~CParticleMat::FLAGS::FOGGED) | ((particleFlags & ModelEmitter::F_UNFOGGED) ? CParticleMat::FLAGS::NONE : CParticleMat::FLAGS::FOGGED);
 
-            if (particleFlags & M2Particle::FLAGS::SORT_PARTICLES) {
+            if (particleFlags & ModelEmitter::F_SORT_PARTICLES) {
                 emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::SORT_PARTICLES;
             }
 
-            if (particleFlags & M2Particle::FLAGS::VELOCITY_ALIGNED_HEAD) {
+            if (particleFlags & ModelEmitter::F_VELOCITY_ALIGNED_HEAD) {
                 emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::VELOCITY_ALIGNED_HEAD;
             }
 
             emitter->SetTextureDimensions(particleData.rows, particleData.cols);
 
-            if (particleFlags & M2Particle::FLAGS::RANDOM_TEXTURE) {
+            if (particleFlags & ModelEmitter::F_RANDOM_TEXTURE) {
                 emitter->SetChooseRandomTexture(TRUE);
             }
 
@@ -5843,7 +5858,7 @@ int32_t CM2Model::InitializeLoaded() {
             emitter->SetFollowParams(particleData.followSpeed1, particleData.followScale1, particleData.followSpeed2, particleData.followScale2);
             emitter->m_priorityPlane = particleData.priorityPlane;
 
-            if (particleData.emitterType == M2Particle::EMITTER_TYPE::PET_SPLINE) {
+            if (particleData.emitterType == ModelEmitter::TYPE_SPLINE) {
                 static_cast<CSplineParticleEmitter*>(emitter)->SetSpline(particleData.spline.data(), static_cast<uint32_t>(particleData.spline.size()));
             }
 
@@ -6129,7 +6144,7 @@ void CM2Model::GatherModelBatchesShadowMap(CModelBatchList& untextured, CModelBa
 
         const ModelFileMaterial& material = materials[batch.material];
 
-        if ((material.flags & M2Material::FLAGS::NO_SHADOW_CAST) || (!(material.flags & M2Material::FLAGS::ALLOW_BLENDED_SHADOW_CAST) && material.blend > M2BLEND_ALPHA_KEY)) {
+        if ((material.flags & ModelFileMaterial::F_NO_SHADOW_CAST) || (!(material.flags & ModelFileMaterial::F_BLENDED_SHADOW_CAST) && material.blend > M2BLEND_ALPHA_KEY)) {
             continue;
         }
 

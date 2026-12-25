@@ -104,18 +104,18 @@ uint32_t ParticleBlendToM2Blend(uint32_t blend) {
 }
 
 uint32_t ParticleFlagsToM2Flags(uint32_t flags) {
-    uint32_t result = M2Material::FLAGS::TWO_SIDED;
+    uint32_t result = ModelFileMaterial::F_TWO_SIDED;
 
     if (!(flags & CParticleMat::FLAGS::LIT)) {
-        result = M2Material::FLAGS::UNLIT_TWO_SIDED;
+        result = ModelFileMaterial::F_UNLIT | ModelFileMaterial::F_TWO_SIDED;
     }
 
     if (!(flags & CParticleMat::FLAGS::FOGGED)) {
-        result |= M2Material::FLAGS::UNFOGGED;
+        result |= ModelFileMaterial::F_UNFOGGED;
     }
 
     if (!(flags & CParticleMat::FLAGS::DEPTH_WRITE)) {
-        result |= M2Material::FLAGS::NO_DEPTH_WRITE;
+        result |= ModelFileMaterial::F_NO_DEPTH_WRITE;
     }
 
     return result;
@@ -479,7 +479,7 @@ M2HitRec* CM2Scene::HitTestGeometry(const CM2Model* model, uint32_t pass, const 
             continue;
         }
 
-        if (model->m_hitTestMode == CM2Model::HIT_TEST_OPAQUE && material.blend != M2BLEND_OPAQUE && !(material.flags & M2Material::FLAGS::HIT_TEST_NON_OPAQUE)) {
+        if (model->m_hitTestMode == CM2Model::HIT_TEST_OPAQUE && material.blend != M2BLEND_OPAQUE && !(material.flags & ModelFileMaterial::F_HIT_TEST_BLENDED)) {
             continue;
         }
 
@@ -777,11 +777,11 @@ void __stdcall CM2Scene::ComputeElementShaders(M2Element* element) {
     uint32_t lightCount;
     uint32_t shadow;
 
-    if ((material->flags & M2Material::FLAGS::UNLIT) || s_localLighting[material->blend] == (material->flags & M2Material::FLAGS::UNLIT)) {
+    if ((material->flags & ModelFileMaterial::F_UNLIT) || s_localLighting[material->blend] == (material->flags & ModelFileMaterial::F_UNLIT)) {
         shadow = 0;
         specular = 0;
 
-        if (material->flags & M2Material::FLAGS::UNLIT) {
+        if (material->flags & ModelFileMaterial::F_UNLIT) {
             lightCount = 0;
         } else {
             lightCount = lighting->m_lightCount;
@@ -803,8 +803,8 @@ void __stdcall CM2Scene::ComputeElementShaders(M2Element* element) {
         alphaTest = 1;
     }
 
-    if (!(material->flags & M2Material::FLAGS::UNLIT) && (lighting->m_flags & CM2Lighting::SHADOW_MAP_ALLOWED)) {
-        if (material->flags & M2Material::FLAGS::NO_SHADOW_RECEIVE) {
+    if (!(material->flags & ModelFileMaterial::F_UNLIT) && (lighting->m_flags & CM2Lighting::SHADOW_MAP_ALLOWED)) {
+        if (material->flags & ModelFileMaterial::F_NO_SHADOW_RECEIVE) {
             shadow = 0;
         } else {
             shadow = CShadowCache::GetShadowValue();
@@ -1444,7 +1444,7 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         const bool filePrograms = byFile && !projected;
 
         // What writes no depth is drawn among what is blended, whatever its blend.
-        if (filePrograms && material.flags & (M2Material::FLAGS::NO_DEPTH_TEST | M2Material::FLAGS::NO_DEPTH_WRITE)) {
+        if (filePrograms && material.flags & (ModelFileMaterial::F_NO_DEPTH_TEST | ModelFileMaterial::F_NO_DEPTH_WRITE)) {
             transparent = 1;
         }
 
@@ -1505,7 +1505,7 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         if (transparent < 1) {
             element->m_depth = model->m_scaleSq;
             sortDepth = model->m_scaleSq;
-        } else if (data.flags & M2Data::FLAGS::SORT_BY_DISTANCE) {
+        } else if (data.flags & ModelData::F_SORT_BY_DISTANCE) {
             C3Vector position = section.sortCenter * model->m_boneMatrices[section.centerBone];
             element->m_depth = position.z * position.z + position.y * position.y + position.x * position.x;
             sortDepth = model->m_scaleSq;
@@ -1549,7 +1549,7 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
 
             element->m_depth = depth;
 
-            if (!depthSort || projected || (material.flags & M2Material::FLAGS::NO_DEPTH_WRITE)) {
+            if (!depthSort || projected || (material.flags & ModelFileMaterial::F_NO_DEPTH_WRITE)) {
                 sortDepth = element->m_depth;
             } else {
                 sortDepth = model->m_scaleSq;
@@ -1558,7 +1558,7 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
 
         element->m_sortDepth = sortDepth;
 
-        const bool depthCopy = depthSort && !filePrograms && !projected && transparent >= 1 && !(material.flags & M2Material::FLAGS::NO_DEPTH_WRITE);
+        const bool depthCopy = depthSort && !filePrograms && !projected && transparent >= 1 && !(material.flags & ModelFileMaterial::F_NO_DEPTH_WRITE);
 
         if (depthCopy) {
             element->m_depth = FLT_MAX;
@@ -2092,7 +2092,7 @@ int32_t CM2SceneRender::LightingColorsMatch(const CM2Lighting* a, const CM2Light
 
 void CM2SceneRender::SetupLighting() {
     const ModelFileMaterial* material = this->m_curMaterial;
-    BOOL localLighting = !(material->flags & M2Material::FLAGS::UNLIT) && s_localLighting[material->blend];
+    BOOL localLighting = !(material->flags & ModelFileMaterial::F_UNLIT) && s_localLighting[material->blend];
     uint32_t shadow = this->m_curElement->m_shadowValue;
 
     this->m_curLocalLighting = localLighting;
@@ -2101,7 +2101,7 @@ void CM2SceneRender::SetupLighting() {
 
     FOG_MODE fogMode;
 
-    if ((this->m_curMaterial->flags & M2Material::FLAGS::UNFOGGED) || this->m_curLighting->m_fogScale <= 0.0f) {
+    if ((this->m_curMaterial->flags & ModelFileMaterial::F_UNFOGGED) || this->m_curLighting->m_fogScale <= 0.0f) {
         fogMode = FOG_DISABLED;
     } else {
         fogMode = s_fogModes[this->m_curMaterial->blend];
@@ -2194,9 +2194,9 @@ void CM2SceneRender::SetupMaterial() {
     }
 
     if (this->m_curType != this->m_prevType || this->m_curMaterial != this->m_prevMaterial) {
-        GxRsSet(GxRs_Culling, !(this->m_curMaterial->flags & M2Material::FLAGS::TWO_SIDED));
-        GxRsSet(GxRs_DepthTest, !(this->m_curMaterial->flags & M2Material::FLAGS::NO_DEPTH_TEST));
-        GxRsSet(GxRs_DepthWrite, !(this->m_curMaterial->flags & M2Material::FLAGS::NO_DEPTH_WRITE));
+        GxRsSet(GxRs_Culling, !(this->m_curMaterial->flags & ModelFileMaterial::F_TWO_SIDED));
+        GxRsSet(GxRs_DepthTest, !(this->m_curMaterial->flags & ModelFileMaterial::F_NO_DEPTH_TEST));
+        GxRsSet(GxRs_DepthWrite, !(this->m_curMaterial->flags & ModelFileMaterial::F_NO_DEPTH_WRITE));
     }
 
     M2Element* element = this->m_curElement;

@@ -1,5 +1,5 @@
 // Which batches of a stock skin are drawn as one, on skins no file of the game has: those of its files are followed by RenderBench
-// (-model-batches), against what CM2Shared does.
+// (-model-batches).
 #include <array>
 #include <cstdint>
 #include <span>

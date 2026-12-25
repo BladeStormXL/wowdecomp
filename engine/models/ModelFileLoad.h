@@ -7,14 +7,12 @@
 #include <string>
 #include "engine/base/SIMD.h"
 
-class M2Data;
-class M2SkinProfile;
 class ModelGeometryStore;
 struct ModelData;
 struct ModelSkeletonFile;
 struct ModelSkin;
 
-/** The bytes of a file, at a place the original's structures and those of the processor may lie at. */
+/** The bytes of a file. */
 struct ModelFileBytes {
     struct Free {
         void operator()(std::byte* bytes) const {
@@ -38,9 +36,10 @@ struct ModelFileBytes {
  * What it takes to load a file of models: the bytes that are read, and what the readers make of them.
  *
  * It is the argument of the reads, one after the other: the file of the model, then its skin, whose name the first gives.
- * ReadModelFile and ReadSkinFile run on the thread that parses a file once it is read, and touch nothing but the load;
- * the main thread does not look at it meanwhile. Between the two, and after them, it belongs to the main thread, which
- * hands what was made to CM2Shared. A file that is let go while a thread still works on its load leaves it to the end of
+ * ReadModelFile and ReadSkinFile run on the thread that parses a file once it is read, and touch nothing but the load.
+ * Between the two, and after them, it belongs to the main thread, which hands what was made to CM2Shared. While
+ * ReadSkinFile runs, the main thread reads `model` too (CM2Shared::Model): neither of them changes it any more. It looks
+ * at nothing else of the load before the read has ended. A file that is let go while a thread still works on its load leaves it to the end of
  * that read.
  */
 class ModelFileLoad {
@@ -69,10 +68,7 @@ class ModelFileLoad {
     /// Why the file cannot be used, with its name; empty while nothing is wrong with it.
     std::string refusal;
 
-    /// Of ReadModelFile. The model is in the original's layout: M2Data and M2SkinProfile are made of its files too.
-    bool stockLayout = false;
-    ModelFileBytes stockModel;
-    /// The skeleton the model uses when it is of a file of its own; else null.
+    /// Of ReadModelFile. The skeleton the model uses when it is of a file of its own; else null.
     std::shared_ptr<ModelSkeletonFile> skeletonFile;
     /// The skeleton whose list names the files of the keys, when neither the model nor its skeleton has one; else null.
     std::shared_ptr<const ModelSkeletonFile> keysSkeletonFile;

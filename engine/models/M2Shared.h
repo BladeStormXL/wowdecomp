@@ -6,7 +6,7 @@
 #include <span>
 #include <string>
 #include <vector>
-#include "engine/models/M2Data.h"
+#include "engine/models/Types.h"
 #include "engine/math/geometry/CAaBox.h"
 #include "engine/storm/stpl.h"
 #include "engine/services/Types.h"
@@ -16,7 +16,6 @@ class CM2Cache;
 class CM2Model;
 struct CM2SequencePlayBack;
 class CM2Shared;
-class CShaderEffect;
 class ModelFileLoad;
 class ModelKeysLoad;
 struct ModelFileBytes;
@@ -29,13 +28,6 @@ struct ModelDraws;
 struct ModelSequenceKeys;
 struct ModelSkeletonFile;
 struct ModelSkin;
-struct NearMemoryFree;
-
-class TextureComboList {
-    public:
-    uint32_t m_count;
-    uint16_t* m_data;
-};
 
 struct CM2SequenceLoad : public TSLinkedNode<CM2SequenceLoad> {
     public:
@@ -71,7 +63,7 @@ enum class ModelKeysState : uint8_t {
     Loading,
     /// There: in the tracks themselves, or in GetSequenceKeys and GetSkeletonKeys.
     Here,
-    /// Their file is damaged: they will never come. The reason is in the log, once.
+    /// They will never come: their file is damaged, which the log says once, or a newer model names none and has no key for the sequence.
     Refused,
 };
 
@@ -94,8 +86,6 @@ class CM2Shared {
     CM2Model* m_callbackList;
     CM2Model** m_callbackListTail;
     TSList<CM2SequenceLoad> m_sequenceLoads;
-    /// The files of keys m_data points into.
-    std::vector<std::unique_ptr<std::byte[], NearMemoryFree>> m_stockKeysFiles;
     CM2Shared** m_freePrev;
     CM2Shared* m_freeNext;
     uint32_t m_freeTime;
@@ -104,12 +94,7 @@ class CM2Shared {
     CM2Shared** m_previous;
     CM2Shared* m_next;
     uint32_t m_fileNameHash;
-    /// The file in the original's layout, and its skin. Never null: they hold nothing before they are loaded, and for a
-    /// newer file, which GetModelData and GetSkin give.
-    M2Data* m_data;
     CAaBox m_boundingBox;
-    uint32_t m_fileSize;
-    M2SkinProfile* m_skinData;
     HTEXTURE* m_textures;
     uint32_t m_textureCount;
     uint16_t m_billboardBoneCount;
@@ -133,11 +118,8 @@ class CM2Shared {
     CM2Shared(CM2Cache* cache);
     ~CM2Shared();
     uint32_t AddRef();
-    void AssignBatchTextureComboIndices();
     int32_t CallbackWhenLoaded(CM2Model* model);
     void CancelAllDeferredSequences();
-    void ConvertTextureCombosToValues();
-    void ConvertTextureValuesToCombos();
     /// Gives back the memory of the card. The next draw takes it again.
     void DestroyBuffers();
     /**
@@ -148,12 +130,14 @@ class CM2Shared {
         return static_cast<uint64_t>(this->m_fileNameHash) << 32 | this->m_number;
     }
     int32_t FinishLoading();
-    /// Puts the keys of a file that was read at their place, in the original's structures too for a stock file. False when it is refused.
+    /// Puts the keys of a file that was read at their place. False when it is refused.
     bool FinishLoadingLowPrioritySequence(CM2SequenceLoad& load);
     /// The file of the keys of a sequence that is not in the file of the model. False when none is named for it.
     bool FindKeysFile(uint32_t sequence, std::string& fileName) const;
     /// Whether tracks of the model itself have keys in the file of a sequence.
     bool HasLateKeys(uint32_t sequence) const;
+    /// The same for those of its skeleton.
+    bool HasLateSkeletonKeys(uint32_t sequence) const;
     int32_t FinishLoadingSkinProfile();
     /**
      * Whether models of this file can be drawn as a group. The groups are drawn after the single models, so this decides the
@@ -161,11 +145,11 @@ class CM2Shared {
      * registers for bones, though neither limits a draw of instances.
      */
     bool DrawsInGroups() const;
-    CShaderEffect* GetEffect(M2Batch* batch);
     /// Finds what the models are drawn with, once the file is Ready and before the first of them is initialized. On the main thread.
     void MakeDraws();
-    /// Of a file that has a model that is initialized.
+    /// Of a file that has a model that is initialized: ask CM2Model::EnsureInitialized first, a file that was refused has nothing here.
     const ModelDraws& GetDraws() const {
+        STORM_ASSERT(m_draws);
         return *this->m_draws;
     }
     /**
@@ -173,11 +157,8 @@ class CM2Shared {
      */
     ModelMaterials& GetMaterials();
     void CreateTextures();
-    /// Gives back m_data and m_skinData, which then hold nothing.
-    void FreeStockData();
     /// The name of the file of one of ModelData::textures, empty for one the game replaces. `buffer` holds one made from a number.
     static const char* TextureName(const ModelData& model, uint32_t texture, char (&buffer)[260]);
-    int32_t InitializeSkinProfile();
     int32_t Load(SFileImpl* file, int32_t flags, CAaBox* boundingBox);
     /**
      * Has the file of the keys of a sequence read: ModelKeysState::Apart. All the sequences that share the file come with it.
@@ -193,12 +174,6 @@ class CM2Shared {
     void Release();
     /// Has the next draws read the vertices and the indices of the file. False when nothing of it can be drawn: ModelGeometryStore::FillBuffers.
     bool SetBuffers();
-    void SubstituteSimpleShaders();
-    void SubstituteSpecializedShaders();
-    /// Makes the original's structures of the bytes of a file, and of its skin.
-    bool UseStockModel(std::string& reason);
-    bool UseStockKeys(uint32_t sequence, std::span<std::byte> file);
-    bool UseStockSkin(std::string& reason);
 
     /*
      * What the file holds once it is loaded, in the client's own structures.
@@ -284,16 +259,4 @@ class CM2Shared {
     std::vector<ModelKeysState> m_keysStates;
 };
 
-template <class T>
-int32_t M2Init(uint8_t* base, uint32_t size, const M2Data& data, M2Array<T>& array);
-
-template <class T>
-int32_t M2Init(uint8_t* base, uint32_t size, const M2Data& data, M2Array<M2Array<T> >& array);
-
-template <class T>
-int32_t M2Init(uint8_t* base, uint32_t size, const M2Data& data, M2Track<T>& track);
-
-int32_t M2Init(uint8_t* base, uint32_t size, const M2Data& data, M2TrackBase& track);
-int32_t M2Init(uint8_t* base, uint32_t size, const M2Data& data, M2Particle& particle);
-int32_t M2Init(uint8_t* base, uint32_t size, M2Data& data);
 void M2HeapSort(int32_t (*compare)(uint32_t, uint32_t, const void*), uint32_t* array, uint32_t count, const void* param);

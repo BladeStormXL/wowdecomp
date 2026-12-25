@@ -2,7 +2,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <malloc.h>
 #include <new>
 #include <typeinfo>
 #include "engine/models/M2Shared.h"
@@ -16,7 +15,6 @@
 #include "engine/graphics/device/gpu-resources/CGxPool.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
 #include "engine/graphics/device/Gx.h"
-#include "engine/models/M2BoneError.h"
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/ModelBatchSurfaces.h"
@@ -31,22 +29,8 @@
 #include "engine/services/AsyncFile.h"
 #include "engine/services/WorldFileNames.h"
 #include "engine/graphics/textures/Texture.h"
-#include "engine/graphics/shader-effects/CShaderEffect.h"
-#include "engine/graphics/shader-effects/ShaderEffectManager.h"
 #include "engine/storm/storm.h"
 #include "engine/math/CImVector.h"
-#include "engine/platform/OsMemory.h"
-#include "game/entities/units/Types.h"
-/// CM2Shared::m_data and m_skinData of a file that has none. Nothing writes to them.
-static M2Data s_noData;
-
-static M2SkinProfile s_noSkin;
-
-static uint32_t s_sequenceIndex = 0xFFFFFFFF;
-
-static uint8_t* s_sequenceData;
-
-static uint32_t s_sequenceSize;
 
 /// Frees the load of a read that was cancelled too late, once the thread that parses has let go of it.
 static void FreeCancelledLoad(CAsyncObject* object) {
@@ -103,107 +87,6 @@ void CM2Shared::LoadFailedCallback(void* param) {
     shared->m_asyncObject = nullptr;
 }
 
-#include "engine/models/M2DataInit.inl"
-
-template <>
-int32_t M2Init<M2Sequence>(uint8_t* base, uint32_t size, const M2Data& data, M2Array<M2Sequence>& array) {
-    if (s_sequenceIndex == 0xFFFFFFFF) {
-        if (array.offset > size || array.offset + sizeof(M2Sequence) * array.count > size) {
-            STORM_ASSERT(0);
-            return 0;
-        }
-
-        array.Relocate(base);
-    }
-
-    for (uint32_t i = 0; i < array.count; i++) {
-        M2Sequence* sequence = &array[i];
-
-        if (sequence->flags & M2Sequence::FLAGS::NON_LOOPING) {
-            sequence->flags |= M2Sequence::FLAGS::SECONDARY_NON_LOOPING;
-        }
-
-        switch (sequence->id) {
-            case ANIMATION_ID::ANIM_STAND:
-            case ANIMATION_ID::ANIM_WALK:
-            case ANIMATION_ID::ANIM_RUN:
-            case ANIMATION_ID::ANIM_WALKBACKWARDS:
-            case ANIMATION_ID::ANIM_SWIM_IDLE:
-            case ANIMATION_ID::ANIM_SWIM:
-            case ANIMATION_ID::ANIM_SWIM_LEFT:
-            case ANIMATION_ID::ANIM_SWIM_RIGHT:
-            case ANIMATION_ID::ANIM_SWIM_BACKWARDS:
-            case ANIMATION_ID::ANIM_EMOTE_DANCE:
-            case ANIMATION_ID::ANIM_STEALTH_WALK:
-            case ANIMATION_ID::ANIM_STEALTH_STAND:
-            case ANIMATION_ID::ANIM_SPRINT:
-            case ANIMATION_ID::ANIM_STEALTH_RUN:
-                sequence->flags &= ~M2Sequence::FLAGS::NON_LOOPING;
-                break;
-            default:
-                break;
-        }
-    }
-
-    return 1;
-}
-
-void CM2Shared::ConvertTextureCombosToValues() {
-    for (uint32_t i = 0; i < this->m_skinData->batches.count; i++) {
-        M2Batch* batch = &this->m_skinData->batches[i];
-
-        if (batch->m_textureCount == 2) {
-            uint16_t* combos = &this->m_data->textureCombos[batch->m_textureComboIndex];
-            uint16_t* transforms = &this->m_data->textureTransformCombos[batch->m_textureTransformComboIndex];
-            uint8_t transform0 = transforms[0] == 0xFFFF ? 0 : static_cast<uint8_t>(transforms[0] + 1);
-            uint8_t transform1 = transforms[1] == 0xFFFF ? 0 : static_cast<uint8_t>(transforms[1] + 1);
-            batch->m_textureComboIndex = static_cast<uint16_t>((combos[0] & 0xFF) | (combos[1] << 8));
-            batch->m_textureTransformComboIndex = static_cast<uint16_t>(transform0 | (transform1 << 8));
-        } else {
-            uint16_t combo = this->m_data->textureCombos[batch->m_textureComboIndex];
-            uint16_t transform = this->m_data->textureTransformCombos[batch->m_textureTransformComboIndex];
-            batch->m_textureComboIndex = combo;
-            batch->m_textureTransformComboIndex = transform == 0xFFFF ? 0 : static_cast<uint16_t>(transform + 1);
-        }
-    }
-}
-
-static void ConvertTextureComboEntry(TextureComboList* list, int32_t adjust, uint16_t value) {
-    uint16_t first = value & 0xFF;
-    uint16_t second = value >> 8;
-
-    if (adjust) {
-        first = first ? first - 1 : 0xFFFF;
-        second = second ? second - 1 : 0xFFFF;
-    }
-
-    uint32_t count = list->m_count;
-    int32_t last = static_cast<int32_t>(count) - 1;
-
-    for (int32_t i = 0; i < last; i++) {
-        if (list->m_data[i] == first && list->m_data[i + 1] == second) {
-            return;
-        }
-    }
-
-    uint32_t index = count;
-
-    for (int32_t i = 0; i < last; i += 2) {
-        if (list->m_data[i] > first || (list->m_data[i] == first && list->m_data[i + 1] > second)) {
-            index = i;
-            break;
-        }
-    }
-
-    if (count + 2 != count) {
-        list->m_count = count + 2;
-    }
-
-    memmove(&list->m_data[index + 2], &list->m_data[index], sizeof(uint16_t) * (count - index));
-    list->m_data[index] = first;
-    list->m_data[index + 1] = second;
-}
-
 bool CM2Shared::SetBuffers() {
     if (!this->m_geometry || !this->m_geometry->FillBuffers()) {
         return false;
@@ -239,492 +122,9 @@ void CM2Shared::DestroyBuffers() {
     }
 }
 
-void CM2Shared::SubstituteSimpleShaders() {
-    for (uint32_t i = 0; i < this->m_skinData->batches.count; i++) {
-        M2Batch* batch = &this->m_skinData->batches[i];
-
-        if (batch->m_shader & M2Batch::SHADER_ID::SPECIAL) {
-            continue;
-        }
-
-        M2Material* material = &this->m_data->materials[batch->m_materialIndex];
-
-        if (!(this->m_data->flags & M2Data::FLAGS::HAS_TEXTURE_COMBINER_COMBOS)) {
-            uint16_t coord = this->m_data->textureCoordCombos[batch->m_textureCoordComboIndex];
-            uint16_t op = material->m_blendMode != M2BLEND_OPAQUE;
-
-            if (coord > 2) {
-                op |= M2COMBINER_ENVMAP;
-            }
-
-            batch->m_shader = op << 4;
-
-            if (coord == 1) {
-                batch->m_shader |= M2Batch::SHADER_ID::TEX_COORD_1;
-            }
-        } else {
-            uint16_t combiner = batch->m_shader;
-            uint32_t ops[2] = { M2COMBINER_OPAQUE, M2COMBINER_OPAQUE };
-            batch->m_shader = 0;
-
-            for (uint32_t j = 0; j < batch->m_textureCount; j++) {
-                uint32_t op = this->m_data->textureCombinerCombos[combiner + j];
-
-                if (j == 0 && material->m_blendMode == M2BLEND_OPAQUE) {
-                    op = M2COMBINER_OPAQUE;
-                }
-
-                uint16_t coord = this->m_data->textureCoordCombos[batch->m_textureCoordComboIndex + j];
-                ops[j] = op;
-
-                if (coord > 2) {
-                    ops[j] = op | M2COMBINER_ENVMAP;
-                }
-
-                if (coord == 1 && j + 1 == batch->m_textureCount) {
-                    batch->m_shader |= M2Batch::SHADER_ID::TEX_COORD_1;
-                }
-            }
-
-            batch->m_shader |= ops[1] | (ops[0] << 4);
-        }
-    }
-}
-
-template <>
-int32_t M2Init<M2Texture>(uint8_t* base, uint32_t size, const M2Data& data, M2Array<M2Texture>& array) {
-    if (s_sequenceIndex == 0xFFFFFFFF) {
-        if (array.offset > size || array.offset + sizeof(M2Texture) * array.count > size) {
-            STORM_ASSERT(0);
-            return 0;
-        }
-
-        array.Relocate(base);
-    }
-
-    for (uint32_t i = 0; i < array.count; i++) {
-        if (!M2Init(base, size, data, array[i].m_filename)) {
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
-CShaderEffect* CM2Shared::GetEffect(M2Batch* batch) {
-    STORM_ASSERT(batch);
-    // Only the batches of one texture are asked which set it reads.
-    const bool secondCoordinates = batch->m_textureCount == 1 && this->m_data->textureCoordCombos[batch->m_textureCoordComboIndex];
-    return GetModelEffect(batch->m_textureCount, batch->m_shader, secondCoordinates);
-}
-
-template <>
-int32_t M2Init<M2Event>(uint8_t* base, uint32_t size, const M2Data& data, M2Array<M2Event>& array) {
-    if (s_sequenceIndex == 0xFFFFFFFF) {
-        if (array.offset > size || array.offset + sizeof(M2Event) * array.count > size) {
-            STORM_ASSERT(0);
-            return 0;
-        }
-
-        array.Relocate(base);
-    }
-
-    for (uint32_t i = 0; i < array.count; i++) {
-        if (!M2Init(base, size, data, array[i].m_enabled)) {
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
-void CM2Shared::ConvertTextureValuesToCombos() {
-    uint32_t count = this->m_skinData->batches.count;
-
-    TextureComboList combos;
-    combos.m_data = static_cast<uint16_t*>(_alloca(sizeof(uint16_t) * 2 * count));
-    combos.m_count = 0;
-
-    TextureComboList transforms;
-    transforms.m_data = static_cast<uint16_t*>(_alloca(sizeof(uint16_t) * 2 * count));
-    transforms.m_count = 0;
-
-    uint32_t materialIndex = 0xFFFFFFFF;
-
-    for (uint32_t i = 0; i < this->m_skinData->batches.count; i++) {
-        M2Batch* batch = &this->m_skinData->batches[i];
-
-        if (batch->m_materialIndex != materialIndex) {
-            materialIndex = batch->m_materialIndex;
-
-            if (batch->m_textureCount >= 2) {
-                ConvertTextureComboEntry(&combos, 0, batch->m_textureComboIndex);
-                ConvertTextureComboEntry(&transforms, 1, batch->m_textureTransformComboIndex);
-            }
-        }
-    }
-
-    materialIndex = 0xFFFFFFFF;
-
-    for (uint32_t i = 0; i < this->m_skinData->batches.count; i++) {
-        M2Batch* batch = &this->m_skinData->batches[i];
-
-        if (batch->m_materialIndex == materialIndex) {
-            continue;
-        }
-
-        materialIndex = batch->m_materialIndex;
-
-        if (batch->m_textureCount > 1) {
-            continue;
-        }
-
-        uint16_t* combo = combos.m_data;
-        uint16_t* combosEnd = combos.m_data + combos.m_count;
-
-        while (combo != combosEnd && *combo != batch->m_textureComboIndex) {
-            combo++;
-        }
-
-        if (combo == combosEnd) {
-            new (&combos.m_data[combos.m_count++]) uint16_t(batch->m_textureComboIndex);
-        }
-
-        uint16_t transform = batch->m_textureTransformComboIndex ? batch->m_textureTransformComboIndex - 1 : 0xFFFF;
-        uint16_t* entry = transforms.m_data;
-        uint16_t* transformsEnd = transforms.m_data + transforms.m_count;
-
-        while (entry != transformsEnd && *entry != transform) {
-            entry++;
-        }
-
-        if (entry == transformsEnd) {
-            new (&transforms.m_data[transforms.m_count++]) uint16_t(transform);
-        }
-    }
-
-    uint32_t comboBytes = combos.m_count > this->m_data->textureCombos.count ? sizeof(uint16_t) * combos.m_count : 0;
-    uint32_t transformBytes = transforms.m_count > this->m_data->textureTransformCombos.count ? sizeof(uint16_t) * transforms.m_count : 0;
-
-    if (comboBytes || transformBytes) {
-        uint32_t size = (this->m_fileSize + 15) & ~15u;
-        M2Data* data = static_cast<M2Data*>(SIMD::AllocA16(size + comboBytes + transformBytes, __FILE__, __LINE__));
-        memcpy(data, this->m_data, this->m_fileSize);
-        SIMD::FreeA16(this->m_data);
-        this->m_data = data;
-        this->m_fileSize = size + comboBytes + transformBytes;
-        uint8_t* tail = reinterpret_cast<uint8_t*>(data) + size;
-
-        if (comboBytes) {
-            data->textureCombos.Set(reinterpret_cast<uint16_t*>(tail));
-            tail += comboBytes;
-        }
-
-        if (transformBytes) {
-            data->textureTransformCombos.Set(reinterpret_cast<uint16_t*>(tail));
-        }
-    }
-
-    memcpy(this->m_data->textureCombos.Data(), combos.m_data, sizeof(uint16_t) * combos.m_count);
-    this->m_data->textureCombos.count = combos.m_count;
-
-    memcpy(this->m_data->textureTransformCombos.Data(), transforms.m_data, sizeof(uint16_t) * transforms.m_count);
-    this->m_data->textureTransformCombos.count = transforms.m_count;
-}
-
-void CM2Shared::AssignBatchTextureComboIndices() {
-    uint32_t materialIndex = 0xFFFFFFFF;
-
-    for (uint32_t i = 0; i < this->m_skinData->batches.count; i++) {
-        M2Batch* batch = &this->m_skinData->batches[i];
-
-        if (batch->m_materialIndex == materialIndex) {
-            continue;
-        }
-
-        materialIndex = batch->m_materialIndex;
-
-        uint16_t transformIndex;
-
-        if (batch->m_textureCount == 2) {
-            M2Array<uint16_t>& combos = this->m_data->textureCombos;
-            uint16_t first = batch->m_textureComboIndex & 0xFF;
-            uint16_t second = batch->m_textureComboIndex >> 8;
-            uint16_t comboIndex = 0;
-            uint32_t j;
-
-            for (j = 0; j < combos.count - 1; j++) {
-                if (combos[j] == first && combos[j + 1] == second) {
-                    break;
-                }
-            }
-
-            if (j < combos.count - 1) {
-                comboIndex = static_cast<uint16_t>(j);
-            } else {
-                DebugLog("Failed to fix up texture combo!\n");
-            }
-
-            batch->m_textureComboIndex = comboIndex;
-
-            M2Array<uint16_t>& transforms = this->m_data->textureTransformCombos;
-            uint16_t value = batch->m_textureTransformComboIndex;
-            first = (value & 0xFF) ? (value & 0xFF) - 1 : 0xFFFF;
-            second = (value >> 8) ? (value >> 8) - 1 : 0xFFFF;
-            transformIndex = 0;
-
-            for (j = 0; j < transforms.count - 1; j++) {
-                if (transforms[j] == first && transforms[j + 1] == second) {
-                    break;
-                }
-            }
-
-            if (j < transforms.count - 1) {
-                transformIndex = static_cast<uint16_t>(j);
-            } else {
-                DebugLog("Failed to fix up texture combo!\n");
-            }
-        } else {
-            const uint16_t* entry = this->m_data->textureCombos.Data();
-            const uint16_t* pastEntries = entry + this->m_data->textureCombos.count;
-
-            while (entry != pastEntries && *entry != batch->m_textureComboIndex) {
-                entry++;
-            }
-
-            STORM_ASSERT(entry != pastEntries);
-            batch->m_textureComboIndex = static_cast<uint16_t>(entry - this->m_data->textureCombos.Data());
-
-            uint16_t transform = batch->m_textureTransformComboIndex ? batch->m_textureTransformComboIndex - 1 : 0xFFFF;
-            entry = this->m_data->textureTransformCombos.Data();
-            pastEntries = entry + this->m_data->textureTransformCombos.count;
-
-            while (entry != pastEntries && *entry != transform) {
-                entry++;
-            }
-
-            STORM_ASSERT(entry != pastEntries);
-            transformIndex = static_cast<uint16_t>(entry - this->m_data->textureTransformCombos.Data());
-        }
-
-        batch->m_textureTransformComboIndex = transformIndex;
-    }
-}
-
-void CM2Shared::SubstituteSpecializedShaders() {
-    M2SkinProfile* skinData = this->m_skinData;
-
-    if (!skinData->indices.count) {
-        return;
-    }
-
-    uint32_t layered;
-
-    for (layered = 0; layered < skinData->batches.count; layered++) {
-        if (skinData->batches[layered].m_materialLayer) {
-            break;
-        }
-    }
-
-    if (layered >= skinData->batches.count) {
-        return;
-    }
-
-    int8_t state0 = 0;
-    int8_t state1 = 0;
-
-    this->ConvertTextureCombosToValues();
-
-    M2Batch* base = nullptr;
-    uint32_t materialIndex = 0xFFFFFFFF;
-    bool sharedMaterials = false;
-    bool combined = false;
-
-    for (uint32_t i = 0; i < this->m_skinData->batches.count; i++) {
-        M2Batch* batch = &this->m_skinData->batches[i];
-
-        if (batch->m_materialIndex == materialIndex) {
-            sharedMaterials = true;
-            continue;
-        }
-
-        uint32_t op = batch->m_shader & M2COMBINER_OP_MASK;
-        M2Material* material = &this->m_data->materials[batch->m_materialIndex];
-        materialIndex = batch->m_materialIndex;
-
-        if (!batch->m_materialLayer) {
-            state0 = 0;
-            state1 = 0;
-
-            if (batch->m_textureCount && material->m_blendMode == M2BLEND_OPAQUE) {
-                batch->m_shader &= ~(M2COMBINER_OP_MASK << 4);
-            }
-
-            base = &this->m_skinData->batches[i];
-        }
-
-        switch (state0) {
-            case 1:
-                if ((material->m_blendMode == M2BLEND_ALPHA || material->m_blendMode == M2BLEND_ALPHA_KEY) && batch->m_textureCount == 1 && !((material->m_flags ^ this->m_data->materials[base->m_materialIndex].m_flags) & M2Material::FLAGS::UNLIT) && batch->m_textureComboIndex == (base->m_textureComboIndex & 0xFF) && this->m_data->textureWeightCombos[base->m_textureWeightComboIndex] == this->m_data->textureWeightCombos[batch->m_textureWeightComboIndex]) {
-                    batch->m_shader = M2Batch::SHADER_ID::SPECIAL_COMBINED;
-                    base->m_shader = M2Batch::SHADER_ID::SPECIAL_OPAQUE_MOD2XNA_ALPHA;
-                    state0 = 3;
-                    continue;
-                }
-
-                state0 = 0;
-                [[fallthrough]];
-            case 0:
-                if (material->m_blendMode == M2BLEND_OPAQUE && batch->m_textureCount == 2 && (op == M2COMBINER_MOD2X || op == M2COMBINER_MOD2X_NA)) {
-                    uint16_t* coords = &this->m_data->textureCoordCombos[batch->m_textureCoordComboIndex];
-
-                    if (!coords[0] && coords[1] > 2) {
-                        state0 = 1;
-                    }
-                }
-                break;
-            default:
-                break;
-        }
-
-        switch (state1) {
-            case 0:
-                break;
-            case 1:
-                if ((material->m_blendMode == M2BLEND_ADD || material->m_blendMode == M2BLEND_MOD2X) && batch->m_textureCount == 1 && this->m_data->textureCoordCombos[batch->m_textureCoordComboIndex] > 2 && this->m_data->textureWeightCombos[base->m_textureWeightComboIndex] == this->m_data->textureWeightCombos[batch->m_textureWeightComboIndex]) {
-                    batch->m_shader = M2Batch::SHADER_ID::SPECIAL_COMBINED;
-                    combined = true;
-                    base->m_shader = material->m_blendMode != M2BLEND_ADD ? (M2COMBINER_OPAQUE << 4) | M2COMBINER_ENVMAP | M2COMBINER_MOD2X_NA : M2Batch::SHADER_ID::SPECIAL_OPAQUE_ADDALPHA;
-                    base->m_textureCount = 2;
-                    state1 = 2;
-                    base->m_textureComboIndex = static_cast<uint16_t>((base->m_textureComboIndex & 0xFF) | (batch->m_textureComboIndex << 8));
-                    base->m_textureTransformComboIndex = static_cast<uint16_t>((base->m_textureTransformComboIndex & 0xFF) | (batch->m_textureTransformComboIndex << 8));
-                    continue;
-                }
-
-                state1 = 0;
-                break;
-            case 2:
-                if ((material->m_blendMode == M2BLEND_ALPHA || material->m_blendMode == M2BLEND_ALPHA_KEY) && batch->m_textureCount == 1 && !((material->m_flags ^ this->m_data->materials[base->m_materialIndex].m_flags) & M2Material::FLAGS::UNLIT) && (base->m_textureComboIndex & 0xFF) == (batch->m_textureComboIndex & 0xFF) && this->m_data->textureWeightCombos[base->m_textureWeightComboIndex] == this->m_data->textureWeightCombos[batch->m_textureWeightComboIndex]) {
-                    batch->m_shader = M2Batch::SHADER_ID::SPECIAL_COMBINED;
-                    state1 = 3;
-                    base->m_shader = base->m_shader == M2Batch::SHADER_ID::SPECIAL_OPAQUE_ADDALPHA ? M2Batch::SHADER_ID::SPECIAL_OPAQUE_ADDALPHA_ALPHA : M2Batch::SHADER_ID::SPECIAL_OPAQUE_MOD2XNA_ALPHA;
-                    continue;
-                }
-
-                state1 = 0;
-                break;
-            default:
-                continue;
-        }
-
-        if (material->m_blendMode == M2BLEND_OPAQUE && batch->m_textureCount == 1 && !this->m_data->textureCoordCombos[batch->m_textureCoordComboIndex]) {
-            state1 = 1;
-        }
-    }
-
-    if (combined) {
-        this->ConvertTextureValuesToCombos();
-    }
-
-    this->AssignBatchTextureComboIndices();
-
-    if (sharedMaterials) {
-        materialIndex = 0xFFFFFFFF;
-
-        for (uint32_t i = 0; i < this->m_skinData->batches.count; i++) {
-            M2Batch* batch = &this->m_skinData->batches[i];
-
-            if (batch->m_materialIndex == materialIndex) {
-                batch->m_shader = batch[-1].m_shader;
-                batch->m_textureCount = batch[-1].m_textureCount;
-                batch->m_textureComboIndex = batch[-1].m_textureComboIndex;
-                batch->m_textureTransformComboIndex = batch[-1].m_textureTransformComboIndex;
-            } else {
-                materialIndex = batch->m_materialIndex;
-            }
-        }
-    }
-}
-
 bool CM2Shared::DrawsInGroups() const {
     const ModelSkin& skin = *this->m_skin;
     return skin.indexCount * 2 <= 0x10000 && std::ranges::none_of(skin.sections, [&](const ModelSection& section) { return section.boneCount * 2u > skin.boneCountMax; });
-}
-
-int32_t CM2Shared::InitializeSkinProfile() {
-    this->SubstituteSimpleShaders();
-    this->SubstituteSpecializedShaders();
-    return 1;
-}
-
-template <>
-int32_t M2Init<M2Color>(uint8_t* base, uint32_t size, const M2Data& data, M2Array<M2Color>& array) {
-    if (s_sequenceIndex == 0xFFFFFFFF) {
-        if (array.offset > size || array.offset + sizeof(M2Color) * array.count > size) {
-            STORM_ASSERT(0);
-            return 0;
-        }
-
-        array.Relocate(base);
-    }
-
-    for (uint32_t i = 0; i < array.count; i++) {
-        M2Color* color = &array[i];
-
-        if (!M2Init(base, size, data, color->m_color) || !M2Init(base, size, data, color->m_alpha)) {
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
-template <>
-int32_t M2Init<M2TextureWeight>(uint8_t* base, uint32_t size, const M2Data& data, M2Array<M2TextureWeight>& array) {
-    if (s_sequenceIndex == 0xFFFFFFFF) {
-        if (array.offset > size || array.offset + sizeof(M2TextureWeight) * array.count > size) {
-            STORM_ASSERT(0);
-            return 0;
-        }
-
-        array.Relocate(base);
-    }
-
-    for (uint32_t i = 0; i < array.count; i++) {
-        if (!M2Init(base, size, data, array[i].m_weight)) {
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
-bool CM2Shared::UseStockSkin(std::string& reason) {
-    const uint32_t size = this->m_load->skinFile.size;
-    uint8_t* const base = static_cast<uint8_t*>(static_cast<void*>(this->m_load->skinFile.bytes.release()));
-    M2SkinProfile* const skinData = static_cast<M2SkinProfile*>(static_cast<void*>(base));
-    const M2Data* const data = this->m_data;
-    this->m_skinData = skinData;
-
-    if (!M2Init(base, size, *data, skinData->vertices) || !M2Init(base, size, *data, skinData->indices) || !M2Init(base, size, *data, skinData->bones) || !M2Init(base, size, *data, skinData->skinSections) || !M2Init(base, size, *data, skinData->batches)) {
-        reason = "corrupt skin profile data";
-        return false;
-    }
-
-    uint32_t number;
-
-    if (const char* error = M2FindBoneError(*data, *skinData, number)) {
-        reason = std::to_string(data->bones.count) + " bones: " + error + " (" + std::to_string(number) + ")";
-        return false;
-    }
-
-    if (!this->InitializeSkinProfile()) {
-        reason = "failed to initialize the skin profile";
-        return false;
-    }
-
-    return true;
 }
 
 int32_t CM2Shared::FinishLoadingSkinProfile() {
@@ -733,13 +133,6 @@ int32_t CM2Shared::FinishLoadingSkinProfile() {
 
     if (this->m_load->Refused()) {
         return this->Refuse(this->m_load->refusal);
-    }
-
-    const bool stockLayout = this->m_load->stockLayout;
-    std::string reason;
-
-    if (stockLayout && !this->UseStockSkin(reason)) {
-        return this->Refuse(this->m_load->skinFileName + ": " + reason);
     }
 
     this->m_load->geometry->Finish();
@@ -759,8 +152,15 @@ int32_t CM2Shared::FinishLoadingSkinProfile() {
         this->m_ownSkeletonKeys.resize(sequences.size());
     }
 
-    for (const ModelSequence& sequence : sequences) {
-        this->m_keysStates.push_back(sequence.flags & ModelSequence::F_KEYS_HELD ? ModelKeysState::Here : ModelKeysState::Apart);
+    for (uint32_t i = 0; i < sequences.size(); i++) {
+        ModelKeysState state = sequences[i].flags & ModelSequence::F_KEYS_HELD ? ModelKeysState::Here : ModelKeysState::Apart;
+
+        // Many newer files list sequences they have no key for, here or elsewhere.
+        if (std::string fileName; state == ModelKeysState::Apart && !this->HasLateKeys(i) && !this->HasLateSkeletonKeys(i) && !this->FindKeysFile(i, fileName)) {
+            state = ModelKeysState::Refused;
+        }
+
+        this->m_keysStates.push_back(state);
     }
 
     this->m_billboardBoneCount = this->m_model->skeleton->drivenBones;
@@ -774,160 +174,6 @@ int32_t CM2Shared::FinishLoadingSkinProfile() {
         STORM_ASSERT(*model->m_callbackPrev == m_callbackList);
         model->UnlinkFromCallbackList();
         model->InitializeLoaded();
-    }
-
-    return 1;
-}
-
-template <>
-int32_t M2Init<M2CompBone>(uint8_t* base, uint32_t size, const M2Data& data, M2Array<M2CompBone>& array) {
-    if (s_sequenceIndex == 0xFFFFFFFF) {
-        if (array.offset > size || array.offset + sizeof(M2CompBone) * array.count > size) {
-            STORM_ASSERT(0);
-            return 0;
-        }
-
-        array.Relocate(base);
-    }
-
-    for (uint32_t i = 0; i < array.count; i++) {
-        M2CompBone* bone = &array[i];
-
-        if (!M2Init(base, size, data, bone->translationTrack) || !M2Init(base, size, data, bone->rotationTrack) || !M2Init(base, size, data, bone->scaleTrack)) {
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
-template <>
-int32_t M2Init<M2TextureTransform>(uint8_t* base, uint32_t size, const M2Data& data, M2Array<M2TextureTransform>& array) {
-    if (s_sequenceIndex == 0xFFFFFFFF) {
-        if (array.offset > size || array.offset + sizeof(M2TextureTransform) * array.count > size) {
-            STORM_ASSERT(0);
-            return 0;
-        }
-
-        array.Relocate(base);
-    }
-
-    for (uint32_t i = 0; i < array.count; i++) {
-        M2TextureTransform* transform = &array[i];
-
-        if (!M2Init(base, size, data, transform->m_translation) || !M2Init(base, size, data, transform->m_rotation) || !M2Init(base, size, data, transform->m_scaling)) {
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
-template <>
-int32_t M2Init<M2Attachment>(uint8_t* base, uint32_t size, const M2Data& data, M2Array<M2Attachment>& array) {
-    if (s_sequenceIndex == 0xFFFFFFFF) {
-        if (array.offset > size || array.offset + sizeof(M2Attachment) * array.count > size) {
-            STORM_ASSERT(0);
-            return 0;
-        }
-
-        array.Relocate(base);
-    }
-
-    for (uint32_t i = 0; i < array.count; i++) {
-        if (!M2Init(base, size, data, array[i].animateAttached)) {
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
-template <>
-int32_t M2Init<M2Light>(uint8_t* base, uint32_t size, const M2Data& data, M2Array<M2Light>& array) {
-    if (s_sequenceIndex == 0xFFFFFFFF) {
-        if (array.offset > size || array.offset + sizeof(M2Light) * array.count > size) {
-            STORM_ASSERT(0);
-            return 0;
-        }
-
-        array.Relocate(base);
-    }
-
-    for (uint32_t i = 0; i < array.count; i++) {
-        M2Light* light = &array[i];
-
-        if (!M2Init(base, size, data, light->m_ambientColor) || !M2Init(base, size, data, light->m_ambientIntensity) || !M2Init(base, size, data, light->m_diffuseColor) || !M2Init(base, size, data, light->m_diffuseIntensity) || !M2Init(base, size, data, light->m_attenuationStart) || !M2Init(base, size, data, light->m_attenuationEnd) || !M2Init(base, size, data, light->m_visibility)) {
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
-template <>
-int32_t M2Init<M2Camera>(uint8_t* base, uint32_t size, const M2Data& data, M2Array<M2Camera>& array) {
-    if (s_sequenceIndex == 0xFFFFFFFF) {
-        if (array.offset > size || array.offset + sizeof(M2Camera) * array.count > size) {
-            STORM_ASSERT(0);
-            return 0;
-        }
-
-        array.Relocate(base);
-    }
-
-    for (uint32_t i = 0; i < array.count; i++) {
-        M2Camera* camera = &array[i];
-
-        if (!M2Init(base, size, data, camera->m_positions) || !M2Init(base, size, data, camera->m_targetPositions) || !M2Init(base, size, data, camera->m_roll)) {
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
-template <>
-int32_t M2Init<M2Ribbon>(uint8_t* base, uint32_t size, const M2Data& data, M2Array<M2Ribbon>& array) {
-    if (s_sequenceIndex == 0xFFFFFFFF) {
-        if (array.offset > size || array.offset + sizeof(M2Ribbon) * array.count > size) {
-            STORM_ASSERT(0);
-            return 0;
-        }
-
-        array.Relocate(base);
-    }
-
-    for (uint32_t i = 0; i < array.count; i++) {
-        M2Ribbon* ribbon = &array[i];
-
-        if (!M2Init(base, size, data, ribbon->m_textureIndices) || !M2Init(base, size, data, ribbon->m_materialIndices) || !M2Init(base, size, data, ribbon->m_colorTrack) || !M2Init(base, size, data, ribbon->m_alphaTrack) || !M2Init(base, size, data, ribbon->m_heightAboveTrack) || !M2Init(base, size, data, ribbon->m_heightBelowTrack) || !M2Init(base, size, data, ribbon->m_textureSlotTrack) || !M2Init(base, size, data, ribbon->m_visibilityTrack)) {
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
-int32_t M2Init(uint8_t* base, uint32_t size, const M2Data& data, M2Particle& particle) {
-    return M2Init(base, size, data, particle.m_geometryMdl) && M2Init(base, size, data, particle.m_recursionMdl) && M2Init(base, size, data, particle.m_speedTrack) && M2Init(base, size, data, particle.m_variationTrack) && M2Init(base, size, data, particle.m_latitudeTrack) && M2Init(base, size, data, particle.m_longitudeTrack) && M2Init(base, size, data, particle.m_gravityTrack) && M2Init(base, size, data, particle.m_lifeTrack) && M2Init(base, size, data, particle.m_emissionRateTrack) && M2Init(base, size, data, particle.m_widthTrack) && M2Init(base, size, data, particle.m_lengthTrack) && M2Init(base, size, data, particle.m_zsourceTrack) && M2Init(base, size, data, particle.m_colorTrack.m_times) && M2Init(base, size, data, particle.m_colorTrack.m_values) && M2Init(base, size, data, particle.m_alphaTrack.m_times) && M2Init(base, size, data, particle.m_alphaTrack.m_values) && M2Init(base, size, data, particle.m_scaleTrack.m_times) && M2Init(base, size, data, particle.m_scaleTrack.m_values) && M2Init(base, size, data, particle.m_headCellTrack.m_times) && M2Init(base, size, data, particle.m_headCellTrack.m_values) && M2Init(base, size, data, particle.m_tailCellTrack.m_times) && M2Init(base, size, data, particle.m_tailCellTrack.m_values) && M2Init(base, size, data, particle.m_spline) && M2Init(base, size, data, particle.m_visibilityTrack);
-}
-
-template <>
-int32_t M2Init<M2Particle>(uint8_t* base, uint32_t size, const M2Data& data, M2Array<M2Particle>& array) {
-    if (s_sequenceIndex == 0xFFFFFFFF) {
-        if (array.offset > size || array.offset + sizeof(M2Particle) * array.count > size) {
-            STORM_ASSERT(0);
-            return 0;
-        }
-
-        array.Relocate(base);
-    }
-
-    for (uint32_t i = 0; i < array.count; i++) {
-        if (!M2Init(base, size, data, array[i])) {
-            return 0;
-        }
     }
 
     return 1;
@@ -947,50 +193,11 @@ CM2Shared::CM2Shared(CM2Cache* cache) {
     this->m_previous = nullptr;
     this->m_next = nullptr;
     this->m_fileNameHash = 0;
-    this->m_data = &s_noData;
-    this->m_fileSize = 0;
-    this->m_skinData = &s_noSkin;
     this->m_textures = nullptr;
     this->m_textureCount = 0;
     this->m_billboardBoneCount = 0;
     this->m_lastUsedTime = 0;
     this->m_fileName[0] = '\0';
-}
-
-int32_t M2Init(uint8_t* base, uint32_t size, M2Data& data) {
-    if (reinterpret_cast<uint8_t*>(&data) < base || reinterpret_cast<uint8_t*>(&data + 1) > base + size) {
-        return 0;
-    }
-
-    if (data.magic != M2Data::MAGIC) {
-        return 0;
-    }
-
-    if (data.version < M2Data::VERSION || data.version > M2Data::VERSION) {
-        return 0;
-    }
-
-    return M2Init(base, size, data, data.name) && M2Init(base, size, data, data.loops) && M2Init(base, size, data, data.sequences) && M2Init(base, size, data, data.sequenceIdxHashById) && M2Init(base, size, data, data.bones) && M2Init(base, size, data, data.boneIndicesById) && M2Init(base, size, data, data.vertices) && M2Init(base, size, data, data.colors) && M2Init(base, size, data, data.textures) && M2Init(base, size, data, data.textureWeights) && M2Init(base, size, data, data.textureTransforms) && M2Init(base, size, data, data.textureIndicesById) && M2Init(base, size, data, data.materials) && M2Init(base, size, data, data.boneCombos) && M2Init(base, size, data, data.textureCombos) && M2Init(base, size, data, data.textureCoordCombos) && M2Init(base, size, data, data.textureWeightCombos) && M2Init(base, size, data, data.textureTransformCombos) && M2Init(base, size, data, data.collisionIndices) && M2Init(base, size, data, data.collisionPositions) && M2Init(base, size, data, data.collisionFaceNormals) && M2Init(base, size, data, data.attachments) && M2Init(base, size, data, data.attachmentIndicesById) && M2Init(base, size, data, data.events) && M2Init(base, size, data, data.lights) && M2Init(base, size, data, data.cameras) && M2Init(base, size, data, data.cameraIndicesById) && M2Init(base, size, data, data.ribbons) && M2Init(base, size, data, data.particles) && (!(data.flags & M2Data::FLAGS::HAS_TEXTURE_COMBINER_COMBOS) || M2Init(base, size, data, data.textureCombinerCombos));
-}
-
-bool CM2Shared::UseStockKeys(uint32_t sequenceIndex, std::span<std::byte> file) {
-    s_sequenceIndex = sequenceIndex;
-    s_sequenceData = static_cast<uint8_t*>(static_cast<void*>(file.data()));
-    s_sequenceSize = static_cast<uint32_t>(file.size());
-
-    const int32_t result = M2Init(static_cast<uint8_t*>(static_cast<void*>(this->m_data)), this->m_fileSize, *this->m_data);
-
-    s_sequenceIndex = 0xFFFFFFFF;
-    s_sequenceData = nullptr;
-    s_sequenceSize = 0;
-
-    if (!result) {
-        return false;
-    }
-
-    M2Sequence* const sequence = &this->m_data->sequences[sequenceIndex];
-    sequence->flags = (sequence->flags & ~M2Sequence::FLAGS::LOAD_STATE_MASK) | M2Sequence::FLAGS::LOADED;
-    return true;
 }
 
 bool CM2Shared::FinishLoadingLowPrioritySequence(CM2SequenceLoad& load) {
@@ -999,17 +206,6 @@ bool CM2Shared::FinishLoadingLowPrioritySequence(CM2SequenceLoad& load) {
 
     if (load.m_asyncObject->readFailed) {
         keys.refusal = keys.fileName + ": the file could not be read";
-    }
-
-    if (keys.stockFile) {
-        const std::span<std::byte> file(keys.stockFile.get(), keys.size);
-        this->m_stockKeysFiles.push_back(std::move(keys.stockFile));
-
-        for (const ModelKeysLoad::Part& part : keys.parts) {
-            if (keys.refusal.empty() && !this->UseStockKeys(part.sequence, file)) {
-                keys.refusal = keys.fileName + ": corrupt model sequence data";
-            }
-        }
     }
 
     if (!keys.refusal.empty()) {
@@ -1089,7 +285,6 @@ int32_t CM2Shared::Refuse(const std::string& reason) {
     STORM_ASSERT(this->m_loadState == ModelLoadState::Loading);
     CGxDevice::Log("Model refused: %s", reason.c_str());
     // The models stay, and ask on: they find nothing.
-    this->FreeStockData();
     this->m_flags &= ~SHARED_FLAGS::FLAG_MODEL_LOADED;
     this->m_load.reset();
     this->m_loadState = ModelLoadState::Refused;
@@ -1170,38 +365,12 @@ void CM2Shared::CreateTextures() {
     }
 }
 
-bool CM2Shared::UseStockModel(std::string& reason) {
-    this->m_fileSize = this->m_load->stockModel.size;
-    this->m_data = static_cast<M2Data*>(static_cast<void*>(this->m_load->stockModel.bytes.release()));
-
-    if (!M2Init(static_cast<uint8_t*>(static_cast<void*>(this->m_data)), this->m_fileSize, *this->m_data)) {
-        reason = "corrupt model data";
-        return false;
-    }
-
-    for (uint32_t i = 0; i < this->m_data->materials.count; i++) {
-        M2Material* material = &this->m_data->materials[i];
-
-        if (material->m_blendMode >= M2BLEND_MOD) {
-            material->m_flags |= M2Material::FLAGS::UNLIT;
-        }
-    }
-
-    return true;
-}
-
 int32_t CM2Shared::FinishLoading() {
     JOBS_ASSERT_SERIAL();
     STORM_ASSERT(this->m_loadState == ModelLoadState::Loading);
 
     if (this->m_load->Refused()) {
         return this->Refuse(this->m_load->refusal);
-    }
-
-    std::string reason;
-
-    if (this->m_load->stockLayout && !this->UseStockModel(reason)) {
-        return this->Refuse(this->m_fileName + std::string(": ") + reason);
     }
 
     if (!this->LoadSkinProfile()) {
@@ -1302,20 +471,6 @@ CM2Shared::~CM2Shared() {
     }
 
     this->DestroyBuffers();
-
-    this->FreeStockData();
-}
-
-void CM2Shared::FreeStockData() {
-    if (this->m_skinData != &s_noSkin) {
-        SIMD::FreeA16(this->m_skinData);
-        this->m_skinData = &s_noSkin;
-    }
-
-    if (this->m_data != &s_noData) {
-        SIMD::FreeA16(this->m_data);
-        this->m_data = &s_noData;
-    }
 }
 
 void CM2Shared::LowPrioritySequenceLoadedCallback(void* param) {
@@ -1333,6 +488,7 @@ void CM2Shared::LowPrioritySequenceLoadedCallback(void* param) {
         load->m_playbacks.Clear();
     }
 
+    const SkeletonData& skeleton = *shared->m_model->skeleton;
     CM2SequencePlayBack* playback = load->m_playbacks.Head();
 
     while (!load->m_playbacks.IsEnd(playback)) {
@@ -1345,15 +501,17 @@ void CM2Shared::LowPrioritySequenceLoadedCallback(void* param) {
         }
 
         CM2Model* model = playback->m_model;
+        // A model without bones plays on the one place it moves with.
+        const uint32_t boneId = playback->m_boneIndex < skeleton.bones.Count() ? static_cast<uint32_t>(skeleton.bones.keyBone[playback->m_boneIndex]) : M2_KEY_BONE_NONE;
 
-        if (model->OnSequenceInterrupted(shared->m_data->bones[playback->m_boneIndex].boneId, playback->m_boneIndex)) {
+        if (model->OnSequenceInterrupted(boneId, playback->m_boneIndex)) {
             uint16_t boneIndex = playback->m_boneIndex;
             M2ModelBone* bone = &model->m_bones[boneIndex];
 
             if (playback->m_flags & CM2SequencePlayBack::FLAGS::PRIMARY) {
-                M2Sequence* sequence = &shared->m_data->sequences[load->m_sequenceIndex];
-                bone->sequenceId = sequence->id;
-                bone->variationIndex = sequence->variationIndex;
+                const ModelSequence& sequence = skeleton.sequences[load->m_sequenceIndex];
+                bone->sequenceId = sequence.id;
+                bone->variationIndex = sequence.variation;
                 model->SetPrimaryBoneSequence(load->m_sequenceIndex, playback->m_boneIndex, playback->m_fallback, playback->m_time, playback->m_speed, playback->m_flags & CM2SequencePlayBack::FLAGS::BLEND);
                 bone->sequence.m_pickRandomVariation = playback->m_flags & CM2SequencePlayBack::FLAGS::PICK_RANDOM_VARIATION;
             } else {
@@ -1396,6 +554,11 @@ bool CM2Shared::HasLateKeys(uint32_t sequence) const {
     return sequence < this->m_model->lateKeys.size() && !this->m_model->lateKeys[sequence].empty();
 }
 
+bool CM2Shared::HasLateSkeletonKeys(uint32_t sequence) const {
+    const SkeletonData& skeleton = *this->m_model->skeleton;
+    return sequence < skeleton.lateKeys.size() && !skeleton.lateKeys[sequence].empty();
+}
+
 bool CM2Shared::FindKeysFile(uint32_t index, std::string& fileName) const {
     const SkeletonData& skeleton = *this->m_model->skeleton;
 
@@ -1412,7 +575,7 @@ bool CM2Shared::FindKeysFile(uint32_t index, std::string& fileName) const {
 
     char name[260];
 
-    if (files.empty()) {
+    if (files.empty() && !this->m_model->filesByNumber) {
         const std::string_view model = this->m_fileName;
         snprintf(name, sizeof(name), "%04d-%02d.anim", sequence.id, sequence.variation);
         fileName = std::string(model.substr(0, model.rfind('.'))) + name;
@@ -1458,9 +621,7 @@ CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
     }
 
     std::unique_ptr<ModelKeysLoad> keys = std::make_unique<ModelKeysLoad>(std::move(fileName), this->m_model, this->m_skeletonFile);
-    // The original's structures point into the file.
-    std::byte* const bytes = keys->Make(size, this->m_data != &s_noData ? this->m_data : nullptr);
-    CAsyncObject* const object = bytes ? AsyncFileReadAllocObject() : nullptr;
+    CAsyncObject* const object = keys->file.Make(size) ? AsyncFileReadAllocObject() : nullptr;
 
     if (!object) {
         SFileCloseFile(file);
@@ -1475,12 +636,9 @@ CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
             ModelKeysLoad::Part& part = keys->parts.emplace_back();
             part.sequence = index;
             part.wantsModel = this->HasLateKeys(index);
-            part.wantsSkeleton = !this->GetSkeletonKeys(index) && index < skeleton.lateKeys.size() && !skeleton.lateKeys[index].empty();
+            part.wantsSkeleton = !this->GetSkeletonKeys(index) && this->HasLateSkeletonKeys(index);
             this->m_keysStates[index] = ModelKeysState::Loading;
 
-            if (index < this->m_data->sequences.count) {
-                this->m_data->sequences[index].flags |= M2Sequence::FLAGS::LOAD_PENDING;
-            }
         }
 
         index = skeleton.sequences[index].aliasNext;
@@ -1493,7 +651,7 @@ CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
     load->m_keys = std::move(keys);
 
     object->file = file;
-    object->buffer = bytes;
+    object->buffer = load->m_keys->file.bytes.get();
     object->size = size;
     object->userArg = load;
     object->userPostloadCallback = &CM2Shared::LowPrioritySequenceLoadedCallback;
@@ -1508,20 +666,17 @@ CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
     return load;
 }
 
-const ModelData& CM2Shared::Model() const {
-    static const SkeletonData noSkeleton;
-    static const ModelData none = [] {
-        ModelData model;
-        model.skeleton = &noSkeleton;
-        return model;
-    }();
+/// What CM2Shared::Model gives while a file has no model.
+static const SkeletonData s_noSkeleton;
+static const ModelData s_noModel = { .skeleton = &s_noSkeleton };
 
+const ModelData& CM2Shared::Model() const {
     if (this->m_model) {
         return *this->m_model;
     }
 
     // Between the file of the model and that of its skin.
-    return this->m_load && (this->m_flags & SHARED_FLAGS::FLAG_MODEL_LOADED) ? *this->m_load->model : none;
+    return this->m_load && (this->m_flags & SHARED_FLAGS::FLAG_MODEL_LOADED) ? *this->m_load->model : s_noModel;
 }
 
 std::span<const HTEXTURE> CM2Shared::GetTextures() const {

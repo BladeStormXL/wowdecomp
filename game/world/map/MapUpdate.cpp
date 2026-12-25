@@ -87,7 +87,6 @@
 #include "game/world/shadows/ProjectTex.h"
 #include "game/data/records/TerrainTypeRec.h"
 #include "game/world/doodads/MapDoodadDef.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Shared.h"
 #include "game/world/map/CMap.h"
 #include "game/world/buildings/MapObjDef.h"

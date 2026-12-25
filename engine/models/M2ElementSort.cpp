@@ -195,7 +195,7 @@ void MakeOpaqueKey(const M2Element& element, M2SortItem& item, M2SortKey& key) {
 
     if (element.m_type <= M2_ELEMENT_DOODAD_BATCH) {
         const ModelFileMaterial& material = model->m_shared->Model().materials[element.m_batch->material];
-        const uint32_t drawState = static_cast<uint32_t>(material.blend) << 8 | (material.flags & M2Material::FLAGS::RENDER_STATE_MASK);
+        const uint32_t drawState = static_cast<uint32_t>(material.blend) << 8 | (material.flags & ModelFileMaterial::F_DRAW_STATE_MASK);
         layer = element.m_batch->layer;
 
         if (element.m_type == M2_ELEMENT_BATCH) {
@@ -223,12 +223,12 @@ void MakeGroupedKey(const M2Element& element, uint32_t formula, M2SortItem& item
     constexpr uint32_t FORMULA_SHIFT = 26;
     constexpr uint32_t BLEND_SHIFT = 23;
     constexpr uint32_t FLAGS_SHIFT = 18;
-    static_assert(GXVK_FORMULAS <= 1 << (32 - FORMULA_SHIFT) && M2Material::FLAGS::RENDER_STATE_MASK < 1 << (BLEND_SHIFT - FLAGS_SHIFT));
+    static_assert(GXVK_FORMULAS <= 1 << (32 - FORMULA_SHIFT) && ModelFileMaterial::F_DRAW_STATE_MASK < 1 << (BLEND_SHIFT - FLAGS_SHIFT));
 
     const CM2Model* model = element.m_model;
     const ModelFileMaterial& material = model->m_shared->Model().materials[element.m_batch->material];
     const uint32_t blend = material.blend & ((1 << (FORMULA_SHIFT - BLEND_SHIFT)) - 1);
-    const uint32_t state = formula << FORMULA_SHIFT | blend << BLEND_SHIFT | (material.flags & M2Material::FLAGS::RENDER_STATE_MASK) << FLAGS_SHIFT;
+    const uint32_t state = formula << FORMULA_SHIFT | blend << BLEND_SHIFT | (material.flags & ModelFileMaterial::F_DRAW_STATE_MASK) << FLAGS_SHIFT;
     const bool joined = element.m_flags & M2Element::FLAGS::OPTIMIZED;
     const uint64_t owner = joined ? static_cast<uint64_t>(model->m_number) + 1 : 0;
     const uint32_t part = joined ? static_cast<uint32_t>(element.index) : model->GetDrawnBatches()[element.index].place;

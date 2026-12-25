@@ -42,7 +42,7 @@ uint16_t Word(Bytes block, ArrayRef list, uint32_t index) {
 
 /**
  * The coordinates the programs of the game read for a texture of a stock batch, from its effect as the client computes
- * it. CM2Shared::GetEffect names the program of the vertices: one texture has Diffuse_Env, or Diffuse_T1 when the model
+ * it. GetModelEffect names the program of the vertices: one texture has Diffuse_Env, or Diffuse_T1 when the model
  * lists 0, or Diffuse_T2. Two have Diffuse_T1_T2, Diffuse_T1_Env, Diffuse_Env_T2 or Diffuse_Env_Env, whatever is listed.
  * Diffuse_Env_T2 reads the first set for its second texture, in spite of its name.
  */
@@ -469,15 +469,21 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
                     notes.bonesPastPalette++;
                 }
 
-                if (weight && section.boneInfluences) {
-                    if (bone >= boneCount || bone >= NAMED_BONES) {
+                const bool moves = weight && section.boneInfluences;
+
+                if (bone >= boneCount || bone >= NAMED_BONES) {
+                    if (moves) {
                         source.Refuse("bones of the vertices", "vertex " + std::to_string(j) + " has a weight on bone " + std::to_string(bone) + " of " + std::to_string(boneCount)
                                                                    + ": no bone of the model, or one past the first 256", bones.offset + static_cast<size_t>(j) * 4 + k);
                         return nullptr;
                     }
 
-                    notes.vertexBonesDiffer += own != bone;
+                    // Nothing moves by it, but who draws reads the four bones without a look at the weights.
+                    notes.idleBonesPastEnd += boneCount != 0;
+                    bone = 0;
                 }
+
+                notes.vertexBonesDiffer += moves && own != bone;
 
                 if (sink) {
                     outVertices[j].bones[k] = static_cast<uint8_t>(bone);

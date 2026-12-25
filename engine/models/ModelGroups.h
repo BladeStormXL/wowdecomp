@@ -39,6 +39,9 @@ namespace ModelGroups {
     /**
      * Whether the opaque batches of a model may all be drawn in groups in this frame. From any thread, between CM2Model::UpdateMaterials and
      * the next change of the model.
+     *
+     * It only asks the batches that are drawn (ModelDrawnBatches). One that is drawn as a part of another has the triangles of that one, but
+     * no draw of its own that would have to pass its depth: it keeps no model out.
      */
     bool CanGroup(const CM2Model& model, bool projects);
 

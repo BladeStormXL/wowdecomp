@@ -148,6 +148,7 @@ struct ModelSequence {
         F_BLEND_TO_UP = 0x2,
         F_BLEND_FROM_UP = 0x4,
         F_ALIGN_TO_UP = 0x8,
+        F_UP_MASK = 0xE,
         /// The keys are in the file of the model, or of the skeleton, and so in the tracks themselves.
         F_KEYS_HELD = 0x20,
         /// The sequence plays the keys of aliasNext.
@@ -364,6 +365,14 @@ struct ModelFileMaterial {
         F_TWO_SIDED = 0x4,
         F_NO_DEPTH_TEST = 0x8,
         F_NO_DEPTH_WRITE = 0x10,
+        /// The mouse finds the surface through a test that leaves out the others that are blended.
+        F_HIT_TEST_BLENDED = 0x20,
+        F_NO_SHADOW_CAST = 0x40,
+        /// The surface casts a shadow with any blend.
+        F_BLENDED_SHADOW_CAST = 0x80,
+        F_NO_SHADOW_RECEIVE = 0x100,
+        /// Those the state of a draw follows.
+        F_DRAW_STATE_MASK = 0x1F,
     };
 
     /// As the file has them, and F_UNLIT on every blend from 5 on: the client sets it when it reads.
@@ -426,7 +435,7 @@ struct ModelRibbon {
     uint16_t bone = 0;
     uint16_t unknown = 0;
     C3Vector position;
-    /// Numbers of ModelData::textures and of ModelData::materials, kept as the file has them.
+    /// Numbers of ModelData::textures and of ModelData::materials. The reader leaves out a ribbon that names one past their end.
     std::span<const uint16_t> textures;
     std::span<const uint16_t> materials;
     ModelTrack<C3Vector> color;
@@ -451,8 +460,36 @@ struct ModelRibbon {
 
 struct ModelEmitter {
     static constexpr uint32_t MAX_TEXTURES = 3;
+    static constexpr uint16_t NO_TEXTURE = 0xFFFF;
+
+    /// Values of emitterType. The reader leaves out an emitter with any other.
+    enum TYPE : uint8_t {
+        TYPE_PLANE = 1,
+        TYPE_SPHERE = 2,
+        TYPE_SPLINE = 3,
+    };
 
     enum FLAGS : uint32_t {
+        F_UNLIT = 0x1,
+        F_SORT_PARTICLES = 0x2,
+        F_VELOCITY_ALIGNED_HEAD = 0x4,
+        F_UNFOGGED = 0x8,
+        F_LOCAL_SPACE = 0x10,
+        F_TRANSFORM_SCALE = 0x20,
+        F_INHERIT_VELOCITY = 0x40,
+        F_KILL_OUTWARD_PARTICLES = 0x80,
+        F_SPHERE_Z_VELOCITY = 0x100,
+        F_RANDOM_SPIN_DIRECTION = 0x200,
+        F_CLAMP_TAIL = 0x400,
+        F_EMIT_ALONG_MOTION = 0x800,
+        F_USE_BILLBOARD_AXIS = 0x1000,
+        F_PROJECT = 0x2000,
+        F_FOLLOW = 0x4000,
+        F_BURST = 0x8000,
+        F_RANDOM_TEXTURE = 0x10000,
+        F_HEAD = 0x20000,
+        F_TAIL = 0x40000,
+        F_SCALE_VARIATION = 0x80000,
         /// The keys of the gravity are a direction and a strength packed in four bytes, not a number.
         F_PACKED_GRAVITY = 0x800000,
         /// The emitter has three textures: textures and the members that follow them.
@@ -463,7 +500,7 @@ struct ModelEmitter {
     uint32_t flags = 0;
     C3Vector position;
     uint16_t bone = 0;
-    /// Numbers of ModelData::textures, kept as the file has them; one, or three for F_SEVERAL_TEXTURES.
+    /// Numbers of ModelData::textures, or NO_TEXTURE for one the model does not have; one, or three for F_SEVERAL_TEXTURES.
     uint16_t textures[MAX_TEXTURES] = {};
     uint8_t textureCount = 1;
     uint8_t blend = 0;
@@ -579,7 +616,7 @@ struct ModelTextureStage {
     /// For a stock model it is what the programs of the game read, not always what the model lists. One texture has
     /// the second set for anything listed but 0 and the environment. Two textures have the first set then the
     /// second, whatever is listed; beside an environment the other one has the first set
-    /// (CM2Shared::GetEffect, and the programs of vertices it names). What the model lists is not kept, and the
+    /// (GetModelEffect, and the programs of vertices it names). What the model lists is not kept, and the
     /// client asks it when it merges batches: see ModelBatch::effect.
     uint8_t coordinates = 0;
     /// A copy of the wrap of the texture entry: ModelTexture::F_WRAP_U and F_WRAP_V.
@@ -593,6 +630,10 @@ struct ModelBatch {
     static constexpr uint16_t NONE = 0xFFFF;
     /// The rest of `effect` is the number of an effect when this bit is set.
     static constexpr uint16_t EFFECT_BY_NUMBER = 0x8000;
+    /// Those of the stock client, with that bit.
+    static constexpr uint16_t EFFECT_STOCK_OPAQUE_MOD2X_NA_ALPHA = 0x8001;
+    static constexpr uint16_t EFFECT_STOCK_OPAQUE_ADD_ALPHA = 0x8002;
+    static constexpr uint16_t EFFECT_STOCK_OPAQUE_ADD_ALPHA_ALPHA = 0x8003;
     /// In an effect without EFFECT_BY_NUMBER: the last texture reads the second set of coordinates. Of use for a
     /// newer batch alone, see ModelTextureStage::coordinates: a stock one may read that set without it. It does not
     /// apply to a newer batch with a texture laid by the environment, the first or the second: the other one then
@@ -648,9 +689,8 @@ struct ModelBatch {
     ///   newer                  a number of the table of effects, where the same three are 0, 1 and 2
     ///
     /// A newer file holds the value. For a stock file the reader computes it from the blend of the material, the
-    /// combiners of the model and the coordinates, as the client does when it loads a skin
-    /// (CM2Shared::SubstituteSimpleShaders). The client then draws some batches of a stock section together as one
-    /// (SubstituteSpecializedShaders), which is where its numbers come from: no file has one. That is left to whoever
+    /// combiners of the model and the coordinates. The client then draws some batches of a stock section together as
+    /// one (FindDrawnBatches), which is where its numbers come from: no file has one. That is left to whoever
     /// draws, and the batches are here as the file has them. The batch that stands for the others keeps the stock
     /// number with F_STOCK_EFFECT, or takes that number less one without it. The stock number 0 of those merged into
     /// it has no less one: they are left out.
@@ -669,7 +709,8 @@ struct ModelBatch {
 
 /**
  * The vertex the reader hands over: 48 bytes, the layout of the file. A bone is named by its number in the model, in
- * a byte: a bone a vertex has a weight on is one of the first 256.
+ * a byte. Each of the four numbers is a bone of the model, also where the weight is 0: they can be read without a check.
+ * In a model without bones they are 0.
  */
 struct ModelVertex {
     C3Vector position;
@@ -780,7 +821,11 @@ struct ModelData {
     enum FLAGS : uint32_t {
         F_TILT_X = 0x1,
         F_TILT_Y = 0x2,
+        F_TILT_MASK = 0x3,
+        /// Only the tint of the model itself colours it, not that of what it is attached to.
+        F_OWN_TINT_ONLY = 0x4,
         F_OWN_COMBINERS = 0x8,
+        F_SORT_BY_DISTANCE = 0x10,
         /// The list of coordinates of the file names bones for the texture transforms. That list is not kept.
         F_TEXTURE_TRANSFORMS_BY_BONE = 0x800,
         /// A ribbon may name a texture transform: ModelRibbon::textureTransform.

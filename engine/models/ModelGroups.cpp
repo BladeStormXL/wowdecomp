@@ -216,12 +216,12 @@ WorldPipeline MakePipeline(const Group& group, bool shadows) {
     pipeline.unread = program.unread;
     pipeline.vertices = GxVBF_PBNT2;
     pipeline.blend = static_cast<EGxBlend>(s_blendModes[M2PASS_0][settings.blend]);
-    pipeline.shadow = shadows && !(settings.flags & (M2Material::FLAGS::UNLIT | M2Material::FLAGS::NO_SHADOW_RECEIVE)) && std::ranges::any_of(instances, [](const Instance& instance) {
+    pipeline.shadow = shadows && !(settings.flags & (ModelFileMaterial::F_UNLIT | ModelFileMaterial::F_NO_SHADOW_RECEIVE)) && std::ranges::any_of(instances, [](const Instance& instance) {
         return s_lights[s_drawn[instance.model].light].lighting->m_flags & CM2Lighting::SHADOW_MAP_ALLOWED;
     });
-    pipeline.culling = !(settings.flags & M2Material::FLAGS::TWO_SIDED);
-    pipeline.depthTest = !(settings.flags & M2Material::FLAGS::NO_DEPTH_TEST);
-    pipeline.depthWrite = !(settings.flags & M2Material::FLAGS::NO_DEPTH_WRITE);
+    pipeline.culling = !(settings.flags & ModelFileMaterial::F_TWO_SIDED);
+    pipeline.depthTest = !(settings.flags & ModelFileMaterial::F_NO_DEPTH_TEST);
+    pipeline.depthWrite = !(settings.flags & ModelFileMaterial::F_NO_DEPTH_WRITE);
     return pipeline;
 }
 
