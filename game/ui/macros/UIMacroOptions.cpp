@@ -223,7 +223,7 @@ static VehicleSeatRec* GetVehicleSeatRec(const WOWGUID* guid) {
             return nullptr;
         }
 
-        return transport->m_vehicle->GetVehicleSeatRec(unit->m_movementData.m_transportSeat);
+        return transport->m_vehicle->GetVehicleSeatRec(unit->m_movement->m_transportSeat);
     }
 
     CGPartyMemberState* state = CGPartyMemberStateRepository::GetState(*guid);

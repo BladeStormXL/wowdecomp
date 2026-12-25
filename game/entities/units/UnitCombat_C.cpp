@@ -735,7 +735,7 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
                 }
             }
 
-            if (this->m_movementData.m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) {
+            if (this->m_movement->m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) {
                 return;
             }
 
@@ -809,7 +809,7 @@ void CGUnit_C::OnAttackStop(uint64_t previousTarget, int32_t nowDead) {
         this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_SCRIPTED_FACING;
         C3Vector targetPosition = unit->GetPosition();
         C3Vector position = this->GetPosition();
-        this->m_scriptedFacing = CalculateFacingTo(&position, &targetPosition);
+        this->m_facing->m_scriptedFacing = CalculateFacingTo(&position, &targetPosition);
     }
 }
 

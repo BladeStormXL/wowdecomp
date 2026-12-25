@@ -219,7 +219,7 @@ void CGUnit_C::HandlePlayStandSound(uint32_t eventId, int32_t unused3) {
 }
 
 void CGUnit_C::HandleFootfallAnimEvent(const C3Vector& position) {
-    if ((this->m_unit->visFlags & UNIT_VIS_FLAG_CREEP) || (this->m_movementData.m_flags & MOVEMENTFLAG_HOVER)) {
+    if ((this->m_unit->visFlags & UNIT_VIS_FLAG_CREEP) || (this->m_movement->m_flags & MOVEMENTFLAG_HOVER)) {
         return;
     }
 

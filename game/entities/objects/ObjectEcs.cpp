@@ -179,6 +179,15 @@ static void FreeBox(uint32_t box, void* data) {
             delete static_cast<UnitTint*>(data);
             break;
         }
+        case Ecs::BOX_FACING: {
+            delete static_cast<UnitFacing*>(data);
+            break;
+        }
+        case Ecs::BOX_MOVEMENT: {
+            // The unit took it out of the list of movers, off its transport and off its path in its destructor.
+            delete static_cast<CMovement_C*>(data);
+            break;
+        }
         case Ecs::BOX_COMBAT_ROUND: {
             delete static_cast<UnitCombatRound*>(data);
             break;

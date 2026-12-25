@@ -29,6 +29,16 @@ void ClockConfigure(bool real, bool paced) {
     s_paced = paced;
 }
 
+bool ClockAlign(uint32_t time) {
+    if (s_real || s_now.load() > time) {
+        return false;
+    }
+
+    s_now = time;
+    s_frames = 0;
+    return true;
+}
+
 void ClockFrame() {
     uint32_t step = ++s_frames % 3 ? 17 : 16;
 

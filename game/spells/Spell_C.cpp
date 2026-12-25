@@ -5019,7 +5019,7 @@ void Spell_C_CancelAura(const SpellRec* spell, CGUnit_C* unit, int32_t auraIndex
 
             if (transportUnit) {
                 CVehicle_C* vehicle = transportUnit->m_vehicle;
-                uint8_t seat = unit->m_movementData.m_transportSeat;
+                uint8_t seat = unit->m_movement->m_transportSeat;
 
                 if (vehicle) {
                     VehicleSeatRec* seatRec = vehicle->GetVehicleSeatRec(seat);
@@ -7902,7 +7902,7 @@ bool Spell_C_CastSpell(CGUnit_C* caster, int32_t spellId, const CGItem_C* item, 
         CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(transport, TYPE_UNIT, __FILE__, __LINE__));
 
         if (vehicle) {
-            VehicleSeatRec* seat = vehicle->GetVehicleSeatRec(unit->m_movementData.m_transportSeat);
+            VehicleSeatRec* seat = vehicle->GetVehicleSeatRec(unit->m_movement->m_transportSeat);
 
             if (seat) {
                 uint32_t required = VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_NONE;

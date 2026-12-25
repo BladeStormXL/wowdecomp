@@ -30,7 +30,7 @@ class CGUnit {
 
     CGUnitData* m_unit;
     void* m_unitMirror;
-    CMovement_C* m_movement;
+    CMovement_C* m_movement; // Port: how it moves, in a box of its entity, from the constructor to the end of the destructor
 
     C3Vector GetVelocity() const;
 
