@@ -32,9 +32,15 @@ add_link_options(-static)
 # ThinLTO: a function can be inlined into the ones of another file or library. The cache keeps the machine code of the
 # files a change does not reach from one link to the next.
 option(WOWDECOMP_THIN_LTO "Optimize the Release build across files (ThinLTO)" ON)
+# Several build directories may share one cache: its files are named by what they are made of.
+set(WOWDECOMP_LTO_CACHE "$ENV{WOWDECOMP_LTO_CACHE}" CACHE PATH "Folder of the ThinLTO cache; empty: lto-cache in the build directory")
 if (WOWDECOMP_THIN_LTO)
+    set(_lto_cache "${CMAKE_BINARY_DIR}/lto-cache")
+    if (WOWDECOMP_LTO_CACHE)
+        set(_lto_cache "${WOWDECOMP_LTO_CACHE}")
+    endif ()
     add_compile_options($<$<CONFIG:Release>:-flto=thin>)
-    add_link_options($<$<CONFIG:Release>:-flto=thin> "$<$<CONFIG:Release>:-Wl,--thinlto-cache-dir=${CMAKE_BINARY_DIR}/lto-cache>")
+    add_link_options($<$<CONFIG:Release>:-flto=thin> "$<$<CONFIG:Release>:-Wl,--thinlto-cache-dir=${_lto_cache}>")
 endif ()
 
 # RelWithDebInfo: a .pdb next to each executable, which the crash logger reads for function names and lines.
