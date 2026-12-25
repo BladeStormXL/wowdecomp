@@ -1,3 +1,4 @@
+#include "game/data/tables/CreatureLooks.h"
 #include "game/entities/units/UnitMissileTrajectory_C.h"
 #include "game/entities/objects/Types.h"
 #include <new>
@@ -670,21 +671,21 @@ void CGUnit_C::RenderMissileTrajectoryTargetingTexture() {
 
 void CGUnit_C::GetMissileCollisionSphere(CAaSphere* sphere, const C2Vector& direction) const {
     sphere->c = this->BuildSmoothPosition();
-    CreatureModelDataRec* modelData = this->GetModelData();
+    const CreatureModelRow* modelData = this->GetModelData();
 
     if (modelData) {
         float scale = this->GetTrueScale();
 
-        if (0.0f < modelData->m_missileCollisionRadius) {
-            sphere->r = scale * modelData->m_missileCollisionRadius;
+        if (0.0f < modelData->missileCollisionRadius) {
+            sphere->r = scale * modelData->missileCollisionRadius;
         } else {
-            sphere->r = modelData->m_collisionHeight * 0.5f;
+            sphere->r = modelData->collisionHeight * 0.5f;
         }
 
-        float push = modelData->m_missileCollisionPush * scale;
+        float push = modelData->missileCollisionPush * scale;
         sphere->c.x = sphere->c.x - direction.x * push;
         sphere->c.y = sphere->c.y - push * direction.y;
-        sphere->c.z = scale * modelData->m_missileCollisionRaise + sphere->c.z;
+        sphere->c.z = scale * modelData->missileCollisionRaise + sphere->c.z;
     } else {
         sphere->r = 1.0f;
     }

@@ -171,7 +171,7 @@ namespace Ecs {
         host->announcedId = ecs_new_low_id(world);
 
         static const ecs_iter_action_t freeBox[NUM_BOXES] = { FreeBoxesOf<BOX_AURAS>, FreeBoxesOf<BOX_CAST>, FreeBoxesOf<BOX_NAME_PLATE>, FreeBoxesOf<BOX_THREAT>, FreeBoxesOf<BOX_COMBAT_ROUND>, FreeBoxesOf<BOX_SOUND>, FreeBoxesOf<BOX_VEHICLE>, FreeBoxesOf<BOX_PASSENGER>, FreeBoxesOf<BOX_EFFECTS>,
-            FreeBoxesOf<BOX_TINT>, FreeBoxesOf<BOX_MOUNT>, FreeBoxesOf<BOX_APPEARANCE>, FreeBoxesOf<BOX_FADE> };
+            FreeBoxesOf<BOX_TINT>, FreeBoxesOf<BOX_MOUNT>, FreeBoxesOf<BOX_APPEARANCE>, FreeBoxesOf<BOX_FADE>, FreeBoxesOf<BOX_FACING>, FreeBoxesOf<BOX_MOVEMENT>, FreeBoxesOf<BOX_NEWER_VISUALS> };
 
         for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
             host->copyIds[copy] = NewComponent(world, CopySize(copy), 8);
@@ -576,6 +576,16 @@ namespace Ecs {
         return static_cast<const ModelCopy*>(ecs_get_id(host->world, entity, host->modelId))->model;
     }
 
+    const ext_transform* TransformOf(uint64_t entity) {
+        Host* host = s_host;
+
+        if (!host || !entity || !ecs_is_alive(host->world, entity)) {
+            return nullptr;
+        }
+
+        return static_cast<const ext_transform*>(ecs_get_id(host->world, entity, host->transformId));
+    }
+
     // ---- The world of the game
 
     void WorldEnter(uint32_t mapId) {
@@ -811,9 +821,14 @@ namespace Ecs {
         }
     }
 
-    // The published place of every announced entity, written once for all the systems of a phase that read it.
-    static void PublishTransforms() {
+    // The place of every announced entity: those in range that are complete.
+    void PublishTransforms() {
         Host* host = s_host;
+
+        if (!host || !host->worldPresent || !host->client.transform || host->inSystems || !OnMainThread()) {
+            return;
+        }
+
         ecs_iter_t it = ecs_query_iter(host->world, host->transformQuery);
 
         while (ecs_query_next(&it)) {

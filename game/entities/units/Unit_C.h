@@ -18,6 +18,7 @@
 #include "game/entities/units/UnitCast.h"
 #include "game/entities/units/UnitCombatRound.h"
 #include "game/entities/units/UnitEffects.h"
+#include "game/entities/units/UnitFacing.h"
 #include "game/entities/units/UnitSound.h"
 #include "game/entities/units/UnitNamePlate.h"
 #include "game/entities/units/UnitAppearance.h"
@@ -35,9 +36,6 @@
 #include "engine/math/CImVector.h"
 #include "game/entities/effects/WTOBJECT.h"
 
-enum UNIT_FACING_CONSTANTS : uint32_t {
-    NUM_SAVED_FACING_DELTAS = 4,
-};
 
 class CGPlayer_C;
 class CGWorldFrame;
@@ -81,8 +79,8 @@ class NameCache;
 struct SpellCastTargetPoint;
 class PendingSpellCastData;
 class CreatureDisplayInfoExtraRec;
-class CreatureDisplayInfoRec;
-class CreatureModelDataRec;
+struct CreatureDisplayRow;
+struct CreatureModelRow;
 class CreatureSoundDataRec;
 class CreatureStats_C;
 class UnitBloodLevelsRec;
@@ -96,14 +94,6 @@ struct AnimSlot {
     uint32_t unknown_0014;
     uint32_t unknown_0018;
     uint32_t unknown_001C;
-};
-
-class CSmoothAngle {
-    public:
-    float m_value;
-    float m_velocity;
-
-    void Chase(const float* target, float rate, float elapsed);
 };
 
 struct QUESTGIVEREMOTENODE {
@@ -280,11 +270,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     static void AnimEventCallback(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param);
 
     float m_swimDepth;
-    CMovement_C m_movementData;
-    float m_smoothFacing;
-    float m_smoothSwimPitch;
-    float m_smoothSwimRoll;
-    float m_smoothFacingTarget;
+    UnitFacing* m_facing; // Port: the way it is shown to face, from the constructor to the end of the destructor
     int32_t unknown_08E0;
     float unknown_08E4 [3];
     int32_t m_splashSoundKitId;
@@ -325,13 +311,6 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     UnitCast* m_cast; // Port: the cast and the channel it shows, null while it shows neither
     uint32_t m_pendingModelAuraSpellId;
     uint32_t m_scriptRegistration;
-    float m_renderFacing;
-    float m_facingVelocity;
-    float m_facingBlend;
-    CSmoothAngle m_smoothTarget;
-    float m_turnDelta [NUM_SAVED_FACING_DELTAS];
-    float m_scriptedFacing;
-    uint32_t m_lastTurnTimeMs;
     uint32_t m_lootableTime;
     uint32_t unknown_0AE4 [3];
     C3Vector m_animEventPosition;
@@ -520,6 +499,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void SetCastImmunities(int32_t immunities);
     void SetCastingAutoRepeat(bool enable);
     void SetCastingAnim(bool enable);
+    void PlayAnimationOfVisual(uint32_t animId, bool keep);
     bool IsBossMob() const;
     bool IsLinkAll() const;
     bool HasNoShadowBlob() const;
@@ -571,7 +551,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     uint32_t GetCurrentMountAnimId() const;
     void GetCurrentAnimationInfo(M2BoneSequenceInfo* mount, M2BoneSequenceInfo* base, M2BoneSequenceInfo* torso, BOOL keepFinished) const;
     int32_t FindDefaultAnimForTier(int32_t tier, uint32_t* anim) const;
-    CreatureModelDataRec* GetModelData() const;
+    const CreatureModelRow* GetModelData() const;
     BOOL CanBeLooted(uint32_t time) const;
     void ModifyPredictedHealth(int32_t delta);
     void InitPredictedPower();
@@ -612,7 +592,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     bool IsInVehicle() const;
     // INLINED: 4.1 keeps it out of line (CGUnit_C::IsVehicleExitVoluntary() const).
     uint32_t IsVehicleExitVoluntary() const {
-        return this->m_movementData.m_moveFlags2 & MovementFlags2::MOVEFLAG2_VEHICLE_EXIT_VOLUNTARY;
+        return this->m_movement->m_moveFlags2 & MovementFlags2::MOVEFLAG2_VEHICLE_EXIT_VOLUNTARY;
     }
     float GetTorsoAnimProgress() const;
     void BuildSmoothMatrix(C44Matrix& matrix) const;
@@ -813,8 +793,8 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     const char* GetVisibleUnitName(const char** realm, int32_t followOverride);
     void SetCharacterModel(CM2Model* model);
     float GetModelScale(uint32_t displayId);
-    float GetScaledModelScale(const CreatureDisplayInfoRec* displayInfo, const CreatureModelDataRec* modelData, float* modelScale);
-    float GetModelScale(const CreatureDisplayInfoRec* displayInfo, const CreatureModelDataRec* modelData);
+    float GetScaledModelScale(const CreatureDisplayRow* displayInfo, const CreatureModelRow* modelData, float* modelScale);
+    float GetModelScale(const CreatureDisplayRow* displayInfo, const CreatureModelRow* modelData);
     void OnMoveUpdate(uint32_t time, int32_t spline, BOOL postInit);
     void UpdateFlightStatus(uint32_t time);
     void UpdateSwimmingStatus(uint32_t time, int32_t spline);
@@ -836,6 +816,9 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void ApplyModelFade();
     void ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32_t flying);
     int32_t InitializeComponent();
+    /// Sees whether the model the unit loaded can be drawn here, and takes its look again when the look means another
+    /// model now. False when that is not known yet.
+    bool SettleLook();
     void MountTransitionSetCharacterTransform(float elapsed);
     void UpdateMountTransitionModel();
     int32_t DisplayInfoNeedsUpdate();
@@ -877,7 +860,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void SetPredictedPower(POWER_TYPE powerType, int32_t value);
     void SetSheatheState(WEAPONMODE weaponMode, BOOL instant, BOOL noSend);
     void UpdateClientStandState(UNITSTANDSTATE standState);
-    void UpdateModelScale(const CreatureModelDataRec* modelRec);
+    void UpdateModelScale(const CreatureModelRow* modelRec);
     void UpdateScriptRegistration();
     void UpdateUnitNameColor();
     void UpdateBreathState(uint32_t time);

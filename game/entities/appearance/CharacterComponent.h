@@ -19,8 +19,8 @@ class CComponentMipBits;
 class CComponentRequest;
 class CM2Model;
 class ChrRacesRec;
-class CreatureDisplayInfoRec;
-class CreatureModelDataRec;
+struct CreatureDisplayRow;
+struct CreatureModelRow;
 struct CVar;
 class ItemDisplayInfoRec;
 struct st_race;
@@ -152,7 +152,7 @@ class CCharacterComponent {
     static CCharacterComponent* AllocComponent();
     static CComponentMipBits* AllocComponentMipBits(EGxTexFormat format);
     static CComponentRequest* AllocComponentRequest();
-    static void ApplyMonsterGeosets(CM2Model* model, const CreatureDisplayInfoRec* displayRec);
+    static void ApplyMonsterGeosets(CM2Model* model, const CreatureDisplayRow* displayRec);
     static void ComponentCloseFingers(CM2Model* model, COMP_HAND_SLOT hand);
     static void ComponentOpenFingers(CM2Model* model, COMP_HAND_SLOT hand);
     static void ComponentUtilAddItemVisual(CM2Model* model, int32_t itemVisual);
@@ -194,7 +194,7 @@ class CCharacterComponent {
     static void RemoveHandItem(CM2Model* model, INVENTORY_SLOTS invSlot, SHEATHE_TYPE sheatheType, bool shield);
     static void RemoveLinkpt(CM2Model* model, MODEL_ATTACHMENT_ID link);
     static void RemoveVisuals(CM2Model* model);
-    static void ReplaceMonsterSkin(CM2Model* model, const CreatureDisplayInfoRec* displayRec, const CreatureModelDataRec* modelRec);
+    static void ReplaceMonsterSkin(CM2Model* model, const CreatureDisplayRow* displayRec, const CreatureModelRow* modelRec);
     static void ThreadDestroy();
     static int32_t ThreadInitialize();
     static uint32_t STORMAPI ThreadProc(void* param);
