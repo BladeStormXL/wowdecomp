@@ -144,8 +144,9 @@ class CM2Shared {
     bool DrawsInGroups() const;
     /// Finds what the models are drawn with, once the file is Ready and before the first of them is initialized. On the main thread.
     void MakeDraws();
-    /// Of a file that has a model that is initialized.
+    /// Of a file that has a model that is initialized: ask CM2Model::EnsureInitialized first, a file that was refused has nothing here.
     const ModelDraws& GetDraws() const {
+        STORM_ASSERT(m_draws);
         return *this->m_draws;
     }
     /**

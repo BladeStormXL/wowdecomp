@@ -1976,13 +1976,17 @@ void CM2Model::SetEmittersEnabled(BOOL enabled) {
 }
 
 uint32_t CM2Model::GetNumGeometryBatches() {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return 0;
+    }
 
     return static_cast<uint32_t>(std::ranges::count_if(this->GetDrawnBatches(), [this](const ModelDrawnBatch& drawn) { return this->IsBatchShown(drawn.batch) && this->GetBatchAlpha(drawn.batch) >= LEAST_ALPHA; }));
 }
 
 uint32_t CM2Model::GetNumCombinableDoodadBatches() {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return 0;
+    }
 
     return static_cast<uint32_t>(std::ranges::count_if(this->GetDrawnBatches(), [this](const ModelDrawnBatch& drawn) {
         return this->IsBatchShown(drawn.batch) && this->GetBatchAlpha(drawn.batch) >= LEAST_ALPHA && this->IsBatchDoodadCompatible(drawn.batch);
@@ -1990,7 +1994,9 @@ uint32_t CM2Model::GetNumCombinableDoodadBatches() {
 }
 
 uint32_t CM2Model::GetNumPrimitives() {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return 0;
+    }
 
     const ModelDraws& draws = this->m_shared->GetDraws();
     const std::span<const ModelSection> sections = this->GetDrawnSections();
@@ -2215,12 +2221,8 @@ bool CM2Model::SetBuffers() {
     CGxBuf* const buf = this->m_optGeo->m_indexBuf;
 
     if (!GxBufValid(buf)) {
-        uint16_t* indices = static_cast<uint16_t*>(static_cast<void*>(g_theGxDevicePtr->BufLock(buf)));
-
-        if (!indices) {
-            return false;
-        }
-
+        std::vector<uint16_t> indices;
+        indices.reserve(buf->m_itemCount);
         const std::span<const ModelDrawnBatch> parts = this->m_shared->GetDraws().drawn.batches;
         const std::span<const uint16_t> source = this->m_shared->GetGeometry()->Indices();
 
@@ -2230,13 +2232,18 @@ bool CM2Model::SetBuffers() {
 
                 if (this->m_skinSections[number]) {
                     const ModelSection& section = this->m_shared->GetSkin()->sections[number];
-                    indices = std::ranges::copy(source.subspan(section.firstIndex, section.indexCount), indices).out;
+                    const std::span<const uint16_t> own = source.subspan(section.firstIndex, section.indexCount);
+                    indices.insert(indices.end(), own.begin(), own.end());
                 }
             }
         }
 
-        g_theGxDevicePtr->BufUnlock(buf, 0);
-        buf->m_hasData = 1;
+        STORM_ASSERT(indices.size() == buf->m_itemCount);
+        GxBufData(buf, indices.data(), static_cast<uint32_t>(std::span(indices).size_bytes()), 0);
+
+        if (!GxBufValid(buf)) {
+            return false;
+        }
     }
 
     g_theGxDevicePtr->PrimIndexPtr(buf);
@@ -3011,7 +3018,9 @@ void CM2Model::GetSequenceInfo(uint32_t id, uint32_t variation, M2SequenceInfo& 
 }
 
 uint32_t CM2Model::GetNumBatches() {
-    this->EnsureInitialized();
+    if (!this->EnsureInitialized()) {
+        return 0;
+    }
 
     uint32_t batches = this->GetNumGeometryBatches();
     const ModelDraws& draws = this->m_shared->GetDraws();
