@@ -18,7 +18,25 @@ class ScreenPassRendererVulkan final : public ScreenPassRenderer {
 
     GxVk::ScreenPasses& Passes() { return this->m_passes; }
 
+    /** The picture of the depth of the solid things along the view, for what is drawn after the passes and fades against them. */
+    struct ViewDepth {
+        /// Slots of the picture, red in the units of view space, and of a sampler that clamps and takes the nearest texel. 0 for
+        /// none.
+        uint32_t picture = 0;
+        uint32_t sampler = 0;
+    };
+
+    /**
+     * That of the view being drawn, once its prepass is closed: the picture is in the state for reading until the submission ends.
+     * None when the view had no passes, when the picture is of another view, or when the player wants no such fade.
+     */
+    ViewDepth FindViewDepth() const;
+    /// What FindViewDepth will most likely say for the next view of the world: whether the last frame had one. For what is chosen
+    /// before the view is opened.
+    bool ExpectsViewDepth() const { return this->m_hadViewDepth; }
+
     bool Prepare(const ModernPrograms::PassSettings& settings) override;
+    void BeginView(bool depthFade) override;
     bool IsReady() const override { return this->m_passes.IsReady(); }
     bool SharesDepth() const override;
     bool Begin() override;
@@ -32,4 +50,10 @@ class ScreenPassRendererVulkan final : public ScreenPassRenderer {
     private:
     CGxDeviceVulkan& m_device;
     GxVk::ScreenPasses m_passes;
+    /// The submission the prepass of the view being drawn was closed in, 0 for none.
+    uint64_t m_viewDepthIn = 0;
+    bool m_depthFade = true;
+    /// A view of this frame had a picture to fade against, and one of the frame before.
+    bool m_hasViewDepth = false;
+    bool m_hadViewDepth = false;
 };

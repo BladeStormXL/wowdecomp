@@ -95,9 +95,9 @@ void DrawSeenThrough();
 
 /**
  * The scene the buildings of this view opened for the programs of the player's files, made ready for the frame being recorded: the models
- * of the view share it. From the first group of a view to the next Begin.
+ * of the view share it. From the first group of a view to the next Begin, or from End where the passes over the screen opened it.
  *
- * @return null when no building of the view opened one
+ * @return null when neither a building of the view nor the passes opened one
  */
 BuildingScene* PrepareScene();
 

@@ -87,4 +87,16 @@ class Container {
     Stage m_stage = Stage::Unknown;
 };
 
+/**
+ * The bytes of a file before its first program: its header and its tables, as Container::TablesEnd counts them. For a caller
+ * that has the first bytes of a file and not its size; one that has the size asks Container::TablesEnd, which refuses
+ * tables that pass it.
+ *
+ * @param firstBytes  the first Container::HEAD_BYTES of a file at least; more changes nothing
+ * @return 0 for bytes that are no container of these programs, for fewer than Container::HEAD_BYTES of them, and for
+ *         numbers no file can have: tables that end past the 4 GiB a container may have at most. Else
+ *         Container::HEAD_BYTES at least. Nothing says the file is that long: the caller holds it to the size it reads.
+ */
+size_t TablesBytes(std::span<const std::byte> firstBytes);
+
 } // namespace ModernPrograms

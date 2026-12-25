@@ -102,6 +102,10 @@ class ScreenPasses {
     /// What the colours read: slots that never change, with the flat pictures behind them while there is nothing to show.
     uint32_t MaskSlot() const { return this->m_maskSlot; }
     uint32_t LightSlot() const { return this->m_lightSlot; }
+    /// The depth along the view the prepass wrote, red, in the units of view space, and a sampler that clamps and takes the nearest
+    /// texel. Good to read from the end of the prepass on.
+    uint32_t ViewDepthSlot() const { return this->Of(ModernPrograms::Picture::LinearDepth).slot; }
+    uint32_t NearestSampler() const { return this->m_nearestSampler; }
     /// The same for who has slots of its own. Null while the flat picture stands for it.
     VkImageView MaskView() const { return this->m_shownMask; }
     VkImageView LightView() const { return this->m_shownLight; }
