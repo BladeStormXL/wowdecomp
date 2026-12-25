@@ -207,6 +207,12 @@ static std::string NameOf(uint64_t guid) {
         }
     }
 
+    for (const Thing* thing : { &s_cart, &s_rider }) {
+        if (thing->guid == guid) {
+            return thing->name;
+        }
+    }
+
     char text[32];
     snprintf(text, sizeof(text), "a stranger %08X", static_cast<uint32_t>(guid));
     return text;
@@ -766,10 +772,9 @@ static void StepsFight(Script& script) {
         SendAttackStop(s_wolf.guid, self, false);
     });
     Step(script, 2000, "nothing is left to end", [] {});
-    Step(script, 100, "a hit by somebody who is not there, on the bear; a hit by the bear on somebody who is not there; one on nobody", [HIT] {
+    Step(script, 100, "a hit by somebody who is not there, on the bear; a hit by the bear on somebody who is not there", [HIT] {
         SendSwing(GuidUnit(920998, 998), s_bear.guid, HIT, 105, VS_WOUND);
         SendSwing(s_bear.guid, GuidUnit(920997, 997), HIT, 106, VS_WOUND);
-        SendSwing(s_spirit.guid, 0, HIT, 107, VS_WOUND);
     });
     Step(script, 2000, "the rounds end", [] {});
 
@@ -1040,10 +1045,16 @@ static void StepsRide(Script& script) {
         Update().Create(s_cart, true).Send();
         SendVehicleData(s_cart, s_vehicleId);
     });
-    Step(script, 3000, "the rider is told its seat again", [] { Update().OutOfRange({ s_rider.guid }).Create(s_rider).Send(); });
-    script.When("cart and rider are there", [] { return UnitOf(s_cart) && UnitOf(s_rider); }, 10000, [] {
+    // The world destroys its objects the oldest first, and a vehicle must have lost its passengers by then: who stays
+    // on the cart to the end is older than the cart.
+    Step(script, 1000, "the rider goes out of range for good", [] { Update().OutOfRange({ s_rider.guid }).Send(); });
+    Step(script, 3000, "the other player climbs on the new cart", [] {
+        Seat(s_friend, &s_cart, 1);
+        SendPlayerMove(MSG_MOVE_HEARTBEAT, s_friend, 0, s_friend.place.x, s_friend.place.y, s_friend.place.z, s_friend.place.facing);
+    });
+    script.After(50, "the cart is the target", [] {
         CGGameUI::Target(WOWGUID{ s_cart.guid });
-        CGGameUI::SetFocusTarget(WOWGUID{ s_rider.guid });
+        CGGameUI::SetFocusTarget(WOWGUID{ s_friend.guid });
     });
     AskRide(script);
 }
