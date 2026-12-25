@@ -2854,6 +2854,31 @@ void CM2Model::SetGeometryVisible(uint32_t first, uint32_t last, BOOL visible) {
     }
 }
 
+void CM2Model::ReplaceMissingGeometry(uint32_t missing, uint32_t instead) {
+    if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
+        const ModelSkin& skin = *this->m_shared->GetSkin();
+        const bool isStock = std::ranges::any_of(skin.batches, [](const ModelBatch& batch) { return (batch.flags & ModelBatch::F_STOCK_EFFECT) != 0; });
+
+        if (!isStock && std::ranges::none_of(skin.sections, [missing](const ModelSection& section) { return section.id == missing; })) {
+            this->SetGeometryVisible(instead, instead, 1);
+        }
+
+        return;
+    }
+
+    CM2ModelCall* const call = new (__FILE__, __LINE__) CM2ModelCall();
+
+    if (call) {
+        call->m_type = EModelModQ::MODEL_REPLACE_MISSING_GEOMETRY;
+        call->m_next = nullptr;
+        call->m_time = this->m_scene->m_time;
+        call->m_args[0] = missing;
+        call->m_args[1] = instead;
+        *this->m_modelCallTail = call;
+        this->m_modelCallTail = &call->m_next;
+    }
+}
+
 void CM2Model::SetGeosetVisibilityRange(uint32_t first, uint32_t last, BOOL visible) {
     if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
         const std::span<const ModelSection> sections = this->m_shared->GetSkin()->sections;
@@ -5985,6 +6010,10 @@ int32_t CM2Model::InitializeLoaded() {
 
             case EModelModQ::MODEL_SET_GEOMETRY_VISIBLE:
                 this->SetGeometryVisible(call->m_args[0], call->m_args[1], call->m_args[2]);
+                break;
+
+            case EModelModQ::MODEL_REPLACE_MISSING_GEOMETRY:
+                this->ReplaceMissingGeometry(call->m_args[0], call->m_args[1]);
                 break;
 
             case EModelModQ::MODEL_SET_GEOSET_VISIBILITY_RANGE:

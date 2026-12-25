@@ -451,6 +451,14 @@ class CM2Model {
     void GetSequenceInfo(uint32_t id, uint32_t variation, M2SequenceInfo& info);
     void OptimizeVisibleGeometry();
     void SetGeometryVisible(uint32_t first, uint32_t last, BOOL visible);
+    /**
+     * Shows the parts of a number when a newer file has none of another. A stock file is left as it is. Done once the file is read, in the
+     * order of the calls, as SetGeometryVisible.
+     *
+     * @param missing  the number the file may lack
+     * @param instead  the number of what is shown then
+     */
+    void ReplaceMissingGeometry(uint32_t missing, uint32_t instead);
     void SetGeosetVisibilityRange(uint32_t first, uint32_t last, BOOL visible);
     void FreeExternalResources();
     HCAMERA GetCameraById(uint32_t id);
