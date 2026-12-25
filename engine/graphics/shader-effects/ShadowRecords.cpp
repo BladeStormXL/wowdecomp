@@ -11,6 +11,9 @@
 
 namespace {
 
+/// Of a map in CShadowCache::s_shadowMatrices.
+constexpr uint32_t ROWS = 3;
+
 /**
  * The client has all of a shadow from the space of the camera. Each row, plane or direction there gives a number for a point:
  * this is the one that gives the same number for the point before the view moves it.
@@ -28,6 +31,16 @@ uint32_t MapWord(WorldRenderer& renderer, HTEXTURE map) {
     return renderer.TextureWord(map ? TextureGetGxTex(map, 1, nullptr) : nullptr);
 }
 
+/// The texture of a map of the outside, the one that is whole.
+HTEXTURE OutsideMap(uint32_t map) {
+    if (!map) {
+        return CShadowCache::s_extDynShadow.m_textures[CShaderEffect::s_usePcfFiltering];
+    }
+
+    const CShadowBand& band = CShadowCache::s_extShadowBands[map - 1];
+    return band.m_textures[band.m_current];
+}
+
 } // namespace
 
 ShadowNumbers AddShadowRecords(WorldRenderer& renderer, const C44Matrix& view) {
@@ -37,7 +50,6 @@ ShadowNumbers AddShadowRecords(WorldRenderer& renderer, const C44Matrix& view) {
         return {};
     }
 
-    constexpr uint32_t ROWS = 3;
     GxVk::ShadowGpu outside = {};
     outside.rule = rule;
     outside.texelSize = 1.0f / static_cast<float>(CShadowCache::s_shadowSize);
@@ -56,17 +68,45 @@ ShadowNumbers AddShadowRecords(WorldRenderer& renderer, const C44Matrix& view) {
     const C4Vector cutoff = BeforeView(CShadowCache::s_cutoffPlane, view);
     std::copy_n(&cutoff.x, std::size(inside.cutoff), inside.cutoff);
 
-    outside.maps[0] = MapWord(renderer, CShadowCache::s_extDynShadow.m_textures[CShaderEffect::s_usePcfFiltering]);
+    outside.maps[0] = MapWord(renderer, OutsideMap(0));
 
     if (rule == GXVK_SHADOW_NEAR) {
         std::copy(std::begin(inside.cutoff), std::end(inside.cutoff), outside.cutoff);
     } else {
         // The maps hold the buildings too, whose shadow falls at any height: nothing is cut.
         for (uint32_t i = 1; i < CShadowCache::NUM_MAPS; i++) {
-            const CShadowBand& band = CShadowCache::s_extShadowBands[i - 1];
-            outside.maps[i] = MapWord(renderer, band.m_textures[band.m_current]);
+            outside.maps[i] = MapWord(renderer, OutsideMap(i));
         }
     }
 
     return { renderer.AddShadow(outside), renderer.AddShadow(inside) };
+}
+
+BuildingSunMaps FindSunMaps(const C44Matrix& view) {
+    const uint32_t rule = CShadowCache::GetShadowValue();
+    BuildingSunMaps sun;
+
+    // Maps without a depth format hold distances, which nothing compares.
+    if (!rule || !CShaderEffect::s_usePcfFiltering) {
+        return sun;
+    }
+
+    static_assert(CShadowCache::NUM_MAPS == BuildingSunMaps::MOST);
+    sun.count = rule == GXVK_SHADOW_NEAR ? 1 : CShadowCache::NUM_MAPS;
+    sun.isFirstForMoving = rule == GXVK_SHADOW_BANDS;
+
+    for (uint32_t map = 0; map < sun.count; map++) {
+        const HTEXTURE texture = OutsideMap(map);
+        sun.textures[map] = texture ? TextureGetGxTex(texture, 1, nullptr) : nullptr;
+
+        for (uint32_t row = 0; row < ROWS; row++) {
+            const C4Vector numbers = BeforeView(CShadowCache::s_shadowMatrices[map * ROWS + row], view);
+
+            for (uint32_t i = 0; i < 4; i++) {
+                sun.toMap[map].m[i * 4 + row] = (&numbers.x)[i];
+            }
+        }
+    }
+
+    return sun;
 }

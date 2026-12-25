@@ -10,12 +10,12 @@ extern "C" {
 
 /*
  * The tables the client gives to its extension host DLL behind get(name, version) of ext_host_api.h: "lua",
- * "interface", "net", "files", "widgets", "progress" and "shaders", each with the version its section names. This
- * header stands alone.
+ * "interface", "net", "files", "widgets", "objects", "progress" and "shaders", each with the version its section names.
+ * This header stands alone.
  *
- * Every function of "lua", "interface", "net", "files" and "widgets" is called on the main thread, the one that calls
- * ext_host_start; from another thread it does nothing and answers 0, null or -1. The few exceptions say so. The
- * functions of "progress" and "shaders" may be called from any thread.
+ * Every function of "lua", "interface", "net", "files", "widgets" and "objects" is called on the main thread, the one
+ * that calls ext_host_start; from another thread it does nothing and answers 0, null or -1. The few exceptions say so.
+ * The functions of "progress" and "shaders" may be called from any thread.
  *
  * Strings are the client's own bytes, zero-terminated unless a length is given. A function pointer given to the client
  * is null to remove it. When the DLL is unloaded the client forgets every function it was given: a script that still
@@ -33,6 +33,7 @@ extern "C" {
 #define EXT_NET_VERSION 1u
 #define EXT_FILES_VERSION 2u
 #define EXT_WIDGETS_VERSION 1u
+#define EXT_OBJECTS_VERSION 1u
 #define EXT_PROGRESS_VERSION 1u
 #define EXT_SHADERS_VERSION 1u
 
@@ -47,16 +48,18 @@ extern "C" {
  *
  * Which functions of this table may raise a script error, a jump that must only start under `protect`:
  *   never: state, top, set_top, type, to_boolean, to_number, raw_geti, push_nil, push_boolean, push_number, is_secure,
- *   keep_function, call_function, drop_function, is_function, forward_function. is_function runs nothing of Lua
- *   that allocates. The others stop the collector while they work, so that no finalizer of a script runs inside
- *   them, and put it back at the very threshold found; when the memory runs out they answer 0 or do nothing.
+ *   keep_function, call_function, drop_function, is_function, forward_function, get_global. is_function runs nothing
+ *   of Lua that allocates. The others stop the collector while they work, so that no finalizer of a script runs inside
+ *   them, and put it back at the very threshold found; when the memory runs out they answer 0 (get_global: -1) or do
+ *   nothing.
  *   call_function and forward_function keep it stopped while `push` runs and let it run, at the threshold found,
  *   from the call of the kept function to its return, as for any script. Lua looks at the collector once
  *   more as a call returns: a finalizer that raises in that span, the return included, is an error of the call,
  *   answered 0 through the error handler, though the function may have run to its end;
  *   when the memory runs out only: check_stack, which answers 0 for a stack it will not grow to; protect, for the
- *   stack it grows and for the closure it makes at its first use in a context. The errors of `fn` are its answer,
- *   and so is what a finalizer raises when the collector is looked at as `fn` returns: -1, though `fn` returned;
+ *   stack it grows. The errors of `fn` are its answer, and so is what a finalizer raises when the collector is
+ *   looked at as `fn` returns: -1, though `fn` returned. It is -1 too, and `fn` is not called, when there is no
+ *   memory for what its first use in a context makes;
  *   as_own raises nothing of its own, and passes on what `fn` lets through, which the text below forbids;
  *   raw_set, when the key is nil or NaN, or when the memory runs out;
  *   `next`, when the key on top is not one of the table;
@@ -69,10 +72,17 @@ extern "C" {
  *   error, always.
  * Inside `as_own` no finalizer runs: there the collector raises nothing, the other causes stay.
  *
+ * The collector takes its turn when a script calls a registered function or the method of an object, before `fn` runs,
+ * and in what the scripts do themselves. What the functions of the tables allocate waits for one of these: a host that
+ * makes many things in one function of set_frame, or in one `as_own`, has them all in memory until then.
+ *
  * next and raw_set want a table at `index`, raw_geti too: nothing checks it.
  *
  * Raise an error only on the state your function was given, or on the one `state` answers: the client follows an
  * error on these two and on no other, a coroutine kept from an earlier call included.
+ *
+ * to_lstring on a number turns it into a string in place, on the stack. The string keeps the taint the number carried,
+ * inside `as_own` too.
  */
 typedef int (*ext_lua_fn)(void* state, void* user);
 
@@ -113,8 +123,14 @@ typedef struct ext_lua_api {
      * arguments and are removed. Answers the number of results, now on top; or -1 with the error value on top, also
      * when `fn` answers -1 or more results than its stack holds. A wrong use (no function, `args` below 0 or above the
      * top) answers -1 with a message on top and calls nothing; a null state, or a stack that cannot grow by three
-     * more values, answers -1 with nothing pushed. `fn` gets the state given here. Leaves the taint as it
-     * found it, also when the error came out of an `as_own` inside `fn`. Nests.
+     * more values, answers -1 with nothing pushed. `fn` gets the state given here. Nests.
+     *
+     * The taint: found with one on the code that runs, it is left as found. Found without, and `fn` ended with one, by
+     * a result or by an error: the code is left with that one, as after the protected call of the scripts. So a host
+     * that read something of an addon inside `protect` runs on as tainted, and so does the script that called it.
+     * Where no taint can rise (`as_own`, a load notice, the functions of set_frame and set_receive) nothing changes.
+     * An error that leaves an `as_own` inside `fn` first puts the taint back as that `as_own` found it. A finalizer
+     * that runs inside `fn` leaves none; one that raises is an error of `fn`, whose value carries the taint it has.
      */
     int (*protect)(void* state, int args, ext_lua_fn fn, void* user);
 
@@ -145,7 +161,9 @@ typedef struct ext_lua_api {
      * runs. It is kept with the security it has at this moment: the taint of the code that runs just after the
      * value was copied or, when that is none, the one the value itself carries; so an addon's when the code or the
      * value is tainted, none otherwise. It is the same where the taint of the code is set aside: inside `as_own`, in
-     * a load notice, in the functions of set_frame and set_receive. Answers a number that stands for it, never the
+     * a load notice, in the functions of set_frame and set_receive. There the taint of a container is not seen: a
+     * clean value reached through a table that an addon chose is kept clean. Keep such a value outside `as_own`,
+     * where reading the table taints the code. Answers a number that stands for it, never the
      * same number twice, never 0; or 0 when the value at `index` is none of these, when `index` names no place of
      * the stack (pseudo-indexes are refused), when `state` is not of the context in place, or when the memory runs
      * out. `state` may be a coroutine. The taint of the code that runs is left as found. In what follows "the kept
@@ -213,6 +231,25 @@ typedef struct ext_lua_api {
      * after what `push` pushed, the 0 goes through the error handler; the other answers are those of call_function.
      */
     int (*forward_function)(uint64_t kept, int (*push)(void* state, void* user), void* user, void* from, int first);
+
+    /* ---- From here on: struct_size of 224 and more. */
+
+    /*
+     * Pushes the value of the global `name` of the context in place, read raw: no metamethod runs. Answers its Lua
+     * type; for a global that is absent, nil is pushed and the answer is 0. `state` may be a coroutine; the globals
+     * are those of the context, never the environment of a function. It needs one free slot on the stack, which you
+     * ask for with check_stack.
+     *
+     * -1 with nothing pushed: `name` is null, the key cannot be made because the memory runs out, `state` is null or
+     * not of the context in place. Raises nothing, and runs neither a script nor a finalizer.
+     *
+     * Security. The same as a script that reads the global: the value on the stack keeps the taint it carries, and
+     * the code that runs takes that taint. Where the taint of the code is set aside (`as_own`, a load notice, the
+     * functions of set_frame and set_receive) the code takes none, as for every read there: the value on the stack
+     * still carries its own, but bytes taken from it with to_lstring and pushed again are clean. Read a global outside
+     * `as_own` when its text goes back to a script.
+     */
+    int (*get_global)(void* state, const char* name);
 } ext_lua_api;
 
 /* ---- "interface", version 2: functions, events and loads. */
@@ -227,10 +264,9 @@ typedef struct ext_interface_api {
 
     /*
      * Which functions of this table may raise a script error:
-     *   never: set_event_names, event_index, set_load, and execute, where an error of the script goes to the error
-     *   handler of the interface;
-     *   when the memory runs out only: register_function, which writes the global with the collector stopped, so
-     *   that no finalizer of a script runs inside it;
+     *   never: set_event_names, event_index, set_load, execute, where an error of the script goes to the error
+     *   handler of the interface, and register_function, which writes with the collector stopped, so that no
+     *   finalizer of a script runs inside it, and answers 0 when the memory runs out;
      *   signal_event: when the memory runs out, and when a step of the collector falls due while the client
      *   prepares the call of a handler, outside any protected call, and runs the finalizer of a script that raises.
      *   Inside `as_own` of "lua" no finalizer runs. The errors of the handlers go to the error handler.
@@ -243,7 +279,19 @@ typedef struct ext_interface_api {
      * answers -1, it raises the value on top as the script error. `fn` runs unprotected: call `protect` of "lua" first
      * thing in it. Again with the same name: replaces it, and a script that kept the old function gets a script error
      * when it calls it. Null: removes it, unless a script has put something else under the name; the function of the
-     * client that had this name comes back at the next load only. 1, or 0 (no name, or nothing to remove).
+     * client that had this name comes back at the next load only. 1, or 0: no name, nothing to remove, or something to
+     * register for which the memory ran out, and then nothing changed. A removal does not fail: when the memory runs
+     * out in it, what the scripts find under the name may stay, and raises a script error when it is called.
+     *
+     * "Table.Name", in a client that gives the table "objects": the entry `Name` of the global table `Table`. One dot,
+     * with a text on each side; any other name with a dot answers 0. The table is made, without taint, when the global
+     * is absent. A global that is not a table is left alone: the answer is 0 and nothing changed. Without a script
+     * context the answer is 1, and a line goes to the log of the client if it turns out so when the entry is written.
+     * Everything is read and written raw. A removal leaves the table, and leaves the entry too when a script has put
+     * something else there.
+     *
+     * The two writings, when the context is made and before the first file of the glue or of the game interface, both
+     * come before any file of the interface; nothing is written at the load of an addon.
      */
     int (*register_function)(const char* name, ext_lua_fn fn, void* user);
 
@@ -475,6 +523,82 @@ typedef struct ext_widgets_api {
     float (*alpha)(uint64_t widget);
 } ext_widgets_api;
 
+/* ---- "objects", version 1: values of yours that scripts hold, with methods in C. */
+
+/* A method. `fn` is called as a registered function is, by object:Name(...): the object is at index 1. */
+typedef struct ext_method {
+    const char* name;
+    ext_lua_fn fn;
+    void* user;
+} ext_method;
+
+/*
+ * An object is a number for you and a userdata for the scripts. It lives while you hold it or while a script holds it.
+ * The number is never an address, never 0 and never given again; the count is the one of the widgets and of the kept
+ * functions. From the moment the collector has picked the object it is over: alive, push, hold and from_script answer
+ * 0, even before `ended` is called.
+ *
+ * For a script, type() of an object is "userdata" and getmetatable() answers false; no field of it can be written, and
+ * its methods are functions of C. The metatable and the methods carry no taint, whoever used them first.
+ *
+ * No function of this table ever raises a script error or runs a script. from_script, alive, hold and release allocate
+ * nothing in Lua. create and push may: they stop the collector while they work, so that no finalizer of a script runs
+ * inside them, put it back at the very threshold found, and answer 0 when the memory runs out. The taint of the code
+ * that runs is left as found by all of them.
+ */
+typedef struct ext_objects_api {
+    uint32_t struct_size;
+    uint32_t version;
+
+    /*
+     * A type of objects, with or without a script context. The name and the methods are copied, `methods` may be null
+     * when `count` is 0. Answers its number, good until the DLL goes, through every load of the interface; or 0: an
+     * empty name or one already used, a method without a name or a function, the same method twice. A method is no
+     * metamethod, whatever its name.
+     *
+     * `ended`, which may be null, is called once for each object that is over. It can come long after the last hold and
+     * the last script let go, when the collector gets there, and at the latest when the script context closes. It can
+     * come from inside any call that allocates in Lua, `create` included: no function of any table may be called in it,
+     * and it raises nothing. When the script context closes, at each load of the interface, it is called for every
+     * object, held or not, before the next context is made. It is never called once the call of EXT_HOST_STAGE_CLOSING
+     * has returned; a method called later raises the error of a function that was removed.
+     */
+    uint32_t (*add_type)(const char* name, const ext_method* methods, uint32_t count, void (*ended)(uint64_t object));
+
+    /*
+     * A new object, held once. 0: no such type, no script context, or the memory runs out. No block of the Lua of the
+     * client is larger than 16 MB, which leaves room for 524288 objects at once.
+     */
+    uint64_t (*create)(uint32_t type);
+
+    /*
+     * The object at `index`, when it is one of this type: the value there is the very userdata made for its number. 0
+     * for any other value, a type that is not its own, an object that is over, a state that is null or not of the
+     * context in place, an index that names no place of the stack. `state` may be a coroutine. It does not hold the
+     * object: hold it before you keep the number.
+     */
+    uint64_t (*from_script)(void* state, int index, uint32_t type);
+
+    /*
+     * Pushes the object on `state`, which may be a coroutine: the same value each time. 1, or 0 with nothing pushed:
+     * an object that is over, a state that is not of the context in place, a stack that cannot grow. The value carries
+     * the taint of the code that runs, as any value pushed.
+     */
+    int (*push)(void* state, uint64_t object);
+
+    /* 1 while the number stands for an object. */
+    int (*alive)(uint64_t object);
+
+    /* Holds the object once more. 1 held, 0 the object is over. */
+    int (*hold)(uint64_t object);
+
+    /*
+     * Takes one hold back, `create` counting for one. With the last, the object lives as long as a script holds it.
+     * On an object that is not held, or that is over: nothing.
+     */
+    void (*release)(uint64_t object);
+} ext_objects_api;
+
 /* ---- "progress", version 1: a window of the client that shows how far a job is. */
 
 /*
@@ -638,11 +762,13 @@ typedef struct ext_shaders_api {
 
 #define EXT_TABLE_SIZE_IS(type, size) typedef char type##_size_is_##size[sizeof(type) == (size) ? 1 : -1]
 
-EXT_TABLE_SIZE_IS(ext_lua_api, 216);
+EXT_TABLE_SIZE_IS(ext_lua_api, 224);
 EXT_TABLE_SIZE_IS(ext_interface_api, 56);
 EXT_TABLE_SIZE_IS(ext_net_api, 48);
 EXT_TABLE_SIZE_IS(ext_files_api, 40);
 EXT_TABLE_SIZE_IS(ext_widgets_api, 104);
+EXT_TABLE_SIZE_IS(ext_method, 24);
+EXT_TABLE_SIZE_IS(ext_objects_api, 64);
 EXT_TABLE_SIZE_IS(ext_progress_desc, 40);
 EXT_TABLE_SIZE_IS(ext_progress_api, 40);
 EXT_TABLE_SIZE_IS(ext_shaders_info, 32);

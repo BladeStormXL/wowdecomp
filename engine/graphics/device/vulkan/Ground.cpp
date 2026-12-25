@@ -173,19 +173,6 @@ bool IsWhole(const GroundChunk& chunk) {
         && chunk.weights.size() >= squares * GROUND_SQUARE_BYTES && (chunk.bakedShadow.empty() || chunk.bakedShadow.size() >= GROUND_SQUARE_BYTES);
 }
 
-/// Has the writes of this submission's uploads wait for the draws of those before, which may read the same memory.
-void WaitForDraws(VkCommandBuffer uploads) {
-    VkMemoryBarrier2 barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 };
-    barrier.srcStageMask = VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
-    barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
-    barrier.dstStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
-    barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
-    VkDependencyInfo dependency = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
-    dependency.memoryBarrierCount = 1;
-    dependency.pMemoryBarriers = &barrier;
-    vkCmdPipelineBarrier2(uploads, &dependency);
-}
-
 /// Has everything after it wait for what was written before it.
 void ShowWrites(VkCommandBuffer commands, VkPipelineStageFlags2 stages, VkAccessFlags2 writes) {
     VkMemoryBarrier2 barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 };
@@ -232,6 +219,7 @@ void Ground::Create(Context& context, Frames& frames, Bindless& bindless, Pipeli
     this->m_places.Create(1, this->m_mostPlaces);
     this->m_holeLists.Create(SHARED_LIST_COUNT, this->m_mostPlaces);
     this->m_pipelines.Create(pipelines);
+    this->m_lighting.Create(context, frames, pipelines, this->m_pipelines, bindless.Layout());
     this->m_squares.Create(context, frames);
 
     this->SetDrawers();
@@ -276,6 +264,8 @@ void Ground::Destroy() {
         this->m_bindless->RemoveImage(slot);
     }
 
+    this->m_lighting.Destroy();
+    this->m_lightingViews = {};
     this->m_pipelines.Destroy();
     this->m_squares.Destroy();
 
@@ -355,6 +345,8 @@ void Ground::ReleaseMemory() {
     }
 
     this->m_frames->Retire(this->m_viewBlock);
+    this->m_lighting.Release();
+    this->ShowLighting();
     this->LeaveRecordsSet();
     this->CloseKinds();
     this->m_squares.Retire();
@@ -417,6 +409,20 @@ void Ground::SetScreenPicture(GroundScreenPicture picture, VkImageView view) {
         this->m_bindless->ReplaceImage(slot, view);
     } else {
         slot = this->m_bindless->AddImage(view);
+    }
+}
+
+void Ground::ShowLighting() {
+    static constexpr GroundScreenPicture PLACES[GroundLighting::PICTURES] = { GroundScreenPicture::ShadowMask, GroundScreenPicture::Light0 };
+
+    for (uint32_t i = 0; i < GroundLighting::PICTURES; i++) {
+        const VkImageView view = this->m_lighting.View(static_cast<GroundLighting::Picture>(i));
+
+        // Otherwise whoever gave another one keeps it.
+        if (view != this->m_lightingViews[i]) {
+            this->m_lightingViews[i] = view;
+            this->SetScreenPicture(PLACES[i], view);
+        }
     }
 }
 
@@ -586,11 +592,11 @@ bool Ground::Begin() {
 bool Ground::MakeCommon() {
     // One for each time one of the two buffers grows, which doubles it: more than may be in use together. They are used again.
     constexpr uint32_t SETS = 32;
-    const VkDescriptorPoolSize size = { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, SETS * 2 };
+    constexpr std::array<VkDescriptorPoolSize, 2> SIZES = Bindless::RecordsPoolSizes(SETS);
     VkDescriptorPoolCreateInfo pool = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     pool.maxSets = SETS;
-    pool.poolSizeCount = 1;
-    pool.pPoolSizes = &size;
+    pool.poolSizeCount = static_cast<uint32_t>(SIZES.size());
+    pool.pPoolSizes = SIZES.data();
 
     if (!this->m_zeros.handle) {
         ImageDesc desc;
@@ -1433,6 +1439,44 @@ bool Ground::MakeCommands(const std::array<VkPipeline, GroundKind::COUNT>& pipel
     return this->m_commandSlice.data != nullptr;
 }
 
+void Ground::PrepareLighting(bool first) {
+    const GroundView& view = this->m_frame.view;
+    GroundLightingView lighting;
+    lighting.tables = this->m_push.tables.address;
+    lighting.view = this->m_push.view;
+    lighting.light = this->m_frame.light;
+    lighting.shift = { -this->m_frame.scene.x, -this->m_frame.scene.y, -this->m_frame.scene.z };
+    lighting.hasShadow = view.hasShadow;
+    lighting.hasLamps = view.lamps != 0;
+    lighting.lampsOfChunk = view.lampsOfChunk;
+    lighting.width = this->m_blockWidth;
+    lighting.height = this->m_blockHeight;
+    lighting.scale = view.lightingScale;
+    lighting.time = view.time;
+    this->m_lightingChunks.clear();
+
+    // Our own programs have the maps and the lamps themselves.
+    const bool hasReader = std::ranges::any_of(this->m_visible, [this](const Visible& chunk) { return this->m_kinds[chunk.kind].drawer == OTHERS; });
+
+    if (hasReader && (lighting.hasShadow || lighting.hasLamps)) {
+        for (const Visible& visible : this->m_visible) {
+            const GroundChunkValues& values = this->m_chunks[visible.number].values;
+            constexpr float HALF = GXVK_GROUND_CHUNK_SIDE * 0.5f;
+            this->m_lightingChunks.push_back({ visible.indexCount, visible.indexList * LIST_INDICES, static_cast<int32_t>(visible.place * GXVK_GROUND_VERTEX_ROOM),
+                { values.cornerX - this->m_origin.x - HALF, values.cornerY - this->m_origin.y - HALF, values.middleZ - this->m_origin.z } });
+        }
+    }
+
+    this->m_lighting.Prepare(lighting, this->m_lightingChunks, first);
+    this->ShowLighting();
+}
+
+void Ground::DrawLighting(VkCommandBuffer commands, const VkViewport& viewport) {
+    if (this->NeedsLighting()) {
+        this->m_lighting.Draw(commands, viewport, this->m_vertices.Memory().handle, this->m_indices.Memory().handle);
+    }
+}
+
 std::span<const uint32_t> Ground::Prepare(const GroundView& view, const GroundTables& tables, const TargetFormats& targets, std::span<const uint32_t> visible) {
     // It may be what the last call gave back.
     this->m_asked.assign(visible.begin(), visible.end());
@@ -1465,6 +1509,7 @@ std::span<const uint32_t> Ground::Prepare(const GroundView& view, const GroundTa
     this->m_frame.lastGroundToView = LookFrom(view.lastCamera.turn, view.lastCamera.place - this->m_origin);
     this->m_push.view = tables.view;
     this->m_push.tables.address = tables.tables;
+    this->m_push.lampsOfChunk = std::min(view.lampsOfChunk, static_cast<uint32_t>(GXVK_GROUND_MOST_LAMPS));
 
     std::array<VkPipeline, GroundKind::COUNT> pipelines = {};
     std::array<bool, GroundKind::COUNT> asked = {};
@@ -1538,6 +1583,7 @@ std::span<const uint32_t> Ground::Prepare(const GroundView& view, const GroundTa
         this->ForgetView();
     }
 
+    this->PrepareLighting(first);
     // It is the caller's.
     this->m_frame.view.fogs = {};
     return this->m_left;
@@ -1579,7 +1625,7 @@ uint32_t Ground::Draw(VkCommandBuffer commands) {
 Ground::Use Ground::InUse() const {
     Use use;
     use.bytes = this->m_vertices.Memory().size + this->m_pixelRecords.Memory().size + this->m_vertexRecords.Memory().size + this->m_indices.Memory().size + this->m_viewBlock.size
-        + this->m_squares.Bytes();
+        + this->m_squares.Bytes() + this->m_lighting.Bytes();
 
     for (const Drawer& drawer : this->m_drawers) {
         for (const Buffer& page : drawer.pages) {

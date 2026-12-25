@@ -11,6 +11,7 @@
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/WorldRenderer.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
+#include "engine/graphics/device/world-programs/GroundRecords.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/graphics/shader-effects/ShadowRecords.h"
 #include "engine/graphics/textures/Texture.h"
@@ -27,8 +28,11 @@
 #include "game/world/map/CMap.h"
 #include "game/world/map/Types.h"
 #include "game/world/terrain/CMapChunk.h"
+#include "game/world/terrain/GroundFogs.h"
 #include "game/world/terrain/MapRenderChunk.h"
 #include "game/world/terrain/TerrainChunkNotices.h"
+#include "game/world/terrain/ViewAmbient.h"
+#include "game/world/terrain/ViewFogs.h"
 
 static_assert(TERRAIN_NOTICE_HEIGHTS == GROUND_HEIGHTS);
 static_assert(TERRAIN_NOTICE_MAX_LAYERS == GROUND_MAX_LAYERS);
@@ -39,13 +43,11 @@ bool GroundDraw::g_on;
 
 namespace {
 
-/// The setting modernGround: from this value on the programs of the newer client draw the ground, where the player has them.
-constexpr int32_t WITH_PLAYERS_PROGRAMS = 2;
 /// The most point lights a view gives its ground: each vertex looks through them all for the nearest to its chunk. They are those of the
 /// nearest chunks, so past this many a chunk far away has fewer of its own, or none.
 constexpr size_t MOST_LIGHTS = 32;
-/// As the drawing of one chunk, which takes its three nearest.
-constexpr uint32_t LIGHTS_OF_CHUNK = 3;
+/// Of the pictures of the shadows and the lamps, to the screen.
+constexpr float LEAST_LIGHTING_SCALE = 0.25f;
 /// In yards. Nothing that moves goes that far from one frame to the next: the camera was put elsewhere.
 constexpr float CAMERA_JUMP = 100.0f;
 
@@ -169,12 +171,16 @@ ModernPrograms::GroundVector3 Values(const C3Vector& value) {
 }
 
 /**
- * The torches and spells near the ground of the view: those the drawing of one chunk would take for any of them. The chunks come
- * from the culling nearest first, and so do their lights.
+ * The torches and spells near the ground of the view: for each chunk its nearest ones, as many as the scene finds. The chunks come from the
+ * culling nearest first, and so do their lights.
  */
-size_t FindLights(std::span<GxVk::LocalLightGpu, MOST_LIGHTS> locals) {
+size_t FindLights(std::span<GxVk::LocalLightGpu, MOST_LIGHTS> locals, uint32_t lightsOfChunk) {
     std::array<const CM2Light*, MOST_LIGHTS> found;
     size_t count = 0;
+
+    if (!lightsOfChunk) {
+        return 0;
+    }
 
     for (uint32_t number : s_kept) {
         const CMapChunk* const chunk = s_byNumber[number];
@@ -186,7 +192,7 @@ size_t FindLights(std::span<GxVk::LocalLightGpu, MOST_LIGHTS> locals) {
         CM2Lighting lighting(chunk->sphere);
         World::s_m2Scene->SelectLights(&lighting);
 
-        for (uint32_t i = 0; i < std::min(lighting.m_lightCount, LIGHTS_OF_CHUNK); i++) {
+        for (uint32_t i = 0; i < std::min(lighting.m_lightCount, lightsOfChunk); i++) {
             const CM2Light* const light = lighting.m_lights[i];
             const auto end = found.begin() + count;
 
@@ -221,30 +227,6 @@ GroundCamera MakeCamera(const C44Matrix& toView) {
     return camera;
 }
 
-/**
- * The fog of the client for programs with a fog of their own: a straight line between two distances, raised to a power, of one colour.
- *
- * @return  no fog when the client draws none
- */
-GroundFog MakeFog() {
-    GroundFog fog;
-
-    if (g_theGxDevicePtr->MasterEnable(GxMasterEnable_Fog)) {
-        const DNFogInfo& now = DayNight::GetInfo()->fog;
-        const ModernPrograms::GroundVector3 colour = Values(C3Vector(now.color));
-        fog.older = true;
-        fog.olderPower = now.density;
-        fog.start = now.start;
-        fog.end = now.end;
-        fog.nearColour = colour;
-        fog.farColour = colour;
-        fog.lowNearColour = colour;
-        fog.lowFarColour = colour;
-    }
-
-    return fog;
-}
-
 /** The light the drawing of one chunk gives its programs, in the two forms GroundView has. The record has the fog too. */
 void SetLight(GxVk::LightGpu& record, GroundLight& light) {
     CM2Lighting lighting(C3Vector(0.0f, 0.0f, 0.0f));
@@ -264,8 +246,9 @@ void SetLight(GxVk::LightGpu& record, GroundLight& light) {
     light.sunDirection = Values(direction);
     light.sunColour = Values(diffuse);
     light.skyAmbient = Values(ambient);
-    light.horizonAmbient = Values(ambient);
-    light.groundAmbient = Values(ambient);
+    const ViewAmbient sides = MakeViewAmbient(ambient);
+    light.horizonAmbient = Values(sides.horizon);
+    light.groundAmbient = Values(sides.ground);
 
     if (g_theGxDevicePtr->MasterEnable(GxMasterEnable_Fog)) {
         const DNFogInfo& now = DayNight::GetInfo()->fog;
@@ -278,10 +261,10 @@ void SetLight(GxVk::LightGpu& record, GroundLight& light) {
 }
 
 /**
- * @param[out] fog  what view.fogs points to
- * @return          false when there is no room for what the programs read
+ * @param[out] fogs  what view.fogs points to
+ * @return           false when there is no room for what the programs read
  */
-bool MakeView(GroundView& view, GroundFog& fog) {
+bool MakeView(GroundView& view, GroundFogList& fogs) {
     WorldRenderer* const world = g_theGxDevicePtr->World();
 
     if (!world) {
@@ -296,20 +279,25 @@ bool MakeView(GroundView& view, GroundFog& fog) {
     SetRows(viewRecord.toView, toView);
     GxVk::LightGpu lightRecord = {};
     SetLight(lightRecord, view.placeLight);
-    fog = MakeFog();
+    fogs = MakeViewFogs();
     // Without room for them the ground has no shadows, for one frame.
     lightRecord.shadow = AddShadowRecords(*world, toView).outside;
+    // One is the sun.
+    view.lampsOfChunk = static_cast<uint32_t>(std::clamp(CWorldParam::cvar_maxLights->m_intValue - 1, 0, GXVK_GROUND_MOST_LAMPS));
+    view.lightingScale = std::clamp(CWorldParam::cvar_modernGroundLightScale->m_floatValue, LEAST_LIGHTING_SCALE, 1.0f);
     std::array<GxVk::LocalLightGpu, MOST_LIGHTS> locals = {};
-    const size_t lights = FindLights(locals);
+    const size_t lights = FindLights(locals, view.lampsOfChunk);
 
     view.view = world->AddView(viewRecord);
     view.light = world->AddLight(lightRecord, std::span<const GxVk::LocalLightGpu>(locals).first(lights));
+    view.hasShadow = lightRecord.shadow != 0;
+    view.lamps = static_cast<uint32_t>(lights);
     view.origin = CWorldScene::s_activeWorldView;
     view.camera = MakeCamera(toView);
     const int32_t frame = g_theGxDevicePtr->m_frameCount;
     const bool goesOn = s_hasLastCamera && (frame == s_lastCameraFrame || frame == s_lastCameraFrame + 1) && (view.camera.place - s_lastCamera.place).SquaredMag() < CAMERA_JUMP * CAMERA_JUMP;
     view.lastCamera = goesOn ? s_lastCamera : view.camera;
-    view.fogs = std::span<const GroundFog>(&fog, 1);
+    view.fogs = fogs.View();
     view.time = World::texTime;
     CRect window = { 0.0f, 0.0f, 0.0f, 0.0f };
     g_theGxDevicePtr->CapsWindowSize(window);
@@ -337,7 +325,6 @@ void GroundDraw::Load() {
     g_on = renderer && CMap::s_map.filesByNumber && CWorldParam::cvar_modernGround->m_intValue;
 
     if (g_on) {
-        renderer->UseOwnPrograms(CWorldParam::cvar_modernGround->m_intValue < WITH_PLAYERS_PROGRAMS);
         // The renderer lives as long as the device object, through a lost device too. A new device object in the middle of a map, which
         // the client never makes, would need this again.
         renderer->SetTextures([](HTEXTURE texture) { return TextureGetGxTex(texture, 0, nullptr); });
@@ -409,8 +396,8 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
     }
 
     GroundView view;
-    GroundFog fog;
-    const bool hasView = !s_kept.empty() && renderer && MakeView(view, fog);
+    GroundFogList fogs;
+    const bool hasView = !s_kept.empty() && renderer && MakeView(view, fogs);
     bool drawn = false;
 
     if (hasView) {

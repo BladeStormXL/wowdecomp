@@ -6,6 +6,7 @@
 #include <span>
 #include "engine/graphics/device/GroundRenderer.h"
 #include "engine/graphics/device/vulkan/Pipelines.h"
+#include "engine/graphics/device/vulkan/PlayerPrograms.h"
 #include "engine/graphics/device/world-programs/GroundRecords.h"
 
 namespace GxVk {
@@ -25,9 +26,9 @@ struct GroundKind {
 
 /** The pictures all of the screen shares. Each has one slot as long as the device lives, whatever image is behind it. */
 enum class GroundScreenPicture : uint32_t {
-    /// White without one.
+    /// White without one. From GroundLighting: in red the share of the sun the shadow maps leave, in green that of the ambient light.
     ShadowMask,
-    /// Black without one, as the next two.
+    /// Black without one, as the next two. From GroundLighting too: the linear light of the lamps.
     Light0,
     Light1,
     Reflection,
@@ -112,20 +113,7 @@ class GroundPrograms {
         bool sizeInLayers = true;
     };
 
-    struct Found {
-        enum class State {
-            Ready,
-            /// Ask again: they are on their way.
-            Later,
-            /// There are none for this kind, and there will be none for this device.
-            Never,
-        };
-
-        State state = State::Never;
-        /// Both, when they are ready.
-        const Program* vertex = nullptr;
-        const Program* pixel = nullptr;
-    };
+    using Found = FoundPrograms;
 
     virtual ~GroundPrograms() = default;
 

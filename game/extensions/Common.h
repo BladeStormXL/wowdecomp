@@ -5,10 +5,13 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <string>
 #include <thread>
 #include <vector>
 #include "game/extensions/Tables.h"
 #include "third-party/lua-5.1/src/lua.h"
+
+struct lua_TValue;
 
 namespace ExtensionTables {
     // True on the main thread while the tables serve: every function of a table that belongs to the main thread tests
@@ -110,6 +113,19 @@ namespace ExtensionTables {
     // is caught, all is put back as found at the call, and the error goes on its way.
     int CallHost(lua_State* L, ext_lua_fn fn, void* user);
 
+    // A function of the DLL a script can hold. It is never freed and never moves: the Lua closures hold its address. A
+    // closure also holds the generation it was made for, so that the one of a function since removed or replaced calls
+    // nothing.
+    struct HostFunction {
+        std::string name;
+        ext_lua_fn fn = nullptr;
+        void* user = nullptr;
+        uint64_t generation = 0;
+    };
+
+    // Pushes the closure of the client that calls it. Two free slots of the stack; raises when the memory runs out.
+    void PushHostFunction(lua_State* L, const HostFunction& function);
+
     // Raises `message` as a script error with the position of the nearest script on the call stack. Does not return.
     int RaiseAtScript(lua_State* L, const char* message);
 
@@ -117,6 +133,8 @@ namespace ExtensionTables {
     lua_State* OfContext(void* state);
     // True when `index` names a place of the stack of `L`: no pseudo-index, nothing above the top.
     bool StackIndex(lua_State* L, int index);
+    // The value at such an index, in place.
+    const lua_TValue* StackValue(lua_State* L, int index);
     // Runs fn(L, user) with the collector stopped, so that no finalizer of a script runs in it, and with a script
     // error raised on `L` caught: false when one was, the stack and the taint then as found. The collector is put
     // back at the very threshold found.
@@ -136,6 +154,7 @@ namespace ExtensionTables {
     extern const ext_net_api g_net;
     extern const ext_files_api g_files;
     extern const ext_widgets_api g_widgets;
+    extern const ext_objects_api g_objects;
     extern const ext_progress_api g_progress;
     extern const ext_shaders_api g_shaders;
 
@@ -146,10 +165,12 @@ namespace ExtensionTables {
     void FilesForget();
     void WidgetsPublish();
     void WidgetsForget();
+    void ObjectsForget();
 
-    // The script context has closed: what was kept of it, functions and widgets, is forgotten.
+    // The script context has closed: what was kept of it, functions, widgets and objects, is forgotten.
     void KeptContextClosed();
     void WidgetsContextClosed();
+    void ObjectsContextClosed();
     void ProgressForget();
     void ShadersForget();
 }

@@ -694,9 +694,6 @@ std::vector<uint32_t> TranslateHere(const Bytes& program) {
 void CheckNeeds(const Made& made) {
     Features all = {};
     all.dynamicImageIndexing = true;
-    all.sampleRateShading = true;
-    Features noSamples = all;
-    noSamples.sampleRateShading = false;
     Features noIndexing = all;
     noIndexing.dynamicImageIndexing = false;
     const std::vector<uint32_t> samples = TranslateHere(made.needsSamples);
@@ -705,9 +702,10 @@ void CheckNeeds(const Made& made) {
     const auto with = [](spv::Capability capability) {
         return std::vector<uint32_t>{ spv::MagicNumber, 0x10600, 0, 1, 0, 2u << 16 | static_cast<uint32_t>(spv::Op::OpCapability), static_cast<uint32_t>(capability) };
     };
-    Expect(!samples.empty() && HasNeeds(all, samples) && !HasNeeds(noSamples, samples) && HasNeeds(noSamples, plain), "a program that runs for each sample needs a card that does");
+    Expect(!samples.empty() && HasNeeds(all, samples) && HasNeeds(all, plain) && HasNeeds(all, with(spv::Capability::InterpolationFunction)),
+        "every device has what a program needs that runs for each sample, or takes its values between the vertices where it wants");
     const std::vector<uint32_t> indexing = with(spv::Capability::SampledImageArrayDynamicIndexing);
-    Expect(HasNeeds(all, indexing) && !HasNeeds(noIndexing, indexing), "so does one that chooses its pictures");
+    Expect(HasNeeds(all, indexing) && !HasNeeds(noIndexing, indexing) && HasNeeds(noIndexing, samples), "one that chooses its pictures needs a card that lets it");
     Expect(!waves.empty() && !HasNeeds(all, waves) && !HasNeeds(all, {}), "one that needs what no device of ours asks for is never made");
 }
 
@@ -1321,7 +1319,7 @@ void CheckFolder(Test& test, Files& files) {
         place.sunDirection = { light.sunDirection[0], light.sunDirection[1], light.sunDirection[2] };
         place.sunColour = { 0.5f, 0.5f, 0.5f };
         place.skyAmbient = place.horizonAmbient = place.groundAmbient = { 0.3f, 0.3f, 0.3f };
-        twice.Check("the sun, and a baked shadow", Camera::Above(40, 902), one, 15.0);
+        twice.Check("the sun, and a baked shadow", Camera::Above(40, 902), one, 1.5);
         const uint8_t* const north = test.Pixel(MIDDLE, 40);
         const uint8_t* const south = test.Pixel(MIDDLE, 200);
         printf("  in the shadow %u %u %u, in the light %u %u %u\n", north[2], north[1], north[0], south[2], south[1], south[0]);
@@ -1336,7 +1334,24 @@ void CheckFolder(Test& test, Files& files) {
         }
 
         twice.m_kinds = { { false, GroundMix::Heights } };
-        twice.Check("hills in the sun", Slanted(701, 1001), hills, 15.0);
+        twice.Check("hills in the sun", Slanted(701, 1001), hills, 1.5);
+        // Only theirs read the shadows and the lamps from pictures of the screen.
+        scene.SetShadow(701, 1001, 4, { 0, 255, 0, 255, 255, 0, 255, 0, 0, 255, 0, 255, 255, 0, 255, 0 });
+        twice.Check("hills with shadows", Slanted(701, 1001), hills, 1.5);
+
+        for (uint32_t i = 0; i < 4; i++) {
+            LocalLightGpu lamp = {};
+            lamp.position[0] = -8.0f - 6.0f * static_cast<float>(i);
+            lamp.position[1] = -4.0f - 9.0f * static_cast<float>(i);
+            lamp.position[2] = 4.0f;
+            lamp.color[i % 3] = 2.0f;
+            lamp.color[1] = 1.0f;
+            lamp.attenuation[1] = 0.7f;
+            lamp.attenuation[2] = 0.03f;
+            scene.m_locals.push_back(lamp);
+        }
+
+        twice.Check("hills with shadows and lamps", Slanted(701, 1001), hills, 1.5);
         twice.Expected("light and shadow");
         Expect(darker, "the baked shadow is where it is with ours");
     }

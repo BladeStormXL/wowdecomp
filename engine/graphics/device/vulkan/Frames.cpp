@@ -520,6 +520,7 @@ void Transition(VkCommandBuffer commands, Image& image, VkImageLayout layout, Vk
     image.layout = layout;
     image.stages = reads ? image.stages | stages : stages;
     image.access = reads ? image.access | access : access;
+    image.writes += (access & WRITES) != 0;
 }
 
 } // namespace GxVk

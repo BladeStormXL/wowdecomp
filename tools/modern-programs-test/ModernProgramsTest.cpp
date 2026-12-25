@@ -4,8 +4,8 @@
 //
 // Without a folder: the checks on containers, programs and modules made by the test itself, right and wrong ones, and
 // on small programs it compiles.
-// With a folder: the programs chosen for the ground and the buildings must be in it, and every program of its containers is also
-// translated, on several threads, and each module validated for Vulkan 1.3. With a second folder, each module is
+// With a folder: the programs chosen for the ground, the buildings and the models must be in it, and every program of its containers
+// is also translated, on several threads, and each module validated for Vulkan 1.3. With a second folder, each module is
 // compared, byte for byte, with <stage>/<file>.<entry>.spv there.
 //
 //   --form natural|single|numbered  how a program finds its record: by draw for vertex and pixel programs and numbered
@@ -462,6 +462,12 @@ int main(int argc, char** argv) {
         wrong += failed;
     }
 
+    {
+        const uint32_t failed = RunModelChecks();
+        printf("checks on the models: %u wrong\n", failed);
+        wrong += failed;
+    }
+
     if (!arguments.folder.empty()) {
         if (ContainersOf(arguments.folder).empty()) {
             printf("no container in %s\n", arguments.folder.string().c_str());
@@ -475,6 +481,9 @@ int main(int argc, char** argv) {
             const uint32_t failedBuildings = RunBuildingFolderChecks(arguments.folder, Validator(arguments.validatorDll));
             printf("checks on the buildings' programs of the folder: %u wrong\n", failedBuildings);
             wrong += failedBuildings;
+            const uint32_t failedModels = RunModelFolderChecks(arguments.folder, Validator(arguments.validatorDll));
+            printf("checks on the models' programs of the folder: %u wrong\n", failedModels);
+            wrong += failedModels;
             wrong += RunFolder(arguments);
         } else {
             DamagedOptions options;

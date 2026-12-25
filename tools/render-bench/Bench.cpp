@@ -17,6 +17,7 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/event/Event.h"
 #include "engine/ui/script/FrameScript.h"
+#include "engine/graphics/device/BuildingRenderer.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/GxPerf.h"
@@ -111,8 +112,9 @@ static const char USAGE[] =
     "  -ground <yards>    checks the ground around the camera of each scene against the heights of its files\n"
     "  -chunks <mode>     listens to the chunks of ground the world makes and frees, and checks all it is told against the\n"
     "                     files: 1 from the start, 2 coming late, leaving and coming back; 3 prints the time of a notice,\n"
-    "                     4 keeps the squares of every chunk, for the time of a load and the memory\n"
-    "  -fly <x>,<y>       with -chunks 1 or 2: once a scene is loaded, the camera flies that many yards along the\n"
+    "                     4 keeps the squares of every chunk, for the time of a load and the memory, 5 makes and checks the\n"
+    "                     squares of every tile of the map of each scene\n"
+    "  -fly <x>,<y>       with -chunks 1, 2 or 4: once a scene is loaded, the camera flies that many yards along the\n"
     "                     world's x and y\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
     "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"
@@ -150,6 +152,8 @@ static const char USAGE[] =
     "  -groups <n>        no scene: each n-th model of the archives, three copies drawn in groups, compared with the same drawn one by\n"
     "                     one by the programs of the game; needs the debug features\n"
     "  -decals 1          circles of selected units and footprints on the ground ahead of the camera of each scene\n"
+    "  -players-buildings 0  the programs of the newer client never draw the newer buildings\n"
+    "  -own-ground 1      our own programs draw the ground of the newer maps, whatever files of the newer client there are\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
     "    map: its ID or its folder's name; yaw: degrees from north to west; pitch: degrees up; time: HH:MM\n"
@@ -369,6 +373,8 @@ struct Options {
     int32_t unready = 0;
     /// Circles and footprints on the ground of each scene.
     int32_t decals = 0;
+    bool ownGround = false;
+    bool playersBuildings = true;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -419,6 +425,8 @@ static bool s_held;
 static WorldClouds s_clouds;
 /** Of the last frame, and since when there are some; 0 for none. */
 static UnreadyDraws s_unready;
+/** What the programs of the player's files drew of the buildings, in the last frame. */
+static BuildingCounts s_buildings;
 static double s_unreadyStart;
 /** How many chunks the renderer of the ground gave back in the last frame, and since when it is as many. */
 static uint32_t s_groundLeft;
@@ -431,6 +439,10 @@ static double s_drawStart;
 static double s_longestFrame;
 static uint32_t s_longestFrameNumber;
 static uint32_t s_sightFrames;
+/** The start of the first frame of the scene, and the end of the first one the programs of the newer client drew walls in, and all they can. */
+static double s_sightStart;
+static double s_firstWalls;
+static double s_allWalls;
 static uint32_t s_longestPipelineWait;
 static uint32_t s_pipelineWaits;
 static uint32_t s_plainerFrames;
@@ -583,6 +595,10 @@ static void WriteResults(const Scene& scene) {
 #endif
     }
 
+    if (s_buildings.drawn || s_buildings.loading || s_buildings.refused || s_buildings.notReady) {
+        printf("; buildings: %u batches by the player's programs, %u whose programs are not ready, %u refused, %u not ready", s_buildings.drawn, s_buildings.loading, s_buildings.refused, s_buildings.notReady);
+    }
+
     putchar('\n');
     fflush(stdout);
 
@@ -659,7 +675,12 @@ static void WriteTurn() {
 /** Counts a frame of -first-sight that was presented. */
 static void CountSight(double end) {
     const double frame = end - s_drawStart;
-    s_sightFrames++;
+    s_sightStart = s_sightFrames++ ? s_sightStart : s_drawStart;
+
+    if (s_buildings.drawn) {
+        s_firstWalls = s_firstWalls ? s_firstWalls : end;
+        s_allWalls = s_allWalls || s_buildings.loading ? s_allWalls : end;
+    }
 
     if (s_sightFrames > 1 && frame > s_longestFrame) {
         s_longestFrame = frame;
@@ -683,6 +704,10 @@ static void CountSight(double end) {
 static void WriteSight(const Scene& scene) {
     printf("%s: first sight: longest frame %.2f ms, the %u. of %u; %u frames waited for pipelines, the longest %.2f ms; %u left surfaces out, for %.1f ms, and %u drew some plainer\n", scene.name.c_str(), s_longestFrame * 1000.0,
         s_longestFrameNumber, s_sightFrames, s_pipelineWaits, s_longestPipelineWait * 0.001, s_missingFrames, s_missingSeconds * 1000.0, s_plainerFrames);
+
+    if (s_firstWalls) {
+        printf("%s: first sight: the programs of the newer client drew walls after %.0f ms, and all they can after %.0f\n", scene.name.c_str(), (s_firstWalls - s_sightStart) * 1000.0, s_allWalls ? (s_allWalls - s_sightStart) * 1000.0 : -1.0);
+    }
 }
 
 static void NextScene() {
@@ -800,8 +825,10 @@ static void OpenScene() {
     }
 
     BuildingDraw::SetEnabled(!s_options.oldBuildings);
+    BuildingDraw::UsePlayersPrograms(s_options.playersBuildings);
     WorldSetPortals(s_options.portals);
     WorldSetDecals(s_options.decals != 0);
+    WorldSetOwnGround(s_options.ownGround);
     WorldSetOcclusion(s_options.occlusion);
     const int32_t mapId = WorldFindMap(scene.map.c_str());
     const C3Vector position(scene.position[0], scene.position[1], scene.position[2]);
@@ -836,6 +863,7 @@ static void OpenScene() {
     s_longestFrame = 0.0;
     s_longestFrameNumber = 0;
     s_sightFrames = 0;
+    s_firstWalls = s_allWalls = 0.0;
     s_longestPipelineWait = 0;
     s_pipelineWaits = 0;
     s_plainerFrames = 0;
@@ -1194,10 +1222,16 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
     }
 
     // The flight of -chunks comes before the warm-up, and its frames are not counted.
-    if (s_step == STEP_WARM_UP && s_options.chunks && ChunksFly()) {
-        AsyncFileReadWaitAll();
-        ClockAdvance(17);
-        WorldDrawFrame(FRAME_SEC);
+    // It does not wait for the files: tiles are on their way while it goes on.
+    if (s_step == STEP_WARM_UP && s_options.chunks && ChunksFlying()) {
+        if (ChunksFly()) {
+            ClockAdvance(17);
+            WorldDrawFrame(FRAME_SEC);
+        } else {
+            // The map is closed as it is, and the scene has no picture.
+            NextScene();
+        }
+
         return;
     }
 
@@ -1240,6 +1274,7 @@ void __real__Z14GxScenePresentv();
 /** The linker's --wrap: every present comes here (CMakeLists.txt). */
 void __wrap__Z14GxScenePresentv() {
     s_unready = g_theGxDevicePtr->World() ? g_theGxDevicePtr->World()->Unready() : UnreadyDraws();
+    s_buildings = s_options.playersBuildings && g_theGxDevicePtr->Buildings() ? g_theGxDevicePtr->Buildings()->Counts() : BuildingCounts();
 
     if (const uint32_t left = GroundDraw::LastView().left; left != s_groundLeft) {
         s_groundLeft = left;
@@ -2056,6 +2091,10 @@ static int Run(int argc, char** argv) {
             s_options.hits = static_cast<uint32_t>(atoi(value));
         } else if (option == "-pictures") {
             s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
+        } else if (option == "-players-buildings") {
+            s_options.playersBuildings = atoi(value) != 0;
+        } else if (option == "-own-ground") {
+            s_options.ownGround = atoi(value) != 0;
         } else if (option == "-decals") {
             s_options.decals = atoi(value);
         } else if (option == "-formula") {

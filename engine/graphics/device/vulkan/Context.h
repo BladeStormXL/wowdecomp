@@ -15,8 +15,8 @@ struct Selection;
  * addresses, timeline semaphores, maintenance4, descriptor indexing (update after bind, partially bound, update unused
  * while pending, runtime arrays, non uniform sampled images), the Vulkan memory model, demote to helper invocation, multi draw
  * indirect with a first instance, BC textures, anisotropy, clip distances, scalar block layout, shader draw parameters,
- * independent blend, precise occlusion queries, host query reset, and two of the types of the game's vertices
- * (R8G8B8A8_USCALED, R16G16_SSCALED). Depth clamp is enabled when present.
+ * independent blend, precise occlusion queries, programs that run once for each sample or take what a vertex gives at a place of their
+ * choice, host query reset, and two of the types of the game's vertices (R8G8B8A8_USCALED, R16G16_SSCALED). Depth clamp is enabled when present.
  */
 struct Features {
     /// VK_EXT_extended_dynamic_state3: blend enable, blend equation and write mask are dynamic.
@@ -40,8 +40,6 @@ struct Features {
     VkSampleCountFlags movableSamples = 0;
     /// A program may index the images by a number that is the same for a whole draw, without saying that it is not.
     bool dynamicImageIndexing = false;
-    /// A program may run once for each sample.
-    bool sampleRateShading = false;
 };
 
 /**

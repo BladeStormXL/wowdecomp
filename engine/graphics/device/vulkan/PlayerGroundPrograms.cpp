@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include "engine/graphics/device/modern-programs/Ground.h"
-#include "engine/graphics/device/vulkan/ProgramNeeds.h"
+#include "engine/graphics/device/vulkan/PlayerPrograms.h"
 
 namespace GxVk {
 
@@ -41,15 +41,6 @@ static_assert(Modern::RECORD_NUMBER_LOCATION == 0);
 
 Modern::GroundVector3 ToVector(const C3Vector& vector) {
     return { vector.x, vector.y, vector.z };
-}
-
-/// Up is the other way in the clip space of this device.
-Modern::GroundMatrix TurnOver(Modern::GroundMatrix viewToClip) {
-    for (uint32_t row = 0; row < 4; row++) {
-        viewToClip.m[row * 4 + 1] = -viewToClip.m[row * 4 + 1];
-    }
-
-    return viewToClip;
 }
 
 Modern::GroundFrame ToModern(const GroundFrame& frame) {
@@ -116,21 +107,7 @@ class PlayerPrograms final : public GroundPrograms {
             return {};
         }
 
-        // Both are asked for before one of them is waited for.
-        const auto vertex = this->m_programs->Find(chosen.vertex);
-        const auto pixel = this->m_programs->Find(chosen.pixel);
-
-        if ((vertex && !HasNeeds(pipelines.GetFeatures(), *vertex)) || (pixel && !HasNeeds(pipelines.GetFeatures(), *pixel))) {
-            return {};
-        }
-
-        if (!vertex || !pixel) {
-            return { Found::State::Later };
-        }
-
-        const Program* const vertexProgram = pipelines.GetProgram(vertex->data(), vertex->size_bytes(), "main", nullptr, 0);
-        const Program* const pixelProgram = pipelines.GetProgram(pixel->data(), pixel->size_bytes(), "main", nullptr, 0);
-        return { vertexProgram && pixelProgram ? Found::State::Ready : Found::State::Never, vertexProgram, pixelProgram };
+        return FindPlayerPrograms(*this->m_programs, pipelines, chosen);
     }
 
     void FillView(const GroundFrame& frame, std::span<uint8_t> to) const override {
@@ -148,8 +125,8 @@ class PlayerPrograms final : public GroundPrograms {
 
     /**
      * The block holds the size of the target, by which a pixel finds its place in the pictures of the screen. A second view of
-     * another size in the same submission has the size of the first and would read them at the wrong place: nobody sees it while
-     * these pictures are of one colour.
+     * another size in the same submission has the size of the first. A smaller one reads its pictures where GroundLighting drew them; a
+     * larger one reads past their edges, so the largest has to be the first.
      */
     void FillLayers(const GroundFrame& frame, const GroundChunkValues& chunk, std::span<uint8_t> to) const override {
         Modern::FillGroundLayers(ToModern(frame), ToModern(chunk, frame.view.time), std::as_writable_bytes(to));

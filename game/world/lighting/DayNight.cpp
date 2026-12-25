@@ -150,6 +150,9 @@ static int32_t s_fogMode;
 
 static int32_t s_fogOverride;
 
+/// FogPartOfPlace.
+static float s_fogPartOfPlace;
+
 static CImVector s_savedSkyFog;
 
 static CImVector s_overrideFogColor;
@@ -2029,9 +2032,14 @@ void DayNight::DoAreaLights(CurrentLight* light, int32_t underwater) {
     }
 }
 
+float DayNight::FogPartOfPlace() {
+    return s_fogPartOfPlace;
+}
+
 void DayNight::UpdateFog() {
     DNInfo& info = DayNight::g_dnInfo;
     float end = info.farClip;
+    s_fogPartOfPlace = s_fogOverride ? 0.0f : 1.0f;
 
     if (s_fogOverride) {
         if (s_overrideFogEnd < end) {
@@ -2094,6 +2102,7 @@ void DayNight::UpdateFog() {
                 info.fog.color = info.fogGroup.color;
                 info.fog.start = info.fogGroup.start;
                 info.fog.density = info.fogGroup.density;
+                s_fogPartOfPlace = 0.0f;
             }
         } else {
             info.fogGroup.start = info.fog.start;
@@ -2141,6 +2150,7 @@ void DayNight::UpdateFog() {
         density = info.fogInterior.density;
         info.fog.density = density;
         interiorDensity = density;
+        s_fogPartOfPlace *= 1.0f - blend;
     } else {
         info.fogInterior.color = info.fog.color;
         info.fogInterior.start = info.fog.start;
@@ -2153,11 +2163,13 @@ void DayNight::UpdateFog() {
     if (s_fogMode == 1 && liquidStatus) {
         info.fog.density = density * 2.0f;
         info.fogInterior.density = 2.0f * interiorDensity;
+        s_fogPartOfPlace = 0.0f;
     }
 
     if (DayNight::s_lightFlags & DayNight::LIGHT_FLAG_ECLIPSE) {
         ApplyFogEclipse(&info.fog);
         ApplyFogEclipse(&info.fogInterior);
+        s_fogPartOfPlace = 0.0f;
     }
 
     if (DayNight::s_lightFlags & DayNight::LIGHT_FLAG_GLOW) {
@@ -2173,6 +2185,7 @@ void DayNight::UpdateFog() {
             DayNight::s_glowBlend = 1.0f - fade;
             ApplyFogColorBlend(&info.fog);
             ApplyFogColorBlend(&info.fogInterior);
+            s_fogPartOfPlace = 0.0f;
         } else {
             DayNight::s_lightFlags &= ~DayNight::LIGHT_FLAG_GLOW;
         }

@@ -404,20 +404,32 @@ void Pipelines::Destroy() {
 const Program* Pipelines::GetProgram(const uint32_t* spirv, size_t bytes, const char* entry, const uint32_t* constants, uint32_t constantCount) {
     const uint64_t words = Hash(spirv, bytes);
     const uint64_t hash = HashProgram(words, entry, { constants, constantCount });
-    const std::lock_guard lock(this->m_programsMutex);
-    const auto found = this->m_programsByHash.find(hash);
+    std::unique_lock lock(this->m_programsMutex);
+    auto found = this->m_programsByHash.find(hash);
 
     if (found != this->m_programsByHash.end()) {
         return found->second;
     }
 
+    // The driver takes milliseconds for a large one: nobody waits for that of another thread.
+    lock.unlock();
     VkShaderModuleCreateInfo info = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
     info.codeSize = bytes;
     info.pCode = spirv;
     VkShaderModule module = VK_NULL_HANDLE;
 
+    const bool isMade = Check(vkCreateShaderModule(this->m_context->m_device, &info, nullptr, &module), "vkCreateShaderModule");
+    lock.lock();
+    found = this->m_programsByHash.find(hash);
+
+    // Another thread was asked for the same one meanwhile.
+    if (found != this->m_programsByHash.end()) {
+        vkDestroyShaderModule(this->m_context->m_device, module, nullptr);
+        return found->second;
+    }
+
     // A refused module is remembered too: it would be refused again.
-    if (!Check(vkCreateShaderModule(this->m_context->m_device, &info, nullptr, &module), "vkCreateShaderModule")) {
+    if (!isMade) {
         this->m_programsByHash.emplace(hash, nullptr);
         return nullptr;
     }

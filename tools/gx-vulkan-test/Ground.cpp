@@ -194,7 +194,7 @@ void CheckLamps(Test& test) {
     scene.m_ground.ChunkMade(slope.Chunk());
     scene.WaitForPipelines(Camera::Above(ROW + AWAY, ROW), std::array<uint32_t, 2>{ 0, 1 });
     const bool drawn = scene.Show(Camera::Above(ROW, ROW), { 0, 1 }) == 2 && scene.m_ground.InUse().origins == 2;
-    Expect(drawn && scene.Shows(MIDDLE, 4, { 100, 100, 100 }) && scene.Shows(MIDDLE, SIDE - 8, { 200, 100, 100 }), "all of a steep chunk has the three lamps nearest to its middle");
+    Expect(drawn && scene.Shows(MIDDLE, 4, { 90, 90, 90 }) && scene.Shows(MIDDLE, SIDE - 8, { 255, 90, 90 }), "all of a steep chunk has the three lamps nearest to its middle");
 }
 
 void CheckPlaces(Test& test) {
@@ -236,19 +236,22 @@ void CheckPlaces(Test& test) {
         shadowed.bakedShadow[i] = i / GROUND_SQUARE_SIDE < GROUND_SQUARE_SIDE / 2 ? 0 : 255;
     }
 
-    scene.m_ground.ChunkMade(shadowed.Chunk());
-    scene.Show(Camera::Above(40, 902), { 2 });
-    Expect(scene.Shows(MIDDLE, 40, { 140, 70, 35 }) && scene.Shows(MIDDLE, 200, { 200, 100, 50 }), "a baked shadow takes three tenths of the light, in the north where the file has it");
-
-    // The sun, straight down on a slope of 60 degrees, and half of the fog.
+    // The sun, straight down.
     LightGpu light = {};
     light.rule = GXVK_LIGHT_TINTED;
     light.sunDirection[2] = -1.0f;
     std::fill_n(light.sunColor, 3, 0.5f);
     std::fill_n(light.ambient, 3, 0.25f);
+    light.fogOffset = 1.0f;
+    light.fogDensity = 1.0f;
+    scene.m_ground.ChunkMade(shadowed.Chunk());
+    scene.SetLight(light);
+    scene.Show(Camera::Above(40, 902), { 2 });
+    Expect(scene.Shows(MIDDLE, 40, { 55, 28, 14 }) && scene.Shows(MIDDLE, 200, { 155, 78, 39 }), "a baked shadow takes all of the sun and nothing else, in the north where the file has it");
+
+    // On a slope of 60 degrees, in half of the fog.
     light.fogColor[1] = 1.0f;
     light.fogOffset = 0.5f;
-    light.fogDensity = 1.0f;
     Source lit(3, 40, 903);
     lit.Add(scene.AddPicture({ 200, 100, 50 }));
 
@@ -654,15 +657,6 @@ void CheckPrograms(Test& test) {
     scene.m_ground.SetScreenPicture(GroundScreenPicture::ShadowMask, VK_NULL_HANDLE);
 }
 
-/// Copies the target to a buffer, for a picture that is not the last of its submission.
-void Copy(Test& test, const Buffer& to) {
-    const VkCommandBuffer commands = test.frames.Commands();
-    Transition(commands, test.color, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
-    VkBufferImageCopy region = {};
-    region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-    region.imageExtent = { SIDE, SIDE, 1 };
-    vkCmdCopyImageToBuffer(commands, test.color.handle, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to.handle, 1, &region);
-}
 
 void CheckTwoViews(Test& test) {
     Scene scene(test);
@@ -691,7 +685,7 @@ void CheckTwoViews(Test& test) {
     Buffer back = test.context.CreateBuffer(SIDE * SIDE * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Readback, "First view");
     scene.Prepare(first, some);
     scene.Draw();
-    Copy(test, back);
+    CopyTarget(test, back);
     // It shows chunks the first one did not.
     scene.Prepare(second, all);
     scene.Draw();

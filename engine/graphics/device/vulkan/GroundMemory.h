@@ -14,6 +14,12 @@ namespace GxVk {
 void WaitForWrites(VkCommandBuffer commands);
 
 /**
+ * Has the transfers and the compute programs after it wait for the draws before it, those of the submissions before too, which may read the
+ * same memory. For the uploads of a submission that write again what was drawn from.
+ */
+void WaitForDraws(VkCommandBuffer commands);
+
+/**
  * Copies bytes to a buffer of the card.
  *
  * @return mapped memory to write them to, in order, before the submission ends; empty when there is none

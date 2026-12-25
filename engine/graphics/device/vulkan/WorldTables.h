@@ -110,6 +110,8 @@ class WorldTables {
     /// Where the commands of the particles are for a draw recorded now, by their numbers.
     VkBuffer ParticleCommands() const { return this->m_frame ? this->m_frame->particleCommands.Memory().handle : VK_NULL_HANDLE; }
     void SetTexture(uint32_t number, uint32_t slot);
+    /// Its image as SetTexture gave it: 0 while it has none.
+    uint32_t TextureSlot(uint32_t number);
     /**
      * Has the textures of the materials drawn in the next frame known as used at this time. One frame in many is enough, and the others
      * cost nothing.

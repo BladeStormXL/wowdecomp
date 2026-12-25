@@ -131,6 +131,10 @@ namespace Ecs {
         FreeBoxes(it, BOX_CAST);
     }
 
+    static void FreeNamePlate(ecs_iter_t* it) {
+        FreeBoxes(it, BOX_NAME_PLATE);
+    }
+
     static bool HasBoxes(uint32_t typeId) {
         return typeId == 3 || typeId == 4;
     }
@@ -165,7 +169,7 @@ namespace Ecs {
         host->lifeId = NewComponent(world, sizeof(Life), alignof(Life));
         host->announcedId = ecs_new_low_id(world);
 
-        static const ecs_iter_action_t freeBox[NUM_BOXES] = { FreeAuras, FreeCast };
+        static const ecs_iter_action_t freeBox[NUM_BOXES] = { FreeAuras, FreeCast, FreeNamePlate };
 
         for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
             host->copyIds[copy] = NewComponent(world, CopySize(copy), 8);

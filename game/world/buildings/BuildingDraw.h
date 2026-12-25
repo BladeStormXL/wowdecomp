@@ -27,6 +27,8 @@ struct BuildingDrawData {
         bool ready = false;
         /// Rows of parameters: the light it gives by itself, without and with the highlight of the building. 0 while there is none.
         std::array<uint32_t, 2> glow = {};
+        /// Its places in the scene of the player's programs, without fog and with it, and one more. 0 while it has none.
+        std::array<uint32_t, 2> surfaces = {};
     };
 
     BuildingDrawData() = default;
@@ -91,5 +93,8 @@ void DrawSeenThrough();
 
 /** For the tools: false has the client's own programs draw the newer buildings too, as far as they can. */
 void SetEnabled(bool enabled);
+
+/** For the tools: false leaves the programs of the player's files out. */
+void UsePlayersPrograms(bool use);
 
 } // namespace BuildingDraw
