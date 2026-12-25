@@ -42,7 +42,7 @@ static BOOL IsUnitDrawable(CGUnit_C* unit) {
         return 0;
     }
 
-    if (unit->m_characterComponent && !unit->m_characterComponent->RenderPrep(0)) {
+    if (unit->m_appearance->m_characterComponent && !unit->m_appearance->m_characterComponent->RenderPrep(0)) {
         return 0;
     }
 
