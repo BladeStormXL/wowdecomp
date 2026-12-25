@@ -35,8 +35,10 @@ class CRibbonEmitter;
 class CShaderEffect;
 class M2Batch;
 class M2SkinSection;
+struct ModelBatch;
 struct ModelMaterial;
 class ModelMaterialSet;
+struct ModelSection;
 class WorldRenderer;
 class CM2ModelCall;
 class CM2Scene;
@@ -546,7 +548,13 @@ class CM2Model {
     void AnimateST();
     /** Whether the state of its attachment point keeps an attached model from being animated and drawn. */
     bool IsAttachmentHidden(const CM2Model* child) const; // M2Model.inl
-    int32_t GetRegionBounds(M2SkinSection* section, CAaBox& box, C44Matrix& matrix);
+    /**
+     * The opacity of a batch of the file: that of the model, of its colour and of its first texture. Of a model that is initialized.
+     *
+     * @param batch    one of CM2Shared::GetSkin
+     */
+    float GetFileBatchAlpha(const ModelBatch& batch) const;
+    int32_t GetRegionBounds(const ModelSection& section, CAaBox& box, C44Matrix& matrix);
     int32_t Initialize(CM2Scene* scene, CM2Shared* shared, CM2Model* source, uint32_t flags);
     int32_t InitializeLoaded();
     /** Whether its batches that allow it may be drawn together with those of other models of its file. */

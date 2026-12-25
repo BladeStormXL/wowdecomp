@@ -2334,35 +2334,51 @@ bool CM2Model::SetBuffers() {
     return true;
 }
 
-int32_t CM2Model::GetRegionBounds(M2SkinSection* section, CAaBox& box, C44Matrix& matrix) {
-    if (section->vertexCount < 4) {
+float CM2Model::GetFileBatchAlpha(const ModelBatch& batch) const {
+    float alpha = this->m_alpha;
+
+    if (batch.color < this->m_shared->Model().colors.size()) {
+        alpha *= this->m_colors[batch.color].m_alphaTrack.m_currentValue;
+    }
+
+    if (batch.stageCount) {
+        const uint16_t weight = this->m_shared->GetSkin()->stages[batch.firstStage].weight;
+
+        if (weight != ModelTextureStage::NONE) {
+            alpha *= this->m_textureWeights[weight].m_currentValue;
+        }
+    }
+
+    return alpha;
+}
+
+int32_t CM2Model::GetRegionBounds(const ModelSection& section, CAaBox& box, C44Matrix& matrix) {
+    if (section.vertexCount < 4) {
         return 0;
     }
 
-    M2Data* data = this->m_shared->m_data;
-    M2SkinProfile* skin = this->m_shared->m_skinData;
+    const std::span<const ModelVertex> vertices = this->m_shared->GetGeometry()->Vertices().subspan(section.firstVertex, section.vertexCount);
     C44Matrix transform;
-    uint32_t weights = 0;
-    uint32_t indices = 0;
     C3Vector positions[4];
     C2Vector texCoords[4];
 
     box.b = C3Vector(FLT_MAX, FLT_MAX, FLT_MAX);
     box.t = C3Vector(-FLT_MAX, -FLT_MAX, -FLT_MAX);
 
-    for (uint32_t i = 0; i < section->vertexCount; i++) {
-        M2Vertex* vertex = &data->vertices[skin->vertices[i + section->vertexStart]];
+    for (size_t i = 0; i < vertices.size(); i++) {
+        const ModelVertex& vertex = vertices[i];
 
-        if (*reinterpret_cast<uint32_t*>(&vertex->m_weights) != weights || *reinterpret_cast<uint32_t*>(&vertex->m_indices) != indices) {
-            weights = *reinterpret_cast<uint32_t*>(&vertex->m_weights);
-            indices = *reinterpret_cast<uint32_t*>(&vertex->m_indices);
-
-            M2BlendBoneMatrices(this->m_boneMatrices, vertex->m_weights, vertex->m_indices, &transform);
+        if (!section.boneInfluences) {
+            if (!i) {
+                transform = this->m_boneMatrices[section.bone] * this->m_scene->m_viewInv;
+            }
+        } else if (!i || !M2SameBones(vertex, vertices[i - 1])) {
+            M2BlendBoneMatrices(this->m_boneMatrices, vertex, &transform);
 
             transform *= this->m_scene->m_viewInv;
         }
 
-        C3Vector position = vertex->m_position * transform;
+        C3Vector position = vertex.position * transform;
 
         if (position.x < box.b.x) {
             box.b.x = position.x;
@@ -2393,7 +2409,7 @@ int32_t CM2Model::GetRegionBounds(M2SkinSection* section, CAaBox& box, C44Matrix
             positions[i].x = position.x - view.d0;
             positions[i].y = position.y - view.d1;
             positions[i].z = position.z - view.d2;
-            texCoords[i] = vertex->m_texcoord[0];
+            texCoords[i] = vertex.texCoords[0];
         }
     }
 
@@ -2476,26 +2492,22 @@ void CM2Model::RenderModelBatchesForProjectedTexture() {
     }
 
     CM2Shared* shared = this->m_shared;
-    uint32_t count = shared->m_skinData->batches.count;
-    M2SkinProfile* skin = shared->m_skinData;
+    const ModelSkin& skin = *shared->GetSkin();
 
-    // A newer file has no batch here, and no buffers of this kind.
-    if (!count || !shared->SetBuffers()) {
+    if (skin.batches.empty() || !shared->SetBuffers()) {
         return;
     }
 
-    for (uint32_t i = 0; i < count; i++) {
-        M2Batch* batch = &skin->batches[i];
-
-        if (!batch->m_materialLayer && !(batch->m_flags & M2Batch::FLAGS::NO_PROJECTED_TEXTURE_RECEIVE)) {
-            M2SkinSection* section = &this->m_shared->m_skinSections[batch->m_skinSectionIndex];
+    for (const ModelBatch& batch : skin.batches) {
+        if (!batch.layer && !(batch.flags & ModelBatch::F_NO_PROJECTED_TEXTURE_RECEIVE)) {
+            const ModelSection& section = skin.sections[batch.section];
 
             CGxBatch gxBatch;
             gxBatch.m_primType = GxPrim_Triangles;
-            gxBatch.m_start = section->indexStart;
-            gxBatch.m_count = section->indexCount;
+            gxBatch.m_start = section.firstIndex;
+            gxBatch.m_count = section.indexCount;
             gxBatch.m_minIndex = 0;
-            gxBatch.m_maxIndex = this->m_shared->m_skinData->vertices.count - 1;
+            gxBatch.m_maxIndex = skin.vertexCount - 1;
             g_theGxDevicePtr->Draw(&gxBatch, 1);
         }
     }

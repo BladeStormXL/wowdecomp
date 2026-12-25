@@ -19,6 +19,7 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2ParticleBatches.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelGeometry.h"
 #include "engine/models/ModelGroups.h"
 #include "engine/models/ModelMaterials.h"
 #include "engine/models/data/ModelData.h"
@@ -328,28 +329,28 @@ uint32_t CM2Scene::SphereTestModels(const C3Vector& start, const C3Vector& dir, 
     return count;
 }
 
-void M2BlendBoneMatrices(const C44Matrix* bones, ubyte4 weights, ubyte4 indices, C44Matrix* result) {
-    const float* bone = reinterpret_cast<const float*>(&bones[indices.b[0]]);
-    __m128 weight = _mm_set1_ps(weights.b[0] * ONE_OVER_255);
+void M2BlendBoneMatrices(const C44Matrix* bones, const ModelVertex& vertex, C44Matrix* result) {
+    const float* bone = &bones[vertex.bones[0]].a0;
+    __m128 weight = _mm_set1_ps(vertex.weights[0] * ONE_OVER_255);
     __m128 row0 = _mm_mul_ps(_mm_loadu_ps(&bone[0]), weight);
     __m128 row1 = _mm_mul_ps(_mm_loadu_ps(&bone[4]), weight);
     __m128 row2 = _mm_mul_ps(_mm_loadu_ps(&bone[8]), weight);
     __m128 row3 = _mm_mul_ps(_mm_loadu_ps(&bone[12]), weight);
 
     for (uint32_t i = 1; i < 4; i++) {
-        if (!weights.b[i]) {
+        if (!vertex.weights[i]) {
             break;
         }
 
-        bone = reinterpret_cast<const float*>(&bones[indices.b[i]]);
-        weight = _mm_set1_ps(weights.b[i] * ONE_OVER_255);
+        bone = &bones[vertex.bones[i]].a0;
+        weight = _mm_set1_ps(vertex.weights[i] * ONE_OVER_255);
         row0 = _mm_add_ps(_mm_mul_ps(_mm_loadu_ps(&bone[0]), weight), row0);
         row1 = _mm_add_ps(_mm_mul_ps(_mm_loadu_ps(&bone[4]), weight), row1);
         row2 = _mm_add_ps(_mm_mul_ps(_mm_loadu_ps(&bone[8]), weight), row2);
         row3 = _mm_add_ps(_mm_mul_ps(_mm_loadu_ps(&bone[12]), weight), row3);
     }
 
-    float* out = reinterpret_cast<float*>(result);
+    float* out = &result->a0;
     _mm_storeu_ps(&out[0], row0);
     _mm_storeu_ps(&out[4], row1);
     _mm_storeu_ps(&out[8], row2);
@@ -358,6 +359,10 @@ void M2BlendBoneMatrices(const C44Matrix* bones, ubyte4 weights, ubyte4 indices,
     result->b3 = 0.0f;
     result->c3 = 0.0f;
     result->d3 = 1.0f;
+}
+
+bool M2SameBones(const ModelVertex& a, const ModelVertex& b) {
+    return std::ranges::equal(a.weights, b.weights) && std::ranges::equal(a.bones, b.bones);
 }
 
 M2HitRec* CM2Scene::IntersectHitTestTriangles(const uint16_t* indices, const uint16_t* end, uint32_t vertexStart, const C3Vector& start, uint32_t pass, M2HitRec* rec, float& t, M2HitRec* best) {
@@ -407,29 +412,23 @@ M2HitRec* CM2Scene::IntersectHitTestTriangles(const uint16_t* indices, const uin
     return best;
 }
 
-void CM2Scene::TransformHitTestVerticesBlend(const CM2Model* model, const M2SkinProfile* skinData, const M2SkinSection* section, int32_t normals, const C3Vector& dir, float d) {
-    M2Data* data = model->m_shared->m_data;
+void CM2Scene::TransformHitTestVerticesBlend(const CM2Model* model, std::span<const ModelVertex> vertices, int32_t normals, const C3Vector& dir, float d) {
     C3Vector* out = this->m_hitVerts;
     C44Matrix matrix;
-    uint32_t weights = 0;
-    uint32_t indices = 0;
-    uint32_t end = section->vertexStart + section->vertexCount;
+    const ModelVertex* last = nullptr;
 
-    for (uint32_t i = section->vertexStart; i < end; i++) {
-        M2Vertex* vertex = &data->vertices[skinData->vertices[i]];
-
-        if (*reinterpret_cast<uint32_t*>(&vertex->m_weights) != weights || *reinterpret_cast<uint32_t*>(&vertex->m_indices) != indices) {
-            weights = *reinterpret_cast<uint32_t*>(&vertex->m_weights);
-            indices = *reinterpret_cast<uint32_t*>(&vertex->m_indices);
-            M2BlendBoneMatrices(model->m_boneMatrices, vertex->m_weights, vertex->m_indices, &matrix);
+    for (const ModelVertex& vertex : vertices) {
+        if (!last || !M2SameBones(vertex, *last)) {
+            M2BlendBoneMatrices(model->m_boneMatrices, vertex, &matrix);
         }
 
-        C3Vector p = vertex->m_position * matrix;
+        last = &vertex;
+        C3Vector p = vertex.position * matrix;
 
         if (normals) {
-            p.x = vertex->m_normal.z * matrix.c0 + vertex->m_normal.y * matrix.b0 + vertex->m_normal.x * matrix.a0 + p.x;
-            p.y = vertex->m_normal.z * matrix.c1 + vertex->m_normal.y * matrix.b1 + vertex->m_normal.x * matrix.a1 + p.y;
-            p.z = vertex->m_normal.z * matrix.c2 + vertex->m_normal.y * matrix.b2 + vertex->m_normal.x * matrix.a2 + p.z;
+            p.x = vertex.normal.z * matrix.c0 + vertex.normal.y * matrix.b0 + vertex.normal.x * matrix.a0 + p.x;
+            p.y = vertex.normal.z * matrix.c1 + vertex.normal.y * matrix.b1 + vertex.normal.x * matrix.a1 + p.y;
+            p.z = vertex.normal.z * matrix.c2 + vertex.normal.y * matrix.b2 + vertex.normal.x * matrix.a2 + p.z;
         }
 
         float dist = dir.z * p.z + dir.y * p.y + dir.x * p.x - d;
@@ -440,20 +439,17 @@ void CM2Scene::TransformHitTestVerticesBlend(const CM2Model* model, const M2Skin
     }
 }
 
-void CM2Scene::TransformHitTestVertices(const CM2Model* model, const M2SkinProfile* skinData, const M2SkinSection* section, int32_t normals, const C3Vector& dir, float d) {
-    M2Data* data = model->m_shared->m_data;
+void CM2Scene::TransformHitTestVertices(const CM2Model* model, std::span<const ModelVertex> vertices, const ModelSection& section, int32_t normals, const C3Vector& dir, float d) {
     C3Vector* out = this->m_hitVerts;
-    uint32_t end = section->vertexStart + section->vertexCount;
 
-    for (uint32_t i = section->vertexStart; i < end; i++) {
-        M2Vertex* vertex = &data->vertices[skinData->vertices[i]];
-        const C44Matrix& matrix = model->m_boneMatrices[vertex->m_indices.b[0]];
-        C3Vector p = vertex->m_position * matrix;
+    for (const ModelVertex& vertex : vertices) {
+        const C44Matrix& matrix = model->m_boneMatrices[section.boneInfluences ? vertex.bones[0] : section.bone];
+        C3Vector p = vertex.position * matrix;
 
         if (normals) {
-            p.x = matrix.c0 * vertex->m_normal.z + matrix.b0 * vertex->m_normal.y + vertex->m_normal.x * matrix.a0 + p.x;
-            p.y = matrix.c1 * vertex->m_normal.z + matrix.b1 * vertex->m_normal.y + matrix.a1 * vertex->m_normal.x + p.y;
-            p.z = matrix.c2 * vertex->m_normal.z + matrix.b2 * vertex->m_normal.y + matrix.a2 * vertex->m_normal.x + p.z;
+            p.x = matrix.c0 * vertex.normal.z + matrix.b0 * vertex.normal.y + vertex.normal.x * matrix.a0 + p.x;
+            p.y = matrix.c1 * vertex.normal.z + matrix.b1 * vertex.normal.y + matrix.a1 * vertex.normal.x + p.y;
+            p.z = matrix.c2 * vertex.normal.z + matrix.b2 * vertex.normal.y + matrix.a2 * vertex.normal.x + p.z;
         }
 
         float dist = dir.z * p.z + dir.y * p.y + dir.x * p.x - d;
@@ -465,68 +461,56 @@ void CM2Scene::TransformHitTestVertices(const CM2Model* model, const M2SkinProfi
 }
 
 M2HitRec* CM2Scene::HitTestGeometry(const CM2Model* model, uint32_t pass, const C3Vector& dir, float d, const C3Vector& start, M2HitRec* rec, float& t, M2HitRec* best) {
-    M2SkinProfile* skinData = model->m_shared->m_skinData;
-    M2Data* data = model->m_shared->m_data;
+    const ModelData& data = model->m_shared->Model();
+    const ModelSkin& skin = *model->m_shared->GetSkin();
+    const ModelGeometryStore& geometry = *model->m_shared->GetGeometry();
 
-    for (uint32_t i = 0; i < skinData->batches.count; i++) {
-        M2Batch* batch = &skinData->batches[i];
-
-        if (batch->m_materialLayer || (batch->m_flags & M2Batch::FLAGS::NO_HIT_TEST)) {
+    // The batches as the file has them: those the drawing merges into another are among them, and count.
+    for (const ModelBatch& batch : skin.batches) {
+        if (batch.layer || (batch.flags & ModelBatch::F_NO_HIT_TEST)) {
             continue;
         }
 
-        M2Material* material = &data->materials[batch->m_materialIndex];
+        const ModelFileMaterial& material = data.materials[batch.material];
 
-        if (model->m_hitTestMode == CM2Model::HIT_TEST_NON_OPAQUE && material->m_blendMode == M2BLEND_OPAQUE) {
+        if (model->m_hitTestMode == CM2Model::HIT_TEST_NON_OPAQUE && material.blend == M2BLEND_OPAQUE) {
             continue;
         }
 
-        if (model->m_hitTestMode == CM2Model::HIT_TEST_OPAQUE && material->m_blendMode && !(material->m_flags & M2Material::FLAGS::HIT_TEST_NON_OPAQUE)) {
+        if (model->m_hitTestMode == CM2Model::HIT_TEST_OPAQUE && material.blend != M2BLEND_OPAQUE && !(material.flags & M2Material::FLAGS::HIT_TEST_NON_OPAQUE)) {
             continue;
         }
 
-        if (!model->m_skinSections[batch->m_skinSectionIndex]) {
+        if (!model->m_skinSections[batch.section] || model->GetFileBatchAlpha(batch) <= 0.0f) {
             continue;
         }
 
-        float alpha = model->m_alpha;
+        const ModelSection& section = skin.sections[batch.section];
 
-        if (batch->m_colorIndex < data->colors.count) {
-            alpha *= model->m_colors[batch->m_colorIndex].m_alphaTrack.m_currentValue;
-        }
-
-        if (batch->m_textureCount) {
-            alpha *= model->m_textureWeights[data->textureWeightCombos[batch->m_textureWeightComboIndex]].m_currentValue;
-        }
-
-        if (alpha <= 0.0f) {
-            continue;
-        }
-
-        M2SkinSection* section = &skinData->skinSections[batch->m_skinSectionIndex];
-
-        if (section->vertexCount > this->m_hitVertCapacity) {
+        if (section.vertexCount > this->m_hitVertCapacity) {
             delete[] this->m_hitVerts;
 
             if (!this->m_hitVertCapacity) {
                 this->m_hitVertCapacity = 1;
             }
 
-            while (this->m_hitVertCapacity < section->vertexCount) {
+            while (this->m_hitVertCapacity < section.vertexCount) {
                 this->m_hitVertCapacity *= 2;
             }
 
             this->m_hitVerts = new (__FILE__, __LINE__) C3Vector[this->m_hitVertCapacity];
         }
 
-        if (section->boneInfluences == 1) {
-            this->TransformHitTestVertices(model, skinData, section, pass, dir, d);
+        const std::span<const ModelVertex> vertices = geometry.Vertices().subspan(section.firstVertex, section.vertexCount);
+
+        if (section.boneInfluences <= 1) {
+            this->TransformHitTestVertices(model, vertices, section, pass, dir, d);
         } else {
-            this->TransformHitTestVerticesBlend(model, skinData, section, pass, dir, d);
+            this->TransformHitTestVerticesBlend(model, vertices, pass, dir, d);
         }
 
-        const uint16_t* indices = &skinData->indices[section->indexStart];
-        best = this->IntersectHitTestTriangles(indices, indices + section->indexCount, section->vertexStart, start, pass, rec, t, best);
+        const std::span<const uint16_t> indices = geometry.Indices().subspan(section.firstIndex, section.indexCount);
+        best = this->IntersectHitTestTriangles(indices.data(), indices.data() + indices.size(), section.firstVertex, start, pass, rec, t, best);
     }
 
     return best;
@@ -2308,7 +2292,7 @@ void CM2SceneRender::DrawBatchProj() {
 
     C44Matrix texMatrix;
 
-    if (!this->m_curModel->GetRegionBounds(this->m_skinSection, box, texMatrix)) {
+    if (!this->m_curModel->GetRegionBounds(this->m_curShared->GetSkin()->sections[this->m_curBatch->m_skinSectionIndex], box, texMatrix)) {
         return;
     }
 
