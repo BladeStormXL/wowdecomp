@@ -23,12 +23,12 @@ struct ModelDrawnBatches;
  * a pass are then prepared at once, before any is drawn, and each draw is made at the place of its first element. What cannot be drawn
  * then is left to the programs of the game where they have something for it.
  *
- * Only for the main thread, but for IsTaken.
+ * Only for the main thread, but for IsTaken and WasTaken.
  */
 namespace ModelFilePrograms {
     /** What the world says of a scene of models. */
     struct Source {
-        /// Whether the models of the scene may go this way at all: those of the world, on a map of the newer files.
+        /// Whether the models of the scene may go this way at all: those of the world, on the maps the settings allow.
         bool (*applies)(const CM2Scene& scene) = nullptr;
         /**
          * The frame of the view that is drawn now, as the buildings of the view were given it. The buildings have made their picture
@@ -42,6 +42,12 @@ namespace ModelFilePrograms {
         bool (*stockToo)() = nullptr;
         /// What the buildings will ask of the picture of this frame, known before anything of it is made. Null: that of the last one.
         void (*quality)(ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways) = nullptr;
+        /// Whether a model that stands outside has the light of its own lighting, on a map where what stands around it is drawn by the
+        /// programs of the game. Null: never, it has the light of the frame.
+        bool (*ownLight)() = nullptr;
+        /// Makes that light like the one of what stands around. It is given the light of the frame with the sun and the ambient colours
+        /// of the lighting in it.
+        void (*fitLight)(ModernPrograms::Light& light) = nullptr;
         /// Whether the models give their depth and their normal to the pass before the colours, where there is one. Null: never.
         bool (*prepass)() = nullptr;
     };
@@ -93,6 +99,13 @@ namespace ModelFilePrograms {
     Drawable FindDrawable(const CM2Scene& scene, const CM2Model& model);
     /// What a drawn batch of a newer file asks of the programs, without the pictures.
     ModernPrograms::ModelMaterial MaterialOf(const ModelData& data, const ModelDrawnBatches& drawn, const ModelDrawnBatch& batch);
+    /**
+     * The frame of the view that is drawn now, for who draws something else of the newer models with the programs of the player's
+     * files: Source::frame, where the scene applies.
+     *
+     * @return false when nothing can be drawn this way now
+     */
+    bool FindFrame(const CM2Scene& scene, const C44Matrix& toView, ModernPrograms::SceneFrame& frame);
     /// For the tools: false draws the newer models as without these programs.
     void SetEnabled(bool enabled);
     /// For the tools: every draw fails, as it does without memory, and the elements go the other way one by one.
@@ -104,6 +117,11 @@ namespace ModelFilePrograms {
     bool Decide(const CM2Scene& scene, CM2Model& model);
     /// What Decide said for this frame. From any thread.
     bool IsTaken(const CM2Model& model);
+    /**
+     * What Decide said the last time, of the model or else of its file, for what does not come in the order of the drawing: the shadows
+     * and the clicks. A model behind the camera casts its shadow as it was last seen. From any thread, while no Decide runs.
+     */
+    bool WasTaken(const CM2Model& model);
 
     /**
      * Prepares the marked elements of a pass that is about to be drawn, and forgets the pass before.

@@ -30,6 +30,7 @@
 #include "engine/models/M2ModelLight.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/ModelDraws.h"
+#include "engine/models/ModelFileParticles.h"
 #include "engine/models/ModelGeometry.h"
 #include "engine/models/ModelMaterials.h"
 #include "engine/models/data/ModelTracks.h"
@@ -38,6 +39,7 @@
 #include "engine/graphics/particles/ParticleSystem2.h"
 #include "engine/graphics/particles/RibbonEmitter.h"
 #include "engine/graphics/textures/Texture.h"
+#include "engine/models/ModelFilePrograms.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/storm/storm.h"
 #include "engine/math/C33Matrix.h"
@@ -2396,13 +2398,14 @@ void CM2Model::RenderModelBatchesForProjectedTexture() {
     }
 
     const ModelDraws& draws = shared->GetDraws();
+    const bool byFile = ModelFilePrograms::WasTaken(*this);
 
     for (const ModelBatch& batch : skin.batches) {
         // What nothing draws receives nothing: the texture would lie on a surface that is not there. One drawn as a part of another has
         // no answer of its own.
         const uint32_t drawn = draws.numbers[&batch - skin.batches.data()];
 
-        if (!batch.layer && !(batch.flags & ModelBatch::F_NO_PROJECTED_TEXTURE_RECEIVE) && (drawn == ModelDraws::NONE || !draws.leftOut[drawn])) {
+        if (!batch.layer && !(batch.flags & ModelBatch::F_NO_PROJECTED_TEXTURE_RECEIVE) && (byFile || drawn == ModelDraws::NONE || !draws.leftOut[drawn])) {
             const ModelSection& section = skin.sections[batch.section];
 
             CGxBatch gxBatch;
@@ -2671,6 +2674,7 @@ CM2Model::CM2Model() {
     this->m_groupPass = 0;
     this->m_groupNumber = 0;
     this->m_fileProgramsFrame = -1;
+    this->m_lastFilePrograms = FilePrograms::NotAsked;
     this->m_hitTestMode = HIT_TEST_RENDER;
     this->m_hitTestPrev = nullptr;
     this->m_hitTestNext = nullptr;
@@ -2851,6 +2855,31 @@ void CM2Model::SetGeometryVisible(uint32_t first, uint32_t last, BOOL visible) {
             *this->m_modelCallTail = call;
             this->m_modelCallTail = &call->m_next;
         }
+    }
+}
+
+void CM2Model::ReplaceMissingGeometry(uint32_t missing, uint32_t instead) {
+    if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
+        const ModelSkin& skin = *this->m_shared->GetSkin();
+        const bool isStock = std::ranges::any_of(skin.batches, [](const ModelBatch& batch) { return (batch.flags & ModelBatch::F_STOCK_EFFECT) != 0; });
+
+        if (!isStock && std::ranges::none_of(skin.sections, [missing](const ModelSection& section) { return section.id == missing; })) {
+            this->SetGeometryVisible(instead, instead, 1);
+        }
+
+        return;
+    }
+
+    CM2ModelCall* const call = new (__FILE__, __LINE__) CM2ModelCall();
+
+    if (call) {
+        call->m_type = EModelModQ::MODEL_REPLACE_MISSING_GEOMETRY;
+        call->m_next = nullptr;
+        call->m_time = this->m_scene->m_time;
+        call->m_args[0] = missing;
+        call->m_args[1] = instead;
+        *this->m_modelCallTail = call;
+        this->m_modelCallTail = &call->m_next;
     }
 }
 
@@ -4143,7 +4172,8 @@ void CM2Model::AnimateParticleEmitter(uint32_t index) {
             emitter->SetLongitude(particle->m_longitudeTrack.m_currentValue);
         }
 
-        if (tracks.Moves(emitterData.gravity)) {
+        // A packed gravity is no number that the keys can be mixed as: it stays at its first key.
+        if (tracks.Moves(emitterData.gravity) && !(emitterData.newer && (emitterData.flags & ModelEmitter::F_PACKED_GRAVITY))) {
             emitter->m_particle.gravity = particle->m_gravityTrack.m_currentValue;
         }
 
@@ -4159,7 +4189,7 @@ void CM2Model::AnimateParticleEmitter(uint32_t index) {
             emitter->SetHeight(particle->m_lengthTrack.m_currentValue);
         }
 
-        if (tracks.Moves(emitterData.zSource)) {
+        if (tracks.Moves(emitterData.zSource) && !emitterData.hasExtras) {
             emitter->SetZsource(particle->m_zsourceTrack.m_currentValue);
         }
 
@@ -5720,7 +5750,7 @@ int32_t CM2Model::InitializeLoaded() {
             }
 
             if (const float* gravity = FirstKey(particleData.gravity)) {
-                emitter->m_particle.gravity = *gravity;
+                emitter->m_particle.gravity = ModelFileParticles::Gravity(particleData, *gravity);
             }
 
             if (const float* life = FirstKey(particleData.life)) {
@@ -5739,6 +5769,15 @@ int32_t CM2Model::InitializeLoaded() {
 
             if (const float* zSource = FirstKey(particleData.zSource)) {
                 emitter->SetZsource(*zSource);
+            }
+
+            // The extras of a newer file give the z source, and its record a number that is none.
+            if (particleData.hasExtras) {
+                emitter->SetZsource(particleData.extraZSource);
+            }
+
+            if (particleData.newer) {
+                emitter->m_fileEmitter = &particleData;
             }
 
             const uint32_t particleFlags = particleData.flags;
@@ -5835,6 +5874,16 @@ int32_t CM2Model::InitializeLoaded() {
                 case M2PARTICLEBLEND_MOD2X:
                     material.blendMode = GxBlend_Mod2x;
                     material.flags &= ~CParticleMat::FLAGS::DEPTH_WRITE;
+                    break;
+
+                default:
+                    // A newer file has more blends than the game. None of them writes depth: their particles go with the blended ones,
+                    // and no sum: the order of the scene is kept for them.
+                    if (particleData.newer) {
+                        material.blendMode = GxBlend_Alpha;
+                        material.flags &= ~CParticleMat::FLAGS::DEPTH_WRITE;
+                    }
+
                     break;
             }
 
@@ -5985,6 +6034,10 @@ int32_t CM2Model::InitializeLoaded() {
 
             case EModelModQ::MODEL_SET_GEOMETRY_VISIBLE:
                 this->SetGeometryVisible(call->m_args[0], call->m_args[1], call->m_args[2]);
+                break;
+
+            case EModelModQ::MODEL_REPLACE_MISSING_GEOMETRY:
+                this->ReplaceMissingGeometry(call->m_args[0], call->m_args[1]);
                 break;
 
             case EModelModQ::MODEL_SET_GEOSET_VISIBILITY_RANGE:
@@ -6153,6 +6206,8 @@ void CM2Model::GatherModelBatchesShadowMap(CModelBatchList& untextured, CModelBa
 
     const std::span<const ModelDrawnBatch> batches = this->GetDrawnBatches();
     const std::span<const ModelFileMaterial> materials = this->m_shared->Model().materials;
+    // Drawn whole by the programs of the player's files, whatever those of the game have for it.
+    const bool byFile = ModelFilePrograms::WasTaken(*this);
 
     for (uint32_t i = 0; i < batches.size(); i++) {
         const ModelBatch& batch = batches[i].batch;
@@ -6162,12 +6217,12 @@ void CM2Model::GatherModelBatchesShadowMap(CModelBatchList& untextured, CModelBa
         }
 
         // What is not seen has no shadow.
-        if (this->m_shared->GetDraws().leftOut[this->GetDrawnPart(i)]) {
+        if (!byFile && this->m_shared->GetDraws().leftOut[this->GetDrawnPart(i)]) {
             continue;
         }
 
         // Nor has one that only a group draws, while the groups are off or the model fades: CM2Scene::MakeModelElements.
-        if (!this->m_shared->GetDraws().effects[this->GetDrawnPart(i)]
+        if (!byFile && !this->m_shared->GetDraws().effects[this->GetDrawnPart(i)]
             && (!(this->m_scene->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS) || CM2Model::IsBatchTransparent(this->m_shared->Model(), batch, this->GetBatchAlpha(batch)))) {
             continue;
         }

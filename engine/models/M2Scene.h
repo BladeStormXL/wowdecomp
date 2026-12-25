@@ -43,6 +43,7 @@ struct M2Element {
         OPTIMIZED = 0x4, // Uses the model's own optimized vertex and index buffers.
         GROUPED = 0x8, // ModelGroups may draw it with those of other models.
         FILE_PROGRAMS = 0x10, // ModelFilePrograms draws it: its model goes by the programs of the player's files in this frame.
+        FILE_PARTICLES = 0x20, // ModelFileParticles draws it, or nothing does: the particles of an emitter of a newer file.
     };
 
     M2_ELEMENT_TYPE m_type;

@@ -130,6 +130,10 @@ ModelRenderer* CGxDevice::Models() {
     return nullptr;
 }
 
+FileParticleRenderer* CGxDevice::FileParticles() {
+    return nullptr;
+}
+
 void CGxDevice::WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy) {
 }
 

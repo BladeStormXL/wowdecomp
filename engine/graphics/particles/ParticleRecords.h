@@ -31,7 +31,7 @@ struct Setting {
 /**
  * The rows of the style of an emitter, for WorldRenderer::CreateParticleStyle. They hold what its file says and the colours it was
  * given, and nothing that changes from one frame to the next. The random numbers of the twinkle have to be there
- * (ParticleSystemManager::GetInstance).
+ * (CM2Cache::Initialize).
  */
 std::vector<GxVk::ParticleRowGpu> MakeStyle(const CParticleEmitter2& emitter);
 

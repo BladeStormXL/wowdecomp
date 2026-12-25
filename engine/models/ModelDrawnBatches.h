@@ -18,6 +18,8 @@ struct ModelDrawnBatch {
     /// the power between them (wholeCosine, goneCosine and power): deduced from their values in the files, and stated by no document. It lives as long
     /// as the ModelData.
     const ModelExtras::EdgeFade* edgeFade = nullptr;
+    /// How its material fades near what is behind it, when the file says it. It lives as long as the ModelData.
+    const ModelExtras::DepthFade* depthFade = nullptr;
 };
 
 struct ModelDrawnBatches {

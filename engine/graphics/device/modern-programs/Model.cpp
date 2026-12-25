@@ -550,7 +550,7 @@ constexpr float NEUTRAL_FACTOR = 1.0f;
 constexpr float NEUTRAL_TWICE = 0.5f;
 /// How near to dark and to bright the middle colour of a glow may be.
 constexpr float NEAREST_BRIGHTNESS = 1.0e-3f;
-/// Of an edge fade and of the edge of a glow: 0 to the power 0 is no number.
+/// Of an edge fade, of a depth fade and of the edge of a glow: 0 to the power 0 is no number.
 constexpr float SMALLEST_POWER = 1.0e-6f;
 /// A dome of mist, which fades where it turns its edge to the eye.
 constexpr uint16_t MIST_SHADER = 0x8021;
@@ -860,6 +860,12 @@ bool FillModelSurface(const SceneFrame& frame, const ModelMaterial& material, co
 
     SurfaceBlock block;
     TakeFogs(frame, state.fogs, state.fogCount, share, block);
+
+    if (material.softEdge) {
+        block.fogShare.x = material.depthFade.rate;
+        block.fogShare.y = std::max(material.depthFade.power, SMALLEST_POWER);
+    }
+
     block.grid.w = !IsOnScreen(material.blend, material.writesDepth) && quality.fogGrid ? SWITCH_ON : 0.0f;
     // The fogs of the groups act on a state that names them, and on no other.
     const bool hasFogs = !frame.frame.fogs.empty() || (state.fogCount != 0 && !frame.groupFogs.empty());

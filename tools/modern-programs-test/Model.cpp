@@ -687,6 +687,21 @@ void CheckSurface() {
     surface = Surface(frame, material, state);
     Expect(RowIs(surface, 5, 0.0f, 0.75f, 0.0f, 0.0f) && WordsAre(surface, 27, 1, 0, 0, 0), "a share of the pixels");
 
+    // The fade near what is behind: two numbers of the material, in two places nothing else of the block shares.
+    const auto rowOfFade = [&](const Bytes& of, float rate, float power) { return RowIs(of, 25, rate, power, 1.0f, 0.0f); };
+    material = SomeMaterial(0x0010, 1);
+    material.blend = ModelBlend::Added;
+    material.depthFade = { 0.1f, 2.5f };
+    const Bytes hard = Surface(frame, material);
+    Expect(rowOfFade(hard, 1.0f, 1.0f), "a material that does not fade by depth keeps its bytes, whatever its numbers");
+    material.softEdge = true;
+    surface = Surface(frame, material);
+    Expect(rowOfFade(surface, 0.1f, 2.5f) && RowsThatDiffer(surface, hard) == std::set<size_t>{ 25 }, "the rate and the power of a record, and no other row");
+    material.depthFade = {};
+    Expect(rowOfFade(Surface(frame, material), 0.6666667f, 1.5f), "a material without a record fades over a yard and a half");
+    material.depthFade.power = 0.0f;
+    Expect(rowOfFade(Surface(frame, material), 0.6666667f, 1.0e-6f), "a power of 0 is never given");
+
     // Which picture mirrors the surroundings.
     for (const auto& [shader, mirror] : { std::pair<uint16_t, float>(0x0011, 0.0f), std::pair<uint16_t, float>(0x0091, 1.0f), std::pair<uint16_t, float>(0x000E, 2.0f), std::pair<uint16_t, float>(0x0099, 3.0f), std::pair<uint16_t, float>(0x8014, 2.0f), std::pair<uint16_t, float>(0xFFFF, 0.0f) }) {
         ExpectOf(FloatAt(Surface(frame, SomeMaterial(shader)), 6, 1) == mirror, "the picture that mirrors", shader);
