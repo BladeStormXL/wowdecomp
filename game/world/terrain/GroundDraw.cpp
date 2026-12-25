@@ -31,6 +31,7 @@
 #include "game/world/terrain/GroundFogs.h"
 #include "game/world/terrain/MapRenderChunk.h"
 #include "game/world/terrain/TerrainChunkNotices.h"
+#include "game/world/terrain/ViewAmbient.h"
 #include "game/world/terrain/ViewFogs.h"
 
 static_assert(TERRAIN_NOTICE_HEIGHTS == GROUND_HEIGHTS);
@@ -245,8 +246,9 @@ void SetLight(GxVk::LightGpu& record, GroundLight& light) {
     light.sunDirection = Values(direction);
     light.sunColour = Values(diffuse);
     light.skyAmbient = Values(ambient);
-    light.horizonAmbient = Values(ambient);
-    light.groundAmbient = Values(ambient);
+    const ViewAmbient sides = MakeViewAmbient(ambient);
+    light.horizonAmbient = Values(sides.horizon);
+    light.groundAmbient = Values(sides.ground);
 
     if (g_theGxDevicePtr->MasterEnable(GxMasterEnable_Fog)) {
         const DNFogInfo& now = DayNight::GetInfo()->fog;

@@ -16,6 +16,7 @@
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/lighting/MapLight.h"
 #include "game/world/map/CMap.h"
+#include "game/world/terrain/ViewAmbient.h"
 #include "game/world/terrain/ViewFogs.h"
 
 namespace {
@@ -95,7 +96,10 @@ void BuildingScene::Open(const C44Matrix& toView) {
     lighting.GetSunLight(direction, ambient, diffuse, specular);
     frame.light.sunDirection = Values(direction);
     frame.light.sunColour = Values(diffuse);
-    frame.light.skyAmbient = frame.light.horizonAmbient = frame.light.groundAmbient = Values(ambient);
+    const ViewAmbient sides = MakeViewAmbient(ambient);
+    frame.light.skyAmbient = Values(ambient);
+    frame.light.horizonAmbient = Values(sides.horizon);
+    frame.light.groundAmbient = Values(sides.ground);
     this->m_sun = FindSunMaps(toView);
     this->m_fogs = MakeViewFogs();
     this->m_roomFogs = MakeRoomFogs();
