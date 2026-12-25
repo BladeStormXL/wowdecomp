@@ -21,6 +21,7 @@
 #include "game/world/map/CMap.h"
 #include "game/world/terrain/ViewAmbient.h"
 #include "game/world/terrain/ViewFogs.h"
+#include "game/world/visibility/ScreenPassDraw.h"
 
 namespace {
 
@@ -108,7 +109,7 @@ void BuildingScene::Open(const C44Matrix& toView) {
     frame.light.skyAmbient = Values(ambient);
     frame.light.horizonAmbient = Values(sides.horizon);
     frame.light.groundAmbient = Values(sides.ground);
-    this->m_sun = FindSunMaps(toView);
+    this->m_sun = ScreenPassDraw::ShowsSunShadows() ? FindSunMaps(toView) : BuildingSunMaps();
     this->m_fogs = MakeViewFogs();
     this->m_roomFogs = MakeRoomFogs();
     frame.fogs = this->m_fogs.View();

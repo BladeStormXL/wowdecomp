@@ -1391,6 +1391,16 @@ void CWorldScene::UpdateOcclusion(CSortEntry* entry) {
     }
 }
 
+void CWorldScene::CullEntityModels() {
+    for (uint32_t slot = 0; slot < CWorldScene::s_visibleSet.m_count; slot++) {
+        const CMapEntity* const entity = CWorldScene::s_visibleSet.m_entity[slot];
+
+        if (entity && CWorldScene::s_visibleSet.m_accepted[slot] && entity->model && entity->model->IsLoaded(0, 1)) {
+            CWorldScene::CullModelSplitBody(entity->model, entity->splitBodyBone, (entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_INVISIBLE_STALKER) != 0);
+        }
+    }
+}
+
 void CWorldScene::RenderEntitys() {
     PROFILE_ZONE_N("Entities");
     int32_t streaming = SFile::IsStreamingMode();
@@ -3363,6 +3373,12 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     }
     CShaderEffect::UpdateProjMatrix();
     CWorldScene::ApplyFogState();
+
+    // The prepass of a newer map draws the models before RenderEntitys looks at them.
+    if (CMap::s_map.filesByNumber) {
+        CWorldScene::CullEntityModels();
+    }
+
     CWorldScene::RenderChunks();
     CWorldScene::RenderMapObjDefGroups();
     CWorldScene::RenderHorizon();

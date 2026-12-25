@@ -14,14 +14,13 @@ class ScreenPassRendererVulkan final : public ScreenPassRenderer {
     void Create();
     void Destroy() { this->m_passes.Destroy(); }
     /// Once a frame, after its draws.
-    void Update() { this->m_passes.Update(std::chrono::steady_clock::now()); }
+    void Update();
 
     GxVk::ScreenPasses& Passes() { return this->m_passes; }
 
     bool Prepare(const ModernPrograms::PassSettings& settings) override;
     bool IsReady() const override { return this->m_passes.IsReady(); }
     bool SharesDepth() const override;
-    bool HasIntegratedCard() const override;
     bool Begin() override;
     void End(const ScreenPassFrame& frame) override;
     ScreenPassUse Use() const override;

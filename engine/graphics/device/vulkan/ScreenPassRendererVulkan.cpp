@@ -14,6 +14,15 @@ void ScreenPassRendererVulkan::Create() {
     this->m_passes.Create(this->m_device.m_vk, this->m_device.m_frames, this->m_device.m_bindless, this->m_device.m_pipelines, this->m_device.m_translated);
 }
 
+void ScreenPassRendererVulkan::Update() {
+    this->m_passes.Update(std::chrono::steady_clock::now());
+
+    // The pictures may have gone: the ground would read their views in its next frame.
+    if (this->m_device.m_ground) {
+        this->m_device.m_ground->SetPassPictures(this->m_passes.MaskView(), this->m_passes.LightView());
+    }
+}
+
 bool ScreenPassRendererVulkan::Prepare(const ModernPrograms::PassSettings& settings) {
     JOBS_ASSERT_SERIAL();
     CGxDeviceVulkan& device = this->m_device;
@@ -85,10 +94,6 @@ void ScreenPassRendererVulkan::End(const ScreenPassFrame& frame) {
 ScreenPassUse ScreenPassRendererVulkan::Use() const {
     const ScreenPassCounts& counts = this->m_passes.Counts();
     return { this->m_passes.Bytes(), counts.occlusionDraws, counts.maskDraws, counts.lamps, this->m_passes.Waiting() };
-}
-
-bool ScreenPassRendererVulkan::HasIntegratedCard() const {
-    return this->m_device.m_vk.m_properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
 }
 
 #ifdef WOWDECOMP_DEBUG_FEATURES

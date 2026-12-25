@@ -65,6 +65,7 @@ uint32_t BuildingRendererVulkan::Prepare(const BuildingView& view) {
     WorldRendererVulkan& world = *this->m_device.m_world;
     this->m_items.clear();
     this->m_states.clear();
+    this->m_inPrepass.assign(view.parts.size(), 0);
     this->m_hasPictures.clear();
     this->m_counts = {};
     this->m_targets = {};
@@ -180,8 +181,8 @@ void BuildingRendererVulkan::Record(uint32_t part, bool prepass) {
 
     WorldPipeline states = this->m_states[part];
 
-    // The prepass has written its depth, to the bit.
-    if (!prepass && this->m_depthEqual && this->IsInPrepass(part)) {
+    // The prepass has written its depth, to the bit: only where its draw was really recorded.
+    if (!prepass && this->m_depthEqual && this->m_inPrepass[part]) {
         states.depthWrite = false;
         states.depthFunc = GxCmp_Equal;
     }
@@ -207,6 +208,7 @@ void BuildingRendererVulkan::Record(uint32_t part, bool prepass) {
 
     if (prepass) {
         this->m_buildings.DrawPrepass(commands, part);
+        this->m_inPrepass[part] = 1;
     } else {
         this->m_buildings.Draw(commands, part);
     }

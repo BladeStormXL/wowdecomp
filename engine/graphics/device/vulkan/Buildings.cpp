@@ -840,7 +840,7 @@ void Buildings::Update(std::chrono::steady_clock::time_point now) {
     this->Sweep();
 
     // The records come with the first memory of a picture, and go with it.
-    if (this->m_isUsed || (!this->m_pixelRecords.Capacity() && !this->m_vertexRecords.Capacity())) {
+    if (this->m_isUsed || (!this->m_pixelRecords.Capacity() && !this->m_vertexRecords.Capacity() && !this->m_sunMaps.Bytes())) {
         this->m_isUsed = false;
         this->m_unusedSince.reset();
     } else if (!this->m_unusedSince) {
@@ -981,6 +981,8 @@ void Buildings::PrepareSunAlone(const SunMapsView& sun) {
     if (this->m_context && !this->HasSunInSubmission()) {
         this->m_sunIn = this->m_frames->Current();
         this->m_sunMaps.Prepare(sun);
+        // They go with the rest, some seconds after the last frame that asked for them.
+        this->m_isUsed = true;
     }
 }
 

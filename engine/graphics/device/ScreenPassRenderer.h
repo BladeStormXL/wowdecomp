@@ -47,8 +47,6 @@ class ScreenPassRenderer {
     virtual bool IsReady() const = 0;
     /// The prepass writes the depth the colours test: what was in it can be drawn where its depth is equal, without writing it.
     virtual bool SharesDepth() const = 0;
-    /// The card shares its memory with the processor: the kind that is built into one.
-    virtual bool HasIntegratedCard() const = 0;
     /**
      * Opens the prepass and draws the ground into it. Until End every draw of the world goes into it.
      *

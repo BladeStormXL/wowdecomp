@@ -285,7 +285,7 @@ bool MakeView(GroundView& view, GroundFogList& fogs) {
     SetLight(lightRecord, view.placeLight);
     fogs = MakeViewFogs();
     // Without room for them the ground has no shadows, for one frame.
-    lightRecord.shadow = AddShadowRecords(*world, toView).outside;
+    lightRecord.shadow = ScreenPassDraw::ShowsSunShadows() ? AddShadowRecords(*world, toView).outside : 0;
     // One is the sun.
     view.lampsOfChunk = static_cast<uint32_t>(std::clamp(CWorldParam::cvar_maxLights->m_intValue - 1, 0, GXVK_GROUND_MOST_LAMPS));
     view.lightingScale = std::clamp(CWorldParam::cvar_modernGroundLightScale->m_floatValue, LEAST_LIGHTING_SCALE, 1.0f);
