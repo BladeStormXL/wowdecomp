@@ -643,7 +643,8 @@ int32_t SheatheStateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSi
         return 1;
     }
 
-    uint32_t oldState = *static_cast<const uint32_t*>(oldValue);
+    // The field is one byte: what lies beside the old value is not part of it.
+    uint32_t oldState = *static_cast<const uint8_t*>(oldValue);
 
     if (unit->m_obj->m_guid != ClntObjMgrGetActivePlayer() || unit->m_appearance->m_sheatheState == oldState) {
         unit->SetSheatheState(static_cast<WEAPONMODE>(unit->m_unit->sheatheState), TRUE, TRUE);
