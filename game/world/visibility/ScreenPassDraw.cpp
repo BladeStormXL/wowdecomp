@@ -26,6 +26,15 @@ CVar* s_depthEqual;
 bool s_isOpen;
 ModernPrograms::PassSettings s_settings;
 
+/// The look of the occlusion: how far around a pixel it looks, in yards, how much it darkens, the power of that and the most of it.
+/// What is not here stays as the programs have it by default: the fade between 50 and 300 yards, and the numbers of the edges.
+constexpr float OCCLUSION_RADIUS = 1.85f;
+constexpr float OCCLUSION_MULTIPLIER = 1.1f;
+constexpr float OCCLUSION_POWER = 1.34f;
+constexpr float OCCLUSION_CLAMP = 0.98f;
+/// Multiplies the multiplier. Chosen here.
+constexpr float OCCLUSION_STRENGTH = 2.0f;
+
 CVar* Add(const char* name, const char* help, const char* value) {
     return CVar::Register(name, help, CVAR_FLAGS::CVAR_ARCHIVE, value, nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
 }
@@ -143,6 +152,11 @@ void ScreenPassDraw::End(BuildingScene& scene) {
     frame.frame = scene.Frame();
     frame.sun = scene.Sun();
     frame.lamps = s_settings.localLights ? scene.Lamps() : std::span<const ModernPrograms::Lamp>();
+    frame.occlusion.radius = OCCLUSION_RADIUS;
+    frame.occlusion.multiplier = OCCLUSION_MULTIPLIER;
+    frame.occlusion.power = OCCLUSION_POWER;
+    frame.occlusion.clamp = OCCLUSION_CLAMP;
+    frame.occlusion.strength = OCCLUSION_STRENGTH;
     Renderer()->End(frame);
 }
 

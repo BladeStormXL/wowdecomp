@@ -371,24 +371,23 @@ struct PassSlots {
 // made with robustImageAccess, which bounds these reads: the device must have it on, as it must have
 // fragmentStoresAndAtomics for level 4.
 
-/// The numbers of the occlusion.
+/// The numbers of the occlusion. The defaults are those of ASSAO: a caller that wants another look gives its own.
 struct OcclusionValues {
-    /// From the tables of the map: how far around a pixel is looked at, in the units of view space, what multiplies the
-    /// result, its power, and the most it may darken.
-    float radius = 1.85f;
-    float multiplier = 1.1f;
-    float power = 1.34f;
+    /// How far around a pixel is looked at, in the units of view space, what multiplies the result, its power, and the most
+    /// it may darken.
+    float radius = 1.2f;
+    float multiplier = 1.0f;
+    float power = 1.5f;
     float clamp = 0.98f;
-    /// Multiplies the multiplier: 1 as the table gives it. 2 is chosen here.
-    float strength = 2.0f;
-    /// The occlusion fades between these two distances: the defaults of ASSAO, a guess for the newer client.
+    /// Multiplies the multiplier. ASSAO has it as a constant; here the caller may change it.
+    float strength = 4.3f;
+    /// The occlusion fades between these two distances.
     float fadeFrom = 50.0f;
     float fadeTo = 300.0f;
-    /// The defaults of ASSAO as well.
     float horizon = 0.06f;
     float sharpness = 0.98f;
     float detail = 0.5f;
-    /// Level 4: the share of its points the whole picture may take. The default of ASSAO.
+    /// Level 4: the share of its points the whole picture may take.
     float adaptiveLimit = 0.45f;
 };
 
