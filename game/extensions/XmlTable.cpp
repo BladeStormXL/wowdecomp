@@ -615,7 +615,7 @@ namespace ExtensionTables {
     static uint64_t ApiLevelTaint(uint64_t widget) {
         const XmlCall* call = OnMainThread() ? g_xmlCall : nullptr;
 
-        if (!call || call->widget != widget || (call->moment != EXT_XML_BEFORE && call->moment != EXT_XML_AFTER)) {
+        if (!call || call->widget != widget || (call->moment != EXT_XML_BEFORE && call->moment != EXT_XML_BASE && call->moment != EXT_XML_AFTER)) {
             return 0;
         }
 
@@ -732,5 +732,6 @@ namespace ExtensionTables {
         ApiLevelTaint,
         ApiRunWith,
         ApiSetDone,
+        1u << EXT_XML_BEFORE | 1u << EXT_XML_AFTER | 1u << EXT_XML_WHOLE | 1u << EXT_XML_BASE,
     };
 }

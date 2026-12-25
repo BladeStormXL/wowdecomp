@@ -16,6 +16,7 @@ namespace LoadListener {
         BEFORE_LEVEL = 1, // the element, or a template it inherits, is about to be loaded into the object
         AFTER_LEVEL = 2,  // it is loaded, the part of the class of the object included
         OBJECT_WHOLE = 3, // every level is loaded; its OnLoad has not run
+        BASE_LEVEL = 4,   // inside a level of a frame or a region: what every region reads of it is loaded, no more
     };
 
     /** Set once and for good by who listens; called only while `g_elements` is set, or for a number it gave. */
@@ -69,6 +70,29 @@ namespace LoadListener {
 
         object->LoadXML(node, status);
         return g_calls.tell(AFTER_LEVEL, number, node, status);
+    }
+
+    /** What every region reads of a level is loaded into the object. False when the object was destroyed. */
+    inline bool Base(FrameScript_Object* object, XMLNode* node, CStatus* status) {
+        return !g_elements || g_calls.tell(BASE_LEVEL, g_calls.number(object), node, status);
+    }
+
+    /** Loads one level into an object that reads no more of it than every region does. False when it was destroyed. */
+    template <class T>
+    bool BaseLevel(T* object, XMLNode* node, CStatus* status) {
+        if (!g_elements) {
+            object->LoadXML(node, status);
+            return true;
+        }
+
+        uint64_t number = g_calls.number(object);
+
+        if (!g_calls.tell(BEFORE_LEVEL, number, node, status)) {
+            return false;
+        }
+
+        object->LoadXML(node, status);
+        return g_calls.tell(BASE_LEVEL, number, node, status) && g_calls.tell(AFTER_LEVEL, number, node, status);
     }
 
     /** The object is whole. False when it was destroyed. */
