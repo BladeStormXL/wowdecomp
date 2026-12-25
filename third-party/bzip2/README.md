@@ -4,7 +4,7 @@ The library of bzip2, version 1.0.8 (2019-07-13), from https://sourceware.org/pu
 `ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269`. The archive was checked against the SHA-512 published
 in the same folder. Licence: the one of bzip2, in the style of BSD, `LICENSE`.
 
-Used for the sectors of archives compressed with bzip2.
+Used for what an archive holds compressed with bzip2: the sectors of its files, their checksums and its own tables.
 
 ## What is here
 
