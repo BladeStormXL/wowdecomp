@@ -80,6 +80,15 @@ class WowClientDB : public WowClientDB_Common<T>, public IDatabase<T> {
 
     WowClientDB();
     T* GetRecordByIndex(int32_t index) const;
+
+    /**
+     * Lets GetRecord find rows that are held elsewhere, for the ids the table lacks. The rows stay where they are, and
+     * must live as long as the table is read. They are not among the rows that GetNumRecords counts and that
+     * GetRecordByIndex gives: those stay the rows of the 3.3.5 file. A table that was not loaded takes none.
+     *
+     * @return     how many of the rows GetRecord now finds
+     */
+    int32_t AddRecords(T* const* rows, int32_t count);
 };
 
 template <class T>
@@ -281,6 +290,44 @@ T* WowClientDB<T>::GetRecord(int32_t id) const {
     }
 
     return this->m_recordsById[id - this->m_minID];
+}
+
+template <class T>
+int32_t WowClientDB<T>::AddRecords(T* const* rows, int32_t count) {
+    if (!this->m_loaded || !this->m_recordsById) {
+        return 0;
+    }
+
+    int32_t minID = this->m_minID;
+    int32_t maxID = this->m_maxID;
+
+    for (int32_t i = 0; i < count; i++) {
+        minID = rows[i]->GetID() < minID ? rows[i]->GetID() : minID;
+        maxID = rows[i]->GetID() > maxID ? rows[i]->GetID() : maxID;
+    }
+
+    if (minID != this->m_minID || maxID != this->m_maxID) {
+        T** wider = new (__FILE__, __LINE__) T*[maxID - minID + 1];
+        memset(wider, 0, sizeof(T*) * (maxID - minID + 1));
+        memcpy(&wider[this->m_minID - minID], this->m_recordsById, sizeof(T*) * (this->m_maxID - this->m_minID + 1));
+        delete[] this->m_recordsById;
+        this->m_recordsById = wider;
+        this->m_minID = minID;
+        this->m_maxID = maxID;
+    }
+
+    int32_t added = 0;
+
+    for (int32_t i = 0; i < count; i++) {
+        T*& place = this->m_recordsById[rows[i]->GetID() - this->m_minID];
+
+        if (!place) {
+            place = rows[i];
+            added++;
+        }
+    }
+
+    return added;
 }
 
 template <class T>

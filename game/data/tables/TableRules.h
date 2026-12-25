@@ -30,4 +30,14 @@ inline Formats::TableRule<LightRow> Light() {
     return rule;
 }
 
+/**
+ * The newer row wins an id both files have, and takes from the 3.3.5 row the members its file has no column for.
+ */
+template <class Row>
+Formats::TableRule<Row> NewerWins() {
+    Formats::TableRule<Row> rule;
+    rule.modernWins = true;
+    return rule;
+}
+
 } // namespace TableRules
