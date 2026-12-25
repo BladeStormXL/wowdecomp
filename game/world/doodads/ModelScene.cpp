@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "engine/console/ConsoleVar.h"
 #include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/shader-effects/ShadowRecords.h"
 #include "engine/math/C44Matrix.h"
 #include "engine/models/ModelFilePrograms.h"
 #include "game/world/World.h"
@@ -24,7 +25,8 @@ bool Applies(const CM2Scene& scene) {
 bool FindFrame(const C44Matrix& toView, ModernPrograms::SceneFrame& frame) {
     BuildingRenderer* const renderer = g_theGxDevicePtr->Buildings();
 
-    if (!renderer || !renderer->HasPrograms()) {
+    // The scene is made even where no program draws a building.
+    if (!renderer) {
         return false;
     }
 
@@ -53,5 +55,10 @@ bool FindFrame(const C44Matrix& toView, ModernPrograms::SceneFrame& frame) {
 } // namespace
 
 void ModelScene::Register() {
-    ModelFilePrograms::SetSource({ Applies, FindFrame, [] { return CWorldParam::cvar_modernStockModels->m_intValue != 0; } });
+    ModelFilePrograms::SetSource({ Applies, FindFrame, [] { return CWorldParam::cvar_modernStockModels->m_intValue != 0; },
+        [](ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways) {
+            BuildingScene::FindQuality(HasSunMaps(), quality, ways);
+            // As the renderer of the buildings has it: no maps of the sun without its shadow.
+            ways.shadowMaps = ways.shadowMaps && quality.shadows;
+        } });
 }

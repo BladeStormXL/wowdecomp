@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <span>
+#include "engine/graphics/device/modern-programs/Building.h"
 #include "engine/graphics/device/modern-programs/Model.h"
 
 class C44Matrix;
@@ -93,8 +94,10 @@ class ModelRenderer {
 
     /// False once it is known that the player has no such programs, or none for this device. It is asked for again now and then.
     virtual bool HasPrograms() = 0;
+    /// What the buildings will ask of the next picture: FindKind judges with it. Without, with that of the last picture.
+    virtual void SetQuality(const ModernPrograms::BuildingQuality& quality, const ModernPrograms::SceneWays& ways) = 0;
     /**
-     * Whether a part of this kind would be drawn into the targets of now, with the quality of the last picture of the buildings. It asks for
+     * Whether a part of this kind would be drawn into the targets of now, with the quality that was last set or drawn with. It asks for
      * what is missing.
      */
     virtual Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) = 0;

@@ -111,6 +111,8 @@ struct SceneOfPicture {
     /// The submission it is good for, and which of its pictures it is.
     uint64_t submission = 0;
     uint32_t picture = 0;
+    /// Changes when the memory of the pictures was given back: `lamps` and `lampCells` of before are gone, whatever their handles.
+    uint64_t memory = 0;
 };
 
 /**
@@ -331,6 +333,8 @@ class Buildings {
     uint64_t m_sweptIn = 0;
     /// A picture since the last Update had programs, there or on their way.
     bool m_isUsed = false;
+    /// How often the memory of the pictures was given back, from 1.
+    uint64_t m_memoryVersion = 1;
     /// The submission ShareScene was last called in, 0 for none.
     uint64_t m_sharedIn = 0;
     /// When Update first saw no such picture, with memory to give back.

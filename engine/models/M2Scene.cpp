@@ -1456,6 +1456,10 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         CShaderEffect* effect = draws.effects[part];
         const ModelMaterial record = grouped && !projected && !transparent ? model->GetMaterial(i, section) : ModelMaterial();
         const bool filePrograms = byFile && !projected;
+        // The programs of the player's files are given no plane to cut at: what crosses the water is drawn on the side of the camera alone.
+        const bool oneSide = filePrograms && above && below;
+        const int32_t isAbove = oneSide ? this->m_liquidTypeId == 0 : above;
+        const int32_t isBelow = oneSide ? this->m_liquidTypeId != 0 : below;
 
         // What writes no depth is drawn among what is blended, whatever its blend.
         if (filePrograms && material.flags & (ModelFileMaterial::F_NO_DEPTH_TEST | ModelFileMaterial::F_NO_DEPTH_WRITE)) {
@@ -1484,7 +1488,7 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         element->m_model = model;
         element->m_flags = M2Element::FLAGS::NONE;
 
-        if (transparent == 1 && above && below && !projected) {
+        if (transparent == 1 && isAbove && isBelow && !projected) {
             element->m_flags = M2Element::FLAGS::LIQUID_CLIP;
         }
 
@@ -1595,11 +1599,11 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
                     writer.AddToPass(2, index);
                 }
             } else {
-                if (above) {
+                if (isAbove) {
                     writer.AddToPass(1, index);
                 }
 
-                if (below) {
+                if (isBelow) {
                     writer.AddToPass(2, index);
                 }
             }
@@ -2760,9 +2764,7 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
                 continue;
             }
 
-            // It has no record for the programs of the game.
-            g_theGxDevicePtr->World()->CountLeftOut(1);
-            continue;
+            // What could not be drawn that way is left to the programs of the game, where they have something for it.
         }
 
         if (groups && element->m_flags & M2Element::FLAGS::GROUPED) {

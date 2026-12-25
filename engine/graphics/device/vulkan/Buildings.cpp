@@ -604,7 +604,7 @@ uint32_t Buildings::Prepare(const BuildingPicture& picture, const TargetFormats&
     } else {
         const Buffer& view = this->m_pictures[this->m_picture].view;
         this->m_scene = { this->m_frame, this->m_quality, this->m_ways, view.address + UNREAD, view.address + EXTRA_LIGHT, view.address + LIGHT, view.address + PROJECTION, view.address + SCREEN, view.address + CELLS,
-            view.address + SHADOWS, this->m_pictures[this->m_picture].lamps.handle, this->m_pictures[this->m_picture].cellsView, this->m_submission, this->m_picture };
+            view.address + SHADOWS, this->m_pictures[this->m_picture].lamps.handle, this->m_pictures[this->m_picture].cellsView, this->m_submission, this->m_picture, this->m_memoryVersion };
         this->m_scene.frame.frame.fogs = {};
         this->m_scene.frame.groupFogs = {};
     }
@@ -807,6 +807,8 @@ void Buildings::Update(std::chrono::steady_clock::time_point now) {
 
 void Buildings::ReleaseMemory() {
     const uint64_t submission = this->m_frames->Current();
+    this->m_memoryVersion++;
+    this->m_scene.submission = 0;
 
     for (PictureMemory& memory : this->m_pictures) {
         if (memory.set) {

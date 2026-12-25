@@ -19,6 +19,8 @@
 #include "engine/ui/script/FrameScript.h"
 #include "engine/graphics/device/BuildingRenderer.h"
 #include "engine/graphics/device/ModelRenderer.h"
+#include "engine/models/M2Model.h"
+#include "engine/models/M2Scene.h"
 #include "engine/models/ModelFilePrograms.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
@@ -156,7 +158,8 @@ static const char USAGE[] =
     "                     one by the programs of the game; needs the debug features\n"
     "  -decals 1          circles of selected units and footprints on the ground ahead of the camera of each scene\n"
     "  -players-buildings 0  the programs of the newer client never draw the newer buildings\n"
-    "  -players-models 0  nor the newer models\n"
+    "  -players-models 0  nor the newer models; 2: they are taken and every draw of theirs fails, as without memory\n"
+    "  -fade <share>      every model of the world is faded to this share, 0 to 1\n"
     "  -own-ground 1      our own programs draw the ground of the newer maps, whatever files of the newer client there are\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
@@ -381,7 +384,9 @@ struct Options {
     int32_t decals = 0;
     bool ownGround = false;
     bool playersBuildings = true;
-    bool playersModels = true;
+    int32_t playersModels = 1;
+    /// The alpha every model of the world is given.
+    float fade = 1.0f;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -403,6 +408,7 @@ struct Frame {
     double gpu; // of the frame the GPU ended meanwhile, 0 when the device does not count it
     double pipelines; // the wait of the draws of the world for theirs, as above
     EntityCounts entities;
+    ModelFilePrograms::Counts models; // of the newer models
 };
 
 static Options s_options;
@@ -685,7 +691,23 @@ static void WriteTurn() {
         printf(" %.3f", time);
     }
 
-    printf(", median after %.3f; longest wait for pipelines %.3f\n", median(milliseconds(settled, s_frames.size())), wait);
+    printf(", median after %.3f; longest wait for pipelines %.3f", median(milliseconds(settled, s_frames.size())), wait);
+    // Whether a frame after the turn lacks models: those that wait are drawn by the programs of the game meanwhile.
+    ModelFilePrograms::Counts before = {};
+    ModelFilePrograms::Counts worst = { UINT32_MAX, 0, 0, 0 };
+
+    for (size_t i = 0; i < s_frames.size(); i++) {
+        const ModelFilePrograms::Counts& models = s_frames[i].models;
+
+        if (i < turn) {
+            before = models;
+        } else {
+            worst = { std::min(worst.draws, models.draws), 0, std::max(worst.left, models.left), std::max(worst.late, models.late) };
+        }
+    }
+
+    printf("; models before: %u draws, %u batches left, %u models wait; after, in any frame: %u draws at least, %u batches left at most, %u models wait at most\n", before.draws, before.left, before.late,
+        worst.draws == UINT32_MAX ? 0 : worst.draws, worst.left, worst.late);
 }
 
 /** Counts a frame of -first-sight that was presented. */
@@ -844,7 +866,8 @@ static void OpenScene() {
 
     BuildingDraw::SetEnabled(!s_options.oldBuildings);
     BuildingDraw::UsePlayersPrograms(s_options.playersBuildings);
-    ModelFilePrograms::SetEnabled(s_options.playersModels);
+    ModelFilePrograms::SetEnabled(s_options.playersModels != 0);
+    ModelFilePrograms::SetFailing(s_options.playersModels == 2);
     WorldSetPortals(s_options.portals);
     WorldSetDecals(s_options.decals != 0);
     WorldSetOwnGround(s_options.ownGround);
@@ -1299,6 +1322,12 @@ void __wrap__Z14GxScenePresentv() {
     s_buildings = s_options.playersBuildings && g_theGxDevicePtr->Buildings() ? g_theGxDevicePtr->Buildings()->Counts() : BuildingCounts();
     s_models = ModelFilePrograms::FrameCounts();
 
+    if (s_options.fade < 1.0f && World::s_m2Scene) {
+        for (CM2Model* model = World::s_m2Scene->m_modelList; model; model = model->m_sceneNext) {
+            model->SetBaseAlpha(s_options.fade);
+        }
+    }
+
     if (s_models.late != s_modelsLate) {
         s_modelsLate = s_models.late;
         s_modelsSince = ClockRealSeconds();
@@ -1367,7 +1396,7 @@ void __wrap__Z14GxScenePresentv() {
         // The first few frames after the picture pay for its read back.
         if (++s_stepFrames > 10) {
             SetEvent(s_measureEvent);
-            Frame frame = { end - s_lastPresentEnd, end - start, s_slept, 0, 0, 0.0, 0.0, EntitiesCount() };
+            Frame frame = { end - s_lastPresentEnd, end - start, s_slept, 0, 0, 0.0, 0.0, EntitiesCount(), s_models };
 #ifdef WOWDECOMP_DEBUG_FEATURES
             frame.draws = GxPerfCounter(GxPerf_Batches);
             frame.primitives = GxPerfCounter(GxPerf_Primitives);
@@ -2128,7 +2157,9 @@ static int Run(int argc, char** argv) {
         } else if (option == "-players-buildings") {
             s_options.playersBuildings = atoi(value) != 0;
         } else if (option == "-players-models") {
-            s_options.playersModels = atoi(value) != 0;
+            s_options.playersModels = atoi(value);
+        } else if (option == "-fade") {
+            s_options.fade = std::clamp(static_cast<float>(atof(value)), 0.0f, 1.0f);
         } else if (option == "-own-ground") {
             s_options.ownGround = atoi(value) != 0;
         } else if (option == "-decals") {

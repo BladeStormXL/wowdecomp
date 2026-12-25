@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <span>
+#include "engine/graphics/device/modern-programs/Building.h"
 #include "engine/graphics/device/modern-programs/Model.h"
 #include "engine/graphics/device/modern-programs/Scene.h"
 
@@ -39,6 +40,8 @@ namespace ModelFilePrograms {
         bool (*frame)(const C44Matrix& toView, ModernPrograms::SceneFrame& frame) = nullptr;
         /// Whether the models of the stock files go this way as well, where the scene applies. Null: never.
         bool (*stockToo)() = nullptr;
+        /// What the buildings will ask of the picture of this frame, known before anything of it is made. Null: that of the last one.
+        void (*quality)(ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways) = nullptr;
     };
 
     /// Of a pass.
@@ -57,6 +60,8 @@ namespace ModelFilePrograms {
     ModernPrograms::ModelMaterial MaterialOf(const ModelData& data, const ModelDrawnBatches& drawn, const ModelDrawnBatch& batch);
     /// For the tools: false draws the newer models as without these programs.
     void SetEnabled(bool enabled);
+    /// For the tools: every draw fails, as it does without memory, and the elements go the other way one by one.
+    void SetFailing(bool fails);
 
     /**
      * Whether a model goes this way in this frame. On the main thread, before its elements are made.

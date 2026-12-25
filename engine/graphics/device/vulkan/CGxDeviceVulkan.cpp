@@ -710,6 +710,7 @@ void CGxDeviceVulkan::ScenePresent() {
         this->ICheckVideoMemory();
         this->m_ground->Update();
         this->m_buildings->Update();
+        this->m_models->Update();
         int32_t scrShotClick = this->m_scrShotClick;
 
         CGxDevice::ScenePresent();

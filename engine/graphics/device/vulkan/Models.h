@@ -1,8 +1,10 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 #include <ankerl/unordered_dense.h>
@@ -101,8 +103,13 @@ class Models {
     /// Whether to ask at all: not where all programs asked for so far are missing, but now and then.
     bool HasPrograms(uint64_t submission) const { return !this->m_hasNone || submission >= this->m_askedIn + ASK_EVERY; }
 
+    /// What the next pass will ask, when it is known before: the kinds are then judged with it. A pass sets its own.
+    void SetQuality(const ModernPrograms::BuildingQuality& quality, const ModernPrograms::SceneWays& ways);
+    /// Gives the memory of the blocks and of the records back once nothing was drawn with it for a while.
+    void Update(std::chrono::steady_clock::time_point now);
+
     /**
-     * Whether an item of this kind would be drawn, with the quality of the last pass. It asks for what is missing and never waits.
+     * Whether an item of this kind would be drawn, with the quality that was last set. It asks for what is missing and never waits.
      */
     ModelRenderer::Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, const TargetFormats& targets);
 
@@ -166,6 +173,8 @@ class Models {
             VkBuffer vertexRecords = VK_NULL_HANDLE;
             VkBuffer lamps = VK_NULL_HANDLE;
             VkBufferView lampCells = VK_NULL_HANDLE;
+            /// SceneOfPicture::memory: a handle may come back for other memory.
+            uint64_t memory = 0;
 
             bool operator==(const Made&) const = default;
         };
@@ -182,9 +191,22 @@ class Models {
         size_t used = 0;
     };
 
+    /** What the block of the places of a draw is written from: the copies of a run, and what of a state goes into it. */
+    struct PlacesKey {
+        std::array<uint32_t, 18> words = {};
+
+        bool operator==(const PlacesKey&) const = default;
+    };
+
+    struct PlacesKeyHash {
+        using is_avalanching = void;
+
+        uint64_t operator()(const PlacesKey& key) const noexcept { return ankerl::unordered_dense::detail::hash_bytes(key.words.data(), sizeof(key.words)); }
+    };
+
     bool MakeCommon();
     bool MakeFlatPictures();
-    void SetQuality(const SceneOfPicture& scene);
+    void ReleaseMemory();
     Choice FindChoice(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, const TargetFormats& targets);
     /// One line in the log, for the first kind that these programs do not draw.
     void Say(const ModernPrograms::ModelMaterial& material, const char* why);
@@ -235,6 +257,9 @@ class Models {
     bool m_waited = false;
     /// The submission memory was refused in, 0 for none.
     uint64_t m_refusedIn = 0;
+    /// A pass was made ready since the last Update, and since when none was.
+    bool m_isUsed = false;
+    std::optional<std::chrono::steady_clock::time_point> m_unusedSince;
     bool m_hasNone = false;
     uint64_t m_askedIn = 0;
     VkDeviceSize m_written = 0;
@@ -245,8 +270,9 @@ class Models {
     const SceneOfPicture* m_scene = nullptr;
     VkDeviceAddress m_sceneBlock = 0;
     VkDescriptorSet m_set = VK_NULL_HANDLE;
-    /// Where what several items share was written: the places by run and state, the material and the edge fade by material.
-    ankerl::unordered_dense::map<uint64_t, VkDeviceAddress> m_placesOf;
+    /// Where what several items share was written: the places by run and by what they take of a state, the material and the edge fade
+    /// by material.
+    ankerl::unordered_dense::map<PlacesKey, VkDeviceAddress, PlacesKeyHash> m_placesOf;
     std::vector<VkDeviceAddress> m_materialOf;
     std::vector<Drawn> m_drawn;
     ModelsLeftOut m_leftOut;

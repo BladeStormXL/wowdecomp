@@ -1,5 +1,6 @@
 #include "engine/graphics/device/vulkan/Models.h"
 #include <algorithm>
+#include <bit>
 #include <cstddef>
 #include <cstring>
 #include <iterator>
@@ -133,6 +134,8 @@ void Models::Destroy() {
     this->m_scene = nullptr;
     this->m_submission = this->m_refusedIn = 0;
     this->m_blocksUsed = 0;
+    this->m_isUsed = false;
+    this->m_unusedSince.reset();
     this->m_programs.reset();
     this->m_hasNone = false;
     this->m_context = nullptr;
@@ -221,7 +224,7 @@ bool Models::MakeCommon() {
 }
 
 VkDescriptorSet Models::FindSet(const SceneOfPicture& scene) {
-    const Set::Made made = { this->m_pixelRecords.Memory().handle, this->m_vertexRecords.Memory().handle, scene.lamps, scene.lampCells };
+    const Set::Made made = { this->m_pixelRecords.Memory().handle, this->m_vertexRecords.Memory().handle, scene.lamps, scene.lampCells, scene.memory };
     Set* free = nullptr;
 
     for (Set& set : this->m_sets) {
@@ -277,16 +280,52 @@ VkDescriptorSet Models::FindSet(const SceneOfPicture& scene) {
     return free->set;
 }
 
-void Models::SetQuality(const SceneOfPicture& scene) {
-    const Modern::ModelQuality quality = QualityOf(scene.quality);
+void Models::SetQuality(const Modern::BuildingQuality& ofBuildings, const Modern::SceneWays& ways) {
+    const Modern::ModelQuality quality = QualityOf(ofBuildings);
 
     // The programs of a kind are others.
-    if (quality != this->m_quality || scene.ways != this->m_ways) {
+    if (quality != this->m_quality || ways != this->m_ways) {
         this->m_choices.clear();
     }
 
     this->m_quality = quality;
-    this->m_ways = scene.ways;
+    this->m_ways = ways;
+}
+
+void Models::Update(std::chrono::steady_clock::time_point now) {
+    constexpr std::chrono::seconds KEEP_UNUSED(10);
+
+    if (!this->m_context) {
+        return;
+    }
+
+    if (this->m_isUsed || (!this->m_blocks.handle && !this->m_pixelRecords.Capacity() && !this->m_vertexRecords.Capacity())) {
+        this->m_isUsed = false;
+        this->m_unusedSince.reset();
+    } else if (!this->m_unusedSince) {
+        this->m_unusedSince = now;
+    } else if (now - *this->m_unusedSince >= KEEP_UNUSED) {
+        this->ReleaseMemory();
+    }
+}
+
+void Models::ReleaseMemory() {
+    // What was recorded reads them until its submission has run.
+    this->m_frames->Retire(this->m_blocks);
+    this->m_pixelRecords.Retire(*this->m_frames);
+    this->m_vertexRecords.Retire(*this->m_frames);
+
+    // The sets name what is gone: each is written again before it is bound.
+    for (Set& set : this->m_sets) {
+        set.made = {};
+    }
+
+    this->m_blocksUsed = 0;
+    this->m_segment = {};
+    this->m_drawn.clear();
+    this->m_scene = nullptr;
+    this->m_set = VK_NULL_HANDLE;
+    this->m_unusedSince.reset();
 }
 
 PipelineDesc Models::Describe(const FoundPrograms& programs, const Modern::ModelKind& kind, bool namesBones, const TargetFormats& targets) const {
@@ -355,6 +394,7 @@ Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern:
         | static_cast<uint64_t>(vertices) << 27 | static_cast<uint64_t>(namesBones) << 30 | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 32;
     Choice& choice = this->m_choices[key];
     const uint64_t now = this->m_frames->Current();
+    const bool wasRefused = choice.state == Choice::State::Refused;
 
     if (choice.state == Choice::State::Ready || choice.state == Choice::State::OtherShader || (choice.state != Choice::State::Unasked && choice.askedIn == now)) {
         return choice;
@@ -382,7 +422,8 @@ Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern:
         pair = this->m_pairs.end() - 1;
     }
 
-    if (pair->found.state == FoundPrograms::State::Later) {
+    // Programs that were missing are looked for again with the kind that is.
+    if (pair->found.state == FoundPrograms::State::Later || (wasRefused && pair->found.state == FoundPrograms::State::Never)) {
         pair->found = FindPlayerPrograms(*this->m_programs, this->m_maker, names);
     }
 
@@ -477,7 +518,15 @@ std::span<std::byte> Models::Allocate(size_t bytes, VkDeviceAddress& address) {
 }
 
 VkDeviceAddress Models::WritePlaces(const ModelPass& pass, const ModelItem& item) {
-    const uint64_t key = static_cast<uint64_t>(item.run) << 32 | item.state;
+    // What the block holds of a state: the batches of a model that agree on it share their bones.
+    const Modern::ModelState& state = pass.states[item.state];
+    const float numbers[] = { state.colour.x, state.colour.y, state.colour.z, state.alpha, state.transforms[0].rowU.x, state.transforms[0].rowU.y, state.transforms[0].rowV.x, state.transforms[0].rowV.y,
+        state.transforms[0].move.x, state.transforms[0].move.y, state.transforms[1].rowU.x, state.transforms[1].rowU.y, state.transforms[1].rowV.x, state.transforms[1].rowV.y, state.transforms[1].move.x,
+        state.transforms[1].move.y };
+    PlacesKey key;
+    key.words[0] = item.run;
+    key.words[1] = state.inRoom;
+    std::ranges::transform(numbers, key.words.begin() + 2, [](float number) { return std::bit_cast<uint32_t>(number); });
     const auto found = this->m_placesOf.find(key);
 
     if (found != this->m_placesOf.end()) {
@@ -490,7 +539,7 @@ VkDeviceAddress Models::WritePlaces(const ModelPass& pass, const ModelItem& item
     VkDeviceAddress address = 0;
     const std::span<std::byte> to = Allocate(bytes, address);
 
-    if (to.empty() || !Modern::FillModelPlacesWithoutBones(this->m_frame, pass.states[item.state], copies, run.bonesOfCopy, to)) {
+    if (to.empty() || !Modern::FillModelPlacesWithoutBones(this->m_frame, state, copies, run.bonesOfCopy, to)) {
         return 0;
     }
 
@@ -582,11 +631,13 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
         this->m_nextRecord = 1;
         this->m_waited = false;
         this->m_blocksUsed = 0;
+        // The passes of a submission fill the same part one after the other.
+        this->m_segment = {};
         this->m_writtenBefore = this->m_written;
         this->m_written = 0;
     }
 
-    this->m_segment = {};
+    this->m_isUsed = true;
     this->m_placesOf.clear();
     this->m_materialOf.assign(pass.materials.size(), 0);
 
@@ -597,7 +648,7 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
     }
 
     const SceneOfPicture& scene = *pass.scene;
-    this->SetQuality(scene);
+    this->SetQuality(scene.quality, scene.ways);
     this->m_frame = scene.frame;
     this->m_frame.frame.fogs = pass.fogs;
     this->m_frame.groupFogs = pass.groupFogs;

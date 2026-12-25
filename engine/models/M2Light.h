@@ -78,6 +78,8 @@ class CM2Lighting {
     /// Of ModelGroups: the last pass it was in, and its place there.
     uint32_t m_groupPass = 0;
     uint32_t m_groupNumber = 0;
+    /// The fog is that of the rooms, not that of the view.
+    bool m_hasRoomFog = false;
 
     CM2Lighting();
     CM2Lighting(const CAaSphere& sphere);

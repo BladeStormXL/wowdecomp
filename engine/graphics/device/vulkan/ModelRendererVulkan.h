@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <vector>
 #include "engine/graphics/device/ModelRenderer.h"
@@ -15,10 +16,13 @@ class ModelRendererVulkan final : public ModelRenderer {
 
     void Create();
     void Destroy() { this->m_models.Destroy(); }
+    /// Once a frame: gives back the memory nothing was drawn with for a while.
+    void Update() { this->m_models.Update(std::chrono::steady_clock::now()); }
 
     const GxVk::Models& Models() const { return this->m_models; }
 
     bool HasPrograms() override;
+    void SetQuality(const ModernPrograms::BuildingQuality& quality, const ModernPrograms::SceneWays& ways) override { this->m_models.SetQuality(quality, ways); }
     Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) override;
     uint32_t Prepare(const ModelView& view) override;
     bool IsCurrent() const override;

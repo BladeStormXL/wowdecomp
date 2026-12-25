@@ -31,6 +31,11 @@ struct ModelFileBatch {
     bool namesBones = false;
     /// The only matrix a copy gives when the vertices name none: a bone of the model.
     uint16_t bone = 0;
+    /// How many bones a vertex of its section names, 4 at most, and whether none of them moves.
+    uint8_t influences = 0;
+    bool isStill = true;
+    /// Its programs take the light of the first copy of a draw for all of them.
+    bool lightIsOfDraw = false;
     /// Numbers of ModelData::textures, textureTransforms and textureWeights, or NONE: the textures in the order of the batch, the
     /// transform of each of the two matrices of the programs, and the weights of the first three textures.
     std::array<uint16_t, Modern::MODEL_MAX_PICTURES> textures = { NONE, NONE, NONE, NONE };
@@ -63,6 +68,13 @@ struct ModelFileSurfaces {
 
 namespace {
 
+/** How the vertices of a draw reach their place. */
+struct Skinning {
+    Modern::ModelVertices vertices = Modern::ModelVertices::OneBone;
+    bool namesBones = false;
+    uint16_t bone = 0;
+};
+
 struct Part {
     /// The place of its first element in the order, and how many it goes over.
     uint32_t place = 0;
@@ -74,6 +86,9 @@ struct Part {
 
 ModelFilePrograms::Source s_source;
 bool s_enabled = true;
+bool s_fails = false;
+/// The frame the renderer was last told the quality of.
+int32_t s_qualityFrame = -1;
 int32_t s_lateFrame = -1;
 uint32_t s_late = 0;
 
@@ -157,6 +172,8 @@ ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const Mod
     }
 
     // What stands still follows one matrix, which is that of the model: the one of any bone that does not move.
+    made.influences = static_cast<uint8_t>(influences);
+    made.isStill = isStill;
     made.namesBones = !isStill && influences;
     made.vertices = made.namesBones && influences > 1 ? Modern::ModelVertices::FourBones : Modern::ModelVertices::OneBone;
 
@@ -164,7 +181,9 @@ ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const Mod
         made.bone = 0;
     }
 
-    const std::array<uint32_t, 2> moved = Modern::ModelMovedPictures(Modern::MakeModelKind(material, made.vertices, {}, {}));
+    const Modern::ModelKind kind = Modern::MakeModelKind(material, made.vertices, {}, {});
+    made.lightIsOfDraw = Modern::ModelLightIsOfDraw(kind);
+    const std::array<uint32_t, 2> moved = Modern::ModelMovedPictures(kind);
 
     for (uint32_t i = 0; i < moved.size(); i++) {
         if (moved[i] < stages.size() && stages[moved[i]].transform < data.textureTransforms.size()) {
@@ -175,6 +194,42 @@ ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const Mod
     return made;
 }
 
+/**
+ * How the vertices of the batches of a file reach their place when a model draws them at once, from the first to the last. A batch
+ * alone goes as MakeBatch says. Several stand still when all of them do; else their vertices name their bones, as many as those of
+ * the batch that names the most, unless all follow the same one.
+ */
+Skinning SkinningOf(const ModelFileSurfaces& file, uint32_t first, uint32_t last) {
+    const ModelFileBatch& start = file.batches[first];
+    bool isStill = true;
+    bool followsOne = true;
+    uint32_t influences = 0;
+
+    for (uint32_t i = first; i <= std::min<size_t>(last, file.batches.size() - 1); i++) {
+        const ModelFileBatch& batch = file.batches[i];
+        isStill &= batch.isStill;
+        followsOne &= !batch.influences && batch.bone == start.bone;
+        influences = std::max<uint32_t>(influences, batch.influences);
+    }
+
+    Skinning skinning;
+    skinning.bone = start.bone;
+    skinning.namesBones = !isStill && !followsOne;
+    skinning.vertices = skinning.namesBones && influences > 1 ? Modern::ModelVertices::FourBones : Modern::ModelVertices::OneBone;
+    return skinning;
+}
+
+/// Of what an element draws: one batch of the file, or those its model joined.
+Skinning SkinningOf(const ModelFileSurfaces& file, const CM2Model& model, uint32_t index) {
+    if (model.m_optGeo && index < model.m_optGeo->m_batchRanges.size()) {
+        const M2BatchRange& range = model.m_optGeo->m_batchRanges[index];
+        return SkinningOf(file, range.m_first, range.m_last);
+    }
+
+    const uint32_t number = model.GetDrawnPart(index);
+    return SkinningOf(file, number, number);
+}
+
 /// What the batches of a file ask, made the first time.
 ModelFileSurfaces& FindFile(CM2Shared& shared) {
     if (!shared.m_fileSurfaces) {
@@ -182,7 +237,8 @@ ModelFileSurfaces& FindFile(CM2Shared& shared) {
         const ModelDrawnBatches& drawn = shared.GetDraws().drawn;
         const std::span<const ModelVertex> vertices = shared.GetGeometry()->Vertices();
         auto surfaces = std::make_shared<ModelFileSurfaces>();
-        surfaces->isDrawn = !drawn.batches.empty() && data.skeleton;
+        // A skeleton with more bones than a draw holds matrices stays with the programs of the game.
+        surfaces->isDrawn = !drawn.batches.empty() && data.skeleton && ModelRenderer::MostCopies(std::max<uint32_t>(data.skeleton->bones.Count(), 1)) != 0;
         surfaces->isStock = std::ranges::any_of(drawn.batches, [](const ModelDrawnBatch& batch) { return (batch.batch.flags & ModelBatch::F_STOCK_EFFECT) != 0; });
 
         if (surfaces->isDrawn) {
@@ -237,6 +293,11 @@ Modern::ModelState MakeState(const M2Element& element, const ModelFileBatch& bat
 
     state.alpha = element.m_alpha;
 
+    // What is not blended fades by the share of its pixels that is drawn.
+    if (batch.material.blend <= Modern::ModelBlend::CutOut) {
+        state.drawnShare = std::clamp(element.m_alpha, 0.0f, 1.0f);
+    }
+
     // What is added whole is not faded by the alpha.
     if (batch.material.blend == Modern::ModelBlend::AddedWhole || batch.material.blend == Modern::ModelBlend::AddedOver) {
         colour = colour * element.m_alpha;
@@ -256,7 +317,19 @@ Modern::ModelState MakeState(const M2Element& element, const ModelFileBatch& bat
         }
     }
 
-    state.inRoom = model.m_currentLighting->m_flags & CM2Lighting::INTERIOR;
+    // No shadow of the sun in a room, nor on a material that takes none.
+    const CM2Lighting& lighting = *model.m_currentLighting;
+    state.inRoom = (lighting.m_flags & CM2Lighting::INTERIOR) || (data.materials[element.m_batch->material].flags & ModelFileMaterial::F_NO_SHADOW_RECEIVE);
+
+    // The fogs of the rooms, as the walls of such a room have them. Without any the room has those of the view.
+    if (lighting.m_hasRoomFog) {
+        state.fogCount = static_cast<uint32_t>(std::min(s_frame.groupFogs.size(), state.fogs.size()));
+
+        for (uint32_t i = 0; i < state.fogCount; i++) {
+            state.fogs[i] = Modern::GroupFog(s_frame, i);
+        }
+    }
+
     return state;
 }
 
@@ -265,7 +338,7 @@ bool AreEqual(const Modern::ModelState& a, const Modern::ModelState& b) {
         return a.rowU.x == b.rowU.x && a.rowU.y == b.rowU.y && a.rowV.x == b.rowV.x && a.rowV.y == b.rowV.y && a.move.x == b.move.x && a.move.y == b.move.y;
     };
     return a.colour.x == b.colour.x && a.colour.y == b.colour.y && a.colour.z == b.colour.z && a.alpha == b.alpha && a.weights == b.weights && same(a.transforms[0], b.transforms[0])
-        && same(a.transforms[1], b.transforms[1]) && a.inRoom == b.inRoom;
+        && same(a.transforms[1], b.transforms[1]) && a.inRoom == b.inRoom && a.drawnShare == b.drawnShare && a.fogCount == b.fogCount && a.fogs == b.fogs && a.fogShare == b.fogShare;
 }
 
 /// The light of a model that stands in a room, null for one outside.
@@ -376,25 +449,34 @@ void MakeParts(WorldRenderer& world, std::span<const M2Element> elements, std::s
         const uint32_t number = model.GetDrawnPart(static_cast<uint32_t>(element.index));
         const ModelFileBatch& batch = file.batches[number];
         const bool isJoined = element.m_flags & M2Element::FLAGS::OPTIMIZED;
+        const Skinning skinning = SkinningOf(file, model, static_cast<uint32_t>(element.index));
         const Modern::ModelState state = MakeState(element, batch);
         const uint32_t surface = FindSurface(world, element, file, number);
-        const bool isAlike = before && before->m_model->m_shared == &shared && before->index == element.index && !isJoined && !(before->m_flags & M2Element::FLAGS::OPTIMIZED) && s_runs.back().copyCount < most
+        const Modern::Light* const light = FindRoomLight(*model.m_currentLighting);
+        const Modern::Vector3 highlight = Values(model.m_emissiveColor);
+        bool isAlike = before && before->m_model->m_shared == &shared && before->index == element.index && !isJoined && !(before->m_flags & M2Element::FLAGS::OPTIMIZED) && s_runs.back().copyCount < most
             && s_parts.back().surface == surface && AreEqual(s_states[s_parts.back().state], state);
+
+        // These programs light all copies of a draw as the first one.
+        if (isAlike && batch.lightIsOfDraw) {
+            const Modern::ModelPlacement& first = s_places[s_runs.back().firstCopy];
+            isAlike = first.light == light && first.highlight.x == highlight.x && first.highlight.y == highlight.y && first.highlight.z == highlight.z;
+        }
 
         if (!isAlike) {
             close();
             const ModelFileMaterial& settings = shared.Model().materials[element.m_batch->material];
             ModelRun& run = s_runs.emplace_back();
             run.firstCopy = static_cast<uint32_t>(s_places.size());
-            run.bonesOfCopy = batch.namesBones ? std::max<uint32_t>(model.GetBoneCount(), 1) : 1;
+            run.bonesOfCopy = skinning.namesBones ? std::max<uint32_t>(model.GetBoneCount(), 1) : 1;
             most = ModelRenderer::MostCopies(run.bonesOfCopy);
             s_states.push_back(state);
             ModelPart& part = s_parts.emplace_back();
             part.run = static_cast<uint32_t>(s_runs.size() - 1);
             part.surface = surface;
             part.state = static_cast<uint32_t>(s_states.size() - 1);
-            part.vertices = batch.vertices;
-            part.namesBones = batch.namesBones;
+            part.vertices = skinning.vertices;
+            part.namesBones = skinning.namesBones;
             part.firstIndex = element.m_skinSection->firstIndex;
             part.indexCount = element.m_skinSection->indexCount;
             part.culling = !(settings.flags & ModelFileMaterial::F_TWO_SIDED);
@@ -404,9 +486,9 @@ void MakeParts(WorldRenderer& world, std::span<const M2Element> elements, std::s
 
         Modern::ModelPlacement& copy = s_places.emplace_back();
         copy.bonesToView = true;
-        copy.light = FindRoomLight(*model.m_currentLighting);
-        copy.highlight = Values(model.m_emissiveColor);
-        s_bones.push_back(batch.namesBones ? model.m_boneMatrices : model.m_boneMatrices + std::min<uint32_t>(batch.bone, std::max<uint32_t>(model.GetBoneCount(), 1) - 1));
+        copy.light = light;
+        copy.highlight = highlight;
+        s_bones.push_back(skinning.namesBones ? model.m_boneMatrices : model.m_boneMatrices + std::min<uint32_t>(skinning.bone, std::max<uint32_t>(model.GetBoneCount(), 1) - 1));
         s_models.push_back(&model);
         s_runs.back().copyCount++;
         s_drawn.back().places = place + 1 - s_drawn.back().place;
@@ -454,6 +536,10 @@ void ModelFilePrograms::SetEnabled(bool enabled) {
     s_enabled = enabled;
 }
 
+void ModelFilePrograms::SetFailing(bool fails) {
+    s_fails = fails;
+}
+
 bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
     JOBS_ASSERT_SERIAL();
     ModelRenderer* const renderer = s_enabled && s_source.applies ? g_theGxDevicePtr->Models() : nullptr;
@@ -463,6 +549,15 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
 
     if (!renderer || !world || !renderer->HasPrograms() || !s_source.applies(scene)) {
         return false;
+    }
+
+    // The kinds are judged with the quality the picture of this frame will have.
+    if (s_qualityFrame != frame && s_source.quality) {
+        ModernPrograms::BuildingQuality quality;
+        ModernPrograms::SceneWays ways;
+        s_source.quality(quality, ways);
+        renderer->SetQuality(quality, ways);
+        s_qualityFrame = frame;
     }
 
     ModelFileSurfaces& file = FindFile(*model.m_shared);
@@ -494,10 +589,34 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
         }
     }
 
-    static std::vector<uint32_t> s_words;
-    const bool hasWords = file.kind == ModelRenderer::Kind::Ready && (file.hasGivenTextures ? FindWords(*world, model, s_words) : file.hasWords);
+    ModelRenderer::Kind kind = file.kind;
 
-    if (file.kind == ModelRenderer::Kind::Never) {
+    // What the model joined is drawn another way than the batches of the file one by one.
+    if (model.m_optGeo && kind != ModelRenderer::Kind::Never) {
+        for (const M2BatchRange& range : model.m_optGeo->m_batchRanges) {
+            if (range.m_first >= file.batches.size()) {
+                kind = ModelRenderer::Kind::Never;
+                break;
+            }
+
+            const Skinning skinning = SkinningOf(file, range.m_first, range.m_last);
+            const ModelRenderer::Kind joined = renderer->FindKind(file.batches[range.m_first].material, skinning.vertices, skinning.namesBones);
+
+            if (joined == ModelRenderer::Kind::Never) {
+                kind = joined;
+                break;
+            }
+
+            if (joined == ModelRenderer::Kind::Later) {
+                kind = joined;
+            }
+        }
+    }
+
+    static std::vector<uint32_t> s_words;
+    const bool hasWords = kind == ModelRenderer::Kind::Ready && (file.hasGivenTextures ? FindWords(*world, model, s_words) : file.hasWords);
+
+    if (kind == ModelRenderer::Kind::Never) {
         return false;
     }
 
@@ -605,7 +724,7 @@ uint32_t ModelFilePrograms::Draw(uint32_t pass, uint32_t index) {
     const uint32_t part = s_cursor++;
     const Part& drawn = s_drawn[part];
 
-    if (!renderer.CanDraw(part)) {
+    if (s_fails || !renderer.CanDraw(part)) {
         return 0;
     }
 

@@ -57,6 +57,8 @@ class BuildingScene {
     uint32_t AddSurface(const BuildingMaterial& material, EGxBlend blend, std::span<const uint32_t> textures, const SurfaceUse& use);
     uint32_t AddLight(const GroupLight& group);
 
+    /// What Prepare asks of a picture, by whether the sun has maps.
+    static void FindQuality(bool hasSunMaps, ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways);
     void Prepare(BuildingRenderer& renderer, std::span<const BuildingPart> parts);
     bool IsPrepared() const { return this->m_isPrepared; }
     /// The frame of the view, with its fogs, for what else stands on the ground: good until the next Open.
