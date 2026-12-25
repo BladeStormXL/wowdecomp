@@ -534,6 +534,12 @@ int main(int argc, char** argv) {
         wrong += failed;
     }
 
+    {
+        const uint32_t failed = RunFogChecks();
+        printf("checks on the fog: %u wrong\n", failed);
+        wrong += failed;
+    }
+
     if (!arguments.folder.empty()) {
         if (ContainersOf(arguments.folder).empty()) {
             printf("no container in %s\n", arguments.folder.string().c_str());
@@ -559,6 +565,9 @@ int main(int argc, char** argv) {
             const uint32_t failedList = RunListFolderChecks(arguments.folder, arguments.validatorDll, arguments.threads);
             printf("checks on the list of programs with the folder: %u wrong\n", failedList);
             wrong += failedList;
+            const uint32_t failedFog = RunFogFolderChecks(arguments.folder, Validator(arguments.validatorDll));
+            printf("checks on the fog's programs of the folder: %u wrong\n", failedFog);
+            wrong += failedFog;
             wrong += RunFolder(arguments);
         } else {
             DamagedOptions options;

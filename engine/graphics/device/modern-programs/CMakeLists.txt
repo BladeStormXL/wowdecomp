@@ -23,6 +23,8 @@ add_library(ModernPrograms STATIC
     Scene.cpp
     Scene.h
     SceneBlocks.h
+    ScreenFog.cpp
+    ScreenFog.h
     SpirvBarycentrics.cpp
     SpirvBarycentrics.h
     SpirvBones.cpp

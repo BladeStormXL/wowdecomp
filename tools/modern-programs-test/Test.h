@@ -192,6 +192,22 @@ uint32_t RunListChecks();
 uint32_t RunListFolderChecks(const std::filesystem::path& folder, const std::string& validatorDll, unsigned threads);
 
 /**
+ * The checks of the fog grid and of the fog over the screen: the pictures by setting, the steps of a frame, the blend with the
+ * frame before and when it starts again, the places of what the blocks hold, the records, and the bodies of a file.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunFogChecks();
+
+/**
+ * With a player's files: every program the fog names is in the folder, translates for its stage, is valid, reads what its
+ * record gives and no other register.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunFogFolderChecks(const std::filesystem::path& folder, const Validator& validator);
+
+/**
  * The checks on small programs written in the test and compiled when it runs: what the layout has no place for is
  * refused, and a translated program reads the record of its draw, at the bytes of the layout, from the binding of
  * its stage.
