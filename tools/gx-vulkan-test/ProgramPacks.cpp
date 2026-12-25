@@ -947,6 +947,8 @@ void CheckRepairs() {
         }
 
         programs[2][programs[2].size() - 9] ^= std::byte{ 1 };
+        // Bytes behind the end a program gives are no damage: files of the game have them.
+        programs[4].resize(programs[4].size() + 13, std::byte{ 0x33 });
         file = ModernProgramsTest::MakeContainer(programs, entries);
     }
 

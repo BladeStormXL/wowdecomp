@@ -758,6 +758,9 @@ uint32_t Making::Make(const Work& work, uint32_t option, std::span<const std::by
         return ProgramPack::NO_RECORD;
     }
 
+    // Of the bytes the program says it has: a container may give some more behind them, which are no part of it.
+    program = program.first(key.programBytes);
+
     if (!ModernPrograms::ComputeProgramDigest(program, digest) || digest != key.digest) {
         this->MarkDamaged(work, "the program does not match its digest");
         return ProgramPack::NO_RECORD;
