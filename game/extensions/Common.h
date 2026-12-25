@@ -189,6 +189,7 @@ namespace ExtensionTables {
     void KeptContextClosed();
     void WidgetsContextClosed();
     void ObjectsContextClosed();
+    void XmlContextClosed();
     void ProgressForget();
     void ShadersForget();
 }

@@ -384,6 +384,7 @@ namespace ExtensionTables {
         KeptContextClosed();
         WidgetsContextClosed();
         ObjectsContextClosed();
+        XmlContextClosed();
     }
 
     void InterfacePublish() {
