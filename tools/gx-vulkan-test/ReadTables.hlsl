@@ -79,10 +79,10 @@ void PutShadow(ShadowGpu shadow) {
     Put(shadow.mapDirection);
     Put(shadow.texelSize);
     Put(shadow.rule);
+    Put(shadow.fitted);
 
-    for (uint i = 0; i < 3; i++) {
-        Put(shadow.spare[i]);
-    }
+    Put(shadow.softRadius);
+    Put(shadow.spare);
 }
 
 void PutLight(LightGpu light) {

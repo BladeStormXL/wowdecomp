@@ -307,5 +307,5 @@ class SI2 {
     static int32_t ZoneSoundsUpdate(const void* data, void* param);
 };
 
-class CGItem_C;
-SI2_RESULT SndInterfacePlayItemSound(ITEMSOUNDTYPE type, CGItem_C* item);
+class Item;
+SI2_RESULT SndInterfacePlayItemSound(ITEMSOUNDTYPE type, Item item);

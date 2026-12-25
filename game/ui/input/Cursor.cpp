@@ -7,7 +7,7 @@
 #include "engine/ui/script/FrameScript.h"
 #include "game/ui/framework/Types.h"
 #include "game/entities/objects/WGUID.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/data/db/DBClient.h"
 #include "game/ui/loot/LootFrame.h"
@@ -239,7 +239,7 @@ void CursorGrabVirtualItem(int32_t displayId) {
         }
 
         char fileName[260];
-        SStrPrintf(fileName, sizeof(fileName), "%s%s%s", path, separator, CGItem_C::GetInventoryArt(displayId));
+        SStrPrintf(fileName, sizeof(fileName), "%s%s%s", path, separator, Items::GetInventoryArt(displayId));
         PIXEL_FORMAT format = PIXEL_ARGB8888;
         s_cursorItemMips = TextureLoadImage(fileName, &s_cursorItemMipsWidth, &s_cursorItemMipsHeight, &format, nullptr, nullptr, nullptr, 0);
     }
@@ -316,11 +316,11 @@ void CursorSetHeldItem(WOWGUID item) {
         s_cursorItemMipsHeight = 0;
     }
 
-    CGItem_C* itemObject = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__));
+    Item itemObject = Item::Find(item);
 
     if (itemObject) {
         const char* path = ClientDBStringLookup(SLOOKUP_INVENTORYICONPATH);
-        const char* art = itemObject->GetInventoryArt();
+        const char* art = Items::GetInventoryArt(itemObject);
         const char* separator = "\\";
 
         if (!path || !*path || !art || !*art) {

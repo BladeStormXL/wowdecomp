@@ -4,7 +4,7 @@
 #include "engine/sound/SoundEngine.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/ItemGroupSoundsRec.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/sound/SoundInterface2.h"
 #include "engine/math/crandom.h"
 #include "game/entities/units/Unit_C.h"
@@ -15,11 +15,11 @@ static float s_taxiFidgetElapsed;
 static float s_taxiFidgetDelay;
 
 
-SI2_RESULT SndInterfacePlayItemSound(ITEMSOUNDTYPE soundType, CGItem_C* itemPtr) {
+SI2_RESULT SndInterfacePlayItemSound(ITEMSOUNDTYPE soundType, Item itemPtr) {
     STORM_ASSERT(soundType < NUM_ITEMSOUNDS);
     STORM_ASSERT(itemPtr);
 
-    if (itemPtr->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
+    if (itemPtr.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
         if (soundType == ITEMSOUND_DROP) {
             return SI2::PlaySoundKit("(DONOTRENAME)WrappedItemDrop", nullptr, nullptr, nullptr);
         }
@@ -27,7 +27,7 @@ SI2_RESULT SndInterfacePlayItemSound(ITEMSOUNDTYPE soundType, CGItem_C* itemPtr)
         return SI2::PlaySoundKit("(DONOTRENAME)WrappedItemPickup", nullptr, nullptr, nullptr);
     }
 
-    const ItemGroupSoundsRec* sounds = itemPtr->GetItemGroupSounds();
+    const ItemGroupSoundsRec* sounds = itemPtr.State().m_groupSounds;
 
     if (sounds) {
         return SI2::PlaySoundKit(sounds->m_sound[soundType], nullptr, nullptr, nullptr, 0, nullptr, 1, 0);

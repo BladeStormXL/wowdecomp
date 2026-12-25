@@ -16,7 +16,7 @@
 #include "game/spells/SpellEnums.h"
 #include "game/spells/SpellTable.h"
 #include "game/spells/Spell_C.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/UnitCombatLog_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -1235,7 +1235,7 @@ void CGSpellBook::AddSpellToNameCache(int32_t spellId, BOOL isPet) {
         entry->m_spells.LinkToTail(node);
     }
 
-    CGItem_C::RemoveNameFromCache(spell.m_name_lang);
+    Items::RemoveNameFromCache(spell.m_name_lang);
 }
 
 void CGSpellBook::UpdateSelection() {

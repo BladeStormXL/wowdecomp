@@ -17,15 +17,12 @@
 #include "engine/storm/storm.h"
 #include "game/network/connection/NetClient.h"
 #include "game/entities/items/Container.h"
-#include "game/entities/corpses/Corpse.h"
-#include "game/entities/objects/DynamicObject.h"
 #include "game/entities/game-objects/GameObject.h"
 #include "game/entities/items/Item.h"
-#include "game/entities/items/Container_C.h"
-#include "game/entities/corpses/Corpse_C.h"
-#include "game/entities/objects/DynamicObject_C.h"
+#include "game/entities/corpses/Corpses.h"
+#include "game/entities/objects/DynamicObjects.h"
 #include "game/entities/game-objects/GameObject_C.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
@@ -55,7 +52,7 @@ static uint32_t s_objHeapIds[NUM_CLIENT_OBJECT_TYPES];
 
 static int32_t s_heapsAllocated;
 
-static const char* s_objNames[NUM_CLIENT_OBJECT_TYPES] = { "CGObject_C", "CGItem_C", "CGContainer_C", "CGUnit_C", "CGPlayer_C", "CGGameObject_C", "CGDynamicObject_C", "CGCorpse_C" };
+static const char* s_objNames[NUM_CLIENT_OBJECT_TYPES] = { "CGObject_C", "Item", "Container", "CGUnit_C", "CGPlayer_C", "CGGameObject_C", "DynamicObject", "Corpse" };
 
 static const uint32_t s_objHeapSize[NUM_CLIENT_OBJECT_TYPES] = { 0, 512, 32, 64, 64, 64, 32, 32 };
 
@@ -63,13 +60,13 @@ static const uint32_t s_objDwordCount[NUM_CLIENT_OBJECT_TYPES] = { OBJECT_FIELDS
 
 uint32_t s_objTotalSize[NUM_CLIENT_OBJECT_TYPES] = {
     sizeof(CGObject_C) + sizeof(CGObjectData) + CGObject::TotalFieldsSaved() * sizeof(uint32_t),
-    sizeof(CGItem_C) + sizeof(CGObjectData) + sizeof(CGItemData) + CGItem::TotalFieldsSaved() * sizeof(uint32_t),
-    sizeof(CGContainer_C) + sizeof(CGObjectData) + sizeof(CGItemData) + sizeof(CGContainerData) + CGContainer::TotalFieldsSaved() * sizeof(uint32_t),
+    sizeof(CGObject_C) + sizeof(ItemFields) + ItemFields::TotalFieldsSaved() * sizeof(uint32_t),
+    sizeof(CGObject_C) + sizeof(ContainerFields) + ContainerFields::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGUnit_C) + sizeof(CGObjectData) + sizeof(CGUnitData) + CGUnit::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGPlayer_C) + sizeof(CGObjectData) + sizeof(CGUnitData) + sizeof(CGPlayerData) + CGPlayer::TotalRemoteFieldsSaved() * sizeof(uint32_t),
     sizeof(CGGameObject_C) + sizeof(CGObjectData) + sizeof(CGGameObjectData) + CGGameObject::TotalFieldsSaved() * sizeof(uint32_t),
-    sizeof(CGDynamicObject_C) + sizeof(CGObjectData) + sizeof(CGDynamicObjectData) + CGDynamicObject::TotalFieldsSaved() * sizeof(uint32_t),
-    sizeof(CGCorpse_C) + sizeof(CGObjectData) + sizeof(CGCorpseData) + CGCorpse::TotalFieldsSaved() * sizeof(uint32_t),
+    sizeof(CGObject_C) + sizeof(DynamicObjectFields) + DynamicObjectFields::TotalFieldsSaved() * sizeof(uint32_t),
+    sizeof(CGObject_C) + sizeof(CorpseFields) + CorpseFields::TotalFieldsSaved() * sizeof(uint32_t),
 };
 
 static uint32_t GetObjectTypeFieldByteOffset(OBJECT_TYPE_ID typeId) {
@@ -99,13 +96,13 @@ static uint32_t GetObjectTypeFieldByteOffset(OBJECT_TYPE_ID typeId) {
 static uint32_t TypeDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, uint32_t dataOffset, uint32_t size) {
     switch (typeId) {
         case ID_ITEM: {
-            STORM_ASSERT(dataOffset < CGItem::GetDataSize());
-            return CGItem::DescriptorToMirrorOffset(dataOffset, size, 0, 0);
+            STORM_ASSERT(dataOffset < ItemFields::GetDataSize());
+            return ItemFields::DescriptorToMirrorOffset(dataOffset, size, 0);
         }
 
         case ID_CONTAINER: {
-            STORM_ASSERT(dataOffset < CGContainer::GetDataSize());
-            return CGContainer::DescriptorToMirrorOffset(dataOffset, size, 0, 0);
+            STORM_ASSERT(dataOffset < ContainerFields::GetDataSize());
+            return ContainerFields::DescriptorToMirrorOffset(dataOffset, size, 0);
         }
 
         case ID_UNIT: {
@@ -124,13 +121,13 @@ static uint32_t TypeDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, uint32_t dat
         }
 
         case ID_DYNAMICOBJECT: {
-            STORM_ASSERT(dataOffset < CGDynamicObject::GetDataSize());
-            return CGDynamicObject::DescriptorToMirrorOffset(dataOffset, size, 0, 0);
+            STORM_ASSERT(dataOffset < DynamicObjectFields::GetDataSize());
+            return DynamicObjectFields::DescriptorToMirrorOffset(dataOffset, size, 0);
         }
 
         case ID_CORPSE: {
-            STORM_ASSERT(dataOffset < CGCorpse::GetDataSize());
-            return CGCorpse::DescriptorToMirrorOffset(dataOffset, size, 0, 0);
+            STORM_ASSERT(dataOffset < CorpseFields::GetDataSize());
+            return CorpseFields::DescriptorToMirrorOffset(dataOffset, size, 0);
         }
 
         default: {
@@ -145,13 +142,13 @@ static void GetSavedFieldRange(OBJECT_TYPE_ID typeId, bool local, uint32_t* firs
     switch (typeId) {
         case ID_ITEM: {
             *first = CGObject::TotalFieldsSaved();
-            *end = CGItem::TotalFieldsSaved();
+            *end = ItemFields::TotalFieldsSaved();
             break;
         }
 
         case ID_CONTAINER: {
-            *first = CGItem::TotalFieldsSaved();
-            *end = CGContainer::TotalFieldsSaved();
+            *first = ItemFields::TotalFieldsSaved();
+            *end = ContainerFields::TotalFieldsSaved();
             break;
         }
 
@@ -175,13 +172,13 @@ static void GetSavedFieldRange(OBJECT_TYPE_ID typeId, bool local, uint32_t* firs
 
         case ID_DYNAMICOBJECT: {
             *first = CGObject::TotalFieldsSaved();
-            *end = CGDynamicObject::TotalFieldsSaved();
+            *end = DynamicObjectFields::TotalFieldsSaved();
             break;
         }
 
         case ID_CORPSE: {
             *first = CGObject::TotalFieldsSaved();
-            *end = CGCorpse::TotalFieldsSaved();
+            *end = CorpseFields::TotalFieldsSaved();
             break;
         }
 
@@ -504,13 +501,10 @@ static int32_t SkipPartialObjectUpdate(CDataStore* msg) {
 
 static void InitObject(CGObject_C* object, const CClientObjCreate& create, uint32_t time) {
     switch (object->m_typeId) {
-        case ID_ITEM: {
-            new (object) CGItem_C(time, create);
-            break;
-        }
-
+        case ID_ITEM:
         case ID_CONTAINER: {
-            new (object) CGContainer_C(time, create);
+            new (object) CGObject_C(time, create);
+            Items::Born(object);
             break;
         }
 
@@ -533,13 +527,15 @@ static void InitObject(CGObject_C* object, const CClientObjCreate& create, uint3
         }
 
         case ID_DYNAMICOBJECT: {
-            new (object) CGDynamicObject_C(time, create);
+            new (object) CGObject_C(time, create);
+            DynamicObjects::Born(object, create);
             object->AddWorldObject();
             break;
         }
 
         case ID_CORPSE: {
-            new (object) CGCorpse_C(time, create);
+            new (object) CGObject_C(time, create);
+            Corpses::Born(object, create);
             object->AddWorldObject();
             break;
         }
@@ -553,14 +549,26 @@ static void DestroyRemovedObject(CGObject_C* object) {
 
     // What the object was made as decides, not its type field, which a packet fills.
     switch (object->m_typeId) {
-        case ID_OBJECT:
         case ID_ITEM:
-        case ID_CONTAINER:
+        case ID_CONTAINER: {
+            Items::Dying(Item::From(object));
+            object->~CGObject_C();
+            break;
+        }
+        case ID_OBJECT:
         case ID_UNIT:
         case ID_PLAYER:
-        case ID_GAMEOBJECT:
-        case ID_DYNAMICOBJECT:
+        case ID_GAMEOBJECT: {
+            object->~CGObject_C();
+            break;
+        }
+        case ID_DYNAMICOBJECT: {
+            DynamicObjects::Dying(DynamicObject::From(object));
+            object->~CGObject_C();
+            break;
+        }
         case ID_CORPSE: {
+            Corpses::Dying(Corpse::From(object));
             object->~CGObject_C();
             break;
         }
@@ -593,13 +601,13 @@ static uint32_t ObjDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, int32_t local
     switch (typeId) {
         case ID_CONTAINER: {
             if (offset >= 0x100) {
-                return CGContainer::DescriptorToMirrorOffset(offset, size, 0, 0x100);
+                return ContainerFields::DescriptorToMirrorOffset(offset, size, 0x100);
             }
         }
 
         case ID_ITEM: {
             if (offset >= 0x18) {
-                return CGItem::DescriptorToMirrorOffset(offset, size, 0, 0x18);
+                return ItemFields::DescriptorToMirrorOffset(offset, size, 0x18);
             }
 
             break;
@@ -629,7 +637,7 @@ static uint32_t ObjDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, int32_t local
 
         case ID_DYNAMICOBJECT: {
             if (offset >= 0x18) {
-                return CGDynamicObject::DescriptorToMirrorOffset(offset, size, 0, 0x18);
+                return DynamicObjectFields::DescriptorToMirrorOffset(offset, size, 0x18);
             }
 
             break;
@@ -637,7 +645,7 @@ static uint32_t ObjDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, int32_t local
 
         case ID_CORPSE: {
             if (offset >= 0x18) {
-                return CGCorpse::DescriptorToMirrorOffset(offset, size, 0, 0x18);
+                return CorpseFields::DescriptorToMirrorOffset(offset, size, 0x18);
             }
 
             break;
@@ -645,6 +653,14 @@ static uint32_t ObjDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, int32_t local
     }
 
     return (offset & 3) + 4 * CGObject::GetSavedIndexFromDataIndex(offset >> 2, (size + 3) >> 2, local);
+}
+
+// For an object that is a CGObject_C and nothing more: its fields follow it in its block, then what is saved of them.
+static void SetupFieldsBehind(CGObject_C* object, uint32_t size) {
+    void* behind = object + 1;
+    uint32_t* storage = static_cast<uint32_t*>(behind);
+    object->SetStorage(storage, storage + size / sizeof(uint32_t));
+    memset(storage, 0, size);
 }
 
 static void SetupObjectStorage(CGObject_C* object, OBJECT_TYPE_ID typeId, WOWGUID guid) {
@@ -660,18 +676,12 @@ static void SetupObjectStorage(CGObject_C* object, OBJECT_TYPE_ID typeId, WOWGUI
         }
 
         case ID_ITEM: {
-            uint32_t size = sizeof(CGObjectData) + sizeof(CGItemData);
-            uint32_t* storage = reinterpret_cast<uint32_t*>(base + sizeof(CGItem_C));
-            static_cast<CGItem_C*>(object)->SetStorage(storage, reinterpret_cast<uint32_t*>(base + sizeof(CGItem_C) + size));
-            memset(storage, 0, size);
+            SetupFieldsBehind(object, sizeof(ItemFields));
             break;
         }
 
         case ID_CONTAINER: {
-            uint32_t size = sizeof(CGObjectData) + sizeof(CGItemData) + sizeof(CGContainerData);
-            uint32_t* storage = reinterpret_cast<uint32_t*>(base + sizeof(CGContainer_C));
-            static_cast<CGContainer_C*>(object)->SetStorage(storage, reinterpret_cast<uint32_t*>(base + sizeof(CGContainer_C) + size));
-            memset(storage, 0, size);
+            SetupFieldsBehind(object, sizeof(ContainerFields));
             break;
         }
 
@@ -708,18 +718,12 @@ static void SetupObjectStorage(CGObject_C* object, OBJECT_TYPE_ID typeId, WOWGUI
         }
 
         case ID_DYNAMICOBJECT: {
-            uint32_t size = sizeof(CGObjectData) + sizeof(CGDynamicObjectData);
-            uint32_t* storage = reinterpret_cast<uint32_t*>(base + sizeof(CGDynamicObject_C));
-            static_cast<CGDynamicObject_C*>(object)->SetStorage(storage, reinterpret_cast<uint32_t*>(base + sizeof(CGDynamicObject_C) + size));
-            memset(storage, 0, size);
+            SetupFieldsBehind(object, sizeof(DynamicObjectFields));
             break;
         }
 
         case ID_CORPSE: {
-            uint32_t size = sizeof(CGObjectData) + sizeof(CGCorpseData);
-            uint32_t* storage = reinterpret_cast<uint32_t*>(base + sizeof(CGCorpse_C));
-            static_cast<CGCorpse_C*>(object)->SetStorage(storage, reinterpret_cast<uint32_t*>(base + sizeof(CGCorpse_C) + size));
-            memset(storage, 0, size);
+            SetupFieldsBehind(object, sizeof(CorpseFields));
             break;
         }
     }
@@ -1031,7 +1035,7 @@ static int32_t PostInitObject(uint32_t time, CDataStore* msg, bool reenable) {
 
         case ID_ITEM:
         case ID_CONTAINER: {
-            static_cast<CGItem_C*>(object)->PostInit(time, create, reenable);
+            Items::PostInit(Item::From(object), time, create, reenable);
             break;
         }
 
@@ -1051,12 +1055,12 @@ static int32_t PostInitObject(uint32_t time, CDataStore* msg, bool reenable) {
         }
 
         case ID_DYNAMICOBJECT: {
-            static_cast<CGDynamicObject_C*>(object)->PostInit(time, create, reenable);
+            DynamicObjects::PostInit(DynamicObject::From(object), time, create, reenable);
             break;
         }
 
         case ID_CORPSE: {
-            static_cast<CGCorpse_C*>(object)->PostInit(time, create, reenable);
+            Corpses::PostInit(Corpse::From(object), time, create, reenable);
             break;
         }
 

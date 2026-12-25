@@ -116,6 +116,7 @@ struct ShadowGpu {
     /// Texture words: depth textures, or ones whose red holds the depth.
     uint maps[4];
     /// A plane, its normal up: from its height to one unit over it, the near map stops giving a shadow. All zero for none.
+    /// With GXVK_SHADOW_FITTED, which cuts nothing: the distance along the view up to which each map is read.
     float4 cutoff;
     /// The one the maps were drawn along, of length 1. Not that of the light: the game keeps the shadows from getting too long.
     float3 mapDirection;
@@ -123,7 +124,14 @@ struct ShadowGpu {
     float texelSize;
     /// GXVK_SHADOW_*: which maps are read, and how.
     uint rule;
-    uint spare[3];
+    /// With GXVK_SHADOW_FITTED: how many maps there are, then 8 for a soft edge and 16 for two maps mixed where they meet. With
+    /// GXVK_SHADOW_NEAR: 1 for the map of inside that is beside fitted ones, whose toMap[1] gives a place in it from a place in
+    /// the first of those.
+    uint fitted;
+    /// With a soft edge of GXVK_SHADOW_FITTED: the radius of the disc that is read, in yards. The same in every map, so that an
+    /// edge is as wide on both sides of where two maps meet.
+    float softRadius;
+    float spare;
 };
 
 /// A light setting: a frame has many.

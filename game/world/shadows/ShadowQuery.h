@@ -14,6 +14,10 @@ extern CVar* g_shadowCull;
 extern CVar* g_shadowScissor;
 extern CVar* g_shadowInstancing;
 extern CVar* g_shadowStaticMaps;
+extern CVar* g_shadowFitView;
+extern CVar* g_shadowMaps;
+extern CVar* g_shadowTextureSize;
+extern CVar* g_shadowSoft;
 
 struct ShadowQueryBuffers {
     uint32_t m_groupCount;
@@ -40,6 +44,8 @@ class CShadowQuery {
     static void QueryMapObjDefsBand(CShadowCacheQueryData& data, int32_t band);
     static void QueryTerrainBand(CShadowCacheQueryData& data, int32_t band);
     static uint8_t s_stamp;
+    /// The depth bias by slope of the draws into a map, in texels: set before RenderCasters and RenderCallback.
+    static float s_slopeBias;
     static void Clear(CGxTex* target, CGxTex* depthTarget, float* rect);
     /// The chunks a box is over.
     static void GetChunkRect(const CAaBox& box, CiRect& rect);

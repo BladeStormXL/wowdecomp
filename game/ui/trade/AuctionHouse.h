@@ -7,7 +7,7 @@
 #include "game/network/Types.h"
 
 class CDataStore;
-class CGItem_C;
+class Item;
 struct lua_State;
 enum ITEM_CLASS : int32_t;
 
@@ -200,7 +200,7 @@ class CGAuctionHouse {
     static void InitializeGame();
     static void ShutdownGame();
     static uint8_t m_auctionsTabShowing;
-    static bool IsSellItemValid(CGItem_C* item, BOOL showError);
+    static bool IsSellItemValid(Item item, BOOL showError);
     static void GetSellItem(WOWGUID* item, WOWGUID* container, uint8_t* slot);
     static void SetSellItem(WOWGUID item, WOWGUID container, uint8_t slot);
     static int32_t m_auctionHouseID;

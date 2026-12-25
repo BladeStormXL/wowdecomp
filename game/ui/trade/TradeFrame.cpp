@@ -6,7 +6,7 @@
 #include "engine/base/CDataStore.h"
 #include "game/network/Types.h"
 #include "game/network/client-services/ClientServices.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "engine/console/ConsoleVar.h"
 #include "game/data/cache/DBCacheInstances.h"
@@ -163,8 +163,8 @@ int32_t CGTradeInfo::SetPlayerItem(uint32_t slot, WOWGUID item, WOWGUID containe
         }
 
         if (slot == TRADE_SLOT_NONTRADED) {
-            CGItem_C* object = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__));
-            bool bound = object && object->IsBound() && !object->IsBoundForTrade();
+            Item object = Item::Find(item);
+            bool bound = object && Items::IsBound(object) && !Items::IsBoundForTrade(object);
             FrameScript_SignalEvent(SCRIPT_EVENT_TRADE_POTENTIAL_BIND_ENCHANT, "%b", bound);
         }
     } else {
@@ -325,7 +325,7 @@ void CGTradeInfo::AddCursorItem(int32_t bound) {
     }
 }
 
-void CGTradeInfo::SetEnchantingItem(CGItem_C* item) {
+void CGTradeInfo::SetEnchantingItem(Item item) {
     if (CGTradeInfo::m_enchantingItem) {
         CGGameUI::UnlockItem(CGTradeInfo::m_enchantingItem);
         CGTradeInfo::m_enchantingItem = WOWGUID();
@@ -335,9 +335,9 @@ void CGTradeInfo::SetEnchantingItem(CGItem_C* item) {
         STORM_ASSERT(m_tradingPlayer);
 
         WOWGUID none = WOWGUID();
-        item->UseItem(&none, 0);
-        CGGameUI::LockItem(item->m_obj->m_guid);
-        CGTradeInfo::m_enchantingItem = item->m_obj->m_guid;
+        Items::UseItem(item, none, false);
+        CGGameUI::LockItem(item.Guid());
+        CGTradeInfo::m_enchantingItem = item.Guid();
     }
 }
 
@@ -459,11 +459,11 @@ void CGTradeInfo::SetTradePartner(WOWGUID partner, int32_t suppressMoneyEvent) {
 
             if (item && container) {
                 uint32_t index = 0;
-                CGItem_C* object = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__));
+                Item object = Item::Find(item);
 
-                if (object && object->IsBound()) {
+                if (object && Items::IsBound(object)) {
                     index = TRADE_SLOT_NONTRADED;
-                    FrameScript_SignalEvent(SCRIPT_EVENT_TRADE_POTENTIAL_BIND_ENCHANT, "%b", !object->IsBoundForTrade());
+                    FrameScript_SignalEvent(SCRIPT_EVENT_TRADE_POTENTIAL_BIND_ENCHANT, "%b", !Items::IsBoundForTrade(object));
                 }
 
                 Trade_C_AddItem(item, container, static_cast<uint8_t>(slot), static_cast<uint8_t>(index));
@@ -628,16 +628,16 @@ void CGTradeInfo::HandleTradeMessage(TRADE_STATUS status, int32_t bagResult, int
 }
 
 bool CGTradeInfo::AddPlayerItem(WOWGUID item, WOWGUID container, uint8_t slot) {
-    CGItem_C* object = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__));
+    Item object = Item::Find(item);
     uint32_t index = 0;
 
     if (!object) {
         return false;
     }
 
-    if (object->IsBound()) {
+    if (Items::IsBound(object)) {
         WOWGUID none = WOWGUID();
-        ItemStats_C* stats = g_itemDBCache.GetRecord(object->m_obj->m_entryID, none, nullptr, nullptr, false);
+        ItemStats_C* stats = g_itemDBCache.GetRecord(object.Entry(), none, nullptr, nullptr, false);
 
         if (stats && stats->m_bonding == ITEM_BINDING::ITEM_BINDING_QUEST) {
             CGGameUI::DisplayError(ERR_TRADE_QUEST_ITEM);
@@ -657,8 +657,8 @@ bool CGTradeInfo::AddPlayerItem(WOWGUID item, WOWGUID container, uint8_t slot) {
         }
     }
 
-    if (object->m_obj->m_type & TYPE_CONTAINER) {
-        const CGBag_C* bag = object->GetBag();
+    if (object.IsBag()) {
+        const CGBag_C* bag = object.Bag();
 
         if (bag) {
             if (bag->GetNumItems()) {
@@ -804,7 +804,7 @@ static int32_t Script_GetTradePlayerItemLink(lua_State* L) {
 
     uint32_t index = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
     WOWGUID guid = index > TRADE_SLOT_NONTRADED ? WOWGUID() : CGTradeInfo::m_playerItems[index];
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(guid);
 
     if (!item) {
         return 0;
@@ -860,7 +860,7 @@ static int32_t Script_ClickTradeButton(lua_State* L) {
         if (item) {
             CGTradeInfo::SetPlayerItem(slot, WOWGUID(), WOWGUID(), 0);
             CGGameUI::UnlockItem(item);
-            CGItem_C* object = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__));
+            Item object = Item::Find(item);
 
             if (object) {
                 SndInterfacePlayItemSound(ITEMSOUND_DROP, object);
@@ -882,12 +882,12 @@ static int32_t Script_ClickTradeButton(lua_State* L) {
     WOWGUID cursorContainer;
     uint32_t cursorSlot;
     CGGameUI::GetCursorItem(cursorItem, cursorContainer, cursorSlot);
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(cursorItem, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(cursorItem);
 
     if (slot < NUM_TRADED_ITEM_SLOTS && item) {
-        if (item->IsPermanentlyBoundForTrade()) {
+        if (Items::IsPermanentlyBoundForTrade(item)) {
             WOWGUID none = WOWGUID();
-            ItemStats_C* stats = g_itemDBCache.GetRecord(item->m_obj->m_entryID, none, nullptr, nullptr, false);
+            ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), none, nullptr, nullptr, false);
 
             if (stats && stats->m_bonding == ITEM_BINDING::ITEM_BINDING_QUEST) {
                 CGGameUI::DisplayError(ERR_TRADE_QUEST_ITEM);
@@ -898,13 +898,13 @@ static int32_t Script_ClickTradeButton(lua_State* L) {
             return 0;
         }
 
-        if (item->HasSoulboundEnchant()) {
+        if (Items::HasSoulboundEnchant(item)) {
             CGGameUI::DisplayError(ERR_TRADE_TEMP_ENCHANT_BOUND);
             return 0;
         }
 
-        if (item->m_obj->m_type & TYPE_CONTAINER) {
-            CGBag_C* bag = item->GetBag();
+        if (item.IsBag()) {
+            CGBag_C* bag = item.Bag();
 
             if (bag) {
                 if (bag->GetNumItems()) {
@@ -958,10 +958,10 @@ static int32_t Script_GetTradeTargetItemInfo(lua_State* L) {
     }
 
     char name[256];
-    CGItem_C::BuildItemName(name, sizeof(name), itemId, CGTradeInfo::m_targetRandomPropertyID[index]);
+    Items::BuildItemName(name, sizeof(name), itemId, CGTradeInfo::m_targetRandomPropertyID[index]);
     lua_pushstring(L, name);
     char texture[260];
-    CGItem_C::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
+    Items::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
     lua_pushstring(L, texture);
     lua_pushnumber(L, CGTradeInfo::m_targetCount[index]);
     lua_pushnumber(L, stats->m_inventoryType ? static_cast<int32_t>(stats->m_quality) : -1);
@@ -999,7 +999,7 @@ static int32_t Script_GetTradePlayerItemInfo(lua_State* L) {
 
     uint32_t index = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
     WOWGUID guid = index > TRADE_SLOT_NONTRADED ? WOWGUID() : CGTradeInfo::m_playerItems[index];
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(guid);
 
     if (!item) {
         lua_pushnil(L);
@@ -1011,14 +1011,14 @@ static int32_t Script_GetTradePlayerItemInfo(lua_State* L) {
     }
 
     char name[256];
-    item->GetFullItemName(name, sizeof(name));
+    Items::GetFullItemName(item, name, sizeof(name));
     lua_pushstring(L, name);
     char texture[260];
-    item->GetInventoryArtPath(texture, sizeof(texture));
+    Items::GetInventoryArtPath(item, texture, sizeof(texture));
     lua_pushstring(L, texture);
-    lua_pushnumber(L, item->m_item->m_itemFieldStackCount);
+    lua_pushnumber(L, item.Fields().m_itemFieldStackCount);
     WOWGUID requester = ClntObjMgrGetActivePlayer();
-    ItemStats_C* stats = g_itemDBCache.GetRecord(item->m_obj->m_entryID, requester, &TradeItemStatsCallback, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), requester, &TradeItemStatsCallback, nullptr, false);
     lua_pushnumber(L, stats && stats->m_inventoryType ? static_cast<int32_t>(stats->m_quality) : -1);
 
     if (index == TRADE_SLOT_NONTRADED) {

@@ -19,7 +19,7 @@
 #include "engine/storm/crypto/MD5.h"
 #include "third-party/lua-5.1/src/lua.h"
 #include "game/entities/items/Bag_C.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/input/InputControl.h"
@@ -1002,7 +1002,7 @@ int32_t CGUIBindings::ExecKey(uint32_t modifiers, const char* key, BOOL isDown, 
         result = 1;
     } else if (!SStrCmpI(command, "ITEM ", 5)) {
         CGPlayer_C* player;
-        CGItem_C* item;
+        Item item;
 
         if (!isDown && (player = ClntObjMgrGetActivePlayerObj()) != nullptr && (item = player->m_bag.FindItemByName(command + 5, 0)) != nullptr) {
             WOWGUID target = {};
@@ -1013,7 +1013,7 @@ int32_t CGUIBindings::ExecKey(uint32_t modifiers, const char* key, BOOL isDown, 
                 target = CGGameUI::m_focusTarget;
             }
 
-            item->UseItem(&target, 0);
+            Items::UseItem(item, target, false);
         }
 
         result = 1;

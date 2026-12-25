@@ -92,6 +92,8 @@ struct GxVideoMemory {
     uint32_t looks = 0;
     /// The milliseconds during which frames were made, at the last look.
     uint32_t clock = 0;
+    /// How many targets the memory of the card did not take, since the client started.
+    uint32_t targetsOffCard = 0;
     /// There is little left: what the picture does without is not kept.
     bool isShort = false;
     /// The window has the focus: without it the budget may be low for as long as another program is in front.
@@ -232,6 +234,11 @@ class CGxDevice {
      * target.
      */
     virtual void DeviceCopyDepth(CGxTex* source, CGxTex* dest, const DepthCopy* copies, uint32_t count);
+    /**
+     * The depth bias by slope of the draws from now on, for the draws into a shadow map: what is added to a depth, times how
+     * much the depth changes from one texel of the target to the next. 0 for none, which every other draw wants.
+     */
+    virtual void DeviceSetDepthSlopeBias(float texels);
     virtual void DeviceOverride(EGxOverride override, uint32_t value);
     virtual void AddTextureRecreationCallback(GxDeviceCallback callback);
     virtual void RemoveTextureRecreationCallback(GxDeviceCallback callback);
