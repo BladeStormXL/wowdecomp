@@ -1,5 +1,6 @@
 #include "engine/graphics/device/vulkan/PlayerProgramSetup.h"
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstring>
 #include <map>
@@ -70,18 +71,15 @@ const ProgramFolder* FolderOf(std::string_view lowerName) {
 }
 
 /**
- * Every set of options the programs of a file are translated with. The normal ones for every file; a use that asks for
- * others (the bones apart, the maps of the sun) adds its own here, from what the library of the programs says of the file.
+ * Every set of options the programs of a file are translated with: what the list of the library says of the file with the
+ * choices of this client, which for a file the library does not name is these choices alone. No file is left out.
  */
-std::vector<ModernPrograms::TranslateOptions> OptionsOf(std::string_view lowerName, Stage stage) {
-    static_cast<void>(lowerName);
-
-    // No draw numbers the record of a compute program: its number comes apart.
-    if (stage == Stage::Compute) {
-        return { TranslatedPrograms::COMPUTE_OPTIONS };
-    }
-
-    return { TranslatedPrograms::NORMAL_OPTIONS };
+std::vector<ModernPrograms::TranslateOptions> OptionsOf(std::string_view lowerName, const ProgramFolder& folder) {
+    // As the library names a file: no folder, no extension.
+    const std::string_view container = lowerName.substr(folder.path.size(), lowerName.size() - folder.path.size() - 4);
+    std::array<ModernPrograms::TranslateOptions, ModernPrograms::MAX_OPTIONS_OF_A_CONTAINER> options;
+    const uint32_t count = ModernPrograms::ListOptions(TranslatedPrograms::CHOICES, container, folder.stage, options);
+    return { options.begin(), options.begin() + count };
 }
 
 /** A file of programs by its name, with what every place that holds the name says of it without the file being opened. */
@@ -393,7 +391,10 @@ ProgramSetup::Result PreparePlayerPrograms(const std::function<bool()>& cancelle
     for (const auto& [name, one] : listed.names) {
         // A name no place showed is opened to be known: it says nothing without that.
         const uint64_t seen = one.shown ? std::max<uint64_t>(one.seen + listed.unlisted, 1) : 0;
-        files.push_back({ name, one.stage, seen, OptionsOf(name, one.stage) });
+
+        if (const ProgramFolder* const folder = FolderOf(name)) {
+            files.push_back({ name, one.stage, seen, OptionsOf(name, *folder) });
+        }
     }
 
     ProgramSetup::Job job;
@@ -429,7 +430,7 @@ ProgramSetup::Result PreparePlayerPrograms(const std::function<bool()>& cancelle
             CGxDevice::Log("Program pack: another client writes it, %u of %u files are still to do", result.filesToDo, result.files);
             break;
         default:
-            CGxDevice::Log("Program pack: %u of %u files done, %u programs: %u translated, %u known, %u taken from the old files, %u refused, %u left%s", result.filesToDo, result.files, result.programs,
+            CGxDevice::Log("Program pack: %u of %u files had programs to look at, %u programs: %u translated, %u known, %u taken from the old files, %u refused, %u left%s", result.filesToDo, result.files, result.programs,
                 result.translated, result.known, result.taken, result.refused, result.suspected,
                 result.outcome == ProgramSetup::Outcome::Stopped ? ", stopped by the player" : result.outcome == ProgramSetup::Outcome::NoDisk ? ", the disk refused a write" : "");
             CGxDevice::Log("Program pack: made in %.0f ms on %u threads: names %.0f, check %.0f; by all threads: files %.0f, inflating %.0f, translation %.0f, deflating %.0f, writing %.0f", listMs + result.wholeMs,

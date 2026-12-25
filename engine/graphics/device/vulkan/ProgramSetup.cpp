@@ -31,9 +31,6 @@ double MsSince(Clock::time_point start) {
 
 /// What is read of a file before its tables are known to be longer.
 constexpr size_t FIRST_BYTES = 64u << 10;
-/// Where the header of a file of programs says how many bytes stand before its blocks: the header and the tables.
-constexpr uint64_t TABLES_END_OFFSET = 28;
-constexpr uint32_t HEADER_BYTES = 40;
 
 /**
  * Some threads that do the items of a list together with the thread that asks, and wait for the next list. With one thread
@@ -881,18 +878,17 @@ bool ProgramSetup::StampOf(const ReadStart& readStart, const std::string& name, 
         return false;
     }
 
-    // The tables stand before the blocks. A file whose header says otherwise is told by its first bytes alone: it is no
-    // file of programs, and what the pack keeps of it is that it has none.
-    uint32_t tablesEnd = 0;
+    // The tables end inside the file, or the file is no file of programs: it is then told by its first bytes alone, and what
+    // the pack keeps of it is that it has none.
+    uint64_t tablesEnd = 0;
+    const bool isContainer = ModernPrograms::Container::TablesEnd(bytes, fileBytes, tablesEnd, nullptr);
 
-    if (bytes.size() >= HEADER_BYTES && ModernPrograms::ReadWord(bytes, TABLES_END_OFFSET, tablesEnd) && tablesEnd > bytes.size() && tablesEnd <= fileBytes) {
-        if (!readStart(name, tablesEnd, bytes, fileBytes)) {
-            return false;
-        }
+    if (isContainer && tablesEnd > bytes.size() && !readStart(name, tablesEnd, bytes, fileBytes)) {
+        return false;
     }
 
     stamp.fileBytes = static_cast<uint32_t>(fileBytes);
-    stamp.tablesHash = ankerl::unordered_dense::detail::hash_bytes(bytes.data(), std::min<size_t>(bytes.size(), std::max<size_t>(tablesEnd, HEADER_BYTES)));
+    stamp.tablesHash = ankerl::unordered_dense::detail::hash_bytes(bytes.data(), isContainer ? std::min<size_t>(bytes.size(), tablesEnd) : bytes.size());
     return true;
 }
 

@@ -568,6 +568,25 @@ void CheckStart() {
     result = ProgramSetup::Run(pack, list, job);
     Expect(result.outcome == Outcome::AllThere && !game.startReads, "after which no file is opened again");
     pack.Close();
+
+    // A file whose head gives tables far past its end: no more is asked of it than it has, and it holds no program.
+    Bytes& wrong = game.files[NameOf(Stage::Pixel, "wronghead")];
+    wrong = game.files[layout.files[0].name];
+    const uint32_t many = 0x7FFFFFF0;
+    memcpy(wrong.data() + 16, &many, sizeof(many));
+    memcpy(wrong.data() + 28, &many, sizeof(many));
+    list.push_back({ NameOf(Stage::Pixel, "wronghead"), Stage::Pixel, 0, { NORMAL } });
+    uint64_t mostAsked = 0;
+    const ProgramSetup::ReadStart readStart = job.readStart;
+    job.readStart = [&](const std::string& name, size_t most, Bytes& bytes, uint64_t& fileBytes) {
+        mostAsked = std::max<uint64_t>(mostAsked, most);
+        return readStart(name, most, bytes, fileBytes);
+    };
+    translator.calls = 0;
+    result = ProgramSetup::Run(pack, list, job);
+    Expect(result.outcome == Outcome::Made && !translator.calls && mostAsked <= (64u << 20) && pack.GetSource(NameOf(Stage::Pixel, "wronghead"), NORMAL.Key(), source) && source.entries.empty(),
+        "a file whose head gives tables past its end is asked for no more than a file can hold, and has no program");
+    pack.Close();
 }
 
 /// Cancelled, out of room, and written again without what is no longer used.

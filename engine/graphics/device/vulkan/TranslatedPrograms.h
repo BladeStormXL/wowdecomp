@@ -12,6 +12,7 @@
 #include <thread>
 #include <vector>
 #include "engine/graphics/device/modern-programs/Ground.h"
+#include "engine/graphics/device/modern-programs/ProgramList.h"
 #include "engine/graphics/device/modern-programs/Translate.h"
 
 namespace GxVk {
@@ -35,8 +36,8 @@ class TranslatedPrograms {
     static constexpr size_t MOST_FILE_BYTES = 64u << 20;
     /// The options of every draw that asks for no other.
     static constexpr ModernPrograms::TranslateOptions NORMAL_OPTIONS = { ModernPrograms::RecordForm::NumberedByDraw };
-    /// The options of a compute program, which no draw numbers.
-    static constexpr ModernPrograms::TranslateOptions COMPUTE_OPTIONS = { ModernPrograms::RecordForm::Numbered };
+    /// What this client chooses for all its programs: the list of the library gives the options of each from it.
+    static constexpr ModernPrograms::ListChoices CHOICES = { ModernPrograms::RecordForm::NumberedByDraw, false };
     /// How long the end of the client waits for a translation.
     static constexpr std::chrono::milliseconds MOST_END{ 2000 };
     /// A translation that takes longer than this does not end: the programs still asked for are answered as if they were not there.
@@ -61,11 +62,13 @@ class TranslatedPrograms {
      * The SPIR-V of a program, which is asked for by the first call. On one thread, always the same. A program of the pack is
      * answered by that call. An answer comes in the end, whatever becomes of the translator.
      *
-     * @param options  what the program is translated with; a translator given to the constructor is not told
+     * @param options  what the program is translated with; a translator given to the constructor is not told. Without them:
+     *     those the list of the library gives for the program with CHOICES, which are those it was translated with at the start
      * @return nothing while it is on its way; no words when there is no such program for this client. Words stay where they are as long
      *     as this object lives
      */
-    std::optional<std::span<const uint32_t>> Find(const ModernPrograms::ProgramName& program, const ModernPrograms::TranslateOptions& options = NORMAL_OPTIONS);
+    std::optional<std::span<const uint32_t>> Find(const ModernPrograms::ProgramName& program, const ModernPrograms::TranslateOptions& options);
+    std::optional<std::span<const uint32_t>> Find(const ModernPrograms::ProgramName& program);
 
     /** For the tests. */
     struct Counts {
