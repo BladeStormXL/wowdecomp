@@ -4,6 +4,7 @@
 #include <cstring>
 #include <new>
 #include <typeinfo>
+#include <vector>
 #include "engine/ui/xml/FrameXML.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/ui/frames/CLayoutFrame.h"
@@ -47,6 +48,9 @@ static void (*s_progressCallback)(float progress, void* param);
 static int32_t s_debugLevel;
 
 static TSHashTable<HashedNode, HASHKEY_STRI> s_virtualNodes;
+
+/** The nodes that are busy, the outermost first. */
+static std::vector<HashedNode*> s_busyNodes;
 
 static TSHashTable<FrameFactoryNode, HASHKEY_STRI> s_factories;
 
@@ -195,9 +199,33 @@ HashedNode::~HashedNode() {
     if (this->node) {
         delete this->node;
     }
+
+    if (this->replacement) {
+        delete this->replacement;
+    }
+}
+
+/** Releases the busy nodes down to `depth`, the innermost first. */
+static void ReleaseHashNodes(int32_t depth) {
+    while (s_busyNodes.size() > static_cast<size_t>(depth)) {
+        HashedNode* hashed = s_busyNodes.back();
+        s_busyNodes.pop_back();
+        hashed->busy = false;
+
+        if (hashed->replacement) {
+            delete hashed->node;
+            hashed->node = hashed->replacement;
+            hashed->taint = nullptr;
+            hashed->replacement = nullptr;
+        }
+    }
+
+    lua_hostdepth = static_cast<int32_t>(s_busyNodes.size());
 }
 
 void FrameXML_FreeHashNodes() {
+    s_busyNodes.clear();
+    lua_hostdepth = 0;
     s_virtualNodes.InternalClear(0);
 }
 
@@ -215,7 +243,14 @@ XMLNode* FrameXML_AcquireHashNode(const char* name, const char*& taint, bool& lo
 
     locked = hashed->busy;
     taint = hashed->taint;
-    hashed->busy = true;
+
+    if (!locked) {
+        hashed->busy = true;
+        s_busyNodes.push_back(hashed);
+        // A script error that jumps over the release is followed by this one.
+        lua_hostdepth = static_cast<int32_t>(s_busyNodes.size());
+        lua_hostunwind = ReleaseHashNodes;
+    }
 
     return hashed->node;
 }
@@ -223,7 +258,13 @@ XMLNode* FrameXML_AcquireHashNode(const char* name, const char*& taint, bool& lo
 void FrameXML_ReleaseHashNode(const char* name) {
     HashedNode* hashnode = s_virtualNodes.Ptr(name);
     STORM_ASSERT(hashnode);
-    hashnode->busy = false;
+
+    for (size_t depth = s_busyNodes.size(); depth > 0; depth--) {
+        if (s_busyNodes[depth - 1] == hashnode) {
+            ReleaseHashNodes(static_cast<int32_t>(depth - 1));
+            break;
+        }
+    }
 }
 
 void CFrameXMLStatus::Add(STATUS_TYPE severity, const char* format, ...) {
@@ -276,19 +317,13 @@ CSimpleFrame* FrameXML_CreateFrame(XMLNode* node, CSimpleFrame* parent, CStatus*
                     break;
                 }
 
-                HashedNode* hashed = s_virtualNodes.Ptr(inheritName);
+                const char* taint;
+                bool locked;
+                current = FrameXML_AcquireHashNode(inheritName, taint, locked);
 
-                if (hashed) {
-                    current = hashed->node;
-                    bool locked = hashed->busy;
-                    hashed->busy = true;
-
-                    if (current && !locked) {
-                        parentName = current->GetAttributeByName("parent");
-                        FrameXML_ReleaseHashNode(inheritName);
-                    }
-                } else {
-                    current = nullptr;
+                if (current && !locked) {
+                    parentName = current->GetAttributeByName("parent");
+                    FrameXML_ReleaseHashNode(inheritName);
                 }
             } while (inheritName[0]);
 
@@ -336,21 +371,26 @@ void FrameXML_StoreHashNode(XMLNode* node, const char* name, const char* taint, 
     HashedNode* hashed = s_virtualNodes.Ptr(name);
 
     if (hashed) {
-        // One that is being loaded stays: its nodes are read up to the end of the load.
-        if (!hashed->taint || taint || hashed->busy) {
+        if (!hashed->taint || taint || hashed->replacement) {
             status->Add(STATUS_WARNING, "Virtual object named %s already exists", name);
             return;
         }
 
-        if (hashed->node) {
+        // The nodes of one that is being loaded are read up to the end of the load.
+        if (hashed->busy) {
+            hashed->replacement = node;
+        } else {
             delete hashed->node;
         }
     } else {
         hashed = s_virtualNodes.New(name, 0, 0);
     }
 
-    hashed->node = node;
-    hashed->taint = taint;
+    if (!hashed->replacement) {
+        hashed->node = node;
+        hashed->taint = taint;
+    }
+
     node->Detach();
 
     if (s_debugLevel > 0) {
