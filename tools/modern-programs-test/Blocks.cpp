@@ -39,6 +39,8 @@ SceneFrame SomeFrame() {
     frame.clampSampler = 9;
     scene.black = 10;
     scene.grey = 11;
+    scene.white = 20;
+    scene.greyTwice = 21;
     scene.blackVolume = 12;
     scene.clampUSampler = 13;
     scene.clampVSampler = 14;

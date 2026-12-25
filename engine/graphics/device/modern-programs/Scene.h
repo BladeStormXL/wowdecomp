@@ -43,6 +43,10 @@ struct SceneFrame {
     /// programs bring the pictures to linear light before they double them.
     uint32_t black = 0;
     uint32_t grey = 0;
+    /// Two more, for the textures that a model lacks: 1 in all four numbers, and grey again with an alpha whose double is 1,
+    /// which is 0.5, or 0.218 (0.5 to the power 2.2) with Light::linear.
+    uint32_t white = 0;
+    uint32_t greyTwice = 0;
     /// A flat picture of three dimensions, black. Read by blended batches with the lightCells of a quality.
     uint32_t blackVolume = 0;
     /// Slots in the shared sampler array, for the materials that do not repeat: clamped along the first axis only, along

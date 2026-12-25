@@ -43,7 +43,7 @@ void ExpectOf(bool right, const char* what, uint32_t number) {
 
 constexpr std::byte UNTOUCHED{ 0xA5 };
 constexpr uint32_t REFUSED = 37;
-constexpr uint32_t NONE = MODEL_MAX_PICTURES;
+constexpr uint32_t NONE = MODEL_NOT_MOVED;
 constexpr ModelBlend BLENDS[] = { ModelBlend::Opaque, ModelBlend::CutOut, ModelBlend::Blended, ModelBlend::AddedWhole, ModelBlend::Added, ModelBlend::Multiplied, ModelBlend::MultipliedTwice, ModelBlend::AddedOver };
 constexpr ModelVertices VERTICES[] = { ModelVertices::Still, ModelVertices::OneBone, ModelVertices::FourBones, ModelVertices::InView };
 
@@ -278,6 +278,22 @@ void CheckChoice() {
         ExpectOf(entry(ModelBlend::Added, LightSource::Cells, true) == part.blendedByMaps, "a part switched off, blended with maps", number);
     }
 
+    // An opaque batch that writes no depth has the programs of a blended one, whatever the ways are.
+    for (const Part& part : PARTS) {
+        for (const ModelBlend blend : { ModelBlend::Opaque, ModelBlend::CutOut }) {
+            for (const LightSource lights : { LightSource::Screen, LightSource::Cells }) {
+                for (const bool maps : { false, true }) {
+                    ModelMaterial material = SomeMaterial(0x0010, 1, blend);
+                    material.writesDepth = false;
+                    ModelQuality quality;
+                    quality.*part.part = false;
+                    const uint32_t entry = PixelEntry(MakeModelKind(material, ModelVertices::OneBone, quality, { lights, maps }));
+                    ExpectOf(entry == (maps ? part.blendedByMaps : part.blended), "a batch without a depth", static_cast<uint32_t>(&part - PARTS));
+                }
+            }
+        }
+    }
+
     kind = SomeKind(0x0010, 1);
     kind.quality.shadows = kind.quality.occlusion = false;
     Expect(PixelEntry(kind) == 769, "neither shadows nor occlusion: no mask");
@@ -380,6 +396,14 @@ void CheckShaders() {
         { 0x0041, 2, ModelBlend::Blended, ModelChoice::Chosen, 7, "diffuse_t1_t2" },
         { 0x0044, 2, ModelBlend::Blended, ModelChoice::StockCombiner, REFUSED, {} },
         { 0x0031, 2, ModelBlend::Blended, ModelChoice::StockCombiner, REFUSED, {} },
+        // Twice the first keeps its mirror; the pairs the client has no combiner for lose it.
+        { 0x0049, 2, ModelBlend::Blended, ModelChoice::Chosen, 7, "diffuse_t1_env" },
+        { 0x00C1, 2, ModelBlend::Blended, ModelChoice::Chosen, 7, "diffuse_env_t1" },
+        { 0x0021, 2, ModelBlend::Blended, ModelChoice::Chosen, 6, "diffuse_t1_t2" },
+        { 0x0029, 2, ModelBlend::Blended, ModelChoice::Chosen, 6, "diffuse_t1_t2" },
+        { 0x00A1, 2, ModelBlend::Blended, ModelChoice::Chosen, 6, "diffuse_t1_t2" },
+        { 0x00BB, 2, ModelBlend::Opaque, ModelChoice::Chosen, 6, "diffuse_t1_t2" },
+        { 0x0048, 2, ModelBlend::Blended, ModelChoice::Chosen, 6, "diffuse_t1_t2" },
     };
 
     for (const Stock& stock : STOCK) {
@@ -417,6 +441,11 @@ void CheckShaders() {
         { 0x801B, 2, { 0, 1 } },
         { 0x801F, 3, { NONE, 0 } },
         { 0x8022, 1, { 0, NONE } },
+        // Fewer textures than the shader reads: none past them is named.
+        { 0x8014, 1, { 0, NONE } },
+        { 0x8014, 2, { 0, NONE } },
+        { 0x8016, 3, { 0, NONE } },
+        { 0x8015, 1, { 0, NONE } },
     };
 
     for (const Moved& moved : MOVED) {
@@ -613,6 +642,23 @@ void CheckSurface() {
     Expect(FloatAt(surface, 2, 0) == 2.0f && FloatAt(surface, 25, 2) == 0.0f && FloatAt(surface, 1, 3) == 1.0f, "no place for the white fog");
     frame.frame.fogs = std::span(fogs).first(2);
 
+    // The fogs of the groups take the grid away from what multiplies when the state names one of them, and only then.
+    SceneFrame grouped = SomeFrame();
+    grouped.groupFogs = std::span(fogs).first(1);
+
+    for (const ModelBlend blend : { ModelBlend::Multiplied, ModelBlend::MultipliedTwice }) {
+        material.blend = blend;
+        const uint32_t number = static_cast<uint32_t>(blend);
+        ModelState one;
+        surface = Surface(grouped, material, one);
+        ExpectOf(FloatAt(surface, 1, 3) == 1.0f && FloatAt(surface, 2, 0) == BY_GRID[number] && FloatAt(surface, 0, 2) == 0.0f, "a fog of a group that the state does not name", number);
+        one.fogCount = 1;
+        surface = Surface(grouped, material, one);
+        ExpectOf(FloatAt(surface, 1, 3) == 0.0f && FloatAt(surface, 2, 0) == 0.0f && FloatAt(surface, 0, 2) == COLOURS[number], "a fog of a group that the state names", number);
+        one.fogShare = 0.0f;
+        ExpectOf(FloatAt(Surface(grouped, material, one), 1, 3) == 1.0f, "none of a fog of a group", number);
+    }
+
     material = SomeMaterial(0x4011);
     material.writesDepth = false;
     Expect(FloatAt(Surface(frame, material), 1, 3) == 1.0f, "a batch without a depth reads the grid");
@@ -805,7 +851,9 @@ void CheckMaterialBlocks() {
     Expect(RowsAreZero(block, 4, 5) && RowIs(block, 6, 1.0f, 0.75f, 1.0f, 0.0f), "no plane, and the share");
     glow.alphaByBrightness = true;
     glow.middleAt = 0.0f;
+    glow.edgePower = 0.0f;
     block = glowOf();
+    Expect(FloatAt(block, 3, 3) == 1.0e-6f, "a power of 0 of the edge is a number all the same");
     Expect(FloatAt(block, 5, 3) == 1.0f && FloatAt(block, 2, 3) > 0.0f, "the alpha by the brightness, and a middle at 0 that divides by no 0");
     glow.middleAt = 1.0f;
     Expect(FloatAt(glowOf(), 2, 3) < 1.0f, "a middle at 1 neither");
@@ -814,6 +862,8 @@ void CheckMaterialBlocks() {
 void CheckRecords() {
     constexpr uint32_t BLACK = 10;
     constexpr uint32_t GREY = 11;
+    constexpr uint32_t WHITE = 20;
+    constexpr uint32_t GREY_TWICE = 21;
     const SceneFrame frame = SomeFrame();
     ModelMaterial material = SomeMaterial(0x4011);
     Bytes record = PixelRecord(frame, material);
@@ -847,6 +897,15 @@ void CheckRecords() {
     record = PixelRecord(frame, material);
     Expect(ImageAt(record, 11) == BLACK && ImageAt(record, 23) == BLACK && ImageAt(record, 24) == 12, "a blended batch never takes the lights of the screen");
 
+    for (const ModelBlend blend : { ModelBlend::Opaque, ModelBlend::CutOut }) {
+        material.blend = blend;
+        material.writesDepth = false;
+        record = PixelRecord(frame, material);
+        Expect(ImageAt(record, 11) == BLACK && ImageAt(record, 23) == BLACK && ImageAt(record, 24) == 12, "nor does one that writes no depth");
+        material.writesDepth = true;
+        Expect(ImageAt(PixelRecord(frame, material), 11) == 4, "one that writes its depth does");
+    }
+
     // A texture that is missing, and a mirror that is switched off: what stands for it by what it does.
     struct Missing {
         uint16_t shader;
@@ -856,12 +915,15 @@ void CheckRecords() {
     };
 
     constexpr Missing MISSING[] = {
-        { 0x4011, 2, { GREY, GREY, BLACK }, { 100, 101, BLACK } },
+        { 0x4011, 2, { GREY, WHITE, BLACK }, { 100, 101, BLACK } },
+        { 0x4014, 2, { GREY, GREY_TWICE, BLACK }, { 100, 101, BLACK } },
+        { 0x4016, 2, { GREY, GREY, BLACK }, { 100, 101, BLACK } },
+        { 0x0008, 2, { GREY, WHITE, BLACK }, { 100, BLACK, BLACK } },
         { 0x4013, 2, { GREY, BLACK, BLACK }, { 100, 101, BLACK } },
         { 0x8003, 3, { GREY, GREY, BLACK }, { 100, GREY, 102 } },
         { 0x8014, 3, { GREY, GREY, BLACK }, { 100, GREY, 102 } },
         { 0x801A, 3, { GREY, BLACK, BLACK }, { 100, 101, 102 } },
-        { 0x801E, 3, { GREY, GREY, GREY }, { 100, 101, 102 } },
+        { 0x801E, 3, { GREY, WHITE, WHITE }, { 100, 101, 102 } },
     };
     quality = {};
     quality.reflections = false;
@@ -877,6 +939,20 @@ void CheckRecords() {
             ExpectOf(ImageAt(noMirror, i) == one.noMirror[i], "a mirror that is switched off", one.shader);
         }
     }
+
+    // The first texture, by the blend: what adds nothing, multiplies by nothing, or is not seen.
+    constexpr uint32_t FIRST[] = { GREY, GREY, GREY, BLACK, GREY, WHITE, GREY, BLACK };
+
+    for (uint32_t i = 0; i < std::size(BLENDS); i++) {
+        ModelMaterial some = SomeMaterial(0x0010, 1, BLENDS[i]);
+        some.pictures.fill(MODEL_NO_PICTURE);
+        ExpectOf(ImageAt(PixelRecord(frame, some), 0) == FIRST[i], "the first texture missing", i);
+    }
+
+    record = PixelRecord(frame, SomeMaterial(0x8016, 3));
+    Expect(ImageAt(record, 2) == 102 && ImageAt(record, 3) == WHITE, "a mask past the textures of the batch hides nothing");
+    Expect(ImageAt(PixelRecord(frame, SomeMaterial(0x8014, 1)), 1) == GREY && ImageAt(PixelRecord(frame, SomeMaterial(0x8014, 1)), 2) == BLACK, "textures past those of the batch are missing");
+    Expect(ModelPictureCount(SomeKind(0x8014, 1)) == 3, "the count is that of the programs");
 
     record = Filled(RECORD_BYTES, [&](std::span<std::byte> to) { return FillModelVertexRecord(frame, { 1, 2, 3, 4 }, to); }, "vertex record");
     Expect(AddressAt(record, 0) == 1 && AddressAt(record, 8) == 2 && AddressAt(record, 16) == 4 && AddressAt(record, 24) == 4 && AddressAt(record, 32) == 3 && AddressAt(record, 40) == 4, "the addresses of the vertex blocks");

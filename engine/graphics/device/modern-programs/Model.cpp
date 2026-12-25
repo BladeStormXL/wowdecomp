@@ -51,7 +51,7 @@ struct VertexProgram {
     uint8_t moved[2];
 };
 
-constexpr uint8_t NOT_MOVED = MODEL_MAX_PICTURES;
+constexpr uint8_t NOT_MOVED = MODEL_NOT_MOVED;
 
 constexpr VertexProgram VERTEX_PROGRAMS[] = {
     { "diffuse_t1", 1, ModelMirror::None, VERTEX_T1, false, { 0, NOT_MOVED } },
@@ -145,7 +145,7 @@ constexpr Combiner COMBINERS[] = {
     { THREE_CONTAINER, 3, { Role::Layer, Role::Twice, Role::Over }, AlphaOf::One },
     { "combiners_mod_dual_crossfade", 3, {}, AlphaOf::Whole },
     { THREE_CONTAINER, 3, { Role::Layer, Role::Twice, Role::Over }, AlphaOf::One },
-    { "combiners_mod_masked_dual_crossfade", 4, {}, AlphaOf::Whole },
+    { "combiners_mod_masked_dual_crossfade", 4, { Role::Layer, Role::Layer, Role::Layer, Role::Factor }, AlphaOf::Whole },
     { TWO_CONTAINER, 2, { Role::Layer, Role::Over }, AlphaOf::One },
     { "guild", 3, { Role::Layer, Role::Over, Role::Over }, AlphaOf::Whole },
     { "guild_noborder", 2, { Role::Layer, Role::Over }, AlphaOf::Whole },
@@ -273,8 +273,14 @@ ModelChoice FromStock(uint32_t shader, uint32_t textures, ModelBlend blend, uint
         return ModelChoice::StockCombiner;
     }
 
-    // Twice the first times the second is twice the product. The client draws every other pair as a plain product.
-    combine(OPERATION_MOD, first == OPERATION_MOD2X && second == OPERATION_MOD ? OPERATION_MOD2X : OPERATION_MOD, set);
+    if (first == OPERATION_MOD2X && second == OPERATION_MOD) {
+        // Twice the first times the second is twice the product.
+        combine(OPERATION_MOD, OPERATION_MOD2X, set);
+        return ModelChoice::Chosen;
+    }
+
+    // The client draws every other pair as a plain product, and drops the mirrors with the rest of the number.
+    newer = OPERATION_MOD << SHADER_FIRST_SHIFT | OPERATION_MOD | SHADER_SECOND_SET;
     return ModelChoice::Chosen;
 }
 
@@ -393,6 +399,11 @@ constexpr uint32_t VERTEX_IN_VIEW = 144;
 
 bool IsBlended(ModelBlend blend) {
     return blend >= ModelBlend::Blended;
+}
+
+/// Whether the passes over the screen know the batch: their mask, their lights and their fog are those of what wrote its depth.
+bool IsOnScreen(ModelBlend blend, bool writesDepth) {
+    return !IsBlended(blend) && writesDepth;
 }
 
 uint32_t VertexEntry(ModelVertices vertices) {
@@ -523,7 +534,7 @@ constexpr float NEUTRAL_FACTOR = 1.0f;
 constexpr float NEUTRAL_TWICE = 0.5f;
 /// How near to dark and to bright the middle colour of a glow may be.
 constexpr float NEAREST_BRIGHTNESS = 1.0e-3f;
-/// Of an edge fade.
+/// Of an edge fade and of the edge of a glow: 0 to the power 0 is no number.
 constexpr float SMALLEST_POWER = 1.0e-6f;
 /// The places of the fogs of these colours in the scene block. They are there when the others leave room, and one that
 /// draws nothing.
@@ -606,6 +617,31 @@ void UseFogs(ModelBlend blend, bool listed, SurfaceBlock& block) {
     block.grid.w = 0.0f;
 }
 
+/// What stands for a texture that is not there, by what it does in the picture: the one that changes nothing, or that shows least.
+uint32_t FlatPicture(const SceneFrame& frame, Role role, AlphaOf alpha, ModelBlend blend) {
+    switch (role) {
+        case Role::Over:
+            return frame.black;
+        case Role::Factor:
+            return frame.white;
+        case Role::Twice:
+            return alpha == AlphaOf::Product ? frame.greyTwice : frame.grey;
+        case Role::Layer:
+            break;
+    }
+
+    // The batch itself then: by its blend, nothing where that can be, and grey where it hides what is behind it.
+    switch (blend) {
+        case ModelBlend::AddedWhole:
+        case ModelBlend::AddedOver:
+            return frame.black;
+        case ModelBlend::Multiplied:
+            return frame.white;
+        default:
+            return frame.grey;
+    }
+}
+
 /// Row @p i of the placement of a copy.
 Row PlacementRow(const SceneFrame& frame, const ModelPlacement& copy, uint32_t i) {
     return copy.bonesToView ? BlockRow(Matrix(), i) : BlockRowThrough(copy.toGround, frame.frame.groundToView, i);
@@ -622,6 +658,7 @@ ModelKind MakeModelKind(const ModelMaterial& material, ModelVertices vertices, c
     kind.blend = material.blend;
     kind.unfogged = material.unfogged;
     kind.softEdge = material.softEdge;
+    kind.writesDepth = material.writesDepth;
     kind.vertices = vertices;
     kind.quality = quality;
     kind.ways = ways;
@@ -650,11 +687,12 @@ ModelChoice ChooseModelPrograms(const ModelKind& kind, ProgramPair& programs) {
 
     const ModelQuality& quality = kind.quality;
     const bool blended = IsBlended(kind.blend);
+    const bool onScreen = IsOnScreen(kind.blend, kind.writesDepth);
     uint32_t entry = PIXEL_ALWAYS + (HasOneLight(files.number) ? 0 : PIXEL_COPIES);
 
-    if (!blended && kind.ways.lights == LightSource::Screen) {
+    if (onScreen && kind.ways.lights == LightSource::Screen) {
         entry += quality.shadows || quality.occlusion ? PIXEL_SHADOW_MASK : 0;
-    } else if (!blended || quality.lightCells) {
+    } else if (onScreen || quality.lightCells) {
         // The programs that read the maps of the sun are the ones that read the cells.
         const bool maps = kind.ways.shadowMaps && quality.shadows;
         entry += quality.localLights || maps ? PIXEL_LIGHT_CELLS : 0;
@@ -690,12 +728,19 @@ std::array<uint32_t, 2> ModelMovedPictures(const ModelKind& kind) {
     const Files files = FindDrawn(kind);
 
     if (files.number == NUMBER_NONE) {
-        return { MODEL_MAX_PICTURES, MODEL_MAX_PICTURES };
+        return { MODEL_NOT_MOVED, MODEL_NOT_MOVED };
     }
 
     // The mask of this one, its fourth picture, is laid as the second of others is: the three it leads through lie alike.
     const VertexProgram& program = VERTEX_PROGRAMS[files.vertex];
-    return { program.moved[0], files.number == NUMBER_MASKED_CROSSFADE ? 3u : program.moved[1] };
+    std::array<uint32_t, 2> moved = { program.moved[0], files.number == NUMBER_MASKED_CROSSFADE ? 3u : program.moved[1] };
+
+    for (uint32_t& picture : moved) {
+        // The programs may read more textures than the batch names.
+        picture = picture < kind.textureCount ? picture : MODEL_NOT_MOVED;
+    }
+
+    return moved;
 }
 
 uint32_t ListModelVertexInputs(const ModelKind& kind, std::array<ModelVertexData, MODEL_MAX_VERTEX_INPUTS>& inputs) {
@@ -756,8 +801,10 @@ bool FillModelSurface(const SceneFrame& frame, const ModelMaterial& material, co
 
     SurfaceBlock block;
     TakeFogs(frame, state.fogs, state.fogCount, share, block);
-    block.grid.w = (IsBlended(material.blend) || !material.writesDepth) && quality.fogGrid ? SWITCH_ON : 0.0f;
-    UseFogs(material.blend, share > 0.0f && !(frame.frame.fogs.empty() && frame.groupFogs.empty()), block);
+    block.grid.w = !IsOnScreen(material.blend, material.writesDepth) && quality.fogGrid ? SWITCH_ON : 0.0f;
+    // The fogs of the groups act on a state that names them, and on no other.
+    const bool hasFogs = !frame.frame.fogs.empty() || (state.fogCount != 0 && !frame.groupFogs.empty());
+    UseFogs(material.blend, share > 0.0f && hasFogs, block);
 
     block.fade.y = state.drawnShare;
     block.dither.x = state.drawnShare < 1.0f ? 1 : 0;
@@ -864,7 +911,7 @@ bool FillModelEdgeFade(const ModelMaterial& material, std::span<std::byte> to) {
     const ModelEdgeFade& fade = material.edgeFade;
     EdgeFadeBlock block;
 
-    // The program guards what divides itself, but 0 to the power 0 is no number.
+    // The program guards what divides itself, not the power.
     block.fade = { fade.whole, fade.none, std::max(fade.power, SMALLEST_POWER), 0.0f };
     return Give(block, to);
 }
@@ -876,7 +923,7 @@ bool FillModelGlow(const ModelGlow& glow, std::span<std::byte> to) {
     block.middle = WithW(glow.middle, 0.0f);
     // The brightness of the middle divides, on both sides of it.
     block.bright = WithW(glow.bright, std::clamp(glow.middleAt, NEAREST_BRIGHTNESS, 1.0f - NEAREST_BRIGHTNESS));
-    block.edge = WithW(glow.edge, glow.edgePower);
+    block.edge = WithW(glow.edge, std::max(glow.edgePower, SMALLEST_POWER));
     block.planeNormal.w = glow.alphaByBrightness ? SWITCH_ON : 0.0f;
     block.use = { SWITCH_ON, glow.share, SWITCH_ON, 0.0f };
     return Give(block, to);
@@ -901,16 +948,15 @@ bool FillModelPixelRecord(const SceneFrame& frame, const ModelMaterial& material
 
     for (uint32_t i = 0; i < pictures; i++) {
         const Combiner& combiner = COMBINERS[files.number];
-        const Role role = combiner.roles[i];
         // A mirror whose alpha multiplies that of the batch would hide it if it were flat.
         const bool mirrorOff = !quality.reflections && i == 1 && VERTEX_PROGRAMS[files.vertex].mirror == ModelMirror::Second && combiner.alpha != AlphaOf::Product;
-        const bool flat = material.pictures[i] == MODEL_NO_PICTURE || mirrorOff;
-        record.images[i] = flat ? (role == Role::Over ? frame.black : frame.grey) : material.pictures[i];
+        const bool flat = i >= material.textureCount || material.pictures[i] == MODEL_NO_PICTURE || mirrorOff;
+        record.images[i] = flat ? FlatPicture(frame, combiner.roles[i], combiner.alpha, material.blend) : material.pictures[i];
         record.samplers[i] = PictureSampler(frame, material.clampU[i], material.clampV[i]);
     }
 
-    // What is on the screen behind a blended batch is not what lights it.
-    const bool screenLights = quality.localLights && !IsBlended(material.blend);
+    // What is on the screen behind a batch is not what lights it.
+    const bool screenLights = quality.localLights && IsOnScreen(material.blend, material.writesDepth);
     record.images[LIGHT0_IMAGE] = screenLights ? frame.frame.light0 : frame.black;
     record.images[LIGHT1_IMAGE] = screenLights ? frame.frame.light1 : frame.black;
     record.images[LIGHT_VOLUME_IMAGE] = frame.blackVolume;

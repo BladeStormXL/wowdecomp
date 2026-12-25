@@ -33,8 +33,8 @@ struct ModelQuality {
     bool occlusion = true;
     /// The local lights.
     bool localLights = true;
-    /// Blended batches add up the local lights themselves, from the lists of LightCells. Without, or for a caller that has no such
-    /// lists, they take no local light, and no shadow of the sun.
+    /// Blended batches, and those that write no depth, add up the local lights themselves, from the lists of LightCells.
+    /// Without, or for a caller that has no such lists, they take no local light, and no shadow of the sun.
     bool lightCells = true;
     /// The light of the sky, of the horizon and of the ground, each on what faces it. Without, a cheaper program that lights
     /// all sides alike and draws another picture, not a cheap version of the same one (BuildingQuality::fullLight).
@@ -79,7 +79,8 @@ enum class ModelBlend : uint8_t {
     Multiplied = 5,
     /// It multiplies twice: the colour that is there, the colour of the program. 0.5 changes nothing.
     MultipliedTwice = 6,
-    /// Its colour holds its alpha already: 1, 1 - alpha.
+    /// Its colour holds its alpha already: 1, 1 - alpha. ModelState::alpha alone does not fade what it adds: the caller
+    /// multiplies ModelState::colour by it. The fog takes from it as from an added batch, times its alpha, which is a guess.
     AddedOver = 7,
 };
 
@@ -92,8 +93,11 @@ enum class ModelNumbering : uint8_t {
 };
 
 constexpr uint32_t MODEL_MAX_PICTURES = 4;
-/// For a texture that a file does not name or that cannot be read: the filling puts the flat picture that shows least.
+/// For a texture that a file does not name or that cannot be read: the filling puts the flat picture that changes nothing. In
+/// place of the first one the batch adds nothing, multiplies by nothing or is not seen, and an opaque one is grey.
 constexpr uint32_t MODEL_NO_PICTURE = UINT32_MAX;
+/// For a transform that moves no texture of a batch (ModelMovedPictures).
+constexpr uint32_t MODEL_NOT_MOVED = MODEL_MAX_PICTURES;
 
 /// Where a surface that turns its edge to the eye starts and ends to fade. With c the cosine between the normal and the way to
 /// the eye, without its sign, clamp((c - none) / (whole - none), 0, 1) ^ power multiplies the alpha, twice for pixel numbers
@@ -112,24 +116,29 @@ struct ModelEdgeFade {
  * What the file of a model says of a batch.
  */
 struct ModelMaterial {
-    /// The number of the shader in the batch, and how many textures it names: both choose the programs. Shader 0x801C comes with
-    /// six, of which its programs read three: the first ones are taken.
+    /// The number of the shader in the batch, and how many textures it names: both choose the programs. Shader 0x801C comes
+    /// with six, of which its programs read three: the first ones are taken. The programs of 0x8022 and 0x8023 are a guess,
+    /// made from what their batches hold.
     uint16_t shader = 0;
     ModelNumbering numbering = ModelNumbering::Newer;
     uint8_t textureCount = 1;
     ModelBlend blend = ModelBlend::Opaque;
     /// The flags of the material: 0x1 no light. The 3.3.5 client sets it for every blend from Multiplied on, whatever the file
-    /// says; the filling does what is given here.
+    /// says; the filling does what is given here. That client ends at MultipliedTwice, so no light on AddedOver is a guess.
     bool unlit = false;
-    /// 0x2: none of the fogs of the frame or of the group. The grid of lit fog stays: a pass puts it over all that writes a
-    /// depth whatever its flags, so the batches that read it themselves do as well.
+    /// 0x2: none of the fogs of the frame or of the group. The 3.3.5 client does so; that the newer ones do is a guess. The grid
+    /// of lit fog stays: a pass puts it over all that writes a depth whatever its flags, so the batches that read it
+    /// themselves do as well.
     bool unfogged = false;
-    /// 0x1000: the edge fades where it comes near what is behind it. Blended batches alone.
+    /// 0x1000: the edge fades where it comes near what is behind it. Blended batches alone. That it comes from this flag and
+    /// from no shader is a guess.
     bool softEdge = false;
-    /// False with 0x8 or 0x10, a batch that does not write its depth: a pass that puts the grid of lit fog over the
-    /// picture does not know where it is, so it reads the grid itself, as blended ones do.
+    /// False with 0x8 or 0x10, a batch that does not write its depth. The passes over the screen do not know where it is, so
+    /// it reads the grid of lit fog itself, and finds its lights and its shadow as blended ones do. Drawn after the pass that
+    /// puts the grid over the picture: before it, it would have the grid twice, the second time from what is behind it.
     bool writesDepth = true;
-    /// Slots in the shared image array, in the order of the batch. ModelPictureCount says how many are read.
+    /// Slots in the shared image array, in the order of the batch. ModelPictureCount says how many are read; those from
+    /// textureCount on count as missing, whatever is here.
     std::array<uint32_t, MODEL_MAX_PICTURES> pictures = { MODEL_NO_PICTURE, MODEL_NO_PICTURE, MODEL_NO_PICTURE, MODEL_NO_PICTURE };
     /// Of each texture: whether it is clamped along its first and its second axis. The files say the contrary: 0x1 and 0x2 of a
     /// texture repeat.
@@ -160,9 +169,10 @@ struct ModelState {
     /// The opacity of the whole batch: that of the model, of the colour and of the weight of the first texture, multiplied. It
     /// shows through the blending, so nowhere on an opaque or a cut out batch, on AddedWhole and on the two that multiply.
     float alpha = 1.0f;
-    /// The weights of the textures. The first is in the opacity above already, and pixel number 24 alone takes it a second time.
-    /// Numbers 20 and 23 take the second; 15, 25, 26 and 28 those of the second or the third. In 26 and 28 they lead
-    /// from the first picture to the second and from there to the third.
+    /// The weights of the textures: that the programs mean these by the numbers they read here is a guess. The first is in
+    /// the opacity above already, and pixel number 24 alone takes it a second time. Numbers 20 and 23 take the second; 15,
+    /// 25, 26 and 28 those of the second or the third. In 26 and 28 they lead from the first picture to the second and from
+    /// there to the third.
     std::array<float, 3> weights = { 1.0f, 1.0f, 1.0f };
     /// The first moves the first set of coordinates, the second the second. The programs have no more, so which texture of the
     /// batch gives its own to which depends on the shader: ModelMovedPictures.
@@ -170,11 +180,12 @@ struct ModelState {
     /// How much of the pixels is drawn, in a fine noise: a way to fade a batch that is not blended.
     /// 1: all of them. A pass that writes the depth of the batch before its colours does not leave the same holes.
     float drawnShare = 1.0f;
-    /// The batch stands in a room: with SceneWays::shadowMaps its sun has no shadow. The programs that read the mask take what it
-    /// holds, but the files' own programs that write depth and normals read this from the same block, and leave 1 less it in the alpha
-    /// of the normals.
+    /// The batch stands in a room: with SceneWays::shadowMaps its sun has no shadow. The programs that read the mask take
+    /// what it holds, but the files' own programs that write depth and normals read this from the same block, and leave 1
+    /// less it in the alpha of the normals.
     bool inRoom = false;
-    /// As in BuildingLight: which fogs, the strongest first, their number, 0 for the first ones of the frame, and how much of them.
+    /// As in BuildingLight: which fogs, the strongest first, their number, 0 for the first ones of the frame, and how much of
+    /// them.
     std::array<uint32_t, MIXED_FOGS> fogs = {};
     uint32_t fogCount = 0;
     float fogShare = 1.0f;
@@ -189,15 +200,17 @@ struct ModelBone {
  * Where a copy of a model stands and what lights it.
  *
  * It turns, moves, and may scale by the same number on the three axes: the programs bring the normals back to unit length
- * themselves. The bones may do the same.
+ * themselves. The bones may do the same. Neither may scale by 0, which leaves no normal to bring back and gives colours that
+ * are no numbers: a very small scale hides a model as well.
  */
 struct ModelPlacement {
     /// From the space of the model to ground space (Frame), so with the place minus Frame::origin.
     Matrix toGround;
-    /// The same of the frame before, from this frame's origin too. For the passes that write motion: no block written here has it.
+    /// The same of the frame before, from this frame's origin too. For the passes that write motion: no block written here
+    /// has it.
     Matrix previousToGround;
-    /// The bones of this copy lead to view space already, so toGround is not read. Off: they lead to the space of the model. Bones
-    /// in any other space work as well, with what leads from there to ground space in toGround.
+    /// The bones of this copy lead to view space already, so toGround is not read. Off: they lead to the space of the model.
+    /// Bones in any other space work as well, with what leads from there to ground space in toGround.
     bool bonesToView = false;
     /// What lights this copy in place of Frame::light: the colours of a room, or of what the game lights otherwise. All
     /// of it counts but linear, which is that of the frame. Null: the light of the frame.
@@ -223,7 +236,8 @@ enum class ModelVertices : uint8_t {
     /// For a section that names no bones and follows one, every vertex has to name that one: the weights are not read, the
     /// bone is.
     OneBone,
-    /// Each by its four bones and their weights. The weights are not brought to a sum of 1.
+    /// Each by its four bones and their weights. The weights are not brought to a sum of 1. All four bones are read, even those
+    /// of weight 0.
     FourBones,
     /// They are in view space already, with their normals, which are of length 1: this program alone does not bring them back to
     /// it. One copy a draw, and its placement is not read.
@@ -260,8 +274,11 @@ struct ModelKind {
     ModelBlend blend = ModelBlend::Opaque;
     bool unfogged = false;
     bool softEdge = false;
+    /// Without: the programs of blended batches for the lights and the shadow.
+    bool writesDepth = true;
     ModelVertices vertices = ModelVertices::OneBone;
-    /// With a ModelGlow: another program, which reads its block. Pixel numbers 33 and 36 have none, and are drawn without the glow.
+    /// With a ModelGlow: another program, which reads its block. Pixel numbers 33 and 36 have none, and are drawn without the
+    /// glow.
     bool glow = false;
     ModelQuality quality;
     SceneWays ways;
@@ -307,11 +324,14 @@ ModelChoice ChooseModelPrograms(const ModelKind& kind, ProgramPair& programs);
 /// It is that of the file, before the quality is counted in.
 uint32_t ModelPixelNumber(const ModelKind& kind);
 
-/// How many textures of the batch the programs of a kind read, the first ones; 0 for one ChooseModelPrograms refuses.
+/// How many textures the programs of a kind read; 0 for one ChooseModelPrograms refuses. More than
+/// ModelMaterial::textureCount when the batch names too few for its shader: the ones after belong to other batches, so
+/// MODEL_NO_PICTURE stands for them.
 uint32_t ModelPictureCount(const ModelKind& kind);
 
-/// Whether the programs of a kind take the light from the light block and not from each copy. Pixel numbers 33 and 36 do: all the
-/// copies of their draw have the light of the first, and they need a block of FillModelLight when that is not the light of the frame.
+/// Whether the programs of a kind take the light from the light block and not from each copy. Pixel numbers 33 and 36 do: all
+/// the copies of their draw have the light of the first, and they need a block of FillModelLight when that is not the light
+/// of the frame.
 bool ModelLightIsOfDraw(const ModelKind& kind);
 
 /**
@@ -321,7 +341,7 @@ bool ModelLightIsOfDraw(const ModelKind& kind);
  * It is not always the first texture and the second. A lone texture on the second set moves by the second transform, one after a
  * mirror by the first, and in shaders 0x8014 and 0x8018 the third, in 0x8016 the fourth, by the second.
  *
- * @return MODEL_MAX_PICTURES where no texture is, and for a refused kind
+ * @return MODEL_NOT_MOVED where a transform moves no texture that the batch names, and for a refused kind
  */
 std::array<uint32_t, 2> ModelMovedPictures(const ModelKind& kind);
 
@@ -335,7 +355,8 @@ enum class ModelVertexData : uint8_t {
     Place,
     /// Four numbers from 0 to 1.
     Weights,
-    /// Four whole numbers without a sign: bytes will do. The bones as FillModelPlaces is given them.
+    /// Four whole numbers without a sign: bytes will do. The bones as FillModelPlaces is given them. The caller checks that
+    /// each is under the bones of a copy, all four with FourBones: the program reads through an address and knows no end.
     Bones,
     /// Three numbers, not 0, in the space of the place; of length 1 with ModelVertices::InView.
     Normal,
