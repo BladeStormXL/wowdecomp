@@ -129,10 +129,25 @@ static void EachObject(const std::function<void(CGObject_C*, bool)>& look) {
     }
 }
 
+// What an object needs comes from its kind; what it has is asked of its entity. A unit, in range or not, has the boxes
+// every unit has from its birth, and they are the ones its pointers name; nothing else has them, and there are as many
+// boxes as units.
 static void CheckBoxes() {
+    static uint32_t units;
+    units = 0;
     EachObject([](CGObject_C* object, bool inRange) {
-        Fault(object->m_entity != 0, "%s has an entity", NameOf(object->m_obj->m_guid.m_guid).c_str());
+        std::string name = NameOf(object->m_obj->m_guid.m_guid);
+        Fault(object->m_entity != 0, "%s has an entity", name.c_str());
+        bool needed = (object->m_obj->m_type & TYPE_UNIT) != 0;
+        units += needed ? 1 : 0;
+        const void* facing = Ecs::BoxOf(object->m_entity, Ecs::BOX_FACING);
+        Fault((facing != nullptr) == needed, "%s %s a box of facing", name.c_str(), needed ? "has" : "has not");
+
+        if (needed) {
+            Fault(facing == static_cast<CGUnit_C*>(object)->m_facing, "the facing of %s is the box of its entity", name.c_str());
+        }
     });
+    Fault(Ecs::BoxCount(Ecs::BOX_FACING) == units, "%u boxes of facing for %u units", Ecs::BoxCount(Ecs::BOX_FACING), units);
     Fault(Entities() == ObjectsInManager() + ObjectsOutOfRange(), "%u entities for %u objects in range and %u out of range", Entities(), ObjectsInManager(), ObjectsOutOfRange());
 }
 

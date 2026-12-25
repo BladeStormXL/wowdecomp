@@ -69,6 +69,7 @@ namespace Ecs {
         BOX_MOUNT,      // what a unit keeps of its mount, until it is on foot again
         BOX_APPEARANCE, // the records of the display of a unit, its parts and its weapons: every unit has one, from its birth
         BOX_FADE,       // how opaque an object is and where its fade goes: every object has one, from its birth
+        BOX_FACING,     // the way a unit is shown to face, which follows the way it faces: every unit has one, from its birth
         NUM_BOXES
     };
 

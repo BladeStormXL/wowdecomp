@@ -179,6 +179,10 @@ static void FreeBox(uint32_t box, void* data) {
             delete static_cast<UnitTint*>(data);
             break;
         }
+        case Ecs::BOX_FACING: {
+            delete static_cast<UnitFacing*>(data);
+            break;
+        }
         case Ecs::BOX_COMBAT_ROUND: {
             delete static_cast<UnitCombatRound*>(data);
             break;

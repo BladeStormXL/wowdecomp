@@ -690,7 +690,7 @@ float CGCamera::GetChaseFacing(CGUnit_C* unit) const {
         return this->m_vehicleCamera->m_facing;
     }
 
-    return unit->m_smoothTarget.m_value;
+    return unit->m_facing->m_smoothTarget.m_value;
 }
 
 C3Vector CGCamera::GetSafeWorldPos(CGObject_C* target) const {
@@ -811,7 +811,7 @@ C33Matrix CGCamera::ParentToWorld() const {
 
     if (parent->m_obj->m_type & TYPE_UNIT) {
         CGObject_C* transport = ClntObjMgrObjectPtr(WOWGUID{ parent->GetTransportGUID() }, TYPE_OBJECT, __FILE__, __LINE__);
-        facing = static_cast<CGUnit_C*>(parent)->m_smoothTarget.m_value;
+        facing = static_cast<CGUnit_C*>(parent)->m_facing->m_smoothTarget.m_value;
         CVehicleCamera_C::ConvertSmoothFacingFromRawToWorld(facing, transport);
     } else {
         facing = parent->GetFacing();
@@ -2897,7 +2897,7 @@ void CGCamera::SetView(int32_t newView, int32_t blendStyle, int32_t transition) 
         } else if (target->m_obj->m_type & TYPE_UNIT) {
             CGUnit_C* unit = static_cast<CGUnit_C*>(target);
             unit->UpdateSmoothFacing(nullptr);
-            facing = this->m_vehicleCamera ? this->m_vehicleCamera->m_facing : unit->m_smoothTarget.m_value;
+            facing = this->m_vehicleCamera ? this->m_vehicleCamera->m_facing : unit->m_facing->m_smoothTarget.m_value;
         } else {
             facing = target->GetFacing();
         }
@@ -3371,7 +3371,7 @@ void CGCamera::RunBobs(C3Vector& offset) {
         return;
     }
 
-    float facing = this->m_vehicleCamera ? this->m_vehicleCamera->m_facing : unit->m_smoothTarget.m_value;
+    float facing = this->m_vehicleCamera ? this->m_vehicleCamera->m_facing : unit->m_facing->m_smoothTarget.m_value;
     float horizontal = s_cameraBobHorizontalAmplitude * 0.027777778f;
     float vertical = 0.027777778f * s_cameraBobVerticalAmplitude;
     float frequency = s_cameraBobFrequency;

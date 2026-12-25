@@ -807,7 +807,7 @@ void CGUnit_C::OnAttackStop(uint64_t previousTarget, int32_t nowDead) {
         this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_SCRIPTED_FACING;
         C3Vector targetPosition = unit->GetPosition();
         C3Vector position = this->GetPosition();
-        this->m_scriptedFacing = CalculateFacingTo(&position, &targetPosition);
+        this->m_facing->m_scriptedFacing = CalculateFacingTo(&position, &targetPosition);
     }
 }
 

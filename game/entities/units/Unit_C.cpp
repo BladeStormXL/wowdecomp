@@ -1160,12 +1160,12 @@ void CGUnit_C::UpdateDisplayInfo(BOOL force) {
     this->ScanAuraSpellsOnDisplayUpdate();
     this->UpdateChannelEffects();
     this->m_clientFlags2 &= ~UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SWIM_SMOOTHING;
-    this->m_smoothSwimPitch = 0.0f;
+    this->m_facing->m_smoothSwimPitch = 0.0f;
 
-    float facing = this->m_movementData.GetFacing(this->m_renderFacing);
-    this->m_smoothFacing = facing;
-    this->m_smoothFacingTarget = facing;
-    this->m_smoothSwimRoll = 0.0f;
+    float facing = this->m_movementData.GetFacing(this->m_facing->m_renderFacing);
+    this->m_facing->m_smoothFacing = facing;
+    this->m_facing->m_smoothFacingTarget = facing;
+    this->m_facing->m_smoothSwimRoll = 0.0f;
 
     if (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_TORSO_SPLIT) {
         this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_NO_TORSO_SPLIT;
@@ -1516,9 +1516,9 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
       ((moveFlags = this->m_movement->m_flags) & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) ||
       fixedFacing ||
       !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TORSO_BONES)) {
-        this->m_renderFacing = this->m_smoothTarget.m_value;
-        this->m_facingVelocity = 0.0f;
-        this->m_facingBlend = 0.0f;
+        this->m_facing->m_renderFacing = this->m_facing->m_smoothTarget.m_value;
+        this->m_facing->m_facingVelocity = 0.0f;
+        this->m_facing->m_facingBlend = 0.0f;
     } else if (moveFlags & MOVEMENTFLAG_STRAFE_MASK) {
         float offset = (this->m_movementData.m_flags & MOVEMENTFLAG_MOVE_MASK) ? 0.7853982f : HALF_PI;
         uint32_t direction = this->m_movementData.m_flags & (MOVEMENTFLAG_BACKWARD | MOVEMENTFLAG_STRAFE_LEFT);
@@ -1527,26 +1527,26 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
             offset = -offset;
         }
 
-        this->m_facingBlend = 1.0f;
-        this->SmoothFacingAngle(CMath::normalizeAnglePi(CMath::normalizeAnglePi(offset + (this->m_smoothTarget.m_value - this->m_renderFacing)) + this->m_renderFacing));
+        this->m_facing->m_facingBlend = 1.0f;
+        this->SmoothFacingAngle(CMath::normalizeAnglePi(CMath::normalizeAnglePi(offset + (this->m_facing->m_smoothTarget.m_value - this->m_facing->m_renderFacing)) + this->m_facing->m_renderFacing));
     } else if (moveFlags & (MOVEMENTFLAG_MOVE_MASK | MOVEMENTFLAG_FALLING)) {
-        if (0.0f < this->m_facingBlend) {
-            this->m_facingBlend = this->m_facingBlend - CGWorldFrame::GetActive()->m_elapsedSec * 2.5f;
+        if (0.0f < this->m_facing->m_facingBlend) {
+            this->m_facing->m_facingBlend = this->m_facing->m_facingBlend - CGWorldFrame::GetActive()->m_elapsedSec * 2.5f;
 
-            if (1.0f < this->m_facingBlend) {
-                this->m_facingBlend = 1.0f;
+            if (1.0f < this->m_facing->m_facingBlend) {
+                this->m_facing->m_facingBlend = 1.0f;
             }
 
-            this->SmoothFacingAngle(this->m_smoothTarget.m_value);
+            this->SmoothFacingAngle(this->m_facing->m_smoothTarget.m_value);
         } else {
-            this->m_renderFacing = this->m_smoothTarget.m_value;
-            this->m_facingVelocity = 0.0f;
+            this->m_facing->m_renderFacing = this->m_facing->m_smoothTarget.m_value;
+            this->m_facing->m_facingVelocity = 0.0f;
         }
-    } else if (this->m_facingBlend < 1.0f) {
-        this->m_facingBlend = CGWorldFrame::GetActive()->m_elapsedSec * 2.5f + this->m_facingBlend;
+    } else if (this->m_facing->m_facingBlend < 1.0f) {
+        this->m_facing->m_facingBlend = CGWorldFrame::GetActive()->m_elapsedSec * 2.5f + this->m_facing->m_facingBlend;
     }
 
-    float delta = CMath::normalizeAnglePi(this->m_smoothTarget.m_value - this->m_renderFacing);
+    float delta = CMath::normalizeAnglePi(this->m_facing->m_smoothTarget.m_value - this->m_facing->m_renderFacing);
     float absDelta = fabsf(delta);
     float turn = 0.0f;
     bool clearTwist = absDelta < 0.001f;
@@ -1557,13 +1557,13 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
         }
 
         if (!(this->m_movement->m_flags & MOVEMENTFLAG_STRAFE_MASK) && !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_OR_CAMERA_CONTROL)) {
-            float maxTurn = static_cast<float>(OsGetAsyncTimeMs() - this->m_lastTurnTimeMs) * 0.001f * this->m_movementData.m_turnRate * 8.0f;
+            float maxTurn = static_cast<float>(OsGetAsyncTimeMs() - this->m_facing->m_lastTurnTimeMs) * 0.001f * this->m_movementData.m_turnRate * 8.0f;
             float step = absDelta < maxTurn ? absDelta : maxTurn;
             turn = (delta < 0.0f ? -step : step) + turn;
         }
 
-        this->m_renderFacing = CMath::normalizeAnglePi(turn + this->m_renderFacing);
-        float remaining = fabsf(CMath::normalizeAnglePi(this->m_smoothTarget.m_value - this->m_renderFacing));
+        this->m_facing->m_renderFacing = CMath::normalizeAnglePi(turn + this->m_facing->m_renderFacing);
+        float remaining = fabsf(CMath::normalizeAnglePi(this->m_facing->m_smoothTarget.m_value - this->m_facing->m_renderFacing));
 
         if (remaining < 0.00001f) {
             clearTwist = true;
@@ -1853,22 +1853,22 @@ void CGUnit_C::ProcessEmoteQueue() {
 }
 
 void CGUnit_C::SmoothFacingAngle(float facing) {
-    float target = this->m_smoothTarget.m_value;
+    float target = this->m_facing->m_smoothTarget.m_value;
 
-    if (target + PI < this->m_renderFacing) {
+    if (target + PI < this->m_facing->m_renderFacing) {
         target = target + TWO_PI;
-    } else if (target - PI > this->m_renderFacing) {
+    } else if (target - PI > this->m_facing->m_renderFacing) {
         target = target - TWO_PI;
     }
 
-    if (this->m_renderFacing + 1.5704823f < target) {
-        this->m_renderFacing = target - 1.5704823f;
-    } else if (this->m_renderFacing - 1.5704823f > target) {
-        this->m_renderFacing = target + 1.5704823f;
+    if (this->m_facing->m_renderFacing + 1.5704823f < target) {
+        this->m_facing->m_renderFacing = target - 1.5704823f;
+    } else if (this->m_facing->m_renderFacing - 1.5704823f > target) {
+        this->m_facing->m_renderFacing = target + 1.5704823f;
     }
 
-    float render = CMath::normalizeAnglePi(this->m_renderFacing);
-    this->m_renderFacing = render;
+    float render = CMath::normalizeAnglePi(this->m_facing->m_renderFacing);
+    this->m_facing->m_renderFacing = render;
 
     if (facing + PI < render) {
         facing = facing + TWO_PI;
@@ -1879,11 +1879,11 @@ void CGUnit_C::SmoothFacingAngle(float facing) {
     float elapsed = CGWorldFrame::GetActive()->m_elapsedSec;
     float k = elapsed * 20.0f;
     float damping = 1.0f / (k + (k * k * k * 0.235f + k * k * 0.48f) + 1.0f);
-    float offset = this->m_renderFacing - facing;
-    float change = elapsed * (offset * 20.0f + this->m_facingVelocity);
-    this->m_renderFacing = (offset + change) * damping + facing;
-    this->m_facingVelocity = damping * (this->m_facingVelocity - 20.0f * change);
-    this->m_renderFacing = facing * (1.0f - this->m_facingBlend) + this->m_renderFacing * this->m_facingBlend;
+    float offset = this->m_facing->m_renderFacing - facing;
+    float change = elapsed * (offset * 20.0f + this->m_facing->m_facingVelocity);
+    this->m_facing->m_renderFacing = (offset + change) * damping + facing;
+    this->m_facing->m_facingVelocity = damping * (this->m_facing->m_facingVelocity - 20.0f * change);
+    this->m_facing->m_renderFacing = facing * (1.0f - this->m_facing->m_facingBlend) + this->m_facing->m_renderFacing * this->m_facing->m_facingBlend;
 }
 
 void CGUnit_C::RotateWheels() {
@@ -1918,11 +1918,11 @@ void CGUnit_C::RotateWheels() {
     float turn;
 
     if (flags & MOVEMENTFLAG_TURN_LEFT) {
-        turn = (-movement->m_turnRate - this->m_smoothTarget.m_velocity) * elapsed;
+        turn = (-movement->m_turnRate - this->m_facing->m_smoothTarget.m_velocity) * elapsed;
     } else if (flags & MOVEMENTFLAG_TURN_RIGHT) {
-        turn = (movement->m_turnRate - this->m_smoothTarget.m_velocity) * elapsed;
+        turn = (movement->m_turnRate - this->m_facing->m_smoothTarget.m_velocity) * elapsed;
     } else {
-        turn = -(elapsed * this->m_smoothTarget.m_velocity);
+        turn = -(elapsed * this->m_facing->m_smoothTarget.m_velocity);
     }
 
     CMoveSpline* spline = movement->m_spline;
@@ -3293,14 +3293,14 @@ void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
     float facing = this->m_movementData.GetRawFacing();
 
     if (this->m_obj->m_guid == CGUnit_C::s_activeMover) {
-        this->m_smoothTarget.m_value = facing;
-        this->m_smoothTarget.m_velocity = 0.0f;
+        this->m_facing->m_smoothTarget.m_value = facing;
+        this->m_facing->m_smoothTarget.m_velocity = 0.0f;
 
         if ((this->m_movementData.m_flags & MOVEMENTFLAG_TURN_MASK) || CGInputControl::GetActive()->CameraCanTurnPlayer()) {
             this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_OR_CAMERA_CONTROL;
         } else {
             this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_OR_CAMERA_CONTROL;
-            this->m_lastTurnTimeMs = OsGetAsyncTimeMs();
+            this->m_facing->m_lastTurnTimeMs = OsGetAsyncTimeMs();
         }
 
         if ((this->m_movementData.m_flags & MOVEMENTFLAG_TURN_MASK) || CGInputControl::GetActive()->IsMouseDragMoving()) {
@@ -3311,7 +3311,7 @@ void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
 
         if (this->m_vehicle && this->m_vehicle->m_vehicleRec) {
             if (facingOffset) {
-                this->PropagateSmoothFacing(this->m_smoothTarget.m_value + *facingOffset);
+                this->PropagateSmoothFacing(this->m_facing->m_smoothTarget.m_value + *facingOffset);
             } else {
                 this->PropagateSmoothFacing(this->GetSmoothFacing());
             }
@@ -3336,7 +3336,7 @@ void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
 
         if ((this->GetClientStandState() == UNIT_STANDING) && !emoteFacing && !(data->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) && !(data->unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_CANNOT_TURN)) {
             if (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_SCRIPTED_FACING) {
-                facing = this->m_scriptedFacing;
+                facing = this->m_facing->m_scriptedFacing;
             } else if (!(data->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) && !(this->m_obj->m_type & TYPE_PLAYER) && this->CanTurnWhileCasting()) {
                 bool seatAllows = true;
 
@@ -3414,25 +3414,25 @@ void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
     CreatureMovementInfoRec* movementInfo = g_creatureMovementInfoDB.GetRecord(this->m_stats ? this->m_stats->m_movementId : 0);
 
     if (movementInfo && 0.00001f < movementInfo->m_smoothFacingChaseRate) {
-        if (facing + PI < this->m_smoothTarget.m_value) {
+        if (facing + PI < this->m_facing->m_smoothTarget.m_value) {
             facing = facing + TWO_PI;
-        } else if (facing - PI > this->m_smoothTarget.m_value) {
+        } else if (facing - PI > this->m_facing->m_smoothTarget.m_value) {
             facing = facing - TWO_PI;
         }
 
-        this->m_smoothTarget.Chase(&facing, movementInfo->m_smoothFacingChaseRate, CGWorldFrame::GetActive()->m_elapsedSec);
-        this->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(this->m_smoothTarget.m_value);
+        this->m_facing->m_smoothTarget.Chase(&facing, movementInfo->m_smoothFacingChaseRate, CGWorldFrame::GetActive()->m_elapsedSec);
+        this->m_facing->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(this->m_facing->m_smoothTarget.m_value);
     } else if ((this->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PLAYER_CONTROLLED) && !(this->m_obj->m_type & TYPE_PLAYER)) {
-        if (facing + PI < this->m_smoothTarget.m_value) {
+        if (facing + PI < this->m_facing->m_smoothTarget.m_value) {
             facing = facing + TWO_PI;
-        } else if (facing - PI > this->m_smoothTarget.m_value) {
+        } else if (facing - PI > this->m_facing->m_smoothTarget.m_value) {
             facing = facing - TWO_PI;
         }
 
-        this->m_smoothTarget.Chase(&facing, this->IsInCombat() ? 30.0f : 20.0f, CGWorldFrame::GetActive()->m_elapsedSec);
-        this->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(this->m_smoothTarget.m_value);
+        this->m_facing->m_smoothTarget.Chase(&facing, this->IsInCombat() ? 30.0f : 20.0f, CGWorldFrame::GetActive()->m_elapsedSec);
+        this->m_facing->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(this->m_facing->m_smoothTarget.m_value);
     } else {
-        float diff = facing - this->m_smoothTarget.m_value;
+        float diff = facing - this->m_facing->m_smoothTarget.m_value;
 
         if (PI < diff) {
             diff = diff - TWO_PI;
@@ -3441,8 +3441,8 @@ void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
         }
 
         if (fabsf(diff) <= 0.01f) {
-            this->m_turnDelta[0] = 0.0f;
-            this->m_smoothTarget.m_value = facing;
+            this->m_facing->m_turnDelta[0] = 0.0f;
+            this->m_facing->m_smoothTarget.m_value = facing;
 
             if (this->m_vehicle && this->m_vehicle->m_vehicleRec) {
                 if (facingOffset) {
@@ -3458,21 +3458,21 @@ void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
         float step = diff;
 
         if (diff >= 0.0f) {
-            if (this->m_turnDelta[0] < 0.0f) {
-                this->m_turnDelta[0] = 0.0f;
+            if (this->m_facing->m_turnDelta[0] < 0.0f) {
+                this->m_facing->m_turnDelta[0] = 0.0f;
             }
-        } else if (this->m_turnDelta[0] > 0.0f) {
-            this->m_turnDelta[0] = 0.0f;
+        } else if (this->m_facing->m_turnDelta[0] > 0.0f) {
+            this->m_facing->m_turnDelta[0] = 0.0f;
         }
 
-        if (this->m_turnDelta[0] == 0.0f) {
+        if (this->m_facing->m_turnDelta[0] == 0.0f) {
             for (uint32_t i = 0; i < NUM_SAVED_FACING_DELTAS; i++) {
-                this->m_turnDelta[i] = diff;
+                this->m_facing->m_turnDelta[i] = diff;
             }
         } else {
-            memmove(&this->m_turnDelta[1], &this->m_turnDelta[0], sizeof(float) * (NUM_SAVED_FACING_DELTAS - 1));
-            this->m_turnDelta[0] = diff;
-            float average = (this->m_turnDelta[0] + this->m_turnDelta[1] + this->m_turnDelta[2] + this->m_turnDelta[3]) * 0.25f;
+            memmove(&this->m_facing->m_turnDelta[1], &this->m_facing->m_turnDelta[0], sizeof(float) * (NUM_SAVED_FACING_DELTAS - 1));
+            this->m_facing->m_turnDelta[0] = diff;
+            float average = (this->m_facing->m_turnDelta[0] + this->m_facing->m_turnDelta[1] + this->m_facing->m_turnDelta[2] + this->m_facing->m_turnDelta[3]) * 0.25f;
 
             if (diff <= 0.0f) {
                 if (average >= diff) {
@@ -3483,12 +3483,12 @@ void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
             }
         }
 
-        this->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(step * 0.5f + this->m_smoothTarget.m_value);
+        this->m_facing->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(step * 0.5f + this->m_facing->m_smoothTarget.m_value);
     }
 
     if (this->m_vehicle && this->m_vehicle->m_vehicleRec) {
         if (facingOffset) {
-            this->PropagateSmoothFacing(this->m_smoothTarget.m_value + *facingOffset);
+            this->PropagateSmoothFacing(this->m_facing->m_smoothTarget.m_value + *facingOffset);
         } else {
             this->PropagateSmoothFacing(this->GetSmoothFacing());
         }
@@ -5707,8 +5707,8 @@ void CGUnit_C::SetMountModel(CM2Model* model) {
 }
 
 void CGUnit_C::RotateFacing(float delta) {
-    this->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(delta + this->m_smoothTarget.m_value);
-    this->m_renderFacing = CMath::normalizeangle0to2pi_(delta + this->m_renderFacing);
+    this->m_facing->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(delta + this->m_facing->m_smoothTarget.m_value);
+    this->m_facing->m_renderFacing = CMath::normalizeangle0to2pi_(delta + this->m_facing->m_renderFacing);
 }
 
 void CGUnit_C::NamePlateSetResortAll(bool enable) {
@@ -7124,7 +7124,7 @@ float CGUnit_C::GetTorsoAnimProgress() const {
 }
 
 void CGUnit_C::BuildSmoothMatrix(C44Matrix& matrix) const {
-    matrix = C44Matrix::RotationAroundZ(this->m_smoothTarget.m_value);
+    matrix = C44Matrix::RotationAroundZ(this->m_facing->m_smoothTarget.m_value);
 
     C3Vector position = this->GetRawPosition();
     matrix.d0 = position.x;
@@ -7860,17 +7860,17 @@ float CGUnit_C::GetFacing() const {
 }
 
 float CGUnit_C::GetRenderFacing() const {
-    return this->m_movementData.GetFacing(this->m_renderFacing);
+    return this->m_movementData.GetFacing(this->m_facing->m_renderFacing);
 }
 
 void CGUnit_C::ResetSmoothFacing() {
-    this->m_smoothSwimPitch = 0.0f;
+    this->m_facing->m_smoothSwimPitch = 0.0f;
     this->m_clientFlags2 &= ~UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SWIM_SMOOTHING;
 
-    float facing = this->m_movementData.GetFacing(this->m_renderFacing);
-    this->m_smoothFacing = facing;
-    this->m_smoothFacingTarget = facing;
-    this->m_smoothSwimRoll = 0.0f;
+    float facing = this->m_movementData.GetFacing(this->m_facing->m_renderFacing);
+    this->m_facing->m_smoothFacing = facing;
+    this->m_facing->m_smoothFacingTarget = facing;
+    this->m_facing->m_smoothSwimRoll = 0.0f;
 }
 
 float CGUnit_C::GetSmoothFacing() const {
@@ -7878,7 +7878,7 @@ float CGUnit_C::GetSmoothFacing() const {
     const CGUnit_C* unit = this;
 
     while (unit) {
-        facing += unit->m_smoothTarget.m_value;
+        facing += unit->m_facing->m_smoothTarget.m_value;
 
         if (!unit->HasVehicleTransport()) {
             break;
@@ -8963,10 +8963,6 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
     : CGObject_C(time, create),
       m_swimDepth(0.0f),
       m_movementData(create.move.status.position, create.move.status.facing, this->m_obj->m_guid, this),
-      m_smoothFacing(0.0f),
-      m_smoothSwimPitch(0.0f),
-      m_smoothSwimRoll(0.0f),
-      m_smoothFacingTarget(0.0f),
       unknown_08E0(-1),
       unknown_08E4(),
       m_splashSoundKitId(0),
@@ -8999,9 +8995,6 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_pendingModelAuraSpellId(0),
       m_scriptRegistration(0),
       m_auras(nullptr),
-      m_renderFacing(m_movementData.GetRawFacing()),
-      m_facingVelocity(0.0f),
-      m_facingBlend(1.0f),
       m_lootableTime(0),
       m_animEventPosition(0.0f, 0.0f, 0.0f),
       unknown_0B00(),
@@ -9045,6 +9038,16 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
 
     if (this->m_entity) {
         bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_APPEARANCE, this->m_appearance);
+        STORM_ASSERT(attached);
+        static_cast<void>(attached);
+    }
+
+    // Port: so does the way the unit is shown to face.
+    this->m_facing = new UnitFacing();
+    this->m_facing->m_renderFacing = this->m_movementData.GetRawFacing();
+
+    if (this->m_entity) {
+        bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_FACING, this->m_facing);
         STORM_ASSERT(attached);
         static_cast<void>(attached);
     }
@@ -9299,10 +9302,10 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
         this->m_splashSoundKitId = race->m_SplashSoundID;
     }
 
-    this->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(this->GetRawFacing());
-    this->m_smoothTarget.m_velocity = 0.0f;
+    this->m_facing->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(this->GetRawFacing());
+    this->m_facing->m_smoothTarget.m_velocity = 0.0f;
     for (uint32_t i = 0; i < NUM_SAVED_FACING_DELTAS; i++) {
-        this->m_turnDelta[i] = 0.0f;
+        this->m_facing->m_turnDelta[i] = 0.0f;
     }
     this->Animate(0.0f);
 
@@ -9492,14 +9495,14 @@ void CGUnit_C::Reenable() {
     this->RecreateNamePlate();
 
     float facing = this->m_movementData.GetRawFacing();
-    this->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(facing);
-    this->m_smoothTarget.m_velocity = 0.0f;
+    this->m_facing->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(facing);
+    this->m_facing->m_smoothTarget.m_velocity = 0.0f;
     for (uint32_t i = 0; i < NUM_SAVED_FACING_DELTAS; i++) {
-        this->m_turnDelta[i] = 0.0f;
+        this->m_facing->m_turnDelta[i] = 0.0f;
     }
-    this->m_renderFacing = facing;
-    this->m_facingVelocity = 0.0f;
-    this->m_facingBlend = 1.0f;
+    this->m_facing->m_renderFacing = facing;
+    this->m_facing->m_facingVelocity = 0.0f;
+    this->m_facing->m_facingBlend = 1.0f;
 
     this->m_predictedHealth = this->m_unit->unitFieldHealth;
     this->InitPredictedPower();
@@ -9842,6 +9845,8 @@ CGUnit_C::~CGUnit_C() {
         delete this->m_mount;
         delete this->m_appearance;
         this->m_appearance = nullptr;
+        delete this->m_facing;
+        this->m_facing = nullptr;
     }
 
     this->m_auras = nullptr;
@@ -21013,8 +21018,8 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
     }
 
     float facing = this->GetRenderFacing();
-    float facingDelta = facing - this->m_smoothFacing;
-    this->m_smoothFacing = facing;
+    float facingDelta = facing - this->m_facing->m_smoothFacing;
+    this->m_facing->m_smoothFacing = facing;
 
     if (facingDelta > PI) {
         facingDelta = facingDelta - TWO_PI;
@@ -21022,7 +21027,7 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
         facingDelta = facingDelta + TWO_PI;
     }
 
-    float pitchDelta = targetPitch - this->m_smoothSwimPitch;
+    float pitchDelta = targetPitch - this->m_facing->m_smoothSwimPitch;
 
     if (fabs(pitchDelta) >= 0.01f) {
         if (pitchDelta > PI) {
@@ -21039,23 +21044,23 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
             rate = 1.0f;
         }
 
-        float smoothed = pitchDelta * rate + this->m_smoothSwimPitch;
-        this->m_smoothSwimPitch = smoothed;
+        float smoothed = pitchDelta * rate + this->m_facing->m_smoothSwimPitch;
+        this->m_facing->m_smoothSwimPitch = smoothed;
 
         if (smoothed > PI) {
-            this->m_smoothSwimPitch = smoothed - TWO_PI;
+            this->m_facing->m_smoothSwimPitch = smoothed - TWO_PI;
         } else if (smoothed < -PI) {
-            this->m_smoothSwimPitch = smoothed + TWO_PI;
+            this->m_facing->m_smoothSwimPitch = smoothed + TWO_PI;
         }
     } else {
-        this->m_smoothSwimPitch = targetPitch;
+        this->m_facing->m_smoothSwimPitch = targetPitch;
     }
 
     float targetRoll;
 
     if (flying) {
         targetRoll = facingDelta / elapsed * -0.15f;
-        float rollDelta = targetRoll - this->m_smoothSwimRoll;
+        float rollDelta = targetRoll - this->m_facing->m_smoothSwimRoll;
         float rate = elapsed * HALF_PI;
 
         if (!(this->m_movement->m_flags & MOVEMENTFLAG_MOVE_MASK)) {
@@ -21068,14 +21073,14 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
             rate = 1.0f;
         }
 
-        float roll = rollDelta * rate + this->m_smoothSwimRoll;
+        float roll = rollDelta * rate + this->m_facing->m_smoothSwimRoll;
 
         if (roll < -0.78539819f) {
-            this->m_smoothSwimRoll = -0.78539819f;
+            this->m_facing->m_smoothSwimRoll = -0.78539819f;
         } else if (roll >= 0.78539819f) {
-            this->m_smoothSwimRoll = 0.78539819f;
+            this->m_facing->m_smoothSwimRoll = 0.78539819f;
         } else {
-            this->m_smoothSwimRoll = roll;
+            this->m_facing->m_smoothSwimRoll = roll;
         }
     } else {
         targetRoll = 0.0f;
@@ -21086,7 +21091,7 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
     }
 
     if (this->m_clientFlags2 & UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SMOOTH_SWIM_FACING) {
-        float yawDelta = facing - this->m_smoothFacingTarget;
+        float yawDelta = facing - this->m_facing->m_smoothFacingTarget;
 
         if (yawDelta > PI) {
             yawDelta = yawDelta - TWO_PI;
@@ -21105,13 +21110,13 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
             }
         }
 
-        this->m_smoothFacingTarget = CMath::normalizeangle0to2pi_(clamped * yawDelta + this->m_smoothFacingTarget);
+        this->m_facing->m_smoothFacingTarget = CMath::normalizeangle0to2pi_(clamped * yawDelta + this->m_facing->m_smoothFacingTarget);
     } else {
-        this->m_smoothFacingTarget = facing;
+        this->m_facing->m_smoothFacingTarget = facing;
     }
 
     C33Matrix rotation;
-    rotation.FromEulerAnglesZYX(-(TWO_PI - this->m_smoothFacingTarget), TWO_PI - this->m_smoothSwimPitch, this->m_smoothSwimRoll);
+    rotation.FromEulerAnglesZYX(-(TWO_PI - this->m_facing->m_smoothFacingTarget), TWO_PI - this->m_facing->m_smoothSwimPitch, this->m_facing->m_smoothSwimRoll);
     matrix->a0 = rotation.a0;
     matrix->a1 = rotation.a1;
     matrix->a2 = rotation.a2;
@@ -21134,12 +21139,12 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
     matrix->d1 = position.y;
     matrix->d2 = position.z;
     uint32_t flags = this->m_clientFlags2 & ~UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SWIM_SMOOTHING;
-    flags |= fabs(this->m_smoothSwimPitch - targetPitch) > 0.01f ? UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SMOOTH_SWIM_PITCH : 0;
+    flags |= fabs(this->m_facing->m_smoothSwimPitch - targetPitch) > 0.01f ? UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SMOOTH_SWIM_PITCH : 0;
     this->m_clientFlags2 = flags;
-    flags |= fabs(this->m_smoothSwimRoll - targetRoll) <= 0.01f ? 0 : UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SMOOTH_SWIM_ROLL;
+    flags |= fabs(this->m_facing->m_smoothSwimRoll - targetRoll) <= 0.01f ? 0 : UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SMOOTH_SWIM_ROLL;
     this->m_clientFlags2 = flags;
 
-    if (fabs(this->m_smoothFacingTarget - facing) <= 0.01f) {
+    if (fabs(this->m_facing->m_smoothFacingTarget - facing) <= 0.01f) {
         this->m_clientFlags2 = flags;
     } else {
         this->m_clientFlags2 = flags | UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SMOOTH_SWIM_FACING;
