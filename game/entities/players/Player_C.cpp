@@ -2480,7 +2480,8 @@ void CGPlayer_C::SetStorage(uint32_t* storage, uint32_t* saved) {
 }
 
 void CGPlayer_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reenable) {
-    this->m_clientStandState = this->GetClientStandState();
+    // The own character starts as the server says too, and leads from then on.
+    this->m_clientStandState = static_cast<UNITSTANDSTATE>(this->m_unit->standState);
     this->CGUnit_C::PostInit(time, create, reenable);
     this->GetUnitName(nullptr, 1);
     this->OnGuildChanged(0);
