@@ -916,12 +916,18 @@ static float GetAlpha(const CM2Model& model, uint16_t color, uint16_t weight) {
     return weight != ModelTextureStage::NONE ? alpha * model.m_textureWeights[weight].m_currentValue : alpha;
 }
 
+/// Whether the weight of the first texture is how much of the batch is seen. Where the textures fade into each other it is how much of the
+/// first is left: the batch stays whole when the others have taken its place.
+static bool FadesByFirstTexture(const ModelBatch& batch) {
+    return batch.stageCount && (batch.flags & ModelBatch::F_STOCK_EFFECT || (batch.effect != ModelBatch::EFFECT_CROSSFADE && batch.effect != ModelBatch::EFFECT_MASKED_CROSSFADE));
+}
+
 float CM2Model::GetBatchAlpha(const ModelBatch& batch) const {
-    return GetAlpha(*this, batch.color, batch.stageCount ? this->m_shared->GetDraws().drawn.stages[batch.firstStage].weight : ModelTextureStage::NONE);
+    return GetAlpha(*this, batch.color, FadesByFirstTexture(batch) ? this->m_shared->GetDraws().drawn.stages[batch.firstStage].weight : ModelTextureStage::NONE);
 }
 
 float CM2Model::GetFileBatchAlpha(const ModelBatch& batch) const {
-    return GetAlpha(*this, batch.color, batch.stageCount ? this->m_shared->GetSkin()->stages[batch.firstStage].weight : ModelTextureStage::NONE);
+    return GetAlpha(*this, batch.color, FadesByFirstTexture(batch) ? this->m_shared->GetSkin()->stages[batch.firstStage].weight : ModelTextureStage::NONE);
 }
 
 bool CM2Model::IsBatchTransparent(const ModelData& data, const ModelBatch& batch, float alpha) {
