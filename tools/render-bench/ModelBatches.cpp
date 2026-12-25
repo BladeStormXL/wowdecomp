@@ -456,6 +456,11 @@ bool Check::Run(uint32_t kinds) {
             for (const auto& [text, count] : m_modelEffects) {
                 printf("effect\t%s\t%s\t%u\n", name.c_str(), text.c_str(), count);
             }
+
+            // What a model has beside its batches.
+            if (!model->emitters.empty() || !model->ribbons.empty() || !model->lights.empty()) {
+                printf("parts\t%s\t%zu\t%zu\t%zu\n", name.c_str(), model->emitters.size(), model->ribbons.size(), model->lights.size());
+            }
         }
 
         m_modelEffects.clear();
