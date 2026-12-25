@@ -3,8 +3,11 @@
 #include "game/ecs/Ecs.h"
 #include "third-party/lua-5.1/src/ldebug.h"
 #include "third-party/lua-5.1/src/ldo.h"
+#include "third-party/lua-5.1/src/lgc.h"
 #include "third-party/lua-5.1/src/lstate.h"
+#include "third-party/lua-5.1/src/lstring.h"
 #include "third-party/lua-5.1/src/ltable.h"
+#include "third-party/lua-5.1/src/lvm.h"
 #include <atomic>
 #include <vector>
 #include <windows.h>
@@ -49,6 +52,16 @@ namespace ExtensionTables {
     }
 
     // ---- The taint set aside
+
+    // The taint an error leaves on code found at `found`, whose own is still in place: a clean one that can be tainted
+    // keeps what rose, any other is as found.
+    static Taint TaintRisen(Taint found) {
+        if (!found.tainted && found.expected) {
+            found.tainted = lua_tainted;
+        }
+
+        return found;
+    }
 
     // How many uses of Aside are open.
     static int s_asideDepth;
@@ -214,6 +227,7 @@ namespace ExtensionTables {
         s_coroutine = outer;
 
         if (status) {
+            found.taint = TaintRisen(found.taint);
             AsideEnd(found);
             luaD_throw(raised, status);
         }
@@ -236,6 +250,10 @@ namespace ExtensionTables {
         return index > 0 ? index <= top : index < 0 && index >= -top;
     }
 
+    const lua_TValue* StackValue(lua_State* L, int index) {
+        return index > 0 ? L->base + (index - 1) : L->top + index;
+    }
+
     bool Guarded(lua_State* L, void (*fn)(lua_State* L, void* user), void* user) {
         global_State* g = G(L);
         uint32_t closed = s_contextsClosed;
@@ -245,8 +263,9 @@ namespace ExtensionTables {
         // No step of the collector falls due in `fn`: no finalizer of a script runs in the middle of it, so nothing
         // but the memory running out can raise there.
         g->GCthreshold = MAX_LUMEM;
-        // The protected call of Lua itself: an error puts the frames and the count of C calls of `L` back.
-        int status = luaD_pcall(L, fn, user, top, L->errfunc);
+        // The protected call of Lua itself: an error puts the frames and the count of C calls of `L` back. No error
+        // handler is told of it: the one in place may be of an addon, and `fn` may work with the taint set aside.
+        int status = luaD_pcall(L, fn, user, top, 0);
 
         if (closed != s_contextsClosed) {
             // The context closed inside: its collector and its stack went with it.
@@ -318,6 +337,21 @@ namespace ExtensionTables {
             return nullptr;
         }
 
+        if (StackIndex(L, index) && ttisnumber(StackValue(L, index))) {
+            // The text takes the place of the number and carries the taint of the code. The value keeps the one it had,
+            // which the code does not carry where the taint is set aside. It is put back before the collector is
+            // looked at, whose finalizers may raise.
+            TValue* value = const_cast<TValue*>(StackValue(L, index));
+            const char* taint = value->taint;
+            luaV_tostring(L, value);
+
+            if (taint) {
+                value->taint = taint;
+            }
+
+            luaC_checkGC(L);
+        }
+
         return lua_tolstring(L, index, length);
     }
 
@@ -386,6 +420,31 @@ namespace ExtensionTables {
         }
     }
 
+    struct GlobalKey {
+        const char* name;
+        TString* key;
+    };
+
+    static void GlobalKeyBody(lua_State* L, void* user) {
+        GlobalKey* global = static_cast<GlobalKey*>(user);
+        global->key = luaS_new(L, global->name);
+    }
+
+    static int ApiGetGlobal(void* state, const char* name) {
+        lua_State* L = OfContext(state);
+        GlobalKey global = { name, nullptr };
+
+        if (!L || !name || !Guarded(L, GlobalKeyBody, &global)) {
+            return -1;
+        }
+
+        // Nothing is allocated between here and the return: the key needs no place on the stack. The copy is a read
+        // as any other: a tainted value taints the code, unless the taint is set aside, and carries its own taint.
+        setobj2s(L, L->top, luaH_getstr(hvalue(gt(FrameScript_GetContext())), global.key));
+        L->top++;
+        return ttype(L->top - 1);
+    }
+
     // ---- Errors and the protected call
 
     static void ApiError(void* state, const char* message) {
@@ -428,24 +487,35 @@ namespace ExtensionTables {
 
     static int s_protectedCallKey;
 
-    // The closure of ProtectedCall of this context, made once: a protected call allocates nothing.
-    static void PushProtectedCall(lua_State* L) {
+    static void MakeProtectedCall(lua_State* L, void*) {
+        lua_pushlightuserdata(L, &s_protectedCallKey);
+        lua_pushcclosure(L, ProtectedCall, 0);
+        lua_rawset(L, LUA_REGISTRYINDEX);
+    }
+
+    // The closure of ProtectedCall of this context, made once: a protected call allocates nothing. False with nothing
+    // pushed when the memory runs out.
+    static bool PushProtectedCall(lua_State* L) {
         lua_pushlightuserdata(L, &s_protectedCallKey);
         lua_rawget(L, LUA_REGISTRYINDEX);
 
         if (lua_type(L, -1) == LUA_TFUNCTION) {
-            return;
+            return true;
         }
 
         lua_settop(L, -2);
-        // A coroutine has the collector of its context: it is stopped for both.
-        Aside aside = AsideBegin(OfContext(L) ? FrameScript_GetContext() : nullptr);
-        lua_pushlightuserdata(L, &s_protectedCallKey);
-        lua_pushcclosure(L, ProtectedCall, 0);
-        lua_rawset(L, LUA_REGISTRYINDEX);
-        AsideEnd(aside);
+        // Made as the code of the client: it serves every caller after this one.
+        Taint found = TaintSetAside();
+        bool made = Guarded(L, MakeProtectedCall, nullptr);
+        TaintSet(found);
+
+        if (!made) {
+            return false;
+        }
+
         lua_pushlightuserdata(L, &s_protectedCallKey);
         lua_rawget(L, LUA_REGISTRYINDEX);
+        return true;
     }
 
     static int ApiProtect(void* state, int args, ext_lua_fn fn, void* user) {
@@ -470,13 +540,21 @@ namespace ExtensionTables {
         int base = lua_gettop(L) - args;
         Protected call = { fn, user };
 
-        PushProtectedCall(L);
+        if (!PushProtectedCall(L)) {
+            // The text Lua gives to this error is made with the context: it takes no memory.
+            lua_settop(L, base);
+            Guarded(L, WrongUseBody, const_cast<char*>("not enough memory"));
+            return -1;
+        }
+
         lua_insert(L, base + 1);
         lua_pushlightuserdata(L, &call);
 
         int status = lua_pcall(L, args + 1, LUA_MULTRET, 0);
 
-        TaintSet(found);
+        // As after the protected call of the scripts: what `fn` read that was tainted, error or not, taints the code
+        // that called. Where the taint is set aside none can rise, and all goes back as found.
+        TaintSet(TaintRisen(found));
         AsideKeep();
         return status ? -1 : lua_gettop(L) - base;
     }
@@ -508,10 +586,6 @@ namespace ExtensionTables {
     static Kept* FindKept(uint64_t number) {
         uint32_t slot = NumberSlot(number);
         return number && slot < s_kept.size() && s_kept[slot].number == number ? &s_kept[slot] : nullptr;
-    }
-
-    static const TValue* StackValue(lua_State* L, int index) {
-        return index > 0 ? L->base + (index - 1) : L->top + index;
     }
 
     struct Keep {
@@ -859,6 +933,7 @@ namespace ExtensionTables {
         ApiDropFunction,
         ApiIsFunction,
         ApiForwardFunction,
+        ApiGetGlobal,
     };
 
     void Publish() {
@@ -871,6 +946,7 @@ namespace ExtensionTables {
         Ecs::ExtensionHostPublish("net", EXT_NET_VERSION, &g_net, NetForget);
         Ecs::ExtensionHostPublish("files", EXT_FILES_VERSION, &g_files, FilesForget);
         Ecs::ExtensionHostPublish("widgets", EXT_WIDGETS_VERSION, &g_widgets, WidgetsForget);
+        Ecs::ExtensionHostPublish("objects", EXT_OBJECTS_VERSION, &g_objects, ObjectsForget);
         Ecs::ExtensionHostPublish("progress", EXT_PROGRESS_VERSION, &g_progress, ProgressForget);
         Ecs::ExtensionHostPublish("shaders", EXT_SHADERS_VERSION, &g_shaders, ShadersForget);
     }

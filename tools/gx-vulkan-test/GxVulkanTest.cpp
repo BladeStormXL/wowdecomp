@@ -123,6 +123,7 @@ bool Test::Create(HWND window, const char* cacheFile) {
 void Test::Destroy() {
     this->context.DestroyBuffer(this->readback);
     this->frames.Retire(this->color);
+    this->frames.Retire(this->samples);
     this->frames.Retire(this->depth);
     this->swapchain.Destroy();
     this->makers.Destroy();
@@ -132,9 +133,10 @@ void Test::Destroy() {
     this->context.Destroy();
 }
 
-void Test::MakeTargets(uint32_t width, uint32_t height) {
+void Test::MakeTargets(uint32_t width, uint32_t height, VkSampleCountFlagBits samples) {
     this->frames.Retire(this->color);
     this->frames.Retire(this->depth);
+    this->frames.Retire(this->samples);
     this->frames.Retire(this->readback);
     ImageDesc image;
     image.width = width;
@@ -143,6 +145,14 @@ void Test::MakeTargets(uint32_t width, uint32_t height) {
     image.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
     image.name = "Back buffer";
     this->color = this->context.CreateImage(image);
+    image.samples = samples;
+
+    if (samples != VK_SAMPLE_COUNT_1_BIT) {
+        image.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        image.name = "Samples";
+        this->samples = this->context.CreateImage(image);
+    }
+
     image.format = this->context.m_depthFormat;
     image.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
     image.name = "Depth";
@@ -164,6 +174,16 @@ VkCommandBuffer Test::BeginPass() {
     color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
     color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     color.clearValue.color = { { 0.0f, 0.0f, 1.0f, 1.0f } };
+
+    if (this->samples.handle) {
+        Transition(commands, this->samples, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+            VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+        color.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
+        color.resolveImageView = color.imageView;
+        color.resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        color.imageView = this->samples.targetViews[0];
+    }
+
     VkRenderingAttachmentInfo depth = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
     depth.imageView = this->depth.targetViews[0];
     depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
@@ -615,6 +635,7 @@ int main(int count, char** arguments) {
         CheckGamePipelines(test, std::string(folder) + "GxVulkanTest\\pipelines.list");
         CheckModelMaterials();
         CheckGround(test);
+        CheckGroundLighting(test);
         CheckPlayerGround(test, count > 1 ? arguments[1] : nullptr);
         CheckDrawCost(test);
         LeaveWorldTables(test, tables);

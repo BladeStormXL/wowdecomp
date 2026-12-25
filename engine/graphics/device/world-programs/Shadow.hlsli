@@ -136,9 +136,9 @@ float ReadBands(ShadowPlace place) {
     return fade > 0.0 ? lerp(1.0, ReadMap(place.maps.w, place.band2Texel.xyz, texel, SHADOW_COARSE), fade) : 1.0;
 }
 
-/// What a shadow leaves of the light, 1 for all of it.
+/// The share of what casts the shadows that arrives, 0 in the middle of one.
 /// @param outside  how much of the light comes from outside, read for the newer buildings alone
-float ShadowLeaves(ShadowPlace place, float outside) {
+float ShadowShare(ShadowPlace place, float outside) {
     const uint rule = place.ruleInside.x;
     const float cut = saturate(place.band0Height.w);
     float lit = 1.0;
@@ -154,6 +154,10 @@ float ShadowLeaves(ShadowPlace place, float outside) {
 
     // Along the light a map says nothing sure of a surface, which is dark by itself: no shadow there.
     const float away = 1.2 - abs(place.band1Facing.w);
-    lit = lerp(lit, 1.0, saturate(away * away * (away * away)));
-    return lerp(1.0, lit, SHADOW_STRENGTH);
+    return lerp(lit, 1.0, saturate(away * away * (away * away)));
+}
+
+/// What a shadow leaves of the light, 1 for all of it.
+float ShadowLeaves(ShadowPlace place, float outside) {
+    return lerp(1.0, ShadowShare(place, outside), SHADOW_STRENGTH);
 }

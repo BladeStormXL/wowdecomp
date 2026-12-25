@@ -302,6 +302,34 @@ bool LuaGlobal(const char* name, std::string& value) {
     return found;
 }
 
+void TraceLines(const char* table) {
+    lua_State* L = FrameScript_GetContext();
+
+    if (!L) {
+        return;
+    }
+
+    lua_getglobal(L, table);
+
+    if (lua_istable(L, -1)) {
+        int32_t count = static_cast<int32_t>(lua_objlen(L, -1));
+
+        for (int32_t i = 1; i <= count; i++) {
+            lua_rawgeti(L, -1, i);
+            const char* text = lua_tostring(L, -1);
+            Trace("  addon: %s", text ? text : "(not a text)");
+            lua_pop(L, 1);
+        }
+
+        for (int32_t i = count; i >= 1; i--) {
+            lua_pushnil(L);
+            lua_rawseti(L, -2, i);
+        }
+    }
+
+    lua_pop(L, 1);
+}
+
 // ---- What the scenes test
 
 // The screen of the glue, as its own Lua keeps it; empty while the glue sleeps under the game.

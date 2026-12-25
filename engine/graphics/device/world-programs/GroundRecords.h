@@ -57,6 +57,8 @@
 // From a corner to the centre beside it.
 #define GXVK_GROUND_HALF_CELL 2.0833333f
 #define GXVK_GROUND_CHUNK_SIDE 33.333332f
+/// The most lamps one chunk may receive.
+#define GXVK_GROUND_MOST_LAMPS 8
 
 // The constants of our programs.
 #define GXVK_GROUND_CONSTANT_LAYERS 0 // the most layers a chunk of the pipeline has: 4 or 8
@@ -133,7 +135,31 @@ struct GroundPush {
     uint firstRecord;
     uint view;
     GPU_RECORD(TablesGpu, 8) tables;
-    uint spare[28];
+    /// How many a chunk receives, GXVK_GROUND_MOST_LAMPS at most.
+    uint lampsOfChunk;
+    uint spare[27];
+};
+
+/// A chunk in the pictures of GroundLighting.hlsl.
+struct GroundLightingDraw {
+    /// Of the box around it, relative to the origin of the ground.
+    float3 middle;
+    uint spare;
+};
+
+/// The push constants of these pictures. The third and the fourth word are those of a WorldPush.
+struct GroundLightingPush {
+    /// In `draws`: that of the first draw of a call.
+    uint firstDraw;
+    uint view;
+    GPU_RECORD(TablesGpu, 8) tables;
+    GPU_TABLE(GroundLightingDraw, GXVK_TABLE_RECORDS, 16) draws;
+    /// GroundViewGpu::light.
+    uint light;
+    uint lampsOfChunk;
+    /// GroundViewGpu::shift. The programs read three numbers together at a multiple of 16 bytes only.
+    float3 shift;
+    uint spare[21];
 };
 
 /// The corner of a chunk alone, to write it in place.
@@ -173,6 +199,9 @@ static_assert(sizeof(GroundRecordGpu) == GXVK_RECORD_BYTES);
 static_assert(offsetof(GroundRecordGpu, images) == 256);
 static_assert(offsetof(GroundRecordGpu, samplers) == 512);
 static_assert(sizeof(GroundPush) == 128);
+static_assert(sizeof(GroundLightingDraw) == 16);
+static_assert(sizeof(GroundLightingPush) == 128);
+static_assert(offsetof(GroundLightingPush, shift) == 32);
 static_assert(offsetof(GroundPush, firstRecord) == 0);
 static_assert(sizeof(GroundMoveGpu) == 48);
 static_assert(sizeof(GroundMovePush) == 128);
