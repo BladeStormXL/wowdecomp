@@ -100,7 +100,7 @@ bool NameOf(const Formats::FileNames& names, uint32_t file, const char* what, in
 
 std::string Number(float value) {
     char text[32];
-    snprintf(text, sizeof(text), "%g", value);
+    snprintf(text, sizeof(text), "%.9g", value);
     return text;
 }
 
@@ -227,12 +227,39 @@ struct Geosets {
     }
 };
 
+/**
+ * The members no column of the newer file fills name rows of 3.3.5 tables: sounds, blood, footprints, foley and camera
+ * shakes. A model the newer file gives a look in place of its 3.3.5 model takes those it lacks from that model, so the
+ * creature keeps its voice. True when a member was taken.
+ */
+bool InheritStockMembers(const CreatureModelDataRec& from, CreatureModelDataRec& to) {
+    bool taken = false;
+    const auto take = [&](int32_t CreatureModelDataRec::* member) {
+        if (!(to.*member) && from.*member) {
+            to.*member = from.*member;
+            taken = true;
+        }
+    };
+    take(&CreatureModelDataRec::m_soundID);
+    take(&CreatureModelDataRec::m_bloodID);
+    take(&CreatureModelDataRec::m_footprintTextureID);
+    take(&CreatureModelDataRec::m_foleyMaterialID);
+    take(&CreatureModelDataRec::m_footstepShakeSize);
+    take(&CreatureModelDataRec::m_deathThudShakeSize);
+    return taken;
+}
+
 void FillDisplay(const CreatureDisplayRow& row, const Formats::FileNames& names, const Geosets& geosets, bool held, CreatureDisplayInfoRec& rec, std::string& changes) {
     const int32_t id = static_cast<int32_t>(row.id);
     const CreatureModelDataRec* model = g_creatureModelDataDB.GetRecord(static_cast<int32_t>(row.modelId));
 
     if (model) {
+        const CreatureModelDataRec* before = held ? g_creatureModelDataDB.GetRecord(rec.m_modelID) : nullptr;
         Take(rec.m_modelID, static_cast<int32_t>(row.modelId), "m_modelID", changes);
+
+        if (before && before != model && InheritStockMembers(*before, *g_creatureModelDataDB.GetRecord(rec.m_modelID))) {
+            Refuse("looks both files have that change model: the newer model had no sounds, blood or footprints of the 3.3.5 tables, and took those of the 3.3.5 model", id);
+        }
     } else {
         Refuse("looks both files have, whose newer row names a model with no row: the model of the 3.3.5 file stays", id);
         model = g_creatureModelDataDB.GetRecord(rec.m_modelID);

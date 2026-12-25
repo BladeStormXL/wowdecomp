@@ -30,6 +30,26 @@
 static const float PLACE[4] = { -8833.38f, 628.63f, 94.01f, 0.6f };
 static ArgumentEntry s_part("part");
 static ArgumentEntry s_displays("displays");
+static ArgumentEntry s_hold("hold");
+static ArgumentEntry s_from("from");
+static ArgumentEntry s_to("to");
+static ArgumentEntry s_without("without");
+static ArgumentEntry s_stay("stay");
+
+/// The numbers of a list written 1,2,3.
+static std::vector<int32_t> Numbers(const char* list) {
+    std::vector<int32_t> numbers;
+
+    for (const char* at = list; *at;) {
+        char* end;
+        numbers.push_back(static_cast<int32_t>(strtol(at, &end, 10)));
+        at = *end ? end + 1 : end;
+    }
+
+    return numbers;
+}
+static ArgumentEntry s_ahead("ahead");
+static ArgumentEntry s_apart("apart");
 
 // ---- The rows
 
@@ -106,14 +126,15 @@ static void CheckRows() {
         g_creatureModelDataDB.GetNumRecords(), g_creatureDisplayInfoDB.GetNumRecords());
 
     std::vector<int32_t> changedModels, changedDisplays, standIns;
-    uint32_t sameModels = 0, sameDisplays = 0, newerModels = 0, newerDisplays = 0;
+    uint32_t sameModels = 0, sameDisplays = 0, newerModels = 0, newerDisplays = 0, wrongRows = 0;
 
     for (int32_t i = 0; i < stockModels.GetNumRecords(); i++) {
         const CreatureModelDataRec& stock = *stockModels.GetRecordByIndex(i);
         const CreatureModelDataRec& held = *g_creatureModelDataDB.GetRecordByIndex(i);
 
-        if (g_creatureModelTable.Find(static_cast<uint32_t>(stock.m_ID))) {
+        if (const CreatureModelRow* row = CreatureTables::Model(stock.m_ID)) {
             newerModels++;
+            wrongRows += row->id != static_cast<uint32_t>(stock.m_ID) || g_creatureModelTable.KindOf(*row) != Formats::SourceKind::Modern || !row->file ? 1 : 0;
         } else if (SameModel(stock, held) && g_creatureModelDataDB.GetRecord(stock.m_ID) == &held) {
             sameModels++;
         } else {
@@ -133,8 +154,9 @@ static void CheckRows() {
             askedFor[stock.m_modelID]++;
         }
 
-        if (g_creatureDisplayTable.Find(static_cast<uint32_t>(stock.m_ID))) {
+        if (const CreatureDisplayRow* row = CreatureTables::Display(stock.m_ID)) {
             newerDisplays++;
+            wrongRows += row->id != static_cast<uint32_t>(stock.m_ID) || g_creatureDisplayTable.KindOf(*row) != Formats::SourceKind::Modern ? 1 : 0;
         } else if (SameDisplay(stock, held) && g_creatureDisplayInfoDB.GetRecord(stock.m_ID) == &held) {
             sameDisplays++;
         } else if (lacks && !g_creatureModelDataDB.GetRecord(stock.m_modelID)) {
@@ -144,6 +166,8 @@ static void CheckRows() {
         }
     }
 
+    Check(wrongRows == 0, "the rows of the newer files are found by id, each with its id, for the %u models and %u looks both files have; not so: %u", newerModels,
+        newerDisplays, wrongRows);
     Check(changedModels.empty(), "the %u models the newer file has no row for are the rows of the 3.3.5 file, member by member (%u others have a newer row); not so: %s", sameModels, newerModels, Ids(changedModels).c_str());
     Check(changedDisplays.empty(), "the %u looks the newer file has no row for are the rows of the 3.3.5 file, member by member (%u others have a newer row, %u have a stand-in); not so: %s", sameDisplays, newerDisplays,
         static_cast<uint32_t>(standIns.size()), Ids(changedDisplays).c_str());
@@ -262,7 +286,7 @@ static bool PlayBatches() {
         s_next = end;
         s_since = SceneTime();
         s_state = THERE;
-    } else if (s_state == THERE && AllThere(true) && SceneTime() - s_since >= 250) {
+    } else if (s_state == THERE && AllThere(true) && SceneTime() - s_since >= static_cast<uint32_t>(atoi(Option("stay", "250")))) {
         std::vector<uint64_t> guids;
 
         for (const Thing& unit : s_batch) {
@@ -292,7 +316,12 @@ static void SceneCreatureRows(Script& script) {
         const size_t first = all.size() * (part - 1) / parts;
         const size_t last = all.size() * part / parts;
         s_list.assign(all.begin() + static_cast<ptrdiff_t>(first), all.begin() + static_cast<ptrdiff_t>(last));
-        Trace("part %u of %u: %u looks of %u", part, parts, static_cast<uint32_t>(s_list.size()), static_cast<uint32_t>(all.size()));
+        // -from <id> -to <id>: only the looks of the part between these two ids. -without <id>,<id>...: not these.
+        const int32_t from = atoi(Option("from", "0")), to = atoi(Option("to", "2147483647"));
+        const std::vector<int32_t> without = Numbers(Option("without", ""));
+        const size_t whole = s_list.size();
+        std::erase_if(s_list, [&](int32_t id) { return id < from || id > to || std::find(without.begin(), without.end(), id) != without.end(); });
+        Trace("part %u of %u: %u looks of %u, %u left out by -from, -to and -without", part, parts, static_cast<uint32_t>(s_list.size()), static_cast<uint32_t>(all.size()), static_cast<uint32_t>(whole - s_list.size()));
     });
     script.When("a creature of each look was made and let go", PlayBatches, 900000, [] {
         Check(s_made == s_list.size(), "%u creatures were made for %u looks", s_made, static_cast<uint32_t>(s_list.size()));
@@ -323,22 +352,18 @@ static void SceneCreatureLooks(Script& script) {
     BuildPlayer(0, 1519, PLACE[0], PLACE[1], PLACE[2], PLACE[3]);
     StepsEnterWorld(script);
     script.After(500, "creatures of the looks stand in front of the character", [] {
-        std::vector<int32_t> displays;
-
-        for (const char* at = Option("displays", ""); *at;) {
-            char* end;
-            displays.push_back(static_cast<int32_t>(strtol(at, &end, 10)));
-            at = *end ? end + 1 : end;
-        }
+        const std::vector<int32_t> displays = Numbers(Option("displays", ""));
 
         Check(!displays.empty(), "-displays names looks");
         Update update;
         const float ahead[2] = { std::cos(PLACE[3]), std::sin(PLACE[3]) };
 
         for (size_t i = 0; i < displays.size(); i++) {
-            const float side = (static_cast<float>(i) - static_cast<float>(displays.size() - 1) * 0.5f) * 5.0f;
-            const float x = PLACE[0] + ahead[0] * 14.0f - ahead[1] * side;
-            const float y = PLACE[1] + ahead[1] * 14.0f + ahead[0] * side;
+            // -ahead <yards> and -apart <yards>: how far they stand from the character and from each other.
+            const float distance = static_cast<float>(atof(Option("ahead", "14")));
+            const float side = (static_cast<float>(i) - static_cast<float>(displays.size() - 1) * 0.5f) * static_cast<float>(atof(Option("apart", "5")));
+            const float x = PLACE[0] + ahead[0] * distance - ahead[1] * side;
+            const float y = PLACE[1] + ahead[1] * distance + ahead[0] * side;
             s_looks.push_back(MakeLook(940000 + static_cast<uint32_t>(i), 60000 + static_cast<uint32_t>(i), displays[i], x, y, PLACE[3] + 3.14159f));
             update.Create(s_looks.back());
         }
@@ -356,7 +381,8 @@ static void SceneCreatureLooks(Script& script) {
     });
 
     for (size_t i = 0; i < 8; i++) {
-        script.After(i ? 400 : 6000, "the character takes the next one as its target", [i] {
+        // -hold <ms>: how long they stand before anything happens, for a picture.
+        script.After(i ? 400 : static_cast<uint32_t>(atoi(Option("hold", "6000"))), "the character takes the next one as its target", [i] {
             if (i < s_looks.size()) {
                 CGGameUI::Target(WOWGUID{ s_looks[i].guid });
             }
