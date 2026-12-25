@@ -483,6 +483,20 @@ bool FillModelPlacesWithoutBones(const SceneFrame& frame, const ModelState& stat
 // Bone b of copy c is ModelBone number first[c] + b of the frame. The space of the bones is still told by
 // ModelPlacement::bonesToView. A program without bones, ModelVertices::Still and InView, reads neither and takes either block of
 // the places. One with bones always needs a first bone: a model that has none names one that moves nothing.
+//
+// What the caller answers for, since nothing checks it on the card:
+//
+//   - a program whose Translation::readsBonesApart is true gets both addresses, neither 0, and one whose
+//     readsPreviousBonesApart is true the two of the frame before as well. The filling cannot know which program a record is
+//     for: it only refuses one address of a pair without the other, and those of the frame before without this frame's;
+//   - first[c] + b is inside the bones of the frame for every copy and each of the four bones of every vertex: a program reads
+//     all the bones it has, also those whose weight is 0;
+//   - every program that reads the block of the places of a draw is translated the same way, the one of the prepass
+//     included: a block without bones given to a program that looks for them there draws anything;
+//   - for a program that writes motion the block of the places of the frame before has one matrix a copy as well, and no
+//     bone. No function here fills that block, with or without the option;
+//   - the programs that draw one copy alone and count none, which ChooseModelPrograms never gives, are translated too, but
+//     no filling here fits their block.
 
 constexpr size_t MODEL_FIRST_BONE_BYTES = 4;
 
@@ -545,11 +559,13 @@ struct ModelVertexBlocks {
     uint64_t projection = 0;
     uint64_t unread = 0;
     /// For programs that read the bones apart: the bones of the frame, a multiple of 16, and the first bones of the draw, a
-    /// multiple of 4. Both or none. 0: the record is what it was before these existed.
+    /// multiple of 4. Both or none. 0: the record is what it was before these existed. Both are needed, and neither 0,
+    /// whenever the program of the draw has Translation::readsBonesApart.
     uint64_t bones = 0;
     uint64_t firstBones = 0;
     /// The same of the frame before, for the programs that write motion: the bones that frame had, and the first bones its
-    /// copies had among them, in the order of this frame's copies.
+    /// copies had among them, in the order of this frame's copies. Both or none, and never without those of this frame.
+    /// Needed whenever the program has Translation::readsPreviousBonesApart.
     uint64_t previousBones = 0;
     uint64_t previousFirstBones = 0;
 };
@@ -562,7 +578,8 @@ bool FillModelPixelRecord(const SceneFrame& frame, const ModelMaterial& material
 
 /// The record of a batch's draw for the vertex stage, RECORD_BYTES long.
 ///
-/// @return false also for bones or first bones at an address that is no such multiple, or given one without the other
+/// @return false also for bones or first bones at an address that is no such multiple, or given one without the other, or for
+///         those of the frame before without those of this frame
 bool FillModelVertexRecord(const SceneFrame& frame, const ModelVertexBlocks& blocks, std::span<std::byte> to);
 
 } // namespace ModernPrograms

@@ -39,7 +39,9 @@ struct Translation {
     /// pipeline keeps the binding and the push constant.
     bool readsRecords = false;
     /// With TranslateOptions::bonesApart: the program reads the bones of the frame and the first bones of its draw through the
-    /// addresses of its record, and those of the frame before. False for a program the option left as it was.
+    /// addresses of its record, and those of the frame before. False for a program the option left as it was. True: the
+    /// record of every draw with this program must hold these addresses, none 0, and the block of the places must be the
+    /// one without bones (Model.h says what else the caller answers for).
     bool readsBonesApart = false;
     bool readsPreviousBonesApart = false;
 };

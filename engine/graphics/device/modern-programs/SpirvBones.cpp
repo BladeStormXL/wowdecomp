@@ -19,6 +19,8 @@ namespace {
 /// The rows of a matrix, and so of a bone.
 constexpr uint32_t ROWS = 3;
 constexpr uint32_t ROW_BYTES = 16;
+/// The most terms a sum is followed through. The row of a bone has two.
+constexpr size_t MOST_TERMS = 8;
 
 struct PointerType {
     uint32_t storage = 0;
@@ -102,6 +104,8 @@ struct Reader {
     std::map<uint32_t, uint32_t> locationOf;
     std::map<uint32_t, uint32_t> builtInOf;
     std::set<uint32_t> floats;
+    std::set<uint32_t> wholeNumbers;
+    std::map<uint32_t, uint32_t> strides;
     /// Every id an instruction gives.
     std::set<uint32_t> given;
     bool givenTwice = false;
@@ -155,6 +159,8 @@ struct Reader {
                     this->locationOf[i[1]] = i[3];
                 } else if (i[2] == Word(spv::Decoration::BuiltIn) && i.Count() > 3) {
                     this->builtInOf[i[1]] = i[3];
+                } else if (i[2] == Word(spv::Decoration::ArrayStride) && i.Count() > 3) {
+                    this->strides[i[1]] = i[3];
                 }
 
                 break;
@@ -169,6 +175,8 @@ struct Reader {
 
                 break;
             case spv::Op::OpTypeInt:
+                this->wholeNumbers.insert(i[1]);
+
                 if (i[2] == 32 && i[3] == 0 && this->unsignedType == 0) {
                     this->unsignedType = i[1];
                 }
@@ -343,6 +351,10 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
         return Refuse(reason, "an id of the program is given twice");
     }
 
+    if (module[BOUND_WORD] > MOST_IDS) {
+        return Refuse(reason, "the bound of the ids of the program is past what a module may have");
+    }
+
     if (read.highestGiven >= module[BOUND_WORD]) {
         return Refuse(reason, "the bound of the ids of the program is not above them");
     }
@@ -356,6 +368,7 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
     uint32_t records = 0;
     uint32_t instance = 0;
     uint32_t firstInstance = 0;
+    bool otherNumbers = false;
 
     for (const auto& [variable, type] : read.variables) {
         const auto location = read.locationOf.find(variable);
@@ -368,6 +381,8 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
 
             if (location != read.locationOf.end() && location->second == place.location && vector != read.vectors.end() && vector->second.count == 4 && vector->second.component == read.unsignedType && read.unsignedType != 0) {
                 bones = variable;
+            } else if (location != read.locationOf.end() && location->second == place.location && read.wholeNumbers.count(vector != read.vectors.end() ? vector->second.component : read.Pointer(type.pointee).pointee)) {
+                otherNumbers = true;
             } else if (builtIn != read.builtInOf.end() && builtIn->second == Word(spv::BuiltIn::InstanceIndex)) {
                 instance = variable;
             } else if (builtIn != read.builtInOf.end() && builtIn->second == Word(spv::BuiltIn::BaseInstance)) {
@@ -376,6 +391,11 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
         } else if (type.storage == Word(spv::StorageClass::Uniform) && set != read.setOf.end() && binding != read.bindingOf.end() && set->second == place.set && binding->second == place.binding) {
             records = variable;
         }
+    }
+
+    // Whole numbers there that are not four unsigned ones would be bones the pass cannot follow.
+    if (otherNumbers) {
+        return Refuse(reason, "the bones of a vertex are not four unsigned numbers");
     }
 
     if (bones == 0) {
@@ -484,6 +504,11 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
 
             if (i.op == spv::Op::OpIAdd) {
                 sum.Add(other);
+
+                // A sum of many things is no row of a bone. It is not followed further: each sum copies its terms.
+                if (sum.terms.size() > MOST_TERMS) {
+                    return depends ? refuse("the bones of a vertex are used for something else than the rows of their matrices") : true;
+                }
             } else if (other.IsConstant()) {
                 sum.Scale(other.constant);
             } else if (sum.IsConstant()) {
@@ -537,6 +562,16 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
 
             if (source == place.sources.size() || source >= 32) {
                 return refuse("the bones are read from a block that has no place for them apart");
+            }
+
+            // The rows of the block: 16 bytes each, from its first byte on.
+            const uint32_t rowsOfBlock = read.Pointer(read.Defined(i[3], spv::Op::OpBitcast)[1]).pointee;
+            const auto rowsMembers = read.membersOfStruct.find(rowsOfBlock);
+            const auto rowsOffsets = read.memberOffsets.find(rowsOfBlock);
+            const auto rowsStride = rowsMembers != read.membersOfStruct.end() && !rowsMembers->second.empty() ? read.strides.find(rowsMembers->second[0]) : read.strides.end();
+
+            if (rowsStride == read.strides.end() || rowsStride->second != ROW_BYTES || rowsOffsets == read.memberOffsets.end() || !rowsOffsets->second.count(0) || rowsOffsets->second.at(0) != 0) {
+                return refuse("the rows of a constant block are not 16 bytes apart");
             }
 
             const Sum& index = read.SumOf(i[5]);
@@ -807,6 +842,11 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
 
         return true;
     });
+
+    if (nextId > MOST_IDS) {
+        result = {};
+        return Refuse(reason, "the program has no ids left for the reads of the bones apart");
+    }
 
     changed[BOUND_WORD] = nextId;
     result.sources = sourcesRead;

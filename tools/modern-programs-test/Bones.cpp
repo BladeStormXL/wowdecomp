@@ -3,6 +3,7 @@
 // program of the models.
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -77,6 +78,13 @@ struct Shape {
     uint32_t block = MODEL_PLACES_REGISTER;
     /// The matrices before a copy are counted with the instance, not with the copy.
     bool byInstance = false;
+    /// The bytes from a row of a block to the next.
+    uint32_t rowStride = 16;
+    /// The input at the location of the bones is one unsigned number.
+    bool oneNumber = false;
+    /// A sum of this many things that no read uses; with the next, it starts from a bone.
+    uint32_t longSum = 0;
+    bool longSumOfBone = false;
     /// The copy is the first instance minus the instance.
     bool copyBackwards = false;
     /// The matrices before a copy are a sum, not a product.
@@ -189,7 +197,7 @@ std::vector<uint32_t> MakeSkinned(const Shape& shape) {
     Maker::Add(m.head, spv::Op::OpDecorate, { ID_POSITION, W(shape.model == spv::ExecutionModel::Vertex ? spv::Decoration::BuiltIn : spv::Decoration::Location), W(spv::BuiltIn::Position) });
 
     for (const uint32_t list : { ID_ROWS, ID_WORDS }) {
-        Maker::Add(m.head, spv::Op::OpDecorate, { list == ID_ROWS ? ID_ROWS_ARRAY : ID_WORDS_ARRAY, W(spv::Decoration::ArrayStride), 16 });
+        Maker::Add(m.head, spv::Op::OpDecorate, { list == ID_ROWS ? ID_ROWS_ARRAY : ID_WORDS_ARRAY, W(spv::Decoration::ArrayStride), list == ID_ROWS ? shape.rowStride : 16 });
         Maker::Add(m.head, spv::Op::OpMemberDecorate, { list, 0, W(spv::Decoration::Offset), 0 });
         Maker::Add(m.head, spv::Op::OpDecorate, { list, W(spv::Decoration::Block) });
         Maker::Add(m.head, spv::Op::OpMemberDecorate, { list, 0, W(spv::Decoration::NonWritable) });
@@ -221,7 +229,7 @@ std::vector<uint32_t> MakeSkinned(const Shape& shape) {
     Maker::Add(m.head, spv::Op::OpTypePointer, { ID_VEC4_INPUT, W(spv::StorageClass::Input), ID_VEC4 });
     Maker::Add(m.head, spv::Op::OpVariable, { ID_VEC4_INPUT, ID_WEIGHTS, W(spv::StorageClass::Input) });
     Maker::Add(m.head, spv::Op::OpTypePointer, { ID_UVEC4_INPUT, W(spv::StorageClass::Input), ID_UVEC4 });
-    Maker::Add(m.head, spv::Op::OpVariable, { shape.floats ? ID_VEC4_INPUT : ID_UVEC4_INPUT, ID_BONES, W(spv::StorageClass::Input) });
+    Maker::Add(m.head, spv::Op::OpVariable, { shape.floats ? ID_VEC4_INPUT : shape.oneNumber ? ID_UINT_INPUT : ID_UVEC4_INPUT, ID_BONES, W(spv::StorageClass::Input) });
     Maker::Add(m.head, spv::Op::OpTypePointer, { ID_UINT_INPUT, W(spv::StorageClass::Input), ID_UINT });
     Maker::Add(m.head, spv::Op::OpVariable, { ID_UINT_INPUT, ID_INSTANCE, W(spv::StorageClass::Input) });
     Maker::Add(m.head, spv::Op::OpVariable, { ID_UINT_INPUT, ID_FIRST_INSTANCE, W(spv::StorageClass::Input) });
@@ -267,6 +275,14 @@ std::vector<uint32_t> MakeSkinned(const Shape& shape) {
 
     if (shape.whole) {
         m.Do(spv::Op::OpLoad, ID_UVEC4, { ID_BONES });
+    }
+
+    if (shape.longSum != 0) {
+        uint32_t all = shape.longSumOfBone ? m.Do(spv::Op::OpLoad, ID_UINT, { m.Do(spv::Op::OpAccessChain, ID_UINT_INPUT, { ID_BONES, m.Constant(0) }) }) : m.Do(spv::Op::OpLoad, ID_UINT, { ID_INSTANCE });
+
+        for (uint32_t i = 0; i < shape.longSum; i++) {
+            all = m.Do(spv::Op::OpIAdd, ID_UINT, { all, m.Do(spv::Op::OpLoad, ID_UINT, { ID_INSTANCE }) });
+        }
     }
 
     for (uint32_t i = 0; i < shape.bones && !shape.floats; i++) {
@@ -325,6 +341,8 @@ struct RowRead {
     uint32_t bone = 0;
     /// The row when every bone and the term that stands for the copy are 0.
     uint32_t row = 0;
+    /// What the chain starts from.
+    uint32_t base = 0;
     /// What stands for the copy, and how often it is taken.
     uint32_t copyTerm = 0;
     uint32_t copyTimes = 0;
@@ -337,6 +355,10 @@ struct Read {
     std::map<uint32_t, uint32_t> recordOffsets;
     std::map<uint32_t, uint32_t> locationOf;
     std::map<uint32_t, uint32_t> variableStorage;
+    std::map<uint32_t, uint32_t> pointeeOf;
+    std::map<uint32_t, uint32_t> firstMember;
+    std::map<uint32_t, uint32_t> strides;
+    std::set<uint32_t> startsAtZero;
     uint32_t bound = 0;
     uint32_t unsignedType = 0;
     uint32_t record = 0;
@@ -372,11 +394,23 @@ struct Read {
                         bindingOf[i[1]] = i[3];
                     } else if (i[2] == W(spv::Decoration::Location)) {
                         this->locationOf[i[1]] = i[3];
+                    } else if (i[2] == W(spv::Decoration::ArrayStride)) {
+                        this->strides[i[1]] = i[3];
                     }
 
                     break;
+                case spv::Op::OpMemberDecorate:
+                    if (i[2] == 0 && i[3] == W(spv::Decoration::Offset) && i[4] == 0) {
+                        this->startsAtZero.insert(i[1]);
+                    }
+
+                    break;
+                case spv::Op::OpTypeStruct:
+                    this->firstMember[i[1]] = i[2];
+                    break;
                 case spv::Op::OpTypePointer:
                     pointee[i[1]] = i[3];
+                    this->pointeeOf[i[1]] = i[3];
                     break;
                 case spv::Op::OpVariable:
                     this->variableStorage[i[2]] = i[3];
@@ -419,6 +453,14 @@ struct Read {
     Instruction Defined(uint32_t id, spv::Op op) const {
         const auto found = this->definedAt.find(id);
         return found != this->definedAt.end() && this->all[found->second].op == op ? this->all[found->second] : Instruction{ spv::Op::OpNop, {} };
+    }
+
+    /// The bytes from one element to the next of the list a cast address is read as, when the list starts at its first byte; 0 else.
+    uint32_t StrideOf(uint32_t cast) const {
+        const auto list = this->pointeeOf.find(this->Defined(cast, spv::Op::OpBitcast)[1]);
+        const auto array = list != this->pointeeOf.end() ? this->firstMember.find(list->second) : this->firstMember.end();
+        const auto stride = array != this->firstMember.end() ? this->strides.find(array->second) : this->strides.end();
+        return stride != this->strides.end() && this->startsAtZero.count(list->second) ? stride->second : 0;
     }
 
     /// The member of the record an id is loaded from; UINT32_MAX for anything else.
@@ -518,6 +560,7 @@ struct Read {
 
             read.copyTimes = this->Value(i[i.Count() - 1], UINT32_MAX, true, copyTerm) - read.row;
             read.copyTerm = copyTerm;
+            read.base = i[3];
             read.from = i.Count() == 6 ? this->From(this->Defined(i[3], spv::Op::OpBitcast)[3]) : UINT32_MAX;
             understood &= read.from != UINT32_MAX && copyTerm != UINT32_MAX && read.copyTimes == (copyTerm == 0 ? 0u : 3u);
             reads[i[2]] = read;
@@ -614,6 +657,11 @@ std::string ComparedApart(const std::vector<uint32_t>& before, const std::vector
         if (!counted || number.Count() != 6 || b.From(b.Defined(number[3], spv::Op::OpBitcast)[3]) != RECORD_BLOCK_ADDRESSES + SOURCES[source].firstBonesByte
             || first.Count() != 6 || first[1] != b.unsignedType || first[5] != 4) {
             return "a read by a bone does not start from the first bone of its copy";
+        }
+
+        // The two lists as the caller writes them: 16 bytes a row, 4 a first bone.
+        if (b.StrideOf(moved.base) != 16 || b.StrideOf(number[3]) != 4) {
+            return "the bones apart or the first bones are not read as they are written";
         }
 
         sources |= 1u << source;
@@ -807,6 +855,23 @@ void CheckPass(const Validator& validator) {
     shape.copyBackwards = true;
     ExpectRefused(shape, "copies counted backwards");
     shape = {};
+    shape.rowStride = 32;
+    ExpectRefused(shape, "a block whose rows are 32 bytes apart");
+    shape = {};
+    shape.oneNumber = true;
+    ExpectRefused(shape, "one unsigned number where the four bones would be");
+
+    // Long sums: followed for a few terms only, so that they cost no time and no memory.
+    {
+        const auto before = std::chrono::steady_clock::now();
+        shape = {};
+        shape.longSum = 20000;
+        ExpectApart(validator, shape, 12, 1, "four bones beside a sum of 20,000 things");
+        shape.longSumOfBone = true;
+        ExpectRefused(shape, "a bone in a sum of 20,000 things");
+        Expect(std::chrono::steady_clock::now() - before < std::chrono::seconds(10), "long sums take no time");
+    }
+    shape = {};
     shape.summed = true;
     ExpectRefused(shape, "the matrices before a copy made by a sum");
     shape = {};
@@ -845,6 +910,27 @@ void CheckPass(const Validator& validator) {
         const BonesSource onAddress[] = { { MODEL_PLACES_REGISTER, MODEL_PLACES_HEADER_ROWS, 8, RECORD_FIRST_BONES_BYTE } };
         place.sources = onAddress;
         Expect(!ReadBonesApart(module, place, result, &message) && module == made, "an address on that of a register: refused");
+    }
+
+    // The bound of the ids: above every id, and with room for the new ones under the most a module may have.
+    {
+        const std::vector<uint32_t> made = MakeSkinned({});
+
+        for (const uint32_t bound : { made[Spirv::BOUND_WORD] - 1, 0xFFFFFFFCu, Spirv::MOST_IDS + 1, Spirv::MOST_IDS - 2 }) {
+            std::vector<uint32_t> module = made;
+            module[Spirv::BOUND_WORD] = bound;
+            const std::vector<uint32_t> given = module;
+            std::string message;
+            BonesResult result;
+            Expect(!ReadBonesApart(module, PlaceOfBones(), result, &message) && module == given && !result.changed && result.reads == 0 && result.sources == 0, "a bound of the ids too low, or without room: refused");
+        }
+
+        // A structure of one word has no id.
+        std::vector<uint32_t> module = made;
+        module.insert(module.begin() + Spirv::HEADER_WORDS, 0x0001001Eu);
+        std::string message;
+        BonesResult result;
+        Expect(!ReadBonesApart(module, PlaceOfBones(), result, &message), "a structure of one word: refused");
     }
 
     // Cut anywhere and with every word made wrong in turn: refused or changed, nothing read past the end, and a refused
@@ -1009,7 +1095,7 @@ void CheckFills() {
     std::memset(with.data() + RECORD_BONES_BYTE, 0, 32);
     Expect(with == without, "the vertex record: nothing else moves");
 
-    for (int fault = 0; fault < 6; fault++) {
+    for (int fault = 0; fault < 9; fault++) {
         ModelVertexBlocks wrong = blocks;
 
         switch (fault) {
@@ -1018,10 +1104,13 @@ void CheckFills() {
             case 2: wrong.previousBones = 0; break;
             case 3: wrong.previousFirstBones = 0; break;
             case 4: wrong.bones += 8; break;
-            default: wrong.firstBones += 2; break;
+            case 5: wrong.firstBones += 2; break;
+            case 6: wrong.previousBones += 8; break;
+            case 7: wrong.previousFirstBones += 2; break;
+            default: wrong.bones = wrong.firstBones = 0; break;
         }
 
-        Expect(!FillModelVertexRecord(frame, wrong, with), "the vertex record: an address without its pair, or at no multiple, is refused");
+        Expect(!FillModelVertexRecord(frame, wrong, with), "the vertex record: an address without its pair, at no multiple, or of the frame before alone, is refused");
     }
 
     blocks.previousBones = 0;

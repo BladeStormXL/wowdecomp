@@ -1025,6 +1025,11 @@ bool FillModelVertexRecord(const SceneFrame& frame, const ModelVertexBlocks& blo
     static_assert(RECORD_PREVIOUS_BONES_BYTE == RECORD_BONES_BYTE + 16 && RECORD_PREVIOUS_FIRST_BONES_BYTE == RECORD_BONES_BYTE + 24);
     static_assert(sizeof(apart) <= sizeof(record.unused));
 
+    // No program reads the bones of the frame before without those of this frame.
+    if (blocks.previousBones != 0 && blocks.bones == 0) {
+        return false;
+    }
+
     for (size_t pair = 0; pair < std::size(apart); pair += 2) {
         if ((apart[pair] == 0) != (apart[pair + 1] == 0) || apart[pair] % ROW_BYTES != 0 || apart[pair + 1] % MODEL_FIRST_BONE_BYTES != 0) {
             return false;
