@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <windows.h>
 #include "engine/models/Types.h"
@@ -36,6 +37,7 @@ class CRibbonEmitter;
 class CShaderEffect;
 struct M2ModelOptGeo;
 struct ModelBatch;
+class ModelBoneSets;
 struct ModelData;
 struct ModelDrawnBatch;
 struct ModelMaterial;
@@ -304,6 +306,8 @@ class CM2Model {
     uint32_t m_groupNumber;
     /// The frame ModelFilePrograms took the model in, -1 for none.
     int32_t m_fileProgramsFrame;
+    /// The poses its look gives to some of its bones: SetBoneSets. Null for a model without any.
+    std::unique_ptr<ModelBoneSets> m_boneSets;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: which bounds the model shows (0.5.3 CModelBase::m_boundsModel, with m_flags bit 1 telling a
     // sphere from a box). Appended after the 3.3.5 layout.
@@ -399,6 +403,14 @@ class CM2Model {
     BOOL IsSequenceLoaded(uint32_t id);
     uint32_t ResolveSequenceFallback(uint32_t id);
     void SetBoneFlags(uint32_t boneId, uint32_t flags, uint32_t mask);
+    /**
+     * Gives some of the bones the poses of files (.bone), as the look of a character asks: the bones take them at the next
+     * animation, once the files are read, and keep those they have until then. A copy of the model has them too. On the
+     * main thread, whether the model is loaded or not.
+     *
+     * @param files    the numbers of the files in their order; none gives the bones back the poses of the model
+     */
+    void SetBoneSets(std::span<const uint32_t> files);
     void UnoptimizeVisibleGeometry();
     void Animate();
     void AttachToScene(CM2Scene* scene);
