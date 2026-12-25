@@ -637,10 +637,10 @@ void CMapObj::CreateRefs(CMapObj* mapObj, CMapObjGroup* mapObjGroup, CMapObjDef*
 
         const BuildingDoodad* def = &mapObj->root->doodads[doodadRef];
 
-        char byNumber[260];
+        const char* const byNumber = def->model.id ? CMap::FindModelByNumber(def->model.id) : nullptr;
 
         // One that names nothing is not made.
-        if (def->model.id ? !CMap::FindModelByNumber(def->model.id, byNumber) : def->model.name == FileRef::NO_NAME) {
+        if (def->model.id ? !byNumber : def->model.name == FileRef::NO_NAME) {
             continue;
         }
 

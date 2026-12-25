@@ -112,7 +112,8 @@ struct UnreadyDraws {
     /// Drawn with WorldDraw::standIn, or by the programs of the game since CanDraw said no.
     uint32_t plainer = 0;
     uint32_t leftOut = 0;
-    /// Those that no program does, which the next frames do not draw either: CountWithoutProgram.
+    /// Batches of models that no program does as their model is now, which the next frames do not draw either: CountWithoutProgram. One
+    /// that is only late is in leftOut.
     uint32_t withoutProgram = 0;
 };
 

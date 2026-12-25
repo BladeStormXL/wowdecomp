@@ -2,6 +2,8 @@
 #include "game/world/terrain/TerrainRead.h"
 #include "game/world/map/MapLoad.h"
 #include <memory>
+#include <string>
+#include <unordered_map>
 #include "engine/services/WorldFileNames.h"
 #include "engine/console/IConsole.h"
 #include "engine/math/cmath.h"
@@ -240,8 +242,41 @@ CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, const C3Vector* posit
     return doodadDef;
 }
 
-bool CMap::FindModelByNumber(uint32_t file, char (&name)[260]) {
-    return CWorldParam::cvar_modernModels->m_intValue && WorldFileNames::Find(file, "m2", name, sizeof(name)) && SFile::FileExists(name);
+namespace {
+
+/// The setting modernModels as it was when the map was loaded, and the answers of CMap::FindModelByNumber since: an empty name for a
+/// model that is not made.
+bool s_modelsByNumber = true;
+std::unordered_map<uint32_t, std::string> s_modelNames;
+
+} // namespace
+
+void CMap::LoadModelsByNumber() {
+    s_modelsByNumber = CWorldParam::cvar_modernModels->m_intValue != 0;
+    s_modelNames.clear();
+}
+
+const char* CMap::FindModelByNumber(uint32_t file) {
+    if (!s_modelsByNumber) {
+        return nullptr;
+    }
+
+    const auto [found, isNew] = s_modelNames.try_emplace(file);
+
+    // Asked once for each number: every chunk a model stands on names it, and so does every tile and building that has it.
+    if (isNew) {
+        char name[260];
+        // A file no table names may still be there under the name made of its number.
+        const bool named = WorldFileNames::Find(file, "m2", name, sizeof(name));
+
+        if (SFile::FileExists(name)) {
+            found->second = name;
+        } else {
+            ConsoleWriteA(named ? "Model %u is missing: %s, left out of %s" : "Model %u has no name in the tables and no file %s: left out of %s", WARNING_COLOR, file, name, CMap::mapName);
+        }
+    }
+
+    return found->second.empty() ? nullptr : found->second.c_str();
 }
 
 CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, const DoodadPlacement& placement, C3Vector* center) {
