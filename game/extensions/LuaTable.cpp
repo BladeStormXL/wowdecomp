@@ -70,12 +70,14 @@ namespace ExtensionTables {
     // The coroutine a function of the DLL was called on, when it is not the script context itself.
     static lua_State* s_coroutine;
 
+    XmlCall* g_xmlCall;
+
     static void StopCollector(lua_State* L) {
         G(L)->GCthreshold = MAX_LUMEM;
     }
 
     Aside AsideBegin(lua_State* L) {
-        Aside aside = { TaintNow(), L ? static_cast<uintptr_t>(G(L)->GCthreshold) : 0, L, s_asideDepth };
+        Aside aside = { TaintNow(), L ? static_cast<uintptr_t>(G(L)->GCthreshold) : 0, L, s_asideDepth, g_xmlCall };
         TaintSet({ nullptr, 0, 0 });
         s_asideDepth++;
 
@@ -88,6 +90,7 @@ namespace ExtensionTables {
 
     void AsideEnd(const Aside& aside) {
         s_asideDepth = aside.depth;
+        g_xmlCall = aside.xmlCall;
         TaintSet(aside.taint);
 
         // A context destroyed in between took its collector with it.
@@ -110,7 +113,7 @@ namespace ExtensionTables {
 
     // What things were at a call, to put them back when a script error crosses it.
     static Aside AsideNow(lua_State* L) {
-        return { TaintNow(), L ? static_cast<uintptr_t>(G(L)->GCthreshold) : 0, L, s_asideDepth };
+        return { TaintNow(), L ? static_cast<uintptr_t>(G(L)->GCthreshold) : 0, L, s_asideDepth, g_xmlCall };
     }
 
     struct Caught {
@@ -941,12 +944,14 @@ namespace ExtensionTables {
         s_serving.store(true);
         InterfacePublish();
         WidgetsPublish();
+        XmlPublish();
         Ecs::ExtensionHostPublish("lua", EXT_LUA_VERSION, &g_lua, LuaForget);
         Ecs::ExtensionHostPublish("interface", EXT_INTERFACE_VERSION, &g_interface, InterfaceForget);
         Ecs::ExtensionHostPublish("net", EXT_NET_VERSION, &g_net, NetForget);
         Ecs::ExtensionHostPublish("files", EXT_FILES_VERSION, &g_files, FilesForget);
         Ecs::ExtensionHostPublish("widgets", EXT_WIDGETS_VERSION, &g_widgets, WidgetsForget);
         Ecs::ExtensionHostPublish("objects", EXT_OBJECTS_VERSION, &g_objects, ObjectsForget);
+        Ecs::ExtensionHostPublish("xml", EXT_XML_VERSION, &g_xml, XmlForget);
         Ecs::ExtensionHostPublish("progress", EXT_PROGRESS_VERSION, &g_progress, ProgressForget);
         Ecs::ExtensionHostPublish("shaders", EXT_SHADERS_VERSION, &g_shaders, ShadersForget);
     }

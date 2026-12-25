@@ -10,11 +10,12 @@ extern "C" {
 
 /*
  * The tables the client gives to its extension host DLL behind get(name, version) of ext_host_api.h: "lua",
- * "interface", "net", "files", "widgets", "objects", "progress" and "shaders", each with the version its section names.
- * This header stands alone.
+ * "interface", "net", "files", "widgets", "objects", "xml", "progress" and "shaders", each with the version its section
+ * names. This header stands alone.
  *
- * Every function of "lua", "interface", "net", "files", "widgets" and "objects" is called on the main thread, the one
- * that calls ext_host_start; from another thread it does nothing and answers 0, null or -1. The few exceptions say so.
+ * Every function of "lua", "interface", "net", "files", "widgets", "objects" and "xml" is called on the main thread,
+ * the one that calls ext_host_start; from another thread it does nothing and answers 0, null or -1. The few exceptions
+ * say so.
  * The functions of "progress" and "shaders" may be called from any thread.
  *
  * Strings are the client's own bytes, zero-terminated unless a length is given. A function pointer given to the client
@@ -34,6 +35,7 @@ extern "C" {
 #define EXT_FILES_VERSION 2u
 #define EXT_WIDGETS_VERSION 1u
 #define EXT_OBJECTS_VERSION 1u
+#define EXT_XML_VERSION 1u
 #define EXT_PROGRESS_VERSION 1u
 #define EXT_SHADERS_VERSION 1u
 
@@ -598,6 +600,132 @@ typedef struct ext_objects_api {
      */
     void (*release)(uint64_t object);
 } ext_objects_api;
+
+/* ---- "xml", version 1: the interface files while the client loads them. */
+
+/* What `set_element` tells. A level is one element loaded into the object: its own, or a template. */
+#define EXT_XML_BEFORE 1u /* the level is about to be loaded */
+#define EXT_XML_AFTER 2u  /* the level is loaded, what the class of the object reads of it included */
+#define EXT_XML_WHOLE 3u  /* every level is loaded; the OnLoad of the object has not run */
+
+/* An element of an interface file. */
+typedef struct ext_xml_node ext_xml_node;
+
+/*
+ * The three functions given to this table run on the main thread as the code of the client, as inside `as_own` of
+ * "lua": the taint of an addon is set aside, no finalizer runs, and all is put back as found after the call. What they
+ * leave on the stack of the context is removed. They must return, with `protect` around whatever may raise. A script
+ * error that leaves one on the context all the same stops there, with a line in the log of the client, and the load
+ * goes on. Each may be replaced or removed at any time; a call that runs goes on to its end.
+ *
+ * No function of this table ever raises a script error, and only load_template allocates in Lua: the text there says
+ * what it catches. The others touch neither Lua nor the taint.
+ *
+ * A node is good during the call that gave it and never after. Outside such a call every function that takes one
+ * answers 0 or null. Names of elements and keys of attributes are compared without regard to case. Every text given
+ * to the client is copied; a text it gives is good until the node changes, or to the end of the call.
+ *
+ * Not told and not covered: the text of SimpleHTML, key bindings, the files of Battle.net, control points, fonts, and
+ * the lists of templates a script gives to CreateTexture, CreateFontString, CreateAnimationGroup and CreateAnimation,
+ * which take one name.
+ */
+typedef struct ext_xml_api {
+    uint32_t struct_size;
+    uint32_t version;
+
+    /*
+     * `fn` gets each interface file that was read and parsed, before anything of it is loaded: the files of the tables
+     * of contents, those they include and those of the addons. `file` is the name the client opened, `root` the
+     * outermost element (Ui). This is the only call in which the tree may be changed, and only the tree of `root`.
+     * What is added is loaded with the taint of the file, as the rest of it.
+     */
+    void (*set_parsed)(void (*fn)(const char* file, ext_xml_node* root));
+
+    /*
+     * `fn` is told of each frame, region (texture, font string, title region), animation group and animation made from
+     * an element, or by a script from a template; a frame a script makes has an element in every case, made of the
+     * arguments of CreateFrame. `widget` is its number in "widgets", `node` the element of the level, to be read only.
+     *
+     * The order, for an element that inherits a template: BEFORE of the element, BEFORE of the template, AFTER of the
+     * template, AFTER of the element, WHOLE of the element. For an object a script makes from a template with another
+     * function than CreateFrame, the level and the node are those of the template. At WHOLE the frames inside a frame
+     * and the animations of a group are whole themselves and their OnLoad has run. The node is null at WHOLE of an
+     * animation inside a group. The layer a frame gives to a region, and the place a button, a slider or a status bar
+     * gives to its textures, are set after the WHOLE of the region.
+     *
+     * A script `fn` runs may destroy the object: the client looks its number up after the call, and leaves the rest of
+     * the element out when it is dead. The function of a script that was making it then answers nil.
+     */
+    void (*set_element)(void (*fn)(uint32_t moment, uint64_t widget, const ext_xml_node* node));
+
+    /*
+     * `fn` gets each script file named by a table of contents, a Script or an Include element, once read and before it
+     * is compiled: `text`, `size` bytes and no zero after them. Answer nonzero with another source in `other` and its
+     * size in `other_size` to have that one run instead: it is copied as `fn` returns, and runs under the name and with
+     * the taint of the file. The checksum of the interface stays the one of the file. 0, or a null `other`: the file
+     * runs as it is. Never called for a file under the WTF folder, whichever way its name is written, nor for the
+     * scripts written inside an interface file.
+     */
+    void (*set_source)(int (*fn)(const char* file, const char* text, size_t size, const char** other, size_t* other_size));
+
+    /* The name of the element. */
+    const char* (*name)(const ext_xml_node* node);
+
+    /* The text in the element, its pieces put together; null for none. */
+    const char* (*text)(const ext_xml_node* node);
+
+    /* The value of an attribute; null when it is not there. */
+    const char* (*attribute)(const ext_xml_node* node, const char* key);
+
+    /* The attribute at `index`, from 0. 1, or 0 with nothing written past the last. A null pointer is not written. */
+    int (*attribute_at)(const ext_xml_node* node, uint32_t index, const char** key, const char** value);
+
+    /* The nodes around; null for none. A template has no parent and no next. */
+    ext_xml_node* (*parent)(const ext_xml_node* node);
+    ext_xml_node* (*first_child)(const ext_xml_node* node);
+    ext_xml_node* (*next)(const ext_xml_node* node);
+
+    /*
+     * The changes: in the call of set_parsed that runs, the innermost one, on the nodes of its tree. For any other
+     * node, one that was removed included, they answer 0 or null and change nothing.
+     *
+     * set_name: 0 for an empty name. set_text: null or empty takes the text away. set_attribute: replaces, or adds at
+     * the end; a null value takes the attribute away, and 1 is the answer when there was none; 0 for an empty key.
+     */
+    int (*set_name)(ext_xml_node* node, const char* name);
+    int (*set_text)(ext_xml_node* node, const char* text);
+    int (*set_attribute)(ext_xml_node* node, const char* key, const char* value);
+
+    /*
+     * A place in the tree is a parent and its child `before`, null for the last place; a `before` that is not a child
+     * of `parent` is refused. add: a new element. copy: a copy of the node and of all under it, which may go under the
+     * node itself. move: 0 for the root and for a place under the node itself. remove: 0 for the root; the node and all
+     * under it can be read to the end of the call and have no other use, its own parent and next are null.
+     */
+    ext_xml_node* (*add)(ext_xml_node* parent, ext_xml_node* before, const char* name);
+    ext_xml_node* (*copy)(const ext_xml_node* node, ext_xml_node* parent, ext_xml_node* before);
+    int (*move)(ext_xml_node* node, ext_xml_node* parent, ext_xml_node* before);
+    int (*remove)(ext_xml_node* node);
+
+    /*
+     * Loads one more level into `widget`, a texture, a font string, an animation group or an animation: the template
+     * `name`, one name. Only in the function of set_element, at BEFORE or AFTER of this very widget and not while the
+     * function runs for another one inside it. The level has its own BEFORE and AFTER: the function is entered again
+     * before this one returns. As with `inherits`, what is loaded last wins: a level writes what it says, and a few
+     * values it does not say (the offset of an animation group, what an animation changes) go back to their default.
+     *
+     * 1, or 0: another moment, a widget that is dead or of another kind, a template that is missing or that is being
+     * loaded, itself or by way of another; or a script error stopped the load, told to the error handler of the
+     * interface unless the memory ran out, and what was loaded until then stays.
+     *
+     * Security. The level is loaded with the taint of the template when it has one, else with the one that was in place
+     * where the client called the function of set_element, or with the one of the script that runs when that is
+     * tainted. That the function itself runs as the code of the client changes nothing. The taint, the stack and the
+     * threshold of the collector are as found after it. The collector is stopped while the level is loaded, the OnLoad
+     * scripts of the animations of a region included: nothing is raised, and no finalizer runs.
+     */
+    int (*load_template)(uint64_t widget, const char* name);
+} ext_xml_api;
 
 /* ---- "progress", version 1: a window of the client that shows how far a job is. */
 
