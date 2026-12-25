@@ -141,7 +141,8 @@ struct BuildingMaterial {
     /// The number of the shader, as the file has it.
     uint32_t shader = 0;
     BuildingBlend blend = BuildingBlend::Opaque;
-    /// The flags of the file: no light, no fog, the picture is clamped along its first and its second axis.
+    /// The flags of the file: no light, no fog, the picture is clamped along its first and its second axis. No fog is none of the
+    /// fogs of a list: the grid of lit fog stays, read by the blended batches and put over the others by a pass.
     bool unlit = false;
     bool unfogged = false;
     bool clampU = false;

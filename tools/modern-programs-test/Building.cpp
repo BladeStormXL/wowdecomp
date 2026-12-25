@@ -495,7 +495,13 @@ void CheckSurface() {
     Expect(FloatAt(Surface(frame, light, material, quality), 1, 3) == 0.0f, "the fog grid is switched off");
     quality = {};
     material.unfogged = true;
-    Expect(FloatAt(Surface(frame, light, material, quality), 1, 3) == 0.0f && FloatAt(Surface(frame, light, material, quality), 25, 2) == 0.0f, "a material without fog takes none");
+
+    for (uint32_t i = 0; i < 4; i++) {
+        material.blend = BLENDS[i];
+        const Bytes surface = Surface(frame, light, material, quality);
+        ExpectOf(FloatAt(surface, 1, 3) == (i >= 2 ? 1.0f : 0.0f) && FloatAt(surface, 25, 2) == 0.0f, "a material without fog takes the grid alone, where it is blended", i);
+    }
+
     material = SomeMaterial(6);
     material.unlit = true;
     Expect(WordsAre(Surface(frame, light, material, quality), 26, 1, 0, 0, 1), "a material without light");

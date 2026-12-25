@@ -409,7 +409,7 @@ bool FillBuildingSurface(const BuildingFrame& frame, const BuildingLight& light,
     TakeFogs(frame, light.fogs, light.fogCount, material.unfogged || !quality.fogs ? 0.0f : light.fogShare, block);
     // What is added to the screen must not bring the colour of the fog a second time.
     block.fogUse.x = material.blend == BuildingBlend::Added ? FOG_DARKENS : FOG_MIXES;
-    block.grid.w = IsBlended(material.blend) && !material.unfogged && quality.fogGrid ? SWITCH_ON : 0.0f;
+    block.grid.w = IsBlended(material.blend) && quality.fogGrid ? SWITCH_ON : 0.0f;
 
     block.fade.y = 1.0f;
     block.alpha.x = 1.0f;
