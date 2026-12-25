@@ -208,7 +208,7 @@ struct Mixed {
 };
 
 /** What four zeros stand for in the coefficients by height: the straight line over the band of the scaler. */
-constexpr float STRAIGHT_LINE[4] = { 0.0f, 0.0f, 1.0f, 0.0f };
+constexpr float STRAIGHT_LINE[4] = { 0.0f, 1.0f, 0.0f, 0.0f };
 
 /** Whether a list of coefficients makes a curve: four zeros make none. */
 bool HasCurve(const float (&list)[4]) {
