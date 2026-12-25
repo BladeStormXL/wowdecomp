@@ -135,6 +135,22 @@ constexpr uint64_t ZERO_IS_NO_SHAPE = FOG_HEIGHT_SCALER | MAIN_FOG_COEFFICIENTS 
 } // namespace LightColumn
 
 /**
+ * The bits of LightParams.flags that are named here. A set of the 3.3.5 file has no such column: its flags are 0.
+ */
+namespace LightParamsFlag {
+
+/// The sun, the moons and the stars this client draws by itself are not drawn under a set with the bit.
+constexpr uint32_t HIDE_SUN = 0x4;
+constexpr uint32_t HIDE_MOON = 0x8;
+constexpr uint32_t HIDE_STARS = 0x10;
+/// Nothing here follows these two yet: the set has a celestial sphere of its own, and its fog by height is above a
+/// plane.
+constexpr uint32_t OVERRIDE_CELESTIAL_SPHERE = 0x20;
+constexpr uint32_t HEIGHT_FOG_ABOVE_PLANE = 0x40;
+
+} // namespace LightParamsFlag
+
+/**
  * One light of the newer tables that covers the place: its rows, how much of the place it covers, and what its
  * LightData rows give at the time of day, column by column and as the files have them. Nothing here is blended with
  * another light, and nothing is given a value the rows do not have: a column that is 0 in the rows is 0 here, and
@@ -250,6 +266,10 @@ struct LightState {
     uint32_t lightId = 0;
     uint32_t paramsId = 0;
     uint32_t skybox = 0;
+    /// LightParams.flags of `params`, all its bits as the file has them, 0 without a set: see LightParamsFlag. The sun,
+    /// the moons and the stars are hidden by the bits of this set alone, the one with the most weight in the blend:
+    /// where two lights mix they go at once when the place is more of the one than of the other.
+    uint32_t paramsFlags = 0;
 
     /// The way the light of the sun travels, of length 1, in the axes of the world, from the time of day of this
     /// frame: DayNight::SunDirection, brought to length 1.

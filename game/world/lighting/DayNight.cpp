@@ -1762,6 +1762,12 @@ void DayNight::DrawSky(DNOverrideSky* sky, float weight) {
     }
 }
 
+/** The bits of the set with the most weight in the light of the frame: what it hides of the sky; 0 without a set. */
+static uint32_t HiddenBySet() {
+    const LightParamsRow* params = DayNight::g_dnInfo.bands.params;
+    return params ? params->flags : 0;
+}
+
 void DayNight::RenderSky(CPortalView* view) {
     DNInfo& info = DayNight::g_dnInfo;
 
@@ -1807,10 +1813,21 @@ void DayNight::RenderSky(CPortalView* view) {
     }
 
     if (drawObjects) {
-        DayNight::g_stars.Render();
-        DayNight::g_planets.m_sun.Render();
-        DayNight::g_planets.m_moon.Render();
-        DayNight::g_planets.m_moon2.Render();
+        const uint32_t hidden = HiddenBySet();
+
+        if (!(hidden & DayNight::LightParamsFlag::HIDE_STARS)) {
+            DayNight::g_stars.Render();
+        }
+
+        if (!(hidden & DayNight::LightParamsFlag::HIDE_SUN)) {
+            DayNight::g_planets.m_sun.Render();
+        }
+
+        if (!(hidden & DayNight::LightParamsFlag::HIDE_MOON)) {
+            DayNight::g_planets.m_moon.Render();
+            DayNight::g_planets.m_moon2.Render();
+        }
+
         DayNight::g_sky.Render();
         DayNight::g_clouds.Render();
     }
@@ -2598,6 +2615,7 @@ static void PublishState(const DayNight::CurrentLight& bands) {
     state.light = bands.lightId ? g_lightTable.Find(bands.lightId) : nullptr;
     state.paramsId = bands.paramsId;
     state.params = bands.params;
+    state.paramsFlags = bands.params ? bands.params->flags : 0;
 }
 
 void DayNight::PublishLightState() {
@@ -2964,6 +2982,12 @@ void DayNight::DNGlare::Update(float deltaSec) {
     }
 
     float target = (1.0f - skyboxWeight) * this->m_fadeTarget;
+
+    // The glare of a sun or of a moon the set hides fades out as it does behind a cloud.
+    if (HiddenBySet() & (this->m_planet == &DayNight::g_planets.m_sun ? DayNight::LightParamsFlag::HIDE_SUN : DayNight::LightParamsFlag::HIDE_MOON)) {
+        target = 0.0f;
+    }
+
     this->m_fadeTarget = target;
     this->m_fadeTarget = DayNight::InterpTable(reinterpret_cast<const C2Vector*>(this->m_alphaCurve), 4, DayNight::g_dnInfo.dayProgression) * target;
 
