@@ -152,8 +152,15 @@ int32_t CM2Shared::FinishLoadingSkinProfile() {
         this->m_ownSkeletonKeys.resize(sequences.size());
     }
 
-    for (const ModelSequence& sequence : sequences) {
-        this->m_keysStates.push_back(sequence.flags & ModelSequence::F_KEYS_HELD ? ModelKeysState::Here : ModelKeysState::Apart);
+    for (uint32_t i = 0; i < sequences.size(); i++) {
+        ModelKeysState state = sequences[i].flags & ModelSequence::F_KEYS_HELD ? ModelKeysState::Here : ModelKeysState::Apart;
+
+        // Many newer files list sequences they have no key for, here or elsewhere.
+        if (std::string fileName; state == ModelKeysState::Apart && !this->HasLateKeys(i) && !this->HasLateSkeletonKeys(i) && !this->FindKeysFile(i, fileName)) {
+            state = ModelKeysState::Refused;
+        }
+
+        this->m_keysStates.push_back(state);
     }
 
     this->m_billboardBoneCount = this->m_model->skeleton->drivenBones;
@@ -547,6 +554,11 @@ bool CM2Shared::HasLateKeys(uint32_t sequence) const {
     return sequence < this->m_model->lateKeys.size() && !this->m_model->lateKeys[sequence].empty();
 }
 
+bool CM2Shared::HasLateSkeletonKeys(uint32_t sequence) const {
+    const SkeletonData& skeleton = *this->m_model->skeleton;
+    return sequence < skeleton.lateKeys.size() && !skeleton.lateKeys[sequence].empty();
+}
+
 bool CM2Shared::FindKeysFile(uint32_t index, std::string& fileName) const {
     const SkeletonData& skeleton = *this->m_model->skeleton;
 
@@ -563,7 +575,7 @@ bool CM2Shared::FindKeysFile(uint32_t index, std::string& fileName) const {
 
     char name[260];
 
-    if (files.empty()) {
+    if (files.empty() && !this->m_model->filesByNumber) {
         const std::string_view model = this->m_fileName;
         snprintf(name, sizeof(name), "%04d-%02d.anim", sequence.id, sequence.variation);
         fileName = std::string(model.substr(0, model.rfind('.'))) + name;
@@ -624,7 +636,7 @@ CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
             ModelKeysLoad::Part& part = keys->parts.emplace_back();
             part.sequence = index;
             part.wantsModel = this->HasLateKeys(index);
-            part.wantsSkeleton = !this->GetSkeletonKeys(index) && index < skeleton.lateKeys.size() && !skeleton.lateKeys[index].empty();
+            part.wantsSkeleton = !this->GetSkeletonKeys(index) && this->HasLateSkeletonKeys(index);
             this->m_keysStates[index] = ModelKeysState::Loading;
 
         }

@@ -62,7 +62,7 @@ enum class ModelKeysState : uint8_t {
     Loading,
     /// There: in the tracks themselves, or in GetSequenceKeys and GetSkeletonKeys.
     Here,
-    /// Their file is damaged: they will never come. The reason is in the log, once.
+    /// They will never come: their file is damaged, which the log says once, or a newer model names none and has no key for the sequence.
     Refused,
 };
 
@@ -133,6 +133,8 @@ class CM2Shared {
     bool FindKeysFile(uint32_t sequence, std::string& fileName) const;
     /// Whether tracks of the model itself have keys in the file of a sequence.
     bool HasLateKeys(uint32_t sequence) const;
+    /// The same for those of its skeleton.
+    bool HasLateSkeletonKeys(uint32_t sequence) const;
     int32_t FinishLoadingSkinProfile();
     /**
      * Whether models of this file can be drawn as a group. The groups are drawn after the single models, so this decides the
