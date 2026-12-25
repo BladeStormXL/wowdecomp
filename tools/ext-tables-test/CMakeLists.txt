@@ -10,6 +10,7 @@ add_executable(ExtTablesTest EXCLUDE_FROM_ALL
     ExtTablesTest.cpp
     ProgressCases.cpp
     ShaderCases.cpp
+    XmlCases.cpp
     $<TARGET_OBJECTS:WowClientMain>
     # The icon of the client, which its windows load.
     ${CMAKE_SOURCE_DIR}/resources/warcraftxl.rc

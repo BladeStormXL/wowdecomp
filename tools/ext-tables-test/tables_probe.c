@@ -11,7 +11,8 @@
  *
  * Environment variables: EXT_TABLES_PROBE "refuse" makes ext_host_start set everything and return 0;
  * EXT_TABLES_PROBE_DUMP names a file of the client whose bytes are written to probe-dump.bin once the archives are
- * read; EXT_TABLES_PROBE_QUIT is the frame at which the probe asks the login screen to quit.
+ * read; EXT_TABLES_PROBE_QUIT is the frame at which the probe asks the login screen to quit; EXT_TABLES_PROBE_XML gives
+ * the table "xml" functions that only listen, and counts what they are told.
  */
 #include "ext_host_api.h"
 #include "ext_tables.h"
@@ -28,6 +29,7 @@ static const ext_net_api* s_net;
 static const ext_files_api* s_files;
 static const ext_widgets_api* s_widgets;
 static const ext_objects_api* s_objects;
+static const ext_xml_api* s_xml;
 static const ext_progress_api* s_progress;
 static const ext_shaders_api* s_shaders;
 static unsigned s_frames;
@@ -1170,6 +1172,14 @@ static DWORD WINAPI Nothing(void* state) {
     *failures += s_objects->create(s_probeType) != 0;
     *failures += s_objects->from_script(context, 1, s_probeType) != 0;
     *failures += DeadObject(context, s_anyObject);
+    s_xml->set_parsed(NULL);
+    s_xml->set_element(NULL);
+    s_xml->set_source(NULL);
+    *failures += s_xml->name((const ext_xml_node*)context) != NULL || s_xml->text((const ext_xml_node*)context) != NULL || s_xml->attribute((const ext_xml_node*)context, "x") != NULL || s_xml->attribute_at((const ext_xml_node*)context, 0, NULL, NULL) != 0;
+    *failures += s_xml->parent((const ext_xml_node*)context) != NULL || s_xml->first_child((const ext_xml_node*)context) != NULL || s_xml->next((const ext_xml_node*)context) != NULL;
+    *failures += s_xml->set_name((ext_xml_node*)context, "x") != 0 || s_xml->set_text((ext_xml_node*)context, "x") != 0 || s_xml->set_attribute((ext_xml_node*)context, "x", "x") != 0 || s_xml->remove((ext_xml_node*)context) != 0;
+    *failures += s_xml->add((ext_xml_node*)context, NULL, "x") != NULL || s_xml->copy((const ext_xml_node*)context, (ext_xml_node*)context, NULL) != NULL || s_xml->move((ext_xml_node*)context, (ext_xml_node*)context, NULL) != 0;
+    *failures += s_xml->load_template(s_anyWidget, "x") != 0;
     /* These two belong to any thread: they still answer, the file is not there. Closed, they answer the same. */
     *failures += s_files->exists("Probe\\NoSuchFile.txt", 0) != 0;
     *failures += s_files->read("Probe\\NoSuchFile.txt", 0, 16, OnBytes, (void*)"nothing") != EXT_FILE_NOT_FOUND;
@@ -1462,6 +1472,47 @@ static void RegisterAll(void) {
     }
 }
 
+/* ---- "xml": functions that listen */
+
+static unsigned s_parsedCount;
+static unsigned s_sourceCount;
+static unsigned s_moments[4];
+
+static void OnParsed(const char* file, ext_xml_node* root) {
+    s_parsedCount += file && s_xml->name(root);
+}
+
+static void OnElement(uint32_t moment, uint64_t widget, const ext_xml_node* node) {
+    (void)node;
+    s_moments[widget && moment <= 3 ? moment : 0]++;
+}
+
+static int OnSource(const char* file, const char* text, size_t size, const char** other, size_t* other_size) {
+    (void)other;
+    (void)other_size;
+    s_sourceCount += file && (text || !size);
+    return 0;
+}
+
+static void Xml(void) {
+    Check(s_xml->version == EXT_XML_VERSION && s_xml->struct_size == 152 && sizeof(ext_xml_api) == 152 && !s_api->get("xml", 2), "xml size and version");
+    Check(offsetof(ext_xml_api, set_parsed) == 8 && offsetof(ext_xml_api, set_element) == 16 && offsetof(ext_xml_api, set_source) == 24 && offsetof(ext_xml_api, name) == 32 && offsetof(ext_xml_api, text) == 40 && offsetof(ext_xml_api, attribute) == 48 && offsetof(ext_xml_api, attribute_at) == 56 && offsetof(ext_xml_api, parent) == 64 && offsetof(ext_xml_api, first_child) == 72 && offsetof(ext_xml_api, next) == 80, "xml: the functions given and the reads");
+    Check(offsetof(ext_xml_api, set_name) == 88 && offsetof(ext_xml_api, set_text) == 96 && offsetof(ext_xml_api, set_attribute) == 104 && offsetof(ext_xml_api, add) == 112 && offsetof(ext_xml_api, copy) == 120 && offsetof(ext_xml_api, move) == 128 && offsetof(ext_xml_api, remove) == 136 && offsetof(ext_xml_api, load_template) == 144, "xml: the changes and the template");
+
+    if (GetEnvironmentVariableA("EXT_TABLES_PROBE_XML", NULL, 0)) {
+        s_xml->set_parsed(OnParsed);
+        s_xml->set_element(OnElement);
+        s_xml->set_source(OnSource);
+        Say("xml listens");
+    }
+}
+
+static void XmlCounts(void) {
+    char line[160];
+    snprintf(line, sizeof(line), "%s xml told: files %u, scripts %u, before %u, after %u, whole %u", s_moments[0] || s_moments[1] != s_moments[2] ? "FAIL" : "ok", s_parsedCount, s_sourceCount, s_moments[1], s_moments[2], s_moments[3]);
+    Say(line);
+}
+
 /* ---- The host */
 
 static void OnDump(void* user, const void* bytes, uint32_t size) {
@@ -1495,6 +1546,7 @@ static void OnStage(uint32_t stage) {
         Files("closing");
         Progress("closing");
         Shaders("closing");
+        XmlCounts();
         s_closing = 1;
     }
 }
@@ -1578,6 +1630,7 @@ int32_t ext_host_start(const ext_host_api* api) {
     s_widgets = (const ext_widgets_api*)api->get("widgets", EXT_WIDGETS_VERSION);
     s_anyKept = 0;
     s_objects = (const ext_objects_api*)api->get("objects", EXT_OBJECTS_VERSION);
+    s_xml = (const ext_xml_api*)api->get("xml", EXT_XML_VERSION);
     s_anyWidget = 0;
     s_anyObject = 0;
     s_endedCount = 0;
@@ -1590,7 +1643,7 @@ int32_t ext_host_start(const ext_host_api* api) {
     s_progress = (const ext_progress_api*)api->get("progress", EXT_PROGRESS_VERSION);
     s_shaders = (const ext_shaders_api*)api->get("shaders", EXT_SHADERS_VERSION);
 
-    if (!s_lua || !s_interface || !s_net || !s_files || !s_widgets || !s_objects || !s_progress || !s_shaders) {
+    if (!s_lua || !s_interface || !s_net || !s_files || !s_widgets || !s_objects || !s_xml || !s_progress || !s_shaders) {
         Say("FAIL a table is missing");
         api->close(s_table);
         return 0;
@@ -1613,6 +1666,7 @@ int32_t ext_host_start(const ext_host_api* api) {
     Say(line);
 
     Types();
+    Xml();
     RegisterAll();
     s_interface->set_event_names(OnEventNames);
     s_interface->set_load(OnLoad);
