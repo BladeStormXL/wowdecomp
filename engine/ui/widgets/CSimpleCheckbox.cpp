@@ -163,9 +163,13 @@ void CSimpleCheckbox::LoadXML(XMLNode* node, CStatus* status) {
 
     for (XMLNode* child = node->m_child; child; child = child->m_next) {
         if (!SStrCmpI(child->m_name.m_str, "CheckedTexture", STORM_MAX_STR)) {
-            this->SetCheckedTexture(LoadXML_Texture(child, this, status));
+            if (CSimpleTexture* texture = LoadXML_Texture(child, this, status)) {
+                this->SetCheckedTexture(texture);
+            }
         } else if (!SStrCmpI(child->m_name.m_str, "DisabledCheckedTexture", STORM_MAX_STR)) {
-            this->SetDisabledCheckedTexture(LoadXML_Texture(child, this, status));
+            if (CSimpleTexture* texture = LoadXML_Texture(child, this, status)) {
+                this->SetDisabledCheckedTexture(texture);
+            }
         }
     }
 }

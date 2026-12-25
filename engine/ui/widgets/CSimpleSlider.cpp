@@ -334,7 +334,9 @@ void CSimpleSlider::LoadXML(XMLNode* node, CStatus* status) {
 
     for (XMLNode* child = node->m_child; child; child = child->m_next) {
         if (!SStrCmpI(child->m_name.m_str, "ThumbTexture", STORM_MAX_STR)) {
-            this->SetThumbTexture(LoadXML_Texture(child, this, status), drawLayer);
+            if (CSimpleTexture* texture = LoadXML_Texture(child, this, status)) {
+                this->SetThumbTexture(texture, drawLayer);
+            }
         }
     }
 

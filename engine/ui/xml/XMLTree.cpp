@@ -157,17 +157,21 @@ XMLNode::XMLNode(XMLNode* parent, const char* string) {
     this->Init(parent, string);
 }
 
-static void begin_element(void* userData, const char* name, const char** atts) {
-    XMLTree* tree = static_cast<XMLTree*>(userData);
+XMLNode* XMLNode::Create(XMLNode* parent, const char* name) {
     XMLNode* node = s_freeNodes;
 
-    if (node) {
-        s_freeNodes = node->m_next;
-        node->Init(tree->m_current, name);
-    } else {
-        node = new XMLNode(tree->m_current, name);
+    if (!node) {
+        return new XMLNode(parent, name);
     }
 
+    s_freeNodes = node->m_next;
+    node->Init(parent, name);
+    return node;
+}
+
+static void begin_element(void* userData, const char* name, const char** atts) {
+    XMLTree* tree = static_cast<XMLTree*>(userData);
+    XMLNode* node = XMLNode::Create(tree->m_current, name);
     XMLNode* parent = tree->m_current;
 
     if (parent) {
@@ -215,6 +219,101 @@ void XMLNode::SetAttribute(const char* name, const char* value) {
     this->m_attributes.SetCount(count + 1);
     this->m_attributes[count].m_name.Copy(name);
     this->m_attributes[count].m_value.Copy(value);
+}
+
+void XMLNode::RemoveAttribute(const char* name) {
+    uint32_t count = this->m_attributes.Count();
+    uint32_t kept = 0;
+
+    for (uint32_t i = 0; i < count; i++) {
+        if (!SStrCmpI(name, this->m_attributes[i].m_name.m_str, STORM_MAX_STR)) {
+            continue;
+        }
+
+        if (kept != i) {
+            this->m_attributes[kept].m_name.Copy(this->m_attributes[i].m_name);
+            this->m_attributes[kept].m_value.Copy(this->m_attributes[i].m_value);
+        }
+
+        kept++;
+    }
+
+    this->m_attributes.SetCount(kept);
+}
+
+void XMLNode::SetBody(const char* text, uint32_t length) {
+    char* body = nullptr;
+
+    // The text may be a part of the body it replaces.
+    if (length) {
+        body = static_cast<char*>(SMemAlloc(length + 1, __FILE__, __LINE__, 0));
+        memcpy(body, text, length);
+        body[length] = '\0';
+    }
+
+    if (this->m_body) {
+        SMemFree(this->m_body, __FILE__, __LINE__, 0);
+    }
+
+    this->m_body = body;
+    this->m_bodyLen = length;
+}
+
+void XMLNode::Insert(XMLNode* parent, XMLNode* before) {
+    XMLNode** link = &parent->m_child;
+
+    while (*link && *link != before) {
+        link = &(*link)->m_next;
+    }
+
+    this->m_parent = parent;
+    this->m_next = *link;
+    *link = this;
+}
+
+static XMLNode* CloneOne(const XMLNode* source, XMLNode* parent) {
+    XMLNode* node = XMLNode::Create(nullptr, source->m_name.m_str);
+    node->m_parent = parent;
+    node->m_offset = source->m_offset;
+    node->SetBody(source->m_body, source->m_bodyLen);
+
+    uint32_t count = source->m_attributes.Count();
+    node->m_attributes.SetCount(count);
+
+    for (uint32_t i = 0; i < count; i++) {
+        node->m_attributes[i].m_name.Copy(source->m_attributes.m_data[i].m_name);
+        node->m_attributes[i].m_value.Copy(source->m_attributes.m_data[i].m_value);
+    }
+
+    return node;
+}
+
+XMLNode* XMLNode::Clone() const {
+    XMLNode* top = CloneOne(this, nullptr);
+    const XMLNode* source = this;
+    XMLNode* node = top;
+
+    while (true) {
+        if (source->m_child) {
+            source = source->m_child;
+            node->m_child = CloneOne(source, node);
+            node = node->m_child;
+            continue;
+        }
+
+        while (source != this && !source->m_next) {
+            source = source->m_parent;
+            node = node->m_parent;
+        }
+
+        if (source == this) {
+            return top;
+        }
+
+        source = source->m_next;
+        node->m_next = CloneOne(source, node->m_parent);
+        node = node->m_next;
+    }
 }
 
 void XMLNode::Recycle() {
