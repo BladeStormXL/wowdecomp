@@ -81,8 +81,7 @@ class BuildingScene {
     private:
     /**
      * The lamp of the player, then those of the models and of the files of the buildings, the nearest first: all whose light comes into the
-     * view. What gives a lamp
-     * may be out of sight itself.
+     * view. What gives a lamp may be out of sight itself.
      */
     void FindLamps();
 
