@@ -343,6 +343,19 @@ struct LightState {
     uint32_t coverCount = 0;
 };
 
+/** What this client draws in the sky by itself. */
+struct SkyParts {
+    bool stars = true;
+    bool sun = true;
+    bool moons = true;
+};
+
+/**
+ * What the set with the most weight in the light of the frame lets the sky show: all three without a set, and under a
+ * set of the 3.3.5 file. The sky and the glares are drawn by this.
+ */
+SkyParts ShownInSky();
+
 /** The light of the last frame the world updated. */
 const LightState& State();
 
