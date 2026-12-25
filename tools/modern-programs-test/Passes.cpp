@@ -65,6 +65,28 @@ PassSettings AllOff() {
     return settings;
 }
 
+/// Slots that all differ, and from those of SomeFrame.
+PassSlots SomeSlots() {
+    PassSlots slots;
+    slots.normals = 40;
+    slots.occlusion = 41;
+    slots.halfDepth = { 42, 43, 44, 45 };
+
+    for (uint32_t i = 0; i < OCCLUSION_LAYERS; i++) {
+        for (uint32_t level = 0; level + 1 < OCCLUSION_DEPTH_LEVELS; level++) {
+            slots.halfDepthLevel[i][level] = 50 + i * 3 + level;
+        }
+    }
+
+    slots.workA = 62;
+    slots.workB = 63;
+    slots.layers = 64;
+    slots.importanceA = 65;
+    slots.importanceB = 66;
+    slots.mirrorSampler = 30;
+    return slots;
+}
+
 std::set<Picture> Made(const PassSettings& settings, uint32_t width, uint32_t height) {
     std::array<PictureDescription, PICTURES> pictures;
     const uint32_t count = DescribePictures(settings, width, height, pictures);
@@ -169,6 +191,338 @@ void CheckPictures() {
     Expect(PictureBytes(settings, 640, 480) == PictureBytes(PassSettings(), 640, 480), "a kind left out frees no picture");
 }
 
+/// What a draw reads of the pictures of the occlusion, as its record says: the slots of SomeSlots back to pictures.
+std::set<std::pair<Picture, uint32_t>> ReadPictures(const OcclusionDraw& draw, bool adaptive) {
+    std::set<std::pair<Picture, uint32_t>> reads;
+    constexpr uint32_t ALL = UINT32_MAX;
+    constexpr Picture HALF[] = { Picture::HalfDepth0, Picture::HalfDepth1, Picture::HalfDepth2, Picture::HalfDepth3 };
+
+    switch (draw.step) {
+        case OcclusionStep::Depths:
+            break;
+        case OcclusionStep::DepthLevel:
+            for (const Picture half : HALF) {
+                reads.insert({ half, draw.level - 1 });
+            }
+
+            break;
+        case OcclusionStep::Base:
+            reads.insert({ HALF[draw.quarter], ALL });
+            break;
+        case OcclusionStep::Layer:
+            reads.insert({ HALF[draw.quarter], ALL });
+
+            if (adaptive) {
+                reads.insert({ Picture::OcclusionImportanceA, 0 });
+                reads.insert({ Picture::OcclusionLayers, ALL });
+            }
+
+            break;
+        case OcclusionStep::Importance:
+        case OcclusionStep::Apply:
+            reads.insert({ Picture::OcclusionLayers, ALL });
+            break;
+        case OcclusionStep::ImportanceSpread:
+            reads.insert({ Picture::OcclusionImportanceA, 0 });
+            break;
+        case OcclusionStep::ImportanceSum:
+            reads.insert({ Picture::OcclusionImportanceB, 0 });
+            break;
+        case OcclusionStep::Blur:
+            reads.insert({ draw.from, 0 });
+            break;
+    }
+
+    return reads;
+}
+
+void CheckPlan() {
+    std::array<OcclusionDraw, MAX_OCCLUSION_DRAWS> draws;
+    PassSettings settings;
+
+    Expect(PlanOcclusion(AllOff(), 1920, 1080, draws) == 0, "no draw with everything off");
+    Expect(PlanOcclusion(settings, 1920, 1080, std::span(draws).first(MAX_OCCLUSION_DRAWS - 1)) == 0, "no plan without room for all");
+    Expect(PlanOcclusion(settings, 0, 1080, draws) == 0, "no plan for a screen without a size");
+    Expect(PlanOcclusion(settings, 1920, 1080, draws) == MAX_OCCLUSION_DRAWS, "the longest plan fills the room");
+
+    constexpr const char* LAYER_FILES[] = { "assao_generateq0", "assao_generateq1", "assao_generateq2", "assao_generateq3" };
+
+    for (uint32_t level = 1; level <= 4; level++) {
+        for (uint32_t blurs = 0; blurs <= 2; blurs++) {
+            settings.ssao = level;
+            settings.ssaoBlur = blurs;
+            const bool adaptive = level == 4;
+            const uint32_t smoothed = adaptive ? std::max(blurs, 1u) : blurs;
+            const uint32_t count = PlanOcclusion(settings, 1281, 721, draws);
+            const uint32_t of = level * 10 + blurs;
+            ExpectOf(count == 4 + (adaptive ? 7 : 0) + 4 * (1 + smoothed) + 1, "the number of draws", of);
+
+            // What is whole: a level of a half depth, a work picture, a layer.
+            std::set<std::tuple<Picture, uint32_t, uint32_t>> written;
+            const std::set<Picture> made = Made(settings, 1281, 721);
+            uint32_t layers = 0;
+
+            for (uint32_t i = 0; i < count; i++) {
+                const OcclusionDraw& draw = draws[i];
+                ExpectOf(draw.programs.vertex == ProgramName{ "assao", 0, Stage::Vertex } && draw.programs.pixel.entry == 0 && draw.programs.pixel.stage == Stage::Pixel, "the programs of a draw", of);
+                ExpectOf(draw.targetCount == (draw.step == OcclusionStep::Depths || draw.step == OcclusionStep::DepthLevel ? 4u : 1u), "the targets of a draw", of);
+
+                for (const auto& [picture, part] : ReadPictures(draw, adaptive)) {
+                    bool whole = true;
+
+                    if (picture == Picture::OcclusionLayers) {
+                        // The adaptive level reads the four it made first.
+                        for (uint32_t layer = 0; layer < 4; layer++) {
+                            whole = whole && written.count({ picture, 0, layer });
+                        }
+                    } else if (part == UINT32_MAX) {
+                        for (uint32_t depthLevel = 0; depthLevel < OCCLUSION_DEPTH_LEVELS; depthLevel++) {
+                            whole = whole && written.count({ picture, depthLevel, 0 });
+                        }
+                    } else {
+                        whole = written.count({ picture, part, 0 });
+                    }
+
+                    ExpectOf(whole, "a draw reads what was written before it", of);
+
+                    for (uint32_t target = 0; target < draw.targetCount; target++) {
+                        const bool levels = picture >= Picture::HalfDepth0 && picture <= Picture::HalfDepth3;
+                        const bool same = draw.targets[target].picture == picture && (!levels || part == UINT32_MAX || draw.targets[target].level == part);
+                        ExpectOf(!same, "a draw does not read its target", of);
+                    }
+                }
+
+                for (uint32_t target = 0; target < draw.targetCount; target++) {
+                    const PictureTarget& to = draw.targets[target];
+                    ExpectOf(made.count(to.picture) == 1, "a target is a picture of the settings", of);
+                    const uint32_t scale = to.picture == Picture::Occlusion ? 0 : to.picture == Picture::OcclusionImportanceA || to.picture == Picture::OcclusionImportanceB ? 2 : 1;
+                    const uint32_t width = std::max(ScaledSize(1281, static_cast<PictureScale>(scale)) >> to.level, 1u);
+                    const uint32_t height = std::max(ScaledSize(721, static_cast<PictureScale>(scale)) >> to.level, 1u);
+                    ExpectOf(draw.width == width && draw.height == height, "a draw has the size of its target", of);
+                    written.insert({ to.picture, to.level, to.layer });
+                }
+
+                if (draw.step == OcclusionStep::Layer) {
+                    ExpectOf(draw.programs.pixel.container == LAYER_FILES[level - 1] && draw.quarter == layers && draw.readsCount == adaptive, "the program of a quarter", of);
+                    layers++;
+                }
+
+                ExpectOf(draw.writesCount == (draw.step == OcclusionStep::ImportanceSum), "who writes the count", of);
+            }
+
+            ExpectOf(layers == 4 && draws[0].step == OcclusionStep::Depths && draws[count - 1].step == OcclusionStep::Apply && draws[count - 1].targets[0].picture == Picture::Occlusion,
+                "the plan starts with the depths and ends with the whole picture", of);
+
+            for (uint32_t layer = 0; layer < 4; layer++) {
+                ExpectOf(written.count({ Picture::OcclusionLayers, 0, layer }) == 1, "every layer is written", of);
+            }
+        }
+    }
+}
+
+void CheckOcclusionBlock() {
+    SceneFrame frame = SomeFrame();
+    const PassView view = { 0.75f, 0.5f };
+    PassSettings settings;
+    settings.ssao = 3;
+    OcclusionValues values;
+    values.radius = 2.0f;
+    values.multiplier = 1.5f;
+    values.strength = 2.0f;
+    values.power = 1.25f;
+    values.clamp = 0.875f;
+    values.fadeFrom = 40.0f;
+    values.fadeTo = 240.0f;
+    values.horizon = 0.125f;
+    values.sharpness = 0.75f;
+    values.detail = 0.25f;
+
+    const Bytes block = Filled(OCCLUSION_BYTES, [&](std::span<std::byte> to) { return FillOcclusion(frame, view, settings, values, 3, to); }, "the block of a quarter");
+    Expect(RowIs(block, 0, 1.0f / 800, 1.0f / 400, 1.0f / 400, 1.0f / 200), "the sizes of a pixel");
+    Expect(RowIs(block, 1, 0.0f, 0.0f, 0.75f, 0.5f), "the tangents");
+    Expect(RowIs(block, 2, 1.5f, -1.0f, -0.75f, 0.5f), "from the screen to the view");
+    Expect(WordsAre(block, 3, 1, 1, WordAt(block, 3 * ROW + 8), WordAt(block, 3 * ROW + 12)) && FloatAt(block, 3, 2) == 1.0f / 800 && FloatAt(block, 3, 3) == 1.0f / 400, "the pixel of the quarter");
+    Expect(RowIs(block, 4, 2.0f / 800, 2.0f / 400, 0.5f / 800, 0.5f / 400), "two pixels");
+    Expect(RowIs(block, 5, 2.0f, 3.0f, 1.25f, 0.875f), "the radius, the strength, the power and the clamp");
+    Expect(RowIsNear(block, 6, -1.0f / 200, 1.2f, 0.125f, 1.0f / (2.0f * 1.2f / 0.5f)), "the fade");
+    Expect(RowIs(block, 7, 0.9992f, -0.5f, 0.0f, 0.0f), "no adaptive numbers under the last level");
+    Expect(FloatAt(block, 8, 0) == 0.25f && WordAt(block, 8 * ROW + 4) == 3 && FloatAt(block, 8, 2) == 0.5f / 400 && FloatAt(block, 8, 3) == 0.5f / 200, "the edges and the quarter");
+    Expect(RowIs(block, 14, 2.0f, -1.0f, 0.25f, 0.0f), "the normals are read as they were written");
+
+    // The turns are rotations times a scale near 1, and no two quarters have the same.
+    std::set<float> seen;
+
+    for (uint32_t quarter = 0; quarter < 4; quarter++) {
+        Bytes one(OCCLUSION_BYTES);
+        Expect(FillOcclusion(frame, view, settings, values, quarter, one), "the block of each quarter");
+        Expect(WordAt(one, 3 * ROW) == quarter % 2 && WordAt(one, 3 * ROW + 4) == quarter / 2 && WordAt(one, 8 * ROW + 4) == quarter, "the number of each quarter");
+
+        for (uint32_t turn = 0; turn < 5; turn++) {
+            const float a = FloatAt(one, 9 + turn, 0);
+            const float b = FloatAt(one, 9 + turn, 1);
+            const float scale = std::sqrt(a * a + b * b);
+            Expect(scale > 0.85f && scale < 1.15f && Near(FloatAt(one, 9 + turn, 2), b) && Near(FloatAt(one, 9 + turn, 3), -a), "a turn is a rotation and a scale");
+            seen.insert(a);
+        }
+    }
+
+    Expect(seen.size() == 20, "twenty different turns");
+
+    settings.ssao = 4;
+    Bytes adaptive(OCCLUSION_BYTES);
+    Expect(FillOcclusion(frame, view, settings, values, 0, adaptive), "the block of the adaptive level");
+    Expect(Near(FloatAt(adaptive, 7, 2), 9.0f / (200.0f * 100.0f * 255.0f)) && FloatAt(adaptive, 7, 3) == 0.45f, "the mean and the share of the adaptive level");
+    Expect(RowsThatDiffer(adaptive, [&] { Bytes other(OCCLUSION_BYTES); settings.ssao = 3; FillOcclusion(frame, view, settings, values, 0, other); return other; }()) == std::set<size_t>{ 7 },
+        "the level changes one row");
+
+    // Numbers that divide.
+    values.radius = 0.0f;
+    values.fadeTo = values.fadeFrom;
+    values.multiplier = 100.0f;
+    Bytes trapped(OCCLUSION_BYTES);
+    Expect(FillOcclusion(frame, view, settings, values, 0, trapped), "the block with numbers that divide");
+    bool finite = true;
+
+    for (size_t row = 0; row < OCCLUSION_BYTES / ROW; row++) {
+        for (size_t number = 0; number < 4; number++) {
+            finite = finite && (row == 3 || row == 8 || std::isfinite(FloatAt(trapped, row, number)));
+        }
+    }
+
+    Expect(finite && FloatAt(trapped, 5, 1) == 10.0f, "no number of the block is infinite, and the strength is held");
+
+    Bytes untouched(OCCLUSION_BYTES, UNTOUCHED);
+    Expect(!FillOcclusion(frame, view, settings, values, 4, untouched) && untouched[0] == UNTOUCHED, "no fifth quarter");
+    frame.frame.width = 0;
+    Expect(!FillOcclusion(frame, view, settings, values, 0, untouched) && untouched[0] == UNTOUCHED, "no block for a screen without a size");
+}
+
+void CheckOcclusionRecords() {
+    const SceneFrame frame = SomeFrame();
+    const PassSlots slots = SomeSlots();
+    std::array<OcclusionDraw, MAX_OCCLUSION_DRAWS> draws;
+    const uint32_t count = PlanOcclusion(PassSettings(), 640, 360, draws);
+    std::map<OcclusionStep, uint32_t> seen;
+
+    for (uint32_t i = 0; i < count; i++) {
+        const OcclusionDraw& draw = draws[i];
+        const uint64_t block = 0x2000 + draw.quarter * 0x100;
+        const Bytes record = Filled(RECORD_BYTES, [&](std::span<std::byte> to) { return FillOcclusionRecord(frame, slots, draw, block, UNREAD, to); }, "the record of a draw");
+        Expect(AddressAt(record, 0) == block && AddressAt(record, 8) == UNREAD, "the block of a draw");
+        Expect(SamplerAt(record, 0) == 19 && SamplerAt(record, 1) == 9 && SamplerAt(record, 2) == 30, "the three samplers of the occlusion");
+        seen[draw.step]++;
+
+        switch (draw.step) {
+            case OcclusionStep::Depths:
+                Expect(ImageAt(record, 0) == 18, "the depths read the linear depth");
+                break;
+            case OcclusionStep::DepthLevel:
+                Expect(ImageAt(record, 0) == 50 + draw.level - 1 && ImageAt(record, 3) == 59 + draw.level - 1, "a level reads the level before, alone");
+                break;
+            case OcclusionStep::Base:
+            case OcclusionStep::Layer:
+                Expect(ImageAt(record, 0) == 42 + draw.quarter && ImageAt(record, 1) == 40 && ImageAt(record, 3) == 65 && ImageAt(record, 4) == 64, "a quarter reads its half depth and the normals");
+                break;
+            case OcclusionStep::Importance:
+            case OcclusionStep::Apply:
+                Expect(ImageAt(record, 4) == 64, "the layers are read as one picture");
+                break;
+            case OcclusionStep::ImportanceSpread:
+                Expect(ImageAt(record, 3) == 65, "the importance is smoothed from A");
+                break;
+            case OcclusionStep::ImportanceSum:
+                Expect(ImageAt(record, 3) == 66, "then from B");
+                break;
+            case OcclusionStep::Blur:
+                Expect(ImageAt(record, 2) == (draw.from == Picture::OcclusionWorkA ? 62u : 63u), "a smoothing reads the other work picture");
+                break;
+        }
+    }
+
+    Expect(seen.size() == 9 && seen[OcclusionStep::Blur] == 8 && seen[OcclusionStep::DepthLevel] == 3, "every step has a record");
+
+    OcclusionDraw wrong;
+    wrong.step = OcclusionStep::DepthLevel;
+    wrong.level = 0;
+    Bytes untouched(RECORD_BYTES, UNTOUCHED);
+    Expect(!FillOcclusionRecord(frame, slots, wrong, 0, UNREAD, untouched) && untouched[0] == UNTOUCHED, "level 0 is made from no level");
+}
+
+void CheckMask() {
+    const SceneFrame frame = SomeFrame();
+    const PassSlots slots = SomeSlots();
+
+    Expect(ShadowMaskPrograms().vertex == ProgramName{ "shadowmask", 0, Stage::Vertex } && ShadowMaskPrograms().pixel == ProgramName{ "shadowmask", 0, Stage::Pixel }, "the programs of the mask");
+
+    const PassView tangents = ViewOf(frame.frame.viewToClip);
+    Expect(Near(tangents.tangentAcross, 1.0f / 1.5f) && Near(tangents.tangentUp, 1.0f / 2.5f), "the tangents of a matrix");
+    Matrix flipped = frame.frame.viewToClip;
+    flipped.m[5] = -2.5f;
+    flipped.m[0] = 0.0f;
+    Expect(Near(ViewOf(flipped).tangentUp, 1.0f / 2.5f) && ViewOf(flipped).tangentAcross == 1.0f, "a matrix that flips, or has no width, divides by nothing");
+
+    PassSettings settings;
+    SunShadows shadows;
+    shadows.count = 3;
+    shadows.size = 1024.0f;
+
+    for (uint32_t i = 0; i < 3; i++) {
+        // To the map: x of the ground across, y down, z the depth, each with its own scale.
+        shadows.maps[i].toMap.m = { 0.5f + i, 0.0f, 0.0f, 0.0f, 0.0f, 0.25f, 0.0f, 0.0f, 0.0f, 0.0f, 0.125f, 0.0f, 1.0f, 2.0f, 3.0f, 1.0f };
+        shadows.maps[i].farthest = 20.0f * (i + 1);
+    }
+
+    const Bytes block = Filled(SHADOW_MASK_BYTES, [&](std::span<std::byte> to) { return FillShadowMask(frame, settings, shadows, to); }, "the block of the mask");
+    Bytes direct(SUN_SHADOWS_BYTES);
+    Expect(FillSunShadows(frame, shadows, direct) && std::equal(direct.begin(), direct.end(), block.begin()), "the maps are laid as for those that read them directly");
+    // The view of SomeFrame: x is forward, so the x of the ground is the z of the view.
+    Expect(Near(FloatAt(block, 6, 2), 1.5f) && FloatAt(block, 5, 0) == 20.0f && FloatAt(block, 11, 0) == 40.0f && FloatAt(block, 5, 1) == 1024.0f, "a map of the mask");
+    Expect(WordAt(block, 46 * ROW) == 3 && FloatAt(block, 142, 0) == 1.0f && WordAt(block, 142 * ROW + 4) == 1 && WordAt(block, 142 * ROW + 8) == 0, "the maps are read at full strength");
+    // The sun of SomeFrame travels along (0, 0.6, -0.8): right is -y, up is z.
+    Expect(RowIsNear(block, 143, -0.6f, -0.8f, 0.0f, 0.0f), "the way of the sun in view space");
+    Expect(WordsAre(block, 144, 1, 0, 1, 0) && WordsAre(block, 145, 5, 0, 0, 0), "the switches and the points");
+
+    settings.shadowMaps = 1;
+    settings.shadowBlendCascades = false;
+    settings.ssao = 0;
+    Bytes fewer(SHADOW_MASK_BYTES);
+    Expect(FillShadowMask(frame, settings, shadows, fewer), "the block with one map");
+    Expect(WordAt(fewer, 46 * ROW) == 1 && WordAt(fewer, 142 * ROW + 4) == 1 && RowsAreZero(fewer, 6, 29), "the settings bound the maps");
+    Expect(WordsAre(fewer, 144, 0, 0, 0, 0), "no occlusion and no mixing when switched off");
+    settings.shadowBlendCascades = true;
+    Expect(FillShadowMask(frame, settings, shadows, fewer) && WordsAre(fewer, 144, 0, 0, 1, 0), "the mixing alone");
+    settings.shadowBlendCascades = false;
+    settings.ssao = 1;
+    Expect(FillShadowMask(frame, settings, shadows, fewer) && WordsAre(fewer, 144, 1, 0, 0, 0), "the occlusion alone");
+
+    // Without maps: the switch is off, whoever says so.
+    settings.shadowMaps = 0;
+    Bytes none(SHADOW_MASK_BYTES);
+    Expect(FillShadowMask(frame, settings, shadows, none) && WordAt(none, 142 * ROW + 4) == 0 && RowsAreZero(none, 0, 29), "no map with the settings at 0");
+    settings.shadowMaps = 4;
+    shadows.count = 0;
+    shadows.size = 0.0f;
+    Expect(FillShadowMask(frame, settings, shadows, none) && WordAt(none, 142 * ROW + 4) == 0 && std::isfinite(FloatAt(none, 30, 0)), "no map when none is given, and no division by its size");
+    shadows.count = 9;
+    shadows.size = 512.0f;
+    Expect(FillShadowMask(frame, settings, shadows, none) && WordAt(none, 46 * ROW) == 4, "four maps at most");
+
+    const Bytes clouds = Filled(SHADOW_MASK_CLOUDS_BYTES, [](std::span<std::byte> to) { return FillShadowMaskClouds(to); }, "the block of the clouds");
+    Expect(RowsAreZero(clouds, 0, 4), "no cloud");
+
+    const Bytes view = Filled(SHADOW_MASK_VIEW_BYTES, [](std::span<std::byte> to) { return FillShadowMaskView({ 0.75f, 0.5f }, to); }, "the view of the mask");
+    Expect(RowIs(view, 0, 0.75f, 0.0f, 0.0f, 0.0f) && RowIs(view, 1, 0.0f, 0.5f, 0.0f, 0.0f) && RowIs(view, 2, 0.0f, 0.0f, 0.0f, 1.0f) && RowIs(view, 3, 0.0f, 0.0f, 0.0f, 1.0f), "the corners of the view");
+
+    const ShadowMaskBlocks blocks = { 0x3000, 0x4000, 0x5000, UNREAD };
+    const Bytes pixel = Filled(RECORD_BYTES, [&](std::span<std::byte> to) { return FillShadowMaskPixelRecord(frame, slots, blocks, to); }, "the pixel record of the mask");
+    Expect(AddressAt(pixel, 8) == 0x3000 && AddressAt(pixel, 16) == 0x4000 && AddressAt(pixel, 0) == UNREAD, "the blocks of the mask");
+    Expect(ImageAt(pixel, 0) == 40 && ImageAt(pixel, 1) == 18 && ImageAt(pixel, 2) == 41 && ImageAt(pixel, 3) == 20 && ImageAt(pixel, 4) == 15 && ImageAt(pixel, 5) == 10 && ImageAt(pixel, 9) == 10,
+        "the pictures of the mask");
+    Expect(SamplerAt(pixel, 0) == 19 && SamplerAt(pixel, 1) == 16 && SamplerAt(pixel, 2) == 8, "the samplers of the mask");
+    const Bytes vertex = Filled(RECORD_BYTES, [&](std::span<std::byte> to) { return FillShadowMaskVertexRecord(blocks, to); }, "the vertex record of the mask");
+    Expect(AddressAt(vertex, 8) == 0x5000 && AddressAt(vertex, 0) == UNREAD, "the view of the mask in its record");
+}
+
 ModelKind ModelKindOf(uint16_t shader, ModelBlend blend, ModelVertices vertices) {
     ModelMaterial material;
     material.shader = shader;
@@ -264,6 +618,25 @@ struct Wanted {
     uint32_t within = NO_ENTRY;
 };
 
+/// The registers a record names: the blocks that are not the unread one, the pictures that are not the black one.
+std::set<uint32_t> Named(const Bytes& record, uint32_t black) {
+    std::set<uint32_t> named;
+
+    for (uint32_t block = 0; block < RECORD_BLOCK_ADDRESSES; block++) {
+        if (AddressAt(record, block * 8) != UNREAD) {
+            named.insert(block);
+        }
+    }
+
+    for (uint32_t image = 0; image < RECORD_IMAGES; image++) {
+        if (ImageAt(record, image) != black) {
+            named.insert(100 + image);
+        }
+    }
+
+    return named;
+}
+
 bool IsWithin(const std::set<uint32_t>& part, const std::set<uint32_t>& whole) {
     return std::includes(whole.begin(), whole.end(), part.begin(), part.end());
 }
@@ -277,6 +650,10 @@ bool SameName(std::string_view a, const std::string& b) {
 uint32_t RunPassChecks() {
     g_failures = 0;
     CheckPictures();
+    CheckPlan();
+    CheckOcclusionBlock();
+    CheckOcclusionRecords();
+    CheckMask();
     CheckPrepassChoice();
     return g_failures;
 }
@@ -286,8 +663,55 @@ uint32_t RunPassFolderChecks(const std::filesystem::path& folder, const Validato
 
     g_failures = 0;
 
+    const SceneFrame frame = SomeFrame();
+    const PassSlots slots = SomeSlots();
     std::vector<Wanted> wanted;
+    const std::set<uint32_t> samplers = { 200, 201, 202 };
     const auto with = [](std::set<uint32_t> a, const std::set<uint32_t>& b) { a.insert(b.begin(), b.end()); return a; };
+
+    // The occlusion at every level: each program may read what the record of its draw names, and must read its pictures.
+    for (uint32_t level = 1; level <= 4; level++) {
+        PassSettings settings;
+        settings.ssao = level;
+        std::array<OcclusionDraw, MAX_OCCLUSION_DRAWS> draws;
+        const uint32_t count = PlanOcclusion(settings, 640, 360, draws);
+
+        for (uint32_t i = 0; i < count; i++) {
+            Bytes record(RECORD_BYTES);
+            FillOcclusionRecord(frame, slots, draws[i], 0x2000, UNREAD, record);
+            std::set<uint32_t> named = Named(record, frame.black);
+            std::set<uint32_t> must = named;
+            must.erase(0);
+
+            if (level != 4 && draws[i].step == OcclusionStep::Layer) {
+                must.erase(103);
+                must.erase(104);
+            } else if (draws[i].step == OcclusionStep::Base) {
+                must.erase(103);
+                must.erase(104);
+            }
+
+            wanted.push_back({ draws[i].programs.pixel, with(named, samplers), must, draws[i].readsCount || draws[i].writesCount, "a program of the occlusion" });
+            wanted.push_back({ draws[i].programs.vertex, {}, {}, false, "the vertex program of the occlusion" });
+        }
+    }
+
+    {
+        Bytes pixel(RECORD_BYTES);
+        Bytes vertex(RECORD_BYTES);
+        const ShadowMaskBlocks blocks = { 0x3000, 0x4000, 0x5000, UNREAD };
+        FillShadowMaskPixelRecord(frame, slots, blocks, pixel);
+        FillShadowMaskVertexRecord(blocks, vertex);
+        std::set<uint32_t> may = with(Named(pixel, frame.black), samplers);
+
+        // The pictures of what is switched off: named by the program, given the black one.
+        for (uint32_t image = 105; image <= 109; image++) {
+            may.insert(image);
+        }
+
+        wanted.push_back({ ShadowMaskPrograms().pixel, may, { 1, 2, 100, 101, 102, 104, 200, 201 }, false, "the pixel program of the mask" });
+        wanted.push_back({ ShadowMaskPrograms().vertex, Named(vertex, 0), { 1 }, false, "the vertex program of the mask" });
+    }
 
     // The prepass of the ground: the two blocks of its vertex stage and three locations; its pixels read nothing.
     {
@@ -412,6 +836,9 @@ uint32_t RunPassFolderChecks(const std::filesystem::path& folder, const Validato
                 printf("\n");
             }
 
+            // The count of the adaptive level is the only buffer of these programs.
+            const bool count = reads.bindings.count(OCCLUSION_COUNT_READ_BINDING) || reads.bindings.count(OCCLUSION_COUNT_WRITTEN_BINDING);
+            Expect(one.count == count, "the count is where the plan says");
             capabilities.insert(reads.capabilities.begin(), reads.capabilities.end());
             checked++;
         }

@@ -269,4 +269,211 @@ constexpr uint32_t PREPASS_MOTION_TARGET = 2;
  */
 bool NameMotionPrograms(const ProgramPair& prepass, ProgramPair& motion);
 
+// ---------------------------------------------------------------------------------------------------------------
+// What all passes over the screen share
+// ---------------------------------------------------------------------------------------------------------------
+
+/// How wide the view is: the tangent of half its angle, across and up. A place in view space at the right edge of the
+/// picture has x = z times the first, at the top edge y = z times the second.
+struct PassView {
+    float tangentAcross = 1.0f;
+    float tangentUp = 1.0f;
+};
+
+/// The tangents of a matrix from view space to the screen that is not skewed. The caller who made the matrix from the
+/// angle has them without the rounding of this.
+PassView ViewOf(const Matrix& viewToClip);
+
+/**
+ * Where the caller has put the pictures of the passes, and one sampler: slots in the shared arrays. The others come from
+ * the frame: SceneFrame::viewDepth is Picture::LinearDepth, Frame::shadowMask and light0 are the mask and the light image,
+ * SceneFrame::nearestSampler takes the nearest texel and clamps, Frame::clampSampler filters and clamps.
+ *
+ * A slot of a picture that the settings do not ask for is never read.
+ */
+struct PassSlots {
+    uint32_t normals = 0;
+    /// Picture::Occlusion, or the white picture with PassSettings::ssao at 0.
+    uint32_t occlusion = 0;
+    /// The four half depths with all their levels.
+    std::array<uint32_t, OCCLUSION_LAYERS> halfDepth = {};
+    /// Each of their levels but the last, alone: a level is read while the next one is written.
+    std::array<std::array<uint32_t, OCCLUSION_DEPTH_LEVELS - 1>, OCCLUSION_LAYERS> halfDepthLevel = {};
+    uint32_t workA = 0;
+    uint32_t workB = 0;
+    /// The four layers as one picture of layers.
+    uint32_t layers = 0;
+    uint32_t importanceA = 0;
+    uint32_t importanceB = 0;
+    /// A sampler that takes the nearest texel and mirrors.
+    uint32_t mirrorSampler = 0;
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+// Occlusion
+// ---------------------------------------------------------------------------------------------------------------
+//
+// The programs are those of a published method, adaptive screen space ambient occlusion: the picture is cut in four, one
+// pixel in four each, the occlusion of each quarter is made at half the size, smoothed, and the four are put together.
+//
+// Every draw is three vertices without a stream, numbers 0 to 2, which cover the target; no depth, no blending.
+
+/// The numbers of the occlusion.
+struct OcclusionValues {
+    /// From the tables of the map: how far around a pixel is looked at, in the units of view space, what multiplies the
+    /// result, its power, and the most it may darken.
+    float radius = 1.85f;
+    float multiplier = 1.1f;
+    float power = 1.34f;
+    float clamp = 0.98f;
+    /// Multiplies the multiplier: 1 as the table gives it. 2 is what this client has chosen.
+    float strength = 2.0f;
+    /// The occlusion fades between these two distances. A guess.
+    float fadeFrom = 50.0f;
+    float fadeTo = 300.0f;
+    /// The defaults of the published method: a guess for the newer client.
+    float horizon = 0.06f;
+    float sharpness = 0.98f;
+    float detail = 0.5f;
+    /// Level 4: the share of its points the whole picture may take.
+    float adaptiveLimit = 0.45f;
+};
+
+enum class OcclusionStep : uint8_t {
+    /// The linear depth into level 0 of the four half depths, four targets.
+    Depths,
+    /// A level of the four from the level before, four targets.
+    DepthLevel,
+    /// Level 4: a first occlusion of a quarter, straight into its layer.
+    Base,
+    /// Level 4: where the first occlusion changes, into importance A; smoothed into B; smoothed back into A, with the sum
+    /// of the picture added to the count.
+    Importance,
+    ImportanceSpread,
+    ImportanceSum,
+    /// The occlusion of a quarter, into work A, or into its layer without smoothing.
+    Layer,
+    /// Smooths from one work picture into the other, the last time into the layer.
+    Blur,
+    /// The four layers into Picture::Occlusion.
+    Apply,
+};
+
+/// A level, or a layer, of a picture as a target.
+struct PictureTarget {
+    Picture picture = Picture::LinearDepth;
+    uint32_t level = 0;
+    uint32_t layer = 0;
+
+    bool operator==(const PictureTarget&) const = default;
+};
+
+/// One draw of the occlusion.
+struct OcclusionDraw {
+    OcclusionStep step = OcclusionStep::Depths;
+    ProgramPair programs;
+    std::array<PictureTarget, OCCLUSION_LAYERS> targets;
+    uint32_t targetCount = 0;
+    /// The size of the targets, and of the viewport.
+    uint32_t width = 0;
+    uint32_t height = 0;
+    /// Which quarter, 0 to 3: its block is the one given to the record. 0 where the step has none.
+    uint32_t quarter = 0;
+    /// DepthLevel: the level that is written.
+    uint32_t level = 0;
+    /// Blur: the work picture that is read.
+    Picture from = Picture::OcclusionWorkA;
+    /// Level 4. The count is a buffer of OCCLUSION_COUNT_BYTES: one whole number of 32 bits without a sign (R32_UINT).
+    /// A draw that reads it has it as a texel buffer at binding OCCLUSION_COUNT_READ_BINDING of the set of the records;
+    /// the one that writes it, as a storage texel buffer at binding OCCLUSION_COUNT_WRITTEN_BINDING of the set of what
+    /// programs write (Layout.h). The caller sets it to 0 before the draw that writes it, in every frame. The device
+    /// must let a pixel program write a buffer (fragmentStoresAndAtomics).
+    bool readsCount = false;
+    bool writesCount = false;
+};
+
+constexpr uint32_t OCCLUSION_COUNT_BYTES = 16;
+constexpr uint32_t OCCLUSION_COUNT_READ_BINDING = BUFFERS_FIRST_BINDING + 2;
+constexpr uint32_t OCCLUSION_COUNT_WRITTEN_BINDING = 4;
+/// The most draws a frame has.
+constexpr uint32_t MAX_OCCLUSION_DRAWS = 24;
+
+/**
+ * The draws of the occlusion, in their order: each reads what the ones before wrote, so each ends before the next starts.
+ * Nothing with PassSettings::ssao at 0.
+ *
+ * @param to  room for MAX_OCCLUSION_DRAWS of them
+ * @return how many were written; 0 as well when there is not enough room or the screen has no size
+ */
+uint32_t PlanOcclusion(const PassSettings& settings, uint32_t width, uint32_t height, std::span<OcclusionDraw> to);
+
+constexpr size_t OCCLUSION_BYTES = 240;
+
+/**
+ * Pixel stage, a block for each quarter, OCCLUSION_LAYERS in all: the sizes, the view and the numbers. Frame::width and
+ * height are read from the frame. The draws without a quarter take the block of quarter 0.
+ *
+ * As every filling here: it builds its block apart, copies it over once and never reads the memory it was given. It
+ * returns false, with nothing written, when the memory is smaller than the block or the screen has no size.
+ */
+bool FillOcclusion(const SceneFrame& frame, const PassView& view, const PassSettings& settings, const OcclusionValues& values, uint32_t quarter,
+    std::span<std::byte> to);
+
+/**
+ * The record of a draw of the occlusion, RECORD_BYTES long (Layout.h). The vertex stage reads nothing: it may be given
+ * this record as well.
+ *
+ * @param block   the address of the block of the draw's quarter, a multiple of 16
+ * @param unread  given to the registers these programs do not read
+ */
+bool FillOcclusionRecord(const SceneFrame& frame, const PassSlots& slots, const OcclusionDraw& draw, uint64_t block, uint64_t unread,
+    std::span<std::byte> to);
+
+// ---------------------------------------------------------------------------------------------------------------
+// The mask
+// ---------------------------------------------------------------------------------------------------------------
+//
+// One draw of three vertices without a stream over Picture::ShadowMask; no depth, no blending. It reads the normals, the
+// linear depth, the occlusion, and the maps of the sun through a sampler that compares (SceneFrame::shadowMaps and
+// shadowSampler, as SunShadows describes them in Scene.h).
+//
+// Without maps the program still names them: SceneFrame::shadowMaps is then the slot of any picture of layers that holds a
+// depth, one texel will do, and the sampler stays one that compares. Nothing is read from it.
+//
+// Where the alpha of the normals is 0, the sky and the rooms, red is 1 and no map is read.
+
+/// The two programs of the mask.
+ProgramPair ShadowMaskPrograms();
+
+constexpr size_t SHADOW_MASK_BYTES = 2336;
+constexpr size_t SHADOW_MASK_CLOUDS_BYTES = 80;
+constexpr size_t SHADOW_MASK_VIEW_BYTES = 64;
+
+/**
+ * Pixel stage, a block for the frame: the maps of the sun as FillSunShadows lays them, any matrix and any split, then the
+ * way the sunlight travels (Frame::light) and the switches.
+ *
+ * @param shadows  the first PassSettings::shadowMaps of its maps are read; with none of them, or none in the settings, red
+ *                 is 1 everywhere and the mask only carries the occlusion
+ */
+bool FillShadowMask(const SceneFrame& frame, const PassSettings& settings, const SunShadows& shadows, std::span<std::byte> to);
+
+/// Pixel stage, a block for the frame: the shadows of clouds. Nothing gives any, so there are none.
+bool FillShadowMaskClouds(std::span<std::byte> to);
+
+/// Vertex stage, a block for the frame: from the corners of the screen to the view.
+bool FillShadowMaskView(const PassView& view, std::span<std::byte> to);
+
+/// Where the caller has put the blocks of the mask: addresses the graphics card reads, multiples of 16.
+struct ShadowMaskBlocks {
+    uint64_t mask = 0;
+    uint64_t clouds = 0;
+    uint64_t view = 0;
+    uint64_t unread = 0;
+};
+
+/// The records of the draw of the mask, RECORD_BYTES each.
+bool FillShadowMaskPixelRecord(const SceneFrame& frame, const PassSlots& slots, const ShadowMaskBlocks& blocks, std::span<std::byte> to);
+bool FillShadowMaskVertexRecord(const ShadowMaskBlocks& blocks, std::span<std::byte> to);
+
 } // namespace ModernPrograms
