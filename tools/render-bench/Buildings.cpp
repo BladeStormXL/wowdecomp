@@ -613,6 +613,84 @@ bool CheckOddLamps() {
     return !wrong;
 }
 
+/**
+ * The stock buildings whose colours multiply the light of the day, which no program of the newer client does: those without the unified
+ * renderer, by the colours of their batches lit as outside.
+ */
+struct PaintedOutsides {
+    /// 0x7F leaves the light as it is: these are it less and more what rounding takes, and what is seen as darker.
+    static constexpr uint8_t PLAIN = 0x7D;
+    static constexpr uint8_t DARKER = 0x66;
+    static constexpr uint8_t LIGHTER = 0x81;
+
+    struct Root {
+        bool isUnified = false;
+        uint32_t outsideGroups = 0;
+        uint32_t coloredGroups = 0;
+        uint32_t paintedGroups = 0;
+        uint64_t vertices = 0;
+        uint64_t painted = 0;
+        uint64_t darker = 0;
+    };
+
+    std::map<std::string, Root> roots;
+
+    void Add(const std::string& root, const BuildingRootFacts& facts, const BuildingGroup& group) {
+        Root& sum = this->roots[root];
+        sum.isUnified = facts.flags & BuildingRoot::UNIFIED_RENDER;
+        const size_t first = size_t{ group.transBatchCount } + group.intBatchCount;
+
+        if (first >= group.batches.size()) {
+            return;
+        }
+
+        sum.outsideGroups++;
+        sum.coloredGroups += !group.colors.empty();
+        uint64_t painted = 0;
+
+        for (const BuildingBatch& batch : group.batches.subspan(first)) {
+            for (size_t i = batch.vertexStart; batch.count && i <= batch.vertexEnd; i++) {
+                sum.vertices++;
+
+                if (i < group.colors.size()) {
+                    const CImVector& color = group.colors[i];
+                    const uint8_t least = std::min({ color.r, color.g, color.b });
+                    painted += least < PLAIN || std::max({ color.r, color.g, color.b }) > LIGHTER;
+                    sum.darker += least < DARKER;
+                }
+            }
+        }
+
+        sum.painted += painted;
+        sum.paintedGroups += painted != 0;
+    }
+
+    void Print() const {
+        uint32_t unified = 0, plain = 0, colored = 0, painted = 0, mostly = 0;
+
+        for (const auto& [name, root] : this->roots) {
+            unified += root.isUnified;
+
+            if (root.isUnified) {
+                continue;
+            }
+
+            plain += !root.coloredGroups;
+            colored += root.coloredGroups != 0;
+            painted += root.painted != 0;
+            mostly += root.darker * 10 >= root.vertices && root.darker;
+
+            if (root.painted) {
+                printf("  painted outside: %s: %u of %u outside groups, %llu of %llu vertices, %llu of them under 4 fifths of the light\n", name.c_str(), root.paintedGroups, root.outsideGroups,
+                    static_cast<unsigned long long>(root.painted), static_cast<unsigned long long>(root.vertices), static_cast<unsigned long long>(root.darker));
+            }
+        }
+
+        printf("stock roots with groups: %zu, %u unified; of the others %u have no colours on batches lit as outside, %u have some, %u of them other than plain anywhere, %u darker by a fifth of the light on a tenth of the vertices\n",
+            this->roots.size(), unified, plain, colored, painted, mostly);
+    }
+};
+
 /** What the lamps of the groups cost. */
 struct LampCounts {
     uint32_t groups = 0;
@@ -948,6 +1026,7 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
     std::string mostScaledName;
     uint32_t mostScaled = 0;
     LampCounts lampCounts;
+    PaintedOutsides paintedOutsides;
     NamedFiles textures;
     NamedFiles models;
     uint32_t groupsNamedByTable = 0;
@@ -1000,6 +1079,8 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
 
         if (rootFacts.filesByNumber) {
             modernLight.Add(*group);
+        } else {
+            paintedOutsides.Add(rootName, rootFacts, *group);
         }
 
         // The client opens no lower level yet.
@@ -1186,6 +1267,7 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
     };
 
     print("stock", stock);
+    paintedOutsides.Print();
     print("newer", modern);
 
     if (modern.rootsRead) {
