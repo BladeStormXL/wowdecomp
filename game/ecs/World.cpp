@@ -576,6 +576,16 @@ namespace Ecs {
         return static_cast<const ModelCopy*>(ecs_get_id(host->world, entity, host->modelId))->model;
     }
 
+    const ext_transform* TransformOf(uint64_t entity) {
+        Host* host = s_host;
+
+        if (!host || !entity || !ecs_is_alive(host->world, entity)) {
+            return nullptr;
+        }
+
+        return static_cast<const ext_transform*>(ecs_get_id(host->world, entity, host->transformId));
+    }
+
     // ---- The world of the game
 
     void WorldEnter(uint32_t mapId) {
@@ -811,9 +821,14 @@ namespace Ecs {
         }
     }
 
-    // The published place of every announced entity, written once for all the systems of a phase that read it.
-    static void PublishTransforms() {
+    // The place of every announced entity: those in range that are complete.
+    void PublishTransforms() {
         Host* host = s_host;
+
+        if (!host || !host->worldPresent || !host->client.transform || host->inSystems || !OnMainThread()) {
+            return;
+        }
+
         ecs_iter_t it = ecs_query_iter(host->world, host->transformQuery);
 
         while (ecs_query_next(&it)) {

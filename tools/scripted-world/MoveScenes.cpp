@@ -102,6 +102,7 @@ static std::string NameOf(uint64_t guid) {
 // ---- What the checks need of the client: silent unless they fail.
 
 static uint32_t s_silentChecks;
+static uint32_t s_placesChecked;
 
 template <typename... Args>
 static void Fault(bool ok, const char* format, Args... args) {
@@ -136,7 +137,8 @@ static void CheckBoxes() {
 }
 
 static void CheckNothingLeft() {
-    Log("measure: %u silent checks until now", s_silentChecks);
+    Log("measure: %u silent checks until now, %u of them of a place written", s_silentChecks, s_placesChecked);
+    Fault(s_placesChecked > 1000, "the places written were looked at (%u times)", s_placesChecked);
 
     for (uint32_t box = 0; box < Ecs::NUM_BOXES; box++) {
         Fault(Ecs::BoxCount(static_cast<Ecs::Box>(box)) == 0, "no box of kind %u is left once the character is out of the world: %u", box, Ecs::BoxCount(static_cast<Ecs::Box>(box)));
@@ -198,6 +200,19 @@ static void AtPhase(const ext_rows* rows) {
 
         if (!object || object->IsA(TYPE_ITEM)) {
             continue;
+        }
+
+        // The place written for the object is the one it has: at the end of movement, and from the end of the world
+        // update to the end of the frame.
+        if (phase == Ecs::PHASE_AFTER_MOVE || phase >= Ecs::PHASE_UPDATE) {
+            static const char* const names[Ecs::NUM_PHASES] = { "BeginFrame", "AfterNetwork", "AfterMove", "BeforeCamera", "Update", "AfterEntities", "AfterAnimate" };
+            const ext_transform* place = Ecs::TransformOf(object->m_entity);
+            C3Vector position = object->GetPosition();
+            bool same = place && Bits(place->x) == Bits(position.x) && Bits(place->y) == Bits(position.y) && Bits(place->z) == Bits(position.z) && Bits(place->facing) == Bits(object->GetFacing())
+                && Bits(place->scale) == Bits(object->GetScale()) && place->transport == object->GetTransportGUID();
+            s_placesChecked++;
+            Fault(same, "at %s the place written for %s is the one it has: %08X %08X %08X facing %08X, it has %08X %08X %08X facing %08X", names[phase], NameOf(guid->guid).c_str(), place ? Bits(place->x) : 0,
+                place ? Bits(place->y) : 0, place ? Bits(place->z) : 0, place ? Bits(place->facing) : 0, Bits(position.x), Bits(position.y), Bits(position.z), Bits(object->GetFacing()));
         }
 
         if (phase == Ecs::PHASE_UPDATE) {

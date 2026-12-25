@@ -2095,6 +2095,8 @@ void CGWorldFrame::OnWorldUpdate() {
     }
 
     CGUnit_C::UpdateAllSmoothFacing();
+    // Passengers are on their seats and the units have turned: the place of every object is written again.
+    Ecs::PublishTransforms();
     Ecs::RunPhase(Ecs::PHASE_UPDATE);
     CheckEventWorldStateUITimerUpdate();
 }
