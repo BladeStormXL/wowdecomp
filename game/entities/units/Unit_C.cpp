@@ -13277,6 +13277,66 @@ void CGUnit_C::ApplyComponentItemsFromEffects() {
     }
 }
 
+// The units that loaded a model of the newer file of which it is not known yet whether it can be drawn on this map.
+// Each is asked between two frames, where a unit may change its model, and no more than four times a second.
+static std::vector<WOWGUID> s_looksToSettle;
+
+static int32_t SettleLooks(const void* data, void* param) {
+    static uint32_t s_asked = 0;
+    const uint32_t now = OsGetAsyncTimeMs();
+
+    if (s_looksToSettle.empty() || now - s_asked < 250) {
+        return 1;
+    }
+
+    s_asked = now;
+    std::vector<WOWGUID> units;
+    units.swap(s_looksToSettle);
+
+    for (const WOWGUID guid : units) {
+        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+
+        if (unit && !unit->SettleLook()) {
+            s_looksToSettle.push_back(guid);
+        }
+    }
+
+    return 1;
+}
+
+static void SettleLookLater(WOWGUID guid) {
+    static bool registered = false;
+
+    if (!registered) {
+        registered = true;
+        EventRegisterEx(EVENT_ID_POLL, &SettleLooks, nullptr, EVENT_PRIORITY_NORMAL);
+    }
+
+    s_looksToSettle.push_back(guid);
+}
+
+bool CGUnit_C::SettleLook() {
+    const CreatureDisplayRow* display = this->m_appearance->m_displayInfo;
+    const CreatureModelRow* model = this->m_appearance->m_modelData;
+
+    if (!display || !model || !this->m_worldModel) {
+        return true;
+    }
+
+    if (CreatureLooks::Watch(*model, *this->m_worldModel) == CreatureLooks::Watched::AskAgain) {
+        return false;
+    }
+
+    // The model the unit loaded is no longer the one of its look: it takes its look again.
+    const CreatureLook look = CreatureLooks::Find(static_cast<int32_t>(display->id));
+
+    if (look && look.model != model) {
+        this->UpdateDisplayInfo(1);
+    }
+
+    return true;
+}
+
 int32_t CGUnit_C::InitializeComponent() {
     if (!this->m_worldModel || !this->m_worldModel->IsLoaded(0, 0)) {
         return 0;
@@ -13327,6 +13387,12 @@ int32_t CGUnit_C::InitializeComponent() {
     }
 
     this->ApplyComponentItemsFromEffects();
+
+    // A model of the newer file: whether it can be drawn here is seen once it is loaded, between two frames.
+    if (this->m_appearance->m_modelData && CreatureLooks::IsNewer(*this->m_appearance->m_modelData)) {
+        SettleLookLater(this->m_obj->m_guid);
+    }
+
     CGGameUI::UnitModelUpdate(this->m_obj->m_guid, UI_MODEL_UPDATE_ALL);
     return 1;
 }

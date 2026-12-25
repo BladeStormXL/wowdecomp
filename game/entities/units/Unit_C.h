@@ -836,6 +836,9 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void ApplyModelFade();
     void ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32_t flying);
     int32_t InitializeComponent();
+    /// Sees whether the model the unit loaded can be drawn here, and takes its look again when the look means another
+    /// model now. False when that is not known yet.
+    bool SettleLook();
     void MountTransitionSetCharacterTransform(float elapsed);
     void UpdateMountTransitionModel();
     int32_t DisplayInfoNeedsUpdate();

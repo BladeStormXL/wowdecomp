@@ -30,11 +30,12 @@
 //
 // "creature-looks" puts creatures of the looks of -displays (ids with commas) in front of the character: they appear,
 // are the target in turn, walk, carry the character as a mount, and die. -newer-alone 1: nothing of the 3.3.5 files is
-// read for a look of the newer file.
+// read for a look of the newer file. -map and -spot: on another map. -ends-newer and -ends-stock: the rows some of
+// the looks must end on, where a model of the newer file that cannot be drawn leaves the look to its 3.3.5 row.
 
 using Formats::SourceKind;
 
-static const float PLACE[4] = { -8833.38f, 628.63f, 94.01f, 0.6f };
+static float PLACE[4] = { -8833.38f, 628.63f, 94.01f, 0.6f };
 static ArgumentEntry s_part("part");
 static ArgumentEntry s_displays("displays");
 static ArgumentEntry s_hold("hold");
@@ -45,6 +46,16 @@ static ArgumentEntry s_without("without");
 static ArgumentEntry s_stay("stay");
 static ArgumentEntry s_ahead("ahead");
 static ArgumentEntry s_apart("apart");
+static ArgumentEntry s_map("map");
+static ArgumentEntry s_spot("spot");
+static ArgumentEntry s_endsNewer("ends-newer");
+static ArgumentEntry s_endsStock("ends-stock");
+
+/// -map <id> -spot <x>,<y>,<z>: where the character stands, in place of the square of the 3.3.5 city.
+static uint32_t PlaceOfScene() {
+    sscanf(Option("spot", ""), "%f,%f,%f", &PLACE[0], &PLACE[1], &PLACE[2]);
+    return static_cast<uint32_t>(atoi(Option("map", "0")));
+}
 
 /// The numbers of a list written 1,2,3.
 static std::vector<int32_t> Numbers(const char* list) {
@@ -521,6 +532,8 @@ static void SceneCreatureRows(Script& script) {
         Check(s_made == s_list.size(), "%u creatures were made for %u looks", s_made, static_cast<uint32_t>(s_list.size()));
         Check(s_otherModel == 0, "each had the look it was made for when it left; not so: %u", s_otherModel);
         Check(s_otherFile.empty(), "each held the file its look names when it left; not so: %u (%s)", static_cast<uint32_t>(s_otherFile.size()), Ids(s_otherFile).c_str());
+        std::vector<int32_t> notDrawn(CreatureLooks::LastNotDrawn().begin(), CreatureLooks::LastNotDrawn().end());
+        Trace("models of the newer file seen not to be drawn on this map: %u (%s)", static_cast<uint32_t>(notDrawn.size()), Ids(notDrawn, 40).c_str());
         Check(InWorld(), "still in the world");
     });
     StepsLogout(script);
@@ -561,7 +574,8 @@ static void TraceLook(const Thing& unit, const char* when) {
 }
 
 static void SceneCreatureLooks(Script& script) {
-    BuildPlayer(0, 1519, PLACE[0], PLACE[1], PLACE[2], PLACE[3]);
+    const uint32_t map = PlaceOfScene();
+    BuildPlayer(map, map ? 0 : 1519, PLACE[0], PLACE[1], PLACE[2], PLACE[3]);
     StepsEnterWorld(script);
     script.After(500, "creatures of the looks stand in front of the character", [] {
         const std::vector<int32_t> displays = Numbers(Option("displays", ""));
@@ -632,10 +646,24 @@ static void SceneCreatureLooks(Script& script) {
         for (const Thing& unit : s_looks) {
             TraceLook(unit, "ends");
             Check(HoldsItsFile(unit), "%s holds the file its look names", unit.name.c_str());
+            const int32_t id = static_cast<int32_t>(unit.Get(F_UNIT_DISPLAYID));
+            const CreatureLook look = CreatureLooks::Find(id);
+            // -ends-newer <id>,<id>... and -ends-stock <id>,<id>...: the file these looks must end on.
+            const std::vector<int32_t> newer = Numbers(Option("ends-newer", "")), stock = Numbers(Option("ends-stock", ""));
+
+            if (std::find(newer.begin(), newer.end(), id) != newer.end()) {
+                Check(look && CreatureLooks::IsNewer(*look.display) && CreatureLooks::IsNewer(*look.model), "%s ends on the rows of the newer files", unit.name.c_str());
+            }
+
+            if (std::find(stock.begin(), stock.end(), id) != stock.end()) {
+                Check(look && !CreatureLooks::IsNewer(*look.display) && !CreatureLooks::IsNewer(*look.model), "%s ends on the rows of the 3.3.5 files", unit.name.c_str());
+            }
             Check(ClientDead(unit.guid), "%s is dead", unit.name.c_str());
             guids.push_back(unit.guid);
         }
 
+        std::vector<int32_t> notDrawn(CreatureLooks::LastNotDrawn().begin(), CreatureLooks::LastNotDrawn().end());
+        Trace("models of the newer file seen not to be drawn on this map: %u (%s)", static_cast<uint32_t>(notDrawn.size()), Ids(notDrawn, 40).c_str());
         Update().OutOfRange(guids).Send();
         Check(InWorld(), "still in the world");
     });

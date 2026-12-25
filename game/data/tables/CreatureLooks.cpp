@@ -9,6 +9,8 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/console/IConsole.h"
 #include "engine/formats/names/FileNames.h"
+#include "engine/models/M2Model.h"
+#include "engine/models/ModelFilePrograms.h"
 #include "engine/services/WorldFileNames.h"
 #include "game/data/tables/ClientTables.h"
 
@@ -30,6 +32,19 @@ std::vector<CreatureLooks::LeftOut> s_leftOut;
 std::vector<std::pair<uint32_t, uint32_t>> s_geosets;
 CreatureLook s_first;
 bool s_newerAlone = false;
+
+// The way back to the 3.3.5 rows: what Watch has seen of each model of the newer file on this map, by the place of
+// its row in the table.
+enum class Drawn : uint8_t { NotAsked, Yes, No };
+std::vector<Drawn> s_drawn;
+std::vector<uint32_t> s_notDrawn;
+
+/// Whether a model is one of the newer file that was seen not to be drawn on this map.
+bool IsNotDrawn(const CreatureModelRow& model) {
+    const std::span<const CreatureModelRow> rows = g_creatureModelTable.Rows();
+    const size_t at = static_cast<size_t>(&model - rows.data());
+    return at < s_drawn.size() && s_drawn[at] == Drawn::No;
+}
 
 const char* Keep(std::string_view text) {
     s_texts.emplace_back(text);
@@ -170,6 +185,7 @@ void CreatureLooks::Load() {
     s_texts.clear();
     s_leftOut.clear();
     s_first = {};
+    ForgetMap();
     ListGeosets();
 
     uint32_t newerModels = 0, newerDisplays = 0;
@@ -239,19 +255,70 @@ CreatureLook CreatureLooks::Find(int32_t displayId) {
 
     const uint32_t id = static_cast<uint32_t>(displayId);
 
+    CreatureLook ofNewer, ofStock;
+
     if (const CreatureDisplayRow* newer = NewerDisplay(id)) {
-        if (const CreatureModelRow* model = ModelOf(*newer)) {
-            return { newer, model };
-        }
+        ofNewer = { newer, ModelOf(*newer) };
     }
 
     if (const CreatureDisplayRow* stock = StockDisplay(id)) {
-        if (const CreatureModelRow* model = ModelOf(*stock)) {
-            return { stock, model };
-        }
+        ofStock = { stock, ModelOf(*stock) };
     }
 
-    return {};
+    // The way back: a newer model that is not drawn on this map leaves the id to the 3.3.5 row, where that row has a
+    // model of its own to show.
+    if (ofNewer && ofStock && IsNotDrawn(*ofNewer.model) && !IsNotDrawn(*ofStock.model)) {
+        return ofStock;
+    }
+
+    return ofNewer ? ofNewer : ofStock ? ofStock : CreatureLook();
+}
+
+CreatureLooks::Watched CreatureLooks::Watch(const CreatureModelRow& model, const CM2Model& loaded) {
+    const std::span<const CreatureModelRow> rows = g_creatureModelTable.Rows();
+    const size_t at = static_cast<size_t>(&model - rows.data());
+
+    if (at >= rows.size() || !IsNewer(model)) {
+        return Watched::Settled;
+    }
+
+    if (s_drawn.size() != rows.size()) {
+        s_drawn.assign(rows.size(), Drawn::NotAsked);
+    }
+
+    if (s_drawn[at] != Drawn::NotAsked) {
+        return Watched::Settled;
+    }
+
+    // A model no frame has shown yet may be asked before the world it stands in was drawn once.
+    if (!loaded.m_scene || !(loaded.m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) || loaded.m_frameStamp == 0xFFFFFFFF) {
+        return Watched::AskAgain;
+    }
+
+    const ModelFilePrograms::Drawable drawable = ModelFilePrograms::FindDrawable(*loaded.m_scene, loaded);
+
+    if (drawable.answer == ModelFilePrograms::Drawable::Answer::NotKnownYet) {
+        return Watched::AskAgain;
+    }
+
+    if (drawable.answer == ModelFilePrograms::Drawable::Answer::No) {
+        s_drawn[at] = Drawn::No;
+        s_notDrawn.push_back(model.id);
+        ConsoleWriteA("Creatures: none of the %u batches of %s can be drawn on this map; the looks that have a row in the 3.3.5 file take it", WARNING_COLOR, drawable.batches, model.modelName);
+    } else {
+        s_drawn[at] = Drawn::Yes;
+    }
+
+    return Watched::Settled;
+}
+
+void CreatureLooks::ForgetMap() {
+    s_drawn.clear();
+    s_notDrawn.clear();
+}
+
+std::span<const uint32_t> CreatureLooks::LastNotDrawn() {
+    return s_notDrawn;
 }
 
 const CreatureDisplayRow* CreatureLooks::FindDisplay(int32_t displayId) {

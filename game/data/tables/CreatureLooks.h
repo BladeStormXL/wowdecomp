@@ -7,6 +7,8 @@
 #include <vector>
 #include "game/data/tables/CreatureRows.h"
 
+class CM2Model;
+
 /**
  * The looks of creatures and their models, from the 3.3.5 files and from the newer ones.
  *
@@ -17,8 +19,15 @@
  *
  * Find is the one place that says which row an id means:
  *
- *  - the row of the newer file when it has one, with the model that row names;
- *  - else the row of the 3.3.5 file, with its own model.
+ *  - the row of the newer file when it has one, with the model that row names, when that model can be drawn on the
+ *    map the player is on;
+ *  - else the row of the 3.3.5 file, whole, with its own model.
+ *
+ * Whether a model of the newer file can be drawn is known once one was loaded on the map: who loads one says so with
+ * Watch, the answer is kept for the model until the map changes (ForgetMap), and Find reads it. Until it is known the
+ * newer row is the look. A look whose 3.3.5 file has no row to go back to keeps its newer row. Find decides and
+ * writes nothing: the rows of both files stay as they are, and who holds a row that is no longer the one of its look
+ * asks Find again.
  *
  * The model of a look is looked for in the set of the look first: a look of the newer file takes the row of the newer
  * file for its model, a look of the 3.3.5 file the row of the 3.3.5 file. What describes a model, its textures and its
@@ -135,6 +144,30 @@ bool TexturePath(const CreatureDisplayRow& display, const CreatureModelRow& mode
  * @return    how many were written to `out`
  */
 uint32_t Geosets(const CreatureDisplayRow& display, std::span<CreatureGeoset> out);
+
+/// What Watch says of a loaded model.
+enum class Watched : uint8_t {
+    /// It is known whether the model can be drawn here: Find gives the look that goes with it from now on.
+    Settled,
+    /// Not yet: its programs are on their way, or it was in no frame yet. Ask again later.
+    AskAgain,
+};
+
+/**
+ * Sees whether a loaded model of the newer file can be drawn where it stands, the first time it is asked for the model
+ * on the map, and keeps the answer. The way back to the 3.3.5 rows hangs on this alone: without it Find gives the
+ * newer row wherever there is one.
+ *
+ * @param model     the row the model was loaded for; a row of the 3.3.5 file is settled at once
+ * @param loaded    the model, in the scene it is drawn in. On the main thread
+ */
+Watched Watch(const CreatureModelRow& model, const CM2Model& loaded);
+
+/** Forgets what Watch has seen: the answers change with the map. Called when the player enters a map. */
+void ForgetMap();
+
+/** The models of the newer file Watch has seen cannot be drawn on this map, for a check. */
+std::span<const uint32_t> LastNotDrawn();
 
 /** What Load left out, for the console and for a check. */
 std::span<const LeftOut> LastLeftOut();
