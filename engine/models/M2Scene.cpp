@@ -1583,7 +1583,8 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         const bool fadesByFile = filePrograms && material.blend <= M2BLEND_ALPHA_KEY && alpha < CM2Model::WHOLE_ALPHA;
         const bool depthCopy = (filePrograms ? fadesByFile : depthSort) && !projected && transparent >= 1 && !(material.flags & ModelFileMaterial::F_NO_DEPTH_WRITE);
 
-        if (depthCopy && fadesByFile) {
+        // A model that fades stays in one piece among what is blended: its glows come after its body, wherever their centres are.
+        if (filePrograms && transparent >= 1 && (fadesByFile || model->m_effectiveAlpha < CM2Model::WHOLE_ALPHA)) {
             element->m_sortDepth = model->m_scaleSq;
         }
 
