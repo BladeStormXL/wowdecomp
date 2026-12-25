@@ -313,7 +313,10 @@ bool CCharacterComponent::ShowNewerGeosets() {
     }
 
     for (const uint32_t mesh : look.governed) {
-        model->SetGeometryVisible(mesh, mesh, 0);
+        // A bald head names the body: what a model always shows.
+        if (mesh != CHARACTER_GEOSET_ID::BASE_MODEL) {
+            model->SetGeometryVisible(mesh, mesh, 0);
+        }
     }
 
     // A choice shows its mesh alone in its group. Two choices may each show one of the same group.
