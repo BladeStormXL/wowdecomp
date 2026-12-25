@@ -49,6 +49,12 @@ struct ModelFileBatch {
 /** The same for all batches that are drawn of a file: ModelDraws::drawn. */
 struct ModelFileSurfaces {
     std::vector<ModelFileBatch> batches;
+    /// What the batches ask was read: FillFile. Nothing below but isStock and hasLeftOut is good before.
+    bool isFilled = false;
+    /// It has batches the programs of the game have nothing for.
+    bool hasLeftOut = false;
+    /// Decide took the last model of the file it was asked for.
+    bool wasTaken = false;
     /// It has batches to draw, and the bones they follow.
     bool isDrawn = false;
     /// A file of the stock client: a batch has the number of an effect the client made for it.
@@ -241,29 +247,40 @@ Skinning SkinningOf(const ModelFileSurfaces& file, const CM2Model& model, uint32
     return SkinningOf(file, number, number);
 }
 
-/// What the batches of a file ask, made the first time.
+/// What is known of a file without reading its vertices, made the first time.
 ModelFileSurfaces& FindFile(CM2Shared& shared) {
     if (!shared.m_fileSurfaces) {
-        const ModelData& data = shared.Model();
-        const ModelDrawnBatches& drawn = shared.GetDraws().drawn;
-        const std::span<const ModelVertex> vertices = shared.GetGeometry()->Vertices();
+        const ModelDraws& draws = shared.GetDraws();
         auto surfaces = std::make_shared<ModelFileSurfaces>();
-        // A skeleton with more bones than a draw holds matrices stays with the programs of the game.
-        surfaces->isDrawn = !drawn.batches.empty() && data.skeleton && ModelRenderer::MostCopies(std::max<uint32_t>(data.skeleton->bones.Count(), 1)) != 0;
-        surfaces->isStock = std::ranges::any_of(drawn.batches, [](const ModelDrawnBatch& batch) { return (batch.batch.flags & ModelBatch::F_STOCK_EFFECT) != 0; });
-
-        if (surfaces->isDrawn) {
-            for (const ModelDrawnBatch& batch : drawn.batches) {
-                surfaces->batches.push_back(MakeBatch(data, *shared.GetSkin(), drawn, batch, vertices));
-            }
-
-            surfaces->hasGivenTextures = std::ranges::any_of(data.textures, [](const ModelTexture& texture) { return texture.kind != 0; });
-        }
-
+        surfaces->isStock = std::ranges::any_of(draws.drawn.batches, [](const ModelDrawnBatch& batch) { return (batch.batch.flags & ModelBatch::F_STOCK_EFFECT) != 0; });
+        surfaces->hasLeftOut = std::ranges::find(draws.leftOut, true) != draws.leftOut.end();
         shared.m_fileSurfaces = std::move(surfaces);
     }
 
     return *shared.m_fileSurfaces;
+}
+
+/// What the batches of a file ask, the first time: it reads every vertex, so only for a file these programs may draw.
+void FillFile(CM2Shared& shared, ModelFileSurfaces& file) {
+    if (file.isFilled) {
+        return;
+    }
+
+    const ModelData& data = shared.Model();
+    const ModelDrawnBatches& drawn = shared.GetDraws().drawn;
+    file.isFilled = true;
+    // A skeleton with more bones than a draw holds matrices stays with the programs of the game.
+    file.isDrawn = !drawn.batches.empty() && data.skeleton && ModelRenderer::MostCopies(std::max<uint32_t>(data.skeleton->bones.Count(), 1)) != 0;
+
+    if (file.isDrawn) {
+        const std::span<const ModelVertex> vertices = shared.GetGeometry()->Vertices();
+
+        for (const ModelDrawnBatch& batch : drawn.batches) {
+            file.batches.push_back(MakeBatch(data, *shared.GetSkin(), drawn, batch, vertices));
+        }
+
+        file.hasGivenTextures = std::ranges::any_of(data.textures, [](const ModelTexture& texture) { return texture.kind != 0; });
+    }
 }
 
 /**
@@ -461,13 +478,13 @@ void ShareRun(ModelFileSurfaces& file) {
 /**
  * Has the log say, once a file, why a model with batches the programs of the game leave out stays with them.
  *
- * @param file  null for a reason that is not of the file: it is then said once for all
+ * @param isOfFile  false for a reason that is not of the file: it is then said once for all
  */
-void SayRefused(const CM2Model& model, ModelFileSurfaces* file, const char* why) {
+void SayRefused(const CM2Model& model, ModelFileSurfaces& file, bool isOfFile, const char* why) {
     static bool s_saidForAll = false;
-    bool& said = file ? file->saidRefused : s_saidForAll;
+    bool& said = isOfFile ? file.saidRefused : s_saidForAll;
 
-    if (!said && std::ranges::count(model.m_shared->GetDraws().leftOut, true)) {
+    if (!said && file.hasLeftOut) {
         said = true;
         CGxDevice::Log("Model: %s is drawn by the programs of the game, without the batches they have nothing for: %s", model.m_shared->m_fileName, why);
     }
@@ -772,10 +789,11 @@ ModelFilePrograms::Drawable ModelFilePrograms::FindDrawable(const CM2Scene& scen
     }
 
     if (renderer && g_theGxDevicePtr->World() && renderer->HasPrograms() && s_source.applies(scene)) {
-        const ModelFileSurfaces& file = FindFile(*model.m_shared);
+        ModelFileSurfaces& file = FindFile(*model.m_shared);
 
-        if (file.isDrawn && (!file.isStock || (s_source.stockToo && s_source.stockToo()))) {
-            kind = WorldKindOf(*renderer, model, file, g_theGxDevicePtr->m_frameCount);
+        if (!file.isStock || (s_source.stockToo && s_source.stockToo())) {
+            FillFile(*model.m_shared, file);
+            kind = file.isDrawn ? WorldKindOf(*renderer, model, file, g_theGxDevicePtr->m_frameCount) : kind;
         }
     }
 
@@ -810,25 +828,29 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
     WorldRenderer* const world = g_theGxDevicePtr->World();
     const int32_t frame = g_theGxDevicePtr->m_frameCount;
     model.m_fileProgramsFrame = -1;
+    model.m_lastFilePrograms = CM2Model::FilePrograms::No;
 
     if (!renderer || !world || !s_source.applies(scene)) {
         return false;
     }
 
+    ModelFileSurfaces& file = FindFile(*model.m_shared);
+    file.wasTaken = false;
+
     if (!renderer->HasPrograms()) {
-        SayRefused(model, nullptr, "no program of the player's files is there");
+        SayRefused(model, file, false, "no program of the player's files is there");
         return false;
     }
-
-    ModelFileSurfaces& file = FindFile(*model.m_shared);
 
     if (file.isStock && !(s_source.stockToo && s_source.stockToo())) {
-        SayRefused(model, &file, "it is a file of the stock client, and those keep the programs of the game on this map");
+        SayRefused(model, file, true, "it is a file of the stock client, and those keep the programs of the game on this map");
         return false;
     }
 
+    FillFile(*model.m_shared, file);
+
     if (!file.isDrawn) {
-        SayRefused(model, &file, "it has no batch, or more bones than a draw holds");
+        SayRefused(model, file, true, "it has no batch, or more bones than a draw holds");
         return false;
     }
 
@@ -838,7 +860,7 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
     const bool hasWords = kind == ModelRenderer::Kind::Ready && (file.hasGivenTextures ? FindWords(*world, model, s_words, &missing) : file.hasWords);
 
     if (kind == ModelRenderer::Kind::Never) {
-        SayRefused(model, &file, "the programs of the player's files have nothing for one of its batches");
+        SayRefused(model, file, true, "the programs of the player's files have nothing for one of its batches");
         return false;
     }
 
@@ -870,12 +892,22 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
     }
 
     file.lateSince = -1;
+    file.wasTaken = true;
     model.m_fileProgramsFrame = frame;
+    model.m_lastFilePrograms = CM2Model::FilePrograms::Yes;
     return true;
 }
 
 bool ModelFilePrograms::IsTaken(const CM2Model& model) {
     return model.m_fileProgramsFrame == g_theGxDevicePtr->m_frameCount;
+}
+
+bool ModelFilePrograms::WasTaken(const CM2Model& model) {
+    if (model.m_lastFilePrograms != CM2Model::FilePrograms::NotAsked) {
+        return model.m_lastFilePrograms == CM2Model::FilePrograms::Yes;
+    }
+
+    return model.m_shared->m_fileSurfaces && model.m_shared->m_fileSurfaces->wasTaken;
 }
 
 namespace {

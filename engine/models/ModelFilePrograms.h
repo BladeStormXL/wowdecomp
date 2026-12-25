@@ -23,7 +23,7 @@ struct ModelDrawnBatches;
  * a pass are then prepared at once, before any is drawn, and each draw is made at the place of its first element. What cannot be drawn
  * then is left to the programs of the game where they have something for it.
  *
- * Only for the main thread, but for IsTaken.
+ * Only for the main thread, but for IsTaken and WasTaken.
  */
 namespace ModelFilePrograms {
     /** What the world says of a scene of models. */
@@ -104,6 +104,11 @@ namespace ModelFilePrograms {
     bool Decide(const CM2Scene& scene, CM2Model& model);
     /// What Decide said for this frame. From any thread.
     bool IsTaken(const CM2Model& model);
+    /**
+     * What Decide said the last time, of the model or else of its file, for what does not come in the order of the drawing: the shadows
+     * and the clicks. A model behind the camera casts its shadow as it was last seen. From any thread, while no Decide runs.
+     */
+    bool WasTaken(const CM2Model& model);
 
     /**
      * Prepares the marked elements of a pass that is about to be drawn, and forgets the pass before.

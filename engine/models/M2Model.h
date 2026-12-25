@@ -304,6 +304,9 @@ class CM2Model {
     uint32_t m_groupNumber;
     /// The frame ModelFilePrograms took the model in, -1 for none.
     int32_t m_fileProgramsFrame;
+    /// What it said the last time it was asked, however long ago.
+    enum class FilePrograms : uint8_t { NotAsked, No, Yes };
+    FilePrograms m_lastFilePrograms;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: which bounds the model shows (0.5.3 CModelBase::m_boundsModel, with m_flags bit 1 telling a
     // sphere from a box). Appended after the 3.3.5 layout.
