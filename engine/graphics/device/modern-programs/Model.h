@@ -283,9 +283,16 @@ struct ModelKind {
     bool glow = false;
     ModelQuality quality;
     SceneWays ways;
-    /// The pass that writes depth and normals before the colours, and the one that writes how far each pixel moved. A pass of
-    /// this kind over CutOut batches has to take the pixel container of their colours, chosen with the same quality: the
-    /// blocks name the shader by its place in that container, and another one cuts elsewhere or not at all.
+    /// The pass that writes depth and normals before the colours (Passes.h), and the one that writes how far each pixel moved.
+    /// The programs read the blocks of the colours of the same batch, with the same ModelVertices: its two records serve as
+    /// they are. A CutOut batch takes the pixel container of its colours, chosen with the same quality, and the vertices of
+    /// its colours: the blocks name the shader by its place in that container, and another one cuts elsewhere or not at all.
+    /// The others take one pair of their own, which reads no texture and its own vertices, whatever the shader: the place,
+    /// the weights and the bones if it has them, the normal and the first coordinates. ListModelVertexInputs gives them for
+    /// the kind with prepass set, and they are often not those of the colours.
+    ///
+    /// A batch with ModelState::drawnShare under 1 stays out of the prepass: the programs of the opaque ones do not leave its
+    /// holes. It writes its depth with its colours.
     bool prepass = false;
     bool motion = false;
 
@@ -308,8 +315,9 @@ enum class ModelChoice : uint8_t {
     /// Stock files: a way to combine that no newer shader has. One texture that is a decal, added, doubled or faded; two
     /// where the second is added whole on a batch that is not opaque, or that go by Add_Mod or Mod2x_Mod2x.
     StockCombiner,
+    /// Blended batches, and those that write no depth, are not in the prepass.
+    UnwrittenPrepass,
     /// Not written yet.
-    Prepass,
     Motion,
 };
 
@@ -376,6 +384,8 @@ constexpr uint32_t MODEL_MAX_VERTEX_INPUTS = 7;
 /**
  * What the vertex program of a kind reads at each location, from location 0 on. The locations move with the bones and with the
  * shader, so a caller makes its vertex layout from this. The program names all of them, even where it does nothing with one.
+ *
+ * With ModelKind::prepass, those of the program of the prepass.
  *
  * @return how many; 0 for a kind that ChooseModelPrograms refuses
  */

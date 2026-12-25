@@ -333,7 +333,7 @@ void CheckChoice() {
     Expect(ChooseModelPrograms(kind, programs) == ModelChoice::Motion && programs == ProgramPair(), "no motion");
     kind.motion = false;
     kind.prepass = true;
-    Expect(ChooseModelPrograms(kind, programs) == ModelChoice::Prepass && programs == ProgramPair(), "no prepass");
+    Expect(ChooseModelPrograms(kind, programs) == ModelChoice::Chosen && programs.pixel.container == "prepassmodel2", "the prepass has its own file");
     kind = SomeKind(0x0010, 0);
     Expect(ChooseModelPrograms(kind, programs) == ModelChoice::Textures && programs == ProgramPair(), "no texture");
     kind = SomeKind(0x0010, 1, static_cast<ModelBlend>(8));
