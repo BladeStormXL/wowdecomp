@@ -9,22 +9,31 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Shared.h"
 #include "engine/models/data/ModelData.h"
+#include "engine/services/WorldFileNames.h"
 #include "game/data/db/DBClient.h"
+#include "game/data/tables/CharacterLooks.h"
 #include "game/data/tables/CreatureLooks.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/entities/corpses/Corpse.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/units/Unit_C.h"
+#include "game/ui/framework/GameUI.h"
 #include "tools/scripted-world/Fields.h"
 
 // "characters": players of the races and the sexes of -people stand in front of the character, a row of them, and their
 // textures and meshes are written in the trace. -people <one>/<one>..., each race:sex:skin:face:hair:colour:beard:class,
 // where what is left out is 0 and the class 1. -dressed 1: they wear what the character wears. -corpses 1: each has a
-// corpse with the same look and the same clothes before it. -ahead, -apart, -hold: as in "creature-looks".
+// corpse with the same look and the same clothes before it. -self <one>: the character has this look. -becomes <one>: half way
+// through -hold, the server gives all of them the skin, the face, the hair and the beard of this look; a client takes the face
+// only with a new player. -in-turn 1: the character targets each of them, half a second one after the other, and again after
+// -becomes, for an addon that shows the target. -ahead, -apart, -hold: as in "creature-looks".
 
 static ArgumentEntry s_people("people");
 static ArgumentEntry s_dressed("dressed");
 static ArgumentEntry s_withCorpses("corpses");
+static ArgumentEntry s_self("self");
+static ArgumentEntry s_becomes("becomes");
+static ArgumentEntry s_inTurn("in-turn");
 
 static const float SPOT[4] = { -8833.38f, 628.63f, 94.01f, 0.6f };
 static std::vector<Thing> s_persons;
@@ -121,8 +130,54 @@ static std::string MeshesOf(const CM2Model& model) {
     return text;
 }
 
+/// The files that pose the bones of its face.
+static std::string BoneSetsOf(const CCharacterComponent& component) {
+    uint32_t version;
+    const CharacterParts* parts = component.GetParts(version);
+    std::string text;
+
+    for (const uint32_t file : parts ? parts->boneSets : std::vector<uint32_t>()) {
+        char name[260];
+        WorldFileNames::Find(file, "bone", name, sizeof(name));
+        text += std::string(" ") + name;
+    }
+
+    return text.empty() ? " none" : text;
+}
+
+/// Gives a person the look of another: with its race, its sex and its class, or without them.
+static void TakeLook(Thing& person, const Thing& other, bool all) {
+    person.Set(F_PLAYER_BYTES, other.Get(F_PLAYER_BYTES)).Set(F_PLAYER_BYTES_2, other.Get(F_PLAYER_BYTES_2));
+
+    if (all) {
+        for (const uint16_t field : { F_UNIT_BYTES_0, F_UNIT_DISPLAYID, F_UNIT_NATIVEDISPLAYID, F_PLAYER_BYTES_3 }) {
+            person.Set(field, other.Get(field));
+        }
+    }
+}
+
+/// The character targets each of the people of -people.
+static void TargetInTurn(Script& script) {
+    if (!atoi(Option("in-turn", "0"))) {
+        return;
+    }
+
+    const std::string people = Option("people", "1:0/1:1");
+
+    for (size_t i = 0; i < 1 + static_cast<size_t>(std::count(people.begin(), people.end(), '/')); i++) {
+        script.After(500, "one of them is the target", [i] {
+            CGGameUI::Target(WOWGUID{ s_persons[i].guid });
+        });
+    }
+}
+
 static void SceneCharacters(Script& script) {
     BuildPlayer(0, 1519, SPOT[0], SPOT[1], SPOT[2], SPOT[3]);
+
+    if (const char* self = Option("self", nullptr)) {
+        TakeLook(g_server.player, MakePerson(699, self, SPOT[0], SPOT[1], SPOT[3]), true);
+    }
+
     StepsEnterWorld(script);
     script.After(500, "people stand in front of the character", [] {
         std::vector<const char*> texts;
@@ -158,13 +213,37 @@ static void SceneCharacters(Script& script) {
             const CreatureLook look = CreatureLooks::Find(static_cast<int32_t>(person.Get(F_UNIT_DISPLAYID)));
             Check(look && ClientModelDisplay(person.guid) == look.display->id, "%s has the look its id means: %u", person.name.c_str(), look ? look.display->id : 0);
             Trace("%s: a model of the %s file, %s; meshes %s", person.name.c_str(), look && CreatureLooks::IsNewer(*look.model) ? "newer" : "3.3.5", ClientModelFile(person.guid).c_str(), MeshesOf(*component->m_data.model2).c_str());
+            Trace("%s: bone sets%s", person.name.c_str(), BoneSetsOf(*component).c_str());
         }
 
         for (const Thing& corpse : s_corpses) {
             Check(HasObject(corpse.guid), "%s is there", corpse.name.c_str());
         }
     });
-    script.After(static_cast<uint32_t>(atoi(Option("hold", "6000"))), "they go", [] {
+    TargetInTurn(script);
+    const uint32_t hold = static_cast<uint32_t>(atoi(Option("hold", "6000")));
+
+    if (Option("becomes", nullptr)) {
+        script.After(hold / 2, "they take another look", [] {
+            const Thing other = MakePerson(698, Option("becomes", ""), SPOT[0], SPOT[1], SPOT[3]);
+            Update update;
+
+            for (Thing& person : s_persons) {
+                TakeLook(person, other, false);
+                update.Values(person, { F_PLAYER_BYTES, F_PLAYER_BYTES_2 });
+            }
+
+            update.Send();
+        });
+        script.After(500, "they have it", [] {
+            for (const Thing& person : s_persons) {
+                Trace("%s: bone sets%s", person.name.c_str(), BoneSetsOf(*ComponentOf(person.guid)).c_str());
+            }
+        });
+        TargetInTurn(script);
+    }
+
+    script.After(Option("becomes", nullptr) ? hold - hold / 2 : hold, "they go", [] {
         std::vector<uint64_t> guids;
 
         for (const std::vector<Thing>* things : { &s_persons, &s_corpses }) {
