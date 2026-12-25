@@ -522,7 +522,8 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
             }
 
             // A row of a bone: 3 times the matrices before the copy, plus 3 times the bone, plus the rows before the bones
-            // of the first copy and the row.
+            // of the first copy and the row. A program that draws one copy alone has no matrices before it: 3 times the bone,
+            // plus the rows before its bones and the row.
             const uint32_t blockRegister = read.RegisterOfChain(i, records);
             uint32_t source = 0;
 
@@ -539,7 +540,6 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
             }
 
             const Sum& index = read.SumOf(i[5]);
-            const uint32_t firstRow = place.sources[source].headerRows + ROWS;
             uint32_t bone = 0;
             uint32_t before = 0;
 
@@ -551,9 +551,11 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
                 (boneNumbers.count(id) ? bone : before) = id;
             }
 
-            const uint32_t copy = copyOf(before);
+            const bool alone = index.terms.size() == 1 && before == 0;
+            const uint32_t copy = alone ? 0 : copyOf(before);
+            const uint32_t firstRow = alone ? place.sources[source].aloneRows : place.sources[source].headerRows + ROWS;
 
-            if (index.terms.size() != 2 || bone == 0 || copy == 0 || index.constant < firstRow || index.constant - firstRow >= ROWS) {
+            if ((index.terms.size() != 2 && !alone) || bone == 0 || (copy == 0 && !alone) || index.constant < firstRow || index.constant - firstRow >= ROWS) {
                 return refuse("a row of a bone is not where the pass expects it");
             }
 
@@ -569,7 +571,8 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
             addressType = read.Defined(read.Defined(i[3], spv::Op::OpBitcast)[3], spv::Op::OpLoad)[1];
             reads.push_back({ here, source, before, bone, index.constant - firstRow });
 
-            bool known = false;
+            result.sources |= 1u << source;
+            bool known = alone;
 
             for (const Shared& one : shared) {
                 known |= one.source == source && one.matricesBefore == before;
@@ -591,6 +594,9 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
 
         return true;
     });
+
+    const uint32_t sourcesRead = result.sources;
+    result.sources = 0;
 
     if (shortInstruction) {
         return Refuse(reason, "the translated program is not whole");
@@ -672,15 +678,19 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
 
     std::map<uint32_t, SourceMembers> membersOfSource;
 
-    for (const Shared& one : shared) {
-        const BonesSource& source = place.sources[one.source];
+    for (uint32_t used = 0; used < place.sources.size(); used++) {
+        if (!(sourcesRead >> used & 1)) {
+            continue;
+        }
+
+        const BonesSource& source = place.sources[used];
         SourceMembers found = { memberAt(source.bonesByte), memberAt(source.firstBonesByte) };
 
         if (found.bones == UINT32_MAX || found.firstBones == UINT32_MAX || memberAt(source.bonesByte + 4) != found.bones + 1 || memberAt(source.firstBonesByte + 4) != found.firstBones + 1) {
             return Refuse(reason, "the record has no place for the addresses of the bones");
         }
 
-        membersOfSource[one.source] = found;
+        membersOfSource[used] = found;
     }
 
     const uint32_t rowsPointer = listOf(rowType, ROW_BYTES);
@@ -700,7 +710,7 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
 
     // The new module.
     std::vector<uint32_t> changed(module.begin(), module.begin() + HEADER_WORDS);
-    changed.reserve(module.size() + 64 * shared.size() + 16 * reads.size() + 64);
+    changed.reserve(module.size() + 64 * shared.size() + 80 * reads.size() + 64);
     size_t nextRead = 0;
     at = HEADER_WORDS;
 
@@ -720,6 +730,17 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
         Emit(changed, spv::Op::OpCompositeConstruct, { addressType, both, halves[0], halves[1] });
         Emit(changed, spv::Op::OpBitcast, { pointerType, pointer, both });
         return pointer;
+    };
+
+    // What the reads of a block share for a copy: where the bones are, and the first bone of the copy.
+    const auto readShared = [&](Shared& one, uint32_t copy) {
+        const SourceMembers& found = membersOfSource[one.source];
+        one.rows = loadAddress(found.bones, rowsPointer);
+        const uint32_t numbers = loadAddress(found.firstBones, numbersPointer);
+        const uint32_t pointer = nextId++;
+        one.first = nextId++;
+        Emit(changed, spv::Op::OpAccessChain, { numberInList, pointer, numbers, zero, copy });
+        Emit(changed, spv::Op::OpLoad, { unsignedType, one.first, pointer, Word(spv::MemoryAccessMask::Aligned), static_cast<uint32_t>(sizeof(uint32_t)) });
     };
 
     ForEachInstruction(read.words, [&](const Instruction& i) {
@@ -744,6 +765,15 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
                     rows = found.rows;
                     first = found.first;
                 }
+            }
+
+            // The one copy of a program that counts none is the first of the draw. Nothing says which of these reads comes
+            // before the others, so each finds the bones itself.
+            if (one.firstOfCopy == 0) {
+                Shared alone = { one.source, 0, 0, 0, 0 };
+                readShared(alone, zero);
+                rows = alone.rows;
+                first = alone.first;
             }
 
             const uint32_t bone = nextId++;
@@ -771,24 +801,15 @@ bool ReadBonesApart(std::vector<uint32_t>& module, const BonesPlace& place, Bone
                     continue;
                 }
 
-                const SourceMembers& found = membersOfSource[one.source];
-                one.rows = loadAddress(found.bones, rowsPointer);
-                const uint32_t numbers = loadAddress(found.firstBones, numbersPointer);
-                const uint32_t pointer = nextId++;
-                one.first = nextId++;
-                Emit(changed, spv::Op::OpAccessChain, { numberInList, pointer, numbers, zero, one.copy });
-                Emit(changed, spv::Op::OpLoad, { unsignedType, one.first, pointer, Word(spv::MemoryAccessMask::Aligned), static_cast<uint32_t>(sizeof(uint32_t)) });
+                readShared(one, one.copy);
             }
         }
 
         return true;
     });
 
-    for (const Shared& one : shared) {
-        result.sources |= 1u << one.source;
-    }
-
     changed[BOUND_WORD] = nextId;
+    result.sources = sourcesRead;
     module = std::move(changed);
     result.changed = true;
     return true;

@@ -65,6 +65,9 @@ constexpr uint32_t MODEL_PLACES_REGISTER = 0;
 constexpr uint32_t MODEL_PLACES_HEADER_ROWS = 15;
 constexpr uint32_t MODEL_MATRICES_ROW = 12;
 constexpr uint32_t MODEL_PREVIOUS_PLACES_REGISTER = 2;
+/// The programs that draw one copy alone count none: the row their bones start at, in each of the two blocks.
+constexpr uint32_t MODEL_ALONE_BONES_ROW = 15;
+constexpr uint32_t MODEL_PREVIOUS_ALONE_BONES_ROW = 3;
 
 /// The byte of the push constants that holds the number of a draw's first record, 4 bytes.
 constexpr uint32_t RECORD_NUMBER_PUSH_OFFSET = 0;

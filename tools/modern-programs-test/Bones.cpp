@@ -42,8 +42,8 @@ constexpr uint32_t W(Enumeration value) {
 }
 
 const BonesSource SOURCES[] = {
-    { MODEL_PLACES_REGISTER, MODEL_PLACES_HEADER_ROWS, RECORD_BONES_BYTE, RECORD_FIRST_BONES_BYTE },
-    { MODEL_PREVIOUS_PLACES_REGISTER, 0, RECORD_PREVIOUS_BONES_BYTE, RECORD_PREVIOUS_FIRST_BONES_BYTE },
+    { MODEL_PLACES_REGISTER, MODEL_PLACES_HEADER_ROWS, RECORD_BONES_BYTE, RECORD_FIRST_BONES_BYTE, MODEL_ALONE_BONES_ROW },
+    { MODEL_PREVIOUS_PLACES_REGISTER, 0, RECORD_PREVIOUS_BONES_BYTE, RECORD_PREVIOUS_FIRST_BONES_BYTE, MODEL_PREVIOUS_ALONE_BONES_ROW },
 };
 
 BonesPlace PlaceOfBones() {
@@ -79,6 +79,8 @@ struct Shape {
     bool byInstance = false;
     /// The matrices before a copy are a sum, not a product.
     bool summed = false;
+    /// One copy alone: no matrices before a copy, and the bones follow each other from a row of the block.
+    bool alone = false;
     /// A bone goes to the position as a number too.
     bool boneAsNumber = false;
     /// The four bones are loaded at once.
@@ -274,6 +276,17 @@ std::vector<uint32_t> MakeSkinned(const Shape& shape) {
         }
 
         for (uint32_t row = 0; row < 3; row++) {
+            if (shape.alone) {
+                const uint32_t first = m.Do(spv::Op::OpIMul, ID_UINT, { bone, m.Constant(shape.times) });
+                readRow(rowsOf, m.Do(spv::Op::OpIAdd, ID_UINT, { first, m.Constant(shape.firstRow - 3 + row) }));
+
+                if (shape.previous) {
+                    readRow(before, m.Do(spv::Op::OpIAdd, ID_UINT, { first, m.Constant(MODEL_PREVIOUS_ALONE_BONES_ROW + row) }));
+                }
+
+                continue;
+            }
+
             if (shape.boneFirst) {
                 const uint32_t matrix = m.Do(spv::Op::OpIAdd, ID_UINT, { m.Do(spv::Op::OpIAdd, ID_UINT, { bone, m.Constant(1) }), matricesBefore });
                 const uint32_t first = m.Do(spv::Op::OpIMul, ID_UINT, { matrix, m.Constant(shape.times) });
@@ -504,7 +517,7 @@ struct Read {
             read.copyTimes = this->Value(i[i.Count() - 1], UINT32_MAX, true, copyTerm) - read.row;
             read.copyTerm = copyTerm;
             read.from = i.Count() == 6 ? this->From(this->Defined(i[3], spv::Op::OpBitcast)[3]) : UINT32_MAX;
-            understood &= read.from != UINT32_MAX && copyTerm != 0 && copyTerm != UINT32_MAX && read.copyTimes == 3;
+            understood &= read.from != UINT32_MAX && copyTerm != UINT32_MAX && read.copyTimes == (copyTerm == 0 ? 0u : 3u);
             reads[i[2]] = read;
         }
 
@@ -581,7 +594,8 @@ std::string ComparedApart(const std::vector<uint32_t>& before, const std::vector
         }
 
         const RowRead& moved = found->second;
-        const uint32_t firstRow = SOURCES[source].headerRows + 3;
+        // A read that counts no copy starts at the row the source names.
+        const uint32_t firstRow = old.copyTerm == 0 ? SOURCES[source].aloneRows : SOURCES[source].headerRows + 3;
 
         if (moved.from != RECORD_BLOCK_ADDRESSES + SOURCES[source].bonesByte || moved.bone != old.bone || old.row < firstRow || moved.row != old.row - firstRow || moved.row > 2) {
             return "a read by a bone does not take the row it took, of the bones of its block";
@@ -593,7 +607,9 @@ std::string ComparedApart(const std::vector<uint32_t>& before, const std::vector
         const Instruction number = b.Defined(first[3], spv::Op::OpAccessChain);
         const uint32_t copy = number[5];
 
-        if (product.Count() != 5 || number.Count() != 6 || (product[3] != copy && product[4] != copy) || a.Defined(copy, spv::Op::OpISub).Count() != 5 || b.From(b.Defined(number[3], spv::Op::OpBitcast)[3]) != RECORD_BLOCK_ADDRESSES + SOURCES[source].firstBonesByte
+        const bool counted = old.copyTerm != 0 ? product.Count() == 5 && (product[3] == copy || product[4] == copy) && a.Defined(copy, spv::Op::OpISub).Count() == 5 : b.constants.count(copy) && b.constants.at(copy) == 0;
+
+        if (!counted || number.Count() != 6 || b.From(b.Defined(number[3], spv::Op::OpBitcast)[3]) != RECORD_BLOCK_ADDRESSES + SOURCES[source].firstBonesByte
             || first.Count() != 6 || first[1] != b.unsignedType || first[5] != 4) {
             return "a read by a bone does not start from the first bone of its copy";
         }
@@ -731,6 +747,21 @@ void CheckPass(const Validator& validator) {
     shape.block = MODEL_PREVIOUS_PLACES_REGISTER;
     shape.firstRow = 3;
     ExpectApart(validator, shape, 12, 2, "the bones of the frame before alone");
+    shape = {};
+    shape.alone = true;
+    ExpectApart(validator, shape, 12, 1, "four bones of one copy alone");
+    shape.previous = true;
+    shape.bones = 1;
+    ExpectApart(validator, shape, 6, 3, "one bone of one copy alone, of this frame and of the one before");
+    shape = {};
+    shape.alone = true;
+    shape.firstRow = MODEL_PLACES_HEADER_ROWS + 6;
+    ExpectRefused(shape, "one copy alone, rows past those of a bone");
+    shape.firstRow = MODEL_PLACES_HEADER_ROWS + 2;
+    ExpectRefused(shape, "one copy alone, rows before the matrices");
+    shape.firstRow = MODEL_PLACES_HEADER_ROWS + 3;
+    shape.times = 4;
+    ExpectRefused(shape, "one copy alone, matrices of four rows");
 
     shape = {};
     shape.bones = 0;
@@ -1149,11 +1180,13 @@ uint32_t RunBoneFolderChecks(const std::filesystem::path& folder, const Validato
     // The vertex files of the models: those the choice can give.
     std::set<std::string> files;
 
-    for (uint32_t shader = 0x8000; shader < 0x8030; shader++) {
-        for (uint8_t textures = 1; textures <= MODEL_MAX_PICTURES; textures++) {
+    for (uint32_t shader = 0; shader < 0x8030; shader++) {
+        for (uint32_t choice = 0; choice < MODEL_MAX_PICTURES * 2 * 3; choice++) {
             ModelMaterial material;
             material.shader = static_cast<uint16_t>(shader);
-            material.textureCount = textures;
+            material.textureCount = static_cast<uint8_t>(1 + choice % MODEL_MAX_PICTURES);
+            material.numbering = choice / MODEL_MAX_PICTURES % 2 ? ModelNumbering::Stock : ModelNumbering::Newer;
+            material.blend = choice / MODEL_MAX_PICTURES / 2 == 0 ? ModelBlend::Opaque : choice / MODEL_MAX_PICTURES / 2 == 1 ? ModelBlend::Blended : ModelBlend::Multiplied;
             ProgramPair programs;
 
             if (ChooseModelPrograms(MakeModelKind(material, ModelVertices::FourBones, ModelQuality(), SceneWays()), programs) == ModelChoice::Chosen) {

@@ -22,6 +22,8 @@ struct BonesSource {
     uint32_t bonesByte = 0;
     /// The byte of the record that holds the address of the first bones, 8 bytes: one 32-bit number a copy of the draw.
     uint32_t firstBonesByte = 0;
+    /// The rows of the block before the bones, for a program that draws one copy alone and counts none.
+    uint32_t aloneRows = 0;
 };
 
 struct BonesPlace {
@@ -49,6 +51,9 @@ struct BonesResult {
  * Sends the reads of the rows of bones elsewhere: row r of bone b of copy c, which a program takes from a block of the
  * draw, is read at row (first + b) * 3 + r of the bones apart, first being number c of the first bones. Both are found
  * through addresses in the record. No other read changes, and the copy number stays instance minus first instance.
+ *
+ * A program that draws one copy alone counts no copy: its bones follow each other from a row of the block that the source
+ * names. It reads bone first + b too, first being number 0 of the first bones.
  *
  * To be run on what the translator gives, before the records are numbered.
  *

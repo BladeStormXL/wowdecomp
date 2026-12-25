@@ -346,8 +346,8 @@ bool Translate(std::span<const std::byte> program, const TranslateOptions& optio
     if (options.bonesApart && parts.stage == Stage::Vertex) {
         // The translator writes the record as a block at the place the records take; the bones are found through it.
         const BonesSource sources[] = {
-            { MODEL_PLACES_REGISTER, MODEL_PLACES_HEADER_ROWS, RECORD_BONES_BYTE, RECORD_FIRST_BONES_BYTE },
-            { MODEL_PREVIOUS_PLACES_REGISTER, 0, RECORD_PREVIOUS_BONES_BYTE, RECORD_PREVIOUS_FIRST_BONES_BYTE },
+            { MODEL_PLACES_REGISTER, MODEL_PLACES_HEADER_ROWS, RECORD_BONES_BYTE, RECORD_FIRST_BONES_BYTE, MODEL_ALONE_BONES_ROW },
+            { MODEL_PREVIOUS_PLACES_REGISTER, 0, RECORD_PREVIOUS_BONES_BYTE, RECORD_PREVIOUS_FIRST_BONES_BYTE, MODEL_PREVIOUS_ALONE_BONES_ROW },
         };
         BonesPlace bones;
         bones.set = RECORDS_SET;
