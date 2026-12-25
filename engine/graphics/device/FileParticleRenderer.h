@@ -33,6 +33,8 @@ struct FileParticleDraw {
     ModernPrograms::ModelBlend blend = ModernPrograms::ModelBlend::Blended;
     bool unlit = true;
     bool unfogged = false;
+    /// Its model fades: what is not blended is mixed with what is behind by the alpha of its corners. The others fade by their blend.
+    bool fades = false;
     /// WorldRenderer::TextureWord of each texture. 0 for one the file does not name, or that cannot be read.
     std::array<uint32_t, 3> textures = {};
     /// Whether the first texture is clamped along its first and its second axis. The others repeat.

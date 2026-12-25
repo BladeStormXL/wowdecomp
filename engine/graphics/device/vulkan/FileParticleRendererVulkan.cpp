@@ -182,7 +182,8 @@ FileParticleRendererVulkan::Choice& FileParticleRendererVulkan::FindChoice(const
         seen = this->m_targetsSeen.end() - 1;
     }
 
-    const uint64_t key = static_cast<uint64_t>(draw.threeTextures) | static_cast<uint64_t>(draw.blend) << 1 | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 8;
+    const bool isMixed = draw.fades && draw.blend <= Modern::ModelBlend::CutOut;
+    const uint64_t key = static_cast<uint64_t>(draw.threeTextures) | static_cast<uint64_t>(draw.blend) << 1 | static_cast<uint64_t>(isMixed) << 7 | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 8;
     auto found = std::ranges::find(this->m_choices, key, &Choice::key);
 
     if (found == this->m_choices.end()) {
@@ -229,10 +230,10 @@ FileParticleRendererVulkan::Choice& FileParticleRendererVulkan::FindChoice(const
         desc.attributes[4] = { 4, 0, offsetof(FileParticleVertex, second), VK_FORMAT_R32G32_SFLOAT };
         desc.attributes[5] = { 5, 0, offsetof(FileParticleVertex, third), VK_FORMAT_R32G32_SFLOAT };
         desc.SetTargets(targets);
-        desc.blend = draw.blend >= Modern::ModelBlend::Blended;
+        desc.blend = isMixed || draw.blend >= Modern::ModelBlend::Blended;
 
         // The blend of an emitter, read as the numbers of a material.
-        switch (draw.blend) {
+        switch (isMixed ? Modern::ModelBlend::Blended : draw.blend) {
             case Modern::ModelBlend::Blended:
                 desc.source = VK_BLEND_FACTOR_SRC_ALPHA;
                 desc.destination = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;

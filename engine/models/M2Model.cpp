@@ -5853,9 +5853,10 @@ int32_t CM2Model::InitializeLoaded() {
                     break;
 
                 default:
-                    // A newer file has more blends than the game. None of them writes depth: their particles go with the blended ones.
+                    // A newer file has more blends than the game. None of them writes depth: their particles go with the blended ones,
+                    // and no sum: the order of the scene is kept for them.
                     if (particleData.newer) {
-                        material.blendMode = GxBlend_Add;
+                        material.blendMode = GxBlend_Alpha;
                         material.flags &= ~CParticleMat::FLAGS::DEPTH_WRITE;
                     }
 

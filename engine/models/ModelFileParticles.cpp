@@ -176,9 +176,10 @@ bool FindWord(WorldRenderer& world, const CM2Model& model, uint16_t number, uint
 /**
  * Writes the triangles of an emitter after those of the pass.
  *
+ * @param shown  how much of the model shows, 0 to 1. The game counts it in the alpha of the corners already
  * @return how many vertices
  */
-uint32_t WriteEmitter(CParticleEmitter2& emitter, const ModelEmitter& data, const C44Matrix* frameOfReference, const C44Matrix& view) {
+uint32_t WriteEmitter(CParticleEmitter2& emitter, const ModelEmitter& data, float shown, const C44Matrix* frameOfReference, const C44Matrix& view) {
     if (!emitter.BeginRender(1)) {
         return 0;
     }
@@ -192,6 +193,10 @@ uint32_t WriteEmitter(CParticleEmitter2& emitter, const ModelEmitter& data, cons
     const uint32_t written = emitter.WriteVertices(frameOfReference, view, s_corners.data(), s_records.data(), s_sources.data());
     const float scales[2] = { LayerScale(data.textureScale[0]), LayerScale(data.textureScale[1]) };
     const bool layers = data.textureCount == ModelEmitter::MAX_TEXTURES;
+    const Modern::ModelBlend blend = static_cast<Modern::ModelBlend>(data.blend);
+    // What is added whole is not faded by its alpha. What is not blended reads no alpha but while it fades: that of the model alone.
+    const float colourShown = blend == Modern::ModelBlend::AddedWhole || blend == Modern::ModelBlend::AddedOver ? shown : 1.0f;
+    const bool isSolid = blend <= Modern::ModelBlend::CutOut;
     const size_t before = s_vertices.size();
     uint32_t corner = 0;
 
@@ -224,7 +229,7 @@ uint32_t WriteEmitter(CParticleEmitter2& emitter, const ModelEmitter& data, cons
                 const float v = (k & 1) ? 1.0f : 0.0f;
                 FileParticleVertex& vertex = made[k];
                 vertex = { { plain.position.x, plain.position.y, plain.position.z },
-                    { plain.colour.r / 255.0f, plain.colour.g / 255.0f, plain.colour.b / 255.0f, plain.colour.a / 255.0f * data.alphaScale },
+                    { plain.colour.r / 255.0f * colourShown, plain.colour.g / 255.0f * colourShown, plain.colour.b / 255.0f * colourShown, isSolid ? shown : plain.colour.a / 255.0f * data.alphaScale },
                     { plain.coordinates.x, plain.coordinates.y },
                     { cut, 0.0f },
                     { u * scales[0] + offsets[0][0], v * scales[0] + offsets[0][1] },
@@ -360,6 +365,7 @@ uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toVie
         draw.blend = static_cast<Modern::ModelBlend>(data.blend);
         draw.unlit = (data.flags & ModelEmitter::F_UNLIT) != 0;
         draw.unfogged = (data.flags & ModelEmitter::F_UNFOGGED) != 0;
+        draw.fades = element.m_alpha < CM2Model::WHOLE_ALPHA;
         draw.clampU = !(textureFlags & ModelTexture::F_WRAP_U);
         draw.clampV = !(textureFlags & ModelTexture::F_WRAP_V);
         draw.doubled = ((data.flags & F_COLOURS_TWICE) ? 1u : 0u) | ((data.flags & F_ALPHA_TWICE) ? 2u : 0u);
@@ -368,7 +374,7 @@ uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toVie
         // A particle without light of its own reads none.
         draw.light = model.m_currentLighting && !draw.unlit ? FindRoomLight(*model.m_currentLighting, view.frame.frame.light, toView) : nullptr;
         draw.firstVertex = static_cast<uint32_t>(s_vertices.size());
-        draw.vertexCount = WriteEmitter(emitter, data, model.m_frameOfReference, billboard);
+        draw.vertexCount = WriteEmitter(emitter, data, std::clamp(element.m_alpha, 0.0f, 1.0f), model.m_frameOfReference, billboard);
 
         if (!draw.vertexCount) {
             continue;

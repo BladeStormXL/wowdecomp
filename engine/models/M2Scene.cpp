@@ -1003,6 +1003,9 @@ namespace {
         }
     }
 
+    /// More than two planes of a file can be apart: a batch goes that far under the planes of all that is blended of its model.
+    constexpr int32_t UNDER_ALL_PLANES = 0x10000;
+
     /**
      * Whether what the programs of the game draw of a model among the blended things, and that writes the depth, gets a copy that
      * only writes it, drawn before the others of their pass.
@@ -1586,6 +1589,8 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
 
         if (depthCopy && fadesByFile) {
             element->m_sortDepth = model->m_scaleSq;
+            // Before all that is blended of its model, particles too, whatever their planes: as when the model is whole.
+            element->m_priorityPlane -= UNDER_ALL_PLANES;
         }
 
         if (depthCopy) {
