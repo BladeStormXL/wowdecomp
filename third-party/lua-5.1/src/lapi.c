@@ -47,6 +47,8 @@ const char *lua_closuretaint;
 
 // STATIC: 0x00D413AC
 const char *lua_gctag;
+int lua_hostdepth;
+void (*lua_hostunwind) (int depth);
 
 // STATIC: 0x00D413B0
 lua_TaintEventCallback lua_tainteventcallback;

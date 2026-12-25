@@ -57,8 +57,6 @@ enum M2_MODEL_CREATE_FLAGS : uint32_t {
     M2_MODEL_CREATE_FLAG_DIRECT_ACCESS = 0x4,
     // The new shared model is not linked into the cache hash table.
     M2_MODEL_CREATE_FLAG_UNCACHED = 0x8,
-    // Hashes the full path instead of the file name without directories.
-    M2_MODEL_CREATE_FLAG_HASH_FULL_PATH = 0x10,
     // CM2Cache::CreateShared forwards this bit to the shared-model flags.
     M2_MODEL_CREATE_FLAG_TEXTURE_PRIORITY_AND_DEFERRED_CANCEL = 0x40,
     // Skips the .mdl/.mdx/.m2 extension check and rewrite.

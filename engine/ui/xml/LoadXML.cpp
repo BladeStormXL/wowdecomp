@@ -11,6 +11,7 @@
 #include "engine/ui/animations/CSimpleAnimGroup.h"
 #include "engine/ui/frames/CSimpleRender.h"
 #include "engine/ui/regions/CSimpleTexture.h"
+#include "engine/ui/xml/LoadListener.h"
 #include "engine/ui/xml/XMLTree.h"
 #include "engine/storm/storm.h"
 #include "engine/storm/crypto/MD5.h"
@@ -701,10 +702,14 @@ CSimpleTexture* LoadXML_Texture(XMLNode* node, CSimpleFrame* frame, CStatus* sta
     CSimpleTexture* texture = data ? new (data) CSimpleTexture(frame, 2, 1) : nullptr;
 
     texture->PreLoadXML(node, status);
-    texture->LoadXML(node, status);
+
+    if (!LoadListener::Level(texture, node, status)) {
+        return nullptr;
+    }
+
     texture->PostLoadXML(node, status);
 
-    return texture;
+    return LoadListener::Whole(texture, node, status) ? texture : nullptr;
 }
 
 CSimpleFontString* LoadXML_String(XMLNode* node, CSimpleFrame* frame, CStatus* status) {
@@ -712,20 +717,29 @@ CSimpleFontString* LoadXML_String(XMLNode* node, CSimpleFrame* frame, CStatus* s
     CSimpleFontString* string = data ? new (data) CSimpleFontString(frame, 2, true) : nullptr;
 
     string->PreLoadXML(node, status);
-    string->LoadXML(node, status);
+
+    if (!LoadListener::Level(string, node, status)) {
+        return nullptr;
+    }
+
     string->PostLoadXML(node, status);
 
-    return string;
+    return LoadListener::Whole(string, node, status) ? string : nullptr;
 }
 
 CSimpleAnimGroup* LoadXML_AnimGroup(XMLNode* node, CScriptRegion* region, CStatus* status) {
     CSimpleAnimGroup* group = new CSimpleAnimGroup(region);
 
     group->PreLoadXML(node, status);
-    group->LoadXML(node, status);
+
+    if (!LoadListener::Level(group, node, status)) {
+        return nullptr;
+    }
+
+    LoadListener::Life life(group);
     group->PostLoadXML(node, status);
 
-    return group;
+    return life.Gone() ? nullptr : group;
 }
 
 static void ProcessTocForMakeSign(MD5_CTX* md5, const char* text, const char* basePath) {

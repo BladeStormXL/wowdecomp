@@ -13,6 +13,7 @@
 #include "engine/ui/script/FrameScript.h"
 #include "engine/ui/script/FrameScript_Object.h"
 #include "engine/ui/xml/FrameXML.h"
+#include "engine/ui/xml/LoadListener.h"
 #include "engine/ui/xml/LoadXML.h"
 #include "engine/storm/storm.h"
 #include "engine/math/C2Vector.h"
@@ -404,9 +405,18 @@ static int32_t Script_CreateAnimation(lua_State* L) {
 
     if (inheritNode) {
         CStatus status;
-        anim->LoadXML(inheritNode, &status);
-        anim->PostLoadXML(inheritNode, &status);
+        LoadListener::Life life(anim);
+
+        if (LoadListener::Level(anim, inheritNode, &status)) {
+            anim->PostLoadXML(inheritNode, &status);
+        }
+
         FrameXML_ReleaseHashNode(lua_tolstring(L, 4, nullptr));
+
+        if (life.Gone()) {
+            lua_pushnil(L);
+            return 1;
+        }
     }
 
     if (anim->m_order == -1) {

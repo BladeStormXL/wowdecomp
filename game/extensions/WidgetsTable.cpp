@@ -76,14 +76,22 @@ namespace ExtensionTables {
         return number;
     }
 
+    uint64_t WidgetNumber(FrameScript_Object* object) {
+        return object ? Give(object) : 0;
+    }
+
+    FrameScript_Object* WidgetObject(uint64_t number) {
+        uint32_t slot = NumberSlot(number);
+        return number && slot < s_widgets.size() && s_widgets[slot].number == number ? s_widgets[slot].object : nullptr;
+    }
+
     // The object of a number that is still its own; null for every other number, and off the main thread.
     static FrameScript_Object* Find(uint64_t number) {
         if (!number || !OnMainThread() || !FrameScript_GetContext()) {
             return nullptr;
         }
 
-        uint32_t slot = NumberSlot(number);
-        return slot < s_widgets.size() && s_widgets[slot].number == number ? s_widgets[slot].object : nullptr;
+        return WidgetObject(number);
     }
 
     // ---- What an object is. A font is not a script object as the others are: the two families share only their base.

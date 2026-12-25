@@ -19,6 +19,7 @@
 
 static WowConnection* s_connection;
 static bool s_connected;
+static std::map<uint32_t, bool> s_withoutBytes;
 static bool s_connectPending;
 static bool s_disconnectPending;
 static std::map<uint32_t, uint32_t> s_sentCount;
@@ -69,6 +70,12 @@ WC_SEND_RESULT __wrap__ZN13WowConnection10SendPacketEP10CDataStorei(WowConnectio
     memcpy(&opcode, bytes, sizeof(opcode));
     s_sentCount[opcode]++;
     s_sent[opcode].emplace_back(bytes + 4, bytes + size);
+
+    if (s_withoutBytes.count(opcode)) {
+        Trace("client: %s (0x%03X) %d bytes, what it says left out", OpcodeName(opcode), opcode, size - 4);
+        ServerReceive(opcode, bytes + 4, size - 4);
+        return WC_SEND_SENT;
+    }
 
     char hex[2 * 48 + 1];
     uint32_t shown = static_cast<uint32_t>(size - 4) < 48u ? size - 4 : 48u;
@@ -156,6 +163,10 @@ void LinkDeliver(uint16_t opcode, const uint8_t* data, uint32_t size) {
 
 bool LinkConnected() {
     return s_connected;
+}
+
+void LinkTraceWithoutBytes(uint32_t opcode) {
+    s_withoutBytes[opcode] = true;
 }
 
 void LinkDrop() {

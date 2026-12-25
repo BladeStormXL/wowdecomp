@@ -489,7 +489,7 @@ int32_t CMissile::AttachToVictim(CGUnit_C* victim, uint32_t duration) {
     }
 
     uint32_t destroyTime = OsGetAsyncTimeMs() + duration;
-    CMissile** link = &victim->m_pendingMissiles;
+    CMissile** link = &victim->MakeEffects().m_pendingMissiles;
 
     while (*link && static_cast<int32_t>((*link)->m_destroyTime - destroyTime) < 0) {
         link = &(*link)->m_next;

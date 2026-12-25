@@ -60,6 +60,8 @@ class CM2Cache {
     void ClearSharedHash();
     CM2Shared* CreateShared(const char* name, uint32_t flags);
     void Destroy();
+    /// The first file asked for, among those that are loaded, with a name without its folder. Null when there is none.
+    CM2Shared* FindByName(const char* name) const;
     void GarbageCollect(BOOL force);
     int32_t Initialize(uint32_t flags);
     void LinkToSharedUpdateList(CM2Shared* shared);

@@ -448,6 +448,8 @@ bool ModelPosesPaint(uint32_t every, const std::string& out) {
     double seconds = 0.0;
 
     for (size_t i = 0; i < names.size(); i += every) {
+        // The emitters take their numbers when the file is ready: they must not depend on the model before.
+        srand(static_cast<unsigned>(i));
         CM2Model* const model = scene->CreateModel(names[i].c_str(), 0);
 
         if (!model) {

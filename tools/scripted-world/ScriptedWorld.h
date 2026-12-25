@@ -86,6 +86,9 @@ void LinkDrop();
 void LinkFrame();
 /** Puts the login without a login server in place; again each time the client made itself a new one. */
 void LinkInstallLogin();
+/** From now on a message of the client with this opcode is written in the trace without what it says: for one that
+ *  carries the clock of the client where two runs do not have the same. */
+void LinkTraceWithoutBytes(uint32_t opcode);
 /** The real functions behind the wrapped names (Link.cpp, Network.cpp): named so that the link fails when one is gone. */
 extern void* const g_linkReal[];
 extern void* const g_networkReal[];
