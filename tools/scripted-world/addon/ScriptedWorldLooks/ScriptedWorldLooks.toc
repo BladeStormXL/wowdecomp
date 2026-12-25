@@ -1,0 +1,4 @@
+## Interface: 30300
+## Title: ScriptedWorld Looks
+## Notes: An addon for the scene "looks" of ScriptedWorld: it writes down the events about the look of units and what the script functions answer inside each.
+ScriptedWorldLooks.lua
