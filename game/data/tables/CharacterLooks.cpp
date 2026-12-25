@@ -632,6 +632,10 @@ const CharacterModelRow* CharacterLooks::OfBody(const CreatureModelRow* body) {
     return found == s_modelByPath.end() ? nullptr : found->second;
 }
 
+bool CharacterLooks::IsFileOf(const CreatureModelRow& body, const char* path) {
+    return path && body.modelName && PathKey(body.modelName) == PathKey(path);
+}
+
 bool CharacterLooks::IsBodyFile(const char* path) {
     return path && !s_modelByPath.empty() && s_modelByPath.contains(PathKey(path));
 }

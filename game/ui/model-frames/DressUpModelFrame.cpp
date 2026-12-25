@@ -1,3 +1,4 @@
+#include "game/data/tables/CharacterLooks.h"
 #include "game/data/tables/CreatureLooks.h"
 #include "game/ui/model-frames/DressUpModelFrame.h"
 #include "game/data/Types.h"
@@ -159,6 +160,11 @@ static bool HandItemsCompatible(uint32_t mainHandType, uint32_t offHandType, boo
 static const CreatureModelRow* OwnBodyOf(const CGUnit_C& unit) {
     const CreatureDisplayRow* display = CreatureLooks::FindDisplay(unit.m_unit->unitFieldNativedisplayid);
     return display ? unit.ModelOfLook(*display) : nullptr;
+}
+
+/// A row, or null when a script gave the frame the model of another file.
+static const CreatureModelRow* RowOfModel(const CreatureModelRow* body, const CM2Model& model) {
+    return body && CharacterLooks::IsFileOf(*body, model.m_shared->m_fileName) ? body : nullptr;
 }
 
 CM2Model* CGDressUpModelFrame::GetDuplicateUnitCharacterModel(CGUnit_C* unit) {
@@ -514,7 +520,7 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
         data.preferences.m_facialHairId = player->m_player->facialHairStyleID;
         data.subject = { CharacterSubject::Kind::Copy, this->m_unitGuid.m_guid, this, &RemakeDressUp };
         data.model2 = model;
-        data.body = OwnBodyOf(*player);
+        data.body = RowOfModel(OwnBodyOf(*player), *model);
         data.flags ^= (data.flags ^ (static_cast<uint32_t>(player->IsActivePlayer()) << ComponentData::DATA_BITS::HIGH_RESOLUTION_BIT_INDEX)) & ComponentData::DATA_FLAGS::HIGH_RESOLUTION;
         CCharacterComponent::ValidateComponentData(&data, COMPONENT_CONTEXT_2);
         this->m_component->Init(&data, nullptr);
@@ -612,7 +618,7 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
     this->m_component = CCharacterComponent::AllocComponent();
     data.preferences.m_classId = CLASS_WARRIOR;
     data.model2 = model;
-    data.body = CreatureLooks::ModelOf(*display);
+    data.body = RowOfModel(CreatureLooks::ModelOf(*display), *model);
     data.model2->m_refCount++;
     this->m_component->Init(&data, nullptr);
 

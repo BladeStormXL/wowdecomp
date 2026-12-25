@@ -205,6 +205,9 @@ const CharacterModelRow* OfBody(const CreatureModelRow* body);
  */
 bool IsBodyFile(const char* path);
 
+/** Whether a file is the one of a body. */
+bool IsFileOf(const CreatureModelRow& body, const char* path);
+
 /** Whether the newer files have choices at all. */
 bool HasChoices();
 
