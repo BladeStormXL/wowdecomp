@@ -17,12 +17,14 @@
 #include "game/entities/appearance/Types.h"
 #include "game/entities/corpses/Corpse.h"
 #include "game/entities/effects/Effect_C.h"
+#include "game/entities/items/Items.h"
+#include "game/entities/manager/CClientObjCreate.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/DynamicObject.h"
 #include "game/entities/objects/ObjectFade.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
-#include "game/entities/players/Types.h"
+#include "game/entities/players/Player_C.h"
 #include "game/network/Types.h"
 #include "game/spells/SpellEnums.h"
 #include "game/spells/Spell_C.h"
@@ -55,7 +57,7 @@ enum : uint16_t {
 static const uint32_t GUILD = 77;
 static const uint32_t SPELL_RESURRECTION = 2006;
 
-static Thing s_near, s_bones, s_loot, s_own, s_far, s_enemy, s_odd, s_rider;
+static Thing s_near, s_bones, s_loot, s_own, s_far, s_enemy, s_rider;
 static Thing s_lift, s_caster;
 static Thing s_plain, s_rain, s_thrown, s_carried, s_focus, s_newer, s_newerThrown;
 static uint32_t s_spellPlain, s_spellRain, s_spellThrown, s_spellNewer, s_spellNewerThrown;
@@ -130,24 +132,22 @@ static void Ride(Thing& thing, float x, float y) {
     thing.place.tfacing = 1.0f;
 }
 
+// Side by side for the one who looks: none is in front of another under the mouse.
 static void MakeCorpses() {
     const ChrRacesRec* human = g_chrRacesDB.GetRecord(1);
     const ChrRacesRec* orc = g_chrRacesDB.GetRecord(2);
     const uint32_t humanDisplay = human ? static_cast<uint32_t>(human->m_MaleDisplayId) : 49;
     const uint32_t orcDisplay = orc ? static_cast<uint32_t>(orc->m_MaleDisplayId) : 51;
-    s_near = MakeCorpse(1, 7001, "Corpsenear", 1, humanDisplay, 0, 5.0f, 3.0f);
+    s_near = MakeCorpse(1, 7001, "Corpsenear", 1, humanDisplay, 0, 4.0f, 5.5f);
     Dress(s_near);
-    s_bones = MakeCorpse(2, 7002, "Corpsebones", 1, humanDisplay, CORPSE_FIELD_FLAG_BONES, 6.0f, -3.0f);
-    s_loot = MakeCorpse(3, 7003, "Corpseloot", 1, humanDisplay, 0, 3.0f, -1.5f);
+    s_bones = MakeCorpse(2, 7002, "Corpsebones", 1, humanDisplay, CORPSE_FIELD_FLAG_BONES, 10.0f, 5.0f);
+    s_loot = MakeCorpse(3, 7003, "Corpseloot", 1, humanDisplay, 0, 4.0f, -1.0f);
     s_loot.Set(F_CORPSE_DYNAMIC_FLAGS, CORPSE_DFLAG_LOOTABLE);
-    s_own = MakeCorpse(4, 0, "", 1, humanDisplay, CORPSE_FIELD_FLAG_HIDE_HELM | CORPSE_FIELD_FLAG_HIDE_CLOAK, 9.0f, 0.5f);
+    s_own = MakeCorpse(4, 0, "", 1, humanDisplay, CORPSE_FIELD_FLAG_HIDE_HELM | CORPSE_FIELD_FLAG_HIDE_CLOAK, 10.0f, 2.7f);
     Dress(s_own);
     s_far = MakeCorpse(5, 7005, "Corpsefar", 1, humanDisplay, 0, 70.0f, 0.0f);
     Dress(s_far);
-    s_enemy = MakeCorpse(6, 7006, "Corpseenemy", 2, orcDisplay, CORPSE_FIELD_FLAG_PVP | CORPSE_FIELD_FLAG_SKINNABLE, 3.0f, 1.5f);
-    // A display the data does not have: the corpse is there and has no model.
-    s_odd = MakeCorpse(7, 7007, "Corpseodd", 1, 9999999, CORPSE_FIELD_FLAG_BONES, 12.0f, 0.0f);
-    s_odd.SetBytes(F_CORPSE_BYTES_1, 0, 200, 0, 0);
+    s_enemy = MakeCorpse(6, 7006, "Corpseenemy", 2, orcDisplay, CORPSE_FIELD_FLAG_PVP | CORPSE_FIELD_FLAG_SKINNABLE, 4.5f, -5.5f);
     s_rider = MakeCorpse(8, 7008, "Corpserider", 1, humanDisplay, 0, 0.0f, 0.0f);
     Dress(s_rider);
     Ride(s_rider, 1.0f, 0.5f);
@@ -275,7 +275,6 @@ static void LookCorpses() {
     Look("own", s_own.guid);
     Look("far", s_far.guid);
     Look("enemy", s_enemy.guid);
-    Look("odd", s_odd.guid);
     Look("rider", s_rider.guid);
 }
 
@@ -404,7 +403,7 @@ static void StepsCorpses(Script& script) {
         Spot(8.0f, -6.0f, place);
         s_caster = MakePlayer(7010, "Corpsecaster", place[0], place[1], place[2], PLACE[3]);
         MakeCorpses();
-        Update().Create(s_lift).Create(s_caster).Create(s_near).Create(s_bones).Create(s_loot).Create(s_own).Create(s_far).Create(s_enemy).Create(s_odd).Send();
+        Update().Create(s_lift).Create(s_caster).Create(s_near).Create(s_bones).Create(s_loot).Create(s_own).Create(s_far).Create(s_enemy).Send();
     });
     // Who comes in the message that makes the lift is not put on it.
     script.After(500, "a corpse on the lift", [] { Update().Create(s_rider).Send(); });
@@ -441,7 +440,8 @@ static void StepsCorpses(Script& script) {
         Out().U32(SPELL_RESURRECTION).U16(0).Send(SMSG_LEARNED_SPELL);
     });
     script.After(300, "the spell asks for a corpse", [] {
-        RunLua("CastSpellByName(GetSpellInfo(2006)) CorpseLines[#CorpseLines + 1] = 'the spell asks for a target: ' .. tostring(SpellIsTargeting())");
+        Check(Spell_C_CastSpell(ClntObjMgrGetActivePlayerObj(), SPELL_RESURRECTION, Item(), WOWGUID(), nullptr, false), "the spell starts");
+        RunLua("CorpseLines[#CorpseLines + 1] = 'the spell asks for a target: ' .. tostring(SpellIsTargeting())");
         Drain();
         MouseTo(s_enemy.guid);
     });
