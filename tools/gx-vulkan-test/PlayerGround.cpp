@@ -991,7 +991,7 @@ void CheckBadTranslator(const Made& made) {
     Expect(counts.translated == 1 && !counts.refused, "nor what another client is at");
     fs::remove_all(folder);
 
-    // Of six programs one takes too much memory.
+    // There is no memory for one of the programs the first time.
     uint32_t calls = 0;
     {
         TranslatedPrograms programs(files.Reader(), cache.string(), [&calls](std::span<const std::byte> program, ModernPrograms::Translation& translation, std::string* reason) {
@@ -1004,7 +1004,7 @@ void CheckBadTranslator(const Made& made) {
         FindAll(programs, words);
         counts = programs.GetCounts();
     }
-    Expect(counts.refused == 1 && counts.translated == 6 && CacheFiles(cache).size() == 6, "a translation that finds no memory is refused, the others are not, and no file of it stays");
+    Expect(counts.refused == 0 && counts.translated == 7 && CacheFiles(cache).size() == 7, "a translation that finds no memory is made a little later, and is not refused");
     fs::remove_all(folder);
 
     // One that does not come back: the end leaves it alone.

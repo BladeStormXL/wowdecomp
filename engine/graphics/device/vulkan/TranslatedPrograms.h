@@ -38,6 +38,9 @@ class TranslatedPrograms {
     static constexpr ModernPrograms::TranslateOptions NORMAL_OPTIONS = { ModernPrograms::RecordForm::NumberedByDraw };
     /// What this client chooses for all its programs: the list of the library gives the options of each from it.
     static constexpr ModernPrograms::ListChoices CHOICES = { ModernPrograms::RecordForm::NumberedByDraw, false };
+    /// A program there was no memory for is tried this many times in all, this long after the time before, then answered as refused.
+    static constexpr uint32_t MOST_SHORTAGES = 5;
+    static constexpr std::chrono::milliseconds AFTER_SHORTAGE{ 1000 };
     /// How long the end of the client waits for a translation.
     static constexpr std::chrono::milliseconds MOST_END{ 2000 };
     /// A translation that takes longer than this does not end: the programs still asked for are answered as if they were not there.
