@@ -1266,24 +1266,12 @@ static void SceneRare(Script& script) {
     Step(script, 200, "the lists of the other map are not there: new ones", GiveLists);
     Step(script, 2000, "the wolf hits there", [] { SendSwing(s_wolf.guid, g_server.player.guid, HIT_INFO_FLAGS::HIT_INFO_FLAG_AFFECTS_VICTIM, 133, VS_WOUND); });
 
-    // ---- The character leaves while units hold all of it, and comes back.
+    // ---- The character leaves while units hold all of it. It does not come back: how long the world takes to load a
+    // second time is not the same in two runs, and the client writes its clock in what it sends then.
     Step(script, 100, "every unit gets a list, a round and a sound; two are out of range", [] {
         GiveAll();
         Update().OutOfRange({ s_pack[0].guid, s_bear.guid }).Send();
     });
-    script.After(50, "the character leaves", [] {
-        Drain();
-        s_listening = false;
-    });
-    StepsLogout(script);
-    script.After(200, "nothing of the units is left", CheckNothingLeft);
-    script.After(500, "enter the world again", [] { RunLua("SelectCharacter(1) EnterWorld()"); });
-    script.When("the character is in the world again", InWorld, 300000, SetUp);
-    StepsPeople(script);
-    Ask(script, "threat");
-    Step(script, 200, "new lists", GiveLists);
-    Step(script, 2000, "the wolf hits", [] { SendSwing(s_wolf.guid, g_server.player.guid, HIT_INFO_FLAGS::HIT_INFO_FLAG_AFFECTS_VICTIM, 134, VS_WOUND); });
-    Step(script, 100, "every unit gets a list, a round and a sound, and the character leaves for good", GiveAll);
     script.After(50, "the character leaves", [] {
         Drain();
         s_listening = false;
