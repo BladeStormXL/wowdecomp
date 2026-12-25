@@ -810,7 +810,10 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
         const bool curve = DayNight::GetFogMode() == 1;
         now.fog += curve ? !(fog.startFraction >= 0.0f && fog.startFraction <= 1.0f && fog.rate > 0.0f && fog.end <= std::max(info.farClip, 27.777779f) * 1.00001f)
                          : !(fog.startFraction >= -1.0f && fog.startFraction <= 1.0f && fog.rate == 1.0f && fog.end >= 9.999f);
-        now.fog += !(fog.given.density >= 0.0f && fog.given.end >= 0.0f) || (!state.newerMap && !liquidHasLight && fog.given.density != 0.0f);
+        // A density comes from LightData rows alone: those of a light of the map, of a liquid, or of the set that takes
+        // the place of the light, which may be a row of the newer file on a map whose lights are all of the 3.3.5 one.
+        const bool newerOverride = override && g_lightParamsTable.KindOf(*override) == Formats::SourceKind::Modern;
+        now.fog += !(fog.given.density >= 0.0f && fog.given.end >= 0.0f) || (!state.newerMap && !liquidHasLight && !newerOverride && fog.given.density != 0.0f);
     }
 
     // The covers.
