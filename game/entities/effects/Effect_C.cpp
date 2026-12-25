@@ -1,6 +1,8 @@
 #include "engine/platform/TimeManager.h"
 #include "game/entities/effects/Effect_C.h"
+#include "game/data/tables/SpellVisualRows.h"
 #include "game/entities/objects/Types.h"
+#include <bit>
 #include <cstring>
 #include <cmath>
 #include "engine/storm/storm.h"
@@ -265,6 +267,117 @@ CEffect::CEffect() {
     this->m_attachRec = nullptr;
     this->m_prevLink = nullptr;
     this->m_next = nullptr;
+    this->m_newerEvent = nullptr;
+    this->m_newerAttach = nullptr;
+    this->m_newerName = nullptr;
+    this->m_newerTag = 0;
+    this->m_newerStarter = WOWGUID();
+}
+
+void CEffect::AddNewerAttached(CGObject_C* object, const NewerModel& what, int32_t attachment) {
+    for (CEffect* effect = object->m_effectList; effect;) {
+        CEffect* next = effect->m_next;
+
+        if (effect->m_newerAttach && effect->m_newerAttach == what.attach && effect->m_newerEvent == what.event && effect->m_spellId == what.spellId && effect->m_attachmentId == attachment) {
+            effect->MoveToDestroyList();
+        }
+
+        effect = next;
+    }
+
+    this->m_attachmentId = attachment;
+    this->m_sourceGuid = object->m_obj->m_guid;
+    this->m_targetGuid = object->m_obj->m_guid;
+    this->m_spellId = what.spellId;
+    this->m_flags = what.flags;
+    this->m_newerEvent = what.event;
+    this->m_newerAttach = what.attach;
+    this->m_newerName = what.name;
+    this->m_newerTag = what.tag;
+    this->m_newerStarter = what.starter;
+    this->m_model = World::s_m2Scene->CreateModel(what.file, 0);
+
+    if (this->m_model) {
+        this->m_refCount++;
+        this->m_model->SetLoadedCallback(&CEffect::CreateModelFromEffect, this);
+        this->m_model->SetSequenceCallback(what.callback, std::bit_cast<uintptr_t>(this));
+        this->m_model->SetEventCallback(&CEffect::EffectEvent, std::bit_cast<uintptr_t>(this));
+    }
+
+    this->LinkTo(&object->m_effectList);
+}
+
+void CEffect::AddNewerInWorld(CGObject_C* object, const NewerModel& what, const C3Vector& position, float facing, WOWGUID transport) {
+    this->m_sourceGuid = object->m_obj->m_guid;
+    this->m_position = position;
+    this->m_flags = what.flags | (EFFECT_FLAGS::EFFECT_WORLD_SPACE | EFFECT_FLAGS::EFFECT_FIXED_FACING);
+    this->m_transportGuid = transport;
+    this->m_spellId = what.spellId;
+    // No start time: the model animates from its first frame, seen or not, and so reaches its end.
+    this->m_startTime = 0;
+    this->m_facing = facing;
+    this->m_newerEvent = what.event;
+    this->m_newerAttach = what.attach;
+    this->m_newerName = what.name;
+    this->m_newerTag = what.tag;
+    this->m_newerStarter = what.starter;
+    this->m_model = World::s_m2Scene->CreateModel(what.file, 0);
+
+    if (this->m_model) {
+        this->m_refCount++;
+        this->m_model->SetLoadedCallback(&CEffect::CreateModelFromEffect, this);
+        this->m_model->SetSequenceCallback(what.callback, std::bit_cast<uintptr_t>(this));
+        this->m_model->SetEventCallback(&CEffect::EffectEvent, std::bit_cast<uintptr_t>(this));
+    }
+
+    this->LinkTo(&object->m_effectList);
+}
+
+void CEffect::MoveInWorld(const C3Vector& position, float facing) {
+    this->m_position = position;
+    this->m_facing = facing;
+
+    if (!this->m_mapEntity || !this->m_model) {
+        return;
+    }
+
+    C44Matrix transform;
+    this->TransformPosition(&transform, nullptr);
+    CAaBox box;
+    CAaSphere sphere;
+    C3Vector light;
+
+    if (this->m_model->IsLoaded(0, 0)) {
+        box = this->m_model->GetBoundingBox();
+        sphere = this->m_model->GetBoundingSphere();
+        light = sphere.c;
+    }
+
+    light.z = 1.0f;
+    this->m_model->SetWorldTransform(transform);
+    C44Matrix world = this->m_model->m_worldTransform;
+    CMap::ObjectUpdate(this->m_mapEntity, world, box, sphere, light, false, 0xFFFFFFFF);
+}
+
+float CEffect::NewerScale(float scale, float worldScale) const {
+    scale *= this->m_newerName->scale;
+
+    if (this->m_newerAttach) {
+        scale *= this->m_newerAttach->scale;
+    }
+
+    // The two bounds are sizes in the world. A row that sets none has 0 in both.
+    const float seen = scale * worldScale;
+
+    if (seen > 0.000001f) {
+        if (this->m_newerName->maxAllowedScale > 0.0f && this->m_newerName->maxAllowedScale < seen) {
+            scale *= this->m_newerName->maxAllowedScale / seen;
+        } else if (this->m_newerName->minAllowedScale > seen) {
+            scale *= this->m_newerName->minAllowedScale / seen;
+        }
+    }
+
+    return scale;
 }
 
 void CEffect::MoveToOrphanList() {
@@ -896,6 +1009,10 @@ void CEffect::AddLightning(int32_t expireTime, uint32_t spellId, const SpellVisu
 }
 
 void CEffect::ApplyModelAttachRecToMatrix(const SpellVisualKitModelAttachRec* attach, C44Matrix& matrix, float facing) {
+    CEffect::ApplyAttachToMatrix(attach->m_offset, attach->m_yaw, attach->m_pitch, attach->m_roll, matrix, facing);
+}
+
+void CEffect::ApplyAttachToMatrix(const float* offset, float yaw, float pitch, float roll, C44Matrix& matrix, float facing) {
     float x = matrix.d0;
     float y = matrix.d1;
     float z = matrix.d2;
@@ -903,30 +1020,30 @@ void CEffect::ApplyModelAttachRecToMatrix(const SpellVisualKitModelAttachRec* at
     matrix.d1 = 0.0f;
     matrix.d2 = 0.0f;
 
-    if (0.0f != attach->m_yaw) {
-        matrix.RotateAroundZ(-attach->m_yaw);
+    if (0.0f != yaw) {
+        matrix.RotateAroundZ(-yaw);
     }
 
-    if (0.0f != attach->m_pitch) {
-        matrix.RotateAroundY(attach->m_pitch);
+    if (0.0f != pitch) {
+        matrix.RotateAroundY(pitch);
     }
 
-    if (0.0f != attach->m_roll) {
-        matrix.RotateAroundX(attach->m_roll);
+    if (0.0f != roll) {
+        matrix.RotateAroundX(roll);
     }
 
     if (facing == 0.0f) {
-        matrix.d0 = attach->m_offset[0] + x;
-        matrix.d1 = y - attach->m_offset[1];
+        matrix.d0 = offset[0] + x;
+        matrix.d1 = y - offset[1];
     } else {
         float s;
         float c;
         CMath::sincos_(facing - HALF_PI, &s, &c);
-        matrix.d0 = c * attach->m_offset[1] + x - attach->m_offset[0] * s;
-        matrix.d1 = c * attach->m_offset[0] + s * attach->m_offset[1] + y;
+        matrix.d0 = c * offset[1] + x - offset[0] * s;
+        matrix.d1 = c * offset[0] + s * offset[1] + y;
     }
 
-    matrix.d2 = attach->m_offset[2] + z;
+    matrix.d2 = offset[2] + z;
 }
 
 C44Matrix* CEffect::TransformPosition(C44Matrix* matrix, CGObject_C* object) {
@@ -968,6 +1085,8 @@ C44Matrix* CEffect::TransformPosition(C44Matrix* matrix, CGObject_C* object) {
         } else if (effectScale < scale) {
             scale = effectScale;
         }
+    } else if (this->m_newerName) {
+        scale = this->NewerScale(scale, 1.0f);
     }
 
     if (scale <= 0.0f) {
@@ -978,6 +1097,8 @@ C44Matrix* CEffect::TransformPosition(C44Matrix* matrix, CGObject_C* object) {
 
     if (this->m_attachRec) {
         CEffect::ApplyModelAttachRecToMatrix(this->m_attachRec, *matrix, (this->m_flags & EFFECT_FLAGS::EFFECT_FIXED_FACING) ? this->m_facing : facing);
+    } else if (this->m_newerAttach) {
+        CEffect::ApplyAttachToMatrix(this->m_newerAttach->offset, this->m_newerAttach->yaw, this->m_newerAttach->pitch, this->m_newerAttach->roll, *matrix, (this->m_flags & EFFECT_FLAGS::EFFECT_FIXED_FACING) ? this->m_facing : facing);
     }
 
     return matrix;
@@ -1053,13 +1174,17 @@ int32_t CEffect::UpdateAttachment() {
                 scale = this->m_effectRec->m_minAllowedScale / worldScale * effectScale;
             }
         }
+    } else if (this->m_newerName) {
+        scale = this->NewerScale(scale, parent->GetAttachmentWorldScale(this->m_attachmentId));
     }
 
-    if (this->m_model && (1.0f != scale || this->m_attachRec)) {
+    if (this->m_model && (1.0f != scale || this->m_attachRec || this->m_newerAttach)) {
         C44Matrix transform;
 
         if (this->m_attachRec) {
             CEffect::ApplyModelAttachRecToMatrix(this->m_attachRec, transform, 0.0f);
+        } else if (this->m_newerAttach) {
+            CEffect::ApplyAttachToMatrix(this->m_newerAttach->offset, this->m_newerAttach->yaw, this->m_newerAttach->pitch, this->m_newerAttach->roll, transform, 0.0f);
         }
 
         transform.Scale(scale);
@@ -1093,6 +1218,15 @@ int32_t CEffect::UpdateAttachment() {
 }
 
 void CEffect::EffectUpdate() {
+    if (this->m_newerStarter && !(this->m_flags & EFFECT_FLAGS::EFFECT_DESTROY_PENDING) && !ClntObjMgrObjectPtr(this->m_newerStarter, TYPE_OBJECT, __FILE__, __LINE__)) {
+        if (this->m_flags & EFFECT_FLAGS::EFFECT_SOUND_ONLY) {
+            SI2::StopSound(&this->m_soundKitObject, 0, 0.3f, 1);
+        }
+
+        this->MoveToDestroyList();
+        return;
+    }
+
     if (!(this->m_flags & (EFFECT_FLAGS::EFFECT_DESTROY_PENDING | EFFECT_FLAGS::EFFECT_POST_INITIALIZED))) {
         this->PostInitialize();
     }

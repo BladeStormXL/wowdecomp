@@ -19,6 +19,26 @@ class CM2Model;
 class SpellVisualEffectNameRec;
 class SpellVisualKitModelAttachRec;
 class SpellVisualKitRec;
+struct SpellVisualEffectNameRow;
+struct SpellVisualEventRow;
+struct SpellVisualKitModelAttachRow;
+
+/**
+ * One model a kit of the newer tables asks for, said by the rows of those tables: the event that started the kit,
+ * where the model goes and which model it is. An effect made from it keeps the rows and reads its place and its size
+ * from them; it has no 3.3.5 record.
+ */
+struct NewerModel {
+    const SpellVisualEventRow* event = nullptr;         ///< null for the model of a missile
+    const SpellVisualKitModelAttachRow* attach = nullptr; ///< null for the model of a missile
+    const SpellVisualEffectNameRow* name = nullptr;
+    const char* file = "";
+    uint32_t spellId = 0;
+    uint32_t flags = 0; ///< CEffect::EFFECT_FLAGS
+    void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t) = nullptr;
+    uint32_t tag = 0;   ///< a number to find the effect again by, 0: none
+    WOWGUID starter;    ///< the object whose cast or channel holds the effect on another object; it ends without it
+};
 
 enum UNITEFFECTSPECIALS : int32_t {
     SPECIALEFFECT_FOOTSTEPSPRAYWATER = 0,
@@ -78,6 +98,7 @@ class CEffect {
     C3Vector TransformPositionByTransport();
     static float __stdcall ComputeModelScaleFromTarget(CGObject_C* object);
     static void ApplyModelAttachRecToMatrix(const SpellVisualKitModelAttachRec* attach, C44Matrix& matrix, float facing);
+    static void ApplyAttachToMatrix(const float* offset, float yaw, float pitch, float roll, C44Matrix& matrix, float facing);
     C44Matrix* TransformPosition(C44Matrix* matrix, CGObject_C* object);
     void PostInitialize();
     void UpdateWorldObject(float elapsed, uint32_t flags);
@@ -130,6 +151,14 @@ class CEffect {
     CEffect** m_prevLink;
     CEffect* m_next;
     uint32_t unknown_010C;
+    /// The rows of the newer tables the effect was made from, when it was: then the three 3.3.5 records are null.
+    const SpellVisualEventRow* m_newerEvent;
+    const SpellVisualKitModelAttachRow* m_newerAttach;
+    const SpellVisualEffectNameRow* m_newerName;
+    uint32_t m_newerTag;
+    /// Set on an effect that the cast or the channel of another object keeps on this one: it ends when that object
+    /// is no longer there to end it.
+    WOWGUID m_newerStarter;
 
     CEffect();
     ~CEffect();
@@ -141,6 +170,14 @@ class CEffect {
     static void EffectEvent(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param);
     void AddEffect(int32_t attachType, int32_t spellId, const SpellVisualKitRec* kit, const SpellVisualEffectNameRec* effectName, const WOWGUID* target, const WOWGUID* source, uint32_t flags, void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t), const C3Vector* position, uint32_t fadeTime, const SpellVisualKitModelAttachRec* attach);
     void InitFromUnit(C3Vector position, uint32_t time, int32_t spellId, const SpellVisualKitRec* kit, const SpellVisualEffectNameRec* effectName, const WOWGUID* guid, uint32_t flags, void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t), uint32_t fadeTime, const SpellVisualKitModelAttachRec* attach, WOWGUID transport);
+    /** A model of a newer kit on an attachment of the object. An effect the same rows made for the same spell goes. */
+    void AddNewerAttached(CGObject_C* object, const NewerModel& what, int32_t attachment);
+    /** A model of a newer kit at a place of the world, held by the object, turned as `facing` says. */
+    void AddNewerInWorld(CGObject_C* object, const NewerModel& what, const C3Vector& position, float facing, WOWGUID transport);
+    /** Moves a model made by AddNewerInWorld. */
+    void MoveInWorld(const C3Vector& position, float facing);
+    /** The size the newer rows give the model, from the size it would have without them. */
+    float NewerScale(float scale, float worldScale) const;
     void AddSpecialEffect(int32_t type, const WOWGUID& target, void (*callback)(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param));
     void AddSpecialByPosition(int32_t type, C3Vector position, const WOWGUID* guid, uint32_t flags, void (*callback)(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param));
     void ConnectToLightningThisFrame();

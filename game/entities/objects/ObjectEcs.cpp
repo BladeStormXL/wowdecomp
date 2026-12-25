@@ -6,6 +6,7 @@
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/ObjectFade.h"
+#include "game/entities/effects/NewerVisualsBox.h"
 #include "game/entities/units/UnitAuras.h"
 #include "game/entities/units/UnitCast.h"
 #include "game/entities/units/UnitCombatRound.h"
@@ -173,6 +174,10 @@ static void FreeBox(uint32_t box, void* data) {
         }
         case Ecs::BOX_FADE: {
             delete static_cast<ObjectFade*>(data);
+            break;
+        }
+        case Ecs::BOX_NEWER_VISUALS: {
+            delete static_cast<RunningNewerVisuals*>(data);
             break;
         }
         case Ecs::BOX_TINT: {
