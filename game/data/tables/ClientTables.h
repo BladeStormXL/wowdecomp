@@ -18,7 +18,8 @@
  * the 3.3.5 file, in its order.
  *
  * The rows are read when the client starts and stay where they are until it ends: a row pointer holds for the
- * session. A liquid or a patch of ground reads its rows when it is made. The light of a frame finds the sets of the
+ * session. The rows of liquids and of ground effects are loaded and joined, but nothing draws from them yet: the client
+ * still reads its 3.3.5 tables for both. The light of a frame finds the sets of the
  * lights around the camera and their LightData rows by id, a search in a sorted list for each; no file is opened and
  * no text is compared for a frame.
  *

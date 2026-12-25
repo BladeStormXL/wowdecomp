@@ -267,8 +267,9 @@ struct LightState {
     uint32_t paramsId = 0;
     uint32_t skybox = 0;
     /// LightParams.flags of `params`, all its bits as the file has them, 0 without a set: see LightParamsFlag. The sun,
-    /// the moons and the stars are hidden by the bits of this set alone, the one with the most weight in the blend:
-    /// where two lights mix they go at once when the place is more of the one than of the other.
+    /// the moons and the stars are hidden by the bits of this set alone, the one the last blend of half or more brought
+    /// in: where two lights mix they go at once when the place is more of the one than of the other. With three or more
+    /// it may not be the set with the greatest share.
     uint32_t paramsFlags = 0;
     /// What `params` says of the sun and of the celestial sphere, as the file has it, all 0 without a set and for a
     /// set of the 3.3.5 file, which has no such columns. Nothing here follows them yet: the sun of this client goes

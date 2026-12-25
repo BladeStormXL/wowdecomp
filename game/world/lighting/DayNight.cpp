@@ -1762,7 +1762,10 @@ void DayNight::DrawSky(DNOverrideSky* sky, float weight) {
     }
 }
 
-/** The bits of the set with the most weight in the light of the frame: what it hides of the sky; 0 without a set. */
+/**
+ * The bits of the set kept by the blend of the frame, the one the last blend of half or more brought in: what it hides
+ * of the sky; 0 without a set.
+ */
 static uint32_t HiddenBySet() {
     const LightParamsRow* params = DayNight::g_dnInfo.bands.params;
     return params ? params->flags : 0;
