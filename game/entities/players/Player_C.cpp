@@ -459,8 +459,8 @@ static int32_t OnUpdatePlayerHairColor(WOWGUID guid, uint32_t fieldOffset, uint3
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player) {
-        if (player->m_characterComponent) {
-            player->m_characterComponent->SetHairColor(player->m_player->hairColorID, true, nullptr);
+        if (player->m_appearance->m_characterComponent) {
+            player->m_appearance->m_characterComponent->SetHairColor(player->m_player->hairColorID, true, nullptr);
         }
 
         if (ClntObjMgrGetActivePlayer() == guid) {
@@ -478,8 +478,8 @@ static int32_t OnUpdatePlayerSkinID(WOWGUID guid, uint32_t fieldOffset, uint32_t
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player) {
-        if (player->m_characterComponent) {
-            player->m_characterComponent->SetSkinColor(player->m_player->skinID, true, false, nullptr);
+        if (player->m_appearance->m_characterComponent) {
+            player->m_appearance->m_characterComponent->SetSkinColor(player->m_player->skinID, true, false, nullptr);
         }
 
         if (ClntObjMgrGetActivePlayer() == guid) {
@@ -498,7 +498,7 @@ static int32_t OnUpdatePlayerHairStyle(WOWGUID guid, uint32_t fieldOffset, uint3
 
     if (player) {
         bool activePlayer = ClntObjMgrGetActivePlayer() == guid;
-        CCharacterComponent* component = player->m_characterComponent;
+        CCharacterComponent* component = player->m_appearance->m_characterComponent;
 
         if (component) {
             component->SetHairStyle(player->m_player->hairStyleID, nullptr);
@@ -528,7 +528,7 @@ static int32_t OnUpdatePlayerFacialStyle(WOWGUID guid, uint32_t fieldOffset, uin
 
     if (player) {
         bool activePlayer = ClntObjMgrGetActivePlayer() == guid;
-        CCharacterComponent* component = player->m_characterComponent;
+        CCharacterComponent* component = player->m_appearance->m_characterComponent;
 
         if (component) {
             component->SetBeardStyle(player->m_player->facialHairStyleID, true, nullptr);
@@ -808,9 +808,9 @@ void CGPlayer_C::UpdateTaxiStatus(CGUnit_C* unit) {
 }
 
 void CGPlayer_C::TurnOnGuildTabardPurchase() {
-    if (this->m_characterComponent) {
-        this->m_characterComponent->m_flags |= CCharacterComponent::FLAGS::TABARD_PREVIEW_AND_GEOSETS;
-        this->m_characterComponent->RenderPrep(1);
+    if (this->m_appearance->m_characterComponent) {
+        this->m_appearance->m_characterComponent->m_flags |= CCharacterComponent::FLAGS::TABARD_PREVIEW_AND_GEOSETS;
+        this->m_appearance->m_characterComponent->RenderPrep(1);
     }
 
     WOWGUID guid = this->m_obj->m_guid;
@@ -5612,8 +5612,8 @@ void CGPlayer_C::TalkToSpiritGuide(const WOWGUID& guid) {
 }
 
 void CGPlayer_C::HideHelm() {
-    if (this->CanEquipItemsInThisForm() && this->m_characterComponent) {
-        this->m_characterComponent->RemoveItemBySlot(INVSLOT_HEAD);
+    if (this->CanEquipItemsInThisForm() && this->m_appearance->m_characterComponent) {
+        this->m_appearance->m_characterComponent->RemoveItemBySlot(INVSLOT_HEAD);
     }
 
     if (!(this->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_HIDE_HELM) && this->IsActivePlayer()) {
@@ -5628,8 +5628,8 @@ void CGPlayer_C::HideHelm() {
 }
 
 void CGPlayer_C::HideCloak() {
-    if (this->CanEquipItemsInThisForm() && this->m_characterComponent) {
-        this->m_characterComponent->RemoveItemBySlot(INVSLOT_BACK);
+    if (this->CanEquipItemsInThisForm() && this->m_appearance->m_characterComponent) {
+        this->m_appearance->m_characterComponent->RemoveItemBySlot(INVSLOT_BACK);
     }
 
     if (!(this->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_HIDE_CLOAK) && this->IsActivePlayer()) {
@@ -7567,7 +7567,7 @@ void CGPlayer_C::ToggleSheathe() {
         ranged = nullptr;
     }
 
-    switch (this->m_sheatheState) {
+    switch (this->m_appearance->m_sheatheState) {
         case WEAPONMODE_SHEATHEDMODE:
             if (mainHand || offHand) {
                 this->SetSheatheState(WEAPONMODE_NORMALMODE, FALSE, FALSE);
@@ -9504,7 +9504,7 @@ void CGPlayer_C::UpdateObjComponentVisualsSlot(const VisibleItem_C* item, int32_
 
     SHEATHE_TYPE sheatheType = static_cast<SHEATHE_TYPE>(virtualItem->m_sheatheType);
 
-    if (this->m_sheatheState) {
+    if (this->m_appearance->m_sheatheState) {
         if (slot == INVSLOT_MAINHAND) {
             this->UpdateObjComponentVisuals(item, CCharacterComponent::GetSheatheLink(sheatheType, true));
             this->UpdateObjComponentVisuals(item, MODEL_ATTACHMENT_ID::ATTACH_HANDR);
@@ -9580,7 +9580,7 @@ void CGPlayer_C::EquipVisibleItem(const VisibleItem_C* item, int32_t slot) {
             break;
     }
 
-    if (!this->m_characterComponent || !this->CanEquipItemsInThisForm() || (CGPlayer_C::IsXRayVisionActive() && this->UsesNpcBakedTexture())) {
+    if (!this->m_appearance->m_characterComponent || !this->CanEquipItemsInThisForm() || (CGPlayer_C::IsXRayVisionActive() && this->UsesNpcBakedTexture())) {
         return;
     }
 
@@ -9593,7 +9593,7 @@ void CGPlayer_C::EquipVisibleItem(const VisibleItem_C* item, int32_t slot) {
         return;
     }
 
-    this->m_characterComponent->AddItemBySlot(static_cast<INVENTORY_SLOTS>(slot), const_cast<VisibleItem_C*>(item)->GetDisplayID(), 0);
+    this->m_appearance->m_characterComponent->AddItemBySlot(static_cast<INVENTORY_SLOTS>(slot), const_cast<VisibleItem_C*>(item)->GetDisplayID(), 0);
 }
 
 int32_t CGPlayer_C::RefreshVisibleItems() {
@@ -9611,14 +9611,14 @@ int32_t CGPlayer_C::RefreshVisibleItems() {
         if (abs(item->m_itemId) && item->m_itemId <= 0) {
             switch (slot) {
                 case INVSLOT_MAINHAND:
-                    if (this->m_sheatheState <= WEAPONMODE_NORMALMODE) {
+                    if (this->m_appearance->m_sheatheState <= WEAPONMODE_NORMALMODE) {
                         CCharacterComponent::RemoveHandItem(this->m_worldModel, INVSLOT_MAINHAND, SHEATHE_NONE, false);
                     }
 
                     break;
 
                 case INVSLOT_OFFHAND:
-                    if (this->m_sheatheState <= WEAPONMODE_NORMALMODE) {
+                    if (this->m_appearance->m_sheatheState <= WEAPONMODE_NORMALMODE) {
                         CCharacterComponent::RemoveHandItem(this->m_worldModel, INVSLOT_OFFHAND, SHEATHE_NONE, false);
                         CCharacterComponent::RemoveHandItem(this->m_worldModel, INVSLOT_OFFHAND, SHEATHE_NONE, true);
                     }
@@ -9626,11 +9626,11 @@ int32_t CGPlayer_C::RefreshVisibleItems() {
                     break;
 
                 case INVSLOT_RANGED:
-                    if (this->m_sheatheState == WEAPONMODE_RANGEDMODE || !this->m_sheatheState) {
+                    if (this->m_appearance->m_sheatheState == WEAPONMODE_RANGEDMODE || !this->m_appearance->m_sheatheState) {
                         CCharacterComponent::RemoveHandItem(this->m_worldModel, INVSLOT_RANGED, SHEATHE_NONE, false);
                     }
 
-                    if (this->m_sheatheState == WEAPONMODE_RANGEDMODE) {
+                    if (this->m_appearance->m_sheatheState == WEAPONMODE_RANGEDMODE) {
                         CCharacterComponent::RemoveHandItem(this->m_worldModel, INVSLOT_OFFHAND, SHEATHE_NONE, false);
                         CCharacterComponent::RemoveHandItem(this->m_worldModel, INVSLOT_MAINHAND, SHEATHE_NONE, false);
                     }
@@ -9638,8 +9638,8 @@ int32_t CGPlayer_C::RefreshVisibleItems() {
                     break;
 
                 default:
-                    if (this->m_characterComponent) {
-                        this->m_characterComponent->RemoveItemBySlot(static_cast<INVENTORY_SLOTS>(slot));
+                    if (this->m_appearance->m_characterComponent) {
+                        this->m_appearance->m_characterComponent->RemoveItemBySlot(static_cast<INVENTORY_SLOTS>(slot));
                     }
 
                     break;
@@ -9686,8 +9686,8 @@ void CGPlayer_C::GetRangedAttackSkillRank(int32_t& rank, int32_t& bonus) {
 void CGPlayer_C::ShowHelm() {
     VisibleItem_C* head = &this->m_player->playerVisibleItems[INVSLOT_HEAD];
 
-    if (head && head->GetDisplayID() && this->CanEquipItemsInThisForm() && this->m_characterComponent) {
-        this->m_characterComponent->AddItemBySlot(INVSLOT_HEAD, head->GetDisplayID(), 0);
+    if (head && head->GetDisplayID() && this->CanEquipItemsInThisForm() && this->m_appearance->m_characterComponent) {
+        this->m_appearance->m_characterComponent->AddItemBySlot(INVSLOT_HEAD, head->GetDisplayID(), 0);
     }
 
     if ((this->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_HIDE_HELM) && this->IsActivePlayer()) {
@@ -9704,8 +9704,8 @@ void CGPlayer_C::ShowHelm() {
 void CGPlayer_C::ShowCloak() {
     VisibleItem_C* back = &this->m_player->playerVisibleItems[INVSLOT_BACK];
 
-    if (back && back->GetDisplayID() && this->CanEquipItemsInThisForm() && this->m_characterComponent) {
-        this->m_characterComponent->AddItemBySlot(INVSLOT_BACK, back->GetDisplayID(), 0);
+    if (back && back->GetDisplayID() && this->CanEquipItemsInThisForm() && this->m_appearance->m_characterComponent) {
+        this->m_appearance->m_characterComponent->AddItemBySlot(INVSLOT_BACK, back->GetDisplayID(), 0);
     }
 
     if ((this->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_HIDE_CLOAK) && this->IsActivePlayer()) {
@@ -9785,7 +9785,7 @@ void CGPlayer_C::UpdateInventoryComponent(INVENTORY_SLOTS slot, const VisibleIte
         case INVSLOT_MAINHAND:
             this->ClearWeaponTrail(0);
 
-            if (!thrown || this->m_sheatheState != WEAPONMODE_RANGEDMODE) {
+            if (!thrown || this->m_appearance->m_sheatheState != WEAPONMODE_RANGEDMODE) {
                 CCharacterComponent::RemoveHandItem(this->m_worldModel, INVSLOT_MAINHAND, old->GetSheatheType(), false);
                 break;
             }
@@ -9811,7 +9811,7 @@ void CGPlayer_C::UpdateInventoryComponent(INVENTORY_SLOTS slot, const VisibleIte
         case INVSLOT_OFFHAND:
             this->ClearWeaponTrail(1);
 
-            if (thrown || this->m_sheatheState != WEAPONMODE_RANGEDMODE) {
+            if (thrown || this->m_appearance->m_sheatheState != WEAPONMODE_RANGEDMODE) {
                 CCharacterComponent::RemoveHandItem(this->m_worldModel, INVSLOT_OFFHAND, old->GetSheatheType(), old->GetInventoryType() == INVTYPE_SHIELD);
                 break;
             }
@@ -9835,37 +9835,37 @@ void CGPlayer_C::UpdateInventoryComponent(INVENTORY_SLOTS slot, const VisibleIte
             break;
 
         case INVSLOT_RANGED:
-            if (this->m_sheatheState == WEAPONMODE_RANGEDMODE) {
+            if (this->m_appearance->m_sheatheState == WEAPONMODE_RANGEDMODE) {
                 uint32_t inventoryType = old->GetInventoryType();
                 this->m_worldModel->DetachAllChildrenById(inventoryType == INVTYPE_RANGEDRIGHT || inventoryType == INVTYPE_THROWN ? MODEL_ATTACHMENT_ID::ATTACH_HANDR : MODEL_ATTACHMENT_ID::ATTACH_HANDL);
             }
 
-            if (this->m_characterComponent) {
-                this->m_characterComponent->RemoveItem(ITEMSLOT_11);
+            if (this->m_appearance->m_characterComponent) {
+                this->m_appearance->m_characterComponent->RemoveItem(ITEMSLOT_11);
             }
 
-            if (!this->m_rangedWeaponModel) {
+            if (!this->m_appearance->m_rangedWeaponModel) {
                 goto applyEffects;
             }
 
-            if (this->m_sheatheState != WEAPONMODE_RANGEDMODE) {
-                if (this->m_rangedWeaponModel->m_attachParent) {
-                    this->m_rangedWeaponModel->DetachFromParent();
+            if (this->m_appearance->m_sheatheState != WEAPONMODE_RANGEDMODE) {
+                if (this->m_appearance->m_rangedWeaponModel->m_attachParent) {
+                    this->m_appearance->m_rangedWeaponModel->DetachFromParent();
                 }
 
-                this->m_rangedWeaponModel->m_runtimeFlags |= M2_FLAGS::M2_UNKNOWN_20;
-                this->m_rangedWeaponModel->m_drawCallback = nullptr;
-                this->m_rangedWeaponModel->m_drawArg = nullptr;
-                this->m_rangedWeaponModel->Release();
-                this->m_rangedWeaponModel = nullptr;
+                this->m_appearance->m_rangedWeaponModel->m_runtimeFlags |= M2_FLAGS::M2_UNKNOWN_20;
+                this->m_appearance->m_rangedWeaponModel->m_drawCallback = nullptr;
+                this->m_appearance->m_rangedWeaponModel->m_drawArg = nullptr;
+                this->m_appearance->m_rangedWeaponModel->Release();
+                this->m_appearance->m_rangedWeaponModel = nullptr;
                 goto applyEffects;
             }
 
             break;
 
         default:
-            if (this->CanEquipItemsInThisForm() && this->m_characterComponent) {
-                this->m_characterComponent->RemoveItemBySlot(slot);
+            if (this->CanEquipItemsInThisForm() && this->m_appearance->m_characterComponent) {
+                this->m_appearance->m_characterComponent->RemoveItemBySlot(slot);
             }
 
             break;
@@ -9876,7 +9876,7 @@ void CGPlayer_C::UpdateInventoryComponent(INVENTORY_SLOTS slot, const VisibleIte
 applyEffects:
     this->ApplyComponentItemsFromEffects();
 
-    if (this->m_sheatheState == WEAPONMODE_RANGEDMODE && slot == INVSLOT_RANGED) {
+    if (this->m_appearance->m_sheatheState == WEAPONMODE_RANGEDMODE && slot == INVSLOT_RANGED) {
         this->SetSheatheState(WEAPONMODE_RANGEDMODE, FALSE, FALSE);
         this->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
     }
@@ -10652,11 +10652,11 @@ void CGPlayer_C::SaveTabard(int32_t emblemStyle, int32_t emblemColor, int32_t bo
 bool CGPlayer_C::LoadGuildTextures(int32_t displayId) {
     ItemDisplayInfoRec rec;
 
-    if (!this->m_characterComponent || !g_itemDisplayInfoDB.GetRecord(displayId, &rec) || (this->m_characterComponent->m_flags & CCharacterComponent::FLAGS::TABARD_PREVIEW)) {
+    if (!this->m_appearance->m_characterComponent || !g_itemDisplayInfoDB.GetRecord(displayId, &rec) || (this->m_appearance->m_characterComponent->m_flags & CCharacterComponent::FLAGS::TABARD_PREVIEW)) {
         return false;
     }
 
-    this->m_characterComponent->AddItemBySlot(INVSLOT_TABARD, displayId, 0);
+    this->m_appearance->m_characterComponent->AddItemBySlot(INVSLOT_TABARD, displayId, 0);
 
     if (rec.m_flags & ItemDisplayInfoRec::DISPLAY_FLAGS::GUILD_TABARD) {
         int32_t emblemStyle;
@@ -10669,7 +10669,7 @@ bool CGPlayer_C::LoadGuildTextures(int32_t displayId) {
             return false;
         }
 
-        this->m_characterComponent->ApplyGuildColor(emblemStyle, emblemColor, borderStyle, borderColor, background);
+        this->m_appearance->m_characterComponent->ApplyGuildColor(emblemStyle, emblemColor, borderStyle, borderColor, background);
     }
 
     return true;
@@ -11221,11 +11221,11 @@ int32_t OnUpdateShapeshiftForm(WOWGUID guid, uint32_t offset, uint32_t count, co
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (unit) {
-        if (unit->m_shapeshiftSuppressed) {
-            unit->m_shapeshiftSuppressed = 0;
+        if (unit->m_appearance->m_shapeshiftSuppressed) {
+            unit->m_appearance->m_shapeshiftSuppressed = 0;
 
-            if (unit->m_displayId == static_cast<int32_t>(unit->m_unit->unitFieldNativedisplayid)) {
-                unit->m_displayId = 0;
+            if (unit->m_appearance->m_displayId == static_cast<int32_t>(unit->m_unit->unitFieldNativedisplayid)) {
+                unit->m_appearance->m_displayId = 0;
                 unit->UpdateDisplayInfo(0);
             }
         }
@@ -12920,8 +12920,8 @@ void CGPlayer_C::TabardDrawCallback(int32_t guildID, const WOWGUID& guid, void* 
     int32_t borderColor;
     int32_t background;
 
-    if (GuildGetGuildTabard(guid, guildID, nullptr, nullptr, emblemStyle, emblemColor, borderStyle, borderColor, background) && player->m_characterComponent) {
-        player->m_characterComponent->ApplyGuildColor(emblemStyle, emblemColor, borderStyle, borderColor, background);
+    if (GuildGetGuildTabard(guid, guildID, nullptr, nullptr, emblemStyle, emblemColor, borderStyle, borderColor, background) && player->m_appearance->m_characterComponent) {
+        player->m_appearance->m_characterComponent->ApplyGuildColor(emblemStyle, emblemColor, borderStyle, borderColor, background);
     }
 }
 
@@ -13039,7 +13039,7 @@ int32_t CGPlayer_C::XRayVisionEffectProc(WOWGUID guid, void* param) {
         return 1;
     }
 
-    CCharacterComponent* component = unit->m_characterComponent;
+    CCharacterComponent* component = unit->m_appearance->m_characterComponent;
 
     if (component) {
         component->RemoveItemBySlot(INVSLOT_HEAD);
@@ -13240,8 +13240,8 @@ void CGPlayer_C::TalkToTalentMaster(const WOWGUID& guid, uint32_t cost) {
 }
 
 void CGPlayer_C::TurnOffGuildTabardPurchase() {
-    if (this->m_characterComponent) {
-        this->m_characterComponent->TurnOffGuildTabardPurchase();
+    if (this->m_appearance->m_characterComponent) {
+        this->m_appearance->m_characterComponent->TurnOffGuildTabardPurchase();
     }
 
     CGBag_C* bag = this->GetBag();
@@ -13309,7 +13309,7 @@ void CGPlayer_C::OpenWrappedItem(CGItem_C* item) {
 }
 
 void CGPlayer_C::EquipItem(CGItem_C* item) {
-    if (!item || !this->m_characterComponent || item->GetDisplayID() <= 0) {
+    if (!item || !this->m_appearance->m_characterComponent || item->GetDisplayID() <= 0) {
         return;
     }
 
