@@ -575,42 +575,32 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
         return;
     }
 
-    CreatureDisplayInfoExtraRec* extra = g_creatureDisplayInfoExtraDB.GetRecord(display->extendedDisplayInfoId);
+    const CreatureExtraRow* extra = CreatureLooks::ExtraOf(display);
 
     if (!extra) {
         return;
     }
 
-    const char* bakeName = extra->m_BakeName;
+    ComponentData data;
 
-    if (!bakeName || !*bakeName) {
+    if (!data.SetCreature(*extra)) {
         return;
     }
 
-    // The race and the sex are indexes into the tables of the looks of characters.
-    if (!g_chrRacesDB.GetRecord(extra->m_DisplayRaceID) || extra->m_DisplaySexID >= UNITSEX_NONE || extra->m_DisplaySexID < 0) {
+    // The race and the sex of a 3.3.5 row are indexes into the tables of the looks of characters.
+    if (!CreatureLooks::IsNewer(*extra) && (!g_chrRacesDB.GetRecord(extra->raceId) || extra->sexId >= UNITSEX_NONE)) {
         return;
     }
 
     this->m_component = CCharacterComponent::AllocComponent();
-    ComponentData data;
-    data.preferences.m_sexID = extra->m_DisplaySexID;
-    data.preferences.m_faceId = extra->m_FaceID;
-    data.preferences.m_hairColorId = extra->m_HairColorID;
-    data.preferences.m_raceID = extra->m_DisplayRaceID;
-    data.flags |= ComponentData::DATA_FLAGS::NPC_SKIN;
-    data.preferences.m_skinID = extra->m_SkinID;
     data.preferences.m_classId = CLASS_WARRIOR;
-    data.preferences.m_hairStyleId = extra->m_HairStyleID;
-    data.preferences.m_facialHairId = extra->m_FacialHairID;
     data.model2 = model;
-    SStrPrintf(data.npcSkinTexture, sizeof(data.npcSkinTexture), "%s%s", "Textures\\BakedNpcTextures\\", bakeName);
     data.model2->m_refCount++;
     this->m_component->Init(&data, nullptr);
 
-    for (uint32_t i = 0; i < NUM_CREATURE_DISPLAY_EXTRA_ITEMS; i++) {
-        if (extra->m_NPCItemDisplay[i]) {
-            this->m_component->AddItem(static_cast<ITEM_SLOT>(i), extra->m_NPCItemDisplay[i], 0);
+    for (uint32_t i = 0; i < CreatureExtraRow::ITEMS; i++) {
+        if (extra->items[i]) {
+            this->m_component->AddItem(static_cast<ITEM_SLOT>(i), extra->items[i], 0);
         }
     }
 }

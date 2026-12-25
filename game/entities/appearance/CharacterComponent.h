@@ -2,6 +2,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <windows.h>
 #include "game/data/records/CharSectionsRec.h"
 #include "engine/graphics/images/Types.h"
@@ -23,6 +25,8 @@ struct CreatureDisplayRow;
 struct CreatureModelRow;
 struct CVar;
 class ItemDisplayInfoRec;
+struct CharacterParts;
+struct NewerCharacter;
 struct st_race;
 
 struct CharacterBaseVariation {
@@ -194,6 +198,8 @@ class CCharacterComponent {
     static void RemoveHandItem(CM2Model* model, INVENTORY_SLOTS invSlot, SHEATHE_TYPE sheatheType, bool shield);
     static void RemoveLinkpt(CM2Model* model, MODEL_ATTACHMENT_ID link);
     static void RemoveVisuals(CM2Model* model);
+    /** Runs work on the thread that puts the textures of characters together, or here when the setting asks for none. */
+    static void RunOnThread(std::function<void()> work);
     static void ReplaceMonsterSkin(CM2Model* model, const CreatureDisplayRow* displayRec, const CreatureModelRow* modelRec);
     static void ThreadDestroy();
     static int32_t ThreadInitialize();
@@ -206,9 +212,15 @@ class CCharacterComponent {
         return this->m_flags & TEXTURES_DIRTY;
     }
 
-    HTEXTURE GetBaseTexture() const { // (inferred)
-        return this->m_baseTexture;
-    }
+    /** The skin of the character. */
+    HTEXTURE GetBaseTexture() const;
+    /**
+     * What the choices of the character ask of who draws its model, beside its meshes and textures.
+     *
+     * @param version    another number each time the answer changes; 0 with null
+     * @return           null for a 3.3.5 model, and until the choices are made
+     */
+    const CharacterParts* GetParts(uint32_t& version) const;
 
     TSLink<CCharacterComponent> m_link;
     uint32_t m_flags;
@@ -233,6 +245,33 @@ class CCharacterComponent {
     void UpdateSections();
     int32_t UpdateItemDisplay(COMPONENT_SECTIONS section, const ItemDisplayInfoRec* displayRec, int32_t priority);
     CComponentRequest* m_componentRequest;
+
+    /// Of a model of the newer files; null for one of the 3.3.5 files.
+    std::unique_ptr<NewerCharacter> m_newer;
+
+    /** Finds out whether the model is one of the newer files, and starts with it. */
+    bool InitNewer();
+    /** Whether the model has a mesh. */
+    bool HasGeoset(int32_t geoset) const;
+    /**
+     * Shows a mesh of an item. On a newer model it takes the place of those of its group, and a model that does not
+     * have it stays as it is.
+     */
+    void WearGeoset(int32_t geoset);
+    /** Whether an item shows a mesh on this model. */
+    bool CanWear(int32_t geoset) const;
+    /** Shows the meshes of what the character wears. */
+    void DressGeosets();
+    /** Shows the meshes of a newer model. False while the model is read. */
+    bool ShowNewerGeosets();
+    /** Has the look taken again at the next GoOnNewer: one of the values changed. */
+    void ChangeNewer();
+    /** Takes the look of the present values, and gives the model its textures of one picture. */
+    void ChooseNewer();
+    /** Asks for the textures of several pictures, with the armour on the skin. */
+    void AskNewerSheets();
+    /** Goes on with the textures and the meshes of a newer model. True when the model shows them all. */
+    bool GoOnNewer(bool wait);
 
     public:
     CCharacterComponent();
@@ -339,6 +378,9 @@ class CCharacterComponent {
     void UpdateItemTU(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply);
     bool VariationsLoaded(BOOL wait);
 };
+
+/** Packs four rows of four pixels, 16 byte aligned, in one block of DXT1. */
+void CompressBlockSSE(const uint8_t* src, uint32_t stride, uint32_t* out);
 
 bool ComponentVarHandler(CVar* var, const char* oldValue, const char* value, void* arg);
 

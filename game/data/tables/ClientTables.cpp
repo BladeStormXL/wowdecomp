@@ -21,6 +21,26 @@ Formats::Table<GroundEffectDoodadRow> g_groundEffectDoodadTable;
 Formats::Table<CreatureModelRow> g_creatureModelTable;
 Formats::Table<CreatureDisplayRow> g_creatureDisplayTable;
 Formats::Table<CreatureDisplayGeosetRow> g_creatureDisplayGeosetTable;
+Formats::Table<CreatureExtraRow> g_creatureExtraTable;
+Formats::Table<CharacterModelRow> g_characterModelTable;
+Formats::Table<CharacterRaceModelRow> g_characterRaceModelTable;
+Formats::Table<CharacterLayerRow> g_characterLayerTable;
+Formats::Table<CharacterLayoutRow> g_characterLayoutTable;
+Formats::Table<CharacterRectangleRow> g_characterRectangleTable;
+Formats::Table<CharacterOptionRow> g_characterOptionTable;
+Formats::Table<CharacterChoiceRow> g_characterChoiceTable;
+Formats::Table<CharacterElementRow> g_characterElementTable;
+Formats::Table<CharacterGeosetRow> g_characterGeosetTable;
+Formats::Table<CharacterMaterialRow> g_characterMaterialTable;
+Formats::Table<CharacterRequirementRow> g_characterRequirementTable;
+Formats::Table<CharacterRequiredChoiceRow> g_characterRequiredChoiceTable;
+Formats::Table<CharacterConversionRow> g_characterConversionTable;
+Formats::Table<CharacterBoneSetRow> g_characterBoneSetTable;
+Formats::Table<CharacterSkinnedModelRow> g_characterSkinnedModelTable;
+Formats::Table<CharacterItemGeosetRow> g_characterItemGeosetTable;
+Formats::Table<CreatureChoiceRow> g_creatureChoiceTable;
+Formats::Table<HelmetGeosetRow> g_helmetGeosetTable;
+Formats::Table<TextureFileRow> g_textureFileTable;
 Formats::Table<SpellVisualRow> g_spellVisualTable;
 Formats::Table<SpellVisualKitRow> g_spellVisualKitTable;
 Formats::Table<SpellVisualKitModelAttachRow> g_spellVisualKitModelAttachTable;
@@ -136,6 +156,50 @@ void ClientTables::Load() {
     LoadTable(g_creatureModelTable, locale, true, TableRules::NewerWins<CreatureModelRow>());
     LoadTable(g_creatureDisplayTable, locale, true, TableRules::NewerWins<CreatureDisplayRow>());
     LoadTable(g_creatureDisplayGeosetTable, locale);
+    LoadTable(g_creatureExtraTable, locale);
+    // The looks of characters, from their newer files alone. Without ChrModel.db2 no character has a newer model, and
+    // none of the others is read.
+    LoadTable(g_characterModelTable, locale, false, {});
+    g_characterRaceModelTable = {};
+    g_characterLayerTable = {};
+    g_characterLayoutTable = {};
+    g_characterRectangleTable = {};
+    g_characterOptionTable = {};
+    g_characterChoiceTable = {};
+    g_characterElementTable = {};
+    g_characterGeosetTable = {};
+    g_characterMaterialTable = {};
+    g_characterRequirementTable = {};
+    g_characterRequiredChoiceTable = {};
+    g_characterConversionTable = {};
+    g_characterBoneSetTable = {};
+    g_characterSkinnedModelTable = {};
+    g_characterItemGeosetTable = {};
+    g_creatureChoiceTable = {};
+    g_helmetGeosetTable = {};
+    g_textureFileTable = {};
+
+    if (!g_characterModelTable.Rows().empty()) {
+        LoadTable(g_characterRaceModelTable, locale, false, {});
+        LoadTable(g_characterLayerTable, locale, false, {});
+        LoadTable(g_characterLayoutTable, locale, false, {});
+        LoadTable(g_characterRectangleTable, locale, false, {});
+        LoadTable(g_characterOptionTable, locale, false, {});
+        LoadTable(g_characterChoiceTable, locale, false, {});
+        LoadTable(g_characterElementTable, locale, false, {});
+        LoadTable(g_characterGeosetTable, locale, false, {});
+        LoadTable(g_characterMaterialTable, locale, false, {});
+        LoadTable(g_characterRequirementTable, locale, false, {});
+        LoadTable(g_characterRequiredChoiceTable, locale, false, {});
+        LoadTable(g_characterConversionTable, locale, false, {});
+        LoadTable(g_characterBoneSetTable, locale, false, {});
+        LoadTable(g_characterSkinnedModelTable, locale, false, {});
+        LoadTable(g_characterItemGeosetTable, locale, false, {});
+        LoadTable(g_creatureChoiceTable, locale, false, {});
+        LoadTable(g_helmetGeosetTable, locale, false, {});
+        LoadTable(g_textureFileTable, locale, false, {});
+    }
+
     // The newer visuals of spells, from their newer files alone. Without SpellVisual.db2 no spell names a newer
     // visual, and none of the others is read.
     LoadTable(g_spellVisualTable, locale, false, {});

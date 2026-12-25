@@ -107,6 +107,19 @@ void* TextureCacheGetMip(HTEXTURECACHE handle, uint32_t mipLevel) {
     return reinterpret_cast<uint8_t*>(entry->m_data) + entry->m_data->mipOffsets[mipLevel];
 }
 
+const void* TextureCacheGetFile(HTEXTURECACHE handle, uint32_t& size) {
+    if (!handle || handle->m_loadFailed || handle->m_asyncObject || !handle->m_data) {
+        return nullptr;
+    }
+
+    size = handle->m_size;
+    return handle->m_data;
+}
+
+const char* TextureCacheGetFileName(HTEXTURECACHE handle) {
+    return handle->m_fileName;
+}
+
 BlpPalPixel* TextureCacheGetPal(HTEXTURECACHE handle) {
     CACHEENTRY* entry = handle;
 

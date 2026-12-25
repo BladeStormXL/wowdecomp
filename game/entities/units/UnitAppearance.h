@@ -5,8 +5,8 @@
 
 class CCharacterComponent;
 class CM2Model;
-class CreatureDisplayInfoExtraRec;
 struct CreatureDisplayRow;
+struct CreatureExtraRow;
 struct CreatureModelRow;
 class CreatureSoundDataRec;
 class UnitBloodLevelsRec;
@@ -18,7 +18,7 @@ class UnitBloodLevelsRec;
  */
 struct UnitAppearance {
     const CreatureDisplayRow* m_displayInfo = nullptr;
-    const CreatureDisplayInfoExtraRec* m_displayInfoExtra = nullptr;
+    const CreatureExtraRow* m_displayInfoExtra = nullptr;
     const CreatureModelRow* m_modelData = nullptr;
     const CreatureSoundDataRec* m_soundData = nullptr;
     const CreatureSoundDataRec* m_soundDataOverride = nullptr;
