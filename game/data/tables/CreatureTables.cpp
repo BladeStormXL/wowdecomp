@@ -1,6 +1,7 @@
 #include "game/data/tables/CreatureTables.h"
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <deque>
@@ -11,6 +12,9 @@
 #include "engine/services/WorldFileNames.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/tables/ClientTables.h"
+#include "engine/models/M2Model.h"
+#include "engine/models/M2Shared.h"
+#include "engine/models/ModelDraws.h"
 
 // See CreatureTables.h.
 
@@ -26,6 +30,81 @@ CreatureTables::Joined s_joined;
 std::deque<CreatureModelDataRec> s_models;
 std::deque<CreatureDisplayInfoRec> s_displays;
 std::deque<std::string> s_texts;
+
+/// A look both files have, as the 3.3.5 file has what its newer row replaced.
+struct ReplacedLook {
+    CreatureDisplayInfoRec* look;
+    int32_t stockModelId;
+    const char* stockTextures[NUM_CREATURE_TEXTURE_VARIATIONS];
+};
+
+/**
+ * A model of the newer file that took the place of a 3.3.5 one, for looks both files have: by another row of models
+ * (the look names another id), or in the row itself (the row names another file).
+ */
+struct Replacement {
+    /// The row that holds the newer model.
+    CreatureModelDataRec* newer;
+    /// The row took the newer file in place of its own: what it held then. Null name: the look changed of row.
+    const char* stockName = nullptr;
+    float stockBox[6] = {};
+    std::vector<ReplacedLook> looks;
+    bool decided = false;
+    bool fellBack = false;
+};
+
+std::vector<Replacement> s_replacements;
+bool s_assumeDrawn = false;
+
+Replacement* ReplacementOf(const CreatureModelDataRec* newer, bool inRow) {
+    for (Replacement& replacement : s_replacements) {
+        if (replacement.newer == newer && (replacement.stockName != nullptr) == inRow) {
+            return &replacement;
+        }
+    }
+
+    return nullptr;
+}
+
+enum class Drawn : uint8_t { Yes, Nothing, NotKnownYet };
+
+/**
+ * Whether anything of a loaded model can be drawn in its scene. The one place that asks, so that another way of
+ * drawing has one answer to change. Today nothing is drawn when every batch of the file is left out, and the answer
+ * is always known.
+ */
+Drawn CanBeDrawn(const CM2Scene* scene, const CM2Model& model) {
+    static_cast<void>(scene);
+
+    if (s_assumeDrawn) {
+        return Drawn::Yes;
+    }
+
+    const std::vector<bool>& leftOut = model.m_shared->GetDraws().leftOut;
+    return !leftOut.empty() && std::find(leftOut.begin(), leftOut.end(), false) == leftOut.end() ? Drawn::Nothing : Drawn::Yes;
+}
+
+/// Gives the looks of a replaced model what the 3.3.5 file had: the model with its file and its box, and its textures.
+void GoBack(Replacement& replacement) {
+    if (replacement.stockName) {
+        CreatureModelDataRec& row = *replacement.newer;
+        row.m_ModelName = replacement.stockName;
+        row.m_geoBoxMinX = replacement.stockBox[0];
+        row.m_geoBoxMinY = replacement.stockBox[1];
+        row.m_geoBoxMinZ = replacement.stockBox[2];
+        row.m_geoBoxMaxX = replacement.stockBox[3];
+        row.m_geoBoxMaxY = replacement.stockBox[4];
+        row.m_geoBoxMaxZ = replacement.stockBox[5];
+    }
+
+    for (const ReplacedLook& replaced : replacement.looks) {
+        replaced.look->m_modelID = replaced.stockModelId;
+
+        for (uint32_t i = 0; i < NUM_CREATURE_TEXTURE_VARIATIONS; i++) {
+            replaced.look->m_textureVariation[i] = replaced.stockTextures[i];
+        }
+    }
+}
 
 const char* Keep(std::string_view text) {
     s_texts.emplace_back(text);
@@ -189,7 +268,13 @@ void JoinModels(const Formats::FileNames& names) {
             // Without a file of its own the newer row is a row about another model: the 3.3.5 row stays whole.
             if (named) {
                 CreatureTables::Renewed renewed = { id, {} };
+                Replacement replacement = { held, held->m_ModelName, { held->m_geoBoxMinX, held->m_geoBoxMinY, held->m_geoBoxMinZ, held->m_geoBoxMaxX, held->m_geoBoxMaxY, held->m_geoBoxMaxZ } };
                 FillModel(row, name.c_str(), *held, renewed.changes);
+
+                if (held->m_ModelName != replacement.stockName) {
+                    s_replacements.push_back(std::move(replacement));
+                }
+
                 s_joined.renewedModels.push_back(std::move(renewed));
             }
         } else if (named) {
@@ -352,7 +437,20 @@ void JoinDisplays(const Formats::FileNames& names) {
             }
 
             CreatureTables::Renewed renewed = { id, {} };
+            const ReplacedLook replaced = { held, held->m_modelID, { held->m_textureVariation[0], held->m_textureVariation[1], held->m_textureVariation[2] } };
             FillDisplay(row, names, geosets, true, *held, renewed.changes);
+            CreatureModelDataRec* model = g_creatureModelDataDB.GetRecord(held->m_modelID);
+            Replacement* replacement = ReplacementOf(model, held->m_modelID == replaced.stockModelId);
+
+            if (!replacement && model && held->m_modelID != replaced.stockModelId) {
+                s_replacements.push_back({ model });
+                replacement = &s_replacements.back();
+            }
+
+            if (replacement) {
+                replacement->looks.push_back(replaced);
+            }
+
             s_joined.renewedDisplays.push_back(std::move(renewed));
             continue;
         }
@@ -388,14 +486,17 @@ uint32_t Changed(const std::vector<CreatureTables::Renewed>& rows) {
 
 void CreatureTables::Join() {
     s_joined = {};
+    s_replacements.clear();
 
     if (g_creatureModelTable.Rows().empty() && g_creatureDisplayTable.Rows().empty()) {
         return;
     }
 
+    const auto start = std::chrono::steady_clock::now();
     const Formats::FileNames& names = WorldFileNames::All();
     JoinModels(names);
     JoinDisplays(names);
+    s_joined.milliseconds = static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
 
     ConsoleWriteA("Creatures of the newer tables: %u models and %u looks of their own; of those both files have, %u models of %u and %u looks of %u took a value", DEFAULT_COLOR,
         static_cast<uint32_t>(s_joined.addedModels.size()), static_cast<uint32_t>(s_joined.addedDisplays.size()), Changed(s_joined.renewedModels), static_cast<uint32_t>(s_joined.renewedModels.size()),
@@ -418,6 +519,51 @@ const CreatureModelRow* CreatureTables::Model(int32_t id) {
 
 const CreatureDisplayRow* CreatureTables::Display(int32_t id) {
     return id < 0 ? nullptr : g_creatureDisplayTable.FindOf(Formats::SourceKind::Modern, static_cast<uint32_t>(id));
+}
+
+bool CreatureTables::FallsBack(const CreatureDisplayInfoRec* look, const CreatureModelDataRec* modelData, const CM2Model& model) {
+    for (Replacement& replacement : s_replacements) {
+        const auto found = std::find_if(replacement.looks.begin(), replacement.looks.end(), [&](const ReplacedLook& replaced) { return replaced.look == look; });
+
+        if (found == replacement.looks.end()) {
+            continue;
+        }
+
+        if (replacement.decided) {
+            // A unit that took the newer row of models before another unit showed that nothing of it is drawn.
+            return replacement.fellBack && !replacement.stockName && modelData == replacement.newer;
+        }
+
+        if (!(model.m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
+            return false;
+        }
+
+        const Drawn drawn = CanBeDrawn(model.m_scene, model);
+
+        // Not known yet: the newer model stays, and the next unit that loads it asks again.
+        if (drawn == Drawn::NotKnownYet) {
+            return false;
+        }
+
+        replacement.decided = true;
+
+        if (drawn == Drawn::Yes) {
+            return false;
+        }
+
+        ConsoleWriteA("Creatures of the newer tables: nothing of %s can be drawn, its %u looks of both files take the model of the 3.3.5 file again", WARNING_COLOR, replacement.newer->m_ModelName,
+            static_cast<uint32_t>(replacement.looks.size()));
+        GoBack(replacement);
+        replacement.fellBack = true;
+        s_joined.fellBack.push_back(replacement.newer->m_ID);
+        return true;
+    }
+
+    return false;
+}
+
+void CreatureTables::AssumeDrawn(bool drawn) {
+    s_assumeDrawn = drawn;
 }
 
 const CreatureTables::Joined& CreatureTables::Last() {

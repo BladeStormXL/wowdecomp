@@ -31,6 +31,7 @@ static const float PLACE[4] = { -8833.38f, 628.63f, 94.01f, 0.6f };
 static ArgumentEntry s_part("part");
 static ArgumentEntry s_displays("displays");
 static ArgumentEntry s_hold("hold");
+static ArgumentEntry s_assumeDrawn("assume-drawn");
 static ArgumentEntry s_from("from");
 static ArgumentEntry s_to("to");
 static ArgumentEntry s_without("without");
@@ -195,6 +196,8 @@ static void CheckRows() {
     Trace("rows of their own: %u models, %u looks; rows of both files: %u models, %u looks", static_cast<uint32_t>(joined.addedModels.size()), static_cast<uint32_t>(joined.addedDisplays.size()),
         static_cast<uint32_t>(joined.renewedModels.size()), static_cast<uint32_t>(joined.renewedDisplays.size()));
 
+    Trace("the newer rows were joined in %u ms at the start", joined.milliseconds);
+
     for (const CreatureTables::Refusal& refusal : joined.refusals) {
         Trace("left as they were: %u %s (%s)", refusal.rows, refusal.reason.c_str(), Ids(refusal.examples).c_str());
     }
@@ -357,6 +360,8 @@ static void SceneCreatureLooks(Script& script) {
     StepsEnterWorld(script);
     script.After(500, "creatures of the looks stand in front of the character", [] {
         const std::vector<int32_t> displays = Numbers(Option("displays", ""));
+        // -assume-drawn 1: every newer model is taken as one that can be drawn, so none goes back to its 3.3.5 one.
+        CreatureTables::AssumeDrawn(atoi(Option("assume-drawn", "0")) != 0);
 
         Check(!displays.empty(), "-displays names looks");
         Update update;
@@ -422,7 +427,12 @@ static void SceneCreatureLooks(Script& script) {
     script.After(4000, "they are dead for the client, and go", [] {
         std::vector<uint64_t> guids;
 
+        Trace("newer models nothing of which could be drawn, whose looks went back to the 3.3.5 model: %s", Ids(CreatureTables::Last().fellBack).c_str());
+
         for (const Thing& unit : s_looks) {
+            const CreatureDisplayInfoRec* look = g_creatureDisplayInfoDB.GetRecord(static_cast<int32_t>(unit.Get(F_UNIT_DISPLAYID)));
+            const CreatureModelDataRec* model = look ? g_creatureModelDataDB.GetRecord(look->m_modelID) : nullptr;
+            Trace("%s ends with the model %s, texture '%s', sound %d", unit.name.c_str(), model ? model->m_ModelName : "no row", look ? look->m_textureVariation[0] : "", look && look->m_soundID ? look->m_soundID : model ? model->m_soundID : 0);
             Check(ClientDead(unit.guid), "%s is dead", unit.name.c_str());
             guids.push_back(unit.guid);
         }

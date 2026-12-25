@@ -39,6 +39,9 @@
 
 struct CreatureModelRow;
 struct CreatureDisplayRow;
+class CreatureModelDataRec;
+class CreatureDisplayInfoRec;
+class CM2Model;
 
 namespace CreatureTables {
 
@@ -64,6 +67,10 @@ struct Joined {
     std::vector<Renewed> renewedModels;
     std::vector<Renewed> renewedDisplays;
     std::vector<Refusal> refusals;
+    /// The rows of the newer models nothing of which could be drawn, whose looks went back to the 3.3.5 model.
+    std::vector<int32_t> fellBack;
+    /// How long Join took at the start, with the tables of file names it reads.
+    uint32_t milliseconds = 0;
 };
 
 /**
@@ -79,6 +86,23 @@ void Join();
  */
 const CreatureModelRow* Model(int32_t id);
 const CreatureDisplayRow* Display(int32_t id);
+
+/**
+ * Asked once the model of a unit is loaded. A look both files have can take another model from the newer file; when
+ * nothing of that model can be drawn the creature would be there and not be seen. The first unit that loads such a
+ * model settles it for the session: its looks take the model of the 3.3.5 file again, with its file, its box and its
+ * textures, and keep every other value of the newer row. A model of which anything is drawn stays. A look only the
+ * newer file has keeps its model: it has no other.
+ *
+ * @param look         the look of the unit
+ * @param modelData    the row of models the unit took for it
+ * @param model        the model of the unit, loaded
+ * @return             true when the unit has to take its look again, because its rows changed
+ */
+bool FallsBack(const CreatureDisplayInfoRec* look, const CreatureModelDataRec* modelData, const CM2Model& model);
+
+/** Makes FallsBack take every model as one that can be drawn, for a check. */
+void AssumeDrawn(bool drawn);
 
 /** What Join did, for a check. */
 const Joined& Last();
