@@ -275,7 +275,7 @@ struct ModelFilesHash {
 /**
  * All inputs against each other are too many (some 10^13), so three walks:
  *
- *   - every one of the 65 536 shaders, both numberings, 0 to 3 and 255 textures, every blend and one past the last, with and
+ *   - every one of the 65 536 shaders, 0 to 3 and 255 textures, every blend and one past the last, with and
  *     without the layers and the reflections: all that decides the two files;
  *   - for each pair of files and blend that came out, one kind against every switch and every way to reach the place;
  *   - kinds drawn at random, every field free: nothing is held still there.
@@ -286,21 +286,18 @@ void AskModels(Names& names) {
     ProgramPair programs;
 
     for (uint32_t shader = 0; shader <= UINT16_MAX; shader++) {
-        for (uint8_t numbering = 0; numbering < 2; numbering++) {
-            for (const uint8_t textures : { 0, 1, 2, 3, 255 }) {
-                for (uint8_t blend = 0; blend <= 8; blend++) {
-                    for (uint32_t bits = 0; bits < 4; bits++) {
-                        ModelKind kind;
-                        kind.shader = static_cast<uint16_t>(shader);
-                        kind.numbering = static_cast<ModelNumbering>(numbering);
-                        kind.textureCount = textures;
-                        kind.blend = static_cast<ModelBlend>(blend);
-                        kind.quality.layers = Bit(bits, 0);
-                        kind.quality.reflections = Bit(bits, 1);
+        for (const uint8_t textures : { 0, 1, 2, 3, 255 }) {
+            for (uint8_t blend = 0; blend <= 8; blend++) {
+                for (uint32_t bits = 0; bits < 4; bits++) {
+                    ModelKind kind;
+                    kind.shader = static_cast<uint16_t>(shader);
+                    kind.textureCount = textures;
+                    kind.blend = static_cast<ModelBlend>(blend);
+                    kind.quality.layers = Bit(bits, 0);
+                    kind.quality.reflections = Bit(bits, 1);
 
-                        if (AskModel(kind, names, programs) && seen.insert({ programs.vertex.container.data(), programs.pixel.container.data(), blend }).second) {
-                            kept.push_back(kind);
-                        }
+                    if (AskModel(kind, names, programs) && seen.insert({ programs.vertex.container.data(), programs.pixel.container.data(), blend }).second) {
+                        kept.push_back(kind);
                     }
                 }
             }
@@ -331,7 +328,6 @@ void AskModels(Names& names) {
         ModelKind kind;
         // Half of them among the numbers that name a shader one by one, which are few.
         kind.shader = static_cast<uint16_t>(Bit(a, 63) ? 0x8000 | (a & 0x3F) : a & 0xFFFF);
-        kind.numbering = static_cast<ModelNumbering>(a >> 16 & 1);
         kind.textureCount = static_cast<uint8_t>(a >> 17 & 3);
         kind.blend = static_cast<ModelBlend>(a >> 19 & 7);
         kind.vertices = static_cast<ModelVertices>(a >> 22 & 3);

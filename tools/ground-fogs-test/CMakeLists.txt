@@ -1,9 +1,14 @@
-# Checks the fogs the light of a place gives to the ground, on states made in code, so that no file of the game is
-# needed: "ninja GroundFogsTest", then "GroundFogsTest". It prints each failed check and ends with 1 when there is one.
-# The fogs are compiled here rather than taken from the game library, which needs the whole client.
+# Checks the fogs the light of a place gives to the ground, and which plants grow on it, on states made in code, so that no file
+# of the game is needed: "ninja GroundFogsTest", then "GroundFogsTest". It prints each failed check and ends with 1 when there is one.
+# They are compiled here rather than taken from the game library, which needs the whole client.
 add_executable(GroundFogsTest EXCLUDE_FROM_ALL
     GroundFogsTest.cpp
     ${CMAKE_SOURCE_DIR}/game/world/terrain/GroundFogs.cpp
+    ${CMAKE_SOURCE_DIR}/game/world/terrain/GroundPlants.cpp
+    ${CMAKE_SOURCE_DIR}/engine/math/C2Vector.cpp
+    ${CMAKE_SOURCE_DIR}/engine/math/C3Vector.cpp
+    ${CMAKE_SOURCE_DIR}/engine/math/cmath.cpp
+    ${CMAKE_SOURCE_DIR}/engine/math/crandom.cpp
 )
 
 target_include_directories(GroundFogsTest

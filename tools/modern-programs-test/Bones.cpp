@@ -1275,12 +1275,11 @@ uint32_t RunBoneFolderChecks(const std::filesystem::path& folder, const Validato
     std::set<std::string> files;
 
     for (uint32_t shader = 0; shader < 0x8030; shader++) {
-        for (uint32_t choice = 0; choice < MODEL_MAX_PICTURES * 2 * 3; choice++) {
+        for (uint32_t choice = 0; choice < MODEL_MAX_PICTURES * 3; choice++) {
             ModelMaterial material;
             material.shader = static_cast<uint16_t>(shader);
             material.textureCount = static_cast<uint8_t>(1 + choice % MODEL_MAX_PICTURES);
-            material.numbering = choice / MODEL_MAX_PICTURES % 2 ? ModelNumbering::Stock : ModelNumbering::Newer;
-            material.blend = choice / MODEL_MAX_PICTURES / 2 == 0 ? ModelBlend::Opaque : choice / MODEL_MAX_PICTURES / 2 == 1 ? ModelBlend::Blended : ModelBlend::Multiplied;
+            material.blend = choice / MODEL_MAX_PICTURES == 0 ? ModelBlend::Opaque : choice / MODEL_MAX_PICTURES == 1 ? ModelBlend::Blended : ModelBlend::Multiplied;
             ProgramPair programs;
 
             if (ChooseModelPrograms(MakeModelKind(material, ModelVertices::FourBones, ModelQuality(), SceneWays()), programs) == ModelChoice::Chosen) {

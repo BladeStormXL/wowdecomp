@@ -45,18 +45,14 @@ enum class LightImageFormat : uint8_t {
  * What a player may do without. The defaults are the full picture. A pass that is off is not drawn and has no picture: the
  * flat picture of its neutral value stands for it (PictureDescription::neutral), so the programs of the colours stay as
  * they are, or the caller chooses those that do not read it (the qualities of Ground.h, Building.h and Model.h).
- *
- * The names of ssao, shadowTextureSize, shadowSoft and shadowBlendCascades are those of the newer client's settings, from
- * memory: a guess. The others are ours.
  */
 struct PassSettings {
     /// The occlusion of the corners. 0: none. 1 to 3: more points read around each pixel, 4: as 3, with more of them where
-    /// the picture changes most. Which number of the setting takes which of the four programs is a guess.
+    /// the picture changes most.
     uint32_t ssao = 4;
     /// How many times the occlusion is smoothed, 0 to 2. Level 4 smooths once at least. Ours.
     uint32_t ssaoBlur = 2;
-    /// How many maps of the sun the mask reads, 0 to MAX_SHADOW_MAPS. 0: no shadow of the sun, and no map is read. The
-    /// newer client's shadow settings give the number and the size of the maps; nothing here makes them.
+    /// How many maps of the sun the mask reads, 0 to MAX_SHADOW_MAPS. 0: no shadow of the sun, and no map is read.
     uint32_t shadowMaps = MAX_SHADOW_MAPS;
     /// How many texels a map is wide and high, held between SMALLEST_SHADOW_MAP and LARGEST_SHADOW_MAP (SunMaps.h).
     /// 4096 is sharper than 2048, and costs four times the memory and the texels. The points the readers take around a place
@@ -371,24 +367,23 @@ struct PassSlots {
 // made with robustImageAccess, which bounds these reads: the device must have it on, as it must have
 // fragmentStoresAndAtomics for level 4.
 
-/// The numbers of the occlusion.
+/// The numbers of the occlusion. The defaults are those of ASSAO: a caller that wants another look gives its own.
 struct OcclusionValues {
-    /// From the tables of the map: how far around a pixel is looked at, in the units of view space, what multiplies the
-    /// result, its power, and the most it may darken.
-    float radius = 1.85f;
-    float multiplier = 1.1f;
-    float power = 1.34f;
+    /// How far around a pixel is looked at, in the units of view space, what multiplies the result, its power, and the most
+    /// it may darken.
+    float radius = 1.2f;
+    float multiplier = 1.0f;
+    float power = 1.5f;
     float clamp = 0.98f;
-    /// Multiplies the multiplier: 1 as the table gives it. 2 is chosen here.
-    float strength = 2.0f;
-    /// The occlusion fades between these two distances: the defaults of ASSAO, a guess for the newer client.
+    /// Multiplies the multiplier. ASSAO has it as a constant; here the caller may change it.
+    float strength = 4.3f;
+    /// The occlusion fades between these two distances.
     float fadeFrom = 50.0f;
     float fadeTo = 300.0f;
-    /// The defaults of ASSAO as well.
     float horizon = 0.06f;
     float sharpness = 0.98f;
     float detail = 0.5f;
-    /// Level 4: the share of its points the whole picture may take. The default of ASSAO.
+    /// Level 4: the share of its points the whole picture may take.
     float adaptiveLimit = 0.45f;
 };
 
@@ -577,7 +572,7 @@ constexpr uint32_t LIGHT_IMAGE_RAY_LOCATION = 1;
 bool FillLightImageScreen(std::span<std::byte> to);
 
 /// Pixel stage, a block for each lamp: its place, its colour and how it falls with the distance. It lights rooms and
-/// outside alike: which lamps the newer client keeps out of rooms is not known. The start is held between 0 and the end.
+/// outside alike. The start is held between 0 and the end.
 ///
 /// @return false as well for a lamp that PlaceLamp leaves out of the view
 bool FillLightImageLamp(const Lamp& lamp, const PlacedLamp& placed, std::span<std::byte> to);

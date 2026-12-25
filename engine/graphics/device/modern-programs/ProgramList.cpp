@@ -178,11 +178,11 @@ constexpr size_t FieldCount() {
 
 static_assert(FieldCount<GroundKind>() == 6);
 static_assert(FieldCount<BuildingKind>() == 7 && FieldCount<BuildingQuality>() == 9);
-static_assert(FieldCount<ModelKind>() == 13 && FieldCount<ModelQuality>() == 10);
+static_assert(FieldCount<ModelKind>() == 12 && FieldCount<ModelQuality>() == 10);
 static_assert(FieldCount<SceneWays>() == 2 && FieldCount<SunCasterKind>() == 5);
 static_assert(FieldCount<PassSettings>() == 14);
 static_assert(FieldCount<FogSettings>() == 11 && FieldCount<FogInputs>() == 6 && FieldCount<FogBody>() == 27);
-static_assert(FieldCount<SkySettings>() == 8 && FieldCount<SkyInputs>() == 8 && FieldCount<SkyBox>() == 4 && FieldCount<SkyPlanet>() == 7);
+static_assert(FieldCount<SkySettings>() == 8 && FieldCount<SkyInputs>() == 9 && FieldCount<SkyBox>() == 4 && FieldCount<SkyPlanet>() == 8);
 static_assert(FieldCount<GrassSettings>() == 8 && FieldCount<GrassWays>() == 2 && FieldCount<GrassLampInputs>() == 5);
 static_assert(FieldCount<WaterSettings>() == 4 && FieldCount<WaterHas>() == 2);
 
@@ -190,7 +190,7 @@ static_assert(FieldCount<WaterSettings>() == 4 && FieldCount<WaterHas>() == 2);
 #pragma clang diagnostic push
 #pragma clang diagnostic error "-Wswitch"
 
-[[maybe_unused]] constexpr void EveryValueIsWalked(GroundMix mix, BuildingBlend buildingBlend, LightSource lights, ModelNumbering numbering, ModelBlend modelBlend, ModelVertices vertices,
+[[maybe_unused]] constexpr void EveryValueIsWalked(GroundMix mix, BuildingBlend buildingBlend, LightSource lights, ModelBlend modelBlend, ModelVertices vertices,
     SunCasterPlaces places, SunCasterCover cover, FogScreenFilter filter, FogBlend fogBlend, LightImageFormat lightFormat, SkyPart skyPart,
     GrassLampStep lampStep, GrassPicture grassPicture) {
     switch (mix) {
@@ -211,12 +211,6 @@ static_assert(FieldCount<WaterSettings>() == 4 && FieldCount<WaterHas>() == 2);
     switch (lights) {
         case LightSource::Screen:
         case LightSource::Cells:
-            break;
-    }
-
-    switch (numbering) {
-        case ModelNumbering::Newer:
-        case ModelNumbering::Stock:
             break;
     }
 
@@ -451,32 +445,29 @@ void WalkModels(Gathering& to) {
     std::vector<ModelKind> pairs;
     std::vector<ModelKind> pixels;
 
-    for (const ModelNumbering numbering : { ModelNumbering::Newer, ModelNumbering::Stock }) {
-        for (uint32_t number = 0; number < MODEL_COMBINED_END + MODEL_NUMBERS_END; number++) {
-            for (uint8_t textures = 1; textures <= 2; textures++) {
-                for (uint8_t blend = 0; blend < MODEL_BLENDS_END; blend++) {
-                    for (uint32_t bits = 0; bits < 1u << 2; bits++) {
-                        ModelKind kind;
-                        kind.shader = ModelShader(number);
-                        kind.numbering = numbering;
-                        kind.textureCount = textures;
-                        kind.blend = static_cast<ModelBlend>(blend);
-                        kind.quality.layers = Bit(bits, 0);
-                        kind.quality.reflections = Bit(bits, 1);
+    for (uint32_t number = 0; number < MODEL_COMBINED_END + MODEL_NUMBERS_END; number++) {
+        for (uint8_t textures = 1; textures <= 2; textures++) {
+            for (uint8_t blend = 0; blend < MODEL_BLENDS_END; blend++) {
+                for (uint32_t bits = 0; bits < 1u << 2; bits++) {
+                    ModelKind kind;
+                    kind.shader = ModelShader(number);
+                    kind.textureCount = textures;
+                    kind.blend = static_cast<ModelBlend>(blend);
+                    kind.quality.layers = Bit(bits, 0);
+                    kind.quality.reflections = Bit(bits, 1);
 
-                        ProgramPair programs;
+                    ProgramPair programs;
 
-                        if (ChooseModelPrograms(kind, programs) != ModelChoice::Chosen) {
-                            continue;
-                        }
+                    if (ChooseModelPrograms(kind, programs) != ModelChoice::Chosen) {
+                        continue;
+                    }
 
-                        if (seen.insert({ programs.vertex.container.data(), programs.pixel.container.data(), kind.blend }).second) {
-                            pairs.push_back(kind);
-                        }
+                    if (seen.insert({ programs.vertex.container.data(), programs.pixel.container.data(), kind.blend }).second) {
+                        pairs.push_back(kind);
+                    }
 
-                        if (seen.insert({ nullptr, programs.pixel.container.data(), kind.blend }).second) {
-                            pixels.push_back(kind);
-                        }
+                    if (seen.insert({ nullptr, programs.pixel.container.data(), kind.blend }).second) {
+                        pixels.push_back(kind);
                     }
                 }
             }

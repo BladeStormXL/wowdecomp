@@ -115,7 +115,31 @@ constexpr uint32_t NUMBER_DEPTH = 33;
 constexpr uint32_t NUMBER_CONSTANT = 35;
 constexpr uint32_t NUMBER_TWO_DEPTH = 36;
 
-/// By pixel number.
+// The numbers of the shaders of the files, here and in Building.cpp, follow two files of wow.export
+// (https://github.com/Kruithne/wow.export), ShaderMapper.js and WMOShaderMapper.js. What follows them is under its licence:
+//
+// MIT License
+//
+// Copyright (c) Kruithne <kruithne@gmail.com>
+// Copyright (c) Marlamin <marlamin@marlamin.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+// persons to whom the Software is furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+// Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+// WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+// COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+// OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+/// By pixel number. The three tables of numbers, this one, EFFECTS and AFTER_OPAQUE with AFTER_MOD, follow the shader
+/// table of the wowdev.wiki page "M2/.skin" and ShaderMapper.js of wow.export, whose licence is above. Number 36 is by its
+/// name alone there, and that number 11 is Combiners_Mod_Opaque is from the wiki alone. What each texture does, and what
+/// stands for one that is missing or off, is of this library.
 constexpr Combiner COMBINERS[] = {
     { OPAQUE_CONTAINER, 1, {}, AlphaOf::One },
     { MOD_CONTAINER, 1, {}, AlphaOf::First },
@@ -212,77 +236,13 @@ constexpr uint32_t SHADER_SECOND_MIRRORED = 0x8;
 constexpr uint32_t SHADER_FIRST_SHIFT = 4;
 constexpr uint32_t SHADER_OPERATION = 0x7;
 
-enum Operation : uint32_t {
-    OPERATION_OPAQUE = 0,
-    OPERATION_MOD = 1,
-    OPERATION_DECAL = 2,
-    OPERATION_ADD = 3,
-    OPERATION_MOD2X = 4,
-    OPERATION_FADE = 5,
-    OPERATION_MOD2X_KEEP = 6,
-    OPERATION_ADD_KEEP = 7,
-};
-
-/// Of the shaders by number, how many a stock file has: the first draws nothing, the others are the first ones of EFFECTS.
-constexpr uint32_t STOCK_EFFECTS = 4;
+/// The operation of a texture that is opaque. The others are, in order: multiplied, a decal, added, multiplied twice,
+/// faded, and multiplied twice and added without a word on the alpha.
+constexpr uint32_t OPERATION_OPAQUE = 0;
 
 /// By the operation of the second texture, after an opaque first one and after one that has an alpha.
 constexpr uint8_t AFTER_OPAQUE[] = { 5, 2, 2, 13, 3, 2, 4, 13 };
 constexpr uint8_t AFTER_MOD[] = { 11, 6, 6, 8, 7, 6, 9, 10 };
-
-/// The number a newer file would have for a shader of a stock one.
-ModelChoice FromStock(uint32_t shader, uint32_t textures, ModelBlend blend, uint32_t& newer) {
-    if (shader & SHADER_BY_NUMBER) {
-        const uint32_t number = shader & ~SHADER_BY_NUMBER;
-        newer = SHADER_BY_NUMBER | (number - 1);
-        return number == 0 ? ModelChoice::Merged : number < STOCK_EFFECTS ? ModelChoice::Chosen : ModelChoice::Shader;
-    }
-
-    const uint32_t first = shader >> SHADER_FIRST_SHIFT & SHADER_OPERATION;
-    const uint32_t second = shader & SHADER_OPERATION;
-    const uint32_t mirrored = shader & (SHADER_FIRST_MIRRORED | SHADER_SECOND_MIRRORED);
-    const auto combine = [&](uint32_t a, uint32_t b, uint32_t set) { newer = a << SHADER_FIRST_SHIFT | b | mirrored | set; };
-
-    if (textures == 1) {
-        if (first >= OPERATION_DECAL && first <= OPERATION_FADE) {
-            return ModelChoice::StockCombiner;
-        }
-
-        combine(first == OPERATION_OPAQUE ? OPERATION_OPAQUE : OPERATION_MOD, 0, shader & SHADER_SECOND_SET);
-        return ModelChoice::Chosen;
-    }
-
-    // Two textures without a mirror have the first set and the second, whatever the file lists.
-    const uint32_t set = mirrored ? 0 : SHADER_SECOND_SET;
-
-    if (first == OPERATION_OPAQUE || first == OPERATION_MOD) {
-        const bool added = second == OPERATION_ADD || second == OPERATION_ADD_KEEP;
-
-        if (first == OPERATION_OPAQUE && added) {
-            // The newer shader for it adds the second texture times its alpha. The one after a first texture with an alpha
-            // adds it whole, and its alpha says nothing on an opaque batch.
-            combine(OPERATION_MOD, second, set);
-            return blend == ModelBlend::Opaque ? ModelChoice::Chosen : ModelChoice::StockCombiner;
-        }
-
-        combine(first, second, set);
-        return ModelChoice::Chosen;
-    }
-
-    if ((first == OPERATION_ADD && second == OPERATION_MOD) || (first == OPERATION_MOD2X && second == OPERATION_MOD2X)) {
-        return ModelChoice::StockCombiner;
-    }
-
-    if (first == OPERATION_MOD2X && second == OPERATION_MOD) {
-        // Twice the first times the second is twice the product.
-        combine(OPERATION_MOD, OPERATION_MOD2X, set);
-        return ModelChoice::Chosen;
-    }
-
-    // In 3.3.5 every other pair is drawn as a plain product, without its mirrors.
-    newer = OPERATION_MOD << SHADER_FIRST_SHIFT | OPERATION_MOD | SHADER_SECOND_SET;
-    return ModelChoice::Chosen;
-}
 
 /// The two programs of a batch, before the quality.
 struct Files {
@@ -290,21 +250,13 @@ struct Files {
     VertexFile vertex = VERTEX_T1;
 };
 
-ModelChoice FindFiles(uint32_t shader, uint32_t textures, ModelBlend blend, ModelNumbering numbering, Files& files) {
+ModelChoice FindFiles(uint32_t shader, uint32_t textures, ModelBlend blend, Files& files) {
     if (textures == 0) {
         return ModelChoice::Textures;
     }
 
     if (blend > ModelBlend::AddedOver) {
         return ModelChoice::Blend;
-    }
-
-    if (numbering == ModelNumbering::Stock) {
-        const ModelChoice choice = FromStock(shader, textures, blend, shader);
-
-        if (choice != ModelChoice::Chosen) {
-            return choice;
-        }
     }
 
     if (shader & SHADER_BY_NUMBER) {
@@ -367,7 +319,7 @@ Files Lessen(const Files& files, ModelBlend blend, const ModelQuality& quality) 
 Files FindDrawn(const ModelMaterial& material, const ModelQuality& quality) {
     Files files;
 
-    if (FindFiles(material.shader, material.textureCount, material.blend, material.numbering, files) != ModelChoice::Chosen) {
+    if (FindFiles(material.shader, material.textureCount, material.blend, files) != ModelChoice::Chosen) {
         return {};
     }
 
@@ -436,7 +388,7 @@ uint32_t VertexEntry(ModelVertices vertices) {
 Files FindDrawn(const ModelKind& kind) {
     Files files;
 
-    if (FindFiles(kind.shader, kind.textureCount, kind.blend, kind.numbering, files) != ModelChoice::Chosen) {
+    if (FindFiles(kind.shader, kind.textureCount, kind.blend, files) != ModelChoice::Chosen) {
         return {};
     }
 
@@ -687,7 +639,6 @@ ModelKind MakeModelKind(const ModelMaterial& material, ModelVertices vertices, c
     ModelKind kind;
 
     kind.shader = material.shader;
-    kind.numbering = material.numbering;
     kind.textureCount = material.textureCount;
     kind.blend = material.blend;
     kind.unfogged = material.unfogged;
@@ -703,7 +654,7 @@ ModelChoice ChooseModelPrograms(const ModelKind& kind, ProgramPair& programs) {
     programs = {};
 
     Files files;
-    const ModelChoice choice = FindFiles(kind.shader, kind.textureCount, kind.blend, kind.numbering, files);
+    const ModelChoice choice = FindFiles(kind.shader, kind.textureCount, kind.blend, files);
 
     if (choice != ModelChoice::Chosen) {
         return choice;
@@ -760,7 +711,7 @@ ModelChoice ChooseModelPrograms(const ModelKind& kind, ProgramPair& programs) {
 
 uint32_t ModelPixelNumber(const ModelKind& kind) {
     Files files;
-    return FindFiles(kind.shader, kind.textureCount, kind.blend, kind.numbering, files) == ModelChoice::Chosen ? files.number : NUMBER_NONE;
+    return FindFiles(kind.shader, kind.textureCount, kind.blend, files) == ModelChoice::Chosen ? files.number : NUMBER_NONE;
 }
 
 uint32_t ModelPictureCount(const ModelKind& kind) {

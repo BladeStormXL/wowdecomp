@@ -73,6 +73,10 @@ constexpr std::array<Coordinates, 3> FIRST_SPHERE_SECOND = { Coordinates::First,
 constexpr std::array<Coordinates, 3> FIRST_SECOND_THIRD = { Coordinates::First, Coordinates::Second, Coordinates::Third };
 constexpr uint32_t TWO_LAYERS_NEED = BUILDING_SECOND_COLOUR | BUILDING_COORDINATES_2;
 
+/// The names of the programs of numbers 0 to 23 follow the shader types of the wowdev.wiki page "WMO" and WMOShaderMapper.js of
+/// wow.export (https://github.com/Kruithne/wow.export), whose licence is in Model.cpp. How many textures and sets of
+/// coordinates numbers 0 to 17 have is in that page too. What the others have, what each texture does, what stands for a shader
+/// without its mirror, and all of number 24, are this library's own reading.
 constexpr Shader SHADERS[] = {
     { 0, 1, ONE_LAYER, FIRST_ONLY, 0, 0, 0 },
     { 1, 1, ONE_LAYER, FIRST_ONLY, 0, 1, 1 },

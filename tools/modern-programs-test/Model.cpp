@@ -363,57 +363,6 @@ void CheckShaders() {
 
     Expect(numbers.size() == REFUSED && *numbers.rbegin() == REFUSED - 1, "every combiner is checked");
 
-    // A stock file means other things by the same numbers.
-    struct Stock {
-        uint16_t shader;
-        uint8_t textures;
-        ModelBlend blend;
-        ModelChoice choice;
-        uint32_t number;
-        std::string_view vertex;
-    };
-
-    constexpr Stock STOCK[] = {
-        { 0x8000, 2, ModelBlend::Opaque, ModelChoice::Merged, REFUSED, {} },
-        { 0x8001, 2, ModelBlend::Opaque, ModelChoice::Chosen, 12, "diffuse_t1_env" },
-        { 0x8002, 2, ModelBlend::Opaque, ModelChoice::Chosen, 13, "diffuse_t1_env" },
-        { 0x8003, 2, ModelBlend::Opaque, ModelChoice::Chosen, 14, "diffuse_t1_env" },
-        { 0x8004, 2, ModelBlend::Opaque, ModelChoice::Shader, REFUSED, {} },
-        { 0x0000, 1, ModelBlend::Opaque, ModelChoice::Chosen, 0, "diffuse_t1" },
-        { 0x0010, 1, ModelBlend::Blended, ModelChoice::Chosen, 1, "diffuse_t1" },
-        { 0x4010, 1, ModelBlend::Blended, ModelChoice::Chosen, 1, "diffuse_t2" },
-        { 0x0090, 1, ModelBlend::Added, ModelChoice::Chosen, 1, "diffuse_env" },
-        { 0x0020, 1, ModelBlend::Opaque, ModelChoice::StockCombiner, REFUSED, {} },
-        { 0x0030, 1, ModelBlend::Opaque, ModelChoice::StockCombiner, REFUSED, {} },
-        { 0x0040, 1, ModelBlend::Opaque, ModelChoice::StockCombiner, REFUSED, {} },
-        { 0x0050, 1, ModelBlend::Opaque, ModelChoice::StockCombiner, REFUSED, {} },
-        { 0x0001, 2, ModelBlend::Opaque, ModelChoice::Chosen, 2, "diffuse_t1_t2" },
-        { 0x000C, 2, ModelBlend::Opaque, ModelChoice::Chosen, 3, "diffuse_t1_env" },
-        { 0x0003, 2, ModelBlend::Opaque, ModelChoice::Chosen, 8, "diffuse_t1_t2" },
-        { 0x0003, 2, ModelBlend::CutOut, ModelChoice::StockCombiner, REFUSED, {} },
-        { 0x0011, 2, ModelBlend::Blended, ModelChoice::Chosen, 6, "diffuse_t1_t2" },
-        { 0x0014, 2, ModelBlend::Blended, ModelChoice::Chosen, 7, "diffuse_t1_t2" },
-        { 0x0041, 2, ModelBlend::Blended, ModelChoice::Chosen, 7, "diffuse_t1_t2" },
-        { 0x0044, 2, ModelBlend::Blended, ModelChoice::StockCombiner, REFUSED, {} },
-        { 0x0031, 2, ModelBlend::Blended, ModelChoice::StockCombiner, REFUSED, {} },
-        // Twice the first keeps its mirror; the pairs drawn as a plain product lose it.
-        { 0x0049, 2, ModelBlend::Blended, ModelChoice::Chosen, 7, "diffuse_t1_env" },
-        { 0x00C1, 2, ModelBlend::Blended, ModelChoice::Chosen, 7, "diffuse_env_t1" },
-        { 0x0021, 2, ModelBlend::Blended, ModelChoice::Chosen, 6, "diffuse_t1_t2" },
-        { 0x0029, 2, ModelBlend::Blended, ModelChoice::Chosen, 6, "diffuse_t1_t2" },
-        { 0x00A1, 2, ModelBlend::Blended, ModelChoice::Chosen, 6, "diffuse_t1_t2" },
-        { 0x00BB, 2, ModelBlend::Opaque, ModelChoice::Chosen, 6, "diffuse_t1_t2" },
-        { 0x0048, 2, ModelBlend::Blended, ModelChoice::Chosen, 6, "diffuse_t1_t2" },
-    };
-
-    for (const Stock& stock : STOCK) {
-        ModelKind kind = SomeKind(stock.shader, stock.textures, stock.blend);
-        kind.numbering = ModelNumbering::Stock;
-        ProgramPair programs;
-        ExpectOf(ChooseModelPrograms(kind, programs) == stock.choice && programs.vertex.container == stock.vertex && ModelPixelNumber(kind) == stock.number, "a shader of a stock file", stock.shader);
-        ExpectOf(stock.choice == ModelChoice::Chosen || programs == ProgramPair(), "a refused stock shader leaves no program", stock.shader);
-    }
-
     // The textures that the two transforms move.
     struct Moved {
         uint16_t shader;

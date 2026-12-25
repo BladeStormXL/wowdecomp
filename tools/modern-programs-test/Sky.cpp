@@ -177,6 +177,11 @@ void CheckPlan() {
         inputs.boxes[0].flags = SKY_BOX_FULL_DAY;
         Expect(PartsOf(Planned({}, inputs)) == std::vector<SkyPart>{ Box }, "a whole box that does not keep the dome is alone");
 
+        inputs.boxes[0].weight = 0.9f;
+        Expect(PartsOf(Planned({}, inputs)) == std::vector<SkyPart>{ Dome, Box }, "a box that is nearly whole keeps the dome");
+        inputs.wholeBox = 0.8f;
+        Expect(PartsOf(Planned({}, inputs)) == std::vector<SkyPart>{ Box }, "the weight of a whole box is the caller's");
+
         inputs.boxes[0].weight = 0.6f;
         Expect(PartsOf(Planned({}, inputs)) == std::vector<SkyPart>{ Dome, Box }, "a box that fades in shows the dome behind it");
 
@@ -336,90 +341,93 @@ bool Closed(std::span<const Vector3> places, std::span<const uint16_t> indices, 
     return open == rimEdges;
 }
 
-/// Heights from 0 to 0.25, evenly.
+/// Heights from 0 to 0.3, evenly.
 std::vector<float> Rising(uint32_t count) {
     std::vector<float> heights(count);
 
     for (uint32_t i = 0; i < count; i++) {
-        heights[i] = 0.25f * static_cast<float>(i) / static_cast<float>(count - 1);
+        heights[i] = 0.3f * static_cast<float>(i) / static_cast<float>(count - 1);
     }
 
     return heights;
 }
 
 void CheckMeshes() {
-    const float horizon = std::sqrt(0.5f);
-    constexpr std::array<float, SKY_DOME_HEIGHTS> DOME = { 0.0f, 0.05f, 0.1f, 0.15f, 0.2f, 0.25f, 1.0f };
-    constexpr std::array<float, 5> CLOUDS = { 0.0f, 0.0625f, 0.125f, 0.1875f, 0.25f };
+    // An eye at 0.6 has its horizon at the arc cosine of that, in half turns, and as wide as 0.8.
+    constexpr SkyShape SHAPE = { .domeSegments = 20, .cloudSegments = 12, .eye = 0.6f, .cloudReach = 0.4f };
+    constexpr float HORIZON = 0.29516724f;
+    constexpr float WIDTH = 0.8f;
+    constexpr std::array<float, SKY_DOME_HEIGHTS> DOME = { 0.0f, 0.06f, 0.12f, 0.18f, 0.24f, HORIZON, 1.0f };
+    constexpr std::array<float, 5> CLOUDS = { 0.0f, 0.07f, 0.14f, 0.21f, HORIZON };
     constexpr std::array<float, 5> ALPHAS = { 1.0f, 1.0f, 0.75f, 0.5f, 0.0f };
     constexpr uint32_t ROWS = CLOUDS.size();
     constexpr float NOT_A_NUMBER = std::numeric_limits<float>::quiet_NaN();
 
     {
-        std::vector<Vector3> places(SKY_DOME_VERTICES);
-        std::vector<uint16_t> indices(SKY_DOME_INDICES);
-        Expect(MakeSkyDome(DOME, places, indices) && Whole(indices, SKY_DOME_VERTICES), "the dome is whole");
-        Expect(Closed(places, indices, SKY_DOME_VERTICES, 0), "the dome is closed, without an empty triangle");
-        Expect(!MakeSkyDome(DOME, std::span(places).first(SKY_DOME_VERTICES - 1), indices) && !MakeSkyDome(DOME, places, std::span(indices).first(SKY_DOME_INDICES - 1)), "a dome is refused memory that is too small");
-        Expect(Near(places[0].z, 1.0f - horizon) && places[0].x == 0.0f, "the top of the dome is 0.29 over the eye");
-        Expect(Near(places[SKY_DOME_VERTICES - 1].z, -1.0f - horizon), "its bottom is under the eye");
+        std::vector<Vector3> places(SkyDomeVertices(SHAPE));
+        std::vector<uint16_t> indices(SkyDomeIndices(SHAPE));
+        Expect(MakeSkyDome(SHAPE, DOME, places, indices) && Whole(indices, SkyDomeVertices(SHAPE)), "the dome is whole");
+        Expect(Closed(places, indices, SkyDomeVertices(SHAPE), 0), "the dome is closed, without an empty triangle");
+        Expect(!MakeSkyDome(SHAPE, DOME, std::span(places).first(SkyDomeVertices(SHAPE) - 1), indices) && !MakeSkyDome(SHAPE, DOME, places, std::span(indices).first(SkyDomeIndices(SHAPE) - 1)), "a dome is refused memory that is too small");
+        Expect(Near(places[0].z, 1.0f - SHAPE.eye) && places[0].x == 0.0f, "the top of the dome is 0.4 over the eye");
+        Expect(Near(places[SkyDomeVertices(SHAPE) - 1].z, -1.0f - SHAPE.eye), "its bottom is under the eye");
 
-        const Vector3& first = places[1 + 4 * SKY_DOME_SEGMENTS];
-        const Vector3& quarter = places[1 + 4 * SKY_DOME_SEGMENTS + SKY_DOME_SEGMENTS / 4];
-        Expect(std::fabs(first.z) < 1e-6f && Near(first.y, horizon) && Near(quarter.x, horizon), "the last ring is the horizon, at the height of the eye");
-        Expect(Near(places[1 + SKY_DOME_SEGMENTS].z, std::cos(0.1f * 3.14159265f) - horizon), "a ring stands at the height it was given");
-        Expect(places[1].z > places[1 + SKY_DOME_SEGMENTS].z && places[1 + SKY_DOME_SEGMENTS].z > places[1 + 2 * SKY_DOME_SEGMENTS].z, "the rings go down");
+        const Vector3& first = places[1 + 4 * SHAPE.domeSegments];
+        const Vector3& quarter = places[1 + 4 * SHAPE.domeSegments + SHAPE.domeSegments / 4];
+        Expect(std::fabs(first.z) < 1e-6f && Near(first.y, WIDTH) && Near(quarter.x, WIDTH), "the last ring is the horizon, at the height of the eye");
+        Expect(Near(places[1 + SHAPE.domeSegments].z, std::cos(0.12f * 3.14159265f) - SHAPE.eye), "a ring stands at the height it was given");
+        Expect(places[1].z > places[1 + SHAPE.domeSegments].z && places[1 + SHAPE.domeSegments].z > places[1 + 2 * SHAPE.domeSegments].z, "the rings go down");
 
-        const auto refused = [&](std::vector<float> heights) { return !MakeSkyDome(heights, places, indices); };
-        Expect(refused({ 0.0f, 0.1f, 0.25f, 1.0f }) && refused({}) && refused({ 0.0f, 0.05f, 0.1f, 0.1f, 0.2f, 0.25f, 1.0f }) && refused({ 0.0f, 0.05f, NOT_A_NUMBER, 0.15f, 0.2f, 0.25f, 1.0f })
-                && refused({ 0.01f, 0.05f, 0.1f, 0.15f, 0.2f, 0.25f, 1.0f }) && refused({ 0.0f, 0.05f, 0.1f, 0.15f, 0.2f, 0.25f, 0.9f }),
+        const auto refused = [&](std::vector<float> heights) { return !MakeSkyDome(SHAPE, heights, places, indices); };
+        Expect(refused({ 0.0f, 0.1f, 0.3f, 1.0f }) && refused({}) && refused({ 0.0f, 0.05f, 0.1f, 0.1f, 0.2f, 0.3f, 1.0f }) && refused({ 0.0f, 0.05f, NOT_A_NUMBER, 0.15f, 0.2f, 0.3f, 1.0f })
+                && refused({ 0.01f, 0.05f, 0.1f, 0.15f, 0.2f, 0.3f, 1.0f }) && refused({ 0.0f, 0.05f, 0.1f, 0.15f, 0.2f, 0.3f, 0.9f }),
             "a dome is refused heights that are too few, out of order, no numbers or without its ends");
 
         const SkyLight light = SomeLight();
-        const std::vector<Colour> colours = ValuesOf<Colour>(Filled(SKY_DOME_VERTICES * SKY_COLOUR_BYTES, [&](std::span<std::byte> to) { return FillSkyDomeColours(light, to); }, "the colours of the dome"));
+        const std::vector<Colour> colours = ValuesOf<Colour>(Filled(SkyDomeVertices(SHAPE) * SKY_COLOUR_BYTES, [&](std::span<std::byte> to) { return FillSkyDomeColours(SHAPE, light, to); }, "the colours of the dome"));
         Expect(colours[0].red == 0.01f && colours[0].alpha == 1.0f, "the top has the first colour");
         bool rings = true;
 
         for (uint32_t ring = 0; ring < SKY_DOME_RINGS; ring++) {
-            for (uint32_t i = 0; i < SKY_DOME_SEGMENTS; i++) {
-                const Colour& colour = colours[1 + ring * SKY_DOME_SEGMENTS + i];
+            for (uint32_t i = 0; i < SHAPE.domeSegments; i++) {
+                const Colour& colour = colours[1 + ring * SHAPE.domeSegments + i];
                 rings = rings && Near(colour.red, 0.11f + 0.1f * static_cast<float>(ring)) && Near(colour.blue, 0.13f + 0.1f * static_cast<float>(ring)) && colour.alpha == 1.0f;
             }
         }
 
         Expect(rings, "each ring has its colour, from the second down to the fog on the horizon");
-        Expect(colours[SKY_DOME_VERTICES - 1].green == 0.52f, "under the horizon the dome is the fog");
+        Expect(colours[SkyDomeVertices(SHAPE) - 1].green == 0.52f, "under the horizon the dome is the fog");
     }
 
     {
-        std::vector<Vector3> places(SKY_BAND_VERTICES);
-        std::vector<uint16_t> indices(SKY_BAND_INDICES);
-        Expect(MakeSkyBand(places, indices) && Whole(indices, SKY_BAND_VERTICES), "the band is whole");
-        Expect(Closed(places, indices, 1 + SKY_DOME_SEGMENTS, SKY_DOME_SEGMENTS), "the band has no hole under its top");
-        Expect(!MakeSkyBand(std::span(places).first(SKY_BAND_VERTICES - 1), indices), "a band is refused memory that is too small");
-        Expect(std::fabs(places[1].z) < 1e-6f && Near(places[1 + SKY_DOME_SEGMENTS].z, SKY_BAND_TOP * horizon) && places[0].z < -1.0f, "the band goes from the bottom to its top over the horizon");
+        std::vector<Vector3> places(SkyBandVertices(SHAPE));
+        std::vector<uint16_t> indices(SkyBandIndices(SHAPE));
+        Expect(MakeSkyBand(SHAPE, places, indices) && Whole(indices, SkyBandVertices(SHAPE)), "the band is whole");
+        Expect(Closed(places, indices, 1 + SHAPE.domeSegments, SHAPE.domeSegments), "the band has no hole under its top");
+        Expect(!MakeSkyBand(SHAPE, std::span(places).first(SkyBandVertices(SHAPE) - 1), indices), "a band is refused memory that is too small");
+        Expect(std::fabs(places[1].z) < 1e-6f && Near(places[1 + SHAPE.domeSegments].z, SKY_BAND_TOP * WIDTH) && places[0].z < -1.0f, "the band goes from the bottom to its top over the horizon");
 
         const SkyLight light = SomeLight();
-        const std::vector<Colour> colours = ValuesOf<Colour>(Filled(SKY_BAND_VERTICES * SKY_COLOUR_BYTES, [&](std::span<std::byte> to) { return FillSkyBandColours(light, 0.5f, to); }, "the colours of the band"));
-        Expect(colours[0].alpha == 0.5f && colours[SKY_DOME_SEGMENTS].alpha == 0.5f && colours[1 + SKY_DOME_SEGMENTS].alpha == 0.0f && colours.back().alpha == 0.0f, "the band is whole up to the horizon and gone at its top");
+        const std::vector<Colour> colours = ValuesOf<Colour>(Filled(SkyBandVertices(SHAPE) * SKY_COLOUR_BYTES, [&](std::span<std::byte> to) { return FillSkyBandColours(SHAPE, light, 0.5f, to); }, "the colours of the band"));
+        Expect(colours[0].alpha == 0.5f && colours[SHAPE.domeSegments].alpha == 0.5f && colours[1 + SHAPE.domeSegments].alpha == 0.0f && colours.back().alpha == 0.0f, "the band is whole up to the horizon and gone at its top");
         Expect(colours[3].red == 0.61f && colours.back().blue == 0.63f, "the band has its own colour");
     }
 
     {
-        std::vector<Vector3> places(SkyCloudVertices(ROWS));
-        std::vector<uint16_t> indices(SkyCloudIndices(ROWS));
-        Expect(MakeSkyClouds(CLOUDS, places, indices) && Whole(indices, SkyCloudVertices(ROWS)), "the cap of the clouds is whole");
-        Expect(Closed(places, indices, 1 + (ROWS - 2) * SKY_CLOUD_SEGMENTS, SKY_CLOUD_SEGMENTS), "the cap of the clouds has no hole over the horizon");
-        Expect(!MakeSkyClouds(CLOUDS, places, std::span(indices).first(SkyCloudIndices(ROWS) - 1)), "clouds are refused memory that is too small");
+        std::vector<Vector3> places(SkyCloudVertices(SHAPE, ROWS));
+        std::vector<uint16_t> indices(SkyCloudIndices(SHAPE, ROWS));
+        Expect(MakeSkyClouds(SHAPE, CLOUDS, places, indices) && Whole(indices, SkyCloudVertices(SHAPE, ROWS)), "the cap of the clouds is whole");
+        Expect(Closed(places, indices, 1 + (ROWS - 2) * SHAPE.cloudSegments, SHAPE.cloudSegments), "the cap of the clouds has no hole over the horizon");
+        Expect(!MakeSkyClouds(SHAPE, CLOUDS, places, std::span(indices).first(SkyCloudIndices(SHAPE, ROWS) - 1)), "clouds are refused memory that is too small");
 
-        const auto refused = [&](std::vector<float> heights) { return !MakeSkyClouds(heights, places, indices); };
+        const auto refused = [&](std::vector<float> heights) { return !MakeSkyClouds(SHAPE, heights, places, indices); };
         Expect(refused({ 0.0f }) && refused(Rising(SKY_MOST_CLOUD_ROWS + 1)) && refused({ 0.0f, 0.2f, 0.1f }) && refused({ 0.0f, NOT_A_NUMBER }) && refused({ 0.0f, 0.2f, 1.0f }),
             "clouds are refused heights that are too few, too many, out of order, no numbers or at the bottom");
 
-        std::vector<Vector3> manyPlaces(SkyCloudVertices(SKY_MOST_CLOUD_ROWS));
-        std::vector<uint16_t> manyIndices(SkyCloudIndices(SKY_MOST_CLOUD_ROWS));
-        Expect(MakeSkyClouds(Rising(SKY_MOST_CLOUD_ROWS), manyPlaces, manyIndices) && Whole(manyIndices, SkyCloudVertices(SKY_MOST_CLOUD_ROWS)), "clouds of the most heights are whole");
-        Expect(std::fabs(places[SkyCloudVertices(ROWS) - 1].z) < 1e-6f && Near(places[0].z, 1.0f - horizon), "the clouds go from the top to the horizon");
+        std::vector<Vector3> manyPlaces(SkyCloudVertices(SHAPE, SKY_MOST_CLOUD_ROWS));
+        std::vector<uint16_t> manyIndices(SkyCloudIndices(SHAPE, SKY_MOST_CLOUD_ROWS));
+        Expect(MakeSkyClouds(SHAPE, Rising(SKY_MOST_CLOUD_ROWS), manyPlaces, manyIndices) && Whole(manyIndices, SkyCloudVertices(SHAPE, SKY_MOST_CLOUD_ROWS)), "clouds of the most heights are whole");
+        Expect(std::fabs(places[SkyCloudVertices(SHAPE, ROWS) - 1].z) < 1e-6f && Near(places[0].z, 1.0f - SHAPE.eye), "the clouds go from the top to the horizon");
 
         struct Vertex {
             Colour colour;
@@ -427,20 +435,48 @@ void CheckMeshes() {
         };
 
         const SkyLight light = SomeLight();
-        const std::vector<Vertex> vertices = ValuesOf<Vertex>(Filled(SkyCloudVertices(ROWS) * SKY_CLOUD_VERTEX_BYTES, [&](std::span<std::byte> to) { return FillSkyCloudVertices(light, ALPHAS, { 0.25f, 0.5f }, to); }, "the vertices of the clouds"));
+        const std::vector<Vertex> vertices = ValuesOf<Vertex>(Filled(SkyCloudVertices(SHAPE, ROWS) * SKY_CLOUD_VERTEX_BYTES, [&](std::span<std::byte> to) { return FillSkyCloudVertices(SHAPE, light, ALPHAS, { 0.25f, 0.5f }, to); }, "the vertices of the clouds"));
         Expect(vertices[0].colour.red == 0.81f && vertices[0].colour.alpha == 0.5f, "the clouds have their colour and their density");
 
         SkyLight linear = light;
         linear.linear = true;
-        const std::vector<Vertex> raised = ValuesOf<Vertex>(Filled(SkyCloudVertices(ROWS) * SKY_CLOUD_VERTEX_BYTES, [&](std::span<std::byte> to) { return FillSkyCloudVertices(linear, ALPHAS, {}, to); }, "the vertices of the clouds"));
+        const std::vector<Vertex> raised = ValuesOf<Vertex>(Filled(SkyCloudVertices(SHAPE, ROWS) * SKY_CLOUD_VERTEX_BYTES, [&](std::span<std::byte> to) { return FillSkyCloudVertices(SHAPE, linear, ALPHAS, {}, to); }, "the vertices of the clouds"));
         Expect(Near(std::pow(raised[0].colour.red, 2.2f), 0.81f) && Near(std::pow(raised[5].colour.blue, 2.2f), 0.83f) && raised[0].colour.alpha == 0.5f, "in linear light the program of the clouds raises their colour back to what was given");
         Expect(vertices[0].coordinates.x == 0.75f && vertices[0].coordinates.y == 1.0f, "the middle of the picture is over the eye, moved by the drift");
-        Expect(vertices.back().colour.alpha == 0.0f && Near(vertices[1 + 2 * SKY_CLOUD_SEGMENTS].colour.alpha, 0.5f * 0.5f), "each height of the clouds has its alpha");
+        Expect(vertices.back().colour.alpha == 0.0f && Near(vertices[1 + 2 * SHAPE.cloudSegments].colour.alpha, 0.5f * 0.5f), "each height of the clouds has its alpha");
 
-        Bytes memory(SkyCloudVertices(ROWS) * SKY_CLOUD_VERTEX_BYTES);
-        const auto unseen = [&](std::vector<float> alphas) { return !FillSkyCloudVertices(light, alphas, {}, memory); };
+        Bytes memory(SkyCloudVertices(SHAPE, ROWS) * SKY_CLOUD_VERTEX_BYTES);
+        const auto unseen = [&](std::vector<float> alphas) { return !FillSkyCloudVertices(SHAPE, light, alphas, {}, memory); };
         Expect(unseen({ 1.0f }) && unseen(Rising(SKY_MOST_CLOUD_ROWS + 1)) && unseen({ 1.0f, 1.5f }) && unseen({ 1.0f, -0.5f }) && unseen({ 1.0f, NOT_A_NUMBER }), "clouds are refused alphas that are no shares");
-        Expect(Near(vertices[1 + 3 * SKY_CLOUD_SEGMENTS].coordinates.y, 1.5f) && Near(vertices[1 + 3 * SKY_CLOUD_SEGMENTS + SKY_CLOUD_SEGMENTS / 4].coordinates.x, 1.25f), "the edge of the picture is on the horizon");
+        Expect(Near(vertices[1 + 3 * SHAPE.cloudSegments].coordinates.y, 1.4f) && Near(vertices[1 + 3 * SHAPE.cloudSegments + SHAPE.cloudSegments / 4].coordinates.x, 1.15f),
+            "the picture reaches as far on the horizon as the shape says");
+    }
+
+    // Another shape: the defaults, whose horizon is at a third.
+    {
+        constexpr SkyShape PLAIN;
+        constexpr std::array<float, SKY_DOME_HEIGHTS> LOWER = { 0.0f, 0.05f, 0.1f, 0.15f, 0.2f, 1.0f / 3.0f, 1.0f };
+        const float around = std::sqrt(0.75f);
+        std::vector<Vector3> places(SkyDomeVertices(PLAIN));
+        std::vector<uint16_t> indices(SkyDomeIndices(PLAIN));
+        Expect(Near(SkyHorizon(SHAPE), HORIZON) && Near(SkyHorizon(PLAIN), 1.0f / 3.0f), "the horizon is where the sphere is as high as the eye");
+        Expect(MakeSkyDome(PLAIN, LOWER, places, indices) && Whole(indices, SkyDomeVertices(PLAIN)) && Closed(places, indices, SkyDomeVertices(PLAIN), 0), "a dome of another shape is whole and closed");
+        Expect(std::fabs(places[1 + 4 * PLAIN.domeSegments].z) < 1e-6f && Near(places[1 + 4 * PLAIN.domeSegments].y, around), "its last ring is on its horizon");
+        Expect(MakeSkyBand(PLAIN, places, indices) && std::fabs(places[1].z) < 1e-6f && Near(places[1 + PLAIN.domeSegments].z, SKY_BAND_TOP * around), "its band goes over its horizon");
+
+        Bytes memory(SkyDomeVertices({ .domeSegments = SKY_MOST_SEGMENTS + 1 }) * SKY_COLOUR_BYTES);
+        std::vector<Vector3> manyPlaces(SkyDomeVertices({ .domeSegments = SKY_MOST_SEGMENTS + 1 }));
+        std::vector<uint16_t> manyIndices(SkyDomeIndices({ .domeSegments = SKY_MOST_SEGMENTS + 1 }));
+        const auto takes = [&](const SkyShape& shape) {
+            return std::array{ MakeSkyDome(shape, LOWER, manyPlaces, manyIndices), MakeSkyBand(shape, manyPlaces, manyIndices), MakeSkyClouds(shape, CLOUDS, manyPlaces, manyIndices),
+                FillSkyDomeColours(shape, SomeLight(), memory), FillSkyBandColours(shape, SomeLight(), 1.0f, memory), FillSkyCloudVertices(shape, SomeLight(), ALPHAS, {}, memory) };
+        };
+        const auto refused = [&](const SkyShape& shape) { return takes(shape) == std::array{ false, false, false, false, false, false }; };
+        Expect(takes({ .domeSegments = SKY_MOST_SEGMENTS, .cloudSegments = 3, .eye = 0.0f }) == std::array{ true, true, true, true, true, true }, "the bounds of a shape are taken");
+        Expect(refused({ .domeSegments = 0 }) && refused({ .cloudSegments = 0 }) && refused({ .cloudReach = std::numeric_limits<float>::infinity() })
+                && refused({ .domeSegments = 2 }) && refused({ .cloudSegments = SKY_MOST_SEGMENTS + 1 }) && refused({ .domeSegments = SKY_MOST_SEGMENTS + 1 }) && refused({ .eye = 0.95f }) && refused({ .eye = -0.1f })
+                && refused({ .eye = NOT_A_NUMBER }) && refused({ .cloudReach = NOT_A_NUMBER }),
+            "a shape out of its bounds is refused");
     }
 
     {
@@ -466,6 +502,21 @@ void CheckMeshes() {
         Expect(vertices[0].place.z > 0.0f && vertices[0].colour.alpha == 0.5f && vertices[2].place.z < 0.0f && vertices[2].colour.alpha == 0.0f, "a planet fades out on the horizon");
         Expect(Near(std::pow(vertices[0].colour.red, 2.2f), 0.3f) && Near(std::pow(vertices[3].colour.blue, 2.2f), 0.5f), "in linear light the program of the planets raises their colour back to what was given");
         Expect(vertices[0].coordinates.y == 0.0f, "the top of the picture is up");
+
+        // Its top is 0.1 over the horizon.
+        planet.fadeHeight = 0.2f;
+        vertices = ValuesOf<Vertex>(Filled(SKY_PLANET_VERTICES * SKY_PLANET_VERTEX_BYTES, [&](std::span<std::byte> to) { return FillSkyPlanetVertices(planet, 0.5f, false, to); }, "the vertices of a planet"));
+        Expect(Near(vertices[0].colour.alpha, 0.25f) && vertices[2].colour.alpha == 0.0f, "the height a planet fades from is a value");
+        Bytes memory(SKY_PLANET_VERTICES * SKY_PLANET_VERTEX_BYTES);
+
+        for (const float height : { 0.0f, -0.1f, 1.5f, NOT_A_NUMBER, std::numeric_limits<float>::infinity() }) {
+            planet.fadeHeight = height;
+            Expect(!FillSkyPlanetVertices(planet, 0.5f, false, memory), "a planet is refused a height to fade from that is out of its bounds");
+        }
+
+        planet.fadeHeight = 1.0f;
+        Expect(FillSkyPlanetVertices(planet, 0.5f, false, memory), "the highest a planet fades from is taken");
+        planet.fadeHeight = SkyPlanet().fadeHeight;
 
         planet.toward = {};
         vertices = ValuesOf<Vertex>(Filled(SKY_PLANET_VERTICES * SKY_PLANET_VERTEX_BYTES, [&](std::span<std::byte> to) { return FillSkyPlanetVertices(planet, 1.0f, false, to); }, "the vertices of a planet"));
