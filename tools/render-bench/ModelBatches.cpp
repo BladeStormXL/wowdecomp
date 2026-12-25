@@ -59,7 +59,11 @@ struct Counts {
 /// A stock model and one of its skins in the structures of the file, as the client has them once the skin is loaded.
 class ClientSkin {
     public:
-    ClientSkin() : m_shared(new CM2Shared(nullptr)) {}
+    ClientSkin() : m_shared(new CM2Shared(nullptr)) {
+        // It starts with empty ones, which are not ours to free.
+        this->m_shared->m_data = nullptr;
+        this->m_shared->m_skinData = nullptr;
+    }
     ~ClientSkin() {
         this->Free();
         // The object of the client is left as it is: its destructor expects a cache.
