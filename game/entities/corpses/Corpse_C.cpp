@@ -19,7 +19,7 @@
 #include "game/world/shadows/ProjectTex.h"
 #include "game/ui/character-select/ComponentData.h"
 #include "game/entities/effects/Effect_C.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/CClientObjCreate.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -138,12 +138,12 @@ void CGCorpse_C::PostInit(uint32_t time, const CClientObjCreate& create, bool re
             }
 
             if (slot == INVSLOT_MAINHAND || slot == INVSLOT_OFFHAND) {
-                CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(WOWGUID{ this->m_corpse->m_corpseFieldItem[slot] }, TYPE_ITEM, __FILE__, __LINE__));
+                Item item = Item::Find(WOWGUID{ this->m_corpse->m_corpseFieldItem[slot] });
 
                 if (item) {
                     CM2Model* worldModel = this->m_worldModel;
-                    bool shield = item->GetInventoryType() == INVTYPE_SHIELD;
-                    CCharacterComponent::AddHandItem(worldModel, &rec, static_cast<INVENTORY_SLOTS>(slot), item->GetSheatheType(), false, shield, false, 0);
+                    bool shield = Items::GetInventoryType(item) == INVTYPE_SHIELD;
+                    CCharacterComponent::AddHandItem(worldModel, &rec, static_cast<INVENTORY_SLOTS>(slot), Items::GetSheatheType(item), false, shield, false, 0);
                 }
 
                 continue;

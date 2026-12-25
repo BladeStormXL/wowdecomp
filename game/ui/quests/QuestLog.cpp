@@ -24,7 +24,7 @@
 #include "game/data/records/AreaTableRec.h"
 #include "game/data/records/QuestInfoRec.h"
 #include "game/data/records/QuestSortRec.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/data/records/FactionRec.h"
 #include "game/data/records/QuestXPRec.h"
@@ -901,7 +901,7 @@ int32_t GetQuestLevel(int32_t questId) {
     return quest->m_level;
 }
 
-CGItem_C* CGQuestLog::GetQuestSpecialItem(uint32_t index) {
+Item CGQuestLog::GetQuestSpecialItem(uint32_t index) {
     if (index >= static_cast<uint32_t>(CGQuestLog::m_numQuest) || CGQuestLog::m_quests[index].m_isHeader) {
         return nullptr;
     }
@@ -920,9 +920,9 @@ CGItem_C* CGQuestLog::GetQuestSpecialItem(uint32_t index) {
     }
 
     CGBag_C* bag = &player->m_bag;
-    CGItem_C* item = bag->FindItemOfType(quest->m_startingItemId, BAG_SEARCH_NONE);
+    Item item = bag->FindItemOfType(quest->m_startingItemId, BAG_SEARCH_NONE);
 
-    if (item && item->CanBeUsed()) {
+    if (item && Items::CanBeUsed(item)) {
         return item;
     }
 
@@ -937,7 +937,7 @@ CGItem_C* CGQuestLog::GetQuestSpecialItem(uint32_t index) {
 
         item = bag->FindItemOfType(quest->m_intermediateItemId[i], BAG_SEARCH_NONE);
 
-        if (item && item->CanBeUsed()) {
+        if (item && Items::CanBeUsed(item)) {
             return item;
         }
     }
@@ -3389,7 +3389,7 @@ static int32_t Script_GetQuestLogRewardInfo(lua_State* L) {
         return 5;
     }
 
-    CGItem_C::GetInventoryArtPath(s_texture, sizeof(s_texture), stats->m_displayId);
+    Items::GetInventoryArtPath(s_texture, sizeof(s_texture), stats->m_displayId);
     lua_pushstring(L, stats->GetName(0));
     lua_pushstring(L, s_texture);
     lua_pushnumber(L, quest->m_rewardItemCount[index]);
@@ -3428,7 +3428,7 @@ static int32_t Script_GetQuestLogChoiceInfo(lua_State* L) {
         return 5;
     }
 
-    CGItem_C::GetInventoryArtPath(s_texture, sizeof(s_texture), stats->m_displayId);
+    Items::GetInventoryArtPath(s_texture, sizeof(s_texture), stats->m_displayId);
     lua_pushstring(L, stats->GetName(0));
     lua_pushstring(L, s_texture);
     lua_pushnumber(L, quest->m_rewardChoiceItemCount[index]);
@@ -3935,7 +3935,7 @@ static int32_t Script_GetQuestLogSpecialItemInfo(lua_State* L) {
         return luaL_error(L, "Usage: GetQuestLogSpecialItemInfo(index)");
     }
 
-    CGItem_C* item = CGQuestLog::GetQuestSpecialItem(static_cast<uint32_t>(static_cast<int64_t>(lua_tonumber(L, 1)) - 1));
+    Item item = CGQuestLog::GetQuestSpecialItem(static_cast<uint32_t>(static_cast<int64_t>(lua_tonumber(L, 1)) - 1));
 
     if (!item) {
         return 0;
@@ -3943,9 +3943,9 @@ static int32_t Script_GetQuestLogSpecialItemInfo(lua_State* L) {
 
     lua_pushstring(L, CGTooltip::GetItemHyperlinkString(item));
     char texture[260];
-    item->GetInventoryArtPath(texture, sizeof(texture));
+    Items::GetInventoryArtPath(item, texture, sizeof(texture));
     lua_pushstring(L, texture);
-    lua_pushnumber(L, item->GetCurrentSpellCharges());
+    lua_pushnumber(L, Items::GetCurrentSpellCharges(item));
     return 3;
 }
 
@@ -3954,7 +3954,7 @@ static int32_t Script_GetQuestLogSpecialItemCooldown(lua_State* L) {
         return luaL_error(L, "Usage: GetQuestLogSpecialItemCooldown(index)");
     }
 
-    CGItem_C* item = CGQuestLog::GetQuestSpecialItem(static_cast<uint32_t>(static_cast<int64_t>(lua_tonumber(L, 1)) - 1));
+    Item item = CGQuestLog::GetQuestSpecialItem(static_cast<uint32_t>(static_cast<int64_t>(lua_tonumber(L, 1)) - 1));
 
     if (!item) {
         return 0;
@@ -3975,8 +3975,8 @@ static int32_t Script_IsQuestLogSpecialItemInRange(lua_State* L) {
         return luaL_error(L, "Usage: IsQuestLogSpecialItemInRange(index [,target])");
     }
 
-    CGItem_C* item = CGQuestLog::GetQuestSpecialItem(static_cast<uint32_t>(static_cast<int64_t>(lua_tonumber(L, 1))) - 1);
-    int32_t spellId = item ? item->GetEnchantmentSpell(SPELL_EFFECT_NONE) : 0;
+    Item item = CGQuestLog::GetQuestSpecialItem(static_cast<uint32_t>(static_cast<int64_t>(lua_tonumber(L, 1))) - 1);
+    int32_t spellId = item ? Items::GetEnchantmentSpell(item, SPELL_EFFECT_NONE) : 0;
     SpellRec spell;
     CGPlayer_C* player;
     WOWGUID target;
@@ -3996,11 +3996,11 @@ static int32_t Script_UseQuestLogSpecialItem(lua_State* L) {
         return luaL_error(L, "Usage: UseQuestLogSpecialItem(index)");
     }
 
-    CGItem_C* item = CGQuestLog::GetQuestSpecialItem(static_cast<uint32_t>(static_cast<int64_t>(lua_tonumber(L, 1)) - 1));
+    Item item = CGQuestLog::GetQuestSpecialItem(static_cast<uint32_t>(static_cast<int64_t>(lua_tonumber(L, 1)) - 1));
 
     if (item) {
         WOWGUID target = { 0 };
-        item->UseItem(&target, 0);
+        Items::UseItem(item, target, false);
     }
 
     return 0;

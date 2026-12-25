@@ -60,7 +60,7 @@ struct ScriptAuraInfo;
 class CGTooltip;
 class TalentRec;
 class CAaRect;
-class CGItem_C;
+class Item;
 class CGUnit_C;
 enum ITEM_ENCHANTMENT_EFFECT : int32_t;
 
@@ -121,7 +121,7 @@ class CGTooltip : public CSimpleFrame {
     static const CImVector* GetItemQualityColor(uint32_t quality);
     static const char* GetItemQualityColorString(uint32_t quality);
     static const char* CreateItemLink(int32_t itemId, uint32_t quality, int32_t enchant, const int32_t* gems, int32_t randomPropertiesId, int32_t seed);
-    static const char* GetItemHyperlinkString(CGItem_C* item);
+    static const char* GetItemHyperlinkString(Item item);
     static const uint32_t* GetThreatStateColor(uint32_t status);
     static const char* GetItemHyperlinkString(int32_t itemId, uint32_t quality, int32_t enchant, int32_t randomPropertiesId, int32_t seed);
     static const char* GetQuestDifficultyColorString(int32_t level);
@@ -305,7 +305,7 @@ enum ITEM_MOD_TYPE : int32_t {
     NUM_ITEM_MOD_TYPES = 49,
 };
 
-// CGItemStatsSummary::m_stats indices; names follow the tokens CGItem_C::GetStatName builds for each range.
+// CGItemStatsSummary::m_stats indices; names follow the tokens Items::GetStatName builds for each range.
 enum ITEM_STAT_SUMMARY : int32_t {
     STAT_SUMMARY_RESISTANCE = 0, // 0..6: RESISTANCE<n>_NAME; 0 is armor.
     STAT_SUMMARY_ATTACK_POWER = 7,
@@ -345,7 +345,7 @@ class CGItemStatsSummary {
 
     CGItemStatsSummary();
     void Create();
-    int32_t Create(CGItem_C* item, int32_t level);
+    int32_t Create(Item item, int32_t level);
     int32_t Create(const ItemStats_C* stats, const ItemLinkInfo* link, int32_t level);
     int32_t CreateFromTooltip(CGTooltip* tooltip);
     int32_t Fill(const char* link);

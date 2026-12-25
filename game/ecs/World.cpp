@@ -130,13 +130,31 @@ namespace Ecs {
         FreeBoxes(it, BOX);
     }
 
-    static bool HasBoxes(uint32_t typeId) {
+    // The kinds of object, by their number: 0 to 7.
+    static bool IsUnit(uint32_t typeId) {
         return typeId == 3 || typeId == 4;
     }
 
-    // Every object has a place for its fade; the other kinds of box are those of units and players.
+    static bool IsBag(uint32_t typeId) {
+        return typeId == 2;
+    }
+
+    static bool IsItem(uint32_t typeId) {
+        return typeId == 1 || IsBag(typeId);
+    }
+
+    // Whether the objects of this kind have a place for this kind of box.
     static bool HasBox(uint32_t typeId, uint32_t box) {
-        return box == BOX_FADE || HasBoxes(typeId);
+        switch (box) {
+            case BOX_FADE:
+                return true;
+            case BOX_ITEM:
+                return IsItem(typeId);
+            case BOX_BAG:
+                return IsBag(typeId);
+            default:
+                return IsUnit(typeId);
+        }
     }
 
     void Initialize() {
@@ -171,7 +189,7 @@ namespace Ecs {
         host->announcedId = ecs_new_low_id(world);
 
         static const ecs_iter_action_t freeBox[NUM_BOXES] = { FreeBoxesOf<BOX_AURAS>, FreeBoxesOf<BOX_CAST>, FreeBoxesOf<BOX_NAME_PLATE>, FreeBoxesOf<BOX_THREAT>, FreeBoxesOf<BOX_COMBAT_ROUND>, FreeBoxesOf<BOX_SOUND>, FreeBoxesOf<BOX_VEHICLE>, FreeBoxesOf<BOX_PASSENGER>, FreeBoxesOf<BOX_EFFECTS>,
-            FreeBoxesOf<BOX_TINT>, FreeBoxesOf<BOX_MOUNT>, FreeBoxesOf<BOX_APPEARANCE>, FreeBoxesOf<BOX_FADE>, FreeBoxesOf<BOX_FACING>, FreeBoxesOf<BOX_MOVEMENT> };
+            FreeBoxesOf<BOX_TINT>, FreeBoxesOf<BOX_MOUNT>, FreeBoxesOf<BOX_APPEARANCE>, FreeBoxesOf<BOX_FADE>, FreeBoxesOf<BOX_FACING>, FreeBoxesOf<BOX_MOVEMENT>, FreeBoxesOf<BOX_ITEM>, FreeBoxesOf<BOX_BAG> };
 
         for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
             host->copyIds[copy] = NewComponent(world, CopySize(copy), 8);
@@ -193,7 +211,7 @@ namespace Ecs {
             table = ecs_table_add_id(world, table, host->lifeId);
             table = ecs_table_add_id(world, table, host->modelId);
 
-            if (typeId != 1 && typeId != 2) {
+            if (!IsItem(typeId)) {
                 table = ecs_table_add_id(world, table, host->transformId);
             }
 
@@ -287,7 +305,7 @@ namespace Ecs {
         static_cast<Legacy*>(ecs_get_mut_id(world, entity, host->legacyId))->object = object;
         static_cast<ModelCopy*>(ecs_get_mut_id(world, entity, host->modelId))->model = nullptr;
 
-        if (typeId != 1 && typeId != 2) {
+        if (!IsItem(typeId)) {
             memset(ecs_get_mut_id(world, entity, host->transformId), 0, sizeof(ext_transform));
         }
 
@@ -297,7 +315,7 @@ namespace Ecs {
             }
         }
 
-        if (HasBoxes(typeId)) {
+        if (IsUnit(typeId)) {
             // The object is not whole yet: its copies start empty.
             for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
                 if (host->copyUsers[copy]) {

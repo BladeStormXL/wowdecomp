@@ -8,7 +8,7 @@
 
 class CCharacterComponent;
 class CSimpleFrame;
-class CGItem_C;
+class Item;
 class CM2Model;
 struct lua_State;
 
@@ -45,5 +45,5 @@ class CGDressUpModelFrame : public CGCharacterModelBase {
     void Undress();
     void TryOn(int32_t itemId, const uint32_t* enchants, int32_t hand);
     void TryOnWithVisual(int32_t itemId, int32_t visual, int32_t suggestedWeaponSlot);
-    void TryOnItem(CGItem_C* item, int32_t hand);
+    void TryOnItem(Item item, int32_t hand);
 };

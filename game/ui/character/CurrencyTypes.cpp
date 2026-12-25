@@ -20,7 +20,7 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "game/entities/items/Item.h"
 #include "game/entities/items/Bag_C.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 
 int32_t CGCurrencyTypes::m_listSize;
 
@@ -496,10 +496,10 @@ static int32_t Script_GetBackpackCurrencyInfo(lua_State* L) {
                 for (uint32_t slot = CURRENCYTOKEN_FIRST; slot <= CURRENCYTOKEN_LAST; slot++) {
                     WOWGUID itemGuid;
                     itemGuid.m_guid = bag->GetItemGuid(slot);
-                    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(itemGuid, TYPE_ITEM, __FILE__, __LINE__));
+                    Item item = Item::Find(itemGuid);
 
-                    if (item && static_cast<int32_t>(item->m_obj->m_entryID) == currency->m_itemID) {
-                        count = item->m_item->m_itemFieldStackCount;
+                    if (item && static_cast<int32_t>(item.Entry()) == currency->m_itemID) {
+                        count = item.Fields().m_itemFieldStackCount;
                         break;
                     }
                 }
@@ -511,7 +511,7 @@ static int32_t Script_GetBackpackCurrencyInfo(lua_State* L) {
     }
 
     char texture[260];
-    CGItem_C::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
+    Items::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
     lua_pushstring(L, texture);
     lua_pushinteger(L, currency->m_itemID);
     return 5;
@@ -569,10 +569,10 @@ int32_t Script_GetCurrencyListInfo(lua_State* L) {
                 for (uint32_t slot = CURRENCYTOKEN_FIRST; slot <= CURRENCYTOKEN_LAST; slot++) {
                     WOWGUID itemGuid;
                     itemGuid.m_guid = bag->GetItemGuid(slot);
-                    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(itemGuid, TYPE_ITEM, __FILE__, __LINE__));
+                    Item item = Item::Find(itemGuid);
 
-                    if (item && static_cast<int32_t>(item->m_obj->m_entryID) == entry->m_itemID) {
-                        count = item->m_item->m_itemFieldStackCount;
+                    if (item && static_cast<int32_t>(item.Entry()) == entry->m_itemID) {
+                        count = item.Fields().m_itemFieldStackCount;
                         break;
                     }
                 }
@@ -591,7 +591,7 @@ int32_t Script_GetCurrencyListInfo(lua_State* L) {
 
     if (stats) {
         char texture[260];
-        CGItem_C::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
+        Items::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
         lua_pushstring(L, texture);
     } else {
         lua_pushnil(L);

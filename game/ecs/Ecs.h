@@ -50,10 +50,10 @@ namespace Ecs {
     };
 
     /**
-     * A box: memory of the client that hangs on the entity of a unit or of a player, or of any object for the kind that
-     * every object has. The object keeps a plain pointer to
-     * it and reads it without asking here; the entity owns it and gives it back through Client::freeBox when the box is
-     * released or when the entity dies, after the destructors of the object.
+     * A box: memory of the client that hangs on the entity of an object. Which objects have a place for it goes by its
+     * kind: every object, items and bags, bags alone, and for the others units and players. The object keeps a plain
+     * pointer to it and reads it without asking here; the entity owns it and gives it back through Client::freeBox when
+     * the box is released or when the entity dies, after the destructors of the object.
      */
     enum Box : uint32_t {
         BOX_AURAS,      // the aura slots of a unit and what is sorted from them
@@ -71,6 +71,8 @@ namespace Ecs {
         BOX_FADE,       // how opaque an object is and where its fade goes: every object has one, from its birth
         BOX_FACING,     // the way a unit is shown to face, which follows the way it faces: every unit has one, from its birth
         BOX_MOVEMENT,   // how a unit moves: where it is, its flags, its speeds, its path and its queue; every unit has one, from its birth
+        BOX_ITEM,       // what the client keeps of an item, a bag being one: every item has one, from its birth
+        BOX_BAG,        // the slots of a bag: every bag has one, from its birth
         NUM_BOXES
     };
 

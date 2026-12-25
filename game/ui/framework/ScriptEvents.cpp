@@ -55,7 +55,7 @@
 #include "game/ui/unit-frames/PortraitButton.h"
 #include "engine/ui/regions/CSimpleTexture.h"
 #include "game/entities/units/Unit.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/ui/chat/ChatFrame.h"
 #include <cfloat>
 #include <cstdlib>
@@ -4154,9 +4154,9 @@ static int32_t Script_UnitAttackSpeed(lua_State* L) {
     if (unit->m_obj->m_type & TYPE_PLAYER) {
         WOWGUID offHand;
         offHand.m_guid = static_cast<CGPlayer_C*>(unit)->m_bag.GetItemGuid(INVSLOT_OFFHAND);
-        CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(offHand, TYPE_ITEM, __FILE__, __LINE__));
+        Item item = Item::Find(offHand);
 
-        if (item && item->GetClassID() == ITEM_CLASS::ITEM_CLASS_WEAPON && (ClntObjMgrGetActivePlayerObj() != unit || CGPlayer_C::CanDualWield())) {
+        if (item && Items::GetClassID(item) == ITEM_CLASS::ITEM_CLASS_WEAPON && (ClntObjMgrGetActivePlayerObj() != unit || CGPlayer_C::CanDualWield())) {
             lua_pushnumber(L, unit->m_unit->unitFieldBaseattacktime[1] * 0.001);
             return 2;
         }
@@ -4290,7 +4290,7 @@ static int32_t PushItemStatsTable(lua_State* L, const CGItemStatsSummary* summar
 
         int32_t value = summary->m_stats[i];
         char buffer[1024];
-        const char* name = CGItem_C::GetStatName(i, buffer, sizeof(buffer));
+        const char* name = Items::GetStatName(i, buffer, sizeof(buffer));
 
         if (value) {
             lua_pushstring(L, name);

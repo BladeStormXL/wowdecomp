@@ -8,36 +8,6 @@
 #include "engine/storm/storm.h"
 #include "game/entities/items/ItemTypes.h"
 
-class CGItemData;
-
-class CGItem {
-    public:
-    static const int32_t NUM_MIRROR_FIELDS = 47;
-    static const uint32_t s_mirrorFields[NUM_MIRROR_FIELDS];
-
-    static uint32_t DescriptorToMirrorOffset(uint32_t offset, uint32_t size, int32_t local, uint32_t base);
-    static uint32_t GetSavedIndexFromDataIndex(uint32_t index, uint32_t count, int32_t unused_local);
-    static int32_t TotalFieldsSaved();
-    static uint32_t GetDataSize();
-    static uint32_t TotalFields() {
-        return GetDataSize() / sizeof(uint32_t);
-    }
-
-    CGItemData* m_item;
-    void* m_itemMirror;
-
-    virtual uint32_t GetItemStaticFlags(int32_t index) const = 0;
-
-    int32_t GetSpellCharges(int32_t slot) const;
-    BOOL IsUsable() const;
-    uint32_t GetEnchantmentId(int32_t slot);
-    uint32_t GetEnchantmentDuration(int32_t slot);
-    int32_t GetEnchantmentCharges(int32_t slot);
-    uint32_t GetDurability() const;
-    uint32_t GetMaxDurability() const;
-    int32_t GetPetitionSignatures();
-};
-
 struct ItemEnchantment {
     uint32_t id;
     uint32_t duration;
@@ -153,11 +123,30 @@ class CGItemData {
     uint32_t m_itemFieldPad;
 };
 
-inline int32_t CGItem::GetSpellCharges(int32_t slot) const {
-    STORM_ASSERT(slot < NUM_ITEM_SPELLS);
-    return this->m_item->m_itemFieldSpellCharges[slot];
+/** The fields of an item as the server sends them, those of every object first. */
+struct ItemFields : CGObjectData {
+    CGItemData m_item;
+
+    // The words whose old value is kept beside the fields, for who watches them: those of every object, then these.
+    static constexpr uint32_t NUM_SAVED_FIELDS = 47;
+
+    static uint32_t GetSavedIndexFromDataIndex(uint32_t index, uint32_t count);
+    static uint32_t DescriptorToMirrorOffset(uint32_t offset, uint32_t size, uint32_t base);
+    static uint32_t TotalFieldsSaved() {
+        return CGObject::TotalFieldsSaved() + NUM_SAVED_FIELDS;
+    }
+
+    static constexpr uint32_t GetDataSize();
+    static constexpr uint32_t TotalFields();
+};
+
+static_assert(sizeof(ItemFields) == sizeof(CGObjectData) + sizeof(CGItemData), "the fields of an item follow those of the object");
+static_assert(sizeof(CGItemData) == CGItemData::NUM_FIELDS * sizeof(uint32_t), "the fields of an item");
+
+constexpr uint32_t ItemFields::GetDataSize() {
+    return sizeof(ItemFields);
 }
 
-inline uint32_t CGItem::GetDataSize() {
-    return sizeof(CGObjectData) + sizeof(CGItemData);
+constexpr uint32_t ItemFields::TotalFields() {
+    return sizeof(ItemFields) / sizeof(uint32_t);
 }

@@ -4,7 +4,7 @@
 #include "game/entities/items/Container.h"
 #include "game/entities/objects/DynamicObject.h"
 #include "game/entities/game-objects/GameObject.h"
-#include "game/entities/items/Item.h"
+#include "game/entities/items/Items.h"
 #include "engine/math/Color.h"
 #include "game/ui/input/Types.h"
 #include "engine/graphics/device/Gx.h"
@@ -491,6 +491,7 @@ void CGObject_C::LoopEffectHandler(CM2Model* model, uint32_t boneId, uint32_t se
 CGObject_C::CGObject_C() {
     this->m_entity = 0;
     this->m_fade = nullptr;
+    this->m_itemState = nullptr;
 }
 
 void CGObject_C::HandleOutOfRange(OUT_OF_RANGE_TYPE type) {
@@ -514,11 +515,11 @@ C3Vector CGObject_C::GetNamePosition() const {
 }
 
 const CGBag_C* CGObject_C::GetBag() const {
-    return nullptr;
+    return this->m_itemState ? this->m_itemState->m_bag : nullptr;
 }
 
 CGBag_C* CGObject_C::GetBag() {
-    return nullptr;
+    return this->m_itemState ? this->m_itemState->m_bag : nullptr;
 }
 
 C3Vector CGObject_C::GetPosition() const {
@@ -686,6 +687,9 @@ int32_t CGObject_C::FloatingTooltip() const {
 }
 
 void CGObject_C::OnRightClick() {
+    if (Item item = Item::From(this)) {
+        Items::OnRightClick(item);
+    }
 }
 
 BOOL CGObject_C::IsHighlightSuppressed() const {
@@ -722,11 +726,11 @@ CM2Model* CGObject_C::GetObjectModel() const {
 }
 
 const char* CGObject_C::GetObjectName() const {
-    return nullptr;
+    return this->m_itemState ? Items::GetObjectName(this->GetEntryID()) : nullptr;
 }
 
 int32_t CGObject_C::GetPageTextID(void (*callback)(int32_t, const WOWGUID&, void*, bool)) const {
-    return 0;
+    return this->m_itemState ? Items::GetPageTextID(this->GetEntryID(), this->m_obj->m_guid, callback) : 0;
 }
 
 void CGObject_C::CleanUpVehicleBoneAnimsBeforeObjectModelChange() {
@@ -946,10 +950,10 @@ void CGObject_C::SetBlock(int32_t i, uint32_t data) {
             STORM_ASSERT(static_cast<uint32_t>(i) < CGObject::TotalFields());
             break;
         case HEIR_TYPE_ITEM:
-            STORM_ASSERT(static_cast<uint32_t>(i) < CGItem::TotalFields());
+            STORM_ASSERT(static_cast<uint32_t>(i) < ItemFields::TotalFields());
             break;
         case HEIR_TYPE_CONTAINER:
-            STORM_ASSERT(static_cast<uint32_t>(i) < CGContainer::TotalFields());
+            STORM_ASSERT(static_cast<uint32_t>(i) < ContainerFields::TotalFields());
             break;
         case HEIR_TYPE_UNIT:
             STORM_ASSERT(static_cast<uint32_t>(i) < CGUnit::TotalFields());
@@ -1230,6 +1234,7 @@ CGObject_C::CGObject_C(uint32_t time, const CClientObjCreate& create) {
     this->m_modelFlags = OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_NONE;
     this->m_effectManager = nullptr;
     this->m_observers = nullptr;
+    this->m_itemState = nullptr;
 
     ClntObjMgrLinkInNewObject(this);
     // Port: the entity is born here, the first constructor of the chain, when kind, GUID and fields are there. It is born

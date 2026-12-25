@@ -21,11 +21,10 @@
 #include "game/entities/objects/DynamicObject.h"
 #include "game/entities/game-objects/GameObject.h"
 #include "game/entities/items/Item.h"
-#include "game/entities/items/Container_C.h"
 #include "game/entities/corpses/Corpse_C.h"
 #include "game/entities/objects/DynamicObject_C.h"
 #include "game/entities/game-objects/GameObject_C.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
@@ -55,7 +54,7 @@ static uint32_t s_objHeapIds[NUM_CLIENT_OBJECT_TYPES];
 
 static int32_t s_heapsAllocated;
 
-static const char* s_objNames[NUM_CLIENT_OBJECT_TYPES] = { "CGObject_C", "CGItem_C", "CGContainer_C", "CGUnit_C", "CGPlayer_C", "CGGameObject_C", "CGDynamicObject_C", "CGCorpse_C" };
+static const char* s_objNames[NUM_CLIENT_OBJECT_TYPES] = { "CGObject_C", "Item", "Container", "CGUnit_C", "CGPlayer_C", "CGGameObject_C", "CGDynamicObject_C", "CGCorpse_C" };
 
 static const uint32_t s_objHeapSize[NUM_CLIENT_OBJECT_TYPES] = { 0, 512, 32, 64, 64, 64, 32, 32 };
 
@@ -63,8 +62,8 @@ static const uint32_t s_objDwordCount[NUM_CLIENT_OBJECT_TYPES] = { OBJECT_FIELDS
 
 uint32_t s_objTotalSize[NUM_CLIENT_OBJECT_TYPES] = {
     sizeof(CGObject_C) + sizeof(CGObjectData) + CGObject::TotalFieldsSaved() * sizeof(uint32_t),
-    sizeof(CGItem_C) + sizeof(CGObjectData) + sizeof(CGItemData) + CGItem::TotalFieldsSaved() * sizeof(uint32_t),
-    sizeof(CGContainer_C) + sizeof(CGObjectData) + sizeof(CGItemData) + sizeof(CGContainerData) + CGContainer::TotalFieldsSaved() * sizeof(uint32_t),
+    sizeof(CGObject_C) + sizeof(ItemFields) + ItemFields::TotalFieldsSaved() * sizeof(uint32_t),
+    sizeof(CGObject_C) + sizeof(ContainerFields) + ContainerFields::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGUnit_C) + sizeof(CGObjectData) + sizeof(CGUnitData) + CGUnit::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGPlayer_C) + sizeof(CGObjectData) + sizeof(CGUnitData) + sizeof(CGPlayerData) + CGPlayer::TotalRemoteFieldsSaved() * sizeof(uint32_t),
     sizeof(CGGameObject_C) + sizeof(CGObjectData) + sizeof(CGGameObjectData) + CGGameObject::TotalFieldsSaved() * sizeof(uint32_t),
@@ -99,13 +98,13 @@ static uint32_t GetObjectTypeFieldByteOffset(OBJECT_TYPE_ID typeId) {
 static uint32_t TypeDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, uint32_t dataOffset, uint32_t size) {
     switch (typeId) {
         case ID_ITEM: {
-            STORM_ASSERT(dataOffset < CGItem::GetDataSize());
-            return CGItem::DescriptorToMirrorOffset(dataOffset, size, 0, 0);
+            STORM_ASSERT(dataOffset < ItemFields::GetDataSize());
+            return ItemFields::DescriptorToMirrorOffset(dataOffset, size, 0);
         }
 
         case ID_CONTAINER: {
-            STORM_ASSERT(dataOffset < CGContainer::GetDataSize());
-            return CGContainer::DescriptorToMirrorOffset(dataOffset, size, 0, 0);
+            STORM_ASSERT(dataOffset < ContainerFields::GetDataSize());
+            return ContainerFields::DescriptorToMirrorOffset(dataOffset, size, 0);
         }
 
         case ID_UNIT: {
@@ -145,13 +144,13 @@ static void GetSavedFieldRange(OBJECT_TYPE_ID typeId, bool local, uint32_t* firs
     switch (typeId) {
         case ID_ITEM: {
             *first = CGObject::TotalFieldsSaved();
-            *end = CGItem::TotalFieldsSaved();
+            *end = ItemFields::TotalFieldsSaved();
             break;
         }
 
         case ID_CONTAINER: {
-            *first = CGItem::TotalFieldsSaved();
-            *end = CGContainer::TotalFieldsSaved();
+            *first = ItemFields::TotalFieldsSaved();
+            *end = ContainerFields::TotalFieldsSaved();
             break;
         }
 
@@ -504,13 +503,10 @@ static int32_t SkipPartialObjectUpdate(CDataStore* msg) {
 
 static void InitObject(CGObject_C* object, const CClientObjCreate& create, uint32_t time) {
     switch (object->m_typeId) {
-        case ID_ITEM: {
-            new (object) CGItem_C(time, create);
-            break;
-        }
-
+        case ID_ITEM:
         case ID_CONTAINER: {
-            new (object) CGContainer_C(time, create);
+            new (object) CGObject_C(time, create);
+            Items::Born(object);
             break;
         }
 
@@ -553,9 +549,13 @@ static void DestroyRemovedObject(CGObject_C* object) {
 
     // What the object was made as decides, not its type field, which a packet fills.
     switch (object->m_typeId) {
-        case ID_OBJECT:
         case ID_ITEM:
-        case ID_CONTAINER:
+        case ID_CONTAINER: {
+            Items::Dying(Item::From(object));
+            object->~CGObject_C();
+            break;
+        }
+        case ID_OBJECT:
         case ID_UNIT:
         case ID_PLAYER:
         case ID_GAMEOBJECT:
@@ -593,13 +593,13 @@ static uint32_t ObjDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, int32_t local
     switch (typeId) {
         case ID_CONTAINER: {
             if (offset >= 0x100) {
-                return CGContainer::DescriptorToMirrorOffset(offset, size, 0, 0x100);
+                return ContainerFields::DescriptorToMirrorOffset(offset, size, 0x100);
             }
         }
 
         case ID_ITEM: {
             if (offset >= 0x18) {
-                return CGItem::DescriptorToMirrorOffset(offset, size, 0, 0x18);
+                return ItemFields::DescriptorToMirrorOffset(offset, size, 0x18);
             }
 
             break;
@@ -659,18 +659,13 @@ static void SetupObjectStorage(CGObject_C* object, OBJECT_TYPE_ID typeId, WOWGUI
             break;
         }
 
-        case ID_ITEM: {
-            uint32_t size = sizeof(CGObjectData) + sizeof(CGItemData);
-            uint32_t* storage = reinterpret_cast<uint32_t*>(base + sizeof(CGItem_C));
-            static_cast<CGItem_C*>(object)->SetStorage(storage, reinterpret_cast<uint32_t*>(base + sizeof(CGItem_C) + size));
-            memset(storage, 0, size);
-            break;
-        }
-
+        case ID_ITEM:
         case ID_CONTAINER: {
-            uint32_t size = sizeof(CGObjectData) + sizeof(CGItemData) + sizeof(CGContainerData);
-            uint32_t* storage = reinterpret_cast<uint32_t*>(base + sizeof(CGContainer_C));
-            static_cast<CGContainer_C*>(object)->SetStorage(storage, reinterpret_cast<uint32_t*>(base + sizeof(CGContainer_C) + size));
+            uint32_t size = typeId == ID_CONTAINER ? sizeof(ContainerFields) : sizeof(ItemFields);
+            // The fields follow the object in its block, then what is saved of them.
+            void* behind = object + 1;
+            uint32_t* storage = static_cast<uint32_t*>(behind);
+            object->SetStorage(storage, storage + size / sizeof(uint32_t));
             memset(storage, 0, size);
             break;
         }
@@ -987,6 +982,31 @@ ObjectMgr::~ObjectMgr() {
     }
 }
 
+// An object leaves the world in sight and comes back to it. What an item does then is with the items, not in a class.
+static void DisableObject(CGObject_C* object) {
+    if (Item item = Item::From(object)) {
+        Items::Disable(item);
+    } else {
+        object->Disable();
+    }
+}
+
+static void ReenableObject(CGObject_C* object) {
+    if (Item item = Item::From(object)) {
+        Items::Reenable(item);
+    } else {
+        object->Reenable();
+    }
+}
+
+static void PostReenableObject(CGObject_C* object) {
+    if (Item item = Item::From(object)) {
+        Items::PostReenable(item);
+    } else {
+        object->PostReenable();
+    }
+}
+
 static int32_t PostInitObject(uint32_t time, CDataStore* msg, bool reenable) {
     SmartGUID guid;
     *msg >> guid;
@@ -1031,7 +1051,7 @@ static int32_t PostInitObject(uint32_t time, CDataStore* msg, bool reenable) {
 
         case ID_ITEM:
         case ID_CONTAINER: {
-            static_cast<CGItem_C*>(object)->PostInit(time, create, reenable);
+            Items::PostInit(Item::From(object), time, create, reenable);
             break;
         }
 
@@ -1126,7 +1146,7 @@ void ClntObjMgrReenableObject(WOWGUID guid) {
     CGObject_C* object = GetUpdateObject(guid, &reenabled);
 
     if (object && reenabled) {
-        object->Reenable();
+        ReenableObject(object);
     }
 }
 
@@ -1154,7 +1174,7 @@ static int32_t CreateObject(CDataStore* msg, uint32_t time) {
         }
 
         if (reenabled) {
-            object->Reenable();
+            ReenableObject(object);
         }
 
         return 1;
@@ -1226,7 +1246,7 @@ static void PostMovementUpdate(CDataStore* msg) {
     static_cast<CGUnit_C*>(object)->SetUpdateInfo(update, object->m_obj->m_guid == CGUnit_C::s_activeMover);
 
     if (reenabled) {
-        object->Reenable();
+        ReenableObject(object);
     }
 }
 
@@ -1253,7 +1273,7 @@ static int32_t PartialUpdateFromFullUpdate(CDataStore* msg) {
     }
 
     if (reenabled) {
-        object->Reenable();
+        ReenableObject(object);
     }
 
     return 1;
@@ -1276,7 +1296,7 @@ static void UpdateInRangeObjects(CDataStore* msg) {
             CGObject_C* object = GetUpdateObject(guid, &reenabled);
 
             if (object && reenabled) {
-                object->Reenable();
+                ReenableObject(object);
             }
         }
     }
@@ -1402,7 +1422,7 @@ static int32_t ObjectUpdateSecondPass(CDataStore* msg, uint32_t time, uint32_t c
 
     while ((object = s_curMgr->m_reenabledObjects.Head()) != nullptr) {
         s_curMgr->m_visibleObjects.LinkToTail(object);
-        object->PostReenable();
+        PostReenableObject(object);
     }
 
     return 1;
@@ -1443,7 +1463,7 @@ static void UpdateOutOfRangeObjects(CDataStore* msg) {
             object->SetDisablePending(1);
         } else {
             object->SetDisablePending(0);
-            object->Disable();
+            DisableObject(object);
         }
     }
 
@@ -1548,7 +1568,7 @@ static int32_t Packet_SMSG_DESTROY_OBJECT(void* param, NETMESSAGE msgId, uint32_
     }
 
     object->SetDisablePending(0);
-    object->Disable();
+    DisableObject(object);
     ObjDelete(object);
     return 1;
 }
@@ -1597,7 +1617,7 @@ void ClntObjMgrUnlockObject(WOWGUID guid, const char* fileName, int32_t lineNumb
         object->SetDisablePending(1);
     } else {
         object->SetDisablePending(0);
-        object->Disable();
+        DisableObject(object);
         ObjDelete(object);
     }
 }

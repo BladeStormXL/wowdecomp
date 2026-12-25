@@ -11,6 +11,7 @@
 #include "engine/services/Types.h"
 
 class CObjectEffectManager;
+struct ItemState;
 struct ObjectFade;
 struct CVar;
 class C3Vector;
@@ -219,6 +220,7 @@ class CGObject_C : public CGObject, public TSHashObject<CGObject_C, CHashKeyGUID
     uint32_t m_modelFlags; // OBJECT_MODEL_FLAGS and low-16-bit lock count
     ObjectFade* m_fade; // Port: how opaque it is and where its fade goes, from the constructor to the end of the destructor
     CObjectEffectManager* m_effectManager;
+    ItemState* m_itemState; // what the client keeps of an item, null for the other objects: see game/entities/items
 
     ~CGObject_C() override;
     virtual void Disable();

@@ -83,12 +83,11 @@
 #include "game/spells/Spell_C.h"
 #include "game/spells/SpellVisuals.h"
 #include "game/network/connection/NetClient.h"
-#include "game/entities/items/Container_C.h"
 #include "game/entities/corpses/Corpse_C.h"
 #include "game/entities/objects/DynamicObject_C.h"
 #include "game/entities/effects/Effect_C.h"
 #include "game/entities/game-objects/GameObject_C.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/ui/loot/LootRoll.h"
 #include "game/entities/effects/Missile_C.h"
 #include "game/entities/movement/Movement_C.h"
@@ -1128,8 +1127,7 @@ void ClientInitializeGame(uint32_t mapId, C3Vector position) {
     CGGameObject_C::Initialize();
     PlayerClientInitialize();
     CGPlayer_C::Initialize();
-    CGItem_C::Initialize();
-    CGContainer_C::Initialize();
+    Items::Initialize();
     CGCorpse_C::Initialize();
     CGDynamicObject_C::Initialize();
     FriendList::Initialize();
@@ -1411,7 +1409,7 @@ void ClientDestroyGame(int32_t charSelect, int32_t resumeGlue, int32_t loginErro
     Trade_C_Destroy();
     FriendList::Destroy();
     AreaListShutdown();
-    CGItem_C::Shutdown();
+    Items::Shutdown();
     CGPlayer_C::Shutdown();
     PlayerClientShutdown();
     LootDestroy();

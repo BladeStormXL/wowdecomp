@@ -718,7 +718,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void CheckVehicleExitOnCast();
     uint8_t GetActivePlayerFieldBytes0();
     bool GetSpellRequiredLevel(int32_t spellId, int32_t* level);
-    bool CheckAndReportSpellInhibitFlags(PendingSpellCast* cast, const SpellRec* spell, const CGItem_C* item);
+    bool CheckAndReportSpellInhibitFlags(PendingSpellCast* cast, const SpellRec* spell, Item item);
     void CancelShapeshiftForMount();
     void OnDismissControlledVehicleLocal(uint32_t eventTime);
     void SetEmoteQueue(const QUESTGIVEREMOTENODE* list, uint32_t num);

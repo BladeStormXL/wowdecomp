@@ -3,6 +3,7 @@
 #include "engine/math/C3Vector.h"
 #include "engine/storm/storm.h"
 #include "game/ecs/Ecs.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/ObjectFade.h"
@@ -41,7 +42,7 @@ static const uint32_t* Fields(void* object) {
 }
 
 // Complete: PostInit has run, and PostReenable for an object that came back. An item never clears the flag of a pending
-// PostReenable (CGItem_C::PostReenable does not call its base), so it is not asked for one.
+// PostReenable (Items::PostReenable does not call the one of the object), so it is not asked for one.
 static bool Ready(void* object) {
     const CGObject_C* self = static_cast<const CGObject_C*>(object);
     uint32_t flags = self->m_modelFlags;
@@ -173,6 +174,14 @@ static void FreeBox(uint32_t box, void* data) {
         }
         case Ecs::BOX_FADE: {
             delete static_cast<ObjectFade*>(data);
+            break;
+        }
+        case Ecs::BOX_ITEM: {
+            delete static_cast<ItemState*>(data);
+            break;
+        }
+        case Ecs::BOX_BAG: {
+            delete static_cast<CGBag_C*>(data);
             break;
         }
         case Ecs::BOX_TINT: {

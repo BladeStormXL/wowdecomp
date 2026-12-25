@@ -34,7 +34,7 @@
 #include "engine/ui/xml/LoadXML.h"
 #include "third-party/lua-5.1/src/lua.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/data/records/MapDifficultyRec.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/ui/framework/ScriptEvents.h"
@@ -2234,7 +2234,7 @@ static int32_t Script_GetLFGDungeonRewardInfo(lua_State* L) {
         name = stats->GetName(0);
     }
 
-    CGItem_C::GetInventoryArtPath(texture, sizeof(texture), item->m_displayID);
+    Items::GetInventoryArtPath(texture, sizeof(texture), item->m_displayID);
     lua_pushstring(L, name);
     lua_pushstring(L, texture);
     lua_pushnumber(L, item->m_quantity);
@@ -2291,7 +2291,7 @@ static int32_t Script_GetLFGCompletionRewardItem(lua_State* L) {
         item = CGLookingForGroup::m_reward.m_items.Next(item);
     }
 
-    CGItem_C::GetInventoryArtPath(s_rewardItemTexture, sizeof(s_rewardItemTexture), item->m_displayID);
+    Items::GetInventoryArtPath(s_rewardItemTexture, sizeof(s_rewardItemTexture), item->m_displayID);
     lua_pushstring(L, s_rewardItemTexture);
     lua_pushnumber(L, item->m_quantity);
     return 2;

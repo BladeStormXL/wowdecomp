@@ -30,7 +30,7 @@
 #include "game/data/records/ItemRec.h"
 #include "game/data/records/SpellIconRec.h"
 #include "game/data/cache/ItemStats.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/ui/description-text/QuestTextParser.h"
 #include "game/ui/tooltips/Tooltip.h"
 
@@ -1164,7 +1164,7 @@ static int32_t Script_GetTrainerServiceIcon(lua_State* L) {
 
     if (CGClassTrainer::m_trainerType == TRAINER_TYPE_TRADESKILLS && (spell.m_effect[0] == SPELL_EFFECT_CREATE_ITEM || spell.m_effect[0] == SPELL_EFFECT_CREATE_ITEM_2 || spell.m_effect[0] == SPELL_EFFECT_CREATE_RANDOM_ITEM) && (item = g_itemDB.GetRecord(spell.m_effectItemType[0]))) {
         char texture[260];
-        CGItem_C::GetInventoryArtPath(texture, sizeof(texture), item->m_displayInfoID);
+        Items::GetInventoryArtPath(texture, sizeof(texture), item->m_displayInfoID);
         lua_pushstring(L, texture);
         return 1;
     }

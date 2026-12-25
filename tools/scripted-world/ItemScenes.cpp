@@ -2,6 +2,8 @@
 
 #include <cmath>
 #include "game/data/db/DBClient.h"
+#include "game/ecs/Ecs.h"
+#include "game/entities/items/Items.h"
 #include "game/data/records/StationeryRec.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Types.h"
@@ -187,7 +189,11 @@ static void Give(uint32_t low, uint32_t entry, uint32_t count, uint32_t bag, uin
     update.Send();
 }
 
+// What the server destroyed since the start.
+static std::set<uint64_t> s_destroyed;
+
 static void Forget(uint32_t low) {
+    s_destroyed.insert(GuidItem(low));
     std::erase_if(g_server.carried, [low](const Thing& item) { return item.guid == GuidItem(low); });
 }
 
@@ -411,7 +417,63 @@ static void MakeInventory() {
 
 // ---- The steps
 
+static uint32_t s_boxChecks;
+
+// A check that writes only when it fails.
+template <typename... Args>
+static void Fault(bool ok, const char* format, Args... args) {
+    s_boxChecks++;
+
+    if (!ok) {
+        Check(false, format, args...);
+    }
+}
+
+// What the client keeps of an item is a box of its entity, and what a bag holds is another: every item and every bag
+// has its own, in range or not, nothing else has one, and the world counts no other. An item that was destroyed is
+// given back to nobody.
+static void CheckBoxes() {
+    ObjectMgr* manager = ClntObjMgrGetCurrent();
+
+    if (!manager) {
+        return;
+    }
+
+    uint32_t items = 0;
+    uint32_t bags = 0;
+
+    for (auto* table : { &manager->m_objects, &manager->m_lazyCleanupObjects }) {
+        for (CGObject_C* object = table->Head(); object; object = table->Next(object)) {
+            bool isItem = (object->m_obj->m_type & TYPE_ITEM) != 0;
+            bool isBag = (object->m_obj->m_type & TYPE_CONTAINER) != 0;
+            uint64_t guid = object->m_obj->m_guid.m_guid;
+            items += isItem ? 1 : 0;
+            bags += isBag ? 1 : 0;
+            Fault((object->m_itemState != nullptr) == isItem, "%016llX has the state of an item exactly when it is one", guid);
+            Fault(Ecs::BoxOf(object->m_entity, Ecs::BOX_ITEM) == object->m_itemState, "%016llX: the box of the item is the one the object points at", guid);
+            Fault(Ecs::BoxOf(object->m_entity, Ecs::BOX_BAG) == (isItem ? object->m_itemState->m_bag : nullptr), "%016llX: the box of the bag is the one the item points at", guid);
+            Fault(!isItem || (object->m_itemState->m_bag != nullptr) == isBag, "%016llX holds items exactly when it is a bag", guid);
+        }
+    }
+
+    Fault(Ecs::BoxCount(Ecs::BOX_ITEM) == items, "%u boxes of items in the world for %u items", Ecs::BoxCount(Ecs::BOX_ITEM), items);
+    Fault(Ecs::BoxCount(Ecs::BOX_BAG) == bags, "%u boxes of bags in the world for %u bags", Ecs::BoxCount(Ecs::BOX_BAG), bags);
+
+    for (uint64_t guid : s_destroyed) {
+        Fault(!Item::Find(WOWGUID{ guid }) && !Item::FindBag(WOWGUID{ guid }), "the item %016llX was destroyed: nobody gets it", guid);
+    }
+}
+
+// Once the character has left the world nothing of any item is left.
+static void CheckNothingLeft() {
+    Fault(Ecs::BoxCount(Ecs::BOX_ITEM) == 0, "%u boxes of items are left once the character is out of the world", Ecs::BoxCount(Ecs::BOX_ITEM));
+    Fault(Ecs::BoxCount(Ecs::BOX_BAG) == 0, "%u boxes of bags are left once the character is out of the world", Ecs::BoxCount(Ecs::BOX_BAG));
+    Fault(s_boxChecks > 0 && !s_destroyed.empty(), "the boxes of the items were looked at");
+    Log("measure: %u checks of the boxes of items, %u items destroyed", s_boxChecks, static_cast<uint32_t>(s_destroyed.size()));
+}
+
 static void Drain() {
+    CheckBoxes();
     TraceLines("ScriptedWorldItems_Lines");
     TraceOutOfRange(ID_ITEM);
     TraceOutOfRange(ID_CONTAINER);
@@ -1025,7 +1087,10 @@ static void SceneItems(Script& script) {
         LinkTraceWithoutBytes(MSG_MOVE_FALL_LAND);
     });
     StepsLogout(script);
-    script.After(500, "the character comes back", [] { RunLua("SelectCharacter(1) EnterWorld()"); });
+    script.After(500, "the character comes back", [] {
+        CheckNothingLeft();
+        RunLua("SelectCharacter(1) EnterWorld()");
+    });
     script.When("the character is in the world", [] { return InWorld() && HasObject(g_server.player.guid); }, 300000, SendPeople);
     script.After(4000, "the scene listens", [] { Listen("in the world again"); });
     AskAll(script);
