@@ -14,6 +14,8 @@ add_library(ModernPrograms STATIC
     Layout.h
     Model.cpp
     Model.h
+    Passes.cpp
+    Passes.h
     Program.cpp
     Program.h
     Scene.cpp
@@ -21,6 +23,8 @@ add_library(ModernPrograms STATIC
     SceneBlocks.h
     SpirvBarycentrics.cpp
     SpirvBarycentrics.h
+    SpirvBones.cpp
+    SpirvBones.h
     SpirvModule.h
     SpirvRecords.cpp
     SpirvRecords.h

@@ -397,6 +397,18 @@ constexpr uint32_t VERTEX_ONE_BONE = 8;
 constexpr uint32_t VERTEX_FOUR_BONES = 16;
 constexpr uint32_t VERTEX_IN_VIEW = 144;
 
+/// The entry of a pixel file that writes depth and normals in place of the colours, and cuts as they do.
+constexpr uint32_t PIXEL_PREPASS = 16;
+
+/// The file of the pass that writes depth and normals for what is not cut out, the same name for both stages, and its
+/// entries: the vertices reach their place as in the files of the colours, from the same block.
+constexpr std::string_view PREPASS_CONTAINER = "prepassmodel2";
+constexpr uint32_t PREPASS_PIXEL_PLAIN = 0;
+constexpr uint32_t PREPASS_VERTEX_COPIES = 4;
+constexpr uint32_t PREPASS_VERTEX_ONE_BONE = 8;
+constexpr uint32_t PREPASS_VERTEX_FOUR_BONES = 16;
+constexpr uint32_t PREPASS_VERTEX_IN_VIEW = 72;
+
 bool IsBlended(ModelBlend blend) {
     return blend >= ModelBlend::Blended;
 }
@@ -501,6 +513,9 @@ static_assert(sizeof(MatrixRows) == sizeof(ModelBone));
 static_assert(offsetof(PlacesStart, firstSet) == 3 * ROW_BYTES);
 static_assert(offsetof(PlacesStart, colour) == 7 * ROW_BYTES);
 static_assert(offsetof(PlacesStart, matrices) == 12 * ROW_BYTES);
+static_assert(MODEL_PLACES_START_BYTES == MODEL_PLACES_HEADER_ROWS * ROW_BYTES);
+static_assert(offsetof(PlacesStart, matrices) == MODEL_MATRICES_ROW * ROW_BYTES);
+static_assert(sizeof(MatrixRows) == 3 * ROW_BYTES);
 
 /// Vertex stage, register 1.
 struct EdgeFadeBlock {
@@ -519,6 +534,7 @@ static_assert(MODEL_PLACES_START_BYTES + (MODEL_MAX_MATRICES + 1) * MODEL_MATRIX
 constexpr uint32_t PIXEL_MATERIAL_REGISTER = 1;
 constexpr uint32_t PIXEL_GLOW_REGISTER = 2;
 constexpr uint32_t VERTEX_PLACES_REGISTER = 0;
+static_assert(VERTEX_PLACES_REGISTER == MODEL_PLACES_REGISTER);
 constexpr uint32_t VERTEX_EDGE_FADE_REGISTER = 1;
 
 /// The textures of a batch have the first registers, for the pictures and for the samplers.
@@ -648,6 +664,21 @@ Row PlacementRow(const SceneFrame& frame, const ModelPlacement& copy, uint32_t i
     return copy.bonesToView ? BlockRow(Matrix(), i) : BlockRowThrough(copy.toGround, frame.frame.groundToView, i);
 }
 
+uint32_t PrepassVertexEntry(ModelVertices vertices) {
+    switch (vertices) {
+        case ModelVertices::Still:
+            return PREPASS_VERTEX_COPIES;
+        case ModelVertices::OneBone:
+            return PREPASS_VERTEX_COPIES + PREPASS_VERTEX_ONE_BONE;
+        case ModelVertices::FourBones:
+            return PREPASS_VERTEX_COPIES + PREPASS_VERTEX_FOUR_BONES;
+        case ModelVertices::InView:
+            break;
+    }
+
+    return PREPASS_VERTEX_COPIES + PREPASS_VERTEX_IN_VIEW;
+}
+
 } // namespace
 
 ModelKind MakeModelKind(const ModelMaterial& material, ModelVertices vertices, const ModelQuality& quality, const SceneWays& ways) {
@@ -681,7 +712,21 @@ ModelChoice ChooseModelPrograms(const ModelKind& kind, ProgramPair& programs) {
     }
 
     if (kind.prepass) {
-        return ModelChoice::Prepass;
+        if (!IsOnScreen(kind.blend, kind.writesDepth)) {
+            return ModelChoice::UnwrittenPrepass;
+        }
+
+        if (kind.blend == ModelBlend::CutOut) {
+            // The program that cuts is in the pixel file of the colours, and takes what their vertex program gives.
+            files = Lessen(files, kind.blend, kind.quality);
+            programs.vertex = { VERTEX_PROGRAMS[files.vertex].container, VertexEntry(kind.vertices), Stage::Vertex };
+            programs.pixel = { COMBINERS[files.number].container, PIXEL_ALWAYS + PIXEL_PREPASS, Stage::Pixel };
+        } else {
+            programs.vertex = { PREPASS_CONTAINER, PrepassVertexEntry(kind.vertices), Stage::Vertex };
+            programs.pixel = { PREPASS_CONTAINER, PREPASS_PIXEL_PLAIN, Stage::Pixel };
+        }
+
+        return ModelChoice::Chosen;
     }
 
     files = Lessen(files, kind.blend, kind.quality);
@@ -752,12 +797,23 @@ uint32_t ListModelVertexInputs(const ModelKind& kind, std::array<ModelVertexData
         return 0;
     }
 
+    if (kind.motion || (kind.prepass && !IsOnScreen(kind.blend, kind.writesDepth))) {
+        return 0;
+    }
+
     const VertexProgram& program = VERTEX_PROGRAMS[files.vertex];
     inputs[count++] = ModelVertexData::Place;
 
     if (kind.vertices == ModelVertices::OneBone || kind.vertices == ModelVertices::FourBones) {
         inputs[count++] = ModelVertexData::Weights;
         inputs[count++] = ModelVertexData::Bones;
+    }
+
+    if (kind.prepass && kind.blend != ModelBlend::CutOut) {
+        // The pair of the prepass's own, whatever the shader.
+        inputs[count++] = ModelVertexData::Normal;
+        inputs[count++] = ModelVertexData::Coordinates1;
+        return count;
     }
 
     inputs[count++] = program.colour ? ModelVertexData::Colour : ModelVertexData::Normal;
@@ -847,17 +903,10 @@ bool FillModelSurface(const SceneFrame& frame, const ModelMaterial& material, co
     return true;
 }
 
-bool FillModelPlacesWithoutBones(const SceneFrame& frame, const ModelState& state, std::span<const ModelPlacement> copies, uint32_t bonesOfCopy, std::span<std::byte> to) {
-    if (copies.empty() || copies.size() > MODEL_MAX_COPIES || bonesOfCopy > MODEL_MAX_MATRICES) {
-        return false;
-    }
+namespace {
 
-    const size_t matrices = ModelCopyMatrices(bonesOfCopy);
-
-    if (matrices * copies.size() > MODEL_MAX_MATRICES || to.size() < ModelPlacesBytes(copies.size(), bonesOfCopy)) {
-        return false;
-    }
-
+/// What the block of the places starts with, for copies of so many matrices each.
+PlacesStart MakePlacesStart(const ModelState& state, size_t matrices) {
     PlacesStart start;
     start.room.x = state.inRoom ? 1.0f : 0.0f;
 
@@ -870,16 +919,36 @@ bool FillModelPlacesWithoutBones(const SceneFrame& frame, const ModelState& stat
 
     start.colour = WithW(state.colour, state.alpha);
     start.matrices.x = static_cast<uint32_t>(matrices);
-    Give(start, to);
+    return start;
+}
+
+MatrixRows MakePlacement(const SceneFrame& frame, const ModelPlacement& copy) {
+    MatrixRows placement;
+
+    for (uint32_t row = 0; row < 3; row++) {
+        placement.rows[row] = PlacementRow(frame, copy, row);
+    }
+
+    return placement;
+}
+
+} // namespace
+
+bool FillModelPlacesWithoutBones(const SceneFrame& frame, const ModelState& state, std::span<const ModelPlacement> copies, uint32_t bonesOfCopy, std::span<std::byte> to) {
+    if (copies.empty() || copies.size() > MODEL_MAX_COPIES || bonesOfCopy > MODEL_MAX_MATRICES) {
+        return false;
+    }
+
+    const size_t matrices = ModelCopyMatrices(bonesOfCopy);
+
+    if (matrices * copies.size() > MODEL_MAX_MATRICES || to.size() < ModelPlacesBytes(copies.size(), bonesOfCopy)) {
+        return false;
+    }
+
+    Give(MakePlacesStart(state, matrices), to);
 
     for (size_t i = 0; i < copies.size(); i++) {
-        MatrixRows placement;
-
-        for (uint32_t row = 0; row < 3; row++) {
-            placement.rows[row] = PlacementRow(frame, copies[i], row);
-        }
-
-        Give(placement, to.subspan(ModelPlacesBytes(i, bonesOfCopy)));
+        Give(MakePlacement(frame, copies[i]), to.subspan(ModelPlacesBytes(i, bonesOfCopy)));
 
         if (bonesOfCopy == 0) {
             Give(ModelBone(), to.subspan(ModelBonesAt(i, bonesOfCopy)));
@@ -898,6 +967,30 @@ bool FillModelPlaces(const SceneFrame& frame, const ModelState& state, std::span
         std::memcpy(to.data() + ModelBonesAt(i, bonesOfCopy), bones.data() + i * bonesOfCopy, bonesOfCopy * sizeof(ModelBone));
     }
 
+    return true;
+}
+
+bool FillModelPlacesApart(const SceneFrame& frame, const ModelState& state, std::span<const ModelPlacement> copies, std::span<std::byte> to) {
+    if (copies.empty() || copies.size() > MODEL_MAX_COPIES || to.size() < ModelPlacesApartBytes(copies.size())) {
+        return false;
+    }
+
+    // One matrix a copy: its placement.
+    Give(MakePlacesStart(state, 1), to);
+
+    for (size_t i = 0; i < copies.size(); i++) {
+        Give(MakePlacement(frame, copies[i]), to.subspan(ModelPlacesApartBytes(i)));
+    }
+
+    return true;
+}
+
+bool FillModelFirstBones(std::span<const uint32_t> firstBones, std::span<std::byte> to) {
+    if (firstBones.empty() || firstBones.size() > MODEL_MAX_COPIES || to.size() < ModelFirstBonesBytes(firstBones.size())) {
+        return false;
+    }
+
+    std::memcpy(to.data(), firstBones.data(), ModelFirstBonesBytes(firstBones.size()));
     return true;
 }
 
@@ -977,6 +1070,25 @@ bool FillModelVertexRecord(const SceneFrame& frame, const ModelVertexBlocks& blo
     record.blocks[VERTEX_PLACES_REGISTER] = blocks.places;
     record.blocks[VERTEX_EDGE_FADE_REGISTER] = blocks.edgeFade;
     record.blocks[VERTEX_PROJECTION_REGISTER] = blocks.projection;
+
+    // The addresses of the bones apart, in the part of the record no register has.
+    const uint64_t apart[] = { blocks.bones, blocks.firstBones, blocks.previousBones, blocks.previousFirstBones };
+    static_assert(RECORD_BONES_BYTE == offsetof(Record, unused) && RECORD_FIRST_BONES_BYTE == RECORD_BONES_BYTE + 8);
+    static_assert(RECORD_PREVIOUS_BONES_BYTE == RECORD_BONES_BYTE + 16 && RECORD_PREVIOUS_FIRST_BONES_BYTE == RECORD_BONES_BYTE + 24);
+    static_assert(sizeof(apart) <= sizeof(record.unused));
+
+    // No program reads the bones of the frame before without those of this frame.
+    if (blocks.previousBones != 0 && blocks.bones == 0) {
+        return false;
+    }
+
+    for (size_t pair = 0; pair < std::size(apart); pair += 2) {
+        if ((apart[pair] == 0) != (apart[pair + 1] == 0) || apart[pair] % ROW_BYTES != 0 || apart[pair + 1] % MODEL_FIRST_BONE_BYTES != 0) {
+            return false;
+        }
+    }
+
+    std::memcpy(record.unused, apart, sizeof(apart));
     return Give(record, to);
 }
 

@@ -2912,11 +2912,15 @@ void CWorldScene::CullDoodadsExterior(TSList<CMapBaseObjLink, TSGetExplicitLink<
     while (!linkList->IsEnd(link)) {
         CMapDoodadDef* doodadDef = static_cast<CMapDoodadDef*>(link->owner);
 
+        // The list is not cut at the first model too small for this distance, even on a map that says it sorts them by
+        // size: the size is that of the file loaded, which may be another one than the map was made with, and there is
+        // none for a file that is not loaded yet or cannot be read. All that follow it would go with it.
         if (doodadDef->fadeLevel < fadeLevel) {
-            if (CMap::s_map.flags & TerrainMap::F_DOODADS_SORTED_BY_SIZE) {
-                return;
-            }
-        } else if (doodadDef->model && (doodadDef->flags & MAPOBJ_FLAG_PREPARED)) {
+            link = linkList->RawNext(link);
+            continue;
+        }
+
+        if (doodadDef->model && (doodadDef->flags & MAPOBJ_FLAG_PREPARED)) {
             if (doodadDef->cullPassStamp != CWorldScene::s_cullPassStamp) {
                 doodadDef->cullPassStamp = CWorldScene::s_cullPassStamp;
                 doodadDef->culled = CMapStaticEntity::CULL_CULLED;
