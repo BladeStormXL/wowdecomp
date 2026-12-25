@@ -100,7 +100,7 @@ void CShadowQuery::Initialize() {
 
     g_shadowFitView = CVar::Register("shadowFitView", "fit the shadow maps of the sun to what the camera sees, 0 for squares around the player", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     g_shadowMaps = CVar::Register("shadowMaps", "the most shadow maps of the sun fitted to the view (1-4)", CVAR_FLAGS::CVAR_ARCHIVE, "4", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
-    g_shadowTextureSize = CVar::Register("shadowTextureSize", "the most texels on a side of a shadow map of the sun fitted to the view (256-2048)", CVAR_FLAGS::CVAR_ARCHIVE, "2048", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    g_shadowTextureSize = CVar::Register("shadowTextureSize", "the most texels on a side of a shadow map of the sun fitted to the view (256-4096)", CVAR_FLAGS::CVAR_ARCHIVE, "4096", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     g_shadowSoft = CVar::Register("shadowSoft", "soft edges of the shadows of the sun (0-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
 
     CShadowCache::Initialize();
@@ -121,8 +121,8 @@ static ShadowFit FindFit() {
     const EShadowMode mode = CShadowCache::s_shadowMode;
     fit.on = g_shadowFitView->m_intValue != 0 && mode >= SHADOW_MEDIUM_HIGH;
     fit.maps = mode == SHADOW_MEDIUM_HIGH ? 3 : CShadowCache::NUM_MAPS;
-    // As the squares around the player have it at each level.
-    fit.size = mode >= SHADOW_HIGH ? 2048 : 1024;
+    // As the squares around the player have it at each level, and twice that at the highest.
+    fit.size = mode >= SHADOW_VERY_HIGH ? 4096 : mode >= SHADOW_HIGH ? 2048 : 1024;
     fit.soft = mode > SHADOW_MEDIUM_HIGH;
     fit.blend = true;
     fit.reach = REACH;

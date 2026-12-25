@@ -97,6 +97,9 @@ float CShadowCache::s_depthOffsets[CShadowCache::NUM_MAPS];
 
 /// The depths a map holds, from the near plane of the light at 1 to its far plane.
 static const float MAP_DEPTHS = 3999.0f;
+/// Maps larger than this are made only when the card has room for this many images of their size.
+static const uint32_t LARGE_MAP_SIZE = 2048;
+static const uint64_t LARGE_MAP_IMAGES = 10;
 
 static void ShadowCacheTextureCallback(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
 }
@@ -846,6 +849,16 @@ void CShadowCache::Init() {
 
     if (fitted) {
         CShadowCache::s_shadowSize = CShadowCache::s_fit.size;
+
+        // The largest maps only where the card has the memory for them: each of the maps, the one of the interiors, their
+        // colour target, and the layers the newer programs read them from.
+        const GxVideoMemory& memory = g_theGxDevicePtr->m_videoMemory;
+        const uint64_t side = CShadowCache::s_shadowSize;
+        const uint64_t needed = LARGE_MAP_IMAGES * side * side * sizeof(uint32_t);
+
+        if (side > LARGE_MAP_SIZE && memory.budget && (memory.isShort || memory.used + needed > memory.budget)) {
+            CShadowCache::s_shadowSize = LARGE_MAP_SIZE;
+        }
     } else if (CShadowCache::s_shadowMode >= SHADOW_HIGH || CShadowCache::s_shadowMode == SHADOW_MEDIUM) {
         CShadowCache::s_shadowSize = 2048;
     }

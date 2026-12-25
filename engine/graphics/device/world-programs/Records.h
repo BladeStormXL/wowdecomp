@@ -126,7 +126,10 @@ struct ShadowGpu {
     uint rule;
     /// With GXVK_SHADOW_FITTED: how many maps there are, then 8 for a soft edge and 16 for two maps mixed where they meet.
     uint fitted;
-    uint spare[2];
+    /// With a soft edge of GXVK_SHADOW_FITTED: the radius of the disc that is read, in yards, for each yard of distance along
+    /// the view, and the least it is. The same in every map, so that an edge is as wide on both sides of where two maps meet.
+    float softByDistance;
+    float softLeast;
 };
 
 /// A light setting: a frame has many.

@@ -77,6 +77,9 @@ const float THIRD_SPLIT = 160.0f;
 /// And the second: as the nearest band, and never less than this many times the first split, which follows the camera.
 const float SECOND_SPLIT = 40.0f;
 const float SECOND_SPLIT_RATIO = 1.6f;
+/// From this size of a map on, each of four maps ends as many times farther than the one before: a texel then grows by the
+/// same factor wherever two maps meet, and no map is coarser than the band of the squares it stands for.
+const uint32_t EVEN_SPLITS_SIZE = 4096;
 /// The first split holds the player: its distance from the camera and this much more, between these two, on steps.
 const float PLAYER_ROOM = 8.0f;
 const float LEAST_FIRST_SPLIT = 18.0f;
@@ -1248,7 +1251,12 @@ bool PlanSquares(const C3Vector& viewer, FrameState& frame, bool jump) {
     const float reach = std::max(CShadowCache::s_fit.reach, firstSplit);
 
     if (count == CShadowCache::NUM_MAPS) {
-        values.splits = { firstSplit, std::max(SECOND_SPLIT, firstSplit * SECOND_SPLIT_RATIO), THIRD_SPLIT, reach };
+        if (CShadowCache::s_shadowSize >= EVEN_SPLITS_SIZE) {
+            const float ratio = cbrtf(reach / firstSplit);
+            values.splits = { firstSplit, firstSplit * ratio, firstSplit * ratio * ratio, reach };
+        } else {
+            values.splits = { firstSplit, std::max(SECOND_SPLIT, firstSplit * SECOND_SPLIT_RATIO), THIRD_SPLIT, reach };
+        }
     } else {
         // Fewer maps: each as many times farther than the one before.
         for (uint32_t i = 0; i < count; i++) {

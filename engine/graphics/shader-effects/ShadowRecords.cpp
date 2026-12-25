@@ -16,6 +16,14 @@ constexpr uint32_t ROWS = 3;
 /// In ShadowGpu::fitted, after the number of maps.
 constexpr uint32_t FITTED_SOFT = 8;
 constexpr uint32_t FITTED_MIX = 16;
+/// As FITTED_MIX_FROM and FITTED_PLAIN_TEXELS of the programs.
+constexpr float MIX_FROM = 0.78f;
+constexpr float PLAIN_TEXELS = 1.41421356f;
+/// The radius of the disc of a soft edge near the camera, in texels of the first map.
+constexpr float SOFT_NEAR_TEXELS = 2.0f;
+/// And the most it grows by, in yards for each yard of distance: about four pixels of a screen 1080 high. A map coarser than
+/// that is read plainly, and its edge is then wider than that of the map before it.
+constexpr float MOST_SOFT_BY_DISTANCE = 0.004f;
 
 /**
  * The client has all of a shadow from the space of the camera. Each row, plane or direction there gives a number for a point:
@@ -78,6 +86,18 @@ ShadowNumbers AddShadowRecords(WorldRenderer& renderer, const C44Matrix& view) {
         const ShadowFit& fit = CShadowCache::s_fit;
         outside.fitted = CShadowCache::s_mapCount | (fit.soft ? FITTED_SOFT : 0) | (fit.blend ? FITTED_MIX : 0);
         std::copy(std::begin(CShadowCache::s_splits), std::end(CShadowCache::s_splits), outside.cutoff);
+
+        // The disc of a soft edge grows with the distance, so that it is as wide on the screen everywhere: as much as the
+        // coarsest map asks for where it starts to be read, which is where its texels are the largest on the screen.
+        const float texels = 2.0f / static_cast<float>(CShadowCache::s_shadowSize);
+        outside.softLeast = SOFT_NEAR_TEXELS * texels * CShadowCache::s_extDynShadow.m_radius;
+
+        for (uint32_t i = 1; i < CShadowCache::s_mapCount; i++) {
+            const float start = CShadowCache::s_splits[i - 1] * MIX_FROM;
+            outside.softByDistance = std::max(outside.softByDistance, PLAIN_TEXELS * texels * CShadowCache::s_extShadowBands[i - 1].m_radius / start);
+        }
+
+        outside.softByDistance = std::min(outside.softByDistance, MOST_SOFT_BY_DISTANCE);
     }
 
     if (rule == GXVK_SHADOW_NEAR) {

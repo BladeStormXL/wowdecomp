@@ -34,13 +34,13 @@ static const uint SHADOW_COARSE = 2;
 static const float FITTED_NORMAL_MOVE = 0.1;
 static const float FITTED_NORMAL_MOVE_BY_DISTANCE = 0.01;
 /// Two maps are mixed from this share of the distance of the nearer one on.
-static const float FITTED_MIX_FROM = 0.95;
+static const float FITTED_MIX_FROM = 0.78;
+/// The next map is mixed in only where the point is this far inside it, a map going from -1 to 1.
+static const float FITTED_MIX_MARGIN = 0.02;
 /// The last map fades out over this much before its edges, a map going from -1 to 1.
 static const float FITTED_FADE = 0.2;
-/// A soft edge reads points in a disc of this many texels in the first map, the half in the second, and so on, never less than
-/// the plain read goes, which is one texel on both axes. With 2 the edge near the camera is as wide as that of a map of 40 yards
-/// around the player read plainly, and widens evenly with the distance.
-static const float FITTED_SOFT_TEXELS = 2.0;
+/// A soft edge reads points in a disc as wide in yards in every map (ShadowGpu::softByDistance), never less than the plain
+/// read goes, which is one texel on both axes.
 static const float FITTED_PLAIN_TEXELS = 1.41421356;
 /// The disc, of radius 1: the outer four first, a quarter of a turn apart nearly, then the rest from the outside in.
 static const uint FITTED_OUTER_POINTS = 4;
@@ -186,10 +186,10 @@ float CompareFitted(uint map, float2 at, float depth) {
 /**
  * The share of the light that passes at a point of a fitted map.
  *
- * @param index  of the map: the first has the widest disc, in texels
+ * @param disc   the radius of the disc of a soft edge, a map being 1 wide
  * @param soft   many points in a disc. Where the outer ones and the middle agree, all lit or all dark, the others would too
  */
-float ReadFittedMap(uint map, uint index, float3 place, float texel, bool soft) {
+float ReadFittedMap(uint map, float disc, float3 place, float texel, bool soft) {
     const float2 middle = place.xy * 0.5 + 0.5;
 
     if (!soft) {
@@ -198,7 +198,7 @@ float ReadFittedMap(uint map, uint index, float3 place, float texel, bool soft) 
             + CompareFitted(map, middle + float2(reach, -reach), place.z) + CompareFitted(map, middle + float2(-reach, -reach), place.z)) * 0.2;
     }
 
-    const float reach = max(FITTED_SOFT_TEXELS / (index + 1.0), FITTED_PLAIN_TEXELS) * texel;
+    const float reach = max(disc, FITTED_PLAIN_TEXELS * texel);
     float sum = CompareFitted(map, middle, place.z);
 
     for (uint i = 0; i < FITTED_OUTER_POINTS; i++) {
@@ -219,7 +219,8 @@ float ReadFittedMap(uint map, uint index, float3 place, float texel, bool soft) 
 /// The shadow of the fitted maps: see the top of this file.
 float ReadFitted(ShadowPlace place) {
     const uint packed = place.ruleInside.x;
-    const float4 splits = GetShadow(packed >> FITTED_NUMBER_SHIFT).cutoff;
+    const ShadowGpu shadow = GetShadow(packed >> FITTED_NUMBER_SHIFT);
+    const float4 splits = shadow.cutoff;
     const uint count = (packed >> FITTED_COUNT_SHIFT) & FITTED_COUNT_BITS;
     const bool soft = (packed & FITTED_SOFT) != 0;
     const float distance = place.nearDistance.w;
@@ -231,7 +232,9 @@ float ReadFitted(ShadowPlace place) {
         index++;
     }
 
-    float lit = ReadFittedMap(place.maps[index], index, places[index], texel, soft);
+    // As wide in yards whichever map is read. A map goes from -1 to 1, and its first row has what a yard is of that.
+    const float yards = max(shadow.softLeast, shadow.softByDistance * distance);
+    float lit = ReadFittedMap(place.maps[index], yards * 0.5 * length(shadow.toMap[index][0].xyz), places[index], texel, soft);
 
     if (index + 1 == count) {
         const float fade = saturate((1.0 - MapEdge(places[index])) / FITTED_FADE);
@@ -240,8 +243,9 @@ float ReadFitted(ShadowPlace place) {
 
     const float from = splits[index] * FITTED_MIX_FROM;
 
-    [branch] if ((packed & FITTED_MIX) != 0 && distance > from) {
-        const float next = ReadFittedMap(place.maps[index + 1], index + 1, places[index + 1], texel, soft);
+    // The next map holds the nearer parts of the view too, but for a view much narrower than the game's.
+    [branch] if ((packed & FITTED_MIX) != 0 && distance > from && MapEdge(places[index + 1]) < 1.0 - FITTED_MIX_MARGIN) {
+        const float next = ReadFittedMap(place.maps[index + 1], yards * 0.5 * length(shadow.toMap[index + 1][0].xyz), places[index + 1], texel, soft);
         lit = lerp(lit, next, saturate((distance - from) / (splits[index] - from)));
     }
 
