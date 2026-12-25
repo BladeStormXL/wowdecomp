@@ -54,7 +54,7 @@
 #include "game/entities/corpses/Corpses.h"
 #include "game/entities/objects/DynamicObjects.h"
 #include "game/entities/effects/Effect_C.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/effects/Missile_C.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/Unit_C.h"
@@ -145,14 +145,14 @@ CGCamera* CGWorldFrame::GetActiveCamera() {
     return nullptr;
 }
 
-void __stdcall CGWorldFrame::CursorTrackObject(CGGameObject_C* gameObject) {
-    int32_t mode = gameObject->CanChangeCursor();
+void __stdcall CGWorldFrame::CursorTrackObject(GameObject object) {
+    int32_t mode = GameObjects::GetCursor(object);
 
     if (!mode) {
         CursorResetMode();
     } else if (mode == NUM_CURSOR_MODES) {
         char file[260];
-        gameObject->GetCursorFile(file, sizeof(file));
+        GameObjects::GetCursorFile(object, file, sizeof(file));
         CursorSetFromName(file);
     } else {
         CursorSetMode(static_cast<CURSORMODE>(mode));
@@ -214,7 +214,7 @@ static int32_t GetObjectHitTestType(CGObject_C* object) {
         }
 
         case HEIR_TYPE_GAMEOBJECT:
-            return static_cast<CGGameObject_C*>(object)->CanUse() ? HIT_PRIORITY_USABLE : HIT_PRIORITY_NONE;
+            return GameObjects::CanUse(GameObject::From(object)) ? HIT_PRIORITY_USABLE : HIT_PRIORITY_NONE;
 
         case HEIR_TYPE_CORPSE:
             return Corpse::From(object).Fields().IsLootable() ? HIT_PRIORITY_LOOTABLE : HIT_PRIORITY_NONE;
@@ -503,7 +503,7 @@ BOOL CGWorldFrame::IsLegalSelection(CGObject_C* object, uint32_t flags) {
             return this->IsUnitLegalSelection(static_cast<CGUnit_C*>(object), flags);
 
         case HEIR_TYPE_GAMEOBJECT:
-            if (!(flags & HIT_TEST_OBJECTS) || (Spell_C_IsTargeting() && !Spell_C_CanTargetObject(static_cast<CGGameObject_C*>(object)))) {
+            if (!(flags & HIT_TEST_OBJECTS) || (Spell_C_IsTargeting() && !Spell_C_CanTargetObject(GameObject::From(object)))) {
                 return 0;
             }
 
@@ -821,7 +821,7 @@ void CGWorldFrame::OnLayerTrackObject(const HITTESTRESULT& result) {
             break;
 
         case HEIR_TYPE_GAMEOBJECT:
-            CGWorldFrame::CursorTrackObject(static_cast<CGGameObject_C*>(object));
+            CGWorldFrame::CursorTrackObject(GameObject::From(object));
             break;
 
         case HEIR_TYPE_CORPSE:
@@ -1372,7 +1372,7 @@ static int32_t ObjectCollisionProc(WOWGUID* param64, uintptr_t param, World::Obj
     }
 
     data->m_model = object->GetObjectModel();
-    data->m_bounds = static_cast<CGGameObject_C*>(object)->GetWorldBounds();
+    data->m_bounds = GameObjects::GetWorldBounds(GameObject::From(object));
     data->m_scale = object->GetTrueScale();
     data->m_mat = object->GetMatrix();
 
@@ -1400,7 +1400,7 @@ static int32_t UnitUpdateProc(CGObject_C* object) {
             break;
 
         case HEIR_TYPE_GAMEOBJECT:
-            static_cast<CGGameObject_C*>(object)->UpdateDisplay(FrameTime::s_curTimeMs);
+            GameObjects::UpdateDisplay(GameObject::From(object), FrameTime::s_curTimeMs);
             break;
 
         case HEIR_TYPE_DYNAMICOBJECT:
@@ -1916,16 +1916,16 @@ void CGWorldFrame::OnLayerUpdate(float elapsedSec) {
             break;
 
         case HIT_WORLD_OBJECT: {
-            CGGameObject_C* gameObject = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(hit.m_guid, TYPE_GAMEOBJECT, __FILE__, __LINE__));
+            GameObject gameObject = GameObject::Find(hit.m_guid);
 
-            if (!gameObject || gameObject->m_gameObject->m_typeID != TYPE_DESTRUCTIBLE_BUILDING || Spell_C_CanTargetTerrain()) {
+            if (!gameObject || gameObject.Fields().m_typeID != TYPE_DESTRUCTIBLE_BUILDING || Spell_C_CanTargetTerrain()) {
                 this->OnLayerTrackTerrain(hit);
                 break;
             }
 
             CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-            if (player && gameObject->m_obj->m_guid.m_guid == World::QueryObjectParentParam64(player->m_worldObject)) {
+            if (player && gameObject.Guid().m_guid == World::QueryObjectParentParam64(player->m_worldObject)) {
                 this->OnLayerTrackTerrain(hit);
                 break;
             }

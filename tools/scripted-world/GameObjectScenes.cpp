@@ -20,7 +20,7 @@
 #include "game/ecs/Ecs.h"
 #include "game/entities/corpses/Corpse.h"
 #include "game/entities/effects/Effect_C.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjectTypes.h"
 #include "game/entities/manager/CClientObjCreate.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/movement/Movement.h"
@@ -84,25 +84,29 @@ static bool s_shipOut;
 // ---- What the client keeps of a game object
 
 static int32_t DisplayState(CGObject_C* object) {
-    return static_cast<CGGameObject_C*>(object)->m_displayState;
+    return GameObjects::GetDisplayState(GameObject::From(object));
 }
 
 static void SetTimeOffset(CGObject_C* object, uint32_t offset) {
-    static_cast<CGGameObject_C*>(object)->m_transportTimeOffset = offset;
+    GameObjects::SetTransportTimeOffset(GameObject::From(object), offset);
 }
 
 static void TraceKept(CGObject_C* object) {
-    const CGGameObject_C* thing = static_cast<CGGameObject_C*>(object);
-    const CAaBox box = thing->GetWorldBounds();
-    const CPassenger& place = thing->m_passenger;
+    const GameObject thing = GameObject::From(object);
+    const GameObjectState& kept = thing.State();
+    const CAaBox box = GameObjects::GetWorldBounds(thing);
+    const CPassenger& place = kept.m_place;
+    LockRec* lock = GameObjects::GetLockRec(thing);
+    const char* open = GameObjects::GetOpenText(thing);
+    const char* close = GameObjects::GetCloseText(thing);
     uint32_t packed[2];
     memcpy(packed, &place.m_facing, sizeof(packed));
-    Trace("    state %d, pending %d, solid %d, known %d, sparkles %d, use %d, cursor %d, range %d, tracked %d, reaches %.3f, rotation %08X %08X, flags %u", thing->m_displayState, thing->m_pendingOneShotAnim, thing->m_hasWorldBounds, thing->m_stats ? 1 : 0,
-        thing->m_lootEffect ? 1 : 0, thing->CanUse() ? 1 : 0, thing->CanChangeCursor(), object->GetObjectModel() && object->GetObjectModel()->IsLoaded(0, 0) ? thing->CheckRange() : -1, thing->IsTracked() ? 1 : 0,
-        thing->GetInteractDistanceSquared(), packed[0], packed[1], place.m_passengerFlags);
-    Trace("    bounds %.3f %.3f %.3f, %.3f %.3f %.3f; combat %d, mounted %d, immune %d, creator %d, page %d %d %d, lock %d, reaction %d, open %s, close %s", box.b.x, box.b.y, box.b.z, box.t.x, box.t.y, box.t.z, thing->IsUsableInCombat() ? 1 : 0,
-        thing->IsUsableMounted() ? 1 : 0, thing->IsUsableWhileImmune() ? 1 : 0, thing->IsCreatorOnlyUse() ? 1 : 0, thing->GetPageTextID(nullptr), thing->GetPageTextMaterial(), thing->GetPageTextLanguage(),
-        thing->GetLockRec() ? thing->GetLockRec()->m_ID : 0, static_cast<int32_t>(thing->ObjectReaction(ClntObjMgrGetActivePlayerObj())), thing->GetOpenText() ? thing->GetOpenText() : "none", thing->GetCloseText() ? thing->GetCloseText() : "none");
+    Trace("    state %d, pending %d, solid %d, known %d, sparkles %d, use %d, cursor %d, range %d, tracked %d, reaches %.3f, rotation %08X %08X, flags %u", kept.m_displayState, kept.m_pendingAnim, kept.m_solid ? 1 : 0, kept.m_stats ? 1 : 0,
+        kept.m_lootEffect ? 1 : 0, GameObjects::CanUse(thing) ? 1 : 0, GameObjects::GetCursor(thing), object->GetObjectModel() && object->GetObjectModel()->IsLoaded(0, 0) ? static_cast<int32_t>(GameObjects::CheckRange(thing)) : -1, GameObjects::IsTracked(thing) ? 1 : 0,
+        GameObjects::GetInteractDistanceSquared(thing), packed[0], packed[1], place.m_passengerFlags);
+    Trace("    bounds %.3f %.3f %.3f, %.3f %.3f %.3f; combat %d, mounted %d, immune %d, creator %d, page %d %d %d, lock %d, reaction %d, open %s, close %s", box.b.x, box.b.y, box.b.z, box.t.x, box.t.y, box.t.z, GameObjects::IsUsableInCombat(thing) ? 1 : 0,
+        GameObjects::IsUsableMounted(thing) ? 1 : 0, GameObjects::IsUsableWhileImmune(thing) ? 1 : 0, GameObjects::IsCreatorOnlyUse(thing) ? 1 : 0, GameObjects::GetPageTextID(thing), GameObjects::GetPageTextMaterial(thing), GameObjects::GetPageTextLanguage(thing),
+        lock ? lock->m_ID : 0, static_cast<int32_t>(GameObjects::GetReaction(thing, ClntObjMgrGetActivePlayerObj())), open ? open : "none", close ? close : "none");
 }
 
 // ---- What the server holds
@@ -485,10 +489,32 @@ static void Fault(bool ok, const char* format, Args... args) {
     }
 }
 
+// Every game object, in range or not, has the state of one in the box of its entity, and nothing else has.
 static void CheckBoxes() {
+    ObjectMgr* manager = ClntObjMgrGetCurrent();
+
+    if (!manager) {
+        return;
+    }
+
+    uint32_t count = 0;
+
+    for (auto* table : { &manager->m_objects, &manager->m_lazyCleanupObjects }) {
+        for (CGObject_C* object = table->Head(); object; object = table->Next(object)) {
+            const bool isOne = object->IsA(TYPE_GAMEOBJECT);
+            const uint64_t guid = object->m_obj->m_guid.m_guid;
+            const GameObject thing = GameObject::From(object);
+            count += isOne ? 1 : 0;
+            Fault(static_cast<bool>(thing) == isOne, "%016llX has the state of a game object exactly when it is one", guid);
+            Fault(Ecs::BoxOf(object->m_entity, Ecs::BOX_GAME_OBJECT) == (thing ? &thing.State() : nullptr), "%016llX: the box of the game object is the one the object points at", guid);
+        }
+    }
+
+    Fault(Ecs::BoxCount(Ecs::BOX_GAME_OBJECT) == count, "%u boxes of game objects in the world for %u game objects", Ecs::BoxCount(Ecs::BOX_GAME_OBJECT), count);
 }
 
 static void CheckNothingLeft() {
+    Fault(Ecs::BoxCount(Ecs::BOX_GAME_OBJECT) == 0, "%u boxes of game objects are left once the character is out of the world", Ecs::BoxCount(Ecs::BOX_GAME_OBJECT));
     Log("measure: %u checks of the boxes of game objects", s_boxChecks);
 }
 

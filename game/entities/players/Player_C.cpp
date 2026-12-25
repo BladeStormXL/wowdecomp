@@ -45,7 +45,7 @@
 #include "game/data/cache/CGPetition.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/effects/Effect_C.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/units/UnitCombatLog_C.h"
 #include "game/sound/UnitSound_C.h"
@@ -2635,10 +2635,8 @@ void CGPlayer_C::UpdateActiveMoverDisplay(uint32_t time) {
 }
 
 static int32_t TrackingMaskUpdateProc(WOWGUID guid, void* param) {
-    CGObject_C* object = ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__);
-
-    if (object && (object->m_obj->m_type & TYPE_GAMEOBJECT)) {
-        static_cast<CGGameObject_C*>(object)->CheckForPassiveHighlight();
+    if (GameObject object = GameObject::Find(guid)) {
+        GameObjects::CheckForPassiveHighlight(object);
     }
 
     return 1;
@@ -5140,15 +5138,13 @@ int32_t Packet_SMSG_ARENA_TEAM_COMMAND_RESULT(void* param, NETMESSAGE msgId, uin
     return 1;
 }
 
-bool CGPlayer_C::CanTrackObject(CGObject_C* object) {
-    CGGameObject_C* gameObject = static_cast<CGGameObject_C*>(object);
-
-    if (this->IsDeadOrGhost() || (gameObject->m_gameObject->m_typeID != TYPE_FISHINGHOLE && !gameObject->CanUse())) {
+bool CGPlayer_C::CanTrackObject(GameObject object) {
+    if (this->IsDeadOrGhost() || (object.Fields().m_typeID != TYPE_FISHINGHOLE && !GameObjects::CanUse(object))) {
         return false;
     }
 
     uint32_t trackResources = this->IsActivePlayer() ? this->m_player->m_playerTrackResources : 0;
-    LockRec* lock = gameObject->GetLockRec();
+    LockRec* lock = GameObjects::GetLockRec(object);
 
     if (!lock) {
         return false;
@@ -8076,7 +8072,7 @@ static int32_t InteractUpdateProc(WOWGUID guid, void* param) {
     }
 
     if (type & TYPE_GAMEOBJECT) {
-        if (player->CGUnit_C::CanInteract(static_cast<CGGameObject_C*>(object))) {
+        if (player->CGUnit_C::CanInteract(GameObject::From(object))) {
             return 1;
         }
     } else {

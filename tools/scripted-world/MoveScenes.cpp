@@ -5,7 +5,7 @@
 #include "game/ecs/Ecs.h"
 #include "game/data/records/TransportAnimationRec.h"
 #include "game/data/records/VehicleRec.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/manager/CClientObjCreate.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/movement/Movement.h"
@@ -376,7 +376,7 @@ static void Align(Script& script) {
             CGObject_C* object = ObjectOf(thing->guid);
 
             if (object && object->IsA(TYPE_GAMEOBJECT) && (thing->extraFlags & OBJECT_UPDATE_FLAGS::UPDATEFLAG_TRANSPORT)) {
-                static_cast<CGGameObject_C*>(object)->m_transportTimeOffset = 0u - time;
+                GameObjects::SetTransportTimeOffset(GameObject::From(object), 0u - time);
             }
         }
         FoldFrame();

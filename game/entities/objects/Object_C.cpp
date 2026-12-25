@@ -813,7 +813,7 @@ void CGObject_C::SetBlock(int32_t i, uint32_t data) {
             STORM_ASSERT(static_cast<uint32_t>(i) < CGPlayer::TotalFields());
             break;
         case HEIR_TYPE_GAMEOBJECT:
-            STORM_ASSERT(static_cast<uint32_t>(i) < CGGameObject::TotalFields());
+            STORM_ASSERT(static_cast<uint32_t>(i) < GameObjectFields::TotalFields());
             break;
         case HEIR_TYPE_DYNAMICOBJECT:
             STORM_ASSERT(static_cast<uint32_t>(i) < DynamicObjectFields::TotalFields());

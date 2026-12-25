@@ -85,7 +85,7 @@
 #include "game/network/connection/NetClient.h"
 #include "game/entities/corpses/Corpses.h"
 #include "game/entities/effects/Effect_C.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/items/Items.h"
 #include "game/ui/loot/LootRoll.h"
 #include "game/entities/effects/Missile_C.h"
@@ -1123,7 +1123,7 @@ void ClientInitializeGame(uint32_t mapId, C3Vector position) {
     CGObject_C::Initialize();
     SpellTableInitialize();
     CGUnit_C::Initialize();
-    CGGameObject_C::Initialize();
+    GameObjects::Initialize();
     PlayerClientInitialize();
     CGPlayer_C::Initialize();
     Items::Initialize();
@@ -1413,7 +1413,7 @@ void ClientDestroyGame(int32_t charSelect, int32_t resumeGlue, int32_t loginErro
     LootDestroy();
     SpellTableDestroy();
     CGUnit_C::Shutdown();
-    CGGameObject_C::Shutdown();
+    GameObjects::Shutdown();
     CGObject_C::Shutdown();
     MovementDestroy();
     LootRollShutdown();
