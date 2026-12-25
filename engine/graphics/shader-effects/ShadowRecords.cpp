@@ -102,8 +102,14 @@ BuildingSunMaps FindSunMaps(const C44Matrix& view) {
     }
 
     static_assert(CShadowCache::NUM_MAPS == BuildingSunMaps::MOST);
-    sun.count = rule == GXVK_SHADOW_NEAR ? 1 : CShadowCache::NUM_MAPS;
-    sun.isFirstForMoving = rule == GXVK_SHADOW_BANDS;
+    const bool fitted = rule != GXVK_SHADOW_NEAR && CShadowCache::IsFitted();
+    sun.count = rule == GXVK_SHADOW_NEAR ? 1 : fitted ? CShadowCache::s_mapCount : CShadowCache::NUM_MAPS;
+    sun.isFirstForMoving = rule == GXVK_SHADOW_BANDS && !fitted;
+    sun.isWhole = fitted;
+
+    if (fitted) {
+        std::copy_n(std::begin(CShadowCache::s_splits), sun.count, sun.farthest.begin());
+    }
 
     for (uint32_t map = 0; map < sun.count; map++) {
         const HTEXTURE texture = OutsideMap(map);

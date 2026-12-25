@@ -21,6 +21,10 @@ struct SunMapsView {
     uint32_t count = 0;
     /// The first holds what moves alone, and the second what does not.
     bool isFirstForMoving = false;
+    /// Each map holds all that casts a shadow in its part of the world: a layer is its map and nothing else.
+    bool isWhole = false;
+    /// The distance along the view up to which each is read. 0: up to where the map ends in the view.
+    std::array<float, MOST> farthest = {};
 };
 
 /**

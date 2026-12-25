@@ -5,6 +5,7 @@
 #include "engine/console/Types.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/ScreenPassRenderer.h"
+#include "engine/graphics/shader-effects/ShadowCache.h"
 #include "engine/models/M2Scene.h"
 #include "game/world/World.h"
 #include "game/world/WorldParam.h"
@@ -36,10 +37,12 @@ ModernPrograms::PassSettings ReadSettings() {
     settings.ssao = Number(s_ssao, 4);
     settings.ssaoBlur = Number(s_ssaoBlur, 2);
     // Without maps of the sun there is nothing for the mask to read.
-    settings.shadowMaps = s_shadowMode->m_intValue > 0 && CWorldParam::cvar_extShadowQuality->m_intValue > 0 ? ModernPrograms::MAX_SHADOW_MAPS : 0;
+    const bool fitted = CShadowCache::IsFitted();
+    const uint32_t maps = fitted ? CShadowCache::s_mapCount : ModernPrograms::MAX_SHADOW_MAPS;
+    settings.shadowMaps = s_shadowMode->m_intValue > 0 && CWorldParam::cvar_extShadowQuality->m_intValue > 0 ? maps : 0;
     settings.shadowBlendCascades = s_shadowBlendCascades->m_intValue != 0;
-    // The shadow maps of the client leave no margin around what they hold for the wider read.
-    settings.shadowSoft = false;
+    // Only the maps fitted to the view leave a margin around what they hold for the wider read.
+    settings.shadowSoft = fitted && CShadowCache::s_fit.soft;
     // One light is the sun.
     settings.localLights = s_localLights->m_intValue != 0 && CWorldParam::cvar_maxLights->m_intValue > 1;
     settings.lightFormat = s_lightBufferPacked->m_intValue ? ModernPrograms::LightImageFormat::Packed : ModernPrograms::LightImageFormat::Float16;
