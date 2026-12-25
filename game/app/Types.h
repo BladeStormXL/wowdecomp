@@ -17,7 +17,6 @@ struct DefaultSettings {
     bool animatingDoodads;
     bool trilinear;
     uint8_t unused_0012[2];
-    uint32_t numLights;
     bool specularity;
     bool unk_0019;
     bool specular;
