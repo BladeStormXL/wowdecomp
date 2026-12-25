@@ -396,6 +396,33 @@ void MakeLanes(const std::vector<int32_t>& spells, float width) {
     }
 }
 
+Thing MakeArea(uint64_t guid, uint32_t spell, uint64_t caster, const float* place, uint32_t castTime) {
+    Thing area;
+    area.guid = guid;
+    area.typeId = ID_DYNAMICOBJECT;
+    area.place.x = place[0];
+    area.place.y = place[1];
+    area.place.z = place[2];
+    area.SetGuid(F_GUID, guid).Set(F_TYPE, TYPE_OBJECT | TYPE_DYNAMICOBJECT).Set(F_ENTRY, spell).SetFloat(F_SCALE, 1.0f);
+    area.SetGuid(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_CASTER, caster).Set(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_BYTES, 1);
+    area.Set(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_SPELLID, spell).SetFloat(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_RADIUS, 8.0f);
+    area.Set(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_CASTTIME, castTime);
+    return area;
+}
+
+/// What an area started that is not over yet, or of it only the models that are in the map.
+uint32_t OfAreas(bool shown) {
+    uint32_t count = 0;
+
+    for (const CEffect* effect = CEffect::FirstOrphan(); effect; effect = effect->m_next) {
+        if (effect->m_newerName || effect->m_newerEvent || effect->m_newerCaster) {
+            count += !shown || (effect->m_mapEntity && effect->m_model && effect->m_model->IsLoaded(0, 0)) ? 1 : 0;
+        }
+    }
+
+    return count;
+}
+
 void SendLanes() {
     Update update;
 
@@ -450,7 +477,8 @@ static void SceneSpellVisualShow(Script& script) {
     script.When("they are there", LanesThere, 20000, DescribeLanes);
 
     // -moment: what is held for the picture. "cast": a cast of a minute. "missile" and "impact": the spell goes every
-    // 1.2 s. "state": the aura of the spell on the target. "channel": a channel of a minute. Each for -hold ms.
+    // 1.2 s. "state": the aura of the spell on the target. "area": its area on the ground. "channel": a channel of a
+    // minute. Each for -hold ms.
     const std::string moment = Option("moment", "cast");
     const uint32_t hold = static_cast<uint32_t>(atoi(Option("hold", "30000")));
 
@@ -499,6 +527,22 @@ static void SceneSpellVisualShow(Script& script) {
                 SendAuras(lane.target.guid, { { 0, 0, 0, 0, 0, 0, 0 } }, false);
             }
         });
+    } else if (moment == "area") {
+        script.After(1500, "the area of each spell lies between its caster and its target", [] {
+            for (size_t index = 0; index < s_lanes.size(); index++) {
+                const Lane& lane = s_lanes[index];
+                const float place[3] = { (lane.caster.place.x + lane.target.place.x) / 2.0f, (lane.caster.place.y + lane.target.place.y) / 2.0f, lane.caster.place.z };
+                Update().Create(MakeArea(0xF100000000000100ull + index, lane.spell, lane.caster.guid, place, ClockNow())).Send();
+            }
+        });
+        script.After(hold, "the areas are held, then taken away", [] {
+            Check(OfAreas(true) > 0, "models of the areas are in the map: %u", OfAreas(true));
+
+            for (size_t index = 0; index < s_lanes.size(); index++) {
+                SendDestroy(0xF100000000000100ull + index, false);
+            }
+        });
+        script.When("nothing of them is left", [] { return OfAreas(false) == 0; }, 8000);
     } else {
         script.After(1500, "each caster channels the spell for a minute", [] {
             for (Lane& lane : s_lanes) {
@@ -530,7 +574,7 @@ static void SceneSpellVisualShow(Script& script) {
     StepsQuit(script);
 }
 
-static SceneEntry s_spellVisualShow("spell-visual-show", "the spells of -spells, each by a caster on a target, held at the moment of -moment (cast, missile, impact, state, channel) for a picture", SceneSpellVisualShow);
+static SceneEntry s_spellVisualShow("spell-visual-show", "the spells of -spells, each by a caster on a target, held at the moment of -moment (cast, missile, impact, state, area, channel) for a picture", SceneSpellVisualShow);
 
 // ---- Scene "spell-visual-cases"
 
@@ -994,34 +1038,6 @@ void SendGoAt(uint64_t caster, uint8_t castCount, uint32_t spell, const std::vec
     out.Send(SMSG_SPELL_GO);
 }
 
-Thing MakeArea(uint64_t guid, uint32_t spell, const float* place, uint32_t castTime) {
-    Thing area;
-    area.guid = guid;
-    area.typeId = ID_DYNAMICOBJECT;
-    area.place = s_cases.a.place;
-    area.place.x = place[0];
-    area.place.y = place[1];
-    area.place.z = place[2];
-    area.SetGuid(F_GUID, guid).Set(F_TYPE, TYPE_OBJECT | TYPE_DYNAMICOBJECT).Set(F_ENTRY, spell).SetFloat(F_SCALE, 1.0f);
-    area.SetGuid(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_CASTER, s_cases.a.guid).Set(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_BYTES, 1);
-    area.Set(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_SPELLID, spell).SetFloat(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_RADIUS, 8.0f);
-    area.Set(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_CASTTIME, castTime);
-    return area;
-}
-
-/// What an area started that is not over yet, and of it the models that are in the map.
-uint32_t OfAreas(bool shown) {
-    uint32_t count = 0;
-
-    for (const CEffect* effect = CEffect::FirstOrphan(); effect; effect = effect->m_next) {
-        if (effect->m_newerName || effect->m_newerEvent || effect->m_newerCaster) {
-            count += !shown || (effect->m_mapEntity && effect->m_model && effect->m_model->IsLoaded(0, 0)) ? 1 : 0;
-        }
-    }
-
-    return count;
-}
-
 } // namespace
 
 static void SceneSpellVisualRules(Script& script) {
@@ -1035,10 +1051,10 @@ static void SceneSpellVisualRules(Script& script) {
     script.When("they are there", [] { return HasObject(s_cases.a.guid) && HasObject(s_cases.b.guid) && HasObject(s_cases.c.guid) && HasObject(s_cases.d.guid); }, 20000, [] {
         FindCases();
         FindRules();
-        // Ahead of the character, away from the four.
+        // Ahead of the character, in sight, away from the four.
         const float ahead[2] = { std::cos(PLACE[3]), std::sin(PLACE[3]) };
-        s_rules.place[0] = PLACE[0] + ahead[0] * 11.0f;
-        s_rules.place[1] = PLACE[1] + ahead[1] * 11.0f;
+        s_rules.place[0] = PLACE[0] + ahead[0] * 5.0f;
+        s_rules.place[1] = PLACE[1] + ahead[1] * 5.0f;
         s_rules.place[2] = PLACE[2];
 
         // The runs have the sound off, and a sound that does not start leaves no effect. The output is none either way.
@@ -1173,7 +1189,7 @@ static void SceneSpellVisualRules(Script& script) {
 
     // ---- An area: a dynamic object.
     script.After(500, "an area", [] {
-        s_rules.ground = MakeArea(0xF100000000000077ull, s_rules.area, s_rules.place, ClockNow());
+        s_rules.ground = MakeArea(0xF100000000000077ull, s_rules.area, s_cases.a.guid, s_rules.place, ClockNow());
         Update().Create(s_rules.ground).Send();
     });
     script.After(4000, "the area after 4 s", [] {
@@ -1186,8 +1202,7 @@ static void SceneSpellVisualRules(Script& script) {
         if (s_rules.thrownArea) {
             const uint32_t now = ClockNow();
             SendGoAt(s_cases.d.guid, 1, s_rules.thrownArea, {}, {}, s_rules.place, now);
-            s_rules.ground = MakeArea(0xF100000000000078ull, s_rules.thrownArea, s_rules.place, now);
-            s_rules.ground.SetGuid(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_CASTER, s_cases.d.guid);
+            s_rules.ground = MakeArea(0xF100000000000078ull, s_rules.thrownArea, s_cases.d.guid, s_rules.place, now);
             Update().Create(s_rules.ground).Send();
         }
     });
