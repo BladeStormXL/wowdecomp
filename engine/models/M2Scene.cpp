@@ -757,6 +757,21 @@ void CM2Scene::SelectLights(CM2Lighting* lighting) {
     }
 }
 
+void CM2Scene::GatherPointLights(std::vector<const CM2Light*>& lights) const {
+    const auto gather = [&lights](const CM2Light* light, const auto& isOfNow) {
+        for (; light; light = light->m_lightNext) {
+            if (light->m_visible && light->m_type == M2LIGHT_POINT && isOfNow(*light)) {
+                lights.push_back(light);
+            }
+        }
+    };
+    gather(this->m_lightList, [](const CM2Light&) { return true; });
+
+    for (uint32_t i = 0; this->m_lightGrid && i < 64 * 64; i++) {
+        gather(this->m_lightGrid[i], [this](const CM2Light& light) { return !light.m_scene || light.m_stamp == this->m_frameStamp; });
+    }
+}
+
 void CM2Scene::SetProjectPositionCallback(int32_t (*callback)(const C3Vector&, float&, void*), void* param) {
     this->m_projectPositionCallback = callback;
     this->m_projectPositionParam = param;

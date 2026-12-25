@@ -42,3 +42,5 @@ wowdecomp_add_hlsl(Gx world-programs/GroundLighting.hlsl ENTRY GroundShadowPs PR
 wowdecomp_add_hlsl(Gx world-programs/GroundLighting.hlsl ENTRY GroundLampsVs PROFILE vs_6_6)
 wowdecomp_add_hlsl(Gx world-programs/GroundLighting.hlsl ENTRY GroundLampsPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(Gx world-programs/GroundMove.hlsl ENTRY GroundMove PROFILE cs_6_6)
+wowdecomp_add_hlsl(Gx world-programs/SunMaps.hlsl ENTRY SunMapVs PROFILE vs_6_6)
+wowdecomp_add_hlsl(Gx world-programs/SunMaps.hlsl ENTRY SunMapPs PROFILE ps_6_6)

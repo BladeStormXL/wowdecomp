@@ -58,6 +58,8 @@ struct Image {
     VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
     VkPipelineStageFlags2 stages = VK_PIPELINE_STAGE_2_NONE;
     VkAccessFlags2 access = VK_ACCESS_2_NONE;
+    /// Grows with each Transition for a write: while it stays, the image holds what it held.
+    uint64_t writes = 0;
 };
 
 enum class BufferMemory {
@@ -77,8 +79,10 @@ struct ImageDesc {
     uint32_t height = 1;
     uint32_t mips = 1;
     bool cube = false;
-    /// More than one: an array of images, and the view is of the array. Not for a cube nor for a target.
+    /// More than one: an array of images, and the view is of the array. Not for a cube, and 6 at most for a target, which has a view of each.
     uint32_t layers = 1;
+    /// It has three dimensions, and is one texel deep: for a program that wants such a picture where there is nothing to show.
+    bool volume = false;
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
     VkImageUsageFlags usage = 0;
     /// The image is one side of a resolve that averages light, not the numbers that stand for it.

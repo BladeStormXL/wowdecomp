@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include "engine/graphics/device/vulkan/ProgramNeeds.h"
 
 namespace GxVk {
 
@@ -16,11 +17,6 @@ static bool IsRefused([[maybe_unused]] bool canBeRefused, [[maybe_unused]] const
 #else
     return false;
 #endif
-}
-
-/// The rest of the description is the same for all of them.
-static bool Same(const PipelineDesc& a, const PipelineDesc& b) {
-    return a.vertex == b.vertex && a.pixel == b.pixel && a.samples == b.samples && a.colorFormat == b.colorFormat && a.depthFormat == b.depthFormat;
 }
 
 GroundPipelines::~GroundPipelines() {
@@ -44,7 +40,7 @@ void GroundPipelines::Destroy() {
 
     // What was made and not taken belongs to nobody else yet.
     for (Entry& entry : this->m_entries) {
-        if (!LacksMemory(entry.result.result)) {
+        if (entry.spirv.empty() && !LacksMemory(entry.result.result)) {
             this->Take(entry);
         }
     }
@@ -56,7 +52,7 @@ void GroundPipelines::Destroy() {
 }
 
 VkPipeline GroundPipelines::Get(const PipelineDesc& desc, bool* refused) {
-    auto entry = std::find_if(this->m_entries.begin(), this->m_entries.end(), [&desc](const Entry& other) { return !other.compute && Same(other.desc, desc); });
+    auto entry = std::find_if(this->m_entries.begin(), this->m_entries.end(), [&desc](const Entry& other) { return !other.compute && other.spirv.empty() && other.desc == desc; });
 
     if (entry == this->m_entries.end()) {
         this->m_entries.emplace_back().desc = desc;
@@ -86,6 +82,23 @@ VkPipeline GroundPipelines::GetCompute(const Program* program) {
     return this->Take(*entry);
 }
 
+std::optional<const Program*> GroundPipelines::GetProgram(std::span<const uint32_t> spirv) {
+    const auto entry = std::ranges::find_if(this->m_entries, [spirv](const Entry& other) { return !other.spirv.empty() && other.spirv.data() == spirv.data(); });
+
+    if (entry == this->m_entries.end()) {
+        this->m_entries.emplace_back().spirv = spirv;
+        this->Ask(this->m_entries.back());
+        return std::nullopt;
+    }
+
+    if (!entry->ready) {
+        const std::lock_guard lock(this->m_mutex);
+        entry->ready = entry->made;
+    }
+
+    return entry->ready ? std::optional(entry->program) : std::nullopt;
+}
+
 uint32_t GroundPipelines::Waiting() const {
     const std::lock_guard lock(this->m_mutex);
     return static_cast<uint32_t>(std::count_if(this->m_entries.begin(), this->m_entries.end(), [](const Entry& entry) { return !entry.ready && !entry.made; }));
@@ -97,7 +110,7 @@ VkPipeline GroundPipelines::Take(Entry& entry) {
 
         if (entry.made && LacksMemory(entry.result.result)) {
             if (!entry.lacked++) {
-                Check(entry.result.result, "vkCreateGraphicsPipelines or vkCreateComputePipelines (ground)");
+                Check(entry.result.result, "vkCreateGraphicsPipelines or vkCreateComputePipelines (drawn with programs of others)");
             } else if (entry.lacked > LACK_CALLS) {
                 entry.lacked = 0;
                 entry.made = false;
@@ -150,6 +163,15 @@ void GroundPipelines::Run() {
         Entry& entry = *this->m_queue.front();
         this->m_queue.pop_front();
         lock.unlock();
+
+        if (!entry.spirv.empty()) {
+            const bool canRun = HasNeeds(this->m_pipelines->GetFeatures(), entry.spirv);
+            entry.program = canRun ? this->m_pipelines->GetProgram(entry.spirv.data(), entry.spirv.size_bytes(), "main", nullptr, 0) : nullptr;
+            lock.lock();
+            entry.made = true;
+            continue;
+        }
+
         const Pipelines::Made made = entry.compute ? this->m_pipelines->MakeCompute(entry.compute)
             : IsRefused(entry.canBeRefused, entry.desc) ? Pipelines::Made{ VK_NULL_HANDLE, VK_ERROR_UNKNOWN } : this->m_pipelines->Make(entry.desc);
         lock.lock();

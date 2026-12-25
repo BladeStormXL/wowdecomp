@@ -202,6 +202,10 @@ CVar* CWorldParam::cvar_modernModels;
 
 CVar* CWorldParam::cvar_modernGroundLightScale;
 
+CVar* CWorldParam::cvar_modernBuildingReflections;
+
+CVar* CWorldParam::cvar_modernBuildingLayers;
+
 CVar* CWorldParam::cvar_hwPCF;
 
 CVar* CWorldParam::cvar_extShadowQuality;
@@ -686,6 +690,8 @@ void CWorldParam::Initialize() {
     CWorldParam::cvar_objectFadeZFill = CVar::Register("objectFadeZFill", "Fade objects using ZFill pass ", CVAR_FLAGS::CVAR_ARCHIVE, "0", CWorldParam::ObjectFadeZFillCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_environmentDetail = CVar::Register("environmentDetail", "Environment detail", CVAR_FLAGS::CVAR_ARCHIVE, "1.0", CWorldParam::EnvironmentDetailCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_hwPCF = CVar::Register("hwPCF", "Hardware PCF Filtering", CVAR_FLAGS::CVAR_ARCHIVE, "1", CWorldParam::HWPCFCallback, CATEGORY_GRAPHICS, false, nullptr, false);
+    CWorldParam::cvar_modernBuildingReflections = CVar::Register("modernBuildingReflections", "The metal and the glass of the newer buildings show what is around (0-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    CWorldParam::cvar_modernBuildingLayers = CVar::Register("modernBuildingLayers", "The walls of the newer buildings have all of their textures, or the first one alone (0-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_extShadowQuality = CVar::Register("extShadowQuality", "Quality of exterior shadows (0-5)", CVAR_FLAGS::CVAR_ARCHIVE, "0", CWorldParam::ExtShadowQualityCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_projectedTextures = CVar::Register("projectedTextures", "Projected Textures", CVAR_FLAGS::CVAR_ARCHIVE, "0", CWorldParam::ProjectedTexturesCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_gxTextureCacheSize = CVar::Register("gxTextureCacheSize", "GX Texture Cache Size", CVAR_FLAGS::CVAR_ARCHIVE, "0", CWorldParam::GxTextureCacheSizeCallback, CATEGORY_GRAPHICS, false, nullptr, false);

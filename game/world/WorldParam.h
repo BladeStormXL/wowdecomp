@@ -42,6 +42,8 @@ class CWorldParam {
     /// CMap::LoadModelsByNumber reads it when a map is loaded.
     static CVar* cvar_modernModels;
     static CVar* cvar_modernGroundLightScale;
+    static CVar* cvar_modernBuildingReflections;
+    static CVar* cvar_modernBuildingLayers;
 
     static bool BspCacheCallback(CVar* var, const char* oldValue, const char* value, void* arg);
     static bool CloudLODCallback(CVar* var, const char* oldValue, const char* value, void* arg);

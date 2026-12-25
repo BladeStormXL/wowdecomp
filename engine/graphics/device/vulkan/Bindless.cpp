@@ -180,12 +180,14 @@ void Bindless::DestroySet() {
 
 bool Bindless::CreateRecordsLayout() {
     constexpr VkShaderStageFlags STAGES = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
-    const VkDescriptorSetLayoutBinding bindings[2] = {
+    const VkDescriptorSetLayoutBinding bindings[] = {
         { GXVK_PIXEL_RECORDS_BINDING, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, STAGES, nullptr },
+        { LAMPS_BINDING, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr },
+        { LAMP_CELLS_BINDING, VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr },
         { GXVK_VERTEX_RECORDS_BINDING, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, STAGES, nullptr },
     };
     VkDescriptorSetLayoutCreateInfo setLayout = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
-    setLayout.bindingCount = 2;
+    setLayout.bindingCount = static_cast<uint32_t>(std::size(bindings));
     setLayout.pBindings = bindings;
 
     if (!Check(vkCreateDescriptorSetLayout(this->m_context->m_device, &setLayout, nullptr, &this->m_recordsSetLayout), "vkCreateDescriptorSetLayout")) {

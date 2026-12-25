@@ -2,7 +2,6 @@
 #include "engine/base/Jobs.h"
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/vulkan/DrawState.h"
-#include "engine/graphics/device/vulkan/GameFile.h"
 #include "engine/graphics/device/vulkan/PlayerGroundPrograms.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/storm/storm.h"
@@ -11,7 +10,7 @@ using namespace GxVk;
 
 void GroundRendererVulkan::Create() {
     if (!this->m_players) {
-        this->m_players = MakePlayerGroundPrograms(std::make_shared<TranslatedPrograms>(ReadGameFile, "Cache\\Vulkan\\Programs"));
+        this->m_players = MakePlayerGroundPrograms(this->m_device.m_translated);
         this->m_ground.SetPrograms(this->m_ownAlone ? nullptr : this->m_players);
     }
 

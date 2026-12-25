@@ -513,6 +513,11 @@ void WorldTables::DestroyTexture(uint32_t number) {
     }
 }
 
+uint32_t WorldTables::TextureSlot(uint32_t number) {
+    const std::lock_guard lock(this->m_mutex);
+    return number < this->m_textures.size() ? this->m_textures[number] : 0;
+}
+
 void WorldTables::SetTexture(uint32_t number, uint32_t slot) {
     const std::lock_guard lock(this->m_mutex);
     const uint32_t before = this->m_textures[number];

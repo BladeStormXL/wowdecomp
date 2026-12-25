@@ -694,9 +694,6 @@ std::vector<uint32_t> TranslateHere(const Bytes& program) {
 void CheckNeeds(const Made& made) {
     Features all = {};
     all.dynamicImageIndexing = true;
-    all.sampleRateShading = true;
-    Features noSamples = all;
-    noSamples.sampleRateShading = false;
     Features noIndexing = all;
     noIndexing.dynamicImageIndexing = false;
     const std::vector<uint32_t> samples = TranslateHere(made.needsSamples);
@@ -705,9 +702,10 @@ void CheckNeeds(const Made& made) {
     const auto with = [](spv::Capability capability) {
         return std::vector<uint32_t>{ spv::MagicNumber, 0x10600, 0, 1, 0, 2u << 16 | static_cast<uint32_t>(spv::Op::OpCapability), static_cast<uint32_t>(capability) };
     };
-    Expect(!samples.empty() && HasNeeds(all, samples) && !HasNeeds(noSamples, samples) && HasNeeds(noSamples, plain), "a program that runs for each sample needs a card that does");
+    Expect(!samples.empty() && HasNeeds(all, samples) && HasNeeds(all, plain) && HasNeeds(all, with(spv::Capability::InterpolationFunction)),
+        "every device has what a program needs that runs for each sample, or takes its values between the vertices where it wants");
     const std::vector<uint32_t> indexing = with(spv::Capability::SampledImageArrayDynamicIndexing);
-    Expect(HasNeeds(all, indexing) && !HasNeeds(noIndexing, indexing), "so does one that chooses its pictures");
+    Expect(HasNeeds(all, indexing) && !HasNeeds(noIndexing, indexing) && HasNeeds(noIndexing, samples), "one that chooses its pictures needs a card that lets it");
     Expect(!waves.empty() && !HasNeeds(all, waves) && !HasNeeds(all, {}), "one that needs what no device of ours asks for is never made");
 }
 

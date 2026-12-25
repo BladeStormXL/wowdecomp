@@ -236,7 +236,11 @@ void WorldRendererVulkan::FinishStandIns() {
 }
 
 uint32_t WorldRendererVulkan::GroundSampler(bool repeats) const {
-    return repeats ? this->m_device.ISampler(this->m_filter, true, true, this->m_anisotropy, false) : this->m_device.ISampler(GxTex_Linear, false, false, 1, false);
+    return repeats ? this->MaterialSampler(true, true) : this->m_device.ISampler(GxTex_Linear, false, false, 1, false);
+}
+
+uint32_t WorldRendererVulkan::MaterialSampler(bool wrapU, bool wrapV) const {
+    return this->m_device.ISampler(this->m_filter, wrapU, wrapV, this->m_anisotropy, false);
 }
 
 bool WorldRendererVulkan::CanRecord() {

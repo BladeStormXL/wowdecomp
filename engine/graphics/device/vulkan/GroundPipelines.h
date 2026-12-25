@@ -3,14 +3,16 @@
 #include <condition_variable>
 #include <deque>
 #include <mutex>
+#include <optional>
+#include <span>
 #include <thread>
 #include "engine/graphics/device/vulkan/Pipelines.h"
 
 namespace GxVk {
 
 /**
- * The pipelines of the ground, made by a thread of their own: some of the newer programs take the driver tens of milliseconds. The
- * thread starts with the first one. Get is where all of them are asked for.
+ * The pipelines of the ground, or of the newer buildings, made by a thread of their own: some of the newer programs take the driver tens
+ * of milliseconds. The thread starts with the first one. Get is where all of them are asked for.
  */
 class GroundPipelines {
     public:
@@ -29,8 +31,16 @@ class GroundPipelines {
      */
     VkPipeline Get(const PipelineDesc& desc, bool* refused = nullptr);
     VkPipeline GetCompute(const Program* program);
+    /**
+     * The program of a SPIR-V module of others, entry point "main", made by the same thread: these are large, and the driver takes
+     * milliseconds to read one. On the main thread. It never waits.
+     *
+     * @param spirv  the words stay where they are as long as this object lives: the same place is the same program
+     * @return nothing while it is on its way; null when the device lacks what the module needs, or its driver refuses it
+     */
+    std::optional<const Program*> GetProgram(std::span<const uint32_t> spirv);
 
-    /// Pipelines asked for that are not there yet.
+    /// Programs and pipelines asked for that are not there yet.
     uint32_t Waiting() const;
 
     private:
@@ -38,6 +48,9 @@ class GroundPipelines {
         /// Without programs for a compute pipeline.
         PipelineDesc desc;
         const Program* compute = nullptr;
+        /// Not empty for a program alone, which is `program` once it is made.
+        std::span<const uint32_t> spirv;
+        const Program* program = nullptr;
         /// Whoever asked first has another one to draw with.
         bool canBeRefused = false;
         /// Of the main thread alone.

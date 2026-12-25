@@ -23,6 +23,7 @@ class Releases {
     void Add(const Buffer& buffer);
     void Add(const Image& image);
     void Add(VkImageView view);
+    void Add(VkBufferView view);
     void Add(VkPipeline pipeline);
     /// Something else to do in its turn, on the thread.
     void Add(std::function<void()> work);

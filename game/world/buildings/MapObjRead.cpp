@@ -61,6 +61,8 @@ struct BuildingGroupLoad {
     std::unique_ptr<BuildingGroup> group;
     /// See CMapObjGroup::lampColors.
     std::vector<CImVector> lampColors;
+    /// See CMapObjGroup::doorColors.
+    std::vector<CImVector> doorColors;
     ReadReport report;
 
     void Parse() {
@@ -70,6 +72,15 @@ struct BuildingGroupLoad {
 
             if (this->group) {
                 this->lampColors = BuildingLampColors(this->rootLights, *this->group);
+
+                // Without the fade toward the doors those of the vertices stay what the file has.
+                const bool fades = this->facts.filesByNumber && !(this->facts.flags & BuildingRoot::NO_VERTEX_ATTENUATION);
+
+                if (fades && this->group->transBatchCount && !this->group->colors.empty()) {
+                    const std::span<const CImVector> colors = this->group->colors;
+                    const std::span<const CImVector> atDoors = colors.first(size_t{ this->group->batches[this->group->transBatchCount - 1].vertexEnd } + 1);
+                    this->doorColors.assign(atDoors.begin(), atDoors.end());
+                }
             }
 
             this->parsed = true;
@@ -447,6 +458,7 @@ void CMapObjGroup::Attach(std::unique_ptr<BuildingGroup> read) {
     mapObj->m_mapObjGroupList.LinkToTail(this);
 
     this->data = read ? std::move(read) : std::make_unique<BuildingGroup>();
+    mapObj->AddLamps(*this->data);
 
     // The device draws with corners of 16 bits. A group with more vertices than those can name answers the lines, and
     // is not drawn: its batches are set aside.
@@ -613,6 +625,7 @@ void CMapObjGroup::AsyncPostloadCallback(void* arg) {
     mapObjGroup->asyncLoadLink.Unlink();
 
     mapObjGroup->lampColors = std::move(load->lampColors);
+    mapObjGroup->doorColors = std::move(load->doorColors);
     mapObjGroup->Attach(std::move(load->group));
 }
 

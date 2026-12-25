@@ -25,6 +25,7 @@
 #include "game/world/World.h"
 #include "game/world/buildings/BuildingAmbient.h"
 #include "game/world/buildings/BuildingData.h"
+#include "game/world/buildings/BuildingScene.h"
 #include "game/world/buildings/CMapObj.h"
 #include "game/world/buildings/MapObjDef.h"
 #include "game/world/buildings/MapObjGroup.h"
@@ -55,10 +56,17 @@ struct SeenThrough {
     uint32_t group;
     WorldDraw draw;
     GxVk::InstanceGpu instance;
+    BuildingPart part;
 };
 
 /** What is drawn while the program of a surface is not ready: it reads the same record, and no more than its first texture. */
 constexpr uint32_t PLAIN = GXVK_FORMULA_BUILDING_ONE_LAYER;
+
+/** Of a placed building: the record of our own programs, and the place in the scene of the player's. */
+struct PlacedNumbers {
+    uint32_t object = 0;
+    uint32_t place = 0;
+};
 
 /** What the visible buildings of a frame have in common. */
 struct BuildingsInView {
@@ -71,13 +79,19 @@ struct BuildingsInView {
     uint32_t view = 0;
     ShadowNumbers shadows;
     /// By placed building.
-    std::unordered_map<const CMapObjDef*, uint32_t> objects;
+    std::unordered_map<const CMapObjDef*, PlacedNumbers> objects;
     /// The instance of a draw has the same place in its list.
     std::vector<WorldDraw> draws;
     std::vector<GxVk::InstanceGpu> instances;
     std::vector<SeenThrough> seenThrough;
+    /// The programs of the player's files are asked: the scene is for them, and the parts are draws, then seenThrough.
+    bool hasScene = false;
+    BuildingScene scene;
+    std::vector<BuildingPart> parts;
     /// The instance of the first of seenThrough, once they wait for DrawSeenThrough. 0: they are not to be drawn.
     uint32_t firstSeenThrough = 0;
+    /// The part of the first of seenThrough.
+    uint32_t firstPartSeenThrough = 0;
 };
 
 struct Placed {
@@ -88,11 +102,14 @@ struct Placed {
     uint32_t place = 0;
     /// The settings that were added for the group, with fog and without. 0: not yet.
     uint32_t lights[LIGHTINGS][2] = {};
+    /// Those of the scene, and one more: 0 is not yet.
+    uint32_t sceneLights[LIGHTINGS] = {};
 };
 
 BuildingsInView s_frame;
 Placed s_placed;
 bool s_enabled = true;
+bool s_playersPrograms = true;
 
 void Set(GxVk::float3& target, const C3Vector& value) {
     target[0] = value.x;
@@ -120,6 +137,12 @@ bool PrepareFrame(WorldRenderer& renderer) {
         s_frame.view = renderer.AddView(record);
         // Where they have no room the walls are drawn without shadows, for one frame.
         s_frame.shadows = AddShadowRecords(renderer, view);
+        BuildingRenderer* const players = s_playersPrograms ? g_theGxDevicePtr->Buildings() : nullptr;
+        s_frame.hasScene = players && players->HasPrograms();
+
+        if (s_frame.hasScene) {
+            s_frame.scene.Open(view);
+        }
     }
 
     return s_frame.view != 0;
@@ -149,25 +172,33 @@ void WithShadowAndWithout(uint32_t formula, EGxBlend blend, Function&& function)
     }
 }
 
+C44Matrix RelativeToCamera(const CMapObjDef& def) {
+    const C3Vector& camera = CWorldScene::s_activeWorldView;
+    C44Matrix toWorld = def.mat;
+    toWorld.d0 -= camera.x;
+    toWorld.d1 -= camera.y;
+    toWorld.d2 -= camera.z;
+    return toWorld;
+}
+
 /** The placed building, relative to the camera. */
-uint32_t FindObject(WorldRenderer& renderer, const CMapObjDef& def) {
-    uint32_t& number = s_frame.objects[&def];
+PlacedNumbers FindObject(WorldRenderer& renderer, const CMapObjDef& def) {
+    PlacedNumbers& numbers = s_frame.objects[&def];
 
-    if (!number) {
-        const C3Vector& camera = CWorldScene::s_activeWorldView;
-        C44Matrix toWorld = def.mat;
-        toWorld.d0 -= camera.x;
-        toWorld.d1 -= camera.y;
-        toWorld.d2 -= camera.z;
-
+    if (!numbers.object) {
+        const C44Matrix toWorld = RelativeToCamera(def);
         GxVk::ObjectGpu record = {};
         SetRows(record.toWorld, toWorld);
         record.scale = C3Vector(toWorld.a0, toWorld.a1, toWorld.a2).Mag();
         record.color = UINT32_MAX;
-        number = renderer.AddObjects({ &record, 1 });
+        numbers.object = renderer.AddObjects({ &record, 1 });
+
+        if (s_frame.hasScene) {
+            numbers.place = s_frame.scene.AddPlace(toWorld);
+        }
     }
 
-    return number;
+    return numbers;
 }
 
 void SetFog(GxVk::LightGpu& light, bool fogged, bool inside) {
@@ -262,6 +293,24 @@ uint32_t FindLight(WorldRenderer& renderer, const CMapObjGroup& group, LIGHTING 
     return number;
 }
 
+uint32_t FindSceneLight(const CMapObjGroup& group, LIGHTING lighting) {
+    uint32_t& number = s_placed.sceneLights[lighting];
+
+    if (!number) {
+        BuildingScene::GroupLight light;
+        light.room = BuildingAmbient(*group.parent->root, *group.data, static_cast<uint32_t>(s_placed.def->doodadSet));
+        light.isWindow = lighting == INSIDE_WINDOW || lighting == BETWEEN_WINDOW;
+        light.isBetween = lighting >= BETWEEN;
+        light.isUnlit = lighting == OUTSIDE_UNLIT || lighting == BETWEEN_UNLIT;
+        light.isLitAsOutside = lighting == OUTSIDE || lighting == OUTSIDE_UNLIT;
+        light.isHighlighted = s_placed.highlighted;
+        light.hasRoomFog = (lighting == INSIDE || lighting == INSIDE_WINDOW) && s_placed.group->flags & MAPOBJ_FLAG_INT_FOG;
+        number = s_frame.scene.AddLight(light) + 1;
+    }
+
+    return number - 1;
+}
+
 LIGHTING LightingOf(const CMapObjGroup& group, bool between, const BuildingMaterial& material) {
     const bool unlit = material.flags & BuildingMaterial::F_UNLIT;
     const bool window = material.flags & BuildingMaterial::F_WINDOW;
@@ -354,6 +403,7 @@ BuildingDrawData::Material* FindMaterial(WorldRenderer& renderer, CMapObj& build
     const uint32_t replacements = TextureReplacements();
     drawn.frame = s_frame.number;
     drawn.glow = {};
+    drawn.surfaces = {};
 
     if (drawn.ready && drawn.replacements == replacements) {
         return &drawn;
@@ -386,6 +436,39 @@ BuildingDrawData::Material* FindMaterial(WorldRenderer& renderer, CMapObj& build
     s_frame.refused |= !drawn.ready;
     return drawn.ready ? &drawn : nullptr;
 }
+
+/**
+ * Draws what the programs of the player's files are ready for, in a list of draws whose others go another way.
+ */
+class PlayersDraws {
+    public:
+    PlayersDraws() : m_renderer(s_frame.hasScene ? g_theGxDevicePtr->Buildings() : nullptr) {
+        // Something between two lists may have ended the submission the first was made ready in.
+        if (this->m_renderer && (!s_frame.scene.IsPrepared() || !this->m_renderer->IsCurrent())) {
+            s_frame.scene.Prepare(*this->m_renderer, s_frame.parts);
+        }
+    }
+
+    /// @return false when the caller has to draw it
+    bool Draw(uint32_t part) {
+        if (!this->m_renderer || !this->m_renderer->CanDraw(part)) {
+            this->m_begins = true;
+            return false;
+        }
+
+        if (this->m_begins) {
+            this->m_begins = false;
+            this->m_renderer->Begin();
+        }
+
+        this->m_renderer->Draw(part);
+        return true;
+    }
+
+    private:
+    BuildingRenderer* m_renderer;
+    bool m_begins = true;
+};
 
 } // namespace
 
@@ -437,6 +520,8 @@ void BuildingDraw::Begin() {
     // Those of a view whose models were not drawn. Their numbers may be of a frame that is over.
     s_frame.seenThrough.clear();
     s_frame.firstSeenThrough = 0;
+    s_frame.hasScene = false;
+    s_frame.parts.clear();
 }
 
 void BuildingDraw::SetGroup(const CMapObjDef& def, const CMapObjDefGroup& group, const CM2Lighting& lighting, bool highlighted) {
@@ -455,6 +540,7 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
     WorldDraw draw;
     draw.standIn = PLAIN;
     GxVk::InstanceGpu instance = {};
+    BuildingPart part;
     bool lacksRoom = false;
     uint32_t leftOut = 0;
 
@@ -488,7 +574,21 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
             }
 
             draw.view = s_frame.view;
-            instance.object = FindObject(*renderer, *s_placed.def);
+            const PlacedNumbers numbers = FindObject(*renderer, *s_placed.def);
+            instance.object = numbers.object;
+
+            if (s_frame.hasScene) {
+                part.building = s_placed.def;
+                part.place = numbers.place;
+                part.vertices = draw.vertices;
+                part.indices = draw.indices;
+                part.hasFirstColors = !group.data->colors.empty();
+                part.isOutside = group.flags & BuildingGroup::F_EXTERIOR;
+                // Without memory for them the colours that fade toward the doors stand for them.
+                if (!group.PrepareFirstColors(part.firstColors)) {
+                    part.firstColors = nullptr;
+                }
+            }
         }
 
         const BuildingMaterial& material = building.root->materials[batch.material];
@@ -516,11 +616,38 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
         draw.firstIndex = batch.indexStart;
         draw.indexCount = batch.count;
 
+        if (s_frame.hasScene) {
+            // The game hears the flag outside alone. Between the two the light of the group says it.
+            const BuildingScene::SurfaceUse use = { .isUnlit = lighting == OUTSIDE_UNLIT, .isFogged = fogged };
+            uint32_t& surface = drawn->surfaces[use.isUnlit][use.isFogged];
+
+            if (!surface) {
+                surface = s_frame.scene.AddSurface(material, BlendOf(material), drawn->words, use) + 1;
+            }
+
+            // As the shader the file names reads them, whatever ours do.
+            if (!draw.layers && BuildingScene::ReadsLayers(material) && !group.PrepareLayers(draw.layers)) {
+                draw.layers = nullptr;
+            }
+
+            part.batch = &batch;
+            part.surface = surface - 1;
+            part.light = FindSceneLight(group, lighting);
+            part.layers = draw.layers;
+            part.firstIndex = draw.firstIndex;
+            part.indexCount = draw.indexCount;
+            part.culling = draw.pipeline.culling;
+        }
+
         if (draw.pipeline.depthWrite) {
             s_frame.draws.push_back(draw);
             s_frame.instances.push_back(instance);
+
+            if (s_frame.hasScene) {
+                s_frame.parts.push_back(part);
+            }
         } else {
-            s_frame.seenThrough.push_back({ s_placed.group->distanceToCamera, s_placed.place, draw, instance });
+            s_frame.seenThrough.push_back({ s_placed.group->distanceToCamera, s_placed.place, draw, instance, part });
         }
     }
 
@@ -535,7 +662,13 @@ void BuildingDraw::End() {
 
     for (const SeenThrough& seen : s_frame.seenThrough) {
         s_frame.instances.push_back(seen.instance);
+
+        if (s_frame.hasScene) {
+            s_frame.parts.push_back(seen.part);
+        }
     }
+
+    s_frame.firstPartSeenThrough = static_cast<uint32_t>(s_frame.draws.size());
 
     if (renderer && !s_frame.instances.empty()) {
         const uint32_t first = renderer->AddInstances(s_frame.instances);
@@ -544,8 +677,12 @@ void BuildingDraw::End() {
         s_frame.firstSeenThrough = first ? first + solid : 0;
         renderer->CountLeftOut(first ? 0 : static_cast<uint32_t>(s_frame.instances.size()));
 
+        PlayersDraws players;
+
         for (uint32_t i = 0; first && i < solid; i++) {
-            renderer->DrawWorld(s_frame.draws[i], first + i, 1);
+            if (!players.Draw(i)) {
+                renderer->DrawWorld(s_frame.draws[i], first + i, 1);
+            }
         }
     }
 
@@ -568,15 +705,25 @@ void BuildingDraw::DrawSeenThrough() {
     WorldRenderer* const renderer = g_theGxDevicePtr->World();
 
     if (renderer && s_frame.firstSeenThrough) {
+        PlayersDraws players;
+
         for (uint32_t i = 0; i < s_frame.seenThrough.size(); i++) {
-            renderer->DrawWorld(s_frame.seenThrough[i].draw, s_frame.firstSeenThrough + i, 1);
+            if (!players.Draw(s_frame.firstPartSeenThrough + i)) {
+                renderer->DrawWorld(s_frame.seenThrough[i].draw, s_frame.firstSeenThrough + i, 1);
+            }
         }
     }
 
     s_frame.seenThrough.clear();
     s_frame.firstSeenThrough = 0;
+    s_frame.hasScene = false;
+    s_frame.parts.clear();
 }
 
 void BuildingDraw::SetEnabled(bool enabled) {
     s_enabled = enabled;
+}
+
+void BuildingDraw::UsePlayersPrograms(bool use) {
+    s_playersPrograms = use;
 }

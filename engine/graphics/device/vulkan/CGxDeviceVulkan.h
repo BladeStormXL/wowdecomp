@@ -13,8 +13,15 @@
 #include "engine/graphics/device/vulkan/Swapchain.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
 
+class BuildingRendererVulkan;
 class GroundRendererVulkan;
 class WorldRendererVulkan;
+
+namespace GxVk {
+
+class TranslatedPrograms;
+
+} // namespace GxVk
 
 /**
  * The client's graphics device on Vulkan 1.3.
@@ -436,6 +443,7 @@ class CGxDeviceVulkan : public CGxDevice {
     void DrawBones(CGxBatch* batch, const uint32_t* firstBones, uint32_t instances) override;
     WorldRenderer* World() override;
     GroundRenderer* Ground() override;
+    BuildingRenderer* Buildings() override;
     void WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy) override;
 
     /// The state of each subject's file, private to it.
@@ -473,9 +481,11 @@ class CGxDeviceVulkan : public CGxDevice {
     TargetState* m_targetState = nullptr;
     QueryState* m_queryState = nullptr;
     DrawState* m_drawState = nullptr;
-    /// They outlive the GPU's device.
+    /// They outlive the GPU's device. Those of the player's files, for all that is drawn with them.
+    std::shared_ptr<GxVk::TranslatedPrograms> m_translated;
     std::unique_ptr<WorldRendererVulkan> m_world;
     std::unique_ptr<GroundRendererVulkan> m_ground;
+    std::unique_ptr<BuildingRendererVulkan> m_buildings;
 
     // Each subject's state is made after the device exists and destroyed before it goes, GPU idle.
     bool ICreateBufferState();
