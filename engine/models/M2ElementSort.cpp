@@ -260,7 +260,8 @@ void MakeTransparentKey(const M2Element& element, bool addParticles, M2SortItem&
         key.m_texture = TextureSortNumber(emitter->m_texture);
     }
 
-    const uint32_t gxBlend = s_blendModes[1][blend];
+    // The newer files have a blend more, which is not a sum.
+    const uint32_t gxBlend = blend < M2BLEND_COUNT ? s_blendModes[1][blend] : static_cast<uint32_t>(GxBlend_Alpha);
     const bool additive = gxBlend == GxBlend_Add || gxBlend == GxBlend_NoAlphaAdd;
     item.m_word = PackWords(~FloatSortBits(element.m_sortDepth), notDepthOnly);
     item.m_additive = (additive ? M2SortItem::ADDITIVE : 0) | particle;

@@ -87,6 +87,31 @@ struct BuildingsLeftOut {
 };
 
 /**
+ * What a picture gives all that stands on the ground, as the buildings wrote it for the card: the models read the same memory.
+ */
+struct SceneOfPicture {
+    /// With the flat pictures, the maps of the sun and the projection of this device. Its lists of fogs are empty: they are the caller's.
+    ModernPrograms::SceneFrame frame;
+    /// As they were used: without room for the maps of the sun there is no shadow.
+    ModernPrograms::BuildingQuality quality;
+    ModernPrograms::SceneWays ways;
+    /// Addresses of blocks. The first is zeros, for the registers a program does not read.
+    VkDeviceAddress unread = 0;
+    VkDeviceAddress extraLight = 0;
+    VkDeviceAddress light = 0;
+    VkDeviceAddress projection = 0;
+    VkDeviceAddress screen = 0;
+    VkDeviceAddress cells = 0;
+    VkDeviceAddress shadows = 0;
+    /// What bindings Bindless::LAMPS_BINDING and LAMP_CELLS_BINDING of the records set are given.
+    VkBuffer lamps = VK_NULL_HANDLE;
+    VkBufferView lampCells = VK_NULL_HANDLE;
+    /// The submission it is good for, and which of its pictures it is.
+    uint64_t submission = 0;
+    uint32_t picture = 0;
+};
+
+/**
  * Draws the newer buildings with the programs of the player's files (modern-programs/Building.h).
  *
  * What a batch gives its programs stays on the card, and is written again when something in it changes: a camera that moves writes the
@@ -121,6 +146,8 @@ class Buildings {
     /**
      * Makes a picture ready, in the uploads of the submission: it never ends the pass under way.
      *
+     * A picture without an item is made ready too: others read its blocks (Scene).
+     *
      * @param targets  what Draw draws to
      * @return how many of the items Draw draws
      */
@@ -136,6 +163,8 @@ class Buildings {
     void Draw(VkCommandBuffer commands, uint32_t item);
 
     const BuildingsLeftOut& LeftOut() const { return this->m_leftOut; }
+    /// Of the last Prepare, for the submission it was called in: null when it wrote no picture.
+    const SceneOfPicture* Scene() const;
 
     struct Use {
         VkDeviceSize bytes = 0;
@@ -301,6 +330,7 @@ class Buildings {
     std::array<Choice, 256> m_choices;
     std::vector<Drawn> m_drawn;
     BuildingsLeftOut m_leftOut;
+    SceneOfPicture m_scene;
     uint64_t m_written = 0;
     /// What Draw bound since Begin.
     Drawn m_bound;

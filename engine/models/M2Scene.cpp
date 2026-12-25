@@ -21,6 +21,7 @@
 #include "engine/models/M2Shared.h"
 #include "engine/models/ModelDraws.h"
 #include "engine/models/ModelGeometry.h"
+#include "engine/models/ModelFilePrograms.h"
 #include "engine/models/ModelGroups.h"
 #include "engine/models/ModelMaterials.h"
 #include "engine/models/data/ModelData.h"
@@ -1272,7 +1273,8 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
         model->DebugDraw(this->m_viewInv);
 #endif
 
-        if (records) {
+        // One that the programs of the player's files draw needs no record.
+        if (!ModelFilePrograms::Decide(*this, *model) && records) {
             model->UpdateMaterials(*records);
         }
 
@@ -1417,7 +1419,8 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
     const bool depthSort = CanCopyDepth(this->m_cache, model);
     const std::span<const ModelDrawnBatch> batches = model->GetDrawnBatches();
     const std::span<const ModelSection> sections = model->GetDrawnSections();
-    const bool grouped = this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS && ModelGroups::CanGroup(*model, this->m_projectTextureCallback != nullptr);
+    const bool byFile = ModelFilePrograms::IsTaken(*model);
+    const bool grouped = !byFile && this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS && ModelGroups::CanGroup(*model, this->m_projectTextureCallback != nullptr);
 
     for (uint32_t i = 0; i < batches.size(); i++) {
         const ModelBatch& batch = batches[i].batch;
@@ -1438,9 +1441,15 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         int32_t transparent = CM2Model::IsBatchTransparent(data, batch, alpha);
         CShaderEffect* effect = draws.effects[model->GetDrawnPart(i)];
         const ModelMaterial record = grouped && !projected && !transparent ? model->GetMaterial(i, section) : ModelMaterial();
+        const bool filePrograms = byFile && !projected;
+
+        // What writes no depth is drawn among what is blended, whatever its blend.
+        if (filePrograms && material.flags & (M2Material::FLAGS::NO_DEPTH_TEST | M2Material::FLAGS::NO_DEPTH_WRITE)) {
+            transparent = 1;
+        }
 
         // The formulas are for those that go to the groups alone.
-        if (!effect && !record.number.value) {
+        if (!filePrograms && !effect && !record.number.value) {
             writer.m_block.withoutProgram++;
             continue;
         }
@@ -1450,7 +1459,7 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
 
         if (projected) {
             element->m_type = M2_ELEMENT_PROJECTED_BATCH;
-        } else if (record.number.value || !model->IsBatchDoodadCompatible(batch) || transparent) {
+        } else if (filePrograms || record.number.value || !model->IsBatchDoodadCompatible(batch) || transparent) {
             element->m_type = M2_ELEMENT_BATCH;
         } else {
             element->m_type = M2_ELEMENT_DOODAD_BATCH;
@@ -1471,13 +1480,25 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
             element->m_flags |= M2Element::FLAGS::GROUPED;
         }
 
+        if (filePrograms) {
+            element->m_flags |= M2Element::FLAGS::FILE_PROGRAMS;
+        }
+
         element->m_alpha = alpha;
         element->index = i;
         element->m_priorityPlane = batch.priority;
         element->m_batch = &batch;
         element->m_skinSection = &section;
         element->m_effect = effect;
-        CM2Scene::ComputeElementShaders(element);
+
+        // The programs of the game have nothing for the blends of the newer files that they have no effect for.
+        if (effect || !filePrograms) {
+            CM2Scene::ComputeElementShaders(element);
+        } else {
+            element->m_vertexPermute = 0xFFFFFFFF;
+            element->m_pixelPermute = 0xFFFFFFFF;
+            element->m_shadowValue = 0;
+        }
 
         float sortDepth;
 
@@ -1537,7 +1558,7 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
 
         element->m_sortDepth = sortDepth;
 
-        const bool depthCopy = depthSort && !projected && transparent >= 1 && !(material.flags & M2Material::FLAGS::NO_DEPTH_WRITE);
+        const bool depthCopy = depthSort && !filePrograms && !projected && transparent >= 1 && !(material.flags & M2Material::FLAGS::NO_DEPTH_WRITE);
 
         if (depthCopy) {
             element->m_depth = FLT_MAX;
@@ -1547,6 +1568,9 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
             writer.AddDoodad(index);
         } else if (element->m_flags & M2Element::FLAGS::GROUPED) {
             writer.AddGrouped(index, record.program.formula);
+        } else if (filePrograms && !transparent) {
+            // Next to the same batch of the other models of its file.
+            writer.AddGrouped(index, 0);
         } else if (transparent == 1) {
             if (projected) {
                 if (!below) {
@@ -1715,6 +1739,8 @@ static void CheckOrder(const CM2Scene* scene, uint32_t pass, bool addParticles) 
             MakeDoodadKey(element, s_doodadGroups.m_data[element.m_doodadKey].leastModel, item, key);
         } else if (element.m_flags & M2Element::FLAGS::GROUPED) {
             MakeGroupedKey(element, element.m_model->GetMaterial(element.index, *element.m_skinSection).program.formula, item, key);
+        } else if (element.m_flags & M2Element::FLAGS::FILE_PROGRAMS && pass == ELEMENT_LIST_PASS_0) {
+            MakeGroupedKey(element, 0, item, key);
         } else if (pass == ELEMENT_LIST_PASS_0) {
             MakeOpaqueKey(element, item, key);
         } else {
@@ -2698,6 +2724,7 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
     this->m_particlePass = 0;
     const bool grouped = pass == M2PASS_0 && this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS;
     const uint32_t groups = grouped ? ModelGroups::Write(*this->m_scene, { elements, this->m_scene->m_elements.m_count }, { indices, count }) : 0;
+    const uint32_t byFile = ModelFilePrograms::Write(*this->m_scene, view, { elements, this->m_scene->m_elements.m_count }, { indices, count });
 
     if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_BATCH_PARTICLES) {
         this->m_particlePass = CM2ParticleBatches::Write(this->m_scene, elements, indices, count);
@@ -2707,6 +2734,18 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
         M2Element* element = &elements[indices[i]];
 
         if (element->m_type != M2_ELEMENT_DOODAD_BATCH && (element->m_model->m_runtimeFlags & M2_FLAGS::M2_CULLED) && element->m_type != M2_ELEMENT_PARTICLE) {
+            continue;
+        }
+
+        if (element->m_flags & M2Element::FLAGS::FILE_PROGRAMS) {
+            if (const uint32_t places = ModelFilePrograms::Draw(byFile, i)) {
+                i += places - 1;
+                this->m_prevType = M2_ELEMENT_UNSET;
+                continue;
+            }
+
+            // It has no record for the programs of the game.
+            g_theGxDevicePtr->World()->CountLeftOut(1);
             continue;
         }
 

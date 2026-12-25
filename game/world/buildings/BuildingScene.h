@@ -56,6 +56,8 @@ class BuildingScene {
 
     void Prepare(BuildingRenderer& renderer, std::span<const BuildingPart> parts);
     bool IsPrepared() const { return this->m_isPrepared; }
+    /// The frame of the view, with its fogs, for what else stands on the ground: good until the next Open.
+    const ModernPrograms::BuildingFrame& Frame() const { return this->m_frame; }
 
     private:
     /// Joins the lamps of the models to those of the buildings, the nearest first.

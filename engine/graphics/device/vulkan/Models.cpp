@@ -1,0 +1,732 @@
+#include "engine/graphics/device/vulkan/Models.h"
+#include <algorithm>
+#include <cstddef>
+#include <cstring>
+#include <iterator>
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/world-programs/GroundRecords.h"
+#include "engine/math/C44Matrix.h"
+
+namespace GxVk {
+
+namespace {
+
+namespace Modern = ModernPrograms;
+
+/// The blocks start at multiples of this.
+constexpr size_t PART_ALIGNMENT = 64;
+/// The memory of the blocks is filled by parts of this size, each one copy for the card.
+constexpr size_t SEGMENT_BYTES = 1024 * 1024;
+constexpr VkDeviceSize FIRST_BLOCKS_BYTES = 4 * SEGMENT_BYTES;
+constexpr VkDeviceSize MOST_BLOCKS_BYTES = 256 * SEGMENT_BYTES;
+/// Passes of all pictures of a submission.
+constexpr uint32_t MOST_RECORDS = 8 * Models::MOST_ITEMS;
+constexpr uint32_t SETS = 32;
+
+/** What stands for what the vertices do not have, read again for each of them. */
+struct ConstantsGpu {
+    uint8_t bones[4] = {};
+    uint32_t white = 0xFFFFFFFF;
+    float coordinates[2] = {};
+};
+
+constexpr size_t Aligned(size_t bytes) {
+    return (bytes + PART_ALIGNMENT - 1) & ~(PART_ALIGNMENT - 1);
+}
+
+static_assert(Modern::RECORDS_SET == GXVK_RECORDS_SET && Modern::RECORDS_BINDING == GXVK_PIXEL_RECORDS_BINDING && Modern::VERTEX_RECORDS_BINDING == GXVK_VERTEX_RECORDS_BINDING);
+static_assert(Modern::RECORD_NUMBER_PUSH_OFFSET == 0);
+static_assert(Modern::MODEL_MATRIX_BYTES == 12 * sizeof(float));
+
+Modern::ModelQuality QualityOf(const Modern::BuildingQuality& quality) {
+    Modern::ModelQuality models;
+    models.shadows = quality.shadows;
+    models.occlusion = quality.occlusion;
+    models.localLights = quality.localLights;
+    models.lightCells = quality.lightCells;
+    models.fullLight = quality.fullLight;
+    models.fogs = quality.fogs;
+    models.fogGrid = quality.fogGrid;
+    models.reflections = quality.reflections;
+    models.layers = quality.layers;
+    // No picture of the depth of the opaque things is made for them.
+    models.softEdges = false;
+    return models;
+}
+
+VertexAttribute AttributeOf(Modern::ModelVertexData data, uint8_t location, bool namesBones) {
+    switch (data) {
+        case Modern::ModelVertexData::Place:
+            return { location, 0, offsetof(ModelVertexGpu, position), VK_FORMAT_R32G32B32_SFLOAT };
+
+        case Modern::ModelVertexData::Weights:
+            return { location, 0, offsetof(ModelVertexGpu, weights), VK_FORMAT_R8G8B8A8_UNORM };
+
+        case Modern::ModelVertexData::Bones:
+            return namesBones ? VertexAttribute{ location, 0, offsetof(ModelVertexGpu, bones), VK_FORMAT_R8G8B8A8_UINT } : VertexAttribute{ location, 1, offsetof(ConstantsGpu, bones), VK_FORMAT_R8G8B8A8_UINT };
+
+        case Modern::ModelVertexData::Normal:
+            return { location, 0, offsetof(ModelVertexGpu, normal), VK_FORMAT_R32G32B32_SFLOAT };
+
+        case Modern::ModelVertexData::Colour:
+            return { location, 1, offsetof(ConstantsGpu, white), VK_FORMAT_R8G8B8A8_UNORM };
+
+        case Modern::ModelVertexData::Coordinates1:
+            return { location, 0, offsetof(ModelVertexGpu, coordinates[0]), VK_FORMAT_R32G32_SFLOAT };
+
+        case Modern::ModelVertexData::Coordinates2:
+            return { location, 0, offsetof(ModelVertexGpu, coordinates[1]), VK_FORMAT_R32G32_SFLOAT };
+
+        case Modern::ModelVertexData::Coordinates3:
+            break;
+    }
+
+    return { location, 1, offsetof(ConstantsGpu, coordinates), VK_FORMAT_R32G32_SFLOAT };
+}
+
+} // namespace
+
+Models::Models() : m_pixelRecords(Modern::RECORD_BYTES, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, "Model pixel records"), m_vertexRecords(Modern::RECORD_BYTES, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, "Model vertex records") {}
+
+Models::~Models() {
+    this->Destroy();
+}
+
+void Models::Create(Context& context, Frames& frames, Bindless& bindless, Pipelines& pipelines, std::shared_ptr<TranslatedPrograms> programs) {
+    this->m_context = &context;
+    this->m_frames = &frames;
+    this->m_bindless = &bindless;
+    this->m_pipelines = &pipelines;
+    this->m_programs = std::move(programs);
+    this->m_maker.Create(pipelines);
+    // What the buildings are given today, until the first pass says it.
+    this->m_quality = QualityOf({});
+    this->m_quality.occlusion = false;
+    this->m_quality.fogGrid = false;
+    this->m_ways = { ModernPrograms::LightSource::Cells, true };
+}
+
+void Models::Destroy() {
+    if (!this->m_context) {
+        return;
+    }
+
+    this->m_maker.Destroy();
+    vkDestroyDescriptorPool(this->m_context->m_device, this->m_pool, nullptr);
+
+    for (Image* const image : { &this->m_white, &this->m_greyTwice, &this->m_linearGreyTwice }) {
+        this->m_context->DestroyImage(*image);
+    }
+
+    this->m_context->DestroyBuffer(this->m_constants);
+    this->m_context->DestroyBuffer(this->m_blocks);
+    this->m_pixelRecords.Destroy(*this->m_context);
+    this->m_vertexRecords.Destroy(*this->m_context);
+    this->m_pool = VK_NULL_HANDLE;
+    this->m_whiteSlot = this->m_greyTwiceSlot = this->m_linearGreyTwiceSlot = 0;
+    this->m_sets.clear();
+    this->m_pairs.clear();
+    this->m_choices.clear();
+    this->m_targetsSeen.clear();
+    this->m_drawn.clear();
+    this->m_segment = {};
+    this->m_scene = nullptr;
+    this->m_submission = this->m_refusedIn = 0;
+    this->m_blocksUsed = 0;
+    this->m_programs.reset();
+    this->m_hasNone = false;
+    this->m_context = nullptr;
+}
+
+void Models::WaitOnce() {
+    if (!this->m_waited) {
+        this->m_waited = true;
+        WaitForDraws(this->m_frames->Uploads());
+    }
+}
+
+bool Models::MakeFlatPictures() {
+    struct Flat {
+        Image& image;
+        uint32_t& slot;
+        const char* name;
+        VkClearColorValue value;
+    };
+
+    // Their doubles are 1: before the way to linear light, and after it for the colours and before it for the alpha.
+    constexpr float GREY = 0.5f;
+    constexpr float LINEAR_GREY = 0.7297401f;
+    constexpr float LINEAR_ALPHA = 0.2176376f;
+    const Flat flats[] = {
+        { this->m_white, this->m_whiteSlot, "Model white", { { 1.0f, 1.0f, 1.0f, 1.0f } } },
+        { this->m_greyTwice, this->m_greyTwiceSlot, "Model grey", { { GREY, GREY, GREY, GREY } } },
+        { this->m_linearGreyTwice, this->m_linearGreyTwiceSlot, "Model linear grey", { { LINEAR_GREY, LINEAR_GREY, LINEAR_GREY, LINEAR_ALPHA } } },
+    };
+
+    for (const Flat& flat : flats) {
+        if (flat.image.handle) {
+            continue;
+        }
+
+        ImageDesc desc;
+        desc.format = VK_FORMAT_R16G16B16A16_SFLOAT;
+        desc.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        desc.name = flat.name;
+        flat.image = this->m_context->CreateImage(desc);
+
+        if (!flat.image.handle) {
+            return false;
+        }
+
+        const VkCommandBuffer uploads = this->m_frames->Uploads();
+        const VkImageSubresourceRange all = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+        Transition(uploads, flat.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        vkCmdClearColorImage(uploads, flat.image.handle, flat.image.layout, &flat.value, 1, &all);
+        Transition(uploads, flat.image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        flat.slot = this->m_bindless->AddImage(flat.image.view);
+    }
+
+    return true;
+}
+
+bool Models::MakeCommon() {
+    if (this->m_pool) {
+        return true;
+    }
+
+    if (!this->MakeFlatPictures()) {
+        return false;
+    }
+
+    if (!this->m_constants.handle) {
+        this->m_constants = this->m_context->CreateBuffer(sizeof(ConstantsGpu), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Device, "Model constants");
+        this->WaitOnce();
+        const std::span<uint8_t> to = this->m_constants.handle ? CopyTo(*this->m_frames, this->m_frames->Uploads(), this->m_constants, 0, sizeof(ConstantsGpu)) : std::span<uint8_t>();
+
+        if (to.empty()) {
+            this->m_context->DestroyBuffer(this->m_constants);
+            return false;
+        }
+
+        const ConstantsGpu constants;
+        memcpy(to.data(), &constants, sizeof(constants));
+    }
+
+    constexpr std::array<VkDescriptorPoolSize, 2> SIZES = Bindless::RecordsPoolSizes(SETS);
+    VkDescriptorPoolCreateInfo pool = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
+    pool.maxSets = SETS;
+    pool.poolSizeCount = static_cast<uint32_t>(SIZES.size());
+    pool.pPoolSizes = SIZES.data();
+    return Check(vkCreateDescriptorPool(this->m_context->m_device, &pool, nullptr, &this->m_pool), "vkCreateDescriptorPool");
+}
+
+VkDescriptorSet Models::FindSet(const SceneOfPicture& scene) {
+    const Set::Made made = { this->m_pixelRecords.Memory().handle, this->m_vertexRecords.Memory().handle, scene.lamps, scene.lampCells };
+    Set* free = nullptr;
+
+    for (Set& set : this->m_sets) {
+        if (set.made == made) {
+            set.usedIn = this->m_submission;
+            return set.set;
+        }
+
+        // One that no submission under way was drawn with.
+        if (set.usedIn != this->m_submission && this->m_frames->Done(set.usedIn) && (!free || set.usedIn < free->usedIn)) {
+            free = &set;
+        }
+    }
+
+    if (!free) {
+        if (this->m_sets.size() == SETS) {
+            return VK_NULL_HANDLE;
+        }
+
+        const VkDescriptorSetLayout setLayout = this->m_bindless->RecordsSetLayout();
+        VkDescriptorSetAllocateInfo info = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+        info.descriptorPool = this->m_pool;
+        info.descriptorSetCount = 1;
+        info.pSetLayouts = &setLayout;
+        VkDescriptorSet set = VK_NULL_HANDLE;
+
+        if (!Check(vkAllocateDescriptorSets(this->m_context->m_device, &info, &set), "vkAllocateDescriptorSets")) {
+            return VK_NULL_HANDLE;
+        }
+
+        free = &this->m_sets.emplace_back();
+        free->set = set;
+    }
+
+    const VkDescriptorBufferInfo buffers[] = { { this->m_pixelRecords.Memory().handle, 0, VK_WHOLE_SIZE }, { this->m_vertexRecords.Memory().handle, 0, VK_WHOLE_SIZE }, { scene.lamps, 0, VK_WHOLE_SIZE } };
+    constexpr uint32_t BINDINGS[] = { GXVK_PIXEL_RECORDS_BINDING, GXVK_VERTEX_RECORDS_BINDING, Bindless::LAMPS_BINDING, Bindless::LAMP_CELLS_BINDING };
+    VkWriteDescriptorSet writes[std::size(BINDINGS)] = {};
+
+    for (uint32_t i = 0; i < std::size(BINDINGS); i++) {
+        const bool isBuffer = i < std::size(buffers);
+        writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        writes[i].dstSet = free->set;
+        writes[i].dstBinding = BINDINGS[i];
+        writes[i].descriptorCount = 1;
+        writes[i].descriptorType = isBuffer ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER : VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER;
+        writes[i].pBufferInfo = isBuffer ? &buffers[i] : nullptr;
+        writes[i].pTexelBufferView = isBuffer ? nullptr : &scene.lampCells;
+    }
+
+    vkUpdateDescriptorSets(this->m_context->m_device, static_cast<uint32_t>(std::size(writes)), writes, 0, nullptr);
+    free->made = made;
+    free->usedIn = this->m_submission;
+    return free->set;
+}
+
+void Models::SetQuality(const SceneOfPicture& scene) {
+    const Modern::ModelQuality quality = QualityOf(scene.quality);
+
+    // The programs of a kind are others.
+    if (quality != this->m_quality || scene.ways != this->m_ways) {
+        this->m_choices.clear();
+    }
+
+    this->m_quality = quality;
+    this->m_ways = scene.ways;
+}
+
+PipelineDesc Models::Describe(const FoundPrograms& programs, const Modern::ModelKind& kind, bool namesBones, const TargetFormats& targets) const {
+    PipelineDesc desc;
+    desc.vertex = programs.vertex;
+    desc.pixel = programs.pixel;
+    desc.records = true;
+    std::array<Modern::ModelVertexData, Modern::MODEL_MAX_VERTEX_INPUTS> inputs;
+    desc.attributeCount = Modern::ListModelVertexInputs(kind, inputs);
+
+    for (uint32_t i = 0; i < desc.attributeCount; i++) {
+        desc.attributes[i] = AttributeOf(inputs[i], static_cast<uint8_t>(i), namesBones);
+    }
+
+    desc.SetTargets(targets);
+    desc.blend = kind.blend >= Modern::ModelBlend::Blended;
+
+    switch (kind.blend) {
+        case Modern::ModelBlend::Blended:
+            desc.source = VK_BLEND_FACTOR_SRC_ALPHA;
+            desc.destination = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+            break;
+
+        case Modern::ModelBlend::AddedWhole:
+            desc.source = VK_BLEND_FACTOR_ONE;
+            desc.destination = VK_BLEND_FACTOR_ONE;
+            break;
+
+        case Modern::ModelBlend::Added:
+            desc.source = VK_BLEND_FACTOR_SRC_ALPHA;
+            desc.destination = VK_BLEND_FACTOR_ONE;
+            break;
+
+        case Modern::ModelBlend::Multiplied:
+            desc.source = VK_BLEND_FACTOR_DST_COLOR;
+            desc.destination = VK_BLEND_FACTOR_ZERO;
+            break;
+
+        case Modern::ModelBlend::MultipliedTwice:
+            desc.source = VK_BLEND_FACTOR_DST_COLOR;
+            desc.destination = VK_BLEND_FACTOR_SRC_COLOR;
+            break;
+
+        case Modern::ModelBlend::AddedOver:
+            desc.source = VK_BLEND_FACTOR_ONE;
+            desc.destination = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+            break;
+
+        default:
+            break;
+    }
+
+    return desc;
+}
+
+Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, const TargetFormats& targets) {
+    auto seen = std::ranges::find(this->m_targetsSeen, targets);
+
+    if (seen == this->m_targetsSeen.end()) {
+        this->m_targetsSeen.push_back(targets);
+        seen = this->m_targetsSeen.end() - 1;
+    }
+
+    const uint64_t key = static_cast<uint64_t>(material.shader) | static_cast<uint64_t>(material.numbering) << 16 | static_cast<uint64_t>(std::min<uint32_t>(material.textureCount, 7)) << 17
+        | static_cast<uint64_t>(material.blend) << 20 | static_cast<uint64_t>(material.unfogged) << 24 | static_cast<uint64_t>(material.softEdge) << 25 | static_cast<uint64_t>(material.writesDepth) << 26
+        | static_cast<uint64_t>(vertices) << 27 | static_cast<uint64_t>(namesBones) << 30 | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 32;
+    Choice& choice = this->m_choices[key];
+    const uint64_t now = this->m_frames->Current();
+
+    if (choice.state == Choice::State::Ready || choice.state == Choice::State::OtherShader || (choice.state != Choice::State::Unasked && choice.askedIn == now)) {
+        return choice;
+    }
+
+    // What the card refused is asked for again now and then: the programs of a kind may be missing alone.
+    if (choice.state == Choice::State::Refused && now < choice.askedIn + ASK_EVERY) {
+        return choice;
+    }
+
+    choice.askedIn = now;
+    const Modern::ModelKind kind = Modern::MakeModelKind(material, vertices, this->m_quality, this->m_ways);
+    Modern::ProgramPair names;
+
+    if (Modern::ChooseModelPrograms(kind, names) != Modern::ModelChoice::Chosen) {
+        choice.state = Choice::State::OtherShader;
+        this->Say(material, "no programs are known for it");
+        return choice;
+    }
+
+    auto pair = std::ranges::find(this->m_pairs, names, &Pair::names);
+
+    if (pair == this->m_pairs.end()) {
+        this->m_pairs.push_back({ names });
+        pair = this->m_pairs.end() - 1;
+    }
+
+    if (pair->found.state == FoundPrograms::State::Later) {
+        pair->found = FindPlayerPrograms(*this->m_programs, this->m_maker, names);
+    }
+
+    bool isRefused = pair->found.state == FoundPrograms::State::Never;
+
+    if (pair->found.state == FoundPrograms::State::Ready) {
+        choice.pipeline = this->m_maker.Get(this->Describe(pair->found, kind, namesBones, targets), &isRefused);
+    }
+
+    choice.lightIsOfDraw = Modern::ModelLightIsOfDraw(kind);
+    choice.state = choice.pipeline ? Choice::State::Ready : isRefused ? Choice::State::Refused : Choice::State::Loading;
+
+    if (choice.state == Choice::State::Refused) {
+        this->Say(material, "its programs are missing or refused");
+    }
+
+    this->m_askedIn = now;
+    this->m_hasNone = std::ranges::all_of(this->m_pairs, [](const Pair& pair) { return pair.found.state == FoundPrograms::State::Never; });
+    return choice;
+}
+
+void Models::Say(const Modern::ModelMaterial& material, const char* why) {
+    if (!this->m_said) {
+        this->m_said = true;
+        CGxDevice::Log("Vulkan: some models are drawn as before, or left out. The first kind: shader 0x%04X with %u textures and blend %u, %s", material.shader, material.textureCount, static_cast<uint32_t>(material.blend), why);
+    }
+}
+
+ModelRenderer::Kind Models::FindKind(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, const TargetFormats& targets) {
+    if (!this->m_context || !this->m_programs) {
+        return ModelRenderer::Kind::Never;
+    }
+
+    switch (this->FindChoice(material, vertices, namesBones, targets).state) {
+        case Choice::State::Ready:
+            return ModelRenderer::Kind::Ready;
+
+        case Choice::State::Loading:
+            return ModelRenderer::Kind::Later;
+
+        default:
+            return ModelRenderer::Kind::Never;
+    }
+}
+
+std::span<std::byte> Models::Allocate(size_t bytes, VkDeviceAddress& address) {
+    const size_t size = Aligned(bytes);
+
+    if (this->m_segment.memory.size() - this->m_segment.used < size) {
+        const size_t segment = std::max(size, SEGMENT_BYTES);
+
+        if (!this->m_blocks.handle || this->m_blocksUsed + segment > this->m_blocks.size) {
+            const VkDeviceSize wanted = std::max<VkDeviceSize>({ FIRST_BLOCKS_BYTES, this->m_blocks.size * 2, segment });
+
+            if (wanted > MOST_BLOCKS_BYTES || this->m_refusedIn == this->m_submission) {
+                return {};
+            }
+
+            // What was recorded reads the old memory until the submission has run.
+            if (this->m_blocks.handle) {
+                this->m_frames->Retire(this->m_blocks);
+                this->m_blocks = {};
+            }
+
+            this->m_blocks = this->m_context->CreateBuffer(wanted, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Device, "Model blocks");
+            this->m_blocksUsed = 0;
+
+            if (!this->m_blocks.handle) {
+                this->m_refusedIn = this->m_submission;
+                return {};
+            }
+        }
+
+        this->WaitOnce();
+        const std::span<uint8_t> memory = CopyTo(*this->m_frames, this->m_frames->Uploads(), this->m_blocks, this->m_blocksUsed, static_cast<uint32_t>(segment));
+
+        if (memory.empty()) {
+            this->m_refusedIn = this->m_submission;
+            return {};
+        }
+
+        // What of it stays unused is copied as it is.
+        this->m_segment = { memory, this->m_blocks.address + this->m_blocksUsed, 0 };
+        this->m_blocksUsed += segment;
+        this->m_written += segment;
+    }
+
+    address = this->m_segment.address + this->m_segment.used;
+    const std::span<std::byte> to = std::as_writable_bytes(this->m_segment.memory.subspan(this->m_segment.used, bytes));
+    this->m_segment.used += size;
+    return to;
+}
+
+VkDeviceAddress Models::WritePlaces(const ModelPass& pass, const ModelItem& item) {
+    const uint64_t key = static_cast<uint64_t>(item.run) << 32 | item.state;
+    const auto found = this->m_placesOf.find(key);
+
+    if (found != this->m_placesOf.end()) {
+        return found->second;
+    }
+
+    const ModelRun& run = pass.runs[item.run];
+    const std::span<const Modern::ModelPlacement> copies = pass.places.subspan(run.firstCopy, run.copyCount);
+    const size_t bytes = Modern::ModelPlacesBytes(run.copyCount, run.bonesOfCopy);
+    VkDeviceAddress address = 0;
+    const std::span<std::byte> to = Allocate(bytes, address);
+
+    if (to.empty() || !Modern::FillModelPlacesWithoutBones(this->m_frame, pass.states[item.state], copies, run.bonesOfCopy, to)) {
+        return 0;
+    }
+
+    for (uint32_t copy = 0; copy < run.copyCount; copy++) {
+        const C44Matrix* const bones = pass.bones[run.firstCopy + copy];
+        std::byte* const rows = to.data() + Modern::ModelBonesAt(copy, run.bonesOfCopy);
+
+        for (uint32_t bone = 0; bone < run.bonesOfCopy; bone++) {
+            const C44Matrix& matrix = bones[bone];
+            const float values[12] = { matrix.a0, matrix.b0, matrix.c0, matrix.d0, matrix.a1, matrix.b1, matrix.c1, matrix.d1, matrix.a2, matrix.b2, matrix.c2, matrix.d2 };
+            memcpy(rows + bone * sizeof(values), values, sizeof(values));
+        }
+    }
+
+    this->m_placesOf.emplace(key, address);
+    return address;
+}
+
+bool Models::WriteItem(const ModelPass& pass, const ModelItem& item, const Choice& choice, std::span<std::byte> pixelRecord, std::span<std::byte> vertexRecord) {
+    const SceneOfPicture& scene = *this->m_scene;
+    const Modern::ModelMaterial& material = pass.materials[item.material];
+    const Modern::ModelState& state = pass.states[item.state];
+    const ModelRun& run = pass.runs[item.run];
+    const std::span<const Modern::ModelPlacement> copies = pass.places.subspan(run.firstCopy, run.copyCount);
+    Modern::ModelPixelBlocks pixel;
+    Modern::ModelVertexBlocks vertex;
+    vertex.places = this->WritePlaces(pass, item);
+
+    if (!vertex.places) {
+        return false;
+    }
+
+    VkDeviceAddress& materialBlocks = this->m_materialOf[item.material];
+
+    if (!materialBlocks) {
+        const std::span<std::byte> to = this->Allocate(PART_ALIGNMENT + Modern::MODEL_EDGE_FADE_BYTES, materialBlocks);
+
+        if (to.empty() || !Modern::FillModelMaterial(material, this->m_quality, to.first(Modern::MODEL_MATERIAL_BYTES)) || !Modern::FillModelEdgeFade(material, to.subspan(PART_ALIGNMENT, Modern::MODEL_EDGE_FADE_BYTES))) {
+            materialBlocks = 0;
+            return false;
+        }
+    }
+
+    const std::span<std::byte> surface = this->Allocate(Modern::ModelSurfaceBytes(copies.size()), pixel.surface);
+
+    if (surface.empty() || !Modern::FillModelSurface(this->m_frame, material, state, this->m_quality, copies, surface)) {
+        return false;
+    }
+
+    pixel.light = scene.light;
+
+    // These programs take the light of the first copy for all of them, from a block of its own.
+    if (choice.lightIsOfDraw && (copies[0].light || copies[0].highlight.x != 0.0f || copies[0].highlight.y != 0.0f || copies[0].highlight.z != 0.0f)) {
+        const std::span<std::byte> light = this->Allocate(Modern::MODEL_LIGHT_BYTES, pixel.light);
+
+        if (light.empty() || !Modern::FillModelLight(this->m_frame, copies[0], light)) {
+            return false;
+        }
+    }
+
+    pixel.material = materialBlocks;
+    pixel.glow = scene.unread;
+    pixel.cells = scene.cells;
+    pixel.scene = this->m_sceneBlock;
+    pixel.screen = scene.screen;
+    pixel.extraLight = scene.extraLight;
+    pixel.shadows = scene.shadows;
+    pixel.unread = scene.unread;
+    vertex.edgeFade = materialBlocks + PART_ALIGNMENT;
+    vertex.projection = scene.projection;
+    vertex.unread = scene.unread;
+    return Modern::FillModelPixelRecord(this->m_frame, material, this->m_quality, pixel, pixelRecord) && Modern::FillModelVertexRecord(this->m_frame, vertex, vertexRecord);
+}
+
+uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, std::span<const ModelItem> items) {
+    this->m_drawn.assign(items.size(), {});
+    this->m_leftOut = {};
+    this->m_scene = nullptr;
+    this->m_set = VK_NULL_HANDLE;
+    const uint32_t count = static_cast<uint32_t>(items.size());
+
+    if (!this->m_context || !this->m_programs || !pass.scene || items.empty()) {
+        this->m_leftOut.noRoom = count;
+        return 0;
+    }
+
+    if (this->m_submission != this->m_frames->Current()) {
+        this->m_submission = this->m_frames->Current();
+        this->m_nextRecord = 1;
+        this->m_waited = false;
+        this->m_blocksUsed = 0;
+        this->m_writtenBefore = this->m_written;
+        this->m_written = 0;
+    }
+
+    this->m_segment = {};
+    this->m_placesOf.clear();
+    this->m_materialOf.assign(pass.materials.size(), 0);
+
+    if (count > MOST_ITEMS || this->m_refusedIn == this->m_submission || !this->MakeCommon()) {
+        this->m_refusedIn = this->m_submission;
+        this->m_leftOut.noRoom = count;
+        return 0;
+    }
+
+    const SceneOfPicture& scene = *pass.scene;
+    this->SetQuality(scene);
+    this->m_frame = scene.frame;
+    this->m_frame.frame.fogs = pass.fogs;
+    this->m_frame.groupFogs = pass.groupFogs;
+    this->m_frame.white = this->m_whiteSlot;
+    this->m_frame.greyTwice = this->m_frame.frame.light.linear ? this->m_linearGreyTwiceSlot : this->m_greyTwiceSlot;
+
+    // Which are drawn, before anything is written: the records of a pass are one copy.
+    std::vector<Choice> choices(count);
+    uint32_t wanted = 0;
+
+    for (uint32_t i = 0; i < count; i++) {
+        const ModelItem& item = items[i];
+        Choice& choice = choices[i];
+        choice = this->FindChoice(pass.materials[item.material], item.vertices, item.namesBones, targets);
+
+        if (choice.state != Choice::State::Ready) {
+            (choice.state == Choice::State::Loading ? this->m_leftOut.loading : choice.state == Choice::State::Refused ? this->m_leftOut.refused : this->m_leftOut.otherShader)++;
+            choice.pipeline = VK_NULL_HANDLE;
+        } else if (!item.hasPictures) {
+            this->m_leftOut.noPictures++;
+            choice.pipeline = VK_NULL_HANDLE;
+        } else if (!item.vertexBuffer || !item.indices || !pass.runs[item.run].copyCount) {
+            this->m_leftOut.noRoom++;
+            choice.pipeline = VK_NULL_HANDLE;
+        } else {
+            wanted++;
+        }
+    }
+
+    const uint32_t first = this->m_nextRecord;
+    const bool hasRoom = wanted && first + wanted <= MOST_RECORDS && this->m_pixelRecords.Reserve(*this->m_context, *this->m_frames, first + wanted, MOST_RECORDS)
+        && this->m_vertexRecords.Reserve(*this->m_context, *this->m_frames, first + wanted, MOST_RECORDS);
+    std::span<uint8_t> pixelRecords;
+    std::span<uint8_t> vertexRecords;
+
+    if (hasRoom) {
+        this->WaitOnce();
+        pixelRecords = this->m_pixelRecords.Write(*this->m_frames, first, wanted * Modern::RECORD_BYTES);
+        vertexRecords = this->m_vertexRecords.Write(*this->m_frames, first, wanted * Modern::RECORD_BYTES);
+        this->m_set = !pixelRecords.empty() && !vertexRecords.empty() ? this->FindSet(scene) : VK_NULL_HANDLE;
+    }
+
+    const std::span<std::byte> sceneBlock = this->m_set ? this->Allocate(Modern::MODEL_SCENE_BYTES, this->m_sceneBlock) : std::span<std::byte>();
+
+    if (sceneBlock.empty() || !Modern::FillModelScene(this->m_frame, sceneBlock)) {
+        this->m_leftOut.noRoom += wanted;
+        this->m_frame.frame.fogs = {};
+        this->m_frame.groupFogs = {};
+        return 0;
+    }
+
+    this->m_scene = &scene;
+    this->m_nextRecord += wanted;
+    this->m_written += 2 * static_cast<VkDeviceSize>(wanted) * Modern::RECORD_BYTES;
+    uint32_t drawn = 0;
+    uint32_t record = 0;
+
+    for (uint32_t i = 0; i < count; i++) {
+        if (!choices[i].pipeline) {
+            continue;
+        }
+
+        const ModelItem& item = items[i];
+        const size_t at = static_cast<size_t>(record) * Modern::RECORD_BYTES;
+        const uint32_t number = first + record++;
+        const bool isWritten = this->WriteItem(pass, item, choices[i], std::as_writable_bytes(pixelRecords.subspan(at, Modern::RECORD_BYTES)), std::as_writable_bytes(vertexRecords.subspan(at, Modern::RECORD_BYTES)));
+
+        if (!isWritten) {
+            // The record stays as it is: nothing is drawn with it.
+            memset(pixelRecords.data() + at, 0, Modern::RECORD_BYTES);
+            memset(vertexRecords.data() + at, 0, Modern::RECORD_BYTES);
+            this->m_leftOut.noRoom++;
+            continue;
+        }
+
+        this->m_drawn[i] = { choices[i].pipeline, number, pass.runs[item.run].copyCount, item.vertexBuffer, item.vertexOffset, item.indices, item.firstIndex, item.indexCount };
+        drawn++;
+    }
+
+    // They are the caller's.
+    this->m_frame.frame.fogs = {};
+    this->m_frame.groupFogs = {};
+    return drawn;
+}
+
+bool Models::CanDraw(uint32_t item) const {
+    return item < this->m_drawn.size() && this->m_drawn[item].pipeline && this->m_set && this->m_submission == this->m_frames->Current();
+}
+
+void Models::Begin(VkCommandBuffer commands) {
+    this->m_bound = {};
+    constexpr VkDeviceSize OFFSET = 0;
+    constexpr VkDeviceSize STRIDE = 0;
+    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, this->m_bindless->RecordsLayout(), GXVK_RECORDS_SET, 1, &this->m_set, 0, nullptr);
+    vkCmdBindVertexBuffers2(commands, 1, 1, &this->m_constants.handle, &OFFSET, nullptr, &STRIDE);
+}
+
+void Models::Draw(VkCommandBuffer commands, uint32_t item) {
+    if (!this->CanDraw(item)) {
+        return;
+    }
+
+    const Drawn& drawn = this->m_drawn[item];
+
+    if (this->m_bound.pipeline != drawn.pipeline) {
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, drawn.pipeline);
+    }
+
+    if (this->m_bound.vertexBuffer != drawn.vertexBuffer || this->m_bound.vertexOffset != drawn.vertexOffset) {
+        constexpr VkDeviceSize STRIDE = sizeof(ModelVertexGpu);
+        vkCmdBindVertexBuffers2(commands, 0, 1, &drawn.vertexBuffer, &drawn.vertexOffset, nullptr, &STRIDE);
+    }
+
+    if (this->m_bound.indices != drawn.indices) {
+        vkCmdBindIndexBuffer(commands, drawn.indices, 0, VK_INDEX_TYPE_UINT16);
+    }
+
+    vkCmdPushConstants(commands, this->m_bindless->RecordsLayout(), Bindless::PUSH_STAGES, Modern::RECORD_NUMBER_PUSH_OFFSET, sizeof(drawn.number), &drawn.number);
+    vkCmdDrawIndexed(commands, drawn.indexCount, drawn.copies, drawn.firstIndex, 0, 0);
+    this->m_bound = drawn;
+}
+
+Models::Use Models::InUse() const {
+    Use use;
+    use.bytes = this->m_pixelRecords.Memory().size + this->m_vertexRecords.Memory().size + this->m_constants.size + this->m_blocks.size;
+    use.written = this->m_submission == (this->m_frames ? this->m_frames->Current() : 0) ? this->m_written : this->m_writtenBefore;
+    use.pipelinesWaiting = this->m_maker.Waiting();
+    use.kinds = static_cast<uint32_t>(this->m_choices.size());
+    return use;
+}
+
+} // namespace GxVk

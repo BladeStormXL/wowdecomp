@@ -2648,6 +2648,7 @@ CM2Model::CM2Model() {
     this->m_materialsFixed = false;
     this->m_groupPass = 0;
     this->m_groupNumber = 0;
+    this->m_fileProgramsFrame = -1;
     this->m_hitTestMode = HIT_TEST_RENDER;
     this->m_hitTestPrev = nullptr;
     this->m_hitTestNext = nullptr;

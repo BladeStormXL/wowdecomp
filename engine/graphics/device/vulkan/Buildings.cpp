@@ -500,7 +500,9 @@ uint32_t Buildings::Prepare(const BuildingPicture& picture, const TargetFormats&
     this->m_drawn.assign(items.size(), {});
     this->m_leftOut = {};
 
-    if (!this->m_context || !this->m_programs || items.empty()) {
+    this->m_scene.submission = 0;
+
+    if (!this->m_context || !this->m_programs) {
         this->m_leftOut.refused = static_cast<uint32_t>(items.size());
         return 0;
     }
@@ -564,10 +566,16 @@ uint32_t Buildings::Prepare(const BuildingPicture& picture, const TargetFormats&
     this->m_askedIn = this->m_submission;
     this->m_hasNone = !this->m_pairs.empty() && std::ranges::all_of(this->m_pairs, [](const Pair& pair) { return pair.found.state == FoundPrograms::State::Never; });
 
-    if (drawn && !this->WriteView()) {
+    if (!this->WriteView()) {
         this->m_drawn.assign(items.size(), {});
         this->m_leftOut.noRoom += drawn;
         drawn = 0;
+    } else {
+        const Buffer& view = this->m_pictures[this->m_picture].view;
+        this->m_scene = { this->m_frame, this->m_quality, this->m_ways, view.address + UNREAD, view.address + EXTRA_LIGHT, view.address + LIGHT, view.address + PROJECTION, view.address + SCREEN, view.address + CELLS,
+            view.address + SHADOWS, this->m_pictures[this->m_picture].lamps.handle, this->m_pictures[this->m_picture].cellsView, this->m_submission, this->m_picture };
+        this->m_scene.frame.frame.fogs = {};
+        this->m_scene.frame.groupFogs = {};
     }
 
     // They are the caller's.
@@ -765,6 +773,10 @@ void Buildings::Sweep() {
     };
     sweep(this->m_kept, this->m_numbers);
     sweep(this->m_placeOf, this->m_placeNumbers);
+}
+
+const SceneOfPicture* Buildings::Scene() const {
+    return this->m_context && this->m_scene.submission && this->m_scene.submission == this->m_frames->Current() ? &this->m_scene : nullptr;
 }
 
 bool Buildings::CanDraw(uint32_t item) const {

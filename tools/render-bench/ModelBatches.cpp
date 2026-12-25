@@ -16,6 +16,7 @@
 #include "engine/models/M2Data.h"
 #include "engine/models/M2Shared.h"
 #include "engine/models/ModelBatchSurfaces.h"
+#include "engine/models/ModelFilePrograms.h"
 #include "engine/models/data/ModelRead.h"
 #include "tools/render-bench/ModelUse.h"
 #include "tools/render-bench/Startup.h"
@@ -485,7 +486,10 @@ void Check::CountNewer(const std::string& name, const ModelData& model, const Mo
         m_newerBatches++;
         m_modelWhole = m_modelWhole && formula;
         char text[64];
-        snprintf(text, sizeof(text), "%u 0x%04X%s", batch.stageCount, batch.effect, formula ? "" : " without a formula");
+        ModernPrograms::ProgramPair programs;
+        const bool chosen = ModernPrograms::ChooseModelPrograms(ModernPrograms::MakeModelKind(ModelFilePrograms::MaterialOf(model, drawn, drawn.batches[i]), ModernPrograms::ModelVertices::OneBone, {}, {}), programs)
+            == ModernPrograms::ModelChoice::Chosen;
+        snprintf(text, sizeof(text), "%u 0x%04X blend %u%s%s", batch.stageCount, batch.effect, material.blend, formula ? "" : " without a formula", chosen ? "" : " without programs");
         m_modelEffects[text]++;
     }
 }

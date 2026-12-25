@@ -300,6 +300,8 @@ class CM2Model {
     /// Of ModelGroups: the last pass it was in, and its place there.
     uint32_t m_groupPass;
     uint32_t m_groupNumber;
+    /// The frame ModelFilePrograms took the model in, -1 for none.
+    int32_t m_fileProgramsFrame;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: which bounds the model shows (0.5.3 CModelBase::m_boundsModel, with m_flags bit 1 telling a
     // sphere from a box). Appended after the 3.3.5 layout.

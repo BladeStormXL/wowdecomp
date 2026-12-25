@@ -1,0 +1,119 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include "engine/graphics/device/modern-programs/Model.h"
+
+class C44Matrix;
+struct CGxBuf;
+
+/** What a batch of a newer model asks for, for one picture. */
+struct ModelViewSurface {
+    /// All but its pictures, which Prepare writes.
+    ModernPrograms::ModelMaterial material;
+    /// WorldRenderer::TextureWord, in the order of the batch. 0 for one the file does not name, or that cannot be read.
+    std::array<uint32_t, ModernPrograms::MODEL_MAX_PICTURES> textures = {};
+};
+
+/** Copies of one file that are drawn at once: they follow each other in ModelView::places. */
+struct ModelRun {
+    uint32_t firstCopy = 0;
+    /// ModelRenderer::MostCopies at most.
+    uint32_t copyCount = 0;
+    /// How many matrices each copy gives, 1 at least: its bones in view space.
+    uint32_t bonesOfCopy = 1;
+};
+
+/** What is drawn at once: the triangles of a batch, for the copies of a run. */
+struct ModelPart {
+    /// In the lists of ModelView.
+    uint32_t run = 0;
+    uint32_t surface = 0;
+    uint32_t state = 0;
+    ModernPrograms::ModelVertices vertices = ModernPrograms::ModelVertices::OneBone;
+    /// Whether the vertices name the bones themselves. If not all of them follow the first matrix of their copy.
+    bool namesBones = false;
+    /// Of GxVBF_PBNT2.
+    CGxBuf* vertexBuffer = nullptr;
+    /// Of 16 bits.
+    CGxBuf* indices = nullptr;
+    uint32_t firstIndex = 0;
+    uint32_t indexCount = 0;
+    /// As WorldPipeline::culling.
+    uint32_t culling = 1;
+    bool depthTest = true;
+};
+
+/** The draws of the newer models of a pass. */
+struct ModelView {
+    /// The one the buildings of the view were given, with its fogs: the renderer has the rest of it from them.
+    ModernPrograms::SceneFrame frame;
+    std::span<ModelViewSurface> surfaces;
+    std::span<const ModernPrograms::ModelState> states;
+    /// One for each copy, and where its matrices are: ModelRun::bonesOfCopy of them.
+    std::span<const ModernPrograms::ModelPlacement> places;
+    std::span<const C44Matrix* const> bones;
+    std::span<const ModelRun> runs;
+    std::span<const ModelPart> parts;
+};
+
+/** Parts of the last ModelView. */
+struct ModelCounts {
+    uint32_t drawn = 0;
+    /// Their programs are on their way.
+    uint32_t loading = 0;
+    /// The programs have nothing for them, or the card refused.
+    uint32_t refused = 0;
+    /// No memory, no picture yet, or no frame of the buildings to share.
+    uint32_t notReady = 0;
+    /// What was written for them, in bytes.
+    uint64_t bytes = 0;
+};
+
+/**
+ * Draws the newer models with the programs of the player's files, part by part: what it does not draw is left to the caller. It never
+ * waits. On the main thread, outside of jobs.
+ */
+class ModelRenderer {
+    public:
+    enum class Kind : uint8_t {
+        Ready,
+        /// Its programs or its pipeline are on their way: ask again in the next frame.
+        Later,
+        /// Nothing draws it here.
+        Never,
+    };
+
+    /// How many copies a run may have, for so many matrices a copy.
+    static constexpr uint32_t MostCopies(uint32_t bonesOfCopy) {
+        const uint32_t byMatrices = ModernPrograms::MODEL_MAX_MATRICES / static_cast<uint32_t>(ModernPrograms::ModelCopyMatrices(bonesOfCopy));
+        return byMatrices < ModernPrograms::MODEL_MAX_COPIES ? byMatrices : ModernPrograms::MODEL_MAX_COPIES;
+    }
+
+    /// False once it is known that the player has no such programs, or none for this device. It is asked for again now and then.
+    virtual bool HasPrograms() = 0;
+    /**
+     * Whether a part of this kind would be drawn into the targets of now, with the quality of the last picture of the buildings. It asks for
+     * what is missing.
+     */
+    virtual Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) = 0;
+    /**
+     * Makes the parts of a pass ready, before any of them is drawn. What `view` points to is read during the call alone, but for the
+     * memory of the buffers. The buildings have prepared their picture of the same view before, even without a part.
+     *
+     * @return how many can be drawn
+     */
+    virtual uint32_t Prepare(const ModelView& view) = 0;
+    /// False for all parts once the frame was cut in two or draws to something else: Prepare has to be called again.
+    virtual bool IsCurrent() const = 0;
+    virtual bool CanDraw(uint32_t part) const = 0;
+    /// Before the first Draw, and after a draw of anything else.
+    virtual void Begin() = 0;
+    /// One that CanDraw says yes to.
+    virtual void Draw(uint32_t part) = 0;
+    virtual ModelCounts Counts() const = 0;
+
+    protected:
+    ~ModelRenderer() = default;
+};

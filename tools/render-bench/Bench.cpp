@@ -18,6 +18,8 @@
 #include "engine/event/Event.h"
 #include "engine/ui/script/FrameScript.h"
 #include "engine/graphics/device/BuildingRenderer.h"
+#include "engine/graphics/device/ModelRenderer.h"
+#include "engine/models/ModelFilePrograms.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/GxPerf.h"
@@ -153,6 +155,7 @@ static const char USAGE[] =
     "                     one by the programs of the game; needs the debug features\n"
     "  -decals 1          circles of selected units and footprints on the ground ahead of the camera of each scene\n"
     "  -players-buildings 0  the programs of the newer client never draw the newer buildings\n"
+    "  -players-models 0  nor the newer models\n"
     "  -own-ground 1      our own programs draw the ground of the newer maps, whatever files of the newer client there are\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
@@ -375,6 +378,7 @@ struct Options {
     int32_t decals = 0;
     bool ownGround = false;
     bool playersBuildings = true;
+    bool playersModels = true;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -427,6 +431,10 @@ static WorldClouds s_clouds;
 static UnreadyDraws s_unready;
 /** What the programs of the player's files drew of the buildings, in the last frame. */
 static BuildingCounts s_buildings;
+/// The newer models of the last frame: the draws of its three passes, and when the count of those that wait last changed.
+static ModelFilePrograms::Counts s_models;
+static uint32_t s_modelsLate;
+static double s_modelsSince;
 static double s_unreadyStart;
 /** How many chunks the renderer of the ground gave back in the last frame, and since when it is as many. */
 static uint32_t s_groundLeft;
@@ -593,6 +601,11 @@ static void WriteResults(const Scene& scene) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
         printf(", %u faults so far", GroundDraw::Faults());
 #endif
+    }
+
+    if (s_models.draws || s_models.left || s_models.late) {
+        printf("; models: %u draws by the player's programs for %u batches, %u batches left, %u models wait, %llu bytes written", s_models.draws, s_models.elements, s_models.left, s_models.late,
+            static_cast<unsigned long long>(g_theGxDevicePtr->Models() ? g_theGxDevicePtr->Models()->Counts().bytes : 0));
     }
 
     if (s_buildings.drawn || s_buildings.loading || s_buildings.refused || s_buildings.notReady) {
@@ -826,6 +839,7 @@ static void OpenScene() {
 
     BuildingDraw::SetEnabled(!s_options.oldBuildings);
     BuildingDraw::UsePlayersPrograms(s_options.playersBuildings);
+    ModelFilePrograms::SetEnabled(s_options.playersModels);
     WorldSetPortals(s_options.portals);
     WorldSetDecals(s_options.decals != 0);
     WorldSetOwnGround(s_options.ownGround);
@@ -876,7 +890,10 @@ static bool WaitsForDraws() {
     // Those whose textures are read become fewer. Others stay with the older drawing for good, and look right there.
     constexpr double GROUND_SEC = 2.0;
     const bool ground = s_groundLeft && ClockRealSeconds() - s_groundSince < GROUND_SEC;
-    return !s_options.unready && (s_unready.plainer || s_unready.leftOut || ground);
+    // The models whose programs are on their way are drawn as before meanwhile: the picture waits for them, but not for ever.
+    constexpr double MODELS_SEC = 30.0;
+    const bool models = s_modelsLate && ClockRealSeconds() - s_modelsSince < MODELS_SEC;
+    return models || (!s_options.unready && (s_unready.plainer || s_unready.leftOut || ground));
 }
 
 /** Puts the camera where the path of -move has it on this frame. */
@@ -1275,6 +1292,12 @@ void __real__Z14GxScenePresentv();
 void __wrap__Z14GxScenePresentv() {
     s_unready = g_theGxDevicePtr->World() ? g_theGxDevicePtr->World()->Unready() : UnreadyDraws();
     s_buildings = s_options.playersBuildings && g_theGxDevicePtr->Buildings() ? g_theGxDevicePtr->Buildings()->Counts() : BuildingCounts();
+    s_models = ModelFilePrograms::FrameCounts();
+
+    if (s_models.late != s_modelsLate) {
+        s_modelsLate = s_models.late;
+        s_modelsSince = ClockRealSeconds();
+    }
 
     if (const uint32_t left = GroundDraw::LastView().left; left != s_groundLeft) {
         s_groundLeft = left;
@@ -2093,6 +2116,8 @@ static int Run(int argc, char** argv) {
             s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-players-buildings") {
             s_options.playersBuildings = atoi(value) != 0;
+        } else if (option == "-players-models") {
+            s_options.playersModels = atoi(value) != 0;
         } else if (option == "-own-ground") {
             s_options.ownGround = atoi(value) != 0;
         } else if (option == "-decals") {

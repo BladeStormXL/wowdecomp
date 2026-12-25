@@ -6,6 +6,7 @@
 #include "engine/graphics/device/WorldRenderer.h"
 #include "game/world/buildings/BuildingData.h"
 
+class BuildingScene;
 class CM2Lighting;
 class CMapObj;
 class CMapObjDef;
@@ -90,6 +91,14 @@ void End();
  * anything to draw it does nothing. What it was not called for is forgotten at the next Begin.
  */
 void DrawSeenThrough();
+
+/**
+ * The scene the buildings of this view opened for the programs of the player's files, made ready for the frame being recorded: the models
+ * of the view share it. From the first group of a view to the next Begin.
+ *
+ * @return null when no building of the view opened one
+ */
+BuildingScene* PrepareScene();
 
 /** For the tools: false has the client's own programs draw the newer buildings too, as far as they can. */
 void SetEnabled(bool enabled);

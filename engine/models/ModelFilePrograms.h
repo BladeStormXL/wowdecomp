@@ -1,0 +1,89 @@
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include "engine/graphics/device/modern-programs/Model.h"
+#include "engine/graphics/device/modern-programs/Scene.h"
+
+class C44Matrix;
+class CM2Model;
+class CM2Scene;
+struct M2Element;
+struct ModelData;
+struct ModelDrawnBatch;
+struct ModelDrawnBatches;
+
+/**
+ * Draws the models of the newer files with the programs of the player's files (ModelRenderer.h): the batches of one file for all the
+ * models that show them, in the first pass, and one by one among the others in the passes that are blended.
+ *
+ * A model goes this way with all its batches or with none, in a frame: two programs do not promise the same depth for the same surface.
+ * Decide says which, when the elements are made, and the elements of such a model are marked (M2Element::FILE_PROGRAMS). The elements of
+ * a pass are then prepared at once, before any is drawn, and each draw is made at the place of its first element. What cannot be drawn
+ * then is left to the programs of the game where they have something for it.
+ *
+ * Only for the main thread, but for IsTaken.
+ */
+namespace ModelFilePrograms {
+    /** What the world says of a scene of models. */
+    struct Source {
+        /// Whether the models of the scene may go this way at all: those of the world, on a map of the newer files.
+        bool (*applies)(const CM2Scene& scene) = nullptr;
+        /**
+         * The frame of the view that is drawn now, as the buildings of the view were given it. The buildings have made their picture
+         * ready when it returns.
+         *
+         * @param toView  from what is relative to the camera
+         * @return false when nothing can be drawn this way now
+         */
+        bool (*frame)(const C44Matrix& toView, ModernPrograms::SceneFrame& frame) = nullptr;
+    };
+
+    /// Of a pass.
+    struct Counts {
+        uint32_t draws = 0;
+        /// The elements they stand for.
+        uint32_t elements = 0;
+        /// Elements that are marked and were left to the programs of the game, or out.
+        uint32_t left = 0;
+        /// Models that were not taken in the frame because something of theirs was on its way.
+        uint32_t late = 0;
+    };
+
+    void SetSource(const Source& source);
+    /// What a drawn batch of a newer file asks of the programs, without the pictures.
+    ModernPrograms::ModelMaterial MaterialOf(const ModelData& data, const ModelDrawnBatches& drawn, const ModelDrawnBatch& batch);
+    /// For the tools: false draws the newer models as without these programs.
+    void SetEnabled(bool enabled);
+
+    /**
+     * Whether a model goes this way in this frame. On the main thread, before its elements are made.
+     */
+    bool Decide(const CM2Scene& scene, CM2Model& model);
+    /// What Decide said for this frame. From any thread.
+    bool IsTaken(const CM2Model& model);
+
+    /**
+     * Prepares the marked elements of a pass that is about to be drawn, and forgets the pass before.
+     *
+     * @param toView  the view of the scene, before the draws of the models replace it
+     * @param order   the places of the elements of the pass, in the order they are drawn
+     * @return the number of the pass, for Draw
+     */
+    uint32_t Write(const CM2Scene& scene, const C44Matrix& toView, std::span<const M2Element> elements, std::span<const uint32_t> order);
+
+    /**
+     * Draws what starts at an element of a pass. They are asked for in the order of the pass.
+     *
+     * @param index  in the order
+     * @return how many places of the order are done with. 0 when the element is to be drawn another way
+     */
+    uint32_t Draw(uint32_t pass, uint32_t index);
+
+    /// Of the last pass that had any, until the next Write.
+    const Counts& LastCounts();
+    /// Of all passes of the frame being made, so far.
+    Counts FrameCounts();
+    /// Of the frame being made: the models Decide left for later.
+    uint32_t LateModels();
+}
