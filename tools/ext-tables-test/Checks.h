@@ -18,6 +18,10 @@ int ProgressWindows();
 void ProgressCases();
 /// The table "shaders", while the tables serve, over a few starts of the client. The archive of the test is open.
 void ShaderCases();
+/// The table "looks", while the tables serve. It leaves the rows of a few choices in the tables of the client.
+void LooksCases();
+/// A character shows its first look: the function of set_shown is called when there is one.
+void ShowLook();
 /// The table "xml", while the tables serve: the archive of the test is open, and the script context in place. The
 /// interface of the client runs for it on a graphics device that draws nothing.
 void XmlCases();

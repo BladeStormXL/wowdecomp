@@ -167,6 +167,11 @@ void CharacterChoices::SetShown(void (*function)(uint64_t subject, uint32_t revi
     s_shown = function;
 }
 
+void CharacterChoices::Forget() {
+    s_lists.clear();
+    s_shown = nullptr;
+}
+
 std::span<const GivenChoice> CharacterChoices::Of(uint64_t subject) {
     const auto present = s_lists.find(subject);
     return present == s_lists.end() ? std::span<const GivenChoice>() : present->second.choices;

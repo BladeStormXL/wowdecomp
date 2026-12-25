@@ -32,6 +32,7 @@ static const ext_objects_api* s_objects;
 static const ext_xml_api* s_xml;
 static const ext_progress_api* s_progress;
 static const ext_shaders_api* s_shaders;
+static const ext_looks_api* s_looks;
 static unsigned s_frames;
 static unsigned s_creates;
 static int s_closing;
@@ -41,6 +42,8 @@ static const char** s_names;
 static volatile LONG s_resolves;
 static int s_frameSay;
 static int s_reloaded;
+
+#define LOOKS_SUBJECT 0x700000001ull
 
 static void RunNothing(void* data) {
     (void)data;
@@ -317,6 +320,37 @@ static void Shaders(const char* when) {
     ok &= s_shaders->add(s_pixelProgram, 16, NULL, NULL) == EXT_SHADERS_REFUSED;
     ok &= s_shaders->add_file("Probe\\NoSuchFile.bls", NULL, NULL) == EXT_SHADERS_NOT_FOUND;
     snprintf(line, sizeof(line), "%s shaders %s", ok ? "ok" : "FAIL", when);
+    Say(line);
+}
+
+static void OnShown(uint64_t subject, uint32_t revision) {
+    (void)subject;
+    (void)revision;
+}
+
+/*
+ * A list of two choices given and read back. It stays: the client forgets it. Before the client has read its tables
+ * nothing is kept.
+ */
+static void Looks(const char* when) {
+    static const ext_look_choice choices[2] = { { 10, 100 }, { 0, 110 } };
+    ext_look_choice list[EXT_LOOK_CHOICES_MAX];
+    uint32_t fates[EXT_LOOK_CHOICES_MAX];
+    ext_look_state state;
+    uint32_t revision = s_looks->set(LOOKS_SUBJECT, choices, 2);
+    uint32_t count = s_looks->list(LOOKS_SUBJECT, list, fates, EXT_LOOK_CHOICES_MAX);
+    char line[100];
+    int ok = s_looks->state(LOOKS_SUBJECT, &state, sizeof(state)) == 1 && state.revision == revision && state.drawn == 0;
+
+    if (revision) {
+        ok &= count == 2 && !memcmp(list, choices, sizeof(choices)) && fates[0] == EXT_LOOK_NOT_JUDGED && fates[1] == EXT_LOOK_NOT_JUDGED;
+    } else {
+        ok &= count == 0;
+    }
+
+    ok &= s_looks->shown(LOOKS_SUBJECT, list, EXT_LOOK_CHOICES_MAX) == 0;
+    s_looks->set_shown(OnShown);
+    snprintf(line, sizeof(line), "%s looks %s, %s", ok ? "ok" : "FAIL", when, revision ? "kept" : "no tables");
     Say(line);
 }
 
@@ -1252,6 +1286,16 @@ static DWORD WINAPI Nothing(void* state) {
     *failures += s_xml->load_template(s_anyWidget, "x") != 0;
     s_xml->set_done(NULL);
     *failures += s_xml->level_taint(s_anyWidget) != 0 || s_xml->run_with(EXT_XML_CLEAN, RunNothing, NULL) != 0;
+    {
+        ext_look_choice choice = { 0, 100 };
+        ext_look_state look;
+        uint32_t fate = 7;
+        look.revision = 7;
+        *failures += s_looks->set(LOOKS_SUBJECT, &choice, 1) != 0 || s_looks->clear(LOOKS_SUBJECT) != 0;
+        *failures += s_looks->state(LOOKS_SUBJECT, &look, sizeof(look)) != 0 || look.revision != 7;
+        *failures += s_looks->list(LOOKS_SUBJECT, &choice, &fate, 1) != 0 || s_looks->shown(LOOKS_SUBJECT, &choice, 1) != 0 || fate != 7 || choice.choice != 100;
+        s_looks->set_shown(NULL);
+    }
     /* These two belong to any thread: they still answer, the file is not there. Closed, they answer the same. */
     *failures += s_files->exists("Probe\\NoSuchFile.txt", 0) != 0;
     *failures += s_files->read("Probe\\NoSuchFile.txt", 0, 16, OnBytes, (void*)"nothing") != EXT_FILE_NOT_FOUND;
@@ -1627,6 +1671,7 @@ static void OnStage(uint32_t stage) {
         Files("closing");
         Progress("closing");
         Shaders("closing");
+        Looks("closing");
         XmlCounts();
         s_closing = 1;
     }
@@ -1723,8 +1768,9 @@ int32_t ext_host_start(const ext_host_api* api) {
 
     s_progress = (const ext_progress_api*)api->get("progress", EXT_PROGRESS_VERSION);
     s_shaders = (const ext_shaders_api*)api->get("shaders", EXT_SHADERS_VERSION);
+    s_looks = (const ext_looks_api*)api->get("looks", EXT_LOOKS_VERSION);
 
-    if (!s_lua || !s_interface || !s_net || !s_files || !s_widgets || !s_objects || !s_xml || !s_progress || !s_shaders) {
+    if (!s_lua || !s_interface || !s_net || !s_files || !s_widgets || !s_objects || !s_xml || !s_progress || !s_shaders || !s_looks) {
         Say("FAIL a table is missing");
         api->close(s_table);
         return 0;
@@ -1742,6 +1788,7 @@ int32_t ext_host_start(const ext_host_api* api) {
     Check(s_files->version == EXT_FILES_VERSION && s_files->struct_size >= EXT_TABLE_NEEDS(ext_files_api, set_provider), "files size and version");
     Check(s_progress->version == EXT_PROGRESS_VERSION && s_progress->struct_size >= EXT_TABLE_NEEDS(ext_progress_api, close), "progress size and version");
     Check(s_shaders->version == EXT_SHADERS_VERSION && s_shaders->struct_size >= EXT_TABLE_NEEDS(ext_shaders_api, add_file), "shaders size and version");
+    Check(s_looks->version == EXT_LOOKS_VERSION && s_looks->struct_size == 56 && EXT_TABLE_NEEDS(ext_looks_api, set_shown) == 56 && !api->get("looks", 2), "looks size and version");
 
     snprintf(line, sizeof(line), "start state=%d connected=%d first=%u", s_lua->state() != NULL, s_net->connected(), (unsigned)s_net->first_opcode());
     Say(line);
@@ -1757,6 +1804,7 @@ int32_t ext_host_start(const ext_host_api* api) {
     Files("start");
     Progress("start");
     Shaders("start");
+    Looks("start");
     api->set_stage(OnStage);
     api->set_frame(OnFrame);
     Check(s_table->on_life(s_table, EXT_KIND_UNIT, OnLife, NULL) == EXT_OK, "on_life");
