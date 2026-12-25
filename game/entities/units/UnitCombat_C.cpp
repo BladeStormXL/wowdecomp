@@ -46,14 +46,14 @@ const CGUnitVirtualItem* CGUnit_C::GetParryingItem(bool offhand) const {
 }
 
 int32_t CGUnit_C::GetUnitSize() const {
-    STORM_ASSERT(m_displayInfo);
+    STORM_ASSERT(m_appearance->m_displayInfo);
 
-    STORM_ASSERT(m_modelData);
+    STORM_ASSERT(m_appearance->m_modelData);
 
-    int32_t size = this->m_displayInfo->m_sizeClass;
+    int32_t size = this->m_appearance->m_displayInfo->m_sizeClass;
 
     if (size == -1) {
-        size = this->m_modelData->m_sizeClass;
+        size = this->m_appearance->m_modelData->m_sizeClass;
     }
 
     STORM_ASSERT(size >= MONSTERSIZECLASS_SMALL);
@@ -87,7 +87,7 @@ void CGUnit_C::HandleEnvironmentDamage(ENVIRONMENTAL_DAMAGE_TYPE type, int32_t d
 }
 
 const CGUnitVirtualItem* CGUnit_C::GetAttackingWeapon(COMBATHAND hand, bool requireLoadedModel) const {
-    if (!this->m_sheatheState) {
+    if (!this->m_appearance->m_sheatheState) {
         return nullptr;
     }
 
@@ -192,7 +192,7 @@ void CGUnit_C::PlayVictimRound(const ATTACKROUNDINFO& info) {
 }
 
 void CGUnit_C::PlayRangedItemPull() {
-    CM2Model* ranged = this->m_rangedWeaponModel;
+    CM2Model* ranged = this->m_appearance->m_rangedWeaponModel;
 
     if (!ranged || !ranged->IsLoaded(0, 0) || !ranged->HasSequence(ANIM_ITEM_BOWPULL)) {
         return;
@@ -228,8 +228,8 @@ void CGUnit_C::PlayRangedItemPull() {
 
     M2SequenceInfo sequence;
     sequence.Clear();
-    this->m_rangedWeaponModel->GetSequenceInfo(ANIM_ITEM_BOWPULL, 0, sequence);
-    this->m_rangedWeaponModel->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_ITEM_BOWPULL, 0, 0, static_cast<float>(static_cast<int32_t>(sequence.m_duration)) / remaining, 1, 1);
+    this->m_appearance->m_rangedWeaponModel->GetSequenceInfo(ANIM_ITEM_BOWPULL, 0, sequence);
+    this->m_appearance->m_rangedWeaponModel->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_ITEM_BOWPULL, 0, 0, static_cast<float>(static_cast<int32_t>(sequence.m_duration)) / remaining, 1, 1);
 }
 
 void CGUnit_C::OnDeathAnimate() {
@@ -293,7 +293,7 @@ void CGUnit_C::ShakeCameraOnHit() {
         return;
     }
 
-    int32_t shakeId = this->m_modelData->m_deathThudShakeSize;
+    int32_t shakeId = this->m_appearance->m_modelData->m_deathThudShakeSize;
 
     if (shakeId) {
         C3Vector position = this->GetPosition();
@@ -394,7 +394,7 @@ void CGUnit_C::PlayCombatSpellMissEffects(uint32_t reason, const WOWGUID& source
     CGUnit_C* attacker = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(source, TYPE_UNIT, __FILE__, __LINE__));
     const CGUnitVirtualItem* weapon = nullptr;
 
-    if (attacker && attacker->m_sheatheState) {
+    if (attacker && attacker->m_appearance->m_sheatheState) {
         const CGUnitVirtualItem* item = attacker->GetVirtualItem(VIRTUAL_MONSTER_SLOT_MAINHAND, false);
         weapon = item && item->m_classID == ITEM_CLASS::ITEM_CLASS_WEAPON ? item : nullptr;
     }
@@ -647,26 +647,26 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
         case M2_EVENT_ID::PlayCustomAttackSound_AH1:
         case M2_EVENT_ID::PlayCustomAttackSound_AH2:
         case M2_EVENT_ID::PlayCustomAttackSound_AH3:
-            if (round.damage && attacker && attacker->m_soundData) {
+            if (round.damage && attacker && attacker->m_appearance->m_soundData) {
                 SE2SoundKitProperties properties;
                 properties.ResetToDefaults();
                 properties.m_group = SI2_SOUND_GROUP_IMPACT;
 
                 switch (eventId) {
                     case M2_EVENT_ID::PlayCustomAttackSound_AH0:
-                        SI2::PlaySoundKit(attacker->m_soundData->m_customAttack[0], position, nullptr, &properties, 0, nullptr, 1, 0);
+                        SI2::PlaySoundKit(attacker->m_appearance->m_soundData->m_customAttack[0], position, nullptr, &properties, 0, nullptr, 1, 0);
                         break;
 
                     case M2_EVENT_ID::PlayCustomAttackSound_AH1:
-                        SI2::PlaySoundKit(attacker->m_soundData->m_customAttack[1], position, nullptr, &properties, 0, nullptr, 1, 0);
+                        SI2::PlaySoundKit(attacker->m_appearance->m_soundData->m_customAttack[1], position, nullptr, &properties, 0, nullptr, 1, 0);
                         break;
 
                     case M2_EVENT_ID::PlayCustomAttackSound_AH2:
-                        SI2::PlaySoundKit(attacker->m_soundData->m_customAttack[2], position, nullptr, &properties, 0, nullptr, 1, 0);
+                        SI2::PlaySoundKit(attacker->m_appearance->m_soundData->m_customAttack[2], position, nullptr, &properties, 0, nullptr, 1, 0);
                         break;
 
                     case M2_EVENT_ID::PlayCustomAttackSound_AH3:
-                        SI2::PlaySoundKit(attacker->m_soundData->m_customAttack[3], position, nullptr, &properties, 0, nullptr, 1, 0);
+                        SI2::PlaySoundKit(attacker->m_appearance->m_soundData->m_customAttack[3], position, nullptr, &properties, 0, nullptr, 1, 0);
                         break;
                 }
 
@@ -741,8 +741,8 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
             const CGUnitVirtualItem* item = this->GetVirtualItem(VIRTUAL_MONSTER_SLOT_RANGED, false);
 
             if (!item || item->m_classID != ITEM_CLASS::ITEM_CLASS_WEAPON || (item->m_subclassID != ITEM_SUBCLASS_WEAPON::ITEM_SUBCLASS_WEAPON_GUN && item->m_subclassID != ITEM_SUBCLASS_WEAPON::ITEM_SUBCLASS_WEAPON_CROSSBOW)) {
-                if (this->m_ammoModel && !this->m_ammoModel->m_attachParent) {
-                    this->m_ammoModel->AttachToParent(this->m_worldModel, MODEL_ATTACHMENT_ID::ATTACH_HANDARROW, nullptr, 0);
+                if (this->m_appearance->m_ammoModel && !this->m_appearance->m_ammoModel->m_attachParent) {
+                    this->m_appearance->m_ammoModel->AttachToParent(this->m_worldModel, MODEL_ATTACHMENT_ID::ATTACH_HANDARROW, nullptr, 0);
                 }
             }
 
@@ -881,7 +881,7 @@ int32_t Packet_Group_29(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
             CGUnit_C* attacker = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(info.attacker, TYPE_UNIT, __FILE__, __LINE__));
 
             if (attacker) {
-                if (attacker->m_sheatheState != WEAPONMODE_NORMALMODE) {
+                if (attacker->m_appearance->m_sheatheState != WEAPONMODE_NORMALMODE) {
                     attacker->SetSheatheState(WEAPONMODE_NORMALMODE, TRUE, FALSE);
                 }
 

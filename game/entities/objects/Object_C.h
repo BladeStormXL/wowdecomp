@@ -11,6 +11,7 @@
 #include "engine/services/Types.h"
 
 class CObjectEffectManager;
+struct ObjectFade;
 struct CVar;
 class C3Vector;
 class C44Matrix;
@@ -216,12 +217,7 @@ class CGObject_C : public CGObject, public TSHashObject<CGObject_C, CHashKeyGUID
     CM2Model* m_worldModel;
     CMapEntity* m_worldObject;
     uint32_t m_modelFlags; // OBJECT_MODEL_FLAGS and low-16-bit lock count
-    uint32_t m_fadeStartTime;
-    uint32_t m_fadeDuration;
-    uint8_t m_alpha;
-    uint8_t m_fadeStartAlpha;
-    uint8_t m_fadeEndAlpha;
-    uint8_t m_alphaScale;
+    ObjectFade* m_fade; // Port: how opaque it is and where its fade goes, from the constructor to the end of the destructor
     CObjectEffectManager* m_effectManager;
 
     ~CGObject_C() override;

@@ -267,9 +267,8 @@ struct LightState {
     uint32_t paramsId = 0;
     uint32_t skybox = 0;
     /// LightParams.flags of `params`, all its bits as the file has them, 0 without a set: see LightParamsFlag. The sun,
-    /// the moons and the stars are hidden by the bits of this set alone, the one the last blend of half or more brought
-    /// in: where two lights mix they go at once when the place is more of the one than of the other. With three or more
-    /// it may not be the set with the greatest share.
+    /// the moons and the stars are hidden by the bits of this set alone, the one with the greatest share of the blend:
+    /// where lights mix they go at once when the place is more of the one than of any other.
     uint32_t paramsFlags = 0;
     /// What `params` says of the sun and of the celestial sphere, as the file has it, all 0 without a set and for a
     /// set of the 3.3.5 file, which has no such columns. Nothing here follows them yet: the sun of this client goes
@@ -343,6 +342,19 @@ struct LightState {
     LightCover covers[COVERS];
     uint32_t coverCount = 0;
 };
+
+/** What this client draws in the sky by itself. */
+struct SkyParts {
+    bool stars = true;
+    bool sun = true;
+    bool moons = true;
+};
+
+/**
+ * What the set with the most weight in the light of the frame lets the sky show: all three without a set, and under a
+ * set of the 3.3.5 file. The sky and the glares are drawn by this.
+ */
+SkyParts ShownInSky();
 
 /** The light of the last frame the world updated. */
 const LightState& State();
