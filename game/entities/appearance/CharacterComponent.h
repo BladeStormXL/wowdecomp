@@ -267,8 +267,8 @@ class CCharacterComponent {
     void ChangeNewer();
     /** Takes the look of the present values, and opens its textures of one picture. */
     void ChooseNewer();
-    /** Goes on with the textures of one picture. True when they are all read. */
-    bool PicturesLoaded(bool wait);
+    /** Whether the textures of one picture and the files that pose the bones are all read. */
+    bool FilesLoaded(bool wait);
     /** Asks for the textures of several pictures, with the armour on the skin. */
     void AskNewerSheets();
     /** Goes on with the textures and the meshes of a newer model. True when the model shows them all. */

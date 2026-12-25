@@ -10,6 +10,7 @@
 #include "engine/graphics/textures/Texture.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelBoneSets.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/HelmetGeosetVisDataRec.h"
 #include "game/data/records/ItemDisplayInfoRec.h"
@@ -252,11 +253,16 @@ void CCharacterComponent::ChooseNewer() {
         }
     }
 
-    this->m_data.model2->SetBoneSets(newer.look.parts.boneSets);
+    newer.boneSets.clear();
+
+    for (const uint32_t file : newer.look.parts.boneSets) {
+        newer.boneSets.push_back(ModelBoneSetFile::Of(file));
+    }
+
     newer.chosen = true;
 }
 
-bool CCharacterComponent::PicturesLoaded(bool wait) {
+bool CCharacterComponent::FilesLoaded(bool wait) {
     bool loaded = true;
 
     for (const NewerCharacter::Picture& picture : this->m_newer->pictures) {
@@ -265,6 +271,14 @@ bool CCharacterComponent::PicturesLoaded(bool wait) {
         }
 
         loaded &= TextureIsLoaded(picture.texture) != 0;
+    }
+
+    for (const std::shared_ptr<ModelBoneSetFile>& file : this->m_newer->boneSets) {
+        if (wait) {
+            file->Wait();
+        }
+
+        loaded &= file->IsRead();
     }
 
     return loaded || wait;
@@ -473,7 +487,7 @@ bool CCharacterComponent::GoOnNewer(bool wait) {
         newer.asked = true;
     }
 
-    bool shown = this->PicturesLoaded(wait);
+    bool shown = this->FilesLoaded(wait);
 
     for (NewerCharacter::Sheet& one : newer.sheets) {
         shown &= one.sheet->Go(wait, hasCard);
@@ -504,6 +518,7 @@ bool CCharacterComponent::GoOnNewer(bool wait) {
     }
 
     newer.ForgetPictures();
+    this->m_data.model2->SetBoneSets(newer.look.parts.boneSets);
     PublishParts(newer);
     this->m_flags &= ~FLAGS::TEXTURES_DIRTY;
     this->m_dirtySections = 0;

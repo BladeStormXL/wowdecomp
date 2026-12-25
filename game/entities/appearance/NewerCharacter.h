@@ -8,6 +8,7 @@
 #include "game/entities/appearance/CharacterSheet.h"
 
 class CM2Model;
+class ModelBoneSetFile;
 
 /**
  * What a component has of a character whose model is of the newer files (CharacterLooks.h), in place of the pictures and
@@ -48,6 +49,8 @@ struct NewerCharacter {
     std::vector<Sheet> sheets;
     /// Those of `look` the model was not given yet.
     std::vector<Picture> pictures;
+    /// The files that pose the bones of `look`, kept from the choice on for the model to find them read.
+    std::vector<std::shared_ptr<ModelBoneSetFile>> boneSets;
     /// The list of choices `look` was taken with, and the one the character shows whole: CharacterChoices::RevisionOf.
     uint32_t chosenRevision = 0;
     uint32_t shownRevision = 0;
