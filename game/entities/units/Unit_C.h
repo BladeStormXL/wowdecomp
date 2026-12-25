@@ -270,7 +270,6 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     static void AnimEventCallback(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param);
 
     float m_swimDepth;
-    CMovement_C m_movementData;
     UnitFacing* m_facing; // Port: the way it is shown to face, from the constructor to the end of the destructor
     int32_t unknown_08E0;
     float unknown_08E4 [3];
@@ -592,7 +591,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     bool IsInVehicle() const;
     // INLINED: 4.1 keeps it out of line (CGUnit_C::IsVehicleExitVoluntary() const).
     uint32_t IsVehicleExitVoluntary() const {
-        return this->m_movementData.m_moveFlags2 & MovementFlags2::MOVEFLAG2_VEHICLE_EXIT_VOLUNTARY;
+        return this->m_movement->m_moveFlags2 & MovementFlags2::MOVEFLAG2_VEHICLE_EXIT_VOLUNTARY;
     }
     float GetTorsoAnimProgress() const;
     void BuildSmoothMatrix(C44Matrix& matrix) const;

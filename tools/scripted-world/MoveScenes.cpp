@@ -143,10 +143,17 @@ static void CheckBoxes() {
         const void* facing = Ecs::BoxOf(object->m_entity, Ecs::BOX_FACING);
         Fault((facing != nullptr) == needed, "%s %s a box of facing", name.c_str(), needed ? "has" : "has not");
 
+        const void* movement = Ecs::BoxOf(object->m_entity, Ecs::BOX_MOVEMENT);
+        Fault((movement != nullptr) == needed, "%s %s a box of movement", name.c_str(), needed ? "has" : "has not");
+
         if (needed) {
-            Fault(facing == static_cast<CGUnit_C*>(object)->m_facing, "the facing of %s is the box of its entity", name.c_str());
+            CGUnit_C* unit = static_cast<CGUnit_C*>(object);
+            Fault(facing == unit->m_facing, "the facing of %s is the box of its entity", name.c_str());
+            Fault(movement == unit->m_movement, "the movement of %s is the box of its entity", name.c_str());
+            Fault(unit->m_movement && unit->m_movement->m_unit == unit, "the movement of %s names it", name.c_str());
         }
     });
+    Fault(Ecs::BoxCount(Ecs::BOX_MOVEMENT) == units, "%u boxes of movement for %u units", Ecs::BoxCount(Ecs::BOX_MOVEMENT), units);
     Fault(Ecs::BoxCount(Ecs::BOX_FACING) == units, "%u boxes of facing for %u units", Ecs::BoxCount(Ecs::BOX_FACING), units);
     Fault(Entities() == ObjectsInManager() + ObjectsOutOfRange(), "%u entities for %u objects in range and %u out of range", Entities(), ObjectsInManager(), ObjectsOutOfRange());
 }

@@ -121,7 +121,7 @@ BOOL CVehiclePassenger_C::IsWaitingForVehicleTransitionAnimThrowEvent(uint32_t e
     return (flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_WAITING_FOR_TRANSITION_ANIM)
         && !(flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_TRANSITION_ANIM_WAIT_TIMED)
         && !(flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_TRANSITION_ANIM_ENTERING)
-        && (index == '0' || static_cast<uint8_t>(this->m_unit->m_movementData.m_transportSeat) == index - '0' - 1);
+        && (index == '0' || static_cast<uint8_t>(this->m_unit->m_movement->m_transportSeat) == index - '0' - 1);
 }
 
 float CVehiclePassenger_C::GetLockedWorldFacing() const {
@@ -811,7 +811,7 @@ void CVehiclePassenger_C::Init(CGUnit_C* unit) {
 
     if (transport.IsVehicle() || transport.IsPlayer()) {
         CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(transport, TYPE_UNIT, __FILE__, __LINE__));
-        uint8_t seat = unit->m_movementData.m_transportSeat;
+        uint8_t seat = unit->m_movement->m_transportSeat;
         unit->VehiclePassengerOnUpdateTransport(transport, seat, 1);
         CVehiclePassenger_C* passenger = unit->m_vehiclePassenger;
 
@@ -1468,7 +1468,7 @@ void CVehiclePassenger_C::OnReloadUI() {
         return;
     }
 
-    uint8_t seat = player->m_movementData.m_transportSeat;
+    uint8_t seat = player->m_movement->m_transportSeat;
 
     if (seat >= 8) {
         return;

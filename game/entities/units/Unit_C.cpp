@@ -1002,7 +1002,7 @@ void CGUnit_C::UpdateWorldObject(int32_t skipEntityUpdate) {
         CAaSphere sphere;
         sphere.c = C3Vector(0.0f, 0.0f, 0.0f);
         sphere.r = 0.0f;
-        C3Vector vec(0.0f, 0.0f, this->m_movementData.m_collisionHeight * 0.5f);
+        C3Vector vec(0.0f, 0.0f, this->m_movement->m_collisionHeight * 0.5f);
 
         if (model && model->IsLoaded(0, 0)) {
             if (model->IsLoaded(0, 1)) {
@@ -1162,7 +1162,7 @@ void CGUnit_C::UpdateDisplayInfo(BOOL force) {
     this->m_clientFlags2 &= ~UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SWIM_SMOOTHING;
     this->m_facing->m_smoothSwimPitch = 0.0f;
 
-    float facing = this->m_movementData.GetFacing(this->m_facing->m_renderFacing);
+    float facing = this->m_movement->GetFacing(this->m_facing->m_renderFacing);
     this->m_facing->m_smoothFacing = facing;
     this->m_facing->m_smoothFacingTarget = facing;
     this->m_facing->m_smoothSwimRoll = 0.0f;
@@ -1187,7 +1187,7 @@ void CGUnit_C::UpdateDisplayInfo(BOOL force) {
     } else {
         uint32_t currentAnim = this->GetCurrentTorsoAnimId();
 
-        if (!currentAnim && torsoAnim != ANIM_COUNT && torsoAnim != INVALID_ANIMATION && this->m_movementData.IsFalling()) {
+        if (!currentAnim && torsoAnim != ANIM_COUNT && torsoAnim != INVALID_ANIMATION && this->m_movement->IsFalling()) {
             this->PlayBaseAnimation(torsoAnim, ANIM_PLAY_FLAGS::PLAY_NONE);
         } else {
             bool dying = false;
@@ -1520,8 +1520,8 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
         this->m_facing->m_facingVelocity = 0.0f;
         this->m_facing->m_facingBlend = 0.0f;
     } else if (moveFlags & MOVEMENTFLAG_STRAFE_MASK) {
-        float offset = (this->m_movementData.m_flags & MOVEMENTFLAG_MOVE_MASK) ? 0.7853982f : HALF_PI;
-        uint32_t direction = this->m_movementData.m_flags & (MOVEMENTFLAG_BACKWARD | MOVEMENTFLAG_STRAFE_LEFT);
+        float offset = (this->m_movement->m_flags & MOVEMENTFLAG_MOVE_MASK) ? 0.7853982f : HALF_PI;
+        uint32_t direction = this->m_movement->m_flags & (MOVEMENTFLAG_BACKWARD | MOVEMENTFLAG_STRAFE_LEFT);
 
         if (direction == (MOVEMENTFLAG_BACKWARD | MOVEMENTFLAG_STRAFE_LEFT) || !direction) {
             offset = -offset;
@@ -1557,7 +1557,7 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
         }
 
         if (!(this->m_movement->m_flags & MOVEMENTFLAG_STRAFE_MASK) && !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_OR_CAMERA_CONTROL)) {
-            float maxTurn = static_cast<float>(OsGetAsyncTimeMs() - this->m_facing->m_lastTurnTimeMs) * 0.001f * this->m_movementData.m_turnRate * 8.0f;
+            float maxTurn = static_cast<float>(OsGetAsyncTimeMs() - this->m_facing->m_lastTurnTimeMs) * 0.001f * this->m_movement->m_turnRate * 8.0f;
             float step = absDelta < maxTurn ? absDelta : maxTurn;
             turn = (delta < 0.0f ? -step : step) + turn;
         }
@@ -1613,7 +1613,7 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
     this->RotateWheels();
     this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING;
 
-    if (!(this->m_movementData.m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) && (this->m_obj->m_guid != ClntObjMgrGetActivePlayer() || !static_cast<CGPlayer_C*>(this)->m_lootTarget.m_guid) && (this->GetClientStandState() == UNIT_STANDING)) {
+    if (!(this->m_movement->m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) && (this->m_obj->m_guid != ClntObjMgrGetActivePlayer() || !static_cast<CGPlayer_C*>(this)->m_lootTarget.m_guid) && (this->GetClientStandState() == UNIT_STANDING)) {
         if (turn > 0.00001f) {
             this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_LEFT;
         } else if (turn < -0.00001f) {
@@ -1752,11 +1752,11 @@ BOOL IsRifleAnim(uint32_t animId) {
 }
 
 BOOL CGUnit_C::CanPlayTurnAnim() {
-    if (!(this->m_movementData.m_flags & MOVEMENTFLAG_TURN_MASK) && !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING)) {
+    if (!(this->m_movement->m_flags & MOVEMENTFLAG_TURN_MASK) && !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING)) {
         return FALSE;
     }
 
-    if (this->m_movementData.IsSplineFlyerOrHoveringFlyingOrSwimming()) {
+    if (this->m_movement->IsSplineFlyerOrHoveringFlyingOrSwimming()) {
         return FALSE;
     }
 
@@ -2000,7 +2000,7 @@ void CGUnit_C::CreateRipple(uint32_t trigger) {
         }
     }
 
-    float maxDepth = this->m_movementData.m_collisionHeight + this->m_movementData.m_collisionHeight;
+    float maxDepth = this->m_movement->m_collisionHeight + this->m_movement->m_collisionHeight;
 
     if (maxDepth <= 1.0f) {
         maxDepth = 1.0f;
@@ -2225,7 +2225,7 @@ void CGUnit_C::RenderAutoTrackCursor() {
 
     int32_t phase = OsGetAsyncTimeMs() % s_trackCursorPeriod;
     float size = (sinf(phase * TWO_PI / static_cast<int32_t>(s_trackCursorPeriod)) + 1.0f) * 0.5f * (s_trackCursorMaxSize - s_trackCursorMinSize) + s_trackCursorMinSize;
-    C3Vector position = this->m_movementData.GetPosition(CGUnit_C::s_trackingPosition);
+    C3Vector position = this->m_movement->GetPosition(CGUnit_C::s_trackingPosition);
     CAaBox box(C3Vector(position.x - size, position.y - size, position.z - size), C3Vector(position.x + size, position.y + size, position.z + size));
     C44Matrix matrix;
     this->BuildSelectionRotMatrix(&matrix, &CGUnit_C::s_trackingPosition);
@@ -2266,7 +2266,7 @@ void CGUnit_C::PlayFallLandAnimation(uint32_t oldFlags, int32_t jumping) {
 
     if (jumping || (oldFlags & MOVEMENTFLAG_FALLING_FAR) || landing) {
         if (!(this->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) {
-            uint32_t flags = this->m_movementData.m_flags;
+            uint32_t flags = this->m_movement->m_flags;
 
             if (!(flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK)) {
                 this->PlayUnitSound(UNITSOUNDTYPE_JUMPEND, 1);
@@ -2295,11 +2295,11 @@ static const float FALL_INJURY_DISTANCE_DEAD = 70.0f;
 void CGUnit_C::OnCollideFallLand(uint32_t oldFlags, int32_t jumping) {
     this->PlayFallLandAnimation(oldFlags, jumping);
 
-    if (!this->IsClientControlled() || this->m_movementData.IsSplineFlyerOrSwimmingOrSafeFalling()) {
+    if (!this->IsClientControlled() || this->m_movement->IsSplineFlyerOrSwimmingOrSafeFalling()) {
         return;
     }
 
-    float distance = this->m_movementData.GetDistanceFallen();
+    float distance = this->m_movement->GetDistanceFallen();
 
     if (distance >= FALL_INJURY_DISTANCE_DEAD || (distance > FALL_INJURY_DISTANCE && !this->IsDeadOrGhost())) {
         if (!(this->m_obj->m_type & TYPE_PLAYER) || (!(static_cast<CGPlayer_C*>(this)->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_OUT_OF_BOUNDS) && this->m_unit->unitFieldHealth > 0)) {
@@ -2314,7 +2314,7 @@ int32_t CGUnit_C::OnCollideFallLandNotify(uint32_t time, uint32_t oldFlags, uint
     this->OnCollideFallLand(oldFlags, jumping);
     int32_t sent = 0;
 
-    if (((this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_FALL_UPDATE_PENDING) || this->m_movementData.GetDistanceFallen() > 0.027777778f) && this->SendMovementUpdate(time, MSG_MOVE_FALL_LAND, 0.0f, 0, 0, 0xFF)) {
+    if (((this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_FALL_UPDATE_PENDING) || this->m_movement->GetDistanceFallen() > 0.027777778f) && this->SendMovementUpdate(time, MSG_MOVE_FALL_LAND, 0.0f, 0, 0, 0xFF)) {
         sent = 1;
     }
 
@@ -2343,7 +2343,7 @@ void CGUnit_C::SendSplineDone(uint32_t time, uint32_t splineId) {
     msg.Put(splineId);
     msg.Finalize();
     ClientServices::Send2(&msg);
-    this->m_movementData.UpdateHeartbeatTimerA(time);
+    this->m_movement->UpdateHeartbeatTimerA(time);
     CGInputControl* input = CGInputControl::GetActive();
     input->UpdateHalted();
     input->UpdatePlayer(time, 1);
@@ -2470,7 +2470,7 @@ BOOL CGUnit_C::ChooseDeathAnim(uint32_t selectionMask, uint32_t* anim, uint32_t*
     }
 
     if (this->HasAnim466()) {
-        if ((this->m_movement->m_flags & MOVEMENTFLAG_FALLING) || this->m_movementData.IsOnFallingSpline() || this->m_movementData.IsOnParabolicSpline()) {
+        if ((this->m_movement->m_flags & MOVEMENTFLAG_FALLING) || this->m_movement->IsOnFallingSpline() || this->m_movement->IsOnParabolicSpline()) {
             *anim = ANIM_DEATH_START;
         } else {
             *anim = ANIM_DEATH_END_HOLD;
@@ -2479,7 +2479,7 @@ BOOL CGUnit_C::ChooseDeathAnim(uint32_t selectionMask, uint32_t* anim, uint32_t*
         return TRUE;
     }
 
-    uint32_t moveFlags = this->m_movementData.m_flags;
+    uint32_t moveFlags = this->m_movement->m_flags;
 
     if ((!(moveFlags & MOVEMENTFLAG_FALLING) || !(moveFlags & MOVEMENTFLAG_FALLING_FAR)) && !IsDyingAnim(torsoAnim) && (selectionMask & ANIM_SELECTION_FLAGS::DEATH)) {
         *anim = (moveFlags & MOVEMENTFLAG_SWIMMING) ? ANIM_DROWNED : ANIM_DEAD;
@@ -2607,7 +2607,7 @@ BOOL CGUnit_C::ChooseShuffleAnim(uint32_t selectionMask, uint32_t* anim) {
     }
 
     if ((this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_ALL) && (selectionMask & ANIM_SELECTION_FLAGS::SHUFFLE)) {
-        if (!(this->m_movementData.m_flags & MOVEMENTFLAG_TURN_LEFT) && !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_LEFT)) {
+        if (!(this->m_movement->m_flags & MOVEMENTFLAG_TURN_LEFT) && !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_LEFT)) {
             *anim = ANIM_SHUFFLE_RIGHT;
             return TRUE;
         }
@@ -2789,7 +2789,7 @@ void CGUnit_C::PlayDeathAnimation(BOOL force) {
         anim = ANIM_DROWN;
     } else if (movement->m_spline && movement->IsSplineFlyerOrHovering()) {
         C3Vector position(0.0f, 0.0f, 0.0f);
-        position = this->m_movementData.GetDestination();
+        position = this->m_movement->GetDestination();
         float standHeight = this->GetStandHeight();
         int32_t liquidType;
         float liquidHeight;
@@ -3290,20 +3290,20 @@ void CSmoothAngle::Chase(const float* target, float rate, float elapsed) {
 }
 
 void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
-    float facing = this->m_movementData.GetRawFacing();
+    float facing = this->m_movement->GetRawFacing();
 
     if (this->m_obj->m_guid == CGUnit_C::s_activeMover) {
         this->m_facing->m_smoothTarget.m_value = facing;
         this->m_facing->m_smoothTarget.m_velocity = 0.0f;
 
-        if ((this->m_movementData.m_flags & MOVEMENTFLAG_TURN_MASK) || CGInputControl::GetActive()->CameraCanTurnPlayer()) {
+        if ((this->m_movement->m_flags & MOVEMENTFLAG_TURN_MASK) || CGInputControl::GetActive()->CameraCanTurnPlayer()) {
             this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_OR_CAMERA_CONTROL;
         } else {
             this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_OR_CAMERA_CONTROL;
             this->m_facing->m_lastTurnTimeMs = OsGetAsyncTimeMs();
         }
 
-        if ((this->m_movementData.m_flags & MOVEMENTFLAG_TURN_MASK) || CGInputControl::GetActive()->IsMouseDragMoving()) {
+        if ((this->m_movement->m_flags & MOVEMENTFLAG_TURN_MASK) || CGInputControl::GetActive()->IsMouseDragMoving()) {
             this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_OR_MOUSE_DRAG;
         } else {
             this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_OR_MOUSE_DRAG;
@@ -3344,7 +3344,7 @@ void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
                     CGUnit_C* transport = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ this->GetTransportGUID() }, TYPE_UNIT, __FILE__, __LINE__));
 
                     if (transport) {
-                        VehicleSeatRec* seat = transport->GetVehicleSeatRec(this->m_movementData.m_transportSeat);
+                        VehicleSeatRec* seat = transport->GetVehicleSeatRec(this->m_movement->m_transportSeat);
 
                         if (seat && !(seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_ALLOW_TURNING)) {
                             seatAllows = false;
@@ -4090,7 +4090,7 @@ void CGUnit_C::ProcessAnimationEvent(M2BoneSequenceInfo* slot, uint32_t currentA
             break;
     }
 
-    if (IsSubmergedDeathAnim(anim) && this->m_animTier == ANIM_TIER_FLY && (this->m_movementData.m_flags & (MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK | MOVEMENTFLAG_FALLING))) {
+    if (IsSubmergedDeathAnim(anim) && this->m_animTier == ANIM_TIER_FLY && (this->m_movement->m_flags & (MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK | MOVEMENTFLAG_FALLING))) {
         this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_AIRBORNE_DEATH;
     } else {
         this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_AIRBORNE_DEATH;
@@ -4122,7 +4122,7 @@ BOOL CGUnit_C::ShouldSplitTorsoAnimation(uint32_t animId, uint32_t currentAnim) 
         return FALSE;
     }
 
-    uint32_t moveFlags = this->m_movementData.m_flags;
+    uint32_t moveFlags = this->m_movement->m_flags;
     BOOL turning = ((moveFlags & MOVEMENTFLAG_TURN_MASK) || (this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING));
     BOOL casting = (!this->m_unit->unitChannelSpell && (this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_CASTING));
     BOOL split = FALSE;
@@ -4131,9 +4131,9 @@ BOOL CGUnit_C::ShouldSplitTorsoAnimation(uint32_t animId, uint32_t currentAnim) 
         split = static_cast<CGPlayer_C*>(this)->m_dance != nullptr;
     }
 
-    if (IsUpperBodyAnim(animId) && ((this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING) || (moveFlags & (MOVEMENTFLAG_MOTION_MASK | MOVEMENTFLAG_ASCEND_DESCEND_MASK | MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) || this->m_movementData.IsFalling() || (this->GetClientStandState() != UNIT_STANDING) || (IsWeaponReadyAnim(animId) && static_cast<int32_t>(this->m_unit->unitFieldMountdisplayid) > 0) || split)) {
+    if (IsUpperBodyAnim(animId) && ((this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING) || (moveFlags & (MOVEMENTFLAG_MOTION_MASK | MOVEMENTFLAG_ASCEND_DESCEND_MASK | MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) || this->m_movement->IsFalling() || (this->GetClientStandState() != UNIT_STANDING) || (IsWeaponReadyAnim(animId) && static_cast<int32_t>(this->m_unit->unitFieldMountdisplayid) > 0) || split)) {
         split = TRUE;
-    } else if ((IsJumpAnim(animId) && IsMeleeOrReadyAnim(currentAnim)) || (IsMeleeAttackAnim(animId) && (this->m_movement->m_flags & MOVEMENTFLAG_FALLING)) || (casting && (this->m_movementData.m_flags & (MOVEMENTFLAG_TRANSLATION_MASK | MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)))) {
+    } else if ((IsJumpAnim(animId) && IsMeleeOrReadyAnim(currentAnim)) || (IsMeleeAttackAnim(animId) && (this->m_movement->m_flags & MOVEMENTFLAG_FALLING)) || (casting && (this->m_movement->m_flags & (MOVEMENTFLAG_TRANSLATION_MASK | MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)))) {
         split = TRUE;
     } else {
         split = FALSE;
@@ -4349,8 +4349,8 @@ void CGUnit_C::PlayBaseAnimation(uint32_t animId, int32_t playbackFlags) {
     info.Clear();
     this->GetObjectModel()->GetSequenceInfo(anim, 0, info);
 
-    if (0.0f != info.m_moveSpeed && IsLocomotionAnimId(anim) && (this->m_movementData.m_flags & MOVEMENTFLAG_TRANSLATION_MASK)) {
-        speed = this->m_movementData.GetBaseSpeed(0) / fabsf(info.m_moveSpeed);
+    if (0.0f != info.m_moveSpeed && IsLocomotionAnimId(anim) && (this->m_movement->m_flags & MOVEMENTFLAG_TRANSLATION_MASK)) {
+        speed = this->m_movement->GetBaseSpeed(0) / fabsf(info.m_moveSpeed);
 
         if (info.m_duration) {
             M2BoneSequenceInfo current;
@@ -4436,7 +4436,7 @@ void CGUnit_C::PlayBaseAnimation(uint32_t animId, int32_t playbackFlags) {
             torsoSlot = newSlot;
             updateTorso = 1;
 
-            if ((this->m_movementData.m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) && !(this->m_movementData.m_flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK)) {
+            if ((this->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) && !(this->m_movement->m_flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK)) {
                 baseSlot.m_sequenceId = this->ResolveAnimForModel(ANIM_SWIM_IDLE, nullptr);
                 baseSlot.m_speed = 1.0f;
                 baseSlot.m_variationIndex = 0xFFFFFFFF;
@@ -4470,7 +4470,7 @@ void CGUnit_C::PlayBaseAnimation(uint32_t animId, int32_t playbackFlags) {
         baseSlot = newSlot;
     }
 
-    if (this->m_movementData.IsSplineFlyerOrHovering() && !(this->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) {
+    if (this->m_movement->IsSplineFlyerOrHovering() && !(this->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) {
         if (this->OverrideAnimForFlying(&baseSlot.m_sequenceId)) {
             keepBase = FALSE;
         }
@@ -5487,7 +5487,7 @@ float CGUnit_C::GetRawFacing() const {
 }
 
 uint64_t CGUnit_C::GetTransportGUID() const {
-    return this->m_movementData.GetTransportGUID().m_guid;
+    return this->m_movement->GetTransportGUID().m_guid;
 }
 
 CM2Model* CGUnit_C::GetObjectModel() const {
@@ -5499,7 +5499,7 @@ CM2Model* CGUnit_C::GetObjectModel() const {
 }
 
 float CGUnit_C::GetPitch() const {
-    return this->m_movementData.GetPitch();
+    return this->m_movement->GetPitch();
 }
 
 void CGUnit_C::PreStartUpdatingMissileTrajectory(int32_t spellId, uint32_t castId) {
@@ -6008,7 +6008,7 @@ void CGUnit_C::SetPredictedHealth(int32_t health) {
 }
 
 float CGUnit_C::GetMaxCameraHeight() const {
-    float height = this->m_movementData.m_collisionHeight;
+    float height = this->m_movement->m_collisionHeight;
 
     if ((this->m_obj->m_type & TYPE_PLAYER) || height <= 2.0277777f) {
         return height - 0.16666667f;
@@ -6035,7 +6035,7 @@ BOOL CGUnit_C::IsDeepInLiquid() const {
         depth = height - this->GetPosition().z;
     }
 
-    return this->m_movementData.m_collisionHeight * 0.5f < depth;
+    return this->m_movement->m_collisionHeight * 0.5f < depth;
 }
 
 bool CGUnit_C::DoNotLogDeath() const {
@@ -6409,7 +6409,7 @@ uint32_t CGUnit_C::GetBasePowerForType(POWER_TYPE powerType) const {
 }
 
 uint32_t CGUnit_C::GetCanFly() const {
-    return this->m_movementData.m_flags & MOVEMENTFLAG_CAN_FLY;
+    return this->m_movement->m_flags & MOVEMENTFLAG_CAN_FLY;
 }
 
 BOOL CGUnit_C::IsInMeleeRange(CGUnit_C* target) const {
@@ -7162,7 +7162,7 @@ bool __stdcall CGUnit_C::IsSpellAllowedInArena(const SpellRec* spell) {
 
 void CGUnit_C::GetSwimMatrix(C44Matrix& matrix) const {
     C33Matrix rotation(1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f);
-    rotation.FromEulerAnglesZYX(-(TWO_PI - this->GetRenderFacing()), TWO_PI - this->m_movementData.GetPitch(), 0.0f);
+    rotation.FromEulerAnglesZYX(-(TWO_PI - this->GetRenderFacing()), TWO_PI - this->m_movement->GetPitch(), 0.0f);
 
     matrix.a0 = rotation.a0;
     matrix.a1 = rotation.a1;
@@ -7236,7 +7236,7 @@ int32_t HoverHeightChangeHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fi
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
 
     if (unit) {
-        unit->m_movementData.m_hoverHeight = unit->m_unit->unitFieldHoverheight;
+        unit->m_movement->m_hoverHeight = unit->m_unit->unitFieldHoverheight;
     }
 
     return 1;
@@ -7409,16 +7409,16 @@ BOOL CGUnit_C::ShouldFadeIn() const {
         return FALSE;
     }
 
-    VehicleSeatRec* seat = transport->GetVehicleSeatRec(static_cast<uint8_t>(this->m_movementData.m_transportSeat));
+    VehicleSeatRec* seat = transport->GetVehicleSeatRec(static_cast<uint8_t>(this->m_movement->m_transportSeat));
     return (seat && seat->m_attachmentID < 0) || transport->m_fade->m_fadeDuration == 0;
 }
 
 BOOL CGUnit_C::IsRunning() const {
-    return this->m_movementData.m_walkSpeed + this->m_movementData.m_walkSpeed >= this->m_movementData.GetBaseSpeed(0);
+    return this->m_movement->m_walkSpeed + this->m_movement->m_walkSpeed >= this->m_movement->GetBaseSpeed(0);
 }
 
 BOOL CGUnit_C::ChooseMovementAnim(uint32_t selectionMask, uint32_t* anim) const {
-    uint32_t moveFlags = this->m_movementData.m_flags;
+    uint32_t moveFlags = this->m_movement->m_flags;
 
     if (!(moveFlags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK)) {
         return (selectionMask & ~ANIM_SELECTION_FLAGS::THROUGH_MOVEMENT) == 0;
@@ -7455,14 +7455,14 @@ BOOL CGUnit_C::ChooseMovementAnim(uint32_t selectionMask, uint32_t* anim) const 
         return TRUE;
     }
 
-    float speed = this->m_movementData.GetBaseSpeed(0);
+    float speed = this->m_movement->GetBaseSpeed(0);
 
     if (speed >= 11.0f) {
         *anim = ANIM_SPRINT;
         return TRUE;
     }
 
-    if (this->m_movementData.m_walkSpeed + this->m_movementData.m_walkSpeed < speed) {
+    if (this->m_movement->m_walkSpeed + this->m_movement->m_walkSpeed < speed) {
         *anim = ANIM_RUN;
         return TRUE;
     }
@@ -7773,7 +7773,7 @@ void CGUnit_C::CreateFishingLineEffect() {
 }
 
 BOOL CGUnit_C::ChooseFallAnim(uint32_t* anim) const {
-    int32_t falling = this->m_movementData.IsFalling();
+    int32_t falling = this->m_movement->IsFalling();
 
     if (!falling) {
         return falling;
@@ -7851,7 +7851,7 @@ bool CGUnit_C::IsPetBarUsed() const {
         return true;
     }
 
-    VehicleSeatRec* seat = this->m_vehicle->GetVehicleSeatRec(player->m_movementData.m_transportSeat);
+    VehicleSeatRec* seat = this->m_vehicle->GetVehicleSeatRec(player->m_movement->m_transportSeat);
     return !seat || seat->m_vehicleAbilityDisplay != 0;
 }
 
@@ -7860,14 +7860,14 @@ float CGUnit_C::GetFacing() const {
 }
 
 float CGUnit_C::GetRenderFacing() const {
-    return this->m_movementData.GetFacing(this->m_facing->m_renderFacing);
+    return this->m_movement->GetFacing(this->m_facing->m_renderFacing);
 }
 
 void CGUnit_C::ResetSmoothFacing() {
     this->m_facing->m_smoothSwimPitch = 0.0f;
     this->m_clientFlags2 &= ~UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SWIM_SMOOTHING;
 
-    float facing = this->m_movementData.GetFacing(this->m_facing->m_renderFacing);
+    float facing = this->m_movement->GetFacing(this->m_facing->m_renderFacing);
     this->m_facing->m_smoothFacing = facing;
     this->m_facing->m_smoothFacingTarget = facing;
     this->m_facing->m_smoothSwimRoll = 0.0f;
@@ -7908,7 +7908,7 @@ void CGUnit_C::ChooseDefaultAnim(uint32_t& anim, BOOL force) const {
         return;
     }
 
-    if (this->m_movementData.m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) {
+    if (this->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) {
         anim = ANIM_SWIM_IDLE;
         return;
     }
@@ -8116,7 +8116,7 @@ C3Vector CGUnit_C::GetPosition() const {
 }
 
 void CGUnit_C::OnFlightLocal(uint32_t eventTime, int32_t flying) {
-    this->m_movementData.OnFlightLocal(eventTime, flying);
+    this->m_movement->OnFlightLocal(eventTime, flying);
 
     if (flying) {
         CGUnit_C::s_flightStatusTime = eventTime;
@@ -8124,7 +8124,7 @@ void CGUnit_C::OnFlightLocal(uint32_t eventTime, int32_t flying) {
 }
 
 void CGUnit_C::ToggleRunModeLocal(uint32_t eventTime) {
-    this->m_movementData.OnSetRunModeLocal(eventTime, this->m_movementData.m_flags & MOVEMENTFLAG_WALKING);
+    this->m_movement->OnSetRunModeLocal(eventTime, this->m_movement->m_flags & MOVEMENTFLAG_WALKING);
 }
 
 bool CGUnit_C::CanAssist(const CGCorpse_C* corpse) const {
@@ -8337,17 +8337,17 @@ void CGUnit_C::RequestRepopOnLanding() {
 }
 
 C3Spline_CatmullRom* CGUnit_C::GetSpline() {
-    CMoveSpline* spline = this->m_movementData.m_spline;
+    CMoveSpline* spline = this->m_movement->m_spline;
     return spline ? &spline->spline : nullptr;
 }
 
 float CGUnit_C::GetSplineElapsedTime() {
-    CMoveSpline* spline = this->m_movementData.m_spline;
+    CMoveSpline* spline = this->m_movement->m_spline;
     return spline ? static_cast<float>(static_cast<int32_t>(spline->start)) : 0.0f;
 }
 
 float CGUnit_C::GetSplineDuration() {
-    CMoveSpline* spline = this->m_movementData.m_spline;
+    CMoveSpline* spline = this->m_movement->m_spline;
     return spline ? static_cast<float>(spline->duration) : 0.0f;
 }
 
@@ -8962,7 +8962,6 @@ ATTACKROUNDINFO::ATTACKROUNDINFO() {
 CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
     : CGObject_C(time, create),
       m_swimDepth(0.0f),
-      m_movementData(create.move.status.position, create.move.status.facing, this->m_obj->m_guid, this),
       unknown_08E0(-1),
       unknown_08E4(),
       m_splashSoundKitId(0),
@@ -9030,8 +9029,17 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_powerRegenRemainder(0),
       m_manaRegenInterruptTime(0),
       m_threats(nullptr) {
-    // Port: what decides how the unit looks lives in a box of its entity, made here and freed with the entity at the end
-    // of the destructor of the object. A unit without entity frees it itself.
+    // Port: how the unit moves lives in a box of its entity, made here and freed with the entity at the end of the
+    // destructor of the object. Its address never changes. A unit without entity frees it itself.
+    this->m_movement = new CMovement_C(create.move.status.position, create.move.status.facing, this->m_obj->m_guid, this);
+
+    if (this->m_entity) {
+        bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_MOVEMENT, this->m_movement);
+        STORM_ASSERT(attached);
+        static_cast<void>(attached);
+    }
+
+    // Port: so does what decides how the unit looks.
     this->m_appearance = new UnitAppearance();
     this->m_appearance->m_previousSheatheState = static_cast<WEAPONMODE>(this->m_unit->sheatheState);
     this->m_appearance->m_sheatheState = static_cast<WEAPONMODE>(this->m_unit->sheatheState);
@@ -9044,7 +9052,7 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
 
     // Port: so does the way the unit is shown to face.
     this->m_facing = new UnitFacing();
-    this->m_facing->m_renderFacing = this->m_movementData.GetRawFacing();
+    this->m_facing->m_renderFacing = this->m_movement->GetRawFacing();
 
     if (this->m_entity) {
         bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_FACING, this->m_facing);
@@ -9052,7 +9060,6 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
         static_cast<void>(attached);
     }
 
-    this->m_movement = &this->m_movementData;
     this->m_clientFlags2 = UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_NONE;
     this->m_clientFlags = UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING;
     // No aura effect before the first aura message: the memory of an object is not cleared, and would show those of
@@ -9144,7 +9151,7 @@ void CGUnit_C::SetClientInitData(const CClientObjCreate& create, bool reenable) 
 }
 
 void CGUnit_C::OnCollideFalling() {
-    if (!(this->m_movementData.m_flags & MOVEMENTFLAG_FALLING_FAR) || this->m_unit->unitFieldHealth <= 0) {
+    if (!(this->m_movement->m_flags & MOVEMENTFLAG_FALLING_FAR) || this->m_unit->unitFieldHealth <= 0) {
         return;
     }
 
@@ -9241,7 +9248,7 @@ void CGUnit_C::InitializeActivePlayerComponent() {
 }
 
 void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reenable) {
-    this->m_movementData.UpdateTransportStatus(create);
+    this->m_movement->UpdateTransportStatus(create);
     this->m_appearance->m_modelScale = this->GetModelScale(this->m_unit->unitFieldDisplayid);
 
     if (!(this->m_obj->m_type & TYPE_PLAYER)) {
@@ -9252,7 +9259,7 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
     this->UpdateEffectAttachments();
     CGObject_C::PostInit(time, create, reenable);
     this->VehiclePassengerInit();
-    MovementUpdateCameraYaw(this->m_obj->m_guid, this->m_movementData.GetTransportGUID());
+    MovementUpdateCameraYaw(this->m_obj->m_guid, this->m_movement->GetTransportGUID());
 
     STORM_ASSERT(GetCharacterModel());
 
@@ -9337,8 +9344,8 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
     }
 
     this->m_animTier = this->m_unit->animTier;
-    this->m_movementData.UpdateHoverState(this->m_animTier == ANIM_TIER_HOVER, 0);
-    this->m_movementData.m_hoverHeight = this->m_unit->unitFieldHoverheight;
+    this->m_movement->UpdateHoverState(this->m_animTier == ANIM_TIER_HOVER, 0);
+    this->m_movement->m_hoverHeight = this->m_unit->unitFieldHoverheight;
     this->CreateOrDestroyObjectEffectManager();
 
     if (reenable && !(this->m_obj->m_type & TYPE_PLAYER)) {
@@ -9385,7 +9392,7 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
         FrameScript_SignalEvent(SCRIPT_EVENT_PLAYER_TOTEM_UPDATE, "%d", totem->m_slot + 1);
     }
 
-    this->m_movementData.SnapToGroundIfCloseEnough();
+    this->m_movement->SnapToGroundIfCloseEnough();
 
     VehicleRec* vehicleRec = this->m_vehicle ? this->m_vehicle->m_vehicleRec : nullptr;
 
@@ -9494,7 +9501,7 @@ void CGUnit_C::Reenable() {
 
     this->RecreateNamePlate();
 
-    float facing = this->m_movementData.GetRawFacing();
+    float facing = this->m_movement->GetRawFacing();
     this->m_facing->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(facing);
     this->m_facing->m_smoothTarget.m_velocity = 0.0f;
     for (uint32_t i = 0; i < NUM_SAVED_FACING_DELTAS; i++) {
@@ -9594,7 +9601,7 @@ void CGUnit_C::PostReenable() {
         this->ShowLootEffect();
     }
 
-    this->m_movementData.SnapToGroundIfCloseEnough();
+    this->m_movement->SnapToGroundIfCloseEnough();
     this->VehiclePassengerInit();
 
     if (CGUnit_C::s_deferredClientControlUpdateGUID == this->m_obj->m_guid) {
@@ -9831,6 +9838,10 @@ CGUnit_C::~CGUnit_C() {
         this->m_vehiclePassenger->Free();
     }
 
+    // Port: the movement leaves the list of movers, its transport and its path here, where the destructor of the member
+    // did it. Its memory stays until the end of the destructor of the object.
+    this->m_movement->Disable();
+
     // Port: the entity of the unit frees its boxes when it dies, at the end of the destructor of the object. A unit that
     // has no entity frees them here. What decides how the unit looks stays where it is for a unit with an entity: the
     // destructor of the object ends effects that read it.
@@ -9847,6 +9858,8 @@ CGUnit_C::~CGUnit_C() {
         this->m_appearance = nullptr;
         delete this->m_facing;
         this->m_facing = nullptr;
+        delete this->m_movement;
+        this->m_movement = nullptr;
     }
 
     this->m_auras = nullptr;
@@ -9909,7 +9922,7 @@ void CGUnit_C::Disable() {
         camera->MakeRelativeTo(WOWGUID());
     }
 
-    this->m_movementData.Disable();
+    this->m_movement->Disable();
 
     if (this->m_obj->m_guid == CGUnit_C::s_activeMover) {
         if (CGUnit_C::s_trackingType != TRACKTYPE_NONE) {
@@ -10083,7 +10096,7 @@ void WeaponTrailsInitialize() {
 void CGUnit_C::OnSetRawFacingLocal(uint32_t eventTime, float facing) {
     this->OnMovementInitiated(true, true);
 
-    this->m_movementData.OnSetRawFacingLocal(eventTime, facing);
+    this->m_movement->OnSetRawFacingLocal(eventTime, facing);
 
     if (this->GetClientStandState() == UNIT_SLEEPING && (this->m_obj->m_type & TYPE_PLAYER)) {
         static_cast<CGPlayer_C*>(this)->ChangeStandState(UNIT_STANDING);
@@ -10093,14 +10106,14 @@ void CGUnit_C::OnSetRawFacingLocal(uint32_t eventTime, float facing) {
 void CGUnit_C::OnSetPitchLocal(uint32_t eventTime, float pitch) {
     this->OnMovementInitiated(true, false);
 
-    this->m_movementData.OnSetPitchLocal(eventTime, pitch);
+    this->m_movement->OnSetPitchLocal(eventTime, pitch);
 }
 
 int32_t CGUnit_C::ClampRawAngleToLegalFacingRange(float& angle) const {
     float min;
     float max;
 
-    if (!this->m_movementData.ComputeLegalRawFacingRange(min, max)) {
+    if (!this->m_movement->ComputeLegalRawFacingRange(min, max)) {
         return 0;
     }
 
@@ -10123,7 +10136,7 @@ int32_t CGUnit_C::ClampRawAngleToLegalFacingRange(float& angle) const {
 void CGUnit_C::OnTurnToAngleLocal(uint32_t eventTime, float facing) {
     this->OnMovementInitiated(true, true);
 
-    this->m_movementData.OnTurnToAngleLocal(eventTime, facing);
+    this->m_movement->OnTurnToAngleLocal(eventTime, facing);
 
     if (this->GetClientStandState() == UNIT_SLEEPING && (this->m_obj->m_type & TYPE_PLAYER)) {
         static_cast<CGPlayer_C*>(this)->ChangeStandState(UNIT_STANDING);
@@ -10133,7 +10146,7 @@ void CGUnit_C::OnTurnToAngleLocal(uint32_t eventTime, float facing) {
 void CGUnit_C::OnPitchToAngleLocal(uint32_t eventTime, float pitch) {
     this->OnMovementInitiated(true, true);
 
-    this->m_movementData.OnPitchToAngleLocal(eventTime, pitch);
+    this->m_movement->OnPitchToAngleLocal(eventTime, pitch);
 
     if (this->GetClientStandState() == UNIT_SLEEPING && (this->m_obj->m_type & TYPE_PLAYER)) {
         static_cast<CGPlayer_C*>(this)->ChangeStandState(UNIT_STANDING);
@@ -10141,7 +10154,7 @@ void CGUnit_C::OnPitchToAngleLocal(uint32_t eventTime, float pitch) {
 }
 
 void CGUnit_C::OnFallLocal(uint32_t eventTime) {
-    this->m_movementData.OnFallLocal(eventTime);
+    this->m_movement->OnFallLocal(eventTime);
 }
 
 void CGUnit_C::ChangeStandState(UNITSTANDSTATE standState) {
@@ -10151,19 +10164,19 @@ void CGUnit_C::ChangeStandState(UNITSTANDSTATE standState) {
 }
 
 void CGUnit_C::OnMoveStopLocal(uint32_t eventTime) {
-    this->m_movementData.OnMoveStopLocal(eventTime);
+    this->m_movement->OnMoveStopLocal(eventTime);
 }
 
 void CGUnit_C::OnStrafeStopLocal(uint32_t eventTime) {
-    this->m_movementData.OnStrafeStopLocal(eventTime);
+    this->m_movement->OnStrafeStopLocal(eventTime);
 }
 
 void CGUnit_C::OnAscendDescendStopLocal(uint32_t eventTime) {
-    this->m_movementData.OnAscendDescendStopLocal(eventTime);
+    this->m_movement->OnAscendDescendStopLocal(eventTime);
 }
 
 void CGUnit_C::OnTurnStopLocal(uint32_t eventTime) {
-    this->m_movementData.OnTurnStopLocal(eventTime);
+    this->m_movement->OnTurnStopLocal(eventTime);
 }
 
 void CGUnit_C::OnMoveStartLocal(uint32_t eventTime, int32_t forward) {
@@ -10171,7 +10184,7 @@ void CGUnit_C::OnMoveStartLocal(uint32_t eventTime, int32_t forward) {
 
     this->OnMovementInitiated(true, false);
 
-    this->m_movementData.OnMoveStartLocal(eventTime, forward);
+    this->m_movement->OnMoveStartLocal(eventTime, forward);
 }
 
 void CGUnit_C::OnStrafeStartLocal(uint32_t eventTime, int32_t left) {
@@ -10179,7 +10192,7 @@ void CGUnit_C::OnStrafeStartLocal(uint32_t eventTime, int32_t left) {
 
     this->OnMovementInitiated(true, false);
 
-    this->m_movementData.OnStrafeStartLocal(eventTime, left);
+    this->m_movement->OnStrafeStartLocal(eventTime, left);
 }
 
 void CGUnit_C::OnAscendDescendStartLocal(uint32_t eventTime, int32_t ascend) {
@@ -10187,7 +10200,7 @@ void CGUnit_C::OnAscendDescendStartLocal(uint32_t eventTime, int32_t ascend) {
 
     this->OnMovementInitiated(true, false);
 
-    this->m_movementData.OnAscendDescendStartLocal(eventTime, ascend);
+    this->m_movement->OnAscendDescendStartLocal(eventTime, ascend);
 }
 
 void CGUnit_C::OnTurnStartLocal(uint32_t eventTime, int32_t left) {
@@ -10201,19 +10214,19 @@ void CGUnit_C::OnTurnStartLocal(uint32_t eventTime, int32_t left) {
 
     this->OnMovementInitiated(true, false);
 
-    this->m_movementData.OnTurnStartLocal(eventTime, left);
+    this->m_movement->OnTurnStartLocal(eventTime, left);
 }
 
 void CGUnit_C::OnPitchStartLocal(uint32_t eventTime, int32_t up) {
     this->OnMovementInitiated(true, false);
 
-    this->m_movementData.OnPitchStartLocal(eventTime, up);
+    this->m_movement->OnPitchStartLocal(eventTime, up);
 }
 
 void CGUnit_C::OnPitchStopLocal(uint32_t eventTime) {
     this->OnMovementInitiated(true, false);
 
-    this->m_movementData.OnPitchStopLocal(eventTime);
+    this->m_movement->OnPitchStopLocal(eventTime);
 }
 
 void CGUnit_C::TryJumpOrAscend(uint32_t eventTime) {
@@ -10224,8 +10237,8 @@ void CGUnit_C::TryJumpOrAscend(uint32_t eventTime) {
     CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(this->Mount().m_displayId);
     CreatureModelDataRec* modelRec = displayRec ? g_creatureModelDataDB.GetRecord(displayRec->m_modelID) : nullptr;
 
-    if ((modelRec && (modelRec->m_flags & CreatureModelDataRec::MODEL_FLAGS::CAN_JUMP_IN_PLACE_AS_MOUNT)) || this->Mount().m_displayId <= 0 || (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING) || (this->GetCanFly()) || ((this->m_movement->m_flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK) && !this->m_movementData.IsGravityDisabled())) {
-        this->m_movementData.OnJumpLocal(eventTime);
+    if ((modelRec && (modelRec->m_flags & CreatureModelDataRec::MODEL_FLAGS::CAN_JUMP_IN_PLACE_AS_MOUNT)) || this->Mount().m_displayId <= 0 || (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING) || (this->GetCanFly()) || ((this->m_movement->m_flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK) && !this->m_movement->IsGravityDisabled())) {
+        this->m_movement->OnJumpLocal(eventTime);
         return;
     }
 
@@ -10264,7 +10277,7 @@ static int32_t AckMessageHasValue(uint32_t msgId) {
 void CGUnit_C::SendTimeSkip(uint32_t skip) {
     STORM_ASSERT(IsActiveMover());
 
-    if (this->m_movement->IsSplineMover() || (this->m_movementData.m_flags & MOVEMENTFLAG_ONTRANSPORT)) {
+    if (this->m_movement->IsSplineMover() || (this->m_movement->m_flags & MOVEMENTFLAG_ONTRANSPORT)) {
         return;
     }
 
@@ -10302,13 +10315,13 @@ int32_t CGUnit_C::BuildMovementUpdate(uint32_t time, uint32_t msgId, CDataStore*
         return 0;
     }
 
-    this->m_movementData.WriteMovementStatusToPacket(msgId, time, msg);
+    this->m_movement->WriteMovementStatusToPacket(msgId, time, msg);
 
     if (AckMessageHasValue(msgId)) {
         msg->Put(value);
     }
 
-    if (!(this->m_movementData.m_flags & MOVEMENTFLAG_ONTRANSPORT)) {
+    if (!(this->m_movement->m_flags & MOVEMENTFLAG_ONTRANSPORT)) {
         if (this->m_movement->m_flags & MOVEMENTFLAG_FALLING) {
             this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_FALL_UPDATE_PENDING;
         } else {
@@ -10352,7 +10365,7 @@ int32_t CGUnit_C::SendMovementUpdate(uint32_t time, uint32_t messageId, float va
 
     msg.Finalize();
     ClientServices::Send2(&msg);
-    this->m_movementData.UpdateHeartbeatTimerA(time);
+    this->m_movement->UpdateHeartbeatTimerA(time);
     return 1;
 }
 
@@ -10439,7 +10452,7 @@ int32_t CGUnit_C::FlushFloodsafeMoveEvents(uint32_t time) {
 }
 
 BOOL CGUnit_C::IsBelowHalfBaseSpeed() const {
-    return this->m_movementData.m_walkSpeed + this->m_movementData.m_walkSpeed < this->m_movementData.GetBaseSpeed(0);
+    return this->m_movement->m_walkSpeed + this->m_movement->m_walkSpeed < this->m_movement->GetBaseSpeed(0);
 }
 
 void CGUnit_C::UpdateObjectEffectMovementStates() {
@@ -10709,7 +10722,7 @@ void CGUnit_C::MoveEventHappened(uint32_t msgId) {
             break;
 
         case CMSG_MOVE_SET_FLY:
-            if (this->m_movementData.m_flags & MOVEMENTFLAG_FLYING) {
+            if (this->m_movement->m_flags & MOVEMENTFLAG_FLYING) {
                 this->ResetSmoothFacing();
 
                 if (this->GetCurrentTorsoAnimId() == ANIM_FALL || this->GetCurrentMountAnimId() == ANIM_FALL) {
@@ -11506,7 +11519,7 @@ BOOL Packet_MSG_MOVE_TIME_SKIPPED(void* param, NETMESSAGE msgId, uint32_t time, 
 
     uint32_t skipped = 0;
     msg->Get(skipped);
-    unit->m_movementData.OnSkipTime(skipped);
+    unit->m_movement->OnSkipTime(skipped);
     return TRUE;
 }
 
@@ -11515,7 +11528,7 @@ int32_t CGUnit_C::OnTurnStart(uint32_t eventTime, const CMovementStatus& update,
         return 0;
     }
 
-    return this->m_movementData.OnTurnStart(eventTime, update, left);
+    return this->m_movement->OnTurnStart(eventTime, update, left);
 }
 
 int32_t CGUnit_C::OnPitchStart(uint32_t eventTime, const CMovementStatus& update, int32_t up) {
@@ -11523,12 +11536,12 @@ int32_t CGUnit_C::OnPitchStart(uint32_t eventTime, const CMovementStatus& update
         return 0;
     }
 
-    return this->m_movementData.OnPitchStart(eventTime, update, up);
+    return this->m_movement->OnPitchStart(eventTime, update, up);
 }
 
 int32_t CGUnit_C::OnMoveUnRoot(uint32_t time, const CMovementStatus& status) {
     this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
-    int32_t result = this->m_movementData.OnMoveUnRoot(time, status);
+    int32_t result = this->m_movement->OnMoveUnRoot(time, status);
     this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
     return result;
 }
@@ -11538,7 +11551,7 @@ int32_t CGUnit_C::OnUnitMoveEvent(uint32_t time, const CMovementStatus& status) 
         this->VehiclePassengerStartWaitingForVehicleTransitionAnim(status.transportGuid.m_guid, status.transportSeat);
     }
 
-    return this->m_movementData.OnTeleport(time, status);
+    return this->m_movement->OnTeleport(time, status);
 }
 
 int32_t CGUnit_C::OnKnockBack(uint32_t time, const CMovementStatus& status, CDataStore* msg) {
@@ -11549,7 +11562,7 @@ int32_t CGUnit_C::OnKnockBack(uint32_t time, const CMovementStatus& status, CDat
     msg->Get(direction.y);
     msg->Get(speed);
     msg->Get(verticalSpeed);
-    return this->m_movementData.OnLaunch(time, status, direction, speed, verticalSpeed);
+    return this->m_movement->OnLaunch(time, status, direction, speed, verticalSpeed);
 }
 
 int32_t CGUnit_C::OnMoveEvent(NETMESSAGE msgId, uint32_t eventTime, CDataStore* msg) {
@@ -11560,25 +11573,25 @@ int32_t CGUnit_C::OnMoveEvent(NETMESSAGE msgId, uint32_t eventTime, CDataStore* 
 
     switch (msgId) {
         case MSG_MOVE_START_FORWARD:
-            changed = this->m_movementData.OnMoveStart(now, update, 1);
+            changed = this->m_movement->OnMoveStart(now, update, 1);
             break;
         case MSG_MOVE_START_BACKWARD:
-            changed = this->m_movementData.OnMoveStart(now, update, 0);
+            changed = this->m_movement->OnMoveStart(now, update, 0);
             break;
         case MSG_MOVE_STOP:
-            changed = this->m_movementData.OnMoveStop(now, update);
+            changed = this->m_movement->OnMoveStop(now, update);
             break;
         case MSG_MOVE_START_STRAFE_LEFT:
-            changed = this->m_movementData.OnStrafeStart(now, update, 1);
+            changed = this->m_movement->OnStrafeStart(now, update, 1);
             break;
         case MSG_MOVE_START_STRAFE_RIGHT:
-            changed = this->m_movementData.OnStrafeStart(now, update, 0);
+            changed = this->m_movement->OnStrafeStart(now, update, 0);
             break;
         case MSG_MOVE_STOP_STRAFE:
-            changed = this->m_movementData.OnStrafeStop(now, update);
+            changed = this->m_movement->OnStrafeStop(now, update);
             break;
         case MSG_MOVE_JUMP:
-            changed = this->m_movementData.OnJump(now, update);
+            changed = this->m_movement->OnJump(now, update);
             break;
         case MSG_MOVE_START_TURN_LEFT:
             changed = this->OnTurnStart(now, update, 1);
@@ -11587,7 +11600,7 @@ int32_t CGUnit_C::OnMoveEvent(NETMESSAGE msgId, uint32_t eventTime, CDataStore* 
             changed = this->OnTurnStart(now, update, 0);
             break;
         case MSG_MOVE_STOP_TURN:
-            changed = this->m_movementData.OnTurnStop(now, update);
+            changed = this->m_movement->OnTurnStop(now, update);
             break;
         case MSG_MOVE_START_PITCH_UP:
             changed = this->OnPitchStart(now, update, 1);
@@ -11596,39 +11609,39 @@ int32_t CGUnit_C::OnMoveEvent(NETMESSAGE msgId, uint32_t eventTime, CDataStore* 
             changed = this->OnPitchStart(now, update, 0);
             break;
         case MSG_MOVE_STOP_PITCH:
-            changed = this->m_movementData.OnPitchStop(now, update);
+            changed = this->m_movement->OnPitchStop(now, update);
             break;
         case MSG_MOVE_SET_RUN_MODE:
-            changed = this->m_movementData.OnSetRunMode(now, update, 1);
+            changed = this->m_movement->OnSetRunMode(now, update, 1);
             break;
         case MSG_MOVE_SET_WALK_MODE:
-            changed = this->m_movementData.OnSetRunMode(now, update, 0);
+            changed = this->m_movement->OnSetRunMode(now, update, 0);
             break;
         case MSG_MOVE_TELEPORT:
             changed = this->OnUnitMoveEvent(now, update);
             break;
         case MSG_MOVE_FALL_LAND:
         case MSG_MOVE_HEARTBEAT:
-            changed = this->m_movementData.OnHeartBeat(now, update);
+            changed = this->m_movement->OnHeartBeat(now, update);
             break;
         case MSG_MOVE_START_SWIM:
         case MSG_MOVE_START_SWIM_CHEAT:
-            changed = this->m_movementData.OnStartSwim(now, update);
+            changed = this->m_movement->OnStartSwim(now, update);
             break;
         case MSG_MOVE_STOP_SWIM:
         case MSG_MOVE_STOP_SWIM_CHEAT:
-            changed = this->m_movementData.OnStopSwim(now, update);
+            changed = this->m_movement->OnStopSwim(now, update);
             break;
         case MSG_MOVE_TOGGLE_COLLISION_CHEAT:
             return 1;
         case MSG_MOVE_SET_FACING:
-            changed = this->m_movementData.OnSetFacing(now, update);
+            changed = this->m_movement->OnSetFacing(now, update);
             break;
         case MSG_MOVE_SET_PITCH:
-            changed = this->m_movementData.OnSetPitch(now, update);
+            changed = this->m_movement->OnSetPitch(now, update);
             break;
         case MSG_MOVE_ROOT:
-            changed = this->m_movementData.OnMoveRoot(now, update);
+            changed = this->m_movement->OnMoveRoot(now, update);
             break;
         case MSG_MOVE_UNROOT:
             changed = this->OnMoveUnRoot(now, update);
@@ -11637,31 +11650,31 @@ int32_t CGUnit_C::OnMoveEvent(NETMESSAGE msgId, uint32_t eventTime, CDataStore* 
             changed = this->OnKnockBack(now, update, msg);
             break;
         case MSG_MOVE_HOVER:
-            changed = this->m_movementData.OnMoveHover(now, update);
+            changed = this->m_movement->OnMoveHover(now, update);
             break;
         case MSG_MOVE_FEATHER_FALL:
-            changed = this->m_movementData.OnSetFeatherFall(now, update);
+            changed = this->m_movement->OnSetFeatherFall(now, update);
             break;
         case MSG_MOVE_WATER_WALK:
-            changed = this->m_movementData.OnSetWaterWalk(now, update);
+            changed = this->m_movement->OnSetWaterWalk(now, update);
             break;
         case MSG_MOVE_UPDATE_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY:
-            changed = this->m_movementData.OnUpdateCanTransitionBetweenSwimAndFly(now, update);
+            changed = this->m_movement->OnUpdateCanTransitionBetweenSwimAndFly(now, update);
             break;
         case MSG_MOVE_START_ASCEND:
-            changed = this->m_movementData.OnStartAscendDescend(now, update, 1);
+            changed = this->m_movement->OnStartAscendDescend(now, update, 1);
             break;
         case MSG_MOVE_STOP_ASCEND:
-            changed = this->m_movementData.OnStopAscend(now, update);
+            changed = this->m_movement->OnStopAscend(now, update);
             break;
         case MSG_MOVE_START_DESCEND:
-            changed = this->m_movementData.OnStartAscendDescend(now, update, 0);
+            changed = this->m_movement->OnStartAscendDescend(now, update, 0);
             break;
         case MSG_MOVE_UPDATE_CAN_FLY:
-            changed = this->m_movementData.OnUpdateCanFly(now, update);
+            changed = this->m_movement->OnUpdateCanFly(now, update);
             break;
         case MSG_MOVE_GRAVITY_CHNG:
-            changed = this->m_movementData.OnGravityChange(now, update);
+            changed = this->m_movement->OnGravityChange(now, update);
             break;
         default:
             return 0;
@@ -11685,34 +11698,34 @@ int32_t CGUnit_C::OnSpeedChangeEvent(NETMESSAGE msgId, uint32_t time, CDataStore
     if (this->m_obj->m_guid == CGUnit_C::s_activeMover) {
         switch (msgId) {
             case MSG_MOVE_SET_RUN_SPEED:
-                this->m_movementData.OnRunSpeedChange(now, value);
+                this->m_movement->OnRunSpeedChange(now, value);
                 return 1;
             case MSG_MOVE_SET_RUN_BACK_SPEED:
-                this->m_movementData.OnRunBackSpeedChange(now, value);
+                this->m_movement->OnRunBackSpeedChange(now, value);
                 return 1;
             case MSG_MOVE_SET_WALK_SPEED:
-                this->m_movementData.OnWalkSpeedChange(now, value);
+                this->m_movement->OnWalkSpeedChange(now, value);
                 return 1;
             case MSG_MOVE_SET_SWIM_SPEED:
-                this->m_movementData.OnSwimSpeedChange(now, value);
+                this->m_movement->OnSwimSpeedChange(now, value);
                 return 1;
             case MSG_MOVE_SET_SWIM_BACK_SPEED:
-                this->m_movementData.OnSwimBackSpeedChange(now, value);
+                this->m_movement->OnSwimBackSpeedChange(now, value);
                 return 1;
             case MSG_MOVE_SET_TURN_RATE:
-                this->m_movementData.OnTurnRateChange(now, value);
+                this->m_movement->OnTurnRateChange(now, value);
                 return 1;
             case MSG_MOVE_SET_FLIGHT_SPEED:
-                this->m_movementData.OnFlightSpeedChange(now, value);
+                this->m_movement->OnFlightSpeedChange(now, value);
                 return 1;
             case MSG_MOVE_SET_FLIGHT_BACK_SPEED:
-                this->m_movementData.OnFlightBackSpeedChange(now, value);
+                this->m_movement->OnFlightBackSpeedChange(now, value);
                 return 1;
             case MSG_MOVE_SET_PITCH_RATE:
-                this->m_movementData.OnPitchRateChange(now, value);
+                this->m_movement->OnPitchRateChange(now, value);
                 return 1;
             case MSG_MOVE_SET_COLLISION_HGT:
-                this->m_movementData.OnSetCollisionHeight(now, value);
+                this->m_movement->OnSetCollisionHeight(now, value);
                 return 1;
             default:
                 return 0;
@@ -11723,34 +11736,34 @@ int32_t CGUnit_C::OnSpeedChangeEvent(NETMESSAGE msgId, uint32_t time, CDataStore
 
     switch (msgId) {
         case MSG_MOVE_SET_RUN_SPEED:
-            changed = this->m_movementData.OnRunSpeedChangeOther(now, status, value);
+            changed = this->m_movement->OnRunSpeedChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_RUN_BACK_SPEED:
-            changed = this->m_movementData.OnRunBackSpeedChangeOther(now, status, value);
+            changed = this->m_movement->OnRunBackSpeedChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_WALK_SPEED:
-            changed = this->m_movementData.OnWalkSpeedChangeOther(now, status, value);
+            changed = this->m_movement->OnWalkSpeedChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_SWIM_SPEED:
-            changed = this->m_movementData.OnSwimSpeedChangeOther(now, status, value);
+            changed = this->m_movement->OnSwimSpeedChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_SWIM_BACK_SPEED:
-            changed = this->m_movementData.OnSwimBackSpeedChangeOther(now, status, value);
+            changed = this->m_movement->OnSwimBackSpeedChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_TURN_RATE:
-            changed = this->m_movementData.OnTurnRateChangeOther(now, status, value);
+            changed = this->m_movement->OnTurnRateChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_FLIGHT_SPEED:
-            changed = this->m_movementData.OnFlightSpeedChangeOther(now, status, value);
+            changed = this->m_movement->OnFlightSpeedChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_FLIGHT_BACK_SPEED:
-            changed = this->m_movementData.OnFlightBackSpeedChangeOther(now, status, value);
+            changed = this->m_movement->OnFlightBackSpeedChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_PITCH_RATE:
-            changed = this->m_movementData.OnPitchRateChangeOther(now, status, value);
+            changed = this->m_movement->OnPitchRateChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_COLLISION_HGT:
-            changed = this->m_movementData.OnSetCollisionHeightOther(now, status, value);
+            changed = this->m_movement->OnSetCollisionHeightOther(now, status, value);
             break;
         default:
             return 0;
@@ -11775,10 +11788,10 @@ int32_t CGUnit_C::OnMoveModePacket(uint32_t time, NETMESSAGE msgId, CDataStore* 
             this->OnTeleportAck(now, ackCounter, msg);
             return 1;
         case SMSG_MOVE_SET_WATER_WALK:
-            this->m_movementData.OnWaterWalkLocal(now, ackCounter, 1);
+            this->m_movement->OnWaterWalkLocal(now, ackCounter, 1);
             return 1;
         case SMSG_MOVE_SET_LAND_WALK:
-            this->m_movementData.OnWaterWalkLocal(now, ackCounter, 0);
+            this->m_movement->OnWaterWalkLocal(now, ackCounter, 0);
             return 1;
         case SMSG_FORCE_RUN_SPEED_CHANGE: {
             uint8_t forced;
@@ -11789,83 +11802,83 @@ int32_t CGUnit_C::OnMoveModePacket(uint32_t time, NETMESSAGE msgId, CDataStore* 
                 s_forcedRunSpeed = value;
             }
 
-            this->m_movementData.OnRunSpeedChangeLocal(now, ackCounter, value);
+            this->m_movement->OnRunSpeedChangeLocal(now, ackCounter, value);
             return 1;
         }
         case SMSG_FORCE_RUN_BACK_SPEED_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnRunBackSpeedChangeLocal(now, ackCounter, value);
+            this->m_movement->OnRunBackSpeedChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_FORCE_SWIM_SPEED_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnSwimSpeedChangeLocal(now, ackCounter, value);
+            this->m_movement->OnSwimSpeedChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_FORCE_MOVE_ROOT:
-            this->m_movementData.OnRootLocal(now, ackCounter, 1);
+            this->m_movement->OnRootLocal(now, ackCounter, 1);
             return 1;
         case SMSG_FORCE_MOVE_UNROOT:
-            this->m_movementData.OnRootLocal(now, ackCounter, 0);
+            this->m_movement->OnRootLocal(now, ackCounter, 0);
             return 1;
         case SMSG_MOVE_KNOCK_BACK:
             this->OnKnockBackLocal(now, ackCounter, msg);
             return 1;
         case SMSG_MOVE_SET_FEATHER_FALL:
-            this->m_movementData.OnFeatherFallLocal(now, ackCounter, 1);
+            this->m_movement->OnFeatherFallLocal(now, ackCounter, 1);
             return 1;
         case SMSG_MOVE_SET_NORMAL_FALL:
-            this->m_movementData.OnFeatherFallLocal(now, ackCounter, 0);
+            this->m_movement->OnFeatherFallLocal(now, ackCounter, 0);
             return 1;
         case SMSG_MOVE_SET_HOVERING:
-            this->m_movementData.OnHoverLocal(now, ackCounter, 1);
+            this->m_movement->OnHoverLocal(now, ackCounter, 1);
             return 1;
         case SMSG_MOVE_UNSET_HOVERING:
-            this->m_movementData.OnHoverLocal(now, ackCounter, 0);
+            this->m_movement->OnHoverLocal(now, ackCounter, 0);
             return 1;
         case SMSG_FORCE_WALK_SPEED_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnWalkSpeedChangeLocal(now, ackCounter, value);
+            this->m_movement->OnWalkSpeedChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_FORCE_SWIM_BACK_SPEED_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnSwimBackSpeedChangeLocal(now, ackCounter, value);
+            this->m_movement->OnSwimBackSpeedChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_FORCE_TURN_RATE_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnTurnRateChangeLocal(now, ackCounter, value);
+            this->m_movement->OnTurnRateChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_MOVE_ENABLE_TRANSITION_BETWEEN_SWIM_AND_FLY:
-            this->m_movementData.OnCanTransitionBetweenSwimAndFlyLocal(now, ackCounter, 1);
+            this->m_movement->OnCanTransitionBetweenSwimAndFlyLocal(now, ackCounter, 1);
             return 1;
         case SMSG_MOVE_DISABLE_TRANSITION_BETWEEN_SWIM_AND_FLY:
-            this->m_movementData.OnCanTransitionBetweenSwimAndFlyLocal(now, ackCounter, 0);
+            this->m_movement->OnCanTransitionBetweenSwimAndFlyLocal(now, ackCounter, 0);
             return 1;
         case SMSG_MOVE_SET_CAN_FLY:
-            this->m_movementData.OnCanFlyLocal(now, ackCounter, 1);
+            this->m_movement->OnCanFlyLocal(now, ackCounter, 1);
             return 1;
         case SMSG_MOVE_UNSET_CAN_FLY:
-            this->m_movementData.OnCanFlyLocal(now, ackCounter, 0);
+            this->m_movement->OnCanFlyLocal(now, ackCounter, 0);
             return 1;
         case SMSG_FORCE_FLIGHT_SPEED_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnFlightSpeedChangeLocal(now, ackCounter, value);
+            this->m_movement->OnFlightSpeedChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnFlightBackSpeedChangeLocal(now, ackCounter, value);
+            this->m_movement->OnFlightBackSpeedChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_FORCE_PITCH_RATE_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnPitchRateChangeLocal(now, ackCounter, value);
+            this->m_movement->OnPitchRateChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_MOVE_DISABLE_GRAVITY:
-            this->m_movementData.OnDisableGravityLocal(now, ackCounter, 1);
+            this->m_movement->OnDisableGravityLocal(now, ackCounter, 1);
             return 1;
         case SMSG_MOVE_ENABLE_GRAVITY:
-            this->m_movementData.OnDisableGravityLocal(now, ackCounter, 0);
+            this->m_movement->OnDisableGravityLocal(now, ackCounter, 0);
             return 1;
         case SMSG_MOVE_SET_COLLISION_HGT:
             msg->Get(value);
-            this->m_movementData.OnSetCollisionHeightLocal(now, ackCounter, value);
+            this->m_movement->OnSetCollisionHeightLocal(now, ackCounter, value);
             return 1;
         default:
             return 1;
@@ -11873,7 +11886,7 @@ int32_t CGUnit_C::OnMoveModePacket(uint32_t time, NETMESSAGE msgId, CDataStore* 
 }
 
 int32_t CGUnit_C::OnSplineMoveEffectPacket(NETMESSAGE msgId) {
-    CMovement_C* movement = &this->m_movementData;
+    CMovement_C* movement = this->m_movement;
     movement->FlushMoveQueue(0, 0);
 
     switch (msgId) {
@@ -11937,31 +11950,31 @@ int32_t CGUnit_C::OnSplineMoveEffectPacket(NETMESSAGE msgId) {
 int32_t CGUnit_C::OnSplineSpeedChange(NETMESSAGE msgId, float value) {
     switch (msgId) {
         case SMSG_MOVE_SPLINE_SET_RUN_SPEED:
-            this->m_movementData.OnRunSpeedChange(value);
+            this->m_movement->OnRunSpeedChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_RUN_BACK_SPEED:
-            this->m_movementData.OnRunBackSpeedChange(value);
+            this->m_movement->OnRunBackSpeedChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_SWIM_SPEED:
-            this->m_movementData.OnSwimSpeedChange(value);
+            this->m_movement->OnSwimSpeedChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_WALK_BACK_SPEED:
-            this->m_movementData.OnWalkSpeedChange(value);
+            this->m_movement->OnWalkSpeedChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_SWIM_BACK_SPEED:
-            this->m_movementData.OnSwimBackSpeedChange(value);
+            this->m_movement->OnSwimBackSpeedChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_TURN_RATE:
-            this->m_movementData.OnTurnRateChange(value);
+            this->m_movement->OnTurnRateChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_FLIGHT_SPEED:
-            this->m_movementData.OnFlightSpeedChange(value);
+            this->m_movement->OnFlightSpeedChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_FLIGHT_BACK_SPEED:
-            this->m_movementData.OnFlightBackSpeedChange(value);
+            this->m_movement->OnFlightBackSpeedChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_PITCH_RATE:
-            this->m_movementData.OnPitchRateChange(value);
+            this->m_movement->OnPitchRateChange(value);
             break;
         default:
             return 0;
@@ -12105,7 +12118,7 @@ void CGUnit_C::FaceTarget(const WOWGUID& target, int32_t flush) {
     if (object) {
         C3Vector targetPosition = object->GetPosition();
         C3Vector position = this->GetPosition();
-        this->m_movementData.SetFacingAndFlush(CalculateFacingTo(&position, &targetPosition), flush);
+        this->m_movement->SetFacingAndFlush(CalculateFacingTo(&position, &targetPosition), flush);
     }
 }
 
@@ -12163,18 +12176,18 @@ void CGUnit_C::OnMonsterMove(CDataStore* msg, NETMESSAGE msgId, uint64_t transpo
     this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
 
     if (flush) {
-        this->m_movementData.FlushMoveQueue(0, 0);
+        this->m_movement->FlushMoveQueue(0, 0);
     }
 
-    this->m_movementData.ForceSetTransport(WOWGUID{ transport }, seat, 1);
+    this->m_movement->ForceSetTransport(WOWGUID{ transport }, seat, 1);
     this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
 
-    if (this->m_movementData.GetTransportGUID().m_guid != transport) {
+    if (this->m_movement->GetTransportGUID().m_guid != transport) {
         STORM_ASSERT(!IsActiveMover());
         return;
     }
 
-    this->m_movementData.SetAnimTierInTrans(0);
+    this->m_movement->SetAnimTierInTrans(0);
     C3Vector start = { 0.0f, 0.0f, 0.0f };
     msg->Get(start.x);
     msg->Get(start.y);
@@ -12196,7 +12209,7 @@ void CGUnit_C::OnMonsterMove(CDataStore* msg, NETMESSAGE msgId, uint64_t transpo
             MONSTER_MOVE_CHECK_FLOATS(&squaredDist, 1, "OnMonsterMove_squaredDist");
 
             if (CGUnit_C::s_cvPathingDistTolerance->m_floatValue * CGUnit_C::s_cvPathingDistTolerance->m_floatValue > squaredDist) {
-                this->m_movementData.OnSplineSnap(splineId, start, 0, 1);
+                this->m_movement->OnSplineSnap(splineId, start, 0, 1);
                 this->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
                 return;
             }
@@ -12396,21 +12409,21 @@ void CGUnit_C::OnMonsterMove(CDataStore* msg, NETMESSAGE msgId, uint64_t transpo
                 float time = length / speed * 1000.0f;
                 duration = CMath::fint_(time) > 1 ? CMath::fint_(time) : 1;
 
-                if (this->m_movementData.OnSpline(points, pointCount, duration, splineFlags, splineId)) {
+                if (this->m_movement->OnSpline(points, pointCount, duration, splineFlags, splineId)) {
                     switch (faceType) {
                         case MONSTER_MOVE_FACE_POINT:
-                            this->m_movementData.SetSplineFacePoint(facePoint);
+                            this->m_movement->SetSplineFacePoint(facePoint);
                             break;
                         case MONSTER_MOVE_FACE_TARGET:
-                            this->m_movementData.SetSplineFaceTarget(faceTarget);
+                            this->m_movement->SetSplineFaceTarget(faceTarget);
                             break;
                         case MONSTER_MOVE_FACE_ANGLE:
-                            this->m_movementData.SetSplineFaceAngle(faceAngle);
+                            this->m_movement->SetSplineFaceAngle(faceAngle);
                             break;
                     }
 
                     if (splineFlags & SPLINEFLAG_PARABOLIC) {
-                        this->m_movementData.SetSplineParabolic(verticalAcceleration, parabolicStart);
+                        this->m_movement->SetSplineParabolic(verticalAcceleration, parabolicStart);
                     } else if (splineFlags & SPLINEFLAG_ANIMATION) {
                         if ((this->m_animTier == ANIM_TIER_FLY && (animType == 0 || animType == 2)) || (this->m_animTier == ANIM_TIER_HOVER && animType == 0)) {
                             M2SequenceInfo info;
@@ -12422,7 +12435,7 @@ void CGUnit_C::OnMonsterMove(CDataStore* msg, NETMESSAGE msgId, uint64_t transpo
                             }
                         }
 
-                        this->m_movementData.SetSplineAnimation(animType, animStart);
+                        this->m_movement->SetSplineAnimation(animType, animStart);
                     }
 
                     if (this->m_obj->m_guid == CGUnit_C::s_activeMover) {
@@ -12438,20 +12451,20 @@ void CGUnit_C::OnMonsterMove(CDataStore* msg, NETMESSAGE msgId, uint64_t transpo
     if (!started) {
         switch (faceType) {
             case MONSTER_MOVE_FACE_POINT: {
-                C3Vector target = this->m_movementData.CPassenger::GetPosition(facePoint);
+                C3Vector target = this->m_movement->CPassenger::GetPosition(facePoint);
                 C3Vector position = this->GetPosition();
-                this->m_movementData.SetFacingAndFlush(CalculateFacingTo(&position, &target), flush);
+                this->m_movement->SetFacingAndFlush(CalculateFacingTo(&position, &target), flush);
                 break;
             }
             case MONSTER_MOVE_FACE_TARGET:
                 this->FaceTarget(faceTarget, flush);
                 break;
             case MONSTER_MOVE_FACE_ANGLE:
-                this->m_movementData.SetFacingAndFlush(this->m_movement->GetFacing(faceAngle), flush);
+                this->m_movement->SetFacingAndFlush(this->m_movement->GetFacing(faceAngle), flush);
                 break;
         }
 
-        this->m_movementData.OnSplineSnap(splineId, end, splineFlags, flush);
+        this->m_movement->OnSplineSnap(splineId, end, splineFlags, flush);
     }
 
     if (this->m_vehicle && this->m_vehicle->m_vehicleRec) {
@@ -12487,14 +12500,14 @@ void CGUnit_C::SetActiveMover(uint64_t guid) {
             oldMover->ClearTrackingTarget(false, true);
         }
 
-        oldMover->m_movementData.m_flags &= ~MOVEMENTFLAG_STATUS_APPLIED;
+        oldMover->m_movement->m_flags &= ~MOVEMENTFLAG_STATUS_APPLIED;
 
         if (CGUnit_C::s_activeMover != ClntObjMgrGetActivePlayer()) {
-            oldMover->m_movementData.m_flags &= ~MOVEMENTFLAG_ONTRANSPORT;
+            oldMover->m_movement->m_flags &= ~MOVEMENTFLAG_ONTRANSPORT;
         }
 
         if (!oldMover->m_movement->m_spline || (oldMover->m_movement->m_spline->flags & SPLINEFLAG_NO_SPLINE)) {
-            oldMover->m_movementData.OnUnsetActiveMover();
+            oldMover->m_movement->OnUnsetActiveMover();
 
             if (oldMover->IsActivePlayer()) {
                 oldMover->SendMovementUpdate(CMSG_MOVE_NOT_ACTIVE_MOVER);
@@ -12519,11 +12532,11 @@ void CGUnit_C::SetActiveMover(uint64_t guid) {
             CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
             if (player->m_movement->m_flags & MOVEMENTFLAG_ONTRANSPORT) {
-                mover->m_movementData.m_flags |= MOVEMENTFLAG_ONTRANSPORT;
+                mover->m_movement->m_flags |= MOVEMENTFLAG_ONTRANSPORT;
             }
         }
 
-        mover->m_movementData.OnSetActiveMover();
+        mover->m_movement->OnSetActiveMover();
         CGInputControl::GetActive()->UpdatePlayer(now, 1);
     }
 
@@ -12558,7 +12571,7 @@ void CGUnit_C::OnKnockBackLocal(uint32_t time, uint32_t ackCounter, CDataStore* 
         CGUnit_C::SetActiveMover(this->m_obj->m_guid.m_guid);
     }
 
-    this->m_movementData.OnLaunchLocal(time, ackCounter, direction, speed, verticalSpeed);
+    this->m_movement->OnLaunchLocal(time, ackCounter, direction, speed, verticalSpeed);
 }
 
 void CGUnit_C::OnTeleportAck(uint32_t time, uint32_t ackCounter, CDataStore* msg) {
@@ -12587,7 +12600,7 @@ void CGUnit_C::OnTeleportAck(uint32_t time, uint32_t ackCounter, CDataStore* msg
     }
 
     this->OnMovementInitiated(true, false);
-    this->m_movementData.OnTeleportLocal(time, ackCounter, status);
+    this->m_movement->OnTeleportLocal(time, ackCounter, status);
 }
 
 void TargetAttacker(const WOWGUID& attacker) {
@@ -13155,7 +13168,7 @@ void CGUnit_C::InitActiveMover(const WOWGUID& guid) {
     STORM_ASSERT(unit);
 
     if (unit->m_movement->m_flags & MOVEMENTFLAG_MOVING_MASK) {
-        unit->m_movementData.UpdateHeartbeatTimerA(time);
+        unit->m_movement->UpdateHeartbeatTimerA(time);
     }
 
     WOWGUID transportGuid = WOWGUID{ unit->GetTransportGUID() };
@@ -13181,7 +13194,7 @@ void CGUnit_C::SetLocalClientControl(bool control) {
             this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_CONTROLLED_BY_VIEWER;
         }
 
-        this->m_movementData.ResetFallOnControlLoss();
+        this->m_movement->ResetFallOnControlLoss();
     }
 
     if (this->IsActivePlayer()) {
@@ -14435,9 +14448,9 @@ void CGUnit_C::AddWorldDamageText(const WOWGUID& source, int32_t amount, const S
 }
 
 void CGUnit_C::SetUpdateInfo(const CClientMoveUpdate& update, int32_t activeMover) {
-    this->m_movementData.SetUpdateInfo(OsGetAsyncTimeMs(), update, activeMover);
+    this->m_movement->SetUpdateInfo(OsGetAsyncTimeMs(), update, activeMover);
 
-    if (this->m_movementData.m_flags & MOVEMENTFLAG_FALLING_FAR) {
+    if (this->m_movement->m_flags & MOVEMENTFLAG_FALLING_FAR) {
         this->OnCollideFalling();
     }
 }
@@ -14518,7 +14531,7 @@ BOOL Packet_SMSG_FLIGHT_SPLINE_SYNC(void* param, NETMESSAGE msgId, uint32_t time
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
 
     if (unit) {
-        unit->m_movementData.ComputeSplineDurationModifier(progress);
+        unit->m_movement->ComputeSplineDurationModifier(progress);
     }
 
     return TRUE;
@@ -16354,7 +16367,7 @@ void CGUnit_C::PlayWoundAnimKit(int32_t crit) {
     } else {
         animId = ANIM_STAND_WOUND;
 
-        if (!this->Mount().m_model && !(this->m_movement->m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) && !this->m_movementData.IsSplineFlyerOrHovering() && !this->IsSitting() && GetAnimBehaviorId(this->GetCurrentTorsoAnimId()) != ANIM_SIT_GROUND_UP) {
+        if (!this->Mount().m_model && !(this->m_movement->m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) && !this->m_movement->IsSplineFlyerOrHovering() && !this->IsSitting() && GetAnimBehaviorId(this->GetCurrentTorsoAnimId()) != ANIM_SIT_GROUND_UP) {
             keyBone = 0xFFFFFFFF;
         }
     }
@@ -19624,22 +19637,22 @@ void CGUnit_C::RemoveChannelEffects(int32_t spellId) {
 
 void CGUnit_C::StartSwimming(uint32_t time, int32_t spline) {
     if (this->m_obj->m_guid == CGUnit_C::s_activeMover) {
-        this->m_movementData.OnSwimStartLocal(time);
+        this->m_movement->OnSwimStartLocal(time);
         CGTutorial::TriggerTutorial(TUTORIAL::TUTORIAL_SWIMMING);
     } else if (spline || (this->m_movement->m_spline && !(this->m_movement->m_spline->flags & SPLINEFLAG_NO_SPLINE))) {
-        this->m_movementData.OnSplineStartSwim();
+        this->m_movement->OnSplineStartSwim();
     } else {
-        this->m_movementData.OnSwimStart(time);
+        this->m_movement->OnSwimStart(time);
     }
 }
 
 void CGUnit_C::StopSwimming(uint32_t time, int32_t spline) {
     if (this->m_obj->m_guid == CGUnit_C::s_activeMover) {
-        this->m_movementData.OnSwimStopLocal(time);
+        this->m_movement->OnSwimStopLocal(time);
     } else if (spline || (this->m_movement->m_spline && !(this->m_movement->m_spline->flags & SPLINEFLAG_NO_SPLINE))) {
-        this->m_movementData.OnSplineStopSwim();
+        this->m_movement->OnSplineStopSwim();
     } else {
-        this->m_movementData.OnSwimStop(time);
+        this->m_movement->OnSwimStop(time);
     }
 }
 
@@ -19659,7 +19672,7 @@ void CGUnit_C::UpdateSwimmingStatus(uint32_t time, int32_t spline) {
     }
 
     BOOL canSwim = this->CanSwim() && !this->GetTransportGUID();
-    float swimDepth = this->m_movementData.m_collisionHeight * 0.75f;
+    float swimDepth = this->m_movement->m_collisionHeight * 0.75f;
     float exitDepth = swimDepth - 0.027777778f;
     uint32_t flags = this->m_movement->m_flags;
 
@@ -19668,15 +19681,15 @@ void CGUnit_C::UpdateSwimmingStatus(uint32_t time, int32_t spline) {
             this->TryJumpOrAscend(time);
         }
 
-        if (!(this->m_movementData.m_flags & MOVEMENTFLAG_FLYING) && (!inLiquid || exitDepth > depth || !canSwim)) {
+        if (!(this->m_movement->m_flags & MOVEMENTFLAG_FLYING) && (!inLiquid || exitDepth > depth || !canSwim)) {
             this->StopSwimming(time, spline);
         }
     } else {
-        if (swimDepth < depth && canSwim && !this->m_movementData.IsJumpingUp()) {
+        if (swimDepth < depth && canSwim && !this->m_movement->IsJumpingUp()) {
             this->StartSwimming(time, spline);
         }
 
-        if ((this->m_movementData.m_collisionHeight * 0.4f < depth) != (this->m_movementData.m_collisionHeight * 0.4f < this->m_swimDepth)) {
+        if ((this->m_movement->m_collisionHeight * 0.4f < depth) != (this->m_movement->m_collisionHeight * 0.4f < this->m_swimDepth)) {
             C3Vector position = this->GetPosition();
             this->PlaySplashSound(&position);
             this->CreateRipple(RIPPLE_TRIGGER_UNKNOWN_201);
@@ -19699,15 +19712,15 @@ void CGUnit_C::UpdateSwimmingStatus(uint32_t time, int32_t spline) {
 }
 
 void CGUnit_C::UpdateFlightStatus(uint32_t time) {
-    uint32_t flags = this->m_movementData.m_flags;
+    uint32_t flags = this->m_movement->m_flags;
 
     if (!(flags & MOVEMENTFLAG_CAN_FLY)) {
         return;
     }
 
     if (!(flags & MOVEMENTFLAG_FLYING)) {
-        if (!this->m_movementData.IsJumpingUp() && (this->m_movementData.m_flags & MOVEMENTFLAG_FALLING) && this->IsActiveMover() && this->GetHeightAboveGround() >= 1.5f) {
-            this->m_movementData.OnFlightLocal(time, 1);
+        if (!this->m_movement->IsJumpingUp() && (this->m_movement->m_flags & MOVEMENTFLAG_FALLING) && this->IsActiveMover() && this->GetHeightAboveGround() >= 1.5f) {
+            this->m_movement->OnFlightLocal(time, 1);
             CGUnit_C::s_flightStatusTime = time;
         }
 
@@ -19720,7 +19733,7 @@ void CGUnit_C::UpdateFlightStatus(uint32_t time) {
         float bound;
 
         if (CMap::QueryFlightBounds(this->GetPosition(), &bound)) {
-            float collisionHeight = this->m_movementData.m_collisionHeight;
+            float collisionHeight = this->m_movement->m_collisionHeight;
 
             if (bound - 2.0f < this->GetPosition().z + collisionHeight) {
                 if (!this->GetVehicleRec() || !this->m_vehicle->HasHighPriorityAnim()) {
@@ -19753,7 +19766,7 @@ void CGUnit_C::UpdateFlightStatus(uint32_t time) {
     }
 
     if (time - CGUnit_C::s_flightStatusTime > 2000 && this->m_obj->m_guid == CGUnit_C::s_activeMover && this->GetHeightAboveGround() < 1.5f && (!(this->m_obj->m_type & TYPE_PLAYER) || !static_cast<CGPlayer_C*>(this)->IsCommentatorUberOrInArena())) {
-        this->m_movementData.OnFlightLocal(time, 0);
+        this->m_movement->OnFlightLocal(time, 0);
     }
 }
 
@@ -19807,7 +19820,7 @@ int32_t CGUnit_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
     CreatureDisplayInfoRec* displayInfo;
 
     if (!this->m_stats || !(this->m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_USE_MODEL_COLLISION_SIZE) || !(displayInfo = g_creatureDisplayInfoDB.GetRecord(this->m_unit->unitFieldNativedisplayid))) {
-        this->m_movementData.SetCollisionBox(0.6666667f, 2.0277777f, 1.0f, 1.0f, 0);
+        this->m_movement->SetCollisionBox(0.6666667f, 2.0277777f, 1.0f, 1.0f, 0);
         return 1;
     }
 
@@ -19835,7 +19848,7 @@ int32_t CGUnit_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
         width = 0.6666667f;
     }
 
-    this->m_movementData.SetCollisionBox(width, height, scale, modelScale, 0);
+    this->m_movement->SetCollisionBox(width, height, scale, modelScale, 0);
     return 1;
 }
 
@@ -20643,7 +20656,7 @@ void CGUnit_C::FootstepAnimEventHit(const C3Vector* position, int32_t left) {
 
         float depth = liquidHeight - this->GetPosition().z;
 
-        if (this->m_movementData.m_collisionHeight * 0.5f <= depth) {
+        if (this->m_movement->m_collisionHeight * 0.5f <= depth) {
             return;
         }
 
@@ -20991,14 +21004,14 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
     float pitch;
 
     if (moveFlags & MOVEMENTFLAG_MOVE_MASK) {
-        uint32_t flags = this->m_movementData.m_flags;
+        uint32_t flags = this->m_movement->m_flags;
 
         if (flags & MOVEMENTFLAG_ASCENDING) {
             pitch = 0.78539819f;
         } else if (flags & MOVEMENTFLAG_DESCENDING) {
             pitch = -0.78539819f;
         } else {
-            pitch = this->m_movementData.GetPitch();
+            pitch = this->m_movement->GetPitch();
         }
     } else {
         pitch = 0.0f;
@@ -21007,13 +21020,13 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
     float basePitch = 0.0f;
     float targetPitch = pitch;
 
-    if (this->m_movementData.m_flags & MOVEMENTFLAG_STRAFE_MASK) {
+    if (this->m_movement->m_flags & MOVEMENTFLAG_STRAFE_MASK) {
         targetPitch = 0.0f;
     } else {
         basePitch = pitch;
     }
 
-    if ((moveFlags & MOVEMENTFLAG_BACKWARD) && (this->m_movementData.m_flags & MOVEMENTFLAG_ASCEND_DESCEND_MASK)) {
+    if ((moveFlags & MOVEMENTFLAG_BACKWARD) && (this->m_movement->m_flags & MOVEMENTFLAG_ASCEND_DESCEND_MASK)) {
         targetPitch = basePitch * -1.0f;
     }
 
@@ -21399,7 +21412,7 @@ BOOL CGUnit_C::CanPlayEmoteAnim() {
         return FALSE;
     }
 
-    uint32_t flags = this->m_movementData.m_flags;
+    uint32_t flags = this->m_movement->m_flags;
 
     if ((flags & MOVEMENTFLAG_FALLING) && (flags & MOVEMENTFLAG_FALLING_FAR)) {
         return FALSE;
@@ -21464,7 +21477,7 @@ void CGUnit_C::TrackingStopMove(uint32_t time) {
 
     if (CGInputControl::GetActive()->CanControl(this) && (this->m_movement->m_flags & MOVEMENTFLAG_MOVE_MASK)) {
         CGUnit_C::s_trackingFlags |= TRACKING_FLAG_SELF_MOVE;
-        this->m_movementData.OnMoveStopLocal(time);
+        this->m_movement->OnMoveStopLocal(time);
         CGInputControl::GetActive()->UpdateMoveStopped();
         CGUnit_C::s_trackingFlags &= ~TRACKING_FLAG_SELF_MOVE;
     }
@@ -21575,7 +21588,7 @@ bool CGPlayer_C::ClickToMove(int32_t type, const WOWGUID* guid, const C3Vector* 
 
     CGUnit_C::s_trackingType = type;
     s_trackingLastTime = OsGetAsyncTimeMs();
-    s_trackingStartPosition = this->m_movementData.GetPosition(this->GetPosition());
+    s_trackingStartPosition = this->m_movement->GetPosition(this->GetPosition());
     CGUnit_C::s_trackingDirection = facing;
     CGUnit_C::s_trackingGUID = *guid;
     CGUnit_C::s_trackingPosition = *position;
@@ -21585,7 +21598,7 @@ bool CGPlayer_C::ClickToMove(int32_t type, const WOWGUID* guid, const C3Vector* 
     CGUnit_C::s_unknown_CA11D0 = 0.0f;
 
     if (0.0f == s_forcedRunSpeed) {
-        s_forcedRunSpeed = this->m_movementData.m_runSpeed;
+        s_forcedRunSpeed = this->m_movement->m_runSpeed;
     }
 
     if ((this->GetClientStandState() != UNIT_STANDING) && (this->m_obj->m_type & TYPE_PLAYER)) {
@@ -21875,7 +21888,7 @@ bool CGUnit_C::HandleTrackingPitch(float targetZ, float z, float pitch, float ma
     int32_t liquidType;
     int32_t liquidFlags;
 
-    if (z < targetZ && World::QueryObjectLiquid(this->m_worldObject, &liquidType, &targetZ, &liquidFlags) && targetZ > z && fabs(targetZ - z - this->m_movementData.m_collisionHeight * 0.75f) < 0.001f) {
+    if (z < targetZ && World::QueryObjectLiquid(this->m_worldObject, &liquidType, &targetZ, &liquidFlags) && targetZ > z && fabs(targetZ - z - this->m_movement->m_collisionHeight * 0.75f) < 0.001f) {
         if (0.0f != this->GetPitch()) {
             EnableTrackingPitch(time, 0.0f);
             this->TrackingSetPitch(time, 0.0f);
@@ -21886,7 +21899,7 @@ bool CGUnit_C::HandleTrackingPitch(float targetZ, float z, float pitch, float ma
 
     CGInputControl::GetActive()->ToggleControlBit(INPUT_TRACKING_PITCH, 1, time, 0);
 
-    float current = this->m_movementData.GetPitch();
+    float current = this->m_movement->GetPitch();
 
     if (fabs(pitch - current) < 0.001f) {
         return false;
@@ -21965,7 +21978,7 @@ void CGUnit_C::HandleTracking(float drunkness, float turnOffset) {
 
         case TRACKTYPE_MOVE:
         case TRACKTYPE_ATTACK:
-            target = this->m_movementData.GetPosition(CGUnit_C::s_trackingPosition);
+            target = this->m_movement->GetPosition(CGUnit_C::s_trackingPosition);
             break;
 
         default: {
@@ -21991,7 +22004,7 @@ void CGUnit_C::HandleTracking(float drunkness, float turnOffset) {
     }
 
     C3Vector position = this->GetPosition();
-    C3Vector start = this->m_movementData.GetPosition(s_trackingStartPosition);
+    C3Vector start = this->m_movement->GetPosition(s_trackingStartPosition);
     s_trackingStartPosition = this->GetRawPosition();
 
     float dx = position.x - target.x;
@@ -22145,7 +22158,7 @@ void CGUnit_C::HandleTracking(float drunkness, float turnOffset) {
             dir.Normalize();
 
             if (fabs((dir.y + dir.x) * 0.0f + dir.z) > s_flightAngleCos) {
-                this->m_movementData.OnFlightLocal(time, 1);
+                this->m_movement->OnFlightLocal(time, 1);
                 CGUnit_C::s_flightStatusTime = time;
                 return;
             }
@@ -22154,10 +22167,10 @@ void CGUnit_C::HandleTracking(float drunkness, float turnOffset) {
 
     float speed;
 
-    if (this->m_movementData.m_flags & MOVEMENTFLAG_WALKING) {
-        speed = this->m_movementData.m_walkSpeed;
+    if (this->m_movement->m_flags & MOVEMENTFLAG_WALKING) {
+        speed = this->m_movement->m_walkSpeed;
     } else {
-        speed = this->m_movementData.m_runSpeed;
+        speed = this->m_movement->m_runSpeed;
     }
 
     BOOL canMove = (!pitching || !overshoot) && this->CGUnit::CanMove() && this->IsActiveMover() && this->m_unit->unitFieldHealth > 0 && !this->CGUnit::IsOnSpline() && !this->AnimSuppressesMovement();

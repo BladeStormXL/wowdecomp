@@ -1286,7 +1286,7 @@ float CGCamera::UpdateLiquidSurfaceStatus(CGObject_C* target) {
     float targetHeight;
 
     if (target->m_obj->m_type & TYPE_UNIT) {
-        targetHeight = static_cast<CGUnit_C*>(target)->m_movementData.m_collisionHeight;
+        targetHeight = static_cast<CGUnit_C*>(target)->m_movement->m_collisionHeight;
     } else {
         targetHeight = target->m_height * target->m_scale;
     }
@@ -3476,7 +3476,7 @@ uint32_t CGCamera::CollideCameraWithWorld(const C3Vector& target, float& distanc
         CGObject_C* object = ClntObjMgrObjectPtr(this->m_targetGUID, TYPE_OBJECT, __FILE__, __LINE__);
 
         if (object && (object->m_obj->m_type & TYPE_UNIT)) {
-            float collisionHeight = static_cast<CGUnit_C*>(object)->m_movementData.m_collisionHeight;
+            float collisionHeight = static_cast<CGUnit_C*>(object)->m_movement->m_collisionHeight;
             float minimum = object->m_obj->m_guid == ClntObjMgrGetActivePlayer() && CGBarberShop::IsEnabled() ? collisionHeight : collisionHeight * 0.75f;
 
             if (!(minimum <= height)) {

@@ -198,8 +198,8 @@ int32_t CVehicle_C::GetVehicleAndSeatFromVirtualSeatsRemaining(int32_t& remainin
         CVehicle_C* unitVehicle = unit->m_vehicle;
 
         // The seat comes from a packet: a passenger in a seat a vehicle does not have is left out.
-        if (unitVehicle && unitVehicle->m_vehicleRec && !(unit->m_obj->m_type & TYPE_PLAYER) && static_cast<uint8_t>(unit->m_movementData.m_transportSeat) < MAX_VEHICLE_SEATS) {
-            seatUnits[static_cast<uint8_t>(unit->m_movementData.m_transportSeat)] = unit;
+        if (unitVehicle && unitVehicle->m_vehicleRec && !(unit->m_obj->m_type & TYPE_PLAYER) && static_cast<uint8_t>(unit->m_movement->m_transportSeat) < MAX_VEHICLE_SEATS) {
+            seatUnits[static_cast<uint8_t>(unit->m_movement->m_transportSeat)] = unit;
         }
     }
 
@@ -226,7 +226,7 @@ CGUnit_C* CVehicle_C::FindPassengerUnit(uint8_t seat) {
     for (CPassenger* passenger = this->m_passengers.Head(); passenger; passenger = this->m_passengers.Next(passenger)) {
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*passenger->m_ownerGuid, TYPE_UNIT, __FILE__, __LINE__));
 
-        if (static_cast<uint8_t>(unit->m_movementData.m_transportSeat) == seat) {
+        if (static_cast<uint8_t>(unit->m_movement->m_transportSeat) == seat) {
             return unit;
         }
     }
@@ -362,7 +362,7 @@ void CVehicle_C::UpdateFreeSeatMask() {
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*passenger->m_ownerGuid, TYPE_UNIT, __FILE__, __LINE__));
 
         if (unit) {
-            occupied |= 1 << static_cast<uint8_t>(unit->m_movementData.m_transportSeat);
+            occupied |= 1 << static_cast<uint8_t>(unit->m_movement->m_transportSeat);
         }
     }
 
