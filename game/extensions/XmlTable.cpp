@@ -476,7 +476,7 @@ namespace ExtensionTables {
             return;
         }
 
-        // The handler is pushed as the code of the client: it may be of an addon, whose taint is not the one of the load.
+        // The handler may be of an addon: the taint of the load is set after it is read.
         lua_rawgeti(L, LUA_REGISTRYINDEX, FrameScript_GetErrorHandlerReference());
         ptrdiff_t handler = savestack(L, L->top - 1);
         TaintSet(work->taint);
@@ -511,7 +511,6 @@ namespace ExtensionTables {
         const char* moment = call->taint.tainted ? call->taint.tainted : found.tainted;
         TemplateWork work = { object, node, call->status, { taint ? taint : moment, call->taint.expected + 1, 0 }, false };
         int top = lua_gettop(L);
-        TaintSet({ nullptr, 0, 0 });
 
         if (taint) {
             lua_gctag = taint;
