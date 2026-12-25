@@ -7,6 +7,7 @@
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/UnitAuras.h"
 #include "game/entities/units/UnitCast.h"
+#include "game/entities/units/UnitCombatRound.h"
 #include "game/entities/units/UnitNamePlate.h"
 #include "game/entities/units/UnitThreats.h"
 #include "game/entities/units/Unit_C.h"
@@ -133,6 +134,10 @@ static void FreeBox(uint32_t box, void* data) {
         }
         case Ecs::BOX_NAME_PLATE: {
             delete static_cast<UnitNamePlate*>(data);
+            break;
+        }
+        case Ecs::BOX_COMBAT_ROUND: {
+            delete static_cast<UnitCombatRound*>(data);
             break;
         }
         case Ecs::BOX_THREAT: {

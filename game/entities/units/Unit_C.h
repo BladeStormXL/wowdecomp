@@ -15,6 +15,7 @@
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/UnitAuras.h"
 #include "game/entities/units/UnitCast.h"
+#include "game/entities/units/UnitCombatRound.h"
 #include "game/entities/units/UnitNamePlate.h"
 #include "game/entities/units/UnitThreats.h"
 #include "game/spells/SpellEnums.h"
@@ -414,7 +415,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     int32_t m_pendingAnimId;
     int32_t m_awaitingEndAnimId;
     int32_t unknown_0B94;
-    ATTACKROUNDINFO m_lastAttackRound;
+    UnitCombatRound* m_attackRound; // Port: its last round as an attacker, null while none waits for its end
     UnitNamePlate* m_namePlate; // Port: what it keeps for its name plate, null while it shows none
     CGChatBubbleFrame* m_chatBubble;
     WOWGUID m_masterLooter;
@@ -1010,6 +1011,13 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     static void StartMissileTrajectoryTargeting(CGUnit_C* unit, const VehicleRec* vehicleRec);
     int32_t VehiclePassengerStartWaitingForVehicleTransitionAnim(uint64_t transport, uint8_t seat);
     void ClearAttackRound();
+    /** Its last round as an attacker; one that names nobody when none waits. */
+    const ATTACKROUNDINFO& AttackRound() const {
+        return this->m_attackRound ? this->m_attackRound->m_round : s_noAttackRound;
+    }
+    ATTACKROUNDINFO& MakeAttackRound();
+    void ReleaseAttackRoundIfOver();
+    static const ATTACKROUNDINFO s_noAttackRound;
     void SetUICastingSpell(int32_t spellId, const WOWGUID& target, int32_t castTime);
     void SetUIChannelSpell(int32_t spellId, int32_t duration);
     bool SetTrackingTarget(const WOWGUID& target, int32_t type);

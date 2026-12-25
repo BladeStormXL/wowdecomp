@@ -8999,6 +8999,7 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_meleeAttackAnimId(INVALID_ANIMATION),
       m_pendingAnimId(INVALID_ANIMATION),
       m_awaitingEndAnimId(INVALID_ANIMATION),
+      m_attackRound(nullptr),
       m_namePlate(nullptr),
       m_chatBubble(nullptr),
       m_masterLooter(),
@@ -9794,11 +9795,13 @@ CGUnit_C::~CGUnit_C() {
         delete this->m_auras;
         delete this->m_cast;
         delete this->m_threats;
+        delete this->m_attackRound;
     }
 
     this->m_auras = nullptr;
     this->m_cast = nullptr;
     this->m_threats = nullptr;
+    this->m_attackRound = nullptr;
 }
 
 void CGUnit_C::Disable() {

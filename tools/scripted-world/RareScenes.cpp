@@ -232,7 +232,7 @@ static std::string ThreatsOf(CGUnit_C* unit) {
 
 // The last round of a unit that attacks, while it waits for its end.
 static const ATTACKROUNDINFO& RoundOf(CGUnit_C* unit) {
-    return unit->m_lastAttackRound;
+    return unit->AttackRound();
 }
 
 static const char* const SOUND_NAMES[5] = { "the greeting", "the cry", "the order", "the emote", "the hum" };
@@ -275,6 +275,12 @@ static void CheckBoxesOf(Ecs::Box box, const char* name, const std::function<voi
 static void CheckBoxesNow() {
     CheckBoxesOf(Ecs::BOX_THREAT, "threat", [](CGUnit_C* unit) -> void* { return unit->m_threats; },
         [](CGUnit_C* unit) { return unit->m_threats && (unit->m_threats->m_highest.m_guid || unit->m_threats->m_list.m_fulllist.Head()); });
+}
+
+static void CheckBoxesOfRound() {
+    CheckBoxesOf(Ecs::BOX_COMBAT_ROUND, "round", [](CGUnit_C* unit) -> void* { return unit->m_attackRound; },
+        [](CGUnit_C* unit) { return unit->m_attackRound && (unit->m_attackRound->m_round.attacker.m_guid || unit->m_attackRound->m_round.victim.m_guid); });
+    EachUnit([](CGUnit_C* unit, bool) { Check(!unit->m_attackRound || !unit->m_attackRound->m_held, "no function holds the round of %s between two frames", NameOf(unit->m_obj->m_guid.m_guid).c_str()); });
 }
 
 static void EachUnit(const std::function<void(CGUnit_C*, bool)>& look) {
@@ -376,6 +382,7 @@ static void ShowSounds(const Thing& thing) {
 
 static void CheckBoxes() {
     CheckBoxesNow();
+    CheckBoxesOfRound();
 }
 
 static void Drain() {
