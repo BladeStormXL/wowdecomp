@@ -973,6 +973,13 @@ void CheckRepairs() {
     const uint64_t turned = ProgramSetup::SeenOfPlace("patch-b.mpq", 2000, 88) + ProgramSetup::SeenOfPlace("patch-a.mpq", 1000, 77);
     Expect(before != swapped && before == turned, "two places that swap their files are seen otherwise, whatever the order they are listed in");
 
+    // The threads: what the processor gives, held back by the memory that is left.
+    const uint32_t most = ProgramSetup::PREFERS_ALL_PROCESSORS ? 32 : 16;
+    Expect(ProgramSetup::ChooseThreads(16, 32, 64ull << 30) == most && ProgramSetup::ChooseThreads(4, 4, 8ull << 30) == 4 && ProgramSetup::ChooseThreads(1, 1, 8ull << 30) == 1,
+        "with memory to spare the threads are those the processor is for");
+    Expect(ProgramSetup::ChooseThreads(16, 32, 5 * ProgramSetup::MEMORY_OF_A_THREAD) == 5 && ProgramSetup::ChooseThreads(16, 32, 0) == 1 && ProgramSetup::ChooseThreads(0, 0, 1ull << 30) == 1,
+        "with little memory left there are fewer, and one at least");
+
     // Memory lacks on the threads: what they left is done one at a time.
     fs::remove(job.packFile);
     Layout usual = UsualLayout();

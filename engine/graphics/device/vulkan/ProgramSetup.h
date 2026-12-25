@@ -57,6 +57,10 @@ class ProgramSetup {
     static constexpr size_t MOST_FILE_BYTES = 64u << 20;
     /// What Job::batchBytes is unless it is set.
     static constexpr size_t MOST_BATCH_BYTES = 16u << 20;
+    /// What a thread that translates may take at its most: what its translator keeps, a program and its module.
+    static constexpr uint64_t MEMORY_OF_A_THREAD = 48ull << 20;
+    /// Whether a thread for each logical processor does the whole work sooner than one for each core.
+    static constexpr bool PREFERS_ALL_PROCESSORS = true;
     /// How many remarks on damaged files a run keeps in full.
     static constexpr size_t MOST_NOTES = 16;
     /// How much work a run that is ended from outside may lose.
@@ -168,6 +172,17 @@ class ProgramSetup {
 
     /// What tells a file of the game from another of the same name. False when there is no such file.
     static bool StampOf(const ReadStart& readStart, const std::string& name, ProgramPack::Stamp& stamp);
+
+    /**
+     * How many threads translate: as many as the processor does the work soonest with, and no more than the memory the
+     * system has left to give lets them all work at once, so that a computer with little memory is not made to swap.
+     *
+     * @param cores  the cores this process may use
+     * @param processors  the logical processors this process may use
+     * @param freeMemory  the bytes of memory the system can give now
+     * @return 1 at least
+     */
+    static uint32_t ChooseThreads(uint32_t cores, uint32_t processors, uint64_t freeMemory);
 
     /**
      * What a place that holds a file of programs says of it without the file being opened. The sum over the places of a name

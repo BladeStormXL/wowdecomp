@@ -44,7 +44,8 @@ constexpr uint64_t SHORT_MEMORY_BYTES = 512ull << 20;
 /** Some threads that do the items of a list while the thread that asks waits for them, and that wait for the next list. */
 class Crew {
     public:
-    explicit Crew(uint32_t threads) {
+    /// @param atEnd  called by each thread as its last act; may be empty
+    Crew(uint32_t threads, std::function<void()> atEnd) : m_atEnd(std::move(atEnd)) {
         for (uint32_t number = 0; number < std::max(threads, 1u); number++) {
             try {
                 this->m_threads.emplace_back([this, number] { this->Work(number); });
@@ -143,6 +144,12 @@ class Crew {
             this->m_wake.wait(lock, [&] { return this->m_end || this->m_round != round; });
 
             if (this->m_end) {
+                lock.unlock();
+
+                if (this->m_atEnd) {
+                    this->m_atEnd();
+                }
+
                 return;
             }
 
@@ -162,6 +169,7 @@ class Crew {
     std::condition_variable m_wake;
     std::condition_variable m_done;
     std::function<void(size_t, uint32_t)> m_item;
+    const std::function<void()> m_atEnd;
     size_t m_count = 0;
     std::atomic<size_t> m_next = 0;
     uint32_t m_busy = 0;
@@ -1119,7 +1127,9 @@ ProgramSetup::Result Making::Run() {
         return end(ProgramSetup::Outcome::AllThere);
     }
 
-    this->m_crew = std::make_unique<Crew>(std::min(this->m_job.threads, Journal::MOST_THREADS));
+    // Each thread gives back, as it ends, the memory its translator kept from one program to the next: after the last
+    // program, a cancel or a lack of memory alike.
+    this->m_crew = std::make_unique<Crew>(std::min(this->m_job.threads, Journal::MOST_THREADS), this->m_job.translate ? std::function<void()>() : ModernPrograms::ReleaseTranslatorMemory);
     result.threads = this->m_crew->Size();
     this->m_times.assign(this->m_crew->Size(), {});
 
@@ -1244,11 +1254,20 @@ ProgramSetup::Result ProgramSetup::Run(ProgramPack& pack, std::span<const Progra
     } catch (const std::exception&) {
         // Without memory on the thread that asks, while no other worked: what was written is in the pack.
         delete making;
+        making = nullptr;
         pack.EndWrite();
         result = {};
         result.outcome = Outcome::NoMemory;
         result.memoryLacked = true;
         result.files = static_cast<uint32_t>(files.size());
+    }
+
+    // This thread translated too, what was done one program at a time, and it lives on.
+    if (!job.translate) {
+        ModernPrograms::ReleaseTranslatorMemory();
+    }
+
+    if (!making) {
         return result;
     }
 
@@ -1285,6 +1304,12 @@ uint64_t ProgramSetup::SeenOfPlace(std::string_view place, uint64_t bytes, uint6
     // The place and its numbers in one: two places that swap their files do not give the same sum.
     const uint64_t numbers[3] = { bytes, written, ankerl::unordered_dense::detail::hash_bytes(place.data(), place.size()) };
     return ankerl::unordered_dense::detail::hash_bytes(numbers, sizeof(numbers));
+}
+
+uint32_t ProgramSetup::ChooseThreads(uint32_t cores, uint32_t processors, uint64_t freeMemory) {
+    const uint32_t byProcessor = PREFERS_ALL_PROCESSORS ? std::max(processors, cores) : cores;
+    const uint64_t byMemory = freeMemory / MEMORY_OF_A_THREAD;
+    return static_cast<uint32_t>(std::clamp<uint64_t>(std::min<uint64_t>(byProcessor, byMemory), 1, Journal::MOST_THREADS));
 }
 
 uint32_t ProgramSetup::RemoveOldFiles(const ProgramPack& pack, const std::string& oldFolder) {

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <string>
@@ -464,7 +465,16 @@ ProgramSetup::Result PreparePlayerPrograms(const std::function<bool()>& cancelle
     job.packFile = PACK_FILE;
     job.oldFolder = PLAYER_PROGRAM_FOLDER;
     // The thread that asks waits for them, while the window answers on its own.
-    job.threads = std::max(Processor::GetProcessorCount(), 1u);
+    const Processor::Layout layout = Processor::GetLayout();
+    MEMORYSTATUSEX memory = {};
+    memory.dwLength = sizeof(memory);
+    GlobalMemoryStatusEx(&memory);
+    job.threads = ProgramSetup::ChooseThreads(static_cast<uint32_t>(layout.cores.size()), layout.processors, std::min(memory.ullAvailPhys, memory.ullAvailPageFile));
+
+    // Debug feature: the environment variable WOW_VK_SETUP_THREADS gives the number of threads, to measure with.
+    if (const char* const asked = getenv("WOW_VK_SETUP_THREADS"); asked && atoi(asked) > 0) {
+        job.threads = static_cast<uint32_t>(atoi(asked));
+    }
     job.read = ReadGameFile;
     job.readStart = ReadGameFileStart;
     job.cancelled = cancelled;

@@ -375,6 +375,13 @@ void TranslatedPrograms::Worker::Run() {
     while (true) {
         if (this->queue.empty()) {
             file = {};
+
+            // Nothing more to translate for a while: the memory the translator kept goes back.
+            if (!this->translate) {
+                lock.unlock();
+                ModernPrograms::ReleaseTranslatorMemory();
+                lock.lock();
+            }
         }
 
         this->work.wait(lock, [this] { return this->stop || !this->queue.empty(); });
