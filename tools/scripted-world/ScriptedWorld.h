@@ -244,6 +244,33 @@ struct ItemTemplate {
     uint32_t containerSlots = 0;
     uint32_t sheathe = 0;
     uint32_t material = 0;
+    // What only the scene of the items asks for.
+    std::string description;
+    uint32_t quality = 4;
+    uint32_t flags = 0;
+    int32_t buyPrice = 0;
+    uint32_t sellPrice = 0;
+    uint32_t requiredLevel = 80;
+    int32_t stackable = 1;
+    uint32_t statType = 0;
+    uint32_t statValue = 0;
+    float damageMin = 0.0f;
+    float damageMax = 0.0f;
+    uint32_t armor = 0;
+    uint32_t spell = 0;
+    uint32_t spellTrigger = 0;
+    int32_t spellCharges = 0;
+    uint32_t spellCooldown = 0;
+    uint32_t bonding = 0;
+    uint32_t pageText = 0;
+    uint32_t startQuest = 0;
+    uint32_t lockId = 0;
+    uint32_t bagFamily = 0;
+    uint32_t socketColor[3] = {};
+    uint32_t socketBonus = 0;
+    uint32_t gemProperties = 0;
+    uint32_t maxDurability = 100;
+    uint32_t duration = 0;
 };
 
 struct PlayerName {
@@ -269,6 +296,8 @@ struct Server {
     std::map<uint32_t, CreatureTemplate> creatures;
     std::map<uint32_t, GameObjectTemplate> gameObjects;
     std::map<uint32_t, ItemTemplate> items;
+    /** The entries of items the server leaves without an answer for now. */
+    std::set<uint32_t> itemsKeptBack;
     std::map<uint64_t, PlayerName> names;
     /** The character of the account and what it carries. */
     Thing player;
