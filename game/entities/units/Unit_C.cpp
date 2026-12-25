@@ -1,7 +1,9 @@
+#include <algorithm>
 #include <array>
 #include <span>
 #include <vector>
 #include <iterator>
+#include "game/spells/NewerVisuals.h"
 #include "game/spells/Types.h"
 #include "game/entities/appearance/Types.h"
 #include "game/entities/objects/Types.h"
@@ -30,6 +32,7 @@
 #include "game/data/cache/CreatureStats_C.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/db/DBClient.h"
+#include "game/data/tables/CreatureLooks.h"
 #include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/AreaGroupRec.h"
 #include "game/data/records/AreaTableRec.h"
@@ -643,7 +646,8 @@ int32_t SheatheStateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSi
         return 1;
     }
 
-    uint32_t oldState = *static_cast<const uint32_t*>(oldValue);
+    // The field is one byte: what lies beside the old value is not part of it.
+    uint32_t oldState = *static_cast<const uint8_t*>(oldValue);
 
     if (unit->m_obj->m_guid != ClntObjMgrGetActivePlayer() || unit->m_appearance->m_sheatheState == oldState) {
         unit->SetSheatheState(static_cast<WEAPONMODE>(unit->m_unit->sheatheState), TRUE, TRUE);
@@ -915,8 +919,8 @@ void CGUnit_C::UpdateDisplay(uint32_t now) {
     }
 }
 
-static float GetExtraDisplayScale(const CreatureDisplayInfoRec* displayInfo) {
-    CreatureDisplayInfoExtraRec* extra = g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->m_extendedDisplayInfoID);
+static float GetExtraDisplayScale(const CreatureDisplayRow* displayInfo) {
+    CreatureDisplayInfoExtraRec* extra = g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->extendedDisplayInfoId);
 
     if (!extra) {
         return 1.0f;
@@ -942,17 +946,17 @@ static float GetExtraDisplayScale(const CreatureDisplayInfoRec* displayInfo) {
         }
     }
 
-    CreatureDisplayInfoRec* rec = g_creatureDisplayInfoDB.GetRecord(displayId);
+    const CreatureDisplayRow* rec = CreatureLooks::FindDisplay(displayId);
 
-    return rec ? rec->m_creatureModelScale : 1.0f;
+    return rec ? rec->modelScale : 1.0f;
 }
 
-float CGUnit_C::GetModelScale(const CreatureDisplayInfoRec* displayInfo, const CreatureModelDataRec* modelData) {
+float CGUnit_C::GetModelScale(const CreatureDisplayRow* displayInfo, const CreatureModelRow* modelData) {
     STORM_ASSERT(displayInfo);
     STORM_ASSERT(modelData);
 
     CreatureFamilyRec* family = g_creatureFamilyDB.GetRecord(this->m_stats ? this->m_stats->m_family : 0);
-    float scale = GetExtraDisplayScale(displayInfo) * displayInfo->m_creatureModelScale * modelData->m_modelScale;
+    float scale = GetExtraDisplayScale(displayInfo) * displayInfo->modelScale * modelData->modelScale;
     float fraction = 0.0f;
 
     if (scale <= 0.0f) {
@@ -1002,7 +1006,7 @@ void CGUnit_C::UpdateWorldObject(int32_t skipEntityUpdate) {
         CAaSphere sphere;
         sphere.c = C3Vector(0.0f, 0.0f, 0.0f);
         sphere.r = 0.0f;
-        C3Vector vec(0.0f, 0.0f, this->m_movementData.m_collisionHeight * 0.5f);
+        C3Vector vec(0.0f, 0.0f, this->m_movement->m_collisionHeight * 0.5f);
 
         if (model && model->IsLoaded(0, 0)) {
             if (model->IsLoaded(0, 1)) {
@@ -1059,7 +1063,7 @@ int32_t CGUnit_C::DisplayInfoNeedsUpdate() {
         displayId = this->m_unit->unitFieldDisplayid;
     }
 
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(displayId);
+    const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(displayId);
 
     if (!displayInfo) {
         SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "NOUNITDISPLAYID|%d|%s", displayId, this->GetUnitName(nullptr, 1));
@@ -1070,8 +1074,9 @@ int32_t CGUnit_C::DisplayInfoNeedsUpdate() {
         return 0;
     }
 
-    if (displayInfo->m_extendedDisplayInfoID == this->m_appearance->m_displayInfo->m_extendedDisplayInfoID && g_creatureModelDataDB.GetRecord(displayInfo->m_modelID) == this->m_appearance->m_modelData) {
-        return g_creatureSoundDataDB.GetRecord(displayInfo->m_soundID) != this->m_appearance->m_soundData;
+    if (displayInfo->extendedDisplayInfoId == this->m_appearance->m_displayInfo->extendedDisplayInfoId && CreatureLooks::ModelOf(*displayInfo) == this->m_appearance->m_modelData) {
+        const CreatureDisplayRow* stockDisplay = CreatureLooks::Stock(displayInfo);
+        return g_creatureSoundDataDB.GetRecord(stockDisplay ? stockDisplay->soundId : 0) != this->m_appearance->m_soundData;
     }
 
     return 1;
@@ -1100,7 +1105,7 @@ void CGUnit_C::UpdateDisplayInfo(BOOL force) {
 
     this->KillCreatureLoopSound();
 
-    const CreatureModelDataRec* oldModelData = this->m_appearance->m_modelData;
+    const CreatureModelRow* oldModelData = this->m_appearance->m_modelData;
     this->RefreshDataPointers();
     this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TORSO_BONES;
     this->m_splitBone = -1;
@@ -1128,7 +1133,7 @@ void CGUnit_C::UpdateDisplayInfo(BOOL force) {
     model->SetEventCallback(&CGUnit_C::AnimEventCallback, this->m_obj->m_guid.m_guid);
     this->SetCharacterModel(model);
     model->Release();
-    model->m_runtimeFlags = (model->m_runtimeFlags & ~M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES) | ((this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::FORCE_PROJECTED_TEXTURES) ? M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES : M2_FLAGS::M2_NONE);
+    model->m_runtimeFlags = (model->m_runtimeFlags & ~M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES) | ((this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::FORCE_PROJECTED_TEXTURES) ? M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES : M2_FLAGS::M2_NONE);
     this->UpdateModelScale(oldModelData);
     this->Animate(0.0f);
     model->ForceAnimate();
@@ -1136,11 +1141,12 @@ void CGUnit_C::UpdateDisplayInfo(BOOL force) {
     CCharacterComponent::ApplyMonsterGeosets(this->m_worldModel, this->m_appearance->m_displayInfo);
     CCharacterComponent::ReplaceMonsterSkin(this->m_worldModel, this->m_appearance->m_displayInfo, this->m_appearance->m_modelData);
 
-    const CreatureModelDataRec* modelData = this->m_appearance->m_modelData;
-    this->m_footprintTextureId = modelData->m_footprintTextureID;
-    this->m_footprintLength = modelData->m_footprintTextureWidth * 0.027777778f;
-    this->m_footprintWidth = 0.027777778f * modelData->m_footprintTextureLength;
-    this->m_footprintParticleScale = modelData->m_footprintParticleScale;
+    const CreatureModelRow* modelData = this->m_appearance->m_modelData;
+    const CreatureModelRow* stockModel = CreatureLooks::Stock(this->m_appearance->m_displayInfo, modelData);
+    this->m_footprintTextureId = stockModel ? stockModel->footprintTextureId : 0;
+    this->m_footprintLength = modelData->footprintTextureWidth * 0.027777778f;
+    this->m_footprintWidth = 0.027777778f * modelData->footprintTextureLength;
+    this->m_footprintParticleScale = modelData->footprintParticleScale;
     this->CheckLoopSound();
 
     if (this->m_obj->m_guid == CGWorldFrame::GetActiveCamera()->m_targetGUID) {
@@ -1160,14 +1166,14 @@ void CGUnit_C::UpdateDisplayInfo(BOOL force) {
     this->ScanAuraSpellsOnDisplayUpdate();
     this->UpdateChannelEffects();
     this->m_clientFlags2 &= ~UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SWIM_SMOOTHING;
-    this->m_smoothSwimPitch = 0.0f;
+    this->m_facing->m_smoothSwimPitch = 0.0f;
 
-    float facing = this->m_movementData.GetFacing(this->m_renderFacing);
-    this->m_smoothFacing = facing;
-    this->m_smoothFacingTarget = facing;
-    this->m_smoothSwimRoll = 0.0f;
+    float facing = this->m_movement->GetFacing(this->m_facing->m_renderFacing);
+    this->m_facing->m_smoothFacing = facing;
+    this->m_facing->m_smoothFacingTarget = facing;
+    this->m_facing->m_smoothSwimRoll = 0.0f;
 
-    if (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_TORSO_SPLIT) {
+    if (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::NO_TORSO_SPLIT) {
         this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_NO_TORSO_SPLIT;
     } else {
         this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_NO_TORSO_SPLIT;
@@ -1176,7 +1182,7 @@ void CGUnit_C::UpdateDisplayInfo(BOOL force) {
     this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_RESET_ON_DISPLAY_CHANGE;
     this->m_specialIdleAnim = INVALID_ANIMATION;
 
-    if (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::DISABLE_HIGHLIGHT) {
+    if (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::DISABLE_HIGHLIGHT) {
         this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_HIGHLIGHT_SUPPRESSED;
     } else {
         this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_HIGHLIGHT_SUPPRESSED;
@@ -1187,7 +1193,7 @@ void CGUnit_C::UpdateDisplayInfo(BOOL force) {
     } else {
         uint32_t currentAnim = this->GetCurrentTorsoAnimId();
 
-        if (!currentAnim && torsoAnim != ANIM_COUNT && torsoAnim != INVALID_ANIMATION && this->m_movementData.IsFalling()) {
+        if (!currentAnim && torsoAnim != ANIM_COUNT && torsoAnim != INVALID_ANIMATION && this->m_movement->IsFalling()) {
             this->PlayBaseAnimation(torsoAnim, ANIM_PLAY_FLAGS::PLAY_NONE);
         } else {
             bool dying = false;
@@ -1516,37 +1522,37 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
       ((moveFlags = this->m_movement->m_flags) & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) ||
       fixedFacing ||
       !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TORSO_BONES)) {
-        this->m_renderFacing = this->m_smoothTarget.m_value;
-        this->m_facingVelocity = 0.0f;
-        this->m_facingBlend = 0.0f;
+        this->m_facing->m_renderFacing = this->m_facing->m_smoothTarget.m_value;
+        this->m_facing->m_facingVelocity = 0.0f;
+        this->m_facing->m_facingBlend = 0.0f;
     } else if (moveFlags & MOVEMENTFLAG_STRAFE_MASK) {
-        float offset = (this->m_movementData.m_flags & MOVEMENTFLAG_MOVE_MASK) ? 0.7853982f : HALF_PI;
-        uint32_t direction = this->m_movementData.m_flags & (MOVEMENTFLAG_BACKWARD | MOVEMENTFLAG_STRAFE_LEFT);
+        float offset = (this->m_movement->m_flags & MOVEMENTFLAG_MOVE_MASK) ? 0.7853982f : HALF_PI;
+        uint32_t direction = this->m_movement->m_flags & (MOVEMENTFLAG_BACKWARD | MOVEMENTFLAG_STRAFE_LEFT);
 
         if (direction == (MOVEMENTFLAG_BACKWARD | MOVEMENTFLAG_STRAFE_LEFT) || !direction) {
             offset = -offset;
         }
 
-        this->m_facingBlend = 1.0f;
-        this->SmoothFacingAngle(CMath::normalizeAnglePi(CMath::normalizeAnglePi(offset + (this->m_smoothTarget.m_value - this->m_renderFacing)) + this->m_renderFacing));
+        this->m_facing->m_facingBlend = 1.0f;
+        this->SmoothFacingAngle(CMath::normalizeAnglePi(CMath::normalizeAnglePi(offset + (this->m_facing->m_smoothTarget.m_value - this->m_facing->m_renderFacing)) + this->m_facing->m_renderFacing));
     } else if (moveFlags & (MOVEMENTFLAG_MOVE_MASK | MOVEMENTFLAG_FALLING)) {
-        if (0.0f < this->m_facingBlend) {
-            this->m_facingBlend = this->m_facingBlend - CGWorldFrame::GetActive()->m_elapsedSec * 2.5f;
+        if (0.0f < this->m_facing->m_facingBlend) {
+            this->m_facing->m_facingBlend = this->m_facing->m_facingBlend - CGWorldFrame::GetActive()->m_elapsedSec * 2.5f;
 
-            if (1.0f < this->m_facingBlend) {
-                this->m_facingBlend = 1.0f;
+            if (1.0f < this->m_facing->m_facingBlend) {
+                this->m_facing->m_facingBlend = 1.0f;
             }
 
-            this->SmoothFacingAngle(this->m_smoothTarget.m_value);
+            this->SmoothFacingAngle(this->m_facing->m_smoothTarget.m_value);
         } else {
-            this->m_renderFacing = this->m_smoothTarget.m_value;
-            this->m_facingVelocity = 0.0f;
+            this->m_facing->m_renderFacing = this->m_facing->m_smoothTarget.m_value;
+            this->m_facing->m_facingVelocity = 0.0f;
         }
-    } else if (this->m_facingBlend < 1.0f) {
-        this->m_facingBlend = CGWorldFrame::GetActive()->m_elapsedSec * 2.5f + this->m_facingBlend;
+    } else if (this->m_facing->m_facingBlend < 1.0f) {
+        this->m_facing->m_facingBlend = CGWorldFrame::GetActive()->m_elapsedSec * 2.5f + this->m_facing->m_facingBlend;
     }
 
-    float delta = CMath::normalizeAnglePi(this->m_smoothTarget.m_value - this->m_renderFacing);
+    float delta = CMath::normalizeAnglePi(this->m_facing->m_smoothTarget.m_value - this->m_facing->m_renderFacing);
     float absDelta = fabsf(delta);
     float turn = 0.0f;
     bool clearTwist = absDelta < 0.001f;
@@ -1557,13 +1563,13 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
         }
 
         if (!(this->m_movement->m_flags & MOVEMENTFLAG_STRAFE_MASK) && !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_OR_CAMERA_CONTROL)) {
-            float maxTurn = static_cast<float>(OsGetAsyncTimeMs() - this->m_lastTurnTimeMs) * 0.001f * this->m_movementData.m_turnRate * 8.0f;
+            float maxTurn = static_cast<float>(OsGetAsyncTimeMs() - this->m_facing->m_lastTurnTimeMs) * 0.001f * this->m_movement->m_turnRate * 8.0f;
             float step = absDelta < maxTurn ? absDelta : maxTurn;
             turn = (delta < 0.0f ? -step : step) + turn;
         }
 
-        this->m_renderFacing = CMath::normalizeAnglePi(turn + this->m_renderFacing);
-        float remaining = fabsf(CMath::normalizeAnglePi(this->m_smoothTarget.m_value - this->m_renderFacing));
+        this->m_facing->m_renderFacing = CMath::normalizeAnglePi(turn + this->m_facing->m_renderFacing);
+        float remaining = fabsf(CMath::normalizeAnglePi(this->m_facing->m_smoothTarget.m_value - this->m_facing->m_renderFacing));
 
         if (remaining < 0.00001f) {
             clearTwist = true;
@@ -1613,7 +1619,7 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
     this->RotateWheels();
     this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING;
 
-    if (!(this->m_movementData.m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) && (this->m_obj->m_guid != ClntObjMgrGetActivePlayer() || !static_cast<CGPlayer_C*>(this)->m_lootTarget.m_guid) && (this->GetClientStandState() == UNIT_STANDING)) {
+    if (!(this->m_movement->m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) && (this->m_obj->m_guid != ClntObjMgrGetActivePlayer() || !static_cast<CGPlayer_C*>(this)->m_lootTarget.m_guid) && (this->GetClientStandState() == UNIT_STANDING)) {
         if (turn > 0.00001f) {
             this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_LEFT;
         } else if (turn < -0.00001f) {
@@ -1752,11 +1758,11 @@ BOOL IsRifleAnim(uint32_t animId) {
 }
 
 BOOL CGUnit_C::CanPlayTurnAnim() {
-    if (!(this->m_movementData.m_flags & MOVEMENTFLAG_TURN_MASK) && !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING)) {
+    if (!(this->m_movement->m_flags & MOVEMENTFLAG_TURN_MASK) && !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING)) {
         return FALSE;
     }
 
-    if (this->m_movementData.IsSplineFlyerOrHoveringFlyingOrSwimming()) {
+    if (this->m_movement->IsSplineFlyerOrHoveringFlyingOrSwimming()) {
         return FALSE;
     }
 
@@ -1853,22 +1859,22 @@ void CGUnit_C::ProcessEmoteQueue() {
 }
 
 void CGUnit_C::SmoothFacingAngle(float facing) {
-    float target = this->m_smoothTarget.m_value;
+    float target = this->m_facing->m_smoothTarget.m_value;
 
-    if (target + PI < this->m_renderFacing) {
+    if (target + PI < this->m_facing->m_renderFacing) {
         target = target + TWO_PI;
-    } else if (target - PI > this->m_renderFacing) {
+    } else if (target - PI > this->m_facing->m_renderFacing) {
         target = target - TWO_PI;
     }
 
-    if (this->m_renderFacing + 1.5704823f < target) {
-        this->m_renderFacing = target - 1.5704823f;
-    } else if (this->m_renderFacing - 1.5704823f > target) {
-        this->m_renderFacing = target + 1.5704823f;
+    if (this->m_facing->m_renderFacing + 1.5704823f < target) {
+        this->m_facing->m_renderFacing = target - 1.5704823f;
+    } else if (this->m_facing->m_renderFacing - 1.5704823f > target) {
+        this->m_facing->m_renderFacing = target + 1.5704823f;
     }
 
-    float render = CMath::normalizeAnglePi(this->m_renderFacing);
-    this->m_renderFacing = render;
+    float render = CMath::normalizeAnglePi(this->m_facing->m_renderFacing);
+    this->m_facing->m_renderFacing = render;
 
     if (facing + PI < render) {
         facing = facing + TWO_PI;
@@ -1879,11 +1885,11 @@ void CGUnit_C::SmoothFacingAngle(float facing) {
     float elapsed = CGWorldFrame::GetActive()->m_elapsedSec;
     float k = elapsed * 20.0f;
     float damping = 1.0f / (k + (k * k * k * 0.235f + k * k * 0.48f) + 1.0f);
-    float offset = this->m_renderFacing - facing;
-    float change = elapsed * (offset * 20.0f + this->m_facingVelocity);
-    this->m_renderFacing = (offset + change) * damping + facing;
-    this->m_facingVelocity = damping * (this->m_facingVelocity - 20.0f * change);
-    this->m_renderFacing = facing * (1.0f - this->m_facingBlend) + this->m_renderFacing * this->m_facingBlend;
+    float offset = this->m_facing->m_renderFacing - facing;
+    float change = elapsed * (offset * 20.0f + this->m_facing->m_facingVelocity);
+    this->m_facing->m_renderFacing = (offset + change) * damping + facing;
+    this->m_facing->m_facingVelocity = damping * (this->m_facing->m_facingVelocity - 20.0f * change);
+    this->m_facing->m_renderFacing = facing * (1.0f - this->m_facing->m_facingBlend) + this->m_facing->m_renderFacing * this->m_facing->m_facingBlend;
 }
 
 void CGUnit_C::RotateWheels() {
@@ -1918,11 +1924,11 @@ void CGUnit_C::RotateWheels() {
     float turn;
 
     if (flags & MOVEMENTFLAG_TURN_LEFT) {
-        turn = (-movement->m_turnRate - this->m_smoothTarget.m_velocity) * elapsed;
+        turn = (-movement->m_turnRate - this->m_facing->m_smoothTarget.m_velocity) * elapsed;
     } else if (flags & MOVEMENTFLAG_TURN_RIGHT) {
-        turn = (movement->m_turnRate - this->m_smoothTarget.m_velocity) * elapsed;
+        turn = (movement->m_turnRate - this->m_facing->m_smoothTarget.m_velocity) * elapsed;
     } else {
-        turn = -(elapsed * this->m_smoothTarget.m_velocity);
+        turn = -(elapsed * this->m_facing->m_smoothTarget.m_velocity);
     }
 
     CMoveSpline* spline = movement->m_spline;
@@ -2000,7 +2006,7 @@ void CGUnit_C::CreateRipple(uint32_t trigger) {
         }
     }
 
-    float maxDepth = this->m_movementData.m_collisionHeight + this->m_movementData.m_collisionHeight;
+    float maxDepth = this->m_movement->m_collisionHeight + this->m_movement->m_collisionHeight;
 
     if (maxDepth <= 1.0f) {
         maxDepth = 1.0f;
@@ -2225,7 +2231,7 @@ void CGUnit_C::RenderAutoTrackCursor() {
 
     int32_t phase = OsGetAsyncTimeMs() % s_trackCursorPeriod;
     float size = (sinf(phase * TWO_PI / static_cast<int32_t>(s_trackCursorPeriod)) + 1.0f) * 0.5f * (s_trackCursorMaxSize - s_trackCursorMinSize) + s_trackCursorMinSize;
-    C3Vector position = this->m_movementData.GetPosition(CGUnit_C::s_trackingPosition);
+    C3Vector position = this->m_movement->GetPosition(CGUnit_C::s_trackingPosition);
     CAaBox box(C3Vector(position.x - size, position.y - size, position.z - size), C3Vector(position.x + size, position.y + size, position.z + size));
     C44Matrix matrix;
     this->BuildSelectionRotMatrix(&matrix, &CGUnit_C::s_trackingPosition);
@@ -2266,7 +2272,7 @@ void CGUnit_C::PlayFallLandAnimation(uint32_t oldFlags, int32_t jumping) {
 
     if (jumping || (oldFlags & MOVEMENTFLAG_FALLING_FAR) || landing) {
         if (!(this->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) {
-            uint32_t flags = this->m_movementData.m_flags;
+            uint32_t flags = this->m_movement->m_flags;
 
             if (!(flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK)) {
                 this->PlayUnitSound(UNITSOUNDTYPE_JUMPEND, 1);
@@ -2295,11 +2301,11 @@ static const float FALL_INJURY_DISTANCE_DEAD = 70.0f;
 void CGUnit_C::OnCollideFallLand(uint32_t oldFlags, int32_t jumping) {
     this->PlayFallLandAnimation(oldFlags, jumping);
 
-    if (!this->IsClientControlled() || this->m_movementData.IsSplineFlyerOrSwimmingOrSafeFalling()) {
+    if (!this->IsClientControlled() || this->m_movement->IsSplineFlyerOrSwimmingOrSafeFalling()) {
         return;
     }
 
-    float distance = this->m_movementData.GetDistanceFallen();
+    float distance = this->m_movement->GetDistanceFallen();
 
     if (distance >= FALL_INJURY_DISTANCE_DEAD || (distance > FALL_INJURY_DISTANCE && !this->IsDeadOrGhost())) {
         if (!(this->m_obj->m_type & TYPE_PLAYER) || (!(static_cast<CGPlayer_C*>(this)->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_OUT_OF_BOUNDS) && this->m_unit->unitFieldHealth > 0)) {
@@ -2314,7 +2320,7 @@ int32_t CGUnit_C::OnCollideFallLandNotify(uint32_t time, uint32_t oldFlags, uint
     this->OnCollideFallLand(oldFlags, jumping);
     int32_t sent = 0;
 
-    if (((this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_FALL_UPDATE_PENDING) || this->m_movementData.GetDistanceFallen() > 0.027777778f) && this->SendMovementUpdate(time, MSG_MOVE_FALL_LAND, 0.0f, 0, 0, 0xFF)) {
+    if (((this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_FALL_UPDATE_PENDING) || this->m_movement->GetDistanceFallen() > 0.027777778f) && this->SendMovementUpdate(time, MSG_MOVE_FALL_LAND, 0.0f, 0, 0, 0xFF)) {
         sent = 1;
     }
 
@@ -2343,7 +2349,7 @@ void CGUnit_C::SendSplineDone(uint32_t time, uint32_t splineId) {
     msg.Put(splineId);
     msg.Finalize();
     ClientServices::Send2(&msg);
-    this->m_movementData.UpdateHeartbeatTimerA(time);
+    this->m_movement->UpdateHeartbeatTimerA(time);
     CGInputControl* input = CGInputControl::GetActive();
     input->UpdateHalted();
     input->UpdatePlayer(time, 1);
@@ -2470,7 +2476,7 @@ BOOL CGUnit_C::ChooseDeathAnim(uint32_t selectionMask, uint32_t* anim, uint32_t*
     }
 
     if (this->HasAnim466()) {
-        if ((this->m_movement->m_flags & MOVEMENTFLAG_FALLING) || this->m_movementData.IsOnFallingSpline() || this->m_movementData.IsOnParabolicSpline()) {
+        if ((this->m_movement->m_flags & MOVEMENTFLAG_FALLING) || this->m_movement->IsOnFallingSpline() || this->m_movement->IsOnParabolicSpline()) {
             *anim = ANIM_DEATH_START;
         } else {
             *anim = ANIM_DEATH_END_HOLD;
@@ -2479,7 +2485,7 @@ BOOL CGUnit_C::ChooseDeathAnim(uint32_t selectionMask, uint32_t* anim, uint32_t*
         return TRUE;
     }
 
-    uint32_t moveFlags = this->m_movementData.m_flags;
+    uint32_t moveFlags = this->m_movement->m_flags;
 
     if ((!(moveFlags & MOVEMENTFLAG_FALLING) || !(moveFlags & MOVEMENTFLAG_FALLING_FAR)) && !IsDyingAnim(torsoAnim) && (selectionMask & ANIM_SELECTION_FLAGS::DEATH)) {
         *anim = (moveFlags & MOVEMENTFLAG_SWIMMING) ? ANIM_DROWNED : ANIM_DEAD;
@@ -2507,7 +2513,7 @@ int32_t CGUnit_C::GetSpellVisualKitAnim(uint32_t* anim, SpellVisualKitRec::KIT_F
     const SpellVisualRec* visual = GetSpellVisual(&spellRec);
 
     if (!visual) {
-        return 0;
+        return NewerVisuals::CastingAnim(&spellRec, casting, anim) ? 1 : 0;
     }
 
     SpellVisualKitRec* kit = g_spellVisualKitDB.GetRecord(casting ? visual->m_precastKit : visual->m_channelKit);
@@ -2607,7 +2613,7 @@ BOOL CGUnit_C::ChooseShuffleAnim(uint32_t selectionMask, uint32_t* anim) {
     }
 
     if ((this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_ALL) && (selectionMask & ANIM_SELECTION_FLAGS::SHUFFLE)) {
-        if (!(this->m_movementData.m_flags & MOVEMENTFLAG_TURN_LEFT) && !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_LEFT)) {
+        if (!(this->m_movement->m_flags & MOVEMENTFLAG_TURN_LEFT) && !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_LEFT)) {
             *anim = ANIM_SHUFFLE_RIGHT;
             return TRUE;
         }
@@ -2789,7 +2795,7 @@ void CGUnit_C::PlayDeathAnimation(BOOL force) {
         anim = ANIM_DROWN;
     } else if (movement->m_spline && movement->IsSplineFlyerOrHovering()) {
         C3Vector position(0.0f, 0.0f, 0.0f);
-        position = this->m_movementData.GetDestination();
+        position = this->m_movement->GetDestination();
         float standHeight = this->GetStandHeight();
         int32_t liquidType;
         float liquidHeight;
@@ -3290,20 +3296,20 @@ void CSmoothAngle::Chase(const float* target, float rate, float elapsed) {
 }
 
 void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
-    float facing = this->m_movementData.GetRawFacing();
+    float facing = this->m_movement->GetRawFacing();
 
     if (this->m_obj->m_guid == CGUnit_C::s_activeMover) {
-        this->m_smoothTarget.m_value = facing;
-        this->m_smoothTarget.m_velocity = 0.0f;
+        this->m_facing->m_smoothTarget.m_value = facing;
+        this->m_facing->m_smoothTarget.m_velocity = 0.0f;
 
-        if ((this->m_movementData.m_flags & MOVEMENTFLAG_TURN_MASK) || CGInputControl::GetActive()->CameraCanTurnPlayer()) {
+        if ((this->m_movement->m_flags & MOVEMENTFLAG_TURN_MASK) || CGInputControl::GetActive()->CameraCanTurnPlayer()) {
             this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_OR_CAMERA_CONTROL;
         } else {
             this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_OR_CAMERA_CONTROL;
-            this->m_lastTurnTimeMs = OsGetAsyncTimeMs();
+            this->m_facing->m_lastTurnTimeMs = OsGetAsyncTimeMs();
         }
 
-        if ((this->m_movementData.m_flags & MOVEMENTFLAG_TURN_MASK) || CGInputControl::GetActive()->IsMouseDragMoving()) {
+        if ((this->m_movement->m_flags & MOVEMENTFLAG_TURN_MASK) || CGInputControl::GetActive()->IsMouseDragMoving()) {
             this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_OR_MOUSE_DRAG;
         } else {
             this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_OR_MOUSE_DRAG;
@@ -3311,7 +3317,7 @@ void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
 
         if (this->m_vehicle && this->m_vehicle->m_vehicleRec) {
             if (facingOffset) {
-                this->PropagateSmoothFacing(this->m_smoothTarget.m_value + *facingOffset);
+                this->PropagateSmoothFacing(this->m_facing->m_smoothTarget.m_value + *facingOffset);
             } else {
                 this->PropagateSmoothFacing(this->GetSmoothFacing());
             }
@@ -3336,7 +3342,7 @@ void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
 
         if ((this->GetClientStandState() == UNIT_STANDING) && !emoteFacing && !(data->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) && !(data->unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_CANNOT_TURN)) {
             if (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_SCRIPTED_FACING) {
-                facing = this->m_scriptedFacing;
+                facing = this->m_facing->m_scriptedFacing;
             } else if (!(data->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) && !(this->m_obj->m_type & TYPE_PLAYER) && this->CanTurnWhileCasting()) {
                 bool seatAllows = true;
 
@@ -3344,7 +3350,7 @@ void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
                     CGUnit_C* transport = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ this->GetTransportGUID() }, TYPE_UNIT, __FILE__, __LINE__));
 
                     if (transport) {
-                        VehicleSeatRec* seat = transport->GetVehicleSeatRec(this->m_movementData.m_transportSeat);
+                        VehicleSeatRec* seat = transport->GetVehicleSeatRec(this->m_movement->m_transportSeat);
 
                         if (seat && !(seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_ALLOW_TURNING)) {
                             seatAllows = false;
@@ -3414,25 +3420,25 @@ void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
     CreatureMovementInfoRec* movementInfo = g_creatureMovementInfoDB.GetRecord(this->m_stats ? this->m_stats->m_movementId : 0);
 
     if (movementInfo && 0.00001f < movementInfo->m_smoothFacingChaseRate) {
-        if (facing + PI < this->m_smoothTarget.m_value) {
+        if (facing + PI < this->m_facing->m_smoothTarget.m_value) {
             facing = facing + TWO_PI;
-        } else if (facing - PI > this->m_smoothTarget.m_value) {
+        } else if (facing - PI > this->m_facing->m_smoothTarget.m_value) {
             facing = facing - TWO_PI;
         }
 
-        this->m_smoothTarget.Chase(&facing, movementInfo->m_smoothFacingChaseRate, CGWorldFrame::GetActive()->m_elapsedSec);
-        this->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(this->m_smoothTarget.m_value);
+        this->m_facing->m_smoothTarget.Chase(&facing, movementInfo->m_smoothFacingChaseRate, CGWorldFrame::GetActive()->m_elapsedSec);
+        this->m_facing->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(this->m_facing->m_smoothTarget.m_value);
     } else if ((this->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PLAYER_CONTROLLED) && !(this->m_obj->m_type & TYPE_PLAYER)) {
-        if (facing + PI < this->m_smoothTarget.m_value) {
+        if (facing + PI < this->m_facing->m_smoothTarget.m_value) {
             facing = facing + TWO_PI;
-        } else if (facing - PI > this->m_smoothTarget.m_value) {
+        } else if (facing - PI > this->m_facing->m_smoothTarget.m_value) {
             facing = facing - TWO_PI;
         }
 
-        this->m_smoothTarget.Chase(&facing, this->IsInCombat() ? 30.0f : 20.0f, CGWorldFrame::GetActive()->m_elapsedSec);
-        this->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(this->m_smoothTarget.m_value);
+        this->m_facing->m_smoothTarget.Chase(&facing, this->IsInCombat() ? 30.0f : 20.0f, CGWorldFrame::GetActive()->m_elapsedSec);
+        this->m_facing->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(this->m_facing->m_smoothTarget.m_value);
     } else {
-        float diff = facing - this->m_smoothTarget.m_value;
+        float diff = facing - this->m_facing->m_smoothTarget.m_value;
 
         if (PI < diff) {
             diff = diff - TWO_PI;
@@ -3441,8 +3447,8 @@ void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
         }
 
         if (fabsf(diff) <= 0.01f) {
-            this->m_turnDelta[0] = 0.0f;
-            this->m_smoothTarget.m_value = facing;
+            this->m_facing->m_turnDelta[0] = 0.0f;
+            this->m_facing->m_smoothTarget.m_value = facing;
 
             if (this->m_vehicle && this->m_vehicle->m_vehicleRec) {
                 if (facingOffset) {
@@ -3458,21 +3464,21 @@ void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
         float step = diff;
 
         if (diff >= 0.0f) {
-            if (this->m_turnDelta[0] < 0.0f) {
-                this->m_turnDelta[0] = 0.0f;
+            if (this->m_facing->m_turnDelta[0] < 0.0f) {
+                this->m_facing->m_turnDelta[0] = 0.0f;
             }
-        } else if (this->m_turnDelta[0] > 0.0f) {
-            this->m_turnDelta[0] = 0.0f;
+        } else if (this->m_facing->m_turnDelta[0] > 0.0f) {
+            this->m_facing->m_turnDelta[0] = 0.0f;
         }
 
-        if (this->m_turnDelta[0] == 0.0f) {
+        if (this->m_facing->m_turnDelta[0] == 0.0f) {
             for (uint32_t i = 0; i < NUM_SAVED_FACING_DELTAS; i++) {
-                this->m_turnDelta[i] = diff;
+                this->m_facing->m_turnDelta[i] = diff;
             }
         } else {
-            memmove(&this->m_turnDelta[1], &this->m_turnDelta[0], sizeof(float) * (NUM_SAVED_FACING_DELTAS - 1));
-            this->m_turnDelta[0] = diff;
-            float average = (this->m_turnDelta[0] + this->m_turnDelta[1] + this->m_turnDelta[2] + this->m_turnDelta[3]) * 0.25f;
+            memmove(&this->m_facing->m_turnDelta[1], &this->m_facing->m_turnDelta[0], sizeof(float) * (NUM_SAVED_FACING_DELTAS - 1));
+            this->m_facing->m_turnDelta[0] = diff;
+            float average = (this->m_facing->m_turnDelta[0] + this->m_facing->m_turnDelta[1] + this->m_facing->m_turnDelta[2] + this->m_facing->m_turnDelta[3]) * 0.25f;
 
             if (diff <= 0.0f) {
                 if (average >= diff) {
@@ -3483,12 +3489,12 @@ void CGUnit_C::UpdateSmoothFacing(float* facingOffset) {
             }
         }
 
-        this->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(step * 0.5f + this->m_smoothTarget.m_value);
+        this->m_facing->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(step * 0.5f + this->m_facing->m_smoothTarget.m_value);
     }
 
     if (this->m_vehicle && this->m_vehicle->m_vehicleRec) {
         if (facingOffset) {
-            this->PropagateSmoothFacing(this->m_smoothTarget.m_value + *facingOffset);
+            this->PropagateSmoothFacing(this->m_facing->m_smoothTarget.m_value + *facingOffset);
         } else {
             this->PropagateSmoothFacing(this->GetSmoothFacing());
         }
@@ -4090,7 +4096,7 @@ void CGUnit_C::ProcessAnimationEvent(M2BoneSequenceInfo* slot, uint32_t currentA
             break;
     }
 
-    if (IsSubmergedDeathAnim(anim) && this->m_animTier == ANIM_TIER_FLY && (this->m_movementData.m_flags & (MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK | MOVEMENTFLAG_FALLING))) {
+    if (IsSubmergedDeathAnim(anim) && this->m_animTier == ANIM_TIER_FLY && (this->m_movement->m_flags & (MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK | MOVEMENTFLAG_FALLING))) {
         this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_AIRBORNE_DEATH;
     } else {
         this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_AIRBORNE_DEATH;
@@ -4122,7 +4128,7 @@ BOOL CGUnit_C::ShouldSplitTorsoAnimation(uint32_t animId, uint32_t currentAnim) 
         return FALSE;
     }
 
-    uint32_t moveFlags = this->m_movementData.m_flags;
+    uint32_t moveFlags = this->m_movement->m_flags;
     BOOL turning = ((moveFlags & MOVEMENTFLAG_TURN_MASK) || (this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING));
     BOOL casting = (!this->m_unit->unitChannelSpell && (this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_CASTING));
     BOOL split = FALSE;
@@ -4131,9 +4137,9 @@ BOOL CGUnit_C::ShouldSplitTorsoAnimation(uint32_t animId, uint32_t currentAnim) 
         split = static_cast<CGPlayer_C*>(this)->m_dance != nullptr;
     }
 
-    if (IsUpperBodyAnim(animId) && ((this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING) || (moveFlags & (MOVEMENTFLAG_MOTION_MASK | MOVEMENTFLAG_ASCEND_DESCEND_MASK | MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) || this->m_movementData.IsFalling() || (this->GetClientStandState() != UNIT_STANDING) || (IsWeaponReadyAnim(animId) && static_cast<int32_t>(this->m_unit->unitFieldMountdisplayid) > 0) || split)) {
+    if (IsUpperBodyAnim(animId) && ((this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING) || (moveFlags & (MOVEMENTFLAG_MOTION_MASK | MOVEMENTFLAG_ASCEND_DESCEND_MASK | MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) || this->m_movement->IsFalling() || (this->GetClientStandState() != UNIT_STANDING) || (IsWeaponReadyAnim(animId) && static_cast<int32_t>(this->m_unit->unitFieldMountdisplayid) > 0) || split)) {
         split = TRUE;
-    } else if ((IsJumpAnim(animId) && IsMeleeOrReadyAnim(currentAnim)) || (IsMeleeAttackAnim(animId) && (this->m_movement->m_flags & MOVEMENTFLAG_FALLING)) || (casting && (this->m_movementData.m_flags & (MOVEMENTFLAG_TRANSLATION_MASK | MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)))) {
+    } else if ((IsJumpAnim(animId) && IsMeleeOrReadyAnim(currentAnim)) || (IsMeleeAttackAnim(animId) && (this->m_movement->m_flags & MOVEMENTFLAG_FALLING)) || (casting && (this->m_movement->m_flags & (MOVEMENTFLAG_TRANSLATION_MASK | MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)))) {
         split = TRUE;
     } else {
         split = FALSE;
@@ -4349,8 +4355,8 @@ void CGUnit_C::PlayBaseAnimation(uint32_t animId, int32_t playbackFlags) {
     info.Clear();
     this->GetObjectModel()->GetSequenceInfo(anim, 0, info);
 
-    if (0.0f != info.m_moveSpeed && IsLocomotionAnimId(anim) && (this->m_movementData.m_flags & MOVEMENTFLAG_TRANSLATION_MASK)) {
-        speed = this->m_movementData.GetBaseSpeed(0) / fabsf(info.m_moveSpeed);
+    if (0.0f != info.m_moveSpeed && IsLocomotionAnimId(anim) && (this->m_movement->m_flags & MOVEMENTFLAG_TRANSLATION_MASK)) {
+        speed = this->m_movement->GetBaseSpeed(0) / fabsf(info.m_moveSpeed);
 
         if (info.m_duration) {
             M2BoneSequenceInfo current;
@@ -4436,7 +4442,7 @@ void CGUnit_C::PlayBaseAnimation(uint32_t animId, int32_t playbackFlags) {
             torsoSlot = newSlot;
             updateTorso = 1;
 
-            if ((this->m_movementData.m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) && !(this->m_movementData.m_flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK)) {
+            if ((this->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) && !(this->m_movement->m_flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK)) {
                 baseSlot.m_sequenceId = this->ResolveAnimForModel(ANIM_SWIM_IDLE, nullptr);
                 baseSlot.m_speed = 1.0f;
                 baseSlot.m_variationIndex = 0xFFFFFFFF;
@@ -4470,7 +4476,7 @@ void CGUnit_C::PlayBaseAnimation(uint32_t animId, int32_t playbackFlags) {
         baseSlot = newSlot;
     }
 
-    if (this->m_movementData.IsSplineFlyerOrHovering() && !(this->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) {
+    if (this->m_movement->IsSplineFlyerOrHovering() && !(this->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) {
         if (this->OverrideAnimForFlying(&baseSlot.m_sequenceId)) {
             keepBase = FALSE;
         }
@@ -5487,7 +5493,7 @@ float CGUnit_C::GetRawFacing() const {
 }
 
 uint64_t CGUnit_C::GetTransportGUID() const {
-    return this->m_movementData.GetTransportGUID().m_guid;
+    return this->m_movement->GetTransportGUID().m_guid;
 }
 
 CM2Model* CGUnit_C::GetObjectModel() const {
@@ -5499,7 +5505,7 @@ CM2Model* CGUnit_C::GetObjectModel() const {
 }
 
 float CGUnit_C::GetPitch() const {
-    return this->m_movementData.GetPitch();
+    return this->m_movement->GetPitch();
 }
 
 void CGUnit_C::PreStartUpdatingMissileTrajectory(int32_t spellId, uint32_t castId) {
@@ -5707,8 +5713,8 @@ void CGUnit_C::SetMountModel(CM2Model* model) {
 }
 
 void CGUnit_C::RotateFacing(float delta) {
-    this->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(delta + this->m_smoothTarget.m_value);
-    this->m_renderFacing = CMath::normalizeangle0to2pi_(delta + this->m_renderFacing);
+    this->m_facing->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(delta + this->m_facing->m_smoothTarget.m_value);
+    this->m_facing->m_renderFacing = CMath::normalizeangle0to2pi_(delta + this->m_facing->m_renderFacing);
 }
 
 void CGUnit_C::NamePlateSetResortAll(bool enable) {
@@ -5832,7 +5838,7 @@ const char* CGUnit_C::GetDisplayBakeName() const {
 
 const char* CGUnit_C::GetPortraitTextureName() const {
     if (this->m_appearance->m_displayInfo) {
-        return this->m_appearance->m_displayInfo->m_portraitTextureName;
+        return this->m_appearance->m_displayInfo->portraitTextureName;
     }
 
     return nullptr;
@@ -5874,7 +5880,7 @@ void CGUnit_C::SetCastingAnim(bool enable) {
 
 float CGUnit_C::GetBaseAlpha() const {
     if (this->m_appearance->m_displayInfo) {
-        return this->m_appearance->m_displayInfo->m_creatureModelAlpha * (1.0f / 255.0f);
+        return this->m_appearance->m_displayInfo->modelAlpha * (1.0f / 255.0f);
     }
 
     return 1.0f;
@@ -6008,7 +6014,7 @@ void CGUnit_C::SetPredictedHealth(int32_t health) {
 }
 
 float CGUnit_C::GetMaxCameraHeight() const {
-    float height = this->m_movementData.m_collisionHeight;
+    float height = this->m_movement->m_collisionHeight;
 
     if ((this->m_obj->m_type & TYPE_PLAYER) || height <= 2.0277777f) {
         return height - 0.16666667f;
@@ -6035,7 +6041,7 @@ BOOL CGUnit_C::IsDeepInLiquid() const {
         depth = height - this->GetPosition().z;
     }
 
-    return this->m_movementData.m_collisionHeight * 0.5f < depth;
+    return this->m_movement->m_collisionHeight * 0.5f < depth;
 }
 
 bool CGUnit_C::DoNotLogDeath() const {
@@ -6156,20 +6162,22 @@ void CGUnit_C::UpdateInteractIconScale() {
 }
 
 const CreatureSoundDataRec* CGUnit_C::GetMountSoundDataRec() const {
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->Mount().m_displayId);
+    const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(this->Mount().m_displayId);
 
     if (!displayInfo) {
         return nullptr;
     }
 
-    CreatureSoundDataRec* soundData = g_creatureSoundDataDB.GetRecord(displayInfo->m_soundID);
+    // The sounds are those the 3.3.5 files give the look: the newer files name rows of a table the client does not read.
+    const CreatureDisplayRow* stockDisplay = CreatureLooks::Stock(displayInfo);
+    CreatureSoundDataRec* soundData = stockDisplay ? g_creatureSoundDataDB.GetRecord(stockDisplay->soundId) : nullptr;
 
     if (soundData) {
         return soundData;
     }
 
-    CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
-    return g_creatureSoundDataDB.GetRecord(modelData->m_soundID);
+    const CreatureModelRow* stockModel = CreatureLooks::Stock(displayInfo, CreatureLooks::ModelOf(*displayInfo));
+    return stockModel ? g_creatureSoundDataDB.GetRecord(stockModel->soundId) : nullptr;
 }
 
 int32_t __stdcall CGUnit_C::GetRecordForTitle(int32_t maskId) {
@@ -6221,7 +6229,7 @@ UNITSTANDSTATE CGUnit_C::GetClientStandState() const {
 }
 
 BOOL CGUnit_C::HasBakedNpcTexture() const {
-    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->m_flags & CreatureDisplayInfoExtraRec::EXTRA_FLAGS::HAS_BAKED_TEXTURE)) {
+    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->m_flags & CreatureDisplayInfoExtraRec::EXTRA_FLAGS::HAS_BAKED_TEXTURE)) {
         return TRUE;
     }
 
@@ -6409,7 +6417,7 @@ uint32_t CGUnit_C::GetBasePowerForType(POWER_TYPE powerType) const {
 }
 
 uint32_t CGUnit_C::GetCanFly() const {
-    return this->m_movementData.m_flags & MOVEMENTFLAG_CAN_FLY;
+    return this->m_movement->m_flags & MOVEMENTFLAG_CAN_FLY;
 }
 
 BOOL CGUnit_C::IsInMeleeRange(CGUnit_C* target) const {
@@ -6663,24 +6671,24 @@ int32_t CGUnit_C::FindDefaultAnimForTier(int32_t tier, uint32_t* anim) const {
     return 1;
 }
 
-CreatureModelDataRec* CGUnit_C::GetModelData() const {
+const CreatureModelRow* CGUnit_C::GetModelData() const {
     int32_t displayId = this->m_appearance->m_displayId;
 
     if (!displayId || this->m_unit->unitFieldNativedisplayid != this->m_unit->unitFieldDisplayid) {
         displayId = this->m_unit->unitFieldDisplayid;
     }
 
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(displayId);
+    const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(displayId);
 
     if (!displayInfo) {
         SysMsgPrintf(SYSMSG_WARNING, SYSMSG_FILTER_WORLD, "NOCREATUREDISPLAYIDFOUND|%d", displayId);
         return nullptr;
     }
 
-    CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
+    const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
 
     if (!modelData) {
-        SysMsgPrintf(SYSMSG_WARNING, SYSMSG_FILTER_MODELS, "INVALIDDISPLAYMODELRECORD|%d|%d", displayInfo->m_modelID, displayInfo->m_ID);
+        SysMsgPrintf(SYSMSG_WARNING, SYSMSG_FILTER_MODELS, "INVALIDDISPLAYMODELRECORD|%d|%d", displayInfo->modelId, displayInfo->id);
         return nullptr;
     }
 
@@ -6735,11 +6743,11 @@ BOOL CGUnit_C::UsesNpcBakedTexture() const {
         return FALSE;
     }
 
-    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->m_flags & CreatureDisplayInfoExtraRec::EXTRA_FLAGS::HAS_BAKED_TEXTURE)) {
+    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->m_flags & CreatureDisplayInfoExtraRec::EXTRA_FLAGS::HAS_BAKED_TEXTURE)) {
         return TRUE;
     }
 
-    if (!this->m_appearance->m_displayInfoExtra && (this->m_obj->m_type & TYPE_PLAYER) && (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL)) {
+    if (!this->m_appearance->m_displayInfoExtra && (this->m_obj->m_type & TYPE_PLAYER) && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL)) {
         return TRUE;
     }
 
@@ -6834,7 +6842,7 @@ BOOL CGUnit_C::IsControlledByViewer() const {
 }
 
 BOOL CGUnit_C::CanEquipItemsInThisForm() const {
-    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->m_flags & CreatureDisplayInfoExtraRec::EXTRA_FLAGS::HAS_BAKED_TEXTURE)) {
+    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->m_flags & CreatureDisplayInfoExtraRec::EXTRA_FLAGS::HAS_BAKED_TEXTURE)) {
         return TRUE;
     }
 
@@ -7067,10 +7075,10 @@ BOOL Packet_SMSG_PET_DISMISS_SOUND(void* param, NETMESSAGE msgId, uint32_t time,
     msg->Get(position.y);
     msg->Get(position.z);
 
-    CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(modelId);
+    const CreatureModelRow* modelData = CreatureLooks::Stock(nullptr, CreatureLooks::FindModel(static_cast<int32_t>(modelId)));
 
     if (modelData) {
-        CreatureSoundDataRec* soundData = g_creatureSoundDataDB.GetRecord(modelData->m_soundID);
+        CreatureSoundDataRec* soundData = g_creatureSoundDataDB.GetRecord(modelData->soundId);
 
         if (soundData && soundData->m_soundPetDismissID) {
             position.z = position.z + 1.0f;
@@ -7124,7 +7132,7 @@ float CGUnit_C::GetTorsoAnimProgress() const {
 }
 
 void CGUnit_C::BuildSmoothMatrix(C44Matrix& matrix) const {
-    matrix = C44Matrix::RotationAroundZ(this->m_smoothTarget.m_value);
+    matrix = C44Matrix::RotationAroundZ(this->m_facing->m_smoothTarget.m_value);
 
     C3Vector position = this->GetRawPosition();
     matrix.d0 = position.x;
@@ -7162,7 +7170,7 @@ bool __stdcall CGUnit_C::IsSpellAllowedInArena(const SpellRec* spell) {
 
 void CGUnit_C::GetSwimMatrix(C44Matrix& matrix) const {
     C33Matrix rotation(1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f);
-    rotation.FromEulerAnglesZYX(-(TWO_PI - this->GetRenderFacing()), TWO_PI - this->m_movementData.GetPitch(), 0.0f);
+    rotation.FromEulerAnglesZYX(-(TWO_PI - this->GetRenderFacing()), TWO_PI - this->m_movement->GetPitch(), 0.0f);
 
     matrix.a0 = rotation.a0;
     matrix.a1 = rotation.a1;
@@ -7236,7 +7244,7 @@ int32_t HoverHeightChangeHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fi
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
 
     if (unit) {
-        unit->m_movementData.m_hoverHeight = unit->m_unit->unitFieldHoverheight;
+        unit->m_movement->m_hoverHeight = unit->m_unit->unitFieldHoverheight;
     }
 
     return 1;
@@ -7409,16 +7417,16 @@ BOOL CGUnit_C::ShouldFadeIn() const {
         return FALSE;
     }
 
-    VehicleSeatRec* seat = transport->GetVehicleSeatRec(static_cast<uint8_t>(this->m_movementData.m_transportSeat));
+    VehicleSeatRec* seat = transport->GetVehicleSeatRec(static_cast<uint8_t>(this->m_movement->m_transportSeat));
     return (seat && seat->m_attachmentID < 0) || transport->m_fade->m_fadeDuration == 0;
 }
 
 BOOL CGUnit_C::IsRunning() const {
-    return this->m_movementData.m_walkSpeed + this->m_movementData.m_walkSpeed >= this->m_movementData.GetBaseSpeed(0);
+    return this->m_movement->m_walkSpeed + this->m_movement->m_walkSpeed >= this->m_movement->GetBaseSpeed(0);
 }
 
 BOOL CGUnit_C::ChooseMovementAnim(uint32_t selectionMask, uint32_t* anim) const {
-    uint32_t moveFlags = this->m_movementData.m_flags;
+    uint32_t moveFlags = this->m_movement->m_flags;
 
     if (!(moveFlags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK)) {
         return (selectionMask & ~ANIM_SELECTION_FLAGS::THROUGH_MOVEMENT) == 0;
@@ -7455,14 +7463,14 @@ BOOL CGUnit_C::ChooseMovementAnim(uint32_t selectionMask, uint32_t* anim) const 
         return TRUE;
     }
 
-    float speed = this->m_movementData.GetBaseSpeed(0);
+    float speed = this->m_movement->GetBaseSpeed(0);
 
     if (speed >= 11.0f) {
         *anim = ANIM_SPRINT;
         return TRUE;
     }
 
-    if (this->m_movementData.m_walkSpeed + this->m_movementData.m_walkSpeed < speed) {
+    if (this->m_movement->m_walkSpeed + this->m_movement->m_walkSpeed < speed) {
         *anim = ANIM_RUN;
         return TRUE;
     }
@@ -7472,7 +7480,7 @@ BOOL CGUnit_C::ChooseMovementAnim(uint32_t selectionMask, uint32_t* anim) const 
 }
 
 float CGUnit_C::GetStandHeight() const {
-    const CreatureModelDataRec* modelData = this->m_appearance->m_modelData;
+    const CreatureModelRow* modelData = this->m_appearance->m_modelData;
 
     if (!modelData) {
         modelData = this->GetModelData();
@@ -7482,15 +7490,15 @@ float CGUnit_C::GetStandHeight() const {
         }
     }
 
-    float height = modelData->m_geoBoxMaxZ - modelData->m_geoBoxMinZ;
+    float height = modelData->geoBox[5] - modelData->geoBox[2];
     return this->GetTrueScale() * height;
 }
 
 int32_t CGUnit_C::GetModelFileName(const char** name) const {
-    CreatureModelDataRec* modelData = this->GetModelData();
+    const CreatureModelRow* modelData = this->GetModelData();
 
     if (modelData) {
-        *name = modelData->m_ModelName;
+        *name = modelData->modelName;
         return *name != nullptr;
     }
 
@@ -7633,23 +7641,23 @@ CAaBox CGUnit_C::GetStandBox() const {
     box.t.y = 0.0f;
     box.t.z = 0.0f;
 
-    const CreatureModelDataRec* modelData = this->m_appearance->m_modelData;
+    const CreatureModelRow* modelData = this->m_appearance->m_modelData;
 
     if (modelData || (modelData = this->GetModelData())) {
-        box = *reinterpret_cast<const CAaBox*>(&modelData->m_geoBoxMinX);
+        box = CAaBox(C3Vector(modelData->geoBox[0], modelData->geoBox[1], modelData->geoBox[2]), C3Vector(modelData->geoBox[3], modelData->geoBox[4], modelData->geoBox[5]));
     }
 
     if (this->m_unit->unitFieldMountdisplayid > 0) {
-        CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->Mount().m_displayId);
+        const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(this->Mount().m_displayId);
 
         if (displayInfo) {
-            CreatureModelDataRec* mountModel = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
+            const CreatureModelRow* mountModel = CreatureLooks::ModelOf(*displayInfo);
 
             if (mountModel) {
-                float offset = mountModel->m_mountHeight - (box.t.z - box.b.z) * 0.5f;
+                float offset = mountModel->mountHeight - (box.t.z - box.b.z) * 0.5f;
                 box.b.z = box.b.z + offset;
                 box.t.z = offset + box.t.z;
-                box |= *reinterpret_cast<const CAaBox*>(&mountModel->m_geoBoxMinX);
+                box |= CAaBox(C3Vector(mountModel->geoBox[0], mountModel->geoBox[1], mountModel->geoBox[2]), C3Vector(mountModel->geoBox[3], mountModel->geoBox[4], mountModel->geoBox[5]));
             }
         }
     }
@@ -7773,7 +7781,7 @@ void CGUnit_C::CreateFishingLineEffect() {
 }
 
 BOOL CGUnit_C::ChooseFallAnim(uint32_t* anim) const {
-    int32_t falling = this->m_movementData.IsFalling();
+    int32_t falling = this->m_movement->IsFalling();
 
     if (!falling) {
         return falling;
@@ -7851,7 +7859,7 @@ bool CGUnit_C::IsPetBarUsed() const {
         return true;
     }
 
-    VehicleSeatRec* seat = this->m_vehicle->GetVehicleSeatRec(player->m_movementData.m_transportSeat);
+    VehicleSeatRec* seat = this->m_vehicle->GetVehicleSeatRec(player->m_movement->m_transportSeat);
     return !seat || seat->m_vehicleAbilityDisplay != 0;
 }
 
@@ -7860,17 +7868,17 @@ float CGUnit_C::GetFacing() const {
 }
 
 float CGUnit_C::GetRenderFacing() const {
-    return this->m_movementData.GetFacing(this->m_renderFacing);
+    return this->m_movement->GetFacing(this->m_facing->m_renderFacing);
 }
 
 void CGUnit_C::ResetSmoothFacing() {
-    this->m_smoothSwimPitch = 0.0f;
+    this->m_facing->m_smoothSwimPitch = 0.0f;
     this->m_clientFlags2 &= ~UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SWIM_SMOOTHING;
 
-    float facing = this->m_movementData.GetFacing(this->m_renderFacing);
-    this->m_smoothFacing = facing;
-    this->m_smoothFacingTarget = facing;
-    this->m_smoothSwimRoll = 0.0f;
+    float facing = this->m_movement->GetFacing(this->m_facing->m_renderFacing);
+    this->m_facing->m_smoothFacing = facing;
+    this->m_facing->m_smoothFacingTarget = facing;
+    this->m_facing->m_smoothSwimRoll = 0.0f;
 }
 
 float CGUnit_C::GetSmoothFacing() const {
@@ -7878,7 +7886,7 @@ float CGUnit_C::GetSmoothFacing() const {
     const CGUnit_C* unit = this;
 
     while (unit) {
-        facing += unit->m_smoothTarget.m_value;
+        facing += unit->m_facing->m_smoothTarget.m_value;
 
         if (!unit->HasVehicleTransport()) {
             break;
@@ -7908,7 +7916,7 @@ void CGUnit_C::ChooseDefaultAnim(uint32_t& anim, BOOL force) const {
         return;
     }
 
-    if (this->m_movementData.m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) {
+    if (this->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) {
         anim = ANIM_SWIM_IDLE;
         return;
     }
@@ -7998,7 +8006,8 @@ void CGUnit_C::PlayNPCSound(bool greeting) {
         return;
     }
 
-    NPCSoundsRec* sounds = g_npcSoundsDB.GetRecord(this->m_appearance->m_displayInfo->m_npcsoundID);
+    const CreatureDisplayRow* stockDisplay = CreatureLooks::Stock(this->m_appearance->m_displayInfo);
+    NPCSoundsRec* sounds = g_npcSoundsDB.GetRecord(stockDisplay ? stockDisplay->npcSoundId : 0);
 
     if (!sounds) {
         return;
@@ -8018,17 +8027,17 @@ bool CGUnit_C::CanCurrentFormMount() const {
         return true;
     }
 
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->m_unit->unitFieldDisplayid);
-    CreatureDisplayInfoExtraRec* extra = displayInfo ? g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->m_extendedDisplayInfoID) : nullptr;
+    const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(this->m_unit->unitFieldDisplayid);
+    CreatureDisplayInfoExtraRec* extra = displayInfo ? g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->extendedDisplayInfoId) : nullptr;
 
     if (!extra) {
         return false;
     }
 
     if (displayInfo) {
-        CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
+        const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
 
-        if (modelData && (modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::CAN_MOUNT_WHILE_TRANSFORMED)) {
+        if (modelData && (modelData->flags & CreatureModelDataRec::MODEL_FLAGS::CAN_MOUNT_WHILE_TRANSFORMED)) {
             return true;
         }
     }
@@ -8116,7 +8125,7 @@ C3Vector CGUnit_C::GetPosition() const {
 }
 
 void CGUnit_C::OnFlightLocal(uint32_t eventTime, int32_t flying) {
-    this->m_movementData.OnFlightLocal(eventTime, flying);
+    this->m_movement->OnFlightLocal(eventTime, flying);
 
     if (flying) {
         CGUnit_C::s_flightStatusTime = eventTime;
@@ -8124,7 +8133,7 @@ void CGUnit_C::OnFlightLocal(uint32_t eventTime, int32_t flying) {
 }
 
 void CGUnit_C::ToggleRunModeLocal(uint32_t eventTime) {
-    this->m_movementData.OnSetRunModeLocal(eventTime, this->m_movementData.m_flags & MOVEMENTFLAG_WALKING);
+    this->m_movement->OnSetRunModeLocal(eventTime, this->m_movement->m_flags & MOVEMENTFLAG_WALKING);
 }
 
 bool CGUnit_C::CanAssist(const CGCorpse_C* corpse) const {
@@ -8337,17 +8346,17 @@ void CGUnit_C::RequestRepopOnLanding() {
 }
 
 C3Spline_CatmullRom* CGUnit_C::GetSpline() {
-    CMoveSpline* spline = this->m_movementData.m_spline;
+    CMoveSpline* spline = this->m_movement->m_spline;
     return spline ? &spline->spline : nullptr;
 }
 
 float CGUnit_C::GetSplineElapsedTime() {
-    CMoveSpline* spline = this->m_movementData.m_spline;
+    CMoveSpline* spline = this->m_movement->m_spline;
     return spline ? static_cast<float>(static_cast<int32_t>(spline->start)) : 0.0f;
 }
 
 float CGUnit_C::GetSplineDuration() {
-    CMoveSpline* spline = this->m_movementData.m_spline;
+    CMoveSpline* spline = this->m_movement->m_spline;
     return spline ? static_cast<float>(spline->duration) : 0.0f;
 }
 
@@ -8962,11 +8971,6 @@ ATTACKROUNDINFO::ATTACKROUNDINFO() {
 CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
     : CGObject_C(time, create),
       m_swimDepth(0.0f),
-      m_movementData(create.move.status.position, create.move.status.facing, this->m_obj->m_guid, this),
-      m_smoothFacing(0.0f),
-      m_smoothSwimPitch(0.0f),
-      m_smoothSwimRoll(0.0f),
-      m_smoothFacingTarget(0.0f),
       unknown_08E0(-1),
       unknown_08E4(),
       m_splashSoundKitId(0),
@@ -8999,9 +9003,6 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_pendingModelAuraSpellId(0),
       m_scriptRegistration(0),
       m_auras(nullptr),
-      m_renderFacing(m_movementData.GetRawFacing()),
-      m_facingVelocity(0.0f),
-      m_facingBlend(1.0f),
       m_lootableTime(0),
       m_animEventPosition(0.0f, 0.0f, 0.0f),
       unknown_0B00(),
@@ -9037,8 +9038,17 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_powerRegenRemainder(0),
       m_manaRegenInterruptTime(0),
       m_threats(nullptr) {
-    // Port: what decides how the unit looks lives in a box of its entity, made here and freed with the entity at the end
-    // of the destructor of the object. A unit without entity frees it itself.
+    // Port: how the unit moves lives in a box of its entity, made here and freed with the entity at the end of the
+    // destructor of the object. Its address never changes. A unit without entity frees it itself.
+    this->m_movement = new CMovement_C(create.move.status.position, create.move.status.facing, this->m_obj->m_guid, this);
+
+    if (this->m_entity) {
+        bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_MOVEMENT, this->m_movement);
+        STORM_ASSERT(attached);
+        static_cast<void>(attached);
+    }
+
+    // Port: so does what decides how the unit looks.
     this->m_appearance = new UnitAppearance();
     this->m_appearance->m_previousSheatheState = static_cast<WEAPONMODE>(this->m_unit->sheatheState);
     this->m_appearance->m_sheatheState = static_cast<WEAPONMODE>(this->m_unit->sheatheState);
@@ -9049,7 +9059,16 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
         static_cast<void>(attached);
     }
 
-    this->m_movement = &this->m_movementData;
+    // Port: so does the way the unit is shown to face.
+    this->m_facing = new UnitFacing();
+    this->m_facing->m_renderFacing = this->m_movement->GetRawFacing();
+
+    if (this->m_entity) {
+        bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_FACING, this->m_facing);
+        STORM_ASSERT(attached);
+        static_cast<void>(attached);
+    }
+
     this->m_clientFlags2 = UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_NONE;
     this->m_clientFlags = UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING;
     // No aura effect before the first aura message: the memory of an object is not cleared, and would show those of
@@ -9141,7 +9160,7 @@ void CGUnit_C::SetClientInitData(const CClientObjCreate& create, bool reenable) 
 }
 
 void CGUnit_C::OnCollideFalling() {
-    if (!(this->m_movementData.m_flags & MOVEMENTFLAG_FALLING_FAR) || this->m_unit->unitFieldHealth <= 0) {
+    if (!(this->m_movement->m_flags & MOVEMENTFLAG_FALLING_FAR) || this->m_unit->unitFieldHealth <= 0) {
         return;
     }
 
@@ -9163,32 +9182,42 @@ void CGUnit_C::RefreshDataPointers() {
         displayId = this->m_unit->unitFieldDisplayid;
     }
 
-    this->m_appearance->m_displayInfo = g_creatureDisplayInfoDB.GetRecord(displayId);
+    this->m_appearance->m_displayInfo = CreatureLooks::FindDisplay(displayId);
 
     if (!this->m_appearance->m_displayInfo) {
         SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "NOUNITDISPLAYID|%d|%s", displayId, this->GetUnitName(nullptr, 1));
-        this->m_appearance->m_displayInfo = g_creatureDisplayInfoDB.GetNumRecords() > 0 ? g_creatureDisplayInfoDB.m_records : nullptr;
+        this->m_appearance->m_displayInfo = CreatureLooks::First().display;
     }
 
     STORM_ASSERT(m_appearance->m_displayInfo);
 
-    const CreatureDisplayInfoRec* displayInfo = this->m_appearance->m_displayInfo;
-    this->m_appearance->m_displayInfoExtra = g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->m_extendedDisplayInfoID);
+    const CreatureDisplayRow* displayInfo = this->m_appearance->m_displayInfo;
+    this->m_appearance->m_displayInfoExtra = g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->extendedDisplayInfoId);
 
-    CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
+    // The race and the sex of the row are indexes into the tables of the looks of characters: a row that names a
+    // race the client has no row for, or a sex it does not know, is taken as no row.
+    if (this->m_appearance->m_displayInfoExtra && (!g_chrRacesDB.GetRecord(this->m_appearance->m_displayInfoExtra->m_DisplayRaceID) || this->m_appearance->m_displayInfoExtra->m_DisplaySexID >= UNITSEX_NONE || this->m_appearance->m_displayInfoExtra->m_DisplaySexID < 0)) {
+        this->m_appearance->m_displayInfoExtra = nullptr;
+    }
+
+    const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
     this->m_appearance->m_modelData = modelData;
     STORM_ASSERT(m_appearance->m_modelData);
 
-    this->m_appearance->m_soundData = g_creatureSoundDataDB.GetRecord(displayInfo->m_soundID);
+    // The sounds and the blood are those the 3.3.5 files give the look: the newer files name rows of tables the
+    // client does not read.
+    const CreatureDisplayRow* stockDisplay = CreatureLooks::Stock(displayInfo);
+    const CreatureModelRow* stockModel = CreatureLooks::Stock(displayInfo, modelData);
+    this->m_appearance->m_soundData = stockDisplay ? g_creatureSoundDataDB.GetRecord(stockDisplay->soundId) : nullptr;
 
     if (!this->m_appearance->m_soundData) {
-        this->m_appearance->m_soundData = g_creatureSoundDataDB.GetRecord(modelData->m_soundID);
+        this->m_appearance->m_soundData = stockModel ? g_creatureSoundDataDB.GetRecord(stockModel->soundId) : nullptr;
     }
 
-    this->m_appearance->m_bloodRec = g_unitBloodLevelsDB.GetRecord(displayInfo->m_bloodID);
+    this->m_appearance->m_bloodRec = stockDisplay ? g_unitBloodLevelsDB.GetRecord(stockDisplay->bloodId) : nullptr;
 
     if (!this->m_appearance->m_bloodRec) {
-        this->m_appearance->m_bloodRec = g_unitBloodLevelsDB.GetRecord(modelData->m_bloodID);
+        this->m_appearance->m_bloodRec = stockModel ? g_unitBloodLevelsDB.GetRecord(stockModel->bloodId) : nullptr;
 
         if (!this->m_appearance->m_bloodRec) {
             this->m_appearance->m_bloodRec = g_unitBloodLevelsDB.GetNumRecords() > 0 ? g_unitBloodLevelsDB.m_records : nullptr;
@@ -9207,13 +9236,13 @@ void CGUnit_C::RefreshDataPointers() {
         this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_USING_NATIVE_DISPLAY;
     }
 
-    if (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_TORSO_SPLIT) {
+    if (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::NO_TORSO_SPLIT) {
         this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_NO_TORSO_SPLIT;
     } else {
         this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_NO_TORSO_SPLIT;
     }
 
-    if (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::DISABLE_HIGHLIGHT) {
+    if (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::DISABLE_HIGHLIGHT) {
         this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_HIGHLIGHT_SUPPRESSED;
     } else {
         this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_HIGHLIGHT_SUPPRESSED;
@@ -9227,7 +9256,7 @@ void CGUnit_C::InitializeActivePlayerComponent() {
         return;
     }
 
-    if (this->m_appearance->m_modelData && (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && CGPlayer_C::s_displayId == this->m_unit->unitFieldDisplayid) {
+    if (this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && CGPlayer_C::s_displayId == this->m_unit->unitFieldDisplayid) {
         this->SetCharacterModel(CCharacterComponent::m_activePlayerComponent->m_data.model2);
         this->m_appearance->m_characterComponent = component;
         CCharacterComponent::m_activePlayerComponent = nullptr;
@@ -9238,7 +9267,7 @@ void CGUnit_C::InitializeActivePlayerComponent() {
 }
 
 void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reenable) {
-    this->m_movementData.UpdateTransportStatus(create);
+    this->m_movement->UpdateTransportStatus(create);
     this->m_appearance->m_modelScale = this->GetModelScale(this->m_unit->unitFieldDisplayid);
 
     if (!(this->m_obj->m_type & TYPE_PLAYER)) {
@@ -9249,7 +9278,7 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
     this->UpdateEffectAttachments();
     CGObject_C::PostInit(time, create, reenable);
     this->VehiclePassengerInit();
-    MovementUpdateCameraYaw(this->m_obj->m_guid, this->m_movementData.GetTransportGUID());
+    MovementUpdateCameraYaw(this->m_obj->m_guid, this->m_movement->GetTransportGUID());
 
     STORM_ASSERT(GetCharacterModel());
 
@@ -9262,7 +9291,7 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
         CCharacterComponent::ReplaceMonsterSkin(this->m_worldModel, this->m_appearance->m_displayInfo, this->m_appearance->m_modelData);
 
         if (this->m_appearance->m_modelData) {
-            this->m_worldModel->m_runtimeFlags = (this->m_worldModel->m_runtimeFlags & ~M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES) | ((this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::FORCE_PROJECTED_TEXTURES) ? M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES : M2_FLAGS::M2_NONE);
+            this->m_worldModel->m_runtimeFlags = (this->m_worldModel->m_runtimeFlags & ~M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES) | ((this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::FORCE_PROJECTED_TEXTURES) ? M2_FLAGS::M2_FORCE_PROJECTED_TEXTURES : M2_FLAGS::M2_NONE);
         }
     }
 
@@ -9270,15 +9299,16 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
 
     STORM_ASSERT(m_appearance->m_modelData);
 
-    const CreatureModelDataRec* modelData = this->m_appearance->m_modelData;
-    this->m_footprintTextureId = modelData->m_footprintTextureID;
-    this->m_footprintLength = modelData->m_footprintTextureWidth * 0.027777778f;
-    this->m_footprintWidth = modelData->m_footprintTextureLength * 0.027777778f;
-    this->m_footprintParticleScale = modelData->m_footprintParticleScale;
+    const CreatureModelRow* modelData = this->m_appearance->m_modelData;
+    const CreatureModelRow* stockModel = CreatureLooks::Stock(this->m_appearance->m_displayInfo, modelData);
+    this->m_footprintTextureId = stockModel ? stockModel->footprintTextureId : 0;
+    this->m_footprintLength = modelData->footprintTextureWidth * 0.027777778f;
+    this->m_footprintWidth = modelData->footprintTextureLength * 0.027777778f;
+    this->m_footprintParticleScale = modelData->footprintParticleScale;
 
     this->CheckLoopSound();
 
-    if ((create.updateFlags & OBJECT_UPDATE_FLAGS::UPDATEFLAG_SELF) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && CGPlayer_C::s_displayId == this->m_unit->unitFieldDisplayid && this->m_appearance->m_characterComponent) {
+    if ((create.updateFlags & OBJECT_UPDATE_FLAGS::UPDATEFLAG_SELF) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && CGPlayer_C::s_displayId == this->m_unit->unitFieldDisplayid && this->m_appearance->m_characterComponent) {
         this->m_clientFlags &= ~(UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_MIRROR_IMAGE_DATA_PENDING | UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING);
         static_cast<CGPlayer_C*>(this)->RefreshVisibleItems();
     } else {
@@ -9299,10 +9329,10 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
         this->m_splashSoundKitId = race->m_SplashSoundID;
     }
 
-    this->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(this->GetRawFacing());
-    this->m_smoothTarget.m_velocity = 0.0f;
+    this->m_facing->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(this->GetRawFacing());
+    this->m_facing->m_smoothTarget.m_velocity = 0.0f;
     for (uint32_t i = 0; i < NUM_SAVED_FACING_DELTAS; i++) {
-        this->m_turnDelta[i] = 0.0f;
+        this->m_facing->m_turnDelta[i] = 0.0f;
     }
     this->Animate(0.0f);
 
@@ -9334,8 +9364,8 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
     }
 
     this->m_animTier = this->m_unit->animTier;
-    this->m_movementData.UpdateHoverState(this->m_animTier == ANIM_TIER_HOVER, 0);
-    this->m_movementData.m_hoverHeight = this->m_unit->unitFieldHoverheight;
+    this->m_movement->UpdateHoverState(this->m_animTier == ANIM_TIER_HOVER, 0);
+    this->m_movement->m_hoverHeight = this->m_unit->unitFieldHoverheight;
     this->CreateOrDestroyObjectEffectManager();
 
     if (reenable && !(this->m_obj->m_type & TYPE_PLAYER)) {
@@ -9382,7 +9412,7 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
         FrameScript_SignalEvent(SCRIPT_EVENT_PLAYER_TOTEM_UPDATE, "%d", totem->m_slot + 1);
     }
 
-    this->m_movementData.SnapToGroundIfCloseEnough();
+    this->m_movement->SnapToGroundIfCloseEnough();
 
     VehicleRec* vehicleRec = this->m_vehicle ? this->m_vehicle->m_vehicleRec : nullptr;
 
@@ -9417,13 +9447,13 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
 }
 
 float CGUnit_C::GetModelScale(uint32_t displayId) {
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(displayId);
+    const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(displayId);
 
     if (!displayInfo) {
         return 1.0f;
     }
 
-    CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
+    const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
 
     if (!modelData) {
         return 1.0f;
@@ -9491,15 +9521,15 @@ void CGUnit_C::Reenable() {
 
     this->RecreateNamePlate();
 
-    float facing = this->m_movementData.GetRawFacing();
-    this->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(facing);
-    this->m_smoothTarget.m_velocity = 0.0f;
+    float facing = this->m_movement->GetRawFacing();
+    this->m_facing->m_smoothTarget.m_value = CMath::normalizeangle0to2pi_(facing);
+    this->m_facing->m_smoothTarget.m_velocity = 0.0f;
     for (uint32_t i = 0; i < NUM_SAVED_FACING_DELTAS; i++) {
-        this->m_turnDelta[i] = 0.0f;
+        this->m_facing->m_turnDelta[i] = 0.0f;
     }
-    this->m_renderFacing = facing;
-    this->m_facingVelocity = 0.0f;
-    this->m_facingBlend = 1.0f;
+    this->m_facing->m_renderFacing = facing;
+    this->m_facing->m_facingVelocity = 0.0f;
+    this->m_facing->m_facingBlend = 1.0f;
 
     this->m_predictedHealth = this->m_unit->unitFieldHealth;
     this->InitPredictedPower();
@@ -9564,6 +9594,8 @@ void CGUnit_C::Reenable() {
     this->UpdateObjectEffectMovementStates();
 }
 
+static void SettleLookLater(WOWGUID guid);
+
 void CGUnit_C::PostReenable() {
     CGObject_C::PostReenable();
     this->CheckLoopSound();
@@ -9578,6 +9610,11 @@ void CGUnit_C::PostReenable() {
     this->DestroyUnitMount(1);
     this->UpdateDisplayInfo(0);
 
+    // A unit that left while it was not known whether its newer model can be drawn is asked again.
+    if (this->m_appearance->m_modelData && CreatureLooks::IsNewer(*this->m_appearance->m_modelData)) {
+        SettleLookLater(this->m_obj->m_guid);
+    }
+
     if (static_cast<int32_t>(this->m_unit->unitFieldMountdisplayid) > 0) {
         this->CreateUnitMount(1, 1);
     }
@@ -9591,7 +9628,7 @@ void CGUnit_C::PostReenable() {
         this->ShowLootEffect();
     }
 
-    this->m_movementData.SnapToGroundIfCloseEnough();
+    this->m_movement->SnapToGroundIfCloseEnough();
     this->VehiclePassengerInit();
 
     if (CGUnit_C::s_deferredClientControlUpdateGUID == this->m_obj->m_guid) {
@@ -9758,7 +9795,7 @@ CGUnit_C::~CGUnit_C() {
         }
 
         // The parts of the character outlive the unit: they are handed on here, and the box that still names them frees
-        // nothing but itself. The effects that end with the object look at them through the unit until then.
+        // nothing but itself.
         CCharacterComponent::m_activePlayerComponent = this->m_appearance->m_characterComponent;
         CGPlayer_C::s_displayId = this->m_unit->unitFieldDisplayid;
     } else {
@@ -9828,9 +9865,15 @@ CGUnit_C::~CGUnit_C() {
         this->m_vehiclePassenger->Free();
     }
 
+    // Port: the movement leaves the list of movers, its transport and its path here, where the destructor of the member
+    // did it. Its memory stays until the end of the destructor of the object.
+    this->m_movement->Disable();
+
     // Port: the entity of the unit frees its boxes when it dies, at the end of the destructor of the object. A unit that
-    // has no entity frees them here. What decides how the unit looks stays where it is for a unit with an entity: the
-    // destructor of the object ends effects that read it.
+    // has no entity frees them here. A unit with an entity goes on naming what decides how it looks, as it does from its
+    // constructor on: the entity frees it. The effects that the destructor of the object ends do not reach it through
+    // the unit: the manager took the unit out of its tables before it destroyed it, so a search by its GUID gives
+    // nothing.
     if (!this->m_entity) {
         delete this->m_auras;
         delete this->m_cast;
@@ -9842,6 +9885,10 @@ CGUnit_C::~CGUnit_C() {
         delete this->m_mount;
         delete this->m_appearance;
         this->m_appearance = nullptr;
+        delete this->m_facing;
+        this->m_facing = nullptr;
+        delete this->m_movement;
+        this->m_movement = nullptr;
     }
 
     this->m_auras = nullptr;
@@ -9873,6 +9920,7 @@ void CGUnit_C::Disable() {
 
     this->m_chainSpellTargets.Clear();
     this->KillCreatureLoopSound();
+    NewerVisuals::Gone(this);
 
     if (this->m_effectManager) {
         for (int32_t i = OBJECT_EFFECT_STATE_ALWAYS; i < NUM_OBJECT_EFFECT_STATES; i++) {
@@ -9904,7 +9952,7 @@ void CGUnit_C::Disable() {
         camera->MakeRelativeTo(WOWGUID());
     }
 
-    this->m_movementData.Disable();
+    this->m_movement->Disable();
 
     if (this->m_obj->m_guid == CGUnit_C::s_activeMover) {
         if (CGUnit_C::s_trackingType != TRACKTYPE_NONE) {
@@ -10078,7 +10126,7 @@ void WeaponTrailsInitialize() {
 void CGUnit_C::OnSetRawFacingLocal(uint32_t eventTime, float facing) {
     this->OnMovementInitiated(true, true);
 
-    this->m_movementData.OnSetRawFacingLocal(eventTime, facing);
+    this->m_movement->OnSetRawFacingLocal(eventTime, facing);
 
     if (this->GetClientStandState() == UNIT_SLEEPING && (this->m_obj->m_type & TYPE_PLAYER)) {
         static_cast<CGPlayer_C*>(this)->ChangeStandState(UNIT_STANDING);
@@ -10088,14 +10136,14 @@ void CGUnit_C::OnSetRawFacingLocal(uint32_t eventTime, float facing) {
 void CGUnit_C::OnSetPitchLocal(uint32_t eventTime, float pitch) {
     this->OnMovementInitiated(true, false);
 
-    this->m_movementData.OnSetPitchLocal(eventTime, pitch);
+    this->m_movement->OnSetPitchLocal(eventTime, pitch);
 }
 
 int32_t CGUnit_C::ClampRawAngleToLegalFacingRange(float& angle) const {
     float min;
     float max;
 
-    if (!this->m_movementData.ComputeLegalRawFacingRange(min, max)) {
+    if (!this->m_movement->ComputeLegalRawFacingRange(min, max)) {
         return 0;
     }
 
@@ -10118,7 +10166,7 @@ int32_t CGUnit_C::ClampRawAngleToLegalFacingRange(float& angle) const {
 void CGUnit_C::OnTurnToAngleLocal(uint32_t eventTime, float facing) {
     this->OnMovementInitiated(true, true);
 
-    this->m_movementData.OnTurnToAngleLocal(eventTime, facing);
+    this->m_movement->OnTurnToAngleLocal(eventTime, facing);
 
     if (this->GetClientStandState() == UNIT_SLEEPING && (this->m_obj->m_type & TYPE_PLAYER)) {
         static_cast<CGPlayer_C*>(this)->ChangeStandState(UNIT_STANDING);
@@ -10128,7 +10176,7 @@ void CGUnit_C::OnTurnToAngleLocal(uint32_t eventTime, float facing) {
 void CGUnit_C::OnPitchToAngleLocal(uint32_t eventTime, float pitch) {
     this->OnMovementInitiated(true, true);
 
-    this->m_movementData.OnPitchToAngleLocal(eventTime, pitch);
+    this->m_movement->OnPitchToAngleLocal(eventTime, pitch);
 
     if (this->GetClientStandState() == UNIT_SLEEPING && (this->m_obj->m_type & TYPE_PLAYER)) {
         static_cast<CGPlayer_C*>(this)->ChangeStandState(UNIT_STANDING);
@@ -10136,7 +10184,7 @@ void CGUnit_C::OnPitchToAngleLocal(uint32_t eventTime, float pitch) {
 }
 
 void CGUnit_C::OnFallLocal(uint32_t eventTime) {
-    this->m_movementData.OnFallLocal(eventTime);
+    this->m_movement->OnFallLocal(eventTime);
 }
 
 void CGUnit_C::ChangeStandState(UNITSTANDSTATE standState) {
@@ -10146,19 +10194,19 @@ void CGUnit_C::ChangeStandState(UNITSTANDSTATE standState) {
 }
 
 void CGUnit_C::OnMoveStopLocal(uint32_t eventTime) {
-    this->m_movementData.OnMoveStopLocal(eventTime);
+    this->m_movement->OnMoveStopLocal(eventTime);
 }
 
 void CGUnit_C::OnStrafeStopLocal(uint32_t eventTime) {
-    this->m_movementData.OnStrafeStopLocal(eventTime);
+    this->m_movement->OnStrafeStopLocal(eventTime);
 }
 
 void CGUnit_C::OnAscendDescendStopLocal(uint32_t eventTime) {
-    this->m_movementData.OnAscendDescendStopLocal(eventTime);
+    this->m_movement->OnAscendDescendStopLocal(eventTime);
 }
 
 void CGUnit_C::OnTurnStopLocal(uint32_t eventTime) {
-    this->m_movementData.OnTurnStopLocal(eventTime);
+    this->m_movement->OnTurnStopLocal(eventTime);
 }
 
 void CGUnit_C::OnMoveStartLocal(uint32_t eventTime, int32_t forward) {
@@ -10166,7 +10214,7 @@ void CGUnit_C::OnMoveStartLocal(uint32_t eventTime, int32_t forward) {
 
     this->OnMovementInitiated(true, false);
 
-    this->m_movementData.OnMoveStartLocal(eventTime, forward);
+    this->m_movement->OnMoveStartLocal(eventTime, forward);
 }
 
 void CGUnit_C::OnStrafeStartLocal(uint32_t eventTime, int32_t left) {
@@ -10174,7 +10222,7 @@ void CGUnit_C::OnStrafeStartLocal(uint32_t eventTime, int32_t left) {
 
     this->OnMovementInitiated(true, false);
 
-    this->m_movementData.OnStrafeStartLocal(eventTime, left);
+    this->m_movement->OnStrafeStartLocal(eventTime, left);
 }
 
 void CGUnit_C::OnAscendDescendStartLocal(uint32_t eventTime, int32_t ascend) {
@@ -10182,7 +10230,7 @@ void CGUnit_C::OnAscendDescendStartLocal(uint32_t eventTime, int32_t ascend) {
 
     this->OnMovementInitiated(true, false);
 
-    this->m_movementData.OnAscendDescendStartLocal(eventTime, ascend);
+    this->m_movement->OnAscendDescendStartLocal(eventTime, ascend);
 }
 
 void CGUnit_C::OnTurnStartLocal(uint32_t eventTime, int32_t left) {
@@ -10196,19 +10244,19 @@ void CGUnit_C::OnTurnStartLocal(uint32_t eventTime, int32_t left) {
 
     this->OnMovementInitiated(true, false);
 
-    this->m_movementData.OnTurnStartLocal(eventTime, left);
+    this->m_movement->OnTurnStartLocal(eventTime, left);
 }
 
 void CGUnit_C::OnPitchStartLocal(uint32_t eventTime, int32_t up) {
     this->OnMovementInitiated(true, false);
 
-    this->m_movementData.OnPitchStartLocal(eventTime, up);
+    this->m_movement->OnPitchStartLocal(eventTime, up);
 }
 
 void CGUnit_C::OnPitchStopLocal(uint32_t eventTime) {
     this->OnMovementInitiated(true, false);
 
-    this->m_movementData.OnPitchStopLocal(eventTime);
+    this->m_movement->OnPitchStopLocal(eventTime);
 }
 
 void CGUnit_C::TryJumpOrAscend(uint32_t eventTime) {
@@ -10216,11 +10264,11 @@ void CGUnit_C::TryJumpOrAscend(uint32_t eventTime) {
 
     this->OnMovementInitiated(false, false);
 
-    CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(this->Mount().m_displayId);
-    CreatureModelDataRec* modelRec = displayRec ? g_creatureModelDataDB.GetRecord(displayRec->m_modelID) : nullptr;
+    const CreatureDisplayRow* displayRec = CreatureLooks::FindDisplay(this->Mount().m_displayId);
+    const CreatureModelRow* modelRec = displayRec ? CreatureLooks::ModelOf(*displayRec) : nullptr;
 
-    if ((modelRec && (modelRec->m_flags & CreatureModelDataRec::MODEL_FLAGS::CAN_JUMP_IN_PLACE_AS_MOUNT)) || this->Mount().m_displayId <= 0 || (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING) || (this->GetCanFly()) || ((this->m_movement->m_flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK) && !this->m_movementData.IsGravityDisabled())) {
-        this->m_movementData.OnJumpLocal(eventTime);
+    if ((modelRec && (modelRec->flags & CreatureModelDataRec::MODEL_FLAGS::CAN_JUMP_IN_PLACE_AS_MOUNT)) || this->Mount().m_displayId <= 0 || (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING) || (this->GetCanFly()) || ((this->m_movement->m_flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK) && !this->m_movement->IsGravityDisabled())) {
+        this->m_movement->OnJumpLocal(eventTime);
         return;
     }
 
@@ -10259,7 +10307,7 @@ static int32_t AckMessageHasValue(uint32_t msgId) {
 void CGUnit_C::SendTimeSkip(uint32_t skip) {
     STORM_ASSERT(IsActiveMover());
 
-    if (this->m_movement->IsSplineMover() || (this->m_movementData.m_flags & MOVEMENTFLAG_ONTRANSPORT)) {
+    if (this->m_movement->IsSplineMover() || (this->m_movement->m_flags & MOVEMENTFLAG_ONTRANSPORT)) {
         return;
     }
 
@@ -10297,13 +10345,13 @@ int32_t CGUnit_C::BuildMovementUpdate(uint32_t time, uint32_t msgId, CDataStore*
         return 0;
     }
 
-    this->m_movementData.WriteMovementStatusToPacket(msgId, time, msg);
+    this->m_movement->WriteMovementStatusToPacket(msgId, time, msg);
 
     if (AckMessageHasValue(msgId)) {
         msg->Put(value);
     }
 
-    if (!(this->m_movementData.m_flags & MOVEMENTFLAG_ONTRANSPORT)) {
+    if (!(this->m_movement->m_flags & MOVEMENTFLAG_ONTRANSPORT)) {
         if (this->m_movement->m_flags & MOVEMENTFLAG_FALLING) {
             this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_FALL_UPDATE_PENDING;
         } else {
@@ -10347,7 +10395,7 @@ int32_t CGUnit_C::SendMovementUpdate(uint32_t time, uint32_t messageId, float va
 
     msg.Finalize();
     ClientServices::Send2(&msg);
-    this->m_movementData.UpdateHeartbeatTimerA(time);
+    this->m_movement->UpdateHeartbeatTimerA(time);
     return 1;
 }
 
@@ -10434,7 +10482,7 @@ int32_t CGUnit_C::FlushFloodsafeMoveEvents(uint32_t time) {
 }
 
 BOOL CGUnit_C::IsBelowHalfBaseSpeed() const {
-    return this->m_movementData.m_walkSpeed + this->m_movementData.m_walkSpeed < this->m_movementData.GetBaseSpeed(0);
+    return this->m_movement->m_walkSpeed + this->m_movement->m_walkSpeed < this->m_movement->GetBaseSpeed(0);
 }
 
 void CGUnit_C::UpdateObjectEffectMovementStates() {
@@ -10704,7 +10752,7 @@ void CGUnit_C::MoveEventHappened(uint32_t msgId) {
             break;
 
         case CMSG_MOVE_SET_FLY:
-            if (this->m_movementData.m_flags & MOVEMENTFLAG_FLYING) {
+            if (this->m_movement->m_flags & MOVEMENTFLAG_FLYING) {
                 this->ResetSmoothFacing();
 
                 if (this->GetCurrentTorsoAnimId() == ANIM_FALL || this->GetCurrentMountAnimId() == ANIM_FALL) {
@@ -11501,7 +11549,7 @@ BOOL Packet_MSG_MOVE_TIME_SKIPPED(void* param, NETMESSAGE msgId, uint32_t time, 
 
     uint32_t skipped = 0;
     msg->Get(skipped);
-    unit->m_movementData.OnSkipTime(skipped);
+    unit->m_movement->OnSkipTime(skipped);
     return TRUE;
 }
 
@@ -11510,7 +11558,7 @@ int32_t CGUnit_C::OnTurnStart(uint32_t eventTime, const CMovementStatus& update,
         return 0;
     }
 
-    return this->m_movementData.OnTurnStart(eventTime, update, left);
+    return this->m_movement->OnTurnStart(eventTime, update, left);
 }
 
 int32_t CGUnit_C::OnPitchStart(uint32_t eventTime, const CMovementStatus& update, int32_t up) {
@@ -11518,12 +11566,12 @@ int32_t CGUnit_C::OnPitchStart(uint32_t eventTime, const CMovementStatus& update
         return 0;
     }
 
-    return this->m_movementData.OnPitchStart(eventTime, update, up);
+    return this->m_movement->OnPitchStart(eventTime, update, up);
 }
 
 int32_t CGUnit_C::OnMoveUnRoot(uint32_t time, const CMovementStatus& status) {
     this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
-    int32_t result = this->m_movementData.OnMoveUnRoot(time, status);
+    int32_t result = this->m_movement->OnMoveUnRoot(time, status);
     this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
     return result;
 }
@@ -11533,7 +11581,7 @@ int32_t CGUnit_C::OnUnitMoveEvent(uint32_t time, const CMovementStatus& status) 
         this->VehiclePassengerStartWaitingForVehicleTransitionAnim(status.transportGuid.m_guid, status.transportSeat);
     }
 
-    return this->m_movementData.OnTeleport(time, status);
+    return this->m_movement->OnTeleport(time, status);
 }
 
 int32_t CGUnit_C::OnKnockBack(uint32_t time, const CMovementStatus& status, CDataStore* msg) {
@@ -11544,7 +11592,7 @@ int32_t CGUnit_C::OnKnockBack(uint32_t time, const CMovementStatus& status, CDat
     msg->Get(direction.y);
     msg->Get(speed);
     msg->Get(verticalSpeed);
-    return this->m_movementData.OnLaunch(time, status, direction, speed, verticalSpeed);
+    return this->m_movement->OnLaunch(time, status, direction, speed, verticalSpeed);
 }
 
 int32_t CGUnit_C::OnMoveEvent(NETMESSAGE msgId, uint32_t eventTime, CDataStore* msg) {
@@ -11555,25 +11603,25 @@ int32_t CGUnit_C::OnMoveEvent(NETMESSAGE msgId, uint32_t eventTime, CDataStore* 
 
     switch (msgId) {
         case MSG_MOVE_START_FORWARD:
-            changed = this->m_movementData.OnMoveStart(now, update, 1);
+            changed = this->m_movement->OnMoveStart(now, update, 1);
             break;
         case MSG_MOVE_START_BACKWARD:
-            changed = this->m_movementData.OnMoveStart(now, update, 0);
+            changed = this->m_movement->OnMoveStart(now, update, 0);
             break;
         case MSG_MOVE_STOP:
-            changed = this->m_movementData.OnMoveStop(now, update);
+            changed = this->m_movement->OnMoveStop(now, update);
             break;
         case MSG_MOVE_START_STRAFE_LEFT:
-            changed = this->m_movementData.OnStrafeStart(now, update, 1);
+            changed = this->m_movement->OnStrafeStart(now, update, 1);
             break;
         case MSG_MOVE_START_STRAFE_RIGHT:
-            changed = this->m_movementData.OnStrafeStart(now, update, 0);
+            changed = this->m_movement->OnStrafeStart(now, update, 0);
             break;
         case MSG_MOVE_STOP_STRAFE:
-            changed = this->m_movementData.OnStrafeStop(now, update);
+            changed = this->m_movement->OnStrafeStop(now, update);
             break;
         case MSG_MOVE_JUMP:
-            changed = this->m_movementData.OnJump(now, update);
+            changed = this->m_movement->OnJump(now, update);
             break;
         case MSG_MOVE_START_TURN_LEFT:
             changed = this->OnTurnStart(now, update, 1);
@@ -11582,7 +11630,7 @@ int32_t CGUnit_C::OnMoveEvent(NETMESSAGE msgId, uint32_t eventTime, CDataStore* 
             changed = this->OnTurnStart(now, update, 0);
             break;
         case MSG_MOVE_STOP_TURN:
-            changed = this->m_movementData.OnTurnStop(now, update);
+            changed = this->m_movement->OnTurnStop(now, update);
             break;
         case MSG_MOVE_START_PITCH_UP:
             changed = this->OnPitchStart(now, update, 1);
@@ -11591,39 +11639,39 @@ int32_t CGUnit_C::OnMoveEvent(NETMESSAGE msgId, uint32_t eventTime, CDataStore* 
             changed = this->OnPitchStart(now, update, 0);
             break;
         case MSG_MOVE_STOP_PITCH:
-            changed = this->m_movementData.OnPitchStop(now, update);
+            changed = this->m_movement->OnPitchStop(now, update);
             break;
         case MSG_MOVE_SET_RUN_MODE:
-            changed = this->m_movementData.OnSetRunMode(now, update, 1);
+            changed = this->m_movement->OnSetRunMode(now, update, 1);
             break;
         case MSG_MOVE_SET_WALK_MODE:
-            changed = this->m_movementData.OnSetRunMode(now, update, 0);
+            changed = this->m_movement->OnSetRunMode(now, update, 0);
             break;
         case MSG_MOVE_TELEPORT:
             changed = this->OnUnitMoveEvent(now, update);
             break;
         case MSG_MOVE_FALL_LAND:
         case MSG_MOVE_HEARTBEAT:
-            changed = this->m_movementData.OnHeartBeat(now, update);
+            changed = this->m_movement->OnHeartBeat(now, update);
             break;
         case MSG_MOVE_START_SWIM:
         case MSG_MOVE_START_SWIM_CHEAT:
-            changed = this->m_movementData.OnStartSwim(now, update);
+            changed = this->m_movement->OnStartSwim(now, update);
             break;
         case MSG_MOVE_STOP_SWIM:
         case MSG_MOVE_STOP_SWIM_CHEAT:
-            changed = this->m_movementData.OnStopSwim(now, update);
+            changed = this->m_movement->OnStopSwim(now, update);
             break;
         case MSG_MOVE_TOGGLE_COLLISION_CHEAT:
             return 1;
         case MSG_MOVE_SET_FACING:
-            changed = this->m_movementData.OnSetFacing(now, update);
+            changed = this->m_movement->OnSetFacing(now, update);
             break;
         case MSG_MOVE_SET_PITCH:
-            changed = this->m_movementData.OnSetPitch(now, update);
+            changed = this->m_movement->OnSetPitch(now, update);
             break;
         case MSG_MOVE_ROOT:
-            changed = this->m_movementData.OnMoveRoot(now, update);
+            changed = this->m_movement->OnMoveRoot(now, update);
             break;
         case MSG_MOVE_UNROOT:
             changed = this->OnMoveUnRoot(now, update);
@@ -11632,31 +11680,31 @@ int32_t CGUnit_C::OnMoveEvent(NETMESSAGE msgId, uint32_t eventTime, CDataStore* 
             changed = this->OnKnockBack(now, update, msg);
             break;
         case MSG_MOVE_HOVER:
-            changed = this->m_movementData.OnMoveHover(now, update);
+            changed = this->m_movement->OnMoveHover(now, update);
             break;
         case MSG_MOVE_FEATHER_FALL:
-            changed = this->m_movementData.OnSetFeatherFall(now, update);
+            changed = this->m_movement->OnSetFeatherFall(now, update);
             break;
         case MSG_MOVE_WATER_WALK:
-            changed = this->m_movementData.OnSetWaterWalk(now, update);
+            changed = this->m_movement->OnSetWaterWalk(now, update);
             break;
         case MSG_MOVE_UPDATE_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY:
-            changed = this->m_movementData.OnUpdateCanTransitionBetweenSwimAndFly(now, update);
+            changed = this->m_movement->OnUpdateCanTransitionBetweenSwimAndFly(now, update);
             break;
         case MSG_MOVE_START_ASCEND:
-            changed = this->m_movementData.OnStartAscendDescend(now, update, 1);
+            changed = this->m_movement->OnStartAscendDescend(now, update, 1);
             break;
         case MSG_MOVE_STOP_ASCEND:
-            changed = this->m_movementData.OnStopAscend(now, update);
+            changed = this->m_movement->OnStopAscend(now, update);
             break;
         case MSG_MOVE_START_DESCEND:
-            changed = this->m_movementData.OnStartAscendDescend(now, update, 0);
+            changed = this->m_movement->OnStartAscendDescend(now, update, 0);
             break;
         case MSG_MOVE_UPDATE_CAN_FLY:
-            changed = this->m_movementData.OnUpdateCanFly(now, update);
+            changed = this->m_movement->OnUpdateCanFly(now, update);
             break;
         case MSG_MOVE_GRAVITY_CHNG:
-            changed = this->m_movementData.OnGravityChange(now, update);
+            changed = this->m_movement->OnGravityChange(now, update);
             break;
         default:
             return 0;
@@ -11680,34 +11728,34 @@ int32_t CGUnit_C::OnSpeedChangeEvent(NETMESSAGE msgId, uint32_t time, CDataStore
     if (this->m_obj->m_guid == CGUnit_C::s_activeMover) {
         switch (msgId) {
             case MSG_MOVE_SET_RUN_SPEED:
-                this->m_movementData.OnRunSpeedChange(now, value);
+                this->m_movement->OnRunSpeedChange(now, value);
                 return 1;
             case MSG_MOVE_SET_RUN_BACK_SPEED:
-                this->m_movementData.OnRunBackSpeedChange(now, value);
+                this->m_movement->OnRunBackSpeedChange(now, value);
                 return 1;
             case MSG_MOVE_SET_WALK_SPEED:
-                this->m_movementData.OnWalkSpeedChange(now, value);
+                this->m_movement->OnWalkSpeedChange(now, value);
                 return 1;
             case MSG_MOVE_SET_SWIM_SPEED:
-                this->m_movementData.OnSwimSpeedChange(now, value);
+                this->m_movement->OnSwimSpeedChange(now, value);
                 return 1;
             case MSG_MOVE_SET_SWIM_BACK_SPEED:
-                this->m_movementData.OnSwimBackSpeedChange(now, value);
+                this->m_movement->OnSwimBackSpeedChange(now, value);
                 return 1;
             case MSG_MOVE_SET_TURN_RATE:
-                this->m_movementData.OnTurnRateChange(now, value);
+                this->m_movement->OnTurnRateChange(now, value);
                 return 1;
             case MSG_MOVE_SET_FLIGHT_SPEED:
-                this->m_movementData.OnFlightSpeedChange(now, value);
+                this->m_movement->OnFlightSpeedChange(now, value);
                 return 1;
             case MSG_MOVE_SET_FLIGHT_BACK_SPEED:
-                this->m_movementData.OnFlightBackSpeedChange(now, value);
+                this->m_movement->OnFlightBackSpeedChange(now, value);
                 return 1;
             case MSG_MOVE_SET_PITCH_RATE:
-                this->m_movementData.OnPitchRateChange(now, value);
+                this->m_movement->OnPitchRateChange(now, value);
                 return 1;
             case MSG_MOVE_SET_COLLISION_HGT:
-                this->m_movementData.OnSetCollisionHeight(now, value);
+                this->m_movement->OnSetCollisionHeight(now, value);
                 return 1;
             default:
                 return 0;
@@ -11718,34 +11766,34 @@ int32_t CGUnit_C::OnSpeedChangeEvent(NETMESSAGE msgId, uint32_t time, CDataStore
 
     switch (msgId) {
         case MSG_MOVE_SET_RUN_SPEED:
-            changed = this->m_movementData.OnRunSpeedChangeOther(now, status, value);
+            changed = this->m_movement->OnRunSpeedChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_RUN_BACK_SPEED:
-            changed = this->m_movementData.OnRunBackSpeedChangeOther(now, status, value);
+            changed = this->m_movement->OnRunBackSpeedChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_WALK_SPEED:
-            changed = this->m_movementData.OnWalkSpeedChangeOther(now, status, value);
+            changed = this->m_movement->OnWalkSpeedChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_SWIM_SPEED:
-            changed = this->m_movementData.OnSwimSpeedChangeOther(now, status, value);
+            changed = this->m_movement->OnSwimSpeedChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_SWIM_BACK_SPEED:
-            changed = this->m_movementData.OnSwimBackSpeedChangeOther(now, status, value);
+            changed = this->m_movement->OnSwimBackSpeedChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_TURN_RATE:
-            changed = this->m_movementData.OnTurnRateChangeOther(now, status, value);
+            changed = this->m_movement->OnTurnRateChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_FLIGHT_SPEED:
-            changed = this->m_movementData.OnFlightSpeedChangeOther(now, status, value);
+            changed = this->m_movement->OnFlightSpeedChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_FLIGHT_BACK_SPEED:
-            changed = this->m_movementData.OnFlightBackSpeedChangeOther(now, status, value);
+            changed = this->m_movement->OnFlightBackSpeedChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_PITCH_RATE:
-            changed = this->m_movementData.OnPitchRateChangeOther(now, status, value);
+            changed = this->m_movement->OnPitchRateChangeOther(now, status, value);
             break;
         case MSG_MOVE_SET_COLLISION_HGT:
-            changed = this->m_movementData.OnSetCollisionHeightOther(now, status, value);
+            changed = this->m_movement->OnSetCollisionHeightOther(now, status, value);
             break;
         default:
             return 0;
@@ -11770,10 +11818,10 @@ int32_t CGUnit_C::OnMoveModePacket(uint32_t time, NETMESSAGE msgId, CDataStore* 
             this->OnTeleportAck(now, ackCounter, msg);
             return 1;
         case SMSG_MOVE_SET_WATER_WALK:
-            this->m_movementData.OnWaterWalkLocal(now, ackCounter, 1);
+            this->m_movement->OnWaterWalkLocal(now, ackCounter, 1);
             return 1;
         case SMSG_MOVE_SET_LAND_WALK:
-            this->m_movementData.OnWaterWalkLocal(now, ackCounter, 0);
+            this->m_movement->OnWaterWalkLocal(now, ackCounter, 0);
             return 1;
         case SMSG_FORCE_RUN_SPEED_CHANGE: {
             uint8_t forced;
@@ -11784,83 +11832,83 @@ int32_t CGUnit_C::OnMoveModePacket(uint32_t time, NETMESSAGE msgId, CDataStore* 
                 s_forcedRunSpeed = value;
             }
 
-            this->m_movementData.OnRunSpeedChangeLocal(now, ackCounter, value);
+            this->m_movement->OnRunSpeedChangeLocal(now, ackCounter, value);
             return 1;
         }
         case SMSG_FORCE_RUN_BACK_SPEED_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnRunBackSpeedChangeLocal(now, ackCounter, value);
+            this->m_movement->OnRunBackSpeedChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_FORCE_SWIM_SPEED_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnSwimSpeedChangeLocal(now, ackCounter, value);
+            this->m_movement->OnSwimSpeedChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_FORCE_MOVE_ROOT:
-            this->m_movementData.OnRootLocal(now, ackCounter, 1);
+            this->m_movement->OnRootLocal(now, ackCounter, 1);
             return 1;
         case SMSG_FORCE_MOVE_UNROOT:
-            this->m_movementData.OnRootLocal(now, ackCounter, 0);
+            this->m_movement->OnRootLocal(now, ackCounter, 0);
             return 1;
         case SMSG_MOVE_KNOCK_BACK:
             this->OnKnockBackLocal(now, ackCounter, msg);
             return 1;
         case SMSG_MOVE_SET_FEATHER_FALL:
-            this->m_movementData.OnFeatherFallLocal(now, ackCounter, 1);
+            this->m_movement->OnFeatherFallLocal(now, ackCounter, 1);
             return 1;
         case SMSG_MOVE_SET_NORMAL_FALL:
-            this->m_movementData.OnFeatherFallLocal(now, ackCounter, 0);
+            this->m_movement->OnFeatherFallLocal(now, ackCounter, 0);
             return 1;
         case SMSG_MOVE_SET_HOVERING:
-            this->m_movementData.OnHoverLocal(now, ackCounter, 1);
+            this->m_movement->OnHoverLocal(now, ackCounter, 1);
             return 1;
         case SMSG_MOVE_UNSET_HOVERING:
-            this->m_movementData.OnHoverLocal(now, ackCounter, 0);
+            this->m_movement->OnHoverLocal(now, ackCounter, 0);
             return 1;
         case SMSG_FORCE_WALK_SPEED_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnWalkSpeedChangeLocal(now, ackCounter, value);
+            this->m_movement->OnWalkSpeedChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_FORCE_SWIM_BACK_SPEED_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnSwimBackSpeedChangeLocal(now, ackCounter, value);
+            this->m_movement->OnSwimBackSpeedChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_FORCE_TURN_RATE_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnTurnRateChangeLocal(now, ackCounter, value);
+            this->m_movement->OnTurnRateChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_MOVE_ENABLE_TRANSITION_BETWEEN_SWIM_AND_FLY:
-            this->m_movementData.OnCanTransitionBetweenSwimAndFlyLocal(now, ackCounter, 1);
+            this->m_movement->OnCanTransitionBetweenSwimAndFlyLocal(now, ackCounter, 1);
             return 1;
         case SMSG_MOVE_DISABLE_TRANSITION_BETWEEN_SWIM_AND_FLY:
-            this->m_movementData.OnCanTransitionBetweenSwimAndFlyLocal(now, ackCounter, 0);
+            this->m_movement->OnCanTransitionBetweenSwimAndFlyLocal(now, ackCounter, 0);
             return 1;
         case SMSG_MOVE_SET_CAN_FLY:
-            this->m_movementData.OnCanFlyLocal(now, ackCounter, 1);
+            this->m_movement->OnCanFlyLocal(now, ackCounter, 1);
             return 1;
         case SMSG_MOVE_UNSET_CAN_FLY:
-            this->m_movementData.OnCanFlyLocal(now, ackCounter, 0);
+            this->m_movement->OnCanFlyLocal(now, ackCounter, 0);
             return 1;
         case SMSG_FORCE_FLIGHT_SPEED_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnFlightSpeedChangeLocal(now, ackCounter, value);
+            this->m_movement->OnFlightSpeedChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnFlightBackSpeedChangeLocal(now, ackCounter, value);
+            this->m_movement->OnFlightBackSpeedChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_FORCE_PITCH_RATE_CHANGE:
             msg->Get(value);
-            this->m_movementData.OnPitchRateChangeLocal(now, ackCounter, value);
+            this->m_movement->OnPitchRateChangeLocal(now, ackCounter, value);
             return 1;
         case SMSG_MOVE_DISABLE_GRAVITY:
-            this->m_movementData.OnDisableGravityLocal(now, ackCounter, 1);
+            this->m_movement->OnDisableGravityLocal(now, ackCounter, 1);
             return 1;
         case SMSG_MOVE_ENABLE_GRAVITY:
-            this->m_movementData.OnDisableGravityLocal(now, ackCounter, 0);
+            this->m_movement->OnDisableGravityLocal(now, ackCounter, 0);
             return 1;
         case SMSG_MOVE_SET_COLLISION_HGT:
             msg->Get(value);
-            this->m_movementData.OnSetCollisionHeightLocal(now, ackCounter, value);
+            this->m_movement->OnSetCollisionHeightLocal(now, ackCounter, value);
             return 1;
         default:
             return 1;
@@ -11868,7 +11916,7 @@ int32_t CGUnit_C::OnMoveModePacket(uint32_t time, NETMESSAGE msgId, CDataStore* 
 }
 
 int32_t CGUnit_C::OnSplineMoveEffectPacket(NETMESSAGE msgId) {
-    CMovement_C* movement = &this->m_movementData;
+    CMovement_C* movement = this->m_movement;
     movement->FlushMoveQueue(0, 0);
 
     switch (msgId) {
@@ -11932,31 +11980,31 @@ int32_t CGUnit_C::OnSplineMoveEffectPacket(NETMESSAGE msgId) {
 int32_t CGUnit_C::OnSplineSpeedChange(NETMESSAGE msgId, float value) {
     switch (msgId) {
         case SMSG_MOVE_SPLINE_SET_RUN_SPEED:
-            this->m_movementData.OnRunSpeedChange(value);
+            this->m_movement->OnRunSpeedChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_RUN_BACK_SPEED:
-            this->m_movementData.OnRunBackSpeedChange(value);
+            this->m_movement->OnRunBackSpeedChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_SWIM_SPEED:
-            this->m_movementData.OnSwimSpeedChange(value);
+            this->m_movement->OnSwimSpeedChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_WALK_BACK_SPEED:
-            this->m_movementData.OnWalkSpeedChange(value);
+            this->m_movement->OnWalkSpeedChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_SWIM_BACK_SPEED:
-            this->m_movementData.OnSwimBackSpeedChange(value);
+            this->m_movement->OnSwimBackSpeedChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_TURN_RATE:
-            this->m_movementData.OnTurnRateChange(value);
+            this->m_movement->OnTurnRateChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_FLIGHT_SPEED:
-            this->m_movementData.OnFlightSpeedChange(value);
+            this->m_movement->OnFlightSpeedChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_FLIGHT_BACK_SPEED:
-            this->m_movementData.OnFlightBackSpeedChange(value);
+            this->m_movement->OnFlightBackSpeedChange(value);
             break;
         case SMSG_MOVE_SPLINE_SET_PITCH_RATE:
-            this->m_movementData.OnPitchRateChange(value);
+            this->m_movement->OnPitchRateChange(value);
             break;
         default:
             return 0;
@@ -12100,7 +12148,7 @@ void CGUnit_C::FaceTarget(const WOWGUID& target, int32_t flush) {
     if (object) {
         C3Vector targetPosition = object->GetPosition();
         C3Vector position = this->GetPosition();
-        this->m_movementData.SetFacingAndFlush(CalculateFacingTo(&position, &targetPosition), flush);
+        this->m_movement->SetFacingAndFlush(CalculateFacingTo(&position, &targetPosition), flush);
     }
 }
 
@@ -12158,18 +12206,18 @@ void CGUnit_C::OnMonsterMove(CDataStore* msg, NETMESSAGE msgId, uint64_t transpo
     this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
 
     if (flush) {
-        this->m_movementData.FlushMoveQueue(0, 0);
+        this->m_movement->FlushMoveQueue(0, 0);
     }
 
-    this->m_movementData.ForceSetTransport(WOWGUID{ transport }, seat, 1);
+    this->m_movement->ForceSetTransport(WOWGUID{ transport }, seat, 1);
     this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
 
-    if (this->m_movementData.GetTransportGUID().m_guid != transport) {
+    if (this->m_movement->GetTransportGUID().m_guid != transport) {
         STORM_ASSERT(!IsActiveMover());
         return;
     }
 
-    this->m_movementData.SetAnimTierInTrans(0);
+    this->m_movement->SetAnimTierInTrans(0);
     C3Vector start = { 0.0f, 0.0f, 0.0f };
     msg->Get(start.x);
     msg->Get(start.y);
@@ -12191,7 +12239,7 @@ void CGUnit_C::OnMonsterMove(CDataStore* msg, NETMESSAGE msgId, uint64_t transpo
             MONSTER_MOVE_CHECK_FLOATS(&squaredDist, 1, "OnMonsterMove_squaredDist");
 
             if (CGUnit_C::s_cvPathingDistTolerance->m_floatValue * CGUnit_C::s_cvPathingDistTolerance->m_floatValue > squaredDist) {
-                this->m_movementData.OnSplineSnap(splineId, start, 0, 1);
+                this->m_movement->OnSplineSnap(splineId, start, 0, 1);
                 this->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
                 return;
             }
@@ -12391,21 +12439,21 @@ void CGUnit_C::OnMonsterMove(CDataStore* msg, NETMESSAGE msgId, uint64_t transpo
                 float time = length / speed * 1000.0f;
                 duration = CMath::fint_(time) > 1 ? CMath::fint_(time) : 1;
 
-                if (this->m_movementData.OnSpline(points, pointCount, duration, splineFlags, splineId)) {
+                if (this->m_movement->OnSpline(points, pointCount, duration, splineFlags, splineId)) {
                     switch (faceType) {
                         case MONSTER_MOVE_FACE_POINT:
-                            this->m_movementData.SetSplineFacePoint(facePoint);
+                            this->m_movement->SetSplineFacePoint(facePoint);
                             break;
                         case MONSTER_MOVE_FACE_TARGET:
-                            this->m_movementData.SetSplineFaceTarget(faceTarget);
+                            this->m_movement->SetSplineFaceTarget(faceTarget);
                             break;
                         case MONSTER_MOVE_FACE_ANGLE:
-                            this->m_movementData.SetSplineFaceAngle(faceAngle);
+                            this->m_movement->SetSplineFaceAngle(faceAngle);
                             break;
                     }
 
                     if (splineFlags & SPLINEFLAG_PARABOLIC) {
-                        this->m_movementData.SetSplineParabolic(verticalAcceleration, parabolicStart);
+                        this->m_movement->SetSplineParabolic(verticalAcceleration, parabolicStart);
                     } else if (splineFlags & SPLINEFLAG_ANIMATION) {
                         if ((this->m_animTier == ANIM_TIER_FLY && (animType == 0 || animType == 2)) || (this->m_animTier == ANIM_TIER_HOVER && animType == 0)) {
                             M2SequenceInfo info;
@@ -12417,7 +12465,7 @@ void CGUnit_C::OnMonsterMove(CDataStore* msg, NETMESSAGE msgId, uint64_t transpo
                             }
                         }
 
-                        this->m_movementData.SetSplineAnimation(animType, animStart);
+                        this->m_movement->SetSplineAnimation(animType, animStart);
                     }
 
                     if (this->m_obj->m_guid == CGUnit_C::s_activeMover) {
@@ -12433,20 +12481,20 @@ void CGUnit_C::OnMonsterMove(CDataStore* msg, NETMESSAGE msgId, uint64_t transpo
     if (!started) {
         switch (faceType) {
             case MONSTER_MOVE_FACE_POINT: {
-                C3Vector target = this->m_movementData.CPassenger::GetPosition(facePoint);
+                C3Vector target = this->m_movement->CPassenger::GetPosition(facePoint);
                 C3Vector position = this->GetPosition();
-                this->m_movementData.SetFacingAndFlush(CalculateFacingTo(&position, &target), flush);
+                this->m_movement->SetFacingAndFlush(CalculateFacingTo(&position, &target), flush);
                 break;
             }
             case MONSTER_MOVE_FACE_TARGET:
                 this->FaceTarget(faceTarget, flush);
                 break;
             case MONSTER_MOVE_FACE_ANGLE:
-                this->m_movementData.SetFacingAndFlush(this->m_movement->GetFacing(faceAngle), flush);
+                this->m_movement->SetFacingAndFlush(this->m_movement->GetFacing(faceAngle), flush);
                 break;
         }
 
-        this->m_movementData.OnSplineSnap(splineId, end, splineFlags, flush);
+        this->m_movement->OnSplineSnap(splineId, end, splineFlags, flush);
     }
 
     if (this->m_vehicle && this->m_vehicle->m_vehicleRec) {
@@ -12482,14 +12530,14 @@ void CGUnit_C::SetActiveMover(uint64_t guid) {
             oldMover->ClearTrackingTarget(false, true);
         }
 
-        oldMover->m_movementData.m_flags &= ~MOVEMENTFLAG_STATUS_APPLIED;
+        oldMover->m_movement->m_flags &= ~MOVEMENTFLAG_STATUS_APPLIED;
 
         if (CGUnit_C::s_activeMover != ClntObjMgrGetActivePlayer()) {
-            oldMover->m_movementData.m_flags &= ~MOVEMENTFLAG_ONTRANSPORT;
+            oldMover->m_movement->m_flags &= ~MOVEMENTFLAG_ONTRANSPORT;
         }
 
         if (!oldMover->m_movement->m_spline || (oldMover->m_movement->m_spline->flags & SPLINEFLAG_NO_SPLINE)) {
-            oldMover->m_movementData.OnUnsetActiveMover();
+            oldMover->m_movement->OnUnsetActiveMover();
 
             if (oldMover->IsActivePlayer()) {
                 oldMover->SendMovementUpdate(CMSG_MOVE_NOT_ACTIVE_MOVER);
@@ -12514,11 +12562,11 @@ void CGUnit_C::SetActiveMover(uint64_t guid) {
             CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
             if (player->m_movement->m_flags & MOVEMENTFLAG_ONTRANSPORT) {
-                mover->m_movementData.m_flags |= MOVEMENTFLAG_ONTRANSPORT;
+                mover->m_movement->m_flags |= MOVEMENTFLAG_ONTRANSPORT;
             }
         }
 
-        mover->m_movementData.OnSetActiveMover();
+        mover->m_movement->OnSetActiveMover();
         CGInputControl::GetActive()->UpdatePlayer(now, 1);
     }
 
@@ -12553,7 +12601,7 @@ void CGUnit_C::OnKnockBackLocal(uint32_t time, uint32_t ackCounter, CDataStore* 
         CGUnit_C::SetActiveMover(this->m_obj->m_guid.m_guid);
     }
 
-    this->m_movementData.OnLaunchLocal(time, ackCounter, direction, speed, verticalSpeed);
+    this->m_movement->OnLaunchLocal(time, ackCounter, direction, speed, verticalSpeed);
 }
 
 void CGUnit_C::OnTeleportAck(uint32_t time, uint32_t ackCounter, CDataStore* msg) {
@@ -12582,7 +12630,7 @@ void CGUnit_C::OnTeleportAck(uint32_t time, uint32_t ackCounter, CDataStore* msg
     }
 
     this->OnMovementInitiated(true, false);
-    this->m_movementData.OnTeleportLocal(time, ackCounter, status);
+    this->m_movement->OnTeleportLocal(time, ackCounter, status);
 }
 
 void TargetAttacker(const WOWGUID& attacker) {
@@ -13150,7 +13198,7 @@ void CGUnit_C::InitActiveMover(const WOWGUID& guid) {
     STORM_ASSERT(unit);
 
     if (unit->m_movement->m_flags & MOVEMENTFLAG_MOVING_MASK) {
-        unit->m_movementData.UpdateHeartbeatTimerA(time);
+        unit->m_movement->UpdateHeartbeatTimerA(time);
     }
 
     WOWGUID transportGuid = WOWGUID{ unit->GetTransportGUID() };
@@ -13176,7 +13224,7 @@ void CGUnit_C::SetLocalClientControl(bool control) {
             this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_CONTROLLED_BY_VIEWER;
         }
 
-        this->m_movementData.ResetFallOnControlLoss();
+        this->m_movement->ResetFallOnControlLoss();
     }
 
     if (this->IsActivePlayer()) {
@@ -13189,7 +13237,6 @@ void CGUnit_C::SetLocalClientControl(bool control) {
 }
 
 int32_t CGUnit_C::InitializeExtendedDisplay(CGPlayer_C* player, BOOL hasDisplayInfo) {
-    this->m_appearance->m_characterComponent = CCharacterComponent::AllocComponent();
     ComponentData data;
 
     if (hasDisplayInfo) {
@@ -13243,6 +13290,8 @@ int32_t CGUnit_C::InitializeExtendedDisplay(CGPlayer_C* player, BOOL hasDisplayI
         CCharacterComponent::ValidateComponentData(&data, COMPONENT_CONTEXT_2);
     }
 
+    // Made only here: a way out above leaves the unit without a component, not with one that has no model.
+    this->m_appearance->m_characterComponent = CCharacterComponent::AllocComponent();
     this->m_appearance->m_characterComponent->Init(&data, nullptr);
     return 1;
 }
@@ -13257,6 +13306,69 @@ void CGUnit_C::ApplyComponentItemsFromEffects() {
 
         effect = next;
     }
+}
+
+// The units that loaded a model of the newer file of which it is not known yet whether it can be drawn on this map.
+// Each is asked between two frames, where a unit may change its model, and no more than four times a second.
+static std::vector<WOWGUID> s_looksToSettle;
+
+static int32_t SettleLooks(const void* data, void* param) {
+    static uint32_t s_asked = 0;
+    const uint32_t now = OsGetAsyncTimeMs();
+
+    if (s_looksToSettle.empty() || now - s_asked < 250) {
+        return 1;
+    }
+
+    s_asked = now;
+    std::vector<WOWGUID> units;
+    units.swap(s_looksToSettle);
+
+    for (const WOWGUID guid : units) {
+        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+
+        if (unit && !unit->SettleLook()) {
+            s_looksToSettle.push_back(guid);
+        }
+    }
+
+    return 1;
+}
+
+static void SettleLookLater(WOWGUID guid) {
+    static bool registered = false;
+
+    if (!registered) {
+        registered = true;
+        EventRegisterEx(EVENT_ID_POLL, &SettleLooks, nullptr, EVENT_PRIORITY_NORMAL);
+    }
+
+    // A unit that comes back in range may still wait from before it left.
+    if (std::find(s_looksToSettle.begin(), s_looksToSettle.end(), guid) == s_looksToSettle.end()) {
+        s_looksToSettle.push_back(guid);
+    }
+}
+
+bool CGUnit_C::SettleLook() {
+    const CreatureDisplayRow* display = this->m_appearance->m_displayInfo;
+    const CreatureModelRow* model = this->m_appearance->m_modelData;
+
+    if (!display || !model || !this->m_worldModel) {
+        return true;
+    }
+
+    if (CreatureLooks::Watch(*model, *this->m_worldModel) == CreatureLooks::Watched::AskAgain) {
+        return false;
+    }
+
+    // The model the unit loaded is no longer the one of its look: it takes its look again.
+    const CreatureLook look = CreatureLooks::Find(static_cast<int32_t>(display->id));
+
+    if (look && look.model != model) {
+        this->UpdateDisplayInfo(1);
+    }
+
+    return true;
 }
 
 int32_t CGUnit_C::InitializeComponent() {
@@ -13288,7 +13400,7 @@ int32_t CGUnit_C::InitializeComponent() {
         if (!result) {
             return result;
         }
-    } else if ((this->m_obj->m_type & TYPE_PLAYER) && (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL)) {
+    } else if ((this->m_obj->m_type & TYPE_PLAYER) && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL)) {
         this->InitializeExtendedDisplay(static_cast<CGPlayer_C*>(this), 0);
     }
 
@@ -13309,6 +13421,12 @@ int32_t CGUnit_C::InitializeComponent() {
     }
 
     this->ApplyComponentItemsFromEffects();
+
+    // A model of the newer file: whether it can be drawn here is seen once it is loaded, between two frames.
+    if (this->m_appearance->m_modelData && CreatureLooks::IsNewer(*this->m_appearance->m_modelData)) {
+        SettleLookLater(this->m_obj->m_guid);
+    }
+
     CGGameUI::UnitModelUpdate(this->m_obj->m_guid, UI_MODEL_UPDATE_ALL);
     return 1;
 }
@@ -13329,7 +13447,7 @@ void CGUnit_C::BowModelLoaded(CM2Model* model, void* arg) {
 }
 
 BOOL CGUnit_C::ShowRangedWeapon(bool sheathed, bool* rightHand) {
-    if (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS) {
+    if (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS) {
         return FALSE;
     }
 
@@ -14430,9 +14548,9 @@ void CGUnit_C::AddWorldDamageText(const WOWGUID& source, int32_t amount, const S
 }
 
 void CGUnit_C::SetUpdateInfo(const CClientMoveUpdate& update, int32_t activeMover) {
-    this->m_movementData.SetUpdateInfo(OsGetAsyncTimeMs(), update, activeMover);
+    this->m_movement->SetUpdateInfo(OsGetAsyncTimeMs(), update, activeMover);
 
-    if (this->m_movementData.m_flags & MOVEMENTFLAG_FALLING_FAR) {
+    if (this->m_movement->m_flags & MOVEMENTFLAG_FALLING_FAR) {
         this->OnCollideFalling();
     }
 }
@@ -14453,7 +14571,7 @@ void CGUnit_C::ApplyModelFade() {
     this->DoFade(alpha, time);
 }
 
-void CGUnit_C::UpdateModelScale(const CreatureModelDataRec* modelRec) {
+void CGUnit_C::UpdateModelScale(const CreatureModelRow* modelRec) {
     float oldScale = this->m_appearance->m_modelScale;
     this->m_appearance->m_modelScale = this->GetModelScale(this->m_unit->unitFieldDisplayid);
     float scale;
@@ -14513,7 +14631,7 @@ BOOL Packet_SMSG_FLIGHT_SPLINE_SYNC(void* param, NETMESSAGE msgId, uint32_t time
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
 
     if (unit) {
-        unit->m_movementData.ComputeSplineDurationModifier(progress);
+        unit->m_movement->ComputeSplineDurationModifier(progress);
     }
 
     return TRUE;
@@ -15873,6 +15991,7 @@ store:
     const SpellVisualRec* visual = GetSpellVisual(spell);
 
     if (!visual) {
+        NewerVisuals::AuraStart(this, spell, this->m_auras->m_data[index].m_creator);
         return;
     }
 
@@ -16016,7 +16135,11 @@ void CGUnit_C::RemoveAuraEffect(uint32_t index, const SpellRec* spell) {
         effect = next;
     }
 
-    this->ClearSpellEffect(this->m_auras->m_handItemSpellIds[index], 1);
+    // What a newer visual shows ends below, by its own rule: on this unit, the spell may also show what another one
+    // still channels on it.
+    if (!NewerVisuals::Of(spell)) {
+        this->ClearSpellEffect(this->m_auras->m_handItemSpellIds[index], 1);
+    }
 
     const SpellVisualRec* visual = GetSpellVisual(spell);
 
@@ -16027,6 +16150,14 @@ void CGUnit_C::RemoveAuraEffect(uint32_t index, const SpellRec* spell) {
             PlaySpellVisuaKitData data(nullptr, kit, SPELL_VISUAL_KIT_STATE_DONE);
             this->PlaySpellVisualKit(data);
         }
+    } else {
+        bool last = true;
+
+        for (uint32_t i = 0; i < count; i++) {
+            last = last && (i == index || this->m_auras->m_handItemSpellIds[i] != auraSpellId);
+        }
+
+        NewerVisuals::AuraEnd(this, spell, this->m_auras->m_data[index].m_creator, last);
     }
 
     this->m_auras->m_handItemSpellIds[index] = 0;
@@ -16073,6 +16204,7 @@ void CGUnit_C::SetUIChannelSpell(int32_t spellId, int32_t duration) {
 
 void CGUnit_C::OnChannelSpellChanged(int32_t oldSpell) {
     if (oldSpell) {
+        NewerVisuals::ChannelEnd(this, oldSpell);
         this->ReleaseAurasBySpell(oldSpell);
 
         float alpha = this->GetBaseAlpha();
@@ -16174,7 +16306,7 @@ void CGUnit_C::PlaySpellVisualKit_HandleWeapons(const SpellRec* spell, const Spe
     }
 #endif
 
-    if (effectName && !(this->GetModelData()->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS)) {
+    if (effectName && !(this->GetModelData()->flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS)) {
         if (!spell || !(spell->m_attributes & SPELL_ATTR0::SPELL_ATTR0_DO_NOT_SHEATH)) {
             this->SetSheatheState(WEAPONMODE_SHEATHEDMODE, TRUE, FALSE);
         }
@@ -16191,7 +16323,7 @@ void CGUnit_C::PlaySpellVisualKit_HandleWeapons(const SpellRec* spell, const Spe
     }
 #endif
 
-    if (effectName && !(this->GetModelData()->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS)) {
+    if (effectName && !(this->GetModelData()->flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS)) {
         if (!spell || !(spell->m_attributes & SPELL_ATTR0::SPELL_ATTR0_DO_NOT_SHEATH)) {
             this->SetSheatheState(WEAPONMODE_SHEATHEDMODE, TRUE, FALSE);
         }
@@ -16328,6 +16460,19 @@ void CGUnit_C::PlaySpellVisualKit_PlayAnims(const SpellRec* spell, const SpellVi
     }
 }
 
+void CGUnit_C::PlayAnimationOfVisual(uint32_t animId, bool keep) {
+    if (IsWoundAnim(animId)) {
+        this->PlayWoundAnimKit(animId == ANIM_COMBAT_CRITICAL);
+        return;
+    }
+
+    this->PlayBaseAnimation(animId, ANIM_PLAY_FLAGS::PLAY_NONE);
+
+    if (keep) {
+        this->m_specialIdleAnim = static_cast<int32_t>(animId);
+    }
+}
+
 void CGUnit_C::PlayWoundAnimKit(int32_t crit) {
     if (this->IsDeadOrAttachmentDying() || !this->m_worldModel || !this->m_worldModel->IsLoaded(0, 0) || this->DoNotPlayWoundAnim()) {
         return;
@@ -16349,7 +16494,7 @@ void CGUnit_C::PlayWoundAnimKit(int32_t crit) {
     } else {
         animId = ANIM_STAND_WOUND;
 
-        if (!this->Mount().m_model && !(this->m_movement->m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) && !this->m_movementData.IsSplineFlyerOrHovering() && !this->IsSitting() && GetAnimBehaviorId(this->GetCurrentTorsoAnimId()) != ANIM_SIT_GROUND_UP) {
+        if (!this->Mount().m_model && !(this->m_movement->m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) && !this->m_movement->IsSplineFlyerOrHovering() && !this->IsSitting() && GetAnimBehaviorId(this->GetCurrentTorsoAnimId()) != ANIM_SIT_GROUND_UP) {
             keyBone = 0xFFFFFFFF;
         }
     }
@@ -17644,6 +17789,7 @@ void CGUnit_C::UpdateChannelEffects() {
     const SpellVisualRec* visual = GetSpellVisual(&spell);
 
     if (!visual) {
+        NewerVisuals::ChannelStart(this, &spell, this->m_unit->unitFieldChannelObject);
         return;
     }
 
@@ -17937,7 +18083,7 @@ void CGUnit_C::HandleAnimEvent(uint32_t boneId, uint32_t eventId, uint32_t data,
             return;
 
         case M2_EVENT_ID::Breath_BTH: {
-            if (ClntObjMgrGetPlayerType() == PLAYER_BOT || !this->m_appearance->m_modelData || (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_BREATH_PARTICLES)) {
+            if (ClntObjMgrGetPlayerType() == PLAYER_BOT || !this->m_appearance->m_modelData || (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::NO_BREATH_PARTICLES)) {
                 return;
             }
 
@@ -18823,7 +18969,7 @@ BOOL CGUnit_C::IsPlayingUnarmedAnim() {
 }
 
 void CGUnit_C::AddHandItem(int32_t hand) {
-    if ((this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS) || !this->m_worldModel) {
+    if ((this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS) || !this->m_worldModel) {
         return;
     }
 
@@ -19369,10 +19515,10 @@ void CGUnit_C::CancelShapeshiftForMount() {
                     continue;
                 }
 
-                CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecord(form->m_creatureDisplayID[d]);
-                CreatureModelDataRec* model = display ? g_creatureModelDataDB.GetRecord(display->m_modelID) : nullptr;
+                const CreatureDisplayRow* display = CreatureLooks::FindDisplay(form->m_creatureDisplayID[d]);
+                const CreatureModelRow* model = display ? CreatureLooks::ModelOf(*display) : nullptr;
 
-                if (model && model->m_flags >= 0) {
+                if (model && static_cast<int32_t>(model->flags) >= 0) {
                     Spell_C_CancelAura(&spell, this, -1);
                     break;
                 }
@@ -19619,22 +19765,22 @@ void CGUnit_C::RemoveChannelEffects(int32_t spellId) {
 
 void CGUnit_C::StartSwimming(uint32_t time, int32_t spline) {
     if (this->m_obj->m_guid == CGUnit_C::s_activeMover) {
-        this->m_movementData.OnSwimStartLocal(time);
+        this->m_movement->OnSwimStartLocal(time);
         CGTutorial::TriggerTutorial(TUTORIAL::TUTORIAL_SWIMMING);
     } else if (spline || (this->m_movement->m_spline && !(this->m_movement->m_spline->flags & SPLINEFLAG_NO_SPLINE))) {
-        this->m_movementData.OnSplineStartSwim();
+        this->m_movement->OnSplineStartSwim();
     } else {
-        this->m_movementData.OnSwimStart(time);
+        this->m_movement->OnSwimStart(time);
     }
 }
 
 void CGUnit_C::StopSwimming(uint32_t time, int32_t spline) {
     if (this->m_obj->m_guid == CGUnit_C::s_activeMover) {
-        this->m_movementData.OnSwimStopLocal(time);
+        this->m_movement->OnSwimStopLocal(time);
     } else if (spline || (this->m_movement->m_spline && !(this->m_movement->m_spline->flags & SPLINEFLAG_NO_SPLINE))) {
-        this->m_movementData.OnSplineStopSwim();
+        this->m_movement->OnSplineStopSwim();
     } else {
-        this->m_movementData.OnSwimStop(time);
+        this->m_movement->OnSwimStop(time);
     }
 }
 
@@ -19654,7 +19800,7 @@ void CGUnit_C::UpdateSwimmingStatus(uint32_t time, int32_t spline) {
     }
 
     BOOL canSwim = this->CanSwim() && !this->GetTransportGUID();
-    float swimDepth = this->m_movementData.m_collisionHeight * 0.75f;
+    float swimDepth = this->m_movement->m_collisionHeight * 0.75f;
     float exitDepth = swimDepth - 0.027777778f;
     uint32_t flags = this->m_movement->m_flags;
 
@@ -19663,15 +19809,15 @@ void CGUnit_C::UpdateSwimmingStatus(uint32_t time, int32_t spline) {
             this->TryJumpOrAscend(time);
         }
 
-        if (!(this->m_movementData.m_flags & MOVEMENTFLAG_FLYING) && (!inLiquid || exitDepth > depth || !canSwim)) {
+        if (!(this->m_movement->m_flags & MOVEMENTFLAG_FLYING) && (!inLiquid || exitDepth > depth || !canSwim)) {
             this->StopSwimming(time, spline);
         }
     } else {
-        if (swimDepth < depth && canSwim && !this->m_movementData.IsJumpingUp()) {
+        if (swimDepth < depth && canSwim && !this->m_movement->IsJumpingUp()) {
             this->StartSwimming(time, spline);
         }
 
-        if ((this->m_movementData.m_collisionHeight * 0.4f < depth) != (this->m_movementData.m_collisionHeight * 0.4f < this->m_swimDepth)) {
+        if ((this->m_movement->m_collisionHeight * 0.4f < depth) != (this->m_movement->m_collisionHeight * 0.4f < this->m_swimDepth)) {
             C3Vector position = this->GetPosition();
             this->PlaySplashSound(&position);
             this->CreateRipple(RIPPLE_TRIGGER_UNKNOWN_201);
@@ -19694,15 +19840,15 @@ void CGUnit_C::UpdateSwimmingStatus(uint32_t time, int32_t spline) {
 }
 
 void CGUnit_C::UpdateFlightStatus(uint32_t time) {
-    uint32_t flags = this->m_movementData.m_flags;
+    uint32_t flags = this->m_movement->m_flags;
 
     if (!(flags & MOVEMENTFLAG_CAN_FLY)) {
         return;
     }
 
     if (!(flags & MOVEMENTFLAG_FLYING)) {
-        if (!this->m_movementData.IsJumpingUp() && (this->m_movementData.m_flags & MOVEMENTFLAG_FALLING) && this->IsActiveMover() && this->GetHeightAboveGround() >= 1.5f) {
-            this->m_movementData.OnFlightLocal(time, 1);
+        if (!this->m_movement->IsJumpingUp() && (this->m_movement->m_flags & MOVEMENTFLAG_FALLING) && this->IsActiveMover() && this->GetHeightAboveGround() >= 1.5f) {
+            this->m_movement->OnFlightLocal(time, 1);
             CGUnit_C::s_flightStatusTime = time;
         }
 
@@ -19715,7 +19861,7 @@ void CGUnit_C::UpdateFlightStatus(uint32_t time) {
         float bound;
 
         if (CMap::QueryFlightBounds(this->GetPosition(), &bound)) {
-            float collisionHeight = this->m_movementData.m_collisionHeight;
+            float collisionHeight = this->m_movement->m_collisionHeight;
 
             if (bound - 2.0f < this->GetPosition().z + collisionHeight) {
                 if (!this->GetVehicleRec() || !this->m_vehicle->HasHighPriorityAnim()) {
@@ -19748,7 +19894,7 @@ void CGUnit_C::UpdateFlightStatus(uint32_t time) {
     }
 
     if (time - CGUnit_C::s_flightStatusTime > 2000 && this->m_obj->m_guid == CGUnit_C::s_activeMover && this->GetHeightAboveGround() < 1.5f && (!(this->m_obj->m_type & TYPE_PLAYER) || !static_cast<CGPlayer_C*>(this)->IsCommentatorUberOrInArena())) {
-        this->m_movementData.OnFlightLocal(time, 0);
+        this->m_movement->OnFlightLocal(time, 0);
     }
 }
 
@@ -19778,7 +19924,7 @@ void CGUnit_C::SetWeaponTrail(CM2Model* model, uint32_t hand) {
     }
 }
 
-float CGUnit_C::GetScaledModelScale(const CreatureDisplayInfoRec* displayInfo, const CreatureModelDataRec* modelData, float* modelScale) {
+float CGUnit_C::GetScaledModelScale(const CreatureDisplayRow* displayInfo, const CreatureModelRow* modelData, float* modelScale) {
     float scale = this->GetScale();
 
     if (scale < 1.0f) {
@@ -19799,10 +19945,10 @@ int32_t CGUnit_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
         return static_cast<CGPlayer_C*>(this)->UpdateUnitCollisionBox(skipFitCheck, force);
     }
 
-    CreatureDisplayInfoRec* displayInfo;
+    const CreatureDisplayRow* displayInfo;
 
-    if (!this->m_stats || !(this->m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_USE_MODEL_COLLISION_SIZE) || !(displayInfo = g_creatureDisplayInfoDB.GetRecord(this->m_unit->unitFieldNativedisplayid))) {
-        this->m_movementData.SetCollisionBox(0.6666667f, 2.0277777f, 1.0f, 1.0f, 0);
+    if (!this->m_stats || !(this->m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_USE_MODEL_COLLISION_SIZE) || !(displayInfo = CreatureLooks::FindDisplay(this->m_unit->unitFieldNativedisplayid))) {
+        this->m_movement->SetCollisionBox(0.6666667f, 2.0277777f, 1.0f, 1.0f, 0);
         return 1;
     }
 
@@ -19810,7 +19956,7 @@ int32_t CGUnit_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
     float height;
     float scale;
     float modelScale;
-    CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
+    const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
 
     if (modelData) {
         float objectScale = this->GetScale();
@@ -19821,8 +19967,8 @@ int32_t CGUnit_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
 
         modelScale = this->GetModelScale(this->m_unit->unitFieldNativedisplayid);
         scale = modelScale * objectScale;
-        height = modelData->m_collisionHeight;
-        width = modelData->m_collisionWidth;
+        height = modelData->collisionHeight;
+        width = modelData->collisionWidth;
     } else {
         modelScale = 1.0f;
         scale = 1.0f;
@@ -19830,7 +19976,7 @@ int32_t CGUnit_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
         width = 0.6666667f;
     }
 
-    this->m_movementData.SetCollisionBox(width, height, scale, modelScale, 0);
+    this->m_movement->SetCollisionBox(width, height, scale, modelScale, 0);
     return 1;
 }
 
@@ -19958,8 +20104,8 @@ void CGUnit_C::CreateOrDestroyObjectEffectManager() {
         }
     }
 
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(displayId);
-    int32_t packageId = displayInfo ? displayInfo->m_objectEffectPackageID : 0;
+    const CreatureDisplayRow* displayInfo = CreatureLooks::Stock(CreatureLooks::FindDisplay(displayId));
+    int32_t packageId = displayInfo ? displayInfo->objectEffectPackageId : 0;
 
     if (this->m_effectManager && this->m_effectManager->m_packageId != packageId) {
         this->m_animEffectStates[0] = OBJECT_EFFECT_STATE_INVALID;
@@ -19976,7 +20122,7 @@ void CGUnit_C::CreateOrDestroyObjectEffectManager() {
     void* mem = SMemAlloc(sizeof(CObjectEffectManager), __FILE__, __LINE__, 0);
     this->m_effectManager = mem ? new (mem) CObjectEffectManager() : nullptr;
 
-    if (this->m_effectManager->Init(displayInfo->m_objectEffectPackageID, this)) {
+    if (this->m_effectManager->Init(displayInfo->objectEffectPackageId, this)) {
         this->m_animEffectStates[0] = OBJECT_EFFECT_STATE_INVALID;
         this->m_animEffectStates[1] = OBJECT_EFFECT_STATE_INVALID;
         this->m_animEffectStates[2] = OBJECT_EFFECT_STATE_INVALID;
@@ -20440,20 +20586,20 @@ void CGUnit_C::CreateUnitMount(BOOL force, int32_t updateCollisionBox) {
     this->m_wheelMask = 0;
 
     if (!this->Mount().m_model) {
-        CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->Mount().m_displayId);
+        const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(this->Mount().m_displayId);
 
         if (!displayInfo) {
             return;
         }
 
-        CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
+        const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
 
         if (!modelData) {
             return;
         }
 
-        this->m_mountScale = displayInfo->m_creatureModelScale;
-        CM2Model* mountModel = World::s_m2Scene->CreateModel(modelData->m_ModelName, 0);
+        this->m_mountScale = displayInfo->modelScale;
+        CM2Model* mountModel = World::s_m2Scene->CreateModel(modelData->modelName, 0);
         STORM_ASSERT(mountModel);
         mountModel->SetSequenceCallback(&CGUnit_C::MountAnimEndCallback, this->m_obj->m_guid.m_guid);
         mountModel->SetEventCallback(&CGUnit_C::AnimEventCallback, this->m_obj->m_guid.m_guid);
@@ -20464,9 +20610,10 @@ void CGUnit_C::CreateUnitMount(BOOL force, int32_t updateCollisionBox) {
         this->SetMountModel(mountModel);
         mountModel->Release();
         UnitMount& mount = this->MakeMount();
-        mount.m_footprintTextureId = modelData->m_footprintTextureID;
-        mount.m_footprintLength = modelData->m_footprintTextureWidth * 0.027777778f;
-        mount.m_footprintWidth = 0.027777778f * modelData->m_footprintTextureLength;
+        const CreatureModelRow* stockModel = CreatureLooks::Stock(displayInfo, modelData);
+        mount.m_footprintTextureId = stockModel ? stockModel->footprintTextureId : 0;
+        mount.m_footprintLength = modelData->footprintTextureWidth * 0.027777778f;
+        mount.m_footprintWidth = 0.027777778f * modelData->footprintTextureLength;
         this->m_appearance->m_soundDataOverride = this->GetMountSoundDataRec();
         this->Mount().m_model->m_runtimeFlags ^= (this->Mount().m_model->m_runtimeFlags ^ this->m_worldModel->m_runtimeFlags) & M2_FLAGS::M2_IGNORE_PARENT_EMISSIVE;
         this->m_worldModel->m_runtimeFlags &= ~M2_FLAGS::M2_IGNORE_PARENT_EMISSIVE;
@@ -20491,7 +20638,7 @@ void CGUnit_C::CreateUnitMount(BOOL force, int32_t updateCollisionBox) {
         this->m_worldModel->SetDiffuseTint(C3Vector(1.0f, 1.0f, 1.0f));
         this->m_worldModel->SetEmissiveTint(C3Vector(0.0f, 0.0f, 0.0f));
 
-        if ((this->m_obj->m_type & TYPE_PLAYER) && updateCollisionBox && !static_cast<CGPlayer_C*>(this)->UpdateMountedCollisionBox(modelData->m_mountHeight, force)) {
+        if ((this->m_obj->m_type & TYPE_PLAYER) && updateCollisionBox && !static_cast<CGPlayer_C*>(this)->UpdateMountedCollisionBox(modelData->mountHeight, force)) {
             this->Dismount();
         }
     }
@@ -20598,7 +20745,7 @@ void CGUnit_C::FootstepAnimEventHit(const C3Vector* position, int32_t left) {
 
     STORM_ASSERT(m_appearance->m_modelData);
 
-    if ((CWorld::enables & Enables::Enable_Footprints) && !(this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_FOOTPRINT_TRAIL_TEXTURES)) {
+    if ((CWorld::enables & Enables::Enable_Footprints) && !(this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::NO_FOOTPRINT_TRAIL_TEXTURES)) {
         float size[2];
         size[0] = 0.0f;
         size[1] = 0.0f;
@@ -20609,8 +20756,10 @@ void CGUnit_C::FootstepAnimEventHit(const C3Vector* position, int32_t left) {
         World::NewFootprint(textureId, size, position, this->GetFacing(), left == 0, this->m_terrainTypeId, activePlayer);
     }
 
-    if (this->m_appearance->m_modelData->m_footstepShakeSize) {
-        CGWorldFrame::GetActiveCamera()->AddShakeById(this->m_appearance->m_modelData->m_footstepShakeSize, position);
+    const CreatureModelRow* stockModel = CreatureLooks::Stock(this->m_appearance->m_displayInfo, this->m_appearance->m_modelData);
+
+    if (stockModel && stockModel->footstepShakeSize) {
+        CGWorldFrame::GetActiveCamera()->AddShakeById(stockModel->footstepShakeSize, position);
     }
 
 #if defined(WOWDECOMP_ASSERTIONS)
@@ -20619,7 +20768,7 @@ void CGUnit_C::FootstepAnimEventHit(const C3Vector* position, int32_t left) {
     }
 #endif
 
-    if (distanceSquared > FOOTSTEP_PARTICLE_MAX_DIST_SQ || (this->m_movement->m_flags & MOVEMENTFLAG_BACKWARD) || (this->m_appearance->m_modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::NO_FOOTPRINT_PARTICLES) || !CGUnit_C::s_showFootPrintParticles->m_intValue) {
+    if (distanceSquared > FOOTSTEP_PARTICLE_MAX_DIST_SQ || (this->m_movement->m_flags & MOVEMENTFLAG_BACKWARD) || (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::NO_FOOTPRINT_PARTICLES) || !CGUnit_C::s_showFootPrintParticles->m_intValue) {
         return;
     }
 
@@ -20638,7 +20787,7 @@ void CGUnit_C::FootstepAnimEventHit(const C3Vector* position, int32_t left) {
 
         float depth = liquidHeight - this->GetPosition().z;
 
-        if (this->m_movementData.m_collisionHeight * 0.5f <= depth) {
+        if (this->m_movement->m_collisionHeight * 0.5f <= depth) {
             return;
         }
 
@@ -20986,14 +21135,14 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
     float pitch;
 
     if (moveFlags & MOVEMENTFLAG_MOVE_MASK) {
-        uint32_t flags = this->m_movementData.m_flags;
+        uint32_t flags = this->m_movement->m_flags;
 
         if (flags & MOVEMENTFLAG_ASCENDING) {
             pitch = 0.78539819f;
         } else if (flags & MOVEMENTFLAG_DESCENDING) {
             pitch = -0.78539819f;
         } else {
-            pitch = this->m_movementData.GetPitch();
+            pitch = this->m_movement->GetPitch();
         }
     } else {
         pitch = 0.0f;
@@ -21002,19 +21151,19 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
     float basePitch = 0.0f;
     float targetPitch = pitch;
 
-    if (this->m_movementData.m_flags & MOVEMENTFLAG_STRAFE_MASK) {
+    if (this->m_movement->m_flags & MOVEMENTFLAG_STRAFE_MASK) {
         targetPitch = 0.0f;
     } else {
         basePitch = pitch;
     }
 
-    if ((moveFlags & MOVEMENTFLAG_BACKWARD) && (this->m_movementData.m_flags & MOVEMENTFLAG_ASCEND_DESCEND_MASK)) {
+    if ((moveFlags & MOVEMENTFLAG_BACKWARD) && (this->m_movement->m_flags & MOVEMENTFLAG_ASCEND_DESCEND_MASK)) {
         targetPitch = basePitch * -1.0f;
     }
 
     float facing = this->GetRenderFacing();
-    float facingDelta = facing - this->m_smoothFacing;
-    this->m_smoothFacing = facing;
+    float facingDelta = facing - this->m_facing->m_smoothFacing;
+    this->m_facing->m_smoothFacing = facing;
 
     if (facingDelta > PI) {
         facingDelta = facingDelta - TWO_PI;
@@ -21022,7 +21171,7 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
         facingDelta = facingDelta + TWO_PI;
     }
 
-    float pitchDelta = targetPitch - this->m_smoothSwimPitch;
+    float pitchDelta = targetPitch - this->m_facing->m_smoothSwimPitch;
 
     if (fabs(pitchDelta) >= 0.01f) {
         if (pitchDelta > PI) {
@@ -21039,23 +21188,23 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
             rate = 1.0f;
         }
 
-        float smoothed = pitchDelta * rate + this->m_smoothSwimPitch;
-        this->m_smoothSwimPitch = smoothed;
+        float smoothed = pitchDelta * rate + this->m_facing->m_smoothSwimPitch;
+        this->m_facing->m_smoothSwimPitch = smoothed;
 
         if (smoothed > PI) {
-            this->m_smoothSwimPitch = smoothed - TWO_PI;
+            this->m_facing->m_smoothSwimPitch = smoothed - TWO_PI;
         } else if (smoothed < -PI) {
-            this->m_smoothSwimPitch = smoothed + TWO_PI;
+            this->m_facing->m_smoothSwimPitch = smoothed + TWO_PI;
         }
     } else {
-        this->m_smoothSwimPitch = targetPitch;
+        this->m_facing->m_smoothSwimPitch = targetPitch;
     }
 
     float targetRoll;
 
     if (flying) {
         targetRoll = facingDelta / elapsed * -0.15f;
-        float rollDelta = targetRoll - this->m_smoothSwimRoll;
+        float rollDelta = targetRoll - this->m_facing->m_smoothSwimRoll;
         float rate = elapsed * HALF_PI;
 
         if (!(this->m_movement->m_flags & MOVEMENTFLAG_MOVE_MASK)) {
@@ -21068,14 +21217,14 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
             rate = 1.0f;
         }
 
-        float roll = rollDelta * rate + this->m_smoothSwimRoll;
+        float roll = rollDelta * rate + this->m_facing->m_smoothSwimRoll;
 
         if (roll < -0.78539819f) {
-            this->m_smoothSwimRoll = -0.78539819f;
+            this->m_facing->m_smoothSwimRoll = -0.78539819f;
         } else if (roll >= 0.78539819f) {
-            this->m_smoothSwimRoll = 0.78539819f;
+            this->m_facing->m_smoothSwimRoll = 0.78539819f;
         } else {
-            this->m_smoothSwimRoll = roll;
+            this->m_facing->m_smoothSwimRoll = roll;
         }
     } else {
         targetRoll = 0.0f;
@@ -21086,7 +21235,7 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
     }
 
     if (this->m_clientFlags2 & UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SMOOTH_SWIM_FACING) {
-        float yawDelta = facing - this->m_smoothFacingTarget;
+        float yawDelta = facing - this->m_facing->m_smoothFacingTarget;
 
         if (yawDelta > PI) {
             yawDelta = yawDelta - TWO_PI;
@@ -21105,13 +21254,13 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
             }
         }
 
-        this->m_smoothFacingTarget = CMath::normalizeangle0to2pi_(clamped * yawDelta + this->m_smoothFacingTarget);
+        this->m_facing->m_smoothFacingTarget = CMath::normalizeangle0to2pi_(clamped * yawDelta + this->m_facing->m_smoothFacingTarget);
     } else {
-        this->m_smoothFacingTarget = facing;
+        this->m_facing->m_smoothFacingTarget = facing;
     }
 
     C33Matrix rotation;
-    rotation.FromEulerAnglesZYX(-(TWO_PI - this->m_smoothFacingTarget), TWO_PI - this->m_smoothSwimPitch, this->m_smoothSwimRoll);
+    rotation.FromEulerAnglesZYX(-(TWO_PI - this->m_facing->m_smoothFacingTarget), TWO_PI - this->m_facing->m_smoothSwimPitch, this->m_facing->m_smoothSwimRoll);
     matrix->a0 = rotation.a0;
     matrix->a1 = rotation.a1;
     matrix->a2 = rotation.a2;
@@ -21134,12 +21283,12 @@ void CGUnit_C::ComputeSmoothedSwimMatrix(C44Matrix* matrix, float elapsed, int32
     matrix->d1 = position.y;
     matrix->d2 = position.z;
     uint32_t flags = this->m_clientFlags2 & ~UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SWIM_SMOOTHING;
-    flags |= fabs(this->m_smoothSwimPitch - targetPitch) > 0.01f ? UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SMOOTH_SWIM_PITCH : 0;
+    flags |= fabs(this->m_facing->m_smoothSwimPitch - targetPitch) > 0.01f ? UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SMOOTH_SWIM_PITCH : 0;
     this->m_clientFlags2 = flags;
-    flags |= fabs(this->m_smoothSwimRoll - targetRoll) <= 0.01f ? 0 : UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SMOOTH_SWIM_ROLL;
+    flags |= fabs(this->m_facing->m_smoothSwimRoll - targetRoll) <= 0.01f ? 0 : UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SMOOTH_SWIM_ROLL;
     this->m_clientFlags2 = flags;
 
-    if (fabs(this->m_smoothFacingTarget - facing) <= 0.01f) {
+    if (fabs(this->m_facing->m_smoothFacingTarget - facing) <= 0.01f) {
         this->m_clientFlags2 = flags;
     } else {
         this->m_clientFlags2 = flags | UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_SMOOTH_SWIM_FACING;
@@ -21394,7 +21543,7 @@ BOOL CGUnit_C::CanPlayEmoteAnim() {
         return FALSE;
     }
 
-    uint32_t flags = this->m_movementData.m_flags;
+    uint32_t flags = this->m_movement->m_flags;
 
     if ((flags & MOVEMENTFLAG_FALLING) && (flags & MOVEMENTFLAG_FALLING_FAR)) {
         return FALSE;
@@ -21459,7 +21608,7 @@ void CGUnit_C::TrackingStopMove(uint32_t time) {
 
     if (CGInputControl::GetActive()->CanControl(this) && (this->m_movement->m_flags & MOVEMENTFLAG_MOVE_MASK)) {
         CGUnit_C::s_trackingFlags |= TRACKING_FLAG_SELF_MOVE;
-        this->m_movementData.OnMoveStopLocal(time);
+        this->m_movement->OnMoveStopLocal(time);
         CGInputControl::GetActive()->UpdateMoveStopped();
         CGUnit_C::s_trackingFlags &= ~TRACKING_FLAG_SELF_MOVE;
     }
@@ -21570,7 +21719,7 @@ bool CGPlayer_C::ClickToMove(int32_t type, const WOWGUID* guid, const C3Vector* 
 
     CGUnit_C::s_trackingType = type;
     s_trackingLastTime = OsGetAsyncTimeMs();
-    s_trackingStartPosition = this->m_movementData.GetPosition(this->GetPosition());
+    s_trackingStartPosition = this->m_movement->GetPosition(this->GetPosition());
     CGUnit_C::s_trackingDirection = facing;
     CGUnit_C::s_trackingGUID = *guid;
     CGUnit_C::s_trackingPosition = *position;
@@ -21580,7 +21729,7 @@ bool CGPlayer_C::ClickToMove(int32_t type, const WOWGUID* guid, const C3Vector* 
     CGUnit_C::s_unknown_CA11D0 = 0.0f;
 
     if (0.0f == s_forcedRunSpeed) {
-        s_forcedRunSpeed = this->m_movementData.m_runSpeed;
+        s_forcedRunSpeed = this->m_movement->m_runSpeed;
     }
 
     if ((this->GetClientStandState() != UNIT_STANDING) && (this->m_obj->m_type & TYPE_PLAYER)) {
@@ -21870,7 +22019,7 @@ bool CGUnit_C::HandleTrackingPitch(float targetZ, float z, float pitch, float ma
     int32_t liquidType;
     int32_t liquidFlags;
 
-    if (z < targetZ && World::QueryObjectLiquid(this->m_worldObject, &liquidType, &targetZ, &liquidFlags) && targetZ > z && fabs(targetZ - z - this->m_movementData.m_collisionHeight * 0.75f) < 0.001f) {
+    if (z < targetZ && World::QueryObjectLiquid(this->m_worldObject, &liquidType, &targetZ, &liquidFlags) && targetZ > z && fabs(targetZ - z - this->m_movement->m_collisionHeight * 0.75f) < 0.001f) {
         if (0.0f != this->GetPitch()) {
             EnableTrackingPitch(time, 0.0f);
             this->TrackingSetPitch(time, 0.0f);
@@ -21881,7 +22030,7 @@ bool CGUnit_C::HandleTrackingPitch(float targetZ, float z, float pitch, float ma
 
     CGInputControl::GetActive()->ToggleControlBit(INPUT_TRACKING_PITCH, 1, time, 0);
 
-    float current = this->m_movementData.GetPitch();
+    float current = this->m_movement->GetPitch();
 
     if (fabs(pitch - current) < 0.001f) {
         return false;
@@ -21960,7 +22109,7 @@ void CGUnit_C::HandleTracking(float drunkness, float turnOffset) {
 
         case TRACKTYPE_MOVE:
         case TRACKTYPE_ATTACK:
-            target = this->m_movementData.GetPosition(CGUnit_C::s_trackingPosition);
+            target = this->m_movement->GetPosition(CGUnit_C::s_trackingPosition);
             break;
 
         default: {
@@ -21986,7 +22135,7 @@ void CGUnit_C::HandleTracking(float drunkness, float turnOffset) {
     }
 
     C3Vector position = this->GetPosition();
-    C3Vector start = this->m_movementData.GetPosition(s_trackingStartPosition);
+    C3Vector start = this->m_movement->GetPosition(s_trackingStartPosition);
     s_trackingStartPosition = this->GetRawPosition();
 
     float dx = position.x - target.x;
@@ -22140,7 +22289,7 @@ void CGUnit_C::HandleTracking(float drunkness, float turnOffset) {
             dir.Normalize();
 
             if (fabs((dir.y + dir.x) * 0.0f + dir.z) > s_flightAngleCos) {
-                this->m_movementData.OnFlightLocal(time, 1);
+                this->m_movement->OnFlightLocal(time, 1);
                 CGUnit_C::s_flightStatusTime = time;
                 return;
             }
@@ -22149,10 +22298,10 @@ void CGUnit_C::HandleTracking(float drunkness, float turnOffset) {
 
     float speed;
 
-    if (this->m_movementData.m_flags & MOVEMENTFLAG_WALKING) {
-        speed = this->m_movementData.m_walkSpeed;
+    if (this->m_movement->m_flags & MOVEMENTFLAG_WALKING) {
+        speed = this->m_movement->m_walkSpeed;
     } else {
-        speed = this->m_movementData.m_runSpeed;
+        speed = this->m_movement->m_runSpeed;
     }
 
     BOOL canMove = (!pitching || !overshoot) && this->CGUnit::CanMove() && this->IsActiveMover() && this->m_unit->unitFieldHealth > 0 && !this->CGUnit::IsOnSpline() && !this->AnimSuppressesMovement();
@@ -22295,6 +22444,11 @@ const SpellVisualRec* CGUnit_C::GetAppropriateSpellVisual(const SpellRec* spellR
     const SpellVisualRec* weapon = nullptr;
     const SpellVisualRec* base;
     const SpellVisualRec* primary = nullptr;
+
+    // A spell of a newer visual is played from its own rows: neither an other visual nor the one of the weapon.
+    if (NewerVisuals::Of(spellRec)) {
+        return nullptr;
+    }
 
     if (visualId) {
         if (ViolenceGetLevel() < VIOLENCELEVEL_HIGH && lowViolenceVisualId) {
@@ -22599,13 +22753,13 @@ void CGUnit_C::HandleScaleUpdate(float scale) {
     if (mountDisplayId <= 0 || !(this->m_obj->m_type & TYPE_PLAYER)) {
         updated = this->UpdateUnitCollisionBox(growing, 0);
     } else {
-        CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(mountDisplayId);
+        const CreatureDisplayRow* displayRec = CreatureLooks::FindDisplay(mountDisplayId);
 
         if (displayRec) {
-            CreatureModelDataRec* modelRec = g_creatureModelDataDB.GetRecord(displayRec->m_modelID);
+            const CreatureModelRow* modelRec = CreatureLooks::ModelOf(*displayRec);
 
             if (modelRec) {
-                updated = static_cast<CGPlayer_C*>(this)->UpdateMountedCollisionBox(modelRec->m_mountHeight, growing);
+                updated = static_cast<CGPlayer_C*>(this)->UpdateMountedCollisionBox(modelRec->mountHeight, growing);
             }
         }
     }
@@ -22785,13 +22939,14 @@ void CGUnit_C::OnReceiveMirrorImageDataFromServer(CDataStore* msg) {
             }
         }
     } else if (this->m_appearance->m_displayInfoExtra) {
-        this->m_appearance->m_characterComponent = CCharacterComponent::AllocComponent();
         const char* textureName = this->GetDisplayBakeName();
         STORM_ASSERT(textureName);
 
         if (!textureName || !*textureName) {
             return;
         }
+
+        this->m_appearance->m_characterComponent = CCharacterComponent::AllocComponent();
 
         const CreatureDisplayInfoExtraRec* extra = this->m_appearance->m_displayInfoExtra;
         data.preferences.m_raceID = extra->m_DisplayRaceID;

@@ -10,7 +10,7 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "game/data/db/DBClient.h"
-#include "game/data/records/CreatureDisplayInfoRec.h"
+#include "game/data/tables/CreatureLooks.h"
 #include "game/data/records/CreatureModelDataRec.h"
 #include "game/world/buildings/BuildingData.h"
 #include "game/world/lighting/DayNight.h"
@@ -114,9 +114,9 @@ bool TerrainCheckSizes(const char* file, float x, float y, float z, uint32_t cou
     const int32_t cellX = CMath::fint_((HALF_WORLD_SIZE - place.x) * OO_COORD_TO_SUBCHUNK - 0.5f);
     CMapArea* const area = CMap::GetAreaForCell(cellY, cellX);
     CMapChunk* const chunk = area && !area->asyncObject ? area->GetChunkForCell(cellY, cellX) : nullptr;
-    const CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecord(PROBE_DISPLAY);
-    const CreatureModelDataRec* modelData = display ? g_creatureModelDataDB.GetRecord(display->m_modelID) : nullptr;
-    CM2Model* model = modelData ? World::s_m2Scene->CreateModel(modelData->m_ModelName, 0) : nullptr;
+    const CreatureDisplayRow* display = CreatureLooks::FindDisplay(PROBE_DISPLAY);
+    const CreatureModelRow* modelData = display ? CreatureLooks::ModelOf(*display) : nullptr;
+    CM2Model* model = modelData ? World::s_m2Scene->CreateModel(modelData->modelName, 0) : nullptr;
 
     if (!chunk || !model) {
         printf("sizes: %s: no ground under the place, or no model for the probe\n", file);

@@ -18,6 +18,20 @@ Formats::Table<LiquidObjectRow> g_liquidObjectTable;
 Formats::Table<LiquidMaterialRow> g_liquidMaterialTable;
 Formats::Table<GroundEffectTextureRow> g_groundEffectTextureTable;
 Formats::Table<GroundEffectDoodadRow> g_groundEffectDoodadTable;
+Formats::Table<CreatureModelRow> g_creatureModelTable;
+Formats::Table<CreatureDisplayRow> g_creatureDisplayTable;
+Formats::Table<CreatureDisplayGeosetRow> g_creatureDisplayGeosetTable;
+Formats::Table<SpellVisualRow> g_spellVisualTable;
+Formats::Table<SpellVisualKitRow> g_spellVisualKitTable;
+Formats::Table<SpellVisualKitModelAttachRow> g_spellVisualKitModelAttachTable;
+Formats::Table<SpellVisualEffectNameRow> g_spellVisualEffectNameTable;
+Formats::Table<SpellVisualEventRow> g_spellVisualEventTable;
+Formats::Table<SpellVisualKitEffectRow> g_spellVisualKitEffectTable;
+Formats::Table<SpellVisualMissileRow> g_spellVisualMissileTable;
+Formats::Table<SpellVisualAnimRow> g_spellVisualAnimTable;
+Formats::Table<SpellProceduralEffectRow> g_spellProceduralEffectTable;
+Formats::Table<SoundKitRow> g_soundKitTable;
+Formats::Table<SoundKitEntryRow> g_soundKitEntryTable;
 
 namespace {
 
@@ -119,5 +133,34 @@ void ClientTables::Load() {
     LoadTable(g_liquidMaterialTable, locale);
     LoadTable(g_groundEffectTextureTable, locale);
     LoadTable(g_groundEffectDoodadTable, locale);
+    LoadTable(g_creatureModelTable, locale, true, TableRules::NewerWins<CreatureModelRow>());
+    LoadTable(g_creatureDisplayTable, locale, true, TableRules::NewerWins<CreatureDisplayRow>());
+    LoadTable(g_creatureDisplayGeosetTable, locale);
+    // The newer visuals of spells, from their newer files alone. Without SpellVisual.db2 no spell names a newer
+    // visual, and none of the others is read.
+    LoadTable(g_spellVisualTable, locale, false, {});
+    g_spellVisualKitTable = {};
+    g_spellVisualKitModelAttachTable = {};
+    g_spellVisualEffectNameTable = {};
+    g_spellVisualEventTable = {};
+    g_spellVisualKitEffectTable = {};
+    g_spellVisualMissileTable = {};
+    g_spellVisualAnimTable = {};
+    g_spellProceduralEffectTable = {};
+    g_soundKitTable = {};
+    g_soundKitEntryTable = {};
+
+    if (!g_spellVisualTable.Rows().empty()) {
+        LoadTable(g_spellVisualKitTable, locale, false, {});
+        LoadTable(g_spellVisualKitModelAttachTable, locale, false, {});
+        LoadTable(g_spellVisualEffectNameTable, locale, false, {});
+        LoadTable(g_spellVisualEventTable, locale, false, {});
+        LoadTable(g_spellVisualKitEffectTable, locale, false, {});
+        LoadTable(g_spellVisualMissileTable, locale, false, {});
+        LoadTable(g_spellVisualAnimTable, locale, false, {});
+        LoadTable(g_spellProceduralEffectTable, locale, false, {});
+        LoadTable(g_soundKitTable, locale, false, {});
+        LoadTable(g_soundKitEntryTable, locale, false, {});
+    }
 }
 

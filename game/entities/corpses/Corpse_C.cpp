@@ -1,3 +1,4 @@
+#include "game/data/tables/CreatureLooks.h"
 #include "game/entities/corpses/Corpse_C.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/models/M2Model.h"
@@ -78,13 +79,13 @@ void CGCorpse_C::PostInit(uint32_t time, const CClientObjCreate& create, bool re
 
     CM2Model* model = this->m_worldModel;
     BOOL useComponent = 1;
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->m_corpse->m_corpseFieldDisplayId);
-    CreatureModelDataRec* modelData = nullptr;
+    const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(this->m_corpse->m_corpseFieldDisplayId);
+    const CreatureModelRow* modelData = nullptr;
 
     if (displayInfo) {
-        modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
+        modelData = CreatureLooks::ModelOf(*displayInfo);
 
-        if (modelData && !(modelData->m_flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL)) {
+        if (modelData && !(modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL)) {
             useComponent = 0;
         }
     }
@@ -200,9 +201,9 @@ const char* CGCorpse_C::GetPortraitTexture() const {
         return nullptr;
     }
 
-    CreatureDisplayInfoRec* rec = g_creatureDisplayInfoDB.GetRecord(displayId);
+    const CreatureDisplayRow* rec = CreatureLooks::FindDisplay(displayId);
 
-    return rec ? rec->m_portraitTextureName : nullptr;
+    return rec ? rec->portraitTextureName : nullptr;
 }
 
 BOOL CGCorpse_C::ShouldFadeout() {
@@ -220,13 +221,13 @@ uint32_t CGCorpse_C::GetFactionTemplate() const {
 }
 
 float CGCorpse_C::GetDisplayScale() const {
-    CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(this->m_corpse->m_corpseFieldDisplayId);
+    const CreatureDisplayRow* displayRec = CreatureLooks::FindDisplay(this->m_corpse->m_corpseFieldDisplayId);
 
     if (displayRec) {
-        CreatureModelDataRec* modelRec = g_creatureModelDataDB.GetRecord(displayRec->m_modelID);
+        const CreatureModelRow* modelRec = CreatureLooks::ModelOf(*displayRec);
 
         if (modelRec) {
-            return modelRec->m_modelScale * displayRec->m_creatureModelScale;
+            return modelRec->modelScale * displayRec->modelScale;
         }
     }
 
@@ -342,6 +343,18 @@ int32_t CGCorpse_C::CorpseDynamicFlagUpdateHandler(WOWGUID guid, uint32_t fieldO
     return 1;
 }
 
+C3Vector CGCorpse_C::GetPosition() const {
+    return this->m_passenger.GetPosition(this->m_passenger.m_position);
+}
+
+C3Vector CGCorpse_C::GetRawPosition() const {
+    return this->m_passenger.m_position;
+}
+
+uint64_t CGCorpse_C::GetTransportGUID() const {
+    return this->m_passenger.GetTransportGUID().m_guid;
+}
+
 float CGCorpse_C::GetFacing() const {
     return this->m_passenger.GetFacing();
 }
@@ -381,21 +394,21 @@ int32_t CGCorpse_C::GetModelFileName(const char** name) const {
     }
 
     uint32_t displayId = this->m_corpse->m_corpseFieldDisplayId;
-    CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecord(displayId);
+    const CreatureDisplayRow* display = CreatureLooks::FindDisplay(displayId);
 
     if (!display) {
         SysMsgPrintf(SYSMSG_WARNING, SYSMSG_FILTER_MODELS, "INVALIDPLAYERDISPLAYID|%d|%d|%d", displayId, this->m_corpse->m_corpseFieldBytes1[1], this->m_corpse->m_corpseFieldBytes1[2]);
         return 0;
     }
 
-    CreatureModelDataRec* model = g_creatureModelDataDB.GetRecord(display->m_modelID);
+    const CreatureModelRow* model = CreatureLooks::ModelOf(*display);
 
     if (!model) {
-        SysMsgPrintf(SYSMSG_WARNING, SYSMSG_FILTER_MODELS, "INVALIDPLAYERMODELRECORD|%d|%d|%d", display->m_modelID, this->m_corpse->m_corpseFieldBytes1[1], this->m_corpse->m_corpseFieldBytes1[2]);
+        SysMsgPrintf(SYSMSG_WARNING, SYSMSG_FILTER_MODELS, "INVALIDPLAYERMODELRECORD|%d|%d|%d", display->modelId, this->m_corpse->m_corpseFieldBytes1[1], this->m_corpse->m_corpseFieldBytes1[2]);
         return 0;
     }
 
-    *name = model->m_ModelName;
+    *name = model->modelName;
     return *name != nullptr;
 }
 

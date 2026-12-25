@@ -803,7 +803,9 @@ void CheckSunMaps() {
     frame.frame.groundToView = TurnedView(310.5, -120.25, 44.0, 0.7, -0.3);
     frame.frame.light.sunDirection = { -0.62f, -0.62f, -0.481f };
     PassSettings settings;
-    const SunMapValues values;
+    // The squares as the splits alone make them: CheckSoftEdge tries the width of the edges.
+    SunMapValues values;
+    values.softEdge = 0.0f;
     SunMaps maps;
     SunMapPicture picture;
 
@@ -1101,9 +1103,16 @@ void CheckSunMaps() {
             SunMaps made;
             const bool planned = PlanSunMaps(any, wide, settings, values, {}, made) && made.count == 4 && AllFinite(made);
             Expect(planned, "a plan of numbers for any sun and any view");
+            SunMaps soft;
+            const bool softPlanned = PlanSunMaps(any, wide, settings, SunMapValues(), {}, soft) && soft.count == 4 && AllFinite(soft);
+            Expect(softPlanned, "a plan with a width for any sun and any view");
 
             for (uint32_t i = 0; planned && i < made.count; i++) {
                 ExpectOf(SunMapCovers(any, wide, settings, made.maps[i].groundToMap, i, made.count, made.maps[i].nearest, made.maps[i].farthest), "a map covers for any sun and any view", i);
+            }
+
+            for (uint32_t i = 0; softPlanned && i < soft.count; i++) {
+                ExpectOf(SunMapCovers(any, wide, settings, soft.maps[i].groundToMap, i, soft.count, soft.maps[i].nearest, soft.maps[i].farthest), "a map with a width covers for any sun and any view", i);
             }
         }
     }
@@ -1235,6 +1244,190 @@ void CheckSunMaps() {
         Expect(!shifted(2, depthLeft + 0.5 * normalMargin * deep), "half the margin of the normal is not enough at the far end of the depths");
         Expect(!shifted(2, depthLeft + normalMargin * deep + 1.0e-3), "a corner past the far end of the depths is not held");
     }
+}
+
+/// The width of the edge of a straight shadow in map @p index, 10 to 90 percent, in texels: the points of the block of the
+/// mask, spread as its program does and read through a filter that compares, over a map whose texels are whole in the shadow
+/// or whole out of it. Mean over some ways the edge may lie.
+double EdgeInTexels(const Bytes& mask, uint32_t index, uint32_t size) {
+    constexpr uint32_t POINTS = 32;
+    constexpr uint32_t WAYS = 5;
+    constexpr double FARTHEST = 6.0;
+    constexpr double STEP = 0.1;
+    std::array<std::array<double, 2>, POINTS> points;
+
+    for (uint32_t i = 0; i < POINTS; i++) {
+        for (uint32_t side = 0; side < 2; side++) {
+            points[i][side] = static_cast<double>(FloatAt(mask, 30 + i / 2, (i % 2) * 2 + side)) * 4.0 / (index + 1.0) * size;
+        }
+    }
+
+    double sum = 0.0;
+
+    for (uint32_t way = 0; way < WAYS; way++) {
+        const double turn = (0.1 + 0.3 * way);
+        const double x = std::cos(turn);
+        const double y = std::sin(turn);
+        const auto lit = [&](double column, double line) { return (column + 0.5) * x + (line + 0.5) * y >= 0.13 * way ? 1.0 : 0.0; };
+        double before = 0.0;
+        double low = -FARTHEST;
+        double high = FARTHEST;
+
+        for (double from = -FARTHEST; from < FARTHEST; from += STEP) {
+            double light = 0.0;
+            uint32_t reads = 0;
+
+            for (double along = 0.0; along < 20.0; along += 0.77) {
+                for (const std::array<double, 2>& point : points) {
+                    const double column = from * x - along * y + point[0] - 0.5;
+                    const double line = from * y + along * x + point[1] - 0.5;
+                    const double left = std::floor(column);
+                    const double top = std::floor(line);
+                    const double right = column - left;
+                    const double under = line - top;
+                    light += (lit(left, top) * (1.0 - right) + lit(left + 1.0, top) * right) * (1.0 - under) + (lit(left, top + 1.0) * (1.0 - right) + lit(left + 1.0, top + 1.0) * right) * under;
+                    reads++;
+                }
+            }
+
+            light /= reads;
+            low = before < 0.1 && light >= 0.1 ? from - STEP * (light - 0.1) / (light - before) : low;
+            high = before < 0.9 && light >= 0.9 ? from - STEP * (light - 0.9) / (light - before) : high;
+            before = light;
+        }
+
+        sum += high - low;
+    }
+
+    return sum / WAYS;
+}
+
+/// Whether two plans give the draws and the readers the same numbers.
+bool SamePlan(const SunMaps& a, const SunMaps& b) {
+    bool same = a.count == b.count && a.size == b.size;
+
+    for (uint32_t i = 0; same && i < a.count; i++) {
+        same = a.maps[i].groundToMap.m == b.maps[i].groundToMap.m && a.maps[i].viewToMap.m == b.maps[i].viewToMap.m && a.maps[i].halfSide == b.maps[i].halfSide && a.maps[i].slopeBias == b.maps[i].slopeBias;
+    }
+
+    return same;
+}
+
+void CheckSoftEdge() {
+    const PassView tangents = { 0.9f, 0.5f };
+    SceneFrame frame = SomeFrame();
+    frame.frame.groundToView = TurnedView(310.5, -120.25, 44.0, 0.7, -0.3);
+    frame.frame.light.sunDirection = { -0.62f, -0.62f, -0.481f };
+    SunMapValues asTheProgram;
+    asTheProgram.softEdge = 0.0f;
+    printf("width of the edges, in the units of the view, as the program does and with the default of %.2f\n", SunMapValues().softEdge);
+
+    // The points are counted in texels: one size tells the width in texels at all of them.
+    std::array<double, MAX_SHADOW_MAPS> edgeTexels;
+    {
+        SunMaps maps;
+        Bytes mask(SHADOW_MASK_BYTES);
+        Expect(PlanSunMaps(frame, tangents, PassSettings(), asTheProgram, {}, maps) && FillShadowMask(frame, PassSettings(), maps.shadows, mask), "the points of the mask");
+
+        for (uint32_t i = 0; i < MAX_SHADOW_MAPS; i++) {
+            edgeTexels[i] = EdgeInTexels(mask, i, 2048);
+        }
+    }
+
+    for (uint32_t count = 1; count <= MAX_SHADOW_MAPS; count++) {
+        for (const uint32_t size : { 512u, 1024u, 2048u, 4096u }) {
+            PassSettings settings;
+            settings.shadowMaps = count;
+            settings.shadowTextureSize = size;
+            SunMaps plain;
+            SunMaps wide;
+            Bytes mask(SHADOW_MASK_BYTES);
+            Bytes plainMask(SHADOW_MASK_BYTES);
+            Expect(PlanSunMaps(frame, tangents, settings, asTheProgram, {}, plain) && PlanSunMaps(frame, tangents, settings, SunMapValues(), {}, wide) && wide.count == count
+                && FillShadowMask(frame, settings, wide.shadows, mask) && FillShadowMask(frame, settings, plain.shadows, plainMask), "the plans with and without a width");
+            Expect(std::equal(mask.begin() + 30 * ROW, mask.end(), plainMask.begin() + 30 * ROW), "the points of the program stay as they are");
+            printf("  %u of %4u:", count, size);
+
+            for (uint32_t i = 0; i < count; i++) {
+                const SunMap& map = wide.maps[i];
+                const uint32_t at = count * 100000 + size * 10 + i;
+                const double edge = edgeTexels[i] * map.texel;
+                const bool grown = map.halfSide > plain.maps[i].halfSide;
+                printf("  to %.0f: %.3f %.3f", map.farthest, plain.maps[i].edge, edge);
+                ExpectOf(std::abs(edge - map.edge) < 0.04 * map.edge, "the edge is as wide as the map says", at);
+                ExpectOf(edge > 0.22 * 0.96 && (!grown || edge < 0.22 * 1.04), "a larger square gives the width that is asked for", at);
+                ExpectOf(grown == (plain.maps[i].edge < 0.2199f) && map.halfSide >= plain.maps[i].halfSide && map.farthest == plain.maps[i].farthest && map.depthRange == plain.maps[i].depthRange,
+                    "only a map whose edge is too narrow is made larger", at);
+                // What the points and the filter read beside the part of the view is still in the square, and the bias follows the texel.
+                const Held held = HeldCorners(frame.frame.groundToView, tangents, map);
+                const double reach = std::max(4.0 / (i + 1), 1.41421356) + 0.5;
+                ExpectOf(map.covers && SunMapCovers(frame, tangents, settings, map.groundToMap, i, count, map.nearest, map.farthest)
+                    && held.side + 2.0 * (reach + 1.0) / size + (0.1 + 0.01 * map.farthest) / map.halfSide <= (i + 1 == count ? 0.8 : 1.0) + 1.0e-5, "a larger square keeps the margins of the readers", at);
+                ExpectOf(std::abs(map.slopeBias - std::max(1.41421356 + 0.5, reach - 0.1 / (2.0 * map.halfSide / size))) < 1.0e-3, "the slope bias is that of the larger texel", at);
+            }
+
+            printf("\n");
+
+            // Another width, and what is no width.
+            SunMapValues other;
+            other.softEdge = 0.5f;
+            SunMaps wider;
+            Expect(PlanSunMaps(frame, tangents, settings, other, {}, wider) && std::all_of(wider.maps.begin(), wider.maps.begin() + count, [](const SunMap& map) { return map.edge > 0.499f; }), "a wider edge");
+            other.softEdge = -1.0f;
+            Expect(PlanSunMaps(frame, tangents, settings, other, {}, wider) && SamePlan(wider, plain), "a width under 0 is none");
+
+            // Five points: nothing changes.
+            settings.shadowSoft = false;
+            SunMaps hard;
+            Expect(PlanSunMaps(frame, tangents, settings, asTheProgram, {}, hard) && PlanSunMaps(frame, tangents, settings, SunMapValues(), {}, wider) && SamePlan(wider, hard), "the width is for the soft shadows alone");
+        }
+    }
+
+    // While the eye moves and turns, the larger squares keep their size to the last bit and move by whole texels.
+    for (const uint32_t size : { 2048u, 4096u }) {
+        PassSettings settings;
+        settings.shadowTextureSize = size;
+        SunMaps first;
+        Expect(PlanSunMaps(frame, tangents, settings, SunMapValues(), {}, first), "the plan of a view that will move");
+
+        for (uint32_t step = 1; step <= 8; step++) {
+            SceneFrame moved = frame;
+            moved.frame.groundToView = TurnedView(310.5 + 1.37 * step, -120.25 - 0.81 * step, 44.0 + 0.3 * step, 0.7 + 0.6 * step, -0.3 + 0.05 * step);
+            SunMaps after;
+            Expect(PlanSunMaps(moved, tangents, settings, SunMapValues(), {}, after), "the plan of a view that moved, with a width");
+
+            for (uint32_t i = 0; i < first.count; i++) {
+                ExpectOf(after.maps[i].halfSide == first.maps[i].halfSide && after.maps[i].texel == first.maps[i].texel && after.maps[i].depthRange == first.maps[i].depthRange
+                    && after.maps[i].slopeBias == first.maps[i].slopeBias, "a larger square keeps its size while the eye moves and turns", size * 10 + i);
+
+                for (uint32_t side = 0; side < 2; side++) {
+                    const double texels = (static_cast<double>(after.maps[i].groundToMap.m[12 + side]) - first.maps[i].groundToMap.m[12 + side]) * size * 0.5;
+                    ExpectOf(std::abs(texels - std::round(texels)) < 0.03, "a larger square moves by whole texels", size * 10 + i);
+                }
+            }
+        }
+    }
+
+    // The width is held, and has to be a number.
+    SunMapValues values;
+    SunMaps most;
+    SunMaps held;
+    values.softEdge = LARGEST_SOFT_EDGE;
+    Expect(PlanSunMaps(frame, tangents, PassSettings(), values, {}, most), "the largest width");
+    values.softEdge = 1.0e9f;
+    Expect(PlanSunMaps(frame, tangents, PassSettings(), values, {}, held) && SamePlan(held, most), "a width past the largest is held");
+
+    for (const float none : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity() }) {
+        values.softEdge = none;
+        Expect(!PlanSunMaps(frame, tangents, PassSettings(), values, {}, held) && held.count == 0, "a width that is no number");
+    }
+
+    // A map of the caller keeps its square, and says the edge its own texel gives.
+    SunMaps plain;
+    Expect(PlanSunMaps(frame, tangents, PassSettings(), asTheProgram, {}, plain), "the plan of a map to keep");
+    const OwnSunMap own = { true, plain.maps[0].groundToMap, plain.maps[0].farthest, plain.size };
+    Expect(PlanSunMaps(frame, tangents, PassSettings(), SunMapValues(), { &own, 1 }, held) && held.maps[0].given && held.maps[0].covers && Near(held.maps[0].halfSide, plain.maps[0].halfSide)
+        && Near(held.maps[0].edge, plain.maps[0].edge) && held.maps[1].halfSide > plain.maps[1].halfSide, "a kept map is not made larger");
 }
 
 void CheckSunCasters() {
@@ -1568,6 +1761,7 @@ uint32_t RunPassChecks() {
     CheckOcclusionRecords();
     CheckMask();
     CheckSunMaps();
+    CheckSoftEdge();
     CheckSunCasters();
     CheckLamps();
     CheckPrepassChoice();

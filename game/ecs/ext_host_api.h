@@ -8,9 +8,10 @@ extern "C" {
 #endif
 
 /*
- * For the one DLL the client loads by itself: WarcraftXL.dll, in the folder of the executable. It is optional. It
+ * For the one DLL the client loads by itself: WarcraftXL64.dll, in the folder of the executable. It is optional. It
  * gets this table once, in ext_host_start, and loads the extensions (ext_api.h) with it: where they are, their
  * manifests, their order and their settings are its own business.
+ * The 64 of its name leaves WarcraftXL.dll to a 32-bit client that shares the folder.
  *
  * Every function of the table is called on the main thread, the one that calls ext_host_start; from another thread it
  * does nothing and answers null or 0. One exception: in_host_code answers for the thread that calls it. The `log` of

@@ -11,9 +11,9 @@
 namespace TableRules {
 
 /**
- * The rule of every table of the client: for an id both files have the row of the newer file wins, column by column.
- * A column the newer file has comes from it; one it lacks keeps the value of the row of the 3.3.5 file. A row only
- * one file has is the row of that file.
+ * Where the data has a newer file it is used: for an id both files have, the id finds the row of the newer file, as
+ * that file has it. Nothing of the row of the 3.3.5 file is put into it; that row is kept apart, whole, for who needs
+ * what only the 3.3.5 file says. A row only one file has is the row of that file.
  */
 template <class Row>
 Formats::TableRule<Row> NewerWins() {

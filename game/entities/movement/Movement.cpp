@@ -383,6 +383,8 @@ int32_t MovementIdleMoveUnits(const void* data, void* param) {
         globals->SetLastUpdateTime(now);
     }
 
+    // Transports, units and the events of the active mover are done: the place of every object is written.
+    Ecs::PublishTransforms();
     Ecs::RunPhase(Ecs::PHASE_AFTER_MOVE);
     return 1;
 }

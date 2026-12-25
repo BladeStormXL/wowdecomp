@@ -84,6 +84,7 @@ add_library(DB STATIC
     data/db/WowClientDB.cpp
     data/db/sdbItemSubclass.cpp
     data/tables/ClientTables.cpp
+    data/tables/CreatureLooks.cpp
 )
 
 target_include_directories(DB
@@ -196,6 +197,7 @@ add_library(Magic STATIC
     spells/Spell.cpp
     spells/SpellCast.cpp
     spells/SpellTable.cpp
+    spells/NewerVisuals.cpp
     spells/SpellVisuals.cpp
     spells/SpellVisuals_CVar.cpp
     spells/Spell_C.cpp

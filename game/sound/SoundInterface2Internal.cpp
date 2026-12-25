@@ -8,7 +8,11 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/storm/storm.h"
 #include "engine/math/crandom.h"
+#include <deque>
+#include <string>
+#include "engine/services/WorldFileNames.h"
 #include "game/data/db/DBClient.h"
+#include "game/data/tables/ClientTables.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/sound/SoundInterface2ZoneSounds.h"
 #include "game/ui/pvp/CGWorldStateInfo.h"
@@ -409,6 +413,125 @@ int32_t SI2::LookupSoundKitId(const char* name) {
     return lookup->m_soundKitId;
 }
 
+static uint32_t s_newerSoundKits;
+static uint32_t s_newerSoundKitsReplaced;
+static uint32_t s_newerSoundKitsWithoutFile;
+static uint32_t s_newerSoundFilesLeftOut;
+static std::deque<std::string> s_newerSoundKitNames;
+
+bool SI2::SoundKitExists(int32_t soundKitId) {
+    return SI2::GetSoundKitDef(soundKitId) != nullptr;
+}
+
+void SI2::NewerSoundKitCounts(uint32_t* kits, uint32_t* replaced, uint32_t* withoutFile, uint32_t* filesLeftOut) {
+    *kits = s_newerSoundKits;
+    *replaced = s_newerSoundKitsReplaced;
+    *withoutFile = s_newerSoundKitsWithoutFile;
+    *filesLeftOut = s_newerSoundFilesLeftOut;
+}
+
+/**
+ * The sounds of the newer table (SoundKit, with its files in SoundKitEntry), each made from its own rows. A sound
+ * whose id the newer table has is the newer one, whole; the others stay those of the 3.3.5 file. A newer sound without
+ * any file is no sound: it replaces nothing and is not there. A newer sound keeps its first ten files, the number a
+ * sound of this client holds. Of its flags the three both files say the same way are kept: looping, varied pitch,
+ * varied volume. Its SoundKitAdvanced row is not read.
+ */
+static void AddNewerSoundKits() {
+    constexpr uint32_t KEPT_FLAGS = SoundKitRow::FLAG_LOOPING | SoundKitRow::FLAG_VARY_PITCH | SoundKitRow::FLAG_VARY_VOLUME;
+    // The sounds are held in an array by their id. The ids of the known files stay under 400000: a row far beyond is
+    // of a damaged file, and is left out.
+    constexpr uint32_t MAX_ID = 0x3FFFFF;
+    const std::span<const SoundKitRow> kits = g_soundKitTable.Rows();
+
+    if (kits.empty()) {
+        return;
+    }
+
+    uint32_t count = s_soundKitDefs.Count();
+
+    for (const SoundKitRow& kit : kits) {
+        if (kit.id >= count && kit.id <= MAX_ID) {
+            count = kit.id + 1;
+        }
+    }
+
+    const uint32_t before = s_soundKitDefs.Count();
+
+    if (count > before) {
+        s_soundKitDefs.SetCount(count);
+        memset(s_soundKitDefs.Ptr() + before, 0, sizeof(SOUNDKITDEF*) * (count - before));
+    }
+
+    std::vector<SOUNDKITDEF*> made(count, nullptr);
+
+    for (const SoundKitRow& kit : kits) {
+        if (!kit.id || kit.id >= count || made[kit.id]) {
+            continue;
+        }
+
+        SOUNDKITDEF* def = new (SMemAlloc(sizeof(SOUNDKITDEF), __FILE__, __LINE__, 0)) SOUNDKITDEF();
+        def->m_flags = kit.flags & KEPT_FLAGS;
+        def->m_name = s_newerSoundKitNames.emplace_back("SoundKit " + std::to_string(kit.id)).c_str();
+        def->m_minDistance = kit.minDistance;
+        def->m_distanceCutoff = kit.distanceCutoff;
+        def->m_volume = kit.volume;
+        def->m_id = static_cast<int32_t>(kit.id);
+        def->m_advancedId = 0;
+        def->m_advanced = nullptr;
+        made[kit.id] = def;
+    }
+
+    for (const SoundKitEntryRow& entry : g_soundKitEntryTable.Rows()) {
+        SOUNDKITDEF* def = entry.soundKitId < count ? made[entry.soundKitId] : nullptr;
+
+        if (!def) {
+            continue;
+        }
+
+        if (def->m_numFiles >= NUM_SOUND_ENTRY_FILES) {
+            s_newerSoundFilesLeftOut++;
+            continue;
+        }
+
+        char path[MAX_PATH];
+        WorldFileNames::Find(entry.file, "ogg", path, sizeof(path));
+        const size_t length = strlen(path) + 1;
+        def->m_files[def->m_numFiles] = static_cast<char*>(calloc(1, length));
+        memcpy(def->m_files[def->m_numFiles], path, length);
+        def->m_frequencies[def->m_numFiles] = static_cast<int32_t>(entry.frequency);
+        def->m_numFiles++;
+    }
+
+    for (uint32_t id = 0; id < count; id++) {
+        if (!made[id]) {
+            continue;
+        }
+
+        // No sound group is made yet: the two members of the sound that goes hold nothing.
+        const auto drop = [](SOUNDKITDEF* def) {
+            def->m_pInitialSoundGroup = 0;
+            def->m_pSoundGroup = 0;
+            delete def;
+        };
+
+        if (!made[id]->m_numFiles) {
+            s_newerSoundKitsWithoutFile++;
+            drop(made[id]);
+            continue;
+        }
+
+        s_newerSoundKits++;
+
+        if (s_soundKitDefs[id]) {
+            s_newerSoundKitsReplaced++;
+            drop(s_soundKitDefs[id]);
+        }
+
+        s_soundKitDefs[id] = made[id];
+    }
+}
+
 void SI2::InitSoundKitLookup() {
     uint32_t count = g_soundEntriesDB.GetMaxID() + 1;
     s_soundKitDefs.SetCount(count);
@@ -476,6 +599,8 @@ void SI2::InitSoundKitLookup() {
 
         lookup->m_soundKitId = rec->m_ID;
     }
+
+    AddNewerSoundKits();
 }
 
 void SI2::InitZoneSoundOverrides() {

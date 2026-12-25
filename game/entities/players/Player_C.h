@@ -19,7 +19,7 @@ struct CClientObjCreate;
 class CDataStore;
 class CGItem_C;
 class CGPetition;
-class CreatureModelDataRec;
+struct CreatureModelRow;
 class SpellRec;
 class SpellVisualKitRec;
 
@@ -590,7 +590,7 @@ uint32_t FindEmptySwapIndex();
 int32_t ClientPlaySpellVisualHandler(WOWGUID guid, void* param);
 void EnumVisibleForAuraEffect(const SpellRec* spell, int32_t display, int32_t flags);
 uint32_t GetDisplayIdFromRaceAndGender(uint32_t race, uint32_t sex);
-CreatureModelDataRec* GetModelDataRec(uint32_t race, uint32_t sex);
+const CreatureModelRow* GetModelDataRec(uint32_t race, uint32_t sex);
 int32_t OnArenaCurrencyChanged(WOWGUID guid, uint32_t offset, uint32_t count, const void* value);
 int32_t OnHonorCurrencyChanged(WOWGUID guid, uint32_t offset, uint32_t count, const void* value);
 int32_t OnSummonCancel(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);

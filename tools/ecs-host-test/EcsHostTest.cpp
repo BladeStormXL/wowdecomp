@@ -47,6 +47,8 @@ static std::unordered_map<uint64_t, Object*> s_lazy;    // out of range, kept fo
 static std::vector<std::string> s_log;
 static uint32_t s_logFromHostCode;
 static bool s_transportGone; // the place of an object cannot be worked out any more
+static float s_moved;         // how far every object went since it was made
+static uint32_t s_transformCalls;
 static uint32_t s_clock = 5000;
 static uint32_t s_auraCalls;
 static uint32_t s_castCalls;
@@ -69,7 +71,8 @@ static Ecs::Client MakeClient() {
     client.fields = [](void* object) { return static_cast<const uint32_t*>(static_cast<Object*>(object)->fields.data()); };
     client.transform = [](void* object, ext_transform* out) {
         const Object* o = static_cast<Object*>(object);
-        out->x = s_transportGone ? -7.0f : static_cast<float>(o->guid & 0xFFFF);
+        s_transformCalls++;
+        out->x = s_transportGone ? -7.0f : static_cast<float>(o->guid & 0xFFFF) + s_moved;
         out->y = 2.0f;
         out->z = 3.0f;
         out->facing = 0.5f;
@@ -895,6 +898,62 @@ int main(int argc, char** argv) {
         Frame();
         CHECK(seen.runs > 0 && seen.delta == 0.0f);
         Ecs::Close(table);
+        Frame();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("the place of every object: written at the call, read without working anything out");
+    {
+        Object* unit = Create(0x6101, 3);
+        Object* chest = Create(0x6102, 5);
+        Object* item = Create(0x6103, 1);
+        Object* late = Create(0x6104, 3, false, false);
+        uint64_t unitEntity = unit->entity;
+
+        // An item has no place. The others are born with zeros, and are not written before they are complete and known.
+        CHECK(Ecs::TransformOf(item->entity) == nullptr && Ecs::TransformOf(0) == nullptr);
+        CHECK(Ecs::TransformOf(unit->entity) && Ecs::TransformOf(unit->entity)->x == 0.0f && Ecs::TransformOf(unit->entity)->scale == 0.0f);
+        Ecs::PublishTransforms();
+        CHECK(Ecs::TransformOf(unit->entity)->x == 0.0f && Ecs::TransformOf(chest->entity)->x == 0.0f);
+        Frame();
+        Ecs::PublishTransforms();
+        CHECK(Ecs::TransformOf(unit->entity)->x == static_cast<float>(0x6101) && Ecs::TransformOf(chest->entity)->x == static_cast<float>(0x6102));
+        CHECK(Ecs::TransformOf(unit->entity)->y == 2.0f && Ecs::TransformOf(unit->entity)->z == 3.0f && Ecs::TransformOf(unit->entity)->facing == 0.5f && Ecs::TransformOf(unit->entity)->scale == 1.0f);
+        CHECK(Ecs::TransformOf(late->entity)->x == 0.0f);
+
+        // The objects move: the copy is the old place until it is written, and reading it asks the client nothing.
+        s_moved = 100.0f;
+        uint32_t calls = s_transformCalls;
+        CHECK(Ecs::TransformOf(unit->entity)->x == static_cast<float>(0x6101) && Ecs::TransformOf(chest->entity)->x == static_cast<float>(0x6102));
+        CHECK(s_transformCalls == calls);
+        Ecs::PublishTransforms();
+        CHECK(s_transformCalls > calls);
+        CHECK(Ecs::TransformOf(unit->entity)->x == static_cast<float>(0x6101) + 100.0f && Ecs::TransformOf(chest->entity)->x == static_cast<float>(0x6102) + 100.0f);
+        CHECK(Ecs::TransformOf(late->entity)->x == 0.0f);
+
+        // Out of range: the place it had when it left stays. Back: written again from its return on.
+        Frame([&] { OutOfRange(unit); });
+        s_moved = 200.0f;
+        Ecs::PublishTransforms();
+        CHECK(Ecs::TransformOf(unit->entity)->x == static_cast<float>(0x6101) + 100.0f && Ecs::TransformOf(chest->entity)->x == static_cast<float>(0x6102) + 200.0f);
+        Frame([&] { Return(unit); });
+        s_moved = 300.0f;
+        Ecs::PublishTransforms();
+        CHECK(Ecs::TransformOf(unit->entity)->x == static_cast<float>(0x6101) + 300.0f);
+
+        // Complete at last: it has a place from the frame that makes it known.
+        late->ready = true;
+        Frame();
+        Ecs::PublishTransforms();
+        CHECK(Ecs::TransformOf(late->entity)->x == static_cast<float>(0x6104) + 300.0f);
+
+        // A dead entity has none.
+        Destroy(unit);
+        CHECK(Ecs::TransformOf(unitEntity) == nullptr);
+        s_moved = 0.0f;
+        Destroy(chest);
+        Destroy(item);
+        Destroy(late);
         Frame();
     }
 

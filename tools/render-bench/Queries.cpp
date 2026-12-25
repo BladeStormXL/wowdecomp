@@ -8,7 +8,7 @@
 #include "engine/math/geometry/CAaSphere.h"
 #include "engine/math/geometry/CFacet.h"
 #include "game/data/db/DBClient.h"
-#include "game/data/records/CreatureDisplayInfoRec.h"
+#include "game/data/tables/CreatureLooks.h"
 #include "game/data/records/CreatureModelDataRec.h"
 #include "game/world/buildings/MapObjGroup.h"
 #include "game/world/map/CMap.h"
@@ -169,9 +169,9 @@ int32_t ProbeCallback(void* param, uint32_t flags, uint64_t param64, uintptr_t p
 } // namespace
 
 bool QueriesWrite(const char* path, const C3Vector& center, uint32_t count) {
-    const CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecord(PROBE_DISPLAY);
-    const CreatureModelDataRec* data = display ? g_creatureModelDataDB.GetRecord(display->m_modelID) : nullptr;
-    CM2Model* model = data ? World::s_m2Scene->CreateModel(data->m_ModelName, 0) : nullptr;
+    const CreatureDisplayRow* display = CreatureLooks::FindDisplay(PROBE_DISPLAY);
+    const CreatureModelRow* data = display ? CreatureLooks::ModelOf(*display) : nullptr;
+    CM2Model* model = data ? World::s_m2Scene->CreateModel(data->modelName, 0) : nullptr;
 
     if (!model) {
         return false;
