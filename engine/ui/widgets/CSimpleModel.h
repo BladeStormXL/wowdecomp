@@ -79,6 +79,8 @@ class CSimpleModel : public CSimpleFrame {
     virtual void SetGlow(float glow);
     virtual void UpdateModel();
     virtual void OnModelLoaded(CM2Model* model);
+    /// Shows the model from one of the cameras of its file, in the order of the file.
+    virtual void SetCameraByIndex(uint32_t index);
     void LoadXML(XMLNode* node, CStatus* status) override;
     float GetWidth() override;
     float GetHeight() override;
@@ -90,7 +92,6 @@ class CSimpleModel : public CSimpleFrame {
     void SetCamera(HCAMERA camera);
     void SetPosition(const C3Vector& position);
     void SetCameraByID(uint32_t id);
-    void SetCameraByIndex(uint32_t index);
     void SetLight(const CM2Light& light);
     void SetSequence(uint32_t index);
     int32_t SetSequenceTime(uint32_t index, int32_t timeOffset);

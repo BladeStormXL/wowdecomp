@@ -1,3 +1,4 @@
+#include "game/data/tables/CharacterLooks.h"
 #include "game/data/tables/CreatureLooks.h"
 #include "game/ui/model-frames/CharacterModelBase.h"
 #include <new>
@@ -6,6 +7,7 @@
 #include "engine/ui/frames/CScriptRegion.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/M2Shared.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
 #include "engine/math/C3Vector.h"
@@ -133,6 +135,16 @@ CM2Model* CGCharacterModelBase::GetDuplicateUnitCharacterModel(CGUnit_C* unit) {
 void CGCharacterModelBase::OnModelLoaded(CM2Model* model) {
     CSimpleModel::OnModelLoaded(model);
     this->ConfigureCamera();
+}
+
+void CGCharacterModelBase::SetCameraByIndex(uint32_t index) {
+    // In the 3.3.5 files of the characters the places of the two cameras are their kinds.
+    if (index < NUM_OBJECT_CAMERAS && this->m_model && this->m_model->IsLoaded(0, 0) && CharacterLooks::OfFile(this->m_model->m_shared->m_fileName) && this->m_model->HasCamera(index)) {
+        this->SetCameraByID(index);
+        return;
+    }
+
+    CSimpleModel::SetCameraByIndex(index);
 }
 
 void CGCharacterModelBase::SetCreature(const CreatureStats_C* stats) {
