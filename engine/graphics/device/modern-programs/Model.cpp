@@ -501,6 +501,9 @@ static_assert(sizeof(MatrixRows) == sizeof(ModelBone));
 static_assert(offsetof(PlacesStart, firstSet) == 3 * ROW_BYTES);
 static_assert(offsetof(PlacesStart, colour) == 7 * ROW_BYTES);
 static_assert(offsetof(PlacesStart, matrices) == 12 * ROW_BYTES);
+static_assert(MODEL_PLACES_START_BYTES == MODEL_PLACES_HEADER_ROWS * ROW_BYTES);
+static_assert(offsetof(PlacesStart, matrices) == MODEL_MATRICES_ROW * ROW_BYTES);
+static_assert(sizeof(MatrixRows) == 3 * ROW_BYTES);
 
 /// Vertex stage, register 1.
 struct EdgeFadeBlock {
@@ -519,6 +522,7 @@ static_assert(MODEL_PLACES_START_BYTES + (MODEL_MAX_MATRICES + 1) * MODEL_MATRIX
 constexpr uint32_t PIXEL_MATERIAL_REGISTER = 1;
 constexpr uint32_t PIXEL_GLOW_REGISTER = 2;
 constexpr uint32_t VERTEX_PLACES_REGISTER = 0;
+static_assert(VERTEX_PLACES_REGISTER == MODEL_PLACES_REGISTER);
 constexpr uint32_t VERTEX_EDGE_FADE_REGISTER = 1;
 
 /// The textures of a batch have the first registers, for the pictures and for the samplers.
@@ -847,17 +851,10 @@ bool FillModelSurface(const SceneFrame& frame, const ModelMaterial& material, co
     return true;
 }
 
-bool FillModelPlacesWithoutBones(const SceneFrame& frame, const ModelState& state, std::span<const ModelPlacement> copies, uint32_t bonesOfCopy, std::span<std::byte> to) {
-    if (copies.empty() || copies.size() > MODEL_MAX_COPIES || bonesOfCopy > MODEL_MAX_MATRICES) {
-        return false;
-    }
+namespace {
 
-    const size_t matrices = ModelCopyMatrices(bonesOfCopy);
-
-    if (matrices * copies.size() > MODEL_MAX_MATRICES || to.size() < ModelPlacesBytes(copies.size(), bonesOfCopy)) {
-        return false;
-    }
-
+/// What the block of the places starts with, for copies of so many matrices each.
+PlacesStart MakePlacesStart(const ModelState& state, size_t matrices) {
     PlacesStart start;
     start.room.x = state.inRoom ? 1.0f : 0.0f;
 
@@ -870,16 +867,36 @@ bool FillModelPlacesWithoutBones(const SceneFrame& frame, const ModelState& stat
 
     start.colour = WithW(state.colour, state.alpha);
     start.matrices.x = static_cast<uint32_t>(matrices);
-    Give(start, to);
+    return start;
+}
+
+MatrixRows MakePlacement(const SceneFrame& frame, const ModelPlacement& copy) {
+    MatrixRows placement;
+
+    for (uint32_t row = 0; row < 3; row++) {
+        placement.rows[row] = PlacementRow(frame, copy, row);
+    }
+
+    return placement;
+}
+
+} // namespace
+
+bool FillModelPlacesWithoutBones(const SceneFrame& frame, const ModelState& state, std::span<const ModelPlacement> copies, uint32_t bonesOfCopy, std::span<std::byte> to) {
+    if (copies.empty() || copies.size() > MODEL_MAX_COPIES || bonesOfCopy > MODEL_MAX_MATRICES) {
+        return false;
+    }
+
+    const size_t matrices = ModelCopyMatrices(bonesOfCopy);
+
+    if (matrices * copies.size() > MODEL_MAX_MATRICES || to.size() < ModelPlacesBytes(copies.size(), bonesOfCopy)) {
+        return false;
+    }
+
+    Give(MakePlacesStart(state, matrices), to);
 
     for (size_t i = 0; i < copies.size(); i++) {
-        MatrixRows placement;
-
-        for (uint32_t row = 0; row < 3; row++) {
-            placement.rows[row] = PlacementRow(frame, copies[i], row);
-        }
-
-        Give(placement, to.subspan(ModelPlacesBytes(i, bonesOfCopy)));
+        Give(MakePlacement(frame, copies[i]), to.subspan(ModelPlacesBytes(i, bonesOfCopy)));
 
         if (bonesOfCopy == 0) {
             Give(ModelBone(), to.subspan(ModelBonesAt(i, bonesOfCopy)));
@@ -898,6 +915,30 @@ bool FillModelPlaces(const SceneFrame& frame, const ModelState& state, std::span
         std::memcpy(to.data() + ModelBonesAt(i, bonesOfCopy), bones.data() + i * bonesOfCopy, bonesOfCopy * sizeof(ModelBone));
     }
 
+    return true;
+}
+
+bool FillModelPlacesApart(const SceneFrame& frame, const ModelState& state, std::span<const ModelPlacement> copies, std::span<std::byte> to) {
+    if (copies.empty() || copies.size() > MODEL_MAX_COPIES || to.size() < ModelPlacesApartBytes(copies.size())) {
+        return false;
+    }
+
+    // One matrix a copy: its placement.
+    Give(MakePlacesStart(state, 1), to);
+
+    for (size_t i = 0; i < copies.size(); i++) {
+        Give(MakePlacement(frame, copies[i]), to.subspan(ModelPlacesApartBytes(i)));
+    }
+
+    return true;
+}
+
+bool FillModelFirstBones(std::span<const uint32_t> firstBones, std::span<std::byte> to) {
+    if (firstBones.empty() || firstBones.size() > MODEL_MAX_COPIES || to.size() < ModelFirstBonesBytes(firstBones.size())) {
+        return false;
+    }
+
+    std::memcpy(to.data(), firstBones.data(), ModelFirstBonesBytes(firstBones.size()));
     return true;
 }
 
@@ -977,6 +1018,20 @@ bool FillModelVertexRecord(const SceneFrame& frame, const ModelVertexBlocks& blo
     record.blocks[VERTEX_PLACES_REGISTER] = blocks.places;
     record.blocks[VERTEX_EDGE_FADE_REGISTER] = blocks.edgeFade;
     record.blocks[VERTEX_PROJECTION_REGISTER] = blocks.projection;
+
+    // The addresses of the bones apart, in the part of the record no register has.
+    const uint64_t apart[] = { blocks.bones, blocks.firstBones, blocks.previousBones, blocks.previousFirstBones };
+    static_assert(RECORD_BONES_BYTE == offsetof(Record, unused) && RECORD_FIRST_BONES_BYTE == RECORD_BONES_BYTE + 8);
+    static_assert(RECORD_PREVIOUS_BONES_BYTE == RECORD_BONES_BYTE + 16 && RECORD_PREVIOUS_FIRST_BONES_BYTE == RECORD_BONES_BYTE + 24);
+    static_assert(sizeof(apart) <= sizeof(record.unused));
+
+    for (size_t pair = 0; pair < std::size(apart); pair += 2) {
+        if ((apart[pair] == 0) != (apart[pair + 1] == 0) || apart[pair] % ROW_BYTES != 0 || apart[pair + 1] % MODEL_FIRST_BONE_BYTES != 0) {
+            return false;
+        }
+    }
+
+    std::memcpy(record.unused, apart, sizeof(apart));
     return Give(record, to);
 }
 

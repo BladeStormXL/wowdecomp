@@ -473,6 +473,45 @@ bool FillModelPlaces(const SceneFrame& frame, const ModelState& state, std::span
  */
 bool FillModelPlacesWithoutBones(const SceneFrame& frame, const ModelState& state, std::span<const ModelPlacement> copies, uint32_t bonesOfCopy, std::span<std::byte> to);
 
+// The bones apart. A vertex program translated with TranslateOptions::bonesApart does not read the bones in the block of the places:
+// it reads those of the whole frame, which the caller wrote once for each model, and for each copy of the draw the number of
+// its first bone among them. The block of the places then has no bone at all, and one matrix a copy.
+//
+//     the bones of the frame   a ModelBone each, 48 bytes, at an address that is a multiple of 16: for all the draws of the frame
+//     the first bones          a 32-bit number a copy, in the order of the copies, at a multiple of 4: for a draw
+//
+// Bone b of copy c is ModelBone number first[c] + b of the frame. The space of the bones is still told by
+// ModelPlacement::bonesToView. A program without bones, ModelVertices::Still and InView, reads neither and takes either block of
+// the places. One with bones always needs a first bone: a model that has none names one that moves nothing.
+
+constexpr size_t MODEL_FIRST_BONE_BYTES = 4;
+
+/// The size of the block of the places of @p copies copies whose bones are apart.
+constexpr size_t ModelPlacesApartBytes(size_t copies) {
+    return MODEL_PLACES_START_BYTES + copies * MODEL_MATRIX_BYTES;
+}
+
+/// The size of the first bones of @p copies copies.
+constexpr size_t ModelFirstBonesBytes(size_t copies) {
+    return copies * MODEL_FIRST_BONE_BYTES;
+}
+
+/**
+ * Vertex stage, a block for each draw, for programs that read the bones apart: what FillModelPlaces writes but the bones.
+ *
+ * @param copies  1 to MODEL_MAX_COPIES
+ * @param to      ModelPlacesApartBytes(copies) are written
+ */
+bool FillModelPlacesApart(const SceneFrame& frame, const ModelState& state, std::span<const ModelPlacement> copies, std::span<std::byte> to);
+
+/**
+ * The first bones of the copies of a draw.
+ *
+ * @param firstBones  for each copy the number of its first bone among those of the frame, 1 to MODEL_MAX_COPIES of them
+ * @param to          ModelFirstBonesBytes(copies) are written
+ */
+bool FillModelFirstBones(std::span<const uint32_t> firstBones, std::span<std::byte> to);
+
 /// Pixel stage, a block for each material: the number of its combiner. Nothing to draw with for a refused one, but it is written.
 bool FillModelMaterial(const ModelMaterial& material, const ModelQuality& quality, std::span<std::byte> to);
 
@@ -505,6 +544,14 @@ struct ModelVertexBlocks {
     uint64_t edgeFade = 0;
     uint64_t projection = 0;
     uint64_t unread = 0;
+    /// For programs that read the bones apart: the bones of the frame, a multiple of 16, and the first bones of the draw, a
+    /// multiple of 4. Both or none. 0: the record is what it was before these existed.
+    uint64_t bones = 0;
+    uint64_t firstBones = 0;
+    /// The same of the frame before, for the programs that write motion: the bones that frame had, and the first bones its
+    /// copies had among them, in the order of this frame's copies.
+    uint64_t previousBones = 0;
+    uint64_t previousFirstBones = 0;
 };
 
 /**
@@ -514,6 +561,8 @@ struct ModelVertexBlocks {
 bool FillModelPixelRecord(const SceneFrame& frame, const ModelMaterial& material, const ModelQuality& quality, const ModelPixelBlocks& blocks, std::span<std::byte> to);
 
 /// The record of a batch's draw for the vertex stage, RECORD_BYTES long.
+///
+/// @return false also for bones or first bones at an address that is no such multiple, or given one without the other
 bool FillModelVertexRecord(const SceneFrame& frame, const ModelVertexBlocks& blocks, std::span<std::byte> to);
 
 } // namespace ModernPrograms
