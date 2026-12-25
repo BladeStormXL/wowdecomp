@@ -758,7 +758,12 @@ void CheckBlocks() {
             Bytes held(FOG_BODY_BYTES);
             Expect(FillFogBody(frame, planned, wild, scale, later, held) && RowIs(held, 25, 0.99f, 16.0f, 0.0f, 0.0f) && RowIs(held, 22, 2.5f, 6.5f, 1.0f / 64.0f, 0.0f)
                 && FloatAt(held, 21, 3) == 64.0f && RowIs(held, 17, 10.0f, 0.0f, 0.0f, 1.0f), "the lobe, the powers and the density of a body are held");
-            Expect(RowIs(held, 15, 16.0f, 0.0f, 0.5f, 0.0f) && RowIs(held, 16, 0.0f, 16.0f, 2.0f, 0.0f) && RowIs(held, 14, 16.0f, 0.25f, 0.0f, 0.0f), "the colours of a body are held");
+            Expect(RowIs(held, 15, 1024.0f, 0.0f, 0.5f, 0.0f) && RowIs(held, 16, 0.0f, 1024.0f, 2.0f, 0.0f) && RowIs(held, 14, 1024.0f, 0.25f, 0.0f, 0.0f), "the colours of a body are held");
+            // A colour as the files have them goes through as it is.
+            wild = body;
+            wild.sunColour = { 97.0f, 131.0f, 155.0f };
+            wild.shadeColour = { 35.0f, 40.0f, 76.0f };
+            Expect(FillFogBody(frame, planned, wild, scale, later, held) && RowIs(held, 14, 97.0f, 131.0f, 155.0f, 0.0f) && RowIs(held, 16, 35.0f, 40.0f, 76.0f, 0.0f), "a colour of a file is not held");
             wild = body;
             wild.sunLobe = -0.5f;
             wild.sunStrength = -2.0f;

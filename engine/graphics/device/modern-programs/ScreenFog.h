@@ -168,10 +168,11 @@ uint64_t FogPictureBytes(const FogSettings& settings, uint32_t width, uint32_t h
  * Which number of the file feeds which number of the programs was found by measure against pictures of the newer client,
  * on one map. Those marked "a guess" below fitted no better than another reading, or were never seen to change a picture.
  *
- * What is given to the programs is held in bounds (FillFogBody): a colour between 0 and 16, the density times its scale
- * under 10 by unit of length, the share in the shadow between 0 and 1, the lobe of the sun between 0 and 0.99, its
- * strength between 0 and 16, the two powers between 1/64 and 64. Past them a cell could hold what is no number, which
- * the sum would carry down its whole column.
+ * What is given to the programs is held in bounds (FillFogBody): a colour between 0 and 1024 (the files go up to 255), the
+ * density times its scale under 10 by unit of length, the share in the shadow between 0 and 1, the lobe of the sun
+ * between 0 and 0.99, its strength between 0 and 16, the two powers between 1/64 and 64. Past them one body alone could
+ * put into a cell what is no number, which the sum would carry down its whole column. Many bodies at these bounds in the
+ * same cell could still pass what 16 bits hold: that is not ruled out.
  */
 struct FogBody {
     /// The middle, in ground space, so minus Frame::origin.

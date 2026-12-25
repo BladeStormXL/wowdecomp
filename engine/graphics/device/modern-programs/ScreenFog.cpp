@@ -54,7 +54,9 @@ constexpr float NARROWEST_LOBE = 0.99f;
 constexpr float LEAST_POWER = 1.0f / 64.0f;
 constexpr float MOST_POWER = 64.0f;
 constexpr float THICKEST = 10.0f;
-constexpr float BRIGHTEST = 16.0f;
+/// The colours of the files go up to 255.
+constexpr float BRIGHTEST = 1024.0f;
+constexpr float STRONGEST = 16.0f;
 constexpr float LEAST_NOISE_SCALE = 1.0e-3f;
 /// LampRecord::kind.z: the lamp lights the fog.
 constexpr uint32_t LAMP_LIGHTS_FOG = 2;
@@ -810,7 +812,7 @@ bool FillFogBody(const SceneFrame& frame, const FogPlannedBody& planned, const F
     block.top = { body.topFrom, body.topTo, std::clamp(body.topPower, LEAST_POWER, MOST_POWER), 0.0f };
     block.nearFade = { body.nearDistance, body.nearLength, body.nearFloor, 0.0f };
     block.farChange = { body.farDistance, body.farLength, body.farFactor, 0.0f };
-    block.sun = { std::clamp(body.sunLobe, 0.0f, NARROWEST_LOBE), std::clamp(body.sunStrength, 0.0f, BRIGHTEST), 0.0f, 0.0f };
+    block.sun = { std::clamp(body.sunLobe, 0.0f, NARROWEST_LOBE), std::clamp(body.sunStrength, 0.0f, STRONGEST), 0.0f, 0.0f };
     block.firstCell = { planned.firstCell[0], planned.firstCell[1], planned.firstCell[2], 0 };
     return Give(block, to);
 }
