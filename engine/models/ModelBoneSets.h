@@ -22,7 +22,8 @@ class ModelBoneSetFile {
     /**
      * The file of a number. On the main thread; the file is read on another one.
      *
-     * @return    never null: one that is missing or refused moves no bone, and is said once in the log of the device
+     * @return    never null: one that is missing or refused moves no bone, and is said in the log of the device each time it is read:
+     *            when a model wears it and none did
      */
     static std::shared_ptr<ModelBoneSetFile> Of(uint32_t number);
 

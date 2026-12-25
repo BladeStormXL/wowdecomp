@@ -155,7 +155,8 @@ std::unique_ptr<BoneSetData> ReadBoneSet(Bytes file, ReadReport& report, ModelRe
 
     constexpr size_t MATRIX_SIZE = 16 * sizeof(float);
 
-    if (bones.size() / 2 != matrices.size() / MATRIX_SIZE) {
+    // A file cut after its version has neither: that is damage too, not a set that moves nothing.
+    if (bones.size() < 2 || bones.size() / 2 != matrices.size() / MATRIX_SIZE) {
         report.Refuse("bone set: " + std::to_string(bones.size() / 2) + " bones and " + std::to_string(matrices.size() / MATRIX_SIZE) + " matrices");
         return nullptr;
     }
