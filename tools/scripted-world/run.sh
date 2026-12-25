@@ -25,7 +25,8 @@ usage() {
             loads from its folder, and the folder that goes with it. What an earlier run copied is removed first.
             A name the script or the client makes there itself is refused.
   arguments -scene <name> (1 to 5, messages, auras, aura-copies, aura-load, plates, plate-load, way-out, memory, unread,
-            creature-rows with -part <n>/<of> [-from <id>] [-to <id>] [-without <id>,<id>...] [-stay <ms>], creature-looks with -displays <id>,<id>... [-hold <ms>] [-assume-drawn 1] [-ahead <yards>] [-apart <yards>]; default 1),
+            creature-rows with -part <n>/<of> [-from <id>] [-to <id>] [-without <id>,<id>...] [-stay <ms>], creature-looks with -displays <id>,<id>... [-hold <ms>] [-assume-drawn 1] [-ahead <yards>] [-apart <yards>],
+            spell-visuals with -part <n>/<of> [-frames <n>], spell-visual-show with -spells <id>,<id>... -moment <cast|missile|impact|state|channel> [-hold <ms>] [-at <the seconds of --at>], spell-visual-cases; default 1),
             -pace 0 (frames as fast as they come), -clock real, -stay <ms>,
             -drop <auras|moves|values|destroy> (the server keeps these messages back: the scene must fail).
             An argument or a value the program does not know fails the run.

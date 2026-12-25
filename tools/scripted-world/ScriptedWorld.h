@@ -27,6 +27,8 @@ uint32_t ClockNow();
 /** One frame: 16 or 17 ms; waits for the real clock when the run is paced. */
 void ClockFrame();
 void ClockConfigure(bool real, bool paced);
+/** The real time since the program began, in ms: for what a scene must do at a time the launcher knows. */
+uint32_t ClockSinceStartMs();
 
 // ---- Driver.cpp
 
