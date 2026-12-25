@@ -708,7 +708,7 @@ ArgumentEntry::ArgumentEntry(const char* name) {
 static bool ValueUnderstood(const std::string& name, const std::string& value) {
     bool digits = !value.empty() && value.size() <= 9 && value.find_first_not_of("0123456789") == std::string::npos;
 
-    if (name == "stay" || name == "memory") {
+    if (name == "stay" || name == "memory" || name == "hair" || name == "hour") {
         return digits;
     }
 

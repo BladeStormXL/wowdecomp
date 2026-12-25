@@ -66,6 +66,11 @@ struct ModelFileSurfaces {
     /// Of the pass `runPass`: the last run of its models.
     uint32_t runPass = 0;
     uint32_t run = 0;
+    /// The first frame of those in a row in which a model of the file was left for later, or -1; and whether the log has it.
+    int32_t lateSince = -1;
+    bool saidLate = false;
+    /// The log has why its models are not drawn this way.
+    bool saidRefused = false;
 };
 
 namespace {
@@ -89,6 +94,8 @@ struct Part {
 ModelFilePrograms::Source s_source;
 bool s_enabled = true;
 bool s_fails = false;
+/// So many frames in a row left for later, and the log names what a file waits for.
+constexpr int32_t LATE_FRAMES = 300;
 /// Frames after which what fades is asked for again: other programs may be needed since, for another quality.
 constexpr int32_t ASK_FADED_EVERY = 120;
 /// The frame the renderer was last told the quality of.
@@ -259,8 +266,13 @@ ModelFileSurfaces& FindFile(CM2Shared& shared) {
     return *shared.m_fileSurfaces;
 }
 
-/// The words of the textures of a model, 0 for one it has nothing for. @return false while one of them is on its way
-bool FindWords(WorldRenderer& world, const CM2Model& model, std::vector<uint32_t>& words) {
+/**
+ * The words of the textures of a model, 0 for one it has nothing for.
+ *
+ * @param[out] missing  the first one that is on its way, when there is one
+ * @return false while one of them is on its way
+ */
+bool FindWords(WorldRenderer& world, const CM2Model& model, std::vector<uint32_t>& words, uint32_t* missing = nullptr) {
     const size_t count = model.m_shared->Model().textures.size();
     words.assign(count, 0);
 
@@ -273,6 +285,10 @@ bool FindWords(WorldRenderer& world, const CM2Model& model, std::vector<uint32_t
         words[i] = texture ? world.TextureWord(texture) : 0;
 
         if (!(words[i] & GXVK_TEXTURE_NUMBER_MASK)) {
+            if (missing) {
+                *missing = static_cast<uint32_t>(i);
+            }
+
             return false;
         }
     }
@@ -440,6 +456,52 @@ void ShareRun(ModelFileSurfaces& file) {
 
     file.runPass = s_pass;
     file.run = last;
+}
+
+/**
+ * Has the log say, once a file, why a model with batches the programs of the game leave out stays with them.
+ *
+ * @param file  null for a reason that is not of the file: it is then said once for all
+ */
+void SayRefused(const CM2Model& model, ModelFileSurfaces* file, const char* why) {
+    static bool s_saidForAll = false;
+    bool& said = file ? file->saidRefused : s_saidForAll;
+
+    if (!said && std::ranges::count(model.m_shared->GetDraws().leftOut, true)) {
+        said = true;
+        CGxDevice::Log("Model: %s is drawn by the programs of the game, without the batches they have nothing for: %s", model.m_shared->m_fileName, why);
+    }
+}
+
+/// The frames in which a pass could not draw all it was given, and the last of them.
+int32_t s_shortFrames = 0;
+int32_t s_shortFrame = -1;
+
+/**
+ * Counts a frame in which the marked elements of a pass were not all drawn this way, and has the log say why once there were
+ * LATE_FRAMES of them: the programs of the game draw what they can of these elements meanwhile, which is not all.
+ *
+ * @param parts   the draws of the pass, and what became of them; null when the frame of the view could not be made
+ */
+void NoteShort(uint32_t parts, const ModelCounts* counts) {
+    const int32_t frame = g_theGxDevicePtr->m_frameCount;
+
+    if (s_shortFrame == frame) {
+        return;
+    }
+
+    s_shortFrame = frame;
+
+    if (++s_shortFrames != LATE_FRAMES) {
+        return;
+    }
+
+    if (!counts) {
+        CGxDevice::Log("Model: in %d frames the frame of the view was not ready for the programs of the player's files: the programs of the game draw what they can of the models that were taken", LATE_FRAMES);
+    } else {
+        CGxDevice::Log("Model: in %d frames a pass was not drawn whole by the programs of the player's files, now %u of %u draws: %u wait for programs, %u are refused, %u are not ready", LATE_FRAMES, counts->drawn, parts, counts->loading,
+            counts->refused, counts->notReady);
+    }
 }
 
 void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2Element> elements, std::span<const uint32_t> order, bool prepass) {
@@ -749,21 +811,34 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
     const int32_t frame = g_theGxDevicePtr->m_frameCount;
     model.m_fileProgramsFrame = -1;
 
-    if (!renderer || !world || !renderer->HasPrograms() || !s_source.applies(scene)) {
+    if (!renderer || !world || !s_source.applies(scene)) {
+        return false;
+    }
+
+    if (!renderer->HasPrograms()) {
+        SayRefused(model, nullptr, "no program of the player's files is there");
         return false;
     }
 
     ModelFileSurfaces& file = FindFile(*model.m_shared);
 
-    if (!file.isDrawn || (file.isStock && !(s_source.stockToo && s_source.stockToo()))) {
+    if (file.isStock && !(s_source.stockToo && s_source.stockToo())) {
+        SayRefused(model, &file, "it is a file of the stock client, and those keep the programs of the game on this map");
+        return false;
+    }
+
+    if (!file.isDrawn) {
+        SayRefused(model, &file, "it has no batch, or more bones than a draw holds");
         return false;
     }
 
     const ModelRenderer::Kind kind = KindOf(*renderer, *world, model, file, frame);
     static std::vector<uint32_t> s_words;
-    const bool hasWords = kind == ModelRenderer::Kind::Ready && (file.hasGivenTextures ? FindWords(*world, model, s_words) : file.hasWords);
+    uint32_t missing = UINT32_MAX;
+    const bool hasWords = kind == ModelRenderer::Kind::Ready && (file.hasGivenTextures ? FindWords(*world, model, s_words, &missing) : file.hasWords);
 
     if (kind == ModelRenderer::Kind::Never) {
+        SayRefused(model, &file, "the programs of the player's files have nothing for one of its batches");
         return false;
     }
 
@@ -774,9 +849,27 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
         }
 
         s_late++;
+
+        // One that stays late is drawn by the programs of the game all that time: the log says what it waits for, once a file.
+        if (file.lateSince < 0 || frame < file.lateSince) {
+            file.lateSince = frame;
+        } else if (frame - file.lateSince >= LATE_FRAMES && !file.saidLate) {
+            file.saidLate = true;
+            const ModelData& data = model.m_shared->Model();
+
+            if (kind != ModelRenderer::Kind::Ready) {
+                CGxDevice::Log("Model: %s: the programs of the player's files for it are not ready after %d frames: the programs of the game draw it", model.m_shared->m_fileName, LATE_FRAMES);
+            } else if (missing < data.textures.size()) {
+                CGxDevice::Log("Model: %s: its texture %u (kind %u) is not ready after %d frames: the programs of the game draw it", model.m_shared->m_fileName, missing, data.textures[missing].kind, LATE_FRAMES);
+            } else {
+                CGxDevice::Log("Model: %s: a texture of its file is not ready after %d frames: the programs of the game draw it", model.m_shared->m_fileName, LATE_FRAMES);
+            }
+        }
+
         return false;
     }
 
+    file.lateSince = -1;
     model.m_fileProgramsFrame = frame;
     return true;
 }
@@ -823,7 +916,12 @@ void WriteParts(const CM2Scene& scene, const C44Matrix& toView, std::span<const 
     s_frame = {};
     s_toView = toView;
 
-    if (!s_source.applies(scene) || !s_source.frame(toView, s_frame)) {
+    if (!s_source.applies(scene)) {
+        return;
+    }
+
+    if (!s_source.frame(toView, s_frame)) {
+        NoteShort(0, nullptr);
         return;
     }
 
@@ -851,7 +949,13 @@ void WriteParts(const CM2Scene& scene, const C44Matrix& toView, std::span<const 
     view.runs = s_runs;
     view.parts = s_parts;
     view.prepass = prepass;
-    renderer->Prepare(view);
+    const uint32_t ready = renderer->Prepare(view);
+
+    // The pass before the colours takes a part of them only.
+    if (!prepass && ready < s_parts.size()) {
+        const ModelCounts counts = renderer->Counts();
+        NoteShort(static_cast<uint32_t>(s_parts.size()), &counts);
+    }
 }
 
 } // namespace

@@ -29,7 +29,7 @@ usage() {
             creature-rows with -part <n>/<of> [-from <id>] [-to <id>] [-without <id>,<id>...] [-stay <ms>], creature-looks with -displays <id>,<id>... [-hold <ms>] [-newer-alone 1] [-map <id> -spot <x>,<y>,<z>] [-ends-newer <id>,...] [-ends-stock <id>,...] [-weapon-kit 1] [-comes-back 1] [-ahead <yards>] [-apart <yards>],
             characters with -people <race>:<sex>:<skin>:<face>:<hair>:<colour>:<beard>:<class>/... [-dressed 1] [-corpses 1] [-hold <ms>] [-ahead <yards>] [-apart <yards>],
             spell-visuals with -part <n>/<of> [-frames <n>], spell-visual-show with -spells <id>,<id>... -moment <cast|missile|impact|state|area|channel> [-hold <ms>] [-at <the seconds of --at>], spell-visual-cases, spell-visual-rules; default 1),
-            -pace 0 (frames as fast as they come), -clock real, -stay <ms>,
+            -pace 0 (frames as fast as they come), -clock real, -stay <ms>, -helm 0 (the character is bare-headed), -hair <style> (its hair style), -hour <0 to 23> (noon without it),
             -drop <auras|moves|values|destroy> (the server keeps these messages back: the scene must fail).
             An argument or a value the program does not know fails the run.
 

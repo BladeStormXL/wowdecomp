@@ -251,8 +251,6 @@ class CCharacterComponent {
 
     /** Finds out whether the model is one of the newer files, and starts with it. */
     bool InitNewer();
-    /** Whether the model has a mesh. */
-    bool HasGeoset(int32_t geoset) const;
     /**
      * Shows a mesh of an item. On a newer model it takes the place of those of its group, and a model that does not
      * have it stays as it is.

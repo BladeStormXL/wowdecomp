@@ -28,7 +28,7 @@ struct ModelDrawnBatches;
 namespace ModelFilePrograms {
     /** What the world says of a scene of models. */
     struct Source {
-        /// Whether the models of the scene may go this way at all: those of the world, on a map of the newer files.
+        /// Whether the models of the scene may go this way at all: those of the world, on the maps the settings allow.
         bool (*applies)(const CM2Scene& scene) = nullptr;
         /**
          * The frame of the view that is drawn now, as the buildings of the view were given it. The buildings have made their picture

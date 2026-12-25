@@ -9,6 +9,7 @@
 #include "game/world/WorldParam.h"
 #include "game/world/buildings/BuildingDraw.h"
 #include "game/world/buildings/BuildingScene.h"
+#include "game/world/lighting/ViewFrame.h"
 #include "game/world/map/CMap.h"
 #include "game/world/visibility/ScreenPassDraw.h"
 
@@ -19,8 +20,14 @@ BuildingScene s_own;
 int32_t s_ownFrame = -1;
 C44Matrix s_ownView;
 
+/// The models of the world: on a map of the newer files, and on the others where the setting asks for it.
 bool Applies(const CM2Scene& scene) {
-    return &scene == World::s_m2Scene && CMap::s_map.filesByNumber;
+    return &scene == World::s_m2Scene && (CMap::s_map.filesByNumber || CWorldParam::cvar_modernModelsEverywhere->m_intValue != 0);
+}
+
+/// On a stock map the models of the stock files keep the programs of the game: what is drawn from the stock files alone does not change.
+bool TakesStockModels() {
+    return CMap::s_map.filesByNumber && CWorldParam::cvar_modernStockModels->m_intValue != 0;
 }
 
 bool FindFrame(const C44Matrix& toView, ModernPrograms::SceneFrame& frame) {
@@ -56,10 +63,10 @@ bool FindFrame(const C44Matrix& toView, ModernPrograms::SceneFrame& frame) {
 } // namespace
 
 void ModelScene::Register() {
-    ModelFilePrograms::SetSource({ Applies, FindFrame, [] { return CWorldParam::cvar_modernStockModels->m_intValue != 0; },
+    ModelFilePrograms::SetSource({ Applies, FindFrame, TakesStockModels,
         [](ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways) {
             // The buildings give their scene the choice of the shadow: the models are drawn with that scene.
-            BuildingScene::FindQuality(HasSunMaps() && ScreenPassDraw::ShowsSunShadows(), quality, ways);
+            ViewFrame::FindQuality(HasSunMaps() && ScreenPassDraw::ShowsSunShadows(), quality, ways);
             // As the renderer of the buildings has it: no maps of the sun without its shadow.
             ways.shadowMaps = ways.shadowMaps && quality.shadows;
         },

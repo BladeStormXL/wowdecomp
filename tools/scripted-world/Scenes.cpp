@@ -35,8 +35,9 @@ static void Scene1(Script& script) {
             present += HasObject(item.guid) ? 1 : 0;
         }
 
-        // 19 pieces worn, 4 bags with 3 items each, 5 items in the backpack.
-        Check(g_server.carried.size() == 40, "the server made %u carried items, of 40", static_cast<uint32_t>(g_server.carried.size()));
+        // 19 pieces worn (18 with "-helm 0"), 4 bags with 3 items each, 5 items in the backpack.
+        const uint32_t expected = strcmp(Option("helm", "1"), "0") != 0 ? 40 : 39;
+        Check(g_server.carried.size() == expected, "the server made %u carried items, of %u", static_cast<uint32_t>(g_server.carried.size()), expected);
         Check(present == g_server.carried.size(), "%u of %u carried items are in the client", present, static_cast<uint32_t>(g_server.carried.size()));
         Check(Entities() == ObjectsInManager(), "as many entities (%u) as objects (%u)", Entities(), ObjectsInManager());
         CheckWorld("after the login", Own(), true);
