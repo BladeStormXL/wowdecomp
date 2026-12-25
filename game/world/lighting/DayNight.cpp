@@ -2616,6 +2616,15 @@ static void PublishState(const DayNight::CurrentLight& bands) {
     state.paramsId = bands.paramsId;
     state.params = bands.params;
     state.paramsFlags = bands.params ? bands.params->flags : 0;
+    // A set of the 3.3.5 file has none of these columns: its row has 0 in each.
+    static const LightParamsRow noSet;
+    const LightParamsRow& set = bands.params ? *bands.params : noSet;
+    state.overrideCelestialSphere = C3Vector(set.overrideCelestialSphere[0], set.overrideCelestialSphere[1], set.overrideCelestialSphere[2]);
+    state.overrideSunPosition = C3Vector(set.overrideSunPosition[0], set.overrideSunPosition[1], set.overrideSunPosition[2]);
+    state.sunPolar = set.sunPolar;
+    state.sunAzimuth = set.sunAzimuth;
+    state.sunAttenuationStart = set.sunAttenuationStart;
+    state.sunAttenuationEnd = set.sunAttenuationEnd;
 }
 
 void DayNight::PublishLightState() {

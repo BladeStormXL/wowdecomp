@@ -270,6 +270,16 @@ struct LightState {
     /// the moons and the stars are hidden by the bits of this set alone, the one with the most weight in the blend:
     /// where two lights mix they go at once when the place is more of the one than of the other.
     uint32_t paramsFlags = 0;
+    /// What `params` says of the sun and of the celestial sphere, as the file has it, all 0 without a set and for a
+    /// set of the 3.3.5 file, which has no such columns. Nothing here follows them yet: the sun of this client goes
+    /// by the time of day alone, the same on every map, and `sunDirection` below is that one. The angles are the
+    /// numbers of SunPolar and SunAzimuth, the two distances those of SunAttenuationStart and SunAttenuationEnd.
+    C3Vector overrideCelestialSphere;
+    C3Vector overrideSunPosition;
+    float sunPolar = 0.0f;
+    float sunAzimuth = 0.0f;
+    float sunAttenuationStart = 0.0f;
+    float sunAttenuationEnd = 0.0f;
 
     /// The way the light of the sun travels, of length 1, in the axes of the world, from the time of day of this
     /// frame: DayNight::SunDirection, brought to length 1.
