@@ -862,11 +862,17 @@ void CSimpleButton::LoadXML(XMLNode* node, CStatus* status) {
 
     for (XMLNode* child = node->m_child; child; child = child->m_next) {
         if (!SStrCmpI(child->m_name.m_str, "NormalTexture", STORM_MAX_STR)) {
-            this->SetStateTexture(BUTTONSTATE_NORMAL, LoadXML_Texture(child, this, status));
+            if (CSimpleTexture* texture = LoadXML_Texture(child, this, status)) {
+                this->SetStateTexture(BUTTONSTATE_NORMAL, texture);
+            }
         } else if (!SStrCmpI(child->m_name.m_str, "PushedTexture", STORM_MAX_STR)) {
-            this->SetStateTexture(BUTTONSTATE_PUSHED, LoadXML_Texture(child, this, status));
+            if (CSimpleTexture* texture = LoadXML_Texture(child, this, status)) {
+                this->SetStateTexture(BUTTONSTATE_PUSHED, texture);
+            }
         } else if (!SStrCmpI(child->m_name.m_str, "DisabledTexture", STORM_MAX_STR)) {
-            this->SetStateTexture(BUTTONSTATE_DISABLED, LoadXML_Texture(child, this, status));
+            if (CSimpleTexture* texture = LoadXML_Texture(child, this, status)) {
+                this->SetStateTexture(BUTTONSTATE_DISABLED, texture);
+            }
         } else if (!SStrCmpI(child->m_name.m_str, "HighlightTexture", STORM_MAX_STR)) {
             CSimpleTexture* texture = LoadXML_Texture(child, this, status);
 
