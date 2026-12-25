@@ -126,6 +126,11 @@ struct SunShadows {
         Matrix toMap;
         /// The distance along the view up to which it is read; the last one is read beyond as well, where it fades out.
         float farthest = 0.0f;
+        /// From view space to the map, for the view of this frame, and whether it is given. With it toMap is not read: the
+        /// numbers go to the programs as they are, where toMap goes through the place of the eye in ground space first and
+        /// loses what that place has of rounding. PlanSunMaps (SunMaps.h) gives it.
+        Matrix viewToMap;
+        bool fromView = false;
     };
 
     std::array<Map, MAX_SHADOW_MAPS> maps;

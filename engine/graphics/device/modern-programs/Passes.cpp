@@ -114,6 +114,10 @@ static_assert(sizeof(MaskBlock) == SHADOW_MASK_BYTES);
 static_assert(offsetof(MaskBlock, sunDirection) == 143 * ROW_BYTES);
 
 constexpr uint32_t MASK_POINTS = 5;
+constexpr uint32_t MASK_SOFT_POINTS = 32;
+static_assert(MASK_SOFT_POINTS == 2 * SHADOW_POINT_ROWS);
+/// The turn between two points of the disc, in radians: the golden angle.
+constexpr float GOLDEN_TURN = 2.39996323f;
 
 /// Pixel stage, register 2, of the mask.
 struct CloudsBlock {
@@ -643,7 +647,22 @@ bool FillShadowMask(const SceneFrame& frame, const PassSettings& settings, const
 
     block.sunDirection = TurnedToView(frame.frame.groundToView, frame.frame.light.sunDirection);
     block.switches = { Level(settings, frame.frame.width, frame.frame.height) > 0 ? 1u : 0u, 0, settings.shadowBlendCascades ? 1u : 0u, 0 };
-    block.points.x = MASK_POINTS;
+
+    if (settings.shadowSoft) {
+        // The points of a disc one texel wide, each farther from the middle and a constant turn after the one before: the
+        // program spreads them by map. Which points the newer client gives is not known.
+        const float texel = 1.0f / read.size;
+
+        for (uint32_t i = 0; i < MASK_SOFT_POINTS; i++) {
+            const float reach = texel * std::sqrt((static_cast<float>(i) + 0.5f) / MASK_SOFT_POINTS);
+            const float turn = static_cast<float>(i) * GOLDEN_TURN;
+            Row& row = block.shadows.points[i / 2];
+            (i % 2 ? row.z : row.x) = reach * std::cos(turn);
+            (i % 2 ? row.w : row.y) = reach * std::sin(turn);
+        }
+    }
+
+    block.points.x = settings.shadowSoft ? MASK_SOFT_POINTS : MASK_POINTS;
     return Give(block, to);
 }
 
