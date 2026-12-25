@@ -53,6 +53,11 @@ class Bindless {
     /// that reach each part of the view.
     static constexpr uint32_t LAMPS_BINDING = 22;
     static constexpr uint32_t LAMP_CELLS_BINDING = 23;
+    /// In the set of the records, for the programs of the occlusion that read what another counted: a texel buffer of whole numbers.
+    static constexpr uint32_t COUNT_BINDING = 3;
+    /// The set of what a pixel program writes, and in it the binding of that count as a storage texel buffer.
+    static constexpr uint32_t WRITTEN_SET = 3;
+    static constexpr uint32_t WRITTEN_COUNT_BINDING = 4;
 
     bool Create(Context& context, Frames& frames);
     void Destroy();
@@ -93,9 +98,11 @@ class Bindless {
      */
     VkPipelineLayout RecordsLayout() const { return this->m_recordsLayout; }
     VkDescriptorSetLayout RecordsSetLayout() const { return this->m_recordsSetLayout; }
+    /// The layout of set WRITTEN_SET of RecordsLayout. A draw whose programs write nothing binds no such set.
+    VkDescriptorSetLayout WrittenSetLayout() const { return this->m_writtenSetLayout; }
     /// What a pool needs for this many sets of RecordsSetLayout.
     static constexpr std::array<VkDescriptorPoolSize, 2> RecordsPoolSizes(uint32_t sets) {
-        return { { { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, sets * 3 }, { VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, sets } } };
+        return { { { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, sets * 3 }, { VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, sets * 2 } } };
     }
     /// Binds the set for draws and for compute, and the zeros of ZERO_BINDING: once for each command buffer.
     void Bind(VkCommandBuffer commands) const;
@@ -122,6 +129,9 @@ class Bindless {
     VkPipelineLayout m_layout = VK_NULL_HANDLE;
     VkDescriptorSetLayout m_recordsSetLayout = VK_NULL_HANDLE;
     VkPipelineLayout m_recordsLayout = VK_NULL_HANDLE;
+    /// Set 2 of RecordsLayout, which has nothing.
+    VkDescriptorSetLayout m_emptySetLayout = VK_NULL_HANDLE;
+    VkDescriptorSetLayout m_writtenSetLayout = VK_NULL_HANDLE;
     Image m_white;
     Image m_black;
     Buffer m_zeros;

@@ -281,7 +281,12 @@ VkDescriptorSet Models::FindSet(const SceneOfPicture& scene) {
 }
 
 void Models::SetQuality(const Modern::BuildingQuality& ofBuildings, const Modern::SceneWays& ways) {
-    const Modern::ModelQuality quality = QualityOf(ofBuildings);
+    Modern::ModelQuality quality = QualityOf(ofBuildings);
+
+    // What finds its lights by cells reads no mask: the occlusion of the buildings' scene chooses nothing here.
+    if (ways.lights == Modern::LightSource::Cells) {
+        quality.occlusion = false;
+    }
 
     // The programs of a kind are others.
     if (quality != this->m_quality || ways != this->m_ways) {

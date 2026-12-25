@@ -51,7 +51,7 @@ static void WriteBytes(const std::string& file, const std::vector<uint8_t>& byte
 /// Writes a file of these words, whose head is right.
 static void WriteWords(const std::string& file, const std::vector<uint32_t>& words) {
     const uint64_t head[2] = { words.size(), Pipelines::Hash(words.data(), words.size() * sizeof(uint32_t)) };
-    std::vector<uint8_t> bytes = { 'G', 'x', 'V', 'k', 'P', 'L', '0', '2' };
+    std::vector<uint8_t> bytes = { 'G', 'x', 'V', 'k', 'P', 'L', '0', '3' };
     bytes.resize(WORDS_AT + words.size() * sizeof(uint32_t));
     memcpy(&bytes[8], head, sizeof(head));
     memcpy(&bytes[WORDS_AT], words.data(), words.size() * sizeof(uint32_t));
@@ -173,11 +173,11 @@ static void CheckListFile(Test& test, const std::string& file) {
     std::vector<uint32_t> words((whole.size() - WORDS_AT) / sizeof(uint32_t));
     memcpy(words.data(), &whole[WORDS_AT], words.size() * sizeof(uint32_t));
     WriteWords(file, words);
-    bool good = read.Read(file) && words[3] == 2 && words[25] == 1 && words[29] == 1 && words[37] == 0 && words[38] == 2 && (words[39] >> 8 & 0xFF) == 0;
+    bool good = read.Read(file) && words[6] == 2 && words[28] == 1 && words[32] == 1 && words[43] == 0 && words[44] == 2 && (words[45] >> 8 & 0xFF) == 0;
     Expect(good, "the checks know where the words are");
     good = false;
 
-    for (const auto& [place, word] : { std::pair<size_t, uint32_t>(3, 3), { 25, 2 }, { 29, 3 }, { 37, 2 }, { 39, words[39] | 31 << 8 } }) {
+    for (const auto& [place, word] : { std::pair<size_t, uint32_t>(6, 3), { 28, 2 }, { 32, 3 }, { 43, 2 }, { 45, words[45] | 31 << 8 } }) {
         std::vector<uint32_t> wrong = words;
         wrong[place] = word;
         WriteWords(file, wrong);
@@ -186,7 +186,7 @@ static void CheckListFile(Test& test, const std::string& file) {
 
     Expect(!good, "one that names what there is not is refused");
     const auto programs = [&words](uint32_t count) {
-        std::vector<uint32_t> many(words.begin(), words.begin() + 3);
+        std::vector<uint32_t> many(words.begin(), words.begin() + 6);
         many.push_back(count);
         many.resize(many.size() + static_cast<size_t>(count) * 4 + 1);
         return many;

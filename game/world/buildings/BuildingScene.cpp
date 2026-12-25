@@ -21,6 +21,7 @@
 #include "game/world/map/CMap.h"
 #include "game/world/terrain/ViewAmbient.h"
 #include "game/world/terrain/ViewFogs.h"
+#include "game/world/visibility/ScreenPassDraw.h"
 
 namespace {
 
@@ -76,6 +77,9 @@ bool BuildingScene::ReadsLayers(const BuildingMaterial& material) {
 
 void BuildingScene::Open(const C44Matrix& toView) {
     this->m_isPrepared = false;
+    this->m_passes = {};
+    this->m_hasLamps = false;
+    this->m_lamps.clear();
     this->m_places.clear();
     this->m_surfaces.clear();
     this->m_lights.clear();
@@ -105,7 +109,7 @@ void BuildingScene::Open(const C44Matrix& toView) {
     frame.light.skyAmbient = Values(ambient);
     frame.light.horizonAmbient = Values(sides.horizon);
     frame.light.groundAmbient = Values(sides.ground);
-    this->m_sun = FindSunMaps(toView);
+    this->m_sun = ScreenPassDraw::ShowsSunShadows() ? FindSunMaps(toView) : BuildingSunMaps();
     this->m_fogs = MakeViewFogs();
     this->m_roomFogs = MakeRoomFogs();
     frame.fogs = this->m_fogs.View();
@@ -216,6 +220,15 @@ void BuildingScene::FindLamps() {
     });
 }
 
+std::span<const ModernPrograms::BuildingLamp> BuildingScene::Lamps() {
+    if (!this->m_hasLamps && HasLamps()) {
+        this->m_hasLamps = true;
+        this->FindLamps();
+    }
+
+    return this->m_lamps;
+}
+
 void BuildingScene::FindQuality(bool hasSunMaps, ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways) {
     quality.shadows = hasSunMaps;
     quality.localLights = HasLamps();
@@ -232,11 +245,11 @@ void BuildingScene::Prepare(BuildingRenderer& renderer, std::span<const Building
     BuildingView view;
     view.frame = this->m_frame;
     FindQuality(this->m_sun.count != 0, view.quality, view.ways);
+    view.quality.occlusion = this->m_passes.drawn && this->m_passes.occlusion;
 
-    if (view.quality.localLights) {
-        this->FindLamps();
-        view.lamps = this->m_lamps;
-    }
+    view.passes = this->m_passes.drawn;
+    view.depthEqual = this->m_passes.depthEqual;
+    view.lamps = this->Lamps();
 
     view.sun = this->m_sun;
     view.places = this->m_places;

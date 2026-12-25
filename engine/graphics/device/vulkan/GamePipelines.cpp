@@ -89,7 +89,8 @@ static uint64_t PartKey(const PipelineDesc& desc, PipelinePart kind) {
             words.push_back(desc.pixel->id);
             break;
         case PipelinePart::Output:
-            words.insert(words.end(), { static_cast<uint64_t>(desc.colorFormat), static_cast<uint64_t>(desc.depthFormat), static_cast<uint64_t>(desc.samples), desc.wholePixels, desc.blend,
+            words.insert(words.end(), { static_cast<uint64_t>(desc.colorFormat), static_cast<uint64_t>(desc.moreColors[0]), static_cast<uint64_t>(desc.moreColors[1]), static_cast<uint64_t>(desc.moreColors[2]),
+                static_cast<uint64_t>(desc.depthFormat), static_cast<uint64_t>(desc.samples), desc.wholePixels, desc.blend,
                 static_cast<uint64_t>(desc.source), static_cast<uint64_t>(desc.destination), desc.writeMask });
             break;
     }

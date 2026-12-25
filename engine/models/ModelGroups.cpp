@@ -634,6 +634,26 @@ uint32_t ModelGroups::Draw(uint32_t pass, uint32_t index) {
     return group.places;
 }
 
+uint32_t ModelGroups::DrawDepths(const CM2Scene& scene, std::span<const M2Element> elements, std::span<const uint32_t> order) {
+    if (order.empty()) {
+        return 0;
+    }
+
+    Write(scene, elements, order);
+    uint32_t drawn = 0;
+
+    for (const Group& group : s_groups) {
+        const WorldPipeline& pipeline = group.pipeline;
+
+        if (pipeline.depthTest && pipeline.depthWrite && (pipeline.blend == GxBlend_Opaque || pipeline.blend == GxBlend_AlphaKey)) {
+            drawn += DrawGroup(group);
+        }
+    }
+
+    s_groups.clear();
+    return drawn;
+}
+
 const ModelGroups::Counts& ModelGroups::LastCounts() {
     return s_counts;
 }

@@ -16,7 +16,8 @@ struct Selection;
  * while pending, runtime arrays, non uniform sampled images), the Vulkan memory model, demote to helper invocation, multi draw
  * indirect with a first instance, BC textures, anisotropy, clip distances, scalar block layout, shader draw parameters,
  * independent blend, precise occlusion queries, programs that run once for each sample or take what a vertex gives at a place of their
- * choice, host query reset, and two of the types of the game's vertices (R8G8B8A8_USCALED, R16G16_SSCALED). Depth clamp is enabled when present.
+ * choice, host query reset, pixel programs that write a buffer, reads of an image past its edge that are bounded (robustImageAccess),
+ * and two of the types of the game's vertices (R8G8B8A8_USCALED, R16G16_SSCALED). Depth clamp is enabled when present.
  */
 struct Features {
     /// VK_EXT_extended_dynamic_state3: blend enable, blend equation and write mask are dynamic.

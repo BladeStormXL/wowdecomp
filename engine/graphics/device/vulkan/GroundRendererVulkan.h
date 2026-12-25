@@ -31,7 +31,15 @@ class GroundRendererVulkan final : public GroundRenderer {
     void Clear() override;
     uint32_t Generation() const override { return this->m_ground.Generation(); }
     std::span<const uint32_t> Prepare(const GroundView& view, std::span<const uint32_t> visible) override;
-    [[nodiscard]] bool Draw() override;
+    [[nodiscard]] bool Draw(bool afterPrepass = false) override;
+    bool CanDraw() const override;
+    /**
+     * Asks for what draws the chunks into the prepass, for the passes over the screen. @return false while it is not there
+     */
+    bool PreparePrepass(const GxVk::TargetFormats& targets) { return this->m_ground.PreparePrepass(targets); }
+    void SetPassPictures(VkImageView mask, VkImageView light) { this->m_ground.SetPassPictures(mask, light); }
+    /// Draws the chunks the last Prepare kept into the prepass, which is the pass that is open. @return those drawn
+    uint32_t DrawPrepass();
 
     private:
     GxVk::GroundPicture FindPicture(HTEXTURE texture, bool shown);

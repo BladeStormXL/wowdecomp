@@ -39,6 +39,7 @@ class CImVector;
 class BuildingRenderer;
 class ModelRenderer;
 class GroundRenderer;
+class ScreenPassRenderer;
 class WorldRenderer;
 
 class ShadowConstants {
@@ -272,6 +273,8 @@ class CGxDevice {
     virtual GroundRenderer* Ground();
     /// What draws the newer buildings with the programs of the player's files (BuildingRenderer.h), as World.
     virtual BuildingRenderer* Buildings();
+    /// What draws the passes over the screen that these programs read (ScreenPassRenderer.h), as World.
+    virtual ScreenPassRenderer* ScreenPasses();
     /// What draws the newer models with the programs of the player's files (ModelRenderer.h), as World.
     virtual ModelRenderer* Models();
     /**

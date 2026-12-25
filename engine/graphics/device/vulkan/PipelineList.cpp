@@ -22,7 +22,7 @@ struct ListHeader {
 static_assert(sizeof(ListHeader) == 24);
 
 /// Its last two characters are the version of the layout: raise it when that changes.
-static constexpr char s_listMagic[8] = { 'G', 'x', 'V', 'k', 'P', 'L', '0', '2' };
+static constexpr char s_listMagic[8] = { 'G', 'x', 'V', 'k', 'P', 'L', '0', '3' };
 
 /// More than any file of the client has.
 static constexpr long MOST_BYTES = 16 << 20;
@@ -62,6 +62,7 @@ class WordReader {
 
 static void Append(std::vector<uint32_t>& words, const TargetFormats& targets) {
     words.insert(words.end(), { static_cast<uint32_t>(targets.color), static_cast<uint32_t>(targets.depth), static_cast<uint32_t>(targets.samples) });
+    std::ranges::transform(targets.more, std::back_inserter(words), [](VkFormat format) { return static_cast<uint32_t>(format); });
 }
 
 static TargetFormats TakeTargets(WordReader& reader) {
@@ -69,6 +70,11 @@ static TargetFormats TakeTargets(WordReader& reader) {
     targets.color = static_cast<VkFormat>(reader.Take(INT32_MAX));
     targets.depth = static_cast<VkFormat>(reader.Take(INT32_MAX));
     targets.samples = static_cast<VkSampleCountFlagBits>(reader.Take(VK_SAMPLE_COUNT_64_BIT));
+
+    for (VkFormat& format : targets.more) {
+        format = static_cast<VkFormat>(reader.Take(INT32_MAX));
+    }
+
     return targets;
 }
 
