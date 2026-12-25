@@ -1,13 +1,16 @@
 #include "tools/render-bench/ModelHits.h"
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include "engine/graphics/device/Gx.h"
 #include "engine/math/C44Matrix.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelDraws.h"
 #include "engine/models/data/ModelData.h"
 #include "game/world/World.h"
 
@@ -119,4 +122,32 @@ bool ModelHitsWrite(const char* path, const char* scene, uint32_t count) {
 
     printf("%s: %u lines on %zu models: %u hit one, %u an opaque part, %u another part, %u with the second try\n", scene, count, drawn.size(), hits[0], hits[1], hits[2], hits[3]);
     return fclose(file) == 0 && hits[0];
+}
+
+bool ModelSeenWrite(const char* path) {
+    const std::vector<CM2Model*> drawn = FindModels(*World::s_m2Scene);
+    FILE* const file = fopen(path, "wb");
+
+    if (!file) {
+        return false;
+    }
+
+    C44Matrix projection;
+    GxXformProjNative(projection);
+    fputs("file\tworld x\ty\tz\tacross\tdown\tyards\tradius\topacity\tbatches\tnot drawn\n", file);
+
+    for (const CM2Model* const model : drawn) {
+        const C3Vector place = PlaceOf(*model);
+        const C44Matrix& world = model->m_worldTransform;
+        const float w = place.x * projection.a3 + place.y * projection.b3 + place.z * projection.c3 + projection.d3;
+        const float across = (place.x * projection.a0 + place.y * projection.b0 + place.z * projection.c0 + projection.d0) / w;
+        const float down = (place.x * projection.a1 + place.y * projection.b1 + place.z * projection.c1 + projection.d1) / w;
+        const float size = sqrtf(world.a0 * world.a0 + world.a1 * world.a1 + world.a2 * world.a2);
+        const std::vector<bool>& leftOut = model->m_shared->GetDraws().leftOut;
+        fprintf(file, "%s\t%.2f\t%.2f\t%.2f\t%.3f\t%.3f\t%.1f\t%.2f\t%.2f\t%zu\t%u\n", model->m_shared->m_fileName, world.d0, world.d1, world.d2, w > 0.0f ? across : 9.0f, w > 0.0f ? down : 9.0f,
+            sqrtf(place.x * place.x + place.y * place.y + place.z * place.z), model->m_shared->Model().radius * size, model->m_alpha, leftOut.size(), static_cast<uint32_t>(std::ranges::count(leftOut, true)));
+    }
+
+    fclose(file);
+    return true;
 }

@@ -17,3 +17,12 @@
  * @return          false when the file cannot be written, or no line hits a model
  */
 bool ModelHitsWrite(const char* path, const char* scene, uint32_t count);
+
+/**
+ * Writes the models that the last frame drew, a line each: its file, where it is in the world and on the picture (from -1 to 1 across
+ * and from -1 to 1 down, as the projection gives it), how far it is, its size, its opacity, and how many of its batches there are and
+ * how many of them nothing draws.
+ *
+ * @return false when the file cannot be written
+ */
+bool ModelSeenWrite(const char* path);

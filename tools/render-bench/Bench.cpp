@@ -122,6 +122,7 @@ static const char USAGE[] =
     "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"
     "  -hits <count>      after the picture of each scene, points at its models that many times as the mouse does, and\n"
     "                     writes what it finds to <scene>-hits.txt, which compares in the same way\n"
+    "  -seen 1            after the picture of each scene, writes the models it drew to <scene>-seen.txt, with their places\n"
     "  -shadows 1         compares what the game's program and ours draw in the shadow of the maps of each scene, in place of\n"
     "                     its pictures; fails when no scene has a shadow outside, or none inside: the scenes\n"
     "                     of shadow-scenes.txt, next to the sources, have both at every quality\n"
@@ -342,6 +343,8 @@ struct Options {
     /// Points asked around the camera of each scene; 0 for none.
     uint32_t queries = 0;
     uint32_t hits = 0;
+    /// Writes the models of each picture: ModelSeenWrite.
+    bool seen = false;
     /// Yards around the camera of each scene where the ground is checked against the heights of its files; 0 for none.
     float ground = 0.0f;
     /// A listener of the chunks of ground (Chunks.h); 0 for none.
@@ -1321,6 +1324,10 @@ void __wrap__Z14GxScenePresentv() {
             s_exitCode = EXIT_SCENE;
         }
 
+        if (s_options.seen && !ModelSeenWrite((s_options.out + "\\" + s_scenes[s_scene].name + "-seen.txt").c_str())) {
+            s_exitCode = EXIT_SCENE;
+        }
+
         s_takePicture = false;
     }
 
@@ -2112,6 +2119,8 @@ static int Run(int argc, char** argv) {
             s_options.queries = static_cast<uint32_t>(atoi(value));
         } else if (option == "-hits") {
             s_options.hits = static_cast<uint32_t>(atoi(value));
+        } else if (option == "-seen") {
+            s_options.seen = atoi(value) != 0;
         } else if (option == "-pictures") {
             s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-players-buildings") {

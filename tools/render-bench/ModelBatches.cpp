@@ -12,6 +12,8 @@
 #include "engine/formats/layouts/ModelChunks.h"
 #include "engine/formats/names/FileNames.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
+#include "engine/models/M2Model.h"
+#include "engine/models/M2Shared.h"
 #include "engine/models/ModelBatchSurfaces.h"
 #include "engine/models/ModelFilePrograms.h"
 #include "engine/models/data/ModelRead.h"
@@ -336,14 +338,17 @@ void Check::CountNewer(const std::string& name, const ModelData& model, const Mo
         const bool formula = SetModelMaterial(record, surfaces[i].surface).has_value();
         use.withFormula += formula;
         m_newerWithFormula += formula;
-        m_newerWithProgram += FindStockEffect(surfaces[i].surface).has_value();
+        const bool program = FindStockEffect(surfaces[i].surface).has_value();
+        m_newerWithProgram += program;
         m_newerBatches++;
         m_modelWhole = m_modelWhole && formula;
-        char text[64];
+        // As ModelDraws::leftOut: the formulas are for what hides what is behind it.
+        const char* const state = !formula ? " without a formula" : !program && CM2Model::IsBatchTransparent(model, batch, 1.0f) ? " transparent without a program" : "";
         ModernPrograms::ProgramPair programs;
         const bool chosen = ModernPrograms::ChooseModelPrograms(ModernPrograms::MakeModelKind(ModelFilePrograms::MaterialOf(model, drawn, drawn.batches[i]), ModernPrograms::ModelVertices::OneBone, {}, {}), programs)
             == ModernPrograms::ModelChoice::Chosen;
-        snprintf(text, sizeof(text), "%u 0x%04X blend %u%s%s", batch.stageCount, batch.effect, material.blend, formula ? "" : " without a formula", chosen ? "" : " without programs");
+        char text[96];
+        snprintf(text, sizeof(text), "%u 0x%04X blend %u%s%s", batch.stageCount, batch.effect, static_cast<uint32_t>(material.blend), state, chosen ? "" : " without programs");
         m_modelEffects[text]++;
     }
 }
