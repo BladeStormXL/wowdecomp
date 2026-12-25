@@ -19,7 +19,7 @@ namespace {
 
 constexpr std::array<char, 8> PACK_MAGIC = { 'G', 'X', 'V', 'K', 'P', 'R', 'G', 'S' };
 /// Raise it when the layout of the file changes.
-constexpr uint32_t PACK_FORMAT = 1;
+constexpr uint32_t PACK_FORMAT = 2;
 /// The header is written twice, in turn: the one that was not being written when a writer ended is whole.
 constexpr uint64_t HEADER_PLACES[2] = { 0, 128 };
 /// Where the first module is.
@@ -801,11 +801,15 @@ uint32_t ProgramPack::DropDamaged(uint32_t threads, const std::function<bool()>&
         std::atomic<size_t> next = 0;
 
         const auto work = [&] {
-            std::vector<uint32_t> words;
+            try {
+                std::vector<uint32_t> words;
 
-            for (size_t at = next++; at < this->m_records.size() && !(stop && stop()); at = next++) {
-                const Record& record = this->m_records[at];
-                gone[at] = this->ReadRecord(record, static_cast<Stage>(record.stage), words, nullptr) == Found::Damaged;
+                for (size_t at = next++; at < this->m_records.size() && !(stop && stop()); at = next++) {
+                    const Record& record = this->m_records[at];
+                    gone[at] = this->ReadRecord(record, static_cast<Stage>(record.stage), words, nullptr) == Found::Damaged;
+                }
+            } catch (const std::exception&) {
+                // Without memory: the modules this thread did not read stay, and one that is damaged is found when it is used.
             }
         };
 

@@ -42,8 +42,9 @@ struct ProgramFile {
  *
  * The pack is written every few seconds: a run that is cancelled, or ended from outside, has lost that much at most, and the
  * next one goes on from there. One client makes the pack at a time: a run that finds another one at it waits, showing what
- * the other has done, and takes the work over as soon as the other has ended, however it ended. A program that was being translated when a run ended without a word is translated alone by
- * the next run, after all others; one that ends that run too is refused from then on.
+ * the other has done, and takes the work over as soon as the other has ended, however it ended. A program that was being
+ * translated when a run ended without a word is translated alone by the next run, after all others; one that ends that
+ * run too is refused from then on.
  */
 class ProgramSetup {
     public:
@@ -59,8 +60,9 @@ class ProgramSetup {
     static constexpr size_t MOST_BATCH_BYTES = 16u << 20;
     /// What a thread that translates may take at its most: what its translator keeps, a program and its module.
     static constexpr uint64_t MEMORY_OF_A_THREAD = 48ull << 20;
-    /// Whether a thread for each logical processor does the whole work sooner than one for each core.
-    static constexpr bool PREFERS_ALL_PROCESSORS = true;
+    /// Whether there is a thread for each logical processor or for each core. Measured, both do the whole work in the same
+    /// time: one for each core takes less memory and leaves the computer free for other work.
+    static constexpr bool PREFERS_ALL_PROCESSORS = false;
     /// How many remarks on damaged files a run keeps in full.
     static constexpr size_t MOST_NOTES = 16;
     /// How much work a run that is ended from outside may lose.
@@ -138,7 +140,7 @@ class ProgramSetup {
         /**
          * Files whose tables, or some of whose programs, could not be read as they should (a block that does not inflate, a
          * program that does not match its digest), and those programs. Nothing is kept of them: the file is looked at again
-         * when its size, its time of writing or its place changes.
+         * at each start.
          */
         uint32_t damagedFiles = 0;
         uint32_t damagedPrograms = 0;

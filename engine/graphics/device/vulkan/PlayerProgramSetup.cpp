@@ -97,7 +97,6 @@ struct NameSeen {
 /** The names of the files of programs, in lower case, each once. */
 using Names = std::map<std::string, NameSeen>;
 
-
 void AddName(Names& names, const std::string& name, Stage stage, uint64_t seen) {
     NameSeen& one = names[name];
     one.stage = stage;
@@ -428,7 +427,6 @@ void LogRefusals(const ProgramPack& pack) {
 
 } // namespace
 
-
 std::shared_ptr<ProgramPack> GetPlayerProgramPack() {
     static const std::shared_ptr<ProgramPack> s_pack = std::make_shared<ProgramPack>();
     return s_pack;
@@ -502,7 +500,7 @@ ProgramSetup::Result PreparePlayerPrograms(const std::function<bool()>& cancelle
     }
 
     if (result.damagedFiles) {
-        CGxDevice::Log("Program pack: %u files are damaged (%u programs could not be read): nothing is kept of them, they are read again when they change", result.damagedFiles, result.damagedPrograms);
+        CGxDevice::Log("Program pack: %u files are damaged (%u programs could not be read): nothing is kept of them, they are read again at each start", result.damagedFiles, result.damagedPrograms);
     }
 
     if (result.memoryLacked) {

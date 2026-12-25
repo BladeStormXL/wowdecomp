@@ -86,8 +86,8 @@ class ProgramPack {
         bool complete = false;
         /**
          * Some of the file could not be read as programs when it was last looked at: its tables, a block that does not
-         * inflate, a program that does not match its digest. What is missing for that is asked for again only when the file
-         * is seen otherwise (seen), and never kept as a refusal of the program.
+         * inflate, a program that does not match its digest. What is missing for that is never kept as a refusal of the
+         * program, and is asked for again at each start.
          */
         bool damaged = false;
         /// For each entry of the file its record, or NO_RECORD.

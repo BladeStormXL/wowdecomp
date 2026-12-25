@@ -523,7 +523,7 @@ void CheckStart() {
     // A file that is no file of programs, and one of the other stage.
     game.files[NameOf(Stage::Pixel, "nothing")] = ModernProgramsTest::Noise(5000, 3);
     game.files[NameOf(Stage::Pixel, "vertices")] = game.files[layout.files[2].name];
-    // Seen by its lister: a file that cannot be read as programs is looked at again only when it is seen otherwise.
+    // A file that cannot be read as programs is damaged, whatever its lister saw of it: it is looked at again at each start.
     list.push_back({ NameOf(Stage::Pixel, "nothing"), Stage::Pixel, 500, { NORMAL } });
     list.push_back({ NameOf(Stage::Pixel, "vertices"), Stage::Pixel, 0, { NORMAL } });
     translator.calls = 0;
@@ -532,7 +532,9 @@ void CheckStart() {
     pack.Close();
     game.wholeReads = 0;
     result = ProgramSetup::Run(pack, list, job);
-    Expect(result.outcome == Outcome::AllThere && !game.wholeReads, "and not again");
+    Expect(result.outcome == Outcome::Made && result.filesToDo == 1 && game.wholeReads == 1 && !translator.calls, "the one of another stage is not read again; the one that cannot be read is, alone");
+    game.files.erase(NameOf(Stage::Pixel, "nothing"));
+    list.erase(list.end() - 2);
     pack.Close();
 
     // The one who lists the files says what it saw of each without opening it: the pack writes it down, and a file seen the
@@ -544,8 +546,7 @@ void CheckStart() {
     pack.Open(job.packFile);
     game.startReads = 0;
     result = ProgramSetup::Run(pack, list, job);
-    // All but the one that was seen before.
-    Expect(result.outcome == Outcome::AllThere && game.startReads >= list.size() - 1, "files seen for the first time are opened, and nothing is translated");
+    Expect(result.outcome == Outcome::AllThere && game.startReads >= list.size(), "files seen for the first time are opened, and nothing is translated");
     pack.Close();
     pack.Open(job.packFile);
     game.startReads = 0;
@@ -890,12 +891,12 @@ void CheckRepairs() {
     pack.Close();
     game.wholeReads = 0;
     result = ProgramSetup::Run(pack, list, job);
-    Expect(result.outcome == Outcome::AllThere && !game.wholeReads, "seen the same again, it is not read again");
+    Expect(result.outcome == Outcome::Made && game.wholeReads == 1 && !translator.calls && result.damagedFiles == 1, "it is read again at the next start, and still nothing is kept of it");
     pack.Close();
+    // Copied again with the size and the time it had: nothing its lister sees has changed.
     PutFile(game, name, numbers);
-    list[0].seen = 12;
     result = ProgramSetup::Run(pack, list, job);
-    Expect(result.outcome == Outcome::Made && translator.calls == 6 && !result.damagedFiles && AllRight(pack, layout), "repaired and seen otherwise, all its programs are translated");
+    Expect(result.outcome == Outcome::Made && translator.calls == 6 && !result.damagedFiles && AllRight(pack, layout), "repaired, and seen as before, all its programs are translated");
     pack.Close();
 
     // A block that does not inflate: the last bytes of the file are those of its last blocks.
@@ -925,7 +926,7 @@ void CheckRepairs() {
     translator.calls = 0;
     game.wholeReads = 0;
     result = ProgramSetup::Run(pack, list, job);
-    Expect(result.outcome == Outcome::AllThere && !game.wholeReads && !translator.calls, "seen the same again, the file is not read again");
+    Expect(result.outcome == Outcome::Made && game.wholeReads == 1 && !translator.calls && result.damagedPrograms == hurt, "the file is read again at the next start, and its damaged programs still have no record");
     pack.Close();
     file = good;
     list[0].seen = 13;
@@ -1179,6 +1180,47 @@ void CheckRepairs() {
         "the pack is whole and free after it, without the program that did not end");
     after.EndWrite();
     after.Close();
+    // The same when the program that does not end is one that is done alone, after memory lacked.
+    Translator fourth;
+    ProgramSetup::Job alone = JobOf(Fresh("alone"), other, fourth, 4);
+    const ProgramSetup::Translate plainTranslate = alone.translate;
+    std::atomic<uint32_t> lacks = 0;
+    std::atomic<bool> inside = false;
+    alone.translate = [plainTranslate, unlucky, &lacks, &inside](std::span<const std::byte> program, const TranslateOptions& options, ModernPrograms::Translation& translation, std::string* why) {
+        if (program.size() == unlucky.size() && !memcmp(program.data(), unlucky.data(), unlucky.size())) {
+            if (lacks++ == 0) {
+                throw std::bad_alloc();
+            }
+
+            inside = true;
+
+            while (!s_release) {
+                Sleep(10);
+            }
+        }
+
+        return plainTranslate(program, options, translation, why);
+    };
+    const Clock::time_point aloneStart = Clock::now();
+    alone.cancelled = [&] { return inside && std::chrono::duration<double, std::milli>(Clock::now() - aloneStart).count() >= 300.0; };
+    alone.stopWaitMs = 400.0;
+    ProgramPack alonePack;
+    result = ProgramSetup::Run(alonePack, usualList, alone);
+    const double aloneTook = std::chrono::duration<double, std::milli>(Clock::now() - aloneStart).count();
+    Expect(inside && result.outcome == Outcome::Stopped && result.abandoned && aloneTook < 3000.0, "a cancel ends a start whose program done alone never ends");
+    alonePack.Close();
+
+    // A cancel while the files are opened to be known: no other file is opened.
+    Game cold;
+    usual.Fill(cold);
+    Translator fifth;
+    ProgramSetup::Job opening = JobOf(Fresh("opening"), cold, fifth, 4);
+    opening.cancelled = [&] { return cold.startReads >= 2; };
+    ProgramPack openingPack;
+    result = ProgramSetup::Run(openingPack, usualList, opening);
+    Expect(cold.startReads == 2 && !cold.wholeReads && !fifth.calls && result.outcome != Outcome::Made, "a cancel while the files are opened to be known stops the opening, and nothing is translated");
+    openingPack.Close();
+
     // The thread comes back long after: it finds the start gone and writes nothing.
     s_release = true;
     Sleep(200);

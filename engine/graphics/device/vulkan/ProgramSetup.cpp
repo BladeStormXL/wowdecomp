@@ -117,6 +117,9 @@ class Crew {
             if (asked && MsSince(*asked) >= stopWaitMs && this->m_busy != 0) {
                 this->m_abandoned = true;
                 this->m_end = true;
+                lock.unlock();
+                // Those that wait for work end now; those in an item end when they come back from it.
+                this->m_wake.notify_all();
                 return false;
             }
         }
@@ -401,9 +404,20 @@ class Making {
     bool IsAbandoned() const { return this->m_abandoned; }
 
     private:
-    bool Cancelled() const { return this->m_job.cancelled && this->m_job.cancelled(); }
-    /// What ends the work before its end: a cancel, a disk that refuses, memory that lacks.
-    bool Stopping() const { return this->m_noDisk || this->m_noMemory || this->Cancelled(); }
+    /// For the thread that asked for the run, or with m_lock in a run that left no thread behind: what is asked is the
+    /// asking thread's, and may be gone for a thread that is left behind.
+    bool Cancelled() {
+        if (this->m_job.cancelled && this->m_job.cancelled()) {
+            this->m_cancelSeen = true;
+        }
+
+        return this->m_cancelSeen;
+    }
+
+    /// What ends the work before its end: a cancel the asking thread has seen, a disk that refuses, memory that lacks.
+    bool Stopping() const { return this->m_noDisk || this->m_noMemory || this->m_cancelSeen; }
+    /// Runs one item on a thread of the crew, the asking thread waiting. False when the run is left behind for it.
+    bool DoOne(std::function<void(uint32_t thread)> item);
     /// Finds what the pack lacks of the files that are there.
     void Compare();
     /// Whether the pack has the file with what its lister saw of it: its stamp is then the one of the pack, and it is not opened.
@@ -431,7 +445,7 @@ class Making {
     /// @return the record, or NO_RECORD when the program is not kept now: the disk refuses, memory lacks, it is left for the
     ///     end of the run, or it is damaged
     uint32_t Make(const Work& work, uint32_t option, std::span<const std::byte> program, uint32_t thread);
-    uint32_t Translate(std::span<const std::byte> program, const TranslateOptions& options, const TranslationKey& key, Stage stage, uint32_t thread);
+    uint32_t Translate(std::span<const std::byte> program, TranslateOptions options, const TranslationKey& key, Stage stage, uint32_t thread);
     /// Adds to the pack, and tells a disk that refuses from memory that lacks.
     uint32_t Add(const TranslationKey& key, Stage stage, std::span<const uint32_t> words, std::string_view reason);
     void MarkDamaged(const Work& work, const std::string& reason);
@@ -469,8 +483,20 @@ class Making {
     std::atomic<uint32_t> m_damagedPrograms = 0;
     std::atomic<bool> m_noDisk = false;
     std::atomic<bool> m_noMemory = false;
+    /// Set with m_lock: a thread that holds it and finds this false may call what the asking thread gave.
     std::atomic<bool> m_abandoned = false;
+    std::atomic<bool> m_cancelSeen = false;
 };
+
+bool Making::DoOne(std::function<void(uint32_t thread)> item) {
+    if (this->m_crew->Do(1, [item = std::move(item)](size_t, uint32_t thread) { item(thread); }, [this] { return this->Cancelled(); }, this->m_job.stopWaitMs)) {
+        return true;
+    }
+
+    const std::lock_guard lock(this->m_lock);
+    this->m_abandoned = true;
+    return false;
+}
 
 void Making::Compare() {
     this->m_result.filesToDo = 0;
@@ -488,9 +514,8 @@ void Making::Compare() {
                 this->m_pack.KeepSource(file.name, file.options[option].Key());
             }
 
-            // What damage keeps back is asked for again when the file is seen otherwise than then, not at each start.
-            const bool waitsForRepair = same && source.damaged && file.seen && source.seen == file.seen;
-            wanted.toDo[option] = !same || (!source.complete && !waitsForRepair);
+            // A file with damage is looked at again at each start: a copy that repairs it may have its size and its time.
+            wanted.toDo[option] = !same || !source.complete;
         }
 
         this->m_result.filesToDo += std::find(wanted.toDo.begin(), wanted.toDo.end(), 1) != wanted.toDo.end();
@@ -505,7 +530,8 @@ bool Making::IsSeen(const ProgramFile& file, ProgramPack::Stamp& stamp) const {
     for (size_t option = 0; option < file.options.size(); option++) {
         ProgramPack::Source source;
 
-        if (!this->m_pack.GetSource(file.name, file.options[option].Key(), source) || source.seen != file.seen || source.stage != file.stage || (option && !(source.stamp == stamp))) {
+        // A file with damage is opened: it may have been repaired without anything its lister sees having changed.
+        if (!this->m_pack.GetSource(file.name, file.options[option].Key(), source) || source.damaged || source.seen != file.seen || source.stage != file.stage || (option && !(source.stamp == stamp))) {
             return false;
         }
 
@@ -692,7 +718,7 @@ uint32_t Making::Add(const TranslationKey& key, Stage stage, std::span<const uin
     return record;
 }
 
-uint32_t Making::Translate(std::span<const std::byte> program, const TranslateOptions& options, const TranslationKey& key, Stage stage, uint32_t thread) {
+uint32_t Making::Translate(std::span<const std::byte> program, TranslateOptions options, const TranslationKey& key, Stage stage, uint32_t thread) {
     ModernPrograms::Translation translation;
     std::string reason;
     bool translated = false;
@@ -759,7 +785,9 @@ void Making::MarkDamaged(const Work& work, const std::string& reason) {
 
 uint32_t Making::Make(const Work& work, uint32_t option, std::span<const std::byte> program, uint32_t thread) {
     const ProgramFile& file = *work.loaded->wanted->file;
-    const TranslateOptions& options = file.options[option];
+    // Copies: the list of the files is the asking thread's, and may be gone for a thread that is left behind.
+    const TranslateOptions options = file.options[option];
+    const Stage stage = file.stage;
     TranslationKey key;
     ModernPrograms::ProgramDigest digest;
 
@@ -842,7 +870,7 @@ uint32_t Making::Make(const Work& work, uint32_t option, std::span<const std::by
         return ProgramPack::NO_RECORD;
     }
 
-    return this->Translate(program, options, key, file.stage, thread);
+    return this->Translate(program, options, key, stage, thread);
 }
 
 void Making::DoOptions(const Work& work, uint32_t thread) {
@@ -883,8 +911,19 @@ void Making::DoOptions(const Work& work, uint32_t thread) {
 }
 
 void Making::DoWork(const Work& work, uint32_t thread, bool counted) {
+    {
+        // A thread asks what the asking thread gave only under the lock, and only in a run that has not left it behind.
+        const std::lock_guard lock(this->m_lock);
+
+        if (this->m_abandoned) {
+            return;
+        }
+
+        this->Cancelled();
+    }
+
     try {
-        if (!this->m_abandoned && !this->Stopping()) {
+        if (!this->Stopping()) {
             this->DoOptions(work, thread);
         }
     } catch (const std::exception&) {
@@ -893,11 +932,17 @@ void Making::DoWork(const Work& work, uint32_t thread, bool counted) {
         this->m_noMemory = true;
     }
 
-    if (this->m_abandoned || !counted) {
+    if (!counted) {
         return;
     }
 
     const std::lock_guard lock(this->m_lock);
+
+    // Under the lock: a run that leaves this thread behind says so with it, and what is called below is the asking thread's.
+    if (this->m_abandoned) {
+        return;
+    }
+
     this->m_progress.doneBytes += work.share;
     this->m_progress.programs++;
     this->Show();
@@ -946,20 +991,23 @@ bool Making::DoBatch() {
         this->m_result.programs += static_cast<uint32_t>(count * loaded->wanted->file->options.size());
     }
 
-    if (!this->m_crew->Do(this->m_works.size(), [this](size_t index, uint32_t thread) { this->DoWork(this->m_works[index], thread, true); }, this->m_job.cancelled, this->m_job.stopWaitMs)) {
+    if (!this->m_crew->Do(this->m_works.size(), [this](size_t index, uint32_t thread) { this->DoWork(this->m_works[index], thread, true); }, [this] { return this->Cancelled(); }, this->m_job.stopWaitMs)) {
+        const std::lock_guard lock(this->m_lock);
         this->m_abandoned = true;
         return false;
     }
 
-    // Memory lacked while all threads worked together: what is left of this batch once more, one program at a time.
+    // Memory lacked while all threads worked together: what is left of this batch once more, one program at a time, on
+    // a thread of the crew so that a cancel still ends the run.
     if (this->m_noMemory && !this->m_noDisk && !this->Cancelled()) {
         this->m_noMemory = false;
-
-        for (const Work& work : this->m_works) {
-            this->DoWork(work, 0, false);
-        }
-
         this->m_result.memoryLacked = true;
+
+        for (size_t index = 0; index < this->m_works.size(); index++) {
+            if (!this->DoOne([this, index](uint32_t thread) { this->DoWork(this->m_works[index], thread, false); })) {
+                return false;
+            }
+        }
     }
 
     for (const std::unique_ptr<Loaded>& loaded : this->m_batch) {
@@ -1003,7 +1051,7 @@ bool Making::DoBatch() {
 void Making::DoDeferred() {
     // One at a time: if the client ends now, the next run knows which program it was.
     for (const Deferred& deferred : this->m_deferred) {
-        if (this->Stopping()) {
+        if (this->Cancelled() || this->Stopping()) {
             return;
         }
 
@@ -1011,11 +1059,23 @@ void Making::DoDeferred() {
         uint32_t record = this->m_pack.RecordOf(deferred.key);
 
         if (record == ProgramPack::NO_RECORD) {
-            try {
-                record = this->Translate(deferred.program, file.options[deferred.option], deferred.key, file.stage, 0);
-            } catch (const std::exception&) {
-                this->m_noMemory = true;
+            // On a thread of the crew: a cancel ends the run even when this program does not come to its end. What the
+            // thread uses is the run's or a copy.
+            const auto made = std::make_shared<std::atomic<uint32_t>>(ProgramPack::NO_RECORD);
+            const TranslateOptions options = file.options[deferred.option];
+            const Stage stage = file.stage;
+
+            if (!this->DoOne([this, made, options, stage, &deferred](uint32_t thread) {
+                    try {
+                        *made = this->Translate(deferred.program, options, deferred.key, stage, thread);
+                    } catch (const std::exception&) {
+                        this->m_noMemory = true;
+                    }
+                })) {
+                return;
             }
+
+            record = *made;
         }
 
         if (record == ProgramPack::NO_RECORD) {
@@ -1049,7 +1109,7 @@ ProgramSetup::Result Making::Run() {
     const Clock::time_point start = Clock::now();
     ProgramSetup::Result& result = this->m_result;
     // A run that is cancelled before it begins opens no file: it works with what the pack knows.
-    const bool cancelledFirst = this->Cancelled();
+    bool cancelledFirst = this->Cancelled();
 
     if (cancelledFirst && !this->m_pack.IsOpen()) {
         this->m_pack.Open(this->m_job.packFile);
@@ -1071,6 +1131,9 @@ ProgramSetup::Result Making::Run() {
         if (file.options.empty()) {
             continue;
         }
+
+        // A cancel while the files are opened: no other one is, and the run goes on with what the pack knows.
+        cancelledFirst = cancelledFirst || this->Cancelled();
 
         if (this->IsSeen(file, stamp) || (!cancelledFirst && ProgramSetup::StampOf(this->m_job.readStart, file.name, stamp))) {
             this->m_wanted.push_back({ &file, stamp, {} });
@@ -1198,7 +1261,7 @@ ProgramSetup::Result Making::Run() {
     this->m_written = Clock::now();
 
     for (const Wanted& wanted : this->m_wanted) {
-        if (this->m_abandoned || this->Stopping()) {
+        if (this->m_abandoned || this->Cancelled() || this->Stopping()) {
             break;
         }
 
@@ -1286,20 +1349,26 @@ ProgramSetup::Result ProgramSetup::Run(ProgramPack& pack, std::span<const Progra
         making = new Making(pack, files, job);
         result = making->Run();
     } catch (const std::exception&) {
-        // Without memory on the thread that asks, while no other worked: what was written is in the pack.
-        delete making;
+        // Without memory on the thread that asks: what was written is in the pack. A run that left a thread behind stays
+        // where it is.
+        if (making && !making->IsAbandoned()) {
+            delete making;
+        }
+
         making = nullptr;
-        pack.EndWrite();
+
+        try {
+            pack.EndWrite();
+        } catch (const std::exception&) {
+            // The index is not written: the one before stands.
+        }
+
         result = {};
         result.outcome = Outcome::NoMemory;
         result.memoryLacked = true;
         result.files = static_cast<uint32_t>(files.size());
     }
 
-    // This thread translated too, what was done one program at a time, and it lives on.
-    if (!job.translate) {
-        ModernPrograms::ReleaseTranslatorMemory();
-    }
 
     if (!making) {
         return result;
