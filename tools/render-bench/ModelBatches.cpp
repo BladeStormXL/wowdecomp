@@ -59,7 +59,11 @@ struct Counts {
 /// A stock model and one of its skins in the structures of the file, as the client has them once the skin is loaded.
 class ClientSkin {
     public:
-    ClientSkin() : m_shared(new CM2Shared(nullptr)) {}
+    ClientSkin() : m_shared(new CM2Shared(nullptr)) {
+        // It starts with empty ones, which are not ours to free.
+        this->m_shared->m_data = nullptr;
+        this->m_shared->m_skinData = nullptr;
+    }
     ~ClientSkin() {
         this->Free();
         // The object of the client is left as it is: its destructor expects a cache.
@@ -143,6 +147,12 @@ uint8_t ClientCoordinates(const M2Data& data, const M2Batch& batch, uint32_t tex
     return spheres[texture] ? ModelTextureStage::ENVIRONMENT : texture && !spheres[0] ? 1 : 0;
 }
 
+/// Whether the client draws the parts of two batches as one, by the places of the lists their file names.
+bool ClientJoins(const M2SkinProfile& skin, const M2Batch& a, const M2Batch& b) {
+    return a.m_colorIndex == b.m_colorIndex && a.m_materialIndex == b.m_materialIndex && a.m_textureComboIndex == b.m_textureComboIndex && a.m_textureWeightComboIndex == b.m_textureWeightComboIndex
+        && a.m_textureTransformComboIndex == b.m_textureTransformComboIndex && skin.skinSections[a.m_skinSectionIndex].boneComboIndex == skin.skinSections[b.m_skinSectionIndex].boneComboIndex;
+}
+
 /// What is asked of one effect by the newer models.
 struct EffectUse {
     uint32_t models = 0;
@@ -195,6 +205,7 @@ class Check {
     uint64_t m_stockDrawn = 0;
     uint64_t m_stockMerged = 0;
     uint64_t m_stockFollowers = 0;
+    uint64_t m_stockJoins = 0;
     uint64_t m_stockWithoutFormula = 0;
     uint32_t m_newerModels = 0;
     uint32_t m_newerSkins = 0;
@@ -342,7 +353,19 @@ void Check::Compare(const std::string& name, const ModelData& model, const Model
         }
     }
 
-    same(next == drawn.batches.size(), "how many batches are drawn");
+    if (!same(next == drawn.batches.size(), "how many batches are drawn")) {
+        return;
+    }
+
+    for (const ModelDrawnBatch& a : drawn.batches) {
+        for (const ModelDrawnBatch& b : drawn.batches) {
+            const bool joins = CanBeJoined(drawn, a.batch, b.batch, skin.sections);
+            const bool clientJoins = ClientJoins(old, old.batches[a.place], old.batches[b.place]);
+            m_stockJoins += clientJoins && a.place < b.place;
+            same(joins || !clientJoins, "two parts the client draws as one, which are drawn apart");
+            same(clientJoins || !joins, "two parts the client draws apart, which are drawn as one");
+        }
+    }
 }
 
 /// What the second number of a record names: the material of the batches whose edges fade.
@@ -570,9 +593,9 @@ bool Check::Run(uint32_t kinds) {
     }
 
     if (kinds & 1) {
-        printf("stock: %u models, %u skins, %llu batches: %llu drawn, %llu merged into another, %llu drawn that follow the one before, %llu without a formula\n", m_stockModels, m_stockSkins,
+        printf("stock: %u models, %u skins, %llu batches: %llu drawn, %llu merged into another, %llu drawn that follow the one before, %llu without a formula, %llu pairs the client may draw as one\n", m_stockModels, m_stockSkins,
             static_cast<unsigned long long>(m_stockBatches), static_cast<unsigned long long>(m_stockDrawn), static_cast<unsigned long long>(m_stockMerged), static_cast<unsigned long long>(m_stockFollowers),
-            static_cast<unsigned long long>(m_stockWithoutFormula));
+            static_cast<unsigned long long>(m_stockWithoutFormula), static_cast<unsigned long long>(m_stockJoins));
         printf("differences with what the client draws today: %zu kinds\n", m_differences.found.size());
         m_differences.Print();
     }

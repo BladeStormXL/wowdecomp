@@ -46,6 +46,7 @@
 #include "game/app/WowSysMessageOutput.h"
 #include "tools/render-bench/Buildings.h"
 #include "tools/render-bench/ModelBatches.h"
+#include "tools/render-bench/ModelHits.h"
 #include "tools/render-bench/ModelLoads.h"
 #include "tools/render-bench/ModelPoses.h"
 #include "tools/render-bench/Models.h"
@@ -115,6 +116,8 @@ static const char USAGE[] =
     "                     world's x and y\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
     "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"
+    "  -hits <count>      after the picture of each scene, points at its models that many times as the mouse does, and\n"
+    "                     writes what it finds to <scene>-hits.txt, which compares in the same way\n"
     "  -shadows 1         compares what the game's program and ours draw in the shadow of the maps of each scene, in place of\n"
     "                     its pictures; fails when no scene has a shadow outside, or none inside: the scenes\n"
     "                     of shadow-scenes.txt, next to the sources, have both at every quality\n"
@@ -331,6 +334,7 @@ struct Options {
     uint32_t groups = 0;
     /// Points asked around the camera of each scene; 0 for none.
     uint32_t queries = 0;
+    uint32_t hits = 0;
     /// Yards around the camera of each scene where the ground is checked against the heights of its files; 0 for none.
     float ground = 0.0f;
     /// A listener of the chunks of ground (Chunks.h); 0 for none.
@@ -1248,6 +1252,13 @@ void __wrap__Z14GxScenePresentv() {
             s_exitCode = EXIT_SCENE;
         }
 
+        const std::string hits = s_options.out + "\\" + s_scenes[s_scene].name + "-hits.txt";
+
+        if (s_options.hits && !ModelHitsWrite(hits.c_str(), s_scenes[s_scene].name.c_str(), s_options.hits)) {
+            printf("%s: nothing written to %s\n", s_scenes[s_scene].name.c_str(), hits.c_str());
+            s_exitCode = EXIT_SCENE;
+        }
+
         s_takePicture = false;
     }
 
@@ -2037,6 +2048,8 @@ static int Run(int argc, char** argv) {
             s_options.ground = static_cast<float>(atof(value));
         } else if (option == "-queries") {
             s_options.queries = static_cast<uint32_t>(atoi(value));
+        } else if (option == "-hits") {
+            s_options.hits = static_cast<uint32_t>(atoi(value));
         } else if (option == "-pictures") {
             s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-decals") {

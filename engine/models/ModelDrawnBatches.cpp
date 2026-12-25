@@ -229,3 +229,8 @@ ModelDrawnBatches FindDrawnBatches(const ModelData& model, const ModelSkin& skin
 
     return drawn;
 }
+
+bool CanBeJoined(const ModelDrawnBatches& drawn, const ModelBatch& a, const ModelBatch& b, std::span<const ModelSection> sections) {
+    const auto same = [](const ModelTextureStage& x, const ModelTextureStage& y) { return x.texture == y.texture && x.transform == y.transform && x.weight == y.weight && x.coordinates == y.coordinates; };
+    return a.color == b.color && a.material == b.material && a.effect == b.effect && sections[a.section].boneListPlace == sections[b.section].boneListPlace && std::ranges::equal(drawn.Stages(a), drawn.Stages(b), same);
+}

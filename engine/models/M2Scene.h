@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include "engine/models/M2Data.h"
 #include "engine/models/Types.h"
 #include "engine/math/C3Vector.h"
@@ -19,6 +20,10 @@ class CM2Model;
 class M2ElementWriter;
 class CParticleEmitter2;
 class CShaderEffect;
+
+struct ModelBatch;
+struct ModelSection;
+struct ModelVertex;
 
 class M2HitRec {
     public:
@@ -52,8 +57,8 @@ struct M2Element {
     uint32_t m_count;
     uint32_t m_doodadKey; // The group it is in. Before the groups are made, where what it has in common with them is kept.
     int32_t m_priorityPlane;
-    M2Batch* m_batch;
-    M2SkinSection* m_skinSection;
+    const ModelBatch* m_batch;
+    const ModelSection* m_skinSection;
     CShaderEffect* m_effect;
     uint32_t m_vertexPermute;
     uint32_t m_pixelPermute;
@@ -194,8 +199,9 @@ class CM2Scene {
      */
     void SortPasses(uint32_t additiveCount);
     uint32_t SphereTestModels(const C3Vector& start, const C3Vector& dir, float length, int32_t frameCheck);
-    void TransformHitTestVertices(const CM2Model* model, const M2SkinProfile* skinData, const M2SkinSection* section, int32_t normals, const C3Vector& dir, float d);
-    void TransformHitTestVerticesBlend(const CM2Model* model, const M2SkinProfile* skinData, const M2SkinSection* section, int32_t normals, const C3Vector& dir, float d);
+    /// Of a section whose vertices follow one bone each, or one all together.
+    void TransformHitTestVertices(const CM2Model* model, std::span<const ModelVertex> vertices, const ModelSection& section, int32_t normals, const C3Vector& dir, float d);
+    void TransformHitTestVerticesBlend(const CM2Model* model, std::span<const ModelVertex> vertices, int32_t normals, const C3Vector& dir, float d);
 };
 
 extern const uint32_t s_blendModes[3][M2BLEND_COUNT];
@@ -203,4 +209,7 @@ extern const uint32_t s_localLighting[M2BLEND_COUNT];
 
 uint32_t ParticleBlendToM2Blend(uint32_t blend);
 uint32_t ParticleFlagsToM2Flags(uint32_t flags);
-void M2BlendBoneMatrices(const C44Matrix* bones, ubyte4 weights, ubyte4 indices, C44Matrix* result);
+/// The matrix of a vertex from those of its bones, for a section whose vertices name bones.
+void M2BlendBoneMatrices(const C44Matrix* bones, const ModelVertex& vertex, C44Matrix* result);
+/// Whether M2BlendBoneMatrices gives both the same matrix.
+bool M2SameBones(const ModelVertex& a, const ModelVertex& b);

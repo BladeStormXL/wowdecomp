@@ -29,6 +29,8 @@
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2ModelLight.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/ModelDraws.h"
+#include "engine/models/ModelGeometry.h"
 #include "engine/models/ModelMaterials.h"
 #include "engine/models/data/ModelTracks.h"
 #include "engine/services/AsyncFile.h"
@@ -174,10 +176,6 @@ CAaSphere SphereOf(const CAaBox& box, float radius) {
 
 } // namespace
 
-/// By the count of bones of a vertex.
-void (*const CM2Model::s_transformVertices[5])(CM2Model*, M2SkinSection*, uint8_t*, int32_t) = {
-    CM2Model::TransformVertices_sse, CM2Model::TransformVerticesOneBone_sse, CM2Model::TransformVertices_sse, CM2Model::TransformVertices_sse, CM2Model::TransformVertices_sse
-};
 
 TSGrowableArray<C3Vector> CM2Model::s_collisionPositions;
 
@@ -327,10 +325,6 @@ unlink:
     }
 }
 
-static int32_t BatchesMatch(const M2Batch* a, const M2Batch* b, const M2SkinSection* sectionA, const M2SkinSection* sectionB) {
-    return a->m_colorIndex == b->m_colorIndex && a->m_materialIndex == b->m_materialIndex && a->m_textureComboIndex == b->m_textureComboIndex && a->m_textureWeightComboIndex == b->m_textureWeightComboIndex && a->m_textureTransformComboIndex == b->m_textureTransformComboIndex && sectionA->boneComboIndex == sectionB->boneComboIndex;
-}
-
 void CM2Model::SetSequenceCallback(M2SequenceCallback callback, uint64_t param) {
     if (this->m_sequenceCallback == callback && this->m_sequenceCallbackParam == param) {
         return;
@@ -409,7 +403,7 @@ BOOL CM2Model::HasLiveRibbons() {
         return 0;
     }
 
-    int32_t count = this->m_shared->m_data->ribbons.count;
+    int32_t count = static_cast<int32_t>(this->m_shared->GetDraws().ribbons.size());
 
     for (int32_t i = 0; i < count; i++) {
         if (!this->m_ribbonEmitters[i]->IsDead()) {
@@ -422,7 +416,7 @@ BOOL CM2Model::HasLiveRibbons() {
 
 void CM2Model::SetRibbonsEnabled(uint32_t enabled) {
     if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
-        int32_t count = this->m_shared->m_data->ribbons.count;
+        int32_t count = static_cast<int32_t>(this->m_shared->GetDraws().ribbons.size());
 
         for (int32_t i = 0; i < count; i++) {
             this->m_ribbonEmitters[i]->SetUserEnabled(enabled);
@@ -444,7 +438,7 @@ void CM2Model::SetRibbonsEnabled(uint32_t enabled) {
 }
 
 uint32_t CM2Model::GetParticleEmitterCount() const {
-    return this->m_particleEmitters ? this->m_shared->m_data->particles.count : 0;
+    return this->m_particleEmitters ? static_cast<uint32_t>(this->m_shared->GetDraws().emitters.size()) : 0;
 }
 
 BOOL CM2Model::HasLiveParticles() {
@@ -452,7 +446,7 @@ BOOL CM2Model::HasLiveParticles() {
         return 0;
     }
 
-    uint32_t count = this->m_shared->m_data->particles.count;
+    const uint32_t count = this->GetParticleEmitterCount();
 
     for (uint32_t i = 0; i < count; i++) {
         if (this->m_particleEmitters[i]->HasLiveParticles()) {
@@ -480,13 +474,13 @@ uint32_t CM2Model::GetCurrentLightCount() {
 }
 
 void CM2Model::ChangeEmittersFrameOfReference(const C44Matrix* matrix) {
-    M2Data* data = this->m_shared->m_data;
+    const ModelDraws& draws = this->m_shared->GetDraws();
 
-    for (uint32_t i = 0; i < data->particles.count; i++) {
+    for (uint32_t i = 0; i < draws.emitters.size(); i++) {
         this->m_particleEmitters[i]->ChangeFrameOfReference(matrix);
     }
 
-    for (uint32_t i = 0; i < data->ribbons.count; i++) {
+    for (uint32_t i = 0; i < draws.ribbons.size(); i++) {
         this->m_ribbonEmitters[i]->ChangeFrameOfReference(matrix);
     }
 }
@@ -553,8 +547,8 @@ bool CM2Model::CanGroupBatches() const {
     return !lighting || !lighting->m_lightCount;
 }
 
-BOOL CM2Model::IsBatchDoodadCompatible(M2Batch* batch) {
-    return (batch->m_flags & M2Batch::FLAGS::DOODAD_BATCHABLE) && this->CanGroupBatches();
+BOOL CM2Model::IsBatchDoodadCompatible(const ModelBatch& batch) {
+    return (batch.flags & ModelBatch::F_DRAWS_IN_GROUPS) && this->CanGroupBatches();
 }
 
 void CM2Model::ComputeLoadProgress(int64_t& loaded, int64_t& total) {
@@ -641,7 +635,7 @@ void CM2Model::FreeExternalResources() {
         return;
     }
 
-    M2Data* data = this->m_shared->m_data;
+    const ModelDraws& draws = this->m_shared->GetDraws();
     const ModelData& model = this->m_shared->Model();
     this->ReleaseMaterials();
 
@@ -675,12 +669,12 @@ void CM2Model::FreeExternalResources() {
         }
     }
 
-    for (uint32_t i = 0; i < data->ribbons.count; i++) {
+    for (uint32_t i = 0; i < draws.ribbons.size(); i++) {
         this->m_ribbonEmitters[i]->~CRibbonEmitter();
         this->m_ribbonEmitters[i] = nullptr;
     }
 
-    for (uint32_t i = 0; i < data->particles.count; i++) {
+    for (uint32_t i = 0; i < draws.emitters.size(); i++) {
         this->m_particleEmitters[i]->~CParticleEmitter2();
         this->m_particleEmitters[i] = nullptr;
     }
@@ -847,7 +841,7 @@ void CM2Model::ReplaceTexture(uint32_t type, HTEXTURE texture) {
         return;
     }
 
-    M2Data* data = this->m_shared->m_data;
+    const ModelDraws& draws = this->m_shared->GetDraws();
     const std::span<const ModelTexture> textures = this->m_shared->Model().textures;
     this->ReleaseMaterials();
 
@@ -871,12 +865,14 @@ void CM2Model::ReplaceTexture(uint32_t type, HTEXTURE texture) {
         }
     }
 
-    for (uint32_t i = 0; i < data->ribbons.count; i++) {
+    for (uint32_t i = 0; i < draws.ribbons.size(); i++) {
         this->m_ribbonEmitters[i]->ReplaceTexture(type, texture);
     }
 
-    for (uint32_t i = 0; i < data->particles.count; i++) {
-        if (data->textures[data->particles[i].m_textureIndex].m_type == type) {
+    for (uint32_t i = 0; i < draws.emitters.size(); i++) {
+        const uint16_t number = draws.emitters[i].textures[0];
+
+        if (number < textures.size() && textures[number].kind == type) {
             this->m_particleEmitters[i]->SetTexture(texture);
         }
     }
@@ -884,23 +880,45 @@ void CM2Model::ReplaceTexture(uint32_t type, HTEXTURE texture) {
     this->m_runtimeFlags &= ~M2_FLAGS::M2_UNKNOWN_10;
 }
 
-float CM2Model::GetBatchAlpha(const M2Batch& batch) const {
-    const M2Data& data = *this->m_shared->m_data;
-    float alpha = this->m_alpha;
-
-    if (batch.m_colorIndex < data.colors.count) {
-        alpha *= this->m_colors[batch.m_colorIndex].m_alphaTrack.m_currentValue;
-    }
-
-    if (batch.m_textureCount) {
-        alpha *= this->m_textureWeights[data.textureWeightCombos[batch.m_textureWeightComboIndex]].m_currentValue;
-    }
-
-    return alpha;
+std::span<const ModelDrawnBatch> CM2Model::GetDrawnBatches() const {
+    return this->m_optGeo ? this->m_optGeo->m_batches : this->m_shared->GetDraws().drawn.batches;
 }
 
-bool CM2Model::IsBatchTransparent(const M2Data& data, const M2Batch& batch, float alpha) {
-    return data.materials[batch.m_materialIndex - batch.m_materialLayer].m_blendMode > M2BLEND_ALPHA_KEY || alpha < 0.99999f;
+std::span<const ModelSection> CM2Model::GetDrawnSections() const {
+    return this->m_optGeo ? std::span<const ModelSection>(this->m_optGeo->m_skinSections) : this->m_shared->GetSkin()->sections;
+}
+
+std::span<CShaderEffect* const> CM2Model::GetDrawnEffects() const {
+    return this->m_optGeo ? this->m_optGeo->m_effects : this->m_shared->GetDraws().effects;
+}
+
+bool CM2Model::IsBatchShown(const ModelBatch& batch) const {
+    // The hidden parts are not among those that are joined.
+    return this->m_optGeo || this->m_skinSections[batch.section];
+}
+
+/// @param weight  a number of ModelData::textureWeights, or ModelTextureStage::NONE
+static float GetAlpha(const CM2Model& model, uint16_t color, uint16_t weight) {
+    float alpha = model.m_alpha;
+
+    if (color < model.m_shared->Model().colors.size()) {
+        alpha *= model.m_colors[color].m_alphaTrack.m_currentValue;
+    }
+
+    return weight != ModelTextureStage::NONE ? alpha * model.m_textureWeights[weight].m_currentValue : alpha;
+}
+
+float CM2Model::GetBatchAlpha(const ModelBatch& batch) const {
+    return GetAlpha(*this, batch.color, batch.stageCount ? this->m_shared->GetDraws().drawn.stages[batch.firstStage].weight : ModelTextureStage::NONE);
+}
+
+float CM2Model::GetFileBatchAlpha(const ModelBatch& batch) const {
+    return GetAlpha(*this, batch.color, batch.stageCount ? this->m_shared->GetSkin()->stages[batch.firstStage].weight : ModelTextureStage::NONE);
+}
+
+bool CM2Model::IsBatchTransparent(const ModelData& data, const ModelBatch& batch, float alpha) {
+    const uint32_t lowest = batch.layer <= batch.material ? batch.material - batch.layer : batch.material;
+    return data.materials[lowest].blend > M2BLEND_ALPHA_KEY || alpha < 0.99999f;
 }
 
 void CM2Model::UpdateMaterials(WorldRenderer& renderer) {
@@ -915,7 +933,7 @@ void CM2Model::UpdateMaterials(WorldRenderer& renderer) {
     }
 
     ModelMaterials& materials = this->m_shared->GetMaterials();
-    const M2Array<M2Texture>& textures = this->m_shared->m_data->textures;
+    const std::span<const ModelTexture> textures = this->m_shared->Model().textures;
     this->m_materialsFrame = -1;
 
     if (!this->m_materials || this->m_materialReplacements != replacements) {
@@ -938,7 +956,7 @@ void CM2Model::UpdateMaterials(WorldRenderer& renderer) {
             }
 
             // Models of other files may share the texture and repeat it otherwise.
-            word = WrapTextureWord(word, textures[place].m_flags & 1, textures[place].m_flags & 2);
+            word = WrapTextureWord(word, textures[place].flags & ModelTexture::F_WRAP_U, textures[place].flags & ModelTexture::F_WRAP_V);
         }
 
         if (!this->m_materials || !ModelMaterials::Matches(*this->m_materials, s_words)) {
@@ -951,12 +969,12 @@ void CM2Model::UpdateMaterials(WorldRenderer& renderer) {
         }
 
         this->m_materialReplacements = replacements;
-        this->m_materialsFixed = std::ranges::none_of(materials.Textures(), [&](uint32_t place) { return textures[place].m_type && this->m_textures[place]; });
+        this->m_materialsFixed = std::ranges::none_of(materials.Textures(), [&](uint32_t place) { return textures[place].kind && this->m_textures[place]; });
     }
 
     const bool settled = std::ranges::all_of(materials.Textures(), [&](uint32_t place) {
         // Those the file names are written once.
-        if (!textures[place].m_type || !this->m_textures[place]) {
+        if (!textures[place].kind || !this->m_textures[place]) {
             return true;
         }
 
@@ -966,14 +984,14 @@ void CM2Model::UpdateMaterials(WorldRenderer& renderer) {
     this->m_materialsFrame = settled ? frame : -1;
 }
 
-ModelMaterial CM2Model::GetMaterial(uint32_t batch, const M2SkinSection& section) const {
+ModelMaterial CM2Model::GetMaterial(uint32_t batch, const ModelSection& section) const {
     if (this->m_materialsFrame != g_theGxDevicePtr->m_frameCount) {
         return {};
     }
 
     // One made of several has what they share.
-    const uint32_t inSkin = this->m_optGeo ? this->m_optGeo->m_batchRanges[batch].m_first : batch;
-    return this->m_shared->m_materials->Find(*this->m_materials, inSkin, section.boneInfluences);
+    const uint32_t inFile = this->m_optGeo ? this->m_optGeo->m_batchRanges[batch].m_first : batch;
+    return this->m_shared->m_materials->Find(*this->m_materials, inFile, section.boneInfluences);
 }
 
 static uint32_t s_materialReleases;
@@ -996,10 +1014,10 @@ void CM2Model::ReleaseMaterials() {
 
 void CM2Model::ReplaceParticleColor(uint32_t id, CImVector color0, CImVector color1, CImVector color2) {
     if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
-        M2Data* data = this->m_shared->m_data;
+        const std::span<const ModelEmitter> emitters = this->m_shared->GetDraws().emitters;
 
-        for (uint32_t i = 0; i < data->particles.count; i++) {
-            if (data->particles[i].m_colorIndex == id) {
+        for (uint32_t i = 0; i < emitters.size(); i++) {
+            if (emitters[i].color == id) {
                 this->m_particleEmitters[i]->SetParticleColors(color0, color1, color2);
             }
         }
@@ -1196,7 +1214,7 @@ void CM2Model::UnoptimizeVisibleGeometry() {
         g_theGxDevicePtr->PoolDestroy(this->m_optGeo->m_indexPool);
     }
 
-    SMemFree(this->m_optGeo, __FILE__, __LINE__, 0);
+    delete this->m_optGeo;
     this->m_optGeo = nullptr;
 }
 
@@ -1932,7 +1950,7 @@ HCAMERA CM2Model::GetCameraById(uint32_t id) {
 
 void CM2Model::SetEmittersEnabled(BOOL enabled) {
     if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
-        uint32_t count = this->m_shared->m_data->particles.count;
+        const uint32_t count = this->GetParticleEmitterCount();
 
         for (uint32_t i = 0; i < count; i++) {
             CParticleEmitter2* emitter = this->m_particleEmitters[i];
@@ -1960,149 +1978,37 @@ void CM2Model::SetEmittersEnabled(BOOL enabled) {
 uint32_t CM2Model::GetNumGeometryBatches() {
     this->EnsureInitialized();
 
-    M2ModelOptGeo* optGeo = this->m_optGeo;
-    uint32_t visible = 0;
-    M2SkinProfile* skin = this->m_shared->m_skinData;
-    bool optimized = optGeo != nullptr;
-    uint32_t count = optimized ? optGeo->m_batchCount : skin->batches.count;
-
-    for (uint32_t i = 0; i < count; i++) {
-        M2Batch* batch;
-
-        if (optimized) {
-            batch = &this->m_optGeo->m_batches[i];
-        } else {
-            batch = &skin->batches[i];
-
-            if (!this->m_skinSections[batch->m_skinSectionIndex]) {
-                continue;
-            }
-        }
-
-        if (batch->m_shader == M2Batch::SHADER_ID::SPECIAL_COMBINED) {
-            continue;
-        }
-
-        float alpha = this->m_alpha;
-        M2Data* data = this->m_shared->m_data;
-
-        if (batch->m_colorIndex < data->colors.count) {
-            alpha *= this->m_colors[batch->m_colorIndex].m_alphaTrack.m_currentValue;
-        }
-
-        if (batch->m_textureCount) {
-            alpha *= this->m_textureWeights[data->textureWeightCombos[batch->m_textureWeightComboIndex]].m_currentValue;
-        }
-
-        if (alpha >= 0.0001f) {
-            visible++;
-        }
-    }
-
-    return visible;
+    return static_cast<uint32_t>(std::ranges::count_if(this->GetDrawnBatches(), [this](const ModelDrawnBatch& drawn) { return this->IsBatchShown(drawn.batch) && this->GetBatchAlpha(drawn.batch) >= LEAST_ALPHA; }));
 }
 
 uint32_t CM2Model::GetNumCombinableDoodadBatches() {
     this->EnsureInitialized();
 
-    M2ModelOptGeo* optGeo = this->m_optGeo;
-    M2SkinProfile* skin = this->m_shared->m_skinData;
-    uint32_t combinable = 0;
-    bool optimized = optGeo != nullptr;
-    uint32_t count = optimized ? optGeo->m_batchCount : skin->batches.count;
-
-    if (!count) {
-        return 0;
-    }
-
-    for (uint32_t i = 0; i < count; i++) {
-        M2Batch* batch;
-
-        if (optimized) {
-            batch = &this->m_optGeo->m_batches[i];
-        } else {
-            batch = &skin->batches[i];
-
-            if (!this->m_skinSections[batch->m_skinSectionIndex]) {
-                continue;
-            }
-        }
-
-        if (batch->m_shader == M2Batch::SHADER_ID::SPECIAL_COMBINED) {
-            continue;
-        }
-
-        float alpha = this->m_alpha;
-        M2Data* data = this->m_shared->m_data;
-
-        if (batch->m_colorIndex < data->colors.count) {
-            alpha *= this->m_colors[batch->m_colorIndex].m_alphaTrack.m_currentValue;
-        }
-
-        if (batch->m_textureCount) {
-            alpha *= this->m_textureWeights[data->textureWeightCombos[batch->m_textureWeightComboIndex]].m_currentValue;
-        }
-
-        if (alpha >= 0.0001f && this->IsBatchDoodadCompatible(batch)) {
-            combinable++;
-        }
-    }
-
-    return combinable;
+    return static_cast<uint32_t>(std::ranges::count_if(this->GetDrawnBatches(), [this](const ModelDrawnBatch& drawn) {
+        return this->IsBatchShown(drawn.batch) && this->GetBatchAlpha(drawn.batch) >= LEAST_ALPHA && this->IsBatchDoodadCompatible(drawn.batch);
+    }));
 }
 
 uint32_t CM2Model::GetNumPrimitives() {
     this->EnsureInitialized();
 
-    M2ModelOptGeo* optGeo = this->m_optGeo;
-    M2SkinProfile* skin = this->m_shared->m_skinData;
+    const ModelDraws& draws = this->m_shared->GetDraws();
+    const std::span<const ModelSection> sections = this->GetDrawnSections();
     uint32_t primitives = 0;
-    bool optimized = optGeo != nullptr;
-    uint32_t count = optimized ? optGeo->m_batchCount : skin->batches.count;
 
-    for (uint32_t i = 0; i < count; i++) {
-        M2Batch* batch;
-        M2SkinSection* section;
-
-        if (optimized) {
-            batch = &this->m_optGeo->m_batches[i];
-            section = &this->m_optGeo->m_skinSections[batch->m_skinSectionIndex];
-        } else {
-            batch = &skin->batches[i];
-            section = &this->m_shared->m_skinSections[batch->m_skinSectionIndex];
-
-            if (!this->m_skinSections[batch->m_skinSectionIndex]) {
-                continue;
-            }
-        }
-
-        if (batch->m_shader == M2Batch::SHADER_ID::SPECIAL_COMBINED) {
-            continue;
-        }
-
-        float alpha = this->m_alpha;
-        M2Data* data = this->m_shared->m_data;
-
-        if (batch->m_colorIndex < data->colors.count) {
-            alpha *= this->m_colors[batch->m_colorIndex].m_alphaTrack.m_currentValue;
-        }
-
-        if (batch->m_textureCount) {
-            alpha *= this->m_textureWeights[this->m_shared->m_data->textureWeightCombos[batch->m_textureWeightComboIndex]].m_currentValue;
-        }
-
-        if (alpha >= 0.0001f) {
-            primitives += section->indexCount / 3;
+    for (const ModelDrawnBatch& drawn : this->GetDrawnBatches()) {
+        if (this->IsBatchShown(drawn.batch) && this->GetBatchAlpha(drawn.batch) >= LEAST_ALPHA) {
+            primitives += sections[drawn.batch.section].indexCount / 3;
         }
     }
 
-    for (uint32_t i = 0; i < this->m_shared->m_data->ribbons.count; i++) {
+    for (uint32_t i = 0; i < draws.ribbons.size(); i++) {
         if (this->m_ribbons[i].m_visibilityTrack.m_currentValue) {
             primitives += this->m_ribbonEmitters[i]->GetNumPrimitives();
         }
     }
 
-    for (uint32_t i = 0; i < this->m_shared->m_data->particles.count; i++) {
+    for (uint32_t i = 0; i < draws.emitters.size(); i++) {
         if (this->m_particles[i].m_active && this->m_effectiveAlpha >= 0.0001f) {
             primitives += this->m_particleEmitters[i]->GetNumPrimitives();
         }
@@ -2297,119 +2203,73 @@ void CM2Model::AnimateST() {
     }
 }
 
-int32_t CM2Model::SetIndices() {
-    CGxBuf* buf = this->m_optGeo->m_indexBuf;
+bool CM2Model::SetBuffers() {
+    if (!this->m_shared->SetBuffers()) {
+        return false;
+    }
 
-    if (!buf->m_hasData || !buf->m_valid) {
-        uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(buf));
+    if (!this->m_optGeo) {
+        return true;
+    }
+
+    CGxBuf* const buf = this->m_optGeo->m_indexBuf;
+
+    if (!GxBufValid(buf)) {
+        uint16_t* indices = static_cast<uint16_t*>(static_cast<void*>(g_theGxDevicePtr->BufLock(buf)));
 
         if (!indices) {
-            return 0;
+            return false;
         }
 
-        CM2Shared* shared = this->m_shared;
-        M2SkinProfile* skin = shared->m_skinData;
-        uint32_t copyIndices = shared->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS;
+        const std::span<const ModelDrawnBatch> parts = this->m_shared->GetDraws().drawn.batches;
+        const std::span<const uint16_t> source = this->m_shared->GetGeometry()->Indices();
 
-        for (uint32_t i = 0; i < this->m_optGeo->m_skinSectionCount; i++) {
-            M2BatchRange* range = &this->m_optGeo->m_batchRanges[this->m_optGeo->m_skinSections[i].skinSectionId];
-            uint16_t vertexBase = 0;
+        for (const M2BatchRange& range : this->m_optGeo->m_batchRanges) {
+            for (uint32_t part = range.m_first; part <= range.m_last; part++) {
+                const uint16_t number = parts[part].batch.section;
 
-            for (uint32_t b = range->m_first; b <= range->m_last; b++) {
-                uint16_t sectionIndex = skin->batches[b].m_skinSectionIndex;
-
-                if (!this->m_skinSections[sectionIndex]) {
-                    continue;
+                if (this->m_skinSections[number]) {
+                    const ModelSection& section = this->m_shared->GetSkin()->sections[number];
+                    indices = std::ranges::copy(source.subspan(section.firstIndex, section.indexCount), indices).out;
                 }
-
-                M2SkinSection* section = &skin->skinSections[sectionIndex];
-
-                if (copyIndices) {
-                    memcpy(indices, &skin->indices[section->indexStart], section->indexCount * sizeof(uint16_t));
-                } else {
-                    for (uint32_t j = 0; j < section->indexCount; j++) {
-                        indices[j] = vertexBase + skin->indices[j + section->indexStart] - section->vertexStart;
-                    }
-                }
-
-                vertexBase += section->vertexCount;
-                indices += section->indexCount;
             }
         }
 
-        buf = this->m_optGeo->m_indexBuf;
         g_theGxDevicePtr->BufUnlock(buf, 0);
         buf->m_hasData = 1;
     }
 
-    g_theGxDevicePtr->PrimIndexPtr(this->m_optGeo->m_indexBuf);
-    return 1;
+    g_theGxDevicePtr->PrimIndexPtr(buf);
+    return true;
 }
 
-int32_t CM2Model::SetVertices(int32_t optimized, M2SkinSection* skinSection, int32_t texCoord) {
-    STORM_ASSERT(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
-
-    CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPNT0), skinSection->vertexCount);
-    uint8_t* vertices = reinterpret_cast<uint8_t*>(g_theGxDevicePtr->BufLock(buf));
-
-    if (!vertices) {
+int32_t CM2Model::GetRegionBounds(const ModelSection& section, CAaBox& box, C44Matrix& matrix) {
+    if (section.vertexCount < 4) {
         return 0;
     }
 
-    if (optimized) {
-        M2SkinProfile* skin = this->m_shared->m_skinData;
-        M2BatchRange* range = &this->m_optGeo->m_batchRanges[skinSection->skinSectionId];
-
-        for (uint32_t b = range->m_first; b <= range->m_last; b++) {
-            uint16_t sectionIndex = skin->batches[b].m_skinSectionIndex;
-
-            if (this->m_skinSections[sectionIndex]) {
-                M2SkinSection* subRegion = &skin->skinSections[sectionIndex];
-                STORM_ASSERT(subRegion->boneInfluences <= 4);
-                CM2Model::s_transformVertices[subRegion->boneInfluences](this, subRegion, vertices, texCoord);
-                vertices += static_cast<int32_t>(sizeof(CGxVertexPNT0)) * subRegion->vertexCount;
-            }
-        }
-    } else {
-        STORM_ASSERT(skinSection->boneInfluences <= 4);
-        CM2Model::s_transformVertices[skinSection->boneInfluences](this, skinSection, vertices, texCoord);
-    }
-
-    g_theGxDevicePtr->BufUnlock(buf, 0);
-    buf->m_hasData = 1;
-    GxPrimVertexPtr(buf, GxVBF_PNT);
-    return 1;
-}
-
-int32_t CM2Model::GetRegionBounds(M2SkinSection* section, CAaBox& box, C44Matrix& matrix) {
-    if (section->vertexCount < 4) {
-        return 0;
-    }
-
-    M2Data* data = this->m_shared->m_data;
-    M2SkinProfile* skin = this->m_shared->m_skinData;
+    const std::span<const ModelVertex> vertices = this->m_shared->GetGeometry()->Vertices().subspan(section.firstVertex, section.vertexCount);
     C44Matrix transform;
-    uint32_t weights = 0;
-    uint32_t indices = 0;
     C3Vector positions[4];
     C2Vector texCoords[4];
 
     box.b = C3Vector(FLT_MAX, FLT_MAX, FLT_MAX);
     box.t = C3Vector(-FLT_MAX, -FLT_MAX, -FLT_MAX);
 
-    for (uint32_t i = 0; i < section->vertexCount; i++) {
-        M2Vertex* vertex = &data->vertices[skin->vertices[i + section->vertexStart]];
+    for (size_t i = 0; i < vertices.size(); i++) {
+        const ModelVertex& vertex = vertices[i];
 
-        if (*reinterpret_cast<uint32_t*>(&vertex->m_weights) != weights || *reinterpret_cast<uint32_t*>(&vertex->m_indices) != indices) {
-            weights = *reinterpret_cast<uint32_t*>(&vertex->m_weights);
-            indices = *reinterpret_cast<uint32_t*>(&vertex->m_indices);
-
-            M2BlendBoneMatrices(this->m_boneMatrices, vertex->m_weights, vertex->m_indices, &transform);
+        if (!section.boneInfluences) {
+            if (!i) {
+                transform = this->m_boneMatrices[section.bone] * this->m_scene->m_viewInv;
+            }
+        } else if (!i || !M2SameBones(vertex, vertices[i - 1])) {
+            M2BlendBoneMatrices(this->m_boneMatrices, vertex, &transform);
 
             transform *= this->m_scene->m_viewInv;
         }
 
-        C3Vector position = vertex->m_position * transform;
+        C3Vector position = vertex.position * transform;
 
         if (position.x < box.b.x) {
             box.b.x = position.x;
@@ -2440,7 +2300,7 @@ int32_t CM2Model::GetRegionBounds(M2SkinSection* section, CAaBox& box, C44Matrix
             positions[i].x = position.x - view.d0;
             positions[i].y = position.y - view.d1;
             positions[i].z = position.z - view.d2;
-            texCoords[i] = vertex->m_texcoord[0];
+            texCoords[i] = vertex.texCoords[0];
         }
     }
 
@@ -2523,26 +2383,22 @@ void CM2Model::RenderModelBatchesForProjectedTexture() {
     }
 
     CM2Shared* shared = this->m_shared;
-    uint32_t count = shared->m_skinData->batches.count;
-    M2SkinProfile* skin = shared->m_skinData;
+    const ModelSkin& skin = *shared->GetSkin();
 
-    // A newer file has no batch here, and no buffers of this kind.
-    if (!count || !shared->SetIndices() || !this->m_shared->SetVertices(0)) {
+    if (skin.batches.empty() || !shared->SetBuffers()) {
         return;
     }
 
-    for (uint32_t i = 0; i < count; i++) {
-        M2Batch* batch = &skin->batches[i];
-
-        if (!batch->m_materialLayer && !(batch->m_flags & M2Batch::FLAGS::NO_PROJECTED_TEXTURE_RECEIVE)) {
-            M2SkinSection* section = &this->m_shared->m_skinSections[batch->m_skinSectionIndex];
+    for (const ModelBatch& batch : skin.batches) {
+        if (!batch.layer && !(batch.flags & ModelBatch::F_NO_PROJECTED_TEXTURE_RECEIVE)) {
+            const ModelSection& section = skin.sections[batch.section];
 
             CGxBatch gxBatch;
             gxBatch.m_primType = GxPrim_Triangles;
-            gxBatch.m_start = section->indexStart;
-            gxBatch.m_count = section->indexCount;
+            gxBatch.m_start = section.firstIndex;
+            gxBatch.m_count = section.indexCount;
             gxBatch.m_minIndex = 0;
-            gxBatch.m_maxIndex = this->m_shared->m_skinData->vertices.count - 1;
+            gxBatch.m_maxIndex = skin.vertexCount - 1;
             g_theGxDevicePtr->Draw(&gxBatch, 1);
         }
     }
@@ -2550,28 +2406,25 @@ void CM2Model::RenderModelBatchesForProjectedTexture() {
 
 void CM2Model::PlaceBonesEarly() {
     if (this->m_runtimeFlags & M2_FLAGS::M2_DRAW_ENABLED) {
-        g_theGxDevicePtr->PlaceBonesEarly(this->m_bonePlace, this->m_boneMatrices, this->m_shared->m_data->bones.count);
+        g_theGxDevicePtr->PlaceBonesEarly(this->m_bonePlace, this->m_boneMatrices, this->GetBoneCount());
     }
 }
 
-bool CM2Model::PlaceBones(const M2SkinSection* section, uint32_t& firstBone) {
-    const M2Data* data = this->m_shared->m_data;
-
-    if (!g_theGxDevicePtr->PlaceBones(this->m_bonePlace, this->m_boneMatrices, data->bones.count)) {
+bool CM2Model::PlaceBones(const ModelSection& section, uint32_t& firstBone) {
+    if (!g_theGxDevicePtr->PlaceBones(this->m_bonePlace, this->m_boneMatrices, this->GetBoneCount())) {
         return false;
     }
 
     // The program of a section whose vertices name no bone reads the first of its palette.
-    firstBone = this->m_bonePlace.first + (section->boneInfluences ? 0 : data->boneCombos[section->boneComboIndex]);
+    firstBone = this->m_bonePlace.first + (section.boneInfluences ? 0 : section.bone);
     return true;
 }
 
-void CM2Model::RenderBatchShadowMap(int32_t untextured, M2Batch* batch, const CModelBatchList& list, uint32_t index, M2SkinSection* section, M2SkinSection* prevSection) {
+void CM2Model::RenderBatchShadowMap(int32_t untextured, const ModelBatch& batch, const CModelBatchList& list, uint32_t index, const ModelSection& section, const ModelSection* prevSection) {
     if (!untextured) {
-        M2Data* data = this->m_shared->m_data;
-        uint16_t textureIndex = data->textureCombos[batch->m_textureComboIndex];
+        const uint16_t textureIndex = this->m_shared->GetDraws().FirstTexture(batch);
 
-        if (textureIndex >= data->textures.count) {
+        if (textureIndex >= this->m_shared->Model().textures.size()) {
             return;
         }
 
@@ -2592,283 +2445,49 @@ void CM2Model::RenderBatchShadowMap(int32_t untextured, M2Batch* batch, const CM
 
     uint32_t total = list.m_batches[index].m_count;
 
-    if (total > 1) {
-        this->m_shared->SetIndices();
-        this->m_shared->SetVertices(0);
+    if (total > 1 && !this->m_shared->SetBuffers()) {
+        return;
     }
 
-    if (!prevSection || section->boneInfluences != prevSection->boneInfluences) {
-        CShaderEffect::SetDefaultShaders(section->boneInfluences);
+    if (!prevSection || section.boneInfluences != prevSection->boneInfluences) {
+        CShaderEffect::SetDefaultShaders(section.boneInfluences);
     }
 
     CGxBatch gxBatch;
     gxBatch.m_primType = GxPrim_Triangles;
-    gxBatch.m_start = section->indexStart;
-    gxBatch.m_count = section->indexCount;
+    gxBatch.m_start = section.firstIndex;
+    gxBatch.m_count = section.indexCount;
     gxBatch.m_minIndex = 0;
-    gxBatch.m_maxIndex = static_cast<uint16_t>(this->m_shared->m_skinData->vertices.count - 1);
+    gxBatch.m_maxIndex = static_cast<uint16_t>(this->m_shared->GetSkin()->vertexCount - 1);
 
     DrawModelGroup(gxBatch, section, total, [&](uint32_t i) { return list.m_batches[index + i].m_model; });
 }
 
 void CM2Model::RenderModelBatchListShadowMap(int32_t untextured, const CModelBatchList& list) {
-    M2SkinSection* prevSection = nullptr;
+    const ModelSection* prevSection = nullptr;
     CM2Model* prevModel = nullptr;
     uint32_t i = 0;
 
     while (i < list.m_count) {
         CModelBatch* entry = &list.m_batches[i];
         CM2Model* model = entry->m_model;
-        CM2Shared* shared = model->m_shared;
 
         if (model != prevModel) {
             prevSection = nullptr;
             prevModel = model;
 
-            if (entry->m_count == 1) {
-                int32_t indexed = model->m_optGeo ? model->SetIndices() : shared->SetIndices();
-
-                if (!indexed || !shared->SetVertices(0)) {
-                    continue;
-                }
+            if (entry->m_count == 1 && !model->SetBuffers()) {
+                prevModel = nullptr;
+                i++;
+                continue;
             }
         }
 
-        M2Batch* batch;
-        M2SkinSection* section;
-
-        if (model->m_optGeo) {
-            M2ModelOptGeo* optGeo = model->m_optGeo;
-            batch = &optGeo->m_batches[entry->m_batchIndex];
-            section = &optGeo->m_skinSections[batch->m_skinSectionIndex];
-        } else {
-            batch = &shared->m_skinData->batches[entry->m_batchIndex];
-            section = &shared->m_skinSections[batch->m_skinSectionIndex];
-        }
-
+        const ModelBatch& batch = model->GetDrawnBatches()[entry->m_batchIndex].batch;
+        const ModelSection& section = model->GetDrawnSections()[batch.section];
         model->RenderBatchShadowMap(untextured, batch, list, i, section, prevSection);
         i += entry->m_count;
-        prevSection = section;
-    }
-}
-
-void CM2Model::TransformVerticesNoUVSelect_cpp(const CM2Model* model, const M2SkinSection* section, M2VertexPNT2* out) {
-    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
-
-    C44Matrix matrix;
-    uint32_t weights = 0;
-    uint32_t indices = 0;
-    const C44Matrix* bones = model->m_boneMatrices;
-    M2Vertex* vertex = &model->m_shared->m_data->vertices[section->vertexStart];
-    M2Vertex* end = vertex + section->vertexCount;
-
-    for (; vertex < end; vertex++, out++) {
-        if (*reinterpret_cast<uint32_t*>(&vertex->m_weights) != weights || *reinterpret_cast<uint32_t*>(&vertex->m_indices) != indices) {
-            weights = *reinterpret_cast<uint32_t*>(&vertex->m_weights);
-            indices = *reinterpret_cast<uint32_t*>(&vertex->m_indices);
-
-            const C44Matrix& bone = bones[vertex->m_indices.b[0]];
-            float weight = vertex->m_weights.b[0] * ONE_OVER_255;
-            matrix.a0 = bone.a0 * weight;
-            matrix.a1 = bone.a1 * weight;
-            matrix.a2 = bone.a2 * weight;
-            matrix.b0 = bone.b0 * weight;
-            matrix.b1 = bone.b1 * weight;
-            matrix.b2 = bone.b2 * weight;
-            matrix.c0 = bone.c0 * weight;
-            matrix.c1 = bone.c1 * weight;
-            matrix.c2 = bone.c2 * weight;
-            matrix.d0 = bone.d0 * weight;
-            matrix.d1 = bone.d1 * weight;
-            matrix.d2 = bone.d2 * weight;
-
-            for (uint32_t k = 1; k < 4 && vertex->m_weights.b[k]; k++) {
-                const C44Matrix& next = bones[vertex->m_indices.b[k]];
-                weight = vertex->m_weights.b[k] * ONE_OVER_255;
-                matrix.a0 += next.a0 * weight;
-                matrix.a1 += next.a1 * weight;
-                matrix.a2 += next.a2 * weight;
-                matrix.b0 += next.b0 * weight;
-                matrix.b1 += next.b1 * weight;
-                matrix.b2 += next.b2 * weight;
-                matrix.c0 += next.c0 * weight;
-                matrix.c1 += next.c1 * weight;
-                matrix.c2 += next.c2 * weight;
-                matrix.d0 += next.d0 * weight;
-                matrix.d1 += next.d1 * weight;
-                matrix.d2 += next.d2 * weight;
-            }
-        }
-
-        out->m_position = vertex->m_position * matrix;
-        out->m_normal.x = vertex->m_normal.z * matrix.c0 + vertex->m_normal.x * matrix.a0 + matrix.b0 * vertex->m_normal.y;
-        out->m_normal.y = vertex->m_normal.z * matrix.c1 + vertex->m_normal.x * matrix.a1 + matrix.b1 * vertex->m_normal.y;
-        out->m_normal.z = vertex->m_normal.z * matrix.c2 + vertex->m_normal.x * matrix.a2 + matrix.b2 * vertex->m_normal.y;
-        out->m_texcoord[0] = vertex->m_texcoord[0];
-        out->m_texcoord[1] = vertex->m_texcoord[1];
-    }
-}
-
-void CM2Model::TransformVertices_cpp(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord) {
-    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
-
-    C44Matrix matrix;
-    uint32_t weights = 0;
-    uint32_t indices = 0;
-    const C44Matrix* bones = model->m_boneMatrices;
-    M2Vertex* vertex = &model->m_shared->m_data->vertices[section->vertexStart];
-    M2Vertex* end = vertex + section->vertexCount;
-    CGxVertexPNT0* out = reinterpret_cast<CGxVertexPNT0*>(vertices);
-
-    for (; vertex < end; vertex++, out++) {
-        if (*reinterpret_cast<uint32_t*>(&vertex->m_weights) != weights || *reinterpret_cast<uint32_t*>(&vertex->m_indices) != indices) {
-            weights = *reinterpret_cast<uint32_t*>(&vertex->m_weights);
-            indices = *reinterpret_cast<uint32_t*>(&vertex->m_indices);
-
-            const C44Matrix& bone = bones[vertex->m_indices.b[0]];
-            float weight = vertex->m_weights.b[0] * ONE_OVER_255;
-            matrix.a0 = bone.a0 * weight;
-            matrix.a1 = bone.a1 * weight;
-            matrix.a2 = bone.a2 * weight;
-            matrix.b0 = bone.b0 * weight;
-            matrix.b1 = bone.b1 * weight;
-            matrix.b2 = bone.b2 * weight;
-            matrix.c0 = bone.c0 * weight;
-            matrix.c1 = bone.c1 * weight;
-            matrix.c2 = bone.c2 * weight;
-            matrix.d0 = bone.d0 * weight;
-            matrix.d1 = bone.d1 * weight;
-            matrix.d2 = bone.d2 * weight;
-
-            for (uint32_t k = 1; k < 4 && vertex->m_weights.b[k]; k++) {
-                const C44Matrix& next = bones[vertex->m_indices.b[k]];
-                weight = vertex->m_weights.b[k] * ONE_OVER_255;
-                matrix.a0 += next.a0 * weight;
-                matrix.a1 += next.a1 * weight;
-                matrix.a2 += next.a2 * weight;
-                matrix.b0 += next.b0 * weight;
-                matrix.b1 += next.b1 * weight;
-                matrix.b2 += next.b2 * weight;
-                matrix.c0 += next.c0 * weight;
-                matrix.c1 += next.c1 * weight;
-                matrix.c2 += next.c2 * weight;
-                matrix.d0 += next.d0 * weight;
-                matrix.d1 += next.d1 * weight;
-                matrix.d2 += next.d2 * weight;
-            }
-        }
-
-        C3Vector position = vertex->m_position * matrix;
-        out->p.x = position.x;
-        out->p.y = position.y;
-        out->p.z = position.z;
-        out->n.x = vertex->m_normal.y * matrix.b0 + matrix.c0 * vertex->m_normal.z + matrix.a0 * vertex->m_normal.x;
-        out->n.y = vertex->m_normal.y * matrix.b1 + matrix.c1 * vertex->m_normal.z + matrix.a1 * vertex->m_normal.x;
-        out->n.z = vertex->m_normal.y * matrix.b2 + matrix.c2 * vertex->m_normal.z + matrix.a2 * vertex->m_normal.x;
-        out->tc[0].x = vertex->m_texcoord[texCoord].x;
-        out->tc[0].y = vertex->m_texcoord[texCoord].y;
-    }
-}
-
-void CM2Model::TransformVerticesOneBone_cpp(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord) {
-    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
-
-    const C44Matrix* bones = model->m_boneMatrices;
-    M2Vertex* vertex = &model->m_shared->m_data->vertices[section->vertexStart];
-    M2Vertex* end = vertex + section->vertexCount;
-    CGxVertexPNT0* out = reinterpret_cast<CGxVertexPNT0*>(vertices);
-
-    for (; vertex < end; vertex++, out++) {
-        const C44Matrix& bone = bones[vertex->m_indices.b[0]];
-        out->p.x = bone.c0 * vertex->m_position.z + vertex->m_position.y * bone.b0 + vertex->m_position.x * bone.a0 + bone.d0;
-        out->p.y = vertex->m_position.x * bone.a1 + vertex->m_position.y * bone.b1 + bone.c1 * vertex->m_position.z + bone.d1;
-        out->p.z = vertex->m_position.x * bone.a2 + vertex->m_position.y * bone.b2 + bone.c2 * vertex->m_position.z + bone.d2;
-        out->n.x = vertex->m_normal.x * bone.a0 + bone.c0 * vertex->m_normal.z + bone.b0 * vertex->m_normal.y;
-        out->n.y = bone.c1 * vertex->m_normal.z + bone.b1 * vertex->m_normal.y + bone.a1 * vertex->m_normal.x;
-        out->n.z = bone.c2 * vertex->m_normal.z + bone.b2 * vertex->m_normal.y + bone.a2 * vertex->m_normal.x;
-        out->tc[0].x = vertex->m_texcoord[texCoord].x;
-        out->tc[0].y = vertex->m_texcoord[texCoord].y;
-    }
-}
-
-void CM2Model::TransformVertices_sse(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord) {
-    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
-
-    if (reinterpret_cast<uintptr_t>(vertices) & 0xF) {
-        CM2Model::TransformVertices_cpp(model, section, vertices, texCoord);
-        return;
-    }
-
-    uint32_t weights = 0;
-    uint32_t indices = 0;
-    const C44Matrix* boneMatrices = model->m_boneMatrices;
-    STORM_ASSERT(!(reinterpret_cast<uintptr_t>(boneMatrices) & 0xf));
-    M2Vertex* vertex = &model->m_shared->m_data->vertices[section->vertexStart];
-    M2Vertex* end = vertex + section->vertexCount;
-    CGxVertexPNT0* out = reinterpret_cast<CGxVertexPNT0*>(vertices);
-    __m128 row0;
-    __m128 row1;
-    __m128 row2;
-    __m128 row3;
-
-    while (vertex != end) {
-        if (static_cast<uint32_t>(vertex->m_weights) != weights || static_cast<uint32_t>(vertex->m_indices) != indices) {
-            weights = static_cast<uint32_t>(vertex->m_weights);
-            indices = static_cast<uint32_t>(vertex->m_indices);
-
-            __m128 weight = _mm_set1_ps(vertex->m_weights[0] * ONE_OVER_255);
-            const float* bone = reinterpret_cast<const float*>(&boneMatrices[vertex->m_indices[0]]);
-            row0 = _mm_mul_ps(_mm_load_ps(&bone[0]), weight);
-            row1 = _mm_mul_ps(_mm_load_ps(&bone[4]), weight);
-            row2 = _mm_mul_ps(_mm_load_ps(&bone[8]), weight);
-            row3 = _mm_mul_ps(_mm_load_ps(&bone[12]), weight);
-
-            for (uint32_t i = 1; i < 4 && vertex->m_weights[i]; i++) {
-                weight = _mm_set1_ps(vertex->m_weights[i] * ONE_OVER_255);
-                bone = reinterpret_cast<const float*>(&boneMatrices[vertex->m_indices[i]]);
-                row0 = _mm_add_ps(row0, _mm_mul_ps(_mm_load_ps(&bone[0]), weight));
-                row1 = _mm_add_ps(row1, _mm_mul_ps(_mm_load_ps(&bone[4]), weight));
-                row2 = _mm_add_ps(row2, _mm_mul_ps(_mm_load_ps(&bone[8]), weight));
-                row3 = _mm_add_ps(row3, _mm_mul_ps(_mm_load_ps(&bone[12]), weight));
-            }
-        }
-
-        __m128 normal = _mm_add_ps(_mm_add_ps(_mm_mul_ps(_mm_set1_ps(vertex->m_normal.x), row0), _mm_mul_ps(_mm_set1_ps(vertex->m_normal.y), row1)), _mm_mul_ps(_mm_set1_ps(vertex->m_normal.z), row2));
-        __m128 position = _mm_add_ps(_mm_add_ps(_mm_add_ps(_mm_mul_ps(_mm_set1_ps(vertex->m_position.x), row0), _mm_mul_ps(_mm_set1_ps(vertex->m_position.y), row1)), _mm_mul_ps(_mm_set1_ps(vertex->m_position.z), row2)), row3);
-        _mm_store_ps(&out->p.x, position);
-        _mm_storeu_ps(&out->n.x, normal);
-        out->tc[0].x = vertex->m_texcoord[texCoord].x;
-        out->tc[0].y = vertex->m_texcoord[texCoord].y;
-        vertex++;
-        out++;
-    }
-}
-
-void CM2Model::TransformVerticesOneBone_sse(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord) {
-    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
-
-    if (reinterpret_cast<uintptr_t>(vertices) & 0xF) {
-        CM2Model::TransformVerticesOneBone_cpp(model, section, vertices, texCoord);
-        return;
-    }
-
-    STORM_ASSERT(!(reinterpret_cast<uintptr_t>(model->m_boneMatrices) & 0xf));
-    const C44Matrix* bones = model->m_boneMatrices;
-    M2Vertex* vertex = &model->m_shared->m_data->vertices[section->vertexStart];
-    M2Vertex* end = vertex + section->vertexCount;
-    CGxVertexPNT0* out = reinterpret_cast<CGxVertexPNT0*>(vertices);
-
-    for (; vertex < end; vertex++, out++) {
-        const float* bone = reinterpret_cast<const float*>(&bones[vertex->m_indices.b[0]]);
-        __m128 row0 = _mm_load_ps(&bone[0]);
-        __m128 row1 = _mm_load_ps(&bone[4]);
-        __m128 row2 = _mm_load_ps(&bone[8]);
-        __m128 position = _mm_add_ps(_mm_add_ps(_mm_mul_ps(row2, _mm_set1_ps(vertex->m_position.z)), _mm_add_ps(_mm_mul_ps(row1, _mm_set1_ps(vertex->m_position.y)), _mm_mul_ps(row0, _mm_set1_ps(vertex->m_position.x)))), _mm_load_ps(&bone[12]));
-        __m128 normal = _mm_add_ps(_mm_add_ps(_mm_mul_ps(row0, _mm_set1_ps(vertex->m_normal.x)), _mm_mul_ps(row1, _mm_set1_ps(vertex->m_normal.y))), _mm_mul_ps(_mm_set1_ps(vertex->m_normal.z), row2));
-        _mm_store_ps(&out->p.x, position);
-        _mm_storeu_ps(&out->n.x, normal);
-        out->tc[0].x = vertex->m_texcoord[texCoord].x;
-        out->tc[0].y = vertex->m_texcoord[texCoord].y;
+        prevSection = &section;
     }
 }
 
@@ -2898,11 +2517,6 @@ M2ModelBone::M2ModelBone() {
     this->blendEndTime = 0;
     this->animListPrev = nullptr;
     this->activeNext = 0xFFFF;
-}
-
-M2BatchRange::M2BatchRange() {
-    this->m_first = 0;
-    this->m_last = 0;
 }
 
 CM2Model::CM2Model() {
@@ -3185,11 +2799,11 @@ CAaSphere CM2Model::GetCurrentBoundingSphere() {
 
 void CM2Model::SetGeometryVisible(uint32_t first, uint32_t last, BOOL visible) {
     if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
-        M2SkinProfile* skin = this->m_shared->m_skinData;
+        const std::span<const ModelSection> sections = this->m_shared->GetSkin()->sections;
         BOOL changed = 0;
 
-        for (uint32_t i = 0; i < skin->skinSections.count; i++) {
-            uint32_t id = skin->skinSections[i].skinSectionId;
+        for (uint32_t i = 0; i < sections.size(); i++) {
+            uint32_t id = sections[i].id;
 
             if (first <= id && id <= last) {
                 uint32_t* section = &this->m_skinSections[i];
@@ -3222,10 +2836,10 @@ void CM2Model::SetGeometryVisible(uint32_t first, uint32_t last, BOOL visible) {
 
 void CM2Model::SetGeosetVisibilityRange(uint32_t first, uint32_t last, BOOL visible) {
     if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
-        M2SkinProfile* skin = this->m_shared->m_skinData;
+        const std::span<const ModelSection> sections = this->m_shared->GetSkin()->sections;
         BOOL changed = 0;
 
-        for (uint32_t i = 0; i < skin->skinSections.count; i++) {
+        for (uint32_t i = 0; i < sections.size(); i++) {
             if (first <= i && i <= last) {
                 uint32_t* section = &this->m_skinSections[i];
 
@@ -3273,160 +2887,73 @@ void CM2Model::OptimizeVisibleGeometry() {
     this->UnoptimizeVisibleGeometry();
     this->m_runtimeFlags &= ~M2_FLAGS::M2_UNKNOWN_10;
 
-    CM2Shared* shared = this->m_shared;
-    uint32_t cacheFlags = shared->m_cache->m_flags;
-    M2SkinProfile* skin = shared->m_skinData;
-    M2Batch* prevBatch = nullptr;
-    M2SkinSection* prevSection = nullptr;
-    uint32_t batchCount = 0;
-    uint32_t sectionCount = 0;
-    uint32_t visibleCount = 0;
-    BOOL keepVertices = cacheFlags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS;
-
-    for (uint32_t i = 0; i < skin->batches.count; i++) {
-        M2Batch* batch = &skin->batches[i];
-        uint16_t sectionIndex = batch->m_skinSectionIndex;
-
-        if (this->m_skinSections[sectionIndex]) {
-            visibleCount++;
-            M2SkinSection* skinSectionA = &skin->skinSections[sectionIndex];
-
-            if (!prevBatch || !BatchesMatch(batch, prevBatch, skinSectionA, prevSection)) {
-                batchCount++;
-                sectionCount++;
-                prevBatch = batch;
-                prevSection = skinSectionA;
-            }
-        }
-    }
-
-    if (visibleCount <= batchCount) {
-        return;
-    }
-
-    M2ModelOptGeo* optGeo = static_cast<M2ModelOptGeo*>(SMemAlloc((sizeof(M2Batch) + sizeof(CShaderEffect*)) * batchCount + (sizeof(M2SkinSection) + sizeof(M2BatchRange)) * sectionCount + sizeof(M2ModelOptGeo), __FILE__, __LINE__, 0));
-
-    if (!optGeo) {
-        return;
-    }
-
-    optGeo->m_batches = reinterpret_cast<M2Batch*>(optGeo + 1);
-    optGeo->m_skinSections = reinterpret_cast<M2SkinSection*>(optGeo->m_batches + batchCount);
-    optGeo->m_batchRanges = nullptr;
-    optGeo->m_indexBuf = nullptr;
-    optGeo->m_indexPool = nullptr;
-
-    M2BatchRange* ranges = reinterpret_cast<M2BatchRange*>(optGeo->m_skinSections + sectionCount);
-
-    for (uint32_t i = 0; i < sectionCount; i++) {
-        new (&optGeo->m_skinSections[i]) M2SkinSection();
-    }
-
-    optGeo->m_batchRanges = ranges;
-    CShaderEffect** effects = reinterpret_cast<CShaderEffect**>(ranges + sectionCount);
-
-    for (uint32_t i = 0; i < sectionCount; i++) {
-        new (&optGeo->m_batchRanges[i]) M2BatchRange();
-    }
-
-    optGeo->m_effects = effects;
-    this->m_optGeo = optGeo;
-
-    M2Batch* lastBatch = nullptr;
-    M2SkinSection* lastSection = nullptr;
-    M2SkinSection* optRegion = nullptr;
-    M2BatchRange* range = nullptr;
+    const ModelDraws& draws = this->m_shared->GetDraws();
+    const std::span<const ModelSection> sections = this->m_shared->GetSkin()->sections;
+    auto joined = std::make_unique<M2ModelOptGeo>();
+    /// Where the indices of each section of the file were first put among those of the model.
+    std::vector<uint32_t> firstIndices(sections.size(), ModelDraws::NONE);
+    uint32_t last = ModelDraws::NONE;
+    uint32_t shown = 0;
     uint32_t indexCount = 0;
-    batchCount = 0;
-    sectionCount = 0;
 
-    int32_t* indexStarts = static_cast<int32_t*>(alloca(sizeof(int32_t) * skin->skinSections.count));
+    for (uint32_t place = 0; place < draws.numbers.size(); place++) {
+        const ModelBatch& inFile = this->m_shared->GetSkin()->batches[place];
 
-    if (skin->skinSections.count) {
-        memset(indexStarts, 0xFF, sizeof(int32_t) * skin->skinSections.count);
-    }
-
-    for (uint32_t i = 0; i < skin->batches.count; i++) {
-        M2Batch* batch = &skin->batches[i];
-        uint16_t sectionIndex = batch->m_skinSectionIndex;
-
-        if (!this->m_skinSections[sectionIndex]) {
+        if (!this->m_skinSections[inFile.section]) {
             continue;
         }
 
-        M2SkinSection* skinSectionA = &skin->skinSections[sectionIndex];
+        const uint32_t part = draws.numbers[place];
 
-        if (lastBatch && BatchesMatch(batch, lastBatch, skinSectionA, lastSection)) {
-            if (keepVertices) {
-                if (optRegion->vertexStart > skinSectionA->vertexStart) {
-                    optRegion->vertexCount += optRegion->vertexStart - skinSectionA->vertexStart;
-                    optRegion->vertexStart = skinSectionA->vertexStart;
-                }
-
-                if (optRegion->vertexCount + optRegion->vertexStart < skinSectionA->vertexStart + skinSectionA->vertexCount) {
-                    optRegion->vertexCount = skinSectionA->vertexStart + skinSectionA->vertexCount - optRegion->vertexStart;
-                }
-                STORM_ASSERT(optRegion->vertexStart <= skinSectionA->vertexStart);
-                STORM_ASSERT(optRegion->vertexStart + optRegion->vertexCount >= skinSectionA->vertexStart + skinSectionA->vertexCount);
-            } else {
-                optRegion->vertexCount += skinSectionA->vertexCount;
-            }
-
-            optRegion->indexCount += skinSectionA->indexCount;
-
-            if (optRegion->boneCount < skinSectionA->boneCount) {
-                optRegion->boneCount = skinSectionA->boneCount;
-            }
-
-            if (optRegion->boneInfluences < skinSectionA->boneInfluences) {
-                optRegion->boneInfluences = skinSectionA->boneInfluences;
-            }
-
-            range->m_last = i;
-        } else {
-            M2Batch* newBatch = &optGeo->m_batches[batchCount];
-            optRegion = &optGeo->m_skinSections[sectionCount];
-            range = &optGeo->m_batchRanges[sectionCount];
-            *newBatch = *batch;
-            newBatch->m_skinSectionIndex = sectionCount;
-            lastSection = skinSectionA;
-            *optRegion = *skinSectionA;
-            optRegion->skinSectionId = sectionCount;
-            lastBatch = batch;
-
-            int32_t indexStart = indexStarts[batch->m_skinSectionIndex];
-
-            if (indexStart < 0) {
-                indexStart = static_cast<uint16_t>(indexCount);
-                indexStarts[batch->m_skinSectionIndex] = indexCount;
-            }
-
-            optRegion->indexStart = indexStart;
-
-            if (!keepVertices) {
-                optRegion->vertexStart = 0;
-            }
-
-            range->m_last = i;
-            range->m_first = i;
-            batchCount++;
-            sectionCount++;
+        // It is drawn as a part of another, and lies between those it separates all the same.
+        if (part == ModelDraws::NONE) {
+            last = ModelDraws::NONE;
+            continue;
         }
 
-        indexCount += skinSectionA->indexCount;
+        const ModelDrawnBatch& drawn = draws.drawn.batches[part];
+        const ModelSection& section = sections[drawn.batch.section];
+        shown++;
+
+        if (last != ModelDraws::NONE && CanBeJoined(draws.drawn, drawn.batch, draws.drawn.batches[last].batch, sections)) {
+            ModelSection& whole = joined->m_skinSections.back();
+            const uint32_t end = std::max(whole.firstVertex + whole.vertexCount, section.firstVertex + section.vertexCount);
+            whole.firstVertex = std::min(whole.firstVertex, section.firstVertex);
+            whole.vertexCount = end - whole.firstVertex;
+            whole.indexCount += section.indexCount;
+            whole.boneCount = std::max(whole.boneCount, section.boneCount);
+            whole.boneInfluences = std::max(whole.boneInfluences, section.boneInfluences);
+            joined->m_batchRanges.back().m_last = part;
+        } else {
+            uint32_t& firstIndex = firstIndices[drawn.batch.section];
+
+            if (firstIndex == ModelDraws::NONE) {
+                firstIndex = indexCount;
+            }
+
+            const uint16_t number = static_cast<uint16_t>(joined->m_skinSections.size());
+            joined->m_batches.push_back(drawn);
+            joined->m_batches.back().batch.section = number;
+            joined->m_skinSections.push_back(section);
+            joined->m_skinSections.back().id = number;
+            joined->m_skinSections.back().firstIndex = firstIndex;
+            joined->m_batchRanges.push_back({ part, part });
+            joined->m_effects.push_back(draws.effects[part]);
+            last = part;
+        }
+
+        indexCount += section.indexCount;
     }
 
-    optGeo->m_batchCount = batchCount;
-    optGeo->m_skinSectionCount = sectionCount;
-
-    for (uint32_t i = 0; i < batchCount; i++) {
-        optGeo->m_effects[i] = this->m_shared->GetEffect(&optGeo->m_batches[i]);
+    if (shown <= joined->m_batches.size()) {
+        return;
     }
 
-    optGeo->m_indexPool = g_theGxDevicePtr->PoolCreate(GxPoolTarget_Index, GxPoolUsage_Static, sizeof(uint16_t) * indexCount, GxPoolHintBit_Unk0, this->m_shared->m_fileNameWithoutPath);
-    optGeo->m_indexBuf = g_theGxDevicePtr->BufCreate(optGeo->m_indexPool, sizeof(uint16_t), indexCount, 0);
+    joined->m_indexPool = g_theGxDevicePtr->PoolCreate(GxPoolTarget_Index, GxPoolUsage_Static, sizeof(uint16_t) * indexCount, GxPoolHintBit_Unk0, this->m_shared->m_fileNameWithoutPath);
+    joined->m_indexBuf = g_theGxDevicePtr->BufCreate(joined->m_indexPool, sizeof(uint16_t), indexCount, 0);
+    this->m_optGeo = joined.release();
 
-    if (!optGeo->m_indexPool || !optGeo->m_indexBuf) {
+    if (!this->m_optGeo->m_indexPool || !this->m_optGeo->m_indexBuf) {
         this->UnoptimizeVisibleGeometry();
     }
 }
@@ -3487,15 +3014,15 @@ uint32_t CM2Model::GetNumBatches() {
     this->EnsureInitialized();
 
     uint32_t batches = this->GetNumGeometryBatches();
-    M2Data* data = this->m_shared->m_data;
+    const ModelDraws& draws = this->m_shared->GetDraws();
 
-    for (uint32_t i = 0; i < data->ribbons.count; i++) {
+    for (uint32_t i = 0; i < draws.ribbons.size(); i++) {
         M2ModelRibbon* ribbon = &this->m_ribbons[i];
 
         if (ribbon->m_visibilityTrack.m_currentValue) {
             float alpha = this->m_effectiveAlpha;
 
-            if (data->ribbons[i].m_alphaTrack.m_sequenceTimes.count) {
+            if (!draws.ribbons[i].alpha.sequences.empty()) {
                 alpha *= ribbon->m_alphaTrack.m_currentValue;
             }
 
@@ -3504,10 +3031,9 @@ uint32_t CM2Model::GetNumBatches() {
             }
         }
 
-        data = this->m_shared->m_data;
     }
 
-    for (uint32_t i = 0; i < this->m_shared->m_data->particles.count; i++) {
+    for (uint32_t i = 0; i < draws.emitters.size(); i++) {
         if (this->m_particles[i].m_active && this->m_effectiveAlpha >= 0.0001f) {
             batches += this->m_particleEmitters[i]->GetNumBatches();
         }
@@ -3585,41 +3111,6 @@ void CM2Model::AnimateTextureTransformsMT() {
             matrix->Translate(transform->m_translation.m_currentValue);
         }
     }
-}
-
-int32_t CM2Model::SetVerticesMultiSample(int32_t optimized, M2SkinSection* skinSection) {
-    STORM_ASSERT(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
-
-    CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(M2VertexPNT2), skinSection->vertexCount);
-    M2VertexPNT2* vertices = reinterpret_cast<M2VertexPNT2*>(g_theGxDevicePtr->BufLock(buf));
-
-    if (!vertices) {
-        return 0;
-    }
-
-    if (optimized) {
-        M2SkinProfile* skin = this->m_shared->m_skinData;
-        M2BatchRange* range = &this->m_optGeo->m_batchRanges[skinSection->skinSectionId];
-
-        for (uint32_t b = range->m_first; b <= range->m_last; b++) {
-            uint16_t sectionIndex = skin->batches[b].m_skinSectionIndex;
-
-            if (this->m_skinSections[sectionIndex]) {
-                M2SkinSection* subRegion = &skin->skinSections[sectionIndex];
-                STORM_ASSERT(subRegion->boneInfluences <= 4);
-                CM2Model::TransformVerticesNoUVSelect_cpp(this, subRegion, vertices);
-                vertices += subRegion->vertexCount;
-            }
-        }
-    } else {
-        STORM_ASSERT(skinSection->boneInfluences <= 4);
-        CM2Model::TransformVerticesNoUVSelect_cpp(this, skinSection, vertices);
-    }
-
-    g_theGxDevicePtr->BufUnlock(buf, 0);
-    buf->m_hasData = 1;
-    GxPrimVertexPtr(buf, GxVBF_PNT2);
-    return 1;
 }
 
 void CM2Model::RenderModelBatchesShadowMap(const CModelBatchList& untextured, const CModelBatchList& textured) {
@@ -5718,30 +5209,18 @@ void CM2Model::SetBoneSequence(uint32_t boneId, uint32_t sequenceId, uint32_t va
     }
 }
 
+/// The section a batch of a list draws.
+static const ModelSection& GetSection(const CModelBatch& entry) {
+    return entry.m_model->GetDrawnSections()[entry.m_model->GetDrawnBatches()[entry.m_batchIndex].batch.section];
+}
+
 bool SModelBatchLessThan::operator()(const CModelBatch& a, const CModelBatch& b) const {
     CM2Model* modelA = a.m_model;
-    M2ModelOptGeo* optGeoA = modelA->m_optGeo;
-    uint32_t batchA = a.m_batchIndex;
-    M2SkinSection* sectionA;
-
-    if (optGeoA) {
-        sectionA = &optGeoA->m_skinSections[optGeoA->m_batches[batchA].m_skinSectionIndex];
-    } else {
-        sectionA = &modelA->m_shared->m_skinSections[modelA->m_shared->m_skinData->batches[batchA].m_skinSectionIndex];
-    }
-
     CM2Model* modelB = b.m_model;
+    uint32_t batchA = a.m_batchIndex;
     uint32_t batchB = b.m_batchIndex;
-    M2SkinSection* sectionB;
-
-    if (modelB->m_optGeo) {
-        sectionB = &modelB->m_optGeo->m_skinSections[modelB->m_optGeo->m_batches[batchB].m_skinSectionIndex];
-    } else {
-        sectionB = &modelB->m_shared->m_skinSections[modelB->m_shared->m_skinData->batches[batchB].m_skinSectionIndex];
-    }
-
-    uint16_t influencesA = sectionA->boneInfluences;
-    uint16_t influencesB = sectionB->boneInfluences;
+    uint16_t influencesA = GetSection(a).boneInfluences;
+    uint16_t influencesB = GetSection(b).boneInfluences;
 
     if (influencesA < influencesB) {
         return true;
@@ -5818,16 +5297,7 @@ void CModelBatchList::Optimize() {
     for (uint32_t i = 0; i < this->m_count; i++) {
         const CModelBatch& batch = this->m_batches[i];
         const CM2Model* model = batch.m_model;
-        const M2ModelOptGeo* optGeo = model->m_optGeo;
-        const M2SkinSection* section;
-
-        if (optGeo) {
-            section = &optGeo->m_skinSections[optGeo->m_batches[batch.m_batchIndex].m_skinSectionIndex];
-        } else {
-            section = &model->m_shared->m_skinSections[model->m_shared->m_skinData->batches[batch.m_batchIndex].m_skinSectionIndex];
-        }
-
-        keys[i].m_influencesAndGeo = static_cast<uint64_t>(section->boneInfluences) << 32 | (optGeo ? model->m_number : 0);
+        keys[i].m_influencesAndGeo = static_cast<uint64_t>(GetSection(batch).boneInfluences) << 32 | (model->m_optGeo ? model->m_number : 0);
         keys[i].m_shared = model->m_shared->GetSortKey();
         keys[i].m_batchAndModel = static_cast<uint64_t>(batch.m_batchIndex) << 32 | model->m_number;
         keys[i].m_batch = batch;
@@ -5858,6 +5328,11 @@ void CModelBatchList::Optimize() {
     }
 }
 
+/// The first key of the first sequence, or null when the file of the model holds none.
+static const float* FirstKey(const ModelTrack<float>& track) {
+    return !track.sequences.empty() && !track.sequences[0].values.empty() ? &track.sequences[0].values[0] : nullptr;
+}
+
 int32_t CM2Model::InitializeLoaded() {
     STORM_ASSERT(m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_MODEL_LOADED);
     STORM_ASSERT(m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_SKIN_LOADED);
@@ -5870,8 +5345,8 @@ int32_t CM2Model::InitializeLoaded() {
 
     STORM_ASSERT((m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) == 0);
 
-    M2Data* data = shared->m_data;
-    // The emitters are made from the original's structures: a newer model has the values of its tracks, and no emitter yet.
+    shared->MakeDraws();
+    const ModelDraws& draws = shared->GetDraws();
     const ModelData& model = shared->Model();
     const SkeletonData& skeleton = *model.skeleton;
     const uint32_t boneCount = this->GetBoneCount();
@@ -5879,8 +5354,8 @@ int32_t CM2Model::InitializeLoaded() {
     const uint32_t sectionCount = static_cast<uint32_t>(shared->GetSkin()->sections.size());
     uint32_t emitterBytes = 0;
 
-    for (uint32_t i = 0; i < data->particles.count; i++) {
-        switch (data->particles[i].m_emitterType) {
+    for (const ModelEmitter& emitter : draws.emitters) {
+        switch (emitter.emitterType) {
             case M2Particle::EMITTER_TYPE::PET_PLANE:
                 emitterBytes += sizeof(CPlaneParticleEmitter);
                 break;
@@ -5895,13 +5370,13 @@ int32_t CM2Model::InitializeLoaded() {
         }
     }
 
-    const uint32_t ribbonCount = data->ribbons.count;
+    const uint32_t ribbonCount = static_cast<uint32_t>(draws.ribbons.size());
     const uint32_t ribbonOffset = static_cast<uint32_t>(sectionCount * sizeof(uint32_t)
         + model.textures.size() * sizeof(HTEXTURE)
         + loopCount * sizeof(uint32_t)
         + boneCount * sizeof(M2ModelBone)
         + model.emitters.size() * sizeof(M2ModelParticle)
-        + data->particles.count * sizeof(CParticleEmitter2*)
+        + draws.emitters.size() * sizeof(CParticleEmitter2*)
         + model.lights.size() * sizeof(M2ModelLight)
         + model.textureWeights.size() * sizeof(M2ModelTrack<float>)
         + skeleton.attachments.size() * sizeof(M2ModelTrack<uint8_t>)
@@ -6079,15 +5554,15 @@ int32_t CM2Model::InitializeLoaded() {
         }
     }
 
-    if (data->ribbons.count) {
+    if (ribbonCount) {
         this->m_ribbonEmitters = reinterpret_cast<CRibbonEmitter**>(cursor);
-        cursor += data->ribbons.count * sizeof(CRibbonEmitter*);
-        memset(this->m_ribbonEmitters, 0, data->ribbons.count * sizeof(CRibbonEmitter*));
+        cursor += ribbonCount * sizeof(CRibbonEmitter*);
+        memset(this->m_ribbonEmitters, 0, ribbonCount * sizeof(CRibbonEmitter*));
 
         uint8_t* emitterMemory = memory + ribbonOffset;
 
-        for (uint32_t i = 0; i < data->ribbons.count; i++) {
-            M2Ribbon* ribbonData = &data->ribbons[i];
+        for (uint32_t i = 0; i < ribbonCount; i++) {
+            const ModelRibbon& ribbonData = draws.ribbons[i];
             CRibbonEmitter* emitter = new (emitterMemory) CRibbonEmitter();
             emitterMemory += sizeof(CRibbonEmitter);
             this->m_ribbonEmitters[i] = emitter;
@@ -6096,23 +5571,29 @@ int32_t CM2Model::InitializeLoaded() {
             static TSGrowableArray<CRibbonMat> s_ribbonMaterials;
             static TSGrowableArray<uint32_t> s_ribbonTextureTypes;
 
-            s_ribbonTextures.SetCount(ribbonData->m_textureIndices.count);
-            s_ribbonMaterials.SetCount(ribbonData->m_textureIndices.count);
-            s_ribbonTextureTypes.SetCount(ribbonData->m_textureIndices.count);
+            const uint32_t layers = static_cast<uint32_t>(std::ranges::count_if(ribbonData.textures, [&](uint16_t texture) { return texture < model.textures.size(); }));
+            s_ribbonTextures.SetCount(layers);
+            s_ribbonMaterials.SetCount(layers);
+            s_ribbonTextureTypes.SetCount(layers);
 
-            for (uint32_t j = 0; j < ribbonData->m_textureIndices.count; j++) {
-                uint16_t textureIndex = ribbonData->m_textureIndices[j];
-                s_ribbonTextures.m_data[j] = this->m_shared->m_textures[textureIndex];
-                s_ribbonTextureTypes.m_data[j] = this->m_shared->m_data->textures[textureIndex].m_type;
+            for (uint32_t j = 0, layer = 0; j < ribbonData.textures.size(); j++) {
+                const uint16_t texture = ribbonData.textures[j];
 
-                M2Material* material = &this->m_shared->m_data->materials[ribbonData->m_materialIndices[j]];
-                CRibbonMat* ribbonMaterial = &s_ribbonMaterials.m_data[j];
-                ribbonMaterial->lit = !(material->m_flags & M2Material::FLAGS::UNLIT);
-                ribbonMaterial->m_fogged = !(material->m_flags & M2Material::FLAGS::UNFOGGED);
-                ribbonMaterial->m_depthTest = !(material->m_flags & M2Material::FLAGS::NO_DEPTH_TEST);
-                ribbonMaterial->m_depthWrite = !(material->m_flags & M2Material::FLAGS::NO_DEPTH_WRITE);
-                ribbonMaterial->m_cull = !(material->m_flags & M2Material::FLAGS::TWO_SIDED);
-                ribbonMaterial->blendMode = s_ribbonBlendModes[material->m_blendMode];
+                if (texture >= model.textures.size()) {
+                    continue;
+                }
+
+                const ModelFileMaterial material = j < ribbonData.materials.size() && ribbonData.materials[j] < model.materials.size() ? model.materials[ribbonData.materials[j]] : ModelFileMaterial();
+                CRibbonMat* ribbonMaterial = &s_ribbonMaterials.m_data[layer];
+                s_ribbonTextures.m_data[layer] = this->m_shared->m_textures[texture];
+                s_ribbonTextureTypes.m_data[layer] = model.textures[texture].kind;
+                ribbonMaterial->lit = !(material.flags & ModelFileMaterial::F_UNLIT);
+                ribbonMaterial->m_fogged = !(material.flags & ModelFileMaterial::F_UNFOGGED);
+                ribbonMaterial->m_depthTest = !(material.flags & ModelFileMaterial::F_NO_DEPTH_TEST);
+                ribbonMaterial->m_depthWrite = !(material.flags & ModelFileMaterial::F_NO_DEPTH_WRITE);
+                ribbonMaterial->m_cull = !(material.flags & ModelFileMaterial::F_TWO_SIDED);
+                ribbonMaterial->blendMode = s_ribbonBlendModes[material.blend];
+                layer++;
             }
 
             CAaRect texCoords;
@@ -6127,8 +5608,8 @@ int32_t CM2Model::InitializeLoaded() {
             color.r = 0xFF;
             color.a = 0xFF;
 
-            this->m_ribbonEmitters[i]->Initialize(ribbonData->m_edgesPerSecond, ribbonData->m_edgeLifetime, color, s_ribbonTextures, s_ribbonMaterials, s_ribbonTextureTypes, texCoords, ribbonData->m_textureRows, ribbonData->m_textureCols);
-            this->m_ribbonEmitters[i]->SetGravity(ribbonData->m_gravity);
+            this->m_ribbonEmitters[i]->Initialize(ribbonData.edgesPerSecond, ribbonData.edgeLifetime, color, s_ribbonTextures, s_ribbonMaterials, s_ribbonTextureTypes, texCoords, ribbonData.textureRows, ribbonData.textureCols);
+            this->m_ribbonEmitters[i]->SetGravity(ribbonData.gravity);
             this->m_ribbonEmitters[i]->SetDataEnabled(0);
         }
     }
@@ -6143,22 +5624,22 @@ int32_t CM2Model::InitializeLoaded() {
         }
     }
 
-    if (data->particles.count) {
+    if (!draws.emitters.empty()) {
         this->m_particleEmitters = reinterpret_cast<CParticleEmitter2**>(cursor);
-        memset(this->m_particleEmitters, 0, data->particles.count * sizeof(CParticleEmitter2*));
+        memset(this->m_particleEmitters, 0, draws.emitters.size() * sizeof(CParticleEmitter2*));
 
         uint8_t* emitterMemory = memory + emitterOffset;
 
-        for (uint32_t i = 0; i < data->particles.count; i++) {
-            M2Particle* particleData = &data->particles[i];
+        for (uint32_t i = 0; i < draws.emitters.size(); i++) {
+            const ModelEmitter& particleData = draws.emitters[i];
 
-            if (particleData->m_emitterType == M2Particle::EMITTER_TYPE::PET_PLANE) {
+            if (particleData.emitterType == M2Particle::EMITTER_TYPE::PET_PLANE) {
                 this->m_particleEmitters[i] = new (emitterMemory) CPlaneParticleEmitter();
                 emitterMemory += sizeof(CPlaneParticleEmitter);
-            } else if (particleData->m_emitterType == M2Particle::EMITTER_TYPE::PET_SPHERE) {
+            } else if (particleData.emitterType == M2Particle::EMITTER_TYPE::PET_SPHERE) {
                 this->m_particleEmitters[i] = new (emitterMemory) CSphereParticleEmitter();
                 emitterMemory += sizeof(CSphereParticleEmitter);
-            } else if (particleData->m_emitterType == M2Particle::EMITTER_TYPE::PET_SPLINE) {
+            } else if (particleData.emitterType == M2Particle::EMITTER_TYPE::PET_SPLINE) {
                 this->m_particleEmitters[i] = new (emitterMemory) CSplineParticleEmitter();
                 emitterMemory += sizeof(CSplineParticleEmitter);
             }
@@ -6166,51 +5647,51 @@ int32_t CM2Model::InitializeLoaded() {
             CParticleEmitter2* emitter = this->m_particleEmitters[i];
             emitter->m_flags &= ~CParticleEmitter2::RUNTIME_FLAGS::DATA_EMITTING;
 
-            if (particleData->m_emissionRateTrack.m_sequenceKeys[0].count) {
-                emitter->SetEmissionRate(particleData->m_emissionRateTrack.m_sequenceKeys[0][0]);
+            if (const float* emissionRate = FirstKey(particleData.emissionRate)) {
+                emitter->SetEmissionRate(*emissionRate);
             }
 
-            emitter->m_particle.emissionRateVariation = particleData->m_emissionRateVariation;
+            emitter->m_particle.emissionRateVariation = particleData.emissionRateVariation;
 
-            if (particleData->m_speedTrack.m_sequenceKeys[0].count) {
-                emitter->m_particle.speed = particleData->m_speedTrack.m_sequenceKeys[0][0];
+            if (const float* speed = FirstKey(particleData.speed)) {
+                emitter->m_particle.speed = *speed;
             }
 
-            if (particleData->m_variationTrack.m_sequenceKeys[0].count) {
-                emitter->m_particle.variation = particleData->m_variationTrack.m_sequenceKeys[0][0];
+            if (const float* variation = FirstKey(particleData.variation)) {
+                emitter->m_particle.variation = *variation;
             }
 
-            if (particleData->m_latitudeTrack.m_sequenceKeys[0].count) {
-                emitter->SetLatitude(particleData->m_latitudeTrack.m_sequenceKeys[0][0]);
+            if (const float* latitude = FirstKey(particleData.latitude)) {
+                emitter->SetLatitude(*latitude);
             }
 
-            if (particleData->m_longitudeTrack.m_sequenceKeys[0].count) {
-                emitter->SetLongitude(particleData->m_longitudeTrack.m_sequenceKeys[0][0]);
+            if (const float* longitude = FirstKey(particleData.longitude)) {
+                emitter->SetLongitude(*longitude);
             }
 
-            if (particleData->m_gravityTrack.m_sequenceKeys[0].count) {
-                emitter->m_particle.gravity = particleData->m_gravityTrack.m_sequenceKeys[0][0];
+            if (const float* gravity = FirstKey(particleData.gravity)) {
+                emitter->m_particle.gravity = *gravity;
             }
 
-            if (particleData->m_lifeTrack.m_sequenceKeys[0].count) {
-                emitter->m_particle.life = particleData->m_lifeTrack.m_sequenceKeys[0][0];
+            if (const float* life = FirstKey(particleData.life)) {
+                emitter->m_particle.life = *life;
             }
 
-            emitter->m_particle.lifeVariation = particleData->m_lifeVariation;
+            emitter->m_particle.lifeVariation = particleData.lifeVariation;
 
-            if (particleData->m_widthTrack.m_sequenceKeys[0].count) {
-                emitter->SetWidth(particleData->m_widthTrack.m_sequenceKeys[0][0]);
+            if (const float* width = FirstKey(particleData.width)) {
+                emitter->SetWidth(*width);
             }
 
-            if (particleData->m_lengthTrack.m_sequenceKeys[0].count) {
-                emitter->SetHeight(particleData->m_lengthTrack.m_sequenceKeys[0][0]);
+            if (const float* length = FirstKey(particleData.length)) {
+                emitter->SetHeight(*length);
             }
 
-            if (particleData->m_zsourceTrack.m_sequenceKeys[0].count) {
-                emitter->SetZsource(particleData->m_zsourceTrack.m_sequenceKeys[0][0]);
+            if (const float* zSource = FirstKey(particleData.zSource)) {
+                emitter->SetZsource(*zSource);
             }
 
-            M2Particle::FLAGS particleFlags = particleData->m_flags;
+            const uint32_t particleFlags = particleData.flags;
 
             if (particleFlags & M2Particle::FLAGS::LOCAL_SPACE) {
                 emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::LOCAL_SPACE;
@@ -6234,7 +5715,7 @@ int32_t CM2Model::InitializeLoaded() {
                 emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::USE_BILLBOARD_AXIS;
             }
 
-            if (particleData->m_emitterType == M2Particle::EMITTER_TYPE::PET_SPHERE) {
+            if (particleData.emitterType == M2Particle::EMITTER_TYPE::PET_SPHERE) {
                 if (particleFlags & M2Particle::FLAGS::KILL_OUTWARD_PARTICLES) {
                     emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::KILL_OUTWARD_PARTICLES;
                 }
@@ -6264,13 +5745,13 @@ int32_t CM2Model::InitializeLoaded() {
                 emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::SCALE_VARIATION;
             }
 
-            emitter->SetParticleStyle(particleFlags & M2Particle::FLAGS::HEAD, particleFlags & M2Particle::FLAGS::TAIL, particleData->m_tailLength, particleFlags & M2Particle::FLAGS::CLAMP_TAIL);
+            emitter->SetParticleStyle(particleFlags & M2Particle::FLAGS::HEAD, particleFlags & M2Particle::FLAGS::TAIL, particleData.tailLength, particleFlags & M2Particle::FLAGS::CLAMP_TAIL);
 
             CParticleMat material;
             material.flags = CParticleMat::FLAGS::DEFAULT;
             material.blendMode = GxBlend_Opaque;
 
-            switch (particleData->m_blendMode) {
+            switch (particleData.blend) {
                 case M2PARTICLEBLEND_OPAQUE:
                     material.blendMode = GxBlend_Opaque;
                     material.flags |= CParticleMat::FLAGS::DEPTH_WRITE;
@@ -6318,20 +5799,20 @@ int32_t CM2Model::InitializeLoaded() {
                 emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::VELOCITY_ALIGNED_HEAD;
             }
 
-            emitter->SetTextureDimensions(particleData->m_rows, particleData->m_cols);
+            emitter->SetTextureDimensions(particleData.rows, particleData.cols);
 
             if (particleFlags & M2Particle::FLAGS::RANDOM_TEXTURE) {
                 emitter->SetChooseRandomTexture(TRUE);
             }
 
-            emitter->SetMaterial(material, this->m_shared->m_textures[particleData->m_textureIndex]);
-            emitter->m_particle.colorTrack = &particleData->m_colorTrack;
-            emitter->m_particle.scaleTrack = &particleData->m_scaleTrack;
-            emitter->m_particle.alphaTrack = &particleData->m_alphaTrack;
-            emitter->m_particle.scaleVariationX = particleData->m_scaleVariation.x;
-            emitter->m_particle.scaleVariationY = particleData->m_scaleVariation.y;
-            emitter->m_particle.headCellTrack = &particleData->m_headCellTrack;
-            emitter->m_particle.tailCellTrack = &particleData->m_tailCellTrack;
+            emitter->SetMaterial(material, particleData.textures[0] < model.textures.size() ? this->m_shared->m_textures[particleData.textures[0]] : nullptr);
+            emitter->m_particle.colorTrack = &particleData.colorTrack;
+            emitter->m_particle.scaleTrack = &particleData.scaleTrack;
+            emitter->m_particle.alphaTrack = &particleData.alphaTrack;
+            emitter->m_particle.scaleVariationX = particleData.scaleVariation.x;
+            emitter->m_particle.scaleVariationY = particleData.scaleVariation.y;
+            emitter->m_particle.headCellTrack = &particleData.headCells;
+            emitter->m_particle.tailCellTrack = &particleData.tailCells;
 
             CM2Model* source = this->m_model30;
 
@@ -6343,38 +5824,38 @@ int32_t CM2Model::InitializeLoaded() {
                 emitter->SetParticleColors(color0, color1, color2);
             }
 
-            emitter->m_twinkleFPS = particleData->m_twinkleFPS;
-            emitter->m_twinkleOnOff = particleData->m_twinkleOnOff;
-            emitter->SetTwinkleScale(particleData->m_twinkleScale);
-            emitter->m_ivelScale = particleData->m_ivelScale;
-            emitter->m_tumbleBaseX = particleData->m_tumble.b.x;
-            emitter->m_tumbleSpanX = particleData->m_tumble.t.x - particleData->m_tumble.b.x;
-            emitter->m_tumbleBaseY = particleData->m_tumble.b.y;
-            emitter->m_tumbleSpanY = particleData->m_tumble.t.y - particleData->m_tumble.b.y;
-            emitter->m_tumbleBaseZ = particleData->m_tumble.b.z;
-            emitter->m_tumbleSpanZ = particleData->m_tumble.t.z - particleData->m_tumble.b.z;
-            emitter->m_drag = particleData->m_drag;
-            emitter->m_particle.initialSpin = particleData->m_initialSpin;
-            emitter->m_particle.initialSpinVariation = particleData->m_initialSpinVariation;
-            emitter->m_particle.spin = particleData->m_spinVariation;
-            emitter->m_particle.spinVariation = particleData->m_spin;
-            emitter->m_windVectorX = particleData->m_windVector.x;
-            emitter->m_windVectorY = particleData->m_windVector.y;
-            emitter->m_windTime = particleData->m_windTime;
-            emitter->m_windVectorZ = particleData->m_windVector.z;
-            emitter->SetFollowParams(particleData->m_followSpeed1, particleData->m_followScale1, particleData->m_followSpeed2, particleData->m_followScale2);
-            emitter->m_priorityPlane = particleData->m_priorityPlane;
+            emitter->m_twinkleFPS = particleData.twinkleSpeed;
+            emitter->m_twinkleOnOff = particleData.twinklePercent;
+            emitter->SetTwinkleScale(CRange(particleData.twinkleScaleMin, particleData.twinkleScaleMax));
+            emitter->m_ivelScale = particleData.inheritVelocityScale;
+            emitter->m_tumbleBaseX = particleData.tumble.b.x;
+            emitter->m_tumbleSpanX = particleData.tumble.t.x - particleData.tumble.b.x;
+            emitter->m_tumbleBaseY = particleData.tumble.b.y;
+            emitter->m_tumbleSpanY = particleData.tumble.t.y - particleData.tumble.b.y;
+            emitter->m_tumbleBaseZ = particleData.tumble.b.z;
+            emitter->m_tumbleSpanZ = particleData.tumble.t.z - particleData.tumble.b.z;
+            emitter->m_drag = particleData.drag;
+            emitter->m_particle.initialSpin = particleData.baseSpin;
+            emitter->m_particle.initialSpinVariation = particleData.baseSpinVariation;
+            emitter->m_particle.spin = particleData.spinVariation;
+            emitter->m_particle.spinVariation = particleData.spin;
+            emitter->m_windVectorX = particleData.wind.x;
+            emitter->m_windVectorY = particleData.wind.y;
+            emitter->m_windTime = particleData.windTime;
+            emitter->m_windVectorZ = particleData.wind.z;
+            emitter->SetFollowParams(particleData.followSpeed1, particleData.followScale1, particleData.followSpeed2, particleData.followScale2);
+            emitter->m_priorityPlane = particleData.priorityPlane;
 
-            if (particleData->m_emitterType == M2Particle::EMITTER_TYPE::PET_SPLINE) {
-                static_cast<CSplineParticleEmitter*>(emitter)->SetSpline(particleData->m_spline.Data(), particleData->m_spline.count);
+            if (particleData.emitterType == M2Particle::EMITTER_TYPE::PET_SPLINE) {
+                static_cast<CSplineParticleEmitter*>(emitter)->SetSpline(particleData.spline.data(), static_cast<uint32_t>(particleData.spline.size()));
             }
 
-            if (particleData->m_geometryMdl.offset && *particleData->m_geometryMdl.Data()) {
-                emitter->SetModel(this->m_scene, particleData->m_geometryMdl.Data());
+            if (const char* name = model.Name(particleData.geometryModel); *name) {
+                emitter->SetModel(this->m_scene, name);
             }
 
-            if (particleData->m_recursionMdl.offset && *particleData->m_recursionMdl.Data()) {
-                emitter->CreateChildEmittersFromModel(this->m_scene, particleData->m_recursionMdl.Data());
+            if (const char* name = model.Name(particleData.recursionModel); *name) {
+                emitter->CreateChildEmittersFromModel(this->m_scene, name);
             }
 
             emitter->DetermineIfSimple();
@@ -6634,46 +6115,24 @@ void CM2Model::GatherModelBatchesShadowMap(CModelBatchList& untextured, CModelBa
 
     this->AnimateSM();
 
-    M2SkinProfile* skin = this->m_shared->m_skinData;
-    bool optimized = this->m_optGeo != nullptr;
-    uint32_t count = optimized ? this->m_optGeo->m_batchCount : skin->batches.count;
+    const std::span<const ModelDrawnBatch> batches = this->GetDrawnBatches();
+    const std::span<const ModelFileMaterial> materials = this->m_shared->Model().materials;
 
-    for (uint32_t i = 0; i < count; i++) {
-        M2Batch* batch;
+    for (uint32_t i = 0; i < batches.size(); i++) {
+        const ModelBatch& batch = batches[i].batch;
 
-        if (optimized) {
-            batch = &this->m_optGeo->m_batches[i];
-        } else {
-            batch = &skin->batches[i];
-
-            if (!this->m_skinSections[batch->m_skinSectionIndex]) {
-                continue;
-            }
-        }
-
-        if (batch->m_shader == M2Batch::SHADER_ID::SPECIAL_COMBINED || (batch->m_flags & M2Batch::FLAGS::PROJECTED_TEXTURE) || batch->m_materialLayer) {
+        if (!this->IsBatchShown(batch) || (batch.flags & ModelBatch::F_PROJECTED_TEXTURE) || batch.layer) {
             continue;
         }
 
-        M2Data* data = this->m_shared->m_data;
-        M2Material* material = &data->materials[batch->m_materialIndex];
+        const ModelFileMaterial& material = materials[batch.material];
 
-        if ((material->m_flags & M2Material::FLAGS::NO_SHADOW_CAST) || (!(material->m_flags & M2Material::FLAGS::ALLOW_BLENDED_SHADOW_CAST) && material->m_blendMode > M2BLEND_ALPHA_KEY)) {
+        if ((material.flags & M2Material::FLAGS::NO_SHADOW_CAST) || (!(material.flags & M2Material::FLAGS::ALLOW_BLENDED_SHADOW_CAST) && material.blend > M2BLEND_ALPHA_KEY)) {
             continue;
         }
 
-        float alpha = this->m_alpha;
-
-        if (batch->m_colorIndex < data->colors.count) {
-            alpha *= this->m_colors[batch->m_colorIndex].m_alphaTrack.m_currentValue;
-        }
-
-        if (batch->m_textureCount) {
-            alpha *= this->m_textureWeights[data->textureWeightCombos[batch->m_textureWeightComboIndex]].m_currentValue;
-        }
-
-        if (alpha >= 0.55f) {
-            (material->m_blendMode ? textured : untextured).Add(this, i);
+        if (this->GetBatchAlpha(batch) >= 0.55f) {
+            (material.blend ? textured : untextured).Add(this, i);
         }
     }
 

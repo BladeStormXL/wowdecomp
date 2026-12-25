@@ -3,9 +3,9 @@
 #ifdef WOWDECOMP_DEBUG_FEATURES
 
 #include "engine/graphics/util/GxuDebugDraw.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelGeometry.h"
 #include "engine/models/data/ModelData.h"
 #include "engine/storm/stpl.h"
 #include "engine/math/cmath.h"
@@ -84,59 +84,42 @@ static const float HIT_TEST_LIFT = 0.06f; // yards the display sits outside the 
 // camera and movement collision), so it changes from one query to the next and a display following it flickers
 // between the render triangles and the collision mesh. The collision mesh has its own display (showCollision).
 static void DrawHitTestGeometry(const CM2Model* model, const C44Matrix& viewInv, bool unselectable, uint32_t argb) {
-    M2Data* data = model->m_shared->m_data;
-    M2SkinProfile* skinData = model->m_shared->m_skinData;
-
-    if (!skinData || !model->m_boneMatrices) {
+    if (!(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         return;
     }
 
+    const ModelSkin& skin = *model->m_shared->GetSkin();
+    const ModelGeometryStore& geometry = *model->m_shared->GetGeometry();
     CImVector color = MakeColor(argb);
     static TSGrowableArray<C3Vector> s_vertices;
 
-    for (uint32_t i = 0; i < skinData->batches.count; i++) {
-        M2Batch* batch = &skinData->batches[i];
-
-        if (batch->m_materialLayer || ((batch->m_flags & M2Batch::FLAGS::NO_HIT_TEST) != 0) != unselectable) {
+    for (const ModelBatch& batch : skin.batches) {
+        if (batch.layer || ((batch.flags & ModelBatch::F_NO_HIT_TEST) != 0) != unselectable) {
             continue;
         }
 
-        if (!model->m_skinSections[batch->m_skinSectionIndex]) {
+        if (!model->m_skinSections[batch.section] || model->GetFileBatchAlpha(batch) <= 0.0f) {
             continue;
         }
 
-        float alpha = model->m_alpha;
+        const ModelSection& section = skin.sections[batch.section];
+        s_vertices.SetCount(section.vertexCount);
 
-        if (batch->m_colorIndex < data->colors.count) {
-            alpha *= model->m_colors[batch->m_colorIndex].m_alphaTrack.m_currentValue;
-        }
-
-        if (batch->m_textureCount) {
-            alpha *= model->m_textureWeights[data->textureWeightCombos[batch->m_textureWeightComboIndex]].m_currentValue;
-        }
-
-        if (alpha <= 0.0f) {
-            continue;
-        }
-
-        M2SkinSection* section = &skinData->skinSections[batch->m_skinSectionIndex];
-        s_vertices.SetCount(section->vertexCount);
-
-        for (uint32_t v = 0; v < section->vertexCount; v++) {
-            M2Vertex* vertex = &data->vertices[skinData->vertices[section->vertexStart + v]];
+        for (uint32_t v = 0; v < section.vertexCount; v++) {
+            const ModelVertex& vertex = geometry.Vertices()[section.firstVertex + v];
             C44Matrix matrix;
 
-            if (section->boneInfluences == 1) {
-                matrix = model->m_boneMatrices[vertex->m_indices.b[0]];
+            if (section.boneInfluences <= 1) {
+                matrix = model->m_boneMatrices[section.boneInfluences ? vertex.bones[0] : section.bone];
             } else {
-                M2BlendBoneMatrices(model->m_boneMatrices, vertex->m_weights, vertex->m_indices, &matrix);
+                M2BlendBoneMatrices(model->m_boneMatrices, vertex, &matrix);
             }
 
             // Pushed out along the skinned normal so the display does not z-fight with the model it covers (the CPU
             // skinning here and the GPU skinning of the model differ in the last bits, more than the debug-draw depth
             // bias absorbs).
-            C3Vector position = vertex->m_position * matrix * viewInv;
-            C3Vector tip = (vertex->m_position + vertex->m_normal) * matrix * viewInv;
+            C3Vector position = vertex.position * matrix * viewInv;
+            C3Vector tip = (vertex.position + vertex.normal) * matrix * viewInv;
             C3Vector normal(tip.x - position.x, tip.y - position.y, tip.z - position.z);
             float length = CMath::sqrt_(normal.x * normal.x + normal.y * normal.y + normal.z * normal.z);
 
@@ -150,14 +133,14 @@ static void DrawHitTestGeometry(const CM2Model* model, const C44Matrix& viewInv,
             s_vertices.m_data[v] = position;
         }
 
-        const uint16_t* indices = &skinData->indices[section->indexStart];
+        const std::span<const uint16_t> indices = geometry.Indices().subspan(section.firstIndex, section.indexCount);
 
-        for (uint32_t t = 0; t + 2 < section->indexCount; t += 3) {
-            uint32_t a = indices[t] - section->vertexStart;
-            uint32_t b = indices[t + 1] - section->vertexStart;
-            uint32_t c = indices[t + 2] - section->vertexStart;
+        for (uint32_t t = 0; t + 2 < indices.size(); t += 3) {
+            uint32_t a = indices[t] - section.firstVertex;
+            uint32_t b = indices[t + 1] - section.firstVertex;
+            uint32_t c = indices[t + 2] - section.firstVertex;
 
-            if (a >= section->vertexCount || b >= section->vertexCount || c >= section->vertexCount) {
+            if (a >= section.vertexCount || b >= section.vertexCount || c >= section.vertexCount) {
                 continue;
             }
 

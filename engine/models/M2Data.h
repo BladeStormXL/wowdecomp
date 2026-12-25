@@ -143,13 +143,6 @@ class M2CompBone {
     C3Vector pivot;
 };
 
-class M2VertexPNT2 {
-    public:
-    C3Vector m_position;
-    C3Vector m_normal;
-    C2Vector m_texcoord [2];
-};
-
 class M2Vertex {
     public:
     C3Vector m_position;
@@ -374,14 +367,13 @@ class M2Batch {
         DOODAD_BATCHABLE = 0x10,
         NO_PROJECTED_TEXTURE_RECEIVE = 0x20,
         SURFACE_SORT_MASK = 3,
-        MULTI_SAMPLE_VERTICES = 0x40,
     };
 
     // Runtime m_shader word (CM2Shared::SubstituteSimpleShaders): bits 4..7 hold the first
     // texture's M2COMBINER op and bits 0..3 the second's. With SPECIAL set, the low bits index
     // the fixed effects in CM2Shared::GetEffect, named here after their pixel shaders.
     enum SHADER_ID : uint16_t {
-        TEX_COORD_1 = 0x4000, // The last texture samples texture coord set 1 (SetVertices(1)).
+        TEX_COORD_1 = 0x4000, // The last texture samples texture coord set 1.
         SPECIAL = 0x8000,
         SPECIAL_INDEX_MASK = 0x7FFF,
         SPECIAL_COMBINED = 0x8000, // Merged into the preceding batch; GetEffect returns nullptr.

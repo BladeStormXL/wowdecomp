@@ -14,6 +14,7 @@ add_library(Model2 STATIC
     M2Shared.cpp
     ModelBatchSurfaces.cpp
     ModelDrawnBatches.cpp
+    ModelDraws.cpp
     ModelFileLoad.cpp
     ModelFormulas.cpp
     ModelGeometry.cpp
