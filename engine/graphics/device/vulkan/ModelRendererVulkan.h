@@ -23,7 +23,7 @@ class ModelRendererVulkan final : public ModelRenderer {
 
     bool HasPrograms() override;
     void SetQuality(const ModernPrograms::BuildingQuality& quality, const ModernPrograms::SceneWays& ways) override { this->m_models.SetQuality(quality, ways); }
-    Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) override;
+    Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover) override;
     Kind FindWorldKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) override;
     uint32_t Prepare(const ModelView& view) override;
     bool IsCurrent() const override;

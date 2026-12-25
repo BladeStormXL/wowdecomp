@@ -53,6 +53,8 @@ struct ModelFileSurfaces {
     bool isDrawn = false;
     /// A file of the stock client: a batch has the number of an effect the client made for it.
     bool isStock = false;
+    /// The frame what its models are drawn with when they fade was asked for in.
+    int32_t fadedFrame = -1;
     /// A texture is given by the game, so two models may have two.
     bool hasGivenTextures = false;
     /// The frame `kind` and `words` were asked in.
@@ -87,6 +89,8 @@ struct Part {
 ModelFilePrograms::Source s_source;
 bool s_enabled = true;
 bool s_fails = false;
+/// Frames after which what fades is asked for again: other programs may be needed since, for another quality.
+constexpr int32_t ASK_FADED_EVERY = 120;
 /// The frame the renderer was last told the quality of.
 int32_t s_qualityFrame = -1;
 int32_t s_lateFrame = -1;
@@ -291,12 +295,8 @@ Modern::ModelState MakeState(const M2Element& element, const ModelFileBatch& bat
         colour = C3Vector(colour.x * own.x, colour.y * own.y, colour.z * own.z);
     }
 
-    state.alpha = element.m_alpha;
-
-    // What is not blended fades by the share of its pixels that is drawn.
-    if (batch.material.blend <= Modern::ModelBlend::CutOut) {
-        state.drawnShare = std::clamp(element.m_alpha, 0.0f, 1.0f);
-    }
+    // What is not blended fades as a whole (ModelPart::shown): its holes stay as they are.
+    state.alpha = batch.material.blend > Modern::ModelBlend::CutOut ? element.m_alpha : 1.0f;
 
     // What is added whole is not faded by the alpha.
     if (batch.material.blend == Modern::ModelBlend::AddedWhole || batch.material.blend == Modern::ModelBlend::AddedOver) {
@@ -331,6 +331,30 @@ Modern::ModelState MakeState(const M2Element& element, const ModelFileBatch& bat
     }
 
     return state;
+}
+
+/// Whether a batch that is not blended can fade by the card: its depth first, then its colours. It asks for what is missing.
+bool CanFade(ModelRenderer& renderer, const Modern::ModelMaterial& material, const Skinning& skinning) {
+    const ModelRenderer::Kind depth = renderer.FindKind(material, skinning.vertices, skinning.namesBones, ModelCover::DepthOnly);
+    const ModelRenderer::Kind colours = renderer.FindKind(material, skinning.vertices, skinning.namesBones, ModelCover::Faded);
+    return depth == ModelRenderer::Kind::Ready && colours == ModelRenderer::Kind::Ready;
+}
+
+/**
+ * How an element covers what is behind it. What is blended fades by its state. So does, by the share of its pixels, what cannot be faded
+ * by the card yet: it is seen through a noise for as long.
+ */
+ModelCover CoverOf(ModelRenderer& renderer, const M2Element& element, const ModelFileBatch& batch, const Skinning& skinning, Modern::ModelState& state) {
+    if (batch.material.blend > Modern::ModelBlend::CutOut || element.m_alpha >= CM2Model::WHOLE_ALPHA) {
+        return ModelCover::Whole;
+    }
+
+    if (!CanFade(renderer, batch.material, skinning)) {
+        state.drawnShare = std::clamp(element.m_alpha, 0.0f, 1.0f);
+        return ModelCover::Whole;
+    }
+
+    return element.m_flags & M2Element::FLAGS::DEPTH_ONLY ? ModelCover::DepthOnly : ModelCover::Faded;
 }
 
 bool AreEqual(const Modern::ModelState& a, const Modern::ModelState& b) {
@@ -416,7 +440,7 @@ void ShareRun(ModelFileSurfaces& file) {
     file.run = last;
 }
 
-void MakeParts(WorldRenderer& world, std::span<const M2Element> elements, std::span<const uint32_t> order) {
+void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2Element> elements, std::span<const uint32_t> order) {
     const M2Element* before = nullptr;
     ModelFileSurfaces* fileBefore = nullptr;
     uint32_t most = 0;
@@ -450,12 +474,14 @@ void MakeParts(WorldRenderer& world, std::span<const M2Element> elements, std::s
         const ModelFileBatch& batch = file.batches[number];
         const bool isJoined = element.m_flags & M2Element::FLAGS::OPTIMIZED;
         const Skinning skinning = SkinningOf(file, model, static_cast<uint32_t>(element.index));
-        const Modern::ModelState state = MakeState(element, batch);
+        Modern::ModelState state = MakeState(element, batch);
+        const ModelCover cover = CoverOf(renderer, element, batch, skinning, state);
+        const float shown = cover == ModelCover::Faded ? element.m_alpha : 1.0f;
         const uint32_t surface = FindSurface(world, element, file, number);
         const Modern::Light* const light = FindRoomLight(*model.m_currentLighting);
         const Modern::Vector3 highlight = Values(model.m_emissiveColor);
         bool isAlike = before && before->m_model->m_shared == &shared && before->index == element.index && !isJoined && !(before->m_flags & M2Element::FLAGS::OPTIMIZED) && s_runs.back().copyCount < most
-            && s_parts.back().surface == surface && AreEqual(s_states[s_parts.back().state], state);
+            && s_parts.back().surface == surface && s_parts.back().cover == cover && s_parts.back().shown == shown && AreEqual(s_states[s_parts.back().state], state);
 
         // These programs light all copies of a draw as the first one.
         if (isAlike && batch.lightIsOfDraw) {
@@ -481,6 +507,8 @@ void MakeParts(WorldRenderer& world, std::span<const M2Element> elements, std::s
             part.indexCount = element.m_skinSection->indexCount;
             part.culling = !(settings.flags & ModelFileMaterial::F_TWO_SIDED);
             part.depthTest = !(settings.flags & ModelFileMaterial::F_NO_DEPTH_TEST);
+            part.cover = cover;
+            part.shown = shown;
             s_drawn.push_back({ place, 0, &shared, static_cast<uint32_t>(element.index), isJoined });
         }
 
@@ -575,6 +603,23 @@ ModelRenderer::Kind WorldKindOf(ModelRenderer& renderer, const CM2Model& model, 
     return kind;
 }
 
+/// Asks ahead for what a model needs once it fades.
+void AskFaded(ModelRenderer& renderer, const CM2Model& model, const ModelFileSurfaces& file) {
+    for (const ModelFileBatch& batch : file.batches) {
+        if (batch.material.blend <= Modern::ModelBlend::CutOut) {
+            CanFade(renderer, batch.material, { batch.vertices, batch.namesBones });
+        }
+    }
+
+    if (model.m_optGeo) {
+        for (const M2BatchRange& range : model.m_optGeo->m_batchRanges) {
+            if (file.batches[range.m_first].material.blend <= Modern::ModelBlend::CutOut) {
+                CanFade(renderer, file.batches[range.m_first].material, SkinningOf(file, range.m_first, range.m_last));
+            }
+        }
+    }
+}
+
 /**
  * Whether the programs draw a model of a file in this frame: all its batches one by one, and what the model joined. The answer for
  * the batches of the file is asked once a frame, with the quality the picture of the frame will have, and kept.
@@ -594,7 +639,7 @@ ModelRenderer::Kind KindOf(ModelRenderer& renderer, WorldRenderer& world, const 
         file.hasWords = false;
 
         for (const ModelFileBatch& batch : file.batches) {
-            const ModelRenderer::Kind kind = renderer.FindKind(batch.material, batch.vertices, batch.namesBones);
+            const ModelRenderer::Kind kind = renderer.FindKind(batch.material, batch.vertices, batch.namesBones, ModelCover::Whole);
 
             if (kind == ModelRenderer::Kind::Never) {
                 file.kind = kind;
@@ -621,7 +666,7 @@ ModelRenderer::Kind KindOf(ModelRenderer& renderer, WorldRenderer& world, const 
             }
 
             const Skinning skinning = SkinningOf(file, range.m_first, range.m_last);
-            const ModelRenderer::Kind joined = renderer.FindKind(file.batches[range.m_first].material, skinning.vertices, skinning.namesBones);
+            const ModelRenderer::Kind joined = renderer.FindKind(file.batches[range.m_first].material, skinning.vertices, skinning.namesBones, ModelCover::Whole);
 
             if (joined == ModelRenderer::Kind::Never) {
                 return joined;
@@ -631,6 +676,13 @@ ModelRenderer::Kind KindOf(ModelRenderer& renderer, WorldRenderer& world, const 
                 kind = joined;
             }
         }
+    }
+
+    // What fades needs pipelines of its own: they are on their way before a model fades. Those of the models that are joined in another
+    // way than this one may still be asked for by the first fade, which begins with a noise then.
+    if (kind == ModelRenderer::Kind::Ready && (file.fadedFrame < 0 || frame - file.fadedFrame >= ASK_FADED_EVERY)) {
+        file.fadedFrame = frame;
+        AskFaded(renderer, model, file);
     }
 
     return kind;
@@ -769,7 +821,7 @@ uint32_t ModelFilePrograms::Write(const CM2Scene& scene, const C44Matrix& toView
         return s_pass;
     }
 
-    MakeParts(*world, elements, order);
+    MakeParts(*world, *renderer, elements, order);
 
     for (uint32_t i = 0; i < s_parts.size(); i++) {
         const Part& drawn = s_drawn[i];
