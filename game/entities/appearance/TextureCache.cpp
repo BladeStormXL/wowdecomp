@@ -20,9 +20,9 @@ class CACHEENTRY : public TSHashObject<CACHEENTRY, HASHKEY_NONE> {
     int32_t m_refCount;
     uint32_t m_memHandle;
     BLPHeader* m_data;
-    uint32_t m_size : 20;
-    uint32_t m_loadFailed : 1;
-    uint32_t m_unused : 11;
+    /// Of the whole file, as it is in memory.
+    uint32_t m_size;
+    bool m_loadFailed;
 
     CACHEENTRY();
     ~CACHEENTRY();
@@ -69,7 +69,16 @@ int32_t CACHEENTRY::LoadTexture() {
     }
 
     if (!file) {
-        this->m_loadFailed = 1;
+        this->m_loadFailed = true;
+        return 0;
+    }
+
+    const uint32_t size = SFileGetFileSize(file, nullptr);
+
+    // Without its header nothing of it is read.
+    if (size == INVALID_FILE_SIZE || size < offsetof(BLPHeader, m_extended)) {
+        SFileCloseFile(file);
+        this->m_loadFailed = true;
         return 0;
     }
 
@@ -78,10 +87,9 @@ int32_t CACHEENTRY::LoadTexture() {
     this->m_asyncObject->userArg = this;
     this->m_asyncObject->userPostloadCallback = &LoadSuccessCallback;
     this->m_asyncObject->file = file;
-    this->m_asyncObject->size = SFileGetFileSize(file, nullptr);
+    this->m_asyncObject->size = size;
     this->m_asyncObject->priority = 130;
-    STORM_ASSERT(m_asyncObject->size < (1 << 19));
-    this->m_size = this->m_asyncObject->size;
+    this->m_size = size;
     this->m_data = static_cast<BLPHeader*>(SMemAlloc(this->m_size, __FILE__, __LINE__, 0));
     this->m_asyncObject->buffer = this->m_data;
     AsyncFileReadObject(this->m_asyncObject, 0);
@@ -289,7 +297,7 @@ CACHEENTRY::CACHEENTRY() {
     this->m_info.height = 0;
     this->m_info.alphaSize = 0;
     this->m_size = 0;
-    this->m_loadFailed = 0;
+    this->m_loadFailed = false;
     this->m_asyncObject = nullptr;
     this->m_fileName[0] = '\0';
     this->m_refCount = 0;

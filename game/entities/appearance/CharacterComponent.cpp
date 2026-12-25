@@ -2590,10 +2590,34 @@ void CCharacterComponent::TurnOffGuildTabardPurchase() {
     this->SetDirtySections((1 << SECTION_TORSO_UPPER) | (1 << SECTION_TORSO_LOWER));
 }
 
+/// Makes a place of a level of the picture from the level before it: each pixel is the mean of the four it covers.
+static void ShrinkLevel(MipBits* mips, uint32_t level, const C2iVector& pos, const C2iVector& size) {
+    const auto widthOf = [](uint32_t level) { return std::max(static_cast<int32_t>(s_textureSize >> level), 1); };
+    const int32_t width = widthOf(level);
+    const int32_t widthBefore = widthOf(level - 1);
+    const C4Pixel* const before = mips->mip[level - 1];
+    const int32_t left = pos.x >> level;
+    const int32_t top = pos.y >> level;
+    const int32_t right = std::min(left + std::max(size.x >> level, 1), width);
+    const int32_t bottom = std::min(top + std::max(size.y >> level, 1), width);
+
+    for (int32_t y = top; y < bottom; y++) {
+        for (int32_t x = left; x < right; x++) {
+            const int32_t x1 = std::min(2 * x + 1, widthBefore - 1);
+            const int32_t y1 = std::min(2 * y + 1, widthBefore - 1);
+            const C4Pixel& a = before[static_cast<size_t>(std::min(2 * y, y1)) * widthBefore + std::min(2 * x, x1)];
+            const C4Pixel& b = before[static_cast<size_t>(std::min(2 * y, y1)) * widthBefore + x1];
+            const C4Pixel& c = before[static_cast<size_t>(y1) * widthBefore + std::min(2 * x, x1)];
+            const C4Pixel& d = before[static_cast<size_t>(y1) * widthBefore + x1];
+            const auto mean = [](uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return static_cast<uint8_t>((a + b + c + d + 2) >> 2); };
+            mips->mip[level][static_cast<size_t>(y) * width + x] = { mean(a.b, b.b, c.b, d.b), mean(a.g, b.g, c.g, d.g), mean(a.r, b.r, c.r, d.r), 0xFF };
+        }
+    }
+}
+
 /**
  * Pastes a texture without a palette, as the newer files of the skins are: opaque where the file has no alpha, else blended by it, on every
- * level the texture has. The levels that end below the size of a block may be missing in the file: those of the picture keep what they
- * have, a few pixels nobody sees apart.
+ * level of the picture. Those the file lacks are made from the level before them, which has the texture already.
  *
  * @param size         of the place in the largest level of the picture
  * @param srcMipLevel  the level of the texture for the largest level of the picture
@@ -2607,10 +2631,6 @@ static bool PastePixels(HTEXTURECACHE texture, MipBits* dstMips, const C2iVector
         const bool isStretched = isDoubled && !level;
         const uint32_t from = srcMipLevel + (isDoubled && level ? level - 1 : level);
 
-        if (from >= info.mipCount) {
-            break;
-        }
-
         const int32_t width = std::max(size.x >> level, 1);
         const int32_t height = std::max(size.y >> level, 1);
         const int32_t srcWidth = std::max(info.width >> from, 1);
@@ -2621,8 +2641,13 @@ static bool PastePixels(HTEXTURECACHE texture, MipBits* dstMips, const C2iVector
         const int32_t bottom = std::min(top + std::max(height >> isStretched, 1), srcHeight) - 1;
         const int32_t firstRow = top & ~3;
 
-        if (left > right || top > bottom || !TextureCacheGetPixels(texture, from, firstRow, bottom + 1 - firstRow, pixels)) {
-            return level != 0;
+        if (from >= info.mipCount || left > right || top > bottom || !TextureCacheGetPixels(texture, from, firstRow, bottom + 1 - firstRow, pixels)) {
+            if (!level) {
+                return false;
+            }
+
+            ShrinkLevel(dstMips, level, dstPos, size);
+            continue;
         }
 
         const auto at = [&](int32_t x, int32_t y) -> const C4Pixel& { return pixels[static_cast<size_t>(std::min(top + y, bottom) - firstRow) * srcWidth + std::min(left + x, right)]; };
@@ -3183,13 +3208,9 @@ static bool __stdcall ItemDisplayHasGeosetGroup(uint32_t displayID, int32_t grou
     return g_itemDisplayInfoDB.GetRecord(displayID, &rec) && rec.m_geosetGroup[group];
 }
 
-/// Whether a model has a part of that number. One that is still read may have it.
-static bool HasGeometry(const CM2Model& model, uint32_t number) {
-    return !(model.m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) || std::ranges::any_of(model.m_shared->GetSkin()->sections, [number](const ModelSection& section) { return section.id == number; });
-}
-
 bool CCharacterComponent::CanWear(int32_t geoset) const {
-    return !this->m_newer || HasGeometry(*this->m_data.model2, geoset);
+    // The meshes of a newer model are shown once it is read: ShowNewerGeosets.
+    return !this->m_newer || std::ranges::any_of(this->m_data.model2->m_shared->GetSkin()->sections, [geoset](const ModelSection& section) { return section.id == geoset; });
 }
 
 void CCharacterComponent::WearGeoset(int32_t geoset) {
@@ -3239,9 +3260,7 @@ void CCharacterComponent::GeosRenderPrep() {
     }
 
     // A newer file of a race may have no hair at all: a bare scalp closes the head, which has no top of its own.
-    if (!HasGeometry(*model, this->m_data.geosets[CHARGEOSET_HAIR])) {
-        model->SetGeometryVisible(CHARACTER_GEOSET_ID::HAIR_DEFAULT, CHARACTER_GEOSET_ID::HAIR_DEFAULT, 1);
-    }
+    model->ReplaceMissingGeometry(this->m_data.geosets[CHARGEOSET_HAIR], CHARACTER_GEOSET_ID::HAIR_DEFAULT);
 
     this->DressGeosets();
     this->m_data.model2->OptimizeVisibleGeometry();

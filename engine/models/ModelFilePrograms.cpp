@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <deque>
+#include <unordered_map>
 #include <vector>
 #include "engine/base/Jobs.h"
 #include "engine/base/Profile.h"
@@ -49,6 +50,12 @@ struct ModelFileBatch {
 /** The same for all batches that are drawn of a file: ModelDraws::drawn. */
 struct ModelFileSurfaces {
     std::vector<ModelFileBatch> batches;
+    /// What the batches ask was read: FillFile. Nothing below but isStock and hasLeftOut is good before.
+    bool isFilled = false;
+    /// It has batches the programs of the game have nothing for.
+    bool hasLeftOut = false;
+    /// Decide took the last model of the file it was asked for.
+    bool wasTaken = false;
     /// It has batches to draw, and the bones they follow.
     bool isDrawn = false;
     /// A file of the stock client: a batch has the number of an effect the client made for it.
@@ -115,9 +122,9 @@ std::vector<const CM2Model*> s_models;
 std::vector<ModelRun> s_runs;
 std::vector<ModelPart> s_parts;
 std::vector<Part> s_drawn;
-/// The light of the rooms, by the lighting that gives it.
-std::deque<Modern::Light> s_roomLights;
-std::vector<const CM2Lighting*> s_roomLightings;
+/// The lights that are not the one of the frame, and what each lighting of the pass gives: null for that of the frame.
+std::deque<Modern::Light> s_ownLights;
+std::unordered_map<const CM2Lighting*, const Modern::Light*> s_lightOfLighting;
 ModelFilePrograms::Counts s_counts;
 /// The passes of the frame `s_frameOfCounts` before the last one.
 ModelFilePrograms::Counts s_countsBefore;
@@ -241,29 +248,40 @@ Skinning SkinningOf(const ModelFileSurfaces& file, const CM2Model& model, uint32
     return SkinningOf(file, number, number);
 }
 
-/// What the batches of a file ask, made the first time.
+/// What is known of a file without reading its vertices, made the first time.
 ModelFileSurfaces& FindFile(CM2Shared& shared) {
     if (!shared.m_fileSurfaces) {
-        const ModelData& data = shared.Model();
-        const ModelDrawnBatches& drawn = shared.GetDraws().drawn;
-        const std::span<const ModelVertex> vertices = shared.GetGeometry()->Vertices();
+        const ModelDraws& draws = shared.GetDraws();
         auto surfaces = std::make_shared<ModelFileSurfaces>();
-        // A skeleton with more bones than a draw holds matrices stays with the programs of the game.
-        surfaces->isDrawn = !drawn.batches.empty() && data.skeleton && ModelRenderer::MostCopies(std::max<uint32_t>(data.skeleton->bones.Count(), 1)) != 0;
-        surfaces->isStock = std::ranges::any_of(drawn.batches, [](const ModelDrawnBatch& batch) { return (batch.batch.flags & ModelBatch::F_STOCK_EFFECT) != 0; });
-
-        if (surfaces->isDrawn) {
-            for (const ModelDrawnBatch& batch : drawn.batches) {
-                surfaces->batches.push_back(MakeBatch(data, *shared.GetSkin(), drawn, batch, vertices));
-            }
-
-            surfaces->hasGivenTextures = std::ranges::any_of(data.textures, [](const ModelTexture& texture) { return texture.kind != 0; });
-        }
-
+        surfaces->isStock = std::ranges::any_of(draws.drawn.batches, [](const ModelDrawnBatch& batch) { return (batch.batch.flags & ModelBatch::F_STOCK_EFFECT) != 0; });
+        surfaces->hasLeftOut = std::ranges::find(draws.leftOut, true) != draws.leftOut.end();
         shared.m_fileSurfaces = std::move(surfaces);
     }
 
     return *shared.m_fileSurfaces;
+}
+
+/// What the batches of a file ask, the first time: it reads every vertex, so only for a file these programs may draw.
+void FillFile(CM2Shared& shared, ModelFileSurfaces& file) {
+    if (file.isFilled) {
+        return;
+    }
+
+    const ModelData& data = shared.Model();
+    const ModelDrawnBatches& drawn = shared.GetDraws().drawn;
+    file.isFilled = true;
+    // A skeleton with more bones than a draw holds matrices stays with the programs of the game.
+    file.isDrawn = !drawn.batches.empty() && data.skeleton && ModelRenderer::MostCopies(std::max<uint32_t>(data.skeleton->bones.Count(), 1)) != 0;
+
+    if (file.isDrawn) {
+        const std::span<const ModelVertex> vertices = shared.GetGeometry()->Vertices();
+
+        for (const ModelDrawnBatch& batch : drawn.batches) {
+            file.batches.push_back(MakeBatch(data, *shared.GetSkin(), drawn, batch, vertices));
+        }
+
+        file.hasGivenTextures = std::ranges::any_of(data.textures, [](const ModelTexture& texture) { return texture.kind != 0; });
+    }
 }
 
 /**
@@ -383,27 +401,60 @@ bool AreEqual(const Modern::ModelState& a, const Modern::ModelState& b) {
         && same(a.transforms[1], b.transforms[1]) && a.inRoom == b.inRoom && a.drawnShare == b.drawnShare && a.fogCount == b.fogCount && a.fogs == b.fogs && a.fogShare == b.fogShare;
 }
 
-/// The light of a model that stands in a room, null for one outside.
-const Modern::Light* FindRoomLight(const CM2Lighting& lighting) {
-    if (!(lighting.m_flags & CM2Lighting::INTERIOR)) {
+bool AreEqual(const Modern::Vector3& a, const Modern::Vector3& b) {
+    return a.x == b.x && a.y == b.y && a.z == b.z;
+}
+
+/// Of two lights made from the one of the frame.
+bool AreEqual(const Modern::Light& a, const Modern::Light& b) {
+    return AreEqual(a.sunDirection, b.sunDirection) && AreEqual(a.sunColour, b.sunColour) && AreEqual(a.skyAmbient, b.skyAmbient) && AreEqual(a.horizonAmbient, b.horizonAmbient) && AreEqual(a.groundAmbient, b.groundAmbient);
+}
+
+/// An ambient colour of the frame for one side, as it is when the colour of the sky becomes another.
+Modern::Vector3 AsideOf(const Modern::Vector3& side, const Modern::Vector3& sky, const C3Vector& own) {
+    const auto share = [](float side, float sky, float own) { return sky > 0.0f ? side / sky * own : own; };
+    return { share(side.x, sky.x, own.x), share(side.y, sky.y, own.y), share(side.z, sky.z, own.z) };
+}
+
+/// The light of a model in a room, or of one outside where it is that of its own lighting. Null: that of the frame.
+const Modern::Light* FindLight(const CM2Lighting& lighting) {
+    const bool inRoom = (lighting.m_flags & CM2Lighting::INTERIOR) != 0;
+
+    if (!inRoom && !s_source.fitLight) {
         return nullptr;
     }
 
-    const auto found = std::ranges::find(s_roomLightings, &lighting);
+    const auto [found, isNew] = s_lightOfLighting.try_emplace(&lighting, nullptr);
 
-    if (found != s_roomLightings.end()) {
-        return &s_roomLights[found - s_roomLightings.begin()];
+    if (!isNew) {
+        return found->second;
     }
 
-    Modern::Light& light = s_roomLights.emplace_back(s_frame.frame.light);
+    Modern::Light light = s_frame.frame.light;
     light.sunColour = Values(lighting.m_sunDiffuse);
-    // The light of a room has its own way, which the lighting keeps in the space of the view.
+    // It has its own way, which the lighting keeps in the space of the view.
     const C3Vector& way = lighting.m_sunDir;
     const C44Matrix& view = s_toView;
     light.sunDirection = { view.a0 * way.x + view.a1 * way.y + view.a2 * way.z, view.b0 * way.x + view.b1 * way.y + view.b2 * way.z, view.c0 * way.x + view.c1 * way.y + view.c2 * way.z };
-    light.skyAmbient = light.horizonAmbient = light.groundAmbient = Values(lighting.m_sunAmbient);
-    s_roomLightings.push_back(&lighting);
-    return &light;
+    if (inRoom) {
+        light.skyAmbient = light.horizonAmbient = light.groundAmbient = Values(lighting.m_sunAmbient);
+    } else {
+        light.horizonAmbient = AsideOf(light.horizonAmbient, light.skyAmbient, lighting.m_sunAmbient);
+        light.groundAmbient = AsideOf(light.groundAmbient, light.skyAmbient, lighting.m_sunAmbient);
+        light.skyAmbient = Values(lighting.m_sunAmbient);
+
+        if (!s_source.fitLight(light)) {
+            return nullptr;
+        }
+    }
+
+    // Most models outside have the same light: one for all of them, so that they can go in one draw.
+    if (s_ownLights.empty() || !AreEqual(s_ownLights.back(), light)) {
+        s_ownLights.push_back(light);
+    }
+
+    found->second = &s_ownLights.back();
+    return found->second;
 }
 
 uint32_t FindSurface(WorldRenderer& world, const M2Element& element, ModelFileSurfaces& file, uint32_t number) {
@@ -461,13 +512,13 @@ void ShareRun(ModelFileSurfaces& file) {
 /**
  * Has the log say, once a file, why a model with batches the programs of the game leave out stays with them.
  *
- * @param file  null for a reason that is not of the file: it is then said once for all
+ * @param isOfFile  false for a reason that is not of the file: it is then said once for all
  */
-void SayRefused(const CM2Model& model, ModelFileSurfaces* file, const char* why) {
+void SayRefused(const CM2Model& model, ModelFileSurfaces& file, bool isOfFile, const char* why) {
     static bool s_saidForAll = false;
-    bool& said = file ? file->saidRefused : s_saidForAll;
+    bool& said = isOfFile ? file.saidRefused : s_saidForAll;
 
-    if (!said && std::ranges::count(model.m_shared->GetDraws().leftOut, true)) {
+    if (!said && file.hasLeftOut) {
         said = true;
         CGxDevice::Log("Model: %s is drawn by the programs of the game, without the batches they have nothing for: %s", model.m_shared->m_fileName, why);
     }
@@ -542,7 +593,7 @@ void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2
         const ModelCover cover = CoverOf(renderer, element, batch, skinning, prepass, state);
         const float shown = cover == ModelCover::Faded ? element.m_alpha : 1.0f;
         const uint32_t surface = FindSurface(world, element, file, number);
-        const Modern::Light* const light = FindRoomLight(*model.m_currentLighting);
+        const Modern::Light* const light = FindLight(*model.m_currentLighting);
         const Modern::Vector3 highlight = Values(model.m_emissiveColor);
         bool isAlike = before && before->m_model->m_shared == &shared && before->index == element.index && !isJoined && !(before->m_flags & M2Element::FLAGS::OPTIMIZED) && s_runs.back().copyCount < most
             && s_parts.back().surface == surface && s_parts.back().cover == cover && s_parts.back().shown == shown && AreEqual(s_states[s_parts.back().state], state);
@@ -772,10 +823,11 @@ ModelFilePrograms::Drawable ModelFilePrograms::FindDrawable(const CM2Scene& scen
     }
 
     if (renderer && g_theGxDevicePtr->World() && renderer->HasPrograms() && s_source.applies(scene)) {
-        const ModelFileSurfaces& file = FindFile(*model.m_shared);
+        ModelFileSurfaces& file = FindFile(*model.m_shared);
 
-        if (file.isDrawn && (!file.isStock || (s_source.stockToo && s_source.stockToo()))) {
-            kind = WorldKindOf(*renderer, model, file, g_theGxDevicePtr->m_frameCount);
+        if (!file.isStock || (s_source.stockToo && s_source.stockToo())) {
+            FillFile(*model.m_shared, file);
+            kind = file.isDrawn ? WorldKindOf(*renderer, model, file, g_theGxDevicePtr->m_frameCount) : kind;
         }
     }
 
@@ -810,25 +862,29 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
     WorldRenderer* const world = g_theGxDevicePtr->World();
     const int32_t frame = g_theGxDevicePtr->m_frameCount;
     model.m_fileProgramsFrame = -1;
+    model.m_lastFilePrograms = CM2Model::FilePrograms::No;
 
     if (!renderer || !world || !s_source.applies(scene)) {
         return false;
     }
 
+    ModelFileSurfaces& file = FindFile(*model.m_shared);
+    file.wasTaken = false;
+
     if (!renderer->HasPrograms()) {
-        SayRefused(model, nullptr, "no program of the player's files is there");
+        SayRefused(model, file, false, "no program of the player's files is there");
         return false;
     }
-
-    ModelFileSurfaces& file = FindFile(*model.m_shared);
 
     if (file.isStock && !(s_source.stockToo && s_source.stockToo())) {
-        SayRefused(model, &file, "it is a file of the stock client, and those keep the programs of the game on this map");
+        SayRefused(model, file, true, "it is a file of the stock client, and those keep the programs of the game on this map");
         return false;
     }
 
+    FillFile(*model.m_shared, file);
+
     if (!file.isDrawn) {
-        SayRefused(model, &file, "it has no batch, or more bones than a draw holds");
+        SayRefused(model, file, true, "it has no batch, or more bones than a draw holds");
         return false;
     }
 
@@ -838,7 +894,7 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
     const bool hasWords = kind == ModelRenderer::Kind::Ready && (file.hasGivenTextures ? FindWords(*world, model, s_words, &missing) : file.hasWords);
 
     if (kind == ModelRenderer::Kind::Never) {
-        SayRefused(model, &file, "the programs of the player's files have nothing for one of its batches");
+        SayRefused(model, file, true, "the programs of the player's files have nothing for one of its batches");
         return false;
     }
 
@@ -870,12 +926,22 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
     }
 
     file.lateSince = -1;
+    file.wasTaken = true;
     model.m_fileProgramsFrame = frame;
+    model.m_lastFilePrograms = CM2Model::FilePrograms::Yes;
     return true;
 }
 
 bool ModelFilePrograms::IsTaken(const CM2Model& model) {
     return model.m_fileProgramsFrame == g_theGxDevicePtr->m_frameCount;
+}
+
+bool ModelFilePrograms::WasTaken(const CM2Model& model) {
+    if (model.m_lastFilePrograms != CM2Model::FilePrograms::NotAsked) {
+        return model.m_lastFilePrograms == CM2Model::FilePrograms::Yes;
+    }
+
+    return model.m_shared->m_fileSurfaces && model.m_shared->m_fileSurfaces->wasTaken;
 }
 
 namespace {
@@ -893,8 +959,8 @@ void WriteParts(const CM2Scene& scene, const C44Matrix& toView, std::span<const 
     s_runs.clear();
     s_parts.clear();
     s_drawn.clear();
-    s_roomLights.clear();
-    s_roomLightings.clear();
+    s_ownLights.clear();
+    s_lightOfLighting.clear();
     ModelRenderer* const renderer = g_theGxDevicePtr->Models();
     WorldRenderer* const world = g_theGxDevicePtr->World();
 

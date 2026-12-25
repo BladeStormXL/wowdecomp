@@ -36,6 +36,12 @@ class ViewFrame {
     /// The lamps whose light comes into the view, that of the player first, then the nearest; none where the settings have no lamps.
     std::span<const ModernPrograms::Lamp> Lamps();
 
+    /**
+     * Fits the light of what these programs draw among things the programs of the game draw: those leave most of the light in a shadow,
+     * these take all of the sun away. A part of the sun becomes ambient light, so that the shade is as dark as that around it and what
+     * faces the sun stays about as bright. What faces away from the sun gets lighter by it.
+     */
+    static void FitToGameShadows(ModernPrograms::Light& light);
     /// What a picture may ask of the programs with the settings of now, by whether the sun has maps.
     static void FindQuality(bool hasSunMaps, ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways);
 

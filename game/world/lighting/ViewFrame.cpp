@@ -1,5 +1,6 @@
 #include "game/world/lighting/ViewFrame.h"
 #include <algorithm>
+#include <cmath>
 #include <tuple>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/LampCells.h"
@@ -131,6 +132,27 @@ std::span<const ModernPrograms::Lamp> ViewFrame::Lamps() {
     }
 
     return this->m_lamps;
+}
+
+void ViewFrame::FitToGameShadows(ModernPrograms::Light& light) {
+    // As world-programs/Shadow.hlsli has it, whatever the light of the place says of its shadows.
+    constexpr float LEFT_IN_SHADOW = 0.7f;
+    // The mean cosine of the half of a ball the sun shines on.
+    constexpr float FACING = 0.5f;
+    const float up = std::clamp(-light.sunDirection.z, 0.0f, 1.0f);
+    const float across = std::sqrt(1.0f - up * up);
+
+    const auto fit = [&](float& sun, float& sky, float& horizon) {
+        // Where the ambient light is strong a shadow of the game takes more than the sun gives: then the sun stays whole.
+        const float moved = std::max(LEFT_IN_SHADOW * sun - (1.0f - LEFT_IN_SHADOW) * sky / FACING, 0.0f);
+        sun -= moved;
+        sky += moved * up;
+        horizon += moved * across * FACING;
+    };
+
+    fit(light.sunColour.x, light.skyAmbient.x, light.horizonAmbient.x);
+    fit(light.sunColour.y, light.skyAmbient.y, light.horizonAmbient.y);
+    fit(light.sunColour.z, light.skyAmbient.z, light.horizonAmbient.z);
 }
 
 void ViewFrame::FindQuality(bool hasSunMaps, ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways) {

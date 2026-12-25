@@ -304,6 +304,9 @@ class CM2Model {
     uint32_t m_groupNumber;
     /// The frame ModelFilePrograms took the model in, -1 for none.
     int32_t m_fileProgramsFrame;
+    /// What it said the last time it was asked, however long ago.
+    enum class FilePrograms : uint8_t { NotAsked, No, Yes };
+    FilePrograms m_lastFilePrograms;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: which bounds the model shows (0.5.3 CModelBase::m_boundsModel, with m_flags bit 1 telling a
     // sphere from a box). Appended after the 3.3.5 layout.
@@ -451,6 +454,14 @@ class CM2Model {
     void GetSequenceInfo(uint32_t id, uint32_t variation, M2SequenceInfo& info);
     void OptimizeVisibleGeometry();
     void SetGeometryVisible(uint32_t first, uint32_t last, BOOL visible);
+    /**
+     * Shows the parts of a number when a newer file has none of another. A stock file is left as it is. Done once the file is read, in the
+     * order of the calls, as SetGeometryVisible.
+     *
+     * @param missing  the number the file may lack
+     * @param instead  the number of what is shown then
+     */
+    void ReplaceMissingGeometry(uint32_t missing, uint32_t instead);
     void SetGeosetVisibilityRange(uint32_t first, uint32_t last, BOOL visible);
     void FreeExternalResources();
     HCAMERA GetCameraById(uint32_t id);
