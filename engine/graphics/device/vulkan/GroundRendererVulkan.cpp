@@ -44,9 +44,9 @@ void GroundRendererVulkan::UseOwnPrograms(bool own) {
     }
 }
 
-bool GroundRendererVulkan::HasPrograms() {
+bool GroundRendererVulkan::HasProgramsForStock() {
     JOBS_ASSERT_SERIAL();
-    return this->m_ground.HasOthers();
+    return this->m_ground.HasOthersForStock();
 }
 
 std::span<uint8_t> GroundRendererVulkan::Squares(uint32_t count) {

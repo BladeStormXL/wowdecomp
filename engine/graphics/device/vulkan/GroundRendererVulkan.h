@@ -25,7 +25,7 @@ class GroundRendererVulkan final : public GroundRenderer {
 
     void SetTextures(FindTexture find) override;
     void UseOwnPrograms(bool own) override;
-    bool HasPrograms() override;
+    bool HasProgramsForStock() override;
     std::span<uint8_t> Squares(uint32_t count) override;
     void ChunkMade(const GroundChunk& chunk) override;
     void ChunkGone(uint32_t number) override;

@@ -146,9 +146,10 @@ class GroundRenderer {
      */
     virtual void UseOwnPrograms(bool own) = 0;
     /**
-     * Whether others have programs for the ground: false once it is known that they have none, and our own would draw all of it.
+     * Whether others have programs for the plain ground of the stock files, which has few layers and is never mixed by heights: false once it
+     * is known that they have none for one of its mixes or that the card refuses them, and our own would draw that ground.
      */
-    virtual bool HasPrograms() = 0;
+    virtual bool HasProgramsForStock() = 0;
     /**
      * Memory for the squares of the next chunk: its weights, then its baked shadow. It may be written in any order, and holds until
      * ChunkMade returns. A chunk without squares need not ask for any.

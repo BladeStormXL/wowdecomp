@@ -379,9 +379,9 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
     s_counts.others = s_counts.visible - static_cast<uint32_t>(s_kept.size());
     GroundRenderer* const renderer = Renderer();
 
-    // Without the programs of the newer client a stock map has the drawing that was made for it, not the one that stands in for theirs. The
-    // chunks of this view are given back a last time, and those of the next ones are not kept.
-    if (!CMap::s_map.filesByNumber && renderer && !renderer->HasPrograms()) {
+    // Without the programs of the newer client, or where the card refuses them, a stock map has the drawing that was made for it, not the one
+    // that stands in for theirs. The chunks of this view are given back a last time, and those of the next ones are not kept.
+    if (!CMap::s_map.filesByNumber && renderer && !renderer->HasProgramsForStock()) {
         std::ranges::for_each(s_kept, Leave);
         s_kept.clear();
         TerrainChunkNotices::Remove(s_teller);

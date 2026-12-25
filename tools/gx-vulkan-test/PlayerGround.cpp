@@ -549,6 +549,34 @@ void CheckRefusedLater(Test& test, const Made& made) {
         "a refusal only a second view meets gives the kinds to ours, in the next submission");
 }
 
+/// The driver refuses their pipelines, and the map draws one mix alone, as those of the stock files do.
+void CheckRefusedForStock(Test& test, const Made& made) {
+    Files files;
+    made.Give(files);
+    Scene scene(test);
+    const Camera camera = Camera::Above(300, 300);
+    _putenv_s("WOW_VK_REFUSE_GROUND", "all");
+    scene.m_ground.SetPrograms(MakePlayerGroundPrograms(MakePrograms(files)));
+    Source source(0, 300, 300);
+    source.mix = GroundMix::Over;
+    source.Add(scene.AddPicture(COLORS[0]), 0);
+    scene.m_ground.ChunkMade(source.Chunk());
+    const uint32_t chunk[] = { 0 };
+    const Clock::time_point start = Clock::now();
+    bool hadThem = false;
+
+    while (scene.m_ground.HasOthersForStock() && MillisecondsSince(start) < 20000.0) {
+        scene.Prepare(camera, chunk);
+        hadThem |= scene.m_ground.WhoDraws({ false, GroundMix::Over }) == Ground::DrawnBy::Others;
+        scene.EndFrame();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    _putenv_s("WOW_VK_REFUSE_GROUND", "");
+    Expect(hadThem && !scene.m_ground.HasOthersForStock() && scene.m_ground.WhoDraws({ false, GroundMix::Weights }) == Ground::DrawnBy::Others,
+        "a refusal of the one mix a stock map draws tells that its ground has no programs, though the other mix still has some");
+}
+
 /// The driver has no memory for pipelines, then it has.
 void CheckNoMemory(Test& test, const Made& made) {
     Files files;
@@ -689,6 +717,7 @@ void CheckRefused(Test& test, const Made& made) {
     Expect(change.done && !change.lost && AllDrawnBy(scene, kinds, Ground::DrawnBy::Own) && scene.Show(camera, all) == all.size() && scene.Shows(MIDDLE, MIDDLE, COLORS[0]) && s_logLines == lines,
         "nor when the driver refuses their pipelines");
     CheckRefusedLater(test, made);
+    CheckRefusedForStock(test, made);
     CheckNoMemory(test, made);
 #endif
 }

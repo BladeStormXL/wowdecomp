@@ -395,9 +395,9 @@ Ground::DrawnBy Ground::WhoDraws(const GroundKind& kind) const {
     return !drawer ? DrawnBy::Nobody : *drawer == OWN ? DrawnBy::Own : DrawnBy::Others;
 }
 
-bool Ground::HasOthers() {
-    // Without the device nothing is known.
-    return !this->m_context || std::ranges::any_of(std::array{ GroundMix::Over, GroundMix::Weights, GroundMix::Heights }, [this](GroundMix mix) {
+bool Ground::HasOthersForStock() {
+    // Without the device nothing is known. A mix the map does not draw is never refused by the card: one that is refused tells for both.
+    return !this->m_context || std::ranges::all_of(std::array{ GroundMix::Over, GroundMix::Weights }, [this](GroundMix mix) {
         const GroundKind kind = { false, mix };
         this->Decide(kind);
         return this->WhoDraws(kind) != DrawnBy::Own;
