@@ -33,6 +33,7 @@
 #include "engine/ui/script/Types.h"
 #include "engine/ui/xml/FrameXML.h"
 #include "engine/ui/xml/LoadXML.h"
+#include "engine/ui/xml/LoadListener.h"
 #include "engine/ui/xml/XMLTree.h"
 #include "engine/math/cmath.h"
 #include "engine/ui/frames/CFramePoint.h"
@@ -1678,6 +1679,7 @@ void CSimpleFontString::SetIndented(int32_t indented) {
 }
 
 void CSimpleFontString::LoadXML(XMLNode* node, CStatus* status) {
+    LoadListener::Life life(this);
     const char* inherits = node->GetAttributeByName("inherits");
 
     if (inherits && *inherits) {
@@ -1697,13 +1699,21 @@ void CSimpleFontString::LoadXML(XMLNode* node, CStatus* status) {
             } else if (locked) {
                 status->Add(STATUS_WARNING, "Recursively inherited node: %s", inherits);
             } else {
-                this->LoadXML(inheritNode, status);
+                LoadListener::Level(this, inheritNode, status);
                 FrameXML_ReleaseHashNode(inherits);
+
+                if (life.Gone()) {
+                    return;
+                }
             }
         }
     }
 
     this->CScriptRegion::LoadXML(node, status);
+
+    if (life.Gone()) {
+        return;
+    }
 
     const char* hidden = node->GetAttributeByName("hidden");
 
@@ -2307,6 +2317,7 @@ void CSimpleEmbeddedTexture::InitEmbeddedTexture(CSimpleFontString* string, cons
 }
 
 void CSimpleTexture::LoadXML(XMLNode* node, CStatus* status) {
+    LoadListener::Life life(this);
     const char* inherits = node->GetAttributeByName("inherits");
 
     if (inherits && *inherits) {
@@ -2319,12 +2330,20 @@ void CSimpleTexture::LoadXML(XMLNode* node, CStatus* status) {
         } else if (locked) {
             status->Add(STATUS_WARNING, "Recursively inherited node: %s", inherits);
         } else {
-            this->LoadXML(inheritNode, status);
+            LoadListener::Level(this, inheritNode, status);
             FrameXML_ReleaseHashNode(inherits);
+
+            if (life.Gone()) {
+                return;
+            }
         }
     }
 
     this->CScriptRegion::LoadXML(node, status);
+
+    if (life.Gone()) {
+        return;
+    }
 
     CImVector color;
     int32_t wrapU = 0;

@@ -6,6 +6,7 @@
 #include "game/data/db/DBClient.h"
 #include "game/network/Types.h"
 #include "game/entities/movement/Movement.h"
+#include "game/ecs/Ecs.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
 #include "game/entities/movement/Passenger.h"
@@ -397,6 +398,17 @@ void CVehicle_C::Destroy(int32_t removePassengers) {
         this->RemoveAllPassengersLocally();
     }
 
+    // Port: the entity of the unit owns the vehicle when there is one, and frees it through ReturnToPool.
+    uint64_t entity = this->m_unit ? this->m_unit->m_entity : 0;
+
+    if (entity && Ecs::BoxOf(entity, Ecs::BOX_VEHICLE) == this) {
+        Ecs::BoxRelease(entity, Ecs::BOX_VEHICLE);
+    } else {
+        this->ReturnToPool();
+    }
+}
+
+void CVehicle_C::ReturnToPool() {
     CVehicle_C::s_vehiclePool->Delete(this);
 }
 
@@ -446,6 +458,13 @@ CVehicle_C* CVehicle_C::Create(const CClientObjCreate* create, CGUnit_C* unit, i
     vehicle->m_forceFacingGuid = WOWGUID();
     vehicle->m_forceFacingBone = M2_KEY_BONE_NONE;
     vehicle->m_mirroringAnimsMask = 0;
+
+    if (unit->m_entity) {
+        bool attached = Ecs::BoxAttach(unit->m_entity, Ecs::BOX_VEHICLE, vehicle);
+        STORM_ASSERT(attached);
+        static_cast<void>(attached);
+    }
+
     return vehicle;
 }
 

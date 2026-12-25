@@ -423,6 +423,10 @@ class CM2Model {
     void SetBoneSequenceDeferred(uint16_t sequenceIndex, uint16_t boneIndex, uint32_t time, float speed, M2SequenceFallback fallback, int32_t blend, int32_t primary, int32_t pickRandom);
     void UnsetBoneSequence(uint32_t boneId, int32_t blend, int32_t primary);
     void AnimateSM();
+    /// No bone moves by itself or turns to the camera: all of them go where the model goes.
+    bool HasStillBones() const;
+    /// Puts every bone where the model is. Only for a model with still bones.
+    void PlaceStillBones();
     void AttachToParent(CM2Model* parent, uint32_t id, const C3Vector* position, int32_t attachToRoot);
     C3Vector GetAttachmentPosition(uint32_t id);
     float GetAttachmentWorldScale(uint32_t id);

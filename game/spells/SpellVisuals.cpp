@@ -99,6 +99,16 @@ C3Vector LightningObject::GetImpactPosition(CGUnit_C* unit, uint32_t spellId) {
 
     SpellVisualRec buffer;
     const SpellVisualRec* visual = (unit->m_obj->m_type & TYPE_UNIT) ? unit->GetAppropriateSpellVisual(&spell, buffer, 0, 0) : GetSpellVisual(&spell);
+
+    // A spell may name a visual that SpellVisual lacks: the bolt then ends where it does for a spell that is unknown.
+    if (!visual) {
+        if (model->IsLoaded(0, 0) && (model->m_runtimeFlags & M2_FLAGS::M2_WORLD_TRANSFORM_VALID) && model->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_TORSOSPELL)) {
+            return model->GetAttachmentPosition(MODEL_ATTACHMENT_ID::ATTACH_TORSOSPELL);
+        }
+
+        return position;
+    }
+
     int32_t raw = visual->m_flags & SPELL_VISUAL_FLAG_RAW_ATTACHMENT_IDS;
 
     if (model->IsLoaded(0, 0) && (model->m_runtimeFlags & M2_FLAGS::M2_WORLD_TRANSFORM_VALID) && unit->HasAttachmentForEffect(visual->m_missileDestinationAttachment, raw)) {
@@ -384,11 +394,11 @@ void SpellVisualsComputeMountTransitionJumpVec(const MountTransitionObject* moun
 
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(mountTransObj->m_unitGuid, TYPE_UNIT, __FILE__, __LINE__));
 
-    if (!unit || !unit->m_mountTransitionEffect) {
+    if (!unit || !unit->Effects().m_mountTransitionEffect) {
         return;
     }
 
-    CM2Model* model = unit->m_mountTransitionEffect->m_model;
+    CM2Model* model = unit->Effects().m_mountTransitionEffect->m_model;
 
     if (!model) {
         return;
@@ -914,8 +924,8 @@ int32_t MountTransitionObject::UpdateCharacterData() {
     CM2Model* model = unit->m_worldModel;
     CM2Model* mountModel = nullptr;
 
-    if (unit->m_mountTransitionEffect) {
-        mountModel = unit->m_mountTransitionEffect->m_model;
+    if (unit->Effects().m_mountTransitionEffect) {
+        mountModel = unit->Effects().m_mountTransitionEffect->m_model;
     }
 
     if (!model || !model->IsLoaded(0, 0) || !mountModel || !mountModel->IsLoaded(0, 0) || !mountModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_SHIELD)) {

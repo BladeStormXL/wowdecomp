@@ -167,6 +167,8 @@ class CVehiclePassenger_C {
     void StartDeferringVehicleTransitionAnimSpline(CDataStore* msg);
     float GetLockedWorldFacing() const;
     void Free();
+    /** Leaves the list of the passengers and gives its memory back to their pool. Free and the entity of its unit call it. */
+    void ReturnToPool();
     CVehicle_C* GetVehicle() const;
     void StoreRootVehicle(WOWGUID guid);
     void StopBoneAnimIfSameBone(WOWGUID guid, const VehicleSeatRec* seat);

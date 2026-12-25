@@ -305,7 +305,9 @@ void CSimpleStatusBar::LoadXML(XMLNode* node, CStatus* status) {
 
     for (XMLNode* child = node->m_child; child; child = child->m_next) {
         if (!SStrCmpI(child->m_name.m_str, "BarTexture", STORM_MAX_STR)) {
-            this->SetBarTexture(LoadXML_Texture(child, this, status), drawLayer);
+            if (CSimpleTexture* texture = LoadXML_Texture(child, this, status)) {
+                this->SetBarTexture(texture, drawLayer);
+            }
         } else if (!SStrCmpI(child->m_name.m_str, "BarColor", STORM_MAX_STR)) {
             CImVector color;
 

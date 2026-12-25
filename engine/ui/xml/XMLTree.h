@@ -45,14 +45,23 @@ class XMLNode {
     static void* operator new(size_t bytes) noexcept;
     static void operator delete(void* ptr);
 
+    /** A node out of the tree, from the free ones first. */
+    static XMLNode* Create(XMLNode* parent, const char* name);
+
     XMLNode(XMLNode* parent, const char* string);
     ~XMLNode();
+    /** A copy of the node and of all under it, in no tree and without what the client keeps on a node. */
+    XMLNode* Clone() const;
     void Detach();
     const char* GetAttributeByName(const char* name);
     XMLNode* GetChildByName(const char* name);
     void Init(XMLNode* parent, const char* name);
+    /** Puts a node that is in no tree under `parent`, before its child `before` or last. */
+    void Insert(XMLNode* parent, XMLNode* before);
     void Recycle();
+    void RemoveAttribute(const char* name);
     void SetAttribute(const char* name, const char* value);
+    void SetBody(const char* text, uint32_t length);
 };
 
 struct XMLTree {

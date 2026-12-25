@@ -571,10 +571,14 @@ struct ModelEmitter {
     uint16_t geoset = 0;
 };
 
+/// How many bones a vertex can name, in 8 bits: the first ones of the skeleton.
+constexpr uint32_t MODEL_NAMED_BONES = 256;
+
 /** A part of a skin drawn in one piece. Its vertices and indices are in the geometry of the skin. */
 struct ModelSection {
     uint16_t id = 0;
-    /// How many bones its vertices name, 0 to 4. With 0 they name none and all follow `bone`.
+    /// How many bones its vertices name, 0 to 4. With 0 all follow `bone`, and it is the one they name
+    /// when it is below MODEL_NAMED_BONES, else they name bone 0.
     uint16_t boneInfluences = 0;
     uint32_t firstVertex = 0;
     uint32_t vertexCount = 0;

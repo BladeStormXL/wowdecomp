@@ -20,6 +20,7 @@
 #include "engine/ui/script/FrameScript.h"
 #include "engine/ui/script/FrameScript_Object.h"
 #include "engine/ui/xml/FrameXML.h"
+#include "engine/ui/xml/LoadListener.h"
 #include "engine/ui/xml/LoadXML.h"
 #include "engine/storm/storm.h"
 #include "engine/math/CImVector.h"
@@ -101,9 +102,19 @@ static int32_t Script_CreateTexture(lua_State* L) {
 
     if (inheritNode) {
         CStatus status;
-        texture->LoadXML(inheritNode, &status);
-        texture->PostLoadXML(inheritNode, &status);
+        LoadListener::Life life(texture);
+
+        if (LoadListener::Level(texture, inheritNode, &status)) {
+            texture->PostLoadXML(inheritNode, &status);
+            LoadListener::Whole(texture, inheritNode, &status);
+        }
+
         FrameXML_ReleaseHashNode(lua_tolstring(L, 4, nullptr));
+
+        if (life.Gone()) {
+            lua_pushnil(L);
+            return 1;
+        }
     }
 
     int32_t animating;
@@ -169,9 +180,19 @@ static int32_t Script_CreateFontString(lua_State* L) {
         string->SetFontObject(font);
     } else if (inheritNode) {
         CStatus status;
-        string->LoadXML(inheritNode, &status);
-        string->PostLoadXML(inheritNode, &status);
+        LoadListener::Life life(string);
+
+        if (LoadListener::Level(string, inheritNode, &status)) {
+            string->PostLoadXML(inheritNode, &status);
+            LoadListener::Whole(string, inheritNode, &status);
+        }
+
         FrameXML_ReleaseHashNode(lua_tolstring(L, 4, nullptr));
+
+        if (life.Gone()) {
+            lua_pushnil(L);
+            return 1;
+        }
     }
 
     int32_t animating;
