@@ -21,6 +21,17 @@ Formats::Table<GroundEffectDoodadRow> g_groundEffectDoodadTable;
 Formats::Table<CreatureModelRow> g_creatureModelTable;
 Formats::Table<CreatureDisplayRow> g_creatureDisplayTable;
 Formats::Table<CreatureDisplayGeosetRow> g_creatureDisplayGeosetTable;
+Formats::Table<SpellVisualRow> g_spellVisualTable;
+Formats::Table<SpellVisualKitRow> g_spellVisualKitTable;
+Formats::Table<SpellVisualKitModelAttachRow> g_spellVisualKitModelAttachTable;
+Formats::Table<SpellVisualEffectNameRow> g_spellVisualEffectNameTable;
+Formats::Table<SpellVisualEventRow> g_spellVisualEventTable;
+Formats::Table<SpellVisualKitEffectRow> g_spellVisualKitEffectTable;
+Formats::Table<SpellVisualMissileRow> g_spellVisualMissileTable;
+Formats::Table<SpellVisualAnimRow> g_spellVisualAnimTable;
+Formats::Table<SpellProceduralEffectRow> g_spellProceduralEffectTable;
+Formats::Table<SoundKitRow> g_soundKitTable;
+Formats::Table<SoundKitEntryRow> g_soundKitEntryTable;
 
 namespace {
 
@@ -138,5 +149,31 @@ void ClientTables::Load() {
     LoadWhereNewer(g_creatureModelTable, locale);
     LoadWhereNewer(g_creatureDisplayTable, locale);
     LoadTable(g_creatureDisplayGeosetTable, locale);
+    // The visuals of spells. Without SpellVisual.db2 no spell names a newer visual, and none of these is read.
+    LoadWhereNewer(g_spellVisualTable, locale);
+    const bool newerVisuals = !g_spellVisualTable.Rows().empty();
+    g_spellVisualKitTable = {};
+    g_spellVisualKitModelAttachTable = {};
+    g_spellVisualEffectNameTable = {};
+    g_spellVisualEventTable = {};
+    g_spellVisualKitEffectTable = {};
+    g_spellVisualMissileTable = {};
+    g_spellVisualAnimTable = {};
+    g_spellProceduralEffectTable = {};
+    g_soundKitTable = {};
+    g_soundKitEntryTable = {};
+
+    if (newerVisuals) {
+        LoadWhereNewer(g_spellVisualKitTable, locale);
+        LoadWhereNewer(g_spellVisualKitModelAttachTable, locale);
+        LoadWhereNewer(g_spellVisualEffectNameTable, locale);
+        LoadTable(g_spellVisualEventTable, locale);
+        LoadTable(g_spellVisualKitEffectTable, locale);
+        LoadTable(g_spellVisualMissileTable, locale);
+        LoadTable(g_spellVisualAnimTable, locale);
+        LoadTable(g_spellProceduralEffectTable, locale);
+        LoadTable(g_soundKitTable, locale);
+        LoadTable(g_soundKitEntryTable, locale);
+    }
 }
 
