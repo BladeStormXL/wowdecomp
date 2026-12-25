@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <deque>
+#include <unordered_map>
 #include <vector>
 #include "engine/base/Jobs.h"
 #include "engine/base/Profile.h"
@@ -121,9 +122,9 @@ std::vector<const CM2Model*> s_models;
 std::vector<ModelRun> s_runs;
 std::vector<ModelPart> s_parts;
 std::vector<Part> s_drawn;
-/// The light of the rooms, by the lighting that gives it.
-std::deque<Modern::Light> s_roomLights;
-std::vector<const CM2Lighting*> s_roomLightings;
+/// The lights that are not the one of the frame, and what each lighting of the pass gives: null for that of the frame.
+std::deque<Modern::Light> s_ownLights;
+std::unordered_map<const CM2Lighting*, const Modern::Light*> s_lightOfLighting;
 ModelFilePrograms::Counts s_counts;
 /// The passes of the frame `s_frameOfCounts` before the last one.
 ModelFilePrograms::Counts s_countsBefore;
@@ -400,27 +401,60 @@ bool AreEqual(const Modern::ModelState& a, const Modern::ModelState& b) {
         && same(a.transforms[1], b.transforms[1]) && a.inRoom == b.inRoom && a.drawnShare == b.drawnShare && a.fogCount == b.fogCount && a.fogs == b.fogs && a.fogShare == b.fogShare;
 }
 
-/// The light of a model that stands in a room, null for one outside.
-const Modern::Light* FindRoomLight(const CM2Lighting& lighting) {
-    if (!(lighting.m_flags & CM2Lighting::INTERIOR)) {
+bool AreEqual(const Modern::Vector3& a, const Modern::Vector3& b) {
+    return a.x == b.x && a.y == b.y && a.z == b.z;
+}
+
+/// Of two lights made from the one of the frame.
+bool AreEqual(const Modern::Light& a, const Modern::Light& b) {
+    return AreEqual(a.sunDirection, b.sunDirection) && AreEqual(a.sunColour, b.sunColour) && AreEqual(a.skyAmbient, b.skyAmbient) && AreEqual(a.horizonAmbient, b.horizonAmbient) && AreEqual(a.groundAmbient, b.groundAmbient);
+}
+
+/// An ambient colour of the frame for one side, as it is when the colour of the sky becomes another.
+Modern::Vector3 AsideOf(const Modern::Vector3& side, const Modern::Vector3& sky, const C3Vector& own) {
+    const auto share = [](float side, float sky, float own) { return sky > 0.0f ? side / sky * own : own; };
+    return { share(side.x, sky.x, own.x), share(side.y, sky.y, own.y), share(side.z, sky.z, own.z) };
+}
+
+/// The light of a model in a room, or of one outside where it is that of its own lighting. Null: that of the frame.
+const Modern::Light* FindLight(const CM2Lighting& lighting) {
+    const bool inRoom = (lighting.m_flags & CM2Lighting::INTERIOR) != 0;
+
+    if (!inRoom && !s_source.fitLight) {
         return nullptr;
     }
 
-    const auto found = std::ranges::find(s_roomLightings, &lighting);
+    const auto [found, isNew] = s_lightOfLighting.try_emplace(&lighting, nullptr);
 
-    if (found != s_roomLightings.end()) {
-        return &s_roomLights[found - s_roomLightings.begin()];
+    if (!isNew) {
+        return found->second;
     }
 
-    Modern::Light& light = s_roomLights.emplace_back(s_frame.frame.light);
+    Modern::Light light = s_frame.frame.light;
     light.sunColour = Values(lighting.m_sunDiffuse);
-    // The light of a room has its own way, which the lighting keeps in the space of the view.
+    // It has its own way, which the lighting keeps in the space of the view.
     const C3Vector& way = lighting.m_sunDir;
     const C44Matrix& view = s_toView;
     light.sunDirection = { view.a0 * way.x + view.a1 * way.y + view.a2 * way.z, view.b0 * way.x + view.b1 * way.y + view.b2 * way.z, view.c0 * way.x + view.c1 * way.y + view.c2 * way.z };
-    light.skyAmbient = light.horizonAmbient = light.groundAmbient = Values(lighting.m_sunAmbient);
-    s_roomLightings.push_back(&lighting);
-    return &light;
+    if (inRoom) {
+        light.skyAmbient = light.horizonAmbient = light.groundAmbient = Values(lighting.m_sunAmbient);
+    } else {
+        light.horizonAmbient = AsideOf(light.horizonAmbient, light.skyAmbient, lighting.m_sunAmbient);
+        light.groundAmbient = AsideOf(light.groundAmbient, light.skyAmbient, lighting.m_sunAmbient);
+        light.skyAmbient = Values(lighting.m_sunAmbient);
+
+        if (!s_source.fitLight(light)) {
+            return nullptr;
+        }
+    }
+
+    // Most models outside have the same light: one for all of them, so that they can go in one draw.
+    if (s_ownLights.empty() || !AreEqual(s_ownLights.back(), light)) {
+        s_ownLights.push_back(light);
+    }
+
+    found->second = &s_ownLights.back();
+    return found->second;
 }
 
 uint32_t FindSurface(WorldRenderer& world, const M2Element& element, ModelFileSurfaces& file, uint32_t number) {
@@ -559,7 +593,7 @@ void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2
         const ModelCover cover = CoverOf(renderer, element, batch, skinning, prepass, state);
         const float shown = cover == ModelCover::Faded ? element.m_alpha : 1.0f;
         const uint32_t surface = FindSurface(world, element, file, number);
-        const Modern::Light* const light = FindRoomLight(*model.m_currentLighting);
+        const Modern::Light* const light = FindLight(*model.m_currentLighting);
         const Modern::Vector3 highlight = Values(model.m_emissiveColor);
         bool isAlike = before && before->m_model->m_shared == &shared && before->index == element.index && !isJoined && !(before->m_flags & M2Element::FLAGS::OPTIMIZED) && s_runs.back().copyCount < most
             && s_parts.back().surface == surface && s_parts.back().cover == cover && s_parts.back().shown == shown && AreEqual(s_states[s_parts.back().state], state);
@@ -925,8 +959,8 @@ void WriteParts(const CM2Scene& scene, const C44Matrix& toView, std::span<const 
     s_runs.clear();
     s_parts.clear();
     s_drawn.clear();
-    s_roomLights.clear();
-    s_roomLightings.clear();
+    s_ownLights.clear();
+    s_lightOfLighting.clear();
     ModelRenderer* const renderer = g_theGxDevicePtr->Models();
     WorldRenderer* const world = g_theGxDevicePtr->World();
 
