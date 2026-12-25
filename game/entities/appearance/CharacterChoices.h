@@ -16,8 +16,8 @@ class CCharacterComponent;
  * the list does not name, or names in a way that cannot be drawn (ChoiceFate), is said by the five numbers of the
  * character, then by its class, then by the first choice.
  *
- * A list lives until Clear or the end of the program. What a character shows stays until the new look is whole. A list
- * that puts another body in place of the one of the model has the character made again (CharacterSubject::remake).
+ * A list lives until Clear or Forget. What a character shows stays until the new look is whole. A list that puts another
+ * body in place of the one of the model has the character made again (CharacterSubject::remake).
  *
  * The characters of one subject may be several, a unit of the world and its copies in the interface. Read, List and
  * Look speak of the character itself, never of a copy.
@@ -86,6 +86,12 @@ uint32_t Look(uint64_t subject, GivenChoice* out, uint32_t capacity);
  * on. One function; null removes it.
  */
 void SetShown(void (*function)(uint64_t subject, uint32_t revision));
+
+/**
+ * Forgets every list and the function of SetShown: who gave them goes, and the client with it. No character is changed
+ * for it. The revisions go on.
+ */
+void Forget();
 
 // ---- For those who draw the characters.
 

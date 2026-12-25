@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include "game/ecs/Ecs.h"
+#include "game/extensions/ext_tables.h"
 #include "tools/ext-host-test/host_probe.h"
 
 // How a process ends on a write to address 0: by the fault itself, or by the report of the address check.
@@ -144,6 +145,66 @@ static void SampleOk() {
         CHECK(s_log[6] == "host-sample 0 stage: the client closes");
         CHECK(s_log[7] == "host-sample 0 stopped after 3 frames");
     }
+}
+
+// A table "looks" without a client: one list, a character that is always there, and a choice below 200 is one it has.
+namespace StandIn {
+    static std::vector<ext_look_choice> s_choices;
+    static uint32_t s_revision;
+    static void (*s_shown)(uint64_t subject, uint32_t revision);
+
+    static uint32_t FateOf(const ext_look_choice& one) {
+        return one.choice < 200 ? EXT_LOOK_KEPT : EXT_LOOK_UNKNOWN_CHOICE;
+    }
+
+    static uint32_t Set(uint64_t, const ext_look_choice* choices, uint32_t count) {
+        s_choices.assign(choices, choices + count);
+        return ++s_revision;
+    }
+
+    static uint32_t Clear(uint64_t) {
+        s_choices.clear();
+        return ++s_revision;
+    }
+
+    static int State(uint64_t, ext_look_state* out, uint32_t size) {
+        ext_look_state state = {};
+        state.revision = s_revision;
+        state.drawn = 1;
+        state.newer = 1;
+        state.set_count = static_cast<uint32_t>(s_choices.size());
+
+        for (const ext_look_choice& one : s_choices) {
+            state.kept_count += FateOf(one) == EXT_LOOK_KEPT;
+        }
+
+        memcpy(out, &state, size < sizeof(state) ? size : sizeof(state));
+        return 1;
+    }
+
+    static uint32_t List(uint64_t, ext_look_choice* out, uint32_t* fates, uint32_t capacity) {
+        for (uint32_t i = 0; out && i < s_choices.size() && i < capacity; i++) {
+            out[i] = s_choices[i];
+            fates[i] = FateOf(s_choices[i]);
+        }
+
+        return static_cast<uint32_t>(s_choices.size());
+    }
+
+    static uint32_t Shown(uint64_t, ext_look_choice*, uint32_t) {
+        return 0;
+    }
+
+    static void SetShown(void (*fn)(uint64_t subject, uint32_t revision)) {
+        s_shown = fn;
+    }
+
+    static void Forget() {
+        s_choices.clear();
+        s_shown = nullptr;
+    }
+
+    static const ext_looks_api s_table = { sizeof(ext_looks_api), EXT_LOOKS_VERSION, Set, Clear, State, List, Shown, SetShown };
 }
 
 // The same file with the machine of its header changed to x86: Windows refuses it as it refuses a 32 bit DLL.
@@ -494,6 +555,33 @@ int main(int argc, char** argv) {
             made.pop_back();
         }
 
+        Ecs::Shutdown();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    Case("a small host gives a character its choices with a table of the client");
+    {
+        // Another version alone is not the one it asks for: it leaves.
+        StartWorld();
+        Ecs::ExtensionHostPublish("looks", EXT_LOOKS_VERSION + 1, &StandIn::s_table, StandIn::Forget);
+        CHECK(!Load(L"host_looks.dll"));
+        CHECK(!Loaded(L"host_looks.dll") && LogLines("did not start") == 1);
+        s_log.clear();
+
+        Ecs::ExtensionHostPublish("looks", EXT_LOOKS_VERSION, &StandIn::s_table, StandIn::Forget);
+        CHECK(Load(L"host_looks.dll"));
+        CHECK(StandIn::s_shown != nullptr);
+        Frame();
+        Frame();
+        StandIn::s_shown(0x700000002, 3);
+        CHECK(s_log.size() == 3);
+        CHECK(LogLines("host-looks 0 revision 1 drawn 1 newer 1 set 3 kept 2 fates 0 0 1 last 0:999") == 1);
+        CHECK(LogLines("host-looks 0 cleared 1 left 0") == 1);
+        CHECK(LogLines("host-looks 0 shown 1 revision 1") == 1);
+        Ecs::ExtensionHostStop();
+        // Its function is dropped before its code goes.
+        CHECK(!StandIn::s_shown && !Loaded(L"host_looks.dll"));
+        s_log.clear();
         Ecs::Shutdown();
     }
 
