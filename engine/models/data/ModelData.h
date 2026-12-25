@@ -714,10 +714,15 @@ struct ModelSkin {
 
 /** What few models have. */
 struct ModelExtras {
+    /// How a material goes away where its surface is seen along its side.
     struct EdgeFade {
-        float unknown0[2];
-        float unknown8;
-        uint8_t unknownC[12];
+        /// The cosines of the angle between the surface and the eye where the surface is whole, and where it is gone.
+        float wholeCosine;
+        float goneCosine;
+        float power;
+        uint16_t unknownC;
+        uint16_t material;
+        uint8_t unknown10[8];
     };
     struct LightDetail {
         uint16_t flags;

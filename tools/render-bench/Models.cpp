@@ -5,6 +5,7 @@
 #include <atomic>
 #include <bit>
 #include <cctype>
+#include <cfloat>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -501,6 +502,20 @@ class Check {
     uint32_t m_lowerSkins = 0;
     uint32_t m_lowerSkinsFitFromStart = 0;
     uint32_t m_lowerSkinsFitFromZero = 0;
+
+    /// What the edges that fade say.
+    struct Fades {
+        uint32_t models = 0;
+        uint32_t records = 0;
+        uint32_t cosinesWrong = 0;
+        uint32_t materialsWrong = 0;
+        /// The surface is gone at a smaller cosine than it is whole at, at a larger one, at the same.
+        uint32_t order[3] = {};
+        uint32_t unknownC = 0;
+        uint32_t unknown10 = 0;
+        float cosines[2] = { 2.0f, -2.0f };
+        float powers[2] = { FLT_MAX, -FLT_MAX };
+    } m_fades;
 };
 
 void Check::LoadNames() {
@@ -1003,6 +1018,24 @@ void Check::Newer(const std::string& name, File& file, const ModelFileFacts& fac
     const ModelData& model = *context->model;
     this->Count(model, file.bytes.size(), seconds, name, m_newer);
     m_faults += !ModelUse(model, m_random);
+
+    if (model.extras) {
+        m_fades.models += !model.extras->edgeFades.empty();
+
+        for (const ModelExtras::EdgeFade& fade : model.extras->edgeFades) {
+            m_fades.records++;
+            m_fades.cosinesWrong += !(fade.wholeCosine >= -1.0f && fade.wholeCosine <= 1.0f && fade.goneCosine >= -1.0f && fade.goneCosine <= 1.0f);
+            m_fades.materialsWrong += fade.material >= model.materials.size();
+            m_fades.order[fade.goneCosine < fade.wholeCosine ? 0 : fade.goneCosine > fade.wholeCosine ? 1 : 2]++;
+            m_fades.unknownC += fade.unknownC != 0;
+            m_fades.unknown10 += std::any_of(std::begin(fade.unknown10), std::end(fade.unknown10), [](uint8_t byte) { return byte != 0; });
+            m_fades.cosines[0] = std::min({ m_fades.cosines[0], fade.wholeCosine, fade.goneCosine });
+            m_fades.cosines[1] = std::max({ m_fades.cosines[1], fade.wholeCosine, fade.goneCosine });
+            m_fades.powers[0] = std::min(m_fades.powers[0], fade.power);
+            m_fades.powers[1] = std::max(m_fades.powers[1], fade.power);
+        }
+    }
+
     const bool keep = index % 23 == 0;
     context->modelFile = std::move(file);
 
@@ -1357,6 +1390,9 @@ bool Check::Run() {
         printf("files of keys without chunks: %u\n", m_keysWithoutChunks);
         printf("skins of a lower level (their vertices start inside the model): %u; %u fit the model counted from that start, %u counted from the first vertex\n", m_lowerSkins, m_lowerSkinsFitFromStart,
             m_lowerSkinsFitFromZero);
+        printf("edges that fade: %u of %u models; cosines %g to %g, %u records outside of -1 to 1; %u materials that are not there; gone at a smaller cosine than whole %u, at a larger one %u, at the same %u; powers %g to %g; the two unknown fields hold something in %u and %u\n",
+            m_fades.records, m_fades.models, m_fades.cosines[0], m_fades.cosines[1], m_fades.cosinesWrong, m_fades.materialsWrong, m_fades.order[0], m_fades.order[1], m_fades.order[2], m_fades.powers[0], m_fades.powers[1],
+            m_fades.unknownC, m_fades.unknown10);
         this->Others();
         printf("sets of bones: %u read, %u refused\n", m_boneSets, m_refusedBoneSets.count);
         m_refusedBoneSets.Print("sets of bones");
