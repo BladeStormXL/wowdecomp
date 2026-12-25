@@ -470,6 +470,7 @@ void CCharacterSelection::ShowCharacter() {
 
         CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_component = CCharacterComponent::AllocComponent();
         data.model2 = CCharacterSelection::m_modelFrame->GetScene()->CreateModel(playerRec->modelName, 0);
+        data.body = playerRec;
         data.flags |= ComponentData::DATA_FLAGS::HIGH_RESOLUTION;
 
         CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_component->Init(&data, nullptr);

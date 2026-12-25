@@ -282,6 +282,7 @@ static void MakeSkin(Corpse corpse) {
     data.preferences = PreferencesOf(fields);
     data.subject = SubjectOf(corpse);
     data.model2 = model;
+    data.body = modelData;
     model->m_refCount++;
 
     if (fields.m_corpseFieldOwner == ClntObjMgrGetActivePlayer()) {

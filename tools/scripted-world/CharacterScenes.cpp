@@ -1,9 +1,11 @@
 #include "tools/scripted-world/ScriptedWorld.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <span>
 #include <string>
@@ -494,6 +496,42 @@ bool CorpseHas(const char* model) {
     return worn && worn->IsLoaded(0, 0) && strstr(worn->m_shared->m_fileName, model);
 }
 
+/// The rows of the 3.3.5 file are of no newer model, also those whose file has the path of one.
+void CheckBodies() {
+    std::map<std::string, const CreatureModelRow*> bodies;
+    uint32_t newer = 0, shared = 0, wrong = 0;
+    const auto pathOf = [](const CreatureModelRow& row) {
+        std::string path(row.modelName);
+        path.resize(std::min(path.rfind('.'), path.size()));
+        std::transform(path.begin(), path.end(), path.begin(), [](unsigned char letter) { return letter == '/' ? '\\' : static_cast<char>(std::tolower(letter)); });
+        return path;
+    };
+
+    for (const CreatureModelRow& row : g_creatureModelTable.Rows()) {
+        if (CharacterLooks::OfBody(&row)) {
+            bodies.emplace(pathOf(row), &row);
+            newer++;
+        }
+    }
+
+    for (const std::span<const CreatureModelRow> rows : { g_creatureModelTable.Rows(), g_creatureModelTable.Shadowed() }) {
+        for (const CreatureModelRow& row : rows) {
+            if (!CreatureLooks::IsNewer(row)) {
+                const bool same = bodies.contains(pathOf(row));
+                shared += same;
+                wrong += CharacterLooks::OfBody(&row) != nullptr;
+
+                if (same) {
+                    Trace("the 3.3.5 model %u names the file of the newer one %u: %s", row.id, bodies[pathOf(row)]->id, row.modelName);
+                }
+            }
+        }
+    }
+
+    Trace("%u rows are bodies of newer models, %u rows of the 3.3.5 file name one of their files", newer, shared);
+    Check(newer && !wrong, "no row of the 3.3.5 file is drawn by the newer rules: %u are", wrong);
+}
+
 void SceneCharacterChoices(Script& script) {
     BuildPlayer(0, 1519, SPOT[0], SPOT[1], SPOT[2], SPOT[3]);
     static uint64_t s_player;
@@ -505,6 +543,7 @@ void SceneCharacterChoices(Script& script) {
     // ---- The character list
     StepsLogin(script);
     script.When("the character list is there: a list before the character", AtCharacterList, 60000, [] {
+        CheckBodies();
         CharacterChoices::SetShown(&Told);
         const GivenChoice upright = { POSTURE, UPRIGHT };
         Check(CharacterChoices::Clear(12345) == 0, "nothing to forget of a subject that never had a list");

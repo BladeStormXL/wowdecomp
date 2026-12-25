@@ -192,7 +192,7 @@ CharacterValues CharacterChoices::ValuesOf(const CharacterPreferences& preferenc
 }
 
 const CreatureModelRow* CharacterChoices::BodyOf(uint64_t subject, const CharacterPreferences& preferences, const CreatureModelRow* usual) {
-    const CharacterModelRow* model = usual && CreatureLooks::IsNewer(*usual) ? CharacterLooks::OfFile(usual->modelName) : nullptr;
+    const CharacterModelRow* model = CharacterLooks::OfBody(usual);
     const CreatureModelRow* body = model ? CharacterLooks::BodyOf(*model, ValuesOf(preferences), Of(subject)) : nullptr;
     return body ? body : usual;
 }

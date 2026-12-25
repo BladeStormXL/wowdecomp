@@ -155,30 +155,15 @@ static bool HandItemsCompatible(uint32_t mainHandType, uint32_t offHandType, boo
     return dualWield;
 }
 
+/// The model of its own look, whatever it looks like at the moment.
+static const CreatureModelRow* OwnBodyOf(const CGUnit_C& unit) {
+    const CreatureDisplayRow* display = CreatureLooks::FindDisplay(unit.m_unit->unitFieldNativedisplayid);
+    return display ? unit.ModelOfLook(*display) : nullptr;
+}
+
 CM2Model* CGDressUpModelFrame::GetDuplicateUnitCharacterModel(CGUnit_C* unit) {
-    if (!unit) {
-        return nullptr;
-    }
-
-    const CreatureDisplayRow* display = CreatureLooks::FindDisplay(unit->m_unit->unitFieldNativedisplayid);
-
-    if (!display) {
-        return nullptr;
-    }
-
-    const CreatureModelRow* modelData = unit->ModelOfLook(*display);
-
-    if (!modelData) {
-        return nullptr;
-    }
-
-    const char* modelName = modelData->modelName;
-
-    if (!modelName || !*modelName) {
-        return nullptr;
-    }
-
-    return this->GetScene()->CreateModel(modelName, 0);
+    const CreatureModelRow* body = unit ? OwnBodyOf(*unit) : nullptr;
+    return body && body->modelName && *body->modelName ? this->GetScene()->CreateModel(body->modelName, 0) : nullptr;
 }
 
 void CGDressUpModelFrame::TryOn(int32_t itemId, const uint32_t* enchants, int32_t hand) {
@@ -529,6 +514,7 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
         data.preferences.m_facialHairId = player->m_player->facialHairStyleID;
         data.subject = { CharacterSubject::Kind::Copy, this->m_unitGuid.m_guid, this, &RemakeDressUp };
         data.model2 = model;
+        data.body = OwnBodyOf(*player);
         data.flags ^= (data.flags ^ (static_cast<uint32_t>(player->IsActivePlayer()) << ComponentData::DATA_BITS::HIGH_RESOLUTION_BIT_INDEX)) & ComponentData::DATA_FLAGS::HIGH_RESOLUTION;
         CCharacterComponent::ValidateComponentData(&data, COMPONENT_CONTEXT_2);
         this->m_component->Init(&data, nullptr);
@@ -626,6 +612,7 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
     this->m_component = CCharacterComponent::AllocComponent();
     data.preferences.m_classId = CLASS_WARRIOR;
     data.model2 = model;
+    data.body = CreatureLooks::ModelOf(*display);
     data.model2->m_refCount++;
     this->m_component->Init(&data, nullptr);
 

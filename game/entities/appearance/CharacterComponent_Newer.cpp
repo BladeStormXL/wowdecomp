@@ -140,7 +140,7 @@ bool ComponentData::SetCreature(const CreatureExtraRow& extra) {
 
 bool CCharacterComponent::InitNewer() {
     CM2Model* model = this->m_data.model2;
-    const CharacterModelRow* character = CharacterLooks::OfFile(model->m_shared->m_fileName);
+    const CharacterModelRow* character = CharacterLooks::OfBody(this->m_data.body);
 
     if (!character) {
         return false;
@@ -198,7 +198,7 @@ void CCharacterComponent::FollowChoices() {
     const CreatureModelRow* body = this->m_data.subject.remake ? CharacterLooks::BodyOf(*newer.model, CharacterChoices::ValuesOf(this->m_data.preferences), CharacterChoices::Of(this->m_data.subject.guid)) : nullptr;
     newer.ForgetNextBody();
 
-    if (body && !CharacterLooks::IsFileOf(*body, model->m_shared->m_fileName)) {
+    if (body && body != this->m_data.body) {
         // The choices are taken with the new body. It is read before the present one goes, and is not to be seen until then.
         newer.nextBody = model->m_scene->CreateModel(body->modelName, 0);
 

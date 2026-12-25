@@ -8,6 +8,7 @@
 class CCharacterComponent;
 class CM2Model;
 struct CreatureExtraRow;
+struct CreatureModelRow;
 
 /// Whose choices a character follows, and what is done with it when they change (CharacterChoices.h).
 struct CharacterSubject {
@@ -48,6 +49,8 @@ class ComponentData {
 
     CharacterPreferences preferences;
     CM2Model* model2;
+    /// The row `model2` was made of. It says by which rules the character is drawn: without one, by those of the 3.3.5 files.
+    const CreatureModelRow* body;
     uint32_t flags;
     char npcSkinTexture [260];
     uint32_t geosets [NUM_CHARGEOSETS];
@@ -78,6 +81,7 @@ inline ComponentData::ComponentData() {
     this->preferences.m_hairStyleId = 0;
     this->npcSkinTexture[0] = 0;
     this->model2 = nullptr;
+    this->body = nullptr;
     this->creature = nullptr;
     this->geosets[CHARGEOSET_HAIR] = CHARACTER_GEOSET_ID::HAIR_DEFAULT;
     this->geosets[CHARGEOSET_BEARD] = CHARACTER_GEOSET_ID::BEARD_DEFAULT;

@@ -542,6 +542,7 @@ void CCharacterCreation::InitCharacterComponents(ComponentData* data, bool rando
 
     CCharacterCreation::m_character = CCharacterComponent::AllocComponent();
     data->model2 = CCharacterCreation::m_charCustomizeFrame->GetScene()->CreateModel(modelRec->modelName, 0);
+    data->body = modelRec;
 
     if (!data->model2) {
         return;

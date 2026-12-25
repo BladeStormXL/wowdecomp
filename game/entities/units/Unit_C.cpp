@@ -13313,6 +13313,7 @@ int32_t CGUnit_C::InitializeExtendedDisplay(CGPlayer_C* player, BOOL hasDisplayI
     }
 
     data.model2 = this->m_worldModel;
+    data.body = this->m_appearance->m_modelData;
     data.flags ^= (data.flags ^ (static_cast<uint32_t>(this->IsActivePlayer()) << ComponentData::DATA_BITS::HIGH_RESOLUTION_BIT_INDEX)) & ComponentData::DATA_FLAGS::HIGH_RESOLUTION;
     STORM_ASSERT(data.model2);
     data.model2->m_refCount++;
@@ -13443,13 +13444,14 @@ int32_t CGUnit_C::InitializeComponent() {
         }
     } else if ((this->m_obj->m_type & TYPE_PLAYER) && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL)) {
         this->InitializeExtendedDisplay(static_cast<CGPlayer_C*>(this), 0);
-    } else if (const CharacterModelRow* character = CharacterLooks::OfFile(this->m_worldModel->m_shared->m_fileName)) {
+    } else if (const CharacterModelRow* character = CharacterLooks::OfBody(this->m_appearance->m_modelData)) {
         // A creature that is a character of a newer model with nothing said of it: such a model shows nothing without
         // the choices, and takes the first ones.
         ComponentData data;
         data.preferences.m_raceID = CharacterLooks::RaceOf(*character);
         data.preferences.m_sexID = character->sexId;
         data.model2 = this->m_worldModel;
+        data.body = this->m_appearance->m_modelData;
         data.model2->m_refCount++;
         this->m_appearance->m_characterComponent = CCharacterComponent::AllocComponent();
         this->m_appearance->m_characterComponent->Init(&data, nullptr);
@@ -22906,6 +22908,7 @@ void CGUnit_C::OnReceiveMirrorImageDataFromServer(CDataStore* msg) {
 
         this->m_appearance->m_characterComponent = CCharacterComponent::AllocComponent();
         data.model2 = this->m_worldModel;
+        data.body = this->m_appearance->m_modelData;
         data.flags ^= (data.flags ^ (static_cast<uint32_t>(this->IsActivePlayer()) << ComponentData::DATA_BITS::HIGH_RESOLUTION_BIT_INDEX)) & ComponentData::DATA_FLAGS::HIGH_RESOLUTION;
         STORM_ASSERT(data.model2);
         data.model2->m_refCount++;
@@ -22997,6 +23000,7 @@ void CGUnit_C::OnReceiveMirrorImageDataFromServer(CDataStore* msg) {
         this->m_appearance->m_characterComponent = CCharacterComponent::AllocComponent();
         data.preferences.m_classId = 0;
         data.model2 = this->m_worldModel;
+        data.body = this->m_appearance->m_modelData;
         STORM_ASSERT(data.model2);
         data.model2->m_refCount++;
         this->m_appearance->m_characterComponent->Init(&data, nullptr);

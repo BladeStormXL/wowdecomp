@@ -49,7 +49,7 @@ std::unordered_map<uint32_t, CharacterLayout> s_layouts;
 /// The looks the 3.3.5 file of races names, with the row of the newer file that shows the same character. Sorted.
 std::vector<std::pair<uint32_t, const CreatureDisplayRow*>> s_raceDisplays;
 bool s_racesAreNewer = true;
-/// The model of a path, in small letters and without its extension.
+/// The model of the path of a newer body, in small letters and without its extension: several rows may name one file.
 std::unordered_map<std::string, const CharacterModelRow*> s_modelByPath;
 /// The numbers of the models that have a choice of another body.
 std::vector<uint32_t> s_modelsWithBodies;
@@ -623,12 +623,12 @@ uint32_t CharacterLooks::StockDisplayOf(const CharacterModelRow& model) {
     return 0;
 }
 
-const CharacterModelRow* CharacterLooks::OfFile(const char* path) {
-    if (!path || s_modelByPath.empty()) {
+const CharacterModelRow* CharacterLooks::OfBody(const CreatureModelRow* body) {
+    if (!body || s_modelByPath.empty() || !CreatureLooks::IsNewer(*body)) {
         return nullptr;
     }
 
-    const auto found = s_modelByPath.find(PathKey(path));
+    const auto found = s_modelByPath.find(PathKey(body->modelName));
     return found == s_modelByPath.end() ? nullptr : found->second;
 }
 
@@ -720,10 +720,6 @@ const CreatureModelRow* CharacterLooks::BodyOf(const CharacterModelRow& model, c
 
     const CreatureDisplayRow* display = g_creatureDisplayTable.FindOf(Formats::SourceKind::Modern, model.displayId);
     return display ? CreatureLooks::ModelOf(*display) : nullptr;
-}
-
-bool CharacterLooks::IsFileOf(const CreatureModelRow& body, const char* path) {
-    return path && PathKey(body.modelName) == PathKey(path);
 }
 
 CharacterLook CharacterLooks::ChooseCreature(const CharacterModelRow& model, const CreatureExtraRow& extra) {

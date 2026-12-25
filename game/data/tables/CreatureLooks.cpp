@@ -399,8 +399,7 @@ const CreatureDisplayRow* CreatureLooks::Stock(const CreatureDisplayRow* display
     }
 
     // A character of a newer model: the look the 3.3.5 file of races gives its race.
-    const CreatureModelRow* model = ModelOf(*display);
-    const CharacterModelRow* character = model && IsNewer(*model) ? CharacterLooks::OfFile(model->modelName) : nullptr;
+    const CharacterModelRow* character = CharacterLooks::OfBody(ModelOf(*display));
     const uint32_t ofRace = character ? CharacterLooks::StockDisplayOf(*character) : 0;
     return ofRace ? StockDisplay(ofRace) : nullptr;
 }

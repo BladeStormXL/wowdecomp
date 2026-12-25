@@ -1353,7 +1353,7 @@ void CCharacterComponent::ValidateComponentData(ComponentData* data, COMPONENT_C
 
     // What a character with a newer model may look like is said by the newer files, everywhere by the same rule. Only a
     // character that is being made keeps to the numbers of the 3.3.5 files, those a server takes.
-    if (context != COMPONENT_CONTEXT_0 && data->model2 && CharacterLooks::OfFile(data->model2->m_shared->m_fileName)) {
+    if (context != COMPONENT_CONTEXT_0 && CharacterLooks::OfBody(data->body)) {
         return;
     }
 

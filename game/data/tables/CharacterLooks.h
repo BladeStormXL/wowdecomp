@@ -190,12 +190,12 @@ const CreatureDisplayRow* DisplayOfRace(uint32_t displayId);
 uint32_t StockDisplayOf(const CharacterModelRow& model);
 
 /**
- * The model of character a file is.
+ * The model of character a body is of.
  *
- * @param path    of a loaded model, whatever its extension
- * @return        null for any other model, those of the characters of 3.3.5 among them
+ * @return    null for any other model, and for every row of the 3.3.5 file, also one whose file has the path of a newer
+ *            body: a creature of the 3.3.5 file is drawn by the 3.3.5 rules
  */
-const CharacterModelRow* OfFile(const char* path);
+const CharacterModelRow* OfBody(const CreatureModelRow* body);
 
 /** Whether the newer files have choices at all. */
 bool HasChoices();
@@ -219,9 +219,6 @@ std::vector<GivenChoice> Judge(const CharacterModelRow& model, const CharacterVa
  * Null when the model has none.
  */
 const CreatureModelRow* BodyOf(const CharacterModelRow& model, const CharacterValues& values, std::span<const GivenChoice> given);
-
-/** Whether a file is the one of a body. */
-bool IsFileOf(const CreatureModelRow& body, const char* path);
 
 /** What a model shows for a creature dressed like a character, of the newer file. */
 CharacterLook ChooseCreature(const CharacterModelRow& model, const CreatureExtraRow& extra);
