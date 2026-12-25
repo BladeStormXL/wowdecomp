@@ -834,12 +834,12 @@ void ClearSpellCastState(CGUnit_C* unit, PendingSpellCast* cast, const SpellRec*
         }
     }
 
-    if (unit->m_mountTransitionSpellId == static_cast<uint32_t>(cast->m_data.m_spellId)) {
-        if (unit->m_mountDisplayId != static_cast<int32_t>(unit->m_unit->unitFieldMountdisplayid)) {
+    if (unit->Mount().m_transitionSpellId == static_cast<uint32_t>(cast->m_data.m_spellId)) {
+        if (unit->Mount().m_displayId != static_cast<int32_t>(unit->m_unit->unitFieldMountdisplayid)) {
             unit->OnMountDisplayChanged(unit->m_unit->unitFieldMountdisplayid);
         }
 
-        unit->m_mountTransitionSpellId = 0;
+        unit->SetMountTransitionSpellId(0);
     }
 
     unit->StopUpdatingMissileTrajectory(cast->m_data.m_spellId);
@@ -7393,7 +7393,7 @@ void Spell_C::SendPendingCast(PendingSpellCast* cast, bool hideVisuals) {
     }
 
     if (caster->m_movement->m_flags & MOVEMENTFLAG_FLYING) {
-        if ((static_cast<int32_t>(caster->m_unit->unitFieldMountdisplayid) > 0 && (caster->m_mountDisplayId <= 0 || (caster->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING))) || caster->m_shapeshiftSuppressed) {
+        if ((static_cast<int32_t>(caster->m_unit->unitFieldMountdisplayid) > 0 && (caster->Mount().m_displayId <= 0 || (caster->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING))) || caster->m_shapeshiftSuppressed) {
             if ((spell.m_attributesEx & (SPELL_ATTR1::SPELL_ATTR1_IS_CHANNELLED | SPELL_ATTR1::SPELL_ATTR1_IS_SELF_CHANNELLED)) && (spell.m_channelInterruptFlags & SpellRec::ChannelInterruptFlags::CHANNEL_MOVEMENT_OR_TURN_MASK)) {
                 Spell_C_SpellFailed(cast, &spell, SPELL_FAILED_MOVING, -1, -1, false);
                 return;
@@ -8005,7 +8005,7 @@ bool Spell_C_CastSpell(CGUnit_C* caster, int32_t spellId, const CGItem_C* item, 
         return false;
     }
 
-    if (((effect == SPELL_EFFECT_ENCHANT_ITEM || effect == SPELL_EFFECT_ENCHANT_ITEM_TEMPORARY || effect == SPELL_EFFECT_ENCHANT_HELD_ITEM || effect == SPELL_EFFECT_ENCHANT_ITEM_PRISMATIC) && unit->GetComboPointTarget()) || unit->m_mountTransitionSpellId) {
+    if (((effect == SPELL_EFFECT_ENCHANT_ITEM || effect == SPELL_EFFECT_ENCHANT_ITEM_TEMPORARY || effect == SPELL_EFFECT_ENCHANT_HELD_ITEM || effect == SPELL_EFFECT_ENCHANT_ITEM_PRISMATIC) && unit->GetComboPointTarget()) || unit->Mount().m_transitionSpellId) {
         Spell_C_SpellFailed(cast, &spell, SPELL_FAILED_SPELL_IN_PROGRESS, -1, -1, false);
         return false;
     }

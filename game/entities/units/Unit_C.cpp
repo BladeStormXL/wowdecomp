@@ -1224,8 +1224,8 @@ void CGUnit_C::UpdateDisplayInfo(BOOL force) {
         }
     }
 
-    if (this->m_mountModel) {
-        model->AttachToParent(this->m_mountModel, MODEL_ATTACHMENT_ID::ATTACH_SHIELD, nullptr, 0);
+    if (this->Mount().m_model) {
+        model->AttachToParent(this->Mount().m_model, MODEL_ATTACHMENT_ID::ATTACH_SHIELD, nullptr, 0);
     }
 
     this->CreateOrDestroyObjectEffectManager();
@@ -1262,7 +1262,7 @@ int32_t CGUnit_C::Animate(float elapsed) {
 
     this->ResetSmoothFacing();
 
-    if (this->m_mountTransitionObject && this->Effects().m_mountTransitionEffect) {
+    if (this->Mount().m_transitionObject && this->Effects().m_mountTransitionEffect) {
         this->MountTransitionSetCharacterTransform(elapsed);
     } else {
         this->UpdateWorldTransform(elapsed);
@@ -1304,7 +1304,7 @@ void CGUnit_C::ShouldRender(uint32_t flags, int32_t& culled, int32_t& hidden) {
         }
     }
 
-    if (this->m_mountModel) {
+    if (this->Mount().m_model) {
         uint32_t visible = (!culled && !hidden) & 0x1;
         CM2Model* model = this->m_worldModel;
 
@@ -1351,8 +1351,8 @@ void CGUnit_C::ModelLoaded(CM2Model* model) {
         }
 
         this->UpdateInteractIconAttach();
-    } else if (model == this->m_mountModel && !this->m_mountModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_SHIELD)) {
-        SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_MODELS, "MOUNTDISPLAYIDNOMOUNTATTACHMENT|%d", this->m_mountDisplayId);
+    } else if (model == this->Mount().m_model && !this->Mount().m_model->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_SHIELD)) {
+        SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_MODELS, "MOUNTDISPLAYIDNOMOUNTATTACHMENT|%d", this->Mount().m_displayId);
     }
 
     if (this->m_modelFlags & OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_POST_INITED) {
@@ -1568,7 +1568,7 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
         if (remaining < 0.00001f) {
             clearTwist = true;
         } else {
-            if (!this->m_mountModel && (this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_HAS_SPINE_LOW_BONE)) {
+            if (!this->Mount().m_model && (this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_HAS_SPINE_LOW_BONE)) {
                 float twist = remaining;
 
                 if (this->m_obj->m_guid != CGUnit_C::s_activeMover || CGUnit_C::s_trackingType == TRACKTYPE_NONE) {
@@ -2535,7 +2535,7 @@ int32_t CGUnit_C::GetSpellVisualKitAnim(uint32_t* anim, SpellVisualKitRec::KIT_F
 }
 
 BOOL CGUnit_C::ChooseSpellVisualKitAnim(uint32_t selectionMask, uint32_t* anim, uint32_t* playbackFlags) {
-    if ((!this->m_unit->unitChannelSpell && !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_CASTING)) || !(this->m_animFlags & (UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_TORSO | UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_BASE)) || this->m_mountModel) {
+    if ((!this->m_unit->unitChannelSpell && !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_CASTING)) || !(this->m_animFlags & (UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_TORSO | UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_BASE)) || this->Mount().m_model) {
         return (selectionMask & ~ANIM_SELECTION_FLAGS::THROUGH_SPELL_VISUAL_KIT) == 0;
     }
 
@@ -2619,7 +2619,7 @@ BOOL CGUnit_C::ChooseShuffleAnim(uint32_t selectionMask, uint32_t* anim) {
 }
 
 BOOL CGUnit_C::ChooseStandStateAnim(uint32_t selectionMask, uint32_t* anim) {
-    if (!(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_BASE) || this->m_mountModel) {
+    if (!(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_BASE) || this->Mount().m_model) {
         return (selectionMask & ~ANIM_SELECTION_FLAGS::THROUGH_STAND_STATE) == 0;
     }
 
@@ -3967,7 +3967,7 @@ int32_t CGUnit_C::ApplyAttachmentAnimOverride(const M2BoneSequenceInfo* mount, c
         if (effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_RAW_ANIMATION_ID) {
             mountOut->m_sequenceId = effect->m_kitRec->m_animID;
         } else {
-            mountOut->m_sequenceId = this->ResolveAnimForModel(effect->m_kitRec->m_animID, this->m_mountModel);
+            mountOut->m_sequenceId = this->ResolveAnimForModel(effect->m_kitRec->m_animID, this->Mount().m_model);
         }
 
         mountOut->m_variationIndex = 0xFFFFFFFF;
@@ -4398,10 +4398,10 @@ void CGUnit_C::PlayBaseAnimation(uint32_t animId, int32_t playbackFlags) {
         updateBase = 1;
     }
 
-    if (this->m_mountModel) {
+    if (this->Mount().m_model) {
         if (IsFullBodyAnim(anim)) {
             mountSlot = newSlot;
-            mountSlot.m_sequenceId = this->ResolveAnimForModel(anim, this->m_mountModel);
+            mountSlot.m_sequenceId = this->ResolveAnimForModel(anim, this->Mount().m_model);
         }
 
         if (!IsFullBodyAnim(anim) && IsUpperBodyAnim(anim)) {
@@ -4409,8 +4409,8 @@ void CGUnit_C::PlayBaseAnimation(uint32_t animId, int32_t playbackFlags) {
             keepTorso = FALSE;
         }
 
-        if (this->m_mountAnimBehaviorId != GetAnimBehaviorId(base.m_sequenceId)) {
-            baseSlot.m_sequenceId = this->ResolveAnimForModel(this->m_mountAnimBehaviorId, this->m_worldModel);
+        if (this->Mount().m_animBehaviorId != GetAnimBehaviorId(base.m_sequenceId)) {
+            baseSlot.m_sequenceId = this->ResolveAnimForModel(this->Mount().m_animBehaviorId, this->m_worldModel);
             baseSlot.m_speed = 1.0f;
             baseSlot.m_variationIndex = 0xFFFFFFFF;
             baseSlot.m_time = 0;
@@ -4494,7 +4494,7 @@ void CGUnit_C::PlayBaseAnimation(uint32_t animId, int32_t playbackFlags) {
             updateTorso = 1;
         }
 
-        if (this->m_mountModel) {
+        if (this->Mount().m_model) {
             uint32_t baseAnim = baseSlot.m_sequenceId;
 
             if (!IsFullBodyAnim(baseAnim) && IsUpperBodyAnim(baseAnim)) {
@@ -4504,8 +4504,8 @@ void CGUnit_C::PlayBaseAnimation(uint32_t animId, int32_t playbackFlags) {
                 updateTorso = 1;
             }
 
-            if (GetAnimBehaviorId(baseAnim) != this->m_mountAnimBehaviorId) {
-                baseSlot.m_sequenceId = this->ResolveAnimForModel(this->m_mountAnimBehaviorId, this->m_worldModel);
+            if (GetAnimBehaviorId(baseAnim) != this->Mount().m_animBehaviorId) {
+                baseSlot.m_sequenceId = this->ResolveAnimForModel(this->Mount().m_animBehaviorId, this->m_worldModel);
                 baseSlot.m_speed = 1.0f;
                 baseSlot.m_variationIndex = 0xFFFFFFFF;
                 baseSlot.m_time = 0;
@@ -4549,14 +4549,14 @@ void CGUnit_C::PlayBaseAnimation(uint32_t animId, int32_t playbackFlags) {
         previousAnim = INVALID_ANIMATION;
     }
 
-    if (this->m_mountModel && torsoSlot.m_sequenceId == static_cast<uint32_t>(this->m_mountAnimBehaviorId) && baseSlot.m_sequenceId == static_cast<uint32_t>(this->m_mountAnimBehaviorId)) {
+    if (this->Mount().m_model && torsoSlot.m_sequenceId == static_cast<uint32_t>(this->Mount().m_animBehaviorId) && baseSlot.m_sequenceId == static_cast<uint32_t>(this->Mount().m_animBehaviorId)) {
         updateTorso = 0;
         previousAnim = INVALID_ANIMATION;
         this->UnsetKeyBoneSequence(this->m_worldModel, this->m_splitBone, TRUE, FALSE, FALSE);
     }
 
-    if (updateMount && this->m_mountModel && mountSlot.m_sequenceId != INVALID_ANIMATION && (mount.m_sequenceId != mountSlot.m_sequenceId || fabsf(mount.m_speed - mountSlot.m_speed) > 0.01f)) {
-        this->SetKeyBoneSequence(this->m_mountModel, M2_KEY_BONE_NONE, mountSlot.m_sequenceId, mountSlot.m_variationIndex, mountSlot.m_time, mountSlot.m_speed, blendMount, 1, 0);
+    if (updateMount && this->Mount().m_model && mountSlot.m_sequenceId != INVALID_ANIMATION && (mount.m_sequenceId != mountSlot.m_sequenceId || fabsf(mount.m_speed - mountSlot.m_speed) > 0.01f)) {
+        this->SetKeyBoneSequence(this->Mount().m_model, M2_KEY_BONE_NONE, mountSlot.m_sequenceId, mountSlot.m_variationIndex, mountSlot.m_time, mountSlot.m_speed, blendMount, 1, 0);
     }
 
     if (IsDeadOrDyingAnim(anim)) {
@@ -5438,7 +5438,7 @@ int32_t CGUnit_C::GetAuraSpellId(uint32_t index) {
 }
 
 BOOL CGUnit_C::IsMounted() const {
-    return this->m_mountDisplayId > 0 && !(this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING);
+    return this->Mount().m_displayId > 0 && !(this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING);
 }
 
 AuraData* CGUnit_C::GetAura(uint32_t index) {
@@ -5491,8 +5491,8 @@ uint64_t CGUnit_C::GetTransportGUID() const {
 }
 
 CM2Model* CGUnit_C::GetObjectModel() const {
-    if (this->m_mountModel) {
-        return this->m_mountModel;
+    if (this->Mount().m_model) {
+        return this->Mount().m_model;
     }
 
     return this->m_worldModel;
@@ -5656,17 +5656,18 @@ BOOL CGUnit_C::ChooseRangedLoadAnim(uint32_t selectionMask, uint32_t* anim) cons
 }
 
 void CGUnit_C::RemoveMountModel() {
-    if (this->m_mountModel) {
-        this->m_mountModel->SetLoadedCallback(nullptr, nullptr);
-        this->m_mountModel->SetSequenceCallback(nullptr, 0);
-        this->m_mountModel->SetEventCallback(nullptr, 0);
-        this->m_mountModel->Release();
-        this->m_mountModel = nullptr;
+    if (this->Mount().m_model) {
+        this->Mount().m_model->SetLoadedCallback(nullptr, nullptr);
+        this->Mount().m_model->SetSequenceCallback(nullptr, 0);
+        this->Mount().m_model->SetEventCallback(nullptr, 0);
+        this->Mount().m_model->Release();
+        this->m_mount->m_model = nullptr;
+        this->ReleaseMountIfOnFoot();
     }
 }
 
 void CGUnit_C::SetMountModel(CM2Model* model) {
-    if (model == this->m_mountModel) {
+    if (model == this->Mount().m_model) {
         return;
     }
 
@@ -5676,16 +5677,21 @@ void CGUnit_C::SetMountModel(CM2Model* model) {
         model->m_refCount++;
     }
 
-    if (this->m_mountModel) {
-        if (this->m_mountModel->m_attachParent) {
-            this->m_mountModel->DetachFromParent();
+    if (this->Mount().m_model) {
+        if (this->Mount().m_model->m_attachParent) {
+            this->Mount().m_model->DetachFromParent();
         }
 
-        this->m_mountModel->SetLoadedCallback(nullptr, nullptr);
-        this->m_mountModel->Release();
+        this->Mount().m_model->SetLoadedCallback(nullptr, nullptr);
+        this->Mount().m_model->Release();
     }
 
-    this->m_mountModel = model;
+    if (model) {
+        this->MakeMount().m_model = model;
+    } else {
+        this->m_mount->m_model = nullptr;
+        this->ReleaseMountIfOnFoot();
+    }
 
     if (model) {
         model->SetLoadedCallback(CGObject_C::ModelLoadedCallback, this);
@@ -5783,14 +5789,17 @@ UNIT_REACTION FactionTemplateReaction(const FactionTemplateRec* faction, const F
 }
 
 void CGUnit_C::StartMountTransition(const MountTransitionObject* transition, CEffect* effect) {
-    STORM_ASSERT(!m_mountTransitionObject);
+    STORM_ASSERT(!Mount().m_transitionObject);
 
-    this->m_mountTransitionObject = transition;
+    this->MakeMount().m_transitionObject = transition;
     this->MakeEffects().m_mountTransitionEffect = effect;
 }
 
 void CGUnit_C::StopMountTransition() {
-    this->m_mountTransitionObject = nullptr;
+    if (this->m_mount) {
+        this->m_mount->m_transitionObject = nullptr;
+        this->ReleaseMountIfOnFoot();
+    }
 
     if (this->m_effects) {
         this->m_effects->m_mountTransitionEffect = nullptr;
@@ -6125,7 +6134,7 @@ void CGUnit_C::UpdateInteractIconAttach() {
 
     uint32_t attachment;
 
-    if (this->m_mountModel && this->m_worldModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAMEMOUNTED)) {
+    if (this->Mount().m_model && this->m_worldModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAMEMOUNTED)) {
         attachment = MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAMEMOUNTED;
     } else {
         if (!this->m_worldModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAME)) {
@@ -6141,13 +6150,13 @@ void CGUnit_C::UpdateInteractIconAttach() {
 }
 
 void CGUnit_C::UpdateInteractIconScale() {
-    if (!this->m_mountModel || this->m_mountModel->IsLoaded(0, 0)) {
+    if (!this->Mount().m_model || this->Mount().m_model->IsLoaded(0, 0)) {
         CGObject_C::UpdateInteractIconScale();
     }
 }
 
 const CreatureSoundDataRec* CGUnit_C::GetMountSoundDataRec() const {
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->m_mountDisplayId);
+    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->Mount().m_displayId);
 
     if (!displayInfo) {
         return nullptr;
@@ -6459,7 +6468,7 @@ void CGUnit_C::RequestMirrorImageData() {
 }
 
 BOOL CGUnit_C::ChooseSpecialIdleAnim(uint32_t selectionMask, uint32_t* anim) const {
-    if (!(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_BASE) || this->m_mountModel || this->m_animStandState != UNIT_STANDSTATE_UNINITIALIZED) {
+    if (!(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_BASE) || this->Mount().m_model || this->m_animStandState != UNIT_STANDSTATE_UNINITIALIZED) {
         return (selectionMask & ~ANIM_SELECTION_FLAGS::SPECIAL_IDLE_GUARD) == 0;
     }
 
@@ -6478,7 +6487,7 @@ BOOL CGUnit_C::ChooseSpecialIdleAnim(uint32_t selectionMask, uint32_t* anim) con
 BOOL CGUnit_C::ChooseEmoteAnim(uint32_t selectionMask, uint32_t* anim) const {
     uint32_t state = this->m_animFlags;
 
-    if ((!(state & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_BASE) || this->m_mountModel) && !(state & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_TORSO)) {
+    if ((!(state & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_BASE) || this->Mount().m_model) && !(state & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_TORSO)) {
         return (selectionMask & ANIM_SELECTION_FLAGS::EMOTE) == 0;
     }
 
@@ -6528,8 +6537,8 @@ uint32_t CGUnit_C::GetCurrentBaseAnimId() const {
 }
 
 uint32_t CGUnit_C::GetCurrentMountAnimId() const {
-    if (this->m_mountModel && this->m_mountModel->IsLoaded(0, 0)) {
-        return this->m_mountModel->GetBoneSequenceId(M2_KEY_BONE_NONE);
+    if (this->Mount().m_model && this->Mount().m_model->IsLoaded(0, 0)) {
+        return this->Mount().m_model->GetBoneSequenceId(M2_KEY_BONE_NONE);
     }
 
     return INVALID_ANIMATION;
@@ -6545,8 +6554,8 @@ void CGUnit_C::GetCurrentAnimationInfo(M2BoneSequenceInfo* mount, M2BoneSequence
     mount->m_finished = 0;
     mount->m_complete = 0;
 
-    if (this->m_mountModel && this->m_mountModel->IsLoaded(0, 0)) {
-        this->m_mountModel->GetBoneSequenceInfo(M2_KEY_BONE_NONE, *mount);
+    if (this->Mount().m_model && this->Mount().m_model->IsLoaded(0, 0)) {
+        this->Mount().m_model->GetBoneSequenceInfo(M2_KEY_BONE_NONE, *mount);
     } else {
         mount->m_finished = 1;
     }
@@ -6686,8 +6695,8 @@ BOOL CGUnit_C::CanBeLooted(uint32_t time) const {
 float CGUnit_C::GetTrueScale() const {
     float scale = this->m_modelScale * this->m_scaleModifier * this->m_scale;
 
-    if (this->m_mountModel) {
-        return scale * this->m_mountScale;
+    if (this->Mount().m_model) {
+        return scale * this->Mount().m_scale;
     }
 
     return scale;
@@ -6804,16 +6813,16 @@ void CGUnit_C::GetFootprintInfo(int32_t* id, float* size) const {
     float length;
     float width;
 
-    if (this->m_mountDisplayId <= 0 || (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING) || !this->m_mountModel) {
+    if (this->Mount().m_displayId <= 0 || (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING) || !this->Mount().m_model) {
         *id = this->m_footprintTextureId;
         float scale = this->GetTrueScale();
         length = this->m_footprintLength * scale;
         width = scale * this->m_footprintWidth;
     } else {
-        *id = this->m_mountFootprintTextureId;
+        *id = this->Mount().m_footprintTextureId;
         float scale = this->GetTrueScale();
-        length = this->m_mountFootprintLength * scale;
-        width = scale * this->m_mountFootprintWidth;
+        length = this->Mount().m_footprintLength * scale;
+        width = scale * this->Mount().m_footprintWidth;
     }
 
     size[1] = width;
@@ -7584,7 +7593,7 @@ BOOL CGUnit_C::ChooseSubmergeAnim(uint32_t selectionMask, uint32_t* anim) const 
         return TRUE;
     }
 
-    if (!(state & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_BASE) || this->m_mountModel) {
+    if (!(state & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_BASE) || this->Mount().m_model) {
         return (selectionMask & ~ANIM_SELECTION_FLAGS::THROUGH_SUBMERGE) == 0;
     }
 
@@ -7631,7 +7640,7 @@ CAaBox CGUnit_C::GetStandBox() const {
     }
 
     if (this->m_unit->unitFieldMountdisplayid > 0) {
-        CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->m_mountDisplayId);
+        CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->Mount().m_displayId);
 
         if (displayInfo) {
             CreatureModelDataRec* mountModel = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
@@ -8178,13 +8187,13 @@ void CGUnit_C::UpdateObjectEffectAnimationStates() {
     M2BoneSequenceInfo sequences[3];
     this->GetCurrentAnimationInfo(&sequences[0], &sequences[1], &sequences[2], 1);
 
-    if (this->m_mountModel) {
-        if (!this->m_mountModel->IsLoaded(0, 0)) {
+    if (this->Mount().m_model) {
+        if (!this->Mount().m_model->IsLoaded(0, 0)) {
             return;
         }
 
         if (sequences[0].m_sequenceId < ANIM_COUNT) {
-            sequences[0].m_sequenceId = this->m_mountModel->ResolveSequenceFallback(sequences[0].m_sequenceId);
+            sequences[0].m_sequenceId = this->Mount().m_model->ResolveSequenceFallback(sequences[0].m_sequenceId);
         }
     }
 
@@ -8632,7 +8641,7 @@ bool CGUnit_C::IsMovingToward(CGObject_C* unitptr) const {
 }
 
 BOOL CGUnit_C::ChooseLootAnim(uint32_t selectionMask, uint32_t* animId) {
-    if (this->m_mountModel || !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_BASE) || !this->ShouldKneelForLoot()) {
+    if (this->Mount().m_model || !(this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_BASE) || !this->ShouldKneelForLoot()) {
         return (selectionMask & ~ANIM_SELECTION_FLAGS::THROUGH_LOOT) == 0;
     }
 
@@ -8899,8 +8908,8 @@ void CGUnit_C::ResetKeyBoneSequences() {
         this->SetKeyBoneSequence(model, M2_KEY_BONE_NONE, ANIM_STAND, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1, 0);
     }
 
-    if (this->m_mountModel) {
-        this->SetKeyBoneSequence(this->m_mountModel, M2_KEY_BONE_NONE, ANIM_STAND, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1, 0);
+    if (this->Mount().m_model) {
+        this->SetKeyBoneSequence(this->Mount().m_model, M2_KEY_BONE_NONE, ANIM_STAND, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1, 0);
     }
 }
 
@@ -8971,10 +8980,7 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_soundData(nullptr),
       m_soundDataOverride(nullptr),
       m_bloodRec(nullptr),
-      m_mountModel(nullptr),
-      m_mountScale(1.0f),
-      m_mountTransitionObject(nullptr),
-      m_mountTransitionSpellId(0),
+      m_mount(nullptr),
       m_critterDisplayCreatureId(0),
       m_displayId(0),
       m_groundNormal(0.0f, 0.0f, 1.0f),
@@ -9005,8 +9011,6 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_facingVelocity(0.0f),
       m_facingBlend(1.0f),
       m_lootableTime(0),
-      m_mountFootprintLength(0.0f),
-      m_mountFootprintWidth(0.0f),
       m_animEventPosition(0.0f, 0.0f, 0.0f),
       unknown_0B00(),
       m_selectionRadius(0.0f),
@@ -9021,7 +9025,6 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_previousSheatheState(static_cast<WEAPONMODE>(this->m_unit->sheatheState)),
       m_sheatheState(static_cast<WEAPONMODE>(this->m_unit->sheatheState)),
       m_chainSpellLocation(0.0f, 0.0f, 0.0f),
-      m_mountAnimBehaviorId(ANIM_MOUNT),
       m_animTier(ANIM_TIER_GROUND),
       m_splitBone(-1),
       m_meleeAttackAnimId(INVALID_ANIMATION),
@@ -9266,7 +9269,7 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
         }
     }
 
-    this->m_mountDisplayId = this->m_unit->unitFieldMountdisplayid;
+    this->SetMountDisplayId(this->m_unit->unitFieldMountdisplayid);
 
     STORM_ASSERT(m_modelData);
 
@@ -9472,7 +9475,7 @@ void CGUnit_C::SetCharacterModel(CM2Model* model) {
         return;
     }
 
-    if (!this->m_mountModel) {
+    if (!this->Mount().m_model) {
         this->CleanUpVehicleBoneAnimsBeforeObjectModelChange();
     }
 
@@ -9836,6 +9839,7 @@ CGUnit_C::~CGUnit_C() {
         delete this->m_sound;
         delete this->m_effects;
         delete this->m_tint;
+        delete this->m_mount;
     }
 
     this->m_auras = nullptr;
@@ -9845,6 +9849,7 @@ CGUnit_C::~CGUnit_C() {
     this->m_sound = nullptr;
     this->m_effects = nullptr;
     this->m_tint = nullptr;
+    this->m_mount = nullptr;
 }
 
 void CGUnit_C::Disable() {
@@ -10209,10 +10214,10 @@ void CGUnit_C::TryJumpOrAscend(uint32_t eventTime) {
 
     this->OnMovementInitiated(false, false);
 
-    CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(this->m_mountDisplayId);
+    CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(this->Mount().m_displayId);
     CreatureModelDataRec* modelRec = displayRec ? g_creatureModelDataDB.GetRecord(displayRec->m_modelID) : nullptr;
 
-    if ((modelRec && (modelRec->m_flags & CreatureModelDataRec::MODEL_FLAGS::CAN_JUMP_IN_PLACE_AS_MOUNT)) || this->m_mountDisplayId <= 0 || (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING) || (this->GetCanFly()) || ((this->m_movement->m_flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK) && !this->m_movementData.IsGravityDisabled())) {
+    if ((modelRec && (modelRec->m_flags & CreatureModelDataRec::MODEL_FLAGS::CAN_JUMP_IN_PLACE_AS_MOUNT)) || this->Mount().m_displayId <= 0 || (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING) || (this->GetCanFly()) || ((this->m_movement->m_flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK) && !this->m_movementData.IsGravityDisabled())) {
         this->m_movementData.OnJumpLocal(eventTime);
         return;
     }
@@ -12709,6 +12714,65 @@ void CGUnit_C::SpellInterrupted(uint8_t castCount, int32_t spellId) {
 // that reads the times or the object of a cast asks for the spell first, so a unit without box answers as one whose
 // spells are both 0. The entity of the unit owns the box when there is one.
 const UnitCast CGUnit_C::s_noCast;
+const UnitMount CGUnit_C::s_noMount;
+
+// Port: what a unit keeps of its mount is in a box that exists only while it is not plainly on foot. Each of the
+// functions that takes something of a mount away ends by ReleaseMountIfOnFoot. The entity of the unit owns the box
+// when there is one; a unit without entity frees it itself.
+UnitMount& CGUnit_C::MakeMount() {
+    if (!this->m_mount) {
+        this->m_mount = new UnitMount();
+
+        if (this->m_entity) {
+            bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_MOUNT, this->m_mount);
+            STORM_ASSERT(attached);
+            static_cast<void>(attached);
+        }
+    }
+
+    return *this->m_mount;
+}
+
+void CGUnit_C::ReleaseMountIfOnFoot() {
+    if (!this->m_mount || !this->m_mount->OnFoot()) {
+        return;
+    }
+
+    if (this->m_entity) {
+        Ecs::BoxRelease(this->m_entity, Ecs::BOX_MOUNT);
+    } else {
+        delete this->m_mount;
+    }
+
+    this->m_mount = nullptr;
+}
+
+void CGUnit_C::SetMountDisplayId(int32_t displayId) {
+    if (displayId) {
+        this->MakeMount().m_displayId = displayId;
+    } else if (this->m_mount) {
+        this->m_mount->m_displayId = 0;
+        this->ReleaseMountIfOnFoot();
+    }
+}
+
+void CGUnit_C::SetMountAnimBehaviorId(int32_t animId) {
+    if (animId != ANIM_MOUNT) {
+        this->MakeMount().m_animBehaviorId = animId;
+    } else if (this->m_mount) {
+        this->m_mount->m_animBehaviorId = ANIM_MOUNT;
+        this->ReleaseMountIfOnFoot();
+    }
+}
+
+void CGUnit_C::SetMountTransitionSpellId(uint32_t spellId) {
+    if (spellId) {
+        this->MakeMount().m_transitionSpellId = spellId;
+    } else if (this->m_mount) {
+        this->m_mount->m_transitionSpellId = 0;
+        this->ReleaseMountIfOnFoot();
+    }
+}
 const UnitEffects CGUnit_C::s_noEffects;
 
 UnitEffects& CGUnit_C::MakeEffects() {
@@ -13699,7 +13763,7 @@ void CGUnit_C::AnimEndCallback(CM2Model* model, uint32_t boneId, uint32_t sequen
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ param }, TYPE_UNIT, __FILE__, __LINE__));
 
     if (unit) {
-        if (!unit->m_mountModel && unit->m_vehicle && unit->m_vehicle->m_vehicleRec && unit->m_vehicle->IsBoneAnimPlaying(boneId)) {
+        if (!unit->Mount().m_model && unit->m_vehicle && unit->m_vehicle->m_vehicleRec && unit->m_vehicle->IsBoneAnimPlaying(boneId)) {
             unit->m_vehicle->BoneAnimEndHandler(model, boneId, sequenceId, interrupted, time);
         } else {
             unit->AnimEndHandler(model, boneId, sequenceId, interrupted, time);
@@ -13819,7 +13883,7 @@ void CGUnit_C::AnimEndHandler(CM2Model* model, uint32_t boneId, uint32_t sequenc
         this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_RESTORE_SHEATHE_ON_ANIM_END;
     }
 
-    if (this->m_mountTransitionObject && SpellVisualsIsMountTransitionFinished(this->m_mountTransitionObject)) {
+    if (this->Mount().m_transitionObject && SpellVisualsIsMountTransitionFinished(this->Mount().m_transitionObject)) {
         return;
     }
 
@@ -15247,7 +15311,7 @@ bool CGUnit_C::CheckAndReportSpellInhibitFlags(PendingSpellCast* cast, const Spe
         return false;
     }
 
-    if (((auraInterrupt & SpellRec::AuraInterruptFlags::AURA_REQUIRE_MOUNTED) && (this->m_mountDisplayId <= 0 || (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING))) || ((spell->m_attributesEx & (SPELL_ATTR1::SPELL_ATTR1_IS_CHANNELLED | SPELL_ATTR1::SPELL_ATTR1_IS_SELF_CHANNELLED)) && (spell->m_channelInterruptFlags & SpellRec::ChannelInterruptFlags::CHANNEL_REQUIRE_MOUNTED) && !this->IsMounted())) {
+    if (((auraInterrupt & SpellRec::AuraInterruptFlags::AURA_REQUIRE_MOUNTED) && (this->Mount().m_displayId <= 0 || (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING))) || ((spell->m_attributesEx & (SPELL_ATTR1::SPELL_ATTR1_IS_CHANNELLED | SPELL_ATTR1::SPELL_ATTR1_IS_SELF_CHANNELLED)) && (spell->m_channelInterruptFlags & SpellRec::ChannelInterruptFlags::CHANNEL_REQUIRE_MOUNTED) && !this->IsMounted())) {
         Spell_C_SpellFailed(cast, spell, SPELL_FAILED_ONLY_MOUNTED, -1, -1, false);
         return false;
     }
@@ -15783,7 +15847,7 @@ store:
                 SpellVisualKitRec* kit = visual ? g_spellVisualKitDB.GetRecord(visual->m_stateKit) : nullptr;
 
                 if (kit && kit->m_animID >= 0) {
-                    this->m_mountAnimBehaviorId = kit->m_animID;
+                    this->SetMountAnimBehaviorId(kit->m_animID);
                 }
             }
         } else if (spell->m_effectAura[i] == SPELL_AURA_INITIALIZE_IMAGES) {
@@ -15866,8 +15930,8 @@ void CGUnit_C::RemoveAuraEffect(uint32_t index, const SpellRec* spell) {
                         if (visual) {
                             SpellVisualKitRec* kit = g_spellVisualKitDB.GetRecord(visual->m_stateKit);
 
-                            if (kit && kit->m_animID >= 0 && this->m_mountAnimBehaviorId == kit->m_animID) {
-                                this->m_mountAnimBehaviorId = ANIM_MOUNT;
+                            if (kit && kit->m_animID >= 0 && this->Mount().m_animBehaviorId == kit->m_animID) {
+                                this->SetMountAnimBehaviorId(ANIM_MOUNT);
                             }
                         }
                     }
@@ -16283,7 +16347,7 @@ void CGUnit_C::PlayWoundAnimKit(int32_t crit) {
     } else {
         animId = ANIM_STAND_WOUND;
 
-        if (!this->m_mountModel && !(this->m_movement->m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) && !this->m_movementData.IsSplineFlyerOrHovering() && !this->IsSitting() && GetAnimBehaviorId(this->GetCurrentTorsoAnimId()) != ANIM_SIT_GROUND_UP) {
+        if (!this->Mount().m_model && !(this->m_movement->m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) && !this->m_movementData.IsSplineFlyerOrHovering() && !this->IsSitting() && GetAnimBehaviorId(this->GetCurrentTorsoAnimId()) != ANIM_SIT_GROUND_UP) {
             keyBone = 0xFFFFFFFF;
         }
     }
@@ -17325,7 +17389,11 @@ void CGUnit_C::CompleteMountTransition() {
     if (this->m_effects) {
         this->m_effects->m_mountTransitionEffect = nullptr;
     }
-    this->m_mountTransitionObject = nullptr;
+
+    if (this->m_mount) {
+        this->m_mount->m_transitionObject = nullptr;
+        this->ReleaseMountIfOnFoot();
+    }
 }
 
 void CGUnit_C::RefreshComponentItem(int32_t slot) {
@@ -19765,7 +19833,7 @@ int32_t CGUnit_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
 }
 
 void CGUnit_C::UpdateMountTransitionModel() {
-    if (!this->m_mountTransitionObject || !this->Effects().m_mountTransitionEffect || !this->Effects().m_mountTransitionEffect->m_model) {
+    if (!this->Mount().m_transitionObject || !this->Effects().m_mountTransitionEffect || !this->Effects().m_mountTransitionEffect->m_model) {
         return;
     }
 
@@ -19773,7 +19841,7 @@ void CGUnit_C::UpdateMountTransitionModel() {
     C3Vector up = { 0.0f, 0.0f, 0.0f };
     C44Matrix inverse;
     float facing;
-    SpellVisualsGetMountTransitionPosAndNormal(this->m_mountTransitionObject, &position, &up, &facing);
+    SpellVisualsGetMountTransitionPosAndNormal(this->Mount().m_transitionObject, &position, &up, &facing);
 
     C44Matrix world = this->m_worldModel->m_worldTransform;
     inverse = world.AffineInverse(this->GetTrueScale());
@@ -19797,7 +19865,7 @@ void CGUnit_C::UpdateMountTransitionModel() {
     }
 
     float alpha = this->m_worldModel->m_fadeAlpha;
-    this->Effects().m_mountTransitionEffect->m_model->SetFadeAlpha(SpellVisualsGetMountTransitionAlpha(this->m_mountTransitionObject) * alpha);
+    this->Effects().m_mountTransitionEffect->m_model->SetFadeAlpha(SpellVisualsGetMountTransitionAlpha(this->Mount().m_transitionObject) * alpha);
 }
 
 static BOOL IsArenaOpponent(const WOWGUID& guid) {
@@ -19878,7 +19946,7 @@ void CGUnit_C::UpdateScriptRegistration() {
 }
 
 void CGUnit_C::CreateOrDestroyObjectEffectManager() {
-    int32_t displayId = this->m_mountDisplayId;
+    int32_t displayId = this->Mount().m_displayId;
 
     if (!displayId) {
         displayId = this->m_displayId;
@@ -20116,7 +20184,7 @@ void CGUnit_C::CreateProceduralEffect(const SpellRec* spell, const SpellVisualRe
             }
 
             case SPELL_VISUAL_CHAR_PROC_MOUNT_TRANSITION: {
-                if (this->IsMounted() || this->m_mountModel) {
+                if (this->IsMounted() || this->Mount().m_model) {
                     break;
                 }
 
@@ -20319,7 +20387,7 @@ void CGUnit_C::HandlePendingTrackEvents() {
 }
 
 void CGUnit_C::DestroyUnitMount(int32_t doNotUpdateAnim) {
-    if (!this->m_mountModel) {
+    if (!this->Mount().m_model) {
         return;
     }
 
@@ -20336,7 +20404,7 @@ void CGUnit_C::DestroyUnitMount(int32_t doNotUpdateAnim) {
         }
     }
 
-    CM2Model* mount = this->m_mountModel;
+    CM2Model* mount = this->Mount().m_model;
     this->m_worldModel->SetDiffuseTint(C3Vector(mount->m_diffuseTintR, mount->m_diffuseTintG, mount->m_diffuseTintB));
     this->SetMountModel(nullptr);
     this->SetKeyBoneSequence(this->m_worldModel, M2_KEY_BONE_NONE, ANIM_STAND, M2_RANDOM_VARIATION, 0, 1.0f, 0, 1, 0);
@@ -20369,8 +20437,8 @@ void CGUnit_C::DestroyUnitMount(int32_t doNotUpdateAnim) {
 void CGUnit_C::CreateUnitMount(BOOL force, int32_t updateCollisionBox) {
     this->m_wheelMask = 0;
 
-    if (!this->m_mountModel) {
-        CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->m_mountDisplayId);
+    if (!this->Mount().m_model) {
+        CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->Mount().m_displayId);
 
         if (!displayInfo) {
             return;
@@ -20382,7 +20450,7 @@ void CGUnit_C::CreateUnitMount(BOOL force, int32_t updateCollisionBox) {
             return;
         }
 
-        this->m_mountScale = displayInfo->m_creatureModelScale;
+        this->MakeMount().m_scale = displayInfo->m_creatureModelScale;
         CM2Model* mountModel = World::s_m2Scene->CreateModel(modelData->m_ModelName, 0);
         STORM_ASSERT(mountModel);
         mountModel->SetSequenceCallback(&CGUnit_C::MountAnimEndCallback, this->m_obj->m_guid.m_guid);
@@ -20393,11 +20461,12 @@ void CGUnit_C::CreateUnitMount(BOOL force, int32_t updateCollisionBox) {
         CCharacterComponent::ReplaceMonsterSkin(mountModel, displayInfo, modelData);
         this->SetMountModel(mountModel);
         mountModel->Release();
-        this->m_mountFootprintTextureId = modelData->m_footprintTextureID;
-        this->m_mountFootprintLength = modelData->m_footprintTextureWidth * 0.027777778f;
-        this->m_mountFootprintWidth = 0.027777778f * modelData->m_footprintTextureLength;
+        UnitMount& mount = this->MakeMount();
+        mount.m_footprintTextureId = modelData->m_footprintTextureID;
+        mount.m_footprintLength = modelData->m_footprintTextureWidth * 0.027777778f;
+        mount.m_footprintWidth = 0.027777778f * modelData->m_footprintTextureLength;
         this->m_soundDataOverride = this->GetMountSoundDataRec();
-        this->m_mountModel->m_runtimeFlags ^= (this->m_mountModel->m_runtimeFlags ^ this->m_worldModel->m_runtimeFlags) & M2_FLAGS::M2_IGNORE_PARENT_EMISSIVE;
+        this->Mount().m_model->m_runtimeFlags ^= (this->Mount().m_model->m_runtimeFlags ^ this->m_worldModel->m_runtimeFlags) & M2_FLAGS::M2_IGNORE_PARENT_EMISSIVE;
         this->m_worldModel->m_runtimeFlags &= ~M2_FLAGS::M2_IGNORE_PARENT_EMISSIVE;
         CM2Model* parent = this->m_worldModel->m_attachParent;
         uint32_t attachmentId = this->m_worldModel->m_attachmentId;
@@ -20406,14 +20475,14 @@ void CGUnit_C::CreateUnitMount(BOOL force, int32_t updateCollisionBox) {
             this->m_worldModel->DetachFromParent();
         }
 
-        this->m_worldModel->AttachToParent(this->m_mountModel, MODEL_ATTACHMENT_ID::ATTACH_SHIELD, nullptr, 0);
+        this->m_worldModel->AttachToParent(this->Mount().m_model, MODEL_ATTACHMENT_ID::ATTACH_SHIELD, nullptr, 0);
 
         if (parent) {
-            this->m_mountModel->AttachToParent(parent, attachmentId, nullptr, 0);
+            this->Mount().m_model->AttachToParent(parent, attachmentId, nullptr, 0);
         }
 
-        this->SetKeyBoneSequence(this->m_worldModel, M2_KEY_BONE_NONE, this->m_mountAnimBehaviorId, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1, 0);
-        C44Matrix scale(1.0f / this->m_mountScale);
+        this->SetKeyBoneSequence(this->m_worldModel, M2_KEY_BONE_NONE, this->Mount().m_animBehaviorId, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1, 0);
+        C44Matrix scale(1.0f / this->Mount().m_scale);
         this->m_worldModel->SetWorldTransform(scale);
         mountModel->SetDiffuseTint(C3Vector(this->m_worldModel->m_diffuseTintR, this->m_worldModel->m_diffuseTintG, this->m_worldModel->m_diffuseTintB));
         this->m_worldModel->SetFadeAlpha(1.0f);
@@ -20448,7 +20517,7 @@ void CGUnit_C::MountAnimEndCallback(CM2Model* model, uint32_t boneId, uint32_t s
         return;
     }
 
-    if (unit->m_mountModel && unit->m_vehicle && unit->m_vehicle->m_vehicleRec && unit->m_vehicle->IsBoneAnimPlaying(boneId)) {
+    if (unit->Mount().m_model && unit->m_vehicle && unit->m_vehicle->m_vehicleRec && unit->m_vehicle->IsBoneAnimPlaying(boneId)) {
         unit->m_vehicle->BoneAnimEndHandler(model, boneId, sequenceId, interrupted, time);
     } else {
         unit->MountAnimEndHandler(model, boneId, sequenceId, interrupted, time);
@@ -21174,7 +21243,7 @@ void CGUnit_C::NPCFlagChanged(uint32_t oldNPCFlags) {
 }
 
 void CGUnit_C::OnMountDisplayChanged(int32_t displayId) {
-    int32_t current = this->m_mountDisplayId;
+    int32_t current = this->Mount().m_displayId;
 
     if (displayId == current) {
         return;
@@ -21191,11 +21260,11 @@ void CGUnit_C::OnMountDisplayChanged(int32_t displayId) {
         this->DestroyUnitMount(displayId == 0);
     }
 
-    BOOL wasMounted = this->m_mountDisplayId == 0;
-    this->m_mountDisplayId = displayId;
+    BOOL wasMounted = this->Mount().m_displayId == 0;
+    this->SetMountDisplayId(displayId);
 
     if (displayId) {
-        bool noTransition = this->m_mountTransitionObject == nullptr;
+        bool noTransition = this->Mount().m_transitionObject == nullptr;
         this->CreateUnitMount(0, wasMounted);
 
         if (noTransition) {
@@ -21224,7 +21293,7 @@ void CGUnit_C::Dismount() {
     msg.Finalize();
     ClientServices::Send2(&msg);
 
-    if (!this->m_mountDisplayId) {
+    if (!this->Mount().m_displayId) {
         return;
     }
 
@@ -21235,7 +21304,7 @@ void CGUnit_C::Dismount() {
 
     this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING;
     this->DestroyUnitMount(1);
-    this->m_mountDisplayId = 0;
+    this->SetMountDisplayId(0);
     this->CheckLoopSound();
     this->UpdateInteractIconAttach();
     PlayerNameTriggerNameRegenerate(this->m_nameDesc);
@@ -21247,7 +21316,7 @@ BOOL Packet_SMSG_DISMOUNT(void* param, NETMESSAGE msgId, uint32_t time, CDataSto
     *msg >> guid;
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
 
-    if (!unit || !unit->m_mountDisplayId) {
+    if (!unit || !unit->Mount().m_displayId) {
         return TRUE;
     }
 
@@ -21258,7 +21327,7 @@ BOOL Packet_SMSG_DISMOUNT(void* param, NETMESSAGE msgId, uint32_t time, CDataSto
 
     unit->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING;
     unit->DestroyUnitMount(1);
-    unit->m_mountDisplayId = 0;
+    unit->SetMountDisplayId(0);
     unit->CheckLoopSound();
     unit->UpdateInteractIconAttach();
     PlayerNameTriggerNameRegenerate(unit->m_nameDesc);
@@ -22383,7 +22452,7 @@ BOOL Packet_SMSG_PLAYER_VEHICLE_DATA(void* param, NETMESSAGE msgId, uint32_t tim
 }
 
 void CGUnit_C::MountTransitionSetCharacterTransform(float elapsed) {
-    if (SpellVisualsGetMountTransitionHeight(this->m_mountTransitionObject) == 0.0f) {
+    if (SpellVisualsGetMountTransitionHeight(this->Mount().m_transitionObject) == 0.0f) {
         this->CGObject_C::Animate(elapsed);
         return;
     }
@@ -22413,7 +22482,7 @@ void CGUnit_C::MountTransitionSetCharacterTransform(float elapsed) {
 
     C44Matrix transform = this->GetObjectModel()->m_worldTransform;
     C3Vector jump(0.0f, 0.0f, 0.0f);
-    SpellVisualsComputeMountTransitionJumpVec(this->m_mountTransitionObject, &jump);
+    SpellVisualsComputeMountTransitionJumpVec(this->Mount().m_transitionObject, &jump);
     transform.d0 = transform.d0 + jump.x;
     transform.d1 = transform.d1 + jump.y;
     transform.d2 = transform.d2 + jump.z;
@@ -22422,7 +22491,7 @@ void CGUnit_C::MountTransitionSetCharacterTransform(float elapsed) {
     objectModel->SetWorldTransform(transform);
 
     if (this->Effects().m_mountTransitionEffect) {
-        this->m_mountTransitionSpellId = this->Effects().m_mountTransitionEffect->m_spellId;
+        this->SetMountTransitionSpellId(this->Effects().m_mountTransitionEffect->m_spellId);
     }
 }
 

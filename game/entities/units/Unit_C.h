@@ -20,6 +20,7 @@
 #include "game/entities/units/UnitEffects.h"
 #include "game/entities/units/UnitSound.h"
 #include "game/entities/units/UnitNamePlate.h"
+#include "game/entities/units/UnitMount.h"
 #include "game/entities/units/UnitThreats.h"
 #include "game/entities/units/UnitTint.h"
 #include "game/spells/SpellEnums.h"
@@ -297,14 +298,10 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     const CreatureSoundDataRec* m_soundDataOverride;
     const UnitBloodLevelsRec* m_bloodRec;
     UnitEffects* m_effects; // Port: the effects and the missiles it holds, null while it holds none
-    CM2Model* m_mountModel;
-    float m_mountScale;
+    UnitMount* m_mount; // Port: what it keeps of its mount, null on foot
     uint32_t m_virtualItemDisplayId [NUM_VIRTUAL_MONSTER_SLOTS];
     CGUnitVirtualItem m_virtualItem [NUM_VIRTUAL_MONSTER_SLOTS];
     uint32_t m_nextBreathCheckTime;
-    int32_t m_mountDisplayId;
-    const MountTransitionObject* m_mountTransitionObject;
-    uint32_t m_mountTransitionSpellId;
     uint32_t m_critterDisplayCreatureId;
     int32_t m_displayId;
     C3Vector m_groundNormal;
@@ -342,9 +339,6 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     float m_scriptedFacing;
     uint32_t m_lastTurnTimeMs;
     uint32_t m_lootableTime;
-    int32_t m_mountFootprintTextureId;
-    float m_mountFootprintLength;
-    float m_mountFootprintWidth;
     uint32_t unknown_0AE4 [3];
     C3Vector m_animEventPosition;
     uint32_t unknown_0B00 [3];
@@ -363,7 +357,6 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     WEAPONMODE m_sheatheState;
     TSGrowableArray<WOWGUID> m_chainSpellTargets;
     C3Vector m_chainSpellLocation;
-    int32_t m_mountAnimBehaviorId;
     int32_t m_animTier;
     int32_t m_splitBone;
     int32_t m_meleeAttackAnimId;
@@ -737,6 +730,16 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     C3Vector GetAttachmentPositionForEffect(uint32_t id, const C3Vector& offset, int32_t raw);
     bool GetFlashColor(uint32_t time, CImVector& color);
     UnitTint& MakeTint();
+    /** What the unit keeps of its mount; that of a unit on foot while it has none. Not to be kept across a call that may put it on foot. */
+    const UnitMount& Mount() const {
+        return this->m_mount ? *this->m_mount : s_noMount;
+    }
+    UnitMount& MakeMount();
+    void ReleaseMountIfOnFoot();
+    void SetMountDisplayId(int32_t displayId);
+    void SetMountAnimBehaviorId(int32_t animId);
+    void SetMountTransitionSpellId(uint32_t spellId);
+    static const UnitMount s_noMount;
     void ReleaseTint();
     BOOL IsFacingUnchangedSinceSent() const;
     bool ShouldKneelForLoot() const;

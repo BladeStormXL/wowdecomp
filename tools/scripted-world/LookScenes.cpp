@@ -338,13 +338,14 @@ static Kept KeptBy(const CGUnit_C* unit) {
     kept.ammo = unit->m_ammoModel;
     kept.ammoDisplay = unit->m_ammoDisplayId;
     kept.component = unit->m_characterComponent;
-    kept.mountDisplay = unit->m_mountDisplayId;
-    kept.mountModel = unit->m_mountModel;
-    // The scale of the last mount stays in a unit on foot, and is read only under a mount.
-    kept.mountScale = unit->m_mountModel ? unit->m_mountScale : 0.0f;
-    kept.mountAppears = unit->m_mountTransitionObject != nullptr;
-    kept.mountSpell = unit->m_mountTransitionSpellId;
-    kept.mountAnim = unit->m_mountAnimBehaviorId;
+    const UnitMount& mount = unit->Mount();
+    kept.mountDisplay = mount.m_displayId;
+    kept.mountModel = mount.m_model;
+    // The scale of a mount is read only under a mount.
+    kept.mountScale = mount.m_model ? mount.m_scale : 0.0f;
+    kept.mountAppears = mount.m_transitionObject != nullptr;
+    kept.mountSpell = mount.m_transitionSpellId;
+    kept.mountAnim = mount.m_animBehaviorId;
     kept.fadesByItself = unit->m_fade->m_proceduralFadeStart != 0;
     kept.skipsMountAlpha = unit->m_fade->m_skipMountAlpha;
     const UnitTint* tint = unit->m_tint;
@@ -444,9 +445,38 @@ static void CheckFades() {
     Fault(Ecs::BoxCount(Ecs::BOX_FADE) == objects, "%u boxes of fade in the world for %u objects", Ecs::BoxCount(Ecs::BOX_FADE), objects);
 }
 
+// Since when the server has each unit on foot: the entity it had then, and when the scene first saw its field empty.
+struct OnFoot {
+    uint64_t entity;
+    uint32_t since;
+};
+
+static std::map<uint64_t, OnFoot> s_onFoot;
+
+// A unit keeps something of its mount while the server gives it one. The scene gives no mount in another way, so a unit
+// the server has had on foot for three seconds keeps nothing; in between its mount may still be leaving.
+static int32_t MountNeeded(CGUnit_C* unit, bool inRange) {
+    uint64_t guid = unit->m_obj->m_guid.m_guid;
+
+    if (unit->m_unit->unitFieldMountdisplayid) {
+        s_onFoot.erase(guid);
+        return 1;
+    }
+
+    auto onFoot = s_onFoot.find(guid);
+
+    if (onFoot == s_onFoot.end() || onFoot->second.entity != unit->m_entity) {
+        s_onFoot[guid] = { unit->m_entity, SceneTime() };
+        return -1;
+    }
+
+    return SceneTime() - onFoot->second.since > 3000 ? 0 : -1;
+}
+
 // What must hold of the boxes of every object, in range or not. Only a fault is written.
 static void CheckBoxes() {
     CheckFades();
+    CheckBoxesOf(Ecs::BOX_MOUNT, "mount", [](CGUnit_C* unit) -> void* { return unit->m_mount; }, MountNeeded);
     CheckBoxesOf(Ecs::BOX_TINT, "tint", [](CGUnit_C* unit) -> void* { return unit->m_tint; }, FlashNeeded);
 }
 

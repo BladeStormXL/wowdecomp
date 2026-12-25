@@ -518,8 +518,8 @@ int32_t CGCamera::FinishLoadingTarget(CGObject_C* target) {
 
         float mountScale = scale;
 
-        if (unit->m_mountModel) {
-            mountScale = scale * unit->m_mountScale;
+        if (unit->Mount().m_model) {
+            mountScale = scale * unit->Mount().m_scale;
         }
 
         CM2Model* worldModel = unit->m_worldModel;
@@ -564,7 +564,7 @@ int32_t CGCamera::FinishLoadingTarget(CGObject_C* target) {
             sequence = ANIM_STAND;
         }
 
-        if (unit->m_mountModel) {
+        if (unit->Mount().m_model) {
             sequence = ANIM_MOUNT;
             attachment = MODEL_ATTACHMENT_ID::ATTACH_SHIELD;
         }
@@ -1604,7 +1604,7 @@ uint32_t CGCamera::IsBobbingAllowed(CGObject_C* target) {
         return 0;
     }
 
-    if (unit->IsJumping() || unit->m_mountModel || (unit->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI)) {
+    if (unit->IsJumping() || unit->Mount().m_model || (unit->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI)) {
         return 0;
     }
 
@@ -2009,7 +2009,7 @@ void CGCamera::UpdateMountHeightOrOffset(CGUnit_C* unit) {
         return;
     }
 
-    CM2Model* mount = unit->m_mountModel;
+    CM2Model* mount = unit->Mount().m_model;
 
     if (!mount || !mount->IsLoaded(0, 0) || !unit->m_worldModel || !unit->m_worldModel->IsLoaded(0, 0)) {
         return;

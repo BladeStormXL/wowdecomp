@@ -10237,7 +10237,7 @@ int32_t CGPlayer_C::UpdateMountedCollisionBox(float mountHeight, BOOL force) {
 
     float modelScale;
     float scale = this->GetScaledModelScale(displayInfo, modelData, &modelScale);
-    float height = this->m_mountScale * mountHeight + modelData->m_collisionHeight * 0.5f;
+    float height = this->Mount().m_scale * mountHeight + modelData->m_collisionHeight * 0.5f;
 
     if (height <= modelData->m_collisionHeight) {
         height = modelData->m_collisionHeight;

@@ -66,6 +66,7 @@ namespace Ecs {
         BOX_PASSENGER,  // what a unit is as a passenger, from its way in to the end of its way out
         BOX_EFFECTS,    // the effects and the missiles a unit holds
         BOX_TINT,       // the colour a unit flashes with, until the flash is over
+        BOX_MOUNT,      // what a unit keeps of its mount, until it is on foot again
         BOX_FADE,       // how opaque an object is and where its fade goes: every object has one, from its birth
         NUM_BOXES
     };

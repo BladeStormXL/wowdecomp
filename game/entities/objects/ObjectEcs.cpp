@@ -11,6 +11,7 @@
 #include "game/entities/units/UnitCombatRound.h"
 #include "game/entities/units/UnitSound.h"
 #include "game/entities/units/UnitNamePlate.h"
+#include "game/entities/units/UnitMount.h"
 #include "game/entities/units/UnitThreats.h"
 #include "game/entities/units/UnitTint.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
@@ -157,6 +158,11 @@ static void FreeBox(uint32_t box, void* data) {
         case Ecs::BOX_EFFECTS: {
             // The unit released its effects and deleted its missiles before: only the heads of the lists go.
             delete static_cast<UnitEffects*>(data);
+            break;
+        }
+        case Ecs::BOX_MOUNT: {
+            // The unit gave its reference on the model back before: only the memory goes.
+            delete static_cast<UnitMount*>(data);
             break;
         }
         case Ecs::BOX_FADE: {
