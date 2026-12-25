@@ -8,6 +8,7 @@
 #include "engine/storm/storm.h"
 #include "engine/math/C44Matrix.h"
 #include "engine/math/geometry/CAaBox.h"
+#include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/ChrRacesRec.h"
@@ -45,6 +46,26 @@ static const CGCorpseData& FieldsOf(const CGObject_C& object) {
 
 static const CorpseState& StateOf(const CGObject_C& object) {
     return static_cast<const CorpseState&>(*object.m_state);
+}
+
+// What the player chose. A corpse does not say its class.
+static CharacterPreferences PreferencesOf(const CGCorpseData& fields) {
+    CharacterPreferences preferences = {};
+    preferences.m_raceID = fields.Race();
+    preferences.m_sexID = fields.Sex();
+    preferences.m_skinID = fields.m_corpseFieldBytes1[3];
+    preferences.m_faceId = fields.m_corpseFieldBytes2[0];
+    preferences.m_hairStyleId = fields.m_corpseFieldBytes2[1];
+    preferences.m_hairColorId = fields.m_corpseFieldBytes2[2];
+    preferences.m_facialHairId = fields.m_corpseFieldBytes2[3];
+    return preferences;
+}
+
+// The model of who it was, or null. The choices of a player may ask for another body than the usual one.
+static const CreatureModelRow* ModelRowOf(const CGCorpseData& fields, const CreatureDisplayRow& display) {
+    const CreatureModelRow* model = CreatureLooks::ModelOf(display);
+    const bool player = model && fields.m_corpseFieldOwner && (model->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL);
+    return player ? CharacterChoices::BodyOf(fields.m_corpseFieldOwner.m_guid, PreferencesOf(fields), model) : model;
 }
 
 // ---- What hangs on it
@@ -229,13 +250,21 @@ static void LieDown(CM2Model* model, bool drowned) {
     model->SetBoneSequence(M2_KEY_BONE_NONE, drowned ? ANIM_DROWNED : ANIM_DEAD, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
 }
 
+static void Remake(CCharacterComponent& component);
+
+// It shows the choices of its player.
+static CharacterSubject SubjectOf(Corpse corpse) {
+    const WOWGUID owner = corpse.Fields().m_corpseFieldOwner;
+    return owner ? CharacterSubject{ CharacterSubject::Kind::Copy, owner.m_guid, corpse.Object(), &Remake } : CharacterSubject();
+}
+
 // The skin of who it was. A creature has the one of its display.
 static void MakeSkin(Corpse corpse) {
     CGObject_C* object = corpse.Object();
     const CGCorpseData& fields = corpse.Fields();
     CM2Model* model = object->m_worldModel;
     const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(fields.m_corpseFieldDisplayId);
-    const CreatureModelRow* modelData = displayInfo ? CreatureLooks::ModelOf(*displayInfo) : nullptr;
+    const CreatureModelRow* modelData = displayInfo ? ModelRowOf(fields, *displayInfo) : nullptr;
 
     if (fields.IsBones()) {
         return;
@@ -250,13 +279,8 @@ static void MakeSkin(Corpse corpse) {
     corpse.State().m_component = component;
 
     ComponentData data;
-    data.preferences.m_raceID = fields.Race();
-    data.preferences.m_sexID = fields.Sex();
-    data.preferences.m_skinID = fields.m_corpseFieldBytes1[3];
-    data.preferences.m_faceId = fields.m_corpseFieldBytes2[0];
-    data.preferences.m_hairStyleId = fields.m_corpseFieldBytes2[1];
-    data.preferences.m_hairColorId = fields.m_corpseFieldBytes2[2];
-    data.preferences.m_facialHairId = fields.m_corpseFieldBytes2[3];
+    data.preferences = PreferencesOf(fields);
+    data.subject = SubjectOf(corpse);
     data.model2 = model;
     model->m_refCount++;
 
@@ -307,6 +331,42 @@ static void Dress(Corpse corpse) {
     }
 }
 
+// The choices of the player ask for another body: the model is made again.
+static void Remake(CCharacterComponent& component) {
+    Corpse corpse = Corpse::From(static_cast<CGObject_C*>(component.m_data.subject.owner));
+    CGObject_C* object = corpse.Object();
+    const char* fileName;
+    CM2Model* model = object->GetModelFileName(&fileName) ? World::s_m2Scene->CreateModel(fileName, 0) : nullptr;
+
+    if (!model) {
+        return;
+    }
+
+    RemoveLootEffect(corpse);
+    FreeComponent(corpse.State());
+
+    if (object->m_worldObject) {
+        World::ObjectDestroy(object->m_worldObject);
+        object->m_worldObject = nullptr;
+    }
+
+    object->SetModel(model);
+    model->Release();
+    object->AddWorldObject();
+    corpse.State().m_groundNormalKnown = false;
+    MakeSkin(corpse);
+    LieDown(object->m_worldModel, corpse.State().m_drowned);
+    Dress(corpse);
+
+    if (corpse.Fields().IsLootable()) {
+        ShowLootEffect(corpse);
+    }
+
+    if (corpse.State().m_component) {
+        corpse.State().m_component->RenderPrep(1);
+    }
+}
+
 void Corpses::PostInit(Corpse corpse, uint32_t time, const CClientObjCreate& create, bool reenable) {
     CGObject_C* object = corpse.Object();
     CorpseState& state = corpse.State();
@@ -341,6 +401,10 @@ static void Disable(CGObject_C& object) {
     Corpse corpse = Corpse::From(&object);
     corpse.State().m_place.m_link.Unlink();
 
+    if (CCharacterComponent* component = corpse.State().m_component) {
+        component->Follow({});
+    }
+
     if (IsOwn(corpse)) {
         CGGameUI::SetActiveCorpse(WOWGUID());
     }
@@ -359,6 +423,10 @@ static void Reenable(CGObject_C& object) {
 
     if (object.m_worldModel) {
         object.AddWorldObject();
+    }
+
+    if (CCharacterComponent* component = corpse.State().m_component) {
+        component->Follow(SubjectOf(corpse));
     }
 
     if (IsOwn(corpse)) {
@@ -441,7 +509,7 @@ static int32_t GetModelFileName(const CGObject_C& object, const char** name) {
         return 0;
     }
 
-    const CreatureModelRow* model = CreatureLooks::ModelOf(*display);
+    const CreatureModelRow* model = ModelRowOf(fields, *display);
 
     if (!model) {
         SysMsgPrintf(SYSMSG_WARNING, SYSMSG_FILTER_MODELS, "INVALIDPLAYERMODELRECORD|%d|%d|%d", display->modelId, fields.Race(), fields.Sex());

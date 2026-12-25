@@ -28,10 +28,12 @@
 #include "engine/math/C33Matrix.h"
 #include "engine/math/cmath.h"
 #include "engine/math/crandom.h"
+#include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/data/cache/CreatureStats_C.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/db/DBClient.h"
+#include "game/data/tables/CharacterLooks.h"
 #include "game/data/tables/CreatureLooks.h"
 #include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/AreaGroupRec.h"
@@ -99,7 +101,6 @@
 #include "engine/math/geometry/CAaSphere.h"
 #include "third-party/zlib/zlib.h"
 #include "game/data/cache/GameObjectStats_C.h"
-#include "game/data/records/CreatureDisplayInfoExtraRec.h"
 #include "game/data/records/CreatureFamilyRec.h"
 #include "game/data/records/EnvironmentalDamageRec.h"
 #include "game/data/records/MapRec.h"
@@ -920,13 +921,13 @@ void CGUnit_C::UpdateDisplay(uint32_t now) {
 }
 
 static float GetExtraDisplayScale(const CreatureDisplayRow* displayInfo) {
-    CreatureDisplayInfoExtraRec* extra = g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->extendedDisplayInfoId);
+    const CreatureExtraRow* extra = CreatureLooks::ExtraOf(displayInfo);
 
     if (!extra) {
         return 1.0f;
     }
 
-    ChrRacesRec* race = g_chrRacesDB.GetRecord(extra->m_DisplayRaceID);
+    ChrRacesRec* race = g_chrRacesDB.GetRecord(extra->raceId);
 
     if (!race) {
         return 1.0f;
@@ -934,7 +935,7 @@ static float GetExtraDisplayScale(const CreatureDisplayRow* displayInfo) {
 
     int32_t displayId = 0;
 
-    switch (extra->m_DisplaySexID) {
+    switch (extra->sexId) {
         case UNITSEX_MALE: {
             displayId = race->m_MaleDisplayId;
             break;
@@ -1057,12 +1058,7 @@ BOOL CGUnit_C::IsDeadOrAttachmentDying() {
 }
 
 int32_t CGUnit_C::DisplayInfoNeedsUpdate() {
-    int32_t displayId = this->m_appearance->m_displayId;
-
-    if (!displayId || this->m_unit->unitFieldNativedisplayid != this->m_unit->unitFieldDisplayid) {
-        displayId = this->m_unit->unitFieldDisplayid;
-    }
-
+    const int32_t displayId = this->GetLookId();
     const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(displayId);
 
     if (!displayInfo) {
@@ -1074,7 +1070,7 @@ int32_t CGUnit_C::DisplayInfoNeedsUpdate() {
         return 0;
     }
 
-    if (displayInfo->extendedDisplayInfoId == this->m_appearance->m_displayInfo->extendedDisplayInfoId && CreatureLooks::ModelOf(*displayInfo) == this->m_appearance->m_modelData) {
+    if (displayInfo->extendedDisplayInfoId == this->m_appearance->m_displayInfo->extendedDisplayInfoId && this->ModelOfLook(*displayInfo) == this->m_appearance->m_modelData) {
         const CreatureDisplayRow* stockDisplay = CreatureLooks::Stock(displayInfo);
         return g_creatureSoundDataDB.GetRecord(stockDisplay ? stockDisplay->soundId : 0) != this->m_appearance->m_soundData;
     }
@@ -5828,14 +5824,6 @@ bool CGUnit_C::IsStandStateSplitBody() const {
     return result;
 }
 
-const char* CGUnit_C::GetDisplayBakeName() const {
-    if (this->m_appearance->m_displayInfoExtra) {
-        return this->m_appearance->m_displayInfoExtra->m_BakeName;
-    }
-
-    return nullptr;
-}
-
 const char* CGUnit_C::GetPortraitTextureName() const {
     if (this->m_appearance->m_displayInfo) {
         return this->m_appearance->m_displayInfo->portraitTextureName;
@@ -6229,7 +6217,7 @@ UNITSTANDSTATE CGUnit_C::GetClientStandState() const {
 }
 
 BOOL CGUnit_C::HasBakedNpcTexture() const {
-    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->m_flags & CreatureDisplayInfoExtraRec::EXTRA_FLAGS::HAS_BAKED_TEXTURE)) {
+    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->flags & CreatureExtraRow::FLAGS::HAS_BAKED_TEXTURE)) {
         return TRUE;
     }
 
@@ -6238,7 +6226,7 @@ BOOL CGUnit_C::HasBakedNpcTexture() const {
 
 uint32_t CGUnit_C::GetDisplayRace() const {
     if (this->m_appearance->m_displayInfoExtra) {
-        return this->m_appearance->m_displayInfoExtra->m_DisplayRaceID;
+        return this->m_appearance->m_displayInfoExtra->raceId;
     }
 
     return this->m_unit->raceID;
@@ -6246,7 +6234,7 @@ uint32_t CGUnit_C::GetDisplayRace() const {
 
 UNIT_SEX CGUnit_C::GetDisplaySex() const {
     if (this->m_appearance->m_displayInfoExtra) {
-        return static_cast<UNIT_SEX>(this->m_appearance->m_displayInfoExtra->m_DisplaySexID);
+        return static_cast<UNIT_SEX>(this->m_appearance->m_displayInfoExtra->sexId);
     }
 
     return static_cast<UNIT_SEX>(this->m_unit->sex);
@@ -6685,7 +6673,7 @@ const CreatureModelRow* CGUnit_C::GetModelData() const {
         return nullptr;
     }
 
-    const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
+    const CreatureModelRow* modelData = this->ModelOfLook(*displayInfo);
 
     if (!modelData) {
         SysMsgPrintf(SYSMSG_WARNING, SYSMSG_FILTER_MODELS, "INVALIDDISPLAYMODELRECORD|%d|%d", displayInfo->modelId, displayInfo->id);
@@ -6743,7 +6731,7 @@ BOOL CGUnit_C::UsesNpcBakedTexture() const {
         return FALSE;
     }
 
-    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->m_flags & CreatureDisplayInfoExtraRec::EXTRA_FLAGS::HAS_BAKED_TEXTURE)) {
+    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->flags & CreatureExtraRow::FLAGS::HAS_BAKED_TEXTURE)) {
         return TRUE;
     }
 
@@ -6842,7 +6830,7 @@ BOOL CGUnit_C::IsControlledByViewer() const {
 }
 
 BOOL CGUnit_C::CanEquipItemsInThisForm() const {
-    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->m_flags & CreatureDisplayInfoExtraRec::EXTRA_FLAGS::HAS_BAKED_TEXTURE)) {
+    if ((this->m_obj->m_type & TYPE_PLAYER) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && this->m_appearance->m_displayInfoExtra && (this->m_appearance->m_displayInfoExtra->flags & CreatureExtraRow::FLAGS::HAS_BAKED_TEXTURE)) {
         return TRUE;
     }
 
@@ -6861,7 +6849,7 @@ BOOL CGUnit_C::CanEquipItemsInThisForm() const {
 
 uint32_t CGUnit_C::GetVoiceSex() const {
     if (this->m_appearance->m_displayInfoExtra) {
-        return this->m_appearance->m_displayInfoExtra->m_DisplaySexID;
+        return this->m_appearance->m_displayInfoExtra->sexId;
     }
 
     if (this->m_obj->m_type & TYPE_PLAYER) {
@@ -8028,7 +8016,7 @@ bool CGUnit_C::CanCurrentFormMount() const {
     }
 
     const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(this->m_unit->unitFieldDisplayid);
-    CreatureDisplayInfoExtraRec* extra = displayInfo ? g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->extendedDisplayInfoId) : nullptr;
+    const CreatureExtraRow* extra = CreatureLooks::ExtraOf(displayInfo);
 
     if (!extra) {
         return false;
@@ -8042,7 +8030,7 @@ bool CGUnit_C::CanCurrentFormMount() const {
         }
     }
 
-    ChrRacesRec* race = g_chrRacesDB.GetRecord(extra->m_DisplayRaceID);
+    ChrRacesRec* race = g_chrRacesDB.GetRecord(extra->raceId);
     return race && (race->m_flags & ChrRacesRec::RACE_FLAGS::CAN_MOUNT);
 }
 
@@ -9176,12 +9164,7 @@ void CGUnit_C::OnCollideFalling() {
 }
 
 void CGUnit_C::RefreshDataPointers() {
-    int32_t displayId = this->m_appearance->m_displayId;
-
-    if (!displayId || this->m_unit->unitFieldNativedisplayid != this->m_unit->unitFieldDisplayid) {
-        displayId = this->m_unit->unitFieldDisplayid;
-    }
-
+    const int32_t displayId = this->GetLookId();
     this->m_appearance->m_displayInfo = CreatureLooks::FindDisplay(displayId);
 
     if (!this->m_appearance->m_displayInfo) {
@@ -9192,15 +9175,15 @@ void CGUnit_C::RefreshDataPointers() {
     STORM_ASSERT(m_appearance->m_displayInfo);
 
     const CreatureDisplayRow* displayInfo = this->m_appearance->m_displayInfo;
-    this->m_appearance->m_displayInfoExtra = g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->extendedDisplayInfoId);
+    this->m_appearance->m_displayInfoExtra = CreatureLooks::ExtraOf(displayInfo);
 
-    // The race and the sex of the row are indexes into the tables of the looks of characters: a row that names a
-    // race the client has no row for, or a sex it does not know, is taken as no row.
-    if (this->m_appearance->m_displayInfoExtra && (!g_chrRacesDB.GetRecord(this->m_appearance->m_displayInfoExtra->m_DisplayRaceID) || this->m_appearance->m_displayInfoExtra->m_DisplaySexID >= UNITSEX_NONE || this->m_appearance->m_displayInfoExtra->m_DisplaySexID < 0)) {
+    // The race and the sex of a 3.3.5 row are indexes into the tables of the looks of characters: a row that names a
+    // race the client has no row for, or a sex it does not know, is taken as no row. Those of a newer row have a model.
+    if (this->m_appearance->m_displayInfoExtra && !CreatureLooks::IsNewer(*this->m_appearance->m_displayInfoExtra) && (!g_chrRacesDB.GetRecord(this->m_appearance->m_displayInfoExtra->raceId) || this->m_appearance->m_displayInfoExtra->sexId >= UNITSEX_NONE)) {
         this->m_appearance->m_displayInfoExtra = nullptr;
     }
 
-    const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
+    const CreatureModelRow* modelData = this->ModelOfLook(*displayInfo);
     this->m_appearance->m_modelData = modelData;
     STORM_ASSERT(m_appearance->m_modelData);
 
@@ -9249,6 +9232,8 @@ void CGUnit_C::RefreshDataPointers() {
     }
 }
 
+static CharacterSubject SubjectOf(CGUnit_C& player);
+
 void CGUnit_C::InitializeActivePlayerComponent() {
     CCharacterComponent* component = CCharacterComponent::m_activePlayerComponent;
 
@@ -9260,6 +9245,7 @@ void CGUnit_C::InitializeActivePlayerComponent() {
         this->SetCharacterModel(CCharacterComponent::m_activePlayerComponent->m_data.model2);
         this->m_appearance->m_characterComponent = component;
         CCharacterComponent::m_activePlayerComponent = nullptr;
+        component->Follow(SubjectOf(*this));
     } else {
         CCharacterComponent::FreeComponent(CCharacterComponent::m_activePlayerComponent);
         CCharacterComponent::m_activePlayerComponent = nullptr;
@@ -9310,6 +9296,7 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
 
     if ((create.updateFlags & OBJECT_UPDATE_FLAGS::UPDATEFLAG_SELF) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && CGPlayer_C::s_displayId == this->m_unit->unitFieldDisplayid && this->m_appearance->m_characterComponent) {
         this->m_clientFlags &= ~(UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_MIRROR_IMAGE_DATA_PENDING | UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING);
+        this->m_appearance->m_characterComponent->Follow(SubjectOf(*this));
         static_cast<CGPlayer_C*>(this)->RefreshVisibleItems();
     } else {
         if (this->m_appearance->m_characterComponent) {
@@ -9797,6 +9784,11 @@ CGUnit_C::~CGUnit_C() {
         // The parts of the character outlive the unit: they are handed on here, and the box that still names them frees
         // nothing but itself.
         CCharacterComponent::m_activePlayerComponent = this->m_appearance->m_characterComponent;
+
+        if (CCharacterComponent::m_activePlayerComponent) {
+            CCharacterComponent::m_activePlayerComponent->Follow({});
+        }
+
         CGPlayer_C::s_displayId = this->m_unit->unitFieldDisplayid;
     } else {
         this->FreeComponent();
@@ -9903,6 +9895,12 @@ CGUnit_C::~CGUnit_C() {
 
 void CGUnit_C::Disable() {
     CGObject_C::Disable();
+
+    // A player kept aside is not there for its choices. It takes them again when it comes back.
+    if (this->m_appearance->m_characterComponent) {
+        this->m_appearance->m_characterComponent->Follow({});
+    }
+
     CMissileCollision::RemoveUnitFromSystem(this);
 
     VehicleRec* vehicleRec = this->m_vehicle ? this->m_vehicle->m_vehicleRec : nullptr;
@@ -13236,12 +13234,56 @@ void CGUnit_C::SetLocalClientControl(bool control) {
     }
 }
 
+static CharacterPreferences PreferencesOf(const CGPlayer_C& player) {
+    CharacterPreferences preferences;
+    preferences.m_raceID = player.m_unit->raceID;
+    preferences.m_sexID = player.m_unit->sex;
+    preferences.m_classId = player.m_unit->classId;
+    preferences.m_skinID = player.m_player->skinID;
+    preferences.m_faceId = player.m_player->faceID;
+    preferences.m_hairStyleId = player.m_player->hairStyleID;
+    preferences.m_hairColorId = player.m_player->hairColorID;
+    preferences.m_facialHairId = player.m_player->facialHairStyleID;
+    return preferences;
+}
+
+const CreatureModelRow* CGUnit_C::ModelOfLook(const CreatureDisplayRow& display) const {
+    const CreatureModelRow* model = CreatureLooks::ModelOf(display);
+
+    // A player that looks like a creature has the model of that creature.
+    if (!(this->m_obj->m_type & TYPE_PLAYER) || !model || !(model->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) || display.extendedDisplayInfoId) {
+        return model;
+    }
+
+    return CharacterChoices::BodyOf(this->m_obj->m_guid.m_guid, PreferencesOf(*static_cast<const CGPlayer_C*>(this)), model);
+}
+
+/// Another body: the model is read, and the character is dressed at once, for it not to be missing in between.
+static void RemakeUnit(CCharacterComponent& component) {
+    CGUnit_C* unit = static_cast<CGUnit_C*>(component.m_data.subject.owner);
+    unit->UpdateDisplayInfo(1);
+
+    if (unit->m_worldModel && unit->m_worldModel->EnsureInitialized() && unit->InitializeComponent() && unit->m_appearance->m_characterComponent) {
+        unit->m_appearance->m_characterComponent->RenderPrep(1);
+    }
+}
+
+/// The frames of the interface have copies of the model as it was.
+static void ShowUnitInFrames(CCharacterComponent& component) {
+    UpdateModelForUI(static_cast<const CGUnit_C*>(component.m_data.subject.owner)->m_obj->m_guid, UI_MODEL_UPDATE_ALL);
+}
+
+/// A player in the world follows its choices.
+static CharacterSubject SubjectOf(CGUnit_C& player) {
+    return { CharacterSubject::Kind::Itself, player.m_obj->m_guid.m_guid, &player, &RemakeUnit, &ShowUnitInFrames };
+}
+
 int32_t CGUnit_C::InitializeExtendedDisplay(CGPlayer_C* player, BOOL hasDisplayInfo) {
     ComponentData data;
 
     if (hasDisplayInfo) {
-        data.preferences.m_raceID = this->m_appearance->m_displayInfoExtra->m_DisplayRaceID;
-        data.preferences.m_sexID = this->m_appearance->m_displayInfoExtra->m_DisplaySexID;
+        data.preferences.m_raceID = this->m_appearance->m_displayInfoExtra->raceId;
+        data.preferences.m_sexID = this->m_appearance->m_displayInfoExtra->sexId;
     } else {
         data.preferences.m_raceID = this->m_unit->raceID;
         data.preferences.m_sexID = this->m_unit->sex;
@@ -13256,27 +13298,17 @@ int32_t CGUnit_C::InitializeExtendedDisplay(CGPlayer_C* player, BOOL hasDisplayI
         data.preferences.m_hairColorId = player->m_player->hairColorID;
         data.preferences.m_facialHairId = player->m_player->facialHairStyleID;
     } else {
-        data.preferences.m_skinID = this->m_appearance->m_displayInfoExtra->m_SkinID;
-        data.preferences.m_faceId = this->m_appearance->m_displayInfoExtra->m_FaceID;
-        data.preferences.m_hairStyleId = this->m_appearance->m_displayInfoExtra->m_HairStyleID;
-        data.preferences.m_hairColorId = this->m_appearance->m_displayInfoExtra->m_HairColorID;
-        data.preferences.m_facialHairId = this->m_appearance->m_displayInfoExtra->m_FacialHairID;
+        const bool dressed = data.SetCreature(*this->m_appearance->m_displayInfoExtra);
 
-        if (!CGPlayer_C::IsXRayVisionActive() || !this->UsesNpcBakedTexture()) {
-            if (!this->m_appearance->m_displayInfoExtra) {
-                return 0;
-            }
-
-            const char* textureName = this->m_appearance->m_displayInfoExtra->m_BakeName;
-            STORM_ASSERT(textureName);
-
-            if (!textureName || !*textureName) {
-                return 0;
-            }
-
-            data.flags |= ComponentData::DATA_FLAGS::NPC_SKIN;
-            SStrPrintf(data.npcSkinTexture, sizeof(data.npcSkinTexture), "%s%s", "Textures\\BakedNpcTextures\\", textureName);
+        if (CGPlayer_C::IsXRayVisionActive() && this->UsesNpcBakedTexture()) {
+            data.flags &= ~ComponentData::DATA_FLAGS::NPC_SKIN;
+        } else if (!dressed) {
+            return 0;
         }
+    }
+
+    if (player && !hasDisplayInfo) {
+        data.subject = SubjectOf(*this);
     }
 
     data.model2 = this->m_worldModel;
@@ -13349,6 +13381,14 @@ static void SettleLookLater(WOWGUID guid) {
     }
 }
 
+int32_t CGUnit_C::GetLookId() const {
+    if (!this->m_appearance->m_displayId || this->m_unit->unitFieldNativedisplayid != this->m_unit->unitFieldDisplayid) {
+        return this->m_unit->unitFieldDisplayid;
+    }
+
+    return this->m_appearance->m_displayId;
+}
+
 bool CGUnit_C::SettleLook() {
     const CreatureDisplayRow* display = this->m_appearance->m_displayInfo;
     const CreatureModelRow* model = this->m_appearance->m_modelData;
@@ -13362,9 +13402,9 @@ bool CGUnit_C::SettleLook() {
     }
 
     // The model the unit loaded is no longer the one of its look: it takes its look again.
-    const CreatureLook look = CreatureLooks::Find(static_cast<int32_t>(display->id));
+    const CreatureLook look = CreatureLooks::Find(this->GetLookId());
 
-    if (look && look.model != model) {
+    if (look && this->ModelOfLook(*look.display) != model) {
         this->UpdateDisplayInfo(1);
     }
 
@@ -13402,12 +13442,22 @@ int32_t CGUnit_C::InitializeComponent() {
         }
     } else if ((this->m_obj->m_type & TYPE_PLAYER) && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL)) {
         this->InitializeExtendedDisplay(static_cast<CGPlayer_C*>(this), 0);
+    } else if (const CharacterModelRow* character = CharacterLooks::OfFile(this->m_worldModel->m_shared->m_fileName)) {
+        // A creature that is a character of a newer model with nothing said of it: such a model shows nothing without
+        // the choices, and takes the first ones.
+        ComponentData data;
+        data.preferences.m_raceID = CharacterLooks::RaceOf(*character);
+        data.preferences.m_sexID = character->sexId;
+        data.model2 = this->m_worldModel;
+        data.model2->m_refCount++;
+        this->m_appearance->m_characterComponent = CCharacterComponent::AllocComponent();
+        this->m_appearance->m_characterComponent->Init(&data, nullptr);
     }
 
     if (!(this->m_obj->m_type & TYPE_PLAYER) || !static_cast<CGPlayer_C*>(this)->RefreshVisibleItems()) {
         if ((!CGPlayer_C::IsXRayVisionActive() || !this->UsesNpcBakedTexture()) && this->m_appearance->m_characterComponent && this->m_appearance->m_displayInfoExtra) {
-            for (uint32_t i = 0; i < NUM_CREATURE_DISPLAY_EXTRA_ITEMS; i++) {
-                int32_t displayId = this->m_appearance->m_displayInfoExtra->m_NPCItemDisplay[i];
+            for (uint32_t i = 0; i < CreatureExtraRow::ITEMS; i++) {
+                int32_t displayId = this->m_appearance->m_displayInfoExtra->items[i];
 
                 if (displayId) {
                     this->m_appearance->m_characterComponent->AddItem(static_cast<ITEM_SLOT>(i), displayId, 0);
@@ -17567,7 +17617,7 @@ void CGUnit_C::RefreshComponentItem(int32_t slot) {
         }
     } else if (this->m_appearance->m_characterComponent && this->m_appearance->m_displayInfoExtra) {
         this->m_appearance->m_characterComponent->RemoveItem(static_cast<ITEM_SLOT>(slot));
-        int32_t displayId = this->m_appearance->m_displayInfoExtra->m_NPCItemDisplay[slot];
+        int32_t displayId = this->m_appearance->m_displayInfoExtra->items[slot];
 
         if (displayId) {
             this->m_appearance->m_characterComponent->AddItem(static_cast<ITEM_SLOT>(slot), displayId, 0);
@@ -20979,7 +21029,7 @@ CM2Model* CGUnit_C::CreateItemModel(uint32_t displayId, uint32_t inventoryType, 
     char fileName[260];
 
     if (inventoryType == INVTYPE_HEAD) {
-        int32_t sex = this->m_appearance->m_displayInfoExtra ? this->m_appearance->m_displayInfoExtra->m_DisplaySexID : this->m_unit->sex;
+        int32_t sex = this->m_appearance->m_displayInfoExtra ? this->m_appearance->m_displayInfoExtra->sexId : this->m_unit->sex;
         ChrRacesRec* race = g_chrRacesDB.GetRecord(sex);
 
         if (!race) {
@@ -22939,34 +22989,20 @@ void CGUnit_C::OnReceiveMirrorImageDataFromServer(CDataStore* msg) {
             }
         }
     } else if (this->m_appearance->m_displayInfoExtra) {
-        const char* textureName = this->GetDisplayBakeName();
-        STORM_ASSERT(textureName);
-
-        if (!textureName || !*textureName) {
+        if (!data.SetCreature(*this->m_appearance->m_displayInfoExtra)) {
             return;
         }
 
         this->m_appearance->m_characterComponent = CCharacterComponent::AllocComponent();
-
-        const CreatureDisplayInfoExtraRec* extra = this->m_appearance->m_displayInfoExtra;
-        data.preferences.m_raceID = extra->m_DisplayRaceID;
-        data.preferences.m_sexID = extra->m_DisplaySexID;
         data.preferences.m_classId = 0;
-        data.preferences.m_skinID = extra->m_SkinID;
-        data.preferences.m_faceId = extra->m_FaceID;
-        data.preferences.m_hairStyleId = extra->m_HairStyleID;
-        data.preferences.m_hairColorId = extra->m_HairColorID;
-        data.flags |= ComponentData::DATA_FLAGS::NPC_SKIN;
-        data.preferences.m_facialHairId = extra->m_FacialHairID;
-        SStrPrintf(data.npcSkinTexture, sizeof(data.npcSkinTexture), "%s%s", "Textures\\BakedNpcTextures\\", textureName);
         data.model2 = this->m_worldModel;
         STORM_ASSERT(data.model2);
         data.model2->m_refCount++;
         this->m_appearance->m_characterComponent->Init(&data, nullptr);
 
         if (this->m_appearance->m_characterComponent && this->m_appearance->m_displayInfoExtra) {
-            for (uint32_t i = 0; i < NUM_CREATURE_DISPLAY_EXTRA_ITEMS; i++) {
-                int32_t itemDisplay = this->m_appearance->m_displayInfoExtra->m_NPCItemDisplay[i];
+            for (uint32_t i = 0; i < CreatureExtraRow::ITEMS; i++) {
+                int32_t itemDisplay = this->m_appearance->m_displayInfoExtra->items[i];
 
                 if (itemDisplay) {
                     this->m_appearance->m_characterComponent->AddItem(static_cast<ITEM_SLOT>(i), itemDisplay, 0);

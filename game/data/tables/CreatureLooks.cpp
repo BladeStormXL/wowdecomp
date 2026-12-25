@@ -13,6 +13,7 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/ModelFilePrograms.h"
 #include "engine/services/WorldFileNames.h"
+#include "game/data/tables/CharacterLooks.h"
 #include "game/data/tables/ClientTables.h"
 
 // See CreatureLooks.h.
@@ -55,12 +56,6 @@ size_t PlaceOf(const CreatureModelRow& model) {
     return rows.size();
 }
 
-/// Whether a model is one of the newer file that was seen not to be drawn on this map.
-bool IsNotDrawn(const CreatureModelRow& model) {
-    const size_t at = PlaceOf(model);
-    return at < s_drawn.size() && s_drawn[at] == Drawn::No;
-}
-
 const CreatureDisplayRow* NewerDisplay(uint32_t id);
 const CreatureDisplayRow* StockDisplay(uint32_t id);
 
@@ -78,7 +73,7 @@ CreatureLook FindOwn(uint32_t id) {
 
     // The way back: a newer model that is not drawn on this map leaves the id to the 3.3.5 row, where that row has a
     // model of its own to show.
-    if (ofNewer && ofStock && IsNotDrawn(*ofNewer.model) && !IsNotDrawn(*ofStock.model)) {
+    if (ofNewer && ofStock && CreatureLooks::IsNotDrawn(*ofNewer.model) && !CreatureLooks::IsNotDrawn(*ofStock.model)) {
         return ofStock;
     }
 
@@ -141,8 +136,12 @@ const CreatureDisplayRow* StockDisplay(uint32_t id) {
 const CreatureDisplayRow* NewerDisplay(uint32_t id) {
     const CreatureDisplayRow* row = g_creatureDisplayTable.FindOf(SourceKind::Modern, id);
 
-    if (!row || row->extendedDisplayInfoId) {
-        return nullptr;
+    if (!row) {
+        return CharacterLooks::DisplayOfRace(id);
+    }
+
+    if (row->extendedDisplayInfoId) {
+        return CreatureLooks::ExtraOf(row) ? row : nullptr;
     }
 
     // A look the 3.3.5 file dresses like a character: its newer row has nothing to dress it with.
@@ -197,7 +196,9 @@ void FinishDisplays(const Formats::FileNames& names) {
         }
 
         if (row.extendedDisplayInfoId) {
-            LeaveOut("looks of the newer file made like the character of a player, from tables the client does not read", row.id);
+            if (!CreatureLooks::ExtraOf(&row)) {
+                LeaveOut("looks of the newer file made like the character of a player, whose own row or whose race the newer files do not have", row.id);
+            }
         } else if (const CreatureDisplayRow* stock = g_creatureDisplayTable.FindOf(SourceKind::Stock, row.id); stock && stock->extendedDisplayInfoId) {
             LeaveOut("looks of the newer file that the 3.3.5 file dresses like the character of a player: the 3.3.5 row is the look", row.id);
         } else if (!CreatureLooks::ModelOf(row)) {
@@ -221,6 +222,7 @@ void ListGeosets() {
 } // namespace
 
 void CreatureLooks::Load() {
+    CharacterLooks::Load();
     s_texts.clear();
     s_leftOut.clear();
     s_firstId = -1;
@@ -240,6 +242,7 @@ void CreatureLooks::Load() {
     if (newerModels || newerDisplays) {
         const Formats::FileNames& names = WorldFileNames::All();
         FinishModels(names);
+        CharacterLooks::FinishModels();
         FinishDisplays(names);
         ConsoleWriteA("Creatures: %u models and %u looks are read from the newer files", DEFAULT_COLOR, newerModels, newerDisplays);
     }
@@ -343,6 +346,11 @@ CreatureLooks::Watched CreatureLooks::Watch(const CreatureModelRow& model, const
     return Watched::Settled;
 }
 
+bool CreatureLooks::IsNotDrawn(const CreatureModelRow& model) {
+    const size_t at = PlaceOf(model);
+    return at < s_drawn.size() && s_drawn[at] == Drawn::No;
+}
+
 void CreatureLooks::ForgetMap() {
     s_drawn.clear();
     s_notDrawn.clear();
@@ -382,7 +390,38 @@ const CreatureDisplayRow* CreatureLooks::Stock(const CreatureDisplayRow* display
         return display;
     }
 
-    return s_newerAlone ? nullptr : StockDisplay(display->id);
+    if (s_newerAlone) {
+        return nullptr;
+    }
+
+    if (const CreatureDisplayRow* stock = StockDisplay(display->id)) {
+        return stock;
+    }
+
+    // A character of a newer model: the look the 3.3.5 file of races gives its race.
+    const CreatureModelRow* model = ModelOf(*display);
+    const CharacterModelRow* character = model && IsNewer(*model) ? CharacterLooks::OfFile(model->modelName) : nullptr;
+    const uint32_t ofRace = character ? CharacterLooks::StockDisplayOf(*character) : 0;
+    return ofRace ? StockDisplay(ofRace) : nullptr;
+}
+
+const CreatureExtraRow* CreatureLooks::ExtraOf(const CreatureDisplayRow* display) {
+    if (!display || display->extendedDisplayInfoId <= 0) {
+        return nullptr;
+    }
+
+    const uint32_t id = static_cast<uint32_t>(display->extendedDisplayInfoId);
+
+    if (!IsNewer(*display)) {
+        return g_creatureExtraTable.FindOf(SourceKind::Stock, id);
+    }
+
+    const CreatureExtraRow* extra = g_creatureExtraTable.FindOf(SourceKind::Modern, id);
+    return extra && CharacterLooks::Find(extra->raceId, extra->sexId) ? extra : nullptr;
+}
+
+bool CreatureLooks::IsNewer(const CreatureExtraRow& extra) {
+    return g_creatureExtraTable.KindOf(extra) == SourceKind::Modern;
 }
 
 const CreatureModelRow* CreatureLooks::Stock(const CreatureDisplayRow* display, const CreatureModelRow* model) {

@@ -589,7 +589,7 @@ void Script::When(const char* text, std::function<bool()> test, uint32_t timeout
 
 static ArgumentEntry s_list("list");
 
-void StepsEnterWorld(Script& script) {
+void StepsLogin(Script& script) {
     script.When("the login screen is there: log in", AtLogin, 120000, [] {
         LinkInstallLogin();
 
@@ -601,6 +601,14 @@ void StepsEnterWorld(Script& script) {
         CGlueMgr::m_acceptedEULA = 1;
         RunLua("DefaultServerLogin('SCRIPT', 'x')");
     });
+}
+
+void StepsEnterWorld(Script& script) {
+    StepsLogin(script);
+    StepsEnterWorldFromList(script);
+}
+
+void StepsEnterWorldFromList(Script& script) {
     if (const uint32_t stay = atoi(Option("list", "0"))) {
         script.When("the character list is there: stay", AtCharacterList, 60000, [] {
             RunLua("SelectCharacter(1)");

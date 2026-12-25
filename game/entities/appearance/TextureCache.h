@@ -26,6 +26,9 @@ void TextureCacheDestroyTexture(HTEXTURECACHE handle);
  */
 bool TextureCacheGetPixels(HTEXTURECACHE handle, uint32_t mipLevel, uint32_t firstRow, uint32_t rowCount, std::vector<C4Pixel>& pixels);
 int32_t TextureCacheGetInfo(HTEXTURECACHE handle, TCTEXTUREINFO& info, BOOL wait);
+/** The bytes of the file, whole. Null while it is read and when it cannot be. */
+const void* TextureCacheGetFile(HTEXTURECACHE handle, uint32_t& size);
+const char* TextureCacheGetFileName(HTEXTURECACHE handle);
 void* TextureCacheGetMip(HTEXTURECACHE handle, uint32_t mipLevel);
 BlpPalPixel* TextureCacheGetPal(HTEXTURECACHE handle);
 int32_t TextureCacheHasMips(HTEXTURECACHE handle);

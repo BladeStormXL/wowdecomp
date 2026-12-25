@@ -9,6 +9,7 @@
 #include "engine/models/M2Shared.h"
 #include "engine/storm/storm.h"
 #include "engine/math/crandom.h"
+#include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/CharBaseInfoRec.h"
@@ -514,8 +515,18 @@ void CCharacterCreation::Dress() {
     }
 }
 
+/// Another body: the character is made again as it is.
+static void RemakeCreated(CCharacterComponent& component) {
+    if (&component == CCharacterCreation::m_character) {
+        ComponentData data;
+        data.SetPreferences(&component.m_data.preferences);
+        CCharacterCreation::InitCharacterComponents(&data, false);
+        CCharacterCreation::m_character->RenderPrep(1);
+    }
+}
+
 void CCharacterCreation::InitCharacterComponents(ComponentData* data, bool randomize) {
-    const CreatureModelRow* modelRec = GetModelDataRec(data->preferences.m_raceID, data->preferences.m_sexID);
+    const CreatureModelRow* modelRec = CharacterChoices::BodyOf(CharacterChoices::CREATION, data->preferences, GetModelDataRec(data->preferences.m_raceID, data->preferences.m_sexID));
 
     if (!modelRec || !*modelRec->modelName) {
         return;
@@ -541,6 +552,8 @@ void CCharacterCreation::InitCharacterComponents(ComponentData* data, bool rando
     data->model2->m_lightingArg = CCharacterCreation::m_charCustomizeFrame->m_lightArray2;
     data->model2->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_STAND, 0, 0, 1.0f, 1, 1);
     data->flags |= ComponentData::DATA_FLAGS::HIGH_RESOLUTION;
+
+    data->subject = { CharacterSubject::Kind::Itself, CharacterChoices::CREATION, nullptr, &RemakeCreated };
 
     CCharacterCreation::m_character->Init(data, nullptr);
 

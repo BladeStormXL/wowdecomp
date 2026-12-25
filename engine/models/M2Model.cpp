@@ -29,6 +29,7 @@
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2ModelLight.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/ModelBoneSets.h"
 #include "engine/models/ModelDraws.h"
 #include "engine/models/ModelFileParticles.h"
 #include "engine/models/ModelGeometry.h"
@@ -748,6 +749,11 @@ BOOL CM2Model::IsDrawable(BOOL wait, int32_t recursive) {
             if (this->m_textures[i] && !TextureGetGxTex(this->m_textures[i], wait, nullptr)) {
                 return 0;
             }
+        }
+
+        // Nobody sees it, and no portrait is made of it, before it has the face of its look.
+        if (this->m_boneSets && !this->m_boneSets->AreRead(wait)) {
+            return 0;
         }
 
         this->m_runtimeFlags |= M2_FLAGS::M2_DRAWABLE;
@@ -1790,6 +1796,21 @@ void CM2Model::LoadSequence(uint32_t id) {
             this->m_shared->LoadLowPrioritySequence(index);
         }
     }
+}
+
+void CM2Model::SetBoneSets(std::span<const uint32_t> files) {
+    JOBS_ASSERT_SERIAL();
+
+    if (files.empty()) {
+        this->m_boneSets.reset();
+        return;
+    }
+
+    if (!this->m_boneSets) {
+        this->m_boneSets = std::make_unique<ModelBoneSets>();
+    }
+
+    this->m_boneSets->Ask(files);
 }
 
 void CM2Model::SetBoneProceduralTransform(uint32_t boneId, const C44Matrix& matrix) {
@@ -3645,6 +3666,11 @@ void CM2Model::AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C
     const ModelBones& bones = skeleton.bones;
     const uint32_t boneCount = bones.Count();
     CM2Model* parent = this->m_attachParent;
+    const ModelBoneSets* const boneSets = this->m_boneSets.get();
+
+    if (boneSets) {
+        this->m_boneSets->Update();
+    }
 
     if (parent) {
         uint32_t drawn = (parent->m_runtimeFlags & M2_FLAGS::M2_DRAW_ENABLED) && (flags & M2_FLAGS::M2_ATTACHED_DRAW_ENABLED);
@@ -3901,9 +3927,10 @@ void CM2Model::AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C
         }
 
         int32_t animated = boneFlags & ModelBones::F_MOVES;
+        const C44Matrix* const setPose = boneSets ? boneSets->Find(boneIndex) : nullptr;
         C44Matrix& boneMatrix = this->m_boneMatrices[boneIndex];
 
-        if (animated) {
+        if (animated || setPose) {
             if (!bones.rotation[boneIndex].sequences.empty()) {
                 C4Quaternion none;
                 none.x = 0.0f;
@@ -3923,6 +3950,10 @@ void CM2Model::AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C
 
             if ((boneFlags & ModelBones::F_PROCEDURAL) && bone->proceduralTransform) {
                 local *= *bone->proceduralTransform;
+            }
+
+            if (setPose) {
+                local *= *setPose;
             }
 
             C3Vector offset = pivot;
@@ -4584,7 +4615,7 @@ C44Matrix CM2Model::GetEventWorldTransform(uint32_t id) {
 }
 
 bool CM2Model::HasStillBones() const {
-    if (this->m_shared->m_billboardBoneCount) {
+    if (this->m_shared->m_billboardBoneCount || this->m_boneSets) {
         return false;
     }
 
@@ -6253,6 +6284,11 @@ int32_t CM2Model::Initialize(CM2Scene* scene, CM2Shared* shared, CM2Model* sourc
 
     if (source) {
         source->m_refCount++;
+
+        // At once: the copy may be given a look of its own before it is loaded.
+        if (source->m_boneSets) {
+            this->m_boneSets = std::make_unique<ModelBoneSets>(*source->m_boneSets);
+        }
     }
 
     this->m_creationFlags = flags;

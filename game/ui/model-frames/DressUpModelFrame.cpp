@@ -9,6 +9,7 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 #include "engine/models/M2Model.h"
+#include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "engine/ui/widgets/CSimpleModel.h"
 #include "engine/models/M2Scene.h"
@@ -165,7 +166,7 @@ CM2Model* CGDressUpModelFrame::GetDuplicateUnitCharacterModel(CGUnit_C* unit) {
         return nullptr;
     }
 
-    const CreatureModelRow* modelData = CreatureLooks::ModelOf(*display);
+    const CreatureModelRow* modelData = unit->ModelOfLook(*display);
 
     if (!modelData) {
         return nullptr;
@@ -471,6 +472,35 @@ void CGDressUpModelFrame::TryOnItem(Item item, int32_t hand) {
     }
 }
 
+/// Another body: the model of the player is made again, with the items it had here.
+static void RemakeDressUp(CCharacterComponent& component) {
+    CGDressUpModelFrame* frame = static_cast<CGDressUpModelFrame*>(component.m_data.subject.owner);
+    uint32_t worn[NUM_ITEM_SLOT];
+
+    for (uint32_t slot = 0; slot < NUM_ITEM_SLOT; slot++) {
+        worn[slot] = component.GetItemDisplay(static_cast<ITEM_SLOT>(slot));
+    }
+
+    // Nothing happens while the frame is hidden or the player is not ready.
+    frame->RefreshUnit(frame->m_unitGuid);
+
+    if (!frame->m_component || frame->m_component->IsNextBodyRead()) {
+        return;
+    }
+
+    for (uint32_t i = 0; i < NUM_ITEM_SLOT; i++) {
+        const ITEM_SLOT slot = static_cast<ITEM_SLOT>(i);
+
+        if (worn[i] != frame->m_component->GetItemDisplay(slot)) {
+            frame->m_component->RemoveItem(slot);
+
+            if (worn[i]) {
+                frame->m_component->AddItem(slot, static_cast<int32_t>(worn[i]), 0);
+            }
+        }
+    }
+}
+
 void CGDressUpModelFrame::SetModel(CM2Model* model) {
     CSimpleModel::SetModel(model);
 
@@ -497,6 +527,7 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
         data.preferences.m_hairStyleId = player->m_player->hairStyleID;
         data.preferences.m_hairColorId = player->m_player->hairColorID;
         data.preferences.m_facialHairId = player->m_player->facialHairStyleID;
+        data.subject = { CharacterSubject::Kind::Copy, this->m_unitGuid.m_guid, this, &RemakeDressUp };
         data.model2 = model;
         data.flags ^= (data.flags ^ (static_cast<uint32_t>(player->IsActivePlayer()) << ComponentData::DATA_BITS::HIGH_RESOLUTION_BIT_INDEX)) & ComponentData::DATA_FLAGS::HIGH_RESOLUTION;
         CCharacterComponent::ValidateComponentData(&data, COMPONENT_CONTEXT_2);
@@ -575,42 +606,32 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
         return;
     }
 
-    CreatureDisplayInfoExtraRec* extra = g_creatureDisplayInfoExtraDB.GetRecord(display->extendedDisplayInfoId);
+    const CreatureExtraRow* extra = CreatureLooks::ExtraOf(display);
 
     if (!extra) {
         return;
     }
 
-    const char* bakeName = extra->m_BakeName;
+    ComponentData data;
 
-    if (!bakeName || !*bakeName) {
+    if (!data.SetCreature(*extra)) {
         return;
     }
 
-    // The race and the sex are indexes into the tables of the looks of characters.
-    if (!g_chrRacesDB.GetRecord(extra->m_DisplayRaceID) || extra->m_DisplaySexID >= UNITSEX_NONE || extra->m_DisplaySexID < 0) {
+    // The race and the sex of a 3.3.5 row are indexes into the tables of the looks of characters.
+    if (!CreatureLooks::IsNewer(*extra) && (!g_chrRacesDB.GetRecord(extra->raceId) || extra->sexId >= UNITSEX_NONE)) {
         return;
     }
 
     this->m_component = CCharacterComponent::AllocComponent();
-    ComponentData data;
-    data.preferences.m_sexID = extra->m_DisplaySexID;
-    data.preferences.m_faceId = extra->m_FaceID;
-    data.preferences.m_hairColorId = extra->m_HairColorID;
-    data.preferences.m_raceID = extra->m_DisplayRaceID;
-    data.flags |= ComponentData::DATA_FLAGS::NPC_SKIN;
-    data.preferences.m_skinID = extra->m_SkinID;
     data.preferences.m_classId = CLASS_WARRIOR;
-    data.preferences.m_hairStyleId = extra->m_HairStyleID;
-    data.preferences.m_facialHairId = extra->m_FacialHairID;
     data.model2 = model;
-    SStrPrintf(data.npcSkinTexture, sizeof(data.npcSkinTexture), "%s%s", "Textures\\BakedNpcTextures\\", bakeName);
     data.model2->m_refCount++;
     this->m_component->Init(&data, nullptr);
 
-    for (uint32_t i = 0; i < NUM_CREATURE_DISPLAY_EXTRA_ITEMS; i++) {
-        if (extra->m_NPCItemDisplay[i]) {
-            this->m_component->AddItem(static_cast<ITEM_SLOT>(i), extra->m_NPCItemDisplay[i], 0);
+    for (uint32_t i = 0; i < CreatureExtraRow::ITEMS; i++) {
+        if (extra->items[i]) {
+            this->m_component->AddItem(static_cast<ITEM_SLOT>(i), extra->items[i], 0);
         }
     }
 }

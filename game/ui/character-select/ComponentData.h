@@ -5,7 +5,34 @@
 #include "game/entities/appearance/Types.h"
 #include "game/ui/login/Types.h"
 
+class CCharacterComponent;
 class CM2Model;
+struct CreatureExtraRow;
+
+/// Whose choices a character follows, and what is done with it when they change (CharacterChoices.h).
+struct CharacterSubject {
+    enum class Kind : uint8_t {
+        /// Nobody's: a creature, or a character known by its five numbers alone.
+        Nobody,
+        /// It is the character itself.
+        Itself,
+        /// One more model of it: a frame of the interface, a corpse.
+        Copy,
+    };
+
+    Kind kind = Kind::Nobody;
+    /// The GUID of a player, or CharacterChoices::CREATION.
+    uint64_t guid = 0;
+    /// What has the component, for `remake` and `shown`.
+    void* owner = nullptr;
+    /**
+     * Makes the character again, whose choices ask for another body. The model of that body is read. The component is
+     * asked again at the next frame when it is still there. Null: it keeps its body.
+     */
+    void (*remake)(CCharacterComponent& component) = nullptr;
+    /// Another list of choices is now shown. Null: nobody has to know.
+    void (*shown)(CCharacterComponent& component) = nullptr;
+};
 
 class ComponentData {
     public:
@@ -24,9 +51,19 @@ class ComponentData {
     uint32_t flags;
     char npcSkinTexture [260];
     uint32_t geosets [NUM_CHARGEOSETS];
+    /// The creature of the newer files the character is, which says its look in place of the preferences. Null for a
+    /// player and for a creature of the 3.3.5 file.
+    const CreatureExtraRow* creature;
+    CharacterSubject subject;
 
     ComponentData();
     void SetPreferences(const CharacterPreferences* preferences);
+    /**
+     * Takes the race, the sex, the look and the skin of a creature made like the character of a player.
+     *
+     * @return    false for a row of the 3.3.5 file that names no skin: such a creature is not dressed
+     */
+    bool SetCreature(const CreatureExtraRow& extra);
 };
 
 inline ComponentData::ComponentData() {
@@ -41,6 +78,7 @@ inline ComponentData::ComponentData() {
     this->preferences.m_hairStyleId = 0;
     this->npcSkinTexture[0] = 0;
     this->model2 = nullptr;
+    this->creature = nullptr;
     this->geosets[CHARGEOSET_HAIR] = CHARACTER_GEOSET_ID::HAIR_DEFAULT;
     this->geosets[CHARGEOSET_BEARD] = CHARACTER_GEOSET_ID::BEARD_DEFAULT;
     this->geosets[CHARGEOSET_SIDEBURN] = CHARACTER_GEOSET_ID::SIDEBURN_DEFAULT;
