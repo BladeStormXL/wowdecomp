@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <vector>
 #include "engine/formats/names/FileNames.h"
 #include "engine/models/data/ModelReadParts.h"
 
@@ -793,18 +794,20 @@ bool BlockReader::ReadEmitterChunks(std::span<ModelEmitter> emitters) {
     return true;
 }
 
-/// The records that say something of a material of the model. The walk of the chunks has checked that they are whole.
+/// The records that say something of a material of the model, the first of each. The walk of the chunks has checked that they are whole.
 std::span<const ModelExtras::DepthFade> BlockReader::ReadDepthFades(Bytes chunk) {
     constexpr size_t RECORD_SIZE = 0x10;
     static_assert(sizeof(ModelExtras::DepthFade) == RECORD_SIZE);
     const auto isGiven = [](float number) { return std::isfinite(number) && number > 0.0f; };
     const std::span<ModelExtras::DepthFade> fades = m_arena.Make<ModelExtras::DepthFade>(chunk.size() / RECORD_SIZE);
+    std::vector<bool> isNamed(m_model->materials.size());
     size_t kept = 0;
 
     for (size_t i = 0; i < fades.size(); i++) {
         const auto fade = Load<ModelExtras::DepthFade>(chunk, i * RECORD_SIZE);
 
-        if (isGiven(fade.rate) && isGiven(fade.power) && fade.material < m_model->materials.size()) {
+        if (isGiven(fade.rate) && isGiven(fade.power) && fade.material < isNamed.size() && !isNamed[fade.material]) {
+            isNamed[fade.material] = true;
             fades[kept++] = fade;
         }
     }

@@ -807,7 +807,7 @@ struct ModelExtras {
     };
 
     std::span<const EdgeFade> edgeFades;
-    /// Those that name a material of the model, with a rate and a power that are finite and above 0: the reader leaves the others out.
+    /// One a material at most, with a rate and a power that are finite and above 0: the reader leaves the others out.
     std::span<const DepthFade> depthFades;
     std::span<const LightDetail> lightDetails;
     std::span<const TexturedLight> texturedLights;

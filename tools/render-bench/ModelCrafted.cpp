@@ -10,6 +10,7 @@
 #include <vector>
 #include "engine/formats/layouts/ModelChunks.h"
 #include "engine/models/ModelDrawnBatches.h"
+#include "engine/models/ModelFilePrograms.h"
 #include "tools/render-bench/ModelUse.h"
 
 // Small files written here to ask for much: lists that lie on one another, a long name every record has, sections
@@ -304,7 +305,7 @@ Crafted ModelOfEmitters(bool harm) {
 Crafted ModelOfDepthFades(bool harm) {
     constexpr float NONE = std::numeric_limits<float>::infinity();
     constexpr ModelExtras::DepthFade RECORDS[] = {
-        { 0.0f, 1.5f, 0, 0 }, { 0.5f, -1.0f, 0, 0 }, { NONE, 1.5f, 0, 0 }, { 0.5f, std::numeric_limits<float>::quiet_NaN(), 0, 0 }, { 0.5f, 1.5f, 2, 0 }, { 0.5f, 1.5f, 0x10000, 0 }, { 0.1f, 2.5f, 1, 0 },
+        { 0.0f, 1.5f, 0, 0 }, { 0.5f, -1.0f, 0, 0 }, { NONE, 1.5f, 0, 0 }, { 0.5f, std::numeric_limits<float>::quiet_NaN(), 0, 0 }, { 0.5f, 1.5f, 2, 0 }, { 0.5f, 1.5f, 0x10000, 0 }, { 0.1f, 2.5f, 1, 0 }, { 0.3f, 3.5f, 1, 0 },
     };
     Crafted block = Model();
     block.Put<uint32_t>(HEADER_VERSION, LAST_MODERN_VERSION);
@@ -424,7 +425,7 @@ bool ModelCrafted() {
         });
 
         file = ModelOfDepthFades(harm);
-        whole &= Outcome("records of a fade by depth, of which one is sound", file.bytes.size(), 0, harm ? "DBOC of 120 bytes" : nullptr, [&](ReadReport& report) {
+        whole &= Outcome("records of a fade by depth, of which one is sound", file.bytes.size(), 0, harm ? "DBOC of 136 bytes" : nullptr, [&](ReadReport& report) {
             const std::unique_ptr<ModelData> faded = ReadModel(file.bytes, ModelReadContext(), report);
 
             if (!faded || !faded->extras || faded->extras->depthFades.size() != 1) {
@@ -436,8 +437,9 @@ bool ModelCrafted() {
             ModelSkin skin;
             skin.batches = BATCHES;
             const ModelDrawnBatches batches = FindDrawnBatches(*faded, skin);
-            const ModelExtras::DepthFade* const found = batches.batches[1].depthFade;
-            return !batches.batches[0].depthFade && found && found->rate == 0.1f && found->power == 2.5f;
+            const auto fadeOf = [&](size_t batch) { return ModelFilePrograms::MaterialOf(*faded, batches, batches.batches[batch]).depthFade; };
+            return batches.batches.size() == 2 && fadeOf(0).rate == ModernPrograms::MODEL_UNTUNED_DEPTH_RATE && fadeOf(0).power == ModernPrograms::MODEL_UNTUNED_DEPTH_POWER && fadeOf(1).rate == 0.1f
+                && fadeOf(1).power == 2.5f;
         });
 
         const auto drawn = [&](const char* what, uint16_t named, const Crafted& skinFile, const char* why) {
