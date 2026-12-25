@@ -36,9 +36,10 @@ struct ModelFileBytes {
  * What it takes to load a file of models: the bytes that are read, and what the readers make of them.
  *
  * It is the argument of the reads, one after the other: the file of the model, then its skin, whose name the first gives.
- * ReadModelFile and ReadSkinFile run on the thread that parses a file once it is read, and touch nothing but the load;
- * the main thread does not look at it meanwhile. Between the two, and after them, it belongs to the main thread, which
- * hands what was made to CM2Shared. A file that is let go while a thread still works on its load leaves it to the end of
+ * ReadModelFile and ReadSkinFile run on the thread that parses a file once it is read, and touch nothing but the load.
+ * Between the two, and after them, it belongs to the main thread, which hands what was made to CM2Shared. While
+ * ReadSkinFile runs, the main thread reads `model` too (CM2Shared::Model): neither of them changes it any more. It looks
+ * at nothing else of the load before the read has ended. A file that is let go while a thread still works on its load leaves it to the end of
  * that read.
  */
 class ModelFileLoad {

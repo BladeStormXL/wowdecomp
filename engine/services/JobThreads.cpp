@@ -48,7 +48,8 @@ namespace {
 }
 
 uint32_t JobThreads::Count() {
-    // A job takes some hundredths of a millisecond, far less than the read before it: one thread keeps up.
+    // Most jobs take some hundredths of a millisecond, far less than the read before them. The longest ones make a whole model,
+    // its skin or its skeleton: some milliseconds for a character of a newer file. One thread keeps up.
     constexpr uint32_t NEEDED = 1;
     return std::max<uint32_t>(1, std::min(NEEDED, Processor::GetBackgroundThreadCount()));
 }
