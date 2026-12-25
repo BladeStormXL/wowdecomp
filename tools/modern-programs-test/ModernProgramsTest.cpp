@@ -10,6 +10,7 @@
 //
 //   --form natural|single|numbered  how a program finds its record: by draw for vertex and pixel programs and numbered
 //                                   for the others (the default), or one form for all
+//   --bones                         the vertex programs of the models read their bones apart (TranslateOptions::bonesApart)
 //   --threads <n>                   threads that translate; default: those of the processor
 //   --one-thread-too                translates everything again on one thread and compares the modules
 //   --dump <folder>                 writes each module as <stage>/<file>.<entry>.spv
@@ -53,6 +54,7 @@ struct Arguments {
     fs::path dump;
     unsigned threads = std::max(1u, std::thread::hardware_concurrency());
     bool oneThreadToo = false;
+    bool bonesApart = false;
     uint32_t damaged = 0;
     uint32_t damagedFirst = 0;
     uint32_t damagedFrom = UINT32_MAX;
@@ -76,6 +78,8 @@ struct Outcome {
     double inflateMs = 0.0;
     /// 's' same as the expected module, 'd' different, 'n' none expected.
     char compared = 'n';
+    bool bonesApart = false;
+    bool previousBonesApart = false;
     std::string reason;
 };
 
@@ -160,7 +164,7 @@ std::vector<Outcome> TranslateAll(const Arguments& arguments, const std::vector<
                 outcome.stage = parts.stage;
             }
 
-            const TranslateOptions options = { FormFor(arguments.form, outcome.stage) };
+            const TranslateOptions options = { FormFor(arguments.form, outcome.stage), arguments.bonesApart };
             start = std::chrono::steady_clock::now();
             const bool translated = Translate(program, options, translation, &outcome.reason);
             outcome.translateMs = Milliseconds(start);
@@ -170,6 +174,8 @@ std::vector<Outcome> TranslateAll(const Arguments& arguments, const std::vector<
             }
 
             outcome.hash = HashWords(translation.spirv);
+            outcome.bonesApart = translation.readsBonesApart;
+            outcome.previousBonesApart = translation.readsPreviousBonesApart;
             outcome.words = static_cast<uint32_t>(translation.spirv.size());
             if (!validate) {
                 outcome.kind = Outcome::Valid;
@@ -341,6 +347,33 @@ uint32_t RunFolder(const Arguments& arguments) {
         printf("%6u x %s (first: %s)\n", count.first, reason.c_str(), count.second.c_str());
     }
 
+    if (arguments.bonesApart) {
+        uint32_t apart = 0;
+        uint32_t previous = 0;
+        // By file: the programs that read their bones apart, and those of the frame before too.
+        std::map<std::string, std::pair<uint32_t, uint32_t>> byFile;
+
+        for (size_t i = 0; i < jobs.size(); i++) {
+            const Outcome& outcome = outcomes[i];
+
+            if (outcome.kind == Outcome::Refused || !outcome.bonesApart) {
+                continue;
+            }
+
+            apart++;
+            previous += outcome.previousBonesApart;
+            auto& file = byFile[LowerStem(files[jobs[i].file].path)];
+            file.first++;
+            file.second += outcome.previousBonesApart;
+        }
+
+        printf("bones apart: %u programs of %zu files read them so, %u of them those of the frame before too\n", apart, byFile.size(), previous);
+
+        for (const auto& [file, counts] : byFile) {
+            printf("    %s: %u, %u\n", file.c_str(), counts.first, counts.second);
+        }
+    }
+
     printf("form %s, %u threads: %.0f ms for everything, %.1f MiB of SPIR-V\n", arguments.form.c_str(), arguments.threads, wallMs, static_cast<double>(bytes) / 1048576.0);
     PrintTimes("translating one program:", translateTimes);
     PrintTimes("inflating its blocks:", inflateTimes);
@@ -396,6 +429,8 @@ int main(int argc, char** argv) {
             arguments.threads = std::max(1, atoi(argv[++i]));
         } else if (argument == "--dump" && hasValue) {
             arguments.dump = argv[++i];
+        } else if (argument == "--bones") {
+            arguments.bonesApart = true;
         } else if (argument == "--one-thread-too") {
             arguments.oneThreadToo = true;
         } else if (argument == "--damaged" && hasValue) {
@@ -409,7 +444,7 @@ int main(int argc, char** argv) {
         } else if (argument == "--seed" && hasValue) {
             arguments.seed = strtoull(argv[++i], nullptr, 10);
         } else if (argument.rfind("--", 0) == 0) {
-            printf("usage: ModernProgramsTest [--form natural|single|numbered] [--threads <n>] [--one-thread-too] [--dump <folder>] [--damaged <n>] [--damaged-first <n>] [--seed <n>] [--spirv-tools <dll>] [--dxc <exe>] [<folder of containers> [<folder of expected modules>]]\n");
+            printf("usage: ModernProgramsTest [--form natural|single|numbered] [--bones] [--threads <n>] [--one-thread-too] [--dump <folder>] [--damaged <n>] [--damaged-first <n>] [--seed <n>] [--spirv-tools <dll>] [--dxc <exe>] [<folder of containers> [<folder of expected modules>]]\n");
             return 2;
         } else {
             positional.push_back(argument);
@@ -448,6 +483,11 @@ int main(int argc, char** argv) {
         const uint32_t failedCompiled = RunCompiledChecks(validator, Compiler(arguments.compiler));
         printf("checks on what the test compiles: %u wrong\n", failedCompiled);
         wrong += failed + failedCompiled;
+        const uint32_t failedBones = RunBoneChecks(validator);
+        printf("checks on the bones read apart: %u wrong\n", failedBones);
+        const uint32_t failedCompiledBones = RunBoneCompiledChecks(validator, Compiler(arguments.compiler));
+        printf("checks on the bones read apart, compiled: %u wrong\n", failedCompiledBones);
+        wrong += failedBones + failedCompiledBones;
     }
 
     {
@@ -484,6 +524,9 @@ int main(int argc, char** argv) {
             const uint32_t failedModels = RunModelFolderChecks(arguments.folder, Validator(arguments.validatorDll));
             printf("checks on the models' programs of the folder: %u wrong\n", failedModels);
             wrong += failedModels;
+            const uint32_t failedBones = RunBoneFolderChecks(arguments.folder, Validator(arguments.validatorDll));
+            printf("checks on the bones apart of the folder: %u wrong\n", failedBones);
+            wrong += failedBones;
             wrong += RunFolder(arguments);
         } else {
             DamagedOptions options;
