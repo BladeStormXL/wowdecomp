@@ -334,7 +334,7 @@ CharacterSheet::~CharacterSheet() {
     if (this->m_texture) {
         // The model may hold the texture for longer than this.
         GxTexSetCannotUpdate(TextureGetGxTex(this->m_texture, 1, nullptr));
-        HandleClose(reinterpret_cast<HOBJECT>(this->m_texture));
+        TextureClose(this->m_texture);
     }
 }
 

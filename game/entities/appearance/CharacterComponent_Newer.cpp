@@ -90,13 +90,13 @@ NewerCharacter::~NewerCharacter() {
     this->ForgetNextBody();
 
     if (this->baked) {
-        HandleClose(reinterpret_cast<HOBJECT>(this->baked));
+        TextureClose(this->baked);
     }
 }
 
 void NewerCharacter::ForgetPictures() {
     for (const Picture& picture : this->pictures) {
-        HandleClose(reinterpret_cast<HOBJECT>(picture.texture));
+        TextureClose(picture.texture);
     }
 
     this->pictures.clear();
@@ -156,7 +156,7 @@ bool CCharacterComponent::InitNewer() {
 
     if (this->m_baseTexture) {
         GxTexSetCannotUpdate(TextureGetGxTex(this->m_baseTexture, 1, nullptr));
-        HandleClose(reinterpret_cast<HOBJECT>(this->m_baseTexture));
+        TextureClose(this->m_baseTexture);
         this->m_baseTexture = nullptr;
     }
 
