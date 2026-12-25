@@ -30,6 +30,8 @@ bool IsOpen();
 bool ShowsSunShadows();
 /// The settings ask for the occlusion.
 bool HasOcclusion();
+/// The view drawn last had its passes with the occlusion: what is decided before the next view is opened expects the same of it.
+bool HadOcclusion();
 /// What was in the prepass is drawn where its depth is equal.
 bool TestsDepthEqual();
 
