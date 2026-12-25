@@ -14,6 +14,7 @@
 #include <ankerl/unordered_dense.h>
 #include <spirv/unified1/spirv.hpp11>
 #include "engine/graphics/device/modern-programs/Container.h"
+#include "engine/graphics/device/vulkan/ProgramPack.h"
 #include "engine/graphics/device/vulkan/TranslationMarker.h"
 #include "engine/graphics/device/vulkan/WholeFile.h"
 
@@ -23,9 +24,6 @@ using ModernPrograms::Stage;
 using ModernPrograms::TranslationKey;
 
 namespace {
-
-/// The one form our draws of many records ask for.
-constexpr ModernPrograms::TranslateOptions OPTIONS = { ModernPrograms::RecordForm::NumberedByDraw };
 
 /** The start of a file of the cache; the words of the module follow. */
 struct CacheHeader {
@@ -148,6 +146,7 @@ struct TranslatedPrograms::Worker {
         std::string container;
         uint32_t entry = 0;
         Stage stage = Stage::Unknown;
+        ModernPrograms::TranslateOptions options;
         /// With `mutex` held; the words are not touched any more once it is set.
         bool done = false;
         std::vector<uint32_t> spirv;
@@ -170,12 +169,13 @@ struct TranslatedPrograms::Worker {
     bool MakeNew(std::span<const std::byte> program, const TranslationKey& key, Entry& entry, Counts& made, std::string& reason);
     /// Says since when the translator is at work: the end of the client waits for it no longer than MOST_END.
     void SetTranslating(bool translating);
-    bool ReadCache(const TranslationKey& key, Stage stage, std::vector<uint32_t>& spirv) const;
     bool WriteCache(const TranslationKey& key, Stage stage, std::span<const uint32_t> spirv);
 
     ReadFile read;
+    /// Empty: the translator of the library, with the options of the entry.
     Translate translate;
     std::string cacheFolder;
+    std::shared_ptr<ProgramPack> pack;
     /// Of the thread alone: this run has looked for old files.
     bool cleaned = false;
 
@@ -193,13 +193,11 @@ struct TranslatedPrograms::Worker {
     bool ended = false;
 };
 
-TranslatedPrograms::TranslatedPrograms(ReadFile read, std::string cacheFolder, Translate translate) : m_worker(std::make_shared<Worker>()) {
+TranslatedPrograms::TranslatedPrograms(ReadFile read, std::string cacheFolder, Translate translate, std::shared_ptr<ProgramPack> pack) : m_worker(std::make_shared<Worker>()) {
     this->m_worker->read = std::move(read);
     this->m_worker->cacheFolder = std::move(cacheFolder);
-    this->m_worker->translate = translate ? std::move(translate)
-                                          : [](std::span<const std::byte> program, ModernPrograms::Translation& translation, std::string* reason) {
-                                                return ModernPrograms::Translate(program, OPTIONS, translation, reason);
-                                            };
+    this->m_worker->translate = std::move(translate);
+    this->m_worker->pack = std::move(pack);
 }
 
 TranslatedPrograms::~TranslatedPrograms() {
@@ -235,7 +233,9 @@ TranslatedPrograms::~TranslatedPrograms() {
 }
 
 std::string TranslatedPrograms::FileName(std::string_view container, Stage stage) {
-    return std::string(stage == Stage::Vertex ? "Shaders\\Vertex\\dx_6_0\\" : "Shaders\\Pixel\\dx_6_0\\").append(container).append(".bls");
+    const char* const folder = stage == Stage::Vertex ? "Shaders\\Vertex\\dx_6_0\\" : stage == Stage::Compute ? "Shaders\\Compute\\dx_6_0\\"
+        : stage == Stage::Geometry ? "Shaders\\Geometry\\dx_6_0\\" : "Shaders\\Pixel\\dx_6_0\\";
+    return std::string(folder).append(container).append(".bls");
 }
 
 std::string TranslatedPrograms::CacheName(const TranslationKey& key) {
@@ -250,13 +250,65 @@ std::string TranslatedPrograms::CacheName(const TranslationKey& key) {
     return name + "-" + std::to_string(key.programBytes) + "-" + std::to_string(key.options) + ".spv";
 }
 
-std::optional<std::span<const uint32_t>> TranslatedPrograms::Find(const ModernPrograms::GroundProgram& program) {
+bool TranslatedPrograms::ParseCacheName(std::string_view name, TranslationKey& key) {
+    const auto digit = [](char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; };
+    key = {};
+    key.version = ModernPrograms::VERSION;
+
+    if (name.size() < key.digest.size() * 2 + 8 || !name.ends_with(".spv")) {
+        return false;
+    }
+
+    for (size_t at = 0; at < key.digest.size(); at++) {
+        const int high = digit(name[at * 2]);
+        const int low = digit(name[at * 2 + 1]);
+
+        if (high < 0 || low < 0) {
+            return false;
+        }
+
+        key.digest[at] = static_cast<std::byte>(high << 4 | low);
+    }
+
+    name = name.substr(key.digest.size() * 2, name.size() - key.digest.size() * 2 - 4);
+
+    // "-", the bytes of the program, "-", the options: digits alone, as CacheName writes them.
+    for (uint32_t* const number : { &key.programBytes, &key.options }) {
+        if (name.size() < 2 || name[0] != '-' || name[1] < '0' || name[1] > '9') {
+            return false;
+        }
+
+        uint64_t value = 0;
+        name.remove_prefix(1);
+
+        for (; !name.empty() && name[0] >= '0' && name[0] <= '9' && value <= UINT32_MAX; name.remove_prefix(1)) {
+            value = value * 10 + static_cast<uint64_t>(name[0] - '0');
+        }
+
+        if (value > UINT32_MAX) {
+            return false;
+        }
+
+        *number = static_cast<uint32_t>(value);
+    }
+
+    return name.empty();
+}
+
+std::optional<std::span<const uint32_t>> TranslatedPrograms::Find(const ModernPrograms::ProgramName& program) {
+    ModernPrograms::TranslateOptions options;
+    // False for a name the library does not give: the choices alone, which is what such a file is translated with.
+    ModernPrograms::OptionsOf(CHOICES, program, options);
+    return this->Find(program, options);
+}
+
+std::optional<std::span<const uint32_t>> TranslatedPrograms::Find(const ModernPrograms::ProgramName& program, const ModernPrograms::TranslateOptions& options) {
     Worker& worker = *this->m_worker;
 
     {
         const std::lock_guard lock(worker.mutex);
         const auto found = std::find_if(worker.entries.begin(), worker.entries.end(),
-            [&program](const Worker::Entry& entry) { return entry.entry == program.entry && entry.stage == program.stage && entry.container == program.container; });
+            [&program, &options](const Worker::Entry& entry) { return entry.entry == program.entry && entry.stage == program.stage && entry.options == options && entry.container == program.container; });
 
         if (found != worker.entries.end()) {
             if (found->done) {
@@ -271,6 +323,23 @@ std::optional<std::span<const uint32_t>> TranslatedPrograms::Find(const ModernPr
         entry.container = program.container;
         entry.entry = program.entry;
         entry.stage = program.stage;
+        entry.options = options;
+
+        // What the start translated is there at once: no draw goes without it for a frame.
+        if (worker.pack) {
+            const auto start = std::chrono::steady_clock::now();
+            const ProgramPack::Found found = worker.pack->ReadEntry(FileName(entry.container, entry.stage), options.Key(), entry.entry, entry.stage, entry.spirv);
+            const double milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            worker.counts.packMilliseconds += milliseconds;
+            worker.counts.longestPackMilliseconds = std::max(worker.counts.longestPackMilliseconds, milliseconds);
+
+            if (found == ProgramPack::Found::Words || found == ProgramPack::Found::Refused) {
+                worker.counts.fromPack++;
+                entry.done = true;
+                return entry.spirv;
+            }
+        }
+
         worker.queue.push_back(&entry);
     }
 
@@ -306,6 +375,13 @@ void TranslatedPrograms::Worker::Run() {
     while (true) {
         if (this->queue.empty()) {
             file = {};
+
+            // Nothing more to translate for a while: the memory the translator kept goes back.
+            if (!this->translate) {
+                lock.unlock();
+                ModernPrograms::ReleaseTranslatorMemory();
+                lock.lock();
+            }
         }
 
         this->work.wait(lock, [this] { return this->stop || !this->queue.empty(); });
@@ -318,7 +394,7 @@ void TranslatedPrograms::Worker::Run() {
 
         Entry& entry = *this->queue.front();
         this->queue.pop_front();
-        Counts made = this->counts;
+        Counts made;
         std::string reason;
         lock.unlock();
         const auto start = std::chrono::steady_clock::now();
@@ -339,7 +415,13 @@ void TranslatedPrograms::Worker::Run() {
 
         made.milliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
         lock.lock();
-        this->counts = made;
+        this->counts.files += made.files;
+        this->counts.fromPack += made.fromPack;
+        this->counts.translated += made.translated;
+        this->counts.fromCache += made.fromCache;
+        this->counts.written += made.written;
+        this->counts.refused += made.refused;
+        this->counts.milliseconds += made.milliseconds;
         this->lastReason = reason.empty() ? this->lastReason : reason;
         entry.done = true;
     }
@@ -370,12 +452,23 @@ bool TranslatedPrograms::Worker::Make(OpenFile& file, Entry& entry, Counts& made
         return false;
     }
 
-    if (!ModernPrograms::KeyOf(program, OPTIONS, key)) {
+    if (!ModernPrograms::KeyOf(program, entry.options, key)) {
         reason = "the entry holds no program";
         return false;
     }
 
-    if (this->ReadCache(key, entry.stage, entry.spirv)) {
+    // The same program under another name, or of a file the pack knew otherwise.
+    if (this->pack) {
+        const ProgramPack::Found found = this->pack->Read(key, entry.stage, entry.spirv, &reason);
+
+        if (found == ProgramPack::Found::Words || found == ProgramPack::Found::Refused) {
+            made.fromPack++;
+            return found == ProgramPack::Found::Words;
+        }
+    }
+
+    if (ReadCacheFile(this->cacheFolder, key, entry.stage, entry.spirv)) {
+        MarkUsed(this->cacheFolder + "\\" + CacheName(key));
         made.fromCache++;
         return true;
     }
@@ -414,7 +507,7 @@ bool TranslatedPrograms::Worker::MakeNew(std::span<const std::byte> program, con
             Worker& worker;
         } const translating(*this);
 
-        if (!this->translate(program, translation, &reason)) {
+        if (!(this->translate ? this->translate(program, translation, &reason) : ModernPrograms::Translate(program, entry.options, translation, &reason))) {
             return false;
         }
     }
@@ -438,13 +531,13 @@ void TranslatedPrograms::Worker::SetTranslating(bool translating) {
     this->changed.notify_all();
 }
 
-bool TranslatedPrograms::Worker::ReadCache(const TranslationKey& key, Stage stage, std::vector<uint32_t>& spirv) const {
-    if (this->cacheFolder.empty()) {
+bool TranslatedPrograms::ReadCacheFile(const std::string& cacheFolder, const TranslationKey& key, Stage stage, std::vector<uint32_t>& spirv) {
+    if (cacheFolder.empty()) {
         return false;
     }
 
     // Another client may put a new file in its place meanwhile: this one goes on with what it opened.
-    const std::string name = this->cacheFolder + "\\" + CacheName(key);
+    const std::string name = cacheFolder + "\\" + CacheName(key);
     const HANDLE file = CreateFileA(name.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
         FILE_ATTRIBUTE_NORMAL, nullptr);
 
@@ -472,9 +565,7 @@ bool TranslatedPrograms::Worker::ReadCache(const TranslationKey& key, Stage stag
         right = memcmp(&header, &expected, sizeof(header)) == 0 && spirv[0] == spv::MagicNumber;
     }
 
-    if (right) {
-        MarkUsed(name);
-    } else {
+    if (!right) {
         spirv.clear();
     }
 

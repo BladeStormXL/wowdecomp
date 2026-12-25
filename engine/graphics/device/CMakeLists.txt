@@ -19,6 +19,7 @@ target_link_libraries(Gx
         vulkan-memory-allocator
         spirv-headers
         unordered_dense
+        zlib
 )
 
 # The Vulkan device is C++20; the headers the rest of the client includes stay C++17.
