@@ -643,7 +643,8 @@ int32_t SheatheStateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSi
         return 1;
     }
 
-    uint32_t oldState = *static_cast<const uint32_t*>(oldValue);
+    // The field is one byte: what lies beside the old value is not part of it.
+    uint32_t oldState = *static_cast<const uint8_t*>(oldValue);
 
     if (unit->m_obj->m_guid != ClntObjMgrGetActivePlayer() || unit->m_appearance->m_sheatheState == oldState) {
         unit->SetSheatheState(static_cast<WEAPONMODE>(unit->m_unit->sheatheState), TRUE, TRUE);
@@ -9768,7 +9769,7 @@ CGUnit_C::~CGUnit_C() {
         }
 
         // The parts of the character outlive the unit: they are handed on here, and the box that still names them frees
-        // nothing but itself. The effects that end with the object look at them through the unit until then.
+        // nothing but itself.
         CCharacterComponent::m_activePlayerComponent = this->m_appearance->m_characterComponent;
         CGPlayer_C::s_displayId = this->m_unit->unitFieldDisplayid;
     } else {
@@ -9843,8 +9844,10 @@ CGUnit_C::~CGUnit_C() {
     this->m_movement->Disable();
 
     // Port: the entity of the unit frees its boxes when it dies, at the end of the destructor of the object. A unit that
-    // has no entity frees them here. What decides how the unit looks stays where it is for a unit with an entity: the
-    // destructor of the object ends effects that read it.
+    // has no entity frees them here. A unit with an entity goes on naming what decides how it looks, as it does from its
+    // constructor on: the entity frees it. The effects that the destructor of the object ends do not reach it through
+    // the unit: the manager took the unit out of its tables before it destroyed it, so a search by its GUID gives
+    // nothing.
     if (!this->m_entity) {
         delete this->m_auras;
         delete this->m_cast;

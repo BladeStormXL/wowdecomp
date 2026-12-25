@@ -12,24 +12,31 @@
 #include "game/entities/units/Types.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/network/Types.h"
+#include "game/spells/PendingSpellCastData.h"
 #include "game/spells/SpellEnums.h"
+#include "game/spells/SpellVisuals.h"
 #include "game/spells/Types.h"
 #include "game/ui/framework/GameUI.h"
+#include "game/world/time/FrameTime.h"
 #include "tools/scripted-world/Fields.h"
 #include <cmath>
 #include <cstdlib>
 #include <map>
+#include <set>
 
-// Scenes "looks-1", "looks-2" and "looks-3": how units look, as a player sees them, in three parts that each run
-// alone, enter the world and leave it while units hold all of it. The display of a unit changes and comes back, a player changes
+// Scenes "looks-1" to "looks-4": how units look, as a player sees them, in four parts that each run alone, enter the
+// world and leave it while units hold all of it. The display of a unit changes and comes back, a player changes
 // its equipment one piece at a time, weapons are drawn and put away, units mount and dismount, are faded by an aura,
 // tinted, flashed, die, go out of range, return, are destroyed; then the interface is loaded again with a model of the
-// character in a window, the map changes, the character leaves for the list of characters and comes back. The scene
+// character in a window, the map changes, the character leaves for the list of characters and comes back. The fourth
+// part has the server change the weapons of the character itself, looks at a fade in its middle, gives a rider an aura
+// that changes how it sits, and has a mount appear under a unit by the visual of a spell. The scene
 // writes, for each unit, what the client keeps of its look and what its models show: their files, how they hang on one
 // another and in which order, their alpha and their tint.
 //
 // A model is read from the disk on other threads, and a fade lasts a second: the scene waits for the models, then for
-// the fades, before it writes. Nothing it writes holds the clock of the client.
+// the fades, before it writes. Nothing it writes holds the clock of the client: a look in the middle of a fade or of
+// a mount that appears writes only a fault.
 
 static const float PLACE[4] = { -8833.38f, 628.63f, 94.01f, 0.6f };
 static const float OTHER_PLACE[4] = { 1629.36f, -4373.39f, 31.26f, 3.5f };
@@ -43,6 +50,8 @@ static Thing s_wolf, s_guard, s_rider, s_shade, s_friend, s_late, s_chest;
 static uint32_t s_wolfDisplay, s_bearDisplay, s_guardDisplay, s_horseDisplay;
 static uint32_t s_fadeSpell, s_tintSpell, s_flashKit, s_proceduralKit;
 static uint32_t s_flashMs, s_proceduralMs;
+static uint32_t s_appearSpell, s_appearCreature, s_appearMs, s_sitSpell;
+static int32_t s_sitAnim;
 static const CCharacterComponent* s_waiting;
 
 // A point in front of the character, `front` yards away and `side` to its left.
@@ -171,6 +180,66 @@ static uint32_t KitThatDoes(SPELL_VISUAL_CHAR_PROC what, uint32_t& lastsMs) {
     return 0;
 }
 
+// The first spell that mounts its caster and whose visual, while it is cast, has the mount appear under the caster; the
+// creature the mount is, and how long the cast lasts.
+static uint32_t SpellThatHasAMountAppear(uint32_t& creature, uint32_t& castMs) {
+    for (int32_t id = 1; id < 80000; id++) {
+        SpellRec spell;
+
+        if (!g_spellDB.GetRecord(id, &spell) || !spell.m_spellVisualID[0]) {
+            continue;
+        }
+
+        const SpellVisualRec* visual = g_spellVisualDB.GetRecord(spell.m_spellVisualID[0]);
+        const SpellVisualKitRec* kit = visual && visual->m_precastKit ? g_spellVisualKitDB.GetRecord(visual->m_precastKit) : nullptr;
+        const SpellCastTimesRec* times = g_spellCastTimesDB.GetRecord(spell.m_castingTimeIndex);
+        bool appears = false;
+
+        for (int32_t i = 0; kit && i < NUM_SPELL_VISUAL_CHAR_PROCS; i++) {
+            appears = appears || kit->m_charProc[i] == SPELL_VISUAL_CHAR_PROC_MOUNT_TRANSITION;
+        }
+
+        for (uint32_t i = 0; appears && times && times->m_base >= 1000 && i < NUM_SPELL_EFFECTS; i++) {
+            if (spell.m_effect[i] == SPELL_EFFECT_APPLY_AURA && spell.m_effectAura[i] == SPELL_AURA_MOUNTED && spell.m_effectMiscValue[i] > 0) {
+                creature = static_cast<uint32_t>(spell.m_effectMiscValue[i]);
+                castMs = static_cast<uint32_t>(times->m_base);
+                Log("measure: the spell that has a mount appear is %d %s", id, spell.m_name_lang ? spell.m_name_lang : "");
+                return static_cast<uint32_t>(id);
+            }
+        }
+    }
+
+    return 0;
+}
+
+// The first spell that mounts its unit and whose visual, while the aura lasts, gives the rider another way to sit.
+static uint32_t SpellThatChangesHowTheRiderSits(int32_t& anim) {
+    for (int32_t id = 1; id < 80000; id++) {
+        SpellRec spell;
+
+        if (!g_spellDB.GetRecord(id, &spell) || !spell.m_spellVisualID[0]) {
+            continue;
+        }
+
+        const SpellVisualRec* visual = g_spellVisualDB.GetRecord(spell.m_spellVisualID[0]);
+        const SpellVisualKitRec* kit = visual && visual->m_stateKit ? g_spellVisualKitDB.GetRecord(visual->m_stateKit) : nullptr;
+
+        if (!kit || kit->m_animID < 0 || kit->m_animID == ANIM_MOUNT) {
+            continue;
+        }
+
+        for (uint32_t i = 0; i < NUM_SPELL_EFFECTS; i++) {
+            if (spell.m_effect[i] == SPELL_EFFECT_APPLY_AURA && spell.m_effectAura[i] == SPELL_AURA_MOUNTED) {
+                anim = kit->m_animID;
+                Log("measure: the spell that changes how the rider sits is %d %s", id, spell.m_name_lang ? spell.m_name_lang : "");
+                return static_cast<uint32_t>(id);
+            }
+        }
+    }
+
+    return 0;
+}
+
 static Thing Make(uint32_t low, const char* name, float front, float side, uint32_t display) {
     uint32_t entry = 930000 + low;
     g_server.creatures[entry] = { name, "", 7, display };
@@ -292,6 +361,8 @@ struct KeptFade {
     uint32_t to;
     uint32_t scale;
     bool fading;
+    uint32_t start;
+    uint32_t duration;
 };
 
 struct Kept {
@@ -318,7 +389,7 @@ struct Kept {
 };
 
 static KeptFade FadeKeptBy(const CGObject_C* object) {
-    return { object->m_fade->m_alpha, object->m_fade->m_fadeEndAlpha, object->m_fade->m_alphaScale, object->m_fade->m_fadeDuration != 0 };
+    return { object->m_fade->m_alpha, object->m_fade->m_fadeEndAlpha, object->m_fade->m_alphaScale, object->m_fade->m_fadeDuration != 0, object->m_fade->m_fadeStartTime, object->m_fade->m_fadeDuration };
 }
 
 static Kept KeptBy(const CGUnit_C* unit) {
@@ -456,14 +527,49 @@ struct OnFoot {
 
 static std::map<uint64_t, OnFoot> s_onFoot;
 
-// A unit keeps something of its mount while the server gives it one. The scene gives no mount in another way, so a unit
-// the server has had on foot for three seconds keeps nothing; in between its mount may still be leaving.
+// The units the scene gave an aura that changes how the rider sits, and those under which a mount appears by a spell
+// whose cast has not ended.
+static std::set<uint64_t> s_sits;
+static std::set<uint64_t> s_appearing;
+
+// The server takes the last of its mount from this unit now: the three seconds it has to keep nothing start here, not
+// at the next look.
+static void OnFootNow(uint64_t guid) {
+    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_UNIT, __FILE__, __LINE__));
+
+    if (unit) {
+        s_onFoot[guid] = { unit->m_entity, SceneTime() };
+    } else {
+        s_onFoot.erase(guid);
+    }
+}
+
+// The cast that has a mount appear under this unit starts, or ends in whatever way: from its end the unit has three
+// seconds to keep nothing of it.
+static void Appears(uint64_t guid, bool running) {
+    if (running) {
+        s_onFoot.erase(guid);
+        s_appearing.insert(guid);
+    } else {
+        OnFootNow(guid);
+        s_appearing.erase(guid);
+    }
+}
+
+// A unit keeps something of its mount while the server gives it one, and while an aura gives it another way to sit,
+// which the mount field of the server does not say. A unit the server has had on foot for three seconds, and under which
+// no mount appears, keeps nothing; in between its mount may still be leaving.
 static int32_t MountNeeded(CGUnit_C* unit, bool inRange) {
     uint64_t guid = unit->m_obj->m_guid.m_guid;
 
-    if (unit->m_unit->unitFieldMountdisplayid) {
+    if (unit->m_unit->unitFieldMountdisplayid || s_sits.count(guid)) {
         s_onFoot.erase(guid);
         return 1;
+    }
+
+    if (s_appearing.count(guid)) {
+        s_onFoot.erase(guid);
+        return -1;
     }
 
     auto onFoot = s_onFoot.find(guid);
@@ -476,9 +582,73 @@ static int32_t MountNeeded(CGUnit_C* unit, bool inRange) {
     return SceneTime() - onFoot->second.since > 3000 ? 0 : -1;
 }
 
+// How the rider sits: the way of the aura the scene gave it while it has that aura, on a mount or not, and the plain one
+// otherwise.
+static void CheckSits() {
+    EachObject([&](CGObject_C* object, bool inRange) {
+        if (object->IsA(TYPE_UNIT)) {
+            uint64_t guid = object->m_obj->m_guid.m_guid;
+            int32_t sits = KeptBy(static_cast<CGUnit_C*>(object)).mountAnim;
+            int32_t wanted = s_sits.count(guid) ? s_sitAnim : static_cast<int32_t>(ANIM_MOUNT);
+            Fault(sits == wanted, "%s%s rides with animation %d, the scene has it ride with %d", NameOf(guid).c_str(), inRange ? "" : " (out of range)", sits, wanted);
+        }
+    });
+}
+
+// The alpha an object had before the scene had it fade.
+static std::map<uint64_t, uint32_t> s_alphaBefore;
+
+static void NoteAlpha(uint64_t guid) {
+    CGObject_C* object = ObjectOf(guid);
+
+    if (object) {
+        s_alphaBefore[guid] = FadeKeptBy(object).alpha;
+    }
+}
+
+// In the middle of a fade: the object is in a fade that started from the alpha it had, and its alpha is where the time
+// since the start puts it, between the alpha it had and the one it goes to. The alpha was set when the frame started,
+// at most a few frames ago. Only a fault is written.
+static void CheckMidFade() {
+    for (const auto& noted : s_alphaBefore) {
+        CGObject_C* object = ObjectOf(noted.first);
+        std::string who = NameOf(noted.first);
+        Fault(object != nullptr, "%s is there in the middle of its fade", who.c_str());
+
+        if (!object) {
+            continue;
+        }
+
+        KeptFade fade = FadeKeptBy(object);
+        int32_t before = static_cast<int32_t>(noted.second);
+        int32_t to = static_cast<int32_t>(fade.to);
+        Fault(fade.fading && to != before, "%s is in a fade to another alpha: it had %d, goes to %d, fading %s", who.c_str(), before, to, fade.fading ? "yes" : "no");
+
+        if (!fade.fading) {
+            continue;
+        }
+
+        int32_t duration = static_cast<int32_t>(fade.duration);
+        int32_t since = static_cast<int32_t>(FrameTime::s_curTimeMs - fade.start);
+        int32_t late = since < 0 ? 0 : since > duration ? duration : since;
+        int32_t early = late > 150 ? late - 150 : 0;
+        int32_t a = before + (to - before) * early / duration;
+        int32_t b = before + (to - before) * late / duration;
+        int32_t low = (a < b ? a : b) - 2;
+        int32_t high = (a < b ? b : a) + 2;
+        int32_t alpha = static_cast<int32_t>(fade.alpha);
+        Log("measure: %s is %d ms into its fade of %d ms from %d to %d: alpha %d", who.c_str(), since, duration, before, to, alpha);
+        Fault(since >= 100 && since + 100 < duration, "%s is looked at in the middle of its fade: %d ms of %d", who.c_str(), since, duration);
+        Fault(alpha >= low && alpha <= high, "%s, %d ms into its fade of %d ms from %d to %d, has alpha %d, outside %d to %d", who.c_str(), since, duration, before, to, alpha, low, high);
+    }
+
+    s_alphaBefore.clear();
+}
+
 // What must hold of the boxes of every object, in range or not. Only a fault is written.
 static void CheckBoxes() {
     CheckFades();
+    CheckSits();
     // Every unit has what decides how it looks, from its first frame to its last.
     CheckBoxesOf(Ecs::BOX_APPEARANCE, "appearance", [](CGUnit_C* unit) -> void* { return unit->m_appearance; }, [](CGUnit_C*, bool) { return 1; });
     CheckBoxesOf(Ecs::BOX_MOUNT, "mount", [](CGUnit_C* unit) -> void* { return unit->m_mount; }, MountNeeded);
@@ -755,8 +925,7 @@ static void SceneLooks1(Script& script) {
     Step(script, 3000, "the friend draws its weapons", [] { Sheath(s_friend, 1); });
     Step(script, 3000, "the friend takes its bow", [] { Sheath(s_friend, 2); });
     Step(script, 3000, "the friend puts its weapons away", [] { Sheath(s_friend, 0); });
-    // Not the character: what its client does when the server changes how it carries its weapons hangs on bytes beside
-    // the old value, which are not the same in two runs.
+    // The server changes the weapons of the character itself in the fourth part.
     Step(script, 3000, "the guard draws its weapons and goes out of range", [] {
         Sheath(s_guard, 1);
         Update().OutOfRange({ s_guard.guid }).Send();
@@ -963,6 +1132,155 @@ static void SceneLooks3(Script& script) {
     StepsEnd(script);
 }
 
+// PendingSpellCast::OnSpellGo: the caster twice, the count of the cast, the spell, its flags, the time of the server,
+// who was hit, who was missed, the target. The caster casts at itself.
+static void SendGo(uint64_t caster, uint32_t spell) {
+    Out out;
+    out.Packed(caster).Packed(caster).U8(0).U32(spell).U32(PendingSpellCastData::CAST_NONE).U32(ClockNow());
+    out.U8(1).U64(caster).U8(0);
+    out.U32(static_cast<uint32_t>(SPELL_TARGET_TYPE::TARGET_FLAG_UNIT)).Packed(caster);
+    out.Send(SMSG_SPELL_GO);
+}
+
+// A fade, looked at in its middle, then after its end.
+static void StepsFade(Script& script, const char* text, const Thing* thing, std::function<void()> action) {
+    script.After(50, text, [thing, action] {
+        NoteAlpha(thing->guid);
+        action();
+    });
+    script.After(400, "in the middle of the fade", CheckMidFade);
+    script.After(2000, "what is kept and seen", Drain);
+}
+
+static void StartsToAppear(const Thing& unit) {
+    SendSpellStart(unit.guid, 0, s_appearSpell, s_appearMs, unit.guid);
+    Appears(unit.guid, true);
+}
+
+// While the cast lasts a mount appears under the unit. How far it is hangs on when its model was read: only a fault is
+// written. With the files of the game the mount never comes to its end by itself: no model of a rider has the events
+// that say when it rises, and the model of the mount that appears plays no birth to its end. Each cast of the scene
+// ends a mount that is still appearing.
+static void CheckAppearing(const Thing& thing) {
+    CGUnit_C* unit = UnitOf(thing.guid);
+    const MountTransitionObject* appearing = unit ? unit->Mount().m_transitionObject : nullptr;
+    Fault(appearing != nullptr, "a mount appears under %s while it casts", thing.name.c_str());
+
+    if (appearing) {
+        Log("measure: the mount under %s: flags %d, the spell that ends it %u", thing.name.c_str(), static_cast<int32_t>(appearing->m_flags), unit->Mount().m_transitionSpellId);
+    }
+
+    CheckBoxes();
+}
+
+// The friend casts the spell, a mount appears under it, then `end` happens `afterMs` later.
+static void StepsAppear(Script& script, const char* text, uint32_t afterMs, const char* endText, std::function<void()> end) {
+    script.After(50, text, [] { StartsToAppear(s_friend); });
+    script.After(afterMs, "while the mount appears", [] { CheckAppearing(s_friend); });
+    script.After(50, endText, [end] {
+        // Before the end: a unit that goes is no longer found by its GUID.
+        Appears(s_friend.guid, false);
+        end();
+    });
+    script.After(100, "the client took it", [] {});
+    script.When("the models asked for are read", Loaded, 60000);
+    script.After(4000, "what is kept and seen", Drain);
+}
+
+// The fourth part: the weapons of the character, a fade in its middle, another way to sit, a mount that appears.
+static void SceneLooks4(Script& script) {
+    StepsStart(script);
+    uint64_t self = g_server.player.guid;
+    s_appearSpell = SpellThatHasAMountAppear(s_appearCreature, s_appearMs);
+    s_sitSpell = SpellThatChangesHowTheRiderSits(s_sitAnim);
+    s_sits.clear();
+    s_appearing.clear();
+    script.After(50, "the spells of this part", [] {
+        Trace("spells: one that has a mount appear under its caster %u, the creature %u, cast in %u ms; one that changes how the rider sits %u, with animation %d", s_appearSpell, s_appearCreature, s_appearMs,
+            s_sitSpell, s_sitAnim);
+        Check(s_appearSpell && s_sitSpell, "the files of the game have each spell");
+        g_server.creatures[s_appearCreature] = { "Look Steed", "", 7, s_horseDisplay };
+    });
+
+    // ---- The server changes how the character carries its weapons.
+    Step(script, 3000, "the server has the character draw its weapons", [] { Sheath(g_server.player, 1); });
+    Step(script, 3000, "the server has the character take its ranged weapon", [] { Sheath(g_server.player, 2); });
+    Step(script, 3000, "the server has the character put them away", [] { Sheath(g_server.player, 0); });
+
+    // ---- A fade, looked at in its middle.
+    StepsFade(script, "the shade gets an aura that fades it", &s_shade, [] { SendAuras(s_shade.guid, { { 0, s_fadeSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false); });
+    StepsFade(script, "the aura goes: it is seen again", &s_shade, [] { SendAuras(s_shade.guid, { { 0, 0, 0, 0, 0, 0, 0 } }, false); });
+
+    // ---- An aura that changes how the rider sits: the unit keeps it on foot, between two mounts.
+    Step(script, 2000, "the character gets an aura that changes how it sits", [self] {
+        s_sits.insert(self);
+        SendAuras(self, { { 0, s_sitSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false);
+    });
+    Step(script, 2000, "the character mounts", [] { Change(g_server.player, F_UNIT_MOUNTDISPLAYID, s_horseDisplay); });
+    Step(script, 4000, "the character dismounts and keeps the aura", [] { Change(g_server.player, F_UNIT_MOUNTDISPLAYID, 0); });
+    Step(script, 2000, "the character mounts again", [] { Change(g_server.player, F_UNIT_MOUNTDISPLAYID, s_horseDisplay); });
+    Step(script, 2000, "the aura goes on the mount", [self] {
+        s_sits.erase(self);
+        SendAuras(self, { { 0, 0, 0, 0, 0, 0, 0 } }, false);
+    });
+    Step(script, 4000, "the character dismounts", [] { Change(g_server.player, F_UNIT_MOUNTDISPLAYID, 0); });
+    Step(script, 2000, "the character gets the aura on foot", [self] {
+        s_sits.insert(self);
+        SendAuras(self, { { 0, s_sitSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false);
+    });
+    Step(script, 4000, "and loses it on foot", [self] {
+        s_sits.erase(self);
+        SendAuras(self, { { 0, 0, 0, 0, 0, 0, 0 } }, false);
+    });
+    // Another unit keeps the way to sit of the aura when the aura goes: the client takes it back for the character
+    // alone. The rider has it from here to the end of the scene.
+    Step(script, 2000, "the rider gets the aura and mounts", [] {
+        s_sits.insert(s_rider.guid);
+        SendAuras(s_rider.guid, { { 0, s_sitSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false);
+        Change(s_rider, F_UNIT_MOUNTDISPLAYID, s_horseDisplay);
+    });
+    Step(script, 4000, "the rider loses the aura and dismounts", [] {
+        SendAuras(s_rider.guid, { { 0, 0, 0, 0, 0, 0, 0 } }, false);
+        Change(s_rider, F_UNIT_MOUNTDISPLAYID, 0);
+    });
+
+    // ---- A mount that appears under the friend while it casts.
+    StepsAppear(script, "the friend casts a spell that has a mount appear under it", s_appearMs + 500, "the cast ends: the friend is mounted", [] {
+        SendGo(s_friend.guid, s_appearSpell);
+        Change(s_friend, F_UNIT_MOUNTDISPLAYID, s_horseDisplay);
+    });
+    Step(script, 4000, "the friend dismounts", [] {
+        Change(s_friend, F_UNIT_MOUNTDISPLAYID, 0);
+        OnFootNow(s_friend.guid);
+    });
+    StepsAppear(script, "the friend casts it again", 700, "the cast fails", [] { SendSpellFailure(s_friend.guid, 0, s_appearSpell, 0); });
+    StepsAppear(script, "the friend casts it again", 700, "the friend goes out of range", [] { Update().OutOfRange({ s_friend.guid }).Send(); });
+    Step(script, 2000, "the friend returns", [] { Update().Create(s_friend).Send(); });
+    StepsAppear(script, "the friend casts it again", 700, "the friend is destroyed", [] { SendDestroy(s_friend.guid, false); });
+    Step(script, 2000, "a new friend", [] { Update().Create(s_friend, true).Send(); });
+
+    // ---- Out to the list of characters while a mount appears under the friend and under the character, a rider sits
+    // its other way and the shade fades.
+    script.After(50, "the rider sits its other way on a mount, the shade is faded, the friend and the character cast", [] {
+        SendAuras(s_rider.guid, { { 0, s_sitSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false);
+        Change(s_rider, F_UNIT_MOUNTDISPLAYID, s_horseDisplay);
+        SendAuras(s_shade.guid, { { 0, s_fadeSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false);
+        StartsToAppear(s_friend);
+        StartsToAppear(g_server.player);
+    });
+    script.After(100, "the client took it", [] {});
+    script.When("the models asked for are read", Loaded, 60000);
+    script.After(600, "while the mounts appear", [] {
+        CheckAppearing(s_friend);
+        CheckAppearing(g_server.player);
+    });
+    script.After(50, "the character leaves", [] { s_listening = false; });
+    StepsLogout(script);
+    script.After(200, "nothing of the units is left", CheckNothingLeft);
+    StepsQuit(script);
+}
+
 static SceneEntry s_looks1("looks-1", "how units look, first part: a display that changes and comes back, equipment one piece at a time, weapons drawn and put away; out to the list of characters", SceneLooks1);
 static SceneEntry s_looks2("looks-2", "how units look, second part: mounts, a unit gone before its models are read, fades, tints, flashes; out to the list of characters", SceneLooks2);
 static SceneEntry s_looks3("looks-3", "how units look, third part: death; units that go, return, are destroyed; the interface loaded again with models in windows; another map; out to the list of characters and in again", SceneLooks3);
+static SceneEntry s_looks4("looks-4", "how units look, fourth part: the weapons of the character changed by the server; a fade looked at in its middle; an aura that changes how a rider sits; a mount that appears by a spell, to its end, then with a cast that fails, a unit that goes out of range, one that is destroyed; out to the list of characters", SceneLooks4);
