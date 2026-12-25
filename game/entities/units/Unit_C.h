@@ -15,7 +15,11 @@
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/UnitAuras.h"
 #include "game/entities/units/UnitCast.h"
+#include "game/entities/units/UnitCombatRound.h"
+#include "game/entities/units/UnitEffects.h"
+#include "game/entities/units/UnitSound.h"
 #include "game/entities/units/UnitNamePlate.h"
+#include "game/entities/units/UnitThreats.h"
 #include "game/spells/SpellEnums.h"
 #include "game/spells/SpellTable.h"
 #include "game/data/records/SpellVisualKitRec.h"
@@ -106,62 +110,6 @@ struct QUESTGIVEREMOTENODE {
 struct QUESTGIVEREMOTEQUEUE {
     uint32_t m_count;
     QUESTGIVEREMOTENODE* m_nodes;
-};
-
-struct DelayedSpellVisualKit {
-    enum ACTIVATION_TYPE : int32_t {
-        WAIT_FOR_BEAM = 0,
-        SCHEDULED = 1,
-    };
-
-    enum TIMING : int32_t {
-        BEAM_WAIT_TIMEOUT_MS = 10000,
-    };
-
-    enum DELAY_FLAGS : uint32_t {
-        HAS_POSITION = 0x1,
-        PLAY_ANIM = 0x2,
-        HARMFUL = 0x4,
-        IN_USE = 0x8,
-        PLAY_ANIM_OR_HARMFUL = 0x6,
-    };
-
-    int32_t m_spellId;
-    int32_t m_kitId;
-    SPELL_VISUAL_KIT_TYPE m_kitType;
-    C3Vector m_position;
-    WOWGUID m_targetGuid;
-    int32_t m_lightningAttachment;
-    uint32_t m_flags;
-    ACTIVATION_TYPE m_activationType;
-    int32_t m_activationTime; // Scheduled playback time or beam-wait expiry.
-};
-
-struct UnitThreatHandle {
-    uint32_t m_memHandle;
-};
-
-struct UnitThreat : public UnitThreatHandle, public TSHashObject<UnitThreat, CHashKeyGUID> {
-    // UnitThreatSituation returns this minus one; also selects COMBAT_THREAT_{INCREASE,DECREASE}_<status>.
-    enum THREAT_STATUS : uint8_t {
-        THREAT_STATUS_NONE = 0, // Not on the threat list.
-        THREAT_STATUS_LOW = 1, // Below the top threat.
-        THREAT_STATUS_HIGH = 2, // At or above the top threat without being the target.
-        THREAT_STATUS_TANKING_INSECURE = 3, // Highest threat, another entry is THREAT_STATUS_HIGH.
-        THREAT_STATUS_TANKING_SECURE = 4,
-    };
-
-    uint8_t m_status; // THREAT_STATUS
-    uint8_t m_percent;
-    uint8_t unknown_002A[2];
-    int32_t m_threat;
-};
-
-class UnitThreatHeap {
-    public:
-    uint32_t m_heapId;
-
-    UnitThreat* New();
 };
 
 class CGUnitVirtualItem {
@@ -336,11 +284,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     int32_t unknown_08E0;
     float unknown_08E4 [3];
     int32_t m_splashSoundKitId;
-    SI2SoundHandle m_npcInteractSound;
-    SI2SoundHandle m_npcSound;
-    SI2SoundHandle m_aiSound;
-    uint32_t m_reactionSoundPriority;
-    SI2SoundHandle m_reactionSound;
+    UnitSound* m_sound; // Port: the sounds it holds a handle on, null while it holds none
     uint32_t m_floodsafeTurnPitch [4];
     OBJECT_EFFECT_STATE m_animEffectStates [3];
     const CreatureStats_C* m_stats;
@@ -350,9 +294,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     const CreatureSoundDataRec* m_soundData;
     const CreatureSoundDataRec* m_soundDataOverride;
     const UnitBloodLevelsRec* m_bloodRec;
-    CEffect* m_fishingLineEffect;
-    CEffect* m_auraEffects;
-    CMissile* unk_0988;
+    UnitEffects* m_effects; // Port: the effects and the missiles it holds, null while it holds none
     CM2Model* m_mountModel;
     float m_mountScale;
     uint8_t m_skipMountAlpha;
@@ -361,15 +303,12 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     uint32_t m_nextBreathCheckTime;
     int32_t m_mountDisplayId;
     const MountTransitionObject* m_mountTransitionObject;
-    CEffect* m_mountTransitionEffect;
     uint32_t m_mountTransitionSpellId;
     uint32_t m_critterDisplayCreatureId;
     int32_t m_displayId;
     C3Vector m_groundNormal;
     uint32_t m_targetChangeTime;
     uint32_t m_lastMissileTime;
-    CMissile* m_missileList;
-    CMissile* m_pendingMissiles;
     uint8_t m_shapeshiftSuppressed;
     UNITSTANDSTATE m_animStandState;
     QUESTGIVEREMOTENODE m_emoteQueue [4];
@@ -402,13 +341,11 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     float m_scriptedFacing;
     uint32_t m_lastTurnTimeMs;
     uint32_t m_lootableTime;
-    SI2SoundHandle m_loopSound;
     int32_t m_mountFootprintTextureId;
     float m_mountFootprintLength;
     float m_mountFootprintWidth;
     uint32_t unknown_0AE4 [3];
     C3Vector m_animEventPosition;
-    CEffect* m_procEffects;
     uint32_t unknown_0B00 [3];
     float m_selectionRadius;
     uint32_t m_flashStartTime;
@@ -440,14 +377,13 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     int32_t m_pendingAnimId;
     int32_t m_awaitingEndAnimId;
     int32_t unknown_0B94;
-    ATTACKROUNDINFO m_lastAttackRound;
+    UnitCombatRound* m_attackRound; // Port: its last round as an attacker, null while none waits for its end
     UnitNamePlate* m_namePlate; // Port: what it keeps for its name plate, null while it shows none
     CGChatBubbleFrame* m_chatBubble;
     WOWGUID m_masterLooter;
     WOWGUID m_looter;
     UnitAuras* m_auras; // Port: its aura slots, null until the first one is made
     uint8_t m_auraEffectMask [(TOTAL_AURAS + 7) / 8]; // One bit per SPELL_AURA present
-    TSGrowableArray<DelayedSpellVisualKit> m_delayedSpellVisualKits;
     uint32_t m_lightningSequence;
     CVehicle_C* m_vehicle;
     CVehiclePassenger_C* m_vehiclePassenger;
@@ -467,8 +403,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     int32_t m_predictedPower [NUM_POWER_TYPES];
     uint32_t m_powerRegenRemainder;
     uint32_t m_manaRegenInterruptTime;
-    WOWGUID m_highestThreatGuid;
-    TSHashTable<UnitThreat, CHashKeyGUID> m_threats;
+    UnitThreats* m_threats; // Port: its threat list, null while the list is empty and it attacks nobody
 
     virtual void GetAFKText(char* buffer, uint32_t size) const;
     virtual void GetDNDText(char* buffer, uint32_t size) const;
@@ -864,6 +799,14 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     bool IsInMyParty(const CGUnit_C* unit) const;
     static uint8_t GetThreatSituation(const WOWGUID& guid);
     bool CalculateThreat(const WOWGUID& guid, uint8_t* status, uint8_t* rawPercent, float* percent, int32_t* threat);
+    /** Whom the unit attacks, as the server told it: 0 when it named nobody. */
+    WOWGUID GetHighestThreatGuid() const {
+        return this->m_threats ? this->m_threats->m_highest : WOWGUID();
+    }
+    /** The entry of somebody on its threat list, null when they are not on it. */
+    UnitThreat* FindThreat(const WOWGUID& guid) const;
+    UnitThreats& MakeThreats();
+    void ReleaseThreatsIfEmpty();
     UnitThreat* CreateThreatEntry(const WOWGUID& guid);
     void UpdateThreat(CDataStore* msg, bool highest);
     bool UpdateThreatEntry(UnitThreat* entry, int32_t highestThreat, bool activePlayer);
@@ -1028,7 +971,27 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     static void SetActiveMover(uint64_t guid);
     static void StartMissileTrajectoryTargeting(CGUnit_C* unit, const VehicleRec* vehicleRec);
     int32_t VehiclePassengerStartWaitingForVehicleTransitionAnim(uint64_t transport, uint8_t seat);
+    /** The sounds it holds, made when it is about to play one through a handle. */
+    UnitSound& MakeSound();
+    /** Frees the box of its sounds once no handle holds one. Called after each use and once a frame it is drawn. */
+    void ReleaseSoundIfSilent();
+    /** The effects and the missiles it holds; a box that holds none when the unit has no box. To read only. */
+    const UnitEffects& Effects() const {
+        return this->m_effects ? *this->m_effects : s_noEffects;
+    }
+    /** The same to write in, made when it is not there: an effect or a missile is about to be linked to it. */
+    UnitEffects& MakeEffects();
+    /** Frees the box once it holds nothing. Never while a function walks one of its lists. */
+    void ReleaseEffectsIfNone();
+    static const UnitEffects s_noEffects;
     void ClearAttackRound();
+    /** Its last round as an attacker; one that names nobody when none waits. */
+    const ATTACKROUNDINFO& AttackRound() const {
+        return this->m_attackRound ? this->m_attackRound->m_round : s_noAttackRound;
+    }
+    ATTACKROUNDINFO& MakeAttackRound();
+    void ReleaseAttackRoundIfOver();
+    static const ATTACKROUNDINFO s_noAttackRound;
     void SetUICastingSpell(int32_t spellId, const WOWGUID& target, int32_t castTime);
     void SetUIChannelSpell(int32_t spellId, int32_t duration);
     bool SetTrackingTarget(const WOWGUID& target, int32_t type);

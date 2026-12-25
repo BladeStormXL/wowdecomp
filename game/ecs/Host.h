@@ -144,6 +144,7 @@ namespace Ecs {
         ecs_entity_t lifeId;
         ecs_entity_t announcedId;
         ecs_entity_t boxIds[NUM_BOXES];
+        uint32_t boxCounts[NUM_BOXES] = {}; // entities that hold a box of each kind
         ecs_entity_t copyIds[NUM_COPIES];
         ecs_query_t* copyQueries[NUM_COPIES];
         uint32_t copyUsers[NUM_COPIES];   // tables that found it: it is on every unit and player while there is one
