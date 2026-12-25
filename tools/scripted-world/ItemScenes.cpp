@@ -449,10 +449,11 @@ static void CheckBoxes() {
             uint64_t guid = object->m_obj->m_guid.m_guid;
             items += isItem ? 1 : 0;
             bags += isBag ? 1 : 0;
-            Fault((object->m_itemState != nullptr) == isItem, "%016llX has the state of an item exactly when it is one", guid);
-            Fault(Ecs::BoxOf(object->m_entity, Ecs::BOX_ITEM) == object->m_itemState, "%016llX: the box of the item is the one the object points at", guid);
-            Fault(Ecs::BoxOf(object->m_entity, Ecs::BOX_BAG) == (isItem ? object->m_itemState->m_bag : nullptr), "%016llX: the box of the bag is the one the item points at", guid);
-            Fault(!isItem || (object->m_itemState->m_bag != nullptr) == isBag, "%016llX holds items exactly when it is a bag", guid);
+            const Item item = Item::From(object);
+            Fault(static_cast<bool>(item) == isItem, "%016llX has the state of an item exactly when it is one", guid);
+            Fault(Ecs::BoxOf(object->m_entity, Ecs::BOX_ITEM) == (item ? &item.State() : nullptr), "%016llX: the box of the item is the one the object points at", guid);
+            Fault(Ecs::BoxOf(object->m_entity, Ecs::BOX_BAG) == (item ? item.Bag() : nullptr), "%016llX: the box of the bag is the one the item points at", guid);
+            Fault(!item || item.IsBag() == isBag, "%016llX holds items exactly when it is a bag", guid);
         }
     }
 

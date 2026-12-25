@@ -115,7 +115,7 @@ Item Item::Find(WOWGUID guid) {
 }
 
 Item Item::From(CGObject_C* object) {
-    return object && object->m_itemState ? Item(object) : Item();
+    return object && object->m_behaviour == &Items::g_behaviour ? Item(object) : Item();
 }
 
 Item Item::FindBag(WOWGUID guid) {
@@ -341,18 +341,11 @@ static void ReadLook(Item item, const ItemRec* rec) {
     look.m_soundOverrideSubclassID = rec ? rec->m_soundOverrideSubclassID : -1;
 }
 
-// Hands memory of the item over to its entity, which frees it at the end of the object.
-static void Attach(CGObject_C* object, Ecs::Box box, void* data) {
-    if (object->m_entity) {
-        bool attached = Ecs::BoxAttach(object->m_entity, box, data);
-        STORM_ASSERT(attached);
-        static_cast<void>(attached);
-    }
-}
-
 void Items::Born(CGObject_C* object) {
-    object->m_itemState = new ItemState();
-    Attach(object, Ecs::BOX_ITEM, object->m_itemState);
+    ItemState* state = new ItemState();
+    AttachObjectBox(*object, Ecs::BOX_ITEM, state);
+    object->m_state = state;
+    object->m_behaviour = &g_behaviour;
     Item item = Item::From(object);
 
     ClntObjMgrHideObject(item.Guid());
@@ -367,8 +360,8 @@ void Items::Born(CGObject_C* object) {
         bag->m_slots = container.m_slots;
         bag->m_guid = item.Guid();
         bag->m_hasBank = 0;
-        object->m_itemState->m_bag = bag;
-        Attach(object, Ecs::BOX_BAG, bag);
+        state->m_bag = bag;
+        AttachObjectBox(*object, Ecs::BOX_BAG, bag);
     }
 }
 
@@ -382,11 +375,12 @@ void Items::Dying(Item item) {
     // The entity frees the boxes once the destructor of the object is done. An object without entity has none: they go now.
     if (!object->m_entity) {
         delete item.Bag();
-        delete object->m_itemState;
+        delete &item.State();
     }
 
     // From here on the object is an item for nobody.
-    object->m_itemState = nullptr;
+    object->m_behaviour = &g_commonBehaviour;
+    object->m_state = nullptr;
 }
 
 void Items::RequestItemCacheInfo(Item item) {
@@ -404,8 +398,9 @@ void Items::RequestItemCacheInfo(Item item) {
     }
 }
 
-void Items::Reenable(Item item) {
-    item.Object()->Reenable();
+static void Reenable(CGObject_C& object) {
+    ObjectBase::Reenable(object);
+    Item item = Item::From(&object);
 
     // What a bag holds comes back with it.
     if (const CGBag_C* bag = item.Bag()) {
@@ -417,9 +412,9 @@ void Items::Reenable(Item item) {
     }
 }
 
-void Items::PostReenable(Item item) {
-    // The one of the object does not run: the flag of a pending PostReenable stays on an item that came back.
-    RequestItemCacheInfo(item);
+static void PostReenable(CGObject_C& object) {
+    // The common one does not run: the flag of a pending PostReenable stays on an item that came back.
+    Items::RequestItemCacheInfo(Item::From(&object));
 }
 
 void Items::PostInit(Item item, uint32_t time, const CClientObjCreate& create, bool reenable) {
@@ -1907,8 +1902,10 @@ void Items::UpdateSockets(Item item, uint32_t gem1, uint32_t gem2, uint32_t gem3
     UpdateEnchantments(item);
 }
 
-void Items::Disable(Item item) {
-    item.Object()->Disable();
+// The item goes out of range or is about to be destroyed: whatever shows it or waits for it lets go.
+static void Disable(CGObject_C& object) {
+    ObjectBase::Disable(object);
+    Item item = Item::From(&object);
 
     if (CGLootInfo::m_lootObj == item.Guid()) {
         CGGameUI::CloseLoot(true, false, false);
@@ -1943,3 +1940,28 @@ void Items::Disable(Item item) {
         CGItemSocketInfo::RemoveItem(item.Guid());
     }
 }
+
+static void OnRightClick(CGObject_C& object) {
+    Items::OnRightClick(Item::From(&object));
+}
+
+static const char* GetObjectName(const CGObject_C& object) {
+    return Items::GetObjectName(object.GetEntryID());
+}
+
+static int32_t GetPageTextID(const CGObject_C& object, void (*callback)(int32_t, const WOWGUID&, void*, bool)) {
+    return Items::GetPageTextID(object.GetEntryID(), object.m_obj->m_guid, callback);
+}
+
+CGBag_C* Items::BagOf(const CGObject_C& object) {
+    return object.m_behaviour == &g_behaviour ? static_cast<const ItemState*>(object.m_state)->m_bag : nullptr;
+}
+
+constinit const ObjectBehaviour Items::g_behaviour = {
+    .m_disable = &Disable,
+    .m_reenable = &Reenable,
+    .m_postReenable = &PostReenable,
+    .m_onRightClick = &::OnRightClick,
+    .m_getObjectName = &::GetObjectName,
+    .m_getPageTextID = &::GetPageTextID,
+};

@@ -11,8 +11,9 @@
 #include "engine/services/Types.h"
 
 class CObjectEffectManager;
-struct ItemState;
+struct ObjectBehaviour;
 struct ObjectFade;
+struct ObjectState;
 struct CVar;
 class C3Vector;
 class C44Matrix;
@@ -220,7 +221,9 @@ class CGObject_C : public CGObject, public TSHashObject<CGObject_C, CHashKeyGUID
     uint32_t m_modelFlags; // OBJECT_MODEL_FLAGS and low-16-bit lock count
     ObjectFade* m_fade; // Port: how opaque it is and where its fade goes, from the constructor to the end of the destructor
     CObjectEffectManager* m_effectManager;
-    ItemState* m_itemState; // what the client keeps of an item, null for the other objects: see game/entities/items
+    const ObjectBehaviour* m_behaviour; // what its kind does otherwise, never null: the common one for the kinds with a class
+    ObjectState* m_state; // what the client keeps of its kind (ItemState and the like), null for the kinds with a class
+    CPassenger* m_place; // where it is and on what transport, null for the kinds with a class and for those that are nowhere
 
     ~CGObject_C() override;
     virtual void Disable();
@@ -282,9 +285,7 @@ class CGObject_C : public CGObject, public TSHashObject<CGObject_C, CHashKeyGUID
     virtual const char* GetObjectName() const;
     virtual int32_t GetPageTextID(void (*callback)(int32_t, const WOWGUID&, void*, bool)) const;
     virtual void CleanUpVehicleBoneAnimsBeforeObjectModelChange();
-    protected:
     virtual BOOL ShouldFadeIn() const;
-    public:
     virtual float GetBaseAlpha() const;
     virtual bool IsTransport() const;
     virtual BOOL IsPointInside(const C3Vector& point) const;

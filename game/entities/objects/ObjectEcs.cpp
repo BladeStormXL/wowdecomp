@@ -43,7 +43,7 @@ static const uint32_t* Fields(void* object) {
 }
 
 // Complete: PostInit has run, and PostReenable for an object that came back. An item never clears the flag of a pending
-// PostReenable (Items::PostReenable does not call the one of the object), so it is not asked for one.
+// PostReenable (the one of the items does not call the common one), so it is not asked for one.
 static bool Ready(void* object) {
     const CGObject_C* self = static_cast<const CGObject_C*>(object);
     uint32_t flags = self->m_modelFlags;

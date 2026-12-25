@@ -8,6 +8,7 @@
 #include "game/entities/items/Bag_C.h"
 #include "game/entities/items/Container.h"
 #include "game/entities/items/Item.h"
+#include "game/entities/objects/ObjectBehaviour.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/spells/SpellEnums.h"
@@ -41,7 +42,7 @@ struct ItemPurchaseData {
  * What the client keeps of an item beside the fields the server sends: a box of its entity, from Items::Born to the
  * end of the object. It does not move: the look of the item is handed out by its address.
  */
-struct ItemState {
+struct ItemState : ObjectState {
     bool m_locked = false;              // the player waits for the server, or a window holds the item
     bool m_statsInitialized = false;    // its record came, and Items::PostInitWithStats ran
     bool m_purchaseDataPending = false; // the server was asked what it cost
@@ -94,16 +95,16 @@ class Item {
     }
 
     ItemState& State() const {
-        return *this->m_object->m_itemState;
+        return static_cast<ItemState&>(*this->m_object->m_state);
     }
 
     /** What it holds, when it is a bag. */
     CGBag_C* Bag() const {
-        return this->m_object->m_itemState->m_bag;
+        return this->State().m_bag;
     }
 
     bool IsBag() const {
-        return this->m_object->m_itemState->m_bag != nullptr;
+        return this->State().m_bag != nullptr;
     }
 
     private:
@@ -119,14 +120,15 @@ namespace Items {
     void Initialize();
     void Shutdown();
 
+    /** What an item does otherwise than the other objects. */
+    extern const ObjectBehaviour g_behaviour;
+    /** What an object holds when it is a bag, null for any other. */
+    CGBag_C* BagOf(const CGObject_C& object);
+
     // ---- The life of an item, as the object manager calls it: the object and its fields are there in each of them.
 
     void Born(CGObject_C* object);
     void PostInit(Item item, uint32_t time, const CClientObjCreate& create, bool reenable);
-    /** The item goes out of range or is about to be destroyed: whatever shows it or waits for it lets go. */
-    void Disable(Item item);
-    void Reenable(Item item);
-    void PostReenable(Item item);
     /** Before the destructor of the object: what waits for the item is told, and what the client keeps of it goes. */
     void Dying(Item item);
 

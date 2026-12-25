@@ -982,31 +982,6 @@ ObjectMgr::~ObjectMgr() {
     }
 }
 
-// An object leaves the world in sight and comes back to it. What an item does then is with the items, not in a class.
-static void DisableObject(CGObject_C* object) {
-    if (Item item = Item::From(object)) {
-        Items::Disable(item);
-    } else {
-        object->Disable();
-    }
-}
-
-static void ReenableObject(CGObject_C* object) {
-    if (Item item = Item::From(object)) {
-        Items::Reenable(item);
-    } else {
-        object->Reenable();
-    }
-}
-
-static void PostReenableObject(CGObject_C* object) {
-    if (Item item = Item::From(object)) {
-        Items::PostReenable(item);
-    } else {
-        object->PostReenable();
-    }
-}
-
 static int32_t PostInitObject(uint32_t time, CDataStore* msg, bool reenable) {
     SmartGUID guid;
     *msg >> guid;
@@ -1146,7 +1121,7 @@ void ClntObjMgrReenableObject(WOWGUID guid) {
     CGObject_C* object = GetUpdateObject(guid, &reenabled);
 
     if (object && reenabled) {
-        ReenableObject(object);
+        object->Reenable();
     }
 }
 
@@ -1174,7 +1149,7 @@ static int32_t CreateObject(CDataStore* msg, uint32_t time) {
         }
 
         if (reenabled) {
-            ReenableObject(object);
+            object->Reenable();
         }
 
         return 1;
@@ -1246,7 +1221,7 @@ static void PostMovementUpdate(CDataStore* msg) {
     static_cast<CGUnit_C*>(object)->SetUpdateInfo(update, object->m_obj->m_guid == CGUnit_C::s_activeMover);
 
     if (reenabled) {
-        ReenableObject(object);
+        object->Reenable();
     }
 }
 
@@ -1273,7 +1248,7 @@ static int32_t PartialUpdateFromFullUpdate(CDataStore* msg) {
     }
 
     if (reenabled) {
-        ReenableObject(object);
+        object->Reenable();
     }
 
     return 1;
@@ -1296,7 +1271,7 @@ static void UpdateInRangeObjects(CDataStore* msg) {
             CGObject_C* object = GetUpdateObject(guid, &reenabled);
 
             if (object && reenabled) {
-                ReenableObject(object);
+                object->Reenable();
             }
         }
     }
@@ -1422,7 +1397,7 @@ static int32_t ObjectUpdateSecondPass(CDataStore* msg, uint32_t time, uint32_t c
 
     while ((object = s_curMgr->m_reenabledObjects.Head()) != nullptr) {
         s_curMgr->m_visibleObjects.LinkToTail(object);
-        PostReenableObject(object);
+        object->PostReenable();
     }
 
     return 1;
@@ -1463,7 +1438,7 @@ static void UpdateOutOfRangeObjects(CDataStore* msg) {
             object->SetDisablePending(1);
         } else {
             object->SetDisablePending(0);
-            DisableObject(object);
+            object->Disable();
         }
     }
 
@@ -1568,7 +1543,7 @@ static int32_t Packet_SMSG_DESTROY_OBJECT(void* param, NETMESSAGE msgId, uint32_
     }
 
     object->SetDisablePending(0);
-    DisableObject(object);
+    object->Disable();
     ObjDelete(object);
     return 1;
 }
@@ -1617,7 +1592,7 @@ void ClntObjMgrUnlockObject(WOWGUID guid, const char* fileName, int32_t lineNumb
         object->SetDisablePending(1);
     } else {
         object->SetDisablePending(0);
-        DisableObject(object);
+        object->Disable();
         ObjDelete(object);
     }
 }

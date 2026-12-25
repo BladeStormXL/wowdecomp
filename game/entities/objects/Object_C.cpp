@@ -1,4 +1,5 @@
 #include "game/entities/objects/Object_C.h"
+#include "game/entities/objects/ObjectBehaviour.h"
 #include "game/entities/objects/ObjectFade.h"
 #include "game/ecs/Ecs.h"
 #include "game/entities/items/Container.h"
@@ -52,6 +53,7 @@
 #include "game/spells/SpellVisuals.h"
 #include "game/entities/movement/Movement_C.h"
 #include "game/entities/movement/MovementShared.h"
+#include "game/entities/movement/Passenger.h"
 #include "game/data/records/SpellVisualRec.h"
 #include "game/data/records/SpellVisualEffectNameRec.h"
 #include "game/data/records/SpellVisualKitModelAttachRec.h"
@@ -136,19 +138,7 @@ static int32_t ScaleUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t f
 }
 
 void CGObject_C::ModelLoaded(CM2Model* model) {
-    if (model != this->GetObjectModel()) {
-        return;
-    }
-
-    this->ModelChanged();
-
-    CEffect* effect = this->m_effectList;
-
-    while (effect) {
-        CEffect* next = effect->m_next;
-        effect->UpdateAttachment();
-        effect = next;
-    }
+    this->m_behaviour->m_modelLoaded(*this, model);
 }
 
 void CGObject_C::AddWorldObject() {
@@ -300,47 +290,15 @@ void CGObject_C::ObjectNameVisibilityChanged() {
 }
 
 void CGObject_C::PostReenable() {
-    this->RefreshInteractIcon();
-    this->m_modelFlags &= ~OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_POST_REENABLE_PENDING;
-
-    if (!this->m_worldObject && this->GetObjectModel()) {
-        this->AddWorldObject();
-    }
+    this->m_behaviour->m_postReenable(*this);
 }
 
 void CGObject_C::Reenable() {
-    this->m_modelFlags = (this->m_modelFlags & ~OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_DISABLED)
-        | OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_POST_REENABLE_PENDING;
-    this->m_scale = this->GetScale();
-    this->m_scaleChangeTime = 0;
-    uint32_t time = this->ShouldFadeIn() ? 1000 : 0;
-    this->DoFade(this->GetBaseAlpha(), time);
+    this->m_behaviour->m_reenable(*this);
 }
 
 void CGObject_C::Disable() {
-    CGCamera* camera = CGWorldFrame::GetActiveCamera();
-
-    if (camera && camera->m_relativeTo == this->m_obj->m_guid) {
-        camera->MakeRelativeTo(WOWGUID{ 0 });
-    }
-
-    this->Fadeout();
-
-    if (this->m_interactIcon) {
-        if (this->m_interactIcon->m_attachParent) {
-            this->m_interactIcon->DetachFromParent();
-        }
-
-        this->m_interactIcon->Release();
-        this->m_interactIcon = nullptr;
-    }
-
-    this->m_fade->m_fadeDuration = 0;
-    this->m_fade->m_fadeEndAlpha = 0;
-    this->m_fade->m_alpha = 0;
-    this->m_modelFlags = (this->m_modelFlags & ~OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_HIGHLIGHT_MASK)
-        | OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_DISABLED;
-    this->m_disableTime = FrameTime::s_curTimeMs;
+    this->m_behaviour->m_disable(*this);
 }
 
 void CGObject_C::Fadeout() {
@@ -491,14 +449,17 @@ void CGObject_C::LoopEffectHandler(CM2Model* model, uint32_t boneId, uint32_t se
 CGObject_C::CGObject_C() {
     this->m_entity = 0;
     this->m_fade = nullptr;
-    this->m_itemState = nullptr;
+    this->m_behaviour = &g_commonBehaviour;
+    this->m_state = nullptr;
+    this->m_place = nullptr;
 }
 
 void CGObject_C::HandleOutOfRange(OUT_OF_RANGE_TYPE type) {
+    this->m_behaviour->m_handleOutOfRange(*this, type);
 }
 
 BOOL CGObject_C::ShouldFadeout() {
-    return 1;
+    return this->m_behaviour->m_shouldFadeout(*this);
 }
 
 void CGObject_C::UpdateDisplayInfo(BOOL force) {
@@ -515,35 +476,35 @@ C3Vector CGObject_C::GetNamePosition() const {
 }
 
 const CGBag_C* CGObject_C::GetBag() const {
-    return this->m_itemState ? this->m_itemState->m_bag : nullptr;
+    return Items::BagOf(*this);
 }
 
 CGBag_C* CGObject_C::GetBag() {
-    return this->m_itemState ? this->m_itemState->m_bag : nullptr;
+    return Items::BagOf(*this);
 }
 
 C3Vector CGObject_C::GetPosition() const {
-    return C3Vector(0.0f, 0.0f, 0.0f);
+    return this->m_place ? this->m_place->GetPosition(this->m_place->m_position) : C3Vector(0.0f, 0.0f, 0.0f);
 }
 
 C3Vector CGObject_C::GetRawPosition() const {
-    return this->GetPosition();
+    return this->m_place ? this->m_place->m_position : this->GetPosition();
 }
 
 float CGObject_C::GetFacing() const {
-    return 0.0f;
+    return this->m_place ? this->m_place->GetFacing() : 0.0f;
 }
 
 float CGObject_C::GetRawFacing() const {
-    return this->GetFacing();
+    return this->m_place ? this->m_place->GetRawFacing() : this->GetFacing();
 }
 
 float CGObject_C::GetScale() const {
-    return this->m_obj->m_scale;
+    return this->m_behaviour->m_getScale(*this);
 }
 
 uint64_t CGObject_C::GetTransportGUID() const {
-    return 0;
+    return this->m_place ? this->m_place->GetTransportGUID().m_guid : 0;
 }
 
 C4Quaternion CGObject_C::GetRotation() const {
@@ -557,18 +518,7 @@ C4Quaternion CGObject_C::GetRotation() const {
 }
 
 void CGObject_C::SetFrameOfReference(const C44Matrix* matrix) {
-    CM2Model* model = this->m_worldModel;
-
-    if (!model || !(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
-        return;
-    }
-
-    if (matrix) {
-        model->m_frameOfReferenceMatrix = *matrix;
-        model->ChangeFrameOfReference(&model->m_frameOfReferenceMatrix);
-    } else {
-        model->ChangeFrameOfReference(nullptr);
-    }
+    this->m_behaviour->m_setFrameOfReference(*this, matrix);
 }
 
 BOOL CGObject_C::IsQuestGiver() const {
@@ -595,7 +545,7 @@ void CGObject_C::UpdateInteractIconAttach() {
 }
 
 int32_t CGObject_C::GetModelFileName(const char** name) const {
-    return 0;
+    return this->m_behaviour->m_getModelFileName(*this, name);
 }
 
 void CGObject_C::ScaleChangeUpdate() {
@@ -605,6 +555,7 @@ void CGObject_C::ScaleChangeFinished() {
 }
 
 void CGObject_C::RenderTargetSelection() const {
+    this->m_behaviour->m_renderTargetSelection(*this);
 }
 
 void CGObject_C::RenderPetTargetSelection() const {
@@ -619,7 +570,7 @@ int32_t CGObject_C::GetSelectionHighlightColor(CImVector* color) const {
 }
 
 float CGObject_C::GetTrueScale() const {
-    return this->m_scaleModifier * this->m_scale;
+    return this->m_behaviour->m_getTrueScale(*this);
 }
 
 void CGObject_C::ApplyAlpha(uint32_t time) {
@@ -642,21 +593,11 @@ void CGObject_C::ApplyAlpha(uint32_t time) {
 }
 
 int32_t CGObject_C::Animate(float elapsed) {
-    CM2Model* model = this->GetObjectModel();
-
-    if (model) {
-        float scale = this->GetTrueScale();
-        float facing = this->GetRenderFacing();
-        model->SetWorldTransform(this->GetPosition(), facing, scale);
-    }
-
-    return 1;
+    return this->m_behaviour->m_animate(*this, elapsed);
 }
 
 void CGObject_C::ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden) {
-    if (!(flags & MAP_OBJECT_FUNC_VISIBLE)) {
-        render = 1;
-    }
+    this->m_behaviour->m_shouldRender(*this, flags, render, hidden);
 }
 
 float CGObject_C::GetRenderFacing() const {
@@ -675,7 +616,7 @@ BOOL CGObject_C::IsCollidable(int32_t flags) const {
 }
 
 BOOL CGObject_C::CanHighlight() const {
-    return 0;
+    return this->m_behaviour->m_canHighlight(*this);
 }
 
 BOOL CGObject_C::CanBeTargetted() const {
@@ -687,9 +628,7 @@ int32_t CGObject_C::FloatingTooltip() const {
 }
 
 void CGObject_C::OnRightClick() {
-    if (Item item = Item::From(this)) {
-        Items::OnRightClick(item);
-    }
+    this->m_behaviour->m_onRightClick(*this);
 }
 
 BOOL CGObject_C::IsHighlightSuppressed() const {
@@ -697,7 +636,7 @@ BOOL CGObject_C::IsHighlightSuppressed() const {
 }
 
 C44Matrix CGObject_C::GetMatrix() const {
-    return C44Matrix();
+    return this->m_behaviour->m_getMatrix(*this);
 }
 
 int32_t CGObject_C::UpdateObjectNameString(int32_t flags, char* buffer, uint32_t bufferSize) {
@@ -726,11 +665,11 @@ CM2Model* CGObject_C::GetObjectModel() const {
 }
 
 const char* CGObject_C::GetObjectName() const {
-    return this->m_itemState ? Items::GetObjectName(this->GetEntryID()) : nullptr;
+    return this->m_behaviour->m_getObjectName(*this);
 }
 
 int32_t CGObject_C::GetPageTextID(void (*callback)(int32_t, const WOWGUID&, void*, bool)) const {
-    return this->m_itemState ? Items::GetPageTextID(this->GetEntryID(), this->m_obj->m_guid, callback) : 0;
+    return this->m_behaviour->m_getPageTextID(*this, callback);
 }
 
 void CGObject_C::CleanUpVehicleBoneAnimsBeforeObjectModelChange() {
@@ -1234,7 +1173,9 @@ CGObject_C::CGObject_C(uint32_t time, const CClientObjCreate& create) {
     this->m_modelFlags = OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_NONE;
     this->m_effectManager = nullptr;
     this->m_observers = nullptr;
-    this->m_itemState = nullptr;
+    this->m_behaviour = &g_commonBehaviour;
+    this->m_state = nullptr;
+    this->m_place = nullptr;
 
     ClntObjMgrLinkInNewObject(this);
     // Port: the entity is born here, the first constructor of the chain, when kind, GUID and fields are there. It is born
