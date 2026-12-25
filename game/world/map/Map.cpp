@@ -168,6 +168,8 @@ CMapArea* CMap::m_areaTable[MAP_AREA_COUNT];
 
 TerrainMap CMap::s_map;
 
+bool CMap::s_drawsNewer;
+
 int32_t CMap::bActive;
 
 int32_t CMap::bDungeon;

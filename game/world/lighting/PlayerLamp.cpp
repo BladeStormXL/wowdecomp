@@ -38,7 +38,7 @@ bool FindBearer(C3Vector& feet, float& facing) {
 bool PlayerLamp::Find(C3Vector& place) {
     float facing = 0.0f;
 
-    if (!CMap::s_map.filesByNumber || !CWorldParam::cvar_modernPlayerLamp->m_intValue || !FindBearer(place, facing)) {
+    if (!CMap::DrawsNewer() || !CWorldParam::cvar_modernPlayerLamp->m_intValue || !FindBearer(place, facing)) {
         return false;
     }
 

@@ -672,6 +672,7 @@ void CMap::LoadWdt() {
     }
 
     CMap::s_map = *map;
+    CMap::s_drawsNewer = CMap::s_map.filesByNumber || CWorldParam::cvar_modernStockMaps->m_intValue != 0;
 
     if (CMap::s_map.flags & TerrainMap::F_GLOBAL_BUILDING) {
         PlaceGlobalBuilding(CMap::s_map);

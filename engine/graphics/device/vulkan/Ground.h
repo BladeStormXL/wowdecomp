@@ -172,6 +172,8 @@ class Ground {
     };
 
     DrawnBy WhoDraws(const GroundKind& kind) const;
+    /// GroundRenderer::HasProgramsForStock. The programs are asked for by the first call.
+    bool HasOthersForStock();
 
     /** For the tools. */
     struct Use {

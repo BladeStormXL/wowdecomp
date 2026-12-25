@@ -11,6 +11,7 @@
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
 #include "engine/models/ModelDraws.h"
+#include "engine/models/ModelFilePrograms.h"
 #include "engine/models/data/ModelData.h"
 #include "game/world/World.h"
 
@@ -134,7 +135,7 @@ bool ModelSeenWrite(const char* path) {
 
     C44Matrix projection;
     GxXformProjNative(projection);
-    fputs("file\tworld x\ty\tz\tacross\tdown\tyards\tradius\topacity\tbatches\tnot drawn\n", file);
+    fputs("file\tworld x\ty\tz\tacross\tdown\tyards\tradius\topacity\tbatches\tnot drawn\tby the newer client's programs\n", file);
 
     for (const CM2Model* const model : drawn) {
         const C3Vector place = PlaceOf(*model);
@@ -144,8 +145,9 @@ bool ModelSeenWrite(const char* path) {
         const float down = (place.x * projection.a1 + place.y * projection.b1 + place.z * projection.c1 + projection.d1) / w;
         const float size = sqrtf(world.a0 * world.a0 + world.a1 * world.a1 + world.a2 * world.a2);
         const std::vector<bool>& leftOut = model->m_shared->GetDraws().leftOut;
-        fprintf(file, "%s\t%.2f\t%.2f\t%.2f\t%.3f\t%.3f\t%.1f\t%.2f\t%.2f\t%zu\t%u\n", model->m_shared->m_fileName, world.d0, world.d1, world.d2, w > 0.0f ? across : 9.0f, w > 0.0f ? down : 9.0f,
-            sqrtf(place.x * place.x + place.y * place.y + place.z * place.z), model->m_shared->Model().radius * size, model->m_alpha, leftOut.size(), static_cast<uint32_t>(std::ranges::count(leftOut, true)));
+        fprintf(file, "%s\t%.2f\t%.2f\t%.2f\t%.3f\t%.3f\t%.1f\t%.2f\t%.2f\t%zu\t%u\t%u\n", model->m_shared->m_fileName, world.d0, world.d1, world.d2, w > 0.0f ? across : 9.0f, w > 0.0f ? down : 9.0f,
+            sqrtf(place.x * place.x + place.y * place.y + place.z * place.z), model->m_shared->Model().radius * size, model->m_alpha, leftOut.size(), static_cast<uint32_t>(std::ranges::count(leftOut, true)),
+            static_cast<uint32_t>(ModelFilePrograms::WasTaken(*model)));
     }
 
     fclose(file);

@@ -11,6 +11,9 @@
  * wrap, the transform, the coordinates and the opacity; the surfaces they share and the draws they may join; the formula, its unread
  * inputs and the record of the material. Two builds that draw the same write the same file.
  *
+ * For the stock models it prints how many the programs of the newer client have nothing for, and why, and writes them to
+ * model-refused.txt: such a model is drawn whole by the programs of the game.
+ *
  * For the newer models it prints how many models and batches ask for each effect, with their textures, coordinates, blends and later
  * weights, and which of them have a formula.
  *

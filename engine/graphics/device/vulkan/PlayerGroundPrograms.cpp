@@ -96,6 +96,11 @@ class PlayerPrograms final : public GroundPrograms {
     }
 
     Found Find(Pipelines& pipelines, const GroundKind& kind) override {
+        // They would darken such a layer as any other.
+        if (kind.overbright) {
+            return {};
+        }
+
         // Never the programs of a pass before the colours, or of one that writes motion: their blocks are not filled.
         Modern::GroundKind wanted;
         wanted.layers = kind.manyLayers ? GXVK_GROUND_LAYERS : GXVK_GROUND_LAYERS_PER_SET;
