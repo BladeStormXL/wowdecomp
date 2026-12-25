@@ -155,6 +155,51 @@ void CheckPictures(Test& test) {
     Expect(lighting.Drawn() == after, "nor is one drawn for them");
 }
 
+/// A picture nobody has a use for any more.
+void CheckKept(Test& test) {
+    Lit lit(test);
+    const GroundLighting& lighting = lit.Lighting();
+    const auto hasShadow = [&lighting] { return lighting.View(GroundLighting::Shadow) != VK_NULL_HANDLE; };
+    const auto hasLamps = [&lighting] { return lighting.View(GroundLighting::Lamps) != VK_NULL_HANDLE; };
+    constexpr double SOON = GroundLighting::KEPT_SECONDS * 0.75;
+    lit.scene.m_time = 100.0;
+    lit.AddShadow();
+    lit.AddLamp();
+    const bool both = lit.Shows({ 0, LAMP, 128 }, { 255, LAMP, 128 });
+    const VkDeviceSize bothBytes = lighting.Bytes();
+    lit.scene.m_hasShadow = false;
+    lit.scene.m_time += SOON;
+    const bool soon = lit.Shows({ 255, LAMP, 128 }, { 255, LAMP, 128 }) && hasShadow();
+    lit.scene.m_time += SOON;
+    Expect(both && soon && lit.Shows({ 255, LAMP, 128 }, { 255, LAMP, 128 }) && !hasShadow() && hasLamps() && lighting.Bytes() < bothBytes,
+        "a picture without a use is kept for some seconds, then its memory is given back");
+    lit.scene.m_locals.clear();
+    lit.scene.m_time += SOON;
+    const bool flat = lit.Shows(FLAT, FLAT) && hasLamps();
+    lit.scene.m_time += SOON;
+    Expect(flat && lit.Shows(FLAT, FLAT) && !lighting.Bytes(), "without the last one nothing is kept");
+    lit.AddShadow();
+    lit.AddLamp();
+    Expect(lit.Shows({ 0, LAMP, 128 }, { 255, LAMP, 128 }) && lighting.Bytes() == bothBytes, "and both come back with their use");
+
+    for (uint32_t i = 0; i < 4; i++) {
+        lit.scene.m_time += SOON;
+        lit.scene.m_locals.clear();
+        lit.Shows({ 0, 0, 128 }, FLAT);
+        lit.scene.m_time += SOON;
+        lit.AddLamp();
+        lit.scene.Prepare(lit.camera, lit.all);
+        lit.scene.EndFrame();
+    }
+
+    Expect(hasLamps(), "one that is used now and then stays");
+    lit.scene.m_locals.clear();
+    lit.scene.m_time = 0.0;
+    const bool again = lit.Shows({ 0, 0, 128 }, FLAT) && hasLamps();
+    lit.scene.m_time += SOON * 2.0;
+    Expect(again && lit.Shows({ 0, 0, 128 }, FLAT) && !hasLamps(), "a time that starts again counts from there");
+}
+
 /// A view after the other in one submission: the pictures are the same.
 void CheckViews(Test& test) {
     Lit lit(test);
@@ -280,6 +325,7 @@ void CheckGroundLighting(Test& test) {
     }
 
     CheckPictures(test);
+    CheckKept(test);
     CheckViews(test);
     CheckLostDevice(test);
     CheckHills(test);

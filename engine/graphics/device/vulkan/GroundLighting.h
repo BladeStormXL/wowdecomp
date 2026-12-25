@@ -27,6 +27,8 @@ struct GroundLightingView {
     uint32_t width = 0;
     uint32_t height = 0;
     float scale = 1.0f;
+    /// In seconds. It may start again.
+    double time = 0.0;
 };
 
 /** A chunk the view shows. */
@@ -42,8 +44,9 @@ struct GroundLightingChunk {
  * The shadows on the ground and the light of the lamps on it, drawn into pictures as large as the screen before the colors of a view.
  * The programs of others read both there: they know nothing of the client's shadow maps and of its lamps.
  *
- * Each of the two pictures is there once a view has something to say in it, until Release. A view that has nothing for one leaves it as if
- * nothing were there, and once it is so nothing is drawn. Without memory for a picture there is none, and it is asked for again later.
+ * Each of the two pictures is there once a view has something to say in it. A view that has nothing for one leaves it as if nothing were
+ * there, and once it is so nothing is drawn. After KEPT_SECONDS of such views its memory is given back. Without memory for a picture there
+ * is none, and it is asked for again later.
  */
 class GroundLighting {
     public:
@@ -55,6 +58,9 @@ class GroundLighting {
     };
 
     static constexpr uint32_t PICTURES = 2;
+    /// How long the memory of a picture is kept without a use. To give it back and to ask for it each time wait for the card, which a player
+    /// who walks past one lamp after the other must not notice.
+    static constexpr double KEPT_SECONDS = 10.0;
 
     void Create(Context& context, Frames& frames, Pipelines& programs, GroundPipelines& pipelines, VkPipelineLayout layout);
     /// The device goes away: what was recorded has run.
@@ -64,6 +70,7 @@ class GroundLighting {
 
     /**
      * Makes a view ready. After it the caller has the programs read what View gives, before anything of the submission does.
+     * The pictures have the size of the first view of a submission: a later one that is larger reads past their edges.
      *
      * @param chunks  those the view shows, all of them: one without light hides the light behind it. None for a view that needs no pictures
      * @param first   of the submission: only then does a picture get another image
@@ -97,6 +104,8 @@ class GroundLighting {
         VkPipeline pipeline = VK_NULL_HANDLE;
         /// It is as if nothing were there.
         bool flat = false;
+        /// Of the last view that had something to say in it.
+        double lastWanted = 0.0;
     };
 
     /// The views until memory that was refused is asked for again.
@@ -104,8 +113,8 @@ class GroundLighting {
 
     VkFormat Format(uint32_t picture) const;
     VkPipeline FindPipeline(uint32_t picture);
-    /// Makes the images the view needs, of the size of its pictures, and lets go of those of another size.
-    void MakeImages(uint32_t width, uint32_t height);
+    /// Makes the images the view needs, of the size of its pictures, and lets go of those of another size and of those without a use.
+    void MakeImages(uint32_t width, uint32_t height, double time);
     void Leave(Image& image);
     void DrawPicture(VkCommandBuffer commands, uint32_t picture, bool clearsDepth, bool keepsDepth);
 

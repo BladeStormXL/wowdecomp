@@ -15,8 +15,8 @@ class CMapRenderChunk;
  * refused. On an older map, and at 0, nothing is told to the device and nothing is kept. All of it is for the main thread.
  *
  * Other settings may change at any time. extShadowQuality at 0 leaves the ground without shadows of its own. MaxLights counts the sun and
- * the lamps of a chunk: at 1 there is no lamp. With neither, their pictures for the programs of the newer client are not drawn;
- * modernGroundLightScale says how fine these are.
+ * the lamps of a chunk: at 1 there is no lamp. With neither, their pictures for the programs of the newer client are not drawn, and their
+ * memory is given back after some seconds; modernGroundLightScale says how fine these are.
  */
 namespace GroundDraw {
 
