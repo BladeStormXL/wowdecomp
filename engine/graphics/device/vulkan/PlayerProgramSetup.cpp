@@ -30,7 +30,7 @@ namespace {
 const char* const PACK_FOLDER = "Cache\\Vulkan";
 const char* const PACK_FILE = "Cache\\Vulkan\\Programs.pack";
 
-/** A folder of the game whose files are programs of one stage. A third one, for the compute programs, takes a line here. */
+/** A folder of the game whose files are programs of one stage. */
 struct ProgramFolder {
     Stage stage;
     std::string_view path;
@@ -39,6 +39,7 @@ struct ProgramFolder {
 constexpr ProgramFolder FOLDERS[] = {
     { Stage::Vertex, "shaders\\vertex\\dx_6_0\\" },
     { Stage::Pixel, "shaders\\pixel\\dx_6_0\\" },
+    { Stage::Compute, "shaders\\compute\\dx_6_0\\" },
 };
 
 /// The memory of the process: what it has now, and the most it had.
@@ -74,7 +75,12 @@ const ProgramFolder* FolderOf(std::string_view lowerName) {
  */
 std::vector<ModernPrograms::TranslateOptions> OptionsOf(std::string_view lowerName, Stage stage) {
     static_cast<void>(lowerName);
-    static_cast<void>(stage);
+
+    // No draw numbers the record of a compute program: its number comes apart.
+    if (stage == Stage::Compute) {
+        return { TranslatedPrograms::COMPUTE_OPTIONS };
+    }
+
     return { TranslatedPrograms::NORMAL_OPTIONS };
 }
 
@@ -333,6 +339,32 @@ Listed ListProgramFiles(ProgramPack& pack) {
     return listed;
 }
 
+/// Why programs were refused: a line for each reason, with how many programs and entries have it and one of them.
+void LogRefusals(const ProgramPack& pack) {
+    struct Reason {
+        std::vector<uint32_t> records;
+        uint32_t entries = 0;
+        const ProgramPack::Refusal* first = nullptr;
+    };
+
+    const std::vector<ProgramPack::Refusal> refusals = pack.Refusals();
+    std::map<std::string, Reason> reasons;
+
+    for (const ProgramPack::Refusal& refusal : refusals) {
+        Reason& reason = reasons[refusal.reason];
+        reason.entries++;
+        reason.first = reason.first ? reason.first : &refusal;
+
+        if (std::find(reason.records.begin(), reason.records.end(), refusal.record) == reason.records.end()) {
+            reason.records.push_back(refusal.record);
+        }
+    }
+
+    for (const auto& [text, reason] : reasons) {
+        CGxDevice::Log("Program pack: %u programs refused in %u entries, as entry %u of %s: %s", static_cast<uint32_t>(reason.records.size()), reason.entries, reason.first->entry, reason.first->file.c_str(), text.c_str());
+    }
+}
+
 } // namespace
 
 std::shared_ptr<ProgramPack> GetPlayerProgramPack() {
@@ -404,6 +436,7 @@ ProgramSetup::Result PreparePlayerPrograms(const std::function<bool()>& cancelle
                 result.threads, listMs, result.checkMs, result.readMs, result.inflateMs, result.translateMs, result.deflateMs);
             CGxDevice::Log("Program pack: %u modules, %u refused, %.1f MB of which %.1f in use%s%s", result.contents.records, result.contents.refused, megabytes,
                 static_cast<double>(result.contents.usedBytes) / 1048576.0, result.compacted ? ", written again without the rest" : "", result.dropped ? ", damaged modules taken away" : "");
+            LogRefusals(pack);
             CGxDevice::Log("Program pack: the client held %.1f MB before, %.1f MB at most while it was made", static_cast<double>(memoryBefore.WorkingSetSize) / 1048576.0,
                 static_cast<double>(MemoryNow().PeakWorkingSetSize) / 1048576.0);
             break;

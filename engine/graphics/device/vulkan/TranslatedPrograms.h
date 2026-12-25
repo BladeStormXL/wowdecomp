@@ -35,6 +35,8 @@ class TranslatedPrograms {
     static constexpr size_t MOST_FILE_BYTES = 64u << 20;
     /// The options of every draw that asks for no other.
     static constexpr ModernPrograms::TranslateOptions NORMAL_OPTIONS = { ModernPrograms::RecordForm::NumberedByDraw };
+    /// The options of a compute program, which no draw numbers.
+    static constexpr ModernPrograms::TranslateOptions COMPUTE_OPTIONS = { ModernPrograms::RecordForm::Numbered };
     /// How long the end of the client waits for a translation.
     static constexpr std::chrono::milliseconds MOST_END{ 2000 };
     /// A translation that takes longer than this does not end: the programs still asked for are answered as if they were not there.

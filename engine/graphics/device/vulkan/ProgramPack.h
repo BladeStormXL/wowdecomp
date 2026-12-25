@@ -137,6 +137,19 @@ class ProgramPack {
     /// The files of the game the pack knows something of, each once for each set of options.
     std::vector<std::string> SourceFiles() const;
 
+    /** An entry of a file of the game whose program the translator refused. */
+    struct Refusal {
+        std::string file;
+        uint32_t options = 0;
+        uint32_t entry = 0;
+        /// The same for every entry that names the same program.
+        uint32_t record = 0;
+        std::string reason;
+    };
+
+    /// Every refused entry of every file the pack knows, read from the file of the pack.
+    std::vector<Refusal> Refusals() const;
+
     /**
      * Takes the file for writing, and makes it when there is none that can be used.
      *

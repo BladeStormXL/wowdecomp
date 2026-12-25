@@ -856,7 +856,8 @@ void CheckEnded() {
     ProgramSetup::Result result = ProgramSetup::Run(pack, list, job);
     printf("  after a start ended from outside: %u known, %u translated, %u left for the end\n", result.known, result.translated, result.suspected);
     Expect(running && result.outcome == Outcome::Made && result.known > 20 && result.translated == 360 - result.known && translator.calls == result.translated, "a start that is ended from outside has kept what it did up to the last seconds");
-    Expect(result.suspected >= 1 && result.suspected <= 4 && result.refused == 0, "the programs it was at are translated last, one at a time, and none is refused");
+    // None when the end fell while the threads waited for the index to be written.
+    Expect(result.suspected <= 4 && result.refused == 0, "the programs it was at are translated last, one at a time, and none is refused");
     Expect(AllRight(pack, layout) && !fs::exists(job.packFile + ".now"), "every entry is right, and nothing is left beside the pack");
     pack.Close();
 
@@ -901,6 +902,21 @@ void CheckEnded() {
 } // namespace
 
 int RunProgramPackChild(const char* mode, const char* folder, const char* value) {
+    // The refused entries of a pack, one a line: file, options, entry, record, reason.
+    if (!strcmp(mode, "-pack-refused")) {
+        ProgramPack held;
+
+        if (held.Open(folder) != ProgramPack::State::Ready) {
+            return 2;
+        }
+
+        for (const ProgramPack::Refusal& refusal : held.Refusals()) {
+            printf("%s\t%u\t%u\t%u\t%s\n", refusal.file.c_str(), refusal.options, refusal.entry, refusal.record, refusal.reason.c_str());
+        }
+
+        return 0;
+    }
+
     Game game;
     Translator translator;
     const Layout layout = LargeLayout();

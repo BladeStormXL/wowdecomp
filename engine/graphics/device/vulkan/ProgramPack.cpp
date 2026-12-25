@@ -423,6 +423,35 @@ ProgramPack::Found ProgramPack::ReadEntry(std::string_view file, uint32_t option
     return result;
 }
 
+std::vector<ProgramPack::Refusal> ProgramPack::Refusals() const {
+    const std::shared_lock lock(this->m_lock);
+    std::vector<Refusal> refusals;
+    std::vector<uint32_t> words;
+
+    for (const Held& held : this->m_sources) {
+        for (uint32_t entry = 0; entry < held.source.entries.size(); entry++) {
+            const uint32_t record = held.source.entries[entry];
+
+            if (record == NO_RECORD || !(this->m_records[record].flags & FLAG_REFUSED)) {
+                continue;
+            }
+
+            Refusal refusal = { held.source.file, held.source.options, entry, record, {} };
+            const auto same = std::find_if(refusals.begin(), refusals.end(), [&](const Refusal& other) { return other.record == record; });
+
+            if (same != refusals.end()) {
+                refusal.reason = same->reason;
+            } else {
+                this->ReadRecord(this->m_records[record], held.source.stage, words, &refusal.reason);
+            }
+
+            refusals.push_back(std::move(refusal));
+        }
+    }
+
+    return refusals;
+}
+
 bool ProgramPack::GetSource(std::string_view file, uint32_t options, Source& source) const {
     const std::shared_lock lock(this->m_lock);
     const Held* const held = this->FindHeld(file, options);
