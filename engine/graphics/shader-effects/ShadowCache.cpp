@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -74,15 +75,44 @@ CShadowBand CShadowCache::s_extShadowBands[3];
 
 C4Vector CShadowCache::s_shadowMatrices[12];
 
+CShadowBand CShadowCache::s_intSquare;
+
+C4Vector CShadowCache::s_intShadowMatrix[3];
+
 HTEXTURE CShadowCache::s_staticShadows[CShadowCache::NUM_MAPS + CShadowCache::NUM_FAR_MAPS];
 
 uint32_t CShadowCache::s_staticMargin;
 
 BOOL CShadowCache::s_useStaticShadows = 1;
 
+uint32_t CShadowCache::s_wholeEachFrame;
+
 ShadowUpdateCallback CShadowCache::s_updateCallback;
 
 uint32_t CShadowCache::s_generation;
+
+ShadowFit CShadowCache::s_fit;
+
+uint32_t CShadowCache::s_mapCount = CShadowCache::NUM_MAPS;
+
+float CShadowCache::s_splits[CShadowCache::NUM_MAPS];
+
+float CShadowCache::s_depthOffsets[CShadowCache::NUM_MAPS];
+
+/// The depths a map holds, from the near plane of the light at 1 to its far plane.
+static const float MAP_DEPTHS = 3999.0f;
+/// How far the game's own programs read around a place for a soft edge. They have one number for all the maps. The texels of the two
+/// near maps grow with ShadowFit::softEdge, and this many of them give about that width: less in the first, more in the second.
+static const float SOFT_RING_TEXELS = 2.0f;
+/// Maps larger than this are made only when the card has room for this many images of their size.
+static const uint32_t LARGE_MAP_SIZE = 2048;
+static const uint64_t LARGE_MAP_IMAGES = 10;
+/// The card did not take a target while the maps were larger than LARGE_MAP_SIZE: they stay at that size until the client ends.
+static bool s_largeMapsRefused = false;
+/// The size of the maps that were just given back, whose memory still counts as used while the new ones are made; 0 for none.
+static uint32_t s_replacedSize = 0;
+/// GxVideoMemory::targetsOffCard when the maps were made.
+static uint32_t s_targetsOffCard = 0;
 
 static void ShadowCacheTextureCallback(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
 }
@@ -119,11 +149,53 @@ void CShadowCache::SetUpdateCallback(ShadowUpdateCallback callback) {
     CShadowCache::s_updateCallback = callback;
 }
 
-void CShadowCache::SetUseStaticShadows(BOOL use) {
-    if (CShadowCache::s_useStaticShadows != use) {
+void CShadowCache::SetUseStaticShadows(BOOL use, uint32_t wholeEachFrame) {
+    if (CShadowCache::s_useStaticShadows != use || CShadowCache::s_wholeEachFrame != wholeEachFrame) {
         CShadowCache::s_useStaticShadows = use;
+        CShadowCache::s_wholeEachFrame = wholeEachFrame;
         CShadowCache::s_recreateTextures = 1;
     }
+}
+
+void CShadowCache::SetFit(const ShadowFit& fit) {
+    if (CShadowCache::s_fit != fit) {
+        const bool remade = CShadowCache::s_fit.on != fit.on || CShadowCache::s_fit.size != fit.size || CShadowCache::s_fit.maps != fit.maps;
+        CShadowCache::s_fit = fit;
+
+        if (remade) {
+            CShadowCache::s_recreateTextures = 1;
+        } else {
+            // What was kept is as wide, or as soft, as was asked before.
+            CShadowCache::s_generation++;
+        }
+    }
+}
+
+bool CShadowCache::IsFitted() {
+    return CShadowCache::s_fit.on && CShadowCache::s_fit.maps && CShadowCache::s_shadowMode >= SHADOW_MEDIUM_HIGH && CShaderEffect::s_usePcfFiltering
+        && CShadowCache::s_updateCallback;
+}
+
+HTEXTURE CShadowCache::GetOutsideMap(uint32_t map) {
+    map = std::min(map, CShadowCache::s_mapCount - 1);
+
+    if (!map) {
+        return CShadowCache::s_extDynShadow.m_textures[CShaderEffect::s_usePcfFiltering];
+    }
+
+    const CShadowBand& band = CShadowCache::s_extShadowBands[map - 1];
+    return band.m_textures[band.m_current];
+}
+
+uint32_t CShadowCache::FirstFarMap() {
+    const uint32_t count = CShadowCache::s_mapCount;
+    const uint32_t first = count > CShadowCache::NUM_FAR_MAPS ? count - CShadowCache::NUM_FAR_MAPS : std::min(count, 1u);
+    // A map drawn whole each frame is no far map: nothing of it is made in steps.
+    return CShadowCache::IsFitted() ? std::min(std::max(first, CShadowCache::s_wholeEachFrame), count) : first;
+}
+
+bool CShadowCache::UsesUpdateCallback() {
+    return CShadowCache::s_staticShadows[0] || CShadowCache::IsFitted();
 }
 
 void CShadowCache::SetRenderCallback(ShadowRenderCallback callback) {
@@ -135,7 +207,14 @@ void __fastcall CShadowCache::NotifyTexturesRecreate() {
 }
 
 uint32_t CShadowCache::GetShadowValue() {
-    return CShadowCache::s_shadowValues[CShadowCache::GetShadowMode()];
+    const EShadowMode mode = CShadowCache::GetShadowMode();
+
+    // Fitted maps are drawn each frame and hold what moves too, whatever the mode.
+    if (mode >= SHADOW_MEDIUM_HIGH && CShadowCache::IsFitted()) {
+        return CShadowCache::s_shadowValues[SHADOW_VERY_HIGH];
+    }
+
+    return CShadowCache::s_shadowValues[mode];
 }
 
 void CShadowCache::SetDebugParams(float aspect, int32_t level) {
@@ -288,6 +367,32 @@ void CShadowCache::InitPcfOffsets() {
     CShadowCache::s_pcfOffsets[7].w = 0.0f;
 }
 
+/**
+ * The points the game's own programs read around a place, eight of them of which some take every second one. The game's are a
+ * texel around it, to one side. For a soft edge of fitted maps they are a ring, twice as far.
+ */
+static const float* PcfOffsets() {
+    static C4Vector s_ring[8];
+
+    if (!CShadowCache::IsFitted() || !CShadowCache::s_fit.soft) {
+        return &CShadowCache::s_pcfOffsets[0].x;
+    }
+
+    const float texel = 1.0f / static_cast<float>(CShadowCache::s_shadowSize);
+
+    for (uint32_t i = 0; i < std::size(s_ring); i++) {
+        // Every second one is far out, a quarter of a turn after the one before. Those between them are half as far.
+        const float angle = 0.46f + static_cast<float>(i) * 0.7853982f;
+        const float reach = (i % 2 ? 0.5f : 1.0f) * SOFT_RING_TEXELS * texel;
+        s_ring[i].x = cosf(angle) * reach;
+        s_ring[i].y = sinf(angle) * reach;
+        s_ring[i].z = 0.0f;
+        s_ring[i].w = 0.0f;
+    }
+
+    return &s_ring[0].x;
+}
+
 void CShadowCache::SetShadowMapGenericGlobal() {
     if (CShadowCache::s_recreateTextures) {
         return;
@@ -301,13 +406,12 @@ void CShadowCache::SetShadowMapGenericGlobal() {
 
     GxShaderConstantsSet(GxSh_Vertex, 224, &CShadowCache::s_shadowMatrices[0].x, 12);
     GxShaderConstantsSet(GxSh_Pixel, 4, &CShadowCache::s_sunDirViewSpace.x, 1);
-    GxShaderConstantsSet(GxSh_Pixel, 5, &CShadowCache::s_pcfOffsets[0].x, 8);
+    GxShaderConstantsSet(GxSh_Pixel, 5, PcfOffsets(), 8);
 
     if (mode > SHADOW_MEDIUM) {
-        CShadowBand* bands = CShadowCache::s_extShadowBands;
-        g_theGxDevicePtr->RsSet(GxRs_Texture5, TextureGetGxTex(bands[0].m_textures[bands[0].m_current], 1, nullptr));
-        g_theGxDevicePtr->RsSet(GxRs_Texture6, TextureGetGxTex(bands[1].m_textures[bands[1].m_current], 1, nullptr));
-        g_theGxDevicePtr->RsSet(GxRs_Texture7, TextureGetGxTex(bands[2].m_textures[bands[2].m_current], 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture5, TextureGetGxTex(CShadowCache::GetOutsideMap(1), 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture6, TextureGetGxTex(CShadowCache::GetOutsideMap(2), 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture7, TextureGetGxTex(CShadowCache::GetOutsideMap(3), 1, nullptr));
     }
 }
 
@@ -333,6 +437,11 @@ void CShadowCache::SetShadowMapGenericInterior(int32_t interior) {
         }
     }
 
+    if (CShadowCache::IsFitted()) {
+        // In the place of the first rows of SetShadowMapGenericGlobal.
+        GxShaderConstantsSet(GxSh_Vertex, 224, interior ? &CShadowCache::s_intShadowMatrix[0].x : &CShadowCache::s_shadowMatrices[0].x, 3);
+    }
+
     GxShaderConstantsSet(GxSh_Pixel, 3, &cutoffPlane->x, 1);
     g_theGxDevicePtr->RsSet(GxRs_Texture4, texture);
 }
@@ -349,14 +458,13 @@ void CShadowCache::SetShadowMapTerrain() {
     }
 
     GxShaderConstantsSet(GxSh_Vertex, 37, &CShadowCache::s_shadowMatrices[0].x, 12);
-    GxShaderConstantsSet(GxSh_Pixel, 3, &CShadowCache::s_pcfOffsets[0].x, 8);
+    GxShaderConstantsSet(GxSh_Pixel, 3, PcfOffsets(), 8);
     g_theGxDevicePtr->RsSet(GxRs_Texture5, TextureGetGxTex(CShadowCache::s_extDynShadow.m_textures[CShaderEffect::s_usePcfFiltering], 1, nullptr));
 
     if (mode > SHADOW_MEDIUM) {
-        CShadowBand* bands = CShadowCache::s_extShadowBands;
-        g_theGxDevicePtr->RsSet(GxRs_Texture6, TextureGetGxTex(bands[0].m_textures[bands[0].m_current], 1, nullptr));
-        g_theGxDevicePtr->RsSet(GxRs_Texture7, TextureGetGxTex(bands[1].m_textures[bands[1].m_current], 1, nullptr));
-        g_theGxDevicePtr->RsSet(GxRs_Texture8, TextureGetGxTex(bands[2].m_textures[bands[2].m_current], 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture6, TextureGetGxTex(CShadowCache::GetOutsideMap(1), 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture7, TextureGetGxTex(CShadowCache::GetOutsideMap(2), 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture8, TextureGetGxTex(CShadowCache::GetOutsideMap(3), 1, nullptr));
     }
 }
 
@@ -374,14 +482,13 @@ void CShadowCache::SetShadowMapDetailDoodad() {
     GxShaderConstantsSet(GxSh_Vertex, 23, &CShadowCache::s_shadowMatrices[0].x, 12);
     GxShaderConstantsSet(GxSh_Pixel, 3, &CShadowCache::s_cutoffPlaneDefault.x, 1);
     GxShaderConstantsSet(GxSh_Pixel, 4, &CShadowCache::s_sunDirViewSpace.x, 1);
-    GxShaderConstantsSet(GxSh_Pixel, 5, &CShadowCache::s_pcfOffsets[0].x, 8);
+    GxShaderConstantsSet(GxSh_Pixel, 5, PcfOffsets(), 8);
     g_theGxDevicePtr->RsSet(GxRs_Texture4, TextureGetGxTex(CShadowCache::s_extDynShadow.m_textures[CShaderEffect::s_usePcfFiltering], 1, nullptr));
 
     if (mode > SHADOW_MEDIUM) {
-        CShadowBand* bands = CShadowCache::s_extShadowBands;
-        g_theGxDevicePtr->RsSet(GxRs_Texture5, TextureGetGxTex(bands[0].m_textures[bands[0].m_current], 1, nullptr));
-        g_theGxDevicePtr->RsSet(GxRs_Texture6, TextureGetGxTex(bands[1].m_textures[bands[1].m_current], 1, nullptr));
-        g_theGxDevicePtr->RsSet(GxRs_Texture7, TextureGetGxTex(bands[2].m_textures[bands[2].m_current], 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture5, TextureGetGxTex(CShadowCache::GetOutsideMap(1), 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture6, TextureGetGxTex(CShadowCache::GetOutsideMap(2), 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture7, TextureGetGxTex(CShadowCache::GetOutsideMap(3), 1, nullptr));
     }
 }
 
@@ -577,6 +684,22 @@ void CShadowCache::RenderBands(CShadowCacheQueryData& data) {
     }
 }
 
+/// The three rows a place is read with, from the matrix of a map.
+static void PutRows(const C44Matrix& matrix, C4Vector* rows) {
+    rows[0].x = matrix.a0;
+    rows[0].y = matrix.b0;
+    rows[0].z = matrix.c0;
+    rows[0].w = matrix.d0;
+    rows[1].x = matrix.a1;
+    rows[1].y = matrix.b1;
+    rows[1].z = matrix.c1;
+    rows[1].w = matrix.d1;
+    rows[2].x = matrix.a2;
+    rows[2].y = matrix.b2;
+    rows[2].z = matrix.c2;
+    rows[2].w = matrix.d2;
+}
+
 void CShadowCache::PostUpdate() {
     if (!CShadowCache::s_matrixCallback || !CShadowCache::s_frustumCallback || !CShadowCache::s_queryCallback || !CShadowCache::s_renderCallback) {
         return;
@@ -585,7 +708,8 @@ void CShadowCache::PostUpdate() {
     C44Matrix scale;
     C44Matrix translate;
 
-    scale.Scale(C3Vector(1.0f, -1.0f, CShadowCache::s_shadowScale));
+    // A fitted map is read with the depths it holds, to the last digit: the offsets of its readers are small.
+    scale.Scale(C3Vector(1.0f, -1.0f, CShadowCache::IsFitted() ? 1.0f / MAP_DEPTHS : CShadowCache::s_shadowScale));
 
     C3Vector offset;
     offset.x = 0.5f / CShadowCache::s_textureSize[0];
@@ -599,19 +723,7 @@ void CShadowCache::PostUpdate() {
     CShadowCache::s_sunDir = CShadowCache::s_extDynShadow.m_sunDir;
     CShadowCache::s_matrixCallback(CShadowCache::s_extDynShadow.m_lastPos, CShadowCache::s_extDynShadow.m_radius, matrix, CShadowCache::s_extDynShadow.m_dir, -1);
     matrix = matrix * scale * translate;
-
-    CShadowCache::s_shadowMatrices[0].x = matrix.a0;
-    CShadowCache::s_shadowMatrices[0].y = matrix.b0;
-    CShadowCache::s_shadowMatrices[0].z = matrix.c0;
-    CShadowCache::s_shadowMatrices[0].w = matrix.d0;
-    CShadowCache::s_shadowMatrices[1].x = matrix.a1;
-    CShadowCache::s_shadowMatrices[1].y = matrix.b1;
-    CShadowCache::s_shadowMatrices[1].z = matrix.c1;
-    CShadowCache::s_shadowMatrices[1].w = matrix.d1;
-    CShadowCache::s_shadowMatrices[2].x = matrix.a2;
-    CShadowCache::s_shadowMatrices[2].y = matrix.b2;
-    CShadowCache::s_shadowMatrices[2].z = matrix.c2;
-    CShadowCache::s_shadowMatrices[2].w = matrix.d2;
+    PutRows(matrix, &CShadowCache::s_shadowMatrices[0]);
 
     for (int32_t i = 0; i < 3; i++) {
         CShadowBand& band = CShadowCache::s_extShadowBands[i];
@@ -619,19 +731,18 @@ void CShadowCache::PostUpdate() {
         CShadowCache::s_sunDir = band.m_sunDir;
         CShadowCache::s_matrixCallback(band.m_lastPos, band.m_radius, matrix, band.m_dir, i);
         matrix = matrix * scale * translate;
+        PutRows(matrix, &CShadowCache::s_shadowMatrices[3 + 3 * i]);
+    }
 
-        CShadowCache::s_shadowMatrices[3 + 3 * i].x = matrix.a0;
-        CShadowCache::s_shadowMatrices[3 + 3 * i].y = matrix.b0;
-        CShadowCache::s_shadowMatrices[3 + 3 * i].z = matrix.c0;
-        CShadowCache::s_shadowMatrices[3 + 3 * i].w = matrix.d0;
-        CShadowCache::s_shadowMatrices[4 + 3 * i].x = matrix.a1;
-        CShadowCache::s_shadowMatrices[4 + 3 * i].y = matrix.b1;
-        CShadowCache::s_shadowMatrices[4 + 3 * i].z = matrix.c1;
-        CShadowCache::s_shadowMatrices[4 + 3 * i].w = matrix.d1;
-        CShadowCache::s_shadowMatrices[5 + 3 * i].x = matrix.a2;
-        CShadowCache::s_shadowMatrices[5 + 3 * i].y = matrix.b2;
-        CShadowCache::s_shadowMatrices[5 + 3 * i].z = matrix.c2;
-        CShadowCache::s_shadowMatrices[5 + 3 * i].w = matrix.d2;
+    if (CShadowCache::IsFitted()) {
+        // As the squares around the player are read.
+        CShadowBand& inside = CShadowCache::s_intSquare;
+        scale = C44Matrix();
+        scale.Scale(C3Vector(1.0f, -1.0f, CShadowCache::s_shadowScale));
+        CShadowCache::s_sunDir = inside.m_sunDir;
+        CShadowCache::s_matrixCallback(inside.m_lastPos, inside.m_radius, matrix, inside.m_dir, INTERIOR_BAND);
+        matrix = matrix * scale * translate;
+        PutRows(matrix, CShadowCache::s_intShadowMatrix);
     }
 
     CShadowCache::s_sunDir = sunDir;
@@ -791,10 +902,34 @@ void CShadowCache::PreUpdate(const C3Vector& sunDir) {
 }
 
 void CShadowCache::Init() {
+    const bool fitted = CShadowCache::IsFitted();
     CShadowCache::s_shadowSize = 1024;
 
-    if (CShadowCache::s_shadowMode >= SHADOW_HIGH || CShadowCache::s_shadowMode == SHADOW_MEDIUM) {
+    if (fitted) {
+        CShadowCache::s_shadowSize = CShadowCache::s_fit.size;
+
+        // The largest maps only where the card has the memory for them: each of the maps, the one of the interiors, their
+        // colour target, and the layers the newer programs read them from.
+        const GxVideoMemory& memory = g_theGxDevicePtr->m_videoMemory;
+        const uint64_t side = CShadowCache::s_shadowSize;
+        const auto taken = [](uint64_t texels) { return LARGE_MAP_IMAGES * texels * texels * sizeof(uint32_t); };
+        // Maps of the same size were just there: there is room for them. Those of another size leave theirs.
+        const bool fits = !memory.budget || s_replacedSize == side || (!memory.isShort && memory.used + taken(side) <= memory.budget + std::min<uint64_t>(taken(s_replacedSize), memory.used));
+
+        if (side > LARGE_MAP_SIZE && (s_largeMapsRefused || !fits)) {
+            CShadowCache::s_shadowSize = LARGE_MAP_SIZE;
+        }
+
+        s_targetsOffCard = memory.targetsOffCard;
+    } else if (CShadowCache::s_shadowMode >= SHADOW_HIGH || CShadowCache::s_shadowMode == SHADOW_MEDIUM) {
         CShadowCache::s_shadowSize = 2048;
+    }
+
+    CShadowCache::s_mapCount = fitted ? std::min(CShadowCache::s_fit.maps, CShadowCache::NUM_MAPS) : CShadowCache::NUM_MAPS;
+    CShadowCache::s_extDynShadow.m_dir = C3Vector(1.0f, 0.0f, 0.0f);
+
+    for (CShadowBand& band : CShadowCache::s_extShadowBands) {
+        band.m_dir = C3Vector(1.0f, 0.0f, 0.0f);
     }
 
     CShadowCache::InitPcfOffsets();
@@ -828,12 +963,17 @@ void CShadowCache::Init() {
     if (CShadowCache::s_shadowMode) {
         if (CShaderEffect::s_usePcfFiltering) {
             // The static maps are only kept for the mode that draws every caster each frame: the others spread theirs.
-            const bool staticShadows = CShadowCache::s_shadowMode >= SHADOW_VERY_HIGH && CShadowCache::s_useStaticShadows && CShadowCache::s_updateCallback;
+            const bool staticShadows = (CShadowCache::s_shadowMode >= SHADOW_VERY_HIGH || fitted) && CShadowCache::s_useStaticShadows && CShadowCache::s_updateCallback;
             CShadowCache::s_staticMargin = staticShadows ? size / 16 : 0;
             const uint32_t staticSize = size + 2 * CShadowCache::s_staticMargin;
 
             for (uint32_t i = 0; staticShadows && i < CShadowCache::NUM_MAPS + CShadowCache::NUM_FAR_MAPS; i++) {
-                CShadowCache::s_staticShadows[i] = TextureCreate(GxTex_NonPow2, staticSize, staticSize, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
+                // A map that is not in use has none, nor a spare.
+                const uint32_t map = i < CShadowCache::NUM_MAPS ? i : CShadowCache::FirstFarMap() + i - CShadowCache::NUM_MAPS;
+
+                if (map < CShadowCache::s_mapCount && (map >= CShadowCache::s_wholeEachFrame || !fitted)) {
+                    CShadowCache::s_staticShadows[i] = TextureCreate(GxTex_NonPow2, staticSize, staticSize, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
+                }
             }
 
             // The colour target of every map: nothing is written to it, and it has to be as large as the largest of them.
@@ -850,9 +990,12 @@ void CShadowCache::Init() {
         if (CShadowCache::s_shadowMode > SHADOW_MEDIUM) {
             for (uint32_t i = 0; i < 3; i++) {
                 CShadowBand& band = CShadowCache::s_extShadowBands[i];
-                band.m_textures[0] = TextureCreate(GxTex_2d, size, size, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
 
-                if (CShadowCache::s_shadowMode < SHADOW_VERY_HIGH) {
+                if (i + 1 < CShadowCache::s_mapCount) {
+                    band.m_textures[0] = TextureCreate(GxTex_2d, size, size, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
+                }
+
+                if (CShadowCache::s_shadowMode < SHADOW_VERY_HIGH && !fitted) {
                     band.m_textures[1] = TextureCreate(GxTex_2d, size, size, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
                 }
 
@@ -877,12 +1020,21 @@ void CShadowCache::Init() {
 }
 
 int32_t CShadowCache::Update(const C3Vector& pos, BOOL useCullFrustum) {
+    // A target that found no room on the card while the maps are the largest: they are what is given back, once and for good.
+    if (CShadowCache::s_shadowSize > LARGE_MAP_SIZE && !CShadowCache::s_recreateTextures && g_theGxDevicePtr->m_videoMemory.targetsOffCard != s_targetsOffCard) {
+        CGxDevice::Log("Shadows: the card has no room for maps of %u, they are %u wide from now on", CShadowCache::s_shadowSize, LARGE_MAP_SIZE);
+        s_largeMapsRefused = true;
+        CShadowCache::s_recreateTextures = 1;
+    }
+
     int32_t recreate = CShadowCache::s_recreateTextures;
     uint32_t frame = 0;
 
     if (recreate) {
+        s_replacedSize = CShadowCache::s_extDynShadow.m_textures[1] ? CShadowCache::s_shadowSize : 0;
         CShadowCache::Destroy();
         CShadowCache::Init();
+        s_replacedSize = 0;
         recreate = 0;
         CShadowCache::s_recreateTextures = 0;
     }
@@ -901,7 +1053,7 @@ int32_t CShadowCache::Update(const C3Vector& pos, BOOL useCullFrustum) {
         return 1;
     }
 
-    if (CShadowCache::s_staticShadows[0]) {
+    if (CShadowCache::UsesUpdateCallback()) {
         CGxTex* oldDepth = nullptr;
         GxRsSet(GxRs_ColorWrite, GxColorWrite_None);
         g_theGxDevicePtr->DeviceGetRenderTarget(GxBuffers_Depth, oldDepth);

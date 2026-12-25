@@ -305,6 +305,16 @@ void CGxDeviceVulkan::IShaderRelease(CGxShader* shader) {
     shader->apiSpecific = nullptr;
 }
 
+void CGxDeviceVulkan::DeviceSetDepthSlopeBias(float texels) {
+    if (this->m_depthSlopeBias != texels) {
+        this->m_depthSlopeBias = texels;
+
+        if (this->m_drawState) {
+            this->m_drawState->dirty |= DrawState::DIRTY_BIAS;
+        }
+    }
+}
+
 void CGxDeviceVulkan::IStateInvalidate() {
     if (!this->m_drawState) {
         return;
@@ -1088,7 +1098,7 @@ void CGxDeviceVulkan::ISyncDynamicStates(VkCommandBuffer commands, VkPrimitiveTo
     }
 
     if (state.dirty & DrawState::DIRTY_BIAS) {
-        bound.SetDepthBias(commands, this->m_caps.m_depthBias ? -this->m_appRenderStates[GxRs_PolygonOffset].mValue.m_data.f[0] * this->m_vk.m_depthSteps : 0.0f, this->m_vk.m_features.exactDepthBias);
+        bound.SetDepthBias(commands, this->m_caps.m_depthBias ? -this->m_appRenderStates[GxRs_PolygonOffset].mValue.m_data.f[0] * this->m_vk.m_depthSteps : 0.0f, this->m_depthSlopeBias, this->m_vk.m_features.exactDepthBias);
     }
 
     if (state.dirty & DrawState::DIRTY_BLEND_FACTOR) {

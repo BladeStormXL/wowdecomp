@@ -762,7 +762,7 @@ void Context::Destroy() {
 }
 
 template<typename Function>
-VkResult Context::Allocate(VmaAllocationCreateInfo& allocation, bool onCard, Function&& create) {
+VkResult Context::Allocate(VmaAllocationCreateInfo& allocation, bool onCard, Function&& create, bool* wasRefused) {
     const VkMemoryPropertyFlags required = allocation.requiredFlags;
     allocation.requiredFlags |= onCard ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : 0;
     VkResult result = create();
@@ -772,6 +772,10 @@ VkResult Context::Allocate(VmaAllocationCreateInfo& allocation, bool onCard, Fun
     }
 
     if (result != VK_SUCCESS && onCard) {
+        if (wasRefused) {
+            *wasRefused = true;
+        }
+
         allocation.requiredFlags = required;
         result = create();
 
@@ -905,12 +909,38 @@ static VkFormat SrgbTwin(VkFormat format) {
     }
 }
 
+/// What Context::TargetsOffCard gives.
+static std::atomic<uint32_t> s_targetsOffCard = 0;
+
+uint32_t Context::TargetsOffCard() {
+    return s_targetsOffCard;
+}
+
+/**
+ * Debug feature: whether a target is refused for its size, as by a card without the memory for it. The environment variable
+ * WOW_VK_REFUSE_SIDE has the smallest side that is refused, in texels.
+ */
+static bool RefusesSide([[maybe_unused]] uint32_t side) {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    const char* value = getenv("WOW_VK_REFUSE_SIDE");
+    return value && *value && side >= strtoul(value, nullptr, 10);
+#else
+    return false;
+#endif
+}
+
 Image Context::CreateImage(const ImageDesc& desc) {
     if (this->Refuses(desc.name)) {
         return {};
     }
 
     constexpr VkImageUsageFlags TARGET = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+
+    if ((desc.usage & TARGET) && RefusesSide(std::max(desc.width, desc.height))) {
+        s_targetsOffCard++;
+        return {};
+    }
+
     static std::atomic<uint64_t> s_images = 0;
     Image image;
     image.number = ++s_images;
@@ -968,15 +998,19 @@ Image Context::CreateImage(const ImageDesc& desc) {
 
         return result;
     };
+    bool wasRefused = false;
+
     if (desc.inUsedBlock) {
         if (create() != VK_SUCCESS) {
             return Image();
         }
-    } else if (!Check(this->Allocate(allocation, true, create), "vmaCreateImage")) {
+    } else if (!Check(this->Allocate(allocation, true, create, &wasRefused), "vmaCreateImage")) {
+        s_targetsOffCard += (desc.usage & TARGET) ? 1 : 0;
         CGxDevice::Log("Vulkan: no image of %ux%u, format %d (%s)", desc.width, desc.height, static_cast<int32_t>(desc.format), desc.name ? desc.name : "?");
         return Image();
     }
 
+    s_targetsOffCard += wasRefused && (desc.usage & TARGET) ? 1 : 0;
     this->Name(VK_OBJECT_TYPE_IMAGE, reinterpret_cast<uint64_t>(image.handle), desc.name);
     VkImageViewCreateInfo view = { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
     view.image = image.handle;
