@@ -613,10 +613,11 @@ typedef struct ext_xml_node ext_xml_node;
 
 /*
  * The three functions given to this table run on the main thread as the code of the client, as inside `as_own` of
- * "lua": the taint of an addon is set aside, no finalizer runs, and all is put back as found after the call. What they
- * leave on the stack of the context is removed. They must return, with `protect` around whatever may raise. A script
- * error that leaves one on the context all the same stops there, with a line in the log of the client, and the load
- * goes on. Each may be replaced or removed at any time; a call that runs goes on to its end.
+ * "lua": the taint of an addon is set aside, no finalizer runs unless a script they run asks for a collection, and all
+ * is put back as found after the call. What they leave on the stack of the context is removed, and of a coroutine that
+ * runs. They must return, with `protect` around whatever may raise. A script error that leaves one all the same, raised
+ * on the context or on a coroutine that runs, stops there, with a line in the log of the client, and the load goes on.
+ * Each may be replaced or removed at any time; a call that runs goes on to its end.
  *
  * No function of this table ever raises a script error, and only load_template allocates in Lua: the text there says
  * what it catches. The others touch neither Lua nor the taint.
@@ -652,6 +653,8 @@ typedef struct ext_xml_api {
      * and the animations of a group are whole themselves and their OnLoad has run. The node is null at WHOLE of an
      * animation inside a group. The layer a frame gives to a region, and the place a button, a slider or a status bar
      * gives to its textures, are set after the WHOLE of the region.
+     *
+     * A hidden frame that is shown at its WHOLE gets its OnShow there, before its OnLoad, and once more after it.
      *
      * A script `fn` runs may destroy the object: the client looks its number up after the call, and leaves the rest of
      * the element out when it is dead. The function of a script that was making it then answers nil.
@@ -716,13 +719,18 @@ typedef struct ext_xml_api {
      *
      * 1, or 0: another moment, a widget that is dead or of another kind, a template that is missing or that is being
      * loaded, itself or by way of another; or a script error stopped the load, told to the error handler of the
-     * interface unless the memory ran out, and what was loaded until then stays.
+     * interface unless the memory ran out, and what was loaded until then stays. Every template is free again after it.
+     *
+     * A template stays as it is while it is loaded, by this function or otherwise. When a file of the client defines in
+     * that time one of the name of a template of an addon, the new one takes its place once the load of the old one is
+     * over; it never takes the place of another one of the client, and one of an addon takes the place of none.
      *
      * Security. The level is loaded with the taint of the template when it has one, else with the one that was in place
      * where the client called the function of set_element, or with the one of the script that runs when that is
      * tainted. That the function itself runs as the code of the client changes nothing. The taint, the stack and the
      * threshold of the collector are as found after it. The collector is stopped while the level is loaded, the OnLoad
-     * scripts of the animations of a region included: nothing is raised, and no finalizer runs.
+     * scripts of the animations of a region included: nothing is raised, and no finalizer runs unless a script of the
+     * level asks for a collection, which starts the collector again for the rest of the level.
      */
     int (*load_template)(uint64_t widget, const char* name);
 } ext_xml_api;

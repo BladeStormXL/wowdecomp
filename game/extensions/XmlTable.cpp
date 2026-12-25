@@ -58,32 +58,17 @@ namespace ExtensionTables {
         void* user;
     };
 
-    static void WorkBody(lua_State*, void* user) {
-        Work* work = static_cast<Work*>(user);
-        work->body(work->user);
-    }
-
+    // An error would jump over the load of the file. What the DLL left on a stack goes in any case: the loader passes
+    // values to the script files by their place there.
     static void WorkAside(void* user) {
         Work* work = static_cast<Work*>(user);
-        lua_State* L = FrameScript_GetContext();
+        std::string text;
         g_xmlCall = &work->call;
 
-        if (!L) {
-            work->body(work->user);
-            return;
-        }
-
-        int top = lua_gettop(L);
-
-        // An error would jump over the load of the file and leave its templates marked as being loaded.
-        if (luaD_pcall(L, WorkBody, work, savestack(L, L->top), 0)) {
-            const char* text = lua_type(L, -1) == LUA_TSTRING ? lua_tostring(L, -1) : "an error without a text";
+        if (!CatchEverywhere(work->body, work->user, text)) {
             std::string line = std::string("xml: a script error left the function of ") + work->what + ": " + text;
             Ecs::ExtensionHostLog(EXT_LOG_ERROR, line.c_str());
         }
-
-        // The loader passes values to the script files by their place on the stack: what the DLL left there goes.
-        lua_settop(L, top);
     }
 
     // Calls the DLL as the code of the client, with `call` as the one that runs.

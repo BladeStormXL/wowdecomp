@@ -3,11 +3,13 @@
 #include "game/ecs/Ecs.h"
 #include "third-party/lua-5.1/src/ldebug.h"
 #include "third-party/lua-5.1/src/ldo.h"
+#include "third-party/lua-5.1/src/lfunc.h"
 #include "third-party/lua-5.1/src/lgc.h"
 #include "third-party/lua-5.1/src/lstate.h"
 #include "third-party/lua-5.1/src/lstring.h"
 #include "third-party/lua-5.1/src/ltable.h"
 #include "third-party/lua-5.1/src/lvm.h"
+#include <algorithm>
 #include <atomic>
 #include <vector>
 #include <windows.h>
@@ -199,6 +201,112 @@ namespace ExtensionTables {
         } else if (status) {
             luaD_throw(raised, status);
         }
+    }
+
+    // A state that runs, as it was where a call begins that may leave it by an error.
+    struct StateFound {
+        lua_State* L;
+        lua_longjmp* handler;
+        ptrdiff_t errfunc;
+        ptrdiff_t frame;
+        ptrdiff_t top;
+        int values;
+        unsigned short calls;
+        lu_byte hooks;
+
+        explicit StateFound(lua_State* L) : L(L), handler(L->errorJmp), errfunc(L->errfunc), frame(saveci(L, L->ci)), top(savestack(L, L->top)), values(lua_gettop(L)), calls(L->nCcalls), hooks(L->allowhook) {
+            L->errfunc = 0;
+        }
+
+        // What the protected call of Lua puts back on its own state, here also on one the jump went past.
+        void PutBack(bool jumped) const {
+            lua_State* L = this->L;
+
+            if (jumped) {
+                CallInfo* found = restoreci(L, this->frame);
+
+                for (CallInfo* ci = L->ci - 1; G(L)->profile && ci > found; ci--) {
+                    if (isLua(ci)) {
+                        clvalue(ci->func)->l.profile->depth--;
+                    }
+                }
+
+                luaF_close(L, restorestack(L, this->top));
+                L->errorJmp = this->handler;
+                L->ci = found;
+                L->base = found->base;
+                L->savedpc = found->savedpc;
+                L->top = restorestack(L, this->top);
+                L->nCcalls = this->calls;
+                L->allowhook = this->hooks;
+
+                if (L->size_ci > LUAI_MAXCALLS && L->ci - L->base_ci + 1 < LUAI_MAXCALLS) {
+                    luaD_reallocCI(L, LUAI_MAXCALLS);
+                }
+            }
+
+            L->errfunc = this->errfunc;
+            lua_settop(L, this->values);
+        }
+    };
+
+    // Those of the calls of CatchEverywhere that run, one call after the other: kept, so that a call allocates nothing.
+    static std::vector<StateFound> s_states;
+
+    struct EveryState {
+        size_t next;
+        void (*fn)(void* user);
+        void* user;
+        lua_State* raised;
+        int status;
+    };
+
+    static void CatchNext(lua_State*, void* user) {
+        EveryState* every = static_cast<EveryState*>(user);
+
+        if (every->next == s_states.size()) {
+            every->fn(every->user);
+            return;
+        }
+
+        lua_State* L = s_states[every->next++].L;
+
+        if (int status = luaD_rawrunprotected(L, CatchNext, every)) {
+            every->raised = L;
+            every->status = status;
+        }
+    }
+
+    bool CatchEverywhere(void (*fn)(void* user), void* user, std::string& text) {
+        size_t first = s_states.size();
+        EveryState every = { first, fn, user, nullptr, 0 };
+        lua_State* coroutine = s_coroutine;
+
+        // Any of them may raise in there: the DLL can hold every state a function of it was called on.
+        for (const lua_Protected* call = luaD_protected; call; call = call->outer) {
+            if (std::none_of(s_states.begin() + first, s_states.end(), [call](const StateFound& found) { return found.L == call->L; })) {
+                s_states.emplace_back(call->L);
+            }
+        }
+
+        size_t end = s_states.size();
+        CatchNext(nullptr, &every);
+
+        if (every.status == LUA_ERRMEM) {
+            text = "not enough memory";
+        } else if (every.status) {
+            const TValue* value = every.raised->top - 1;
+            text = ttisstring(value) ? svalue(value) : "an error without a text";
+        }
+
+        for (size_t index = first; index < end; index++) {
+            s_states[index].PutBack(every.status != 0);
+        }
+
+        // Also those of a call inside this one that the jump went past.
+        s_states.erase(s_states.begin() + first, s_states.end());
+        s_coroutine = coroutine;
+        return !every.status;
     }
 
     struct HostCall {

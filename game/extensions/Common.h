@@ -116,6 +116,9 @@ namespace ExtensionTables {
     // Runs fn(user) between AsideBegin and AsideEnd. A script error that crosses it is caught, all is put back as
     // found, and the error goes on its way.
     void RunAside(void (*fn)(void* user), void* user);
+    // Runs fn(user) with the script errors raised on any state that runs, the context or a coroutine, caught here: false
+    // when one was, with its text, and every state as found. Inside RunAside.
+    bool CatchEverywhere(void (*fn)(void* user), void* user, std::string& text);
     // Calls a function of the DLL for Lua, on the state Lua gave. On a coroutine a script error that crosses the call
     // is caught, all is put back as found at the call, and the error goes on its way.
     int CallHost(lua_State* L, ext_lua_fn fn, void* user);
