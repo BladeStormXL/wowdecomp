@@ -3,6 +3,10 @@
 //
 // The near map holds what moves around the player, and three bands, each wider than the one before, hold the rest. The nearest
 // band that covers a point answers for it; past the last one nothing is in shadow.
+//
+// With GXVK_SHADOW_FITTED the maps are fitted to what the camera sees instead, and each holds all that casts on its part of the
+// view. A map answers for the points up to its distance along the view, the last part of it mixed with the next map, and the last
+// map fades out near its edges: nowhere does the shadow change at a line.
 
 /// A shadow takes that much of the light away, never all of it.
 static const float SHADOW_STRENGTH = 0.3;
@@ -22,6 +26,37 @@ static const float2 SHADOW_TAPS[8] = {
 };
 static const uint SHADOW_FINE = 1;
 static const uint SHADOW_COARSE = 2;
+
+// The fitted maps.
+
+/// A point is moved along the normal of its surface before it is looked up, by this and by this share of its distance along the
+/// view: a lit slope then stays out of its own shadow whatever the size of a texel there.
+static const float FITTED_NORMAL_MOVE = 0.1;
+static const float FITTED_NORMAL_MOVE_BY_DISTANCE = 0.01;
+/// Two maps are mixed from this share of the distance of the nearer one on.
+static const float FITTED_MIX_FROM = 0.95;
+/// The last map fades out over this much before its edges, a map going from -1 to 1.
+static const float FITTED_FADE = 0.2;
+/// A soft edge reads points in a disc of this many texels in the first map, the half in the second, and so on, never less than
+/// the plain read goes, which is one texel on both axes.
+static const float FITTED_SOFT_TEXELS = 4.0;
+static const float FITTED_PLAIN_TEXELS = 1.41421356;
+/// The disc, of radius 1: the outer four first, a quarter of a turn apart nearly, then the rest from the outside in.
+static const uint FITTED_OUTER_POINTS = 4;
+static const uint FITTED_POINTS = 16;
+static const float2 FITTED_DISC[FITTED_POINTS] = {
+    float2(-0.8538, -0.4898), float2(0.9118, -0.2022), float2(-0.5326, 0.7887), float2(-0.1164, -0.8762),
+    float2(0.6574, 0.5068), float2(-0.7697, 0.1136), float2(0.4609, -0.6061), float2(0.0685, 0.6853),
+    float2(-0.5026, -0.3605), float2(0.5547, -0.0495), float2(-0.2984, 0.3661), float2(-0.0171, -0.3948),
+    float2(0.2161, 0.2196), float2(-0.2209, 0.0052), float2(0.0810, -0.0885), float2(0.0, 0.0),
+};
+/// In ShadowPlace::ruleInside.x: the rule, how many maps there are, the soft edge, the mixing, and the number of the ShadowGpu.
+static const uint FITTED_RULE_BITS = 0xFF;
+static const uint FITTED_COUNT_SHIFT = 8;
+static const uint FITTED_COUNT_BITS = 0x7;
+static const uint FITTED_SOFT = 0x800;
+static const uint FITTED_MIX = 0x1000;
+static const uint FITTED_NUMBER_SHIFT = 16;
 
 /// Where a surface is in the maps: what the vertices give to the pixels.
 struct ShadowPlace {
@@ -48,13 +83,19 @@ ShadowPlace FindShadow(uint number, float3 position, float3 normal, float distan
 
     if (number != 0) {
         const ShadowGpu shadow = GetShadow(number);
-        const float4 from = float4(position, 1.0);
+        const bool fitted = shadow.rule == GXVK_SHADOW_FITTED;
+        const float4 from = float4(fitted ? position + normal * (FITTED_NORMAL_MOVE + FITTED_NORMAL_MOVE_BY_DISTANCE * distance) : position, 1.0);
         place.nearDistance = float4(mul(shadow.toMap[0], from), distance);
         place.band0Height = float4(mul(shadow.toMap[1], from), dot(shadow.cutoff, from));
         place.band1Facing = float4(mul(shadow.toMap[2], from), dot(shadow.mapDirection, normal));
         place.band2Texel = float4(mul(shadow.toMap[3], from), shadow.texelSize);
         place.maps = uint4(GetTextureSlots(shadow.maps[0]), GetTextureSlots(shadow.maps[1]), GetTextureSlots(shadow.maps[2]), GetTextureSlots(shadow.maps[3]));
-        place.ruleInside.x = shadow.rule;
+        place.ruleInside.x = fitted ? shadow.rule | shadow.fitted << FITTED_COUNT_SHIFT | number << FITTED_NUMBER_SHIFT : shadow.rule;
+
+        if (fitted) {
+            // The distances are in the plane: nothing is cut by a height.
+            place.band0Height.w = 0.0;
+        }
     }
 
     return place;
@@ -136,16 +177,90 @@ float ReadBands(ShadowPlace place) {
     return fade > 0.0 ? lerp(1.0, ReadMap(place.maps.w, place.band2Texel.xyz, texel, SHADOW_COARSE), fade) : 1.0;
 }
 
+/// One comparison of a fitted map, which is a depth texture.
+float CompareFitted(uint map, float2 at, float depth) {
+    return g_images[NonUniformResourceIndex(ImageOf(map))].SampleCmpLevelZero(g_comparisonSamplers[NonUniformResourceIndex(SamplerOf(map))], at, depth);
+}
+
+/**
+ * The share of the light that passes at a point of a fitted map.
+ *
+ * @param index  of the map: the first has the widest disc, in texels
+ * @param soft   many points in a disc. Where the outer ones and the middle agree, all lit or all dark, the others would too
+ */
+float ReadFittedMap(uint map, uint index, float3 place, float texel, bool soft) {
+    const float2 middle = place.xy * 0.5 + 0.5;
+
+    if (!soft) {
+        const float reach = texel;
+        return (CompareFitted(map, middle, place.z) + CompareFitted(map, middle + float2(reach, reach), place.z) + CompareFitted(map, middle + float2(-reach, reach), place.z)
+            + CompareFitted(map, middle + float2(reach, -reach), place.z) + CompareFitted(map, middle + float2(-reach, -reach), place.z)) * 0.2;
+    }
+
+    const float reach = max(FITTED_SOFT_TEXELS / (index + 1.0), FITTED_PLAIN_TEXELS) * texel;
+    float sum = CompareFitted(map, middle, place.z);
+
+    for (uint i = 0; i < FITTED_OUTER_POINTS; i++) {
+        sum += CompareFitted(map, middle + FITTED_DISC[i] * reach, place.z);
+    }
+
+    [branch] if (sum <= 0.0 || sum >= FITTED_OUTER_POINTS + 1.0) {
+        return saturate(sum);
+    }
+
+    for (uint j = FITTED_OUTER_POINTS; j + 1 < FITTED_POINTS; j++) {
+        sum += CompareFitted(map, middle + FITTED_DISC[j] * reach, place.z);
+    }
+
+    return sum / FITTED_POINTS;
+}
+
+/// The shadow of the fitted maps: see the top of this file.
+float ReadFitted(ShadowPlace place) {
+    const uint packed = place.ruleInside.x;
+    const float4 splits = GetShadow(packed >> FITTED_NUMBER_SHIFT).cutoff;
+    const uint count = (packed >> FITTED_COUNT_SHIFT) & FITTED_COUNT_BITS;
+    const bool soft = (packed & FITTED_SOFT) != 0;
+    const float distance = place.nearDistance.w;
+    const float texel = place.band2Texel.w;
+    const float3 places[4] = { place.nearDistance.xyz, place.band0Height.xyz, place.band1Facing.xyz, place.band2Texel.xyz };
+    uint index = 0;
+
+    while (index + 1 < count && distance > splits[index]) {
+        index++;
+    }
+
+    float lit = ReadFittedMap(place.maps[index], index, places[index], texel, soft);
+
+    if (index + 1 == count) {
+        const float fade = saturate((1.0 - MapEdge(places[index])) / FITTED_FADE);
+        return lerp(1.0, lit, fade);
+    }
+
+    const float from = splits[index] * FITTED_MIX_FROM;
+
+    [branch] if ((packed & FITTED_MIX) != 0 && distance > from) {
+        const float next = ReadFittedMap(place.maps[index + 1], index + 1, places[index + 1], texel, soft);
+        lit = lerp(lit, next, saturate((distance - from) / (splits[index] - from)));
+    }
+
+    return lit;
+}
+
 /// The share of what casts the shadows that arrives, 0 in the middle of one.
 /// @param outside  how much of the light comes from outside, read for the newer buildings alone
 float ShadowShare(ShadowPlace place, float outside) {
-    const uint rule = place.ruleInside.x;
+    const uint rule = place.ruleInside.x & FITTED_RULE_BITS;
     const float cut = saturate(place.band0Height.w);
     float lit = 1.0;
 
     [branch] if (!IsBuilding() || outside > 0.0) {
-        lit = ReadNearMap(place, place.maps.x, rule);
-        lit = rule == GXVK_SHADOW_NEAR ? lerp(lit, 1.0, cut) : min(lit, ReadBands(place));
+        [branch] if (rule == GXVK_SHADOW_FITTED) {
+            lit = ReadFitted(place);
+        } else {
+            lit = ReadNearMap(place, place.maps.x, rule);
+            lit = rule == GXVK_SHADOW_NEAR ? lerp(lit, 1.0, cut) : min(lit, ReadBands(place));
+        }
     }
 
     [branch] if (IsBuilding() && outside < 1.0) {

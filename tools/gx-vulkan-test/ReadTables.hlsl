@@ -79,8 +79,9 @@ void PutShadow(ShadowGpu shadow) {
     Put(shadow.mapDirection);
     Put(shadow.texelSize);
     Put(shadow.rule);
+    Put(shadow.fitted);
 
-    for (uint i = 0; i < 3; i++) {
+    for (uint i = 0; i < 2; i++) {
         Put(shadow.spare[i]);
     }
 }

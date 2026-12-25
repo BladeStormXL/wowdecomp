@@ -13,6 +13,9 @@ namespace {
 
 /// Of a map in CShadowCache::s_shadowMatrices.
 constexpr uint32_t ROWS = 3;
+/// In ShadowGpu::fitted, after the number of maps.
+constexpr uint32_t FITTED_SOFT = 8;
+constexpr uint32_t FITTED_MIX = 16;
 
 /**
  * The client has all of a shadow from the space of the camera. Each row, plane or direction there gives a number for a point:
@@ -50,8 +53,9 @@ ShadowNumbers AddShadowRecords(WorldRenderer& renderer, const C44Matrix& view) {
         return {};
     }
 
+    const bool fitted = rule != GXVK_SHADOW_NEAR && CShadowCache::IsFitted();
     GxVk::ShadowGpu outside = {};
-    outside.rule = rule;
+    outside.rule = fitted ? GXVK_SHADOW_FITTED : rule;
     outside.texelSize = 1.0f / static_cast<float>(CShadowCache::s_shadowSize);
 
     for (uint32_t i = 0; i < CShadowCache::NUM_MAPS * ROWS; i++) {
@@ -69,6 +73,12 @@ ShadowNumbers AddShadowRecords(WorldRenderer& renderer, const C44Matrix& view) {
     std::copy_n(&cutoff.x, std::size(inside.cutoff), inside.cutoff);
 
     outside.maps[0] = MapWord(renderer, OutsideMap(0));
+
+    if (fitted) {
+        const ShadowFit& fit = CShadowCache::s_fit;
+        outside.fitted = CShadowCache::s_mapCount | (fit.soft ? FITTED_SOFT : 0) | (fit.blend ? FITTED_MIX : 0);
+        std::copy(std::begin(CShadowCache::s_splits), std::end(CShadowCache::s_splits), outside.cutoff);
+    }
 
     if (rule == GXVK_SHADOW_NEAR) {
         std::copy(std::begin(inside.cutoff), std::end(inside.cutoff), outside.cutoff);
