@@ -119,4 +119,6 @@ class CVehicle_C {
     void HandleBoneAnimThrowEvent(uint32_t boneId, uint32_t eventId);
     void RemoveAllPassengersLocally();
     void Destroy(int32_t removePassengers);
+    /** Gives its memory back to the pool of the vehicles. Destroy and the entity of its unit call it. */
+    void ReturnToPool();
 };

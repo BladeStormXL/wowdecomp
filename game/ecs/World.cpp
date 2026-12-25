@@ -119,20 +119,15 @@ namespace Ecs {
                 }
 
                 slots[i].data = nullptr;
+                s_host->boxCounts[box]--;
             }
         }
     }
 
-    static void FreeAuras(ecs_iter_t* it) {
-        FreeBoxes(it, BOX_AURAS);
-    }
-
-    static void FreeCast(ecs_iter_t* it) {
-        FreeBoxes(it, BOX_CAST);
-    }
-
-    static void FreeNamePlate(ecs_iter_t* it) {
-        FreeBoxes(it, BOX_NAME_PLATE);
+    // The hook of one kind of box.
+    template <uint32_t BOX>
+    static void FreeBoxesOf(ecs_iter_t* it) {
+        FreeBoxes(it, BOX);
     }
 
     static bool HasBoxes(uint32_t typeId) {
@@ -169,7 +164,7 @@ namespace Ecs {
         host->lifeId = NewComponent(world, sizeof(Life), alignof(Life));
         host->announcedId = ecs_new_low_id(world);
 
-        static const ecs_iter_action_t freeBox[NUM_BOXES] = { FreeAuras, FreeCast, FreeNamePlate };
+        static const ecs_iter_action_t freeBox[NUM_BOXES] = { FreeBoxesOf<BOX_AURAS>, FreeBoxesOf<BOX_CAST>, FreeBoxesOf<BOX_NAME_PLATE>, FreeBoxesOf<BOX_THREAT>, FreeBoxesOf<BOX_COMBAT_ROUND>, FreeBoxesOf<BOX_SOUND>, FreeBoxesOf<BOX_VEHICLE>, FreeBoxesOf<BOX_PASSENGER>, FreeBoxesOf<BOX_EFFECTS> };
 
         for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
             host->copyIds[copy] = NewComponent(world, CopySize(copy), 8);
@@ -523,6 +518,7 @@ namespace Ecs {
         }
 
         slot->data = data;
+        s_host->boxCounts[box]++;
         return true;
     }
 
@@ -532,6 +528,7 @@ namespace Ecs {
         if (slot && slot->data) {
             void* data = slot->data;
             slot->data = nullptr;
+            s_host->boxCounts[box]--;
 
             if (s_host->client.freeBox) {
                 s_host->client.freeBox(box, data);
@@ -542,6 +539,10 @@ namespace Ecs {
     void* BoxOf(uint64_t entity, Box box) {
         const BoxSlot* slot = SlotOf(entity, box);
         return slot ? slot->data : nullptr;
+    }
+
+    uint32_t BoxCount(Box box) {
+        return s_host && box < NUM_BOXES ? s_host->boxCounts[box] : 0;
     }
 
     // ---- The world of the game

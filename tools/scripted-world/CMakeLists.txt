@@ -17,7 +17,8 @@ set_target_properties(ScriptedWorld PROPERTIES
 # The linker's --wrap sends these to the files of the tool: the three functions of the connection that touch a socket,
 # the clock, the start of the glue (where the tool's frame handler is registered), the client's main (the exit code)
 # the error display (an assertion is logged, with no message box), the entry of a message handler (Handlers.cpp), the
-# two passes over the name plates (PlateScenes.cpp, which times them) and the end of all objects (PlateScenes.cpp too).
+# two passes over the name plates (PlateScenes.cpp, which times them), the end of all objects (PlateScenes.cpp too), and
+# the sounds and the texts over heads that are asked for (RareScenes.cpp, which writes them down).
 target_link_options(ScriptedWorld PRIVATE
     "-Wl,--entry=start"
     "-Wl,--wrap=_ZN13WowConnection7ConnectEPKcti"
@@ -31,6 +32,12 @@ target_link_options(ScriptedWorld PRIVATE
     "-Wl,--wrap=_ZN8CGUnit_C11PostAnimateEP12CGWorldFrame"
     "-Wl,--wrap=_ZN8CGUnit_C24UnitNameplatesRepositionEP12CGWorldFrame"
     "-Wl,--wrap=_Z17ClntObjMgrDestroyv"
+    "-Wl,--wrap=_ZN3SI212PlaySoundKitEiPK8C3VectorP14SI2SoundHandleP21SE2SoundKitPropertiesjPjii"
+    "-Wl,--wrap=_ZN3SI211PlayUISoundEi"
+    "-Wl,--wrap=_ZN3SI212PlayHitSoundEPK17CGUnitVirtualItemiiPK8C3Vectori"
+    "-Wl,--wrap=_ZN3SI215PlayMissedSoundEbPK8C3Vectori"
+    "-Wl,--wrap=_ZN3SI221PlayWeaponSwooshSoundE22WEAPONSWING_SOUNDTYPESiPK8C3Vectorii"
+    "-Wl,--wrap=_Z20PlayerNameCreateTextP14PLAYERNAMEDESCjPKcPK9CImVectorPKi"
 )
 
 target_link_libraries(ScriptedWorld

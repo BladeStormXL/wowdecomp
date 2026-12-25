@@ -384,11 +384,11 @@ void SpellVisualsComputeMountTransitionJumpVec(const MountTransitionObject* moun
 
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(mountTransObj->m_unitGuid, TYPE_UNIT, __FILE__, __LINE__));
 
-    if (!unit || !unit->m_mountTransitionEffect) {
+    if (!unit || !unit->Effects().m_mountTransitionEffect) {
         return;
     }
 
-    CM2Model* model = unit->m_mountTransitionEffect->m_model;
+    CM2Model* model = unit->Effects().m_mountTransitionEffect->m_model;
 
     if (!model) {
         return;
@@ -914,8 +914,8 @@ int32_t MountTransitionObject::UpdateCharacterData() {
     CM2Model* model = unit->m_worldModel;
     CM2Model* mountModel = nullptr;
 
-    if (unit->m_mountTransitionEffect) {
-        mountModel = unit->m_mountTransitionEffect->m_model;
+    if (unit->Effects().m_mountTransitionEffect) {
+        mountModel = unit->Effects().m_mountTransitionEffect->m_model;
     }
 
     if (!model || !model->IsLoaded(0, 0) || !mountModel || !mountModel->IsLoaded(0, 0) || !mountModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_SHIELD)) {
