@@ -85,14 +85,6 @@ enum class ModelBlend : uint8_t {
     AddedOver = 7,
 };
 
-/// The files of the two games number their shaders alike but do not mean the same by them.
-enum class ModelNumbering : uint8_t {
-    /// The files of the newer game.
-    Newer,
-    /// Those of 3.3.5, which name a blend, a combiner for each texture and its coordinates: the number is made from them.
-    Stock,
-};
-
 constexpr uint32_t MODEL_MAX_PICTURES = 4;
 /// For a texture that a file does not name or that cannot be read: the filling puts the flat picture that changes nothing. In
 /// place of the first one the batch adds nothing, multiplies by nothing or is not seen; one that hides what is behind it is
@@ -133,7 +125,6 @@ struct ModelMaterial {
     /// with six, of which its programs read three: the first ones are taken. The programs of 0x8022 and 0x8023 are a guess,
     /// made from what their batches hold.
     uint16_t shader = 0;
-    ModelNumbering numbering = ModelNumbering::Newer;
     uint8_t textureCount = 1;
     ModelBlend blend = ModelBlend::Opaque;
     /// The flags of the material: 0x1 no light. In 3.3.5 every blend from Multiplied on is drawn without light, whatever the
@@ -285,7 +276,6 @@ struct ModelGlow {
 struct ModelKind {
     /// As in the material.
     uint16_t shader = 0;
-    ModelNumbering numbering = ModelNumbering::Newer;
     uint8_t textureCount = 1;
     ModelBlend blend = ModelBlend::Opaque;
     bool unfogged = false;
@@ -325,11 +315,6 @@ enum class ModelChoice : uint8_t {
     Textures,
     /// A blend past the last one of the files.
     Blend,
-    /// Stock files: the number 0x8000, which marks a batch that another one draws with its own. Nothing is drawn for it.
-    Merged,
-    /// Stock files: a way to combine that no newer shader has. One texture that is a decal, added, doubled or faded; two
-    /// where the second is added whole on a batch that is not opaque, or that go by Add_Mod or Mod2x_Mod2x.
-    StockCombiner,
     /// Blended batches, and those that write no depth, are not in the prepass.
     UnwrittenPrepass,
     /// Not written yet.
