@@ -119,15 +119,9 @@ ModelKeys<T> ModelKeysAt(const ModelTrack<T>& track, const ModelTrackTime& at, u
     }
 
     // A sequence the track has no list for plays the first one.
-    const size_t list = at.sequence < count ? at.sequence : 0;
-
-    for (const ModelSequenceKeys* const late : { at.late, at.lateFirst }) {
-        if (late && late->sequence == list) {
-            return late->Keys(track);
-        }
-    }
-
-    return track.sequences[list];
+    const bool own = at.sequence < count;
+    const ModelSequenceKeys* const late = own ? at.late : at.lateFirst;
+    return late ? late->Keys(track) : track.sequences[own ? at.sequence : 0];
 }
 
 namespace ModelTrackValues {

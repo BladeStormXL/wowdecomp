@@ -73,7 +73,7 @@ class TrackReader {
 
     /// @param wasDrawn    whether the values were read once: those that never change are then not read again
     TrackReader(const LateKeys& late, const uint32_t* loopTimes, size_t loops, bool wasDrawn)
-        : m_late(late), m_loopTimes(loopTimes, loops), m_keysOfStill(wasDrawn) {
+        : m_late(late), m_first(late.empty() ? nullptr : late.front().get()), m_loopTimes(loopTimes, loops), m_keysOfStill(wasDrawn) {
     }
 
     /// Whether the value of a track has to be read.
@@ -85,7 +85,7 @@ class TrackReader {
             return count > 1;
         }
 
-        const ModelSequenceKeys* const late = track.loop == ModelTrackBase::NO_LOOP ? this->Late(0) : nullptr;
+        const ModelSequenceKeys* const late = track.loop == ModelTrackBase::NO_LOOP ? m_first : nullptr;
         return (late ? late->Keys(track) : track.sequences[0]).times.size() > m_keysOfStill;
     }
 
@@ -116,10 +116,12 @@ class TrackReader {
     }
 
     ModelTrackTime At(const M2ModelBoneSeq& sequence) const {
-        return { sequence.m_animIndex, sequence.m_currentTime, m_loopTimes, this->Late(sequence.m_animIndex), this->Late(0) };
+        return { sequence.m_animIndex, sequence.m_currentTime, m_loopTimes, this->Late(sequence.m_animIndex), m_first };
     }
 
     const LateKeys& m_late;
+    /// The keys of the first sequence.
+    const ModelSequenceKeys* const m_first;
     const std::span<const uint32_t> m_loopTimes;
     const size_t m_keysOfStill;
 };
