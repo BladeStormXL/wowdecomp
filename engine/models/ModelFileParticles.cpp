@@ -174,6 +174,19 @@ bool FindWord(WorldRenderer& world, const CM2Model& model, uint16_t number, uint
 }
 
 /**
+ * What a number that the program multiplies by `factor`, and then cuts at 1, is multiplied by so that it fades evenly. By `shown` itself,
+ * what is far above 1 would stay whole until the end of a fade.
+ *
+ * @param shown  0 to 1
+ * @return the share that leaves `shown` of the mean of min(factor * t, 1), t from 0 to 1
+ */
+float FadeOf(float shown, float factor) {
+    const float most = std::max(factor, 1.0f);
+    const float mean = shown * (1.0f - 0.5f / most);
+    return mean <= 0.5f ? 2.0f * mean / most : 0.5f / (most * (1.0f - mean));
+}
+
+/**
  * Writes the triangles of an emitter after those of the pass.
  *
  * @param shown  how much of the model shows, 0 to 1. The game counts it in the alpha of the corners already
@@ -195,8 +208,11 @@ uint32_t WriteEmitter(CParticleEmitter2& emitter, const ModelEmitter& data, floa
     const bool layers = data.textureCount == ModelEmitter::MAX_TEXTURES;
     const Modern::ModelBlend blend = static_cast<Modern::ModelBlend>(data.blend);
     // What is added whole is not faded by its alpha. What is not blended reads no alpha but while it fades: that of the model alone.
-    const float colourShown = blend == Modern::ModelBlend::AddedWhole || blend == Modern::ModelBlend::AddedOver ? shown : 1.0f;
+    const bool isWhole = blend == Modern::ModelBlend::AddedWhole || blend == Modern::ModelBlend::AddedOver;
     const bool isSolid = blend <= Modern::ModelBlend::CutOut;
+    const bool isFading = shown < 1.0f;
+    const float colourFactor = (!layers ? 1.0f : (data.flags & F_COLOURS_TWICE) ? 4.0f : 2.0f) * data.colorScale;
+    const float alphaFactor = (!layers ? 1.0f : (data.flags & F_ALPHA_TWICE) ? 4.0f : 2.0f) * data.alphaScale;
     const size_t before = s_vertices.size();
     uint32_t corner = 0;
 
@@ -225,11 +241,24 @@ uint32_t WriteEmitter(CParticleEmitter2& emitter, const ModelEmitter& data, floa
                     memcpy(&plain, s_corners.data() + (corner + k) * stride, sizeof(plain));
                 }
 
+                C3Vector colour(plain.colour.r / 255.0f, plain.colour.g / 255.0f, plain.colour.b / 255.0f);
+                float alpha = plain.colour.a / 255.0f * data.alphaScale;
+
+                if (isSolid) {
+                    alpha = shown;
+                } else if (isFading && shown > 0.0f) {
+                    alpha *= FadeOf(shown, alphaFactor * plain.colour.a / 255.0f / shown) / shown;
+
+                    if (isWhole) {
+                        colour = colour * FadeOf(shown, colourFactor * std::max({ colour.x, colour.y, colour.z }));
+                    }
+                }
+
                 const float u = k >= 2 ? 1.0f : 0.0f;
                 const float v = (k & 1) ? 1.0f : 0.0f;
                 FileParticleVertex& vertex = made[k];
                 vertex = { { plain.position.x, plain.position.y, plain.position.z },
-                    { plain.colour.r / 255.0f * colourShown, plain.colour.g / 255.0f * colourShown, plain.colour.b / 255.0f * colourShown, isSolid ? shown : plain.colour.a / 255.0f * data.alphaScale },
+                    { colour.x, colour.y, colour.z, alpha },
                     { plain.coordinates.x, plain.coordinates.y },
                     { cut, 0.0f },
                     { u * scales[0] + offsets[0][0], v * scales[0] + offsets[0][1] },
@@ -432,5 +461,7 @@ bool ModelFileParticles::Draw(uint32_t pass, uint32_t index) {
 }
 
 const ModelFileParticles::Counts& ModelFileParticles::FrameCounts() {
-    return s_counts;
+    static constexpr Counts NONE;
+    // Those of an older frame stay when nothing newer is in sight. The device may have counted the frame already.
+    return g_theGxDevicePtr->m_frameCount - s_frameOfCounts <= 1 ? s_counts : NONE;
 }

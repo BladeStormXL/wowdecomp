@@ -167,6 +167,7 @@ static const char USAGE[] =
     "  -players-models 0  nor the newer models; 2: they are taken and every draw of theirs fails, as without memory\n"
     "  -players-particles 0  nor the particles of the newer models\n"
     "  -fade <share>      every model of the world is faded to this share, 0 to 1\n"
+    "  -fade-far <share>  every model of the maps is faded to this share as by its distance: its particles too\n"
     "  -own-ground 1      our own programs draw the ground of the newer maps, whatever files of the newer client there are\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
@@ -397,6 +398,8 @@ struct Options {
     bool playersParticles = true;
     /// The alpha every model of the world is given.
     float fade = 1.0f;
+    /// The same for the models of the maps, by the fade of their distance.
+    float fadeFar = 1.0f;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -1357,6 +1360,17 @@ void __wrap__Z14GxScenePresentv() {
         }
     }
 
+    if (s_options.fadeFar < 1.0f) {
+        // A range that no distance matters for.
+        constexpr float RANGE = 1.0e8f;
+
+        for (uint32_t level = 0; level < 5; level++) {
+            CWorldScene::s_fadeRangeDefault[level] = RANGE;
+            CWorldScene::s_fadeDistMin[level] = (s_options.fadeFar - 1.0f) * RANGE;
+            CWorldScene::s_fadeDistMinSqr[level] = 0.0f;
+        }
+    }
+
     if (s_models.late != s_modelsLate) {
         s_modelsLate = s_models.late;
         s_modelsSince = ClockRealSeconds();
@@ -2200,6 +2214,8 @@ static int Run(int argc, char** argv) {
             s_options.playersModels = atoi(value);
         } else if (option == "-players-particles") {
             s_options.playersParticles = atoi(value) != 0;
+        } else if (option == "-fade-far") {
+            s_options.fadeFar = std::clamp(static_cast<float>(atof(value)), 0.0f, 1.0f);
         } else if (option == "-fade") {
             s_options.fade = std::clamp(static_cast<float>(atof(value)), 0.0f, 1.0f);
         } else if (option == "-own-ground") {
