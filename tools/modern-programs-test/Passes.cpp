@@ -1031,6 +1031,49 @@ void CheckSunMaps() {
     Expect(PlanSunMaps(frame, tangents, settings, values, {}, maps) && maps.count == 3 && maps.maps[0].farthest == 18.0f && Near(maps.maps[1].farthest, 90.0f) && maps.maps[2].farthest == 450.0f, "three maps");
     settings = {};
 
+    // The slope bias of the draws: the reach of the five points at least, and more where many points reach far in large
+    // texels.
+    {
+        SunMaps drawn;
+        PassSettings few = settings;
+        few.shadowSoft = false;
+        PassSettings coarse = settings;
+        coarse.shadowTextureSize = 256;
+        SunMaps fewDrawn;
+        SunMaps coarseDrawn;
+        Expect(PlanSunMaps(frame, tangents, settings, values, {}, drawn) && PlanSunMaps(frame, tangents, few, values, {}, fewDrawn) && PlanSunMaps(frame, tangents, coarse, values, {}, coarseDrawn),
+            "the plans for the slope bias");
+
+        for (uint32_t i = 0; i < 4; i++) {
+            ExpectOf(Near(drawn.maps[i].slopeBias, 1.9142f) && Near(fewDrawn.maps[i].slopeBias, 1.9142f), "at the largest size the slope bias is the reach of five points", i);
+            ExpectOf(coarseDrawn.maps[i].slopeBias >= 1.9142f - 1.0e-4f && coarseDrawn.maps[i].slopeBias <= 4.5f, "the slope bias of a small map", i);
+        }
+
+        Expect(Near(coarseDrawn.maps[0].slopeBias, 4.5f - 0.1f / coarseDrawn.maps[0].texel) && coarseDrawn.maps[0].slopeBias > 3.0f && coarseDrawn.maps[1].slopeBias > 1.9142f
+            && coarseDrawn.maps[1].slopeBias < coarseDrawn.maps[0].slopeBias, "many points in large texels want more slope bias");
+    }
+
+    // A sun that turns a little: far from the origin of the world, the grid slips little under a place.
+    {
+        SceneFrame distant = frame;
+        distant.frame.origin = { 17000.0f, -9000.0f, 0.0f };
+        SceneFrame turned = distant;
+        const Vector3 sun = distant.frame.light.sunDirection;
+        const double angle = 1.0e-6;
+        turned.frame.light.sunDirection = { static_cast<float>(sun.x * std::cos(angle) - sun.y * std::sin(angle)), static_cast<float>(sun.x * std::sin(angle) + sun.y * std::cos(angle)), sun.z };
+        SunMaps before;
+        SunMaps after;
+        Expect(PlanSunMaps(distant, tangents, settings, values, {}, before) && PlanSunMaps(turned, tangents, settings, values, {}, after), "the plans of a sun that turns");
+        const std::array<double, 3> place = ViewToGround(distant.frame.groundToView, { 0.0, 0.0, 5.0 });
+
+        for (uint32_t i = 0; i < before.count; i++) {
+            for (uint32_t side = 0; side < 2; side++) {
+                const double slipped = (Through(after.maps[i].groundToMap, place)[side] - Through(before.maps[i].groundToMap, place)[side]) * 1024.0;
+                ExpectOf(std::abs(slipped - std::round(slipped)) < 0.03, "the grid slips little when the sun turns", i);
+            }
+        }
+    }
+
     // Smaller maps, five points, no mixing: every square still holds its part.
     for (const uint32_t size : { 256u, 512u, 1024u }) {
         PassSettings low;
@@ -1112,6 +1155,7 @@ void CheckSunMaps() {
         own[2].given = true;
         own[2].groundToMap = maps.maps[2].groundToMap;
         own[2].farthest = 150.0f;
+        own[2].size = 2048;
         SunMaps kept;
         Expect(PlanSunMaps(moved, tangents, settings, values, own, kept) && kept.count == 4 && kept.maps[2].given && kept.maps[2].covers && !kept.maps[1].given && !kept.maps[3].given, "a kept map that still covers");
         Expect(kept.maps[2].farthest == 150.0f && kept.maps[2].groundToMap.m == maps.maps[2].groundToMap.m && Near(kept.maps[3].nearest, 150.0f * 0.95f) && Near(kept.maps[2].halfSide, maps.maps[2].halfSide)
@@ -1122,6 +1166,11 @@ void CheckSunMaps() {
             const std::array<double, 3> read = Through(kept.maps[2].viewToMap, inView);
             Expect(std::abs(drawn[0] - read[0]) < 2.0e-5 && std::abs(drawn[1] - read[1]) < 2.0e-5 && std::abs(drawn[2] - read[2]) < 2.0e-5, "a kept map is read where it was drawn");
         }
+
+        // Drawn at another size than the settings give, it does not: the readers take one size for all.
+        own[2].size = 1024;
+        Expect(PlanSunMaps(moved, tangents, settings, values, own, kept) && kept.maps[2].given && !kept.maps[2].covers, "a kept map of another size does not cover");
+        own[2].size = 2048;
 
         // From much farther, or turned away, it no longer does.
         moved.frame.groundToView = TurnedView(310.5 + 60.0, -120.25, 44.0, 0.7, -0.3);
@@ -1147,6 +1196,40 @@ void CheckSunMaps() {
         Expect(SunMapCovers(frame, tangents, settings, maps.maps[1].groundToMap, 1, 4, maps.maps[1].nearest, maps.maps[1].farthest)
             && !SunMapCovers(frame, tangents, settings, maps.maps[1].groundToMap, 1, 2, maps.maps[1].nearest, maps.maps[1].farthest), "the last map needs the room of its fade");
         Expect(SunMapNearest(settings, 0, 99.0f) == 0.0f && Near(SunMapNearest(settings, 2, 100.0f), 95.0f), "where a map is first read");
+
+        // Each margin by itself: the square moved until the farthest corner is just inside what is left of a side, then
+        // half a margin of the points further, then half a margin of the normal.
+        const SunMap& second = maps.maps[1];
+        const double scale = std::sqrt(static_cast<double>(second.groundToMap.m[0]) * second.groundToMap.m[0] + static_cast<double>(second.groundToMap.m[4]) * second.groundToMap.m[4]
+            + static_cast<double>(second.groundToMap.m[8]) * second.groundToMap.m[8]);
+        const double deep = 1.0 / second.depthRange;
+        const double normalMargin = 0.1 + 0.01 * second.farthest;
+        const double pointsMargin = 2.0 * (2.5 + 1.0) / 2048.0;
+        double most = -2.0;
+        double deepest = -2.0;
+
+        for (const double depth : { static_cast<double>(second.nearest), static_cast<double>(second.farthest) }) {
+            for (const double across : { -1.0, 1.0 }) {
+                for (const double up : { -1.0, 1.0 }) {
+                    const std::array<double, 3> at = Through(second.groundToMap, ViewToGround(frame.frame.groundToView, { across * tangents.tangentAcross * depth, up * tangents.tangentUp * depth, depth }));
+                    most = std::max(most, at[0]);
+                    deepest = std::max(deepest, at[2]);
+                }
+            }
+        }
+
+        const auto shifted = [&](uint32_t row, double by) {
+            Matrix other = second.groundToMap;
+            other.m[12 + row] = static_cast<float>(other.m[12 + row] + by);
+            return SunMapCovers(frame, tangents, settings, other, 1, 4, second.nearest, second.farthest);
+        };
+        const double sideLeft = 1.0 - pointsMargin - normalMargin * scale - most;
+        const double depthLeft = 1.0 - normalMargin * deep - deepest;
+        Expect(sideLeft > 0.0 && depthLeft > 0.0 && shifted(0, sideLeft - 1.0e-3) && shifted(2, depthLeft - 1.0e-3), "a square moved to the end of its margins still covers");
+        Expect(!shifted(0, sideLeft + 0.5 * pointsMargin), "half the margin of the points is not enough");
+        Expect(!shifted(0, sideLeft + 0.5 * normalMargin * scale), "half the margin of the normal is not enough");
+        Expect(!shifted(2, depthLeft + 0.5 * normalMargin * deep), "half the margin of the normal is not enough at the far end of the depths");
+        Expect(!shifted(2, depthLeft + normalMargin * deep + 1.0e-3), "a corner past the far end of the depths is not held");
     }
 }
 
@@ -1263,6 +1346,11 @@ void CheckSunCasters() {
     Expect(!FillSunCasterCopies(map, SunCasterPlaces::Copies, false, many, 0, {}, room) && room[0] == UNTOUCHED
         && FillSunCasterCopies(map, SunCasterPlaces::Copies, false, std::span<const Matrix>(many.data(), SUN_CASTER_MAX_MATRICES), 0, {}, room), "the most matrices a block holds");
 
+    // The programs that take their placements from a buffer apply the start of the block after them: placements that lead
+    // to ground space go with a matrix that changes nothing.
+    const Bytes afterPlacement = Filled(SUN_CASTER_START_BYTES, [&](std::span<std::byte> to) { return FillSunCaster(map, Matrix{}, to); }, "the block of numbered placements");
+    Expect(RowIs(afterPlacement, 0, 1.0f, 0.0f, 0.0f, 0.0f) && RowIs(afterPlacement, 1, 0.0f, 1.0f, 0.0f, 0.0f) && RowIs(afterPlacement, 2, 0.0f, 0.0f, 1.0f, 0.0f) && lands(afterPlacement, 0, Matrix{}),
+        "placements that lead to ground space are followed by a matrix that changes nothing");
     const Bytes numbered = Filled(SUN_CASTER_PLACEMENT_BYTES, [&](std::span<std::byte> to) { return FillSunCasterPlacement(toGround, to); }, "a placement of the buffer");
     Expect(RowIs(numbered, 0, 0.0f, -2.0f, 0.0f, 15.0f) && RowIs(numbered, 1, 2.0f, 0.0f, 0.0f, -4.0f) && RowIs(numbered, 2, 0.0f, 0.0f, 2.0f, 6.5f) && RowIs(numbered, 3, 0.0f, 0.0f, 0.0f, 1.0f), "the rows of a placement");
 

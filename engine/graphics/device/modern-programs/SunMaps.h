@@ -32,6 +32,9 @@ namespace ModernPrograms {
 constexpr uint32_t SMALLEST_SHADOW_MAP = 256;
 constexpr uint32_t LARGEST_SHADOW_MAP = 2048;
 
+/// The grid of a map is counted from a point of the world that lies on steps of this many of its texels.
+constexpr uint32_t SUN_GRID_ANCHOR_TEXELS = 16384;
+
 enum class SunMapFormat : uint8_t {
     /// 32 bits with a point, 4 bytes a texel.
     Depth32,
@@ -67,10 +70,17 @@ struct SunMapValues {
     /// How far toward the sun, from the part of the view a map serves, the depths of what casts are kept apart. With the
     /// depth clamp of the device on for the draws into the maps, what is farther toward the sun still casts, flattened at
     /// depth 0: this is then no limit to what casts, and a smaller reach only spends the depths better. Without the clamp
-    /// such things are cut away and cast nothing: the reach has to hold all that should cast. Chosen here.
+    /// such things are cut away and cast nothing: the reach has to hold all that should cast. The readers add a share of the
+    /// depths of a map to what they compare, so a smaller reach also makes that smaller. Chosen here.
     float casterReach = 400.0f;
     /// The square of a map is held on a grid of its own texels, so that the edge of a shadow stays where it is while the eye
     /// moves and turns. Off only to see what that is worth.
+    ///
+    /// The grid lies along the axes of the maps, which turn with the sun. It is counted from a point of the world near the
+    /// map, itself on steps of SUN_GRID_ANCHOR_TEXELS texels: when the sun turns by a small angle the grid slips under a place
+    /// by that angle times at most 0.87 of those texels, wherever the eye is in the world. A sun that turns in steps still
+    /// keeps the edges stiller between two steps. When the eye passes from one such point to the next the grid is laid anew,
+    /// once: the edges move by a part of a texel on that frame.
     bool snap = true;
 };
 
@@ -84,6 +94,9 @@ struct OwnSunMap {
     Matrix groundToMap;
     /// Up to which distance along the view it is read. Held above the split of the map before.
     float farthest = 0.0f;
+    /// Texels across it, as it was drawn. A map of another size than the settings now give does not cover: the readers
+    /// take one size for all the maps.
+    uint32_t size = 0;
 };
 
 /// One map of the plan.
@@ -102,6 +115,13 @@ struct SunMap {
     float depthRange = 0.0f;
     /// The middle of the square where its depths start, in ground space.
     Vector3 start;
+    /// The slope depth bias of the draws into this map: what the device adds to a depth, times how much the depth changes
+    /// from one texel to the next. The constant part is 0. It is as many texels as the readers go from a place: the
+    /// points and the filter, less what the move along the normal already clears in this map, and never less than the
+    /// points and the filter of the batches that read the maps themselves, which do not move along the normal. Without
+    /// it a lit slope shadows itself, in bands. Its price: a shadow starts that many texels away from the foot of what
+    /// casts it. For a map of the caller it is what a map of the plan with this texel would have.
+    float slopeBias = 0.0f;
     /// It is the caller's.
     bool given = false;
     /// It holds all its part of the view with the margins the readers need (SunMapCovers). Always true for a map of the plan;
@@ -129,7 +149,7 @@ struct SunMaps {
  *
  * Each map of the plan is a square around the ball that holds its part of the view, between SunMap::nearest and farthest. The
  * ball does not change while the eye moves and turns, so neither does the size of a texel, and the square moves by whole
- * texels of the world: Frame::origin may change freely. The square is larger than the ball by what the readers add: the move
+ * texels of the world (SunMapValues::snap): Frame::origin may change freely. The square is larger than the ball by what the readers add: the move
  * of a place along its normal (a tenth of a unit, plus a hundredth of its distance), the points read around a place, one texel
  * for the grid, and for the last map the tenth at each edge where it fades.
  *
@@ -140,7 +160,9 @@ struct SunMaps {
  * not grow from above 0, or with a view, a sun or a value that is not a number. A view narrower or wider than any screen
  * still gives maps of numbers: the tangents are held between 1 / 1024 and 1024.
  *
- * @param own   by map; those past its end are made by the plan. A given map is taken as it is, with its split
+ * @param own   by map; those past its end are made by the plan. A given map is taken as it is, with its split. With
+ *              PassSettings::shadowSoft the first map is read up to 4.5 texels around a place, the second 2.5: a map of
+ *              the caller needs that margin too, or SunMap::covers says no
  * @param maps  written whole
  */
 bool PlanSunMaps(const SceneFrame& frame, const PassView& view, const PassSettings& settings, const SunMapValues& values, std::span<const OwnSunMap> own,
@@ -153,6 +175,8 @@ bool PlanSunMaps(const SceneFrame& frame, const PassView& view, const PassSettin
  * What it must hold: every corner, moved by the margin of the normal toward each side, inside the square less the points
  * and the texel of the filter; its depth between 0 and 1. For the last map, inside the middle 8 tenths of the square and of the
  * depths. It does not look at what casts, nor at the way the sun goes: a map made for another sun is the caller's to drop.
+ * The map is taken to have the size of the settings: one drawn at another size is the caller's to drop as well, and
+ * PlanSunMaps does so by OwnSunMap::size.
  *
  * @param nearest   0 for the first map; for the others the split of the map before, times 0.95 when two maps are mixed
  */
@@ -175,8 +199,9 @@ float SunMapNearest(const PassSettings& settings, uint32_t index, float splitBef
 // shadow, by a pattern of holes (SunCasterKind::fading).
 //
 // The draws: depth test less or equal, depth written, no colour target, no face culled, the depth clamp of the device on
-// (SunMapValues::casterReach), no depth bias: the readers have their own. The viewport is the whole layer, y down as the
-// device has it, since the readers take the first line of a map for -1.
+// (SunMapValues::casterReach), a slope depth bias of SunMap::slopeBias with a constant part of 0 and no clamp: the bias the
+// readers have of their own does not know the slope. The viewport is the whole layer, y down as the device has it, since
+// the readers take the first line of a map for -1.
 
 /// Where a draw finds the places of what it draws.
 enum class SunCasterPlaces : uint8_t {
@@ -273,7 +298,8 @@ constexpr size_t SunCasterCopiesBytes(SunCasterPlaces places, bool bonesApart, s
 /**
  * Vertex stage, the block of a draw of SunCasterPlaces::One and Numbered, SUN_CASTER_START_BYTES.
  *
- * @param toGround  from the space of the vertices to ground space; not read by the programs of Numbered
+ * @param toGround  from the space of the vertices to ground space. The programs of Numbered apply it after the placement
+ *                  of the buffer: it is the identity when the placements lead to ground space
  */
 bool FillSunCaster(const SunMap& map, const Matrix& toGround, std::span<std::byte> to);
 

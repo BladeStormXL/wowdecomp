@@ -20,6 +20,8 @@ constexpr double NORMAL_MOVE_BY_DEPTH = 0.01;
 /// disc of one texel that the program spreads by 4 / (the number of the map + 1).
 constexpr double FIVE_POINTS_REACH = 1.41421356;
 constexpr double SOFT_POINTS_SPREAD = 4.0;
+/// The batches that read the maps themselves go this far from a place, in texels, and do not move along the normal.
+constexpr double DIRECT_POINTS_REACH = 1.41421356;
 /// The filter reads half a texel further, and the square stands on a grid of whole texels.
 constexpr double FILTER_REACH = 0.5;
 constexpr double GRID_STEP = 1.0;
@@ -123,6 +125,13 @@ uint32_t MapSize(const PassSettings& settings) {
 double PointsReach(const PassSettings& settings, uint32_t index) {
     const double points = settings.shadowSoft ? std::max(SOFT_POINTS_SPREAD / (index + 1.0), FIVE_POINTS_REACH) : FIVE_POINTS_REACH;
     return points + FILTER_REACH;
+}
+
+/// The slope bias of the draws into a map: the texels its readers go from a place, less those the move along the normal
+/// clears for the readers that have it.
+double SlopeBias(const PassSettings& settings, uint32_t index, double texel) {
+    const double cleared = texel > 0.0 ? NORMAL_MOVE / texel : 0.0;
+    return std::max(DIRECT_POINTS_REACH + FILTER_REACH, PointsReach(settings, index) - cleared);
 }
 
 /// How far a place is moved along its normal, at most, up to this distance along the view.
@@ -254,7 +263,8 @@ constexpr uint32_t CASTER_SAMPLER = 0;
 
 /// Vertex stage, register 0: this, then the matrices of the copies, three rows each.
 struct CasterStart {
-    /// From the space of the vertices to ground space. Not read by the programs that take their placements elsewhere.
+    /// From the space of the vertices to ground space. The programs that take their placements from a buffer apply it after
+    /// the placement.
     Row toGround[3];
     /// From ground space to the axes of the map, in the units of ground space.
     Row toSun[3];
@@ -401,13 +411,14 @@ bool PlanSunMaps(const SceneFrame& frame, const PassView& view, const PassSettin
             map.groundToMap = own[i].groundToMap;
             map.viewToMap = FromView(eye, map.groundToMap);
             map.given = true;
-            map.covers = Covers(eye, settings, map.groundToMap, i, count, map.nearest, map.farthest);
+            map.covers = own[i].size == size && Covers(eye, settings, map.groundToMap, i, count, map.nearest, map.farthest);
 
             const double acrossScale = std::sqrt(Dot(TurnOf(map.groundToMap, 0), TurnOf(map.groundToMap, 0)));
             const double depthScale = std::sqrt(Dot(TurnOf(map.groundToMap, 2), TurnOf(map.groundToMap, 2)));
             map.halfSide = acrossScale > 0.0 ? static_cast<float>(1.0 / acrossScale) : 0.0f;
             map.texel = 2.0f * map.halfSide / static_cast<float>(size);
             map.depthRange = depthScale > 0.0 ? static_cast<float>(1.0 / depthScale) : 0.0f;
+            map.slopeBias = static_cast<float>(SlopeBias(settings, i, map.texel));
         } else {
             map.farthest = std::max(splits[i], before + SPLIT_STEP);
 
@@ -421,12 +432,17 @@ bool PlanSunMaps(const SceneFrame& frame, const PassView& view, const PassSettin
             const double half = ball / (whole - 2.0 * (PointsReach(settings, i) + GRID_STEP) / size);
             const double texel = 2.0 * half / size;
 
-            // Where the middle of the ball falls between two lines of the grid, which lies on the world.
+            // Where the middle of the ball falls between two lines of the grid. The grid lies on the world, counted from a
+            // point on wide steps near the ball, so that a sun that turns moves it little.
             const std::array<Vector, 2> sides = { across, down };
+            const double step = texel * SUN_GRID_ANCHOR_TEXELS;
+            const Vector inWorldMiddle = Sum(Sum(origin, eye.place), Scaled(eye.axes[2], middle));
+            const Vector fromAnchor = { inWorldMiddle.x - std::round(inWorldMiddle.x / step) * step, inWorldMiddle.y - std::round(inWorldMiddle.y / step) * step,
+                inWorldMiddle.z - std::round(inWorldMiddle.z / step) * step };
             std::array<double, 2> past = {};
 
             for (uint32_t side = 0; side < 2; side++) {
-                const double inWorld = Dot(sides[side], Sum(origin, eye.place)) + middle * Dot(sides[side], eye.axes[2]);
+                const double inWorld = Dot(sides[side], fromAnchor);
                 past[side] = values.snap ? inWorld - std::floor(inWorld / texel) * texel : 0.0;
             }
 
@@ -463,6 +479,7 @@ bool PlanSunMaps(const SceneFrame& frame, const PassView& view, const PassSettin
             map.halfSide = static_cast<float>(half);
             map.texel = static_cast<float>(texel);
             map.depthRange = static_cast<float>(range);
+            map.slopeBias = static_cast<float>(SlopeBias(settings, i, texel));
             map.covers = true;
         }
 
