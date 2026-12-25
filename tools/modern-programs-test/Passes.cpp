@@ -1103,9 +1103,16 @@ void CheckSunMaps() {
             SunMaps made;
             const bool planned = PlanSunMaps(any, wide, settings, values, {}, made) && made.count == 4 && AllFinite(made);
             Expect(planned, "a plan of numbers for any sun and any view");
+            SunMaps soft;
+            const bool softPlanned = PlanSunMaps(any, wide, settings, SunMapValues(), {}, soft) && soft.count == 4 && AllFinite(soft);
+            Expect(softPlanned, "a plan with a width for any sun and any view");
 
             for (uint32_t i = 0; planned && i < made.count; i++) {
                 ExpectOf(SunMapCovers(any, wide, settings, made.maps[i].groundToMap, i, made.count, made.maps[i].nearest, made.maps[i].farthest), "a map covers for any sun and any view", i);
+            }
+
+            for (uint32_t i = 0; softPlanned && i < soft.count; i++) {
+                ExpectOf(SunMapCovers(any, wide, settings, soft.maps[i].groundToMap, i, soft.count, soft.maps[i].nearest, soft.maps[i].farthest), "a map with a width covers for any sun and any view", i);
             }
         }
     }
@@ -1315,6 +1322,18 @@ void CheckSoftEdge() {
     asTheProgram.softEdge = 0.0f;
     printf("width of the edges, in the units of the view, as the program does and with the default of %.2f\n", SunMapValues().softEdge);
 
+    // The points are counted in texels: one size tells the width in texels at all of them.
+    std::array<double, MAX_SHADOW_MAPS> edgeTexels;
+    {
+        SunMaps maps;
+        Bytes mask(SHADOW_MASK_BYTES);
+        Expect(PlanSunMaps(frame, tangents, PassSettings(), asTheProgram, {}, maps) && FillShadowMask(frame, PassSettings(), maps.shadows, mask), "the points of the mask");
+
+        for (uint32_t i = 0; i < MAX_SHADOW_MAPS; i++) {
+            edgeTexels[i] = EdgeInTexels(mask, i, 2048);
+        }
+    }
+
     for (uint32_t count = 1; count <= MAX_SHADOW_MAPS; count++) {
         for (const uint32_t size : { 512u, 1024u, 2048u, 4096u }) {
             PassSettings settings;
@@ -1332,7 +1351,7 @@ void CheckSoftEdge() {
             for (uint32_t i = 0; i < count; i++) {
                 const SunMap& map = wide.maps[i];
                 const uint32_t at = count * 100000 + size * 10 + i;
-                const double edge = EdgeInTexels(mask, i, size) * map.texel;
+                const double edge = edgeTexels[i] * map.texel;
                 const bool grown = map.halfSide > plain.maps[i].halfSide;
                 printf("  to %.0f: %.3f %.3f", map.farthest, plain.maps[i].edge, edge);
                 ExpectOf(std::abs(edge - map.edge) < 0.04 * map.edge, "the edge is as wide as the map says", at);
@@ -1397,8 +1416,18 @@ void CheckSoftEdge() {
     Expect(PlanSunMaps(frame, tangents, PassSettings(), values, {}, most), "the largest width");
     values.softEdge = 1.0e9f;
     Expect(PlanSunMaps(frame, tangents, PassSettings(), values, {}, held) && SamePlan(held, most), "a width past the largest is held");
-    values.softEdge = std::numeric_limits<float>::quiet_NaN();
-    Expect(!PlanSunMaps(frame, tangents, PassSettings(), values, {}, held) && held.count == 0, "a width that is no number");
+
+    for (const float none : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity() }) {
+        values.softEdge = none;
+        Expect(!PlanSunMaps(frame, tangents, PassSettings(), values, {}, held) && held.count == 0, "a width that is no number");
+    }
+
+    // A map of the caller keeps its square, and says the edge its own texel gives.
+    SunMaps plain;
+    Expect(PlanSunMaps(frame, tangents, PassSettings(), asTheProgram, {}, plain), "the plan of a map to keep");
+    const OwnSunMap own = { true, plain.maps[0].groundToMap, plain.maps[0].farthest, plain.size };
+    Expect(PlanSunMaps(frame, tangents, PassSettings(), SunMapValues(), { &own, 1 }, held) && held.maps[0].given && held.maps[0].covers && Near(held.maps[0].halfSide, plain.maps[0].halfSide)
+        && Near(held.maps[0].edge, plain.maps[0].edge) && held.maps[1].halfSide > plain.maps[1].halfSide, "a kept map is not made larger");
 }
 
 void CheckSunCasters() {

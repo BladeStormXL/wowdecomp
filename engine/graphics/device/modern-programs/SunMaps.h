@@ -93,6 +93,8 @@ struct SunMapValues {
     /// texels are too small for this width gets a larger square, and so larger texels; the maps before and after it stay as
     /// they are, and all those that can reach the width have the same. The points stay as close to each other as the program
     /// has them, so a wider edge shows no more grain. The square then holds more of what casts, which costs draws.
+    /// Larger texels also lose the thinnest shadows, and a shadow starts a little farther from the foot of what casts it
+    /// (SunMap::slopeBias counts in texels).
     ///
     /// A map whose texels are already larger keeps the square and the edge it has without this: the edge is never narrower
     /// than asked, and wider in the far maps and in small ones (SunMap::edge says how wide). 0: every map as the program and
@@ -200,7 +202,8 @@ bool PlanSunMaps(const SceneFrame& frame, const PassView& view, const PassSettin
  * and the texel of the filter; its depth between 0 and 1. For the last map, inside the middle 8 tenths of the square and of the
  * depths. It does not look at what casts, nor at the way the sun goes: a map made for another sun is the caller's to drop.
  * The map is taken to have the size of the settings: one drawn at another size is the caller's to drop as well, and
- * PlanSunMaps does so by OwnSunMap::size.
+ * PlanSunMaps does so by OwnSunMap::size. Nor does it look at how large the texels are: after a change of
+ * PassSettings::shadowSoft or SunMapValues::softEdge a map that was kept still covers, with the edge it was drawn for.
  *
  * @param nearest   0 for the first map; for the others the split of the map before, times 0.95 when two maps are mixed
  */
