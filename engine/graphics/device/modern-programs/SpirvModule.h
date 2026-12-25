@@ -14,6 +14,8 @@ namespace ModernPrograms::Spirv {
 /// Magic, version, generator, bound of the ids, schema.
 constexpr size_t HEADER_WORDS = 5;
 constexpr size_t BOUND_WORD = 3;
+/// The highest bound of the ids a module may have: every id is under it.
+constexpr uint32_t MOST_IDS = 0x3FFFFF;
 
 /**
  * One instruction of a module: its first word holds the count of its words and its operation.
@@ -61,6 +63,7 @@ inline size_t FewestWords(spv::Op op) {
     switch (op) {
         case spv::Op::OpCapability:
         case spv::Op::OpTypeSampler:
+        case spv::Op::OpTypeStruct:
         case spv::Op::OpExtension:
             return 2;
         case spv::Op::OpDecorate:

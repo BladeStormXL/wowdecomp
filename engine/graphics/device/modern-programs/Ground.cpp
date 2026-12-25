@@ -14,6 +14,11 @@ namespace {
 /// The file of the ground's programs, the same name for both stages.
 constexpr std::string_view GROUND_CONTAINER = "terrain";
 
+/// The file of the pass that writes depth and normals, the same name for both stages. Its vertex entries go as those of the
+/// ground's file.
+constexpr std::string_view PREPASS_CONTAINER = "prepassterrain";
+constexpr uint32_t PREPASS_PIXEL_PLAIN = 0;
+
 /// An entry of the pixel file is a sum of these steps, each times the value of what it stands for.
 constexpr uint32_t PIXEL_STEP_SHADOW_MASK = 336;
 constexpr uint32_t PIXEL_STEP_LAYER_SETS = 56;
@@ -192,7 +197,10 @@ GroundChoice ChooseGroundPrograms(const GroundKind& kind, GroundPrograms& progra
     }
 
     if (kind.prepass) {
-        return GroundChoice::Prepass;
+        // One pair for every chunk: it reads the place and the normal, no layer.
+        programs.vertex = { PREPASS_CONTAINER, VERTEX_ENTRY_PLAIN, Stage::Vertex };
+        programs.pixel = { PREPASS_CONTAINER, PREPASS_PIXEL_PLAIN, Stage::Pixel };
+        return GroundChoice::Chosen;
     }
 
     const uint32_t moreSets = (kind.layers - 1) / LAYERS_IN_A_SET;
