@@ -1,11 +1,16 @@
 #include "tools/scripted-world/ScriptedWorld.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include "engine/models/M2Model.h"
+#include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
 #include "engine/models/ModelFilePrograms.h"
+#include "engine/models/data/ModelData.h"
+
 #include "game/entities/manager/CClientObjCreate.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Types.h"
@@ -24,7 +29,13 @@ static const struct {
     uint32_t map;
     uint32_t zone;
     float x, y, z, facing;
-} CITY = { 0, 1519, -8833.38f, 628.63f, 94.01f, 0.6f }, OTHER_CITY = { 1, 1637, 1629.36f, -4373.39f, 31.26f, 3.5f };
+} OTHER_CITY = { 1, 1637, 1629.36f, -4373.39f, 31.26f, 3.5f };
+
+static struct {
+    uint32_t map;
+    uint32_t zone;
+    float x, y, z, facing;
+} CITY = { 0, 1519, -8833.38f, 628.63f, 94.01f, 0.6f };
 
 // Compares what the client holds with what the server sent (further down).
 static void CheckWorld(const char* when, const std::vector<const Thing*>& things, bool places);
@@ -58,6 +69,35 @@ static void MakeLooks() {
     }
 }
 
+/// How many of the lines around a model hit it, as the mouse asks, and how many of its batches are given to the maps of the sun.
+static void TraceSeen(const Thing& thing, CM2Model& model) {
+    constexpr int32_t STEPS = 4;
+    CM2Scene& scene = *World::s_m2Scene;
+    const C3Vector place(model.m_matrixF4.d0, model.m_matrixF4.d1, model.m_matrixF4.d2);
+    const float step = std::max(model.m_shared->Model().radius, 0.5f) / static_cast<float>(STEPS);
+    uint32_t lines = 0;
+    uint32_t hits = 0;
+
+    for (int32_t x = -STEPS; x <= STEPS; x++) {
+        for (int32_t y = -STEPS; y <= STEPS; y++) {
+            for (int32_t z = -STEPS; z <= STEPS; z++) {
+                scene.BeginHitTest();
+                model.AddToHitList(CM2Model::HIT_TEST_RENDER, 0, &model);
+                float at = 1.0f;
+                const C3Vector end((place.x + step * static_cast<float>(x)) * 2.0f, (place.y + step * static_cast<float>(y)) * 2.0f, (place.z + step * static_cast<float>(z)) * 2.0f);
+                hits += scene.EndHitTest(C3Vector(0.0f, 0.0f, 0.0f), end, at, 0) == &model;
+                lines++;
+            }
+        }
+    }
+
+    std::array<CModelBatch, 1024> room;
+    CModelBatchList untextured = { room.data(), 0, room.size() / 2 };
+    CModelBatchList textured = { room.data() + room.size() / 2, 0, room.size() / 2 };
+    model.GatherModelBatchesShadowMap(untextured, textured);
+    Trace("%s: %u of %u lines hit it, %u batches cast a shadow (with what it carries)", thing.name.c_str(), hits, lines, untextured.m_count + textured.m_count);
+}
+
 /// Which programs draw the model of a thing, by batches.
 static void TraceDrawing(const Thing& thing) {
     CGUnit_C* const unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ thing.guid }, TYPE_UNIT, __FILE__, __LINE__));
@@ -70,9 +110,13 @@ static void TraceDrawing(const Thing& thing) {
 
     const ModelFilePrograms::Drawable drawable = ModelFilePrograms::FindDrawable(*World::s_m2Scene, *model);
     Trace("%s: %s, %u batches: %u by the programs of the player's files, %u by those of the game", thing.name.c_str(), model->m_shared->m_fileName, drawable.batches, drawable.byFilePrograms, drawable.byGamePrograms);
+    if (!s_looks.empty()) {
+        TraceSeen(thing, *model);
+    }
 }
 
 static void Scene1(Script& script) {
+    sscanf(Option("spot", ""), "%f,%f,%f", &CITY.x, &CITY.y, &CITY.z);
     BuildPlayer(CITY.map, CITY.zone, CITY.x, CITY.y, CITY.z, CITY.facing);
     MakeLooks();
     StepsEnterWorld(script);
