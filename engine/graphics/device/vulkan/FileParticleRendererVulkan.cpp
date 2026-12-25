@@ -11,6 +11,7 @@
 #include "engine/graphics/device/vulkan/BuildingRendererVulkan.h"
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
 #include "engine/graphics/device/vulkan/DrawState.h"
+#include "engine/graphics/device/vulkan/ScreenPassRendererVulkan.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/graphics/device/world-programs/GroundRecords.h"
 
@@ -20,14 +21,18 @@ namespace {
 
 namespace Modern = ModernPrograms;
 
-// The files of the particle programs, and the entry of each that is drawn with: no alpha key, no soft edge, the list of fogs
-// and the full light. Which entries the newer clients take for an emitter is not known.
+// The files of the particle programs, and the entry of each that is drawn with: the list of fogs and the full light, then the soft
+// edge for what is blended and the alpha key for what is cut out. Which entries the newer clients take for an emitter is not known.
 constexpr std::string_view VERTEX_THREE = "particle_color_t4";
 constexpr std::string_view VERTEX_ONE = "particle_color_t2";
 constexpr std::string_view PIXEL_THREE = "particle_3colortex_3alphatex";
 constexpr std::string_view PIXEL_ONE = "particle_mod";
 constexpr uint32_t PIXEL_THREE_ENTRY = 32;
 constexpr uint32_t PIXEL_ONE_ENTRY = 16;
+constexpr uint32_t PIXEL_THREE_SOFT = 4;
+constexpr uint32_t PIXEL_ONE_SOFT = 2;
+constexpr uint32_t PIXEL_THREE_KEY = 2;
+constexpr uint32_t PIXEL_ONE_KEY = 1;
 
 constexpr size_t ROW = 16;
 /// The block of the pixel stage is the surface block of a model, with these rows of its own.
@@ -69,8 +74,20 @@ Modern::ModelQuality QualityOf(const Modern::BuildingQuality& quality) {
     models.fogGrid = quality.fogGrid;
     models.reflections = quality.reflections;
     models.layers = quality.layers;
+    // The entries are chosen here (FindChoice).
     models.softEdges = false;
     return models;
+}
+
+/// Whether an edge can be soft: the program lowers the alpha there, and the colour of what is added times it. The colour of
+/// AddedOver stays whole, so its edge would be as hard.
+bool HasSoftEdge(Modern::ModelBlend blend) {
+    return blend == Modern::ModelBlend::Blended || blend == Modern::ModelBlend::AddedWhole || blend == Modern::ModelBlend::Added;
+}
+
+/// Whether an emitter writes its depth: what is not blended, but while it fades.
+bool WritesDepth(const FileParticleDraw& draw) {
+    return draw.blend <= Modern::ModelBlend::CutOut && !draw.fades;
 }
 
 /// What the library is told of an emitter, to have the rows and the registers that a model and a particle read alike.
@@ -80,7 +97,7 @@ Modern::ModelMaterial MaterialOf(const FileParticleDraw& draw, uint32_t picture)
     material.blend = draw.blend;
     material.unlit = draw.unlit;
     material.unfogged = draw.unfogged;
-    material.writesDepth = draw.blend <= Modern::ModelBlend::CutOut;
+    material.writesDepth = WritesDepth(draw);
     material.pictures[0] = picture;
     material.clampU[0] = draw.clampU;
     material.clampV[0] = draw.clampV;
@@ -184,11 +201,18 @@ FileParticleRenderer::State FileParticleRendererVulkan::Find(const FileParticleD
     }
 
     VkPipeline pipeline = VK_NULL_HANDLE;
-    return this->FindPipeline(draw, this->m_device.m_world->CurrentFormats(), pipeline);
+    return this->FindPipeline(draw, this->m_device.m_world->CurrentFormats(), this->m_device.m_screenPasses->FindViewDepth().picture != 0, pipeline);
 }
 
-FileParticleRenderer::State FileParticleRendererVulkan::FindPipeline(const FileParticleDraw& draw, const TargetFormats& targets, VkPipeline& pipeline) {
-    const Choice choice = this->FindChoice(draw, targets);
+FileParticleRenderer::State FileParticleRendererVulkan::FindPipeline(const FileParticleDraw& draw, const TargetFormats& targets, bool hasViewDepth, VkPipeline& pipeline) {
+    const bool isSoft = hasViewDepth && HasSoftEdge(draw.blend);
+    Choice choice = this->FindChoice(draw, targets, isSoft);
+
+    // A hard edge until the soft one is there.
+    if (isSoft && choice.state != State::Ready) {
+        const Choice hard = this->FindChoice(draw, targets, false);
+        choice = hard.state == State::Refused ? choice : hard;
+    }
 
     if (choice.state != State::Ready) {
         return choice.state;
@@ -206,7 +230,7 @@ FileParticleRenderer::State FileParticleRendererVulkan::FindPipeline(const FileP
     return State::Ready;
 }
 
-FileParticleRendererVulkan::Choice FileParticleRendererVulkan::FindChoice(const FileParticleDraw& draw, const TargetFormats& targets) {
+FileParticleRendererVulkan::Choice FileParticleRendererVulkan::FindChoice(const FileParticleDraw& draw, const TargetFormats& targets, bool isSoft) {
     auto seen = std::ranges::find(this->m_targetsSeen, targets);
 
     if (seen == this->m_targetsSeen.end()) {
@@ -215,7 +239,7 @@ FileParticleRendererVulkan::Choice FileParticleRendererVulkan::FindChoice(const 
     }
 
     const bool isMixed = draw.fades && draw.blend <= Modern::ModelBlend::CutOut;
-    const uint64_t key = static_cast<uint64_t>(draw.threeTextures) | static_cast<uint64_t>(draw.blend) << 1 | static_cast<uint64_t>(isMixed) << 7 | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 8;
+    const uint64_t key = static_cast<uint64_t>(draw.threeTextures) | static_cast<uint64_t>(draw.blend) << 1 | static_cast<uint64_t>(isMixed) << 7 | static_cast<uint64_t>(isSoft) << 8 | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 9;
     auto found = std::ranges::find(this->m_choices, key, &Choice::key);
 
     if (found == this->m_choices.end()) {
@@ -233,9 +257,11 @@ FileParticleRendererVulkan::Choice FileParticleRendererVulkan::FindChoice(const 
 
     choice.isAsked = true;
     choice.askedIn = now;
+    const bool isKeyed = draw.blend == Modern::ModelBlend::CutOut;
+    const uint32_t entry = draw.threeTextures ? PIXEL_THREE_ENTRY + (isSoft ? PIXEL_THREE_SOFT : 0) + (isKeyed ? PIXEL_THREE_KEY : 0) : PIXEL_ONE_ENTRY + (isSoft ? PIXEL_ONE_SOFT : 0) + (isKeyed ? PIXEL_ONE_KEY : 0);
     Modern::ProgramPair names;
     names.vertex = { draw.threeTextures ? VERTEX_THREE : VERTEX_ONE, 0, Modern::Stage::Vertex };
-    names.pixel = { draw.threeTextures ? PIXEL_THREE : PIXEL_ONE, draw.threeTextures ? PIXEL_THREE_ENTRY : PIXEL_ONE_ENTRY, Modern::Stage::Pixel };
+    names.pixel = { draw.threeTextures ? PIXEL_THREE : PIXEL_ONE, entry, Modern::Stage::Pixel };
     auto pair = std::ranges::find(this->m_pairs, names, &Pair::names);
 
     if (pair == this->m_pairs.end()) {
@@ -306,7 +332,8 @@ FileParticleRendererVulkan::Choice FileParticleRendererVulkan::FindChoice(const 
 
     choice.state = choice.pipeline ? State::Ready : isRefused ? State::Refused : State::Loading;
 
-    if (choice.state == State::Refused && !this->m_said) {
+    // One that is refused with a soft edge is drawn with a hard one.
+    if (choice.state == State::Refused && !isSoft && !this->m_said) {
         this->m_said = true;
         CGxDevice::Log("Vulkan: some particles of the newer models are left out. The first kind: %u textures and blend %u, its programs are missing or refused", draw.threeTextures ? 3u : 1u, static_cast<uint32_t>(draw.blend));
     }
@@ -466,12 +493,15 @@ uint32_t FileParticleRendererVulkan::Prepare(const FileParticleView& view) {
     this->m_frame.frame.fogs = view.frame.frame.fogs;
     this->m_frame.groupFogs = view.frame.groupFogs;
     WorldTables& tables = world.Tables();
+    const ScreenPassRendererVulkan::ViewDepth depth = this->m_device.m_screenPasses->FindViewDepth();
+    this->m_frame.viewDepth = depth.picture;
+    this->m_frame.nearestSampler = depth.picture ? depth.sampler : this->m_frame.nearestSampler;
 
     // Which are drawn, before anything is written: the records of a pass are one copy.
     uint32_t wanted = 0;
 
     for (uint32_t i = 0; i < count; i++) {
-        const State state = this->FindPipeline(view.draws[i], this->m_targets, this->m_drawn[i].pipeline);
+        const State state = this->FindPipeline(view.draws[i], this->m_targets, depth.picture != 0, this->m_drawn[i].pipeline);
         this->m_counts.loading += state == State::Loading;
         this->m_counts.refused += state == State::Refused;
         wanted += state == State::Ready;
@@ -600,7 +630,7 @@ uint32_t FileParticleRendererVulkan::Prepare(const FileParticleView& view) {
         const uint64_t sceneAddress = blocksAddress;
         memcpy(vertexRecord.data() + VERTEX_SCENE_REGISTER * 8, &sceneAddress, sizeof(sceneAddress));
 
-        drawn = { drawn.pipeline, first + record, firstVertex + draw.firstVertex, draw.vertexCount };
+        drawn = { drawn.pipeline, first + record, firstVertex + draw.firstVertex, draw.vertexCount, WritesDepth(draw) };
         this->m_counts.drawn++;
         record++;
     }
@@ -628,7 +658,7 @@ void FileParticleRendererVulkan::Draw(uint32_t draw) {
     WorldPipeline states;
     states.culling = 0;
     states.depthTest = true;
-    states.depthWrite = false;
+    states.depthWrite = drawn.writesDepth;
 
     if (!this->m_device.m_world->BeginStates(commands, states)) {
         return;

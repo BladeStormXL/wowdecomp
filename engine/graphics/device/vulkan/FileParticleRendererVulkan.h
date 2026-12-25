@@ -46,7 +46,7 @@ class FileParticleRendererVulkan final : public FileParticleRenderer {
     bool HoldsMemory() const override;
 
     private:
-    /// What an emitter is drawn with: by its count of textures, its blend and the targets.
+    /// What an emitter is drawn with: by its count of textures, its blend, its edge and the targets.
     struct Choice {
         uint64_t key = 0;
         State state = State::Loading;
@@ -65,6 +65,7 @@ class FileParticleRendererVulkan final : public FileParticleRenderer {
         uint32_t record = 0;
         uint32_t firstVertex = 0;
         uint32_t vertexCount = 0;
+        bool writesDepth = false;
     };
 
     struct Set {
@@ -82,8 +83,8 @@ class FileParticleRendererVulkan final : public FileParticleRenderer {
      *
      * @param pipeline  written when it is ready
      */
-    State FindPipeline(const FileParticleDraw& draw, const GxVk::TargetFormats& targets, VkPipeline& pipeline);
-    Choice FindChoice(const FileParticleDraw& draw, const GxVk::TargetFormats& targets);
+    State FindPipeline(const FileParticleDraw& draw, const GxVk::TargetFormats& targets, bool hasViewDepth, VkPipeline& pipeline);
+    Choice FindChoice(const FileParticleDraw& draw, const GxVk::TargetFormats& targets, bool isSoft);
     VkDescriptorSet FindSet(const GxVk::SceneOfPicture& scene);
     /// Room in the memory of the submission. @return nothing without room
     std::span<std::byte> Allocate(GxVk::Buffer& buffer, VkDeviceSize& used, VkBufferUsageFlags usage, const char* name, size_t bytes, VkDeviceSize* offset);

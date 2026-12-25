@@ -38,6 +38,8 @@ constexpr uint32_t F_ALPHA_TWICE = 0x20000000;
 constexpr uint8_t LAST_BLEND = 7;
 /// One unit of the strength of a packed gravity.
 constexpr float GRAVITY_UNIT = 0.04238648f;
+/// One over the yards in which a soft edge fades. Set by hand: no file is known to say it, and the batches of a model fade in one yard.
+constexpr float SOFT_EDGE = 1.0f;
 
 /** The corners the game writes for an emitter without light, and for one with. */
 struct PlainCorner {
@@ -269,7 +271,7 @@ uint32_t WriteEmitter(CParticleEmitter2& emitter, const ModelEmitter& data, floa
                 float alpha = plain.colour.a / 255.0f * data.alphaScale;
 
                 if (isSolid) {
-                    alpha = shown;
+                    alpha = FadeOf(shown, alphaFactor);
                 } else if (isFading && shown > 0.0f) {
                     alpha *= FadeOf(shown, alphaFactor * plain.colour.a / 255.0f / shown) / shown;
 
@@ -284,7 +286,7 @@ uint32_t WriteEmitter(CParticleEmitter2& emitter, const ModelEmitter& data, floa
                 vertex = { { plain.position.x, plain.position.y, plain.position.z },
                     { colour.x, colour.y, colour.z, alpha },
                     { plain.coordinates.x, plain.coordinates.y },
-                    { cut, 0.0f },
+                    { cut, SOFT_EDGE },
                     { u * scales[0] + offsets[0][0], v * scales[0] + offsets[0][1] },
                     { u * scales[1] + offsets[1][0], v * scales[1] + offsets[1][1] } };
             }

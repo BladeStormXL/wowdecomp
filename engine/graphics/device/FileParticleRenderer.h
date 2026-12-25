@@ -13,7 +13,7 @@ struct FileParticleVertex {
     float colour[4];
     /// In the first texture: the tile of the particle.
     float tile[2];
-    /// x: the alpha under which the pixel is left out; y: how fast a soft edge fades, 0 for none.
+    /// x: the alpha under which the pixel is left out; y: one over the yards in which a soft edge fades.
     float cut[2];
     /// In the second and in the third texture. Read by the emitters of three textures alone.
     float second[2];
@@ -33,7 +33,8 @@ struct FileParticleDraw {
     ModernPrograms::ModelBlend blend = ModernPrograms::ModelBlend::Blended;
     bool unlit = true;
     bool unfogged = false;
-    /// Its model fades: what is not blended is mixed with what is behind by the alpha of its corners. The others fade by their blend.
+    /// Its model fades: what is not blended is mixed with what is behind by the alpha of its corners, and writes no depth. The others
+    /// fade by their blend.
     bool fades = false;
     /// WorldRenderer::TextureWord of each texture. 0 for one the file does not name, or that cannot be read.
     std::array<uint32_t, 3> textures = {};
