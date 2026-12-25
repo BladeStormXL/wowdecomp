@@ -1,4 +1,5 @@
 #include "game/entities/objects/DynamicObject_C.h"
+#include "game/spells/NewerVisuals.h"
 #include "engine/models/M2Model.h"
 #include "engine/services/SysMessage.h"
 #include "game/data/db/DBClient.h"
@@ -158,6 +159,7 @@ void CGDynamicObject_C::SetFrameOfReference(const C44Matrix* matrix) {
 }
 
 void CGDynamicObject_C::Disable() {
+    NewerVisuals::AreaEnd(this);
     CGObject_C::Disable();
     this->m_passenger.m_link.Unlink();
 
@@ -296,6 +298,7 @@ void CGDynamicObject_C::ObjectVisKitProc() {
     const SpellVisualRec* visual = GetSpellVisual(&spell);
 
     if (!visual) {
+        NewerVisuals::AreaStart(this, &spell);
         return;
     }
 
@@ -339,6 +342,11 @@ int32_t CGDynamicObject_C::GetModelFileName(const char** name) const {
         return 0;
     }
 
+    // The models of a newer visual are effects (NewerVisuals::AreaStart): the object itself has none.
+    if (NewerVisuals::Of(&spell)) {
+        return 0;
+    }
+
     SpellVisualEffectNameRec* effect = this->GetVisualEffectNameRec(&spell);
 
     if (!effect) {
@@ -362,6 +370,12 @@ void CGDynamicObject_C::UpdateDisplay(uint32_t time) {
         model->SetEmittersEnabled(1);
         model->SetRibbonsEnabled(1);
         model->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_BIRTH, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
+    }
+
+    SpellRec spell;
+
+    // An area of a newer visual has no model of its own, and starts here all the same.
+    if (model || (g_spellDB.GetRecord(this->m_dynamicObject->m_spellID, &spell) && NewerVisuals::Of(&spell))) {
         this->ObjectVisKitProc();
     }
 }

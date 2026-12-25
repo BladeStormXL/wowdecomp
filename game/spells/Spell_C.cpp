@@ -2,6 +2,7 @@
 #include <vector>
 #include "engine/base/Profile.h"
 #include "game/spells/Spell_C.h"
+#include "game/spells/NewerVisuals.h"
 #include "game/data/db/tables.h"
 #include "engine/storm/storm.h"
 #include "game/entities/appearance/Types.h"
@@ -821,9 +822,10 @@ bool PendingSpellCast::IsCharmedUnitCast() const {
     return controlled == this->m_data.m_caster;
 }
 
-void ClearSpellCastState(CGUnit_C* unit, PendingSpellCast* cast, const SpellRec* spell) {
+void ClearSpellCastState(CGUnit_C* unit, PendingSpellCast* cast, const SpellRec* spell, bool went) {
     unit->ClearCastingSpell(unit->m_castSpellId, unit->m_unit->unitChannelSpell == 0, true);
     unit->ClearEffectKit(cast->m_data.m_spellId, SPELL_VISUAL_KIT_PRECAST, 0, 0, 0);
+    NewerVisuals::PrecastEnd(unit, cast->m_data.m_spellId, cast->m_data.m_objectTarget, !went);
     const SpellVisualRec* visual = GetSpellVisual(spell);
 
     if (visual) {
@@ -891,6 +893,8 @@ void SpellVisualsHandleCastStart(CGUnit_C* unit, PendingSpellCastData* data, con
         if (visual->m_flags & SPELL_VISUAL_FLAG_DISPLAY_MISSILE_DURING_PRECAST) {
             unit->AttachPrecastMissileModel(visual, data->m_castCount);
         }
+    } else {
+        NewerVisuals::PrecastStart(unit, spell, data->m_objectTarget);
     }
 }
 
@@ -1227,7 +1231,7 @@ void HandleSpellFailedOrGo(CGUnit_C* unit, PendingSpellCast* cast, const SpellRe
     uint8_t castCount = unit->m_castCount;
 
     if (cast->m_data.m_castCount == castCount && cast->m_data.m_spellId == unit->m_castSpellId) {
-        ClearSpellCastState(unit, cast, spell);
+        ClearSpellCastState(unit, cast, spell, reason == SpellCastResult::SPELL_FAILED_UNKNOWN);
     }
 
     switch (reason) {
@@ -2116,6 +2120,18 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
                 }
             }
         }
+    } else if (unit) {
+        // A cast that follows a trajectory has shown nothing yet either: its newer visual starts here too.
+        NewerVisuals::GoTargets went;
+        went.hits = hits.m_data;
+        went.hitCount = hits.m_count;
+        went.misses = misses.m_data;
+        went.missReasons = missReasons.m_data;
+        went.reflectResults = reflectResults.m_data;
+        went.missCount = missCount;
+        went.hasPlace = (this->m_data.m_targetFlags & SPELL_TARGET_TYPE::TARGET_FLAG_DEST_LOCATION) != 0;
+        went.place = destLocation;
+        NewerVisuals::Go(unit, &spell, went);
     }
 
     if (unit && caster == ClntObjMgrGetActivePlayer()) {
@@ -2367,6 +2383,12 @@ const char* GetPowerString(POWER_TYPE powerType) {
 }
 
 const SpellVisualRec* GetSpellVisual(const SpellRec* spell) {
+    // The choice between the two kinds of visual: one the newer table has is played from its own rows, and has no
+    // 3.3.5 record to give here.
+    if (NewerVisuals::Of(spell)) {
+        return nullptr;
+    }
+
     int32_t visualId = spell->m_spellVisualID[0];
 
     if (ViolenceGetLevel() < VIOLENCELEVEL_HIGH && spell->m_spellVisualID[1]) {
@@ -5019,7 +5041,7 @@ void Spell_C_CancelAura(const SpellRec* spell, CGUnit_C* unit, int32_t auraIndex
 
             if (transportUnit) {
                 CVehicle_C* vehicle = transportUnit->m_vehicle;
-                uint8_t seat = unit->m_movementData.m_transportSeat;
+                uint8_t seat = unit->m_movement->m_transportSeat;
 
                 if (vehicle) {
                     VehicleSeatRec* seatRec = vehicle->GetVehicleSeatRec(seat);
@@ -7902,7 +7924,7 @@ bool Spell_C_CastSpell(CGUnit_C* caster, int32_t spellId, const CGItem_C* item, 
         CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(transport, TYPE_UNIT, __FILE__, __LINE__));
 
         if (vehicle) {
-            VehicleSeatRec* seat = vehicle->GetVehicleSeatRec(unit->m_movementData.m_transportSeat);
+            VehicleSeatRec* seat = vehicle->GetVehicleSeatRec(unit->m_movement->m_transportSeat);
 
             if (seat) {
                 uint32_t required = VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_NONE;

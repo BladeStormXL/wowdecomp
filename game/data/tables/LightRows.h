@@ -9,7 +9,7 @@
 /**
  * The rows of the tables of light, as the client holds them: one type a table, with the columns of the newer file.
  * A row is filled from the 3.3.5 file (.dbc) or from the newer one (.db2), each from its own fields. When both
- * have its id the row is the newer one, with the members only the 3.3.5 file has taken from the row of that file.
+ * have its id each row stays as its file has it; ClientTables.h says which one the id finds.
  * A member neither gives keeps the value given here.
  */
 

@@ -262,7 +262,7 @@ CGUnit_C* GetVehicleUnitPtr() {
         return mover;
     }
 
-    VehicleSeatRec* seat = vehicle->m_vehicle->GetVehicleSeatRec(mover->m_movementData.m_transportSeat);
+    VehicleSeatRec* seat = vehicle->m_vehicle->GetVehicleSeatRec(mover->m_movement->m_transportSeat);
 
     if (!seat || !(seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_CAN_CONTROL)) {
         return mover;
@@ -374,7 +374,7 @@ BOOL CGInputControl::IsVehicleSeatFlagSet(uint32_t flags) const {
         return 0;
     }
 
-    VehicleSeatRec* seat = vehicle->GetVehicleSeatRec(player->m_movementData.m_transportSeat);
+    VehicleSeatRec* seat = vehicle->GetVehicleSeatRec(player->m_movement->m_transportSeat);
 
     return seat && (seat->m_flags & flags);
 }

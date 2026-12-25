@@ -343,13 +343,15 @@ bool CanFade(ModelRenderer& renderer, const Modern::ModelMaterial& material, con
 /**
  * How an element covers what is behind it. What is blended fades by its state. So does, by the share of its pixels, what cannot be faded
  * by the card yet: it is seen through a noise for as long.
+ *
+ * @param prepass  of the pass before the colours, which takes nothing that fades: nothing is asked for
  */
-ModelCover CoverOf(ModelRenderer& renderer, const M2Element& element, const ModelFileBatch& batch, const Skinning& skinning, Modern::ModelState& state) {
+ModelCover CoverOf(ModelRenderer& renderer, const M2Element& element, const ModelFileBatch& batch, const Skinning& skinning, bool prepass, Modern::ModelState& state) {
     if (batch.material.blend > Modern::ModelBlend::CutOut || element.m_alpha >= CM2Model::WHOLE_ALPHA) {
         return ModelCover::Whole;
     }
 
-    if (!CanFade(renderer, batch.material, skinning)) {
+    if (!prepass && !CanFade(renderer, batch.material, skinning)) {
         state.drawnShare = std::clamp(element.m_alpha, 0.0f, 1.0f);
         return ModelCover::Whole;
     }
@@ -440,7 +442,7 @@ void ShareRun(ModelFileSurfaces& file) {
     file.run = last;
 }
 
-void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2Element> elements, std::span<const uint32_t> order) {
+void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2Element> elements, std::span<const uint32_t> order, bool prepass) {
     const M2Element* before = nullptr;
     ModelFileSurfaces* fileBefore = nullptr;
     uint32_t most = 0;
@@ -475,7 +477,7 @@ void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2
         const bool isJoined = element.m_flags & M2Element::FLAGS::OPTIMIZED;
         const Skinning skinning = SkinningOf(file, model, static_cast<uint32_t>(element.index));
         Modern::ModelState state = MakeState(element, batch);
-        const ModelCover cover = CoverOf(renderer, element, batch, skinning, state);
+        const ModelCover cover = CoverOf(renderer, element, batch, skinning, prepass, state);
         const float shown = cover == ModelCover::Faded ? element.m_alpha : 1.0f;
         const uint32_t surface = FindSurface(world, element, file, number);
         const Modern::Light* const light = FindRoomLight(*model.m_currentLighting);
@@ -783,9 +785,10 @@ bool ModelFilePrograms::IsTaken(const CM2Model& model) {
     return model.m_fileProgramsFrame == g_theGxDevicePtr->m_frameCount;
 }
 
-uint32_t ModelFilePrograms::Write(const CM2Scene& scene, const C44Matrix& toView, std::span<const M2Element> elements, std::span<const uint32_t> order) {
-    PROFILE_ZONE_N("M2 file programs");
-    JOBS_ASSERT_SERIAL();
+namespace {
+
+/// Makes the marked elements of a list ready for their colours, or for the pass before them.
+void WriteParts(const CM2Scene& scene, const C44Matrix& toView, std::span<const M2Element> elements, std::span<const uint32_t> order, bool prepass) {
     s_pass++;
     s_cursor = 0;
     s_drawnUpTo = UINT32_MAX;
@@ -803,7 +806,7 @@ uint32_t ModelFilePrograms::Write(const CM2Scene& scene, const C44Matrix& toView
     WorldRenderer* const world = g_theGxDevicePtr->World();
 
     if (!renderer || !world || !s_source.frame || std::ranges::none_of(order, [&](uint32_t element) { return (elements[element].m_flags & M2Element::FLAGS::FILE_PROGRAMS) != 0; })) {
-        return s_pass;
+        return;
     }
 
     if (s_frameOfCounts != g_theGxDevicePtr->m_frameCount) {
@@ -816,15 +819,15 @@ uint32_t ModelFilePrograms::Write(const CM2Scene& scene, const C44Matrix& toView
     }
 
     s_counts = {};
-    s_counts.late = LateModels();
+    s_counts.late = ModelFilePrograms::LateModels();
     s_frame = {};
     s_toView = toView;
 
     if (!s_source.applies(scene) || !s_source.frame(toView, s_frame)) {
-        return s_pass;
+        return;
     }
 
-    MakeParts(*world, *renderer, elements, order);
+    MakeParts(*world, *renderer, elements, order, prepass);
 
     for (uint32_t i = 0; i < s_parts.size(); i++) {
         const Part& drawn = s_drawn[i];
@@ -847,8 +850,51 @@ uint32_t ModelFilePrograms::Write(const CM2Scene& scene, const C44Matrix& toView
     view.bones = s_bones;
     view.runs = s_runs;
     view.parts = s_parts;
+    view.prepass = prepass;
     renderer->Prepare(view);
+}
+
+} // namespace
+
+uint32_t ModelFilePrograms::Write(const CM2Scene& scene, const C44Matrix& toView, std::span<const M2Element> elements, std::span<const uint32_t> order) {
+    PROFILE_ZONE_N("M2 file programs");
+    JOBS_ASSERT_SERIAL();
+    WriteParts(scene, toView, elements, order, false);
     return s_pass;
+}
+
+uint32_t ModelFilePrograms::DrawDepths(const CM2Scene& scene, const C44Matrix& toView, std::span<const M2Element> elements, std::span<const uint32_t> order) {
+    JOBS_ASSERT_SERIAL();
+
+    if (order.empty() || s_fails || !s_source.prepass || !s_source.prepass()) {
+        return 0;
+    }
+
+    PROFILE_ZONE_N("M2 file depths");
+    // The counts are those of the colours.
+    const Counts counts = s_counts;
+    const Counts countsBefore = s_countsBefore;
+    const int32_t frameOfCounts = s_frameOfCounts;
+    WriteParts(scene, toView, elements, order, true);
+    s_counts = counts;
+    s_countsBefore = countsBefore;
+    s_frameOfCounts = frameOfCounts;
+    ModelRenderer* const renderer = g_theGxDevicePtr->Models();
+    uint32_t draws = 0;
+
+    for (uint32_t part = 0; renderer && part < s_parts.size(); part++) {
+        if (!renderer->CanDraw(part)) {
+            continue;
+        }
+
+        if (!draws++) {
+            renderer->Begin();
+        }
+
+        renderer->Draw(part);
+    }
+
+    return draws;
 }
 
 uint32_t ModelFilePrograms::Draw(uint32_t pass, uint32_t index) {

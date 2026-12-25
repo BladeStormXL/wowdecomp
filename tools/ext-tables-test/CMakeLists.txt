@@ -1,6 +1,6 @@
 # ExtTablesTest: drives the tables of game/extensions/ext_tables.h without the game, with the script engine, the Lua
 # and the network client of the client itself. tables_probe.dll is the extension host DLL it loads; the same DLL,
-# renamed WarcraftXL.dll next to the client, checks the tables in the real client (see glue-check.sh). Neither is
+# renamed WarcraftXL64.dll next to the client, checks the tables in the real client (see glue-check.sh). Neither is
 # ever shipped.
 #
 #   cmake --build <dir> --target ExtTablesTest && <dir>/bin/ext-tables-test/ExtTablesTest.exe

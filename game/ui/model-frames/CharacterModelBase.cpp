@@ -1,3 +1,4 @@
+#include "game/data/tables/CreatureLooks.h"
 #include "game/ui/model-frames/CharacterModelBase.h"
 #include <new>
 #include <typeinfo>
@@ -247,19 +248,19 @@ void CGCharacterModelBase::SetUpModel(const CreatureStats_C* stats) {
         return;
     }
 
-    CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(stats->m_displayId[0]);
+    const CreatureDisplayRow* displayRec = CreatureLooks::FindDisplay(stats->m_displayId[0]);
 
     if (!displayRec) {
         return;
     }
 
-    CreatureModelDataRec* modelRec = g_creatureModelDataDB.GetRecord(displayRec->m_modelID);
+    const CreatureModelRow* modelRec = CreatureLooks::ModelOf(*displayRec);
 
     if (!modelRec) {
         return;
     }
 
-    CM2Model* model = this->GetScene()->CreateModel(modelRec->m_ModelName, 0);
+    CM2Model* model = this->GetScene()->CreateModel(modelRec->modelName, 0);
 
     if (!model) {
         return;

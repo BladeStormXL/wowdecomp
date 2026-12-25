@@ -14,8 +14,11 @@ int CommandDump(const std::vector<std::string>& arguments) {
     std::string path;
     std::vector<uint32_t> textFields;
     bool withTexts = false;
+    bool fields = false;
     for (size_t i = 0; i < arguments.size(); ++i) {
-        if (arguments[i] == "--text" && i + 1 < arguments.size()) {
+        if (arguments[i] == "--fields") {
+            fields = true;
+        } else if (arguments[i] == "--text" && i + 1 < arguments.size()) {
             withTexts = true;
             const std::string& list = arguments[++i];
             for (size_t at = 0; at < list.size();) {
@@ -59,6 +62,13 @@ int CommandDump(const std::vector<std::string>& arguments) {
             std::fprintf(stderr, "FormatCheck: %s\n", fault.Text().c_str());
             return 1;
         }
+    }
+    if (fields) {
+        std::printf("%s %s layout 0x%08X: %u rows, %u fields%s\n", name.c_str(), table.Format(), table.LayoutHash(), table.Rows(), table.Fields(), table.HasParents() ? ", with parents" : "");
+        for (uint32_t field = 0; field < table.Fields(); ++field) {
+            std::printf("field %u: %u x %u bits%s\n", field, table.Elements(field), table.ElementBits(field), table.FileSigned(field) ? ", signed" : "");
+        }
+        return 0;
     }
     if (!table.FieldsReadable()) {
         std::fprintf(stderr, "FormatCheck: %s holds its texts inside the rows: name its text fields with --text (none: --text \"\")\n", name.c_str());

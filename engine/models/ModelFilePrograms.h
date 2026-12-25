@@ -42,6 +42,8 @@ namespace ModelFilePrograms {
         bool (*stockToo)() = nullptr;
         /// What the buildings will ask of the picture of this frame, known before anything of it is made. Null: that of the last one.
         void (*quality)(ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways) = nullptr;
+        /// Whether the models give their depth and their normal to the pass before the colours, where there is one. Null: never.
+        bool (*prepass)() = nullptr;
     };
 
     /// Of a pass.
@@ -119,6 +121,15 @@ namespace ModelFilePrograms {
      * @return how many places of the order are done with. 0 when the element is to be drawn another way
      */
     uint32_t Draw(uint32_t pass, uint32_t index);
+
+    /**
+     * Draws the marked elements of a list into the pass that writes depth and normals before the colours, which is open: those that
+     * are opaque or cut out, drawn whole, and whose colours these programs draw. It forgets the pass of the last Write.
+     *
+     * @param toView  the view of the scene
+     * @return how many draws
+     */
+    uint32_t DrawDepths(const CM2Scene& scene, const C44Matrix& toView, std::span<const M2Element> elements, std::span<const uint32_t> order);
 
     /// Of the last pass that had any, until the next Write.
     const Counts& LastCounts();

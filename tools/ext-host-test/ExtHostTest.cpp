@@ -118,7 +118,7 @@ static void Session(const wchar_t* file, bool* loaded) {
         *loaded = Ecs::ExtensionHostLoadFile(file);
     } else {
         Ecs::ExtensionHostLoad();
-        *loaded = GetModuleHandleW(L"WarcraftXL.dll") != nullptr;
+        *loaded = GetModuleHandleW(L"WarcraftXL64.dll") != nullptr;
     }
 
     Ecs::ExtensionHostStage(EXT_HOST_STAGE_ARCHIVES);
@@ -239,7 +239,7 @@ int main(int argc, char** argv) {
     Case("no DLL: nothing, not a line");
     {
         CHECK(!Load(L"host_absent.dll"));
-        // The client's own way: no WarcraftXL.dll next to this program.
+        // The client's own way: no WarcraftXL64.dll next to this program.
         Ecs::ExtensionHostLoad();
         CHECK(!Ecs::ExtensionHostLoadFile(nullptr));
         CHECK(s_log.empty());
@@ -280,8 +280,8 @@ int main(int argc, char** argv) {
         CHECK(s_log.size() == 3 && LogLines("client 2 host_text.dll is not loaded: Windows error") == 1);
 
         // A folder that is not there is not an absent file: it is said.
-        CHECK(!Ecs::ExtensionHostLoadFile((s_folder + L"\\no-such-folder\\WarcraftXL.dll").c_str()));
-        CHECK(s_log.size() == 4 && LogLines("client 2 WarcraftXL.dll is not loaded: Windows error 3,") == 1);
+        CHECK(!Ecs::ExtensionHostLoadFile((s_folder + L"\\no-such-folder\\WarcraftXL64.dll").c_str()));
+        CHECK(s_log.size() == 4 && LogLines("client 2 WarcraftXL64.dll is not loaded: Windows error 3,") == 1);
 
         for (const std::string& line : s_log) {
             printf("  %s\n", line.c_str());
@@ -415,13 +415,13 @@ int main(int argc, char** argv) {
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    Case("WarcraftXL.dll next to the program, found by the client's own search");
+    Case("WarcraftXL64.dll next to the program, found by the client's own search");
     {
         wchar_t program[MAX_PATH];
         GetModuleFileNameW(nullptr, program, MAX_PATH);
         std::wstring host = program;
         host.resize(host.find_last_of(L"\\/") + 1);
-        host += L"WarcraftXL.dll";
+        host += L"WarcraftXL64.dll";
         StartWorld();
         CHECK(CopyFileW(File(L"host_sample.dll").c_str(), host.c_str(), FALSE));
         // Another folder as the current one changes nothing.
@@ -430,7 +430,7 @@ int main(int argc, char** argv) {
         SetCurrentDirectoryW(File(L"gone").c_str());
         Session(nullptr, &loaded);
         SetCurrentDirectoryW(before);
-        CHECK(loaded && !GetModuleHandleW(L"WarcraftXL.dll"));
+        CHECK(loaded && !GetModuleHandleW(L"WarcraftXL64.dll"));
         SampleOk();
         CHECK(DeleteFileW(host.c_str()));
         s_log.clear();
@@ -444,7 +444,7 @@ int main(int argc, char** argv) {
         CHECK(CopyFileW(File(L"host_sample.dll").c_str(), other.c_str(), FALSE));
         Session(nullptr, &loaded);
         CHECK(!loaded && !GetModuleHandleW(L"ExtensionHost.dll"));
-        CHECK(s_log.size() == 1 && LogLines("client 2 WarcraftXL.dll is not loaded: Windows error 193, WarcraftXL.dll is not a valid Win32 application.") == 1);
+        CHECK(s_log.size() == 1 && LogLines("client 2 WarcraftXL64.dll is not loaded: Windows error 193, WarcraftXL64.dll is not a valid Win32 application.") == 1);
         CHECK(DeleteFileW(host.c_str()));
         CHECK(DeleteFileW(other.c_str()));
         s_log.clear();
@@ -468,12 +468,12 @@ int main(int argc, char** argv) {
 
         StartWorld();
         CHECK(plain.size() > 300);
-        CHECK(CopyFileW(File(L"host_sample.dll").c_str(), (folder + L"\\WarcraftXL.dll").c_str(), FALSE));
+        CHECK(CopyFileW(File(L"host_sample.dll").c_str(), (folder + L"\\WarcraftXL64.dll").c_str(), FALSE));
         // Written with "." and "..", which the form without a limit would take as names.
-        std::wstring dotted = plain + L"\\.\\..\\" + std::wstring(100, L'c') + L"\\WarcraftXL.dll";
+        std::wstring dotted = plain + L"\\.\\..\\" + std::wstring(100, L'c') + L"\\WarcraftXL64.dll";
         CHECK(Ecs::ExtensionHostLoadFile(dotted.c_str()));
         // A DLL loaded this way sees its own path in that form.
-        HMODULE module = GetModuleHandleW((folder + L"\\WarcraftXL.dll").c_str());
+        HMODULE module = GetModuleHandleW((folder + L"\\WarcraftXL64.dll").c_str());
         wchar_t seen[1024] = L"";
         GetModuleFileNameW(module, seen, 1024);
         CHECK(module && !wcsncmp(seen, L"\\\\?\\", 4));
@@ -487,7 +487,7 @@ int main(int argc, char** argv) {
         // Absent there is still silent, and a wrong file there is still said.
         CHECK(!Ecs::ExtensionHostLoadFile((plain + L"\\Absent.dll").c_str()));
         CHECK(s_log.empty());
-        CHECK(DeleteFileW((folder + L"\\WarcraftXL.dll").c_str()));
+        CHECK(DeleteFileW((folder + L"\\WarcraftXL64.dll").c_str()));
 
         while (!made.empty()) {
             CHECK(RemoveDirectoryW(made.back().c_str()));

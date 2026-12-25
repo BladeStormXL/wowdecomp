@@ -158,7 +158,17 @@ uint32_t BuildingRendererVulkan::Prepare(const BuildingView& view) {
 }
 
 bool BuildingRendererVulkan::IsCurrent() const {
-    return this->m_device.m_context && this->m_submission == this->m_device.m_frames.Current() && this->m_targets == this->m_device.m_world->CurrentFormats();
+    if (!this->m_device.m_context || this->m_submission != this->m_device.m_frames.Current()) {
+        return false;
+    }
+
+    // The prepass of the picture it was made ready for is a part of that picture.
+    if (this->m_device.m_prepass.passes) {
+        const CGxDeviceVulkan::Targets& colours = this->m_device.m_targets;
+        return this->m_targets == GxVk::TargetFormats{ colours.color.image ? colours.color.image->format : VK_FORMAT_UNDEFINED, colours.depth.image ? colours.depth.image->format : VK_FORMAT_UNDEFINED, colours.samples };
+    }
+
+    return this->m_targets == this->m_device.m_world->CurrentFormats();
 }
 
 void BuildingRendererVulkan::Draw(uint32_t part) {

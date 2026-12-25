@@ -1,3 +1,4 @@
+#include "game/data/tables/CreatureLooks.h"
 #include "game/entities/units/UnitCombat_C.h"
 #include "engine/storm/storm.h"
 #include "game/entities/objects/Types.h"
@@ -50,10 +51,10 @@ int32_t CGUnit_C::GetUnitSize() const {
 
     STORM_ASSERT(m_appearance->m_modelData);
 
-    int32_t size = this->m_appearance->m_displayInfo->m_sizeClass;
+    int32_t size = this->m_appearance->m_displayInfo->sizeClass;
 
     if (size == -1) {
-        size = this->m_appearance->m_modelData->m_sizeClass;
+        size = this->m_appearance->m_modelData->sizeClass;
     }
 
     STORM_ASSERT(size >= MONSTERSIZECLASS_SMALL);
@@ -293,7 +294,8 @@ void CGUnit_C::ShakeCameraOnHit() {
         return;
     }
 
-    int32_t shakeId = this->m_appearance->m_modelData->m_deathThudShakeSize;
+    const CreatureModelRow* stockModel = CreatureLooks::Stock(this->m_appearance->m_displayInfo, this->m_appearance->m_modelData);
+    int32_t shakeId = stockModel ? stockModel->deathThudShakeSize : 0;
 
     if (shakeId) {
         C3Vector position = this->GetPosition();
@@ -733,7 +735,7 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
                 }
             }
 
-            if (this->m_movementData.m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) {
+            if (this->m_movement->m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) {
                 return;
             }
 
@@ -807,7 +809,7 @@ void CGUnit_C::OnAttackStop(uint64_t previousTarget, int32_t nowDead) {
         this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_SCRIPTED_FACING;
         C3Vector targetPosition = unit->GetPosition();
         C3Vector position = this->GetPosition();
-        this->m_scriptedFacing = CalculateFacingTo(&position, &targetPosition);
+        this->m_facing->m_scriptedFacing = CalculateFacingTo(&position, &targetPosition);
     }
 }
 

@@ -1,11 +1,11 @@
 #include "game/data/db/DBClient.h"
-#include <map>
 #include "engine/console/ConsoleVar.h"
 #include "engine/console/IConsole.h"
 #include "engine/storm/storm.h"
 #include "engine/storm/stpl.h"
 #include "game/data/records/MapDifficultyRec.h"
 #include "game/data/tables/ClientTables.h"
+#include "game/data/tables/CreatureLooks.h"
 
 const char* g_localeNames[NUM_DB_LOCALES] = { "deDE", "enGB", "enUS", "esES", "frFR", "koKR", "zhCN", "zhTW", "enCN", "enTW", "esMX", "ruRU" };
 
@@ -888,40 +888,6 @@ static void InitWeaponSubclasses() {
 #endif
 }
 
-/**
- * Gives a stand-in to each creature display whose model has no row: the first display that has one, as for a display
- * that is not in the table at all. Who reads a display goes on to its model and counts on finding it.
- */
-static void StandInForMissingModels() {
-    const CreatureDisplayInfoRec* standIn = nullptr;
-
-    for (int32_t i = 0; i < g_creatureDisplayInfoDB.GetNumRecords() && !standIn; i++) {
-        const CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecordByIndex(i);
-        standIn = g_creatureModelDataDB.GetRecord(display->m_modelID) ? display : nullptr;
-    }
-
-    if (!standIn) {
-        return;
-    }
-
-    std::map<int32_t, uint32_t> missing;
-
-    for (int32_t i = 0; i < g_creatureDisplayInfoDB.GetNumRecords(); i++) {
-        CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecordByIndex(i);
-
-        if (!g_creatureModelDataDB.GetRecord(display->m_modelID)) {
-            missing[display->m_modelID]++;
-            const int32_t id = display->m_ID;
-            *display = *standIn;
-            display->m_ID = id;
-        }
-    }
-
-    for (const auto& [model, displays] : missing) {
-        ConsoleWriteA("CreatureModelData has no row %d: %u creature displays look like display %d", WARNING_COLOR, model, displays, standIn->m_ID);
-    }
-}
-
 void ClientDBInitialize() {
     CVar* cvar = CVar::Lookup("dbCompress");
 
@@ -939,8 +905,8 @@ void ClientDBInitialize() {
     }
 
     StaticDBLoadAll(&WowClientDB_Base::Load);
-    StandInForMissingModels();
     ClientTables::Load();
+    CreatureLooks::Load();
     GameTablesInitialize();
     InitResistances();
     InitTerrainTypeFlags();

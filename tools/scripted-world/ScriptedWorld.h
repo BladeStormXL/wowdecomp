@@ -27,6 +27,14 @@ uint32_t ClockNow();
 /** One frame: 16 or 17 ms; waits for the real clock when the run is paced. */
 void ClockFrame();
 void ClockConfigure(bool real, bool paced);
+/**
+ * Sets the clock forward to this time, and the frames that follow to the lengths the first frames of a run have: from
+ * here on a frame has the same time in every run, whatever the number of frames before. False, and nothing is done,
+ * when the clock is past that time or is the real one.
+ */
+bool ClockAlign(uint32_t time);
+/** The real time since the program began, in ms: for what a scene must do at a time the launcher knows. */
+uint32_t ClockSinceStartMs();
 
 // ---- Driver.cpp
 
@@ -406,6 +414,10 @@ int32_t ClientDisplayState(uint64_t guid);
 uint32_t ClientHealthObserved(uint64_t guid);
 /** The display the model of a unit or a player was made for, 0 when it has none. */
 uint32_t ClientModelDisplay(uint64_t guid);
+/// The file of the model a unit holds, as the model names it. Empty without a model.
+std::string ClientModelFile(uint64_t guid);
+/** Whether the model a unit holds, and what hangs on it, is read from the disk. */
+bool ClientModelLoaded(uint64_t guid);
 bool ClientDead(uint64_t guid);
 uint32_t Entities();
 /** Objects the client keeps aside after they went out of range. */

@@ -16,14 +16,14 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 [[ ! -e "$work" ]] || { echo "$work exists: give a folder that does not." >&2; exit 2; }
 mkdir -p "$work/host" "$work/addon/TablesProbe"
-cp "$probe" "$work/host/WarcraftXL.dll"
+cp "$probe" "$work/host/WarcraftXL64.dll"
 cp "$here/points-probe.lua" "$work/addon/TablesProbe/TablesProbe.lua"
 printf '## Interface: 30300\r\n## Title: Tables Probe\r\nTablesProbe.lua\r\n' > "$work/addon/TablesProbe/TablesProbe.toc"
 
 export TABLES_PROBE_KEEP=1
 code=0
 bash "$here/../scripted-world/run.sh" --exe "$exe" --data "$data" --run "$work/run" --hidden "$hidden" --time 240 \
-    --copy "$work/host/WarcraftXL.dll" --addon "$work/addon/TablesProbe" -- -scene 1 -stay 30000 || code=$?
+    --copy "$work/host/WarcraftXL64.dll" --addon "$work/addon/TablesProbe" -- -scene 1 -stay 30000 || code=$?
 echo "the scene ended with $code"
 echo "---- the probe"
 log="$work/run/Logs/Extensions.log"

@@ -18,6 +18,8 @@ namespace {
 CVar* s_ssao;
 CVar* s_ssaoBlur;
 CVar* s_shadowMode;
+CVar* s_prepassModels;
+CVar* s_depthFade;
 CVar* s_shadowBlendCascades;
 CVar* s_localLights;
 CVar* s_lightBufferPacked;
@@ -49,7 +51,7 @@ ModernPrograms::PassSettings ReadSettings() {
     settings.localLights = (s_localLights->m_intValue != 0 || settings.ssao || settings.shadowMaps) && CWorldParam::cvar_maxLights->m_intValue > 1;
     settings.lightFormat = s_lightBufferPacked->m_intValue ? ModernPrograms::LightImageFormat::Packed : ModernPrograms::LightImageFormat::Float16;
     settings.motion = false;
-    // Nothing drawn after the passes reads the depth yet.
+    // The see-through models that fade against the depth take the one the passes need: they do not ask for a prepass by themselves.
     settings.depthReadLater = false;
     return settings;
 }
@@ -67,6 +69,8 @@ void ScreenPassDraw::Register() {
     s_shadowBlendCascades = Add("shadowBlendCascades", "Mixes two shadow maps of the sun where they meet (0-1)", "1");
     s_localLights = Add("localLights", "The lamps of the newer maps light the ground and the walls through a picture of the screen (0-1). At 0 each surface finds its lamps itself, unless ssao or shadowMode is on: what reads their pictures reads the one of the lamps too", "1");
     s_lightBufferPacked = Add("lightBufferPacked", "The picture of the lamps takes half the memory, for the same picture within 1 of 255 (0-1)", "0");
+    s_prepassModels = Add("prepassModels", "On the newer maps the models give the passes over the screen their depth, so that the occlusion of the corners sees furniture, fences and trees (0-1)", "1");
+    s_depthFade = Add("DepthBasedOpacity", "On the newer maps mist and other see-through models fade out where they come near the ground and the walls (0-1). It needs ssao, shadowMode or localLights: with all three at 0 there is no depth to fade against", "1");
     s_depthEqual = Add("prepassDepthEqual", "After the prepass of the newer maps the colours are drawn where the depth is equal, without writing it (0-1)", "1");
 }
 
@@ -77,6 +81,8 @@ bool ScreenPassDraw::Open() {
     if (!renderer || !s_ssao || !CMap::s_map.filesByNumber) {
         return false;
     }
+
+    renderer->BeginView(s_depthFade->m_intValue != 0);
 
     // The pictures are of the whole target, and what reads them takes a pixel of the target for a pixel of the view.
     constexpr float EDGE = 1.0f / 65536.0f;
@@ -109,6 +115,10 @@ bool ScreenPassDraw::ShowsSunShadows() {
 
 bool ScreenPassDraw::HasOcclusion() {
     return s_settings.ssao != 0;
+}
+
+bool ScreenPassDraw::HasModels() {
+    return !s_prepassModels || s_prepassModels->m_intValue != 0;
 }
 
 bool ScreenPassDraw::TestsDepthEqual() {

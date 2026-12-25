@@ -70,6 +70,9 @@ struct ModelView {
     std::span<const C44Matrix* const> bones;
     std::span<const ModelRun> runs;
     std::span<const ModelPart> parts;
+    /// The pass that writes depth and normals before the colours, into the targets of now: the parts that are opaque or cut out and
+    /// drawn whole, and whose colours would be drawn as well. CanDraw says no to the others.
+    bool prepass = false;
 };
 
 /** Parts of the last ModelView. */

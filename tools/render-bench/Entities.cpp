@@ -8,7 +8,7 @@
 #include "engine/math/geometry/CAaSphere.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/data/db/DBClient.h"
-#include "game/data/records/CreatureDisplayInfoRec.h"
+#include "game/data/tables/CreatureLooks.h"
 #include "game/data/records/CreatureModelDataRec.h"
 #include "game/data/records/ItemDisplayInfoRec.h"
 #include "game/entities/objects/Object_C.h"
@@ -54,19 +54,19 @@ bool EntitiesCreate(const std::vector<Creature>& creatures) {
     s_entities.reserve(creatures.size());
 
     for (const Creature& creature : creatures) {
-        const CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecord(creature.display);
-        const CreatureModelDataRec* data = display ? g_creatureModelDataDB.GetRecord(display->m_modelID) : nullptr;
+        const CreatureDisplayRow* display = CreatureLooks::FindDisplay(creature.display);
+        const CreatureModelRow* data = display ? CreatureLooks::ModelOf(*display) : nullptr;
 
-        if (!data || display->m_extendedDisplayInfoID) {
+        if (!data || display->extendedDisplayInfoId) {
             printf("creature display %d does not exist or needs a composed skin\n", creature.display);
             return false;
         }
 
-        Entity entity = { creature, creature.scale * display->m_creatureModelScale * data->m_modelScale, data->m_collisionHeight, nullptr, nullptr, false };
-        entity.model = World::s_m2Scene->CreateModel(data->m_ModelName, 0);
+        Entity entity = { creature, creature.scale * display->modelScale * data->modelScale, data->collisionHeight, nullptr, nullptr, false };
+        entity.model = World::s_m2Scene->CreateModel(data->modelName, 0);
 
         if (!entity.model) {
-            printf("no model %s\n", data->m_ModelName);
+            printf("no model %s\n", data->modelName);
             return false;
         }
 
@@ -84,7 +84,7 @@ void EntitiesPlace() {
         CM2Model* model = entity.model;
         model->WaitForLoad(nullptr);
 
-        const CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecord(creature.display);
+        const CreatureDisplayRow* display = CreatureLooks::FindDisplay(creature.display);
         CCharacterComponent::ApplyMonsterGeosets(model, display);
 
         ItemDisplayInfoRec weapon;

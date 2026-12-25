@@ -321,7 +321,7 @@ void CGCommentator::OnUpdate(float elapsed) {
         C3Vector target = follow->GetPosition();
 
         if (follow->m_obj->m_type & TYPE_PLAYER) {
-            target.z = static_cast<CGUnit_C*>(follow)->m_movementData.m_collisionHeight * 0.75f + this->m_targetHeightOffset + target.z;
+            target.z = static_cast<CGUnit_C*>(follow)->m_movement->m_collisionHeight * 0.75f + this->m_targetHeightOffset + target.z;
         } else {
             target.z = this->m_targetHeightOffset + target.z + 1.5f;
         }
@@ -370,7 +370,7 @@ void CGCommentator::OnUpdate(float elapsed) {
             float z;
 
             if (lookAt->m_obj->m_type & TYPE_PLAYER) {
-                z = static_cast<CGUnit_C*>(lookAt)->m_movementData.m_collisionHeight * 0.75f + this->m_targetHeightOffset + target.z;
+                z = static_cast<CGUnit_C*>(lookAt)->m_movement->m_collisionHeight * 0.75f + this->m_targetHeightOffset + target.z;
             } else {
                 z = this->m_targetHeightOffset + target.z + 1.5f;
             }

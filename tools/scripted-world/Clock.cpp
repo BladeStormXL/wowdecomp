@@ -24,9 +24,38 @@ uint32_t ClockNow() {
     return __wrap__Z16OsGetAsyncTimeMsv();
 }
 
+uint32_t ClockSinceStartMs() {
+    FILETIME created;
+    FILETIME other[3];
+    FILETIME now;
+
+    if (!GetProcessTimes(GetCurrentProcess(), &created, &other[0], &other[1], &other[2])) {
+        return 0;
+    }
+
+    GetSystemTimeAsFileTime(&now);
+    ULARGE_INTEGER from;
+    ULARGE_INTEGER to;
+    from.LowPart = created.dwLowDateTime;
+    from.HighPart = created.dwHighDateTime;
+    to.LowPart = now.dwLowDateTime;
+    to.HighPart = now.dwHighDateTime;
+    return to.QuadPart > from.QuadPart ? static_cast<uint32_t>((to.QuadPart - from.QuadPart) / 10000) : 0;
+}
+
 void ClockConfigure(bool real, bool paced) {
     s_real = real;
     s_paced = paced;
+}
+
+bool ClockAlign(uint32_t time) {
+    if (s_real || s_now.load() > time) {
+        return false;
+    }
+
+    s_now = time;
+    s_frames = 0;
+    return true;
 }
 
 void ClockFrame() {
