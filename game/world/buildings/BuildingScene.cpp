@@ -18,6 +18,7 @@
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/lighting/MapLight.h"
+#include "game/world/lighting/PlayerLamp.h"
 #include "game/world/map/CMap.h"
 #include "game/world/terrain/ViewAmbient.h"
 #include "game/world/terrain/ViewFogs.h"
@@ -218,6 +219,21 @@ void BuildingScene::FindLamps() {
         const ModernPrograms::Vector3& place = lamp.place;
         return std::tuple(place.x * place.x + place.y * place.y + place.z * place.z, place.x, place.y, place.z, lamp.end, lamp.colour.x, lamp.colour.y, lamp.colour.z);
     });
+
+    C3Vector place;
+
+    if (PlayerLamp::Find(place)) {
+        ModernPrograms::BuildingLamp lamp;
+        lamp.place = Values(place - eye);
+        lamp.colour = { 1.0f, 1.0f, 1.0f };
+        lamp.start = PlayerLamp::START;
+        lamp.end = PlayerLamp::END;
+
+        // The first of all: a far camera would else have those near it take its place.
+        if (ReachesView(this->m_frame.frame, lamp)) {
+            this->m_lamps.insert(this->m_lamps.begin(), lamp);
+        }
+    }
 }
 
 std::span<const ModernPrograms::BuildingLamp> BuildingScene::Lamps() {

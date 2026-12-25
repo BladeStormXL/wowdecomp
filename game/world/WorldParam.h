@@ -45,6 +45,7 @@ class CWorldParam {
     static CVar* cvar_modernGroundLightScale;
     static CVar* cvar_modernBuildingReflections;
     static CVar* cvar_modernBuildingLayers;
+    static CVar* cvar_modernPlayerLamp;
 
     static bool BspCacheCallback(CVar* var, const char* oldValue, const char* value, void* arg);
     static bool CloudLODCallback(CVar* var, const char* oldValue, const char* value, void* arg);

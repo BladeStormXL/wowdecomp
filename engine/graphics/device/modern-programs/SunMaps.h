@@ -30,7 +30,8 @@ namespace ModernPrograms {
 
 /// The sizes PassSettings::shadowTextureSize is held between.
 constexpr uint32_t SMALLEST_SHADOW_MAP = 256;
-constexpr uint32_t LARGEST_SHADOW_MAP = 2048;
+/// Four maps of this size take 256 MB with depths of 32 bits.
+constexpr uint32_t LARGEST_SHADOW_MAP = 4096;
 
 /// The grid of a map is counted from a point of the world that lies on steps of this many of its texels.
 constexpr uint32_t SUN_GRID_ANCHOR_TEXELS = 16384;
