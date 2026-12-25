@@ -793,12 +793,23 @@ uint32_t ListModelVertexInputs(const ModelKind& kind, std::array<ModelVertexData
         return 0;
     }
 
+    if (kind.motion || (kind.prepass && !IsOnScreen(kind.blend, kind.writesDepth))) {
+        return 0;
+    }
+
     const VertexProgram& program = VERTEX_PROGRAMS[files.vertex];
     inputs[count++] = ModelVertexData::Place;
 
     if (kind.vertices == ModelVertices::OneBone || kind.vertices == ModelVertices::FourBones) {
         inputs[count++] = ModelVertexData::Weights;
         inputs[count++] = ModelVertexData::Bones;
+    }
+
+    if (kind.prepass && kind.blend != ModelBlend::CutOut) {
+        // The pair of the prepass's own, whatever the shader.
+        inputs[count++] = ModelVertexData::Normal;
+        inputs[count++] = ModelVertexData::Coordinates1;
+        return count;
     }
 
     inputs[count++] = program.colour ? ModelVertexData::Colour : ModelVertexData::Normal;
