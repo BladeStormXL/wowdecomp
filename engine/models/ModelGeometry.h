@@ -57,7 +57,7 @@ class ModelGeometryStore final : public ModelGeometrySink {
     bool FillBuffers();
 
     /**
-     * Gives the memory of the card back, for a file that is not drawn for some time: what CM2Shared::DestroyBuffers does to its own. The
+     * Gives the memory of the card back, for a file that is not drawn for some time: CM2Shared::DestroyBuffers does it. The
      * vertices and the indices stay in memory, and FillBuffers makes the buffers again. On the main thread; the draws already asked for
      * keep what they read.
      */

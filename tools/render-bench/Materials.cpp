@@ -152,6 +152,24 @@ void CheckSharing() {
     Expect(Numbers(*s_second) == Numbers(*s_first) && materials.SetCount() == 2, "the skin of before brings those of before");
 }
 
+/// Whether two batches of a stock file list the same, as the client asks it before it draws them as one.
+bool ListsTheSame(const ModelSkin& skin, const ModelBatch& a, const ModelBatch& b) {
+    if (a.color != b.color || a.material != b.material || a.stageCount != b.stageCount || skin.sections[a.section].boneListPlace != skin.sections[b.section].boneListPlace) {
+        return false;
+    }
+
+    for (uint32_t i = 0; i < a.stageCount; i++) {
+        const ModelTextureStage& x = skin.stages[a.firstStage + i];
+        const ModelTextureStage& y = skin.stages[b.firstStage + i];
+
+        if (x.texture != y.texture || x.transform != y.transform || x.weight != y.weight) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 void CheckJoined() {
     for (CM2Model* const model : { s_person, s_whole }) {
         model->ReplaceTexture(M2TEX_SKIN, s_red);
@@ -174,42 +192,58 @@ void CheckJoined() {
 
     Update(*s_person);
     Update(*s_whole);
-    const ModelDrawnBatches& drawn = s_whole->m_shared->GetDraws().drawn;
-    const std::span<const ModelSection> sections = s_whole->m_shared->GetSkin()->sections;
+    const ModelDraws& draws = s_whole->m_shared->GetDraws();
+    const ModelSkin& skin = *s_whole->m_shared->GetSkin();
     const std::vector<uint32_t> whole = Numbers(*s_whole);
     const std::vector<uint32_t> joined = Numbers(*s_person);
-    // Those of the parts that show, one for each run of the same.
+    // From the batches as the file has them, with the rule of the stock client: those that follow each other and list the same color, material,
+    // bones and textures are one. What the drawing made of them only says which have a draw.
     std::vector<uint32_t> expected;
-    const ModelBatch* last = nullptr;
+    std::vector<uint32_t> triangles;
+    const ModelBatch* first = nullptr;
+    uint32_t shown = 0;
 
-    for (uint32_t i = 0; i < drawn.batches.size(); i++) {
-        const ModelBatch& batch = drawn.batches[i].batch;
+    for (uint32_t place = 0; place < skin.batches.size(); place++) {
+        const ModelBatch& batch = skin.batches[place];
 
         if (!s_whole->m_skinSections[batch.section]) {
             continue;
         }
 
-        if (!last || !CanBeJoined(drawn, *last, batch, sections)) {
-            expected.push_back(whole[i]);
+        const uint32_t part = draws.numbers[place];
+
+        if (part == ModelDraws::NONE) {
+            first = nullptr;
+            continue;
         }
 
-        last = &batch;
+        shown++;
+
+        if (!first || !ListsTheSame(skin, *first, batch)) {
+            expected.push_back(whole[part]);
+            triangles.push_back(0);
+            first = &batch;
+        }
+
+        triangles.back() += skin.sections[batch.section].indexCount / 3;
     }
 
-    printf("joined parts: %zu of %zu batches; their materials:", joined.size(), drawn.batches.size());
+    std::vector<uint32_t> drawn;
+
+    for (const ModelDrawnBatch& batch : s_person->GetDrawnBatches()) {
+        drawn.push_back(s_person->GetDrawnSections()[batch.batch.section].indexCount / 3);
+    }
+
+    printf("joined parts: %zu for %u batches that show; their materials:", joined.size(), shown);
 
     for (const uint32_t number : joined) {
         printf(" %u", number);
     }
 
     printf("\n");
-    // A joined part may be split where a section has other bones: the runs then say the same twice.
-    const auto runs = [](std::vector<uint32_t> numbers) {
-        const auto [first, end] = std::ranges::unique(numbers);
-        numbers.erase(first, end);
-        return numbers;
-    };
-    Expect(HasAll(*s_person) && runs(joined) == runs(expected), "a joined part has the material of those it is made of");
+    Expect(shown > expected.size(), "some of its parts follow each other and list the same");
+    Expect(drawn == triangles, "each run of them is one part, with the triangles of all");
+    Expect(HasAll(*s_person) && joined == expected, "a joined part has the material of those it is made of");
     Expect(!std::ranges::equal(joined, whole | std::views::take(joined.size())), "which is not that of the batch of its number");
 }
 
