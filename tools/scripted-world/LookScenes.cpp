@@ -806,6 +806,8 @@ static void SceneLooks(Script& script) {
         SendKit(s_friend.guid, s_flashKit);
     });
     script.After(100, "during the flash", Drain);
+    // Nothing is written here: the colour of the model is between two values, and where it is hangs on the frame.
+    script.After(400, "half way through the flash", CheckBoxes);
     script.After(s_flashMs + 1500, "after the flash", Drain);
     script.After(50, "the wolf flashes and goes out of range", [] {
         SendKit(s_wolf.guid, s_flashKit);
