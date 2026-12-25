@@ -47,6 +47,7 @@
 #include "game/world/World.h"
 #include "game/world/buildings/BuildingDraw.h"
 #include "game/world/WorldParam.h"
+#include "game/world/lighting/PlayerLamp.h"
 #include "game/world/shadows/shadow.h"
 #include "game/world/terrain/GroundDraw.h"
 #include "game/app/WowSysMessageOutput.h"
@@ -120,6 +121,8 @@ static const char USAGE[] =
     "                     files: 1 from the start, 2 coming late, leaving and coming back; 3 prints the time of a notice,\n"
     "                     4 keeps the squares of every chunk, for the time of a load and the memory, 5 makes and checks the\n"
     "                     squares of every tile of the map of each scene\n"
+    "  -player <x>,<y>,<z>,<facing>  where the feet of a character stand, in the world and in degrees: its light is drawn, not\n"
+    "                     the character\n"
     "  -fly <x>,<y>       with -chunks 1, 2 or 4: once a scene is loaded, the camera flies that many yards along the\n"
     "                     world's x and y\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
@@ -2162,6 +2165,13 @@ static int Run(int argc, char** argv) {
             s_options.chunks = atoi(value);
         } else if (option == "-fly") {
             s_options.hasFly = sscanf(value, "%f,%f", &s_options.fly[0], &s_options.fly[1]) == 2;
+        } else if (option == "-player") {
+            C3Vector feet;
+            float facing = 0.0f;
+
+            if (sscanf(value, "%f,%f,%f,%f", &feet.x, &feet.y, &feet.z, &facing) == 4) {
+                PlayerLamp::StandAt(feet, facing * DEG_TO_RAD);
+            }
         } else if (option == "-ground") {
             s_options.ground = static_cast<float>(atof(value));
         } else if (option == "-queries") {
