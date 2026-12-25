@@ -394,6 +394,7 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     REQUIRE(core.features, independentBlend)
     REQUIRE(core.features, occlusionQueryPrecise)
     REQUIRE(core.features, sampleRateShading)
+    REQUIRE(core.features, fragmentStoresAndAtomics)
     REQUIRE(v11, shaderDrawParameters)
     REQUIRE(v12, bufferDeviceAddress)
     REQUIRE(v12, timelineSemaphore)
@@ -410,6 +411,7 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     REQUIRE(v13, synchronization2)
     REQUIRE(v13, maintenance4)
     REQUIRE(v13, shaderDemoteToHelperInvocation)
+    REQUIRE(v13, robustImageAccess)
 #undef REQUIRE
 
     if (missing) {
