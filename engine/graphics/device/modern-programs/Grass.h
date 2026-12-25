@@ -1,14 +1,15 @@
 #pragma once
 
-// The standing grass and the flowers of the ground: where the plants of a chunk stand, the programs that draw them and
-// what they read, and the picture of the lamps seen from above that lights them. Nothing here knows a graphics device or
-// opens a file: the caller gives what the map and the two tables of ground effects say, and owns the pictures, the
-// memory, the draws and the waits.
+// The standing grass and the flowers of the ground: the plants of a chunk as the card reads them, the programs that draw
+// them and what they read, and the picture of the lamps seen from above that lights them. Nothing here knows a graphics
+// device or opens a file, and nothing here says what grows where: the caller gives the list of the plants of a chunk
+// (GrassPlant), and owns the pictures, the memory, the draws and the waits.
 //
 // What is kept and what moves:
 //
-//     a chunk      PlantGrass, once: the plants and their runs by model. Never changed until the chunk goes. Places are
-//                  relative to the chunk, so every view of a frame that draws plants, a mirrored one included, shares it.
+//     a chunk      PlantGrass, once, from the caller's list: the plants and their runs by model. Never changed until the
+//                  chunk goes. Places are relative to the chunk, so every view of a frame that draws plants, a mirrored
+//                  one included, shares it.
 //     a view       FillGrassPlaces for each chunk drawn, FillGrassFade and the records of the plants.
 //     a frame      GrassMoment: the time of the wind and who pushes the plants aside. PlanGrassLamps, once, with the main
 //                  view, and the blocks and records of its draws: a mirrored view reads the same picture of the lamps,
@@ -64,14 +65,15 @@ constexpr uint32_t LARGEST_GRASS_LAMP_PICTURE = 2048;
  * a guess. The others are ours.
  */
 struct GrassSettings {
-    /// How many times a cell of a chunk is drawn for plants, GRASS_FULL_DENSITY at most, counted by GRASS_DENSITY_STEP: a
+    /// How much of what is planted is drawn, GRASS_FULL_DENSITY for all of it, counted by GRASS_DENSITY_STEP: a
     /// number between two steps is the lower one. Under one step, 0 to 15: no grass at all, nothing planted, no picture, no
     /// step of the lamps, no draw.
     uint32_t groundEffectDensity = GRASS_FULL_DENSITY;
     /// How far from the eye plants are drawn. 0 or less: no grass at all.
     float groundEffectDist = 320.0f;
-    /// Where the plants start to fade, by a dither, up to groundEffectDist. Never past 0.85 of groundEffectDist, the rule
-    /// of the older client, so that the fade is never shorter than that; 0 or less: from the eye on.
+    /// Where the plants start to fade, by a dither, up to groundEffectDist; 0 or less: from the eye on. At
+    /// groundEffectDist or past it they end at once, on a line that shows: how long the fade is at least is the caller's
+    /// to hold.
     float groundEffectFade = 272.0f;
     /// The density of the chunks at groundEffectDist: from thinFrom on, a chunk takes fewer plants the farther it is.
     /// The same as groundEffectDensity or more: no thinning. Counted by GRASS_DENSITY_STEP as well; under one step the
@@ -141,20 +143,15 @@ struct GrassValues {
 };
 
 // ---------------------------------------------------------------------------------------------------------------
-// What grows where
+// The plants of a chunk
 // ---------------------------------------------------------------------------------------------------------------
 
+/// A chunk has this many cells across and down.
 constexpr uint32_t GRASS_CELLS = 8;
 constexpr uint32_t GRASS_CHUNK_VERTICES = 145;
-constexpr uint32_t GRASS_LAYERS = 16;
-constexpr uint32_t GRASS_DOODADS = 4;
 constexpr uint32_t GRASS_NO_MODEL = UINT32_MAX;
-/// A chunk has at most this many runs: one for each model of each effect of its layers.
-constexpr uint32_t GRASS_MAX_RUNS = GRASS_LAYERS * GRASS_DOODADS;
-/// The most plants an effect sets each time one of its cells is drawn: a greater number of the table is held to it.
-constexpr uint32_t GRASS_MOST_IN_A_DRAW = 64;
-/// So a chunk never has more plants than this.
-constexpr uint32_t GRASS_MAX_PLANTS = GRASS_FULL_DENSITY * GRASS_MOST_IN_A_DRAW;
+/// A chunk has at most this many doodads, so at most this many runs.
+constexpr uint32_t GRASS_MAX_RUNS = 64;
 /// The side of a chunk and of one of its cells, in the units of the world.
 constexpr float GRASS_CHUNK_SIDE = 100.0f / 3.0f;
 constexpr float GRASS_CELL_SIDE = GRASS_CHUNK_SIDE / 8.0f;
@@ -163,13 +160,10 @@ constexpr float GRASS_CELL_SIDE = GRASS_CHUNK_SIDE / 8.0f;
 constexpr uint32_t GRASS_LEANS_WITH_GROUND = 1;
 constexpr uint32_t GRASS_OWN_COLOUR = 2;
 
-/// A row of the table of ground doodads.
+/// A kind of plant.
 struct GrassDoodad {
-    /// False: the effect names no doodad here, or the table has no such row. Nothing is planted, and the sequence of the
-    /// chunk goes on as if.
-    bool known = false;
-    /// Any number the caller knows the model by; the runs of a chunk are by this number. GRASS_NO_MODEL: the row is known
-    /// and its model is not there: its plants take their turn in the sequence and are left out.
+    /// Any number the caller knows the model by; the runs of a chunk are by this number. GRASS_NO_MODEL: its model is not
+    /// there: its plants are left out, and every other one stays as it is, its phase in the wind as well.
     ///
     /// The vertices of a model carry the sway of its doodad (GrassVertex): two doodads that share a file and sway
     /// differently are two models here.
@@ -179,18 +173,6 @@ struct GrassDoodad {
     /// How far the plant is pushed aside by who walks through it: 0 to 4, since it is kept as a byte of a quarter of it.
     /// That quarter is a guess: the program takes a quarter of the byte again (see GrassMoment).
     float push = 1.0f;
-    /// The least and the greatest size, 0 to 2: a size is kept as a byte of half of it, and a greater one is held to 2.
-    float sizeLow = 1.0f;
-    float sizeHigh = 1.0f;
-};
-
-/// A row of the table of ground effects, with the rows of its four doodads.
-struct GrassEffect {
-    /// How many plants each time one of its cells is drawn. 0 is taken as 8.
-    uint32_t density = 0;
-    std::array<GrassDoodad, GRASS_DOODADS> doodads;
-    /// The share of each doodad, of any sum: percentages in the newer tables.
-    std::array<float, GRASS_DOODADS> weights = {};
 };
 
 /**
@@ -209,26 +191,48 @@ struct GrassChunk {
     std::span<const float> heights;
     /// As many colours, red, green and blue, 127 for a ground that changes nothing. Empty: all 127.
     std::span<const std::array<uint8_t, 3>> colours;
-    /// The layer whose effect grows in each cell, [row][column]: 0 to GRASS_LAYERS - 1.
-    std::array<std::array<uint8_t, GRASS_CELLS>, GRASS_CELLS> layers = {};
-    /// Bit column of byte row: the cell is a hole; the cell is left empty.
-    std::array<uint8_t, GRASS_CELLS> holes = {};
-    std::array<uint8_t, GRASS_CELLS> empty = {};
-    /// The effect of each layer. Null: none, or the layer does not exist.
-    std::array<const GrassEffect*, GRASS_LAYERS> effects = {};
+    /// What grows here, GRASS_MAX_RUNS at most: what is past them is not looked at.
+    std::span<const GrassDoodad> doodads;
 };
+
+/**
+ * A plant of a chunk, as the caller sets it. Its height, its normal and its colour are those of the triangle of ground
+ * under it, and are not given.
+ */
+struct GrassPlant {
+    /// The cell it stands in, 0 to GRASS_CELLS - 1: rows go down the world's x and columns down its y, from the corner.
+    uint8_t row = 0;
+    uint8_t column = 0;
+    /// Its number in GrassChunk::doodads.
+    uint8_t doodad = 0;
+    /// Every density above this one draws the plant, of GrassPlanting::density: 0 is the last to go. It never falls along
+    /// the list, and is under that density: a plant with a lower one than the plant before it is taken to have the same, one
+    /// that is too high the highest.
+    uint8_t density = 0;
+    /// Its place in the cell, along the rows and along the columns, 0 to GRASS_CELL_SIDE.
+    float down = 0.0f;
+    float across = 0.0f;
+    /// Its turn about the vertical, in radians, 0 to 2 pi.
+    float turn = 0.0f;
+    /// 0 to 2: a size is kept as a byte of half of it, and a greater one is held to 2.
+    float size = 1.0f;
+};
+
+/// Which way the ground under a place of a cell faces, one long, as PlantGrass gives it to a plant there: for a caller that
+/// plants no steep ground. All 0 for a cell that is not there and a chunk without all its heights.
+Vector3 GrassGroundNormal(const GrassChunk& chunk, uint32_t row, uint32_t column, float down, float across);
 
 /// What GrassPlanting::phaseStart is added to for a chunk: a number made from its column and row.
 uint32_t GrassChunkPhase(uint32_t column, uint32_t row);
 
 /// How a chunk is planted.
 struct GrassPlanting {
-    /// How many times a cell is drawn: GRASS_FULL_DENSITY, so that every lower setting is a part of what is planted.
-    /// Held under GRASS_FULL_DENSITY. The same for every chunk of a client.
+    /// The density the list of the caller is made for, held under GRASS_FULL_DENSITY: GRASS_FULL_DENSITY, so that every
+    /// lower setting is a part of what is planted. The same for every chunk of a caller. 0: nothing is planted.
     uint32_t density = GRASS_FULL_DENSITY;
-    /// The phase of a plant in the wind is made from its rank in its chunk, GrassChunkPhase of the chunk and this number:
-    /// left at 0 everywhere, two chunks still do not sway alike. A caller that wants a count of its own for a chunk
-    /// gives that count minus GrassChunkPhase.
+    /// The phase of a plant in the wind is made from its rank in the list of its chunk, GrassChunkPhase of the chunk and
+    /// this number: left at 0 everywhere, two chunks still do not sway alike. A caller that wants a count of its own for a
+    /// chunk gives that count minus GrassChunkPhase.
     uint32_t phaseStart = 0;
 };
 
@@ -297,7 +301,7 @@ constexpr uint32_t GRASS_DENSITY_STEP = GRASS_FULL_DENSITY / GRASS_DENSITY_STEPS
 /**
  * The plants of one model in a chunk: one draw of GrassRun::count copies from the copy GrassRun::first on.
  *
- * Inside a run the plants are in the order of the draws of cells, so a lower density is the start of the run: a plant
+ * Inside a run the plants are in the order of the caller's list, so a lower density is the start of the run: a plant
  * kept at a lower density stands exactly where it stands at the full one, and a setting or the distance changes a count.
  */
 struct GrassRun {
@@ -316,28 +320,23 @@ struct GrassPlanted {
     /// Written, or needed when there was not enough room.
     uint32_t plants = 0;
     uint32_t runs = 0;
-    /// How many plants took a turn in the sequence, those without a model included: what phaseStart of the next chunk
-    /// is, for a caller that wants one count over all its chunks.
-    uint32_t turns = 0;
 };
 
 /**
- * Plants a chunk. The same chunk gives the same bytes in every run and on every thread; nothing is kept and no memory is
- * taken beyond what is given and a few kilobytes of the stack. About 0.1 ms for a full chunk.
+ * Makes the plants of a chunk from the list of the caller: sorted in runs by model, set on the ground, turned and coloured.
+ * The same list gives the same bytes in every run and on every thread; nothing is kept and no memory is taken beyond what
+ * is given and a few kilobytes of the stack.
  *
- * One random sequence a chunk, started from its column and row, as the older client does: the density times, a cell of
- * the 8 by 8 is drawn, and as many plants as its effect says are set in it, each on the triangle of ground under it. A
- * triangle steeper than a normal of 0.4 stays bare. Each plant is of one of the four doodads of the effect, by their
- * shares, turned by any angle, of a size between the two of its doodad.
+ * A plant that is in no cell of the chunk, or whose doodad is not there or has no model, is left out, and keeps its rank in
+ * the count of the phases.
  *
- * This is the rule of the older client: where the newer one sets each plant is not known. And the shares are spread over
- * a table of 100 places, which is deduced from the newer tables giving them as percentages, not read in any client.
- *
- * @param plants  room for the plants, GRASS_MAX_PLANTS at most; ordered by run
+ * @param list    a plant of a low GrassPlant::density first; a good list spreads those of each density over the whole chunk
+ * @param plants  room for the plants, as many as @p list has at most; ordered by run
  * @param runs    room for GRASS_MAX_RUNS runs; in the order of their model numbers
  * @return false, with nothing written and what is needed in @p planted, when there is not enough room
  */
-bool PlantGrass(const GrassChunk& chunk, const GrassPlanting& planting, std::span<GrassInstance> plants, std::span<GrassRun> runs, GrassPlanted& planted);
+bool PlantGrass(const GrassChunk& chunk, std::span<const GrassPlant> list, const GrassPlanting& planting, std::span<GrassInstance> plants, std::span<GrassRun> runs,
+    GrassPlanted& planted);
 
 // ---------------------------------------------------------------------------------------------------------------
 // The programs of the plants
