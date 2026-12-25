@@ -42,7 +42,7 @@
 #include "game/app/LoadingScreen.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/ui/abilities/SpellBookFrame.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/world/World.h"
@@ -456,10 +456,10 @@ BOOL IsStillLoading() {
         return 1;
     }
 
-    CGGameObject_C* transport = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(WOWGUID{ player->GetTransportGUID() }, TYPE_GAMEOBJECT, __FILE__, __LINE__));
+    GameObject transport = GameObject::Find(WOWGUID{ player->GetTransportGUID() });
 
     if (transport) {
-        CMapBaseObj* object = transport->GetBaseObject()->GetMapObjectTransportID();
+        CMapBaseObj* object = GameObjects::GetMapObject(transport);
 
         if (!object || !World::ObjectIsDrawable(object)) {
             return 1;
@@ -1136,10 +1136,10 @@ void LoadingScreenEnableShip(uint32_t transportEntry, int32_t transportMap, int3
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        CGGameObject_C* transport = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(WOWGUID{ player->GetTransportGUID() }, TYPE_GAMEOBJECT, __FILE__, __LINE__));
+        GameObject transport = GameObject::Find(WOWGUID{ player->GetTransportGUID() });
 
-        if (transport && transport->m_obj->m_entryID == transportEntry) {
-            uint32_t path = transport->GetPropertyValue(CGameObjectDef::GetPropNum(transport->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_TAXIPATHID));
+        if (transport && transport.Entry() == transportEntry) {
+            uint32_t path = GameObjects::GetProperty(transport, CGameObjectDef::PROPERTY_ID::PROP_TAXIPATHID);
             uint32_t leg = s_shipInfo.FindLeg(&g_taxiPathNodeDB, path, transportMap);
 
             if (!InitializeSpline(path, leg) || !LoadDynamicBackground()) {
@@ -1159,10 +1159,10 @@ void LoadingScreenEnableShipLeg(int32_t entryId, uint32_t leg) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        CGGameObject_C* transport = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(WOWGUID{ player->GetTransportGUID() }, TYPE_GAMEOBJECT, __FILE__, __LINE__));
+        GameObject transport = GameObject::Find(WOWGUID{ player->GetTransportGUID() });
 
-        if (transport && transport->m_obj->m_entryID == entryId) {
-            uint32_t path = transport->GetPropertyValue(CGameObjectDef::GetPropNum(transport->m_gameObject->m_typeID, CGameObjectDef::PROPERTY_ID::PROP_TAXIPATHID));
+        if (transport && static_cast<int32_t>(transport.Entry()) == entryId) {
+            uint32_t path = GameObjects::GetProperty(transport, CGameObjectDef::PROPERTY_ID::PROP_TAXIPATHID);
 
             if (!InitializeSpline(path, leg) || !LoadDynamicBackground()) {
                 ClearDynamicData();

@@ -25,7 +25,7 @@
 #include "game/data/tables/CreatureLooks.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Object_C.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/Unit_C.h"
@@ -508,8 +508,8 @@ bool ClientModelLoaded(uint64_t guid) {
 }
 
 int32_t ClientDisplayState(uint64_t guid) {
-    CGObject_C* object = FindObject(guid);
-    return object && object->m_typeId == ID_GAMEOBJECT ? static_cast<CGGameObject_C*>(object)->m_displayState : -1;
+    GameObject object = GameObject::Find(WOWGUID{ guid });
+    return object ? GameObjects::GetDisplayState(object) : -1;
 }
 
 bool ClientDead(uint64_t guid) {
@@ -589,7 +589,7 @@ void Script::When(const char* text, std::function<bool()> test, uint32_t timeout
 
 static ArgumentEntry s_list("list");
 
-void StepsEnterWorld(Script& script) {
+void StepsLogin(Script& script) {
     script.When("the login screen is there: log in", AtLogin, 120000, [] {
         LinkInstallLogin();
 
@@ -601,6 +601,14 @@ void StepsEnterWorld(Script& script) {
         CGlueMgr::m_acceptedEULA = 1;
         RunLua("DefaultServerLogin('SCRIPT', 'x')");
     });
+}
+
+void StepsEnterWorld(Script& script) {
+    StepsLogin(script);
+    StepsEnterWorldFromList(script);
+}
+
+void StepsEnterWorldFromList(Script& script) {
     if (const uint32_t stay = atoi(Option("list", "0"))) {
         script.When("the character list is there: stay", AtCharacterList, 60000, [] {
             RunLua("SelectCharacter(1)");

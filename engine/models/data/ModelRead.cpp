@@ -1,4 +1,5 @@
 #include "engine/models/data/ModelRead.h"
+#include <cmath>
 #include "engine/models/data/ModelReadParts.h"
 
 // See ModelRead.h: which reader a file goes to, and the readers of the small files.
@@ -154,9 +155,26 @@ std::unique_ptr<BoneSetData> ReadBoneSet(Bytes file, ReadReport& report, ModelRe
 
     constexpr size_t MATRIX_SIZE = 16 * sizeof(float);
 
-    if (bones.size() / 2 != matrices.size() / MATRIX_SIZE) {
+    // A file cut after its version has neither: that is damage too, not a set that moves nothing.
+    if (bones.size() < 2 || bones.size() / 2 != matrices.size() / MATRIX_SIZE) {
         report.Refuse("bone set: " + std::to_string(bones.size() / 2) + " bones and " + std::to_string(matrices.size() / MATRIX_SIZE) + " matrices");
         return nullptr;
+    }
+
+    for (size_t i = 0; i < bones.size() / 2; i++) {
+        if (i && Load<uint16_t>(bones, 2 * i) <= Load<uint16_t>(bones, 2 * i - 2)) {
+            report.Refuse("bone set: bone " + std::to_string(Load<uint16_t>(bones, 2 * i)) + " is named twice, or out of its order");
+            return nullptr;
+        }
+
+        for (size_t place = 0; place < 16; place++) {
+            const float value = Load<float>(matrices, i * MATRIX_SIZE + place * sizeof(float));
+
+            if (!std::isfinite(value) || (place % 4 == 3 && value != (place == 15 ? 1.0f : 0.0f))) {
+                report.Refuse("bone set: the matrix of bone " + std::to_string(Load<uint16_t>(bones, 2 * i)) + " is not one that moves, turns and scales");
+                return nullptr;
+            }
+        }
     }
 
     return ReadGuarded(report, "bone set", [&] {

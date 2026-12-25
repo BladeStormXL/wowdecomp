@@ -70,7 +70,7 @@ enum WORLD_QUERY_FLAGS : uint32_t {
     WORLD_QUERY_UNKNOWN_0x2000          = 0x00002000u,
     // World::GetFacets keeps facets with normal z >= cos(50 deg); WMO faces with SMOPoly 0x40 are skipped.
     WORLD_QUERY_WALKABLE_ONLY           = 0x00004000u,
-    // Ghost movement: CGGameObject_C::IsCollidable rejects doors (gameobject type 0).
+    // Ghost movement: a game object that is a door does not stop it (gameobject type 0).
     WORLD_QUERY_IGNORE_DOORS            = 0x00008000u,
     // Liquids are tested only when the type has LIQUID_TYPE_FLAG_WATER_WALKING, unless WORLD_QUERY_LIQUID is also set.
     WORLD_QUERY_WATER_WALK_LIQUID       = 0x00010000u,

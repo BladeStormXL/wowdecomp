@@ -72,7 +72,7 @@
 #include "game/entities/objects/Object.h"
 #include "game/entities/corpses/Corpses.h"
 #include "game/entities/effects/Effect_C.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/effects/Missile_C.h"
 #include "game/entities/movement/Movement_C.h"

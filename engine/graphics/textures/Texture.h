@@ -151,6 +151,8 @@ HTEXTURE TextureCacheGetTexture(const char* fileName);
 uint32_t TextureCalcGxTexSize(EGxTexFormat format, uint32_t width, uint32_t height, EGxTexFilter filter);
 int32_t TextureCalcMipCount(uint32_t width, uint32_t height);
 int32_t TextureCanUpdate(HTEXTURE texture);
+/** Gives back a texture that was asked for or duplicated: the last one to do so frees it. */
+void TextureClose(HTEXTURE texture);
 void TextureComputeLoadProgress(HTEXTURE texture, int64_t& loaded, int64_t& total);
 HTEXTURE TextureCreate(const char* fileName, CGxTexFlags texFlags, CStatus* status, uint32_t flags);
 HTEXTURE TextureCreate(EGxTexTarget target, uint32_t width, uint32_t height, uint32_t depth, EGxTexFormat format, EGxTexFormat dataFormat, CGxTexFlags texFlags, void* userArg, GxTexUserFunc userFunc, const char* name, int32_t defaultFilter);

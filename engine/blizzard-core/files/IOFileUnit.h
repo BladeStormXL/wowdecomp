@@ -19,7 +19,7 @@ class IOFileUnit : public IOUnitWithIdentifier<'file'> {
     bool Close() override;
 
     IOFileUnit(Blizzard::File::StreamRecord* stream, bool ownsMemory);
-    bool ReadNative(uint32_t offset, const char* path, void* buffer, uint32_t count, uint32_t* bytesRead);
+    bool ReadNative(int64_t offset, const char* path, void* buffer, uint32_t count, uint32_t* bytesRead);
 };
 
 class IOUnbufferedFileUnit : public IOFileUnit {

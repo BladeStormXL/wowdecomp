@@ -11,6 +11,7 @@
 #include "engine/formats/names/FileNames.h"
 #include "engine/services/WorldFileNames.h"
 #include "game/data/db/DBClient.h"
+#include "game/data/tables/CharacterLooks.h"
 #include "game/data/tables/ClientTables.h"
 #include "game/data/tables/CreatureLooks.h"
 #include "game/entities/units/Types.h"
@@ -311,14 +312,31 @@ static void CheckRows() {
         first ? first.display->id : 0);
     std::vector<int32_t> wrongLooks, wrongStock, noModelFile, noTexture;
     std::map<uint32_t, uint32_t> modelsOnlyNewer;
+    // The looks of the races, by the id the 3.3.5 file of races gives them, while the setting shows their newer models.
+    std::map<int32_t, const CreatureDisplayRow*> raceLooks;
+
+    for (int32_t i = 0; i < g_chrRacesDB.GetNumRecords(); i++) {
+        const ChrRacesRec* race = g_chrRacesDB.GetRecordByIndex(i);
+
+        for (uint32_t sex = 0; sex < 2; sex++) {
+            const int32_t id = sex ? race->m_FemaleDisplayId : race->m_MaleDisplayId;
+            const CharacterModelRow* model = CharacterLooks::Find(race->m_ID, sex);
+
+            if (model && CharacterLooks::DisplayOfRace(static_cast<uint32_t>(id))) {
+                raceLooks.emplace(id, g_creatureDisplayTable.FindOf(SourceKind::Modern, model->displayId));
+            }
+        }
+    }
 
     for (const int32_t id : ids) {
         const CreatureDisplayRow* newer = g_creatureDisplayTable.FindOf(SourceKind::Modern, static_cast<uint32_t>(id));
         const CreatureDisplayRow* stock = g_creatureDisplayTable.FindOf(SourceKind::Stock, static_cast<uint32_t>(id));
         CreatureLook expected;
 
-        if (newer && !newer->extendedDisplayInfoId && !(stock && stock->extendedDisplayInfoId)) {
+        if (newer ? newer->extendedDisplayInfoId ? CreatureLooks::ExtraOf(newer) != nullptr : !(stock && stock->extendedDisplayInfoId) : false) {
             expected = { newer, ExpectedModel(*newer, true) };
+        } else if (const auto race = raceLooks.find(id); !newer && race != raceLooks.end() && race->second) {
+            expected = { race->second, ExpectedModel(*race->second, true) };
         }
 
         if (!expected && stock) {
@@ -361,14 +379,22 @@ static void CheckRows() {
             modelsOnlyNewer[found.model->id]++;
         }
 
-        // What only the 3.3.5 files say is asked from the 3.3.5 rows: the row itself, or the one of the same id.
+        // What only the 3.3.5 files say is asked from the 3.3.5 rows: the row itself, the one of the same id, or for the
+        // body of a race the look the 3.3.5 file of races gives it.
+        const CreatureDisplayRow* expectedStock = newerLook ? stock : found.display;
+
+        if (const CharacterModelRow* character = expectedStock ? nullptr : CharacterLooks::OfBody(found.model)) {
+            const auto race = std::find_if(raceLooks.begin(), raceLooks.end(), [character](const auto& one) { return one.second && one.second->id == character->displayId; });
+            expectedStock = race != raceLooks.end() ? g_creatureDisplayTable.FindOf(SourceKind::Stock, static_cast<uint32_t>(race->first)) : nullptr;
+        }
+
         const CreatureDisplayRow* stockDisplay = CreatureLooks::Stock(found.display);
         const CreatureModelRow* stockModel = CreatureLooks::Stock(found.display, found.model);
-        const CreatureModelRow* expectedStockModel = !newerModel ? found.model : stock && g_creatureModelTable.FindOf(SourceKind::Stock, stock->modelId) ? g_creatureModelTable.FindOf(SourceKind::Stock, stock->modelId)
+        const CreatureModelRow* expectedStockModel = !newerModel ? found.model : expectedStock && g_creatureModelTable.FindOf(SourceKind::Stock, expectedStock->modelId) ? g_creatureModelTable.FindOf(SourceKind::Stock, expectedStock->modelId)
             : g_creatureModelTable.FindOf(SourceKind::Stock, found.model->id);
         stockRows += stockDisplay ? 1 : 0;
 
-        if (stockDisplay != (newerLook ? stock : found.display) || stockModel != expectedStockModel) {
+        if (stockDisplay != expectedStock || stockModel != expectedStockModel) {
             wrongStock.push_back(id);
         }
 

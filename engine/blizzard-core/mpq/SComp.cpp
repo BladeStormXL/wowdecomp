@@ -59,6 +59,12 @@ int32_t System_SComp::RLEZeroDecompress(void* dest, uint32_t* destSize, const vo
     }
 
     uint32_t remaining = (input[0] << 24) | (input[1] << 16) | (input[2] << 8) | input[3];
+
+    // The size comes from the file: it may be more than the room there is.
+    if (remaining > *destSize) {
+        return 0;
+    }
+
     *destSize = remaining;
     input += 4;
 
@@ -73,6 +79,11 @@ int32_t System_SComp::RLEZeroDecompress(void* dest, uint32_t* destSize, const vo
         } else {
             count = (control & 0x7F) + 1;
             count = count >= remaining ? remaining : count;
+
+            if (count > static_cast<size_t>(end - input)) {
+                return 0;
+            }
+
             memcpy(output, input, count);
             input += count;
         }
@@ -236,23 +247,49 @@ int32_t System_SComp::LzmaDecompress(void* dest, uint32_t* destSize, const void*
 
 unsigned int System_SComp::PkwareBufferRead(void* param, unsigned char** buffer) {
     PkwareBuffer* pkware = static_cast<PkwareBuffer*>(param);
+    const uint32_t size = pkware->m_inputSize;
     *buffer = const_cast<unsigned char*>(pkware->m_input);
-    return pkware->m_inputSize;
+    // All of it is given at once: when more is asked for, the data was cut short.
+    pkware->m_inputSize = 0;
+    return size;
 }
 
 int System_SComp::PkwareBufferWrite(void* param, unsigned char* data, unsigned int size) {
     PkwareBuffer* pkware = static_cast<PkwareBuffer*>(param);
+
+    if (size > pkware->m_outputSize - pkware->m_outputPos) {
+        return 1;
+    }
+
     memcpy(pkware->m_output + pkware->m_outputPos, data, size);
     pkware->m_outputPos += size;
     return 0;
 }
 
 int32_t System_SComp::PkwareDecompress(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize) {
+    // The reader builds its tables the first time it runs, and several threads may come here at once.
+    [[maybe_unused]] static const bool tablesBuilt = [] {
+        PkwareBuffer nothing = {};
+        blast(PkwareBufferRead, &nothing, PkwareBufferWrite, &nothing, nullptr, nullptr);
+        return true;
+    }();
+
+    uint8_t* output = static_cast<uint8_t*>(dest);
+    const uint8_t* input = static_cast<const uint8_t*>(source);
+    Blizzard::Memory::TempBuffer<uint8_t, 0x4000> scratch(0);
+
+    // The output is written before the last of the input is read: the two may not share their memory.
+    if (output + *destSize > input && input + sourceSize > output) {
+        scratch.Resize(sourceSize);
+        memcpy(scratch.m_data, input, sourceSize);
+        input = scratch.m_data;
+    }
+
     PkwareBuffer buffer;
-    buffer.m_output = static_cast<uint8_t*>(dest);
+    buffer.m_output = output;
     buffer.m_outputPos = 0;
     buffer.m_outputSize = *destSize;
-    buffer.m_input = static_cast<const uint8_t*>(source);
+    buffer.m_input = input;
     buffer.m_inputSize = sourceSize;
 
     if (blast(PkwareBufferRead, &buffer, PkwareBufferWrite, &buffer, nullptr, nullptr)) {

@@ -76,6 +76,7 @@ namespace Ecs {
         BOX_BAG,        // the slots of a bag: every bag has one, from its birth
         BOX_DYNAMIC_OBJECT, // what the client keeps of what a spell leaves on the ground: every dynamic object has one, from its birth
         BOX_CORPSE,     // what the client keeps of a corpse: every corpse has one, from its birth
+        BOX_GAME_OBJECT, // what the client keeps of a game object: every game object has one, from its birth
         NUM_BOXES
     };
 

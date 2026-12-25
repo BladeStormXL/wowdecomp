@@ -2,6 +2,7 @@
 #include <chrono>
 #include <cstddef>
 #include "engine/base/Profile.h"
+#include "game/data/tables/CharacterLooks.h"
 #include "game/data/tables/CreatureLooks.h"
 #include "game/data/Types.h"
 #include <cstdint>
@@ -9,8 +10,10 @@
 #include <cstring>
 #include <emmintrin.h>
 #include <new>
+#include <utility>
 #include <typeinfo>
 #include <malloc.h>
+#include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "engine/base/Handle.h"
 #include "engine/base/ObjectAlloc.h"
@@ -25,6 +28,8 @@
 #include "engine/graphics/device/Gx.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/M2Shared.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/platform/Path.h"
 #include "engine/platform/Processor.h"
 #include "engine/platform/System.h"
@@ -36,6 +41,8 @@
 #include "engine/math/CImVector.h"
 #include "engine/math/crandom.h"
 #include "game/entities/appearance/ComponentUtils.h"
+#include "game/entities/appearance/CharacterSheet.h"
+#include "game/entities/appearance/NewerCharacter.h"
 #include "game/entities/appearance/TextureCache.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/CharHairGeosetsRec.h"
@@ -213,7 +220,7 @@ HTEXTURECACHE CCharacterComponent::LoadItemComponentTexture(const ItemDisplayInf
     return TextureCacheCreateTexture(s_path);
 }
 
-static void CompressBlockSSE(const uint8_t* src, uint32_t stride, uint32_t* out) {
+void CompressBlockSSE(const uint8_t* src, uint32_t stride, uint32_t* out) {
     const __m128i zero = _mm_setzero_si128();
     const __m128 scale = _mm_set1_ps(1.0f / 255.0f);
 
@@ -1132,10 +1139,14 @@ void CComponentRequest::DestroyCachedTextures() {
     this->m_layerCount = 0;
 }
 
-inline void CCharacterComponent::InvalidateComponentRequest() {
+void CCharacterComponent::InvalidateComponentRequest() {
     if (this->m_componentRequest) {
         this->m_componentRequest->m_flags &= ~CComponentRequest::REQUEST_FLAGS::IN_USE;
         this->m_componentRequest = nullptr;
+    }
+
+    if (this->m_newer) {
+        this->m_newer->asked = false;
     }
 
     this->m_flags &= ~FLAGS::UNKNOWN_8;
@@ -1331,6 +1342,17 @@ static void ComputeMipLevels(MipBits* src, MipBits* dst) {
 void CCharacterComponent::ValidateComponentData(ComponentData* data, COMPONENT_CONTEXT context) {
     STORM_ASSERT(data);
 
+    // A creature of the newer files has choices, and its race may have no row in the 3.3.5 files.
+    if (data->creature) {
+        return;
+    }
+
+    // What a character with a newer model may look like is said by the newer files, everywhere by the same rule. Only a
+    // character that is being made keeps to the numbers of the 3.3.5 files, those a server takes.
+    if (context != COMPONENT_CONTEXT_0 && CharacterLooks::OfBody(data->body)) {
+        return;
+    }
+
     CharacterPreferences& prefs = data->preferences;
     COMPONENT_SELECTION selection = GetSelectionFromContext(context, prefs.m_classId);
 
@@ -1510,6 +1532,12 @@ void CCharacterComponent::LoadBaseVariation(CHARTEXTUREVARIATIONS variation, uin
 }
 
 void CCharacterComponent::SetHairColor(int32_t hairColorID, bool loadHair, const char* debug) {
+    if (this->m_newer) {
+        this->m_data.preferences.m_hairColorId = hairColorID;
+        this->ChangeNewer();
+        return;
+    }
+
     if (!ComponentValidateBase(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_HAIR, this->m_data.preferences.m_hairStyleId, hairColorID)) {
         return;
     }
@@ -1537,6 +1565,12 @@ void CCharacterComponent::SetHairColor(int32_t hairColorID, bool loadHair, const
 }
 
 void CCharacterComponent::SetHairStyle(int32_t hairStyleID, const char* debug) {
+    if (this->m_newer) {
+        this->m_data.preferences.m_hairStyleId = hairStyleID;
+        this->ChangeNewer();
+        return;
+    }
+
     if (!ComponentValidateBase(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_HAIR, hairStyleID, this->m_data.preferences.m_hairColorId)) {
         return;
     }
@@ -1555,6 +1589,12 @@ void CCharacterComponent::SetHairStyle(int32_t hairStyleID, const char* debug) {
 }
 
 void CCharacterComponent::SetFace(int32_t faceID, bool loadHair, const char* debug) {
+    if (this->m_newer) {
+        this->m_data.preferences.m_faceId = faceID;
+        this->ChangeNewer();
+        return;
+    }
+
     if (this->m_data.flags & ComponentData::DATA_FLAGS::NPC_SKIN) {
         return;
     }
@@ -1583,6 +1623,12 @@ void CCharacterComponent::SetFace(int32_t faceID, bool loadHair, const char* deb
 }
 
 void CCharacterComponent::SetBeardStyle(int32_t facialHairID, bool loadVariation, const char* debug) {
+    if (this->m_newer) {
+        this->m_data.preferences.m_facialHairId = facialHairID;
+        this->ChangeNewer();
+        return;
+    }
+
     if (facialHairID < 0 || facialHairID > static_cast<int32_t>(CCharacterComponent::s_characterFacialHairStylesList[this->m_data.preferences.m_raceID * 2 + this->m_data.preferences.m_sexID])) {
         return;
     }
@@ -1617,6 +1663,11 @@ void CCharacterComponent::SetBeardStyle(int32_t facialHairID, bool loadVariation
 
 void CCharacterComponent::SetSkinColor(int32_t skinID, bool loadHair, bool renderAll, const char* debug) {
     this->m_data.preferences.m_skinID = skinID;
+
+    if (this->m_newer) {
+        this->ChangeNewer();
+        return;
+    }
 
     if ((this->m_data.flags & ComponentData::DATA_FLAGS::NPC_SKIN) || !ComponentValidateBase(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_SKIN, 0, skinID)) {
         return;
@@ -3161,8 +3212,31 @@ static bool __stdcall ItemDisplayHasGeosetGroup(uint32_t displayID, int32_t grou
     return g_itemDisplayInfoDB.GetRecord(displayID, &rec) && rec.m_geosetGroup[group];
 }
 
+bool CCharacterComponent::CanWear(int32_t geoset) const {
+    // The meshes of a newer model are shown once it is read: ShowNewerGeosets.
+    return !this->m_newer || std::ranges::any_of(this->m_data.model2->m_shared->GetSkin()->sections, [geoset](const ModelSection& section) { return section.id == geoset; });
+}
+
+void CCharacterComponent::WearGeoset(int32_t geoset) {
+    if (!this->CanWear(geoset)) {
+        return;
+    }
+
+    if (this->m_newer) {
+        const int32_t group = geoset - geoset % CHARACTER_GEOSET_ID::GROUP_SIZE;
+        this->m_data.model2->SetGeometryVisible(group, group + CHARACTER_GEOSET_ID::LAST_VARIANT, 0);
+    }
+
+    this->m_data.model2->SetGeometryVisible(geoset, geoset, 1);
+}
 
 void CCharacterComponent::GeosRenderPrep() {
+    if (this->m_newer) {
+        this->ShowNewerGeosets();
+        this->m_flags &= ~FLAGS::GEOSETS_DIRTY;
+        return;
+    }
+
     bool eyeGlow = false;
 
     if (this->m_data.preferences.m_classId == CLASS_DEATH_KNIGHT) {
@@ -3190,13 +3264,19 @@ void CCharacterComponent::GeosRenderPrep() {
     // A newer file of a race may have no hair at all: a bare scalp closes the head, which has no top of its own.
     model->ReplaceMissingGeometry(this->m_data.geosets[CHARGEOSET_HAIR], CHARACTER_GEOSET_ID::HAIR_DEFAULT);
 
+    this->DressGeosets();
+    this->m_data.model2->OptimizeVisibleGeometry();
+    this->m_flags &= ~FLAGS::GEOSETS_DIRTY;
+}
+
+void CCharacterComponent::DressGeosets() {
     ItemDisplayInfoRec rec;
 
-    if (this->m_itemDisplayID[ITEMSLOT_GLOVES] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_GLOVES], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
+    if (this->m_itemDisplayID[ITEMSLOT_GLOVES] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_GLOVES], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] && this->CanWear(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::GLOVE_DEFAULT)) {
         this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::GLOVE_DEFAULT, CHARACTER_GEOSET_ID::GLOVE_LAST, 0);
-        this->m_data.model2->SetGeometryVisible(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::GLOVE_DEFAULT, rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::GLOVE_DEFAULT, 1);
+        this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::GLOVE_DEFAULT);
     } else if (this->m_itemDisplayID[ITEMSLOT_CHEST] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_CHEST], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
-        this->m_data.model2->SetGeometryVisible(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::SLEEVES_DEFAULT, rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::SLEEVES_DEFAULT, 1);
+        this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::SLEEVES_DEFAULT);
     }
 
     int32_t layer;
@@ -3208,79 +3288,76 @@ void CCharacterComponent::GeosRenderPrep() {
     }
 
     if (layer >= 7 && this->m_itemDisplayID[ITEMSLOT_SHIRT] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_SHIRT], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
-        this->m_data.model2->SetGeometryVisible(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::SLEEVES_DEFAULT, rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::SLEEVES_DEFAULT, 1);
+        this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::SLEEVES_DEFAULT);
     }
 
     bool robe = false;
     bool dress = false;
     bool tabard = false;
 
-    if (this->m_itemDisplayID[ITEMSLOT_CHEST] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_CHEST], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE]) {
+    if (this->m_itemDisplayID[ITEMSLOT_CHEST] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_CHEST], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] && this->CanWear(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] + CHARACTER_GEOSET_ID::ROBE_DEFAULT)) {
         this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::BOOT_DEFAULT, CHARACTER_GEOSET_ID::BOOT_LAST, 0);
         this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::PANTS_VARIANT_2, CHARACTER_GEOSET_ID::PANTS_LAST, 0);
         this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::PANTDOUBLET_BASE, CHARACTER_GEOSET_ID::PANTDOUBLET_LAST, 0);
         this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::ROBE_BASE, CHARACTER_GEOSET_ID::ROBE_LAST, 0);
-        this->m_data.model2->SetGeometryVisible(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] + CHARACTER_GEOSET_ID::ROBE_DEFAULT, rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] + CHARACTER_GEOSET_ID::ROBE_DEFAULT, 1);
+        this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] + CHARACTER_GEOSET_ID::ROBE_DEFAULT);
         robe = true;
-    } else if (this->m_itemDisplayID[ITEMSLOT_PANTS] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_PANTS], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] && !(this->m_flags & FLAGS::HIDE_PANTS_AND_BELT)) {
+    } else if (this->m_itemDisplayID[ITEMSLOT_PANTS] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_PANTS], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] && !(this->m_flags & FLAGS::HIDE_PANTS_AND_BELT) && this->CanWear(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] + CHARACTER_GEOSET_ID::ROBE_DEFAULT)) {
         this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::BOOT_DEFAULT, CHARACTER_GEOSET_ID::BOOT_LAST, 0);
         this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::PANTS_VARIANT_2, CHARACTER_GEOSET_ID::PANTS_LAST, 0);
         this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::PANTDOUBLET_BASE, CHARACTER_GEOSET_ID::PANTDOUBLET_LAST, 0);
         this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::ROBE_BASE, CHARACTER_GEOSET_ID::ROBE_LAST, 0);
-        this->m_data.model2->SetGeometryVisible(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] + CHARACTER_GEOSET_ID::ROBE_DEFAULT, rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] + CHARACTER_GEOSET_ID::ROBE_DEFAULT, 1);
+        this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] + CHARACTER_GEOSET_ID::ROBE_DEFAULT);
         dress = true;
     } else {
-        if (this->m_itemDisplayID[ITEMSLOT_BOOTS] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_BOOTS], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
+        if (this->m_itemDisplayID[ITEMSLOT_BOOTS] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_BOOTS], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] && this->CanWear(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::BOOT_DEFAULT)) {
             this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::BOOT_DEFAULT, CHARACTER_GEOSET_ID::BOOT_LAST, 0);
-            this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::PANTS_DEFAULT, CHARACTER_GEOSET_ID::PANTS_DEFAULT, 1);
-            this->m_data.model2->SetGeometryVisible(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::BOOT_DEFAULT, rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::BOOT_DEFAULT, 1);
+            this->WearGeoset(CHARACTER_GEOSET_ID::PANTS_DEFAULT);
+            this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::BOOT_DEFAULT);
         } else if (this->m_itemDisplayID[ITEMSLOT_PANTS] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_PANTS], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::SECONDARY] && !(this->m_flags & FLAGS::HIDE_PANTS_AND_BELT)) {
-            this->m_data.model2->SetGeometryVisible(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::SECONDARY] + CHARACTER_GEOSET_ID::PANTS_DEFAULT, rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::SECONDARY] + CHARACTER_GEOSET_ID::PANTS_DEFAULT, 1);
+            this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::SECONDARY] + CHARACTER_GEOSET_ID::PANTS_DEFAULT);
         } else {
-            this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::PANTS_DEFAULT, CHARACTER_GEOSET_ID::PANTS_DEFAULT, 1);
+            this->WearGeoset(CHARACTER_GEOSET_ID::PANTS_DEFAULT);
         }
 
         if (this->m_itemDisplayID[ITEMSLOT_TABARD] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_TABARD], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
-            this->m_data.model2->SetGeometryVisible(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::TABARD_DEFAULT, rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::TABARD_DEFAULT, 1);
+            this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::TABARD_DEFAULT);
             tabard = true;
         }
     }
 
     if (this->m_flags & FLAGS::TABARD_PREVIEW) {
-        this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::TABARD_DEFAULT, CHARACTER_GEOSET_ID::TABARD_DEFAULT, 1);
+        this->WearGeoset(CHARACTER_GEOSET_ID::TABARD_DEFAULT);
 
         if (!robe && !dress) {
-            this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::TABARD_VARIANT_2, CHARACTER_GEOSET_ID::TABARD_VARIANT_2, 1);
+            this->WearGeoset(CHARACTER_GEOSET_ID::TABARD_VARIANT_2);
         }
     }
 
     if (!robe) {
         if (!tabard && this->m_itemDisplayID[ITEMSLOT_SHIRT] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_SHIRT], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::SECONDARY]) {
-            this->m_data.model2->SetGeometryVisible(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::SECONDARY] + CHARACTER_GEOSET_ID::DOUBLET_DEFAULT, rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::SECONDARY] + CHARACTER_GEOSET_ID::DOUBLET_DEFAULT, 1);
+            this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::SECONDARY] + CHARACTER_GEOSET_ID::DOUBLET_DEFAULT);
         }
 
-        if (!(this->m_flags & FLAGS::HIDE_PANTS_AND_BELT) && this->m_itemDisplayID[ITEMSLOT_PANTS] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_PANTS], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
+        if (!(this->m_flags & FLAGS::HIDE_PANTS_AND_BELT) && this->m_itemDisplayID[ITEMSLOT_PANTS] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_PANTS], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] && this->CanWear(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::PANTDOUBLET_DEFAULT)) {
             if (rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] > 2) {
                 this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::ROBE_BASE, CHARACTER_GEOSET_ID::ROBE_LAST, 0);
-                this->m_data.model2->SetGeometryVisible(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::PANTDOUBLET_DEFAULT, rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::PANTDOUBLET_DEFAULT, 1);
+                this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::PANTDOUBLET_DEFAULT);
             } else if (!tabard) {
-                this->m_data.model2->SetGeometryVisible(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::PANTDOUBLET_DEFAULT, rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::PANTDOUBLET_DEFAULT, 1);
+                this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::PANTDOUBLET_DEFAULT);
             }
         }
     }
 
-    if (this->m_itemDisplayID[ITEMSLOT_CAPE] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_CAPE], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
+    if (this->m_itemDisplayID[ITEMSLOT_CAPE] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_CAPE], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] && this->CanWear(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::CAPE_DEFAULT)) {
         this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::CAPE_BASE, CHARACTER_GEOSET_ID::CAPE_LAST, 0);
-        this->m_data.model2->SetGeometryVisible(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::CAPE_DEFAULT, rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::CAPE_DEFAULT, 1);
+        this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::CAPE_DEFAULT);
     }
 
-    if (this->m_itemDisplayID[ITEMSLOT_BELT] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_BELT], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
+    if (this->m_itemDisplayID[ITEMSLOT_BELT] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_BELT], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] && this->CanWear(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::BELT_DEFAULT)) {
         this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::BELT_BASE, CHARACTER_GEOSET_ID::BELT_LAST, 0);
-        this->m_data.model2->SetGeometryVisible(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::BELT_DEFAULT, rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::BELT_DEFAULT, 1);
+        this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::BELT_DEFAULT);
     }
-
-    this->m_data.model2->OptimizeVisibleGeometry();
-    this->m_flags &= ~FLAGS::GEOSETS_DIRTY;
 }
 
 void CCharacterComponent::PrepSections() {
@@ -3850,7 +3927,7 @@ void CCharacterComponent::ComputeLoadProgress(int64_t& local, int64_t& total) {
 
     total += 0x2000;
 
-    if (!this->m_link.m_next && this->m_baseTexture && !(this->m_dirtySections | -static_cast<int32_t>(this->m_flags & FLAGS::TEXTURES_DIRTY))) {
+    if (!this->m_link.m_next && this->GetBaseTexture() && !(this->m_dirtySections | -static_cast<int32_t>(this->m_flags & FLAGS::TEXTURES_DIRTY))) {
         local += 0x2000;
     }
 }
@@ -3907,6 +3984,8 @@ CCharacterComponent::CCharacterComponent() {
 }
 
 CCharacterComponent::~CCharacterComponent() {
+    CharacterChoices::Leave(*this);
+
     if (this->m_componentRequest) {
         this->m_componentRequest->m_flags &= ~CComponentRequest::REQUEST_FLAGS::IN_USE;
         this->m_componentRequest = nullptr;
@@ -3979,7 +4058,29 @@ void CCharacterComponent::UpdateBaseTexture(EGxTexCommand command, uint32_t widt
     }
 }
 
+HTEXTURE CCharacterComponent::GetBaseTexture() const {
+    if (!this->m_newer) {
+        return this->m_baseTexture;
+    }
+
+    for (const NewerCharacter::Sheet& one : this->m_newer->sheets) {
+        if (one.type == M2TEX_SKIN) {
+            return one.sheet->Texture();
+        }
+    }
+
+    return this->m_newer->baked;
+}
+
 void CCharacterComponent::Prep() {
+    if (this->m_newer) {
+        if ((this->m_dirtySections || (this->m_flags & FLAGS::TEXTURES_AND_GEOSETS_DIRTY)) && !this->m_link.m_next) {
+            CCharacterComponent::s_updateList.LinkToTail(this);
+        }
+
+        return;
+    }
+
     if (this->m_data.flags & ComponentData::DATA_FLAGS::NPC_SKIN) {
         if (this->m_flags & FLAGS::GEOSETS_DIRTY) {
             this->GeosRenderPrep();
@@ -4747,6 +4848,22 @@ void CCharacterComponent::RenderPrepSections() {
 }
 
 bool CCharacterComponent::RenderPrep(BOOL wait) {
+    if (this->m_newer) {
+        const bool shown = !this->m_dirtySections && !(this->m_flags & FLAGS::TEXTURES_AND_GEOSETS_DIRTY);
+
+        if (shown || (wait && this->GoOnNewer(nullptr))) {
+            this->m_link.Unlink();
+            return true;
+        }
+
+        if (!this->m_link.m_next) {
+            CCharacterComponent::s_updateList.LinkToTail(this);
+        }
+
+        // What it showed before a change stays until the change is ready.
+        return !(this->m_flags & FLAGS::TEXTURES_DIRTY);
+    }
+
     if (this->m_data.flags & ComponentData::DATA_FLAGS::NPC_SKIN) {
         if (this->m_flags & FLAGS::GEOSETS_DIRTY) {
             this->GeosRenderPrep();
@@ -4863,6 +4980,10 @@ int32_t CCharacterComponent::Update(const void* data, void* param) {
     PROFILE_ZONE_N("Character textures update");
     BOOL hasContext = g_theGxDevicePtr ? g_theGxDevicePtr->CapsHasContext(-1) : 0;
 
+    // The new looks of the newer models: some of these in a frame when a crowd appears. Two or three skins of players in
+    // blocks, and one look of any size at least.
+    int64_t room = 4 << 20;
+
     for (CCharacterComponent* component = CCharacterComponent::s_updateList.Head(); component;) {
         CCharacterComponent* next = CCharacterComponent::s_updateList.Next(component);
 
@@ -4873,7 +4994,11 @@ int32_t CCharacterComponent::Update(const void* data, void* param) {
             continue;
         }
 
-        if (component->m_componentRequest) {
+        if (component->m_newer) {
+            if (component->GoOnNewer(&room)) {
+                component->m_link.Unlink();
+            }
+        } else if (component->m_componentRequest) {
             if (hasContext && (component->m_componentRequest->m_flags & CComponentRequest::REQUEST_FLAGS::FINISHED)) {
                 component->ProcessFinishedRequest();
                 component->m_link.Unlink();
@@ -4896,6 +5021,7 @@ int32_t CCharacterComponent::Update(const void* data, void* param) {
         CCharacterComponent::ProcessComponentFinishedList(0);
     }
 
+    CharacterChoices::GoOn();
     return 1;
 }
 
@@ -5106,6 +5232,8 @@ bool CCharacterComponent::Destroy() {
         CCharacterComponent::ThreadDestroy();
     }
 
+    CharacterSheet::StopThreads();
+
     if (CCharacterComponent::s_textureBuffer) {
         TextureFreeMippedImg(CCharacterComponent::s_textureBuffer, PIXEL_ARGB8888, s_textureSize, s_textureSize);
         CCharacterComponent::s_textureBuffer = nullptr;
@@ -5163,6 +5291,12 @@ bool CCharacterComponent::Init(ComponentData* data, const char* debug) {
     this->m_handItemDisplayID[0] = 0;
     this->m_handItemDisplayID[1] = 0;
     this->m_handItemDisplayID[2] = 0;
+    this->m_newer.reset();
+    this->Follow(data->subject);
+
+    if (this->InitNewer()) {
+        return true;
+    }
 
     if (static_cast<int32_t>(data->preferences.m_raceID) < 0 || static_cast<int32_t>(data->preferences.m_raceID) > g_chrRacesDB.GetMaxID() || !ComponentValidateBase(CCharacterComponent::s_chrVarArray, this->m_data.preferences.m_raceID, this->m_data.preferences.m_sexID, CHARTEXTUREVAR_SKIN, 0, this->m_data.preferences.m_skinID)) {
         return false;

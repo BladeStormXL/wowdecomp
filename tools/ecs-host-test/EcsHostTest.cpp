@@ -1493,8 +1493,8 @@ int main(int argc, char** argv) {
         // has; counted while it is held; kept through an absence; given back at once when it is released, another taken in its place; given back once when its unit dies, in range or not, whatever the other kinds do.
         {
             freed.clear();
-            constexpr uint32_t NUM_UNIT_BOXES = Ecs::NUM_BOXES - 4;
-            static_assert(Ecs::BOX_ITEM == NUM_UNIT_BOXES && Ecs::BOX_BAG == NUM_UNIT_BOXES + 1 && Ecs::BOX_DYNAMIC_OBJECT == NUM_UNIT_BOXES + 2 && Ecs::BOX_CORPSE == NUM_UNIT_BOXES + 3, "the boxes no unit has come last");
+            constexpr uint32_t NUM_UNIT_BOXES = Ecs::NUM_BOXES - 5;
+            static_assert(Ecs::BOX_ITEM == NUM_UNIT_BOXES && Ecs::BOX_BAG == NUM_UNIT_BOXES + 1 && Ecs::BOX_DYNAMIC_OBJECT == NUM_UNIT_BOXES + 2 && Ecs::BOX_CORPSE == NUM_UNIT_BOXES + 3 && Ecs::BOX_GAME_OBJECT == NUM_UNIT_BOXES + 4, "the boxes no unit has come last");
             uint32_t before[Ecs::NUM_BOXES];
             uint32_t* held[3][Ecs::NUM_BOXES];
             Object* holders[3] = { Create(0xB200, 3), Create(0xB201, 4), Create(0xB202, 3) };
@@ -1618,27 +1618,36 @@ int main(int argc, char** argv) {
             CHECK(freed.size() == 4 && freed[3] == (std::pair<uint32_t, void*>{ Ecs::BOX_ITEM, states[1] }) && Ecs::BoxCount(Ecs::BOX_ITEM) == 0);
         }
 
-        // The box of a dynamic object and the one of a corpse: a place for it on its own kind and on no other. Both are
-        // kept through an absence and given back once with the object, whether it dies in range or out of it.
+        // The box of a dynamic object, the one of a corpse and the one of a game object: a place for it on its own kind
+        // and on no other. Each is kept through an absence and given back once with the object, whether it dies in range or out of it.
         {
             freed.clear();
             Object* area = Create(0xB220, 6);
             Object* corpse = Create(0xB221, 7);
+            Object* door = Create(0xB222, 5);
             uint32_t* none = new uint32_t[4];
             uint32_t* areaState = new uint32_t[4];
             uint32_t* corpseState = new uint32_t[4];
-            CHECK(Ecs::BoxAttach(area->entity, Ecs::BOX_DYNAMIC_OBJECT, areaState) && Ecs::BoxAttach(corpse->entity, Ecs::BOX_CORPSE, corpseState));
+            uint32_t* doorState = new uint32_t[4];
+            CHECK(Ecs::BoxAttach(area->entity, Ecs::BOX_DYNAMIC_OBJECT, areaState) && Ecs::BoxAttach(corpse->entity, Ecs::BOX_CORPSE, corpseState) && Ecs::BoxAttach(door->entity, Ecs::BOX_GAME_OBJECT, doorState));
             CHECK(!Ecs::BoxAttach(area->entity, Ecs::BOX_CORPSE, none) && !Ecs::BoxAttach(corpse->entity, Ecs::BOX_DYNAMIC_OBJECT, none));
+            CHECK(!Ecs::BoxAttach(area->entity, Ecs::BOX_GAME_OBJECT, none) && !Ecs::BoxAttach(corpse->entity, Ecs::BOX_GAME_OBJECT, none));
 
             for (const Object* other : { chest, item, unit, player }) {
                 CHECK(!Ecs::BoxAttach(other->entity, Ecs::BOX_DYNAMIC_OBJECT, none) && !Ecs::BoxAttach(other->entity, Ecs::BOX_CORPSE, none));
             }
 
+            for (const Object* other : { item, unit, player }) {
+                CHECK(!Ecs::BoxAttach(other->entity, Ecs::BOX_GAME_OBJECT, none));
+            }
+
             delete[] none;
-            CHECK(Ecs::BoxCount(Ecs::BOX_DYNAMIC_OBJECT) == 1 && Ecs::BoxCount(Ecs::BOX_CORPSE) == 1);
+            CHECK(Ecs::BoxCount(Ecs::BOX_DYNAMIC_OBJECT) == 1 && Ecs::BoxCount(Ecs::BOX_CORPSE) == 1 && Ecs::BoxCount(Ecs::BOX_GAME_OBJECT) == 1);
             OutOfRange(area);
             OutOfRange(corpse);
+            OutOfRange(door);
             Frame();
+            CHECK(Ecs::BoxOf(door->entity, Ecs::BOX_GAME_OBJECT) == doorState);
             CHECK(Ecs::BoxOf(area->entity, Ecs::BOX_DYNAMIC_OBJECT) == areaState && Ecs::BoxOf(corpse->entity, Ecs::BOX_CORPSE) == corpseState);
             Return(area);
             Frame();
@@ -1647,6 +1656,8 @@ int main(int argc, char** argv) {
             CHECK(freed.size() == 1 && freed[0] == (std::pair<uint32_t, void*>{ Ecs::BOX_DYNAMIC_OBJECT, areaState }) && Ecs::BoxCount(Ecs::BOX_DYNAMIC_OBJECT) == 0);
             Destroy(corpse);
             CHECK(freed.size() == 2 && freed[1] == (std::pair<uint32_t, void*>{ Ecs::BOX_CORPSE, corpseState }) && Ecs::BoxCount(Ecs::BOX_CORPSE) == 0);
+            Destroy(door);
+            CHECK(freed.size() == 3 && freed[2] == (std::pair<uint32_t, void*>{ Ecs::BOX_GAME_OBJECT, doorState }) && Ecs::BoxCount(Ecs::BOX_GAME_OBJECT) == 0);
         }
 
         freed.assign(1, std::pair<uint32_t, void*>{ Ecs::BOX_AURAS, nullptr });

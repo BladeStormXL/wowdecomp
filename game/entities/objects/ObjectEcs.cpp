@@ -4,6 +4,7 @@
 #include "engine/storm/storm.h"
 #include "game/ecs/Ecs.h"
 #include "game/entities/corpses/Corpses.h"
+#include "game/entities/game-objects/GameObjectTypes.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/DynamicObjects.h"
@@ -195,6 +196,12 @@ static void FreeBox(uint32_t box, void* data) {
         case Ecs::BOX_CORPSE: {
             // The corpse gave its parts and its effect back before: only the memory goes.
             delete static_cast<CorpseState*>(data);
+            break;
+        }
+        case Ecs::BOX_GAME_OBJECT: {
+            // The game object gave its models, its sounds and its place among the transports back before: only the
+            // memory goes.
+            delete static_cast<GameObjectState*>(data);
             break;
         }
         case Ecs::BOX_NEWER_VISUALS: {
