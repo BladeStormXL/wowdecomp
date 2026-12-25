@@ -476,7 +476,7 @@ uint32_t ClientModelDisplay(uint64_t guid) {
         return 0;
     }
 
-    const CreatureDisplayInfoRec* display = static_cast<CGUnit_C*>(object)->m_displayInfo;
+    const CreatureDisplayInfoRec* display = static_cast<CGUnit_C*>(object)->m_appearance->m_displayInfo;
     return display ? static_cast<uint32_t>(display->m_ID) : 0;
 }
 

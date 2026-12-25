@@ -21,6 +21,7 @@ class ModelKeysLoad;
 struct ModelFileBytes;
 class ModelGeometryStore;
 class ModelMaterials;
+struct ModelFileSurfaces;
 class SFileImpl;
 struct ModelData;
 struct ModelDraws;
@@ -108,6 +109,8 @@ class CM2Shared {
     std::unique_ptr<ModelMaterials> m_materials;
     /// Null before MakeDraws.
     std::unique_ptr<const ModelDraws> m_draws;
+    /// What its batches ask of the programs of the player's files, null until ModelFilePrograms asks.
+    std::shared_ptr<ModelFileSurfaces> m_fileSurfaces;
 
     static void LoadFailedCallback(void* param);
     static void LoadSucceededCallback(void* param);

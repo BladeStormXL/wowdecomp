@@ -38,6 +38,11 @@ namespace Ecs {
         void* data;
     };
 
+    // The model an object shows in the world, as its object last gave it: a copy, on every entity from birth.
+    struct ModelCopy {
+        void* model;
+    };
+
     // What the client publishes of its units and players for the extensions that ask for it: a copy of data the client
     // owns elsewhere. It is on no entity until a table has found its name, and leaves them all with the last such table.
     enum Copy : uint32_t {
@@ -142,6 +147,7 @@ namespace Ecs {
         ecs_entity_t transformId;
         ecs_entity_t legacyId;
         ecs_entity_t lifeId;
+        ecs_entity_t modelId;
         ecs_entity_t announcedId;
         ecs_entity_t boxIds[NUM_BOXES];
         uint32_t boxCounts[NUM_BOXES] = {}; // entities that hold a box of each kind

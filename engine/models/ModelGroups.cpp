@@ -127,7 +127,7 @@ Drawn& FindDrawn(WorldRenderer& renderer, CM2Model& model) {
 }
 
 /**
- * Finds the object of an element. The vertices of a section that name no bone are at the first one of its object, so it has one of its
+ * Finds the object of an element. The vertices of a section that needs no bone are at the first one of its object, so it has one of its
  * own there; the other sections of a model have one together.
  *
  * @return NO_OBJECT without room for the bones

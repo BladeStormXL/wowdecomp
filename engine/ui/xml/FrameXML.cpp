@@ -308,6 +308,8 @@ bool FrameXML_BusyNodeTaint(const XMLNode* node, const char*& taint) {
 }
 
 void FrameXML_FreeHashNodes() {
+    // No template is being loaded, so no definition waits for the end of a load either.
+    STORM_ASSERT(s_busyNodes.empty());
     s_busyNodes.clear();
     lua_hostdepth = 0;
     s_virtualNodes.InternalClear(0);

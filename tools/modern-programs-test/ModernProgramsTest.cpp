@@ -17,6 +17,10 @@
 //   --damaged <n>                   does not translate the folder: damages its containers and programs, cases 0 to
 //                                   n - 1 (Damaged.cpp)
 //   --damaged-first <n>             starts at this case, so that several runs can share the cases
+//   --memory                        only the checks of the memory a thread keeps between two programs
+//   --translate-only                only translates the folder, each program with the options of its file in the list, and prints
+//                                   the time and a mark of all the modules and reasons; nothing is checked or validated
+//   --backwards                     with --translate-only: the last program first
 //   --list                          only the checks of the list of programs, with the folder if one is given
 //   --seed <n>                      the damages are the same for the same seed
 //   --spirv-tools <dll>             the validator; default: the one of the SDK the client was built with
@@ -56,6 +60,9 @@ struct Arguments {
     unsigned threads = std::max(1u, std::thread::hardware_concurrency());
     bool oneThreadToo = false;
     bool listOnly = false;
+    bool translateOnly = false;
+    bool backwards = false;
+    bool memoryOnly = false;
     bool bonesApart = false;
     uint32_t damaged = 0;
     uint32_t damagedFirst = 0;
@@ -435,6 +442,12 @@ int main(int argc, char** argv) {
             arguments.bonesApart = true;
         } else if (argument == "--list") {
             arguments.listOnly = true;
+        } else if (argument == "--translate-only") {
+            arguments.translateOnly = true;
+        } else if (argument == "--memory") {
+            arguments.memoryOnly = true;
+        } else if (argument == "--backwards") {
+            arguments.backwards = true;
         } else if (argument == "--one-thread-too") {
             arguments.oneThreadToo = true;
         } else if (argument == "--damaged" && hasValue) {
@@ -448,7 +461,7 @@ int main(int argc, char** argv) {
         } else if (argument == "--seed" && hasValue) {
             arguments.seed = strtoull(argv[++i], nullptr, 10);
         } else if (argument.rfind("--", 0) == 0) {
-            printf("usage: ModernProgramsTest [--form natural|single|numbered] [--bones] [--threads <n>] [--one-thread-too] [--dump <folder>] [--damaged <n>] [--damaged-first <n>] [--seed <n>] [--list] [--spirv-tools <dll>] [--dxc <exe>] [<folder of containers> [<folder of expected modules>]]\n");
+            printf("usage: ModernProgramsTest [--form natural|single|numbered] [--bones] [--threads <n>] [--one-thread-too] [--dump <folder>] [--damaged <n>] [--damaged-first <n>] [--seed <n>] [--list] [--memory] [--translate-only] [--backwards] [--spirv-tools <dll>] [--dxc <exe>] [<folder of containers> [<folder of expected modules>]]\n");
             return 2;
         } else {
             positional.push_back(argument);
@@ -470,6 +483,17 @@ int main(int argc, char** argv) {
 
     if (positional.size() > 1) {
         arguments.expected = positional[1];
+    }
+
+    if (arguments.translateOnly) {
+        const RecordForm form = arguments.form == "single" ? RecordForm::Single : arguments.form == "numbered" ? RecordForm::Numbered : RecordForm::NumberedByDraw;
+        return static_cast<int>(RunTranslateOnly({ arguments.folder, arguments.threads, form, arguments.backwards }));
+    }
+
+    if (arguments.memoryOnly) {
+        const uint32_t failed = RunMemoryChecks(Compiler(arguments.compiler));
+        printf("checks on the memory kept between programs: %u wrong\n", failed);
+        return failed == 0 ? 0 : 1;
     }
 
     uint32_t wrong = 0;
@@ -508,6 +532,9 @@ int main(int argc, char** argv) {
         const uint32_t failedCompiledBones = RunBoneCompiledChecks(validator, Compiler(arguments.compiler));
         printf("checks on the bones read apart, compiled: %u wrong\n", failedCompiledBones);
         wrong += failedBones + failedCompiledBones;
+        const uint32_t failedMemory = RunMemoryChecks(Compiler(arguments.compiler));
+        printf("checks on the memory kept between programs: %u wrong\n", failedMemory);
+        wrong += failedMemory;
     }
 
     {
@@ -540,6 +567,12 @@ int main(int argc, char** argv) {
         wrong += failed;
     }
 
+    {
+        const uint32_t failed = RunSkyChecks();
+        printf("checks on the sky: %u wrong\n", failed);
+        wrong += failed;
+    }
+
     if (!arguments.folder.empty()) {
         if (ContainersOf(arguments.folder).empty()) {
             printf("no container in %s\n", arguments.folder.string().c_str());
@@ -568,6 +601,9 @@ int main(int argc, char** argv) {
             const uint32_t failedFog = RunFogFolderChecks(arguments.folder, Validator(arguments.validatorDll));
             printf("checks on the fog's programs of the folder: %u wrong\n", failedFog);
             wrong += failedFog;
+            const uint32_t failedSky = RunSkyFolderChecks(arguments.folder, Validator(arguments.validatorDll));
+            printf("checks on the sky's programs of the folder: %u wrong\n", failedSky);
+            wrong += failedSky;
             wrong += RunFolder(arguments);
         } else {
             DamagedOptions options;

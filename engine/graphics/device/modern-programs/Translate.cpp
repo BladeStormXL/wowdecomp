@@ -1,6 +1,13 @@
 #include "engine/graphics/device/modern-programs/Translate.h"
 
+#include <array>
+#include <atomic>
+#include <bit>
+#include <cstddef>
+#include <cstdlib>
 #include <cstring>
+#include <mutex>
+#include <new>
 #include <dxil_spirv_c.h>
 #include "engine/graphics/device/modern-programs/Bytes.h"
 #include "engine/graphics/device/modern-programs/Layout.h"
@@ -166,14 +173,122 @@ Stage StageOfModule(std::span<const uint32_t> module) {
     return stage;
 }
 
+std::atomic<size_t> g_keptBytes = 0;
+
 /**
- * What the translator keeps for the thread that calls it, for the time of one translation: its memory, which it takes
- * in large pieces and gives back here at once, and the place where it says why it stopped, which would else be the
- * standard error stream.
+ * The pieces of memory the translator works in, kept by a thread from one program to the next. The translator asks for
+ * pieces of 64 KiB, and for a larger one now and then; taking each from the system and giving it back for every program
+ * makes the threads wait on each other. A kept piece is not cleared, no more than one the
+ * system gives: the translator reads only what it wrote.
+ */
+class KeptPieces {
+    public:
+    KeptPieces() = default;
+    KeptPieces(const KeptPieces&) = delete;
+    KeptPieces& operator=(const KeptPieces&) = delete;
+
+    ~KeptPieces() { this->Release(); }
+
+    /// A piece of at least @p bytes, aligned as malloc aligns; null when there is no memory.
+    void* Take(size_t bytes) {
+        const uint32_t size = SizeFor(bytes);
+
+        if (size < SIZES && this->m_kept[size]) {
+            Head* const head = this->m_kept[size];
+            this->m_kept[size] = head->next;
+            this->m_bytes -= BytesOf(size);
+            g_keptBytes.fetch_sub(BytesOf(size), std::memory_order_relaxed);
+            return head + 1;
+        }
+
+        if (bytes > SIZE_MAX - sizeof(Head)) {
+            return nullptr;
+        }
+
+        void* const memory = std::malloc(sizeof(Head) + (size < SIZES ? BytesOf(size) : bytes));
+
+        if (!memory) {
+            return nullptr;
+        }
+
+        return new (memory) Head{ nullptr, size } + 1;
+    }
+
+    /// Takes back a piece that Take gave, on any thread: kept while this thread keeps less than its bound, else freed.
+    void Give(void* piece) {
+        if (!piece) {
+            return;
+        }
+
+        Head* const head = static_cast<Head*>(piece) - 1;
+        const uint32_t size = head->size;
+
+        if (size >= SIZES || this->m_bytes + BytesOf(size) > MAX_KEPT_TRANSLATOR_MEMORY) {
+            std::free(head);
+            return;
+        }
+
+        head->next = this->m_kept[size];
+        this->m_kept[size] = head;
+        this->m_bytes += BytesOf(size);
+        g_keptBytes.fetch_add(BytesOf(size), std::memory_order_relaxed);
+    }
+
+    void Release() {
+        for (Head*& first : this->m_kept) {
+            while (first) {
+                Head* const head = first;
+                first = head->next;
+                std::free(head);
+            }
+        }
+
+        g_keptBytes.fetch_sub(this->m_bytes, std::memory_order_relaxed);
+        this->m_bytes = 0;
+    }
+
+    private:
+    /// Before each piece. Its size keeps the alignment of what follows.
+    struct alignas(std::max_align_t) Head {
+        Head* next;
+        /// The piece has SMALLEST_BYTES << size bytes; SIZES for a piece too large to be kept, which has what was asked.
+        uint32_t size;
+    };
+
+    static constexpr size_t SMALLEST_BYTES = 64 * 1024;
+    /// Pieces of 64 KiB to the bound itself, each size twice the one before.
+    static constexpr uint32_t SIZES = std::bit_width(MAX_KEPT_TRANSLATOR_MEMORY / SMALLEST_BYTES);
+
+    static constexpr size_t BytesOf(uint32_t size) { return SMALLEST_BYTES << size; }
+
+    static constexpr uint32_t SizeFor(size_t bytes) {
+        return bytes <= SMALLEST_BYTES ? 0 : bytes > MAX_KEPT_TRANSLATOR_MEMORY ? SIZES : static_cast<uint32_t>(std::bit_width((bytes - 1) / SMALLEST_BYTES));
+    }
+
+    std::array<Head*, SIZES> m_kept = {};
+    size_t m_bytes = 0;
+};
+
+thread_local KeptPieces t_pieces;
+
+void* TakePiece(size_t bytes) {
+    return t_pieces.Take(bytes);
+}
+
+void GivePiece(void* piece) {
+    t_pieces.Give(piece);
+}
+
+/**
+ * What the translator keeps for the thread that calls it, for the time of one translation: its memory, which begins
+ * and ends here, so that nothing it made for a program is there for the next, and the place where it says why it
+ * stopped, which would else be the standard error stream. The pieces the memory is made of go back to the thread.
  */
 class TranslatorThread {
     public:
     TranslatorThread() {
+        static std::once_flag once;
+        std::call_once(once, [] { dxil_spv_set_thread_allocator_block_functions(TakePiece, GivePiece); });
         dxil_spv_begin_thread_allocator_context();
         dxil_spv_set_thread_log_callback(&TranslatorThread::Heard, this);
     }
@@ -394,6 +509,14 @@ bool Translate(std::span<const std::byte> program, const TranslateOptions& optio
     translation.readsRecords = ReadsRecords(translation.spirv, place);
 
     return true;
+}
+
+size_t KeptTranslatorMemory() {
+    return g_keptBytes.load(std::memory_order_relaxed);
+}
+
+void ReleaseTranslatorMemory() {
+    t_pieces.Release();
 }
 
 bool KeyOf(std::span<const std::byte> program, const TranslateOptions& options, TranslationKey& key) {

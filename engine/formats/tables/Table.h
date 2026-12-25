@@ -124,10 +124,47 @@ concept ReadsStock = requires {
     { Row::StockColumns() } -> std::convertible_to<std::span<const RowColumn>>;
 };
 
+/// Marks the bytes of a row its members cover.
+inline void MarkMembers(std::span<const RowColumn> members, std::span<bool> covered) {
+    for (const RowColumn& member : members) {
+        const size_t size = member.elements * (member.kind == ColumnKind::Text ? sizeof(const char*) : sizeof(uint32_t));
+        const std::span<bool> bytes = covered.subspan(member.offset, size);
+        std::fill(bytes.begin(), bytes.end(), true);
+    }
+}
+
+/**
+ * Gives a row the members its own file lacks, from the row the other kind of file has for its id. A member is taken
+ * element by element: an element the file of the row has, whatever its value, stays; one it lacks takes the value of
+ * the other row. A text taken so is the text of the other row itself, not a copy.
+ *
+ * @param row      the row that keeps its id
+ * @param has      the members the file of the row gives
+ * @param other    the row of the other kind of file
+ * @param gives    the members the file of the other row gives
+ */
+template <class Row>
+void FillLacking(Row& row, std::span<const RowColumn> has, const Row& other, std::span<const RowColumn> gives) {
+    bool covered[sizeof(Row)] = {};
+    MarkMembers(has, covered);
+    const std::span<std::byte> target = std::as_writable_bytes(std::span<Row, 1>(&row, 1));
+    const std::span<const std::byte> source = std::as_bytes(std::span<const Row, 1>(&other, 1));
+    for (const RowColumn& member : gives) {
+        const size_t size = member.kind == ColumnKind::Text ? sizeof(const char*) : sizeof(uint32_t);
+        for (uint32_t element = 0; element < member.elements; ++element) {
+            const size_t at = member.offset + element * size;
+            if (!covered[at]) {
+                std::memcpy(target.subspan(at, size).data(), source.subspan(at, size).data(), size);
+            }
+        }
+    }
+}
+
 /// How a table is put together from its sources.
 template <class Row>
 struct TableRule {
-    /// The newer files are read before the stock one, so their row is the row of an id both have.
+    /// The newer files are read before the stock one, so their row is the row of an id both have. It is then filled
+    /// column by column: what the newer file has no column for is taken from the row of the 3.3.5 file (FillLacking).
     bool modernWins = false;
     /// Whether a row joins the table: asked for each row of an id the table lacks, with the rows it holds so far and
     /// the kind of file each came from. Empty: every row joins.
@@ -156,10 +193,12 @@ struct TableRule {
  * Rows and the texts they use are copied, so the files are freed. The table is moved, never copied: its rows point
  * into its texts, and both stay where they are in memory when it moves. A loaded table is read from any thread.
  *
- * The sources come in order and the first row of an id wins: a later source adds the ids the table lacks. Two rows of
- * one id are never mixed. The row that lost an id to a source of the other kind is kept apart, and FindOf gives it: a
- * row that names other rows can then be followed inside its own kind of file. The rows a server sends have their place
- * after the files and no reader yet.
+ * The sources come in order and the first row of an id wins: a later source adds the ids the table lacks. The row
+ * that lost an id to a source of the other kind is kept apart, whole, and FindOf gives it: a row that names other rows
+ * can then be followed inside its own kind of file. Two rows of one id are mixed in one case only: where the newer
+ * file wins (TableRule::modernWins), its row takes from the row of the 3.3.5 file the members the newer file has no
+ * column for, so a member only the 3.3.5 file has is never empty in a row both files have. The rows a server sends
+ * have their place after the files and no reader yet.
  */
 template <class Row>
 class Table {
@@ -224,6 +263,21 @@ class Table {
         for (size_t row = 0; row < this->m_rows.size(); ++row) {
             if (this->m_kinds[row] == SourceKind::Stock) {
                 this->m_index.Set(loading.ids[row], static_cast<uint32_t>(row));
+            }
+        }
+        // The same for the rows that lost their id to a newer one: FindOf gives the last record too.
+        for (size_t shadow = 0; shadow < this->m_shadows.size(); ++shadow) {
+            if (this->m_shadowKinds[shadow] == SourceKind::Stock) {
+                this->m_shadowIndex.Set(loading.shadowIds[shadow], static_cast<uint32_t>(shadow));
+            }
+        }
+        if constexpr (ReadsStock<Row>) {
+            // In the order of the file: of two records of one id in a 3.3.5 file the last one counts, as its id finds it.
+            for (size_t shadow = 0; rule.modernWins && shadow < this->m_shadows.size(); ++shadow) {
+                const uint32_t row = this->m_index.Find(loading.shadowIds[shadow]);
+                if (this->m_shadowKinds[shadow] == SourceKind::Stock && row != IdIndex::NONE && this->m_kinds[row] == SourceKind::Modern) {
+                    FillLacking(this->m_rows[row], Row::Columns(), this->m_shadows[shadow], Row::StockColumns());
+                }
             }
         }
         return true;

@@ -300,6 +300,8 @@ class CM2Model {
     /// Of ModelGroups: the last pass it was in, and its place there.
     uint32_t m_groupPass;
     uint32_t m_groupNumber;
+    /// The frame ModelFilePrograms took the model in, -1 for none.
+    int32_t m_fileProgramsFrame;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: which bounds the model shows (0.5.3 CModelBase::m_boundsModel, with m_flags bit 1 telling a
     // sphere from a box). Appended after the 3.3.5 layout.
@@ -423,6 +425,10 @@ class CM2Model {
     void SetBoneSequenceDeferred(uint16_t sequenceIndex, uint16_t boneIndex, uint32_t time, float speed, M2SequenceFallback fallback, int32_t blend, int32_t primary, int32_t pickRandom);
     void UnsetBoneSequence(uint32_t boneId, int32_t blend, int32_t primary);
     void AnimateSM();
+    /// No bone moves by itself or turns to the camera: all of them go where the model goes.
+    bool HasStillBones() const;
+    /// Puts every bone where the model is. Only for a model with still bones.
+    void PlaceStillBones();
     void AttachToParent(CM2Model* parent, uint32_t id, const C3Vector* position, int32_t attachToRoot);
     C3Vector GetAttachmentPosition(uint32_t id);
     float GetAttachmentWorldScale(uint32_t id);
