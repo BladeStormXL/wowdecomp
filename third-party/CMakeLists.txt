@@ -26,6 +26,7 @@ target_include_directories(blast
         ${CMAKE_CURRENT_SOURCE_DIR}/zlib/contrib/blast
 )
 
+# bzip2 1.0.8, unchanged from the release (bzip2/README.md).
 add_library(bzip2 STATIC
     bzip2/blocksort.c
     bzip2/bzlib.c
