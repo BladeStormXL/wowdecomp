@@ -20,6 +20,7 @@
 #include "engine/graphics/device/modern-programs/Model.h"
 #include "engine/graphics/device/modern-programs/Passes.h"
 #include "engine/graphics/device/modern-programs/ProgramList.h"
+#include "engine/graphics/device/modern-programs/ScreenFog.h"
 #include "engine/graphics/device/modern-programs/SunMaps.h"
 #include "engine/graphics/device/modern-programs/Translate.h"
 #include "tools/modern-programs-test/Test.h"
@@ -393,15 +394,75 @@ void AskPasses(Names& names) {
     names.AddWithMotion(LightImagePrograms(), NO_BONES);
 }
 
+/// The fog: every setting against what a frame has, over three frames, so that the second and the third mix with the one before.
+void AskFog(Names& names) {
+    SceneFrame frame;
+    frame.frame.width = 1920;
+    frame.frame.height = 1080;
+
+    const PassView view = { 1.0f, 0.6f };
+    const GlobalFog global;
+    FogBody body;
+    body.place = { 0.0f, 0.0f, 50.0f };
+    body.size = { 10.0f, 10.0f, 10.0f };
+    body.density = 1.0f;
+
+    for (const uint32_t effects : { 0u, 1u, 2u, 3u, 4u, 5u, 100u }) {
+        for (uint8_t blend = 0; blend < 4; blend++) {
+            for (uint32_t bits = 0; bits < 1u << 10; bits++) {
+                FogSettings settings;
+                settings.graphicsComputeEffects = effects;
+                settings.blend = static_cast<FogBlend>(blend);
+                settings.volumeFog = !Bit(bits, 0);
+                settings.cullBodies = Bit(bits, 1);
+                settings.bodyShadows = Bit(bits, 2);
+                settings.lamps = Bit(bits, 3);
+                body.flags = Bit(bits, 4) ? FOG_BODY_CUT_BY_SHADOW : 0;
+
+                FogInputs inputs;
+                inputs.bodies = { &body, Bit(bits, 5) ? 1u : 0u };
+                inputs.globalFogs = { &global, Bit(bits, 6) ? 1u : 0u };
+                inputs.sunMaps = Bit(bits, 7) ? 2 : 0;
+                inputs.noise = Bit(bits, 8);
+                inputs.lamps = Bit(bits, 9);
+
+                FogKept kept;
+
+                for (uint32_t i = 0; i < 3; i++) {
+                    const FogPlan plan = PlanFog(settings, frame, view, {}, inputs, kept);
+                    kept = plan.kept;
+
+                    for (uint32_t step = 0; step < plan.stepCount; step++) {
+                        if (!plan.steps[step].program.container.empty()) {
+                            names.Add(plan.steps[step].program, NO_BONES);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    for (uint8_t filter = 0; filter < 8; filter++) {
+        FogSettings settings;
+        settings.screenFilter = static_cast<FogScreenFilter>(filter);
+        names.AddWithMotion(FogScreenPrograms(settings), NO_BONES);
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The names against the list
 // ---------------------------------------------------------------------------------------------------------------
 
 constexpr RecordForm FORMS[] = { RecordForm::Single, RecordForm::Numbered, RecordForm::NumberedByDraw };
 
-TranslateOptions OptionsFor(const ListChoices& choices, uint32_t bones) {
+/// A program of another stage than vertex and pixel is refused with a record numbered by draw.
+RecordForm FormFor(const ListChoices& choices, Stage stage) {
+    return stage != Stage::Vertex && stage != Stage::Pixel && choices.form == RecordForm::NumberedByDraw ? RecordForm::Numbered : choices.form;
+}
+
+TranslateOptions OptionsFor(const ListChoices& choices, Stage stage, uint32_t bones) {
     TranslateOptions options;
-    options.form = choices.form;
+    options.form = FormFor(choices, stage);
     options.bonesApart = choices.bonesApart && bones != NO_BONES;
     options.sunCaster = choices.bonesApart && bones == CASTER_BONES;
     return options;
@@ -427,7 +488,7 @@ void CheckAgainst(const Names& names, const ListChoices& choices, bool print) {
         Expect(lines.insert({ Lower(use.container), use.stage, use.options.Key() }).second, "no file comes twice with the same options", Text(use));
         const bool again = !files.insert({ Lower(use.container), use.stage }).second;
         Expect(!again || choices.bonesApart, "no file comes twice when no option differs", Text(use));
-        Expect(use.options.form == choices.form && (choices.bonesApart || !use.options.bonesApart) && (use.options.bonesApart || !use.options.sunCaster), "the options of a line are the choices and what it needs", Text(use));
+        Expect(use.options.form == FormFor(choices, use.stage) && (choices.bonesApart || !use.options.bonesApart) && (use.options.bonesApart || !use.options.sunCaster), "the options of a line are the choices and what it needs", Text(use));
         Expect(!use.options.bonesApart || use.stage == Stage::Vertex, "only vertex programs read bones apart", Text(use));
     }
 
@@ -437,7 +498,7 @@ void CheckAgainst(const Names& names, const ListChoices& choices, bool print) {
     for (const auto& [name, bones] : names.all) {
         Expect(std::has_single_bit(bones), "a program has the same bones for every kind that takes it", Text(name));
 
-        const TranslateOptions wanted = OptionsFor(choices, bones);
+        const TranslateOptions wanted = OptionsFor(choices, name.stage, bones);
         const Line line = { name.container, name.stage, wanted.Key() };
         TranslateOptions told;
         Expect(OptionsOf(choices, { name.container, name.entry, name.stage }, told) && told == wanted, "a draw is given the options of its program", Text(name));
@@ -736,13 +797,7 @@ uint32_t RunListChecks() {
     auto start = std::chrono::steady_clock::now();
     const std::span<const ContainerUse> first = ListContainers({});
     const double firstMs = Milliseconds(start);
-    start = std::chrono::steady_clock::now();
-
-    for (uint32_t i = 0; i < 1000; i++) {
-        ListContainers({ RecordForm::NumberedByDraw, i % 2 == 0 });
-    }
-
-    printf("list: the first call takes %.2f ms for %zu lines, each later one %.5f ms\n", firstMs, first.size(), Milliseconds(start) / 1000.0);
+    printf("list: the first call takes %.2f ms for %zu lines\n", firstMs, first.size());
 
     start = std::chrono::steady_clock::now();
     g_names = {};
@@ -751,6 +806,7 @@ uint32_t RunListChecks() {
     AskModels(g_names);
     AskSunCasters(g_names);
     AskPasses(g_names);
+    AskFog(g_names);
     printf("list: %.0f million programs asked of the functions that choose, in %.0f ms\n", static_cast<double>(g_names.asked) / 1e6, Milliseconds(start));
 
     for (const RecordForm form : FORMS) {
@@ -800,8 +856,10 @@ uint32_t RunListFolderChecks(const std::filesystem::path& folder, const std::str
         return g_failures;
     }
 
-    CheckNamesInFolder(files, { RecordForm::NumberedByDraw, false }, validatorDll, threads);
-    CheckNamesInFolder(files, { RecordForm::NumberedByDraw, true }, validatorDll, threads);
+    // The checks on every thread of the machine; only the timed run takes the number that was asked.
+    const unsigned all = std::max(1u, std::thread::hardware_concurrency());
+    CheckNamesInFolder(files, { RecordForm::NumberedByDraw, false }, validatorDll, all);
+    CheckNamesInFolder(files, { RecordForm::NumberedByDraw, true }, validatorDll, all);
     TranslateFolder(files, { RecordForm::NumberedByDraw, true }, threads);
     return g_failures;
 }

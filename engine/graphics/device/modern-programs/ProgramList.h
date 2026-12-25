@@ -4,7 +4,8 @@
 // each of them is translated with. Nothing here opens a file or knows a graphics device.
 //
 // The list is made by asking the functions that choose: ChooseGroundPrograms, ChooseBuildingPrograms, ChooseModelPrograms,
-// ChooseSunCasterPrograms, PlanOcclusion, ShadowMaskPrograms, LightImagePrograms and NameMotionPrograms, over their inputs.
+// ChooseSunCasterPrograms, PlanOcclusion, ShadowMaskPrograms, LightImagePrograms, NameMotionPrograms, PlanFog and
+// FogScreenPrograms, over their inputs.
 // So it holds nothing they cannot give. The first call asks them once, a few milliseconds; the answer is kept.
 
 #include <array>
@@ -18,8 +19,9 @@ namespace ModernPrograms {
 
 /// What a client chooses once, for all its programs.
 struct ListChoices {
-    /// How a vertex or a pixel program finds its record. A program of another stage cannot find it by draw: with
-    /// NumberedByDraw it is listed as Numbered.
+    /// How a vertex or a pixel program finds its record. A program of another stage cannot find it by draw, and Translate
+    /// refuses it so: with NumberedByDraw the files of the other stages, compute among them, are listed as Numbered. The
+    /// options the list gives hold the form to translate with, whatever the stage.
     RecordForm form = RecordForm::NumberedByDraw;
     /// The vertex programs that read bones read them apart (TranslateOptions::bonesApart).
     bool bonesApart = false;

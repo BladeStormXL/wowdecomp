@@ -8,6 +8,7 @@
 #include "engine/graphics/device/modern-programs/Ground.h"
 #include "engine/graphics/device/modern-programs/Model.h"
 #include "engine/graphics/device/modern-programs/Passes.h"
+#include "engine/graphics/device/modern-programs/ScreenFog.h"
 #include "engine/graphics/device/modern-programs/SunMaps.h"
 
 namespace ModernPrograms {
@@ -433,6 +434,63 @@ void WalkPasses(Gathering& to) {
     to.Add(LightImagePrograms(), Bones::None);
 }
 
+/// The fog: its steps over the grid, which are compute programs, and its draw over the screen.
+void WalkFog(Gathering& to) {
+    // A view from the origin, and a body of fog before the eye that no setting leaves out.
+    SceneFrame frame;
+    frame.frame.width = 1920;
+    frame.frame.height = 1080;
+
+    const PassView view = { 1.0f, 1.0f };
+    const GlobalFog global;
+    FogBody body;
+    body.place = { 0.0f, 0.0f, 50.0f };
+    body.size = { 10.0f, 10.0f, 10.0f };
+    body.density = 1.0f;
+
+    const auto add = [&](const FogPlan& plan) {
+        for (uint32_t i = 0; i < plan.stepCount; i++) {
+            to.Add(plan.steps[i].program, Bones::None);
+        }
+    };
+
+    // The slices and the blend, over two frames: the second one mixes with the first.
+    for (uint32_t effects = 0; effects <= 5; effects++) {
+        for (const FogBlend blend : { FogBlend::Off, FogBlend::Plain, FogBlend::Near, FogBlend::NearInDepth }) {
+            FogSettings settings;
+            settings.graphicsComputeEffects = effects;
+            settings.blend = blend;
+
+            FogInputs inputs;
+            inputs.globalFogs = { &global, 1 };
+
+            const FogPlan first = PlanFog(settings, frame, view, {}, inputs, {});
+            add(first);
+            add(PlanFog(settings, frame, view, {}, inputs, first.kept));
+        }
+    }
+
+    // What a body is and what the frame has for it.
+    for (uint32_t bits = 0; bits < 1u << 4; bits++) {
+        FogSettings settings;
+        settings.cullBodies = false;
+        body.flags = Bit(bits, 0) ? FOG_BODY_CUT_BY_SHADOW : 0;
+
+        FogInputs inputs;
+        inputs.bodies = { &body, 1 };
+        inputs.sunMaps = Bit(bits, 1) ? 1 : 0;
+        inputs.noise = Bit(bits, 2);
+        inputs.lamps = Bit(bits, 3);
+        add(PlanFog(settings, frame, view, {}, inputs, {}));
+    }
+
+    for (const FogScreenFilter filter : { FogScreenFilter::Linear, FogScreenFilter::CubicAcross, FogScreenFilter::Cubic, FogScreenFilter::CubicFifth }) {
+        FogSettings settings;
+        settings.screenFilter = filter;
+        to.Add(FogScreenPrograms(settings), Bones::None);
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The lists
 // ---------------------------------------------------------------------------------------------------------------
@@ -478,6 +536,7 @@ struct Lists {
         WalkModels(gathering);
         WalkSunCasters(gathering);
         WalkPasses(gathering);
+        WalkFog(gathering);
 
         for (size_t form = 0; form < std::size(FORMS); form++) {
             for (const bool bonesApart : { false, true }) {
