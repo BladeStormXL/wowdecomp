@@ -583,6 +583,7 @@ bool BlockReader::ReadEmitters() {
         const auto number = [&](size_t offset) { return Load<float>(m_block, at + offset); };
         emitter.id = Load<uint32_t>(m_block, at);
         emitter.flags = Load<uint32_t>(m_block, at + 4);
+        emitter.newer = m_layout.newer;
         emitter.position = Load<C3Vector>(m_block, at + 8);
         emitter.bone = Load<uint16_t>(m_block, at + 0x14);
         const uint16_t texture = Load<uint16_t>(m_block, at + 0x16);
@@ -720,6 +721,7 @@ bool BlockReader::ReadEmitterChunks(std::span<ModelEmitter> emitters) {
 
         if ((i + 1) * EMITTER_OLD_EXTRA_SIZE <= chunks.emitterExtrasOld.size()) {
             emitter.extraZSource = Load<float>(chunks.emitterExtrasOld, i * EMITTER_OLD_EXTRA_SIZE);
+            emitter.hasExtras = true;
             emitter.colorScale = Load<float>(chunks.emitterExtrasOld, i * EMITTER_OLD_EXTRA_SIZE + 4);
             emitter.alphaScale = Load<float>(chunks.emitterExtrasOld, i * EMITTER_OLD_EXTRA_SIZE + 8);
         } else {
@@ -757,6 +759,7 @@ bool BlockReader::ReadEmitterChunks(std::span<ModelEmitter> emitters) {
         for (size_t i = 0; i < std::min<size_t>(emitters.size(), array.count); i++) {
             const size_t at = array.offset + i * EMITTER_EXTRA_SIZE;
             emitters[i].extraZSource = Load<float>(source.block, at);
+            emitters[i].hasExtras = true;
             emitters[i].colorScale = Load<float>(source.block, at + 4);
             emitters[i].alphaScale = Load<float>(source.block, at + 8);
 

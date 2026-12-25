@@ -20,6 +20,10 @@ constexpr double NORMAL_MOVE_BY_DEPTH = 0.01;
 /// disc of one texel that the program spreads by 4 / (the number of the map + 1).
 constexpr double FIVE_POINTS_REACH = 1.41421356;
 constexpr double SOFT_POINTS_SPREAD = 4.0;
+/// How wide they make the edge of a straight shadow, 10 to 90 percent of it, in texels of the map: the mean over all the ways
+/// the edge can lie in the map, with the filter and the stairs of the map. Computed with the points of FillShadowMask.
+constexpr double FIVE_POINTS_EDGE = 2.68;
+constexpr std::array<double, MAX_SHADOW_MAPS> SOFT_POINTS_EDGE = { 5.48, 2.85, 2.04, 1.68 };
 /// The batches that read the maps themselves go this far from a place, in texels, and do not move along the normal.
 constexpr double DIRECT_POINTS_REACH = 1.41421356;
 /// The filter reads half a texel further, and the square stands on a grid of whole texels.
@@ -132,6 +136,20 @@ double PointsReach(const PassSettings& settings, uint32_t index) {
 double SlopeBias(const PassSettings& settings, uint32_t index, double texel) {
     const double cleared = texel > 0.0 ? NORMAL_MOVE / texel : 0.0;
     return std::max(DIRECT_POINTS_REACH + FILTER_REACH, PointsReach(settings, index) - cleared);
+}
+
+/// The width of the edge the mask gives a shadow in map @p index, in texels.
+double EdgeTexels(const PassSettings& settings, uint32_t index) {
+    return settings.shadowSoft ? SOFT_POINTS_EDGE[index] : FIVE_POINTS_EDGE;
+}
+
+/// The least half side with which map @p index gives an edge as wide as asked. 0: any.
+double EdgeHalfSide(const PassSettings& settings, const SunMapValues& values, uint32_t index, uint32_t size) {
+    if (!settings.shadowSoft) {
+        return 0.0;
+    }
+
+    return std::clamp(values.softEdge, 0.0f, LARGEST_SOFT_EDGE) / EdgeTexels(settings, index) * size * 0.5;
 }
 
 /// How far a place is moved along its normal, at most, up to this distance along the view.
@@ -379,7 +397,7 @@ bool PlanSunMaps(const SceneFrame& frame, const PassView& view, const PassSettin
     Eye eye;
     std::array<float, MAX_SHADOW_MAPS> splits = {};
 
-    if (count == 0 || !IsFinite(frame.frame.light.sunDirection) || !IsFinite(frame.frame.origin) || !(sunLength > SHORTEST_SUN) || !std::isfinite(values.casterReach)
+    if (count == 0 || !IsFinite(frame.frame.light.sunDirection) || !IsFinite(frame.frame.origin) || !(sunLength > SHORTEST_SUN) || !std::isfinite(values.casterReach) || !std::isfinite(values.softEdge)
         || !MakeEye(frame.frame.groundToView, view, eye) || !MakeSplits(values, count, splits)) {
         return false;
     }
@@ -429,7 +447,7 @@ bool PlanSunMaps(const SceneFrame& frame, const PassView& view, const PassSettin
             const double middle = std::min(farthest, (nearest + farthest) * 0.5 * (1.0 + corner));
             const double ball = std::sqrt((farthest - middle) * (farthest - middle) + farthest * farthest * corner) + NormalReach(farthest);
             const double whole = WholeShare(i, count);
-            const double half = ball / (whole - 2.0 * (PointsReach(settings, i) + GRID_STEP) / size);
+            const double half = std::max(ball / (whole - 2.0 * (PointsReach(settings, i) + GRID_STEP) / size), EdgeHalfSide(settings, values, i, size));
             const double texel = 2.0 * half / size;
 
             // Where the middle of the ball falls between two lines of the grid. The grid lies on the world, counted from a
@@ -483,6 +501,7 @@ bool PlanSunMaps(const SceneFrame& frame, const PassView& view, const PassSettin
             map.covers = true;
         }
 
+        map.edge = static_cast<float>(EdgeTexels(settings, i) * map.texel);
         before = map.farthest;
 
         SunShadows::Map& read = maps.shadows.maps[i];
