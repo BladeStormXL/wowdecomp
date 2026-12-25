@@ -18,6 +18,7 @@
 #include "engine/models/M2Light.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2ParticleBatches.h"
+#include "engine/models/ModelFileParticles.h"
 #include "engine/models/M2Shared.h"
 #include "engine/models/ModelDraws.h"
 #include "engine/models/ModelGeometry.h"
@@ -1145,7 +1146,7 @@ void CM2Scene::AddParticleElement(CParticleEmitter2* emitter, CM2Model* model, f
     element.m_alpha = alpha;
     element.m_model = model;
     element.m_type = M2_ELEMENT_PARTICLE;
-    element.m_flags = M2Element::FLAGS::NONE;
+    element.m_flags = emitter->m_fileEmitter ? M2Element::FLAGS::FILE_PARTICLES : M2Element::FLAGS::NONE;
     element.emitter = emitter;
     element.m_priorityPlane = emitter->m_priorityPlane;
     element.m_sortDepth = model->m_scaleSq;
@@ -2514,7 +2515,7 @@ uint32_t CM2SceneRender::GetParticleBatch(uint32_t index, M2Element* elements, c
     for (uint32_t i = index + 1; i < count; i++) {
         M2Element* other = &elements[indices[i]];
 
-        if (other->m_type != M2_ELEMENT_PARTICLE) {
+        if (other->m_type != M2_ELEMENT_PARTICLE || (other->m_flags & M2Element::FLAGS::FILE_PARTICLES)) {
             break;
         }
 
@@ -2745,6 +2746,7 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
     const bool grouped = pass == M2PASS_0 && this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS;
     const uint32_t groups = grouped ? ModelGroups::Write(*this->m_scene, { elements, this->m_scene->m_elements.m_count }, { indices, count }) : 0;
     const uint32_t byFile = ModelFilePrograms::Write(*this->m_scene, view, { elements, this->m_scene->m_elements.m_count }, { indices, count });
+    const uint32_t particlesByFile = ModelFileParticles::Write(*this->m_scene, view, { elements, this->m_scene->m_elements.m_count }, { indices, count });
 
     if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_BATCH_PARTICLES) {
         this->m_particlePass = CM2ParticleBatches::Write(this->m_scene, elements, indices, count);
@@ -2754,6 +2756,16 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
         M2Element* element = &elements[indices[i]];
 
         if (element->m_type != M2_ELEMENT_DOODAD_BATCH && (element->m_model->m_runtimeFlags & M2_FLAGS::M2_CULLED) && element->m_type != M2_ELEMENT_PARTICLE) {
+            continue;
+        }
+
+        // The particles of a newer file: by the particle programs of the player's files, or not at all.
+        if (element->m_flags & M2Element::FLAGS::FILE_PARTICLES) {
+            if (ModelFileParticles::Draw(particlesByFile, i)) {
+                // The next one sets all of its states.
+                this->m_prevType = M2_ELEMENT_UNSET;
+            }
+
             continue;
         }
 

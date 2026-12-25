@@ -91,6 +91,13 @@ namespace ModelFilePrograms {
     Drawable FindDrawable(const CM2Scene& scene, const CM2Model& model);
     /// What a drawn batch of a newer file asks of the programs, without the pictures.
     ModernPrograms::ModelMaterial MaterialOf(const ModelData& data, const ModelDrawnBatches& drawn, const ModelDrawnBatch& batch);
+    /**
+     * The frame of the view that is drawn now, for who draws something else of the newer models with the programs of the player's
+     * files: Source::frame, where the scene applies.
+     *
+     * @return false when nothing can be drawn this way now
+     */
+    bool FindFrame(const CM2Scene& scene, const C44Matrix& toView, ModernPrograms::SceneFrame& frame);
     /// For the tools: false draws the newer models as without these programs.
     void SetEnabled(bool enabled);
     /// For the tools: every draw fails, as it does without memory, and the elements go the other way one by one.

@@ -1,4 +1,5 @@
 #include "game/world/WorldParam.h"
+#include "engine/models/ModelFileParticles.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/storm/storm.h"
@@ -200,6 +201,7 @@ CVar* CWorldParam::cvar_environmentDetail;
 CVar* CWorldParam::cvar_modernGround;
 CVar* CWorldParam::cvar_modernModels;
 CVar* CWorldParam::cvar_modernStockModels;
+CVar* CWorldParam::cvar_modernParticles;
 
 CVar* CWorldParam::cvar_modernGroundLightScale;
 
@@ -700,6 +702,8 @@ void CWorldParam::Initialize() {
     CWorldParam::cvar_modernGroundLightScale = CVar::Register("modernGroundLightScale", "The size of the pictures that give the programs of the newer client the shadows and the lamps, to that of the screen (0.25-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_modernModels = CVar::Register("modernModels", "Shows the models that the newer maps and buildings name by number, from the next map loaded on", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_modernStockModels = CVar::Register("modernStockModels", "On the newer maps, draws the models of the stock files with the programs that draw the newer ones (0-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    CWorldParam::cvar_modernParticles = CVar::Register("modernParticles", "Draws the particles of the newer models, with the particle programs of the player's files (0-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    ModelFileParticles::SetSetting([] { return CWorldParam::cvar_modernParticles->m_intValue != 0; });
     CVar::Register("spellEffectLevel", "Video Option: Spell Effects", CVAR_FLAGS::CVAR_ARCHIVE, "9", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
 
     AddConsoleDeviceDefaultCallback(CWorldParam::SetDefaults);

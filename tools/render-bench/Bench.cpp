@@ -21,6 +21,7 @@
 #include "engine/graphics/device/ModelRenderer.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/ModelFileParticles.h"
 #include "engine/models/ModelFilePrograms.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
@@ -160,6 +161,7 @@ static const char USAGE[] =
     "  -decals 1          circles of selected units and footprints on the ground ahead of the camera of each scene\n"
     "  -players-buildings 0  the programs of the newer client never draw the newer buildings\n"
     "  -players-models 0  nor the newer models; 2: they are taken and every draw of theirs fails, as without memory\n"
+    "  -players-particles 0  nor the particles of the newer models\n"
     "  -fade <share>      every model of the world is faded to this share, 0 to 1\n"
     "  -own-ground 1      our own programs draw the ground of the newer maps, whatever files of the newer client there are\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
@@ -388,6 +390,7 @@ struct Options {
     bool ownGround = false;
     bool playersBuildings = true;
     int32_t playersModels = 1;
+    bool playersParticles = true;
     /// The alpha every model of the world is given.
     float fade = 1.0f;
     /// Yards a second forward, left and up, degrees a second to the left.
@@ -872,6 +875,7 @@ static void OpenScene() {
     BuildingDraw::UsePlayersPrograms(s_options.playersBuildings);
     ModelFilePrograms::SetEnabled(s_options.playersModels != 0);
     ModelFilePrograms::SetFailing(s_options.playersModels == 2);
+    ModelFileParticles::SetEnabled(s_options.playersParticles);
     WorldSetPortals(s_options.portals);
     WorldSetDecals(s_options.decals != 0);
     WorldSetOwnGround(s_options.ownGround);
@@ -2166,6 +2170,8 @@ static int Run(int argc, char** argv) {
             s_options.playersBuildings = atoi(value) != 0;
         } else if (option == "-players-models") {
             s_options.playersModels = atoi(value);
+        } else if (option == "-players-particles") {
+            s_options.playersParticles = atoi(value) != 0;
         } else if (option == "-fade") {
             s_options.fade = std::clamp(static_cast<float>(atof(value)), 0.0f, 1.0f);
         } else if (option == "-own-ground") {

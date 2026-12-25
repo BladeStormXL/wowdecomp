@@ -677,6 +677,10 @@ void ModelFilePrograms::SetSource(const Source& source) {
     s_source = source;
 }
 
+bool ModelFilePrograms::FindFrame(const CM2Scene& scene, const C44Matrix& toView, Modern::SceneFrame& frame) {
+    return s_source.applies && s_source.frame && s_source.applies(scene) && s_source.frame(toView, frame);
+}
+
 void ModelFilePrograms::SetEnabled(bool enabled) {
     s_enabled = enabled;
 }

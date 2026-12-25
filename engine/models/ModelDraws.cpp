@@ -251,9 +251,10 @@ std::unique_ptr<const ModelDraws> MakeModelDraws(const ModelData& model, const M
         CGxDevice::Log("Model: %s: %u of %u batches are drawn by the programs of the game in groups only, not while the model fades: %s", name, groupsOnlyCount, static_cast<uint32_t>(draws->leftOut.size()), groupsOnly.c_str());
     }
 
+    draws->emitters = model.emitters;
+
     // Only a stock skin says how many bones a draw may name.
     if (skin.boneCountMax) {
-        draws->emitters = model.emitters;
         draws->ribbons = model.ribbons;
     }
 

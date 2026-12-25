@@ -1,0 +1,395 @@
+#include "engine/models/ModelFileParticles.h"
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <cstring>
+#include <vector>
+#include "engine/base/Jobs.h"
+#include "engine/base/Profile.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/FileParticleRenderer.h"
+#include "engine/graphics/device/WorldRenderer.h"
+#include "engine/graphics/device/world-programs/Records.h"
+#include "engine/graphics/device/gpu-resources/CGxTex.h"
+#include "engine/graphics/particles/ParticleSystem2.h"
+#include "engine/graphics/textures/Texture.h"
+#include "engine/math/C2Vector.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/math/CImVector.h"
+#include "engine/models/M2Model.h"
+#include "engine/models/M2Cache.h"
+#include "engine/models/M2Light.h"
+#include "engine/models/M2Scene.h"
+#include "engine/models/M2Shared.h"
+#include "engine/models/ModelFilePrograms.h"
+#include "engine/models/data/ModelData.h"
+
+namespace {
+
+namespace Modern = ModernPrograms;
+
+/// Flags of an emitter that only a newer file has: the colours of its three textures are doubled twice, and their alpha.
+constexpr uint32_t F_COLOURS_TWICE = 0x40000000;
+constexpr uint32_t F_ALPHA_TWICE = 0x20000000;
+/// The last blend the programs are known to draw.
+constexpr uint8_t LAST_BLEND = 7;
+/// One unit of the strength of a packed gravity.
+constexpr float GRAVITY_UNIT = 0.04238648f;
+
+/** The corners the game writes for an emitter without light, and for one with. */
+struct PlainCorner {
+    C3Vector position;
+    CImVector colour;
+    C2Vector coordinates;
+};
+
+struct LitCorner {
+    C3Vector position;
+    C3Vector normal;
+    CImVector colour;
+    C2Vector coordinates;
+};
+
+static_assert(sizeof(PlainCorner) == 24 && sizeof(LitCorner) == 36);
+
+/** An element of the pass that is drawn here. */
+struct Drawn {
+    /// In the order of the pass.
+    uint32_t place = 0;
+    CM2Shared* shared = nullptr;
+};
+
+bool (*s_setting)() = nullptr;
+bool s_enabled = true;
+uint32_t s_pass = 0;
+uint32_t s_cursor = 0;
+uint32_t s_drawnUpTo = UINT32_MAX;
+std::vector<FileParticleVertex> s_vertices;
+std::vector<FileParticleDraw> s_draws;
+std::vector<Drawn> s_drawn;
+std::vector<std::byte> s_corners;
+std::vector<CParticleEmitter2::ParticleSource> s_sources;
+std::vector<CSortableParticleRecord> s_records;
+ModelFileParticles::Counts s_counts;
+ModelFileParticles::Counts s_said;
+int32_t s_frameOfCounts = -1;
+
+/// The scale of the second or of the third texture: a signed byte, 32 for 1. That the byte has a sign is a guess.
+float LayerScale(uint8_t byte) {
+    return static_cast<float>(static_cast<int8_t>(byte)) / 32.0f;
+}
+
+/// How fast a layer scrolls, in turns a second: 15 bits, 512 for 1, under a bit that is read as a sign, which is a guess.
+float ScrollOf(uint16_t word) {
+    const float size = static_cast<float>(word & 0x7FFF) / 512.0f;
+    return (word & 0x8000) ? -size : size;
+}
+
+/// A number from 0 to 1 that a particle keeps all its life, another for each `salt`.
+float SeedShare(uint16_t seed, uint32_t salt) {
+    uint32_t bits = (static_cast<uint32_t>(seed) + 1) * 0x9E3779B9u + salt * 0x85EBCA6Bu;
+    bits ^= bits >> 16;
+    bits *= 0x7FEB352Du;
+    bits ^= bits >> 15;
+    bits *= 0x846CA68Bu;
+    bits ^= bits >> 16;
+    return static_cast<float>(bits >> 8) * (1.0f / 16777216.0f);
+}
+
+/**
+ * Where a layer of a particle starts in its texture, along one axis: at a place of its own, then moved by the scroll of the
+ * emitter, the middle and a share of the range that the particle keeps. How the newer clients lay the layers is not known.
+ */
+float LayerOffset(const ModelEmitter& emitter, const CParticleEmitter2::ParticleSource& source, uint32_t layer, uint32_t axis) {
+    const uint32_t salt = layer * 2 + axis;
+    const float speed = ScrollOf(emitter.scrollMiddle[layer][axis]) + (SeedShare(source.seed, salt + 4) * 2.0f - 1.0f) * ScrollOf(emitter.scrollRange[layer][axis]);
+    const float offset = SeedShare(source.seed, salt) + speed * source.age;
+    return offset - std::floor(offset);
+}
+
+/// A value over the life of a particle, with straight lines between its keys.
+float Sample(const ModelLifeTrack<ModelFixed16>& track, float share, float otherwise) {
+    const size_t count = std::min(track.times.size(), track.values.size());
+
+    if (!count) {
+        return otherwise;
+    }
+
+    constexpr float UNIT = 1.0f / 32767.0f;
+    size_t key = 0;
+
+    while (key + 1 < count && static_cast<float>(track.times[key + 1].value) * UNIT <= share) {
+        key++;
+    }
+
+    const float from = static_cast<float>(track.times[key].value) * UNIT;
+    const float value = static_cast<float>(track.values[key].value) * UNIT;
+
+    if (share <= from || key + 1 == count) {
+        return value;
+    }
+
+    const float to = static_cast<float>(track.times[key + 1].value) * UNIT;
+    const float next = static_cast<float>(track.values[key + 1].value) * UNIT;
+    return to > from ? value + (next - value) * (share - from) / (to - from) : value;
+}
+
+/// The word of a texture of an emitter. @return false when the model has none there
+bool FindWord(WorldRenderer& world, const CM2Model& model, uint16_t number, uint32_t& word) {
+    word = 0;
+
+    if (number >= model.m_shared->Model().textures.size() || !model.m_textures[number]) {
+        return false;
+    }
+
+    CGxTex* const texture = TextureGetGxTex(model.m_textures[number], 0, nullptr);
+    word = texture ? world.TextureWord(texture) : 0;
+    return true;
+}
+
+/**
+ * Writes the triangles of an emitter after those of the pass.
+ *
+ * @return how many vertices
+ */
+uint32_t WriteEmitter(CParticleEmitter2& emitter, const ModelEmitter& data, const C44Matrix* frameOfReference, const C44Matrix& view) {
+    if (!emitter.BeginRender(1)) {
+        return 0;
+    }
+
+    const bool lit = (emitter.m_particle.material.flags & CParticleMat::FLAGS::LIT) != 0;
+    const size_t stride = lit ? sizeof(LitCorner) : sizeof(PlainCorner);
+    const uint32_t most = emitter.GetDrawnParticles();
+    s_corners.resize(static_cast<size_t>(most) * emitter.m_vertsPerParticle * stride);
+    s_sources.resize(most);
+    s_records.resize(emitter.GetSortRecords());
+    const uint32_t written = emitter.WriteVertices(frameOfReference, view, s_corners.data(), s_records.data(), s_sources.data());
+    const float scales[2] = { LayerScale(data.textureScale[0]), LayerScale(data.textureScale[1]) };
+    const bool layers = data.textureCount == ModelEmitter::MAX_TEXTURES;
+    const size_t before = s_vertices.size();
+    uint32_t corner = 0;
+
+    for (uint32_t i = 0; i < most && corner < written; i++) {
+        const CParticleEmitter2::ParticleSource& source = s_sources[i];
+        const float cut = Sample(data.alphaCutoff, source.lifeShare, 0.0f);
+        float offsets[2][2] = {};
+
+        for (uint32_t layer = 0; layers && layer < 2; layer++) {
+            offsets[layer][0] = LayerOffset(data, source, layer, 0);
+            offsets[layer][1] = LayerOffset(data, source, layer, 1);
+        }
+
+        // The corners of a quad: left top, left bottom, right top, right bottom. A particle with a tail has two quads.
+        for (uint32_t quad = 0; quad + CParticleEmitter2::VERTICES_PER_QUAD <= source.corners && corner + CParticleEmitter2::VERTICES_PER_QUAD <= written; quad += CParticleEmitter2::VERTICES_PER_QUAD) {
+            FileParticleVertex made[CParticleEmitter2::VERTICES_PER_QUAD];
+
+            for (uint32_t k = 0; k < CParticleEmitter2::VERTICES_PER_QUAD; k++) {
+                PlainCorner plain;
+
+                if (lit) {
+                    LitCorner read;
+                    memcpy(&read, s_corners.data() + (corner + k) * stride, sizeof(read));
+                    plain = { read.position, read.colour, read.coordinates };
+                } else {
+                    memcpy(&plain, s_corners.data() + (corner + k) * stride, sizeof(plain));
+                }
+
+                const float u = k >= 2 ? 1.0f : 0.0f;
+                const float v = (k & 1) ? 1.0f : 0.0f;
+                FileParticleVertex& vertex = made[k];
+                vertex = { { plain.position.x, plain.position.y, plain.position.z },
+                    { plain.colour.r / 255.0f, plain.colour.g / 255.0f, plain.colour.b / 255.0f, plain.colour.a / 255.0f * data.alphaScale },
+                    { plain.coordinates.x, plain.coordinates.y },
+                    { cut, 0.0f },
+                    { u * scales[0] + offsets[0][0], v * scales[0] + offsets[0][1] },
+                    { u * scales[1] + offsets[1][0], v * scales[1] + offsets[1][1] } };
+            }
+
+            for (const uint32_t k : { 0u, 1u, 2u, 2u, 1u, 3u }) {
+                s_vertices.push_back(made[k]);
+            }
+
+            corner += CParticleEmitter2::VERTICES_PER_QUAD;
+        }
+    }
+
+    return static_cast<uint32_t>(s_vertices.size() - before);
+}
+
+void StartFrame() {
+    if (s_frameOfCounts == g_theGxDevicePtr->m_frameCount) {
+        return;
+    }
+
+    // One line when what is left out changes, not one a frame: the count of particles and of drawn emitters moves all the time.
+    ModelFileParticles::Counts left = s_counts;
+    left.emitters = left.drawn = left.late = left.particles = 0;
+
+    if (s_frameOfCounts != -1 && left != s_said) {
+        s_said = left;
+        CGxDevice::Log("Models: particles of the newer files: %u emitters in sight, %u drawn (%u particles), %u late; left out: %u without programs or frame, %u without a first texture, %u of another blend",
+            s_counts.emitters, s_counts.drawn, s_counts.particles, s_counts.late, s_counts.refused, s_counts.noTexture, s_counts.otherBlend);
+    }
+
+    s_frameOfCounts = g_theGxDevicePtr->m_frameCount;
+    s_counts = {};
+}
+
+} // namespace
+
+void ModelFileParticles::SetSetting(bool (*enabled)()) {
+    s_setting = enabled;
+}
+
+void ModelFileParticles::SetEnabled(bool enabled) {
+    s_enabled = enabled;
+}
+
+float ModelFileParticles::Gravity(const ModelEmitter& emitter, float key) {
+    if (!emitter.newer || !(emitter.flags & ModelEmitter::F_PACKED_GRAVITY)) {
+        return key;
+    }
+
+    const uint32_t bits = std::bit_cast<uint32_t>(key);
+    const float x = static_cast<float>(static_cast<int8_t>(bits & 0xFF)) / 128.0f;
+    const float y = static_cast<float>(static_cast<int8_t>((bits >> 8) & 0xFF)) / 128.0f;
+    const float strength = static_cast<float>(static_cast<int16_t>(bits >> 16)) * GRAVITY_UNIT;
+    // The packed vector is the push itself; the game counts a gravity as a pull downward.
+    return -std::sqrt(std::max(0.0f, 1.0f - x * x - y * y)) * strength;
+}
+
+uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toView, std::span<const M2Element> elements, std::span<const uint32_t> order) {
+    JOBS_ASSERT_SERIAL();
+    s_pass++;
+    s_cursor = 0;
+    s_drawnUpTo = UINT32_MAX;
+    s_vertices.clear();
+    s_draws.clear();
+    s_drawn.clear();
+
+    if (std::ranges::none_of(order, [&](uint32_t element) { return (elements[element].m_flags & M2Element::FLAGS::FILE_PARTICLES) != 0; })) {
+        return s_pass;
+    }
+
+    PROFILE_ZONE_N("M2 file particles");
+    StartFrame();
+    FileParticleRenderer* const renderer = s_enabled && (!s_setting || s_setting()) ? g_theGxDevicePtr->FileParticles() : nullptr;
+    WorldRenderer* const world = g_theGxDevicePtr->World();
+    FileParticleView view;
+    const bool hasFrame = renderer && world && renderer->HasPrograms() && ModelFilePrograms::FindFrame(scene, toView, view.frame);
+    // The quads face the eye, which the view of the scene has at its origin.
+    C44Matrix billboard = scene.m_view;
+    billboard.Translate(C3Vector(scene.m_viewInv.d0, scene.m_viewInv.d1, scene.m_viewInv.d2));
+
+    for (uint32_t place = 0; place < order.size(); place++) {
+        const M2Element& element = elements[order[place]];
+
+        if (!(element.m_flags & M2Element::FLAGS::FILE_PARTICLES)) {
+            continue;
+        }
+
+        s_counts.emitters++;
+        CParticleEmitter2& emitter = *element.emitter;
+        const ModelEmitter& data = *emitter.m_fileEmitter;
+        const CM2Model& model = *element.m_model;
+
+        if (!hasFrame) {
+            s_counts.refused++;
+            continue;
+        }
+
+        if (data.blend > LAST_BLEND) {
+            s_counts.otherBlend++;
+            continue;
+        }
+
+        FileParticleDraw draw;
+        draw.threeTextures = data.textureCount == ModelEmitter::MAX_TEXTURES;
+        bool named = true;
+        bool there = true;
+
+        for (uint32_t i = 0; i < data.textureCount && i < draw.textures.size(); i++) {
+            named = named && FindWord(*world, model, data.textures[i], draw.textures[i]);
+            there = there && (draw.textures[i] & GXVK_TEXTURE_NUMBER_MASK) != 0;
+        }
+
+        if (!named) {
+            s_counts.noTexture++;
+            continue;
+        }
+
+        if (!there) {
+            s_counts.late++;
+            continue;
+        }
+
+        const uint32_t textureFlags = model.m_shared->Model().textures[data.textures[0]].flags;
+        draw.blend = static_cast<Modern::ModelBlend>(data.blend);
+        draw.unlit = (data.flags & ModelEmitter::F_UNLIT) != 0;
+        draw.unfogged = (data.flags & ModelEmitter::F_UNFOGGED) != 0;
+        draw.clampU = !(textureFlags & ModelTexture::F_WRAP_U);
+        draw.clampV = !(textureFlags & ModelTexture::F_WRAP_V);
+        draw.doubled = ((data.flags & F_COLOURS_TWICE) ? 1u : 0u) | ((data.flags & F_ALPHA_TWICE) ? 2u : 0u);
+        draw.colourScale = data.colorScale;
+        draw.inRoom = model.m_currentLighting && (model.m_currentLighting->m_flags & CM2Lighting::INTERIOR) != 0;
+        draw.firstVertex = static_cast<uint32_t>(s_vertices.size());
+        draw.vertexCount = WriteEmitter(emitter, data, model.m_frameOfReference, billboard);
+
+        if (!draw.vertexCount) {
+            continue;
+        }
+
+        s_draws.push_back(draw);
+        s_drawn.push_back({ place, model.m_shared });
+    }
+
+    if (!s_draws.empty()) {
+        view.vertices = s_vertices;
+        view.draws = s_draws;
+        renderer->Prepare(view);
+        const FileParticleCounts counts = renderer->Counts();
+        s_counts.late += counts.loading;
+        s_counts.refused += counts.refused + counts.notReady;
+    }
+
+    return s_pass;
+}
+
+bool ModelFileParticles::Draw(uint32_t pass, uint32_t index) {
+    // Another scene may be drawn in the middle of a pass, by the callback of a model.
+    if (pass != s_pass) {
+        return false;
+    }
+
+    while (s_cursor < s_drawn.size() && s_drawn[s_cursor].place < index) {
+        s_cursor++;
+    }
+
+    if (s_cursor == s_drawn.size() || s_drawn[s_cursor].place != index) {
+        return false;
+    }
+
+    FileParticleRenderer& renderer = *g_theGxDevicePtr->FileParticles();
+    const uint32_t draw = s_cursor++;
+
+    if (!renderer.CanDraw(draw)) {
+        return false;
+    }
+
+    s_drawn[draw].shared->m_cache->LinkToSharedUpdateList(s_drawn[draw].shared);
+
+    if (s_drawnUpTo != index) {
+        renderer.Begin();
+    }
+
+    renderer.Draw(draw);
+    s_drawnUpTo = index + 1;
+    s_counts.drawn++;
+    s_counts.particles += s_draws[draw].vertexCount / 6;
+    return true;
+}
+
+const ModelFileParticles::Counts& ModelFileParticles::FrameCounts() {
+    return s_counts;
+}
