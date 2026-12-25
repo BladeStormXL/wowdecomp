@@ -419,6 +419,17 @@ const Program* Pipelines::GetProgram(const uint32_t* spirv, size_t bytes, const 
     info.codeSize = bytes;
     info.pCode = spirv;
     VkShaderModule module = VK_NULL_HANDLE;
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    // Debug feature: WOW_VK_SALT writes its number in the word of the generator, which changes nothing a program does. The driver then
+    // knows none of the programs, as at the first start on a computer.
+    std::vector<uint32_t> salted;
+
+    if (const char* const salt = getenv("WOW_VK_SALT"); salt && bytes >= 3 * sizeof(uint32_t)) {
+        salted.assign(spirv, spirv + bytes / sizeof(uint32_t));
+        salted[2] = static_cast<uint32_t>(strtoul(salt, nullptr, 10));
+        info.pCode = salted.data();
+    }
+#endif
 
     const bool isMade = Check(vkCreateShaderModule(this->m_context->m_device, &info, nullptr, &module), "vkCreateShaderModule");
     lock.lock();
