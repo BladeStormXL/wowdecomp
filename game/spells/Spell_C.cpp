@@ -67,7 +67,7 @@
 #include "game/entities/game-objects/GameObject.h"
 #include "game/entities/units/UnitCombatLog_C.h"
 #include "game/entities/effects/Missile_C.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/corpses/Corpses.h"
 #include "game/entities/corpses/Corpse.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
@@ -2148,13 +2148,13 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
                 break;
             }
 
-            CGGameObject_C* gameObject = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(hits.m_data[0], TYPE_GAMEOBJECT, __FILE__, __LINE__));
+            GameObject gameObject = GameObject::Find(hits.m_data[0]);
 
             if (!gameObject) {
                 break;
             }
 
-            int8_t type = gameObject->m_gameObject->m_typeID;
+            int8_t type = gameObject.Fields().m_typeID;
 
             if (type < TYPE_DOOR || (type > TYPE_BUTTON && type != TYPE_CHEST)) {
                 break;
@@ -2165,7 +2165,7 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
             }
 
             LOCK_ACTION action = LOCK_ACTION_NOT_FOUND;
-            LockRec* lock = gameObject->GetLockRec();
+            LockRec* lock = GameObjects::GetLockRec(gameObject);
 
             if (!lock) {
                 break;
@@ -2202,9 +2202,9 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
 
             if (action >= 0) {
                 if (action <= LOCK_ACTION_UNLOCK) {
-                    gameObject->SetDisplayState(GAMEOBJECT_DISPLAY_STATE_OPEN);
+                    GameObjects::SetDisplayState(gameObject, GAMEOBJECT_DISPLAY_STATE_OPEN);
                 } else if (action == LOCK_ACTION_CLOSE) {
-                    gameObject->SetDisplayState(GAMEOBJECT_DISPLAY_STATE_CLOSED);
+                    GameObjects::SetDisplayState(gameObject, GAMEOBJECT_DISPLAY_STATE_CLOSED);
                 }
             }
 
@@ -2470,8 +2470,8 @@ bool Spell_C_CanTargetCorpse(Corpse corpse) {
     return false;
 }
 
-bool Spell_C_CanTargetObject(const CGGameObject_C* object) {
-    return (s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_GAMEOBJECT_MASK) && (object->m_obj->m_type & TYPE_GAMEOBJECT) && object->IsValidTargetForSpell(s_targetingSpell->m_data.m_castItem, s_targetingSpell->m_data.m_spellId);
+bool Spell_C_CanTargetObject(GameObject object) {
+    return (s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_GAMEOBJECT_MASK) && object && GameObjects::IsValidTargetForSpell(object, s_targetingSpell->m_data.m_castItem, s_targetingSpell->m_data.m_spellId);
 }
 
 bool Spell_C_CanTargetMe() {
@@ -2707,7 +2707,7 @@ bool Spell_C::HandleSpriteRay(const WOWGUID& guid, bool checkRange) {
             return false;
         }
     } else if (type & TYPE_GAMEOBJECT) {
-        if (!(s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_GAMEOBJECT_MASK) || !static_cast<CGGameObject_C*>(object)->IsValidTargetForSpell(targeting->m_data.m_castItem, targeting->m_data.m_spellId)) {
+        if (!(s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_GAMEOBJECT_MASK) || !GameObjects::IsValidTargetForSpell(GameObject::From(object), targeting->m_data.m_castItem, targeting->m_data.m_spellId)) {
             return false;
         }
     } else if (type & TYPE_CORPSE) {
@@ -2787,10 +2787,8 @@ void Spell_C_SetPlayerClass(int32_t classId) {
 int32_t Packet_SMSG_GAMEOBJECT_RESET_STATE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
-    CGGameObject_C* gameObject = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(guid, TYPE_GAMEOBJECT, __FILE__, __LINE__));
-
-    if (gameObject) {
-        gameObject->ResetDisplayState();
+    if (GameObject object = GameObject::Find(guid)) {
+        GameObjects::SetDisplayState(object, object.Fields().m_state);
     }
 
     return 1;

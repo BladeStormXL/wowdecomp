@@ -6,25 +6,6 @@
 #include "game/entities/objects/WGUID.h"
 #include "engine/math/C4Quaternion.h"
 
-class CGGameObjectData;
-
-class CGGameObject {
-    public:
-    static const int32_t NUM_MIRROR_FIELDS = 4;
-    static uint32_t s_mirrorFieldIndex[NUM_MIRROR_FIELDS];
-
-    static uint32_t DescriptorToMirrorOffset(uint32_t offset, uint32_t size, int32_t local, uint32_t base);
-    static uint32_t GetSavedIndexFromDataIndex(uint32_t fieldIndex, uint32_t count, int32_t unused_local);
-    static int32_t TotalFieldsSaved();
-    static uint32_t GetDataSize();
-    static uint32_t TotalFields() {
-        return GetDataSize() / sizeof(uint32_t);
-    }
-
-    CGGameObjectData* m_gameObject;
-    void* m_gameObjectMirror;
-};
-
 // Destructible building state packed in CGGameObjectData::m_flags. States 1..3 use
 // DestructibleModelData m_state1WMO..m_state3WMO, whose models are named *_damaged,
 // *_destroyed and *_destroyed_construction (e.g. GuardTower); state 0 is the base display.
@@ -108,6 +89,30 @@ class CGGameObjectData {
     uint8_t m_animProgress;
 };
 
-inline uint32_t CGGameObject::GetDataSize() {
-    return sizeof(CGObjectData) + sizeof(CGGameObjectData);
+/** The fields of a game object as the server sends them, those of every object first. */
+struct GameObjectFields : CGObjectData {
+    CGGameObjectData m_gameObject;
+
+    // The words whose old value is kept beside the fields, for who watches them: those of every object, then these.
+    static constexpr uint32_t NUM_SAVED_FIELDS = 4;
+
+    static uint32_t GetSavedIndexFromDataIndex(uint32_t index, uint32_t count);
+    static uint32_t DescriptorToMirrorOffset(uint32_t offset, uint32_t size, uint32_t base);
+    static uint32_t TotalFieldsSaved() {
+        return CGObject::TotalFieldsSaved() + NUM_SAVED_FIELDS;
+    }
+
+    static constexpr uint32_t GetDataSize();
+    static constexpr uint32_t TotalFields();
+};
+
+static_assert(sizeof(GameObjectFields) == sizeof(CGObjectData) + sizeof(CGGameObjectData), "the fields of a game object follow those of the object");
+static_assert(sizeof(CGGameObjectData) == CGGameObjectData::NUM_FIELDS * sizeof(uint32_t), "the fields of a game object");
+
+constexpr uint32_t GameObjectFields::GetDataSize() {
+    return sizeof(GameObjectFields);
+}
+
+constexpr uint32_t GameObjectFields::TotalFields() {
+    return sizeof(GameObjectFields) / sizeof(uint32_t);
 }

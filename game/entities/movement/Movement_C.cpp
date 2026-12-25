@@ -6,7 +6,7 @@
 #include "game/entities/movement/MovementGlobals.h"
 #include "game/entities/movement/SplineMove.h"
 #include "game/entities/movement/Movement.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/vehicles/Vehicle_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -14,12 +14,12 @@
 #include "game/world/camera/Camera.h"
 #include "game/world/World.h"
 
-static TSExplicitList<CGGameObject_C, offsetof(CGGameObject_C, m_transportLink)> s_transports;
+static TSExplicitList<MovingTransport, offsetof(MovingTransport, m_link)> s_transports;
 
-void MovementAddTransport(CGGameObject_C* transport) {
-    STORM_ASSERT(!s_transports.IsLinked(transport));
+void MovementAddTransport(MovingTransport& transport) {
+    STORM_ASSERT(!s_transports.IsLinked(&transport));
 
-    s_transports.LinkToTail(transport);
+    s_transports.LinkToTail(&transport);
 }
 
 int32_t MovementAddToTransport(CPassenger* passenger, WOWGUID transport, int32_t reason) {
@@ -98,8 +98,8 @@ int32_t MovementInsideTransport(WOWGUID transport, const C3Vector& point) {
 }
 
 void MovementMoveTransports(uint32_t time, uint32_t elapsed) {
-    for (CGGameObject_C* transport = s_transports.Head(); transport; transport = s_transports.Next(transport)) {
-        transport->GetBaseObject()->UpdateMovement(time, elapsed);
+    for (MovingTransport* transport = s_transports.Head(); transport; transport = s_transports.Next(transport)) {
+        GameObjects::UpdateMovement(GameObject::From(transport->m_object), time, elapsed);
     }
 }
 
@@ -127,10 +127,10 @@ int32_t MovementObjIsTransport(WOWGUID guid) {
     return object->IsTransport();
 }
 
-void MovementRemoveTransport(CGGameObject_C* transport) {
-    STORM_ASSERT(s_transports.IsLinked(transport));
+void MovementRemoveTransport(MovingTransport& transport) {
+    STORM_ASSERT(s_transports.IsLinked(&transport));
 
-    s_transports.UnlinkNode(transport);
+    s_transports.UnlinkNode(&transport);
 }
 
 int32_t MovementGetLastUpdateTime(uint32_t* time) {

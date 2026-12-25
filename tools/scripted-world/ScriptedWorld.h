@@ -235,6 +235,8 @@ struct GameObjectTemplate {
     uint32_t type = 0;
     uint32_t displayId = 0;
     uint32_t prop[24] = {};
+    std::string icon;
+    std::string caption;
 };
 
 struct ItemTemplate {
@@ -300,6 +302,8 @@ struct Server {
     std::map<uint32_t, ItemTemplate> items;
     /** The entries of items the server leaves without an answer for now. */
     std::set<uint32_t> itemsKeptBack;
+    /** The same for the entries of game objects. */
+    std::set<uint32_t> gameObjectsKeptBack;
     std::map<uint64_t, PlayerName> names;
     /** The character of the account and what it carries. */
     Thing player;
@@ -335,6 +339,8 @@ void ServerReceive(uint32_t opcode, const uint8_t* data, uint32_t size);
 void ServerConnected();
 /** The record of an item, or that there is none; also sent unasked before an item is made. */
 void ServerTellItem(uint32_t entry);
+/** The record of a game object, or that there is none. */
+void ServerTellGameObject(uint32_t entry);
 const char* OpcodeName(uint32_t opcode);
 /** The first packets of a session in the world: where the character is, the clock, the character and what it carries. */
 void ServerSendLogin();

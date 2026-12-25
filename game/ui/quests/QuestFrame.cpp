@@ -38,7 +38,7 @@
 #include "game/data/records/SpellRec.h"
 #include "game/spells/SpellEnums.h"
 #include "game/entities/objects/Object.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/ui/tooltips/Tooltip.h"
 
 int32_t CGQuestInfo::m_numRewardFactions;
@@ -1153,7 +1153,7 @@ static int32_t Script_GetQuestBackgroundMaterial(lua_State* L) {
                 found = true;
             }
         } else if (object->m_obj->m_type & TYPE_GAMEOBJECT) {
-            material = static_cast<CGGameObject_C*>(object)->GetPageTextMaterial();
+            material = GameObjects::GetPageTextMaterial(GameObject::From(object));
             found = true;
         }
 

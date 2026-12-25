@@ -15,7 +15,7 @@
 #include "game/entities/objects/WGUID.h"
 
 struct lua_State;
-class CGGameObject_C;
+class GameObject;
 class Corpse;
 class CDataStore;
 class SpellRec;
@@ -188,7 +188,7 @@ bool Spell_C_CanTargetDead();
 bool Spell_C_CanTargetPossessedFriends();
 bool Spell_C_TargetingSpellAllowsTerrain();
 bool Spell_C_CanTargetCorpse(Corpse corpse);
-bool Spell_C_CanTargetObject(const CGGameObject_C* object);
+bool Spell_C_CanTargetObject(GameObject object);
 bool Spell_C_IsTargeting();
 bool Spell_C_RangeCheckSelected(CGUnit_C* caster, const SpellRec* spell, WOWGUID target, uint8_t* inRange, bool report, PendingSpellCast* cast);
 extern PendingSpellCast* s_targetingSpell;

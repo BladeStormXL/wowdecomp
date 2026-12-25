@@ -7,7 +7,7 @@
 #include "game/data/cache/ItemTextCache.h"
 #include "game/data/cache/PageTextCache.h"
 #include "game/entities/items/Bag_C.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -106,7 +106,7 @@ void CGItemText::DisplayText(const WOWGUID& guid, int32_t translate) {
             CGChat::TranslateMessage(stats->m_languageId, skill, buffer, CGItemText::m_text, sizeof(CGItemText::m_text), 1, 1);
         }
     } else if (object->m_obj->m_type & TYPE_GAMEOBJECT) {
-        int32_t language = static_cast<CGGameObject_C*>(object)->GetPageTextLanguage();
+        int32_t language = GameObjects::GetPageTextLanguage(GameObject::From(object));
         uint32_t skill = 0;
 
         if (translate) {
@@ -273,7 +273,7 @@ static int32_t Script_ItemTextGetMaterial(lua_State* L) {
 
             material = stats->m_pageMaterial;
         } else if (object->m_obj->m_type & TYPE_GAMEOBJECT) {
-            material = static_cast<CGGameObject_C*>(object)->GetPageTextMaterial();
+            material = GameObjects::GetPageTextMaterial(GameObject::From(object));
         } else {
             lua_pushnil(L);
             return 1;

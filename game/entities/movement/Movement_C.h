@@ -8,11 +8,18 @@ class CMoveSpline;
 class C3Vector;
 class C44Matrix;
 class C4Quaternion;
-class CGGameObject_C;
 class CMovementGlobals;
 class CPassenger;
 
-void MovementAddTransport(CGGameObject_C* transport);
+/** A game object that carries passengers, among those which move at each frame. It takes itself off when it goes. */
+struct MovingTransport {
+    TSLink<MovingTransport> m_link;
+    CGObject_C* const m_object;
+
+    explicit MovingTransport(CGObject_C* object) : m_object(object) {}
+};
+
+void MovementAddTransport(MovingTransport& transport);
 int32_t MovementAddToTransport(CPassenger* passenger, WOWGUID transport, int32_t reason);
 CMovementGlobals* MovementGetGlobals();
 void MovementSetGlobals(CMovementGlobals* globals);
@@ -28,7 +35,7 @@ void MovementMoveTransports(uint32_t time, uint32_t elapsed);
 void MovementNotifyTransportUnitRemoved(WOWGUID passenger, WOWGUID transport, uint8_t seat);
 void MovementNotifyZoneMgr(WOWGUID guid);
 int32_t MovementObjIsTransport(WOWGUID guid);
-void MovementRemoveTransport(CGGameObject_C* transport);
+void MovementRemoveTransport(MovingTransport& transport);
 
 void MovementDestroy();
 int32_t MovementIdleMoveUnits(const void* data, void* param);

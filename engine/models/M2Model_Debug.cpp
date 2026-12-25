@@ -279,7 +279,7 @@ void CM2Model::ShowCollisionAaBox(BOOL show) {
 
 // Port: the world-wide switches. 0.5.3 CWorldScene::RenderDoodads called ModelShowCollision(enables & Enable_Collision)
 // and ModelShowCollisionAaBox(enables & Enable_AABoxes) on every visible doodad each frame, and
-// CGGameObject_C::ObjectPostAnimate the former on game objects. 3.3.5 has no such per-doodad hook, so CGWorldFrame
+// the former on every game object after its animation. 3.3.5 has no such per-doodad hook, so CGWorldFrame
 // syncs the two bits here every frame and DebugDraw applies them to every drawn M2 that has collision data (doodads
 // and game objects; characters and creatures normally have none).
 uint32_t CM2Model::s_debugWorldCollision;
