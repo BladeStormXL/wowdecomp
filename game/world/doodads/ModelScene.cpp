@@ -9,6 +9,7 @@
 #include "game/world/WorldParam.h"
 #include "game/world/buildings/BuildingDraw.h"
 #include "game/world/buildings/BuildingScene.h"
+#include "game/world/lighting/ViewFrame.h"
 #include "game/world/map/CMap.h"
 
 namespace {
@@ -57,7 +58,7 @@ bool FindFrame(const C44Matrix& toView, ModernPrograms::SceneFrame& frame) {
 void ModelScene::Register() {
     ModelFilePrograms::SetSource({ Applies, FindFrame, [] { return CWorldParam::cvar_modernStockModels->m_intValue != 0; },
         [](ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways) {
-            BuildingScene::FindQuality(HasSunMaps(), quality, ways);
+            ViewFrame::FindQuality(HasSunMaps(), quality, ways);
             // As the renderer of the buildings has it: no maps of the sun without its shadow.
             ways.shadowMaps = ways.shadowMaps && quality.shadows;
         } });

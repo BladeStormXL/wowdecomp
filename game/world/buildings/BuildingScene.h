@@ -8,13 +8,12 @@
 #include "engine/math/C44Matrix.h"
 #include "engine/math/CImVector.h"
 #include "game/world/buildings/BuildingData.h"
-#include "game/world/terrain/GroundFogs.h"
-
-class CM2Light;
+#include "game/world/lighting/ViewFrame.h"
 
 /**
- * What the programs of the player's files are told of the newer buildings of a frame: the light of the world, the places, the materials and
- * the lights of the groups. BuildingDraw gathers it with its own records, and names what it added by the numbers given here, from 0.
+ * What the programs of the player's files are told of the newer buildings of a frame: the frame of the view (ViewFrame), the places, the
+ * materials and the lights of the groups. BuildingDraw gathers it with its own records, and names what it added by the numbers given here,
+ * from 0.
  */
 class BuildingScene {
     public:
@@ -57,28 +56,14 @@ class BuildingScene {
     uint32_t AddSurface(const BuildingMaterial& material, EGxBlend blend, std::span<const uint32_t> textures, const SurfaceUse& use);
     uint32_t AddLight(const GroupLight& group);
 
-    /// What Prepare asks of a picture, by whether the sun has maps.
-    static void FindQuality(bool hasSunMaps, ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways);
     void Prepare(BuildingRenderer& renderer, std::span<const BuildingPart> parts);
     bool IsPrepared() const { return this->m_isPrepared; }
     /// The frame of the view, with its fogs, for what else stands on the ground: good until the next Open.
-    const ModernPrograms::BuildingFrame& Frame() const { return this->m_frame; }
+    const ModernPrograms::BuildingFrame& Frame() const { return this->m_view.Frame(); }
 
     private:
-    /**
-     * The lamps of the models and those of the files of the buildings whose light comes into the view, the nearest first. What gives a lamp
-     * may be out of sight itself.
-     */
-    void FindLamps();
-
     bool m_isPrepared = false;
-    ModernPrograms::BuildingFrame m_frame;
-    GroundFogList m_fogs;
-    /// Those of the rooms, for the groups that have them.
-    GroundFogList m_roomFogs;
-    BuildingSunMaps m_sun;
-    std::vector<ModernPrograms::BuildingLamp> m_lamps;
-    std::vector<const CM2Light*> m_pointLights;
+    ViewFrame m_view;
     std::vector<ModernPrograms::BuildingPlacement> m_places;
     std::vector<BuildingViewSurface> m_surfaces;
     std::vector<ModernPrograms::BuildingLight> m_lights;
