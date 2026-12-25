@@ -183,7 +183,7 @@ FogRecord MakeFogRecord(const Fog& given, float weight, const Frame& frame);
 SceneBlock MakeSceneBlock(const Frame& frame);
 
 /// The sun and the three ambient colours, in view space.
-LightBlock MakeLightBlock(const Frame& frame);
+LightBlock MakeLightBlock(const Matrix& groundToView, const Light& light);
 
 /// From view space to the screen.
 ProjectionBlock MakeProjectionBlock(const Frame& frame);

@@ -615,8 +615,11 @@ void CMap::PreUpdateAreas(bool addToScene) {
             rect.maxX = area->tileChunkIndex.x + 15;
             rect.maxY = area->tileChunkIndex.y + 15;
             CMap::UpdateArea(addToScene, area, &rect, 0);
+            area->MakeSquaresAhead();
         }
     }
+
+    TerrainSquares::Free();
 
     if (CMap::s_isStreamingMode) {
         AsyncFile::EnterQueueLock();

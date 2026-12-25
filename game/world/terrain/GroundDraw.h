@@ -10,10 +10,13 @@ class CMapRenderChunk;
  * Has the ground of the newer maps drawn by the device from memory of its own (GroundRenderer.h), in place of the drawing
  * of one chunk or two at a time. What the device gives back in a frame is drawn as before, in the same frame.
  *
- * It is a choice of the player (the setting modernGround), read when a map is loaded: 0 for the older drawing, 1, the default, for
- * our own programs, 2 for those of the newer client where the player has them. The latter take the shadows of buildings and the
- * light of lamps from pictures of the screen that nothing makes yet: the ground goes without both. On an older map, and at 0,
- * nothing is told to the device and nothing is kept. All of it is for the main thread.
+ * It is a choice of the player (the setting modernGround), read when a map is loaded: 0 for the older drawing, anything else for this
+ * one, the default. The programs of the newer client draw where the player has them, and our own stand in for one that is missing or
+ * refused. On an older map, and at 0, nothing is told to the device and nothing is kept. All of it is for the main thread.
+ *
+ * Other settings may change at any time. extShadowQuality at 0 leaves the ground without shadows of its own. MaxLights counts the sun and
+ * the lamps of a chunk: at 1 there is no lamp. With neither, their pictures for the programs of the newer client are not drawn, and their
+ * memory is given back after some seconds; modernGroundLightScale says how fine these are.
  */
 namespace GroundDraw {
 

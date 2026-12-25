@@ -99,7 +99,7 @@ struct TerrainChunkLayerValues {
 
 /**
  * The values of a chunk, given once, when it is made. All the memory they point to is read during the notice and
- * not after it: the next notice writes over it.
+ * not after it: it is freed, or the next notice writes over it.
  */
 struct TerrainChunkValues {
     /// Small and dense from 0. It may be given again as soon as the chunk is gone.
@@ -132,10 +132,10 @@ struct TerrainChunkValues {
     TerrainLayerMix mix = TerrainLayerMix::Over;
     /// A square for each layer after the first, in their order: 0 where the layer does not show, 255 where it has
     /// its full weight; all 0 for a layer the file gives no weights. Weights a file gives layer 0 are left out: they
-    /// play no part. Empty when the listener gave no memory.
+    /// play no part. Empty when the listener was asked for memory and gave none.
     std::span<const uint8_t> weights;
     /// A square: 255 in the light, 0 in the shadow. Empty for a chunk without a baked shadow, for one whose file
-    /// says not to draw it, and when the listener gave no memory.
+    /// says not to draw it, and when the listener was asked for memory and gave none.
     std::span<const uint8_t> bakedShadow;
 };
 
@@ -146,7 +146,12 @@ class TerrainChunkListener {
      * Memory for the squares of the next chunk told: its weights, then its baked shadow. It is written forward and
      * never read, so it may be memory of a graphics card. It has to hold until ChunkMade returns.
      *
-     * The squares are made here and kept nowhere else. Where a file has 4 bits a place, they become 0, 17, 34 and
+     * It is not always asked for: the squares of a chunk that comes into view are made before its notice, and the
+     * values then point to them, in memory of the world that holds until ChunkMade returns. It is asked for when a
+     * listener is told of chunks that live already: by Add and by TellAll. A listener that needs the squares in memory
+     * of its own copies them from the values.
+     *
+     * The world keeps the squares nowhere after the notice. Where a file has 4 bits a place, they become 0, 17, 34 and
      * so on to 255, and where it leaves the last row and the last column to be copied from the ones before, they
      * are. A tile whose squares are smaller (32, 16 or 8 on a side) has them brought to TERRAIN_SQUARE_SIDE the way
      * a card stretches a texture that does not repeat: each place is the mean of the four nearest of the file, by
@@ -154,7 +159,8 @@ class TerrainChunkListener {
      *
      * @param count    how many squares the chunk has: TERRAIN_NOTICE_MAX_LAYERS at most
      * @return         count * TERRAIN_SQUARE_BYTES bytes at least, or less, most simply none: nothing is then
-     *                 expanded, and the chunk is told without its squares
+     *                 expanded, and this chunk is told without its squares. That holds for the chunks memory is asked
+     *                 for alone: the others are told with theirs whatever was given before
      */
     virtual std::span<uint8_t> Squares(uint32_t count) = 0;
     /// A chunk was made. Its number is not that of any other living chunk.

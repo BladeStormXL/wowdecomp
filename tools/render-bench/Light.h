@@ -43,9 +43,11 @@ bool LightPlacesWrite(const char* path, const char* maps);
  * Each frame is checked: the numbers are numbers, the direction of the sun is of this frame and of length 1, each id
  * has its row, the colours are those the blend gives when it is asked step by step, the covers and the base light
  * are what the rows of the place say, the share of each cover is what is left of its light in the blend, the fog has
- * the shape of its mode. The fog of every set with a density is compared with what the density means. The file has one
- * line a frame, the same for two builds that answer the same, and before them how many sets of LightData have a column
- * that is 0 in a row and a value in the next.
+ * the shape of its mode. The covers are asked between the rows of every set of the map too, and the curve of the fog
+ * by height at the rows of every set of the table, where it must not jump. Every cover with data has its two rows and
+ * a part from 0 to 1 between them, with rows past the end of the day too. The fog of every set with a density is
+ * compared with what the density means. The file has one line a frame, the same for two builds that answer the same,
+ * and before them how many sets of LightData have a column that is 0 in a row and a value in the next.
  *
  * @param path    the file written
  * @param map     the map, by number or by the name of its folder

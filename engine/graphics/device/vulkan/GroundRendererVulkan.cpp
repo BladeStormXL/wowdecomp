@@ -85,7 +85,19 @@ std::span<const uint32_t> GroundRendererVulkan::Prepare(const GroundView& view, 
         this->m_targets = world.CurrentFormats();
     }
 
-    return this->m_ground.Prepare(view, tables, this->m_targets, visible);
+    const std::span<const uint32_t> left = this->m_ground.Prepare(view, tables, this->m_targets, visible);
+
+    if (this->m_ground.NeedsLighting()) {
+        // A clear that waits for its pass goes on waiting.
+        if (this->m_device.m_inPass) {
+            this->m_device.IPassEnd();
+        }
+
+        this->m_ground.DrawLighting(this->m_device.m_frames.Commands(), this->m_device.IViewport());
+        this->m_device.IStateInvalidate();
+    }
+
+    return left;
 }
 
 bool GroundRendererVulkan::Draw() {

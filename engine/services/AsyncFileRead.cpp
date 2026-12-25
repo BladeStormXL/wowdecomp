@@ -1,3 +1,4 @@
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -38,6 +39,8 @@ static void* s_asyncProgressCallbackParams;
 static void (*s_asyncProgressCallback)(float, void*);
 
 static CAsyncObject* s_asyncWaitObject;
+/// Read by the threads: see AsyncFileReadIsWaiting.
+static std::atomic<uint32_t> s_frameWaits;
 
 static HPROPCONTEXT s_propContext;
 
@@ -166,9 +169,13 @@ void AsyncFileReadDestroyObject(CAsyncObject* object) {
         DebugLog("AsyncFileReadDestroyObject()");
         g_queueLock.Leave();
 
+        s_frameWaits++;
+
         while (object->isCurrent) {
             s_fileRead.WaitFor(std::chrono::milliseconds(1));
         }
+
+        s_frameWaits--;
 
         g_queueLock.Enter();
     }
@@ -272,6 +279,7 @@ void AsyncFileReadWait(CAsyncObject* object) {
     }
 
     s_waiting++;
+    s_frameWaits++;
     g_queueLock.Enter();
     STORM_ASSERT(s_asyncWaitObject == nullptr);
     s_asyncWaitObject = object;
@@ -310,7 +318,12 @@ void AsyncFileReadWait(CAsyncObject* object) {
         AsyncFileReadWaitForRead(1);
     } while (true);
 
+    s_frameWaits--;
     s_waiting--;
+}
+
+bool AsyncFileReadIsWaiting() {
+    return s_frameWaits != 0;
 }
 
 CAsyncObject* AsyncFileReadAllocObject() {
