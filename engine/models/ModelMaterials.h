@@ -29,9 +29,9 @@ struct ModelBatchSurface {
 struct ModelMaterial {
     /// 0 for a batch without a formula: the programs of the game draw it, unless it is leftOut.
     MaterialNumber number;
-    /// Nothing draws it: the effect of a newer file no formula has, which the programs of the game must not be given either. Whoever draws
-    /// must ask it of every batch, goes past one that has it, and counts it (WorldRenderer::CountWithoutProgram). It is also for the batches that
-    /// are transparent or project their texture: these go to the programs of the game without CM2Model::GetMaterial being called.
+    /// Nothing draws it: the effect of a newer file no formula has, which the programs of the game must not be given either. The drawers
+    /// do not read it: they ask ModelDraws::leftOut, which says it of every batch, those that are transparent or project their texture
+    /// too. It is kept for the test of the records.
     bool leftOut = false;
     ModelProgram program;
     /// The rows of the parameters: GXVK_MODEL_ROWS, then two for each texture whose coordinates move.

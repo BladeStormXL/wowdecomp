@@ -760,9 +760,9 @@ void CMapChunk::CreateRefs() {
     for (const uint32_t ref : doodadRefs) {
         const DoodadPlacement& def = tile.doodads[ref];
 
-        char byNumber[260];
+        const char* const byNumber = def.file ? CMap::FindModelByNumber(def.file) : nullptr;
 
-        if (def.file && !CMap::FindModelByNumber(def.file, byNumber)) {
+        if (def.file && !byNumber) {
             continue;
         }
 
