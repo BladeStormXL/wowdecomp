@@ -1986,14 +1986,26 @@ void CM2Scene::Draw(M2PASS pass) {
 const CM2SceneRender::FOG_MODE s_fogModes[M2BLEND_COUNT] = { CM2SceneRender::FOG_LIGHTING_COLOR, CM2SceneRender::FOG_LIGHTING_COLOR, CM2SceneRender::FOG_LIGHTING_COLOR, CM2SceneRender::FOG_BLACK, CM2SceneRender::FOG_BLACK, CM2SceneRender::FOG_WHITE, CM2SceneRender::FOG_GRAY };
 
 uint32_t CM2Scene::DrawDepths() {
-    if (!((1 << M2PASS_0) & this->m_passMask) || !(this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS)) {
+    if (!((1 << M2PASS_0) & this->m_passMask)) {
         return 0;
     }
 
     PROFILE_ZONE_N("M2 depths");
     const std::span<const M2Element> elements(this->m_elements.m_data, this->m_elements.m_count);
-    return ModelGroups::DrawDepths(*this, elements, { this->m_passElements[M2PASS_0].m_data, this->m_passElements[M2PASS_0].m_count })
-        + ModelGroups::DrawDepths(*this, elements, { this->m_doodadElements.m_data, this->m_doodadElements.m_count });
+    const std::span<const uint32_t> orders[] = { { this->m_passElements[M2PASS_0].m_data, this->m_passElements[M2PASS_0].m_count }, { this->m_doodadElements.m_data, this->m_doodadElements.m_count } };
+    C44Matrix view;
+    GxXformView(view);
+    uint32_t draws = 0;
+
+    for (const std::span<const uint32_t> order : orders) {
+        if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS) {
+            draws += ModelGroups::DrawDepths(*this, elements, order);
+        }
+
+        draws += ModelFilePrograms::DrawDepths(*this, view, elements, order);
+    }
+
+    return draws;
 }
 
 static C44Matrix s_identity;

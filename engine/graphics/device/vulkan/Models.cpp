@@ -50,7 +50,7 @@ Modern::ModelQuality QualityOf(const Modern::BuildingQuality& quality) {
     models.fogGrid = quality.fogGrid;
     models.reflections = quality.reflections;
     models.layers = quality.layers;
-    // No picture of the depth of the opaque things is made for them.
+    // Set by who knows of a picture of the depth of the opaque things.
     models.softEdges = false;
     return models;
 }
@@ -280,8 +280,9 @@ VkDescriptorSet Models::FindSet(const SceneOfPicture& scene) {
     return free->set;
 }
 
-void Models::SetQuality(const Modern::BuildingQuality& ofBuildings, const Modern::SceneWays& ways) {
+void Models::SetQuality(const Modern::BuildingQuality& ofBuildings, const Modern::SceneWays& ways, bool softEdges) {
     Modern::ModelQuality quality = QualityOf(ofBuildings);
+    quality.softEdges = softEdges;
 
     // What finds its lights by cells reads no mask: the occlusion of the buildings' scene chooses nothing here.
     if (ways.lights == Modern::LightSource::Cells) {
@@ -386,7 +387,7 @@ PipelineDesc Models::Describe(const FoundPrograms& programs, const Modern::Model
     return desc;
 }
 
-Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, const TargetFormats& targets) {
+Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, const TargetFormats& targets, bool prepass) {
     auto seen = std::ranges::find(this->m_targetsSeen, targets);
 
     if (seen == this->m_targetsSeen.end()) {
@@ -396,7 +397,7 @@ Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern:
 
     const uint64_t key = static_cast<uint64_t>(material.shader) | static_cast<uint64_t>(material.numbering) << 16 | static_cast<uint64_t>(std::min<uint32_t>(material.textureCount, 7)) << 17
         | static_cast<uint64_t>(material.blend) << 20 | static_cast<uint64_t>(material.unfogged) << 24 | static_cast<uint64_t>(material.softEdge) << 25 | static_cast<uint64_t>(material.writesDepth) << 26
-        | static_cast<uint64_t>(vertices) << 27 | static_cast<uint64_t>(namesBones) << 30 | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 32;
+        | static_cast<uint64_t>(vertices) << 27 | static_cast<uint64_t>(namesBones) << 30 | static_cast<uint64_t>(prepass) << 31 | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 32;
     Choice& choice = this->m_choices[key];
     const uint64_t now = this->m_frames->Current();
     const bool wasRefused = choice.state == Choice::State::Refused;
@@ -411,12 +412,18 @@ Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern:
     }
 
     choice.askedIn = now;
-    const Modern::ModelKind kind = Modern::MakeModelKind(material, vertices, this->m_quality, this->m_ways);
+    Modern::ModelKind kind = Modern::MakeModelKind(material, vertices, this->m_quality, this->m_ways);
+    kind.prepass = prepass;
     Modern::ProgramPair names;
 
     if (Modern::ChooseModelPrograms(kind, names) != Modern::ModelChoice::Chosen) {
         choice.state = Choice::State::OtherShader;
-        this->Say(material, "no programs are known for it");
+
+        // What is blended is in no prepass, and its colours are drawn all the same.
+        if (!prepass) {
+            this->Say(material, "no programs are known for it");
+        }
+
         return choice;
     }
 
@@ -442,7 +449,7 @@ Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern:
     choice.lightIsOfDraw = Modern::ModelLightIsOfDraw(kind);
     choice.state = choice.pipeline ? Choice::State::Ready : isRefused ? Choice::State::Refused : Choice::State::Loading;
 
-    if (choice.state == Choice::State::Refused) {
+    if (choice.state == Choice::State::Refused && !prepass) {
         this->Say(material, "its programs are missing or refused");
     }
 
@@ -654,8 +661,10 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
     }
 
     const SceneOfPicture& scene = *pass.scene;
-    this->SetQuality(scene.quality, scene.ways);
+    this->SetQuality(scene.quality, scene.ways, pass.softEdges);
     this->m_frame = scene.frame;
+    this->m_frame.viewDepth = pass.softEdges ? pass.viewDepth : 0;
+    this->m_frame.nearestSampler = pass.softEdges ? pass.nearestSampler : this->m_frame.nearestSampler;
     this->m_frame.frame.fogs = pass.fogs;
     this->m_frame.groupFogs = pass.groupFogs;
     this->m_frame.white = this->m_whiteSlot;
@@ -668,7 +677,13 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
     for (uint32_t i = 0; i < count; i++) {
         const ModelItem& item = items[i];
         Choice& choice = choices[i];
-        choice = this->FindChoice(pass.materials[item.material], item.vertices, item.namesBones, targets);
+        choice = this->FindChoice(pass.materials[item.material], item.vertices, item.namesBones, targets, pass.prepass);
+
+        // A depth without its colours, or one the colours do not cover whole, would hide what is behind.
+        if (pass.prepass && choice.state == Choice::State::Ready
+            && (!pass.colours || pass.states[item.state].drawnShare < 1.0f || this->FindChoice(pass.materials[item.material], item.vertices, item.namesBones, *pass.colours).state != Choice::State::Ready)) {
+            choice.state = Choice::State::OtherShader;
+        }
 
         if (choice.state != Choice::State::Ready) {
             (choice.state == Choice::State::Loading ? this->m_leftOut.loading : choice.state == Choice::State::Refused ? this->m_leftOut.refused : this->m_leftOut.otherShader)++;

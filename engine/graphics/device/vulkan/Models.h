@@ -59,6 +59,15 @@ struct ModelPass {
     std::span<const ModernPrograms::ModelPlacement> places;
     std::span<const C44Matrix* const> bones;
     std::span<const ModelRun> runs;
+    /// The items are drawn into the pass that writes depth and normals before the colours, with the programs the files have for it.
+    bool prepass = false;
+    /// Blended items fade out where they come near what is behind them, in the picture of viewDepth where it is not 0.
+    bool softEdges = false;
+    /// SceneFrame::viewDepth and nearestSampler for the pass: 0 for none.
+    uint32_t viewDepth = 0;
+    uint32_t nearestSampler = 0;
+    /// With prepass: what the colours of the items are drawn into. An item whose colours are not ready stays out. Null leaves all out.
+    const TargetFormats* colours = nullptr;
 };
 
 /** Why items of the last pass are not drawn here. */
@@ -104,7 +113,7 @@ class Models {
     bool HasPrograms(uint64_t submission) const { return !this->m_hasNone || submission >= this->m_askedIn + ASK_EVERY; }
 
     /// What the next pass will ask, when it is known before: the kinds are then judged with it. A pass sets its own.
-    void SetQuality(const ModernPrograms::BuildingQuality& quality, const ModernPrograms::SceneWays& ways);
+    void SetQuality(const ModernPrograms::BuildingQuality& quality, const ModernPrograms::SceneWays& ways, bool softEdges);
     /// Gives the memory of the blocks and of the records back once nothing was drawn with it for a while.
     void Update(std::chrono::steady_clock::time_point now);
 
@@ -207,7 +216,7 @@ class Models {
     bool MakeCommon();
     bool MakeFlatPictures();
     void ReleaseMemory();
-    Choice FindChoice(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, const TargetFormats& targets);
+    Choice FindChoice(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, const TargetFormats& targets, bool prepass = false);
     /// One line in the log, for the first kind that these programs do not draw.
     void Say(const ModernPrograms::ModelMaterial& material, const char* why);
     PipelineDesc Describe(const FoundPrograms& programs, const ModernPrograms::ModelKind& kind, bool namesBones, const TargetFormats& targets) const;
