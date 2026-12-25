@@ -26,6 +26,15 @@ struct ModelRun {
     uint32_t bonesOfCopy = 1;
 };
 
+/** How a part whose material is not blended covers what is behind it. */
+enum class ModelCover : uint8_t {
+    Whole,
+    /// Mixed with what is behind by ModelPart::shown, whatever its programs give as alpha.
+    Faded,
+    /// Its depth alone, holes included: before the faded parts of a model, so that only its nearest surfaces show.
+    DepthOnly,
+};
+
 /** What is drawn at once: the triangles of a batch, for the copies of a run. */
 struct ModelPart {
     /// In the lists of ModelView.
@@ -44,6 +53,10 @@ struct ModelPart {
     /// As WorldPipeline::culling.
     uint32_t culling = 1;
     bool depthTest = true;
+    /// Of use for ModelBlend::Opaque and CutOut: the others fade by their state.
+    ModelCover cover = ModelCover::Whole;
+    /// How much of a faded part shows, 0 to 1.
+    float shown = 1.0f;
 };
 
 /** The draws of the newer models of a pass. */
@@ -103,7 +116,12 @@ class ModelRenderer {
      * Whether a part of this kind would be drawn into the targets of now, with the quality that was last set or drawn with. It asks for
      * what is missing.
      */
-    virtual Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) = 0;
+    virtual Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover) = 0;
+    /**
+     * Asks ahead for what a part of this kind that is not blended needs to fade, ModelCover::DepthOnly and Faded, for the targets of
+     * now: it is made once nothing is left to make of what is drawn already.
+     */
+    virtual void AskFaded(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) = 0;
     /**
      * The same for the targets the models of the world were last drawn into, whatever is drawn now: Later as long as none was. It
      * asks for what is missing, and nothing else: no memory is kept in use by it.
