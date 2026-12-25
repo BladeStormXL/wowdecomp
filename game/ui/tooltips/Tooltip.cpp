@@ -62,7 +62,7 @@
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/items/Bag_C.h"
-#include "game/entities/corpses/Corpse_C.h"
+#include "game/entities/corpses/Corpses.h"
 #include "game/data/cache/GuildStats.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
@@ -2163,7 +2163,7 @@ void CGTooltip::SetCorpse(const WOWGUID& guid) {
 
     this->ClearTooltip();
 
-    CGCorpse_C* corpse = static_cast<CGCorpse_C*>(ClntObjMgrObjectPtr(guid, TYPE_CORPSE, __FILE__, __LINE__));
+    const Corpse corpse = Corpse::Find(guid);
 
     if (!corpse) {
         this->Hide();
@@ -2171,7 +2171,7 @@ void CGTooltip::SetCorpse(const WOWGUID& guid) {
     }
 
     this->m_corpseGuid = guid;
-    *reinterpret_cast<WOWGUID*>(&this->m_corpseOwnerGuid) = corpse->m_corpse->m_corpseFieldOwner;
+    *reinterpret_cast<WOWGUID*>(&this->m_corpseOwnerGuid) = corpse.Fields().m_corpseFieldOwner;
     NameCache* name = g_nameDBCache.GetRecord(reinterpret_cast<WOWGUID*>(&this->m_corpseOwnerGuid)->m_guid, *reinterpret_cast<WOWGUID*>(&this->m_corpseOwnerGuid), TooltipCorpseCallback, this, true);
 
     if (name) {

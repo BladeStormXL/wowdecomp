@@ -70,7 +70,7 @@
 #include "game/entities/movement/SplineMove.h"
 #include "game/data/cache/CreatureStats.h"
 #include "game/entities/objects/Object.h"
-#include "game/entities/corpses/Corpse_C.h"
+#include "game/entities/corpses/Corpses.h"
 #include "game/entities/effects/Effect_C.h"
 #include "game/entities/game-objects/GameObject_C.h"
 #include "game/entities/items/Items.h"

@@ -36,7 +36,7 @@
 #include "engine/models/data/ModelData.h"
 #include "engine/math/geometry/CAaSphere.h"
 #include "game/world/map/CMap.h"
-#include "game/entities/corpses/Corpse_C.h"
+#include "game/entities/corpses/Corpses.h"
 #include "game/entities/units/Unit_C.h"
 #include "engine/services/SysMessage.h"
 #include "game/ui/action-bars/PetInfo.h"
@@ -178,7 +178,7 @@ void CGObject_C::AddWorldObject() {
     } else if (this->m_obj->m_type & TYPE_DYNAMICOBJECT) {
         flags = (MAP_OBJECT_CREATE_FLAG_NO_BLOB_SHADOW | MAP_OBJECT_CREATE_FLAG_LINK_MULTIPLE_WMO_GROUPS);
     } else if (this->m_obj->m_type & TYPE_CORPSE) {
-        if (static_cast<CGCorpse_C*>(this)->m_corpse->m_corpseFieldFlags & CORPSE_FIELD_FLAGS::CORPSE_FIELD_FLAG_BONES) {
+        if (Corpse::From(this).Fields().IsBones()) {
             flags = MAP_OBJECT_CREATE_FLAG_NO_BLOB_SHADOW;
         }
     } else if (this->m_obj->m_type & TYPE_UNIT) {
@@ -907,7 +907,7 @@ void CGObject_C::SetBlock(int32_t i, uint32_t data) {
             STORM_ASSERT(static_cast<uint32_t>(i) < CGDynamicObject::TotalFields());
             break;
         case HEIR_TYPE_CORPSE:
-            STORM_ASSERT(static_cast<uint32_t>(i) < CGCorpse::TotalFields());
+            STORM_ASSERT(static_cast<uint32_t>(i) < CorpseFields::TotalFields());
             break;
         default:
             break;

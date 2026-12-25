@@ -155,7 +155,7 @@
 #include "engine/math/cmath.h"
 #include "game/data/records/WeatherRec.h"
 #include "game/entities/movement/SplineMove.h"
-#include "game/entities/corpses/Corpse_C.h"
+#include "game/entities/corpses/Corpses.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/weather/MapWeather.h"
 #include <ctime>
@@ -5821,20 +5821,20 @@ static int32_t AutoMouseOverProc(WOWGUID guid, void* param) {
             return 1;
         }
 
-        CGCorpse_C* corpse = static_cast<CGCorpse_C*>(object);
+        const Corpse corpse = Corpse::From(object);
 
-        if (corpse->CanBeLooted()) {
-            if (!player->CanLoot(corpse) && player->m_lootTarget != corpse->m_obj->m_guid) {
+        if (corpse.Fields().IsLootable()) {
+            if (!player->CanLoot(object) && player->m_lootTarget != corpse.Guid()) {
                 return 1;
             }
         } else {
-            if (!(corpse->m_corpse->m_corpseFieldFlags & CORPSE_FIELD_FLAGS::CORPSE_FIELD_FLAG_SKINNABLE) || !CGSpellBook::GetSkinningSpell(reinterpret_cast<CGUnit_C*>(corpse)) || player->CanAssist(corpse)) {
+            if (!corpse.Fields().IsSkinnable() || !CGSpellBook::GetSkinningSpell(object) || player->CanAssist(corpse)) {
                 return 1;
             }
 
             float minRange;
             float maxRange;
-            Spell_C::GetSpellRange(player, CGSpellBook::GetSkinningSpell(reinterpret_cast<CGUnit_C*>(corpse)), &minRange, &maxRange, nullptr);
+            Spell_C::GetSpellRange(player, CGSpellBook::GetSkinningSpell(object), &minRange, &maxRange, nullptr);
 
             if (maxRange * maxRange < distSq) {
                 return 1;

@@ -53,7 +53,7 @@ struct CMapEntity;
 class C3Spline_CatmullRom;
 struct CClientMoveUpdate;
 struct CClientObjCreate;
-class CGCorpse_C;
+class Corpse;
 class CAaSphere;
 class C2Vector;
 class SummonPropertiesRec;
@@ -639,7 +639,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void ChooseDefaultAnim(uint32_t& anim, BOOL force) const;
     void UpdateSelectionRadius();
     void OnRemoteMissileTrajectoryCollision(MissileCollisionData* data);
-    UNIT_REACTION UnitReaction(const CGCorpse_C* corpse) const;
+    UNIT_REACTION UnitReaction(Corpse corpse) const;
     void PlayNPCSound(bool greeting);
     bool CanCurrentFormMount() const;
     SummonPropertiesRec* GetSummonProperties() const;
@@ -682,7 +682,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void MoveEventHappened(uint32_t msgId);
     void HandlePendingTrackEvents();
     void ToggleRunModeLocal(uint32_t eventTime);
-    bool CanAssist(const CGCorpse_C* corpse) const;
+    bool CanAssist(Corpse corpse) const;
     void CheckLoopSound();
     C3Vector GetAttachmentPosition(uint32_t attachId, const C3Vector* offset);
     void UpdateAuraEffectMask();

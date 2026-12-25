@@ -112,7 +112,7 @@
 #include "game/entities/items/Item.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/items/Bag_C.h"
-#include "game/entities/corpses/Corpse_C.h"
+#include "game/entities/corpses/Corpses.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/units/Unit.h"
 #include "game/ui/calendar/Calendar.h"
@@ -7981,20 +7981,20 @@ int32_t CGPlayer_C::OnLootReleaseResponse(CDataStore* msg) {
     return 1;
 }
 
-void CGPlayer_C::LootCorpse(CGCorpse_C* corpse, bool autoInteract) {
-    if (!this->CanLoot(corpse) || !corpse->CanBeLooted() || (this->m_movement->m_flags & MOVEMENTFLAG_ACTIVE_MASK)) {
+void CGPlayer_C::LootCorpse(Corpse corpse, bool autoInteract) {
+    if (!this->CanLoot(corpse.Object()) || !corpse.Fields().IsLootable() || (this->m_movement->m_flags & MOVEMENTFLAG_ACTIVE_MASK)) {
         return;
     }
 
     if (autoInteract) {
-        C3Vector corpsePosition = corpse->GetPosition();
+        C3Vector corpsePosition = corpse.Object()->GetPosition();
         C3Vector position = this->GetPosition();
         float dz = position.z - corpsePosition.z;
         float dy = position.y - corpsePosition.y;
         float dx = position.x - corpsePosition.x;
 
         if (dx * dx + (dy * dy + dz * dz) > 25.0f) {
-            WOWGUID guid = corpse->m_obj->m_guid;
+            WOWGUID guid = corpse.Guid();
 
             if (this->SetTrackingTarget(guid, TRACKTYPE_LOOT)) {
                 return;
@@ -8005,10 +8005,10 @@ void CGPlayer_C::LootCorpse(CGCorpse_C* corpse, bool autoInteract) {
     CGGameUI::CloseLoot(true, false, false);
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_LOOT_UNIT));
-    msg.Put(corpse->m_obj->m_guid.m_guid);
+    msg.Put(corpse.Guid().m_guid);
     msg.Finalize();
     ClientServices::Send2(&msg);
-    this->m_lootTarget = corpse->m_obj->m_guid;
+    this->m_lootTarget = corpse.Guid();
     this->PlayBaseAnimation(ANIM_LOOT, ANIM_PLAY_FLAGS::PLAY_NONE);
 }
 

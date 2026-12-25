@@ -5,8 +5,6 @@
 #include "game/entities/objects/Object.h"
 #include "game/entities/objects/WGUID.h"
 
-class CGCorpseData;
-
 // Replicated corpse flags, separate from runtime and dynamic flag words.
 enum CORPSE_FIELD_FLAGS : uint32_t {
     CORPSE_FIELD_FLAG_NONE               = 0x00000000u,
@@ -21,23 +19,6 @@ enum CORPSE_FIELD_FLAGS : uint32_t {
 // Replicated corpse dynamic flags, separate from static and runtime flags.
 enum CORPSE_DYNAMIC_FLAGS : uint32_t {
     CORPSE_DFLAG_LOOTABLE = 0x1,
-};
-
-class CGCorpse {
-    public:
-    static const int32_t NUM_MIRROR_FIELDS = 3;
-    static const uint32_t s_mirrorFields[NUM_MIRROR_FIELDS];
-
-    static uint32_t DescriptorToMirrorOffset(uint32_t offset, uint32_t size, int32_t local, uint32_t base);
-    static uint32_t GetSavedIndexFromDataIndex(uint32_t index, uint32_t count, int32_t unused_local);
-    static int32_t TotalFieldsSaved();
-    static uint32_t GetDataSize();
-    static uint32_t TotalFields() {
-        return GetDataSize() / sizeof(uint32_t);
-    }
-
-    CGCorpseData* m_corpse;
-    void* m_corpseMirror;
 };
 
 class CGCorpseData {
@@ -64,7 +45,6 @@ class CGCorpseData {
         CORPSE_FIELD_ITEM_SIZE = 19,
     };
 
-
     static const int32_t NUM_FIELDS = 30;
     WOWGUID m_corpseFieldOwner;
     WOWGUID m_corpseFieldParty;
@@ -76,8 +56,53 @@ class CGCorpseData {
     uint32_t m_corpseFieldFlags;
     uint32_t m_corpseFieldDynamicFlags;
     uint32_t m_corpseFieldPad;
+
+    /** Of bones: nobody comes back to it. */
+    bool IsBones() const {
+        return (this->m_corpseFieldFlags & CORPSE_FIELD_FLAG_BONES) != 0;
+    }
+
+    bool IsSkinnable() const {
+        return (this->m_corpseFieldFlags & CORPSE_FIELD_FLAG_SKINNABLE) != 0;
+    }
+
+    bool IsLootable() const {
+        return (this->m_corpseFieldDynamicFlags & CORPSE_DFLAG_LOOTABLE) != 0;
+    }
+
+    uint32_t Race() const {
+        return this->m_corpseFieldBytes1[1];
+    }
+
+    uint32_t Sex() const {
+        return this->m_corpseFieldBytes1[2];
+    }
 };
 
-inline uint32_t CGCorpse::GetDataSize() {
-    return sizeof(CGObjectData) + sizeof(CGCorpseData);
+/** The fields of a corpse as the server sends them, those of every object first. */
+struct CorpseFields : CGObjectData {
+    CGCorpseData m_corpse;
+
+    // The words whose old value is kept beside the fields, for who watches them: those of every object, then these.
+    static constexpr uint32_t NUM_SAVED_FIELDS = 3;
+
+    static uint32_t GetSavedIndexFromDataIndex(uint32_t index, uint32_t count);
+    static uint32_t DescriptorToMirrorOffset(uint32_t offset, uint32_t size, uint32_t base);
+    static uint32_t TotalFieldsSaved() {
+        return CGObject::TotalFieldsSaved() + NUM_SAVED_FIELDS;
+    }
+
+    static constexpr uint32_t GetDataSize();
+    static constexpr uint32_t TotalFields();
+};
+
+static_assert(sizeof(CorpseFields) == sizeof(CGObjectData) + sizeof(CGCorpseData), "the fields of a corpse follow those of the object");
+static_assert(sizeof(CGCorpseData) == CGCorpseData::NUM_FIELDS * sizeof(uint32_t), "the fields of a corpse");
+
+constexpr uint32_t CorpseFields::GetDataSize() {
+    return sizeof(CorpseFields);
+}
+
+constexpr uint32_t CorpseFields::TotalFields() {
+    return sizeof(CorpseFields) / sizeof(uint32_t);
 }

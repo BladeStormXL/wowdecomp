@@ -1493,8 +1493,8 @@ int main(int argc, char** argv) {
         // is held; kept through an absence; given back at once when it is released, another taken in its place; given back once when its unit dies, in range or not, whatever the other kinds do.
         {
             freed.clear();
-            constexpr uint32_t NUM_UNIT_BOXES = Ecs::NUM_BOXES - 2;
-            static_assert(Ecs::BOX_ITEM == NUM_UNIT_BOXES && Ecs::BOX_BAG == NUM_UNIT_BOXES + 1, "the boxes of items come last");
+            constexpr uint32_t NUM_UNIT_BOXES = Ecs::NUM_BOXES - 3;
+            static_assert(Ecs::BOX_ITEM == NUM_UNIT_BOXES && Ecs::BOX_BAG == NUM_UNIT_BOXES + 1 && Ecs::BOX_CORPSE == NUM_UNIT_BOXES + 2, "the boxes no unit has come last");
             uint32_t before[Ecs::NUM_BOXES];
             uint32_t* held[3][Ecs::NUM_BOXES];
             Object* holders[3] = { Create(0xB200, 3), Create(0xB201, 4), Create(0xB202, 3) };

@@ -68,7 +68,7 @@
 #include "game/entities/units/UnitCombatLog_C.h"
 #include "game/entities/effects/Missile_C.h"
 #include "game/entities/game-objects/GameObject_C.h"
-#include "game/entities/corpses/Corpse_C.h"
+#include "game/entities/corpses/Corpses.h"
 #include "game/entities/corpses/Corpse.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
 #include "game/ui/character/PaperDollInfoFrame.h"
@@ -2448,7 +2448,7 @@ bool Spell_C_CanTargetNonCombatPet() {
     return s_needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_UNIT_NON_COMBAT_PET;
 }
 
-bool Spell_C_CanTargetCorpse(const CGCorpse_C* corpse) {
+bool Spell_C_CanTargetCorpse(Corpse corpse) {
     if (!s_targetingSpell) {
         return false;
     }
@@ -2460,11 +2460,11 @@ bool Spell_C_CanTargetCorpse(const CGCorpse_C* corpse) {
     }
 
     if (Spell_C_CanTargetFriendCorpses()) {
-        return !(corpse->m_corpse->m_corpseFieldFlags & CORPSE_FIELD_FLAGS::CORPSE_FIELD_FLAG_BONES) && caster->CanAssist(corpse);
+        return !corpse.Fields().IsBones() && caster->CanAssist(corpse);
     }
 
     if (Spell_C_CanTargetEnemyCorpses()) {
-        return !(corpse->m_corpse->m_corpseFieldFlags & CORPSE_FIELD_FLAGS::CORPSE_FIELD_FLAG_BONES) && !caster->CanAssist(corpse);
+        return !corpse.Fields().IsBones() && !caster->CanAssist(corpse);
     }
 
     return false;
@@ -2711,14 +2711,14 @@ bool Spell_C::HandleSpriteRay(const WOWGUID& guid, bool checkRange) {
             return false;
         }
     } else if (type & TYPE_CORPSE) {
-        const CGCorpse_C* corpse = static_cast<CGCorpse_C*>(object);
+        const Corpse corpse = Corpse::From(object);
         bool friendly = false;
 
-        if (Spell_C_CanTargetFriendCorpses() && !(corpse->m_corpse->m_corpseFieldFlags & CORPSE_FIELD_FLAGS::CORPSE_FIELD_FLAG_BONES) && caster->CanAssist(corpse)) {
+        if (Spell_C_CanTargetFriendCorpses() && !corpse.Fields().IsBones() && caster->CanAssist(corpse)) {
             friendly = true;
         }
 
-        if (!(Spell_C_CanTargetEnemyCorpses() && !(corpse->m_corpse->m_corpseFieldFlags & CORPSE_FIELD_FLAGS::CORPSE_FIELD_FLAG_BONES) && !caster->CanAssist(corpse)) && !friendly) {
+        if (!(Spell_C_CanTargetEnemyCorpses() && !corpse.Fields().IsBones() && !caster->CanAssist(corpse)) && !friendly) {
             return false;
         }
     } else {
@@ -6889,13 +6889,13 @@ bool Spell_C_RangeCheckSelected(CGUnit_C* caster, const SpellRec* spell, WOWGUID
 
         check = true;
     } else if (type & TYPE_CORPSE) {
-        const CGCorpse_C* corpse = static_cast<const CGCorpse_C*>(object);
+        const Corpse corpse = Corpse::From(object);
 
-        if ((needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_CORPSE_ALLY) && !(corpse->m_corpse->m_corpseFieldFlags & CORPSE_FIELD_FLAGS::CORPSE_FIELD_FLAG_BONES) && caster->CanAssist(corpse)) {
+        if ((needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_CORPSE_ALLY) && !corpse.Fields().IsBones() && caster->CanAssist(corpse)) {
             flag = 1;
         }
 
-        if ((needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_CORPSE_ENEMY) && !(corpse->m_corpse->m_corpseFieldFlags & CORPSE_FIELD_FLAGS::CORPSE_FIELD_FLAG_BONES) && !caster->CanAssist(corpse)) {
+        if ((needTargets & SPELL_TARGET_TYPE::TARGET_FLAG_CORPSE_ENEMY) && !corpse.Fields().IsBones() && !caster->CanAssist(corpse)) {
             check = true;
         } else if (flag) {
             check = true;
@@ -8404,16 +8404,16 @@ bool Spell_C_HandleSpriteClick(CGObject_C* object, PendingSpellCast* cast) {
         s_needTargets &= ~SPELL_TARGET_TYPE::TARGET_FLAG_GAMEOBJECT_MASK;
         result = true;
     } else if (type & TYPE_CORPSE) {
-        CGCorpse_C* corpse = static_cast<CGCorpse_C*>(object);
+        const Corpse corpse = Corpse::From(object);
 
-        if (Spell_C_CanTargetFriendCorpses() && !(corpse->m_corpse->m_corpseFieldFlags & CORPSE_FIELD_FLAGS::CORPSE_FIELD_FLAG_BONES) && caster->CanAssist(corpse)) {
+        if (Spell_C_CanTargetFriendCorpses() && !corpse.Fields().IsBones() && caster->CanAssist(corpse)) {
             cast->m_data.m_objectTarget = object->m_obj->m_guid;
             cast->m_data.m_targetFlags |= SPELL_TARGET_TYPE::TARGET_FLAG_CORPSE_ALLY;
             s_needTargets &= ~SPELL_TARGET_TYPE::TARGET_FLAG_CORPSE_ALLY;
             result = true;
         }
 
-        if (Spell_C_CanTargetEnemyCorpses() && !(corpse->m_corpse->m_corpseFieldFlags & CORPSE_FIELD_FLAGS::CORPSE_FIELD_FLAG_BONES) && !caster->CanAssist(corpse)) {
+        if (Spell_C_CanTargetEnemyCorpses() && !corpse.Fields().IsBones() && !caster->CanAssist(corpse)) {
             cast->m_data.m_objectTarget = object->m_obj->m_guid;
             cast->m_data.m_targetFlags |= SPELL_TARGET_TYPE::TARGET_FLAG_CORPSE_ENEMY;
             s_needTargets &= ~SPELL_TARGET_TYPE::TARGET_FLAG_CORPSE_ENEMY;

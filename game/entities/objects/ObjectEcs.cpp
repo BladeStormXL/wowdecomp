@@ -3,6 +3,7 @@
 #include "engine/math/C3Vector.h"
 #include "engine/storm/storm.h"
 #include "game/ecs/Ecs.h"
+#include "game/entities/corpses/Corpses.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Object_C.h"
@@ -183,6 +184,11 @@ static void FreeBox(uint32_t box, void* data) {
         }
         case Ecs::BOX_BAG: {
             delete static_cast<CGBag_C*>(data);
+            break;
+        }
+        case Ecs::BOX_CORPSE: {
+            // The corpse gave its parts and its effect back before: only the memory goes.
+            delete static_cast<CorpseState*>(data);
             break;
         }
         case Ecs::BOX_NEWER_VISUALS: {

@@ -491,7 +491,7 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     CGUnit_C* GetPossessedUnit();
     int32_t OnLootResponse(uint32_t eventTime, CDataStore* msg);
     void ClearLootingObject();
-    void LootCorpse(CGCorpse_C* corpse, bool autoInteract);
+    void LootCorpse(Corpse corpse, bool autoInteract);
     static int32_t GetLootItem(uint32_t slot);
     static void ClearLootItemSlotType(WOWGUID lootObject, uint32_t slot);
     static int32_t GetLootItemDisplayId(uint32_t slot);

@@ -16,7 +16,7 @@
 
 struct lua_State;
 class CGGameObject_C;
-class CGCorpse_C;
+class Corpse;
 class CDataStore;
 class SpellRec;
 class SpellVisualRec;
@@ -187,7 +187,7 @@ bool Spell_C_CanTargetMe();
 bool Spell_C_CanTargetDead();
 bool Spell_C_CanTargetPossessedFriends();
 bool Spell_C_TargetingSpellAllowsTerrain();
-bool Spell_C_CanTargetCorpse(const CGCorpse_C* corpse);
+bool Spell_C_CanTargetCorpse(Corpse corpse);
 bool Spell_C_CanTargetObject(const CGGameObject_C* object);
 bool Spell_C_IsTargeting();
 bool Spell_C_RangeCheckSelected(CGUnit_C* caster, const SpellRec* spell, WOWGUID target, uint8_t* inRange, bool report, PendingSpellCast* cast);

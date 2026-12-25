@@ -74,6 +74,7 @@ namespace Ecs {
         BOX_NEWER_VISUALS, // what the newer spell visuals of a unit have still to do
         BOX_ITEM,       // what the client keeps of an item, a bag being one: every item has one, from its birth
         BOX_BAG,        // the slots of a bag: every bag has one, from its birth
+        BOX_CORPSE,     // what the client keeps of a corpse: every corpse has one, from its birth
         NUM_BOXES
     };
 

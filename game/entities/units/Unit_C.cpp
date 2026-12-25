@@ -63,7 +63,7 @@
 #include "game/entities/movement/SplineMove.h"
 #include "game/data/cache/CreatureStats.h"
 #include "game/entities/objects/Object.h"
-#include "game/entities/corpses/Corpse_C.h"
+#include "game/entities/corpses/Corpses.h"
 #include "game/entities/effects/Effect_C.h"
 #include "game/entities/game-objects/GameObject_C.h"
 #include "game/entities/items/Items.h"
@@ -7960,9 +7960,9 @@ int32_t CGUnit_C::GetVirtualItemDisplayRec(VIRTUAL_MONSTER_SLOT slot, ItemDispla
     return g_itemDisplayInfoDB.GetRecord(this->m_virtualItemDisplayId[slot], &rec);
 }
 
-UNIT_REACTION CGUnit_C::UnitReaction(const CGCorpse_C* corpse) const {
+UNIT_REACTION CGUnit_C::UnitReaction(Corpse corpse) const {
     FactionTemplateRec* faction = g_factionTemplateDB.GetRecord(this->m_unit->unitFieldFactiontemplate);
-    FactionTemplateRec* other = g_factionTemplateDB.GetRecord(corpse->GetFactionTemplate());
+    FactionTemplateRec* other = g_factionTemplateDB.GetRecord(Corpses::GetFactionTemplate(corpse));
 
     if (faction && other) {
         return FactionTemplateReaction(faction, other);
@@ -8136,7 +8136,7 @@ void CGUnit_C::ToggleRunModeLocal(uint32_t eventTime) {
     this->m_movement->OnSetRunModeLocal(eventTime, this->m_movement->m_flags & MOVEMENTFLAG_WALKING);
 }
 
-bool CGUnit_C::CanAssist(const CGCorpse_C* corpse) const {
+bool CGUnit_C::CanAssist(Corpse corpse) const {
     return this->UnitReaction(corpse) >= UNIT_REACTION_FRIENDLY;
 }
 

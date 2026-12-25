@@ -17,11 +17,10 @@
 #include "engine/storm/storm.h"
 #include "game/network/connection/NetClient.h"
 #include "game/entities/items/Container.h"
-#include "game/entities/corpses/Corpse.h"
 #include "game/entities/objects/DynamicObject.h"
 #include "game/entities/game-objects/GameObject.h"
 #include "game/entities/items/Item.h"
-#include "game/entities/corpses/Corpse_C.h"
+#include "game/entities/corpses/Corpses.h"
 #include "game/entities/objects/DynamicObject_C.h"
 #include "game/entities/game-objects/GameObject_C.h"
 #include "game/entities/items/Items.h"
@@ -54,7 +53,7 @@ static uint32_t s_objHeapIds[NUM_CLIENT_OBJECT_TYPES];
 
 static int32_t s_heapsAllocated;
 
-static const char* s_objNames[NUM_CLIENT_OBJECT_TYPES] = { "CGObject_C", "Item", "Container", "CGUnit_C", "CGPlayer_C", "CGGameObject_C", "CGDynamicObject_C", "CGCorpse_C" };
+static const char* s_objNames[NUM_CLIENT_OBJECT_TYPES] = { "CGObject_C", "Item", "Container", "CGUnit_C", "CGPlayer_C", "CGGameObject_C", "CGDynamicObject_C", "Corpse" };
 
 static const uint32_t s_objHeapSize[NUM_CLIENT_OBJECT_TYPES] = { 0, 512, 32, 64, 64, 64, 32, 32 };
 
@@ -68,7 +67,7 @@ uint32_t s_objTotalSize[NUM_CLIENT_OBJECT_TYPES] = {
     sizeof(CGPlayer_C) + sizeof(CGObjectData) + sizeof(CGUnitData) + sizeof(CGPlayerData) + CGPlayer::TotalRemoteFieldsSaved() * sizeof(uint32_t),
     sizeof(CGGameObject_C) + sizeof(CGObjectData) + sizeof(CGGameObjectData) + CGGameObject::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGDynamicObject_C) + sizeof(CGObjectData) + sizeof(CGDynamicObjectData) + CGDynamicObject::TotalFieldsSaved() * sizeof(uint32_t),
-    sizeof(CGCorpse_C) + sizeof(CGObjectData) + sizeof(CGCorpseData) + CGCorpse::TotalFieldsSaved() * sizeof(uint32_t),
+    sizeof(CGObject_C) + sizeof(CorpseFields) + CorpseFields::TotalFieldsSaved() * sizeof(uint32_t),
 };
 
 static uint32_t GetObjectTypeFieldByteOffset(OBJECT_TYPE_ID typeId) {
@@ -128,8 +127,8 @@ static uint32_t TypeDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, uint32_t dat
         }
 
         case ID_CORPSE: {
-            STORM_ASSERT(dataOffset < CGCorpse::GetDataSize());
-            return CGCorpse::DescriptorToMirrorOffset(dataOffset, size, 0, 0);
+            STORM_ASSERT(dataOffset < CorpseFields::GetDataSize());
+            return CorpseFields::DescriptorToMirrorOffset(dataOffset, size, 0);
         }
 
         default: {
@@ -180,7 +179,7 @@ static void GetSavedFieldRange(OBJECT_TYPE_ID typeId, bool local, uint32_t* firs
 
         case ID_CORPSE: {
             *first = CGObject::TotalFieldsSaved();
-            *end = CGCorpse::TotalFieldsSaved();
+            *end = CorpseFields::TotalFieldsSaved();
             break;
         }
 
@@ -535,7 +534,8 @@ static void InitObject(CGObject_C* object, const CClientObjCreate& create, uint3
         }
 
         case ID_CORPSE: {
-            new (object) CGCorpse_C(time, create);
+            new (object) CGObject_C(time, create);
+            Corpses::Born(object, create);
             object->AddWorldObject();
             break;
         }
@@ -559,8 +559,12 @@ static void DestroyRemovedObject(CGObject_C* object) {
         case ID_UNIT:
         case ID_PLAYER:
         case ID_GAMEOBJECT:
-        case ID_DYNAMICOBJECT:
+        case ID_DYNAMICOBJECT: {
+            object->~CGObject_C();
+            break;
+        }
         case ID_CORPSE: {
+            Corpses::Dying(Corpse::From(object));
             object->~CGObject_C();
             break;
         }
@@ -637,7 +641,7 @@ static uint32_t ObjDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, int32_t local
 
         case ID_CORPSE: {
             if (offset >= 0x18) {
-                return CGCorpse::DescriptorToMirrorOffset(offset, size, 0, 0x18);
+                return CorpseFields::DescriptorToMirrorOffset(offset, size, 0x18);
             }
 
             break;
@@ -645,6 +649,14 @@ static uint32_t ObjDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, int32_t local
     }
 
     return (offset & 3) + 4 * CGObject::GetSavedIndexFromDataIndex(offset >> 2, (size + 3) >> 2, local);
+}
+
+// For an object that is a CGObject_C and nothing more: its fields follow it in its block, then what is saved of them.
+static void SetupFieldsBehind(CGObject_C* object, uint32_t size) {
+    void* behind = object + 1;
+    uint32_t* storage = static_cast<uint32_t*>(behind);
+    object->SetStorage(storage, storage + size / sizeof(uint32_t));
+    memset(storage, 0, size);
 }
 
 static void SetupObjectStorage(CGObject_C* object, OBJECT_TYPE_ID typeId, WOWGUID guid) {
@@ -659,14 +671,13 @@ static void SetupObjectStorage(CGObject_C* object, OBJECT_TYPE_ID typeId, WOWGUI
             break;
         }
 
-        case ID_ITEM:
+        case ID_ITEM: {
+            SetupFieldsBehind(object, sizeof(ItemFields));
+            break;
+        }
+
         case ID_CONTAINER: {
-            uint32_t size = typeId == ID_CONTAINER ? sizeof(ContainerFields) : sizeof(ItemFields);
-            // The fields follow the object in its block, then what is saved of them.
-            void* behind = object + 1;
-            uint32_t* storage = static_cast<uint32_t*>(behind);
-            object->SetStorage(storage, storage + size / sizeof(uint32_t));
-            memset(storage, 0, size);
+            SetupFieldsBehind(object, sizeof(ContainerFields));
             break;
         }
 
@@ -711,10 +722,7 @@ static void SetupObjectStorage(CGObject_C* object, OBJECT_TYPE_ID typeId, WOWGUI
         }
 
         case ID_CORPSE: {
-            uint32_t size = sizeof(CGObjectData) + sizeof(CGCorpseData);
-            uint32_t* storage = reinterpret_cast<uint32_t*>(base + sizeof(CGCorpse_C));
-            static_cast<CGCorpse_C*>(object)->SetStorage(storage, reinterpret_cast<uint32_t*>(base + sizeof(CGCorpse_C) + size));
-            memset(storage, 0, size);
+            SetupFieldsBehind(object, sizeof(CorpseFields));
             break;
         }
     }
@@ -1051,7 +1059,7 @@ static int32_t PostInitObject(uint32_t time, CDataStore* msg, bool reenable) {
         }
 
         case ID_CORPSE: {
-            static_cast<CGCorpse_C*>(object)->PostInit(time, create, reenable);
+            Corpses::PostInit(Corpse::From(object), time, create, reenable);
             break;
         }
 
