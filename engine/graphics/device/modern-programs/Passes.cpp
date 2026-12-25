@@ -65,6 +65,26 @@ float AsFloat(uint32_t word) {
 // The blocks, row by row
 // ---------------------------------------------------------------------------------------------------------------
 
+// The programs of the occlusion are made after ASSAO, Intel's adaptive screen space ambient occlusion
+// (https://github.com/GameTechDev/ASSAO), and what follows its source here is under its licence, below: the rows of
+// OcclusionBlock, which are those of its constants; the formulas and the numbers FillOcclusion puts in them, but for its two
+// factors of the depth, left at 0, and its factor of the strength, in place of which the caller gives one; the order of the
+// draws of PlanOcclusion, with one smoothing at least at the adaptive level; and in Passes.h the defaults of
+// OcclusionValues that say so.
+//
+// Copyright (c) 2016, Intel Corporation
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+// the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+// permit persons to whom the Software is furnished to do so, subject to the following conditions:
+// The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+// the Software.
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+// THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+// TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 constexpr uint32_t OCCLUSION_TURNS = 5;
 
 /// Pixel stage, register 0, of every program of the occlusion.
@@ -557,6 +577,7 @@ bool FillOcclusion(const SceneFrame& frame, const PassView& view, const PassSett
     const uint32_t line = quarter / 2;
     OcclusionBlock block;
 
+    // The formulas are those of ASSAO: the notice is above OcclusionBlock.
     block.pixel = { 1.0f / w, 1.0f / h, 1.0f / halfW, 1.0f / halfH };
     block.tangents = { 0.0f, 0.0f, tanX, tanY };
     block.toView = { tanX * 2.0f, tanY * -2.0f, -tanX, tanY };
