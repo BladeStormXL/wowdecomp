@@ -9018,7 +9018,8 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_precastMissileModel(nullptr),
       m_predictedHealth(this->m_unit->unitFieldHealth),
       m_powerRegenRemainder(0),
-      m_manaRegenInterruptTime(0) {
+      m_manaRegenInterruptTime(0),
+      m_threats(nullptr) {
     this->m_movement = &this->m_movementData;
     this->m_clientFlags2 = UNIT_CLIENT_FLAGS2::UNIT_CLIENT_FLAG2_NONE;
     this->m_clientFlags = UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING;
@@ -9792,10 +9793,12 @@ CGUnit_C::~CGUnit_C() {
     if (!this->m_entity) {
         delete this->m_auras;
         delete this->m_cast;
+        delete this->m_threats;
     }
 
     this->m_auras = nullptr;
     this->m_cast = nullptr;
+    this->m_threats = nullptr;
 }
 
 void CGUnit_C::Disable() {
@@ -16549,10 +16552,45 @@ UnitThreat* UnitThreatHeap::New() {
     return threat;
 }
 
-bool CGUnit_C::CalculateThreat(const WOWGUID& guid, uint8_t* status, uint8_t* rawPercent, float* percent, int32_t* threat) {
-    UnitThreat* entry = this->m_threats.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid));
+// Port: the threat list of a unit and whom it attacks are in a box that exists only while one of them holds something.
+// A unit without box answers as one with an empty list that attacks nobody. The entity of the unit owns the box when
+// there is one; a unit without entity frees it itself.
+UnitThreat* CGUnit_C::FindThreat(const WOWGUID& guid) const {
+    return this->m_threats ? this->m_threats->m_list.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid)) : nullptr;
+}
 
-    if (!this->m_highestThreatGuid || !entry) {
+UnitThreats& CGUnit_C::MakeThreats() {
+    if (!this->m_threats) {
+        this->m_threats = new UnitThreats();
+
+        if (this->m_entity) {
+            bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_THREAT, this->m_threats);
+            STORM_ASSERT(attached);
+            static_cast<void>(attached);
+        }
+    }
+
+    return *this->m_threats;
+}
+
+void CGUnit_C::ReleaseThreatsIfEmpty() {
+    if (!this->m_threats || this->m_threats->m_highest || this->m_threats->m_list.m_fulllist.Head()) {
+        return;
+    }
+
+    if (this->m_entity) {
+        Ecs::BoxRelease(this->m_entity, Ecs::BOX_THREAT);
+    } else {
+        delete this->m_threats;
+    }
+
+    this->m_threats = nullptr;
+}
+
+bool CGUnit_C::CalculateThreat(const WOWGUID& guid, uint8_t* status, uint8_t* rawPercent, float* percent, int32_t* threat) {
+    UnitThreat* entry = this->FindThreat(guid);
+
+    if (!this->GetHighestThreatGuid() || !entry) {
         if (status) {
             *status = entry ? UnitThreat::THREAT_STATUS_LOW : UnitThreat::THREAT_STATUS_NONE;
         }
@@ -16581,7 +16619,7 @@ bool CGUnit_C::CalculateThreat(const WOWGUID& guid, uint8_t* status, uint8_t* ra
     }
 
     if (percent) {
-        if (guid == this->m_highestThreatGuid) {
+        if (guid == this->GetHighestThreatGuid()) {
             *percent = 100.0f;
         } else {
             CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
@@ -16603,23 +16641,26 @@ bool CGUnit_C::CalculateThreat(const WOWGUID& guid, uint8_t* status, uint8_t* ra
 }
 
 void CGUnit_C::ClearThreatList() {
-    if (!this->m_threats.m_fulllist.Head()) {
+    UnitThreats* threats = this->m_threats;
+
+    if (!threats || !threats->m_list.m_fulllist.Head()) {
         return;
     }
 
     UnitThreat* entry;
 
-    while ((entry = this->m_threats.m_fulllist.Head())) {
+    while ((entry = threats->m_list.m_fulllist.Head())) {
         WOWGUID target = entry->m_key.m_guid;
         Script_SendUniqueSignal(target, SCRIPT_EVENT_UNIT_THREAT_SITUATION_UPDATE);
         CGGameUI::ThreatMapRemove(this->m_obj->m_guid, target);
-        this->m_threats.Unlink(entry);
+        threats->m_list.Unlink(entry);
         UnitThreatHeap* heap = s_unitThreatPool;
         entry->~UnitThreat();
         ObjectFree(heap->m_heapId, entry->m_memHandle);
     }
 
-    this->m_highestThreatGuid = WOWGUID();
+    threats->m_highest = WOWGUID();
+    this->ReleaseThreatsIfEmpty();
     Script_SendUniqueSignal(this->m_obj->m_guid, SCRIPT_EVENT_UNIT_THREAT_LIST_UPDATE);
     CGGameUI::UnitTooltipUpdate(this->m_obj->m_guid);
 }
@@ -16644,7 +16685,7 @@ void CGUnit_C::AddWorldThreatUpdateText(int32_t oldStatus, int32_t newStatus) {
 }
 
 UnitThreat* CGUnit_C::CreateThreatEntry(const WOWGUID& guid) {
-    UnitThreat* entry = this->m_threats.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid));
+    UnitThreat* entry = this->FindThreat(guid);
 
     if (entry) {
         return entry;
@@ -16654,7 +16695,7 @@ UnitThreat* CGUnit_C::CreateThreatEntry(const WOWGUID& guid) {
     entry->m_status = UnitThreat::THREAT_STATUS_LOW;
     entry->m_percent = 0xFF;
     entry->m_threat = 0;
-    this->m_threats.Insert(entry, guid.GetLow(), CHashKeyGUID(guid.m_guid));
+    this->MakeThreats().m_list.Insert(entry, guid.GetLow(), CHashKeyGUID(guid.m_guid));
 
     if (guid == ClntObjMgrGetActivePlayer()) {
         this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_NEW_ACTIVE_PLAYER_THREAT_ENTRY;
@@ -16709,7 +16750,9 @@ bool CGUnit_C::UpdateThreatEntry(UnitThreat* entry, int32_t highestThreat, bool 
 }
 
 void CGUnit_C::UpdateThreatStatus() {
-    UnitThreat* highest = this->m_threats.Ptr(this->m_highestThreatGuid.GetLow(), CHashKeyGUID(this->m_highestThreatGuid.m_guid));
+    // An entry was found: the unit has its box, and nothing below takes it away.
+    const WOWGUID highestGuid = this->GetHighestThreatGuid();
+    UnitThreat* highest = this->FindThreat(highestGuid);
 
     if (!highest) {
         return;
@@ -16717,14 +16760,14 @@ void CGUnit_C::UpdateThreatStatus() {
 
     uint8_t status = UnitThreat::THREAT_STATUS_TANKING_SECURE;
 
-    for (UnitThreat* entry = this->m_threats.m_fulllist.Head(); entry; entry = this->m_threats.m_fulllist.Next(entry)) {
-        if (entry->m_key.m_guid != this->m_highestThreatGuid && entry->m_status == UnitThreat::THREAT_STATUS_HIGH) {
+    for (UnitThreat* entry = this->m_threats->m_list.m_fulllist.Head(); entry; entry = this->m_threats->m_list.m_fulllist.Next(entry)) {
+        if (entry->m_key.m_guid != highestGuid && entry->m_status == UnitThreat::THREAT_STATUS_HIGH) {
             status = UnitThreat::THREAT_STATUS_TANKING_INSECURE;
         }
     }
 
     if (status != highest->m_status) {
-        if (this->m_highestThreatGuid == ClntObjMgrGetActivePlayer() && !(this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_NEW_ACTIVE_PLAYER_THREAT_ENTRY)) {
+        if (highestGuid == ClntObjMgrGetActivePlayer() && !(this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_NEW_ACTIVE_PLAYER_THREAT_ENTRY)) {
             this->AddWorldThreatUpdateText(highest->m_status, status);
 
             if (s_cvThreatPlaySounds->m_intValue) {
@@ -16733,10 +16776,10 @@ void CGUnit_C::UpdateThreatStatus() {
         }
 
         highest->m_status = status;
-        Script_SendUniqueSignal(this->m_highestThreatGuid, SCRIPT_EVENT_UNIT_THREAT_SITUATION_UPDATE);
+        Script_SendUniqueSignal(highestGuid, SCRIPT_EVENT_UNIT_THREAT_SITUATION_UPDATE);
     }
 
-    if (this->m_highestThreatGuid == ClntObjMgrGetActivePlayer()) {
+    if (highestGuid == ClntObjMgrGetActivePlayer()) {
         this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_NEW_ACTIVE_PLAYER_THREAT_ENTRY;
         CGGameUI::UnitTooltipUpdate(this->m_obj->m_guid);
     }
@@ -16749,10 +16792,14 @@ void CGUnit_C::UpdateThreat(CDataStore* msg, bool highest) {
     if (highest) {
         SmartGUID highestGuid;
         *msg >> highestGuid;
-        this->m_highestThreatGuid = highestGuid;
+
+        // Nobody named for a unit that has no list: nothing to write, and no box to make for it.
+        if (highestGuid || this->m_threats) {
+            this->MakeThreats().m_highest = highestGuid;
+        }
 
         if (highestGuid) {
-            this->CreateThreatEntry(this->m_highestThreatGuid);
+            this->CreateThreatEntry(this->GetHighestThreatGuid());
         }
     }
 
@@ -16770,7 +16817,7 @@ void CGUnit_C::UpdateThreat(CDataStore* msg, bool highest) {
         STORM_ASSERT(entry);
         entry->m_threat = threat;
 
-        if (guid == this->m_highestThreatGuid) {
+        if (guid == this->GetHighestThreatGuid()) {
             highestInList = true;
         }
 
@@ -16778,14 +16825,15 @@ void CGUnit_C::UpdateThreat(CDataStore* msg, bool highest) {
     }
 
     bool changed = false;
-    UnitThreat* top = this->m_threats.Ptr(this->m_highestThreatGuid.GetLow(), CHashKeyGUID(this->m_highestThreatGuid.m_guid));
+    const WOWGUID highestGuid = this->GetHighestThreatGuid();
+    UnitThreat* top = this->FindThreat(highestGuid);
 
-    if (this->m_highestThreatGuid && top) {
+    if (highestGuid && top) {
         int32_t highestThreat = top->m_threat;
 
         if (highestInList) {
-            for (UnitThreat* entry = this->m_threats.m_fulllist.Head(); entry; entry = this->m_threats.m_fulllist.Next(entry)) {
-                if (entry->m_key.m_guid != this->m_highestThreatGuid && this->UpdateThreatEntry(entry, highestThreat, entry->m_key.m_guid == activePlayer)) {
+            for (UnitThreat* entry = this->m_threats->m_list.m_fulllist.Head(); entry; entry = this->m_threats->m_list.m_fulllist.Next(entry)) {
+                if (entry->m_key.m_guid != highestGuid && this->UpdateThreatEntry(entry, highestThreat, entry->m_key.m_guid == activePlayer)) {
                     changed = true;
                 }
             }
@@ -16793,7 +16841,7 @@ void CGUnit_C::UpdateThreat(CDataStore* msg, bool highest) {
             for (uint32_t i = 0; i < count; i++) {
                 UnitThreat* entry = entries[i];
 
-                if (entry->m_key.m_guid != this->m_highestThreatGuid && this->UpdateThreatEntry(entry, highestThreat, entry->m_key.m_guid == activePlayer)) {
+                if (entry->m_key.m_guid != highestGuid && this->UpdateThreatEntry(entry, highestThreat, entry->m_key.m_guid == activePlayer)) {
                     changed = true;
                 }
             }
@@ -16804,11 +16852,12 @@ void CGUnit_C::UpdateThreat(CDataStore* msg, bool highest) {
         this->UpdateThreatStatus();
     }
 
+    this->ReleaseThreatsIfEmpty();
     Script_SendUniqueSignal(this->m_obj->m_guid, SCRIPT_EVENT_UNIT_THREAT_LIST_UPDATE);
 }
 
 void CGUnit_C::RemoveThreat(const WOWGUID& guid) {
-    UnitThreat* entry = this->m_threats.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid));
+    UnitThreat* entry = this->FindThreat(guid);
 
     if (!entry) {
         return;
@@ -16816,14 +16865,14 @@ void CGUnit_C::RemoveThreat(const WOWGUID& guid) {
 
     bool update = false;
 
-    if (guid == this->m_highestThreatGuid) {
-        this->m_highestThreatGuid = WOWGUID();
+    if (guid == this->m_threats->m_highest) {
+        this->m_threats->m_highest = WOWGUID();
     } else if (entry->m_status > UnitThreat::THREAT_STATUS_LOW) {
         update = true;
     }
 
     CGGameUI::ThreatMapRemove(this->m_obj->m_guid, guid);
-    this->m_threats.Unlink(entry);
+    this->m_threats->m_list.Unlink(entry);
     UnitThreatHeap* heap = s_unitThreatPool;
     entry->~UnitThreat();
     ObjectFree(heap->m_heapId, entry->m_memHandle);
@@ -16833,6 +16882,7 @@ void CGUnit_C::RemoveThreat(const WOWGUID& guid) {
         this->UpdateThreatStatus();
     }
 
+    this->ReleaseThreatsIfEmpty();
     Script_SendUniqueSignal(this->m_obj->m_guid, SCRIPT_EVENT_UNIT_THREAT_LIST_UPDATE);
 
     if (guid == ClntObjMgrGetActivePlayer()) {

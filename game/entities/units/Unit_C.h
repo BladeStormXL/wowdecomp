@@ -16,6 +16,7 @@
 #include "game/entities/units/UnitAuras.h"
 #include "game/entities/units/UnitCast.h"
 #include "game/entities/units/UnitNamePlate.h"
+#include "game/entities/units/UnitThreats.h"
 #include "game/spells/SpellEnums.h"
 #include "game/spells/SpellTable.h"
 #include "game/data/records/SpellVisualKitRec.h"
@@ -135,33 +136,6 @@ struct DelayedSpellVisualKit {
     uint32_t m_flags;
     ACTIVATION_TYPE m_activationType;
     int32_t m_activationTime; // Scheduled playback time or beam-wait expiry.
-};
-
-struct UnitThreatHandle {
-    uint32_t m_memHandle;
-};
-
-struct UnitThreat : public UnitThreatHandle, public TSHashObject<UnitThreat, CHashKeyGUID> {
-    // UnitThreatSituation returns this minus one; also selects COMBAT_THREAT_{INCREASE,DECREASE}_<status>.
-    enum THREAT_STATUS : uint8_t {
-        THREAT_STATUS_NONE = 0, // Not on the threat list.
-        THREAT_STATUS_LOW = 1, // Below the top threat.
-        THREAT_STATUS_HIGH = 2, // At or above the top threat without being the target.
-        THREAT_STATUS_TANKING_INSECURE = 3, // Highest threat, another entry is THREAT_STATUS_HIGH.
-        THREAT_STATUS_TANKING_SECURE = 4,
-    };
-
-    uint8_t m_status; // THREAT_STATUS
-    uint8_t m_percent;
-    uint8_t unknown_002A[2];
-    int32_t m_threat;
-};
-
-class UnitThreatHeap {
-    public:
-    uint32_t m_heapId;
-
-    UnitThreat* New();
 };
 
 class CGUnitVirtualItem {
@@ -467,8 +441,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     int32_t m_predictedPower [NUM_POWER_TYPES];
     uint32_t m_powerRegenRemainder;
     uint32_t m_manaRegenInterruptTime;
-    WOWGUID m_highestThreatGuid;
-    TSHashTable<UnitThreat, CHashKeyGUID> m_threats;
+    UnitThreats* m_threats; // Port: its threat list, null while the list is empty and it attacks nobody
 
     virtual void GetAFKText(char* buffer, uint32_t size) const;
     virtual void GetDNDText(char* buffer, uint32_t size) const;
@@ -864,6 +837,14 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     bool IsInMyParty(const CGUnit_C* unit) const;
     static uint8_t GetThreatSituation(const WOWGUID& guid);
     bool CalculateThreat(const WOWGUID& guid, uint8_t* status, uint8_t* rawPercent, float* percent, int32_t* threat);
+    /** Whom the unit attacks, as the server told it: 0 when it named nobody. */
+    WOWGUID GetHighestThreatGuid() const {
+        return this->m_threats ? this->m_threats->m_highest : WOWGUID();
+    }
+    /** The entry of somebody on its threat list, null when they are not on it. */
+    UnitThreat* FindThreat(const WOWGUID& guid) const;
+    UnitThreats& MakeThreats();
+    void ReleaseThreatsIfEmpty();
     UnitThreat* CreateThreatEntry(const WOWGUID& guid);
     void UpdateThreat(CDataStore* msg, bool highest);
     bool UpdateThreatEntry(UnitThreat* entry, int32_t highestThreat, bool activePlayer);

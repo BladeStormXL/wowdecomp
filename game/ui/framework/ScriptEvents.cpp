@@ -3571,7 +3571,7 @@ static int32_t Script_UnitDetailedThreatSituation(lua_State* L) {
         return 0;
     }
 
-    if (mob->m_highestThreatGuid == unitGuid) {
+    if (mob->GetHighestThreatGuid() == unitGuid) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);

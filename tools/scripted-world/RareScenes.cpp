@@ -217,14 +217,14 @@ static std::string NameOf(uint64_t guid) {
 static std::string ThreatsOf(CGUnit_C* unit) {
     std::string text;
 
-    for (UnitThreat* entry = unit->m_threats.m_fulllist.Head(); entry; entry = unit->m_threats.m_fulllist.Next(entry)) {
+    for (UnitThreat* entry = unit->m_threats ? unit->m_threats->m_list.m_fulllist.Head() : nullptr; entry; entry = unit->m_threats->m_list.m_fulllist.Next(entry)) {
         char one[96];
         snprintf(one, sizeof(one), " [%s status %u, %u%%, %d]", NameOf(entry->m_key.m_guid.m_guid).c_str(), entry->m_status, entry->m_percent, entry->m_threat);
         text += one;
     }
 
-    if (unit->m_highestThreatGuid.m_guid || !text.empty()) {
-        text = "highest " + NameOf(unit->m_highestThreatGuid.m_guid) + ":" + text;
+    if (unit->GetHighestThreatGuid().m_guid || !text.empty()) {
+        text = "highest " + NameOf(unit->GetHighestThreatGuid().m_guid) + ":" + text;
     }
 
     return text;
@@ -244,14 +244,38 @@ static SI2SoundHandle* SoundOf(CGUnit_C* unit, uint32_t index) {
 }
 
 // What must hold of the boxes of every unit, in range or not. Only a fault is written.
-static void CheckBoxes() {
-}
+static void CheckBoxes();
 
 // What must hold once the character has left the world: nothing of any unit is left. Only a fault is written.
 static void CheckNothingLeft() {
+    for (uint32_t box = 0; box < Ecs::NUM_BOXES; box++) {
+        Check(Ecs::BoxCount(static_cast<Ecs::Box>(box)) == 0, "no box of kind %u is left once the character is out of the world: %u", box, Ecs::BoxCount(static_cast<Ecs::Box>(box)));
+    }
 }
 
 // ----
+
+static void EachUnit(const std::function<void(CGUnit_C*, bool)>& look);
+
+// One kind of box: the entity of each unit holds the one its unit points at and no other, a unit has one exactly while
+// it has something to keep there, and the world counts as many as there are units with one.
+static void CheckBoxesOf(Ecs::Box box, const char* name, const std::function<void*(CGUnit_C*)>& pointer, const std::function<bool(CGUnit_C*)>& needed) {
+    uint32_t held = 0;
+    EachUnit([&](CGUnit_C* unit, bool inRange) {
+        void* data = pointer(unit);
+        held += data ? 1 : 0;
+        std::string who = NameOf(unit->m_obj->m_guid.m_guid) + (inRange ? "" : " (out of range)");
+        Check(unit->m_entity != 0, "%s has an entity", who.c_str());
+        Check(Ecs::BoxOf(unit->m_entity, box) == data, "%s: the box of %s of its entity is the one the unit points at", who.c_str(), name);
+        Check((data != nullptr) == needed(unit), "%s: it has a box of %s (%s) exactly while it has something to keep there (%s)", who.c_str(), name, data ? "yes" : "no", needed(unit) ? "yes" : "no");
+    });
+    Check(Ecs::BoxCount(box) == held, "%u boxes of %s in the world for %u units that hold one", Ecs::BoxCount(box), name, held);
+}
+
+static void CheckBoxesNow() {
+    CheckBoxesOf(Ecs::BOX_THREAT, "threat", [](CGUnit_C* unit) -> void* { return unit->m_threats; },
+        [](CGUnit_C* unit) { return unit->m_threats && (unit->m_threats->m_highest.m_guid || unit->m_threats->m_list.m_fulllist.Head()); });
+}
 
 static void EachUnit(const std::function<void(CGUnit_C*, bool)>& look) {
     ObjectMgr* mgr = ClntObjMgrGetCurrent();
@@ -348,6 +372,10 @@ static void ShowSounds(const Thing& thing) {
     }
 
     Trace("  %s holds: %s", thing.name.c_str(), text.empty() ? "no sound" : text.c_str());
+}
+
+static void CheckBoxes() {
+    CheckBoxesNow();
 }
 
 static void Drain() {

@@ -58,6 +58,7 @@ namespace Ecs {
         BOX_AURAS,      // the aura slots of a unit and what is sorted from them
         BOX_CAST,       // the cast and the channel a unit shows
         BOX_NAME_PLATE, // what a unit keeps for its name plate
+        BOX_THREAT,     // who a unit holds a grudge against, and whom it attacks
         NUM_BOXES
     };
 
@@ -100,6 +101,8 @@ namespace Ecs {
     void BoxRelease(uint64_t entity, Box box);
     /** The box of the entity, null when it has none. For checks: the object has its own pointer. */
     void* BoxOf(uint64_t entity, Box box);
+    /** How many entities hold a box of this kind now. For checks. */
+    uint32_t BoxCount(Box box);
 
     // ---- The world of the game: from the object manager of a map to its end.
 

@@ -8,6 +8,7 @@
 #include "game/entities/units/UnitAuras.h"
 #include "game/entities/units/UnitCast.h"
 #include "game/entities/units/UnitNamePlate.h"
+#include "game/entities/units/UnitThreats.h"
 #include "game/entities/units/Unit_C.h"
 #include "engine/platform/TimeManager.h"
 
@@ -132,6 +133,11 @@ static void FreeBox(uint32_t box, void* data) {
         }
         case Ecs::BOX_NAME_PLATE: {
             delete static_cast<UnitNamePlate*>(data);
+            break;
+        }
+        case Ecs::BOX_THREAT: {
+            // The entries of a list still full stay in their pool, as they did when the list was a member of the unit.
+            delete static_cast<UnitThreats*>(data);
             break;
         }
     }
