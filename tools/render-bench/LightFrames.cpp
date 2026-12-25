@@ -816,7 +816,7 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
     // The covers.
     now.covers += state.coverCount > DayNight::LightState::COVERS;
     const uint32_t count = std::min(state.coverCount, DayNight::LightState::COVERS);
-    const bool wholeIsNewer = state.newerMap && base && DayNight::MapHasNewerLights(base->map) && baseSets.clear;
+    const bool wholeIsNewer = state.newerMap && base && base->map == DayNight::s_mapId && DayNight::MapHasNewerLights(base->map) && baseSets.clear;
     const uint32_t sphereCovers = count - (wholeIsNewer && count ? 1 : 0);
     bool askedIsCovered = false;
     double added = 0.0;
