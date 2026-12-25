@@ -96,7 +96,7 @@ void CShadowQuery::Initialize() {
     g_shadowCull = CVar::Register("shadowCull", "enable shadow frustum culling", CVAR_FLAGS::CVAR_NONE, "1", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
     g_shadowScissor = CVar::Register("shadowScissor", "enable scissoring when rendering shadowmaps", CVAR_FLAGS::CVAR_NONE, "1", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
     g_shadowInstancing = CVar::Register("shadowInstancing", "enable instancing when rendering shadowmaps", CVAR_FLAGS::CVAR_NONE, "1", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
-    g_shadowStaticMaps = CVar::Register("shadowStaticMaps", "keep the shadows of what does not move from frame to frame (0-1), 2 for the far maps alone", CVAR_FLAGS::CVAR_NONE, "1", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
+    g_shadowStaticMaps = CVar::Register("shadowStaticMaps", "keep the shadows of what does not move from frame to frame: 0 none, 1 as the level of the shadows says, 2 the two far maps, 3 the last map, 4 all", CVAR_FLAGS::CVAR_NONE, "1", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
 
     g_shadowFitView = CVar::Register("shadowFitView", "fit the shadow maps of the sun to what the camera sees, 0 for squares around the player", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     g_shadowMaps = CVar::Register("shadowMaps", "the most shadow maps of the sun fitted to the view (1-4)", CVAR_FLAGS::CVAR_ARCHIVE, "4", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
@@ -105,6 +105,9 @@ void CShadowQuery::Initialize() {
 
     CShadowCache::Initialize();
 }
+
+/// Where the shadows of the sun end, in yards along the view: where the widest square around the player ends.
+static const float REACH = 640.0f;
 
 /// What the level of the shadows gives of the maps fitted to the view, lowered by each setting of its own.
 static ShadowFit FindFit() {
@@ -118,9 +121,11 @@ static ShadowFit FindFit() {
     const EShadowMode mode = CShadowCache::s_shadowMode;
     fit.on = g_shadowFitView->m_intValue != 0 && mode >= SHADOW_MEDIUM_HIGH;
     fit.maps = mode == SHADOW_MEDIUM_HIGH ? 3 : CShadowCache::NUM_MAPS;
-    fit.size = mode >= SHADOW_VERY_HIGH ? 2048 : 1024;
+    // As the squares around the player have it at each level.
+    fit.size = mode >= SHADOW_HIGH ? 2048 : 1024;
     fit.soft = mode > SHADOW_MEDIUM_HIGH;
     fit.blend = true;
+    fit.reach = REACH;
 
     fit.maps = std::min(fit.maps, static_cast<uint32_t>(std::clamp(g_shadowMaps->m_intValue, 1, static_cast<int32_t>(CShadowCache::NUM_MAPS))));
 
@@ -181,8 +186,17 @@ void CShadowQuery::Update() {
     C3Vector viewer(0.0f, 0.0f, 0.0f);
     GetViewerPosition(&viewer);
     CShadowCache::SetDebugParams(1.0f, 0);
-    CShadowCache::SetUseStaticShadows(g_shadowStaticMaps->m_intValue != 0, g_shadowStaticMaps->m_intValue != 2);
-    CShadowCache::SetFit(FindFit());
+    const ShadowFit fit = FindFit();
+    const int32_t kept = g_shadowStaticMaps->m_intValue;
+    // The near maps have few casters and move with every turn of the camera: keeping them costs more than drawing them. A far
+    // map that is kept has to hold the view wherever the camera turns, so it is coarser than one fitted to the view and drawn
+    // each frame: the highest level keeps none, the one below the last alone.
+    const EShadowMode mode = CShadowCache::s_shadowMode;
+    const uint32_t farMaps = fit.maps > 2 ? fit.maps - 2 : std::min(fit.maps, 1u);
+    const uint32_t lastMap = fit.maps ? fit.maps - 1 : 0;
+    const uint32_t byLevel = mode >= SHADOW_VERY_HIGH ? fit.maps : mode >= SHADOW_HIGH ? lastMap : farMaps;
+    CShadowCache::SetUseStaticShadows(kept != 0, kept == 4 ? 0 : kept == 3 ? lastMap : kept == 2 ? farMaps : byLevel);
+    CShadowCache::SetFit(fit);
     CShadowCache::Update(viewer, useCullFrustum);
     CShadowCache::PostUpdate();
 }

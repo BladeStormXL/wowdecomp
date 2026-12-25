@@ -81,7 +81,7 @@ uint32_t CShadowCache::s_staticMargin;
 
 BOOL CShadowCache::s_useStaticShadows = 1;
 
-bool CShadowCache::s_useNearStaticShadows = true;
+uint32_t CShadowCache::s_wholeEachFrame;
 
 ShadowUpdateCallback CShadowCache::s_updateCallback;
 
@@ -133,10 +133,10 @@ void CShadowCache::SetUpdateCallback(ShadowUpdateCallback callback) {
     CShadowCache::s_updateCallback = callback;
 }
 
-void CShadowCache::SetUseStaticShadows(BOOL use, bool nearToo) {
-    if (CShadowCache::s_useStaticShadows != use || CShadowCache::s_useNearStaticShadows != nearToo) {
+void CShadowCache::SetUseStaticShadows(BOOL use, uint32_t wholeEachFrame) {
+    if (CShadowCache::s_useStaticShadows != use || CShadowCache::s_wholeEachFrame != wholeEachFrame) {
         CShadowCache::s_useStaticShadows = use;
-        CShadowCache::s_useNearStaticShadows = nearToo;
+        CShadowCache::s_wholeEachFrame = wholeEachFrame;
         CShadowCache::s_recreateTextures = 1;
     }
 }
@@ -159,7 +159,9 @@ bool CShadowCache::IsFitted() {
 
 uint32_t CShadowCache::FirstFarMap() {
     const uint32_t count = CShadowCache::s_mapCount;
-    return count > CShadowCache::NUM_FAR_MAPS ? count - CShadowCache::NUM_FAR_MAPS : std::min(count, 1u);
+    const uint32_t first = count > CShadowCache::NUM_FAR_MAPS ? count - CShadowCache::NUM_FAR_MAPS : std::min(count, 1u);
+    // A map drawn whole each frame is no far map: nothing of it is made in steps.
+    return CShadowCache::IsFitted() ? std::min(std::max(first, CShadowCache::s_wholeEachFrame), count) : first;
 }
 
 bool CShadowCache::UsesUpdateCallback() {
@@ -894,7 +896,7 @@ void CShadowCache::Init() {
                 // A map that is not in use has none, nor a spare.
                 const uint32_t map = i < CShadowCache::NUM_MAPS ? i : CShadowCache::FirstFarMap() + i - CShadowCache::NUM_MAPS;
 
-                if (map < CShadowCache::s_mapCount && (map >= CShadowCache::FirstFarMap() || CShadowCache::s_useNearStaticShadows || !fitted)) {
+                if (map < CShadowCache::s_mapCount && (map >= CShadowCache::s_wholeEachFrame || !fitted)) {
                     CShadowCache::s_staticShadows[i] = TextureCreate(GxTex_NonPow2, staticSize, staticSize, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
                 }
             }

@@ -38,8 +38,9 @@ static const float FITTED_MIX_FROM = 0.95;
 /// The last map fades out over this much before its edges, a map going from -1 to 1.
 static const float FITTED_FADE = 0.2;
 /// A soft edge reads points in a disc of this many texels in the first map, the half in the second, and so on, never less than
-/// the plain read goes, which is one texel on both axes.
-static const float FITTED_SOFT_TEXELS = 4.0;
+/// the plain read goes, which is one texel on both axes. With 2 the edge near the camera is as wide as that of a map of 40 yards
+/// around the player read plainly, and widens evenly with the distance.
+static const float FITTED_SOFT_TEXELS = 2.0;
 static const float FITTED_PLAIN_TEXELS = 1.41421356;
 /// The disc, of radius 1: the outer four first, a quarter of a turn apart nearly, then the rest from the outside in.
 static const uint FITTED_OUTER_POINTS = 4;

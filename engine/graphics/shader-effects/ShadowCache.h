@@ -82,6 +82,8 @@ struct ShadowFit {
     /// The readers take many points around a place, for a soft edge, and mix two maps where they meet.
     bool soft = false;
     bool blend = false;
+    /// The distance along the view at which the last map ends, in yards.
+    float reach = 0.0f;
 
     bool operator==(const ShadowFit&) const = default;
 };
@@ -118,7 +120,8 @@ class CShadowCache {
     static uint32_t s_staticMargin;
     /// Whether to keep them apart, for the modes that draw every caster each frame.
     static BOOL s_useStaticShadows;
-    static bool s_useNearStaticShadows;
+    /// How many maps fitted to the view, from the nearest on, have no static map and are drawn whole each frame.
+    static uint32_t s_wholeEachFrame;
     /// Draws the maps in place of Update when there are static ones.
     static ShadowUpdateCallback s_updateCallback;
     /// Grows each time the content of the maps is lost.
@@ -164,9 +167,8 @@ class CShadowCache {
     static void SetFrustumCallback(ShadowFrustumCallback callback);
     static void SetMatrixCallback(ShadowMatrixCallback callback);
     static void SetUpdateCallback(ShadowUpdateCallback callback);
-    /// @param nearToo  false leaves the maps of few casters without a static map when they are fitted to the view: they are
-    ///                 then drawn whole each frame
-    static void SetUseStaticShadows(BOOL use, bool nearToo);
+    /// @param wholeEachFrame  see s_wholeEachFrame
+    static void SetUseStaticShadows(BOOL use, uint32_t wholeEachFrame);
     /// The maps are made again when it changes what they are.
     static void SetFit(const ShadowFit& fit);
     static void SetQueryCallback(ShadowQueryCallback callback);

@@ -72,10 +72,11 @@ const float s_steps[CShadowCache::NUM_MAPS] = { 0.0f, 2.0f, 4.0f, 16.0f };
 
 // The maps fitted to the view.
 
-/// Up to which distance along the view the last two of four maps are read. The last is that of the widest band of the
-/// squares around the player, so that shadows end no nearer.
+/// Up to which distance along the view the third of four maps is read: as the middle band of the squares around the player.
 const float THIRD_SPLIT = 160.0f;
-const float LAST_SPLIT = 640.0f;
+/// And the second: as the nearest band, and never less than this many times the first split, which follows the camera.
+const float SECOND_SPLIT = 40.0f;
+const float SECOND_SPLIT_RATIO = 1.6f;
 /// The first split holds the player: its distance from the camera and this much more, between these two, on steps.
 const float PLAYER_ROOM = 8.0f;
 const float LEAST_FIRST_SPLIT = 18.0f;
@@ -1244,7 +1245,16 @@ bool PlanSquares(const C3Vector& viewer, FrameState& frame, bool jump) {
     Modern::SunMapValues values;
     values.snap = false;
     const float firstSplit = FirstSplit((viewer - eye).Mag());
-    values.splits = { firstSplit, sqrtf(firstSplit * THIRD_SPLIT), THIRD_SPLIT, LAST_SPLIT };
+    const float reach = std::max(CShadowCache::s_fit.reach, firstSplit);
+
+    if (count == CShadowCache::NUM_MAPS) {
+        values.splits = { firstSplit, std::max(SECOND_SPLIT, firstSplit * SECOND_SPLIT_RATIO), THIRD_SPLIT, reach };
+    } else {
+        // Fewer maps: each as many times farther than the one before.
+        for (uint32_t i = 0; i < count; i++) {
+            values.splits[i] = i + 1 == count ? reach : firstSplit * powf(reach / firstSplit, static_cast<float>(i) / static_cast<float>(count - 1));
+        }
+    }
 
     Modern::SunMaps plan;
 
@@ -1273,12 +1283,11 @@ bool PlanSquares(const C3Vector& viewer, FrameState& frame, bool jump) {
         float radius = map.halfSide;
         float step = 0.0f;
 
-        if (i >= farMap) {
-            // The ball of the plan, as the library lays it, wherever the camera turns it to, and the step.
+        if (i >= farMap && IsKept(i)) {
+            // All that the view holds up to the end of the map, wherever the camera turns: its corners are the farthest. And the step.
             step = FAR_STEPS[map.farthest < NEAR_SPLIT ? 0 : 1];
-            const float middle = std::min(map.farthest, (map.nearest + map.farthest) * 0.5f * (1.0f + corner));
             const float share = (i + 1 == count ? LAST_WHOLE_SHARE : 1.0f) - 2.0f * READ_TEXELS / size;
-            radius += (middle + step * sqrtf(3.0f)) / share;
+            radius = (map.farthest * sqrtf(1.0f + corner) + step * sqrtf(3.0f)) / share;
             center = C3Vector(floorf(eye.x / step) * step, floorf(eye.y / step) * step, floorf(eye.z / step) * step);
         }
 
