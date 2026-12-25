@@ -119,6 +119,10 @@ BuildingRenderer* CGxDevice::Buildings() {
     return nullptr;
 }
 
+ScreenPassRenderer* CGxDevice::ScreenPasses() {
+    return nullptr;
+}
+
 ModelRenderer* CGxDevice::Models() {
     return nullptr;
 }

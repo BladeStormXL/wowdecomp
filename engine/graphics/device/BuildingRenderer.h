@@ -70,6 +70,11 @@ struct BuildingView {
     std::span<BuildingViewSurface> surfaces;
     std::span<const ModernPrograms::BuildingLight> lights;
     std::span<const BuildingPart> parts;
+    /// The passes over the screen are drawn for this picture (ScreenPassRenderer::Prepare said yes): the solid parts whose programs are
+    /// ready for it are in the prepass, and read their lights and the shadow of the sun from the pictures of the passes.
+    bool passes = false;
+    /// The colours of what was in the prepass are drawn where the depth is equal, and do not write it.
+    bool depthEqual = false;
 };
 
 /** Parts of the last BuildingView. */
@@ -108,6 +113,9 @@ class BuildingRenderer {
     virtual void Begin() = 0;
     /// One that CanDraw says yes to.
     virtual void Draw(uint32_t part) = 0;
+    /// Whether a part is drawn into the prepass of the passes over the screen: by DrawPrepass, between Begin and End of the passes.
+    virtual bool IsInPrepass(uint32_t part) const = 0;
+    virtual void DrawPrepass(uint32_t part) = 0;
     virtual BuildingCounts Counts() const = 0;
 
     protected:

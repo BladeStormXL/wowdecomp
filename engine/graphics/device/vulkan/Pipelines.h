@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <mutex>
 #include <span>
@@ -42,6 +43,9 @@ struct VertexAttribute {
     bool operator==(const VertexAttribute&) const = default;
 };
 
+/// The colour targets a draw may have beside its first.
+constexpr uint32_t MORE_COLOR_TARGETS = 3;
+
 /**
  * What the targets of a draw are to its pipeline.
  */
@@ -50,6 +54,8 @@ struct TargetFormats {
     VkFormat color = VK_FORMAT_UNDEFINED;
     VkFormat depth = VK_FORMAT_UNDEFINED;
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
+    /// The colour targets after the first, in their order; VK_FORMAT_UNDEFINED from the first that is not there.
+    std::array<VkFormat, MORE_COLOR_TARGETS> more = {};
 
     bool operator==(const TargetFormats&) const = default;
 };
@@ -80,6 +86,8 @@ struct PipelineDesc {
     bool wholePixels = false;
     /// VK_FORMAT_UNDEFINED: no such target.
     VkFormat colorFormat = VK_FORMAT_UNDEFINED;
+    /// The colour targets after the first, as TargetFormats::more. All are blended and written as the first.
+    std::array<VkFormat, MORE_COLOR_TARGETS> moreColors = {};
     VkFormat depthFormat = VK_FORMAT_UNDEFINED;
     bool blend = false;
     VkBlendFactor source = VK_BLEND_FACTOR_ONE;
@@ -88,7 +96,7 @@ struct PipelineDesc {
 
     /// Whether all is the same, but for the attributes past the last one.
     bool operator==(const PipelineDesc& other) const;
-    TargetFormats Targets() const { return { this->colorFormat, this->depthFormat, this->samples }; }
+    TargetFormats Targets() const { return { this->colorFormat, this->depthFormat, this->samples, this->moreColors }; }
     void SetTargets(const TargetFormats& targets);
 };
 

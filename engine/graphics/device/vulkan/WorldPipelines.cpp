@@ -14,6 +14,8 @@
 #include "engine/graphics/device/gpu-resources/Buffer.h"
 #include "engine/graphics/device/vulkan/StateTables.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
+#include "Shaders/ModelDepthPs.h"
+#include "Shaders/ModelDepthVs.h"
 #include "Shaders/ModelPs.h"
 #include "Shaders/ModelVs.h"
 #include "Shaders/ParticleJoinedPs.h"
@@ -22,6 +24,10 @@
 #include "Shaders/WorldPs.h"
 #include "Shaders/WorldTwoStreamsPs.h"
 #include "Shaders/WorldTwoStreamsVs.h"
+#include "Shaders/WorldDepthVs.h"
+#include "Shaders/WorldDepthPs.h"
+#include "Shaders/WorldTwoStreamsDepthVs.h"
+#include "Shaders/WorldTwoStreamsDepthPs.h"
 #include "Shaders/WorldVs.h"
 
 namespace GxVk {
@@ -105,7 +111,8 @@ std::vector<uint32_t> WorldPipelines::FindWords(uint64_t hash) {
     using Words = std::span<const uint32_t>;
     static const std::array MODULES = [] {
         std::array modules = { Words(Shaders::WorldVs), Words(Shaders::WorldPs), Words(Shaders::WorldTwoStreamsVs), Words(Shaders::WorldTwoStreamsPs), Words(Shaders::ModelVs), Words(Shaders::ModelPs),
-            Words(Shaders::ParticleVs), Words(Shaders::ParticlePs), Words(Shaders::ParticleJoinedPs) };
+            Words(Shaders::ParticleVs), Words(Shaders::ParticlePs), Words(Shaders::ParticleJoinedPs), Words(Shaders::WorldDepthVs), Words(Shaders::WorldDepthPs), Words(Shaders::WorldTwoStreamsDepthVs),
+            Words(Shaders::WorldTwoStreamsDepthPs), Words(Shaders::ModelDepthVs), Words(Shaders::ModelDepthPs) };
         std::array<std::pair<uint64_t, Words>, modules.size()> hashed;
         std::ranges::transform(modules, hashed.begin(), [](Words words) { return std::pair(Pipelines::Hash(words.data(), words.size_bytes()), words); });
         return hashed;
@@ -213,7 +220,13 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
     constants[GXVK_WORLD_CONSTANT_SHADOW] = pipeline.shadow;
     constants[GXVK_WORLD_CONSTANT_ALPHA_TEST] = pipeline.blend != GxBlend_Opaque;
 
-    if (IsOfParticles(pipeline.formula)) {
+    // The prepass of the passes over the screen: the distance and the normal in place of a colour. The particles have no program
+    // for it.
+    const bool depthNormals = targets.more[0] != VK_FORMAT_UNDEFINED;
+
+    if (depthNormals && IsOfParticles(pipeline.formula)) {
+        // Nothing draws them there.
+    } else if (IsOfParticles(pipeline.formula)) {
         desc.vertex = this->m_pipelines->GetProgram(Shaders::ParticleVs, sizeof(Shaders::ParticleVs), "ParticleVs", constants, GXVK_WORLD_CONSTANTS);
 
         if (!joined) {
@@ -239,11 +252,23 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
             desc.attributes[desc.attributeCount++] = { GXVK_INPUT_TEXCOORD0 + 2, 1, offsetof(BuildingLayersVertex, texcoords), VK_FORMAT_R32G32_SFLOAT };
             desc.attributes[desc.attributeCount++] = { GXVK_INPUT_TEXCOORD0 + 3, 1, offsetof(BuildingLayersVertex, texcoords) + sizeof(C2Vector), VK_FORMAT_R32G32_SFLOAT };
             desc.attributes[desc.attributeCount++] = { GXVK_INPUT_LAYERS, 1, offsetof(BuildingLayersVertex, weights), VK_FORMAT_B8G8R8A8_UNORM };
-            desc.vertex = this->m_pipelines->GetProgram(Shaders::WorldTwoStreamsVs, sizeof(Shaders::WorldTwoStreamsVs), "WorldVs", constants, GXVK_WORLD_CONSTANTS);
-            desc.pixel = this->m_pipelines->GetProgram(Shaders::WorldTwoStreamsPs, sizeof(Shaders::WorldTwoStreamsPs), "WorldPs", constants, GXVK_WORLD_CONSTANTS);
+
+            if (depthNormals) {
+                desc.vertex = this->m_pipelines->GetProgram(Shaders::WorldTwoStreamsDepthVs, sizeof(Shaders::WorldTwoStreamsDepthVs), "WorldVs", constants, GXVK_WORLD_CONSTANTS);
+                desc.pixel = this->m_pipelines->GetProgram(Shaders::WorldTwoStreamsDepthPs, sizeof(Shaders::WorldTwoStreamsDepthPs), "WorldDepthPs", constants, GXVK_WORLD_CONSTANTS);
+            } else {
+                desc.vertex = this->m_pipelines->GetProgram(Shaders::WorldTwoStreamsVs, sizeof(Shaders::WorldTwoStreamsVs), "WorldVs", constants, GXVK_WORLD_CONSTANTS);
+                desc.pixel = this->m_pipelines->GetProgram(Shaders::WorldTwoStreamsPs, sizeof(Shaders::WorldTwoStreamsPs), "WorldPs", constants, GXVK_WORLD_CONSTANTS);
+            }
+        } else if (IsOfModels(pipeline.formula) && depthNormals) {
+            desc.vertex = this->m_pipelines->GetProgram(Shaders::ModelDepthVs, sizeof(Shaders::ModelDepthVs), "ModelVs", constants, GXVK_WORLD_CONSTANTS);
+            desc.pixel = this->m_pipelines->GetProgram(Shaders::ModelDepthPs, sizeof(Shaders::ModelDepthPs), "ModelDepthPs", constants, GXVK_WORLD_CONSTANTS);
         } else if (IsOfModels(pipeline.formula)) {
             desc.vertex = this->m_pipelines->GetProgram(Shaders::ModelVs, sizeof(Shaders::ModelVs), "ModelVs", constants, GXVK_WORLD_CONSTANTS);
             desc.pixel = this->m_pipelines->GetProgram(Shaders::ModelPs, sizeof(Shaders::ModelPs), "ModelPs", constants, GXVK_WORLD_CONSTANTS);
+        } else if (depthNormals) {
+            desc.vertex = this->m_pipelines->GetProgram(Shaders::WorldDepthVs, sizeof(Shaders::WorldDepthVs), "WorldVs", constants, GXVK_WORLD_CONSTANTS);
+            desc.pixel = this->m_pipelines->GetProgram(Shaders::WorldDepthPs, sizeof(Shaders::WorldDepthPs), "WorldDepthPs", constants, GXVK_WORLD_CONSTANTS);
         } else {
             desc.vertex = this->m_pipelines->GetProgram(Shaders::WorldVs, sizeof(Shaders::WorldVs), "WorldVs", constants, GXVK_WORLD_CONSTANTS);
             desc.pixel = this->m_pipelines->GetProgram(Shaders::WorldPs, sizeof(Shaders::WorldPs), "WorldPs", constants, GXVK_WORLD_CONSTANTS);
@@ -251,7 +276,7 @@ void WorldPipelines::Describe(Entry& entry, uint64_t key) {
     }
 
     desc.SetTargets(targets);
-    desc.blend = Blends(pipeline.blend);
+    desc.blend = Blends(pipeline.blend) && !depthNormals;
     desc.source = desc.blend ? SOURCE_BLENDS[pipeline.blend] : VK_BLEND_FACTOR_ONE;
     desc.destination = joined ? VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR : desc.blend ? DESTINATION_BLENDS[pipeline.blend] : VK_BLEND_FACTOR_ZERO;
 

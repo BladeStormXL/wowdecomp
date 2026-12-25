@@ -1,6 +1,13 @@
 // The programs the models are drawn with (GXVK_FORMULA_MODELS_FIRST to GXVK_FORMULA_MODELS_LAST): creatures, doodads, and all else that
 // has bones. They compute what the programs of the game do, from records: a draw may have many models, each with its own bones, colors,
 // light and textures.
+//
+// MODEL_DEPTH_NORMALS has the same draws written into the prepass of the passes over the screen: the place of a vertex is found the
+// same way, and the pixels give their distance along the view and their normal in place of a colour.
+
+#ifndef MODEL_DEPTH_NORMALS
+#define MODEL_DEPTH_NORMALS 0
+#endif
 
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
@@ -48,6 +55,10 @@ struct ModelVaryings {
     /// Eight bits each: the fog's color, red in the low ones, and the alpha a pixel needs.
     [[vk::location(4)]] nointerpolation uint fogColorAlphaTest : FOGCOLOR;
     ShadowPlace shadow;
+#if MODEL_DEPTH_NORMALS
+    /// The normal in view space, and the distance along the view.
+    [[vk::location(14)]] float4 normalDistance : NORMALDISTANCE;
+#endif
 };
 
 /// The fewer a vertex reads, the faster it is, and most models have one bone and one set of coordinates.
@@ -172,6 +183,9 @@ ModelVaryings ModelVs(ModelVertex input) {
     output.fogColorAlphaTest = PackColor(float4(FindFogColor(material.flags, light), emissive.a));
     output.shadow = FindShadow(kShadow && !(material.flags & GXVK_MODEL_SHADOWLESS) ? light.shadow : 0, position, normal, distance);
     output.shadow.alphaTest = emissive.a;
+#if MODEL_DEPTH_NORMALS
+    output.normalDistance = float4(dot(view.toView[0].xyz, normal), dot(view.toView[1].xyz, normal), dot(view.toView[2].xyz, normal), distance);
+#endif
     return output;
 }
 
@@ -224,6 +238,39 @@ Combined Combine(float4 first, float4 second) {
 
     return result;
 }
+
+#if MODEL_DEPTH_NORMALS
+
+struct DepthNormals {
+    /// Red: the distance along the view.
+    float4 distance : SV_Target0;
+    /// The normal in view space, from 0 to 1, and how much of the light comes from outside.
+    float4 normal : SV_Target1;
+};
+
+DepthNormals ModelDepthPs(ModelVaryings input) {
+    // Cut out where the colours are, with the same numbers.
+    if (kAlphaTest) {
+        const float4 first = SampleSlots(input.textures.x, input.texcoords.xy);
+        const float4 second = HasSecondTexture() ? SampleSlots(input.textures.y, input.texcoords.zw) : float4(0.0, 0.0, 0.0, 0.0);
+        const Combined combined = Combine(first, second);
+        const float alpha = combined.lit.a * input.color.a + combined.added.a;
+        const bool receivesShadow = kShadow && input.shadow.ruleInside.x != 0;
+        const bool passes = receivesShadow ? alpha >= input.shadow.alphaTest : round(saturate(alpha) * 255.0) >= float(input.fogColorAlphaTest >> 24);
+
+        if (!passes) {
+            discard;
+        }
+    }
+
+    DepthNormals output;
+    output.distance = float4(input.normalDistance.w, 0.0, 0.0, 0.0);
+    // A model knows no share of its own: it is lit as outside or as inside, by its light.
+    output.normal = float4(SafeNormalize(input.normalDistance.xyz) * 0.5 + 0.5, 1.0);
+    return output;
+}
+
+#endif
 
 float4 ModelPs(ModelVaryings input) : SV_Target {
     const float4 first = SampleSlots(input.textures.x, input.texcoords.xy);

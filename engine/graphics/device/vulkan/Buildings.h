@@ -73,6 +73,11 @@ struct BuildingPicture {
     std::span<const ModernPrograms::BuildingLamp> lamps;
     /// Read with BuildingWays::shadowMaps and shadows in the quality.
     SunMapsView sun;
+    /// The passes over the screen are drawn for this picture, after a prepass into these targets: the solid batches whose programs of
+    /// the prepass are ready are drawn into it by DrawPrepass, and their colours read the mask and the light image of the frame. The others
+    /// find their lights as BuildingWays says.
+    bool passes = false;
+    TargetFormats prepass;
 };
 
 /** Why batches of the last picture are not drawn here. */
@@ -170,6 +175,20 @@ class Buildings {
      */
     void Begin(VkCommandBuffer commands);
     void Draw(VkCommandBuffer commands, uint32_t item);
+    /// Of the last Prepare, whether DrawPrepass draws an item.
+    bool IsInPrepass(uint32_t item) const { return this->CanDraw(item) && this->m_drawn[item].prepass; }
+    /**
+     * Draws an item into the prepass, with the records of its colours. As Draw: after Begin, with the states of its colours and a depth
+     * that is written.
+     */
+    void DrawPrepass(VkCommandBuffer commands, uint32_t item);
+    /**
+     * Makes the maps of the sun ready for a view whose buildings Prepare was not called for in this submission, for the passes over the
+     * screen. After it NeedsSunMaps says whether something is to be drawn.
+     */
+    void PrepareSunAlone(const SunMapsView& sun);
+    /// The maps of the sun are those of a view of the submission being recorded.
+    bool HasSunInSubmission() const { return this->m_context && this->m_sunIn == this->m_frames->Current(); }
 
     const BuildingsLeftOut& LeftOut() const { return this->m_leftOut; }
     /// Of the last Prepare, for the submission it was called in: null when it wrote no picture.
@@ -234,6 +253,8 @@ class Buildings {
 
         State state = State::Unasked;
         VkPipeline pipeline = VK_NULL_HANDLE;
+        /// Of the prepass, for a batch that is in it.
+        VkPipeline prepass = VK_NULL_HANDLE;
     };
 
     struct PictureMemory {
@@ -253,6 +274,7 @@ class Buildings {
 
     struct Drawn {
         VkPipeline pipeline = VK_NULL_HANDLE;
+        VkPipeline prepass = VK_NULL_HANDLE;
         uint32_t number = 0;
         std::array<BuildingStream, 3> streams;
         VkBuffer indices = VK_NULL_HANDLE;
@@ -287,6 +309,8 @@ class Buildings {
     std::span<uint8_t> Write(const Buffer& buffer, VkDeviceSize offset, size_t bytes);
     VkDeviceAddress BlockAddress(uint32_t number) const;
     PipelineDesc Describe(const FoundPrograms& programs, ModernPrograms::BuildingBlend blend) const;
+    PipelineDesc DescribePrepass(const FoundPrograms& programs, ModernPrograms::BuildingBlend blend) const;
+    Pair& FindPair(const ModernPrograms::ProgramPair& names);
 
     Context* m_context = nullptr;
     Frames* m_frames = nullptr;
@@ -348,6 +372,10 @@ class Buildings {
     std::span<const ModernPrograms::BuildingPlacement> m_places;
     std::span<const ModernPrograms::BuildingLamp> m_lamps;
     TargetFormats m_targets;
+    bool m_passes = false;
+    TargetFormats m_prepassTargets;
+    /// The last submission the maps of the sun were made ready in.
+    uint64_t m_sunIn = 0;
     std::array<Choice, 256> m_choices;
     std::vector<Drawn> m_drawn;
     BuildingsLeftOut m_leftOut;

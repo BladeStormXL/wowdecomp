@@ -1691,7 +1691,7 @@ void CVehiclePassenger_C::ComputeEndValues(CGUnit_C* vehicle, VehicleSeatRec* se
 
     this->UpdateBlend(time, seatRec);
 
-    if (vehicle && vehicle->m_fadeDuration && this->IsEntering()) {
+    if (vehicle && vehicle->m_fade->m_fadeDuration && this->IsEntering()) {
         vehicle->DoFade(vehicle->GetBaseAlpha(), this->m_endTime - this->m_startTime);
     }
 }

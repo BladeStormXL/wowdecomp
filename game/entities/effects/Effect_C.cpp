@@ -600,8 +600,8 @@ void CEffect::ClearItemVisualEffect() {
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_sourceGuid, TYPE_UNIT, __FILE__, __LINE__));
 
         if (unit) {
-            if (unit->m_characterComponent) {
-                unit->m_characterComponent->RemoveItem(static_cast<ITEM_SLOT>(this->m_itemSlot));
+            if (unit->m_appearance->m_characterComponent) {
+                unit->m_appearance->m_characterComponent->RemoveItem(static_cast<ITEM_SLOT>(this->m_itemSlot));
                 unit->RefreshComponentItem(this->m_itemSlot);
                 CGGameUI::UnitModelUpdate(this->m_sourceGuid, UI_MODEL_UPDATE_ALL);
             }
@@ -627,8 +627,8 @@ void CEffect::MoveToDestroyList() {
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_sourceGuid, TYPE_UNIT, __FILE__, __LINE__));
 
         if (unit) {
-            if (this->m_attachToMount && unit->m_mountModel) {
-                unit->m_mountModel->m_lastAnimTime = 0;
+            if (this->m_attachToMount && unit->Mount().m_model) {
+                unit->Mount().m_model->m_lastAnimTime = 0;
                 this->m_attachToMount = 0;
             }
 
@@ -1143,8 +1143,8 @@ void CEffect::EffectUpdate() {
             return;
         }
 
-        if (this->m_attachToMount && unit->m_mountModel) {
-            unit->m_mountModel->m_lastAnimTime = 0;
+        if (this->m_attachToMount && unit->Mount().m_model) {
+            unit->Mount().m_model->m_lastAnimTime = 0;
             this->m_attachToMount = 0;
         }
 
@@ -1390,24 +1390,24 @@ void CEffect::CreateProceduralEffectImpl(int32_t expireTime, float param, uint32
     this->LinkTo(&unit->m_effectList);
     this->m_refCount++;
 
-    if (unit->m_mountModel && unit->m_mountModel->IsLoaded(0, 0)) {
-        this->m_attachToMount = unit->m_mountModel->m_lastAnimTime == 0;
+    if (unit->Mount().m_model && unit->Mount().m_model->IsLoaded(0, 0)) {
+        this->m_attachToMount = unit->Mount().m_model->m_lastAnimTime == 0;
 
         if (param > 0.0f) {
             uint32_t duration = static_cast<uint32_t>(param * TIME_MILLISECONDS_PER_SECOND_FLOAT);
             uint32_t animId = unit->GetCurrentTorsoAnimId();
             M2SequenceInfo info;
             info.Clear();
-            unit->m_mountModel->GetSequenceInfo(animId, 0, info);
+            unit->Mount().m_model->GetSequenceInfo(animId, 0, info);
 
             if (info.m_duration < duration) {
                 duration = info.m_duration;
             }
 
-            unit->SetBoneSequenceTimeRecursive(unit->m_mountModel, M2_KEY_BONE_NONE, duration, FALSE);
+            unit->SetBoneSequenceTimeRecursive(unit->Mount().m_model, M2_KEY_BONE_NONE, duration, FALSE);
         }
 
-        unit->UpdateBoneSequenceFlags(unit->m_mountModel, TRUE, FALSE);
+        unit->UpdateBoneSequenceFlags(unit->Mount().m_model, TRUE, FALSE);
     } else {
         this->m_attachToMount = 1;
     }
@@ -1457,7 +1457,7 @@ void CEffect::ApplyItemVisual() {
     bool canEquip = unit->CanEquipItemsInThisForm() && (unit->m_obj->m_type & TYPE_PLAYER);
 
     if ((firstSlot || canEquip) && g_itemDisplayInfoDB.GetRecord(this->m_displayId, &rec)) {
-        CCharacterComponent* component = unit->m_characterComponent;
+        CCharacterComponent* component = unit->m_appearance->m_characterComponent;
 
         if (component) {
             component->RemoveItem(static_cast<ITEM_SLOT>(this->m_itemSlot));

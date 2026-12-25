@@ -62,6 +62,15 @@ namespace ModelGroups {
      */
     uint32_t Draw(uint32_t pass, uint32_t index);
 
+    /**
+     * Prepares the marked elements of a first pass as Write does, for targets that take a distance and a normal in place of a colour,
+     * and draws at once the groups that are solid or cut out and write their depth. The pass is forgotten after it: its colours are
+     * prepared by a Write of their own.
+     *
+     * @return how many groups it drew
+     */
+    uint32_t DrawDepths(const CM2Scene& scene, std::span<const M2Element> elements, std::span<const uint32_t> order);
+
     /// Of the last pass that had any, until the next Write.
     const Counts& LastCounts();
 }
