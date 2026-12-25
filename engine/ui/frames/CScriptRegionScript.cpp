@@ -11,6 +11,7 @@
 #include "engine/ui/frames/CSimpleTop.h"
 #include "engine/ui/script/FrameScript_Object.h"
 #include "engine/ui/xml/FrameXML.h"
+#include "engine/ui/xml/LoadListener.h"
 #include "engine/ui/xml/LoadXML.h"
 #include "engine/storm/storm.h"
 #include "engine/math/geometry/CRect.h"
@@ -653,9 +654,18 @@ static int32_t Script_CreateAnimationGroup(lua_State* L) {
 
     if (inheritNode) {
         CStatus status;
-        group->LoadXML(inheritNode, &status);
-        group->PostLoadXML(inheritNode, &status);
+        LoadListener::Life life(group);
+
+        if (LoadListener::Level(group, inheritNode, &status)) {
+            group->PostLoadXML(inheritNode, &status);
+        }
+
         FrameXML_ReleaseHashNode(lua_tolstring(L, 3, nullptr));
+
+        if (life.Gone()) {
+            lua_pushnil(L);
+            return 1;
+        }
     }
 
     lua_rawgeti(L, LUA_REGISTRYINDEX, group->GetLuaObjectRef());

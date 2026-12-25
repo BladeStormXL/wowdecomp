@@ -13,6 +13,7 @@
 #include "engine/ui/regions/CSimpleTexture.h"
 #include "engine/ui/frames/CSimpleTop.h"
 #include "engine/ui/script/FrameScript.h"
+#include "engine/ui/xml/LoadListener.h"
 #include "engine/ui/xml/LoadXML.h"
 #include "engine/ui/xml/XMLTree.h"
 #include "engine/platform/TimeManager.h"
@@ -857,6 +858,7 @@ void CSimpleButton::LoadXML(XMLNode* node, CStatus* status) {
     CSimpleFrame::LoadXML(node, status);
 
     CSimpleFontString* fontString = nullptr;
+    LoadListener::Life fontStringLife(nullptr);
 
     for (XMLNode* child = node->m_child; child; child = child->m_next) {
         if (!SStrCmpI(child->m_name.m_str, "NormalTexture", STORM_MAX_STR)) {
@@ -867,9 +869,13 @@ void CSimpleButton::LoadXML(XMLNode* node, CStatus* status) {
             this->SetStateTexture(BUTTONSTATE_DISABLED, LoadXML_Texture(child, this, status));
         } else if (!SStrCmpI(child->m_name.m_str, "HighlightTexture", STORM_MAX_STR)) {
             CSimpleTexture* texture = LoadXML_Texture(child, this, status);
-            this->SetHighlight(texture, texture->m_alphaMode);
+
+            if (texture) {
+                this->SetHighlight(texture, texture->m_alphaMode);
+            }
         } else if (!SStrCmpI(child->m_name.m_str, "ButtonText", STORM_MAX_STR)) {
             fontString = LoadXML_String(child, this, status);
+            fontStringLife = LoadListener::Life(fontString);
         } else if (!SStrCmpI(child->m_name.m_str, "NormalFont", STORM_MAX_STR)) {
             const char* style = child->GetAttributeByName("style");
 
@@ -923,7 +929,7 @@ void CSimpleButton::LoadXML(XMLNode* node, CStatus* status) {
         }
     }
 
-    if (fontString) {
+    if (fontString && !fontStringLife.Gone()) {
         this->SetFontString(fontString);
     } else {
         this->UpdateTextState(this->m_state);

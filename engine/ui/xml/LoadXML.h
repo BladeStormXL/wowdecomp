@@ -45,6 +45,7 @@ const char* FramePointToString(FRAMEPOINT point);
 const char* FrameStrataToString(FRAME_STRATA strata);
 int32_t FrameXML_CheckSignature(const char* tocFile, const char* extraFile, const uint8_t* modulus, uint8_t* digest);
 const char* JustifyToString(uint32_t justify);
+// LoadXML_AnimGroup, LoadXML_String and LoadXML_Texture answer null when what listens to the load destroyed the object.
 CSimpleAnimGroup* LoadXML_AnimGroup(XMLNode* node, CScriptRegion* region, CStatus* status);
 int32_t LoadXML_AnimOrigin(XMLNode* node, FRAMEPOINT& point, C2Vector& offset, CStatus* status);
 int32_t LoadXML_Color(XMLNode* node, CImVector& color, CStatus* status);

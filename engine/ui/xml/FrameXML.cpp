@@ -22,10 +22,17 @@
 #include "engine/ui/widgets/CSimpleSlider.h"
 #include "engine/ui/widgets/CSimpleStatusBar.h"
 #include "engine/ui/script/FrameScript.h"
+#include "engine/ui/xml/LoadListener.h"
 #include "engine/ui/xml/XMLTree.h"
 #include "engine/storm/storm.h"
 #include "engine/storm/crypto/MD5.h"
 #include "third-party/lua-5.1/src/lua.h"
+
+namespace LoadListener {
+    bool g_elements;
+    Elements g_calls;
+    void (*g_parsed)(const char* file, XMLNode* root);
+}
 
 static CFrameXMLStatus s_frameXMLStatus;
 
@@ -315,7 +322,11 @@ CSimpleFrame* FrameXML_CreateFrame(XMLNode* node, CSimpleFrame* parent, CStatus*
     }
 
     frame->PreLoadXML(node, status);
-    frame->LoadXML(node, status);
+
+    if (!LoadListener::Level(frame, node, status)) {
+        return nullptr;
+    }
+
     frame->PostLoadXML(node, status);
 
     return frame;
@@ -325,7 +336,8 @@ void FrameXML_StoreHashNode(XMLNode* node, const char* name, const char* taint, 
     HashedNode* hashed = s_virtualNodes.Ptr(name);
 
     if (hashed) {
-        if (!hashed->taint || taint) {
+        // One that is being loaded stays: its nodes are read up to the end of the load.
+        if (!hashed->taint || taint || hashed->busy) {
             status->Add(STATUS_WARNING, "Virtual object named %s already exists", name);
             return;
         }
@@ -417,6 +429,10 @@ int32_t FrameXML_ProcessFile(const char* filename, const char* wrapper, MD5_CTX*
 
     if (!tree) {
         return 0;
+    }
+
+    if (LoadListener::g_parsed) {
+        LoadListener::g_parsed(filename, XMLTree_GetRoot(tree));
     }
 
     CStatus fileStatus;
