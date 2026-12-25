@@ -14,13 +14,14 @@
 #include "game/data/records/SpellVisualEffectNameRec.h"
 #include "game/data/records/SpellVisualKitRec.h"
 #include "game/data/records/SpellVisualRec.h"
+#include "game/ecs/Ecs.h"
 #include "game/entities/appearance/Types.h"
-#include "game/entities/corpses/Corpse.h"
+#include "game/entities/corpses/Corpses.h"
 #include "game/entities/effects/Effect_C.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/manager/CClientObjCreate.h"
 #include "game/entities/manager/ObjectMgrClient.h"
-#include "game/entities/objects/DynamicObject.h"
+#include "game/entities/objects/DynamicObjects.h"
 #include "game/entities/objects/ObjectFade.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
@@ -268,7 +269,59 @@ static void Look(const char* what, uint64_t guid) {
     }
 }
 
+static uint32_t s_boxChecks;
+
+// A check that writes only when it fails.
+template <typename... Args>
+static void Fault(bool ok, const char* format, Args... args) {
+    s_boxChecks++;
+
+    if (!ok) {
+        Check(false, format, args...);
+    }
+}
+
+// What the client keeps of a corpse is a box of its entity, and so is what it keeps of an area: every one has its own,
+// in range or not, nothing else has one, and the world counts no other.
+static void CheckBoxes() {
+    ObjectMgr* manager = ClntObjMgrGetCurrent();
+
+    if (!manager) {
+        return;
+    }
+
+    uint32_t corpses = 0;
+    uint32_t areas = 0;
+
+    for (auto* table : { &manager->m_objects, &manager->m_lazyCleanupObjects }) {
+        for (CGObject_C* object = table->Head(); object; object = table->Next(object)) {
+            const bool isCorpse = (object->m_obj->m_type & TYPE_CORPSE) != 0;
+            const bool isArea = (object->m_obj->m_type & TYPE_DYNAMICOBJECT) != 0;
+            const uint64_t guid = object->m_obj->m_guid.m_guid;
+            corpses += isCorpse ? 1 : 0;
+            areas += isArea ? 1 : 0;
+            const Corpse corpse = Corpse::From(object);
+            const DynamicObject area = DynamicObject::From(object);
+            Fault(static_cast<bool>(corpse) == isCorpse, "%016llX has the state of a corpse exactly when it is one", guid);
+            Fault(static_cast<bool>(area) == isArea, "%016llX has the state of an area exactly when it is one", guid);
+            Fault(Ecs::BoxOf(object->m_entity, Ecs::BOX_CORPSE) == (corpse ? &corpse.State() : nullptr), "%016llX: the box of the corpse is the one the object points at", guid);
+            Fault(Ecs::BoxOf(object->m_entity, Ecs::BOX_DYNAMIC_OBJECT) == (area ? &area.State() : nullptr), "%016llX: the box of the area is the one the object points at", guid);
+        }
+    }
+
+    Fault(Ecs::BoxCount(Ecs::BOX_CORPSE) == corpses, "%u boxes of corpses in the world for %u corpses", Ecs::BoxCount(Ecs::BOX_CORPSE), corpses);
+    Fault(Ecs::BoxCount(Ecs::BOX_DYNAMIC_OBJECT) == areas, "%u boxes of areas in the world for %u areas", Ecs::BoxCount(Ecs::BOX_DYNAMIC_OBJECT), areas);
+}
+
+// Once the character has left the world nothing of any of them is left.
+static void CheckNothingLeft() {
+    Fault(Ecs::BoxCount(Ecs::BOX_CORPSE) == 0, "%u boxes of corpses are left once the character is out of the world", Ecs::BoxCount(Ecs::BOX_CORPSE));
+    Fault(Ecs::BoxCount(Ecs::BOX_DYNAMIC_OBJECT) == 0, "%u boxes of areas are left once the character is out of the world", Ecs::BoxCount(Ecs::BOX_DYNAMIC_OBJECT));
+    Log("measure: %u checks of the boxes of corpses and areas", s_boxChecks);
+}
+
 static void LookCorpses() {
+    CheckBoxes();
     Look("near", s_near.guid);
     Look("bones", s_bones.guid);
     Look("loot", s_loot.guid);
@@ -279,6 +332,7 @@ static void LookCorpses() {
 }
 
 static void LookAreas() {
+    CheckBoxes();
     for (const auto& [name, area] : { std::pair<const char*, const Thing*>{ "plain", &s_plain }, { "rain", &s_rain }, { "thrown", &s_thrown }, { "carried", &s_carried }, { "focus", &s_focus }, { "newer", &s_newer },
              { "newer thrown", &s_newerThrown } }) {
         if (area->guid) {
@@ -389,6 +443,7 @@ static void Change(Thing& thing, uint16_t field, uint32_t value) {
 }
 
 static void CheckEntities(const char* when) {
+    CheckBoxes();
     Check(Entities() == ObjectsInManager() + ObjectsOutOfRange(), "%s: an entity for each object", when);
 }
 
@@ -638,7 +693,10 @@ static void SceneCorpses(Script& script) {
         LinkTraceWithoutBytes(MSG_MOVE_FALL_LAND);
     });
     StepsLogout(script);
-    script.After(500, "the character comes back", [] { RunLua("SelectCharacter(1) EnterWorld()"); });
+    script.After(500, "the character comes back", [] {
+        CheckNothingLeft();
+        RunLua("SelectCharacter(1) EnterWorld()");
+    });
     script.When("the character is in the world", Present, 300000, [] {
         s_plain = Thing();
         s_rain = Thing();
