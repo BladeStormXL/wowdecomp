@@ -412,6 +412,8 @@ static void CheckBoxes() {
     CheckBoxesNow();
     CheckBoxesOfRound();
     CheckBoxesOfSound();
+    CheckBoxesOf(Ecs::BOX_VEHICLE, "vehicle", [](CGUnit_C* unit) -> void* { return unit->m_vehicle; }, [](CGUnit_C* unit) { return unit->m_vehicle != nullptr; });
+    CheckBoxesOf(Ecs::BOX_PASSENGER, "passenger", [](CGUnit_C* unit) -> void* { return unit->m_vehiclePassenger; }, [](CGUnit_C* unit) { return unit->m_vehiclePassenger != nullptr; });
 }
 
 static void Drain() {
