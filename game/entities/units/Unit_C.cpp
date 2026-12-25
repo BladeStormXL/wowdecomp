@@ -20927,7 +20927,9 @@ void CGUnit_C::OnVirtualItemChanged(VIRTUAL_MONSTER_SLOT slot, int32_t oldItemId
 
     this->m_virtualItem[slot] = item;
     SHEATHE_TYPE sheatheType = static_cast<SHEATHE_TYPE>(oldRec ? oldRec->m_sheatheType : 0);
-    CCharacterComponent::RemoveHandItem(this->m_worldModel, s_virtualItemInvSlots[slot], sheatheType, false);
+    // The ranged item of a unit has no place in a hand: nothing is taken off or put on for it.
+    INVENTORY_SLOTS invSlot = static_cast<size_t>(slot) < std::size(s_virtualItemInvSlots) ? s_virtualItemInvSlots[slot] : INVSLOT_NONE;
+    CCharacterComponent::RemoveHandItem(this->m_worldModel, invSlot, sheatheType, false);
 
     if (slot == VIRTUAL_MONSTER_SLOT_OFFHAND) {
         CCharacterComponent::RemoveHandItem(this->m_worldModel, s_virtualItemInvSlots[1], sheatheType, true);
@@ -20937,7 +20939,7 @@ void CGUnit_C::OnVirtualItemChanged(VIRTUAL_MONSTER_SLOT slot, int32_t oldItemId
     ItemDisplayInfoRec displayRec;
 
     if (current && this->GetVirtualItemDisplayRec(slot, displayRec)) {
-        MODEL_ATTACHMENT_ID link = CCharacterComponent::AddHandItem(this->m_worldModel, &displayRec, s_virtualItemInvSlots[slot], static_cast<SHEATHE_TYPE>(current->m_sheatheType), this->m_appearance->m_sheatheState == WEAPONMODE_SHEATHEDMODE, current->m_inventoryType == INVTYPE_SHIELD, false, 0);
+        MODEL_ATTACHMENT_ID link = CCharacterComponent::AddHandItem(this->m_worldModel, &displayRec, invSlot, static_cast<SHEATHE_TYPE>(current->m_sheatheType), this->m_appearance->m_sheatheState == WEAPONMODE_SHEATHEDMODE, current->m_inventoryType == INVTYPE_SHIELD, false, 0);
 
         if (this->m_appearance->m_characterComponent) {
             this->m_appearance->m_characterComponent->SetItemSlotUsingAttachSlot(ITEMSLOT_NONE, link);
