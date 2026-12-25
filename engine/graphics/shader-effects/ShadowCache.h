@@ -69,6 +69,23 @@ struct CShadowCacheQueryData {
     CShadowCacheQueryData();
 };
 
+/**
+ * Maps fitted to what the camera sees, in place of squares around the player: each is read up to a distance along the
+ * view, and holds all that casts on its part of the view.
+ */
+struct ShadowFit {
+    bool on = false;
+    /// 1 to CShadowCache::NUM_MAPS.
+    uint32_t maps = 0;
+    /// Texels on a side of each map.
+    uint32_t size = 0;
+    /// The readers take many points around a place, for a soft edge, and mix two maps where they meet.
+    bool soft = false;
+    bool blend = false;
+
+    bool operator==(const ShadowFit&) const = default;
+};
+
 class CShadowCache {
     public:
     static const float s_bandRadius[3];
@@ -101,10 +118,26 @@ class CShadowCache {
     static uint32_t s_staticMargin;
     /// Whether to keep them apart, for the modes that draw every caster each frame.
     static BOOL s_useStaticShadows;
+    static bool s_useNearStaticShadows;
     /// Draws the maps in place of Update when there are static ones.
     static ShadowUpdateCallback s_updateCallback;
     /// Grows each time the content of the maps is lost.
     static uint32_t s_generation;
+    /// What is asked of the maps fitted to the view, and whether they are in use: only for the modes with maps of the
+    /// world, with depth maps and an update callback.
+    static ShadowFit s_fit;
+    static bool IsFitted();
+    /// The update callback draws the maps: they are fitted to the view, or they have static ones.
+    static bool UsesUpdateCallback();
+    /// The maps in use, the smallest part of the world first. NUM_MAPS unless they are fitted to the view.
+    static uint32_t s_mapCount;
+    /// The first of the maps of many casters, drawn over several frames, each with a spare static map: the last
+    /// NUM_FAR_MAPS, but never the first map. s_mapCount when there is none.
+    static uint32_t FirstFarMap();
+    /// Fitted to the view: up to which distance along the view each map is read.
+    static float s_splits[NUM_MAPS];
+    /// Fitted to the view: what a reader takes off its depth in each map, in the units of the world.
+    static float s_depthOffsets[NUM_MAPS];
     static float s_shadowScale;
     static uint32_t s_shadowSize;
     static const char* s_shadowModeDescs[NUM_SHADOW_MODES + 1];
@@ -131,7 +164,11 @@ class CShadowCache {
     static void SetFrustumCallback(ShadowFrustumCallback callback);
     static void SetMatrixCallback(ShadowMatrixCallback callback);
     static void SetUpdateCallback(ShadowUpdateCallback callback);
-    static void SetUseStaticShadows(BOOL use);
+    /// @param nearToo  false leaves the maps of few casters without a static map when they are fitted to the view: they are
+    ///                 then drawn whole each frame
+    static void SetUseStaticShadows(BOOL use, bool nearToo);
+    /// The maps are made again when it changes what they are.
+    static void SetFit(const ShadowFit& fit);
     static void SetQueryCallback(ShadowQueryCallback callback);
     static void SetRenderCallback(ShadowRenderCallback callback);
     static void SetShadowMapDetailDoodad();

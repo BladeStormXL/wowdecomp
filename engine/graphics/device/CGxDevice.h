@@ -230,6 +230,11 @@ class CGxDevice {
      * target.
      */
     virtual void DeviceCopyDepth(CGxTex* source, CGxTex* dest, const DepthCopy* copies, uint32_t count);
+    /**
+     * The depth bias by slope of the draws from now on, for the draws into a shadow map: what is added to a depth, times how
+     * much the depth changes from one texel of the target to the next. 0 for none, which every other draw wants.
+     */
+    virtual void DeviceSetDepthSlopeBias(float texels);
     virtual void DeviceOverride(EGxOverride override, uint32_t value);
     virtual void AddTextureRecreationCallback(GxDeviceCallback callback);
     virtual void RemoveTextureRecreationCallback(GxDeviceCallback callback);

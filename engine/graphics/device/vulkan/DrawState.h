@@ -140,6 +140,7 @@ struct CGxDeviceVulkan::DrawState {
         VkBool32 depthWrite = VK_FALSE;
         VkCompareOp depthCompare = VK_COMPARE_OP_ALWAYS;
         float depthBias = 0.0f;
+        float depthSlopeBias = 0.0f;
         float blendFactor = 0.0f;
         VkBuffer vertexBuffers[MAX_STREAMS] = {};
         VkDeviceSize vertexOffsets[MAX_STREAMS] = {};
@@ -195,24 +196,31 @@ struct CGxDeviceVulkan::DrawState {
             }
         }
 
-        /** @param exact  Features::exactDepthBias */
-        void SetDepthBias(VkCommandBuffer commands, float value, bool exact) {
-            if (!this->dynamic || (this->depthBias != 0.0f) != (value != 0.0f)) {
-                vkCmdSetDepthBiasEnable(commands, value != 0.0f ? VK_TRUE : VK_FALSE);
+        /**
+         * @param slope  times the change of the depth from one pixel to the next
+         * @param exact  Features::exactDepthBias
+         */
+        void SetDepthBias(VkCommandBuffer commands, float value, float slope, bool exact) {
+            const bool was = this->depthBias != 0.0f || this->depthSlopeBias != 0.0f;
+            const bool is = value != 0.0f || slope != 0.0f;
+
+            if (!this->dynamic || was != is) {
+                vkCmdSetDepthBiasEnable(commands, is ? VK_TRUE : VK_FALSE);
             }
 
-            if (!this->dynamic || this->depthBias != value) {
+            if (!this->dynamic || this->depthBias != value || this->depthSlopeBias != slope) {
                 static constexpr VkDepthBiasRepresentationInfoEXT STEP = { VK_STRUCTURE_TYPE_DEPTH_BIAS_REPRESENTATION_INFO_EXT, nullptr,
                     VK_DEPTH_BIAS_REPRESENTATION_LEAST_REPRESENTABLE_VALUE_FORCE_UNORM_EXT, VK_TRUE };
 
                 if (exact) {
-                    const VkDepthBiasInfoEXT info = { VK_STRUCTURE_TYPE_DEPTH_BIAS_INFO_EXT, &STEP, value, 0.0f, 0.0f };
+                    const VkDepthBiasInfoEXT info = { VK_STRUCTURE_TYPE_DEPTH_BIAS_INFO_EXT, &STEP, value, 0.0f, slope };
                     vkCmdSetDepthBias2EXT(commands, &info);
                 } else {
-                    vkCmdSetDepthBias(commands, value, 0.0f, 0.0f);
+                    vkCmdSetDepthBias(commands, value, 0.0f, slope);
                 }
 
                 this->depthBias = value;
+                this->depthSlopeBias = slope;
             }
         }
 

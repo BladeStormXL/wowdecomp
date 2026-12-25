@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -80,9 +81,22 @@ uint32_t CShadowCache::s_staticMargin;
 
 BOOL CShadowCache::s_useStaticShadows = 1;
 
+bool CShadowCache::s_useNearStaticShadows = true;
+
 ShadowUpdateCallback CShadowCache::s_updateCallback;
 
 uint32_t CShadowCache::s_generation;
+
+ShadowFit CShadowCache::s_fit;
+
+uint32_t CShadowCache::s_mapCount = CShadowCache::NUM_MAPS;
+
+float CShadowCache::s_splits[CShadowCache::NUM_MAPS];
+
+float CShadowCache::s_depthOffsets[CShadowCache::NUM_MAPS];
+
+/// The depths a map holds, from the near plane of the light at 1 to its far plane.
+static const float MAP_DEPTHS = 3999.0f;
 
 static void ShadowCacheTextureCallback(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
 }
@@ -119,11 +133,37 @@ void CShadowCache::SetUpdateCallback(ShadowUpdateCallback callback) {
     CShadowCache::s_updateCallback = callback;
 }
 
-void CShadowCache::SetUseStaticShadows(BOOL use) {
-    if (CShadowCache::s_useStaticShadows != use) {
+void CShadowCache::SetUseStaticShadows(BOOL use, bool nearToo) {
+    if (CShadowCache::s_useStaticShadows != use || CShadowCache::s_useNearStaticShadows != nearToo) {
         CShadowCache::s_useStaticShadows = use;
+        CShadowCache::s_useNearStaticShadows = nearToo;
         CShadowCache::s_recreateTextures = 1;
     }
+}
+
+void CShadowCache::SetFit(const ShadowFit& fit) {
+    if (CShadowCache::s_fit != fit) {
+        const bool remade = CShadowCache::s_fit.on != fit.on || CShadowCache::s_fit.size != fit.size || CShadowCache::s_fit.maps != fit.maps;
+        CShadowCache::s_fit = fit;
+
+        if (remade) {
+            CShadowCache::s_recreateTextures = 1;
+        }
+    }
+}
+
+bool CShadowCache::IsFitted() {
+    return CShadowCache::s_fit.on && CShadowCache::s_fit.maps && CShadowCache::s_shadowMode >= SHADOW_MEDIUM_HIGH && CShaderEffect::s_usePcfFiltering
+        && CShadowCache::s_updateCallback;
+}
+
+uint32_t CShadowCache::FirstFarMap() {
+    const uint32_t count = CShadowCache::s_mapCount;
+    return count > CShadowCache::NUM_FAR_MAPS ? count - CShadowCache::NUM_FAR_MAPS : std::min(count, 1u);
+}
+
+bool CShadowCache::UsesUpdateCallback() {
+    return CShadowCache::s_staticShadows[0] || CShadowCache::IsFitted();
 }
 
 void CShadowCache::SetRenderCallback(ShadowRenderCallback callback) {
@@ -135,7 +175,14 @@ void __fastcall CShadowCache::NotifyTexturesRecreate() {
 }
 
 uint32_t CShadowCache::GetShadowValue() {
-    return CShadowCache::s_shadowValues[CShadowCache::GetShadowMode()];
+    const EShadowMode mode = CShadowCache::GetShadowMode();
+
+    // Fitted maps are drawn each frame and hold what moves too, whatever the mode.
+    if (mode >= SHADOW_MEDIUM_HIGH && CShadowCache::IsFitted()) {
+        return CShadowCache::s_shadowValues[SHADOW_VERY_HIGH];
+    }
+
+    return CShadowCache::s_shadowValues[mode];
 }
 
 void CShadowCache::SetDebugParams(float aspect, int32_t level) {
@@ -585,7 +632,8 @@ void CShadowCache::PostUpdate() {
     C44Matrix scale;
     C44Matrix translate;
 
-    scale.Scale(C3Vector(1.0f, -1.0f, CShadowCache::s_shadowScale));
+    // A fitted map is read with the depths it holds, to the last digit: the offsets of its readers are small.
+    scale.Scale(C3Vector(1.0f, -1.0f, CShadowCache::IsFitted() ? 1.0f / MAP_DEPTHS : CShadowCache::s_shadowScale));
 
     C3Vector offset;
     offset.x = 0.5f / CShadowCache::s_textureSize[0];
@@ -791,10 +839,20 @@ void CShadowCache::PreUpdate(const C3Vector& sunDir) {
 }
 
 void CShadowCache::Init() {
+    const bool fitted = CShadowCache::IsFitted();
     CShadowCache::s_shadowSize = 1024;
 
-    if (CShadowCache::s_shadowMode >= SHADOW_HIGH || CShadowCache::s_shadowMode == SHADOW_MEDIUM) {
+    if (fitted) {
+        CShadowCache::s_shadowSize = CShadowCache::s_fit.size;
+    } else if (CShadowCache::s_shadowMode >= SHADOW_HIGH || CShadowCache::s_shadowMode == SHADOW_MEDIUM) {
         CShadowCache::s_shadowSize = 2048;
+    }
+
+    CShadowCache::s_mapCount = fitted ? std::min(CShadowCache::s_fit.maps, CShadowCache::NUM_MAPS) : CShadowCache::NUM_MAPS;
+    CShadowCache::s_extDynShadow.m_dir = C3Vector(1.0f, 0.0f, 0.0f);
+
+    for (CShadowBand& band : CShadowCache::s_extShadowBands) {
+        band.m_dir = C3Vector(1.0f, 0.0f, 0.0f);
     }
 
     CShadowCache::InitPcfOffsets();
@@ -828,12 +886,17 @@ void CShadowCache::Init() {
     if (CShadowCache::s_shadowMode) {
         if (CShaderEffect::s_usePcfFiltering) {
             // The static maps are only kept for the mode that draws every caster each frame: the others spread theirs.
-            const bool staticShadows = CShadowCache::s_shadowMode >= SHADOW_VERY_HIGH && CShadowCache::s_useStaticShadows && CShadowCache::s_updateCallback;
+            const bool staticShadows = (CShadowCache::s_shadowMode >= SHADOW_VERY_HIGH || fitted) && CShadowCache::s_useStaticShadows && CShadowCache::s_updateCallback;
             CShadowCache::s_staticMargin = staticShadows ? size / 16 : 0;
             const uint32_t staticSize = size + 2 * CShadowCache::s_staticMargin;
 
             for (uint32_t i = 0; staticShadows && i < CShadowCache::NUM_MAPS + CShadowCache::NUM_FAR_MAPS; i++) {
-                CShadowCache::s_staticShadows[i] = TextureCreate(GxTex_NonPow2, staticSize, staticSize, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
+                // A map that is not in use has none, nor a spare.
+                const uint32_t map = i < CShadowCache::NUM_MAPS ? i : CShadowCache::FirstFarMap() + i - CShadowCache::NUM_MAPS;
+
+                if (map < CShadowCache::s_mapCount && (map >= CShadowCache::FirstFarMap() || CShadowCache::s_useNearStaticShadows || !fitted)) {
+                    CShadowCache::s_staticShadows[i] = TextureCreate(GxTex_NonPow2, staticSize, staticSize, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
+                }
             }
 
             // The colour target of every map: nothing is written to it, and it has to be as large as the largest of them.
@@ -852,7 +915,7 @@ void CShadowCache::Init() {
                 CShadowBand& band = CShadowCache::s_extShadowBands[i];
                 band.m_textures[0] = TextureCreate(GxTex_2d, size, size, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
 
-                if (CShadowCache::s_shadowMode < SHADOW_VERY_HIGH) {
+                if (CShadowCache::s_shadowMode < SHADOW_VERY_HIGH && !fitted) {
                     band.m_textures[1] = TextureCreate(GxTex_2d, size, size, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
                 }
 
@@ -901,7 +964,7 @@ int32_t CShadowCache::Update(const C3Vector& pos, BOOL useCullFrustum) {
         return 1;
     }
 
-    if (CShadowCache::s_staticShadows[0]) {
+    if (CShadowCache::UsesUpdateCallback()) {
         CGxTex* oldDepth = nullptr;
         GxRsSet(GxRs_ColorWrite, GxColorWrite_None);
         g_theGxDevicePtr->DeviceGetRenderTarget(GxBuffers_Depth, oldDepth);
