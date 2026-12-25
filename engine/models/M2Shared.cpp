@@ -666,20 +666,17 @@ CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
     return load;
 }
 
-const ModelData& CM2Shared::Model() const {
-    static const SkeletonData noSkeleton;
-    static const ModelData none = [] {
-        ModelData model;
-        model.skeleton = &noSkeleton;
-        return model;
-    }();
+/// What CM2Shared::Model gives while a file has no model.
+static const SkeletonData s_noSkeleton;
+static const ModelData s_noModel = { .skeleton = &s_noSkeleton };
 
+const ModelData& CM2Shared::Model() const {
     if (this->m_model) {
         return *this->m_model;
     }
 
     // Between the file of the model and that of its skin.
-    return this->m_load && (this->m_flags & SHARED_FLAGS::FLAG_MODEL_LOADED) ? *this->m_load->model : none;
+    return this->m_load && (this->m_flags & SHARED_FLAGS::FLAG_MODEL_LOADED) ? *this->m_load->model : s_noModel;
 }
 
 std::span<const HTEXTURE> CM2Shared::GetTextures() const {
