@@ -528,6 +528,17 @@ int main(int count, char** arguments) {
         return TranslateAndDie(arguments[2], arguments[3]);
     }
 
+    if (count == 4 && !strncmp(arguments[1], "-pack-", 6)) {
+        return RunProgramPackChild(arguments[1], arguments[2], arguments[3]);
+    }
+
+    // The checks that need no device, alone.
+    if (count == 2 && !strcmp(arguments[1], "-packs")) {
+        CheckProgramPacks();
+        printf("%u failures\n", s_failures);
+        return s_failures ? 1 : 0;
+    }
+
     // A hang is a failure, not a wait.
     std::thread([] {
         Sleep(180000);
@@ -542,6 +553,7 @@ int main(int count, char** arguments) {
     std::vector<VkPhysicalDeviceProperties> adapters;
     Expect(Context::EnumerateAdapters(adapters), "the adapters are listed without a device");
     CheckLayouts();
+    CheckProgramPacks();
     HWND window = MakeWindow(320, 240);
     WorldTables tables;
 

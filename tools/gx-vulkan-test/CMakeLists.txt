@@ -17,6 +17,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     Particles.cpp
     GroundLighting.cpp
     PlayerGround.cpp
+    ProgramPacks.cpp
     WorldPipelines.cpp
     WorldTables.cpp
     ${GX_VULKAN}/Bindless.cpp
@@ -32,6 +33,8 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/PlayerGroundPrograms.cpp
     ${GX_VULKAN}/PlayerPrograms.cpp
     ${GX_VULKAN}/ProgramNeeds.cpp
+    ${GX_VULKAN}/ProgramPack.cpp
+    ${GX_VULKAN}/ProgramSetup.cpp
     ${GX_VULKAN}/TranslatedPrograms.cpp
     ${GX_VULKAN}/TranslationMarker.cpp
     ${GX_VULKAN}/Releases.cpp
