@@ -1,8 +1,10 @@
 #include <cstddef>
+#include <algorithm>
 #include <cstdint>
 #include <new>
 #include "game/entities/appearance/TextureCache.h"
 #include "engine/base/ObjectAlloc.h"
+#include "engine/graphics/device/gpu-resources/Blit.h"
 #include "engine/graphics/images/blp.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/services/AsyncFile.h"
@@ -115,6 +117,63 @@ BlpPalPixel* TextureCacheGetPal(HTEXTURECACHE handle) {
     }
 
     return entry->m_data->m_extended.m_palette;
+}
+
+/// How the pixels of a file without a palette are stored, Unknown when nothing here reads them.
+static BlitFormat StoredFormat(const BLPHeader& header) {
+    if (header.colorEncoding == COLOR_RAW) {
+        return BlitFormat_Argb8888;
+    }
+
+    if (header.colorEncoding != COLOR_DXT) {
+        return BlitFormat_Unknown;
+    }
+
+    switch (header.preferredFormat) {
+        case PIXEL_DXT1:
+            return BlitFormat_Dxt1;
+
+        case PIXEL_DXT3:
+            return BlitFormat_Dxt3;
+
+        case PIXEL_DXT5:
+            return BlitFormat_Dxt5;
+
+        default:
+            return BlitFormat_Unknown;
+    }
+}
+
+bool TextureCacheGetPixels(HTEXTURECACHE handle, uint32_t mipLevel, uint32_t firstRow, uint32_t rowCount, std::vector<C4Pixel>& pixels) {
+    const CACHEENTRY* const entry = handle;
+
+    if (!entry || entry->m_loadFailed || !entry->m_data || mipLevel >= entry->m_info.mipCount || !rowCount) {
+        return false;
+    }
+
+    const BLPHeader& header = *entry->m_data;
+    const BlitFormat format = StoredFormat(header);
+
+    if (format == BlitFormat_Unknown || !header.mipSizes[mipLevel]) {
+        return false;
+    }
+
+    const uint32_t width = std::max(header.width >> mipLevel, 1u);
+    const uint32_t height = std::max(header.height >> mipLevel, 1u);
+    // Of blocks, a row is one of blocks.
+    const uint32_t rowsOfStride = format == BlitFormat_Argb8888 ? 1 : 4;
+    const uint32_t stride = CalcRowStride(format, width, height);
+    const uint64_t start = header.mipOffsets[mipLevel] + static_cast<uint64_t>(firstRow / rowsOfStride) * stride;
+    const uint64_t bytes = static_cast<uint64_t>((rowCount + rowsOfStride - 1) / rowsOfStride) * stride;
+
+    if (firstRow + rowCount > height || start + bytes > entry->m_size) {
+        return false;
+    }
+
+    pixels.resize(static_cast<size_t>(width) * rowCount);
+    const uint8_t* const mip = static_cast<const uint8_t*>(TextureCacheGetMip(handle, mipLevel));
+    const C2iVector size = { static_cast<int32_t>(width), static_cast<int32_t>(rowCount) };
+    return Blit(size, BlitAlpha_0, mip + (start - header.mipOffsets[mipLevel]), stride, format, pixels.data(), width * sizeof(C4Pixel), BlitFormat_Argb8888) != 0;
 }
 
 int32_t TextureCacheHasMips(HTEXTURECACHE handle) {

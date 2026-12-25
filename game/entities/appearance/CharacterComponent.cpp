@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include "engine/base/Profile.h"
@@ -23,6 +24,8 @@
 #include "engine/graphics/device/Gx.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/M2Shared.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/platform/Path.h"
 #include "engine/platform/Processor.h"
 #include "engine/platform/System.h"
@@ -2536,6 +2539,68 @@ void CCharacterComponent::TurnOffGuildTabardPurchase() {
     this->SetDirtySections((1 << SECTION_TORSO_UPPER) | (1 << SECTION_TORSO_LOWER));
 }
 
+/**
+ * Pastes a texture without a palette, as the newer files of the skins are: opaque where the file has no alpha, else blended by it, on every
+ * level the texture has. The levels that end below the size of a block may be missing in the file: those of the picture keep what they
+ * have, a few pixels nobody sees apart.
+ *
+ * @param size         of the place in the largest level of the picture
+ * @param srcMipLevel  the level of the texture for the largest level of the picture
+ * @param isDoubled    the texture is half as large: its largest level is stretched to that of the picture
+ * @return false when nothing here reads the texture
+ */
+static bool PastePixels(HTEXTURECACHE texture, MipBits* dstMips, const C2iVector& dstPos, const C2iVector& srcPos, const C2iVector& size, const TCTEXTUREINFO& info, uint32_t srcMipLevel, bool isDoubled) {
+    std::vector<C4Pixel> pixels;
+
+    for (uint32_t level = 0; level < CCharacterComponent::s_mipLevels; level++) {
+        const bool isStretched = isDoubled && !level;
+        const uint32_t from = srcMipLevel + (isDoubled && level ? level - 1 : level);
+
+        if (from >= info.mipCount) {
+            break;
+        }
+
+        const int32_t width = std::max(size.x >> level, 1);
+        const int32_t height = std::max(size.y >> level, 1);
+        const int32_t srcWidth = std::max(info.width >> from, 1);
+        const int32_t srcHeight = std::max(info.height >> from, 1);
+        const int32_t left = srcPos.x >> (level + isStretched);
+        const int32_t top = srcPos.y >> (level + isStretched);
+        const int32_t right = std::min(left + std::max(width >> isStretched, 1), srcWidth) - 1;
+        const int32_t bottom = std::min(top + std::max(height >> isStretched, 1), srcHeight) - 1;
+        const int32_t firstRow = top & ~3;
+
+        if (left > right || top > bottom || !TextureCacheGetPixels(texture, from, firstRow, bottom + 1 - firstRow, pixels)) {
+            return level != 0;
+        }
+
+        const auto at = [&](int32_t x, int32_t y) -> const C4Pixel& { return pixels[static_cast<size_t>(std::min(top + y, bottom) - firstRow) * srcWidth + std::min(left + x, right)]; };
+        const int32_t dstWidth = std::max(static_cast<int32_t>(s_textureSize >> level), 1);
+
+        for (int32_t y = 0; y < height; y++) {
+            C4Pixel* const row = dstMips->mip[level] + static_cast<size_t>((dstPos.y >> level) + y) * dstWidth + (dstPos.x >> level);
+
+            for (int32_t x = 0; x < width; x++) {
+                C4Pixel color = isStretched ? at(x >> 1, y >> 1) : at(x, y);
+
+                if (isStretched && ((x | y) & 1)) {
+                    const C4Pixel& across = at((x + 1) >> 1, y >> 1);
+                    const C4Pixel& below = at(x >> 1, (y + 1) >> 1);
+                    const C4Pixel& diagonal = at((x + 1) >> 1, (y + 1) >> 1);
+                    const auto mean = [](uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return static_cast<uint8_t>((a + b + c + d) >> 2); };
+                    color = { mean(color.b, across.b, below.b, diagonal.b), mean(color.g, across.g, below.g, diagonal.g), mean(color.r, across.r, below.r, diagonal.r), mean(color.a, across.a, below.a, diagonal.a) };
+                }
+
+                const uint32_t alpha = info.alphaSize ? color.a : 255;
+                const auto blend = [alpha](uint32_t under, uint32_t over) { return static_cast<uint8_t>(((255 - alpha) * under + alpha * over + 127) / 255); };
+                row[x] = { blend(row[x].b, color.b), blend(row[x].g, color.g), blend(row[x].r, color.r), 0xFF };
+            }
+        }
+    }
+
+    return true;
+}
+
 void CCharacterComponent::Paste(HTEXTURECACHE texture, MipBits* dstMips, const C2iVector& dstPos, const C2iVector& srcPos, const C2iVector& srcSize, TCTEXTUREINFO& srcInfo, uint32_t srcMipLevel) {
     C2iVector pos = dstPos;
     C2iVector src = srcPos;
@@ -2544,6 +2609,10 @@ void CCharacterComponent::Paste(HTEXTURECACHE texture, MipBits* dstMips, const C
     BlpPalPixel* pal = TextureCacheGetPal(texture);
 
     if (!pal) {
+        if (PastePixels(texture, dstMips, dstPos, srcPos, srcSize, srcInfo, srcMipLevel, false)) {
+            return;
+        }
+
         CCharacterComponent::PasteCrappyGreen(dstMips, pos, stride, size, srcInfo, srcMipLevel, -static_cast<int32_t>(srcMipLevel));
         return;
     }
@@ -3063,6 +3132,11 @@ static bool __stdcall ItemDisplayHasGeosetGroup(uint32_t displayID, int32_t grou
     return g_itemDisplayInfoDB.GetRecord(displayID, &rec) && rec.m_geosetGroup[group];
 }
 
+/// Whether a model has a part of that number. One that is still read may have it.
+static bool HasGeometry(const CM2Model& model, uint32_t number) {
+    return !(model.m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) || std::ranges::any_of(model.m_shared->GetSkin()->sections, [number](const ModelSection& section) { return section.id == number; });
+}
+
 void CCharacterComponent::GeosRenderPrep() {
     bool eyeGlow = false;
 
@@ -3086,6 +3160,11 @@ void CCharacterComponent::GeosRenderPrep() {
         } else {
             this->m_data.model2->SetGeometryVisible(this->m_data.geosets[i], this->m_data.geosets[i], 1);
         }
+    }
+
+    // A newer file of a race may have no hair at all: a bare scalp closes the head, which has no top of its own.
+    if (!HasGeometry(*model, this->m_data.geosets[CHARGEOSET_HAIR])) {
+        model->SetGeometryVisible(CHARACTER_GEOSET_ID::HAIR_DEFAULT, CHARACTER_GEOSET_ID::HAIR_DEFAULT, 1);
     }
 
     ItemDisplayInfoRec rec;
@@ -3704,6 +3783,11 @@ void CCharacterComponent::PasteScale(HTEXTURECACHE texture, MipBits* dstMips, co
     C2iVector pos = dstPos;
     C2iVector src = srcPos;
     C2iVector size = srcSize;
+
+    if (!TextureCacheGetPal(texture)) {
+        PastePixels(texture, dstMips, dstPos, srcPos, srcSize, srcInfo, 0, true);
+        return;
+    }
 
     switch (srcInfo.alphaSize) {
         case 0:
