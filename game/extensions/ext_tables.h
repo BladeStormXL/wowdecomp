@@ -723,7 +723,9 @@ typedef struct ext_xml_api {
      *
      * A template stays as it is while it is loaded, by this function or otherwise. When a file of the client defines in
      * that time one of the name of a template of an addon, the new one takes its place once the load of the old one is
-     * over; it never takes the place of another one of the client, and one of an addon takes the place of none.
+     * over; it never takes the place of another one of the client, and one of an addon takes the place of none. A frame
+     * reads its template twice, once for all but its child frames and once more for these: a definition that comes
+     * during the first serves the second.
      *
      * Security. The level is loaded with the taint of the template when it has one, else with the one that was in place
      * where the client called the function of set_element, or with the one of the script that runs when that is
