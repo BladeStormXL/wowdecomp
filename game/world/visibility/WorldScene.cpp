@@ -93,6 +93,7 @@
 #include "game/world/doodads/MapDoodadDef.h"
 #include "game/world/map/MapEntity.h"
 #include "game/world/lighting/MapLight.h"
+#include "game/world/lighting/SkyDraw.h"
 #include "game/world/map/MapLoad.h"
 #include "game/world/terrain/MapLowDetail.h"
 #include "game/world/buildings/MapObjGroup.h"
@@ -3337,6 +3338,8 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
         clearColor = info->fogInterior.color;
     } else if (s_liquidTypeId || (!info->showSky && DayNight::GetFogOverride())) {
         clearColor = info->fog.color;
+    } else if (const std::optional<CImVector> plain = SkyDraw::PlainColour()) {
+        clearColor = *plain;
     } else {
         clearColor.b = 0x00;
         clearColor.g = 0x00;

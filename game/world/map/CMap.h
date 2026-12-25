@@ -140,6 +140,9 @@ class CMap {
     static CMapLowDetail s_lowDetail;
     /// The map that is loaded: which tiles it has and what holds for all of them.
     static TerrainMap s_map;
+    /// Whether the programs of the newer client draw the map that is loaded, where the player has them: one of the newer files. How a map
+    /// names its files is TerrainMap::filesByNumber.
+    static bool DrawsNewer() { return CMap::s_map.filesByNumber; }
     static bool gTerrainPixelShadersValid;
     static bool enableTerrainShaderVertex;
 
