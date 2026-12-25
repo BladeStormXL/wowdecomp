@@ -1283,7 +1283,7 @@ void NewerVisuals::AreaEnd(CGObject_C* area) {
         CEffect* next = effect->m_next;
 
         if (effect->m_newerStarter == area->m_obj->m_guid) {
-            if (effect->m_newerEvent && Ends(*effect->m_newerEvent, Event::EVENT_AREA_END, IsLoopedSound(*effect), false)) {
+            if (effect->m_newerEvent && (!OneShot(*effect->m_newerEvent) || IsLoopedSound(*effect))) {
                 EndEffect(area, effect);
             } else {
                 // It ends by itself, without the area.
