@@ -52,7 +52,7 @@
 #include "game/spells/Spell_C.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/corpses/Corpses.h"
-#include "game/entities/objects/DynamicObject_C.h"
+#include "game/entities/objects/DynamicObjects.h"
 #include "game/entities/effects/Effect_C.h"
 #include "game/entities/game-objects/GameObject_C.h"
 #include "game/entities/effects/Missile_C.h"
@@ -1404,7 +1404,7 @@ static int32_t UnitUpdateProc(CGObject_C* object) {
             break;
 
         case HEIR_TYPE_DYNAMICOBJECT:
-            static_cast<CGDynamicObject_C*>(object)->UpdateDisplay(FrameTime::s_curTimeMs);
+            DynamicObjects::UpdateDisplay(DynamicObject::From(object));
             break;
 
         default:

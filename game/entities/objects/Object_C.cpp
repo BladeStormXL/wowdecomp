@@ -904,7 +904,7 @@ void CGObject_C::SetBlock(int32_t i, uint32_t data) {
             STORM_ASSERT(static_cast<uint32_t>(i) < CGGameObject::TotalFields());
             break;
         case HEIR_TYPE_DYNAMICOBJECT:
-            STORM_ASSERT(static_cast<uint32_t>(i) < CGDynamicObject::TotalFields());
+            STORM_ASSERT(static_cast<uint32_t>(i) < DynamicObjectFields::TotalFields());
             break;
         case HEIR_TYPE_CORPSE:
             STORM_ASSERT(static_cast<uint32_t>(i) < CorpseFields::TotalFields());

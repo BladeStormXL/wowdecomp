@@ -17,11 +17,10 @@
 #include "engine/storm/storm.h"
 #include "game/network/connection/NetClient.h"
 #include "game/entities/items/Container.h"
-#include "game/entities/objects/DynamicObject.h"
 #include "game/entities/game-objects/GameObject.h"
 #include "game/entities/items/Item.h"
 #include "game/entities/corpses/Corpses.h"
-#include "game/entities/objects/DynamicObject_C.h"
+#include "game/entities/objects/DynamicObjects.h"
 #include "game/entities/game-objects/GameObject_C.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
@@ -53,7 +52,7 @@ static uint32_t s_objHeapIds[NUM_CLIENT_OBJECT_TYPES];
 
 static int32_t s_heapsAllocated;
 
-static const char* s_objNames[NUM_CLIENT_OBJECT_TYPES] = { "CGObject_C", "Item", "Container", "CGUnit_C", "CGPlayer_C", "CGGameObject_C", "CGDynamicObject_C", "Corpse" };
+static const char* s_objNames[NUM_CLIENT_OBJECT_TYPES] = { "CGObject_C", "Item", "Container", "CGUnit_C", "CGPlayer_C", "CGGameObject_C", "DynamicObject", "Corpse" };
 
 static const uint32_t s_objHeapSize[NUM_CLIENT_OBJECT_TYPES] = { 0, 512, 32, 64, 64, 64, 32, 32 };
 
@@ -66,7 +65,7 @@ uint32_t s_objTotalSize[NUM_CLIENT_OBJECT_TYPES] = {
     sizeof(CGUnit_C) + sizeof(CGObjectData) + sizeof(CGUnitData) + CGUnit::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGPlayer_C) + sizeof(CGObjectData) + sizeof(CGUnitData) + sizeof(CGPlayerData) + CGPlayer::TotalRemoteFieldsSaved() * sizeof(uint32_t),
     sizeof(CGGameObject_C) + sizeof(CGObjectData) + sizeof(CGGameObjectData) + CGGameObject::TotalFieldsSaved() * sizeof(uint32_t),
-    sizeof(CGDynamicObject_C) + sizeof(CGObjectData) + sizeof(CGDynamicObjectData) + CGDynamicObject::TotalFieldsSaved() * sizeof(uint32_t),
+    sizeof(CGObject_C) + sizeof(DynamicObjectFields) + DynamicObjectFields::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGObject_C) + sizeof(CorpseFields) + CorpseFields::TotalFieldsSaved() * sizeof(uint32_t),
 };
 
@@ -122,8 +121,8 @@ static uint32_t TypeDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, uint32_t dat
         }
 
         case ID_DYNAMICOBJECT: {
-            STORM_ASSERT(dataOffset < CGDynamicObject::GetDataSize());
-            return CGDynamicObject::DescriptorToMirrorOffset(dataOffset, size, 0, 0);
+            STORM_ASSERT(dataOffset < DynamicObjectFields::GetDataSize());
+            return DynamicObjectFields::DescriptorToMirrorOffset(dataOffset, size, 0);
         }
 
         case ID_CORPSE: {
@@ -173,7 +172,7 @@ static void GetSavedFieldRange(OBJECT_TYPE_ID typeId, bool local, uint32_t* firs
 
         case ID_DYNAMICOBJECT: {
             *first = CGObject::TotalFieldsSaved();
-            *end = CGDynamicObject::TotalFieldsSaved();
+            *end = DynamicObjectFields::TotalFieldsSaved();
             break;
         }
 
@@ -528,7 +527,8 @@ static void InitObject(CGObject_C* object, const CClientObjCreate& create, uint3
         }
 
         case ID_DYNAMICOBJECT: {
-            new (object) CGDynamicObject_C(time, create);
+            new (object) CGObject_C(time, create);
+            DynamicObjects::Born(object, create);
             object->AddWorldObject();
             break;
         }
@@ -558,8 +558,12 @@ static void DestroyRemovedObject(CGObject_C* object) {
         case ID_OBJECT:
         case ID_UNIT:
         case ID_PLAYER:
-        case ID_GAMEOBJECT:
+        case ID_GAMEOBJECT: {
+            object->~CGObject_C();
+            break;
+        }
         case ID_DYNAMICOBJECT: {
+            DynamicObjects::Dying(DynamicObject::From(object));
             object->~CGObject_C();
             break;
         }
@@ -633,7 +637,7 @@ static uint32_t ObjDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, int32_t local
 
         case ID_DYNAMICOBJECT: {
             if (offset >= 0x18) {
-                return CGDynamicObject::DescriptorToMirrorOffset(offset, size, 0, 0x18);
+                return DynamicObjectFields::DescriptorToMirrorOffset(offset, size, 0x18);
             }
 
             break;
@@ -714,10 +718,7 @@ static void SetupObjectStorage(CGObject_C* object, OBJECT_TYPE_ID typeId, WOWGUI
         }
 
         case ID_DYNAMICOBJECT: {
-            uint32_t size = sizeof(CGObjectData) + sizeof(CGDynamicObjectData);
-            uint32_t* storage = reinterpret_cast<uint32_t*>(base + sizeof(CGDynamicObject_C));
-            static_cast<CGDynamicObject_C*>(object)->SetStorage(storage, reinterpret_cast<uint32_t*>(base + sizeof(CGDynamicObject_C) + size));
-            memset(storage, 0, size);
+            SetupFieldsBehind(object, sizeof(DynamicObjectFields));
             break;
         }
 
@@ -1054,7 +1055,7 @@ static int32_t PostInitObject(uint32_t time, CDataStore* msg, bool reenable) {
         }
 
         case ID_DYNAMICOBJECT: {
-            static_cast<CGDynamicObject_C*>(object)->PostInit(time, create, reenable);
+            DynamicObjects::PostInit(DynamicObject::From(object), time, create, reenable);
             break;
         }
 

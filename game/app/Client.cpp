@@ -84,7 +84,6 @@
 #include "game/spells/SpellVisuals.h"
 #include "game/network/connection/NetClient.h"
 #include "game/entities/corpses/Corpses.h"
-#include "game/entities/objects/DynamicObject_C.h"
 #include "game/entities/effects/Effect_C.h"
 #include "game/entities/game-objects/GameObject_C.h"
 #include "game/entities/items/Items.h"
@@ -1129,7 +1128,6 @@ void ClientInitializeGame(uint32_t mapId, C3Vector position) {
     CGPlayer_C::Initialize();
     Items::Initialize();
     Corpses::Initialize();
-    CGDynamicObject_C::Initialize();
     FriendList::Initialize();
     SmartScreenRectClearAllGrids();
     Trade_C_Initialize();
