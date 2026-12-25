@@ -1,0 +1,117 @@
+#include "game/world/visibility/ScreenPassDraw.h"
+
+#include <algorithm>
+#include "engine/console/ConsoleVar.h"
+#include "engine/console/Types.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/ScreenPassRenderer.h"
+#include "game/world/WorldParam.h"
+#include "game/world/buildings/BuildingScene.h"
+#include "game/world/map/CMap.h"
+
+namespace {
+
+CVar* s_ssao;
+CVar* s_ssaoBlur;
+CVar* s_shadowMode;
+CVar* s_shadowBlendCascades;
+CVar* s_localLights;
+CVar* s_lightBufferPacked;
+CVar* s_depthEqual;
+bool s_isOpen;
+ModernPrograms::PassSettings s_settings;
+
+CVar* Add(const char* name, const char* help, const char* value) {
+    return CVar::Register(name, help, CVAR_FLAGS::CVAR_ARCHIVE, value, nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+}
+
+uint32_t Number(const CVar* setting, int32_t most) {
+    return static_cast<uint32_t>(std::clamp(setting->m_intValue, 0, most));
+}
+
+ModernPrograms::PassSettings ReadSettings() {
+    ModernPrograms::PassSettings settings;
+    settings.ssao = Number(s_ssao, 4);
+    settings.ssaoBlur = Number(s_ssaoBlur, 2);
+    // Without maps of the sun there is nothing for the mask to read.
+    settings.shadowMaps = s_shadowMode->m_intValue > 0 && CWorldParam::cvar_extShadowQuality->m_intValue > 0 ? ModernPrograms::MAX_SHADOW_MAPS : 0;
+    settings.shadowBlendCascades = s_shadowBlendCascades->m_intValue != 0;
+    // One light is the sun.
+    settings.localLights = s_localLights->m_intValue != 0 && CWorldParam::cvar_maxLights->m_intValue > 1;
+    settings.lightFormat = s_lightBufferPacked->m_intValue ? ModernPrograms::LightImageFormat::Packed : ModernPrograms::LightImageFormat::Float16;
+    settings.motion = false;
+    // Nothing drawn after the passes reads the depth yet.
+    settings.depthReadLater = false;
+    return settings;
+}
+
+ScreenPassRenderer* Renderer() {
+    return g_theGxDevicePtr ? g_theGxDevicePtr->ScreenPasses() : nullptr;
+}
+
+} // namespace
+
+void ScreenPassDraw::Register() {
+    s_ssao = Add("ssao", "The occlusion of the corners on the newer maps (0-4), 0 for none", "4");
+    s_ssaoBlur = Add("ssaoBlur", "How many times the occlusion of the corners is smoothed (0-2)", "2");
+    s_shadowMode = Add("shadowMode", "The shadow of the sun on the ground and the walls of the newer maps, where the passes over the screen are drawn (0-1)", "1");
+    s_shadowBlendCascades = Add("shadowBlendCascades", "Mixes two shadow maps of the sun where they meet (0-1)", "1");
+    s_localLights = Add("localLights", "The lamps of the newer maps light the ground and the walls through a picture of the screen (0-1)", "1");
+    s_lightBufferPacked = Add("lightBufferPacked", "The picture of the lamps takes half the memory, for the same picture within 1 of 255 (0-1)", "0");
+    s_depthEqual = Add("prepassDepthEqual", "After the prepass of the newer maps the colours are drawn where the depth is equal, without writing it (0-1), -1 for what suits the kind of card", "-1");
+}
+
+bool ScreenPassDraw::Open() {
+    s_isOpen = false;
+    ScreenPassRenderer* const renderer = Renderer();
+
+    if (!renderer || !s_ssao || !CMap::s_map.filesByNumber) {
+        return false;
+    }
+
+    s_settings = ReadSettings();
+
+    // All off: nothing is asked, and nothing is kept.
+    if (!s_settings.ssao && !s_settings.shadowMaps && !s_settings.localLights) {
+        return false;
+    }
+
+    s_isOpen = renderer->Prepare(s_settings);
+    return s_isOpen;
+}
+
+bool ScreenPassDraw::IsOpen() {
+    ScreenPassRenderer* const renderer = Renderer();
+    return s_isOpen && renderer && renderer->IsReady();
+}
+
+bool ScreenPassDraw::HasOcclusion() {
+    return s_settings.ssao != 0;
+}
+
+bool ScreenPassDraw::TestsDepthEqual() {
+    ScreenPassRenderer* const renderer = Renderer();
+
+    if (!IsOpen() || !renderer->SharesDepth()) {
+        return false;
+    }
+
+    return s_depthEqual->m_intValue != 0;
+}
+
+bool ScreenPassDraw::Begin() {
+    ScreenPassRenderer* const renderer = Renderer();
+    return IsOpen() && renderer->Begin();
+}
+
+void ScreenPassDraw::End(BuildingScene& scene) {
+    ScreenPassFrame frame;
+    frame.frame = scene.Frame();
+    frame.sun = scene.Sun();
+    frame.lamps = s_settings.localLights ? scene.Lamps() : std::span<const ModernPrograms::Lamp>();
+    Renderer()->End(frame);
+}
+
+void ScreenPassDraw::Close() {
+    s_isOpen = false;
+}

@@ -15,10 +15,12 @@
 
 class BuildingRendererVulkan;
 class GroundRendererVulkan;
+class ScreenPassRendererVulkan;
 class WorldRendererVulkan;
 
 namespace GxVk {
 
+class ScreenPasses;
 class TranslatedPrograms;
 
 } // namespace GxVk
@@ -145,6 +147,22 @@ class CGxDeviceVulkan : public CGxDevice {
     Targets m_targets;
     /// Rendering is open on the draws' command buffer.
     bool m_inPass = false;
+    /**
+     * The prepass of the passes over the screen. While it is open IPassBegin opens a rendering into its two pictures, with the depth of
+     * the targets or one of its own, in place of the pass of the targets.
+     */
+    struct Prepass {
+        GxVk::ScreenPasses* passes = nullptr;
+        /// Its pictures were cleared: a rendering that is opened again keeps what was drawn.
+        bool begun = false;
+    };
+    Prepass m_prepass;
+    /// Ends the pass of the targets, whose clears are done. Until IPrepassClose the draws go into the prepass.
+    void IPrepassOpen(GxVk::ScreenPasses& passes);
+    /// The pictures of the prepass can be read. The next draw opens the pass of the targets again.
+    void IPrepassClose();
+    /// What the pipelines of the prepass are made for, with the targets of now.
+    GxVk::TargetFormats IPrepassFormats(const GxVk::ScreenPasses& passes) const;
 
     CGxDeviceVulkan();
     ~CGxDeviceVulkan() override;
@@ -444,6 +462,7 @@ class CGxDeviceVulkan : public CGxDevice {
     WorldRenderer* World() override;
     GroundRenderer* Ground() override;
     BuildingRenderer* Buildings() override;
+    ScreenPassRenderer* ScreenPasses() override;
     void WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy) override;
 
     /// The state of each subject's file, private to it.
@@ -486,6 +505,7 @@ class CGxDeviceVulkan : public CGxDevice {
     std::unique_ptr<WorldRendererVulkan> m_world;
     std::unique_ptr<GroundRendererVulkan> m_ground;
     std::unique_ptr<BuildingRendererVulkan> m_buildings;
+    std::unique_ptr<ScreenPassRendererVulkan> m_screenPasses;
 
     // Each subject's state is made after the device exists and destroyed before it goes, GPU idle.
     bool ICreateBufferState();

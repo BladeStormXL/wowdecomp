@@ -6,6 +6,12 @@
 #ifndef WORLD_TWO_STREAMS
 #define WORLD_TWO_STREAMS 0
 #endif
+//
+// WORLD_DEPTH_NORMALS has the same draws written into the prepass of the passes over the screen: the place of a vertex is found the
+// same way, and the pixels give their distance along the view and their normal in place of a colour.
+#ifndef WORLD_DEPTH_NORMALS
+#define WORLD_DEPTH_NORMALS 0
+#endif
 
 #include "engine/graphics/device/shader-translator/Interface.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
@@ -58,6 +64,10 @@ struct Varyings {
     /// Eight bits each: the fog's color, red in the low ones, and the alpha a pixel needs. Then the color of the fog of inside.
     [[vk::location(4)]] nointerpolation uint2 fogColors : FOGCOLOR;
     ShadowPlace shadow;
+#if WORLD_DEPTH_NORMALS
+    /// The normal in view space, and the distance along the view.
+    [[vk::location(14)]] float4 normalDistance : NORMALDISTANCE;
+#endif
 };
 
 bool HasInput(uint location) {
@@ -118,6 +128,12 @@ Varyings WorldVs(VertexInput input) {
         color.a = 1.0;
     }
 
+#if WORLD_DEPTH_NORMALS
+    // Without a normal the surface looks at the eye.
+    output.normalDistance.xyz = HasInput(GXVK_INPUT_NORMAL) ? float3(dot(view.toView[0].xyz, normal), dot(view.toView[1].xyz, normal), dot(view.toView[2].xyz, normal)) : float3(0.0, 0.0, -1.0);
+    output.normalDistance.w = distance;
+#endif
+
     output.color = color * tint;
 
     if (light.rule != GXVK_LIGHT_NONE) {
@@ -134,6 +150,40 @@ Varyings WorldVs(VertexInput input) {
 
     return output;
 }
+
+#if WORLD_DEPTH_NORMALS
+
+struct DepthNormals {
+    /// Red: the distance along the view.
+    float4 distance : SV_Target0;
+    /// The normal in view space, from 0 to 1, and how much of the light comes from outside.
+    float4 normal : SV_Target1;
+};
+
+DepthNormals WorldDepthPs(Varyings input) {
+    // Cut out where the colours are, with the same numbers.
+    if (kAlphaTest) {
+#if WORLD_TWO_STREAMS
+        const Surface surface = GetSurface(input.surface, input.fogOutside.zw);
+#else
+        const Surface surface = GetSurface(input.surface);
+#endif
+        const float alpha = surface.alpha * input.color.a;
+        const bool receivesShadow = kShadow && input.shadow.ruleInside.x != 0;
+        const bool passes = receivesShadow ? alpha >= input.shadow.alphaTest : round(saturate(alpha) * 255.0) >= float(input.fogColors.x >> 24);
+
+        if (!passes) {
+            discard;
+        }
+    }
+
+    DepthNormals output;
+    output.distance = float4(input.normalDistance.w, 0.0, 0.0, 0.0);
+    output.normal = float4(SafeNormalize(input.normalDistance.xyz) * 0.5 + 0.5, saturate(input.fogOutside.y));
+    return output;
+}
+
+#endif
 
 float4 WorldPs(Varyings input) : SV_Target {
 #if WORLD_TWO_STREAMS

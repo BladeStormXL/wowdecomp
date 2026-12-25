@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <cstring>
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
+#include "engine/graphics/device/vulkan/ScreenPasses.h"
+#include "engine/graphics/device/vulkan/ScreenPassRendererVulkan.h"
 #include "engine/graphics/device/vulkan/ViewportRect.h"
 #include "engine/graphics/device/gpu-resources/CGxTex.h"
 
@@ -305,6 +307,57 @@ void CGxDeviceVulkan::IPassBegin() {
         return;
     }
 
+    if (this->m_prepass.passes) {
+        GxVk::ScreenPasses& passes = *this->m_prepass.passes;
+        GxVk::Image* const own = passes.OwnDepth();
+        GxVk::Image* const tested = own ? own : this->m_targets.depth.image;
+        const VkCommandBuffer commands = this->m_frames.Commands();
+        const bool first = !this->m_prepass.begun;
+
+        if (first) {
+            passes.PrepassBecomesTarget(commands);
+        }
+
+        const VkImageView views[2] = { passes.LinearDepth().targetViews[0], passes.Normals().targetViews[0] };
+        VkRenderingAttachmentInfo colors[2] = {};
+
+        for (uint32_t i = 0; i < 2; i++) {
+            colors[i].sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+            colors[i].imageView = views[i];
+            colors[i].imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+            colors[i].loadOp = first ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+            colors[i].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+            colors[i].clearValue.color = GxVk::ScreenPasses::PrepassClear(i);
+        }
+
+        GxVk::Transition(commands, *tested, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
+        VkRenderingAttachmentInfo tests = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+        tests.imageView = tested->targetViews[own ? 0 : this->m_targets.depth.layer];
+        tests.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        // The depth of the targets holds what was drawn before the prepass.
+        tests.loadOp = own && first ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+        tests.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        tests.clearValue.depthStencil = { 1.0f, 0 };
+        VkRenderingInfo rendering = { VK_STRUCTURE_TYPE_RENDERING_INFO };
+        rendering.renderArea.extent = { this->m_targets.width, this->m_targets.height };
+        rendering.layerCount = 1;
+        rendering.colorAttachmentCount = 2;
+        rendering.pColorAttachments = colors;
+        rendering.pDepthAttachment = &tests;
+        vkCmdBeginRendering(commands, &rendering);
+        this->m_prepass.begun = true;
+        this->m_inPass = true;
+
+        if (!own) {
+            if (Texture* texture = this->ITargetTexture(tested)) {
+                texture->lastUse = this->m_frames.Current();
+            }
+        }
+
+        this->IQueryPassBegin();
+        return;
+    }
+
     TargetState& state = *this->m_targetState;
     GxVk::Image& color = *this->m_targets.color.image;
     GxVk::Image* depth = this->m_targets.depth.image;
@@ -354,6 +407,41 @@ void CGxDeviceVulkan::IPassBegin() {
     }
 
     this->IQueryPassBegin();
+}
+
+void CGxDeviceVulkan::IPrepassOpen(GxVk::ScreenPasses& passes) {
+    this->IPassEnd();
+    this->m_prepass = { &passes };
+}
+
+void CGxDeviceVulkan::IPrepassClose() {
+    if (!this->m_prepass.passes) {
+        return;
+    }
+
+    // Without a draw the pictures still have to hold what stands for nothing.
+    if (!this->m_prepass.begun) {
+        this->IPassBegin();
+    }
+
+    if (this->m_inPass) {
+        this->IQueryPassEnd();
+        vkCmdEndRendering(this->m_frames.Commands());
+        this->m_inPass = false;
+    }
+
+    this->m_prepass.passes->PrepassBecomesRead(this->m_frames.Commands());
+    this->m_prepass = {};
+}
+
+GxVk::TargetFormats CGxDeviceVulkan::IPrepassFormats(const GxVk::ScreenPasses& passes) const {
+    GxVk::TargetFormats formats = passes.PrepassFormats();
+
+    if (!passes.HasOwnDepth() && this->m_targets.depth.image) {
+        formats.depth = this->m_targets.depth.image->format;
+    }
+
+    return formats;
 }
 
 void CGxDeviceVulkan::IPassEnd() {
@@ -664,6 +752,9 @@ void CGxDeviceVulkan::DeviceReadPixels(CiRect& rect, TSGrowableArray<CImVector>&
         return;
     }
 
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    this->m_screenPasses->ShowForTools();
+#endif
     GxVk::Image& source = this->IBackBufferSource();
     VkRect2D from = CopyRect(&rect, source.width, source.height);
 

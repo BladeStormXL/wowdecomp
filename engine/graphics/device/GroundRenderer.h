@@ -121,6 +121,9 @@ struct GroundView {
     /// The pictures of the shadows and of the lamps have that size as well: the largest view has to be the first.
     uint32_t width = 0;
     uint32_t height = 0;
+    /// The passes over the screen give the mask and the light image the programs of others read: no picture of the shadows and of the lamps
+    /// is drawn here for them.
+    bool screenPasses = false;
 };
 
 /**
@@ -175,10 +178,14 @@ class GroundRenderer {
      * Draws the chunks the last Prepare kept. It belongs to that Prepare: to the same targets, of the same formats and samples, and
      * before the device submits what is recorded, which a new target, a question to the card or the end of a picture may do.
      *
+     * @param afterPrepass  DrawPrepass drew the same chunks in this frame, into the depth buffer these targets have: where all of them
+     *                      were in it, they are tested for the same depth and write none
      * @return false when it drew nothing, for one of these reasons or without a pass to draw in: then the chunks Prepare kept are to be
      *     drawn the other way as well. True when there was nothing to draw
      */
-    [[nodiscard]] virtual bool Draw() = 0;
+    [[nodiscard]] virtual bool Draw(bool afterPrepass = false) = 0;
+    /// Whether Draw, called now, would draw what the last Prepare kept: for a caller whose Draw comes after other draws of the frame.
+    virtual bool CanDraw() const = 0;
 
     protected:
     ~GroundRenderer() = default;

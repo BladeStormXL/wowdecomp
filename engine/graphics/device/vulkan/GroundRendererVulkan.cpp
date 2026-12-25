@@ -99,7 +99,7 @@ std::span<const uint32_t> GroundRendererVulkan::Prepare(const GroundView& view, 
     return left;
 }
 
-bool GroundRendererVulkan::Draw() {
+bool GroundRendererVulkan::Draw(bool afterPrepass) {
     JOBS_ASSERT_SERIAL();
 
     if (!this->m_ground.Kept()) {
@@ -119,6 +119,12 @@ bool GroundRendererVulkan::Draw() {
     states.depthTest = true;
     states.depthWrite = true;
     states.depthFunc = GxCmp_LEqual;
+
+    // The prepass has written the depth of each of them, to the bit.
+    if (afterPrepass && this->m_ground.IsAllInPrepass()) {
+        states.depthWrite = false;
+        states.depthFunc = GxCmp_Equal;
+    }
     const VkCommandBuffer commands = this->m_device.m_frames.Commands();
 
     if (!this->m_device.m_world->BeginStates(commands, states)) {
@@ -140,4 +146,42 @@ bool GroundRendererVulkan::Draw() {
 #endif
 
     return drawn != 0;
+}
+
+uint32_t GroundRendererVulkan::DrawPrepass() {
+    JOBS_ASSERT_SERIAL();
+
+    if (!this->m_ground.Kept() || !this->m_ground.HasViewInSubmission()) {
+        return 0;
+    }
+
+    // As the colours: the same side, and the depth they would write.
+    WorldPipeline states;
+    states.culling = 1;
+    states.depthTest = true;
+    states.depthWrite = true;
+    states.depthFunc = GxCmp_LEqual;
+    const VkCommandBuffer commands = this->m_device.m_frames.Commands();
+
+    if (!this->m_device.m_world->BeginStates(commands, states)) {
+        return 0;
+    }
+
+    const uint32_t drawn = this->m_ground.DrawPrepass(commands);
+    CGxDeviceVulkan::DrawState& state = *this->m_device.m_drawState;
+    CGxDeviceVulkan::DrawState::Bound& bound = state.bound;
+    bound.pipeline = VK_NULL_HANDLE;
+    bound.vertexBuffers[0] = VK_NULL_HANDLE;
+    bound.indexBuffer = VK_NULL_HANDLE;
+    bound.world = {};
+    state.pushMin = 0;
+    state.pushMax = sizeof(Push);
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    GxPerfAdd(GxPerf_Batches, drawn);
+#endif
+    return drawn;
+}
+
+bool GroundRendererVulkan::CanDraw() const {
+    return this->m_ground.Kept() && this->m_ground.HasDraws() && this->m_ground.HasViewInSubmission() && this->m_targets == this->m_device.m_world->CurrentFormats();
 }

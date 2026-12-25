@@ -34,6 +34,8 @@
 #include "game/world/lighting/MapLight.h"
 #include "game/world/map/CMap.h"
 #include "game/world/map/Types.h"
+#include "game/world/terrain/GroundDraw.h"
+#include "game/world/visibility/ScreenPassDraw.h"
 
 namespace {
 
@@ -449,6 +451,32 @@ class PlayersDraws {
         }
     }
 
+    /// Whether Draw draws a part.
+    bool CanDraw(uint32_t part) const { return this->m_renderer && this->m_renderer->CanDraw(part); }
+
+    /**
+     * Into the prepass of the passes over the screen, where the part is in it.
+     *
+     * @return false when it is not
+     */
+    bool DrawPrepass(uint32_t part) {
+        if (!this->m_renderer || !this->m_renderer->IsInPrepass(part)) {
+            this->m_begins = true;
+            return false;
+        }
+
+        if (this->m_begins) {
+            this->m_begins = false;
+            this->m_renderer->Begin();
+        }
+
+        this->m_renderer->DrawPrepass(part);
+        return true;
+    }
+
+    /// Something else was drawn since the last part.
+    void Restart() { this->m_begins = true; }
+
     /// @return false when the caller has to draw it
     bool Draw(uint32_t part) {
         if (!this->m_renderer || !this->m_renderer->CanDraw(part)) {
@@ -670,14 +698,48 @@ void BuildingDraw::End() {
 
     s_frame.firstPartSeenThrough = static_cast<uint32_t>(s_frame.draws.size());
 
+    const bool passes = renderer && ScreenPassDraw::IsOpen();
+    const uint32_t solid = static_cast<uint32_t>(s_frame.draws.size());
+    uint32_t first = 0;
+
     if (renderer && !s_frame.instances.empty()) {
-        const uint32_t first = renderer->AddInstances(s_frame.instances);
-        const uint32_t solid = static_cast<uint32_t>(s_frame.draws.size());
+        first = renderer->AddInstances(s_frame.instances);
         s_frame.refused |= !first;
         s_frame.firstSeenThrough = first ? first + solid : 0;
         renderer->CountLeftOut(first ? 0 : static_cast<uint32_t>(s_frame.instances.size()));
+    }
 
+    if (passes) {
+        // The passes need the view and the light of the frame, with a newer building in it or without.
+        if (!s_frame.hasScene) {
+            C44Matrix view;
+            GxXformView(view);
+            s_frame.scene.Open(view);
+        }
+
+        s_frame.scene.SetPasses({ .drawn = true, .occlusion = ScreenPassDraw::HasOcclusion(), .depthEqual = ScreenPassDraw::TestsDepthEqual() });
+    }
+
+    if (renderer && (first || passes)) {
         PlayersDraws players;
+        bool afterPrepass = false;
+
+        if (passes && ScreenPassDraw::Begin()) {
+            afterPrepass = true;
+
+            for (uint32_t i = 0; first && i < solid; i++) {
+                // What our own programs draw gives its depth and its normal with them: the same place, to the bit, as its colours.
+                if (!players.DrawPrepass(i) && !players.CanDraw(i)) {
+                    renderer->DrawWorld(s_frame.draws[i], first + i, 1);
+                }
+            }
+
+            ScreenPassDraw::End(s_frame.scene);
+        }
+
+        // The colours of the ground waited for the passes.
+        GroundDraw::DrawWaiting(afterPrepass && ScreenPassDraw::TestsDepthEqual());
+        players.Restart();
 
         for (uint32_t i = 0; first && i < solid; i++) {
             if (!players.Draw(i)) {
@@ -685,6 +747,10 @@ void BuildingDraw::End() {
             }
         }
     }
+
+    // Whatever became of the passes, no ground is left waiting.
+    GroundDraw::DrawWaiting(false);
+    ScreenPassDraw::Close();
 
     static bool s_said = false;
 

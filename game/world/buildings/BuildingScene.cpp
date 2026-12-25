@@ -76,6 +76,9 @@ bool BuildingScene::ReadsLayers(const BuildingMaterial& material) {
 
 void BuildingScene::Open(const C44Matrix& toView) {
     this->m_isPrepared = false;
+    this->m_passes = {};
+    this->m_hasLamps = false;
+    this->m_lamps.clear();
     this->m_places.clear();
     this->m_surfaces.clear();
     this->m_lights.clear();
@@ -216,6 +219,15 @@ void BuildingScene::FindLamps() {
     });
 }
 
+std::span<const ModernPrograms::BuildingLamp> BuildingScene::Lamps() {
+    if (!this->m_hasLamps && HasLamps()) {
+        this->m_hasLamps = true;
+        this->FindLamps();
+    }
+
+    return this->m_lamps;
+}
+
 void BuildingScene::Prepare(BuildingRenderer& renderer, std::span<const BuildingPart> parts) {
     BuildingView view;
     view.frame = this->m_frame;
@@ -223,16 +235,15 @@ void BuildingScene::Prepare(BuildingRenderer& renderer, std::span<const Building
     view.quality.localLights = HasLamps();
     view.quality.reflections = CWorldParam::cvar_modernBuildingReflections->m_intValue != 0;
     view.quality.layers = CWorldParam::cvar_modernBuildingLayers->m_intValue != 0;
-    // Nothing here makes a picture for them.
-    view.quality.occlusion = false;
+    view.quality.occlusion = this->m_passes.drawn && this->m_passes.occlusion;
+    // Nothing here makes a picture for it.
     view.quality.fogGrid = false;
     view.ways.lights = ModernPrograms::BuildingLightSource::Cells;
     view.ways.shadowMaps = true;
 
-    if (view.quality.localLights) {
-        this->FindLamps();
-        view.lamps = this->m_lamps;
-    }
+    view.passes = this->m_passes.drawn;
+    view.depthEqual = this->m_passes.depthEqual;
+    view.lamps = this->Lamps();
 
     view.sun = this->m_sun;
     view.places = this->m_places;

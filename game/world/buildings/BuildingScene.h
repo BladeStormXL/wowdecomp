@@ -60,6 +60,22 @@ class BuildingScene {
     void Prepare(BuildingRenderer& renderer, std::span<const BuildingPart> parts);
     bool IsPrepared() const { return this->m_isPrepared; }
 
+    /** What the passes over the screen do for the frame, told before Prepare. Open forgets it. */
+    struct Passes {
+        /// They are drawn: the solid surfaces read their pictures.
+        bool drawn = false;
+        bool occlusion = false;
+        /// What was in the prepass is drawn where its depth is equal.
+        bool depthEqual = false;
+    };
+
+    void SetPasses(const Passes& passes) { this->m_passes = passes; }
+    /// The view and the light of the frame.
+    const ModernPrograms::BuildingFrame& Frame() const { return this->m_frame; }
+    const BuildingSunMaps& Sun() const { return this->m_sun; }
+    /// The lamps whose light comes into the view, the nearest first; none where the settings have no lamps.
+    std::span<const ModernPrograms::BuildingLamp> Lamps();
+
     private:
     /**
      * The lamps of the models and those of the files of the buildings whose light comes into the view, the nearest first. What gives a lamp
@@ -68,6 +84,8 @@ class BuildingScene {
     void FindLamps();
 
     bool m_isPrepared = false;
+    Passes m_passes;
+    bool m_hasLamps = false;
     ModernPrograms::BuildingFrame m_frame;
     GroundFogList m_fogs;
     /// Those of the rooms, for the groups that have them.

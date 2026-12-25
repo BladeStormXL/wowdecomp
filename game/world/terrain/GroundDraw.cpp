@@ -33,6 +33,7 @@
 #include "game/world/terrain/TerrainChunkNotices.h"
 #include "game/world/terrain/ViewAmbient.h"
 #include "game/world/terrain/ViewFogs.h"
+#include "game/world/visibility/ScreenPassDraw.h"
 
 static_assert(TERRAIN_NOTICE_HEIGHTS == GROUND_HEIGHTS);
 static_assert(TERRAIN_NOTICE_MAX_LAYERS == GROUND_MAX_LAYERS);
@@ -72,6 +73,9 @@ std::vector<uint32_t> s_kept;
 std::vector<CMapChunk*> s_byNumber;
 std::vector<CMapChunk*> s_left;
 GroundDraw::Counts s_counts;
+
+/// The colours of the last view wait for DrawWaiting.
+bool s_waits;
 
 /// Of the last frame, when it had a view of this map.
 bool s_hasLastCamera;
@@ -397,13 +401,24 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
 
     GroundView view;
     GroundFogList fogs;
+    // Before the view: the device may make pictures, and the ground is told which ones it reads.
+    const bool passes = renderer && ScreenPassDraw::Open();
     const bool hasView = !s_kept.empty() && renderer && MakeView(view, fogs);
     bool drawn = false;
+    s_waits = false;
 
     if (hasView) {
+        view.screenPasses = passes;
         // What Prepare makes ready is for the submission of now: nothing may come between the two.
         const std::span<const uint32_t> left = renderer->Prepare(view, s_kept);
-        drawn = renderer->Draw();
+
+        if (passes) {
+            // The colours come after the prepass of the whole view and the passes, which the buildings start once they are gathered.
+            drawn = s_waits = renderer->CanDraw();
+        } else {
+            drawn = renderer->Draw();
+        }
+
         std::ranges::for_each(left, Leave);
     }
 
@@ -436,6 +451,26 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
     }
 
     return s_left;
+}
+
+void GroundDraw::DrawWaiting(bool afterPrepass) {
+    GroundRenderer* const renderer = Renderer();
+
+    if (!s_waits || !renderer) {
+        return;
+    }
+
+    s_waits = false;
+
+    // Something between the two may have ended what the view was made ready in.
+    if (!renderer->CanDraw() || !renderer->Draw(afterPrepass)) {
+        static bool s_said = false;
+
+        if (!s_said) {
+            s_said = true;
+            ConsoleWriteA("The ground of a frame could not be drawn after its prepass", WARNING_COLOR);
+        }
+    }
 }
 
 const GroundDraw::Counts& GroundDraw::LastView() {

@@ -74,6 +74,14 @@ constexpr VertexAttribute ATTRIBUTES[] = {
     { 8, 2, offsetof(BuildingLayersVertex, weights), VK_FORMAT_B8G8R8A8_UNORM },
 };
 
+/// The locations of the programs of the prepass that cut nothing out: the first set of coordinates comes fourth.
+constexpr VertexAttribute PREPASS_ATTRIBUTES[] = {
+    { 0, 0, offsetof(BuildingVertexGpu, position), VK_FORMAT_R32G32B32_SFLOAT },
+    { 1, 0, offsetof(BuildingVertexGpu, normal), VK_FORMAT_R32G32B32_SFLOAT },
+    { 2, 1, 0, VK_FORMAT_B8G8R8A8_UNORM },
+    { 3, 0, offsetof(BuildingVertexGpu, coordinates[0]), VK_FORMAT_R32G32_SFLOAT },
+};
+
 static_assert(std::size(ATTRIBUTES) <= std::extent_v<decltype(PipelineDesc::attributes)>);
 // The places of what the programs read of the two sets.
 static_assert(Modern::RECORDS_SET == GXVK_RECORDS_SET && Modern::RECORDS_BINDING == GXVK_PIXEL_RECORDS_BINDING && Modern::VERTEX_RECORDS_BINDING == GXVK_VERTEX_RECORDS_BINDING);
@@ -427,6 +435,40 @@ PipelineDesc Buildings::Describe(const FoundPrograms& programs, Modern::Building
     return desc;
 }
 
+PipelineDesc Buildings::DescribePrepass(const FoundPrograms& programs, Modern::BuildingBlend blend) const {
+    PipelineDesc desc;
+    desc.vertex = programs.vertex;
+    desc.pixel = programs.pixel;
+    desc.records = true;
+
+    if (blend == Modern::BuildingBlend::CutOut) {
+        // What is cut out reads all that its colours read.
+        desc.attributeCount = static_cast<uint32_t>(std::size(ATTRIBUTES));
+        std::ranges::copy(ATTRIBUTES, desc.attributes);
+    } else {
+        desc.attributeCount = static_cast<uint32_t>(std::size(PREPASS_ATTRIBUTES));
+        std::ranges::copy(PREPASS_ATTRIBUTES, desc.attributes);
+    }
+
+    desc.SetTargets(this->m_prepassTargets);
+    return desc;
+}
+
+Buildings::Pair& Buildings::FindPair(const Modern::ProgramPair& names) {
+    auto pair = std::ranges::find(this->m_pairs, names, &Pair::names);
+
+    if (pair == this->m_pairs.end()) {
+        this->m_pairs.push_back({ names });
+        pair = this->m_pairs.end() - 1;
+    }
+
+    if (pair->found.state == FoundPrograms::State::Later) {
+        pair->found = FindPlayerPrograms(*this->m_programs, this->m_maker, names);
+    }
+
+    return *pair;
+}
+
 Buildings::Choice Buildings::FindChoice(const Modern::BuildingMaterial& material) {
     constexpr uint32_t SHADERS = 32;
     Choice& choice = this->m_choices[std::min(material.shader, SHADERS - 1) << 3 | static_cast<uint32_t>(material.blend) << 1 | static_cast<uint32_t>(material.unfogged)];
@@ -443,21 +485,32 @@ Buildings::Choice Buildings::FindChoice(const Modern::BuildingMaterial& material
     kind.ways = this->m_ways;
     Modern::ProgramPair names;
 
+    // A batch whose depth and normal the passes know reads their pictures. One they do not know would read there what is behind it: it
+    // finds its lights as before, also while the programs of its prepass are on their way.
+    if (this->m_passes && material.blend <= Modern::BuildingBlend::CutOut) {
+        Modern::BuildingKind before = kind;
+        before.ways.lights = Modern::BuildingLightSource::Screen;
+        before.prepass = true;
+
+        if (Modern::ChooseBuildingPrograms(before, names) == Modern::BuildingChoice::Chosen) {
+            const Pair& found = this->FindPair(names);
+
+            if (found.found.state == FoundPrograms::State::Ready) {
+                choice.prepass = this->m_maker.Get(this->DescribePrepass(found.found, material.blend));
+            }
+        }
+
+        if (choice.prepass) {
+            kind.ways.lights = Modern::BuildingLightSource::Screen;
+        }
+    }
+
     if (Modern::ChooseBuildingPrograms(kind, names) != Modern::BuildingChoice::Chosen) {
         choice.state = Choice::State::OtherShader;
         return choice;
     }
 
-    auto pair = std::ranges::find(this->m_pairs, names, &Pair::names);
-
-    if (pair == this->m_pairs.end()) {
-        this->m_pairs.push_back({ names });
-        pair = this->m_pairs.end() - 1;
-    }
-
-    if (pair->found.state == FoundPrograms::State::Later) {
-        pair->found = FindPlayerPrograms(*this->m_programs, this->m_maker, names);
-    }
+    const Pair* const pair = &this->FindPair(names);
 
     bool isRefused = pair->found.state == FoundPrograms::State::Never;
 
@@ -483,6 +536,8 @@ void Buildings::SetFrame(const BuildingPicture& picture) {
     frame.blackVolume = this->m_blackVolumeSlot;
     this->m_places = picture.places;
     this->m_lamps = picture.lamps.first(std::min<size_t>(picture.lamps.size(), MOST_LAMPS));
+
+    this->m_sunIn = this->m_submission;
 
     if (!this->m_sunMaps.Prepare(this->m_ways.shadowMaps ? picture.sun : SunMapsView()) && this->m_ways.shadowMaps) {
         // Without room for the maps there is no shadow, for a frame: other programs.
@@ -523,6 +578,8 @@ uint32_t Buildings::Prepare(const BuildingPicture& picture, const TargetFormats&
     }
 
     this->m_targets = targets;
+    this->m_passes = picture.passes;
+    this->m_prepassTargets = picture.prepass;
     this->m_quality = picture.quality;
     this->m_ways = picture.ways;
     this->m_ways.shadowMaps = picture.ways.shadowMaps && picture.quality.shadows && picture.sun.count;
@@ -579,6 +636,7 @@ uint32_t Buildings::Prepare(const BuildingPicture& picture, const TargetFormats&
 
         Drawn& to = this->m_drawn[i];
         to.pipeline = choice.pipeline;
+        to.prepass = choice.prepass;
         to.number = number;
         const BuildingStream constantColour = { this->m_constants.handle, item.isOutside ? offsetof(ConstantsGpu, outsideColour) : offsetof(ConstantsGpu, roomColour), 0 };
         const BuildingStream constantLayers = { this->m_constants.handle, offsetof(ConstantsGpu, layers), 0 };
@@ -887,6 +945,43 @@ void Buildings::Draw(VkCommandBuffer commands, uint32_t item) {
     vkCmdPushConstants(commands, this->m_bindless->RecordsLayout(), Bindless::PUSH_STAGES, Modern::RECORD_NUMBER_PUSH_OFFSET, sizeof(drawn.number), &drawn.number);
     vkCmdDrawIndexed(commands, drawn.indexCount, 1, drawn.firstIndex, 0, 0);
     this->m_bound = drawn;
+}
+
+void Buildings::DrawPrepass(VkCommandBuffer commands, uint32_t item) {
+    if (!this->IsInPrepass(item)) {
+        return;
+    }
+
+    Drawn drawn = this->m_drawn[item];
+    drawn.pipeline = drawn.prepass;
+
+    if (this->m_bound.pipeline != drawn.pipeline) {
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, drawn.pipeline);
+    }
+
+    for (uint32_t i = 0; i < STREAMS; i++) {
+        const BuildingStream& stream = drawn.streams[i];
+        const BuildingStream& bound = this->m_bound.streams[i];
+
+        if (bound.buffer != stream.buffer || bound.offset != stream.offset || bound.stride != stream.stride) {
+            vkCmdBindVertexBuffers2(commands, i, 1, &stream.buffer, &stream.offset, nullptr, &stream.stride);
+        }
+    }
+
+    if (this->m_bound.indices != drawn.indices) {
+        vkCmdBindIndexBuffer(commands, drawn.indices, 0, VK_INDEX_TYPE_UINT16);
+    }
+
+    vkCmdPushConstants(commands, this->m_bindless->RecordsLayout(), Bindless::PUSH_STAGES, Modern::RECORD_NUMBER_PUSH_OFFSET, sizeof(drawn.number), &drawn.number);
+    vkCmdDrawIndexed(commands, drawn.indexCount, 1, drawn.firstIndex, 0, 0);
+    this->m_bound = drawn;
+}
+
+void Buildings::PrepareSunAlone(const SunMapsView& sun) {
+    if (this->m_context && !this->HasSunInSubmission()) {
+        this->m_sunIn = this->m_frames->Current();
+        this->m_sunMaps.Prepare(sun);
+    }
 }
 
 Buildings::Use Buildings::InUse() const {

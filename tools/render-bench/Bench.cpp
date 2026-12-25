@@ -18,6 +18,7 @@
 #include "engine/event/Event.h"
 #include "engine/ui/script/FrameScript.h"
 #include "engine/graphics/device/BuildingRenderer.h"
+#include "engine/graphics/device/ScreenPassRenderer.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/GxPerf.h"
@@ -402,6 +403,8 @@ static WorldClouds s_clouds;
 static UnreadyDraws s_unready;
 /** What the programs of the player's files drew of the buildings, in the last frame. */
 static BuildingCounts s_buildings;
+/** What the passes over the screen took and drew, in the last frame. */
+static ScreenPassUse s_passes;
 static double s_unreadyStart;
 /** How many chunks the renderer of the ground gave back in the last frame, and since when it is as many. */
 static uint32_t s_groundLeft;
@@ -568,6 +571,10 @@ static void WriteResults(const Scene& scene) {
 
     if (s_buildings.drawn || s_buildings.loading || s_buildings.refused || s_buildings.notReady) {
         printf("; buildings: %u batches by the player's programs, %u whose programs are not ready, %u refused, %u not ready", s_buildings.drawn, s_buildings.loading, s_buildings.refused, s_buildings.notReady);
+    }
+
+    if (s_passes.bytes) {
+        printf("; passes over the screen: %u draws of the occlusion, %u of the mask, %u lamps, %.1f MB", s_passes.occlusionDraws, s_passes.maskDraws, s_passes.lamps, static_cast<double>(s_passes.bytes) / (1024.0 * 1024.0));
     }
 
     putchar('\n');
@@ -847,7 +854,7 @@ static bool WaitsForDraws() {
     // Those whose textures are read become fewer. Others stay with the older drawing for good, and look right there.
     constexpr double GROUND_SEC = 2.0;
     const bool ground = s_groundLeft && ClockRealSeconds() - s_groundSince < GROUND_SEC;
-    return !s_options.unready && (s_unready.plainer || s_unready.leftOut || ground);
+    return !s_options.unready && (s_unready.plainer || s_unready.leftOut || ground || s_passes.waiting);
 }
 
 /** Puts the camera where the path of -move has it on this frame. */
@@ -1214,6 +1221,7 @@ void __real__Z14GxScenePresentv();
 void __wrap__Z14GxScenePresentv() {
     s_unready = g_theGxDevicePtr->World() ? g_theGxDevicePtr->World()->Unready() : UnreadyDraws();
     s_buildings = s_options.playersBuildings && g_theGxDevicePtr->Buildings() ? g_theGxDevicePtr->Buildings()->Counts() : BuildingCounts();
+    s_passes = g_theGxDevicePtr->ScreenPasses() ? g_theGxDevicePtr->ScreenPasses()->Use() : ScreenPassUse();
 
     if (const uint32_t left = GroundDraw::LastView().left; left != s_groundLeft) {
         s_groundLeft = left;
