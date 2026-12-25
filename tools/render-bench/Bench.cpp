@@ -106,6 +106,7 @@ static const char USAGE[] =
     "  -cvar <name=value> any setting of the client; can be repeated\n"
     "  -turn <name=value> changes a setting halfway through the frames measured, and prints how long the frames after take;\n"
     "                     can be repeated, for changes at once: the last may be gxRestart=\n"
+    "  -turn-pictures <count> a picture of each of that many frames from the change on, <scene>-turn-<n>\n"
     "  -early <name=value> the same halfway through each warm-up, before the picture. Of both, a name that starts with WOW_\n"
     "                     is a variable of the environment\n"
     "  -formula <draws>   no scene: compares the first world program of our own with the game's, on pictures of the same\n"
@@ -370,6 +371,8 @@ struct Options {
     uint32_t modelKinds = 3;
     /// Follows what the models are drawn with in place of drawing (ModelBatches.h): which versions; 0 for none.
     uint32_t modelBatches = 0;
+    /// How many frames from the change of -turn on have their picture kept.
+    uint32_t turnPictures = 0;
     /// Buildings drawn alone, in place of the scenes.
     std::vector<std::string> building;
     /// Buildings drawn alone from inside their first liquid.
@@ -516,12 +519,13 @@ static DWORD WINAPI WatchDeadline(LPVOID parameter) {
 // ---- Results
 
 /** The last picture of a scene has its name alone, those before it their number too (-pictures). */
-static std::string PicturePath(const Scene& scene, uint32_t left) {
-    const std::string number = left ? "-" + std::to_string(s_options.pictures - left) : "";
+static std::string PicturePath(const Scene& scene, uint32_t left, uint32_t turn) {
+    const std::string number = turn ? "-turn-" + std::to_string(turn) : left ? "-" + std::to_string(s_options.pictures - left) : "";
     return s_options.out + "\\" + scene.name + number + "-" + DEVICE_NAME + ".bmp";
 }
 
-static void TakePicture(const Scene& scene) {
+/** The picture of the frame; with a number from 1, one of the frames from the change of -turn on. */
+static void TakePicture(const Scene& scene, uint32_t turn = 0) {
     CRect window = { 0.0f, 0.0f, 0.0f, 0.0f };
     g_theGxDevicePtr->CapsWindowSize(window);
     CiRect rect;
@@ -544,7 +548,7 @@ static void TakePicture(const Scene& scene) {
 
     const uint8_t* bytes = reinterpret_cast<const uint8_t*>(pixels.Ptr());
     image.pixels.assign(bytes, bytes + static_cast<size_t>(pixels.Count()) * 4);
-    const std::string path = PicturePath(scene, (s_options.warmup - s_stepFrames) / PICTURE_FRAMES);
+    const std::string path = PicturePath(scene, (s_options.warmup - s_stepFrames) / PICTURE_FRAMES, turn);
 
     if (!ImageWriteBmp(path.c_str(), image)) {
         printf("%s: could not write %s\n", scene.name.c_str(), path.c_str());
@@ -1410,6 +1414,10 @@ void __wrap__Z14GxScenePresentv() {
             ChangeSettings(s_options.turns);
         }
 
+        if (const size_t after = s_frames.size() - std::min<size_t>(s_frames.size(), s_options.frames / 2); after && after <= s_options.turnPictures && !s_options.turns.empty()) {
+            TakePicture(s_scenes[s_scene], static_cast<uint32_t>(after));
+        }
+
         if (s_frames.size() >= s_options.frames) {
             ResetEvent(s_measureEvent);
             WriteResults(s_scenes[s_scene]);
@@ -2187,6 +2195,8 @@ static int Run(int argc, char** argv) {
             s_options.groups = static_cast<uint32_t>(std::max(atoi(value), 0));
         } else if (option == "-move" && sscanf(value, "%f,%f,%f,%f", &s_options.move[0], &s_options.move[1], &s_options.move[2], &s_options.move[3]) == 4) {
             continue;
+        } else if (option == "-turn-pictures") {
+            s_options.turnPictures = static_cast<uint32_t>(atoi(value));
         } else if (option == "-turn" && strchr(value, '=')) {
             s_options.turns.emplace_back(value);
             s_options.turns.back()[strchr(value, '=') - value] = ' ';
