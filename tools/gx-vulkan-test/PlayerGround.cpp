@@ -488,6 +488,15 @@ void CheckChange(Test& test, const Made& made) {
     Expect(scene.Show(Camera::Above(300, 310), { 20 }) == 1 && scene.Shows(MIDDLE, MIDDLE, COLORS[1]) && scene.m_ground.WhoDraws({ false, GroundMix::Weights, true }) == Ground::DrawnBy::Own,
         "a kind they have no program for is drawn by ours");
 
+    // Nor are overbright layers, where they have to show.
+    Source bright(21, 300, 311);
+    bright.Add(scene.AddPicture(COLORS[1]));
+    bright.layers[0].overbright = true;
+    bright.showsOverbright = true;
+    scene.m_ground.ChunkMade(bright.Chunk());
+    Expect(scene.Show(Camera::Above(300, 311), { 21 }) == 1 && scene.m_ground.WhoDraws({ false, GroundMix::Weights, false, true }) == Ground::DrawnBy::Own && scene.m_ground.WhoDraws({ false, GroundMix::Weights }) == Ground::DrawnBy::Others,
+        "and so is a chunk whose overbright layer has to show, which leaves the others to them");
+
     // Ours alone, and back: as the tools do it.
     scene.m_ground.SetPrograms(nullptr);
     const bool forced = scene.Show(camera, all) == all.size() && AllDrawnBy(scene, kinds, Ground::DrawnBy::Own) && scene.Shows(MIDDLE, MIDDLE, COLORS[0]);

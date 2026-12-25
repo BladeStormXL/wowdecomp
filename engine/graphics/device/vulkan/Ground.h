@@ -172,6 +172,8 @@ class Ground {
     };
 
     DrawnBy WhoDraws(const GroundKind& kind) const;
+    /// False once no kind of plain ground has programs of others: they are asked for by the first call.
+    bool HasOthers();
 
     /** For the tools. */
     struct Use {

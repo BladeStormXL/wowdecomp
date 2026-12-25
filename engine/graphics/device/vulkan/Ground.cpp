@@ -395,6 +395,15 @@ Ground::DrawnBy Ground::WhoDraws(const GroundKind& kind) const {
     return !drawer ? DrawnBy::Nobody : *drawer == OWN ? DrawnBy::Own : DrawnBy::Others;
 }
 
+bool Ground::HasOthers() {
+    // Without the device nothing is known.
+    return !this->m_context || std::ranges::any_of(std::array{ GroundMix::Over, GroundMix::Weights, GroundMix::Heights }, [this](GroundMix mix) {
+        const GroundKind kind = { false, mix };
+        this->Decide(kind);
+        return this->WhoDraws(kind) != DrawnBy::Own;
+    });
+}
+
 void Ground::SetScreenPicture(GroundScreenPicture picture, VkImageView view) {
     const uint32_t number = static_cast<uint32_t>(picture);
     this->m_screenViews[number] = view;
@@ -587,7 +596,7 @@ void Ground::ChunkMade(const GroundChunk& chunk) {
         kept.pictures[GROUND_MAX_LAYERS + i] = this->AddPicture(layer.heights ? layer.heights : layer.color);
     }
 
-    values.kind = { values.layers > GXVK_GROUND_LAYERS_PER_SET, chunk.mix, values.reflects != 0 };
+    values.kind = { values.layers > GXVK_GROUND_LAYERS_PER_SET, chunk.mix, values.reflects != 0, chunk.showsOverbright && values.overbright != 0 };
     // Its programs may be on their way before a view shows it.
     this->Decide(values.kind);
 

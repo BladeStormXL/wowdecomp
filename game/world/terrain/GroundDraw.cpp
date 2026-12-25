@@ -24,15 +24,12 @@
 #include "game/world/WorldParam.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
-#include "game/world/lighting/MapLight.h"
+#include "game/world/lighting/ViewFrame.h"
 #include "game/world/map/CMap.h"
 #include "game/world/map/Types.h"
 #include "game/world/terrain/CMapChunk.h"
-#include "game/world/terrain/GroundFogs.h"
 #include "game/world/terrain/MapRenderChunk.h"
 #include "game/world/terrain/TerrainChunkNotices.h"
-#include "game/world/terrain/ViewAmbient.h"
-#include "game/world/terrain/ViewFogs.h"
 #include "game/world/visibility/ScreenPassDraw.h"
 
 static_assert(TERRAIN_NOTICE_HEIGHTS == GROUND_HEIGHTS);
@@ -73,6 +70,9 @@ std::vector<uint32_t> s_kept;
 std::vector<CMapChunk*> s_byNumber;
 std::vector<CMapChunk*> s_left;
 GroundDraw::Counts s_counts;
+
+/// The light and the fogs of the view, as the buildings and the models have them.
+ViewFrame s_frame;
 
 /// The colours of the last view wait for DrawWaiting.
 bool s_waits;
@@ -148,6 +148,8 @@ void Teller::ChunkMade(const TerrainChunkValues& values) {
     chunk.colors = CMap::s_map.flags & TerrainMap::F_VERTEX_COLORS ? values.colors : std::span<const CImVector>();
     chunk.holes = values.holes;
     chunk.layers = std::span<const GroundLayer>(layers).first(values.layers.size());
+    // On a newer map such a layer is drawn as that client draws it, which is like any other.
+    chunk.showsOverbright = !CMap::s_map.filesByNumber;
     chunk.mix = MixOf(values.mix);
     chunk.weights = values.weights;
     chunk.bakedShadow = s_bakedShadows ? values.bakedShadow : std::span<const uint8_t>();
@@ -170,8 +172,10 @@ void Set(GxVk::float3& target, const C3Vector& value) {
     target[2] = value.z;
 }
 
-ModernPrograms::GroundVector3 Values(const C3Vector& value) {
-    return { value.x, value.y, value.z };
+void Set(GxVk::float3& target, const ModernPrograms::GroundVector3& value) {
+    target[0] = value.x;
+    target[1] = value.y;
+    target[2] = value.z;
 }
 
 /**
@@ -231,28 +235,14 @@ GroundCamera MakeCamera(const C44Matrix& toView) {
     return camera;
 }
 
-/** The light the drawing of one chunk gives its programs, in the two forms GroundView has. The record has the fog too. */
-void SetLight(GxVk::LightGpu& record, GroundLight& light) {
-    CM2Lighting lighting(C3Vector(0.0f, 0.0f, 0.0f));
-    lighting.AddLight(&CMap::s_mapLight->light);
-    C3Vector direction;
-    C3Vector ambient;
-    C3Vector diffuse;
-    C3Vector specular;
-    lighting.GetSunLight(direction, ambient, diffuse, specular);
-
+/** The light the drawing of one chunk gives its programs, with the fog, for our own programs: they have one ambient colour for all sides. */
+void SetLight(GxVk::LightGpu& record, const GroundLight& light) {
     record.rule = GXVK_LIGHT_ADDED;
-    Set(record.sunDirection, direction);
-    Set(record.sunColor, diffuse);
-    Set(record.ambient, ambient);
+    Set(record.sunDirection, light.sunDirection);
+    Set(record.sunColor, light.sunColour);
+    Set(record.ambient, light.skyAmbient);
     record.fogOffset = 1.0f;
     record.fogDensity = 1.0f;
-    light.sunDirection = Values(direction);
-    light.sunColour = Values(diffuse);
-    light.skyAmbient = Values(ambient);
-    const ViewAmbient sides = MakeViewAmbient(ambient);
-    light.horizonAmbient = Values(sides.horizon);
-    light.groundAmbient = Values(sides.ground);
 
     if (g_theGxDevicePtr->MasterEnable(GxMasterEnable_Fog)) {
         const DNFogInfo& now = DayNight::GetInfo()->fog;
@@ -265,10 +255,10 @@ void SetLight(GxVk::LightGpu& record, GroundLight& light) {
 }
 
 /**
- * @param[out] fogs  what view.fogs points to
+ * @param[out] view  its fogs are those of s_frame
  * @return           false when there is no room for what the programs read
  */
-bool MakeView(GroundView& view, GroundFogList& fogs) {
+bool MakeView(GroundView& view) {
     WorldRenderer* const world = g_theGxDevicePtr->World();
 
     if (!world) {
@@ -282,8 +272,10 @@ bool MakeView(GroundView& view, GroundFogList& fogs) {
     std::copy_n(&clip.a0, std::size(viewRecord.viewProjection), viewRecord.viewProjection);
     SetRows(viewRecord.toView, toView);
     GxVk::LightGpu lightRecord = {};
+    s_frame.Open(toView);
+    view.placeLight = s_frame.Frame().frame.light;
+    view.fogs = s_frame.Frame().frame.fogs;
     SetLight(lightRecord, view.placeLight);
-    fogs = MakeViewFogs();
     // Without room for them the ground has no shadows, for one frame.
     lightRecord.shadow = ScreenPassDraw::ShowsSunShadows() ? AddShadowRecords(*world, toView).outside : 0;
     // One is the sun.
@@ -301,7 +293,6 @@ bool MakeView(GroundView& view, GroundFogList& fogs) {
     const int32_t frame = g_theGxDevicePtr->m_frameCount;
     const bool goesOn = s_hasLastCamera && (frame == s_lastCameraFrame || frame == s_lastCameraFrame + 1) && (view.camera.place - s_lastCamera.place).SquaredMag() < CAMERA_JUMP * CAMERA_JUMP;
     view.lastCamera = goesOn ? s_lastCamera : view.camera;
-    view.fogs = fogs.View();
     view.time = World::texTime;
     CRect window = { 0.0f, 0.0f, 0.0f, 0.0f };
     g_theGxDevicePtr->CapsWindowSize(window);
@@ -326,7 +317,7 @@ void GroundDraw::Load() {
     // A map may be loaded over one that was never unloaded.
     Unload();
     GroundRenderer* const renderer = Renderer();
-    g_on = renderer && CMap::s_map.filesByNumber && CWorldParam::cvar_modernGround->m_intValue;
+    g_on = renderer && CMap::DrawsNewer() && CWorldParam::cvar_modernGround->m_intValue;
 
     if (g_on) {
         // The renderer lives as long as the device object, through a lost device too. A new device object in the middle of a map, which
@@ -388,6 +379,17 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
     s_counts.others = s_counts.visible - static_cast<uint32_t>(s_kept.size());
     GroundRenderer* const renderer = Renderer();
 
+    // Without the programs of the newer client a stock map has the drawing that was made for it, not the one that stands in for theirs. The
+    // chunks of this view are given back a last time, and those of the next ones are not kept.
+    if (!CMap::s_map.filesByNumber && renderer && !renderer->HasPrograms()) {
+        std::ranges::for_each(s_kept, Leave);
+        s_kept.clear();
+        TerrainChunkNotices::Remove(s_teller);
+        g_on = false;
+        renderer->Clear();
+        return s_left;
+    }
+
     if (renderer && (renderer->Generation() != s_generation || ShowsBakedShadows() != s_bakedShadows)) {
         s_generation = renderer->Generation();
         s_bakedShadows = ShowsBakedShadows();
@@ -400,10 +402,9 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
     }
 
     GroundView view;
-    GroundFogList fogs;
     // Before the view: the device may make pictures, and the ground is told which ones it reads.
     const bool passes = renderer && ScreenPassDraw::Open();
-    const bool hasView = !s_kept.empty() && renderer && MakeView(view, fogs);
+    const bool hasView = !s_kept.empty() && renderer && MakeView(view);
     bool drawn = false;
     s_waits = false;
 
