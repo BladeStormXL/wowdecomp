@@ -6,6 +6,7 @@
 #include "engine/graphics/device/modern-programs/Building.h"
 
 class CGxBuf;
+class CGxTex;
 
 /** A material of a newer building, for one picture. */
 struct BuildingViewSurface {
@@ -41,6 +42,20 @@ struct BuildingPart {
     uint32_t culling = 1;
 };
 
+/** The shadow maps of the client, the one with the smallest part of the world first. */
+struct BuildingSunMaps {
+    static constexpr uint32_t MOST = ModernPrograms::BUILDING_MAX_SHADOW_MAPS;
+
+    /// Of one size.
+    std::array<CGxTex*, MOST> textures = {};
+    /// From ground space (ModernPrograms::BuildingShadows::Map::toMap).
+    std::array<ModernPrograms::Matrix, MOST> toMap;
+    /// 0: no shadow.
+    uint32_t count = 0;
+    /// The first holds what moves alone, and the second what does not: what is in the first has shadows of both.
+    bool isFirstForMoving = false;
+};
+
 /** The newer buildings of a picture. */
 struct BuildingView {
     /// But for what the renderer has: the flat pictures and the samplers.
@@ -48,6 +63,10 @@ struct BuildingView {
     ModernPrograms::BuildingQuality quality;
     ModernPrograms::BuildingWays ways;
     std::span<const ModernPrograms::BuildingPlacement> places;
+    /// The nearest first.
+    std::span<const ModernPrograms::BuildingLamp> lamps;
+    /// Read with BuildingWays::shadowMaps.
+    BuildingSunMaps sun;
     std::span<BuildingViewSurface> surfaces;
     std::span<const ModernPrograms::BuildingLight> lights;
     std::span<const BuildingPart> parts;
@@ -70,6 +89,9 @@ struct BuildingCounts {
  */
 class BuildingRenderer {
     public:
+    /// False once it is known that the player has no such programs, or none for this device: there is nothing to prepare. It is asked for
+    /// again now and then, for one kind of them may be missing alone.
+    virtual bool HasPrograms() = 0;
     /**
      * Makes the parts of a picture ready, before any of them is drawn. What `view` points to is read during the call alone, but for the
      * memory of the buffers.

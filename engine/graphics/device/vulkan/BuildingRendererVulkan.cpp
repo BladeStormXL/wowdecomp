@@ -35,6 +35,30 @@ BuildingStream BuildingRendererVulkan::FindStream(CGxBuf* buffer, uint32_t inVer
     return place.buffer ? BuildingStream{ place.buffer, place.offset + inVertex, stride } : BuildingStream();
 }
 
+bool BuildingRendererVulkan::HasPrograms() {
+    return this->m_device.m_context && this->m_buildings.HasPrograms(this->m_device.m_frames.Current());
+}
+
+SunMapsView BuildingRendererVulkan::FindSunMaps(const BuildingSunMaps& sun) {
+    SunMapsView view;
+
+    for (uint32_t i = 0; i < sun.count; i++) {
+        CGxDeviceVulkan::Texture* const texture = sun.textures[i] ? this->m_device.ITexture(sun.textures[i]) : nullptr;
+
+        if (!texture) {
+            return {};
+        }
+
+        view.images[i] = &texture->image;
+        view.slots[i] = texture->slot;
+        view.toMap[i] = sun.toMap[i];
+    }
+
+    view.count = sun.count;
+    view.isFirstForMoving = sun.isFirstForMoving;
+    return view;
+}
+
 uint32_t BuildingRendererVulkan::Prepare(const BuildingView& view) {
     JOBS_ASSERT_SERIAL();
     WorldRendererVulkan& world = *this->m_device.m_world;
@@ -89,12 +113,26 @@ uint32_t BuildingRendererVulkan::Prepare(const BuildingView& view) {
     picture.frame.clampUSampler = world.MaterialSampler(false, true);
     picture.frame.clampVSampler = world.MaterialSampler(true, false);
     picture.frame.clampBothSampler = world.MaterialSampler(false, false);
+    picture.frame.shadowSampler = this->m_device.ISampler(GxTex_Linear, false, false, 1, true);
     picture.quality = view.quality;
     picture.ways = view.ways;
     picture.places = view.places;
+    picture.lamps = view.lamps;
+    picture.sun = this->FindSunMaps(view.sun);
     this->m_targets = world.CurrentFormats();
     this->m_submission = this->m_device.m_frames.Current();
     this->m_counts.drawn = this->m_buildings.Prepare(picture, this->m_targets, this->m_items);
+
+    if (this->m_buildings.NeedsSunMaps()) {
+        // A clear that waits for its pass goes on waiting.
+        if (this->m_device.m_inPass) {
+            this->m_device.IPassEnd();
+        }
+
+        this->m_buildings.DrawSunMaps(this->m_device.m_frames.Commands());
+        this->m_device.IStateInvalidate();
+    }
+
     const BuildingsLeftOut& left = this->m_buildings.LeftOut();
     this->m_counts.loading = left.loading;
     this->m_counts.refused = left.refused + left.otherShader;

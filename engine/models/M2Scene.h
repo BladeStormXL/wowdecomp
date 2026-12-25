@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 #include "engine/models/M2Data.h"
 #include "engine/models/Types.h"
 #include "engine/math/C3Vector.h"
@@ -132,6 +133,9 @@ class CM2Scene {
     TSGrowableArray<CM2Model*> m_animateRoots; // The models of m_animateList attached to no other, only valid inside Animate.
 
     static uint32_t s_optFlags;
+
+    /// The point lights that shine in this frame, in no order, among those SelectLights finds the nearest of.
+    void GatherPointLights(std::vector<const CM2Light*>& lights) const;
 
     static void __stdcall ComputeElementShaders(M2Element* element);
     static int32_t SortHitNear(uint32_t a, uint32_t b, const void* param);

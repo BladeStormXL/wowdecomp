@@ -1,14 +1,22 @@
 #include "game/world/buildings/BuildingScene.h"
 #include <algorithm>
+#include <tuple>
 #include "engine/graphics/device/CGxDevice.h"
+#include "engine/console/ConsoleVar.h"
 #include "engine/math/c4vector.h"
+#include "engine/graphics/shader-effects/ShadowRecords.h"
 #include "engine/models/M2Light.h"
+#include "engine/models/M2Scene.h"
 #include "engine/storm/storm.h"
 #include "game/world/World.h"
+#include "game/world/WorldParam.h"
+#include "game/world/buildings/BuildingLamps.h"
+#include "game/world/buildings/BuildingLights.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/lighting/MapLight.h"
 #include "game/world/map/CMap.h"
+#include "game/world/terrain/ViewFogs.h"
 
 namespace {
 
@@ -29,17 +37,6 @@ ModernPrograms::Matrix Values(const C44Matrix& matrix) {
     return values;
 }
 
-/** The fog of the client: a straight line between two distances, raised to a power, of one colour. */
-ModernPrograms::Fog MakeFog(const DNFogInfo& now) {
-    ModernPrograms::Fog fog;
-    fog.older = true;
-    fog.olderPower = now.density;
-    fog.start = now.start;
-    fog.end = now.end;
-    fog.nearColour = fog.farColour = fog.lowNearColour = fog.lowFarColour = Values(now.color);
-    return fog;
-}
-
 ModernPrograms::BuildingBlend BlendOf(EGxBlend blend) {
     switch (blend) {
         case GxBlend_Opaque:
@@ -56,6 +53,11 @@ ModernPrograms::BuildingBlend BlendOf(EGxBlend blend) {
     }
 }
 
+/// One light is the sun.
+bool HasLamps() {
+    return CWorldParam::cvar_maxLights->m_intValue > 1;
+}
+
 /// No file has it, and no program is for it.
 constexpr uint32_t NO_SHADER = UINT32_MAX;
 
@@ -67,11 +69,11 @@ bool BuildingScene::ReadsLayers(const BuildingMaterial& material) {
 
 void BuildingScene::Open(const C44Matrix& toView) {
     this->m_isPrepared = false;
+    this->m_lamps.clear();
     this->m_places.clear();
     this->m_surfaces.clear();
     this->m_lights.clear();
 
-    const DayNight::DNInfo& info = *DayNight::GetInfo();
     this->m_frame = {};
     ModernPrograms::Frame& frame = this->m_frame.frame;
     frame.origin = Values(CWorldScene::s_activeWorldView);
@@ -83,23 +85,30 @@ void BuildingScene::Open(const C44Matrix& toView) {
     g_theGxDevicePtr->CapsWindowSize(window);
     frame.width = static_cast<uint32_t>(window.maxX - window.minX);
     frame.height = static_cast<uint32_t>(window.maxY - window.minY);
-    frame.light.sunDirection = Values(CMap::s_mapLight->light.m_dir);
-    frame.light.sunColour = Values(info.light1.diffuse);
-    frame.light.skyAmbient = frame.light.horizonAmbient = frame.light.groundAmbient = Values(info.light1.ambient);
-    this->m_hasFog = g_theGxDevicePtr->MasterEnable(GxMasterEnable_Fog);
-
-    if (this->m_hasFog) {
-        this->m_fogs[0] = MakeFog(info.fog);
-        this->m_groupFogs[0] = MakeFog(info.fogInterior);
-        frame.fogs = this->m_fogs;
-        this->m_frame.groupFogs = this->m_groupFogs;
-    }
+    // The numbers the ground is given.
+    CM2Lighting lighting(C3Vector(0.0f, 0.0f, 0.0f));
+    lighting.AddLight(&CMap::s_mapLight->light);
+    C3Vector direction;
+    C3Vector ambient;
+    C3Vector diffuse;
+    C3Vector specular;
+    lighting.GetSunLight(direction, ambient, diffuse, specular);
+    frame.light.sunDirection = Values(direction);
+    frame.light.sunColour = Values(diffuse);
+    frame.light.skyAmbient = frame.light.horizonAmbient = frame.light.groundAmbient = Values(ambient);
+    this->m_sun = FindSunMaps(toView);
+    this->m_fogs = MakeViewFogs();
+    this->m_roomFogs = MakeRoomFogs();
+    frame.fogs = this->m_fogs.View();
+    this->m_frame.groupFogs = this->m_roomFogs.View();
 }
 
 uint32_t BuildingScene::AddPlace(const C44Matrix& toWorld) {
     ModernPrograms::BuildingPlacement& place = this->m_places.emplace_back();
     place.toGround = Values(toWorld);
     place.previousToGround = place.toGround;
+    // The glow of a lantern on the outside of a building is in the colours of its vertices, and is added to the light of the day.
+    place.bakedOutside = 1.0f;
     return static_cast<uint32_t>(this->m_places.size() - 1);
 }
 
@@ -144,23 +153,66 @@ uint32_t BuildingScene::AddLight(const GroupLight& group) {
         light.highlight = Values(day.ambient);
     }
 
-    if (group.hasRoomFog && this->m_hasFog) {
-        light.fogs[0] = ModernPrograms::BuildingGroupFog(this->m_frame, 0);
-        light.fogCount = 1;
+    if (group.hasRoomFog) {
+        // Without any the room has those of the view.
+        light.fogCount = this->m_roomFogs.count;
+
+        for (uint32_t i = 0; i < light.fogCount; i++) {
+            light.fogs[i] = ModernPrograms::BuildingGroupFog(this->m_frame, i);
+        }
     }
 
     return static_cast<uint32_t>(this->m_lights.size() - 1);
 }
 
+void BuildingScene::AddLamps(const BuildingRoot& root, const BuildingGroup& group, const C44Matrix& toWorld) {
+    if (!HasLamps()) {
+        return;
+    }
+
+    for (const BuildingLamp& lamp : BuildingLamps(root.newLights, group)) {
+        AddBuildingLamp(lamp, toWorld, this->m_lamps);
+    }
+}
+
+void BuildingScene::FindLamps() {
+    const C3Vector& eye = CWorldScene::s_activeWorldView;
+    this->m_pointLights.clear();
+    World::s_m2Scene->GatherPointLights(this->m_pointLights);
+
+    for (const CM2Light* light : this->m_pointLights) {
+        AddBuildingLamps(*light, light->m_pos - eye, this->m_lamps);
+    }
+
+    const auto key = [](const ModernPrograms::BuildingLamp& lamp) {
+        const ModernPrograms::Vector3& place = lamp.place;
+        return std::tuple(place.x * place.x + place.y * place.y + place.z * place.z, place.x, place.y, place.z, lamp.end, lamp.colour.x, lamp.colour.y, lamp.colour.z);
+    };
+    // Each group names the lamps of its building that reach it, so several may have named the same one.
+    std::ranges::sort(this->m_lamps, {}, key);
+    const auto twice = std::ranges::unique(this->m_lamps, {}, key);
+    this->m_lamps.erase(twice.begin(), twice.end());
+}
+
 void BuildingScene::Prepare(BuildingRenderer& renderer, std::span<const BuildingPart> parts) {
     BuildingView view;
     view.frame = this->m_frame;
-    // Without the lamps and the shadows of the client: what stands for them is neutral.
-    view.quality.shadows = false;
+    view.quality.shadows = this->m_sun.count != 0;
+    view.quality.localLights = HasLamps();
+    view.quality.reflections = CWorldParam::cvar_modernBuildingReflections->m_intValue != 0;
+    view.quality.layers = CWorldParam::cvar_modernBuildingLayers->m_intValue != 0;
+    // Nothing here makes a picture for them.
     view.quality.occlusion = false;
-    view.quality.localLights = false;
     view.quality.fogGrid = false;
     view.ways.lights = ModernPrograms::BuildingLightSource::Cells;
+    view.ways.shadowMaps = true;
+
+    if (view.quality.localLights) {
+        this->FindLamps();
+        view.lamps = this->m_lamps;
+    }
+
+    view.sun = this->m_sun;
     view.places = this->m_places;
     view.surfaces = this->m_surfaces;
     view.lights = this->m_lights;

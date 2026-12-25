@@ -109,7 +109,7 @@ struct Placed {
 BuildingsInView s_frame;
 Placed s_placed;
 bool s_enabled = true;
-bool s_playersPrograms = false;
+bool s_playersPrograms = true;
 
 void Set(GxVk::float3& target, const C3Vector& value) {
     target[0] = value.x;
@@ -137,7 +137,8 @@ bool PrepareFrame(WorldRenderer& renderer) {
         s_frame.view = renderer.AddView(record);
         // Where they have no room the walls are drawn without shadows, for one frame.
         s_frame.shadows = AddShadowRecords(renderer, view);
-        s_frame.hasScene = s_playersPrograms && g_theGxDevicePtr->Buildings();
+        BuildingRenderer* const players = s_playersPrograms ? g_theGxDevicePtr->Buildings() : nullptr;
+        s_frame.hasScene = players && players->HasPrograms();
 
         if (s_frame.hasScene) {
             s_frame.scene.Open(view);
@@ -171,17 +172,21 @@ void WithShadowAndWithout(uint32_t formula, EGxBlend blend, Function&& function)
     }
 }
 
+C44Matrix RelativeToCamera(const CMapObjDef& def) {
+    const C3Vector& camera = CWorldScene::s_activeWorldView;
+    C44Matrix toWorld = def.mat;
+    toWorld.d0 -= camera.x;
+    toWorld.d1 -= camera.y;
+    toWorld.d2 -= camera.z;
+    return toWorld;
+}
+
 /** The placed building, relative to the camera. */
 PlacedNumbers FindObject(WorldRenderer& renderer, const CMapObjDef& def) {
     PlacedNumbers& numbers = s_frame.objects[&def];
 
     if (!numbers.object) {
-        const C3Vector& camera = CWorldScene::s_activeWorldView;
-        C44Matrix toWorld = def.mat;
-        toWorld.d0 -= camera.x;
-        toWorld.d1 -= camera.y;
-        toWorld.d2 -= camera.z;
-
+        const C44Matrix toWorld = RelativeToCamera(def);
         GxVk::ObjectGpu record = {};
         SetRows(record.toWorld, toWorld);
         record.scale = C3Vector(toWorld.a0, toWorld.a1, toWorld.a2).Mag();
@@ -577,6 +582,7 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
                 part.indices = draw.indices;
                 part.hasFirstColors = !group.data->colors.empty();
                 part.isOutside = group.flags & BuildingGroup::F_EXTERIOR;
+                s_frame.scene.AddLamps(*building.root, *group.data, RelativeToCamera(*s_placed.def));
                 // Without memory for them the colours that fade toward the doors stand for them.
                 if (!group.PrepareFirstColors(part.firstColors)) {
                     part.firstColors = nullptr;

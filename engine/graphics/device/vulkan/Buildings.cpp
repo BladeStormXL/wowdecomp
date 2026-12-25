@@ -152,6 +152,7 @@ void Buildings::Create(Context& context, Frames& frames, Bindless& bindless, Pip
     this->m_pipelines = &pipelines;
     this->m_programs = std::move(programs);
     this->m_maker.Create(pipelines);
+    this->m_sunMaps.Create(context, frames, bindless, pipelines, this->m_maker);
     this->m_numbers.Create(1, MOST_ITEMS - 1);
     this->m_placeNumbers.Create(1, MOST_PLACES - 1);
 }
@@ -162,6 +163,7 @@ void Buildings::Destroy() {
     }
 
     this->m_maker.Destroy();
+    this->m_sunMaps.Destroy();
     const VkDevice device = this->m_context->m_device;
     vkDestroyDescriptorPool(device, this->m_pool, nullptr);
 
@@ -196,6 +198,7 @@ void Buildings::Destroy() {
     this->m_drawn.clear();
     this->m_submission = this->m_refusedIn = this->m_sweptIn = 0;
     this->m_programs.reset();
+    this->m_hasNone = false;
     this->m_context = nullptr;
 }
 
@@ -451,7 +454,7 @@ Buildings::Choice Buildings::FindChoice(const Modern::BuildingMaterial& material
     }
 
     if (pair->found.state == FoundPrograms::State::Later) {
-        pair->found = FindPlayerPrograms(*this->m_programs, *this->m_pipelines, names);
+        pair->found = FindPlayerPrograms(*this->m_programs, this->m_maker, names);
     }
 
     bool isRefused = pair->found.state == FoundPrograms::State::Never;
@@ -475,6 +478,10 @@ void Buildings::SetFrame(const BuildingPicture& picture) {
     this->m_quality = picture.quality;
     this->m_ways = picture.ways;
     this->m_places = picture.places;
+    this->m_lamps = picture.lamps.first(std::min<size_t>(picture.lamps.size(), MOST_LAMPS));
+    // Without room for the maps there is no shadow, for a frame.
+    this->m_ways.shadowMaps = this->m_sunMaps.Prepare(picture.ways.shadowMaps && picture.quality.shadows ? picture.sun : SunMapsView()) && picture.ways.shadowMaps;
+    frame.shadowMaps = this->m_ways.shadowMaps ? this->m_sunMaps.Slot() : 0;
 
     std::array<uint32_t, std::tuple_size_v<decltype(PictureMemory::frameWords)>> words = {};
     const Modern::Frame& scene = frame.frame;
@@ -554,6 +561,9 @@ uint32_t Buildings::Prepare(const BuildingPicture& picture, const TargetFormats&
         drawn++;
     }
 
+    this->m_askedIn = this->m_submission;
+    this->m_hasNone = !this->m_pairs.empty() && std::ranges::all_of(this->m_pairs, [](const Pair& pair) { return pair.found.state == FoundPrograms::State::Never; });
+
     if (drawn && !this->WriteView()) {
         this->m_drawn.assign(items.size(), {});
         this->m_leftOut.noRoom += drawn;
@@ -562,6 +572,7 @@ uint32_t Buildings::Prepare(const BuildingPicture& picture, const TargetFormats&
 
     // They are the caller's.
     this->m_places = {};
+    this->m_lamps = {};
     this->m_frame.frame.fogs = {};
     this->m_frame.groupFogs = {};
     return drawn;
@@ -690,10 +701,49 @@ bool Buildings::WriteView() {
     }
 
     std::ranges::fill(to.subspan(UNREAD, UNREAD_BYTES), uint8_t(0));
+    const bool hasLamps = this->WriteLamps();
     return Modern::FillBuildingScene(this->m_frame, Bytes(to, SCENE, Modern::BUILDING_SCENE_BYTES)) && Modern::FillBuildingExtraLight(this->m_frame, Bytes(to, EXTRA_LIGHT, Modern::BUILDING_EXTRA_LIGHT_BYTES))
         && Modern::FillBuildingLight(this->m_frame, {}, {}, Bytes(to, LIGHT, Modern::BUILDING_LIGHT_BYTES)) && Modern::FillBuildingProjection(this->m_frame, Bytes(to, PROJECTION, Modern::BUILDING_PROJECTION_BYTES))
-        && Modern::FillBuildingScreen(this->m_frame, Bytes(to, SCREEN, Modern::BUILDING_SCREEN_BYTES)) && Modern::FillBuildingCells(CELLS_OF_VIEW, false, Bytes(to, CELLS, Modern::BUILDING_CELLS_BYTES))
-        && Modern::FillBuildingShadows(this->m_frame, {}, Bytes(to, SHADOWS, Modern::BUILDING_SHADOWS_BYTES));
+        && Modern::FillBuildingScreen(this->m_frame, Bytes(to, SCREEN, Modern::BUILDING_SCREEN_BYTES)) && Modern::FillBuildingCells(CELLS_OF_VIEW, hasLamps, Bytes(to, CELLS, Modern::BUILDING_CELLS_BYTES))
+        && Modern::FillBuildingShadows(this->m_frame, this->m_sunMaps.Shadows(this->m_frame.frame), Bytes(to, SHADOWS, Modern::BUILDING_SHADOWS_BYTES));
+}
+
+bool Buildings::WriteLamps() {
+    PictureMemory& memory = this->m_pictures[this->m_picture];
+
+    if (this->m_lamps.empty() || !this->m_quality.localLights) {
+        return false;
+    }
+
+    this->m_cells.resize(LampCellWords(CELLS_OF_VIEW));
+    // The rows count from the bottom, whichever way up the card draws.
+    Modern::Frame frame = this->m_frame.frame;
+    frame.viewToClip = TurnOver(frame.viewToClip);
+    const LampSlices slices = FillLampCells(frame, CELLS_OF_VIEW, this->m_lamps, this->m_cells);
+
+    if (slices.first == slices.last) {
+        return false;
+    }
+
+    // What the last picture named and this one does not is written over too.
+    const bool hadAny = memory.slices.first != memory.slices.last;
+    const uint32_t first = hadAny ? std::min(slices.first, memory.slices.first) : slices.first;
+    const uint32_t last = std::max(slices.last, memory.slices.last);
+    constexpr uint32_t SLICE_WORDS = CELLS_OF_VIEW.across * CELLS_OF_VIEW.down * Modern::BUILDING_CELL_WORDS;
+    const std::span<uint8_t> toLamps = this->Write(memory.lamps, 0, this->m_lamps.size() * Modern::BUILDING_LAMP_BYTES);
+    const std::span<uint8_t> toCells = this->Write(memory.cells, static_cast<VkDeviceSize>(first) * SLICE_WORDS * sizeof(uint32_t), static_cast<size_t>(last - first) * SLICE_WORDS * sizeof(uint32_t));
+
+    if (toLamps.empty() || toCells.empty()) {
+        return false;
+    }
+
+    for (size_t i = 0; i < this->m_lamps.size(); i++) {
+        Modern::FillBuildingLamp(this->m_frame, this->m_lamps[i], Bytes(toLamps, static_cast<uint32_t>(i * Modern::BUILDING_LAMP_BYTES), Modern::BUILDING_LAMP_BYTES));
+    }
+
+    std::ranges::copy(std::as_bytes(std::span(this->m_cells).subspan(static_cast<size_t>(first) * SLICE_WORDS, static_cast<size_t>(last - first) * SLICE_WORDS)), std::as_writable_bytes(toCells).begin());
+    memory.slices = slices;
+    return true;
 }
 
 void Buildings::Sweep() {
@@ -767,6 +817,7 @@ Buildings::Use Buildings::InUse() const {
         use.bytes += memory.view.size + memory.places.size + memory.lamps.size + memory.cells.size;
     }
 
+    use.bytes += this->m_sunMaps.Bytes();
     use.items = static_cast<uint32_t>(this->m_kept.size());
     use.pipelinesWaiting = this->m_maker.Waiting();
     use.written = this->m_written;

@@ -6,10 +6,12 @@
 #include <span>
 #include <vector>
 #include <ankerl/unordered_dense.h>
+#include "engine/graphics/device/LampCells.h"
 #include "engine/graphics/device/modern-programs/Building.h"
 #include "engine/graphics/device/vulkan/GroundMemory.h"
 #include "engine/graphics/device/vulkan/GroundPipelines.h"
 #include "engine/graphics/device/vulkan/PlayerPrograms.h"
+#include "engine/graphics/device/vulkan/SunMaps.h"
 
 namespace GxVk {
 
@@ -65,6 +67,10 @@ struct BuildingPicture {
     ModernPrograms::BuildingQuality quality;
     ModernPrograms::BuildingWays ways;
     std::span<const ModernPrograms::BuildingPlacement> places;
+    /// The nearest first: past Buildings::MOST_LAMPS they are left out.
+    std::span<const ModernPrograms::BuildingLamp> lamps;
+    /// Read with BuildingWays::shadowMaps and shadows in the quality.
+    SunMapsView sun;
 };
 
 /** Why batches of the last picture are not drawn here. */
@@ -97,6 +103,8 @@ class Buildings {
     static constexpr uint32_t MOST_LAMPS = 256;
     /// Submissions after which a batch that was not shown gives its room back.
     static constexpr uint64_t KEPT_FOR = 600;
+    /// Submissions after which programs that are missing are asked for again.
+    static constexpr uint64_t ASK_EVERY = 600;
 
     Buildings();
     ~Buildings();
@@ -106,6 +114,9 @@ class Buildings {
     void Create(Context& context, Frames& frames, Bindless& bindless, Pipelines& pipelines, std::shared_ptr<TranslatedPrograms> programs);
     /// The card is done with everything.
     void Destroy();
+
+    /// Whether to call Prepare: not where all programs asked for so far are missing, but for a call now and then.
+    bool HasPrograms(uint64_t submission) const { return !this->m_hasNone || submission >= this->m_askedIn + ASK_EVERY; }
 
     /**
      * Makes a picture ready, in the uploads of the submission: it never ends the pass under way.
@@ -136,6 +147,11 @@ class Buildings {
     };
 
     Use InUse() const;
+
+    /// What the last Prepare needs before the first Begin, outside of a pass. Many states are others afterwards (SunMaps::Draw).
+    bool NeedsSunMaps() const { return this->m_sunMaps.HasWork(); }
+    void DrawSunMaps(VkCommandBuffer commands) { this->m_sunMaps.Draw(commands); }
+    const SunMaps& Sun() const { return this->m_sunMaps; }
 
     private:
     /// All that the blocks of an item are made from, but for the light that follows the camera.
@@ -188,6 +204,8 @@ class Buildings {
         Buffer cells;
         VkBufferView cellsView = VK_NULL_HANDLE;
         VkDescriptorSet set = VK_NULL_HANDLE;
+        /// Where the lists of the cells may name a lamp.
+        LampSlices slices;
         /// What the records have from the frame, and a number that changes with it.
         std::array<uint32_t, 24> frameWords = {};
         uint32_t frameVersion = 0;
@@ -221,6 +239,8 @@ class Buildings {
     bool WriteItem(const BuildingItem& item, uint32_t number, uint32_t place);
     bool WriteLight(const BuildingItem& item, uint32_t number);
     bool WriteView();
+    /// @return false when there is none to read
+    bool WriteLamps();
     void Sweep();
     std::span<uint8_t> Write(const Buffer& buffer, VkDeviceSize offset, size_t bytes);
     VkDeviceAddress BlockAddress(uint32_t number) const;
@@ -257,6 +277,9 @@ class Buildings {
     ankerl::unordered_dense::map<Key, Place, KeyHash> m_placeOf;
     SlotRuns m_placeNumbers;
     std::array<PictureMemory, MOST_PICTURES> m_pictures;
+    SunMaps m_sunMaps;
+    /// The lists of the lamps, before they go to the card.
+    std::vector<uint32_t> m_cells;
 
     // Of the last Prepare.
     uint64_t m_submission = 0;
@@ -266,10 +289,14 @@ class Buildings {
     /// The submission memory was refused in, 0 for none.
     uint64_t m_refusedIn = 0;
     uint64_t m_sweptIn = 0;
+    bool m_hasNone = false;
+    /// The last submission Prepare was called in.
+    uint64_t m_askedIn = 0;
     ModernPrograms::BuildingFrame m_frame;
     ModernPrograms::BuildingQuality m_quality;
     ModernPrograms::BuildingWays m_ways;
     std::span<const ModernPrograms::BuildingPlacement> m_places;
+    std::span<const ModernPrograms::BuildingLamp> m_lamps;
     TargetFormats m_targets;
     std::array<Choice, 256> m_choices;
     std::vector<Drawn> m_drawn;

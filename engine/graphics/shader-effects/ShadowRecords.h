@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include "engine/graphics/device/BuildingRenderer.h"
 
 class C44Matrix;
 class WorldRenderer;
@@ -22,3 +23,10 @@ struct ShadowNumbers {
  * @param view  that of the draws, ViewGpu::toView: from the space the objects are placed in to that of the camera
  */
 ShadowNumbers AddShadowRecords(WorldRenderer& renderer, const C44Matrix& view);
+
+/**
+ * The maps of the outside, for programs with a rule of their own. As above, there may be none. The one of the inside is not among them.
+ *
+ * @param view  as above
+ */
+BuildingSunMaps FindSunMaps(const C44Matrix& view);

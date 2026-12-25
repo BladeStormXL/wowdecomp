@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -9,6 +8,9 @@
 #include "engine/math/C44Matrix.h"
 #include "engine/math/CImVector.h"
 #include "game/world/buildings/BuildingData.h"
+#include "game/world/terrain/GroundFogs.h"
+
+class CM2Light;
 
 /**
  * What the programs of the player's files are told of the newer buildings of a frame: the light of the world, the places, the materials and
@@ -44,17 +46,28 @@ class BuildingScene {
     /// @param textures  WorldRenderer::TextureWord of each, 0 for none
     uint32_t AddSurface(const BuildingMaterial& material, EGxBlend blend, std::span<const uint32_t> textures);
     uint32_t AddLight(const GroupLight& group);
+    /**
+     * The lamps the files of a building give one of its groups. Two groups may give the same one.
+     *
+     * @param toWorld  of the building, relative to the camera
+     */
+    void AddLamps(const BuildingRoot& root, const BuildingGroup& group, const C44Matrix& toWorld);
 
     void Prepare(BuildingRenderer& renderer, std::span<const BuildingPart> parts);
     bool IsPrepared() const { return this->m_isPrepared; }
 
     private:
+    /// Joins the lamps of the models to those of the buildings, the nearest first.
+    void FindLamps();
+
     bool m_isPrepared = false;
     ModernPrograms::BuildingFrame m_frame;
-    std::array<ModernPrograms::Fog, 1> m_fogs;
-    /// That of the rooms, for the groups that have it.
-    std::array<ModernPrograms::Fog, 1> m_groupFogs;
-    bool m_hasFog = false;
+    GroundFogList m_fogs;
+    /// Those of the rooms, for the groups that have them.
+    GroundFogList m_roomFogs;
+    BuildingSunMaps m_sun;
+    std::vector<ModernPrograms::BuildingLamp> m_lamps;
+    std::vector<const CM2Light*> m_pointLights;
     std::vector<ModernPrograms::BuildingPlacement> m_places;
     std::vector<BuildingViewSurface> m_surfaces;
     std::vector<ModernPrograms::BuildingLight> m_lights;

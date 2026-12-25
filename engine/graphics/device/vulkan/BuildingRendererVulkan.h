@@ -19,6 +19,7 @@ class BuildingRendererVulkan final : public BuildingRenderer {
 
     const GxVk::Buildings& Buildings() const { return this->m_buildings; }
 
+    bool HasPrograms() override;
     uint32_t Prepare(const BuildingView& view) override;
     bool IsCurrent() const override;
     bool CanDraw(uint32_t part) const override { return this->m_buildings.CanDraw(part); }
@@ -29,6 +30,8 @@ class BuildingRendererVulkan final : public BuildingRenderer {
     private:
     /// @return false while one of its pictures is on its way
     bool FindPictures(BuildingViewSurface& surface);
+    /// None when one of them has no image.
+    GxVk::SunMapsView FindSunMaps(const BuildingSunMaps& sun);
     GxVk::BuildingStream FindStream(CGxBuf* buffer, uint32_t inVertex, uint32_t stride);
 
     CGxDeviceVulkan& m_device;

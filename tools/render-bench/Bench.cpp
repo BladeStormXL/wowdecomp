@@ -138,7 +138,7 @@ static const char USAGE[] =
     "  -groups <n>        no scene: each n-th model of the archives, three copies drawn in groups, compared with the same drawn one by\n"
     "                     one by the programs of the game; needs the debug features\n"
     "  -decals 1          circles of selected units and footprints on the ground ahead of the camera of each scene\n"
-    "  -players-buildings 1  the programs of the newer client draw the newer buildings, where its files are there\n"
+    "  -players-buildings 0  the programs of the newer client never draw the newer buildings\n"
     "  -own-ground 1      our own programs draw the ground of the newer maps, whatever files of the newer client there are\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
@@ -348,7 +348,7 @@ struct Options {
     /// Circles and footprints on the ground of each scene.
     int32_t decals = 0;
     bool ownGround = false;
-    bool playersBuildings = false;
+    bool playersBuildings = true;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };

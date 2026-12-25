@@ -58,6 +58,8 @@ struct Image {
     VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
     VkPipelineStageFlags2 stages = VK_PIPELINE_STAGE_2_NONE;
     VkAccessFlags2 access = VK_ACCESS_2_NONE;
+    /// Grows with each Transition for a write: while it stays, the image holds what it held.
+    uint64_t writes = 0;
 };
 
 enum class BufferMemory {

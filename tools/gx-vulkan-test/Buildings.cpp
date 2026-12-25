@@ -65,6 +65,7 @@ cbuffer Light : register(b8) { float4 ambient[3]; };
 Texture2D t0 : register(t0); Texture2D t1 : register(t1); Texture2D t2 : register(t2); Texture2D t3 : register(t3); Texture2D t4 : register(t4);
 Texture2D t17 : register(t17); Texture2D t18 : register(t18); Texture2D t19 : register(t19); Texture2D t20 : register(t20);
 Texture3D volume : register(t24);
+Texture2DArray sun : register(t6);
 struct Lamp { float4 rows[12]; };
 StructuredBuffer<Lamp> lamps : register(t21);
 Buffer<uint> cells : register(t22);
@@ -92,16 +93,17 @@ float4 main(In input) : SV_Target {
         case 4: return float4(input.threefour.xyz, 1);
         case 5: return float4(input.onetwo.zw, input.normal.z, 1);
         case 6: return float4(volume.Sample(repeats, float3(0.5, 0.5, 0.5)).rgb, 1);
-        case 7: { uint lamp = cells[33 * 3455 + 32]; uint count = cells[0]; return float4(count, lamp, lamps[count].rows[7].w, 1); }
+        case 7: { uint count = cells[0]; return float4(count / 8.0, lamps[cells[count]].rows[7].w / 8.0, cells[33 * 3455 + 32], 1); }
         case 8: return Picture((uint)tint.y, input.onetwo.xy).aaaa;
         case 9: return float4(ambient[0].rgb, tint.z);
+        case 11: return float4(sun.Load(int4(input.position.xy, tint.y, 0)).rrr, 1);
         default: return float4(tint.yz, 0, 0.5);
     }
 }
 )";
 
 /// The first number of the tint, for PIXEL.
-enum Shown : uint32_t { PICTURE, FIRST_COLOUR, ALPHAS, WEIGHTS, THIRD_SET, SECOND_SET, VOLUME, LAMPS, PICTURE_ALPHA, AMBIENT, TINT };
+enum Shown : uint32_t { PICTURE, FIRST_COLOUR, ALPHAS, WEIGHTS, THIRD_SET, SECOND_SET, VOLUME, LAMPS, PICTURE_ALPHA, AMBIENT, TINT, SUN };
 
 double MillisecondsSince(Clock::time_point start) {
     return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
@@ -143,9 +145,11 @@ Bytes MakeFile(Stage stage, const Bytes& program) {
     for (const Modern::BuildingQuality& quality : Qualities()) {
         for (Modern::BuildingBlend blend : { Modern::BuildingBlend::Opaque, Modern::BuildingBlend::Blended }) {
             for (bool unfogged : { false, true }) {
-                Modern::ProgramPair pair;
-                Modern::ChooseBuildingPrograms({ 0, blend, unfogged, quality, CellWays() }, pair);
-                chosen.insert(stage == Stage::Vertex ? pair.vertex.entry : pair.pixel.entry);
+                for (bool maps : { false, true }) {
+                    Modern::ProgramPair pair;
+                    Modern::ChooseBuildingPrograms({ 0, blend, unfogged, quality, { Modern::BuildingLightSource::Cells, maps } }, pair);
+                    chosen.insert(stage == Stage::Vertex ? pair.vertex.entry : pair.pixel.entry);
+                }
             }
         }
     }
@@ -290,6 +294,11 @@ class Scene {
         const Clock::time_point start = Clock::now();
         const uint32_t drawn = this->m_buildings.Prepare(this->m_picture, { this->m_test.desc.colorFormat, this->m_test.desc.depthFormat, this->m_test.depth.samples }, items);
         this->m_worst = std::max(this->m_worst, MillisecondsSince(start));
+
+        if (this->m_buildings.NeedsSunMaps()) {
+            this->m_buildings.DrawSunMaps(this->m_test.frames.Commands());
+        }
+
         return drawn;
     }
 
@@ -501,6 +510,257 @@ void CheckPictures(Test& test, const Files& files) {
     Expect(Is(second(false, false), { 255, 0, 0 }) && Is(second(false, true), { 255, 0, 0 }) && Is(second(true, false), { 0, 255, 0 }) && Is(second(true, true), { 0, 255, 0 }), "a material repeats, or is clamped along each axis");
 }
 
+/// A view along z with an angle of 90 degrees both ways.
+void SetPerspective(Modern::Frame& frame) {
+    frame.viewToClip = {};
+    frame.viewToClip.m[10] = 1.0f;
+    frame.viewToClip.m[11] = 1.0f;
+    frame.viewToClip.m[14] = -0.1f;
+    frame.viewToClip.m[15] = 0.0f;
+}
+
+void CheckLampCells() {
+    constexpr Modern::BuildingCells CELLS;
+    std::vector<uint32_t> lists(LampCellWords(CELLS), 7);
+    Modern::Frame frame;
+    SetPerspective(frame);
+    // A turn, a place, and an eye that does not look through the middle of the screen.
+    const float turn = 0.7f;
+    frame.groundToView.m = { std::cos(turn), 0.0f, std::sin(turn), 0.0f, -std::sin(turn), 0.0f, std::cos(turn), 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 3.0f, -2.0f, 1.0f, 1.0f };
+    frame.viewToClip.m[0] = 1.2f;
+    frame.viewToClip.m[5] = 2.1f;
+    frame.viewToClip.m[8] = 0.1f;
+    auto next = [state = 1u]() mutable {
+        state = state * 1664525u + 1013904223u;
+        return static_cast<float>(state >> 8) / static_cast<float>(1 << 24);
+    };
+    std::vector<Modern::BuildingLamp> lamps(20);
+
+    for (Modern::BuildingLamp& lamp : lamps) {
+        lamp.place = { next() * 120.0f - 60.0f, next() * 120.0f - 60.0f, next() * 20.0f - 10.0f };
+        lamp.end = 1.0f + next() * 20.0f;
+    }
+
+    // One around the eye.
+    lamps[0].place = { -3.0f * std::cos(turn) - std::sin(turn), 3.0f * std::sin(turn) - std::cos(turn), 2.0f };
+    const LampSlices slices = FillLampCells(frame, CELLS, lamps, lists);
+    const auto& view = frame.groundToView.m;
+    uint32_t reached = 0;
+    uint32_t missed = 0;
+    uint32_t listed = 0;
+
+    for (uint32_t i = 0; i < 400000; i++) {
+        const float column = next();
+        const float row = next();
+        const float z = std::exp(next() * std::log(8000.0f)) * 0.1f;
+        const float x = (column * 2.0f - 1.0f - frame.viewToClip.m[8]) / frame.viewToClip.m[0] * z;
+        const float y = (row * 2.0f - 1.0f) / frame.viewToClip.m[5] * z;
+        const uint32_t slice = z <= CELLS.nearest ? 0 : static_cast<uint32_t>(static_cast<float>(CELLS.slices) * std::log(z / CELLS.nearest) / std::log(CELLS.farthest / CELLS.nearest));
+
+        if (slice >= CELLS.slices) {
+            continue;
+        }
+
+        const uint32_t cell = static_cast<uint32_t>(column * static_cast<float>(CELLS.across)) + CELLS.across * (static_cast<uint32_t>(row * static_cast<float>(CELLS.down)) + CELLS.down * slice);
+        const uint32_t* const list = &lists[static_cast<size_t>(cell) * Modern::BUILDING_CELL_WORDS];
+
+        for (uint32_t number = 0; number < lamps.size(); number++) {
+            const Modern::Vector3& place = lamps[number].place;
+            const auto along = [&](uint32_t axis) { return place.x * view[axis] + place.y * view[4 + axis] + place.z * view[8 + axis] + view[12 + axis]; };
+            const float away = std::sqrt((along(0) - x) * (along(0) - x) + (along(1) - y) * (along(1) - y) + (along(2) - z) * (along(2) - z));
+            const bool isListed = std::find(list + 1, list + 1 + list[0], number) != list + 1 + list[0];
+            reached += away < lamps[number].end * 0.999f;
+            missed += away < lamps[number].end * 0.999f && !isListed;
+            missed += isListed && (slice < slices.first || slice >= slices.last);
+            listed += isListed;
+        }
+    }
+
+    printf("  %u places in reach of a lamp, %u in a cell that names one\n", reached, listed);
+    Expect(reached > 1000 && !missed && listed < reached * 3, "a cell names each lamp that reaches a place of it, and few others");
+
+    // More than a cell holds.
+    lamps = std::vector<Modern::BuildingLamp>(40, lamps[0]);
+    FillLampCells(frame, CELLS, lamps, lists);
+    bool first = lists[0] == Modern::BUILDING_LAMPS_IN_A_CELL;
+
+    for (uint32_t i = 0; i < Modern::BUILDING_LAMPS_IN_A_CELL; i++) {
+        first &= lists[i + 1] == i;
+    }
+
+    lamps.assign(1, {});
+    lamps[0].place = { 0.0f, 0.0f, 5000.0f };
+    const LampSlices none = FillLampCells(frame, CELLS, lamps, lists);
+    Expect(first && none.first == none.last && !lists[0], "a cell with too many has the first ones, and lamps out of sight are in none");
+}
+
+void CheckLamps(Test& test, const Files& files) {
+    Scene scene(test, MakePrograms(files));
+    Wall& wall = scene.AddWall();
+    SetPerspective(scene.m_picture.frame.frame);
+    scene.m_picture.frame.frame.groundToView.m[14] = 1.0f;
+    wall.Show(LAMPS);
+    std::array<Modern::BuildingLamp, 2> lamps;
+    lamps[0].start = 1.0f;
+    lamps[1].start = 2.0f;
+    lamps[0].end = lamps[1].end = 4.0f;
+    const bool none = Is(scene.Show(wall), { 0, 0, 0 });
+    scene.m_picture.lamps = lamps;
+    const bool two = Is(scene.Show(wall), { 64, 64, 0 });
+    scene.m_picture.lamps = std::span(lamps).first(1);
+    const bool one = Is(scene.Show(wall), { 32, 32, 0 });
+    // Far from the first cell, and then beside it again.
+    lamps[0].place = { 0.0f, 0.0f, 100.0f };
+    const bool distant = Is(scene.Show(wall), { 0, 32, 0 });
+    lamps[0].place = {};
+    Expect(none && two && one && distant && Is(scene.Show(wall), { 32, 32, 0 }), "the lamps of a picture are in its lists, and those of the last one are gone");
+}
+
+/** Maps of the sun as the client draws them, a square ground each. */
+class Maps {
+    public:
+    static constexpr std::array<float, SunMapsView::MOST> RADII = { 1.0f, 2.0f, 8.0f, 32.0f };
+
+    struct Box {
+        VkRect2D area;
+        float depth;
+    };
+
+    explicit Maps(Test& test) : m_test(test) {
+        for (uint32_t i = 0; i < SunMapsView::MOST; i++) {
+            ImageDesc desc;
+            desc.format = test.context.m_depthFormat;
+            desc.width = desc.height = SIDE;
+            desc.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+            this->m_images[i] = test.context.CreateImage(desc);
+            this->view.images[i] = &this->m_images[i];
+            this->view.slots[i] = test.bindless.AddImage(this->m_images[i].view);
+            Modern::Matrix& to = this->view.toMap[i];
+            to.m[0] = 1.0f / RADII[i];
+            to.m[5] = -1.0f / RADII[i];
+            to.m[10] = 0.1f / RADII[i];
+            to.m[14] = 0.5f;
+            this->Fill(i, {});
+        }
+
+        this->view.count = SunMapsView::MOST;
+    }
+
+    ~Maps() {
+        this->m_test.frames.Finish();
+
+        for (uint32_t i = 0; i < SunMapsView::MOST; i++) {
+            this->m_test.bindless.RemoveImage(this->view.slots[i]);
+            this->m_test.context.DestroyImage(this->m_images[i]);
+        }
+    }
+
+    Maps(const Maps&) = delete;
+    Maps& operator=(const Maps&) = delete;
+
+    void Fill(uint32_t map, std::span<const Box> boxes) {
+        const VkCommandBuffer commands = this->m_test.frames.Commands();
+        Image& image = this->m_images[map];
+        Transition(commands, image, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
+        VkRenderingAttachmentInfo depth = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+        depth.imageView = image.targetViews[0];
+        depth.imageLayout = image.layout;
+        depth.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        depth.clearValue.depthStencil = { 1.0f, 0 };
+        VkRenderingInfo rendering = { VK_STRUCTURE_TYPE_RENDERING_INFO };
+        rendering.renderArea = { { 0, 0 }, { SIDE, SIDE } };
+        rendering.layerCount = 1;
+        rendering.pDepthAttachment = &depth;
+        vkCmdBeginRendering(commands, &rendering);
+
+        for (const Box& box : boxes) {
+            VkClearAttachment clear = {};
+            clear.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+            clear.clearValue.depthStencil = { box.depth, 0 };
+            const VkClearRect rect = { box.area, 0, 1 };
+            vkCmdClearAttachments(commands, 1, &clear, 1, &rect);
+        }
+
+        vkCmdEndRendering(commands);
+        Transition(commands, image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    }
+
+    SunMapsView view;
+
+    private:
+    Test& m_test;
+    std::array<Image, SunMapsView::MOST> m_images;
+};
+
+void CheckSunMaps(Test& test, const Files& files) {
+    const uint32_t lines = s_logLines;
+    Maps maps(test);
+    Scene scene(test, MakePrograms(files));
+    Wall& wall = scene.AddWall();
+    const auto layer = [&](uint32_t number, uint32_t x, uint32_t y) {
+        wall.Show(SUN, static_cast<float>(number));
+        return scene.Show(wall, x, y).red;
+    };
+    const auto isNear = [](int32_t value, int32_t wanted) {
+        if (std::abs(value - wanted) > 1) {
+            printf("  %d, not %d\n", value, wanted);
+        }
+
+        return std::abs(value - wanted) <= 1;
+    };
+    scene.m_picture.ways.shadowMaps = true;
+    maps.Fill(0, std::array{ Maps::Box{ { { 16, 16 }, { 16, 16 } }, 0.25f } });
+    maps.Fill(1, std::array{ Maps::Box{ { { 48, 48 }, { 8, 8 } }, 0.6f }, Maps::Box{ { { 36, 36 }, { 4, 4 } }, 0.6f } });
+    maps.Fill(3, std::array{ Maps::Box{ { { 0, 0 }, { SIDE, SIDE } }, 0.3f } });
+    scene.m_picture.sun = maps.view;
+    layer(0, 0, 0);
+    // The programs that join the maps are made by a thread.
+    const Clock::time_point start = Clock::now();
+
+    while (!scene.m_buildings.Sun().Shadows(scene.m_picture.frame.frame).count && MillisecondsSince(start) < 20000.0) {
+        layer(0, 0, 0);
+    }
+
+    const bool own = isNear(layer(0, 20, 20), 64) && isNear(layer(0, 40, 20), 255) && isNear(layer(0, 42, 42), 255) && isNear(layer(1, 50, 50), 153) && isNear(layer(1, 38, 38), 153) && isNear(layer(3, 10, 32), 77);
+    // A quarter of the first map is there at half the size, at the depth it has there.
+    const bool others = isNear(layer(1, 24, 24), 96) && isNear(layer(1, 31, 31), 96) && isNear(layer(1, 23, 24), 255) && isNear(layer(1, 24, 32), 255) && isNear(layer(2, 37, 37), 134) && isNear(layer(2, 30, 30), 120);
+    Expect(own && others && s_logLines == lines, "each map of the sun has what those before it hold, where they hold it and as deep");
+    Expect(isNear(layer(3, 0, 32), 255) && isNear(layer(3, SIDE - 1, 5), 255) && isNear(layer(3, 7, 0), 255) && isNear(layer(3, 1, SIDE - 1), 255), "past the last one nothing is in the shadow");
+
+    const uint64_t texels = scene.m_buildings.Sun().Texels();
+    layer(1, 24, 24);
+    const bool still = scene.m_buildings.Sun().Texels() == texels;
+    maps.Fill(0, std::array{ Maps::Box{ { { 0, 0 }, { 4, 4 } }, 0.25f } });
+    const bool moved = isNear(layer(1, 24, 24), 255) && isNear(layer(1, 17, 17), 96) && isNear(layer(1, 50, 50), 153) && isNear(layer(2, 30, 30), 255) && isNear(layer(2, 37, 37), 134);
+    const uint64_t drawn = scene.m_buildings.Sun().Texels() - texels;
+    printf("  %.2f maps were copied or drawn for a change in the first\n", static_cast<double>(drawn) / (SIDE * SIDE));
+    Expect(still && moved && drawn < SIDE * SIDE * 2, "a map is made again where one of them was drawn, and only then");
+
+    scene.m_picture.sun.isFirstForMoving = true;
+    maps.Fill(0, {});
+    Expect(isNear(layer(0, 42, 42), 178) && isNear(layer(0, 30, 42), 255), "a first map for what moves alone has what the second one holds");
+    scene.m_picture.sun.count = 1;
+    maps.Fill(0, std::array{ Maps::Box{ { { 0, 0 }, { SIDE, SIDE } }, 0.25f } });
+    Expect(isNear(layer(0, 32, 32), 64) && isNear(layer(0, 0, 32), 255), "one map alone is there too");
+
+    // The camera looks along the light, one yard before the ground.
+    Modern::Frame& frame = scene.m_picture.frame.frame;
+    SetPerspective(frame);
+    scene.m_picture.sun = maps.view;
+    scene.Prepare(std::array{ &wall });
+    const Modern::BuildingShadows shadows = scene.m_buildings.Sun().Shadows(frame);
+    bool farthest = shadows.count == 4;
+
+    for (uint32_t i = 0; i < shadows.count; i++) {
+        // The angle has as many yards aside as ahead.
+        farthest &= std::abs(shadows.maps[i].farthest - Maps::RADII[i]) < Maps::RADII[i] * 0.11f && shadows.maps[i].farthest < Maps::RADII[i];
+    }
+
+    test.frames.Submit();
+    Expect(farthest, "a map is read as far as all of the view is in it");
+}
+
 void CheckBlends(Test& test, const Files& files) {
     Scene scene(test, MakePrograms(files));
     Wall& wall = scene.AddWall();
@@ -642,6 +902,99 @@ void CheckRefused(Test& test, const Files& files) {
 }
 #endif
 
+/// The programs of the player with a lamp and with a map of the sun.
+void CheckFolderLight(Test& test, const Files& files) {
+    Maps maps(test);
+    Scene scene(test, MakePrograms(files));
+    Modern::Frame& frame = scene.m_picture.frame.frame;
+    SetPerspective(frame);
+    // The wall fills the picture.
+    frame.groundToView.m[14] = 1.0f;
+    frame.light.skyAmbient = frame.light.horizonAmbient = frame.light.groundAmbient = { 0.2f, 0.2f, 0.2f };
+    SamplerDesc sampler;
+    sampler.compare = true;
+    scene.m_picture.frame.shadowSampler = test.bindless.Sampler(sampler);
+    const uint32_t picture = scene.AddImage({ 200, 200, 200 }, { 200, 200, 200 });
+    Wall& wall = scene.AddWall();
+    wall.material.pictures.fill(picture);
+    wall.item.isOutside = true;
+    const auto at = [&](uint32_t x) { return scene.Show(wall, x, SIDE / 2).red; };
+    const int32_t dark = at(SIDE / 2);
+    Modern::BuildingLamp lamp;
+    lamp.place = { 0.0f, 0.0f, 0.5f };
+    lamp.colour = { 0.5f, 0.5f, 0.5f };
+    lamp.end = 1.0f;
+    scene.m_picture.lamps = std::span(&lamp, 1);
+    const int32_t under = at(SIDE / 2);
+    const int32_t beside = scene.At(2, 2).red;
+    lamp.end = 3.0f;
+    at(SIDE / 2);
+    const int32_t wide = scene.At(SIDE / 8, SIDE / 2).red;
+    lamp.cone = true;
+    lamp.outerAngle = 0.5f;
+    const int32_t inside = at(SIDE / 2);
+    const int32_t outside = scene.At(SIDE / 8, SIDE / 2).red;
+    Expect(wide > dark + 10 && inside > dark + 30 && outside == dark, "a lamp with a cone lights what is in it alone");
+    scene.m_picture.quality.localLights = false;
+    const int32_t off = at(SIDE / 2);
+    printf("  a wall %d, under a lamp %d, beside it %d, without lamps %d\n", dark, under, beside, off);
+    Expect(under > dark + 30 && beside == dark && off == dark, "a lamp lights the wall it reaches, and not without lamps in the quality");
+
+    scene.m_picture.quality = {};
+    scene.m_picture.lamps = {};
+    frame.light.sunDirection = { 0.0f, 0.0f, -1.0f };
+    frame.light.sunColour = { 0.4f, 0.4f, 0.4f };
+    const int32_t sunny = at(SIDE / 2);
+    // The left half of the wall is behind something.
+    maps.Fill(1, std::array{ Maps::Box{ { { 0, 0 }, { SIDE / 2, SIDE } }, 0.52f } });
+    scene.m_picture.ways.shadowMaps = true;
+    scene.m_picture.sun = maps.view;
+    const Clock::time_point start = Clock::now();
+    maps.view.toMap[1].m[14] = 0.55f;
+    scene.m_picture.sun = maps.view;
+    at(0);
+
+    while (!scene.m_buildings.Sun().Shadows(frame).count && MillisecondsSince(start) < 20000.0) {
+        at(0);
+    }
+
+    const int32_t left = at(SIDE / 4);
+    const int32_t right = scene.At(SIDE * 3 / 4, SIDE / 2).red;
+    scene.m_picture.quality.shadows = false;
+    const int32_t without = at(SIDE / 4);
+    wall.item.isOutside = false;
+    scene.m_picture.quality.shadows = true;
+    const int32_t room = at(SIDE / 4);
+    printf("  in the sun %d, in the shadow %d and beside it %d, without shadows %d; in a room %d\n", sunny, left, right, without, room);
+    // The programs let a twentieth of the sun through at most.
+    Expect(sunny > dark + 30 && left >= dark && left < dark + (sunny - dark) / 8 && right == sunny && without == sunny, "what the maps hold keeps the sun from a wall, and not without shadows in the quality");
+}
+
+/// The programs of the player with a fog that is a straight line between two distances.
+void CheckFolderFog(Test& test, const Files& files) {
+    Scene scene(test, MakePrograms(files));
+    SetPerspective(scene.m_picture.frame.frame);
+    scene.m_picture.frame.frame.groundToView.m[14] = 1.0f;
+    Modern::Fog fog;
+    fog.older = true;
+    fog.start = 0.5f;
+    fog.end = 2.0f;
+    scene.m_picture.frame.frame.fogs = std::span(&fog, 1);
+    Wall& wall = scene.AddWall();
+    wall.material.pictures.fill(scene.AddImage({ 200, 200, 200 }, { 200, 200, 200 }));
+    wall.material.unlit = true;
+    const int32_t middle = scene.Show(wall).red;
+    const int32_t corner = scene.At(1, 1).red;
+    // The corner is as deep as the middle and farther from the eye: a fog that starts as much nearer is the same in the middle.
+    const float aside = 1.0f - 3.0f / static_cast<float>(SIDE);
+    const float farther = std::sqrt(1.0f + 2.0f * aside * aside) - 1.0f;
+    fog.start -= farther;
+    fog.end -= farther;
+    const int32_t wanted = scene.Show(wall).red;
+    printf("  behind a fog the middle is %d and the corner %d; by its distance from the eye it would be %d, by its depth %d\n", middle, corner, wanted, middle);
+    Expect(corner < middle - 20 && std::abs(corner - wanted) <= 1, "the fog of the player's programs is that of the distance from the eye");
+}
+
 /// Every program of the player that a building may choose, with a wall of every shader.
 void CheckFolder(Test& test, const Files& files) {
     const uint32_t lines = s_logLines;
@@ -722,6 +1075,9 @@ void CheckBuildings(Test& test, const char* folder) {
     CheckNoFiles(test, files.at(vertexName));
     CheckVertices(test, files);
     CheckPictures(test, files);
+    CheckLampCells();
+    CheckLamps(test, files);
+    CheckSunMaps(test, files);
     CheckBlends(test, files);
     CheckWrites(test, files);
 #ifdef WOWDECOMP_DEBUG_FEATURES
@@ -733,5 +1089,8 @@ void CheckBuildings(Test& test, const char* folder) {
         return;
     }
 
-    CheckFolder(test, { { vertexName, ModernProgramsTest::ReadFile(fs::path(folder) / vertexName) }, { pixelName, ModernProgramsTest::ReadFile(fs::path(folder) / pixelName) } });
+    const Files players = { { vertexName, ModernProgramsTest::ReadFile(fs::path(folder) / vertexName) }, { pixelName, ModernProgramsTest::ReadFile(fs::path(folder) / pixelName) } };
+    CheckFolderLight(test, players);
+    CheckFolderFog(test, players);
+    CheckFolder(test, players);
 }

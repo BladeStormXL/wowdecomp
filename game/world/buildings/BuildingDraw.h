@@ -94,7 +94,7 @@ void DrawSeenThrough();
 /** For the tools: false has the client's own programs draw the newer buildings too, as far as they can. */
 void SetEnabled(bool enabled);
 
-/** For the tools: true has the programs of the player's files draw all they can. They have no shadow and no lamps yet. */
+/** For the tools: false leaves the programs of the player's files out. */
 void UsePlayersPrograms(bool use);
 
 } // namespace BuildingDraw
