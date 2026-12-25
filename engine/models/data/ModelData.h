@@ -505,6 +505,10 @@ struct ModelEmitter {
     uint8_t textureCount = 1;
     uint8_t blend = 0;
     uint8_t emitterType = 0;
+    /// It comes from a newer file: the particle programs of the player's files draw it, and nothing else does.
+    bool newer = false;
+    /// The file gave extraZSource, colorScale and alphaScale: the first stands for the z source of the record.
+    bool hasExtras = false;
     uint16_t color = 0;
     /// The scale of the second and of the third texture: a fixed point number, 2 bits then 5.
     uint8_t textureScale[2] = {};

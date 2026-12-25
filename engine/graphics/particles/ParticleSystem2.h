@@ -131,6 +131,16 @@ class CParticleEmitter2 {
         C3Vector m_normalValue; // The same for all. A static in the original.
     };
 
+    /** What a drawn particle was when its corners were written, for who draws it with more than the corners hold. */
+    struct ParticleSource {
+        float age;
+        /// Its age to its life, 0 to 1.
+        float lifeShare;
+        uint16_t seed;
+        /// How many corners it wrote.
+        uint16_t corners;
+    };
+
     /** From the space of the particles to the view. Statics in the original. */
     struct ParticleXform {
         C44Matrix m_particle;
@@ -202,6 +212,9 @@ class CParticleEmitter2 {
     float m_textureCellWidth;
     float m_textureCellHeight;
     uint32_t m_priorityPlane;
+    /// What the file says of it, for an emitter of a newer file; null for any other. Its particles are drawn by the particle
+    /// programs of the player's files and by nothing else.
+    const ModelEmitter* m_fileEmitter = nullptr;
     uint32_t m_renderedParticles;
     PARTICLE_EMITTER_TYPE m_emitterType;
     CRndSeed m_random;
@@ -283,7 +296,7 @@ class CParticleEmitter2 {
     CParticleEmitter2(const CParticleEmitter2& source, int32_t copyParticles);
     CParticleEmitter2* AddRef();
     bool BeginRender(uint32_t first);
-    void BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const ParticleXform& xform, CSortableParticleRecord* records);
+    void BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const ParticleXform& xform, CSortableParticleRecord* records, ParticleSource* sources = nullptr);
     int32_t BuildVertex(const CParticle2& particle, const ParticleXform& xform, ParticleVertex& vertex);
     void ChangeFrameOfReference(const C44Matrix* matrix);
     void CreateChildEmittersFromModel(CM2Scene* scene, const char* name);
@@ -329,7 +342,7 @@ class CParticleEmitter2 {
     void Update(float deltaTime, const C44Matrix& transform, const C3Vector& viewPos, const C44Matrix* frameOfReference);
     int32_t UpdateLiveParticle(float deltaTime, CParticle2* particle, uint32_t index);
     void WriteParticles(const ParticleXform& xform, GxVk::ParticleGpu* target, CSortableParticleRecord* records);
-    uint32_t WriteVertices(const C44Matrix* frameOfReference, const C44Matrix& view, void* buffer, CSortableParticleRecord* records);
+    uint32_t WriteVertices(const C44Matrix* frameOfReference, const C44Matrix& view, void* buffer, CSortableParticleRecord* records, ParticleSource* sources = nullptr);
 
     // Runtime m_flags only; distinct from material, batch and M2 file flags.
     // UNKNOWN bits preserve verified update markers/render exclusion without

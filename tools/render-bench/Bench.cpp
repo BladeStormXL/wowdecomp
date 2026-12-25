@@ -22,6 +22,7 @@
 #include "engine/graphics/device/ModelRenderer.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/ModelFileParticles.h"
 #include "engine/models/ModelFilePrograms.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
@@ -164,7 +165,9 @@ static const char USAGE[] =
     "  -decals 1          circles of selected units and footprints on the ground ahead of the camera of each scene\n"
     "  -players-buildings 0  the programs of the newer client never draw the newer buildings\n"
     "  -players-models 0  nor the newer models; 2: they are taken and every draw of theirs fails, as without memory\n"
+    "  -players-particles 0  nor the particles of the newer models\n"
     "  -fade <share>      every model of the world is faded to this share, 0 to 1\n"
+    "  -fade-far <share>  every model of the maps is faded to this share as by its distance: its particles too\n"
     "  -own-ground 1      our own programs draw the ground of the newer maps, whatever files of the newer client there are\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
@@ -392,8 +395,11 @@ struct Options {
     bool ownGround = false;
     bool playersBuildings = true;
     int32_t playersModels = 1;
+    bool playersParticles = true;
     /// The alpha every model of the world is given.
     float fade = 1.0f;
+    /// The same for the models of the maps, by the fade of their distance.
+    float fadeFar = 1.0f;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -452,6 +458,8 @@ static ScreenPassUse s_passes;
 
 /// The newer models of the last frame: the draws of its three passes, and when the count of those that wait last changed.
 static ModelFilePrograms::Counts s_models;
+/// The particles of the newer models of the last frame.
+static ModelFileParticles::Counts s_particles;
 static uint32_t s_modelsLate;
 static double s_modelsSince;
 static double s_unreadyStart;
@@ -626,6 +634,11 @@ static void WriteResults(const Scene& scene) {
     if (s_models.draws || s_models.left || s_models.late) {
         printf("; models: %u draws by the player's programs for %u batches, %u batches left, %u models wait, %llu bytes written", s_models.draws, s_models.elements, s_models.left, s_models.late,
             static_cast<unsigned long long>(g_theGxDevicePtr->Models() ? g_theGxDevicePtr->Models()->Counts().bytes : 0));
+    }
+
+    if (s_particles.emitters || s_particles.withoutQuads) {
+        printf("; particles: %u emitters of the newer models, %u drawn by the player's programs with %u particles, %u lit by a room, %u wait, %u without programs, %u without a texture, %u of another blend, %u with neither a head nor a tail", s_particles.emitters, s_particles.drawn,
+            s_particles.particles, s_particles.roomLit, s_particles.late, s_particles.refused, s_particles.noTexture, s_particles.otherBlend, s_particles.withoutQuads);
     }
 
     if (s_buildings.drawn || s_buildings.loading || s_buildings.refused || s_buildings.notReady) {
@@ -883,6 +896,7 @@ static void OpenScene() {
     BuildingDraw::UsePlayersPrograms(s_options.playersBuildings);
     ModelFilePrograms::SetEnabled(s_options.playersModels != 0);
     ModelFilePrograms::SetFailing(s_options.playersModels == 2);
+    ModelFileParticles::SetEnabled(s_options.playersParticles);
     WorldSetPortals(s_options.portals);
     WorldSetDecals(s_options.decals != 0);
     WorldSetOwnGround(s_options.ownGround);
@@ -1338,10 +1352,22 @@ void __wrap__Z14GxScenePresentv() {
     s_buildings = s_options.playersBuildings && g_theGxDevicePtr->Buildings() ? g_theGxDevicePtr->Buildings()->Counts() : BuildingCounts();
     s_passes = g_theGxDevicePtr->ScreenPasses() ? g_theGxDevicePtr->ScreenPasses()->Use() : ScreenPassUse();
     s_models = ModelFilePrograms::FrameCounts();
+    s_particles = ModelFileParticles::FrameCounts();
 
     if (s_options.fade < 1.0f && World::s_m2Scene) {
         for (CM2Model* model = World::s_m2Scene->m_modelList; model; model = model->m_sceneNext) {
             model->SetBaseAlpha(s_options.fade);
+        }
+    }
+
+    if (s_options.fadeFar < 1.0f) {
+        // A range that no distance matters for.
+        constexpr float RANGE = 1.0e8f;
+
+        for (uint32_t level = 0; level < 5; level++) {
+            CWorldScene::s_fadeRangeDefault[level] = RANGE;
+            CWorldScene::s_fadeDistMin[level] = (s_options.fadeFar - 1.0f) * RANGE;
+            CWorldScene::s_fadeDistMinSqr[level] = 0.0f;
         }
     }
 
@@ -2186,6 +2212,10 @@ static int Run(int argc, char** argv) {
             s_options.playersBuildings = atoi(value) != 0;
         } else if (option == "-players-models") {
             s_options.playersModels = atoi(value);
+        } else if (option == "-players-particles") {
+            s_options.playersParticles = atoi(value) != 0;
+        } else if (option == "-fade-far") {
+            s_options.fadeFar = std::clamp(static_cast<float>(atof(value)), 0.0f, 1.0f);
         } else if (option == "-fade") {
             s_options.fade = std::clamp(static_cast<float>(atof(value)), 0.0f, 1.0f);
         } else if (option == "-own-ground") {

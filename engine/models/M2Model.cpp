@@ -30,6 +30,7 @@
 #include "engine/models/M2ModelLight.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/ModelDraws.h"
+#include "engine/models/ModelFileParticles.h"
 #include "engine/models/ModelGeometry.h"
 #include "engine/models/ModelMaterials.h"
 #include "engine/models/data/ModelTracks.h"
@@ -4143,7 +4144,8 @@ void CM2Model::AnimateParticleEmitter(uint32_t index) {
             emitter->SetLongitude(particle->m_longitudeTrack.m_currentValue);
         }
 
-        if (tracks.Moves(emitterData.gravity)) {
+        // A packed gravity is no number that the keys can be mixed as: it stays at its first key.
+        if (tracks.Moves(emitterData.gravity) && !(emitterData.newer && (emitterData.flags & ModelEmitter::F_PACKED_GRAVITY))) {
             emitter->m_particle.gravity = particle->m_gravityTrack.m_currentValue;
         }
 
@@ -4159,7 +4161,7 @@ void CM2Model::AnimateParticleEmitter(uint32_t index) {
             emitter->SetHeight(particle->m_lengthTrack.m_currentValue);
         }
 
-        if (tracks.Moves(emitterData.zSource)) {
+        if (tracks.Moves(emitterData.zSource) && !emitterData.hasExtras) {
             emitter->SetZsource(particle->m_zsourceTrack.m_currentValue);
         }
 
@@ -5720,7 +5722,7 @@ int32_t CM2Model::InitializeLoaded() {
             }
 
             if (const float* gravity = FirstKey(particleData.gravity)) {
-                emitter->m_particle.gravity = *gravity;
+                emitter->m_particle.gravity = ModelFileParticles::Gravity(particleData, *gravity);
             }
 
             if (const float* life = FirstKey(particleData.life)) {
@@ -5739,6 +5741,15 @@ int32_t CM2Model::InitializeLoaded() {
 
             if (const float* zSource = FirstKey(particleData.zSource)) {
                 emitter->SetZsource(*zSource);
+            }
+
+            // The extras of a newer file give the z source, and its record a number that is none.
+            if (particleData.hasExtras) {
+                emitter->SetZsource(particleData.extraZSource);
+            }
+
+            if (particleData.newer) {
+                emitter->m_fileEmitter = &particleData;
             }
 
             const uint32_t particleFlags = particleData.flags;
@@ -5835,6 +5846,16 @@ int32_t CM2Model::InitializeLoaded() {
                 case M2PARTICLEBLEND_MOD2X:
                     material.blendMode = GxBlend_Mod2x;
                     material.flags &= ~CParticleMat::FLAGS::DEPTH_WRITE;
+                    break;
+
+                default:
+                    // A newer file has more blends than the game. None of them writes depth: their particles go with the blended ones,
+                    // and no sum: the order of the scene is kept for them.
+                    if (particleData.newer) {
+                        material.blendMode = GxBlend_Alpha;
+                        material.flags &= ~CParticleMat::FLAGS::DEPTH_WRITE;
+                    }
+
                     break;
             }
 

@@ -27,8 +27,6 @@ CM2ModelHeap* g_modelPool;
 
 static CM2Cache s_cache;
 
-static float s_randomTable[128];
-
 void CM2Cache::ClearSharedHash() {
     for (uint32_t i = 0; i < sizeof(this->m_shared) / sizeof(this->m_shared[0]); i++) {
         CM2Shared* shared = this->m_shared[i];
@@ -142,9 +140,9 @@ int32_t CM2Cache::Initialize(uint32_t flags) {
     uint32_t high = rand() << 16;
     CRndSeed seed(high | static_cast<uint16_t>(rand()));
 
-    for (uint32_t i = 0; i < sizeof(s_randomTable) / sizeof(s_randomTable[0]); i++) {
-        uint32_t bits = (CRandom::uint32_(seed) & rmant) | rexp;
-        s_randomTable[i] = *reinterpret_cast<float*>(&bits) - 1.0f;
+    // The random numbers of the twinkle: the particles of every model read them.
+    for (float& number : CParticleEmitter2::s_rndTable) {
+        number = CRandom::ufloat_(seed);
     }
 
     CParticleEmitter2::Init();

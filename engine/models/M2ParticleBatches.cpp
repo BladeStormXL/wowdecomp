@@ -298,7 +298,8 @@ uint32_t CM2ParticleBatches::Write(CM2Scene* scene, M2Element* elements, const u
             continue;
         }
 
-        if (element->m_type != M2_ELEMENT_PARTICLE) {
+        // The particles of a newer file are not drawn here.
+        if (element->m_type != M2_ELEMENT_PARTICLE || (element->m_flags & M2Element::FLAGS::FILE_PARTICLES)) {
             continue;
         }
 
