@@ -15,6 +15,7 @@
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/UnitAuras.h"
 #include "game/entities/units/UnitCast.h"
+#include "game/entities/units/UnitNamePlate.h"
 #include "game/spells/SpellEnums.h"
 #include "game/spells/SpellTable.h"
 #include "game/data/records/SpellVisualKitRec.h"
@@ -440,7 +441,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     int32_t m_awaitingEndAnimId;
     int32_t unknown_0B94;
     ATTACKROUNDINFO m_lastAttackRound;
-    CGNamePlateFrame* m_namePlateFrame;
+    UnitNamePlate* m_namePlate; // Port: what it keeps for its name plate, null while it shows none
     CGChatBubbleFrame* m_chatBubble;
     WOWGUID m_masterLooter;
     WOWGUID m_looter;
@@ -922,6 +923,12 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     BOOL ShouldShowNamePlate(CGWorldFrame* worldFrame, C3Vector* position);
     void UpdateCritterDisplay();
     void CheckApplyPeriodicClientTriggers();
+    /** The frame of its name plate, null while it shows none. */
+    CGNamePlateFrame* GetNamePlateFrame() const {
+        return this->m_namePlate ? this->m_namePlate->m_frame : nullptr;
+    }
+    void MakeNamePlate(CGNamePlateFrame* frame);
+    void ReleaseNamePlate();
     void DestroyNamePlate();
     void NamePlateUpdateRaidTarget();
     void UpdateUnitNameText();

@@ -77,7 +77,7 @@ CImVector ColorOfColumn(uint32_t value) {
     return Pack(static_cast<uint8_t>(value >> 16), static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value));
 }
 
-/** The rows around a time, and how far the time is from the first to the second. */
+/** The rows around a time, and how far the time is from the first to the second, from 0 to 1. */
 struct Around {
     const LightDataRow* before;
     const LightDataRow* after;
@@ -108,7 +108,8 @@ Around RowsAround(std::span<const Stamp> stamps, float time) {
         const float to = static_cast<float>(after->time);
         const float span = to > from ? to - from : to + HALF_MINUTES_OF_A_DAY - from;
         const float elapsed = time >= from ? time - from : time + HALF_MINUTES_OF_A_DAY - from;
-        around.t = span > 0.0f ? elapsed / span : 0.0f;
+        // Nothing keeps a file from giving a row a time past the end of the day, and the time asked is then before both.
+        around.t = span > 0.0f ? std::clamp(elapsed / span, 0.0f, 1.0f) : 0.0f;
     }
 
     return around;
@@ -195,16 +196,30 @@ constexpr ColorColumn FILES[] = {
 
 constexpr uint32_t COLOR_PARTS = 0x00FFFFFF;
 
+/** The columns that are held at the value of one row when the other has 0. */
+constexpr uint64_t NOT_MIXED_WITH_ZERO = Column::ZERO_IS_NOT_GIVEN | Column::ZERO_IS_NO_SHAPE;
+
 /** The columns of LightData at a time, and which of them the rows give: see LightCover. */
 struct Mixed {
     LightDataRow row;
     uint64_t given = 0;
 };
 
+/** What four zeros stand for in the coefficients by height: the straight line over the band of the scaler. */
+constexpr float STRAIGHT_LINE[4] = { 0.0f, 0.0f, 1.0f, 0.0f };
+
+/** Whether a list of coefficients makes a curve: four zeros make none. */
+bool HasCurve(const float (&list)[4]) {
+    return std::any_of(std::begin(list), std::end(list), [](float number) { return number != 0.0f; });
+}
+
 /**
  * A column where 0 says "not given" is mixed only when both rows give it. When one row leaves it out the value is
  * that of the other row, for the whole of the time between the two: a colour never fades to a black that no row
- * means, and a distance never shrinks to nothing.
+ * means, and a distance never shrinks to nothing. The numbers that make a shape together are held together, so the
+ * shape stays one that a row has: the height with its scaler, and the four of a list. The coefficients by height are
+ * mixed all the same, a row without them having the straight line. The density by height is mixed with a 0 as well,
+ * so that fog fades towards a row that has none.
  */
 Mixed MixRows(const Around& rows, float time) {
     const LightDataRow& before = *rows.before;
@@ -222,7 +237,7 @@ Mixed MixRows(const Around& rows, float time) {
         const uint32_t to = after.*column.member;
         const bool hasFrom = (from & COLOR_PARTS) != 0, hasTo = (to & COLOR_PARTS) != 0;
         mixed.given |= hasFrom || hasTo ? column.bit : 0;
-        mixed.row.*column.member = (column.bit & Column::ZERO_IS_NOT_GIVEN) && hasFrom != hasTo ? (hasFrom ? from : to) : MixColor(from, to, rows.t);
+        mixed.row.*column.member = (column.bit & NOT_MIXED_WITH_ZERO) && hasFrom != hasTo ? (hasFrom ? from : to) : MixColor(from, to, rows.t);
     }
 
     for (const NumberColumn& column : NUMBERS) {
@@ -230,15 +245,23 @@ Mixed MixRows(const Around& rows, float time) {
         const float to = after.*column.member;
         const bool hasFrom = from != 0.0f, hasTo = to != 0.0f;
         mixed.given |= hasFrom || hasTo ? column.bit : 0;
-        mixed.row.*column.member = (column.bit & Column::ZERO_IS_NOT_GIVEN) && hasFrom != hasTo ? (hasFrom ? from : to) : Mix(from, to, rows.t);
+        mixed.row.*column.member = (column.bit & NOT_MIXED_WITH_ZERO) && hasFrom != hasTo ? (hasFrom ? from : to) : Mix(from, to, rows.t);
+    }
+
+    // The scaler was held above; its height is that of the same row, a 0 too.
+    if ((before.fogHeightScaler != 0.0f) != (after.fogHeightScaler != 0.0f)) {
+        mixed.row.fogHeight = before.fogHeightScaler != 0.0f ? before.fogHeight : after.fogHeight;
     }
 
     for (const ListColumn& column : LISTS) {
+        const bool hasFrom = HasCurve(before.*column.member), hasTo = HasCurve(after.*column.member);
+        mixed.given |= hasFrom || hasTo ? column.bit : 0;
+        const bool line = column.bit == Column::FOG_HEIGHT_COEFFICIENTS && hasFrom != hasTo;
+
         for (uint32_t i = 0; i < 4; i++) {
-            const float from = (before.*column.member)[i];
-            const float to = (after.*column.member)[i];
-            mixed.given |= from != 0.0f || to != 0.0f ? column.bit : 0;
-            (mixed.row.*column.member)[i] = Mix(from, to, rows.t);
+            const float from = line && !hasFrom ? STRAIGHT_LINE[i] : (before.*column.member)[i];
+            const float to = line && !hasTo ? STRAIGHT_LINE[i] : (after.*column.member)[i];
+            (mixed.row.*column.member)[i] = (column.bit & NOT_MIXED_WITH_ZERO) && hasFrom != hasTo ? (hasFrom ? from : to) : Mix(from, to, rows.t);
         }
     }
 
@@ -510,6 +533,12 @@ void DayNight::SkyboxModel(const LightSkyboxRow& skybox, char* out, size_t outSi
 
 uint64_t DayNight::GivenColumns(const LightDataRow& row) {
     return MixRows({ &row, &row, 0.0f }, static_cast<float>(row.time & 0xFFFF)).given;
+}
+
+LightDataRow DayNight::ColumnsBetween(const LightDataRow& before, const LightDataRow& after, float t, uint64_t& given) {
+    const Mixed mixed = MixRows({ &before, &after, t }, static_cast<float>(before.time & 0xFFFF));
+    given = mixed.given;
+    return mixed.row;
 }
 
 uint32_t DayNight::LightCoversAt(const C3Vector& place, int32_t time, bool underWater, LightCover* out, uint32_t max) {

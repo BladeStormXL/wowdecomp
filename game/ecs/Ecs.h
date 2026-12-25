@@ -55,8 +55,9 @@ namespace Ecs {
      * released or when the entity dies, after the destructors of the object.
      */
     enum Box : uint32_t {
-        BOX_AURAS, // the aura slots of a unit and what is sorted from them
-        BOX_CAST,  // the cast and the channel a unit shows
+        BOX_AURAS,      // the aura slots of a unit and what is sorted from them
+        BOX_CAST,       // the cast and the channel a unit shows
+        BOX_NAME_PLATE, // what a unit keeps for its name plate
         NUM_BOXES
     };
 
