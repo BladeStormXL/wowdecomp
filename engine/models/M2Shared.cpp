@@ -206,123 +206,14 @@ static void ConvertTextureComboEntry(TextureComboList* list, int32_t adjust, uin
     list->m_data[index + 1] = second;
 }
 
-int32_t CM2Shared::SetIndices() {
-    if (!this->m_indexPool) {
-        this->m_indexPool = g_theGxDevicePtr->PoolCreate(GxPoolTarget_Index, GxPoolUsage_Dynamic, sizeof(uint16_t) * this->m_skinData->indices.count, GxPoolHintBit_Unk1, this->m_fileNameWithoutPath);
-        this->m_indexBuf = g_theGxDevicePtr->BufCreate(this->m_indexPool, sizeof(uint16_t), this->m_skinData->indices.count, 0);
-
-        if (!this->m_indexPool || !this->m_indexBuf) {
-            return 0;
-        }
+bool CM2Shared::SetBuffers() {
+    if (!this->m_geometry || !this->m_geometry->FillBuffers()) {
+        return false;
     }
 
-    if (!this->m_indexBuf->m_hasData || !this->m_indexBuf->m_valid) {
-        uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(this->m_indexBuf));
-
-        if (!indices) {
-            return 0;
-        }
-
-        int32_t sharedVertices = this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS;
-        uint32_t indexStart = 0;
-
-        for (uint32_t i = 0; i < this->m_skinData->skinSections.count; i++) {
-            M2SkinSection* section = &this->m_skinSections[i];
-            uint32_t start = this->m_skinData->skinSections[i].indexStart;
-            uint16_t offset = sharedVertices ? 0 : static_cast<uint16_t>(-section->vertexStart);
-
-            for (uint32_t j = 0; j < section->indexCount; j++) {
-                indices[j] = offset + this->m_skinData->indices[start + j];
-            }
-
-            indices += section->indexCount;
-            section->indexStart = static_cast<uint16_t>(indexStart);
-            indexStart += section->indexCount;
-        }
-
-        CGxBuf* buf = this->m_indexBuf;
-        g_theGxDevicePtr->BufUnlock(buf, 0);
-        buf->m_hasData = 1;
-    }
-
-    g_theGxDevicePtr->PrimIndexPtr(this->m_indexBuf);
-
-    return 1;
-}
-
-int32_t CM2Shared::SetVertices(uint32_t texCoordIndex) {
-    if (!this->m_vertexPool) {
-        this->m_vertexPool = g_theGxDevicePtr->PoolCreate(GxPoolTarget_Vertex, GxPoolUsage_Static, sizeof(M2Vertex) * this->m_skinData->vertices.count, GxPoolHintBit_Unk1, this->m_fileNameWithoutPath);
-        this->m_vertexBuf = g_theGxDevicePtr->BufCreate(this->m_vertexPool, sizeof(M2Vertex), this->m_skinData->vertices.count, 0);
-
-        if (!this->m_vertexPool || !this->m_vertexBuf) {
-            return 0;
-        }
-    }
-
-    if (!CShaderEffect::s_enableShaders) {
-        if (!this->m_vertexBuf->m_hasData || !this->m_vertexBuf->m_valid) {
-            M2VertexPNT2* vertices = reinterpret_cast<M2VertexPNT2*>(g_theGxDevicePtr->BufLock(this->m_vertexBuf));
-
-            if (!vertices) {
-                return 0;
-            }
-
-            for (uint32_t i = 0; i < this->m_skinData->skinSections.count; i++) {
-                M2SkinSection* section = &this->m_skinData->skinSections[i];
-                uint32_t end = section->vertexStart + section->vertexCount;
-
-                for (uint32_t j = section->vertexStart; j < end; j++) {
-                    M2Vertex* source = &this->m_data->vertices[this->m_skinData->vertices[j]];
-                    M2VertexPNT2* vertex = &vertices[j];
-                    vertex->m_position = source->m_position;
-                    vertex->m_normal = source->m_normal;
-                    vertex->m_texcoord[0] = source->m_texcoord[texCoordIndex];
-                    vertex->m_texcoord[1] = source->m_texcoord[texCoordIndex == 0];
-                }
-            }
-
-            CGxBuf* buf = this->m_vertexBuf;
-            g_theGxDevicePtr->BufUnlock(buf, 0);
-            buf->m_hasData = 1;
-        }
-
-        GxPrimVertexPtr(this->m_vertexBuf, GxVBF_PNT2);
-
-        return 1;
-    }
-
-    if (!this->m_vertexBuf->m_hasData || !this->m_vertexBuf->m_valid) {
-        M2Vertex* vertices = reinterpret_cast<M2Vertex*>(g_theGxDevicePtr->BufLock(this->m_vertexBuf));
-
-        if (!vertices) {
-            return 0;
-        }
-
-        for (uint32_t i = 0; i < this->m_skinData->skinSections.count; i++) {
-            M2SkinSection* section = &this->m_skinData->skinSections[i];
-            uint32_t end = section->vertexStart + section->vertexCount;
-
-            // The skin names a bone by its place in the section's palette, the program by its number in the model. A bone a
-            // vertex has a weight for fits in a byte: M2FindBoneError refused the other files.
-            for (uint32_t j = section->vertexStart; j < end; j++) {
-                memcpy(&vertices[j], &this->m_data->vertices[this->m_skinData->vertices[j]], sizeof(M2Vertex));
-
-                for (uint32_t k = 0; k < 4; k++) {
-                    const uint32_t combo = section->boneComboIndex + this->m_skinData->bones[j].b[k];
-                    vertices[j].m_indices.b[k] = combo < this->m_data->boneCombos.count ? static_cast<uint8_t>(this->m_data->boneCombos[combo]) : 0;
-                }
-            }
-        }
-
-        CGxBuf* buf = this->m_vertexBuf;
-        g_theGxDevicePtr->BufUnlock(buf, 0);
-        buf->m_hasData = 1;
-    }
-
-    GxPrimVertexPtr(this->m_vertexBuf, GxVBF_PBNT2);
-
-    return 1;
+    g_theGxDevicePtr->PrimIndexPtr(this->m_geometry->IndexBuffer());
+    GxPrimVertexPtr(this->m_geometry->VertexBuffer(), GxVBF_PBNT2);
+    return true;
 }
 
 CShaderEffect* CM2Shared::GetEffect(uint32_t textureCount, uint16_t shader, uint16_t textureCoordComboIndex) {
@@ -474,34 +365,8 @@ ModelMaterials& CM2Shared::GetMaterials() {
 }
 
 void CM2Shared::DestroyBuffers() {
-    if (this->m_indexBuf) {
-        CGxBuf* buf = this->m_indexBuf;
-
-        if (buf != g_theGxDevicePtr->BufStream(buf->m_pool->m_target, 0, 0)) {
-            g_theGxDevicePtr->BufDestroy(buf);
-        }
-
-        this->m_indexBuf = nullptr;
-    }
-
-    if (this->m_indexPool) {
-        g_theGxDevicePtr->PoolDestroy(this->m_indexPool);
-        this->m_indexPool = nullptr;
-    }
-
-    if (this->m_vertexBuf) {
-        CGxBuf* buf = this->m_vertexBuf;
-
-        if (buf != g_theGxDevicePtr->BufStream(buf->m_pool->m_target, 0, 0)) {
-            g_theGxDevicePtr->BufDestroy(buf);
-        }
-
-        this->m_vertexBuf = nullptr;
-    }
-
-    if (this->m_vertexPool) {
-        g_theGxDevicePtr->PoolDestroy(this->m_vertexPool);
-        this->m_vertexPool = nullptr;
+    if (this->m_geometry) {
+        this->m_geometry->ReleaseBuffers();
     }
 }
 
@@ -1008,6 +873,14 @@ int32_t CM2Shared::InitializeSkinProfile() {
         memcpy(memory, this->m_skinData->skinSections.Data(), sectionsSize);
     }
 
+    // As the indices of ModelGeometryStore follow one another.
+    uint32_t firstIndex = 0;
+
+    for (uint32_t i = 0; i < skinData->skinSections.count; i++) {
+        this->m_skinSections[i].indexStart = static_cast<uint16_t>(firstIndex);
+        firstIndex += this->m_skinSections[i].indexCount;
+    }
+
     if (this->m_skinData->indices.count) {
         this->m_effects = reinterpret_cast<CShaderEffect**>(&memory[sectionsSize]);
         memset(this->m_effects, 0, sizeof(CShaderEffect*) * this->m_skinData->batches.count);
@@ -1019,70 +892,6 @@ int32_t CM2Shared::InitializeSkinProfile() {
     if (this->m_skinData->indices.count) {
         for (uint32_t i = 0; i < this->m_skinData->batches.count; i++) {
             this->m_effects[i] = this->GetEffect(&this->m_skinData->batches[i]);
-        }
-    }
-
-    if (!(this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS)) {
-        uint32_t count = this->m_skinData->vertices.count;
-        M2Vertex* vertices = new (__FILE__, __LINE__) M2Vertex[count];
-
-        for (uint32_t i = 0; i < this->m_skinData->skinSections.count; i++) {
-            M2SkinSection* section = &this->m_skinData->skinSections[i];
-            uint32_t end = section->vertexStart + section->vertexCount;
-
-            for (uint32_t j = section->vertexStart; j < end; j++) {
-                vertices[j] = this->m_data->vertices[this->m_skinData->vertices[j]];
-
-                for (uint32_t k = 0; k < section->boneInfluences; k++) {
-                    vertices[j].m_indices.b[k] = static_cast<uint8_t>(this->m_data->boneCombos[section->boneComboIndex + this->m_skinData->bones[j].b[k]]);
-                }
-            }
-        }
-
-        for (uint32_t i = 0; i < this->m_skinData->skinSections.count; i++) {
-            this->m_skinSections[i].boneComboIndex = 0;
-            this->m_skinData->skinSections[i].boneComboIndex = 0;
-        }
-
-        for (uint32_t i = 0; i < this->m_data->boneCombos.count; i++) {
-            this->m_data->boneCombos[i] = static_cast<uint16_t>(i);
-        }
-
-        for (uint32_t i = 0; i < this->m_skinData->vertices.count; i++) {
-            this->m_skinData->vertices[i] = static_cast<uint16_t>(i);
-        }
-
-        if (this->m_skinData->vertices.count <= this->m_data->vertices.count) {
-            memcpy(this->m_data->vertices.Data(), vertices, sizeof(M2Vertex) * this->m_skinData->vertices.count);
-            delete[] vertices;
-        } else {
-            this->m_flags |= SHARED_FLAGS::FLAG_OWNS_REORDERED_VERTICES;
-            uint32_t bytes = sizeof(M2Vertex) * this->m_skinData->vertices.count;
-            M2Vertex* buffer = static_cast<M2Vertex*>(OsAllocNear(this->m_data, bytes));
-            memcpy(buffer, vertices, bytes);
-            delete[] vertices;
-            this->m_data->vertices.Set(buffer);
-        }
-
-        this->m_data->vertices.count = this->m_skinData->vertices.count;
-    }
-
-    if (!(this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS)) {
-        for (uint32_t i = 0; i < this->m_skinData->batches.count; i++) {
-            M2Batch* batches = this->m_skinData->batches.Data();
-
-            if (batches[i].m_textureCount > 1) {
-                batches[i - batches[i].m_materialLayer].m_flags |= M2Batch::FLAGS::MULTI_SAMPLE_VERTICES;
-            }
-        }
-
-        for (uint32_t i = 0; i < this->m_skinData->batches.count; i++) {
-            M2Batch* batches = this->m_skinData->batches.Data();
-            uint16_t layer = batches[i].m_materialLayer;
-
-            if (layer && (batches[i - layer].m_flags & M2Batch::FLAGS::MULTI_SAMPLE_VERTICES)) {
-                batches[i].m_flags |= M2Batch::FLAGS::MULTI_SAMPLE_VERTICES;
-            }
         }
     }
 
@@ -1383,10 +1192,6 @@ CM2Shared::CM2Shared(CM2Cache* cache) {
     this->m_skinData = &s_noSkin;
     this->m_textures = nullptr;
     this->m_textureCount = 0;
-    this->m_indexPool = nullptr;
-    this->m_indexBuf = nullptr;
-    this->m_vertexPool = nullptr;
-    this->m_vertexBuf = nullptr;
     this->m_effects = nullptr;
     this->m_skinSections = nullptr;
     this->m_billboardBoneCount = 0;
@@ -1751,11 +1556,6 @@ void CM2Shared::FreeStockData() {
     if (this->m_skinData != &s_noSkin) {
         SIMD::FreeA16(this->m_skinData);
         this->m_skinData = &s_noSkin;
-    }
-
-    if (this->m_flags & SHARED_FLAGS::FLAG_OWNS_REORDERED_VERTICES) {
-        OsFreeNear(this->m_data->vertices.Data());
-        this->m_flags &= ~SHARED_FLAGS::FLAG_OWNS_REORDERED_VERTICES;
     }
 
     if (this->m_data != &s_noData) {

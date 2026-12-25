@@ -5,7 +5,6 @@
 #include <windows.h>
 #include "engine/models/Types.h"
 #include "engine/graphics/device/Types.h"
-#include "engine/graphics/device/gpu-resources/CGxVertexPNT0.h"
 #include "engine/models/Attachment.h"
 #include <cstring>
 #include "engine/models/M2Light.h"
@@ -36,7 +35,6 @@ class CRibbonEmitter;
 class CShaderEffect;
 class M2Batch;
 class M2SkinSection;
-class M2VertexPNT2;
 struct ModelMaterial;
 class ModelMaterialSet;
 class WorldRenderer;
@@ -345,7 +343,6 @@ class CM2Model {
     static DebugSequenceCallback s_debugSequenceCallback;
 #endif
 
-    static void (*const s_transformVertices[5])(CM2Model*, M2SkinSection*, uint8_t*, int32_t);
     static TSGrowableArray<M2ModelCallback> s_callbacks;
     static TSGrowableArray<C3Vector> s_collisionPositions;
     static TSGrowableArray<uint32_t> s_collisionCodes;
@@ -353,11 +350,6 @@ class CM2Model {
     static int32_t __stdcall SequenceCallback(M2SequenceCallback callback, CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint32_t sequenceIndex, uint32_t startTime, uint64_t param);
     static void RenderModelBatchesShadowMap(const CModelBatchList& untextured, const CModelBatchList& textured);
     static void RenderModelBatchListShadowMap(int32_t untextured, const CModelBatchList& list);
-    static void TransformVertices_cpp(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord);
-    static void TransformVertices_sse(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord);
-    static void TransformVerticesNoUVSelect_cpp(const CM2Model* model, const M2SkinSection* section, M2VertexPNT2* out);
-    static void TransformVerticesOneBone_cpp(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord);
-    static void TransformVerticesOneBone_sse(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord);
 
     CM2Model();
     ~CM2Model();
@@ -593,12 +585,16 @@ class CM2Model {
     void RenderBatchShadowMap(int32_t untextured, M2Batch* batch, const CModelBatchList& list, uint32_t index, M2SkinSection* section, M2SkinSection* prevSection);
     void RenderModelBatchesForProjectedTexture();
     int32_t Release();
-    int32_t SetIndices();
+    /**
+     * Has the next draws read the vertices of its file, with the indices of the file or, for one that joins its parts, its own. On the main
+     * thread, outside of the loops of Jobs.
+     *
+     * @return false when nothing of it can be drawn
+     */
+    bool SetBuffers();
     void SetPrimaryBoneSequence(uint16_t sequenceIndex, uint16_t boneIndex, M2SequenceFallback fallback, uint32_t time, float speed, int32_t blend);
     void SetSecondaryBoneSequence(uint16_t sequenceIndex, uint16_t boneIndex, M2SequenceFallback fallback, uint32_t time, float speed);
     void SetupLighting();
-    int32_t SetVertices(int32_t optimized, M2SkinSection* skinSection, int32_t texCoord);
-    int32_t SetVerticesMultiSample(int32_t optimized, M2SkinSection* skinSection);
     void UnlinkFromCallbackList();
     void UpdateParticles(uint32_t index);
 

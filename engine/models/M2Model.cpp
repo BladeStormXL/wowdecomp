@@ -29,6 +29,7 @@
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2ModelLight.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/ModelGeometry.h"
 #include "engine/models/ModelMaterials.h"
 #include "engine/models/data/ModelTracks.h"
 #include "engine/services/AsyncFile.h"
@@ -172,10 +173,6 @@ CAaSphere SphereOf(const CAaBox& box, float radius) {
 
 } // namespace
 
-/// By the count of bones of a vertex.
-void (*const CM2Model::s_transformVertices[5])(CM2Model*, M2SkinSection*, uint8_t*, int32_t) = {
-    CM2Model::TransformVertices_sse, CM2Model::TransformVerticesOneBone_sse, CM2Model::TransformVertices_sse, CM2Model::TransformVertices_sse, CM2Model::TransformVertices_sse
-};
 
 TSGrowableArray<C3Vector> CM2Model::s_collisionPositions;
 
@@ -2295,88 +2292,46 @@ void CM2Model::AnimateST() {
     }
 }
 
-int32_t CM2Model::SetIndices() {
-    CGxBuf* buf = this->m_optGeo->m_indexBuf;
+bool CM2Model::SetBuffers() {
+    if (!this->m_shared->SetBuffers()) {
+        return false;
+    }
 
-    if (!buf->m_hasData || !buf->m_valid) {
-        uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(buf));
+    if (!this->m_optGeo) {
+        return true;
+    }
+
+    CGxBuf* const buf = this->m_optGeo->m_indexBuf;
+
+    if (!GxBufValid(buf)) {
+        uint16_t* indices = static_cast<uint16_t*>(static_cast<void*>(g_theGxDevicePtr->BufLock(buf)));
 
         if (!indices) {
-            return 0;
+            return false;
         }
 
-        CM2Shared* shared = this->m_shared;
-        M2SkinProfile* skin = shared->m_skinData;
-        uint32_t copyIndices = shared->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS;
+        const M2SkinProfile* const skin = this->m_shared->m_skinData;
+        const std::span<const uint16_t> source = this->m_shared->GetGeometry()->Indices();
 
         for (uint32_t i = 0; i < this->m_optGeo->m_skinSectionCount; i++) {
-            M2BatchRange* range = &this->m_optGeo->m_batchRanges[this->m_optGeo->m_skinSections[i].skinSectionId];
-            uint16_t vertexBase = 0;
+            const M2BatchRange& range = this->m_optGeo->m_batchRanges[this->m_optGeo->m_skinSections[i].skinSectionId];
 
-            for (uint32_t b = range->m_first; b <= range->m_last; b++) {
-                uint16_t sectionIndex = skin->batches[b].m_skinSectionIndex;
+            for (uint32_t b = range.m_first; b <= range.m_last; b++) {
+                const uint16_t number = skin->batches[b].m_skinSectionIndex;
 
-                if (!this->m_skinSections[sectionIndex]) {
-                    continue;
+                if (this->m_skinSections[number]) {
+                    const ModelSection& section = this->m_shared->GetSkin()->sections[number];
+                    indices = std::ranges::copy(source.subspan(section.firstIndex, section.indexCount), indices).out;
                 }
-
-                M2SkinSection* section = &skin->skinSections[sectionIndex];
-
-                if (copyIndices) {
-                    memcpy(indices, &skin->indices[section->indexStart], section->indexCount * sizeof(uint16_t));
-                } else {
-                    for (uint32_t j = 0; j < section->indexCount; j++) {
-                        indices[j] = vertexBase + skin->indices[j + section->indexStart] - section->vertexStart;
-                    }
-                }
-
-                vertexBase += section->vertexCount;
-                indices += section->indexCount;
             }
         }
 
-        buf = this->m_optGeo->m_indexBuf;
         g_theGxDevicePtr->BufUnlock(buf, 0);
         buf->m_hasData = 1;
     }
 
-    g_theGxDevicePtr->PrimIndexPtr(this->m_optGeo->m_indexBuf);
-    return 1;
-}
-
-int32_t CM2Model::SetVertices(int32_t optimized, M2SkinSection* skinSection, int32_t texCoord) {
-    STORM_ASSERT(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
-
-    CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPNT0), skinSection->vertexCount);
-    uint8_t* vertices = reinterpret_cast<uint8_t*>(g_theGxDevicePtr->BufLock(buf));
-
-    if (!vertices) {
-        return 0;
-    }
-
-    if (optimized) {
-        M2SkinProfile* skin = this->m_shared->m_skinData;
-        M2BatchRange* range = &this->m_optGeo->m_batchRanges[skinSection->skinSectionId];
-
-        for (uint32_t b = range->m_first; b <= range->m_last; b++) {
-            uint16_t sectionIndex = skin->batches[b].m_skinSectionIndex;
-
-            if (this->m_skinSections[sectionIndex]) {
-                M2SkinSection* subRegion = &skin->skinSections[sectionIndex];
-                STORM_ASSERT(subRegion->boneInfluences <= 4);
-                CM2Model::s_transformVertices[subRegion->boneInfluences](this, subRegion, vertices, texCoord);
-                vertices += static_cast<int32_t>(sizeof(CGxVertexPNT0)) * subRegion->vertexCount;
-            }
-        }
-    } else {
-        STORM_ASSERT(skinSection->boneInfluences <= 4);
-        CM2Model::s_transformVertices[skinSection->boneInfluences](this, skinSection, vertices, texCoord);
-    }
-
-    g_theGxDevicePtr->BufUnlock(buf, 0);
-    buf->m_hasData = 1;
-    GxPrimVertexPtr(buf, GxVBF_PNT);
-    return 1;
+    g_theGxDevicePtr->PrimIndexPtr(buf);
+    return true;
 }
 
 int32_t CM2Model::GetRegionBounds(M2SkinSection* section, CAaBox& box, C44Matrix& matrix) {
@@ -2525,7 +2480,7 @@ void CM2Model::RenderModelBatchesForProjectedTexture() {
     M2SkinProfile* skin = shared->m_skinData;
 
     // A newer file has no batch here, and no buffers of this kind.
-    if (!count || !shared->SetIndices() || !this->m_shared->SetVertices(0)) {
+    if (!count || !shared->SetBuffers()) {
         return;
     }
 
@@ -2590,9 +2545,8 @@ void CM2Model::RenderBatchShadowMap(int32_t untextured, M2Batch* batch, const CM
 
     uint32_t total = list.m_batches[index].m_count;
 
-    if (total > 1) {
-        this->m_shared->SetIndices();
-        this->m_shared->SetVertices(0);
+    if (total > 1 && !this->m_shared->SetBuffers()) {
+        return;
     }
 
     if (!prevSection || section->boneInfluences != prevSection->boneInfluences) {
@@ -2623,12 +2577,10 @@ void CM2Model::RenderModelBatchListShadowMap(int32_t untextured, const CModelBat
             prevSection = nullptr;
             prevModel = model;
 
-            if (entry->m_count == 1) {
-                int32_t indexed = model->m_optGeo ? model->SetIndices() : shared->SetIndices();
-
-                if (!indexed || !shared->SetVertices(0)) {
-                    continue;
-                }
+            if (entry->m_count == 1 && !model->SetBuffers()) {
+                prevModel = nullptr;
+                i++;
+                continue;
             }
         }
 
@@ -2647,226 +2599,6 @@ void CM2Model::RenderModelBatchListShadowMap(int32_t untextured, const CModelBat
         model->RenderBatchShadowMap(untextured, batch, list, i, section, prevSection);
         i += entry->m_count;
         prevSection = section;
-    }
-}
-
-void CM2Model::TransformVerticesNoUVSelect_cpp(const CM2Model* model, const M2SkinSection* section, M2VertexPNT2* out) {
-    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
-
-    C44Matrix matrix;
-    uint32_t weights = 0;
-    uint32_t indices = 0;
-    const C44Matrix* bones = model->m_boneMatrices;
-    M2Vertex* vertex = &model->m_shared->m_data->vertices[section->vertexStart];
-    M2Vertex* end = vertex + section->vertexCount;
-
-    for (; vertex < end; vertex++, out++) {
-        if (*reinterpret_cast<uint32_t*>(&vertex->m_weights) != weights || *reinterpret_cast<uint32_t*>(&vertex->m_indices) != indices) {
-            weights = *reinterpret_cast<uint32_t*>(&vertex->m_weights);
-            indices = *reinterpret_cast<uint32_t*>(&vertex->m_indices);
-
-            const C44Matrix& bone = bones[vertex->m_indices.b[0]];
-            float weight = vertex->m_weights.b[0] * ONE_OVER_255;
-            matrix.a0 = bone.a0 * weight;
-            matrix.a1 = bone.a1 * weight;
-            matrix.a2 = bone.a2 * weight;
-            matrix.b0 = bone.b0 * weight;
-            matrix.b1 = bone.b1 * weight;
-            matrix.b2 = bone.b2 * weight;
-            matrix.c0 = bone.c0 * weight;
-            matrix.c1 = bone.c1 * weight;
-            matrix.c2 = bone.c2 * weight;
-            matrix.d0 = bone.d0 * weight;
-            matrix.d1 = bone.d1 * weight;
-            matrix.d2 = bone.d2 * weight;
-
-            for (uint32_t k = 1; k < 4 && vertex->m_weights.b[k]; k++) {
-                const C44Matrix& next = bones[vertex->m_indices.b[k]];
-                weight = vertex->m_weights.b[k] * ONE_OVER_255;
-                matrix.a0 += next.a0 * weight;
-                matrix.a1 += next.a1 * weight;
-                matrix.a2 += next.a2 * weight;
-                matrix.b0 += next.b0 * weight;
-                matrix.b1 += next.b1 * weight;
-                matrix.b2 += next.b2 * weight;
-                matrix.c0 += next.c0 * weight;
-                matrix.c1 += next.c1 * weight;
-                matrix.c2 += next.c2 * weight;
-                matrix.d0 += next.d0 * weight;
-                matrix.d1 += next.d1 * weight;
-                matrix.d2 += next.d2 * weight;
-            }
-        }
-
-        out->m_position = vertex->m_position * matrix;
-        out->m_normal.x = vertex->m_normal.z * matrix.c0 + vertex->m_normal.x * matrix.a0 + matrix.b0 * vertex->m_normal.y;
-        out->m_normal.y = vertex->m_normal.z * matrix.c1 + vertex->m_normal.x * matrix.a1 + matrix.b1 * vertex->m_normal.y;
-        out->m_normal.z = vertex->m_normal.z * matrix.c2 + vertex->m_normal.x * matrix.a2 + matrix.b2 * vertex->m_normal.y;
-        out->m_texcoord[0] = vertex->m_texcoord[0];
-        out->m_texcoord[1] = vertex->m_texcoord[1];
-    }
-}
-
-void CM2Model::TransformVertices_cpp(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord) {
-    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
-
-    C44Matrix matrix;
-    uint32_t weights = 0;
-    uint32_t indices = 0;
-    const C44Matrix* bones = model->m_boneMatrices;
-    M2Vertex* vertex = &model->m_shared->m_data->vertices[section->vertexStart];
-    M2Vertex* end = vertex + section->vertexCount;
-    CGxVertexPNT0* out = reinterpret_cast<CGxVertexPNT0*>(vertices);
-
-    for (; vertex < end; vertex++, out++) {
-        if (*reinterpret_cast<uint32_t*>(&vertex->m_weights) != weights || *reinterpret_cast<uint32_t*>(&vertex->m_indices) != indices) {
-            weights = *reinterpret_cast<uint32_t*>(&vertex->m_weights);
-            indices = *reinterpret_cast<uint32_t*>(&vertex->m_indices);
-
-            const C44Matrix& bone = bones[vertex->m_indices.b[0]];
-            float weight = vertex->m_weights.b[0] * ONE_OVER_255;
-            matrix.a0 = bone.a0 * weight;
-            matrix.a1 = bone.a1 * weight;
-            matrix.a2 = bone.a2 * weight;
-            matrix.b0 = bone.b0 * weight;
-            matrix.b1 = bone.b1 * weight;
-            matrix.b2 = bone.b2 * weight;
-            matrix.c0 = bone.c0 * weight;
-            matrix.c1 = bone.c1 * weight;
-            matrix.c2 = bone.c2 * weight;
-            matrix.d0 = bone.d0 * weight;
-            matrix.d1 = bone.d1 * weight;
-            matrix.d2 = bone.d2 * weight;
-
-            for (uint32_t k = 1; k < 4 && vertex->m_weights.b[k]; k++) {
-                const C44Matrix& next = bones[vertex->m_indices.b[k]];
-                weight = vertex->m_weights.b[k] * ONE_OVER_255;
-                matrix.a0 += next.a0 * weight;
-                matrix.a1 += next.a1 * weight;
-                matrix.a2 += next.a2 * weight;
-                matrix.b0 += next.b0 * weight;
-                matrix.b1 += next.b1 * weight;
-                matrix.b2 += next.b2 * weight;
-                matrix.c0 += next.c0 * weight;
-                matrix.c1 += next.c1 * weight;
-                matrix.c2 += next.c2 * weight;
-                matrix.d0 += next.d0 * weight;
-                matrix.d1 += next.d1 * weight;
-                matrix.d2 += next.d2 * weight;
-            }
-        }
-
-        C3Vector position = vertex->m_position * matrix;
-        out->p.x = position.x;
-        out->p.y = position.y;
-        out->p.z = position.z;
-        out->n.x = vertex->m_normal.y * matrix.b0 + matrix.c0 * vertex->m_normal.z + matrix.a0 * vertex->m_normal.x;
-        out->n.y = vertex->m_normal.y * matrix.b1 + matrix.c1 * vertex->m_normal.z + matrix.a1 * vertex->m_normal.x;
-        out->n.z = vertex->m_normal.y * matrix.b2 + matrix.c2 * vertex->m_normal.z + matrix.a2 * vertex->m_normal.x;
-        out->tc[0].x = vertex->m_texcoord[texCoord].x;
-        out->tc[0].y = vertex->m_texcoord[texCoord].y;
-    }
-}
-
-void CM2Model::TransformVerticesOneBone_cpp(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord) {
-    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
-
-    const C44Matrix* bones = model->m_boneMatrices;
-    M2Vertex* vertex = &model->m_shared->m_data->vertices[section->vertexStart];
-    M2Vertex* end = vertex + section->vertexCount;
-    CGxVertexPNT0* out = reinterpret_cast<CGxVertexPNT0*>(vertices);
-
-    for (; vertex < end; vertex++, out++) {
-        const C44Matrix& bone = bones[vertex->m_indices.b[0]];
-        out->p.x = bone.c0 * vertex->m_position.z + vertex->m_position.y * bone.b0 + vertex->m_position.x * bone.a0 + bone.d0;
-        out->p.y = vertex->m_position.x * bone.a1 + vertex->m_position.y * bone.b1 + bone.c1 * vertex->m_position.z + bone.d1;
-        out->p.z = vertex->m_position.x * bone.a2 + vertex->m_position.y * bone.b2 + bone.c2 * vertex->m_position.z + bone.d2;
-        out->n.x = vertex->m_normal.x * bone.a0 + bone.c0 * vertex->m_normal.z + bone.b0 * vertex->m_normal.y;
-        out->n.y = bone.c1 * vertex->m_normal.z + bone.b1 * vertex->m_normal.y + bone.a1 * vertex->m_normal.x;
-        out->n.z = bone.c2 * vertex->m_normal.z + bone.b2 * vertex->m_normal.y + bone.a2 * vertex->m_normal.x;
-        out->tc[0].x = vertex->m_texcoord[texCoord].x;
-        out->tc[0].y = vertex->m_texcoord[texCoord].y;
-    }
-}
-
-void CM2Model::TransformVertices_sse(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord) {
-    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
-
-    if (reinterpret_cast<uintptr_t>(vertices) & 0xF) {
-        CM2Model::TransformVertices_cpp(model, section, vertices, texCoord);
-        return;
-    }
-
-    uint32_t weights = 0;
-    uint32_t indices = 0;
-    const C44Matrix* boneMatrices = model->m_boneMatrices;
-    STORM_ASSERT(!(reinterpret_cast<uintptr_t>(boneMatrices) & 0xf));
-    M2Vertex* vertex = &model->m_shared->m_data->vertices[section->vertexStart];
-    M2Vertex* end = vertex + section->vertexCount;
-    CGxVertexPNT0* out = reinterpret_cast<CGxVertexPNT0*>(vertices);
-    __m128 row0;
-    __m128 row1;
-    __m128 row2;
-    __m128 row3;
-
-    while (vertex != end) {
-        if (static_cast<uint32_t>(vertex->m_weights) != weights || static_cast<uint32_t>(vertex->m_indices) != indices) {
-            weights = static_cast<uint32_t>(vertex->m_weights);
-            indices = static_cast<uint32_t>(vertex->m_indices);
-
-            __m128 weight = _mm_set1_ps(vertex->m_weights[0] * ONE_OVER_255);
-            const float* bone = reinterpret_cast<const float*>(&boneMatrices[vertex->m_indices[0]]);
-            row0 = _mm_mul_ps(_mm_load_ps(&bone[0]), weight);
-            row1 = _mm_mul_ps(_mm_load_ps(&bone[4]), weight);
-            row2 = _mm_mul_ps(_mm_load_ps(&bone[8]), weight);
-            row3 = _mm_mul_ps(_mm_load_ps(&bone[12]), weight);
-
-            for (uint32_t i = 1; i < 4 && vertex->m_weights[i]; i++) {
-                weight = _mm_set1_ps(vertex->m_weights[i] * ONE_OVER_255);
-                bone = reinterpret_cast<const float*>(&boneMatrices[vertex->m_indices[i]]);
-                row0 = _mm_add_ps(row0, _mm_mul_ps(_mm_load_ps(&bone[0]), weight));
-                row1 = _mm_add_ps(row1, _mm_mul_ps(_mm_load_ps(&bone[4]), weight));
-                row2 = _mm_add_ps(row2, _mm_mul_ps(_mm_load_ps(&bone[8]), weight));
-                row3 = _mm_add_ps(row3, _mm_mul_ps(_mm_load_ps(&bone[12]), weight));
-            }
-        }
-
-        __m128 normal = _mm_add_ps(_mm_add_ps(_mm_mul_ps(_mm_set1_ps(vertex->m_normal.x), row0), _mm_mul_ps(_mm_set1_ps(vertex->m_normal.y), row1)), _mm_mul_ps(_mm_set1_ps(vertex->m_normal.z), row2));
-        __m128 position = _mm_add_ps(_mm_add_ps(_mm_add_ps(_mm_mul_ps(_mm_set1_ps(vertex->m_position.x), row0), _mm_mul_ps(_mm_set1_ps(vertex->m_position.y), row1)), _mm_mul_ps(_mm_set1_ps(vertex->m_position.z), row2)), row3);
-        _mm_store_ps(&out->p.x, position);
-        _mm_storeu_ps(&out->n.x, normal);
-        out->tc[0].x = vertex->m_texcoord[texCoord].x;
-        out->tc[0].y = vertex->m_texcoord[texCoord].y;
-        vertex++;
-        out++;
-    }
-}
-
-void CM2Model::TransformVerticesOneBone_sse(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord) {
-    STORM_ASSERT(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
-
-    if (reinterpret_cast<uintptr_t>(vertices) & 0xF) {
-        CM2Model::TransformVerticesOneBone_cpp(model, section, vertices, texCoord);
-        return;
-    }
-
-    STORM_ASSERT(!(reinterpret_cast<uintptr_t>(model->m_boneMatrices) & 0xf));
-    const C44Matrix* bones = model->m_boneMatrices;
-    M2Vertex* vertex = &model->m_shared->m_data->vertices[section->vertexStart];
-    M2Vertex* end = vertex + section->vertexCount;
-    CGxVertexPNT0* out = reinterpret_cast<CGxVertexPNT0*>(vertices);
-
-    for (; vertex < end; vertex++, out++) {
-        const float* bone = reinterpret_cast<const float*>(&bones[vertex->m_indices.b[0]]);
-        __m128 row0 = _mm_load_ps(&bone[0]);
-        __m128 row1 = _mm_load_ps(&bone[4]);
-        __m128 row2 = _mm_load_ps(&bone[8]);
-        __m128 position = _mm_add_ps(_mm_add_ps(_mm_mul_ps(row2, _mm_set1_ps(vertex->m_position.z)), _mm_add_ps(_mm_mul_ps(row1, _mm_set1_ps(vertex->m_position.y)), _mm_mul_ps(row0, _mm_set1_ps(vertex->m_position.x)))), _mm_load_ps(&bone[12]));
-        __m128 normal = _mm_add_ps(_mm_add_ps(_mm_mul_ps(row0, _mm_set1_ps(vertex->m_normal.x)), _mm_mul_ps(row1, _mm_set1_ps(vertex->m_normal.y))), _mm_mul_ps(_mm_set1_ps(vertex->m_normal.z), row2));
-        _mm_store_ps(&out->p.x, position);
-        _mm_storeu_ps(&out->n.x, normal);
-        out->tc[0].x = vertex->m_texcoord[texCoord].x;
-        out->tc[0].y = vertex->m_texcoord[texCoord].y;
     }
 }
 
@@ -3272,14 +3004,12 @@ void CM2Model::OptimizeVisibleGeometry() {
     this->m_runtimeFlags &= ~M2_FLAGS::M2_UNKNOWN_10;
 
     CM2Shared* shared = this->m_shared;
-    uint32_t cacheFlags = shared->m_cache->m_flags;
     M2SkinProfile* skin = shared->m_skinData;
     M2Batch* prevBatch = nullptr;
     M2SkinSection* prevSection = nullptr;
     uint32_t batchCount = 0;
     uint32_t sectionCount = 0;
     uint32_t visibleCount = 0;
-    BOOL keepVertices = cacheFlags & CM2Cache::CACHE_FLAGS::CACHE_GPU_SHADERS;
 
     for (uint32_t i = 0; i < skin->batches.count; i++) {
         M2Batch* batch = &skin->batches[i];
@@ -3355,20 +3085,17 @@ void CM2Model::OptimizeVisibleGeometry() {
         M2SkinSection* skinSectionA = &skin->skinSections[sectionIndex];
 
         if (lastBatch && BatchesMatch(batch, lastBatch, skinSectionA, lastSection)) {
-            if (keepVertices) {
-                if (optRegion->vertexStart > skinSectionA->vertexStart) {
-                    optRegion->vertexCount += optRegion->vertexStart - skinSectionA->vertexStart;
-                    optRegion->vertexStart = skinSectionA->vertexStart;
-                }
-
-                if (optRegion->vertexCount + optRegion->vertexStart < skinSectionA->vertexStart + skinSectionA->vertexCount) {
-                    optRegion->vertexCount = skinSectionA->vertexStart + skinSectionA->vertexCount - optRegion->vertexStart;
-                }
-                STORM_ASSERT(optRegion->vertexStart <= skinSectionA->vertexStart);
-                STORM_ASSERT(optRegion->vertexStart + optRegion->vertexCount >= skinSectionA->vertexStart + skinSectionA->vertexCount);
-            } else {
-                optRegion->vertexCount += skinSectionA->vertexCount;
+            if (optRegion->vertexStart > skinSectionA->vertexStart) {
+                optRegion->vertexCount += optRegion->vertexStart - skinSectionA->vertexStart;
+                optRegion->vertexStart = skinSectionA->vertexStart;
             }
+
+            if (optRegion->vertexCount + optRegion->vertexStart < skinSectionA->vertexStart + skinSectionA->vertexCount) {
+                optRegion->vertexCount = skinSectionA->vertexStart + skinSectionA->vertexCount - optRegion->vertexStart;
+            }
+
+            STORM_ASSERT(optRegion->vertexStart <= skinSectionA->vertexStart);
+            STORM_ASSERT(optRegion->vertexStart + optRegion->vertexCount >= skinSectionA->vertexStart + skinSectionA->vertexCount);
 
             optRegion->indexCount += skinSectionA->indexCount;
 
@@ -3401,9 +3128,6 @@ void CM2Model::OptimizeVisibleGeometry() {
 
             optRegion->indexStart = indexStart;
 
-            if (!keepVertices) {
-                optRegion->vertexStart = 0;
-            }
 
             range->m_last = i;
             range->m_first = i;
@@ -3583,41 +3307,6 @@ void CM2Model::AnimateTextureTransformsMT() {
             matrix->Translate(transform->m_translation.m_currentValue);
         }
     }
-}
-
-int32_t CM2Model::SetVerticesMultiSample(int32_t optimized, M2SkinSection* skinSection) {
-    STORM_ASSERT(m_runtimeFlags & M2_FLAGS::M2_INITIALIZED);
-
-    CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(M2VertexPNT2), skinSection->vertexCount);
-    M2VertexPNT2* vertices = reinterpret_cast<M2VertexPNT2*>(g_theGxDevicePtr->BufLock(buf));
-
-    if (!vertices) {
-        return 0;
-    }
-
-    if (optimized) {
-        M2SkinProfile* skin = this->m_shared->m_skinData;
-        M2BatchRange* range = &this->m_optGeo->m_batchRanges[skinSection->skinSectionId];
-
-        for (uint32_t b = range->m_first; b <= range->m_last; b++) {
-            uint16_t sectionIndex = skin->batches[b].m_skinSectionIndex;
-
-            if (this->m_skinSections[sectionIndex]) {
-                M2SkinSection* subRegion = &skin->skinSections[sectionIndex];
-                STORM_ASSERT(subRegion->boneInfluences <= 4);
-                CM2Model::TransformVerticesNoUVSelect_cpp(this, subRegion, vertices);
-                vertices += subRegion->vertexCount;
-            }
-        }
-    } else {
-        STORM_ASSERT(skinSection->boneInfluences <= 4);
-        CM2Model::TransformVerticesNoUVSelect_cpp(this, skinSection, vertices);
-    }
-
-    g_theGxDevicePtr->BufUnlock(buf, 0);
-    buf->m_hasData = 1;
-    GxPrimVertexPtr(buf, GxVBF_PNT2);
-    return 1;
 }
 
 void CM2Model::RenderModelBatchesShadowMap(const CModelBatchList& untextured, const CModelBatchList& textured) {

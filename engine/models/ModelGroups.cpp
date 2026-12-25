@@ -20,6 +20,7 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelGeometry.h"
 #include "engine/models/ModelMaterials.h"
 #include "engine/models/ModelSurfaces.h"
 #include "engine/models/Refusals.h"
@@ -494,8 +495,7 @@ bool DrawGroup(const Group& group) {
         return false;
     }
 
-    // They fill the buffers, and the first says where each section starts.
-    if (!(IsJoined(element) ? model.SetIndices() : shared.SetIndices()) || !shared.SetVertices(0)) {
+    if (!model.SetBuffers()) {
         return false;
     }
 
@@ -503,8 +503,8 @@ bool DrawGroup(const Group& group) {
     draw.pipeline = group.pipeline;
     // For it never to wait.
     draw.standIn = group.pipeline.formula;
-    draw.vertices = shared.m_vertexBuf;
-    draw.indices = IsJoined(element) ? model.m_optGeo->m_indexBuf : shared.m_indexBuf;
+    draw.vertices = shared.GetGeometry()->VertexBuffer();
+    draw.indices = IsJoined(element) ? model.m_optGeo->m_indexBuf : shared.GetGeometry()->IndexBuffer();
     draw.firstIndex = element.m_skinSection->indexStart;
     draw.indexCount = element.m_skinSection->indexCount;
     draw.view = s_view;
@@ -578,7 +578,7 @@ uint32_t ModelGroups::Write(const CM2Scene& scene, std::span<const M2Element> el
     s_objects.clear();
     s_ready.clear();
     s_late.clear();
-    WorldRenderer* const renderer = CShaderEffect::s_enableShaders ? g_theGxDevicePtr->World() : nullptr;
+    WorldRenderer* const renderer = g_theGxDevicePtr->World();
 
     if (!renderer || std::ranges::none_of(order, [&](uint32_t element) { return (elements[element].m_flags & M2Element::FLAGS::GROUPED) != 0; })) {
         return s_pass;

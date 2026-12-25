@@ -52,7 +52,6 @@ class CM2SceneRender {
     M2Batch* m_curBatch;
     M2Batch* m_prevBatch;
     M2SkinSection* m_skinSection;
-    M2SkinSection* m_prevSkinSection;
     M2Material* m_curMaterial;
     M2Material* m_prevMaterial;
     CShaderEffect* m_hParticleEffect;
@@ -62,6 +61,7 @@ class CM2SceneRender {
     CShaderEffect* m_hProjAddEffect;
     CShaderEffect* m_hProjAddUnlitEffect;
     M2Material m_defaultMaterial;
+    bool m_buffersSet; // Those of the model of the last batch could be.
     uint32_t m_particlePass; // The pass of CM2ParticleBatches being drawn.
 
     static void EndFixed();
@@ -79,7 +79,6 @@ class CM2SceneRender {
     uint32_t DrawParticle(uint32_t index, M2Element* elements, uint32_t* indices, uint32_t count);
     void DrawRibbon();
     void RenderBatchedParticle(CParticleEmitter2* emitter, CGxBuf* buf, EGxVertexBufferFormat format, uint32_t vertexCount, uint32_t indexCount);
-    void SetBatchVertices();
     void SetupBillboardView(const C3Vector& position);
     void SetupLighting();
     void SetupMaterial();

@@ -12,8 +12,6 @@
 #include "engine/services/Types.h"
 
 class CAsyncObject;
-struct CGxBuf;
-struct CGxPool;
 class CM2Cache;
 class CM2Model;
 struct CM2SequencePlayBack;
@@ -82,7 +80,6 @@ class CM2Shared {
         FLAG_MODEL_LOADED = 1,
         FLAG_SKIN_LOADED = 2,
         FLAG_DIRECT_ACCESS = 4,
-        FLAG_OWNS_REORDERED_VERTICES = 8,
         FLAG_SEQUENCE_CALLBACK = 0x10,
         FLAG_TEXTURE_PRIORITY_AND_DEFERRED_CANCEL = 0x40,
         FLAG_INITIALIZATION_MASK = 0x7Fu,
@@ -113,10 +110,6 @@ class CM2Shared {
     M2SkinProfile* m_skinData;
     HTEXTURE* m_textures;
     uint32_t m_textureCount;
-    CGxPool* m_indexPool;
-    CGxBuf* m_indexBuf;
-    CGxPool* m_vertexPool;
-    CGxBuf* m_vertexBuf;
     CShaderEffect** m_effects;
     M2SkinSection* m_skinSections;
     uint16_t m_billboardBoneCount;
@@ -141,6 +134,7 @@ class CM2Shared {
     void CancelAllDeferredSequences();
     void ConvertTextureCombosToValues();
     void ConvertTextureValuesToCombos();
+    /// Gives back the memory of the card. The next draw takes it again.
     void DestroyBuffers();
     /**
      * The place of the file among the others in the sorts of a frame. It comes from its name first: two runs may ask for
@@ -188,8 +182,8 @@ class CM2Shared {
     /// The file is not one the client can use: nothing of it is drawn. @return    0, for those that say whether they succeeded
     int32_t Refuse(const std::string& reason);
     void Release();
-    int32_t SetIndices();
-    int32_t SetVertices(uint32_t texCoordIndex);
+    /// Has the next draws read the vertices and the indices of the file. False when nothing of it can be drawn: ModelGeometryStore::FillBuffers.
+    bool SetBuffers();
     void SubstituteSimpleShaders();
     void SubstituteSpecializedShaders();
     /// Makes the original's structures of the bytes of a file, and of its skin.
