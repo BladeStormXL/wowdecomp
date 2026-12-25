@@ -586,6 +586,11 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
         return;
     }
 
+    // The race and the sex are indexes into the tables of the looks of characters.
+    if (!g_chrRacesDB.GetRecord(extra->m_DisplayRaceID) || extra->m_DisplaySexID >= UNITSEX_NONE || extra->m_DisplaySexID < 0) {
+        return;
+    }
+
     this->m_component = CCharacterComponent::AllocComponent();
     ComponentData data;
     data.preferences.m_sexID = extra->m_DisplaySexID;

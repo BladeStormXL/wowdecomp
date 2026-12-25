@@ -9146,6 +9146,12 @@ void CGUnit_C::RefreshDataPointers() {
     const CreatureDisplayInfoRec* displayInfo = this->m_displayInfo;
     this->m_displayInfoExtra = g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->m_extendedDisplayInfoID);
 
+    // The race and the sex of the row are indexes into the tables of the looks of characters: a row that names a
+    // race the client has no row for, or a sex it does not know, is taken as no row.
+    if (this->m_displayInfoExtra && (!g_chrRacesDB.GetRecord(this->m_displayInfoExtra->m_DisplayRaceID) || this->m_displayInfoExtra->m_DisplaySexID >= UNITSEX_NONE || this->m_displayInfoExtra->m_DisplaySexID < 0)) {
+        this->m_displayInfoExtra = nullptr;
+    }
+
     CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
     this->m_modelData = modelData;
     STORM_ASSERT(m_modelData);
