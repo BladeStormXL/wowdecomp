@@ -13,6 +13,7 @@ add_executable(ModernProgramsTest EXCLUDE_FROM_ALL
     Model.cpp
     ModernProgramsTest.cpp
     Passes.cpp
+    ProgramList.cpp
     Validator.cpp
 )
 

@@ -18,6 +18,8 @@ add_library(ModernPrograms STATIC
     Passes.h
     Program.cpp
     Program.h
+    ProgramList.cpp
+    ProgramList.h
     Scene.cpp
     Scene.h
     SceneBlocks.h
