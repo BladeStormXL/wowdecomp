@@ -29,6 +29,24 @@ class Container {
      */
     bool Open(std::span<const std::byte> file, std::string* reason);
 
+    /// How many of its first bytes TablesEnd needs of a file.
+    static constexpr uint32_t HEAD_BYTES = 40;
+
+    /**
+     * Where the tables of a file end, from its first bytes alone: one past the header, the table of the entries, the table
+     * of the blocks and the place the header gives for the first block, whichever is last. A caller that reads a file up to
+     * there has all that tells its entries apart. Nothing but the header is read, and nothing is kept.
+     *
+     * Without the size of the file nothing bounds the end: a damaged head can give one of about 100 GiB. A caller that reads
+     * or allocates up to it gives the size of the file, or holds the end to a limit of its own first.
+     *
+     * @param head       the first HEAD_BYTES of a file at least
+     * @param fileBytes  the size of the file, or 0 when it is not known: an end past it is refused
+     * @return false with the reason in @p reason, and 0 in @p end: too few bytes, not a container of these programs, or
+     *         tables that pass the end of the file
+     */
+    static bool TablesEnd(std::span<const std::byte> head, uint64_t fileBytes, uint64_t& end, std::string* reason);
+
     uint32_t EntryCount() const { return this->m_entryCount; }
 
     /// False for an entry that names no program, and for a number that is no entry.
