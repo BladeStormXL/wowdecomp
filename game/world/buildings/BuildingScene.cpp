@@ -229,18 +229,23 @@ std::span<const ModernPrograms::BuildingLamp> BuildingScene::Lamps() {
     return this->m_lamps;
 }
 
+void BuildingScene::FindQuality(bool hasSunMaps, ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways) {
+    quality.shadows = hasSunMaps;
+    quality.localLights = HasLamps();
+    quality.reflections = CWorldParam::cvar_modernBuildingReflections->m_intValue != 0;
+    quality.layers = CWorldParam::cvar_modernBuildingLayers->m_intValue != 0;
+    // Nothing here makes a picture for them.
+    quality.occlusion = false;
+    quality.fogGrid = false;
+    ways.lights = ModernPrograms::BuildingLightSource::Cells;
+    ways.shadowMaps = true;
+}
+
 void BuildingScene::Prepare(BuildingRenderer& renderer, std::span<const BuildingPart> parts) {
     BuildingView view;
     view.frame = this->m_frame;
-    view.quality.shadows = this->m_sun.count != 0;
-    view.quality.localLights = HasLamps();
-    view.quality.reflections = CWorldParam::cvar_modernBuildingReflections->m_intValue != 0;
-    view.quality.layers = CWorldParam::cvar_modernBuildingLayers->m_intValue != 0;
+    FindQuality(this->m_sun.count != 0, view.quality, view.ways);
     view.quality.occlusion = this->m_passes.drawn && this->m_passes.occlusion;
-    // Nothing here makes a picture for it.
-    view.quality.fogGrid = false;
-    view.ways.lights = ModernPrograms::BuildingLightSource::Cells;
-    view.ways.shadowMaps = true;
 
     view.passes = this->m_passes.drawn;
     view.depthEqual = this->m_passes.depthEqual;

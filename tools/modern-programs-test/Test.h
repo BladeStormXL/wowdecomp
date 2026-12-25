@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 #include "engine/graphics/device/modern-programs/Program.h"
+#include "engine/graphics/device/modern-programs/SpirvRecords.h"
 
 namespace ModernProgramsTest {
 
@@ -208,6 +209,22 @@ uint32_t RunFogChecks();
 uint32_t RunFogFolderChecks(const std::filesystem::path& folder, const Validator& validator);
 
 /**
+ * The checks of the sky: what is planned for a frame, the meshes no file holds, the places of what the blocks hold, the
+ * records, and what its models are given.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunSkyChecks();
+
+/**
+ * With a player's files: every program the sky names is in the folder, translates for its stage, is valid, reads what its
+ * record gives and no other register.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunSkyFolderChecks(const std::filesystem::path& folder, const Validator& validator);
+
+/**
  * The checks on small programs written in the test and compiled when it runs: what the layout has no place for is
  * refused, and a translated program reads the record of its draw, at the bytes of the layout, from the binding of
  * its stage.
@@ -239,6 +256,33 @@ uint32_t RunDamaged(const std::string& self, const DamagedOptions& options);
 
 /// What a program started by RunDamaged does: the cases from @p first on, each named on the standard output first.
 int RunDamagedCases(const DamagedOptions& options, uint32_t first);
+
+/**
+ * The checks on the memory a thread keeps between two programs, on programs compiled here: a program gives the same after any
+ * other one, a refused one too, on threads that come and go; a thread keeps no more than its bound and gives it back when it
+ * releases it or ends.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunMemoryChecks(const Compiler& compiler);
+
+struct TimedOptions {
+    std::filesystem::path folder;
+    unsigned threads = 1;
+    /// The form the client chooses; the options of each file are those of the list, with the bones apart.
+    ModernPrograms::RecordForm form = ModernPrograms::RecordForm::NumberedByDraw;
+    /// The last program is translated first: the mark must not change.
+    bool backwards = false;
+};
+
+/**
+ * With a player's files: translates every program with each set of options of its file, as a client does at its first start, and
+ * prints the time of the translation alone and one mark for all it gave, modules and reasons. The files are read and inflated
+ * before the clock starts, and nothing is validated.
+ *
+ * @return 1 when the folder has no program, else 0
+ */
+uint32_t RunTranslateOnly(const TimedOptions& options);
 
 Bytes ReadFile(const std::filesystem::path& path);
 

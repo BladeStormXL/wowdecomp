@@ -37,6 +37,7 @@ class CGxStateBom;
 class CGxTex;
 class CImVector;
 class BuildingRenderer;
+class ModelRenderer;
 class GroundRenderer;
 class ScreenPassRenderer;
 class WorldRenderer;
@@ -274,6 +275,8 @@ class CGxDevice {
     virtual BuildingRenderer* Buildings();
     /// What draws the passes over the screen that these programs read (ScreenPassRenderer.h), as World.
     virtual ScreenPassRenderer* ScreenPasses();
+    /// What draws the newer models with the programs of the player's files (ModelRenderer.h), as World.
+    virtual ModelRenderer* Models();
     /**
      * How the textures of the world are sampled where our own programs draw them: the player's setting, in place of the flags
      * each texture was made with.

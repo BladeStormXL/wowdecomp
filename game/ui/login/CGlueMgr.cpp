@@ -567,6 +567,7 @@ void CGlueMgr::Resume() {
     MD5Init(&md5);
 
     // The interface is loaded as it is found, signed or not. Only a table of contents that cannot be read stops the client.
+    // No template passes from one context to the next.
     FrameXML_FreeHashNodes();
     ExtensionTables::InterfaceLoad(EXT_INTERFACE_GLUE, false, "Interface\\GlueXML\\GlueXML.toc", nullptr);
 

@@ -1,5 +1,6 @@
 #include "game/world/buildings/BuildingData.h"
 #include "game/world/buildings/BuildingDraw.h"
+#include "game/world/doodads/ModelScene.h"
 #include "engine/base/Profile.h"
 #include "game/world/World.h"
 #include "game/world/map/MapDefs.h"
@@ -1619,6 +1620,7 @@ void CWorld::Initialize() {
     CWorld::bShowSimpleDoodads = 0;
     CWorld::bLoadSimpleDoodads = 0;
     World::s_m2Scene = M2CreateScene();
+    ModelScene::Register();
     World::texTime = 0.0;
 
     for (uint32_t i = 0; i < 8; i++) {

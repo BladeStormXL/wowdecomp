@@ -88,6 +88,8 @@ struct BuildingsInView {
     std::vector<SeenThrough> seenThrough;
     /// The programs of the player's files are asked: the scene is for them, and the parts are draws, then seenThrough.
     bool hasScene = false;
+    /// The scene was opened for this view: it holds until the next Begin, for who shares it.
+    bool isSceneOpen = false;
     BuildingScene scene;
     std::vector<BuildingPart> parts;
     /// The instance of the first of seenThrough, once they wait for DrawSeenThrough. 0: they are not to be drawn.
@@ -144,6 +146,7 @@ bool PrepareFrame(WorldRenderer& renderer) {
 
         if (s_frame.hasScene) {
             s_frame.scene.Open(view);
+            s_frame.isSceneOpen = true;
         }
     }
 
@@ -543,6 +546,7 @@ void BuildingDraw::Begin() {
     s_frame.number++;
     s_frame.open = true;
     s_frame.prepared = false;
+    s_frame.isSceneOpen = false;
     s_frame.view = 0;
     s_frame.shadows = {};
     // Those of a view whose models were not drawn. Their numbers may be of a frame that is over.
@@ -784,6 +788,21 @@ void BuildingDraw::DrawSeenThrough() {
     s_frame.firstSeenThrough = 0;
     s_frame.hasScene = false;
     s_frame.parts.clear();
+}
+
+BuildingScene* BuildingDraw::PrepareScene() {
+    BuildingRenderer* const renderer = s_frame.isSceneOpen ? g_theGxDevicePtr->Buildings() : nullptr;
+
+    if (!renderer) {
+        return nullptr;
+    }
+
+    // Once the buildings are drawn their parts are gone, and the picture is made again for the others alone.
+    if (!s_frame.scene.IsPrepared() || !renderer->IsCurrent()) {
+        s_frame.scene.Prepare(*renderer, s_frame.hasScene ? std::span<const BuildingPart>(s_frame.parts) : std::span<const BuildingPart>());
+    }
+
+    return &s_frame.scene;
 }
 
 void BuildingDraw::SetEnabled(bool enabled) {
