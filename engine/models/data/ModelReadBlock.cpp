@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include "engine/formats/names/FileNames.h"
 #include "engine/models/data/ModelReadParts.h"
 
@@ -58,6 +59,12 @@ constexpr size_t EMITTER_OLD_EXTRA_SIZE = 12;
 /// The blends a version of the files may ask for.
 constexpr uint16_t LAST_STOCK_BLEND = 6;
 constexpr uint16_t LAST_NEWER_BLEND = 7;
+
+/// Whether a point can be moved and measured: its square, and the sums of a few of them, stay numbers.
+bool IsUsable(const C3Vector& point) {
+    constexpr float LARGEST = 1.0e18f;
+    return std::fabs(point.x) < LARGEST && std::fabs(point.y) < LARGEST && std::fabs(point.z) < LARGEST;
+}
 
 /** One reading of a model block into one arena. */
 class BlockReader {
@@ -359,6 +366,15 @@ bool BlockReader::ReadCollision() {
 
     m_model->collisionPositions = m_arena.Copy<C3Vector>(m_block.subspan(positions.count ? positions.offset : 0), positions.count);
     m_model->collisionNormals = m_arena.Copy<C3Vector>(m_block.subspan(normals.count ? normals.offset : 0), normals.count);
+
+    for (const std::span<const C3Vector> points : { m_model->collisionPositions, m_model->collisionNormals }) {
+        for (const C3Vector& point : points) {
+            if (!IsUsable(point)) {
+                return m_source.Refuse("collision", "a point or a normal is no number, or too large to compute with");
+            }
+        }
+    }
+
     return true;
 }
 
