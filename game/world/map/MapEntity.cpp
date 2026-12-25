@@ -422,6 +422,8 @@ void CMapStaticEntity::SelectLights(CM2Lighting* lighting) {
 
     DayNight::DNInfo* dayNight = DayNight::GetInfo();
 
+    lighting->m_hasRoomFog = (this->flags & MAPOBJ_FLAG_INT_FOG) != 0;
+
     if ((this->flags & MAPOBJ_FLAG_INT_FOG) != 0) {
         lighting->SetFog(C3Vector(dayNight->fogInterior.color), dayNight->fogInterior.start, dayNight->fogInterior.end, dayNight->fogInterior.density);
     } else {

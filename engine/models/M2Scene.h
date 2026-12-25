@@ -42,6 +42,7 @@ struct M2Element {
         LIQUID_CLIP = 0x2, // Transparent batch above and below liquid; clipped by the liquid plane.
         OPTIMIZED = 0x4, // Uses the model's own optimized vertex and index buffers.
         GROUPED = 0x8, // ModelGroups may draw it with those of other models.
+        FILE_PROGRAMS = 0x10, // ModelFilePrograms draws it: its model goes by the programs of the player's files in this frame.
     };
 
     M2_ELEMENT_TYPE m_type;

@@ -119,6 +119,10 @@ BuildingRenderer* CGxDevice::Buildings() {
     return nullptr;
 }
 
+ModelRenderer* CGxDevice::Models() {
+    return nullptr;
+}
+
 void CGxDevice::WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy) {
 }
 

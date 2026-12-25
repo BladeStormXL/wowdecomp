@@ -30,3 +30,5 @@ ShadowNumbers AddShadowRecords(WorldRenderer& renderer, const C44Matrix& view);
  * @param view  as above
  */
 BuildingSunMaps FindSunMaps(const C44Matrix& view);
+/// Whether FindSunMaps gives any now.
+bool HasSunMaps();
