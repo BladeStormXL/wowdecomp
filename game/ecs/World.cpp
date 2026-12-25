@@ -170,7 +170,7 @@ namespace Ecs {
         host->announcedId = ecs_new_low_id(world);
 
         static const ecs_iter_action_t freeBox[NUM_BOXES] = { FreeBoxesOf<BOX_AURAS>, FreeBoxesOf<BOX_CAST>, FreeBoxesOf<BOX_NAME_PLATE>, FreeBoxesOf<BOX_THREAT>, FreeBoxesOf<BOX_COMBAT_ROUND>, FreeBoxesOf<BOX_SOUND>, FreeBoxesOf<BOX_VEHICLE>, FreeBoxesOf<BOX_PASSENGER>, FreeBoxesOf<BOX_EFFECTS>,
-            FreeBoxesOf<BOX_TINT>, FreeBoxesOf<BOX_MOUNT>, FreeBoxesOf<BOX_FADE> };
+            FreeBoxesOf<BOX_TINT>, FreeBoxesOf<BOX_MOUNT>, FreeBoxesOf<BOX_APPEARANCE>, FreeBoxesOf<BOX_FADE> };
 
         for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
             host->copyIds[copy] = NewComponent(world, CopySize(copy), 8);

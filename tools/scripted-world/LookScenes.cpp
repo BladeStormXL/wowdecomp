@@ -322,22 +322,22 @@ static KeptFade FadeKeptBy(const CGObject_C* object) {
 
 static Kept KeptBy(const CGUnit_C* unit) {
     Kept kept = {};
-    kept.display = unit->m_displayInfo ? unit->m_displayInfo->m_ID : 0;
-    kept.extra = unit->m_displayInfoExtra ? unit->m_displayInfoExtra->m_ID : 0;
-    kept.modelData = unit->m_modelData ? unit->m_modelData->m_ID : 0;
-    kept.sound = unit->m_soundData ? unit->m_soundData->m_ID : 0;
-    kept.soundOverride = unit->m_soundDataOverride ? unit->m_soundDataOverride->m_ID : 0;
-    kept.blood = unit->m_bloodRec ? unit->m_bloodRec->m_ID : 0;
-    kept.displayId = unit->m_displayId;
-    kept.critter = unit->m_critterDisplayCreatureId;
-    kept.modelScale = unit->m_modelScale;
-    kept.formHeldBack = unit->m_shapeshiftSuppressed;
-    kept.sheath = static_cast<int32_t>(unit->m_sheatheState);
-    kept.sheathBefore = static_cast<int32_t>(unit->m_previousSheatheState);
-    kept.ranged = unit->m_rangedWeaponModel;
-    kept.ammo = unit->m_ammoModel;
-    kept.ammoDisplay = unit->m_ammoDisplayId;
-    kept.component = unit->m_characterComponent;
+    kept.display = unit->m_appearance->m_displayInfo ? unit->m_appearance->m_displayInfo->m_ID : 0;
+    kept.extra = unit->m_appearance->m_displayInfoExtra ? unit->m_appearance->m_displayInfoExtra->m_ID : 0;
+    kept.modelData = unit->m_appearance->m_modelData ? unit->m_appearance->m_modelData->m_ID : 0;
+    kept.sound = unit->m_appearance->m_soundData ? unit->m_appearance->m_soundData->m_ID : 0;
+    kept.soundOverride = unit->m_appearance->m_soundDataOverride ? unit->m_appearance->m_soundDataOverride->m_ID : 0;
+    kept.blood = unit->m_appearance->m_bloodRec ? unit->m_appearance->m_bloodRec->m_ID : 0;
+    kept.displayId = unit->m_appearance->m_displayId;
+    kept.critter = unit->m_appearance->m_critterDisplayCreatureId;
+    kept.modelScale = unit->m_appearance->m_modelScale;
+    kept.formHeldBack = unit->m_appearance->m_shapeshiftSuppressed;
+    kept.sheath = static_cast<int32_t>(unit->m_appearance->m_sheatheState);
+    kept.sheathBefore = static_cast<int32_t>(unit->m_appearance->m_previousSheatheState);
+    kept.ranged = unit->m_appearance->m_rangedWeaponModel;
+    kept.ammo = unit->m_appearance->m_ammoModel;
+    kept.ammoDisplay = unit->m_appearance->m_ammoDisplayId;
+    kept.component = unit->m_appearance->m_characterComponent;
     const UnitMount& mount = unit->Mount();
     kept.mountDisplay = mount.m_displayId;
     kept.mountModel = mount.m_model;
@@ -476,6 +476,8 @@ static int32_t MountNeeded(CGUnit_C* unit, bool inRange) {
 // What must hold of the boxes of every object, in range or not. Only a fault is written.
 static void CheckBoxes() {
     CheckFades();
+    // Every unit has what decides how it looks, from its first frame to its last.
+    CheckBoxesOf(Ecs::BOX_APPEARANCE, "appearance", [](CGUnit_C* unit) -> void* { return unit->m_appearance; }, [](CGUnit_C*, bool) { return 1; });
     CheckBoxesOf(Ecs::BOX_MOUNT, "mount", [](CGUnit_C* unit) -> void* { return unit->m_mount; }, MountNeeded);
     CheckBoxesOf(Ecs::BOX_TINT, "tint", [](CGUnit_C* unit) -> void* { return unit->m_tint; }, FlashNeeded);
 }

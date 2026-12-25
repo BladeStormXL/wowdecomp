@@ -3404,7 +3404,7 @@ void CGGameUI::EnterWorld() {
     STORM_ASSERT_FATAL(model);
 
     model->IsLoaded(1, 1);
-    CCharacterComponent* component = player->m_characterComponent;
+    CCharacterComponent* component = player->m_appearance->m_characterComponent;
 
     if (component) {
         component->RenderPrep(1);

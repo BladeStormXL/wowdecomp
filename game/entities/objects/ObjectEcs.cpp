@@ -11,6 +11,7 @@
 #include "game/entities/units/UnitCombatRound.h"
 #include "game/entities/units/UnitSound.h"
 #include "game/entities/units/UnitNamePlate.h"
+#include "game/entities/units/UnitAppearance.h"
 #include "game/entities/units/UnitMount.h"
 #include "game/entities/units/UnitThreats.h"
 #include "game/entities/units/UnitTint.h"
@@ -163,6 +164,11 @@ static void FreeBox(uint32_t box, void* data) {
         case Ecs::BOX_MOUNT: {
             // The unit gave its reference on the model back before: only the memory goes.
             delete static_cast<UnitMount*>(data);
+            break;
+        }
+        case Ecs::BOX_APPEARANCE: {
+            // The unit freed or handed on its parts, and gave its references on the models back: only the memory goes.
+            delete static_cast<UnitAppearance*>(data);
             break;
         }
         case Ecs::BOX_FADE: {

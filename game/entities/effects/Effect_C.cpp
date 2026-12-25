@@ -600,8 +600,8 @@ void CEffect::ClearItemVisualEffect() {
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_sourceGuid, TYPE_UNIT, __FILE__, __LINE__));
 
         if (unit) {
-            if (unit->m_characterComponent) {
-                unit->m_characterComponent->RemoveItem(static_cast<ITEM_SLOT>(this->m_itemSlot));
+            if (unit->m_appearance->m_characterComponent) {
+                unit->m_appearance->m_characterComponent->RemoveItem(static_cast<ITEM_SLOT>(this->m_itemSlot));
                 unit->RefreshComponentItem(this->m_itemSlot);
                 CGGameUI::UnitModelUpdate(this->m_sourceGuid, UI_MODEL_UPDATE_ALL);
             }
@@ -1457,7 +1457,7 @@ void CEffect::ApplyItemVisual() {
     bool canEquip = unit->CanEquipItemsInThisForm() && (unit->m_obj->m_type & TYPE_PLAYER);
 
     if ((firstSlot || canEquip) && g_itemDisplayInfoDB.GetRecord(this->m_displayId, &rec)) {
-        CCharacterComponent* component = unit->m_characterComponent;
+        CCharacterComponent* component = unit->m_appearance->m_characterComponent;
 
         if (component) {
             component->RemoveItem(static_cast<ITEM_SLOT>(this->m_itemSlot));

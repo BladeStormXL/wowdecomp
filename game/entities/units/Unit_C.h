@@ -20,6 +20,7 @@
 #include "game/entities/units/UnitEffects.h"
 #include "game/entities/units/UnitSound.h"
 #include "game/entities/units/UnitNamePlate.h"
+#include "game/entities/units/UnitAppearance.h"
 #include "game/entities/units/UnitMount.h"
 #include "game/entities/units/UnitThreats.h"
 #include "game/entities/units/UnitTint.h"
@@ -291,23 +292,15 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     uint32_t m_floodsafeTurnPitch [4];
     OBJECT_EFFECT_STATE m_animEffectStates [3];
     const CreatureStats_C* m_stats;
-    const CreatureDisplayInfoRec* m_displayInfo;
-    const CreatureDisplayInfoExtraRec* m_displayInfoExtra;
-    const CreatureModelDataRec* m_modelData;
-    const CreatureSoundDataRec* m_soundData;
-    const CreatureSoundDataRec* m_soundDataOverride;
-    const UnitBloodLevelsRec* m_bloodRec;
+    UnitAppearance* m_appearance; // Port: what decides how it looks, from the constructor to the end of the destructor
     UnitEffects* m_effects; // Port: the effects and the missiles it holds, null while it holds none
     UnitMount* m_mount; // Port: what it keeps of its mount, null on foot
     uint32_t m_virtualItemDisplayId [NUM_VIRTUAL_MONSTER_SLOTS];
     CGUnitVirtualItem m_virtualItem [NUM_VIRTUAL_MONSTER_SLOTS];
     uint32_t m_nextBreathCheckTime;
-    uint32_t m_critterDisplayCreatureId;
-    int32_t m_displayId;
     C3Vector m_groundNormal;
     uint32_t m_targetChangeTime;
     uint32_t m_lastMissileTime;
-    uint8_t m_shapeshiftSuppressed;
     UNITSTANDSTATE m_animStandState;
     QUESTGIVEREMOTENODE m_emoteQueue [4];
     uint32_t m_nextBloodPoolTime;
@@ -347,14 +340,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     uint8_t unknown_0B21 [3];
     uint32_t m_pendingWeaponTrailColor;
     uint32_t m_pendingWeaponTrailDuration;
-    float m_modelScale;
-    CM2Model* m_rangedWeaponModel;
-    CM2Model* m_ammoModel;
-    uint32_t m_ammoDisplayId;
-    CCharacterComponent* m_characterComponent;
     WTOBJECT* m_weaponTrails [2];
-    WEAPONMODE m_previousSheatheState;
-    WEAPONMODE m_sheatheState;
     TSGrowableArray<WOWGUID> m_chainSpellTargets;
     C3Vector m_chainSpellLocation;
     int32_t m_animTier;
