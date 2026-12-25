@@ -50,7 +50,7 @@ Modern::ModelQuality QualityOf(const Modern::BuildingQuality& quality) {
     models.fogGrid = quality.fogGrid;
     models.reflections = quality.reflections;
     models.layers = quality.layers;
-    // No picture of the depth of the opaque things is made for them.
+    // Set by who knows of a picture of the depth of the opaque things.
     models.softEdges = false;
     return models;
 }
@@ -280,8 +280,9 @@ VkDescriptorSet Models::FindSet(const SceneOfPicture& scene) {
     return free->set;
 }
 
-void Models::SetQuality(const Modern::BuildingQuality& ofBuildings, const Modern::SceneWays& ways) {
+void Models::SetQuality(const Modern::BuildingQuality& ofBuildings, const Modern::SceneWays& ways, bool softEdges) {
     Modern::ModelQuality quality = QualityOf(ofBuildings);
+    quality.softEdges = softEdges;
 
     // What finds its lights by cells reads no mask: the occlusion of the buildings' scene chooses nothing here.
     if (ways.lights == Modern::LightSource::Cells) {
@@ -395,39 +396,11 @@ PipelineDesc Models::Describe(const FoundPrograms& programs, const Modern::Model
     return desc;
 }
 
-Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead) {
-    auto seen = std::ranges::find(this->m_targetsSeen, targets);
-
-    if (seen == this->m_targetsSeen.end()) {
-        this->m_targetsSeen.push_back(targets);
-        seen = this->m_targetsSeen.end() - 1;
-    }
-
-    const uint64_t key = static_cast<uint64_t>(material.shader) | static_cast<uint64_t>(material.numbering) << 16 | static_cast<uint64_t>(std::min<uint32_t>(material.textureCount, 7)) << 17
-        | static_cast<uint64_t>(material.blend) << 20 | static_cast<uint64_t>(material.unfogged) << 24 | static_cast<uint64_t>(material.softEdge) << 25 | static_cast<uint64_t>(material.writesDepth) << 26
-        | static_cast<uint64_t>(vertices) << 27 | static_cast<uint64_t>(namesBones) << 30 | static_cast<uint64_t>(cover) << 32
-        | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 34;
-    Choice& choice = this->m_choices[key];
-    const uint64_t now = this->m_frames->Current();
-    const bool wasRefused = choice.state == Choice::State::Refused;
-
-    if (choice.state == Choice::State::Ready || choice.state == Choice::State::OtherShader || (choice.state != Choice::State::Unasked && choice.askedIn == now)) {
-        return choice;
-    }
-
-    // What the card refused is asked for again now and then: the programs of a kind may be missing alone.
-    if (choice.state == Choice::State::Refused && now < choice.askedIn + ASK_EVERY) {
-        return choice;
-    }
-
-    choice.askedIn = now;
-    const Modern::ModelKind kind = Modern::MakeModelKind(material, vertices, this->m_quality, this->m_ways);
+Models::Choice::State Models::FindPipeline(const Modern::ModelKind& kind, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead, bool asksRefused, VkPipeline& pipeline) {
     Modern::ProgramPair names;
 
     if (Modern::ChooseModelPrograms(kind, names) != Modern::ModelChoice::Chosen) {
-        choice.state = Choice::State::OtherShader;
-        this->Say(material, "no programs are known for it");
-        return choice;
+        return Choice::State::OtherShader;
     }
 
     auto pair = std::ranges::find(this->m_pairs, names, &Pair::names);
@@ -439,25 +412,77 @@ Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern:
 
     // Programs on their way are looked for again. So are refused ones when a refused kind is asked again, to no other end: the
     // translated programs keep a refusal for the session.
-    if (pair->found.state == FoundPrograms::State::Later || (wasRefused && pair->found.state == FoundPrograms::State::Never)) {
+    if (pair->found.state == FoundPrograms::State::Later || (asksRefused && pair->found.state == FoundPrograms::State::Never)) {
         pair->found = FindPlayerPrograms(*this->m_programs, this->m_maker, names);
     }
 
     bool isRefused = pair->found.state == FoundPrograms::State::Never;
 
     if (pair->found.state == FoundPrograms::State::Ready) {
-        choice.pipeline = this->m_maker.Get(this->Describe(pair->found, kind, namesBones, cover, targets), &isRefused, ahead);
+        pipeline = this->m_maker.Get(this->Describe(pair->found, kind, namesBones, cover, targets), &isRefused, ahead);
     }
 
-    choice.lightIsOfDraw = Modern::ModelLightIsOfDraw(kind);
-    choice.state = choice.pipeline ? Choice::State::Ready : isRefused ? Choice::State::Refused : Choice::State::Loading;
+    return pipeline ? Choice::State::Ready : isRefused ? Choice::State::Refused : Choice::State::Loading;
+}
 
-    if (choice.state == Choice::State::Refused) {
+Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead, bool prepass) {
+    using State = Choice::State;
+    auto seen = std::ranges::find(this->m_targetsSeen, targets);
+
+    if (seen == this->m_targetsSeen.end()) {
+        this->m_targetsSeen.push_back(targets);
+        seen = this->m_targetsSeen.end() - 1;
+    }
+
+    const uint64_t key = static_cast<uint64_t>(material.shader) | static_cast<uint64_t>(material.numbering) << 16 | static_cast<uint64_t>(std::min<uint32_t>(material.textureCount, 7)) << 17
+        | static_cast<uint64_t>(material.blend) << 20 | static_cast<uint64_t>(material.unfogged) << 24 | static_cast<uint64_t>(material.softEdge) << 25 | static_cast<uint64_t>(material.writesDepth) << 26
+        | static_cast<uint64_t>(vertices) << 27 | static_cast<uint64_t>(namesBones) << 30 | static_cast<uint64_t>(prepass) << 31 | static_cast<uint64_t>(cover) << 32
+        | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 34;
+    Choice& choice = this->m_choices[key];
+    const uint64_t now = this->m_frames->Current();
+    const bool wasRefused = choice.state == State::Refused;
+
+    if ((choice.state == State::Ready && choice.isComplete) || choice.state == State::OtherShader || (choice.state != State::Unasked && choice.askedIn == now)) {
+        return choice;
+    }
+
+    // What the card refused is asked for again now and then: the programs of a kind may be missing alone.
+    if (wasRefused && now < choice.askedIn + ASK_EVERY) {
+        return choice;
+    }
+
+    choice.askedIn = now;
+    Modern::ModelKind kind = Modern::MakeModelKind(material, vertices, this->m_quality, this->m_ways);
+    kind.prepass = prepass;
+    choice.pipeline = VK_NULL_HANDLE;
+    choice.state = this->FindPipeline(kind, namesBones, cover, targets, ahead, wasRefused, choice.pipeline);
+    choice.isComplete = true;
+
+    if (!prepass && kind.softEdge && kind.blend >= Modern::ModelBlend::Blended) {
+        const bool standsIn = kind.quality.softEdges && choice.state != State::Ready;
+        Modern::ModelKind other = kind;
+        other.quality.softEdges = !kind.quality.softEdges;
+        VkPipeline pipeline = VK_NULL_HANDLE;
+        const State state = this->FindPipeline(other, namesBones, cover, targets, ahead || !standsIn, wasRefused, pipeline);
+        choice.isComplete = choice.state != State::Loading && state != State::Loading;
+
+        // Without the depth the soft one has nothing to read, so it never stands in for the hard one.
+        if (standsIn && (state == State::Ready || state == State::Loading)) {
+            choice.state = state;
+            choice.pipeline = pipeline;
+        }
+    }
+
+    // What is blended is in no prepass, and its colours are drawn all the same.
+    if (!prepass && choice.state == State::OtherShader) {
+        this->Say(material, "no programs are known for it");
+    } else if (!prepass && choice.state == State::Refused) {
         this->Say(material, "its programs are missing or refused");
     }
 
+    choice.lightIsOfDraw = Modern::ModelLightIsOfDraw(kind);
     this->m_askedIn = now;
-    this->m_hasNone = std::ranges::all_of(this->m_pairs, [](const Pair& pair) { return pair.found.state == FoundPrograms::State::Never; });
+    this->m_hasNone = !this->m_pairs.empty() && std::ranges::all_of(this->m_pairs, [](const Pair& pair) { return pair.found.state == FoundPrograms::State::Never; });
     return choice;
 }
 
@@ -671,8 +696,10 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
     }
 
     const SceneOfPicture& scene = *pass.scene;
-    this->SetQuality(scene.quality, scene.ways);
+    this->SetQuality(scene.quality, scene.ways, pass.softEdges);
     this->m_frame = scene.frame;
+    this->m_frame.viewDepth = pass.softEdges ? pass.viewDepth : 0;
+    this->m_frame.nearestSampler = pass.softEdges ? pass.nearestSampler : this->m_frame.nearestSampler;
     this->m_frame.frame.fogs = pass.fogs;
     this->m_frame.groupFogs = pass.groupFogs;
     this->m_frame.white = this->m_whiteSlot;
@@ -685,7 +712,20 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
     for (uint32_t i = 0; i < count; i++) {
         const ModelItem& item = items[i];
         Choice& choice = choices[i];
-        choice = this->FindChoice(pass.materials[item.material], item.vertices, item.namesBones, item.cover, targets);
+        const Modern::ModelMaterial& material = pass.materials[item.material];
+
+        // A depth without its colours, or one whose colours let what is behind through, would hide what is behind.
+        const bool isLeftOut = pass.prepass && (!pass.colours || item.cover != ModelCover::Whole || pass.states[item.state].drawnShare < 1.0f);
+
+        if (isLeftOut) {
+            choice.state = Choice::State::OtherShader;
+        } else {
+            choice = this->FindChoice(material, item.vertices, item.namesBones, item.cover, targets, false, pass.prepass);
+        }
+
+        if (pass.prepass && choice.state == Choice::State::Ready && this->FindChoice(material, item.vertices, item.namesBones, ModelCover::Whole, *pass.colours).state != Choice::State::Ready) {
+            choice.state = Choice::State::OtherShader;
+        }
 
         if (choice.state != Choice::State::Ready) {
             (choice.state == Choice::State::Loading ? this->m_leftOut.loading : choice.state == Choice::State::Refused ? this->m_leftOut.refused : this->m_leftOut.otherShader)++;

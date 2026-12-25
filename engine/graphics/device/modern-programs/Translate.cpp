@@ -8,6 +8,7 @@
 #include <cstring>
 #include <mutex>
 #include <new>
+#include <stdexcept>
 #include <dxil_spirv_c.h>
 #include "engine/graphics/device/modern-programs/Bytes.h"
 #include "engine/graphics/device/modern-programs/Layout.h"
@@ -175,6 +176,11 @@ Stage StageOfModule(std::span<const uint32_t> module) {
 
 std::atomic<size_t> g_keptBytes = 0;
 
+/// Where a piece comes from and goes back to. Not operator new, not even the one that does not throw: a program can put its own
+/// in place of the library's, and one that ends the process for lack of memory is then behind both.
+void* (*g_takeMemory)(size_t) = std::malloc;
+void (*g_giveMemory)(void*) = std::free;
+
 /**
  * The pieces of memory the translator works in, kept by a thread from one program to the next. The translator asks for
  * pieces of 64 KiB, and for a larger one now and then; taking each from the system and giving it back for every program
@@ -201,11 +207,12 @@ class KeptPieces {
             return head + 1;
         }
 
-        if (bytes > SIZE_MAX - sizeof(Head)) {
-            return nullptr;
+        // Not a lack of memory: a count in the program that is wrong, and would be at every try.
+        if (bytes > MAX_PIECE_BYTES) {
+            throw std::length_error("a piece longer than any program needs");
         }
 
-        void* const memory = std::malloc(sizeof(Head) + (size < SIZES ? BytesOf(size) : bytes));
+        void* const memory = g_takeMemory(sizeof(Head) + (size < SIZES ? BytesOf(size) : bytes));
 
         if (!memory) {
             return nullptr;
@@ -224,7 +231,7 @@ class KeptPieces {
         const uint32_t size = head->size;
 
         if (size >= SIZES || this->m_bytes + BytesOf(size) > MAX_KEPT_TRANSLATOR_MEMORY) {
-            std::free(head);
+            g_giveMemory(head);
             return;
         }
 
@@ -239,7 +246,7 @@ class KeptPieces {
             while (first) {
                 Head* const head = first;
                 first = head->next;
-                std::free(head);
+                g_giveMemory(head);
             }
         }
 
@@ -256,6 +263,8 @@ class KeptPieces {
     };
 
     static constexpr size_t SMALLEST_BYTES = 64 * 1024;
+    /// A whole file of programs has less than 4 GiB. No program needs one piece of that length.
+    static constexpr size_t MAX_PIECE_BYTES = UINT32_MAX;
     /// Pieces of 64 KiB to the bound itself, each size twice the one before.
     static constexpr uint32_t SIZES = std::bit_width(MAX_KEPT_TRANSLATOR_MEMORY / SMALLEST_BYTES);
 
@@ -271,8 +280,19 @@ class KeptPieces {
 
 thread_local KeptPieces t_pieces;
 
+/**
+ * The translator was not written for a piece that is missing: it writes through the null pointer. So none is ever given
+ * to it. What lacks leaves the translation from here, as an exception that goes up through the translator, which is
+ * compiled with exceptions for that: its objects are destroyed on the way as at any return.
+ */
 void* TakePiece(size_t bytes) {
-    return t_pieces.Take(bytes);
+    void* const piece = t_pieces.Take(bytes);
+
+    if (!piece) {
+        throw std::bad_alloc();
+    }
+
+    return piece;
 }
 
 void GivePiece(void* piece) {
@@ -360,6 +380,15 @@ bool RefuseStep(std::string* reason, const TranslatorThread& thread, const char*
     return false;
 }
 
+/// Where the translator itself sees that memory lacks, it says so by a result: the same exception as everywhere else.
+bool Succeeded(dxil_spv_result result) {
+    if (result == DXIL_SPV_ERROR_OUT_OF_MEMORY) {
+        throw std::bad_alloc();
+    }
+
+    return result == DXIL_SPV_SUCCESS;
+}
+
 uint32_t RecordsBinding(Stage stage) {
     return stage == Stage::Vertex ? VERTEX_RECORDS_BINDING : RECORDS_BINDING;
 }
@@ -372,11 +401,11 @@ bool TranslateBitcode(const ProgramParts& parts, std::vector<uint32_t>& spirv, s
     TranslatorObjects objects;
     Places places;
 
-    if (dxil_spv_parse_dxil(parts.bitcode.data(), parts.bitcode.size(), &objects.blob) != DXIL_SPV_SUCCESS) {
+    if (!Succeeded(dxil_spv_parse_dxil(parts.bitcode.data(), parts.bitcode.size(), &objects.blob))) {
         return RefuseStep(reason, thread, "the code of the program cannot be read");
     }
 
-    if (dxil_spv_create_converter(objects.blob, &objects.converter) != DXIL_SPV_SUCCESS) {
+    if (!Succeeded(dxil_spv_create_converter(objects.blob, &objects.converter))) {
         return RefuseStep(reason, thread, "the translator cannot start");
     }
 
@@ -399,13 +428,13 @@ bool TranslateBitcode(const ProgramParts& parts, std::vector<uint32_t>& spirv, s
 
     dxil_spv_compiled_spirv compiled = {};
 
-    const bool ran = dxil_spv_converter_run(converter) == DXIL_SPV_SUCCESS;
+    const bool ran = Succeeded(dxil_spv_converter_run(converter));
 
     if (places.outside) {
         return Refuse(reason, places.outside);
     }
 
-    if (!ran || dxil_spv_converter_get_compiled_spirv(converter, &compiled) != DXIL_SPV_SUCCESS) {
+    if (!ran || !Succeeded(dxil_spv_converter_get_compiled_spirv(converter, &compiled))) {
         return RefuseStep(reason, thread, "the program cannot be translated");
     }
 
@@ -419,9 +448,8 @@ bool TranslateBitcode(const ProgramParts& parts, std::vector<uint32_t>& spirv, s
     return true;
 }
 
-} // namespace
-
-bool Translate(std::span<const std::byte> program, const TranslateOptions& options, Translation& translation, std::string* reason) {
+/// Translate, but for what is thrown on the way.
+bool TranslateProgram(std::span<const std::byte> program, const TranslateOptions& options, Translation& translation, std::string* reason) {
     translation = {};
 
     ProgramParts parts;
@@ -511,12 +539,40 @@ bool Translate(std::span<const std::byte> program, const TranslateOptions& optio
     return true;
 }
 
+} // namespace
+
+bool Translate(std::span<const std::byte> program, const TranslateOptions& options, Translation& translation, std::string* reason) {
+    try {
+        try {
+            return TranslateProgram(program, options, translation, reason);
+        } catch (const std::length_error&) {
+            // The program is at fault, not the memory: a count it gives is more than a container can ever hold.
+            translation = {};
+            return Refuse(reason, "the program counts more of something than there can be");
+        }
+    } catch (const std::bad_alloc&) {
+        // Nothing half made is left to read.
+        translation = {};
+
+        if (reason) {
+            reason->clear();
+        }
+
+        throw;
+    }
+}
+
 size_t KeptTranslatorMemory() {
     return g_keptBytes.load(std::memory_order_relaxed);
 }
 
 void ReleaseTranslatorMemory() {
     t_pieces.Release();
+}
+
+void SetTranslatorMemoryFunctions(void* (*take)(size_t), void (*give)(void*)) {
+    g_takeMemory = take ? take : std::malloc;
+    g_giveMemory = give ? give : std::free;
 }
 
 bool KeyOf(std::span<const std::byte> program, const TranslateOptions& options, TranslationKey& key) {

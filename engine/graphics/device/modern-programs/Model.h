@@ -9,6 +9,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include "engine/graphics/device/modern-programs/Frame.h"
 #include "engine/graphics/device/modern-programs/Layout.h"
@@ -105,8 +106,7 @@ constexpr uint32_t MODEL_NOT_MOVED = MODEL_MAX_PICTURES;
 /// 33 and 36. With whole under none the edge stays and the middle fades.
 ///
 /// Read by the shaders 0x8013, 0x8015, 0x8019 and 0x8021 to 0x8023 alone. Newer files hold these three numbers, in this
-/// order, in a record that names its material. The defaults, which fade with c itself, are for a batch without such a record:
-/// what the newer clients give those is not known.
+/// order, in a record that names its material. These here fade with c itself.
 struct ModelEdgeFade {
     float whole = 1.0f;
     float none = 0.0f;
@@ -145,7 +145,8 @@ struct ModelMaterial {
     /// texture repeat.
     std::array<bool, MODEL_MAX_PICTURES> clampU = {};
     std::array<bool, MODEL_MAX_PICTURES> clampV = {};
-    ModelEdgeFade edgeFade;
+    /// What the record of the file says. Without one the filling takes DefaultEdgeFade.
+    std::optional<ModelEdgeFade> edgeFade;
     /// The colours of a tabard, pixel numbers 30 to 32: the ground, what multiplies the border, the second texture, and what
     /// multiplies the emblem, the third. White shows the textures as they are.
     std::array<Vector3, 3> tabard = { Vector3{ 1.0f, 1.0f, 1.0f }, Vector3{ 1.0f, 1.0f, 1.0f }, Vector3{ 1.0f, 1.0f, 1.0f } };
@@ -538,6 +539,13 @@ bool FillModelFirstBones(std::span<const uint32_t> firstBones, std::span<std::by
 
 /// Pixel stage, a block for each material: the number of its combiner. Nothing to draw with for a refused one, but it is written.
 bool FillModelMaterial(const ModelMaterial& material, const ModelQuality& quality, std::span<std::byte> to);
+
+/// The fade of a batch without a record, which most files made before there were any have. Shader 0x8021, the domes of
+/// mist: 0.72, 0.385 and 1.22, the numbers of the records nobody tuned. Tuned ones are steps of an eighteenth, these are
+/// not, and many files hold them alike. A surface seen at more than about 67 degrees from its normal does not show at all,
+/// so the outline of a dome is a slope and not a line. That the newer clients give these numbers is deduced from the files,
+/// not known. For the other shaders nothing is known: the fade with the cosine stays.
+ModelEdgeFade DefaultEdgeFade(uint16_t shader);
 
 /// Vertex stage, a block for each material.
 bool FillModelEdgeFade(const ModelMaterial& material, std::span<std::byte> to);

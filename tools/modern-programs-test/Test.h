@@ -295,9 +295,42 @@ int RunDamagedCases(const DamagedOptions& options, uint32_t first);
  * other one, a refused one too, on threads that come and go; a thread keeps no more than its bound and gives it back when it
  * releases it or ends.
  *
+ * The translator's pieces ask nothing of operator new, which may end the process of a program that has its own.
+ *
+ * Then memory that lacks: every allocation of a translation fails in turn, alone and with all that follow it. Translate must
+ * leave by std::bad_alloc each time, lose nothing, and give the same as ever for the same program right after. A
+ * std::length_error in the translator is a refusal with a reason instead.
+ *
  * @return the number of failed checks, each printed
  */
 uint32_t RunMemoryChecks(const Compiler& compiler);
+
+/// The allocations of the whole test go through its own operator new (Allocations.cpp), but for the translator's pieces unless
+/// TakePiecesHere. How many the heap holds at this time.
+int64_t HeldAllocations();
+
+/// How many the calling thread asked for since it started.
+uint64_t AllocationsAsked();
+
+/**
+ * Makes an allocation of the calling thread fail as when memory lacks: the one that comes after @p after others.
+ *
+ * @param andAllTheNext  every one that follows it fails too, until StopFailingAllocations
+ */
+void FailAllocation(uint64_t after, bool andAllTheNext);
+
+/// @return whether an allocation failed since FailAllocation
+bool StopFailingAllocations();
+
+/// Whether the translator's pieces are counted and made to fail with the other allocations, or come from where the library takes
+/// them by itself. To call while no thread keeps a piece.
+void TakePiecesHere(bool here);
+
+/// How many pieces the calling thread took from here since it started.
+uint64_t PiecesTaken();
+
+/// The piece the calling thread takes from here after @p after others leaves by std::length_error; UINT64_MAX: none does.
+void LengthenPiece(uint64_t after);
 
 struct TimedOptions {
     std::filesystem::path folder;
