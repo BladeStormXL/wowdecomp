@@ -135,6 +135,22 @@ constexpr uint64_t ZERO_IS_NO_SHAPE = FOG_HEIGHT_SCALER | MAIN_FOG_COEFFICIENTS 
 } // namespace LightColumn
 
 /**
+ * The bits of LightParams.flags that are named here. A set of the 3.3.5 file has no such column: its flags are 0.
+ */
+namespace LightParamsFlag {
+
+/// The sun, the moons and the stars this client draws by itself are not drawn under a set with the bit.
+constexpr uint32_t HIDE_SUN = 0x4;
+constexpr uint32_t HIDE_MOON = 0x8;
+constexpr uint32_t HIDE_STARS = 0x10;
+/// Nothing here follows these two yet: the set has a celestial sphere of its own, and its fog by height is above a
+/// plane.
+constexpr uint32_t OVERRIDE_CELESTIAL_SPHERE = 0x20;
+constexpr uint32_t HEIGHT_FOG_ABOVE_PLANE = 0x40;
+
+} // namespace LightParamsFlag
+
+/**
  * One light of the newer tables that covers the place: its rows, how much of the place it covers, and what its
  * LightData rows give at the time of day, column by column and as the files have them. Nothing here is blended with
  * another light, and nothing is given a value the rows do not have: a column that is 0 in the rows is 0 here, and
@@ -250,12 +266,33 @@ struct LightState {
     uint32_t lightId = 0;
     uint32_t paramsId = 0;
     uint32_t skybox = 0;
+    /// LightParams.flags of `params`, all its bits as the file has them, 0 without a set: see LightParamsFlag. The sun,
+    /// the moons and the stars are hidden by the bits of this set alone, the one with the most weight in the blend:
+    /// where two lights mix they go at once when the place is more of the one than of the other.
+    uint32_t paramsFlags = 0;
+    /// What `params` says of the sun and of the celestial sphere, as the file has it, all 0 without a set and for a
+    /// set of the 3.3.5 file, which has no such columns. Nothing here follows them yet: the sun of this client goes
+    /// by the time of day alone, the same on every map, and `sunDirection` below is that one. The angles are the
+    /// numbers of SunPolar and SunAzimuth, the two distances those of SunAttenuationStart and SunAttenuationEnd.
+    C3Vector overrideCelestialSphere;
+    C3Vector overrideSunPosition;
+    float sunPolar = 0.0f;
+    float sunAzimuth = 0.0f;
+    float sunAttenuationStart = 0.0f;
+    float sunAttenuationEnd = 0.0f;
+    /// LightSkybox.flags of `skyboxRow`, all its bits as the file has them, 0 without a skybox. The day and night code
+    /// follows 0x1 and 0x2 where it draws the skybox. Nothing follows the others yet.
+    uint32_t skyboxFlags = 0;
 
     /// The way the light of the sun travels, of length 1, in the axes of the world, from the time of day of this
     /// frame: DayNight::SunDirection, brought to length 1.
     C3Vector sunDirection;
 
-    /// Whether the lights of the map are rows of the newer Light table. Only then are there covers.
+    /// Whether a light of the map, a sphere or the light of the whole map, has a set of clear weather with LightData
+    /// rows: only then are there covers. It says nothing of the place: on such a map a place may be lit by lights of
+    /// the 3.3.5 bands alone, by lights with LightData rows alone, or by both. The shares of the covers that have
+    /// data tell which: their sum is 0 where the fog is the older one alone, 1 where no older light is left, and
+    /// between the two the older fog has what the sum lacks to 1.
     bool newerMap = false;
     /// Whether the camera is in a liquid that has a light of its own: the colours above are then that light alone,
     /// while the base and the covers below still tell the lights of the place.
@@ -278,10 +315,11 @@ struct LightState {
     float baseWeight = 0.0f;
 
     static constexpr uint32_t COVERS = 12;
-    /// On a map lit by the newer Light table: the spheres that cover the place, the one that covers it most first,
-    /// then the light of the whole map when the map has one in the newer table (the base light above, with the
-    /// weight 1). None on a map of the 3.3.5 table, and none where no sphere reaches on a map whose base light is
-    /// light 1 of the 3.3.5 table: `newerMap` tells the two apart.
+    /// On a map with `newerMap`: the spheres that cover the place, the one that covers it most first, then the light
+    /// of the whole map when the map has one of its own (the base light above, with the weight 1). A cover may be a
+    /// light of the 3.3.5 bands: `hasData` is then false, and its share is its own all the same. None on a map
+    /// without `newerMap`, and none where no sphere reaches on a map that has no light of the whole map, whose base
+    /// light is then light 1 of the table.
     ///
     /// The colours above are the blend of the day and night code: it starts from the base light and blends each
     /// sphere over the result so far, by the weight of the sphere. So the weights do not add up to 1, several can be

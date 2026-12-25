@@ -10,8 +10,10 @@
 /**
  * The tables the client reads from its 3.3.5 file (.dbc) and from a newer file (.db2) together, as rows of one type.
  *
- * The row of the 3.3.5 file wins and the newer file adds the ids it lacks; Light has a rule of its own (TableRules.h).
- * A newer file whose layout is not the one its row type was written for is left out, with one line in the console
+ * When a newer file is present its data are used (TableRules.h): for an id both files have the row of the newer file
+ * wins, column by column, and what the newer file has no column for is taken from the row of the 3.3.5 file. A row
+ * only one file has is the row of that file. The rows of the newer files come first, then those the 3.3.5 file alone
+ * has. A newer file whose layout is not the one its row type was written for is left out, with one line in the console
  * that names the table and both layout numbers; so is a damaged one. Without any newer file a table holds the rows of
  * the 3.3.5 file, in its order.
  *

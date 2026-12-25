@@ -397,8 +397,13 @@ void DayNight::LightLoad(TSGrowableArray<LightRef>& lights, int32_t mapId) {
         }
 
         if (light->position[0] == 0.0f && light->position[1] == 0.0f && light->position[2] == 0.0f) {
+            // Of two lights of the whole map the last one of the table counts, and a row of the newer file before
+            // one of the 3.3.5 file, whose rows come after it in the table.
+            if (!hasDefault || g_lightTable.KindOf(*light) == Formats::SourceKind::Modern || g_lightTable.KindOf(*lights.m_data[0].m_rec) == Formats::SourceKind::Stock) {
+                lights.m_data[0].m_rec = light;
+            }
+
             hasDefault = 1;
-            lights.m_data[0].m_rec = light;
         } else {
             lights.m_data[index++].m_rec = light;
         }
@@ -1757,6 +1762,12 @@ void DayNight::DrawSky(DNOverrideSky* sky, float weight) {
     }
 }
 
+/** The bits of the set with the most weight in the light of the frame: what it hides of the sky; 0 without a set. */
+static uint32_t HiddenBySet() {
+    const LightParamsRow* params = DayNight::g_dnInfo.bands.params;
+    return params ? params->flags : 0;
+}
+
 void DayNight::RenderSky(CPortalView* view) {
     DNInfo& info = DayNight::g_dnInfo;
 
@@ -1802,10 +1813,21 @@ void DayNight::RenderSky(CPortalView* view) {
     }
 
     if (drawObjects) {
-        DayNight::g_stars.Render();
-        DayNight::g_planets.m_sun.Render();
-        DayNight::g_planets.m_moon.Render();
-        DayNight::g_planets.m_moon2.Render();
+        const uint32_t hidden = HiddenBySet();
+
+        if (!(hidden & DayNight::LightParamsFlag::HIDE_STARS)) {
+            DayNight::g_stars.Render();
+        }
+
+        if (!(hidden & DayNight::LightParamsFlag::HIDE_SUN)) {
+            DayNight::g_planets.m_sun.Render();
+        }
+
+        if (!(hidden & DayNight::LightParamsFlag::HIDE_MOON)) {
+            DayNight::g_planets.m_moon.Render();
+            DayNight::g_planets.m_moon2.Render();
+        }
+
         DayNight::g_sky.Render();
         DayNight::g_clouds.Render();
     }
@@ -2588,11 +2610,22 @@ static void PublishState(const DayNight::CurrentLight& bands) {
         state.skyboxRow = s_frameOverrideSkybox;
     }
 
+    state.skyboxFlags = state.skyboxRow ? state.skyboxRow->flags : 0;
     // The light is asked of the table by its id: a light a script puts over another is a copy, freed when it ends.
     state.lightId = bands.lightId;
     state.light = bands.lightId ? g_lightTable.Find(bands.lightId) : nullptr;
     state.paramsId = bands.paramsId;
     state.params = bands.params;
+    state.paramsFlags = bands.params ? bands.params->flags : 0;
+    // A set of the 3.3.5 file has none of these columns: its row has 0 in each.
+    static const LightParamsRow noSet;
+    const LightParamsRow& set = bands.params ? *bands.params : noSet;
+    state.overrideCelestialSphere = C3Vector(set.overrideCelestialSphere[0], set.overrideCelestialSphere[1], set.overrideCelestialSphere[2]);
+    state.overrideSunPosition = C3Vector(set.overrideSunPosition[0], set.overrideSunPosition[1], set.overrideSunPosition[2]);
+    state.sunPolar = set.sunPolar;
+    state.sunAzimuth = set.sunAzimuth;
+    state.sunAttenuationStart = set.sunAttenuationStart;
+    state.sunAttenuationEnd = set.sunAttenuationEnd;
 }
 
 void DayNight::PublishLightState() {
@@ -2959,6 +2992,12 @@ void DayNight::DNGlare::Update(float deltaSec) {
     }
 
     float target = (1.0f - skyboxWeight) * this->m_fadeTarget;
+
+    // The glare of a sun or of a moon the set hides fades out as it does behind a cloud.
+    if (HiddenBySet() & (this->m_planet == &DayNight::g_planets.m_sun ? DayNight::LightParamsFlag::HIDE_SUN : DayNight::LightParamsFlag::HIDE_MOON)) {
+        target = 0.0f;
+    }
+
     this->m_fadeTarget = target;
     this->m_fadeTarget = DayNight::InterpTable(reinterpret_cast<const C2Vector*>(this->m_alphaCurve), 4, DayNight::g_dnInfo.dayProgression) * target;
 

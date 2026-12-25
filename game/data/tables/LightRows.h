@@ -8,8 +8,9 @@
 
 /**
  * The rows of the tables of light, as the client holds them: one type a table, with the columns of the newer file.
- * A row is filled from the 3.3.5 file (.dbc) or from the newer one (.db2), each from its own fields; a member the
- * 3.3.5 file lacks keeps the value given here.
+ * A row is filled from the 3.3.5 file (.dbc) or from the newer one (.db2), each from its own fields. When both
+ * have its id the row is the newer one, with the members only the 3.3.5 file has taken from the row of that file.
+ * A member neither gives keeps the value given here.
  */
 
 /// Light rows the client asks for by id. Row 1 is the light of map 0 at 0, 0, 0: the light of a map that has none for
